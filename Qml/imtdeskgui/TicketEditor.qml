@@ -470,6 +470,31 @@ DocumentViewBase {
 		}
 		return fallback
 	}
+
+	// Server ISO timestamp -> "dd.MM.yyyy" for DateInput; only the date part is meaningful.
+	function isoToInputDate(isoStr) {
+		if (!isoStr || String(isoStr).length < 10) return ""
+		var s = String(isoStr)
+		return s.slice(8, 10) + "." + s.slice(5, 7) + "." + s.slice(0, 4)
+	}
+
+	// "dd.MM.yyyy" -> UTC midnight ISO, so the stored date does not shift with the client time zone.
+	function inputDateToIso(dateStr) {
+		if (!dateStr || String(dateStr).length !== 10) return ""
+		var s = String(dateStr)
+		return s.slice(6, 10) + "-" + s.slice(3, 5) + "-" + s.slice(0, 2) + "T00:00:00.000Z"
+	}
+
+	function setScheduleInput(dateInputItem, isoStr) {
+		var value = isoToInputDate(isoStr)
+		if (value === "") {
+			dateInputItem.inputItem.text = ""
+			dateInputItem.dateStr = ""
+		}
+		else {
+			dateInputItem.setDateAsString(value)
+		}
+	}
 	
 	function updateGui() {
 		// Stop updating GUI if user was removed from assignees (readOnly, no new data)
@@ -484,6 +509,9 @@ DocumentViewBase {
 		editTypeCB.currentIndex = findComboIndex(editTypeCB, ticketData.m_ticketType, 1)
 		editPriorityCB.currentIndex = findComboIndex(editPriorityCB, ticketData.m_priority, 1)
 		editStatusCB.currentIndex = findComboIndex(editStatusCB, ticketData.m_status, 0)
+		editWorkflowStatusCB.currentIndex = findComboIndex(editWorkflowStatusCB, ticketData.m_workflowStatus, 0)
+		setScheduleInput(editStartDateInput, ticketData.m_startDate)
+		setScheduleInput(editDueDateInput, ticketData.m_dueDate)
 		editStateReasonCB.currentIndex = findComboIndex(editStateReasonCB, ticketData.m_stateReason, 0)
 		editLockReasonInput.text = ticketData.m_lockReason || ""
 		// Model-driven flip: must not raise the lock confirmation dialog.
@@ -617,6 +645,11 @@ DocumentViewBase {
 		if (editStatusCB.model && editStatusCB.currentIndex >= 0) {
 			ticketData.m_status = editStatusCB.model.getData("id", editStatusCB.currentIndex)
 		}
+		if (editWorkflowStatusCB.model && editWorkflowStatusCB.currentIndex >= 0) {
+			ticketData.m_workflowStatus = editWorkflowStatusCB.model.getData("id", editWorkflowStatusCB.currentIndex)
+		}
+		ticketData.m_startDate = inputDateToIso(editStartDateInput.inputItem.text)
+		ticketData.m_dueDate = inputDateToIso(editDueDateInput.inputItem.text)
 		if (editStateReasonCB.model && editStateReasonCB.currentIndex >= 0) {
 			ticketData.m_stateReason = editStateReasonCB.model.getData("id", editStateReasonCB.currentIndex)
 		}
@@ -738,6 +771,27 @@ DocumentViewBase {
 		}
 	}
 	
+	TreeItemModel {
+		id: workflowStatusModel
+		Component.onCompleted: {
+			var items = [
+						["New", qsTr("New")],
+						["Triaged", qsTr("Triaged")],
+						["Assigned", qsTr("Assigned")],
+						["InProgress", qsTr("In progress")],
+						["OnHold", qsTr("On hold")],
+						["Resolved", qsTr("Resolved")],
+						["Closed", qsTr("Closed")],
+						["Rejected", qsTr("Rejected")]
+					]
+			for (var i = 0; i < items.length; i++) {
+				var index = insertNewItem()
+				setData("id", items[i][0], index)
+				setData("name", items[i][1], index)
+			}
+		}
+	}
+
 	TreeItemModel {
 		id: stateReasonModel
 		Component.onCompleted: {
@@ -1170,6 +1224,20 @@ DocumentViewBase {
 									}
 								}
 							}
+
+							TicketHistoryPanel {
+								id: historyPanel
+								visible: !ticketEditor.isNewIssue
+								width: parent.width
+								ticketId: (ticketEditor.ticketData && !ticketEditor.isNewIssue) ? String(ticketEditor.ticketData.m_id || "") : ""
+								canAddResult: ticketEditor.canEdit
+								onResultAdded: {
+									if (workflowStatus !== "") {
+										// Keep the open document in sync, so its next save does not revert the status.
+										editWorkflowStatusCB.currentIndex = ticketEditor.findComboIndex(editWorkflowStatusCB, workflowStatus, editWorkflowStatusCB.currentIndex)
+									}
+								}
+							}
 							
 						}
 					}
@@ -1272,13 +1340,14 @@ DocumentViewBase {
 										model: priorityModel
 										changeable: ticketEditor.canEditCoreTicketFields
 										onCurrentIndexChanged: ticketEditor.doUpdateModel()
-										KeyNavigation.tab: editStatusCB
+										KeyNavigation.tab: editWorkflowStatusCB
 										KeyNavigation.backtab: editTypeCB
 									}
 								}
 
 								Column {
-									visible: !ticketEditor.isNewIssue
+									// Kept for the status badge; the workflow status below drives Open/Closed on the server.
+									visible: false
 									width: parent.width
 									spacing: 4
 									
@@ -1295,10 +1364,69 @@ DocumentViewBase {
 										height: Style.buttonHeightM
 										currentIndex: 0
 										model: statusModel
+										changeable: false
+									}
+								}
+
+								Column {
+									visible: !ticketEditor.isNewIssue
+									width: parent.width
+									spacing: 4
+
+									Text {
+										text: qsTr("Status")
+										font.pixelSize: Style.fontSizeM
+										color: editView.sectionLabelColor
+									}
+
+									ComboBox {
+										id: editWorkflowStatusCB
+										objectName: "TicketWorkflowStatusCombo"
+										width: parent.width
+										height: Style.buttonHeightM
+										currentIndex: 0
+										model: workflowStatusModel
 										changeable: ticketEditor.canEdit
 										onCurrentIndexChanged: ticketEditor.doUpdateModel()
 										KeyNavigation.tab: editLockedCB
 										KeyNavigation.backtab: editPriorityCB
+									}
+								}
+
+								Column {
+									width: parent.width
+									spacing: 4
+
+									Text {
+										text: qsTr("Start date")
+										font.pixelSize: Style.fontSizeM
+										color: editView.sectionLabelColor
+									}
+
+									DateInput {
+										id: editStartDateInput
+										objectName: "TicketStartDateInput"
+										width: parent.width
+										hasTitle: false
+										canShowCurrentDate: false
+										readOnly: !ticketEditor.canEditCoreTicketFields
+										onDateChanged: ticketEditor.doUpdateModel()
+									}
+
+									Text {
+										text: qsTr("Due date")
+										font.pixelSize: Style.fontSizeM
+										color: editView.sectionLabelColor
+									}
+
+									DateInput {
+										id: editDueDateInput
+										objectName: "TicketDueDateInput"
+										width: parent.width
+										hasTitle: false
+										canShowCurrentDate: false
+										readOnly: !ticketEditor.canEditCoreTicketFields
+										onDateChanged: ticketEditor.doUpdateModel()
 									}
 								}
 							}

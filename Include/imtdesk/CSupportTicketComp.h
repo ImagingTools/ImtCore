@@ -70,6 +70,18 @@ public:
 	virtual void SetResolvedAt(const QString& resolvedAt) override;
 	virtual QByteArrayList GetEntityReferences() const override;
 	virtual void SetEntityReferences(const QByteArrayList& entityReferences) override;
+	virtual WorkflowStatus GetWorkflowStatus() const override;
+	virtual void SetWorkflowStatus(WorkflowStatus workflowStatus) override;
+	virtual QString GetStartDate() const override;
+	virtual void SetStartDate(const QString& startDate) override;
+	virtual QString GetDueDate() const override;
+	virtual void SetDueDate(const QString& dueDate) override;
+	virtual int GetPlannedEffort() const override;
+	virtual void SetPlannedEffort(int minutes) override;
+	virtual SourceKind GetSourceKind() const override;
+	virtual void SetSourceKind(SourceKind sourceKind) override;
+	virtual QByteArray GetConnectorId() const override;
+	virtual void SetConnectorId(const QByteArray& connectorId) override;
 
 	// reimplemented (iser::ISerializable)
 	virtual bool Serialize(iser::IArchive& archive) override;
@@ -102,6 +114,12 @@ private:
 	QString m_closedAt;
 	QString m_resolvedAt;
 	QByteArrayList m_entityReferences;
+	WorkflowStatus m_workflowStatus = WS_NEW;
+	QString m_startDate;
+	QString m_dueDate;
+	int m_plannedEffort = 0;
+	SourceKind m_sourceKind = SK_INTERNAL;
+	QByteArray m_connectorId;
 };
 
 

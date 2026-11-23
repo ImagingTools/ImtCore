@@ -413,6 +413,9 @@
     </ExportedInterfaces>
     <ExportedComponents>
         <Component ExportedId="AttachmentStorage" ComponentId="DeskController/AttachmentStorage"/>
+        <Component ExportedId="TicketCollection" ComponentId="DeskController/TicketCollection"/>
+        <Component ExportedId="TicketActionCollection" ComponentId="DeskController/TicketActionCollection"/>
+        <Component ExportedId="TicketEntityReferenceStorage" ComponentId="DeskController/EntityReferenceStorage"/>
         <Component ExportedId="AuthenticationManager" ComponentId="AuthenticationManager"/>
         <Component ExportedId="AuthServerVersionInfo" ComponentId="PumaClientEngine/AuthServerVersionInfo"/>
         <Component ExportedId="CachedGroupCollection" ComponentId="PumaClientEngine/CachedGroupCollection"/>

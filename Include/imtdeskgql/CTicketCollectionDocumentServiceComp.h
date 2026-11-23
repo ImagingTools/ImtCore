@@ -7,6 +7,7 @@
 
 // ImtCore includes
 #include <imtdesk/ISupportTicket.h>
+#include <imtdesk/ITicketAction.h>
 #include <imtdesk/IEntityTypeProvider.h>
 #include <imtdesk/IEntityReferenceStorage.h>
 #include <imtchat/IChatMessage.h>
@@ -44,6 +45,9 @@ public:
 		I_ASSIGN(m_applicationInfoCompPtr, "ApplicationInfo", "Application info for ObjectLink URL construction", true, "ApplicationInfo");
 		I_ASSIGN(m_userGroupInfoProviderCompPtr, "UserGroupInfoProvider", "User group info provider for permissions", true, "UserGroupInfoProvider");
 		I_ASSIGN_MULTI_0(m_entityTypeProvidersCompPtr, "EntityTypeProviders", "Registered entity type providers", false);
+		I_ASSIGN(m_ticketActionCollectionCompPtr, "TicketActionCollection", "Collection of ticket actions (history)", false, "TicketActionCollection");
+		I_ASSIGN(m_ticketActionFactCompPtr, "TicketActionFactory", "Factory of ticket action instances", false, "TicketActionFactory");
+		I_ASSIGN(m_dispatchPermissionIdAttrPtr, "DispatchPermissionId", "Permission allowing to assign and schedule any ticket; empty - administrators only", false, "");
 	I_END_COMPONENT
 
 protected:
@@ -55,11 +59,42 @@ protected:
 				const sdl::V1_0::imtdesk::CUpdateTicketFromRepresentationGqlRequest& updateTicketFromRepresentationRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtdesk::CTicketHistoryPayload OnTicketHistory(
+				const sdl::V1_0::imtdesk::CTicketHistoryGqlRequest& ticketHistoryRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtdesk::CAddTicketResultPayload OnAddTicketResult(
+				const sdl::V1_0::imtdesk::CAddTicketResultGqlRequest& addTicketResultRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtdesk::CAssignTicketPayload OnAssignTicket(
+				const sdl::V1_0::imtdesk::CAssignTicketGqlRequest& assignTicketRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 
 	// reimplemented (imtdoc::IDocumentServiceEventHandler)
 	virtual bool ProcessEvent(imtdoc::CEventBase* eventPtr) override;
 
 private:
+	struct TicketHistorySnapshot
+	{
+		imtdesk::ISupportTicket::WorkflowStatus workflowStatus = imtdesk::ISupportTicket::WS_NEW;
+		QByteArrayList assigneeIds;
+		QString startDate;
+		QString dueDate;
+		imtdesk::ISupportTicket::TicketPriority priority = imtdesk::ISupportTicket::TP_MEDIUM;
+	};
+
+	static TicketHistorySnapshot TakeHistorySnapshot(const imtdesk::ISupportTicket& ticket);
+	void RecordTicketChanges(const TicketHistorySnapshot& before, const imtdesk::ISupportTicket& after, const QByteArray& userId) const;
+	void RecordTicketAction(
+				const QByteArray& ticketId,
+				const QByteArray& userId,
+				const QByteArray& actionTypeId,
+				const QString& actionName,
+				const QString& description) const;
+	QString GetUserDisplayName(const QByteArray& userId) const;
+
 	I_REF(imtdoc::IDocumentService, m_documentManagerCompPtr);
 	I_REF(imtbase::IObjectCollection, m_ticketCollectionCompPtr);
 	I_REF(imtbase::IObjectCollection, m_messageCollectionCompPtr);
@@ -70,6 +105,9 @@ private:
 	I_REF(ibase::IApplicationInfo, m_applicationInfoCompPtr);
 	I_REF(imtauth::IUserGroupInfoProvider, m_userGroupInfoProviderCompPtr);
 	I_MULTIREF(imtdesk::IEntityTypeProvider, m_entityTypeProvidersCompPtr);
+	I_REF(imtbase::IObjectCollection, m_ticketActionCollectionCompPtr);
+	I_FACT(imtdesk::ITicketAction, m_ticketActionFactCompPtr);
+	I_ATTR(QByteArray, m_dispatchPermissionIdAttrPtr);
 };
 
 

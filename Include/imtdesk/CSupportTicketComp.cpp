@@ -351,6 +351,102 @@ void CSupportTicketComp::SetEntityReferences(const QByteArrayList& entityReferen
 }
 
 
+ISupportTicket::WorkflowStatus CSupportTicketComp::GetWorkflowStatus() const
+{
+	return m_workflowStatus;
+}
+
+
+void CSupportTicketComp::SetWorkflowStatus(WorkflowStatus workflowStatus)
+{
+	if (m_workflowStatus != workflowStatus){
+		istd::CChangeNotifier notifier(this);
+
+		m_workflowStatus = workflowStatus;
+	}
+}
+
+
+QString CSupportTicketComp::GetStartDate() const
+{
+	return m_startDate;
+}
+
+
+void CSupportTicketComp::SetStartDate(const QString& startDate)
+{
+	if (m_startDate != startDate){
+		istd::CChangeNotifier notifier(this);
+
+		m_startDate = startDate;
+	}
+}
+
+
+QString CSupportTicketComp::GetDueDate() const
+{
+	return m_dueDate;
+}
+
+
+void CSupportTicketComp::SetDueDate(const QString& dueDate)
+{
+	if (m_dueDate != dueDate){
+		istd::CChangeNotifier notifier(this);
+
+		m_dueDate = dueDate;
+	}
+}
+
+
+int CSupportTicketComp::GetPlannedEffort() const
+{
+	return m_plannedEffort;
+}
+
+
+void CSupportTicketComp::SetPlannedEffort(int minutes)
+{
+	if (m_plannedEffort != minutes){
+		istd::CChangeNotifier notifier(this);
+
+		m_plannedEffort = minutes;
+	}
+}
+
+
+ISupportTicket::SourceKind CSupportTicketComp::GetSourceKind() const
+{
+	return m_sourceKind;
+}
+
+
+void CSupportTicketComp::SetSourceKind(SourceKind sourceKind)
+{
+	if (m_sourceKind != sourceKind){
+		istd::CChangeNotifier notifier(this);
+
+		m_sourceKind = sourceKind;
+	}
+}
+
+
+QByteArray CSupportTicketComp::GetConnectorId() const
+{
+	return m_connectorId;
+}
+
+
+void CSupportTicketComp::SetConnectorId(const QByteArray& connectorId)
+{
+	if (m_connectorId != connectorId){
+		istd::CChangeNotifier notifier(this);
+
+		m_connectorId = connectorId;
+	}
+}
+
+
 // reimplemented (iser::ISerializable)
 
 bool CSupportTicketComp::Serialize(iser::IArchive& archive)
@@ -452,6 +548,36 @@ bool CSupportTicketComp::Serialize(iser::IArchive& archive)
 
 	retVal = retVal && iser::CPrimitiveTypesSerializer::SerializeContainer<QByteArrayList>(archive, m_entityReferences, "EntityReferences", "EntityReferenceId");
 
+	iser::CArchiveTag workflowStatusTag("WorkflowStatus", "Workflow status", iser::CArchiveTag::TT_LEAF);
+	retVal = retVal && archive.BeginTag(workflowStatusTag);
+	retVal = retVal && I_SERIALIZE_ENUM(WorkflowStatus, archive, m_workflowStatus);
+	retVal = retVal && archive.EndTag(workflowStatusTag);
+
+	iser::CArchiveTag startDateTag("StartDate", "Start date", iser::CArchiveTag::TT_LEAF);
+	retVal = retVal && archive.BeginTag(startDateTag);
+	retVal = retVal && archive.Process(m_startDate);
+	retVal = retVal && archive.EndTag(startDateTag);
+
+	iser::CArchiveTag dueDateTag("DueDate", "Due date", iser::CArchiveTag::TT_LEAF);
+	retVal = retVal && archive.BeginTag(dueDateTag);
+	retVal = retVal && archive.Process(m_dueDate);
+	retVal = retVal && archive.EndTag(dueDateTag);
+
+	iser::CArchiveTag plannedEffortTag("PlannedEffort", "Planned effort", iser::CArchiveTag::TT_LEAF);
+	retVal = retVal && archive.BeginTag(plannedEffortTag);
+	retVal = retVal && archive.Process(m_plannedEffort);
+	retVal = retVal && archive.EndTag(plannedEffortTag);
+
+	iser::CArchiveTag sourceKindTag("SourceKind", "Source kind", iser::CArchiveTag::TT_LEAF);
+	retVal = retVal && archive.BeginTag(sourceKindTag);
+	retVal = retVal && I_SERIALIZE_ENUM(SourceKind, archive, m_sourceKind);
+	retVal = retVal && archive.EndTag(sourceKindTag);
+
+	iser::CArchiveTag connectorIdTag("ConnectorId", "Connector ID", iser::CArchiveTag::TT_LEAF);
+	retVal = retVal && archive.BeginTag(connectorIdTag);
+	retVal = retVal && archive.Process(m_connectorId);
+	retVal = retVal && archive.EndTag(connectorIdTag);
+
 	return retVal;
 }
 
@@ -488,6 +614,12 @@ bool CSupportTicketComp::CopyFrom(const IChangeable& object, CompatibilityMode /
 	m_closedAt = srcPtr->GetClosedAt();
 	m_resolvedAt = srcPtr->GetResolvedAt();
 	m_entityReferences = srcPtr->GetEntityReferences();
+	m_workflowStatus = srcPtr->GetWorkflowStatus();
+	m_startDate = srcPtr->GetStartDate();
+	m_dueDate = srcPtr->GetDueDate();
+	m_plannedEffort = srcPtr->GetPlannedEffort();
+	m_sourceKind = srcPtr->GetSourceKind();
+	m_connectorId = srcPtr->GetConnectorId();
 
 	return true;
 }
@@ -520,7 +652,13 @@ bool CSupportTicketComp::IsEqual(const IChangeable& object) const
 		&& m_updatedAt == srcPtr->GetUpdatedAt()
 		&& m_closedAt == srcPtr->GetClosedAt()
 		&& m_resolvedAt == srcPtr->GetResolvedAt()
-		&& m_entityReferences == srcPtr->GetEntityReferences();
+		&& m_entityReferences == srcPtr->GetEntityReferences()
+		&& m_workflowStatus == srcPtr->GetWorkflowStatus()
+		&& m_startDate == srcPtr->GetStartDate()
+		&& m_dueDate == srcPtr->GetDueDate()
+		&& m_plannedEffort == srcPtr->GetPlannedEffort()
+		&& m_sourceKind == srcPtr->GetSourceKind()
+		&& m_connectorId == srcPtr->GetConnectorId();
 
 	return result;
 }
@@ -562,6 +700,12 @@ bool CSupportTicketComp::ResetData(CompatibilityMode /*mode*/)
 	m_closedAt.clear();
 	m_resolvedAt.clear();
 	m_entityReferences.clear();
+	m_workflowStatus = WS_NEW;
+	m_startDate.clear();
+	m_dueDate.clear();
+	m_plannedEffort = 0;
+	m_sourceKind = SK_INTERNAL;
+	m_connectorId.clear();
 
 	return true;
 }

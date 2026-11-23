@@ -12,6 +12,7 @@
 // ImtCore includes
 #include <imtauth/CUserGroupFilter.h>
 #include <imtdesk/ISupportTicket.h>
+#include <imtdeskgql/imtdeskgql.h>
 #include <imtbase/IObjectCollectionIterator.h>
 #include <imtauth/imtauth.h>
 
@@ -87,6 +88,10 @@ bool CTicketCollectionControllerComp::CreateRepresentationFromObject(
 
 	representationObject.number = ticketPtr->GetNumber();
 	representationObject.createdAt = ticketPtr->GetCreatedAt();
+	representationObject.workflowStatus = imtdeskgql::GetSdlTypeFromWorkflowStatus(ticketPtr->GetWorkflowStatus());
+	representationObject.startDate = ticketPtr->GetStartDate();
+	representationObject.dueDate = ticketPtr->GetDueDate();
+	representationObject.sourceKind = imtdeskgql::GetSdlTypeFromSourceKind(ticketPtr->GetSourceKind());
 
 	return true;
 }

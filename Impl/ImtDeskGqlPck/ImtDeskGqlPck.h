@@ -7,6 +7,7 @@
 #include <imtdeskgql/CTicketCollectionDocumentServiceComp.h>
 #include <imtdeskgql/CEntityContextTicketsControllerComp.h>
 #include <imtdeskgql/CTicketNotificationProducerComp.h>
+#include <imtdeskgql/CRemoteAttachmentStorageComp.h>
 
 
 /**
@@ -20,6 +21,7 @@ typedef imtdeskgql::CTicketCollectionControllerComp TicketCollectionController;
 typedef imtdeskgql::CTicketCollectionDocumentServiceComp TicketCollectionDocumentService;
 typedef imtdeskgql::CEntityContextTicketsControllerComp EntityContextTicketsController;
 typedef imtdeskgql::CTicketNotificationProducerComp TicketNotificationProducer;
+typedef imtdeskgql::CRemoteAttachmentStorageComp RemoteAttachmentStorage;
 
 
 } // namespace ImtDeskGqlPck

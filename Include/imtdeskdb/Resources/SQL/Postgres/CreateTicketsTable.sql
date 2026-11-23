@@ -17,7 +17,13 @@ CREATE TABLE IF NOT EXISTS "${TableScheme}"."Tickets"
     "CreatedAt"      TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT (NOW() AT TIME ZONE 'UTC'),
     "UpdatedAt"      TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT (NOW() AT TIME ZONE 'UTC'),
     "ClosedAt"       TIMESTAMP WITHOUT TIME ZONE,
-    "ResolvedAt"     TIMESTAMP WITHOUT TIME ZONE
+    "ResolvedAt"     TIMESTAMP WITHOUT TIME ZONE,
+    "WorkflowStatus" INTEGER NOT NULL DEFAULT 0,
+    "StartDate"      TIMESTAMP WITHOUT TIME ZONE,
+    "DueDate"        TIMESTAMP WITHOUT TIME ZONE,
+    "PlannedEffort"  INTEGER NOT NULL DEFAULT 0,
+    "SourceKind"     INTEGER NOT NULL DEFAULT 0,
+    "ConnectorId"    TEXT
 );
 CREATE INDEX IF NOT EXISTS "IX_Tickets_Status" ON "${TableScheme}"."Tickets" ("Status");
 CREATE INDEX IF NOT EXISTS "IX_Tickets_Priority" ON "${TableScheme}"."Tickets" ("Priority");

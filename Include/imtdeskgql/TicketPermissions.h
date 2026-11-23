@@ -7,7 +7,9 @@
 #include <imtbase/IObjectCollection.h>
 #include <imtauth/IUserInfo.h>
 #include <imtauth/IUserGroupInfoProvider.h>
+#include <imtauth/imtauth.h>
 #include <imtgql/IGqlContext.h>
+#include <imtservergql/imtservergql.h>
 
 // Generated includes
 #include <GeneratedFiles/imtdesksdl/SDL/1.0/CPP/ImtDesk.h>
@@ -43,6 +45,24 @@ inline bool IsCurrentUserAdmin(const imtgql::IGqlContext* contextPtr)
 		}
 	}
 	return false;
+}
+
+
+/**
+Returns true if the current user may dispatch tickets of other users (assign, schedule, triage):
+an administrator or a holder of \a dispatchPermissionId. An empty permission id restricts dispatching to administrators.
+*/
+inline bool CanDispatchTickets(const imtgql::IGqlContext* contextPtr, const QByteArray& dispatchPermissionId)
+{
+	if (IsCurrentUserAdmin(contextPtr)){
+		return true;
+	}
+
+	if (contextPtr == nullptr || contextPtr->GetUserInfo() == nullptr || dispatchPermissionId.isEmpty()){
+		return false;
+	}
+
+	return imtauth::HasPermission(imtservergql::GetUserPermissions(*contextPtr), dispatchPermissionId);
 }
 
 

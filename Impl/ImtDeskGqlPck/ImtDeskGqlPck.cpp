@@ -35,5 +35,10 @@ I_EXPORT_COMPONENT(
 			"Sends the notifications of the tickets (new messages, new assignees) to the notification center",
 			"Ticket Notification Producer");
 
+I_EXPORT_COMPONENT(
+			RemoteAttachmentStorage,
+			"Ticket attachments kept by the support server, reached through its file endpoint",
+			"Remote Attachment Storage");
+
 
 } // namespace ImtDeskGqlPck

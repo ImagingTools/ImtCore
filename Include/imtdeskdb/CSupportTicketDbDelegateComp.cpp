@@ -23,6 +23,133 @@ namespace imtdeskdb
 {
 
 
+namespace
+{
+
+
+QString RecordValueToIsoString(const QVariant& value)
+{
+	const QDateTime dateTime = value.toDateTime();
+
+	return dateTime.isValid() ? dateTime.toString(Qt::ISODateWithMs) : value.toString();
+}
+
+
+QString TextToSqlOrNull(const QString& value)
+{
+	return value.isEmpty() ? QStringLiteral("NULL") : QStringLiteral("'%1'").arg(imtdb::EscapeSql(value));
+}
+
+
+// Invalid input is stored as NULL so a malformed client value cannot break the statement.
+QString DateToSqlOrNull(const QString& isoValue)
+{
+	const QDateTime dateTime = QDateTime::fromString(isoValue, Qt::ISODateWithMs);
+	if (!dateTime.isValid()){
+		return QStringLiteral("NULL");
+	}
+
+	return QStringLiteral("'%1'").arg(dateTime.toUTC().toString(Qt::ISODateWithMs));
+}
+
+
+} // namespace
+
+
+QString CSupportTicketDbDelegateComp::CreateExtendedFieldsUpdateQuery(
+		const imtdesk::ISupportTicket& ticket,
+		const QString& ticketId) const
+{
+	QStringList assignments;
+	assignments << QStringLiteral(R"("WorkflowStatus"=%1)").arg(int(ticket.GetWorkflowStatus()));
+	assignments << QStringLiteral(R"("StartDate"=%1)").arg(DateToSqlOrNull(ticket.GetStartDate()));
+	assignments << QStringLiteral(R"("DueDate"=%1)").arg(DateToSqlOrNull(ticket.GetDueDate()));
+	assignments << QStringLiteral(R"("PlannedEffort"=%1)").arg(qMax(0, ticket.GetPlannedEffort()));
+	assignments << QStringLiteral(R"("SourceKind"=%1)").arg(int(ticket.GetSourceKind()));
+	assignments << QStringLiteral(R"("ConnectorId"=%1)").arg(TextToSqlOrNull(QString::fromUtf8(ticket.GetConnectorId())));
+
+	return QStringLiteral(R"(UPDATE "Tickets" SET %1 WHERE "Id"='%2';)")
+			.arg(assignments.join(QStringLiteral(", ")), imtdb::EscapeSql(ticketId));
+}
+
+
+void CSupportTicketDbDelegateComp::EnsureExtendedColumns() const
+{
+	if (!TableExists("Tickets")){
+		return;
+	}
+
+	const bool isSqlite = IsSqliteDatabase();
+	const QString timestampType = isSqlite ? QStringLiteral("TEXT") : QStringLiteral("TIMESTAMP WITHOUT TIME ZONE");
+
+	const QList<QPair<QString, QString>> columns = {
+		{QStringLiteral("WorkflowStatus"), QStringLiteral("INTEGER NOT NULL DEFAULT 0")},
+		{QStringLiteral("StartDate"), timestampType},
+		{QStringLiteral("DueDate"), timestampType},
+		{QStringLiteral("PlannedEffort"), QStringLiteral("INTEGER NOT NULL DEFAULT 0")},
+		{QStringLiteral("SourceKind"), QStringLiteral("INTEGER NOT NULL DEFAULT 0")},
+		{QStringLiteral("ConnectorId"), QStringLiteral("TEXT")}
+	};
+
+	bool workflowStatusAdded = false;
+	for (const QPair<QString, QString>& column : columns){
+		const QString checkQuery = isSqlite
+				? QStringLiteral("SELECT COUNT(*) > 0 FROM pragma_table_info('Tickets') WHERE name = '%1';").arg(column.first)
+				: QStringLiteral("SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'Tickets' AND column_name = '%1');").arg(column.first);
+
+		QSqlError checkError;
+		QSqlQuery checkResult = m_databaseEngineCompPtr->ExecSqlQuery(checkQuery.toUtf8(), &checkError);
+		if (checkError.type() != QSqlError::NoError || !checkResult.next() || checkResult.value(0).toBool()){
+			continue;
+		}
+
+		const QString alterQuery = QStringLiteral(R"(ALTER TABLE "Tickets" ADD COLUMN "%1" %2;)").arg(column.first, column.second);
+		QSqlError alterError;
+		m_databaseEngineCompPtr->ExecSqlQuery(alterQuery.toUtf8(), &alterError);
+		if (alterError.type() != QSqlError::NoError){
+			SendErrorMessage(0, QStringLiteral("Tickets.%1 column could not be added: %2").arg(column.first, alterError.text()));
+		}
+		else if (column.first == QLatin1String("WorkflowStatus")){
+			workflowStatusAdded = true;
+		}
+	}
+
+	if (workflowStatusAdded){
+		// Derive workflow state of pre-existing tickets from the legacy Open/Closed status.
+		const QByteArray backfillQuery = QStringLiteral(
+				"UPDATE \"Tickets\" SET \"WorkflowStatus\" = CASE "
+				"WHEN \"Status\" = %1 AND \"StateReason\" = %2 THEN %3 "
+				"WHEN \"Status\" = %1 THEN %4 "
+				"WHEN \"AssigneeIds\" <> '' THEN %5 "
+				"ELSE %6 END;")
+				.arg(int(imtdesk::ISupportTicket::TS_CLOSED))
+				.arg(int(imtdesk::ISupportTicket::SR_NOT_PLANNED))
+				.arg(int(imtdesk::ISupportTicket::WS_REJECTED))
+				.arg(int(imtdesk::ISupportTicket::WS_CLOSED))
+				.arg(int(imtdesk::ISupportTicket::WS_ASSIGNED))
+				.arg(int(imtdesk::ISupportTicket::WS_NEW))
+				.toUtf8();
+		QSqlError backfillError;
+		m_databaseEngineCompPtr->ExecSqlQuery(backfillQuery, &backfillError);
+		if (backfillError.type() != QSqlError::NoError){
+			SendErrorMessage(0, QStringLiteral("Tickets.WorkflowStatus backfill failed: %1").arg(backfillError.text()));
+		}
+	}
+
+	const QByteArrayList indexQueries = {
+		QByteArrayLiteral(R"(CREATE INDEX IF NOT EXISTS "IX_Tickets_DueDate" ON "Tickets" ("DueDate");)"),
+		QByteArrayLiteral(R"(CREATE INDEX IF NOT EXISTS "IX_Tickets_WorkflowStatus" ON "Tickets" ("WorkflowStatus");)")
+	};
+	for (const QByteArray& indexQuery : indexQueries){
+		QSqlError indexError;
+		m_databaseEngineCompPtr->ExecSqlQuery(indexQuery, &indexError);
+		if (indexError.type() != QSqlError::NoError){
+			SendErrorMessage(0, QStringLiteral("Tickets index could not be created: %1").arg(indexError.text()));
+		}
+	}
+}
+
+
 QString CSupportTicketDbDelegateComp::EscapeSqlLikePattern(const QString& value) const
 {
 	QString escaped = value;
@@ -210,6 +337,24 @@ istd::IChangeableUniquePtr CSupportTicketDbDelegateComp::CreateObjectFromRecord(
 		QDateTime dt = val.toDateTime();
 		ticketPtr->SetResolvedAt(dt.isValid() ? dt.toString(Qt::ISODateWithMs) : val.toString());
 	}
+	if (record.contains("WorkflowStatus")){
+		ticketPtr->SetWorkflowStatus(static_cast<imtdesk::ISupportTicket::WorkflowStatus>(record.value("WorkflowStatus").toInt()));
+	}
+	if (record.contains("StartDate")){
+		ticketPtr->SetStartDate(RecordValueToIsoString(record.value("StartDate")));
+	}
+	if (record.contains("DueDate")){
+		ticketPtr->SetDueDate(RecordValueToIsoString(record.value("DueDate")));
+	}
+	if (record.contains("PlannedEffort")){
+		ticketPtr->SetPlannedEffort(record.value("PlannedEffort").toInt());
+	}
+	if (record.contains("SourceKind")){
+		ticketPtr->SetSourceKind(static_cast<imtdesk::ISupportTicket::SourceKind>(record.value("SourceKind").toInt()));
+	}
+	if (record.contains("ConnectorId")){
+		ticketPtr->SetConnectorId(record.value("ConnectorId").toString().toUtf8());
+	}
 	// EntityReferences are loaded from the TicketEntityReferences junction table
 	if (m_databaseEngineCompPtr.IsValid() && record.contains("Id")){
 		QByteArray ticketId = imtdb::VariantToByteArray(record.value("Id"));
@@ -330,6 +475,8 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CSupportTicketDbDelegateComp::Cre
 		.arg(nowUtc)
 		.arg(nowUtc);
 
+	combinedQuery += QStringLiteral("\n") + CreateExtendedFieldsUpdateQuery(*ticketPtr, QString::fromUtf8(ticketId));
+
 	// INSERT into TicketEntityReferences junction table using entity reference IDs
 	const QByteArrayList entityRefIds = ticketPtr->GetEntityReferences();
 	for (const QByteArray& refId : entityRefIds){
@@ -420,6 +567,8 @@ QByteArray CSupportTicketDbDelegateComp::CreateUpdateObjectQuery(
 		.arg(closedSql)
 		.arg(nowUtc)
 		.arg(objectId);
+
+	combinedQuery += QStringLiteral("\n") + CreateExtendedFieldsUpdateQuery(*ticketPtr, QString::fromUtf8(objectId));
 
 	// Delete old junction rows and re-insert entity references using IDs
 	combinedQuery += QString(
@@ -579,6 +728,8 @@ void CSupportTicketDbDelegateComp::OnComponentCreated()
 			qWarning() << "Tickets.AssigneeIds normalization warning:" << migrationError.text();
 		}
 	}
+
+	EnsureExtendedColumns();
 }
 
 

@@ -190,8 +190,10 @@
                                 <Value>number</Value>
                                 <Value>title</Value>
                                 <Value>status</Value>
+                                <Value>workflowStatus</Value>
                                 <Value>priority</Value>
                                 <Value>assignee</Value>
+                                <Value>dueDate</Value>
                                 <Value>createdAt</Value>
                             </Values>
                         </Data>
@@ -202,8 +204,10 @@
                                 <Value>#</Value>
                                 <Value>Title</Value>
                                 <Value>Status</Value>
+                                <Value>Progress</Value>
                                 <Value>Priority</Value>
                                 <Value>Assignees</Value>
+                                <Value>Due</Value>
                                 <Value>Created</Value>
                             </Values>
                         </Data>
@@ -214,7 +218,9 @@
                                 <Value>title</Value>
                                 <Value>number</Value>
                                 <Value>status</Value>
+                                <Value>workflowStatus</Value>
                                 <Value>priority</Value>
+                                <Value>dueDate</Value>
                                 <Value>createdAt</Value>
                             </Values>
                         </Data>
@@ -303,6 +309,9 @@
                     <AttributeInfo Id="ChatService" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="ChatService"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="DispatchPermissionId" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="/SupportTickets/Dispatch"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="EntityReferenceStorage" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="EntityReferenceStorage"/>
                     </AttributeInfo>
@@ -347,6 +356,7 @@
                             <Values>
                                 <Value>CollectionDocumentService</Value>
                                 <Value>TicketsChangeNotifier</Value>
+                                <Value>SourceProductNotifications</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>
@@ -435,6 +445,10 @@
                                 <Value>priority</Value>
                                 <Value>createdAt</Value>
                                 <Value>number</Value>
+                                <Value>workflowStatus</Value>
+                                <Value>dueDate</Value>
+                                <Value>startDate</Value>
+                                <Value>sourceKind</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>
@@ -447,6 +461,10 @@
                                 <Value>Priority</Value>
                                 <Value>CreatedAt</Value>
                                 <Value>Number</Value>
+                                <Value>WorkflowStatus</Value>
+                                <Value>DueDate</Value>
+                                <Value>StartDate</Value>
+                                <Value>SourceKind</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>
@@ -489,6 +507,9 @@
                     <AttributeInfo Id="CollectionDocumentService" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="CollectionDocumentService"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="DispatchPermissionId" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="/SupportTickets/Dispatch"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="EntityReferenceStorage" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="EntityReferenceStorage"/>
                     </AttributeInfo>
@@ -507,6 +528,12 @@
                     <AttributeInfo Id="TicketCollection" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="TicketSqlRepository"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="TicketActionCollection" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="TicketActionSqlRepository"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TicketActionFactory" Type="Factory" ExportId="">
+                        <Data IsEnabled="true" Value="TicketAction"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -517,6 +544,29 @@
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="UserGroupInfoProvider" Type="Reference" ExportId="UserGroupInfoProvider">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="TicketAction" PackageId="ImtDeskPck" ComponentId="TicketAction">
+            <Data IsEnabled="true" Flags="2">
+                <AttributeInfoMap/>
+            </Data>
+        </Element>
+        <Element Id="TicketActionSqlRepository" PackageId="ImtDeskVoce" ComponentId="TicketActionSqlRepository">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="DatabaseEngine" Type="Reference" ExportId="DatabaseEngine">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="VersionInfo" Type="Reference" ExportId="VersionInfo">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                 </AttributeInfoMap>
@@ -542,6 +592,9 @@
                     <AttributeInfo Id="ProductId" Type="Id" ExportId="ProductId">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="SourceProductNotificationSender" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="SourceProductNotifications"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="TicketCollection" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="TicketSqlRepository"/>
                     </AttributeInfo>
@@ -549,6 +602,25 @@
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="UserCollection" Type="Reference" ExportId="UserCollection">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="SourceProductNotifications" PackageId="ImtNotifyGqlPck" ComponentId="RelayedNotificationPublisher">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="CommandIds" Type="Id[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>OnRelayedTicketNotification</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RequestManager" Type="Reference" ExportId="RequestManager">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                 </AttributeInfoMap>
@@ -612,6 +684,9 @@
     </ExportedInterfaces>
     <ExportedComponents>
         <Component ExportedId="AttachmentStorage" ComponentId="AttachmentStorage"/>
+        <Component ExportedId="TicketCollection" ComponentId="TicketSqlRepository"/>
+        <Component ExportedId="TicketActionCollection" ComponentId="TicketActionSqlRepository"/>
+        <Component ExportedId="EntityReferenceStorage" ComponentId="EntityReferenceStorage"/>
         <Component ExportedId="TicketNotificationProducer" ComponentId="TicketNotificationProducer"/>
     </ExportedComponents>
 </Acf>

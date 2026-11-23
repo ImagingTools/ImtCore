@@ -4,6 +4,7 @@
 
 // ImtCore includes
 #include <imtdeskdb/CSupportTicketDbDelegateComp.h>
+#include <imtdeskdb/CTicketActionDbDelegateComp.h>
 #include <imtdeskdb/CEntityReferenceStorageComp.h>
 
 
@@ -15,6 +16,7 @@ namespace ImtDeskDbPck
 
 
 typedef imtdeskdb::CSupportTicketDbDelegateComp SupportTicketDbDelegate;
+typedef imtdeskdb::CTicketActionDbDelegateComp TicketActionDbDelegate;
 typedef imtdeskdb::CEntityReferenceStorageComp EntityReferenceStorage;
 
 

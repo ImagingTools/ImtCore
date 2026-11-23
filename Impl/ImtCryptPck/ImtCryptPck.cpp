@@ -40,6 +40,11 @@ I_EXPORT_COMPONENT(
 			"Protection of a secret at rest by the operating system",
 			"Secret Protection DPAPI");
 
+I_EXPORT_COMPONENT(
+			AesGcmSecretProtector,
+			"Authenticated AES-256-GCM protection of a secret with a key from the environment",
+			"Secret Protection AES GCM");
+
 
 } // namespace ImtCryptPck
 

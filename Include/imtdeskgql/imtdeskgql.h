@@ -4,6 +4,7 @@
 
 // ImtCore includes
 #include <imtdesk/ISupportTicket.h>
+#include <imtgql/IGqlContext.h>
 #include <iprm/IIdParam.h>
 
 // Generated includes
@@ -165,6 +166,162 @@ inline sdl::V1_0::imtdesk::TicketPriority GetSdlTypeFromPriorityType(imtdesk::IS
 	}
 
 	return sdl::V1_0::imtdesk::TicketPriority::Low;
+}
+
+
+inline imtdesk::ISupportTicket::WorkflowStatus GetWorkflowStatusFromSdlType(sdl::V1_0::imtdesk::TicketWorkflowStatus sdlStatus)
+{
+	switch (sdlStatus){
+	case sdl::V1_0::imtdesk::TicketWorkflowStatus::New:
+		return imtdesk::ISupportTicket::WS_NEW;
+	case sdl::V1_0::imtdesk::TicketWorkflowStatus::Triaged:
+		return imtdesk::ISupportTicket::WS_TRIAGED;
+	case sdl::V1_0::imtdesk::TicketWorkflowStatus::Assigned:
+		return imtdesk::ISupportTicket::WS_ASSIGNED;
+	case sdl::V1_0::imtdesk::TicketWorkflowStatus::InProgress:
+		return imtdesk::ISupportTicket::WS_IN_PROGRESS;
+	case sdl::V1_0::imtdesk::TicketWorkflowStatus::OnHold:
+		return imtdesk::ISupportTicket::WS_ON_HOLD;
+	case sdl::V1_0::imtdesk::TicketWorkflowStatus::Resolved:
+		return imtdesk::ISupportTicket::WS_RESOLVED;
+	case sdl::V1_0::imtdesk::TicketWorkflowStatus::Closed:
+		return imtdesk::ISupportTicket::WS_CLOSED;
+	case sdl::V1_0::imtdesk::TicketWorkflowStatus::Rejected:
+		return imtdesk::ISupportTicket::WS_REJECTED;
+	}
+
+	return imtdesk::ISupportTicket::WS_NEW;
+}
+
+
+inline sdl::V1_0::imtdesk::TicketWorkflowStatus GetSdlTypeFromWorkflowStatus(imtdesk::ISupportTicket::WorkflowStatus status)
+{
+	switch (status){
+	case imtdesk::ISupportTicket::WS_NEW:
+		return sdl::V1_0::imtdesk::TicketWorkflowStatus::New;
+	case imtdesk::ISupportTicket::WS_TRIAGED:
+		return sdl::V1_0::imtdesk::TicketWorkflowStatus::Triaged;
+	case imtdesk::ISupportTicket::WS_ASSIGNED:
+		return sdl::V1_0::imtdesk::TicketWorkflowStatus::Assigned;
+	case imtdesk::ISupportTicket::WS_IN_PROGRESS:
+		return sdl::V1_0::imtdesk::TicketWorkflowStatus::InProgress;
+	case imtdesk::ISupportTicket::WS_ON_HOLD:
+		return sdl::V1_0::imtdesk::TicketWorkflowStatus::OnHold;
+	case imtdesk::ISupportTicket::WS_RESOLVED:
+		return sdl::V1_0::imtdesk::TicketWorkflowStatus::Resolved;
+	case imtdesk::ISupportTicket::WS_CLOSED:
+		return sdl::V1_0::imtdesk::TicketWorkflowStatus::Closed;
+	case imtdesk::ISupportTicket::WS_REJECTED:
+		return sdl::V1_0::imtdesk::TicketWorkflowStatus::Rejected;
+	}
+
+	return sdl::V1_0::imtdesk::TicketWorkflowStatus::New;
+}
+
+
+inline imtdesk::ISupportTicket::SourceKind GetSourceKindFromSdlType(sdl::V1_0::imtdesk::TicketSourceKind sdlSourceKind)
+{
+	switch (sdlSourceKind){
+	case sdl::V1_0::imtdesk::TicketSourceKind::Internal:
+		return imtdesk::ISupportTicket::SK_INTERNAL;
+	case sdl::V1_0::imtdesk::TicketSourceKind::External:
+		return imtdesk::ISupportTicket::SK_EXTERNAL;
+	}
+
+	return imtdesk::ISupportTicket::SK_INTERNAL;
+}
+
+
+inline sdl::V1_0::imtdesk::TicketSourceKind GetSdlTypeFromSourceKind(imtdesk::ISupportTicket::SourceKind sourceKind)
+{
+	switch (sourceKind){
+	case imtdesk::ISupportTicket::SK_INTERNAL:
+		return sdl::V1_0::imtdesk::TicketSourceKind::Internal;
+	case imtdesk::ISupportTicket::SK_EXTERNAL:
+		return sdl::V1_0::imtdesk::TicketSourceKind::External;
+	}
+
+	return sdl::V1_0::imtdesk::TicketSourceKind::Internal;
+}
+
+
+/**
+	Sets the workflow status and keeps the legacy Open/Closed status, state reason
+	and resolution/closing timestamps consistent with it.
+*/
+inline void ApplyWorkflowStatus(imtdesk::ISupportTicket& ticket, imtdesk::ISupportTicket::WorkflowStatus workflowStatus, const QString& nowUtc)
+{
+	const imtdesk::ISupportTicket::WorkflowStatus previousStatus = ticket.GetWorkflowStatus();
+	ticket.SetWorkflowStatus(workflowStatus);
+
+	switch (workflowStatus){
+	case imtdesk::ISupportTicket::WS_RESOLVED:
+		ticket.SetStatus(imtdesk::ISupportTicket::TS_OPEN);
+		if (ticket.GetResolvedAt().isEmpty()){
+			ticket.SetResolvedAt(nowUtc);
+		}
+		break;
+	case imtdesk::ISupportTicket::WS_CLOSED:
+		ticket.SetStatus(imtdesk::ISupportTicket::TS_CLOSED);
+		ticket.SetStateReason(imtdesk::ISupportTicket::SR_COMPLETED);
+		if (ticket.GetResolvedAt().isEmpty()){
+			ticket.SetResolvedAt(nowUtc);
+		}
+		if (ticket.GetClosedAt().isEmpty()){
+			ticket.SetClosedAt(nowUtc);
+		}
+		break;
+	case imtdesk::ISupportTicket::WS_REJECTED:
+		ticket.SetStatus(imtdesk::ISupportTicket::TS_CLOSED);
+		ticket.SetStateReason(imtdesk::ISupportTicket::SR_NOT_PLANNED);
+		if (ticket.GetClosedAt().isEmpty()){
+			ticket.SetClosedAt(nowUtc);
+		}
+		break;
+	default:
+		ticket.SetStatus(imtdesk::ISupportTicket::TS_OPEN);
+		if (previousStatus == imtdesk::ISupportTicket::WS_RESOLVED
+					|| previousStatus == imtdesk::ISupportTicket::WS_CLOSED
+					|| previousStatus == imtdesk::ISupportTicket::WS_REJECTED){
+			ticket.SetStateReason(imtdesk::ISupportTicket::SR_REOPENED);
+			ticket.SetResolvedAt(QString());
+			ticket.SetClosedAt(QString());
+		}
+		break;
+	}
+}
+
+
+/**
+	Derives the workflow status after a client changed only the legacy Open/Closed status.
+*/
+inline void SyncWorkflowStatusFromLegacyStatus(imtdesk::ISupportTicket& ticket)
+{
+	const imtdesk::ISupportTicket::WorkflowStatus workflowStatus = ticket.GetWorkflowStatus();
+	const bool isTerminal = workflowStatus == imtdesk::ISupportTicket::WS_CLOSED
+				|| workflowStatus == imtdesk::ISupportTicket::WS_REJECTED;
+
+	if (ticket.GetStatus() == imtdesk::ISupportTicket::TS_CLOSED && !isTerminal){
+		ticket.SetWorkflowStatus(ticket.GetStateReason() == imtdesk::ISupportTicket::SR_NOT_PLANNED
+					? imtdesk::ISupportTicket::WS_REJECTED
+					: imtdesk::ISupportTicket::WS_CLOSED);
+	}
+	else if (ticket.GetStatus() == imtdesk::ISupportTicket::TS_OPEN && isTerminal){
+		ticket.SetWorkflowStatus(ticket.GetAssigneeIds().isEmpty()
+					? imtdesk::ISupportTicket::WS_NEW
+					: imtdesk::ISupportTicket::WS_IN_PROGRESS);
+	}
+}
+
+
+/**
+	Marks a new ticket as external when the server of another product created it on behalf of its user.
+*/
+inline void ApplyTicketSource(imtdesk::ISupportTicket& ticket, const imtgql::IGqlContext* contextPtr)
+{
+	const QByteArray sourceProductId = (contextPtr != nullptr) ? contextPtr->GetServerProductId() : QByteArray();
+	ticket.SetSourceKind(sourceProductId.isEmpty() ? imtdesk::ISupportTicket::SK_INTERNAL : imtdesk::ISupportTicket::SK_EXTERNAL);
+	ticket.SetConnectorId(sourceProductId);
 }
 
 

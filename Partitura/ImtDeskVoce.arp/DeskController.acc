@@ -232,6 +232,9 @@
     </ExportedInterfaces>
     <ExportedComponents>
         <Component ExportedId="AttachmentStorage" ComponentId="TicketController/AttachmentStorage"/>
+        <Component ExportedId="TicketCollection" ComponentId="TicketController/TicketCollection"/>
+        <Component ExportedId="TicketActionCollection" ComponentId="TicketController/TicketActionCollection"/>
+        <Component ExportedId="EntityReferenceStorage" ComponentId="TicketController/EntityReferenceStorage"/>
         <Component ExportedId="TicketNotificationProducer" ComponentId="TicketController/TicketNotificationProducer"/>
     </ExportedComponents>
 </Acf>

@@ -27,6 +27,7 @@ public:
 		I_ASSIGN(m_userCollectionCompPtr, "UserCollection", "Collection of users", true, "UserCollection");
 		I_ASSIGN(m_userGroupInfoProviderCompPtr, "UserGroupInfoProvider", "User group info provider for permissions", true, "UserGroupInfoProvider");
 		I_ASSIGN(m_chatServiceCompPtr, "ChatService", "Chat service for conversation creation", false, "ChatService");
+		I_ASSIGN(m_dispatchPermissionIdAttrPtr, "DispatchPermissionId", "Permission allowing to see the dispatch queue; empty - administrators only", false, "");
 	I_END_COMPONENT;
 
 protected:
@@ -39,6 +40,17 @@ protected:
 				const sdl::V1_0::imtdesk::CCreateEntityContextTicketGqlRequest& createEntityContextTicketRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtdesk::CMyTicketsPayload OnMyTickets(
+				const sdl::V1_0::imtdesk::CMyTicketsGqlRequest& myTicketsRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtdesk::CInboxTicketsPayload OnInboxTickets(
+				const sdl::V1_0::imtdesk::CInboxTicketsGqlRequest& inboxTicketsRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+
+private:
+	sdl::V1_0::imtdesk::CTicketItemData CreateTicketItem(const imtdesk::ISupportTicket& ticket, const QByteArray& typeId) const;
 
 private:
 	I_REF(imtbase::IObjectCollection, m_ticketCollectionCompPtr);
@@ -47,6 +59,7 @@ private:
 	I_REF(imtbase::IObjectCollection, m_userCollectionCompPtr);
 	I_REF(imtauth::IUserGroupInfoProvider, m_userGroupInfoProviderCompPtr);
 	I_REF(imtchat::IChatService, m_chatServiceCompPtr);
+	I_ATTR(QByteArray, m_dispatchPermissionIdAttrPtr);
 };
 
 
