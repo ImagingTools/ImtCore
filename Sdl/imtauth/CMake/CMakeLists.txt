@@ -18,6 +18,7 @@ add_custom_target(${PROJECT_NAME}-SDL-related-files SOURCES
 			${CMAKE_CURRENT_LIST_DIR}/../1.0/ProductPermissionCatalog.sdl
 			${CMAKE_CURRENT_LIST_DIR}/../1.0/ConnectedProducts.sdl
 			${CMAKE_CURRENT_LIST_DIR}/../1.0/ConnectedProductCollectionDocumentService.sdl
+			${CMAKE_CURRENT_LIST_DIR}/../1.0/ConnectedProductCredentials.sdl
 			${CMAKE_CURRENT_LIST_DIR}/../1.0/Tenants.sdl
 			${CMAKE_CURRENT_LIST_DIR}/../1.0/TenantCollectionDocumentService.sdl
 			${CMAKE_CURRENT_LIST_DIR}/../1.0/RelationshipCollectionDocumentService.sdl
@@ -72,6 +73,10 @@ ImtCoreCustomConfigureSdlCppQml(CXX QML
 
 ImtCoreCustomConfigureSdlCppQml(CXX QML
 			SCHEMA_PATH	"${CMAKE_CURRENT_LIST_DIR}/../1.0/ConnectedProductCollectionDocumentService.sdl"
+			VERSION		"1.0")
+
+ImtCoreCustomConfigureSdlCppQml(CXX QML
+			SCHEMA_PATH	"${CMAKE_CURRENT_LIST_DIR}/../1.0/ConnectedProductCredentials.sdl"
 			VERSION		"1.0")
 
 ImtCoreCustomConfigureSdlCppQml(CXX QML

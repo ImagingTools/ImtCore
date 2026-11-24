@@ -3,7 +3,10 @@
 
 
 // ImtCore includes
+#include <imtauth/IConnectedProductStatusProvider.h>
+#include <imtauth/IServerEnrollmentStore.h>
 #include <imtbase/IObjectCollection.h>
+#include <imtcrypt/ISecretProtector.h>
 #include <imtdoc/IDocumentService.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/ConnectedProductCollectionDocumentService_fwd.h>
 
@@ -23,6 +26,9 @@ public:
 
 	I_BEGIN_COMPONENT(CConnectedProductCollectionDocumentServiceComp)
 		I_ASSIGN(m_documentManagerCompPtr, "CollectionDocumentService", "Collection document manager", false, "CollectionDocumentService");
+		I_ASSIGN(m_enrollmentStoreCompPtr, "EnrollmentStore", "Servers that asked to be connected: they tell the product and the client ID of an entry", false, "EnrollmentStore");
+		I_ASSIGN(m_statusProviderCompPtr, "ConnectionStatusProvider", "Tells whether the server of a product is connected over a WebSocket", false, "ConnectionStatusProvider");
+		I_ASSIGN(m_secretProtectorCompPtr, "SecretProtector", "Protection of the stored credential passwords; without it no password can be stored", false, "SecretProtector");
 	I_END_COMPONENT
 
 protected:
@@ -38,6 +44,9 @@ protected:
 
 private:
 	I_REF(imtdoc::IDocumentService, m_documentManagerCompPtr);
+	I_REF(imtauth::IServerEnrollmentStore, m_enrollmentStoreCompPtr);
+	I_REF(imtauth::IConnectedProductStatusProvider, m_statusProviderCompPtr);
+	I_REF(imtcrypt::ISecretProtector, m_secretProtectorCompPtr);
 };
 
 

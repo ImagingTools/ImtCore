@@ -137,6 +137,8 @@ type TicketItemData {
 	startDate: String
 	dueDate: String
 	sourceKind: TicketSourceKind
+	projectId: ID
+	installedProductId: ID
 }
 
 type TicketData {
@@ -171,6 +173,9 @@ type TicketData {
 	sourceKind: TicketSourceKind
 	# Product whose server created the ticket; empty for tickets created here.
 	connectorId: ID
+	# Project and installed product the ticket is about; empty if none.
+	projectId: ID
+	installedProductId: ID
 }
 
 input TicketsListInput {

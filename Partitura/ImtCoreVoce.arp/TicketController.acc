@@ -193,6 +193,8 @@
                                 <Value>workflowStatus</Value>
                                 <Value>priority</Value>
                                 <Value>assignee</Value>
+                                <Value>projectId</Value>
+                                <Value>installedProductId</Value>
                                 <Value>dueDate</Value>
                                 <Value>createdAt</Value>
                             </Values>
@@ -207,6 +209,8 @@
                                 <Value>Progress</Value>
                                 <Value>Priority</Value>
                                 <Value>Assignees</Value>
+                                <Value>Project</Value>
+                                <Value>Installed product</Value>
                                 <Value>Due</Value>
                                 <Value>Created</Value>
                             </Values>
@@ -220,6 +224,7 @@
                                 <Value>status</Value>
                                 <Value>workflowStatus</Value>
                                 <Value>priority</Value>
+                                <Value>installedProductId</Value>
                                 <Value>dueDate</Value>
                                 <Value>createdAt</Value>
                             </Values>
@@ -449,6 +454,8 @@
                                 <Value>dueDate</Value>
                                 <Value>startDate</Value>
                                 <Value>sourceKind</Value>
+                                <Value>projectId</Value>
+                                <Value>installedProductId</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>
@@ -465,6 +472,8 @@
                                 <Value>DueDate</Value>
                                 <Value>StartDate</Value>
                                 <Value>SourceKind</Value>
+                                <Value>ProjectId</Value>
+                                <Value>InstalledProductId</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>

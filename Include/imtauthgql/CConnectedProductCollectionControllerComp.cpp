@@ -10,7 +10,10 @@
 #include <imtauth/CConnectedProductDocumentValidatorComp.h>
 #include <imtauth/CProductPermissionSnapshot.h>
 #include <imtauthgql/imtauthgql.h>
+#include <imtauthgql/CConnectedProductRepresentation.h>
 #include <imtbase/IObjectCollectionIterator.h>
+#include <imtauth/imtauth.h>
+#include <imtservergql/imtservergql.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/ConnectedProducts.h>
 
 
@@ -56,6 +59,28 @@ bool CConnectedProductCollectionControllerComp::CreateRepresentationFromObject(
 	if (requestInfo.items.isProductDescriptionRequested){
 		representationObject.productDescription = productPtr->GetProductDescription();
 	}
+	if (requestInfo.items.isBaseProductIdRequested || requestInfo.items.isClientIdRequested){
+		QByteArray baseProductId;
+		QByteArray clientId;
+		CConnectedProductRepresentation::SplitCatalogId(productPtr->GetProductId(), m_enrollmentStoreCompPtr.GetPtr(), baseProductId, clientId);
+		representationObject.baseProductId = baseProductId;
+		representationObject.clientId = clientId;
+	}
+	if (requestInfo.items.isLocationRequested){
+		representationObject.location = productPtr->GetLocation();
+	}
+	if (requestInfo.items.isAccessUrlRequested){
+		representationObject.accessUrl = productPtr->GetAccessUrl();
+	}
+	if (requestInfo.items.isProjectIdRequested){
+		representationObject.projectId = productPtr->GetProjectId();
+	}
+	if (requestInfo.items.isIsOnlineRequested){
+		representationObject.isOnline = m_statusProviderCompPtr.IsValid() && m_statusProviderCompPtr->IsProductConnected(productPtr->GetProductId());
+	}
+	if (requestInfo.items.isLastConnectedAtRequested){
+		representationObject.lastConnectedAt = CConnectedProductRepresentation::GetLastConnectedAt(productPtr->GetProductId(), m_statusProviderCompPtr.GetPtr());
+	}
 	FillServerState(productPtr->GetProductId(), listRequest, representationObject);
 	if (requestInfo.items.isAddedRequested){
 		representationObject.added = objectCollectionIterator.GetElementInfo("Added").toDateTime().toUTC().toLocalTime().toString("dd.MM.yyyy hh:mm:ss");
@@ -74,7 +99,11 @@ istd::IChangeableUniquePtr CConnectedProductCollectionControllerComp::CreateObje
 			QString& errorMessage) const
 {
 	const QByteArray productId = representation.productId ? QByteArray(*representation.productId) : QByteArray();
-	const QString name = representation.name ? QString(*representation.name) : QString();
+	QString name = representation.name ? QString(*representation.name) : QString();
+	if (name.isEmpty()){
+		// An installed product is named by its catalog ID <ProductId>-<ClientId>
+		name = QString::fromUtf8(productId);
+	}
 	if (name.isEmpty()){
 		errorMessage = QStringLiteral("Product name can't be empty!");
 
@@ -101,6 +130,10 @@ istd::IChangeableUniquePtr CConnectedProductCollectionControllerComp::CreateObje
 		return nullptr;
 	}
 
+	if (!CConnectedProductRepresentation::ApplyRepresentation(representation, m_secretProtectorCompPtr.GetPtr(), *instancePtr, errorMessage)){
+		return nullptr;
+	}
+
 	newObjectId = objectId;
 
 	return instancePtr;
@@ -124,6 +157,7 @@ bool CConnectedProductCollectionControllerComp::CreateRepresentationFromObject(
 	representationPayload.productId = productPtr->GetProductId();
 	representationPayload.name = productPtr->GetProductName();
 	representationPayload.description = productPtr->GetProductDescription();
+	CConnectedProductRepresentation::FillRepresentation(*productPtr, m_enrollmentStoreCompPtr.GetPtr(), m_statusProviderCompPtr.GetPtr(), representationPayload);
 
 	return true;
 }
@@ -151,7 +185,7 @@ bool CConnectedProductCollectionControllerComp::UpdateObjectFromRepresentationRe
 		return false;
 	}
 
-	const QString name = representation.name ? QString(*representation.name) : QString();
+	const QString name = representation.name ? QString(*representation.name) : productPtr->GetProductName();
 	if (name.isEmpty()){
 		errorMessage = QStringLiteral("Product name can't be empty!");
 
@@ -163,7 +197,7 @@ bool CConnectedProductCollectionControllerComp::UpdateObjectFromRepresentationRe
 		productPtr->SetProductDescription(*representation.description);
 	}
 
-	return true;
+	return CConnectedProductRepresentation::ApplyRepresentation(representation, m_secretProtectorCompPtr.GetPtr(), *productPtr, errorMessage);
 }
 
 
@@ -213,7 +247,18 @@ bool CConnectedProductCollectionControllerComp::OnBeforeRemoveElements(const QBy
 
 bool CConnectedProductCollectionControllerComp::CheckPermissions(const imtgql::CGqlRequest& gqlRequest, QString& /*errorMessage*/) const
 {
-	return IsSuperuserSessionRequest(gqlRequest);
+	if (IsSuperuserSessionRequest(gqlRequest)){
+		return true;
+	}
+
+	// The list carries no secrets: a user holding the permission may read it, e.g. to choose a product
+	const QByteArray listPermissionId = m_listPermissionIdAttrPtr.IsValid() ? *m_listPermissionIdAttrPtr : QByteArray();
+	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+	if (listPermissionId.isEmpty() || contextPtr == nullptr || gqlRequest.GetCommandId() != QByteArrayLiteral("ConnectedProductsList")){
+		return false;
+	}
+
+	return imtauth::HasPermission(imtservergql::GetUserPermissions(*contextPtr), listPermissionId);
 }
 
 
@@ -302,8 +347,14 @@ void CConnectedProductCollectionControllerComp::FillServerState(
 		representationObject.productVersion = GetPublishedVersion(productId);
 	}
 
-	if (!requestInfo.items.isStatusRequested && !requestInfo.items.isTokenCreatedAtRequested && !requestInfo.items.isLastUsedAtRequested){
+	if (!requestInfo.items.isStatusRequested && !requestInfo.items.isTokenCreatedAtRequested && !requestInfo.items.isLastUsedAtRequested && !requestInfo.items.isEnrollmentStatusRequested){
 		return;
+	}
+
+	imtauth::IServerEnrollmentStore::Enrollment enrollment;
+	const bool isEnrolled = m_enrollmentStoreCompPtr.IsValid() && m_enrollmentStoreCompPtr->GetEnrollment(productId, enrollment);
+	if (requestInfo.items.isEnrollmentStatusRequested && isEnrolled){
+		representationObject.enrollmentStatus = imtauth::ToString(enrollment.status);
 	}
 
 	QDateTime oldestTokenTime;
@@ -336,11 +387,20 @@ void CConnectedProductCollectionControllerComp::FillServerState(
 		if (!GetOwnProductId().isEmpty() && productId == GetOwnProductId()){
 			status = QStringLiteral("This server");
 		}
+		else if (isEnrolled && enrollment.status == imtauth::IServerEnrollmentStore::ES_PENDING){
+			status = QStringLiteral("Waiting for approval");
+		}
+		else if (isEnrolled && enrollment.status == imtauth::IServerEnrollmentStore::ES_REJECTED){
+			status = QStringLiteral("Rejected");
+		}
 		else if (!areTokensRead){
 			status = QStringLiteral("Unknown");
 		}
 		else if (!hasActiveToken){
 			status = QStringLiteral("No token");
+		}
+		else if (m_statusProviderCompPtr.IsValid()){
+			status = CConnectedProductRepresentation::GetConnectionStatus(productId, m_statusProviderCompPtr.GetPtr());
 		}
 		else if (!lastUsedTime.isValid()){
 			status = QStringLiteral("Never connected");

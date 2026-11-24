@@ -82,6 +82,10 @@ public:
 	virtual void SetSourceKind(SourceKind sourceKind) override;
 	virtual QByteArray GetConnectorId() const override;
 	virtual void SetConnectorId(const QByteArray& connectorId) override;
+	virtual QByteArray GetProjectId() const override;
+	virtual void SetProjectId(const QByteArray& projectId) override;
+	virtual QByteArray GetInstalledProductId() const override;
+	virtual void SetInstalledProductId(const QByteArray& installedProductId) override;
 
 	// reimplemented (iser::ISerializable)
 	virtual bool Serialize(iser::IArchive& archive) override;
@@ -120,6 +124,8 @@ private:
 	int m_plannedEffort = 0;
 	SourceKind m_sourceKind = SK_INTERNAL;
 	QByteArray m_connectorId;
+	QByteArray m_projectId;
+	QByteArray m_installedProductId;
 };
 
 

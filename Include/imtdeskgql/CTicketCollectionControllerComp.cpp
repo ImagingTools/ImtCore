@@ -92,6 +92,8 @@ bool CTicketCollectionControllerComp::CreateRepresentationFromObject(
 	representationObject.startDate = ticketPtr->GetStartDate();
 	representationObject.dueDate = ticketPtr->GetDueDate();
 	representationObject.sourceKind = imtdeskgql::GetSdlTypeFromSourceKind(ticketPtr->GetSourceKind());
+	representationObject.projectId = ticketPtr->GetProjectId();
+	representationObject.installedProductId = ticketPtr->GetInstalledProductId();
 
 	return true;
 }

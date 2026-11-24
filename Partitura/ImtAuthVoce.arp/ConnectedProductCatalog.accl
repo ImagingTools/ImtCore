@@ -12,6 +12,7 @@
         <Element ComponentName="ProductCollectionController" X="400" Y="50" Note=""/>
         <Element ComponentName="CollectionHeadersProvider" X="750" Y="50" Note=""/>
         <Element ComponentName="ProductDocumentService" X="400" Y="150" Note=""/>
+        <Element ComponentName="CredentialController" X="1100" Y="50" Note=""/>
         <Element ComponentName="CollectionDocumentService" X="400" Y="250" Note=""/>
         <Element ComponentName="ProductDocumentNameProvider" X="750" Y="200" Note=""/>
         <Element ComponentName="ProductDocumentValidator" X="750" Y="300" Note=""/>

@@ -5,6 +5,7 @@
 // ImtCore includes
 #include <imtauth/CConnectedProduct.h>
 #include <imtauthgql/imtauthgql.h>
+#include <imtauthgql/CConnectedProductRepresentation.h>
 #include <imtdoc/imtdoc.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/ConnectedProductCollectionDocumentService.h>
 
@@ -44,6 +45,7 @@ sdl::V1_0::imtauth::CConnectedProductData CConnectedProductCollectionDocumentSer
 	response.productId = productPtr->GetProductId();
 	response.name = productPtr->GetProductName();
 	response.description = productPtr->GetProductDescription();
+	CConnectedProductRepresentation::FillRepresentation(*productPtr, m_enrollmentStoreCompPtr.GetPtr(), m_statusProviderCompPtr.GetPtr(), response);
 
 	return response;
 }
@@ -102,8 +104,15 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CConnectedProductCollectionDocument
 	if (data.name){
 		productPtr->SetProductName(*data.name);
 	}
+	if (productPtr->GetProductName().isEmpty()){
+		// An installed product is named by its catalog ID <ProductId>-<ClientId>
+		productPtr->SetProductName(QString::fromUtf8(productPtr->GetProductId()));
+	}
 	if (data.description){
 		productPtr->SetProductDescription(*data.description);
+	}
+	if (!CConnectedProductRepresentation::ApplyRepresentation(data, m_secretProtectorCompPtr.GetPtr(), *productPtr, errorMessage)){
+		return response;
 	}
 
 	if (m_documentManagerCompPtr->SetDocumentData(userLogin, documentId, *documentPtr) != imtdoc::IDocumentService::OS_OK){

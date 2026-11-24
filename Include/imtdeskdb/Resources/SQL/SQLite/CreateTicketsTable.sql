@@ -23,6 +23,8 @@ CREATE TABLE IF NOT EXISTS "Tickets"
     "DueDate"        TEXT,
     "PlannedEffort"  INTEGER NOT NULL DEFAULT 0,
     "SourceKind"     INTEGER NOT NULL DEFAULT 0,
-    "ConnectorId"    TEXT
+    "ConnectorId"    TEXT,
+    "ProjectId"      TEXT,
+    "InstalledProductId" TEXT
 );
 CREATE INDEX IF NOT EXISTS "IX_Tickets_ConversationId" ON "Tickets" ("ConversationId");

@@ -69,6 +69,9 @@
                     <AttributeInfo Id="ClientProductCatalog" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="ClientProductCatalog"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="EnrollmentStore" Type="Reference" ExportId="EnrollmentStore">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>

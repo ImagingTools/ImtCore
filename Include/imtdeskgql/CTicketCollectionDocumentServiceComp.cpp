@@ -139,6 +139,8 @@ sdl::V1_0::imtdesk::CTicketData CTicketCollectionDocumentServiceComp::OnGetTicke
 	if (ticketPtr->GetSourceKind() == imtdesk::ISupportTicket::SK_EXTERNAL){
 		response.connectorId = ticketPtr->GetConnectorId();
 	}
+	response.projectId = ticketPtr->GetProjectId();
+	response.installedProductId = ticketPtr->GetInstalledProductId();
 
 	// Permissions: visibility (admin / reporter / assignee / same-group as reporter).
 	if (!HasTicketVisibility(gqlRequest.GetRequestContext(), ticketPtr, m_userCollectionCompPtr.GetPtr(), m_userGroupInfoProviderCompPtr.GetPtr())){
@@ -516,6 +518,16 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTicketCollectionDocumentServiceCom
 
 	if (ticketInfo.startDate){
 		ticketPtr->SetStartDate(*ticketInfo.startDate);
+	}
+
+	// The server of a product works for one installation: it does not change what a ticket is about
+	const bool isServerRequest = gqlContextPtr != nullptr && !gqlContextPtr->GetServerProductId().isEmpty();
+	if (ticketInfo.projectId && !isServerRequest){
+		ticketPtr->SetProjectId(*ticketInfo.projectId);
+	}
+
+	if (ticketInfo.installedProductId && !isServerRequest){
+		ticketPtr->SetInstalledProductId(*ticketInfo.installedProductId);
 	}
 
 	if (ticketInfo.dueDate){

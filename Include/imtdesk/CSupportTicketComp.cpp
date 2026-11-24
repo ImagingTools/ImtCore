@@ -8,6 +8,9 @@
 #include <iser/CArchiveTag.h>
 #include <iser/CPrimitiveTypesSerializer.h>
 
+// ImtCore includes
+#include <imtcore/Version.h>
+
 
 namespace imtdesk
 {
@@ -447,11 +450,48 @@ void CSupportTicketComp::SetConnectorId(const QByteArray& connectorId)
 }
 
 
+QByteArray CSupportTicketComp::GetProjectId() const
+{
+	return m_projectId;
+}
+
+
+void CSupportTicketComp::SetProjectId(const QByteArray& projectId)
+{
+	if (m_projectId != projectId){
+		istd::CChangeNotifier notifier(this);
+
+		m_projectId = projectId;
+	}
+}
+
+
+QByteArray CSupportTicketComp::GetInstalledProductId() const
+{
+	return m_installedProductId;
+}
+
+
+void CSupportTicketComp::SetInstalledProductId(const QByteArray& installedProductId)
+{
+	if (m_installedProductId != installedProductId){
+		istd::CChangeNotifier notifier(this);
+
+		m_installedProductId = installedProductId;
+	}
+}
+
+
 // reimplemented (iser::ISerializable)
 
 bool CSupportTicketComp::Serialize(iser::IArchive& archive)
 {
 	istd::CChangeNotifier notifier(archive.IsStoring() ? nullptr : this);
+
+	quint32 imtCoreVersion;
+	if (!archive.GetVersionInfo().GetVersionNumber(imtcore::VI_IMTCORE, imtCoreVersion)){
+		imtCoreVersion = 0;
+	}
 
 	bool retVal = true;
 
@@ -578,6 +618,22 @@ bool CSupportTicketComp::Serialize(iser::IArchive& archive)
 	retVal = retVal && archive.Process(m_connectorId);
 	retVal = retVal && archive.EndTag(connectorIdTag);
 
+	if (imtCoreVersion >= 24100){
+		iser::CArchiveTag projectIdTag("ProjectId", "Project ID", iser::CArchiveTag::TT_LEAF);
+		retVal = retVal && archive.BeginTag(projectIdTag);
+		retVal = retVal && archive.Process(m_projectId);
+		retVal = retVal && archive.EndTag(projectIdTag);
+
+		iser::CArchiveTag installedProductIdTag("InstalledProductId", "Installed product ID", iser::CArchiveTag::TT_LEAF);
+		retVal = retVal && archive.BeginTag(installedProductIdTag);
+		retVal = retVal && archive.Process(m_installedProductId);
+		retVal = retVal && archive.EndTag(installedProductIdTag);
+	}
+	else if (!archive.IsStoring()){
+		m_projectId.clear();
+		m_installedProductId.clear();
+	}
+
 	return retVal;
 }
 
@@ -620,6 +676,8 @@ bool CSupportTicketComp::CopyFrom(const IChangeable& object, CompatibilityMode /
 	m_plannedEffort = srcPtr->GetPlannedEffort();
 	m_sourceKind = srcPtr->GetSourceKind();
 	m_connectorId = srcPtr->GetConnectorId();
+	m_projectId = srcPtr->GetProjectId();
+	m_installedProductId = srcPtr->GetInstalledProductId();
 
 	return true;
 }
@@ -658,7 +716,9 @@ bool CSupportTicketComp::IsEqual(const IChangeable& object) const
 		&& m_dueDate == srcPtr->GetDueDate()
 		&& m_plannedEffort == srcPtr->GetPlannedEffort()
 		&& m_sourceKind == srcPtr->GetSourceKind()
-		&& m_connectorId == srcPtr->GetConnectorId();
+		&& m_connectorId == srcPtr->GetConnectorId()
+		&& m_projectId == srcPtr->GetProjectId()
+		&& m_installedProductId == srcPtr->GetInstalledProductId();
 
 	return result;
 }
@@ -706,6 +766,8 @@ bool CSupportTicketComp::ResetData(CompatibilityMode /*mode*/)
 	m_plannedEffort = 0;
 	m_sourceKind = SK_INTERNAL;
 	m_connectorId.clear();
+	m_projectId.clear();
+	m_installedProductId.clear();
 
 	return true;
 }

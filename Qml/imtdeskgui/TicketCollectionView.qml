@@ -21,17 +21,72 @@ RemoteCollectionView {
 	gqlGetListCommandId: ImtdeskImtDeskSdlCommandIds.s_ticketsList
 	documentCollectionFilter: null
 
+	// The assignees are users of the authorization server of the desk. A product whose tickets are kept
+	// by a central desk (its Support page) works with another one, so they are shown only where enabled.
+	property bool showAssignees: false
+
+	// List commands of the projects and the installed products a ticket may be about; empty hides them
+	property string projectsCommandId: ""
+	property string projectsTitleField: "name"
+	property string installedProductsCommandId: ""
+	// An installed product is referred to by its catalog ID <ProductId>-<ClientId>
+	property string installedProductsIdField: "productId"
+	property string installedProductsTitleField: "productId"
+
+	// Project ID -> project name, for the project column
+	property var projectTitles: ({})
+
 	Component.onCompleted: {
 		table.setSortingInfo(TicketItemDataTypeMetaInfo.s_createdAt, "DESC")
-		table.nonSortableColumns = [TicketItemDataTypeMetaInfo.s_assignee]
+		table.nonSortableColumns = [TicketItemDataTypeMetaInfo.s_assignee, TicketItemDataTypeMetaInfo.s_projectId]
 		registerFieldFilterDelegate("statusFilter", statusDelegateFilterComp)
 		registerFieldFilterDelegate("priorityFilter", priorityDelegateFilterComp)
-		registerFieldFilterDelegate("assignedToMeFilter", assignedToMeDelegateFilterComp)
-		registerFieldFilterDelegate("withoutAssigneesFilter", withoutAssigneesDelegateFilterComp)
+		if (container.showAssignees){
+			registerFieldFilterDelegate("assignedToMeFilter", assignedToMeDelegateFilterComp)
+			registerFieldFilterDelegate("withoutAssigneesFilter", withoutAssigneesDelegateFilterComp)
+		}
 		registerFieldFilterDelegate("reportedByMeFilter", reportedByMeDelegateFilterComp)
+		if (container.projectsCommandId !== ""){
+			registerFieldFilterDelegate("projectFilter", projectFilterComp)
+			projectTitlesProvider.updateModel()
+		}
+		if (container.installedProductsCommandId !== ""){
+			registerFieldFilterDelegate("installedProductFilter", installedProductFilterComp)
+		}
+	}
+
+	// Columns the server lists but this view does not show
+	function getHiddenColumnIds(){
+		let hiddenIds = []
+		if (!container.showAssignees){
+			hiddenIds.push(String(TicketItemDataTypeMetaInfo.s_assignee))
+		}
+		if (container.projectsCommandId === ""){
+			hiddenIds.push(String(TicketItemDataTypeMetaInfo.s_projectId))
+		}
+		if (container.installedProductsCommandId === ""){
+			hiddenIds.push(String(TicketItemDataTypeMetaInfo.s_installedProductId))
+		}
+
+		return hiddenIds
+	}
+
+	function removeHiddenColumns(){
+		if (!table.headers){
+			return
+		}
+
+		let hiddenIds = container.getHiddenColumnIds()
+		for (let i = table.headers.getItemsCount() - 1; i >= 0; i--){
+			if (hiddenIds.indexOf(String(table.getHeaderId(i))) >= 0){
+				table.headers.removeElement(i)
+			}
+		}
 	}
 
 	onHeadersChanged: {
+		container.removeHiddenColumns()
+		table.setColumnContentById(TicketItemDataTypeMetaInfo.s_projectId, projectCellDelegateComp)
 		table.setColumnContentById(TicketItemDataTypeMetaInfo.s_createdAt, createdAtCellDelegateComp)
 		table.setColumnContentById(TicketItemDataTypeMetaInfo.s_status, statusCellDelegateComp)
 		table.setColumnContentById(TicketItemDataTypeMetaInfo.s_priority, priorityCellDelegateComp)
@@ -65,6 +120,81 @@ RemoteCollectionView {
 
 	TreeItemModel {
 		id: ticketTableDecoratorModel
+	}
+
+	CollectionDataProvider {
+		id: projectTitlesProvider
+		commandId: container.projectsCommandId
+		fields: ["id", container.projectsTitleField]
+
+		onModelUpdated: {
+			let titles = {}
+			for (let i = 0; i < collectionModel.getItemsCount(); i++){
+				titles[String(collectionModel.getData("id", i))] = String(collectionModel.getData(container.projectsTitleField, i))
+			}
+			container.projectTitles = titles
+		}
+	}
+
+	Component {
+		id: projectCellDelegateComp
+		TableCellDelegateBase {
+			id: projectDelegate
+
+			function updateText(){
+				let projectId = String(projectDelegate.getValue() || "")
+				projectLabel.text = container.projectTitles[projectId] || projectId
+			}
+
+			onReused: projectDelegate.updateText()
+
+			Connections {
+				target: container
+
+				function onProjectTitlesChanged(){
+					projectDelegate.updateText()
+				}
+			}
+
+			Text {
+				id: projectLabel
+				anchors.verticalCenter: parent.verticalCenter
+				anchors.left: parent.left
+				anchors.leftMargin: Style.marginM
+				anchors.right: parent.right
+				anchors.rightMargin: Style.marginM
+				elide: Text.ElideRight
+				font.pixelSize: Style.fontSizeM
+				color: Style.textColor
+			}
+		}
+	}
+
+	Component {
+		id: projectFilterComp
+		CollectionFieldFilterDelegate {
+			name: qsTr("Project")
+			commandId: container.projectsCommandId
+			fields: ["id", container.projectsTitleField]
+			titleField: container.projectsTitleField
+			textFilterFieldIds: [container.projectsTitleField]
+			sortByField: container.projectsTitleField
+			defaultFieldFilter.m_fieldId: "ProjectId"
+		}
+	}
+
+	Component {
+		id: installedProductFilterComp
+		CollectionFieldFilterDelegate {
+			name: qsTr("Installed product")
+			commandId: container.installedProductsCommandId
+			fields: [container.installedProductsIdField, container.installedProductsTitleField]
+			idField: container.installedProductsIdField
+			titleField: container.installedProductsTitleField
+			textFilterFieldIds: [container.installedProductsTitleField]
+			sortByField: container.installedProductsTitleField
+			defaultFieldFilter.m_fieldId: "InstalledProductId"
+		}
 	}
 
 
@@ -215,6 +345,12 @@ RemoteCollectionView {
 
 				TicketEditor {
 					id: ticketEditor
+					showAssignees: container.showAssignees
+					projectsCommandId: container.projectsCommandId
+					projectsTitleField: container.projectsTitleField
+					installedProductsCommandId: container.installedProductsCommandId
+					installedProductsIdField: container.installedProductsIdField
+					installedProductsTitleField: container.installedProductsTitleField
 					commandsControllerComp: Component {
 						id: ticketGqlCommandsComp
 						GqlBasedCommandsController {

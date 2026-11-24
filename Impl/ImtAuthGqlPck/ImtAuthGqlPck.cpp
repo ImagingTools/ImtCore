@@ -196,6 +196,11 @@ I_EXPORT_COMPONENT(
 			"Connected Product Collection Document Service");
 
 I_EXPORT_COMPONENT(
+			ConnectedProductCredentialController,
+			"Discloses a stored credential password of an installed product to a superuser",
+			"Connected Product Credential Controller");
+
+I_EXPORT_COMPONENT(
 			ProductPermissionCatalog,
 			"Stores the permission trees products publish",
 			"Product Permission Catalog");

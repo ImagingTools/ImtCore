@@ -23,7 +23,9 @@ CREATE TABLE IF NOT EXISTS "${TableScheme}"."Tickets"
     "DueDate"        TIMESTAMP WITHOUT TIME ZONE,
     "PlannedEffort"  INTEGER NOT NULL DEFAULT 0,
     "SourceKind"     INTEGER NOT NULL DEFAULT 0,
-    "ConnectorId"    TEXT
+    "ConnectorId"    TEXT,
+    "ProjectId"      TEXT,
+    "InstalledProductId" TEXT
 );
 CREATE INDEX IF NOT EXISTS "IX_Tickets_Status" ON "${TableScheme}"."Tickets" ("Status");
 CREATE INDEX IF NOT EXISTS "IX_Tickets_Priority" ON "${TableScheme}"."Tickets" ("Priority");

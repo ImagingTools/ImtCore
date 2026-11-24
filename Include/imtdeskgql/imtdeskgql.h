@@ -322,6 +322,11 @@ inline void ApplyTicketSource(imtdesk::ISupportTicket& ticket, const imtgql::IGq
 	const QByteArray sourceProductId = (contextPtr != nullptr) ? contextPtr->GetServerProductId() : QByteArray();
 	ticket.SetSourceKind(sourceProductId.isEmpty() ? imtdesk::ISupportTicket::SK_INTERNAL : imtdesk::ISupportTicket::SK_EXTERNAL);
 	ticket.SetConnectorId(sourceProductId);
+
+	// The server of an installed product names it: <ProductId>-<ClientId>
+	if (!sourceProductId.isEmpty()){
+		ticket.SetInstalledProductId(sourceProductId);
+	}
 }
 
 

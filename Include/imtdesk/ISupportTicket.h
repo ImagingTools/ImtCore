@@ -352,6 +352,18 @@ public:
 	*/
 	virtual QByteArray GetConnectorId() const = 0;
 	virtual void SetConnectorId(const QByteArray& connectorId) = 0;
+
+	/**
+		Project the ticket is about (empty if none).
+	*/
+	virtual QByteArray GetProjectId() const = 0;
+	virtual void SetProjectId(const QByteArray& projectId) = 0;
+
+	/**
+		Installed product the ticket is about (empty if none).
+	*/
+	virtual QByteArray GetInstalledProductId() const = 0;
+	virtual void SetInstalledProductId(const QByteArray& installedProductId) = 0;
 };
 
 typedef istd::TUniqueInterfacePtr<ISupportTicket> ISupportTicketUniquePtr;

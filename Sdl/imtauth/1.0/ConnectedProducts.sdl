@@ -14,13 +14,42 @@ input ConnectedProductsListInput {
 	viewParams: CollectionViewParams
 }
 
+# The password is write-only: clients send it to set or change it, responses never carry it.
+type ConnectedProductCredential {
+	id: ID
+	title: String
+	login: String
+	password: String
+	hasPassword: Boolean
+	note: String
+}
+
+type ConnectedProductAttachment {
+	id: ID
+	fileName: String
+	mimeType: String
+	url: String
+}
+
 type ConnectedProductItemData {
 	typeId: ID!
 	id: ID!
+	# ID of the catalog entry: <ProductId>-<ClientId> for an installed product
 	productId: ID
+	# The product and the installation the catalog ID is made of
+	baseProductId: ID
+	clientId: ID
 	productName: String!
 	productDescription: String
+	location: String
+	accessUrl: String
+	projectId: ID
 	status: String
+	# Online while the server of the product holds a WebSocket connection here
+	isOnline: Boolean
+	lastConnectedAt: String
+	# Pending, Approved or Rejected for a server that asked to be connected; empty for one added here.
+	enrollmentStatus: String
 	productVersion: String
 	tokenCreatedAt: String
 	lastUsedAt: String
@@ -38,6 +67,17 @@ type ConnectedProductData {
 	productId: ID
 	name: String
 	description: String
+	baseProductId: ID
+	clientId: ID
+	location: String
+	accessUrl: String
+	projectId: ID
+	credentials: [ConnectedProductCredential]
+	attachments: [ConnectedProductAttachment]
+	# Read only: the state of the connection of the server of the product
+	status: String
+	isOnline: Boolean
+	lastConnectedAt: String
 }
 
 input ConnectedProductDataInput {

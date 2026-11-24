@@ -67,6 +67,8 @@ QString CSupportTicketDbDelegateComp::CreateExtendedFieldsUpdateQuery(
 	assignments << QStringLiteral(R"("PlannedEffort"=%1)").arg(qMax(0, ticket.GetPlannedEffort()));
 	assignments << QStringLiteral(R"("SourceKind"=%1)").arg(int(ticket.GetSourceKind()));
 	assignments << QStringLiteral(R"("ConnectorId"=%1)").arg(TextToSqlOrNull(QString::fromUtf8(ticket.GetConnectorId())));
+	assignments << QStringLiteral(R"("ProjectId"=%1)").arg(TextToSqlOrNull(QString::fromUtf8(ticket.GetProjectId())));
+	assignments << QStringLiteral(R"("InstalledProductId"=%1)").arg(TextToSqlOrNull(QString::fromUtf8(ticket.GetInstalledProductId())));
 
 	return QStringLiteral(R"(UPDATE "Tickets" SET %1 WHERE "Id"='%2';)")
 			.arg(assignments.join(QStringLiteral(", ")), imtdb::EscapeSql(ticketId));
@@ -88,7 +90,9 @@ void CSupportTicketDbDelegateComp::EnsureExtendedColumns() const
 		{QStringLiteral("DueDate"), timestampType},
 		{QStringLiteral("PlannedEffort"), QStringLiteral("INTEGER NOT NULL DEFAULT 0")},
 		{QStringLiteral("SourceKind"), QStringLiteral("INTEGER NOT NULL DEFAULT 0")},
-		{QStringLiteral("ConnectorId"), QStringLiteral("TEXT")}
+		{QStringLiteral("ConnectorId"), QStringLiteral("TEXT")},
+		{QStringLiteral("ProjectId"), QStringLiteral("TEXT")},
+		{QStringLiteral("InstalledProductId"), QStringLiteral("TEXT")}
 	};
 
 	bool workflowStatusAdded = false;
@@ -138,7 +142,9 @@ void CSupportTicketDbDelegateComp::EnsureExtendedColumns() const
 
 	const QByteArrayList indexQueries = {
 		QByteArrayLiteral(R"(CREATE INDEX IF NOT EXISTS "IX_Tickets_DueDate" ON "Tickets" ("DueDate");)"),
-		QByteArrayLiteral(R"(CREATE INDEX IF NOT EXISTS "IX_Tickets_WorkflowStatus" ON "Tickets" ("WorkflowStatus");)")
+		QByteArrayLiteral(R"(CREATE INDEX IF NOT EXISTS "IX_Tickets_WorkflowStatus" ON "Tickets" ("WorkflowStatus");)"),
+		QByteArrayLiteral(R"(CREATE INDEX IF NOT EXISTS "IX_Tickets_ProjectId" ON "Tickets" ("ProjectId");)"),
+		QByteArrayLiteral(R"(CREATE INDEX IF NOT EXISTS "IX_Tickets_InstalledProductId" ON "Tickets" ("InstalledProductId");)")
 	};
 	for (const QByteArray& indexQuery : indexQueries){
 		QSqlError indexError;
@@ -354,6 +360,12 @@ istd::IChangeableUniquePtr CSupportTicketDbDelegateComp::CreateObjectFromRecord(
 	}
 	if (record.contains("ConnectorId")){
 		ticketPtr->SetConnectorId(record.value("ConnectorId").toString().toUtf8());
+	}
+	if (record.contains("ProjectId")){
+		ticketPtr->SetProjectId(record.value("ProjectId").toString().toUtf8());
+	}
+	if (record.contains("InstalledProductId")){
+		ticketPtr->SetInstalledProductId(record.value("InstalledProductId").toString().toUtf8());
 	}
 	// EntityReferences are loaded from the TicketEntityReferences junction table
 	if (m_databaseEngineCompPtr.IsValid() && record.contains("Id")){

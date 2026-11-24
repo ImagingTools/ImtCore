@@ -21,6 +21,16 @@ public:
 	virtual void SetProductName(const QString& name) override;
 	virtual QString GetProductDescription() const override;
 	virtual void SetProductDescription(const QString& description) override;
+	virtual QString GetLocation() const override;
+	virtual void SetLocation(const QString& location) override;
+	virtual QString GetAccessUrl() const override;
+	virtual void SetAccessUrl(const QString& accessUrl) override;
+	virtual QByteArray GetProjectId() const override;
+	virtual void SetProjectId(const QByteArray& projectId) override;
+	virtual Credentials GetCredentials() const override;
+	virtual void SetCredentials(const Credentials& credentials) override;
+	virtual Attachments GetAttachments() const override;
+	virtual void SetAttachments(const Attachments& attachments) override;
 
 	// reimplemented (iser::ISerializable)
 	virtual bool Serialize(iser::IArchive& archive) override;
@@ -33,9 +43,18 @@ public:
 	virtual bool ResetData(CompatibilityMode mode = CM_WITHOUT_REFS) override;
 
 private:
+	bool SerializeCredentials(iser::IArchive& archive);
+	bool SerializeAttachments(iser::IArchive& archive);
+
+private:
 	QByteArray m_productId;
 	QString m_name;
 	QString m_description;
+	QString m_location;
+	QString m_accessUrl;
+	QByteArray m_projectId;
+	Credentials m_credentials;
+	Attachments m_attachments;
 };
 
 

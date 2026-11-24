@@ -41,6 +41,17 @@ DocumentViewBase {
 	readonly property bool canLock: accessLevel === "FullAccess"
 	readonly property bool canComment: accessLevel !== "ViewOnly"
 	readonly property bool canEditCoreTicketFields: isNewIssue || accessLevel === "FullAccess"
+
+	// The assignees are users of the authorization server of the desk; hidden where another one is used
+	property bool showAssignees: true
+
+	// List commands of the projects and the installed products a ticket may be about; empty hides the choice
+	property string projectsCommandId: ""
+	property string projectsTitleField: "name"
+	property string installedProductsCommandId: ""
+	// An installed product is referred to by its catalog ID <ProductId>-<ClientId>
+	property string installedProductsIdField: "productId"
+	property string installedProductsTitleField: "productId"
 	
 	// Pending image attachments for comment being composed
 	// Each element: {id: "uuid.ext", preview: "localPreviewUrl"}
@@ -512,6 +523,8 @@ DocumentViewBase {
 		editWorkflowStatusCB.currentIndex = findComboIndex(editWorkflowStatusCB, ticketData.m_workflowStatus, 0)
 		setScheduleInput(editStartDateInput, ticketData.m_startDate)
 		setScheduleInput(editDueDateInput, ticketData.m_dueDate)
+		editProjectCB.selectedId = ticketData.m_projectId ? String(ticketData.m_projectId) : ""
+		editInstalledProductCB.selectedId = ticketData.m_installedProductId ? String(ticketData.m_installedProductId) : ""
 		editStateReasonCB.currentIndex = findComboIndex(editStateReasonCB, ticketData.m_stateReason, 0)
 		editLockReasonInput.text = ticketData.m_lockReason || ""
 		// Model-driven flip: must not raise the lock confirmation dialog.
@@ -650,6 +663,12 @@ DocumentViewBase {
 		}
 		ticketData.m_startDate = inputDateToIso(editStartDateInput.inputItem.text)
 		ticketData.m_dueDate = inputDateToIso(editDueDateInput.inputItem.text)
+		if (ticketEditor.projectsCommandId !== ""){
+			ticketData.m_projectId = editProjectCB.selectedId
+		}
+		if (ticketEditor.installedProductsCommandId !== ""){
+			ticketData.m_installedProductId = editInstalledProductCB.selectedId
+		}
 		if (editStateReasonCB.model && editStateReasonCB.currentIndex >= 0) {
 			ticketData.m_stateReason = editStateReasonCB.model.getData("id", editStateReasonCB.currentIndex)
 		}
@@ -1431,8 +1450,55 @@ DocumentViewBase {
 								}
 							}
 						
+							// What the ticket is about: a project and an installed product
+							Column {
+								visible: ticketEditor.projectsCommandId !== "" || ticketEditor.installedProductsCommandId !== ""
+								width: parent.width
+								spacing: 4
+
+								Text {
+									visible: editProjectCB.visible
+									text: qsTr("Project")
+									font.pixelSize: Style.fontSizeM
+									color: editView.sectionLabelColor
+								}
+
+								CollectionComboBox {
+									id: editProjectCB
+									objectName: "TicketProjectCombo"
+									visible: ticketEditor.projectsCommandId !== ""
+									width: parent.width
+									height: Style.buttonHeightM
+									commandId: ticketEditor.projectsCommandId
+									titleField: ticketEditor.projectsTitleField
+									changeable: ticketEditor.canEditCoreTicketFields
+									onEdited: ticketEditor.doUpdateModel()
+								}
+
+								Text {
+									visible: editInstalledProductCB.visible
+									text: qsTr("Installed product")
+									font.pixelSize: Style.fontSizeM
+									color: editView.sectionLabelColor
+								}
+
+								CollectionComboBox {
+									id: editInstalledProductCB
+									objectName: "TicketInstalledProductCombo"
+									visible: ticketEditor.installedProductsCommandId !== ""
+									width: parent.width
+									height: Style.buttonHeightM
+									commandId: ticketEditor.installedProductsCommandId
+									idField: ticketEditor.installedProductsIdField
+									titleField: ticketEditor.installedProductsTitleField
+									changeable: ticketEditor.canEditCoreTicketFields
+									onEdited: ticketEditor.doUpdateModel()
+								}
+							}
+
 							// Row 2: Assignees (multi-select with chips)
 							Column {
+								visible: ticketEditor.showAssignees
 								width: parent.width
 								spacing: 4
 								

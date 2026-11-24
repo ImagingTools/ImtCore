@@ -8,8 +8,11 @@
 // ImtCore includes
 #include <imtauth/IClientProductCatalog.h>
 #include <imtauth/IConnectedProduct.h>
+#include <imtauth/IConnectedProductStatusProvider.h>
 #include <imtauth/IPersonalAccessTokenManager.h>
+#include <imtauth/IServerEnrollmentStore.h>
 #include <imtbase/IObjectCollection.h>
+#include <imtcrypt/ISecretProtector.h>
 #include <imtlic/IProductInfo.h>
 #include <imtservergql/CObjectCollectionControllerCompBase.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/ConnectedProducts_fwd.h>
@@ -33,6 +36,10 @@ public:
 		I_ASSIGN(m_snapshotCollectionCompPtr, "SnapshotCollection", "Published permission trees, they give the version of a product", false, "SnapshotCollection");
 		I_ASSIGN(m_ownProductCompPtr, "OwnProduct", "This server in its own catalog: the entry is created with the first request and cannot be removed", false, "OwnProduct");
 		I_ASSIGN(m_clientProductCatalogCompPtr, "ClientProductCatalog", "Adds this server to its own catalog", false, "ClientProductCatalog");
+		I_ASSIGN(m_enrollmentStoreCompPtr, "EnrollmentStore", "Servers that asked to be connected: a pending or rejected one is shown so", false, "EnrollmentStore");
+		I_ASSIGN(m_statusProviderCompPtr, "ConnectionStatusProvider", "Tells whether the server of a product is connected over a WebSocket; without it the use of the token tells", false, "ConnectionStatusProvider");
+		I_ASSIGN(m_secretProtectorCompPtr, "SecretProtector", "Protection of the stored credential passwords; without it no password can be stored", false, "SecretProtector");
+		I_ASSIGN(m_listPermissionIdAttrPtr, "ListPermissionId", "Permission allowing a user to read the list of the products, e.g. to choose one; without it only a superuser reads it", false, "");
 	I_END_COMPONENT;
 
 protected:
@@ -82,6 +89,10 @@ private:
 	I_REF(imtbase::IObjectCollection, m_snapshotCollectionCompPtr);
 	I_REF(imtlic::IProductInfo, m_ownProductCompPtr);
 	I_REF(imtauth::IClientProductCatalog, m_clientProductCatalogCompPtr);
+	I_REF(imtauth::IServerEnrollmentStore, m_enrollmentStoreCompPtr);
+	I_REF(imtauth::IConnectedProductStatusProvider, m_statusProviderCompPtr);
+	I_REF(imtcrypt::ISecretProtector, m_secretProtectorCompPtr);
+	I_ATTR(QByteArray, m_listPermissionIdAttrPtr);
 
 	mutable QMutex m_ownProductMutex;
 	mutable bool m_isOwnProductEnsured = false;

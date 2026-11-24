@@ -49,6 +49,7 @@
 #include <imtauthgql/CPublishedPermissionsProviderComp.h>
 #include <imtauthgql/CConnectedProductCollectionControllerComp.h>
 #include <imtauthgql/CConnectedProductCollectionDocumentServiceComp.h>
+#include <imtauthgql/CConnectedProductCredentialControllerComp.h>
 #include <imtauthgql/CClientRequestPersonalAccessTokenManagerComp.h>
 #include <imtauthgql/CExternalLoginCallbackServletComp.h>
 #include <imtauthgql/CTenantCollectionControllerComp.h>
@@ -126,6 +127,7 @@ typedef imtauthgql::CRemoteServerTokenIssuerComp RemoteServerTokenIssuer;
 typedef imtauthgql::CPublishedPermissionsProviderComp PublishedPermissionsProvider;
 typedef imtauthgql::CConnectedProductCollectionControllerComp ConnectedProductCollectionController;
 typedef imtauthgql::CConnectedProductCollectionDocumentServiceComp ConnectedProductCollectionDocumentService;
+typedef imtauthgql::CConnectedProductCredentialControllerComp ConnectedProductCredentialController;
 typedef icomp::TModelCompWrap<imtauthgql::CClientRequestPersonalAccessTokenManagerComp> ClientRequestPersonalAccessTokenManager;
 typedef imtauthgql::CExternalLoginCallbackServletComp ExternalLoginCallbackServlet;
 typedef imtauthgql::CTenantCollectionControllerComp TenantCollectionController;

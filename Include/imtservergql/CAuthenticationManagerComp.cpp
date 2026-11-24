@@ -51,10 +51,17 @@ static imtgql::IGqlContextCreator::ContextCreationStatus ToContextCreationStatus
 static const QString s_expiredTokenReadMessage = QStringLiteral("The access token expired and the access could not be read with it.");
 
 
+// A server approved by enrollment is known as <ProductId>-<ClientId>; its requests name the product
+static bool IsServerOfProduct(const QByteArray& serverProductId, const QByteArray& productId)
+{
+	return serverProductId == productId || (!productId.isEmpty() && serverProductId.startsWith(productId + '-'));
+}
+
+
 // What a user of a product without a token of its server is told
 static QString GetNotConnectedMessage(const QByteArray& productId, const QByteArray& receiverProductId)
 {
-	return QStringLiteral("%1 is not connected to %2: its server has no valid server token. An administrator of %2 has to issue one for %1.")
+	return QStringLiteral("%1 is not connected to %2: its server has no valid server token. An administrator of %2 has to approve the server or issue a token for %1.")
 				.arg(QString::fromUtf8(productId), QString::fromUtf8(receiverProductId));
 }
 
@@ -283,13 +290,13 @@ imtgql::IGqlContextUniquePtr CAuthenticationManagerComp::CreateContext(
 				return nullptr;
 			}
 
-			if (!headerProductId.isEmpty() && headerProductId != serverProductId){
+			if (!headerProductId.isEmpty() && !IsServerOfProduct(serverProductId, headerProductId)){
 				SetError(error, imtgql::IGqlContextCreator::CCS_FORBIDDEN, QStringLiteral("The token of the server is not the token of the product '%1'.").arg(QString::fromUtf8(headerProductId)));
 				return nullptr;
 			}
 
 			// A personal token of a user goes only through the server of its product
-			if (!userTokenProductId.isEmpty() && userTokenProductId != serverProductId){
+			if (!userTokenProductId.isEmpty() && !IsServerOfProduct(serverProductId, userTokenProductId)){
 				SetError(error, imtgql::IGqlContextCreator::CCS_FORBIDDEN, QStringLiteral("The personal access token is not for the product of the server."));
 				return nullptr;
 			}
