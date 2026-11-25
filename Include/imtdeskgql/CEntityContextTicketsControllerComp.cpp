@@ -175,7 +175,12 @@ sdl::V1_0::imtdesk::CEntityContextTicketsPayload CEntityContextTicketsController
 			continue;
 		}
 
-		if (!HasTicketVisibility(contextPtr, ticketPtr, m_userCollectionCompPtr.GetPtr(), m_userGroupInfoProviderCompPtr.GetPtr())){
+		if (!HasTicketVisibility(
+					contextPtr,
+					ticketPtr,
+					m_userCollectionCompPtr.GetPtr(),
+					m_userGroupInfoProviderCompPtr.GetPtr(),
+					m_viewAllPermissionIdAttrPtr.IsValid() ? *m_viewAllPermissionIdAttrPtr : QByteArray())){
 			continue;
 		}
 

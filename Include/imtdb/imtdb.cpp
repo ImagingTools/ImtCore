@@ -55,6 +55,11 @@ QString QuoteIdentifier(const QString& identifier)
 
 QByteArray VariantToByteArray(const QVariant& value)
 {
+	// A NULL of a uuid column comes as a null QUuid: it is no ID, not the ID of zeros
+	if (value.isNull()){
+		return QByteArray();
+	}
+
 	if (value.typeId() == QMetaType::QUuid){
 		return value.value<QUuid>().toByteArray(QUuid::WithoutBraces);
 	}

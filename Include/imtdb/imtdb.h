@@ -215,7 +215,7 @@ QString QuoteIdentifier(const QString& identifier);
  * QVariant::toByteArray().
  *
  * \param value The QVariant value to convert.
- * \return The byte array representation without UUID braces.
+ * \return The byte array representation without UUID braces; empty for a NULL value.
  *
  * Example:
  * \code{.cpp}

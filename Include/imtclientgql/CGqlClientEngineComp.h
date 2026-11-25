@@ -29,6 +29,7 @@ public:
 		I_ASSIGN(m_prefixServerAttrPtr, "ServerPrefix", "Prefix Server", false, "/");
 		I_ASSIGN(m_applicationInfoCompPtr, "ApplicationInfo", "Application info", false, "ApplicationInfo");
 		I_ASSIGN(m_serverCredentialCompPtr, "ServerCredentialProvider", "Token of this server, sent with every request to prove the product the request comes through", false, "ServerCredentialProvider");
+		I_ASSIGN(m_forwardUserTokenAttrPtr, "ForwardUserToken", "Send the token of the user of a request on. Disabled, this server acts with its own token: the server behind it does not know the users of this one", true, true);
 	I_END_COMPONENT;
 
 	CGqlClientEngineComp();
@@ -38,6 +39,7 @@ public:
 
 private:
 	I_ATTR(QByteArray, m_prefixServerAttrPtr);
+	I_ATTR(bool, m_forwardUserTokenAttrPtr);
 	I_REF(imtcom::IServerConnectionInterface, m_serverConnectionCompPtr);
 	I_REF(ibase::IApplicationInfo, m_applicationInfoCompPtr);
 	I_REF(IServerCredentialProvider, m_serverCredentialCompPtr);

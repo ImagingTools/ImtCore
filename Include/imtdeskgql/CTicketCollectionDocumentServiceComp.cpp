@@ -143,7 +143,7 @@ sdl::V1_0::imtdesk::CTicketData CTicketCollectionDocumentServiceComp::OnGetTicke
 	response.installedProductId = ticketPtr->GetInstalledProductId();
 
 	// Permissions: visibility (admin / reporter / assignee / same-group as reporter).
-	if (!HasTicketVisibility(gqlRequest.GetRequestContext(), ticketPtr, m_userCollectionCompPtr.GetPtr(), m_userGroupInfoProviderCompPtr.GetPtr())){
+	if (!HasTicketVisibility(gqlRequest.GetRequestContext(), ticketPtr, m_userCollectionCompPtr.GetPtr(), m_userGroupInfoProviderCompPtr.GetPtr(), GetViewAllPermissionId())){
 		errorMessage = QStringLiteral("Permission denied: you do not have access to this ticket");
 		return sdl::V1_0::imtdesk::CTicketData();
 	}
@@ -433,6 +433,22 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTicketCollectionDocumentServiceCom
 			|| (ticketInfo.plannedEffort && *ticketInfo.plannedEffort != ticketPtr->GetPlannedEffort());
 	if ((titleChanged || descriptionChanged || assigneesChanged || ticketTypeChanged || priorityChanged || scheduleChanged) && !canEditCoreFields){
 		errorMessage = QStringLiteral("Permission denied: only reporter or admin can edit ticket fields");
+		response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Failed;
+		return response;
+	}
+
+	// Assigning other users needs a permission of its own, if one is given
+	if (assigneesChanged
+				&& AreOtherAssigneesChanged(gqlRequest.GetRequestContext(), ticketPtr->GetAssigneeIds(), newAssigneeIds)
+				&& !CanAssignOthers(gqlRequest.GetRequestContext(), GetAssignPermissionId())){
+		errorMessage = QStringLiteral("Permission denied: you are not allowed to assign tickets to other users");
+		response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Failed;
+		return response;
+	}
+
+	// Setting the schedule needs a permission of its own, if one is given
+	if (scheduleChanged && !CanScheduleTickets(gqlRequest.GetRequestContext(), GetSchedulePermissionId())){
+		errorMessage = QStringLiteral("Permission denied: you are not allowed to set the schedule of tickets");
 		response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Failed;
 		return response;
 	}
@@ -736,7 +752,7 @@ sdl::V1_0::imtdesk::CTicketHistoryPayload CTicketCollectionDocumentServiceComp::
 		ticketPtr = dynamic_cast<const imtdesk::ISupportTicket*>(ticketDataPtr.GetPtr());
 	}
 
-	if (!HasTicketVisibility(gqlRequest.GetRequestContext(), ticketPtr, m_userCollectionCompPtr.GetPtr(), m_userGroupInfoProviderCompPtr.GetPtr())){
+	if (!HasTicketVisibility(gqlRequest.GetRequestContext(), ticketPtr, m_userCollectionCompPtr.GetPtr(), m_userGroupInfoProviderCompPtr.GetPtr(), GetViewAllPermissionId())){
 		errorMessage = QStringLiteral("Permission denied: you do not have access to this ticket");
 		return response;
 	}
@@ -874,10 +890,16 @@ sdl::V1_0::imtdesk::CAssignTicketPayload CTicketCollectionDocumentServiceComp::O
 		return response;
 	}
 
+	// The assignment permission, if given, replaces the dispatch permission here: the dispatch queue and the
+	// assignment of tickets to other users may be granted separately
 	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+	const QByteArray assignPermissionId = GetAssignPermissionId();
 	const QByteArray dispatchPermissionId = m_dispatchPermissionIdAttrPtr.IsValid() ? *m_dispatchPermissionIdAttrPtr : QByteArray();
-	if (!CanDispatchTickets(contextPtr, dispatchPermissionId)){
-		errorMessage = QStringLiteral("Permission denied: you are not allowed to dispatch tickets");
+	const bool canAssign = !assignPermissionId.isEmpty()
+				? CanAssignOthers(contextPtr, assignPermissionId)
+				: CanDispatchTickets(contextPtr, dispatchPermissionId);
+	if (!canAssign){
+		errorMessage = QStringLiteral("Permission denied: you are not allowed to assign tickets to other users");
 		return response;
 	}
 
@@ -892,6 +914,14 @@ sdl::V1_0::imtdesk::CAssignTicketPayload CTicketCollectionDocumentServiceComp::O
 
 	if (ticketPtr == nullptr){
 		errorMessage = QStringLiteral("Ticket not found");
+		return response;
+	}
+
+	// Setting the schedule needs a permission of its own, if one is given
+	const bool scheduleChanged = (arguments.input->startDate && *arguments.input->startDate != ticketPtr->GetStartDate())
+				|| (arguments.input->dueDate && *arguments.input->dueDate != ticketPtr->GetDueDate());
+	if (scheduleChanged && !CanScheduleTickets(contextPtr, GetSchedulePermissionId())){
+		errorMessage = QStringLiteral("Permission denied: you are not allowed to set the schedule of tickets");
 		return response;
 	}
 
@@ -1100,6 +1130,24 @@ QString CTicketCollectionDocumentServiceComp::GetUserDisplayName(const QByteArra
 	}
 
 	return imtauth::GetUserName(*m_userCollectionCompPtr, userId);
+}
+
+
+QByteArray CTicketCollectionDocumentServiceComp::GetViewAllPermissionId() const
+{
+	return m_viewAllPermissionIdAttrPtr.IsValid() ? *m_viewAllPermissionIdAttrPtr : QByteArray();
+}
+
+
+QByteArray CTicketCollectionDocumentServiceComp::GetAssignPermissionId() const
+{
+	return m_assignPermissionIdAttrPtr.IsValid() ? *m_assignPermissionIdAttrPtr : QByteArray();
+}
+
+
+QByteArray CTicketCollectionDocumentServiceComp::GetSchedulePermissionId() const
+{
+	return m_schedulePermissionIdAttrPtr.IsValid() ? *m_schedulePermissionIdAttrPtr : QByteArray();
 }
 
 

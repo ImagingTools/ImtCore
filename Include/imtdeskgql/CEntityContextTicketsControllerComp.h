@@ -28,6 +28,7 @@ public:
 		I_ASSIGN(m_userGroupInfoProviderCompPtr, "UserGroupInfoProvider", "User group info provider for permissions", true, "UserGroupInfoProvider");
 		I_ASSIGN(m_chatServiceCompPtr, "ChatService", "Chat service for conversation creation", false, "ChatService");
 		I_ASSIGN(m_dispatchPermissionIdAttrPtr, "DispatchPermissionId", "Permission allowing to see the dispatch queue; empty - administrators only", false, "");
+		I_ASSIGN(m_viewAllPermissionIdAttrPtr, "ViewAllPermissionId", "Permission allowing to see the tickets not assigned to the user; empty - administrators only", false, "");
 	I_END_COMPONENT;
 
 protected:
@@ -60,6 +61,7 @@ private:
 	I_REF(imtauth::IUserGroupInfoProvider, m_userGroupInfoProviderCompPtr);
 	I_REF(imtchat::IChatService, m_chatServiceCompPtr);
 	I_ATTR(QByteArray, m_dispatchPermissionIdAttrPtr);
+	I_ATTR(QByteArray, m_viewAllPermissionIdAttrPtr);
 };
 
 

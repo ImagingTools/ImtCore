@@ -8,11 +8,13 @@
 
 // ACF includes
 #include <istd/TDelPtr.h>
+#include <iprm/CIdParam.h>
 
 // ImtCore includes
 #include <imtauth/CUserGroupFilter.h>
 #include <imtdesk/ISupportTicket.h>
 #include <imtdeskgql/imtdeskgql.h>
+#include <imtdeskgql/TicketPermissions.h>
 #include <imtbase/IObjectCollectionIterator.h>
 #include <imtauth/imtauth.h>
 
@@ -121,12 +123,29 @@ void CTicketCollectionControllerComp::SetAdditionalFilters(
 		return;
 	}
 
-	istd::TDelPtr<imtauth::CUserGroupFilter> groupFilter = new imtauth::CUserGroupFilter();
-	if (gqlContextPtr != nullptr){
-		groupFilter->SetUserId(gqlContextPtr->GetUserId());
+	// The server of a product sees the tickets that came through it. It has no user here, so the group filter
+	// alone selects nothing: a collection that does not know the filter of the source fails closed
+	const QByteArray serverProductId = GetActingServerProductId(gqlContextPtr);
+
+	// A user holding the permission sees the tickets of everyone, as an administrator does
+	const QByteArray viewAllPermissionId = m_viewAllPermissionIdAttrPtr.IsValid() ? *m_viewAllPermissionIdAttrPtr : QByteArray();
+	if (serverProductId.isEmpty() && CanViewAllTickets(gqlContextPtr, viewAllPermissionId)){
+		return;
 	}
-	if (userInfoPtr != nullptr){
-		groupFilter->SetGroupIds(userInfoPtr->GetGroups());
+
+	istd::TDelPtr<imtauth::CUserGroupFilter> groupFilter = new imtauth::CUserGroupFilter();
+	if (!serverProductId.isEmpty()){
+		istd::TDelPtr<iprm::CIdParam> connectorFilter = new iprm::CIdParam();
+		connectorFilter->SetId(serverProductId);
+		filterParamsPtr->SetEditableParameter("ConnectorFilter", connectorFilter.PopPtr(), true);
+	}
+	else{
+		if (gqlContextPtr != nullptr){
+			groupFilter->SetUserId(gqlContextPtr->GetUserId());
+		}
+		if (userInfoPtr != nullptr){
+			groupFilter->SetGroupIds(userInfoPtr->GetGroups());
+		}
 	}
 	filterParamsPtr->SetEditableParameter("GroupFilter", groupFilter.PopPtr(), true);
 }

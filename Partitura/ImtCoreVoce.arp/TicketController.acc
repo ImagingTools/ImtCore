@@ -320,6 +320,9 @@
                     <AttributeInfo Id="EntityReferenceStorage" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="EntityReferenceStorage"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="ViewAllPermissionId" Type="Id" ExportId="TicketViewAllPermissionId">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -498,6 +501,9 @@
                     <AttributeInfo Id="VersionInfo" Type="Reference" ExportId="VersionInfo">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="ViewAllPermissionId" Type="Id" ExportId="TicketViewAllPermissionId">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                 </AttributeInfoMap>
             </Data>
         </Element>
@@ -516,11 +522,20 @@
                     <AttributeInfo Id="CollectionDocumentService" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="CollectionDocumentService"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="AssignPermissionId" Type="Id" ExportId="TicketAssignPermissionId">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SchedulePermissionId" Type="Id" ExportId="TicketSchedulePermissionId">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="DispatchPermissionId" Type="Id" ExportId="">
                         <Data IsEnabled="true" Value="/SupportTickets/Dispatch"/>
                     </AttributeInfo>
                     <AttributeInfo Id="EntityReferenceStorage" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="EntityReferenceStorage"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ViewAllPermissionId" Type="Id" ExportId="TicketViewAllPermissionId">
+                        <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="EntityTypeProviders" Type="Reference[]" ExportId="EntityTypeProviders">
                         <Data IsEnabled="false"/>

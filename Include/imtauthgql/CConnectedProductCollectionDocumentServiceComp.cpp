@@ -6,7 +6,9 @@
 #include <imtauth/CConnectedProduct.h>
 #include <imtauthgql/imtauthgql.h>
 #include <imtauthgql/CConnectedProductRepresentation.h>
+#include <imtauth/imtauth.h>
 #include <imtdoc/imtdoc.h>
+#include <imtservergql/imtservergql.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/ConnectedProductCollectionDocumentService.h>
 
 
@@ -23,8 +25,17 @@ sdl::V1_0::imtauth::CConnectedProductData CConnectedProductCollectionDocumentSer
 {
 	sdl::V1_0::imtauth::CConnectedProductData response;
 
-	if (!IsSuperuserRequest(gqlRequest)){
-		errorMessage = QStringLiteral("The catalog of products is available to a superuser only");
+	QByteArrayList permissions;
+	for (int i = 0; i < m_readPermissionsAttrPtr.GetCount(); ++i){
+		permissions.append(m_readPermissionsAttrPtr[i]);
+	}
+	// Who may change an entry reads it as well
+	for (int i = 0; i < m_writePermissionsAttrPtr.GetCount(); ++i){
+		permissions.append(m_writePermissionsAttrPtr[i]);
+	}
+
+	if (!IsSuperuserRequest(gqlRequest) && !HasAnyPermission(gqlRequest, permissions)){
+		errorMessage = QStringLiteral("Permission denied: the product entry may not be read");
 
 		return response;
 	}
@@ -59,8 +70,13 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CConnectedProductCollectionDocument
 	sdl::V1_0::imtbase::CDocumentOperationStatus response;
 	response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Failed;
 
-	if (!IsSuperuserRequest(gqlRequest)){
-		errorMessage = QStringLiteral("The catalog of products is available to a superuser only");
+	QByteArrayList permissions;
+	for (int i = 0; i < m_writePermissionsAttrPtr.GetCount(); ++i){
+		permissions.append(m_writePermissionsAttrPtr[i]);
+	}
+
+	if (!IsSuperuserRequest(gqlRequest) && !HasAnyPermission(gqlRequest, permissions)){
+		errorMessage = QStringLiteral("Permission denied: the product entry may not be changed");
 
 		return response;
 	}
@@ -124,6 +140,26 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CConnectedProductCollectionDocument
 	response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Success;
 
 	return response;
+}
+
+
+// private methods
+
+bool CConnectedProductCollectionDocumentServiceComp::HasAnyPermission(const ::imtgql::CGqlRequest& gqlRequest, const QByteArrayList& permissions) const
+{
+	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+	if (contextPtr == nullptr || contextPtr->GetUserInfo() == nullptr){
+		return false;
+	}
+
+	const auto userPermissions = imtservergql::GetUserPermissions(*contextPtr);
+	for (const QByteArray& permission : permissions){
+		if (imtauth::HasPermission(userPermissions, permission)){
+			return true;
+		}
+	}
+
+	return false;
 }
 
 

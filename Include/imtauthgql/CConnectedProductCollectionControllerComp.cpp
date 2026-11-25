@@ -15,6 +15,7 @@
 #include <imtauth/imtauth.h>
 #include <imtservergql/imtservergql.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/ConnectedProducts.h>
+#include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/ImtCollection.h>
 
 
 namespace imtauthgql
@@ -245,16 +246,32 @@ bool CConnectedProductCollectionControllerComp::OnBeforeRemoveElements(const QBy
 
 // reimplemented (imtservergql::CPermissibleGqlRequestHandlerComp)
 
-bool CConnectedProductCollectionControllerComp::CheckPermissions(const imtgql::CGqlRequest& gqlRequest, QString& /*errorMessage*/) const
+bool CConnectedProductCollectionControllerComp::CheckPermissions(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const
 {
 	if (IsSuperuserSessionRequest(gqlRequest)){
 		return true;
 	}
 
-	// The list carries no secrets: a user holding the permission may read it, e.g. to choose a product
+	// With the command permissions and their checker the permissions of a user decide on every command.
+	// A superuser coming with a personal token (no session of its own) is not let through by them.
+	if (m_commandPermissionsCompPtr.IsValid() && m_checkPermissionCompPtr.IsValid() && !IsSuperuserRequest(gqlRequest)){
+		return BaseClass::CheckPermissions(gqlRequest, errorMessage);
+	}
+
+	// The list carries no secrets: a user holding the permission may read it, e.g. to choose a product.
+	// A collection view needs the column headers and the visual status (name) of an entry as well.
 	const QByteArray listPermissionId = m_listPermissionIdAttrPtr.IsValid() ? *m_listPermissionIdAttrPtr : QByteArray();
 	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
-	if (listPermissionId.isEmpty() || contextPtr == nullptr || gqlRequest.GetCommandId() != QByteArrayLiteral("ConnectedProductsList")){
+	if (listPermissionId.isEmpty() || contextPtr == nullptr){
+		return false;
+	}
+
+	const QByteArray commandId = gqlRequest.GetCommandId();
+	const bool isListReading =
+				commandId == QByteArrayLiteral("ConnectedProductsList") ||
+				commandId == sdl::V1_0::imtbase::CGetCollectionHeadersGqlRequest::GetCommandId() ||
+				commandId == sdl::V1_0::imtbase::CGetObjectVisualStatusGqlRequest::GetCommandId();
+	if (!isListReading){
 		return false;
 	}
 

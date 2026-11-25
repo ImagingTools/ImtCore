@@ -13,6 +13,7 @@
 #include <imtdb/CDatabaseEngineComp.h>
 #include <imtdb/imtdb.h>
 #include <iprm/TParamsPtr.h>
+#include <iprm/IIdParam.h>
 #include <imtauth/IUserGroupFilter.h>
 #include <imtauth/IUserInfo.h>
 #include <imtgql/CGqlRequestContextManager.h>
@@ -240,6 +241,19 @@ QByteArray CSupportTicketDbDelegateComp::GetSelectionQuery(
 	QByteArray baseQuery = BaseClass::GetSelectionQuery(objectId, offset, count, paramsPtr);
 	if (baseQuery.isEmpty()){
 		return baseQuery;
+	}
+
+	// The server of a product sees the tickets that came through it
+	iprm::TParamsPtr<iprm::IIdParam> connectorFilterParamPtr(paramsPtr, "ConnectorFilter");
+	if (connectorFilterParamPtr.IsValid()){
+		const QString connectorId = QString::fromUtf8(connectorFilterParamPtr->GetId());
+		if (connectorId.isEmpty()){
+			return QStringLiteral(R"(SELECT * FROM (%1) AS "FilteredTickets" WHERE 1=0)")
+					.arg(QString::fromUtf8(baseQuery)).toUtf8();
+		}
+
+		return QStringLiteral(R"(SELECT * FROM (%1) AS "FilteredTickets" WHERE "ConnectorId"='%2')")
+				.arg(QString::fromUtf8(baseQuery), imtdb::EscapeSql(connectorId)).toUtf8();
 	}
 
 	iprm::TParamsPtr<imtauth::IUserGroupFilter> groupFilterParamPtr(paramsPtr, "GroupFilter");

@@ -23,7 +23,9 @@ namespace imtauthgql
 
 
 /**
-	The catalog of the products connected to the authorization server. Available to a superuser only.
+	The catalog of the products connected to the authorization server.
+	A superuser session may do everything. With CommandPermissions and PermissionChecker set, the permissions
+	of a user decide on each command; otherwise a user holding ListPermissionId may only read the list (with its headers).
 */
 class CConnectedProductCollectionControllerComp: public sdl::V1_0::imtauth::CConnectedProductCollectionControllerCompBase
 {

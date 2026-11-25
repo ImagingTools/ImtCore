@@ -16,7 +16,9 @@ namespace imtauthgql
 
 
 /**
-	Representation of the working copy of a catalog entry of a product. Available to a superuser only.
+	Representation of the working copy of a catalog entry of a product.
+	Available to a superuser and to a user holding one of ReadPermissions (reading) or WritePermissions (changing);
+	without these permissions to a superuser only.
 */
 class CConnectedProductCollectionDocumentServiceComp:
 			public sdl::V1_0::imtauth::CConnectedProductCollectionDocumentServiceGqlHandlerCompBase
@@ -29,6 +31,8 @@ public:
 		I_ASSIGN(m_enrollmentStoreCompPtr, "EnrollmentStore", "Servers that asked to be connected: they tell the product and the client ID of an entry", false, "EnrollmentStore");
 		I_ASSIGN(m_statusProviderCompPtr, "ConnectionStatusProvider", "Tells whether the server of a product is connected over a WebSocket", false, "ConnectionStatusProvider");
 		I_ASSIGN(m_secretProtectorCompPtr, "SecretProtector", "Protection of the stored credential passwords; without it no password can be stored", false, "SecretProtector");
+		I_ASSIGN_MULTI_0(m_readPermissionsAttrPtr, "ReadPermissions", "Any of them allows a user to read a product entry; without them only a superuser reads it", false);
+		I_ASSIGN_MULTI_0(m_writePermissionsAttrPtr, "WritePermissions", "Any of them allows a user to change a product entry; without them only a superuser changes it", false);
 	I_END_COMPONENT
 
 protected:
@@ -43,6 +47,11 @@ protected:
 				QString& errorMessage) const override;
 
 private:
+	bool HasAnyPermission(const ::imtgql::CGqlRequest& gqlRequest, const QByteArrayList& permissions) const;
+
+private:
+	I_MULTIATTR(QByteArray, m_readPermissionsAttrPtr);
+	I_MULTIATTR(QByteArray, m_writePermissionsAttrPtr);
 	I_REF(imtdoc::IDocumentService, m_documentManagerCompPtr);
 	I_REF(imtauth::IServerEnrollmentStore, m_enrollmentStoreCompPtr);
 	I_REF(imtauth::IConnectedProductStatusProvider, m_statusProviderCompPtr);

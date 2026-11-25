@@ -26,12 +26,40 @@ namespace imtdeskgql
 {
 
 
-class CTicketCollectionDocumentServiceComp: 
-			public sdl::V1_0::imtdesk::CTicketCollectionDocumentServiceGqlHandlerCompBase,
-			virtual public imtdoc::IDocumentServiceEventHandler
+/**
+	Attributes of the ticket service that are declared apart from CTicketCollectionDocumentServiceComp: the static information of a component
+	is built in one function, and the compiler of Windows (MSVC) limits the number of the objects with a constructor that a function may have (error C2603).
+*/
+class CTicketCollectionDocumentServiceAttr: public sdl::V1_0::imtdesk::CTicketCollectionDocumentServiceGqlHandlerCompBase
 {
 public:
 	typedef sdl::V1_0::imtdesk::CTicketCollectionDocumentServiceGqlHandlerCompBase BaseClass;
+
+	I_BEGIN_BASE_COMPONENT(CTicketCollectionDocumentServiceAttr)
+		I_ASSIGN(m_ticketActionCollectionCompPtr, "TicketActionCollection", "Collection of ticket actions (history)", false, "TicketActionCollection");
+		I_ASSIGN(m_ticketActionFactCompPtr, "TicketActionFactory", "Factory of ticket action instances", false, "TicketActionFactory");
+		I_ASSIGN(m_dispatchPermissionIdAttrPtr, "DispatchPermissionId", "Permission allowing to assign and schedule any ticket; empty - administrators only", false, "");
+		I_ASSIGN(m_viewAllPermissionIdAttrPtr, "ViewAllPermissionId", "Permission allowing to see the tickets not assigned to the user; empty - administrators only", false, "");
+		I_ASSIGN(m_assignPermissionIdAttrPtr, "AssignPermissionId", "Permission allowing to assign tickets to other users; replaces DispatchPermissionId for the assignment; empty - no separate permission", false, "");
+		I_ASSIGN(m_schedulePermissionIdAttrPtr, "SchedulePermissionId", "Permission allowing to set the start date, the due date and the planned effort of tickets; empty - no separate permission", false, "");
+	I_END_COMPONENT
+
+protected:
+	I_REF(imtbase::IObjectCollection, m_ticketActionCollectionCompPtr);
+	I_FACT(imtdesk::ITicketAction, m_ticketActionFactCompPtr);
+	I_ATTR(QByteArray, m_dispatchPermissionIdAttrPtr);
+	I_ATTR(QByteArray, m_viewAllPermissionIdAttrPtr);
+	I_ATTR(QByteArray, m_assignPermissionIdAttrPtr);
+	I_ATTR(QByteArray, m_schedulePermissionIdAttrPtr);
+};
+
+
+class CTicketCollectionDocumentServiceComp:
+			public CTicketCollectionDocumentServiceAttr,
+			virtual public imtdoc::IDocumentServiceEventHandler
+{
+public:
+	typedef CTicketCollectionDocumentServiceAttr BaseClass;
 
 	I_BEGIN_COMPONENT(CTicketCollectionDocumentServiceComp)
 		I_REGISTER_INTERFACE(imtdoc::IDocumentServiceEventHandler)
@@ -45,9 +73,6 @@ public:
 		I_ASSIGN(m_applicationInfoCompPtr, "ApplicationInfo", "Application info for ObjectLink URL construction", true, "ApplicationInfo");
 		I_ASSIGN(m_userGroupInfoProviderCompPtr, "UserGroupInfoProvider", "User group info provider for permissions", true, "UserGroupInfoProvider");
 		I_ASSIGN_MULTI_0(m_entityTypeProvidersCompPtr, "EntityTypeProviders", "Registered entity type providers", false);
-		I_ASSIGN(m_ticketActionCollectionCompPtr, "TicketActionCollection", "Collection of ticket actions (history)", false, "TicketActionCollection");
-		I_ASSIGN(m_ticketActionFactCompPtr, "TicketActionFactory", "Factory of ticket action instances", false, "TicketActionFactory");
-		I_ASSIGN(m_dispatchPermissionIdAttrPtr, "DispatchPermissionId", "Permission allowing to assign and schedule any ticket; empty - administrators only", false, "");
 	I_END_COMPONENT
 
 protected:
@@ -94,6 +119,9 @@ private:
 				const QString& actionName,
 				const QString& description) const;
 	QString GetUserDisplayName(const QByteArray& userId) const;
+	QByteArray GetViewAllPermissionId() const;
+	QByteArray GetAssignPermissionId() const;
+	QByteArray GetSchedulePermissionId() const;
 
 	I_REF(imtdoc::IDocumentService, m_documentManagerCompPtr);
 	I_REF(imtbase::IObjectCollection, m_ticketCollectionCompPtr);
@@ -105,9 +133,6 @@ private:
 	I_REF(ibase::IApplicationInfo, m_applicationInfoCompPtr);
 	I_REF(imtauth::IUserGroupInfoProvider, m_userGroupInfoProviderCompPtr);
 	I_MULTIREF(imtdesk::IEntityTypeProvider, m_entityTypeProvidersCompPtr);
-	I_REF(imtbase::IObjectCollection, m_ticketActionCollectionCompPtr);
-	I_FACT(imtdesk::ITicketAction, m_ticketActionFactCompPtr);
-	I_ATTR(QByteArray, m_dispatchPermissionIdAttrPtr);
 };
 
 

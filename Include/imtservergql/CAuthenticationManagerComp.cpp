@@ -277,6 +277,13 @@ imtgql::IGqlContextUniquePtr CAuthenticationManagerComp::CreateContext(
 				return nullptr;
 			}
 		}
+
+		// The token of a server is issued to a server, not to a user: a user stored with it does not act through it
+		if (imtauth::IsServerToken(token) || !clientProductId.isEmpty()){
+			resolvedUserId.clear();
+			tenantId.clear();
+			sessionId.clear();
+		}
 	}
 
 	// A request of another product comes through the server of that product, which proves it with its own token
