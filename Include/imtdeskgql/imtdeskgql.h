@@ -31,6 +31,9 @@
 	  TicketCreate and TicketUpdate mutations
 	- \b CTicketCollectionDocumentServiceComp — handles GetTicketRepresentation query,
 	  UpdateTicketFromRepresentation mutation for the document editor
+	- \b CTaskCollectionControllerComp — handles the TasksList query
+	- \b CTaskControllerComp — handles GetTask, MyTasks, TicketTasks queries and
+	  CreateTask, UpdateTask mutations; a ticket follows its tasks (see TaskHelpers.h)
 
 	\section imtdeskgql_related Related Modules
 	- \b imtdesk — domain model

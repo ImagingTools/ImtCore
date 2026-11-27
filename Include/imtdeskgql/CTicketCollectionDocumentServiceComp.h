@@ -8,6 +8,7 @@
 // ImtCore includes
 #include <imtdesk/ISupportTicket.h>
 #include <imtdesk/ITicketAction.h>
+#include <imtdesk/ITask.h>
 #include <imtdesk/IEntityTypeProvider.h>
 #include <imtdesk/IEntityReferenceStorage.h>
 #include <imtchat/IChatMessage.h>
@@ -42,6 +43,8 @@ public:
 		I_ASSIGN(m_viewAllPermissionIdAttrPtr, "ViewAllPermissionId", "Permission allowing to see the tickets not assigned to the user; empty - administrators only", false, "");
 		I_ASSIGN(m_assignPermissionIdAttrPtr, "AssignPermissionId", "Permission allowing to assign tickets to other users; replaces DispatchPermissionId for the assignment; empty - no separate permission", false, "");
 		I_ASSIGN(m_schedulePermissionIdAttrPtr, "SchedulePermissionId", "Permission allowing to set the start date, the due date and the planned effort of tickets; empty - no separate permission", false, "");
+		I_ASSIGN(m_taskCollectionCompPtr, "TaskCollection", "Collection of tasks; if given, assigning a ticket plans the tasks of its assignees", false, "TaskCollection");
+		I_ASSIGN(m_taskFactCompPtr, "TaskFactory", "Factory of the tasks planned for the assignees of a ticket", false, "TaskFactory");
 	I_END_COMPONENT
 
 protected:
@@ -51,6 +54,8 @@ protected:
 	I_ATTR(QByteArray, m_viewAllPermissionIdAttrPtr);
 	I_ATTR(QByteArray, m_assignPermissionIdAttrPtr);
 	I_ATTR(QByteArray, m_schedulePermissionIdAttrPtr);
+	I_REF(imtbase::IObjectCollection, m_taskCollectionCompPtr);
+	I_FACT(imtdesk::ITask, m_taskFactCompPtr);
 };
 
 
@@ -122,6 +127,11 @@ private:
 	QByteArray GetViewAllPermissionId() const;
 	QByteArray GetAssignPermissionId() const;
 	QByteArray GetSchedulePermissionId() const;
+
+	/**
+		Plans the tasks of the assignees of a saved ticket (see SyncTasksWithTicketAssignees). True without the task collection.
+	*/
+	bool SyncTicketTasks(const imtdesk::ISupportTicket& ticket, const QByteArray& userId, bool applySchedule, QString& errorMessage) const;
 
 	I_REF(imtdoc::IDocumentService, m_documentManagerCompPtr);
 	I_REF(imtbase::IObjectCollection, m_ticketCollectionCompPtr);

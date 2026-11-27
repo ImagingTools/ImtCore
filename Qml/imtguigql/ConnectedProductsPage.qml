@@ -15,6 +15,8 @@ Item {
 	anchors.fill: parent
 
 	property bool showInstallation: false
+	property bool showCredentials: true
+	property bool showAdministration: true
 	property string projectsCommandId: ""
 	property string projectsTitleField: "name"
 	property string collectionTitle: qsTr("Products")
@@ -46,6 +48,8 @@ Item {
 		ConnectedProductView {
 			tokenApiClient: gqlTokenApiClient
 			showInstallation: page.showInstallation
+			showCredentials: page.showCredentials
+			showAdministration: page.showAdministration
 			projectsCommandId: page.projectsCommandId
 			projectsTitleField: page.projectsTitleField
 			commandsControllerComp: Component {

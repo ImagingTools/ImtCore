@@ -29,6 +29,12 @@ ViewBase {
 	// The installation data: site, access URL, project, connection state, credentials and files
 	property bool showInstallation: false
 
+	// The access credentials page of an installation
+	property bool showCredentials: true
+
+	// The administration page of a stored product
+	property bool showAdministration: true
+
 	// List command of the projects an installed product may belong to; empty hides the project
 	property string projectsCommandId: ""
 	property string projectsTitleField: "name"
@@ -307,12 +313,16 @@ ViewBase {
 		function updatePages(){
 			multiPageView.addPageOnce("General", qsTr("General"), generalPageComp, "Icons/Settings")
 			if (container.showInstallation){
-				multiPageView.addPageOnce("Credentials", qsTr("Access"), credentialsPageComp, "Icons/Lock")
+				if (container.showCredentials){
+					multiPageView.addPageOnce("Credentials", qsTr("Access"), credentialsPageComp, "Icons/Lock")
+				}
 				multiPageView.addPageOnce("Attachments", qsTr("Files"), attachmentsPageComp, "Icons/Attachment")
 			}
 			if (container.storedProductId !== ""){
 				multiPageView.addPageOnce("Tokens", qsTr("Tokens"), tokensPageComp, "Icons/Key")
-				multiPageView.addPageOnce("Administration", qsTr("Administration"), administrationPageComp, "Icons/Account")
+				if (container.showAdministration){
+					multiPageView.addPageOnce("Administration", qsTr("Administration"), administrationPageComp, "Icons/Account")
+				}
 			}
 		}
 

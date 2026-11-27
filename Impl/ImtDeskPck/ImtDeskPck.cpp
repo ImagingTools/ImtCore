@@ -21,6 +21,11 @@ I_EXPORT_COMPONENT(
 			"Support Ticket");
 
 I_EXPORT_COMPONENT(
+			Task,
+			"Task: internal work with one assignee, watchers and a schedule, optionally done for a ticket",
+			"Task Ticket Assignee Watcher");
+
+I_EXPORT_COMPONENT(
 			Label,
 			"Label component",
 			"Label");

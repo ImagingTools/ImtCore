@@ -22,6 +22,7 @@
 #include <imtbase/CCollectionFilter.h>
 #include <imtdeskgql/imtdeskgql.h>
 #include <imtdeskgql/TicketPermissions.h>
+#include <imtdeskgql/TaskHelpers.h>
 #include <imtdoc/CDocumentSavedEvent.h>
 #include <imtdoc/imtdoc.h>
 #include <imtauth/IUserGroupInfoProvider.h>
@@ -720,6 +721,11 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTicketCollectionDocumentServiceCom
 		m_documentManagerCompPtr->WaitForTaskFinished(saveTaskId);
 
 		RecordTicketChanges(historyBefore, *ticketPtr, userId);
+
+		if ((assigneesChanged || scheduleChanged) && !SyncTicketTasks(*ticketPtr, userId, scheduleChanged, errorMessage)){
+			response.message = errorMessage;
+			return response;
+		}
 	}
 
 	response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Success;
@@ -959,6 +965,12 @@ sdl::V1_0::imtdesk::CAssignTicketPayload CTicketCollectionDocumentServiceComp::O
 
 	RecordTicketChanges(historyBefore, *ticketPtr, (contextPtr != nullptr) ? contextPtr->GetUserId() : QByteArray());
 
+	// The ticket is saved first: planning the tasks follows the saved assignees and can be repeated
+	if ((arguments.input->assigneeIds || scheduleChanged)
+				&& !SyncTicketTasks(*ticketPtr, (contextPtr != nullptr) ? contextPtr->GetUserId() : QByteArray(), scheduleChanged, errorMessage)){
+		return response;
+	}
+
 	response.success = true;
 	response.workflowStatus = imtdeskgql::GetSdlTypeFromWorkflowStatus(ticketPtr->GetWorkflowStatus());
 
@@ -1020,6 +1032,13 @@ bool CTicketCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* even
 							imtauth::IUserRecentAction::s_createActionTypeId,
 							WorkflowStatusName(documentTicketPtr->GetWorkflowStatus()),
 							documentTicketPtr->GetTitle());
+
+				// A ticket created with assignees gets their tasks
+				QString taskError;
+				if (!documentTicketPtr->GetAssigneeIds().isEmpty() && !SyncTicketTasks(*documentTicketPtr, documentTicketPtr->GetReporterId(), true, taskError)){
+					SendErrorMessage(0, QStringLiteral("Tasks of the new ticket '%1' could not be planned: %2")
+								.arg(QString::fromUtf8(documentTicketPtr->GetId()), taskError));
+				}
 			}
 		}
 	}
@@ -1148,6 +1167,24 @@ QByteArray CTicketCollectionDocumentServiceComp::GetAssignPermissionId() const
 QByteArray CTicketCollectionDocumentServiceComp::GetSchedulePermissionId() const
 {
 	return m_schedulePermissionIdAttrPtr.IsValid() ? *m_schedulePermissionIdAttrPtr : QByteArray();
+}
+
+
+bool CTicketCollectionDocumentServiceComp::SyncTicketTasks(
+			const imtdesk::ISupportTicket& ticket,
+			const QByteArray& userId,
+			bool applySchedule,
+			QString& errorMessage) const
+{
+	if (!m_taskCollectionCompPtr.IsValid()){
+		return true;
+	}
+
+	const TaskCreator createTask = [this](){
+		return m_taskFactCompPtr.IsValid() ? m_taskFactCompPtr.CreateInstance() : imtdesk::ITaskUniquePtr();
+	};
+
+	return SyncTasksWithTicketAssignees(*m_taskCollectionCompPtr, createTask, ticket, userId, applySchedule, errorMessage);
 }
 
 
