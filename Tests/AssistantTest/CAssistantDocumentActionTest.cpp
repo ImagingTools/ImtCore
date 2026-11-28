@@ -26,6 +26,7 @@
 #include <imtgql/CGqlContext.h>
 #include <imtgql/CGqlRequest.h>
 #include <imtgql/imtgql.h>
+#include <imtservergql/COperationContextControllerComp.h>
 #include <imtassistgql/CAdministrationAddUserToGroupActionComp.h>
 #include <imtassistgql/CAssistantApiCatalogComp.h>
 #include <imtassistgql/CAssistantApiPlanActionComp.h>
@@ -89,6 +90,36 @@ public:
 	QMap<QByteArray, QJsonObject> payloads;
 	QSet<QByteArray> refusedCommands;
 	mutable QList<QPair<QByteArray, QByteArray>> documentActionHeaders;
+};
+
+
+/**
+	GraphQL handler of the test that, like a collection controller, creates the operation context of its write
+	through the operation context controller of the server and records what the context got.
+*/
+class CContextRecordingHandlerComp: public CTestHandlerComp
+{
+public:
+	typedef CTestHandlerComp BaseClass;
+
+	I_BEGIN_COMPONENT(CContextRecordingHandlerComp);
+	I_END_COMPONENT;
+
+	virtual QJsonObject CreateResponse(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const override
+	{
+		if ((gqlRequest.GetCommandId() == "GroupUpdate") && (operationContextControllerPtr != nullptr)){
+			istd::TDelPtr<imtbase::IOperationContext> operationContextPtr(operationContextControllerPtr->CreateOperationContext("Update", "g1"));
+			isOperationContextCreated = operationContextPtr.IsValid();
+			const imtbase::IDocumentActionContext* documentActionContextPtr = dynamic_cast<const imtbase::IDocumentActionContext*>(operationContextPtr.GetPtr());
+			operationDocumentActionId = (documentActionContextPtr != nullptr) ? documentActionContextPtr->GetDocumentActionId() : QByteArray();
+		}
+
+		return BaseClass::CreateResponse(gqlRequest, errorMessage);
+	}
+
+	imtbase::IOperationContextController* operationContextControllerPtr = nullptr;
+	mutable bool isOperationContextCreated = false;
+	mutable QByteArray operationDocumentActionId;
 };
 
 
@@ -404,6 +435,8 @@ public:
 
 
 typedef icomp::TSimSharedComponentPtr<CTestHandlerComp> TestHandler;
+typedef icomp::TSimSharedComponentPtr<CContextRecordingHandlerComp> ContextRecordingHandler;
+typedef icomp::TSimComponentWrap<imtservergql::COperationContextControllerComp> OperationContextController;
 typedef icomp::TSimSharedComponentPtr<CTestJournalComp> TestJournal;
 typedef icomp::TSimSharedComponentPtr<CTestCollectionComp> TestCollection;
 typedef icomp::TSimSharedComponentPtr<CTestDelegateComp> TestDelegate;
@@ -645,6 +678,51 @@ void CAssistantDocumentActionTest::testAddUserToGroup_WritesIntoDocumentAction()
 	QCOMPARE(info.tenantId, s_tenantId);
 	QCOMPARE(info.origin, QByteArray("assistant"));
 	QVERIFY(info.summary.contains(QStringLiteral("Support")));
+}
+
+
+void CAssistantDocumentActionTest::testAddUserToGroup_OperationContextOfHandlerGetsDocumentAction()
+{
+	// The handlers of a server sit below the GraphQL servlet, which knows only the outer HTTP request; the operation
+	// context of a write must still get the document action of the request the action built.
+	OperationContextController operationContextController;
+	operationContextController.InitComponent();
+
+	ContextRecordingHandler handler;
+	handler->InitComponent();
+	handler->payloads["GroupItem"] = CreateGroupPayload();
+	handler->payloads["UserItem"] = QJsonObject({{"id", "u2"}, {"name", "Bernd Clausen"}});
+	handler->payloads["GroupUpdate"] = QJsonObject({{"id", "g1"}});
+	handler->operationContextControllerPtr = &operationContextController;
+
+	TestJournal journal;
+	journal->InitComponent();
+
+	AddUserToGroupAction action;
+	action.InsertMultiRef("RequestHandlers", handler);
+	action.SetRef("DocumentActionJournal", journal);
+	action.InitComponent();
+
+	QJsonObject parameters;
+	parameters["userId"] = QStringLiteral("u2");
+	parameters["groupId"] = QStringLiteral("g1");
+
+	const CAssistantRequestContext context = CreateContext(s_permissions);
+	IAssistantAction::ChangePreview preview;
+	QString error;
+	QCOMPARE(action.PrepareChange(context, parameters, preview, error), IAssistantAction::ES_SUCCEEDED);
+
+	IAssistantAction::Result result;
+	QCOMPARE(action.ApplyChange(context, parameters, preview.stateToken, result, error), IAssistantAction::ES_SUCCEEDED);
+
+	QVERIFY(handler->isOperationContextCreated);
+	QCOMPARE(handler->operationDocumentActionId, result.data.value("documentActionId").toString().toUtf8());
+	QVERIFY(!handler->operationDocumentActionId.isEmpty());
+
+	// Outside of a call of an action there is no request of the thread: the controller does not invent one
+	imtbase::IOperationContextController& controller = operationContextController;
+	istd::TDelPtr<imtbase::IOperationContext> outsidePtr(controller.CreateOperationContext("Update", "g1"));
+	QVERIFY(!outsidePtr.IsValid());
 }
 
 

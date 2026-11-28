@@ -17,6 +17,7 @@ class CAssistantDocumentActionTest: public QObject
 
 private slots:
 	void testAddUserToGroup_WritesIntoDocumentAction();
+	void testAddUserToGroup_OperationContextOfHandlerGetsDocumentAction();
 	void testAddUserToGroup_FailedDocumentAction();
 	void testAddUserToGroup_NothingChangedWithoutDocumentAction();
 	void testPlan_DocumentActionOfAllSteps();

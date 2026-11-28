@@ -7,6 +7,7 @@
 #include <imtbase/imtbase.h>
 #include <imtauth/CUserInfo.h>
 #include <imtgql/CGqlRequest.h>
+#include <imtgql/CCurrentGqlRequest.h>
 #include <imtgql/IGqlRequestProvider.h>
 #include <imtgql/imtgql.h>
 
@@ -25,10 +26,13 @@ imtbase::IOperationContext* COperationContextControllerComp::CreateOperationCont
 			const istd::IChangeable* objectPtr,
 			const iprm::IParamsSet* paramsPtr)
 {
-	const imtgql::IGqlRequest* gqlRequestPtr = nullptr;
-	imtgql::IGqlRequestProvider* gqlRequestProviderPtr = QueryInterface<imtgql::IGqlRequestProvider>(this);
-	if (gqlRequestProviderPtr != nullptr){
-		gqlRequestPtr = gqlRequestProviderPtr->GetGqlRequest();
+	// A server-side caller (assistant, MCP) calls the handlers with its own request: the servlet only knows the outer one
+	const imtgql::IGqlRequest* gqlRequestPtr = imtgql::CCurrentGqlRequest::Get();
+	if (gqlRequestPtr == nullptr){
+		imtgql::IGqlRequestProvider* gqlRequestProviderPtr = QueryInterface<imtgql::IGqlRequestProvider>(this);
+		if (gqlRequestProviderPtr != nullptr){
+			gqlRequestPtr = gqlRequestProviderPtr->GetGqlRequest();
+		}
 	}
 
 	if (gqlRequestPtr == nullptr){

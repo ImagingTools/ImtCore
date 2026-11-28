@@ -8,6 +8,7 @@
 // ImtCore includes
 #include <imtauth/imtauth.h>
 #include <imtbase/imtbase.h>
+#include <imtgql/CCurrentGqlRequest.h>
 #include <imtgql/CGqlRequest.h>
 #include <imtgql/imtgql.h>
 #include <imtservergql/imtservergql.h>
@@ -127,6 +128,9 @@ bool CGqlAssistantActionCompBase::ExecuteGql(
 	}
 
 	const QByteArray commandId = request.GetCommandId();
+
+	// The handlers take the user, the organization and the document action of this request, not of the servlet
+	const imtgql::CCurrentGqlRequest::Scope requestScope(request);
 
 	for (int index = 0; index < m_requestHandlersCompPtr.GetCount(); ++index){
 		const imtgql::IGqlRequestHandler* handlerPtr = m_requestHandlersCompPtr[index];
