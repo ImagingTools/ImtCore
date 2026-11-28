@@ -77,8 +77,7 @@ FileDialog {
 			return;
 		}
 
-		let encodedStr = Qt.atob(dataStr);
-		exportFileIO.write(encodedStr);
+		exportFileIO.write(Functions.decodeBase64(dataStr));
 	}
 
 	FileIO {
