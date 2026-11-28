@@ -7,11 +7,23 @@ Item{
     property alias count: container.pagesModel.count
     property ListModel pagesModel: ListModel{}
     property bool adaptSizeToCurrentPage: false
+    property bool loadPagesOnDemand: false
 	property int defaultCurrentIndex: 0;
 
     signal pageAdded(int index, var item)
     signal pageRemoved(int index, var item)
     signal currentPageChanged(var item)
+
+    onCurrentIndexChanged: {
+        if (!container.loadPagesOnDemand || !repeater){
+            return
+        }
+
+        let loader = repeater.itemAt(container.currentIndex)
+        if (loader){
+            loader.loadRequested = true
+        }
+    }
 
     onCurrentPageChanged: {
         itemConnections.target = null
@@ -104,10 +116,19 @@ Item{
         anchors.fill: parent
         model: container.pagesModel
 
+        onItemAdded: function(index, item){
+            if (container.loadPagesOnDemand && index === container.currentIndex){
+                item.loadRequested = true
+            }
+        }
+
         delegate: Loader {
             id: loader
             anchors.fill: container.adaptSizeToCurrentPage ? undefined : parent
 
+            property bool loadRequested: false
+
+            active: !container.loadPagesOnDemand || loader.loadRequested
             sourceComponent: model.component
             visible: model.index === container.currentIndex
 

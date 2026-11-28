@@ -657,6 +657,7 @@ Item {
 	GqlSdlRequestSender {
 		id: exportObjectRequest
 		gqlCommandId: ImtbaseImtCollectionSdlCommandIds.s_exportObject
+		releasePreviousResponse: true
 		permissionPath: root.permissionPaths[gqlCommandId] || ""
 		
 		sdlObjectComp: Component {

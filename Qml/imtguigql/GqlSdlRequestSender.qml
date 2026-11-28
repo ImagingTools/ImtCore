@@ -38,6 +38,10 @@ GqlRequest {
 		SDL object created from sdlObjectComp
 	*/
 	property var sdlObject: null;
+
+	// Enable for handlers that only copy data from the response or use it synchronously.
+	property bool releasePreviousResponse: false
+	property QtObject __ownedResponse: null
 	
 	/**
 		SDL structure that will come from the server
@@ -74,8 +78,14 @@ GqlRequest {
 			return;
 		}
 
-		if (sdlObjectComp){
-			sdlObject = sdlObjectComp.createObject(root)
+		if (root.sdlObjectComp){
+			let previous = root.__ownedResponse
+			let response = root.sdlObjectComp.createObject(root)
+			root.__ownedResponse = root.releasePreviousResponse ? response : null
+			root.sdlObject = response
+			if (previous && root.releasePreviousResponse){
+				previous.destroy()
+			}
 		}
 		
 		if (sdlObject){
