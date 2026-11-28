@@ -309,7 +309,7 @@ Operator".
 |---|---|
 | Knowledge (`ImtAssistPck/MarkdownKnowledgeBase`) | Markdown documents of the product, split at headings. ImtCore ships `:/AssistantKnowledge/ImtCore` (`Docs/Assistant/Knowledge/Administration.md`, the permission rules, the security documents); a product adds its own directory |
 | `knowledge.search`, `knowledge.read` | Search the sections by words, read a section |
-| API catalog (`ImtAssistGqlPck/AssistantApiCatalog`) | The SDL files of the application (ImtCore ships `:/AssistantApi` with `imtauth` and `imtbase`): commands, types, inputs, enums, comments |
+| API catalog (`ImtAssistGqlPck/AssistantApiCatalog`) | The SDL files of the application (ImtCore ships `:/AssistantApi` with `imtauth`, `imtbase` and `imtlic`; a product adds its own below `:/AssistantApi/<product>`): commands, types, inputs, enums, comments |
 | `api.listCommands`, `api.describeCommand` | Find commands, read their input and result types |
 | `api.query` | Execute a query with the rights of the user: command, `inputJson`, wanted `fields` |
 | `api.planChanges` | Propose mutations as one plan; the user confirms the whole plan |

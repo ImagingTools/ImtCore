@@ -40,6 +40,10 @@
         <file alias="imtbase/Search.sdl">../../Sdl/imtbase/1.0/Search.sdl</file>
         <file alias="imtbase/Settings.sdl">../../Sdl/imtbase/1.0/Settings.sdl</file>
         <file alias="imtbase/UndoManager.sdl">../../Sdl/imtbase/1.0/UndoManager.sdl</file>
+        <file alias="imtlic/Features.sdl">../../Sdl/imtlic/1.0/Features.sdl</file>
+        <file alias="imtlic/Licenses.sdl">../../Sdl/imtlic/1.0/Licenses.sdl</file>
+        <file alias="imtlic/ProductCollectionDocumentService.sdl">../../Sdl/imtlic/1.0/ProductCollectionDocumentService.sdl</file>
+        <file alias="imtlic/Products.sdl">../../Sdl/imtlic/1.0/Products.sdl</file>
     </qresource>
     <qresource prefix="/AssistantKnowledge/ImtCore">
         <file alias="AccountLockout.md">../../Docs/Security/AccountLockout.md</file>
