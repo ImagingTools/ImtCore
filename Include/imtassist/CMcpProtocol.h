@@ -71,6 +71,28 @@ public:
 	*/
 	static QByteArray GetAccessToken(const QByteArray& tokenHeader, const QByteArray& authorizationHeader);
 
+	/**
+		Path of the metadata of a protected resource (RFC 9728, section 3.1), without a leading slash:
+		https://host/ProLife/mcp gives .well-known/oauth-protected-resource/ProLife/mcp. Empty for an invalid URL.
+	*/
+	static QByteArray GetResourceMetadataPath(const QString& resourceUrl);
+
+	/**
+		URL of the metadata of a protected resource.
+	*/
+	static QString GetResourceMetadataUrl(const QString& resourceUrl);
+
+	/**
+		Metadata of a protected resource (RFC 9728): the resource, its authorization servers and how tokens are sent.
+	*/
+	static QJsonObject CreateResourceMetadata(const QString& resourceUrl, const QStringList& authorizationServers, const QString& resourceName);
+
+	/**
+		Value of the header WWW-Authenticate of an answer 401, pointing the client to the metadata of the resource.
+		\param error	"invalid_token" when a token was sent but not accepted, empty when none was sent.
+	*/
+	static QByteArray CreateAuthenticateHeader(const QString& resourceUrl, const QByteArray& error);
+
 private:
 	static QJsonObject CreateResult(const QJsonValue& id, const QJsonObject& result);
 	static QJsonObject Initialize(const QJsonObject& params, const ServerInfo& serverInfo);

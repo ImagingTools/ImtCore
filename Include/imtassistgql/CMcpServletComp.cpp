@@ -17,6 +17,7 @@
 #include <imtbase/imtbase.h>
 #include <imtgql/CGqlRequestContextManager.h>
 #include <imtrest/CHttpRequest.h>
+#include <imtrest/CHttpResponse.h>
 #include <imtrest/IProtocolEngine.h>
 #include <imtservergql/imtservergql.h>
 #include <imtassist/CMcpProtocol.h>
@@ -67,6 +68,21 @@ bool CMcpServletComp::IsCommandSupported(const QByteArray& commandId) const
 		}
 	}
 
+	if (IsOAuthDiscoveryEnabled()){
+		QByteArray path = commandId;
+		while (path.startsWith('/')){
+			path.remove(0, 1);
+		}
+
+		while (path.endsWith('/')){
+			path.chop(1);
+		}
+
+		if (path == imtassist::CMcpProtocol::GetResourceMetadataPath(GetResourceUrl())){
+			return true;
+		}
+	}
+
 	return BaseClass::IsCommandSupported(commandId);
 }
 
@@ -103,7 +119,7 @@ imtrest::ConstResponsePtr CMcpServletComp::OnPost(
 	// The user first: an unauthenticated caller learns nothing, not even whether its message is valid
 	const QByteArray token = imtassist::CMcpProtocol::GetAccessToken(headers.value(imtbase::s_authenticationTokenHeaderId), headers.value(QByteArrayLiteral("authorization")));
 	if (token.isEmpty() || !m_gqlContextCreatorCompPtr.IsValid()){
-		return CreateResponse(imtrest::IProtocolEngine::SC_UNAUTHORIZED, QByteArray(), request);
+		return CreateUnauthorizedResponse(false, request);
 	}
 
 	imtgql::IGqlContext::Headers contextHeaders;
@@ -125,7 +141,7 @@ imtrest::ConstResponsePtr CMcpServletComp::OnPost(
 			return CreateResponse(imtrest::IProtocolEngine::SC_INTERNAL_ERROR, QByteArray(), request);
 		}
 
-		return CreateResponse(imtrest::IProtocolEngine::SC_UNAUTHORIZED, QByteArray(), request);
+		return CreateUnauthorizedResponse(true, request);
 	}
 
 	if (!HoldsPermission(*gqlContextPtr)){
@@ -170,11 +186,34 @@ imtrest::ConstResponsePtr CMcpServletComp::OnPost(
 
 
 imtrest::ConstResponsePtr CMcpServletComp::OnGet(
-			const QByteArray& /*commandId*/,
+			const QByteArray& commandId,
 			const imtrest::IRequest::CommandParams& /*commandParams*/,
 			const HeadersMap& /*headers*/,
 			const imtrest::CHttpRequest& request) const
 {
+	// The metadata of the protected resource tells OAuth clients where to get a token
+	if (IsOAuthDiscoveryEnabled()){
+		QByteArray path = commandId;
+		while (path.startsWith('/')){
+			path.remove(0, 1);
+		}
+
+		while (path.endsWith('/')){
+			path.chop(1);
+		}
+
+		if (path == imtassist::CMcpProtocol::GetResourceMetadataPath(GetResourceUrl())){
+			const QStringList authorizationServers = GetAuthorizationServers();
+
+			QString resourceName;
+			if (m_applicationInfoCompPtr.IsValid()){
+				resourceName = m_applicationInfoCompPtr->GetApplicationAttribute(ibase::IApplicationInfo::AA_APPLICATION_NAME);
+			}
+
+			return CreateResponse(imtrest::IProtocolEngine::SC_OK, ToJson(imtassist::CMcpProtocol::CreateResourceMetadata(GetResourceUrl(), authorizationServers, resourceName)), request);
+		}
+	}
+
 	// No stream of messages of the server
 	return CreateResponse(imtrest::IProtocolEngine::SC_METHOD_NOT_ALLOWED, QByteArray(), request);
 }
@@ -208,6 +247,84 @@ void CMcpServletComp::OnComponentCreated()
 imtrest::ConstResponsePtr CMcpServletComp::CreateResponse(int statusCode, const QByteArray& body, const imtrest::IRequest& request) const
 {
 	return imtrest::ConstResponsePtr(request.GetProtocolEngine().CreateResponse(request, statusCode, body, s_jsonContentType).PopInterfacePtr());
+}
+
+
+imtrest::ConstResponsePtr CMcpServletComp::CreateUnauthorizedResponse(bool isTokenSent, const imtrest::IRequest& request) const
+{
+	imtrest::ConstResponsePtr responsePtr = CreateResponse(imtrest::IProtocolEngine::SC_UNAUTHORIZED, QByteArray(), request);
+	if (!IsOAuthDiscoveryEnabled()){
+		return responsePtr;
+	}
+
+	imtrest::CHttpResponse* httpResponsePtr = dynamic_cast<imtrest::CHttpResponse*>(const_cast<imtrest::IResponse*>(responsePtr.GetPtr()));
+	if (httpResponsePtr != nullptr){
+		imtrest::IResponse::Headers headers = httpResponsePtr->GetHeaders();
+		headers.insert(QByteArrayLiteral("www-authenticate"), imtassist::CMcpProtocol::CreateAuthenticateHeader(GetResourceUrl(), isTokenSent ? QByteArrayLiteral("invalid_token") : QByteArray()));
+		httpResponsePtr->SetHeaders(headers);
+	}
+
+	return responsePtr;
+}
+
+
+bool CMcpServletComp::IsOAuthDiscoveryEnabled() const
+{
+	const QString resourceUrl = GetResourceUrl();
+
+	return !resourceUrl.isEmpty() && !GetAuthorizationServers().isEmpty() && !imtassist::CMcpProtocol::GetResourceMetadataPath(resourceUrl).isEmpty();
+}
+
+
+QString CMcpServletComp::GetResourceUrl() const
+{
+	if (!(*m_resourceUrlAttrPtr).trimmed().isEmpty()){
+		return (*m_resourceUrlAttrPtr).trimmed();
+	}
+
+	QString publicUrl = m_publicUrlParamCompPtr.IsValid() ? m_publicUrlParamCompPtr->GetText().trimmed() : QString();
+	while (publicUrl.endsWith(QLatin1Char('/'))){
+		publicUrl.chop(1);
+	}
+
+	if (publicUrl.isEmpty() || !m_applicationInfoCompPtr.IsValid()){
+		return QString();
+	}
+
+	return QStringLiteral("%1/%2/mcp").arg(publicUrl, m_applicationInfoCompPtr->GetApplicationAttribute(ibase::IApplicationInfo::AA_APPLICATION_ID));
+}
+
+
+QStringList CMcpServletComp::GetAuthorizationServers() const
+{
+	QStringList retVal;
+
+	const QString configured = m_authorizationServerParamCompPtr.IsValid() ? m_authorizationServerParamCompPtr->GetText().trimmed() : QString();
+	if (!configured.isEmpty()){
+		retVal.append(configured);
+
+		return retVal;
+	}
+
+	for (int index = 0; index < m_authorizationServersAttrPtr.GetCount(); ++index){
+		if (!m_authorizationServersAttrPtr[index].trimmed().isEmpty()){
+			retVal.append(m_authorizationServersAttrPtr[index].trimmed());
+		}
+	}
+
+	// No other server named: this server issues the tokens itself
+	if (retVal.isEmpty() && m_publicUrlParamCompPtr.IsValid()){
+		QString publicUrl = m_publicUrlParamCompPtr->GetText().trimmed();
+		while (publicUrl.endsWith(QLatin1Char('/'))){
+			publicUrl.chop(1);
+		}
+
+		if (!publicUrl.isEmpty()){
+			retVal.append(publicUrl);
+		}
+	}
+
+	return retVal;
 }
 
 

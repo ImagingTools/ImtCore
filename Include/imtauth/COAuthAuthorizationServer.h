@@ -1,0 +1,237 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
+#pragma once
+
+
+// STL includes
+#include <functional>
+
+// Qt includes
+#include <QtCore/QDateTime>
+#include <QtCore/QJsonObject>
+#include <QtCore/QMap>
+#include <QtCore/QMutex>
+#include <QtCore/QStringList>
+
+// ACF includes
+#include <ilog/CLoggerBase.h>
+
+// ImtCore includes
+#include <imtauth/IOAuthUserAuthenticator.h>
+#include <imtauth/IPersonalAccessTokenManager.h>
+#include <imtbase/IObjectCollection.h>
+
+
+namespace imtauth
+{
+
+
+/**
+	OAuth 2.1 authorization server for the clients of the users, e.g. Claude connecting to the MCP endpoint.
+
+	- Authorization code flow with PKCE (S256 only), a sign-in and consent page of the server.
+	- Dynamic client registration (RFC 7591) for public and confidential clients whose redirect URIs are
+	  loopback addresses or on an allowed host; clients registered with the token of an administrator may use
+	  any redirect URI.
+	- The access token is a personal access token of the user, bound to the product of the requested resource
+	  (RFC 8707) and limited to the permissions the user had at the sign-in. Every server that checks personal
+	  access tokens accepts it, and the user sees and revokes it with the other tokens.
+	- Refresh tokens rotate; a refresh token used twice ends the grant (RFC 9700). A grant ends as well when the
+	  user revokes its access token.
+	- Revocation (RFC 7009) and the metadata of the server (RFC 8414).
+
+	The class knows HTTP only as data: the servlet passes the request and sends the answer.
+	Secrets (codes, tokens, client secrets, passwords) are never logged and never stored in clear text.
+
+	\ingroup imtauth
+*/
+class COAuthAuthorizationServer: public ilog::CLoggerBase
+{
+public:
+	enum
+	{
+		MAX_PENDING_REQUESTS = 1000,
+		MAX_SIGN_IN_ATTEMPTS = 5,
+		MAX_REDIRECT_URIS = 10,
+		MAX_CLIENT_NAME_LENGTH = 100,
+		MAX_BODY_SIZE = 64 * 1024
+	};
+
+	enum HttpStatus
+	{
+		HS_OK = 200,
+		HS_CREATED = 201,
+		HS_FOUND = 302,
+		HS_BAD_REQUEST = 400,
+		HS_UNAUTHORIZED = 401,
+		HS_FORBIDDEN = 403,
+		HS_NOT_FOUND = 404,
+		HS_METHOD_NOT_ALLOWED = 405,
+		HS_PAYLOAD_TOO_LARGE = 413,
+		HS_TOO_MANY_REQUESTS = 429,
+		HS_INTERNAL_ERROR = 500
+	};
+
+	struct Settings
+	{
+		/// Issuer, e.g. https://auth.example.com, without a trailing slash
+		QString issuerUrl;
+		/// Path of the endpoints below the issuer, e.g. /Puma/oauth
+		QString endpointPath;
+		/// Resource and product used when the client names no resource
+		QString defaultResourceUrl;
+		QByteArray defaultProductId;
+		/// Further resources (e.g. the MCP endpoints of the products using this server) and their products
+		QMap<QString, QByteArray> resourceProducts;
+		/// Names of the products shown on the sign-in page
+		QMap<QByteArray, QString> productNames;
+		int accessTokenLifetime = 3600;
+		int refreshTokenIdleLifetime = 30 * 24 * 3600;
+		int refreshTokenMaxLifetime = 180 * 24 * 3600;
+		int codeLifetime = 120;
+		int requestLifetime = 600;
+		bool isDynamicRegistrationEnabled = true;
+		/// Hosts of the HTTPS redirect URIs of dynamically registered clients; loopback addresses are always allowed
+		QStringList allowedRedirectHosts = {QStringLiteral("claude.ai"), QStringLiteral("claude.com")};
+		int maxRegistrationsPerHour = 100;
+	};
+
+	struct HttpRequest
+	{
+		QByteArray method;
+		/// Parameters of the query
+		QMap<QByteArray, QByteArray> query;
+		/// Headers with lower case names
+		QMap<QByteArray, QByteArray> headers;
+		QByteArray body;
+	};
+
+	struct HttpResponse
+	{
+		HttpStatus status = HS_OK;
+		QByteArray contentType;
+		QByteArray body;
+		QMap<QByteArray, QByteArray> headers;
+	};
+
+	COAuthAuthorizationServer();
+
+	void SetSettings(const Settings& settings);
+	const Settings& GetSettings() const;
+	void SetTokenManager(IPersonalAccessTokenManager* tokenManagerPtr);
+	void SetClientCollection(imtbase::IObjectCollection* collectionPtr);
+	void SetGrantCollection(imtbase::IObjectCollection* collectionPtr);
+	void SetUserAuthenticator(const IOAuthUserAuthenticator* authenticatorPtr);
+	/// Clock of the server, replaceable for tests
+	void SetClock(const std::function<QDateTime()>& clock);
+
+	HttpResponse HandleMetadata() const;
+	HttpResponse HandleRegister(const HttpRequest& request);
+	HttpResponse HandleAuthorize(const HttpRequest& request);
+	HttpResponse HandleToken(const HttpRequest& request);
+	HttpResponse HandleRevoke(const HttpRequest& request);
+
+	/**
+		Product of a resource: the default product for an empty resource, empty for an unknown one.
+	*/
+	QByteArray FindResourceProduct(const QString& resource) const;
+
+	static QString NormalizeResourceUrl(const QString& url);
+	static bool IsLoopbackRedirectUri(const QUrl& url);
+	static QByteArray CreateCodeChallenge(const QByteArray& codeVerifier);
+	static QByteArray HashSecret(const QByteArray& secret);
+	static QMap<QByteArray, QByteArray> ParseForm(const QByteArray& body);
+
+	static const QByteArray s_clientTypeId;
+	static const QByteArray s_grantTypeId;
+
+protected:
+	struct PendingRequest
+	{
+		QByteArray clientId;
+		QString clientName;
+		QString redirectUri;
+		QByteArray state;
+		QByteArray codeChallenge;
+		QString resource;
+		QByteArray productId;
+		QDateTime expiresAt;
+		int attemptCount = 0;
+	};
+
+	struct IssuedCode
+	{
+		QByteArray clientId;
+		QString redirectUri;
+		QByteArray codeChallenge;
+		QString resource;
+		QByteArray productId;
+		QByteArray userId;
+		QByteArrayList permissions;
+		QDateTime expiresAt;
+	};
+
+	enum ClientAuthentication
+	{
+		CA_OK,
+		CA_INVALID,
+		CA_FAILED
+	};
+
+	QDateTime GetNow() const;
+	/**
+		Read a record. A record that cannot be read counts as missing: every caller then refuses.
+	*/
+	bool ReadRecord(imtbase::IObjectCollection* collectionPtr, const QByteArray& id, QJsonObject& data) const;
+	bool WriteRecord(imtbase::IObjectCollection* collectionPtr, const QByteArray& typeId, const QByteArray& id, const QJsonObject& data, bool isNew) const;
+	ClientAuthentication AuthenticateClient(const HttpRequest& request, const QMap<QByteArray, QByteArray>& params, QJsonObject& client) const;
+	bool IsRedirectUriRegistered(const QJsonObject& client, const QString& redirectUri) const;
+	bool IsRedirectUriAllowed(const QString& redirectUri, bool isManual) const;
+
+	HttpResponse ShowAuthorizationPage(const QByteArray& requestId, const PendingRequest& pending, const QString& message) const;
+	HttpResponse CompleteAuthorization(const HttpRequest& request);
+	HttpResponse ExchangeCode(const QMap<QByteArray, QByteArray>& params, const QJsonObject& client);
+	HttpResponse RefreshGrant(const QMap<QByteArray, QByteArray>& params, const QJsonObject& client);
+
+	/**
+		Issue an access token of the user and store the grant: a new one, or the given one with a rotated refresh token.
+	*/
+	HttpResponse IssueTokens(const QJsonObject& client, QJsonObject grant, const QByteArrayList& permissions, bool isNewGrant);
+
+	/**
+		End a grant: mark it revoked and delete its access token.
+		\return False if the grant could not be written; the access token is deleted anyway.
+	*/
+	bool RevokeGrant(QJsonObject grant, const QString& reason);
+
+	static HttpResponse CreateJsonResponse(HttpStatus status, const QJsonObject& body);
+	static HttpResponse CreateErrorResponse(HttpStatus status, const QString& error, const QString& description);
+	static HttpResponse CreatePageResponse(HttpStatus status, const QString& title, const QString& message);
+	HttpResponse CreateRedirect(const QString& redirectUri, const QMap<QString, QString>& parameters) const;
+	static void AddSecurityHeaders(HttpResponse& response);
+	static QByteArray CreateRandomString(int length);
+	static bool AreSecretsEqual(const QByteArray& first, const QByteArray& second);
+
+	void RemoveExpiredEntries();
+
+private:
+	Settings m_settings;
+	IPersonalAccessTokenManager* m_tokenManagerPtr;
+	imtbase::IObjectCollection* m_clientCollectionPtr;
+	imtbase::IObjectCollection* m_grantCollectionPtr;
+	const IOAuthUserAuthenticator* m_authenticatorPtr;
+	std::function<QDateTime()> m_clock;
+
+	mutable QMutex m_mutex;
+	/// Serializes the changes of grants, so a refresh token is rotated once
+	QMutex m_grantMutex;
+	QMap<QByteArray, PendingRequest> m_pendingRequests;
+	QMap<QByteArray, IssuedCode> m_codes;
+	/// Used codes and the grants issued with them, to end a grant when its code is used again
+	QMap<QByteArray, QPair<QByteArray, QDateTime>> m_usedCodes;
+	QList<QDateTime> m_registrationTimes;
+};
+
+
+} // namespace imtauth
+
+

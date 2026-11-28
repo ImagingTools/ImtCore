@@ -469,6 +469,26 @@ void CAssistantMcpTest::testServlet_AccessToken()
 }
 
 
+void CAssistantMcpTest::testProtocol_ResourceMetadata()
+{
+	QCOMPARE(CMcpProtocol::GetResourceMetadataPath(QStringLiteral("https://prolife.example.com/ProLife/mcp")), QByteArray(".well-known/oauth-protected-resource/ProLife/mcp"));
+	QCOMPARE(CMcpProtocol::GetResourceMetadataPath(QStringLiteral("https://prolife.example.com/ProLife/mcp/")), QByteArray(".well-known/oauth-protected-resource/ProLife/mcp"));
+	QCOMPARE(CMcpProtocol::GetResourceMetadataPath(QStringLiteral("not a url")), QByteArray());
+	QCOMPARE(CMcpProtocol::GetResourceMetadataUrl(QStringLiteral("https://prolife.example.com:8443/ProLife/mcp?x=1")), QStringLiteral("https://prolife.example.com:8443/.well-known/oauth-protected-resource/ProLife/mcp"));
+
+	const QJsonObject metadata = CMcpProtocol::CreateResourceMetadata(QStringLiteral("https://prolife.example.com/ProLife/mcp"), {QStringLiteral("https://puma.example.com")}, QStringLiteral("ProLife"));
+	QCOMPARE(metadata.value("resource").toString(), QStringLiteral("https://prolife.example.com/ProLife/mcp"));
+	QCOMPARE(metadata.value("authorization_servers").toArray(), QJsonArray({"https://puma.example.com"}));
+	QCOMPARE(metadata.value("bearer_methods_supported").toArray(), QJsonArray({"header"}));
+	QCOMPARE(metadata.value("resource_name").toString(), QStringLiteral("ProLife"));
+
+	QCOMPARE(CMcpProtocol::CreateAuthenticateHeader(QStringLiteral("https://prolife.example.com/ProLife/mcp"), QByteArray()),
+				QByteArray("Bearer resource_metadata=\"https://prolife.example.com/.well-known/oauth-protected-resource/ProLife/mcp\""));
+	QCOMPARE(CMcpProtocol::CreateAuthenticateHeader(QStringLiteral("https://prolife.example.com/ProLife/mcp"), "invalid_token"),
+				QByteArray("Bearer error=\"invalid_token\", resource_metadata=\"https://prolife.example.com/.well-known/oauth-protected-resource/ProLife/mcp\""));
+}
+
+
 I_ADD_TEST(CAssistantMcpTest);
 
 

@@ -5,6 +5,7 @@
 // Qt includes
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
+#include <QtCore/QUrl>
 
 
 namespace imtassist
@@ -138,6 +139,73 @@ QByteArray CMcpProtocol::GetAccessToken(const QByteArray& tokenHeader, const QBy
 	}
 
 	return QByteArray();
+}
+
+
+QByteArray CMcpProtocol::GetResourceMetadataPath(const QString& resourceUrl)
+{
+	const QUrl url(resourceUrl, QUrl::StrictMode);
+	if (!url.isValid() || url.isRelative() || url.host().isEmpty()){
+		return QByteArray();
+	}
+
+	QByteArray path = url.path(QUrl::FullyEncoded).toUtf8();
+	while (path.endsWith('/')){
+		path.chop(1);
+	}
+
+	return QByteArrayLiteral(".well-known/oauth-protected-resource") + path;
+}
+
+
+QString CMcpProtocol::GetResourceMetadataUrl(const QString& resourceUrl)
+{
+	const QByteArray path = GetResourceMetadataPath(resourceUrl);
+	if (path.isEmpty()){
+		return QString();
+	}
+
+	QUrl url(resourceUrl, QUrl::StrictMode);
+	url.setPath(QStringLiteral("/") + QString::fromUtf8(path));
+	url.setQuery(QString());
+	url.setFragment(QString());
+
+	return url.toString(QUrl::FullyEncoded);
+}
+
+
+QJsonObject CMcpProtocol::CreateResourceMetadata(const QString& resourceUrl, const QStringList& authorizationServers, const QString& resourceName)
+{
+	QJsonObject retVal;
+	retVal["resource"] = resourceUrl;
+	retVal["authorization_servers"] = QJsonArray::fromStringList(authorizationServers);
+	retVal["bearer_methods_supported"] = QJsonArray{QStringLiteral("header")};
+	if (!resourceName.isEmpty()){
+		retVal["resource_name"] = resourceName;
+	}
+
+	return retVal;
+}
+
+
+QByteArray CMcpProtocol::CreateAuthenticateHeader(const QString& resourceUrl, const QByteArray& error)
+{
+	QByteArray retVal = QByteArrayLiteral("Bearer");
+	QByteArrayList parameters;
+	if (!error.isEmpty()){
+		parameters.append(QByteArrayLiteral("error=\"") + error + '"');
+	}
+
+	const QString metadataUrl = GetResourceMetadataUrl(resourceUrl);
+	if (!metadataUrl.isEmpty()){
+		parameters.append(QByteArrayLiteral("resource_metadata=\"") + metadataUrl.toUtf8() + '"');
+	}
+
+	if (!parameters.isEmpty()){
+		retVal += ' ' + parameters.join(", ");
+	}
+
+	return retVal;
 }
 
 

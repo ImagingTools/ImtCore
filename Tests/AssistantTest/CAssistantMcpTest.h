@@ -27,6 +27,7 @@ private slots:
 	void testProtocol_ListAndCallTools();
 	void testProtocol_InvalidMessages();
 	void testServlet_AccessToken();
+	void testProtocol_ResourceMetadata();
 };
 
 

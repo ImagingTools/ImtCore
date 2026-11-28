@@ -7,6 +7,9 @@
 #include <QtCore/QMap>
 #include <QtCore/QMutex>
 
+// ACF includes
+#include <iprm/ITextParam.h>
+
 // ImtCore includes
 #include <imtrest/CHttpServletCompBase.h>
 #include <imtgql/IGqlContextCreator.h>
@@ -51,6 +54,10 @@ public:
 		I_ASSIGN(m_maxRequestSizeAttrPtr, "MaxRequestSize", "Largest accepted request body in bytes", true, 2 * 1024 * 1024);
 		I_ASSIGN(m_requestsPerMinuteAttrPtr, "RequestsPerMinute", "Requests per user and minute; 0 for no limit", true, 120);
 		I_ASSIGN(m_previewTimeToLiveAttrPtr, "PreviewTimeToLive", "Seconds a prepared change can be applied", true, 600);
+		I_ASSIGN(m_publicUrlParamCompPtr, "PublicUrlParam", "Public URL of this server from the settings, e.g. https://host; gives the resource URL <PublicUrl>/<application>/mcp", false, "PublicUrlParam");
+		I_ASSIGN(m_resourceUrlAttrPtr, "ResourceUrl", "Public URL of this endpoint, used instead of the one from PublicUrlParam when not empty", true, "");
+		I_ASSIGN(m_authorizationServerParamCompPtr, "AuthorizationServerParam", "Issuer of the OAuth tokens from the settings, e.g. https://puma.example.com", false, "AuthorizationServerParam");
+		I_ASSIGN_MULTI_0(m_authorizationServersAttrPtr, "AuthorizationServers", "Issuers of the OAuth tokens accepted here when AuthorizationServerParam is empty; none: this server itself (PublicUrlParam)", false);
 	I_END_COMPONENT;
 
 	CMcpServletComp();
@@ -85,6 +92,14 @@ private:
 	bool IsWithinRate(const QByteArray& userId) const;
 	bool HoldsPermission(const imtgql::IGqlContext& gqlContext) const;
 
+	/**
+		Answer 401 that tells an OAuth client where to get a token (RFC 9728, section 5.1).
+	*/
+	imtrest::ConstResponsePtr CreateUnauthorizedResponse(bool isTokenSent, const imtrest::IRequest& request) const;
+	bool IsOAuthDiscoveryEnabled() const;
+	QString GetResourceUrl() const;
+	QStringList GetAuthorizationServers() const;
+
 private:
 	I_REF(imtgql::IGqlContextCreator, m_gqlContextCreatorCompPtr);
 	I_REF(imtassist::IAssistantActionRegistry, m_actionRegistryCompPtr);
@@ -95,6 +110,10 @@ private:
 	I_ATTR(int, m_maxRequestSizeAttrPtr);
 	I_ATTR(int, m_requestsPerMinuteAttrPtr);
 	I_ATTR(int, m_previewTimeToLiveAttrPtr);
+	I_REF(iprm::ITextParam, m_publicUrlParamCompPtr);
+	I_TEXTATTR(m_resourceUrlAttrPtr);
+	I_REF(iprm::ITextParam, m_authorizationServerParamCompPtr);
+	I_MULTITEXTATTR(m_authorizationServersAttrPtr);
 
 	mutable imtassist::CAssistantToolService m_toolService;
 

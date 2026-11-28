@@ -413,6 +413,12 @@
                     <AttributeInfo Id="AuditLog" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="AuditLog"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="AuthorizationServerParam" Type="Reference" ExportId="McpAuthorizationServerParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="AuthorizationServers" Type="Text[]" ExportId="McpAuthorizationServers">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="GqlContextCreator" Type="Reference" ExportId="McpContextCreator">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -422,7 +428,13 @@
                     <AttributeInfo Id="McpPermission" Type="Id" ExportId="McpPermission">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="PublicUrlParam" Type="Reference" ExportId="McpPublicUrlParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="RequestsPerMinute" Type="Integer" ExportId="McpRequestsPerMinute">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ResourceUrl" Type="Text" ExportId="McpResourceUrl">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                 </AttributeInfoMap>

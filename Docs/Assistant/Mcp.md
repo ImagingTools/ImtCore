@@ -61,10 +61,17 @@ Clients connect to `https://<server>/<application ID>/mcp`, e.g. Claude Code:
 claude mcp add --transport http prolife https://server/ProLife/mcp --header "Authorization: Bearer <token>"
 ```
 
+## OAuth
+
+With the public URL of the endpoint (`PublicUrlParam` of the server or `ResourceUrl`) and an issuer
+(`AuthorizationServerParam`, `AuthorizationServers`, or the server itself) known, the endpoint answers 401 with
+`WWW-Authenticate: Bearer resource_metadata="…"` and serves the metadata of the protected resource (RFC 9728) at
+`/.well-known/oauth-protected-resource/<App>/mcp`. Clients such as claude.ai connectors then get a token from the
+authorization server (`Docs/Security/OAuth.md`) without the user copying one. The token is a personal access token,
+so the checks of this endpoint stay the same.
+
 ## Not included
 
-- OAuth 2.1 authorization for third-party clients (claude.ai connectors need it); for now the token is entered in the
-  client configuration.
 - Resources and prompts of MCP; the knowledge is read with the tools `knowledge_search` and `knowledge_read`.
 - A page that lists the connected clients per organization; the tokens are managed and revoked as personal access
   tokens.
