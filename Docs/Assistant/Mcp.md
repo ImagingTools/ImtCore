@@ -1,81 +1,70 @@
-# MCP server: decision and design sketch
+# MCP endpoint
 
-Status: **deferred**. The built-in assistant comes first in all server products (Puma, ProLife,
-Agentino, Dogma, Claire). An MCP endpoint is added when a customer asks to connect an own AI
-agent to one of our servers. This document records the decision and how the endpoint maps onto
-the existing assistant components, so it can be built without redesign.
+Status: **implemented** (stages 1 and 2 of the earlier decision). First user: the data import of ProLife, where a
+customer lets his own Claude read the exports of his systems and import them through our tools.
 
 ## What MCP is
 
-The Model Context Protocol (MCP) is an open protocol between an AI client and an external
-system. An MCP server publishes:
+The Model Context Protocol (MCP) is an open protocol between an AI client and an external system. An MCP server
+publishes **tools**: functions with a JSON schema for their parameters. The model runs on the client side (Claude
+Desktop, Claude Code, an agent of the customer); it decides which tool to call and the server executes it.
 
-- **tools**: functions with a JSON schema for their parameters,
-- **resources**: data the client can read,
-- **prompts**: prepared templates.
+The built-in assistant works the other way round: our server calls the model. Both use the same actions, so the
+endpoint is an adapter over the action registry, not a second implementation.
 
-The model runs on the client side (a desktop assistant, an IDE, an agent of the customer). It
-decides which tool to call; the server executes it.
+## How it works
 
-The built-in assistant works the other way round: our server calls the model, and the tools live
-inside the server. Both directions use the same building blocks, so the endpoint is an adapter,
-not a second implementation.
+| Part | Content |
+|---|---|
+| `imtassist::CAssistantToolService` | The actions of the registry as tools: name = action ID with `.` replaced by `_` (agents accept only letters, digits, `_`, `-`), description, input schema (`CParameterSchema::ToJsonSchema`). A reading action is executed directly. A changing action is only **prepared**: the result is the preview with a `previewId`. The tool `assistant_applyChange` applies it, `assistant_discardChange` drops it. Previews are bound to user and tenant, expire (`PreviewTimeToLive`, default 600 s), are applied at most once, and the state token, the schema version and `CheckAccess` are checked again when applying, exactly as for the built-in assistant |
+| `imtassist::CMcpProtocol` | JSON-RPC 2.0: `initialize` (versions `2025-11-25`, `2025-06-18`, `2025-03-26`; an unknown requested version gets the newest), `ping`, `tools/list`, `tools/call`; notifications get no answer; batches are refused. A tool that fails answers a result with `isError: true` and `structuredContent` `{status, message, result}`; an unknown tool or method is an error of the protocol |
+| `imtassistgql::CMcpServletComp` (`ImtAssistGqlPck/McpServlet`) | Streamable HTTP without sessions: `POST <application ID>/mcp` with one message, answer `application/json`; a notification answers 202; `GET` and `DELETE` answer 405 |
+| `TenantAssistant` | Element `McpServlet`, exported component `McpServlet`; exported attributes `McpContextCreator` (the authentication manager of the server), `ApplicationInfo`, `McpPermission`, `McpAllowedOrigins`, `McpRequestsPerMinute`, and `ProductActions` (actions of the product in the registry, e.g. an import) |
 
-## Decision
+## Security
 
-Not now, for these reasons:
+- **Authentication:** the personal access token (`imt_pat_...`) of the user in `Authorization: Bearer` or
+  `x-authentication-token`. The context creator of the server checks it like for GraphQL; the calls act with the rights
+  of the user in the organization of the token. No shared server credential. Without a valid token: 401, before the
+  message is even read.
+- **Switch per organization:** the user needs `/Administration/Assistant/UseMcp` (attribute `McpPermission`). It is not
+  in the default permission scope of the organizations (`CTenantManagerComp`), so an organization uses MCP only after
+  the system administrator added it to its scope and the organization gave it to a role.
+- **Confirmation:** a change needs a second call. The server cannot see whether the client really asked the user; it
+  still refuses stale, expired, foreign and repeated previews, and the handlers check every permission (also the
+  permissions of single fields) as for the user interface. The tool descriptions and the instructions of the server tell
+  the agent to ask the user first.
+- **Browser requests:** a request with an `Origin` header is refused (403) unless the origin is in `McpAllowedOrigins`,
+  against websites that use the browser of the user (DNS rebinding).
+- **Limits:** `MaxRequestSize` (2 MiB), `RequestsPerMinute` per user (120); the actions limit their own batches.
+- **Logging:** the audit log gets user, tenant, action, preview and outcome; never parameter values, results, texts or
+  the token.
+- **Prompt injection:** a foreign agent may carry instructions from outside our product. The permissions of the user limit
+  the damage; the allow lists of the API catalog (`AllowedQueries`, `AllowedMutations`, `ForbiddenFields`) apply to the
+  `api_*` tools exactly as for the built-in assistant.
+- **Nested calls:** the actions call the handlers with their own request (`imtgql::CCurrentGqlRequest`), so the operation
+  context of every write gets the user, the organization and the document action of the call, not the request of
+  another servlet.
 
-- **Confirmation of changes.** In the built-in assistant a change is applied only after the user
-  confirms the preview in our user interface. With MCP the confirmation is shown by a foreign
-  client whose behaviour we do not control.
-- **Authentication.** Remote MCP expects OAuth 2.1 for third-party clients. Our servers do not
-  offer OAuth authorization for third-party clients yet; this is a sensitive change on its own.
-- **Prompt injection.** A foreign agent may carry instructions from sources outside our product.
-  The permissions of the user limit the damage, but the attack surface is larger.
-- **No demand yet.** Without a customer use case it is one more API to maintain and secure.
+## Integration into a server
 
-Reasons to build it later:
+1. Add the permission `UseMcp` to the feature `Administration/Assistant` of the product.
+2. Set `McpContextCreator` of the `TenantAssistant` element to the authentication manager of the server and
+   `ApplicationInfo` to the application info.
+3. Add `<Assistant>/McpServlet` to the external HTTP handlers of the application handlers
+   (`ExternalHttpRequestHandlers` of `ApplicationHandlers`).
+4. Optional: own actions in `ProductActions`.
 
-- Customers can use our servers from their own agents and automations, also across systems (for
-  example Puma together with their ERP).
-- It works without internet access: an MCP client inside the customer network connects to our
-  server locally, in line with production servers having no access to external services.
+Clients connect to `https://<server>/<application ID>/mcp`, e.g. Claude Code:
 
-## Mapping onto the existing components
+```
+claude mcp add --transport http prolife https://server/ProLife/mcp --header "Authorization: Bearer <token>"
+```
 
-| MCP | Existing component |
-| --- | --- |
-| tools/list | `IAssistantActionRegistry`, name and description of each `IAssistantAction` |
-| tool input schema | `CParameterSchema` (already strict JSON schema) |
-| tools/call (read) | `IAssistantAction::Execute` with `AK_READ` |
-| tools/call (change) | `PrepareChange` and `ApplyChange` with preview and state token (see below) |
-| resources | `IAssistantKnowledgeBase` sections and `IAssistantApiCatalog` command descriptions |
-| user and tenant | `CAssistantRequestContext` with the cloned GraphQL context |
-| permissions | the existing checks in the actions and GraphQL handlers, unchanged |
+## Not included
 
-The transport is a Streamable HTTP endpoint in `imtrest`, registered in the server composite next
-to the GraphQL endpoint. It uses the same action registry as the `TenantAssistant` composite, so
-allow lists, forbidden fields and permission checks stay in one place.
-
-## Stages
-
-1. **Read only.** Publish `knowledge.search`, `knowledge.read`, `api.listCommands`,
-   `api.describeCommand`, `api.query` and the administration search actions. Resources for the
-   knowledge base and the API catalog.
-2. **Changes with two steps.** A change tool returns only the preview and a preview id. A
-   separate tool `assistant.applyPreview` applies it; the preview stays bound to user, tenant and
-   state token exactly as today. The client is expected to ask the user between the two calls;
-   the server still refuses stale or foreign previews.
-3. **Optional:** a page in the administration area that lists connected MCP clients per tenant
-   and can revoke them.
-
-## Requirements before the first release
-
-- Per-tenant switch in the assistant configuration ("MCP access allowed"), off by default.
-- Authentication of the MCP client with the user's rights (OAuth 2.1 or a per-user token issued
-  in the administration area); never a shared server credential. Treat as a sensitive change and
-  go through `Docs/Development/ServerChangeChecklist.md`.
-- The same logging rules as the assistant: no prompts, parameter values, results or secrets in
-  logs.
-- Rate limits per user and tenant.
-- Tests for refusal of foreign tenants, stale previews and forbidden fields through the endpoint.
+- OAuth 2.1 authorization for third-party clients (claude.ai connectors need it); for now the token is entered in the
+  client configuration.
+- Resources and prompts of MCP; the knowledge is read with the tools `knowledge_search` and `knowledge_read`.
+- A page that lists the connected clients per organization; the tokens are managed and revoked as personal access
+  tokens.

@@ -31,5 +31,6 @@
         <Element ComponentName="SearchGroups" X="100" Y="1100" Note=""/>
         <Element ComponentName="SearchRoles" X="350" Y="1100" Note=""/>
         <Element ComponentName="SearchUsers" X="600" Y="1100" Note=""/>
+        <Element ComponentName="McpServlet" X="1400" Y="900" Note=""/>
     </PositionMap>
 </Acf>

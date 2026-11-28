@@ -12,6 +12,7 @@
 #include <imtassistgql/CAssistantApiActionComp.h>
 #include <imtassistgql/CAssistantApiPlanActionComp.h>
 #include <imtassistgql/CAssistantDocumentActionComp.h>
+#include <imtassistgql/CMcpServletComp.h>
 
 
 /**
@@ -30,6 +31,7 @@ typedef imtassistgql::CAssistantApiCatalogComp AssistantApiCatalog;
 typedef imtassistgql::CAssistantApiActionComp AssistantApiAction;
 typedef imtassistgql::CAssistantApiPlanActionComp AssistantApiPlanAction;
 typedef imtassistgql::CAssistantDocumentActionComp AssistantDocumentAction;
+typedef imtassistgql::CMcpServletComp McpServlet;
 
 
 } // namespace ImtAssistGqlPck

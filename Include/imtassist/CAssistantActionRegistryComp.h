@@ -28,6 +28,7 @@ public:
 	I_BEGIN_COMPONENT(CAssistantActionRegistryComp);
 		I_REGISTER_INTERFACE(IAssistantActionRegistry);
 		I_ASSIGN_MULTI_0(m_actionsCompPtr, "Actions", "Actions available to the assistant", false);
+		I_ASSIGN_MULTI_0(m_additionalActionsCompPtr, "AdditionalActions", "Actions of the product, registered after the shared actions", false);
 	I_END_COMPONENT;
 
 protected:
@@ -36,6 +37,7 @@ protected:
 
 private:
 	I_MULTIREF(IAssistantAction, m_actionsCompPtr);
+	I_MULTIREF(IAssistantAction, m_additionalActionsCompPtr);
 };
 
 

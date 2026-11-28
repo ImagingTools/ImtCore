@@ -60,6 +60,11 @@ I_EXPORT_COMPONENT(
 			"Assistant actions changes.list and changes.rollback: roll back a confirmed document action of documents with revisions",
 			"Assistant AI Action Document Action Rollback Undo");
 
+I_EXPORT_COMPONENT(
+			McpServlet,
+			"MCP endpoint (Model Context Protocol over HTTP): the actions of the assistant as tools for an AI agent of the customer, with the rights of the user of the access token",
+			"Assistant AI MCP Model Context Protocol Agent Tools Servlet HTTP");
+
 
 } // namespace ImtAssistGqlPck
 

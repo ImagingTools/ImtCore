@@ -31,6 +31,9 @@
                             </Values>
                         </Data>
                     </AttributeInfo>
+                    <AttributeInfo Id="AdditionalActions" Type="Reference[]" ExportId="ProductActions">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                 </AttributeInfoMap>
             </Data>
         </Element>
@@ -395,6 +398,36 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
+        <Element Id="McpServlet" PackageId="ImtAssistGqlPck" ComponentId="McpServlet">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="ActionRegistry" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="ActionRegistry"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="AllowedOrigins" Type="Id[]" ExportId="McpAllowedOrigins">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ApplicationInfo" Type="Reference" ExportId="ApplicationInfo">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="AuditLog" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="AuditLog"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="GqlContextCreator" Type="Reference" ExportId="McpContextCreator">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="McpPermission" Type="Id" ExportId="McpPermission">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RequestsPerMinute" Type="Integer" ExportId="McpRequestsPerMinute">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
         <Element Id="Provider" PackageId="ImtAssistPck" ComponentId="TenantAssistantProvider">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
@@ -483,5 +516,6 @@
         <Component ExportedId="ConfigurationController" ComponentId="ConfigurationController"/>
         <Component ExportedId="ConfigurationStore" ComponentId="ConfigurationStore"/>
         <Component ExportedId="KnowledgeBase" ComponentId="KnowledgeBase"/>
+        <Component ExportedId="McpServlet" ComponentId="McpServlet"/>
     </ExportedComponents>
 </Acf>

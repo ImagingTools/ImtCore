@@ -560,9 +560,10 @@ conflicts and permissions are in [Rollback.md](Rollback.md).
 
 ## MCP server
 
-An MCP endpoint, so that customers can connect their own AI agents to our servers, is deferred
-until a customer asks for it. The decision, the mapping onto the existing actions, knowledge base
-and API catalog, and the requirements before a release are in [Mcp.md](Mcp.md).
+Customers can connect their own AI agent (e.g. Claude) to a server: `ImtAssistGqlPck/McpServlet` in `TenantAssistant`
+publishes the actions of the registry as MCP tools at `<application ID>/mcp`, with the personal access token and the
+rights of the user; changes are prepared and applied in two calls (`assistant_applyChange`), and the user needs
+`/Administration/Assistant/UseMcp`. Products add own actions with `ProductActions`. Details: [Mcp.md](Mcp.md).
 
 ## Known limitations
 

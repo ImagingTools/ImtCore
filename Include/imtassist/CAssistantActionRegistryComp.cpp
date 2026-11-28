@@ -14,9 +14,17 @@ void CAssistantActionRegistryComp::OnComponentCreated()
 {
 	BaseClass::OnComponentCreated();
 
-	int count = m_actionsCompPtr.GetCount();
-	for (int i = 0; i < count; ++i){
-		IAssistantAction* actionPtr = m_actionsCompPtr[i];
+	QList<IAssistantAction*> actions;
+	for (int i = 0; i < m_actionsCompPtr.GetCount(); ++i){
+		actions.append(m_actionsCompPtr[i]);
+	}
+
+	for (int i = 0; i < m_additionalActionsCompPtr.GetCount(); ++i){
+		actions.append(m_additionalActionsCompPtr[i]);
+	}
+
+	for (int i = 0; i < actions.count(); ++i){
+		IAssistantAction* actionPtr = actions[i];
 		if (!RegisterAction(actionPtr)){
 			QString actionId = (actionPtr != nullptr) ? QString::fromUtf8(actionPtr->GetActionId()) : QString();
 			SendErrorMessage(0, QStringLiteral("Assistant action %1 ('%2') was rejected: invalid, malformed ID, unversioned schema or duplicate").arg(i).arg(actionId), "AssistantActionRegistry");
