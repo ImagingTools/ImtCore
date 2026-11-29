@@ -64,12 +64,26 @@ Item{
             return
 
         pagesModel.remove(index)
-        if (index === currentIndex){
-            if (pagesModel.count > 0)
-                setCurrentIndex(Math.max(0, index - 1))
-            else
-                setCurrentIndex(-1)
+        if (index < currentIndex){
+            currentIndex = currentIndex - 1
         }
+        else if (index === currentIndex){
+            if (pagesModel.count === 0)
+                setCurrentIndex(-1)
+            else if (index === 0)
+                showCurrentPage()
+            else
+                setCurrentIndex(index - 1)
+        }
+    }
+
+    function showCurrentPage(){
+        let loader = repeater.itemAt(currentIndex)
+        if (!loader)
+            return
+
+        loader.loadRequested = true
+        currentPageChanged(loader.item)
     }
 
     function clear(){
@@ -133,6 +147,8 @@ Item{
             visible: model.index === container.currentIndex
 
             onLoaded:{
+                // Keeps an eagerly loaded page alive when loadPagesOnDemand is turned on later.
+                loader.loadRequested = true
                 container.pageAdded(model.index, item)
             }
 
@@ -142,7 +158,8 @@ Item{
             }
 
             Component.onDestruction:{
-                container.pageRemoved(model.index, item)
+                if (loader.item)
+                    container.pageRemoved(model.index, loader.item)
             }
         }
     }

@@ -95,6 +95,8 @@ DocumentViewBase {
 
 	onTicketDataChanged: {
 		descriptionAutoSaveTimer.stop()
+		// Typing before updateGui must already be bound to the new ticket, else updateModel skips it.
+		editDescriptionInput.syncFromTicket()
 		try {
 			commentsFlick.scrollToBottom()
 		}
@@ -1124,12 +1126,18 @@ DocumentViewBase {
 											property var loadedTicket: null
 											property string loadedText: ""
 
+											Component.onCompleted: editDescriptionInput.syncFromTicket()
+
 											function hasDraft() {
 												return editDescriptionInput.loadedTicket !== null && editDescriptionInput.loadedTicket === ticketEditor.ticketData && editDescriptionInput.text !== editDescriptionInput.loadedText
 											}
 
 											function syncFromTicket() {
 												let ticket = ticketEditor.ticketData
+												if (!ticket) {
+													return
+												}
+
 												let description = ticket.m_description || ""
 												// A representation refresh can arrive while the autosave debounce is running.
 												if (!editDescriptionInput.readOnly && editDescriptionInput.hasDraft() && description !== editDescriptionInput.text) {
@@ -3025,11 +3033,11 @@ DocumentViewBase {
 								Flickable {
 									id: commentInputFlick
 									anchors.left: parent.left
-									anchors.right: commentInputScroll.left
+									anchors.right: attachButton.left
 									anchors.top: parent.top
 									anchors.bottom: parent.bottom
 									anchors.leftMargin: 14
-									anchors.rightMargin: 2
+									anchors.rightMargin: 4
 									anchors.topMargin: 4
 									anchors.bottomMargin: 4
 									contentWidth: width
@@ -3094,8 +3102,8 @@ DocumentViewBase {
 								
 								CustomScrollbar {
 									id: commentInputScroll
-									anchors.right: attachButton.left
-									anchors.rightMargin: 4
+									z: commentInputFlick.z + 1
+									anchors.right: commentInputFlick.right
 									anchors.top: commentInputFlick.top
 									anchors.bottom: commentInputFlick.bottom
 									width: Style.marginM

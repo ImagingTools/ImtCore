@@ -69,6 +69,53 @@ Item {
             compare(added.length, 2)
         }
 
+        function test_removeFirstCurrentLoadsNext(){
+            let stack = createTemporaryObject(stackComponent, testCase.parent, {loadPagesOnDemand: true})
+            let selected = []
+            stack.addPage(mainPage)
+            stack.addPage(childPage)
+            stack.currentPageChanged.connect(function(item){ selected.push(item ? item.objectName : null) })
+            stack.removePage(0)
+            compare(stack.currentIndex, 0)
+            verify(stack.currentPage() !== null)
+            compare(stack.currentPage().objectName, "analytics")
+            compare(selected, ["analytics"])
+        }
+
+        function test_removeBeforeCurrentKeepsPage(){
+            let stack = createTemporaryObject(stackComponent, testCase.parent, {loadPagesOnDemand: true})
+            stack.addPage(mainPage)
+            stack.addPage(childPage)
+            stack.addPage(mainPage)
+            stack.setCurrentIndex(1)
+            let analytics = stack.currentPage()
+            stack.removePage(0)
+            compare(stack.currentIndex, 0)
+            verify(stack.currentPage() === analytics)
+        }
+
+        function test_enableOnDemandKeepsLoadedPages(){
+            let stack = createTemporaryObject(stackComponent, testCase.parent)
+            let removed = 0
+            stack.addPage(mainPage)
+            stack.addPage(childPage)
+            let dashboard = stack.currentPage()
+            stack.pageRemoved.connect(function(index, item){ removed++ })
+            stack.loadPagesOnDemand = true
+            verify(stack.currentPage() === dashboard)
+            compare(removed, 0)
+        }
+
+        function test_unloadedPagesAreNotReportedRemoved(){
+            let stack = createTemporaryObject(stackComponent, testCase.parent, {loadPagesOnDemand: true})
+            let removed = []
+            stack.addPage(mainPage)
+            stack.addPage(childPage)
+            stack.pageRemoved.connect(function(index, item){ removed.push(item.objectName) })
+            stack.clear()
+            compare(removed, ["dashboard"])
+        }
+
         function test_eagerIsDefault(){
             let stack = createTemporaryObject(stackComponent, testCase.parent)
             let added = []
