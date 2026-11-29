@@ -17,10 +17,24 @@ type UpdateTenantFromRepresentationInput {
 	tenant: TenantData!
 }
 
+# The properties of a stored organization, changed together by one command
+type TenantProperties {
+	name: String
+	description: String
+	isActive: Boolean
+}
+
+type SetTenantPropertiesInput {
+	documentId: ID!
+	properties: TenantProperties!
+}
+
 type Query {
 	GetTenantRepresentation(input: DocumentId): TenantData!
+	GetTenantProperties(input: DocumentId): TenantProperties!
 }
 
 type Mutation {
 	UpdateTenantFromRepresentation(input: UpdateTenantFromRepresentationInput): DocumentOperationStatus!
+	SetTenantProperties(input: SetTenantPropertiesInput): DocumentOperationStatus!
 }
