@@ -67,7 +67,7 @@ With the public URL of the endpoint (`PublicUrlParam` of the server or `Resource
 (`AuthorizationServerParam`, `AuthorizationServers`, or the server itself) known, the endpoint answers 401 with
 `WWW-Authenticate: Bearer resource_metadata="…"` and serves the metadata of the protected resource (RFC 9728) at
 `/.well-known/oauth-protected-resource/<App>/mcp`. Clients such as claude.ai connectors then get a token from the
-authorization server (`Docs/Security/OAuth.md`) without the user copying one. The token is a personal access token,
+authorization server (ImtCore#1218, `Docs/Security/OAuth.md`) without the user copying one. The token is a personal access token,
 so the checks of this endpoint stay the same.
 
 ## Not included

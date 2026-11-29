@@ -206,11 +206,6 @@ I_EXPORT_COMPONENT(
 			"Personal Access Token Manager");
 
 I_EXPORT_COMPONENT(
-			OAuthRecord,
-			"Record of the OAuth authorization server: a client or a grant",
-			"OAuth Record Client Grant");
-
-I_EXPORT_COMPONENT(
 			PersonalAccessTokenMetaInfoCreator,
 			"Personal access token meta info creator",
 			"Personal Access Token Meta Info Creator");

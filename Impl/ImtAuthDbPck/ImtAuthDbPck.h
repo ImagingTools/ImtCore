@@ -31,7 +31,6 @@
 #include <imtauthdb/CCrossTenantMessageDbDelegateComp.h>
 #include <imtauthdb/COrderRequestDbDelegateComp.h>
 #include <imtauthdb/CPermissionPathMigrationComp.h>
-#include <imtauthdb/COAuthRecordDbDelegateComp.h>
 
 /**
 	ImtAuthDbPck package
@@ -72,7 +71,6 @@ typedef imtauthdb::CTenantConnectionDbDelegateComp TenantConnectionDatabaseDeleg
 typedef imtauthdb::CCrossTenantMessageDbDelegateComp CrossTenantMessageDatabaseDelegate;
 typedef imtauthdb::CPermissionPathMigrationComp PermissionPathMigration;
 typedef imtauthdb::COrderRequestDbDelegateComp OrderRequestDatabaseDelegate;
-typedef imtauthdb::COAuthRecordDbDelegateComp OAuthRecordDatabaseDelegate;
 
 
 } // namespace ImtAuthDbPck
