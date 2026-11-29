@@ -53,6 +53,7 @@ public:
 		MAX_SIGN_IN_ATTEMPTS = 5,
 		MAX_REDIRECT_URIS = 10,
 		MAX_CLIENT_NAME_LENGTH = 100,
+		MAX_REFRESH_TOKEN_ROTATIONS = 5000,
 		MAX_BODY_SIZE = 64 * 1024
 	};
 
@@ -207,7 +208,7 @@ protected:
 	static HttpResponse CreateErrorResponse(HttpStatus status, const QString& error, const QString& description);
 	static HttpResponse CreatePageResponse(HttpStatus status, const QString& title, const QString& message);
 	HttpResponse CreateRedirect(const QString& redirectUri, const QMap<QString, QString>& parameters) const;
-	static void AddSecurityHeaders(HttpResponse& response);
+	static void AddSecurityHeaders(HttpResponse& response, const QString& callbackUri = QString());
 	static QByteArray CreateRandomString(int length);
 	static bool AreSecretsEqual(const QByteArray& first, const QByteArray& second);
 
@@ -233,5 +234,4 @@ private:
 
 
 } // namespace imtauth
-
 

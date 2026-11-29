@@ -47,6 +47,7 @@ Client                         Resource (e.g. /ProLife/mcp)          Authorizati
   step with the check that the user did not revoke it (`IPersonalAccessTokenManager::DeleteActiveToken`): a token
   revoked meanwhile ends the grant instead, and a deletion that fails issues nothing. Any earlier refresh token of the
   grant used again ends the grant (stolen token, RFC 9700): the grant keeps the hashes of all its rotated tokens.
+  A grant allows at most 5,000 rotations; it ends at that limit so the replay history remains bounded.
   The grant lasts 30 days without use (`RefreshTokenIdleLifetime`) and 180 days at most (`RefreshTokenMaxLifetime`);
   then the user signs in again.
 - **Authorization code**: 43 random characters, 2 minutes, once. A code used twice, also at the same time, ends the
@@ -72,7 +73,8 @@ be a failed read.
   off — e.g. for the "OAuth Client ID / Secret" fields of a claude.ai connector.
 
 The sign-in page shows the name of the client (as it registered itself, so not trusted) and the host of its redirect
-URI, which the user should recognize.
+URI, which the user should recognize. Its CSP `form-action` policy allows the registered callback origin so the browser
+can follow the authorization form's cross-origin redirect.
 
 ## Sign-in
 

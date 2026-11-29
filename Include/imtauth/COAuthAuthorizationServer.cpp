@@ -76,6 +76,12 @@ QString GetOrigin(const QUrl& url)
 }
 
 
+bool IsCanonicalUuid(const QByteArray& value)
+{
+	return QUuid::fromString(QString::fromLatin1(value)).toString(QUuid::WithoutBraces).toLatin1() == value;
+}
+
+
 } // anonymous namespace
 
 
@@ -526,7 +532,6 @@ QString COAuthAuthorizationServer::NormalizeResourceUrl(const QString& url)
 
 	parsed.setScheme(parsed.scheme().toLower());
 	parsed.setHost(parsed.host().toLower());
-	parsed.setQuery(QString());
 
 	QString path = parsed.path();
 	while (path.endsWith(QLatin1Char('/'))){
@@ -535,7 +540,7 @@ QString COAuthAuthorizationServer::NormalizeResourceUrl(const QString& url)
 
 	parsed.setPath(path);
 
-	return parsed.toString(QUrl::RemoveQuery);
+	return parsed.toString();
 }
 
 
@@ -595,7 +600,7 @@ QDateTime COAuthAuthorizationServer::GetNow() const
 
 bool COAuthAuthorizationServer::ReadRecord(imtbase::IObjectCollection* collectionPtr, const QByteArray& id, QJsonObject& data) const
 {
-	if (collectionPtr == nullptr || id.isEmpty()){
+	if (collectionPtr == nullptr || !IsCanonicalUuid(id)){
 		return false;
 	}
 
@@ -785,7 +790,7 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ShowAuthoriza
 	response.status = HS_OK;
 	response.contentType = QByteArrayLiteral("text/html; charset=utf-8");
 	response.body = page.toUtf8();
-	AddSecurityHeaders(response);
+	AddSecurityHeaders(response, pending.redirectUri);
 
 	return response;
 }
@@ -1040,6 +1045,15 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::RefreshGrant(
 		return CreateErrorResponse(HS_BAD_REQUEST, QStringLiteral("invalid_target"), QStringLiteral("The resource differs from the one of the grant."));
 	}
 
+	if (grant.value("usedRefreshHashes").toArray().size() >= MAX_REFRESH_TOKEN_ROTATIONS){
+		SendWarningMessage(0, QStringLiteral("OAuth grant %1 ended: refresh token rotation limit reached").arg(QString::fromUtf8(grantId)), s_logCategory);
+		if (!RevokeGrant(grant, QStringLiteral("refresh token rotation limit reached"))){
+			return CreateErrorResponse(HS_INTERNAL_ERROR, QStringLiteral("server_error"), QStringLiteral("The grant could not be ended."));
+		}
+
+		return invalidGrant;
+	}
+
 	// The user ends a grant by revoking its access token; the permissions of the new token are those of the grant
 	if (m_tokenManagerPtr == nullptr){
 		return CreateErrorResponse(HS_INTERNAL_ERROR, QStringLiteral("server_error"), QStringLiteral("Tokens cannot be issued."));
@@ -1252,14 +1266,22 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::CreateRedirec
 }
 
 
-void COAuthAuthorizationServer::AddSecurityHeaders(HttpResponse& response)
+void COAuthAuthorizationServer::AddSecurityHeaders(HttpResponse& response, const QString& callbackUri)
 {
 	response.headers.insert("cache-control", "no-store");
 	response.headers.insert("pragma", "no-cache");
 	response.headers.insert("x-frame-options", "DENY");
 	response.headers.insert("x-content-type-options", "nosniff");
 	response.headers.insert("referrer-policy", "no-referrer");
-	response.headers.insert("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+
+	QByteArray contentSecurityPolicy = QByteArrayLiteral("default-src 'none'; style-src 'unsafe-inline'; form-action 'self'");
+	const QUrl callbackUrlValue(callbackUri, QUrl::StrictMode);
+	if (!callbackUri.isEmpty() && callbackUrlValue.isValid() && !callbackUrlValue.host().isEmpty()){
+		contentSecurityPolicy.append(' ');
+		contentSecurityPolicy += GetOrigin(callbackUrlValue).toUtf8();
+	}
+	contentSecurityPolicy += QByteArrayLiteral("; frame-ancestors 'none'; base-uri 'none'");
+	response.headers.insert("content-security-policy", contentSecurityPolicy);
 }
 
 
@@ -1314,5 +1336,4 @@ void COAuthAuthorizationServer::RemoveExpiredEntries()
 
 
 } // namespace imtauth
-
 

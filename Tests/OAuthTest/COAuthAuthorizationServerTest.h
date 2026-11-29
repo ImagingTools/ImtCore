@@ -24,6 +24,7 @@ private Q_SLOTS:
 	void testAuthorize_UnknownClientOrRedirectShowsError();
 	void testAuthorize_PkceRequired();
 	void testAuthorize_UnknownResourceRefused();
+	void testAuthorize_CallbackOriginAllowedByCsp();
 	void testFlow_IssuesPersonalAccessTokenOfProduct();
 	void testFlow_ConfiguredResourceGivesItsProduct();
 	void testSignIn_WrongPasswordAndAttemptLimit();
@@ -43,11 +44,13 @@ private Q_SLOTS:
 	void testRefresh_RevokedAccessTokenEndsGrant();
 	void testRefresh_RemovedAccessTokenRefusedWithoutEnding();
 	void testRefresh_IdleAndMaximumLifetime();
+	void testRefresh_RotationLimitEndsGrant();
 	void testRefresh_OtherClientRefused();
+	void testMalformedRecordIdsAreNotLookedUp();
 	void testClientAuthentication();
 	void testRevoke();
 	void testFailedWrite_DeletesIssuedToken();
 	void testParseForm();
+	void testResource_QueriesBindProduct();
 };
-
 

@@ -283,6 +283,13 @@ public:
 		return imtbase::CObjectCollection::SetObjectData(objectId, object, mode, operationContextPtr);
 	}
 
+	virtual bool GetObjectData(const Id& objectId, DataPtr& dataPtr, const iprm::IParamsSet* dataConfigurationPtr = nullptr) const override
+	{
+		++getObjectDataCalls;
+
+		return imtbase::CObjectCollection::GetObjectData(objectId, dataPtr, dataConfigurationPtr);
+	}
+
 	QJsonObject Read(const QByteArray& id) const
 	{
 		DataPtr dataPtr;
@@ -295,7 +302,17 @@ public:
 		return (recordPtr != nullptr) ? recordPtr->GetData() : QJsonObject();
 	}
 
+	bool Write(const QByteArray& id, const QJsonObject& data)
+	{
+		CIdentifiableOAuthRecord record;
+		record.SetObjectUuid(id);
+		record.SetData(data);
+
+		return SetObjectData(id, record);
+	}
+
 	bool failWrites = false;
+	mutable int getObjectDataCalls = 0;
 };
 
 
@@ -675,6 +692,21 @@ void COAuthAuthorizationServerTest::testAuthorize_UnknownResourceRefused()
 
 	const Server::HttpResponse response = fixture.Authorize(clientId, s_claudeRedirect, "https://other.example.com/mcp");
 	QCOMPARE(GetRedirectQuery(response).queryItemValue("error"), QStringLiteral("invalid_target"));
+}
+
+
+void COAuthAuthorizationServerTest::testAuthorize_CallbackOriginAllowedByCsp()
+{
+	Fixture fixture;
+	const QByteArray clientId = fixture.RegisterClient();
+	const Server::HttpResponse page = fixture.Authorize(clientId);
+	const QByteArray contentSecurityPolicy = page.headers.value("content-security-policy");
+	QVERIFY(contentSecurityPolicy.contains("form-action 'self' https://claude.ai"));
+	const QByteArray requestId = FindRequestId(page);
+
+	const Server::HttpResponse response = fixture.SubmitForm(requestId);
+	QCOMPARE(response.status, Server::HS_FOUND);
+	QVERIFY(contentSecurityPolicy.contains("frame-ancestors 'none'"));
 }
 
 
@@ -1094,6 +1126,26 @@ void COAuthAuthorizationServerTest::testRefresh_IdleAndMaximumLifetime()
 }
 
 
+void COAuthAuthorizationServerTest::testRefresh_RotationLimitEndsGrant()
+{
+	Fixture fixture;
+	const QByteArray clientId = fixture.RegisterClient();
+	const QJsonObject tokens = fixture.Connect(clientId);
+	QJsonObject grant = fixture.GetGrant(tokens.value("refresh_token").toString());
+	QJsonArray usedRefreshHashes;
+	for (int index = 0; index < Server::MAX_REFRESH_TOKEN_ROTATIONS; ++index){
+		usedRefreshHashes.append(QString::number(index));
+	}
+	grant["usedRefreshHashes"] = usedRefreshHashes;
+	QVERIFY(fixture.grants.Write(grant.value("grantId").toString().toUtf8(), grant));
+
+	const Server::HttpResponse response = fixture.Refresh(clientId, tokens.value("refresh_token").toString());
+	QCOMPARE(ParseJson(response).value("error").toString(), QStringLiteral("invalid_grant"));
+	QVERIFY(fixture.GetGrant(tokens.value("refresh_token").toString()).value("revoked").toBool());
+	QVERIFY(fixture.tokenManager.FindByRaw(tokens.value("access_token").toString().toLatin1())->IsRevoked());
+}
+
+
 void COAuthAuthorizationServerTest::testRefresh_OtherClientRefused()
 {
 	Fixture fixture;
@@ -1104,6 +1156,23 @@ void COAuthAuthorizationServerTest::testRefresh_OtherClientRefused()
 	QCOMPARE(ParseJson(fixture.Refresh(otherClientId, tokens.value("refresh_token").toString())).value("error").toString(), QStringLiteral("invalid_grant"));
 	QVERIFY(!fixture.GetGrant(tokens.value("refresh_token").toString()).value("revoked").toBool());
 	QCOMPARE(fixture.Refresh(clientId, tokens.value("refresh_token").toString()).status, Server::HS_OK);
+}
+
+
+void COAuthAuthorizationServerTest::testMalformedRecordIdsAreNotLookedUp()
+{
+	Fixture fixture;
+	const QByteArray invalidId = QByteArrayLiteral("x' OR '1'='1");
+	const int clientReads = fixture.clients.getObjectDataCalls;
+	const Server::HttpResponse invalidClientResponse = fixture.Token({{"grant_type", "authorization_code"}, {"client_id", QString::fromUtf8(invalidId)}});
+	QCOMPARE(invalidClientResponse.status, Server::HS_UNAUTHORIZED);
+	QCOMPARE(fixture.clients.getObjectDataCalls, clientReads);
+
+	const QByteArray clientId = fixture.RegisterClient();
+	const int grantReads = fixture.grants.getObjectDataCalls;
+	const QString malformedRefreshToken = QStringLiteral("imt_ort_%1.secret").arg(QString::fromUtf8(invalidId));
+	QCOMPARE(fixture.Refresh(clientId, malformedRefreshToken).status, Server::HS_BAD_REQUEST);
+	QCOMPARE(fixture.grants.getObjectDataCalls, grantReads);
 }
 
 
@@ -1243,11 +1312,55 @@ void COAuthAuthorizationServerTest::testParseForm()
 	QCOMPARE(form.value("dup"), QByteArray());
 
 	QCOMPARE(Server::NormalizeResourceUrl("HTTPS://Example.COM/ProLife/mcp/"), QStringLiteral("https://example.com/ProLife/mcp"));
+	QCOMPARE(Server::NormalizeResourceUrl("https://example.com/mcp?product=Alpha"), QStringLiteral("https://example.com/mcp?product=Alpha"));
 	QCOMPARE(Server::NormalizeResourceUrl("https://example.com/mcp#x"), QString());
 	QCOMPARE(Server::CreateCodeChallenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"), QByteArray("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"));
 }
 
 
-I_ADD_TEST(COAuthAuthorizationServerTest);
+void COAuthAuthorizationServerTest::testResource_QueriesBindProduct()
+{
+	Fixture fixture;
+	Server::Settings settings = fixture.server.GetSettings();
+	settings.resourceProducts.insert(QStringLiteral("https://auth.example.com/shared/mcp?product=Alpha"), "Alpha");
+	settings.resourceProducts.insert(QStringLiteral("https://auth.example.com/shared/mcp?product=Beta"), "Beta");
+	fixture.server.SetSettings(settings);
 
+	const QString alpha = QStringLiteral("https://auth.example.com/shared/mcp?product=Alpha");
+	const QString beta = QStringLiteral("https://auth.example.com/shared/mcp?product=Beta");
+	QCOMPARE(fixture.server.FindResourceProduct(alpha), QByteArray("Alpha"));
+	QCOMPARE(fixture.server.FindResourceProduct(beta), QByteArray("Beta"));
+	QCOMPARE(fixture.server.FindResourceProduct(QStringLiteral("https://auth.example.com/shared/mcp?product=Other")), QByteArray());
+
+	const QByteArray clientId = fixture.RegisterClient();
+	const QByteArray code = fixture.GetCode(clientId, alpha.toUtf8());
+	QList<QPair<QString, QString>> exchangeParams = {
+		{"grant_type", "authorization_code"},
+		{"client_id", QString::fromUtf8(clientId)},
+		{"code", QString::fromLatin1(code)},
+		{"redirect_uri", s_claudeRedirect},
+		{"code_verifier", QString::fromLatin1(s_verifier)},
+		{"resource", beta}
+	};
+	QCOMPARE(ParseJson(fixture.Token(exchangeParams)).value("error").toString(), QStringLiteral("invalid_target"));
+
+	const QByteArray refreshCode = fixture.GetCode(clientId, alpha.toUtf8());
+	exchangeParams[2].second = QString::fromLatin1(refreshCode);
+	exchangeParams[5].second = alpha;
+	const QJsonObject tokens = ParseJson(fixture.Token(exchangeParams));
+	QVERIFY(!tokens.value("refresh_token").toString().isEmpty());
+
+	QList<QPair<QString, QString>> refreshParams = {
+		{"grant_type", "refresh_token"},
+		{"client_id", QString::fromUtf8(clientId)},
+		{"refresh_token", tokens.value("refresh_token").toString()},
+		{"resource", beta}
+	};
+	QCOMPARE(ParseJson(fixture.Token(refreshParams)).value("error").toString(), QStringLiteral("invalid_target"));
+	refreshParams[3].second = alpha;
+	QCOMPARE(fixture.Token(refreshParams).status, Server::HS_OK);
+}
+
+
+I_ADD_TEST(COAuthAuthorizationServerTest);
 
