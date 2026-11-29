@@ -67,8 +67,15 @@ QStringList ToStringList(const QJsonValue& value)
 
 QString GetOrigin(const QUrl& url)
 {
-	QString retVal = url.scheme().toLower() + QStringLiteral("://") + url.host().toLower();
-	if (url.port() != -1){
+	const QString scheme = url.scheme().toLower();
+	QString host = url.host().toLower();
+	if (host.contains(QLatin1Char(':'))){
+		host = QLatin1Char('[') + host + QLatin1Char(']');
+	}
+
+	QString retVal = scheme + QStringLiteral("://") + host;
+	if (url.port() != -1 && !(scheme == QStringLiteral("https") && url.port() == 443) &&
+				!(scheme == QStringLiteral("http") && url.port() == 80)){
 		retVal += QLatin1Char(':') + QString::number(url.port());
 	}
 

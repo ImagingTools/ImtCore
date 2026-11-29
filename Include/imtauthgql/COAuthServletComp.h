@@ -24,6 +24,36 @@ namespace imtauthgql
 {
 
 
+class COAuthServletCompBase: public imtrest::CHttpServletCompBase
+{
+public:
+	typedef imtrest::CHttpServletCompBase BaseClass;
+
+	I_BEGIN_BASE_COMPONENT(COAuthServletCompBase);
+		I_ASSIGN(m_issuerUrlParamCompPtr, "IssuerUrlParam", "Public URL of the server from the settings; used instead of IssuerUrl when not empty", false, "OAuthIssuerUrl");
+		I_ASSIGN(m_issuerUrlAttrPtr, "IssuerUrl", "Public URL of the server, e.g. https://auth.example.com; OAuth is off when it and IssuerUrlParam are empty", true, "");
+		I_ASSIGN(m_dynamicRegistrationParamCompPtr, "DynamicRegistrationParam", "Self-registration of clients from the settings; used instead of DynamicRegistrationEnabled when set", false, "OAuthDynamicRegistrationEnabled");
+		I_ASSIGN(m_defaultResourceUrlAttrPtr, "DefaultResourceUrl", "Resource of the application; empty: <IssuerUrl>/<application>/mcp", true, "");
+		I_ASSIGN_MULTI_0(m_resourceUrlsAttrPtr, "ResourceUrls", "Further resources, e.g. the MCP endpoints of the products signing in through this server", false);
+		I_ASSIGN_MULTI_0(m_resourceProductIdsAttrPtr, "ResourceProductIds", "Products of the further resources, in the same order", false);
+		I_ASSIGN(m_accessTokenLifetimeAttrPtr, "AccessTokenLifetime", "Lifetime of an access token in seconds", true, 3600);
+		I_ASSIGN(m_refreshTokenIdleLifetimeAttrPtr, "RefreshTokenIdleLifetime", "Days a connection lasts without use", true, 30);
+		I_ASSIGN(m_refreshTokenMaxLifetimeAttrPtr, "RefreshTokenMaxLifetime", "Days a connection lasts at most; then the user signs in again", true, 180);
+	I_END_COMPONENT;
+
+protected:
+	I_REF(iprm::ITextParam, m_issuerUrlParamCompPtr);
+	I_TEXTATTR(m_issuerUrlAttrPtr);
+	I_REF(iprm::IEnableableParam, m_dynamicRegistrationParamCompPtr);
+	I_TEXTATTR(m_defaultResourceUrlAttrPtr);
+	I_MULTITEXTATTR(m_resourceUrlsAttrPtr);
+	I_MULTIATTR(QByteArray, m_resourceProductIdsAttrPtr);
+	I_ATTR(int, m_accessTokenLifetimeAttrPtr);
+	I_ATTR(int, m_refreshTokenIdleLifetimeAttrPtr);
+	I_ATTR(int, m_refreshTokenMaxLifetimeAttrPtr);
+};
+
+
 /**
 	HTTP endpoints of the OAuth authorization server (imtauth::COAuthAuthorizationServer):
 
@@ -43,11 +73,11 @@ namespace imtauthgql
 	\ingroup imtauthgql
 */
 class COAuthServletComp:
-			public imtrest::CHttpServletCompBase,
+			public COAuthServletCompBase,
 			virtual public imtauth::IOAuthUserAuthenticator
 {
 public:
-	typedef imtrest::CHttpServletCompBase BaseClass;
+	typedef COAuthServletCompBase BaseClass;
 
 	I_BEGIN_COMPONENT(COAuthServletComp);
 		I_REGISTER_INTERFACE(imtauth::IOAuthUserAuthenticator);
@@ -56,15 +86,6 @@ public:
 		I_ASSIGN(m_grantCollectionCompPtr, "GrantCollection", "Grants of the users", true, "OAuthGrantCollection");
 		I_ASSIGN(m_gqlContextCreatorCompPtr, "GqlContextCreator", "Creates the context of a GraphQL request from its headers", true, "AuthenticationManager");
 		I_ASSIGN_MULTI_0(m_requestHandlersCompPtr, "RequestHandlers", "GraphQL handlers of Authorization, GetUserPermissions and Logout", true);
-		I_ASSIGN(m_issuerUrlParamCompPtr, "IssuerUrlParam", "Public URL of the server from the settings; used instead of IssuerUrl when not empty", false, "OAuthIssuerUrl");
-		I_ASSIGN(m_issuerUrlAttrPtr, "IssuerUrl", "Public URL of the server, e.g. https://auth.example.com; OAuth is off when it and IssuerUrlParam are empty", true, "");
-		I_ASSIGN(m_dynamicRegistrationParamCompPtr, "DynamicRegistrationParam", "Self-registration of clients from the settings; used instead of DynamicRegistrationEnabled when set", false, "OAuthDynamicRegistrationEnabled");
-		I_ASSIGN(m_defaultResourceUrlAttrPtr, "DefaultResourceUrl", "Resource of the application; empty: <IssuerUrl>/<application>/mcp", true, "");
-		I_ASSIGN_MULTI_0(m_resourceUrlsAttrPtr, "ResourceUrls", "Further resources, e.g. the MCP endpoints of the products signing in through this server", false);
-		I_ASSIGN_MULTI_0(m_resourceProductIdsAttrPtr, "ResourceProductIds", "Products of the further resources, in the same order", false);
-		I_ASSIGN(m_accessTokenLifetimeAttrPtr, "AccessTokenLifetime", "Lifetime of an access token in seconds", true, 3600);
-		I_ASSIGN(m_refreshTokenIdleLifetimeAttrPtr, "RefreshTokenIdleLifetime", "Days a connection lasts without use", true, 30);
-		I_ASSIGN(m_refreshTokenMaxLifetimeAttrPtr, "RefreshTokenMaxLifetime", "Days a connection lasts at most; then the user signs in again", true, 180);
 		I_ASSIGN(m_dynamicRegistrationAttrPtr, "DynamicRegistrationEnabled", "Clients may register themselves (RFC 7591)", true, true);
 		I_ASSIGN_MULTI_0(m_allowedRedirectHostsAttrPtr, "AllowedRedirectHosts", "HTTPS hosts of the redirect URIs of self-registered clients; empty: claude.ai and claude.com", false);
 		I_ASSIGN(m_maxRegistrationsPerHourAttrPtr, "MaxRegistrationsPerHour", "Self-registrations per hour", true, 100);
@@ -144,20 +165,10 @@ private:
 	I_REF(imtbase::IObjectCollection, m_grantCollectionCompPtr);
 	I_REF(imtgql::IGqlContextCreator, m_gqlContextCreatorCompPtr);
 	I_MULTIREF(imtgql::IGqlRequestHandler, m_requestHandlersCompPtr);
-	I_REF(iprm::ITextParam, m_issuerUrlParamCompPtr);
-	I_TEXTATTR(m_issuerUrlAttrPtr);
-	I_REF(iprm::IEnableableParam, m_dynamicRegistrationParamCompPtr);
-	I_TEXTATTR(m_defaultResourceUrlAttrPtr);
-	I_MULTITEXTATTR(m_resourceUrlsAttrPtr);
-	I_MULTIATTR(QByteArray, m_resourceProductIdsAttrPtr);
-	I_ATTR(int, m_accessTokenLifetimeAttrPtr);
-	I_ATTR(int, m_refreshTokenIdleLifetimeAttrPtr);
-	I_ATTR(int, m_refreshTokenMaxLifetimeAttrPtr);
 	I_ATTR(bool, m_dynamicRegistrationAttrPtr);
 	I_MULTITEXTATTR(m_allowedRedirectHostsAttrPtr);
 	I_ATTR(int, m_maxRegistrationsPerHourAttrPtr);
 	I_ATTR(QByteArray, m_clientManagementPermissionAttrPtr);
-
 	/// Requests read the settings of the server; a change of the settings writes them
 	mutable QReadWriteLock m_settingsLock;
 	mutable imtauth::COAuthAuthorizationServer m_server;

@@ -841,6 +841,28 @@ void COAuthAuthorizationServerTest::testSignIn_ForeignOriginRefused()
 }
 
 
+void COAuthAuthorizationServerTest::testSignIn_CanonicalOrigins()
+{
+	const QList<QPair<QString, QByteArray>> origins = {
+		{QStringLiteral("https://auth.example.com:443"), QByteArrayLiteral("https://auth.example.com")},
+		{QStringLiteral("http://auth.example.com:80"), QByteArrayLiteral("http://auth.example.com")},
+		{QStringLiteral("https://[::1]"), QByteArrayLiteral("https://[::1]")},
+		{QStringLiteral("https://[::1]:8443"), QByteArrayLiteral("https://[::1]:8443")}
+	};
+
+	for (const auto& origin: origins){
+		Fixture fixture;
+		Server::Settings settings = fixture.server.GetSettings();
+		settings.issuerUrl = origin.first;
+		fixture.server.SetSettings(settings);
+		const QByteArray clientId = fixture.RegisterClient();
+		const QByteArray requestId = FindRequestId(fixture.Authorize(clientId));
+		QVERIFY(!requestId.isEmpty());
+		QCOMPARE(fixture.SubmitForm(requestId, QStringLiteral("allow"), QStringLiteral("secret"), origin.second).status, Server::HS_FOUND);
+	}
+}
+
+
 void COAuthAuthorizationServerTest::testSignIn_ExpiredRequest()
 {
 	Fixture fixture;

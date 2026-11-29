@@ -30,6 +30,7 @@ private Q_SLOTS:
 	void testSignIn_WrongPasswordAndAttemptLimit();
 	void testSignIn_DenyAndNoPermissions();
 	void testSignIn_ForeignOriginRefused();
+	void testSignIn_CanonicalOrigins();
 	void testSignIn_ExpiredRequest();
 	void testCode_VerifierRedirectClientAndExpiry();
 	void testCode_UsedTwiceEndsGrant();
