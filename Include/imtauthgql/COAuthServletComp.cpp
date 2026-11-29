@@ -157,7 +157,7 @@ imtauth::IOAuthUserAuthenticator::AuthenticationResult COAuthServletComp::Authen
 
 	QJsonObject authorization;
 	QString message;
-	if (!ExecuteGql("query OAuthSignIn($input: AuthorizationInput) { Authorization(input: $input) { userId token passwordExpired accountDisabled } }", variables, QByteArray(), productId, authorization, message)){
+	if (!ExecuteGql("query OAuthSignIn($input: AuthorizationInput) { Authorization(input: $input) { userId token passwordExpired accountDisabled } }", variables, QByteArray(), authorization, message)){
 		// The handler refused the credentials (wrong, locked, ...); its message is the one of the sign-in of the client
 		result.status = message.isEmpty() ? AS_FAILED : AS_REFUSED;
 		result.message = message;
@@ -165,10 +165,11 @@ imtauth::IOAuthUserAuthenticator::AuthenticationResult COAuthServletComp::Authen
 		return result;
 	}
 
-	const QByteArray sessionToken = authorization.value("token").toString().toUtf8();
+	// A switch of the organization replaces the session, the last one is closed
+	QByteArray sessionToken = authorization.value("token").toString().toUtf8();
 
 	// The session of the sign-in is closed in any case
-	auto logout = qScopeGuard([this, &sessionToken, &productId](){
+	auto logout = qScopeGuard([this, &sessionToken](){
 		if (!sessionToken.isEmpty()){
 			QJsonObject logoutInput;
 			logoutInput["accessToken"] = QString::fromUtf8(sessionToken);
@@ -178,7 +179,7 @@ imtauth::IOAuthUserAuthenticator::AuthenticationResult COAuthServletComp::Authen
 
 			QJsonObject logoutData;
 			QString logoutMessage;
-			ExecuteGql("mutation OAuthSignOut($input: TokenInput) { Logout(input: $input) { ok } }", logoutVariables, sessionToken, productId, logoutData, logoutMessage);
+			ExecuteGql("mutation OAuthSignOut($input: TokenInput) { Logout(input: $input) { ok } }", logoutVariables, sessionToken, logoutData, logoutMessage);
 		}
 	});
 
@@ -203,6 +204,91 @@ imtauth::IOAuthUserAuthenticator::AuthenticationResult COAuthServletComp::Authen
 		return result;
 	}
 
+	// Without an organization the session holds the permissions outside of any; those of an organization the user is an active member of are read in it
+	if (!ReadUserPermissions(sessionToken, productId, result.permissions)){
+		result.userId.clear();
+
+		return result;
+	}
+
+	QJsonObject membershipsInput;
+	membershipsInput["userId"] = QString::fromUtf8(result.userId);
+
+	QJsonObject membershipsVariables;
+	membershipsVariables["input"] = membershipsInput;
+
+	QJsonObject memberships;
+	if (!ExecuteGql("query OAuthMemberships($input: GetMembershipsByUserInput) { GetMembershipsByUser(input: $input) { membershipIds errorMessage } }", membershipsVariables, sessionToken, memberships, message) ||
+				!memberships.value("errorMessage").toString().isEmpty()){
+		SendErrorMessage(0, QStringLiteral("OAuth: the organizations of the user could not be read"), s_logCategory);
+		result.userId.clear();
+
+		return result;
+	}
+
+	QList<QByteArray> tenantIds;
+	for (const QJsonValue& membershipId: memberships.value("membershipIds").toArray()){
+		QJsonObject membershipInput;
+		membershipInput["membershipId"] = membershipId.toString();
+
+		QJsonObject membershipVariables;
+		membershipVariables["input"] = membershipInput;
+
+		QJsonObject membershipData;
+		if (!ExecuteGql("query OAuthMembership($input: GetMembershipInput) { GetMembership(input: $input) { membership { tenantId isActive } errorMessage } }", membershipVariables, sessionToken, membershipData, message) ||
+					!membershipData.value("errorMessage").toString().isEmpty()){
+			SendErrorMessage(0, QStringLiteral("OAuth: the organizations of the user could not be read"), s_logCategory);
+			result.userId.clear();
+
+			return result;
+		}
+
+		const QJsonObject membership = membershipData.value("membership").toObject();
+		const QByteArray tenantId = membership.value("tenantId").toString().toUtf8();
+		if (membership.value("isActive").toBool() && !tenantId.isEmpty() && !tenantIds.contains(tenantId)){
+			tenantIds.append(tenantId);
+		}
+	}
+
+	for (const QByteArray& tenantId: std::as_const(tenantIds)){
+		QJsonObject selectInput;
+		selectInput["tenantId"] = QString::fromUtf8(tenantId);
+
+		QJsonObject selectVariables;
+		selectVariables["input"] = selectInput;
+
+		QJsonObject selection;
+		if (!ExecuteGql("mutation OAuthSelectOrganization($input: SelectTenantInput) { SelectTenant(input: $input) { ok userSession { accessToken } errorMessage } }", selectVariables, sessionToken, selection, message)){
+			SendErrorMessage(0, QStringLiteral("OAuth: the organization '%1' of the user could not be selected").arg(QString::fromUtf8(tenantId)), s_logCategory);
+			result.userId.clear();
+
+			return result;
+		}
+
+		const QByteArray tenantSessionToken = selection.value("userSession").toObject().value("accessToken").toString().toUtf8();
+		if (!selection.value("ok").toBool() || tenantSessionToken.isEmpty()){
+			// The organization is not open to the user in this application (disabled, not licensed, ...): it gives no permissions
+			continue;
+		}
+
+		// The server closed the previous session
+		sessionToken = tenantSessionToken;
+
+		if (!ReadUserPermissions(sessionToken, productId, result.permissions)){
+			result.userId.clear();
+
+			return result;
+		}
+	}
+
+	result.status = AS_OK;
+
+	return result;
+}
+
+
+bool COAuthServletComp::ReadUserPermissions(const QByteArray& sessionToken, const QByteArray& productId, QByteArrayList& permissions) const
+{
 	QJsonObject permissionsInput;
 	permissionsInput["productId"] = QString::fromUtf8(productId);
 
@@ -210,26 +296,24 @@ imtauth::IOAuthUserAuthenticator::AuthenticationResult COAuthServletComp::Authen
 	permissionsVariables["input"] = permissionsInput;
 
 	QJsonObject permissionTree;
-	if (!ExecuteGql("query OAuthPermissions($input: GetUserPermissionsInput) { GetUserPermissions(input: $input) { groups { entries { permissionId } } errorMessage } }", permissionsVariables, sessionToken, productId, permissionTree, message) ||
+	QString message;
+	if (!ExecuteGql("query OAuthPermissions($input: GetUserPermissionsInput) { GetUserPermissions(input: $input) { groups { entries { permissionId } } errorMessage } }", permissionsVariables, sessionToken, permissionTree, message) ||
 				!permissionTree.value("errorMessage").toString().isEmpty()){
 		SendErrorMessage(0, QStringLiteral("OAuth: the permissions of the user could not be read"), s_logCategory);
-		result.userId.clear();
 
-		return result;
+		return false;
 	}
 
 	for (const QJsonValue& group: permissionTree.value("groups").toArray()){
 		for (const QJsonValue& entry: group.toObject().value("entries").toArray()){
 			const QByteArray permissionId = entry.toObject().value("permissionId").toString().toUtf8();
-			if (!permissionId.isEmpty() && !result.permissions.contains(permissionId)){
-				result.permissions.append(permissionId);
+			if (!permissionId.isEmpty() && !permissions.contains(permissionId)){
+				permissions.append(permissionId);
 			}
 		}
 	}
 
-	result.status = AS_OK;
-
-	return result;
+	return true;
 }
 
 
@@ -490,7 +574,6 @@ bool COAuthServletComp::ExecuteGql(
 			const QByteArray& query,
 			const QJsonObject& variables,
 			const QByteArray& accessToken,
-			const QByteArray& productId,
 			QJsonObject& data,
 			QString& message) const
 {
@@ -523,7 +606,7 @@ bool COAuthServletComp::ExecuteGql(
 		contextHeaders.insert(imtbase::s_authenticationTokenHeaderId, accessToken);
 	}
 
-	contextHeaders.insert(imtbase::s_productIdHeaderId, productId);
+	contextHeaders.insert(imtbase::s_productIdHeaderId, GetApplicationId());
 
 	imtgql::IGqlContextCreator::ContextCreationError contextError;
 	imtgql::IGqlContextUniquePtr gqlContextPtr = m_gqlContextCreatorCompPtr->CreateGqlContext(contextHeaders, contextError);

@@ -41,16 +41,22 @@ Client                         Resource (e.g. /ProLife/mcp)          Authorizati
   named "OAuth: <client>", valid for 1 hour (`AccessTokenLifetime`). Every server that checks personal access tokens
   accepts it, including the product servers that check them at Puma. The token is bound to the product of the
   requested resource and limited to the permissions the user could give a personal access token of that product
-  at the sign-in (`GetUserPermissions`); at each request the permissions are again limited to those the user has.
-- **Refresh token** (`imt_ort_<grant>.<secret>`) rotates at every use; the previous access token is deleted. A rotated
-  refresh token used again ends the grant (stolen token, RFC 9700). The grant lasts 30 days without use
-  (`RefreshTokenIdleLifetime`) and 180 days at most (`RefreshTokenMaxLifetime`); then the user signs in again.
-- **Authorization code**: 43 random characters, 2 minutes, once. A code used twice ends the grant issued with it.
+  at the sign-in (`GetUserPermissions`), outside of any organization and in each organization the user is an active
+  member of; at each request the permissions are again limited to those the user has.
+- **Refresh token** (`imt_ort_<grant>.<secret>`) rotates at every use. The previous access token is deleted in one
+  step with the check that the user did not revoke it (`IPersonalAccessTokenManager::DeleteActiveToken`): a token
+  revoked meanwhile ends the grant instead, and a deletion that fails issues nothing. Any earlier refresh token of the
+  grant used again ends the grant (stolen token, RFC 9700): the grant keeps the hashes of all its rotated tokens.
+  The grant lasts 30 days without use (`RefreshTokenIdleLifetime`) and 180 days at most (`RefreshTokenMaxLifetime`);
+  then the user signs in again.
+- **Authorization code**: 43 random characters, 2 minutes, once. A code used twice, also at the same time, ends the
+  grant issued with it; an ending that fails is repeated at the next use of the code until it expires.
 - Only hashes (SHA-256) of client secrets and refresh tokens are stored; codes and pending sign-ins stay in memory.
   Tokens, codes, secrets and passwords are never logged; the log names clients and grants by their IDs.
 
 **Ending a connection:** the user revokes the token "OAuth: <client>" in his profile (Access tokens). The next
-refresh finds it revoked and ends the grant. The client can revoke its tokens itself (`/revoke`). A token removed
+refresh finds it revoked and ends the grant. The client can revoke its tokens itself (`/revoke`); the access token is
+revoked before the grant is marked as ended, and if it cannot be, `/revoke` answers 500 and can be repeated. A token removed
 from the list (not revoked) is not refreshed, but the grant is not marked as ended, since a missing token can also
 be a failed read.
 
@@ -72,7 +78,11 @@ URI, which the user should recognize.
 
 The form posts login and password to the server, which runs the GraphQL query `Authorization` of the application:
 lockout (`Docs/Security/AccountLockout.md`), disabled accounts, expired passwords and LDAP apply as in the client.
-The session of the sign-in is closed right away (`Logout`). Five wrong attempts end the pending sign-in.
+The requests run in the context of the application itself; the product of the resource is named only in the input of
+`GetUserPermissions`, so a product signing in through this server needs no server token. The permissions are read
+outside of any organization and, after `SelectTenant`, in each organization the user is an active member of
+(`GetMembershipsByUser`, `GetMembership`); a read that fails refuses the sign-in. The last session of the sign-in is
+closed right away (`Logout`). Five wrong attempts end the pending sign-in.
 
 Protection of the page: the pending sign-in has a random ID bound to client, redirect URI, PKCE challenge, state and
 resource; forms with a foreign `Origin` header are refused; `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'`,
@@ -81,7 +91,8 @@ resource; forms with a foreign `Origin` header are refused; `X-Frame-Options: DE
 ## Resources and products
 
 The resource of a token (RFC 8707 `resource`) decides its product. Without one, or with `DefaultResourceUrl`
-(default `<issuer>/<App>/mcp`), it is the application itself. Products that sign in through this server are listed in
+(default `<issuer>/<App>/mcp`), it is the application itself; a grant without one records `DefaultResourceUrl`, so
+the client may name it at the token endpoint. Products that sign in through this server are listed in
 `ResourceUrls` / `ResourceProductIds`, e.g. `https://prolife.example.com/ProLife/mcp` → `ProLife`; their MCP endpoint
 names this server in `AuthorizationServers`. Unknown resources are refused (`invalid_target`).
 
@@ -91,7 +102,7 @@ names this server in `AuthorizationServers`. Unknown resources are refused (`inv
 |---|---|
 | `IssuerUrlParam` / `IssuerUrl` | Public URL of the server, e.g. `https://puma.example.com`; OAuth is off while empty |
 | `PersonalAccessTokenManager` | Local manager of the personal access tokens (not the client of another server) |
-| `GqlContextCreator`, `RequestHandlers` | Authentication manager and GraphQL handlers of `Authorization`, `GetUserPermissions`, `Logout` |
+| `GqlContextCreator`, `RequestHandlers` | Authentication manager and GraphQL handlers of `Authorization`, `GetUserPermissions`, `GetMembershipsByUser`, `GetMembership`, `SelectTenant`, `Logout` |
 | `DatabaseEngine` | Database of the tables `OAuthClients` and `OAuthGrants` (created automatically) |
 | `ResourceUrls`, `ResourceProductIds` | Further resources and their products |
 | `DynamicRegistrationParam` / `DynamicRegistrationEnabled`, `AllowedRedirectHosts` | Self-registration |
@@ -104,8 +115,11 @@ server as issuer; the MCP servlet of the assistant does so (ImtCore#1208).
 ## Limitations
 
 - Sign-in with password only; external providers and a second factor are not offered on the page.
-- The tokens get the permissions of the organization the user works in by default; there is no choice of the
+- The tokens may get the permissions of all organizations the user is an active member of; there is no choice of the
   organization on the page.
+- A rotation whose grant cannot be stored after the previous access token was deleted leaves the grant without a
+  token: it is not refreshed any more (fails closed) and the user connects again.
+- A grant keeps one hash per rotation (with the default lifetimes and hourly refreshes, about 4300 at most).
 - Clients and grants are not removed: unused self-registered clients and ended grants stay in the tables. There is
   no page that lists the clients or the grants; connections are ended through the access tokens.
 - The pending sign-ins and codes are in memory: they do not survive a restart and are not shared between instances.

@@ -127,10 +127,17 @@ private:
 	void UpdateSettings() const;
 
 	/**
-		Run a GraphQL request with the given access token (empty: anonymous).
+		Add the permissions of the user for the product in the organization of the session.
+		\return False if they could not be read.
+	*/
+	bool ReadUserPermissions(const QByteArray& sessionToken, const QByteArray& productId, QByteArrayList& permissions) const;
+
+	/**
+		Run a GraphQL request with the given access token (empty: anonymous) in the context of this application.
+		A product of a resource is named in the input of the request only: as the product of the context it would need the token of its server.
 		\return False if it failed; message is the first error of the handler, for the user.
 	*/
-	bool ExecuteGql(const QByteArray& query, const QJsonObject& variables, const QByteArray& accessToken, const QByteArray& productId, QJsonObject& data, QString& message) const;
+	bool ExecuteGql(const QByteArray& query, const QJsonObject& variables, const QByteArray& accessToken, QJsonObject& data, QString& message) const;
 
 	I_REF(imtauth::IPersonalAccessTokenManager, m_tokenManagerCompPtr);
 	I_REF(imtbase::IObjectCollection, m_clientCollectionCompPtr);

@@ -10,6 +10,10 @@
 #include <QtCore/QUrlQuery>
 #include <QtCore/QUuid>
 
+// STL includes
+#include <functional>
+#include <thread>
+
 // ACF includes
 #include <istd/TSingleFactory.h>
 #include <itest/CStandardTestExecutor.h>
@@ -72,6 +76,12 @@ public:
 		tokens.insert(result.tokenId, tokenPtr);
 		rawTokens.insert(result.rawToken, result.tokenId);
 
+		if (onCreate){
+			const std::function<void()> handler = onCreate;
+			onCreate = nullptr;
+			handler();
+		}
+
 		return result;
 	}
 
@@ -130,7 +140,7 @@ public:
 
 	virtual bool RevokeToken(const QByteArray& tokenId) override
 	{
-		if (!tokens.contains(tokenId)){
+		if (failRevoke || !tokens.contains(tokenId)){
 			return false;
 		}
 
@@ -154,6 +164,25 @@ public:
 		return tokens.remove(tokenId) > 0;
 	}
 
+	virtual DeletionResult DeleteActiveToken(const QByteArray& tokenId) override
+	{
+		if (failDelete){
+			return DR_FAILED;
+		}
+
+		if (!tokens.contains(tokenId)){
+			return DR_NOT_FOUND;
+		}
+
+		if (tokens[tokenId]->IsRevoked()){
+			return DR_REVOKED;
+		}
+
+		tokens.remove(tokenId);
+
+		return DR_DELETED;
+	}
+
 	// reimplemented (iser::ISerializable)
 	virtual bool Serialize(iser::IArchive& /*archive*/) override
 	{
@@ -168,6 +197,10 @@ public:
 	QMap<QByteArray, std::shared_ptr<CPersonalAccessToken>> tokens;
 	QMap<QByteArray, QByteArray> rawTokens;
 	bool failCreate = false;
+	bool failRevoke = false;
+	bool failDelete = false;
+	/// Called once after the next token is created
+	std::function<void()> onCreate;
 };
 
 
@@ -834,6 +867,67 @@ void COAuthAuthorizationServerTest::testCode_UsedTwiceEndsGrant()
 }
 
 
+void COAuthAuthorizationServerTest::testCode_UsedConcurrentlyEndsGrant()
+{
+	Fixture fixture;
+	const QByteArray clientId = fixture.RegisterClient();
+	const QByteArray code = fixture.GetCode(clientId);
+
+	// The second exchange arrives while the first one issues its tokens
+	Server::HttpResponse secondResponse;
+	std::thread secondExchange;
+	fixture.tokenManager.onCreate = [&fixture, &secondExchange, &secondResponse, clientId, code](){
+		secondExchange = std::thread([&fixture, &secondResponse, clientId, code](){
+			secondResponse = fixture.ExchangeCode(clientId, code);
+		});
+		std::this_thread::sleep_for(std::chrono::milliseconds(200));
+	};
+
+	const QJsonObject tokens = ParseJson(fixture.ExchangeCode(clientId, code));
+	secondExchange.join();
+
+	QVERIFY(!tokens.value("access_token").toString().isEmpty());
+	QCOMPARE(ParseJson(secondResponse).value("error").toString(), QStringLiteral("invalid_grant"));
+	QVERIFY(fixture.GetGrant(tokens.value("refresh_token").toString()).value("revoked").toBool());
+	QVERIFY(fixture.tokenManager.FindByRaw(tokens.value("access_token").toString().toLatin1())->IsRevoked());
+}
+
+
+void COAuthAuthorizationServerTest::testCode_FailedEndingRepeatedOnNextUse()
+{
+	Fixture fixture;
+	const QByteArray clientId = fixture.RegisterClient();
+	const QByteArray code = fixture.GetCode(clientId);
+	const QJsonObject tokens = ParseJson(fixture.ExchangeCode(clientId, code));
+
+	fixture.tokenManager.failRevoke = true;
+	fixture.tokenManager.failDelete = true;
+	QCOMPARE(fixture.ExchangeCode(clientId, code).status, Server::HS_INTERNAL_ERROR);
+	QVERIFY(!fixture.GetGrant(tokens.value("refresh_token").toString()).value("revoked").toBool());
+
+	fixture.tokenManager.failRevoke = false;
+	fixture.tokenManager.failDelete = false;
+	QCOMPARE(ParseJson(fixture.ExchangeCode(clientId, code)).value("error").toString(), QStringLiteral("invalid_grant"));
+	QVERIFY(fixture.GetGrant(tokens.value("refresh_token").toString()).value("revoked").toBool());
+	QVERIFY(fixture.tokenManager.FindByRaw(tokens.value("access_token").toString().toLatin1())->IsRevoked());
+}
+
+
+void COAuthAuthorizationServerTest::testCode_DefaultResourceNamed()
+{
+	Fixture fixture;
+	const QByteArray clientId = fixture.RegisterClient();
+	const QByteArray code = fixture.GetCode(clientId);
+
+	const Server::HttpResponse response = fixture.Token({{"grant_type", "authorization_code"}, {"client_id", QString::fromUtf8(clientId)}, {"code", QString::fromLatin1(code)}, {"redirect_uri", s_claudeRedirect}, {"code_verifier", QString::fromLatin1(s_verifier)}, {"resource", "https://auth.example.com/Puma/mcp"}});
+	QCOMPARE(response.status, Server::HS_OK);
+
+	const QString refreshToken = ParseJson(response).value("refresh_token").toString();
+	QCOMPARE(fixture.GetGrant(refreshToken).value("resource").toString(), QStringLiteral("https://auth.example.com/Puma/mcp"));
+	QCOMPARE(fixture.Token({{"grant_type", "refresh_token"}, {"client_id", QString::fromUtf8(clientId)}, {"refresh_token", refreshToken}, {"resource", "https://auth.example.com/Puma/mcp"}}).status, Server::HS_OK);
+}
+
+
 void COAuthAuthorizationServerTest::testRefresh_RotatesAndDeletesOldAccessToken()
 {
 	Fixture fixture;
@@ -877,6 +971,66 @@ void COAuthAuthorizationServerTest::testRefresh_ReusedTokenEndsGrant()
 	const QString forged = other.value("refresh_token").toString().section(QLatin1Char('.'), 0, 0) + QStringLiteral(".forged");
 	QCOMPARE(fixture.Refresh(clientId, forged).status, Server::HS_BAD_REQUEST);
 	QCOMPARE(fixture.Refresh(clientId, other.value("refresh_token").toString()).status, Server::HS_OK);
+}
+
+
+void COAuthAuthorizationServerTest::testRefresh_TokenOfEarlierRotationEndsGrant()
+{
+	Fixture fixture;
+	const QByteArray clientId = fixture.RegisterClient();
+	const QJsonObject first = fixture.Connect(clientId);
+	const QJsonObject second = ParseJson(fixture.Refresh(clientId, first.value("refresh_token").toString()));
+	const QJsonObject third = ParseJson(fixture.Refresh(clientId, second.value("refresh_token").toString()));
+	QVERIFY(!third.value("refresh_token").toString().isEmpty());
+
+	// A made-up token of the grant does not end it
+	const QString forged = first.value("refresh_token").toString().section(QLatin1Char('.'), 0, 0) + QStringLiteral(".forged");
+	QCOMPARE(ParseJson(fixture.Refresh(clientId, forged)).value("error").toString(), QStringLiteral("invalid_grant"));
+	QVERIFY(!fixture.GetGrant(third.value("refresh_token").toString()).value("revoked").toBool());
+
+	QCOMPARE(ParseJson(fixture.Refresh(clientId, first.value("refresh_token").toString())).value("error").toString(), QStringLiteral("invalid_grant"));
+	QVERIFY(fixture.GetGrant(third.value("refresh_token").toString()).value("revoked").toBool());
+	QVERIFY(fixture.tokenManager.FindByRaw(third.value("access_token").toString().toLatin1())->IsRevoked());
+	QCOMPARE(ParseJson(fixture.Refresh(clientId, third.value("refresh_token").toString())).value("error").toString(), QStringLiteral("invalid_grant"));
+}
+
+
+void COAuthAuthorizationServerTest::testRefresh_RevokedDuringRotationEndsGrant()
+{
+	Fixture fixture;
+	const QByteArray clientId = fixture.RegisterClient();
+	const QJsonObject tokens = fixture.Connect(clientId);
+	const QByteArray tokenId = fixture.tokenManager.FindByRaw(tokens.value("access_token").toString().toLatin1())->GetId();
+
+	// The user revokes the token in his profile after the server read it
+	fixture.tokenManager.onCreate = [&fixture, tokenId](){
+		fixture.tokenManager.tokens[tokenId]->SetRevoked(true);
+	};
+
+	QCOMPARE(ParseJson(fixture.Refresh(clientId, tokens.value("refresh_token").toString())).value("error").toString(), QStringLiteral("invalid_grant"));
+	QVERIFY(fixture.GetGrant(tokens.value("refresh_token").toString()).value("revoked").toBool());
+	QCOMPARE(fixture.tokenManager.tokens.size(), 1);
+	QVERIFY(fixture.tokenManager.tokens.value(tokenId)->IsRevoked());
+}
+
+
+void COAuthAuthorizationServerTest::testRefresh_FailedDeletionIssuesNothing()
+{
+	Fixture fixture;
+	const QByteArray clientId = fixture.RegisterClient();
+	const QJsonObject tokens = fixture.Connect(clientId);
+
+	fixture.tokenManager.failDelete = true;
+	QCOMPARE(fixture.Refresh(clientId, tokens.value("refresh_token").toString()).status, Server::HS_INTERNAL_ERROR);
+	QCOMPARE(fixture.tokenManager.tokens.size(), 1);
+	QVERIFY(fixture.tokenManager.FindByRaw(tokens.value("access_token").toString().toLatin1()));
+	QVERIFY(!fixture.GetGrant(tokens.value("refresh_token").toString()).value("revoked").toBool());
+
+	fixture.tokenManager.failDelete = false;
+	const Server::HttpResponse response = fixture.Refresh(clientId, tokens.value("refresh_token").toString());
+	QCOMPARE(response.status, Server::HS_OK);
+	QCOMPARE(fixture.tokenManager.tokens.size(), 1);
+	QVERIFY(fixture.tokenManager.FindByRaw(ParseJson(response).value("access_token").toString().toLatin1()));
 }
 
 
@@ -1026,6 +1180,19 @@ void COAuthAuthorizationServerTest::testRevoke()
 	QVERIFY(fixture.tokenManager.FindByRaw(second.value("access_token").toString().toLatin1())->IsRevoked());
 	QCOMPARE(fixture.Refresh(clientId, second.value("refresh_token").toString()).status, Server::HS_BAD_REQUEST);
 
+	// A token that cannot be revoked leaves the grant to revoke again
+	const QJsonObject third = fixture.Connect(clientId);
+	fixture.tokenManager.failRevoke = true;
+	fixture.tokenManager.failDelete = true;
+	QCOMPARE(revoke(clientId, third.value("refresh_token").toString()).status, Server::HS_INTERNAL_ERROR);
+	QVERIFY(!fixture.GetGrant(third.value("refresh_token").toString()).value("revoked").toBool());
+	QVERIFY(!fixture.tokenManager.FindByRaw(third.value("access_token").toString().toLatin1())->IsRevoked());
+	fixture.tokenManager.failRevoke = false;
+	fixture.tokenManager.failDelete = false;
+	QCOMPARE(revoke(clientId, third.value("refresh_token").toString()).status, Server::HS_OK);
+	QVERIFY(fixture.GetGrant(third.value("refresh_token").toString()).value("revoked").toBool());
+	QVERIFY(fixture.tokenManager.FindByRaw(third.value("access_token").toString().toLatin1())->IsRevoked());
+
 	// Unknown tokens are answered like revoked ones
 	QCOMPARE(revoke(clientId, QStringLiteral("imt_ort_unknown.x")).status, Server::HS_OK);
 	QCOMPARE(revoke(clientId, QStringLiteral("garbage")).status, Server::HS_OK);
@@ -1049,15 +1216,15 @@ void COAuthAuthorizationServerTest::testFailedWrite_DeletesIssuedToken()
 	QCOMPARE(fixture.ExchangeCode(clientId, fixture.GetCode(clientId)).status, Server::HS_INTERNAL_ERROR);
 	QCOMPARE(fixture.grants.GetElementIds().size(), 0);
 
-	// A failed rotation leaves the grant and its token as they were
+	// A rotation that cannot be stored issues nothing; its previous token has ended, so the grant fails closed
 	fixture.tokenManager.failCreate = false;
 	const QJsonObject tokens = fixture.Connect(clientId);
 	fixture.grants.failWrites = true;
 	QCOMPARE(fixture.Refresh(clientId, tokens.value("refresh_token").toString()).status, Server::HS_INTERNAL_ERROR);
-	QCOMPARE(fixture.tokenManager.tokens.size(), 1);
-	QVERIFY(fixture.tokenManager.FindByRaw(tokens.value("access_token").toString().toLatin1()));
+	QVERIFY(fixture.tokenManager.tokens.isEmpty());
 	fixture.grants.failWrites = false;
-	QCOMPARE(fixture.Refresh(clientId, tokens.value("refresh_token").toString()).status, Server::HS_OK);
+	QCOMPARE(ParseJson(fixture.Refresh(clientId, tokens.value("refresh_token").toString())).value("error").toString(), QStringLiteral("invalid_grant"));
+	QVERIFY(fixture.tokenManager.tokens.isEmpty());
 
 	// No registration without storage
 	fixture.clients.failWrites = true;

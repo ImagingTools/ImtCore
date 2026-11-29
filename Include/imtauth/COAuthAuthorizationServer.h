@@ -198,8 +198,8 @@ protected:
 	HttpResponse IssueTokens(const QJsonObject& client, QJsonObject grant, const QByteArrayList& permissions, bool isNewGrant);
 
 	/**
-		End a grant: mark it revoked and delete its access token.
-		\return False if the grant could not be written; the access token is deleted anyway.
+		End a grant: revoke its access token, then mark the grant revoked.
+		\return False if the access token could not be ended or the grant could not be written; the grant then stays unmarked, so the next request ends it again.
 	*/
 	bool RevokeGrant(QJsonObject grant, const QString& reason);
 
@@ -222,11 +222,11 @@ private:
 	std::function<QDateTime()> m_clock;
 
 	mutable QMutex m_mutex;
-	/// Serializes the changes of grants, so a refresh token is rotated once
+	/// Serializes the changes of grants and the exchange of codes, so a refresh token is rotated and a code used once; taken before m_mutex
 	QMutex m_grantMutex;
 	QMap<QByteArray, PendingRequest> m_pendingRequests;
 	QMap<QByteArray, IssuedCode> m_codes;
-	/// Used codes and the grants issued with them, to end a grant when its code is used again
+	/// Used codes and the grants issued with them until the codes expire, to end a grant whenever its code is used again
 	QMap<QByteArray, QPair<QByteArray, QDateTime>> m_usedCodes;
 	QList<QDateTime> m_registrationTimes;
 };

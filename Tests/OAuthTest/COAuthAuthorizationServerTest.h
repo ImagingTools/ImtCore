@@ -32,8 +32,14 @@ private Q_SLOTS:
 	void testSignIn_ExpiredRequest();
 	void testCode_VerifierRedirectClientAndExpiry();
 	void testCode_UsedTwiceEndsGrant();
+	void testCode_UsedConcurrentlyEndsGrant();
+	void testCode_FailedEndingRepeatedOnNextUse();
+	void testCode_DefaultResourceNamed();
 	void testRefresh_RotatesAndDeletesOldAccessToken();
 	void testRefresh_ReusedTokenEndsGrant();
+	void testRefresh_TokenOfEarlierRotationEndsGrant();
+	void testRefresh_RevokedDuringRotationEndsGrant();
+	void testRefresh_FailedDeletionIssuesNothing();
 	void testRefresh_RevokedAccessTokenEndsGrant();
 	void testRefresh_RemovedAccessTokenRefusedWithoutEnding();
 	void testRefresh_IdleAndMaximumLifetime();

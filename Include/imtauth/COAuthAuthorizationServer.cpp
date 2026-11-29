@@ -368,7 +368,8 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::HandleAuthori
 	pending.redirectUri = redirectUri;
 	pending.state = state;
 	pending.codeChallenge = codeChallenge;
-	pending.resource = resource;
+	// The default resource is named, so a token request that names it matches
+	pending.resource = resource.isEmpty() ? m_settings.defaultResourceUrl : resource;
 	pending.productId = productId;
 	pending.expiresAt = GetNow().addSecs(m_settings.requestLifetime);
 
@@ -918,6 +919,9 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ExchangeCode(
 {
 	const QByteArray code = params.value("code");
 
+	// The code is taken, used and marked as used under one lock: a second exchange at the same time finds it used
+	QMutexLocker grantLocker(&m_grantMutex);
+
 	IssuedCode issuedCode;
 	QByteArray reusedGrantId;
 	bool isFound = false;
@@ -929,18 +933,18 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ExchangeCode(
 			issuedCode = m_codes.take(code);
 			isFound = true;
 		}
-		else if (m_usedCodes.contains(code)){
-			reusedGrantId = m_usedCodes.take(code).first;
+		else{
+			// Kept until the code expires, so a failed ending is repeated on the next use
+			reusedGrantId = m_usedCodes.value(code).first;
 		}
 	}
 
 	if (!reusedGrantId.isEmpty()){
 		// A code used twice may be stolen: the tokens issued with it end (RFC 6749, section 4.1.2)
-		QMutexLocker locker(&m_grantMutex);
-
 		QJsonObject grant;
-		if (ReadRecord(m_grantCollectionPtr, reusedGrantId, grant) && !grant.value("revoked").toBool()){
-			RevokeGrant(grant, QStringLiteral("authorization code used twice"));
+		if (ReadRecord(m_grantCollectionPtr, reusedGrantId, grant) && !grant.value("revoked").toBool()
+					&& !RevokeGrant(grant, QStringLiteral("authorization code used twice"))){
+			return CreateErrorResponse(HS_INTERNAL_ERROR, QStringLiteral("server_error"), QStringLiteral("The grant of the authorization code could not be ended."));
 		}
 	}
 
@@ -978,8 +982,6 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ExchangeCode(
 	grant["maxExpiresAt"] = ToIsoString(GetNow().addSecs(m_settings.refreshTokenMaxLifetime));
 	grant["revoked"] = false;
 
-	QMutexLocker locker(&m_grantMutex);
-
 	HttpResponse response = IssueTokens(client, grant, issuedCode.permissions, true);
 	if (response.status == HS_OK){
 		QMutexLocker codeLocker(&m_mutex);
@@ -1010,10 +1012,19 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::RefreshGrant(
 
 	const QByteArray tokenHash = HashSecret(refreshToken);
 	if (!AreSecretsEqual(tokenHash, grant.value("refreshHash").toString().toLatin1())){
-		// The token before the last rotation: someone else holds one of the two (RFC 9700, section 4.14.2)
-		if (AreSecretsEqual(tokenHash, grant.value("previousRefreshHash").toString().toLatin1())){
+		// A token of an earlier rotation: someone else holds one of the tokens (RFC 9700, section 4.14.2)
+		const QJsonArray usedRefreshHashes = grant.value("usedRefreshHashes").toArray();
+		for (const QJsonValue& usedRefreshHash : usedRefreshHashes){
+			if (!AreSecretsEqual(tokenHash, usedRefreshHash.toString().toLatin1())){
+				continue;
+			}
+
 			SendWarningMessage(0, QStringLiteral("OAuth grant %1 ended: a rotated refresh token was used again").arg(QString::fromUtf8(grantId)), s_logCategory);
-			RevokeGrant(grant, QStringLiteral("rotated refresh token used again"));
+			if (!RevokeGrant(grant, QStringLiteral("rotated refresh token used again"))){
+				return CreateErrorResponse(HS_INTERNAL_ERROR, QStringLiteral("server_error"), QStringLiteral("The grant could not be ended."));
+			}
+
+			break;
 		}
 
 		return invalidGrant;
@@ -1041,7 +1052,9 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::RefreshGrant(
 	}
 
 	if (accessTokenPtr->IsRevoked()){
-		RevokeGrant(grant, QStringLiteral("access token revoked by the user"));
+		if (!RevokeGrant(grant, QStringLiteral("access token revoked by the user"))){
+			return CreateErrorResponse(HS_INTERNAL_ERROR, QStringLiteral("server_error"), QStringLiteral("The grant could not be ended."));
+		}
 
 		return invalidGrant;
 	}
@@ -1073,7 +1086,29 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::IssueTokens(c
 		return CreateErrorResponse(HS_INTERNAL_ERROR, QStringLiteral("server_error"), QStringLiteral("The access token could not be issued."));
 	}
 
+	// The token before the rotation ends with it, in one step with the check that the user did not revoke it
 	const QByteArray previousAccessTokenId = grant.value("accessTokenId").toString().toUtf8();
+	if (!isNewGrant && !previousAccessTokenId.isEmpty()){
+		const IPersonalAccessTokenManager::DeletionResult deletion = m_tokenManagerPtr->DeleteActiveToken(previousAccessTokenId);
+		if (deletion != IPersonalAccessTokenManager::DR_DELETED){
+			m_tokenManagerPtr->DeleteToken(accessToken.tokenId);
+		}
+
+		if (deletion == IPersonalAccessTokenManager::DR_FAILED){
+			SendErrorMessage(0, QStringLiteral("The previous access token of OAuth grant %1 could not be ended").arg(QString::fromUtf8(grantId)), s_logCategory);
+
+			return CreateErrorResponse(HS_INTERNAL_ERROR, QStringLiteral("server_error"), QStringLiteral("The tokens could not be issued."));
+		}
+
+		if (deletion != IPersonalAccessTokenManager::DR_DELETED){
+			if (!RevokeGrant(grant, QStringLiteral("access token revoked by the user"))){
+				return CreateErrorResponse(HS_INTERNAL_ERROR, QStringLiteral("server_error"), QStringLiteral("The grant could not be ended."));
+			}
+
+			return CreateErrorResponse(HS_BAD_REQUEST, QStringLiteral("invalid_grant"), QStringLiteral("The refresh token is invalid or expired."));
+		}
+	}
+
 	const QByteArray refreshToken = s_refreshTokenPrefix + grantId + '.' + CreateRandomString(43);
 
 	QDateTime refreshExpiresAt = now.addSecs(m_settings.refreshTokenIdleLifetime);
@@ -1082,22 +1117,23 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::IssueTokens(c
 		refreshExpiresAt = maxExpiresAt;
 	}
 
-	grant["previousRefreshHash"] = grant.value("refreshHash");
+	// Every rotated token stays known, so the use of any of them ends the grant
+	if (!isNewGrant){
+		QJsonArray usedRefreshHashes = grant.value("usedRefreshHashes").toArray();
+		usedRefreshHashes.append(grant.value("refreshHash"));
+		grant["usedRefreshHashes"] = usedRefreshHashes;
+	}
 	grant["refreshHash"] = QString::fromLatin1(HashSecret(refreshToken));
 	grant["accessTokenId"] = QString::fromUtf8(accessToken.tokenId);
 	grant["refreshedAt"] = ToIsoString(now);
 	grant["expiresAt"] = ToIsoString(refreshExpiresAt);
 
 	if (!WriteRecord(m_grantCollectionPtr, s_grantTypeId, grantId, grant, isNewGrant)){
+		// A rotated grant keeps its ended token: it is not refreshed any more and fails closed
 		m_tokenManagerPtr->DeleteToken(accessToken.tokenId);
 		SendErrorMessage(0, QStringLiteral("OAuth grant %1 could not be stored").arg(QString::fromUtf8(grantId)), s_logCategory);
 
 		return CreateErrorResponse(HS_INTERNAL_ERROR, QStringLiteral("server_error"), QStringLiteral("The tokens could not be issued."));
-	}
-
-	// The token before the rotation ends with it
-	if (!previousAccessTokenId.isEmpty() && previousAccessTokenId != accessToken.tokenId){
-		m_tokenManagerPtr->DeleteToken(previousAccessTokenId);
 	}
 
 	if (isNewGrant){
@@ -1119,28 +1155,35 @@ bool COAuthAuthorizationServer::RevokeGrant(QJsonObject grant, const QString& re
 	const QByteArray grantId = grant.value("grantId").toString().toUtf8();
 	const QByteArray accessTokenId = grant.value("accessTokenId").toString().toUtf8();
 
+	// The access token ends first: a grant that stays unmarked is ended again by the next request
+	if (!accessTokenId.isEmpty()){
+		bool isTokenEnded = false;
+		if (m_tokenManagerPtr != nullptr){
+			// A token that cannot be revoked has ended when it is revoked already or removed
+			isTokenEnded = m_tokenManagerPtr->RevokeToken(accessTokenId)
+						|| m_tokenManagerPtr->DeleteActiveToken(accessTokenId) != IPersonalAccessTokenManager::DR_FAILED;
+		}
+
+		if (!isTokenEnded){
+			SendErrorMessage(0, QStringLiteral("The access token of OAuth grant %1 could not be revoked").arg(QString::fromUtf8(grantId)), s_logCategory);
+
+			return false;
+		}
+	}
+
 	grant["revoked"] = true;
 	grant["revokedAt"] = ToIsoString(GetNow());
 	grant["revokedReason"] = reason;
 
-	const bool isWritten = WriteRecord(m_grantCollectionPtr, s_grantTypeId, grantId, grant, false);
-
-	// The access token ends in any case: a grant that could not be marked still cannot be refreshed with a revoked token
-	if (!accessTokenId.isEmpty() && m_tokenManagerPtr != nullptr){
-		const IPersonalAccessTokenSharedPtr tokenPtr = m_tokenManagerPtr->GetToken(accessTokenId);
-		if (tokenPtr.IsValid() && !tokenPtr->IsRevoked()){
-			m_tokenManagerPtr->RevokeToken(accessTokenId);
-		}
-	}
-
-	if (!isWritten){
+	if (!WriteRecord(m_grantCollectionPtr, s_grantTypeId, grantId, grant, false)){
 		SendErrorMessage(0, QStringLiteral("OAuth grant %1 could not be marked as revoked").arg(QString::fromUtf8(grantId)), s_logCategory);
-	}
-	else{
-		SendInfoMessage(0, QStringLiteral("OAuth grant %1 ended: %2").arg(QString::fromUtf8(grantId), reason), s_logCategory);
+
+		return false;
 	}
 
-	return isWritten;
+	SendInfoMessage(0, QStringLiteral("OAuth grant %1 ended: %2").arg(QString::fromUtf8(grantId), reason), s_logCategory);
+
+	return true;
 }
 
 
