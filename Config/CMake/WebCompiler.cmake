@@ -756,9 +756,6 @@ macro(getImtAuthQmlWebDirs webdirs buildwebdir)
 	list(APPEND ${webdirs} ${IMTCOREDIR_BUILD}/AuxInclude/${TARGETNAME}/GeneratedFiles/imtauthsdl/SDL/1.0/QML/imtauthConnectedProductCollectionDocumentServiceSdl)
 	list(APPEND ${webdirs} ${buildwebdir}/src/imtauthConnectedProductCollectionDocumentServiceSdl)
 
-	list(APPEND ${webdirs} ${IMTCOREDIR_BUILD}/AuxInclude/${TARGETNAME}/GeneratedFiles/imtauthsdl/SDL/1.0/QML/imtauthConnectedProductCredentialsSdl)
-	list(APPEND ${webdirs} ${buildwebdir}/src/imtauthConnectedProductCredentialsSdl)
-
 	list(APPEND ${webdirs} ${IMTCOREDIR_BUILD}/AuxInclude/${TARGETNAME}/GeneratedFiles/imtauthsdl/SDL/1.0/QML/imtauthProductPermissionCatalogSdl)
 	list(APPEND ${webdirs} ${buildwebdir}/src/imtauthProductPermissionCatalogSdl)
 

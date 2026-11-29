@@ -5,10 +5,7 @@
 // ImtCore includes
 #include <imtauth/CConnectedProduct.h>
 #include <imtauthgql/imtauthgql.h>
-#include <imtauthgql/CConnectedProductRepresentation.h>
-#include <imtauth/imtauth.h>
 #include <imtdoc/imtdoc.h>
-#include <imtservergql/imtservergql.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/ConnectedProductCollectionDocumentService.h>
 
 
@@ -25,17 +22,8 @@ sdl::V1_0::imtauth::CConnectedProductData CConnectedProductCollectionDocumentSer
 {
 	sdl::V1_0::imtauth::CConnectedProductData response;
 
-	QByteArrayList permissions;
-	for (int i = 0; i < m_readPermissionsAttrPtr.GetCount(); ++i){
-		permissions.append(m_readPermissionsAttrPtr[i]);
-	}
-	// Who may change an entry reads it as well
-	for (int i = 0; i < m_writePermissionsAttrPtr.GetCount(); ++i){
-		permissions.append(m_writePermissionsAttrPtr[i]);
-	}
-
-	if (!IsSuperuserRequest(gqlRequest) && !HasAnyPermission(gqlRequest, permissions)){
-		errorMessage = QStringLiteral("Permission denied: the product entry may not be read");
+	if (!IsSuperuserRequest(gqlRequest)){
+		errorMessage = QStringLiteral("The catalog of products is available to a superuser only");
 
 		return response;
 	}
@@ -56,7 +44,6 @@ sdl::V1_0::imtauth::CConnectedProductData CConnectedProductCollectionDocumentSer
 	response.productId = productPtr->GetProductId();
 	response.name = productPtr->GetProductName();
 	response.description = productPtr->GetProductDescription();
-	CConnectedProductRepresentation::FillRepresentation(*productPtr, m_enrollmentStoreCompPtr.GetPtr(), m_statusProviderCompPtr.GetPtr(), response);
 
 	return response;
 }
@@ -70,13 +57,8 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CConnectedProductCollectionDocument
 	sdl::V1_0::imtbase::CDocumentOperationStatus response;
 	response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Failed;
 
-	QByteArrayList permissions;
-	for (int i = 0; i < m_writePermissionsAttrPtr.GetCount(); ++i){
-		permissions.append(m_writePermissionsAttrPtr[i]);
-	}
-
-	if (!IsSuperuserRequest(gqlRequest) && !HasAnyPermission(gqlRequest, permissions)){
-		errorMessage = QStringLiteral("Permission denied: the product entry may not be changed");
+	if (!IsSuperuserRequest(gqlRequest)){
+		errorMessage = QStringLiteral("The catalog of products is available to a superuser only");
 
 		return response;
 	}
@@ -120,15 +102,8 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CConnectedProductCollectionDocument
 	if (data.name){
 		productPtr->SetProductName(*data.name);
 	}
-	if (productPtr->GetProductName().isEmpty()){
-		// An installed product is named by its catalog ID <ProductId>-<ClientId>
-		productPtr->SetProductName(QString::fromUtf8(productPtr->GetProductId()));
-	}
 	if (data.description){
 		productPtr->SetProductDescription(*data.description);
-	}
-	if (!CConnectedProductRepresentation::ApplyRepresentation(data, m_secretProtectorCompPtr.GetPtr(), *productPtr, errorMessage)){
-		return response;
 	}
 
 	if (m_documentManagerCompPtr->SetDocumentData(userLogin, documentId, *documentPtr) != imtdoc::IDocumentService::OS_OK){
@@ -140,26 +115,6 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CConnectedProductCollectionDocument
 	response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Success;
 
 	return response;
-}
-
-
-// private methods
-
-bool CConnectedProductCollectionDocumentServiceComp::HasAnyPermission(const ::imtgql::CGqlRequest& gqlRequest, const QByteArrayList& permissions) const
-{
-	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
-	if (contextPtr == nullptr || contextPtr->GetUserInfo() == nullptr){
-		return false;
-	}
-
-	const auto userPermissions = imtservergql::GetUserPermissions(*contextPtr);
-	for (const QByteArray& permission : permissions){
-		if (imtauth::HasPermission(userPermissions, permission)){
-			return true;
-		}
-	}
-
-	return false;
 }
 
 

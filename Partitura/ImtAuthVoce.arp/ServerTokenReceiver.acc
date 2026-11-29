@@ -37,7 +37,7 @@
                     <AttributeInfo Id="ProductCollection" Type="Reference" ExportId="ProductRepository">
                         <Data IsEnabled="true" Value="ClientProducts"/>
                     </AttributeInfo>
-                    <AttributeInfo Id="ProductFactory" Type="Factory" ExportId="">
+                    <AttributeInfo Id="ProductFactory" Type="Factory" ExportId="ProductFactory">
                         <Data IsEnabled="true" Value="ConnectedProduct"/>
                     </AttributeInfo>
                 </AttributeInfoMap>

@@ -7,19 +7,11 @@ import imtguigql 1.0
 
 /**
  * The page of the connected products with its GraphQL services.
- * An application where they are installed products shows their installation data and projects.
  */
 Item {
 	id: page
 
 	anchors.fill: parent
-
-	property bool showInstallation: false
-	property bool showCredentials: true
-	property bool showAdministration: true
-	property string projectsCommandId: ""
-	property string projectsTitleField: "name"
-	property string collectionTitle: qsTr("Products")
 
 	GqlBasedCollectionDocumentService {
 		id: gqlDocumentService
@@ -34,7 +26,7 @@ Item {
 		pageIcon: "Icons/Product"
 
 		Component.onCompleted: {
-			setCollectionViewComp(page.collectionTitle, productListComp)
+			setCollectionViewComp(qsTr("Products"), productListComp)
 		}
 	}
 
@@ -47,11 +39,6 @@ Item {
 
 		ConnectedProductView {
 			tokenApiClient: gqlTokenApiClient
-			showInstallation: page.showInstallation
-			showCredentials: page.showCredentials
-			showAdministration: page.showAdministration
-			projectsCommandId: page.projectsCommandId
-			projectsTitleField: page.projectsTitleField
 			commandsControllerComp: Component {
 				GqlBasedCommandsController {
 					typeId: "ConnectedProduct"
