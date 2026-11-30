@@ -66,10 +66,10 @@ void CDocumentShareDbDelegateComp::OnComponentCreated()
 {
 	BaseClass::OnComponentCreated();
 
-	// A table made by an earlier version lacks the contract and the distribution, and allows one share per document and organization
+	// A table of the shares made before the contracts lacks the column of the contract
 	if (m_databaseEngineCompPtr.IsValid() && TableExists(*m_tableNameAttrPtr)
-				&& !imtdb::UpgradeDocumentSharesTable(*m_databaseEngineCompPtr, GetQualifiedTableName())){
-		SendErrorMessage(0, QStringLiteral("The table of the document shares could not be brought to the current version"), "CDocumentShareDbDelegateComp");
+				&& !imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, GetQualifiedTableName(), QStringLiteral("ContractId"), QStringLiteral("TEXT"))){
+		SendErrorMessage(0, QStringLiteral("The column of the contract could not be added to the table of the document shares"), "CDocumentShareDbDelegateComp");
 	}
 }
 

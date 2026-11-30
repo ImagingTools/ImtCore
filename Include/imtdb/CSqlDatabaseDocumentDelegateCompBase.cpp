@@ -1288,13 +1288,6 @@ bool CSqlDatabaseDocumentDelegateCompBase::EnsureDocumentShareTableExists() cons
 		}
 	}
 
-	// A table made by an earlier version is brought to the current one, as the filters below read its new columns
-	if (!UpgradeDocumentSharesTable(*m_databaseEngineCompPtr, CreateDocumentShareTableName())){
-		qWarning() << __FILE__ << __LINE__
-					<< "\n\t| DocumentShares table could not be brought to the current version";
-		return false;
-	}
-
 	m_documentShareTableInitialized = true;
 
 	return true;

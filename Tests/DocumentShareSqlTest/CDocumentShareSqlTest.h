@@ -8,23 +8,21 @@
 
 
 /**
-	The document shares in a real SQLite database: the table of an earlier version brought to the current one,
-	and the selection of the documents other organizations shared under their contracts.
+	The selection of the documents other organizations shared under their contracts, in a real database:
+	SQLite in memory, and PostgreSQL when TEST_PG_HOST is set (TEST_PG_PORT, TEST_PG_USER, TEST_PG_PASSWORD,
+	TEST_PG_DATABASE, which must end with "_test").
+	The table of the shares has the shape the migration of a product gives it.
 */
 class CDocumentShareSqlTest: public QObject
 {
 	Q_OBJECT
 
 private slots:
+	void initTestCase_data();
 	void init();
 	void cleanup();
 
-	// Table of the shares
-	void testUpgrade_KeepsTheSharesAndTheirGroups();
-	void testUpgrade_AllowsAShareUnderEachContract();
-	void testUpgrade_LeavesTheCurrentTableAsItIs();
-
-	// Selection of the received documents
+	void testTable_OneShareUnderEachContract();
 	void testIncomingFilter_SelectsTheSharesOfTheContractsInForce();
 	void testIncomingFilter_FollowsTheDistribution();
 	void testIncomingFilter_SkipsDeclinedExpiredAndLowLevels();

@@ -3,6 +3,7 @@
 
 
 // Qt includes
+#include <QtCore/QDateTime>
 #include <QtCore/QFile>
 #include <QtCore/QUuid>
 #include <QtSql/QSqlDatabase>
@@ -18,7 +19,6 @@
 #include <imtauth/CTenantFilterParam.h>
 #include <imtdb/CSqlDatabaseDocumentDelegateComp.h>
 #include <imtdb/IDatabaseEngine.h>
-#include <imtdb/imtdb.h>
 
 
 // The scripts of the share table are resources of the static library
@@ -34,7 +34,7 @@ namespace
 
 
 /**
-	Engine on an SQLite database in memory, one connection for the whole test.
+	Engine on one connection to a test database.
 */
 class CSqliteMemoryEngineComp:
 			public icomp::CComponentBase,
@@ -47,12 +47,40 @@ public:
 		I_REGISTER_INTERFACE(imtdb::IDatabaseEngine);
 	I_END_COMPONENT;
 
-	void Open()
+	/**
+		Open the database of the driver: SQLite in memory, or the PostgreSQL database of the environment.
+		\return False with \a errorMessage when it cannot be opened.
+	*/
+	bool Open(const QString& driverId, QString& errorMessage)
 	{
+		m_driverId = driverId.toUtf8();
 		m_connectionName = QUuid::createUuid().toString(QUuid::WithoutBraces);
-		QSqlDatabase database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), m_connectionName);
-		database.setDatabaseName(QStringLiteral(":memory:"));
-		database.open();
+		QSqlDatabase database = QSqlDatabase::addDatabase(driverId, m_connectionName);
+		if (driverId == QStringLiteral("QSQLITE")){
+			database.setDatabaseName(QStringLiteral(":memory:"));
+		}
+		else{
+			const QString databaseName = qEnvironmentVariable("TEST_PG_DATABASE", QStringLiteral("documentshare_test"));
+			if (!databaseName.endsWith(QStringLiteral("_test"))){
+				errorMessage = QStringLiteral("TEST_PG_DATABASE must end with _test");
+
+				return false;
+			}
+
+			database.setHostName(qEnvironmentVariable("TEST_PG_HOST"));
+			database.setPort(qEnvironmentVariableIntValue("TEST_PG_PORT") > 0 ? qEnvironmentVariableIntValue("TEST_PG_PORT") : 5432);
+			database.setUserName(qEnvironmentVariable("TEST_PG_USER", QStringLiteral("postgres")));
+			database.setPassword(qEnvironmentVariable("TEST_PG_PASSWORD"));
+			database.setDatabaseName(databaseName);
+		}
+
+		if (!database.open()){
+			errorMessage = database.lastError().text();
+
+			return false;
+		}
+
+		return true;
 	}
 
 	void Close()
@@ -83,7 +111,7 @@ public:
 
 	virtual QByteArray GetDatabaseDriverId() const override
 	{
-		return QByteArrayLiteral("QSQLITE");
+		return m_driverId;
 	}
 
 	virtual QSqlQuery ExecSqlQuery(const QByteArray& queryString, QSqlError* sqlError = nullptr, bool isForwardOnly = false) const override
@@ -127,6 +155,7 @@ public:
 	}
 
 private:
+	QByteArray m_driverId;
 	QString m_connectionName;
 };
 
@@ -155,12 +184,15 @@ const QByteArray s_otherOwnerId = QByteArrayLiteral("tenant-other");
 const QByteArray s_contractId = QByteArrayLiteral("contract-1");
 const QByteArray s_otherContractId = QByteArrayLiteral("contract-2");
 
-// The table of the shares as the versions before the contracts made it
-const char* s_oldTableScript =
+// The table of the shares after the migration of a product (ImagingTools/ImtCore#1224)
+const char* s_migratedTableScript =
 			R"(CREATE TABLE "DocumentShares" ("Id" TEXT PRIMARY KEY, "CollectionId" TEXT NOT NULL, "EntityId" TEXT NOT NULL, "EntityName" TEXT, )"
 			R"("OwnerTenantId" TEXT NOT NULL, "OwnerTenantName" TEXT, "TargetTenantId" TEXT NOT NULL, "TargetTenantName" TEXT, )"
-			R"("TargetGroupIds" TEXT NOT NULL DEFAULT '', "AccessLevel" INTEGER NOT NULL, "Status" INTEGER NOT NULL, "ValidUntil" TEXT, )"
-			R"("Message" TEXT, "CreatedByUserId" TEXT, "CreatedAt" TEXT NOT NULL, "UpdatedAt" TEXT, UNIQUE ("EntityId", "TargetTenantId")))";
+			R"("TargetGroupIds" TEXT NOT NULL DEFAULT '', "DistributionMode" INTEGER NOT NULL DEFAULT 1, "ContractId" TEXT, )"
+			R"("AccessLevel" INTEGER NOT NULL, "Status" INTEGER NOT NULL, "ValidUntil" %1, "Message" TEXT, "CreatedByUserId" TEXT, )"
+			R"("CreatedAt" %1 NOT NULL, "UpdatedAt" %1))";
+const char* s_migratedIndexScript =
+			R"(CREATE UNIQUE INDEX "UX_DocumentShares_Entity_Target_Contract" ON "DocumentShares" ("EntityId", "TargetTenantId", COALESCE("ContractId", '')))";
 
 
 struct ShareRow
@@ -211,7 +243,7 @@ QVariant NullableText(const QByteArray& value)
 }
 
 
-bool InsertShare(const ShareRow& row, bool isOldTable = false)
+bool InsertShare(const ShareRow& row)
 {
 	QVariantMap values;
 	values.insert(":Id", QUuid::createUuid().toString(QUuid::WithoutBraces));
@@ -219,53 +251,39 @@ bool InsertShare(const ShareRow& row, bool isOldTable = false)
 	values.insert(":OwnerTenantId", QString::fromUtf8(row.ownerTenantId));
 	values.insert(":TargetTenantId", QString::fromUtf8(row.targetTenantId));
 	values.insert(":TargetGroupIds", row.targetGroupIds.isEmpty() ? QStringLiteral("") : row.targetGroupIds);
+	values.insert(":DistributionMode", int(row.distributionMode));
+	values.insert(":ContractId", NullableText(row.contractId));
 	values.insert(":AccessLevel", int(row.accessLevel));
 	values.insert(":Status", int(row.status));
-	values.insert(":ValidUntil", row.validUntil.isEmpty() ? QVariant(QMetaType(QMetaType::QString)) : QVariant(row.validUntil));
+	values.insert(":ValidUntil", row.validUntil.isEmpty() ? QVariant(QMetaType(QMetaType::QDateTime)) : QVariant(QDateTime::fromString(row.validUntil, Qt::ISODateWithMs)));
+	values.insert(":CreatedAt", QDateTime::currentDateTimeUtc());
 
-	QString statement;
-	if (isOldTable){
-		statement = QStringLiteral(
-					R"(INSERT INTO "DocumentShares" ("Id", "CollectionId", "EntityId", "OwnerTenantId", "TargetTenantId", "TargetGroupIds", "AccessLevel", "Status", "ValidUntil", "CreatedAt") )"
-					R"(VALUES (:Id, 'Devices', :EntityId, :OwnerTenantId, :TargetTenantId, :TargetGroupIds, :AccessLevel, :Status, :ValidUntil, '2026-01-01T00:00:00.000Z'))");
-	}
-	else{
-		values.insert(":ContractId", NullableText(row.contractId));
-		values.insert(":DistributionMode", int(row.distributionMode));
-		statement = QStringLiteral(
-					R"(INSERT INTO "DocumentShares" ("Id", "CollectionId", "EntityId", "OwnerTenantId", "TargetTenantId", "TargetGroupIds", "DistributionMode", "ContractId", )"
-					R"("AccessLevel", "Status", "ValidUntil", "CreatedAt") VALUES (:Id, 'Devices', :EntityId, :OwnerTenantId, :TargetTenantId, :TargetGroupIds, :DistributionMode, )"
-					R"(:ContractId, :AccessLevel, :Status, :ValidUntil, '2026-01-01T00:00:00.000Z'))");
-	}
+	const QString statement = QStringLiteral(
+				R"(INSERT INTO "DocumentShares" ("Id", "CollectionId", "EntityId", "OwnerTenantId", "TargetTenantId", "TargetGroupIds", "DistributionMode", "ContractId", )"
+				R"("AccessLevel", "Status", "ValidUntil", "CreatedAt") VALUES (:Id, 'Devices', :EntityId, :OwnerTenantId, :TargetTenantId, :TargetGroupIds, :DistributionMode, )"
+				R"(:ContractId, :AccessLevel, :Status, :ValidUntil, :CreatedAt))");
 
 	QSqlError sqlError;
 	s_enginePtr->ExecSqlQuery(statement.toUtf8(), values, &sqlError);
+
 	return sqlError.type() == QSqlError::NoError;
 }
 
 
-
-// The delegate makes the current table when it starts: a test of an earlier version replaces it
-bool CreateOldTable()
+bool IsSqlite()
 {
-	return Exec(QStringLiteral(R"(DROP TABLE IF EXISTS "DocumentShares")")) && Exec(QString::fromUtf8(s_oldTableScript));
+	return s_enginePtr->GetDatabaseDriverId() == "QSQLITE";
 }
 
 
-bool CreateCurrentTable()
+// The tables of a previous test of the same database go first; the delegate may have made the table of an earlier version
+bool CreateMigratedTable()
 {
-	QFile scriptFile(QStringLiteral(":/SQL/SQLite/CreateDocumentSharesTable.sql"));
-	if (!scriptFile.open(QFile::ReadOnly)){
-		return false;
-	}
+	const QString timeType = IsSqlite() ? QStringLiteral("TEXT") : QStringLiteral("TIMESTAMP WITHOUT TIME ZONE");
 
-	for (const QString& statement : QString::fromUtf8(scriptFile.readAll()).split(';')){
-		if (!statement.trimmed().isEmpty() && !Exec(statement)){
-			return false;
-		}
-	}
-
-	return true;
+	return Exec(QStringLiteral(R"(DROP TABLE IF EXISTS "DocumentShares")"))
+				&& Exec(QString::fromUtf8(s_migratedTableScript).arg(timeType))
+				&& Exec(QString::fromUtf8(s_migratedIndexScript));
 }
 
 
@@ -301,7 +319,7 @@ QStringList SelectDevices(const imtauth::ITenantFilterParam& tenantFilter)
 
 bool AddDevices(const QStringList& documentIds)
 {
-	if (!Exec(QStringLiteral(R"(CREATE TABLE IF NOT EXISTS "Devices" ("DocumentId" TEXT NOT NULL))"))){
+	if (!Exec(QStringLiteral(R"(DROP TABLE IF EXISTS "Devices")")) || !Exec(QStringLiteral(R"(CREATE TABLE "Devices" ("DocumentId" TEXT NOT NULL))"))){
 		return false;
 	}
 
@@ -329,13 +347,29 @@ imtauth::CTenantFilterParam IncomingFilter(const QByteArrayList& shareKeys)
 } // anonymous namespace
 
 
+void CDocumentShareSqlTest::initTestCase_data()
+{
+	QTest::addColumn<QString>("driverId");
+
+	QTest::newRow("SQLite") << QStringLiteral("QSQLITE");
+	QTest::newRow("PostgreSQL") << QStringLiteral("QPSQL");
+}
+
+
 void CDocumentShareSqlTest::init()
 {
+	QFETCH_GLOBAL(QString, driverId);
+	if (driverId == QStringLiteral("QPSQL") && qEnvironmentVariableIsEmpty("TEST_PG_HOST")){
+		QSKIP("TEST_PG_HOST is not set");
+	}
+
 	s_fixturePtr = new CFixture;
 
 	s_fixturePtr->engine->InitComponent();
 	s_enginePtr = &s_fixturePtr->engine.GetImpl();
-	s_enginePtr->Open();
+
+	QString errorMessage;
+	QVERIFY2(s_enginePtr->Open(driverId, errorMessage), qPrintable(errorMessage));
 
 	s_fixturePtr->delegate->SetRef("DatabaseEngine", s_fixturePtr->engine);
 	s_fixturePtr->delegate->SetIdAttr("TableName", "Devices");
@@ -346,11 +380,17 @@ void CDocumentShareSqlTest::init()
 	s_fixturePtr->delegate->SetBoolAttr("SerializeHeader", true);
 	s_fixturePtr->delegate->InitComponent();
 	s_delegatePtr = &s_fixturePtr->delegate.GetImpl();
+
+	QVERIFY(CreateMigratedTable());
 }
 
 
 void CDocumentShareSqlTest::cleanup()
 {
+	if (s_fixturePtr == nullptr){
+		return;
+	}
+
 	s_enginePtr->Close();
 
 	delete s_fixturePtr;
@@ -360,35 +400,8 @@ void CDocumentShareSqlTest::cleanup()
 }
 
 
-void CDocumentShareSqlTest::testUpgrade_KeepsTheSharesAndTheirGroups()
+void CDocumentShareSqlTest::testTable_OneShareUnderEachContract()
 {
-	QVERIFY(CreateOldTable());
-
-	ShareRow groupedRow;
-	groupedRow.entityId = "device-1";
-	groupedRow.targetGroupIds = QStringLiteral(",group-1,");
-	QVERIFY(InsertShare(groupedRow, true));
-
-	ShareRow openRow;
-	openRow.entityId = "device-2";
-	QVERIFY(InsertShare(openRow, true));
-
-	QVERIFY(imtdb::UpgradeDocumentSharesTable(*s_enginePtr, QStringLiteral(R"("DocumentShares")")));
-
-	// A share with groups keeps them as its distribution, any other one goes to every member; none has a contract yet
-	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "EntityId" || ':' || "DistributionMode" || ':' || "TargetGroupIds" FROM "DocumentShares")")),
-				QStringList({QStringLiteral("device-1:2:,group-1,"), QStringLiteral("device-2:1:")}));
-	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT COUNT(*) FROM "DocumentShares" WHERE "ContractId" IS NULL)")), QStringList({QStringLiteral("2")}));
-	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'DocumentShares%')")),
-				QStringList({QStringLiteral("DocumentShares")}));
-}
-
-
-void CDocumentShareSqlTest::testUpgrade_AllowsAShareUnderEachContract()
-{
-	QVERIFY(CreateOldTable());
-	QVERIFY(imtdb::UpgradeDocumentSharesTable(*s_enginePtr, QStringLiteral(R"("DocumentShares")")));
-
 	ShareRow row;
 	row.entityId = "device-1";
 	QVERIFY(InsertShare(row));
@@ -403,34 +416,12 @@ void CDocumentShareSqlTest::testUpgrade_AllowsAShareUnderEachContract()
 	QVERIFY(!InsertShare(row));
 
 	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT COUNT(*) FROM "DocumentShares")")), QStringList({QStringLiteral("3")}));
-	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'IX_DocumentShares_ContractId_EntityId')")),
-				QStringList({QStringLiteral("IX_DocumentShares_ContractId_EntityId")}));
-}
-
-
-void CDocumentShareSqlTest::testUpgrade_LeavesTheCurrentTableAsItIs()
-{
-	QVERIFY(CreateCurrentTable());
-
-	ShareRow row;
-	row.entityId = "device-1";
-	row.distributionMode = imtauth::IDocumentShareInfo::DDM_UNDISTRIBUTED;
-	QVERIFY(InsertShare(row));
-
-	const QStringList tableDefinition = SelectStrings(QStringLiteral(R"(SELECT sql FROM sqlite_master WHERE name = 'DocumentShares')"));
-	QVERIFY(imtdb::UpgradeDocumentSharesTable(*s_enginePtr, QStringLiteral(R"("DocumentShares")")));
-	QVERIFY(imtdb::UpgradeDocumentSharesTable(*s_enginePtr, QStringLiteral(R"("DocumentShares")")));
-
-	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT sql FROM sqlite_master WHERE name = 'DocumentShares')")), tableDefinition);
-	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "EntityId" || ':' || "DistributionMode" || ':' || "ContractId" FROM "DocumentShares")")),
-				QStringList({QStringLiteral("device-1:0:contract-1")}));
 }
 
 
 void CDocumentShareSqlTest::testIncomingFilter_SelectsTheSharesOfTheContractsInForce()
 {
 	QVERIFY(AddDevices({"device-1", "device-2", "device-3", "device-4", "device-5", "device-6"}));
-	QVERIFY(CreateCurrentTable());
 
 	ShareRow row;
 	row.entityId = "device-1";
@@ -476,7 +467,6 @@ void CDocumentShareSqlTest::testIncomingFilter_SelectsTheSharesOfTheContractsInF
 void CDocumentShareSqlTest::testIncomingFilter_FollowsTheDistribution()
 {
 	QVERIFY(AddDevices({"device-1", "device-2", "device-3", "device-4"}));
-	QVERIFY(CreateCurrentTable());
 
 	ShareRow row;
 	row.entityId = "device-1";
@@ -517,7 +507,6 @@ void CDocumentShareSqlTest::testIncomingFilter_FollowsTheDistribution()
 void CDocumentShareSqlTest::testIncomingFilter_SkipsDeclinedExpiredAndLowLevels()
 {
 	QVERIFY(AddDevices({"device-1", "device-2", "device-3", "device-4"}));
-	QVERIFY(CreateCurrentTable());
 
 	ShareRow row;
 	row.entityId = "device-1";

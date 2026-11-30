@@ -241,13 +241,13 @@ AND s."OwnerTenantId" || '/' || s."ContractId" IN ('A/K', 'A/K2', ...)
 Сделаны этапы 1 и 2 на сервере, API и QML не менялись:
 
 - выдача привязана к контракту (`IDocumentShareInfo::GetContractId`), один документ выдаётся одной организации по нескольким контрактам; `DistributionMode` — раздача получателя;
-- таблица `DocumentShares`: уникальность `(EntityId, TargetTenantId, ContractId)`, столбец `DistributionMode`, индекс `(ContractId, EntityId)`; таблица прежней версии обновляется при запуске (`imtdb::UpgradeDocumentSharesTable`, SQLite — пересозданием таблицы);
+- таблица `DocumentShares`: уникальность `(EntityId, TargetTenantId, ContractId)`, столбец `DistributionMode`, индекс `(ContractId, EntityId)`. Скрипты создания таблицы в ImtCore не меняются: схему меняет миграция продукта, который использует выдачи (ProLife, `Build/Migrations/migration_28.sql`). Миграция сходится при любом порядке: таблица уже создана коллекциями или ещё нет. Продукт без этой миграции не может использовать выдачи по контрактам;
 - действие считается по парам «владелец/контракт» (`IDocumentShareManager::GetEffectiveShareKeys`, `ITenantFilterParam::SetEffectiveShareKeys`), в SQL-фильтре и в `GetEffectiveAccessLevel` — наибольший уровень действующих выдач для поля `sharingAccess`;
 - `SUPERSEDES`: провайдер связей добавляет заменённые контракты к действующему;
 - расшарки без контракта привязываются лениво (`RemoveUnrelatedShares`), выдачи закончившихся контрактов не удаляются;
 - изменение менеджера (в том числе от подписки на `OnContractsChanged`) сбрасывает кэш связей.
 
-Пока временно: запрос без контракта (нынешний `ShareDocuments`) выдаёт по первому контракту пары; раздача по умолчанию — атрибут `DefaultDistributionMode` менеджера (по умолчанию «все участники»), умолчание на контракт — этап 3; подписчик `OnContractsChanged` для менеджера в композициях продуктов ещё не подключён; в DuckDB уникальность таблицы не меняется.
+Пока временно: запрос без контракта (нынешний `ShareDocuments`) выдаёт по первому контракту пары; раздача по умолчанию — атрибут `DefaultDistributionMode` менеджера (по умолчанию «все участники»), умолчание на контракт — этап 3; подписчик `OnContractsChanged` для менеджера в композициях продуктов ещё не подключён; для SQLite миграции нет: выдачи используются только в ProLife на PostgreSQL.
 
 ## 18. Тесты
 
