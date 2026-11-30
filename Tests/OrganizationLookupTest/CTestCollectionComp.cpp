@@ -413,6 +413,23 @@ void CTestRelationshipProviderComp::AddRelationship(
 }
 
 
+void CTestRelationshipProviderComp::SetDistribution(const QByteArray& tenantId, const QByteArray& contractId, int distributionMode, const QByteArrayList& groupIds)
+{
+	const QByteArray key = tenantId + '/' + contractId;
+	if (distributionMode < 0){
+		m_distributions.remove(key);
+
+		return;
+	}
+
+	imtauth::ContractShareDistribution distribution;
+	distribution.contractId = contractId;
+	distribution.distributionMode = distributionMode;
+	distribution.groupIds = groupIds;
+	m_distributions.insert(key, distribution);
+}
+
+
 QByteArray CTestRelationshipProviderComp::ContractOf(const QByteArray& tenantId, const QByteArray& otherTenantId)
 {
 	return QByteArrayLiteral("contract-") + tenantId + otherTenantId;
@@ -487,6 +504,12 @@ imtauth::RelatedTenantInfos CTestRelationshipProviderComp::GetRelatedTenants(con
 		if (relationship.isEffective){
 			relatedTenant.isEffective = true;
 			relatedTenant.sharingContractIds.append(relationship.contractId);
+
+			// Only the decisions of the asking tenant
+			const auto distributionIter = m_distributions.constFind(tenantId + '/' + relationship.contractId);
+			if (distributionIter != m_distributions.constEnd()){
+				relatedTenant.sharingDistributions.append(*distributionIter);
+			}
 		}
 	}
 

@@ -122,6 +122,8 @@ QtObject {
 			return qsTr("Permissions given to groups")
 		if (eventType === "ReminderSent")
 			return qsTr("Reminder sent")
+		if (eventType === "DocumentDistributionChanged")
+			return qsTr("Received documents given to groups")
 		return eventType || ""
 	}
 

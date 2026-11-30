@@ -21,6 +21,7 @@ private slots:
 	void testContracts_ForeignProductCommandsAreUnavailable();
 	void testContracts_SelectionAndCacheAreProductScoped();
 	void testContracts_PermissionsMustBelongToProduct();
+	void testContracts_DocumentDistributionOfAParty();
 	// Memberships
 	void testFindMembership_LoadsOnlyTheCandidate();
 	void testFindMembership_CollectionWithoutFilters_FindsTheRightOne();
@@ -53,6 +54,8 @@ private slots:
 	void testGetEffectiveShareKeys_UnreadShareIsBoundLater();
 	void testUpdateShares_ChangesTheTermsOfTheOwnerOnly();
 	void testIsShareEffective_ForBothOrganizations();
+	void testShareDocument_NewShareFollowsTheDecisionForTheContract();
+	void testGetEffectiveAccessLevel_FollowsTheDecisionForTheContract();
 
 	// Invitations
 	void testRevokeInvitationsSentBy_RevokesOnlyPendingInvitationsOfTheInviter();

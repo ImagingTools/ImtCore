@@ -504,6 +504,43 @@ void CDocumentShareSqlTest::testIncomingFilter_FollowsTheDistribution()
 }
 
 
+void CDocumentShareSqlTest::testIncomingFilter_FollowsTheDecisionForTheContract()
+{
+	QVERIFY(AddDevices({"device-1", "device-2", "device-3"}));
+
+	// Two contracts in force; the shares follow the decision of the organization for their contract, one decided for itself
+	ShareRow row;
+	row.entityId = "device-1";
+	row.distributionMode = imtauth::IDocumentShareInfo::DDM_CONTRACT_DEFAULT;
+	QVERIFY(InsertShare(row));
+
+	row.entityId = "device-2";
+	row.contractId = s_otherContractId;
+	QVERIFY(InsertShare(row));
+
+	row.entityId = "device-3";
+	row.distributionMode = imtauth::IDocumentShareInfo::DDM_ALL_MEMBERS;
+	QVERIFY(InsertShare(row));
+
+	imtauth::CTenantFilterParam filter = IncomingFilter({imtauth::MakeShareKey(s_ownerId, s_contractId), imtauth::MakeShareKey(s_ownerId, s_otherContractId)});
+	filter.SetUserGroupIds({"group-1"}, true);
+
+	// The decisions let the user see the documents of the first contract only
+	filter.SetDefaultDistributedShareKeys({imtauth::MakeShareKey(s_ownerId, s_contractId)});
+	QCOMPARE(SelectDevices(filter), QStringList({"device-1", "device-3"}));
+
+	filter.SetDefaultDistributedShareKeys({imtauth::MakeShareKey(s_ownerId, s_otherContractId)});
+	QCOMPARE(SelectDevices(filter), QStringList({"device-2", "device-3"}));
+
+	filter.SetDefaultDistributedShareKeys({});
+	QCOMPARE(SelectDevices(filter), QStringList({"device-3"}));
+
+	// Without the group restriction every received document is seen
+	filter.SetUserGroupIds({}, false);
+	QCOMPARE(SelectDevices(filter), QStringList({"device-1", "device-2", "device-3"}));
+}
+
+
 void CDocumentShareSqlTest::testIncomingFilter_SkipsDeclinedExpiredAndLowLevels()
 {
 	QVERIFY(AddDevices({"device-1", "device-2", "device-3", "device-4"}));

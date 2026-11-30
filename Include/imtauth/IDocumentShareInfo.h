@@ -60,7 +60,9 @@ public:
 		/// Every member of the target tenant
 		DDM_ALL_MEMBERS,
 		/// The members of the target groups
-		DDM_GROUPS
+		DDM_GROUPS,
+		/// As the target tenant decided for the contract of the share (\see IContractPartyPrivateInfo::GetDocumentDistributionMode)
+		DDM_CONTRACT_DEFAULT
 	};
 
 	virtual QByteArray GetShareId() const = 0;
@@ -128,6 +130,41 @@ public:
 	virtual QDateTime GetUpdatedAt() const = 0;
 	virtual void SetUpdatedAt(const QDateTime& updatedAt) = 0;
 };
+
+
+/**
+	Names of the distribution modes in the GraphQL API: Undistributed, AllMembers, Groups and ContractDefault.
+*/
+inline QString DistributionModeToString(int mode)
+{
+	switch (mode){
+	case IDocumentShareInfo::DDM_UNDISTRIBUTED:
+		return QStringLiteral("Undistributed");
+	case IDocumentShareInfo::DDM_ALL_MEMBERS:
+		return QStringLiteral("AllMembers");
+	case IDocumentShareInfo::DDM_GROUPS:
+		return QStringLiteral("Groups");
+	case IDocumentShareInfo::DDM_CONTRACT_DEFAULT:
+		return QStringLiteral("ContractDefault");
+	}
+
+	return QString();
+}
+
+
+/**
+	\return -1 for an unknown name.
+*/
+inline int DistributionModeFromString(const QString& name)
+{
+	for (int mode = IDocumentShareInfo::DDM_UNDISTRIBUTED; mode <= IDocumentShareInfo::DDM_CONTRACT_DEFAULT; ++mode){
+		if (DistributionModeToString(mode) == name){
+			return mode;
+		}
+	}
+
+	return -1;
+}
 
 
 typedef istd::TUniqueInterfacePtr<IDocumentShareInfo> IDocumentShareInfoUniquePtr;

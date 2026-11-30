@@ -193,6 +193,22 @@ void CTenantFilterParam::SetShareDistributor(bool isDistributor)
 }
 
 
+QByteArrayList CTenantFilterParam::GetDefaultDistributedShareKeys() const
+{
+	return m_defaultDistributedShareKeys;
+}
+
+
+void CTenantFilterParam::SetDefaultDistributedShareKeys(const QByteArrayList& shareKeys)
+{
+	if (m_defaultDistributedShareKeys != shareKeys){
+		istd::CChangeNotifier notifier(this);
+
+		m_defaultDistributedShareKeys = shareKeys;
+	}
+}
+
+
 int CTenantFilterParam::GetSharesRevision() const
 {
 	return m_sharesRevision;
@@ -300,6 +316,16 @@ bool CTenantFilterParam::Serialize(iser::IArchive& archive)
 	retVal = retVal && archive.Process(m_isShareDistributor);
 	retVal = retVal && archive.EndTag(shareDistributorTag);
 
+	iser::CArchiveTag defaultKeysTag("DefaultDistributedShareKeys", "Pairs of owner and contract whose shares following the contract are seen (semicolon-separated)", iser::CArchiveTag::TT_LEAF);
+	retVal = retVal && archive.BeginTag(defaultKeysTag);
+	QByteArray defaultDistributedShareKeys = m_defaultDistributedShareKeys.join(';');
+	retVal = retVal && archive.Process(defaultDistributedShareKeys);
+	if (!archive.IsStoring()){
+		m_defaultDistributedShareKeys = defaultDistributedShareKeys.split(';');
+		m_defaultDistributedShareKeys.removeAll(QByteArray());
+	}
+	retVal = retVal && archive.EndTag(defaultKeysTag);
+
 	iser::CArchiveTag sharesRevisionTag("SharesRevision", "Revision of the document shares", iser::CArchiveTag::TT_LEAF);
 	retVal = retVal && archive.BeginTag(sharesRevisionTag);
 	retVal = retVal && archive.Process(m_sharesRevision);
@@ -335,6 +361,7 @@ bool CTenantFilterParam::CopyFrom(const IChangeable& object, CompatibilityMode /
 		m_effectiveShareKeys = sourcePtr->GetEffectiveShareKeys();
 		m_isShareKeyRestrictionEnabled = sourcePtr->IsShareKeyRestrictionEnabled();
 		m_isShareDistributor = sourcePtr->IsShareDistributor();
+		m_defaultDistributedShareKeys = sourcePtr->GetDefaultDistributedShareKeys();
 		m_sharesRevision = sourcePtr->GetSharesRevision();
 
 		return true;
@@ -371,6 +398,7 @@ bool CTenantFilterParam::ResetData(CompatibilityMode /*mode*/)
 	m_effectiveShareKeys.clear();
 	m_isShareKeyRestrictionEnabled = false;
 	m_isShareDistributor = false;
+	m_defaultDistributedShareKeys.clear();
 	m_sharesRevision = 0;
 
 	return true;

@@ -1665,6 +1665,83 @@ void COrganizationLookupTest::testIsShareEffective_ForBothOrganizations()
 }
 
 
+void COrganizationLookupTest::testShareDocument_NewShareFollowsTheDecisionForTheContract()
+{
+	CShareFixture fixture;
+
+	const QByteArray tenantId = NewId();
+	const QByteArray partnerId = NewId();
+	fixture.Relationships().AddRelationship(tenantId, partnerId);
+	const QByteArray contractId = CTestRelationshipProviderComp::ContractOf(tenantId, partnerId);
+
+	QString errorMessage;
+	const QByteArray shareId = fixture.Manager().ShareDocument(ShareOf(NewId(), tenantId, partnerId, contractId), &errorMessage);
+	QVERIFY2(!shareId.isEmpty(), qPrintable(errorMessage));
+	QCOMPARE(fixture.Stored(shareId)->GetDistributionMode(), imtauth::IDocumentShareInfo::DDM_CONTRACT_DEFAULT);
+
+	// The target decides for the share itself, and goes back to the decision for the contract
+	QVERIFY(fixture.Manager().SetShareDistribution({shareId}, imtauth::IDocumentShareInfo::DDM_ALL_MEMBERS, {}));
+	QCOMPARE(fixture.Stored(shareId)->GetDistributionMode(), imtauth::IDocumentShareInfo::DDM_ALL_MEMBERS);
+	QVERIFY(fixture.Manager().SetShareDistribution({shareId}, imtauth::IDocumentShareInfo::DDM_CONTRACT_DEFAULT, {NewId()}));
+	QCOMPARE(fixture.Stored(shareId)->GetDistributionMode(), imtauth::IDocumentShareInfo::DDM_CONTRACT_DEFAULT);
+	QVERIFY(fixture.Stored(shareId)->GetTargetGroupIds().isEmpty());
+}
+
+
+void COrganizationLookupTest::testGetEffectiveAccessLevel_FollowsTheDecisionForTheContract()
+{
+	CShareFixture fixture;
+
+	const QByteArray tenantId = NewId();
+	const QByteArray partnerId = NewId();
+	const QByteArray groupId = NewId();
+	fixture.Relationships().AddRelationship(tenantId, partnerId);
+	const QByteArray contractId = CTestRelationshipProviderComp::ContractOf(tenantId, partnerId);
+	const QByteArray shareKey = imtauth::MakeShareKey(partnerId, contractId);
+
+	const QByteArray entityId = NewId();
+	const QByteArray shareId = fixture.Add(partnerId, tenantId, QDateTime(), entityId, contractId);
+	QVERIFY(fixture.Manager().SetShareDistribution({shareId}, imtauth::IDocumentShareInfo::DDM_CONTRACT_DEFAULT, {}));
+
+	imtauth::CTenantFilterParam memberFilter;
+	memberFilter.SetTenantId(tenantId);
+	memberFilter.SetUserGroupIds({groupId}, true);
+
+	imtauth::CTenantFilterParam otherMemberFilter;
+	otherMemberFilter.SetTenantId(tenantId);
+	otherMemberFilter.SetUserGroupIds({NewId()}, true);
+
+	// No decision for the contract: the product decides, here every member
+	QCOMPARE(fixture.Manager().GetEffectiveAccessLevel(entityId, otherMemberFilter), imtauth::IDocumentShareInfo::DAL_VIEW);
+	QCOMPARE(fixture.Manager().GetDefaultDistributedShareKeys(otherMemberFilter), QByteArrayList({shareKey}));
+
+	// The documents of the contract go to the group of the member; the change of the contracts is announced to the manager
+	fixture.Relationships().SetDistribution(tenantId, contractId, imtauth::IDocumentShareInfo::DDM_GROUPS, {groupId});
+	{
+		istd::CChangeNotifier notifier(&fixture.Manager());
+	}
+
+	QCOMPARE(fixture.Manager().GetEffectiveAccessLevel(entityId, memberFilter), imtauth::IDocumentShareInfo::DAL_VIEW);
+	QCOMPARE(fixture.Manager().GetEffectiveAccessLevel(entityId, otherMemberFilter), imtauth::IDocumentShareInfo::DAL_NONE);
+	QCOMPARE(fixture.Manager().GetDefaultDistributedShareKeys(memberFilter), QByteArrayList({shareKey}));
+	QVERIFY(fixture.Manager().GetDefaultDistributedShareKeys(otherMemberFilter).isEmpty());
+
+	// Not distributed: the distributors only
+	fixture.Relationships().SetDistribution(tenantId, contractId, imtauth::IDocumentShareInfo::DDM_UNDISTRIBUTED);
+	{
+		istd::CChangeNotifier notifier(&fixture.Manager());
+	}
+
+	QCOMPARE(fixture.Manager().GetEffectiveAccessLevel(entityId, memberFilter), imtauth::IDocumentShareInfo::DAL_NONE);
+	memberFilter.SetShareDistributor(true);
+	QCOMPARE(fixture.Manager().GetEffectiveAccessLevel(entityId, memberFilter), imtauth::IDocumentShareInfo::DAL_VIEW);
+
+	// A decision for the share itself wins over the one for the contract
+	QVERIFY(fixture.Manager().SetShareDistribution({shareId}, imtauth::IDocumentShareInfo::DDM_ALL_MEMBERS, {}));
+	QCOMPARE(fixture.Manager().GetEffectiveAccessLevel(entityId, otherMemberFilter), imtauth::IDocumentShareInfo::DAL_VIEW);
+}
+
+
 void COrganizationLookupTest::testGetEffectiveShareKeys_UnreadShareIsBoundLater()
 {
 	CShareFixture fixture;
@@ -1774,6 +1851,7 @@ void COrganizationLookupTest::testContracts_ForeignProductCommandsAreUnavailable
 		[&](const QByteArray& id, QString& e){ return fixture.manager->WithdrawAllocation(actor, id, "allocation", e); },
 		[&](const QByteArray& id, QString& e){ return fixture.manager->SetPrivateInfo(actor, id, {}, e); },
 		[&](const QByteArray& id, QString& e){ return fixture.manager->SetAllocationGroups(actor, id, "allocation", {}, e); },
+		[&](const QByteArray& id, QString& e){ return fixture.manager->SetDocumentDistribution(actor, id, imtauth::IDocumentShareInfo::DDM_ALL_MEMBERS, {}, e); },
 		[&](const QByteArray& id, QString& e){ return fixture.manager->AddAttachment(actor, id, attachment, true, e); },
 		[&](const QByteArray& id, QString& e){ return fixture.manager->AddAttachment(actor, id, attachment, false, e); }
 	};
@@ -1827,6 +1905,33 @@ void COrganizationLookupTest::testContracts_ProductIsFixedByActor()
 	draft.SetName(QStringLiteral("Updated"));
 	QVERIFY2(fixture.manager->UpdateContract(actor, draft, 1, error), qPrintable(error));
 	QCOMPARE(fixture.manager->GetContract(id)->GetProductId(), QByteArray("ProLife"));
+}
+
+void COrganizationLookupTest::testContracts_DocumentDistributionOfAParty()
+{
+	CContractFixture fixture;
+	const QByteArray id = fixture.Add("ProLife");
+	const QByteArray tenantId = "11111111-1111-4111-8111-111111111111";
+	const imtauth::ContractActor actor = {tenantId, "user", QStringLiteral("User"), "ProLife"};
+
+	QString error;
+	QVERIFY2(fixture.manager->SetDocumentDistribution(actor, id, imtauth::IDocumentShareInfo::DDM_ALL_MEMBERS, {}, error), qPrintable(error));
+	QCOMPARE(fixture.manager->GetPrivateInfo(id, tenantId)->GetDocumentDistributionMode(), int(imtauth::IDocumentShareInfo::DDM_ALL_MEMBERS));
+	QCOMPARE(fixture.events->GetElementIds().size(), 1);
+
+	// Giving the documents to no group is giving them to the distributors only; the same decision again changes nothing
+	QVERIFY2(fixture.manager->SetDocumentDistribution(actor, id, imtauth::IDocumentShareInfo::DDM_GROUPS, {}, error), qPrintable(error));
+	QCOMPARE(fixture.manager->GetPrivateInfo(id, tenantId)->GetDocumentDistributionMode(), int(imtauth::IDocumentShareInfo::DDM_UNDISTRIBUTED));
+	QVERIFY2(fixture.manager->SetDocumentDistribution(actor, id, imtauth::IDocumentShareInfo::DDM_UNDISTRIBUTED, {}, error), qPrintable(error));
+	QCOMPARE(fixture.events->GetElementIds().size(), 2);
+
+	// Taken back, the product decides; the decision for the contract cannot follow itself
+	QVERIFY2(fixture.manager->SetDocumentDistribution(actor, id, -1, {}, error), qPrintable(error));
+	QCOMPARE(fixture.manager->GetPrivateInfo(id, tenantId)->GetDocumentDistributionMode(), -1);
+	QVERIFY(!fixture.manager->SetDocumentDistribution(actor, id, imtauth::IDocumentShareInfo::DDM_CONTRACT_DEFAULT, {}, error));
+
+	// An organization that is not a party decides nothing
+	QVERIFY(!fixture.manager->SetDocumentDistribution({"stranger", "user", {}, "ProLife"}, id, imtauth::IDocumentShareInfo::DDM_ALL_MEMBERS, {}, error));
 }
 
 void COrganizationLookupTest::testContracts_PermissionsMustBelongToProduct()

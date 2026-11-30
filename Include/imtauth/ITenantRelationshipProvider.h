@@ -16,6 +16,18 @@ namespace imtauth
 
 
 /**
+	Who of the asking organization sees the documents shared with it under a contract, as it decided for the contract.
+*/
+struct ContractShareDistribution
+{
+	QByteArray contractId;
+	/// A value of IDocumentShareInfo::DistributionMode except DDM_CONTRACT_DEFAULT
+	int distributionMode = 1;
+	QByteArrayList groupIds;
+};
+
+
+/**
 	An organization linked to another one by a concluded contract.
 */
 struct RelatedTenantInfo
@@ -29,6 +41,8 @@ struct RelatedTenantInfo
 	// The contracts whose link of the two is in force and allows to share documents, followed by the contracts they replaced:
 	// the documents shared under a replaced contract stay shared under the new one
 	QByteArrayList sharingContractIds;
+	// The decisions of the asking organization for the sharing contracts it decided for; a replaced contract follows its successor
+	QList<ContractShareDistribution> sharingDistributions;
 	// Start of the uninterrupted period of links of the two; invalid when unknown
 	QDateTime relatedSince;
 };

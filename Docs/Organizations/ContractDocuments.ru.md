@@ -249,7 +249,9 @@ AND s."OwnerTenantId" || '/' || s."ContractId" IN ('A/K', 'A/K2', ...)
 
 Этап 3a (API выдач на стороне продукта): `ShareDocuments` принимает `contractId`; в `DocumentShare` — `contractId`, `isEffective` и `distributionMode` (раздача видна только получателю); `UpdateDocumentShares` — владелец меняет уровень, срок и сообщение; `SetDocumentShareDistribution` — получатель задаёт раздачу; `GetOrganizationDocumentShares` фильтрует по `contractId`. Новые команды — под правом `/OrganizationManagement/Shares/Edit`, как соседние команды выдач.
 
-Пока временно: запрос без контракта (нынешний `ShareDocuments`) выдаёт по первому контракту пары; раздача по умолчанию — атрибут `DefaultDistributionMode` менеджера (по умолчанию «все участники»), умолчание на контракт — этап 3; подписчик `OnContractsChanged` для менеджера в композициях продуктов ещё не подключён; для SQLite миграции нет: выдачи используются только в ProLife на PostgreSQL.
+Этап 3b (раздача по умолчанию для контракта): сторона задаёт её командой `SetContractDocumentDistribution` (Puma, право `Contracts/Distribute`), решение хранится во внутренних данных стороны (`IContractPartyPrivateInfo::GetDocumentDistributionMode`, без миграции: старые записи читаются без этих полей). Новая выдача создаётся в режиме `DDM_CONTRACT_DEFAULT` («как решено для контракта»): смена решения сразу действует на все такие выдачи, своя раздача выдачи его перекрывает. Решения приходят к продукту вместе со связанными организациями (`RelatedTenantInfo::sharingDistributions`), фильтр получает пары, которые решение открывает пользователю (`SetDefaultDistributedShareKeys`). Контракт без решения следует атрибуту `DefaultDistributionMode` менеджера.
+
+Пока временно: запрос без контракта (нынешний `ShareDocuments`) выдаёт по первому контракту пары; подписчик `OnContractsChanged` для менеджера в композициях продуктов ещё не подключён; для SQLite миграции нет: выдачи используются только в ProLife на PostgreSQL.
 
 ## 18. Тесты
 

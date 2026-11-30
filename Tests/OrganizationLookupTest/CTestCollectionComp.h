@@ -158,6 +158,10 @@ public:
 				bool isEffective = true,
 				const QByteArray& contractId = QByteArray());
 	static QByteArray ContractOf(const QByteArray& tenantId, const QByteArray& otherTenantId);
+	/**
+		The decision of the tenant about the documents shared with it under the contract; a mode below 0 takes it back.
+	*/
+	void SetDistribution(const QByteArray& tenantId, const QByteArray& contractId, int distributionMode, const QByteArrayList& groupIds = QByteArrayList());
 	void SetReadable(bool isReadable);
 	/// The relationships are answered, but the read is reported incomplete, e.g. part of their history is missing.
 	void SetPartialRead(bool isPartial);
@@ -177,6 +181,7 @@ private:
 	};
 
 	QList<Relationship> m_relationships;
+	QHash<QByteArray, imtauth::ContractShareDistribution> m_distributions;
 	bool m_isReadable = true;
 	bool m_isPartialRead = false;
 	mutable int m_readCount = 0;

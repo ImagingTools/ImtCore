@@ -27,6 +27,25 @@ void AssignValue(istd::IChangeable& object, Value& member, const Value& value)
 }
 
 
+/**
+	A value added after records were stored: a record without it keeps the given default.
+*/
+template <typename Value>
+bool SerializeLaterLeaf(iser::IArchive& archive, const QByteArray& id, Value& value)
+{
+	iser::CArchiveTag tag(id, id, iser::CArchiveTag::TT_LEAF);
+	if (!archive.IsStoring() && !archive.BeginTag(tag)){
+		return true;
+	}
+
+	if (archive.IsStoring() && !archive.BeginTag(tag)){
+		return false;
+	}
+
+	return archive.Process(value) && archive.EndTag(tag);
+}
+
+
 bool SerializeAttachment(iser::IArchive& archive, IContractInfo::Attachment& item)
 {
 	bool retVal = true;
@@ -121,7 +140,8 @@ bool IContractPartyPrivateInfo::AllocationGroups::operator!=(const AllocationGro
 // public methods
 
 CContractPartyPrivateInfo::CContractPartyPrivateInfo():
-	m_reminderDays(0)
+	m_reminderDays(0),
+	m_documentDistributionMode(-1)
 {
 }
 
@@ -224,6 +244,30 @@ void CContractPartyPrivateInfo::SetReminderDays(int value)
 }
 
 
+int CContractPartyPrivateInfo::GetDocumentDistributionMode() const
+{
+	return m_documentDistributionMode;
+}
+
+
+void CContractPartyPrivateInfo::SetDocumentDistributionMode(int value)
+{
+	AssignValue(*this, m_documentDistributionMode, value);
+}
+
+
+QByteArrayList CContractPartyPrivateInfo::GetDocumentGroupIds() const
+{
+	return m_documentGroupIds;
+}
+
+
+void CContractPartyPrivateInfo::SetDocumentGroupIds(const QByteArrayList& value)
+{
+	AssignValue(*this, m_documentGroupIds, value);
+}
+
+
 QDateTime CContractPartyPrivateInfo::GetUpdatedAt() const
 {
 	return m_updatedAt;
@@ -309,6 +353,14 @@ bool CContractPartyPrivateInfo::Serialize(iser::IArchive& archive)
 	retVal = retVal && iser::CPrimitiveTypesSerializer::SerializeDateTime(archive, m_updatedAt);
 	retVal = retVal && archive.EndTag(updatedAtTag);
 
+	QByteArray documentGroupIds = m_documentGroupIds.join(';');
+	retVal = retVal && SerializeLaterLeaf(archive, "DocumentDistributionMode", m_documentDistributionMode);
+	retVal = retVal && SerializeLaterLeaf(archive, "DocumentGroupIds", documentGroupIds);
+	if (!archive.IsStoring()){
+		m_documentGroupIds = documentGroupIds.split(';');
+		m_documentGroupIds.removeAll(QByteArray());
+	}
+
 	return retVal;
 }
 
@@ -332,6 +384,8 @@ bool CContractPartyPrivateInfo::CopyFrom(const IChangeable& object, Compatibilit
 	m_attachments = sourcePtr->GetAttachments();
 	m_allocationGroups = sourcePtr->GetAllocationGroups();
 	m_reminderDays = sourcePtr->GetReminderDays();
+	m_documentDistributionMode = sourcePtr->GetDocumentDistributionMode();
+	m_documentGroupIds = sourcePtr->GetDocumentGroupIds();
 	m_updatedAt = sourcePtr->GetUpdatedAt();
 
 	return true;
@@ -353,6 +407,8 @@ bool CContractPartyPrivateInfo::IsEqual(const IChangeable& object) const
 				&& m_attachments == otherPtr->GetAttachments()
 				&& m_allocationGroups == otherPtr->GetAllocationGroups()
 				&& m_reminderDays == otherPtr->GetReminderDays()
+				&& m_documentDistributionMode == otherPtr->GetDocumentDistributionMode()
+				&& m_documentGroupIds == otherPtr->GetDocumentGroupIds()
 				&& m_updatedAt == otherPtr->GetUpdatedAt();
 }
 
@@ -380,6 +436,8 @@ bool CContractPartyPrivateInfo::ResetData(CompatibilityMode /*mode*/)
 	m_attachments = IContractInfo::Attachments();
 	m_allocationGroups = IContractPartyPrivateInfo::AllocationGroupsList();
 	m_reminderDays = 0;
+	m_documentDistributionMode = -1;
+	m_documentGroupIds.clear();
 	m_updatedAt = QDateTime();
 
 	return true;

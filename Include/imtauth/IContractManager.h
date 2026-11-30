@@ -126,6 +126,17 @@ public:
 	virtual bool SetPrivateInfo(const ContractActor& actor, const QByteArray& contractId, const ContractPrivateInfoUpdate& update, QString& errorMessage) = 0;
 
 	/**
+		Decide who of the party of the actor sees the documents shared with it under the contract,
+		unless it decided it for a share itself: a value of IDocumentShareInfo::DistributionMode except DDM_CONTRACT_DEFAULT,
+		or -1 to leave it to the product. Giving them to no group is giving them to the distributors only.
+	*/
+	virtual bool SetDocumentDistribution(
+				const ContractActor& actor,
+				const QByteArray& contractId,
+				int distributionMode,
+				const QByteArrayList& groupIds,
+				QString& errorMessage) = 0;
+	/**
 		Give the permissions an allocation gives the party of the actor to its groups; no group is nobody.
 	*/
 	virtual bool SetAllocationGroups(

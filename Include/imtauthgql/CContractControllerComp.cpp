@@ -7,6 +7,7 @@
 
 // ImtCore includes
 #include <imtauth/ContractState.h>
+#include <imtauth/IDocumentShareInfo.h>
 #include <imtauth/IUserInfo.h>
 #include <imtbase/imtbase.h>
 #include <imtsdl/imtsdl.h>
@@ -120,6 +121,10 @@ sdlauth::CGetContractPayload CContractControllerComp::OnGetContract(
 	privateData.responsibleUserId = privateInfoPtr->GetResponsibleUserId();
 	privateData.notes = privateInfoPtr->GetNotes();
 	privateData.reminderDays = privateInfoPtr->GetReminderDays();
+	if (privateInfoPtr->GetDocumentDistributionMode() >= 0){
+		privateData.documentDistributionMode = imtauth::DistributionModeToString(privateInfoPtr->GetDocumentDistributionMode());
+	}
+	privateData.documentGroupIds = imtsdl::ToElementList(privateInfoPtr->GetDocumentGroupIds());
 	privateData.updatedAt = imtsdl::ToSdlTime(privateInfoPtr->GetUpdatedAt());
 	privateData.attachments.Emplace();
 	for (const imtauth::IContractInfo::Attachment& attachment : privateInfoPtr->GetAttachments()){
@@ -294,6 +299,14 @@ sdlauth::CGetRelatedTenantsPayload CContractControllerComp::OnGetRelatedTenants(
 		relatedData.isEffective = relatedTenant.isEffective;
 		relatedData.relatedContractIds = imtsdl::ToElementList(relatedTenant.relatedContractIds);
 		relatedData.sharingContractIds = imtsdl::ToElementList(relatedTenant.sharingContractIds);
+		relatedData.sharingDistributions.Emplace();
+		for (const imtauth::ContractShareDistribution& distribution : relatedTenant.sharingDistributions){
+			sdlauth::CContractShareDistribution distributionData;
+			distributionData.contractId = distribution.contractId;
+			distributionData.distributionMode = imtauth::DistributionModeToString(distribution.distributionMode);
+			distributionData.groupIds = imtsdl::ToElementList(distribution.groupIds);
+			relatedData.sharingDistributions->push_back(distributionData);
+		}
 		relatedData.relatedSince = imtsdl::ToSdlTime(relatedTenant.relatedSince);
 		response.relatedTenants->push_back(relatedData);
 	}
@@ -724,6 +737,32 @@ sdlauth::CContractCommandPayload CContractControllerComp::OnSetContractAllocatio
 
 	return RunCommand(gqlRequest, input.tenantId.value_or(QByteArray()), contractId, s_distributeContractPermissionsPermission, [&](const imtauth::ContractActor& actor, QString& error){
 		return m_contractManagerCompPtr->SetAllocationGroups(actor, contractId, input.allocationId.value_or(QByteArray()), imtsdl::FromElementList(input.groupIds), error);
+	});
+}
+
+
+sdlauth::CContractCommandPayload CContractControllerComp::OnSetContractDocumentDistribution(
+			const sdlauth::CSetContractDocumentDistributionGqlRequest& setContractDocumentDistributionRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	const sdlauth::SetContractDocumentDistributionRequestArguments arguments = setContractDocumentDistributionRequest.GetRequestedArguments();
+	const sdlauth::CSetContractDocumentDistributionInput input = arguments.input ? *arguments.input : sdlauth::CSetContractDocumentDistributionInput();
+	const QByteArray contractId = input.contractId.value_or(QByteArray());
+
+	// No mode leaves the decision to the product; the contract default is no decision for a contract
+	const QString modeName = input.distributionMode.value_or(QString());
+	const int distributionMode = modeName.isEmpty() ? -1 : imtauth::DistributionModeFromString(modeName);
+	if ((!modeName.isEmpty() && distributionMode < 0) || distributionMode == imtauth::IDocumentShareInfo::DDM_CONTRACT_DEFAULT){
+		sdlauth::CContractCommandPayload response;
+		response.success = false;
+		response.errorMessage = QStringLiteral("Invalid distribution '%1'").arg(modeName);
+
+		return response;
+	}
+
+	return RunCommand(gqlRequest, input.tenantId.value_or(QByteArray()), contractId, s_distributeContractPermissionsPermission, [&](const imtauth::ContractActor& actor, QString& error){
+		return m_contractManagerCompPtr->SetDocumentDistribution(actor, contractId, distributionMode, imtsdl::FromElementList(input.groupIds), error);
 	});
 }
 

@@ -21,8 +21,9 @@ namespace
 /**
 	Add the contract and the ones it replaced: the documents shared under a replaced contract stay shared under the new one.
 */
-void AppendSharingContract(QByteArrayList& contractIds, const QByteArray& contractId, const QHash<QByteArray, IContractInfoSharedPtr>& contractsById)
+QByteArrayList AppendSharingContract(QByteArrayList& contractIds, const QByteArray& contractId, const QHash<QByteArray, IContractInfoSharedPtr>& contractsById)
 {
+	QByteArrayList appendedIds;
 	QByteArrayList pendingIds = {contractId};
 	while (!pendingIds.isEmpty()){
 		const QByteArray currentId = pendingIds.takeFirst();
@@ -31,6 +32,7 @@ void AppendSharingContract(QByteArrayList& contractIds, const QByteArray& contra
 		}
 
 		contractIds.append(currentId);
+		appendedIds.append(currentId);
 
 		const IContractInfoSharedPtr contractPtr = contractsById.value(currentId);
 		if (!contractPtr.IsValid()){
@@ -43,10 +45,40 @@ void AppendSharingContract(QByteArrayList& contractIds, const QByteArray& contra
 			}
 		}
 	}
+
+	return appendedIds;
 }
 
 
 } // anonymous namespace
+
+
+// private methods
+
+void CContractRelationshipProviderComp::AppendSharingDistributions(
+			QList<ContractShareDistribution>& distributions,
+			const IContractInfo& contract,
+			const QByteArray& tenantId,
+			const QByteArrayList& contractIds) const
+{
+	if (contractIds.isEmpty()){
+		return;
+	}
+
+	// Only the decision of the asking organization: its private records of the contract in force
+	const IContractPartyPrivateInfoUniquePtr privateInfoPtr = m_contractProviderCompPtr->GetPrivateInfo(contract.GetContractId(), tenantId);
+	if (!privateInfoPtr.IsValid() || privateInfoPtr->GetDocumentDistributionMode() < 0){
+		return;
+	}
+
+	for (const QByteArray& contractId : contractIds){
+		ContractShareDistribution distribution;
+		distribution.contractId = contractId;
+		distribution.distributionMode = privateInfoPtr->GetDocumentDistributionMode();
+		distribution.groupIds = privateInfoPtr->GetDocumentGroupIds();
+		distributions.append(distribution);
+	}
+}
 
 
 // reimplemented (imtauth::ITenantRelationshipProvider)
@@ -116,7 +148,8 @@ RelatedTenantInfos CContractRelationshipProviderComp::GetRelatedTenants(const QB
 			if (IsLinkInForce(*contractPtr, link, now)){
 				partner.info.isEffective = true;
 				if (link.isSharingAllowed){
-					AppendSharingContract(partner.info.sharingContractIds, contractPtr->GetContractId(), contractsById);
+					const QByteArrayList appendedIds = AppendSharingContract(partner.info.sharingContractIds, contractPtr->GetContractId(), contractsById);
+					AppendSharingDistributions(partner.info.sharingDistributions, *contractPtr, tenantId, appendedIds);
 				}
 			}
 		}

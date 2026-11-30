@@ -114,6 +114,13 @@ public:
 	virtual void SetShareDistributor(bool isDistributor) = 0;
 
 	/**
+		The pairs of an owner organization and a contract (\see MakeShareKey) whose shares following the decision of the tenant
+		for the contract (IDocumentShareInfo::DDM_CONTRACT_DEFAULT) the user sees.
+	*/
+	virtual QByteArrayList GetDefaultDistributedShareKeys() const = 0;
+	virtual void SetDefaultDistributedShareKeys(const QByteArrayList& shareKeys) = 0;
+
+	/**
 		Revision of the document shares (IDocumentShareManager::GetSharesRevision) the filter was made for.
 		It is part of the filter, so a result cached for older shares is not reused.
 	*/

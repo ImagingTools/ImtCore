@@ -69,6 +69,7 @@ enum ContractEventType {
 	PrivateInfoChanged
 	AllocationGroupsChanged
 	ReminderSent
+	DocumentDistributionChanged
 }
 
 type ContractSignature {
@@ -272,6 +273,9 @@ type ContractPrivateInfo {
 	attachments: [ContractAttachment]
 	allocationGroups: [ContractAllocationGroups]
 	reminderDays: Int
+	# Who of the organization sees the documents shared with it under the contract: Undistributed, AllMembers or Groups; empty when not decided
+	documentDistributionMode: String
+	documentGroupIds: [ID]
 	updatedAt: String
 }
 
@@ -289,12 +293,21 @@ type ContractEvent {
 	isPrivate: Boolean
 }
 
+# Who of the asking organization sees the documents shared with it under a contract
+type ContractShareDistribution {
+	contractId: ID!
+	distributionMode: String
+	groupIds: [ID]
+}
+
 type RelatedTenant {
 	tenantId: ID!
 	tenantName: String
 	isEffective: Boolean
 	relatedContractIds: [ID]
 	sharingContractIds: [ID]
+	# The decisions of the asking organization for its sharing contracts that have one
+	sharingDistributions: [ContractShareDistribution]
 	relatedSince: String
 }
 
@@ -413,6 +426,14 @@ input SetContractPrivateInfoInput {
 	reminderDays: Int
 }
 
+# The organization decides who of it sees the documents shared with it under the contract; an empty mode leaves it to the product
+input SetContractDocumentDistributionInput {
+	tenantId: ID!
+	contractId: ID!
+	distributionMode: String
+	groupIds: [ID]
+}
+
 input SetContractAllocationGroupsInput {
 	tenantId: ID!
 	contractId: ID!
@@ -500,6 +521,7 @@ type Mutation {
 	AddContractAttachment (input: AddContractAttachmentInput): ContractCommandPayload!
 	SetContractPrivateInfo (input: SetContractPrivateInfoInput): ContractCommandPayload!
 	SetContractAllocationGroups (input: SetContractAllocationGroupsInput): ContractCommandPayload!
+	SetContractDocumentDistribution (input: SetContractDocumentDistributionInput): ContractCommandPayload!
 }
 
 type Subscription {

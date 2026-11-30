@@ -76,6 +76,7 @@
         <Element ComponentName="AddContractAttachment" X="750" Y="2400" Note=""/>
         <Element ComponentName="SetContractPrivateInfo" X="1050" Y="2400" Note=""/>
         <Element ComponentName="SetContractAllocationGroups" X="1350" Y="2400" Note=""/>
+        <Element ComponentName="SetContractDocumentDistribution" X="1700" Y="2400" Note=""/>
         <Element ComponentName="GetPartyRoles" X="150" Y="2550" Note=""/>
         <Element ComponentName="GetContractTypes" X="450" Y="2550" Note=""/>
         <Element ComponentName="SavePartyRole" X="750" Y="2550" Note=""/>

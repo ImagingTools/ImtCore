@@ -127,6 +127,10 @@ protected:
 				const sdl::V1_0::imtauth::CSetContractAllocationGroupsGqlRequest& setContractAllocationGroupsRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CContractCommandPayload OnSetContractDocumentDistribution(
+				const sdl::V1_0::imtauth::CSetContractDocumentDistributionGqlRequest& setContractDocumentDistributionRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 };
 
 

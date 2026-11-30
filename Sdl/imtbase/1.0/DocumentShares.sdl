@@ -57,7 +57,7 @@ type UpdateDocumentSharesPayload {
 # The target organization decides who of it sees the received documents
 input SetDocumentShareDistributionInput {
 	shareIds: [ID]!
-	distributionMode: String! # Undistributed, AllMembers or Groups
+	distributionMode: String! # Undistributed, AllMembers, Groups or ContractDefault
 	groupIds: [ID]
 }
 

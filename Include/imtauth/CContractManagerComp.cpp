@@ -21,6 +21,7 @@
 
 // ImtCore includes
 #include <imtauth/CollectionSelection.h>
+#include <imtauth/IDocumentShareInfo.h>
 #include <imtauth/CProductPermissionSnapshot.h>
 #include <imtauth/ContractState.h>
 #include <imtauth/TenantEvents.h>
@@ -1122,6 +1123,84 @@ bool CContractManagerComp::IsTenantUser(const QByteArray& tenantId, const QByteA
 	ITenantMembershipUniquePtr membershipPtr = m_membershipManagerCompPtr->FindMembership(userId, tenantId);
 
 	return membershipPtr.IsValid() && membershipPtr->IsActive();
+}
+
+
+bool CContractManagerComp::SetDocumentDistribution(
+			const ContractActor& actor,
+			const QByteArray& contractId,
+			int distributionMode,
+			const QByteArrayList& groupIds,
+			QString& errorMessage)
+{
+	if (distributionMode < -1 || distributionMode >= IDocumentShareInfo::DDM_CONTRACT_DEFAULT){
+		errorMessage = QStringLiteral("Invalid distribution of the documents");
+
+		return false;
+	}
+
+	QMutexLocker locker(&m_changeMutex);
+
+	IContractInfoUniquePtr contractPtr = ReadContract(contractId);
+	if (!contractPtr.IsValid() || actor.productId.isEmpty() || contractPtr->GetProductId() != actor.productId
+				|| FindContractParty(contractPtr->GetParties(), actor.tenantId) < 0
+				|| (!contractPtr->GetSubmittedAt().isValid() && contractPtr->GetInitiatorTenantId() != actor.tenantId)){
+		errorMessage = QStringLiteral("The organization is not a party of the contract");
+
+		return false;
+	}
+
+	QByteArrayList checkedGroupIds;
+	if (distributionMode == IDocumentShareInfo::DDM_GROUPS){
+		for (const QByteArray& groupId : groupIds){
+			bool isRead = false;
+			if (!m_bindingManagerCompPtr->HasBinding(actor.tenantId, s_groupEntityType, groupId, &isRead)){
+				errorMessage = isRead
+							? QStringLiteral("The group '%1' is not a group of the organization").arg(QString::fromUtf8(groupId))
+							: QStringLiteral("The groups of the organization could not be read");
+
+				return false;
+			}
+
+			if (!checkedGroupIds.contains(groupId)){
+				checkedGroupIds.append(groupId);
+			}
+		}
+
+		// Giving the documents to no group is giving them to the distributors only
+		if (checkedGroupIds.isEmpty()){
+			distributionMode = IDocumentShareInfo::DDM_UNDISTRIBUTED;
+		}
+	}
+
+	IContractPartyPrivateInfoUniquePtr privateInfoPtr = ReadPrivateInfo(contractId, actor.tenantId);
+	if (!privateInfoPtr.IsValid()){
+		errorMessage = QStringLiteral("The records of the party could not be read");
+
+		return false;
+	}
+
+	if (privateInfoPtr->GetDocumentDistributionMode() == distributionMode && privateInfoPtr->GetDocumentGroupIds() == checkedGroupIds){
+		return true;
+	}
+
+	privateInfoPtr->SetDocumentDistributionMode(distributionMode);
+	privateInfoPtr->SetDocumentGroupIds(checkedGroupIds);
+	privateInfoPtr->SetUpdatedAt(QDateTime::currentDateTimeUtc());
+	if (!StorePrivateInfo(*privateInfoPtr)){
+		errorMessage = QStringLiteral("The records of the party could not be stored");
+
+		return false;
+	}
+
+	// The servers of the product read the decision with the related organizations of the party
+	ChangeRecord record;
+	JournalEntry entry = CreateEntry(actor, IContractEventInfo::ET_DOCUMENT_DISTRIBUTION_CHANGED);
+	entry.isPrivate = true;
+	record.journal.append(entry);
+	Announce(*contractPtr, record);
+
+	return true;
 }
 
 

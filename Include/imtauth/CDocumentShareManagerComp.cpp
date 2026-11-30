@@ -131,11 +131,10 @@ QByteArray CDocumentShareManagerComp::ShareDocument(const IDocumentShareInfo& sh
 			return QByteArray();
 		}
 
-		const int defaultMode = *m_defaultDistributionModeAttrPtr;
 		newSharePtr->SetShareId(QUuid::createUuid().toByteArray(QUuid::WithoutBraces));
 		newSharePtr->SetContractId(contractId);
 		newSharePtr->SetTargetGroupIds(QByteArrayList());
-		newSharePtr->SetDistributionMode(defaultMode == IDocumentShareInfo::DDM_UNDISTRIBUTED ? IDocumentShareInfo::DDM_UNDISTRIBUTED : IDocumentShareInfo::DDM_ALL_MEMBERS);
+		newSharePtr->SetDistributionMode(IDocumentShareInfo::DDM_CONTRACT_DEFAULT);
 		newSharePtr->SetStatus(*m_autoAcceptAttrPtr ? IDocumentShareInfo::DSS_ACTIVE : IDocumentShareInfo::DSS_PENDING);
 		newSharePtr->SetCreatedAt(now);
 
@@ -220,7 +219,10 @@ bool CDocumentShareManagerComp::SetShareTargetGroups(const QByteArray& shareId, 
 
 bool CDocumentShareManagerComp::SetShareDistribution(const QByteArrayList& shareIds, IDocumentShareInfo::DistributionMode mode, const QByteArrayList& groupIds)
 {
-	if (mode != IDocumentShareInfo::DDM_UNDISTRIBUTED && mode != IDocumentShareInfo::DDM_ALL_MEMBERS && mode != IDocumentShareInfo::DDM_GROUPS){
+	if (		mode != IDocumentShareInfo::DDM_UNDISTRIBUTED &&
+				mode != IDocumentShareInfo::DDM_ALL_MEMBERS &&
+				mode != IDocumentShareInfo::DDM_GROUPS &&
+				mode != IDocumentShareInfo::DDM_CONTRACT_DEFAULT){
 		return false;
 	}
 
@@ -352,6 +354,23 @@ QByteArrayList CDocumentShareManagerComp::GetEffectiveShareKeys(const QByteArray
 }
 
 
+QByteArrayList CDocumentShareManagerComp::GetDefaultDistributedShareKeys(const ITenantFilterParam& tenantFilter) const
+{
+	RelatedTenantsCacheItem effective;
+	ReadRelatedTenants(tenantFilter.GetTenantId(), effective);
+
+	QByteArrayList retVal;
+	for (const QByteArray& shareKey : effective.shareKeys){
+		const ContractShareDistribution distribution = GetKeyDistribution(effective, shareKey);
+		if (IsDistributedTo(distribution.distributionMode, distribution.groupIds, tenantFilter)){
+			retVal.append(shareKey);
+		}
+	}
+
+	return retVal;
+}
+
+
 IDocumentShareInfo::AccessLevel CDocumentShareManagerComp::GetEffectiveAccessLevel(const QByteArray& entityId, const ITenantFilterParam& tenantFilter) const
 {
 	const QByteArray tenantId = tenantFilter.GetTenantId();
@@ -359,8 +378,9 @@ IDocumentShareInfo::AccessLevel CDocumentShareManagerComp::GetEffectiveAccessLev
 		return IDocumentShareInfo::DAL_NONE;
 	}
 
-	const QByteArrayList shareKeys = GetEffectiveShareKeys(tenantId);
-	const QByteArrayList userGroupIds = tenantFilter.GetUserGroupIds();
+	RelatedTenantsCacheItem effective;
+	ReadRelatedTenants(tenantId, effective);
+	const QByteArrayList& shareKeys = effective.shareKeys;
 	const QDateTime now = QDateTime::currentDateTimeUtc();
 
 	IDocumentShareInfo::AccessLevel retVal = IDocumentShareInfo::DAL_NONE;
@@ -373,24 +393,13 @@ IDocumentShareInfo::AccessLevel CDocumentShareManagerComp::GetEffectiveAccessLev
 			continue;
 		}
 
-		bool isDistributed = !tenantFilter.IsGroupRestrictionEnabled();
-		if (!isDistributed){
-			switch (sharePtr->GetDistributionMode()){
-			case IDocumentShareInfo::DDM_ALL_MEMBERS:
-				isDistributed = true;
-				break;
-			case IDocumentShareInfo::DDM_GROUPS:
-				for (const QByteArray& groupId : sharePtr->GetTargetGroupIds()){
-					if (userGroupIds.contains(groupId)){
-						isDistributed = true;
-						break;
-					}
-				}
-				break;
-			case IDocumentShareInfo::DDM_UNDISTRIBUTED:
-				isDistributed = tenantFilter.IsShareDistributor();
-				break;
-			}
+		bool isDistributed = false;
+		if (sharePtr->GetDistributionMode() == IDocumentShareInfo::DDM_CONTRACT_DEFAULT){
+			const ContractShareDistribution distribution = GetKeyDistribution(effective, MakeShareKey(sharePtr->GetOwnerTenantId(), sharePtr->GetContractId()));
+			isDistributed = IsDistributedTo(distribution.distributionMode, distribution.groupIds, tenantFilter);
+		}
+		else{
+			isDistributed = IsDistributedTo(sharePtr->GetDistributionMode(), sharePtr->GetTargetGroupIds(), tenantFilter);
 		}
 
 		if (isDistributed && sharePtr->GetAccessLevel() > retVal){
@@ -454,6 +463,47 @@ void CDocumentShareManagerComp::OnEndChanges(const ChangeSet& changeSet)
 
 // private methods
 
+bool CDocumentShareManagerComp::IsDistributedTo(int distributionMode, const QByteArrayList& groupIds, const ITenantFilterParam& tenantFilter)
+{
+	// The owner of the organization and the superuser see every received document
+	if (!tenantFilter.IsGroupRestrictionEnabled()){
+		return true;
+	}
+
+	switch (distributionMode){
+	case IDocumentShareInfo::DDM_ALL_MEMBERS:
+		return true;
+	case IDocumentShareInfo::DDM_GROUPS:
+		for (const QByteArray& groupId : groupIds){
+			if (tenantFilter.GetUserGroupIds().contains(groupId)){
+				return true;
+			}
+		}
+		return false;
+	case IDocumentShareInfo::DDM_UNDISTRIBUTED:
+		return tenantFilter.IsShareDistributor();
+	}
+
+	return false;
+}
+
+
+ContractShareDistribution CDocumentShareManagerComp::GetKeyDistribution(const RelatedTenantsCacheItem& effective, const QByteArray& shareKey) const
+{
+	const auto iter = effective.distributions.constFind(shareKey);
+	if (iter != effective.distributions.constEnd()){
+		return *iter;
+	}
+
+	ContractShareDistribution retVal;
+	retVal.distributionMode = *m_defaultDistributionModeAttrPtr == IDocumentShareInfo::DDM_UNDISTRIBUTED
+				? IDocumentShareInfo::DDM_UNDISTRIBUTED
+				: IDocumentShareInfo::DDM_ALL_MEMBERS;
+
+	return retVal;
+}
+
+
 int CDocumentShareManagerComp::ReadRelatedTenants(const QByteArray& tenantId, RelatedTenantsCacheItem& effective) const
 {
 	effective = RelatedTenantsCacheItem();
@@ -495,6 +545,10 @@ int CDocumentShareManagerComp::ReadRelatedTenants(const QByteArray& tenantId, Re
 		cacheItem.ownerTenantIds << relatedTenant.tenantId;
 		for (const QByteArray& contractId : relatedTenant.sharingContractIds){
 			cacheItem.shareKeys << MakeShareKey(relatedTenant.tenantId, contractId);
+		}
+
+		for (const ContractShareDistribution& distribution : relatedTenant.sharingDistributions){
+			cacheItem.distributions.insert(MakeShareKey(relatedTenant.tenantId, distribution.contractId), distribution);
 		}
 	}
 

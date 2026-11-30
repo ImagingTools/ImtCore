@@ -25,5 +25,6 @@ private slots:
 	void testTable_OneShareUnderEachContract();
 	void testIncomingFilter_SelectsTheSharesOfTheContractsInForce();
 	void testIncomingFilter_FollowsTheDistribution();
+	void testIncomingFilter_FollowsTheDecisionForTheContract();
 	void testIncomingFilter_SkipsDeclinedExpiredAndLowLevels();
 };

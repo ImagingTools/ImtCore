@@ -63,33 +63,18 @@ QString DocumentShareStatusToString(imtauth::IDocumentShareInfo::ShareStatus sta
 
 QString DocumentDistributionModeToString(imtauth::IDocumentShareInfo::DistributionMode mode)
 {
-	switch (mode){
-	case imtauth::IDocumentShareInfo::DDM_ALL_MEMBERS:
-		return QStringLiteral("AllMembers");
-	case imtauth::IDocumentShareInfo::DDM_GROUPS:
-		return QStringLiteral("Groups");
-	case imtauth::IDocumentShareInfo::DDM_UNDISTRIBUTED:
-		break;
-	}
-
-	return QStringLiteral("Undistributed");
+	return imtauth::DistributionModeToString(mode);
 }
 
 
 bool DocumentDistributionModeFromString(const QString& name, imtauth::IDocumentShareInfo::DistributionMode& mode)
 {
-	if (name == QStringLiteral("AllMembers")){
-		mode = imtauth::IDocumentShareInfo::DDM_ALL_MEMBERS;
-	}
-	else if (name == QStringLiteral("Groups")){
-		mode = imtauth::IDocumentShareInfo::DDM_GROUPS;
-	}
-	else if (name == QStringLiteral("Undistributed")){
-		mode = imtauth::IDocumentShareInfo::DDM_UNDISTRIBUTED;
-	}
-	else{
+	const int modeValue = imtauth::DistributionModeFromString(name);
+	if (modeValue < 0){
 		return false;
 	}
+
+	mode = static_cast<imtauth::IDocumentShareInfo::DistributionMode>(modeValue);
 
 	return true;
 }
@@ -203,6 +188,9 @@ void SetEffectiveShares(imtauth::ITenantFilterParam& tenantFilter, const imtauth
 
 	const QByteArrayList shareKeys = shareManagerPtr != nullptr ? shareManagerPtr->GetEffectiveShareKeys(tenantFilter.GetTenantId()) : QByteArrayList();
 	tenantFilter.SetEffectiveShareKeys(shareKeys, true);
+
+	// The groups of the user and IsShareDistributor of the filter decide which contracts let the user see their shares
+	tenantFilter.SetDefaultDistributedShareKeys(shareManagerPtr != nullptr ? shareManagerPtr->GetDefaultDistributedShareKeys(tenantFilter) : QByteArrayList());
 	if (shareManagerPtr != nullptr){
 		tenantFilter.SetSharesRevision(shareManagerPtr->GetSharesRevision());
 	}

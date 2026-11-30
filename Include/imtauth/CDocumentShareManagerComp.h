@@ -45,7 +45,7 @@ public:
 		I_ASSIGN(m_autoAcceptAttrPtr, "AutoAccept", "Activate new shares without the confirmation of the target tenant", true, true);
 		I_ASSIGN(m_relationshipCacheTimeoutAttrPtr, "RelationshipCacheTimeout", "Seconds the related organizations of a tenant are reused before they are requested again", true, 10);
 		I_ASSIGN(m_productIdAttrPtr, "ProductId", "Product whose contracts let the organizations share documents", true, "");
-		I_ASSIGN(m_defaultDistributionModeAttrPtr, "DefaultDistributionMode", "Who of the target organization sees a new share: 0 - only the members distributing the received documents, 1 - every member", true, 1);
+		I_ASSIGN(m_defaultDistributionModeAttrPtr, "DefaultDistributionMode", "Who of the target organization sees a share under a contract it decided nothing for: 0 - only the members distributing the received documents, 1 - every member", true, 1);
 	I_END_COMPONENT;
 
 	// reimplemented (imtauth::IDocumentShareManager)
@@ -61,6 +61,7 @@ public:
 	virtual DocumentShares GetOutgoingShares(const QByteArray& ownerTenantId) const override;
 	virtual QByteArrayList GetShareOwnerTenantIds(const QByteArray& targetTenantId) const override;
 	virtual QByteArrayList GetEffectiveShareKeys(const QByteArray& targetTenantId) const override;
+	virtual QByteArrayList GetDefaultDistributedShareKeys(const ITenantFilterParam& tenantFilter) const override;
 	virtual IDocumentShareInfo::AccessLevel GetEffectiveAccessLevel(const QByteArray& entityId, const ITenantFilterParam& tenantFilter) const override;
 	virtual bool IsShareEffective(const IDocumentShareInfo& share, const QByteArray& tenantId) const override;
 	virtual int RemoveUnrelatedShares(const QByteArray& tenantId) override;
@@ -76,7 +77,18 @@ private:
 		qint64 expiresAt = 0;
 		QByteArrayList ownerTenantIds;
 		QByteArrayList shareKeys;
+		// The decisions of the tenant for the contracts of the keys it decided for
+		QHash<QByteArray, ContractShareDistribution> distributions;
 	};
+
+	/**
+		Tell whether the distribution lets the user of the filter see the document.
+	*/
+	static bool IsDistributedTo(int distributionMode, const QByteArrayList& groupIds, const ITenantFilterParam& tenantFilter);
+	/**
+		The distribution of the contract of the key: the decision of the tenant, otherwise the one of the product.
+	*/
+	ContractShareDistribution GetKeyDistribution(const RelatedTenantsCacheItem& effective, const QByteArray& shareKey) const;
 
 	/**
 		The organizations and contracts whose shares are effective for the tenant, reused for RelationshipCacheTimeout.

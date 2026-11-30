@@ -1535,6 +1535,17 @@ QString CSqlDatabaseDocumentDelegateCompBase::CreateIncomingShareFilterQuery(con
 			distributionConditions << QStringLiteral(R"(documentShares."DistributionMode" = %1)").arg(QString::number(imtauth::IDocumentShareInfo::DDM_UNDISTRIBUTED));
 		}
 
+		// A share following the decision of the organization for its contract: the contracts whose decision lets the user see it
+		QStringList defaultKeys;
+		for (const QByteArray& shareKey : tenantFilter.GetDefaultDistributedShareKeys()){
+			defaultKeys << '\'' + SqlEncode(shareKey) + '\'';
+		}
+
+		if (!defaultKeys.isEmpty()){
+			distributionConditions << QStringLiteral(R"((documentShares."DistributionMode" = %1 AND documentShares."OwnerTenantId" || '/' || documentShares."ContractId" IN (%2)))")
+						.arg(QString::number(imtauth::IDocumentShareInfo::DDM_CONTRACT_DEFAULT), defaultKeys.join(QStringLiteral(", ")));
+		}
+
 		retVal += QStringLiteral(" AND (") + distributionConditions.join(QStringLiteral(" OR ")) + ')';
 	}
 

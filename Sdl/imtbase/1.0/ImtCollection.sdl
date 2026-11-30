@@ -326,7 +326,7 @@ type DocumentShare {
 	targetTenantId: ID!
 	targetTenantName: String
 	targetGroupIds: [ID]
-	# Who of the target organization sees the document: Undistributed, AllMembers or Groups; told to the target organization only
+	# Who of the target organization sees the document: Undistributed, AllMembers, Groups or ContractDefault (as the target organization decided for the contract); told to the target organization only
 	distributionMode: String
 	# The contract the document is shared under
 	contractId: ID

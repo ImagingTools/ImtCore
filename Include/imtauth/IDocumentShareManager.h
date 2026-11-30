@@ -101,6 +101,14 @@ public:
 	virtual QByteArrayList GetEffectiveShareKeys(const QByteArray& targetTenantId) const = 0;
 
 	/**
+		The effective pairs of an owner organization and a contract (\see GetEffectiveShareKeys) whose shares following
+		the decision of the target tenant for the contract (IDocumentShareInfo::DDM_CONTRACT_DEFAULT) the user of \a tenantFilter sees.
+		A contract the target tenant decided nothing for follows the product.
+		\param tenantFilter The tenant, the groups of the user, the group restriction and IsShareDistributor.
+	*/
+	virtual QByteArrayList GetDefaultDistributedShareKeys(const ITenantFilterParam& tenantFilter) const = 0;
+
+	/**
 		The highest level the effective shares of the document give the tenant and the user of \a tenantFilter,
 		with respect to the distribution. DAL_NONE when no share gives access.
 		\param tenantFilter The tenant, the groups of the user, the group restriction and IsShareDistributor.
