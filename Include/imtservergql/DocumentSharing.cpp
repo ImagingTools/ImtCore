@@ -5,6 +5,7 @@
 // ImtCore includes
 #include <iprm/CParamsSet.h>
 #include <istd/TDelPtr.h>
+#include <imtauth/CContractDocumentFilter.h>
 #include <imtauth/CTenantFilterParam.h>
 #include <imtcol/CDocumentIdFilter.h>
 #include <imtauthgql/imtauthgql.h>
@@ -77,6 +78,55 @@ bool DocumentDistributionModeFromString(const QString& name, imtauth::IDocumentS
 	mode = static_cast<imtauth::IDocumentShareInfo::DistributionMode>(modeValue);
 
 	return true;
+}
+
+
+imtauth::IContractDocumentFilterUniquePtr CreateContractDocumentFilter(const QString& mode, const QByteArrayList& contractIds)
+{
+	if (mode.isEmpty() && contractIds.isEmpty()){
+		return nullptr;
+	}
+
+	imtauth::IContractDocumentFilterUniquePtr retVal(new imtauth::CContractDocumentFilter());
+	if (mode == QStringLiteral("WithContract")){
+		retVal->SetFilterMode(imtauth::IContractDocumentFilter::FM_WITH_CONTRACT);
+	}
+	else if (mode == QStringLiteral("WithoutContract")){
+		retVal->SetFilterMode(imtauth::IContractDocumentFilter::FM_WITHOUT_CONTRACT);
+	}
+	else{
+		QByteArrayList uniqueIds;
+		for (const QByteArray& contractId : contractIds){
+			if (!contractId.isEmpty() && !uniqueIds.contains(contractId)){
+				uniqueIds.append(contractId);
+			}
+		}
+
+		retVal->SetFilterMode(imtauth::IContractDocumentFilter::FM_ANY);
+		retVal->SetContractIds(uniqueIds);
+	}
+
+	return retVal;
+}
+
+
+imtauth::IContractDocumentFilterUniquePtr CreateContractDocumentFilter(const QByteArray& headerValue)
+{
+	const QByteArray value = headerValue.trimmed();
+	if (value.isEmpty()){
+		return nullptr;
+	}
+
+	if (value == "WithContract" || value == "WithoutContract"){
+		return CreateContractDocumentFilter(QString::fromUtf8(value), QByteArrayList());
+	}
+
+	QByteArrayList contractIds;
+	for (const QByteArray& contractId : value.split(',')){
+		contractIds.append(contractId.trimmed());
+	}
+
+	return CreateContractDocumentFilter(QStringLiteral("Any"), contractIds);
 }
 
 

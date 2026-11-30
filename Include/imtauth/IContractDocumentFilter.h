@@ -7,6 +7,7 @@
 
 // ACF includes
 #include <iser/ISerializable.h>
+#include <istd/TSmartPtr.h>
 
 
 namespace imtauth
@@ -43,6 +44,9 @@ public:
 	virtual QByteArrayList GetContractIds() const = 0;
 	virtual void SetContractIds(const QByteArrayList& contractIds) = 0;
 };
+
+
+typedef istd::TUniqueInterfacePtr<IContractDocumentFilter> IContractDocumentFilterUniquePtr;
 
 
 } // namespace imtauth

@@ -11,9 +11,10 @@ import imtauthContractsSdl 1.0
 /**
  * ShareDocumentDialog
  *
- * Shares the selected documents of a collection with organizations related to the current one.
- * The organizations come from the active relationships; for a single document each organization
- * shows the access it already has, which can be removed in place.
+ * Shares the selected documents of a collection, one or many, under a contract with its parties.
+ * The contract is chosen first: the contracts in force linking this organization with others whose links allow
+ * to share documents. The organizations are the parties linked with this one by the chosen contract.
+ * For a single document each organization shows the access it already has under the contract, which can be removed in place.
  * The share request itself is sent by the caller through the shareRequested signal.
  */
 Dialog {
@@ -30,7 +31,14 @@ Dialog {
 	property string documentName: ""
 	property var permissionPaths: ({})
 
+	// The organizations linked by a contract allowing to share: [{id, name, contractIds}]
+	property var allRelatedTenants: []
+	// The organizations of the chosen contract
 	property var relatedTenants: []
+	property var contracts: []
+	property var contractsList: []
+	property bool contractsLoaded: false
+	property string contractId: ""
 	property var selectedTenantIds: []
 	property var shares: []
 	property bool relationshipsLoading: true
@@ -40,7 +48,7 @@ Dialog {
 	property string message: ""
 	property int labelWidth: Style.sizeHintBXS
 
-	signal shareRequested(var targetTenantIds, string accessLevel, string validUntil, string message)
+	signal shareRequested(var targetTenantIds, string accessLevel, string validUntil, string message, string contractId)
 
 	Component.onCompleted: {
 		addButton(Enums.ok, qsTr("Share"), false)
@@ -50,12 +58,13 @@ Dialog {
 	onStarted: {
 		shareDialog.setButtonEnabled(Enums.ok, false)
 		shareDialog.loadRelatedTenants()
+		shareDialog.loadContracts()
 		shareDialog.loadShares()
 	}
 
 	onFinished: {
-		if (buttonId == Enums.ok && shareDialog.selectedTenantIds.length > 0){
-			shareDialog.shareRequested(shareDialog.selectedTenantIds, shareDialog.accessLevel, shareDialog.computeValidUntil(), shareDialog.message.trim())
+		if (buttonId == Enums.ok && shareDialog.selectedTenantIds.length > 0 && shareDialog.contractId !== ""){
+			shareDialog.shareRequested(shareDialog.selectedTenantIds, shareDialog.accessLevel, shareDialog.computeValidUntil(), shareDialog.message.trim(), shareDialog.contractId)
 		}
 	}
 
@@ -69,6 +78,55 @@ Dialog {
 		shareDialog.relationshipsLoading = true
 		getRelationshipsInput.m_tenantId = AuthorizationController.getTenantId()
 		getRelationshipsSender.send(getRelationshipsInput)
+	}
+
+	function loadContracts(){
+		shareDialog.contractsLoaded = false
+		getContractsInput.m_tenantId = AuthorizationController.getTenantId()
+		getContractsSender.send(getContractsInput)
+	}
+
+	// The contracts any related organization can be shared with, once both the organizations and the contracts are read
+	function updateContracts(contractList){
+		let sharingIds = []
+		for (let i = 0; i < shareDialog.allRelatedTenants.length; i++){
+			let ids = shareDialog.allRelatedTenants[i].contractIds
+			for (let j = 0; j < ids.length; j++){
+				if (sharingIds.indexOf(ids[j]) < 0){
+					sharingIds.push(ids[j])
+				}
+			}
+		}
+
+		let contracts = []
+		for (let i = 0; i < contractList.length; i++){
+			let contract = contractList[i]
+			let id = contract.id ? String(contract.id) : ""
+			if (id !== "" && sharingIds.indexOf(id) >= 0 && contract.state !== "Superseded"){
+				let number = contract.number ? String(contract.number) : ""
+				let name = contract.name ? String(contract.name) : ""
+				contracts.push({"id": id, "name": number !== "" ? number + " " + name : name})
+			}
+		}
+
+		shareDialog.contracts = contracts
+		shareDialog.contractsLoaded = true
+		let selectedIndex = contractChoices.fill(contracts, "id", "name", shareDialog.contractId)
+		shareDialog.selectContract(selectedIndex >= 0 ? shareDialog.contractId : contractChoices.idAt(0))
+	}
+
+	function selectContract(contractId){
+		let tenants = []
+		for (let i = 0; i < shareDialog.allRelatedTenants.length; i++){
+			if (contractId !== "" && shareDialog.allRelatedTenants[i].contractIds.indexOf(contractId) >= 0){
+				tenants.push(shareDialog.allRelatedTenants[i])
+			}
+		}
+
+		shareDialog.contractId = contractId
+		shareDialog.relatedTenants = tenants
+		shareDialog.selectedTenantIds = []
+		shareDialog.setButtonEnabled(Enums.ok, false)
 	}
 
 	function loadShares(){
@@ -99,7 +157,7 @@ Dialog {
 		}
 
 		shareDialog.selectedTenantIds = ids
-		shareDialog.setButtonEnabled(Enums.ok, ids.length > 0)
+		shareDialog.setButtonEnabled(Enums.ok, ids.length > 0 && shareDialog.contractId !== "")
 	}
 
 	function toggleAllTenants(){
@@ -111,13 +169,13 @@ Dialog {
 		}
 
 		shareDialog.selectedTenantIds = ids
-		shareDialog.setButtonEnabled(Enums.ok, ids.length > 0)
+		shareDialog.setButtonEnabled(Enums.ok, ids.length > 0 && shareDialog.contractId !== "")
 	}
 
-	// shares is passed explicitly so that bindings re-evaluate when the shares are reloaded
-	function existingShare(tenantId, shares){
+	// shares and the contract are passed explicitly so that bindings re-evaluate when they change
+	function existingShare(tenantId, shares, contractId){
 		for (let i = 0; i < shares.length; i++){
-			if (shares[i].tenantId === tenantId){
+			if (shares[i].tenantId === tenantId && shares[i].contractId === contractId){
 				return shares[i]
 			}
 		}
@@ -163,6 +221,52 @@ Dialog {
 					text: shareDialog.errorText
 					color: Style.errorTextColor
 					wrapMode: Text.WordWrap
+				}
+
+				Item {
+					width: parent.width
+					height: Style.controlHeightM
+
+					BaseText {
+						anchors.left: parent.left
+						anchors.verticalCenter: parent.verticalCenter
+
+						width: shareDialog.labelWidth
+						text: qsTr("Contract")
+						color: Style.inactiveTextColor
+					}
+
+					ComboBox {
+						id: contractCb
+
+						anchors.left: parent.left
+						anchors.leftMargin: shareDialog.labelWidth
+						anchors.right: parent.right
+						anchors.verticalCenter: parent.verticalCenter
+
+						height: Style.controlHeightM
+						model: contractChoices
+						visible: shareDialog.contracts.length > 0
+						currentIndex: shareDialog.contracts.length > 0 ? 0 : -1
+
+						onCurrentIndexChanged: {
+							if (contractChoices.idAt(contractCb.currentIndex) !== shareDialog.contractId){
+								shareDialog.selectContract(contractChoices.idAt(contractCb.currentIndex))
+							}
+						}
+					}
+
+					BaseText {
+						anchors.left: parent.left
+						anchors.leftMargin: shareDialog.labelWidth
+						anchors.right: parent.right
+						anchors.verticalCenter: parent.verticalCenter
+
+						visible: shareDialog.contracts.length === 0
+						text: shareDialog.contractsLoaded && !shareDialog.relationshipsLoading ? qsTr("No contract in force allows to share documents") : qsTr("Loading contracts...")
+						color: Style.inactiveTextColor
+						elide: Text.ElideRight
+					}
 				}
 
 				Item {
@@ -215,7 +319,7 @@ Dialog {
 						visible: shareDialog.relatedTenants.length === 0
 						text: shareDialog.relationshipsLoading
 							? qsTr("Loading organizations...")
-							: qsTr("There are no organizations to share with. Documents are shared with the parties of your contracts whose terms allow it.")
+							: qsTr("There are no organizations to share with. Documents are shared with the parties of a contract in force whose links allow it.")
 						color: Style.inactiveTextColor
 						horizontalAlignment: Text.AlignHCenter
 						wrapMode: Text.WordWrap
@@ -234,7 +338,7 @@ Dialog {
 						delegate: Rectangle {
 							id: tenantRow
 
-							property var share: shareDialog.existingShare(modelData.id, shareDialog.shares)
+							property var share: shareDialog.existingShare(modelData.id, shareDialog.shares, shareDialog.contractId)
 							property bool selected: shareDialog.selectedTenantIds.indexOf(modelData.id) >= 0
 
 							width: tenantsList.width
@@ -470,8 +574,39 @@ Dialog {
 		}
 	}
 
+	ChoiceModel {
+		id: contractChoices
+	}
+
 	ContractTenantInput {
 		id: getRelationshipsInput
+	}
+
+	ContractTenantInput {
+		id: getContractsInput
+	}
+
+	// The names and the states of the contracts of the organization
+	GqlSdlRequestSender {
+		id: getContractsSender
+
+		gqlCommandId: ImtauthContractsSdlCommandIds.s_getContracts
+
+		function onResult(data){
+			if (!data || (data.errorMessage && data.errorMessage !== "")){
+				shareDialog.errorText = data && data.errorMessage ? data.errorMessage : qsTr("The contracts could not be read")
+				return
+			}
+
+			shareDialog.contractsList = data.contracts || []
+			if (!shareDialog.relationshipsLoading){
+				shareDialog.updateContracts(shareDialog.contractsList)
+			}
+		}
+
+		function onError(message, type){
+			shareDialog.errorText = message
+		}
 	}
 
 	// The organizations whose contracts link them to this one and allow to share documents now
@@ -500,16 +635,22 @@ Dialog {
 								continue
 							}
 
+							let contractIds = []
+							for (let j = 0; j < relatedTenant.m_sharingContractIds.length; j++){
+								contractIds.push(String(relatedTenant.m_sharingContractIds[j]))
+							}
+
 							let tenantId = String(relatedTenant.m_tenantId)
 							let tenantName = relatedTenant.m_tenantName
 							if (tenantId !== "" && tenantId !== currentTenantId && knownIds.indexOf(tenantId) < 0){
 								knownIds.push(tenantId)
-								tenants.push({"id": tenantId, "name": tenantName ? String(tenantName) : tenantId})
+								tenants.push({"id": tenantId, "name": tenantName ? String(tenantName) : tenantId, "contractIds": contractIds})
 							}
 						}
 					}
 
-					shareDialog.relatedTenants = tenants
+					shareDialog.allRelatedTenants = tenants
+					shareDialog.updateContracts(shareDialog.contractsList)
 				}
 			}
 		}
@@ -542,6 +683,7 @@ Dialog {
 									"id": String(share.m_id),
 									"tenantId": String(share.m_targetTenantId),
 									"tenantName": share.m_targetTenantName ? String(share.m_targetTenantName) : String(share.m_targetTenantId),
+									"contractId": share.m_contractId ? String(share.m_contractId) : "",
 									"accessLevel": String(share.m_accessLevel)
 								})
 							}

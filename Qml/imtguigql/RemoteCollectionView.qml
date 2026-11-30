@@ -77,6 +77,13 @@ CollectionView {
 
 		root.sharingEnabled = true
 		root.registerFieldFilterDelegate("SharingScope", sharingScopeFilterComp)
+		root.registerFieldFilterDelegate("Contracts", contractFilterComp)
+	}
+
+	function getContractFilter(){
+		let filterDelegate = root.sharingEnabled ? root.filterMenu.getFilterDelegate("Contracts") : null
+
+		return filterDelegate ? filterDelegate.contractFilter : ""
 	}
 
 	function getSharingScope(){
@@ -96,7 +103,7 @@ CollectionView {
 		return headerId !== "" && elements.containsKey(headerId, index) ? String(elements.getData(headerId, index)) : ""
 	}
 
-	function shareDocuments(objectIds, targetTenantIds, accessLevel, validUntil, message){
+	function shareDocuments(objectIds, targetTenantIds, accessLevel, validUntil, message, contractId){
 		let objectNames = []
 		for (let i = 0; i < objectIds.length; i++){
 			let name = ""
@@ -117,6 +124,7 @@ CollectionView {
 		shareDocumentsInput.m_accessLevel = accessLevel
 		shareDocumentsInput.m_validUntil = validUntil
 		shareDocumentsInput.m_message = message
+		shareDocumentsInput.m_contractId = contractId
 		shareDocumentsSender.send(shareDocumentsInput)
 	}
 
@@ -155,7 +163,7 @@ CollectionView {
 
 		ShareDocumentDialog {
 			onShareRequested: {
-				root.shareDocuments(objectIds, targetTenantIds, accessLevel, validUntil, message)
+				root.shareDocuments(objectIds, targetTenantIds, accessLevel, validUntil, message, contractId)
 			}
 		}
 	}
@@ -164,6 +172,13 @@ CollectionView {
 		id: sharingScopeFilterComp
 
 		SharingScopeFilterDelegate {
+		}
+	}
+
+	Component {
+		id: contractFilterComp
+
+		ContractFilterDelegate {
 		}
 	}
 
@@ -206,6 +221,9 @@ CollectionView {
 				let headers = root.getHeaders()
 				if (root.sharingEnabled){
 					headers["sharingScope"] = root.getSharingScope()
+					if (root.getContractFilter() !== ""){
+						headers["contractFilter"] = root.getContractFilter()
+					}
 				}
 
 				return headers;

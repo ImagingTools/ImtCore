@@ -3,6 +3,7 @@
 
 
 // ImtCore includes
+#include <imtauth/IContractDocumentFilter.h>
 #include <imtauth/IContractDocumentJournal.h>
 #include <imtauth/IDocumentShareManager.h>
 #include <imtauth/ITenantFilterParam.h>
@@ -19,6 +20,12 @@ namespace imtservergql
 	HTTP header selecting the documents of a list with respect to sharing: Own, All (default), Incoming or Outgoing.
 */
 static const QByteArray s_sharingScopeHeaderId = QByteArrayLiteral("sharingScope");
+
+/**
+	HTTP header selecting the documents of a list by the contracts they are shared under:
+	WithContract, WithoutContract, or the ids of the contracts separated by commas.
+*/
+static const QByteArray s_contractFilterHeaderId = QByteArrayLiteral("contractFilter");
 
 /**
 	List item field of the collections with document sharing: access level of the requesting organization (Owner, Edit or View).
@@ -40,6 +47,15 @@ static const QByteArray s_sharingOwnerFieldId = QByteArrayLiteral("sharingOwnerN
 QString DocumentAccessLevelToString(imtauth::IDocumentShareInfo::AccessLevel accessLevel);
 imtauth::IDocumentShareInfo::AccessLevel DocumentAccessLevelFromString(const QString& accessLevel);
 QString DocumentShareStatusToString(imtauth::IDocumentShareInfo::ShareStatus status);
+/**
+	The contract filter of a mode (Any, WithContract or WithoutContract) and the contracts of Any.
+	\return Nothing for an empty mode without contracts.
+*/
+imtauth::IContractDocumentFilterUniquePtr CreateContractDocumentFilter(const QString& mode, const QByteArrayList& contractIds);
+/**
+	The contract filter of the value of s_contractFilterHeaderId, nothing for an empty value.
+*/
+imtauth::IContractDocumentFilterUniquePtr CreateContractDocumentFilter(const QByteArray& headerValue);
 QString DocumentDistributionModeToString(imtauth::IDocumentShareInfo::DistributionMode mode);
 /**
 	\return False for an unknown name.

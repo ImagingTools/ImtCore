@@ -45,7 +45,6 @@
 #include <imtcol/CDocumentCollectionFilter.h>
 #include <imtauthgql/imtauthgql.h>
 #include <imtservergql/DocumentSharing.h>
-#include <imtauth/CContractDocumentFilter.h>
 #include <imtauth/CDocumentShareInfo.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/ComplexCollectionFilter.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/DocumentCollectionFilter.h>
@@ -3298,6 +3297,14 @@ void CObjectCollectionControllerCompBase::AddAccessFilters(
 
 		filterParams.SetEditableParameter("TenantFilter", tenantFilterPtr, true);
 	}
+
+	// The documents by the contracts they are shared under, told by a header as the sharing scope is
+	if (m_documentShareManagerCompPtr.IsValid()){
+		imtauth::IContractDocumentFilterUniquePtr contractFilterPtr = CreateContractDocumentFilter(gqlRequest.GetHeader(s_contractFilterHeaderId));
+		if (contractFilterPtr.IsValid()){
+			filterParams.SetEditableParameter("ContractFilter", contractFilterPtr.PopInterfacePtr(), true);
+		}
+	}
 }
 
 
@@ -3375,20 +3382,12 @@ void CObjectCollectionControllerCompBase::PrepareFilters(
 	if (contractFilterModelPtr != nullptr && m_documentShareManagerCompPtr.IsValid()){
 		sdl::V1_0::imtbase::CContractDocumentFilter contractFilterSdl;
 		if (contractFilterSdl.ReadFromGraphQlObject(*contractFilterModelPtr)){
-			const QString mode = contractFilterSdl.mode.value_or(QString());
-			istd::TDelPtr<imtauth::CContractDocumentFilter> contractFilterPtr = new imtauth::CContractDocumentFilter();
-			if (mode == QStringLiteral("WithContract")){
-				contractFilterPtr->SetFilterMode(imtauth::IContractDocumentFilter::FM_WITH_CONTRACT);
+			imtauth::IContractDocumentFilterUniquePtr contractFilterPtr = CreateContractDocumentFilter(
+						contractFilterSdl.mode.value_or(QString()),
+						contractFilterSdl.contractIds ? contractFilterSdl.contractIds->ToList() : QByteArrayList());
+			if (contractFilterPtr.IsValid()){
+				filterParams.SetEditableParameter("ContractFilter", contractFilterPtr.PopInterfacePtr(), true);
 			}
-			else if (mode == QStringLiteral("WithoutContract")){
-				contractFilterPtr->SetFilterMode(imtauth::IContractDocumentFilter::FM_WITHOUT_CONTRACT);
-			}
-			else{
-				contractFilterPtr->SetFilterMode(imtauth::IContractDocumentFilter::FM_ANY);
-				contractFilterPtr->SetContractIds(UniqueIds(contractFilterSdl.contractIds ? contractFilterSdl.contractIds->ToList() : QByteArrayList()));
-			}
-
-			filterParams.SetEditableParameter("ContractFilter", contractFilterPtr.PopPtr(), true);
 		}
 		else{
 			SendErrorMessage(0, QStringLiteral("Unable to read the contract filter from GraphQL object"));

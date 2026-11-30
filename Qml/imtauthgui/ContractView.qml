@@ -1110,6 +1110,7 @@ ViewBase {
 				return
 			multiPageView.addPageOnce("Permissions", qsTr("Permissions"), permissionsPageComp, "Icons/Key")
 			multiPageView.addPageOnce("Documents", qsTr("Documents"), documentsPageComp, "Icons/Attachment")
+			multiPageView.addPageOnce("SharedDocuments", qsTr("Shared documents"), sharedDocumentsPageComp, "Icons/Attachment")
 			multiPageView.addPageOnce("Responsible", qsTr("Responsible"), responsiblePageComp, "Icons/Assignment")
 			multiPageView.addPageOnce("Journal", qsTr("Journal"), journalPageComp, "Icons/History")
 		}
@@ -1225,6 +1226,16 @@ ViewBase {
 
 		ContractDocumentsPage {
 			editor: contractView
+		}
+	}
+
+	// The documents of the product the parties share with each other under the contract
+	Component {
+		id: sharedDocumentsPageComp
+
+		TenantDocumentSharesPage {
+			contractId: contractView.contractId
+			privateInfo: contractView.privateInfo
 		}
 	}
 
