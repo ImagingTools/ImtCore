@@ -2303,50 +2303,30 @@ function blockMetrics(info, text, wrap, limit) {
 	return { max, count: lines.length === 0 ? 1 : lines.length, lines };
 }
 
-// Qt's elidedText keeps the result strictly inside the width. The box font's ellipsis is one cell.
-function elidedWidth(info, text, limit) {
-	const ellipsis = info.advance('\u2026');
-	if (!(ellipsis < limit)) return 0;
-	let acc = 0;
-	let used = ellipsis;
-	for (const ch of text) {
-		const width = info.advance(ch);
-		if (acc + width + ellipsis < limit) {
-			acc += width;
-			used = acc + ellipsis;
-		} else {
-			break;
-		}
-	}
-	return used;
-}
-
 // Qt measures a line with the advances of the font rounded to whole pixels, the engine with the real ones: a bold figure in a box that
 // was measured with the regular font differs by a fraction of a pixel. A line that is no more than a pixel too wide is not cut.
 const ELIDE_SLACK = 1;
 
 // The text of a line that does not fit: the characters that stay and the ellipsis, as Qt's elidedText cuts them
-// (0 the start, 1 the end, 2 the middle). A cut text is strictly narrower than the limit.
+// (0 the start, 1 the end, 2 the middle). The characters are counted once, from the side that stays, while they are strictly narrower than
+// the limit with the ellipsis; the middle takes one of the start and one of the end at a time. The ellipsis alone stays while it is not
+// wider than the limit.
 function elidedText(info, text, limit, mode) {
-	const ellipsis = info.advance('…');
+	let width = info.advance('…');
+	if (!(width <= limit)) return '';
 	const chars = Array.from(text);
-	if (!(ellipsis < limit)) return '';
-	const fits = (value) => textWidth(info, value) < limit;
-	let best = '…';
-	for (let cut = 1; cut <= chars.length; cut++) {
-		const keep = chars.length - cut;
-		let value;
-		if (mode === 0) value = '…' + chars.slice(cut).join('');
-		else if (mode === 2) {
-			const left = Math.floor(keep / 2);
-			value = chars.slice(0, left).join('') + '…' + chars.slice(left + cut).join('');
-		} else value = chars.slice(0, keep).join('') + '…';
-		if (fits(value)) {
-			best = value;
-			break;
-		}
+	const sides = mode === 2 ? 2 : 1;
+	let kept = 0;
+	while ((kept + 1) * sides <= chars.length) {
+		let next = width + info.advance(chars[mode === 0 ? chars.length - 1 - kept : kept]);
+		if (mode === 2) next += info.advance(chars[chars.length - 1 - kept]);
+		if (!(next < limit)) break;
+		width = next;
+		kept++;
 	}
-	return best;
+	const head = mode === 0 ? '' : chars.slice(0, kept).join('');
+	const tail = mode === 1 ? '' : chars.slice(chars.length - kept).join('');
+	return `${head}…${tail}`;
 }
 
 function wraps(mode) {
@@ -2539,7 +2519,8 @@ export class Text extends Item {
 		const explicit = this.$layoutWidth();
 		const wrap = explicit > 0 ? wrapKind(this.$wrap) : 'none';
 		const limit = wrap !== 'none' ? explicit : Infinity;
-		const elideLimit = !rich && wrap === 'none' && (this.$elide === 0 || this.$elide === 1 || this.$elide === 2) ? explicit : 0;
+		const elide = !rich && this.$elides() ? this.$elide : 3;
+		const elideLimit = elide !== 3 ? explicit : 0;
 		if (
 			lay !== null &&
 			lay.version === fonts.version &&
@@ -2547,7 +2528,8 @@ export class Text extends Item {
 			lay.source === source &&
 			lay.wrap === wrap &&
 			lay.limit === limit &&
-			lay.elideLimit === elideLimit
+			lay.elideLimit === elideLimit &&
+			lay.elide === elide
 		) {
 			return lay;
 		}
@@ -2555,17 +2537,25 @@ export class Text extends Item {
 		const lines = blockLines(info, source, wrap, limit);
 		const widths = new Array(lines.length);
 		let width = 0;
+		let truncated = false;
 		for (let i = 0; i < lines.length; i++) {
 			widths[i] = textWidth(info, lines[i]);
+			// As in Qt, only a text that is one line is cut: without wrapping, or a word that WordWrap cannot break
 			if (elideLimit > 0 && lines.length === 1 && widths[i] > elideLimit + ELIDE_SLACK) {
-				lines[i] = elidedText(info, lines[i], elideLimit, this.$elide);
+				lines[i] = elidedText(info, lines[i], elideLimit, elide);
 				widths[i] = textWidth(info, lines[i]);
+				truncated = true;
 			}
 			width = Math.max(width, widths[i]);
 		}
-		lay = { version: fonts.version, family, info, source, wrap, limit, elideLimit, lines, widths, width };
+		lay = { version: fonts.version, family, info, source, wrap, limit, elide, elideLimit, lines, widths, width, truncated };
 		this.$lay = lay;
 		return lay;
+	}
+
+	// True for ElideLeft, ElideRight and ElideMiddle
+	$elides() {
+		return this.$elide === 0 || this.$elide === 1 || this.$elide === 2;
 	}
 
 	// How the text is read: 'plain', 'rich' (RichText: the HTML of QTextDocument) or 'styled' (StyledText, and AutoText that found markup).
@@ -2697,7 +2687,8 @@ export class Text extends Item {
 		const natural = blockMetrics(info, source, 'none', Infinity);
 		const laid = wrap ? blockMetrics(info, source, wrapKind(this.$wrap), explicit) : natural;
 		let contentWidth = laid.max;
-		if (!rich && !wrap && this.$elide !== 3 && this.$elide !== 'ElideNone' && explicit > 0 && natural.max > explicit + ELIDE_SLACK) contentWidth = textWidth(info, elidedText(info, source, explicit, this.$elide));
+		// A cut text is as wide as what is left of it. The cut is the one of the layout, which is kept: reading the sizes does not cut again.
+		if (!rich && this.$elides() && explicit > 0 && laid.count === 1 && laid.max > explicit + ELIDE_SLACK) contentWidth = this.$measure().width;
 		if (rich && explicit > 0) contentWidth = Math.max(explicit, laid.max);
 		const factor = this.$lineHeight > 0 ? this.$lineHeight : 1;
 		const step = (rich ? info.lineSpacing : info.lineHeight) * factor;
@@ -2850,11 +2841,11 @@ for (const [name, field] of TEXT_PADDING) {
 		true,
 	);
 }
-// True when an elide mode cut the text (a text that does not fit and does not wrap).
+// True when an elide mode cut the text (a text of one line that does not fit).
 defineReadOnly(Text.prototype, 'truncated', function () {
 	if (this.$text !== '' && this.$kind() !== 'plain') return false;
 	const lay = this.$measure();
-	return lay.elideLimit > 0 && lay.lines.length === 1 && lay.lines[0] !== lay.source;
+	return lay.truncated;
 });
 defineReadOnly(Text.prototype, 'contentWidth', function () {
 	return this.$metrics().contentWidth;
