@@ -29,7 +29,7 @@ QByteArray CDocumentShareManagerComp::ShareDocument(const IDocumentShareInfo& sh
 	QString errorMessage;
 	QString ownerTenantName;
 	QString targetTenantName;
-	QDateTime relatedSince;
+	QByteArray contractId = shareInfo.GetContractId();
 
 	const QByteArray ownerTenantId = shareInfo.GetOwnerTenantId();
 	const QByteArray targetTenantId = shareInfo.GetTargetTenantId();
@@ -45,7 +45,6 @@ QByteArray CDocumentShareManagerComp::ShareDocument(const IDocumentShareInfo& sh
 		errorMessage = QStringLiteral("Invalid access level");
 	}
 	else{
-		// An incomplete history gives a start too late, and the existing share would be taken for one of an earlier relationship
 		bool isRelationshipRead = false;
 		const RelatedTenantInfos relatedTenants = m_relationshipProviderCompPtr->GetRelatedTenants(ownerTenantId, *m_productIdAttrPtr, &ownerTenantName, &isRelationshipRead);
 		bool isRelated = false;
@@ -53,14 +52,12 @@ QByteArray CDocumentShareManagerComp::ShareDocument(const IDocumentShareInfo& sh
 		for (const RelatedTenantInfo& relatedTenant : relatedTenants){
 			if (relatedTenant.tenantId == targetTenantId){
 				targetTenantName = relatedTenant.tenantName;
-				relatedSince = relatedTenant.relatedSince;
 				isRelated = true;
 				sharingContractIds = relatedTenant.sharingContractIds;
 				break;
 			}
 		}
 
-		const QByteArray contractId = shareInfo.GetContractId();
 		if (!isRelationshipRead){
 			errorMessage = QStringLiteral("The contracts of the organization could not be read. Try again.");
 		}
@@ -73,6 +70,10 @@ QByteArray CDocumentShareManagerComp::ShareDocument(const IDocumentShareInfo& sh
 		else if (!contractId.isEmpty() && !sharingContractIds.contains(contractId)){
 			errorMessage = QStringLiteral("The contract is not in force or does not allow to share documents");
 		}
+		else if (contractId.isEmpty()){
+			// A request that names no contract yet: the share is made under the first contract of the two allowing it
+			contractId = sharingContractIds.first();
+		}
 	}
 
 	if (!errorMessage.isEmpty()){
@@ -84,15 +85,23 @@ QByteArray CDocumentShareManagerComp::ShareDocument(const IDocumentShareInfo& sh
 	}
 
 	const QDateTime now = QDateTime::currentDateTimeUtc();
-	const IDocumentShareInfo::ShareStatus initialStatus = *m_autoAcceptAttrPtr ? IDocumentShareInfo::DSS_ACTIVE : IDocumentShareInfo::DSS_PENDING;
 
 	// A share that cannot be read may be the existing one: a second share beside it is not created
 	bool isShareRead = false;
 	IDocumentShareInfoSharedPtr storedPtr;
+	IDocumentShareInfoSharedPtr unboundPtr;
 	for (const IDocumentShareInfoSharedPtr& existingPtr : FindShares("EntityId", shareInfo.GetEntityId(), &isShareRead)){
-		if (existingPtr->GetTargetTenantId() == targetTenantId){
+		if (existingPtr->GetTargetTenantId() != targetTenantId){
+			continue;
+		}
+
+		if (existingPtr->GetContractId() == contractId){
 			storedPtr = existingPtr;
 			break;
+		}
+
+		if (existingPtr->GetContractId().isEmpty()){
+			unboundPtr = existingPtr;
 		}
 	}
 
@@ -104,17 +113,9 @@ QByteArray CDocumentShareManagerComp::ShareDocument(const IDocumentShareInfo& sh
 		return QByteArray();
 	}
 
-	// A share left from an earlier relationship ends; sharing again starts a new one
-	if (storedPtr.IsValid() && storedPtr->GetOwnerTenantId() == ownerTenantId && IsOfEarlierRelationship(*storedPtr, relatedSince)){
-		if (!RemoveShares({storedPtr->GetShareId()})){
-			if (errorMessagePtr != nullptr){
-				*errorMessagePtr = QStringLiteral("The earlier share of the document could not be ended. Try again.");
-			}
-
-			return QByteArray();
-		}
-
-		storedPtr.Reset();
+	// A share made before the shares were bound to the contracts becomes the share under this contract
+	if (!storedPtr.IsValid()){
+		storedPtr = unboundPtr;
 	}
 
 	const bool isNew = !storedPtr.IsValid();
@@ -130,9 +131,12 @@ QByteArray CDocumentShareManagerComp::ShareDocument(const IDocumentShareInfo& sh
 			return QByteArray();
 		}
 
+		const int defaultMode = *m_defaultDistributionModeAttrPtr;
 		newSharePtr->SetShareId(QUuid::createUuid().toByteArray(QUuid::WithoutBraces));
+		newSharePtr->SetContractId(contractId);
 		newSharePtr->SetTargetGroupIds(QByteArrayList());
-		newSharePtr->SetStatus(initialStatus);
+		newSharePtr->SetDistributionMode(defaultMode == IDocumentShareInfo::DDM_UNDISTRIBUTED ? IDocumentShareInfo::DDM_UNDISTRIBUTED : IDocumentShareInfo::DDM_ALL_MEMBERS);
+		newSharePtr->SetStatus(*m_autoAcceptAttrPtr ? IDocumentShareInfo::DSS_ACTIVE : IDocumentShareInfo::DSS_PENDING);
 		newSharePtr->SetCreatedAt(now);
 
 		storedPtr = IDocumentShareInfoSharedPtr::CreateFromUnique(std::move(newSharePtr));
@@ -146,15 +150,13 @@ QByteArray CDocumentShareManagerComp::ShareDocument(const IDocumentShareInfo& sh
 			return QByteArray();
 		}
 
+		// The owner changes the terms of the share; the distribution and a refusal are the decisions of the target tenant
 		storedPtr->SetCollectionId(shareInfo.GetCollectionId());
 		storedPtr->SetEntityName(shareInfo.GetEntityName());
+		storedPtr->SetContractId(contractId);
 		storedPtr->SetAccessLevel(accessLevel);
 		storedPtr->SetValidUntil(shareInfo.GetValidUntil());
 		storedPtr->SetMessage(shareInfo.GetMessage());
-		storedPtr->SetContractId(shareInfo.GetContractId());
-		if (storedPtr->GetStatus() == IDocumentShareInfo::DSS_DECLINED){
-			storedPtr->SetStatus(initialStatus);
-		}
 	}
 
 	storedPtr->SetOwnerTenantName(ownerTenantName);
@@ -212,15 +214,48 @@ bool CDocumentShareManagerComp::SetShareStatus(const QByteArrayList& shareIds, I
 
 bool CDocumentShareManagerComp::SetShareTargetGroups(const QByteArray& shareId, const QByteArrayList& groupIds)
 {
-	IDocumentShareInfoUniquePtr sharePtr = GetShare(shareId);
-	if (!sharePtr.IsValid()){
+	return SetShareDistribution({shareId}, groupIds.isEmpty() ? IDocumentShareInfo::DDM_ALL_MEMBERS : IDocumentShareInfo::DDM_GROUPS, groupIds);
+}
+
+
+bool CDocumentShareManagerComp::SetShareDistribution(const QByteArrayList& shareIds, IDocumentShareInfo::DistributionMode mode, const QByteArrayList& groupIds)
+{
+	if (mode != IDocumentShareInfo::DDM_UNDISTRIBUTED && mode != IDocumentShareInfo::DDM_ALL_MEMBERS && mode != IDocumentShareInfo::DDM_GROUPS){
 		return false;
 	}
 
-	sharePtr->SetTargetGroupIds(groupIds);
-	sharePtr->SetUpdatedAt(QDateTime::currentDateTimeUtc());
+	QByteArrayList targetGroupIds;
+	if (mode == IDocumentShareInfo::DDM_GROUPS){
+		for (const QByteArray& groupId : groupIds){
+			if (!groupId.isEmpty() && !targetGroupIds.contains(groupId)){
+				targetGroupIds << groupId;
+			}
+		}
 
-	return StoreShare(*sharePtr, false);
+		// Giving a document to no group is giving it to nobody but the distributors
+		if (targetGroupIds.isEmpty()){
+			mode = IDocumentShareInfo::DDM_UNDISTRIBUTED;
+		}
+	}
+
+	for (const QByteArray& shareId : shareIds){
+		IDocumentShareInfoUniquePtr sharePtr = GetShare(shareId);
+		if (!sharePtr.IsValid()){
+			return false;
+		}
+
+		if (sharePtr->GetDistributionMode() != mode || sharePtr->GetTargetGroupIds() != targetGroupIds){
+			sharePtr->SetDistributionMode(mode);
+			sharePtr->SetTargetGroupIds(targetGroupIds);
+			sharePtr->SetUpdatedAt(QDateTime::currentDateTimeUtc());
+
+			if (!StoreShare(*sharePtr, false)){
+				return false;
+			}
+		}
+	}
+
+	return true;
 }
 
 
@@ -269,8 +304,67 @@ DocumentShares CDocumentShareManagerComp::GetOutgoingShares(const QByteArray& ow
 
 QByteArrayList CDocumentShareManagerComp::GetShareOwnerTenantIds(const QByteArray& targetTenantId) const
 {
-	QByteArrayList retVal;
-	ReadRelatedTenants(targetTenantId, retVal);
+	RelatedTenantsCacheItem effective;
+	ReadRelatedTenants(targetTenantId, effective);
+
+	return effective.ownerTenantIds;
+}
+
+
+QByteArrayList CDocumentShareManagerComp::GetEffectiveShareKeys(const QByteArray& targetTenantId) const
+{
+	RelatedTenantsCacheItem effective;
+	ReadRelatedTenants(targetTenantId, effective);
+
+	return effective.shareKeys;
+}
+
+
+IDocumentShareInfo::AccessLevel CDocumentShareManagerComp::GetEffectiveAccessLevel(const QByteArray& entityId, const ITenantFilterParam& tenantFilter) const
+{
+	const QByteArray tenantId = tenantFilter.GetTenantId();
+	if (entityId.isEmpty() || tenantId.isEmpty()){
+		return IDocumentShareInfo::DAL_NONE;
+	}
+
+	const QByteArrayList shareKeys = GetEffectiveShareKeys(tenantId);
+	const QByteArrayList userGroupIds = tenantFilter.GetUserGroupIds();
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+
+	IDocumentShareInfo::AccessLevel retVal = IDocumentShareInfo::DAL_NONE;
+	for (const IDocumentShareInfoSharedPtr& sharePtr : FindShares("EntityId", entityId)){
+		if (		sharePtr->GetTargetTenantId() != tenantId ||
+					sharePtr->GetStatus() != IDocumentShareInfo::DSS_ACTIVE ||
+					sharePtr->GetContractId().isEmpty() ||
+					!shareKeys.contains(MakeShareKey(sharePtr->GetOwnerTenantId(), sharePtr->GetContractId())) ||
+					(sharePtr->GetValidUntil().isValid() && sharePtr->GetValidUntil() <= now)){
+			continue;
+		}
+
+		bool isDistributed = !tenantFilter.IsGroupRestrictionEnabled();
+		if (!isDistributed){
+			switch (sharePtr->GetDistributionMode()){
+			case IDocumentShareInfo::DDM_ALL_MEMBERS:
+				isDistributed = true;
+				break;
+			case IDocumentShareInfo::DDM_GROUPS:
+				for (const QByteArray& groupId : sharePtr->GetTargetGroupIds()){
+					if (userGroupIds.contains(groupId)){
+						isDistributed = true;
+						break;
+					}
+				}
+				break;
+			case IDocumentShareInfo::DDM_UNDISTRIBUTED:
+				isDistributed = tenantFilter.IsShareDistributor();
+				break;
+			}
+		}
+
+		if (isDistributed && sharePtr->GetAccessLevel() > retVal){
+			retVal = sharePtr->GetAccessLevel();
+		}
+	}
 
 	return retVal;
 }
@@ -278,9 +372,9 @@ QByteArrayList CDocumentShareManagerComp::GetShareOwnerTenantIds(const QByteArra
 
 int CDocumentShareManagerComp::RemoveUnrelatedShares(const QByteArray& tenantId)
 {
-	QByteArrayList effectiveTenantIds;
+	RelatedTenantsCacheItem effective;
 
-	return ReadRelatedTenants(tenantId, effectiveTenantIds);
+	return ReadRelatedTenants(tenantId, effective);
 }
 
 
@@ -290,11 +384,29 @@ int CDocumentShareManagerComp::GetSharesRevision() const
 }
 
 
+// protected methods
+
+// reimplemented (istd::IChangeable)
+
+void CDocumentShareManagerComp::OnEndChanges(const ChangeSet& changeSet)
+{
+	// The contracts or the shares changed: the effective ones are read again, the lists computed from them are outdated
+	{
+		QMutexLocker locker(&m_relatedTenantsCacheMutex);
+		m_relatedTenantsCache.clear();
+	}
+
+	++m_sharesRevision;
+
+	istd::IChangeable::OnEndChanges(changeSet);
+}
+
+
 // private methods
 
-int CDocumentShareManagerComp::ReadRelatedTenants(const QByteArray& tenantId, QByteArrayList& effectiveTenantIds) const
+int CDocumentShareManagerComp::ReadRelatedTenants(const QByteArray& tenantId, RelatedTenantsCacheItem& effective) const
 {
-	effectiveTenantIds.clear();
+	effective = RelatedTenantsCacheItem();
 	if (tenantId.isEmpty()){
 		return 0;
 	}
@@ -304,7 +416,7 @@ int CDocumentShareManagerComp::ReadRelatedTenants(const QByteArray& tenantId, QB
 		QMutexLocker locker(&m_relatedTenantsCacheMutex);
 		auto cacheIter = m_relatedTenantsCache.constFind(tenantId);
 		if (cacheIter != m_relatedTenantsCache.constEnd() && cacheIter->expiresAt > now){
-			effectiveTenantIds = cacheIter->tenantIds;
+			effective = *cacheIter;
 
 			return 0;
 		}
@@ -313,89 +425,118 @@ int CDocumentShareManagerComp::ReadRelatedTenants(const QByteArray& tenantId, QB
 	bool isRead = false;
 	const RelatedTenantInfos relatedTenants = m_relationshipProviderCompPtr->GetRelatedTenants(tenantId, *m_productIdAttrPtr, nullptr, &isRead);
 
-	// An unreadable answer is not an ended relationship; the requester gets no shares, without affecting the others
+	// An unreadable answer is not an ended contract; the requester gets no shares, without affecting the others
 	if (!isRead){
 		return 0;
 	}
 
-	// The shares of ended relationships go before the partners are trusted, so a re-created relationship revives none.
-	// A share that cannot be read may be such a share: no partner is trusted then, the next request tries again.
+	// A share without a contract grants nothing, so the effective ones do not wait for the binding;
+	// a binding that failed is tried again by the next request
+	int changedCount = 0;
+	const bool isBound = BindUnboundShares(tenantId, relatedTenants, changedCount);
+
+	RelatedTenantsCacheItem cacheItem;
+	cacheItem.expiresAt = now + qint64(qMax(0, *m_relationshipCacheTimeoutAttrPtr)) * 1000;
+	for (const RelatedTenantInfo& relatedTenant : relatedTenants){
+		if (relatedTenant.sharingContractIds.isEmpty()){
+			continue;
+		}
+
+		cacheItem.ownerTenantIds << relatedTenant.tenantId;
+		for (const QByteArray& contractId : relatedTenant.sharingContractIds){
+			cacheItem.shareKeys << MakeShareKey(relatedTenant.tenantId, contractId);
+		}
+	}
+
+	if (isBound){
+		QMutexLocker locker(&m_relatedTenantsCacheMutex);
+		m_relatedTenantsCache.insert(tenantId, cacheItem);
+	}
+
+	effective = cacheItem;
+
+	return changedCount;
+}
+
+
+bool CDocumentShareManagerComp::BindUnboundShares(const QByteArray& tenantId, const RelatedTenantInfos& relatedTenants, int& changedCount) const
+{
+	changedCount = 0;
+
 	bool isOutgoingRead = false;
 	bool isIncomingRead = false;
 	const DocumentShares shares = FindShares("OwnerTenantId", tenantId, &isOutgoingRead) + FindShares("TargetTenantId", tenantId, &isIncomingRead);
 	if (!isOutgoingRead || !isIncomingRead){
 		SendErrorMessage(0, QStringLiteral("The document shares of tenant '%1' could not be read completely").arg(QString::fromUtf8(tenantId)), "CDocumentShareManagerComp");
 
-		return 0;
+		return false;
 	}
 
-	const QByteArrayList endedShareIds = FindSharesOfEndedRelationships(tenantId, relatedTenants, shares);
-	int removedCount = 0;
-	if (!endedShareIds.isEmpty()){
-		// The old shares are still stored: no partner is trusted until they go, the next request tries again
-		if (!const_cast<CDocumentShareManagerComp*>(this)->RemoveShares(endedShareIds)){
-			SendErrorMessage(0, QStringLiteral("Unable to remove %1 document shares of tenant '%2' of ended relationships").arg(QString::number(endedShareIds.size()), QString::fromUtf8(tenantId)), "CDocumentShareManagerComp");
-
-			return 0;
-		}
-
-		removedCount = imtbase::narrow_cast<int>(endedShareIds.size());
-
-		SendInfoMessage(0, QStringLiteral("Removed %1 document shares of tenant '%2' of ended relationships").arg(QString::number(removedCount), QString::fromUtf8(tenantId)), "CDocumentShareManagerComp");
-	}
-
-	RelatedTenantsCacheItem cacheItem;
-	cacheItem.expiresAt = now + qint64(qMax(0, *m_relationshipCacheTimeoutAttrPtr)) * 1000;
-	for (const RelatedTenantInfo& relatedTenant : relatedTenants){
-		if (!relatedTenant.sharingContractIds.isEmpty()){
-			cacheItem.tenantIds << relatedTenant.tenantId;
-		}
-	}
-
-	QMutexLocker locker(&m_relatedTenantsCacheMutex);
-	m_relatedTenantsCache.insert(tenantId, cacheItem);
-	effectiveTenantIds = cacheItem.tenantIds;
-
-	return removedCount;
-}
-
-
-bool CDocumentShareManagerComp::IsOfEarlierRelationship(const IDocumentShareInfo& share, const QDateTime& relatedSince) const
-{
-	// The clocks of the servers may differ a little, an unknown time decides nothing
-	const QDateTime createdAt = share.GetCreatedAt();
-
-	return relatedSince.isValid() && createdAt.isValid() && createdAt.addSecs(s_clockToleranceSecs) < relatedSince;
-}
-
-
-QByteArrayList CDocumentShareManagerComp::FindSharesOfEndedRelationships(
-			const QByteArray& tenantId,
-			const RelatedTenantInfos& relatedTenants,
-			const DocumentShares& shares) const
-{
-	// A link outside its period still exists: its shares grant nothing until it is in force again
 	QHash<QByteArray, RelatedTenantInfo> relatedByTenant;
 	for (const RelatedTenantInfo& relatedTenant : relatedTenants){
 		relatedByTenant.insert(relatedTenant.tenantId, relatedTenant);
 	}
 
-	QByteArrayList retVal;
+	CDocumentShareManagerComp* self = const_cast<CDocumentShareManagerComp*>(this);
+
+	bool retVal = true;
+	QByteArrayList removedShareIds;
+	QByteArrayList boundShareIds;
 	for (const IDocumentShareInfoSharedPtr& sharePtr : shares){
 		const bool isOwner = sharePtr->GetOwnerTenantId() == tenantId;
-		if (!isOwner && sharePtr->GetTargetTenantId() != tenantId){
+		if (!sharePtr->GetContractId().isEmpty() || (!isOwner && sharePtr->GetTargetTenantId() != tenantId)){
 			continue;
 		}
 
-		// A share made under a contract ends with it
+		if (removedShareIds.contains(sharePtr->GetShareId()) || boundShareIds.contains(sharePtr->GetShareId())){
+			continue;
+		}
+
 		const QByteArray partnerTenantId = isOwner ? sharePtr->GetTargetTenantId() : sharePtr->GetOwnerTenantId();
 		const auto relatedIter = relatedByTenant.constFind(partnerTenantId);
-		const bool isEnded = relatedIter == relatedByTenant.constEnd()
-					|| IsOfEarlierRelationship(*sharePtr, relatedIter->relatedSince)
-					|| (!sharePtr->GetContractId().isEmpty() && !relatedIter->relatedContractIds.contains(sharePtr->GetContractId()));
-		if (isEnded && !retVal.contains(sharePtr->GetShareId())){
-			retVal.append(sharePtr->GetShareId());
+		QByteArray contractId;
+		if (relatedIter != relatedByTenant.constEnd()){
+			contractId = !relatedIter->sharingContractIds.isEmpty()
+						? relatedIter->sharingContractIds.first()
+						: relatedIter->relatedContractIds.value(0);
 		}
+
+		if (contractId.isEmpty()){
+			removedShareIds << sharePtr->GetShareId();
+
+			continue;
+		}
+
+		IDocumentShareInfoUniquePtr boundSharePtr = m_shareFactoryCompPtr.CreateInstance();
+		if (!boundSharePtr.IsValid() || !boundSharePtr->CopyFrom(*sharePtr)){
+			retVal = false;
+
+			continue;
+		}
+
+		boundSharePtr->SetContractId(contractId);
+		if (!self->StoreShare(*boundSharePtr, false)){
+			SendErrorMessage(0, QStringLiteral("The document share '%1' could not be bound to the contract '%2'").arg(QString::fromUtf8(sharePtr->GetShareId()), QString::fromUtf8(contractId)), "CDocumentShareManagerComp");
+			retVal = false;
+
+			continue;
+		}
+
+		boundShareIds << sharePtr->GetShareId();
+	}
+
+	if (!removedShareIds.isEmpty()){
+		if (!self->RemoveShares(removedShareIds)){
+			SendErrorMessage(0, QStringLiteral("Unable to remove %1 document shares of tenant '%2' without a contract").arg(QString::number(removedShareIds.size()), QString::fromUtf8(tenantId)), "CDocumentShareManagerComp");
+
+			return false;
+		}
+	}
+
+	changedCount = imtbase::narrow_cast<int>(boundShareIds.size() + removedShareIds.size());
+	if (changedCount > 0){
+		SendInfoMessage(0, QStringLiteral("Bound %1 and removed %2 document shares of tenant '%3' made before the shares were bound to the contracts")
+					.arg(QString::number(boundShareIds.size()), QString::number(removedShareIds.size()), QString::fromUtf8(tenantId)), "CDocumentShareManagerComp");
 	}
 
 	return retVal;

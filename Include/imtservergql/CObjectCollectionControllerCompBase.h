@@ -384,7 +384,7 @@ protected:
 	/**
 		Add the sharing fields to a list item: the related organizations and the access level of the requesting one.
 	*/
-	void SetupSharingInfo(const imtgql::CGqlRequest& gqlRequest, const QByteArray& objectId, QJsonObject& itemObj) const;
+	void SetupSharingInfo(const imtauth::ITenantFilterParam* tenantFilterPtr, const QByteArray& objectId, QJsonObject& itemObj) const;
 	void AppendSharingMetaInfo(const imtgql::CGqlRequest& gqlRequest, const QByteArray& objectId, QList<sdl::V1_0::imtbase::CParameter>& parameters) const;
 	QJsonObject CreateElementMetaInfoResponse(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const;
 

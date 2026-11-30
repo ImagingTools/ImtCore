@@ -46,6 +46,15 @@ enum SharingScope
 };
 
 
+/**
+	Key of the pair of an owner organization and a contract under which documents are shared.
+*/
+inline QByteArray MakeShareKey(const QByteArray& ownerTenantId, const QByteArray& contractId)
+{
+	return ownerTenantId + '/' + contractId;
+}
+
+
 class ITenantFilterParam: virtual public iser::ISerializable
 {
 public:
@@ -86,6 +95,23 @@ public:
 	virtual QByteArrayList GetShareOwnerTenantIds() const = 0;
 	virtual bool IsShareOwnerRestrictionEnabled() const = 0;
 	virtual void SetShareOwnerTenantIds(const QByteArrayList& tenantIds, bool restrictionEnabled) = 0;
+
+	/**
+		The pairs of an owner organization and a contract whose shares are effective for the tenant now,
+		as "<ownerTenantId>/<contractId>" (\see imtauth::MakeShareKey).
+		While the restriction is enabled a document shared under any other pair is not selected.
+		It takes the place of the restriction by the share owners when both are enabled.
+	*/
+	virtual QByteArrayList GetEffectiveShareKeys() const = 0;
+	virtual bool IsShareKeyRestrictionEnabled() const = 0;
+	virtual void SetEffectiveShareKeys(const QByteArrayList& shareKeys, bool restrictionEnabled) = 0;
+
+	/**
+		The user may distribute the documents the tenant received: they see the ones not given to any group yet.
+		Without the group restriction every received document is seen anyway.
+	*/
+	virtual bool IsShareDistributor() const = 0;
+	virtual void SetShareDistributor(bool isDistributor) = 0;
 
 	/**
 		Revision of the document shares (IDocumentShareManager::GetSharesRevision) the filter was made for.

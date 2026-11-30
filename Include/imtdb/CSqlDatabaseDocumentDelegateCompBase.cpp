@@ -1288,6 +1288,13 @@ bool CSqlDatabaseDocumentDelegateCompBase::EnsureDocumentShareTableExists() cons
 		}
 	}
 
+	// A table made by an earlier version is brought to the current one, as the filters below read its new columns
+	if (!UpgradeDocumentSharesTable(*m_databaseEngineCompPtr, CreateDocumentShareTableName())){
+		qWarning() << __FILE__ << __LINE__
+					<< "\n\t| DocumentShares table could not be brought to the current version";
+		return false;
+	}
+
 	m_documentShareTableInitialized = true;
 
 	return true;
@@ -1517,18 +1524,39 @@ QString CSqlDatabaseDocumentDelegateCompBase::CreateIncomingShareFilterQuery(con
 				+ QStringLiteral(R"( AND documentShares."AccessLevel" >= )") + QString::number(tenantFilter.GetMinimumAccessLevel())
 				+ QStringLiteral(R"( AND (documentShares."ValidUntil" IS NULL OR documentShares."ValidUntil" > )") + currentTime + ')';
 
+	// Who of the organization sees a received document is its own decision: every member, some groups, or the distributors only
 	if (tenantFilter.IsGroupRestrictionEnabled()){
 		QStringList groupConditions;
-		groupConditions << QStringLiteral(R"(documentShares."TargetGroupIds" = '')");
-
 		for (const QByteArray& groupId : tenantFilter.GetUserGroupIds()){
 			groupConditions << QStringLiteral(R"(documentShares."TargetGroupIds" LIKE '%,)") + SqlEncode(groupId) + QStringLiteral(",%'");
 		}
 
-		retVal += QStringLiteral(" AND (") + groupConditions.join(QStringLiteral(" OR ")) + ')';
+		QStringList distributionConditions;
+		distributionConditions << QStringLiteral(R"(documentShares."DistributionMode" = %1)").arg(QString::number(imtauth::IDocumentShareInfo::DDM_ALL_MEMBERS));
+		if (!groupConditions.isEmpty()){
+			distributionConditions << QStringLiteral(R"((documentShares."DistributionMode" = %1 AND (%2)))")
+						.arg(QString::number(imtauth::IDocumentShareInfo::DDM_GROUPS), groupConditions.join(QStringLiteral(" OR ")));
+		}
+
+		if (tenantFilter.IsShareDistributor()){
+			distributionConditions << QStringLiteral(R"(documentShares."DistributionMode" = %1)").arg(QString::number(imtauth::IDocumentShareInfo::DDM_UNDISTRIBUTED));
+		}
+
+		retVal += QStringLiteral(" AND (") + distributionConditions.join(QStringLiteral(" OR ")) + ')';
 	}
 
-	if (tenantFilter.IsShareOwnerRestrictionEnabled()){
+	// A share gives access while the link of the two in its contract is in force and allows to share
+	if (tenantFilter.IsShareKeyRestrictionEnabled()){
+		QStringList shareKeys;
+		for (const QByteArray& shareKey : tenantFilter.GetEffectiveShareKeys()){
+			shareKeys << '\'' + SqlEncode(shareKey) + '\'';
+		}
+
+		retVal += shareKeys.isEmpty()
+					? QStringLiteral(" AND 1 = 0")
+					: QStringLiteral(R"( AND documentShares."OwnerTenantId" || '/' || documentShares."ContractId" IN ()") + shareKeys.join(QStringLiteral(", ")) + ')';
+	}
+	else if (tenantFilter.IsShareOwnerRestrictionEnabled()){
 		QStringList ownerIds;
 		for (const QByteArray& ownerTenantId : tenantFilter.GetShareOwnerTenantIds()){
 			ownerIds << '\'' + SqlEncode(ownerTenantId) + '\'';

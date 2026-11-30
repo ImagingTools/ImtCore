@@ -10,6 +10,7 @@
 
 // ImtCore includes
 #include <imtauth/IDocumentShareInfo.h>
+#include <imtauth/ITenantFilterParam.h>
 
 
 namespace imtauth
@@ -28,9 +29,12 @@ class IDocumentShareManager: virtual public istd::IChangeable
 {
 public:
 	/**
-		Share a document with the target tenant of \a shareInfo, or update the existing share.
-		The owner and the target tenant must be different and related by an active tenant relationship.
-		The share ID, the status, the target groups and the tenant names of \a shareInfo are set by the manager.
+		Share a document with the target tenant of \a shareInfo under its contract, or update the existing share
+		of the document with this tenant under this contract (level, validity, message).
+		The link of the owner and the target tenant in the contract must be in force and allow to share documents.
+		Without a contract the share is made under the first contract of the two that allows it.
+		A share the target tenant declined stays declined.
+		The share ID, the status, the distribution and the tenant names of \a shareInfo are set by the manager.
 		\return Share ID, empty if the share was refused.
 	*/
 	virtual QByteArray ShareDocument(const IDocumentShareInfo& shareInfo, QString* errorMessagePtr = nullptr) = 0;
@@ -46,9 +50,14 @@ public:
 	virtual bool SetShareStatus(const QByteArrayList& shareIds, IDocumentShareInfo::ShareStatus status) = 0;
 
 	/**
-		Restrict a share to members of the given target tenant groups. An empty list removes the restriction.
+		Restrict a share to members of the given target tenant groups. An empty list gives it to every member.
 	*/
 	virtual bool SetShareTargetGroups(const QByteArray& shareId, const QByteArrayList& groupIds) = 0;
+	/**
+		Set who of the target tenant sees the documents of the shares: the decision of the target tenant.
+		\param groupIds The groups for IDocumentShareInfo::DDM_GROUPS, ignored otherwise.
+	*/
+	virtual bool SetShareDistribution(const QByteArrayList& shareIds, IDocumentShareInfo::DistributionMode mode, const QByteArrayList& groupIds) = 0;
 
 	/**
 		Get a share by its ID. Returns an invalid pointer if the share does not exist.
@@ -71,18 +80,33 @@ public:
 	virtual DocumentShares GetOutgoingShares(const QByteArray& ownerTenantId) const = 0;
 
 	/**
-		Organizations whose shares are effective for the tenant: the ones it has a relationship with that is valid now.
-		A share of a relationship outside its validity period grants nothing but stays.
-		Reading the relationships anew removes the shares of the ended ones, as RemoveUnrelatedShares() does.
+		Organizations whose shares may be effective for the tenant: the ones linked with it now by a contract allowing to share.
+		\see GetEffectiveShareKeys, which tells the contracts as well.
 	*/
 	virtual QByteArrayList GetShareOwnerTenantIds(const QByteArray& targetTenantId) const = 0;
 
 	/**
-		Remove the given and received shares of a tenant with the organizations it has no active relationship with any more,
-		or that are left from an earlier period of relationships.
-		Nothing is removed when the relationships of the tenant cannot be read.
-		The relationships read are reused for a while, a repeated call within that time removes nothing.
-		\return The number of the removed shares.
+		The pairs of an owner organization and a contract whose shares give the tenant access now (\see MakeShareKey):
+		the link of the two in the contract, or in a contract replacing it, is in force and allows to share documents.
+		A share of a contract that ended grants nothing but stays.
+		Empty when the contracts of the tenant cannot be read.
+	*/
+	virtual QByteArrayList GetEffectiveShareKeys(const QByteArray& targetTenantId) const = 0;
+
+	/**
+		The highest level the effective shares of the document give the tenant and the user of \a tenantFilter,
+		with respect to the distribution. DAL_NONE when no share gives access.
+		\param tenantFilter The tenant, the groups of the user, the group restriction and IsShareDistributor.
+	*/
+	virtual IDocumentShareInfo::AccessLevel GetEffectiveAccessLevel(const QByteArray& entityId, const ITenantFilterParam& tenantFilter) const = 0;
+
+	/**
+		Bind the given and received shares of a tenant made before the shares were bound to the contracts:
+		a share gets the first contract of the two that allows to share, otherwise the first one not ended;
+		a share of two organizations without such a contract grants nothing and is removed.
+		Nothing changes when the contracts of the tenant cannot be read.
+		The contracts read are reused for a while, a repeated call within that time changes nothing.
+		\return The number of the bound and removed shares.
 	*/
 	virtual int RemoveUnrelatedShares(const QByteArray& tenantId) = 0;
 

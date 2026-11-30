@@ -147,7 +147,17 @@ public:
 	// The relationships are kept for this product only, as the contracts are
 	static const inline QByteArray s_productId = QByteArrayLiteral("ProLife");
 
-	void AddRelationship(const QByteArray& tenantId, const QByteArray& otherTenantId, const QDateTime& relatedSince = QDateTime(), bool isEffective = true);
+	/**
+		Link the two by a contract. Several contracts of the same two are told as one related organization, as the contracts are.
+		\param contractId [optional] The contract; ContractOf(tenantId, otherTenantId) if empty.
+	*/
+	void AddRelationship(
+				const QByteArray& tenantId,
+				const QByteArray& otherTenantId,
+				const QDateTime& relatedSince = QDateTime(),
+				bool isEffective = true,
+				const QByteArray& contractId = QByteArray());
+	static QByteArray ContractOf(const QByteArray& tenantId, const QByteArray& otherTenantId);
 	void SetReadable(bool isReadable);
 	/// The relationships are answered, but the read is reported incomplete, e.g. part of their history is missing.
 	void SetPartialRead(bool isPartial);
@@ -163,6 +173,7 @@ private:
 		QByteArray otherTenantId;
 		QDateTime relatedSince;
 		bool isEffective = true;
+		QByteArray contractId;
 	};
 
 	QList<Relationship> m_relationships;

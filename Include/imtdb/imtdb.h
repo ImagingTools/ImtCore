@@ -313,6 +313,21 @@ bool AddColumnIfMissing(
 			const QString& defaultValue = QString());
 
 
+/**
+ * \brief Brings a table of the document shares made by an earlier version to the current shape.
+ *
+ * Adds the columns of the contract and of the distribution (a share with target groups gets the distribution to
+ * these groups, any other one to every member), and replaces the uniqueness of a document and a target organization
+ * by the uniqueness of a document, a target organization and a contract: one document may be shared with an
+ * organization under several contracts. A table of the current shape is left as it is.
+ *
+ * \param databaseEngine  The engine of the database holding the table.
+ * \param tableName       The quoted table name, with the schema if any (e.g. "public"."DocumentShares").
+ * \return False if the table could not be read or changed.
+ */
+bool UpgradeDocumentSharesTable(const IDatabaseEngine& databaseEngine, const QString& tableName);
+
+
 } // namespace imtdb
 
 

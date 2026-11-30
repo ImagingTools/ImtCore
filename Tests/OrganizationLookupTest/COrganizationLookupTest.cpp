@@ -25,6 +25,7 @@
 #include <imtauth/CProductPermissionSnapshot.h>
 #include <imtauth/CDocumentShareInfoComp.h>
 #include <imtauth/CDocumentShareManagerComp.h>
+#include <imtauth/CTenantFilterParam.h>
 #include <imtauth/CPersonalAccessToken.h>
 #include <imtauth/CPersonalAccessTokenManagerComp.h>
 #include <imtauth/CTenantConnection.h>
@@ -236,11 +237,16 @@ public:
 		manager->InitComponent();
 	}
 
+	/**
+		Store a share as it is. Without a contract it is a share made before the shares were bound to the contracts.
+	*/
 	QByteArray Add(
 				const QByteArray& ownerTenantId,
 				const QByteArray& targetTenantId,
 				const QDateTime& createdAt = QDateTime(),
-				const QByteArray& entityId = QByteArray())
+				const QByteArray& entityId = QByteArray(),
+				const QByteArray& contractId = QByteArray(),
+				imtauth::IDocumentShareInfo::AccessLevel accessLevel = imtauth::IDocumentShareInfo::DAL_VIEW)
 	{
 		const QByteArray shareId = NewId();
 
@@ -251,10 +257,16 @@ public:
 		share.SetCreatedAt(createdAt);
 		share.SetOwnerTenantId(ownerTenantId);
 		share.SetTargetTenantId(targetTenantId);
-		share.SetAccessLevel(imtauth::IDocumentShareInfo::DAL_VIEW);
+		share.SetContractId(contractId);
+		share.SetAccessLevel(accessLevel);
 		share.SetStatus(imtauth::IDocumentShareInfo::DSS_ACTIVE);
 
 		return collection->AddObject("DocumentShare", share, shareId);
+	}
+
+	imtauth::IDocumentShareInfoUniquePtr Stored(const QByteArray& shareId)
+	{
+		return manager.GetImpl().GetShare(shareId);
 	}
 
 	QByteArrayList StoredShareIds()
@@ -282,6 +294,24 @@ public:
 	icomp::TSimComponentsFactory<imtauth::CDocumentShareInfoComp> shareFactory;
 	icomp::TSimSharedComponentPtr<imtauth::CDocumentShareManagerComp> manager;
 };
+
+
+imtauth::CIdentifiableDocumentShareInfo ShareOf(
+			const QByteArray& entityId,
+			const QByteArray& ownerTenantId,
+			const QByteArray& targetTenantId,
+			const QByteArray& contractId = QByteArray())
+{
+	imtauth::CIdentifiableDocumentShareInfo share;
+	share.SetCollectionId("Customers");
+	share.SetEntityId(entityId);
+	share.SetOwnerTenantId(ownerTenantId);
+	share.SetTargetTenantId(targetTenantId);
+	share.SetContractId(contractId);
+	share.SetAccessLevel(imtauth::IDocumentShareInfo::DAL_VIEW);
+
+	return share;
+}
 
 
 QByteArray WrongCode(const QByteArray& code)
@@ -738,7 +768,7 @@ void COrganizationLookupTest::testGetInvitationsByUser_LoadsOnlyTheUsers()
 
 // Document shares
 
-void COrganizationLookupTest::testRemoveUnrelatedShares_RemovesTheSharesWithoutRelationship()
+void COrganizationLookupTest::testRemoveUnrelatedShares_BindsTheSharesMadeBeforeTheContracts()
 {
 	CShareFixture fixture;
 
@@ -754,8 +784,13 @@ void COrganizationLookupTest::testRemoveUnrelatedShares_RemovesTheSharesWithoutR
 	fixture.Add(formerPartnerId, tenantId);
 	const QByteArray foreignShareId = fixture.Add(otherTenantId, formerPartnerId);
 
-	QCOMPARE(fixture.Manager().RemoveUnrelatedShares(tenantId), 2);
+	// The shares with the partner get its contract; the ones of two organizations without a contract grant nothing and go
+	QCOMPARE(fixture.Manager().RemoveUnrelatedShares(tenantId), 4);
 	QCOMPARE(fixture.StoredShareIds(), Sorted({givenToPartnerId, receivedFromPartnerId, foreignShareId}));
+	const QByteArray contractId = CTestRelationshipProviderComp::ContractOf(tenantId, partnerId);
+	QCOMPARE(fixture.Stored(givenToPartnerId)->GetContractId(), contractId);
+	QCOMPARE(fixture.Stored(receivedFromPartnerId)->GetContractId(), contractId);
+	QVERIFY(fixture.Stored(foreignShareId)->GetContractId().isEmpty());
 	QVERIFY(fixture.Collection().GetUnknownFieldIds().isEmpty());
 
 	QCOMPARE(fixture.Manager().RemoveUnrelatedShares(tenantId), 0);
@@ -791,81 +826,84 @@ void COrganizationLookupTest::testRemoveUnrelatedShares_CollectionWithoutFilters
 	fixture.Add(tenantId, NewId());
 	const QByteArray foreignShareId = fixture.Add(NewId(), NewId());
 
-	QCOMPARE(fixture.Manager().RemoveUnrelatedShares(tenantId), 1);
-	QCOMPARE(fixture.StoredShareIds(), Sorted({givenToPartnerId, foreignShareId}));
-}
-
-
-void COrganizationLookupTest::testRemoveUnrelatedShares_RemovesTheSharesOfAnEarlierRelationship()
-{
-	CShareFixture fixture;
-
-	const QDateTime now = QDateTime::currentDateTimeUtc();
-	const QByteArray tenantId = NewId();
-	const QByteArray partnerId = NewId();
-	const QByteArray unknownTimePartnerId = NewId();
-	fixture.Relationships().AddRelationship(tenantId, partnerId, now);
-	fixture.Relationships().AddRelationship(tenantId, unknownTimePartnerId);
-
-	fixture.Add(tenantId, partnerId, now.addSecs(-3600));
-	fixture.Add(partnerId, tenantId, now.addSecs(-3600));
-	const QByteArray withinToleranceId = fixture.Add(tenantId, partnerId, now.addSecs(-60));
-	const QByteArray currentId = fixture.Add(partnerId, tenantId, now.addSecs(5));
-	const QByteArray unknownTimeId = fixture.Add(tenantId, unknownTimePartnerId, now.addSecs(-3600));
-
 	QCOMPARE(fixture.Manager().RemoveUnrelatedShares(tenantId), 2);
-	QCOMPARE(fixture.StoredShareIds(), Sorted({withinToleranceId, currentId, unknownTimeId}));
+	QCOMPARE(fixture.StoredShareIds(), Sorted({givenToPartnerId, foreignShareId}));
+	QVERIFY(fixture.Stored(foreignShareId)->GetContractId().isEmpty());
 }
 
 
-void COrganizationLookupTest::testGetShareOwnerTenantIds_DropsTheSharesOfAnEarlierRelationship()
+void COrganizationLookupTest::testRemoveUnrelatedShares_KeepsTheSharesOfAContractThatEnded()
 {
 	CShareFixture fixture;
 
-	const QDateTime now = QDateTime::currentDateTimeUtc();
 	const QByteArray tenantId = NewId();
-	const QByteArray formerPartnerId = NewId();
 	const QByteArray partnerId = NewId();
-	fixture.Relationships().AddRelationship(tenantId, formerPartnerId, now);
-	fixture.Relationships().AddRelationship(tenantId, partnerId, now.addSecs(-7200));
+	const QByteArray endedContractId = NewId();
+	fixture.Relationships().AddRelationship(tenantId, partnerId);
 
-	fixture.Add(formerPartnerId, tenantId, now.addSecs(-3600));
-	const QByteArray partnerShareId = fixture.Add(partnerId, tenantId, now.addSecs(-3600));
+	const QByteArray endedShareId = fixture.Add(partnerId, tenantId, QDateTime(), NewId(), endedContractId);
+	const QByteArray currentShareId = fixture.Add(partnerId, tenantId, QDateTime(), NewId(), CTestRelationshipProviderComp::ContractOf(tenantId, partnerId));
 
-	// Both relationships are active: the share of the earlier one goes, the owners stay
-	QCOMPARE(Sorted(fixture.Manager().GetShareOwnerTenantIds(tenantId)), Sorted({formerPartnerId, partnerId}));
-	QCOMPARE(fixture.StoredShareIds(), QByteArrayList({partnerShareId}));
+	// A share of a contract that ended grants nothing but stays as the history of the contract
+	QCOMPARE(fixture.Manager().RemoveUnrelatedShares(tenantId), 0);
+	QCOMPARE(fixture.StoredShareIds(), Sorted({endedShareId, currentShareId}));
+	QCOMPARE(fixture.Manager().GetEffectiveShareKeys(tenantId), QByteArrayList({imtauth::MakeShareKey(partnerId, CTestRelationshipProviderComp::ContractOf(tenantId, partnerId))}));
 }
 
 
-void COrganizationLookupTest::testShareDocument_ReplacesTheShareOfAnEarlierRelationship()
+void COrganizationLookupTest::testGetEffectiveShareKeys_TellsEveryContractInForce()
 {
 	CShareFixture fixture;
 
-	const QDateTime now = QDateTime::currentDateTimeUtc();
 	const QByteArray tenantId = NewId();
 	const QByteArray partnerId = NewId();
-	fixture.Relationships().AddRelationship(tenantId, partnerId, now);
+	const QByteArray firstContractId = NewId();
+	const QByteArray secondContractId = NewId();
+	const QByteArray endedContractId = NewId();
+	fixture.Relationships().AddRelationship(tenantId, partnerId, QDateTime(), true, firstContractId);
+	fixture.Relationships().AddRelationship(partnerId, tenantId, QDateTime(), true, secondContractId);
+	fixture.Relationships().AddRelationship(tenantId, partnerId, QDateTime(), false, endedContractId);
+
+	QCOMPARE(Sorted(fixture.Manager().GetEffectiveShareKeys(tenantId)), Sorted({imtauth::MakeShareKey(partnerId, firstContractId), imtauth::MakeShareKey(partnerId, secondContractId)}));
+	QCOMPARE(fixture.Manager().GetShareOwnerTenantIds(tenantId), QByteArrayList({partnerId}));
+	QVERIFY(fixture.Manager().GetEffectiveShareKeys(QByteArray()).isEmpty());
+}
+
+
+void COrganizationLookupTest::testShareDocument_SharesUnderEachContract()
+{
+	CShareFixture fixture;
+
+	const QByteArray tenantId = NewId();
+	const QByteArray partnerId = NewId();
+	const QByteArray firstContractId = NewId();
+	const QByteArray secondContractId = NewId();
+	fixture.Relationships().AddRelationship(tenantId, partnerId, QDateTime(), true, firstContractId);
+	fixture.Relationships().AddRelationship(tenantId, partnerId, QDateTime(), true, secondContractId);
 
 	const QByteArray entityId = NewId();
-	const QByteArray staleShareId = fixture.Add(tenantId, partnerId, now.addSecs(-3600), entityId);
-
-	imtauth::CIdentifiableDocumentShareInfo share;
-	share.SetCollectionId("Customers");
-	share.SetEntityId(entityId);
-	share.SetOwnerTenantId(tenantId);
-	share.SetTargetTenantId(partnerId);
-	share.SetAccessLevel(imtauth::IDocumentShareInfo::DAL_VIEW);
+	imtauth::CIdentifiableDocumentShareInfo share = ShareOf(entityId, tenantId, partnerId, firstContractId);
 
 	QString errorMessage;
-	const QByteArray shareId = fixture.Manager().ShareDocument(share, &errorMessage);
-	QVERIFY2(!shareId.isEmpty(), qPrintable(errorMessage));
-	QVERIFY(shareId != staleShareId);
-	QCOMPARE(fixture.StoredShareIds(), QByteArrayList({shareId}));
+	const QByteArray firstShareId = fixture.Manager().ShareDocument(share, &errorMessage);
+	QVERIFY2(!firstShareId.isEmpty(), qPrintable(errorMessage));
 
-	// Sharing again within the same relationship updates the share
-	QCOMPARE(fixture.Manager().ShareDocument(share, &errorMessage), shareId);
-	QCOMPARE(fixture.StoredShareIds(), QByteArrayList({shareId}));
+	// The same document goes to the same organization under another contract as another share
+	share.SetContractId(secondContractId);
+	share.SetAccessLevel(imtauth::IDocumentShareInfo::DAL_EDIT);
+	const QByteArray secondShareId = fixture.Manager().ShareDocument(share, &errorMessage);
+	QVERIFY2(!secondShareId.isEmpty(), qPrintable(errorMessage));
+	QVERIFY(secondShareId != firstShareId);
+	QCOMPARE(fixture.StoredShareIds(), Sorted({firstShareId, secondShareId}));
+	QCOMPARE(fixture.Stored(secondShareId)->GetContractId(), secondContractId);
+	QCOMPARE(fixture.Stored(secondShareId)->GetAccessLevel(), imtauth::IDocumentShareInfo::DAL_EDIT);
+
+	// Sharing again under a contract changes its share; a request without a contract takes the first one of the two
+	share.SetContractId(QByteArray());
+	share.SetAccessLevel(imtauth::IDocumentShareInfo::DAL_EDIT);
+	QCOMPARE(fixture.Manager().ShareDocument(share, &errorMessage), firstShareId);
+	QCOMPARE(fixture.Stored(firstShareId)->GetAccessLevel(), imtauth::IDocumentShareInfo::DAL_EDIT);
+	QCOMPARE(fixture.StoredShareIds(), Sorted({firstShareId, secondShareId}));
 }
 
 
@@ -1038,10 +1076,14 @@ void COrganizationLookupTest::testRemoveUnrelatedShares_KeepsTheSharesOfARelatio
 	fixture.Add(partnerId, tenantId, QDateTime::currentDateTimeUtc().addDays(-10));
 	const QByteArrayList storedIds = fixture.StoredShareIds();
 
-	// The relationship exists but is not valid now: its shares grant nothing and stay until it is valid again
-	QCOMPARE(fixture.Manager().RemoveUnrelatedShares(tenantId), 0);
+	// The contract exists but its link is not in force now: its shares get it, grant nothing and stay until it is in force again
+	QCOMPARE(fixture.Manager().RemoveUnrelatedShares(tenantId), 2);
+	QVERIFY(fixture.Manager().GetEffectiveShareKeys(tenantId).isEmpty());
 	QVERIFY(fixture.Manager().GetShareOwnerTenantIds(tenantId).isEmpty());
 	QCOMPARE(fixture.StoredShareIds(), storedIds);
+	for (const QByteArray& shareId : storedIds){
+		QCOMPARE(fixture.Stored(shareId)->GetContractId(), CTestRelationshipProviderComp::ContractOf(tenantId, partnerId));
+	}
 }
 
 
@@ -1124,7 +1166,7 @@ void COrganizationLookupTest::testFindTenantIdsByName_SemicolonAndBackslashStayO
 }
 
 
-void COrganizationLookupTest::testGetShareOwnerTenantIds_FailedRemovalTrustsNoPartner()
+void COrganizationLookupTest::testGetEffectiveShareKeys_FailedRemovalIsTriedAgain()
 {
 	CShareFixture fixture;
 
@@ -1132,16 +1174,20 @@ void COrganizationLookupTest::testGetShareOwnerTenantIds_FailedRemovalTrustsNoPa
 	const QByteArray partnerId = NewId();
 	fixture.Relationships().AddRelationship(tenantId, partnerId);
 	fixture.Add(tenantId, partnerId);
-	fixture.Add(NewId(), tenantId);
+	const QByteArray unrelatedShareId = fixture.Add(NewId(), tenantId);
 
-	// The share of an ended relationship is still stored, so its owner must not be trusted again
+	// A share without a contract grants nothing, so the partner is trusted while it stays; the removal is tried again
+	const QByteArrayList expectedKeys = {imtauth::MakeShareKey(partnerId, CTestRelationshipProviderComp::ContractOf(tenantId, partnerId))};
 	fixture.Collection().SetRemovalFailing(true);
-	QVERIFY(fixture.Manager().GetShareOwnerTenantIds(tenantId).isEmpty());
-	QVERIFY(fixture.Manager().GetShareOwnerTenantIds(tenantId).isEmpty());
+	QCOMPARE(fixture.Manager().GetEffectiveShareKeys(tenantId), expectedKeys);
+	QCOMPARE(fixture.Manager().GetEffectiveShareKeys(tenantId), expectedKeys);
 	QCOMPARE(fixture.Relationships().GetReadCount(), 2);
+	QVERIFY(fixture.StoredShareIds().contains(unrelatedShareId));
 
 	fixture.Collection().SetRemovalFailing(false);
-	QCOMPARE(fixture.Manager().GetShareOwnerTenantIds(tenantId), QByteArrayList({partnerId}));
+	QCOMPARE(fixture.Manager().GetEffectiveShareKeys(tenantId), expectedKeys);
+	QVERIFY(!fixture.StoredShareIds().contains(unrelatedShareId));
+	QCOMPARE(fixture.Manager().GetEffectiveShareKeys(tenantId), expectedKeys);
 	QCOMPARE(fixture.Relationships().GetReadCount(), 3);
 }
 
@@ -1345,32 +1391,11 @@ void COrganizationLookupTest::testRevokeInvitationsSentBy_ReportsAnUnreadInvitat
 }
 
 
-namespace
-{
-
-
-imtauth::CIdentifiableDocumentShareInfo ShareOf(const QByteArray& entityId, const QByteArray& ownerTenantId, const QByteArray& targetTenantId)
-{
-	imtauth::CIdentifiableDocumentShareInfo share;
-	share.SetCollectionId("Customers");
-	share.SetEntityId(entityId);
-	share.SetOwnerTenantId(ownerTenantId);
-	share.SetTargetTenantId(targetTenantId);
-	share.SetAccessLevel(imtauth::IDocumentShareInfo::DAL_VIEW);
-
-	return share;
-}
-
-
-} // anonymous namespace
-
-
 void COrganizationLookupTest::testShareDocument_RefusesUnreadRelationships()
 {
 	CShareFixture fixture;
 
-	// The relationship started long before the share, but the part of its history that says so cannot be read:
-	// the answered start is too late and would take the live share for one of an earlier relationship
+	// The contracts of the organization cannot be read completely: the share is refused, the existing one stays
 	const QDateTime now = QDateTime::currentDateTimeUtc();
 	const QByteArray tenantId = NewId();
 	const QByteArray partnerId = NewId();
@@ -1407,43 +1432,187 @@ void COrganizationLookupTest::testShareDocument_RefusesAnUnreadShareOfTheDocumen
 }
 
 
-void COrganizationLookupTest::testShareDocument_RefusesWhenTheEarlierShareStays()
+void COrganizationLookupTest::testShareDocument_BindsTheShareMadeBeforeTheContracts()
 {
 	CShareFixture fixture;
 
-	const QDateTime now = QDateTime::currentDateTimeUtc();
 	const QByteArray tenantId = NewId();
 	const QByteArray partnerId = NewId();
-	fixture.Relationships().AddRelationship(tenantId, partnerId, now);
+	fixture.Relationships().AddRelationship(tenantId, partnerId);
 	const QByteArray entityId = NewId();
-	const QByteArray staleShareId = fixture.Add(tenantId, partnerId, now.addSecs(-3600), entityId);
+	const QByteArray unboundShareId = fixture.Add(tenantId, partnerId, QDateTime(), entityId);
 
-	fixture.Collection().SetRemovalFailing(true);
+	// The share without a contract becomes the share under the contract named, no second one is made beside it
+	const QByteArray contractId = CTestRelationshipProviderComp::ContractOf(tenantId, partnerId);
 	QString errorMessage;
-	QVERIFY(fixture.Manager().ShareDocument(ShareOf(entityId, tenantId, partnerId), &errorMessage).isEmpty());
-	QVERIFY(!errorMessage.isEmpty());
-	QCOMPARE(fixture.StoredShareIds(), QByteArrayList({staleShareId}));
+	QCOMPARE(fixture.Manager().ShareDocument(ShareOf(entityId, tenantId, partnerId, contractId), &errorMessage), unboundShareId);
+	QCOMPARE(fixture.StoredShareIds(), QByteArrayList({unboundShareId}));
+	QCOMPARE(fixture.Stored(unboundShareId)->GetContractId(), contractId);
 }
 
 
-void COrganizationLookupTest::testGetShareOwnerTenantIds_UnreadShareTrustsNoPartner()
+void COrganizationLookupTest::testShareDocument_RefusesAContractNotAllowingToShare()
 {
 	CShareFixture fixture;
 
-	const QDateTime now = QDateTime::currentDateTimeUtc();
 	const QByteArray tenantId = NewId();
 	const QByteArray partnerId = NewId();
-	fixture.Relationships().AddRelationship(tenantId, partnerId, now);
-	fixture.Add(partnerId, tenantId, now.addSecs(5));
-	const QByteArray staleShareId = fixture.Add(partnerId, tenantId, now.addSecs(-3600));
+	const QByteArray endedContractId = NewId();
+	fixture.Relationships().AddRelationship(tenantId, partnerId);
+	fixture.Relationships().AddRelationship(tenantId, partnerId, QDateTime(), false, endedContractId);
 
-	// The share of the earlier relationship cannot be read, so the cleanup cannot know it is gone
-	fixture.Collection().SetLoadFailingIds({staleShareId});
-	QVERIFY(fixture.Manager().GetShareOwnerTenantIds(tenantId).isEmpty());
+	QString errorMessage;
+	QVERIFY(fixture.Manager().ShareDocument(ShareOf(NewId(), tenantId, partnerId, endedContractId), &errorMessage).isEmpty());
+	QCOMPARE(errorMessage, QStringLiteral("The contract is not in force or does not allow to share documents"));
+	QVERIFY(fixture.Manager().ShareDocument(ShareOf(NewId(), tenantId, partnerId, NewId()), &errorMessage).isEmpty());
+	QVERIFY(fixture.StoredShareIds().isEmpty());
+}
+
+
+void COrganizationLookupTest::testShareDocument_KeepsTheRefusalOfTheTarget()
+{
+	CShareFixture fixture;
+
+	const QByteArray tenantId = NewId();
+	const QByteArray partnerId = NewId();
+	fixture.Relationships().AddRelationship(tenantId, partnerId);
+	const QByteArray entityId = NewId();
+	const QByteArray contractId = CTestRelationshipProviderComp::ContractOf(tenantId, partnerId);
+
+	QString errorMessage;
+	const QByteArray shareId = fixture.Manager().ShareDocument(ShareOf(entityId, tenantId, partnerId, contractId), &errorMessage);
+	QVERIFY2(!shareId.isEmpty(), qPrintable(errorMessage));
+	QCOMPARE(fixture.Stored(shareId)->GetStatus(), imtauth::IDocumentShareInfo::DSS_ACTIVE);
+	QVERIFY(fixture.Manager().SetShareStatus({shareId}, imtauth::IDocumentShareInfo::DSS_DECLINED));
+
+	// The owner changes the level, the refusal is the decision of the target and stays
+	imtauth::CIdentifiableDocumentShareInfo share = ShareOf(entityId, tenantId, partnerId, contractId);
+	share.SetAccessLevel(imtauth::IDocumentShareInfo::DAL_EDIT);
+	QCOMPARE(fixture.Manager().ShareDocument(share, &errorMessage), shareId);
+	QCOMPARE(fixture.Stored(shareId)->GetStatus(), imtauth::IDocumentShareInfo::DSS_DECLINED);
+	QCOMPARE(fixture.Stored(shareId)->GetAccessLevel(), imtauth::IDocumentShareInfo::DAL_EDIT);
+}
+
+
+void COrganizationLookupTest::testGetEffectiveAccessLevel_HighestOfTheEffectiveShares()
+{
+	CShareFixture fixture;
+
+	const QByteArray tenantId = NewId();
+	const QByteArray partnerId = NewId();
+	const QByteArray viewContractId = NewId();
+	const QByteArray editContractId = NewId();
+	const QByteArray endedContractId = NewId();
+	fixture.Relationships().AddRelationship(tenantId, partnerId, QDateTime(), true, viewContractId);
+	fixture.Relationships().AddRelationship(tenantId, partnerId, QDateTime(), true, editContractId);
+
+	const QByteArray entityId = NewId();
+	fixture.Add(partnerId, tenantId, QDateTime(), entityId, viewContractId, imtauth::IDocumentShareInfo::DAL_VIEW);
+	const QByteArray editShareId = fixture.Add(partnerId, tenantId, QDateTime(), entityId, editContractId, imtauth::IDocumentShareInfo::DAL_EDIT);
+	fixture.Add(partnerId, tenantId, QDateTime(), entityId, endedContractId, imtauth::IDocumentShareInfo::DAL_EDIT);
+
+	imtauth::CTenantFilterParam tenantFilter;
+	tenantFilter.SetTenantId(tenantId);
+	tenantFilter.SetUserGroupIds({}, true);
+
+	QCOMPARE(fixture.Manager().GetEffectiveAccessLevel(entityId, tenantFilter), imtauth::IDocumentShareInfo::DAL_EDIT);
+
+	// Declined, the share of edit gives nothing; the share of view stays
+	QVERIFY(fixture.Manager().SetShareStatus({editShareId}, imtauth::IDocumentShareInfo::DSS_DECLINED));
+	QCOMPARE(fixture.Manager().GetEffectiveAccessLevel(entityId, tenantFilter), imtauth::IDocumentShareInfo::DAL_VIEW);
+
+	// Another organization and an unknown document get nothing
+	tenantFilter.SetTenantId(NewId());
+	QCOMPARE(fixture.Manager().GetEffectiveAccessLevel(entityId, tenantFilter), imtauth::IDocumentShareInfo::DAL_NONE);
+	tenantFilter.SetTenantId(tenantId);
+	QCOMPARE(fixture.Manager().GetEffectiveAccessLevel(NewId(), tenantFilter), imtauth::IDocumentShareInfo::DAL_NONE);
+}
+
+
+void COrganizationLookupTest::testGetEffectiveAccessLevel_FollowsTheDistribution()
+{
+	CShareFixture fixture;
+
+	const QByteArray tenantId = NewId();
+	const QByteArray partnerId = NewId();
+	const QByteArray groupId = NewId();
+	fixture.Relationships().AddRelationship(tenantId, partnerId);
+
+	const QByteArray entityId = NewId();
+	const QByteArray shareId = fixture.Add(partnerId, tenantId, QDateTime(), entityId, CTestRelationshipProviderComp::ContractOf(tenantId, partnerId));
+	QVERIFY(fixture.Manager().SetShareDistribution({shareId}, imtauth::IDocumentShareInfo::DDM_UNDISTRIBUTED, {}));
+
+	imtauth::CTenantFilterParam memberFilter;
+	memberFilter.SetTenantId(tenantId);
+	memberFilter.SetUserGroupIds({groupId}, true);
+
+	// Not distributed yet: only the distributors and the members without the group restriction see it
+	QCOMPARE(fixture.Manager().GetEffectiveAccessLevel(entityId, memberFilter), imtauth::IDocumentShareInfo::DAL_NONE);
+	memberFilter.SetShareDistributor(true);
+	QCOMPARE(fixture.Manager().GetEffectiveAccessLevel(entityId, memberFilter), imtauth::IDocumentShareInfo::DAL_VIEW);
+	memberFilter.SetShareDistributor(false);
+
+	imtauth::CTenantFilterParam ownerFilter;
+	ownerFilter.SetTenantId(tenantId);
+	QCOMPARE(fixture.Manager().GetEffectiveAccessLevel(entityId, ownerFilter), imtauth::IDocumentShareInfo::DAL_VIEW);
+
+	// Given to the group of the member, then to another group
+	QVERIFY(fixture.Manager().SetShareDistribution({shareId}, imtauth::IDocumentShareInfo::DDM_GROUPS, {groupId}));
+	QCOMPARE(fixture.Manager().GetEffectiveAccessLevel(entityId, memberFilter), imtauth::IDocumentShareInfo::DAL_VIEW);
+	QVERIFY(fixture.Manager().SetShareDistribution({shareId}, imtauth::IDocumentShareInfo::DDM_GROUPS, {NewId()}));
+	QCOMPARE(fixture.Manager().GetEffectiveAccessLevel(entityId, memberFilter), imtauth::IDocumentShareInfo::DAL_NONE);
+
+	// Given to every member; giving to no group is giving to nobody but the distributors
+	QVERIFY(fixture.Manager().SetShareDistribution({shareId}, imtauth::IDocumentShareInfo::DDM_ALL_MEMBERS, {groupId}));
+	QCOMPARE(fixture.Manager().GetEffectiveAccessLevel(entityId, memberFilter), imtauth::IDocumentShareInfo::DAL_VIEW);
+	QVERIFY(fixture.Stored(shareId)->GetTargetGroupIds().isEmpty());
+	QVERIFY(fixture.Manager().SetShareDistribution({shareId}, imtauth::IDocumentShareInfo::DDM_GROUPS, {}));
+	QCOMPARE(fixture.Stored(shareId)->GetDistributionMode(), imtauth::IDocumentShareInfo::DDM_UNDISTRIBUTED);
+	QVERIFY(!fixture.Manager().SetShareDistribution({NewId()}, imtauth::IDocumentShareInfo::DDM_ALL_MEMBERS, {}));
+}
+
+
+void COrganizationLookupTest::testGetEffectiveShareKeys_ChangeOfTheManagerReadsThemAgain()
+{
+	CShareFixture fixture;
+
+	const QByteArray tenantId = NewId();
+	const QByteArray partnerId = NewId();
+	fixture.Relationships().AddRelationship(tenantId, partnerId);
+
+	QCOMPARE(fixture.Manager().GetEffectiveShareKeys(tenantId).size(), 1);
+	QCOMPARE(fixture.Manager().GetEffectiveShareKeys(tenantId).size(), 1);
+	QCOMPARE(fixture.Relationships().GetReadCount(), 1);
+
+	// A subscription to the changes of the contracts changes the manager: the contracts are read again at once
+	const int sharesRevision = fixture.Manager().GetSharesRevision();
+	{
+		istd::CChangeNotifier notifier(&fixture.Manager());
+	}
+
+	QVERIFY(fixture.Manager().GetSharesRevision() != sharesRevision);
+	QCOMPARE(fixture.Manager().GetEffectiveShareKeys(tenantId).size(), 1);
+	QCOMPARE(fixture.Relationships().GetReadCount(), 2);
+}
+
+
+void COrganizationLookupTest::testGetEffectiveShareKeys_UnreadShareIsBoundLater()
+{
+	CShareFixture fixture;
+
+	const QByteArray tenantId = NewId();
+	const QByteArray partnerId = NewId();
+	fixture.Relationships().AddRelationship(tenantId, partnerId);
+	const QByteArray unboundShareId = fixture.Add(partnerId, tenantId);
+
+	// The share cannot be read, so it cannot be bound now: the partner is trusted, the binding is tried again
+	const QByteArrayList expectedKeys = {imtauth::MakeShareKey(partnerId, CTestRelationshipProviderComp::ContractOf(tenantId, partnerId))};
+	fixture.Collection().SetLoadFailingIds({unboundShareId});
+	QCOMPARE(fixture.Manager().GetEffectiveShareKeys(tenantId), expectedKeys);
 
 	fixture.Collection().SetLoadFailingIds({});
-	QCOMPARE(fixture.Manager().GetShareOwnerTenantIds(tenantId), QByteArrayList({partnerId}));
-	QVERIFY(!fixture.StoredShareIds().contains(staleShareId));
+	QCOMPARE(fixture.Manager().GetEffectiveShareKeys(tenantId), expectedKeys);
+	QCOMPARE(fixture.Stored(unboundShareId)->GetContractId(), CTestRelationshipProviderComp::ContractOf(tenantId, partnerId));
 }
 
 

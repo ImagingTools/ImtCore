@@ -44,21 +44,26 @@ private slots:
 	void testRevokeInvitationsSentBy_ReportsAnUnreadInvitation();
 	void testShareDocument_RefusesUnreadRelationships();
 	void testShareDocument_RefusesAnUnreadShareOfTheDocument();
-	void testShareDocument_RefusesWhenTheEarlierShareStays();
-	void testGetShareOwnerTenantIds_UnreadShareTrustsNoPartner();
+	void testShareDocument_BindsTheShareMadeBeforeTheContracts();
+	void testShareDocument_RefusesAContractNotAllowingToShare();
+	void testShareDocument_KeepsTheRefusalOfTheTarget();
+	void testGetEffectiveAccessLevel_HighestOfTheEffectiveShares();
+	void testGetEffectiveAccessLevel_FollowsTheDistribution();
+	void testGetEffectiveShareKeys_ChangeOfTheManagerReadsThemAgain();
+	void testGetEffectiveShareKeys_UnreadShareIsBoundLater();
 
 	// Invitations
 	void testRevokeInvitationsSentBy_RevokesOnlyPendingInvitationsOfTheInviter();
 	void testGetInvitationsByUser_LoadsOnlyTheUsers();
 
 	// Document shares
-	void testRemoveUnrelatedShares_RemovesTheSharesWithoutRelationship();
+	void testRemoveUnrelatedShares_BindsTheSharesMadeBeforeTheContracts();
 	void testRemoveUnrelatedShares_UnreadableRelationshipsRemoveNothing();
-	void testGetShareOwnerTenantIds_FailedRemovalTrustsNoPartner();
+	void testGetEffectiveShareKeys_FailedRemovalIsTriedAgain();
 	void testRemoveUnrelatedShares_CollectionWithoutFilters_KeepsSharesOfOtherTenants();
-	void testRemoveUnrelatedShares_RemovesTheSharesOfAnEarlierRelationship();
-	void testGetShareOwnerTenantIds_DropsTheSharesOfAnEarlierRelationship();
-	void testShareDocument_ReplacesTheShareOfAnEarlierRelationship();
+	void testRemoveUnrelatedShares_KeepsTheSharesOfAContractThatEnded();
+	void testGetEffectiveShareKeys_TellsEveryContractInForce();
+	void testShareDocument_SharesUnderEachContract();
 	void testRemoveUnrelatedShares_KeepsTheSharesOfARelationshipOutsideItsValidity();
 	void testShareDocument_RefusesAPartnerWithoutAContractInForce();
 	void testRemoveUnrelatedShares_ReadsTheRelationshipsOncePerCachePeriod();

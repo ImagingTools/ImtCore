@@ -19,6 +19,8 @@ CTenantFilterParam::CTenantFilterParam()
 	m_minimumAccessLevel(IDocumentShareInfo::DAL_VIEW),
 	m_isGroupRestrictionEnabled(false),
 	m_isShareOwnerRestrictionEnabled(false),
+	m_isShareKeyRestrictionEnabled(false),
+	m_isShareDistributor(false),
 	m_sharesRevision(0)
 {
 }
@@ -152,6 +154,45 @@ void CTenantFilterParam::SetShareOwnerTenantIds(const QByteArrayList& tenantIds,
 }
 
 
+QByteArrayList CTenantFilterParam::GetEffectiveShareKeys() const
+{
+	return m_effectiveShareKeys;
+}
+
+
+bool CTenantFilterParam::IsShareKeyRestrictionEnabled() const
+{
+	return m_isShareKeyRestrictionEnabled;
+}
+
+
+void CTenantFilterParam::SetEffectiveShareKeys(const QByteArrayList& shareKeys, bool restrictionEnabled)
+{
+	if (m_effectiveShareKeys != shareKeys || m_isShareKeyRestrictionEnabled != restrictionEnabled){
+		istd::CChangeNotifier notifier(this);
+
+		m_effectiveShareKeys = shareKeys;
+		m_isShareKeyRestrictionEnabled = restrictionEnabled;
+	}
+}
+
+
+bool CTenantFilterParam::IsShareDistributor() const
+{
+	return m_isShareDistributor;
+}
+
+
+void CTenantFilterParam::SetShareDistributor(bool isDistributor)
+{
+	if (m_isShareDistributor != isDistributor){
+		istd::CChangeNotifier notifier(this);
+
+		m_isShareDistributor = isDistributor;
+	}
+}
+
+
 int CTenantFilterParam::GetSharesRevision() const
 {
 	return m_sharesRevision;
@@ -239,6 +280,26 @@ bool CTenantFilterParam::Serialize(iser::IArchive& archive)
 	retVal = retVal && archive.Process(m_isShareOwnerRestrictionEnabled);
 	retVal = retVal && archive.EndTag(shareOwnerRestrictionTag);
 
+	iser::CArchiveTag shareKeysTag("EffectiveShareKeys", "Pairs of owner and contract whose shares are effective (semicolon-separated)", iser::CArchiveTag::TT_LEAF);
+	retVal = retVal && archive.BeginTag(shareKeysTag);
+	QByteArray effectiveShareKeys = m_effectiveShareKeys.join(';');
+	retVal = retVal && archive.Process(effectiveShareKeys);
+	if (!archive.IsStoring()){
+		m_effectiveShareKeys = effectiveShareKeys.split(';');
+		m_effectiveShareKeys.removeAll(QByteArray());
+	}
+	retVal = retVal && archive.EndTag(shareKeysTag);
+
+	iser::CArchiveTag shareKeyRestrictionTag("ShareKeyRestrictionEnabled", "Share key restriction enabled", iser::CArchiveTag::TT_LEAF);
+	retVal = retVal && archive.BeginTag(shareKeyRestrictionTag);
+	retVal = retVal && archive.Process(m_isShareKeyRestrictionEnabled);
+	retVal = retVal && archive.EndTag(shareKeyRestrictionTag);
+
+	iser::CArchiveTag shareDistributorTag("ShareDistributor", "The user distributes the received documents", iser::CArchiveTag::TT_LEAF);
+	retVal = retVal && archive.BeginTag(shareDistributorTag);
+	retVal = retVal && archive.Process(m_isShareDistributor);
+	retVal = retVal && archive.EndTag(shareDistributorTag);
+
 	iser::CArchiveTag sharesRevisionTag("SharesRevision", "Revision of the document shares", iser::CArchiveTag::TT_LEAF);
 	retVal = retVal && archive.BeginTag(sharesRevisionTag);
 	retVal = retVal && archive.Process(m_sharesRevision);
@@ -271,6 +332,9 @@ bool CTenantFilterParam::CopyFrom(const IChangeable& object, CompatibilityMode /
 		m_isGroupRestrictionEnabled = sourcePtr->IsGroupRestrictionEnabled();
 		m_shareOwnerTenantIds = sourcePtr->GetShareOwnerTenantIds();
 		m_isShareOwnerRestrictionEnabled = sourcePtr->IsShareOwnerRestrictionEnabled();
+		m_effectiveShareKeys = sourcePtr->GetEffectiveShareKeys();
+		m_isShareKeyRestrictionEnabled = sourcePtr->IsShareKeyRestrictionEnabled();
+		m_isShareDistributor = sourcePtr->IsShareDistributor();
 		m_sharesRevision = sourcePtr->GetSharesRevision();
 
 		return true;
@@ -304,6 +368,9 @@ bool CTenantFilterParam::ResetData(CompatibilityMode /*mode*/)
 	m_isGroupRestrictionEnabled = false;
 	m_shareOwnerTenantIds.clear();
 	m_isShareOwnerRestrictionEnabled = false;
+	m_effectiveShareKeys.clear();
+	m_isShareKeyRestrictionEnabled = false;
+	m_isShareDistributor = false;
 	m_sharesRevision = 0;
 
 	return true;

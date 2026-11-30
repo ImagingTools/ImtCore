@@ -3,6 +3,7 @@
 
 
 // Qt includes
+#include <QtCore/QHash>
 #include <QtCore/QMap>
 
 // ImtCore includes
@@ -11,6 +12,41 @@
 
 namespace imtauth
 {
+
+
+namespace
+{
+
+
+/**
+	Add the contract and the ones it replaced: the documents shared under a replaced contract stay shared under the new one.
+*/
+void AppendSharingContract(QByteArrayList& contractIds, const QByteArray& contractId, const QHash<QByteArray, IContractInfoSharedPtr>& contractsById)
+{
+	QByteArrayList pendingIds = {contractId};
+	while (!pendingIds.isEmpty()){
+		const QByteArray currentId = pendingIds.takeFirst();
+		if (currentId.isEmpty() || contractIds.contains(currentId)){
+			continue;
+		}
+
+		contractIds.append(currentId);
+
+		const IContractInfoSharedPtr contractPtr = contractsById.value(currentId);
+		if (!contractPtr.IsValid()){
+			continue;
+		}
+
+		for (const IContractInfo::Reference& reference : contractPtr->GetReferences()){
+			if (reference.type == IContractInfo::RT_SUPERSEDES){
+				pendingIds.append(reference.contractId);
+			}
+		}
+	}
+}
+
+
+} // anonymous namespace
 
 
 // reimplemented (imtauth::ITenantRelationshipProvider)
@@ -35,6 +71,13 @@ RelatedTenantInfos CContractRelationshipProviderComp::GetRelatedTenants(const QB
 	const ContractInfoList contracts = m_contractProviderCompPtr->GetContractsOfParty(tenantId, productId, &isRead);
 	if (isReadPtr != nullptr){
 		*isReadPtr = isRead;
+	}
+
+	QHash<QByteArray, IContractInfoSharedPtr> contractsById;
+	for (const IContractInfoSharedPtr& contractPtr : contracts){
+		if (contractPtr.IsValid()){
+			contractsById.insert(contractPtr->GetContractId(), contractPtr);
+		}
 	}
 
 	const QDateTime now = QDateTime::currentDateTimeUtc();
@@ -73,7 +116,7 @@ RelatedTenantInfos CContractRelationshipProviderComp::GetRelatedTenants(const QB
 			if (IsLinkInForce(*contractPtr, link, now)){
 				partner.info.isEffective = true;
 				if (link.isSharingAllowed){
-					partner.info.sharingContractIds.append(contractPtr->GetContractId());
+					AppendSharingContract(partner.info.sharingContractIds, contractPtr->GetContractId(), contractsById);
 				}
 			}
 		}

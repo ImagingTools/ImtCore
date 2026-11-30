@@ -26,7 +26,8 @@ struct RelatedTenantInfo
 	bool isEffective = true;
 	// The concluded contracts linking the two that did not end
 	QByteArrayList relatedContractIds;
-	// The contracts whose link of the two is in force and allows to share documents
+	// The contracts whose link of the two is in force and allows to share documents, followed by the contracts they replaced:
+	// the documents shared under a replaced contract stay shared under the new one
 	QByteArrayList sharingContractIds;
 	// Start of the uninterrupted period of links of the two; invalid when unknown
 	QDateTime relatedSince;

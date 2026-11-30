@@ -2528,6 +2528,9 @@ QJsonObject CObjectCollectionControllerCompBase::GetObjectListFromRequest(
 		return QJsonObject();
 	}
 
+	// The access the shares give is computed for the organization and the user of the request, once for the list
+	istd::TDelPtr<imtauth::CTenantFilterParam> sharingFilterPtr(m_documentShareManagerCompPtr.IsValid() ? imtauthgql::CreateTenantFilterParam(gqlRequest) : nullptr);
+
 	while (objectCollectionIterator->Next()){
 		QJsonObject itemObj;
 		if (!SetupGqlItemWithContext(gqlRequest, setupContext, itemObj, objectCollectionIterator.GetPtr(), errorMessage)){
@@ -2538,7 +2541,7 @@ QJsonObject CObjectCollectionControllerCompBase::GetObjectListFromRequest(
 		}
 
 		if (m_documentShareManagerCompPtr.IsValid()){
-			SetupSharingInfo(gqlRequest, objectCollectionIterator->GetObjectId(), itemObj);
+			SetupSharingInfo(sharingFilterPtr.GetPtr(), objectCollectionIterator->GetObjectId(), itemObj);
 		}
 
 		itemsArray.append(itemObj);
@@ -3411,12 +3414,8 @@ imtauth::CTenantFilterParam* CObjectCollectionControllerCompBase::CreateTenantFi
 	}
 
 	imtauth::CTenantFilterParam* tenantFilterPtr = imtauthgql::CreateTenantFilterParam(gqlRequest);
-	if (		tenantFilterPtr != nullptr &&
-				m_documentShareManagerCompPtr.IsValid() &&
-				tenantFilterPtr->GetTenantType() == imtbase::TT_ORGANIZATION &&
-				!tenantFilterPtr->GetTenantId().isEmpty()){
-		tenantFilterPtr->SetShareOwnerTenantIds(m_documentShareManagerCompPtr->GetShareOwnerTenantIds(tenantFilterPtr->GetTenantId()), true);
-		tenantFilterPtr->SetSharesRevision(m_documentShareManagerCompPtr->GetSharesRevision());
+	if (tenantFilterPtr != nullptr && m_documentShareManagerCompPtr.IsValid()){
+		SetEffectiveShares(*tenantFilterPtr, m_documentShareManagerCompPtr.GetPtr());
 	}
 
 	return tenantFilterPtr;
@@ -3795,21 +3794,16 @@ bool CObjectCollectionControllerCompBase::DeSerializeObject(
 }
 
 
-void CObjectCollectionControllerCompBase::SetupSharingInfo(const imtgql::CGqlRequest& gqlRequest, const QByteArray& objectId, QJsonObject& itemObj) const
+void CObjectCollectionControllerCompBase::SetupSharingInfo(const imtauth::ITenantFilterParam* tenantFilterPtr, const QByteArray& objectId, QJsonObject& itemObj) const
 {
-	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
-	const QByteArray tenantId = gqlContextPtr != nullptr ? gqlContextPtr->GetTenantId() : QByteArray();
+	// The list holds the document: a document no share gives access to is an own one, or one of no organization
+	imtauth::IDocumentShareInfo::AccessLevel accessLevel = imtauth::IDocumentShareInfo::DAL_NONE;
+	if (tenantFilterPtr != nullptr && tenantFilterPtr->GetTenantType() == imtbase::TT_ORGANIZATION && !tenantFilterPtr->GetTenantId().isEmpty()){
+		accessLevel = m_documentShareManagerCompPtr->GetEffectiveAccessLevel(objectId, *tenantFilterPtr);
+	}
 
-	imtauth::IDocumentShareInfo::AccessLevel accessLevel = imtauth::IDocumentShareInfo::DAL_OWNER;
-	if (!tenantId.isEmpty()){
-		for (const imtauth::IDocumentShareInfoSharedPtr& sharePtr : m_documentShareManagerCompPtr->GetDocumentShares(objectId)){
-			if (sharePtr->GetTargetTenantId() == tenantId){
-				// The list holds the document, so the share is effective for this user
-				accessLevel = sharePtr->GetAccessLevel();
-
-				break;
-			}
-		}
+	if (accessLevel == imtauth::IDocumentShareInfo::DAL_NONE){
+		accessLevel = imtauth::IDocumentShareInfo::DAL_OWNER;
 	}
 
 	itemObj.insert(QString::fromUtf8(s_sharingAccessFieldId), DocumentAccessLevelToString(accessLevel));

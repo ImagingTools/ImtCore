@@ -30,6 +30,7 @@ void FillSampleShare(imtauth::IDocumentShareInfo& share)
 	share.SetTargetTenantId("tenant-target");
 	share.SetTargetTenantName("Target GmbH");
 	share.SetTargetGroupIds(QByteArrayList{"group-1", "group-2"});
+	share.SetDistributionMode(imtauth::IDocumentShareInfo::DDM_GROUPS);
 	share.SetAccessLevel(imtauth::IDocumentShareInfo::DAL_EDIT);
 	share.SetStatus(imtauth::IDocumentShareInfo::DSS_ACTIVE);
 	share.SetValidUntil(QDateTime::fromString("2030-01-01T00:00:00.000Z", Qt::ISODateWithMs));
@@ -77,6 +78,7 @@ void CDocumentShareTest::testShare_SerializeRoundTrip()
 	QCOMPARE(target.GetTargetGroupIds(), QByteArrayList({"group-1", "group-2"}));
 	QCOMPARE(target.GetEntityName(), QString("Account; with separator"));
 	QCOMPARE(target.GetContractId(), QByteArray("contract-1"));
+	QCOMPARE(target.GetDistributionMode(), imtauth::IDocumentShareInfo::DDM_GROUPS);
 }
 
 
@@ -90,6 +92,10 @@ void CDocumentShareTest::testShare_CopyFromAndClone()
 	QVERIFY(target.IsEqual(source));
 
 	target.SetMessage("Changed");
+	QVERIFY(!target.IsEqual(source));
+
+	QVERIFY(target.CopyFrom(source));
+	target.SetDistributionMode(imtauth::IDocumentShareInfo::DDM_UNDISTRIBUTED);
 	QVERIFY(!target.IsEqual(source));
 
 	istd::IChangeableUniquePtr clonePtr = source.CloneMe();
@@ -110,6 +116,7 @@ void CDocumentShareTest::testShare_ResetData()
 	QVERIFY(share.IsEqual(imtauth::CDocumentShareInfo()));
 	QCOMPARE(share.GetStatus(), imtauth::IDocumentShareInfo::DSS_PENDING);
 	QCOMPARE(share.GetAccessLevel(), imtauth::IDocumentShareInfo::DAL_VIEW);
+	QCOMPARE(share.GetDistributionMode(), imtauth::IDocumentShareInfo::DDM_ALL_MEMBERS);
 }
 
 
@@ -122,6 +129,9 @@ void CDocumentShareTest::testTenantFilter_DefaultsSelectOwnDocuments()
 	QCOMPARE(filter.GetMinimumAccessLevel(), imtauth::IDocumentShareInfo::DAL_VIEW);
 	QVERIFY(!filter.IsGroupRestrictionEnabled());
 	QVERIFY(filter.GetUserGroupIds().isEmpty());
+	QVERIFY(!filter.IsShareKeyRestrictionEnabled());
+	QVERIFY(filter.GetEffectiveShareKeys().isEmpty());
+	QVERIFY(!filter.IsShareDistributor());
 }
 
 
@@ -133,6 +143,8 @@ void CDocumentShareTest::testTenantFilter_SerializeRoundTrip()
 	source.SetSharingScope(imtauth::SS_INCOMING);
 	source.SetMinimumAccessLevel(imtauth::IDocumentShareInfo::DAL_EDIT);
 	source.SetUserGroupIds(QByteArrayList{"group-1", "group-2"}, true);
+	source.SetEffectiveShareKeys(QByteArrayList{imtauth::MakeShareKey("owner-1", "contract-1"), imtauth::MakeShareKey("owner-1", "contract-2")}, true);
+	source.SetShareDistributor(true);
 
 	imtauth::CTenantFilterParam target;
 	QVERIFY(DeserializeFromBytes(target, SerializeToBytes(source)));
@@ -143,6 +155,9 @@ void CDocumentShareTest::testTenantFilter_SerializeRoundTrip()
 	QCOMPARE(target.GetMinimumAccessLevel(), imtauth::IDocumentShareInfo::DAL_EDIT);
 	QCOMPARE(target.GetUserGroupIds(), QByteArrayList({"group-1", "group-2"}));
 	QVERIFY(target.IsGroupRestrictionEnabled());
+	QCOMPARE(target.GetEffectiveShareKeys(), QByteArrayList({"owner-1/contract-1", "owner-1/contract-2"}));
+	QVERIFY(target.IsShareKeyRestrictionEnabled());
+	QVERIFY(target.IsShareDistributor());
 }
 
 
@@ -169,6 +184,21 @@ void CDocumentShareTest::testTenantFilter_SerializationDiffersBySharing()
 	QVERIFY(SerializeToBytes(groupFilter) != SerializeToBytes(otherGroupFilter));
 	QVERIFY(SerializeToBytes(groupFilter) != SerializeToBytes(scopeFilter));
 
+	// Nor organizations with different contracts in force, nor a distributor with another member of the same groups
+	imtauth::CTenantFilterParam contractFilter;
+	QVERIFY(contractFilter.CopyFrom(groupFilter));
+	contractFilter.SetEffectiveShareKeys(QByteArrayList{"owner-1/contract-1"}, true);
+
+	imtauth::CTenantFilterParam otherContractFilter;
+	QVERIFY(otherContractFilter.CopyFrom(groupFilter));
+	otherContractFilter.SetEffectiveShareKeys(QByteArrayList{"owner-1/contract-2"}, true);
+	QVERIFY(SerializeToBytes(contractFilter) != SerializeToBytes(otherContractFilter));
+
+	imtauth::CTenantFilterParam distributorFilter;
+	QVERIFY(distributorFilter.CopyFrom(contractFilter));
+	distributorFilter.SetShareDistributor(true);
+	QVERIFY(SerializeToBytes(distributorFilter) != SerializeToBytes(contractFilter));
+
 	// A personal space must not share a cached selection with an organization of the same ID
 	imtauth::CTenantFilterParam userFilter;
 	QVERIFY(userFilter.CopyFrom(baseFilter));
@@ -186,6 +216,8 @@ void CDocumentShareTest::testTenantFilter_CopyFrom()
 	source.SetSharingScope(imtauth::SS_OUTGOING);
 	source.SetMinimumAccessLevel(imtauth::IDocumentShareInfo::DAL_OWNER);
 	source.SetUserGroupIds(QByteArrayList{"group-1"}, true);
+	source.SetEffectiveShareKeys(QByteArrayList{"owner-1/contract-1"}, true);
+	source.SetShareDistributor(true);
 
 	imtauth::CTenantFilterParam target;
 	QVERIFY(target.CopyFrom(source));
@@ -196,6 +228,8 @@ void CDocumentShareTest::testTenantFilter_CopyFrom()
 	QCOMPARE(target.GetTenantType(), imtbase::TT_ORGANIZATION);
 	QCOMPARE(target.GetSharingScope(), imtauth::SS_OWN);
 	QVERIFY(!target.IsGroupRestrictionEnabled());
+	QVERIFY(!target.IsShareKeyRestrictionEnabled());
+	QVERIFY(!target.IsShareDistributor());
 }
 
 

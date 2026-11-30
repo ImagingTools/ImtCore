@@ -37,6 +37,14 @@ imtauth::SharingScope SharingScopeFromString(const QString& sharingScope);
 sdl::V1_0::imtbase::CDocumentShare CreateDocumentShareRepresentation(const imtauth::IDocumentShareInfo& shareInfo);
 
 /**
+	Restrict the received documents of the filter to the shares effective now: the pairs of an owner organization and a contract
+	whose link with the organization of the filter is in force and allows to share documents.
+	Nothing changes for a filter of no organization.
+	\param shareManagerPtr Document shares; without it no shared document is admitted.
+*/
+void SetEffectiveShares(imtauth::ITenantFilterParam& tenantFilter, const imtauth::IDocumentShareManager* shareManagerPtr);
+
+/**
 	Check whether the request bypasses the organization access checks: only a superuser outside of any organization.
 	Inside an organization the superuser is bound by the same document shares as its members.
 */

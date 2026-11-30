@@ -150,6 +150,20 @@ bool AreObjectsInSharingScope(
 }
 
 
+void SetEffectiveShares(imtauth::ITenantFilterParam& tenantFilter, const imtauth::IDocumentShareManager* shareManagerPtr)
+{
+	if (tenantFilter.GetTenantType() != imtbase::TT_ORGANIZATION || tenantFilter.GetTenantId().isEmpty()){
+		return;
+	}
+
+	const QByteArrayList shareKeys = shareManagerPtr != nullptr ? shareManagerPtr->GetEffectiveShareKeys(tenantFilter.GetTenantId()) : QByteArrayList();
+	tenantFilter.SetEffectiveShareKeys(shareKeys, true);
+	if (shareManagerPtr != nullptr){
+		tenantFilter.SetSharesRevision(shareManagerPtr->GetSharesRevision());
+	}
+}
+
+
 bool HasObjectAccess(
 			const imtbase::IObjectCollection& collection,
 			const imtauth::IDocumentShareManager* shareManagerPtr,
@@ -166,13 +180,7 @@ bool HasObjectAccess(
 		return false;
 	}
 
-	if (tenantFilterPtr->GetTenantType() == imtbase::TT_ORGANIZATION && !tenantFilterPtr->GetTenantId().isEmpty()){
-		const QByteArrayList shareOwnerTenantIds = shareManagerPtr != nullptr ? shareManagerPtr->GetShareOwnerTenantIds(tenantFilterPtr->GetTenantId()) : QByteArrayList();
-		tenantFilterPtr->SetShareOwnerTenantIds(shareOwnerTenantIds, true);
-		if (shareManagerPtr != nullptr){
-			tenantFilterPtr->SetSharesRevision(shareManagerPtr->GetSharesRevision());
-		}
-	}
+	SetEffectiveShares(*tenantFilterPtr, shareManagerPtr);
 
 	return AreObjectsInSharingScope(collection, *tenantFilterPtr, objectIds, imtauth::SS_ACCESSIBLE, accessLevel);
 }

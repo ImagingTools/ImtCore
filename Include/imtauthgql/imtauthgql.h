@@ -24,6 +24,7 @@
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Tenants.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Permissions.h>
 #include <imtauthgql/CAssignmentCollector.h>
+#include <imtauthgql/TenantAccess.h>
 #include <imtservergql/imtservergql.h>
 #include <imtservergql/CAuthorizationSnapshot.h>
 
@@ -1001,9 +1002,14 @@ inline imtauth::CTenantFilterParam* CreateTenantFilterParam(const imtgql::CGqlRe
 	tenantFilterPtr->SetTenantId(tenantId);
 	tenantFilterPtr->SetTenantType(tenantType);
 
-	// Owner and superuser see every document shared with the organization, regardless of the target groups
+	// Owner and superuser see every document shared with the organization, regardless of its distribution
 	const bool isPrivilegedUser = gqlContextPtr->IsTenantOwner() || isSuperuser;
 	tenantFilterPtr->SetUserGroupIds(userInfoPtr != nullptr ? userInfoPtr->GetGroups() : QByteArrayList(), !isPrivilegedUser);
+
+	// The members distributing the received documents see the ones not given to any group yet
+	if (!isPrivilegedUser && tenantType == imtbase::TT_ORGANIZATION && !tenantId.isEmpty()){
+		tenantFilterPtr->SetShareDistributor(imtauth::HasPermission(imtservergql::GetUserPermissions(*gqlContextPtr), s_distributeContractPermissionsPermission));
+	}
 
 	return tenantFilterPtr;
 }
