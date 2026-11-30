@@ -9,10 +9,11 @@
 #include <iprm/CParamsSet.h>
 #include <iprm/CIdParam.h>
 #include <iprm/CEnableableParam.h>
+#include <iprm/CTextParam.h>
 
 // ImtCore includes
+#include <imtgql/imtgql.h>
 #include <imtauth/ITenantInfo.h>
-#include <imtauth/ITenantInvitation.h>
 #include <imtauth/imtauth.h>
 #include <imtgql/IGqlContext.h>
 #include <imtgql/CGqlParamObject.h>
@@ -104,32 +105,10 @@ bool CTenantCollectionControllerComp::CreateRepresentationFromObject(
 		representationObject.membersCount = activeMembersCount;
 	}
 
-	QString tenantRelationScope;
 	if (requestInfo.items.isTenantRelationScopeRequested){
 		QVariant scope = objectCollectionIterator.GetElementInfo("TenantRelationScope");
 		if (scope.isValid() && !scope.isNull()){
-			tenantRelationScope = scope.toString();
-			representationObject.tenantRelationScope = tenantRelationScope;
-		}
-	}
-
-	if ((requestInfo.items.isInvitationIdRequested || requestInfo.items.isInvitedByNameRequested) &&
-				tenantRelationScope== "Invited" &&
-				m_invitationManagerCompPtr.IsValid()){
-		const imtgql::IGqlContext* gqlContextPtr = getTenantListRequest.GetRequestContext();
-		if (gqlContextPtr != nullptr){
-			QByteArray userId = gqlContextPtr->GetUserId();
-			if (!userId.isEmpty()){
-				imtauth::ITenantInvitationUniquePtr invitationPtr = m_invitationManagerCompPtr->FindPendingInvitation(userId, objectId);
-				if (invitationPtr.IsValid()){
-					if (requestInfo.items.isInvitationIdRequested){
-						representationObject.invitationId = invitationPtr->GetInvitationId();
-					}
-					if (requestInfo.items.isInvitedByNameRequested && m_userCollectionCompPtr.IsValid()){
-						representationObject.invitedByName = imtauth::GetUserName(*m_userCollectionCompPtr, invitationPtr->GetInvitedByUserId());
-					}
-				}
-			}
+			representationObject.tenantRelationScope = scope.toString();
 		}
 	}
 
@@ -170,6 +149,16 @@ void CTenantCollectionControllerComp::SetAdditionalFilters(
 	iprm::CIdParam* userIdParamPtr = new iprm::CIdParam();
 	userIdParamPtr->SetId(userId);
 	filterParamsPtr->SetEditableParameter("UserId", userIdParamPtr, true);
+
+	// The organizations giving the user permissions by their contracts are related to it as delegated
+	if (m_delegatedAccessCompPtr.IsValid() && userId != s_noUserId){
+		const QByteArrayList delegatingTenantIds = m_delegatedAccessCompPtr->GetDelegatingTenantIds(userId, imtgql::GetRequestProductId(gqlRequest));
+		if (!delegatingTenantIds.isEmpty()){
+			iprm::CTextParam* tenantIdsParamPtr = new iprm::CTextParam();
+			tenantIdsParamPtr->SetText(QString::fromUtf8(delegatingTenantIds.join(',')));
+			filterParamsPtr->SetEditableParameter("DelegatingTenantIds", tenantIdsParamPtr, true);
+		}
+	}
 
 	// System administrators get a global view, the others see only the tenants they are related to.
 	if (userInfoPtr == nullptr || !userInfoPtr->IsAdmin()){

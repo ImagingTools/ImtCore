@@ -594,6 +594,11 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 			add_dependencies(imtrestTest imtrest)
 			imt_chain_windeploy_target(imtrestTest)
 
+			if(USE_DUCK_DB)
+				add_subdirectory("${INCLUDE_DIR}/imtduckdb/Test/CMake" "${AUX_INCLUDE_DIR}/imtduckdb/Test")
+				imt_chain_windeploy_target(imtduckdbTest)
+			endif()
+
 			# The composition of the test is compiled by ARXC from Include/imtdb/Test/Partitura/DatabaseEnginesTest.acc,
 			# so the packages of the composition must be built before. ImtDatabasePck is not created on Android.
 			if(NOT ANDROID)
@@ -625,6 +630,9 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_subdirectory("${INCLUDE_DIR}/imtgqltest/CMake" "${AUX_INCLUDE_DIR}/imtgqltest")
 		add_dependencies(imtgqltest imtcom imtrest imtbase)
 
+		add_subdirectory("${INCLUDE_DIR}/imtpermtest/CMake" "${AUX_INCLUDE_DIR}/imtpermtest")
+		add_dependencies(imtpermtest imtlic)
+
 		add_subdirectory("${TESTS_DIR}/FileCollectionTest/CMake" "${AUX_INCLUDE_DIR}/FileCollectionTest")
 		add_dependencies(ImtCoreFileCollectionTest imtbase imtaccount imtauth imtrepo)
 
@@ -642,6 +650,12 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 
 		add_subdirectory("${TESTS_DIR}/OrganizationLookupTest/CMake" "${AUX_INCLUDE_DIR}/OrganizationLookupTest")
 		add_dependencies(OrganizationLookupTest imtbase imtauth imtaccount)
+
+		add_subdirectory("${TESTS_DIR}/ContractTest/CMake" "${AUX_INCLUDE_DIR}/ContractTest")
+		add_dependencies(ContractTest imtbase imtauth)
+
+		add_subdirectory("${TESTS_DIR}/ContractNotificationTest/CMake" "${AUX_INCLUDE_DIR}/ContractNotificationTest")
+		add_dependencies(ContractNotificationTest imtbase imtauth imtauthgql)
 
 		add_subdirectory("${TESTS_DIR}/UserControllerTest/CMake" "${AUX_INCLUDE_DIR}/UserControllerTest")
 		add_dependencies(UserControllerTest imtbase imtauth imtaccount imtcrypt imtgql imtservergql imtauthsdl imtauthgql)

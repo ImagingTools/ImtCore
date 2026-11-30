@@ -198,6 +198,9 @@ class FileModel {
                 }
                 return
             }
+            case 'qmlrequired':
+                (el.requiredNames || (el.requiredNames = [])).push(m[1])
+                return
             case 'qmlpropdef': {
                 let mods = m[1] || []
                 let def = { name: m[2], type: m[3], defaultProp: !!mods[0], required: !!mods[1], readonly: !!mods[2], line }
@@ -207,7 +210,13 @@ class FileModel {
                 def.valueAt = valueAt(value)
                 let inner = value && value[0] === 'stat' ? value[1] : null
                 if(inner && inner[0] === 'qmlelem') def.elementNode = inner
-                else if(value){
+                else if(inner && inner[0] === 'array' && inner[1].length && inner[1].every(item => item[0] === 'qmlelem')){
+                    // `property list<QtObject> extras: [ QtObject {}, ... ]`: the declaration, then the objects assigned
+                    // to it as a list (as `children: [ ... ]`)
+                    el.propdefs.push(def)
+                    el.assigns.push({ name: def.name, elementNodes: inner[1], line, col })
+                    return
+                } else if(value){
                     def.value = value
                     def.raw = cleanRaw(m[5])
                 }
@@ -215,7 +224,8 @@ class FileModel {
                 return
             }
             case 'qmlaliasdef': {
-                let path = m.slice(2).filter(part => typeof part === 'string' && part)
+                // the parser joins the properties after the id (`id.inner.p`): each one is a step of the path
+                let path = m.slice(2).filter(part => typeof part === 'string' && part).flatMap(part => part.split('.'))
                 // info: the tokens of the reference `id.property`
                 let refAt = Array.isArray(m.info) ? tokenAt(m.info[0]) : null
                 el.aliases.push({ name: m[1], path, line: refAt ? refAt.line : el.line, refAt, nameAt: tokenAt(m.nameInfo) })

@@ -239,6 +239,9 @@
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="AuthServerLogId" Type="Id" ExportId="AuthServerLogId">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="ProductId" Type="Id" ExportId="ProductId">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -447,5 +450,6 @@
         <Component ExportedId="WebSocketServerFramework" ComponentId="WebSocketServerFramework"/>
         <Component ExportedId="NotificationSender" ComponentId="PumaClientEngine/NotificationSender"/>
         <Component ExportedId="TicketNotificationProducer" ComponentId="DeskController/TicketNotificationProducer"/>
+        <Component ExportedId="RemoteContractController" ComponentId="PumaClientEngine/RemoteContractController"/>
     </ExportedComponents>
 </Acf>

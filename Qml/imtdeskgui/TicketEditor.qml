@@ -115,6 +115,8 @@ DocumentViewBase {
 
 	onTicketDataChanged: {
 		descriptionAutoSaveTimer.stop()
+		// Typing before updateGui must already be bound to the new ticket, else updateModel skips it.
+		editDescriptionInput.syncFromTicket()
 		try {
 			commentsFlick.scrollToBottom()
 		}
@@ -539,7 +541,7 @@ DocumentViewBase {
 		if (!ticketEditor._titleEditing){
 			editTitleInput.text = ticketData.m_title || ""
 		}
-		editDescriptionInput.text = ticketData.m_description || ""
+		editDescriptionInput.syncFromTicket()
 		editTypeCB.currentIndex = findComboIndex(editTypeCB, ticketData.m_ticketType, 1)
 		editPriorityCB.currentIndex = findComboIndex(editPriorityCB, ticketData.m_priority, 1)
 		editStatusCB.currentIndex = findComboIndex(editStatusCB, ticketData.m_status, 0)
@@ -657,7 +659,7 @@ DocumentViewBase {
 	
 	function updateModel() {
 		ticketData.m_title = editTitleInput.text
-		ticketData.m_description = editDescriptionInput.text
+		editDescriptionInput.writeToTicket()
 		ticketData.m_locked = editLockedCB.checkState === Qt.Checked
 		ticketData.m_lockReason = editLockReasonInput.text
 		ticketData.emplaceAssignees()
@@ -1153,24 +1155,72 @@ DocumentViewBase {
 										contentHeight: editDescriptionInput.height
 										clip: true
 										boundsBehavior: Flickable.StopAtBounds
+										onHeightChanged: Qt.callLater(editDescriptionInput.ensureCursorVisible)
 										
 										TextEdit {
 											id: editDescriptionInput
-										objectName: "TextInput"
+											objectName: "TextInput"
 											width: descriptionFlick.width
 											height: Math.max(50, contentHeight)
 											font.pixelSize: Style.fontSizeM
 											color: Style.textColor
 											wrapMode: TextEdit.Wrap
 											textFormat: TextEdit.PlainText
-											readOnly: !ticketEditor.canEditCoreTicketFields
-											onEditingFinished: ticketEditor.doUpdateModel()
+											readOnly: ticketEditor.readOnly || !ticketEditor.canEditCoreTicketFields
+											onEditingFinished: editDescriptionInput.saveDraft()
 											KeyNavigation.tab: editTypeCB
 											KeyNavigation.backtab: editTitleInput
 
+											property var loadedTicket: null
+											property string loadedText: ""
+
+											Component.onCompleted: editDescriptionInput.syncFromTicket()
+
+											function hasDraft() {
+												return editDescriptionInput.loadedTicket !== null && editDescriptionInput.loadedTicket === ticketEditor.ticketData && editDescriptionInput.text !== editDescriptionInput.loadedText
+											}
+
+											function syncFromTicket() {
+												let ticket = ticketEditor.ticketData
+												if (!ticket) {
+													return
+												}
+
+												let description = ticket.m_description || ""
+												// A representation refresh can arrive while the autosave debounce is running.
+												if (!editDescriptionInput.readOnly && editDescriptionInput.hasDraft() && description !== editDescriptionInput.text) {
+													return
+												}
+
+												descriptionAutoSaveTimer.stop()
+												editDescriptionInput.loadedTicket = ticket
+												editDescriptionInput.loadedText = description
+												if (editDescriptionInput.text !== description) {
+													editDescriptionInput.text = description
+												}
+											}
+
+											function writeToTicket() {
+												if (editDescriptionInput.readOnly || !editDescriptionInput.hasDraft()) {
+													return
+												}
+
+												descriptionAutoSaveTimer.stop()
+												editDescriptionInput.loadedText = editDescriptionInput.text
+												ticketEditor.ticketData.m_description = editDescriptionInput.loadedText
+											}
+
+											function saveDraft() {
+												if (!editDescriptionInput.readOnly && editDescriptionInput.hasDraft()) {
+													ticketEditor.doUpdateModel()
+												}
+											}
+
 											onTextChanged: {
-												if (!ticketEditor.guiIsBlocked() && text !== ticketEditor.ticketData.m_description) {
+												if (!ticketEditor.guiIsBlocked() && !editDescriptionInput.readOnly && editDescriptionInput.hasDraft()) {
 													descriptionAutoSaveTimer.restart()
+												} else {
+													descriptionAutoSaveTimer.stop()
 												}
 											}
 
@@ -1178,21 +1228,29 @@ DocumentViewBase {
 												id: descriptionAutoSaveTimer
 												interval: 1000
 												repeat: false
-												onTriggered: {
-													ticketEditor.doUpdateModel()
-												}
+												onTriggered: editDescriptionInput.saveDraft()
 											}
 
-											onCursorRectangleChanged: {
-												var cy = cursorRectangle.y
-												var ch = cursorRectangle.height
-												if (cy < descriptionFlick.contentY) {
-													descriptionFlick.contentY = cy
-												} else if (cy + ch > descriptionFlick.contentY + descriptionFlick.height) {
-													descriptionFlick.contentY = cy + ch - descriptionFlick.height
+											onCursorRectangleChanged: Qt.callLater(editDescriptionInput.ensureCursorVisible)
+											onActiveFocusChanged: Qt.callLater(editDescriptionInput.ensureCursorVisible)
+
+											function ensureCursorVisible() {
+												if (!editDescriptionInput.activeFocus || descriptionFlick.height <= 0) {
+													return
 												}
+
+												let cursor = editDescriptionInput.cursorRectangle
+												let offset = descriptionFlick.contentY
+												if (cursor.y < offset) {
+													offset = cursor.y
+												} else if (cursor.y + cursor.height > offset + descriptionFlick.height) {
+													offset = cursor.y + cursor.height - descriptionFlick.height
+												}
+
+												let maximum = Math.max(0, descriptionFlick.contentHeight - descriptionFlick.height)
+												descriptionFlick.contentY = Math.max(0, Math.min(offset, maximum))
 											}
-											
+
 											Text {
 												anchors.fill: parent
 												text: qsTr("Describe the issue...")
@@ -3175,6 +3233,7 @@ DocumentViewBase {
 									contentHeight: commentInputField.height
 									clip: true
 									boundsBehavior: Flickable.StopAtBounds
+									onHeightChanged: Qt.callLater(commentInputField.ensureCursorVisible)
 									
 									TextEdit {
 										id: commentInputField
@@ -3198,16 +3257,27 @@ DocumentViewBase {
 											}
 										}
 										
-										onCursorRectangleChanged: {
-											var cy = cursorRectangle.y + y
-											var ch = cursorRectangle.height
-											if (cy < commentInputFlick.contentY) {
-												commentInputFlick.contentY = cy
-											} else if (cy + ch > commentInputFlick.contentY + commentInputFlick.height) {
-												commentInputFlick.contentY = cy + ch - commentInputFlick.height
+										onCursorRectangleChanged: Qt.callLater(commentInputField.ensureCursorVisible)
+										onActiveFocusChanged: Qt.callLater(commentInputField.ensureCursorVisible)
+
+										function ensureCursorVisible() {
+											if (!commentInputField.activeFocus || commentInputFlick.height <= 0) {
+												return
 											}
+
+											let cursor = commentInputField.cursorRectangle
+											let top = commentInputField.y + cursor.y
+											let offset = commentInputFlick.contentY
+											if (top < offset) {
+												offset = top
+											} else if (top + cursor.height > offset + commentInputFlick.height) {
+												offset = top + cursor.height - commentInputFlick.height
+											}
+
+											let maximum = Math.max(0, commentInputFlick.contentHeight - commentInputFlick.height)
+											commentInputFlick.contentY = Math.max(0, Math.min(offset, maximum))
 										}
-										
+
 										Text {
 											anchors.fill: parent
 											text: qsTr("Write a comment...")
@@ -3219,6 +3289,17 @@ DocumentViewBase {
 									}
 								}
 								
+								CustomScrollbar {
+									id: commentInputScroll
+									z: commentInputFlick.z + 1
+									anchors.right: commentInputFlick.right
+									anchors.top: commentInputFlick.top
+									anchors.bottom: commentInputFlick.bottom
+									width: Style.marginM
+									secondSize: width
+									targetItem: commentInputFlick
+								}
+
 								ToolButton {
 									id: attachButton
 									objectName: "AttachButton"

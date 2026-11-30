@@ -84,6 +84,43 @@ TestCase {
 		}
 	}
 
+	Component {
+		id: responseSender
+		GqlSdlRequestSender {
+			id: sender
+			property int releasedResponses: 0
+			sdlObjectComp: Component {
+				QtObject {
+					property int value: 0
+					function fromObject(data){
+						value = data.value
+					}
+					Component.onDestruction: sender.releasedResponses++
+				}
+			}
+		}
+	}
+
+	function test_releasePreviousResponse(){
+		let sender = createTemporaryObject(responseSender, testCase, {releasePreviousResponse: true})
+		verify(sender !== null)
+		sender.onResult({value: 1})
+		compare(sender.sdlObject.value, 1)
+		sender.onResult({value: 2})
+		tryCompare(sender, "releasedResponses", 1)
+		compare(sender.sdlObject.value, 2)
+
+		let retainingSender = createTemporaryObject(responseSender, testCase)
+		verify(retainingSender !== null)
+		retainingSender.onResult({value: 1})
+		let first = retainingSender.sdlObject
+		retainingSender.onResult({value: 2})
+		wait(1)
+		compare(first.value, 1)
+		compare(retainingSender.releasedResponses, 0)
+		compare(retainingSender.sdlObject.value, 2)
+	}
+
 	ComplexCollectionFilter {
 		id: complexFilter
 	}

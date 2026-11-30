@@ -251,8 +251,11 @@ DocumentServiceBase {
 			}
 
 			if (result){
-				// Try save
-				let savedFunc = function(savedDocumentId){
+				// Try save. Both handlers disconnect each other, so both are declared before either is defined.
+				let savedFunc = null
+				let savedFailedFunc = null
+
+				savedFunc = function(savedDocumentId){
 					if (documentId === savedDocumentId){
 						documentSaved.disconnect(savedFunc)
 						saveDocumentFailed.disconnect(savedFailedFunc)
@@ -260,7 +263,7 @@ DocumentServiceBase {
 					}
 				}
 
-				let savedFailedFunc = function(savedDocumentId, message){
+				savedFailedFunc = function(savedDocumentId, message){
 					if (documentId === savedDocumentId){
 						documentSaved.disconnect(savedFunc)
 						saveDocumentFailed.disconnect(savedFailedFunc)
@@ -443,6 +446,7 @@ DocumentServiceBase {
 	property GqlSdlRequestSender openDocumentRequest: GqlSdlRequestSender {
 		permissionPath: root.permissionPaths[gqlCommandId] || ""
 		gqlCommandId: ImtbaseCollectionDocumentServiceSdlCommandIds.s_openDocument
+		releasePreviousResponse: true
 		requestType: 1
 		sdlObjectComp: Component {
 			DocumentInfo {
@@ -476,6 +480,7 @@ DocumentServiceBase {
 	property GqlSdlRequestSender createDocumentRequest: GqlSdlRequestSender {
 		permissionPath: root.permissionPaths[gqlCommandId] || ""
 		gqlCommandId: ImtbaseCollectionDocumentServiceSdlCommandIds.s_createNewDocument
+		releasePreviousResponse: true
 		requestType: 1
 		sdlObjectComp: Component {
 			DocumentInfo {
@@ -500,6 +505,7 @@ DocumentServiceBase {
 	property GqlSdlRequestSender saveDocumentRequest: GqlSdlRequestSender {
 		permissionPath: root.permissionPaths[gqlCommandId] || ""
 		gqlCommandId: ImtbaseCollectionDocumentServiceSdlCommandIds.s_saveDocument
+		releasePreviousResponse: true
 		requestType: 1
 		sdlObjectComp: Component {
 			DocumentOperationStatus {
@@ -523,6 +529,7 @@ DocumentServiceBase {
 	property GqlSdlRequestSender closeDocumentRequest: GqlSdlRequestSender {
 		permissionPath: root.permissionPaths[gqlCommandId] || ""
 		gqlCommandId: ImtbaseCollectionDocumentServiceSdlCommandIds.s_closeDocument
+		releasePreviousResponse: true
 		requestType: 1
 		sdlObjectComp: Component {
 			DocumentOperationStatus {
@@ -546,6 +553,7 @@ DocumentServiceBase {
 	property GqlSdlRequestSender doUndoRequest: GqlSdlRequestSender {
 		permissionPath: root.permissionPaths[gqlCommandId] || ""
 		gqlCommandId: ImtbaseCollectionDocumentServiceSdlCommandIds.s_doUndo
+		releasePreviousResponse: true
 		requestType: 1
 
 		sdlObjectComp: Component {
@@ -570,6 +578,7 @@ DocumentServiceBase {
 	property GqlSdlRequestSender doRedoRequest: GqlSdlRequestSender {
 		permissionPath: root.permissionPaths[gqlCommandId] || ""
 		gqlCommandId: ImtbaseCollectionDocumentServiceSdlCommandIds.s_doRedo
+		releasePreviousResponse: true
 		requestType: 1
 
 		sdlObjectComp: Component {
@@ -594,6 +603,7 @@ DocumentServiceBase {
 	property GqlSdlRequestSender getUndoInfoRequest: GqlSdlRequestSender {
 		permissionPath: root.permissionPaths[gqlCommandId] || ""
 		gqlCommandId: ImtbaseCollectionDocumentServiceSdlCommandIds.s_getUndoInfo
+		releasePreviousResponse: true
 		sdlObjectComp: Component {
 			UndoInfo {
 				onFinished: {

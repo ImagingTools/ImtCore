@@ -76,6 +76,10 @@ QNetworkRequest* CGqlClientEngineComp::CreateNetworkRequest(const imtgql::IGqlRe
 
 	const bool isUserTokenForwarded = *m_forwardUserTokenAttrPtr;
 
+	if (m_clientProductIdAttrPtr.IsValid() && !(*m_clientProductIdAttrPtr).isEmpty()){
+		networkRequest->setRawHeader(imtbase::s_productIdHeaderId, *m_clientProductIdAttrPtr);
+	}
+
 	const imtgql::IGqlContext* contextPtr = request.GetRequestContext();
 	if (contextPtr != nullptr){
 		// Acting on its own, the server is named by its token alone

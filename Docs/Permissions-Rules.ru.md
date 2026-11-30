@@ -83,7 +83,11 @@ Lisa FeatureEditor ──generate──► <Product>Features.h ──FillProduct
 ├─ Roles/{View, Edit → Roles/View /{Add, Change, Remove}}
 ├─ Groups/{View, Edit → Groups/View /{Add, Change, Remove}}
 ├─ Permissions/{View, Change → Permissions/View}
-└─ Connections/{View, ViewCode, Edit → Connections/View /{Connect, Remove}}
+├─ Connections/{View, ViewCode, Edit → Connections/View /{Connect, Remove}}
+├─ Contracts/{View, Edit, Approve, Sign, Suspend, Distribute} → Contracts/View
+├─ PartyRoles/Edit
+├─ ContractTypes/Edit
+└─ Directory/Edit
 ```
 
 Права этого дерева, как и продуктовые, хранятся и проверяются только полными путями (раздел 4).
@@ -113,10 +117,20 @@ Lisa FeatureEditor ──generate──► <Product>Features.h ──FillProduct
 | `GetTenantPermissions` | `Permissions/View` или `Roles/View` |
 | права участника другого пользователя (`GetOrganizationPermissions`) | `Permissions/View` |
 | изменение прав участника (`UpdateMembershipPermissions`) | любой лист `Members/Edit/*` (13.23) |
-| связи, запросы, предложения, договоры, гранты, сообщения, заявки — чтение | `Connections/View` |
+| адресная книга, запросы, сообщения, заявки — чтение | `Connections/View` |
 | код подключения | `Connections/ViewCode` |
-| создание, принятие, отклонение, отмена; договоры, гранты, сообщения, заявки — изменение; код подключения — изменение | `Connections/Edit/Connect` |
-| удаление связи | `Connections/Edit/Remove` |
+| запрос в адресную книгу (по коду или из справочника), принятие, отклонение, отмена; сообщения, заявки — изменение; код подключения — изменение | `Connections/Edit/Connect` |
+| контракты, их вложения, журнал, связанные организации — чтение | `Contracts/View` |
+| черновик, изменение условий, отправка, отзыв оферты, запрос изменений, вложения, внутренние данные | `Contracts/Edit` |
+| согласование | `Contracts/Approve` |
+| подпись, отказ, уведомление о выходе, отказ от продления, расторжение по соглашению | `Contracts/Sign` |
+| приостановка выданных по контракту прав | `Contracts/Suspend` |
+| раздача полученных по контракту прав группам | `Contracts/Distribute` |
+| справочники ролей и типов — чтение | `Contracts/View`, `Contracts/Edit`, `PartyRoles/Edit` или `ContractTypes/Edit` |
+| свои роли / свои типы контрактов | `PartyRoles/Edit` / `ContractTypes/Edit` |
+| поиск в справочнике организаций | `Connections/Edit/Connect` или `Contracts/Edit` |
+| профиль организации в справочнике | `Directory/Edit` |
+| удаление из адресной книги | `Connections/Edit/Remove` |
 | расшарки: ограничение группами, статус, удаление (`SetDocumentShareGroups`, `SetDocumentSharesStatus`, `RemoveOrganizationDocumentShares`) | продуктовый `/OrganizationManagement/Shares/Edit` (ProLife, атрибут `EditCommandPermissions` композиции `DocumentShareController`); чтение (`GetOrganizationDocumentShares`) — `View` |
 
 ## 4. Формат идентификатора и правило сравнения
@@ -324,7 +338,7 @@ Lisa FeatureEditor ──generate──► <Product>Features.h ──FillProduct
 ```
 
 - **R8.1. Права привязаны к продукту** (`IRole::GetProductId`, `IPrincipal::GetRoles(productId)`, `GetPermissions(productId)`). Продукт запроса определяет сервер по своей конфигурации, а не клиент (13.13). Роли другого продукта не открывают команды этого продукта.
-- **R8.2. Организация (tenant).** Для организации учитываются только роли, группы и права, **привязанные** к ней; для «Без организации» — только непривязанные (глобальные). Родительская роль/группа другой организации ничего не даёт. Делегированная роль (cross-org delegation) учитывается только при совпадении её продукта (`imtauthgql::AdaptUserForTenant`, `GetEffectiveUserPermissions`, `GetTenantUserPermissions`). Это правило действует и при проверке команд, в том числе в самой Puma (13.14).
+- **R8.2. Организация (tenant).** Для организации учитываются только роли, группы и права, **привязанные** к ней; для «Без организации» — только не привязанные к организации (глобальные и личные). Родительская роль/группа другой организации ничего не даёт. Делегированная роль (cross-org delegation) учитывается только при совпадении её продукта (`imtauthgql::AdaptUserForTenant`, `GetEffectiveUserPermissions`, `GetTenantUserPermissions`). Это правило действует и при проверке команд, в том числе в самой Puma (13.14).
 - **R8.3. Циклы ролей и групп запрещены:** родительская роль/группа, замыкающая цикл, отклоняется с ошибкой (`CreatesRoleCycle`, `CreatesGroupCycle`).
 - **R8.4. Запреты (`prohibitions`)** хранятся, но при вычислении прав **не применяются** (13.8). Использовать нельзя.
 - **R8.5.** Для удалённых потребителей (ProLife и др.) права, полученные из ролей, **материализуются** в сериализуемую копию пользователя (`CUserCollectionControllerComp::CreateAdaptedObjectData`), иначе PAT-пользователь без ролей даёт пустой набор.
@@ -358,6 +372,14 @@ Lisa FeatureEditor ──generate──► <Product>Features.h ──FillProduct
 - `GetProductPermissions(productId, tenantId)` возвращает дерево, ограниченное правами организации; `GetUserPermissions(productId)` — права текущего пользователя (суперпользователю — всё дерево).
 - «Глобальные» права в ответе авторизации = права пользователя, не входящие ни в одну из организаций, где он состоит (`CalculateGlobalPermissions`).
 - Управление организацией использует отдельное дерево (R3.6); владелец/создатель считаются администраторами организации.
+
+**Личное пространство (данные вне организации).**
+- Вне организации тенантом своих данных является сам пользователь: созданный им документ привязывается в `TenantEntityBindings` к ID пользователя с `TenantType` = 1 (`imtbase::TT_USER`; у организаций 0). Каждый пользователь видит только свои документы, в списках и по ID; организации их тоже не видят. Тенант выбирает `imtgql::GetDataTenantId`: организация сессии, иначе пользователь; у сервера и анонимного вызова вне организации тенанта нет.
+- Сама сессия остаётся вне организации: права, как и раньше, берутся из глобальных ролей (раздел 8).
+- Суперпользователь вне организаций видит в списках всё, что не привязано к организации: свои документы, личные документы всех пользователей и непривязанные. Данные организаций видны только внутри них. Его собственные новые документы остаются личными.
+- Личное пространство не делится документами и не получает их; шаринг работает только между организациями.
+- Изоляцию включает один атрибут делегата, `UseTenantEntityBindings`: включён — коллекция изолирована и по организациям, и по пользователям; выключен — привязок нет (пользователи). Роли и группы тоже личные: вне организаций роль видна в списке только её создателю, но права даёт всем, кому назначена: вне организаций действует любая роль и группа, не привязанная к организации (`ITenantEntityBindingManager::HasOrganizationBinding`).
+- Документы, созданные до этого правила, привязки не имеют: в списках их видит только суперпользователь вне организаций, но открыть их по ID может любой (`SS_ACCESSIBLE`, как у организаций).
 
 **Personal Access Token.**
 - Scopes токена — подмножество прав **создающего**: `HasPermission(действующие права создающего, scope)`; суперпользователь может выдать любые; токен с ограниченными правами не может создать более широкий.

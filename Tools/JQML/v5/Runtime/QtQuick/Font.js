@@ -1,9 +1,17 @@
 const { GroupObject } = require('../Core/QtObject')
 const { defineType } = require('../Core/type')
+const engine = require('../Core/engine')
 
-const ownerText = (group) => group.$owner.$updateImplicitSize()
+// the text of the font is laid out again: its owner's, and of the texts that show it (`font: control.font` gives a Text the
+// font of the control itself)
+const ownerText = (group) => {
+    let owner = group.$owner
+    if(owner && owner.$updateImplicitSize) owner.$updateImplicitSize()
+    if(group.$users) for(let user of group.$users) if(user !== owner && user.$updateImplicitSize) user.$updateImplicitSize()
+}
 
 const POINTS_PER_PIXEL = 72 / 96
+const notifyAlias = (font) => engine.emit(font, Font.SIGNAL_valueChanged)
 
 // QQuickFontValueType: pixelSize and pointSize both read as a size, from whichever was set last
 class Font extends GroupObject {
@@ -21,18 +29,50 @@ class Font extends GroupObject {
             capitalization: v[Font.CAPITALIZATION],
             letterSpacing: v[Font.LETTERSPACING],
             wordSpacing: v[Font.WORDSPACING],
+            // the size the font was given in (QFont keeps a point size or a pixel size, the one set last)
+            pointSize: v[Font.POINTSIZE],
+            sizeUnit: this.$sizeUnit || 'pt',
         }
     }
 
     $write(id, value){
+        if(!this.$valueAliasObserved || this.$writingAliasValue){
+            this.$writeFontField(id, value)
+            return
+        }
+        const old = this.$v[id]
+        const unit = this.$sizeUnit
+        this.$writingAliasValue = true
+        try {
+            this.$writeFontField(id, value)
+        } finally {
+            this.$writingAliasValue = false
+        }
+        if(old !== this.$v[id] || unit !== this.$sizeUnit){
+            if(this.$effects) this.$effects.add(notifyAlias)
+            else notifyAlias(this)
+        }
+    }
+
+    $writeFontField(id, value){
+        if(id === Font.PIXELSIZE && value > 0) this.$sizeUnit = 'px'
+        else if(id === Font.POINTSIZE && value > 0) this.$sizeUnit = 'pt'
         if(value > 0){
             if(id === Font.PIXELSIZE) this.$v[Font.POINTSIZE] = value * POINTS_PER_PIXEL
             if(id === Font.POINTSIZE) this.$v[Font.PIXELSIZE] = Math.round(value / POINTS_PER_PIXEL)
         }
         super.$write(id, value)
+        // QFont::setBold: the weight Bold or Normal; QFont::bold: a weight above Medium
+        if(id === Font.BOLD){
+            let weight = this.$v[Font.WEIGHT]
+            if(value ? weight <= 500 : weight > 500) this.$write(Font.WEIGHT, value ? 700 : 400)
+        } else if(id === Font.WEIGHT){
+            if(this.$v[Font.BOLD] !== value > 500) this.$write(Font.BOLD, value > 500)
+        }
     }
 }
 defineType(Font, {
+    signals: ['valueChanged'],
     props: {
         pixelSize: { kind: 'int', initial: 12, effect: ownerText },
         pointSize: { kind: 'real', initial: 9, effect: ownerText },

@@ -6,8 +6,9 @@
 // and root of the enclosing components (delegates have a parent scope), and finally the globals
 // (Math, JSON, Date, console, Qt, Item, time).
 
-import { Animation, ANIMATION_TYPES, AnchorLine, BindingValue, BUILTIN_TYPES, COMPONENT_ENUM_VALUE, ComponentItem, Coordinate, createSdlObject, duringChange, FILE_DIALOG_MODES, flushDeclarativeFocus, getFocusItem, hooks, Item, ListModel, ListView, linkToOwner, Loader, MapItemView, modelCount, modelScopeData, modelVersion, Placeholder, POINTER_DEVICE, queueDeclarativeFocus, readRows, readUntracked, Repeater, resetFocus, setSceneActive, Stack, TestCase, Timer, TRANSFORM_ORIGIN, TreeItemModel } from './items.js';
+import { Animation, ANIMATION_TYPES, AnchorLine, BindingValue, BUILTIN_TYPES, COMPONENT_ENUM_VALUE, ComponentItem, Coordinate, createSdlObject, duringChange, FILE_DIALOG_MODES, flushDeclarativeFocus, getFocusItem, hooks, Item, ListModel, ListView, linkToOwner, Loader, MapItemView, modelCount, modelScopeData, modelVersion, Placeholder, POINTER_DEVICE, queueDeclarativeFocus, readRows, readUntracked, Repeater, Instantiator, resetDrags, resetFocus, updateDrags, setSceneActive, Stack, TestCase, Timer, TRANSFORM_ORIGIN, TreeItemModel } from './items.js';
 import { fonts } from './fonts.js';
+import { md5 } from './md5.js';
 import { KEY, MODIFIERS, NAMED_KEY_HANDLERS, qtKeyEvent, STANDARD_KEYS } from './keys.js';
 import { QmlError, escapeSourceBreaks, tokenize, topLevelNames } from './lexer.js';
 import { callableHandler, parseQmlDocument } from './parser.js';
@@ -592,6 +593,7 @@ export class Engine {
 		this.auditMode = false;
 		this.auditMisses = new Map(); // 'Type.property file:line' -> { count, reads }
 		this.timers = new Set();
+		this.holds = new Set(); // the MouseAreas that wait for pressAndHold
 		this.shortcuts = new Set(); // the Shortcut items, in the order they were made
 		this.completed = [];
 		this.documentScope = null;
@@ -601,6 +603,7 @@ export class Engine {
 		this.onError = null;
 		this.onLog = null;
 		this.onQuit = null; // Qt.quit() from a script
+		this.pointerDriver = null; // { down, up, move, advance }: the mouse of QtTest in the comparison runner
 
 		// Lenient mode (for large real-world projects): unknown types become placeholders, unknown
 		// properties and handlers are ignored, and a failing property does not stop the load.
@@ -638,6 +641,7 @@ export class Engine {
 		// (the arrows of a tree) is requested from the server once.
 		this.imageCache = new Map();
 		this.animations = new Set();
+		this.flicks = new Set(); // the Flickables whose content runs on after the release
 		this.carets = new Set(); // editors with the focus: their text cursor blinks
 		this.fresh = []; // bindings created since they were last evaluated
 		this.freshLoading = false; // the first values of the bindings are being worked out (evaluateFresh)
@@ -737,6 +741,7 @@ export class Engine {
 			openUrlExternally: (url) => { window.open(String(url), '_blank'); return true; },
 			point: (x, y) => ({ x, y }),
 			size: (width, height) => ({ width, height }),
+			md5: (text) => md5(text),
 			rect: (x, y, width, height) => ({ x, y, width, height }),
 			callLater: (fn, ...args) => setTimeout(() => engine.guard(() => fn(...args), 'Qt.callLater', 0), 0),
 			binding: (fn) => {
@@ -792,7 +797,7 @@ export class Engine {
 			Locale: LOCALE_FORMAT,
 			XMLHttpRequest: typeof XMLHttpRequest === 'undefined' ? class XMLHttpRequest { open() {} send() {} setRequestHeader() {} } : XMLHttpRequest,
 			Animation: Object.freeze({ Infinite: -1, Forward: 'Forward', Backward: 'Backward' }),
-			Easing: enumObject(['Linear', 'InQuad', 'OutQuad', 'InOutQuad', 'OutInQuad', 'InCubic', 'OutCubic', 'InOutCubic', 'OutInCubic', 'InQuart', 'OutQuart', 'InOutQuart', 'InQuint', 'OutQuint', 'InOutQuint', 'InSine', 'OutSine', 'InOutSine', 'InExpo', 'OutExpo', 'InOutExpo', 'InCirc', 'OutCirc', 'InOutCirc', 'InElastic', 'OutElastic', 'InOutElastic', 'InBack', 'OutBack', 'InOutBack', 'InBounce', 'OutBounce', 'InOutBounce', 'BezierSpline']),
+			Easing: Object.freeze(Object.fromEntries(['Linear', 'InQuad', 'OutQuad', 'InOutQuad', 'OutInQuad', 'InCubic', 'OutCubic', 'InOutCubic', 'OutInCubic', 'InQuart', 'OutQuart', 'InOutQuart', 'OutInQuart', 'InQuint', 'OutQuint', 'InOutQuint', 'OutInQuint', 'InSine', 'OutSine', 'InOutSine', 'OutInSine', 'InExpo', 'OutExpo', 'InOutExpo', 'OutInExpo', 'InCirc', 'OutCirc', 'InOutCirc', 'OutInCirc', 'InElastic', 'OutElastic', 'InOutElastic', 'OutInElastic', 'InBack', 'OutBack', 'InOutBack', 'OutInBack', 'InBounce', 'OutBounce', 'InOutBounce', 'OutInBounce', 'InCurve', 'OutCurve', 'SineCurve', 'CosineCurve', 'BezierSpline'].map((name, number) => [name, number]))), // the numbers of QEasingCurve::Type
 			// Qt Quick Test's mouseMove fails the same way under offscreen qml: the call throws and the test catches it.
 			mouseMove() {
 				throw new Error('QtQuickTest::fail');
@@ -866,6 +871,9 @@ export class Engine {
 		hooks.defer = () => false;
 		hooks.syncModel = (model) => this.syncModelNow(model);
 		hooks.syncRepeater = (repeater) => this.syncRepeaterNow(repeater);
+		hooks.watchHold = (area) => this.holds.add(area);
+		hooks.watchFlick = (flickable) => this.flicks.add(flickable);
+		hooks.now = () => this.time;
 		hooks.syncBinding = (item) => this.syncBindingItems(item);
 		hooks.syncConnection = (item) => this.syncConnections(item);
 		hooks.completing = () => this.completing > 0;
@@ -914,7 +922,7 @@ export class Engine {
 	}
 
 	get isAnimated() {
-		if (this.usesTime) return true;
+		if (this.usesTime || this.flicks.size > 0) return true;
 		// PauseAnimation only waits: ticking it must not force a full scene redraw every frame
 		// (CustomTooltip's open delay would flicker the gallery while the pointer rests/moves).
 		// An animation of a hidden item (e.g. an indeterminate ProgressBar on another page) keeps running
@@ -935,6 +943,8 @@ export class Engine {
 		this.inPass = false;
 		this.cursor = 0;
 		this.timers.clear();
+		this.holds.clear();
+		resetDrags();
 		this.changeHandlers = [];
 		this.loaders.clear();
 		this.repeaters.clear();
@@ -942,6 +952,7 @@ export class Engine {
 		this.qmlBindings.clear();
 		this.pendingImages.clear();
 		this.animations.clear();
+		this.flicks.clear();
 		this.carets.clear();
 		this.fresh = [];
 		this.subQueue = [];
@@ -2246,7 +2257,46 @@ export class Engine {
 			for (const key of Object.keys(props)) this.guard(() => this.assign(item, key.split('.'), props[key]), `property '${key}'`, 0);
 		}
 		this.runCompletedFrom(mark);
+		// Qt (measured): the change handlers of the new object run for the values of its bindings while it is created, before the script
+		// that called createObject goes on (it may point a Binding at the object: that Binding then comes last, over what the handlers wrote).
+		if (item !== null) this.settleNewObject(item);
 		return item;
+	}
+
+	// The bindings of a new object and of what it holds are evaluated until they agree (a binding that read an item that was made after
+	// it reads it again), then its change handlers run for those values (see instantiateComponent).
+	settleNewObject(item) {
+		const items = [];
+		const collect = (node) => {
+			items.push(node);
+			for (const child of node.$children) collect(child);
+			if (node.$owned !== undefined) for (const owned of node.$owned) collect(owned);
+		};
+		collect(item);
+		for (let round = 0; round < 3; round++) {
+			for (const node of items) {
+				if (node.$bindings === null || node.$bindings === undefined) continue;
+				for (const binding of [...node.$bindings]) {
+					if (binding.failed || binding.evaluating) continue;
+					this.evaluateOne(binding, false);
+				}
+			}
+		}
+		this.runNewObjectHandlers(item);
+	}
+
+	// The change handlers of an object and of what it holds, polled once now (see instantiateComponent).
+	runNewObjectHandlers(item) {
+		if (item.$chg !== undefined) {
+			for (const list of [...item.$chg.values()]) {
+				for (const handler of [...list]) {
+					if (handler.failed || handler.immediate === true) continue;
+					this.runChangeHandler(handler);
+				}
+			}
+		}
+		for (const child of item.$children) this.runNewObjectHandlers(child);
+		if (item.$owned !== undefined) for (const owned of item.$owned) this.runNewObjectHandlers(owned);
 	}
 
 	assign(item, path, value) {
@@ -2371,6 +2421,8 @@ export class Engine {
 
 	setTime(seconds) {
 		this.time = seconds;
+		// the areas under a dragged item hear of its moves once, not for every write of x and y (Qt: after the script)
+		updateDrags();
 		this.flushQuiet(seconds);
 		if (this.animations.size > 0) {
 			for (const animation of [...this.animations]) {
@@ -2389,6 +2441,16 @@ export class Engine {
 			for (const item of [...this.carets]) {
 				if (item.$destroyed === true || !item.$active) this.carets.delete(item);
 				else item.$blink(seconds);
+			}
+		}
+		for (const flickable of [...this.flicks]) {
+			if (flickable.$destroyed === true || !flickable.$flickTick(seconds)) this.flicks.delete(flickable);
+		}
+		for (const area of [...this.holds]) {
+			if (area.$destroyed === true || !area.$pressed || area.$holdDeadline === 0) this.holds.delete(area);
+			else if (seconds >= area.$holdDeadline) {
+				this.holds.delete(area);
+				area.$fireHold();
 			}
 		}
 		if (this.timers.size === 0) return;
@@ -2531,8 +2593,8 @@ export class Engine {
 			item = new TreeItemModel();
 		} else if (this.lenient && type === 'ListModel') {
 			item = new ListModel();
-		} else if (this.lenient && (type === 'Repeater' || type === 'MapItemView')) {
-			item = type === 'MapItemView' ? new MapItemView() : new Repeater();
+		} else if (this.lenient && (type === 'Repeater' || type === 'MapItemView' || type === 'Instantiator')) {
+			item = type === 'MapItemView' ? new MapItemView() : type === 'Instantiator' ? new Instantiator() : new Repeater();
 			this.repeaters.add(item);
 		} else if (this.lenient && ANIMATION_TYPES.has(type)) {
 			item = new Animation(this, type);
@@ -2946,7 +3008,7 @@ export class Engine {
 			} else if (this.lenient && /^[A-Z]/.test(prop.name)) {
 				// `Layout.preferredWidth` and the rest of the attached layout spec. Other attached
 				// properties (Keys.enabled, ...) stay unsupported.
-				if (prop.name.startsWith('Layout.') || prop.name.startsWith('KeyNavigation.')) this.setValue(item, prop.name.split('.'), prop.text, scope, prop);
+				if (prop.name.startsWith('Layout.') || prop.name.startsWith('KeyNavigation.') || prop.name.startsWith('Drag.')) this.setValue(item, prop.name.split('.'), prop.text, scope, prop);
 				else this.noteIgnored(item, prop.name.split('.'));
 			} else {
 				this.setValue(item, prop.name.split('.'), prop.text, scope, prop, capture);
@@ -3373,7 +3435,11 @@ export class Engine {
 				if (current === null || current === undefined) return true;
 				current = current[part];
 			}
-			return !sameValue(current, state.value);
+			if (sameValue(current, state.value)) return false;
+			// A script that wrote the target after us took the binding of the target away (items.js scriptWrite) and wins, as in Qt:
+			// the Binding writes again when its own value changes (the first check above), not when something else changed the target.
+			if (!property.includes('.') && (target.$bindings === null || !target.$bindings.some((entry) => entry.key === property))) return false;
+			return true;
 		} catch {
 			return true;
 		}
@@ -3699,14 +3765,6 @@ export class Engine {
 	releaseItem(item, dead) {
 		if (item.$released) return;
 		item.$released = true;
-		if (item.$destruction !== undefined) {
-			const list = item.$destruction;
-			item.$destruction = undefined;
-			for (const entry of list) this.guard(() => entry.fn.call(item), `handler 'Component.onDestruction' (${entry.file})`, entry.line);
-		}
-		if (item.$component !== undefined) {
-			this.guard(() => item.$component.$emit('destruction'), 'signal \'Component.destruction\'', 0);
-		}
 		if (item.$links !== undefined) {
 			const links = item.$links;
 			item.$links = undefined;
@@ -3764,12 +3822,22 @@ export class Engine {
 			item.$running = false;
 			this.animations.delete(item);
 		}
-		for (const child of item.$children) this.releaseItem(child, dead);
+		// Qt (measured): Component.onDestruction of an item runs after those of what it owns: the objects of its properties (the last
+		// declared first), then its children (each of them after its own), the item itself last.
 		if (item.$owned !== undefined) {
-			for (const owned of item.$owned) this.releaseItem(owned, dead);
+			for (const owned of [...item.$owned].reverse()) this.releaseItem(owned, dead);
 		}
+		for (const child of item.$children) this.releaseItem(child, dead);
 		if (item instanceof ListView) {
 			for (const pooled of item.$pool) this.releaseItem(pooled, dead);
+		}
+		if (item.$destruction !== undefined) {
+			const list = item.$destruction;
+			item.$destruction = undefined;
+			for (const entry of list) this.guard(() => entry.fn.call(item), `handler 'Component.onDestruction' (${entry.file})`, entry.line);
+		}
+		if (item.$component !== undefined) {
+			this.guard(() => item.$component.$emit('destruction'), 'signal \'Component.destruction\'', 0);
 		}
 	}
 

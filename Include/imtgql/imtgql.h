@@ -6,6 +6,7 @@
 #include <iqt/ITranslationManager.h>
 
 // ImtCore includes
+#include <imtbase/TenantType.h>
 #include <imtgql/CGqlRequest.h>
 #include <imtgql/IGqlContext.h>
 
@@ -35,6 +36,12 @@ imtauth::IUserInfo::FeatureIds CollectTenantOwnerPermissions(const IGqlContext& 
 QByteArray GetSenderServerProductId(const IGqlContext& gqlContext);
 
 /**
+	Get the tenant that owns the data of the context: the organization of the session, otherwise the user itself.
+	A context of a server or of an anonymous caller outside of any organization has no tenant.
+*/
+QByteArray GetDataTenantId(const IGqlContext& gqlContext, imtbase::TenantType& tenantType);
+
+/**
 	The given permissions limited to the permission scope of the organization of the context.
 	The organization access permissions (\see imtauth::GetOrganizationAccessPermissions) are kept: they open the organizations whatever the scope.
 	Outside of any organization the permissions are returned unchanged.
@@ -45,6 +52,11 @@ imtauth::IUserInfo::FeatureIds CollectTenantScopedPermissions(const IGqlContext&
 	The organization access permissions (\see imtauth::GetOrganizationAccessPermissions) the context grants to the given user.
 */
 imtauth::IUserInfo::FeatureIds CollectOrganizationAccessPermissions(const IGqlContext& gqlContext, const QByteArray& userId);
+
+/**
+	The product the request is served for, empty for a request without a context.
+*/
+QByteArray GetRequestProductId(const CGqlRequest& gqlRequest);
 
 QByteArray GetLanguageIdFromRequest(const QList<CGqlParamObject>& inputParams);
 QByteArray GetDesignSchemeIdFromRequest(const QList<CGqlParamObject>& inputParams);

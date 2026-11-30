@@ -83,7 +83,11 @@ Besondere Aktionen eines Bereichs sind Blätter neben `View` (`/SensorManagement
 ├─ Roles/{View, Edit → Roles/View /{Add, Change, Remove}}
 ├─ Groups/{View, Edit → Groups/View /{Add, Change, Remove}}
 ├─ Permissions/{View, Change → Permissions/View}
-└─ Connections/{View, ViewCode, Edit → Connections/View /{Connect, Remove}}
+├─ Connections/{View, ViewCode, Edit → Connections/View /{Connect, Remove}}
+├─ Contracts/{View, Edit, Approve, Sign, Suspend, Distribute} → Contracts/View
+├─ PartyRoles/Edit
+├─ ContractTypes/Edit
+└─ Directory/Edit
 ```
 
 Berechtigungen dieses Baums werden wie Produktberechtigungen nur als vollständige Pfade gespeichert und geprüft (Abschnitt 4).
@@ -113,10 +117,20 @@ Interne Organisationsbefehle werden mit der Produktberechtigung `/OrganizationMa
 | `GetTenantPermissions` | `Permissions/View` oder `Roles/View` |
 | Berechtigungen eines anderen Mitglieds lesen (`GetOrganizationPermissions`) | `Permissions/View` |
 | Berechtigungen eines Mitglieds ändern (`UpdateMembershipPermissions`) | Jedes Blatt `Members/Edit/*` (13.23) |
-| Verbindungen, Anfragen, Angebote, Verträge, Grants, Nachrichten und Anträge lesen | `Connections/View` |
+| Adressbuch, Anfragen, Nachrichten und Anträge lesen | `Connections/View` |
 | Verbindungscode | `Connections/ViewCode` |
-| Erstellen, Annehmen, Ablehnen oder Abbrechen; Verträge, Grants, Nachrichten oder Anträge ändern; Verbindungscode ändern | `Connections/Edit/Connect` |
-| Verbindung entfernen | `Connections/Edit/Remove` |
+| Adressbucheintrag anfragen (per Code oder aus dem Verzeichnis), annehmen, ablehnen oder abbrechen; Nachrichten oder Anträge ändern; Verbindungscode ändern | `Connections/Edit/Connect` |
+| Verträge, ihre Anhänge, Journal und verbundene Organisationen lesen | `Contracts/View` |
+| Entwurf, Bedingungen ändern, senden, Angebot zurückziehen, Änderungen anfordern, Anhänge, interne Daten | `Contracts/Edit` |
+| Genehmigen | `Contracts/Approve` |
+| Unterschreiben, ablehnen, kündigen, Verlängerung beenden, einvernehmlich aufheben | `Contracts/Sign` |
+| Durch einen Vertrag gewährte Berechtigungen aussetzen | `Contracts/Suspend` |
+| Durch einen Vertrag erhaltene Berechtigungen an Gruppen geben | `Contracts/Distribute` |
+| Kataloge der Rollen und Typen lesen | `Contracts/View`, `Contracts/Edit`, `PartyRoles/Edit` oder `ContractTypes/Edit` |
+| Eigene Rollen / eigene Vertragstypen | `PartyRoles/Edit` / `ContractTypes/Edit` |
+| Im Organisationsverzeichnis suchen | `Connections/Edit/Connect` oder `Contracts/Edit` |
+| Profil der Organisation im Verzeichnis | `Directory/Edit` |
+| Adressbucheintrag entfernen | `Connections/Edit/Remove` |
 | Freigaben: auf Gruppen beschränken, Status, Entfernen (`SetDocumentShareGroups`, `SetDocumentSharesStatus`, `RemoveOrganizationDocumentShares`) | Produktberechtigung `/OrganizationManagement/Shares/Edit` (ProLife, Attribut `EditCommandPermissions` der Komposition `DocumentShareController`); Lesen (`GetOrganizationDocumentShares`) ist `View` |
 
 ## 4. Kennungsformat und Vergleichsregel
@@ -324,7 +338,7 @@ Berechtigungen(product, tenant) = Rollen des Benutzers im Produkt
 ```
 
 - **R8.1. Berechtigungen sind produktspezifisch** (`IRole::GetProductId`, `IPrincipal::GetRoles(productId)`, `GetPermissions(productId)`). Der Server bestimmt das Anfrageprodukt anhand seiner Konfiguration, nicht der Client (13.13). Rollen aus einem anderen Produkt öffnen keine Befehle dieses Produkts.
-- **R8.2. Organisation (Tenant).** Für eine Organisation werden nur ihr **zugeordnete** Rollen, Gruppen und Berechtigungen berücksichtigt; bei „keine Organisation“ nur nicht zugeordnete (globale). Eine Elternrolle/-gruppe aus einer anderen Organisation gewährt nichts. Eine delegierte Rolle (Cross-Org-Delegation) zählt nur, wenn ihr Produkt übereinstimmt (`imtauthgql::AdaptUserForTenant`, `GetEffectiveUserPermissions`, `GetTenantUserPermissions`). Dies gilt auch bei Befehlsprüfungen, einschließlich in Puma selbst (13.14).
+- **R8.2. Organisation (Tenant).** Für eine Organisation werden nur ihr **zugeordnete** Rollen, Gruppen und Berechtigungen berücksichtigt; bei „keine Organisation“ nur die an keine Organisation gebundenen (globale und persönliche). Eine Elternrolle/-gruppe aus einer anderen Organisation gewährt nichts. Eine delegierte Rolle (Cross-Org-Delegation) zählt nur, wenn ihr Produkt übereinstimmt (`imtauthgql::AdaptUserForTenant`, `GetEffectiveUserPermissions`, `GetTenantUserPermissions`). Dies gilt auch bei Befehlsprüfungen, einschließlich in Puma selbst (13.14).
 - **R8.3. Zyklen in Rollen und Gruppen sind verboten:** Eine Elternrolle/-gruppe, die einen Zyklus schließt, wird mit Fehler abgelehnt (`CreatesRoleCycle`, `CreatesGroupCycle`).
 - **R8.4. Verbote (`prohibitions`)** werden gespeichert, aber bei der Berechnung von Berechtigungen **nicht angewendet** (13.8). Nicht verwenden.
 - **R8.5.** Für entfernte Verbraucher (ProLife usw.) werden aus Rollen stammende Berechtigungen in einer serialisierbaren Benutzerkopie **materialisiert** (`CUserCollectionControllerComp::CreateAdaptedObjectData`); andernfalls hat ein PAT-Benutzer ohne Rollen keine Berechtigungen.
@@ -358,6 +372,14 @@ Berechtigungen(product, tenant) = Rollen des Benutzers im Produkt
 - `GetProductPermissions(productId, tenantId)` gibt den auf Organisationsberechtigungen beschränkten Baum zurück; `GetUserPermissions(productId)` liefert die Berechtigungen des aktuellen Benutzers (Superuser erhalten den gesamten Baum).
 - „Globale“ Berechtigungen in der Autorisierungsantwort sind Benutzerberechtigungen, die zu keiner Organisation gehören, in der der Benutzer Mitglied ist (`CalculateGlobalPermissions`).
 - Organisationsverwaltung verwendet einen eigenen Baum (R3.6); Eigentümer/Ersteller gelten als Organisationsadministratoren.
+
+**Persönlicher Bereich (Daten außerhalb jeder Organisation).**
+- Außerhalb jeder Organisation ist der Benutzer der Mandant seiner Daten: ein von ihm erstelltes Dokument wird in `TenantEntityBindings` an seine Benutzer-ID mit `TenantType` = 1 (`imtbase::TT_USER`; Organisationen haben 0) gebunden. Jeder Benutzer sieht nur seine eigenen Dokumente, in Listen und per ID; auch Organisationen sehen sie nicht. `imtgql::GetDataTenantId` wählt den Mandanten: die Organisation der Sitzung, sonst den Benutzer; ein Server oder ein anonymer Aufruf außerhalb jeder Organisation hat keinen.
+- Die Sitzung selbst bleibt außerhalb jeder Organisation: Berechtigungen kommen wie bisher aus den globalen Rollen (Abschnitt 8).
+- Der Superuser sieht außerhalb von Organisationen in den Listen alles, was an keine Organisation gebunden ist: die eigenen Dokumente, die persönlichen aller Benutzer und die ungebundenen. Daten von Organisationen sieht er nur in ihnen. Seine eigenen neuen Dokumente bleiben persönlich.
+- Ein persönlicher Bereich teilt keine Dokumente und erhält keine; Freigaben gibt es nur zwischen Organisationen.
+- Die Isolation schaltet ein einziges Delegat-Attribut, `UseTenantEntityBindings`: an — die Sammlung ist nach Organisationen und nach Benutzern isoliert; aus — keine Bindungen (Benutzer). Auch Rollen und Benutzergruppen sind persönlich: außerhalb von Organisationen steht eine Rolle nur in der Liste ihres Erstellers, gewährt ihre Berechtigungen aber allen, denen sie zugewiesen ist: außerhalb von Organisationen zählt jede Rolle und Gruppe, die an keine Organisation gebunden ist (`ITenantEntityBindingManager::HasOrganizationBinding`).
+- Dokumente, die vor dieser Regel erstellt wurden, haben keine Bindung: nur der Superuser sieht sie außerhalb von Organisationen in den Listen, per ID lassen sie sich aber von jedem öffnen (`SS_ACCESSIBLE`, wie bei Organisationen).
 
 **Personal Access Tokens.**
 - Token-scopes sind eine Teilmenge der Berechtigungen des **Erstellers**: `HasPermission(wirksame Berechtigungen des Erstellers, scope)`. Ein Superuser kann beliebige scopes vergeben; ein eingeschränktes Token kann kein umfassenderes Token erstellen.

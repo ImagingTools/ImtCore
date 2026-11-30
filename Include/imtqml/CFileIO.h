@@ -21,7 +21,11 @@ public:
 	QByteArray source();
 	void setSource(QByteArray source);
 	Q_INVOKABLE QByteArray read();
+	Q_INVOKABLE qint64 size();
+	Q_INVOKABLE QByteArray readChunk(qint64 offset, qint64 length);
 	Q_INVOKABLE bool write(QByteArray data);
+	// Base URL of the QML engine (the server address of the GraphQL requests), as relative URLs of XMLHttpRequest are resolved against the QML file
+	Q_INVOKABLE QString engineBaseUrl() const;
 
 Q_SIGNALS:
 	void sourceChanged();
