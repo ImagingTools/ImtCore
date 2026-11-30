@@ -115,6 +115,43 @@ label.elide = ELIDE.Left;
 frame();
 check('a change of the mode cuts the text again', lines(), ['…23456789']);
 
+// maximumLineCount and the height: which characters stay on the lines (test/desktop/Text_013_line_limits compares the sizes with Qt)
+const limited = () => [lines(), label.truncated, label.lineCount];
+label.wrapMode = WRAP.WordWrap;
+label.elide = ELIDE.Right;
+label.text = WORDS;
+label.width = 100;
+label.maximumLineCount = 2;
+frame();
+check('the last line of maximumLineCount goes on with the next words', limited(), [['one two', 'three fo…'], true, 2]);
+check('and the implicit height is that of the lines left', label.implicitHeight, 20);
+label.elide = ELIDE.Left;
+frame();
+check('ElideLeft only leaves the other lines out', limited(), [['one two', 'three four'], true, 2]);
+label.maximumLineCount = 1;
+label.elide = ELIDE.Right;
+frame();
+check('one line takes a part of the next word', limited(), [['one two …'], true, 1]);
+label.maximumLineCount = undefined;
+label.height = 10;
+frame();
+check('the line that the height holds gets the ellipsis after its words', limited(), [['one two…'], true, 1]);
+check('and the implicit height stays that of the whole text', label.implicitHeight, 50);
+label.elide = ELIDE.None;
+frame();
+check('without ElideRight the height cuts nothing', [label.truncated, label.lineCount], [false, 5]);
+label.elide = ELIDE.Right;
+label.height = 50;
+frame();
+check('a height that holds every line cuts nothing', [label.truncated, label.lineCount], [false, 5]);
+label.maximumLineCount = 2;
+label.text = 'ab\ncd\nef';
+frame();
+check('no ellipsis after an explicit break', limited(), [['ab', 'cd'], true, 2]);
+label.maximumLineCount = undefined;
+label.height = 0;
+label.wrapMode = WRAP.NoWrap;
+
 // A long value in a table cell: the sizes are read many times while a page is built. Cutting one character at a time and measuring the
 // rest again took tens of seconds here.
 const LONG = '0a '.repeat(20000);
