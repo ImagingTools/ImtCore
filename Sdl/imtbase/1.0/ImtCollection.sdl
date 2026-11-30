@@ -19,11 +19,18 @@ type HeaderInfo {
 	sortable: Boolean
 }
 
+# The documents by the contracts they are shared under, as the organization of the request sees them
+type ContractDocumentFilter {
+	mode: String # Any (of contractIds), WithContract or WithoutContract
+	contractIds: [ID]
+}
+
 type CollectionViewParams {
 	count: Int
 	offset: Int
 	filterModel: ComplexCollectionFilter
 	documentFilterModel: DocumentCollectionFilter
+	contractFilterModel: ContractDocumentFilter
 }
 
 type NotificationItem {

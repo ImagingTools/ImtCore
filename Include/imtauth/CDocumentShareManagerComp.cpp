@@ -35,45 +35,14 @@ QByteArray CDocumentShareManagerComp::ShareDocument(const IDocumentShareInfo& sh
 	const QByteArray targetTenantId = shareInfo.GetTargetTenantId();
 	const IDocumentShareInfo::AccessLevel accessLevel = shareInfo.GetAccessLevel();
 
-	if (shareInfo.GetEntityId().isEmpty() || ownerTenantId.isEmpty() || targetTenantId.isEmpty()){
+	if (shareInfo.GetEntityId().isEmpty()){
 		errorMessage = QStringLiteral("Document, owner organization and target organization are required");
-	}
-	else if (ownerTenantId == targetTenantId){
-		errorMessage = QStringLiteral("A document cannot be shared with its own organization");
 	}
 	else if (accessLevel != IDocumentShareInfo::DAL_VIEW && accessLevel != IDocumentShareInfo::DAL_EDIT){
 		errorMessage = QStringLiteral("Invalid access level");
 	}
 	else{
-		bool isRelationshipRead = false;
-		const RelatedTenantInfos relatedTenants = m_relationshipProviderCompPtr->GetRelatedTenants(ownerTenantId, *m_productIdAttrPtr, &ownerTenantName, &isRelationshipRead);
-		bool isRelated = false;
-		QByteArrayList sharingContractIds;
-		for (const RelatedTenantInfo& relatedTenant : relatedTenants){
-			if (relatedTenant.tenantId == targetTenantId){
-				targetTenantName = relatedTenant.tenantName;
-				isRelated = true;
-				sharingContractIds = relatedTenant.sharingContractIds;
-				break;
-			}
-		}
-
-		if (!isRelationshipRead){
-			errorMessage = QStringLiteral("The contracts of the organization could not be read. Try again.");
-		}
-		else if (!isRelated){
-			errorMessage = QStringLiteral("The organizations have no concluded contract");
-		}
-		else if (sharingContractIds.isEmpty()){
-			errorMessage = QStringLiteral("No contract in force allows the organizations to share documents");
-		}
-		else if (!contractId.isEmpty() && !sharingContractIds.contains(contractId)){
-			errorMessage = QStringLiteral("The contract is not in force or does not allow to share documents");
-		}
-		else if (contractId.isEmpty()){
-			// A request that names no contract yet: the share is made under the first contract of the two allowing it
-			contractId = sharingContractIds.first();
-		}
+		CheckShareParties(ownerTenantId, targetTenantId, contractId, ownerTenantName, targetTenantName, errorMessage);
 	}
 
 	if (!errorMessage.isEmpty()){
@@ -171,6 +140,24 @@ QByteArray CDocumentShareManagerComp::ShareDocument(const IDocumentShareInfo& sh
 	}
 
 	return storedPtr->GetShareId();
+}
+
+
+bool CDocumentShareManagerComp::CanShare(const QByteArray& ownerTenantId, const QByteArray& targetTenantId, const QByteArray& contractId, QString* errorMessagePtr) const
+{
+	QByteArray checkedContractId = contractId;
+	QString ownerTenantName;
+	QString targetTenantName;
+	QString errorMessage;
+	if (CheckShareParties(ownerTenantId, targetTenantId, checkedContractId, ownerTenantName, targetTenantName, errorMessage)){
+		return true;
+	}
+
+	if (errorMessagePtr != nullptr){
+		*errorMessagePtr = errorMessage;
+	}
+
+	return false;
 }
 
 
@@ -373,38 +360,69 @@ QByteArrayList CDocumentShareManagerComp::GetDefaultDistributedShareKeys(const I
 
 IDocumentShareInfo::AccessLevel CDocumentShareManagerComp::GetEffectiveAccessLevel(const QByteArray& entityId, const ITenantFilterParam& tenantFilter) const
 {
+	return GetDocumentSharingInfo(entityId, tenantFilter).accessLevel;
+}
+
+
+DocumentSharingInfo CDocumentShareManagerComp::GetDocumentSharingInfo(const QByteArray& entityId, const ITenantFilterParam& tenantFilter) const
+{
+	DocumentSharingInfo retVal;
+
 	const QByteArray tenantId = tenantFilter.GetTenantId();
 	if (entityId.isEmpty() || tenantId.isEmpty()){
-		return IDocumentShareInfo::DAL_NONE;
+		return retVal;
 	}
 
 	RelatedTenantsCacheItem effective;
 	ReadRelatedTenants(tenantId, effective);
-	const QByteArrayList& shareKeys = effective.shareKeys;
 	const QDateTime now = QDateTime::currentDateTimeUtc();
 
-	IDocumentShareInfo::AccessLevel retVal = IDocumentShareInfo::DAL_NONE;
 	for (const IDocumentShareInfoSharedPtr& sharePtr : FindShares("EntityId", entityId)){
+		const QByteArray contractId = sharePtr->GetContractId();
+		if (contractId.isEmpty()){
+			continue;
+		}
+
+		// The own document: the contracts it is shared under
+		if (sharePtr->GetOwnerTenantId() == tenantId){
+			if (!retVal.contractIds.contains(contractId)){
+				retVal.contractIds.append(contractId);
+			}
+
+			continue;
+		}
+
+		const QByteArray shareKey = MakeShareKey(sharePtr->GetOwnerTenantId(), contractId);
 		if (		sharePtr->GetTargetTenantId() != tenantId ||
 					sharePtr->GetStatus() != IDocumentShareInfo::DSS_ACTIVE ||
-					sharePtr->GetContractId().isEmpty() ||
-					!shareKeys.contains(MakeShareKey(sharePtr->GetOwnerTenantId(), sharePtr->GetContractId())) ||
+					!effective.shareKeys.contains(shareKey) ||
 					(sharePtr->GetValidUntil().isValid() && sharePtr->GetValidUntil() <= now)){
 			continue;
 		}
 
 		bool isDistributed = false;
 		if (sharePtr->GetDistributionMode() == IDocumentShareInfo::DDM_CONTRACT_DEFAULT){
-			const ContractShareDistribution distribution = GetKeyDistribution(effective, MakeShareKey(sharePtr->GetOwnerTenantId(), sharePtr->GetContractId()));
+			const ContractShareDistribution distribution = GetKeyDistribution(effective, shareKey);
 			isDistributed = IsDistributedTo(distribution.distributionMode, distribution.groupIds, tenantFilter);
 		}
 		else{
 			isDistributed = IsDistributedTo(sharePtr->GetDistributionMode(), sharePtr->GetTargetGroupIds(), tenantFilter);
 		}
 
-		if (isDistributed && sharePtr->GetAccessLevel() > retVal){
-			retVal = sharePtr->GetAccessLevel();
+		if (!isDistributed){
+			continue;
 		}
+
+		if (sharePtr->GetAccessLevel() > retVal.accessLevel){
+			retVal.accessLevel = sharePtr->GetAccessLevel();
+		}
+
+		if (!retVal.contractIds.contains(contractId)){
+			retVal.contractIds.append(contractId);
+		}
+
+		retVal.ownerTenantId = sharePtr->GetOwnerTenantId();
+		retVal.ownerTenantName = sharePtr->GetOwnerTenantName();
 	}
 
 	return retVal;
@@ -462,6 +480,60 @@ void CDocumentShareManagerComp::OnEndChanges(const ChangeSet& changeSet)
 
 
 // private methods
+
+bool CDocumentShareManagerComp::CheckShareParties(
+			const QByteArray& ownerTenantId,
+			const QByteArray& targetTenantId,
+			QByteArray& contractId,
+			QString& ownerTenantName,
+			QString& targetTenantName,
+			QString& errorMessage) const
+{
+	if (ownerTenantId.isEmpty() || targetTenantId.isEmpty()){
+		errorMessage = QStringLiteral("Document, owner organization and target organization are required");
+
+		return false;
+	}
+
+	if (ownerTenantId == targetTenantId){
+		errorMessage = QStringLiteral("A document cannot be shared with its own organization");
+
+		return false;
+	}
+
+	bool isRelationshipRead = false;
+	const RelatedTenantInfos relatedTenants = m_relationshipProviderCompPtr->GetRelatedTenants(ownerTenantId, *m_productIdAttrPtr, &ownerTenantName, &isRelationshipRead);
+	bool isRelated = false;
+	QByteArrayList sharingContractIds;
+	for (const RelatedTenantInfo& relatedTenant : relatedTenants){
+		if (relatedTenant.tenantId == targetTenantId){
+			targetTenantName = relatedTenant.tenantName;
+			isRelated = true;
+			sharingContractIds = relatedTenant.sharingContractIds;
+			break;
+		}
+	}
+
+	if (!isRelationshipRead){
+		errorMessage = QStringLiteral("The contracts of the organization could not be read. Try again.");
+	}
+	else if (!isRelated){
+		errorMessage = QStringLiteral("The organizations have no concluded contract");
+	}
+	else if (sharingContractIds.isEmpty()){
+		errorMessage = QStringLiteral("No contract in force allows the organizations to share documents");
+	}
+	else if (!contractId.isEmpty() && !sharingContractIds.contains(contractId)){
+		errorMessage = QStringLiteral("The contract is not in force or does not allow to share documents");
+	}
+	else if (contractId.isEmpty()){
+		// A request that names no contract yet: the share is made under the first contract of the two allowing it
+		contractId = sharingContractIds.first();
+	}
+
+	return errorMessage.isEmpty();
+}
+
 
 bool CDocumentShareManagerComp::IsDistributedTo(int distributionMode, const QByteArrayList& groupIds, const ITenantFilterParam& tenantFilter)
 {

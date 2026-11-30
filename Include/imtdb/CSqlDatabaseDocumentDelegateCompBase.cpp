@@ -28,6 +28,7 @@
 #include <imtdb/imtdb.h>
 #include <imtcol/IObjectTypeIdFilter.h>
 #include <imtbase/CComplexCollectionFilter.h>
+#include <imtauth/IContractDocumentFilter.h>
 #include <imtauth/ITenantFilterParam.h>
 
 
@@ -1605,6 +1606,44 @@ QString CSqlDatabaseDocumentDelegateCompBase::CreateOutgoingShareFilterQuery(con
 }
 
 
+QString CSqlDatabaseDocumentDelegateCompBase::CreateContractFilterQuery(const imtauth::IContractDocumentFilter& contractFilter, const QByteArray& tenantId) const
+{
+	const imtauth::IContractDocumentFilter::FilterMode mode = contractFilter.GetFilterMode();
+	const bool isWithout = mode == imtauth::IContractDocumentFilter::FM_WITHOUT_CONTRACT;
+
+	// Without the shares no document is shared under a contract
+	if (!EnsureDocumentShareTableExists()){
+		return isWithout ? QString() : QStringLiteral("1 = 0");
+	}
+
+	QString condition = QStringLiteral(R"(documentShares."EntityId" = )") + GetDocumentIdTextExpression()
+				+ QStringLiteral(R"( AND COALESCE(documentShares."ContractId", '') <> '')");
+
+	if (mode == imtauth::IContractDocumentFilter::FM_ANY){
+		QStringList contractIds;
+		for (const QByteArray& contractId : contractFilter.GetContractIds()){
+			contractIds << '\'' + SqlEncode(contractId) + '\'';
+		}
+
+		if (contractIds.isEmpty()){
+			return QStringLiteral("1 = 0");
+		}
+
+		condition += QStringLiteral(R"( AND documentShares."ContractId" IN ()") + contractIds.join(QStringLiteral(", ")) + ')';
+	}
+
+	// The shares of the organization: given by it, or given to it and not refused
+	if (!tenantId.isEmpty()){
+		condition += QStringLiteral(R"( AND (documentShares."OwnerTenantId" = '%1' OR (documentShares."TargetTenantId" = '%1' AND documentShares."Status" = %2)))")
+					.arg(SqlEncode(tenantId), QString::number(imtauth::IDocumentShareInfo::DSS_ACTIVE));
+	}
+
+	const QString lookup = QStringLiteral(R"(SELECT 1 FROM )") + CreateDocumentShareTableName() + QStringLiteral(" documentShares WHERE ") + condition;
+
+	return (isWithout ? QStringLiteral("NOT EXISTS (%1)") : QStringLiteral("EXISTS (%1)")).arg(lookup);
+}
+
+
 QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateDocumentShareDeleteQuery(const QString& entityIdSelection) const
 {
 	const bool useTenantBindings = m_useTenantEntityBindingsAttrPtr.IsValid() ? *m_useTenantEntityBindingsAttrPtr : true;
@@ -1881,6 +1920,17 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreateFilterQuery(const iprm::IParams
 	}
 
 	QString additionalFilters = CreateAdditionalFiltersQuery(filterParams);
+
+	if (paramIds.contains("ContractFilter")){
+		iprm::TParamsPtr<imtauth::IContractDocumentFilter> contractFilterPtr(&filterParams, "ContractFilter");
+		iprm::TParamsPtr<imtauth::ITenantFilterParam> tenantFilterPtr(&filterParams, "TenantFilter");
+		if (contractFilterPtr.IsValid()){
+			const QString contractFilterQuery = CreateContractFilterQuery(*contractFilterPtr, tenantFilterPtr.IsValid() ? tenantFilterPtr->GetTenantId() : QByteArray());
+			if (!contractFilterQuery.isEmpty()){
+				additionalFilters = additionalFilters.isEmpty() ? contractFilterQuery : QStringLiteral("(%1) AND (%2)").arg(additionalFilters, contractFilterQuery);
+			}
+		}
+	}
 
 	if (!tenantFilterQuery.isEmpty()){
 		if (!filterQuery.isEmpty()){

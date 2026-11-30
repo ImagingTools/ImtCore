@@ -21,6 +21,21 @@ typedef QList<IDocumentShareInfoSharedPtr> DocumentShares;
 
 
 /**
+	What the shares of a document are for an organization and its user.
+*/
+struct DocumentSharingInfo
+{
+	/// The highest level the effective shares give, DAL_NONE when none gives access
+	IDocumentShareInfo::AccessLevel accessLevel = IDocumentShareInfo::DAL_NONE;
+	/// The contracts of the shares: given by the organization, or giving the user access
+	QByteArrayList contractIds;
+	/// The organization the document was shared by, empty for an own document
+	QByteArray ownerTenantId;
+	QString ownerTenantName;
+};
+
+
+/**
 	Interface for managing document shares between tenants.
 	A document can be shared with a tenant only once; sharing it again updates the existing share.
 	\ingroup Tenant
@@ -38,6 +53,13 @@ public:
 		\return Share ID, empty if the share was refused.
 	*/
 	virtual QByteArray ShareDocument(const IDocumentShareInfo& shareInfo, QString* errorMessagePtr = nullptr) = 0;
+
+	/**
+		Check that the owner may share documents with the target tenant under the contract, as ShareDocument checks it,
+		so that a request sharing many documents refuses before it shares any.
+		\param contractId The contract, or empty for the first contract of the two allowing to share.
+	*/
+	virtual bool CanShare(const QByteArray& ownerTenantId, const QByteArray& targetTenantId, const QByteArray& contractId, QString* errorMessagePtr = nullptr) const = 0;
 
 	/**
 		Remove shares. The documents stay untouched.
@@ -114,6 +136,12 @@ public:
 		\param tenantFilter The tenant, the groups of the user, the group restriction and IsShareDistributor.
 	*/
 	virtual IDocumentShareInfo::AccessLevel GetEffectiveAccessLevel(const QByteArray& entityId, const ITenantFilterParam& tenantFilter) const = 0;
+
+	/**
+		The shares of the document for the tenant and the user of \a tenantFilter, read once: the level of GetEffectiveAccessLevel,
+		the contracts of the own shares or of the effective received ones, and the organization that shared it.
+	*/
+	virtual DocumentSharingInfo GetDocumentSharingInfo(const QByteArray& entityId, const ITenantFilterParam& tenantFilter) const = 0;
 
 	/**
 		Tell whether the share gives access now, as the owner or the target tenant of it sees it:

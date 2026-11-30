@@ -26,6 +26,13 @@ static const QByteArray s_sharingScopeHeaderId = QByteArrayLiteral("sharingScope
 */
 static const QByteArray s_sharingAccessFieldId = QByteArrayLiteral("sharingAccess");
 
+/**
+	List item fields of the collections with document sharing: the contracts the document is shared under as the requesting
+	organization sees them (its own shares, or the ones giving it access), and the organization that shared a received document.
+*/
+static const QByteArray s_sharingContractsFieldId = QByteArrayLiteral("sharingContractIds");
+static const QByteArray s_sharingOwnerFieldId = QByteArrayLiteral("sharingOwnerName");
+
 
 /**
 	String values of the document sharing enums used in the GraphQL API.

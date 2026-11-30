@@ -6,6 +6,7 @@
 #include <ifile/IFilePersistence.h>
 
 // ImtCore includes
+#include <imtauth/IContractDocumentFilter.h>
 #include <imtauth/ITenantFilterParam.h>
 #include <imtbase/IComplexCollectionFilter.h>
 #include <imtbase/IRevisionController.h>
@@ -189,6 +190,11 @@ protected:
 	*/
 	QString CreateReceivedDocumentFilterQuery(const iprm::IParamsSet& filterParams) const;
 	virtual QString CreateOutgoingShareFilterQuery(const QByteArray& tenantId) const;
+	/**
+		Condition selecting the documents by the contracts they are shared under, as the organization \a tenantId sees them:
+		its own documents it shares under a contract and the documents shared with it. An empty tenant is not restricted.
+	*/
+	virtual QString CreateContractFilterQuery(const imtauth::IContractDocumentFilter& contractFilter, const QByteArray& tenantId) const;
 	virtual QByteArray CreateDocumentShareDeleteQuery(const QString& entityIdSelection) const;
 
 	// reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)

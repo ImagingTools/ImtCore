@@ -50,6 +50,7 @@ public:
 
 	// reimplemented (imtauth::IDocumentShareManager)
 	virtual QByteArray ShareDocument(const IDocumentShareInfo& shareInfo, QString* errorMessagePtr = nullptr) override;
+	virtual bool CanShare(const QByteArray& ownerTenantId, const QByteArray& targetTenantId, const QByteArray& contractId, QString* errorMessagePtr = nullptr) const override;
 	virtual bool RemoveShares(const QByteArrayList& shareIds) override;
 	virtual bool SetShareStatus(const QByteArrayList& shareIds, IDocumentShareInfo::ShareStatus status) override;
 	virtual bool SetShareTargetGroups(const QByteArray& shareId, const QByteArrayList& groupIds) override;
@@ -63,6 +64,7 @@ public:
 	virtual QByteArrayList GetEffectiveShareKeys(const QByteArray& targetTenantId) const override;
 	virtual QByteArrayList GetDefaultDistributedShareKeys(const ITenantFilterParam& tenantFilter) const override;
 	virtual IDocumentShareInfo::AccessLevel GetEffectiveAccessLevel(const QByteArray& entityId, const ITenantFilterParam& tenantFilter) const override;
+	virtual DocumentSharingInfo GetDocumentSharingInfo(const QByteArray& entityId, const ITenantFilterParam& tenantFilter) const override;
 	virtual bool IsShareEffective(const IDocumentShareInfo& share, const QByteArray& tenantId) const override;
 	virtual int RemoveUnrelatedShares(const QByteArray& tenantId) override;
 	virtual int GetSharesRevision() const override;
@@ -90,6 +92,16 @@ private:
 	*/
 	ContractShareDistribution GetKeyDistribution(const RelatedTenantsCacheItem& effective, const QByteArray& shareKey) const;
 
+	/**
+		Check the owner and the target of a share and its contract; an empty contract becomes the first one of the two allowing to share.
+	*/
+	bool CheckShareParties(
+				const QByteArray& ownerTenantId,
+				const QByteArray& targetTenantId,
+				QByteArray& contractId,
+				QString& ownerTenantName,
+				QString& targetTenantName,
+				QString& errorMessage) const;
 	/**
 		The organizations and contracts whose shares are effective for the tenant, reused for RelationshipCacheTimeout.
 		Reading them anew binds the shares of the tenant made before the shares were bound to the contracts.
