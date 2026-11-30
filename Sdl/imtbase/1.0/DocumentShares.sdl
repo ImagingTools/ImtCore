@@ -15,6 +15,8 @@ import {
 
 input GetOrganizationDocumentSharesInput {
 	direction: String! # Incoming or Outgoing
+	# Only the shares under this contract
+	contractId: ID
 }
 
 type GetOrganizationDocumentSharesPayload {
@@ -39,6 +41,30 @@ type SetDocumentShareGroupsPayload {
 	success: Boolean
 }
 
+# The owner changes the terms of its shares; the distribution and a refusal stay the decisions of the target organization
+input UpdateDocumentSharesInput {
+	shareIds: [ID]!
+	accessLevel: String! # View or Edit
+	validUntil: String
+	message: String
+}
+
+type UpdateDocumentSharesPayload {
+	success: Boolean
+	errorMessage: String
+}
+
+# The target organization decides who of it sees the received documents
+input SetDocumentShareDistributionInput {
+	shareIds: [ID]!
+	distributionMode: String! # Undistributed, AllMembers or Groups
+	groupIds: [ID]
+}
+
+type SetDocumentShareDistributionPayload {
+	success: Boolean
+}
+
 input RemoveOrganizationDocumentSharesInput {
 	shareIds: [ID]!
 }
@@ -54,5 +80,7 @@ type Query {
 type Mutation {
 	SetDocumentSharesStatus (input: SetDocumentSharesStatusInput): SetDocumentSharesStatusPayload!
 	SetDocumentShareGroups (input: SetDocumentShareGroupsInput): SetDocumentShareGroupsPayload!
+	SetDocumentShareDistribution (input: SetDocumentShareDistributionInput): SetDocumentShareDistributionPayload!
+	UpdateDocumentShares (input: UpdateDocumentSharesInput): UpdateDocumentSharesPayload!
 	RemoveOrganizationDocumentShares (input: RemoveOrganizationDocumentSharesInput): RemoveOrganizationDocumentSharesPayload!
 }

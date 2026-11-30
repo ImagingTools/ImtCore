@@ -51,6 +51,8 @@ private slots:
 	void testGetEffectiveAccessLevel_FollowsTheDistribution();
 	void testGetEffectiveShareKeys_ChangeOfTheManagerReadsThemAgain();
 	void testGetEffectiveShareKeys_UnreadShareIsBoundLater();
+	void testUpdateShares_ChangesTheTermsOfTheOwnerOnly();
+	void testIsShareEffective_ForBothOrganizations();
 
 	// Invitations
 	void testRevokeInvitationsSentBy_RevokesOnlyPendingInvitationsOfTheInviter();

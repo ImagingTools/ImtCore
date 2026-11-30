@@ -61,6 +61,40 @@ QString DocumentShareStatusToString(imtauth::IDocumentShareInfo::ShareStatus sta
 }
 
 
+QString DocumentDistributionModeToString(imtauth::IDocumentShareInfo::DistributionMode mode)
+{
+	switch (mode){
+	case imtauth::IDocumentShareInfo::DDM_ALL_MEMBERS:
+		return QStringLiteral("AllMembers");
+	case imtauth::IDocumentShareInfo::DDM_GROUPS:
+		return QStringLiteral("Groups");
+	case imtauth::IDocumentShareInfo::DDM_UNDISTRIBUTED:
+		break;
+	}
+
+	return QStringLiteral("Undistributed");
+}
+
+
+bool DocumentDistributionModeFromString(const QString& name, imtauth::IDocumentShareInfo::DistributionMode& mode)
+{
+	if (name == QStringLiteral("AllMembers")){
+		mode = imtauth::IDocumentShareInfo::DDM_ALL_MEMBERS;
+	}
+	else if (name == QStringLiteral("Groups")){
+		mode = imtauth::IDocumentShareInfo::DDM_GROUPS;
+	}
+	else if (name == QStringLiteral("Undistributed")){
+		mode = imtauth::IDocumentShareInfo::DDM_UNDISTRIBUTED;
+	}
+	else{
+		return false;
+	}
+
+	return true;
+}
+
+
 imtauth::SharingScope SharingScopeFromString(const QString& sharingScope)
 {
 	if (sharingScope == QStringLiteral("Own")){
@@ -79,7 +113,10 @@ imtauth::SharingScope SharingScopeFromString(const QString& sharingScope)
 }
 
 
-sdl::V1_0::imtbase::CDocumentShare CreateDocumentShareRepresentation(const imtauth::IDocumentShareInfo& shareInfo)
+sdl::V1_0::imtbase::CDocumentShare CreateDocumentShareRepresentation(
+			const imtauth::IDocumentShareInfo& shareInfo,
+			const imtauth::IDocumentShareManager* shareManagerPtr,
+			const QByteArray& tenantId)
 {
 	sdl::V1_0::imtbase::CDocumentShare retVal;
 	retVal.id = shareInfo.GetShareId();
@@ -91,9 +128,17 @@ sdl::V1_0::imtbase::CDocumentShare CreateDocumentShareRepresentation(const imtau
 	retVal.targetTenantId = shareInfo.GetTargetTenantId();
 	retVal.targetTenantName = shareInfo.GetTargetTenantName();
 	retVal.targetGroupIds.Emplace();
-	retVal.targetGroupIds->FromList(shareInfo.GetTargetGroupIds());
+
+	// Who of the target organization sees the document is its own business
+	if (shareInfo.GetTargetTenantId() == tenantId){
+		retVal.targetGroupIds->FromList(shareInfo.GetTargetGroupIds());
+		retVal.distributionMode = DocumentDistributionModeToString(shareInfo.GetDistributionMode());
+	}
+
+	retVal.contractId = shareInfo.GetContractId();
 	retVal.accessLevel = DocumentAccessLevelToString(shareInfo.GetAccessLevel());
 	retVal.status = DocumentShareStatusToString(shareInfo.GetStatus());
+	retVal.isEffective = shareManagerPtr != nullptr && shareManagerPtr->IsShareEffective(shareInfo, tenantId);
 	retVal.validUntil = shareInfo.GetValidUntil().toString(Qt::ISODateWithMs);
 	retVal.message = shareInfo.GetMessage();
 	retVal.createdAt = shareInfo.GetCreatedAt().toString(Qt::ISODateWithMs);

@@ -1790,7 +1790,7 @@ sdl::V1_0::imtbase::CGetDocumentSharesPayload CObjectCollectionControllerCompBas
 
 	response.shares.Emplace();
 	for (const imtauth::IDocumentShareInfoSharedPtr& sharePtr : m_documentShareManagerCompPtr->GetDocumentShares(objectId)){
-		response.shares->push_back(CreateDocumentShareRepresentation(*sharePtr));
+		response.shares->push_back(CreateDocumentShareRepresentation(*sharePtr, m_documentShareManagerCompPtr.GetPtr(), shareContextPtr != nullptr ? shareContextPtr->GetTenantId() : QByteArray()));
 	}
 
 	return response;
@@ -1875,6 +1875,7 @@ sdl::V1_0::imtbase::CShareDocumentsPayload CObjectCollectionControllerCompBase::
 			shareInfo.SetEntityName(objectName);
 			shareInfo.SetOwnerTenantId(tenantId);
 			shareInfo.SetTargetTenantId(targetTenantId);
+			shareInfo.SetContractId(arguments.input->contractId.value_or(QByteArray()));
 			shareInfo.SetAccessLevel(accessLevel);
 			shareInfo.SetValidUntil(validUntil);
 			shareInfo.SetMessage(arguments.input->message.value_or(QString()));

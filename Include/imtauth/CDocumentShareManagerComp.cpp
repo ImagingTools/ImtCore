@@ -259,6 +259,38 @@ bool CDocumentShareManagerComp::SetShareDistribution(const QByteArrayList& share
 }
 
 
+bool CDocumentShareManagerComp::UpdateShares(
+			const QByteArrayList& shareIds,
+			IDocumentShareInfo::AccessLevel accessLevel,
+			const QDateTime& validUntil,
+			const QString& message)
+{
+	if (accessLevel != IDocumentShareInfo::DAL_VIEW && accessLevel != IDocumentShareInfo::DAL_EDIT){
+		return false;
+	}
+
+	for (const QByteArray& shareId : shareIds){
+		IDocumentShareInfoUniquePtr sharePtr = GetShare(shareId);
+		if (!sharePtr.IsValid()){
+			return false;
+		}
+
+		if (sharePtr->GetAccessLevel() != accessLevel || sharePtr->GetValidUntil() != validUntil || sharePtr->GetMessage() != message){
+			sharePtr->SetAccessLevel(accessLevel);
+			sharePtr->SetValidUntil(validUntil);
+			sharePtr->SetMessage(message);
+			sharePtr->SetUpdatedAt(QDateTime::currentDateTimeUtc());
+
+			if (!StoreShare(*sharePtr, false)){
+				return false;
+			}
+		}
+	}
+
+	return true;
+}
+
+
 IDocumentShareInfoUniquePtr CDocumentShareManagerComp::GetShare(const QByteArray& shareId) const
 {
 	if (shareId.isEmpty()){
@@ -367,6 +399,24 @@ IDocumentShareInfo::AccessLevel CDocumentShareManagerComp::GetEffectiveAccessLev
 	}
 
 	return retVal;
+}
+
+
+bool CDocumentShareManagerComp::IsShareEffective(const IDocumentShareInfo& share, const QByteArray& tenantId) const
+{
+	const bool isOwner = share.GetOwnerTenantId() == tenantId;
+	if (tenantId.isEmpty() || share.GetContractId().isEmpty() || (!isOwner && share.GetTargetTenantId() != tenantId)){
+		return false;
+	}
+
+	if (share.GetStatus() != IDocumentShareInfo::DSS_ACTIVE || (share.GetValidUntil().isValid() && share.GetValidUntil() <= QDateTime::currentDateTimeUtc())){
+		return false;
+	}
+
+	// A link of a contract binds both of its organizations, so either of them tells it
+	const QByteArray partnerTenantId = isOwner ? share.GetTargetTenantId() : share.GetOwnerTenantId();
+
+	return GetEffectiveShareKeys(tenantId).contains(MakeShareKey(partnerTenantId, share.GetContractId()));
 }
 
 

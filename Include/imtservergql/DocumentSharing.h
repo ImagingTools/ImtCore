@@ -32,9 +32,21 @@ static const QByteArray s_sharingAccessFieldId = QByteArrayLiteral("sharingAcces
 QString DocumentAccessLevelToString(imtauth::IDocumentShareInfo::AccessLevel accessLevel);
 imtauth::IDocumentShareInfo::AccessLevel DocumentAccessLevelFromString(const QString& accessLevel);
 QString DocumentShareStatusToString(imtauth::IDocumentShareInfo::ShareStatus status);
+QString DocumentDistributionModeToString(imtauth::IDocumentShareInfo::DistributionMode mode);
+/**
+	\return False for an unknown name.
+*/
+bool DocumentDistributionModeFromString(const QString& name, imtauth::IDocumentShareInfo::DistributionMode& mode);
 imtauth::SharingScope SharingScopeFromString(const QString& sharingScope);
 
-sdl::V1_0::imtbase::CDocumentShare CreateDocumentShareRepresentation(const imtauth::IDocumentShareInfo& shareInfo);
+/**
+	The share as the organization of \a tenantId sees it: the distribution is told to the target organization only.
+	\param shareManagerPtr [optional] Tells whether the share gives access now.
+*/
+sdl::V1_0::imtbase::CDocumentShare CreateDocumentShareRepresentation(
+			const imtauth::IDocumentShareInfo& shareInfo,
+			const imtauth::IDocumentShareManager* shareManagerPtr,
+			const QByteArray& tenantId);
 
 /**
 	Restrict the received documents of the filter to the shares effective now: the pairs of an owner organization and a contract

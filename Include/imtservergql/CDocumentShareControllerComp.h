@@ -13,8 +13,8 @@ namespace imtservergql
 
 /**
 	GraphQL controller for the document shares of the requesting organization across all collections.
-	The owner organization lists and removes its outgoing shares; the target organization lists its incoming
-	shares, accepts or declines them and restricts them to its own user groups.
+	The owner organization lists its outgoing shares, changes their terms and removes them; the target organization
+	lists its incoming shares, accepts or declines them and decides who of it sees them.
 */
 class CDocumentShareControllerComp: public sdl::V1_0::imtbase::CDocumentSharesGqlHandlerCompBase
 {
@@ -37,6 +37,14 @@ protected:
 				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtbase::CSetDocumentShareGroupsPayload OnSetDocumentShareGroups(
 				const sdl::V1_0::imtbase::CSetDocumentShareGroupsGqlRequest& setDocumentShareGroupsRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtbase::CSetDocumentShareDistributionPayload OnSetDocumentShareDistribution(
+				const sdl::V1_0::imtbase::CSetDocumentShareDistributionGqlRequest& setDocumentShareDistributionRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtbase::CUpdateDocumentSharesPayload OnUpdateDocumentShares(
+				const sdl::V1_0::imtbase::CUpdateDocumentSharesGqlRequest& updateDocumentSharesRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtbase::CRemoveOrganizationDocumentSharesPayload OnRemoveOrganizationDocumentShares(

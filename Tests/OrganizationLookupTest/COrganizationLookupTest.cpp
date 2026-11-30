@@ -1596,6 +1596,75 @@ void COrganizationLookupTest::testGetEffectiveShareKeys_ChangeOfTheManagerReadsT
 }
 
 
+void COrganizationLookupTest::testUpdateShares_ChangesTheTermsOfTheOwnerOnly()
+{
+	CShareFixture fixture;
+
+	const QByteArray tenantId = NewId();
+	const QByteArray partnerId = NewId();
+	const QByteArray groupId = NewId();
+	fixture.Relationships().AddRelationship(tenantId, partnerId);
+	const QByteArray contractId = CTestRelationshipProviderComp::ContractOf(tenantId, partnerId);
+	const QByteArray shareId = fixture.Add(tenantId, partnerId, QDateTime(), NewId(), contractId);
+	QVERIFY(fixture.Manager().SetShareDistribution({shareId}, imtauth::IDocumentShareInfo::DDM_GROUPS, {groupId}));
+	QVERIFY(fixture.Manager().SetShareStatus({shareId}, imtauth::IDocumentShareInfo::DSS_DECLINED));
+
+	const QDateTime validUntil = QDateTime::currentDateTimeUtc().addDays(30);
+	QVERIFY(fixture.Manager().UpdateShares({shareId}, imtauth::IDocumentShareInfo::DAL_EDIT, validUntil, QStringLiteral("Edit the settings")));
+
+	const imtauth::IDocumentShareInfoUniquePtr sharePtr = fixture.Stored(shareId);
+	QCOMPARE(sharePtr->GetAccessLevel(), imtauth::IDocumentShareInfo::DAL_EDIT);
+	QCOMPARE(sharePtr->GetValidUntil(), validUntil);
+	QCOMPARE(sharePtr->GetMessage(), QStringLiteral("Edit the settings"));
+
+	// The contract, the distribution and the refusal of the target stay
+	QCOMPARE(sharePtr->GetContractId(), contractId);
+	QCOMPARE(sharePtr->GetDistributionMode(), imtauth::IDocumentShareInfo::DDM_GROUPS);
+	QCOMPARE(sharePtr->GetTargetGroupIds(), QByteArrayList({groupId}));
+	QCOMPARE(sharePtr->GetStatus(), imtauth::IDocumentShareInfo::DSS_DECLINED);
+
+	QVERIFY(!fixture.Manager().UpdateShares({shareId}, imtauth::IDocumentShareInfo::DAL_OWNER, QDateTime(), QString()));
+	QVERIFY(!fixture.Manager().UpdateShares({NewId()}, imtauth::IDocumentShareInfo::DAL_VIEW, QDateTime(), QString()));
+	QCOMPARE(fixture.Stored(shareId)->GetAccessLevel(), imtauth::IDocumentShareInfo::DAL_EDIT);
+}
+
+
+void COrganizationLookupTest::testIsShareEffective_ForBothOrganizations()
+{
+	CShareFixture fixture;
+
+	const QByteArray tenantId = NewId();
+	const QByteArray partnerId = NewId();
+	const QByteArray endedContractId = NewId();
+	fixture.Relationships().AddRelationship(tenantId, partnerId);
+	fixture.Relationships().AddRelationship(tenantId, partnerId, QDateTime(), false, endedContractId);
+	const QByteArray contractId = CTestRelationshipProviderComp::ContractOf(tenantId, partnerId);
+
+	const QByteArray shareId = fixture.Add(tenantId, partnerId, QDateTime(), NewId(), contractId);
+	const imtauth::IDocumentShareInfoUniquePtr sharePtr = fixture.Stored(shareId);
+	QVERIFY(fixture.Manager().IsShareEffective(*sharePtr, tenantId));
+	QVERIFY(fixture.Manager().IsShareEffective(*sharePtr, partnerId));
+	QVERIFY(!fixture.Manager().IsShareEffective(*sharePtr, NewId()));
+
+	// Under a contract that ended, declined, expired, made before the contracts
+	const QByteArray endedShareId = fixture.Add(tenantId, partnerId, QDateTime(), NewId(), endedContractId);
+	QVERIFY(!fixture.Manager().IsShareEffective(*fixture.Stored(endedShareId), tenantId));
+	QVERIFY(!fixture.Manager().IsShareEffective(*fixture.Stored(endedShareId), partnerId));
+
+	QVERIFY(fixture.Manager().SetShareStatus({shareId}, imtauth::IDocumentShareInfo::DSS_DECLINED));
+	QVERIFY(!fixture.Manager().IsShareEffective(*fixture.Stored(shareId), partnerId));
+	QVERIFY(fixture.Manager().SetShareStatus({shareId}, imtauth::IDocumentShareInfo::DSS_ACTIVE));
+
+	imtauth::IDocumentShareInfoUniquePtr expiredSharePtr = fixture.Stored(shareId);
+	expiredSharePtr->SetValidUntil(QDateTime::currentDateTimeUtc().addSecs(-60));
+	QVERIFY(!fixture.Manager().IsShareEffective(*expiredSharePtr, partnerId));
+
+	imtauth::IDocumentShareInfoUniquePtr unboundSharePtr = fixture.Stored(shareId);
+	unboundSharePtr->SetContractId(QByteArray());
+	QVERIFY(!fixture.Manager().IsShareEffective(*unboundSharePtr, partnerId));
+}
+
+
 void COrganizationLookupTest::testGetEffectiveShareKeys_UnreadShareIsBoundLater()
 {
 	CShareFixture fixture;

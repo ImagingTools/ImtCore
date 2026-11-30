@@ -326,8 +326,14 @@ type DocumentShare {
 	targetTenantId: ID!
 	targetTenantName: String
 	targetGroupIds: [ID]
+	# Who of the target organization sees the document: Undistributed, AllMembers or Groups; told to the target organization only
+	distributionMode: String
+	# The contract the document is shared under
+	contractId: ID
 	accessLevel: String! # View or Edit
 	status: String! # Pending, Active or Declined
+	# The share gives access now: its contract links the two and allows to share, it is active and not expired
+	isEffective: Boolean
 	validUntil: String
 	message: String
 	createdAt: String
@@ -367,6 +373,8 @@ input ShareDocumentsInput {
 	# Names shown to the target organization, in the order of objectIds; used where the collection keeps no element name
 	objectNames: [String]
 	targetTenantIds: [ID]!
+	# The contract to share under; without it the first contract of the two allowing to share
+	contractId: ID
 	accessLevel: String! # View or Edit
 	validUntil: String
 	message: String

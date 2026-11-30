@@ -247,6 +247,8 @@ AND s."OwnerTenantId" || '/' || s."ContractId" IN ('A/K', 'A/K2', ...)
 - расшарки без контракта привязываются лениво (`RemoveUnrelatedShares`), выдачи закончившихся контрактов не удаляются;
 - изменение менеджера (в том числе от подписки на `OnContractsChanged`) сбрасывает кэш связей.
 
+Этап 3a (API выдач на стороне продукта): `ShareDocuments` принимает `contractId`; в `DocumentShare` — `contractId`, `isEffective` и `distributionMode` (раздача видна только получателю); `UpdateDocumentShares` — владелец меняет уровень, срок и сообщение; `SetDocumentShareDistribution` — получатель задаёт раздачу; `GetOrganizationDocumentShares` фильтрует по `contractId`. Новые команды — под правом `/OrganizationManagement/Shares/Edit`, как соседние команды выдач.
+
 Пока временно: запрос без контракта (нынешний `ShareDocuments`) выдаёт по первому контракту пары; раздача по умолчанию — атрибут `DefaultDistributionMode` менеджера (по умолчанию «все участники»), умолчание на контракт — этап 3; подписчик `OnContractsChanged` для менеджера в композициях продуктов ещё не подключён; для SQLite миграции нет: выдачи используются только в ProLife на PostgreSQL.
 
 ## 18. Тесты

@@ -60,6 +60,13 @@ public:
 	virtual bool SetShareDistribution(const QByteArrayList& shareIds, IDocumentShareInfo::DistributionMode mode, const QByteArrayList& groupIds) = 0;
 
 	/**
+		Change the terms the owner gives in its shares: the access level, the validity and the message.
+		The contract, the distribution and a refusal of the target tenant stay.
+		\param validUntil An invalid time means no expiration.
+	*/
+	virtual bool UpdateShares(const QByteArrayList& shareIds, IDocumentShareInfo::AccessLevel accessLevel, const QDateTime& validUntil, const QString& message) = 0;
+
+	/**
 		Get a share by its ID. Returns an invalid pointer if the share does not exist.
 	*/
 	virtual IDocumentShareInfoUniquePtr GetShare(const QByteArray& shareId) const = 0;
@@ -99,6 +106,13 @@ public:
 		\param tenantFilter The tenant, the groups of the user, the group restriction and IsShareDistributor.
 	*/
 	virtual IDocumentShareInfo::AccessLevel GetEffectiveAccessLevel(const QByteArray& entityId, const ITenantFilterParam& tenantFilter) const = 0;
+
+	/**
+		Tell whether the share gives access now, as the owner or the target tenant of it sees it:
+		the link of the two in its contract is in force and allows to share, the share is active and not expired.
+		The distribution of the target tenant is not regarded.
+	*/
+	virtual bool IsShareEffective(const IDocumentShareInfo& share, const QByteArray& tenantId) const = 0;
 
 	/**
 		Bind the given and received shares of a tenant made before the shares were bound to the contracts:
