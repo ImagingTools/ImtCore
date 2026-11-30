@@ -31,12 +31,16 @@ ComboBox {
 	property string titleField: "name"
 	property string sortByField: root.titleField
 	property string noneText: qsTr("None")
+	//! Further fields of the rows to load, read with getFieldValue()
+	property var extraFields: []
 
 	//! Id of the chosen row, empty for none.
 	property string selectedId: ""
 
 	//! The user chose another row.
 	signal edited(string id)
+	//! The rows of the collection were (re)loaded.
+	signal loaded()
 
 	nameId: "name"
 	model: itemsModel
@@ -60,6 +64,19 @@ ComboBox {
 		var index = root.__findIndex(id)
 
 		return index > 0 ? String(itemsModel.getData("name", index)) : String(id)
+	}
+
+	//! A field of a loaded row (see extraFields); undefined while the row is not loaded.
+	function getFieldValue(id, fieldId){
+		var rows = provider.collectionModel
+		var count = rows ? rows.getItemsCount() : 0
+		for (var i = 0; i < count; i++){
+			if (rows.containsKey(root.idField, i) && String(rows.getData(root.idField, i)) === String(id)){
+				return rows.containsKey(fieldId, i) ? String(rows.getData(fieldId, i) || "") : ""
+			}
+		}
+
+		return undefined
 	}
 
 	property bool __isUpdating: false
@@ -151,7 +168,7 @@ ComboBox {
 	CollectionDataProvider {
 		id: provider
 		commandId: root.commandId
-		fields: [root.idField, root.titleField]
+		fields: [root.idField, root.titleField].concat(root.extraFields)
 		sortByField: root.sortByField
 
 		function getHeaders(){
@@ -160,6 +177,7 @@ ComboBox {
 
 		onModelUpdated: {
 			root.__rebuild()
+			root.loaded()
 		}
 	}
 }

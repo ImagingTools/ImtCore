@@ -22,6 +22,8 @@ Column {
 	property string ticketId: ""
 	property bool canAddResult: false
 	property string currentWorkflowStatus: ""
+	//! The history is folded by default, so a long one does not push the comments out of sight
+	property bool expanded: false
 
 	//! Emitted after a result was stored; the ticket itself may have changed status.
 	signal resultAdded(string workflowStatus)
@@ -56,12 +58,23 @@ Column {
 		case "Assigned": return qsTr("Assignees changed")
 		case "ScheduleChanged": return qsTr("Schedule changed")
 		case "PriorityChanged": return qsTr("Priority changed")
-		case "Result": return qsTr("Result") + (actionName ? " (" + actionName + ")" : "")
+		case "Result": return qsTr("Result") + (actionName ? " (" + enumNames.workflowStatusName(actionName) + ")" : "")
 		}
 		return actionName || actionTypeId
 	}
 
+	// Status and priority changes are recorded as "Old -> New" with the enum identifiers
+	function descriptionText(actionTypeId, description){
+		switch (actionTypeId){
+		case "StatusChanged": return enumNames.transitionText(description, enumNames.workflowStatuses)
+		case "PriorityChanged": return enumNames.transitionText(description, enumNames.priorities)
+		}
+		return description
+	}
+
 	onTicketIdChanged: refresh()
+
+	readonly property TicketEnumNames enumNames: TicketEnumNames {}
 
 	ListModel {
 		id: historyModel
@@ -72,10 +85,10 @@ Column {
 		Component.onCompleted: {
 			var items = [
 						["", qsTr("Keep status")],
-						["InProgress", qsTr("In progress")],
-						["OnHold", qsTr("On hold")],
-						["Resolved", qsTr("Resolved")],
-						["Closed", qsTr("Closed")]
+						["InProgress", enumNames.workflowStatusName("InProgress")],
+						["OnHold", enumNames.workflowStatusName("OnHold")],
+						["Resolved", enumNames.workflowStatusName("Resolved")],
+						["Closed", enumNames.workflowStatusName("Closed")]
 					]
 			for (var i = 0; i < items.length; i++){
 				var index = insertNewItem()
@@ -136,22 +149,22 @@ Column {
 		}
 	}
 
-	Text {
-		text: qsTr("Execution history")
-		font.pixelSize: Style.fontSizeM
-		font.bold: true
-		color: Style.subtitleColor
+	CollapsibleSectionHeader {
+		title: qsTr("Execution history")
+		hint: historyModel.count > 0 ? "(" + historyModel.count + ")" : ""
+		expanded: root.expanded
+		onToggled: root.expanded = !root.expanded
 	}
 
 	Text {
-		visible: historyModel.count === 0
+		visible: root.expanded && historyModel.count === 0
 		text: qsTr("No recorded actions yet")
 		font.pixelSize: Style.fontSizeS
 		color: Style.inactiveTextColor
 	}
 
 	Repeater {
-		model: historyModel
+		model: root.expanded ? historyModel : null
 
 		delegate: Column {
 			width: root.width
@@ -177,7 +190,7 @@ Column {
 			Text {
 				visible: model.description !== ""
 				width: parent.width
-				text: model.description
+				text: root.descriptionText(model.actionTypeId, model.description)
 				wrapMode: Text.Wrap
 				textFormat: Text.PlainText
 				font.pixelSize: Style.fontSizeS

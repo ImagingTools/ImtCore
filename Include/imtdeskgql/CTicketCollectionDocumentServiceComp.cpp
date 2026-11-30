@@ -558,6 +558,9 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTicketCollectionDocumentServiceCom
 	// The source of a ticket is not accepted from clients: only the request shows through which product it came.
 	if (ticketPtr->GetNumber() == 0){
 		imtdeskgql::ApplyTicketSource(*ticketPtr, gqlRequest.GetRequestContext());
+
+		// Until tasks have their own UI the desk plans the work on the ticket: it gets the default task schedule
+		imtdeskgql::ApplyDefaultSchedule(*ticketPtr);
 	}
 
 	const QString nowUtc = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);

@@ -300,6 +300,7 @@ sdl::V1_0::imtdesk::CCreateEntityContextTicketPayload CEntityContextTicketsContr
 		ticketPtr->SetReporterId(contextPtr->GetUserId());
 	}
 	imtdeskgql::ApplyTicketSource(*ticketPtr, contextPtr);
+	imtdeskgql::ApplyDefaultSchedule(*ticketPtr);
 
 	const QString entityUrl = QStringLiteral("%1/%2").arg(entityType, QString::fromUtf8(entityId));
 	const QByteArray entityReferenceId = m_entityReferenceStorageCompPtr->CreateEntityReference(

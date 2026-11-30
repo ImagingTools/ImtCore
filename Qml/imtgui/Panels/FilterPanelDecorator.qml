@@ -692,6 +692,12 @@ DecoratorBase {
 		height: Style.controlHeightM
 		spacing: Style.marginM
 
+		Loader {
+			anchors.verticalCenter: parent.verticalCenter
+			active: sourceComponent !== null
+			sourceComponent: filterPanelDecorator.baseElement ? filterPanelDecorator.baseElement.extraContent : null
+		}
+
 		SearchTextInput {
 			id: tfc;
 

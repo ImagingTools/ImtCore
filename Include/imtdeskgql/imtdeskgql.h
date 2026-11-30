@@ -2,6 +2,9 @@
 #pragma once
 
 
+// Qt includes
+#include <QtCore/QDateTime>
+
 // ImtCore includes
 #include <imtdesk/ISupportTicket.h>
 #include <imtgql/IGqlContext.h>
@@ -329,6 +332,30 @@ inline void ApplyTicketSource(imtdesk::ISupportTicket& ticket, const imtgql::IGq
 	// The server of an installed product names it: <ProductId>-<ClientId>
 	if (!sourceProductId.isEmpty()){
 		ticket.SetInstalledProductId(sourceProductId);
+	}
+}
+
+
+/**
+	Gives a new task (or a ticket that still stands in for one) the default schedule:
+	it starts when it was created and is due one day later. Dates already set are kept.
+	\tparam ScheduledObject	ITask or ISupportTicket: Get/SetStartDate, Get/SetDueDate, GetCreatedAt
+*/
+template <class ScheduledObject>
+void ApplyDefaultSchedule(ScheduledObject& object)
+{
+	QDateTime startDate = QDateTime::fromString(object.GetStartDate(), Qt::ISODateWithMs);
+	if (!startDate.isValid()){
+		startDate = QDateTime::fromString(object.GetCreatedAt(), Qt::ISODateWithMs);
+		if (!startDate.isValid()){
+			startDate = QDateTime::currentDateTimeUtc();
+		}
+
+		object.SetStartDate(startDate.toUTC().toString(Qt::ISODateWithMs));
+	}
+
+	if (!QDateTime::fromString(object.GetDueDate(), Qt::ISODateWithMs).isValid()){
+		object.SetDueDate(startDate.addDays(1).toUTC().toString(Qt::ISODateWithMs));
 	}
 }
 

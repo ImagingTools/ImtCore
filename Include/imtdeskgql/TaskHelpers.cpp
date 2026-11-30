@@ -307,6 +307,7 @@ bool SyncTasksWithTicketAssignees(
 		taskPtr->SetStartDate(ticket.GetStartDate());
 		taskPtr->SetDueDate(ticket.GetDueDate());
 		taskPtr->SetPlannedEffort(ticket.GetPlannedEffort());
+		ApplyDefaultSchedule(*taskPtr);
 
 		if (taskCollection.InsertNewObject("Task", taskPtr->GetTitle(), QString(), taskPtr.GetPtr()).isEmpty()){
 			errorMessage = QStringLiteral("The task of the assignee '%1' could not be saved").arg(QString::fromUtf8(assigneeId));

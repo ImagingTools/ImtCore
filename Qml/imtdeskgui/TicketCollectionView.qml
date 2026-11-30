@@ -25,6 +25,10 @@ RemoteCollectionView {
 	// by a central desk (its Support page) works with another one, so they are shown only where enabled.
 	property bool showAssignees: false
 
+	// Start and due dates belong to the work on a ticket (tasks), not to the customer request itself.
+	// They are shown only where tickets still stand in for tasks (the desk itself).
+	property bool showSchedule: false
+
 	// List commands of the projects and the installed products a ticket may be about; empty hides them
 	property string projectsCommandId: ""
 	property string projectsTitleField: "name"
@@ -32,6 +36,8 @@ RemoteCollectionView {
 	// An installed product is referred to by its catalog ID <ProductId>-<ClientId>
 	property string installedProductsIdField: "productId"
 	property string installedProductsTitleField: "productId"
+	// Field of an installed product holding its project: the project of a ticket then follows its installed product
+	property string installedProductsProjectField: ""
 
 	// Project ID -> project name, for the project column
 	property var projectTitles: ({})
@@ -60,6 +66,10 @@ RemoteCollectionView {
 		let hiddenIds = []
 		if (!container.showAssignees){
 			hiddenIds.push(String(TicketItemDataTypeMetaInfo.s_assignee))
+		}
+		if (!container.showSchedule){
+			hiddenIds.push(String(TicketItemDataTypeMetaInfo.s_startDate))
+			hiddenIds.push(String(TicketItemDataTypeMetaInfo.s_dueDate))
 		}
 		if (container.projectsCommandId === ""){
 			hiddenIds.push(String(TicketItemDataTypeMetaInfo.s_projectId))
@@ -90,6 +100,9 @@ RemoteCollectionView {
 		table.setColumnContentById(TicketItemDataTypeMetaInfo.s_createdAt, createdAtCellDelegateComp)
 		table.setColumnContentById(TicketItemDataTypeMetaInfo.s_status, statusCellDelegateComp)
 		table.setColumnContentById(TicketItemDataTypeMetaInfo.s_priority, priorityCellDelegateComp)
+		table.setColumnContentById(TicketItemDataTypeMetaInfo.s_ticketType, ticketTypeCellDelegateComp)
+		table.setColumnContentById(TicketItemDataTypeMetaInfo.s_workflowStatus, workflowStatusCellDelegateComp)
+		table.setColumnContentById(TicketItemDataTypeMetaInfo.s_sourceKind, sourceKindCellDelegateComp)
 
 		if (table.headers.getItemsCount() > 0){
 			container.applyColumnWidths()
@@ -133,6 +146,69 @@ RemoteCollectionView {
 				titles[String(collectionModel.getData("id", i))] = String(collectionModel.getData(container.projectsTitleField, i))
 			}
 			container.projectTitles = titles
+		}
+	}
+
+	readonly property TicketEnumNames enumNames: TicketEnumNames {}
+
+	// Enum values come as identifiers; these cells show their translated names
+	Component {
+		id: ticketTypeCellDelegateComp
+		TableCellDelegateBase {
+			id: ticketTypeDelegate
+			onReused: ticketTypeLabel.text = enumNames.ticketTypeName(ticketTypeDelegate.getValue())
+
+			Text {
+				id: ticketTypeLabel
+				anchors.verticalCenter: parent.verticalCenter
+				anchors.left: parent.left
+				anchors.leftMargin: Style.marginM
+				anchors.right: parent.right
+				anchors.rightMargin: Style.marginM
+				elide: Text.ElideRight
+				font.pixelSize: Style.fontSizeM
+				color: Style.textColor
+			}
+		}
+	}
+
+	Component {
+		id: workflowStatusCellDelegateComp
+		TableCellDelegateBase {
+			id: workflowStatusDelegate
+			onReused: workflowStatusLabel.text = enumNames.workflowStatusName(workflowStatusDelegate.getValue())
+
+			Text {
+				id: workflowStatusLabel
+				anchors.verticalCenter: parent.verticalCenter
+				anchors.left: parent.left
+				anchors.leftMargin: Style.marginM
+				anchors.right: parent.right
+				anchors.rightMargin: Style.marginM
+				elide: Text.ElideRight
+				font.pixelSize: Style.fontSizeM
+				color: Style.textColor
+			}
+		}
+	}
+
+	Component {
+		id: sourceKindCellDelegateComp
+		TableCellDelegateBase {
+			id: sourceKindDelegate
+			onReused: sourceKindLabel.text = enumNames.sourceKindName(sourceKindDelegate.getValue())
+
+			Text {
+				id: sourceKindLabel
+				anchors.verticalCenter: parent.verticalCenter
+				anchors.left: parent.left
+				anchors.leftMargin: Style.marginM
+				anchors.right: parent.right
+				anchors.rightMargin: Style.marginM
+				elide: Text.ElideRight
+				font.pixelSize: Style.fontSizeM
+				color: Style.textColor
+			}
 		}
 	}
 
@@ -217,7 +293,7 @@ RemoteCollectionView {
 
 			onReused: {
 				var val = priorityDelegate.getValue()
-				priorityLabel.text = val ? qsTr(String(val)) : ""
+				priorityLabel.text = val ? enumNames.priorityName(String(val)) : ""
 				priorityCircle.color = _priorityColors[val] || Style.buttonInactiveTextColor
 			}
 
@@ -346,11 +422,13 @@ RemoteCollectionView {
 				TicketEditor {
 					id: ticketEditor
 					showAssignees: container.showAssignees
+					showSchedule: container.showSchedule
 					projectsCommandId: container.projectsCommandId
 					projectsTitleField: container.projectsTitleField
 					installedProductsCommandId: container.installedProductsCommandId
 					installedProductsIdField: container.installedProductsIdField
 					installedProductsTitleField: container.installedProductsTitleField
+					installedProductsProjectField: container.installedProductsProjectField
 					commandsControllerComp: Component {
 						id: ticketGqlCommandsComp
 						GqlBasedCommandsController {

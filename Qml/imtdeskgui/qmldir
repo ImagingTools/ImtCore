@@ -1,10 +1,12 @@
 module imtdeskgui
 
+CollapsibleSectionHeader 1.0 CollapsibleSectionHeader.qml
 DeskPage 1.0 DeskPage.qml
 TicketBadge 1.0 TicketBadge.qml
 TicketCollectionView 1.0 TicketCollectionView.qml
 TicketCreateDialog 1.0 TicketCreateDialog.qml
 TicketEditor 1.0 TicketEditor.qml
+TicketEnumNames 1.0 TicketEnumNames.qml
 TicketHistoryPanel 1.0 TicketHistoryPanel.qml
 EntityContextTicketsPanel 1.0 EntityContextTicketsPanel.qml
 EntityContextTicketsDataProvider 1.0 EntityContextTicketsDataProvider.qml

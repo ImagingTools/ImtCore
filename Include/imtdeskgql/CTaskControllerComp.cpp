@@ -415,6 +415,9 @@ sdl::V1_0::imtdesk::CCreateTaskPayload CTaskControllerComp::OnCreateTask(
 	taskPtr->SetDueDate(dueDate);
 	taskPtr->SetPlannedEffort(plannedEffort);
 
+	// Not given by the client: the task starts now and is due in a day (no schedule permission needed for that)
+	imtdeskgql::ApplyDefaultSchedule(*taskPtr);
+
 	QByteArrayList users = taskPtr->GetWatcherIds();
 	if (!taskPtr->GetAssigneeId().isEmpty()){
 		users << taskPtr->GetAssigneeId();
