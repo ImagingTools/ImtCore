@@ -132,6 +132,22 @@ Kind GetKind(const QString& eventType)
 		return {tn::s_contractSuperseded, info};
 	}
 
+	if (eventType == te::s_contractDocumentsReceived){
+		return {tn::s_contractDocumentsReceived, info};
+	}
+
+	if (eventType == te::s_contractDocumentSharesChanged){
+		return {tn::s_contractDocumentSharesChanged, info};
+	}
+
+	if (eventType == te::s_contractDocumentSharesRevoked){
+		return {tn::s_contractDocumentSharesRevoked, warning};
+	}
+
+	if (eventType == te::s_contractDocumentSharesDeclined){
+		return {tn::s_contractDocumentSharesDeclined, warning};
+	}
+
 	return Kind();
 }
 

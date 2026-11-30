@@ -203,6 +203,11 @@ sdlauth::CGetContractEventsPayload CContractControllerComp::OnGetContractEvents(
 		eventData.time = imtsdl::ToSdlTime(eventPtr->GetTime());
 		eventData.revision = eventPtr->GetRevision();
 		eventData.comment = eventPtr->GetComment();
+		if (!eventPtr->GetPeerTenantId().isEmpty()){
+			imtauth::ITenantInfoUniquePtr peerTenantPtr = m_tenantManagerCompPtr->GetTenant(eventPtr->GetPeerTenantId());
+			eventData.peerTenantId = eventPtr->GetPeerTenantId();
+			eventData.peerTenantName = peerTenantPtr.IsValid() ? peerTenantPtr->GetTenantName() : QString();
+		}
 		eventData.subjectId = eventPtr->GetSubjectId();
 		eventData.isPrivate = eventPtr->IsPrivate();
 		response.events->push_back(eventData);
@@ -764,6 +769,53 @@ sdlauth::CContractCommandPayload CContractControllerComp::OnSetContractDocumentD
 	return RunCommand(gqlRequest, input.tenantId.value_or(QByteArray()), contractId, s_distributeContractPermissionsPermission, [&](const imtauth::ContractActor& actor, QString& error){
 		return m_contractManagerCompPtr->SetDocumentDistribution(actor, contractId, distributionMode, imtsdl::FromElementList(input.groupIds), error);
 	});
+}
+
+
+sdlauth::CContractCommandPayload CContractControllerComp::OnAddContractDocumentEvents(
+			const sdlauth::CAddContractDocumentEventsGqlRequest& addContractDocumentEventsRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	sdlauth::CContractCommandPayload response;
+	response.success = false;
+
+	// The server of a product proves itself by its token; it tells the events of the contracts of its product only
+	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+	const QByteArray productId = contextPtr != nullptr ? imtgql::GetSenderServerProductId(*contextPtr) : QByteArray();
+	if (productId.isEmpty()){
+		response.errorMessage = QStringLiteral("The events of the documents come from the server of a product only");
+
+		return response;
+	}
+
+	const sdlauth::AddContractDocumentEventsRequestArguments arguments = addContractDocumentEventsRequest.GetRequestedArguments();
+	imtauth::ContractDocumentEvents events;
+	if (arguments.input && arguments.input->events){
+		for (const istd::TNullableValue<sdlauth::CContractDocumentEventInput>& item : *arguments.input->events){
+			if (!item){
+				continue;
+			}
+
+			imtauth::ContractDocumentEvent event;
+			event.contractId = item->contractId.value_or(QByteArray());
+			event.eventType = item->eventType ? imtsdl::ConvertEnum<imtauth::IContractEventInfo::EventType>(*item->eventType) : imtauth::IContractEventInfo::ET_CREATED;
+			event.tenantId = item->tenantId.value_or(QByteArray());
+			event.peerTenantId = item->peerTenantId.value_or(QByteArray());
+			event.userId = item->userId.value_or(QByteArray());
+			event.userName = item->userName.value_or(QString());
+			event.comment = item->comment.value_or(QString());
+			events.append(event);
+		}
+	}
+
+	QString error;
+	response.success = m_contractManagerCompPtr->RecordDocumentEvents(productId, events, error);
+	if (!response.success){
+		response.errorMessage = error;
+	}
+
+	return response;
 }
 
 

@@ -1896,6 +1896,16 @@ sdl::V1_0::imtbase::CShareDocumentsPayload CObjectCollectionControllerCompBase::
 		}
 	}
 
+	imtauth::DocumentShares sharedShares;
+	for (const QByteArray& shareId : std::as_const(shareIds)){
+		imtauth::IDocumentShareInfoUniquePtr sharePtr = m_documentShareManagerCompPtr->GetShare(shareId);
+		if (sharePtr.IsValid()){
+			sharedShares.append(imtauth::IDocumentShareInfoSharedPtr::CreateFromUnique(std::move(sharePtr)));
+		}
+	}
+
+	RecordShareEvents(m_contractDocumentJournalCompPtr.GetPtr(), gqlRequest, imtauth::IContractEventInfo::ET_DOCUMENTS_SHARED, sharedShares, false);
+
 	response.shareIds.Emplace();
 	response.shareIds->FromList(shareIds);
 
@@ -1925,15 +1935,21 @@ sdl::V1_0::imtbase::CRevokeDocumentSharesPayload CObjectCollectionControllerComp
 	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
 	const QByteArray tenantId = gqlContextPtr != nullptr ? gqlContextPtr->GetTenantId() : QByteArray();
 
+	imtauth::DocumentShares revokedShares;
 	for (const QByteArray& shareId : shareIds){
-		const imtauth::IDocumentShareInfoUniquePtr sharePtr = m_documentShareManagerCompPtr->GetShare(shareId);
+		imtauth::IDocumentShareInfoUniquePtr sharePtr = m_documentShareManagerCompPtr->GetShare(shareId);
 		if (!sharePtr.IsValid() || tenantId.isEmpty() || sharePtr->GetOwnerTenantId() != tenantId || sharePtr->GetCollectionId() != *m_collectionIdAttrPtr){
 			errorMessage = QStringLiteral("Only the organization owning the document can revoke its shares");
 			return response;
 		}
+
+		revokedShares.append(imtauth::IDocumentShareInfoSharedPtr::CreateFromUnique(std::move(sharePtr)));
 	}
 
 	response.success = m_documentShareManagerCompPtr->RemoveShares(shareIds);
+	if (response.success){
+		RecordShareEvents(m_contractDocumentJournalCompPtr.GetPtr(), gqlRequest, imtauth::IContractEventInfo::ET_DOCUMENT_SHARES_REVOKED, revokedShares, false);
+	}
 
 	return response;
 }

@@ -6,6 +6,7 @@
 #include <istd/TNullableValue.h>
 
 // ImtCore includes
+#include <imtauth/IContractDocumentJournal.h>
 #include <imtauth/IContractProvider.h>
 
 
@@ -146,6 +147,12 @@ public:
 				const QByteArrayList& groupIds,
 				QString& errorMessage) = 0;
 
+	/**
+		Record what a product server did to the documents shared under the contracts of the product:
+		the journal of a contract shows an event to its two parties only, and the other party is told.
+		Every event is checked before any is recorded: the contract belongs to the product and both organizations are its parties.
+	*/
+	virtual bool RecordDocumentEvents(const QByteArray& productId, const ContractDocumentEvents& events, QString& errorMessage) = 0;
 	/**
 		Note a reminder sent to the party.
 		\return False when it was noted before, or could not be noted.

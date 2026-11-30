@@ -246,7 +246,7 @@ ContractEventInfoList CContractManagerComp::GetEvents(const QByteArray& contract
 			continue;
 		}
 
-		if (eventPtr->GetContractId() == contractId && (!eventPtr->IsPrivate() || eventPtr->GetTenantId() == tenantId)){
+		if (eventPtr->GetContractId() == contractId && (!eventPtr->IsPrivate() || eventPtr->GetTenantId() == tenantId || eventPtr->GetPeerTenantId() == tenantId)){
 			retVal.append(IContractEventInfoSharedPtr::CreateFromUnique(std::move(eventPtr)));
 		}
 	}
@@ -1123,6 +1123,113 @@ bool CContractManagerComp::IsTenantUser(const QByteArray& tenantId, const QByteA
 	ITenantMembershipUniquePtr membershipPtr = m_membershipManagerCompPtr->FindMembership(userId, tenantId);
 
 	return membershipPtr.IsValid() && membershipPtr->IsActive();
+}
+
+
+bool CContractManagerComp::RecordDocumentEvents(const QByteArray& productId, const ContractDocumentEvents& events, QString& errorMessage)
+{
+	if (productId.isEmpty()){
+		errorMessage = QStringLiteral("The events of the documents come from the server of a product");
+
+		return false;
+	}
+
+	QMutexLocker locker(&m_changeMutex);
+
+	// Every event is checked first, so a refused one records nothing
+	QHash<QByteArray, IContractInfoSharedPtr> contracts;
+	for (const ContractDocumentEvent& event : events){
+		if (!IsContractDocumentEventType(event.eventType) || event.tenantId.isEmpty() || event.peerTenantId.isEmpty() || event.tenantId == event.peerTenantId){
+			errorMessage = QStringLiteral("Invalid event of the documents of contract '%1'").arg(QString::fromUtf8(event.contractId));
+
+			return false;
+		}
+
+		if (!contracts.contains(event.contractId)){
+			IContractInfoUniquePtr contractPtr = ReadContract(event.contractId);
+			if (!contractPtr.IsValid() || contractPtr->GetProductId() != productId){
+				errorMessage = QStringLiteral("The contract '%1' is not one of the product").arg(QString::fromUtf8(event.contractId));
+
+				return false;
+			}
+
+			contracts.insert(event.contractId, IContractInfoSharedPtr::CreateFromUnique(std::move(contractPtr)));
+		}
+
+		const IContractInfo::Parties parties = contracts.value(event.contractId)->GetParties();
+		if (FindContractParty(parties, event.tenantId) < 0 || FindContractParty(parties, event.peerTenantId) < 0){
+			errorMessage = QStringLiteral("The organizations are not parties of the contract '%1'").arg(QString::fromUtf8(event.contractId));
+
+			return false;
+		}
+	}
+
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	QHash<QByteArray, QByteArrayList> changedTenantIds;
+	for (const ContractDocumentEvent& event : events){
+		const IContractInfoSharedPtr contractPtr = contracts.value(event.contractId);
+
+		IContractEventInfoUniquePtr eventPtr = m_eventFactoryCompPtr.CreateInstance();
+		if (!eventPtr.IsValid()){
+			continue;
+		}
+
+		// The documents are the business of the two parties of the shares only
+		const QByteArray eventId = CreateId();
+		eventPtr->SetEventId(eventId);
+		eventPtr->SetContractId(event.contractId);
+		eventPtr->SetEventType(event.eventType);
+		eventPtr->SetTenantId(event.tenantId);
+		eventPtr->SetPeerTenantId(event.peerTenantId);
+		eventPtr->SetUserId(event.userId);
+		eventPtr->SetUserName(event.userName);
+		eventPtr->SetTime(now);
+		eventPtr->SetRevision(contractPtr->GetRevision());
+		eventPtr->SetComment(event.comment);
+		eventPtr->SetPrivate(true);
+
+		if (m_eventCollectionCompPtr->InsertNewObject("ContractEvent", QString(), QString(), eventPtr.GetPtr(), eventId).isEmpty()){
+			SendErrorMessage(0, QStringLiteral("An entry of the journal of the contract '%1' could not be stored").arg(QString::fromUtf8(event.contractId)), "CContractManagerComp");
+
+			continue;
+		}
+
+		QString tenantEventType;
+		switch (event.eventType){
+		case IContractEventInfo::ET_DOCUMENTS_SHARED:
+			tenantEventType = TenantEvent::s_contractDocumentsReceived;
+			break;
+		case IContractEventInfo::ET_DOCUMENT_SHARES_CHANGED:
+			tenantEventType = TenantEvent::s_contractDocumentSharesChanged;
+			break;
+		case IContractEventInfo::ET_DOCUMENT_SHARES_REVOKED:
+			tenantEventType = TenantEvent::s_contractDocumentSharesRevoked;
+			break;
+		case IContractEventInfo::ET_DOCUMENT_SHARES_DECLINED:
+			tenantEventType = TenantEvent::s_contractDocumentSharesDeclined;
+			break;
+		default:
+			break;
+		}
+
+		if (!tenantEventType.isEmpty()){
+			TenantEvent::Publish(this, CreateTenantEvent(tenantEventType, *contractPtr, event.tenantId, {event.peerTenantId}));
+		}
+
+		QByteArrayList& tenantIds = changedTenantIds[event.contractId];
+		for (const QByteArray& tenantId : {event.tenantId, event.peerTenantId}){
+			if (!tenantIds.contains(tenantId)){
+				tenantIds.append(tenantId);
+			}
+		}
+	}
+
+	// The open views of the parties read the journal again, once for a contract
+	for (auto iter = changedTenantIds.constBegin(); iter != changedTenantIds.constEnd(); ++iter){
+		TenantEvent::Publish(this, CreateTenantEvent(TenantEvent::s_contractChanged, *contracts.value(iter.key()), QByteArray(), iter.value()));
+	}
+
+	return true;
 }
 
 

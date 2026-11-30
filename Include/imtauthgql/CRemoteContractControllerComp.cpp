@@ -316,6 +316,18 @@ sdl::V1_0::imtauth::CContractCommandPayload CRemoteContractControllerComp::OnSet
 }
 
 
+sdl::V1_0::imtauth::CContractCommandPayload CRemoteContractControllerComp::OnAddContractDocumentEvents(
+			const sdl::V1_0::imtauth::CAddContractDocumentEventsGqlRequest& /*addContractDocumentEventsRequest*/,
+			const ::imtgql::CGqlRequest& /*gqlRequest*/,
+			QString& errorMessage) const
+{
+	// The events come from the server itself (IContractDocumentJournal), never from a client through it
+	errorMessage = QStringLiteral("The events of the documents come from the server of a product only");
+
+	return sdl::V1_0::imtauth::CContractCommandPayload();
+}
+
+
 sdl::V1_0::imtauth::CContractCommandPayload CRemoteContractControllerComp::OnSetContractDocumentDistribution(
 			const sdl::V1_0::imtauth::CSetContractDocumentDistributionGqlRequest& /*setContractDocumentDistributionRequest*/,
 			const ::imtgql::CGqlRequest& gqlRequest,

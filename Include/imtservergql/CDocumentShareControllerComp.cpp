@@ -91,7 +91,21 @@ sdl::V1_0::imtbase::CSetDocumentSharesStatusPayload CDocumentShareControllerComp
 		return response;
 	}
 
+	// The owner is told of the shares whose status this changes only
+	QByteArrayList changedShareIds;
+	for (const imtauth::IDocumentShareInfoSharedPtr& sharePtr : GetShares(shareIds)){
+		if (sharePtr->GetStatus() != shareStatus){
+			changedShareIds.append(sharePtr->GetShareId());
+		}
+	}
+
 	response.success = m_documentShareManagerCompPtr->SetShareStatus(shareIds, shareStatus);
+	if (response.success && shareStatus != imtauth::IDocumentShareInfo::DSS_PENDING){
+		const imtauth::IContractEventInfo::EventType eventType = shareStatus == imtauth::IDocumentShareInfo::DSS_DECLINED
+					? imtauth::IContractEventInfo::ET_DOCUMENT_SHARES_DECLINED
+					: imtauth::IContractEventInfo::ET_DOCUMENT_SHARES_ACCEPTED;
+		RecordShareEvents(m_contractDocumentJournalCompPtr.GetPtr(), gqlRequest, eventType, GetShares(changedShareIds), true);
+	}
 
 	return response;
 }
@@ -194,6 +208,9 @@ sdl::V1_0::imtbase::CUpdateDocumentSharesPayload CDocumentShareControllerComp::O
 	if (!response.success){
 		response.errorMessage = QStringLiteral("The document shares could not be changed");
 	}
+	else{
+		RecordShareEvents(m_contractDocumentJournalCompPtr.GetPtr(), gqlRequest, imtauth::IContractEventInfo::ET_DOCUMENT_SHARES_CHANGED, GetShares(shareIds), false);
+	}
 
 	return response;
 }
@@ -217,13 +234,31 @@ sdl::V1_0::imtbase::CRemoveOrganizationDocumentSharesPayload CDocumentShareContr
 		return response;
 	}
 
+	const imtauth::DocumentShares removedShares = GetShares(shareIds);
 	response.success = m_documentShareManagerCompPtr->RemoveShares(shareIds);
+	if (response.success){
+		RecordShareEvents(m_contractDocumentJournalCompPtr.GetPtr(), gqlRequest, imtauth::IContractEventInfo::ET_DOCUMENT_SHARES_REVOKED, removedShares, false);
+	}
 
 	return response;
 }
 
 
 // private methods
+
+imtauth::DocumentShares CDocumentShareControllerComp::GetShares(const QByteArrayList& shareIds) const
+{
+	imtauth::DocumentShares retVal;
+	for (const QByteArray& shareId : shareIds){
+		imtauth::IDocumentShareInfoUniquePtr sharePtr = m_documentShareManagerCompPtr->GetShare(shareId);
+		if (sharePtr.IsValid()){
+			retVal.append(imtauth::IDocumentShareInfoSharedPtr::CreateFromUnique(std::move(sharePtr)));
+		}
+	}
+
+	return retVal;
+}
+
 
 bool CDocumentShareControllerComp::CheckShareSide(const imtgql::CGqlRequest& gqlRequest, const QByteArrayList& shareIds, ShareSide side, QString& errorMessage) const
 {

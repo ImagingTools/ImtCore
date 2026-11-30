@@ -197,6 +197,69 @@ void SetEffectiveShares(imtauth::ITenantFilterParam& tenantFilter, const imtauth
 }
 
 
+void RecordShareEvents(
+			imtauth::IContractDocumentJournal* journalPtr,
+			const imtgql::CGqlRequest& gqlRequest,
+			imtauth::IContractEventInfo::EventType eventType,
+			const imtauth::DocumentShares& shares,
+			bool isByTarget)
+{
+	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+	if (journalPtr == nullptr || contextPtr == nullptr || shares.isEmpty()){
+		return;
+	}
+
+	const imtauth::IUserInfo* userInfoPtr = contextPtr->GetUserInfo();
+	const QString userName = userInfoPtr != nullptr ? userInfoPtr->GetName() : QString();
+
+	// The shares of a contract between the same two organizations are one event
+	QList<QByteArray> keys;
+	QHash<QByteArray, imtauth::ContractDocumentEvent> events;
+	QHash<QByteArray, QStringList> names;
+	for (const imtauth::IDocumentShareInfoSharedPtr& sharePtr : shares){
+		if (!sharePtr.IsValid() || sharePtr->GetContractId().isEmpty()){
+			continue;
+		}
+
+		const QByteArray actorTenantId = isByTarget ? sharePtr->GetTargetTenantId() : sharePtr->GetOwnerTenantId();
+		const QByteArray peerTenantId = isByTarget ? sharePtr->GetOwnerTenantId() : sharePtr->GetTargetTenantId();
+		const QByteArray key = sharePtr->GetContractId() + '/' + actorTenantId + '/' + peerTenantId;
+		if (!events.contains(key)){
+			imtauth::ContractDocumentEvent event;
+			event.contractId = sharePtr->GetContractId();
+			event.eventType = eventType;
+			event.tenantId = actorTenantId;
+			event.peerTenantId = peerTenantId;
+			event.userId = contextPtr->GetUserId();
+			event.userName = userName;
+			events.insert(key, event);
+			keys.append(key);
+		}
+
+		const QString name = sharePtr->GetEntityName().isEmpty() ? QString::fromUtf8(sharePtr->GetEntityId()) : sharePtr->GetEntityName();
+		if (!names[key].contains(name)){
+			names[key].append(name);
+		}
+	}
+
+	static const int s_maxNamesCount = 5;
+
+	imtauth::ContractDocumentEvents retVal;
+	for (const QByteArray& key : std::as_const(keys)){
+		imtauth::ContractDocumentEvent event = events.value(key);
+		const QStringList eventNames = names.value(key);
+		event.comment = eventNames.mid(0, s_maxNamesCount).join(QStringLiteral(", "));
+		if (eventNames.size() > s_maxNamesCount){
+			event.comment += QStringLiteral(" +%1").arg(eventNames.size() - s_maxNamesCount);
+		}
+
+		retVal.append(event);
+	}
+
+	journalPtr->RecordDocumentEvents(contextPtr->GetProductId(), retVal);
+}
+
+
 bool HasObjectAccess(
 			const imtbase::IObjectCollection& collection,
 			const imtauth::IDocumentShareManager* shareManagerPtr,

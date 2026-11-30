@@ -70,6 +70,11 @@ enum ContractEventType {
 	AllocationGroupsChanged
 	ReminderSent
 	DocumentDistributionChanged
+	DocumentsShared
+	DocumentSharesChanged
+	DocumentSharesRevoked
+	DocumentSharesDeclined
+	DocumentSharesAccepted
 }
 
 type ContractSignature {
@@ -291,6 +296,9 @@ type ContractEvent {
 	comment: String
 	subjectId: ID
 	isPrivate: Boolean
+	# The other organization of a private event between two, e.g. the one documents are shared with
+	peerTenantId: ID
+	peerTenantName: String
 }
 
 # Who of the asking organization sees the documents shared with it under a contract
@@ -426,6 +434,23 @@ input SetContractPrivateInfoInput {
 	reminderDays: Int
 }
 
+# What a product server did to the documents shared under a contract of the product; seen by the two parties of the shares only
+input ContractDocumentEventInput {
+	contractId: ID!
+	eventType: ContractEventType!
+	# The party that acted
+	tenantId: ID!
+	# The other party of the shares
+	peerTenantId: ID!
+	userId: ID
+	userName: String
+	comment: String
+}
+
+input AddContractDocumentEventsInput {
+	events: [ContractDocumentEventInput]!
+}
+
 # The organization decides who of it sees the documents shared with it under the contract; an empty mode leaves it to the product
 input SetContractDocumentDistributionInput {
 	tenantId: ID!
@@ -522,6 +547,8 @@ type Mutation {
 	SetContractPrivateInfo (input: SetContractPrivateInfoInput): ContractCommandPayload!
 	SetContractAllocationGroups (input: SetContractAllocationGroupsInput): ContractCommandPayload!
 	SetContractDocumentDistribution (input: SetContractDocumentDistributionInput): ContractCommandPayload!
+	# Only the server of the product of the contracts
+	AddContractDocumentEvents (input: AddContractDocumentEventsInput): ContractCommandPayload!
 }
 
 type Subscription {

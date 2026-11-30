@@ -30,6 +30,7 @@
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtauth/IUserActionManager.h>
 #include <imtauth/CTenantFilterParam.h>
+#include <imtauth/IContractDocumentJournal.h>
 #include <imtauth/IDocumentShareManager.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/ImtCollection_fwd.h>
 
@@ -55,6 +56,7 @@ public:
 		I_ASSIGN(m_collectionIdAttrPtr, "CollectionId", "Collection-ID", true, "");
 		I_ASSIGN(m_collectionNameAttrPtr, "CollectionName", "Collection Name", true, "");
 		I_ASSIGN(m_documentShareManagerCompPtr, "DocumentShareManager", "Manager of the document shares; if set, documents of the collection can be shared with related organizations", false, "DocumentShareManager");
+		I_ASSIGN(m_contractDocumentJournalCompPtr, "ContractDocumentJournal", "Journal of the contracts told what is done to the shared documents", false, "ContractDocumentJournal");
 		I_ASSIGN_MULTI_0(m_headerFilterHeaderIdsAttrPtr, "HeaderFilterHeaderIds", "Request headers that restrict a list to one value of a field (e.g. a page showing one product category)", false);
 		I_ASSIGN_MULTI_0(m_headerFilterFieldIdsAttrPtr, "HeaderFilterFieldIds", "Fields restricted by the headers of HeaderFilterHeaderIds, in the same order", false);
 	I_END_COMPONENT
@@ -63,6 +65,7 @@ protected:
 	I_ATTR(QByteArray, m_collectionIdAttrPtr);
 	I_ATTR(QString, m_collectionNameAttrPtr);
 	I_REF(imtauth::IDocumentShareManager, m_documentShareManagerCompPtr);
+	I_REF(imtauth::IContractDocumentJournal, m_contractDocumentJournalCompPtr);
 	I_MULTIATTR(QByteArray, m_headerFilterHeaderIdsAttrPtr);
 	I_MULTIATTR(QByteArray, m_headerFilterFieldIdsAttrPtr);
 };

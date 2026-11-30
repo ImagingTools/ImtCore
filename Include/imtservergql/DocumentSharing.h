@@ -3,6 +3,7 @@
 
 
 // ImtCore includes
+#include <imtauth/IContractDocumentJournal.h>
 #include <imtauth/IDocumentShareManager.h>
 #include <imtauth/ITenantFilterParam.h>
 #include <imtbase/IObjectCollection.h>
@@ -55,6 +56,19 @@ sdl::V1_0::imtbase::CDocumentShare CreateDocumentShareRepresentation(
 	\param shareManagerPtr Document shares; without it no shared document is admitted.
 */
 void SetEffectiveShares(imtauth::ITenantFilterParam& tenantFilter, const imtauth::IDocumentShareManager* shareManagerPtr);
+
+/**
+	Tell the journal of the contracts what the organization of the request did to the shares: one event for the shares
+	of a contract between the same two organizations, naming their documents. Shares without a contract are not told.
+	\param journalPtr [optional] Without it nothing is told.
+	\param isByTarget The target organization acted (refused the documents or took them again), otherwise the owner.
+*/
+void RecordShareEvents(
+			imtauth::IContractDocumentJournal* journalPtr,
+			const imtgql::CGqlRequest& gqlRequest,
+			imtauth::IContractEventInfo::EventType eventType,
+			const imtauth::DocumentShares& shares,
+			bool isByTarget);
 
 /**
 	Check whether the request bypasses the organization access checks: only a superuser outside of any organization.

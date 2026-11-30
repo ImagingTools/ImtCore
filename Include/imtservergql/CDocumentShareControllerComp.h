@@ -3,6 +3,7 @@
 
 
 // ImtCore includes
+#include <imtauth/IContractDocumentJournal.h>
 #include <imtauth/IDocumentShareManager.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/DocumentShares_fwd.h>
 
@@ -23,6 +24,7 @@ public:
 
 	I_BEGIN_COMPONENT(CDocumentShareControllerComp);
 		I_ASSIGN(m_documentShareManagerCompPtr, "DocumentShareManager", "Manager of the document shares", true, "DocumentShareManager");
+		I_ASSIGN(m_contractDocumentJournalCompPtr, "ContractDocumentJournal", "Journal of the contracts told what is done to the shared documents", false, "ContractDocumentJournal");
 	I_END_COMPONENT;
 
 protected:
@@ -63,9 +65,14 @@ private:
 		Check that every share belongs to the requesting organization on the given side.
 	*/
 	bool CheckShareSide(const imtgql::CGqlRequest& gqlRequest, const QByteArrayList& shareIds, ShareSide side, QString& errorMessage) const;
+	/**
+		The stored shares of the ids, for the journal.
+	*/
+	imtauth::DocumentShares GetShares(const QByteArrayList& shareIds) const;
 
 private:
 	I_REF(imtauth::IDocumentShareManager, m_documentShareManagerCompPtr);
+	I_REF(imtauth::IContractDocumentJournal, m_contractDocumentJournalCompPtr);
 };
 
 
