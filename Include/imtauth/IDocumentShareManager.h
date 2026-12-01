@@ -44,6 +44,18 @@ class IDocumentShareManager: virtual public istd::IChangeable
 {
 public:
 	/**
+		A share was stored or removed. The change info CN_SHARED_ENTITIES tells the documents of the shares;
+		without it, e.g. after the contracts changed, the access to any shared document may have changed.
+	*/
+	enum ChangeFlags
+	{
+		CF_DOCUMENT_SHARES_CHANGED = 0x5a4e0
+	};
+
+	/// QByteArrayList of the IDs of the documents whose shares changed
+	static inline const QByteArray CN_SHARED_ENTITIES = QByteArrayLiteral("imtauth:IDocumentShareManager::SharedEntities");
+
+	/**
 		Share a document with the target tenant of \a shareInfo under its contract, or update the existing share
 		of the document with this tenant under this contract (level, validity, message).
 		The link of the owner and the target tenant in the contract must be in force and allow to share documents.

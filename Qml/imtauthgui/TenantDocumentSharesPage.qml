@@ -145,6 +145,30 @@ Item {
 		setStatusSender.send(setStatusInput)
 	}
 
+	// A revoked share is gone: the other organization loses the documents, and its decisions for them
+	function confirmRemoveShares(shareIds){
+		if (shareIds.length > 0){
+			ModalDialogManager.openDialog(confirmRevokeDialogComp, {"shareIds": shareIds})
+		}
+	}
+
+	Component {
+		id: confirmRevokeDialogComp
+
+		MessageDialog {
+			property var shareIds: []
+
+			title: shareIds.length === 1 ? qsTr("Revoke the share?") : qsTr("Revoke %1 shares?").arg(shareIds.length)
+			message: qsTr("The organizations lose the access to the documents at once. To give it back, the documents have to be shared again.")
+
+			onFinished: {
+				if (buttonId === Enums.yes){
+					sharesPage.removeShares(shareIds)
+				}
+			}
+		}
+	}
+
 	function removeShares(shareIds){
 		removeSharesInput.m_shareIds = shareIds
 		removeSharesSender.send(removeSharesInput)
@@ -252,7 +276,7 @@ Item {
 			sharesPage.openTermsDialog([row.id], row.accessLevel)
 		}
 		else if (commandId === "Revoke"){
-			sharesPage.removeShares([row.id])
+			sharesPage.confirmRemoveShares([row.id])
 		}
 	}
 
@@ -429,7 +453,7 @@ Item {
 				Button {
 					text: qsTr("Revoke")
 					onClicked: {
-						sharesPage.removeShares(sharesPage.checkedOutgoingIds)
+						sharesPage.confirmRemoveShares(sharesPage.checkedOutgoingIds)
 					}
 				}
 			}
@@ -629,7 +653,13 @@ Item {
 			}
 
 			onStarted: {
-				distributionDialog.selectedGroupIds = distributionDialog.groupIds
+				let selectedIds = []
+				for (let i = 0; distributionDialog.groupIds && i < distributionDialog.groupIds.length; i++){
+					selectedIds.push(String(distributionDialog.groupIds[i]))
+				}
+
+				distributionDialog.selectedGroupIds = selectedIds
+
 				let modes = []
 				if (distributionDialog.isForContract){
 					modes.push({"id": "Product", "name": sharesPage.distributionText("", 0)})
@@ -711,13 +741,26 @@ Item {
 							label: qsTr("Groups")
 							addButtonText: qsTr("Add Group")
 
-							Component.onCompleted: {
+							// The groups given to the dialog. The content may be made before the dialog gets its properties: it takes them when they come
+							function showGivenGroups(){
 								let items = []
-								for (let i = 0; i < distributionDialog.selectedGroupIds.length; i++){
-									items.push({"id": distributionDialog.selectedGroupIds[i], "name": ""})
+								for (let i = 0; distributionDialog.groupIds && i < distributionDialog.groupIds.length; i++){
+									items.push({"id": String(distributionDialog.groupIds[i]), "name": ""})
 								}
 
 								groupsSelectView.items = items
+							}
+
+							Component.onCompleted: {
+								groupsSelectView.showGivenGroups()
+							}
+
+							Connections {
+								target: distributionDialog
+
+								function onGroupIdsChanged(){
+									groupsSelectView.showGivenGroups()
+								}
 							}
 
 							onSelectionChanged: {

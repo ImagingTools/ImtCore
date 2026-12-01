@@ -116,6 +116,7 @@ private:
 	/// \param isReadPtr [optional] False when a share could not be read, so the list may miss shares.
 	DocumentShares FindShares(const QByteArray& fieldId, const QByteArray& value, bool* isReadPtr = nullptr) const;
 	bool StoreShare(const IDocumentShareInfo& shareInfo, bool isNew);
+	static ChangeSet CreateSharesChangeSet(const QByteArrayList& entityIds);
 
 private:
 	I_REF(imtbase::IObjectCollection, m_shareCollectionCompPtr);

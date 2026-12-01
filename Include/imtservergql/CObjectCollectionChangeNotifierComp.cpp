@@ -9,6 +9,7 @@
 
 // ImtCore includes
 #include <imtbase/IOperationContext.h>
+#include <imtauth/IDocumentShareManager.h>
 
 
 namespace imtservergql
@@ -57,11 +58,17 @@ void CObjectCollectionChangeNotifierComp::OnComponentCreated()
 	if (m_objectCollectionModelCompPtr.IsValid()){
 		m_objectCollectionModelCompPtr->AttachObserver(this);
 	}
+
+	if (m_documentShareManagerModelCompPtr.IsValid()){
+		m_documentShareManagerModelCompPtr->AttachObserver(&m_sharesObserver);
+	}
 }
 
 
 void CObjectCollectionChangeNotifierComp::OnComponentDestroyed()
 {
+	m_sharesObserver.EnsureModelDetached();
+
 	if (m_objectCollectionModelCompPtr.IsValid()){
 		m_objectCollectionModelCompPtr->DetachObserver(this);
 	}
@@ -155,6 +162,47 @@ void CObjectCollectionChangeNotifierComp::OnUpdate(const istd::IChangeable::Chan
 	QJsonDocument jsonDocument;
 	jsonDocument.setObject(dataObject);
 	const QByteArray data = jsonDocument.toJson(QJsonDocument::Compact);
+
+	PublishChange(data);
+}
+
+
+void CObjectCollectionChangeNotifierComp::OnSharesUpdate(const istd::IChangeable::ChangeSet& changeSet)
+{
+	if (!m_requestManagerCompPtr.IsValid() || !m_objectCollectionCompPtr.IsValid()){
+		return;
+	}
+
+	// Without the documents named, e.g. after the contracts changed, any shared document may be seen otherwise now
+	const QByteArrayList entityIds = changeSet.GetChangeInfo(imtauth::IDocumentShareManager::CN_SHARED_ENTITIES).value<QByteArrayList>();
+	QByteArray itemId;
+	if (!entityIds.isEmpty()){
+		for (const QByteArray& entityId : entityIds){
+			if (m_objectCollectionCompPtr->GetElementInfo(entityId, imtbase::ICollectionInfo::EIT_NAME).isValid()){
+				itemId = entityId;
+				break;
+			}
+		}
+
+		if (itemId.isEmpty()){
+			return;
+		}
+	}
+
+	QJsonObject dataObject;
+	dataObject.insert("typeOperation", "updated");
+	dataObject.insert("itemId", QString(itemId));
+
+	PublishChange(QJsonDocument(dataObject).toJson(QJsonDocument::Compact));
+}
+
+
+void CObjectCollectionChangeNotifierComp::PublishChange(const QByteArray& data)
+{
+	QByteArray collectionChangedCommandId;
+	if (m_collectionIdAttrPtr.IsValid() && !(*m_collectionIdAttrPtr).isEmpty()){
+		collectionChangedCommandId = QByteArrayLiteral("On") + *m_collectionIdAttrPtr + QByteArrayLiteral("CollectionChanged");
+	}
 
 	if (!collectionChangedCommandId.isEmpty()){
 		PublishData(collectionChangedCommandId, data);

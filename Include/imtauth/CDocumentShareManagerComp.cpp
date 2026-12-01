@@ -167,7 +167,17 @@ bool CDocumentShareManagerComp::RemoveShares(const QByteArrayList& shareIds)
 		return true;
 	}
 
-	istd::CChangeNotifier changeNotifier(this);
+	// The documents whose shares go, for the lists showing them
+	QByteArrayList entityIds;
+	for (const QByteArray& shareId : shareIds){
+		const IDocumentShareInfoUniquePtr sharePtr = GetShare(shareId);
+		if (sharePtr.IsValid() && !entityIds.contains(sharePtr->GetEntityId())){
+			entityIds.append(sharePtr->GetEntityId());
+		}
+	}
+
+	const ChangeSet changeSet = CreateSharesChangeSet(entityIds);
+	istd::CChangeNotifier changeNotifier(this, &changeSet);
 
 	const bool retVal = m_shareCollectionCompPtr->RemoveElements(shareIds);
 	++m_sharesRevision;
@@ -773,7 +783,8 @@ DocumentShares CDocumentShareManagerComp::FindShares(const QByteArray& fieldId, 
 
 bool CDocumentShareManagerComp::StoreShare(const IDocumentShareInfo& shareInfo, bool isNew)
 {
-	istd::CChangeNotifier changeNotifier(this);
+	const ChangeSet changeSet = CreateSharesChangeSet({shareInfo.GetEntityId()});
+	istd::CChangeNotifier changeNotifier(this, &changeSet);
 
 	bool retVal = false;
 	if (!isNew){
@@ -794,6 +805,14 @@ bool CDocumentShareManagerComp::StoreShare(const IDocumentShareInfo& shareInfo, 
 	return retVal;
 }
 
+
+istd::IChangeable::ChangeSet CDocumentShareManagerComp::CreateSharesChangeSet(const QByteArrayList& entityIds)
+{
+	ChangeSet retVal(CF_DOCUMENT_SHARES_CHANGED);
+	retVal.SetChangeInfo(CN_SHARED_ENTITIES, QVariant::fromValue(entityIds));
+
+	return retVal;
+}
 
 } // namespace imtauth
 
