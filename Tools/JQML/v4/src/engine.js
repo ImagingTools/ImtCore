@@ -124,6 +124,29 @@ if (!('arg' in String.prototype)) {
 
 const EMPTY_LITERAL_RE = /^\s*(\[\s*\]|\(?\s*\{\s*\}\s*\)?)\s*;?\s*$/;
 const CONSTANT_PUNCTUATION = new Set(['+', '-', '*', '/', '%', '(', ')', '!', '<', '>', '<=', '>=', '==', '!=', '===', '!==', '&&', '||', '?', ':']);
+// The accessor pair with which the type of an item has a property of that name by itself, or null.
+function builtinProperty(item, name) {
+	for (let proto = Object.getPrototypeOf(item); proto !== null && proto !== Object.prototype; proto = Object.getPrototypeOf(proto)) {
+		const found = Object.getOwnPropertyDescriptor(proto, name);
+		if (found !== undefined) return found.get !== undefined ? found : null;
+	}
+	return null;
+}
+
+// A second name for a built-in property, for the files that still mean it when a derived component declares the name again
+function forwardProperty(item, name, builtin) {
+	Object.defineProperty(item, name, {
+		get() {
+			return builtin.get.call(this);
+		},
+		set(value) {
+			builtin.set.call(this, value);
+		},
+		enumerable: false,
+		configurable: true,
+	});
+}
+
 const ALIAS_RE = /^\s*([A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)*)\s*$/;
 
 // Types that are silently skipped in lenient mode: animations, states and other things that only
@@ -651,8 +674,8 @@ export class Engine {
 		this.trackingPass = 0; // > 0 while every binding is already being swept; writes do not fan out
 		// Properties that a derived component declares again (see scopeOverrides): their names, and the file of the script that runs
 		this.overriddenNames = new Set();
-		this.codeFile = null;
-		this.keptFunctions = new WeakMap(); // function -> file -> the function that runs it for that file (keepFile)
+		this.scriptFiles = []; // the files of the compiled scripts, by the number in their `//# sourceURL`
+		this.scriptFileIds = new Map();
 		this.completing = 0; // > 0 while Component.onCompleted handlers run
 		this.indexTrack = null; // items that receive the `index` of the ListView delegate being created
 		this.deferred = []; // signals emitted meanwhile, delivered afterwards
@@ -748,12 +771,11 @@ export class Engine {
 			md5: (text) => md5(text),
 			rect: (x, y, width, height) => ({ x, y, width, height }),
 			callLater: (fn, ...args) => {
-				const later = engine.keepFile(fn);
-				setTimeout(() => engine.guard(() => later(...args), 'Qt.callLater', 0), 0);
+				setTimeout(() => engine.guard(() => fn(...args), 'Qt.callLater', 0), 0);
 			},
 			binding: (fn) => {
 				if (typeof fn !== 'function') throw new QmlError('Qt.binding needs a function');
-				return new BindingValue(engine.keepFile(fn));
+				return new BindingValue(fn);
 			},
 			rgba: (r, g, b, a = 1) => rgbaString(r, g, b, a),
 			hsla: (h, s, l, a = 1) => hslaString(h, s, l, a),
@@ -851,7 +873,6 @@ export class Engine {
 			if (this.host !== null) this.host.$update();
 		};
 		hooks.changed = (item, name) => this.fireChanged(item, name);
-		hooks.keepFile = (fn) => this.keepFile(fn);
 		hooks.changeSignal = (item, name) => this.defineChangeSignal(item, name);
 		hooks.instantiateType = (type, parent) => this.instantiateType(type, parent);
 		hooks.createComponent = (url, second, third) => this.createComponent(url, second, third);
@@ -1253,7 +1274,8 @@ export class Engine {
 		// The factories of a script: by the code first (the same string each time a binding is made, which keeps its hash; a key
 		// made of the whole text had to be hashed again at every call), then by the shape of the scope, the kind and the parameters.
 		const debugging = this.sourceBase !== null && line > 0 && typeof scope.file === 'string' && scope.file !== '';
-		const shape = `${depth}\n${contexts}\n${kind}\n${params}${debugging ? `\n${scope.file}:${line}` : ''}`;
+		const file = this.scriptFileId(scope.file);
+		const shape = `${depth}\n${contexts}\n${kind}\n${params}\n${file}${debugging ? `:${line}` : ''}`;
 		let shapes = this.factories.get(code);
 		if (shapes === undefined) {
 			shapes = new Map();
@@ -1286,8 +1308,12 @@ export class Engine {
 			const body = kind === 'expr' ? `return (${js}\n);` : js;
 			let source = `${open} return function (${params}) {\n${body}\n}; ${'}'.repeat(closing)}`;
 			// A debug build runs the text of the script as it is (the resolved form is another text), tagged with the QML file.
-			const resolved = !debugging && kind === 'expr' && this.resolveNames ? resolveExpression(code, params, depth, contexts) : null;
+			let resolved = !debugging && kind === 'expr' && this.resolveNames ? resolveExpression(code, params, depth, contexts) : null;
+			// The file the script is written in, in the name that a stack shows for its functions (fileOfScript)
+			const tag = `\n//# sourceURL=jqml-file/${file}`;
+			if (resolved !== null) resolved += tag;
 			if (debugging) source += scriptTail(`${this.sourceBase}/${encodeURI(scope.file)}`, scope.file, line, source.split('\n').length);
+			else source += tag;
 			if (kind === 'expr') this.resolveStats[resolved !== null ? 'resolved' : 'withChain']++;
 			factory = new Function(...names, resolved !== null ? resolved : source);
 			if (resolved !== null && this.verifyResolution) factory.plain = new Function(...names, source);
@@ -1299,69 +1325,45 @@ export class Engine {
 			args.push(scopeLevel.root === null ? EMPTY : scopeLevel.root, scopeLevel.ids);
 		}
 		args.push(self);
-		const script = factory.plain !== undefined ? this.verified(factory(...args), factory.plain(...args), code) : factory(...args);
-		return this.overriddenNames.size === 0 ? script : this.inFile(script, scope.file);
+		if (factory.plain !== undefined) return this.verified(factory(...args), factory.plain(...args), code);
+		return factory(...args);
 	}
 
-	// Once a property is overridden, a script says which file it is of while it runs: that decides which property a name means. Every
-	// script does, not only those that write the name: `root[key]` reads it too, and a script of another file that is called must not
-	// go on with the file of its caller.
-	inFile(script, file) {
-		const engine = this;
-		return function (...args) {
-			const outer = engine.codeFile;
-			engine.codeFile = file;
-			try {
-				return script.apply(this, args);
-			} finally {
-				engine.codeFile = outer;
-			}
-		};
-	}
-
-	// A function that a script hands over to be called later (a signal, Qt.callLater, Qt.binding) keeps the file of that script: the
-	// callback of a base component means the properties of the base whenever and by whomever it is called. The same function handed
-	// over again from the same file is the same function, and `$original` lets a disconnect find it.
-	keepFile(fn) {
-		const file = this.codeFile;
-		if (file === null || typeof fn !== 'function') return fn;
-		let byFile = this.keptFunctions.get(fn);
-		if (byFile === undefined) this.keptFunctions.set(fn, (byFile = new Map()));
-		let kept = byFile.get(file);
-		if (kept === undefined) {
-			const engine = this;
-			kept = function (...args) {
-				const outer = engine.codeFile;
-				engine.codeFile = file;
-				try {
-					return fn.apply(this, args);
-				} finally {
-					engine.codeFile = outer;
-				}
-			};
-			kept.$original = fn;
-			byFile.set(file, kept);
+	scriptFileId(file) {
+		let id = this.scriptFileIds.get(file);
+		if (id === undefined) {
+			id = this.scriptFiles.push(file) - 1;
+			this.scriptFileIds.set(file, id);
 		}
-		return kept;
+		return id;
+	}
+
+	// The file of the function that is reading or writing: the innermost script on the stack, so a function means the properties of the
+	// file it is written in wherever it is kept and whoever calls it. Null for the engine itself, also when a script started it
+	// (outsideFiles). It costs a stack, and is asked for an overridden property only.
+	fileOfScript() {
+		const limit = Error.stackTraceLimit;
+		Error.stackTraceLimit = 40;
+		const stack = new Error().stack;
+		Error.stackTraceLimit = limit;
+		// A script of a debug build is named after its file instead (see scriptTail)
+		const found = /jqml-file\/(\d+)|jqml-script:\/\/\/([^#]+)#|outsideFiles/.exec(stack);
+		if (found === null) return null;
+		if (found[2] !== undefined) return found[2];
+		return found[1] === undefined ? null : this.scriptFiles[Number(found[1])];
 	}
 
 	// What the engine does by itself (writes the value of a binding, makes an object, polls a change handler) is not done by the
-	// code of a file, also when a script of a file started it.
+	// code of a file, also when a script of a file started it. The name of this method is what fileOfScript looks for.
 	outsideFiles(work) {
-		const outer = this.codeFile;
-		this.codeFile = null;
-		try {
-			return work();
-		} finally {
-			this.codeFile = outer;
-		}
+		return work();
 	}
 
 	// QML: a property that a derived component declares again hides the one of the base only from the derived component and from the
 	// code outside. The code of the base (and of what it holds) keeps its own, with its own value, bindings and change handlers.
 	// So the declaration of the base, and what the base assigns or listens to under that name, move to a name of their own, and the
 	// public name leads there for the scripts of the files of the base (see overrideProperty).
-	scopeOverrides(chain) {
+	scopeOverrides(chain, item) {
 		const declared = new Map(); // name -> the places in the chain that declare it, the base first
 		for (let l = 0; l < chain.length; l++) {
 			for (const prop of chain[l].def.properties) {
@@ -1373,18 +1375,22 @@ export class Engine {
 		}
 		let result = chain;
 		for (const [name, levels] of declared) {
-			if (levels.length < 2) continue;
+			// A property that the type has by itself: the files under the first that declares it keep the built-in one
+			const builtin = levels[0] > 0 ? builtinProperty(item, name) : null;
+			if (levels.length < 2 && builtin === null) continue;
 			const top = levels[levels.length - 1];
 			const files = new Map(); // file of the base -> the name of the property it means
 			const renamed = result.slice();
-			for (let l = levels[0]; l < top; l++) {
-				let own = levels[0];
+			if (builtin !== null) forwardProperty(item, `${name}__builtin`, builtin);
+			for (let l = builtin !== null ? 0 : levels[0]; l < top; l++) {
+				let own = -1;
 				for (const level of levels) if (level <= l) own = level;
-				const hidden = `${name}__base${own}`;
+				const hidden = own < 0 ? `${name}__builtin` : `${name}__base${own}`;
 				files.set(result[l].scope.file, hidden);
 				const handler = `on${name[0].toUpperCase()}${name.slice(1)}Changed`;
 				const properties = result[l].def.properties.map((prop) => {
-					if (prop.isHandler) return prop.name === handler ? { ...prop, name: `on${hidden[0].toUpperCase()}${hidden.slice(1)}Changed` } : prop;
+					// the change signal of a built-in property stays the one of the type
+					if (prop.isHandler) return prop.name === handler && own >= 0 ? { ...prop, name: `on${hidden[0].toUpperCase()}${hidden.slice(1)}Changed` } : prop;
 					if (prop.name === name) return { ...prop, name: hidden };
 					return prop.name.startsWith(`${name}.`) ? { ...prop, name: `${hidden}${prop.name.slice(name.length)}` } : prop;
 				});
@@ -1403,13 +1409,20 @@ export class Engine {
 		const own = Object.getOwnPropertyDescriptor(item, name);
 		const engine = this;
 		(item.$overrides ??= new Map()).set(name, files);
+		const names = [...new Set(files.values())];
 		Object.defineProperty(item, name, {
 			get() {
-				const hidden = files.get(engine.codeFile);
-				return hidden === undefined ? own.get.call(this) : this[hidden];
+				const value = own.get.call(this);
+				// While the properties of the name hold one value, who asks does not matter: no stack is taken for it. A button that
+				// declares `enabled` again has it read thousands of times, nearly always with both true.
+				let differ = false;
+				for (const other of names) differ = differ || !Object.is(this[other], value);
+				if (!differ) return value;
+				const hidden = files.get(engine.fileOfScript());
+				return hidden === undefined ? value : this[hidden];
 			},
 			set(value) {
-				const hidden = files.get(engine.codeFile);
+				const hidden = files.get(engine.fileOfScript());
 				if (hidden === undefined) own.set.call(this, value);
 				else this[hidden] = value;
 			},
@@ -1713,7 +1726,6 @@ export class Engine {
 
 	// Runs one binding and remembers what it read. `silent` retries a failure on a later sweep.
 	evaluateOne(binding, silent) {
-		if (this.codeFile !== null) return this.outsideFiles(() => this.evaluateOne(binding, silent));
 		binding.queued = false;
 		if (binding.failed || binding.evaluating || binding.owner.$destroyed || binding.owner.$bindings === null) return;
 		binding.evaluating = true;
@@ -1747,7 +1759,8 @@ export class Engine {
 		// A value the property refuses must not abort the whole document. The binding is retried like any other failure.
 		binding.writing++;
 		try {
-			this.assign(binding.owner, binding.path, value);
+			if (this.overriddenNames.size === 0) this.assign(binding.owner, binding.path, value);
+			else this.outsideFiles(() => this.assign(binding.owner, binding.path, value));
 		} catch (error) {
 			if (!silent) this.failBinding(binding, error);
 			this.setVolatile(binding, !binding.failed);
@@ -2372,7 +2385,11 @@ export class Engine {
 
 	// `Component.createObject(parent)`: instantiates the single root of a component definition.
 	instantiateComponent(component, parent, props) {
-		if (this.codeFile !== null) return this.outsideFiles(() => this.instantiateComponent(component, parent, props));
+		if (this.overriddenNames.size === 0) return this.instantiateNow(component, parent, props);
+		return this.outsideFiles(() => this.instantiateNow(component, parent, props));
+	}
+
+	instantiateNow(component, parent, props) {
 		const def = component.$def;
 		if (def === null || def.children.length !== 1) throw new QmlError('A Component must have exactly one root item');
 		const scope = new Scope(component.$defScope, component.$defScope.file);
@@ -2762,7 +2779,7 @@ export class Engine {
 		}
 		if (this.lenient) item.$open = true;
 		item.$scope = scope;
-		const chain = overlays.length === 0 ? [{ def, scope }] : this.scopeOverrides([{ def, scope }, ...overlays]);
+		const chain = overlays.length === 0 ? [{ def, scope }] : this.scopeOverrides([{ def, scope }, ...overlays], item);
 		// The name the type has where the item is used (`ImtButton` of a component whose root is a Rectangle): the tests look items up by it.
 		if (chain.length > 1) item.$qmlType = chain[chain.length - 1].def.type;
 		item.$constructing = true;
@@ -3272,7 +3289,11 @@ export class Engine {
 
 	fireChanged(item, name) {
 		if (item.$chg === undefined) return;
-		if (this.codeFile !== null) return this.outsideFiles(() => this.fireChanged(item, name));
+		if (this.overriddenNames.size === 0) return this.fireChangedNow(item, name);
+		return this.outsideFiles(() => this.fireChangedNow(item, name));
+	}
+
+	fireChangedNow(item, name) {
 		const list = item.$chg.get(name);
 		if (list === undefined) return;
 		// During construction default object values (`property Model m: Model {}`) are assigned after
@@ -3324,8 +3345,7 @@ export class Engine {
 		const signal = () => {};
 		signal.connect = (fn) => {
 			if (typeof fn !== 'function') return;
-			const kept = this.keepFile(fn);
-			const handler = { item, property: name, name: signalName, fn: () => kept(), line: 0, file: '', last: item[name], hasLast: true, failed: false, source: fn };
+			const handler = { item, property: name, name: signalName, fn: () => fn(), line: 0, file: '', last: item[name], hasLast: true, failed: false, source: fn };
 			connected.push(handler);
 			this.addChangeHandler(handler);
 			linkToOwner(item, fn, () => signal.disconnect(fn));
