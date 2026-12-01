@@ -25,9 +25,37 @@ type SuperuserCheckResult {
 	message: String
 }
 
+enum ServiceStatus {
+	UNKNOWN
+	DISCONNECTED
+	CONNECTED
+}
+
+enum ServerCredentialStatus {
+	NOT_USED
+	VALID
+	MISSING
+	REJECTED
+	UNAVAILABLE
+}
+
+type ServiceInfo {
+	serviceId: ID
+	status: ServiceStatus
+	credentialStatus: ServerCredentialStatus
+	applicationName: String
+	version: String
+	versionKind: String
+	buildTime: String
+	logId: String
+	dependencies: [ServiceInfo]
+}
+
 type ApplicationInfo {
 	version: String
 	versionKind: String
+	buildTime: String
+	dependencies: [ServiceInfo]
 	companyName: String
 	productName: String
 	applicationId: String
@@ -35,6 +63,7 @@ type ApplicationInfo {
 	applicationType: String
 	logoIconName: String
 	webSocketUrl: UrlParam
+	webSocketSameOrigin: Bool
 	userMode: UserManagementMode
 	superuser: SuperuserCheckResult
 	tenantsEnabled: Bool

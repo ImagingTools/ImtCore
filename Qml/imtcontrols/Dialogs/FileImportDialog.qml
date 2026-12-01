@@ -84,11 +84,11 @@ FileDialog {
 		else {
 			let fileName = filePath
 			let fileNameWithExt = fileName;
+			let ext = "";
 			let parts = filePath.split('/')
 			if (parts.length > 0){
 				fileNameWithExt = parts[parts.length - 1];
 				let data = parts[parts.length - 1].split('.')
-				let ext = "";
 				if (data.length > 0){
 					ext = data[data.length - 1]
 					fileName = data[0]
@@ -114,8 +114,9 @@ FileDialog {
 				importDialogResult(fileName, fileNameWithExtension, encodedData, mimeType);
 			}
 			else {
-				//fileSize =
-				//beginImport(fileNameWithExt, filePath, fileSize)
+				fileIO.source = filePath
+				fileSize = fileIO.size()
+				beginImport(fileNameWithExt, filePath, fileSize)
 			}
 		}
 	}//onAccepted

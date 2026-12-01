@@ -1,9 +1,11 @@
 import QtQuick 2.12
 import QtTest 1.12
 import imtgui 1.0
+import imtcontrols 1.0
 import imtdocgui 1.0
 import imtguigql 1.0
 import imtqmltest 1.0
+import com.imtcore.imtqml 1.0
 
 TestCase {
 	id: testCase
@@ -42,8 +44,16 @@ TestCase {
 			width: 10
 			height: 10
 
+			property bool accepts: true
+
+			commandsController: CommandsController {}
+
 			function updateModel(){
 				model.modelChanged(null)
+			}
+
+			function acceptsSave(){
+				return accepts
 			}
 		}
 	}
@@ -121,6 +131,35 @@ TestCase {
 		return JSON.stringify({"data": {"GetOpenedDocumentList": {"documentList": documents}}})
 	}
 
+	Component {
+		id: notificationComp
+
+		TreeItemModel {}
+	}
+
+	function notification(json){
+		let model = createTemporaryObject(notificationComp, testCase)
+		verify(model.createFromJson(json))
+
+		return model
+	}
+
+	function test_documentChangedCarriesRequestAndChangeIds(){
+		let service = createTemporaryObject(serviceComp, testCase)
+		let changedSpy = createTemporaryObject(spyComp, testCase, {"target": service, "signalName": "documentManagerChanged"})
+
+		service.documentManagerSubscription.messageReceived(notification(
+					'{"documentOperation":"DocumentChanged","documentId":"doc","documentName":"Name","requestId":"request-1","changeIds":["name","licenses"]}'))
+		service.documentManagerSubscription.messageReceived(notification(
+					'{"documentOperation":"DocumentChanged","documentId":"doc","documentName":"Name"}'))
+
+		compare(changedSpy.count, 2)
+		compare(changedSpy.signalArguments[0][4], "request-1")
+		compare(changedSpy.signalArguments[0][5], ["name", "licenses"])
+		compare(changedSpy.signalArguments[1][4], "", "No request ID: a change without a client request")
+		compare(changedSpy.signalArguments[1][5], [], "No changeIds: unknown what changed")
+	}
+
 	function test_resyncClosesDocumentTheServerNoLongerHas(){
 		let service = openDocument(true)
 		let lostSpy = createTemporaryObject(spyComp, testCase, {"target": service, "signalName": "documentLost"})
@@ -163,6 +202,25 @@ TestCase {
 		tryVerify(function(){ return GqlTestTransport.requestCount === 1 }, 5000)
 		wait(50)
 		compare(controller.requestCount, requestsBefore, "A plain undo info request does not reload the views")
+	}
+
+	function test_resyncDisablesCommandsWhenDocumentBecomesReadOnly(){
+		let service = openDocument(true)
+		let decorator = service.__internal.openedDocuments[service.getDocumentIndexByDocumentId("doc")].documentDecorator
+		let commandsController = decorator.registeredViews[0].commandsController
+		commandsController.setCommandIsEnabled("Undo", true)
+		commandsController.setCommandIsEnabled("Redo", true)
+		commandsController.setCommandIsEnabled("Save", true)
+
+		service.__applyLoadingStates({
+			count: 1,
+			get: function(){ return {item: {"m_documentId": "doc", "m_isReadOnly": true, "m_isLoading": false}} }
+		})
+
+		verify(service.documentIsReadOnly("doc"))
+		compare(commandsController.pendingChanges["Undo"].m_enabled, false)
+		compare(commandsController.pendingChanges["Redo"].m_enabled, false)
+		compare(commandsController.pendingChanges["Save"].m_enabled, false)
 	}
 
 	function test_saveOnCloseWritesViewsFirst(){
@@ -214,5 +272,99 @@ TestCase {
 		service.closeDocument("doc")
 
 		compare(service.calls, [["close", "doc"]])
+	}
+
+	// A forced close is the one of an editor taken down: there is nobody to ask
+	function test_forcedCloseDoesNotAsk(){
+		let service = openDocument(undefined)
+
+		service.closeDocument("doc", true)
+
+		compare(controllerOf(service).updateCount, 0, "Nothing is saved")
+		compare(service.calls, [["close", "doc"]])
+	}
+
+	// The answers of tryCloseDocument, collected
+	function tryClose(service){
+		let answers = []
+		service.tryCloseDocument("doc", function(closed){
+			answers.push(closed)
+		})
+		return answers
+	}
+
+	function test_tryCloseAnswersOnceClosed(){
+		let service = openDocument(false)
+
+		let answers = tryClose(service)
+		compare(answers, [], "No answer before the server closed it")
+
+		service.handleCloseDocumentResult("doc", "Success")
+		compare(answers, [true])
+	}
+
+	function test_tryCloseAnswersOnTheCloseAfterTheSave(){
+		let service = openDocument(true)
+
+		let answers = tryClose(service)
+		service.handleSaveDocumentResult("doc", "Success", "", "")
+		compare(answers, [], "Saved, the close is still on the way")
+
+		service.handleCloseDocumentResult("doc", "Success")
+		compare(answers, [true])
+	}
+
+	// A later close of the same document is not taken for the answer of the cancelled one
+	function test_tryCloseCancelledAnswersOnce(){
+		let service = openDocument(undefined)
+
+		let answers = tryClose(service)
+		compare(answers, [false])
+
+		service.handleCloseDocumentResult("doc", "Success")
+		compare(answers, [false])
+	}
+
+	function test_tryCloseKeepsDocumentWhenSaveFails(){
+		let service = openDocument(true)
+
+		let answers = tryClose(service)
+		service.handleSaveDocumentResult("doc", "Failed", "Disk full", "")
+
+		compare(answers, [false])
+		compare(service.calls, [["save", "doc"]])
+		verify(service.documentIsOpened("doc"))
+	}
+
+	function test_tryCloseKeepsDocumentWhenTheViewRefusesTheSave(){
+		let service = openDocument(true)
+		let index = service.getDocumentIndexByDocumentId("doc")
+		service.__internal.openedDocuments[index].documentDecorator.registeredViews[0].accepts = false
+
+		let answers = tryClose(service)
+
+		compare(answers, [false])
+		compare(service.calls, [])
+	}
+
+	function test_tryCloseKeepsDocumentWhenTheCloseFails(){
+		let service = openDocument(false)
+
+		let answers = tryClose(service)
+		service.handleCloseDocumentResult("doc", "Failed")
+
+		compare(answers, [false])
+	}
+
+	function test_tryCloseOfANotOpenedDocument(){
+		let service = createTemporaryObject(serviceComp, testCase)
+		let answers = []
+
+		service.tryCloseDocument("doc", function(closed){
+			answers.push(closed)
+		})
+
+		compare(answers, [true])
+		compare(service.calls, [])
 	}
 }

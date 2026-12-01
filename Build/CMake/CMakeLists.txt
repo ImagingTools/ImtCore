@@ -183,6 +183,9 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 
 		add_subdirectory("${SDL_DIR}/imttag/CMake" "${AUX_INCLUDE_DIR}/imttagsdl")
 		add_dependencies(imttagsdl imtbasesdl)
+
+		add_subdirectory("${SDL_DIR}/imtnotify/CMake" "${AUX_INCLUDE_DIR}/imtnotifysdl")
+		add_dependencies(imtnotifysdl imtbasesdl)
 	endif()
 
 	#-------- Libraries --------
@@ -254,6 +257,8 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_subdirectory("${INCLUDE_DIR}/imtdbgql/CMake"	"${AUX_INCLUDE_DIR}/imtdbgql")
 		add_subdirectory("${INCLUDE_DIR}/imtdeskdb/CMake"	"${AUX_INCLUDE_DIR}/imtdeskdb")
 		add_subdirectory("${INCLUDE_DIR}/imttagdb/CMake"	"${AUX_INCLUDE_DIR}/imttagdb")
+		add_subdirectory("${INCLUDE_DIR}/imtnotify/CMake"	"${AUX_INCLUDE_DIR}/imtnotify")
+		add_subdirectory("${INCLUDE_DIR}/imtnotifydb/CMake"	"${AUX_INCLUDE_DIR}/imtnotifydb")
 		add_subdirectory("${INCLUDE_DIR}/imthttp/CMake"		"${AUX_INCLUDE_DIR}/imthttp")
 		add_subdirectory("${INCLUDE_DIR}/imtgql/CMake"		"${AUX_INCLUDE_DIR}/imtgql")
 		add_subdirectory("${INCLUDE_DIR}/imthypedb/CMake"	"${AUX_INCLUDE_DIR}/imthypedb")
@@ -324,6 +329,9 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 
 			add_subdirectory("${INCLUDE_DIR}/imttaggql/CMake" "${AUX_INCLUDE_DIR}/imttaggql")
 			add_dependencies(imttaggql imttagsdl)
+
+			add_subdirectory("${INCLUDE_DIR}/imtnotifygql/CMake" "${AUX_INCLUDE_DIR}/imtnotifygql")
+			add_dependencies(imtnotifygql imtnotifysdl)
 		endif()
 
 		add_subdirectory("${INCLUDE_DIR}/imtqml/CMake" "${AUX_INCLUDE_DIR}/imtqml")
@@ -338,6 +346,7 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_subdirectory("${QML_DIR}/imtcontrols/CMake"		"${AUX_INCLUDE_DIR}/imtcontrolsqml")
 		add_subdirectory("${QML_DIR}/imtdeskgui/CMake"		"${AUX_INCLUDE_DIR}/imtdeskguiqml")
 		add_subdirectory("${QML_DIR}/imttaggui/CMake"		"${AUX_INCLUDE_DIR}/imttagguiqml")
+		add_subdirectory("${QML_DIR}/imtnotifygui/CMake"	"${AUX_INCLUDE_DIR}/imtnotifyguiqml")
 		add_subdirectory("${QML_DIR}/imtdocgui/CMake"		"${AUX_INCLUDE_DIR}/imtdocguiqml")
 		add_subdirectory("${QML_DIR}/imtgeogui/CMake"		"${AUX_INCLUDE_DIR}/imtgeoguiqml")
 		add_subdirectory("${QML_DIR}/imtgui/CMake"			"${AUX_INCLUDE_DIR}/imtguiqml")
@@ -492,6 +501,9 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 			add_subdirectory("${IMPL_DIR}/ImtTagDbPck/CMake" "${AUX_INCLUDE_DIR}/ImtTagDbPck")
 			add_dependencies(ImtTagDbPck imtbase imtdb imttag imttagdb)
 
+			add_subdirectory("${IMPL_DIR}/ImtNotifyDbPck/CMake" "${AUX_INCLUDE_DIR}/ImtNotifyDbPck")
+			add_dependencies(ImtNotifyDbPck imtbase imtdb imtnotify imtnotifydb)
+
 			add_subdirectory("${IMPL_DIR}/ImtGuiGqlPck/CMake" "${AUX_INCLUDE_DIR}/ImtGuiGqlPck")
 			add_dependencies(ImtGuiGqlPck imtgui imtgql imtdb imtservergql imtguigql)
 
@@ -517,8 +529,8 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 			if(WIN32 AND USE_JQML_HOST)
 				add_subdirectory("${IMPL_DIR}/JQMLHost/CMake" "${AUX_INCLUDE_DIR}/JQMLHost")
 				add_dependencies(JQMLHost
-					imtbasesdl imtappsdl imtauthsdl imtlicsdl imtcolorsdl imt2dsdl imtchatsdl imtdesksdl imtpaysdl
-					imtcontrolsqml imtstylecontrolsqml imtguiqml imtguigqlqml imtcolguiqml imtdocguiqml imtauthguiqml imtlicguiqml imtchatguiqml imtdeskguiqml
+					imtbasesdl imtappsdl imtauthsdl imtlicsdl imtcolorsdl imt2dsdl imtchatsdl imtdesksdl imtnotifysdl imtpaysdl
+					imtcontrolsqml imtstylecontrolsqml imtguiqml imtguigqlqml imtcolguiqml imtdocguiqml imtauthguiqml imtlicguiqml imtchatguiqml imtdeskguiqml imtnotifyguiqml
 					imtqml imtgui imtguigql imtauth imtauthgui imtstyle imtbase
 				)
 				imt_chain_windeploy_target(JQMLHost)
@@ -564,6 +576,9 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 			add_subdirectory("${IMPL_DIR}/ImtTagGqlPck/CMake" "${AUX_INCLUDE_DIR}/ImtTagGqlPck")
 			add_dependencies(ImtTagGqlPck imtdb imttag imttagsdl imtservergql imttaggql)
 
+			add_subdirectory("${IMPL_DIR}/ImtNotifyGqlPck/CMake" "${AUX_INCLUDE_DIR}/ImtNotifyGqlPck")
+			add_dependencies(ImtNotifyGqlPck imtnotify imtnotifysdl imtservergql imtclientgql imtnotifygql)
+
 			if (IMT_BUILD_CONTROLS_GALLERY)
 				add_subdirectory("${IMPL_DIR}/ImtControlsGallery/Build/CMake" "${AUX_INCLUDE_DIR}/ImtControlsGallery")
 				add_dependencies(ControlsGallery imtgui imtauthsdl imtlicsdl)
@@ -578,7 +593,7 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_subdirectory("${INCLUDE_DIR}/imtfile/Test/CMake" "${AUX_INCLUDE_DIR}/imtfile/Test")
 		imt_chain_windeploy_target(imtfileTest)
 		add_subdirectory("${INCLUDE_DIR}/imtservergql/Test/CMake" "${AUX_INCLUDE_DIR}/imtservergql/Test")
-		add_dependencies(imtservergqlTest imtservergql imtfile imtbasesdl)
+		add_dependencies(imtservergqlTest imtservergql imtfile imtdoc imtrest imtbase imtbasesdl)
 		imt_chain_windeploy_target(imtservergqlTest)
 		add_subdirectory("${INCLUDE_DIR}/imttest/CMake" "${AUX_INCLUDE_DIR}/imttest")
 
@@ -592,9 +607,22 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 			add_subdirectory("${TESTS_DIR}/StructureTest/CMake" "${AUX_INCLUDE_DIR}/StructureTest")
 			add_dependencies(StructureTest imtbase imtaccount imtauth imtdb imttest)
 
-			add_subdirectory("${INCLUDE_DIR}/imtdb/Test/CMake" "${AUX_INCLUDE_DIR}/imtdb/Test")
-			add_dependencies(imtdbTest imtdb imttagdb)
-			imt_chain_windeploy_target(imtdbTest)
+			add_subdirectory("${INCLUDE_DIR}/imtrest/Test/CMake" "${AUX_INCLUDE_DIR}/imtrest/Test")
+			add_dependencies(imtrestTest imtrest)
+			imt_chain_windeploy_target(imtrestTest)
+
+			if(USE_DUCK_DB)
+				add_subdirectory("${INCLUDE_DIR}/imtduckdb/Test/CMake" "${AUX_INCLUDE_DIR}/imtduckdb/Test")
+				imt_chain_windeploy_target(imtduckdbTest)
+			endif()
+
+			# The composition of the test is compiled by ARXC from Include/imtdb/Test/Partitura/DatabaseEnginesTest.acc,
+			# so the packages of the composition must be built before. ImtDatabasePck is not created on Android.
+			if(NOT ANDROID)
+				add_subdirectory("${INCLUDE_DIR}/imtdb/Test/CMake" "${AUX_INCLUDE_DIR}/imtdb/Test")
+				add_dependencies(imtdbTest imtdb imttagdb ImtDatabasePck)
+				imt_chain_windeploy_target(imtdbTest)
+			endif()
 		endif()
 
 		if(USE_MDBX)
@@ -608,6 +636,9 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 
 		add_subdirectory("${INCLUDE_DIR}/imtgqltest/CMake" "${AUX_INCLUDE_DIR}/imtgqltest")
 		add_dependencies(imtgqltest imtcom imtrest imtbase)
+
+		add_subdirectory("${INCLUDE_DIR}/imtpermtest/CMake" "${AUX_INCLUDE_DIR}/imtpermtest")
+		add_dependencies(imtpermtest imtlic)
 
 		add_subdirectory("${TESTS_DIR}/FileCollectionTest/CMake" "${AUX_INCLUDE_DIR}/FileCollectionTest")
 		add_dependencies(ImtCoreFileCollectionTest imtbase imtaccount imtauth imtrepo)
@@ -627,6 +658,12 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_subdirectory("${TESTS_DIR}/OrganizationLookupTest/CMake" "${AUX_INCLUDE_DIR}/OrganizationLookupTest")
 		add_dependencies(OrganizationLookupTest imtbase imtauth imtaccount)
 
+		add_subdirectory("${TESTS_DIR}/ContractTest/CMake" "${AUX_INCLUDE_DIR}/ContractTest")
+		add_dependencies(ContractTest imtbase imtauth)
+
+		add_subdirectory("${TESTS_DIR}/ContractNotificationTest/CMake" "${AUX_INCLUDE_DIR}/ContractNotificationTest")
+		add_dependencies(ContractNotificationTest imtbase imtauth imtauthgql)
+
 		add_subdirectory("${TESTS_DIR}/UserControllerTest/CMake" "${AUX_INCLUDE_DIR}/UserControllerTest")
 		add_dependencies(UserControllerTest imtbase imtauth imtaccount imtcrypt imtgql imtservergql imtauthsdl imtauthgql)
 
@@ -637,7 +674,7 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_dependencies(UserAccountStateTest imtbase imtauth)
 
 		add_subdirectory("${TESTS_DIR}/PermissionRequirementsTest/CMake" "${AUX_INCLUDE_DIR}/PermissionRequirementsTest")
-		add_dependencies(PermissionRequirementsTest imtbase imtauth imtgql imtlic)
+		add_dependencies(PermissionRequirementsTest imtbase imtauth imtgql imtlic imtservergql imtauthsdl imtauthgql)
 
 		add_subdirectory("${TESTS_DIR}/PermissionCheckTest/CMake" "${AUX_INCLUDE_DIR}/PermissionCheckTest")
 		add_dependencies(PermissionCheckTest imtbase imtauth imtgql imtlic)
@@ -657,8 +694,8 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		if(USE_QTQML)
 			add_subdirectory("${TESTS_DIR}/QmlTest/CMake" "${AUX_INCLUDE_DIR}/QmlTest")
 			add_dependencies(ImtCoreQmlTest
-				imtbasesdl imtappsdl imtauthsdl imtcolorsdl imt2dsdl
-				imtstylecontrolsqml imtcontrolsqml imtguiqml imtguigqlqml imtcolguiqml imtdocguiqml imtauthguiqml imtlicguiqml
+				imtbasesdl imtappsdl imtauthsdl imtcolorsdl imt2dsdl imtnotifysdl
+				imtstylecontrolsqml imtcontrolsqml imtguiqml imtguigqlqml imtcolguiqml imtdocguiqml imtauthguiqml imtlicguiqml imtnotifyguiqml
 				imtstyle imtqml imtgql
 			)
 			imt_chain_windeploy_target(ImtCoreQmlTest)

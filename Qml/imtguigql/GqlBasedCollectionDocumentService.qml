@@ -51,7 +51,10 @@ DocumentServiceBase {
 				root.setDocumentName(documentId, documentName)
 			}
 
-			root.documentManagerChanged(operation, objectId, documentId, documentName)
+			// The source of a change is the request that made it, see GqlSdlRequestSender.send()
+			let sourceId = data.containsKey("requestId") ? String(data.getData("requestId")) : ""
+
+			root.documentManagerChanged(operation, objectId, documentId, documentName, sourceId, root.__getChangeIds(data))
 		}
 
 		onRefreshRequired: {
@@ -84,7 +87,7 @@ DocumentServiceBase {
 			undoManagerSubscription.gqlCommandId = "On" + "UndoRedoChanged"
 			documentManagerSubscription.registerSubscription()
 			undoManagerSubscription.registerSubscription()
-			getOpenedDocumentList()
+			root.__restoreOpenedDocuments()
 		}
 	}
 
@@ -100,13 +103,32 @@ DocumentServiceBase {
 	}
 
 	onDocumentServiceActivated: {
-		if (root.collectionId !== ""){
-			// getOpenedDocumentList()
+		root.__restoreOpenedDocuments()
+	}
+
+	// Only a view restores the listed documents: asked once both the collection and a view are set, whichever comes last
+	function __restoreOpenedDocuments(){
+		if (root.collectionId !== "" && root.getDocumentServiceActiveView() !== null){
+			root.getOpenedDocumentList()
 		}
 	}
 
 	function getHeaders(){
 		return {}
+	}
+
+	// The changeIds of a notification as strings, empty when the server does not tell what changed.
+	// Copied at once: the next message overwrites the notification model.
+	function __getChangeIds(notification){
+		let changeIds = []
+		let changeIdsModel = notification.containsKey("changeIds") ? notification.getData("changeIds") : null
+		if (changeIdsModel && changeIdsModel.getItemsCount){
+			for (let i = 0; i < changeIdsModel.getItemsCount(); ++i){
+				changeIds.push(String(changeIdsModel.getData("", i)))
+			}
+		}
+
+		return changeIds
 	}
 
 	// Catches up after a reconnect; the undo info tells which documents the server still has.
@@ -220,16 +242,20 @@ DocumentServiceBase {
 		saveDocumentRequest.send(saveDocumentInput)
 	}
 
-	function closeDocument(documentId){
+	function closeDocument(documentId, force){
 		let closeFunc = function(result){
 			if (result === undefined){
 				// Cancel
+				closeDocumentCancelled(documentId)
 				return
 			}
 
 			if (result){
-				// Try save
-				let savedFunc = function(savedDocumentId){
+				// Try save. Both handlers disconnect each other, so both are declared before either is defined.
+				let savedFunc = null
+				let savedFailedFunc = null
+
+				savedFunc = function(savedDocumentId){
 					if (documentId === savedDocumentId){
 						documentSaved.disconnect(savedFunc)
 						saveDocumentFailed.disconnect(savedFailedFunc)
@@ -237,14 +263,16 @@ DocumentServiceBase {
 					}
 				}
 
-				let savedFailedFunc = function(savedDocumentId, message){
+				savedFailedFunc = function(savedDocumentId, message){
 					if (documentId === savedDocumentId){
 						documentSaved.disconnect(savedFunc)
 						saveDocumentFailed.disconnect(savedFailedFunc)
+						closeDocumentCancelled(documentId)
 					}
 				}
 
 				if (!documentViewsAcceptSave(documentId)){
+					closeDocumentCancelled(documentId)
 					return
 				}
 
@@ -271,7 +299,7 @@ DocumentServiceBase {
 			}
 		}
 
-		if (documentIsDirty(documentId)){
+		if (documentIsDirty(documentId) && !force && !documentIsUntouchedNew(documentId)){
 			tryCloseDirtyDocument(documentId, closeFunc)
 		}
 		else{
@@ -367,11 +395,18 @@ DocumentServiceBase {
 	// the document loading forever: the opened document list tells the state, asked again while the server still loads.
 	property int __loadingResyncAttemptsLeft: 0
 
-	// Every editor of the service learns that a missed DocumentDataLoaded happened, not only the collection hosts
+	// Every editor of the service learns that a missed DocumentDataLoaded happened, not only the collection hosts.
+	// The read-only state is recorded before the hosts restore the listed documents.
 	function __applyLoadingStates(documentInfoList){
 		for (let i = 0; i < documentInfoList.count; ++i){
 			let documentInfo = documentInfoList.get(i).item
 			let documentId = String(documentInfo.m_documentId)
+			if (documentInfo.m_isReadOnly === true){
+				let wasReadOnly = root.documentIsReadOnly(documentId)
+				root.__internal.readOnlyDocumentIds[documentId] = true
+				if (!wasReadOnly)
+					root.documentIsReadOnlyChanged(documentId)
+			}
 			if (root.documentIsOpened(documentId) && documentInfo.m_isLoading === false){
 				root.setDocumentIsLoading(documentId, false)
 			}
@@ -411,12 +446,13 @@ DocumentServiceBase {
 	property GqlSdlRequestSender openDocumentRequest: GqlSdlRequestSender {
 		permissionPath: root.permissionPaths[gqlCommandId] || ""
 		gqlCommandId: ImtbaseCollectionDocumentServiceSdlCommandIds.s_openDocument
+		releasePreviousResponse: true
 		requestType: 1
 		sdlObjectComp: Component {
 			DocumentInfo {
 				onFinished: {
 					delete root.__openingObjectIds[m_objectId]
-					root.handleDocumentOpened(m_documentId, m_objectId, m_objectTypeId, m_documentName, m_hasNameProvider, m_isDirty, m_isLoading === false)
+					root.handleDocumentOpened(m_documentId, m_objectId, m_objectTypeId, m_documentName, m_hasNameProvider, m_isDirty, m_isLoading === false, m_isReadOnly === true)
 					if (root.documentIsLoading(m_documentId))
 						root.__startLoadingResync()
 				}
@@ -444,6 +480,7 @@ DocumentServiceBase {
 	property GqlSdlRequestSender createDocumentRequest: GqlSdlRequestSender {
 		permissionPath: root.permissionPaths[gqlCommandId] || ""
 		gqlCommandId: ImtbaseCollectionDocumentServiceSdlCommandIds.s_createNewDocument
+		releasePreviousResponse: true
 		requestType: 1
 		sdlObjectComp: Component {
 			DocumentInfo {
@@ -468,6 +505,7 @@ DocumentServiceBase {
 	property GqlSdlRequestSender saveDocumentRequest: GqlSdlRequestSender {
 		permissionPath: root.permissionPaths[gqlCommandId] || ""
 		gqlCommandId: ImtbaseCollectionDocumentServiceSdlCommandIds.s_saveDocument
+		releasePreviousResponse: true
 		requestType: 1
 		sdlObjectComp: Component {
 			DocumentOperationStatus {
@@ -491,6 +529,7 @@ DocumentServiceBase {
 	property GqlSdlRequestSender closeDocumentRequest: GqlSdlRequestSender {
 		permissionPath: root.permissionPaths[gqlCommandId] || ""
 		gqlCommandId: ImtbaseCollectionDocumentServiceSdlCommandIds.s_closeDocument
+		releasePreviousResponse: true
 		requestType: 1
 		sdlObjectComp: Component {
 			DocumentOperationStatus {
@@ -514,6 +553,7 @@ DocumentServiceBase {
 	property GqlSdlRequestSender doUndoRequest: GqlSdlRequestSender {
 		permissionPath: root.permissionPaths[gqlCommandId] || ""
 		gqlCommandId: ImtbaseCollectionDocumentServiceSdlCommandIds.s_doUndo
+		releasePreviousResponse: true
 		requestType: 1
 
 		sdlObjectComp: Component {
@@ -538,6 +578,7 @@ DocumentServiceBase {
 	property GqlSdlRequestSender doRedoRequest: GqlSdlRequestSender {
 		permissionPath: root.permissionPaths[gqlCommandId] || ""
 		gqlCommandId: ImtbaseCollectionDocumentServiceSdlCommandIds.s_doRedo
+		releasePreviousResponse: true
 		requestType: 1
 
 		sdlObjectComp: Component {
@@ -562,6 +603,7 @@ DocumentServiceBase {
 	property GqlSdlRequestSender getUndoInfoRequest: GqlSdlRequestSender {
 		permissionPath: root.permissionPaths[gqlCommandId] || ""
 		gqlCommandId: ImtbaseCollectionDocumentServiceSdlCommandIds.s_getUndoInfo
+		releasePreviousResponse: true
 		sdlObjectComp: Component {
 			UndoInfo {
 				onFinished: {

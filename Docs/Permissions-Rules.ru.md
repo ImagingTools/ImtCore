@@ -83,7 +83,11 @@ Lisa FeatureEditor ──generate──► <Product>Features.h ──FillProduct
 ├─ Roles/{View, Edit → Roles/View /{Add, Change, Remove}}
 ├─ Groups/{View, Edit → Groups/View /{Add, Change, Remove}}
 ├─ Permissions/{View, Change → Permissions/View}
-└─ Connections/{View, ViewCode, Edit → Connections/View /{Connect, Remove}}
+├─ Connections/{View, ViewCode, Edit → Connections/View /{Connect, Remove}}
+├─ Contracts/{View, Edit, Approve, Sign, Suspend, Distribute} → Contracts/View
+├─ PartyRoles/Edit
+├─ ContractTypes/Edit
+└─ Directory/Edit
 ```
 
 Права этого дерева, как и продуктовые, хранятся и проверяются только полными путями (раздел 4).
@@ -113,10 +117,20 @@ Lisa FeatureEditor ──generate──► <Product>Features.h ──FillProduct
 | `GetTenantPermissions` | `Permissions/View` или `Roles/View` |
 | права участника другого пользователя (`GetOrganizationPermissions`) | `Permissions/View` |
 | изменение прав участника (`UpdateMembershipPermissions`) | любой лист `Members/Edit/*` (13.23) |
-| связи, запросы, предложения, договоры, гранты, сообщения, заявки — чтение | `Connections/View` |
+| адресная книга, запросы, сообщения, заявки — чтение | `Connections/View` |
 | код подключения | `Connections/ViewCode` |
-| создание, принятие, отклонение, отмена; договоры, гранты, сообщения, заявки — изменение; код подключения — изменение | `Connections/Edit/Connect` |
-| удаление связи | `Connections/Edit/Remove` |
+| запрос в адресную книгу (по коду или из справочника), принятие, отклонение, отмена; сообщения, заявки — изменение; код подключения — изменение | `Connections/Edit/Connect` |
+| контракты, их вложения, журнал, связанные организации — чтение | `Contracts/View` |
+| черновик, изменение условий, отправка, отзыв оферты, запрос изменений, вложения, внутренние данные | `Contracts/Edit` |
+| согласование | `Contracts/Approve` |
+| подпись, отказ, уведомление о выходе, отказ от продления, расторжение по соглашению | `Contracts/Sign` |
+| приостановка выданных по контракту прав | `Contracts/Suspend` |
+| раздача полученных по контракту прав группам | `Contracts/Distribute` |
+| справочники ролей и типов — чтение | `Contracts/View`, `Contracts/Edit`, `PartyRoles/Edit` или `ContractTypes/Edit` |
+| свои роли / свои типы контрактов | `PartyRoles/Edit` / `ContractTypes/Edit` |
+| поиск в справочнике организаций | `Connections/Edit/Connect` или `Contracts/Edit` |
+| профиль организации в справочнике | `Directory/Edit` |
+| удаление из адресной книги | `Connections/Edit/Remove` |
 | расшарки: ограничение группами, статус, удаление (`SetDocumentShareGroups`, `SetDocumentSharesStatus`, `RemoveOrganizationDocumentShares`) | продуктовый `/OrganizationManagement/Shares/Edit` (ProLife, атрибут `EditCommandPermissions` композиции `DocumentShareController`); чтение (`GetOrganizationDocumentShares`) — `View` |
 
 ## 4. Формат идентификатора и правило сравнения
@@ -186,7 +200,7 @@ Lisa FeatureEditor ──generate──► <Product>Features.h ──FillProduct
 
 Без `IProductInfo` в контексте requirements не раскрываются, и пользователь получает только выданные листья. Наличие `FeatureContainer` в `AuthenticationManager` проверяется при старте сервера.
 
-**R5.3. Направление записи: «более сильное право → что оно включает»**: `Edit*` → `View*`, никогда наоборот. Удобнее всего одна запись на группе: группа `EditUser` → `ViewUsers` действует для `ChangeUser`, `RemoveUser`, `AddUser`. Так записаны деревья Lisa, ProLife и организации; NeoPro, IotPlatform, Acula — ещё в обратную сторону (13.1).
+**R5.3. Направление записи: «более сильное право → что оно включает»**: `Edit*` → `View*`, никогда наоборот. Удобнее всего одна запись на группе: группа `EditUser` → `ViewUsers` действует для `ChangeUser`, `RemoveUser`, `AddUser`. Так записаны деревья Lisa, ProLife, IotPlatform и организации; NeoPro, Acula — ещё в обратную сторону (13.1).
 
 **R5.4. Ограничения** (проверяют `FeatureEditor` и генератор `Features.h`):
 - цель — существующий узел того же продукта, записанный полным путём; внешнее требование в `LicenseEditor` помечается «from outside this product»;
@@ -323,12 +337,12 @@ Lisa FeatureEditor ──generate──► <Product>Features.h ──FillProduct
    = действующие права
 ```
 
-- **R8.1. Права привязаны к продукту** (`IRole::GetProductId`, `IUserBaseInfo::GetRoles(productId)`, `GetPermissions(productId)`). Продукт запроса определяет сервер по своей конфигурации, а не клиент (13.13). Роли другого продукта не открывают команды этого продукта.
-- **R8.2. Организация (tenant).** Для организации учитываются только роли, группы и права, **привязанные** к ней; для «Без организации» — только непривязанные (глобальные). Родительская роль/группа другой организации ничего не даёт. Делегированная роль (cross-org delegation) учитывается только при совпадении её продукта (`imtauthgql::AdaptUserForTenant`, `GetEffectiveUserPermissions`, `GetTenantUserPermissions`). Это правило действует и при проверке команд, в том числе в самой Puma (13.14).
+- **R8.1. Права привязаны к продукту** (`IRole::GetProductId`, `IPrincipal::GetRoles(productId)`, `GetPermissions(productId)`). Продукт запроса определяет сервер по своей конфигурации, а не клиент (13.13). Роли другого продукта не открывают команды этого продукта.
+- **R8.2. Организация (tenant).** Для организации учитываются только роли, группы и права, **привязанные** к ней; для «Без организации» — только не привязанные к организации (глобальные и личные). Родительская роль/группа другой организации ничего не даёт. Делегированная роль (cross-org delegation) учитывается только при совпадении её продукта (`imtauthgql::AdaptUserForTenant`, `GetEffectiveUserPermissions`, `GetTenantUserPermissions`). Это правило действует и при проверке команд, в том числе в самой Puma (13.14).
 - **R8.3. Циклы ролей и групп запрещены:** родительская роль/группа, замыкающая цикл, отклоняется с ошибкой (`CreatesRoleCycle`, `CreatesGroupCycle`).
 - **R8.4. Запреты (`prohibitions`)** хранятся, но при вычислении прав **не применяются** (13.8). Использовать нельзя.
 - **R8.5.** Для удалённых потребителей (ProLife и др.) права, полученные из ролей, **материализуются** в сериализуемую копию пользователя (`CUserCollectionControllerComp::CreateAdaptedObjectData`), иначе PAT-пользователь без ролей даёт пустой набор.
-- **R8.6.** Пользователь видит назначенные ему роли и группы независимо от прав: чтение **собственных** ролей (включая делегированные) и групп пропускается без проверки. Чужие роли и группы — только по правам (для групп сейчас не так, 13.7).
+- **R8.6.** Пользователь видит назначенные ему роли и группы независимо от прав: чтение **собственных** ролей (включая делегированные) и групп пропускается без проверки. Чужие роли и группы — только по правам (для групп сейчас не так, 13.7). Свою **учётную запись** пользователь тоже видит в любой организации сессии, в том числе в той, куда вошёл по делегированному доступу и где он не участник: фильтр организации её не скрывает (`CUserCollectionControllerComp::CheckObjectAccess`, только просмотр). Сервер продукта читает учётную запись токена на каждом запросе; без этого делегированная организация отвечала 403 на всё.
 
 ## 9. Привилегированные субъекты
 
@@ -352,12 +366,20 @@ Lisa FeatureEditor ──generate──► <Product>Features.h ──FillProduct
 - **Каскад.** Сужение scope урезает scope всех потомков (`ITenantManager::SetTenantPermissions`).
 - **Стандартный scope** корневой организации, созданной через `CreateTenant`: листья `/Administration/{Users, Roles, Groups}/{ViewPage, View, Edit/Add, Edit/Change, Edit/Remove, Revisions/View}` (`CTenantManagerComp`).
 - **Страница «Организации»** видна при наличии хотя бы одной организации или действующего приглашения, а вне организаций — ещё и держателю `/OrganizationManagement/Add`: сервер добавляет `/OrganizationManagement/{ViewPage, View}` участнику, владельцу и создателю в контексте организации, а вне организаций — участнику любой организации, приглашённому и тому, кто может создавать организации (`CAuthenticationManagerComp::HasOrganizationAccess`). На серверах продуктов (без менеджера членств) вне организаций — только держателю `Add` (13.30).
-- **Кэш.** Scope, признак владельца и доступ к организациям кэшируются на токен на `TenantDataCacheLifetime` (по умолчанию 10 с): изменения доходят до открытых сессий не позже этого срока.
+- **Кэш.** Scope, признак владельца и доступ к организациям кэшируются на токен на `TenantDataCacheLifetime` (по умолчанию 10 с): изменение модели доступа (`AccessModels`: пользователи, роли, группы, членства, организации) сбрасывает его сразу, срок ограничивает только изменения, о которых сервер не узнаёт. Сервер продукта сбрасывает свои кэши пользователей, ролей и групп сервера авторизации, когда изменение идёт через него. Сессия узнаёт об изменении своего доступа (`OnAccessChanged`) и перечитывает права.
 - Роль организации может содержать только права из этого списка (`CRoleDocumentValidatorComp`: «Permission '%1' is not allowed for tenant»).
 - Список прав организации согласован с requirements: при добавлении права редактор сам добавляет листья, которые это право включает. Иначе `ChangeUser` без `ViewUsers` дал бы изменение без просмотра.
 - `GetProductPermissions(productId, tenantId)` возвращает дерево, ограниченное правами организации; `GetUserPermissions(productId)` — права текущего пользователя (суперпользователю — всё дерево).
 - «Глобальные» права в ответе авторизации = права пользователя, не входящие ни в одну из организаций, где он состоит (`CalculateGlobalPermissions`).
 - Управление организацией использует отдельное дерево (R3.6); владелец/создатель считаются администраторами организации.
+
+**Личное пространство (данные вне организации).**
+- Вне организации тенантом своих данных является сам пользователь: созданный им документ привязывается в `TenantEntityBindings` к ID пользователя с `TenantType` = 1 (`imtbase::TT_USER`; у организаций 0). Каждый пользователь видит только свои документы, в списках и по ID; организации их тоже не видят. Тенант выбирает `imtgql::GetDataTenantId`: организация сессии, иначе пользователь; у сервера и анонимного вызова вне организации тенанта нет.
+- Сама сессия остаётся вне организации: права, как и раньше, берутся из глобальных ролей (раздел 8).
+- Суперпользователь вне организаций видит в списках всё, что не привязано к организации: свои документы, личные документы всех пользователей и непривязанные. Данные организаций видны только внутри них. Его собственные новые документы остаются личными.
+- Личное пространство не делится документами и не получает их; шаринг работает только между организациями.
+- Изоляцию включает один атрибут делегата, `UseTenantEntityBindings`: включён — коллекция изолирована и по организациям, и по пользователям; выключен — привязок нет (пользователи). Роли и группы тоже личные: вне организаций роль видна в списке только её создателю, но права даёт всем, кому назначена: вне организаций действует любая роль и группа, не привязанная к организации (`ITenantEntityBindingManager::HasOrganizationBinding`).
+- Документы, созданные до этого правила, привязки не имеют: в списках их видит только суперпользователь вне организаций, но открыть их по ID может любой (`SS_ACCESSIBLE`, как у организаций).
 
 **Personal Access Token.**
 - Scopes токена — подмножество прав **создающего**: `HasPermission(действующие права создающего, scope)`; суперпользователь может выдать любые; токен с ограниченными правами не может создать более широкий.
@@ -390,14 +412,14 @@ Lisa FeatureEditor ──generate──► <Product>Features.h ──FillProduct
 
 | № | Что обнаружено | Где | Что делать |
 |---|---|---|---|
-| 13.1 | **Механизм верный, данные и группы — нет.** Код: «держишь A ⇒ держишь requirements A» (`imtlic::CollectImpliedPermissions`, вызывается из `IGqlContext::GetImpliedPermissions()`; итог `GetPermissions(productId) ∪ GetImpliedPermissions()` в `imtservergql::GetUserPermissions`). Данные во всех продуктах записаны в обратную сторону: `View*` → группа `Edit*` (Lisa, ProLife, NeoPro, IotPlatform, Acula, `COrganizationsPermissionsProviderComp`). Если вывод работает, роль с одним `View*` получает `Edit*` на сервере. Кроме того: requirement на группу даёт сам путь группы, а не её листья; итог не ограничивается правами организации; для PAT раскрытие идёт от всех прав пользователя, а не от scopes; ограничения R5.4 не проверяются. | `imtlic/CProductInfo.cpp`, `imtgql/CGqlContext.cpp`, `imtservergql/imtservergql.h`, `*Features.h` | Исправлено в коде (раскрытие группы-цели в листья, requirements групп, граница организации, PAT от scopes, запрет зависимостей своей ветки) и в данных Lisa, ProLife и дерева организации: новые деревья (R3.4, R3.6) записаны `Edit → View`. **Открыто:** NeoPro, IotPlatform, Acula, Agentino; аудит существующих ролей. |
+| 13.1 | **Механизм верный, данные и группы — нет.** Код: «держишь A ⇒ держишь requirements A» (`imtlic::CollectImpliedPermissions`, вызывается из `IGqlContext::GetImpliedPermissions()`; итог `GetPermissions(productId) ∪ GetImpliedPermissions()` в `imtservergql::GetUserPermissions`). Данные во всех продуктах записаны в обратную сторону: `View*` → группа `Edit*` (Lisa, ProLife, NeoPro, IotPlatform, Acula, `COrganizationsPermissionsProviderComp`). Если вывод работает, роль с одним `View*` получает `Edit*` на сервере. Кроме того: requirement на группу даёт сам путь группы, а не её листья; итог не ограничивается правами организации; для PAT раскрытие идёт от всех прав пользователя, а не от scopes; ограничения R5.4 не проверяются. | `imtlic/CProductInfo.cpp`, `imtgql/CGqlContext.cpp`, `imtservergql/imtservergql.h`, `*Features.h` | Исправлено в коде (раскрытие группы-цели в листья, requirements групп, граница организации, PAT от scopes, запрет зависимостей своей ветки) и в данных Lisa, ProLife, IotPlatform и дерева организации: новые деревья (R3.4, R3.6) записаны `Edit → View`. **Открыто:** NeoPro, Acula, Agentino; аудит существующих ролей. |
 | 13.2 | Исправлено: `GetUserPermissions` берёт права продукта запроса (`GetPermissions(productId)`). | `imtservergql/imtservergql.h` | — |
 | 13.3 | Клиентский `PermissionsController.hasPermission` **не реализует проверку группы** (лист `.../EditUser/ChangeUser` есть, проверка группы `.../EditUser` → на клиенте `false`, на сервере `true`). | `ImtCore/Qml/imtauthgui/PermissionsController.qml` | Исправлено: только пути, проверка группы — «есть лист внутри». |
 | 13.4 | Ограничение PAT по scopes — **точное совпадение** (`scopeSet.contains`), а выдача scopes — через `HasPermission`. Расходятся для голых id. | `imtservergql/CAuthenticationManagerComp.cpp` | Исправлено: через `HasPermission`; голый scope ничего не покрывает. |
 | 13.5 | Голые id больше не поддерживаются (R4.3), а хранимые права ролей, пользователей, участников организаций, scopes PAT и права организаций в БД частично записаны голыми id или **старыми путями** (`/SensorManagement/EditSensor/AddSensor`). После развёртывания такие права перестают действовать. `imtauthdb::CPermissionPathMigrationComp` (шаг миграции БД, `imtdb::IMigrationController`, пакет `ImtAuthDbPck`; пока ни в одной композиции не подключён) переводит голый id в путь только по текущему дереву: старые id (`AddSensor`) в новом дереве не встречаются, короткие (`Add`) неоднозначны — оба остаются как есть. Каталог фич в БД Lisa — тоже старое дерево. | БД Puma и Lisa, `imtauthdb/CPermissionPathMigrationComp` | **Открыто, до развёртывания:** миграция БД по таблице «старый id / старый путь → новый путь» (есть для Lisa и ProLife) и обновление каталога Lisa. |
 | 13.6 | Непоследовательное сопоставление: `PackagesSetDescription` → `AddFeature` (по R6.4 — `ChangeFeature`, как у `ProductsSetDescription`). | `Lisa/Partitura/LisaVoce.arp/FeaturesPermissions.acc` | Уточнить. |
 | 13.7 | `CUserGroupCollectionControllerComp` пропускает `GroupItem`, `GetObjectData`, `GetObjectTypeId` **для любой группы**, а пользователю с делегированным доступом из другой организации разрешает **любую** групповую команду, включая изменение и удаление. | `imtauthgql/CUserGroupCollectionControllerComp.cpp` | Пропускать только чтение собственных групп (R8.6). |
-| 13.8 | `prohibitions` хранятся и сериализуются, но в расчёте прав не участвуют (`CRole::GetProhibitions` возвращает пустой список). | `imtauth/CRole.cpp`, `CUserBaseInfo.cpp` | Реализовать или удалить. |
+| 13.8 | `prohibitions` хранятся и сериализуются, но в расчёте прав не участвуют (`CRole::GetProhibitions` возвращает пустой список). | `imtauth/CRole.cpp`, `CPrincipalBase.cpp` | Реализовать или удалить. |
 | 13.9 | При совпадении `CommandId` в joiner молча побеждает первый провайдер. | `imtserverapp/CCommandPermissionsProviderJoinerComp.cpp` | Добавить диагностику. |
 | 13.10 | Fail-open: неподключённые `CommandPermissions`/`PermissionChecker` открывают команду всем. | `imtservergql::CheckRequestPermissions` | Проверять конфигурацию при старте. |
 | 13.11 | Тест `testContainerCannotBeRequirementTarget` назван неверно: его цель `/Products/EditProducts` — лист, а не группа. Прогон собранного `PermissionRequirementsTest.exe` (2026-10-16): 12 прошли, 7 упали — во всех тестах вывода прав `CollectImpliedPermissions` вернул пустой список. Бинарник мог быть собран со старой `imtlic.lib` (параллельная сборка). | `ImtCore/Tests/PermissionRequirementsTest` | Исправлено: тест переписан (25 кейсов), добавлен `PermissionCheckTest` (38), все проходят (раздел 11). |
@@ -427,7 +449,7 @@ Lisa FeatureEditor ──generate──► <Product>Features.h ──FillProduct
 |---|---|---|---|---|---|
 | Lisa | 74 | 28 | путь, дерево R3.4 | `Edit` → `View`, ревизии → `View` — верное | `Lisa/Impl/LisaServer/LisaFeatures.h` |
 | ProLife | 139 | 43 | путь, дерево R3.4 | `Edit` → `View`, `ViewAll`/`ViewHistory` → `View`, ревизии → `View` — верное | `ProLife/Impl/ProLifeServer/ProLifeFeatures.h` |
-| IotPlatform | 89 | 7 | путь | `View*` → `Edit*` | `IotPlatform/Impl/IotPlatformServerExe/IotPlatformFeatures.h` |
+| IotPlatform | 155 | 24 | путь, дерево R3.4 | `Edit` → `View`, ревизии → `View` — верное | `IotPlatform/Impl/IotPlatformServerExe/IotPlatformFeatures.h` |
 | NeoPro | 35 | 4 | путь | `View*` → `Edit*` | `NeoPro/Impl/NeoProServer/NeoProFeatures.h` |
 | Acula | 21 | 4 | путь | `View*` → `Edit*` | `Acula/Impl/AculaServer/AculaFeatures.h` |
 | Agentino | 18 | 0 | — | — | `Agentino/Impl/AgentinoServer/AgentinoFeatures.h` |
@@ -442,7 +464,7 @@ Lisa FeatureEditor ──generate──► <Product>Features.h ──FillProduct
 | Элементы GUI | `ImtCore/Include/imtserverapp/imtserverapp.h` (`IsElementAccessible`), `imtservergql/CCommandsControllerComp.cpp` |
 | Контекст, requirements | `ImtCore/Include/imtgql/CGqlContext.*`, `imtlic/CProductInfo.cpp`, `imtlic/IFeatureInfo.h` |
 | Контекст запроса, PAT, организация | `ImtCore/Include/imtservergql/CAuthenticationManagerComp.cpp` |
-| Права пользователя | `imtauth/CUserBaseInfo.cpp`, `CUserInfo.cpp`, `CRole.cpp`, `imtauthgql/imtauthgql.h` |
+| Права пользователя | `imtauth/CPrincipalBase.cpp`, `CUserInfo.cpp`, `CRole.cpp`, `imtauthgql/imtauthgql.h` |
 | Дерево прав GraphQL | `ImtCore/Sdl/imtauth/1.0/Permissions.sdl`, `imtauthgql/CPermissionsProviderComp.cpp` |
 | Права команд (Partitura) | `ImtCore/Partitura/ImtCoreVoce.arp/*Permissions.acc`, `ImtAuthVoce.arp/ObjectCollectionPermissions.acc`, `Lisa/Partitura/LisaVoce.arp/*Permissions.acc` |
 | Клиент | `ImtCore/Qml/imtauthgui/PermissionsController.qml`, `PermissionsProvider.qml`, `Qml/imtlicgui/FeatureEditor.qml` |

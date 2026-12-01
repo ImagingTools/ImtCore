@@ -59,7 +59,11 @@ QtObject {
 
 			if (documentManager && view.commandsController){
 				let isDirty = documentManager.documentIsDirty(documentId)
-				view.commandsController.setCommandIsEnabled("Save", isDirty)
+				view.commandsController.setCommandIsEnabled("Save", isDirty && !isReadOnly())
+				if (isReadOnly()){
+					view.commandsController.setCommandIsEnabled("Undo", false)
+					view.commandsController.setCommandIsEnabled("Redo", false)
+				}
 			}
 
 			if (updateRepresentation){
@@ -108,11 +112,12 @@ QtObject {
 				return
 			}
 
+			let isReadOnly = root.isReadOnly()
 			for (let i = 0; i < root.registeredViews.length; ++i){
 				if (root.registeredViews[i].commandsController){
-					root.registeredViews[i].commandsController.setCommandIsEnabled("Undo", availableUndoSteps > 0)
-					root.registeredViews[i].commandsController.setCommandIsEnabled("Redo", availableRedoSteps > 0)
-					root.registeredViews[i].commandsController.setCommandIsEnabled("Save", isDirty)
+					root.registeredViews[i].commandsController.setCommandIsEnabled("Undo", availableUndoSteps > 0 && !isReadOnly)
+					root.registeredViews[i].commandsController.setCommandIsEnabled("Redo", availableRedoSteps > 0 && !isReadOnly)
+					root.registeredViews[i].commandsController.setCommandIsEnabled("Save", isDirty && !isReadOnly)
 				}
 			}
 		}
@@ -122,21 +127,36 @@ QtObject {
 				return
 			}
 
+			let isReadOnly = root.isReadOnly()
 			for (let i = 0; i < root.registeredViews.length; ++i){
 				if (root.registeredViews[i].commandsController){
-					root.registeredViews[i].commandsController.setCommandIsEnabled("Save", isDirty)
+					root.registeredViews[i].commandsController.setCommandIsEnabled("Save", isDirty && !isReadOnly)
 				}
 			}
 		}
 
-		function onDocumentManagerChanged(typeOperation, objectId, documentId, hasChanges){
+		function onDocumentIsReadOnlyChanged(documentId){
+			if (documentId !== root.documentId || !root.isReadOnly()){
+				return
+			}
+
+			for (let i = 0; i < root.registeredViews.length; ++i){
+				if (root.registeredViews[i].commandsController){
+					root.registeredViews[i].commandsController.setCommandIsEnabled("Undo", false)
+					root.registeredViews[i].commandsController.setCommandIsEnabled("Redo", false)
+					root.registeredViews[i].commandsController.setCommandIsEnabled("Save", false)
+				}
+			}
+		}
+
+		function onDocumentManagerChanged(typeOperation, objectId, documentId, documentName, sourceId, changeIds){
 			if (documentId !== root.documentId){
 				return
 			}
 
 			// A document being closed is not read again
 			if (typeOperation === EDocumentOperationEnum.s_documentChanged && !root.documentManager.documentIsClosing(documentId)){
-				root.updateRepresentationForAllViews()
+				root.onDocumentChanged(sourceId, changeIds)
 			}
 
 			if (typeOperation === EDocumentOperationEnum.s_documentSaved){
@@ -278,8 +298,57 @@ QtObject {
 				// must not trigger reverse updateDocumentFromRepresentation.
 				return
 			}
-			_internal.initiatingView = view
-			registeredRepresentation[index].updateDocumentFromRepresentation()
+			sendUpdate(index)
+		}
+	}
+
+	// Writes the representation of the view to the document; the source ID of the update tells its change notification
+	function sendUpdate(viewIndex){
+		let sourceId = registeredRepresentation[viewIndex].updateDocumentFromRepresentation()
+		if (!sourceId){
+			return
+		}
+
+		let sourceIds = _internal.ownSourceIds[viewIndex]
+		sourceIds.push(sourceId)
+		if (sourceIds.length > _internal.maxOwnSourceIds){
+			sourceIds.shift()
+		}
+		_internal.ownSourceIds[viewIndex] = sourceIds
+	}
+
+	// Index of the view whose update made the change, -1 for a change of another session, an undo or the server
+	function findSourceViewIndex(sourceId){
+		if (!sourceId){
+			return -1
+		}
+
+		for (let i = 0; i < _internal.ownSourceIds.length; ++i){
+			if (_internal.ownSourceIds[i].indexOf(sourceId) >= 0){
+				return i
+			}
+		}
+
+		return -1
+	}
+
+	// Each controller decides whether its representation is read again; a view whose last read failed is read anyway.
+	function onDocumentChanged(sourceId, changeIds){
+		let ids = changeIds ? changeIds : []
+		let sourceViewIndex = findSourceViewIndex(sourceId)
+
+		for (let i = 0; i < registeredViews.length; ++i){
+			let changeSource = DocumentRepresentationController.ChangeSource.External
+			if (i === sourceViewIndex){
+				changeSource = DocumentRepresentationController.ChangeSource.Own
+			}
+			else if (sourceViewIndex >= 0){
+				changeSource = DocumentRepresentationController.ChangeSource.DocumentView
+			}
+
+			if (_internal.failedViews[i] || registeredRepresentation[i].isUpdateRequired(ids, changeSource)){
+				updateRepresentation(i)
+			}
 		}
 	}
 
@@ -298,6 +367,7 @@ QtObject {
 		registeredRepresentation.push(representationController)
 		_internal.updateCounters.push(0)
 		_internal.failedViews.push(false)
+		_internal.ownSourceIds.push([])
 		
 		viewRegistered(view, representationController, updateRepr)
 	}
@@ -326,6 +396,7 @@ QtObject {
 		registeredRepresentation.splice(index, 1)
 		_internal.updateCounters.splice(index, 1)
 		_internal.failedViews.splice(index, 1)
+		_internal.ownSourceIds.splice(index, 1)
 		_internal.viewConnections.splice(index, 1)
 
 		let requestIndex = _internal.requestUpdateViews.indexOf(view)
@@ -333,16 +404,24 @@ QtObject {
 			_internal.requestUpdateViews.splice(requestIndex, 1)
 		}
 
-		if (_internal.initiatingView === view){
-			_internal.initiatingView = null
+		viewUnregistered(view)
+	}
+
+	function isReadOnly(){
+		if (!documentManager || typeof documentManager.documentIsReadOnly !== "function"){
+			return false
 		}
 
-		viewUnregistered(view)
+		return documentManager.documentIsReadOnly(documentId)
 	}
 
 	function onUndo(){
 		if (!documentManager){
 			console.error("Unable to handle Undo command. Error: Document manager is invalid")
+			return
+		}
+
+		if (isReadOnly()){
 			return
 		}
 
@@ -355,12 +434,20 @@ QtObject {
 			return
 		}
 
+		if (isReadOnly()){
+			return
+		}
+
 		documentManager.doRedo(documentId, 1)
 	}
 
 	function onSave(){
 		if (!documentManager){
 			console.error("Unable to handle Save command. Error: Document manager is invalid")
+			return
+		}
+
+		if (isReadOnly()){
 			return
 		}
 
@@ -386,13 +473,8 @@ QtObject {
 	}
 
 	function updateRepresentationForAllViews(){
-		let skipView = _internal.initiatingView
-		_internal.initiatingView = null
-
 		for (let i = 0; i < registeredViews.length; ++i){
-			if (registeredViews[i] !== skipView){
-				updateRepresentation(i)
-			}
+			updateRepresentation(i)
 		}
 	}
 
@@ -461,7 +543,7 @@ QtObject {
 	function updateDocumentForAllViews(){
 		for (let i = 0; i < registeredViews.length; ++i){
 			registeredViews[i].setBlockingUpdateModel(true)
-			registeredRepresentation[i].updateDocumentFromRepresentation()
+			sendUpdate(i)
 		}
 	}
 
@@ -471,6 +553,8 @@ QtObject {
 		property var updateCounters: []
 		property var failedViews: []
 		property var viewConnections: []
-		property var initiatingView: null
+		// Source IDs of the last updates of each view; the oldest are dropped
+		property var ownSourceIds: []
+		property int maxOwnSourceIds: 16
 	}
 }

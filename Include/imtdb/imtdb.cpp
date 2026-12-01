@@ -3,8 +3,11 @@
 
 // Qt includes
 #include <QtCore/QDateTime>
+#include <QtCore/QTimeZone>
 #include <QtCore/QUuid>
 #include <QtCore/QVariant>
+#include <QtSql/QSqlError>
+#include <QtSql/QSqlQuery>
 
 
 namespace imtdb
@@ -41,6 +44,100 @@ QString EscapeSql(const QString& value)
 	escaped.replace('\'', QStringLiteral("''"));
 
 	return escaped;
+}
+
+
+QStringList SplitSqlStatements(const QString& sqlQuery)
+{
+	enum State
+	{
+		S_CODE,
+		S_LITERAL,
+		S_IDENTIFIER,
+		S_LINE_COMMENT,
+		S_BLOCK_COMMENT
+	};
+
+	QStringList statements;
+	QString statement;
+	State state = S_CODE;
+
+	const int length = sqlQuery.length();
+	for (int i = 0; i < length; ++i){
+		const QChar character = sqlQuery.at(i);
+		const QChar nextCharacter = (i + 1 < length) ? sqlQuery.at(i + 1) : QChar();
+
+		switch (state){
+		case S_CODE:
+			if (character == ';'){
+				if (!statement.trimmed().isEmpty()){
+					statements.append(statement);
+				}
+				statement.clear();
+
+				continue;
+			}
+
+			if (character == '\''){
+				state = S_LITERAL;
+			}
+			else if (character == '"'){
+				state = S_IDENTIFIER;
+			}
+			else if (character == '-' && nextCharacter == '-'){
+				state = S_LINE_COMMENT;
+			}
+			else if (character == '/' && nextCharacter == '*'){
+				// Both characters are taken, so "/*/" does not end the comment
+				state = S_BLOCK_COMMENT;
+				statement.append(character);
+				statement.append(nextCharacter);
+				++i;
+
+				continue;
+			}
+			break;
+
+		case S_LITERAL:
+		case S_IDENTIFIER:
+			if (character == ((state == S_LITERAL) ? '\'' : '"')){
+				// A doubled quote is an escaped one and stays inside
+				if (nextCharacter == character){
+					statement.append(character);
+					++i;
+				}
+				else{
+					state = S_CODE;
+				}
+			}
+			break;
+
+		case S_LINE_COMMENT:
+			if (character == '\n'){
+				state = S_CODE;
+			}
+			break;
+
+		case S_BLOCK_COMMENT:
+			if (character == '*' && nextCharacter == '/'){
+				state = S_CODE;
+				statement.append(character);
+				statement.append(nextCharacter);
+				++i;
+
+				continue;
+			}
+			break;
+		}
+
+		statement.append(character);
+	}
+
+	if (!statement.trimmed().isEmpty()){
+		statements.append(statement);
+	}
+
+	return statements;
 }
 
 
@@ -89,6 +186,128 @@ QString SqlValue(double value, bool useDefaultIfEmpty)
 	}
 
 	return QString::number(value);
+}
+
+
+static QDateTime AddTimeUnits(const QDateTime& time, imtbase::ITimeFilterParam::TimeUnit unit, int count)
+{
+	switch (unit){
+	case imtbase::ITimeFilterParam::TU_HOUR:
+		return time.addSecs(qint64(count) * 3600);
+	case imtbase::ITimeFilterParam::TU_DAY:
+		return time.addDays(count);
+	case imtbase::ITimeFilterParam::TU_WEEK:
+		return time.addDays(qint64(count) * 7);
+	case imtbase::ITimeFilterParam::TU_MONTH:
+		return time.addMonths(count);
+	case imtbase::ITimeFilterParam::TU_YEAR:
+		return time.addYears(count);
+	default:
+		return time;
+	}
+}
+
+
+static QDateTime GetTimeUnitStart(const QDateTime& time, imtbase::ITimeFilterParam::TimeUnit unit)
+{
+	const QDate date = time.date();
+
+	switch (unit){
+	case imtbase::ITimeFilterParam::TU_HOUR:
+		return QDateTime(date, QTime(time.time().hour(), 0), QTimeZone::UTC);
+	case imtbase::ITimeFilterParam::TU_DAY:
+		return QDateTime(date, QTime(0, 0), QTimeZone::UTC);
+	case imtbase::ITimeFilterParam::TU_WEEK:
+		return QDateTime(date.addDays(1 - date.dayOfWeek()), QTime(0, 0), QTimeZone::UTC);
+	case imtbase::ITimeFilterParam::TU_MONTH:
+		return QDateTime(QDate(date.year(), date.month(), 1), QTime(0, 0), QTimeZone::UTC);
+	case imtbase::ITimeFilterParam::TU_YEAR:
+		return QDateTime(QDate(date.year(), 1, 1), QTime(0, 0), QTimeZone::UTC);
+	default:
+		return time;
+	}
+}
+
+
+void GetTimeFilterBounds(const imtbase::ITimeFilterParam& timeFilter, const QDateTime& now, QDateTime& begin, QDateTime& end)
+{
+	begin = QDateTime();
+	end = QDateTime();
+
+	const imtbase::ITimeFilterParam::TimeUnit unit = timeFilter.GetTimeUnit();
+	if (unit == imtbase::ITimeFilterParam::TU_CUSTOM){
+		const imtbase::CTimeRange timeRange = timeFilter.GetTimeRange();
+		if (timeRange.GetBeginTime().isValid()){
+			begin = QDateTime(timeRange.GetBeginTime().date(), QTime(0, 0), QTimeZone::UTC);
+		}
+
+		if (timeRange.GetEndTime().isValid()){
+			end = QDateTime(timeRange.GetEndTime().date().addDays(1), QTime(0, 0), QTimeZone::UTC);
+		}
+
+		return;
+	}
+
+	switch (timeFilter.GetInterpretationMode()){
+	case imtbase::ITimeFilterParam::IM_FOR:
+		begin = AddTimeUnits(now, unit, -qMax(1, timeFilter.GetUnitMultiplier()));
+		break;
+	case imtbase::ITimeFilterParam::IM_CURRENT:
+		begin = GetTimeUnitStart(now, unit);
+		break;
+	case imtbase::ITimeFilterParam::IM_LAST:
+		end = GetTimeUnitStart(now, unit);
+		begin = AddTimeUnits(end, unit, -1);
+		break;
+	}
+}
+
+
+bool AddColumnIfMissing(
+			const IDatabaseEngine& databaseEngine,
+			const QString& tableName,
+			const QString& columnName,
+			const QString& columnType,
+			const QString& defaultValue)
+{
+	const QByteArray driverId = databaseEngine.GetDatabaseDriverId();
+	const bool isSqlite = driverId.compare(QByteArrayLiteral("QSQLITE"), Qt::CaseInsensitive) == 0;
+
+	// DuckDB takes no constraint in ADD COLUMN
+	const bool isDuckDb = driverId.contains("DUCK");
+	QString definition = columnType;
+	if (!defaultValue.isEmpty()){
+		definition += isDuckDb ? QStringLiteral(" DEFAULT %1").arg(defaultValue) : QStringLiteral(" NOT NULL DEFAULT %1").arg(defaultValue);
+	}
+
+	// SQLite has no ADD COLUMN IF NOT EXISTS
+	if (isSqlite){
+		QSqlError columnsError;
+		QSqlQuery columnsQuery = databaseEngine.ExecSqlQuery(QStringLiteral("PRAGMA table_info(%1)").arg(tableName).toUtf8(), &columnsError);
+		if (columnsError.type() != QSqlError::NoError || !columnsQuery.isActive()){
+			return false;
+		}
+
+		bool hasColumn = false;
+		while (columnsQuery.next()){
+			hasColumn = hasColumn || columnsQuery.value(QStringLiteral("name")).toString() == columnName;
+		}
+		columnsQuery.finish();
+
+		if (hasColumn){
+			return true;
+		}
+
+		QSqlError alterError;
+		databaseEngine.ExecSqlQuery(QStringLiteral(R"(ALTER TABLE %1 ADD COLUMN "%2" %3)").arg(tableName, columnName, definition).toUtf8(), &alterError);
+
+		return alterError.type() == QSqlError::NoError;
+	}
+
+	QSqlError alterError;
+	databaseEngine.ExecSqlQuery(QStringLiteral(R"(ALTER TABLE %1 ADD COLUMN IF NOT EXISTS "%2" %3)").arg(tableName, columnName, definition).toUtf8(), &alterError);
+
+	return alterError.type() == QSqlError::NoError;
 }
 
 

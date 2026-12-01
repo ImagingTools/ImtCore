@@ -3,7 +3,7 @@
 
 
 // ImtCore includes
-#include <imtauth/IUserBaseInfo.h>
+#include <imtauth/IPrincipal.h>
 
 
 
@@ -19,7 +19,7 @@ class IUserInfoProvider;
 	Interface for describing an user group.
 	\ingroup User
 */
-class IUserGroupInfo: virtual public IUserBaseInfo
+class IUserGroupInfo: virtual public IPrincipal
 {
 public:
 	typedef QByteArrayList UserIds;
@@ -64,6 +64,21 @@ public:
 		Get list of all availiable users.
 	*/
 	virtual const imtauth::IUserInfoProvider* GetUserProvider() const = 0;
+
+	/**
+		Get information about the system in which this group is located.
+	*/
+	virtual SystemInfoList GetSystemInfos() const = 0;
+
+	/**
+		Add group to the system.
+	*/
+	virtual bool AddToSystem(SystemInfo systemInfo) = 0;
+
+	/**
+		Remove a group from the system.
+	*/
+	virtual bool RemoveFromSystem(const QByteArray& systemId) = 0;
 };
 
 

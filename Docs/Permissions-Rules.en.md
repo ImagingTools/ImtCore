@@ -83,7 +83,11 @@ Area-specific actions are leaves alongside `View` (`/SensorManagement/Bind`, `/S
 ├─ Roles/{View, Edit → Roles/View /{Add, Change, Remove}}
 ├─ Groups/{View, Edit → Groups/View /{Add, Change, Remove}}
 ├─ Permissions/{View, Change → Permissions/View}
-└─ Connections/{View, ViewCode, Edit → Connections/View /{Connect, Remove}}
+├─ Connections/{View, ViewCode, Edit → Connections/View /{Connect, Remove}}
+├─ Contracts/{View, Edit, Approve, Sign, Suspend, Distribute} → Contracts/View
+├─ PartyRoles/Edit
+├─ ContractTypes/Edit
+└─ Directory/Edit
 ```
 
 Permissions in this tree, like product permissions, are stored and checked only as full paths (section 4).
@@ -113,10 +117,20 @@ Internal organization commands are declared with product permission `/Organizati
 | `GetTenantPermissions` | `Permissions/View` or `Roles/View` |
 | Read another user's membership permissions (`GetOrganizationPermissions`) | `Permissions/View` |
 | Change a member's permissions (`UpdateMembershipPermissions`) | Any `Members/Edit/*` leaf (13.23) |
-| Read connections, requests, offers, contracts, grants, messages, and applications | `Connections/View` |
+| Read the address book, requests, messages, and applications | `Connections/View` |
 | Connection code | `Connections/ViewCode` |
-| Create, accept, reject, or cancel; edit contracts, grants, messages, or applications; change the connection code | `Connections/Edit/Connect` |
-| Remove a connection | `Connections/Edit/Remove` |
+| Request an address book entry (by code or from the directory), accept, reject, or cancel; edit messages or applications; change the connection code | `Connections/Edit/Connect` |
+| Read contracts, their attachments, journal, and related organizations | `Contracts/View` |
+| Draft, change the terms, send, withdraw the offer, ask for changes, attachments, internal data | `Contracts/Edit` |
+| Approve | `Contracts/Approve` |
+| Sign, decline, give notice, stop the renewal, terminate by agreement | `Contracts/Sign` |
+| Suspend the permissions given by a contract | `Contracts/Suspend` |
+| Give the permissions received by a contract to groups | `Contracts/Distribute` |
+| Read the catalogs of roles and types | `Contracts/View`, `Contracts/Edit`, `PartyRoles/Edit`, or `ContractTypes/Edit` |
+| Own roles / own contract types | `PartyRoles/Edit` / `ContractTypes/Edit` |
+| Search the directory of organizations | `Connections/Edit/Connect` or `Contracts/Edit` |
+| Profile of the organization in the directory | `Directory/Edit` |
+| Remove an address book entry | `Connections/Edit/Remove` |
 | Shares: restrict to groups, status, removal (`SetDocumentShareGroups`, `SetDocumentSharesStatus`, `RemoveOrganizationDocumentShares`) | product `/OrganizationManagement/Shares/Edit` (ProLife, attribute `EditCommandPermissions` of the `DocumentShareController` composite); reading (`GetOrganizationDocumentShares`) is `View` |
 
 ## 4. Identifier format and comparison rule
@@ -323,12 +337,12 @@ permissions(product, tenant) = user's roles in the product
     = effective permissions
 ```
 
-- **R8.1. Permissions are product-specific** (`IRole::GetProductId`, `IUserBaseInfo::GetRoles(productId)`, `GetPermissions(productId)`). The server determines the request product from its configuration, not the client (13.13). Roles in another product do not grant access to this product's commands.
-- **R8.2. Organization (tenant).** For an organization, only roles, groups, and permissions **assigned** to it are considered; for “no organization,” only unassigned (global) ones apply. A parent role/group from another organization grants nothing. A delegated role (cross-org delegation) counts only when its product matches (`imtauthgql::AdaptUserForTenant`, `GetEffectiveUserPermissions`, `GetTenantUserPermissions`). This also applies when checking commands, including in Puma itself (13.14).
+- **R8.1. Permissions are product-specific** (`IRole::GetProductId`, `IPrincipal::GetRoles(productId)`, `GetPermissions(productId)`). The server determines the request product from its configuration, not the client (13.13). Roles in another product do not grant access to this product's commands.
+- **R8.2. Organization (tenant).** For an organization, only roles, groups, and permissions **assigned** to it are considered; for “no organization,” only the ones not bound to an organization apply (global and personal ones). A parent role/group from another organization grants nothing. A delegated role (cross-org delegation) counts only when its product matches (`imtauthgql::AdaptUserForTenant`, `GetEffectiveUserPermissions`, `GetTenantUserPermissions`). This also applies when checking commands, including in Puma itself (13.14).
 - **R8.3. Role and group cycles are forbidden:** a parent role/group that closes a cycle is rejected with an error (`CreatesRoleCycle`, `CreatesGroupCycle`).
 - **R8.4. Prohibitions** are stored but **not applied** when calculating permissions (13.8). Do not use them.
 - **R8.5.** For remote consumers (ProLife, etc.), role-derived permissions are **materialized** in a serializable copy of the user (`CUserCollectionControllerComp::CreateAdaptedObjectData`); otherwise, a PAT user without roles has no permissions.
-- **R8.6.** Users can see their assigned roles and groups regardless of permissions: reading their **own** roles (including delegated roles) and groups does not require a check. Other users' roles and groups require permissions (groups currently differ; see 13.7).
+- **R8.6.** Users can see their assigned roles and groups regardless of permissions: reading their **own** roles (including delegated roles) and groups does not require a check. Other users' roles and groups require permissions (groups currently differ; see 13.7). A user can also view their **own account** in every organization of the session, including one entered by delegated access, where they are not a member: the organization filter does not hide it (`CUserCollectionControllerComp::CheckObjectAccess`, viewing only). A product server reads the account of the token on every request; without this the delegated organization answered 403 to everything.
 
 ## 9. Privileged principals
 
@@ -352,12 +366,20 @@ permissions(product, tenant) = user's roles in the product
 - **Cascade.** Narrowing a scope trims the scope of every descendant (`ITenantManager::SetTenantPermissions`).
 - **Default scope** of a root organization created by `CreateTenant`: the leaves `/Administration/{Users, Roles, Groups}/{ViewPage, View, Edit/Add, Edit/Change, Edit/Remove, Revisions/View}` (`CTenantManagerComp`).
 - **The Organizations page** is visible with at least one organization or a pending invitation, and outside of any organization also to a holder of `/OrganizationManagement/Add`: the server adds `/OrganizationManagement/{ViewPage, View}` to members, the owner and the creator inside an organization, and outside of any to a member of some organization, an invited user and a user who may create organizations (`CAuthenticationManagerComp::HasOrganizationAccess`). On product servers (no membership manager) outside of any organization only to a holder of `Add` (13.30).
-- **Cache.** The scope, the owner flag and the organization access are cached on the token for `TenantDataCacheLifetime` (10 s by default): changes reach open sessions within that time.
+- **Cache.** The scope, the owner flag and the organization access are cached on the token for `TenantDataCacheLifetime` (10 s by default): a change of an access model (`AccessModels`: users, roles, groups, memberships, organizations) drops it at once, the lifetime bounds only changes the server is not told of. A product server drops its caches of the users, roles and groups of the authorization server when a change goes through it. The session hears of a change of its access (`OnAccessChanged`) and reads its permissions again.
 - An organization role may contain only permissions from this list (`CRoleDocumentValidatorComp`: “Permission '%1' is not allowed for tenant”).
 - Organization permissions are consistent with requirements: when a permission is added, the editor also adds the leaves it includes. Otherwise, `ChangeUser` without `ViewUsers` would allow modification without viewing.
 - `GetProductPermissions(productId, tenantId)` returns the tree limited by organization permissions; `GetUserPermissions(productId)` returns the current user's permissions (the superuser receives the whole tree).
 - “Global” permissions in the authorization response are the user's permissions that are not part of any organization they belong to (`CalculateGlobalPermissions`).
 - Organization management uses a separate tree (R3.6); the owner/creator is considered an organization administrator.
+
+**Personal space (data outside of any organization).**
+- Outside of any organization the user is the tenant of their data: a document they create is bound in `TenantEntityBindings` to their user ID with `TenantType` = 1 (`imtbase::TT_USER`; organizations have 0). Each user sees only their own documents, in lists and by ID; an organization does not see them either. `imtgql::GetDataTenantId` picks the tenant: the organization of the session, otherwise the user; a server or an anonymous caller outside of any organization has none.
+- The session itself stays outside of any organization: permissions come from the global roles as before (section 8).
+- The superuser outside of organizations sees in the lists everything not bound to an organization: the own documents, the personal ones of all users and the unbound ones. Data of organizations shows only inside them. Its own new documents stay personal.
+- A personal space shares no documents and receives none; sharing works between organizations only.
+- Isolation is switched by one delegate attribute, `UseTenantEntityBindings`: on, a collection is isolated both by organization and by user; off, it has no bindings (users). Roles and user groups are personal too: outside of organizations a role is listed only for its creator, but it grants its permissions to everyone it is assigned to: outside of organizations every role and group not bound to an organization counts (`ITenantEntityBindingManager::HasOrganizationBinding`).
+- Documents created before this rule have no binding: only the superuser outside of organizations lists them, but anyone can still open them by ID (`SS_ACCESSIBLE`, as for organizations).
 
 **Personal Access Tokens.**
 - Token scopes are a subset of the **creator's** permissions: `HasPermission(creator's effective permissions, scope)`. A superuser can issue any scopes; a limited token cannot create a broader one.
@@ -397,7 +419,7 @@ Baseline: ImtCore `442be502b9`; “Fixed” means fixed in the branches listed i
 | 13.5 | Bare identifiers are no longer supported (R4.3), but stored role, user, organization-member, PAT-scope, and organization permissions in the database are partly bare identifiers or **old paths** (`/SensorManagement/EditSensor/AddSensor`). They stop working after deployment. `imtauthdb::CPermissionPathMigrationComp` (a database migration step using `imtdb::IMigrationController`, in `ImtAuthDbPck`; not yet connected in any composition) converts bare identifiers to paths only against the current tree: old IDs (`AddSensor`) do not exist in the new tree, and short ones (`Add`) are ambiguous, so both remain unchanged. Lisa's feature catalog in the database also has the old tree. | Puma and Lisa databases, `imtauthdb/CPermissionPathMigrationComp` | **Open, before deployment:** migrate the database using an “old ID / old path → new path” mapping (available for Lisa and ProLife) and update the Lisa catalog. |
 | 13.6 | Inconsistent mapping: `PackagesSetDescription` → `AddFeature` (R6.4 calls for `ChangeFeature`, as used by `ProductsSetDescription`). | `Lisa/Partitura/LisaVoce.arp/FeaturesPermissions.acc` | Clarify. |
 | 13.7 | `CUserGroupCollectionControllerComp` bypasses `GroupItem`, `GetObjectData`, and `GetObjectTypeId` for **any group**, and a user delegated from another organization can run **any** group command, including change and delete. | `imtauthgql/CUserGroupCollectionControllerComp.cpp` | Bypass only reads of the user's own groups (R8.6). |
-| 13.8 | `prohibitions` are stored and serialized, but are not used to calculate permissions (`CRole::GetProhibitions` returns an empty list). | `imtauth/CRole.cpp`, `CUserBaseInfo.cpp` | Implement or remove. |
+| 13.8 | `prohibitions` are stored and serialized, but are not used to calculate permissions (`CRole::GetProhibitions` returns an empty list). | `imtauth/CRole.cpp`, `CPrincipalBase.cpp` | Implement or remove. |
 | 13.9 | When `CommandId` conflicts in a joiner, the first provider silently wins. | `imtserverapp/CCommandPermissionsProviderJoinerComp.cpp` | Add diagnostics. |
 | 13.10 | Fail-open: missing `CommandPermissions`/`PermissionChecker` allows the command to everyone. | `imtservergql::CheckRequestPermissions` | Validate configuration at startup. |
 | 13.11 | Test `testContainerCannotBeRequirementTarget` has an incorrect name: its target `/Products/EditProducts` is a leaf, not a group. A run of the built `PermissionRequirementsTest.exe` (2026-10-16) passed 12 and failed 7; in every failed expansion test, `CollectImpliedPermissions` returned an empty list. The binary may have been built against an old `imtlic.lib` (parallel build). | `ImtCore/Tests/PermissionRequirementsTest` | Fixed: test rewritten (25 cases); `PermissionCheckTest` added (38); all pass (section 11). |
@@ -442,7 +464,7 @@ Baseline: ImtCore `442be502b9`; “Fixed” means fixed in the branches listed i
 | GUI elements | `ImtCore/Include/imtserverapp/imtserverapp.h` (`IsElementAccessible`), `imtservergql/CCommandsControllerComp.cpp` |
 | Context and requirements | `ImtCore/Include/imtgql/CGqlContext.*`, `imtlic/CProductInfo.cpp`, `imtlic/IFeatureInfo.h` |
 | Request context, PAT, organization | `ImtCore/Include/imtservergql/CAuthenticationManagerComp.cpp` |
-| User permissions | `imtauth/CUserBaseInfo.cpp`, `CUserInfo.cpp`, `CRole.cpp`, `imtauthgql/imtauthgql.h` |
+| User permissions | `imtauth/CPrincipalBase.cpp`, `CUserInfo.cpp`, `CRole.cpp`, `imtauthgql/imtauthgql.h` |
 | GraphQL permission tree | `ImtCore/Sdl/imtauth/1.0/Permissions.sdl`, `imtauthgql/CPermissionsProviderComp.cpp` |
 | Command permissions (Partitura) | `ImtCore/Partitura/ImtCoreVoce.arp/*Permissions.acc`, `ImtAuthVoce.arp/ObjectCollectionPermissions.acc`, `Lisa/Partitura/LisaVoce.arp/*Permissions.acc` |
 | Client | `ImtCore/Qml/imtauthgui/PermissionsController.qml`, `PermissionsProvider.qml`, `Qml/imtlicgui/FeatureEditor.qml` |

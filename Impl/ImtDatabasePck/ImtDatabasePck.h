@@ -8,6 +8,7 @@
 
 // ImtCore includes
 #include <imtdb/CDatabaseEngineComp.h>
+#include <imtdb/CSqliteConnectionConfiguratorComp.h>
 #include <imtdb/CSqlDatabaseObjectCollectionComp.h>
 #include <imtdb/CDatabaseAccessSettingsComp.h>
 #include <imtdb/CSqlDatabaseDocumentDelegateLegacyComp.h>
@@ -24,6 +25,7 @@
 #include <imtdb/CMigrationControllerComp.h>
 #include <imtdb/CCompositeMigrationControllerComp.h>
 #include <imtdb/CObjectCollectionMigrationControllerComp.h>
+#include <imtdb/CObjectCollectionImportMigrationControllerComp.h>
 #include <imtdb/CDatabaseConnectorComp.h>
 #include <imtdb/CDependentTableMetaInfoControllerComp.h>
 #include <imtdb/CPostgresXPathExtractorComp.h>
@@ -40,6 +42,7 @@ namespace ImtDatabasePck
 
 
 typedef imtdb::CDatabaseEngineComp SqlDatabaseEngine;
+typedef imtdb::CSqliteConnectionConfiguratorComp SqliteConnectionConfigurator;
 typedef icomp::TModelCompWrap<imtdb::CSqlDatabaseObjectCollectionComp> SqlDatabaseCollection;
 typedef icomp::TModelCompWrap<imtdb::CDatabaseAccessSettingsComp> DatabaseAccessSettings;
 typedef imtdb::CSqlDatabaseDocumentDelegateLegacyComp SqlDatabaseDocumentDelegateLegacy;
@@ -55,6 +58,7 @@ typedef imtdb::TMessageDatabaseDelegateComp<imtdb::CSqlDatabaseDocumentDelegateC
 typedef imtdb::CMigrationControllerComp MigrationController;
 typedef imtdb::CCompositeMigrationControllerComp CompositeMigrationController;
 typedef imtdb::CObjectCollectionMigrationControllerComp ObjectCollectionMigrationController;
+typedef imtdb::CObjectCollectionImportMigrationControllerComp ObjectCollectionImportMigrationController;
 typedef imtdb::CDatabaseConnectorComp DatabaseConnector;
 typedef imtdb::CDependentTableMetaInfoControllerComp DependentTableMetaInfoController;
 typedef imtdb::CSqlDatabaseDocumentDelegateComp SQLiteDatabaseDocumentDelegate;

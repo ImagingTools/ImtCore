@@ -83,7 +83,11 @@ Besondere Aktionen eines Bereichs sind Blätter neben `View` (`/SensorManagement
 ├─ Roles/{View, Edit → Roles/View /{Add, Change, Remove}}
 ├─ Groups/{View, Edit → Groups/View /{Add, Change, Remove}}
 ├─ Permissions/{View, Change → Permissions/View}
-└─ Connections/{View, ViewCode, Edit → Connections/View /{Connect, Remove}}
+├─ Connections/{View, ViewCode, Edit → Connections/View /{Connect, Remove}}
+├─ Contracts/{View, Edit, Approve, Sign, Suspend, Distribute} → Contracts/View
+├─ PartyRoles/Edit
+├─ ContractTypes/Edit
+└─ Directory/Edit
 ```
 
 Berechtigungen dieses Baums werden wie Produktberechtigungen nur als vollständige Pfade gespeichert und geprüft (Abschnitt 4).
@@ -113,10 +117,20 @@ Interne Organisationsbefehle werden mit der Produktberechtigung `/OrganizationMa
 | `GetTenantPermissions` | `Permissions/View` oder `Roles/View` |
 | Berechtigungen eines anderen Mitglieds lesen (`GetOrganizationPermissions`) | `Permissions/View` |
 | Berechtigungen eines Mitglieds ändern (`UpdateMembershipPermissions`) | Jedes Blatt `Members/Edit/*` (13.23) |
-| Verbindungen, Anfragen, Angebote, Verträge, Grants, Nachrichten und Anträge lesen | `Connections/View` |
+| Adressbuch, Anfragen, Nachrichten und Anträge lesen | `Connections/View` |
 | Verbindungscode | `Connections/ViewCode` |
-| Erstellen, Annehmen, Ablehnen oder Abbrechen; Verträge, Grants, Nachrichten oder Anträge ändern; Verbindungscode ändern | `Connections/Edit/Connect` |
-| Verbindung entfernen | `Connections/Edit/Remove` |
+| Adressbucheintrag anfragen (per Code oder aus dem Verzeichnis), annehmen, ablehnen oder abbrechen; Nachrichten oder Anträge ändern; Verbindungscode ändern | `Connections/Edit/Connect` |
+| Verträge, ihre Anhänge, Journal und verbundene Organisationen lesen | `Contracts/View` |
+| Entwurf, Bedingungen ändern, senden, Angebot zurückziehen, Änderungen anfordern, Anhänge, interne Daten | `Contracts/Edit` |
+| Genehmigen | `Contracts/Approve` |
+| Unterschreiben, ablehnen, kündigen, Verlängerung beenden, einvernehmlich aufheben | `Contracts/Sign` |
+| Durch einen Vertrag gewährte Berechtigungen aussetzen | `Contracts/Suspend` |
+| Durch einen Vertrag erhaltene Berechtigungen an Gruppen geben | `Contracts/Distribute` |
+| Kataloge der Rollen und Typen lesen | `Contracts/View`, `Contracts/Edit`, `PartyRoles/Edit` oder `ContractTypes/Edit` |
+| Eigene Rollen / eigene Vertragstypen | `PartyRoles/Edit` / `ContractTypes/Edit` |
+| Im Organisationsverzeichnis suchen | `Connections/Edit/Connect` oder `Contracts/Edit` |
+| Profil der Organisation im Verzeichnis | `Directory/Edit` |
+| Adressbucheintrag entfernen | `Connections/Edit/Remove` |
 | Freigaben: auf Gruppen beschränken, Status, Entfernen (`SetDocumentShareGroups`, `SetDocumentSharesStatus`, `RemoveOrganizationDocumentShares`) | Produktberechtigung `/OrganizationManagement/Shares/Edit` (ProLife, Attribut `EditCommandPermissions` der Komposition `DocumentShareController`); Lesen (`GetOrganizationDocumentShares`) ist `View` |
 
 ## 4. Kennungsformat und Vergleichsregel
@@ -323,12 +337,12 @@ Berechtigungen(product, tenant) = Rollen des Benutzers im Produkt
     = wirksame Berechtigungen
 ```
 
-- **R8.1. Berechtigungen sind produktspezifisch** (`IRole::GetProductId`, `IUserBaseInfo::GetRoles(productId)`, `GetPermissions(productId)`). Der Server bestimmt das Anfrageprodukt anhand seiner Konfiguration, nicht der Client (13.13). Rollen aus einem anderen Produkt öffnen keine Befehle dieses Produkts.
-- **R8.2. Organisation (Tenant).** Für eine Organisation werden nur ihr **zugeordnete** Rollen, Gruppen und Berechtigungen berücksichtigt; bei „keine Organisation“ nur nicht zugeordnete (globale). Eine Elternrolle/-gruppe aus einer anderen Organisation gewährt nichts. Eine delegierte Rolle (Cross-Org-Delegation) zählt nur, wenn ihr Produkt übereinstimmt (`imtauthgql::AdaptUserForTenant`, `GetEffectiveUserPermissions`, `GetTenantUserPermissions`). Dies gilt auch bei Befehlsprüfungen, einschließlich in Puma selbst (13.14).
+- **R8.1. Berechtigungen sind produktspezifisch** (`IRole::GetProductId`, `IPrincipal::GetRoles(productId)`, `GetPermissions(productId)`). Der Server bestimmt das Anfrageprodukt anhand seiner Konfiguration, nicht der Client (13.13). Rollen aus einem anderen Produkt öffnen keine Befehle dieses Produkts.
+- **R8.2. Organisation (Tenant).** Für eine Organisation werden nur ihr **zugeordnete** Rollen, Gruppen und Berechtigungen berücksichtigt; bei „keine Organisation“ nur die an keine Organisation gebundenen (globale und persönliche). Eine Elternrolle/-gruppe aus einer anderen Organisation gewährt nichts. Eine delegierte Rolle (Cross-Org-Delegation) zählt nur, wenn ihr Produkt übereinstimmt (`imtauthgql::AdaptUserForTenant`, `GetEffectiveUserPermissions`, `GetTenantUserPermissions`). Dies gilt auch bei Befehlsprüfungen, einschließlich in Puma selbst (13.14).
 - **R8.3. Zyklen in Rollen und Gruppen sind verboten:** Eine Elternrolle/-gruppe, die einen Zyklus schließt, wird mit Fehler abgelehnt (`CreatesRoleCycle`, `CreatesGroupCycle`).
 - **R8.4. Verbote (`prohibitions`)** werden gespeichert, aber bei der Berechnung von Berechtigungen **nicht angewendet** (13.8). Nicht verwenden.
 - **R8.5.** Für entfernte Verbraucher (ProLife usw.) werden aus Rollen stammende Berechtigungen in einer serialisierbaren Benutzerkopie **materialisiert** (`CUserCollectionControllerComp::CreateAdaptedObjectData`); andernfalls hat ein PAT-Benutzer ohne Rollen keine Berechtigungen.
-- **R8.6.** Benutzer sehen ihre zugeordneten Rollen und Gruppen unabhängig von Berechtigungen: Das Lesen eigener Rollen (einschließlich delegierter) und Gruppen wird ohne Prüfung zugelassen. Rollen und Gruppen anderer Benutzer erfordern Berechtigungen (bei Gruppen ist dies derzeit abweichend, siehe 13.7).
+- **R8.6.** Benutzer sehen ihre zugeordneten Rollen und Gruppen unabhängig von Berechtigungen: Das Lesen eigener Rollen (einschließlich delegierter) und Gruppen wird ohne Prüfung zugelassen. Rollen und Gruppen anderer Benutzer erfordern Berechtigungen (bei Gruppen ist dies derzeit abweichend, siehe 13.7). Das **eigene Konto** sehen Benutzer ebenfalls in jeder Organisation der Sitzung, auch in einer per delegiertem Zugriff betretenen, in der sie kein Mitglied sind: Der Organisationsfilter blendet es nicht aus (`CUserCollectionControllerComp::CheckObjectAccess`, nur Lesen). Ein Produktserver liest das Konto des Tokens bei jeder Anfrage; ohne dies antwortete die delegierte Organisation auf alles mit 403.
 
 ## 9. Privilegierte Identitäten
 
@@ -352,12 +366,20 @@ Berechtigungen(product, tenant) = Rollen des Benutzers im Produkt
 - **Kaskade.** Das Einschränken eines scope kürzt den scope aller Nachkommen (`ITenantManager::SetTenantPermissions`).
 - **Standard-scope** einer über `CreateTenant` angelegten Stammorganisation: die Blätter `/Administration/{Users, Roles, Groups}/{ViewPage, View, Edit/Add, Edit/Change, Edit/Remove, Revisions/View}` (`CTenantManagerComp`).
 - **Die Seite „Organisationen“** ist sichtbar, sobald es mindestens eine Organisation oder eine offene Einladung gibt, außerhalb jeder Organisation auch für Inhaber von `/OrganizationManagement/Add`: der Server fügt `/OrganizationManagement/{ViewPage, View}` innerhalb einer Organisation den Mitgliedern, dem Inhaber und dem Ersteller hinzu, außerhalb jeder Organisation einem Mitglied irgendeiner Organisation, einem Eingeladenen und einem Benutzer, der Organisationen anlegen darf (`CAuthenticationManagerComp::HasOrganizationAccess`). Auf Produktservern (ohne Mitgliedschaftsmanager) außerhalb jeder Organisation nur Inhabern von `Add` (13.30).
-- **Cache.** scope, Inhaberkennzeichen und Organisationszugang werden für `TenantDataCacheLifetime` (standardmäßig 10 s) am Token zwischengespeichert: Änderungen erreichen offene Sitzungen spätestens nach dieser Zeit.
+- **Cache.** scope, Inhaberkennzeichen und Organisationszugang werden für `TenantDataCacheLifetime` (standardmäßig 10 s) am Token zwischengespeichert: eine Änderung eines Zugriffsmodells (`AccessModels`: Benutzer, Rollen, Gruppen, Mitgliedschaften, Organisationen) verwirft ihn sofort, die Lebensdauer begrenzt nur Änderungen, von denen der Server nicht erfährt. Ein Produktserver verwirft seine Caches der Benutzer, Rollen und Gruppen des Autorisierungsservers, wenn eine Änderung über ihn läuft. Die Sitzung erfährt eine Änderung ihres Zugriffs (`OnAccessChanged`) und liest ihre Rechte neu.
 - Eine Organisationsrolle darf nur Berechtigungen aus dieser Liste enthalten (`CRoleDocumentValidatorComp`: „Permission '%1' is not allowed for tenant“).
 - Organisationsberechtigungen müssen mit Requirements übereinstimmen: Beim Hinzufügen einer Berechtigung ergänzt der Editor selbst die Blätter, die sie einschließt. Andernfalls würde `ChangeUser` ohne `ViewUsers` Änderungen ohne Anzeige ermöglichen.
 - `GetProductPermissions(productId, tenantId)` gibt den auf Organisationsberechtigungen beschränkten Baum zurück; `GetUserPermissions(productId)` liefert die Berechtigungen des aktuellen Benutzers (Superuser erhalten den gesamten Baum).
 - „Globale“ Berechtigungen in der Autorisierungsantwort sind Benutzerberechtigungen, die zu keiner Organisation gehören, in der der Benutzer Mitglied ist (`CalculateGlobalPermissions`).
 - Organisationsverwaltung verwendet einen eigenen Baum (R3.6); Eigentümer/Ersteller gelten als Organisationsadministratoren.
+
+**Persönlicher Bereich (Daten außerhalb jeder Organisation).**
+- Außerhalb jeder Organisation ist der Benutzer der Mandant seiner Daten: ein von ihm erstelltes Dokument wird in `TenantEntityBindings` an seine Benutzer-ID mit `TenantType` = 1 (`imtbase::TT_USER`; Organisationen haben 0) gebunden. Jeder Benutzer sieht nur seine eigenen Dokumente, in Listen und per ID; auch Organisationen sehen sie nicht. `imtgql::GetDataTenantId` wählt den Mandanten: die Organisation der Sitzung, sonst den Benutzer; ein Server oder ein anonymer Aufruf außerhalb jeder Organisation hat keinen.
+- Die Sitzung selbst bleibt außerhalb jeder Organisation: Berechtigungen kommen wie bisher aus den globalen Rollen (Abschnitt 8).
+- Der Superuser sieht außerhalb von Organisationen in den Listen alles, was an keine Organisation gebunden ist: die eigenen Dokumente, die persönlichen aller Benutzer und die ungebundenen. Daten von Organisationen sieht er nur in ihnen. Seine eigenen neuen Dokumente bleiben persönlich.
+- Ein persönlicher Bereich teilt keine Dokumente und erhält keine; Freigaben gibt es nur zwischen Organisationen.
+- Die Isolation schaltet ein einziges Delegat-Attribut, `UseTenantEntityBindings`: an — die Sammlung ist nach Organisationen und nach Benutzern isoliert; aus — keine Bindungen (Benutzer). Auch Rollen und Benutzergruppen sind persönlich: außerhalb von Organisationen steht eine Rolle nur in der Liste ihres Erstellers, gewährt ihre Berechtigungen aber allen, denen sie zugewiesen ist: außerhalb von Organisationen zählt jede Rolle und Gruppe, die an keine Organisation gebunden ist (`ITenantEntityBindingManager::HasOrganizationBinding`).
+- Dokumente, die vor dieser Regel erstellt wurden, haben keine Bindung: nur der Superuser sieht sie außerhalb von Organisationen in den Listen, per ID lassen sie sich aber von jedem öffnen (`SS_ACCESSIBLE`, wie bei Organisationen).
 
 **Personal Access Tokens.**
 - Token-scopes sind eine Teilmenge der Berechtigungen des **Erstellers**: `HasPermission(wirksame Berechtigungen des Erstellers, scope)`. Ein Superuser kann beliebige scopes vergeben; ein eingeschränktes Token kann kein umfassenderes Token erstellen.
@@ -397,7 +419,7 @@ Ausgangszustand: ImtCore `442be502b9`; „Behoben“ bedeutet, dass die Änderun
 | 13.5 | Bloße Kennungen werden nicht mehr unterstützt (R4.3), aber gespeicherte Rollen-, Benutzer-, Organisationsmitglied-, PAT-scope- und Organisationsberechtigungen sind teilweise bloße Kennungen oder **alte Pfade** (`/SensorManagement/EditSensor/AddSensor`). Nach dem Deployment funktionieren diese nicht mehr. `imtauthdb::CPermissionPathMigrationComp` (Datenbankmigrationsschritt mit `imtdb::IMigrationController`, in `ImtAuthDbPck`; noch in keiner Komposition eingebunden) wandelt bloße Kennungen nur anhand des aktuellen Baums in Pfade um: alte IDs (`AddSensor`) sind im neuen Baum nicht vorhanden, kurze IDs (`Add`) sind mehrdeutig; beide bleiben daher unverändert. Auch Lisas Feature-Katalog in der Datenbank enthält noch den alten Baum. | Puma- und Lisa-Datenbanken, `imtauthdb/CPermissionPathMigrationComp` | **Vor dem Deployment offen:** Datenbank anhand einer Zuordnung „alte ID / alter Pfad → neuer Pfad“ migrieren (für Lisa und ProLife vorhanden) und Lisa-Katalog aktualisieren. |
 | 13.6 | Inkonsistente Zuordnung: `PackagesSetDescription` → `AddFeature` (R6.4 verlangt `ChangeFeature`, wie bei `ProductsSetDescription`). | `Lisa/Partitura/LisaVoce.arp/FeaturesPermissions.acc` | Klären. |
 | 13.7 | `CUserGroupCollectionControllerComp` überspringt `GroupItem`, `GetObjectData` und `GetObjectTypeId` für **jede Gruppe**; ein aus einer anderen Organisation delegierter Benutzer kann **jeden** Gruppenbefehl einschließlich Ändern und Löschen ausführen. | `imtauthgql/CUserGroupCollectionControllerComp.cpp` | Nur das Lesen eigener Gruppen ohne Prüfung zulassen (R8.6). |
-| 13.8 | `prohibitions` werden gespeichert und serialisiert, aber bei der Berechtigungsberechnung nicht berücksichtigt (`CRole::GetProhibitions` gibt eine leere Liste zurück). | `imtauth/CRole.cpp`, `CUserBaseInfo.cpp` | Implementieren oder entfernen. |
+| 13.8 | `prohibitions` werden gespeichert und serialisiert, aber bei der Berechtigungsberechnung nicht berücksichtigt (`CRole::GetProhibitions` gibt eine leere Liste zurück). | `imtauth/CRole.cpp`, `CPrincipalBase.cpp` | Implementieren oder entfernen. |
 | 13.9 | Bei gleichem `CommandId` gewinnt im Joiner stillschweigend der erste Anbieter. | `imtserverapp/CCommandPermissionsProviderJoinerComp.cpp` | Diagnose ergänzen. |
 | 13.10 | Fail-open: Nicht verbundene `CommandPermissions`/`PermissionChecker` öffnen den Befehl für alle. | `imtservergql::CheckRequestPermissions` | Konfiguration beim Start prüfen. |
 | 13.11 | Der Test `testContainerCannotBeRequirementTarget` hat einen falschen Namen: Sein Ziel `/Products/EditProducts` ist ein Blatt, keine Gruppe. Ein Lauf der erstellten `PermissionRequirementsTest.exe` (2026-10-16) bestand 12 Tests und schlug bei 7 fehl; bei allen fehlgeschlagenen Expansionstests lieferte `CollectImpliedPermissions` eine leere Liste. Das Binary könnte mit einer alten `imtlic.lib` erstellt worden sein (paralleler Build). | `ImtCore/Tests/PermissionRequirementsTest` | Behoben: Test überarbeitet (25 Fälle), `PermissionCheckTest` hinzugefügt (38); alle bestehen (Abschnitt 11). |
@@ -442,7 +464,7 @@ Ausgangszustand: ImtCore `442be502b9`; „Behoben“ bedeutet, dass die Änderun
 | GUI-Elemente | `ImtCore/Include/imtserverapp/imtserverapp.h` (`IsElementAccessible`), `imtservergql/CCommandsControllerComp.cpp` |
 | Kontext und Requirements | `ImtCore/Include/imtgql/CGqlContext.*`, `imtlic/CProductInfo.cpp`, `imtlic/IFeatureInfo.h` |
 | Anfragekontext, PAT, Organisation | `ImtCore/Include/imtservergql/CAuthenticationManagerComp.cpp` |
-| Benutzerberechtigungen | `imtauth/CUserBaseInfo.cpp`, `CUserInfo.cpp`, `CRole.cpp`, `imtauthgql/imtauthgql.h` |
+| Benutzerberechtigungen | `imtauth/CPrincipalBase.cpp`, `CUserInfo.cpp`, `CRole.cpp`, `imtauthgql/imtauthgql.h` |
 | GraphQL-Berechtigungsbaum | `ImtCore/Sdl/imtauth/1.0/Permissions.sdl`, `imtauthgql/CPermissionsProviderComp.cpp` |
 | Befehlsberechtigungen (Partitura) | `ImtCore/Partitura/ImtCoreVoce.arp/*Permissions.acc`, `ImtAuthVoce.arp/ObjectCollectionPermissions.acc`, `Lisa/Partitura/LisaVoce.arp/*Permissions.acc` |
 | Client | `ImtCore/Qml/imtauthgui/PermissionsController.qml`, `PermissionsProvider.qml`, `Qml/imtlicgui/FeatureEditor.qml` |

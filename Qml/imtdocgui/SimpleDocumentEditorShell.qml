@@ -11,7 +11,7 @@ import imtcontrols 1.0
  * create+edit screens of a `SimpleCollectionPage`.
  *
  * Encapsulates the common configuration of those shells:
- *   - centered layout matching the width of the surrounding list pages
+ *   - the whole width, so the page menu of the editor stays on the left
  *   - hidden internal header (`headerVisible: false`) and disabled
  *     document-name dialog (`documentNameInputEnabled: false`)
  *   - optional UUID pre-allocation via `generateNewId` for the create flow
@@ -47,20 +47,15 @@ Item {
 
 	readonly property alias shellView: shell
 
-	// Same centered content column as SimpleCollectionPage, so the editor
-	// lines up with the list it was opened from.
-	readonly property int contentWidth: Math.min(root.width - Style.marginXL * 2, Style.contentWidthMax)
-	readonly property int contentLeftMargin: Math.max((root.width - root.contentWidth) / 2, Style.marginXL)
+	// Kept for the destruction, when the shell may be gone already
+	readonly property string __documentId: shell.documentId
 
 	signal closed()
 
+	// The whole width: the page menu of the editor (MultiPageView) stays on the left, its pages center their content
 	SingleDocumentWorkspaceShellView {
 		id: shell
-		anchors.top: parent.top
-		anchors.bottom: parent.bottom
-		anchors.left: parent.left
-		anchors.leftMargin: root.contentLeftMargin
-		width: root.contentWidth
+		anchors.fill: parent
 
 		documentManager: root.documentManager
 		objectTypeId: root.objectTypeId
@@ -81,5 +76,8 @@ Item {
 	Component.onDestruction: {
 		if (root.activeShellTarget && root.activeShellTarget.__activeShellView === shell)
 			root.activeShellTarget.__activeShellView = null
+		// Taken down without being closed (its page or editor was destroyed): the document is not left open on the server
+		if (root.documentManager && root.__documentId !== "" && root.documentManager.documentIsOpened(root.__documentId))
+			root.documentManager.closeDocument(root.__documentId, true)
 	}
 }

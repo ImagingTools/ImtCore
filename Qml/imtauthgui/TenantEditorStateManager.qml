@@ -97,6 +97,15 @@ QtObject {
 	readonly property bool canRemoveOrganizationConnection: stateManager.hasPermission("/OrganizationManagement/Connections/Edit/Remove")
 	readonly property bool canManageOrganizationConnections: stateManager.hasAnyPermission(["/OrganizationManagement/Connections/Edit/Connect", "/OrganizationManagement/Connections/Edit/Remove"])
 
+	readonly property bool canViewContracts: stateManager.hasPermission("/OrganizationManagement/Contracts/View")
+	readonly property bool canEditContracts: stateManager.hasPermission("/OrganizationManagement/Contracts/Edit")
+	readonly property bool canApproveContracts: stateManager.hasPermission("/OrganizationManagement/Contracts/Approve")
+	readonly property bool canSignContracts: stateManager.hasPermission("/OrganizationManagement/Contracts/Sign")
+	readonly property bool canGiveContractPermissions: stateManager.hasPermission("/OrganizationManagement/Contracts/Give")
+	readonly property bool canDistributeContractPermissions: stateManager.hasPermission("/OrganizationManagement/Contracts/Distribute")
+	readonly property bool canEditPartyRoles: stateManager.hasPermission("/OrganizationManagement/PartyRoles/Edit")
+	readonly property bool canEditContractTypes: stateManager.hasPermission("/OrganizationManagement/ContractTypes/Edit")
+	readonly property bool canEditDirectoryProfile: stateManager.hasPermission("/OrganizationManagement/Directory/Edit")
 	// Computed key for page-list change detection.
 	// Changes whenever any page-controlling permission flips (add or remove).
 	// TenantEditor watches onPagesConfigKeyChanged to know when to rebuild the page list.
@@ -110,7 +119,10 @@ QtObject {
 		(isOwner ? "O" : "") +
 		(canViewOrganizationConnections ? "VC" : "") +
 		(canViewOrganizationConnectionCode ? "VCC" : "") +
-		(canConnectOrganization ? "CO" : "")
+		(canConnectOrganization ? "CO" : "") +
+		(canViewContracts ? "VK" : "") +
+		(canEditPartyRoles || canEditContractTypes ? "EK" : "") +
+		(canEditDirectoryProfile ? "ED" : "")
 
 	readonly property bool canManageMembers: stateManager.canManageOrganizationMembers
 		|| stateManager.canManageOrganizationRoles
@@ -193,7 +205,7 @@ QtObject {
 					members.push({
 						id: userId,
 						name: m.m_name || userId,
-						organizationPermissions: []
+						organizationPermissions: m.m_organizationPermissions || []
 					})
 				}
 			}
@@ -239,6 +251,18 @@ QtObject {
 		stateManager.__membersModifiedLocally = true
 	}
 
+	// The organization permissions of a member changed on the server
+	function setMemberOrganizationPermissions(userId, permissions) {
+		var arr = stateManager.pendingMembers.slice()
+		for (var i = 0; i < arr.length; i++) {
+			if (arr[i].id === userId) {
+				arr[i] = {id: arr[i].id, name: arr[i].name, organizationPermissions: permissions}
+				break
+			}
+		}
+		stateManager.pendingMembers = arr
+	}
+
 	function removePendingInvitation(invitationId) {
 		var invitations = []
 		for (var i = 0; i < stateManager.pendingInvitations.length; i++) {
@@ -278,6 +302,8 @@ QtObject {
 			if (memberEntry) {
 				memberEntry.m_id = pendingMembers[i].id
 				memberEntry.m_name = pendingMembers[i].name || pendingMembers[i].id
+				if (pendingMembers[i].organizationPermissions && pendingMembers[i].organizationPermissions.length > 0)
+					memberEntry.m_organizationPermissions = pendingMembers[i].organizationPermissions
 				stateManager.tenantData.m_members.addElement(memberEntry)
 			}
 		}

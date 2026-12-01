@@ -4,13 +4,36 @@
 
 // Qt includes
 #include <QtCore/QCoreApplication>
+#include <QtCore/QDebug>
 #include <QtCore/QMutableListIterator>
+#include <QtNetwork/QTcpSocket>
 
 // ImtCore includes
 #include <imtrest/IProtocolEngine.h>
 #include <imtrest/ITransport.h>
+#include <imtrest/CConnectionTimeoutBehavior.h>
 #include <imtrest/CHttpResponse.h>
 #include <imtrest/CHttpSender.h>
+#include <imtrest/IStreamingResponse.h>
+
+
+namespace
+{
+
+
+/**
+	Close a connection that is not served: the client is not left waiting for an answer.
+*/
+void CloseSocketDescriptor(qintptr socketDescriptor)
+{
+	QTcpSocket socket;
+	if (socket.setSocketDescriptor(socketDescriptor)){
+		socket.abort();
+	}
+}
+
+
+} // namespace
 
 
 namespace imtrest
@@ -50,6 +73,18 @@ imtrest::IProtocolEngine* CMultiThreadServer::GetProtocolEngine()
 }
 
 
+CConnectionTimeoutConfig CMultiThreadServer::GetConnectionTimeoutConfig() const
+{
+	return m_rootServer.GetConnectionTimeoutConfig();
+}
+
+
+qint64 CMultiThreadServer::GetWriteHighWatermark() const
+{
+	return m_rootServer.GetWriteHighWatermark();
+}
+
+
 bool CMultiThreadServer::IsSecureConnection() const
 {
 	return m_isSecureConnection;
@@ -82,20 +117,47 @@ void CMultiThreadServer::SetSslConfiguration(const QSslConfiguration& sslConfigu
 }
 
 
+QSslConfiguration CMultiThreadServer::GetSslConfiguration() const
+{
+	return m_sslConfiguration;
+}
+
+
 // reimplemented (imtrest::IResponseDispatcher)
 
 bool CMultiThreadServer::SendResponse(const QByteArray& requestId, ConstResponsePtr& response) const
 {
+	if (!response.IsValid()){
+		return false;
+	}
+
 	QReadLocker threadListLock(&m_threadSocketListGuard);
 
 	for (CSocketThread* socket : m_threadSocketList){
-		if (socket->GetRequestId() == requestId){
+		if ((socket != nullptr) && (socket->GetRequestId() == requestId)){
+			// The body of a streaming response is read by parts in the thread of the connection, only its head is built here
+			if (dynamic_cast<const IStreamingResponse*>(response.GetPtr()) != nullptr){
+				return socket->SendStreamingResponse(
+							response,
+							socket->IsConnectionClosing(),
+							socket->IsResponseBodyOmitted(),
+							socket->IsChunkedResponseAllowed());
+			}
+
 			QByteArray data;
 
-			const CHttpResponse* httpResponsePtr = dynamic_cast<const CHttpResponse*>(response.GetPtr());
+			const auto* httpResponsePtr = dynamic_cast<const CHttpResponse*>(response.GetPtr());
 			if (httpResponsePtr != nullptr){
-				if (!CHttpSender::BuildResponseData(*response, data)){
-					return false;
+				CHttpSender::ResponseOptions options;
+				options.isConnectionClosing = socket->IsConnectionClosing();
+				options.isBodyOmitted = socket->IsResponseBodyOmitted();
+
+				if (!CHttpSender::BuildResponseData(*response, data, options)){
+					// The response cannot be built, for example the engine does not know its status. The client still gets
+					// a response, otherwise it waits for it and the connection does not accept the next request.
+					qWarning() << "The response cannot be built, the status code is" << response->GetStatusCode();
+
+					data = CConnectionTimeoutBehavior::CreateHttpInternalServerErrorResponse(QDateTime::currentDateTimeUtc(), options.isConnectionClosing);
 				}
 			}
 			else{
@@ -142,15 +204,19 @@ void CMultiThreadServer::Disconnected(QByteArray requestId)
 		}
 	}
 
-	if (m_descriptorList.isEmpty()){
+	// The stopped server starts no thread: the waiting connections are closed by ShutdownServer()
+	if (!m_isActive || m_descriptorList.isEmpty()){
 		return;
 	}
 
 	qintptr descriptor = PopSocketDescriptor();
-	CSocketThread* threadSocket = new CSocketThread(descriptor, m_isSecureConnection, m_sslConfiguration, this);
+	auto* threadSocket = new CSocketThread(descriptor, m_isSecureConnection, m_sslConfiguration, this);
 
 	m_threadSocketList.append(threadSocket);
-	connect(threadSocket, &CSocketThread::SocketDisconnected, this, &CMultiThreadServer::Disconnected, Qt::DirectConnection);
+
+	// The signal comes from the thread of the connection. A direct call would run in that thread: it would wait for itself, delete its
+	// own running thread and create the next thread there, with this object as the parent that lives in another thread.
+	connect(threadSocket, &CSocketThread::SocketDisconnected, this, &CMultiThreadServer::Disconnected, Qt::QueuedConnection);
 
 	threadSocket->start();
 }
@@ -173,6 +239,14 @@ void CMultiThreadServer::ShutdownServer()
 
 		threadSocketIterator.remove();
 	}
+
+	QMutexLocker lock(&m_descriptorListMutex);
+
+	for (qintptr socketDescriptor : std::as_const(m_descriptorList)){
+		CloseSocketDescriptor(socketDescriptor);
+	}
+
+	m_descriptorList.clear();
 }
 
 
@@ -201,6 +275,8 @@ qintptr CMultiThreadServer::PopSocketDescriptor()
 void CMultiThreadServer::incomingConnection(qintptr socketDescriptor)
 {
 	if (!m_isActive){
+		CloseSocketDescriptor(socketDescriptor);
+
 		return;
 	}
 

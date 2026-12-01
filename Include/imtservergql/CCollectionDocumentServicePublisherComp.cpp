@@ -14,6 +14,8 @@
 
 // ImtCore includes
 #include <imtauth/IUserInfo.h>
+#include <imtbase/imtbase.h>
+#include <imtgql/CGqlRequestContextManager.h>
 #include <imtgql/IGqlContext.h>
 #include <imtgql/CGqlParamObject.h>
 #include <imtdoc/CDocumentChangedEvent.h>
@@ -220,6 +222,23 @@ bool CCollectionDocumentServicePublisherComp::OnDocumentChanged(imtdoc::CEventBa
 
 	sdl::V1_0::imtbase::CDocumentServiceNotification sdlNotification;
 	FillSdlNotification(concreteEventPtr, notification, sdl::V1_0::imtbase::EDocumentOperation::DocumentChanged, sdlNotification);
+	const imtdoc::IDocumentChangeNotificationConverter* converterPtr = GetDocumentChangeNotificationConverter(notification.typeId);
+	if (converterPtr != nullptr){
+		const QByteArrayList changeIds = converterPtr->GetChangeNotificationIds(
+					concreteEventPtr->GetChangeSet(),
+					concreteEventPtr->GetDocument());
+		sdlNotification.changeIds.Emplace();
+		sdlNotification.changeIds->FromList(changeIds);
+	}
+
+	// The change is published on the thread of the request that made it: the client of the request knows its ID
+	const imtgql::IGqlContext* requestContextPtr = imtgql::CGqlRequestContextManager::GetContext();
+	if (requestContextPtr != nullptr){
+		const QByteArray requestId = requestContextPtr->GetHeaders().value(imtbase::s_requestIdHeaderId.toLower());
+		if (imtbase::isValidUuid(requestId)){
+			sdlNotification.requestId = requestId;
+		}
+	}
 
 	PublishRepresentation(sdl::V1_0::imtbase::COnDocumentManagerChangedGqlRequest::GetCommandId(), notification.userId, sdlNotification);
 	PublishRepresentation(sdl::V1_0::imtbase::COnDocumentChangedGqlRequest::GetCommandId(), notification.userId, sdlNotification, notification.documentId);
@@ -549,6 +568,21 @@ void CCollectionDocumentServicePublisherComp::FillUndoInfoFromCache(
 }
 
 
+const imtdoc::IDocumentChangeNotificationConverter* CCollectionDocumentServicePublisherComp::GetDocumentChangeNotificationConverter(const QByteArray& typeId) const
+{
+	int typeIdCount = m_documentTypeIdsAttrPtr.GetCount();
+	int converterCount = m_convertersCompPtr.GetCount();
+	int count = qMin(typeIdCount, converterCount);
+	for (int i = 0; i < count; i++){
+		if (m_documentTypeIdsAttrPtr[i] == typeId){
+			return m_convertersCompPtr[i];
+		}
+	}
+
+	return nullptr;
+}
+
+
 void CCollectionDocumentServicePublisherComp::SendCachedUndoRedoNotificationsToSubscriber(
 			const QByteArray& subscriptionId,
 			const QByteArray& userId)
@@ -580,18 +614,17 @@ void CCollectionDocumentServicePublisherComp::SendCachedUndoRedoNotificationsToS
 		}
 	}
 
-	const imtrest::IRequest* networkRequestPtr = nullptr;
+	QList<const imtrest::IRequest*> networkRequests;
 	for (const RequestNetworks& entry : m_registeredSubscribers){
 		auto foundIter = entry.networkRequests.constFind(subscriptionId);
 		if (foundIter == entry.networkRequests.constEnd()){
 			continue;
 		}
 
-		networkRequestPtr = foundIter.value();
-		break;
+		networkRequests.append(foundIter.value());
 	}
 
-	if (networkRequestPtr == nullptr){
+	if (networkRequests.isEmpty()){
 		return;
 	}
 
@@ -604,12 +637,20 @@ void CCollectionDocumentServicePublisherComp::SendCachedUndoRedoNotificationsToS
 
 		QJsonDocument jsonDoc;
 		jsonDoc.setObject(jsonObject);
+		const QByteArray data = jsonDoc.toJson(QJsonDocument::Compact);
 
-		PushDataToSubscriber(
-			subscriptionId,
-			sdl::V1_0::imtbase::COnUndoRedoChangedGqlRequest::GetCommandId(),
-			jsonDoc.toJson(QJsonDocument::Compact),
-			*networkRequestPtr);
+		for (const imtrest::IRequest* networkRequestPtr : networkRequests){
+			Q_ASSERT(networkRequestPtr != nullptr);
+			if (networkRequestPtr == nullptr){
+				continue;
+			}
+
+			PushDataToSubscriber(
+				subscriptionId,
+				sdl::V1_0::imtbase::COnUndoRedoChangedGqlRequest::GetCommandId(),
+				data,
+				*networkRequestPtr);
+		}
 	}
 }
 

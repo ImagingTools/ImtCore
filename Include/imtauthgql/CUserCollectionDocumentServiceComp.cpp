@@ -10,6 +10,7 @@
 // ImtCore includes
 #include <imtauth/CUserInfo.h>
 #include <imtauth/IUserInfo.h>
+#include <imtauth/PasswordPolicyUtils.h>
 #include <imtdoc/CDocumentSavedEvent.h>
 #include <imtdoc/imtdoc.h>
 #include <imtgql/IGqlContext.h>
@@ -73,8 +74,6 @@ sdl::V1_0::imtauth::CUserData CUserCollectionDocumentServiceComp::OnGetUserRepre
 
 	imtauth::ITenantEntityBindingManager* bindingPtr = m_bindingManagerCompPtr.IsValid() ? m_bindingManagerCompPtr.GetPtr() : nullptr;
 	imtauth::IDelegatedAccess* delegatedPtr = m_delegatedAccessCompPtr.IsValid() ? m_delegatedAccessCompPtr.GetPtr() : nullptr;
-	imtauth::ITenantMembershipManager* membershipPtr = m_membershipManagerCompPtr.IsValid() ? m_membershipManagerCompPtr.GetPtr() : nullptr;
-	imtauth::IRoleInfoProvider* roleProviderPtr = m_roleInfoProviderCompPtr.IsValid() ? m_roleInfoProviderCompPtr.GetPtr() : nullptr;
 
 	istd::IChangeableUniquePtr tenantAdapted = AdaptUserForTenant(
 				userPtr->GetObjectUuid(),
@@ -82,9 +81,7 @@ sdl::V1_0::imtauth::CUserData CUserCollectionDocumentServiceComp::OnGetUserRepre
 				currentTenantId,
 				currentProductId,
 				bindingPtr,
-				delegatedPtr,
-				membershipPtr,
-				roleProviderPtr);
+				delegatedPtr);
 
 	const imtauth::IUserInfo* effectiveUserPtr = userPtr;
 	if (tenantAdapted.IsValid()){
@@ -108,8 +105,9 @@ sdl::V1_0::imtauth::CUserData CUserCollectionDocumentServiceComp::OnGetUserRepre
 	response.productId = currentProductId;
 
 	// Delegated roles added by the tenant adaptation are not direct, so they do not round-trip.
-	const imtauth::IUserBaseInfo::RoleIds directRoles = userPtr->GetRoles(currentProductId);
+	const imtauth::IPrincipal::RoleIds directRoles = userPtr->GetRoles(currentProductId);
 	CAssignmentCollector collector;
+	collector.SetTenantScope(bindingPtr, currentTenantId);
 	collector.CollectUser(*effectiveUserPtr, effectiveUserPtr->GetRoles(currentProductId), directRoles, currentProductId);
 	collector.FillUser(response);
 
@@ -120,6 +118,17 @@ sdl::V1_0::imtauth::CUserData CUserCollectionDocumentServiceComp::OnGetUserRepre
 		systemEntry.name = systemInfo.systemName;
 		systemEntry.enabled = systemInfo.enabled;
 		response.systemInfos->push_back(systemEntry);
+	}
+
+	// The lock is kept by the login, not by the document
+	if (m_accountLockoutControllerCompPtr.IsValid() && !userPtr->GetId().isEmpty()){
+		qint64 remainingSecs = 0;
+		sdl::V1_0::imtauth::CAccountLock accountLock;
+		accountLock.locked = m_accountLockoutControllerCompPtr->IsAccountLocked(userPtr->GetId(), &remainingSecs);
+		if (*accountLock.locked){
+			accountLock.remainingSecs = int(remainingSecs);
+		}
+		response.accountLock = accountLock;
 	}
 
 	return response;
@@ -198,6 +207,15 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 		userData = *arguments.input->user;
 	}
 
+	const QByteArray contextProductId = gqlRequest.GetRequestContext() != nullptr ? gqlRequest.GetRequestContext()->GetProductId() : QByteArray();
+	const QByteArrayList previousPermissions = userPtr->GetPermissions(contextProductId);
+	const istd::IChangeableUniquePtr previousPtr = userPtr->CloneMe();
+	const imtauth::IUserInfo* previousUserPtr = dynamic_cast<const imtauth::IUserInfo*>(previousPtr.GetPtr());
+	if (previousUserPtr == nullptr){
+		errorMessage = QStringLiteral("Unable to copy the user");
+		return response;
+	}
+
 	// A stored user keeps its UUID: the editor sends the ID of its own representation.
 	if (userData.id && userPtr->GetObjectUuid().isEmpty()){
 		userPtr->SetObjectUuid(*userData.id);
@@ -208,6 +226,9 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 	if (userData.email){
 		userPtr->SetMail(*userData.email);
 	}
+	// The password hash includes the login, so a renamed user with an unchanged password is recognized below
+	const QByteArray previousUsername = userPtr->GetId();
+
 	if (userData.username){
 		userPtr->SetId(*userData.username);
 	}
@@ -269,10 +290,22 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 		if (!username.isEmpty() && m_hashCalculatorCompPtr.IsValid()){
 			for (const imtauth::IUserInfo::SystemInfo& systemInfo : userPtr->GetSystemInfos()){
 				if (systemInfo.enabled && systemInfo.systemId.isEmpty()){
-					QString password = *userData.password;
-					if (!password.isEmpty()){
-						password = m_hashCalculatorCompPtr->GenerateHash(username + password.toUtf8());
-						userPtr->SetPasswordHash(password.toUtf8());
+					const QString password = *userData.password;
+					const QByteArray passwordHash = password.isEmpty() ? QByteArray() : m_hashCalculatorCompPtr->GenerateHash(username + password.toUtf8());
+					// The editor sends the whole representation on every change: only a different password is a new one
+					const bool isSamePasswordOfRenamedUser = !passwordHash.isEmpty() && previousUsername != username
+								&& m_hashCalculatorCompPtr->GenerateHash(previousUsername + password.toUtf8()) == userPtr->GetPasswordHash();
+					if (isSamePasswordOfRenamedUser){
+						userPtr->SetPasswordHash(passwordHash);
+					}
+					else if (!passwordHash.isEmpty() && passwordHash != userPtr->GetPasswordHash()){
+						QStringList violatedRuleIds;
+						if (!imtauth::CheckNewPassword(m_passwordPolicyCompPtr.GetPtr(), *userPtr, username, password, passwordHash, violatedRuleIds)){
+							response.message = QStringLiteral("The password does not fulfill the password policy (%1)").arg(violatedRuleIds.join(", "));
+							return response;
+						}
+
+						imtauth::StoreNewPasswordHash(*userPtr, passwordHash, m_passwordPolicyCompPtr.GetPtr());
 					}
 					break;
 				}
@@ -307,7 +340,10 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 		if (userData.productId){
 			productId = *userData.productId;
 		}
-		imtauth::IUserBaseInfo::RoleIds incomingRoles;
+		if (!CheckAdministeredProduct(gqlRequest.GetRequestContext(), productId, errorMessage)){
+			return response;
+		}
+		imtauth::IPrincipal::RoleIds incomingRoles;
 		for (const QByteArray& rid : CAssignmentCollector::GetDirectIds(userData.roles)){
 			if (shouldKeepForTenant(rolesEntity, rid)){
 				incomingRoles.append(rid);
@@ -315,8 +351,8 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 		}
 		// Delta update only for tenant-visible roles to avoid overwriting
 		// role assignments that belong to other tenants for the same product.
-		imtauth::IUserBaseInfo::RoleIds currentRoles = userPtr->GetRoles(productId);
-		imtauth::IUserBaseInfo::RoleIds finalRoles;
+		imtauth::IPrincipal::RoleIds currentRoles = userPtr->GetRoles(productId);
+		imtauth::IPrincipal::RoleIds finalRoles;
 		for (const QByteArray& cr : currentRoles){
 			if (!shouldKeepForTenant(rolesEntity, cr) || incomingRoles.contains(cr)){
 				finalRoles.append(cr);
@@ -330,8 +366,28 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 		userPtr->SetRoles(productId, finalRoles);
 	}
 
+	if (!CheckAddedRolesOfProducts(userPtr->GetRoleProvider(), previousUserPtr, *userPtr, errorMessage)){
+		return response;
+	}
 
-	m_documentManagerCompPtr->SetDocumentData(userLogin, documentId, *documentPtr);
+	if (!CheckGrantedPermissions(gqlRequest.GetRequestContext(), previousPermissions, userPtr->GetPermissions(contextProductId), errorMessage)){
+		return response;
+	}
+
+	// An unsaved new user has no other products yet, so the checks below only bind stored accounts
+	if (!CheckUserAccountChange(gqlRequest.GetRequestContext(), userPtr->GetObjectUuid(), *previousUserPtr, *userPtr, errorMessage)){
+		return response;
+	}
+
+	if (!CheckJoinedUserGroups(gqlRequest.GetRequestContext(), userPtr->GetUserGroupProvider(), previousUserPtr->GetGroups(), userPtr->GetGroups(), errorMessage)){
+		return response;
+	}
+
+	if (m_documentManagerCompPtr->SetDocumentData(userLogin, documentId, *documentPtr) != imtdoc::IDocumentService::OS_OK){
+		errorMessage = QStringLiteral("Unable to update document data. Error: SetDocumentData failed");
+		response.message = errorMessage;
+		return response;
+	}
 
 	response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Success;
 

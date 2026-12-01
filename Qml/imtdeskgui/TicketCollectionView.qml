@@ -12,6 +12,7 @@ import imtdeskTicketCollectionDocumentServiceSdl 1.0
 import imtbaseCollectionDocumentServiceSdl 1.0
 import imtbaseUndoManagerSdl 1.0
 import imtbaseComplexCollectionFilterSdl 1.0
+import com.imtcore.imtqml 1.0
 
 RemoteCollectionView {
 	id: container
@@ -265,7 +266,7 @@ RemoteCollectionView {
 						updateTicketInput.m_documentId = documentId
 						updateTicketInput.m_ticket = representationModel
 
-						updateTicketRequest.send(updateTicketInput)
+						return updateTicketRequest.send(updateTicketInput)
 					}
 
 					property DocumentId documentIdInput: DocumentId {}

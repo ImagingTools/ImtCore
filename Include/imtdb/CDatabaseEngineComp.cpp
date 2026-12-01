@@ -4,6 +4,7 @@
 
 // Qt includes
 #include <QtCore/QDataStream>
+#include <QtCore/QFileInfo>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QThread>
 #include <QtCore/QUuid>
@@ -185,8 +186,37 @@ QSqlQuery CDatabaseEngineComp::ExecSqlQueryFromFile(
 
 // reimplemented (IDatabaseServerConnectionChecker)
 
-bool CDatabaseEngineComp::CheckDatabaseConnection(QString& errorMessage) const
+IDatabaseServerConnectionChecker::DatabaseState CDatabaseEngineComp::CheckDatabaseConnection(QString& errorMessage) const
 {
+	const QByteArray driverId = GetDatabaseDriverId();
+	if (driverId.compare(QByteArrayLiteral("QSQLITE"), Qt::CaseInsensitive) == 0){
+		return QFileInfo::exists(GetDatabasePath()) ? DS_EXISTS : DS_MISSING;
+	}
+
+	if (driverId.compare(QByteArrayLiteral("QPSQL"), Qt::CaseInsensitive) != 0){
+		errorMessage = QStringLiteral("The database cannot be checked with the driver '%1'").arg(QString::fromUtf8(driverId));
+
+		return DS_NOT_CONNECTED;
+	}
+
+	QVariantMap bindValues;
+	bindValues.insert(QStringLiteral(":DatabaseName"), GetDatabaseName());
+
+	bool hasRow = false;
+	if (!QueryMaintenanceDatabase(QStringLiteral("SELECT 1 FROM pg_database WHERE datname = :DatabaseName"), bindValues, hasRow, errorMessage)){
+		return DS_NOT_CONNECTED;
+	}
+
+	return hasRow ? DS_EXISTS : DS_MISSING;
+}
+
+
+// private methods
+
+bool CDatabaseEngineComp::QueryMaintenanceDatabase(const QString& query, const QVariantMap& bindValues, bool& hasRow, QString& errorMessage) const
+{
+	hasRow = false;
+
 	// This is invoked off CSystemStatusComp's periodic health-check timer via QtConcurrent::run(), so
 	// overlapping calls from different worker-pool threads are expected (more likely to actually overlap
 	// under load, when a check takes long enough that the next timer tick fires before it finishes).
@@ -216,6 +246,21 @@ bool CDatabaseEngineComp::CheckDatabaseConnection(QString& errorMessage) const
 		if (!isConnected){
 			QSqlError sqlError = maintainanceDb.lastError();
 			errorMessage = sqlError.text();
+		}
+		else{
+			QSqlQuery sqlQuery(maintainanceDb);
+			sqlQuery.prepare(query);
+			for (QVariantMap::const_iterator it = bindValues.constBegin(); it != bindValues.constEnd(); ++it){
+				sqlQuery.bindValue(it.key(), it.value());
+			}
+
+			if (sqlQuery.exec()){
+				hasRow = sqlQuery.next();
+			}
+			else{
+				errorMessage = sqlQuery.lastError().text();
+				isConnected = false;
+			}
 		}
 
 		maintainanceDb.close();
@@ -283,6 +328,9 @@ bool CDatabaseEngineComp::OpenDatabase() const
 	databaseConnection = InitDatabase(databaseDriverTypeId);
 
 	retVal = databaseConnection.open();
+	if (retVal){
+		retVal = ConfigureConnection(databaseConnection);
+	}
 
 	return retVal;
 }
@@ -315,6 +363,10 @@ bool CDatabaseEngineComp::CreateDatabase(int flags) const
 			SendErrorMessage(0, QStringLiteral("\n\t| Database could not be connected""\n\t| Error: %1").arg(databaseConnection.lastError().text()));
 
 			return retVal;
+		}
+
+		if (!ConfigureConnection(databaseConnection)){
+			return false;
 		}
 
 		if (flags & DCF_CREATE_DATABASE_META){
@@ -461,6 +513,30 @@ void CDatabaseEngineComp::OnComponentDestroyed()
 
 // private methods
 
+bool CDatabaseEngineComp::ConfigureConnection(QSqlDatabase& databaseConnection) const
+{
+	if (!m_connectionConfiguratorCompPtr.IsValid()){
+		return true;
+	}
+
+	QString errorMessage;
+	if (m_connectionConfiguratorCompPtr->ConfigureConnection(databaseConnection, errorMessage)){
+		return true;
+	}
+
+	SendErrorMessage(0, QStringLiteral("The connection to the database '%1' is not set up and is not used: %2").arg(GetDatabaseName(), errorMessage), __FILE__);
+
+	// The connection is removed, not only closed: Qt opens a closed connection again when it is requested by the name
+	// (QSqlDatabase::database()), and the engine would work with it without the setup
+	const QString connectionName = databaseConnection.connectionName();
+	databaseConnection.close();
+	databaseConnection = QSqlDatabase();
+	QSqlDatabase::removeDatabase(connectionName);
+
+	return false;
+}
+
+
 bool CDatabaseEngineComp::EnsureDatabaseConnected(QSqlError* sqlError) const
 {
 	QString databaseConnectionName = GetConnectionName();
@@ -493,6 +569,11 @@ bool CDatabaseEngineComp::EnsureDatabaseConnected(QSqlError* sqlError) const
 
 	if(sqlError != nullptr){
 		*sqlError = databaseConnection.lastError();
+
+		// The caller must see that the connection is not available, the reason is in the log
+		if (!isOpened && (sqlError->type() == QSqlError::NoError)){
+			*sqlError = QSqlError(QString(), QStringLiteral("Database '%1' could not be connected").arg(GetDatabaseName()), QSqlError::ConnectionError);
+		}
 	}
 
 	return isOpened;
@@ -503,8 +584,16 @@ bool CDatabaseEngineComp::EnsureDatabaseCreated() const
 {
 	bool retVal = OpenDatabase();
 	if (!retVal){
+		// A SQLite database is a file, there is no server to connect to and no database to create on it: the check of the server below is made
+		// for a database server (it would open a file named as the maintenance database in the current directory)
+		if (GetDatabaseDriverId().compare(QByteArrayLiteral("QSQLITE"), Qt::CaseInsensitive) == 0){
+			SendErrorMessage(0, QStringLiteral("The SQLite database '%1' could not be opened").arg(GetDatabaseName()), __FILE__);
+
+			return false;
+		}
+
 		QString errorMessage;
-		bool isServerConnected = CheckDatabaseConnection(errorMessage);
+		const bool isServerConnected = CheckDatabaseConnection(errorMessage) != DS_NOT_CONNECTED;
 		if (isServerConnected){
 			if (*m_autoCreateDatabaseAttrPtr >= 1){
 				return CreateDatabase(DCF_ALL);
@@ -550,7 +639,7 @@ bool CDatabaseEngineComp::CreateDatabaseInstance() const
 		return false;
 	}
 
-	qDebug() << GetHostName() << GetUserName() << GetPassword() << GetDatabaseName();
+	qDebug() << GetHostName() << GetUserName() << GetDatabaseName();
 
 	bool retVal = false;
 	QSqlDatabase maintainanceDb = QSqlDatabase::addDatabase(*m_dbTypeAttrPtr, *m_maintenanceDatabaseNameAttrPtr);

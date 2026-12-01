@@ -45,6 +45,7 @@ CDM::CDocumentList CCollectionDocumentServiceControllerComp::OnGetOpenedDocument
 			sdlInfo.isDirty = info.isDirty;
 			sdlInfo.hasNameProvider = info.hasNameProvider;
 			sdlInfo.isLoading = info.isLoading;
+			sdlInfo.isReadOnly = info.isReadOnly;
 
 			retVal.documentList->append(sdlInfo);
 		}
@@ -103,6 +104,7 @@ CDM::CDocumentInfo CCollectionDocumentServiceControllerComp::OnCreateNewDocument
 		retVal.isDirty = true;
 		retVal.hasNameProvider = false;
 		retVal.isLoading = false;
+		retVal.isReadOnly = false;
 
 		imtdoc::IDocumentService::DocumentList list = m_documentManagerCompPtr->GetOpenedDocumentList(userId);
 		for (const imtdoc::IDocumentService::DocumentListItem& info : list){
@@ -126,7 +128,7 @@ CDM::CDocumentInfo CCollectionDocumentServiceControllerComp::OnOpenDocument(
 
 	const auto& arguments = openDocumentRequest.GetRequestedArguments();
 	if (!arguments.input.has_value()){
-		Q_ASSERT(false);
+		errorMessage = QStringLiteral("The input is required");
 		return retVal;
 	}
 
@@ -146,12 +148,10 @@ CDM::CDocumentInfo CCollectionDocumentServiceControllerComp::OnOpenDocument(
 		return retVal;
 	}
 
-	QUrl url(QStringLiteral("collection:///%1").arg(*objectId->id));
-
 	if (m_documentManagerCompPtr.IsValid()) {
 		imtdoc::IDocumentService::TaskParams taskParams;
 		taskParams.userId = userId;
-		taskParams.url = url;
+		taskParams.documentSourceRef = imtdoc::ObjectIdToSourceRef(*objectId->id);
 		taskParams.singleDocumentInstance = objectId->singleInstanceMode.value_or(false);
 		QByteArray taskId = m_documentManagerCompPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_OPEN, taskParams);
 		imtdoc::IDocumentService::TaskResult taskResult = m_documentManagerCompPtr->WaitForTaskFinished(taskId);
@@ -169,6 +169,7 @@ CDM::CDocumentInfo CCollectionDocumentServiceControllerComp::OnOpenDocument(
 		retVal.isDirty = false;
 		retVal.hasNameProvider = false;
 		retVal.isLoading = true;
+		retVal.isReadOnly = false;
 
 		imtdoc::IDocumentService::DocumentList list = m_documentManagerCompPtr->GetOpenedDocumentList(userId);
 		for (const imtdoc::IDocumentService::DocumentListItem& info : list){
@@ -177,6 +178,7 @@ CDM::CDocumentInfo CCollectionDocumentServiceControllerComp::OnOpenDocument(
 				retVal.objectTypeId = info.typeId;
 				retVal.hasNameProvider = info.hasNameProvider;
 				retVal.isLoading = info.isLoading;
+				retVal.isReadOnly = info.isReadOnly;
 				break;
 			}
 		}
@@ -195,7 +197,7 @@ CDM::CDocumentInfo CCollectionDocumentServiceControllerComp::OnGetDocumentName(
 
 	const auto& arguments = getDocumentNameRequest.GetRequestedArguments();
 	if (!arguments.input.has_value()){
-		Q_ASSERT(false);
+		errorMessage = QStringLiteral("The input is required");
 		return retVal;
 	}
 
@@ -248,7 +250,7 @@ CDM::CDocumentOperationStatus CCollectionDocumentServiceControllerComp::OnSetDoc
 
 	const auto& arguments = setDocumentNameRequest.GetRequestedArguments();
 	if (!arguments.input.has_value()){
-		Q_ASSERT(false);
+		errorMessage = QStringLiteral("The input is required");
 		return retVal;
 	}
 	auto documentId = arguments.input;
@@ -264,6 +266,13 @@ CDM::CDocumentOperationStatus CCollectionDocumentServiceControllerComp::OnSetDoc
 	}
 
 	if (m_documentManagerCompPtr.IsValid()) {
+		if (IsDocumentReadOnly(userId, *documentId->documentId)){
+			errorMessage = QStringLiteral("Document is read-only");
+			retVal.status = CDM::EDocumentOperationStatus::Failed;
+
+			return retVal;
+		}
+
 		imtdoc::IDocumentService::OperationStatus status = m_documentManagerCompPtr->SetDocumentName(userId, *documentId->documentId, *documentId->documentName);
 		switch (status){
 		case imtdoc::IDocumentService::OS_OK:
@@ -300,7 +309,7 @@ CDM::CDocumentOperationStatus CCollectionDocumentServiceControllerComp::OnSaveDo
 
 	const auto& arguments = saveDocumentRequest.GetRequestedArguments();
 	if (!arguments.input.has_value()){
-		Q_ASSERT(false);
+		errorMessage = QStringLiteral("The input is required");
 		return retVal;
 	}
 	auto saveDocumentInput = arguments.input;
@@ -316,6 +325,14 @@ CDM::CDocumentOperationStatus CCollectionDocumentServiceControllerComp::OnSaveDo
 	}
 
 	if (m_documentManagerCompPtr.IsValid()) {
+		if (IsDocumentReadOnly(userId, *saveDocumentInput->documentId)){
+			errorMessage = QStringLiteral("Document is read-only");
+			retVal.status = CDM::EDocumentOperationStatus::Failed;
+			retVal.message = errorMessage;
+
+			return retVal;
+		}
+
 		const QByteArray collectionObjectId = GetCollectionObjectId(userId, *saveDocumentInput->documentId);
 		const bool isNewObject = collectionObjectId.isEmpty();
 
@@ -338,6 +355,9 @@ CDM::CDocumentOperationStatus CCollectionDocumentServiceControllerComp::OnSaveDo
 		taskParams.documentId = *saveDocumentInput->documentId;
 		taskParams.documentName = *saveDocumentInput->documentName;
 		taskParams.operationContextPtr = operationContextPtr.GetPtr();
+		if (gqlRequest.GetRequestContext() != nullptr){
+			taskParams.languageId = gqlRequest.GetRequestContext()->GetLanguageId();
+		}
 		QByteArray taskId = m_documentManagerCompPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_SAVE, taskParams);
 		imtdoc::IDocumentService::TaskResult taskResult = m_documentManagerCompPtr->WaitForTaskFinished(taskId);
 		QString saveErrorMessage = taskResult.errorMessage;
@@ -393,7 +413,7 @@ CDM::CDocumentOperationStatus CCollectionDocumentServiceControllerComp::OnCloseD
 
 	const auto& arguments = closeDocumentRequest.GetRequestedArguments();
 	if (!arguments.input.has_value()){
-		Q_ASSERT(false);
+		errorMessage = QStringLiteral("The input is required");
 		return retVal;
 	}
 	auto documentId = arguments.input;
@@ -459,7 +479,7 @@ sdl::V1_0::imtbase::CUndoInfo CCollectionDocumentServiceControllerComp::OnGetUnd
 
 	const auto& arguments = getUndoInfoRequest.GetRequestedArguments();
 	if (!arguments.input.has_value()){
-		Q_ASSERT(false);
+		errorMessage = QStringLiteral("The input is required");
 		return retVal;
 	}
 	auto documentId = arguments.input;
@@ -491,7 +511,7 @@ sdl::V1_0::imtbase::CUndoInfo CCollectionDocumentServiceControllerComp::OnGetUnd
 			return retVal;
 		}
 
-		if (status != imtdoc::IDocumentService::OS_OK){
+		if (status != imtdoc::IDocumentService::OS_OK || undoManagerPtr == nullptr){
 			errorMessage = "Undo manager not available";
 
 			retVal.status->status = sdl::V1_0::imtbase::EUndoStatus::Failed;
@@ -572,8 +592,16 @@ sdl::V1_0::imtbase::CUndoStatus CCollectionDocumentServiceControllerComp::OnDoUn
 	}
 
 	if (m_documentManagerCompPtr.IsValid()) {
+		if (IsDocumentReadOnly(userId, documentId)){
+			errorMessage = QStringLiteral("Document is read-only");
+
+			retVal.status = sdl::V1_0::imtbase::EUndoStatus::Failed;
+
+			return retVal;
+		}
+
 		idoc::IUndoManager* undoManagerPtr = nullptr;
-		if (m_documentManagerCompPtr->GetDocumentUndoManager(userId, documentId, undoManagerPtr) != imtdoc::IDocumentService::OS_OK) {
+		if (m_documentManagerCompPtr->GetDocumentUndoManager(userId, documentId, undoManagerPtr) != imtdoc::IDocumentService::OS_OK || undoManagerPtr == nullptr) {
 			errorMessage = "Undo manager not available";
 
 			retVal.status = sdl::V1_0::imtbase::EUndoStatus::Failed;
@@ -640,8 +668,16 @@ sdl::V1_0::imtbase::CUndoStatus CCollectionDocumentServiceControllerComp::OnDoRe
 	}
 
 	if (m_documentManagerCompPtr.IsValid()) {
+		if (IsDocumentReadOnly(userId, documentId)){
+			errorMessage = QStringLiteral("Document is read-only");
+
+			retVal.status = sdl::V1_0::imtbase::EUndoStatus::Failed;
+
+			return retVal;
+		}
+
 		idoc::IUndoManager* undoManagerPtr = nullptr;
-		if (m_documentManagerCompPtr->GetDocumentUndoManager(userId, documentId, undoManagerPtr) != imtdoc::IDocumentService::OS_OK) {
+		if (m_documentManagerCompPtr->GetDocumentUndoManager(userId, documentId, undoManagerPtr) != imtdoc::IDocumentService::OS_OK || undoManagerPtr == nullptr) {
 			errorMessage = "Undo manager not available";
 
 			retVal.status = sdl::V1_0::imtbase::EUndoStatus::Failed;
@@ -682,7 +718,7 @@ sdl::V1_0::imtbase::CUndoStatus CCollectionDocumentServiceControllerComp::OnRese
 
 	const auto& arguments = resetUndoRequest.GetRequestedArguments();
 	if (!arguments.input.has_value()){
-		Q_ASSERT(false);
+		errorMessage = QStringLiteral("The input is required");
 		return retVal;
 	}
 	auto documentId = arguments.input;
@@ -701,8 +737,16 @@ sdl::V1_0::imtbase::CUndoStatus CCollectionDocumentServiceControllerComp::OnRese
 	}
 
 	if (m_documentManagerCompPtr.IsValid()) {
+		if (IsDocumentReadOnly(userId, *documentId->id)){
+			errorMessage = QStringLiteral("Document is read-only");
+
+			retVal.status = sdl::V1_0::imtbase::EUndoStatus::Failed;
+
+			return retVal;
+		}
+
 		idoc::IUndoManager* undoManagerPtr = nullptr;
-		if (m_documentManagerCompPtr->GetDocumentUndoManager(userId, *documentId->id, undoManagerPtr) != imtdoc::IDocumentService::OS_OK) {
+		if (m_documentManagerCompPtr->GetDocumentUndoManager(userId, *documentId->id, undoManagerPtr) != imtdoc::IDocumentService::OS_OK || undoManagerPtr == nullptr) {
 			errorMessage = "Undo manager not available";
 
 			retVal.status = sdl::V1_0::imtbase::EUndoStatus::Failed;
@@ -763,8 +807,9 @@ imtbase::IOperationContext* CCollectionDocumentServiceControllerComp::CreateOper
 		operationContextPtr->SetOperationOwnerId(objectInfo);
 	}
 
-	QByteArray tenantId = requestContextPtr->GetTenantId();
-	operationContextPtr->SetTenantId(tenantId);
+	imtbase::TenantType tenantType = imtbase::TT_ORGANIZATION;
+	const QByteArray tenantId = imtgql::GetDataTenantId(*requestContextPtr, tenantType);
+	operationContextPtr->SetTenantId(tenantId, tenantType);
 
 	return operationContextPtr.PopPtr();
 }
@@ -792,20 +837,30 @@ bool CCollectionDocumentServiceControllerComp::CheckObjectAccess(
 }
 
 
+bool CCollectionDocumentServiceControllerComp::IsDocumentReadOnly(const QByteArray& userId, const QByteArray& documentId) const
+{
+	if (!m_documentManagerCompPtr.IsValid()){
+		return false;
+	}
+
+	const imtdoc::IDocumentService::DocumentList documentList = m_documentManagerCompPtr->GetOpenedDocumentList(userId);
+	for (const imtdoc::IDocumentService::DocumentListItem& documentItem : documentList){
+		if (documentItem.documentId == documentId){
+			return documentItem.isReadOnly;
+		}
+	}
+
+	return false;
+}
+
+
 QByteArray CCollectionDocumentServiceControllerComp::GetCollectionObjectId(const QByteArray& userId, const QByteArray& documentId) const
 {
 	if (!m_documentManagerCompPtr.IsValid()){
 		return QByteArray();
 	}
 
-	const imtdoc::IDocumentService::DocumentList documentList = m_documentManagerCompPtr->GetOpenedDocumentList(userId);
-	for (const imtdoc::IDocumentService::DocumentListItem& documentItem : documentList){
-		if (documentItem.documentId == documentId){
-			return imtdoc::SourceRefToObjectId(documentItem.documentSourceRef);
-		}
-	}
-
-	return QByteArray();
+	return imtdoc::GetDocumentObjectId(*m_documentManagerCompPtr, userId, documentId);
 }
 
 

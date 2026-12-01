@@ -7,6 +7,7 @@
 #include <QSet>
 
 // ImtCore includes
+#include <imtauthgql/TenantNotifications.h>
 #include <imtgql/CGqlRequest.h>
 #include <imtgql/IGqlContext.h>
 #include <imtauth/TenantEvents.h>
@@ -82,6 +83,21 @@ bool CCrossTenantMessageNotificationPublisherComp::IsRequestSupported(const imtg
 }
 
 
+bool CCrossTenantMessageNotificationPublisherComp::IsOpenFor(SubscriberKind subscriberKind, const imtgql::CGqlRequest& gqlRequest) const
+{
+	// Its notifications go to their recipient by its identity: its permissions do not decide them
+	if (subscriberKind == SK_RECIPIENT){
+		const QByteArray commandId = (m_commandIdsAttrPtr.IsValid() && m_commandIdsAttrPtr.GetCount() > 0)
+					? m_commandIdsAttrPtr[0]
+					: QByteArrayLiteral("OnCrossTenantMessageNotification");
+
+		return m_readPermissionsAttrPtr.GetCount() == 0 && gqlRequest.GetCommandId() == commandId;
+	}
+
+	return BaseClass::IsOpenFor(subscriberKind, gqlRequest);
+}
+
+
 // reimplemented (icomp::CComponentBase)
 
 void CCrossTenantMessageNotificationPublisherComp::OnComponentCreated()
@@ -135,11 +151,25 @@ void CCrossTenantMessageNotificationPublisherComp::OnModelChanged(int /*modelId*
 
 		if (isCreated){
 			// A new message goes to the owner of the target organization
+			const QByteArray ownerUserId = FindTenantOwnerUserId(message.targetTenantId);
+			const QString sourceTenantName = FindTenantName(message.sourceTenantId);
 			PublishNotification(
-						FindTenantOwnerUserId(message.targetTenantId),
+						ownerUserId,
 						sdl::V1_0::imtauth::ECrossTenantMessageNotificationType::MessageReceived,
 						message,
-						FindTenantName(message.sourceTenantId));
+						sourceTenantName);
+
+			imtnotify::ObjectLinkInfo subject;
+			subject.id = message.messageId;
+			subject.typeId = QByteArrayLiteral("CrossTenantMessage");
+			subject.name = sourceTenantName;
+
+			TenantNotification::Send(
+						m_notificationSenderCompPtr.GetPtr(),
+						ownerUserId,
+						message.targetTenantId,
+						TenantNotification::s_crossTenantMessageReceived,
+						subject);
 		}
 		else{
 			// The answer flows back to the owner of the source organization
@@ -170,7 +200,7 @@ void CCrossTenantMessageNotificationPublisherComp::PublishNotification(
 	notification.messageId = message.messageId;
 	notification.sourceTenantId = message.sourceTenantId;
 	notification.targetTenantId = message.targetTenantId;
-	notification.relationshipId = message.relationshipId;
+	notification.contractId = message.contractId;
 	notification.messageType = ToSdlMessageType(message.messageType);
 	notification.status = ToSdlMessageStatus(message.status);
 	notification.tenantName = tenantName;

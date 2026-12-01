@@ -3331,6 +3331,10 @@
         <source>Password changed successfully</source>
         <translation>Құпия сөз сәтті өзгертілді</translation>
     </message>
+    <message>
+        <source>Your password expires in %1 day(s). Please change it in your profile.</source>
+        <translation>Құпия сөздің мерзімі %1 күннен кейін аяқталады. Оны профильде өзгертіңіз.</translation>
+    </message>
 </context>
 <context>
     <name>AuthorizationPage</name>
@@ -3394,6 +3398,18 @@
         <location line="-333"/>
         <source>Welcome to</source>
         <translation>Қош келдіңіз</translation>
+    </message>
+    <message>
+        <source>Unable to change the password.</source>
+        <translation>Құпия сөзді өзгерту мүмкін болмады.</translation>
+    </message>
+    <message>
+        <source>Your password has expired</source>
+        <translation>Құпия сөздің мерзімі аяқталды</translation>
+    </message>
+    <message>
+        <source>Unable to register the user</source>
+        <translation>Пайдаланушыны тіркеу мүмкін болмады</translation>
     </message>
 </context>
 <context>
@@ -5620,6 +5636,14 @@
         <source>Set description</source>
         <translation>Сипаттаманы орнату</translation>
     </message>
+    <message>
+        <source>Delete the selected item?</source>
+        <translation>Таңдалған элементті жоясыз ба?</translation>
+    </message>
+    <message>
+        <source>Delete &quot;%1&quot;?</source>
+        <translation>«%1» жоясыз ба?</translation>
+    </message>
 </context>
 <context>
     <name>CollectionStructureCommandsObserver</name>
@@ -5681,12 +5705,12 @@
     </message>
     <message>
         <location line="+65"/>
-        <source>Delete all items with the current filter ?</source>
+        <source>Delete all items with the current filter?</source>
         <translation>Ағымдағы сүзгімен барлық элементтерді жоясыз ба?</translation>
     </message>
     <message>
         <location line="+3"/>
-        <source>Delete all data from this collection ?</source>
+        <source>Delete all data from this collection?</source>
         <translation>Осы жинақтан барлық деректерді жоясыз ба?</translation>
     </message>
     <message>
@@ -5768,6 +5792,18 @@
         <location line="+8"/>
         <source>Set Description</source>
         <translation>Сипаттаманы орнату</translation>
+    </message>
+    <message>
+        <source>Delete the selected item?</source>
+        <translation>Таңдалған элементті жоясыз ба?</translation>
+    </message>
+    <message>
+        <source>Delete the selected items (%1)?</source>
+        <translation>Таңдалған элементтерді (%1) жоясыз ба?</translation>
+    </message>
+    <message>
+        <source>Delete &quot;%1&quot;?</source>
+        <translation>«%1» жоясыз ба?</translation>
     </message>
 </context>
 <context>
@@ -6290,7 +6326,7 @@
     </message>
     <message>
         <location line="+1"/>
-        <source>Delete the selected revision ?</source>
+        <source>Delete the selected revision?</source>
         <translation>Таңдалған нұсқаны жоясыз ба?</translation>
     </message>
     <message>
@@ -7262,6 +7298,81 @@
     </message>
 </context>
 <context>
+    <name>PasswordPolicyController</name>
+    <message>
+        <source>at least %1 characters</source>
+        <translation>кемінде %1 таңба</translation>
+    </message>
+    <message>
+        <source>at most %1 characters</source>
+        <translation>ең көбі %1 таңба</translation>
+    </message>
+    <message>
+        <source>a lowercase letter</source>
+        <translation>кіші әріп</translation>
+    </message>
+    <message>
+        <source>an uppercase letter</source>
+        <translation>бас әріп</translation>
+    </message>
+    <message>
+        <source>a digit</source>
+        <translation>цифр</translation>
+    </message>
+    <message>
+        <source>a special character</source>
+        <translation>арнайы таңба</translation>
+    </message>
+    <message>
+        <source>a password different from the login</source>
+        <translation>логиннен өзгеше құпия сөз</translation>
+    </message>
+    <message>
+        <source>a password that is not commonly used</source>
+        <translation>кең таралмаған құпия сөз</translation>
+    </message>
+    <message>
+        <source>a password different from the last %1 ones</source>
+        <translation>соңғы %1 құпия сөзден өзгеше құпия сөз</translation>
+    </message>
+    <message>
+        <source>a password that was not used before</source>
+        <translation>бұрын қолданылмаған құпия сөз</translation>
+    </message>
+    <message>
+        <source>The current password is not correct.</source>
+        <translation>Ағымдағы құпия сөз дұрыс емес.</translation>
+    </message>
+    <message>
+        <source>The password was changed too recently and cannot be changed again yet.</source>
+        <translation>Құпия сөз жақында ғана өзгертілді, оны әзірге қайта өзгертуге болмайды.</translation>
+    </message>
+    <message>
+        <source>This account is managed by an external system, its password cannot be changed here.</source>
+        <translation>Бұл тіркелгіні сыртқы жүйе басқарады, оның құпия сөзін мұнда өзгертуге болмайды.</translation>
+    </message>
+    <message>
+        <source>This account no longer exists.</source>
+        <translation>Бұл тіркелгі енді жоқ.</translation>
+    </message>
+    <message>
+        <source>The password could not be changed. Please try again later.</source>
+        <translation>Құпия сөзді өзгерту мүмкін болмады. Кейінірек қайталап көріңіз.</translation>
+    </message>
+    <message>
+        <source>The password does not meet the requirements: %1.</source>
+        <translation>Құпия сөз талаптарға сай емес: %1.</translation>
+    </message>
+    <message>
+        <source>, </source>
+        <translation>, </translation>
+    </message>
+    <message>
+        <source>Password requirements:</source>
+        <translation>Құпия сөзге қойылатын талаптар:</translation>
+    </message>
+</context>
+<context>
     <name>PasswordRecoveryDialog</name>
     <message>
         <location filename="../../../Qml/imtauthgui/PasswordRecoveryDialog.qml" line="+15"/>
@@ -7364,6 +7475,10 @@
         <location line="+142"/>
         <source>Password changed successfully</source>
         <translation>Құпия сөз сәтті өзгертілді</translation>
+    </message>
+    <message>
+        <source>Unable to change the password.</source>
+        <translation>Құпия сөзді өзгерту мүмкін болмады.</translation>
     </message>
 </context>
 <context>
@@ -7589,6 +7704,97 @@
         <location line="+21"/>
         <source>Category</source>
         <translation>Санат</translation>
+    </message>
+</context>
+<context>
+    <name>ProfileGeneralPage</name>
+    <message>
+        <source>Profile saved</source>
+        <translation>Профиль сақталды</translation>
+    </message>
+    <message>
+        <source>Unable to save the profile.</source>
+        <translation>Профильді сақтау мүмкін болмады.</translation>
+    </message>
+    <message>
+        <source>Account</source>
+        <translation>Тіркелгі</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Аты</translation>
+    </message>
+    <message>
+        <source>Enter the name</source>
+        <translation>Атын енгізіңіз</translation>
+    </message>
+    <message>
+        <source>Email Address</source>
+        <translation>Электрондық пошта мекенжайы</translation>
+    </message>
+    <message>
+        <source>Enter the email</source>
+        <translation>Электрондық поштаны енгізіңіз</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Сақтау</translation>
+    </message>
+    <message>
+        <source>Password changed</source>
+        <translation>Құпия сөз өзгертілді</translation>
+    </message>
+    <message>
+        <source>Unable to change the password. Check your current password and try again.</source>
+        <translation>Құпия сөзді өзгерту мүмкін болмады. Ағымдағы құпия сөзді тексеріп, қайталап көріңіз.</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>Құпия сөз</translation>
+    </message>
+    <message>
+        <source>Change</source>
+        <translation>Өзгерту</translation>
+    </message>
+    <message>
+        <source>Current password</source>
+        <translation>Ағымдағы құпия сөз</translation>
+    </message>
+    <message>
+        <source>Enter your current password</source>
+        <translation>Ағымдағы құпия сөзді енгізіңіз</translation>
+    </message>
+    <message>
+        <source>New password</source>
+        <translation>Жаңа құпия сөз</translation>
+    </message>
+    <message>
+        <source>Enter a new password</source>
+        <translation>Жаңа құпия сөзді енгізіңіз</translation>
+    </message>
+    <message>
+        <source>Confirm new password</source>
+        <translation>Жаңа құпия сөзді растау</translation>
+    </message>
+    <message>
+        <source>Re-enter the new password</source>
+        <translation>Жаңа құпия сөзді қайта енгізіңіз</translation>
+    </message>
+    <message>
+        <source>Passwords don&apos;t match</source>
+        <translation>Құпия сөздер сәйкес келмейді</translation>
+    </message>
+    <message>
+        <source>Changing password…</source>
+        <translation>Құпия сөз өзгертілуде…</translation>
+    </message>
+    <message>
+        <source>Update password</source>
+        <translation>Құпия сөзді жаңарту</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Болдырмау</translation>
     </message>
 </context>
 <context>
@@ -8625,6 +8831,14 @@ Errors: 0</source>
         <source>Permissions</source>
         <translation>Рұқсаттар</translation>
     </message>
+    <message>
+        <source>Please enter the role name, the Role-ID is made from it</source>
+        <translation>Рөл атауын енгізіңіз, Role-ID одан жасалады</translation>
+    </message>
+    <message>
+        <source>Correct the highlighted fields before saving</source>
+        <translation>Сақтау алдында белгіленген өрістерді түзетіңіз</translation>
+    </message>
 </context>
 <context>
     <name>SchedulerParamEditor</name>
@@ -8948,6 +9162,26 @@ Errors: 0</source>
         <location line="+30"/>
         <source>OK</source>
         <translation>OK</translation>
+    </message>
+    <message>
+        <source>Unable to create the administrator account</source>
+        <translation>Әкімші тіркелгісін құру мүмкін болмады</translation>
+    </message>
+    <message>
+        <source>Unable to reach server</source>
+        <translation>Серверге қосылу мүмкін болмады</translation>
+    </message>
+    <message>
+        <source>Create the administrator account</source>
+        <translation>Әкімші тіркелгісін құрыңыз</translation>
+    </message>
+    <message>
+        <source>This server doesn&apos;t have one yet. Set a name and password below - you&apos;ll sign in with them right after.</source>
+        <translation>Бұл серверде ол әлі жоқ. Төменде атау мен құпия сөзді орнатыңыз – бірден солармен кіресіз.</translation>
+    </message>
+    <message>
+        <source>Create account</source>
+        <translation>Тіркелгі құру</translation>
     </message>
 </context>
 <context>
@@ -10430,6 +10664,10 @@ Input-ID: </source>
         <location line="+10"/>
         <source>Change Password</source>
         <translation>Құпия сөзді өзгерту</translation>
+    </message>
+    <message>
+        <source>Unable to change the password.</source>
+        <translation>Құпия сөзді өзгерту мүмкін болмады.</translation>
     </message>
 </context>
 <context>
@@ -12717,6 +12955,83 @@ Input-ID: </source>
         <location filename="../../../Include/imtservergql/CStructureControllerCompBase.cpp" line="+300"/>
         <source>Internal error</source>
         <translation>Ішкі қате</translation>
+    </message>
+</context>
+<context>
+    <name>ConnectedProductCollectionView</name>
+    <message>
+        <source>All tokens of its servers are revoked. Its roles stay.</source>
+        <translation>Оның серверлерінің барлық токендері кері қайтарылады. Оның рөлдері сақталады.</translation>
+    </message>
+</context>
+<context>
+    <name>CRoleDocumentValidatorComp</name>
+    <message>
+        <source>Role-ID can&apos;t be empty!</source>
+        <translation>Role-ID бос болмауы керек!</translation>
+    </message>
+    <message>
+        <source>Role with ID: &apos;%1&apos; already exists</source>
+        <translation>&apos;%1&apos; ID-і бар рөл бұрыннан бар</translation>
+    </message>
+    <message>
+        <source>Permission &apos;%1&apos; is not allowed for tenant &apos;%2&apos;</source>
+        <translation>&apos;%1&apos; рұқсаты &apos;%2&apos; ұйымы үшін қолжетімсіз</translation>
+    </message>
+    <message>
+        <source>The parent role &apos;%1&apos; belongs to another organization</source>
+        <translation>&apos;%1&apos; ата-аналық рөлі басқа ұйымға тиесілі</translation>
+    </message>
+    <message>
+        <source>The parent role &apos;%1&apos; belongs to another product</source>
+        <translation>&apos;%1&apos; ата-аналық рөлі басқа өнімге тиесілі</translation>
+    </message>
+</context>
+<context>
+    <name>CAuthorizationControllerComp</name>
+    <message>
+        <source>Invalid login or password. Login: &apos;%1&apos;</source>
+        <translation>Логин немесе құпия сөз қате. Логин: &apos;%1&apos;</translation>
+    </message>
+    <message>
+        <source>Attempts left before the account is locked for %1: %2.</source>
+        <translation>Тіркелгі %1 бұғатталғанға дейін қалған әрекеттер: %2.</translation>
+    </message>
+    <message>
+        <source>Attempts left before the account is locked until an administrator unlocks it: %1.</source>
+        <translation>Тіркелгі әкімші ашқанға дейін бұғатталғанға дейін қалған әрекеттер: %1.</translation>
+    </message>
+    <message>
+        <source>It stays locked until an administrator unlocks it.</source>
+        <translation>Ол әкімші ашқанша бұғатталған күйде қалады.</translation>
+    </message>
+    <message>
+        <source>Try again in %1.</source>
+        <translation>%1 кейін қайталап көріңіз.</translation>
+    </message>
+    <message>
+        <source>Too many invalid sign-in attempts. The account is locked. %1</source>
+        <translation>Сәтсіз кіру әрекеттері тым көп. Тіркелгі бұғатталды. %1</translation>
+    </message>
+    <message>
+        <source>1 second</source>
+        <translation>1 сек.</translation>
+    </message>
+    <message>
+        <source>%1 seconds</source>
+        <translation>%1 сек.</translation>
+    </message>
+    <message>
+        <source>1 minute</source>
+        <translation>1 мин.</translation>
+    </message>
+    <message>
+        <source>%1 minutes</source>
+        <translation>%1 мин.</translation>
+    </message>
+    <message>
+        <source>%1 hours</source>
+        <translation>%1 сағ.</translation>
     </message>
 </context>
 </TS>

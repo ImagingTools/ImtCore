@@ -7,7 +7,7 @@
 
 // ImtCore includes
 #include <imtauth/IUserGroupInfo.h>
-#include <imtauth/IUserBaseInfo.h>
+#include <imtauth/IPrincipal.h>
 
 
 namespace imtauth
@@ -18,7 +18,7 @@ namespace imtauth
 	Interface for describing an user.
 	\ingroup User
 */
-class IUserInfo: virtual public IUserBaseInfo
+class IUserInfo: virtual public IPrincipal
 {
 public:
 	enum MetaInfoTypes
@@ -31,25 +31,6 @@ public:
 		MIT_SID
 	};
 
-	struct SystemInfo
-	{
-		QByteArray systemId;
-		QString systemName;
-		bool enabled = true;
-
-		bool operator == (const SystemInfo& other) const
-		{
-			return (systemId == other.systemId) && (systemName == other.systemName) && (enabled == other.enabled);
-		}
-
-		bool operator != (const SystemInfo& other) const
-		{
-			return !(*this == other);
-		}
-	};
-
-	typedef QList<SystemInfo> SystemInfoList;
-
 	/**
 		Get password hash of the user.
 	*/
@@ -59,16 +40,6 @@ public:
 		Set password hash of the user.
 	*/
 	virtual void SetPasswordHash(const QByteArray& passwordHash) = 0;
-
-	/**
-		Get Windows SID of the user.
-	*/
-	virtual QByteArray GetSid() const = 0;
-
-	/**
-		Set Windows SID of the user.
-	*/
-	virtual void SetSid(const QByteArray& sid) = 0;
 
 	/**
 		Get e-mail of the user.

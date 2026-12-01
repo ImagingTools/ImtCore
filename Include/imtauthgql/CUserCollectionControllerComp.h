@@ -11,6 +11,7 @@
 #include <imtauth/ITenantManager.h>
 #include <imtauth/ITenantEntityBindingManager.h>
 #include <imtauth/IPersonalAccessTokenManager.h>
+#include <imtauth/IPasswordPolicy.h>
 #include <imtbase/IObjectCollection.h>
 #include <imtauth/ITenantInvitation.h>
 #include <imtauth/ISession.h>
@@ -31,7 +32,7 @@ public:
 		I_ASSIGN(m_userGroupInfoProviderCompPtr, "UserGroupInfoProvider", "User group info provider", true, "UserGroupInfoProvider");
 		I_ASSIGN(m_userInfoFactCompPtr, "UserFactory", "Factory used for creation of the new user instance", true, "UserFactory");
 		I_ASSIGN(m_hashCalculatorCompPtr, "HashCalculator", "Hash calculator", true, "HashCalculator");
-		I_ASSIGN(m_delegatedAccessCompPtr, "DelegatedAccess", "Optional delegated access resolver used to enrich the user with roles delegated via cross-org grants", false, "DelegatedAccessResolver");
+		I_ASSIGN(m_delegatedAccessCompPtr, "DelegatedAccess", "Permissions given to the users by the contracts of the organizations", false, "ContractDelegatedAccess");
 		I_ASSIGN(m_membershipManagerCompPtr, "MembershipManager", "Tenant membership manager for auto-adding membership on user creation", false, "MembershipManager");
 		I_ASSIGN(m_membershipCollectionCompPtr, "MembershipCollection", "Membership collection for direct purge of user memberships on delete", false, "MembershipCollection");
 		I_ASSIGN(m_tenantManagerCompPtr, "TenantManager", "Tenant manager to prevent deletion of tenant owners", false, "TenantManager");
@@ -39,6 +40,9 @@ public:
 		I_ASSIGN(m_invitationCollectionCompPtr, "InvitationCollection", "Tenant invitation collection for purging references on user delete", false, "InvitationCollection");
 		I_ASSIGN(m_personalAccessTokenManagerCompPtr, "PersonalAccessTokenManager", "PAT manager to remove tokens of deleted user", false, "PersonalAccessTokenManager");
 		I_ASSIGN(m_sessionCollectionCompPtr, "SessionCollection", "Session collection for purging user sessions on delete", false, "SessionCollection");
+		I_ASSIGN(m_passwordPolicyCompPtr, "PasswordPolicy", "Password policy checked for the password of a new user", false, "PasswordPolicy");
+		I_ASSIGN(m_roleCollectionCompPtr, "RoleCollection", "Roles, read at their source for the user handed out with its permissions", false, "RoleCollection");
+		I_ASSIGN(m_userGroupCollectionCompPtr, "UserGroupCollection", "User groups, read at their source for the user handed out with its permissions", false, "UserGroupCollection");
 	I_END_COMPONENT;
 
 protected:
@@ -96,12 +100,23 @@ protected:
 	virtual istd::IChangeableUniquePtr CreateAdaptedObjectData(
 				const QByteArray& objectId,
 				const istd::IChangeable& object,
-				const imtgql::CGqlRequest& gqlRequest) const override;
+				const imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 	virtual QJsonObject InsertObject(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const override;
 	virtual void SetAdditionalFilters(
 				const imtgql::CGqlRequest& gqlRequest,
 				const imtgql::CGqlParamObject& viewParamsGql,
 				iprm::CParamsSet* filterParamsPtr) const override;
+
+	/**
+		A user may view the own account in every organization of the session, also in one entered by delegated access.
+	*/
+	virtual bool CheckObjectData(const imtgql::CGqlRequest& gqlRequest, const QByteArray& objectId, const istd::IChangeable& object, QString& errorMessage) const override;
+	virtual bool CheckObjectAccess(
+				const imtgql::CGqlRequest& gqlRequest,
+				const QByteArrayList& objectIds,
+				imtauth::IDocumentShareInfo::AccessLevel accessLevel,
+				QString& errorMessage) const override;
 
 	// reimplemented (imtservergql::CPermissibleGqlRequestHandlerComp)
 	virtual bool CheckPermissions(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const override;
@@ -109,6 +124,18 @@ protected:
 	// reimplemented (imtservergql::CObjectCollectionControllerCompBase) for tenant-dependent cleanup
 	virtual bool OnBeforeRemoveElements(const QByteArrayList& elementIds, const ::imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const override;
 	virtual void OnAfterRemoveElements(const QByteArrayList& elementIds, const ::imtgql::CGqlRequest& gqlRequest) const override;
+
+private:
+	/**
+		Check the changes of a user a request is allowed to make: the account, the groups, the other products and the granted permissions.
+		\param previousPtr The stored user; null for a new one.
+	*/
+	bool CheckUserGrants(
+				const imtgql::CGqlRequest& gqlRequest,
+				const QByteArray& objectId,
+				const imtauth::IUserInfo* previousPtr,
+				const imtauth::IUserInfo& user,
+				QString& errorMessage) const;
 
 protected:
 	I_REF(imtauth::IRoleInfoProvider, m_roleInfoProviderCompPtr);
@@ -123,6 +150,9 @@ protected:
 	I_REF(imtbase::IObjectCollection, m_invitationCollectionCompPtr);
 	I_REF(imtauth::IPersonalAccessTokenManager, m_personalAccessTokenManagerCompPtr);
 	I_REF(imtbase::IObjectCollection, m_sessionCollectionCompPtr);
+	I_REF(imtauth::IPasswordPolicy, m_passwordPolicyCompPtr);
+	I_REF(imtbase::IObjectCollection, m_roleCollectionCompPtr);
+	I_REF(imtbase::IObjectCollection, m_userGroupCollectionCompPtr);
 };
 
 

@@ -3,6 +3,7 @@ import QtQuick 2.12
 import Acf 1.0
 import com.imtcore.imtqml 1.0
 import imtgui 1.0
+import imtcontrols 1.0
 import imtdocgui 1.0
 import imtauthgui 1.0
 import imtauthTenantsSdl 1.0
@@ -38,11 +39,171 @@ DocumentViewBase {
 	 */
 	property var apiClient: null
 
+	// Injected transport implementing the ContractsApiClient contract: the contracts, their catalogs and the directory
+	property var contractsApiClient: null
+
+	// Injected factory of the representation controller of the General page of a stored organization (TenantPropertiesRepresentationController)
+	property Component propertiesControllerComp: null
+	property string contractToOpenId: ""
+	signal contractOpenHandled()
+
+	onContractToOpenIdChanged: container.showRequestedContract()
+
+	function showRequestedContract() {
+		if (container.contractToOpenId !== "" && multiPageView && multiPageView.getIndexById("Contracts") >= 0)
+			container.__openPage("Contracts")
+	}
+
 	/**
 	 * Exposed so that TenantCollectionView can bind commandsPanelVisible: isNewTenant.
 	 * After save, m_id is populated → isNewTenant becomes false → panel hides.
 	 */
 	readonly property bool isNewTenant: stateManager_.isNewTenant
+
+	// The view hosting the editor when it continues its header (SingleDocumentCollectionView): the section shown and
+	// the editor open in it are added after the organization, and the pages show no header of their own
+	property var __headerHost: null
+	// A close of an editor of a page is in progress: the header does not start another one
+	property bool __navigating: false
+
+	onDocumentManagerViewChanged: {
+		if (container.documentManagerView && typeof container.documentManagerView.addDocumentSubHeader === "function"){
+			container.__headerHost = container.documentManagerView
+			container.__headerHost.subHeaderNavigator = container
+			container.updateSubHeaders()
+		}
+	}
+
+	Component.onDestruction: {
+		if (container.__headerHost && container.__headerHost.subHeaderNavigator === container)
+			container.__headerHost.subHeaderNavigator = null
+	}
+
+	// The headers past the organization: the section shown, then the editor open in it
+	function updateSubHeaders(){
+		if (!container.__headerHost)
+			return
+		container.__headerHost.removeDocumentSubHeader("section")
+		var index = multiPageView.currentIndex
+		if (index < 0 || index >= multiPageView.pagesModel.count)
+			return
+		container.__headerHost.addDocumentSubHeader("section", multiPageView.pagesModel.get(index).name)
+		var page = multiPageView.getPageByIndex(index)
+		if (page && page.editorOpen === true)
+			container.__headerHost.addDocumentSubHeader("editor", page.editorTitle)
+	}
+
+	function __currentPage(){
+		return multiPageView.getPageByIndex(multiPageView.currentIndex)
+	}
+
+	function __hasOpenEditor(){
+		for (var i = 0; i < multiPageView.pagesModel.count; i++){
+			var page = multiPageView.getPageByIndex(i)
+			if (page && page.editorOpen === true)
+				return true
+		}
+		return false
+	}
+
+	// Closes the editor open in the section shown, asking about its unsaved changes
+	function __closeCurrentEditor(callback){
+		var page = container.__currentPage()
+		if (!page || page.editorOpen !== true){
+			callback(true)
+			return
+		}
+		container.__navigating = true
+		page.requestCloseEditor(function(closed){
+			container.__navigating = false
+			callback(closed)
+		})
+	}
+
+	// Closes the editors open in the sections from `index` on, each shown while it is asked about
+	function __closeEditorsFrom(index, callback){
+		for (var i = index; i < multiPageView.pagesModel.count; i++){
+			var page = multiPageView.getPageByIndex(i)
+			if (page && page.editorOpen === true){
+				var next = i + 1
+				multiPageView.activatePage(i)
+				container.__closeCurrentEditor(function(closed){
+					if (closed)
+						container.__closeEditorsFrom(next, callback)
+					else
+						callback(false)
+				})
+				return
+			}
+		}
+		callback(true)
+	}
+
+	// The navigator of the host header (see SingleDocumentCollectionView.subHeaderNavigator)
+	function canNavigateBack(){
+		var page = container.__currentPage()
+		return !!page && page.editorOpen === true
+	}
+
+	function navigateBack(){
+		if (container.__navigating)
+			return
+		container.__closeCurrentEditor(function(closed){})
+	}
+
+	// The section header closes the editor open in it, the organization header also goes to the first section
+	function navigateToHeader(headerId){
+		if (container.__navigating)
+			return
+		container.__closeCurrentEditor(function(closed){
+			if (closed && headerId !== "section")
+				multiPageView.activatePage(0)
+		})
+	}
+
+	// The editors of all sections are closed before the organization: the shown one first, then the hidden ones
+	function requestLeave(callback){
+		if (container.__navigating){
+			callback(false)
+			return
+		}
+		container.__confirmGeneralChangesLost(function(confirmed){
+			if (!confirmed){
+				callback(false)
+				return
+			}
+			container.__closeCurrentEditor(function(closed){
+				if (closed)
+					container.__closeEditorsFrom(0, callback)
+				else
+					callback(false)
+			})
+		})
+	}
+
+	// The form of the General page is saved by its own button: leaving it unsaved is asked about
+	function __confirmGeneralChangesLost(callback){
+		var generalPage = multiPageView.getPageById("General")
+		if (!generalPage || generalPage.hasUnsavedChanges !== true){
+			callback(true)
+			return
+		}
+		ModalDialogManager.showConfirmationDialog(
+			qsTr("Discard the changes?"),
+			qsTr("The changes of the organization are not saved."),
+			function(result){
+				callback(result === Enums.yes)
+			})
+	}
+
+	// The General page of a stored organization is a view of the document with its own representation
+	function __connectGeneralPage(page){
+		if (stateManager_.isNewTenant || !container.propertiesControllerComp)
+			return
+		if (!container.documentManager || container.documentId === "" || typeof container.documentManager.onEmbeddedViewCreated !== "function")
+			return
+		container.documentManager.onEmbeddedViewCreated(container.documentId, page, "Properties", container.propertiesControllerComp)
+	}
 
 	// --- Composition root ---
 	TenantEditorStateManager {
@@ -57,8 +218,9 @@ DocumentViewBase {
 			container.apiClient.rolePermissionsTenantId = container.tenantData.m_id
 		stateManager_.loadMembersFromModel()
 		stateManager_.loadInvitationsFromModel()
-		var generalPage = multiPageView.getPageByIndex(0)
-		if (generalPage)
+		// The General page of a stored organization reads its own representation
+		var generalPage = multiPageView.getPageById("General")
+		if (generalPage && stateManager_.isNewTenant)
 			generalPage.doUpdateGui()
 		var permissionsPage = multiPageView.getPageById("Permissions")
 		if (permissionsPage)
@@ -67,8 +229,9 @@ DocumentViewBase {
 
 	// Runs inside this editor's change transaction on the shared model, so the pages must not open their own.
 	function updateModel() {
-		var generalPage = multiPageView.getPageByIndex(0)
-		if (generalPage)
+		// A stored organization changes the properties of the General page by its own command
+		var generalPage = multiPageView.getPageById("General")
+		if (generalPage && stateManager_.isNewTenant)
 			generalPage.updateModel()
 		// The permissions page writes its selection itself when it changes; rewriting it here made every commit,
 		// the one of Save included, a change of the model
@@ -77,59 +240,148 @@ DocumentViewBase {
 	}
 
 	// --- Multi-page navigation ---
+	// The create/edit editor of a section is shown over the sections, as the next level of a stack (see SimpleCollectionPage.editorHost)
+	property var __sectionEditor: null
+
+	function openSectionEditor(editorComponent){
+		container.closeSectionEditor(container.__sectionEditor)
+		var editor = editorComponent.createObject(sectionEditorArea)
+		editor.anchors.fill = sectionEditorArea
+		container.__sectionEditor = editor
+		return editor
+	}
+
+	function closeSectionEditor(editor){
+		if (!editor)
+			return
+		if (container.__sectionEditor === editor)
+			container.__sectionEditor = null
+		editor.destroy()
+	}
+
+	Item {
+		id: sectionEditorArea
+		anchors.fill: parent
+		visible: container.__sectionEditor !== null
+	}
+
 	MultiPageView {
 		id: multiPageView
 		anchors.fill: parent
 		panelWidth: Style.sizeHintXXS
+		visible: container.__sectionEditor === null
 
+		onCurrentIndexChanged: {
+			container.updateSubHeaders()
+		}
+
+		onPageLoaded: {
+			if (pageId === "General")
+				container.__connectGeneralPage(pageItem)
+		}
+
+		// Three groups: the organization itself, its people, its links to other organizations
 		function updatePages() {
 			multiPageView.clear()
-			multiPageView.addPage("General", qsTr("General"), generalPageComp, "Icons/Settings")
+
 			// The creator picks the permission scope while creating the organization
-			if (stateManager_.isNewTenant)
+			if (stateManager_.isNewTenant) {
+				multiPageView.addPage("General", qsTr("General"), generalPageComp, "Icons/Settings")
 				multiPageView.addPage("Permissions", qsTr("Available permissions"), permissionsPageComp, "Icons/Key")
-			if (!stateManager_.isNewTenant) {
-				if (stateManager_.canViewOrganizationMembers)
-					multiPageView.addPage("Members", qsTr("Members"), membersPageComp, "Icons/MultipleUser")
-				if (stateManager_.canViewOrganizationRoles) {
-					multiPageView.addPage("Roles", qsTr("Roles"), rolesPageComp, "Icons/Role")
-				}
-				if (stateManager_.canViewOrganizationGroups) {
-					multiPageView.addPage("Groups", qsTr("Groups"), groupsPageComp, "Icons/Organization")
-				}
-				if (stateManager_.canViewOrganizationPermissions) {
-					multiPageView.addPage("Permissions", qsTr("Available permissions"), permissionsPageComp, "Icons/Key")
-				}
-				if (stateManager_.isCreator) {
-					multiPageView.addPage("CrossOrgGrants", qsTr("Grants"), crossOrgGrantsPageComp, "Icons/Crown")
-					// multiPageView.addPage("Contracts", qsTr("Contracts"), contractsPageComp, "Icons/Assignment")
-				}
-				if (stateManager_.canViewOrganizationConnections || stateManager_.canViewOrganizationConnectionCode || stateManager_.canConnectOrganization) {
-					multiPageView.addPage("Relationships", qsTr("Relationships"), null, "Icons/Participant")
-					if (stateManager_.canViewOrganizationConnectionCode)
-						multiPageView.addSubPage("Relationships", "ConnectionCode", qsTr("Connection Code"), connectionCodePageComp)
-					if (stateManager_.canConnectOrganization || stateManager_.canViewOrganizationConnections)
-						multiPageView.addSubPage("Relationships", "ConnectOrganization", qsTr("Connect Organization"), connectOrganizationPageComp)
-					if (stateManager_.canViewOrganizationConnections)
-						multiPageView.addSubPage("Relationships", "MyRelationships", qsTr("My Relationships"), myConnectionsPageComp)
-					if (stateManager_.canViewOrganizationConnections)
-						multiPageView.addSubPage("Relationships", "RelationshipProposals", qsTr("Proposals"), relationshipProposalsPageComp)
-					// multiPageView.addPage("Messages", qsTr("Messages"), messagesPageComp, "Icons/Message")
-				}
-				// The shares belong to the organization of the session, so only its own editor shows them
-				if (ApplicationInfoProvider.documentSharingEnabled
-							&& (stateManager_.isAdmin || stateManager_.canViewOrganizationConnections)
-							&& container.tenantData && String(container.tenantData.m_id) === AuthorizationController.getTenantId()) {
-					multiPageView.addPage("DocumentShares", qsTr("Shared Documents"), documentSharesPageComp, "Icons/Share")
-				}
+				multiPageView.currentIndex = 0
+				return
 			}
+
+			multiPageView.addPage("OrganizationGroup", qsTr("Organization"), null, "Icons/Settings")
+			multiPageView.addSubPage("OrganizationGroup", "General", qsTr("General"), generalPageComp)
+			if (stateManager_.canViewOrganizationPermissions)
+				multiPageView.addSubPage("OrganizationGroup", "Permissions", qsTr("Available permissions"), permissionsPageComp)
+			multiPageView.toggleExpanded("OrganizationGroup")
+
+			if (stateManager_.canViewOrganizationMembers || stateManager_.canViewOrganizationRoles || stateManager_.canViewOrganizationGroups) {
+				multiPageView.addPage("PeopleGroup", qsTr("People"), null, "Icons/MultipleUser")
+				if (stateManager_.canViewOrganizationMembers)
+					multiPageView.addSubPage("PeopleGroup", "Members", qsTr("Members and invitations"), membersPageComp)
+				if (stateManager_.canViewOrganizationRoles)
+					multiPageView.addSubPage("PeopleGroup", "Roles", qsTr("Roles"), rolesPageComp)
+				if (stateManager_.canViewOrganizationGroups)
+					multiPageView.addSubPage("PeopleGroup", "Groups", qsTr("Groups"), groupsPageComp)
+				multiPageView.toggleExpanded("PeopleGroup")
+			}
+
+			// Partners: the address book, finding a partner, how the others find this organization, the shared documents
+			var hasContracts = !!container.contractsApiClient
+			var canSeeAddressBook = stateManager_.canConnectOrganization || stateManager_.canViewOrganizationConnections
+			var canSearch = stateManager_.canConnectOrganization && hasContracts && !!container.contractsApiClient.directoryDataProvider
+			var canSeeDiscovery = stateManager_.canViewOrganizationConnectionCode || (stateManager_.canEditDirectoryProfile && hasContracts)
+			var canSeeShares = container.__canSeeShares()
+			if (canSeeAddressBook || canSearch || canSeeDiscovery || canSeeShares) {
+				multiPageView.addPage("PartnersGroup", qsTr("Partners"), null, "Icons/Participant")
+				if (canSeeAddressBook)
+					multiPageView.addSubPage("PartnersGroup", "AddressBook", qsTr("Address book"), addressBookPageComp)
+				if (canSearch)
+					multiPageView.addSubPage("PartnersGroup", "DirectorySearch", qsTr("Find an organization"), directorySearchPageComp)
+				if (canSeeDiscovery)
+					multiPageView.addSubPage("PartnersGroup", "Discovery", qsTr("How others find you"), discoveryPageComp)
+				if (canSeeShares)
+					multiPageView.addSubPage("PartnersGroup", "DocumentShares", qsTr("Shared documents"), documentSharesPageComp)
+				multiPageView.toggleExpanded("PartnersGroup")
+				container.__fetchConnectionRequests()
+			}
+
+			// Contracts: the contracts and what a new one is made of
+			var canSeeContracts = stateManager_.canViewContracts && hasContracts
+			var canSeeCatalogs = (stateManager_.canViewContracts || stateManager_.canEditPartyRoles || stateManager_.canEditContractTypes) && hasContracts
+			if (canSeeContracts || canSeeCatalogs) {
+				multiPageView.addPage("ContractsGroup", qsTr("Contracts"), null, "Icons/Assignment")
+				if (canSeeContracts)
+					multiPageView.addSubPage("ContractsGroup", "Contracts", qsTr("Contracts"), contractsPageComp)
+				if (canSeeCatalogs) {
+					multiPageView.addSubPage("ContractsGroup", "ContractTypes", qsTr("Types of contracts"), contractTypesPageComp)
+					multiPageView.addSubPage("ContractsGroup", "PartyRoles", qsTr("Roles of the parties"), partyRolesPageComp)
+				}
+				multiPageView.toggleExpanded("ContractsGroup")
+			}
+
 			multiPageView.currentIndex = 0
+			container.showRequestedContract()
 		}
 
 		Component.onCompleted: {
 			container.__builtPagesKey = container.__pagesKey()
 			multiPageView.updatePages()
 		}
+	}
+
+	function __openPage(pageId) {
+		multiPageView.activatePage(multiPageView.getIndexById(pageId))
+	}
+
+	function __fetchConnectionRequests() {
+		if (container.apiClient && container.tenantData && container.tenantData.m_id)
+			container.apiClient.fetchConnectionRequests(String(container.tenantData.m_id))
+	}
+
+	// The requests waiting for an answer of the organization are counted on the address book
+	function __updateAddressBookBadge() {
+		var count = 0
+		var tenantId = container.tenantData && container.tenantData.m_id ? String(container.tenantData.m_id) : ""
+		var requests = container.apiClient ? container.apiClient.connectionRequestsModel : null
+		if (requests) {
+			for (var i = 0; i < requests.count; ++i) {
+				var request = requests.get(i)
+				if (request.status === "Pending" && request.targetTenantId === tenantId)
+					count++
+			}
+		}
+		multiPageView.setPageBadge("AddressBook", count > 0 ? String(count) : "")
+	}
+
+	// The shares belong to the organization of the session, so only its own editor shows them
+	function __canSeeShares() {
+		return ApplicationInfoProvider.documentSharingEnabled
+			&& (stateManager_.isAdmin || stateManager_.canViewOrganizationConnections)
+			&& !!container.tenantData && String(container.tenantData.m_id) === AuthorizationController.getTenantId()
 	}
 
 	// The page list follows what the pages depend on, including the organization of the session for the shares
@@ -149,10 +401,23 @@ DocumentViewBase {
 			var key = container.__pagesKey()
 			if (key === container.__builtPagesKey)
 				return
+			// A rebuild destroys the pages with their editors: it waits until the user closes them
+			if (container.__hasOpenEditor()){
+				pagesUpdateRetryTimer.restart()
+				return
+			}
 			container.__builtPagesKey = key
 			multiPageView.updatePages()
 			// The rebuilt pages are new: the representation they missed is shown again
 			container.doUpdateGui()
+		}
+	}
+
+	Timer {
+		id: pagesUpdateRetryTimer
+		interval: 500
+		onTriggered: {
+			pagesUpdateTimer.restart()
 		}
 	}
 
@@ -208,6 +473,9 @@ DocumentViewBase {
 
 	Connections {
 		target: container.apiClient
+		function onConnectionRequestsReceived() {
+			container.__updateAddressBookBadge()
+		}
 		function onInvitationCreated() {
 			PopupManager.addSuccessMessage(qsTr("Invitation created successfully"), true)
 		}
@@ -273,8 +541,10 @@ DocumentViewBase {
 	Component {
 		id: generalPageComp
 
+		// A new organization is the model itself; a stored one gets its representation when the page is connected to the document
 		TenantGeneralPage {
-			model: container.tenantData
+			model: stateManager_.isNewTenant ? container.tenantData : null
+			tenantData: container.tenantData
 			stateManager: stateManager_
 		}
 	}
@@ -286,6 +556,8 @@ DocumentViewBase {
 			model: container.tenantData
 			stateManager: stateManager_
 			apiClient: container.apiClient
+			headerHost: container.__headerHost ? container : null
+			editorHost: container.__headerHost ? container : null
 		}
 	}
 
@@ -296,6 +568,8 @@ DocumentViewBase {
 			model: container.tenantData
 			stateManager: stateManager_
 			apiClient: container.apiClient
+			headerHost: container.__headerHost ? container : null
+			editorHost: container.__headerHost ? container : null
 		}
 	}
 
@@ -306,6 +580,8 @@ DocumentViewBase {
 			model: container.tenantData
 			stateManager: stateManager_
 			apiClient: container.apiClient
+			headerHost: container.__headerHost ? container : null
+			editorHost: container.__headerHost ? container : null
 		}
 	}
 
@@ -319,13 +595,52 @@ DocumentViewBase {
 		}
 	}
 
-	Component {
-		id: crossOrgGrantsPageComp
 
-		TenantCrossOrgGrantsPage {
+	Component {
+		id: addressBookPageComp
+
+		TenantPartnersPage {
 			model: container.tenantData
 			stateManager: stateManager_
 			apiClient: container.apiClient
+			canFindInDirectory: multiPageView.getIndexById("DirectorySearch") >= 0
+
+			onFindInDirectoryRequested: {
+				container.__openPage("DirectorySearch")
+			}
+		}
+	}
+
+	Component {
+		id: directorySearchPageComp
+
+		TenantDirectorySearchPage {
+			model: container.tenantData
+			stateManager: stateManager_
+			apiClient: container.apiClient
+			contractsApiClient: container.contractsApiClient
+			canEditProfile: stateManager_.canEditDirectoryProfile
+			headerHost: container.__headerHost ? container : null
+			editorHost: container.__headerHost ? container : null
+
+			onProfileRequested: {
+				container.__openPage("Discovery")
+			}
+
+			onAddressBookRequested: {
+				container.__openPage("AddressBook")
+			}
+		}
+	}
+
+	Component {
+		id: discoveryPageComp
+
+		TenantConnectionCodePage {
+			model: container.tenantData
+			stateManager: stateManager_
+			apiClient: container.apiClient
+			contractsApiClient: container.contractsApiClient
 		}
 	}
 
@@ -343,46 +658,35 @@ DocumentViewBase {
 			model: container.tenantData
 			stateManager: stateManager_
 			apiClient: container.apiClient
+			contractsApiClient: container.contractsApiClient
+			headerHost: container.__headerHost ? container : null
+			editorHost: container.__headerHost ? container : null
+			contractToOpenId: container.contractToOpenId
+			onContractOpenHandled: container.contractOpenHandled()
 		}
 	}
 
 	Component {
-		id: connectionCodePageComp
+		id: partyRolesPageComp
 
-		TenantConnectionCodePage {
+		TenantPartyRolesPage {
 			model: container.tenantData
 			stateManager: stateManager_
-			apiClient: container.apiClient
+			contractsApiClient: container.contractsApiClient
+			headerHost: container.__headerHost ? container : null
+			editorHost: container.__headerHost ? container : null
 		}
 	}
 
 	Component {
-		id: connectOrganizationPageComp
+		id: contractTypesPageComp
 
-		TenantConnectOrganizationPage {
+		TenantContractTypesPage {
 			model: container.tenantData
 			stateManager: stateManager_
-			apiClient: container.apiClient
-		}
-	}
-
-	Component {
-		id: myConnectionsPageComp
-
-		TenantMyConnectionsPage {
-			model: container.tenantData
-			stateManager: stateManager_
-			apiClient: container.apiClient
-		}
-	}
-
-	Component {
-		id: relationshipProposalsPageComp
-
-		TenantRelationshipProposalsPage {
-			model: container.tenantData
-			stateManager: stateManager_
-			apiClient: container.apiClient
+			contractsApiClient: container.contractsApiClient
+			headerHost: container.__headerHost ? container : null
+			editorHost: container.__headerHost ? container : null
 		}
 	}
 
@@ -393,6 +697,8 @@ DocumentViewBase {
 			model: container.tenantData
 			stateManager: stateManager_
 			apiClient: container.apiClient
+			headerHost: container.__headerHost ? container : null
+			editorHost: container.__headerHost ? container : null
 		}
 	}
 }

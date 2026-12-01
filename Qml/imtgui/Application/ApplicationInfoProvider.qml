@@ -20,6 +20,8 @@ QtObject {
 	property string permissionPath: ""
 	property ApplicationInfo serverApplicationInfo: null;
 	property int webSocketPort: -1;
+	// The server is behind a reverse proxy that serves the WebSocket on the page's origin
+	property bool webSocketSameOrigin: false;
 	property string userMode: "";
 	property string superuserStatus: "";
 	property string superuserMessage: "";
@@ -28,6 +30,8 @@ QtObject {
 	property bool documentSharingEnabled: false;
 
 	signal updated();
+	// The request failed, e.g. the server cannot check the session while the authorization service is down
+	signal updateFailed();
 
 	signal userModeReceived(string userMode);
 	signal superuserExistResult(string status, string error);
@@ -63,6 +67,8 @@ QtObject {
 
 		onFinished: {
 			if (status !== 1){
+				root.updateFailed();
+
 				return;
 			}
 
@@ -70,6 +76,8 @@ QtObject {
 			root.tenantsEnabled = sdlObject.m_tenantsEnabled === true;
 			root.externalLoginEnabled = sdlObject.m_externalLoginEnabled === true;
 			root.documentSharingEnabled = sdlObject.m_documentSharingEnabled === true;
+
+			root.webSocketSameOrigin = sdlObject.m_webSocketSameOrigin === true;
 
 			if (sdlObject.m_webSocketUrl){
 				root.webSocketPort = sdlObject.m_webSocketUrl.m_port;
@@ -100,6 +108,7 @@ QtObject {
 			root.superuserStatus = "UNKNOWN";
 			root.superuserMessage = message || qsTr("Unable to reach server");
 			root.superuserExistResult(root.superuserStatus, root.superuserMessage);
+			root.updateFailed();
 		}
 	}
 }

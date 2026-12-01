@@ -17,6 +17,7 @@
 #include <memory>
 
 // ImtCore includes
+#include <imtclientgql/imtclientgql.h>
 #include <imtgql/CGqlResponse.h>
 
 
@@ -93,7 +94,7 @@ void CAsyncApiClientComp::SendRequestInternal(
 	promisePtr->start();
 
 	const auto uuid = QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
-	SendVerboseMessage(QStringLiteral("Send async request with ID ") + uuid + "\n" + requestPtr->GetQuery());
+	SendVerboseMessage(QStringLiteral("Send async request with ID %1, command %2").arg(QString::fromUtf8(uuid), QString::fromUtf8(requestPtr->GetCommandId())));
 
 	auto replyPtr = m_networkManager->post(networkRequest, requestPtr->GetQuery());
 	if (replyPtr == nullptr){
@@ -147,6 +148,7 @@ void CAsyncApiClientComp::SendRequestInternal(
 		}
 
 		const QNetworkReply::NetworkError error = replyPtr->error();
+		const int httpStatus = replyPtr->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
 
 		if (error == QNetworkReply::NoError){
 			const QByteArray payload = replyPtr->readAll();
@@ -157,14 +159,14 @@ void CAsyncApiClientComp::SendRequestInternal(
 			IAsyncGqlClient::GqlResponsePtr responsePtr;
 			responsePtr.SetPtr(gqlResponsePtr);
 
-			promisePtr->addResult(GqlResult{responsePtr, EC_NONE, QString()});
+			promisePtr->addResult(GqlResult{responsePtr, EC_NONE, QString(), httpStatus});
 			promisePtr->finish();
 		}
 		else if (error == QNetworkReply::OperationCanceledError){
 			if (*timedOutFlagPtr){
 				const QString message = QStringLiteral("Request ") + uuid + " timed out";
 				SendErrorMessage(0, message);
-				promisePtr->addResult(GqlResult{GqlResponsePtr(), EC_TIMEOUT, message});
+				promisePtr->addResult(GqlResult{GqlResponsePtr(), EC_TIMEOUT, message, httpStatus});
 				promisePtr->finish();
 			}
 			else{
@@ -174,7 +176,8 @@ void CAsyncApiClientComp::SendRequestInternal(
 		else{
 			const QString message = QStringLiteral("Response for request-ID ") + uuid + "\n" + replyPtr->errorString();
 			SendErrorMessage(0, message);
-			promisePtr->addResult(GqlResult{GqlResponsePtr(), EC_NETWORK, replyPtr->errorString()});
+			const ErrorCategory errorCategory = (httpStatus == 401 || httpStatus == 403) ? EC_ACCESS_DENIED : EC_NETWORK;
+			promisePtr->addResult(GqlResult{GqlResponsePtr(), errorCategory, GetReplyErrorMessage(*replyPtr, replyPtr->readAll()), httpStatus});
 			promisePtr->finish();
 		}
 

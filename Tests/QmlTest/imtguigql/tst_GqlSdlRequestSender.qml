@@ -84,6 +84,43 @@ TestCase {
 		}
 	}
 
+	Component {
+		id: responseSender
+		GqlSdlRequestSender {
+			id: sender
+			property int releasedResponses: 0
+			sdlObjectComp: Component {
+				QtObject {
+					property int value: 0
+					function fromObject(data){
+						value = data.value
+					}
+					Component.onDestruction: sender.releasedResponses++
+				}
+			}
+		}
+	}
+
+	function test_releasePreviousResponse(){
+		let sender = createTemporaryObject(responseSender, testCase, {releasePreviousResponse: true})
+		verify(sender !== null)
+		sender.onResult({value: 1})
+		compare(sender.sdlObject.value, 1)
+		sender.onResult({value: 2})
+		tryCompare(sender, "releasedResponses", 1)
+		compare(sender.sdlObject.value, 2)
+
+		let retainingSender = createTemporaryObject(responseSender, testCase)
+		verify(retainingSender !== null)
+		retainingSender.onResult({value: 1})
+		let first = retainingSender.sdlObject
+		retainingSender.onResult({value: 2})
+		wait(1)
+		compare(first.value, 1)
+		compare(retainingSender.releasedResponses, 0)
+		compare(retainingSender.sdlObject.value, 2)
+	}
+
 	ComplexCollectionFilter {
 		id: complexFilter
 	}
@@ -193,6 +230,19 @@ TestCase {
 			headers["X-Custom"] = "custom value"
 
 			return headers
+		}
+	}
+
+	GqlSdlRequestSender {
+		id: sharedHeadersSender
+
+		gqlCommandId: "WithSharedHeaders"
+		permissionPath: "path-1"
+
+		property var sharedHeaders: null
+
+		function getHeaders(){
+			return sharedHeaders
 		}
 	}
 
@@ -482,6 +532,43 @@ TestCase {
 		waitFinished(-1)
 	}
 
+	function test_sharedHeadersAreNotChanged(){
+		let headers = {}
+		headers["X-Custom"] = "custom value"
+		sharedHeadersSender.sharedHeaders = headers
+
+		startSending(sharedHeadersSender)
+		sharedHeadersSender.send()
+
+		compare(GqlTestTransport.lastRequestHeaders["x-custom"], "custom value")
+		compare(GqlTestTransport.lastRequestHeaders["permissionpath"], "path-1")
+		verify(GqlTestTransport.lastRequestHeaders["x-request-id"] !== undefined)
+		compare(Object.keys(headers), ["X-Custom"], "The headers of the request do not stay in the object getHeaders() returns")
+		waitFinished(-1)
+	}
+
+	function test_requestId(){
+		startSending(pingSender)
+		let firstRequestId = pingSender.send()
+
+		verify(firstRequestId !== "", "A sent request has an ID")
+		compare(pingSender.requestId, firstRequestId)
+		compare(GqlTestTransport.lastRequestHeaders["x-request-id"], firstRequestId)
+		waitFinished(-1)
+
+		GqlTestTransport.reset()
+		startSending(pingSender)
+		let secondRequestId = pingSender.send()
+
+		verify(secondRequestId !== firstRequestId, "Each request has its own ID")
+		compare(GqlTestTransport.lastRequestHeaders["x-request-id"], secondRequestId)
+		waitFinished(-1)
+
+		startSending(invalidCommandSender)
+		compare(invalidCommandSender.send(), "", "A request that is not sent has no ID")
+		waitFinished(-1)
+	}
+
 	function test_responses_data(){
 		let noDataMessage = "The server returned no data. Please try again."
 		let entries = '{"path":"C:/","entries":[],"totalCount":0}'
@@ -501,7 +588,6 @@ TestCase {
 			{tag: "empty body", status: 200, body: '', result: -1, message: "Network error", type: ""},
 			{tag: "server error", status: 500, body: '{"data":{"GetFileSystemEntries":' + entries + '}}', result: -1, message: "Network error", type: ""},
 			{tag: "not found", status: 404, body: '', result: -1, message: "Network error", type: ""},
-			{tag: "unauthorized", status: 401, body: '', result: -1, message: "", type: ""},
 			{tag: "forbidden", status: 403, body: '', result: -1, message: "", type: ""}
 		]
 	}
@@ -518,5 +604,22 @@ TestCase {
 
 		compare(fileSystemSender.errorMessage, data.message)
 		compare(fileSystemSender.errorType, data.type)
+	}
+
+	// A 401 is not the end: the authorization sends it again after the refresh, or ends it failed once
+	function test_unauthorizedEndsWhenTheAuthorizationDecides(){
+		GqlTestTransport.responseStatus = 401
+		fileSystemSender.errorMessage = ""
+
+		startSending(fileSystemSender)
+		fileSystemSender.send(fileSystemInput)
+		tryCompare(fileSystemSender, "state", "Unauthorized", 3000)
+		wait(200)
+		compare(finishedSpy.count, 0, "Not ended by the refusal")
+
+		fileSystemSender.onAuthorizationLost()
+
+		waitFinished(-1)
+		compare(fileSystemSender.errorMessage, "", "No error message: the sign-in tells why")
 	}
 }

@@ -8,8 +8,10 @@
 
 // ImtCore includes
 #include <imtauth/CRole.h>
-#include <imtauth/IUserBaseInfo.h>
+#include <imtauth/IPrincipal.h>
+#include <imtauth/imtauth.h>
 #include <imtauthdb/imtauthdb.h>
+#include <imtdb/imtdb.h>
 
 
 namespace imtauthdb
@@ -52,7 +54,7 @@ QByteArray CRoleDatabaseDelegateComp::CreateDeleteObjectsQuery(
 	iprm::CParamsSet roleFilterParams;
 	SetFilterIds(roleFilterParams, s_roleFilterId, roleIds);
 
-	auto removeRoles = [&roleIds](imtauth::IUserBaseInfo& userBaseInfo){
+	auto removeRoles = [&roleIds](imtauth::IPrincipal& userBaseInfo){
 		RemovedReferences removedReferences;
 		for (const QByteArray& productId : userBaseInfo.GetProducts()){
 			for (const QByteArray& roleId : roleIds){
@@ -65,12 +67,12 @@ QByteArray CRoleDatabaseDelegateComp::CreateDeleteObjectsQuery(
 	};
 
 	if (m_userCollectionCompPtr.IsValid() && m_userDatabaseDelegateCompPtr.IsValid()){
-		retVal += CreateReferenceRemovalQuery<imtauth::IUserBaseInfo>(
+		retVal += CreateReferenceRemovalQuery<imtauth::IPrincipal>(
 					*m_userCollectionCompPtr, *m_userDatabaseDelegateCompPtr, roleFilterParams, imtbase::ICollectionInfo::Ids(), removeRoles, operationContextPtr);
 	}
 
 	if (m_userGroupCollectionCompPtr.IsValid() && m_userGroupDatabaseDelegateCompPtr.IsValid()){
-		retVal += CreateReferenceRemovalQuery<imtauth::IUserBaseInfo>(
+		retVal += CreateReferenceRemovalQuery<imtauth::IPrincipal>(
 					*m_userGroupCollectionCompPtr, *m_userGroupDatabaseDelegateCompPtr, roleFilterParams, imtbase::ICollectionInfo::Ids(), removeRoles, operationContextPtr);
 	}
 
@@ -127,6 +129,13 @@ QString CRoleDatabaseDelegateComp::CreateAdditionalFiltersQuery(const iprm::IPar
 	const QByteArrayList parentRoleIds = GetFilterIds(filterParams, s_parentFilterId);
 	if (!parentRoleIds.isEmpty()){
 		conditions << CreateArrayContainsAnyQuery(IsSQLite(), QStringLiteral("ParentsRoles"), parentRoleIds);
+	}
+
+	iprm::TParamsPtr<iprm::IIdParam> productParamPtr(&filterParams, imtauth::s_roleProductFilterId);
+	if (productParamPtr.IsValid()){
+		conditions << QStringLiteral("%1 = '%2'").arg(
+					CreateJsonExtractSql(QStringLiteral("Document"), QStringLiteral("ProductId"), QMetaType::QString, QStringLiteral("root")),
+					imtdb::EscapeSql(QString::fromUtf8(productParamPtr->GetId())));
 	}
 
 	iprm::TParamsPtr<iprm::IIdParam> idParamPtr(&filterParams, "ParentListFilter");

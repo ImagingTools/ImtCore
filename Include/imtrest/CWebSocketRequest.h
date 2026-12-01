@@ -18,7 +18,7 @@ namespace imtrest
 {
 
 
-class IRequestEventHandler: public istd::IPolymorphic
+class IRequestEventHandler: virtual public istd::IPolymorphic
 {
 public:
 	virtual void OnRequestDestroyed(IRequest* request) = 0;
@@ -64,6 +64,8 @@ public:
 	QByteArray GetQueryId() const;
 	void RegisterRequestEventHandler(IRequestEventHandler* requestEventHandler);
 	void SetCommandId(const QByteArray& commandId);
+	QByteArray GetConnectionId() const;
+	void SetConnectionId(const QByteArray& connectionId);
 
 	// reimplemented (IRequest)
 	virtual RequestState GetState() const override;
@@ -72,6 +74,10 @@ public:
 	virtual QByteArray GetBody() const override;
 	virtual QByteArray GetRequestId() const override;
 	virtual bool ParseDeviceData(QIODevice& device) override;
+	virtual bool IsConnectionPersistent() const override;
+	virtual bool IsResponseBodyOmitted() const override;
+	virtual bool IsChunkedResponseAllowed() const override;
+	virtual HeadAction TakeHeadAction(QByteArray& message) override;
 
 	// reimplemented (INetworkObject)
 	virtual const IProtocolEngine& GetProtocolEngine() const override;
@@ -98,6 +104,7 @@ private:
 	QByteArray m_lastHeader;
 	QList<IRequestEventHandler*> m_requestEventHandlers;
 	QByteArray m_requestId;
+	QByteArray m_connectionId;
 };
 
 

@@ -2,6 +2,7 @@ import QtQuick 2.12
 import Acf 1.0
 import com.imtcore.imtqml 1.0
 import imtgui 1.0
+import imtcontrols 1.0
 import imtguigql 1.0
 
 
@@ -37,6 +38,10 @@ GqlRequest {
 		SDL object created from sdlObjectComp
 	*/
 	property var sdlObject: null;
+
+	// Enable for handlers that only copy data from the response or use it synchronously.
+	property bool releasePreviousResponse: false
+	property QtObject __ownedResponse: null
 	
 	/**
 		SDL structure that will come from the server
@@ -45,9 +50,19 @@ GqlRequest {
 	property Component inputObjectComp: null;
 	
 	property var inputParams: Gql.GqlObject("input");
-	
-	signal finished(int status); // If status -1 - error, 1 - success response
-	
+
+	// Unique ID of the last sent request (X-Request-ID header), e.g. a DocumentChanged notification names the request that made the change
+	property string requestId: ""
+
+	// Emitted once per request: -1 - error, 1 - success response. A request refused as Unauthorized
+	// ends when the authorization decides: sent again with a new token, or onAuthorizationLost()
+	signal finished(int status);
+
+	// The request refused as Unauthorized is not sent again (the session ended): it fails
+	function onAuthorizationLost(){
+		root.finished(-1);
+	}
+
 	function addInputParam(id, value){
 		inputParams.InsertField(id, value);
 	}
@@ -63,8 +78,14 @@ GqlRequest {
 			return;
 		}
 
-		if (sdlObjectComp){
-			sdlObject = sdlObjectComp.createObject(root)
+		if (root.sdlObjectComp){
+			let previous = root.__ownedResponse
+			let response = root.sdlObjectComp.createObject(root)
+			root.__ownedResponse = root.releasePreviousResponse ? response : null
+			root.sdlObject = response
+			if (previous && root.releasePreviousResponse){
+				previous.destroy()
+			}
 		}
 		
 		if (sdlObject){
@@ -100,11 +121,12 @@ GqlRequest {
 		return {};
 	}
 	
+	// Returns the ID of the sent request, empty if the request was not sent
 	function send(sdlInputObject){
 		if (gqlCommandId == "" || gqlCommandId === undefined || gqlCommandId == null ){
 			console.error("Unable to send request. Error: GraphQL command-ID is invalid.");
 			root.onError("GraphQL command-ID is invalid", "");
-			return;
+			return "";
 		}
 		
 		let type = "";
@@ -120,7 +142,7 @@ GqlRequest {
 		else{
 			console.error("Unable to send request", root.gqlCommandId ,". Error: Request type is unsupported.");
 			root.onError("Request type is unsupported", "");
-			return;
+			return "";
 		}
 
 		var query = Gql.GqlRequest(type, root.gqlCommandId);
@@ -161,14 +183,25 @@ GqlRequest {
 		catch (error){
 			console.error("Unable to create request", root.gqlCommandId, ". Error:", error.message);
 			root.onError(error.message, "Error");
-			return;
+			return "";
 		}
 
-		let headers = root.getHeaders()
-		if (headers && root.permissionPath && root.permissionPath != "")
+		// A copy: the object getHeaders() returns may be shared, the headers of this request must not stay in it
+		let headers = {}
+		let customHeaders = root.getHeaders()
+		for (let key in customHeaders){
+			headers[key] = customHeaders[key]
+		}
+
+		if (root.permissionPath && root.permissionPath != "")
 			headers["permissionPath"] = root.permissionPath
 
+		root.requestId = UuidGenerator.generateUUID()
+		headers["X-Request-ID"] = root.requestId
+
 		root.setGqlQuery(gqlQuery, headers)
+
+		return root.requestId
 	}
 	
 	function createQueryParams(query){
@@ -190,11 +223,12 @@ GqlRequest {
 			console.warn("GraphQL request failed:", root.gqlCommandId);
 			root.onError(qsTr("Network error"), "");
 		}
-		else if (state === "Unauthorized" || state === "Forbidden"){
-			// Auth recovery is owned by XmlHttpRequestProxy / AuthorizationController
-			// (refresh + retry). Do not open a modal for every 401/403, but complete
-			// the request so callers waiting on finished() are not stuck forever.
+		else if (state === "Forbidden"){
+			// Not refreshed: the authorization signs out. No modal, the request ends failed
 			root.finished(-1);
+		}
+		else if (state === "Unauthorized"){
+			// Not ended here: AuthorizationController sends it again after the refresh or calls onAuthorizationLost()
 		}
 		else if (state === "Ready"){
 			let responseObj = null

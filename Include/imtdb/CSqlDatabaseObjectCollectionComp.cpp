@@ -455,6 +455,11 @@ imtbase::IObjectCollectionUniquePtr CSqlDatabaseObjectCollectionComp::CreateSubC
 
 		QSqlError sqlError;
 		QSqlQuery sqlQuery = m_dbEngineCompPtr->ExecSqlQuery(objectSelectionQuery, &sqlError, true);
+		if (sqlError.type() != QSqlError::NoError){
+			SendErrorMessage(0, sqlError.text(), "Database collection");
+
+			return nullptr;
+		}
 
 		while (sqlQuery.next()){
 			istd::IChangeableUniquePtr dataPtr = m_objectDelegateCompPtr->CreateObjectFromRecord(sqlQuery.record());
@@ -567,6 +572,11 @@ imtbase::ICollectionInfo::Ids CSqlDatabaseObjectCollectionComp::GetElementIds(
 	if (m_objectDelegateCompPtr.IsValid() && m_dbEngineCompPtr.IsValid()){
 		QByteArray objectSelectionQuery = m_objectDelegateCompPtr->GetSelectionQuery(QByteArray(), offset, count, selectionParamsPtr);
 		if (objectSelectionQuery.isEmpty()){
+			// No rows asked for, or a delegate that lists nothing unfiltered, is an empty selection; a filter it cannot express is a failed read
+			if (logPtr != nullptr && count != 0 && selectionParamsPtr != nullptr){
+				logPtr->AddMessage(ilog::IMessageConsumer::MessagePtr(new ilog::CMessage(istd::IInformationProvider::IC_ERROR, 0, QStringLiteral("The selection query could not be created."), "CSqlDatabaseObjectCollectionComp")));
+			}
+
 			return Ids();
 		}
 
@@ -923,7 +933,7 @@ bool CSqlDatabaseObjectCollectionComp::ExecuteTransaction(const QByteArray& sqlQ
 		return false;
 	}
 
-	QStringList queryList = QString::fromUtf8(sqlQuery).split(';');
+	QStringList queryList = imtdb::SplitSqlStatements(QString::fromUtf8(sqlQuery));
 
 	if (AreInternalTransactionsEnabled()){
 		if (!m_dbEngineCompPtr->BeginTransaction()){

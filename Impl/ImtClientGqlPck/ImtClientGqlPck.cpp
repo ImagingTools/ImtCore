@@ -16,6 +16,11 @@ I_EXPORT_PACKAGE(
 			IM_PROJECT("\"ImagingTools Core Framework\"") IM_COMPANY("ImagingTools"));
 
 I_EXPORT_COMPONENT(
+			ServerCredentialProvider,
+			"Token of this server from an environment variable",
+			"Server Credential Provider");
+
+I_EXPORT_COMPONENT(
 			ApiClient,
 			"General API client",
 			"GraphQL API Client");
@@ -114,6 +119,11 @@ I_EXPORT_COMPONENT(
 			RemoteFilterableSelectController,
 			"Remote filterable select controller",
 			"Remote Filterable Select Controller");
+
+I_EXPORT_COMPONENT(
+			RemoteServiceInfo,
+			"Runtime status and version of a remote service the application depends on, requested by GetApplicationInfo on each connection",
+			"Remote Service Info Status Version Build Time Dependencies");
 
 
 } // namespace ImtClientGqlPck

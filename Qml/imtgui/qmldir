@@ -20,6 +20,7 @@ FilterPanelDecorator 1.0 Panels/FilterPanelDecorator.qml
 MenuPanel 1.0 Panels/MenuPanel.qml
 MenuPanelButton 1.0 Panels/MenuPanelButton.qml
 MenuPanelButtonDecorator 1.0 Panels/MenuPanelButtonDecorator.qml
+MenuPanelGroupHeader 1.0 Panels/MenuPanelGroupHeader.qml
 SubMenuPanelButtonDecorator 1.0 Panels/SubMenuPanelButtonDecorator.qml
 TabDelegate 1.0 Panels/TabDelegate.qml
 TabPanel 1.0 Panels/TabPanel.qml
@@ -46,6 +47,7 @@ Preference 1.0 Settings/Preference.qml
 PreferenceDialog 1.0 Settings/PreferenceDialog.qml
 PreferenceButton 1.0 Settings/PreferenceButton.qml
 ServerLogProvider 1.0 Settings/ServerLogProvider.qml
+ServiceDependencyView 1.0 Settings/ServiceDependencyView.qml
 SettingsObserver 1.0 Settings/SettingsObserver.qml
 SettingsProvider 1.0 Settings/SettingsProvider.qml
 SettingsController 1.0 Settings/SettingsController.qml

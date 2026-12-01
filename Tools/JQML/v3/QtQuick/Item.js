@@ -850,8 +850,6 @@ class Item extends QtObject {
     __onMouseMove(mouse){}
     __onMouseDown(mouse){}
     __onMouseUp(mouse){}
-    __onMouseClick(mouse){}
-    __onMouseDblClick(mouse){}
     __onWheel(wheel){}
 }
 

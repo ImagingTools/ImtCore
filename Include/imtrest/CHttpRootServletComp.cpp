@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
 #include <imtrest/CHttpRootServletComp.h>
 
+// STL includes
+#include <limits>
 
 // Qt includes
-#include <QtCore/QDataStream>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QtEndian>
 
 // 3rdParty includes
 #include "zlib.h"
@@ -16,6 +18,33 @@
 #include <imtrest/IProtocolEngine.h>
 #include <imtrest/CHttpResponse.h>
 #include <imtrest/CHttpRequest.h>
+#include <imtrest/IStreamingResponse.h>
+
+
+namespace
+{
+
+
+// The body of a streaming response is not in memory. A partial response is described by Content-Range of the uncompressed
+// representation (RFC 9110, section 14.4), so it cannot be compressed either.
+bool IsCompressionAllowed(const imtrest::IResponse& response)
+{
+	if (dynamic_cast<const imtrest::IStreamingResponse*>(&response) != nullptr){
+		return false;
+	}
+
+	const imtrest::IResponse::Headers headers = response.GetHeaders();
+	for (imtrest::IResponse::Headers::ConstIterator headerIter = headers.constBegin(); headerIter != headers.constEnd(); ++headerIter){
+		if (headerIter.key().toLower() == "content-range"){
+			return false;
+		}
+	}
+
+	return true;
+}
+
+
+} // namespace
 
 
 namespace imtrest
@@ -23,6 +52,13 @@ namespace imtrest
 
 
 // public methods
+
+CHttpRootServletComp::CHttpRootServletComp()
+	// the web clients of all JQML versions in both encodings fit
+	:m_compressedDataCache(64 * 1024 * 1024)
+{
+}
+
 
 // reimplemented (IRequestHandler)
 
@@ -48,13 +84,13 @@ imtrest::ConstResponsePtr CHttpRootServletComp::ProcessRequest(const IRequest& r
 	const IRequestServlet* handlerPtr = FindRequestHandler(commandId);
 	if (handlerPtr != nullptr){
 		ConstResponsePtr responsePtr = handlerPtr->ProcessRequest(request, commandId);
-		const CHttpResponse* httpResponseConstPtr = dynamic_cast<const CHttpResponse*>(responsePtr.GetPtr());
-		CHttpResponse* httpResponsePtr = dynamic_cast<CHttpResponse*>(const_cast<CHttpResponse*>(httpResponseConstPtr));
+		const auto* httpResponseConstPtr = dynamic_cast<const CHttpResponse*>(responsePtr.GetPtr());
+		auto* httpResponsePtr = dynamic_cast<CHttpResponse*>(const_cast<CHttpResponse*>(httpResponseConstPtr));
 
 		// An empty body (e.g. 304 Not Modified) must stay empty.
-		if (m_autoCompressionAttrPtr->GetValue() == true && httpResponsePtr != nullptr && !responsePtr->GetData().isEmpty()){
+		if (m_autoCompressionAttrPtr->GetValue() == true && httpResponsePtr != nullptr && IsCompressionAllowed(*responsePtr) && !responsePtr->GetData().isEmpty()){
 			EncodingType encodingType = ET_NONE;
-			const CHttpRequest* httprequestPtr = dynamic_cast<const CHttpRequest*>(&request);
+			const auto* httprequestPtr = dynamic_cast<const CHttpRequest*>(&request);
 			if (httprequestPtr != nullptr){
 				QByteArray encodingHeader = httprequestPtr->GetHeaderValue("accept-encoding");
 				if (encodingHeader.contains("deflate")){
@@ -66,38 +102,10 @@ imtrest::ConstResponsePtr CHttpRootServletComp::ProcessRequest(const IRequest& r
 					}
 				}
 			}
-			if (encodingType == ET_DEFLATE){
-				QByteArray data = responsePtr->GetData();
-				QByteArray qData = qCompress(data, 8);
-				qData.remove(0, 4);
-				httpResponsePtr->SetData(qData);
+			if (encodingType != ET_NONE){
+				httpResponsePtr->SetData(GetCompressedData(commandId, *responsePtr, encodingType));
 				IResponse::Headers headers = responsePtr->GetHeaders();
-				headers.insert("content-encoding", "deflate");
-				httpResponsePtr->SetHeaders(headers);
-			}
-			if (encodingType == ET_GZIP){
-				QByteArray data = responsePtr->GetData();
-				QByteArray qData = qCompress(data, 8);
-				qData.remove(0, 6);
-				qData.remove(qData.length() - 4, 4);
-				int crc = (int)crc32(0, (unsigned char *)qData.data(), qData.length());
-				const char gzipheader[] = {
-						 0x1f, static_cast<char>(0x8b)      // gzip magic number
-						 , 8             // compress method "defalte"
-						 , 1             // text data
-						 , 0, 0, 0, 0    // timestamp is not set
-						 , 2             // maximum compression flag
-						 , static_cast<char>(255)           // unknown OS
-					 };
-				QByteArray outData;
-				QDataStream datastream(&outData, QIODevice::WriteOnly);
-				datastream.device()->write(gzipheader,10);
-				datastream.device()->write(qData);
-				datastream << crc;
-				datastream << qData.length();
-				httpResponsePtr->SetData(outData);
-				IResponse::Headers headers = responsePtr->GetHeaders();
-				headers.insert("content-encoding", "gzip");
+				headers.insert("content-encoding", encodingType == ET_DEFLATE ? "deflate" : "gzip");
 				httpResponsePtr->SetHeaders(headers);
 			}
 		}
@@ -146,6 +154,76 @@ IRequestServlet* CHttpRootServletComp::FindRequestHandler(const QByteArray& comm
 }
 
 
+QByteArray CHttpRootServletComp::GetCompressedData(const QByteArray& commandId, const IResponse& response, EncodingType encodingType) const
+{
+	QByteArray eTag;
+	const IResponse::Headers headers = response.GetHeaders();
+	for (IResponse::Headers::ConstIterator headerIter = headers.constBegin(); headerIter != headers.constEnd(); ++headerIter){
+		if (headerIter.key().toLower() == "etag"){
+			eTag = headerIter.value();
+			break;
+		}
+	}
+
+	if (eTag.isEmpty()){
+		return Compress(response.GetData(), encodingType);
+	}
+
+	const QByteArray cacheKey = commandId + '\n' + eTag + '\n' + QByteArray::number(encodingType);
+	{
+		QMutexLocker cacheLock(&m_compressedDataCacheMutex);
+		const QByteArray* cachedDataPtr = m_compressedDataCache.object(cacheKey);
+		if (cachedDataPtr != nullptr){
+			return *cachedDataPtr;
+		}
+	}
+
+	// two requests of a new body may both compress it, the later one replaces the earlier in the cache
+	const QByteArray compressedData = Compress(response.GetData(), encodingType);
+	{
+		QMutexLocker cacheLock(&m_compressedDataCacheMutex);
+		m_compressedDataCache.insert(cacheKey, new QByteArray(compressedData), compressedData.size());
+	}
+
+	return compressedData;
+}
+
+
+QByteArray CHttpRootServletComp::Compress(const QByteArray& data, EncodingType encodingType)
+{
+	if (encodingType == ET_DEFLATE){
+		QByteArray qData = qCompress(data, 8);
+		qData.remove(0, 4);
+
+		return qData;
+	}
+
+	QByteArray qData = qCompress(data, 8);
+	qData.remove(0, 6);
+	qData.chop(4);
+
+	const char gzipHeader[] = {
+		0x1f, static_cast<char>(0x8b), 8, 1, 0, 0, 0, 0, 2, static_cast<char>(255)
+	};
+	uLong crc = 0;
+	for (qsizetype offset = 0; offset < data.size();){
+		const auto chunkSize = uInt(qMin<quint64>(data.size() - offset, std::numeric_limits<uInt>::max()));
+		crc = crc32(crc, reinterpret_cast<const Bytef*>(data.constData() + offset), chunkSize);
+		offset += chunkSize;
+	}
+	char trailer[2 * sizeof(quint32)];
+	qToLittleEndian<quint32>(quint32(crc), trailer);
+	qToLittleEndian<quint32>(quint32(data.size()), trailer + sizeof(quint32));
+
+	QByteArray outData(gzipHeader, sizeof(gzipHeader));
+	outData.reserve(sizeof(gzipHeader) + qData.size() + sizeof(trailer));
+	outData.append(qData);
+	outData.append(trailer, sizeof(trailer));
+
+	return outData;
+}
+
+
 // reimplemented (icomp::CComponentBase)
 
 void CHttpRootServletComp::OnComponentCreated()
@@ -157,7 +235,7 @@ void CHttpRootServletComp::OnComponentCreated()
 		m_handlersMap.clear();
 
 		int handlersCount = qMin(m_commandIdsAttrPtr.GetCount(), m_requestHandlersCompPtr.GetCount());
-		
+
 		for (int i = 0; i < handlersCount; ++i){
 			QByteArray registeredCommandId = m_commandIdsAttrPtr[i];
 			IRequestServlet* handlerPtr = m_requestHandlersCompPtr[i];
@@ -171,5 +249,4 @@ void CHttpRootServletComp::OnComponentCreated()
 
 
 } // namespace imtrest
-
 

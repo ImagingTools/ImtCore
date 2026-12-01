@@ -69,6 +69,7 @@ declare_target_dependencies(imtcolorsdl				imtbasesdl imtcol)
 declare_target_dependencies(imtdesksdl				imtbasesdl imtdesk)
 declare_target_dependencies(imttagsdl				imtbasesdl imttag)
 declare_target_dependencies(imtlicsdl				imtbasesdl imtlic)
+declare_target_dependencies(imtnotifysdl			imtbasesdl imtnotify)
 declare_target_dependencies(imtpaysdl				imtbasesdl)
 declare_target_dependencies(controlsgallerysdl		imtbasesdl imtservergql)
 
@@ -81,7 +82,8 @@ declare_target_dependencies(imtaccount				imtbase Acf::iimg)
 declare_target_dependencies(imtapp					Acf::ifile)
 declare_target_dependencies(imtauth					imtdoc imtlic imtmail Qt${QT_VERSION_MAJOR}::Widgets Qt${QT_VERSION_MAJOR}::Gui Qt${QT_VERSION_MAJOR}::Svg)
 declare_target_dependencies(imtauthdb				imtdb imtgql Qt${QT_VERSION_MAJOR}::Sql)
-declare_target_dependencies(imtauthgql				imtservergql Qt${QT_VERSION_MAJOR}::Sql)
+# imtnotifygql: the server registries of imtauthgql (AuthorizableServerFramework.acc, TenantController.acc) contain the notification center
+declare_target_dependencies(imtauthgql				imtservergql imtnotifygql Qt${QT_VERSION_MAJOR}::Sql)
 declare_target_dependencies(imtauthgui				imtaccount imtgui imtqml)
 declare_target_dependencies(imtchat					imtdb Qt${QT_VERSION_MAJOR}::Sql)
 declare_target_dependencies(imtchatdb				imtchat Qt${QT_VERSION_MAJOR}::Sql)
@@ -97,7 +99,7 @@ declare_target_dependencies(imtdbgql				imtservergql Qt${QT_VERSION_MAJOR}::WebS
 declare_target_dependencies(imtdbgui				Acf::iqtgui imtdb)
 declare_target_dependencies(imtdesk					imtauth)
 declare_target_dependencies(imtdeskdb				imtdb imtdesk imtgql Qt${QT_VERSION_MAJOR}::Sql)
-declare_target_dependencies(imtdeskgql				imtchat imtdesksdl imtservergql)
+declare_target_dependencies(imtdeskgql				imtchat imtdesksdl imtservergql imtnotify)
 declare_target_dependencies(imttag					imtauth imtcol)
 declare_target_dependencies(imttagdb				imtdb imttag Qt${QT_VERSION_MAJOR}::Sql)
 declare_target_dependencies(imttaggql				imttagsdl imtservergql imtlic)
@@ -128,6 +130,10 @@ declare_target_dependencies(imtloggui				Acf::iqtgui imtlog Qt${QT_VERSION_MAJOR
 declare_target_dependencies(imtmail					Acf::iprm)
 declare_target_dependencies(imtmdbx					imtbasesdl imtdb imtserverapp)
 declare_target_dependencies(imtmongo				imtdb)
+declare_target_dependencies(imtnotify				imtbase)
+declare_target_dependencies(imtnotifydb				imtdb imtnotify Qt${QT_VERSION_MAJOR}::Sql)
+declare_target_dependencies(imtnotifygql			imtnotifysdl imtservergql imtclientgql)
+declare_target_dependencies(imtpermtest				imtlic Qt${QT_VERSION_MAJOR}::Test)
 declare_target_dependencies(imtpy					AcfSln::iproc)
 declare_target_dependencies(imtqml					Acf::iqtgui imtclientgql imtcom imtdoc imtgql Qt${QT_VERSION_MAJOR}::Quick Qt${QT_VERSION_MAJOR}::Qml Qt${QT_VERSION_MAJOR}::QuickWidgets Qt${QT_VERSION_MAJOR}::Concurrent)
 declare_target_dependencies(imtqml2d				Acf::iimg)
@@ -164,6 +170,5 @@ declare_target_dependencies(imtstylecontrolsqml		imtqml imtgui imtstyle)
 
 # --- Arxc-generated static libraries ----------------------------------------
 declare_target_dependencies(ImtCoreLoc				AcfSln::AcfSlnLoc)
-
 
 

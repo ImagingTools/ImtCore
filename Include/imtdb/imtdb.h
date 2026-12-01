@@ -3,9 +3,12 @@
 
 
 // Qt includes
+#include <QtCore/QDateTime>
 #include <QtCore/QString>
+#include <QtCore/QStringList>
 
 // ImtCore includes
+#include <imtbase/ITimeFilterParam.h>
 #include <imtdb/IDatabaseEngine.h>
 
 
@@ -183,6 +186,18 @@ QString EscapeSql(const QString& value);
 
 
 /**
+ * \brief Splits an SQL script into its statements at the semicolons outside of literals, identifiers and comments.
+ *
+ * A semicolon inside a '...' literal, a "..." identifier, a -- comment or a block comment does not end a statement,
+ * so values escaped with EscapeSql() keep their semicolons. Empty statements are not returned.
+ *
+ * \param sqlQuery The SQL script.
+ * \return The statements without their terminating semicolons.
+ */
+QStringList SplitSqlStatements(const QString& sqlQuery);
+
+
+/**
  * \brief Quotes an SQL identifier (e.g. table or column name) for safe use in SQL statements.
  *
  * Wraps the identifier in double quotes and doubles any embedded double-quote characters,
@@ -265,6 +280,37 @@ QString SqlValue(int value, bool useDefaultIfEmpty = false);
  * \return "NULL" or "DEFAULT" if the input is 0.0, otherwise the string representation of the double.
  */
 QString SqlValue(double value, bool useDefaultIfEmpty = false);
+
+
+/**
+ * \brief The UTC times a time filter selects: from \a begin (inclusive) to \a end (exclusive).
+ *
+ * An invalid time leaves that side open. The units are counted from \a now: "for" goes back by the multiplier,
+ * "current" starts at the beginning of the unit, "last" is the whole previous unit. A custom range takes whole days,
+ * its end day included, as the time filter of the client chooses days.
+ */
+void GetTimeFilterBounds(const imtbase::ITimeFilterParam& timeFilter, const QDateTime& now, QDateTime& begin, QDateTime& end);
+
+
+/**
+ * \brief Adds a column to an existing table that was created before the column existed.
+ *
+ * A table created by its auto-creation script is never created again, so a column added to the script reaches
+ * the old tables only this way.
+ *
+ * \param databaseEngine  The engine of the database holding the table.
+ * \param tableName       The quoted table name, with the schema if any (e.g. "TenantEntityBindings").
+ * \param columnName      The column name, unquoted.
+ * \param columnType      The SQL type of the column, e.g. INTEGER or TEXT.
+ * \param defaultValue    [optional] The SQL literal of the default; with one the column is NOT NULL (where the database allows it).
+ * \return False if the columns could not be read or the column could not be added.
+ */
+bool AddColumnIfMissing(
+			const IDatabaseEngine& databaseEngine,
+			const QString& tableName,
+			const QString& columnName,
+			const QString& columnType,
+			const QString& defaultValue = QString());
 
 
 } // namespace imtdb

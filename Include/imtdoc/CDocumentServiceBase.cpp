@@ -13,6 +13,7 @@
 // ACF includes
 #include <imod/IModel.h>
 #include <imod/IObserver.h>
+#include <istd/CChangeGroup.h>
 #include <istd/CChangeNotifier.h>
 
 // ImtCore includes
@@ -202,11 +203,48 @@ IDocumentService::DocumentList CDocumentServiceBase::GetOpenedDocumentList(const
 		info.hasNameProvider = HasDocumentNameProvider(workingDocumentPtr->typeId);
 		info.isLoading = workingDocumentPtr->isLoading;
 		info.singleDocumentInstance = workingDocumentPtr->singleDocumentInstance;
+		info.isReadOnly = workingDocumentPtr->isReadOnly;
 
 		list.append(info);
 	}
 
 	return list;
+}
+
+
+// protected methods — reimplemented (imtdoc::IDocumentService)
+
+IDocumentService::OperationStatus CDocumentServiceBase::AccessDocument(
+			const QByteArray& userId,
+			const QByteArray& documentId,
+			IDocumentAccessor& accessor)
+{
+	QMutexLocker locker(&m_mutex);
+
+	OperationStatus validationStatus;
+	if (!ValidateInputParams(userId, documentId, validationStatus)){
+		return validationStatus;
+	}
+
+	WorkingDocument& workingDocument = m_documents[documentId];
+
+	if (workingDocument.isLoading || !workingDocument.objectPtr.IsValid()){
+		return OS_FAILED;
+	}
+
+	istd::IChangeable& document = *workingDocument.objectPtr;
+
+	if (accessor.IsReadOnlyAccess()){
+		return accessor.Access(document) ? OS_OK : OS_FAILED;
+	}
+
+	if (workingDocument.isReadOnly){
+		return OS_FAILED;
+	}
+
+	istd::CChangeGroup changeGroup(&document);
+
+	return accessor.Access(document) ? OS_OK : OS_FAILED;
 }
 
 
@@ -552,6 +590,12 @@ IDocumentService::OperationStatus CDocumentServiceBase::SetDocumentName(
 		}
 
 		WorkingDocument& document = m_documents[documentId];
+		if (document.isReadOnly){
+			notifier.Abort();
+
+			return OS_FAILED;
+		}
+
 		if (document.name == documentName){
 			notifier.Abort();
 
@@ -649,7 +693,7 @@ IDocumentService::OperationStatus CDocumentServiceBase::SetDocumentData(
 
 	WorkingDocument* workingDocumentPtr = &m_documents[documentId];
 
-	if (workingDocumentPtr->isLoading){
+	if (workingDocumentPtr->isLoading || workingDocumentPtr->isReadOnly){
 		return OS_FAILED;
 	}
 
@@ -673,7 +717,7 @@ IDocumentService::OperationStatus CDocumentServiceBase::ExecuteDocumentMethod(
 
 	WorkingDocument& workingDocument = m_documents[documentId];
 
-	if (workingDocument.isLoading){
+	if (workingDocument.isLoading || workingDocument.isReadOnly){
 		return OS_FAILED;
 	}
 
@@ -694,7 +738,8 @@ IDocumentService::OperationStatus CDocumentServiceBase::GetDocumentUndoManager(
 		return validationStatus;
 	}
 
-	undoManagerPtr = m_documents[documentId].undoManagerPtr.GetPtr();
+	undoManagerPtr = m_documents[documentId].isReadOnly ?
+		nullptr : m_documents[documentId].undoManagerPtr.GetPtr();
 
 	return OS_OK;
 }
@@ -1051,6 +1096,12 @@ iprm::IParamsSetUniquePtr CDocumentServiceBase::CreateDocumentSourceParams(const
 }
 
 
+istd::IChangeableSharedPtr CDocumentServiceBase::CreateObjectFromSourceRef(const QByteArray& /*typeId*/, const QByteArray& /*documentSourceRef*/) const
+{
+	return istd::IChangeableSharedPtr();
+}
+
+
 QString CDocumentServiceBase::GetDefaultDocumentName(const WorkingDocument& /*document*/) const
 {
 	return QString();
@@ -1067,7 +1118,8 @@ bool CDocumentServiceBase::ValidateDocumentData(
 			const WorkingDocument& /*document*/,
 			OperationStatus& status,
 			QString* errorMessage,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
+			const imtbase::IOperationContext* /*operationContextPtr*/,
+			const QByteArray& /*languageId*/) const
 {
 	status = OS_OK;
 	if (errorMessage != nullptr){

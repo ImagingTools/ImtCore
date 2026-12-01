@@ -13,7 +13,6 @@
 // ImtCore includes
 #include <imtauth/CDocumentShareInfo.h>
 #include <imtauth/CTenantFilterParam.h>
-#include <imtauth/ITenantRelationshipProvider.h>
 
 
 namespace
@@ -35,6 +34,7 @@ void FillSampleShare(imtauth::IDocumentShareInfo& share)
 	share.SetStatus(imtauth::IDocumentShareInfo::DSS_ACTIVE);
 	share.SetValidUntil(QDateTime::fromString("2030-01-01T00:00:00.000Z", Qt::ISODateWithMs));
 	share.SetMessage("Please review");
+	share.SetContractId("contract-1");
 	share.SetCreatedByUserId("user-1");
 	share.SetCreatedAt(QDateTime::fromString("2026-10-21T10:00:00.000Z", Qt::ISODateWithMs));
 	share.SetUpdatedAt(QDateTime::fromString("2026-10-21T11:00:00.000Z", Qt::ISODateWithMs));
@@ -76,6 +76,7 @@ void CDocumentShareTest::testShare_SerializeRoundTrip()
 	QVERIFY(target.IsEqual(source));
 	QCOMPARE(target.GetTargetGroupIds(), QByteArrayList({"group-1", "group-2"}));
 	QCOMPARE(target.GetEntityName(), QString("Account; with separator"));
+	QCOMPARE(target.GetContractId(), QByteArray("contract-1"));
 }
 
 
@@ -117,6 +118,7 @@ void CDocumentShareTest::testTenantFilter_DefaultsSelectOwnDocuments()
 	imtauth::CTenantFilterParam filter;
 
 	QCOMPARE(filter.GetSharingScope(), imtauth::SS_OWN);
+	QCOMPARE(filter.GetTenantType(), imtbase::TT_ORGANIZATION);
 	QCOMPARE(filter.GetMinimumAccessLevel(), imtauth::IDocumentShareInfo::DAL_VIEW);
 	QVERIFY(!filter.IsGroupRestrictionEnabled());
 	QVERIFY(filter.GetUserGroupIds().isEmpty());
@@ -127,6 +129,7 @@ void CDocumentShareTest::testTenantFilter_SerializeRoundTrip()
 {
 	imtauth::CTenantFilterParam source;
 	source.SetTenantId("tenant-1");
+	source.SetTenantType(imtbase::TT_USER);
 	source.SetSharingScope(imtauth::SS_INCOMING);
 	source.SetMinimumAccessLevel(imtauth::IDocumentShareInfo::DAL_EDIT);
 	source.SetUserGroupIds(QByteArrayList{"group-1", "group-2"}, true);
@@ -135,6 +138,7 @@ void CDocumentShareTest::testTenantFilter_SerializeRoundTrip()
 	QVERIFY(DeserializeFromBytes(target, SerializeToBytes(source)));
 
 	QCOMPARE(target.GetTenantId(), QByteArray("tenant-1"));
+	QCOMPARE(target.GetTenantType(), imtbase::TT_USER);
 	QCOMPARE(target.GetSharingScope(), imtauth::SS_INCOMING);
 	QCOMPARE(target.GetMinimumAccessLevel(), imtauth::IDocumentShareInfo::DAL_EDIT);
 	QCOMPARE(target.GetUserGroupIds(), QByteArrayList({"group-1", "group-2"}));
@@ -164,6 +168,12 @@ void CDocumentShareTest::testTenantFilter_SerializationDiffersBySharing()
 	// Users of different groups must not share a cached selection
 	QVERIFY(SerializeToBytes(groupFilter) != SerializeToBytes(otherGroupFilter));
 	QVERIFY(SerializeToBytes(groupFilter) != SerializeToBytes(scopeFilter));
+
+	// A personal space must not share a cached selection with an organization of the same ID
+	imtauth::CTenantFilterParam userFilter;
+	QVERIFY(userFilter.CopyFrom(baseFilter));
+	userFilter.SetTenantType(imtbase::TT_USER);
+	QVERIFY(SerializeToBytes(userFilter) != baseData);
 }
 
 
@@ -171,6 +181,7 @@ void CDocumentShareTest::testTenantFilter_CopyFrom()
 {
 	imtauth::CTenantFilterParam source;
 	source.SetTenantId("tenant-1");
+	source.SetTenantType(imtbase::TT_USER);
 	source.SetFilterMode(imtauth::TFM_EXCLUDE);
 	source.SetSharingScope(imtauth::SS_OUTGOING);
 	source.SetMinimumAccessLevel(imtauth::IDocumentShareInfo::DAL_OWNER);
@@ -178,29 +189,13 @@ void CDocumentShareTest::testTenantFilter_CopyFrom()
 
 	imtauth::CTenantFilterParam target;
 	QVERIFY(target.CopyFrom(source));
+	QCOMPARE(target.GetTenantType(), imtbase::TT_USER);
 	QCOMPARE(SerializeToBytes(target), SerializeToBytes(source));
 
 	QVERIFY(target.ResetData());
+	QCOMPARE(target.GetTenantType(), imtbase::TT_ORGANIZATION);
 	QCOMPARE(target.GetSharingScope(), imtauth::SS_OWN);
 	QVERIFY(!target.IsGroupRestrictionEnabled());
-}
-
-
-void CDocumentShareTest::testRelationshipValidity_OpenBounds()
-{
-	QVERIFY(imtauth::IsTenantRelationshipValidNow(QString(), QString()));
-}
-
-
-void CDocumentShareTest::testRelationshipValidity_Bounds()
-{
-	const QDateTime now = QDateTime::currentDateTimeUtc();
-	const QString past = now.addDays(-1).toString(Qt::ISODateWithMs);
-	const QString future = now.addDays(1).toString(Qt::ISODateWithMs);
-
-	QVERIFY(imtauth::IsTenantRelationshipValidNow(past, future));
-	QVERIFY(!imtauth::IsTenantRelationshipValidNow(future, QString()));
-	QVERIFY(!imtauth::IsTenantRelationshipValidNow(QString(), past));
 }
 
 

@@ -71,6 +71,10 @@ QNetworkRequest* CGqlClientEngineComp::CreateNetworkRequest(const imtgql::IGqlRe
 
 	networkRequest->setUrl(url);
 
+	if (m_clientProductIdAttrPtr.IsValid() && !(*m_clientProductIdAttrPtr).isEmpty()){
+		networkRequest->setRawHeader(imtbase::s_productIdHeaderId, *m_clientProductIdAttrPtr);
+	}
+
 	const imtgql::IGqlContext* contextPtr = request.GetRequestContext();
 	if (contextPtr != nullptr){
 		QByteArray productId = contextPtr->GetProductId();
@@ -87,6 +91,18 @@ QNetworkRequest* CGqlClientEngineComp::CreateNetworkRequest(const imtgql::IGqlRe
 		if (!languageId.isEmpty()){
 			networkRequest->setRawHeader(imtbase::s_languageIdHeaderId, languageId);
 		}
+
+		// A forwarded request keeps its ID: the remote server names it in the DocumentChanged notification
+		QByteArray requestId = contextPtr->GetHeaders().value(imtbase::s_requestIdHeaderId.toLower());
+		if (!requestId.isEmpty()){
+			networkRequest->setRawHeader(imtbase::s_requestIdHeaderId, requestId);
+		}
+	}
+
+	// It names the product only: the rights of a request come from the token of its user
+	const QByteArray serverToken = m_serverCredentialCompPtr.IsValid() ? m_serverCredentialCompPtr->GetServerToken() : QByteArray();
+	if (!serverToken.isEmpty()){
+		networkRequest->setRawHeader(imtbase::s_serverTokenHeaderId, serverToken);
 	}
 
 	const QByteArray protocolVersion = request.GetProtocolVersion();

@@ -32,6 +32,8 @@ QtObject {
 	signal startCloseDocument(string documentId)
 	signal documentClosed(string documentId)
 	signal closeDocumentFailed(string documentId, string message)
+	// The document stays open: the user cancelled the close, or the save before it was refused or failed
+	signal closeDocumentCancelled(string documentId)
 	// The server no longer has the document; emitted right before documentClosed().
 	signal documentLost(string documentId, string documentName)
 
@@ -58,13 +60,16 @@ QtObject {
 	signal requestDocumentName(string documentId, string typeId)
 	signal documentNameChanged(string documentId, string oldName, string newName)
 	signal documentIsDirtyChanged(string documentId, bool isDirty)
+	signal documentIsReadOnlyChanged(string documentId)
 
 	signal startUndoInfoReceive(string documentId)
 	signal undoInfoReceived(string documentId, int availableUndoSteps, int availableRedoSteps, bool isDirty)
 	signal undoInfoReceiveFailed(string documentId, string message)
 
 	// typeOperation: NewDocumentCreated, DocumentOpened, DocumentChanged, DocumentSaved, DocumentClosed
-	signal documentManagerChanged(string typeOperation, string objectId, string documentId, string documentName)
+	// DocumentChanged only: sourceId - what made the change (see DocumentRepresentationController.updateDocumentFromRepresentation), empty if unknown;
+	// changeIds - the changed parts of the document, empty when unknown (see DocumentRepresentationController.isUpdateRequired)
+	signal documentManagerChanged(string typeOperation, string objectId, string documentId, string documentName, string sourceId, var changeIds)
 	signal documentDataLoaded(string documentId)
 	signal startUpdateRepresentation(string documentId, var representation)
 	signal documentRepresentationUpdated(string documentId, var representation)
@@ -100,6 +105,10 @@ QtObject {
 	}
 
 	onUndoInfoReceived: {
+		let index = getDocumentIndexByDocumentId(documentId)
+		if (index >= 0){
+			__internal.openedDocuments[index].undoStepCount = availableUndoSteps
+		}
 		setDocumentIsDirty(documentId, isDirty)
 	}
 
@@ -212,8 +221,45 @@ QtObject {
 		return resolvedName
 	}
 
-	function closeDocument(documentId){
+	// force - closes without asking about unsaved changes
+	function closeDocument(documentId, force){
 		console.warn("closeDocument() should be implemented in a subclass")
+	}
+
+	// Closes the document as closeDocument() does: callback(true) once it is closed, callback(false) when it stays open
+	function tryCloseDocument(documentId, callback){
+		if (!documentIsOpened(documentId)){
+			callback(true)
+			return
+		}
+
+		let finish = null
+		let closedFunc = function(closedDocumentId){
+			if (closedDocumentId === documentId){
+				finish(true)
+			}
+		}
+		let cancelledFunc = function(cancelledDocumentId){
+			if (cancelledDocumentId === documentId){
+				finish(false)
+			}
+		}
+		let failedFunc = function(failedDocumentId, message){
+			if (failedDocumentId === documentId){
+				finish(false)
+			}
+		}
+		finish = function(closed){
+			documentClosed.disconnect(closedFunc)
+			closeDocumentCancelled.disconnect(cancelledFunc)
+			closeDocumentFailed.disconnect(failedFunc)
+			callback(closed)
+		}
+
+		documentClosed.connect(closedFunc)
+		closeDocumentCancelled.connect(cancelledFunc)
+		closeDocumentFailed.connect(failedFunc)
+		closeDocument(documentId)
 	}
 
 	function doUndo(documentId, steps){
@@ -476,6 +522,23 @@ QtObject {
 		return __internal.openedDocuments[index].isDirty
 	}
 
+	// A new document nobody has edited yet: the server keeps it dirty, yet closing it loses nothing
+	function documentIsUntouchedNew(documentId){
+		let index = getDocumentIndexByDocumentId(documentId)
+		if (index < 0){
+			return false
+		}
+
+		let docData = __internal.openedDocuments[index]
+		return docData.isNew && docData.undoStepCount === 0
+	}
+
+	// A read-only document (e.g. opened from an object revision) can only be closed.
+	// The flag comes from the server only (DocumentInfo.isReadOnly).
+	function documentIsReadOnly(documentId){
+		return __internal.readOnlyDocumentIds[documentId] === true
+	}
+
 	function documentIsClosing(documentId){
 		let index = getDocumentIndexByDocumentId(documentId)
 		if (index < 0){
@@ -604,6 +667,18 @@ QtObject {
 		__internal.maybeEmitDocumentReady(documentId)
 	}
 
+	// A view the editor of the document creates itself, e.g. a page of the editor: the hosts do not create it, so it brings its representation controller
+	function onEmbeddedViewCreated(documentId, view, viewTypeId, representationControllerComp){
+		let index = getDocumentIndexByDocumentId(documentId)
+		if (index < 0 || !view || !viewTypeId || !representationControllerComp){
+			console.error("Unable to add embedded view '" + viewTypeId + "' to document '" + documentId + "'")
+			return
+		}
+
+		__internal.openedDocuments[index].embeddedControllerComps[viewTypeId] = representationControllerComp
+		__internal.openedDocuments[index].addView(viewTypeId, view)
+	}
+
 	function getDocumentServiceActiveView(){
 		return __internal.documentManagerActiveView
 	}
@@ -629,8 +704,15 @@ QtObject {
 	// to apply the standard DocumentService state transitions.
 
 	// isDataLoaded === true: the server already has the data, no DocumentDataLoaded notification is awaited.
-	function handleDocumentOpened(documentId, objectId, objectTypeId, documentName, hasNameProvider, isDirty, isDataLoaded){
+	// isReadOnly === true: the document can only be closed (e.g. it was opened from an object revision).
+	function handleDocumentOpened(documentId, objectId, objectTypeId, documentName, hasNameProvider, isDirty, isDataLoaded, isReadOnly){
 		setAutoNamedTypeId(objectTypeId, hasNameProvider)
+		if (isReadOnly === true){
+			let wasReadOnly = documentIsReadOnly(documentId)
+			__internal.readOnlyDocumentIds[documentId] = true
+			if (!wasReadOnly)
+				documentIsReadOnlyChanged(documentId)
+		}
 		setDocumentName(documentId, documentName)
 
 		// The document may already be known locally, e.g. when the
@@ -788,6 +870,7 @@ QtObject {
 		property var openedDocuments: [] // Array of objects {id, name, model, view, isDirty}
 		property var cachedDocumentNames: ({}) // DocumentId -> Name
 		property var cachedDocumentObjectIds: ({}) // DocumentId -> ObjectId
+		property var readOnlyDocumentIds: ({}) // DocumentId -> true for documents the server opened read-only
 		property var documentSaveNameResolvers: ({}) // DocumentId -> function(documentId): string
 		property var pendingDataLoaded: ({}) // DocumentId -> true for early DocumentDataLoaded notifications
 		property var autoNamedTypeIds: ({}) // TypeId -> true for types with automatic name providers
@@ -805,10 +888,13 @@ QtObject {
 				property string objectId: ""
 				property bool isDirty: false
 				property bool isNew: true
+				property int undoStepCount: 0
 				property bool isLoading: false
 				property bool isClosing: false
 				property bool representationReceived: false
 				property var views: ({})
+				// ViewTypeId -> representation controller factory of an embedded view (see onEmbeddedViewCreated)
+				property var embeddedControllerComps: ({})
 				property DocumentDecorator documentDecorator: DocumentDecorator {
 					documentId: documentData.id
 					documentName: documentData.name
@@ -838,7 +924,9 @@ QtObject {
 				signal viewAdded(string viewTypeId, var view)
 
 				onViewAdded: {
-					let representationControllerFactory = root.getDocumentRepresentationControllerFactory(typeId, viewTypeId)
+					let representationControllerFactory = viewTypeId in embeddedControllerComps
+								? embeddedControllerComps[viewTypeId]
+								: root.getDocumentRepresentationControllerFactory(typeId, viewTypeId)
 					if (representationControllerFactory === null){
 						console.error("Unable to register view '"+viewTypeId+"' to document '"+id+"'")
 						return
@@ -912,6 +1000,7 @@ QtObject {
 			delete pendingDataLoaded[documentId]
 			delete readyEmitted[documentId]
 			delete cachedDocumentObjectIds[documentId]
+			delete readOnlyDocumentIds[documentId]
 			delete documentSaveNameResolvers[documentId]
 			let documentData = openedDocuments[index]
 			openedDocuments.splice(index, 1)
