@@ -18,6 +18,7 @@
 
 // ImtCore includes
 #include <imtcrypt/CFileSecretStoreComp.h>
+#include <imtcrypt/CMasterKeyRecovery.h>
 #include <imtcrypt/CMasterKeyWrapperComp.h>
 #include <imtcrypt/CPlatformMasterKeySourceComp.h>
 
@@ -28,6 +29,7 @@ namespace
 
 typedef imtcrypt::ISecretStore Store;
 typedef imtcrypt::IMasterKeySource Source;
+typedef imtcrypt::ISecretStoreMaintenance Maintenance;
 
 
 /**
@@ -69,9 +71,38 @@ public:
 			return false;
 		}
 
+		// Another key for every source of the test, as random keys would be
+		static int s_keyCount = 0;
+		++s_keyCount;
 		++m_createCount;
-		m_key = QByteArray(KEY_SIZE, char(0x40 + m_createCount));
+		m_key = QByteArray(KEY_SIZE, char(0x40 + s_keyCount));
 		key = m_key;
+
+		return true;
+	}
+
+	virtual bool StoreMasterKey(const QByteArray& key, QString& errorMessage) override
+	{
+		if (m_isFailing || !m_key.isEmpty() || key.size() != KEY_SIZE){
+			errorMessage = QStringLiteral("refused");
+
+			return false;
+		}
+
+		m_key = key;
+
+		return true;
+	}
+
+	virtual bool ReplaceMasterKey(const QByteArray& key, QString& errorMessage) override
+	{
+		if (m_isFailing || m_isReplaceFailing || m_key.isEmpty() || key.size() != KEY_SIZE){
+			errorMessage = QStringLiteral("refused");
+
+			return false;
+		}
+
+		m_key = key;
 
 		return true;
 	}
@@ -83,6 +114,7 @@ public:
 
 	QByteArray m_key;
 	bool m_isFailing = false;
+	bool m_isReplaceFailing = false;
 	int m_createCount = 0;
 	mutable int m_loadCount = 0;
 };
@@ -498,6 +530,273 @@ void CSecretStoreTest::testStore_LimitsAreKept()
 }
 
 
+void CSecretStoreTest::testStore_Status()
+{
+	QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	const QString filePath = dir.filePath("store.json");
+	CStoreFixture fixture(filePath);
+	Maintenance& maintenance = *fixture.store;
+
+	Maintenance::Status status = maintenance.GetStatus();
+	QVERIFY(status.isReadable);
+	QVERIFY(status.isKeyMissing);
+	QVERIFY(!status.isKeyAvailable);
+	QCOMPARE(status.secretCount, 0);
+	QVERIFY(status.problem.isEmpty());
+	QCOMPARE(status.keyProtection, QStringLiteral("Test"));
+
+	QVERIFY(fixture.store->SetSecret("a", "1"));
+	QVERIFY(fixture.store->SetSecret("b", "2"));
+	status = maintenance.GetStatus();
+	QVERIFY(status.isKeyAvailable);
+	QCOMPARE(status.secretCount, 2);
+	QCOMPARE(status.keyId, imtcrypt::CMasterKeyWrapperComp::CalculateKeyId(fixture.source->m_key));
+	QVERIFY(status.foreignKeyIds.isEmpty());
+	QVERIFY(status.problem.isEmpty());
+
+	// The key is lost: a problem, with the ID of the key to restore
+	CStoreFixture lost(filePath);
+	status = lost.store->GetStatus();
+	QVERIFY(status.isKeyMissing);
+	QVERIFY(!status.problem.isEmpty());
+	QCOMPARE(status.foreignKeyIds, QByteArrayList({imtcrypt::CMasterKeyWrapperComp::CalculateKeyId(fixture.source->m_key)}));
+
+	QVERIFY(WriteFile(filePath, "{ damaged"));
+	status = maintenance.GetStatus();
+	QVERIFY(!status.isReadable);
+	QVERIFY(!status.problem.isEmpty());
+}
+
+
+void CSecretStoreTest::testRecovery_Document()
+{
+	const QByteArray masterKey(Source::KEY_SIZE, 'K');
+	const QByteArray passphrase = "a long recovery passphrase";
+	QString errorMessage;
+
+	// The lowest cost keeps the test fast; the default is 2^17
+	const QByteArray document = imtcrypt::CMasterKeyRecovery::CreateRecoveryDocument(masterKey, passphrase, errorMessage, 14);
+	QVERIFY2(!document.isEmpty(), qPrintable(errorMessage));
+	QVERIFY(!document.contains(masterKey));
+	QVERIFY(!document.contains(masterKey.toBase64()));
+
+	QByteArray key;
+	QByteArray keyId;
+	QVERIFY(imtcrypt::CMasterKeyRecovery::OpenRecoveryDocument(document, passphrase, key, keyId, errorMessage));
+	QCOMPARE(key, masterKey);
+	QCOMPARE(keyId, imtcrypt::CMasterKeyWrapperComp::CalculateKeyId(masterKey));
+
+	QVERIFY(!imtcrypt::CMasterKeyRecovery::OpenRecoveryDocument(document, "a wrong recovery passphrase", key, keyId, errorMessage));
+
+	// Short passphrases, wrong keys and costs out of range are refused
+	QVERIFY(imtcrypt::CMasterKeyRecovery::CreateRecoveryDocument(masterKey, "short", errorMessage, 14).isEmpty());
+	QVERIFY(imtcrypt::CMasterKeyRecovery::CreateRecoveryDocument(QByteArray(16, 'K'), passphrase, errorMessage, 14).isEmpty());
+	QVERIFY(imtcrypt::CMasterKeyRecovery::CreateRecoveryDocument(masterKey, passphrase, errorMessage, 13).isEmpty());
+	QVERIFY(imtcrypt::CMasterKeyRecovery::CreateRecoveryDocument(masterKey, passphrase, errorMessage, 21).isEmpty());
+
+	// Changed fields: a file must not choose the cost or another key ID
+	const QJsonObject root = QJsonDocument::fromJson(document).object();
+	QJsonObject changed = root;
+	changed.insert("keyId", "0011223344556677");
+	QVERIFY(!imtcrypt::CMasterKeyRecovery::OpenRecoveryDocument(QJsonDocument(changed).toJson(), passphrase, key, keyId, errorMessage));
+	changed = root;
+	QJsonObject kdf = root.value("kdf").toObject();
+	kdf.insert("costLog2", 30);
+	changed.insert("kdf", kdf);
+	QVERIFY(!imtcrypt::CMasterKeyRecovery::OpenRecoveryDocument(QJsonDocument(changed).toJson(), passphrase, key, keyId, errorMessage));
+	changed = root;
+	kdf = root.value("kdf").toObject();
+	kdf.insert("r", 1);
+	changed.insert("kdf", kdf);
+	QVERIFY(!imtcrypt::CMasterKeyRecovery::OpenRecoveryDocument(QJsonDocument(changed).toJson(), passphrase, key, keyId, errorMessage));
+	QVERIFY(!imtcrypt::CMasterKeyRecovery::OpenRecoveryDocument("{}", passphrase, key, keyId, errorMessage));
+}
+
+
+void CSecretStoreTest::testRecovery_ExportAndImport()
+{
+	QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	const QString filePath = dir.filePath("store.json");
+	CStoreFixture fixture(filePath);
+	QVERIFY(fixture.store->SetSecret("db/password", "database secret"));
+	QVERIFY(fixture.store->SetSecret("smtp/password", "mail secret"));
+
+	const QByteArray passphrase = "correct horse battery staple";
+	QByteArray document;
+	QString errorMessage;
+	QVERIFY(!fixture.store->ExportRecovery("short", document, errorMessage));
+	QVERIFY2(fixture.store->ExportRecovery(passphrase, document, errorMessage), qPrintable(errorMessage));
+
+	// A key that exists is never overwritten by an import
+	QVERIFY(!fixture.store->ImportRecovery(document, passphrase, errorMessage));
+
+	// A new machine: the store file is there, the master key is not
+	CStoreFixture restored(filePath);
+	QByteArray secret;
+	QCOMPARE(restored.store->GetSecret("db/password", secret), Store::RR_UNAVAILABLE);
+	QVERIFY(!restored.store->ImportRecovery(document, "wrong but long passphrase", errorMessage));
+	QVERIFY(restored.source->m_key.isEmpty());
+
+	// The recovery file of another store does not fit these secrets
+	QTemporaryDir otherDir;
+	CStoreFixture other(otherDir.filePath("store.json"));
+	QVERIFY(other.store->SetSecret("x", "y"));
+	QByteArray otherDocument;
+	QVERIFY(other.store->ExportRecovery(passphrase, otherDocument, errorMessage));
+	QVERIFY(!restored.store->ImportRecovery(otherDocument, passphrase, errorMessage));
+	QVERIFY(restored.source->m_key.isEmpty());
+
+	QVERIFY2(restored.store->ImportRecovery(document, passphrase, errorMessage), qPrintable(errorMessage));
+	QCOMPARE(restored.source->m_key, fixture.source->m_key);
+	QCOMPARE(restored.store->GetSecret("db/password", secret), Store::RR_FOUND);
+	QCOMPARE(secret, QByteArray("database secret"));
+	QVERIFY(restored.store->SetSecret("ldap/bind", "directory secret"));
+	QVERIFY(restored.store->GetStatus().problem.isEmpty());
+}
+
+
+void CSecretStoreTest::testRotation_ReplacesKeyAndKeepsValues()
+{
+	QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	const QString filePath = dir.filePath("store.json");
+	CStoreFixture fixture(filePath);
+	QVERIFY(fixture.store->SetSecret("a", "secret of a"));
+	QVERIFY(fixture.store->SetSecret("b", "secret of b"));
+
+	const QByteArray oldKey = fixture.source->m_key;
+	const QByteArray oldKeyId = imtcrypt::CMasterKeyWrapperComp::CalculateKeyId(oldKey);
+	const QJsonObject before = ReadStore(filePath).value("secrets").toObject();
+
+	QByteArray newKeyId;
+	QString errorMessage;
+	QVERIFY2(fixture.store->RotateMasterKey(newKeyId, errorMessage), qPrintable(errorMessage));
+	QVERIFY(newKeyId != oldKeyId);
+	QVERIFY(fixture.source->m_key != oldKey);
+	QCOMPARE(newKeyId, imtcrypt::CMasterKeyWrapperComp::CalculateKeyId(fixture.source->m_key));
+	QVERIFY(!QFile::exists(filePath + ".rotating"));
+
+	// Only the wrapped keys change; the values and versions stay
+	const QJsonObject after = ReadStore(filePath).value("secrets").toObject();
+	for (const QString& name : {QStringLiteral("a"), QStringLiteral("b")}){
+		QCOMPARE(after.value(name).toObject().value("keyId").toString().toLatin1(), newKeyId);
+		QCOMPARE(after.value(name).toObject().value("value"), before.value(name).toObject().value("value"));
+		QCOMPARE(after.value(name).toObject().value("version"), before.value(name).toObject().value("version"));
+		QVERIFY(after.value(name).toObject().value("wrappedKey") != before.value(name).toObject().value("wrappedKey"));
+	}
+
+	QByteArray secret;
+	QCOMPARE(fixture.store->GetSecret("a", secret), Store::RR_FOUND);
+	QCOMPARE(secret, QByteArray("secret of a"));
+
+	// Another process starting with the new key reads everything
+	CStoreFixture second(filePath);
+	second.source->m_key = fixture.source->m_key;
+	QCOMPARE(second.store->GetSecret("b", secret), Store::RR_FOUND);
+	QCOMPARE(secret, QByteArray("secret of b"));
+
+	// A store without a key cannot be rotated
+	QTemporaryDir emptyDir;
+	CStoreFixture empty(emptyDir.filePath("store.json"));
+	QVERIFY(!empty.store->RotateMasterKey(newKeyId, errorMessage));
+}
+
+
+void CSecretStoreTest::testRotation_FailedCommitChangesNothing()
+{
+	QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	const QString filePath = dir.filePath("store.json");
+	CStoreFixture fixture(filePath);
+	QVERIFY(fixture.store->SetSecret("a", "secret of a"));
+
+	QFile file(filePath);
+	QVERIFY(file.open(QIODevice::ReadOnly));
+	const QByteArray content = file.readAll();
+	file.close();
+	const QByteArray oldKey = fixture.source->m_key;
+
+	fixture.source->m_isReplaceFailing = true;
+	QByteArray newKeyId;
+	QString errorMessage;
+	QVERIFY(!fixture.store->RotateMasterKey(newKeyId, errorMessage));
+	QCOMPARE(fixture.source->m_key, oldKey);
+	QVERIFY(!QFile::exists(filePath + ".rotating"));
+	QVERIFY(file.open(QIODevice::ReadOnly));
+	QCOMPARE(file.readAll(), content);
+	file.close();
+
+	// The wrapper still uses the old key
+	QByteArray secret;
+	QCOMPARE(fixture.store->GetSecret("a", secret), Store::RR_FOUND);
+	QVERIFY(fixture.store->SetSecret("b", "secret of b"));
+}
+
+
+void CSecretStoreTest::testRotation_InterruptedRotationIsFinished()
+{
+	QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	const QString filePath = dir.filePath("store.json");
+	CStoreFixture fixture(filePath);
+	QVERIFY(fixture.store->SetSecret("a", "secret of a"));
+
+	QFile file(filePath);
+	QVERIFY(file.open(QIODevice::ReadOnly));
+	const QByteArray oldContent = file.readAll();
+	file.close();
+
+	QByteArray newKeyId;
+	QString errorMessage;
+	QVERIFY(fixture.store->RotateMasterKey(newKeyId, errorMessage));
+	QVERIFY(file.open(QIODevice::ReadOnly));
+	const QByteArray rotatedContent = file.readAll();
+	file.close();
+
+	// The state of a crash after the new key was kept but before the store was replaced
+	QVERIFY(WriteFile(filePath, oldContent));
+	QVERIFY(WriteFile(filePath + ".rotating", rotatedContent));
+
+	CStoreFixture restarted(filePath);
+	restarted.source->m_key = fixture.source->m_key;
+	QByteArray secret;
+	QCOMPARE(restarted.store->GetSecret("a", secret), Store::RR_FOUND);
+	QCOMPARE(secret, QByteArray("secret of a"));
+	QVERIFY(!QFile::exists(filePath + ".rotating"));
+	QCOMPARE(ReadStore(filePath).value("secrets").toObject().value("a").toObject().value("keyId").toString().toLatin1(), newKeyId);
+}
+
+
+void CSecretStoreTest::testRotation_UncommittedJournalIsDropped()
+{
+	QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	const QString filePath = dir.filePath("store.json");
+	CStoreFixture fixture(filePath);
+	QVERIFY(fixture.store->SetSecret("a", "secret of a"));
+
+	// A journal of a key that was never kept (crash before the commit)
+	QJsonObject journal = ReadStore(filePath);
+	QJsonObject secrets = journal.value("secrets").toObject();
+	QJsonObject entry = secrets.value("a").toObject();
+	entry.insert("keyId", "ffffffffffffffff");
+	secrets.insert("a", entry);
+	journal.insert("secrets", secrets);
+	QVERIFY(WriteStore(filePath + ".rotating", journal));
+
+	QByteArray secret;
+	QCOMPARE(fixture.store->GetSecret("a", secret), Store::RR_FOUND);
+	QVERIFY(!QFile::exists(filePath + ".rotating"));
+
+	// A damaged journal is left for the administrator and changes nothing
+	QVERIFY(WriteFile(filePath + ".rotating", "{ damaged"));
+	QCOMPARE(fixture.store->GetSecret("a", secret), Store::RR_FOUND);
+	QVERIFY(QFile::exists(filePath + ".rotating"));
+}
+
+
 void CSecretStoreTest::testWrapper_ContextIsBound()
 {
 	icomp::TSimSharedComponentPtr<CTestMasterKeySourceComp> source;
@@ -630,6 +929,53 @@ void CSecretStoreTest::testPlatformSource_SystemdCredential()
 	QCOMPARE(source->LoadMasterKey(key, errorMessage), Source::KS_FAILED);
 #else
 	QSKIP("systemd credentials exist on Linux only");
+#endif
+}
+
+
+void CSecretStoreTest::testPlatformSource_StoreAndReplace()
+{
+#if defined(Q_OS_LINUX)
+	QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+
+	icomp::TSimSharedComponentPtr<CTestPlatformSourceComp> source;
+	source->SetIdAttr("KeyName", "imtcore-master-key");
+	source->SetStringAttr("KeychainService", "ImtCore");
+	source->SetStringAttr("KeyFilePath", dir.filePath("master.key"));
+	source->SetBoolAttr("MachineScope", false);
+	source->SetBoolAttr("AllowPlainKeyFile", true);
+	source->InitComponent();
+
+	const QByteArray first(Source::KEY_SIZE, '1');
+	const QByteArray second(Source::KEY_SIZE, '2');
+	QString errorMessage;
+	QVERIFY(!source->ReplaceMasterKey(second, errorMessage));
+	QVERIFY(!source->StoreMasterKey(QByteArray(16, '1'), errorMessage));
+	QVERIFY(source->StoreMasterKey(first, errorMessage));
+	QVERIFY(!source->StoreMasterKey(second, errorMessage));
+
+	QByteArray key;
+	QCOMPARE(source->LoadMasterKey(key, errorMessage), Source::KS_AVAILABLE);
+	QCOMPARE(key, first);
+
+	QVERIFY(source->ReplaceMasterKey(second, errorMessage));
+	QCOMPARE(source->LoadMasterKey(key, errorMessage), Source::KS_AVAILABLE);
+	QCOMPARE(key, second);
+	QVERIFY(!QFile::exists(dir.filePath("master.key.lock")));
+	QCOMPARE(QFile::permissions(dir.filePath("master.key")) & (QFileDevice::ReadGroup | QFileDevice::ReadOther | QFileDevice::WriteGroup | QFileDevice::WriteOther), QFileDevice::Permissions());
+
+	// A systemd credential is never written by the application
+	const QString credentialsDirectory = dir.filePath("credentials");
+	QVERIFY(QDir().mkpath(credentialsDirectory));
+	QVERIFY(WriteFile(credentialsDirectory + "/imtcore-master-key", first));
+	source->m_credentialsDirectory = credentialsDirectory;
+	QVERIFY(!source->ReplaceMasterKey(second, errorMessage));
+	QVERIFY(!source->StoreMasterKey(second, errorMessage));
+	QCOMPARE(source->LoadMasterKey(key, errorMessage), Source::KS_AVAILABLE);
+	QCOMPARE(key, first);
+#else
+	QSKIP("The key file is the master key source on Linux only");
 #endif
 }
 

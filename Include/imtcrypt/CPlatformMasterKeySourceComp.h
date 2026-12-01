@@ -45,6 +45,8 @@ public:
 	// reimplemented (IMasterKeySource)
 	virtual KeyState LoadMasterKey(QByteArray& key, QString& errorMessage) const override;
 	virtual bool CreateMasterKey(QByteArray& key, QString& errorMessage) override;
+	virtual bool StoreMasterKey(const QByteArray& key, QString& errorMessage) override;
+	virtual bool ReplaceMasterKey(const QByteArray& key, QString& errorMessage) override;
 	virtual QString GetProtectionName() const override;
 
 	/**
@@ -57,6 +59,11 @@ public:
 	*/
 	static bool CreateKeyFile(const QString& filePath, bool isProtected, bool isMachineScope, QByteArray& key, QString& errorMessage);
 	/**
+		Write \c key to a key file atomically, readable and writable by the owner only.
+		\param isReplacing	False: refuse an existing file. True: refuse a missing file and replace an existing one.
+	*/
+	static bool WriteKeyFile(const QString& filePath, const QByteArray& key, bool isProtected, bool isMachineScope, bool isReplacing, QString& errorMessage);
+	/**
 		Key from the systemd credential \c name in \c credentialsDirectory.
 		KS_MISSING if the directory is empty or holds no such credential.
 	*/
@@ -64,6 +71,8 @@ public:
 
 protected:
 	QString GetKeyFilePath() const;
+	/// Key file on Linux without the systemd credential; empty with an error if that is not allowed
+	QString GetLinuxKeyFilePath(QString& errorMessage) const;
 	/// Value of $CREDENTIALS_DIRECTORY; tests replace it
 	virtual QString GetCredentialsDirectory() const;
 
