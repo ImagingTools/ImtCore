@@ -16,9 +16,13 @@ class CIdentifierManagementTest: public QObject
 private slots:
 	void testLogin_CaseIsIgnored();
 	void testLogin_WildcardsAndPrefixes();
+	void testLogin_NonAsciiAndBackslash();
+	void testLogin_CollectionWithoutKeyColumn();
 	void testLogin_CollectionIgnoringTheFilter();
 	void testLogin_FailedReadsRefuse();
 	void testRoleId_UniqueInProduct();
+	void testKeyColumn_data();
+	void testKeyColumn();
 };
 
 

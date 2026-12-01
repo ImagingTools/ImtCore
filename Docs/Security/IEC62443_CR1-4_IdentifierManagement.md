@@ -31,24 +31,40 @@ gives a user its login checks it without regard to case, through `imtauth::UserI
 - `CUserCollectionControllerComp::FillObjectFromRepresentation` (`UserAdd`, `UserUpdate`)
 - `CUserRepresentationController::FillUserInfoFromRepresentation` (`RegisterUser`)
 - `CUserDocumentValidatorComp`, run when the user document service saves a user
-- `CLdapAuthorizationControllerComp`, a user created at the first LDAP sign-in
+- `CLdapAuthorizationControllerComp`, a user created at the first LDAP sign-in, and an LDAP user whose login is
+  updated at sign-in (found by its SID, signed in with another login format): if the new login belongs to another
+  account in any case, or the users cannot be read, the sign-in is refused instead of renaming the user
 - `CExternalLoginControllerComp`, a user created by an external identity provider
 - `CLdapUserGroupSynchronizerComp` compared case-insensitively already
 
 Role IDs are checked the same way within their product by `CRoleDocumentValidatorComp::CheckRoleIdUnique`, which
 the role document service runs on save.
 
-How the check works: the collection is asked for the logins equal to or beginning with the given one (`ILIKE` on
-PostgreSQL, `LIKE` on SQLite, both ignore the case), and every candidate is loaded and compared, so a collection that
-ignores the filter or a `_` / `%` in a login gives no wrong answer and no full scan. If the users (roles) cannot be read, or a
-candidate cannot be loaded, the identifier is refused: an unreadable user may be the one that holds it.
+How the check works: the database does not compare the case itself, because its rules differ from each other and
+from the comparison here. SQLite `LIKE` ignores the case of ASCII letters only ("Админ" / "админ"), and PostgreSQL
+`ILIKE` takes a backslash as an escape ("DOMAIN\Admin"). Instead every revision of a user stores the key of its login
+in the column `LoginKey`, and every revision of a role the key of its role ID in `RoleIdKey`
+(`imtauthdb::IdentifierKeyColumn`, written by `CUserDatabaseDelegateComp` and `CRoleDatabaseDelegateComp`). The key is
+the identifier case folded by `imtauth::UserIdentifiers::CreateIdentifierKey` (case folding, not lower case: "ΣΊΣΥΦΟΣ"
+and "σίσυφος" are one identifier). The check selects the rows with an equal key, an exact comparison over an index, plus
+the rows with exactly the same identifier for a collection without the key column, and compares every candidate again
+after loading. If the users (roles) cannot be read, or a candidate cannot be loaded, the identifier is refused: an
+unreadable user may be the one that holds it.
+
+The key columns are added when the collection opens its table. Rows written before then get their key in the same
+step, computed in C++ from the document (SQLite `LOWER()` folds ASCII letters only); a document that cannot be parsed
+keeps no key and is reported in the log. If the column cannot be added or filled, the collection does not start. The
+index is not unique, because identifiers given before this check may differ only in case: their number is reported in
+the log at every start, without the identifiers themselves.
 
 Sign-in itself still compares the login exactly as stored.
 
 ## Not covered
 
-- Accounts made before this change may still differ only in case. They are not found automatically (that would read
-  every user); an administrator renames or removes them.
+- Accounts or roles made before this change may still differ only in case. Their number is logged at start; an
+  administrator renames or removes them. Until then the check refuses both spellings for any other account.
+- Restoring an old revision of a user or role brings back its identifier without the check.
+- `CreateIdentifierKey` defines the stored keys: changing it needs a migration of `LoginKey` and `RoleIdKey`.
 - A login of a removed user can be given to a new user. Object IDs are never reused, and audit records name the
   object ID, so the two stay apart.
 - Group names are labels and may repeat; groups are identified by their object IDs.

@@ -10,6 +10,8 @@
 #include <imtbase/CComplexCollectionFilterHelper.h>
 #include <imtauth/IUserInfo.h>
 #include <imtauth/IUserGroupFilter.h>
+#include <imtauth/UserIdentifiers.h>
+#include <imtauthdb/IdentifierKeyColumn.h>
 #include <imtauthdb/imtauthdb.h>
 
 
@@ -280,6 +282,42 @@ QByteArray CUserDatabaseDelegateComp::GetCustomColumnsQuery() const
 }
 
 
+// protected methods
+
+// reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)
+
+bool CUserDatabaseDelegateComp::CreateTableIfNeeded()
+{
+	if (!BaseClass::CreateTableIfNeeded()){
+		return false;
+	}
+
+	if (!m_databaseEngineCompPtr.IsValid() || !TableExists(QString::fromUtf8(GetTableName()))){
+		return true;
+	}
+
+	if (!m_databaseEngineCompPtr->BeginTransaction()){
+		return false;
+	}
+
+	QString errorMessage;
+	QStringList warnings;
+	const QString keyColumn = QString::fromUtf8(imtauth::UserIdentifiers::s_loginKeyColumn);
+	if (!IdentifierKeyColumn::EnsureKeyColumn(*m_databaseEngineCompPtr, GetTableScheme(), GetTableName(), IsSqliteDriver(), keyColumn, QStringLiteral("Id"), errorMessage, warnings)){
+		m_databaseEngineCompPtr->CancelTransaction();
+		SendErrorMessage(0, QStringLiteral("Cannot add the login keys (%1) to the table '%2': %3").arg(keyColumn, QString::fromUtf8(GetTableName()), errorMessage));
+
+		return false;
+	}
+
+	for (const QString& warning : warnings){
+		SendWarningMessage(0, warning);
+	}
+
+	return m_databaseEngineCompPtr->FinishTransaction();
+}
+
+
 // reimplemented (imtdb::CSqlDatabaseDocumentDelegateCompBase)
 
 QString CUserDatabaseDelegateComp::CreateTenantBindingFilterQuery(const QByteArray& tenantId, imtauth::TenantFilterMode filterMode) const
@@ -312,6 +350,35 @@ QString CUserDatabaseDelegateComp::CreateTenantBindingFilterQuery(const QByteArr
 	return filterMode == imtauth::TFM_EXCLUDE
 				? QStringLiteral("NOT EXISTS (%1)").arg(query)
 				: QStringLiteral("EXISTS (%1)").arg(query);
+}
+
+
+QVariantMap CUserDatabaseDelegateComp::GetAdditionalInsertValues(const istd::IChangeable& object) const
+{
+	QVariantMap retVal = BaseClass::GetAdditionalInsertValues(object);
+
+	// Every revision carries the key of its login (IEC 62443-4-2 CR 1.4)
+	const imtauth::IUserInfo* userInfoPtr = dynamic_cast<const imtauth::IUserInfo*>(&object);
+	if (userInfoPtr != nullptr){
+		retVal.insert(QString::fromUtf8(imtauth::UserIdentifiers::s_loginKeyColumn), imtauth::UserIdentifiers::CreateIdentifierKey(userInfoPtr->GetId()));
+	}
+
+	return retVal;
+}
+
+
+QString CUserDatabaseDelegateComp::CreateJsonExtractSql(
+			const QString& jsonName,
+			const QString& key,
+			QMetaType::Type metaType,
+			const QString& tableAlias) const
+{
+	// The key is a column of the table, not a field of the document
+	if (key == QString::fromUtf8(imtauth::UserIdentifiers::s_loginKeyColumn)){
+		return IdentifierKeyColumn::GetColumnSql(key, tableAlias);
+	}
+
+	return BaseClass::CreateJsonExtractSql(jsonName, key, metaType, tableAlias);
 }
 
 

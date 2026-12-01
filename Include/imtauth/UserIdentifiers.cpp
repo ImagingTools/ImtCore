@@ -15,6 +15,12 @@ namespace UserIdentifiers
 {
 
 
+QString CreateIdentifierKey(const QByteArray& identifier)
+{
+	return QString::fromUtf8(identifier).toCaseFolded();
+}
+
+
 QByteArrayList FindUsersByLogin(const imtbase::IObjectCollection& userCollection, const QByteArray& login, bool* isReadPtr)
 {
 	if (isReadPtr != nullptr){
@@ -26,15 +32,16 @@ QByteArrayList FindUsersByLogin(const imtbase::IObjectCollection& userCollection
 		return retVal;
 	}
 
-	// The equal login and the ones beginning with it in any case; '_' and '%' match more, the check below sorts them out
-	CollectionSelection::FilterExpression expression = CollectionSelection::ColumnEquals("Id", login);
-	expression.fieldFilters << CollectionSelection::FieldFilter("Id", QString::fromUtf8(login), imtbase::IComplexCollectionFilter::FO_STARTS_WITH);
+	// The key column compares exactly, so no rule of the database about case or escapes is involved. The exact login
+	// finds the user in a collection that has no key column; one that ignores the filter returns every user.
+	const QString loginKey = CreateIdentifierKey(login);
+	CollectionSelection::FilterExpression expression = CollectionSelection::ColumnEquals(s_loginKeyColumn, loginKey.toUtf8());
+	expression.fieldFilters << CollectionSelection::FieldFilter("Id", QString::fromUtf8(login));
 	expression.logicalOperation = imtbase::IComplexCollectionFilter::LO_OR;
 
 	bool isRead = true;
-	const QByteArrayList candidateIds = CollectionSelection::SelectIds(userCollection, expression, {"Id"}, &isRead);
+	const QByteArrayList candidateIds = CollectionSelection::SelectIds(userCollection, expression, {s_loginKeyColumn, "Id"}, &isRead);
 
-	const QString lowerLogin = QString::fromUtf8(login).toLower();
 	for (const QByteArray& candidateId : candidateIds){
 		imtbase::IObjectCollection::DataPtr dataPtr;
 		const IUserInfo* userInfoPtr = nullptr;
@@ -43,13 +50,13 @@ QByteArrayList FindUsersByLogin(const imtbase::IObjectCollection& userCollection
 		}
 
 		if (userInfoPtr == nullptr){
-			// A candidate that cannot be read may be the user in question
+			// A user that cannot be read may be the one holding the login
 			isRead = false;
 
 			continue;
 		}
 
-		if (QString::fromUtf8(userInfoPtr->GetId()).toLower() == lowerLogin){
+		if (CreateIdentifierKey(userInfoPtr->GetId()) == loginKey){
 			retVal.append(candidateId);
 		}
 	}

@@ -10,6 +10,10 @@ namespace imtauthdb
 {
 
 
+/**
+	Roles as JSON documents. Every revision stores the key of its role ID in the column RoleIdKey
+	(imtauth::UserIdentifiers), so a role ID is found without regard to case (IEC 62443-4-2 CR 1.4).
+*/
 class CRoleDatabaseDelegateComp: public imtdb::CSqlDatabaseDocumentDelegateComp
 {
 public:
@@ -29,6 +33,18 @@ public:
 				const imtbase::IOperationContext* operationContextPtr) const override;
 	virtual bool SetCollectionItemMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const override;
 	virtual QString CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const override;
+
+protected:
+	// reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)
+	virtual bool CreateTableIfNeeded() override;
+
+	// reimplemented (imtdb::CSqlDatabaseDocumentDelegateCompBase)
+	virtual QVariantMap GetAdditionalInsertValues(const istd::IChangeable& object) const override;
+	virtual QString CreateJsonExtractSql(
+				const QString& jsonName,
+				const QString& key,
+				QMetaType::Type metaType = QMetaType::QString,
+				const QString& tableAlias = QString()) const override;
 
 private:
 	I_REF(imtdb::ISqlDatabaseObjectDelegate, m_userDatabaseDelegateCompPtr);

@@ -311,6 +311,18 @@ sdl::V1_0::imtauth::CAuthorizationPayload CLdapAuthorizationControllerComp::OnAu
 
 							// Update login in case the user logged in with a different format
 							if (userInfoPtr->GetId() != login){
+								// The new login must not name another account, in any case (IEC 62443-4-2 CR 1.4). The
+								// user was found by its SID, so a local "Admin" must not let it be renamed to "admin".
+								if (!imtauth::UserIdentifiers::IsLoginAvailable(*m_userCollectionCompPtr, login, userObjectId, errorMessage)){
+									SendWarningMessage(
+										0,
+										QStringLiteral("The LDAP user '%1' is not renamed to '%2': %3").arg(QString::fromUtf8(userInfoPtr->GetId()), QString::fromUtf8(login), errorMessage),
+										"CLdapAuthorizationControllerComp");
+									errorMessage = QStringLiteral("The account cannot be signed in: a user with this name exists already");
+
+									return sdl::V1_0::imtauth::CAuthorizationPayload();
+								}
+
 								userInfoPtr->SetId(login);
 								needsUpdate = true;
 							}

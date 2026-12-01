@@ -6,10 +6,13 @@ include(${ACFDIR}/Config/CMake/DeployQt.cmake)
 include(${IMTCOREDIR}/Config/CMake/ImtCore.cmake)
 
 target_link_libraries(${PROJECT_NAME} PRIVATE
+	imtdb
+	imtauthdb
 	imtauth
 	imtbase
 	Acf::ipackage
 	Acf::itest
+	Qt${QT_VERSION_MAJOR}::Sql
 	Qt${QT_VERSION_MAJOR}::Test
 )
 
