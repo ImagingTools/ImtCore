@@ -236,6 +236,11 @@ I_EXPORT_COMPONENT(
 			"External Login Callback Servlet OIDC");
 
 I_EXPORT_COMPONENT(
+			OAuthServlet,
+			"OAuth 2.1 authorization server: metadata, client registration, sign-in, tokens, revocation",
+			"OAuth Authorization Server MCP Claude");
+
+I_EXPORT_COMPONENT(
 			TenantCollectionController,
 			"Tenant collection controller",
 			"Tenant Collection Controller");
@@ -355,6 +360,11 @@ I_EXPORT_COMPONENT(
 			RemoteContractController,
 			"Contracts on the server of a product, kept by the authorization server",
 			"Remote Contract Controller");
+
+I_EXPORT_COMPONENT(
+			RemoteContractDocumentJournal,
+			"Journal of the documents shared under the contracts, kept by the authorization server",
+			"Remote Contract Document Journal");
 
 I_EXPORT_COMPONENT(
 			RemoteContractCatalogController,

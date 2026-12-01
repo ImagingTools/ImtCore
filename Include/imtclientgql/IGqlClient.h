@@ -40,6 +40,7 @@ public:
 		GqlResponsePtr responsePtr;
 		ErrorCategory errorCategory = EC_NONE;
 		QString errorMessage;
+		int httpStatus = 0;
 
 		explicit operator bool() const
 		{
@@ -53,6 +54,7 @@ public:
 		SdlClass model;
 		ErrorCategory errorCategory = EC_INTERNAL;
 		QString errorMessage;
+		int httpStatus = 0;
 
 		explicit operator bool() const
 		{

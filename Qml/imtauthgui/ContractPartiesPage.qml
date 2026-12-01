@@ -144,6 +144,47 @@ Item {
 			addHeader("actions", "", false, false)
 			partiesTable.setColumnContentById("actions", partyActionsComp)
 			partiesTable.headers = partiesHeaders
+
+			// The menu button needs its own width only, the rest goes to the text columns
+			partiesTable.setWidth()
+			let actionsIndex = partiesTable.getHeaderIndex("actions")
+			if (actionsIndex >= 0 && partiesTable.widthDecorator.getItemsCount() > actionsIndex){
+				partiesTable.widthDecorator.setData("Width", Style.controlHeightM + Style.marginM, actionsIndex)
+				partiesTable.widthDecorator.setData("WidthPercent", -1, actionsIndex)
+				partiesTable.setWidth()
+			}
+		}
+	}
+
+	property string menuTenantId: ""
+
+	function showPartyActions(tenantId, isMe, menuX, menuY) {
+		partiesPage.menuTenantId = tenantId
+		partyActionsModel.clear()
+		partyActionsModel.append({"id": "Role", "name": qsTr("Change role..."), "icon": "", "isEnabled": true})
+		if (!isMe)
+			partyActionsModel.append({"id": "Remove", "name": qsTr("Remove"), "icon": "", "isEnabled": true})
+		ModalDialogManager.openDialog(partyActionsPopupComp, {"x": menuX, "y": menuY, "model": partyActionsModel})
+	}
+
+	function runPartyAction(commandId) {
+		if (commandId === "Role")
+			partiesPage.partyRoleRequested(partiesPage.menuTenantId)
+		else if (commandId === "Remove")
+			partiesPage.editor.removeParty(partiesPage.menuTenantId)
+	}
+
+	ListModel {
+		id: partyActionsModel
+	}
+
+	Component {
+		id: partyActionsPopupComp
+
+		PopupMenuDialog {
+			onFinished: {
+				partiesPage.runPartyAction(commandId)
+			}
 		}
 	}
 
@@ -157,26 +198,23 @@ Item {
 			readonly property string tenantId: partyActions.rowData ? (partyActions.rowData.id || "") : ""
 			readonly property bool isMe: partyActions.rowData ? partyActions.rowData.isMe === true : false
 
-			Row {
-				anchors.verticalCenter: parent.verticalCenter
-				anchors.right: parent.right
-				anchors.rightMargin: Style.marginM
-				spacing: Style.marginS
-
-				Button {
-					text: qsTr("Role")
-					visible: partiesPage.__isEditable
-					onClicked: {
-						partiesPage.partyRoleRequested(partyActions.tenantId)
+			ToolButton {
+				id: partyActionsButton
+				anchors.centerIn: parent
+				visible: partiesPage.__isEditable && partyActions.tenantId !== ""
+				tooltipText: qsTr("Actions")
+				iconSource: "qrc:/" + Style.getIconPath("Icons/More", Icon.State.On, Icon.Mode.Normal)
+				decorator: Component {
+					ToolButtonDecorator {
+						color: "transparent"
+						icon.width: Style.iconSizeXS
 					}
 				}
 
-				Button {
-					text: qsTr("Remove")
-					visible: partiesPage.__isEditable && !partyActions.isMe
-					onClicked: {
-						partiesPage.editor.removeParty(partyActions.tenantId)
-					}
+				onClicked: {
+					// The menu ends at the button, so it stays inside the window at the right edge
+					let point = partyActionsButton.mapToItem(null, partyActionsButton.width - Style.sizeHintXXS, partyActionsButton.height)
+					partiesPage.showPartyActions(partyActions.tenantId, partyActions.isMe, point.x, point.y)
 				}
 			}
 		}

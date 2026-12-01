@@ -510,6 +510,55 @@ bool CPersonalAccessTokenManagerComp::DeleteTokenUnaudited(const QByteArray& tok
 }
 
 
+IPersonalAccessTokenManager::DeletionResult CPersonalAccessTokenManagerComp::DeleteActiveToken(const QByteArray& tokenId)
+{
+	QMutexLocker locker(&m_tokensMutex);
+	if (!CheckStorageConfiguration()){
+		return DR_FAILED;
+	}
+
+	istd::IChangeable::ChangeSet changeSet(CF_TOKEN_CHANGED);
+	changeSet.SetChangeInfo(CN_TOKEN_ID, tokenId);
+	istd::CChangeNotifier changeNotifier(this, &changeSet);
+
+	DeletionResult result = DR_FAILED;
+	if (m_tokenPersistenceCompPtr.IsValid()){
+		result = m_tokenPersistenceCompPtr->DeleteActiveToken(tokenId);
+	}
+	else{
+		// In-memory tokens: the revocation takes the same lock
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		if (!m_tokenCollectionCompPtr->GetObjectData(tokenId, dataPtr)){
+			result = m_tokenCollectionCompPtr->GetElementIds().contains(tokenId) ? DR_FAILED : DR_NOT_FOUND;
+		}
+		else{
+			const IPersonalAccessToken* tokenPtr = dynamic_cast<const IPersonalAccessToken*>(dataPtr.GetPtr());
+			if (tokenPtr == nullptr){
+				result = DR_FAILED;
+			}
+			else if (tokenPtr->IsRevoked()){
+				result = DR_REVOKED;
+			}
+			else{
+				result = m_tokenCollectionCompPtr->RemoveElements({tokenId}) ? DR_DELETED : DR_FAILED;
+			}
+		}
+	}
+
+	if (result != DR_DELETED){
+		changeNotifier.Abort();
+	}
+	if (result == DR_FAILED){
+		SendErrorMessage(0, QStringLiteral("Failed to delete token '%1'").arg(tokenId), "CPersonalAccessTokenManagerComp");
+	}
+	else if (result == DR_DELETED){
+		SendInfoMessage(0, QStringLiteral("Deleted token '%1'").arg(tokenId), "CPersonalAccessTokenManagerComp");
+	}
+
+	return result;
+}
+
+
 // reimplemented (imtbase::IObjectCollectionProvider)
 
 const imtbase::IObjectCollection* CPersonalAccessTokenManagerComp::GetObjectCollection() const

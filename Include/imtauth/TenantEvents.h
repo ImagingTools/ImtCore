@@ -78,6 +78,10 @@ static const inline QString s_contractPermissionsWithdrawn = QStringLiteral("Con
 static const inline QString s_contractPermissionsReceived = QStringLiteral("ContractPermissionsReceived");
 static const inline QString s_contractSuperseded = QStringLiteral("ContractSuperseded");
 static const inline QString s_contractReminder = QStringLiteral("ContractReminder");
+static const inline QString s_contractDocumentsReceived = QStringLiteral("ContractDocumentsReceived");
+static const inline QString s_contractDocumentSharesChanged = QStringLiteral("ContractDocumentSharesChanged");
+static const inline QString s_contractDocumentSharesRevoked = QStringLiteral("ContractDocumentSharesRevoked");
+static const inline QString s_contractDocumentSharesDeclined = QStringLiteral("ContractDocumentSharesDeclined");
 static const inline QString s_reminderKey = QStringLiteral("reminderKey");
 
 

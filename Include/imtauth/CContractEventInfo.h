@@ -39,6 +39,8 @@ public:
 	virtual void SetSubjectId(const QByteArray& value) override;
 	virtual bool IsPrivate() const override;
 	virtual void SetPrivate(bool value) override;
+	virtual QByteArray GetPeerTenantId() const override;
+	virtual void SetPeerTenantId(const QByteArray& value) override;
 
 	// reimplemented (iser::ISerializable)
 	virtual bool Serialize(iser::IArchive& archive) override;
@@ -61,6 +63,7 @@ protected:
 	QString m_comment;
 	QByteArray m_subjectId;
 	bool m_private;
+	QByteArray m_peerTenantId;
 };
 
 

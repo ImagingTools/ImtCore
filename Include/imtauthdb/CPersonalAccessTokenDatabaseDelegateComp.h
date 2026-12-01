@@ -27,6 +27,7 @@ public:
 	virtual bool RevokeToken(const QByteArray& tokenId) override;
 	virtual bool SetTokenScopes(const QByteArray& tokenId, const QByteArrayList& scopes) override;
 	virtual bool UpdateLastUsedAt(const QByteArray& tokenId, const QDateTime& usedAt) override;
+	virtual imtauth::IPersonalAccessTokenManager::DeletionResult DeleteActiveToken(const QByteArray& tokenId) override;
 	virtual QByteArray GetSelectionQuery(const QByteArray& objectId = QByteArray(), int offset = 0, int count = -1,
 				const iprm::IParamsSet* paramsPtr = nullptr) const override;
 

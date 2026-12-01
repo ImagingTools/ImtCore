@@ -21,6 +21,7 @@
 
 // ImtCore includes
 #include <imtauth/CollectionSelection.h>
+#include <imtauth/IDocumentShareInfo.h>
 #include <imtauth/CProductPermissionSnapshot.h>
 #include <imtauth/ContractState.h>
 #include <imtauth/TenantEvents.h>
@@ -245,7 +246,7 @@ ContractEventInfoList CContractManagerComp::GetEvents(const QByteArray& contract
 			continue;
 		}
 
-		if (eventPtr->GetContractId() == contractId && (!eventPtr->IsPrivate() || eventPtr->GetTenantId() == tenantId)){
+		if (eventPtr->GetContractId() == contractId && (!eventPtr->IsPrivate() || eventPtr->GetTenantId() == tenantId || eventPtr->GetPeerTenantId() == tenantId)){
 			retVal.append(IContractEventInfoSharedPtr::CreateFromUnique(std::move(eventPtr)));
 		}
 	}
@@ -1122,6 +1123,232 @@ bool CContractManagerComp::IsTenantUser(const QByteArray& tenantId, const QByteA
 	ITenantMembershipUniquePtr membershipPtr = m_membershipManagerCompPtr->FindMembership(userId, tenantId);
 
 	return membershipPtr.IsValid() && membershipPtr->IsActive();
+}
+
+
+bool CContractManagerComp::RecordDocumentEvents(const QByteArray& productId, const ContractDocumentEvents& events, QString& errorMessage, bool* isRetryablePtr)
+{
+	if (isRetryablePtr != nullptr){
+		*isRetryablePtr = false;
+	}
+
+	if (productId.isEmpty()){
+		errorMessage = QStringLiteral("The events of the documents come from the server of a product");
+
+		return false;
+	}
+
+	QMutexLocker locker(&m_changeMutex);
+
+	// Every event is checked first, so a refused one records nothing
+	QHash<QByteArray, IContractInfoSharedPtr> contracts;
+	for (const ContractDocumentEvent& event : events){
+		if (!IsContractDocumentEventType(event.eventType) || event.tenantId.isEmpty() || event.peerTenantId.isEmpty() || event.tenantId == event.peerTenantId){
+			errorMessage = QStringLiteral("Invalid event of the documents of contract '%1'").arg(QString::fromUtf8(event.contractId));
+
+			return false;
+		}
+
+		if (!contracts.contains(event.contractId)){
+			IContractInfoUniquePtr contractPtr = ReadContract(event.contractId);
+
+			// A read that failed may be an outage of the storage: the product sends the events again, up to its limit
+			if (!contractPtr.IsValid()){
+				errorMessage = QStringLiteral("The contract '%1' could not be read").arg(QString::fromUtf8(event.contractId));
+				if (isRetryablePtr != nullptr){
+					*isRetryablePtr = true;
+				}
+
+				return false;
+			}
+
+			if (contractPtr->GetProductId() != productId){
+				errorMessage = QStringLiteral("The contract '%1' is not one of the product").arg(QString::fromUtf8(event.contractId));
+
+				return false;
+			}
+
+			contracts.insert(event.contractId, IContractInfoSharedPtr::CreateFromUnique(std::move(contractPtr)));
+		}
+
+		const IContractInfo::Parties parties = contracts.value(event.contractId)->GetParties();
+		if (FindContractParty(parties, event.tenantId) < 0 || FindContractParty(parties, event.peerTenantId) < 0){
+			errorMessage = QStringLiteral("The organizations are not parties of the contract '%1'").arg(QString::fromUtf8(event.contractId));
+
+			return false;
+		}
+	}
+
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	QHash<QByteArray, QByteArrayList> changedTenantIds;
+	bool isStored = true;
+	for (const ContractDocumentEvent& event : events){
+		const IContractInfoSharedPtr contractPtr = contracts.value(event.contractId);
+
+		// The ID the product gave is made one of the product, so no product names an event of another one.
+		// An event stored by an earlier delivery is not stored and told again
+		static const QUuid s_documentEventNamespace(QStringLiteral("{6d1f3a8e-2b47-4c59-9e0a-5f8b7c3d2e14}"));
+		const QByteArray eventId = event.eventId.isEmpty()
+					? CreateId()
+					: QUuid::createUuidV5(s_documentEventNamespace, productId + '/' + event.eventId).toByteArray(QUuid::WithoutBraces);
+		if (!event.eventId.isEmpty()){
+			imtbase::IObjectCollection::DataPtr storedDataPtr;
+			if (m_eventCollectionCompPtr->GetObjectData(eventId, storedDataPtr) && storedDataPtr.IsValid()){
+				continue;
+			}
+		}
+
+		IContractEventInfoUniquePtr eventPtr = m_eventFactoryCompPtr.CreateInstance();
+		if (!eventPtr.IsValid()){
+			isStored = false;
+
+			break;
+		}
+
+		// The documents are the business of the two parties of the shares only
+		eventPtr->SetEventId(eventId);
+		eventPtr->SetContractId(event.contractId);
+		eventPtr->SetEventType(event.eventType);
+		eventPtr->SetTenantId(event.tenantId);
+		eventPtr->SetPeerTenantId(event.peerTenantId);
+		eventPtr->SetUserId(event.userId);
+		eventPtr->SetUserName(event.userName);
+		eventPtr->SetTime(now);
+		eventPtr->SetRevision(contractPtr->GetRevision());
+		eventPtr->SetComment(event.comment);
+		eventPtr->SetPrivate(true);
+
+		if (m_eventCollectionCompPtr->InsertNewObject("ContractEvent", QString(), QString(), eventPtr.GetPtr(), eventId).isEmpty()){
+			SendErrorMessage(0, QStringLiteral("An entry of the journal of the contract '%1' could not be stored").arg(QString::fromUtf8(event.contractId)), "CContractManagerComp");
+			isStored = false;
+
+			break;
+		}
+
+		QString tenantEventType;
+		switch (event.eventType){
+		case IContractEventInfo::ET_DOCUMENTS_SHARED:
+			tenantEventType = TenantEvent::s_contractDocumentsReceived;
+			break;
+		case IContractEventInfo::ET_DOCUMENT_SHARES_CHANGED:
+			tenantEventType = TenantEvent::s_contractDocumentSharesChanged;
+			break;
+		case IContractEventInfo::ET_DOCUMENT_SHARES_REVOKED:
+			tenantEventType = TenantEvent::s_contractDocumentSharesRevoked;
+			break;
+		case IContractEventInfo::ET_DOCUMENT_SHARES_DECLINED:
+			tenantEventType = TenantEvent::s_contractDocumentSharesDeclined;
+			break;
+		default:
+			break;
+		}
+
+		if (!tenantEventType.isEmpty()){
+			TenantEvent::Publish(this, CreateTenantEvent(tenantEventType, *contractPtr, event.tenantId, {event.peerTenantId}));
+		}
+
+		QByteArrayList& tenantIds = changedTenantIds[event.contractId];
+		for (const QByteArray& tenantId : {event.tenantId, event.peerTenantId}){
+			if (!tenantIds.contains(tenantId)){
+				tenantIds.append(tenantId);
+			}
+		}
+	}
+
+	// The open views of the parties read the journal again, once for a contract
+	for (auto iter = changedTenantIds.constBegin(); iter != changedTenantIds.constEnd(); ++iter){
+		TenantEvent::Publish(this, CreateTenantEvent(TenantEvent::s_contractChanged, *contracts.value(iter.key()), QByteArray(), iter.value()));
+	}
+
+	// The stored ones are told; the rest comes again with the same IDs
+	if (!isStored){
+		errorMessage = QStringLiteral("Not all events of the documents could be stored");
+		if (isRetryablePtr != nullptr){
+			*isRetryablePtr = true;
+		}
+
+		return false;
+	}
+
+	return true;
+}
+
+
+bool CContractManagerComp::SetDocumentDistribution(
+			const ContractActor& actor,
+			const QByteArray& contractId,
+			int distributionMode,
+			const QByteArrayList& groupIds,
+			QString& errorMessage)
+{
+	if (distributionMode < -1 || distributionMode >= IDocumentShareInfo::DDM_CONTRACT_DEFAULT){
+		errorMessage = QStringLiteral("Invalid distribution of the documents");
+
+		return false;
+	}
+
+	QMutexLocker locker(&m_changeMutex);
+
+	IContractInfoUniquePtr contractPtr = ReadContract(contractId);
+	if (!contractPtr.IsValid() || actor.productId.isEmpty() || contractPtr->GetProductId() != actor.productId
+				|| FindContractParty(contractPtr->GetParties(), actor.tenantId) < 0
+				|| (!contractPtr->GetSubmittedAt().isValid() && contractPtr->GetInitiatorTenantId() != actor.tenantId)){
+		errorMessage = QStringLiteral("The organization is not a party of the contract");
+
+		return false;
+	}
+
+	QByteArrayList checkedGroupIds;
+	if (distributionMode == IDocumentShareInfo::DDM_GROUPS){
+		for (const QByteArray& groupId : groupIds){
+			bool isRead = false;
+			if (!m_bindingManagerCompPtr->HasBinding(actor.tenantId, s_groupEntityType, groupId, &isRead)){
+				errorMessage = isRead
+							? QStringLiteral("The group '%1' is not a group of the organization").arg(QString::fromUtf8(groupId))
+							: QStringLiteral("The groups of the organization could not be read");
+
+				return false;
+			}
+
+			if (!checkedGroupIds.contains(groupId)){
+				checkedGroupIds.append(groupId);
+			}
+		}
+
+		// Giving the documents to no group is giving them to the distributors only
+		if (checkedGroupIds.isEmpty()){
+			distributionMode = IDocumentShareInfo::DDM_UNDISTRIBUTED;
+		}
+	}
+
+	IContractPartyPrivateInfoUniquePtr privateInfoPtr = ReadPrivateInfo(contractId, actor.tenantId);
+	if (!privateInfoPtr.IsValid()){
+		errorMessage = QStringLiteral("The records of the party could not be read");
+
+		return false;
+	}
+
+	if (privateInfoPtr->GetDocumentDistributionMode() == distributionMode && privateInfoPtr->GetDocumentGroupIds() == checkedGroupIds){
+		return true;
+	}
+
+	privateInfoPtr->SetDocumentDistributionMode(distributionMode);
+	privateInfoPtr->SetDocumentGroupIds(checkedGroupIds);
+	privateInfoPtr->SetUpdatedAt(QDateTime::currentDateTimeUtc());
+	if (!StorePrivateInfo(*privateInfoPtr)){
+		errorMessage = QStringLiteral("The records of the party could not be stored");
+
+		return false;
+	}
+
+	// The servers of the product read the decision with the related organizations of the party
+	ChangeRecord record;
+	JournalEntry entry = CreateEntry(actor, IContractEventInfo::ET_DOCUMENT_DISTRIBUTION_CHANGED);
+	entry.isPrivate = true;
+	record.journal.append(entry);
+	Announce(*contractPtr, record);
+
+	return true;
 }
 
 

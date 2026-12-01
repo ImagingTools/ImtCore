@@ -7,6 +7,7 @@
 
 // ImtCore includes
 #include <imtauth/ContractState.h>
+#include <imtauth/IDocumentShareInfo.h>
 #include <imtauth/IUserInfo.h>
 #include <imtbase/imtbase.h>
 #include <imtsdl/imtsdl.h>
@@ -120,6 +121,10 @@ sdlauth::CGetContractPayload CContractControllerComp::OnGetContract(
 	privateData.responsibleUserId = privateInfoPtr->GetResponsibleUserId();
 	privateData.notes = privateInfoPtr->GetNotes();
 	privateData.reminderDays = privateInfoPtr->GetReminderDays();
+	if (privateInfoPtr->GetDocumentDistributionMode() >= 0){
+		privateData.documentDistributionMode = imtauth::DistributionModeToString(privateInfoPtr->GetDocumentDistributionMode());
+	}
+	privateData.documentGroupIds = imtsdl::ToElementList(privateInfoPtr->GetDocumentGroupIds());
 	privateData.updatedAt = imtsdl::ToSdlTime(privateInfoPtr->GetUpdatedAt());
 	privateData.attachments.Emplace();
 	for (const imtauth::IContractInfo::Attachment& attachment : privateInfoPtr->GetAttachments()){
@@ -198,6 +203,11 @@ sdlauth::CGetContractEventsPayload CContractControllerComp::OnGetContractEvents(
 		eventData.time = imtsdl::ToSdlTime(eventPtr->GetTime());
 		eventData.revision = eventPtr->GetRevision();
 		eventData.comment = eventPtr->GetComment();
+		if (!eventPtr->GetPeerTenantId().isEmpty()){
+			imtauth::ITenantInfoUniquePtr peerTenantPtr = m_tenantManagerCompPtr->GetTenant(eventPtr->GetPeerTenantId());
+			eventData.peerTenantId = eventPtr->GetPeerTenantId();
+			eventData.peerTenantName = peerTenantPtr.IsValid() ? peerTenantPtr->GetTenantName() : QString();
+		}
 		eventData.subjectId = eventPtr->GetSubjectId();
 		eventData.isPrivate = eventPtr->IsPrivate();
 		response.events->push_back(eventData);
@@ -294,6 +304,22 @@ sdlauth::CGetRelatedTenantsPayload CContractControllerComp::OnGetRelatedTenants(
 		relatedData.isEffective = relatedTenant.isEffective;
 		relatedData.relatedContractIds = imtsdl::ToElementList(relatedTenant.relatedContractIds);
 		relatedData.sharingContractIds = imtsdl::ToElementList(relatedTenant.sharingContractIds);
+		relatedData.sharingContracts.Emplace();
+		for (const imtauth::ContractTitle& title : relatedTenant.sharingContracts){
+			sdlauth::CContractTitle titleData;
+			titleData.contractId = title.contractId;
+			titleData.number = title.number;
+			titleData.name = title.name;
+			relatedData.sharingContracts->push_back(titleData);
+		}
+		relatedData.sharingDistributions.Emplace();
+		for (const imtauth::ContractShareDistribution& distribution : relatedTenant.sharingDistributions){
+			sdlauth::CContractShareDistribution distributionData;
+			distributionData.contractId = distribution.contractId;
+			distributionData.distributionMode = imtauth::DistributionModeToString(distribution.distributionMode);
+			distributionData.groupIds = imtsdl::ToElementList(distribution.groupIds);
+			relatedData.sharingDistributions->push_back(distributionData);
+		}
 		relatedData.relatedSince = imtsdl::ToSdlTime(relatedTenant.relatedSince);
 		response.relatedTenants->push_back(relatedData);
 	}
@@ -725,6 +751,83 @@ sdlauth::CContractCommandPayload CContractControllerComp::OnSetContractAllocatio
 	return RunCommand(gqlRequest, input.tenantId.value_or(QByteArray()), contractId, s_distributeContractPermissionsPermission, [&](const imtauth::ContractActor& actor, QString& error){
 		return m_contractManagerCompPtr->SetAllocationGroups(actor, contractId, input.allocationId.value_or(QByteArray()), imtsdl::FromElementList(input.groupIds), error);
 	});
+}
+
+
+sdlauth::CContractCommandPayload CContractControllerComp::OnSetContractDocumentDistribution(
+			const sdlauth::CSetContractDocumentDistributionGqlRequest& setContractDocumentDistributionRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	const sdlauth::SetContractDocumentDistributionRequestArguments arguments = setContractDocumentDistributionRequest.GetRequestedArguments();
+	const sdlauth::CSetContractDocumentDistributionInput input = arguments.input ? *arguments.input : sdlauth::CSetContractDocumentDistributionInput();
+	const QByteArray contractId = input.contractId.value_or(QByteArray());
+
+	// No mode leaves the decision to the product; the contract default is no decision for a contract
+	const QString modeName = input.distributionMode.value_or(QString());
+	const int distributionMode = modeName.isEmpty() ? -1 : imtauth::DistributionModeFromString(modeName);
+	if ((!modeName.isEmpty() && distributionMode < 0) || distributionMode == imtauth::IDocumentShareInfo::DDM_CONTRACT_DEFAULT){
+		sdlauth::CContractCommandPayload response;
+		response.success = false;
+		response.errorMessage = QStringLiteral("Invalid distribution '%1'").arg(modeName);
+
+		return response;
+	}
+
+	return RunCommand(gqlRequest, input.tenantId.value_or(QByteArray()), contractId, s_distributeContractPermissionsPermission, [&](const imtauth::ContractActor& actor, QString& error){
+		return m_contractManagerCompPtr->SetDocumentDistribution(actor, contractId, distributionMode, imtsdl::FromElementList(input.groupIds), error);
+	});
+}
+
+
+sdlauth::CContractCommandPayload CContractControllerComp::OnAddContractDocumentEvents(
+			const sdlauth::CAddContractDocumentEventsGqlRequest& addContractDocumentEventsRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	sdlauth::CContractCommandPayload response;
+	response.success = false;
+
+	// The server of a product proves itself by its token; it tells the events of the contracts of its product only
+	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+	const QByteArray productId = contextPtr != nullptr ? imtgql::GetSenderServerProductId(*contextPtr) : QByteArray();
+	if (productId.isEmpty()){
+		response.errorMessage = QStringLiteral("The events of the documents come from the server of a product only");
+
+		return response;
+	}
+
+	const sdlauth::AddContractDocumentEventsRequestArguments arguments = addContractDocumentEventsRequest.GetRequestedArguments();
+	imtauth::ContractDocumentEvents events;
+	if (arguments.input && arguments.input->events){
+		for (const istd::TNullableValue<sdlauth::CContractDocumentEventInput>& item : *arguments.input->events){
+			if (!item){
+				continue;
+			}
+
+			imtauth::ContractDocumentEvent event;
+			event.eventId = item->eventId.value_or(QByteArray());
+			event.contractId = item->contractId.value_or(QByteArray());
+			event.eventType = item->eventType ? imtsdl::ConvertEnum<imtauth::IContractEventInfo::EventType>(*item->eventType) : imtauth::IContractEventInfo::ET_CREATED;
+			event.tenantId = item->tenantId.value_or(QByteArray());
+			event.peerTenantId = item->peerTenantId.value_or(QByteArray());
+			event.userId = item->userId.value_or(QByteArray());
+			event.userName = item->userName.value_or(QString());
+			event.comment = item->comment.value_or(QString());
+			events.append(event);
+		}
+	}
+
+	QString error;
+	bool isRetryable = false;
+	const bool isRecorded = m_contractManagerCompPtr->RecordDocumentEvents(productId, events, error, &isRetryable);
+	response.success = isRecorded;
+	if (!isRecorded){
+		response.errorMessage = error;
+		response.isRetryable = isRetryable;
+	}
+
+	return response;
 }
 
 

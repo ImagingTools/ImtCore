@@ -219,6 +219,15 @@ sdl::V1_0::imtbase::CGetDocumentSharesPayload CRemoteObjectCollectionControllerC
 }
 
 
+sdl::V1_0::imtbase::CGetDocumentShareTargetsPayload CRemoteObjectCollectionControllerComp::OnGetDocumentShareTargets(
+			const sdl::V1_0::imtbase::CGetDocumentShareTargetsGqlRequest& /*getDocumentShareTargetsRequest*/,
+			const imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtbase::CGetDocumentShareTargetsPayload>(gqlRequest, errorMessage);
+}
+
+
 sdl::V1_0::imtbase::CShareDocumentsPayload CRemoteObjectCollectionControllerComp::OnShareDocuments(
 			const sdl::V1_0::imtbase::CShareDocumentsGqlRequest& /*shareDocumentsRequest*/,
 			const imtgql::CGqlRequest& gqlRequest,

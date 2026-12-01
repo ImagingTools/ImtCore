@@ -72,6 +72,7 @@ QtObject {
 	property var __permissionsRefreshCallbacks: []
 	property bool __tenantRemovalSwitchInProgress: false
 	property bool __tenantSwitchInProgress: false
+	readonly property bool tenantSwitchInProgress: root.__tenantSwitchInProgress
 	property string __pendingTenantId: ""
 	property bool __hasPendingTenantSwitch: false
 	// An inactive organization cannot be selected; it is activated outside of any organization first.
