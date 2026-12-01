@@ -802,7 +802,7 @@ CCxxProcessorsManagerComp::EntryFileInfo CCxxProcessorsManagerComp::CreateFiles(
 			return {};
 		}
 
-		if (retVal.objectHeaderFile && allFiles.contains(imtsdl::ISdlProcessArgumentsParser::s_objectSourceFileType)){
+		if (allFiles.contains(imtsdl::ISdlProcessArgumentsParser::s_objectSourceFileType)){
 			const QString objCppFilePath = allFiles[imtsdl::ISdlProcessArgumentsParser::s_objectSourceFileType];
 			// the objects source file is an intermediate one: the post processors join it with the main source file, and it is removed after the successful processing
 			retVal.objectSourceFile = CreateFile(objCppFilePath);
