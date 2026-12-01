@@ -304,6 +304,14 @@ sdlauth::CGetRelatedTenantsPayload CContractControllerComp::OnGetRelatedTenants(
 		relatedData.isEffective = relatedTenant.isEffective;
 		relatedData.relatedContractIds = imtsdl::ToElementList(relatedTenant.relatedContractIds);
 		relatedData.sharingContractIds = imtsdl::ToElementList(relatedTenant.sharingContractIds);
+		relatedData.sharingContracts.Emplace();
+		for (const imtauth::ContractTitle& title : relatedTenant.sharingContracts){
+			sdlauth::CContractTitle titleData;
+			titleData.contractId = title.contractId;
+			titleData.number = title.number;
+			titleData.name = title.name;
+			relatedData.sharingContracts->push_back(titleData);
+		}
 		relatedData.sharingDistributions.Emplace();
 		for (const imtauth::ContractShareDistribution& distribution : relatedTenant.sharingDistributions){
 			sdlauth::CContractShareDistribution distributionData;

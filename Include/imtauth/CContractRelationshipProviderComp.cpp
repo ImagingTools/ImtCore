@@ -19,6 +19,25 @@ namespace
 
 
 /**
+	Add the contract to the ones documents can be shared under now, once.
+*/
+void AppendContractTitle(QList<ContractTitle>& titles, const IContractInfo& contract)
+{
+	for (const ContractTitle& title : titles){
+		if (title.contractId == contract.GetContractId()){
+			return;
+		}
+	}
+
+	ContractTitle title;
+	title.contractId = contract.GetContractId();
+	title.number = contract.GetNumber();
+	title.name = contract.GetName();
+	titles.append(title);
+}
+
+
+/**
 	Add the contract and the ones it replaced: the documents shared under a replaced contract stay shared under the new one.
 */
 QByteArrayList AppendSharingContract(QByteArrayList& contractIds, const QByteArray& contractId, const QHash<QByteArray, IContractInfoSharedPtr>& contractsById)
@@ -155,6 +174,7 @@ RelatedTenantInfos CContractRelationshipProviderComp::GetRelatedTenants(const QB
 			if (IsLinkInForce(*contractPtr, link, now)){
 				partner.info.isEffective = true;
 				if (link.isSharingAllowed){
+					AppendContractTitle(partner.info.sharingContracts, *contractPtr);
 					const QByteArrayList appendedIds = AppendSharingContract(partner.info.sharingContractIds, contractPtr->GetContractId(), contractsById);
 					if (!AppendSharingDistributions(partner.info.sharingDistributions, *contractPtr, tenantId, appendedIds) && isReadPtr != nullptr){
 						*isReadPtr = false;

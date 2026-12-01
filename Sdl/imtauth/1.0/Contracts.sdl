@@ -308,12 +308,21 @@ type ContractShareDistribution {
 	groupIds: [ID]
 }
 
+# A contract named as its parties see it
+type ContractTitle {
+	contractId: ID!
+	number: String
+	name: String
+}
+
 type RelatedTenant {
 	tenantId: ID!
 	tenantName: String
 	isEffective: Boolean
 	relatedContractIds: [ID]
 	sharingContractIds: [ID]
+	# The contracts documents can be shared under now, without the replaced ones
+	sharingContracts: [ContractTitle]
 	# The decisions of the asking organization for its sharing contracts that have one
 	sharingDistributions: [ContractShareDistribution]
 	relatedSince: String

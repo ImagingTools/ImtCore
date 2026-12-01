@@ -103,7 +103,8 @@ CollectionView {
 		return headerId !== "" && elements.containsKey(headerId, index) ? String(elements.getData(headerId, index)) : ""
 	}
 
-	function shareDocuments(objectIds, targetTenantIds, accessLevel, validUntil, message, contractId){
+	// targetContractIds: the contract of each organization of targetTenantIds, in its order
+	function shareDocuments(objectIds, targetTenantIds, targetContractIds, accessLevel, validUntil, message){
 		let objectNames = []
 		for (let i = 0; i < objectIds.length; i++){
 			let name = ""
@@ -121,10 +122,10 @@ CollectionView {
 		shareDocumentsInput.m_objectIds = objectIds
 		shareDocumentsInput.m_objectNames = objectNames
 		shareDocumentsInput.m_targetTenantIds = targetTenantIds
+		shareDocumentsInput.m_targetContractIds = targetContractIds
 		shareDocumentsInput.m_accessLevel = accessLevel
 		shareDocumentsInput.m_validUntil = validUntil
 		shareDocumentsInput.m_message = message
-		shareDocumentsInput.m_contractId = contractId
 		shareDocumentsSender.send(shareDocumentsInput)
 	}
 
@@ -163,8 +164,8 @@ CollectionView {
 	QtObject {
 		id: remoteCollectionViewSharing
 
-		function share(objectIds, targetTenantIds, accessLevel, validUntil, message, contractId){
-			root.shareDocuments(objectIds, targetTenantIds, accessLevel, validUntil, message, contractId)
+		function share(objectIds, targetTenantIds, targetContractIds, accessLevel, validUntil, message){
+			root.shareDocuments(objectIds, targetTenantIds, targetContractIds, accessLevel, validUntil, message)
 		}
 	}
 
@@ -173,7 +174,7 @@ CollectionView {
 
 		ShareDocumentDialog {
 			onShareRequested: {
-				remoteCollectionViewSharing.share(objectIds, targetTenantIds, accessLevel, validUntil, message, contractId)
+				remoteCollectionViewSharing.share(objectIds, targetTenantIds, targetContractIds, accessLevel, validUntil, message)
 			}
 		}
 	}

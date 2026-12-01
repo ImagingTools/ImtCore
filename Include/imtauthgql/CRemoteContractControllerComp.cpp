@@ -68,6 +68,19 @@ imtauth::RelatedTenantInfos CRemoteContractControllerComp::GetRelatedTenants(con
 		relatedTenant.isEffective = item->isEffective.value_or(false);
 		relatedTenant.relatedContractIds = imtsdl::FromElementList(item->relatedContractIds);
 		relatedTenant.sharingContractIds = imtsdl::FromElementList(item->sharingContractIds);
+		if (item->sharingContracts){
+			for (const istd::TNullableValue<sdlauth::CContractTitle>& titleItem : *item->sharingContracts){
+				if (!titleItem || titleItem->contractId.value_or(QByteArray()).isEmpty()){
+					continue;
+				}
+
+				imtauth::ContractTitle title;
+				title.contractId = titleItem->contractId.value_or(QByteArray());
+				title.number = titleItem->number.value_or(QString());
+				title.name = titleItem->name.value_or(QString());
+				relatedTenant.sharingContracts.append(title);
+			}
+		}
 		if (item->sharingDistributions){
 			for (const istd::TNullableValue<sdlauth::CContractShareDistribution>& distributionItem : *item->sharingDistributions){
 				const int distributionMode = distributionItem ? imtauth::DistributionModeFromString(distributionItem->distributionMode.value_or(QString())) : -1;

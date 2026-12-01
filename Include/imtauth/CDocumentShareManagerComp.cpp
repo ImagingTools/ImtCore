@@ -253,6 +253,37 @@ bool CDocumentShareManagerComp::CanShare(const QByteArray& ownerTenantId, const 
 }
 
 
+RelatedTenantInfos CDocumentShareManagerComp::GetShareTargets(const QByteArray& ownerTenantId, bool* isReadPtr) const
+{
+	RelatedTenantInfos retVal;
+	if (isReadPtr != nullptr){
+		*isReadPtr = false;
+	}
+
+	if (ownerTenantId.isEmpty()){
+		return retVal;
+	}
+
+	bool isRead = false;
+	const RelatedTenantInfos relatedTenants = m_relationshipProviderCompPtr->GetRelatedTenants(ownerTenantId, *m_productIdAttrPtr, nullptr, &isRead);
+	if (isReadPtr != nullptr){
+		*isReadPtr = isRead;
+	}
+
+	if (!isRead){
+		return retVal;
+	}
+
+	for (const RelatedTenantInfo& relatedTenant : relatedTenants){
+		if (relatedTenant.isEffective && !relatedTenant.sharingContracts.isEmpty() && relatedTenant.tenantId != ownerTenantId){
+			retVal.append(relatedTenant);
+		}
+	}
+
+	return retVal;
+}
+
+
 bool CDocumentShareManagerComp::RemoveShares(const QByteArrayList& shareIds)
 {
 	if (shareIds.isEmpty()){

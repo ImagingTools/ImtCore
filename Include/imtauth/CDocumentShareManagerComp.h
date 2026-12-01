@@ -54,6 +54,7 @@ public:
 	virtual QByteArray ShareDocument(const IDocumentShareInfo& shareInfo, QString* errorMessagePtr = nullptr) override;
 	virtual QByteArrayList ShareDocuments(const DocumentShares& shares, QString* errorMessagePtr = nullptr) override;
 	virtual bool CanShare(const QByteArray& ownerTenantId, const QByteArray& targetTenantId, const QByteArray& contractId, QString* errorMessagePtr = nullptr) const override;
+	virtual RelatedTenantInfos GetShareTargets(const QByteArray& ownerTenantId, bool* isReadPtr = nullptr) const override;
 	virtual bool RemoveShares(const QByteArrayList& shareIds) override;
 	virtual bool SetShareStatus(const QByteArrayList& shareIds, IDocumentShareInfo::ShareStatus status) override;
 	virtual bool SetShareTargetGroups(const QByteArray& shareId, const QByteArrayList& groupIds) override;

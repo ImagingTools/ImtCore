@@ -374,12 +374,45 @@ type GetDocumentSharesPayload {
 	shares: [DocumentShare]
 }
 
+# Everything the sharing dialog needs, in one answer: whom the documents can be shared with and how they are shared now
+input GetDocumentShareTargetsInput {
+	collectionId: ID!
+	objectIds: [ID]!
+}
+
+# An organization the documents can be shared with under the contract
+type DocumentShareTarget {
+	tenantId: ID!
+	tenantName: String
+	# How many of the documents are already shared with the organization under the contract
+	sharedCount: Integer
+	# The share of the document under the contract, for a single document only
+	shareId: ID
+	accessLevel: String # View or Edit
+}
+
+# A contract in force the documents can be shared under, with the organizations it allows to share with
+type DocumentShareContract {
+	contractId: ID!
+	number: String
+	name: String
+	targets: [DocumentShareTarget]
+}
+
+type GetDocumentShareTargetsPayload {
+	contracts: [DocumentShareContract]
+	errorMessage: String
+}
+
 input ShareDocumentsInput {
 	collectionId: ID!
 	objectIds: [ID]!
 	# Names shown to the target organization, in the order of objectIds; used where the collection keeps no element name
 	objectNames: [String]
 	targetTenantIds: [ID]!
+	# The contract of each organization of targetTenantIds, in its order: an organization may come again under another contract.
+	# Without it every organization gets contractId
+	targetContractIds: [ID]
 	# The contract to share under; without it the first contract of the two allowing to share
 	contractId: ID
 	accessLevel: String! # View or Edit
@@ -414,6 +447,7 @@ type Query {
 	GetElementMetaInfo (input: GetElementMetaInfoInput): GetElementMetaInfoPayload!
 	GetDocumentAccess (input: GetDocumentAccessInput): GetDocumentAccessPayload!
 	GetDocumentShares (input: GetDocumentSharesInput): GetDocumentSharesPayload!
+	GetDocumentShareTargets (input: GetDocumentShareTargetsInput): GetDocumentShareTargetsPayload!
 }
 
 type Mutation {

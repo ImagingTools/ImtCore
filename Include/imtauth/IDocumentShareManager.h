@@ -11,6 +11,7 @@
 // ImtCore includes
 #include <imtauth/IDocumentShareInfo.h>
 #include <imtauth/ITenantFilterParam.h>
+#include <imtauth/ITenantRelationshipProvider.h>
 
 
 namespace imtauth
@@ -79,6 +80,13 @@ public:
 		\param contractId The contract, or empty for the first contract of the two allowing to share.
 	*/
 	virtual bool CanShare(const QByteArray& ownerTenantId, const QByteArray& targetTenantId, const QByteArray& contractId, QString* errorMessagePtr = nullptr) const = 0;
+
+	/**
+		Get the organizations the owner may share documents with now, each with the contracts it may share them under
+		(RelatedTenantInfo::sharingContracts, never empty here).
+		\param isReadPtr Receives false if the contracts of the owner could not be read.
+	*/
+	virtual RelatedTenantInfos GetShareTargets(const QByteArray& ownerTenantId, bool* isReadPtr = nullptr) const = 0;
 
 	/**
 		Remove shares. The documents stay untouched.
