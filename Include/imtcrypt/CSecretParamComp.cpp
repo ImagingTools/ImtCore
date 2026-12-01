@@ -8,6 +8,7 @@
 
 // ACF includes
 #include <istd/CChangeNotifier.h>
+#include <iprm/CTextParam.h>
 #include <iser/CArchiveTag.h>
 #include <iser/IArchive.h>
 
@@ -38,6 +39,19 @@ void Wipe(QString& text)
 QString CSecretParamComp::GetText() const
 {
 	QMutexLocker locker(&m_mutex);
+
+	if (!m_secretStoreCompPtr.IsValid()){
+		if (m_plainValue.isEmpty() && *m_generatedLengthAttrPtr > 0){
+			QByteArray randomBytes(*m_generatedLengthAttrPtr, Qt::Uninitialized);
+			if (RAND_bytes(reinterpret_cast<unsigned char*>(randomBytes.data()), randomBytes.size()) == 1){
+				m_plainValue = QString::fromLatin1(randomBytes.toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals));
+			}
+
+			OPENSSL_cleanse(randomBytes.data(), size_t(randomBytes.size()));
+		}
+
+		return m_plainValue;
+	}
 
 	UpdateCache();
 
@@ -88,6 +102,21 @@ bool CSecretParamComp::Serialize(iser::IArchive& archive)
 	const QByteArray tagId = *m_archiveTagIdAttrPtr;
 	iser::CArchiveTag tag(tagId, tagId, iser::CArchiveTag::TT_LEAF);
 
+	if (!m_secretStoreCompPtr.IsValid()){
+		// An ordinary parameter; a generated key is created before it is written, so it is kept
+		QString value = archive.IsStoring() ? GetText() : QString();
+		istd::CChangeNotifier notifier(archive.IsStoring() ? nullptr : this);
+		bool retVal = archive.BeginTag(tag);
+		retVal = retVal && archive.Process(value);
+		retVal = retVal && archive.EndTag(tag);
+		if (retVal && !archive.IsStoring()){
+			QMutexLocker locker(&m_mutex);
+			m_plainValue = value;
+		}
+
+		return retVal;
+	}
+
 	// The secret is never written: the replaced parameter is kept as an empty text
 	QString value;
 	bool retVal = archive.BeginTag(tag);
@@ -115,7 +144,32 @@ bool CSecretParamComp::Serialize(iser::IArchive& archive)
 
 int CSecretParamComp::GetSupportedOperations() const
 {
-	return SO_COPY;
+	return SO_COPY | SO_CLONE | SO_COMPARE;
+}
+
+
+istd::IChangeableUniquePtr CSecretParamComp::CloneMe(CompatibilityMode /*mode*/) const
+{
+	iprm::CTextParam* clonePtr = new iprm::CTextParam;
+	clonePtr->SetText(GetText());
+
+	return istd::IChangeableUniquePtr(clonePtr);
+}
+
+
+bool CSecretParamComp::IsEqual(const istd::IChangeable& object) const
+{
+	const iprm::ITextParam* textParamPtr = dynamic_cast<const iprm::ITextParam*>(&object);
+	if (textParamPtr != nullptr){
+		return textParamPtr->GetText() == GetText();
+	}
+
+	const iprm::INameParam* nameParamPtr = dynamic_cast<const iprm::INameParam*>(&object);
+	if (nameParamPtr != nullptr){
+		return nameParamPtr->GetName() == GetText();
+	}
+
+	return false;
 }
 
 
@@ -150,6 +204,7 @@ void CSecretParamComp::OnComponentDestroyed()
 	{
 		QMutexLocker locker(&m_mutex);
 		Wipe(m_cachedValue);
+		Wipe(m_plainValue);
 		m_isCached = false;
 	}
 
@@ -218,6 +273,13 @@ void CSecretParamComp::UpdateCache() const
 bool CSecretParamComp::StoreValue(const QString& value)
 {
 	istd::CChangeNotifier notifier(this);
+
+	if (!m_secretStoreCompPtr.IsValid()){
+		QMutexLocker locker(&m_mutex);
+		m_plainValue = value;
+
+		return true;
+	}
 
 	const bool isStored = value.isEmpty() ?
 				m_secretStoreCompPtr->RemoveSecret(*m_secretNameAttrPtr) :

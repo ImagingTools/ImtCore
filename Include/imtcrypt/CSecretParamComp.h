@@ -30,6 +30,8 @@ namespace imtcrypt
 	- Serialization never writes the secret (an empty text under the tag of the replaced parameter). A value read from
 	  an old settings file is moved to the store if MigrateLegacyValue is set; the file holds it until it is saved again.
 	- With GeneratedLength > 0 a missing secret is created from that many random bytes (for keys, not passwords).
+	- Without a SecretStore it is an ordinary parameter: the value is kept in memory and serialized, so a composition
+	  can use it in place of a text or name parameter and a product decides by wiring the store.
 
 	\ingroup Cryptography
 */
@@ -45,7 +47,7 @@ public:
 		I_REGISTER_INTERFACE(iprm::ITextParam);
 		I_REGISTER_INTERFACE(iprm::INameParam);
 		I_REGISTER_INTERFACE(iser::ISerializable);
-		I_ASSIGN(m_secretStoreCompPtr, "SecretStore", "Store that keeps the secret", true, "SecretStore");
+		I_ASSIGN(m_secretStoreCompPtr, "SecretStore", "Store that keeps the secret; without it the value is kept and serialized like an ordinary parameter", false, "SecretStore");
 		I_ASSIGN(m_secretNameAttrPtr, "SecretName", "Name of the secret in the store, e.g. smtp/password", true, "");
 		I_ASSIGN(m_archiveTagIdAttrPtr, "ArchiveTagId", "Tag of the replaced parameter in settings files: Text (text parameter) or Name (name parameter, UUID)", true, "Text");
 		I_ASSIGN(m_migrateLegacyValueAttrPtr, "MigrateLegacyValue", "Move a value read from an old settings file to the store", true, true);
@@ -69,6 +71,9 @@ public:
 	// reimplemented (istd::IChangeable)
 	virtual int GetSupportedOperations() const override;
 	virtual bool CopyFrom(const istd::IChangeable& object, CompatibilityMode mode = CM_WITHOUT_REFS) override;
+	/// A plain text parameter with the value, e.g. for the copy a settings page edits
+	virtual istd::IChangeableUniquePtr CloneMe(CompatibilityMode mode = CM_WITHOUT_REFS) const override;
+	virtual bool IsEqual(const istd::IChangeable& object) const override;
 
 protected:
 	/// Time used for the cache; tests replace it
@@ -93,6 +98,8 @@ private:
 	mutable QString m_cachedValue;
 	mutable QDateTime m_cacheTime;
 	mutable bool m_isCached = false;
+	/// Value without a store
+	mutable QString m_plainValue;
 };
 
 

@@ -29,6 +29,7 @@ private slots:
 	void testSecretParam_SettingsHoldNoSecret();
 	void testSecretParam_GeneratedKey();
 	void testSecretParam_UnavailableStore();
+	void testSecretParam_WithoutStore();
 	void testDatabaseSettings_PasswordInParam();
 	void testWrapper_ContextIsBound();
 	void testPlatformSource_KeyFile();

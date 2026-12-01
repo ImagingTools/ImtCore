@@ -123,12 +123,15 @@ and `imtcrypt::ISecretStoreMaintenance`).
 Secrets reach their users through `ImtCryptPck/SecretParam`, a text and name parameter backed by one secret.
 It takes the place of the parameter that held the value in plain text; the reading component does not change.
 
-| Secret | Name (suggested) | Where the parameter goes | `SecretParam` settings |
+| Secret | Name | Where | What a product does |
 | --- | --- | --- | --- |
-| Database password | `database/password` | `DatabaseAccessSettings.PasswordParam` (exported as `DatabasePasswordParam` from `ServerSettings`, `PreferencesDatabase`, `ServerPageDataModel`) | default |
-| JWT key | `jwt/key` | `JwtSessionController.SecretKeyParam` (exported as `JwtSecretKeyParam`, default the UUID of `key.xml`) | `ArchiveTagId` = `Name`, `GeneratedLength` = 32, `MigrateLegacyValue` = false |
-| SMTP password | `smtp/password` | `SmtpClient.PasswordParam` | default |
-| OIDC client secret | `oidc/<provider>/client-secret` | `ClientSecretParam` of the provider | default |
+| SMTP password | `smtp/password` | `ImtHttpServerVoce/SmtpServerParams`: `PasswordParam` is a `SecretParam` | set the exported `SecretStore` |
+| JWT key | `jwt/key` | `ImtAuthVoce/JwtSessionController`: `SecretKey` (`Name` tag, 32 random bytes, no migration) replaces the UUID | set the exported `SecretStore` |
+| Database password | `database/password` | `DatabaseAccessSettings.PasswordParam`, exported as `DatabasePasswordParam` from `ServerSettings`, `PreferencesDatabase`, `ServerPageDataModel` | add a `SecretParam` and set the export |
+| OIDC client secret | `oidc/<provider>/client-secret` | `ClientSecretParam` of the provider | add a `SecretParam` |
+
+Without `SecretStore` a `SecretParam` is an ordinary parameter (value in memory and in the settings file), so the
+SMTP and JWT composites behave as before until a product connects the store; an existing `key.xml` stays the key.
 
 Behaviour of `SecretParam`:
 

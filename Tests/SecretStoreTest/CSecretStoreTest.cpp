@@ -706,6 +706,62 @@ void CSecretStoreTest::testSecretParam_UnavailableStore()
 }
 
 
+void CSecretStoreTest::testSecretParam_WithoutStore()
+{
+	// Without a store it is the text parameter it replaces in the compositions (SMTP password)
+	SecretParamPtr param;
+	param->SetIdAttr("SecretName", "smtp/password");
+	param->SetIdAttr("ArchiveTagId", "Text");
+	param->SetBoolAttr("MigrateLegacyValue", true);
+	param->SetIntAttr("GeneratedLength", 0);
+	param->SetIntAttr("CacheSeconds", 60);
+	param->InitComponent();
+
+	QVERIFY(param->GetText().isEmpty());
+	iprm::CTextParam legacy;
+	legacy.SetText("plain password");
+	QVERIFY(Read(*param, Write(legacy)));
+	QCOMPARE(param->GetText(), QStringLiteral("plain password"));
+
+	// Written like a text parameter
+	param->SetText("changed");
+	iprm::CTextParam reread;
+	QVERIFY(Read(reread, Write(*param)));
+	QCOMPARE(reread.GetText(), QStringLiteral("changed"));
+
+	// A copy for a settings page and back
+	istd::IChangeableUniquePtr clonePtr = param->CloneMe();
+	iprm::ITextParam* cloneTextPtr = dynamic_cast<iprm::ITextParam*>(clonePtr.GetPtr());
+	QVERIFY(cloneTextPtr != nullptr);
+	QCOMPARE(cloneTextPtr->GetText(), QStringLiteral("changed"));
+	QVERIFY(param->IsEqual(*clonePtr));
+	cloneTextPtr->SetText("edited");
+	QVERIFY(!param->IsEqual(*clonePtr));
+	QVERIFY(param->CopyFrom(*clonePtr));
+	QCOMPARE(param->GetText(), QStringLiteral("edited"));
+
+	// The JWT key: generated once, kept in key.xml like the UUID before; an old UUID stays the key
+	SecretParamPtr key;
+	key->SetIdAttr("SecretName", "jwt/key");
+	key->SetIdAttr("ArchiveTagId", "Name");
+	key->SetBoolAttr("MigrateLegacyValue", false);
+	key->SetIntAttr("GeneratedLength", 32);
+	key->SetIntAttr("CacheSeconds", 60);
+	key->InitComponent();
+	const QString generated = key->GetName();
+	QCOMPARE(generated.size(), 43);
+	QCOMPARE(key->GetName(), generated);
+	iprm::CNameParam keyFile;
+	QVERIFY(Read(keyFile, Write(*key)));
+	QCOMPARE(keyFile.GetName(), generated);
+
+	iprm::CNameParam oldKeyFile;
+	oldKeyFile.SetName("{6f9619ff-8b86-d011-b42d-00c04fc964ff}");
+	QVERIFY(Read(*key, Write(oldKeyFile)));
+	QCOMPARE(key->GetName(), QStringLiteral("{6f9619ff-8b86-d011-b42d-00c04fc964ff}"));
+}
+
+
 void CSecretStoreTest::testDatabaseSettings_PasswordInParam()
 {
 	QTemporaryDir dir;
