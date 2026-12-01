@@ -16,7 +16,8 @@ import imtauthgui 1.0
 Dialog {
 	id: typeDialog
 
-	width: Math.max(Style.sizeHintL, Math.min(ModalDialogManager.activeView.width - 100, Style.sizeHintXXL))
+	// Up to 1000 px, narrower windows get the dialog at their width less the margins
+	width: Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXL, Style.sizeHintXXXL)
 	title: typeDialog.__type === null ? qsTr("New type of contracts") : (typeDialog.__type.name || qsTr("Type of contracts"))
 	notClosingButtons: Enums.save | Enums.apply
 

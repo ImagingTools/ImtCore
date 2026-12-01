@@ -73,6 +73,20 @@ public:
 	virtual int GetReminderDays() const = 0;
 	virtual void SetReminderDays(int value) = 0;
 
+	/**
+		Who of the party sees a document an other party shares with it under the contract, unless the party
+		decided it for the share itself: a value of IDocumentShareInfo::DistributionMode except DDM_CONTRACT_DEFAULT,
+		or -1 when the party has not decided it, so the product decides.
+	*/
+	virtual int GetDocumentDistributionMode() const = 0;
+	virtual void SetDocumentDistributionMode(int value) = 0;
+
+	/**
+		The groups seeing the received documents with IDocumentShareInfo::DDM_GROUPS.
+	*/
+	virtual QByteArrayList GetDocumentGroupIds() const = 0;
+	virtual void SetDocumentGroupIds(const QByteArrayList& value) = 0;
+
 	virtual QDateTime GetUpdatedAt() const = 0;
 	virtual void SetUpdatedAt(const QDateTime& value) = 0;
 };

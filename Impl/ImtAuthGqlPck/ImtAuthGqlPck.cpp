@@ -357,6 +357,11 @@ I_EXPORT_COMPONENT(
 			"Remote Contract Controller");
 
 I_EXPORT_COMPONENT(
+			RemoteContractDocumentJournal,
+			"Journal of the documents shared under the contracts, kept by the authorization server",
+			"Remote Contract Document Journal");
+
+I_EXPORT_COMPONENT(
 			RemoteContractCatalogController,
 			"Roles of the parties and types of contracts on the server of a product",
 			"Remote Contract Catalog Controller");

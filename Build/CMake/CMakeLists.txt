@@ -641,6 +641,9 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_subdirectory("${TESTS_DIR}/OrganizationLookupTest/CMake" "${AUX_INCLUDE_DIR}/OrganizationLookupTest")
 		add_dependencies(OrganizationLookupTest imtbase imtauth imtaccount)
 
+		add_subdirectory("${TESTS_DIR}/DocumentShareSqlTest/CMake" "${AUX_INCLUDE_DIR}/DocumentShareSqlTest")
+		add_dependencies(DocumentShareSqlTest imtbase imtauth imtaccount imtdb imtauthdb)
+
 		add_subdirectory("${TESTS_DIR}/ContractTest/CMake" "${AUX_INCLUDE_DIR}/ContractTest")
 		add_dependencies(ContractTest imtbase imtauth)
 

@@ -76,7 +76,7 @@ ITenantRelationshipProvider — вычисляемое представлени�
 | `ITenantRelationshipProvider` | читает `TenantRelationships` | тот же интерфейс, реализация по действующим связям контрактов; `CDocumentShareManagerComp` и список партнёров не меняются |
 | Брокер сообщений | `relationshipId`, проверка Relationship | `contractId` + `linkId` обязательны; связь действует, тип сообщения разрешён связью |
 | `CrossTenantMessage`, `OrderRequest` | `relationshipId` | `contractId`, `linkId` |
-| DocumentShare | нужна действующая Relationship | нужна действующая связь пары; необязательный `contractId` закрепляет расшарку за конкретным контрактом |
+| DocumentShare | нужна действующая Relationship | выдача документа по контракту: `contractId` обязателен, один документ — N контрактов, раздача группам на стороне получателя; см. [ContractDocuments.ru.md](ContractDocuments.ru.md) |
 | Запрос на подключение | может нести предложение Relationship | может нести черновик простого контракта (4.2, тип «Сотрудничество»); одобрение запроса = подпись |
 
 ### 2.4 Простой случай остаётся простым

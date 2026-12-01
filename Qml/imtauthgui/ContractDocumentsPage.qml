@@ -73,37 +73,35 @@ Item {
 		var attachments = documentsPage.editor ? documentsPage.editor.attachments() : []
 		for (var i = 0; i < attachments.length; i++) {
 			var attachment = attachments[i]
+			var stateText = attachment.isReplaced ? qsTr("Replaced") : qsTr("Current")
+			if (documentsPage.__isTerms(attachment))
+				stateText = stateText + " · " + qsTr("part of the terms")
 			rows.push({"id": attachment.attachmentId,
 					   "fileName": attachment.fileName || "",
 					   "isInternal": attachment.isInternal === true,
 					   "canReplace": documentsPage.__canReplace(attachment),
-					   "isTerms": documentsPage.__isTerms(attachment) ? qsTr("Yes") : qsTr("No"),
-					   "addedAt": ContractTexts.dateText(attachment.addedAt),
-					   "addedBy": documentsPage.editor.partyName(attachment.addedByTenantId),
+					   "added": ContractTexts.dateText(attachment.addedAt) + " · " + documentsPage.editor.partyName(attachment.addedByTenantId),
 					   "visibility": attachment.isInternal ? qsTr("Internal") : qsTr("All parties"),
-					   "state": attachment.isReplaced ? qsTr("Replaced") : qsTr("Current")})
+					   "state": stateText})
 		}
 		return rows
 	}
 
-	Item {
+	readonly property int __contentWidth: Math.min(documentsPage.width - 2 * Style.marginXL, Style.contentWidthMax)
+
+	Column {
 		id: headerItem
 
 		anchors.top: parent.top
 		anchors.topMargin: Style.marginXL
 		anchors.left: parent.left
 		anchors.leftMargin: Style.marginXL
-		anchors.right: parent.right
-		anchors.rightMargin: Style.marginXL
-
-		height: Math.max(descriptionText.height, attachControls.height)
+		width: documentsPage.__contentWidth
+		spacing: Style.marginM
 
 		BaseText {
 			id: descriptionText
-			anchors.left: parent.left
-			anchors.right: attachControls.left
-			anchors.rightMargin: Style.marginL
-			anchors.verticalCenter: parent.verticalCenter
+			width: parent.width
 			wrapMode: Text.WordWrap
 			text: documentsPage.__isSigned
 				? qsTr("The files of the terms were signed with the contract and stay. An internal document is seen by your organization only.")
@@ -116,19 +114,8 @@ Item {
 
 		Row {
 			id: attachControls
-			anchors.right: parent.right
-			anchors.verticalCenter: parent.verticalCenter
-			spacing: Style.marginS
+			spacing: Style.marginL
 			visible: documentsPage.__canAttach
-
-			CheckBox {
-				id: internalCheckBox
-				anchors.verticalCenter: parent.verticalCenter
-				text: qsTr("Internal")
-				tooltipText: documentsPage.__canShare ? qsTr("Seen by your organization only") : qsTr("Your organization attaches only internal documents now")
-				enabled: documentsPage.__canShare
-				checkState: documentsPage.__canShare ? Qt.Unchecked : Qt.Checked
-			}
 
 			Button {
 				variant: "primary"
@@ -138,20 +125,36 @@ Item {
 					documentsPage.__chooseFile(documentsPage.__isInternalChosen, "")
 				}
 			}
+
+			CheckBox {
+				id: internalCheckBox
+				anchors.verticalCenter: parent.verticalCenter
+				text: qsTr("Internal")
+				tooltipText: documentsPage.__canShare ? qsTr("Seen by your organization only") : qsTr("Your organization attaches only internal documents now")
+				enabled: documentsPage.__canShare
+				checkState: documentsPage.__canShare ? Qt.Unchecked : Qt.Checked
+			}
 		}
+	}
+
+	BaseText {
+		anchors.top: headerItem.bottom
+		anchors.topMargin: Style.marginL
+		anchors.left: headerItem.left
+		visible: documentsPage.documentRows.length === 0
+		text: qsTr("No files")
+		color: Style.inactiveTextColor
 	}
 
 	Table {
 		id: documentsTable
 
 		anchors.top: headerItem.bottom
-		anchors.topMargin: Style.marginM
-		anchors.left: parent.left
-		anchors.leftMargin: Style.marginXL
-		anchors.right: parent.right
-		anchors.rightMargin: Style.marginXL
+		anchors.topMargin: Style.marginL
+		anchors.left: headerItem.left
 		anchors.bottom: parent.bottom
 		anchors.bottomMargin: Style.marginXL
+		width: documentsPage.__contentWidth
 
 		visible: documentsPage.documentRows.length > 0
 		selectable: false
@@ -163,22 +166,90 @@ Item {
 
 		Component.onCompleted: {
 			addHeader("fileName", qsTr("File"), false, false)
-			addHeader("isTerms", qsTr("Part of the terms"), false, false)
-			addHeader("addedAt", qsTr("Added"), false, false)
-			addHeader("addedBy", qsTr("By"), false, false)
 			addHeader("visibility", qsTr("Seen by"), false, false)
+			addHeader("added", qsTr("Added"), false, false)
 			addHeader("state", qsTr("State"), false, false)
 			addHeader("actions", "", false, false)
+			documentsTable.setColumnContentById("fileName", documentFileComp)
 			documentsTable.setColumnContentById("actions", documentActionsComp)
 			documentsTable.headers = documentsHeaders
 
-			// The buttons need their own width only, the rest goes to the text columns
+			// The file gets the widest column, the menu button its own width only
 			documentsTable.setWidth()
+			let fileIndex = documentsTable.getHeaderIndex("fileName")
 			let actionsIndex = documentsTable.getHeaderIndex("actions")
-			if (actionsIndex >= 0 && documentsTable.widthDecorator.getItemsCount() > actionsIndex){
-				documentsTable.widthDecorator.setData("Width", Style.sizeHintXXS + Style.marginXL, actionsIndex)
+			if (fileIndex >= 0 && actionsIndex >= 0 && documentsTable.widthDecorator.getItemsCount() > Math.max(fileIndex, actionsIndex)){
+				documentsTable.widthDecorator.setData("WidthPercent", 35, fileIndex)
+				documentsTable.widthDecorator.setData("Width", Style.controlHeightM + Style.marginM, actionsIndex)
 				documentsTable.widthDecorator.setData("WidthPercent", -1, actionsIndex)
 				documentsTable.setWidth()
+			}
+		}
+	}
+
+	property var menuRow: null
+
+	function showDocumentActions(row, menuX, menuY) {
+		documentsPage.menuRow = row
+		documentActionsModel.clear()
+		documentActionsModel.append({"id": "Download", "name": qsTr("Download"), "icon": "", "isEnabled": true})
+		if (row.canReplace === true)
+			documentActionsModel.append({"id": "NewVersion", "name": qsTr("New version..."), "icon": "", "isEnabled": documentsPage.editor ? !documentsPage.editor.isBusy : false})
+		ModalDialogManager.openDialog(documentActionsPopupComp, {"x": menuX, "y": menuY, "model": documentActionsModel})
+	}
+
+	function runDocumentAction(commandId) {
+		var row = documentsPage.menuRow
+		if (!row)
+			return
+		if (commandId === "Download")
+			documentsPage.editor.downloadDocument(row.id)
+		else if (commandId === "NewVersion")
+			documentsPage.__chooseFile(row.isInternal, row.id)
+	}
+
+	ListModel {
+		id: documentActionsModel
+	}
+
+	Component {
+		id: documentActionsPopupComp
+
+		PopupMenuDialog {
+			onFinished: {
+				documentsPage.runDocumentAction(commandId)
+			}
+		}
+	}
+
+	// The name of the file downloads it
+	Component {
+		id: documentFileComp
+
+		TableCellDelegateBase {
+			id: documentFile
+
+			readonly property var rowData: documentFile.getRowData()
+
+			BaseText {
+				anchors.verticalCenter: parent.verticalCenter
+				anchors.left: parent.left
+				anchors.leftMargin: Style.marginM
+				width: Math.min(implicitWidth, parent.width - 2 * Style.marginM)
+				text: documentFile.rowData ? documentFile.rowData.fileName : ""
+				font.underline: fileLinkArea.containsMouse
+				color: Style.linkColor
+				elide: Text.ElideRight
+
+				MouseArea {
+					id: fileLinkArea
+					anchors.fill: parent
+					hoverEnabled: true
+					cursorShape: Qt.PointingHandCursor
+					onClicked: {
+						documentsPage.editor.downloadDocument(documentFile.rowData.id)
+					}
+				}
 			}
 		}
 	}
@@ -191,27 +262,23 @@ Item {
 
 			readonly property var rowData: documentActions.getRowData()
 
-			Row {
-				anchors.verticalCenter: parent.verticalCenter
-				anchors.right: parent.right
-				anchors.rightMargin: Style.marginM
-				spacing: Style.marginS
-
-				Button {
-					visible: documentActions.rowData ? documentActions.rowData.canReplace === true : false
-					enabled: documentsPage.editor ? !documentsPage.editor.isBusy : false
-					text: qsTr("New version")
-					tooltipText: qsTr("The current version is kept as replaced")
-					onClicked: {
-						documentsPage.__chooseFile(documentActions.rowData.isInternal, documentActions.rowData.id)
+			ToolButton {
+				id: documentActionsButton
+				anchors.centerIn: parent
+				visible: documentActions.rowData !== null && documentActions.rowData !== undefined
+				tooltipText: qsTr("Actions")
+				iconSource: "qrc:/" + Style.getIconPath("Icons/More", Icon.State.On, Icon.Mode.Normal)
+				decorator: Component {
+					ToolButtonDecorator {
+						color: "transparent"
+						icon.width: Style.iconSizeXS
 					}
 				}
 
-				Button {
-					text: qsTr("Download")
-					onClicked: {
-						documentsPage.editor.downloadDocument(documentActions.rowData.id)
-					}
+				onClicked: {
+					// The menu ends at the button, so it stays inside the window at the right edge
+					let point = documentActionsButton.mapToItem(null, documentActionsButton.width - Style.sizeHintXXS, documentActionsButton.height)
+					documentsPage.showDocumentActions(documentActions.rowData, point.x, point.y)
 				}
 			}
 		}

@@ -77,6 +77,13 @@ CollectionView {
 
 		root.sharingEnabled = true
 		root.registerFieldFilterDelegate("SharingScope", sharingScopeFilterComp)
+		root.registerFieldFilterDelegate("Contracts", contractFilterComp)
+	}
+
+	function getContractFilter(){
+		let filterDelegate = root.sharingEnabled ? root.filterMenu.getFilterDelegate("Contracts") : null
+
+		return filterDelegate ? filterDelegate.contractFilter : ""
 	}
 
 	function getSharingScope(){
@@ -96,7 +103,8 @@ CollectionView {
 		return headerId !== "" && elements.containsKey(headerId, index) ? String(elements.getData(headerId, index)) : ""
 	}
 
-	function shareDocuments(objectIds, targetTenantIds, accessLevel, validUntil, message){
+	// targetContractIds: the contract of each organization of targetTenantIds, in its order
+	function shareDocuments(objectIds, targetTenantIds, targetContractIds, accessLevel, validUntil, message){
 		let objectNames = []
 		for (let i = 0; i < objectIds.length; i++){
 			let name = ""
@@ -114,6 +122,7 @@ CollectionView {
 		shareDocumentsInput.m_objectIds = objectIds
 		shareDocumentsInput.m_objectNames = objectNames
 		shareDocumentsInput.m_targetTenantIds = targetTenantIds
+		shareDocumentsInput.m_targetContractIds = targetContractIds
 		shareDocumentsInput.m_accessLevel = accessLevel
 		shareDocumentsInput.m_validUntil = validUntil
 		shareDocumentsInput.m_message = message
@@ -150,12 +159,22 @@ CollectionView {
 		}
 	}
 
+	// The dialog is made by the dialog manager: its handler reaches this view by a name of its own, not by "root",
+	// which names another object where the dialog is created
+	QtObject {
+		id: remoteCollectionViewSharing
+
+		function share(objectIds, targetTenantIds, targetContractIds, accessLevel, validUntil, message){
+			root.shareDocuments(objectIds, targetTenantIds, targetContractIds, accessLevel, validUntil, message)
+		}
+	}
+
 	Component {
 		id: shareDocumentDialogComp
 
 		ShareDocumentDialog {
 			onShareRequested: {
-				root.shareDocuments(objectIds, targetTenantIds, accessLevel, validUntil, message)
+				remoteCollectionViewSharing.share(objectIds, targetTenantIds, targetContractIds, accessLevel, validUntil, message)
 			}
 		}
 	}
@@ -164,6 +183,13 @@ CollectionView {
 		id: sharingScopeFilterComp
 
 		SharingScopeFilterDelegate {
+		}
+	}
+
+	Component {
+		id: contractFilterComp
+
+		ContractFilterDelegate {
 		}
 	}
 
@@ -206,6 +232,9 @@ CollectionView {
 				let headers = root.getHeaders()
 				if (root.sharingEnabled){
 					headers["sharingScope"] = root.getSharingScope()
+					if (root.getContractFilter() !== ""){
+						headers["contractFilter"] = root.getContractFilter()
+					}
 				}
 
 				return headers;
