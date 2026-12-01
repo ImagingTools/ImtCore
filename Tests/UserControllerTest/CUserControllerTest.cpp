@@ -827,6 +827,19 @@ void CUserControllerTest::testChangeWithWrongOldPassword_IsRefused()
 }
 
 
+void CUserControllerTest::testChangeToEmptyPassword_IsRefused()
+{
+	CFixture fixture(true);
+	fixture.AddUser("alice", "Old_Pass_1");
+
+	// Without a password policy an empty password must still be refused: it could never sign in
+	const ChangeResult result = fixture.ChangePassword("alice", "Old_Pass_1", QString());
+	QVERIFY(!result.success);
+	QCOMPARE(result.violatedRules, QStringList({"InvalidRequest"}));
+	QVERIFY(fixture.HasPassword("alice", "Old_Pass_1"));
+}
+
+
 void CUserControllerTest::testChangeWithoutOldPasswordAndCode_IsRefused()
 {
 	CFixture fixture;

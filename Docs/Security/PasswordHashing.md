@@ -43,7 +43,8 @@ These values never match:
 - a password longer than 4096 bytes.
 
 A failed verification costs the work of verifying a current hash, whatever the stored value is: empty, damaged,
-unverifiable or an MD5 hash that does not match. The answer time therefore does not tell the stored format or
+unverifiable, an MD5 hash that does not match, or a salted hash with fewer iterations than configured, whose failed
+verification is padded up to the configured count. The answer time therefore does not tell the stored format or
 whether a user has a password at all. Only a password longer than 4096 bytes is refused at once.
 
 ## Sign-in and upgrade of old hashes
@@ -103,8 +104,10 @@ database delegate as the component `PasswordHashStore` and as the interface `imt
 
 The user editor (`UserCollectionDocumentService`) refuses to set a password of an internal user when neither
 `PasswordHasher` nor `HashCalculator` is wired, instead of skipping it. It renews the hash of an unchanged password only
-through the store, which also replaces it in the retained revisions. Without a store it does so only when the login
-changes, because a hash of the older format includes the login and would no longer verify.
+through the store, which also replaces it in the retained revisions. If the store fails, the save is refused. Without a
+store it does so only when the login changes, because a hash of the older format includes the login and would no longer
+verify. A new hash of the older format, made for a renamed user without a `PasswordHasher`, is never written through
+the store: it is saved together with the new login, so a cancelled or failed save keeps the old login working.
 
 ## Password history
 

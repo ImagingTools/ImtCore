@@ -143,6 +143,11 @@ IPasswordHasher::VerificationResult CPasswordHasher::VerifyPassword(const QByteA
 	}
 
 	if (!AreEqual(DeriveKey(password, salt, iterations), expectedKey)){
+		// A weaker stored hash is padded up to the configured work, so a failure takes as long as for an unknown login
+		if (iterations < m_iterations){
+			DeriveKey(password, QByteArray(SALT_SIZE, '\0'), m_iterations - iterations);
+		}
+
 		return VR_MISMATCH;
 	}
 

@@ -83,6 +83,13 @@ sdl::V1_0::imtauth::CChangePasswordPayload CUserControllerComp::OnChangePassword
 		verificationCode = inputArgument.verificationCode->toUtf8();
 	}
 
+	// An empty password could never sign in, with or without a password policy
+	if (newPassword.isEmpty()){
+		return CreateChangePasswordFailure(
+					QStringLiteral("Unable to change password for user '%1'. Error: The new password cannot be empty").arg(QString::fromUtf8(requestedLogin)),
+					QStringList() << QStringLiteral("InvalidRequest"));
+	}
+
 	QByteArray userId = GetUserIdByLoginOrEmail(requestedLogin);
 
 	imtauth::IUserInfo* userInfoPtr = nullptr;

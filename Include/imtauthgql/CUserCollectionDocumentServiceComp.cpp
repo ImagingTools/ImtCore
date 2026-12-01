@@ -334,12 +334,17 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 					}
 
 					if (isSamePassword){
-						userPtr->SetPasswordHash(passwordHash);
-
-						// The stored user and its retained revisions must not keep the old verifier of the same password
-						if (m_passwordHashStoreCompPtr.IsValid() && !userPtr->GetObjectUuid().isEmpty()){
-							m_passwordHashStoreCompPtr->ReplacePasswordHash(userPtr->GetObjectUuid(), oldPasswordHash, passwordHash);
+						// The stored user and its retained revisions must not keep the old verifier of the same password.
+						// Replaced in the storage before the document is saved only for a hash without the login: a hash of
+						// the older format under a new login is saved together with the renamed user.
+						if (m_passwordHasherCompPtr.IsValid() && m_passwordHashStoreCompPtr.IsValid() && !userPtr->GetObjectUuid().isEmpty()){
+							if (!m_passwordHashStoreCompPtr->ReplacePasswordHash(userPtr->GetObjectUuid(), oldPasswordHash, passwordHash)){
+								response.message = QStringLiteral("The password hash could not be renewed");
+								return response;
+							}
 						}
+
+						userPtr->SetPasswordHash(passwordHash);
 					}
 					else{
 						imtauth::StoreNewPasswordHash(*userPtr, passwordHash, m_passwordPolicyCompPtr.GetPtr());

@@ -27,6 +27,7 @@ private slots:
 	// Change with the old password
 	void testChangeWithOldPassword_Succeeds();
 	void testChangeWithWrongOldPassword_IsRefused();
+	void testChangeToEmptyPassword_IsRefused();
 	void testChangeWithoutOldPasswordAndCode_IsRefused();
 	void testSignedInUserWithoutOldPassword_CannotChangeAnotherPassword();
 	void testAdmin_ChangesAnotherPasswordWithoutOldPassword();
