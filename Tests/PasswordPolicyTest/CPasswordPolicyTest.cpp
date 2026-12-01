@@ -508,6 +508,11 @@ void CPasswordPolicyTest::testCommonPasswords_AreRefusedByDefault()
 	QVERIFY(!imtauth::IsCommonPassword("Str0ngPassword"));
 	QVERIFY(!imtauth::IsCommonPassword(QString()));
 
+	// Cyrillic entries, given as UTF-8 bytes so the check does not depend on the source encoding of the compiler:
+	// "пароль123" and "ПАРОЛЬ123"
+	QVERIFY(imtauth::IsCommonPassword(QString::fromUtf8("\xd0\xbf\xd0\xb0\xd1\x80\xd0\xbe\xd0\xbb\xd1\x8c" "123")));
+	QVERIFY(imtauth::IsCommonPassword(QString::fromUtf8("\xd0\x9f\xd0\x90\xd0\xa0\xd0\x9e\xd0\x9b\xd0\xac" "123")));
+
 	// The unconfigured policy uses the list; the configured one has it (and the strength rules) too
 	QStringList violatedRuleIds;
 	QVERIFY(!m_unconfiguredPasswordPolicyPtr->ValidatePasswordStrength("user1", "Password1234", violatedRuleIds));
