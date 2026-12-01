@@ -254,6 +254,41 @@ public:
 typedef icomp::TMakeComponentWrap<imtcrypt::CMD5HashCalculator, imtcrypt::IHashGenerator> CHashCalculatorComp;
 
 
+/**
+	Counts the password verifications of the hasher it passes the calls to, to compare the work of two answers.
+*/
+class CCountingPasswordHasherComp:
+			public icomp::CComponentBase,
+			virtual public imtcrypt::IPasswordHasher
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CCountingPasswordHasherComp);
+		I_REGISTER_INTERFACE(imtcrypt::IPasswordHasher);
+		I_ASSIGN(m_passwordHasherCompPtr, "PasswordHasher", "Hasher the calls are passed to", true, "PasswordHasher");
+	I_END_COMPONENT;
+
+	// reimplemented (imtcrypt::IPasswordHasher)
+	virtual QByteArray HashPassword(const QByteArray& password) const override
+	{
+		return m_passwordHasherCompPtr->HashPassword(password);
+	}
+
+	virtual VerificationResult VerifyPassword(const QByteArray& login, const QByteArray& password, const QByteArray& storedHash) const override
+	{
+		++m_verificationCount;
+
+		return m_passwordHasherCompPtr->VerifyPassword(login, password, storedHash);
+	}
+
+	mutable int m_verificationCount = 0;
+
+private:
+	I_REF(imtcrypt::IPasswordHasher, m_passwordHasherCompPtr);
+};
+
+
 QByteArray NewId()
 {
 	return QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
@@ -497,7 +532,10 @@ public:
 			passwordHasher->SetRef("LegacyHashGenerator", hashCalculator);
 			passwordHasher->InitComponent();
 
-			credentials->SetRef("PasswordHasher", passwordHasher);
+			countingPasswordHasher->SetRef("PasswordHasher", passwordHasher);
+			countingPasswordHasher->InitComponent();
+
+			credentials->SetRef("PasswordHasher", countingPasswordHasher);
 			controller->SetRef("PasswordHasher", passwordHasher);
 		}
 
@@ -692,6 +730,7 @@ public:
 	icomp::TSimSharedComponentPtr<CTestUserCollectionComp> users;
 	icomp::TSimSharedComponentPtr<CHashCalculatorComp> hashCalculator;
 	icomp::TSimSharedComponentPtr<imtcrypt::CPasswordHasherComp> passwordHasher;
+	icomp::TSimSharedComponentPtr<CCountingPasswordHasherComp> countingPasswordHasher;
 	icomp::TSimSharedComponentPtr<CTestCodeSenderComp> codeSender;
 	icomp::TSimSharedComponentPtr<imtauth::CCredentialControllerComp> credentials;
 	icomp::TSimSharedComponentPtr<CTestUserCollectionComp> verifications;
@@ -1039,6 +1078,27 @@ void CUserControllerTest::testUnknownAccount_AnswersLikeAWrongPassword()
 	QVERIFY(!unknown.success);
 	QCOMPARE(unknown.violatedRules, wrong.violatedRules);
 	QCOMPARE(unknown.message, wrong.message.replace("alice", "nobody"));
+}
+
+
+// The time of the answer does not tell the account either: an unknown login or e-mail costs a verification too
+void CUserControllerTest::testUnknownAccount_CostsAVerificationLikeAWrongPassword()
+{
+	CFixture fixture(true);
+	fixture.AddUser("alice", "Old_Pass_1");
+
+	fixture.countingPasswordHasher->m_verificationCount = 0;
+	QVERIFY(!fixture.ChangePassword("alice", "Any_Pass_1", "New_Pass_2").success);
+	const int knownCount = fixture.countingPasswordHasher->m_verificationCount;
+	QVERIFY(knownCount > 0);
+
+	fixture.countingPasswordHasher->m_verificationCount = 0;
+	QVERIFY(!fixture.ChangePassword("nobody", "Any_Pass_1", "New_Pass_2").success);
+	QCOMPARE(fixture.countingPasswordHasher->m_verificationCount, knownCount);
+
+	fixture.countingPasswordHasher->m_verificationCount = 0;
+	QVERIFY(!fixture.ChangePassword(CFixture::Mail("nobody").toUtf8(), "Any_Pass_1", "New_Pass_2").success);
+	QCOMPARE(fixture.countingPasswordHasher->m_verificationCount, knownCount);
 }
 
 

@@ -344,7 +344,9 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 							}
 						}
 
-						userPtr->SetPasswordHash(passwordHash);
+						// Also in the password history of the edited user: saved with the old hash in it, the user would write
+						// back the verifier that the store has just replaced
+						imtauth::ReplacePasswordHashOfUser(*userPtr, oldPasswordHash, passwordHash);
 					}
 					else{
 						imtauth::StoreNewPasswordHash(*userPtr, passwordHash, m_passwordPolicyCompPtr.GetPtr());

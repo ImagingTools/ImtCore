@@ -3,6 +3,7 @@
 
 
 // ImtCore includes
+#include <imtauth/IUserInfo.h>
 #include <imtcrypt/IHashGenerator.h>
 #include <imtcrypt/IPasswordHasher.h>
 
@@ -85,6 +86,104 @@ inline imtcrypt::IPasswordHasher::VerificationResult VerifyPasswordHash(
 inline bool IsPasswordMatch(imtcrypt::IPasswordHasher::VerificationResult result)
 {
 	return result == imtcrypt::IPasswordHasher::VR_MATCH || result == imtcrypt::IPasswordHasher::VR_MATCH_NEEDS_REHASH;
+}
+
+
+/**
+	Replace every occurrence of a hash in the stored password fields of a user: the current hash and the password
+	history. Used after the storage replaced the same hash, so the user in memory does not write the old one back.
+*/
+inline void ReplacePasswordHashOfUser(IUserInfo& userInfo, const QByteArray& oldHash, const QByteArray& newHash)
+{
+	if (oldHash.isEmpty() || oldHash == newHash){
+		return;
+	}
+
+	if (userInfo.GetPasswordHash() == oldHash){
+		userInfo.SetPasswordHash(newHash);
+	}
+
+	QByteArrayList passwordHistory = userInfo.GetPasswordHistory();
+	if (passwordHistory.contains(oldHash)){
+		for (QByteArray& passwordHash : passwordHistory){
+			if (passwordHash == oldHash){
+				passwordHash = newHash;
+			}
+		}
+
+		userInfo.SetPasswordHistory(passwordHistory);
+	}
+}
+
+
+/**
+	Work factor of a stored hash, to tell a renewed hash of the same password from the one it replaced:
+	0 for a hash of the older format (MD5 of login and password), the iteration count for a PBKDF2 hash,
+	-1 for an empty value or a value of another algorithm, which cannot be compared.
+*/
+inline qint64 GetPasswordHashWorkFactor(const QByteArray& storedHash)
+{
+	if (storedHash.isEmpty()){
+		return -1;
+	}
+
+	if (!storedHash.startsWith('$')){
+		return 0;
+	}
+
+	static const QByteArray s_pbkdf2Prefix = QByteArrayLiteral("$pbkdf2-sha256$i=");
+	if (!storedHash.startsWith(s_pbkdf2Prefix)){
+		return -1;
+	}
+
+	const int end = storedHash.indexOf('$', s_pbkdf2Prefix.size());
+	bool isNumber = false;
+	const qint64 iterations = storedHash.mid(s_pbkdf2Prefix.size(), end - s_pbkdf2Prefix.size()).toLongLong(&isNumber);
+
+	return (isNumber && iterations > 0) ? iterations : -1;
+}
+
+
+/**
+	Keep the stored credential when a user is saved from an older copy that did not change the password.
+	An editor works on a copy loaded earlier. Saved without a new password, the copy would write back the credential
+	it was loaded with and undo what happened since:
+	- a newer password change (the stored change time is later): the stored hash, history and change time are taken;
+	- a renewal of the same password at sign-in (same change time, the stored hash is stronger than the copy's, e.g.
+	  PBKDF2 instead of MD5): the stored hash and history are taken.
+	A copy that set a new password has a later change time, and a copy that renewed the hash itself has the stronger
+	hash, so both are kept.
+
+	\return \c true if the copy was changed.
+*/
+inline bool KeepNewerStoredCredential(IUserInfo& userInfo, const IUserInfo& storedUserInfo)
+{
+	const QDateTime changedAt = userInfo.GetPasswordChangedAt();
+	const QDateTime storedChangedAt = storedUserInfo.GetPasswordChangedAt();
+
+	const bool isStoredChangeNewer = storedChangedAt.isValid() && (!changedAt.isValid() || storedChangedAt > changedAt);
+	if (isStoredChangeNewer){
+		userInfo.SetPasswordHash(storedUserInfo.GetPasswordHash());
+		userInfo.SetPasswordHistory(storedUserInfo.GetPasswordHistory());
+		userInfo.SetPasswordChangedAt(storedChangedAt);
+
+		return true;
+	}
+
+	if (changedAt != storedChangedAt || userInfo.GetPasswordHash() == storedUserInfo.GetPasswordHash()){
+		return false;
+	}
+
+	const qint64 workFactor = GetPasswordHashWorkFactor(userInfo.GetPasswordHash());
+	const qint64 storedWorkFactor = GetPasswordHashWorkFactor(storedUserInfo.GetPasswordHash());
+	if (workFactor < 0 || storedWorkFactor <= workFactor){
+		return false;
+	}
+
+	userInfo.SetPasswordHash(storedUserInfo.GetPasswordHash());
+	userInfo.SetPasswordHistory(storedUserInfo.GetPasswordHistory());
+
+	return true;
 }
 
 

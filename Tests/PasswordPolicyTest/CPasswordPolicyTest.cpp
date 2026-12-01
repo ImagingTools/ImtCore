@@ -13,6 +13,7 @@
 // ImtCore includes
 #include <imtauth/CPasswordPolicyControllerComp.h>
 #include <imtauth/CUserInfo.h>
+#include <imtauth/PasswordHashUtils.h>
 #include <imtauth/PasswordPolicyUtils.h>
 #include <imtcore/Version.h>
 #include <imtcrypt/CMD5HashCalculator.h>
@@ -536,6 +537,104 @@ void CPasswordPolicyTest::testStoreNewPasswordHash_RecordsTheChange()
 	QVERIFY(otherUserInfo.GetPasswordHistory().isEmpty());
 	QVERIFY(otherUserInfo.GetPasswordChangedAt().secsTo(QDateTime::currentDateTimeUtc()) < 60);
 	QVERIFY(!otherUserInfo.MustChangePassword());
+}
+
+
+void CPasswordPolicyTest::testReplacePasswordHashOfUser_ReplacesHashAndHistory()
+{
+	imtauth::CUserInfo userInfo = MakeUserInfo("hash-old", QByteArrayList() << "hash-other" << "hash-old");
+
+	imtauth::ReplacePasswordHashOfUser(userInfo, "hash-old", "hash-new");
+
+	QCOMPARE(userInfo.GetPasswordHash(), QByteArray("hash-new"));
+	QCOMPARE(userInfo.GetPasswordHistory(), QByteArrayList() << "hash-other" << "hash-new");
+
+	// Another hash is left as it is
+	imtauth::ReplacePasswordHashOfUser(userInfo, "hash-unknown", "hash-next");
+	QCOMPARE(userInfo.GetPasswordHash(), QByteArray("hash-new"));
+	QCOMPARE(userInfo.GetPasswordHistory(), QByteArrayList() << "hash-other" << "hash-new");
+}
+
+
+void CPasswordPolicyTest::testPasswordHashWorkFactor()
+{
+	QCOMPARE(imtauth::GetPasswordHashWorkFactor(QByteArray()), qint64(-1));
+	QCOMPARE(imtauth::GetPasswordHashWorkFactor("0123456789abcdef0123456789abcdef"), qint64(0));
+	QCOMPARE(imtauth::GetPasswordHashWorkFactor("$pbkdf2-sha256$i=600000$c2FsdA$aGFzaA"), qint64(600000));
+	QCOMPARE(imtauth::GetPasswordHashWorkFactor("$pbkdf2-sha256$i=x$c2FsdA$aGFzaA"), qint64(-1));
+	QCOMPARE(imtauth::GetPasswordHashWorkFactor("$argon2id$v=19$m=65536,t=3,p=4$c2FsdA$aGFzaA"), qint64(-1));
+}
+
+
+// A copy loaded before the hash was renewed at sign-in must not write the MD5 verifier back
+void CPasswordPolicyTest::testKeepNewerStoredCredential_RenewedHash()
+{
+	const QDateTime changedAt = QDateTime::currentDateTimeUtc().addDays(-10);
+	const QByteArray legacyHash = "0123456789abcdef0123456789abcdef";
+	const QByteArray renewedHash = "$pbkdf2-sha256$i=600000$c2FsdA$aGFzaA";
+
+	imtauth::CUserInfo storedUserInfo = MakeUserInfo(renewedHash, QByteArrayList() << "hash-previous", changedAt);
+	imtauth::CUserInfo staleUserInfo = MakeUserInfo(legacyHash, QByteArrayList() << "hash-previous" << legacyHash, changedAt);
+
+	QVERIFY(imtauth::KeepNewerStoredCredential(staleUserInfo, storedUserInfo));
+	QCOMPARE(staleUserInfo.GetPasswordHash(), renewedHash);
+	QCOMPARE(staleUserInfo.GetPasswordHistory(), QByteArrayList() << "hash-previous");
+	QCOMPARE(staleUserInfo.GetPasswordChangedAt(), changedAt);
+
+	// A hash with fewer iterations is replaced by the stored one with more
+	imtauth::CUserInfo weakUserInfo = MakeUserInfo("$pbkdf2-sha256$i=100000$c2FsdA$aGFzaA", QByteArrayList(), changedAt);
+	QVERIFY(imtauth::KeepNewerStoredCredential(weakUserInfo, storedUserInfo));
+	QCOMPARE(weakUserInfo.GetPasswordHash(), renewedHash);
+}
+
+
+// A copy loaded before a password change must not restore the old password
+void CPasswordPolicyTest::testKeepNewerStoredCredential_NewerPasswordChange()
+{
+	const QDateTime loadedChangedAt = QDateTime::currentDateTimeUtc().addDays(-10);
+	const QDateTime storedChangedAt = QDateTime::currentDateTimeUtc().addSecs(-60);
+
+	imtauth::CUserInfo storedUserInfo = MakeUserInfo("hash-new", QByteArrayList() << "hash-old", storedChangedAt);
+	imtauth::CUserInfo staleUserInfo = MakeUserInfo("hash-old", QByteArrayList(), loadedChangedAt);
+
+	QVERIFY(imtauth::KeepNewerStoredCredential(staleUserInfo, storedUserInfo));
+	QCOMPARE(staleUserInfo.GetPasswordHash(), QByteArray("hash-new"));
+	QCOMPARE(staleUserInfo.GetPasswordHistory(), QByteArrayList() << "hash-old");
+	QCOMPARE(staleUserInfo.GetPasswordChangedAt(), storedChangedAt);
+
+	// A legacy user without a change time is a copy older than any change
+	imtauth::CUserInfo legacyUserInfo = MakeUserInfo("hash-old");
+	QVERIFY(imtauth::KeepNewerStoredCredential(legacyUserInfo, storedUserInfo));
+	QCOMPARE(legacyUserInfo.GetPasswordHash(), QByteArray("hash-new"));
+}
+
+
+// What the copy changed itself is saved: a new password, a renewal by the editor, a hash under a new login
+void CPasswordPolicyTest::testKeepNewerStoredCredential_OwnChangesAreKept()
+{
+	const QDateTime changedAt = QDateTime::currentDateTimeUtc().addDays(-10);
+	const QByteArray legacyHash = "0123456789abcdef0123456789abcdef";
+	const QByteArray saltedHash = "$pbkdf2-sha256$i=600000$c2FsdA$aGFzaA";
+
+	// A new password set in the copy: its change time is later
+	imtauth::CUserInfo storedUserInfo = MakeUserInfo(legacyHash, QByteArrayList(), changedAt);
+	imtauth::CUserInfo changedUserInfo = MakeUserInfo("hash-new", QByteArrayList() << legacyHash, QDateTime::currentDateTimeUtc());
+	QVERIFY(!imtauth::KeepNewerStoredCredential(changedUserInfo, storedUserInfo));
+	QCOMPARE(changedUserInfo.GetPasswordHash(), QByteArray("hash-new"));
+
+	// The same password renewed by the editor of a renamed user: the copy has the stronger hash
+	imtauth::CUserInfo renewedUserInfo = MakeUserInfo(saltedHash, QByteArrayList(), changedAt);
+	QVERIFY(!imtauth::KeepNewerStoredCredential(renewedUserInfo, storedUserInfo));
+	QCOMPARE(renewedUserInfo.GetPasswordHash(), saltedHash);
+
+	// An MD5 hash under a new login, without a password hasher: equally strong, the copy is kept
+	imtauth::CUserInfo renamedUserInfo = MakeUserInfo("fedcba9876543210fedcba9876543210", QByteArrayList(), changedAt);
+	QVERIFY(!imtauth::KeepNewerStoredCredential(renamedUserInfo, storedUserInfo));
+	QCOMPARE(renamedUserInfo.GetPasswordHash(), QByteArray("fedcba9876543210fedcba9876543210"));
+
+	// Nothing changed
+	imtauth::CUserInfo sameUserInfo = MakeUserInfo(legacyHash, QByteArrayList(), changedAt);
+	QVERIFY(!imtauth::KeepNewerStoredCredential(sameUserInfo, storedUserInfo));
 }
 
 

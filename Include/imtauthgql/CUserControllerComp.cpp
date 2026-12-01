@@ -90,24 +90,6 @@ sdl::V1_0::imtauth::CChangePasswordPayload CUserControllerComp::OnChangePassword
 					QStringList() << QStringLiteral("InvalidRequest"));
 	}
 
-	QByteArray userId = GetUserIdByLoginOrEmail(requestedLogin);
-
-	imtauth::IUserInfo* userInfoPtr = nullptr;
-	imtbase::IObjectCollection::DataPtr dataPtr;
-	if (m_userCollectionCompPtr->GetObjectData(userId, dataPtr)){
-		userInfoPtr = dynamic_cast<imtauth::IUserInfo*>(dataPtr.GetPtr());
-	}
-
-	// An unknown account is refused like a wrong password, so the answer does not tell which accounts exist
-	if (userInfoPtr == nullptr){
-		return CreateChangePasswordFailure(
-					QStringLiteral("Unable to change password for user '%1'. Error: Invalid login or password.").arg(QString::fromUtf8(requestedLogin)),
-					QStringList() << QStringLiteral("InvalidCredentials"));
-	}
-
-	// The recovery may name the account by its e-mail; the credentials and the password hash use the login
-	const QByteArray login = userInfoPtr->GetId();
-
 	bool ok = false;
 	bool isAdminRequest = false;
 
@@ -119,6 +101,30 @@ sdl::V1_0::imtauth::CChangePasswordPayload CUserControllerComp::OnChangePassword
 			isAdminRequest = ok;
 		}
 	}
+
+	QByteArray userId = GetUserIdByLoginOrEmail(requestedLogin);
+
+	imtauth::IUserInfo* userInfoPtr = nullptr;
+	imtbase::IObjectCollection::DataPtr dataPtr;
+	if (m_userCollectionCompPtr->GetObjectData(userId, dataPtr)){
+		userInfoPtr = dynamic_cast<imtauth::IUserInfo*>(dataPtr.GetPtr());
+	}
+
+	// An unknown account is refused like a wrong password, so the answer does not tell which accounts exist.
+	// The credential check of the old password runs as for a known account: a check of an unknown login costs the
+	// work of a verification, so the answer time does not tell the account either.
+	if (userInfoPtr == nullptr){
+		if (!isAdminRequest && m_credentialControllerCompPtr.IsValid()){
+			m_credentialControllerCompPtr->CheckCredential(requestedLogin, oldPassword.toUtf8());
+		}
+
+		return CreateChangePasswordFailure(
+					QStringLiteral("Unable to change password for user '%1'. Error: Invalid login or password.").arg(QString::fromUtf8(requestedLogin)),
+					QStringList() << QStringLiteral("InvalidCredentials"));
+	}
+
+	// The recovery may name the account by its e-mail; the credentials and the password hash use the login
+	const QByteArray login = userInfoPtr->GetId();
 
 	if (!ok && m_credentialControllerCompPtr.IsValid()){
 		ok = m_credentialControllerCompPtr->CheckCredential(login, oldPassword.toUtf8());

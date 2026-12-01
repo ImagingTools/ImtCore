@@ -67,6 +67,11 @@ private slots:
 	// Helpers used on every path that sets a password
 	void testCheckNewPassword_StrengthAndReuse();
 	void testStoreNewPasswordHash_RecordsTheChange();
+	void testReplacePasswordHashOfUser_ReplacesHashAndHistory();
+	void testPasswordHashWorkFactor();
+	void testKeepNewerStoredCredential_RenewedHash();
+	void testKeepNewerStoredCredential_NewerPasswordChange();
+	void testKeepNewerStoredCredential_OwnChangesAreKept();
 
 private:
 	QString m_imtCorePath;

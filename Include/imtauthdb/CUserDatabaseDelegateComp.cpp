@@ -10,6 +10,7 @@
 #include <imtbase/CComplexCollectionFilterHelper.h>
 #include <imtauth/IUserInfo.h>
 #include <imtauth/IUserGroupFilter.h>
+#include <imtauth/PasswordHashUtils.h>
 #include <imtauthdb/imtauthdb.h>
 
 
@@ -71,8 +72,6 @@ QByteArray CUserDatabaseDelegateComp::CreateUpdateObjectQuery(
 		const imtbase::IOperationContext* operationContextPtr,
 		bool useExternDelegate) const
 {
-	QByteArray retVal = BaseClass::CreateUpdateObjectQuery(collection, objectId, object, operationContextPtr, useExternDelegate);
-
 	const imtauth::IUserInfo* oldObjectPtr = nullptr;
 	imtbase::IObjectCollection::DataPtr objectPtr;
 	if (collection.GetObjectData(objectId, objectPtr)){
@@ -88,6 +87,12 @@ QByteArray CUserDatabaseDelegateComp::CreateUpdateObjectQuery(
 	if (userInfoPtr == nullptr){
 		return QByteArray();
 	}
+
+	// A copy loaded before a password change or a renewal of the hash at sign-in must not write the older credential
+	// back. Applied to the saved object itself, so the caller's copy has the stored credential afterwards too.
+	imtauth::KeepNewerStoredCredential(*userInfoPtr, *oldObjectPtr);
+
+	QByteArray retVal = BaseClass::CreateUpdateObjectQuery(collection, objectId, object, operationContextPtr, useExternDelegate);
 
 	const QString newName = userInfoPtr->GetName();
 	if (!newName.isEmpty() && newName != oldObjectPtr->GetName()){

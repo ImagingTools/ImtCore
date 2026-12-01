@@ -44,6 +44,7 @@ private slots:
 
 	// Answers to anonymous requests
 	void testUnknownAccount_AnswersLikeAWrongPassword();
+	void testUnknownAccount_CostsAVerificationLikeAWrongPassword();
 	void testEmailOfAnAccount_AnswersLikeAnUnknownEmail();
 	void testExternalAccount_AnswersLikeAWrongPasswordUntilProven();
 	void testSendEmailCode_UnknownAccountAnswersLikeAKnownOne();

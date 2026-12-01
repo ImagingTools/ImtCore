@@ -66,6 +66,21 @@ A cached user collection is invalidated after the renewal.
 
 Without a `PasswordHashStore` the old hash is not renewed at sign-in.
 
+A user saved from an older copy, for example from an editor opened before the renewal, must not write the replaced
+hash back. `CUserDatabaseDelegateComp::CreateUpdateObjectQuery` therefore compares the saved user with the stored one
+(`imtauth::KeepNewerStoredCredential`) before it writes the new revision:
+- if the stored password change time is later, the copy did not take part in that change: the stored hash, history and
+  change time are kept;
+- if the change time is the same and the stored hash is stronger (PBKDF2 instead of MD5, or more iterations), the hash
+  was renewed after the copy was loaded: the stored hash and history are kept.
+
+A copy that sets a new password has a later change time, and a copy that renews the hash itself has the stronger hash,
+so their changes are saved. The comparison reads the stored user right before the write; a renewal in the moment
+between that read and the write is still lost and repeated at the next sign-in.
+
+The SQL engine does not log bound values when a statement fails, only their names, because the renewal binds the
+old and the new hash.
+
 So existing MD5 hashes are replaced at each user's next successful sign-in. No migration and no password reset is needed.
 Users who never sign in keep their MD5 hash until an administrator sets a new password.
 
@@ -107,7 +122,9 @@ The user editor (`UserCollectionDocumentService`) refuses to set a password of a
 through the store, which also replaces it in the retained revisions. If the store fails, the save is refused. Without a
 store it does so only when the login changes, because a hash of the older format includes the login and would no longer
 verify. A new hash of the older format, made for a renamed user without a `PasswordHasher`, is never written through
-the store: it is saved together with the new login, so a cancelled or failed save keeps the old login working.
+the store: it is saved together with the new login, so a cancelled or failed save keeps the old login working. After the store replaced a hash,
+the editor replaces it in the current hash and in the password history of the edited user too, so the save does not
+write it back.
 
 ## Password history
 
@@ -130,6 +147,8 @@ Cost: each verification takes the time of one hash, about 0.2–0.5 s with the d
 
 - A sign-in costs one PBKDF2 derivation. A renewal costs a second one.
 - Saving a user in the user editor verifies the password the editor sends, to tell an unchanged password from a new one. That costs one derivation per save.
+- A password change for an unknown account or e-mail runs the credential check too, so it costs as much as one with a
+  wrong old password and its answer time does not tell which accounts exist.
 - Login throttling and lockout (`AccountLockoutController`) keep protecting against online guessing. The slow hash protects stored hashes that leak.
 
 ## Tests
