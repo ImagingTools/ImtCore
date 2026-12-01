@@ -30,7 +30,8 @@ void AssignValue(istd::IChangeable& object, Value& member, const Value& value)
 
 
 CMfaCredential::CMfaCredential()
-	:m_lastUsedStep(-1)
+	:m_lastUsedStep(-1),
+	m_revision(0)
 {
 }
 
@@ -97,6 +98,18 @@ void CMfaCredential::SetRecoveryCodeHashes(const QByteArrayList& hashes)
 }
 
 
+qint64 CMfaCredential::GetRevision() const
+{
+	return m_revision;
+}
+
+
+void CMfaCredential::SetRevision(qint64 revision)
+{
+	AssignValue(*this, m_revision, revision);
+}
+
+
 // reimplemented (iser::ISerializable)
 
 bool CMfaCredential::Serialize(iser::IArchive& archive)
@@ -138,6 +151,18 @@ bool CMfaCredential::Serialize(iser::IArchive& archive)
 
 	retVal = retVal && iser::CPrimitiveTypesSerializer::SerializeContainer<QByteArrayList>(archive, m_recoveryCodeHashes, "RecoveryCodeHashes", "Hash");
 
+	QByteArray revisionText = QByteArray::number(m_revision);
+	iser::CArchiveTag revisionTag("Revision", "Revision of the stored state", iser::CArchiveTag::TT_LEAF);
+	retVal = retVal && archive.BeginTag(revisionTag);
+	retVal = retVal && archive.Process(revisionText);
+	retVal = retVal && archive.EndTag(revisionTag);
+	if (!archive.IsStoring()){
+		bool isNumber = false;
+		const qint64 revision = revisionText.toLongLong(&isNumber);
+		retVal = retVal && isNumber;
+		m_revision = isNumber ? revision : 0;
+	}
+
 	return retVal;
 }
 
@@ -158,6 +183,7 @@ bool CMfaCredential::CopyFrom(const IChangeable& object, CompatibilityMode /*mod
 	m_enrolledAt = sourcePtr->GetEnrolledAt();
 	m_lastUsedStep = sourcePtr->GetLastUsedStep();
 	m_recoveryCodeHashes = sourcePtr->GetRecoveryCodeHashes();
+	m_revision = sourcePtr->GetRevision();
 
 	return true;
 }
@@ -174,7 +200,8 @@ bool CMfaCredential::IsEqual(const IChangeable& object) const
 				&& m_encryptedSecret == otherPtr->GetEncryptedSecret()
 				&& m_enrolledAt == otherPtr->GetEnrolledAt()
 				&& m_lastUsedStep == otherPtr->GetLastUsedStep()
-				&& m_recoveryCodeHashes == otherPtr->GetRecoveryCodeHashes();
+				&& m_recoveryCodeHashes == otherPtr->GetRecoveryCodeHashes()
+				&& m_revision == otherPtr->GetRevision();
 }
 
 
@@ -198,6 +225,7 @@ bool CMfaCredential::ResetData(CompatibilityMode /*mode*/)
 	m_enrolledAt = QDateTime();
 	m_lastUsedStep = -1;
 	m_recoveryCodeHashes.clear();
+	m_revision = 0;
 
 	return true;
 }

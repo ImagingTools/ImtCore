@@ -41,6 +41,10 @@ public:
 	/// Hashes of the unused recovery codes (imtcrypt::CRecoveryCodes)
 	virtual QByteArrayList GetRecoveryCodeHashes() const = 0;
 	virtual void SetRecoveryCodeHashes(const QByteArrayList& hashes) = 0;
+
+	/// Revision of the stored state, raised by every update, so an update applies to the state it was made from only
+	virtual qint64 GetRevision() const = 0;
+	virtual void SetRevision(qint64 revision) = 0;
 };
 
 

@@ -1178,7 +1178,13 @@ sdl::V1_0::imtauth::CMfaRecoveryCodesPayload CAuthorizationControllerComp::OnCom
 	}
 
 	QByteArrayList recoveryCodes;
-	if (!m_mfaManagerCompPtr->CompleteEnrollment(userObjectId, code, recoveryCodes, message)){
+	const imtauth::IMfaManager::EnrollmentResult result = m_mfaManagerCompPtr->CompleteEnrollment(userObjectId, code, recoveryCodes, message);
+	if (result != imtauth::IMfaManager::ER_COMPLETED){
+		// Only a wrong code is a failed attempt; a missing enrollment or a storage error is not
+		if (result == imtauth::IMfaManager::ER_REJECTED){
+			RegisterAccessAttempt(login, false);
+		}
+
 		response.message = message;
 		return response;
 	}
@@ -1298,11 +1304,16 @@ sdl::V1_0::imtauth::CMfaResultPayload CAuthorizationControllerComp::OnResetUserM
 	sdl::V1_0::imtauth::CMfaResultPayload response;
 	response.ok = false;
 
-	// Only an administrator of a session, never a personal access token, removes the second factor of another user
-	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
-	const imtauth::IUserInfo* contextUserInfoPtr = (gqlContextPtr != nullptr) ? gqlContextPtr->GetUserInfo() : nullptr;
+	// Only an administrator of a session, never a personal access token, removes the second factor of another user.
+	// The authority is taken from the stored user: the user of the context is a copy that does not know it.
 	const QByteArray sessionUserId = GetSessionUserId(gqlRequest);
-	if (sessionUserId.isEmpty() || contextUserInfoPtr == nullptr || !contextUserInfoPtr->IsAdmin()){
+	imtbase::IObjectCollection::DataPtr sessionUserDataPtr;
+	if (!sessionUserId.isEmpty() && m_userCollectionCompPtr.IsValid()){
+		m_userCollectionCompPtr->GetObjectData(sessionUserId, sessionUserDataPtr);
+	}
+
+	const imtauth::IUserInfo* sessionUserInfoPtr = dynamic_cast<const imtauth::IUserInfo*>(sessionUserDataPtr.GetPtr());
+	if (sessionUserInfoPtr == nullptr || !sessionUserInfoPtr->IsAdmin()){
 		errorMessage = QStringLiteral("Only an administrator can reset the second factor of a user");
 		return response;
 	}
@@ -1325,7 +1336,7 @@ sdl::V1_0::imtauth::CMfaResultPayload CAuthorizationControllerComp::OnResetUserM
 		return response;
 	}
 
-	SendInfoMessage(0, QStringLiteral("The second factor of the user '%1' was reset by '%2'").arg(QString::fromUtf8(userObjectId), QString::fromUtf8(contextUserInfoPtr->GetId())), "CAuthorizationControllerComp");
+	SendInfoMessage(0, QStringLiteral("The second factor of the user '%1' was reset by '%2'").arg(QString::fromUtf8(userObjectId), QString::fromUtf8(sessionUserInfoPtr->GetId())), "CAuthorizationControllerComp");
 	response.ok = true;
 
 	return response;

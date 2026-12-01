@@ -236,8 +236,21 @@ void CWebSocketThread::ProcessTextMessage(const QString& textMessage)
 	
 						QJsonObject headers = object.value("headers").toObject();
 						for (QString& key: headers.keys()){
-							newHttpRequestPtr->SetHeader(key.toUtf8().toLower(), headers.value(key).toString().toUtf8());
+							const QByteArray headerId = key.toUtf8().toLower();
+
+							// The client writes the headers of a message; the forwarded address is the one a proxy set on the upgrade request
+							if (headerId == QByteArrayLiteral("x-forwarded-for")){
+								continue;
+							}
+
+							newHttpRequestPtr->SetHeader(headerId, headers.value(key).toString().toUtf8());
 						}
+
+						const QByteArray forwardedFor = webSocketPtr->request().rawHeader(QByteArrayLiteral("X-Forwarded-For"));
+						if (!forwardedFor.isEmpty()){
+							newHttpRequestPtr->SetHeader(QByteArrayLiteral("x-forwarded-for"), forwardedFor);
+						}
+
 						// Correlate the HTTP response with the WS query id (agent CWebSocketClientComp
 						// waits for type=query_data with this id).
 						if (!queryRequestId.isEmpty()){

@@ -40,6 +40,16 @@ public:
 		VR_UNAVAILABLE
 	};
 
+	enum EnrollmentResult
+	{
+		/// The second factor is active
+		ER_COMPLETED,
+		/// The code is wrong: a failed attempt of the sign-in
+		ER_REJECTED,
+		/// No enrollment is waiting, the user has a second factor already, or it could not be stored
+		ER_FAILED
+	};
+
 	struct Status
 	{
 		bool isEnrolled = false;
@@ -80,9 +90,10 @@ public:
 
 	/**
 		Finish an enrollment with a code of the app. The second factor is then active.
+		An existing second factor is never replaced: it must be removed first.
 		\param recoveryCodes	New recovery codes, shown to the user once.
 	*/
-	virtual bool CompleteEnrollment(
+	virtual EnrollmentResult CompleteEnrollment(
 				const QByteArray& userObjectId,
 				const QByteArray& code,
 				QByteArrayList& recoveryCodes,

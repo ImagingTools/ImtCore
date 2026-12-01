@@ -2,6 +2,11 @@
 #include "CRateLimitTest.h"
 
 
+// Qt includes
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
+
 // ACF includes
 #include <icomp/TSimComponentWrap.h>
 #include <icomp/TSimComponentsFactory.h>
@@ -117,6 +122,38 @@ void CRateLimitTest::testLimiter_BoundedClientTable()
 }
 
 
+void CRateLimitTest::testLimiter_FullTableDropsWhenWindowsEnd()
+{
+	icomp::TSimSharedComponentPtr<CTestLimiterComp> limiterPtr;
+	Configure(limiterPtr, 100, 100, 3);
+	CTestLimiterComp& limiter = limiterPtr.GetImpl();
+
+	qint64 retryAfterSecs = 0;
+	QVERIFY(limiter.AcceptRequest("a", Limiter::B_SENSITIVE, retryAfterSecs));
+	limiter.m_now += 30;
+	QVERIFY(limiter.AcceptRequest("b", Limiter::B_SENSITIVE, retryAfterSecs));
+	QVERIFY(limiter.AcceptRequest("c", Limiter::B_SENSITIVE, retryAfterSecs));
+
+	// Full until the window of a ends
+	limiter.m_now += 1;
+	QVERIFY(!limiter.AcceptRequest("d", Limiter::B_SENSITIVE, retryAfterSecs));
+	limiter.m_now += 28;
+	QVERIFY(!limiter.AcceptRequest("d", Limiter::B_SENSITIVE, retryAfterSecs));
+
+	// The window of a ended, the ones of b and c not
+	limiter.m_now += 1;
+	QVERIFY(limiter.AcceptRequest("d", Limiter::B_SENSITIVE, retryAfterSecs));
+	QVERIFY(!limiter.AcceptRequest("e", Limiter::B_SENSITIVE, retryAfterSecs));
+
+	limiter.m_now += 30;
+	QVERIFY(limiter.AcceptRequest("e", Limiter::B_SENSITIVE, retryAfterSecs));
+
+	// A clock set back does not keep the table full
+	limiter.m_now -= 1000;
+	QVERIFY(limiter.AcceptRequest("f", Limiter::B_SENSITIVE, retryAfterSecs));
+}
+
+
 void CRateLimitTest::testLimiter_Disabled()
 {
 	icomp::TSimSharedComponentPtr<iprm::CEnableableParamComp> enabled;
@@ -171,6 +208,54 @@ void CRateLimitTest::testSensitive_WholeWordsOnly()
 	QVERIFY(!Servlet::IsSensitive("{ UserTokens { id } }", operations));
 	QVERIFY(!Servlet::IsSensitive(QByteArray(), operations));
 	QVERIFY(!Servlet::IsSensitive("Authorization", QByteArrayList() << QByteArray()));
+}
+
+
+void CRateLimitTest::testSensitive_EscapedJson()
+{
+	typedef imtrest::CRateLimitedServletComp Servlet;
+	const QByteArrayList operations = {"Authorization", "UserToken"};
+
+	// HTTP: the GraphQL request with an escaped name
+	QVERIFY(Servlet::IsSensitive("{\"query\":\"mutation { \\u0041uthorization(input: {}) { token } }\"}", operations));
+	QVERIFY(Servlet::IsSensitive("{\"query\":\"{ User\\u0054oken { token } }\"}", operations));
+
+	// WebSocket: the GraphQL request is JSON in a string
+	const QByteArray requestJson = "{\"query\":\"{ \\u0041uthorization(input: {}) { token } }\"}";
+	QJsonObject payload;
+	payload.insert(QStringLiteral("data"), QString::fromUtf8(requestJson));
+	QJsonObject message;
+	message.insert(QStringLiteral("type"), QStringLiteral("query"));
+	message.insert(QStringLiteral("payload"), payload);
+	const QByteArray messageJson = QJsonDocument(message).toJson(QJsonDocument::Compact);
+	QVERIFY(!messageJson.contains("Authorization"));
+	QVERIFY(Servlet::IsSensitive(messageJson, operations));
+	QVERIFY(Servlet::IsSensitive(requestJson, operations));
+
+	// Decoding does not make parts of other names count
+	QVERIFY(!Servlet::IsSensitive("{\"query\":\"{ Get\\u0041uthorizationRules { id } }\"}", operations));
+	QVERIFY(!Servlet::IsSensitive("{\"query\":", operations));
+}
+
+
+void CRateLimitTest::testTooManyRequestsBody()
+{
+	const QByteArray body = imtrest::CRateLimitedServletComp::CreateTooManyRequestsBody(42);
+
+	QJsonParseError parseError;
+	const QJsonDocument document = QJsonDocument::fromJson(body, &parseError);
+	QCOMPARE(parseError.error, QJsonParseError::NoError);
+
+	const QJsonArray errors = document.object().value(QStringLiteral("errors")).toArray();
+	QCOMPARE(errors.size(), 1);
+
+	const QJsonObject error = errors.at(0).toObject();
+	QVERIFY(!error.value(QStringLiteral("message")).toString().isEmpty());
+
+	const QJsonObject extensions = error.value(QStringLiteral("extensions")).toObject();
+	QCOMPARE(extensions.value(QStringLiteral("code")).toString(), QStringLiteral("TOO_MANY_REQUESTS"));
+	QCOMPARE(extensions.value(QStringLiteral("status")).toInt(), 429);
+	QCOMPARE(extensions.value(QStringLiteral("retryAfter")).toInt(), 42);
 }
 
 

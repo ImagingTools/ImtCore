@@ -22,7 +22,8 @@ namespace imtrest
 	Fixed-window limit per client and bucket, kept in memory.
 	The number of tracked clients is bounded: when the table is full, the windows that ended are dropped; if it is still
 	full, a new client is refused in the sensitive bucket and accepted in the general one, so a flood of addresses can
-	neither grow the memory nor open the sign-in.
+	neither grow the memory nor open the sign-in. The table is scanned again only when its earliest window can have
+	ended, so a flood while it is full does not scan it for each request.
 
 	\ingroup Rest
 */
@@ -60,6 +61,7 @@ private:
 	};
 
 	void DropEndedWindows(qint64 now);
+	void UpdateNextEndTime(qint64 endTime);
 
 	I_ATTR(int, m_generalLimitAttrPtr);
 	I_ATTR(int, m_sensitiveLimitAttrPtr);
@@ -70,6 +72,9 @@ private:
 	QMutex m_mutex;
 	QHash<QByteArray, Window> m_windows;
 	qint64 m_lastWarningTime;
+
+	/// Earliest time at which a tracked window can have ended (not later than the real one)
+	qint64 m_nextEndTime;
 };
 
 

@@ -2,6 +2,9 @@
 #include <imtrest/CRequestRateLimiterComp.h>
 
 
+// STL includes
+#include <limits>
+
 // Qt includes
 #include <QtCore/QDateTime>
 
@@ -13,7 +16,8 @@ namespace imtrest
 // public methods
 
 CRequestRateLimiterComp::CRequestRateLimiterComp()
-	:m_lastWarningTime(0)
+	:m_lastWarningTime(0),
+	m_nextEndTime(std::numeric_limits<qint64>::max())
 {
 }
 
@@ -41,7 +45,8 @@ bool CRequestRateLimiterComp::AcceptRequest(const QByteArray& clientKey, Bucket 
 
 	auto iter = m_windows.find(key);
 	if (iter == m_windows.end()){
-		if (m_windows.size() >= qMax(1, *m_maxClientsAttrPtr)){
+		// A scan is useless before the earliest window ends; a clock set back makes the time unreliable, so then scan
+		if (m_windows.size() >= qMax(1, *m_maxClientsAttrPtr) && (now >= m_nextEndTime || m_nextEndTime - now > windowSecs)){
 			DropEndedWindows(now);
 		}
 
@@ -65,6 +70,8 @@ bool CRequestRateLimiterComp::AcceptRequest(const QByteArray& clientKey, Bucket 
 	if (now - window.startTime >= windowSecs || now < window.startTime){
 		window.startTime = now;
 		window.count = 0;
+
+		UpdateNextEndTime(now + windowSecs);
 	}
 
 	if (window.count >= limit){
@@ -90,13 +97,26 @@ qint64 CRequestRateLimiterComp::GetCurrentTime() const
 void CRequestRateLimiterComp::DropEndedWindows(qint64 now)
 {
 	const qint64 windowSecs = qMax(1, *m_windowSecsAttrPtr);
+
+	m_nextEndTime = std::numeric_limits<qint64>::max();
+
 	for (auto iter = m_windows.begin(); iter != m_windows.end();){
 		if (now - iter.value().startTime >= windowSecs){
 			iter = m_windows.erase(iter);
 		}
 		else{
+			UpdateNextEndTime(iter.value().startTime + windowSecs);
+
 			++iter;
 		}
+	}
+}
+
+
+void CRequestRateLimiterComp::UpdateNextEndTime(qint64 endTime)
+{
+	if (endTime < m_nextEndTime){
+		m_nextEndTime = endTime;
 	}
 }
 

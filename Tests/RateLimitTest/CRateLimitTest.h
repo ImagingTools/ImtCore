@@ -18,9 +18,12 @@ private slots:
 	void testLimiter_WindowAndBuckets();
 	void testLimiter_ClientsAreSeparate();
 	void testLimiter_BoundedClientTable();
+	void testLimiter_FullTableDropsWhenWindowsEnd();
 	void testLimiter_Disabled();
 	void testClientKey_ProxiesAndIpv4Mapping();
 	void testSensitive_WholeWordsOnly();
+	void testSensitive_EscapedJson();
+	void testTooManyRequestsBody();
 };
 
 

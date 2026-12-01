@@ -5,10 +5,8 @@
 // Qt includes
 #include <QtCore/QDateTime>
 
-// ACF includes
-#include <ilog/CMessageContainer.h>
-
 // ImtCore includes
+#include <imtauth/CollectionSelection.h>
 #include <imtauth/IUserInfo.h>
 #include <imtcrypt/CAuthenticatedEncryption.h>
 #include <imtcrypt/CRecoveryCodes.h>
@@ -117,7 +115,7 @@ bool CMfaManagerComp::BeginEnrollment(
 }
 
 
-bool CMfaManagerComp::CompleteEnrollment(
+IMfaManager::EnrollmentResult CMfaManagerComp::CompleteEnrollment(
 			const QByteArray& userObjectId,
 			const QByteArray& code,
 			QByteArrayList& recoveryCodes,
@@ -130,13 +128,27 @@ bool CMfaManagerComp::CompleteEnrollment(
 	if (pendingEnrollment.secret.isEmpty() || pendingEnrollment.expiresAt < now){
 		m_pendingEnrollments.remove(userObjectId);
 		errorMessage = QStringLiteral("No enrollment is waiting for a confirmation; start it again");
-		return false;
+		return ER_FAILED;
+	}
+
+	// A setup started before another one was finished must not replace the active second factor
+	bool isRead = true;
+	const bool isStored = IsEnrolled(userObjectId, &isRead);
+	if (!isRead){
+		errorMessage = QStringLiteral("The second factors cannot be read at the moment");
+		return ER_FAILED;
+	}
+
+	if (isStored){
+		m_pendingEnrollments.remove(userObjectId);
+		errorMessage = QStringLiteral("A second factor is already set up for this user");
+		return ER_FAILED;
 	}
 
 	qint64 matchedStep = -1;
 	if (!imtcrypt::CTotp::VerifyCode(pendingEnrollment.secret, code, now, qBound(0, *m_timeWindowAttrPtr, 2), -1, matchedStep)){
 		errorMessage = QStringLiteral("The code is wrong");
-		return false;
+		return ER_REJECTED;
 	}
 
 	const QByteArray key = m_secretKeyProviderCompPtr->GetSecretKey();
@@ -145,13 +157,13 @@ bool CMfaManagerComp::CompleteEnrollment(
 	const QByteArrayList codeHashes = HashRecoveryCodes(codes);
 	if (encryptedSecret.isEmpty() || codes.isEmpty() || codeHashes.size() != codes.size()){
 		errorMessage = QStringLiteral("The second factor could not be secured");
-		return false;
+		return ER_FAILED;
 	}
 
 	istd::TUniqueInterfacePtr<IMfaCredential> credentialPtr = m_credentialFactoryCompPtr.CreateInstance();
 	if (!credentialPtr.IsValid()){
 		errorMessage = QStringLiteral("The second factor could not be created");
-		return false;
+		return ER_FAILED;
 	}
 
 	credentialPtr->SetUserId(userObjectId);
@@ -159,23 +171,19 @@ bool CMfaManagerComp::CompleteEnrollment(
 	credentialPtr->SetEnrolledAt(QDateTime::fromSecsSinceEpoch(now, Qt::UTC));
 	credentialPtr->SetLastUsedStep(matchedStep);
 	credentialPtr->SetRecoveryCodeHashes(codeHashes);
+	credentialPtr->SetRevision(0);
 
-	bool isRead = true;
-	const bool isStored = LoadCredential(userObjectId, &isRead).IsValid();
-	if (!isRead){
-		errorMessage = QStringLiteral("The second factors cannot be read at the moment");
-		return false;
-	}
-
-	if (!StoreCredential(userObjectId, *credentialPtr, !isStored)){
-		errorMessage = QStringLiteral("The second factor could not be stored");
-		return false;
+	// Insert only: a second factor stored meanwhile by another server is kept
+	if (!InsertCredential(userObjectId, *credentialPtr)){
+		m_pendingEnrollments.remove(userObjectId);
+		errorMessage = QStringLiteral("The second factor could not be stored; it may have been set up meanwhile");
+		return ER_FAILED;
 	}
 
 	m_pendingEnrollments.remove(userObjectId);
 	recoveryCodes = codes;
 
-	return true;
+	return ER_COMPLETED;
 }
 
 
@@ -194,16 +202,22 @@ IMfaManager::VerificationResult CMfaManagerComp::VerifyCode(const QByteArray& us
 		QByteArrayList codeHashes = credentialPtr->GetRecoveryCodeHashes();
 		for (int index = 0; index < codeHashes.size(); ++index){
 			if (imtcrypt::CRecoveryCodes::VerifyCode(normalizedCode, codeHashes[index])){
-				// Used up: the sign-in is accepted only if the code is removed from the storage
+				// Used up: the sign-in is accepted only if the code is removed from the state that was read
 				codeHashes.removeAt(index);
 				credentialPtr->SetRecoveryCodeHashes(codeHashes);
-				if (!StoreCredential(userObjectId, *credentialPtr, false)){
+				switch (UpdateCredential(userObjectId, *credentialPtr)){
+				case IMfaCredentialPersistence::UR_UPDATED:
+					return VR_RECOVERY_CODE_ACCEPTED;
+
+				case IMfaCredentialPersistence::UR_CONFLICT:
+					// Changed by a parallel request, which may have used this code
+					return VR_REJECTED;
+
+				default:
 					SendErrorMessage(0, QStringLiteral("A used recovery code could not be removed; the sign-in is refused"), "CMfaManagerComp");
 
 					return VR_UNAVAILABLE;
 				}
-
-				return VR_RECOVERY_CODE_ACCEPTED;
 			}
 		}
 
@@ -236,15 +250,21 @@ IMfaManager::VerificationResult CMfaManagerComp::VerifyCode(const QByteArray& us
 		return VR_REJECTED;
 	}
 
-	// The step is stored before the code is accepted, so the code cannot be used again
+	// The step is stored on the state that was read before the code is accepted, so the code cannot be used again
 	credentialPtr->SetLastUsedStep(matchedStep);
-	if (!StoreCredential(userObjectId, *credentialPtr, false)){
+	switch (UpdateCredential(userObjectId, *credentialPtr)){
+	case IMfaCredentialPersistence::UR_UPDATED:
+		return VR_ACCEPTED;
+
+	case IMfaCredentialPersistence::UR_CONFLICT:
+		// Changed by a parallel request, which may have used this code
+		return VR_REJECTED;
+
+	default:
 		SendErrorMessage(0, QStringLiteral("The use of a one-time password could not be stored; the sign-in is refused"), "CMfaManagerComp");
 
 		return VR_UNAVAILABLE;
 	}
-
-	return VR_ACCEPTED;
 }
 
 
@@ -267,7 +287,13 @@ bool CMfaManagerComp::RegenerateRecoveryCodes(const QByteArray& userObjectId, QB
 	}
 
 	credentialPtr->SetRecoveryCodeHashes(codeHashes);
-	if (!StoreCredential(userObjectId, *credentialPtr, false)){
+	const IMfaCredentialPersistence::UpdateResult updateResult = UpdateCredential(userObjectId, *credentialPtr);
+	if (updateResult == IMfaCredentialPersistence::UR_CONFLICT){
+		errorMessage = QStringLiteral("The second factor was changed meanwhile; try again");
+		return false;
+	}
+
+	if (updateResult != IMfaCredentialPersistence::UR_UPDATED){
 		errorMessage = QStringLiteral("The recovery codes could not be stored");
 		return false;
 	}
@@ -319,11 +345,18 @@ istd::TUniqueInterfacePtr<IMfaCredential> CMfaManagerComp::LoadCredential(const 
 
 	imtbase::IObjectCollection::DataPtr dataPtr;
 	if (!m_credentialCollectionCompPtr->GetObjectData(userObjectId, dataPtr) || !dataPtr.IsValid()){
-		// GetObjectData does not tell a missing row from a failed query: a read of one row of the table does
-		ilog::CMessageContainer readErrors;
-		m_credentialCollectionCompPtr->GetElementIds(0, 1, nullptr, &readErrors);
-		if (readErrors.GetWorstCategory() >= istd::IInformationProvider::IC_ERROR){
-			SendErrorMessage(0, QStringLiteral("The second factors cannot be read"), "CMfaManagerComp");
+		// GetObjectData does not tell a missing row from a failed query or a row that cannot be read:
+		// the user has no second factor only if the table is read and has no row under his ID
+		bool isListRead = true;
+		const QByteArrayList ids = CollectionSelection::SelectIds(
+					*m_credentialCollectionCompPtr,
+					CollectionSelection::ColumnEquals(QByteArrayLiteral("Id"), userObjectId),
+					{QByteArrayLiteral("Id")},
+					&isListRead);
+		if (!isListRead || ids.contains(userObjectId)){
+			SendErrorMessage(0, isListRead
+						? QStringLiteral("The stored second factor of '%1' cannot be read").arg(QString::fromUtf8(userObjectId))
+						: QStringLiteral("The second factors cannot be read"), "CMfaManagerComp");
 			if (isReadPtr != nullptr){
 				*isReadPtr = false;
 			}
@@ -355,15 +388,21 @@ istd::TUniqueInterfacePtr<IMfaCredential> CMfaManagerComp::LoadCredential(const 
 }
 
 
-bool CMfaManagerComp::StoreCredential(const QByteArray& userObjectId, const IMfaCredential& credential, bool isNew)
+bool CMfaManagerComp::InsertCredential(const QByteArray& userObjectId, const IMfaCredential& credential)
 {
-	if (isNew){
-		const QByteArray objectId = m_credentialCollectionCompPtr->InsertNewObject(*m_credentialTypeIdAttrPtr, QString(), QString(), &credential, userObjectId);
+	// The collection refuses an ID that is taken (the key of the table), so an existing second factor is kept
+	const QByteArray objectId = m_credentialCollectionCompPtr->InsertNewObject(*m_credentialTypeIdAttrPtr, QString(), QString(), &credential, userObjectId);
 
-		return objectId == userObjectId;
-	}
+	return objectId == userObjectId;
+}
 
-	return m_credentialCollectionCompPtr->SetObjectData(userObjectId, credential);
+
+IMfaCredentialPersistence::UpdateResult CMfaManagerComp::UpdateCredential(const QByteArray& userObjectId, IMfaCredential& credential)
+{
+	const qint64 expectedRevision = credential.GetRevision();
+	credential.SetRevision(expectedRevision + 1);
+
+	return m_credentialPersistenceCompPtr->UpdateCredential(userObjectId, expectedRevision, credential);
 }
 
 

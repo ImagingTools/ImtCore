@@ -27,6 +27,8 @@ public:
 	virtual void SetLastUsedStep(qint64 step) override;
 	virtual QByteArrayList GetRecoveryCodeHashes() const override;
 	virtual void SetRecoveryCodeHashes(const QByteArrayList& hashes) override;
+	virtual qint64 GetRevision() const override;
+	virtual void SetRevision(qint64 revision) override;
 
 	// reimplemented (iser::ISerializable)
 	virtual bool Serialize(iser::IArchive& archive) override;
@@ -43,6 +45,7 @@ protected:
 	QDateTime m_enrolledAt;
 	qint64 m_lastUsedStep;
 	QByteArrayList m_recoveryCodeHashes;
+	qint64 m_revision;
 };
 
 

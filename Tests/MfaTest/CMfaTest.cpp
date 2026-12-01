@@ -20,6 +20,7 @@
 // ImtCore includes
 #include <imtauth/CMfaCredential.h>
 #include <imtauth/CMfaManagerComp.h>
+#include <imtauth/IMfaCredentialPersistence.h>
 #include <imtauth/CUserInfo.h>
 #include <imtbase/CObjectCollectionBase.h>
 #include <imtcrypt/CAuthenticatedEncryption.h>
@@ -36,27 +37,34 @@ typedef imtauth::IMfaManager Mfa;
 
 
 /**
-	Second factors in memory, read and written like the database collection: under the given ID.
+	Second factors in memory, read and written like the database collection: under the given ID, updated only if
+	the stored revision is the expected one.
 */
 class CTestCredentialCollectionComp:
 			public icomp::CComponentBase,
-			public imtbase::CObjectCollectionBase
+			public imtbase::CObjectCollectionBase,
+			virtual public imtauth::IMfaCredentialPersistence
 {
 public:
 	typedef icomp::CComponentBase BaseClass;
 
 	I_BEGIN_COMPONENT(CTestCredentialCollectionComp);
 		I_REGISTER_INTERFACE(imtbase::IObjectCollection);
+		I_REGISTER_INTERFACE(imtauth::IMfaCredentialPersistence);
 	I_END_COMPONENT;
 
 	/// When set, every write fails, as a database that went away
 	bool m_isWriteFailing = false;
 	/// When set, every read fails like a failed SQL query: no object, an error in the log of GetElementIds
 	bool m_isReadFailing = false;
+	/// When set, the rows are listed but their data cannot be read, as a row that cannot be decoded
+	bool m_isDataUnreadable = false;
+	/// When set, the next update finds the row changed by another request
+	bool m_isNextUpdateConflicting = false;
 
 	virtual bool GetObjectData(const Id& objectId, DataPtr& dataPtr, const iprm::IParamsSet* dataConfigurationPtr = nullptr) const override
 	{
-		if (m_isReadFailing){
+		if (m_isReadFailing || m_isDataUnreadable){
 			return false;
 		}
 
@@ -91,6 +99,32 @@ public:
 		}
 
 		return imtbase::CObjectCollectionBase::SetObjectData(objectId, object, mode, operationContextPtr);
+	}
+
+	// reimplemented (imtauth::IMfaCredentialPersistence)
+	virtual UpdateResult UpdateCredential(const QByteArray& userObjectId, qint64 expectedRevision, const imtauth::IMfaCredential& credential) override
+	{
+		if (m_isWriteFailing){
+			return UR_FAILED;
+		}
+
+		if (m_isNextUpdateConflicting){
+			m_isNextUpdateConflicting = false;
+
+			return UR_CONFLICT;
+		}
+
+		DataPtr dataPtr;
+		if (!imtbase::CObjectCollectionBase::GetObjectData(userObjectId, dataPtr) || !dataPtr.IsValid()){
+			return UR_CONFLICT;
+		}
+
+		const imtauth::IMfaCredential* storedPtr = dynamic_cast<const imtauth::IMfaCredential*>(dataPtr.GetPtr());
+		if (storedPtr == nullptr || storedPtr->GetRevision() != expectedRevision){
+			return UR_CONFLICT;
+		}
+
+		return imtbase::CObjectCollectionBase::SetObjectData(userObjectId, credential) ? UR_UPDATED : UR_FAILED;
 	}
 
 protected:
@@ -152,6 +186,7 @@ struct CFixture
 		keyProvider->InitComponent();
 
 		manager->SetRef("MfaCredentialCollection", collection);
+		manager->SetRef("MfaCredentialPersistence", collection);
 		manager->SetFactory("MfaCredentialFactory", &credentialFactory);
 		manager->SetRef("SecretKeyProvider", keyProvider);
 		manager->SetStringAttr("Issuer", "Puma");
@@ -374,8 +409,8 @@ void CMfaTest::testManager_EnrollmentAndSignIn()
 
 	// A wrong code does not finish the enrollment
 	QByteArrayList recoveryCodes;
-	QVERIFY(!manager.CompleteEnrollment(userId, "000000", recoveryCodes, errorMessage) || fixture.CodeAt(secretBase32, manager.m_now) == "000000");
-	QVERIFY(manager.CompleteEnrollment(userId, fixture.CodeAt(secretBase32, manager.m_now), recoveryCodes, errorMessage));
+	QVERIFY(manager.CompleteEnrollment(userId, "000000", recoveryCodes, errorMessage) == Mfa::ER_REJECTED || fixture.CodeAt(secretBase32, manager.m_now) == "000000");
+	QCOMPARE(manager.CompleteEnrollment(userId, fixture.CodeAt(secretBase32, manager.m_now), recoveryCodes, errorMessage), Mfa::ER_COMPLETED);
 	QCOMPARE(recoveryCodes.size(), 10);
 	QVERIFY(manager.IsEnrolled(userId));
 
@@ -431,7 +466,7 @@ void CMfaTest::testManager_FailedReadIsNotNotEnrolled()
 	QString errorMessage;
 	QByteArrayList recoveryCodes;
 	QVERIFY(manager.BeginEnrollment(userId, "alice", secretBase32, uri, errorMessage));
-	QVERIFY(manager.CompleteEnrollment(userId, fixture.CodeAt(secretBase32, manager.m_now), recoveryCodes, errorMessage));
+	QCOMPARE(manager.CompleteEnrollment(userId, fixture.CodeAt(secretBase32, manager.m_now), recoveryCodes, errorMessage), Mfa::ER_COMPLETED);
 	manager.m_now += 30;
 
 	// A table that cannot be read says so; the code is refused, not skipped
@@ -446,6 +481,18 @@ void CMfaTest::testManager_FailedReadIsNotNotEnrolled()
 
 	QVERIFY(manager.IsEnrolled(userId, &isRead));
 	QVERIFY(isRead);
+	QCOMPARE(manager.VerifyCode(userId, fixture.CodeAt(secretBase32, manager.m_now)), Mfa::VR_ACCEPTED);
+
+	// A stored row that cannot be read is no missing second factor
+	manager.m_now += 30;
+	fixture.collection->m_isDataUnreadable = true;
+	QVERIFY(!manager.IsEnrolled(userId, &isRead));
+	QVERIFY(!isRead);
+	QCOMPARE(manager.VerifyCode(userId, fixture.CodeAt(secretBase32, manager.m_now)), Mfa::VR_UNAVAILABLE);
+	QVERIFY(!manager.GetStatus(userId, imtauth::CUserInfo()).isRead);
+	QVERIFY(!manager.IsEnrolled("user-2", &isRead));
+	QVERIFY(isRead);
+	fixture.collection->m_isDataUnreadable = false;
 	QCOMPARE(manager.VerifyCode(userId, fixture.CodeAt(secretBase32, manager.m_now)), Mfa::VR_ACCEPTED);
 
 	// An entry of another user under this ID (a collection that ignores the ID) proves nothing
@@ -515,6 +562,7 @@ void CMfaTest::testManager_RequiredForAdministrators()
 
 	icomp::TSimSharedComponentPtr<CTestMfaManagerComp> configured;
 	configured->SetRef("MfaCredentialCollection", fixture.collection);
+	configured->SetRef("MfaCredentialPersistence", fixture.collection);
 	configured->SetFactory("MfaCredentialFactory", &fixture.credentialFactory);
 	configured->SetRef("SecretKeyProvider", fixture.keyProvider);
 	configured->SetRef("RequiredForAllParam", forAll);
@@ -571,17 +619,93 @@ void CMfaTest::testManager_EnrollmentExpiresAndNeedsRemovalForSecondApp()
 	manager.m_now += imtauth::CMfaManagerComp::ENROLLMENT_TIMEOUT + 1;
 
 	QByteArrayList recoveryCodes;
-	QVERIFY(!manager.CompleteEnrollment("user-1", fixture.CodeAt(secretBase32, manager.m_now), recoveryCodes, errorMessage));
+	QCOMPARE(manager.CompleteEnrollment("user-1", fixture.CodeAt(secretBase32, manager.m_now), recoveryCodes, errorMessage), Mfa::ER_FAILED);
 	QVERIFY(!manager.IsEnrolled("user-1"));
 
 	// Without a waiting enrollment
-	QVERIFY(!manager.CompleteEnrollment("user-3", "123456", recoveryCodes, errorMessage));
+	QCOMPARE(manager.CompleteEnrollment("user-3", "123456", recoveryCodes, errorMessage), Mfa::ER_FAILED);
 
 	fixture.Enroll("user-1", secretBase32);
 	QVERIFY(manager.IsEnrolled("user-1"));
 	QByteArray secondSecret;
 	QVERIFY(!manager.BeginEnrollment("user-1", "alice", secondSecret, uri, errorMessage));
 	QVERIFY(errorMessage.contains("already"));
+}
+
+
+void CMfaTest::testManager_StaleEnrollmentKeepsFactor()
+{
+	CFixture fixture;
+	CTestMfaManagerComp& manager = fixture.Manager();
+
+	QByteArray firstSecret;
+	QByteArray secondSecret;
+	QString uri;
+	QString errorMessage;
+	QVERIFY(manager.BeginEnrollment("user-1", "alice", firstSecret, uri, errorMessage));
+
+	QByteArrayList recoveryCodes;
+	QCOMPARE(manager.CompleteEnrollment("user-1", fixture.CodeAt(firstSecret, manager.m_now), recoveryCodes, errorMessage), Mfa::ER_COMPLETED);
+
+	imtbase::IObjectCollection::DataPtr dataPtr;
+	QVERIFY(fixture.collection->GetObjectData("user-1", dataPtr));
+	const imtauth::IMfaCredential* storedPtr = dynamic_cast<const imtauth::IMfaCredential*>(dataPtr.GetPtr());
+	QVERIFY(storedPtr != nullptr);
+	const QByteArray storedSecret = storedPtr->GetEncryptedSecret();
+
+	// A pending enrollment does not replace the second factor that was set up meanwhile (another tab, another server)
+	QVERIFY(!manager.BeginEnrollment("user-1", "alice", secondSecret, uri, errorMessage));
+	QVERIFY(manager.RemoveEnrollment("user-1", errorMessage));
+	QVERIFY(manager.BeginEnrollment("user-1", "alice", secondSecret, uri, errorMessage));
+	imtauth::CIdentifiableMfaCredential concurrent;
+	concurrent.SetUserId("user-1");
+	concurrent.SetEncryptedSecret(storedSecret);
+	QVERIFY(fixture.collection->InsertNewObject("MfaCredential", QString(), QString(), &concurrent, "user-1") == "user-1");
+
+	QByteArrayList secondCodes;
+	QCOMPARE(manager.CompleteEnrollment("user-1", fixture.CodeAt(secondSecret, manager.m_now), secondCodes, errorMessage), Mfa::ER_FAILED);
+	QVERIFY(errorMessage.contains("already"));
+	QVERIFY(secondCodes.isEmpty());
+
+	QVERIFY(fixture.collection->GetObjectData("user-1", dataPtr));
+	storedPtr = dynamic_cast<const imtauth::IMfaCredential*>(dataPtr.GetPtr());
+	QVERIFY(storedPtr != nullptr);
+	QCOMPARE(storedPtr->GetEncryptedSecret(), storedSecret);
+
+	// The pending enrollment is gone
+	QCOMPARE(manager.CompleteEnrollment("user-1", fixture.CodeAt(secondSecret, manager.m_now), secondCodes, errorMessage), Mfa::ER_FAILED);
+}
+
+
+void CMfaTest::testManager_ConcurrentUseIsRejected()
+{
+	CFixture fixture;
+	CTestMfaManagerComp& manager = fixture.Manager();
+	QByteArray secretBase32;
+	const QByteArrayList recoveryCodes = fixture.Enroll("user-1", secretBase32);
+	QCOMPARE(recoveryCodes.size(), 10);
+
+	// Another request used the second factor between the read and the write: this one loses
+	manager.m_now += 30;
+	fixture.collection->m_isNextUpdateConflicting = true;
+	QCOMPARE(manager.VerifyCode("user-1", fixture.CodeAt(secretBase32, manager.m_now)), Mfa::VR_REJECTED);
+	fixture.collection->m_isNextUpdateConflicting = true;
+	QCOMPARE(manager.VerifyCode("user-1", recoveryCodes[0]), Mfa::VR_REJECTED);
+	QCOMPARE(manager.GetStatus("user-1", imtauth::CUserInfo()).recoveryCodesLeft, 10);
+
+	// Every accepted use advances the stored revision
+	imtbase::IObjectCollection::DataPtr dataPtr;
+	QVERIFY(fixture.collection->GetObjectData("user-1", dataPtr));
+	const qint64 revision = dynamic_cast<const imtauth::IMfaCredential*>(dataPtr.GetPtr())->GetRevision();
+	QCOMPARE(manager.VerifyCode("user-1", recoveryCodes[0]), Mfa::VR_RECOVERY_CODE_ACCEPTED);
+	QVERIFY(fixture.collection->GetObjectData("user-1", dataPtr));
+	QCOMPARE(dynamic_cast<const imtauth::IMfaCredential*>(dataPtr.GetPtr())->GetRevision(), revision + 1);
+
+	// A credential read before that use is out of date
+	imtauth::CIdentifiableMfaCredential stale;
+	stale.SetUserId("user-1");
+	QCOMPARE(fixture.collection->UpdateCredential("user-1", revision, stale), imtauth::IMfaCredentialPersistence::UR_CONFLICT);
+	QCOMPARE(manager.VerifyCode("user-1", recoveryCodes[0]), Mfa::VR_REJECTED);
 }
 
 
@@ -593,6 +717,7 @@ void CMfaTest::testCredential_Serialization()
 	credential.SetEnrolledAt(QDateTime(QDate(2026, 12, 1), QTime(8, 0), Qt::UTC));
 	credential.SetLastUsedStep(56666666);
 	credential.SetRecoveryCodeHashes(QByteArrayList() << "a$b" << "c$d");
+	credential.SetRevision(7);
 
 	iser::CMemoryWriteArchive writeArchive(nullptr, true);
 	QVERIFY(credential.Serialize(writeArchive));
@@ -603,11 +728,13 @@ void CMfaTest::testCredential_Serialization()
 	QVERIFY(restored.IsEqual(credential));
 	QCOMPARE(restored.GetEncryptedSecret(), credential.GetEncryptedSecret());
 	QCOMPARE(restored.GetLastUsedStep(), qint64(56666666));
+	QCOMPARE(restored.GetRevision(), qint64(7));
 
 	istd::IChangeableUniquePtr clonePtr = credential.CloneMe();
 	QVERIFY(clonePtr.IsValid() && clonePtr->IsEqual(credential));
 	QVERIFY(restored.ResetData());
 	QCOMPARE(restored.GetLastUsedStep(), qint64(-1));
+	QCOMPARE(restored.GetRevision(), qint64(0));
 }
 
 

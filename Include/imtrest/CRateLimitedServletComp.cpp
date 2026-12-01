@@ -2,6 +2,11 @@
 #include <imtrest/CRateLimitedServletComp.h>
 
 
+// Qt includes
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
+
 // ImtCore includes
 #include <imtrest/CHttpRequest.h>
 #include <imtrest/CHttpResponse.h>
@@ -17,9 +22,93 @@ namespace
 {
 
 
+/// Nesting of the JSON values and of JSON in their texts that is decoded for the check of the operations
+const int s_maxJsonDepth = 32;
+
+
 bool IsWordCharacter(char character)
 {
 	return (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z') || (character >= '0' && character <= '9') || character == '_';
+}
+
+
+bool ContainsWord(const QByteArray& text, const QByteArray& word)
+{
+	qsizetype index = text.indexOf(word);
+	while (index >= 0){
+		const qsizetype end = index + word.size();
+		const bool isWordStart = index == 0 || !IsWordCharacter(text.at(index - 1));
+		const bool isWordEnd = end >= text.size() || !IsWordCharacter(text.at(end));
+		if (isWordStart && isWordEnd){
+			return true;
+		}
+
+		index = text.indexOf(word, end);
+	}
+
+	return false;
+}
+
+
+void CollectJsonTexts(const QByteArray& json, QByteArrayList& texts, int depth);
+
+
+/**
+	Decoded texts of a JSON value: the keys and strings, and the texts of the JSON in a string
+	(the query of a WebSocket message is the JSON of the HTTP request in a string).
+*/
+void CollectJsonTexts(const QJsonValue& value, QByteArrayList& texts, int depth)
+{
+	if (depth > s_maxJsonDepth){
+		return;
+	}
+
+	if (value.isString()){
+		const QByteArray text = value.toString().toUtf8();
+		texts.append(text);
+		CollectJsonTexts(text, texts, depth + 1);
+
+		return;
+	}
+
+	if (value.isArray()){
+		const QJsonArray array = value.toArray();
+		for (const QJsonValue& element : array){
+			CollectJsonTexts(element, texts, depth + 1);
+		}
+
+		return;
+	}
+
+	if (value.isObject()){
+		const QJsonObject object = value.toObject();
+		for (QJsonObject::const_iterator iter = object.constBegin(); iter != object.constEnd(); ++iter){
+			texts.append(iter.key().toUtf8());
+			CollectJsonTexts(iter.value(), texts, depth + 1);
+		}
+	}
+}
+
+
+void CollectJsonTexts(const QByteArray& json, QByteArrayList& texts, int depth)
+{
+	const QByteArray trimmed = json.trimmed();
+	if (!trimmed.startsWith('{') && !trimmed.startsWith('[')){
+		return;
+	}
+
+	QJsonParseError parseError;
+	const QJsonDocument document = QJsonDocument::fromJson(trimmed, &parseError);
+	if (parseError.error != QJsonParseError::NoError){
+		return;
+	}
+
+	if (document.isObject()){
+		CollectJsonTexts(QJsonValue(document.object()), texts, depth);
+	}
+	else if (document.isArray()){
+		CollectJsonTexts(QJsonValue(document.array()), texts, depth);
+	}
 }
 
 
@@ -75,8 +164,8 @@ ConstResponsePtr CRateLimitedServletComp::ProcessRequest(const IRequest& request
 	IResponseUniquePtr responsePtr = request.GetProtocolEngine().CreateResponse(
 				request,
 				IProtocolEngine::SC_TOO_MANY_REQUESTS,
-				QByteArrayLiteral("Too many requests"),
-				QByteArrayLiteral("text/plain; charset=utf-8"));
+				CreateTooManyRequestsBody(retryAfterSecs),
+				QByteArrayLiteral("application/json; charset=utf-8"));
 
 	CHttpResponse* httpResponsePtr = dynamic_cast<CHttpResponse*>(responsePtr.GetPtr());
 	if (httpResponsePtr != nullptr){
@@ -119,25 +208,42 @@ QByteArray CRateLimitedServletComp::GetClientKey(const QHostAddress& remoteAddre
 
 bool CRateLimitedServletComp::IsSensitive(const QByteArray& body, const QByteArrayList& operations)
 {
+	// The operation is checked in the body as sent and as decoded, so an escape (\u0041uthorization) does not hide it
+	QByteArrayList texts{body};
+	CollectJsonTexts(body, texts, 0);
+
 	for (const QByteArray& operation : operations){
 		if (operation.isEmpty()){
 			continue;
 		}
 
-		qsizetype index = body.indexOf(operation);
-		while (index >= 0){
-			const qsizetype end = index + operation.size();
-			const bool isWordStart = index == 0 || !IsWordCharacter(body.at(index - 1));
-			const bool isWordEnd = end >= body.size() || !IsWordCharacter(body.at(end));
-			if (isWordStart && isWordEnd){
+		for (const QByteArray& text : std::as_const(texts)){
+			if (ContainsWord(text, operation)){
 				return true;
 			}
-
-			index = body.indexOf(operation, end);
 		}
 	}
 
 	return false;
+}
+
+
+QByteArray CRateLimitedServletComp::CreateTooManyRequestsBody(qint64 retryAfterSecs)
+{
+	QJsonObject extensions;
+	extensions.insert(QStringLiteral("type"), QStringLiteral("Error"));
+	extensions.insert(QStringLiteral("code"), QStringLiteral("TOO_MANY_REQUESTS"));
+	extensions.insert(QStringLiteral("status"), 429);
+	extensions.insert(QStringLiteral("retryAfter"), retryAfterSecs);
+
+	QJsonObject error;
+	error.insert(QStringLiteral("message"), QStringLiteral("Too many requests"));
+	error.insert(QStringLiteral("extensions"), extensions);
+
+	QJsonObject retVal;
+	retVal.insert(QStringLiteral("errors"), QJsonArray{error});
+
+	return QJsonDocument(retVal).toJson(QJsonDocument::Compact);
 }
 
 

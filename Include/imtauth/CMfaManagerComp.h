@@ -13,6 +13,7 @@
 // ImtCore includes
 #include <imtauth/IMfaManager.h>
 #include <imtauth/IMfaCredential.h>
+#include <imtauth/IMfaCredentialPersistence.h>
 #include <imtbase/IObjectCollection.h>
 #include <imtcrypt/ISecretKeyProvider.h>
 
@@ -26,7 +27,10 @@ namespace imtauth
 
 	- The secret is stored encrypted with the key of the server (AES-256-GCM, the object ID of the user as
 	  associated data), in the collection MfaCredentialCollection under the object ID of the user.
-	- A code of the app is accepted within one step (30 s) before and after the current time, and once only.
+	- A code of the app is accepted within one step (30 s) before and after the current time, and once only:
+	  a used code is accepted only if its use is stored by a conditional update (MfaCredentialPersistence) on the
+	  revision that was read, so servers sharing the storage cannot accept it twice.
+	- An enrollment is stored by an insert only and never replaces an existing second factor.
 	- A second factor is required for administrators (IsAdmin, or the superuser) and, if set, for all users.
 	- Without the key of the server no code is accepted and no enrollment is made (fail closed).
 
@@ -42,6 +46,7 @@ public:
 	I_BEGIN_COMPONENT(CMfaManagerComp);
 		I_REGISTER_INTERFACE(IMfaManager);
 		I_ASSIGN(m_credentialCollectionCompPtr, "MfaCredentialCollection", "Collection of the second factors, keyed by the object ID of the user", true, "MfaCredentialCollection");
+		I_ASSIGN(m_credentialPersistenceCompPtr, "MfaCredentialPersistence", "Conditional update of the stored second factors", true, "MfaCredentialPersistence");
 		I_ASSIGN(m_credentialFactoryCompPtr, "MfaCredentialFactory", "Factory of the stored second factors", true, "MfaCredential");
 		I_ASSIGN(m_secretKeyProviderCompPtr, "SecretKeyProvider", "Key of the server for the encryption of the secrets", true, "SecretKeyProvider");
 		I_ASSIGN(m_issuerAttrPtr, "Issuer", "Issuer shown in the authenticator app", true, "ImtCore");
@@ -66,7 +71,7 @@ public:
 				QByteArray& secretBase32,
 				QString& otpAuthUri,
 				QString& errorMessage) override;
-	virtual bool CompleteEnrollment(
+	virtual EnrollmentResult CompleteEnrollment(
 				const QByteArray& userObjectId,
 				const QByteArray& code,
 				QByteArrayList& recoveryCodes,
@@ -99,10 +104,20 @@ private:
 							second factor is not taken for "not set up".
 	*/
 	istd::TUniqueInterfacePtr<IMfaCredential> LoadCredential(const QByteArray& userObjectId, bool* isReadPtr = nullptr) const;
-	bool StoreCredential(const QByteArray& userObjectId, const IMfaCredential& credential, bool isNew);
+
+	/**
+		Store a new second factor; fails if the user has one already.
+	*/
+	bool InsertCredential(const QByteArray& userObjectId, const IMfaCredential& credential);
+
+	/**
+		Store the changed second factor, only if the stored one still has the revision it was read with.
+	*/
+	IMfaCredentialPersistence::UpdateResult UpdateCredential(const QByteArray& userObjectId, IMfaCredential& credential);
 	static QByteArrayList HashRecoveryCodes(const QByteArrayList& codes);
 
 	I_REF(imtbase::IObjectCollection, m_credentialCollectionCompPtr);
+	I_REF(IMfaCredentialPersistence, m_credentialPersistenceCompPtr);
 	I_FACT(IMfaCredential, m_credentialFactoryCompPtr);
 	I_REF(imtcrypt::ISecretKeyProvider, m_secretKeyProviderCompPtr);
 	I_ATTR(QString, m_issuerAttrPtr);

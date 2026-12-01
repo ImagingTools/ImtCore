@@ -6,6 +6,7 @@
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
+#include <QtCore/QLockFile>
 #include <QtCore/QSaveFile>
 
 // OpenSSL includes
@@ -17,6 +18,38 @@
 
 namespace imtcrypt
 {
+
+
+namespace
+{
+
+
+/// Milliseconds a server waits for another one creating the key file
+const int s_keyFileLockTimeout = 10000;
+
+
+QByteArray ReadKey(const QString& filePath, QString& errorMessage)
+{
+	const int keySize = CAuthenticatedEncryption::KEY_SIZE;
+
+	QFile file(filePath);
+	if (!file.open(QIODevice::ReadOnly)){
+		errorMessage = QStringLiteral("Unable to read the key file '%1'").arg(filePath);
+		return QByteArray();
+	}
+
+	const QByteArray key = file.read(keySize + 1);
+	if (key.size() != keySize){
+		// A damaged key must not be replaced: the secrets encrypted with it would be lost
+		errorMessage = QStringLiteral("The key file '%1' is damaged (expected %2 bytes)").arg(filePath).arg(keySize);
+		return QByteArray();
+	}
+
+	return key;
+}
+
+
+} // anonymous namespace
 
 
 // public methods
@@ -61,26 +94,24 @@ QByteArray CSecretKeyFileComp::LoadOrCreateKey(const QString& filePath, QString&
 {
 	const int keySize = CAuthenticatedEncryption::KEY_SIZE;
 
-	QFile file(filePath);
-	if (file.exists()){
-		if (!file.open(QIODevice::ReadOnly)){
-			errorMessage = QStringLiteral("Unable to read the key file '%1'").arg(filePath);
-			return QByteArray();
-		}
-
-		const QByteArray key = file.read(keySize + 1);
-		if (key.size() != keySize){
-			// A damaged key must not be replaced: the secrets encrypted with it would be lost
-			errorMessage = QStringLiteral("The key file '%1' is damaged (expected %2 bytes)").arg(filePath).arg(keySize);
-			return QByteArray();
-		}
-
-		return key;
+	if (QFile::exists(filePath)){
+		return ReadKey(filePath, errorMessage);
 	}
 
 	if (!QDir().mkpath(QFileInfo(filePath).absolutePath())){
 		errorMessage = QStringLiteral("Unable to create the folder of the key file '%1'").arg(filePath);
 		return QByteArray();
+	}
+
+	// Servers starting together create one key only: the creation is locked, and the file is checked again under the lock
+	QLockFile lockFile(filePath + QStringLiteral(".lock"));
+	if (!lockFile.tryLock(s_keyFileLockTimeout)){
+		errorMessage = QStringLiteral("The key file '%1' is locked by another process").arg(filePath);
+		return QByteArray();
+	}
+
+	if (QFile::exists(filePath)){
+		return ReadKey(filePath, errorMessage);
 	}
 
 	QByteArray key(keySize, Qt::Uninitialized);

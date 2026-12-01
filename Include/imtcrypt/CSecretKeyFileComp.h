@@ -45,6 +45,7 @@ public:
 
 	/**
 		Read the key from a file, or create the file with a new key if it does not exist.
+		The creation is locked with the file <path>.lock, so processes sharing the file create a single key.
 		\return Empty if the file has another size or cannot be read or written.
 	*/
 	static QByteArray LoadOrCreateKey(const QString& filePath, QString& errorMessage);

@@ -26,6 +26,8 @@ private slots:
 	void testManager_RequiredForAdministrators();
 	void testManager_WithoutKeyFailsClosed();
 	void testManager_EnrollmentExpiresAndNeedsRemovalForSecondApp();
+	void testManager_StaleEnrollmentKeepsFactor();
+	void testManager_ConcurrentUseIsRejected();
 	void testManager_FailedReadIsNotNotEnrolled();
 	void testCredential_Serialization();
 };

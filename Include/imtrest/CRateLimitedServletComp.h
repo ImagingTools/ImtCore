@@ -19,12 +19,12 @@ namespace imtrest
 
 /**
 	Puts a servlet behind a limit of requests per client address (IRequestRateLimiter). A refused request is answered with
-	429 Too Many Requests and a Retry-After header, the servlet does not see it.
+	429 Too Many Requests, a Retry-After header and a GraphQL error (CreateTooManyRequestsBody), the servlet does not see it.
 
 	- The client is the remote address of the connection. Behind a reverse proxy listed in TrustedProxies, it is the last
 	  address of X-Forwarded-For that the proxy added.
 	- A request is sensitive (stricter bucket) if its body names one of SensitiveOperations, for example the GraphQL
-	  operations of the sign-in.
+	  operations of the sign-in. The body is checked as sent and with its JSON decoded.
 
 	\ingroup Rest
 */
@@ -53,9 +53,14 @@ public:
 	static QByteArray GetClientKey(const QHostAddress& remoteAddress, const QByteArray& forwardedFor, const QList<QHostAddress>& trustedProxies);
 
 	/**
-		Whether a body names one of the operations as a whole word.
+		Whether a body names one of the operations as a whole word, as sent or in its decoded JSON (also JSON in a string).
 	*/
 	static bool IsSensitive(const QByteArray& body, const QByteArrayList& operations);
+
+	/**
+		GraphQL error of a refused request: extensions with code TOO_MANY_REQUESTS, status 429 and retryAfter in seconds.
+	*/
+	static QByteArray CreateTooManyRequestsBody(qint64 retryAfterSecs);
 
 protected:
 	// reimplemented (icomp::CComponentBase)
