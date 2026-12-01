@@ -459,7 +459,7 @@ QString CLdapUserGroupSynchronizerComp::GetSearchPath(const QString& baseDn)
 }
 
 
-QString CLdapUserGroupSynchronizerComp::GetSearchFilter(const QString& nameFilter)
+QString CLdapUserGroupSynchronizerComp::GetSearchFilter(const QString& nameFilter, const QByteArrayList& additionalSids)
 {
 	static const QString s_groupFilter = QStringLiteral("(objectCategory=group)");
 
@@ -492,7 +492,24 @@ QString CLdapUserGroupSynchronizerComp::GetSearchFilter(const QString& nameFilte
 		return s_groupFilter;
 	}
 
-	return QStringLiteral("(&%1(name=%2))").arg(s_groupFilter, nameValue);
+	// Active Directory accepts the string format of a SID in a filter of objectSid, only valid SIDs are used (no escaping needed).
+	static const QRegularExpression s_sidExpression(QStringLiteral("^S-1(-[0-9]+)+$"));
+
+	QStringList sidFilters;
+	for (const QByteArray& sid : additionalSids){
+		const QString sidString = QString::fromLatin1(sid);
+		const QString sidFilter = QStringLiteral("(objectSid=%1)").arg(sidString);
+		if (s_sidExpression.match(sidString).hasMatch() && !sidFilters.contains(sidFilter)){
+			sidFilters << sidFilter;
+		}
+	}
+
+	const QString nameFilterPart = QStringLiteral("(name=%1)").arg(nameValue);
+	if (sidFilters.isEmpty()){
+		return QStringLiteral("(&%1%2)").arg(s_groupFilter, nameFilterPart);
+	}
+
+	return QStringLiteral("(&%1(|%2%3))").arg(s_groupFilter, nameFilterPart, sidFilters.join(QString()));
 }
 
 
@@ -616,7 +633,8 @@ bool CLdapUserGroupSynchronizerComp::ReadLdapGroups(
 			const QString& nameFilter,
 			const QString& baseDn,
 			LdapGroups& groups,
-			const ReadingProgressFunction& progressFunction)
+			const ReadingProgressFunction& progressFunction,
+			const QByteArrayList& additionalSids)
 {
 	groups.clear();
 
@@ -647,9 +665,9 @@ bool CLdapUserGroupSynchronizerComp::ReadLdapGroups(
 		// Without paging the result is silently truncated, all preferences must be accepted.
 		HRESULT hr = searchPtr->SetSearchPreference(searchPreferences, 2);
 
-		// All groups are read, the name filter is applied locally: existing mirrors of groups no longer matching the filter
-		// (renamed groups or a changed filter) and the nesting to them must remain part of the snapshot.
-		std::wstring filter = GetSearchFilter(QString()).toStdWString();
+		// Only the groups of the name filter are read, not the whole directory. The additional groups (e.g. existing mirrors of groups
+		// no longer matching the filter after a rename or a changed filter) are read by SID, they are marked as not matching below.
+		std::wstring filter = GetSearchFilter(nameFilter, additionalSids).toStdWString();
 
 		WCHAR nameAttrName[] = L"name";
 		WCHAR descriptionAttrName[] = L"description";
@@ -757,6 +775,7 @@ bool CLdapUserGroupSynchronizerComp::ReadLdapGroups(
 	Q_UNUSED(nameFilter)
 	Q_UNUSED(baseDn)
 	Q_UNUSED(progressFunction)
+	Q_UNUSED(additionalSids)
 
 	return false;
 #endif
@@ -1007,6 +1026,73 @@ bool CLdapUserGroupSynchronizerComp::GetMirroredLdapGroups(const LdapGroups& lda
 		if (ldapGroup.isMatching || storedGroupIdSet.contains(GetGroupObjectId(ldapGroup.sid))){
 			mirroredGroups << ldapGroup;
 		}
+	}
+
+	return true;
+}
+
+
+bool CLdapUserGroupSynchronizerComp::GetStoredLdapGroupSids(QByteArrayList& sids) const
+{
+	sids.clear();
+
+	if (!m_userGroupCollectionCompPtr.IsValid()){
+		return false;
+	}
+
+	const QByteArray ldapSystemId = m_ldapSystemIdAttrPtr.IsValid() ? *m_ldapSystemIdAttrPtr : QByteArrayLiteral("Ldap");
+
+	ilog::CMessageContainer readMessages;
+	const imtbase::ICollectionInfo::Ids storedGroupIds = m_userGroupCollectionCompPtr->GetElementIds(0, -1, nullptr, &readMessages);
+	if (readMessages.GetWorstCategory() >= istd::IInformationProvider::IC_ERROR){
+		return false;
+	}
+
+	for (const QByteArray& groupId : storedGroupIds){
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		const IUserGroupInfo* groupInfoPtr = nullptr;
+		if (m_userGroupCollectionCompPtr->GetObjectData(groupId, dataPtr)){
+			groupInfoPtr = dynamic_cast<const IUserGroupInfo*>(dataPtr.GetPtr());
+		}
+
+		if (groupInfoPtr == nullptr){
+			return false;
+		}
+
+		if (!IsSystemGroup(*groupInfoPtr, ldapSystemId)){
+			continue;
+		}
+
+		// The ID of a mirror is derived from the SID: a mirror without matching SID was stored by an older version.
+		const QByteArray sid = groupInfoPtr->GetSid();
+		if (sid.isEmpty() || GetGroupObjectId(sid) != groupId){
+			return false;
+		}
+
+		sids << sid;
+	}
+
+	return true;
+}
+
+
+bool CLdapUserGroupSynchronizerComp::ReadSynchronizedLdapGroups(LdapGroups& groups) const
+{
+	const QString nameFilter = GetGroupNameFilter();
+	const QString baseDn = GetBaseDn();
+
+	QByteArrayList storedSids;
+	if (GetStoredLdapGroupSids(storedSids)){
+		return ReadLdapGroups(nameFilter, baseDn, groups, ReadingProgressFunction(), storedSids);
+	}
+
+	// Mirrors without SID (stored by an older version) are only found in a snapshot of all groups.
+	if (!ReadLdapGroups(QStringLiteral("*"), baseDn, groups)){
+		return false;
+	}
+
+	for (LdapGroup& group : groups){
+		group.isMatching = IsMatchingName(nameFilter, group.name);
 	}
 
 	return true;
@@ -1424,6 +1510,7 @@ bool CLdapUserGroupSynchronizerComp::SynchronizeGroups(const LdapGroups& ldapGro
 			groupInfoPtr->SetId(groupChange.groupId);
 			groupInfoPtr->SetName(groupChange.name);
 			groupInfoPtr->SetDescription(groupChange.description);
+			groupInfoPtr->SetSid(ldapGroupPtr->sid);
 			groupInfoPtr->AddToSystem(ldapSystemInfo);
 			for (const QByteArray& parentGroupId : ldapParentGroupIds){
 				groupInfoPtr->AddParentGroup(parentGroupId);
@@ -1455,6 +1542,12 @@ bool CLdapUserGroupSynchronizerComp::SynchronizeGroups(const LdapGroups& ldapGro
 
 		if (groupInfoPtr->GetDescription() != groupChange.description){
 			groupInfoPtr->SetDescription(groupChange.description);
+			isChanged = true;
+		}
+
+		// The SID of the mirror is used to read it in addition to the groups of the name filter (see GetStoredLdapGroupSids).
+		if (groupInfoPtr->GetSid() != ldapGroupPtr->sid){
+			groupInfoPtr->SetSid(ldapGroupPtr->sid);
 			isChanged = true;
 		}
 
@@ -1789,7 +1882,7 @@ void CLdapUserGroupSynchronizerComp::SynchronizationThread::run()
 				// Groups are only synchronized after a complete read, an unreachable directory must not remove them.
 				// The base DN is read for every synchronization: a changed setting is used without restart.
 				LdapGroups ldapGroups;
-				if (ReadLdapGroups(m_parent.GetGroupNameFilter(), m_parent.GetBaseDn(), ldapGroups)){
+				if (m_parent.ReadSynchronizedLdapGroups(ldapGroups)){
 					if (isReadErrorReported){
 						m_parent.SendInfoMessage(
 									0,
