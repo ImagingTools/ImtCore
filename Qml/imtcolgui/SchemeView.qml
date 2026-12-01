@@ -1054,6 +1054,8 @@ Rectangle {
 			property int arcRadius: Style.radiusL
 			// Distance from the object edge to the dot at the link end
 			property real linkEndMarkOffset: 24
+			// Diameter of the dot at the link end, smaller than the arc (arcRadius) to keep a gap between them
+			property real linkEndDotSize: 10
 			// Link routes of the last paint, see computeLinkRoutes()
 			property var linkRoutes: ({})
 			property int textMargin: Style.marginS
@@ -1825,10 +1827,10 @@ Rectangle {
 
 			function drawIntersectionExt(ctx, intersection, angle, selected){
 				let size = canvas.intersectionSize;
-				let sizeSmall = size/2;
-				
+				let dotSize = canvas.linkEndDotSize;
+
 				ctx.beginPath()
-				ctx.roundedRect(intersection.x - sizeSmall/2, intersection.y  - sizeSmall/2, sizeSmall, sizeSmall, sizeSmall, sizeSmall);
+				ctx.roundedRect(intersection.x - dotSize/2, intersection.y  - dotSize/2, dotSize, dotSize, dotSize, dotSize);
 				ctx.fill();
 				ctx.stroke();
 				
