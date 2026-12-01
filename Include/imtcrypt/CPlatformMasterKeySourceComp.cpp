@@ -6,6 +6,7 @@
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
+#include <QtCore/QLockFile>
 #include <QtCore/QSaveFile>
 
 // OpenSSL includes
@@ -396,6 +397,20 @@ bool CPlatformMasterKeySourceComp::CreateKeyFile(const QString& filePath, bool i
 
 	if (!QDir().mkpath(QFileInfo(filePath).absolutePath())){
 		errorMessage = QStringLiteral("Unable to create the folder of the key file '%1'").arg(filePath);
+
+		return false;
+	}
+
+	// Several processes may create the same key file: only the first one may write it
+	QLockFile lockFile(filePath + QStringLiteral(".lock"));
+	if (!lockFile.tryLock(10000)){
+		errorMessage = QStringLiteral("The key file '%1' is locked by another process").arg(filePath);
+
+		return false;
+	}
+
+	if (QFile::exists(filePath)){
+		errorMessage = QStringLiteral("The key file '%1' exists already").arg(filePath);
 
 		return false;
 	}

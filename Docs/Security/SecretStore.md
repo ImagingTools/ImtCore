@@ -57,9 +57,10 @@ master key ── kept by the operating system: DPAPI · Keychain · systemd cre
 Create the credential once (as root), then let systemd hand it to the service:
 
 ```sh
-head -c 32 /dev/urandom > /run/imtcore-master-key
-systemd-creds encrypt --name=imtcore-master-key /run/imtcore-master-key /etc/credstore.encrypted/imtcore-master-key
-shred -u /run/imtcore-master-key
+keyFile=$(mktemp -p /run imtcore-master-key.XXXXXX)  # created with mode 0600
+trap 'shred -u "$keyFile" 2>/dev/null' EXIT
+head -c 32 /dev/urandom > "$keyFile"
+systemd-creds encrypt --name=imtcore-master-key "$keyFile" /etc/credstore.encrypted/imtcore-master-key
 ```
 
 In the unit of the service:
@@ -80,6 +81,7 @@ same machine only.
 
 - One JSON file (`FilePath`/`FileNameParam`), written atomically, readable and writable by the owner only.
 - Several processes may share the file: writes take a lock file (`<file>.lock`) and read the file again first.
+- The file is limited to 16 MiB: a write that would make it larger is refused and the file is left unchanged.
 - Format:
 
 ```json

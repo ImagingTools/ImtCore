@@ -2,6 +2,9 @@
 #include <imtcrypt/CFileSecretStoreComp.h>
 
 
+// STL includes
+#include <limits>
+
 // Qt includes
 #include <QtCore/QDateTime>
 #include <QtCore/QDir>
@@ -213,7 +216,15 @@ bool CFileSecretStoreComp::SetSecret(const QByteArray& name, const QByteArray& s
 	const QString key = QString::fromLatin1(name);
 	int version = 1;
 	if (entries.contains(key)){
-		version = entries.value(key).toObject().value(QStringLiteral("version")).toInt(0) + 1;
+		const int storedVersion = entries.value(key).toObject().value(QStringLiteral("version")).toInt(0);
+		if (storedVersion == std::numeric_limits<int>::max()){
+			locker.unlock();
+			SendErrorMessage(0, QStringLiteral("The version of the secret '%1' cannot be increased").arg(key), "CFileSecretStoreComp");
+
+			return false;
+		}
+
+		version = storedVersion + 1;
 		if (version <= 1){
 			version = 1;
 		}
@@ -441,6 +452,14 @@ bool CFileSecretStoreComp::SaveEntries(const QString& filePath, const QJsonObjec
 	root.insert(QStringLiteral("version"), s_formatVersion);
 	root.insert(QStringLiteral("secrets"), entries);
 
+	// A larger store could not be loaded again
+	const QByteArray content = QJsonDocument(root).toJson(QJsonDocument::Indented);
+	if (content.size() > s_maxFileSize){
+		errorMessage = QStringLiteral("The secret store '%1' would become too large").arg(filePath);
+
+		return false;
+	}
+
 	// Written to a temporary file first, so a failure never leaves a half written store
 	QSaveFile saveFile(filePath);
 	if (!saveFile.open(QIODevice::WriteOnly)){
@@ -450,7 +469,6 @@ bool CFileSecretStoreComp::SaveEntries(const QString& filePath, const QJsonObjec
 	}
 
 	saveFile.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
-	const QByteArray content = QJsonDocument(root).toJson(QJsonDocument::Indented);
 	if (saveFile.write(content) != content.size() || !saveFile.commit()){
 		errorMessage = QStringLiteral("Unable to write the secret store '%1'").arg(filePath);
 

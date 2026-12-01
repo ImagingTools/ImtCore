@@ -24,6 +24,7 @@ private slots:
 	void testStore_FailingKeySource();
 	void testStore_InvalidNames();
 	void testStore_SecondInstanceSharesTheFile();
+	void testStore_LimitsAreKept();
 	void testWrapper_ContextIsBound();
 	void testPlatformSource_KeyFile();
 	void testPlatformSource_SystemdCredential();

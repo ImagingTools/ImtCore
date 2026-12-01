@@ -2,6 +2,9 @@
 #include "CSecretStoreTest.h"
 
 
+// STL includes
+#include <limits>
+
 // Qt includes
 #include <QtCore/QFile>
 #include <QtCore/QJsonDocument>
@@ -456,6 +459,43 @@ void CSecretStoreTest::testStore_SecondInstanceSharesTheFile()
 }
 
 
+void CSecretStoreTest::testStore_LimitsAreKept()
+{
+	QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	const QString filePath = dir.filePath("store.json");
+	CStoreFixture fixture(filePath);
+	Store& store = *fixture.store;
+
+	QVERIFY(store.SetSecret("a", "value of a"));
+
+	// A store too large to be read again is never written
+	QVERIFY(!store.SetSecret("large", QByteArray(13 * 1024 * 1024, 'x')));
+	QByteArray secret;
+	QCOMPARE(store.GetSecret("large", secret), Store::RR_NOT_FOUND);
+	QCOMPARE(store.GetSecret("a", secret), Store::RR_FOUND);
+	QCOMPARE(secret, QByteArray("value of a"));
+
+	// The last possible version cannot be counted up
+	QJsonObject root = ReadStore(filePath);
+	QJsonObject secrets = root.value("secrets").toObject();
+	QJsonObject entry = secrets.value("a").toObject();
+	entry.insert("version", std::numeric_limits<int>::max());
+	secrets.insert("a", entry);
+	root.insert("secrets", secrets);
+	QVERIFY(WriteStore(filePath, root));
+
+	QFile file(filePath);
+	QVERIFY(file.open(QIODevice::ReadOnly));
+	const QByteArray content = file.readAll();
+	file.close();
+
+	QVERIFY(!store.SetSecret("a", "other value"));
+	QVERIFY(file.open(QIODevice::ReadOnly));
+	QCOMPARE(file.readAll(), content);
+}
+
+
 void CSecretStoreTest::testWrapper_ContextIsBound()
 {
 	icomp::TSimSharedComponentPtr<CTestMasterKeySourceComp> source;
@@ -502,6 +542,7 @@ void CSecretStoreTest::testPlatformSource_KeyFile()
 	QByteArray loaded;
 	QCOMPARE(imtcrypt::CPlatformMasterKeySourceComp::LoadKeyFile(filePath, false, loaded, errorMessage), Source::KS_AVAILABLE);
 	QCOMPARE(loaded, key);
+	QVERIFY(!QFile::exists(filePath + ".lock"));
 
 	// An existing key is never replaced
 	QByteArray other;
