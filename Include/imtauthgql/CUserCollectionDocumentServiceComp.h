@@ -15,6 +15,7 @@
 #include <imtauth/ITenantEntityBindingManager.h>
 #include <imtauth/IDelegatedAccess.h>
 #include <imtauth/IPasswordPolicy.h>
+#include <imtauth/IPasswordHashStore.h>
 #include <imtauth/IAccountLockoutController.h>
 
 // Generated includes
@@ -47,6 +48,7 @@ public:
 		I_ASSIGN(m_documentManagerCompPtr, "CollectionDocumentService", "Collection document manager", false, "CollectionDocumentService");
 		I_ASSIGN(m_hashCalculatorCompPtr, "HashCalculator", "Generator of the hashes of the older format (MD5 of login and password), used without a password hasher", false, "HashCalculator");
 		I_ASSIGN(m_passwordHasherCompPtr, "PasswordHasher", "Password hashing (salted PBKDF2) of new passwords", false, "PasswordHasher");
+		I_ASSIGN(m_passwordHashStoreCompPtr, "PasswordHashStore", "Store that replaces a renewed hash of an unchanged password in all retained revisions of the user; without it old hashes are only renewed on a login change", false, "PasswordHashStore");
 		I_ASSIGN(m_membershipManagerCompPtr, "MembershipManager", "Tenant membership manager for auto-adding membership on user save", false, "MembershipManager");
 		I_ASSIGN(m_bindingManagerCompPtr, "BindingManager", "Tenant entity binding manager for tenant-scoped adaptation of user roles/groups/permissions", false, "TenantEntityBindingManager");
 		I_ASSIGN(m_delegatedAccessCompPtr, "DelegatedAccess", "Permissions given to the users by the contracts of the organizations", false, "ContractDelegatedAccess");
@@ -72,6 +74,7 @@ private:
 	I_REF(imtdoc::IDocumentService, m_documentManagerCompPtr);
 	I_REF(imtcrypt::IHashGenerator, m_hashCalculatorCompPtr);
 	I_REF(imtcrypt::IPasswordHasher, m_passwordHasherCompPtr);
+	I_REF(imtauth::IPasswordHashStore, m_passwordHashStoreCompPtr);
 	I_REF(imtauth::ITenantMembershipManager, m_membershipManagerCompPtr);
 	I_REF(imtauth::ITenantEntityBindingManager, m_bindingManagerCompPtr);
 	I_REF(imtauth::IDelegatedAccess, m_delegatedAccessCompPtr);

@@ -40,6 +40,7 @@ private slots:
 	void testPasswordReuse_TrimmedHistory();
 	void testPasswordReuse_SaltedHashes();
 	void testPasswordReuse_WithoutHashingIsRefused();
+	void testPasswordReuse_UnverifiableHashIsRefused();
 	void testOnPasswordChanged_UpdatesHistoryAndTimestamp();
 
 	// Password lifetime

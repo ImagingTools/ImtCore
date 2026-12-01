@@ -21,7 +21,10 @@ namespace imtcrypt
 
 	Values of the older format (hex MD5 of login and password, without salt) are verified with the legacy
 	hash generator when one is set, and answered with VR_MATCH_NEEDS_REHASH, so the caller stores a new hash
-	at the next successful sign-in. Values with fewer iterations than configured are answered the same way.
+	at the next successful sign-in; without the generator they are answered with VR_UNVERIFIABLE.
+	Values with fewer iterations than configured are answered with VR_MATCH_NEEDS_REHASH too.
+	A failed verification of an empty, damaged or older-format value costs one derivation with the configured
+	iterations, as a failed verification of a current hash does.
 
 	\ingroup Cryptography
 */
@@ -62,6 +65,11 @@ public:
 	static QByteArray DeriveKey(const QByteArray& password, const QByteArray& salt, int iterations);
 
 private:
+	/**
+		Spend the work of a verification of a current hash and return the given failure.
+	*/
+	VerificationResult FailAfterWork(const QByteArray& password, VerificationResult result) const;
+
 	int m_iterations;
 	const IHashGenerator* m_legacyHashGeneratorPtr;
 };

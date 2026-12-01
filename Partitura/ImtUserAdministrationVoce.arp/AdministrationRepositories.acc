@@ -430,6 +430,7 @@
         <Component ExportedId="CachedGroupCollection" ComponentId="UserGroupSqlRepository/CachedGroupCollection"/>
         <Component ExportedId="CachedRoleCollection" ComponentId="RoleDocumentSqlRepository/CachedRoleCollection"/>
         <Component ExportedId="CachedUserCollection" ComponentId="UserSqlRepository/CachedUserCollection"/>
+        <Component ExportedId="PasswordHashStore" ComponentId="UserSqlRepository/PasswordHashStore"/>
         <Component ExportedId="ContractRepository" ComponentId="ContractSqlRepository/ContractRepository"/>
         <Component ExportedId="TenantConnectionRequestRepository" ComponentId="TenantConnectionRequestSqlRepository/TenantConnectionRequestRepository"/>
         <Component ExportedId="TenantConnectionCodeRepository" ComponentId="TenantConnectionCodeSqlRepository/TenantConnectionCodeRepository"/>

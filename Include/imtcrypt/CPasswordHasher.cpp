@@ -101,37 +101,45 @@ QByteArray CPasswordHasher::HashPassword(const QByteArray& password) const
 
 IPasswordHasher::VerificationResult CPasswordHasher::VerifyPassword(const QByteArray& login, const QByteArray& password, const QByteArray& storedHash) const
 {
-	if (storedHash.isEmpty() || password.size() > MAX_PASSWORD_SIZE){
+	if (password.size() > MAX_PASSWORD_SIZE){
 		return VR_MISMATCH;
 	}
 
+	if (storedHash.isEmpty()){
+		return FailAfterWork(password, VR_MISMATCH);
+	}
+
 	if (!IsHashOfThisFormat(storedHash)){
-		// The older format: hex MD5 of login and password, without salt
-		if (m_legacyHashGeneratorPtr == nullptr){
-			return VR_MISMATCH;
+		// The older format: hex MD5 of login and password, without salt. A value in the PHC string format of another
+		// algorithm starts with '$', which a hex MD5 never does.
+		if (m_legacyHashGeneratorPtr == nullptr || storedHash.startsWith('$')){
+			return FailAfterWork(password, VR_UNVERIFIABLE);
 		}
 
 		const QByteArray legacyHash = m_legacyHashGeneratorPtr->GenerateHash(login + password);
+		if (!AreEqual(legacyHash, storedHash)){
+			return FailAfterWork(password, VR_MISMATCH);
+		}
 
-		return AreEqual(legacyHash, storedHash) ? VR_MATCH_NEEDS_REHASH : VR_MISMATCH;
+		return VR_MATCH_NEEDS_REHASH;
 	}
 
 	// $pbkdf2-sha256$i=<n>$<salt>$<hash>
 	const QByteArrayList parts = storedHash.mid(s_prefix.size()).split('$');
 	if (parts.size() != 3 || !parts[0].startsWith("i=")){
-		return VR_MISMATCH;
+		return FailAfterWork(password, VR_MISMATCH);
 	}
 
 	bool isNumber = false;
 	const int iterations = parts[0].mid(2).toInt(&isNumber);
 	if (!isNumber || iterations < 1000 || iterations > MAX_ITERATIONS){
-		return VR_MISMATCH;
+		return FailAfterWork(password, VR_MISMATCH);
 	}
 
 	QByteArray salt;
 	QByteArray expectedKey;
 	if (!DecodeBase64(parts[1], salt) || !DecodeBase64(parts[2], expectedKey) || salt.size() < 8 || expectedKey.size() != HASH_SIZE){
-		return VR_MISMATCH;
+		return FailAfterWork(password, VR_MISMATCH);
 	}
 
 	if (!AreEqual(DeriveKey(password, salt, iterations), expectedKey)){
@@ -164,6 +172,17 @@ QByteArray CPasswordHasher::DeriveKey(const QByteArray& password, const QByteArr
 	}
 
 	return key;
+}
+
+
+// private methods
+
+IPasswordHasher::VerificationResult CPasswordHasher::FailAfterWork(const QByteArray& password, VerificationResult result) const
+{
+	// The work of a verification of a current hash, so a failure takes the same time for every kind of stored value
+	DeriveKey(password, QByteArray(SALT_SIZE, '\0'), m_iterations);
+
+	return result;
 }
 
 

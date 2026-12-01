@@ -29,6 +29,7 @@
 #include <imtauth/ITenantManager.h>
 #include <imtauth/CUserVerification.h>
 #include <imtauth/CUserVerificationControllerComp.h>
+#include <imtauth/IPasswordHashStore.h>
 #include <imtauth/IUserVerificationCodeSender.h>
 #include <imtauthgql/CUserCollectionControllerComp.h>
 #include <imtauthgql/CUserControllerComp.h>
@@ -45,10 +46,12 @@ namespace
 
 /**
 	Users selected like the SQL user table does: by the login ("Id"), the e-mail ("Mail") and the password hash.
+	A password hash is replaced in place like the SQL user table does, in the hash and in the password history.
 */
 class CTestUserCollectionComp:
 			public icomp::CComponentBase,
-			public imtbase::CObjectCollectionBase
+			public imtbase::CObjectCollectionBase,
+			virtual public imtauth::IPasswordHashStore
 {
 public:
 	typedef icomp::CComponentBase BaseClass;
@@ -57,7 +60,46 @@ public:
 		I_REGISTER_INTERFACE(imtbase::IObjectCollection);
 		I_REGISTER_INTERFACE(imtbase::IObjectCollectionInfo);
 		I_REGISTER_INTERFACE(imtbase::ICollectionInfo);
+		I_REGISTER_INTERFACE(imtauth::IPasswordHashStore);
 	I_END_COMPONENT;
+
+	// reimplemented (imtauth::IPasswordHashStore)
+	virtual bool ReplacePasswordHash(const QByteArray& userObjectId, const QByteArray& oldHash, const QByteArray& newHash) const override
+	{
+		DataPtr dataPtr;
+		if (oldHash.isEmpty() || newHash.isEmpty() || !imtbase::CObjectCollectionBase::GetObjectData(userObjectId, dataPtr)){
+			return false;
+		}
+
+		const imtauth::IUserInfo* userInfoPtr = dynamic_cast<const imtauth::IUserInfo*>(dataPtr.GetPtr());
+		if (userInfoPtr == nullptr){
+			return false;
+		}
+
+		istd::IChangeableUniquePtr userCopyPtr = userInfoPtr->CloneMe();
+		imtauth::IUserInfo* userCopyInfoPtr = dynamic_cast<imtauth::IUserInfo*>(userCopyPtr.GetPtr());
+		if (userCopyInfoPtr == nullptr){
+			return false;
+		}
+
+		if (userCopyInfoPtr->GetPasswordHash() == oldHash){
+			userCopyInfoPtr->SetPasswordHash(newHash);
+		}
+
+		QByteArrayList passwordHistory = userCopyInfoPtr->GetPasswordHistory();
+		for (QByteArray& passwordHash : passwordHistory){
+			if (passwordHash == oldHash){
+				passwordHash = newHash;
+			}
+		}
+		userCopyInfoPtr->SetPasswordHistory(passwordHistory);
+
+		++m_replacedHashCount;
+
+		return const_cast<CTestUserCollectionComp*>(this)->SetObjectData(userObjectId, *userCopyInfoPtr);
+	}
+
+	mutable int m_replacedHashCount = 0;
 
 	// reimplemented (imtbase::ICollectionInfo)
 	virtual Ids GetElementIds(
@@ -442,8 +484,9 @@ public:
 	/**
 		\param withPasswordHasher	Hash new passwords salted (PBKDF2) as a configured server does; without it only the
 									hashes of the older format are made and compared.
+		\param withPasswordHashStore	Renew old hashes at sign-in through the user collection as the password hash store.
 	*/
-	explicit CFixture(bool withPasswordHasher = false)
+	explicit CFixture(bool withPasswordHasher = false, bool withPasswordHashStore = true)
 	{
 		users->InitComponent();
 		hashCalculator->InitComponent();
@@ -456,6 +499,10 @@ public:
 
 			credentials->SetRef("PasswordHasher", passwordHasher);
 			controller->SetRef("PasswordHasher", passwordHasher);
+		}
+
+		if (withPasswordHashStore){
+			credentials->SetRef("PasswordHashStore", users);
 		}
 
 		credentials->SetRef("HashCalculator", hashCalculator);
@@ -705,6 +752,21 @@ void CUserControllerTest::testCredential_LegacyHashIsRenewedAtSignIn()
 	QVERIFY(fixture.HasPassword("alice", "Old_Pass_1"));
 	QCOMPARE(fixture.StoredHash(objectId), renewedHash);
 	QVERIFY(!fixture.HasPassword("alice", "Wrong_Pass_1"));
+	QCOMPARE(fixture.users->m_replacedHashCount, 1);
+}
+
+
+void CUserControllerTest::testCredential_LegacyHashIsKeptWithoutStore()
+{
+	CFixture fixture(true, false);
+	const QByteArray objectId = fixture.AddUser("alice", "Old_Pass_1");
+	const QByteArray legacyHash = fixture.Hash("alice", "Old_Pass_1");
+
+	// Without a store that also replaces it in the retained revisions the old hash is kept, and still works
+	QVERIFY(fixture.HasPassword("alice", "Old_Pass_1"));
+	QCOMPARE(fixture.StoredHash(objectId), legacyHash);
+	QVERIFY(fixture.HasPassword("alice", "Old_Pass_1"));
+	QCOMPARE(fixture.users->m_replacedHashCount, 0);
 }
 
 

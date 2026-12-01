@@ -114,7 +114,16 @@ bool CPasswordPolicyControllerComp::IsPasswordReused(const IUserInfo& userInfo, 
 	storedHashes << userInfo.GetPasswordHistory().mid(0, historyDepth);
 
 	for (const QByteArray& storedHash : std::as_const(storedHashes)){
-		if (IsPasswordMatch(VerifyPasswordHash(m_passwordHasherCompPtr.GetPtr(), m_hashCalculatorCompPtr.GetPtr(), login, password, storedHash))){
+		// A new user has no password yet
+		if (storedHash.isEmpty()){
+			continue;
+		}
+
+		const imtcrypt::IPasswordHasher::VerificationResult result = VerifyPasswordHash(
+					m_passwordHasherCompPtr.GetPtr(), m_hashCalculatorCompPtr.GetPtr(), login, password, storedHash);
+
+		// A remembered hash that cannot be checked is not a mismatch: refuse rather than let a remembered password through
+		if (IsPasswordMatch(result) || result == imtcrypt::IPasswordHasher::VR_UNVERIFIABLE){
 			return true;
 		}
 	}

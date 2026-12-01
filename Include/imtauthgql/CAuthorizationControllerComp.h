@@ -79,6 +79,11 @@ protected:
 	*/
 	sdl::V1_0::imtauth::CAuthorizationPayload CreateFailedAttemptResponse(const QByteArray& login, QString& errorMessage, const QByteArray& languageId = QByteArray()) const;
 	/**
+		Answers a sign-in of a login without a loadable user like a wrong password: the internal credential check is
+		still run, so its duration does not tell whether the login exists.
+	*/
+	sdl::V1_0::imtauth::CAuthorizationPayload CreateUnknownUserResponse(const QByteArray& login, const QByteArray& password, QString& errorMessage, const QByteArray& languageId = QByteArray()) const;
+	/**
 		Translates a message of the controller into \a languageId (context \c CAuthorizationControllerComp).
 	*/
 	QString Translate(const char* text, const QByteArray& languageId) const;

@@ -40,6 +40,8 @@ inline QByteArray CreatePasswordHash(
 	Verify a password against the stored hash of a user.
 	With a password hasher every format is verified (and the older one is answered with VR_MATCH_NEEDS_REHASH);
 	without one only the older format is compared, in constant time.
+	A nonempty value that cannot be checked with the given implementations (a salted hash without a password hasher,
+	or a hash of the older format without its generator) is answered with VR_UNVERIFIABLE.
 */
 inline imtcrypt::IPasswordHasher::VerificationResult VerifyPasswordHash(
 			const imtcrypt::IPasswordHasher* passwordHasherPtr,
@@ -48,16 +50,18 @@ inline imtcrypt::IPasswordHasher::VerificationResult VerifyPasswordHash(
 			const QByteArray& password,
 			const QByteArray& storedHash)
 {
+	if (passwordHasherPtr != nullptr){
+		// Also for an empty value: the hasher spends the work of a verification on every failure
+		return passwordHasherPtr->VerifyPassword(login, password, storedHash);
+	}
+
 	if (storedHash.isEmpty()){
 		return imtcrypt::IPasswordHasher::VR_MISMATCH;
 	}
 
-	if (passwordHasherPtr != nullptr){
-		return passwordHasherPtr->VerifyPassword(login, password, storedHash);
-	}
-
-	if (legacyHashGeneratorPtr == nullptr){
-		return imtcrypt::IPasswordHasher::VR_MISMATCH;
+	// Salted hashes are stored in the PHC string format, which starts with '$'; a hex MD5 never does
+	if (legacyHashGeneratorPtr == nullptr || storedHash.startsWith('$')){
+		return imtcrypt::IPasswordHasher::VR_UNVERIFIABLE;
 	}
 
 	const QByteArray legacyHash = legacyHashGeneratorPtr->GenerateHash(login + password);

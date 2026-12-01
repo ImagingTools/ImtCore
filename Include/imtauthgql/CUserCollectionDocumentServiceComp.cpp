@@ -288,7 +288,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 	// Handle password: hash when user is in internal system (empty systemId, enabled)
 	if (userData.password){
 		QByteArray username = userPtr->GetId();
-		if (!username.isEmpty() && (m_passwordHasherCompPtr.IsValid() || m_hashCalculatorCompPtr.IsValid())){
+		if (!username.isEmpty()){
 			for (const imtauth::IUserInfo::SystemInfo& systemInfo : userPtr->GetSystemInfos()){
 				if (systemInfo.enabled && systemInfo.systemId.isEmpty()){
 					const QByteArray password = userData.password->toUtf8();
@@ -296,15 +296,25 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 						break;
 					}
 
+					if (!m_passwordHasherCompPtr.IsValid() && !m_hashCalculatorCompPtr.IsValid()){
+						response.message = QStringLiteral("The password could not be set: no password hashing is configured");
+						return response;
+					}
+
 					// The editor sends the whole representation on every change: only a different password is a new one.
 					// The stored hash was made under the previous login (only the older format includes the login).
+					const QByteArray oldPasswordHash = userPtr->GetPasswordHash();
 					const imtcrypt::IPasswordHasher::VerificationResult result = imtauth::VerifyPasswordHash(
-								m_passwordHasherCompPtr.GetPtr(), m_hashCalculatorCompPtr.GetPtr(), previousUsername, password, userPtr->GetPasswordHash());
+								m_passwordHasherCompPtr.GetPtr(), m_hashCalculatorCompPtr.GetPtr(), previousUsername, password, oldPasswordHash);
 					const bool isSamePassword = imtauth::IsPasswordMatch(result);
+					const bool isRenamed = previousUsername != username;
 
-					// The same password in a new format, or a hash of the older format under the new login: not a password change
+					// The same password in a new format, or a hash of the older format under the new login: not a password change.
+					// A new format is only stored when the store can also replace the old hash in the retained revisions, unless
+					// the login changed and the old hash, which includes the login, would no longer verify.
 					const bool needsNewHash = isSamePassword
-								&& (result == imtcrypt::IPasswordHasher::VR_MATCH_NEEDS_REHASH || (!m_passwordHasherCompPtr.IsValid() && previousUsername != username));
+								&& ((result == imtcrypt::IPasswordHasher::VR_MATCH_NEEDS_REHASH && (m_passwordHashStoreCompPtr.IsValid() || isRenamed))
+											|| (!m_passwordHasherCompPtr.IsValid() && isRenamed));
 					if (isSamePassword && !needsNewHash){
 						break;
 					}
@@ -325,6 +335,11 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 
 					if (isSamePassword){
 						userPtr->SetPasswordHash(passwordHash);
+
+						// The stored user and its retained revisions must not keep the old verifier of the same password
+						if (m_passwordHashStoreCompPtr.IsValid() && !userPtr->GetObjectUuid().isEmpty()){
+							m_passwordHashStoreCompPtr->ReplacePasswordHash(userPtr->GetObjectUuid(), oldPasswordHash, passwordHash);
+						}
 					}
 					else{
 						imtauth::StoreNewPasswordHash(*userPtr, passwordHash, m_passwordPolicyCompPtr.GetPtr());

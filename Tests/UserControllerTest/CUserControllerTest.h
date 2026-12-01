@@ -20,6 +20,7 @@ class CUserControllerTest: public QObject
 private slots:
 	// Salted password hashes
 	void testCredential_LegacyHashIsRenewedAtSignIn();
+	void testCredential_LegacyHashIsKeptWithoutStore();
 	void testCredential_UnknownOrEmptyIsRefused();
 	void testChangePassword_StoresSaltedHash();
 

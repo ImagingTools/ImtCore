@@ -157,6 +157,7 @@
     <EmbeddedRegistriesList/>
     <ExportedInterfaces>
         <Interface InterfaceId="imod::IModel" ComponentId="Repository"/>
+        <Interface InterfaceId="imtauth::IPasswordHashStore" ComponentId="SqlDatabaseDocumentDelegate"/>
         <Interface InterfaceId="imtauth::IUserInfoProvider" ComponentId="UserCollectionAdapter"/>
         <Interface InterfaceId="imtbase::ICollectionInfo" ComponentId="Repository"/>
         <Interface InterfaceId="imtbase::IObjectCollection" ComponentId="Repository"/>
@@ -169,6 +170,7 @@
     </ExportedInterfaces>
     <ExportedComponents>
         <Component ExportedId="CachedUserCollection" ComponentId="CachedObjectCollection"/>
+        <Component ExportedId="PasswordHashStore" ComponentId="SqlDatabaseDocumentDelegate"/>
         <Component ExportedId="SqlDatabaseDocumentDelegate" ComponentId="SqlDatabaseDocumentDelegate"/>
         <Component ExportedId="UserCollectionAdapter" ComponentId="UserCollectionAdapter"/>
         <Component ExportedId="UserInfo" ComponentId="UserInfo"/>

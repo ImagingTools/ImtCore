@@ -130,13 +130,15 @@ void CPasswordHasherTest::testVerify_DamagedValuesDoNotMatch()
 		"$pbkdf2-sha256$i=100000$" + parts[3] + '$' + parts[4] + "$extra",
 		"$pbkdf2-sha256$i=100000$!!!$" + parts[4],
 		"$pbkdf2-sha256$i=100000$" + parts[3] + '$' + parts[4].left(10),
-		"$pbkdf2-sha512$i=100000$" + parts[3] + '$' + parts[4],
 		hash.left(hash.size() - 1),
 	};
 
 	for (const QByteArray& value : damagedValues){
 		QVERIFY2(hasher.VerifyPassword("alice", "Secret_1", value) == Hasher::VR_MISMATCH, value.constData());
 	}
+
+	// Another algorithm is not supported: the value cannot be checked
+	QCOMPARE(hasher.VerifyPassword("alice", "Secret_1", "$pbkdf2-sha512$i=100000$" + parts[3] + '$' + parts[4]), Hasher::VR_UNVERIFIABLE);
 
 	// A correct value with a trivial iteration count is not trusted
 	const QByteArray salt = QByteArray::fromBase64(parts[3]);
@@ -192,7 +194,7 @@ void CPasswordHasherTest::testVerify_LegacyHashWithoutGenerator()
 
 	const QByteArray legacyHash = imtcrypt::CMD5HashCalculator().GenerateHash(QByteArray("alice") + "Secret_1");
 
-	QCOMPARE(hasher.VerifyPassword("alice", "Secret_1", legacyHash), Hasher::VR_MISMATCH);
+	QCOMPARE(hasher.VerifyPassword("alice", "Secret_1", legacyHash), Hasher::VR_UNVERIFIABLE);
 }
 
 

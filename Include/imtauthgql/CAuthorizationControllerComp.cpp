@@ -215,6 +215,21 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateFa
 }
 
 
+sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateUnknownUserResponse(
+			const QByteArray& login,
+			const QByteArray& password,
+			QString& errorMessage,
+			const QByteArray& languageId) const
+{
+	const int internalIndex = m_systemIdsAttrPtr.FindValue(QByteArray());
+	if (internalIndex >= 0 && internalIndex < m_credentialControllersCompPtr.GetCount()){
+		CheckCredential(QByteArray(), login, password);
+	}
+
+	return CreateFailedAttemptResponse(login, errorMessage, languageId);
+}
+
+
 QString CAuthorizationControllerComp::Translate(const char* text, const QByteArray& languageId) const
 {
 	// Without a language of the caller the text stays English, not the language of the server
@@ -434,7 +449,7 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::OnAuthor
 
 	QByteArray userObjectId = GetUserObjectId(login);
 	if (userObjectId.isEmpty()){
-		return CreateFailedAttemptResponse(login, errorMessage, languageId);
+		return CreateUnknownUserResponse(login, password, errorMessage, languageId);
 	}
 
 	imtauth::CUserInfo* userInfoPtr = nullptr;
@@ -444,7 +459,7 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::OnAuthor
 	}
 
 	if (userInfoPtr == nullptr){
-		return CreateFailedAttemptResponse(login, errorMessage, languageId);
+		return CreateUnknownUserResponse(login, password, errorMessage, languageId);
 	}
 
 	QByteArray activeSystemId;
@@ -513,7 +528,7 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::OnUserTo
 
 	QByteArray userObjectId = GetUserObjectId(login);
 	if (userObjectId.isEmpty()){
-		return CreateFailedAttemptResponse(login, errorMessage, languageId);
+		return CreateUnknownUserResponse(login, password, errorMessage, languageId);
 	}
 
 	imtauth::CUserInfo* userInfoPtr = nullptr;
@@ -523,7 +538,7 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::OnUserTo
 	}
 
 	if (userInfoPtr == nullptr){
-		return CreateFailedAttemptResponse(login, errorMessage, languageId);
+		return CreateUnknownUserResponse(login, password, errorMessage, languageId);
 	}
 
 	QByteArray activeSystemId;

@@ -256,6 +256,20 @@ void CPasswordPolicyTest::testPasswordReuse_WithoutHashingIsRefused()
 }
 
 
+void CPasswordPolicyTest::testPasswordReuse_UnverifiableHashIsRefused()
+{
+	// A remembered hash that cannot be verified here might be a hash of the candidate: the rule refuses
+	imtcrypt::CPasswordHasher hasher;
+	hasher.SetIterations(imtcrypt::CPasswordHasher::MIN_ITERATIONS);
+
+	imtauth::CUserInfo userInfo = MakeUserInfo(LegacyHash("Current_1"), QByteArrayList() << hasher.HashPassword("Pass_1"));
+	QVERIFY(m_passwordPolicyPtr->IsPasswordReused(userInfo, "user1", "New_1"));
+
+	// A new user without any password is no reuse
+	QVERIFY(!m_passwordPolicyPtr->IsPasswordReused(MakeUserInfo(QByteArray()), "user1", "New_1"));
+}
+
+
 void CPasswordPolicyTest::testOnPasswordChanged_UpdatesHistoryAndTimestamp()
 {
 	QCOMPARE(m_passwordPolicyPtr->GetPasswordHistoryDepth(), 3);

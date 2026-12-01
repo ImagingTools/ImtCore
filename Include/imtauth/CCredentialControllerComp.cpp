@@ -10,6 +10,7 @@
 #include <imtauth/IUserInfo.h>
 #include <imtauth/PasswordHashUtils.h>
 #include <imtbase/CComplexCollectionFilter.h>
+#include <imtbase/IObjectCollectionCacheController.h>
 
 
 namespace imtauth
@@ -55,10 +56,10 @@ bool CCredentialControllerComp::CheckCredential(const QByteArray& login, const Q
 	}
 
 	if (userInfoPtr == nullptr || userInfoPtr->GetId() != login){
-		// An unknown login costs the same time as a known one, so the answer time does not tell which logins exist
+		// An unknown login costs the same time as a known one, so the answer time does not tell which logins exist:
+		// the hasher spends the work of a verification on a failure, also for an empty stored value
 		if (m_passwordHasherCompPtr.IsValid()){
-			static const QByteArray s_dummyHash = m_passwordHasherCompPtr->HashPassword(QByteArrayLiteral("dummy password"));
-			m_passwordHasherCompPtr->VerifyPassword(login, password, s_dummyHash);
+			m_passwordHasherCompPtr->VerifyPassword(login, password, QByteArray());
 		}
 
 		return false;
@@ -74,8 +75,8 @@ bool CCredentialControllerComp::CheckCredential(const QByteArray& login, const Q
 		return false;
 	}
 
-	if (result == imtcrypt::IPasswordHasher::VR_MATCH_NEEDS_REHASH && m_passwordHasherCompPtr.IsValid()){
-		RenewPasswordHash(userIds.first(), *userDataPtr, password);
+	if (result == imtcrypt::IPasswordHasher::VR_MATCH_NEEDS_REHASH){
+		RenewPasswordHash(userIds.first(), userInfoPtr->GetPasswordHash(), password);
 	}
 
 	return true;
@@ -84,22 +85,29 @@ bool CCredentialControllerComp::CheckCredential(const QByteArray& login, const Q
 
 // private methods
 
-void CCredentialControllerComp::RenewPasswordHash(const QByteArray& userObjectId, const istd::IChangeable& userData, const QByteArray& password) const
+void CCredentialControllerComp::RenewPasswordHash(const QByteArray& userObjectId, const QByteArray& oldHash, const QByteArray& password) const
 {
+	// Without a store that replaces the hash in place and in all retained revisions, the old hash is kept: a save of
+	// the whole user could overwrite a concurrent change and would leave the old verifier in the retained revisions
+	if (!m_passwordHasherCompPtr.IsValid() || !m_passwordHashStoreCompPtr.IsValid()){
+		return;
+	}
+
 	const QByteArray newHash = m_passwordHasherCompPtr->HashPassword(password);
 	if (newHash.isEmpty()){
 		return;
 	}
 
-	istd::IChangeableUniquePtr userCopyPtr = userData.CloneMe();
-	IUserInfo* userCopyInfoPtr = dynamic_cast<IUserInfo*>(userCopyPtr.GetPtr());
-	if (userCopyInfoPtr == nullptr){
+	// The same password in a new format: not a password change, so neither the history nor the change time is touched
+	if (!m_passwordHashStoreCompPtr->ReplacePasswordHash(userObjectId, oldHash, newHash)){
 		return;
 	}
 
-	// The same password in a new format: not a password change, so neither the history nor the change time is touched
-	userCopyInfoPtr->SetPasswordHash(newHash);
-	m_userCollectionCompPtr->SetObjectData(userObjectId, *userCopyInfoPtr);
+	// The stored data was changed past the collection: a cache in front of it must read it again
+	imtbase::IObjectCollectionCacheController* cacheControllerPtr = dynamic_cast<imtbase::IObjectCollectionCacheController*>(m_userCollectionCompPtr.GetPtr());
+	if (cacheControllerPtr != nullptr){
+		cacheControllerPtr->InvalidateCache();
+	}
 }
 
 
