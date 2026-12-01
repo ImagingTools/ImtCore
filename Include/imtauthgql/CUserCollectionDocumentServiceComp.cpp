@@ -405,7 +405,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 			baseline.userPtr = istd::IChangeableSharedPtr(previousPtr->CloneMe());
 			baseline.permissions = previousPermissions;
 			baseline.permissionsProductId = contextProductId;
-			baseline.isAdmin = userPtr->IsAdmin();
+			baseline.isAdmin = previousPtr->IsAdmin();
 			baselineIt = m_auditBaselines.insert(documentId, baseline);
 		}
 
