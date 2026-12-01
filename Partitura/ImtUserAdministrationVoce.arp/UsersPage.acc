@@ -66,6 +66,9 @@
                     <AttributeInfo Id="HashCalculator" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="HashCalculator"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="PasswordHasher" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="PasswordHasher"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="UserCollection" Type="Reference" ExportId="UserRepository">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -117,6 +120,18 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
+        <Element Id="PasswordHasher" PackageId="ImtCryptPck" ComponentId="PasswordHasher">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="Iterations" Type="Integer" ExportId="PasswordHashIterations">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="LegacyHashGenerator" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="HashCalculator"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
         <Element Id="PasswordPolicy" PackageId="ImtAuthPck" ComponentId="PasswordPolicy">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
@@ -125,6 +140,9 @@
                     </AttributeInfo>
                     <AttributeInfo Id="ExpirationWarningPeriod" Type="Integer" ExportId="PasswordExpirationWarningPeriod">
                         <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="HashCalculator" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="HashCalculator"/>
                     </AttributeInfo>
                     <AttributeInfo Id="MaxPasswordAge" Type="Integer" ExportId="MaxPasswordAge">
                         <Data IsEnabled="false"/>
@@ -137,6 +155,9 @@
                     </AttributeInfo>
                     <AttributeInfo Id="MinPasswordLength" Type="Integer" ExportId="MinPasswordLength">
                         <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="PasswordHasher" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="PasswordHasher"/>
                     </AttributeInfo>
                     <AttributeInfo Id="PasswordHistoryDepth" Type="Integer" ExportId="PasswordHistoryDepth">
                         <Data IsEnabled="false"/>
@@ -243,6 +264,9 @@
                     </AttributeInfo>
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
                         <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="PasswordHasher" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="PasswordHasher"/>
                     </AttributeInfo>
                     <AttributeInfo Id="PasswordPolicy" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="PasswordPolicy"/>
@@ -353,6 +377,9 @@
                     </AttributeInfo>
                     <AttributeInfo Id="OperationContextController" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="OperationContextController"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="PasswordHasher" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="PasswordHasher"/>
                     </AttributeInfo>
                     <AttributeInfo Id="PasswordPolicy" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="PasswordPolicy"/>

@@ -145,6 +145,18 @@
                 <AttributeInfoMap/>
             </Data>
         </Element>
+        <Element Id="PasswordHasher" PackageId="ImtCryptPck" ComponentId="PasswordHasher">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="Iterations" Type="Integer" ExportId="PasswordHashIterations">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="LegacyHashGenerator" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="HashCalculator"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
         <Element Id="Permissions" PackageId="" ComponentId="Permissions">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
@@ -216,6 +228,9 @@
                     </AttributeInfo>
                     <AttributeInfo Id="MembershipManager" Type="Reference" ExportId="MembershipManager">
                         <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="PasswordHasher" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="PasswordHasher"/>
                     </AttributeInfo>
                     <AttributeInfo Id="PasswordPolicy" Type="Reference" ExportId="PasswordPolicy">
                         <Data IsEnabled="false"/>

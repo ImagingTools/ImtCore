@@ -9,12 +9,19 @@
 #include <imtbase/IObjectCollection.h>
 #include <imtauth/ICredentialController.h>
 #include <imtcrypt/IHashGenerator.h>
+#include <imtcrypt/IPasswordHasher.h>
 
 
 namespace imtauth
 {
 
 
+/**
+	Checks the password of a user of the user collection.
+	With a password hasher the user is loaded and his stored hash verified; a hash of the older format (MD5 of login
+	and password) or with weaker parameters is replaced by a new one after a successful check. Without a password
+	hasher only hashes of the older format are compared.
+*/
 class CCredentialControllerComp:
 			public icomp::CComponentBase,
 			public imtauth::ICredentialController
@@ -24,7 +31,8 @@ public:
 
 	I_BEGIN_COMPONENT(CCredentialControllerComp);
 		I_REGISTER_INTERFACE(imtauth::ICredentialController);
-		I_ASSIGN(m_hashCalculatorCompPtr, "HashCalculator", "Hash calculator", true, "HashCalculator");
+		I_ASSIGN(m_hashCalculatorCompPtr, "HashCalculator", "Generator of the hashes of the older format (MD5 of login and password), used without a password hasher", false, "HashCalculator");
+		I_ASSIGN(m_passwordHasherCompPtr, "PasswordHasher", "Password hashing (salted PBKDF2); verifies all formats and renews old hashes", false, "PasswordHasher");
 		I_ASSIGN(m_userCollectionCompPtr, "UserCollection", "User collection", true, "UserCollection");
 	I_END_COMPONENT;
 
@@ -33,7 +41,13 @@ protected:
 	virtual bool CheckCredential(const QByteArray& login, const QByteArray& password) const override;
 
 private:
+	/**
+		Store a new hash of the password after a successful check; a failure leaves the old hash, which still works.
+	*/
+	void RenewPasswordHash(const QByteArray& userObjectId, const istd::IChangeable& userData, const QByteArray& password) const;
+
 	I_REF(imtcrypt::IHashGenerator, m_hashCalculatorCompPtr);
+	I_REF(imtcrypt::IPasswordHasher, m_passwordHasherCompPtr);
 	I_REF(imtbase::IObjectCollection, m_userCollectionCompPtr);
 };
 

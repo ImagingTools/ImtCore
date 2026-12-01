@@ -38,6 +38,8 @@ private slots:
 	void testPasswordReuse_CurrentPassword();
 	void testPasswordReuse_HistoryGenerations();
 	void testPasswordReuse_TrimmedHistory();
+	void testPasswordReuse_SaltedHashes();
+	void testPasswordReuse_WithoutHashingIsRefused();
 	void testOnPasswordChanged_UpdatesHistoryAndTimestamp();
 
 	// Password lifetime
@@ -72,4 +74,6 @@ private:
 	istd::TDelPtr<ipackage::CComponentAccessor> m_compositePtr;
 	imtauth::IPasswordPolicy* m_passwordPolicyPtr = nullptr;
 	imtauth::IPasswordPolicy* m_unconfiguredPasswordPolicyPtr = nullptr;
+	imtauth::IPasswordPolicy* m_saltedPasswordPolicyPtr = nullptr;
+	imtauth::IPasswordPolicy* m_policyWithoutHashingPtr = nullptr;
 };

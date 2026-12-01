@@ -33,6 +33,7 @@
 #include <imtauthgql/CUserCollectionControllerComp.h>
 #include <imtauthgql/CUserControllerComp.h>
 #include <imtcrypt/CMD5HashCalculator.h>
+#include <imtcrypt/CPasswordHasherComp.h>
 #include <imtgql/CGqlContext.h>
 #include <imtgql/CGqlRequest.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Users.h>
@@ -438,11 +439,24 @@ public:
 class CFixture
 {
 public:
-	CFixture()
+	/**
+		\param withPasswordHasher	Hash new passwords salted (PBKDF2) as a configured server does; without it only the
+									hashes of the older format are made and compared.
+	*/
+	explicit CFixture(bool withPasswordHasher = false)
 	{
 		users->InitComponent();
 		hashCalculator->InitComponent();
 		codeSender->InitComponent();
+
+		if (withPasswordHasher){
+			passwordHasher->SetIntAttr("Iterations", imtcrypt::CPasswordHasher::MIN_ITERATIONS);
+			passwordHasher->SetRef("LegacyHashGenerator", hashCalculator);
+			passwordHasher->InitComponent();
+
+			credentials->SetRef("PasswordHasher", passwordHasher);
+			controller->SetRef("PasswordHasher", passwordHasher);
+		}
 
 		credentials->SetRef("HashCalculator", hashCalculator);
 		credentials->SetRef("UserCollection", users);
@@ -497,6 +511,27 @@ public:
 	bool HasPassword(const QByteArray& login, const QString& password)
 	{
 		return static_cast<imtauth::ICredentialController&>(credentials.GetImpl()).CheckCredential(login, password.toUtf8());
+	}
+
+	QByteArray StoredHash(const QByteArray& objectId)
+	{
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		if (!users->GetObjectData(objectId, dataPtr)){
+			return QByteArray();
+		}
+
+		const imtauth::IUserInfo* userInfoPtr = dynamic_cast<const imtauth::IUserInfo*>(dataPtr.GetPtr());
+
+		return (userInfoPtr != nullptr) ? userInfoPtr->GetPasswordHash() : QByteArray();
+	}
+
+	const imtauth::IUserInfo* StoredUser(const QByteArray& objectId, imtbase::IObjectCollection::DataPtr& dataPtr)
+	{
+		if (!users->GetObjectData(objectId, dataPtr)){
+			return nullptr;
+		}
+
+		return dynamic_cast<const imtauth::IUserInfo*>(dataPtr.GetPtr());
 	}
 
 	ChangeResult ChangePassword(
@@ -609,6 +644,7 @@ public:
 
 	icomp::TSimSharedComponentPtr<CTestUserCollectionComp> users;
 	icomp::TSimSharedComponentPtr<CHashCalculatorComp> hashCalculator;
+	icomp::TSimSharedComponentPtr<imtcrypt::CPasswordHasherComp> passwordHasher;
 	icomp::TSimSharedComponentPtr<CTestCodeSenderComp> codeSender;
 	icomp::TSimSharedComponentPtr<imtauth::CCredentialControllerComp> credentials;
 	icomp::TSimSharedComponentPtr<CTestUserCollectionComp> verifications;
@@ -639,6 +675,67 @@ private:
 
 
 } // anonymous namespace
+
+
+// Salted password hashes
+
+void CUserControllerTest::testCredential_LegacyHashIsRenewedAtSignIn()
+{
+	CFixture fixture(true);
+	const QByteArray objectId = fixture.AddUser("alice", "Old_Pass_1");
+	const QByteArray legacyHash = fixture.Hash("alice", "Old_Pass_1");
+	QCOMPARE(fixture.StoredHash(objectId), legacyHash);
+
+	// A wrong password changes nothing
+	QVERIFY(!fixture.HasPassword("alice", "Wrong_Pass_1"));
+	QCOMPARE(fixture.StoredHash(objectId), legacyHash);
+
+	QVERIFY(fixture.HasPassword("alice", "Old_Pass_1"));
+	const QByteArray renewedHash = fixture.StoredHash(objectId);
+	QVERIFY(renewedHash.startsWith("$pbkdf2-sha256$i=100000$"));
+
+	// The same password in a new format is no password change
+	imtbase::IObjectCollection::DataPtr dataPtr;
+	const imtauth::IUserInfo* userInfoPtr = fixture.StoredUser(objectId, dataPtr);
+	QVERIFY(userInfoPtr != nullptr);
+	QVERIFY(userInfoPtr->GetPasswordHistory().isEmpty());
+	QVERIFY(!userInfoPtr->GetPasswordChangedAt().isValid());
+
+	// The renewed hash is used from now on and kept
+	QVERIFY(fixture.HasPassword("alice", "Old_Pass_1"));
+	QCOMPARE(fixture.StoredHash(objectId), renewedHash);
+	QVERIFY(!fixture.HasPassword("alice", "Wrong_Pass_1"));
+}
+
+
+void CUserControllerTest::testCredential_UnknownOrEmptyIsRefused()
+{
+	CFixture fixture(true);
+	fixture.AddUser("alice", "Old_Pass_1");
+
+	QVERIFY(!fixture.HasPassword("nobody", "Old_Pass_1"));
+	QVERIFY(!fixture.HasPassword("alice", QString()));
+	QVERIFY(!fixture.HasPassword(QByteArray(), "Old_Pass_1"));
+
+	// The hash itself is not a password
+	QVERIFY(!fixture.HasPassword("alice", QString::fromUtf8(fixture.Hash("alice", "Old_Pass_1"))));
+}
+
+
+void CUserControllerTest::testChangePassword_StoresSaltedHash()
+{
+	CFixture fixture(true);
+	const QByteArray objectId = fixture.AddUser("alice", "Old_Pass_1");
+
+	const ChangeResult result = fixture.ChangePassword("alice", "Old_Pass_1", "New_Pass_2");
+	QVERIFY2(result.success, qPrintable(result.message));
+
+	const QByteArray storedHash = fixture.StoredHash(objectId);
+	QVERIFY(storedHash.startsWith("$pbkdf2-sha256$"));
+	QVERIFY(storedHash != fixture.Hash("alice", "New_Pass_2"));
+	QVERIFY(fixture.HasPassword("alice", "New_Pass_2"));
+	QVERIFY(!fixture.HasPassword("alice", "Old_Pass_1"));
+}
 
 
 // Change with the old password

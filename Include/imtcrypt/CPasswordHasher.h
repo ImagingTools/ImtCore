@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
+#pragma once
+
+
+// ImtCore includes
+#include <imtcrypt/IHashGenerator.h>
+#include <imtcrypt/IPasswordHasher.h>
+
+
+namespace imtcrypt
+{
+
+
+/**
+	Password hashing with PBKDF2-HMAC-SHA256 (OpenSSL), a random 16-byte salt per password and, by default,
+	600 000 iterations (OWASP 2023). The stored value has the PHC string format:
+
+		$pbkdf2-sha256$i=<iterations>$<salt>$<hash>
+
+	with salt and hash in standard Base64 without padding.
+
+	Values of the older format (hex MD5 of login and password, without salt) are verified with the legacy
+	hash generator when one is set, and answered with VR_MATCH_NEEDS_REHASH, so the caller stores a new hash
+	at the next successful sign-in. Values with fewer iterations than configured are answered the same way.
+
+	\ingroup Cryptography
+*/
+class CPasswordHasher: virtual public IPasswordHasher
+{
+public:
+	enum
+	{
+		DEFAULT_ITERATIONS = 600000,
+		MIN_ITERATIONS = 100000,
+		/// Highest accepted in a stored value: a damaged value must not stall the server
+		MAX_ITERATIONS = 10000000,
+		SALT_SIZE = 16,
+		HASH_SIZE = 32,
+		/// Longer passwords are refused: hashing them is a cost without a gain
+		MAX_PASSWORD_SIZE = 4096
+	};
+
+	CPasswordHasher();
+
+	void SetIterations(int iterations);
+	int GetIterations() const;
+
+	/**
+		Generator of the hashes of the older format, used only to verify them. Without it they never match.
+	*/
+	void SetLegacyHashGenerator(const IHashGenerator* generatorPtr);
+
+	// reimplemented (IPasswordHasher)
+	virtual QByteArray HashPassword(const QByteArray& password) const override;
+	virtual VerificationResult VerifyPassword(const QByteArray& login, const QByteArray& password, const QByteArray& storedHash) const override;
+
+	/**
+		Whether a stored value has the format of this hasher.
+	*/
+	static bool IsHashOfThisFormat(const QByteArray& storedHash);
+
+	static QByteArray DeriveKey(const QByteArray& password, const QByteArray& salt, int iterations);
+
+private:
+	int m_iterations;
+	const IHashGenerator* m_legacyHashGeneratorPtr;
+};
+
+
+} // namespace imtcrypt
+
+

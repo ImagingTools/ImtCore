@@ -10,6 +10,7 @@
 // ImtCore includes
 #include <imtauth/CUserVerification.h>
 #include <imtauth/CollectionSelection.h>
+#include <imtauth/PasswordHashUtils.h>
 #include <imtauth/PasswordPolicyUtils.h>
 #include <imtservergql/imtservergql.h>
 
@@ -46,10 +47,10 @@ sdl::V1_0::imtauth::CChangePasswordPayload CUserControllerComp::OnChangePassword
 					QStringList() << QStringLiteral("InternalError"));
 	}
 
-	if (!m_hashCalculatorCompPtr.IsValid()){
-		Q_ASSERT_X(false, "Attribute 'HashCalculator' was not set", "CUserControllerComp");
+	if (!m_hashCalculatorCompPtr.IsValid() && !m_passwordHasherCompPtr.IsValid()){
+		Q_ASSERT_X(false, "Neither 'PasswordHasher' nor 'HashCalculator' was set", "CUserControllerComp");
 		return CreateChangePasswordFailure(
-					QStringLiteral("Unable to change password. Error: Component 'HashCalculator' was not set"),
+					QStringLiteral("Unable to change password. Error: No password hashing was set"),
 					QStringList() << QStringLiteral("InternalError"));
 	}
 
@@ -138,8 +139,6 @@ sdl::V1_0::imtauth::CChangePasswordPayload CUserControllerComp::OnChangePassword
 		}
 	}
 
-	QByteArray passwordHash = m_hashCalculatorCompPtr->GenerateHash(login + newPassword.toUtf8());
-
 	if (m_passwordPolicyCompPtr.IsValid()){
 		QStringList violatedRuleIds;
 		if (!m_passwordPolicyCompPtr->ValidatePasswordStrength(login, newPassword, violatedRuleIds)){
@@ -155,11 +154,19 @@ sdl::V1_0::imtauth::CChangePasswordPayload CUserControllerComp::OnChangePassword
 						QStringList() << QStringLiteral("MinPasswordAge"));
 		}
 
-		if (m_passwordPolicyCompPtr->IsPasswordReused(*userInfoPtr, passwordHash)){
+		if (m_passwordPolicyCompPtr->IsPasswordReused(*userInfoPtr, login, newPassword.toUtf8())){
 			return CreateChangePasswordFailure(
 						QStringLiteral("Unable to change password for user '%1'. Error: The password was already used and may not be reused").arg(login),
 						QStringList() << QStringLiteral("PasswordReused"));
 		}
+	}
+
+	// Hashed before the code is used up, so a failure leaves the code to repeat the change
+	const QByteArray passwordHash = imtauth::CreatePasswordHash(m_passwordHasherCompPtr.GetPtr(), m_hashCalculatorCompPtr.GetPtr(), login, newPassword.toUtf8());
+	if (passwordHash.isEmpty()){
+		return CreateChangePasswordFailure(
+					QStringLiteral("Unable to change password for user '%1'. Error: The password could not be hashed").arg(login),
+					QStringList() << QStringLiteral("InternalError"));
 	}
 
 	// The code is used up before the password changes, so two requests with the same code cannot both change it
@@ -204,8 +211,8 @@ sdl::V1_0::imtauth::CRegisterUserPayload CUserControllerComp::OnRegisterUser(
 		return sdl::V1_0::imtauth::CRegisterUserPayload();
 	}
 
-	if (!m_hashCalculatorCompPtr.IsValid()){
-		Q_ASSERT_X(false, "Attribute 'HashCalculator' was not set", "CUserControllerComp");
+	if (!m_hashCalculatorCompPtr.IsValid() && !m_passwordHasherCompPtr.IsValid()){
+		Q_ASSERT_X(false, "Neither 'PasswordHasher' nor 'HashCalculator' was set", "CUserControllerComp");
 		return sdl::V1_0::imtauth::CRegisterUserPayload();
 	}
 
@@ -282,10 +289,8 @@ sdl::V1_0::imtauth::CRegisterUserPayload CUserControllerComp::OnRegisterUser(
 		return sdl::V1_0::imtauth::CRegisterUserPayload();
 	}
 
-	const QByteArray passwordHash = m_hashCalculatorCompPtr->GenerateHash(*userData.username + password.toUtf8());
-
 	QStringList violatedRuleIds;
-	if (!imtauth::CheckNewPassword(m_passwordPolicyCompPtr.GetPtr(), *userInfoPtr, *userData.username, password, passwordHash, violatedRuleIds)){
+	if (!imtauth::CheckNewPassword(m_passwordPolicyCompPtr.GetPtr(), *userInfoPtr, *userData.username, password, violatedRuleIds)){
 		QString message = QStringLiteral("The password does not fulfill the password policy (%1)").arg(violatedRuleIds.join(", "));
 		SendErrorMessage(0, message, "CUserControllerComp");
 
@@ -298,6 +303,14 @@ sdl::V1_0::imtauth::CRegisterUserPayload CUserControllerComp::OnRegisterUser(
 		}
 
 		return failurePayload;
+	}
+
+	const QByteArray passwordHash = imtauth::CreatePasswordHash(m_passwordHasherCompPtr.GetPtr(), m_hashCalculatorCompPtr.GetPtr(), *userData.username, password.toUtf8());
+	if (passwordHash.isEmpty()){
+		errorMessage = QStringLiteral("Unable to register user. Error: The password could not be hashed");
+		SendErrorMessage(0, errorMessage, "CUserControllerComp");
+
+		return sdl::V1_0::imtauth::CRegisterUserPayload();
 	}
 
 	imtauth::StoreNewPasswordHash(*userInfoPtr, passwordHash, m_passwordPolicyCompPtr.GetPtr());
@@ -501,8 +514,8 @@ sdl::V1_0::imtauth::CCreateSuperuserPayload CUserControllerComp::OnCreateSuperus
 		return retVal;
 	}
 
-	if (!m_hashCalculatorCompPtr.IsValid()){
-		Q_ASSERT_X(false, "Attribute 'HashCalculator' was not set", "CUserControllerComp");
+	if (!m_hashCalculatorCompPtr.IsValid() && !m_passwordHasherCompPtr.IsValid()){
+		Q_ASSERT_X(false, "Neither 'PasswordHasher' nor 'HashCalculator' was set", "CUserControllerComp");
 
 		return retVal;
 	}
@@ -569,11 +582,15 @@ sdl::V1_0::imtauth::CCreateSuperuserPayload CUserControllerComp::OnCreateSuperus
 	QByteArray objectId = QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
 	QByteArray login = imtauth::s_superuserLogin;
 
-	const QByteArray passwordHash = m_hashCalculatorCompPtr->GenerateHash(login + password.toUtf8());
-
 	QStringList violatedRuleIds;
-	if (!imtauth::CheckNewPassword(m_passwordPolicyCompPtr.GetPtr(), *superuserInfoPtr, login, password, passwordHash, violatedRuleIds)){
+	if (!imtauth::CheckNewPassword(m_passwordPolicyCompPtr.GetPtr(), *superuserInfoPtr, login, password, violatedRuleIds)){
 		response.message = QStringLiteral("Unable to create superuser. Error: The password does not fulfill the password policy (%1)").arg(violatedRuleIds.join(", "));
+		return retVal;
+	}
+
+	const QByteArray passwordHash = imtauth::CreatePasswordHash(m_passwordHasherCompPtr.GetPtr(), m_hashCalculatorCompPtr.GetPtr(), login, password.toUtf8());
+	if (passwordHash.isEmpty()){
+		response.message = QStringLiteral("Unable to create superuser. Error: The password could not be hashed");
 		return retVal;
 	}
 

@@ -6,6 +6,9 @@
 #include <QtCore/QFile>
 #include <QtCore/QTextStream>
 
+// ImtCore includes
+#include <imtauth/PasswordHashUtils.h>
+
 
 namespace imtauth
 {
@@ -94,20 +97,24 @@ bool CPasswordPolicyControllerComp::ValidatePasswordStrength(const QByteArray& l
 }
 
 
-bool CPasswordPolicyControllerComp::IsPasswordReused(const IUserInfo& userInfo, const QByteArray& passwordHash) const
+bool CPasswordPolicyControllerComp::IsPasswordReused(const IUserInfo& userInfo, const QByteArray& login, const QByteArray& password) const
 {
 	int historyDepth = GetPasswordHistoryDepth();
 	if (historyDepth <= 0){
 		return false;
 	}
 
-	if (userInfo.GetPasswordHash() == passwordHash){
+	if (!m_passwordHasherCompPtr.IsValid() && !m_hashCalculatorCompPtr.IsValid()){
+		// Misconfigured: the rule cannot be checked, so refuse rather than let a remembered password through
 		return true;
 	}
 
-	QByteArrayList passwordHistory = userInfo.GetPasswordHistory();
-	for (int index = 0; index < passwordHistory.size() && index < historyDepth; index++){
-		if (passwordHistory[index] == passwordHash){
+	QByteArrayList storedHashes;
+	storedHashes << userInfo.GetPasswordHash();
+	storedHashes << userInfo.GetPasswordHistory().mid(0, historyDepth);
+
+	for (const QByteArray& storedHash : std::as_const(storedHashes)){
+		if (IsPasswordMatch(VerifyPasswordHash(m_passwordHasherCompPtr.GetPtr(), m_hashCalculatorCompPtr.GetPtr(), login, password, storedHash))){
 			return true;
 		}
 	}

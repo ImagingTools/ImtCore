@@ -12,6 +12,7 @@
         <Element ComponentName="CollectionDocumentService" X="575" Y="250" Note=""/>
         <Element ComponentName="Demultiplexer" X="575" Y="75" Note=""/>
         <Element ComponentName="HashCalculator" X="200" Y="500" Note=""/>
+        <Element ComponentName="PasswordHasher" X="350" Y="500" Note=""/>
         <Element ComponentName="Permissions" X="175" Y="375" Note=""/>
         <Element ComponentName="RoleCollectionAdapter" X="575" Y="600" Note=""/>
         <Element ComponentName="UserChangeGenerator" X="0" Y="0" Note=""/>

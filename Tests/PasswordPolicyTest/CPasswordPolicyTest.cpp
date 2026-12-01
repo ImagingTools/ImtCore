@@ -15,6 +15,8 @@
 #include <imtauth/CUserInfo.h>
 #include <imtauth/PasswordPolicyUtils.h>
 #include <imtcore/Version.h>
+#include <imtcrypt/CMD5HashCalculator.h>
+#include <imtcrypt/CPasswordHasher.h>
 
 
 namespace
@@ -67,6 +69,13 @@ private:
 };
 
 
+// Hash of the older format, as stored before salted hashes
+QByteArray LegacyHash(const QByteArray& password)
+{
+	return imtcrypt::CMD5HashCalculator().GenerateHash("user1" + password);
+}
+
+
 imtauth::CUserInfo MakeUserInfo(
 			const QByteArray& passwordHash,
 			const QByteArrayList& passwordHistory = QByteArrayList(),
@@ -99,6 +108,12 @@ void CPasswordPolicyTest::initTestCase()
 
 	m_unconfiguredPasswordPolicyPtr = m_compositePtr->GetComponentInterface<imtauth::IPasswordPolicy>("UnconfiguredPasswordPolicy");
 	QVERIFY2(m_unconfiguredPasswordPolicyPtr != nullptr, "Failed to get UnconfiguredPasswordPolicy component");
+
+	m_saltedPasswordPolicyPtr = m_compositePtr->GetComponentInterface<imtauth::IPasswordPolicy>("SaltedPasswordPolicy");
+	QVERIFY2(m_saltedPasswordPolicyPtr != nullptr, "Failed to get SaltedPasswordPolicy component");
+
+	m_policyWithoutHashingPtr = m_compositePtr->GetComponentInterface<imtauth::IPasswordPolicy>("PolicyWithoutHashing");
+	QVERIFY2(m_policyWithoutHashingPtr != nullptr, "Failed to get PolicyWithoutHashing component");
 }
 
 
@@ -106,6 +121,8 @@ void CPasswordPolicyTest::cleanupTestCase()
 {
 	m_passwordPolicyPtr = nullptr;
 	m_unconfiguredPasswordPolicyPtr = nullptr;
+	m_saltedPasswordPolicyPtr = nullptr;
+	m_policyWithoutHashingPtr = nullptr;
 	m_compositePtr.SetPtr(nullptr);
 }
 
@@ -173,23 +190,26 @@ void CPasswordPolicyTest::testPasswordStrength_MultipleViolations()
 
 void CPasswordPolicyTest::testPasswordReuse_CurrentPassword()
 {
-	imtauth::CUserInfo userInfo = MakeUserInfo("hash-current");
+	imtauth::CUserInfo userInfo = MakeUserInfo(LegacyHash("Current_1"));
 
-	QVERIFY(m_passwordPolicyPtr->IsPasswordReused(userInfo, "hash-current"));
-	QVERIFY(!m_passwordPolicyPtr->IsPasswordReused(userInfo, "hash-new"));
+	QVERIFY(m_passwordPolicyPtr->IsPasswordReused(userInfo, "user1", "Current_1"));
+	QVERIFY(!m_passwordPolicyPtr->IsPasswordReused(userInfo, "user1", "New_1"));
+
+	// The older format includes the login: the same password of another login is a different hash
+	QVERIFY(!m_passwordPolicyPtr->IsPasswordReused(userInfo, "user2", "Current_1"));
 }
 
 
 void CPasswordPolicyTest::testPasswordReuse_HistoryGenerations()
 {
 	QByteArrayList passwordHistory;
-	passwordHistory << "hash-1" << "hash-2" << "hash-3";
-	imtauth::CUserInfo userInfo = MakeUserInfo("hash-current", passwordHistory);
+	passwordHistory << LegacyHash("Pass_1") << LegacyHash("Pass_2") << LegacyHash("Pass_3");
+	imtauth::CUserInfo userInfo = MakeUserInfo(LegacyHash("Current_1"), passwordHistory);
 
-	QVERIFY(m_passwordPolicyPtr->IsPasswordReused(userInfo, "hash-1"));
-	QVERIFY(m_passwordPolicyPtr->IsPasswordReused(userInfo, "hash-2"));
-	QVERIFY(m_passwordPolicyPtr->IsPasswordReused(userInfo, "hash-3"));
-	QVERIFY(!m_passwordPolicyPtr->IsPasswordReused(userInfo, "hash-new"));
+	QVERIFY(m_passwordPolicyPtr->IsPasswordReused(userInfo, "user1", "Pass_1"));
+	QVERIFY(m_passwordPolicyPtr->IsPasswordReused(userInfo, "user1", "Pass_2"));
+	QVERIFY(m_passwordPolicyPtr->IsPasswordReused(userInfo, "user1", "Pass_3"));
+	QVERIFY(!m_passwordPolicyPtr->IsPasswordReused(userInfo, "user1", "New_1"));
 }
 
 
@@ -198,10 +218,41 @@ void CPasswordPolicyTest::testPasswordReuse_TrimmedHistory()
 	// Only the configured number of generations (3) is checked,
 	// older entries beyond the history depth are ignored.
 	QByteArrayList passwordHistory;
-	passwordHistory << "hash-1" << "hash-2" << "hash-3" << "hash-4";
-	imtauth::CUserInfo userInfo = MakeUserInfo("hash-current", passwordHistory);
+	passwordHistory << LegacyHash("Pass_1") << LegacyHash("Pass_2") << LegacyHash("Pass_3") << LegacyHash("Pass_4");
+	imtauth::CUserInfo userInfo = MakeUserInfo(LegacyHash("Current_1"), passwordHistory);
 
-	QVERIFY(!m_passwordPolicyPtr->IsPasswordReused(userInfo, "hash-4"));
+	QVERIFY(m_passwordPolicyPtr->IsPasswordReused(userInfo, "user1", "Pass_3"));
+	QVERIFY(!m_passwordPolicyPtr->IsPasswordReused(userInfo, "user1", "Pass_4"));
+}
+
+
+void CPasswordPolicyTest::testPasswordReuse_SaltedHashes()
+{
+	// Salted hashes of the same password differ: the reuse is found by verifying the candidate against each of them
+	imtcrypt::CPasswordHasher hasher;
+	hasher.SetIterations(imtcrypt::CPasswordHasher::MIN_ITERATIONS);
+
+	const QByteArray currentHash = hasher.HashPassword("Current_1");
+	QVERIFY(currentHash != hasher.HashPassword("Current_1"));
+
+	// A history from before the switch keeps hashes of the older format
+	QByteArrayList passwordHistory;
+	passwordHistory << hasher.HashPassword("Pass_1") << LegacyHash("Pass_2");
+	imtauth::CUserInfo userInfo = MakeUserInfo(currentHash, passwordHistory);
+
+	QVERIFY(m_saltedPasswordPolicyPtr->IsPasswordReused(userInfo, "user1", "Current_1"));
+	QVERIFY(m_saltedPasswordPolicyPtr->IsPasswordReused(userInfo, "user1", "Pass_1"));
+	QVERIFY(m_saltedPasswordPolicyPtr->IsPasswordReused(userInfo, "user1", "Pass_2"));
+	QVERIFY(!m_saltedPasswordPolicyPtr->IsPasswordReused(userInfo, "user1", "New_1"));
+}
+
+
+void CPasswordPolicyTest::testPasswordReuse_WithoutHashingIsRefused()
+{
+	// Without a way to verify the hashes the rule cannot be checked: it refuses
+	imtauth::CUserInfo userInfo = MakeUserInfo(LegacyHash("Current_1"));
+
+	QVERIFY(m_policyWithoutHashingPtr->IsPasswordReused(userInfo, "user1", "New_1"));
 }
 
 
@@ -419,10 +470,10 @@ void CPasswordPolicyTest::testDefaults_HistoryIsKeptWhenUnconfigured()
 	// A zero history depth would silently drop the previous hash instead of storing it.
 	imtauth::CUserInfo userInfo = MakeUserInfo("hash-new");
 
-	m_unconfiguredPasswordPolicyPtr->OnPasswordChanged(userInfo, "hash-old");
+	m_unconfiguredPasswordPolicyPtr->OnPasswordChanged(userInfo, LegacyHash("Old_1"));
 
-	QCOMPARE(userInfo.GetPasswordHistory(), QByteArrayList() << "hash-old");
-	QVERIFY(m_unconfiguredPasswordPolicyPtr->IsPasswordReused(userInfo, "hash-old"));
+	QCOMPARE(userInfo.GetPasswordHistory(), QByteArrayList() << LegacyHash("Old_1"));
+	QVERIFY(m_unconfiguredPasswordPolicyPtr->IsPasswordReused(userInfo, "user1", "Old_1"));
 }
 
 
@@ -430,23 +481,23 @@ void CPasswordPolicyTest::testDefaults_HistoryIsKeptWhenUnconfigured()
 
 void CPasswordPolicyTest::testCheckNewPassword_StrengthAndReuse()
 {
-	imtauth::CUserInfo userInfo = MakeUserInfo("hash-current", QByteArrayList() << "hash-previous");
+	imtauth::CUserInfo userInfo = MakeUserInfo(LegacyHash("Current_1"), QByteArrayList() << LegacyHash("Previous_1"));
 
 	QStringList violatedRuleIds;
-	QVERIFY(imtauth::CheckNewPassword(m_passwordPolicyPtr, userInfo, "user1", "Str0ngPassword", "hash-new", violatedRuleIds));
+	QVERIFY(imtauth::CheckNewPassword(m_passwordPolicyPtr, userInfo, "user1", "Str0ngPassword", violatedRuleIds));
 	QVERIFY(violatedRuleIds.isEmpty());
 
-	QVERIFY(!imtauth::CheckNewPassword(m_passwordPolicyPtr, userInfo, "user1", "Sh0rt", "hash-new", violatedRuleIds));
+	QVERIFY(!imtauth::CheckNewPassword(m_passwordPolicyPtr, userInfo, "user1", "Sh0rt", violatedRuleIds));
 	QVERIFY(violatedRuleIds.contains("MinLength"));
 
 	// A strong password is still refused if it is one of the remembered ones
 	violatedRuleIds.clear();
-	QVERIFY(!imtauth::CheckNewPassword(m_passwordPolicyPtr, userInfo, "user1", "Str0ngPassword", "hash-previous", violatedRuleIds));
+	QVERIFY(!imtauth::CheckNewPassword(m_passwordPolicyPtr, userInfo, "user1", "Previous_1", violatedRuleIds));
 	QCOMPARE(violatedRuleIds, QStringList() << "PasswordReused");
 
 	// Without a policy every password is accepted
 	violatedRuleIds.clear();
-	QVERIFY(imtauth::CheckNewPassword(nullptr, userInfo, "user1", "1", "hash-current", violatedRuleIds));
+	QVERIFY(imtauth::CheckNewPassword(nullptr, userInfo, "user1", "1", violatedRuleIds));
 	QVERIFY(violatedRuleIds.isEmpty());
 }
 

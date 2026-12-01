@@ -10,6 +10,8 @@
 
 // ImtCore includes
 #include <imtauth/IPasswordPolicy.h>
+#include <imtcrypt/IHashGenerator.h>
+#include <imtcrypt/IPasswordHasher.h>
 
 
 namespace imtauth
@@ -69,13 +71,15 @@ public:
 		I_ASSIGN(m_passwordHistoryDepthAttrPtr, "PasswordHistoryDepth", "Number of previous password generations that may not be reused (0 = disabled)", false, PasswordPolicyDefaults::PASSWORD_HISTORY_DEPTH);
 		I_ASSIGN(m_minPasswordAgeAttrPtr, "MinPasswordAge", "Minimum password age in days before the password may be changed again (0 = disabled)", false, PasswordPolicyDefaults::MIN_PASSWORD_AGE);
 		I_ASSIGN(m_maxPasswordAgeAttrPtr, "MaxPasswordAge", "Maximum password age in days before the password expires (0 = disabled)", false, PasswordPolicyDefaults::MAX_PASSWORD_AGE);
+		I_ASSIGN(m_passwordHasherCompPtr, "PasswordHasher", "Password hashing, to recognize a reused password among salted hashes", false, "PasswordHasher");
+		I_ASSIGN(m_hashCalculatorCompPtr, "HashCalculator", "Generator of the hashes of the older format (MD5 of login and password), used without a password hasher", false, "HashCalculator");
 		I_ASSIGN(m_expirationWarningPeriodAttrPtr, "ExpirationWarningPeriod", "Number of days before expiration to prompt the user to change the password (0 = disabled)", false, PasswordPolicyDefaults::EXPIRATION_WARNING_PERIOD);
 	I_END_COMPONENT;
 
 	// reimplemented (imtauth::IPasswordPolicy)
 	virtual StrengthRules GetStrengthRules() const override;
 	virtual bool ValidatePasswordStrength(const QByteArray& login, const QString& password, QStringList& violatedRuleIds) const override;
-	virtual bool IsPasswordReused(const IUserInfo& userInfo, const QByteArray& passwordHash) const override;
+	virtual bool IsPasswordReused(const IUserInfo& userInfo, const QByteArray& login, const QByteArray& password) const override;
 	virtual bool IsPasswordChangeAllowed(const IUserInfo& userInfo) const override;
 	virtual LifetimeStatus GetPasswordLifetimeStatus(const IUserInfo& userInfo, int& daysUntilExpiration) const override;
 	virtual int GetPasswordHistoryDepth() const override;
@@ -98,6 +102,8 @@ private:
 	I_ATTR(int, m_minPasswordAgeAttrPtr);
 	I_ATTR(int, m_maxPasswordAgeAttrPtr);
 	I_ATTR(int, m_expirationWarningPeriodAttrPtr);
+	I_REF(imtcrypt::IPasswordHasher, m_passwordHasherCompPtr);
+	I_REF(imtcrypt::IHashGenerator, m_hashCalculatorCompPtr);
 
 private:
 	QSet<QString> m_blockedPasswords;
