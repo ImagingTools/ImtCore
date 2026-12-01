@@ -1109,8 +1109,9 @@ ViewBase {
 			if (contractView.isNew)
 				return
 			multiPageView.addPageOnce("Permissions", qsTr("Permissions"), permissionsPageComp, "Icons/Key")
-			multiPageView.addPageOnce("Documents", qsTr("Documents"), documentsPageComp, "Icons/Attachment")
-			multiPageView.addPageOnce("SharedDocuments", qsTr("Shared documents"), sharedDocumentsPageComp, "Icons/Attachment")
+			// The files of the contract itself, and the documents of the product the parties share under it
+			multiPageView.addPageOnce("Documents", qsTr("Contract files"), documentsPageComp, "Icons/Attachment")
+			multiPageView.addPageOnce("SharedDocuments", qsTr("Shared documents"), sharedDocumentsPageComp, "Icons/Share")
 			multiPageView.addPageOnce("Responsible", qsTr("Responsible"), responsiblePageComp, "Icons/Assignment")
 			multiPageView.addPageOnce("Journal", qsTr("Journal"), journalPageComp, "Icons/History")
 		}
@@ -1242,14 +1243,10 @@ ViewBase {
 	Component {
 		id: responsiblePageComp
 
-		Column {
+		Item {
 			id: responsiblePage
 
-			anchors.left: parent.left
-			anchors.right: parent.right
-			anchors.margins: Style.marginXL
-			anchors.top: parent.top
-			spacing: Style.marginL
+			anchors.fill: parent
 
 			readonly property string ownerChoice: "owner"
 			readonly property var members: contractView.stateManager ? contractView.stateManager.pendingMembers : []
@@ -1278,26 +1275,47 @@ ViewBase {
 				id: membersModel
 			}
 
-			BaseText {
-				width: parent.width
-				wrapMode: Text.WordWrap
-				text: qsTr("Contract notifications for this organization go to the responsible person. If nobody is assigned, the organization owner receives them.")
-			}
+			Column {
+				anchors.top: parent.top
+				anchors.left: parent.left
+				anchors.margins: Style.marginXL
+				width: Math.min(responsiblePage.width - 2 * Style.marginXL, Style.contentWidthMax)
+				spacing: Style.marginL
 
-			ComboBoxElementView {
-				id: responsibleInput
-				width: Math.min(responsiblePage.width, Style.sizeHintL)
-				name: qsTr("Responsible person")
-				enabled: responsiblePage.canAssign
-				model: membersModel
-			}
+				BaseText {
+					width: parent.width
+					wrapMode: Text.WordWrap
+					font.pixelSize: Style.fontSizeS
+					color: Style.inactiveTextColor
+					text: qsTr("Contract notifications for this organization go to the responsible person. If nobody is assigned, the organization owner receives them.")
+				}
 
-			Button {
-				text: qsTr("Save responsible person")
-				visible: contractView.canEdit
-				enabled: responsiblePage.canAssign && responsiblePage.selectedUserId !== ""
-					&& responsiblePage.selectedUserId !== (contractView.responsibleUserId || responsiblePage.ownerChoice)
-				onClicked: contractView.setResponsibleUser(responsiblePage.selectedUserId === responsiblePage.ownerChoice ? "" : responsiblePage.selectedUserId)
+				GroupElementView {
+					width: parent.width
+
+					ComboBoxElementView {
+						id: responsibleInput
+						name: qsTr("Responsible person")
+						changeable: responsiblePage.canAssign
+						model: membersModel
+					}
+				}
+
+				Item {
+					width: parent.width
+					height: saveResponsibleButton.height
+					visible: contractView.canEdit
+
+					Button {
+						id: saveResponsibleButton
+						anchors.right: parent.right
+						variant: "primary"
+						text: qsTr("Save")
+						enabled: responsiblePage.canAssign && responsiblePage.selectedUserId !== ""
+							&& responsiblePage.selectedUserId !== (contractView.responsibleUserId || responsiblePage.ownerChoice)
+						onClicked: contractView.setResponsibleUser(responsiblePage.selectedUserId === responsiblePage.ownerChoice ? "" : responsiblePage.selectedUserId)
+					}
+				}
 			}
 		}
 	}

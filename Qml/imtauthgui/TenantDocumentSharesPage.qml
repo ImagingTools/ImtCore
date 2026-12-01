@@ -30,8 +30,6 @@ Item {
 	property var incomingShares: []
 	property var outgoingShares: []
 	property var contractNames: ({})
-	property var checkedIncomingIds: []
-	property var checkedOutgoingIds: []
 	property string errorText: ""
 
 	// The decision of the organization for the contract: a distribution mode, empty when the product decides
@@ -72,19 +70,6 @@ Item {
 		if (mode === "ContractDefault")
 			return qsTr("As decided for the contract")
 		return qsTr("As the product decides")
-	}
-
-	// The ids of the checked rows of a table
-	function checkedIds(table, rows){
-		let ids = []
-		let indexes = table.getCheckedItems()
-		for (let i = 0; i < indexes.length; i++){
-			if (indexes[i] >= 0 && indexes[i] < rows.length){
-				ids.push(rows[indexes[i]].id)
-			}
-		}
-
-		return ids
 	}
 
 	function createShareRows(shares){
@@ -223,18 +208,45 @@ Item {
 	property bool pendingOpenReadOnly: false
 
 	// The document gets the widest column, the menu button a fixed one, the other columns share the rest
-	function setColumnWidths(table, headers){
+	function setColumnWidths(table){
 		table.setWidth()
-		let documentIndex = headers.getHeaderIndex("objectName")
-		let actionsIndex = headers.getHeaderIndex("actions")
+		let documentIndex = table.getHeaderIndex("objectName")
+		let actionsIndex = table.getHeaderIndex("actions")
 		if (documentIndex < 0 || actionsIndex < 0 || table.widthDecorator.getItemsCount() <= Math.max(documentIndex, actionsIndex)){
 			return
 		}
 
-		table.widthDecorator.setData("WidthPercent", 40, documentIndex)
+		table.widthDecorator.setData("WidthPercent", 30, documentIndex)
 		table.widthDecorator.setData("Width", Style.controlHeightM + Style.marginM, actionsIndex)
 		table.widthDecorator.setData("WidthPercent", -1, actionsIndex)
 		table.setWidth()
+	}
+
+	// The rows the lists take as they are: the cells read the fields they need
+	function createRow(item){
+		return item
+	}
+
+	// The rows whose shown texts contain the text of the filter
+	function filteredRows(rows, text){
+		let lowerText = text.trim().toLowerCase()
+		if (lowerText === ""){
+			return rows
+		}
+
+		let fields = ["objectName", "ownerTenantName", "targetTenantName", "contractName", "access", "distribution", "state"]
+		let result = []
+		for (let i = 0; i < rows.length; i++){
+			for (let j = 0; j < fields.length; j++){
+				let value = rows[i][fields[j]]
+				if (value && String(value).toLowerCase().indexOf(lowerText) >= 0){
+					result.push(rows[i])
+					break
+				}
+			}
+		}
+
+		return result
 	}
 
 	property var menuRow: null
@@ -294,218 +306,279 @@ Item {
 		}
 	}
 
-	CustomScrollbar {
-		id: scrollbar
+	// The lists, the search box and the header share one centered column
+	readonly property int contentWidth: Math.min(sharesPage.width - 2 * Style.marginXL, Style.contentWidthMax)
+	property bool showIncoming: true
+	property string incomingFilterText: ""
+	property string outgoingFilterText: ""
+	readonly property var checkedIncomingIds: incomingList.selectionManager ? incomingList.selectionManager.selectedIds : []
+	readonly property var checkedOutgoingIds: outgoingList.selectionManager ? outgoingList.selectionManager.selectedIds : []
 
-		z: parent.z + 1
-		anchors.right: parent.right
-		anchors.top: flickable.top
-		anchors.bottom: flickable.bottom
-		secondSize: Style.marginM
-		targetItem: flickable
+	Timer {
+		id: columnWidthsTimer
+		interval: 0
+		repeat: false
+
+		onTriggered: {
+			sharesPage.setColumnWidths(incomingList.table)
+			sharesPage.setColumnWidths(outgoingList.table)
+		}
 	}
 
-	Flickable {
-		id: flickable
+	Column {
+		id: headerColumn
 
-		anchors.fill: parent
+		anchors.top: parent.top
 		anchors.topMargin: Style.marginXL
-		contentHeight: bodyColumn.height + Style.marginXL
-		boundsBehavior: Flickable.StopAtBounds
-		clip: true
+		anchors.horizontalCenter: parent.horizontalCenter
+		width: sharesPage.contentWidth
+		spacing: Style.marginM
 
-		Column {
-			id: bodyColumn
+		BaseText {
+			width: parent.width
+			visible: sharesPage.errorText !== ""
+			text: sharesPage.errorText
+			color: Style.errorTextColor
+			wrapMode: Text.WordWrap
+		}
 
-			anchors.horizontalCenter: parent.horizontalCenter
-			width: Math.min(flickable.width - 2 * Style.marginXL, Style.contentWidthMax)
-			spacing: Style.marginM
+		SegmentedButton {
+			height: Style.controlHeightM
+			isExclusive: true
 
-			BaseText {
-				width: parent.width
-				visible: sharesPage.errorText !== ""
-				text: sharesPage.errorText
-				color: Style.errorTextColor
-				wrapMode: Text.WordWrap
-			}
-
-			GroupHeaderView {
-				width: parent.width
-				title: qsTr("Received")
-			}
-
-			BaseText {
-				width: parent.width
-				text: qsTr("Documents shared with this organization under its contracts are visible to its members within their own permissions, as far as the organization gives them: to every member, to some groups, or to the members distributing the received documents only.")
-				color: Style.inactiveTextColor
-				font.pixelSize: Style.fontSizeS
-				wrapMode: Text.WordWrap
-			}
-
-			Item {
-				width: parent.width
-				height: Style.controlHeightM
-				visible: sharesPage.contractId !== ""
-
-				BaseText {
-					anchors.left: parent.left
-					anchors.right: contractDistributionButton.left
-					anchors.rightMargin: Style.marginM
-					anchors.verticalCenter: parent.verticalCenter
-					text: qsTr("Documents received under this contract are seen by: %1").arg(sharesPage.distributionText(sharesPage.contractDistributionMode, sharesPage.contractGroupIds.length))
-					elide: Text.ElideRight
-				}
-
-				Button {
-					id: contractDistributionButton
-					anchors.right: parent.right
-					anchors.verticalCenter: parent.verticalCenter
-					text: qsTr("Change...")
-					onClicked: {
-						ModalDialogManager.openDialog(distributionDialogComp, {"shareIds": [], "isForContract": true, "mode": sharesPage.contractDistributionMode, "groupIds": sharesPage.contractGroupIds})
-					}
-				}
-			}
-
-			Row {
-				spacing: Style.marginS
-				visible: sharesPage.checkedIncomingIds.length > 0
-
-				BaseText {
-					anchors.verticalCenter: parent.verticalCenter
-					text: qsTr("Checked: %1").arg(sharesPage.checkedIncomingIds.length)
-				}
-
-				Button {
-					text: qsTr("Who sees them...")
-					onClicked: {
-						sharesPage.openDistributionDialog(sharesPage.checkedIncomingIds, "ContractDefault", [])
-					}
-				}
-
-				Button {
-					text: qsTr("Decline")
-					onClicked: {
-						sharesPage.setStatus(sharesPage.checkedIncomingIds, "Declined")
-					}
-				}
-
-				Button {
-					text: qsTr("Accept")
-					onClicked: {
-						sharesPage.setStatus(sharesPage.checkedIncomingIds, "Active")
-					}
-				}
-			}
-
-			BaseText {
-				visible: sharesPage.incomingShares.length === 0
-				text: qsTr("No documents are shared with this organization")
-				color: Style.inactiveTextColor
-			}
-
-			Table {
-				id: incomingTable
-				visible: sharesPage.incomingShares.length > 0
-				width: parent.width
-				height: incomingTable.contentHeight + incomingTable.headerHeight
-				selectable: false
+			Button {
 				checkable: true
-				elements: sharesPage.incomingShares
-
-				onCheckedItemsChanged: {
-					sharesPage.checkedIncomingIds = sharesPage.checkedIds(incomingTable, sharesPage.incomingShares)
-				}
+				checked: true
+				text: qsTr("Received (%1)").arg(sharesPage.incomingShares.length)
+				widthFromDecorator: true
+				heightFromDecorator: true
 			}
 
-			Item {
-				width: parent.width
-				height: Style.marginS
+			Button {
+				checkable: true
+				checked: false
+				text: qsTr("Shared by us (%1)").arg(sharesPage.outgoingShares.length)
+				widthFromDecorator: true
+				heightFromDecorator: true
 			}
 
-			GroupHeaderView {
-				width: parent.width
-				title: qsTr("Shared by us")
+			onClicked: {
+				sharesPage.showIncoming = index === 0
 			}
+		}
+
+		BaseText {
+			width: parent.width
+			text: sharesPage.showIncoming
+				? qsTr("Documents other organizations share with yours under contracts. Your members see them within their own permissions, as far as your organization gives them.")
+				: qsTr("Documents your organization shares with other organizations under contracts.")
+			color: Style.inactiveTextColor
+			font.pixelSize: Style.fontSizeS
+			wrapMode: Text.WordWrap
+		}
+
+		// Within a contract: who of the organization sees the documents received under it
+		Rectangle {
+			width: parent.width
+			height: Style.controlHeightM + 2 * Style.marginS
+			visible: sharesPage.contractId !== "" && sharesPage.showIncoming
+			radius: Style.radiusM
+			color: Style.alternateBaseColor
+			border.width: 1
+			border.color: Style.borderColor
 
 			BaseText {
-				visible: sharesPage.outgoingShares.length === 0
-				text: qsTr("This organization shares no documents")
-				color: Style.inactiveTextColor
+				anchors.left: parent.left
+				anchors.leftMargin: Style.marginM
+				anchors.right: contractDistributionButton.left
+				anchors.rightMargin: Style.marginM
+				anchors.verticalCenter: parent.verticalCenter
+				text: qsTr("Received under this contract are seen by: %1").arg(sharesPage.distributionText(sharesPage.contractDistributionMode, sharesPage.contractGroupIds.length))
+				elide: Text.ElideRight
 			}
 
-			Row {
-				spacing: Style.marginS
-				visible: sharesPage.checkedOutgoingIds.length > 0
-
-				BaseText {
-					anchors.verticalCenter: parent.verticalCenter
-					text: qsTr("Checked: %1").arg(sharesPage.checkedOutgoingIds.length)
-				}
-
-				Button {
-					text: qsTr("Change access...")
-					onClicked: {
-						sharesPage.openTermsDialog(sharesPage.checkedOutgoingIds, "View")
-					}
-				}
-
-				Button {
-					text: qsTr("Revoke")
-					onClicked: {
-						sharesPage.confirmRemoveShares(sharesPage.checkedOutgoingIds)
-					}
-				}
-			}
-
-			Table {
-				id: outgoingTable
-				visible: sharesPage.outgoingShares.length > 0
-				width: parent.width
-				height: outgoingTable.contentHeight + outgoingTable.headerHeight
-				selectable: false
-				checkable: true
-				elements: sharesPage.outgoingShares
-
-				onCheckedItemsChanged: {
-					sharesPage.checkedOutgoingIds = sharesPage.checkedIds(outgoingTable, sharesPage.outgoingShares)
+			Button {
+				id: contractDistributionButton
+				anchors.right: parent.right
+				anchors.rightMargin: Style.marginS
+				anchors.verticalCenter: parent.verticalCenter
+				text: qsTr("Change...")
+				onClicked: {
+					ModalDialogManager.openDialog(distributionDialogComp, {"shareIds": [], "isForContract": true, "mode": sharesPage.contractDistributionMode, "groupIds": sharesPage.contractGroupIds})
 				}
 			}
 		}
 	}
 
-	TableHeaders {
-		id: incomingHeaders
+	SimpleCollectionTable {
+		id: incomingList
+
+		anchors.top: headerColumn.bottom
+		anchors.left: parent.left
+		anchors.right: parent.right
+		anchors.bottom: parent.bottom
+		anchors.bottomMargin: Style.marginXL
+		visible: sharesPage.showIncoming
+		canMoveColumns: true
+		actionHandler: sharesPage
+		model: sharesPage.filteredRows(sharesPage.incomingShares, sharesPage.incomingFilterText)
+		columnIds: sharesPage.contractId !== ""
+			? ["objectName", "ownerTenantName", "access", "distribution", "state", "actions"]
+			: ["objectName", "ownerTenantName", "contractName", "access", "distribution", "state", "actions"]
+		columnNames: sharesPage.contractId !== ""
+			? [qsTr("Document"), qsTr("From"), qsTr("Access"), qsTr("Seen by"), qsTr("State"), ""]
+			: [qsTr("Document"), qsTr("From"), qsTr("Contract"), qsTr("Access"), qsTr("Seen by"), qsTr("State"), ""]
+		columnDelegateIds: ["objectName", "actions"]
+		columnDelegateComponents: [incomingDocumentCellComp, incomingActionsCellComp]
+		emptyText: sharesPage.incomingFilterText !== "" ? qsTr("No documents match the filter") : qsTr("No documents are shared with this organization")
+		filterPlaceholder: qsTr("Filter documents...")
+		filterRightInset: incomingCommands.width + Style.marginL
+
+		onFilterChanged: {
+			sharesPage.incomingFilterText = text
+		}
 
 		Component.onCompleted: {
-			addHeader("objectName", qsTr("Document"), false, false)
-			addHeader("ownerTenantName", qsTr("From"), false, false)
-			addHeader("contractName", qsTr("Contract"), false, false)
-			addHeader("access", qsTr("Access"), false, false)
-			addHeader("distribution", qsTr("Seen by"), false, false)
-			addHeader("state", qsTr("State"), false, false)
-			addHeader("actions", "", false, false)
-			incomingTable.headers = incomingHeaders
-			incomingTable.setColumnContentById("objectName", incomingDocumentCellComp)
-			incomingTable.setColumnContentById("actions", incomingActionsCellComp)
-			sharesPage.setColumnWidths(incomingTable, incomingHeaders)
+			columnWidthsTimer.restart()
 		}
 	}
 
-	TableHeaders {
-		id: outgoingHeaders
+	// The commands of the checked rows, on the line of the search box
+	Row {
+		id: incomingCommands
+
+		anchors.top: incomingList.top
+		anchors.topMargin: Style.marginM + (Style.controlHeightM - incomingCommands.height) / 2
+		anchors.right: headerColumn.right
+		spacing: Style.marginL
+		visible: sharesPage.showIncoming
+
+		Text {
+			text: qsTr("Who sees them...")
+			font.pixelSize: Style.fontSizeM
+			font.bold: true
+			color: sharesPage.checkedIncomingIds.length > 0 ? Style.linkColor : Style.inactiveTextColor
+			opacity: sharesPage.checkedIncomingIds.length > 0 ? 1.0 : 0.5
+
+			MouseArea {
+				anchors.fill: parent
+				enabled: sharesPage.checkedIncomingIds.length > 0
+				cursorShape: Qt.PointingHandCursor
+				onClicked: {
+					sharesPage.openDistributionDialog(sharesPage.checkedIncomingIds.slice(), "ContractDefault", [])
+				}
+			}
+		}
+
+		Text {
+			text: qsTr("Accept")
+			font.pixelSize: Style.fontSizeM
+			font.bold: true
+			color: sharesPage.checkedIncomingIds.length > 0 ? Style.linkColor : Style.inactiveTextColor
+			opacity: sharesPage.checkedIncomingIds.length > 0 ? 1.0 : 0.5
+
+			MouseArea {
+				anchors.fill: parent
+				enabled: sharesPage.checkedIncomingIds.length > 0
+				cursorShape: Qt.PointingHandCursor
+				onClicked: {
+					sharesPage.setStatus(sharesPage.checkedIncomingIds.slice(), "Active")
+				}
+			}
+		}
+
+		Text {
+			text: qsTr("Decline")
+			font.pixelSize: Style.fontSizeM
+			font.bold: true
+			color: sharesPage.checkedIncomingIds.length > 0 ? Style.errorColor : Style.inactiveTextColor
+			opacity: sharesPage.checkedIncomingIds.length > 0 ? 1.0 : 0.5
+
+			MouseArea {
+				anchors.fill: parent
+				enabled: sharesPage.checkedIncomingIds.length > 0
+				cursorShape: Qt.PointingHandCursor
+				onClicked: {
+					sharesPage.setStatus(sharesPage.checkedIncomingIds.slice(), "Declined")
+				}
+			}
+		}
+	}
+
+	SimpleCollectionTable {
+		id: outgoingList
+
+		anchors.top: headerColumn.bottom
+		anchors.left: parent.left
+		anchors.right: parent.right
+		anchors.bottom: parent.bottom
+		anchors.bottomMargin: Style.marginXL
+		visible: !sharesPage.showIncoming
+		canMoveColumns: true
+		actionHandler: sharesPage
+		model: sharesPage.filteredRows(sharesPage.outgoingShares, sharesPage.outgoingFilterText)
+		columnIds: sharesPage.contractId !== ""
+			? ["objectName", "targetTenantName", "access", "state", "actions"]
+			: ["objectName", "targetTenantName", "contractName", "access", "state", "actions"]
+		columnNames: sharesPage.contractId !== ""
+			? [qsTr("Document"), qsTr("To"), qsTr("Access"), qsTr("State"), ""]
+			: [qsTr("Document"), qsTr("To"), qsTr("Contract"), qsTr("Access"), qsTr("State"), ""]
+		columnDelegateIds: ["objectName", "actions"]
+		columnDelegateComponents: [outgoingDocumentCellComp, outgoingActionsCellComp]
+		emptyText: sharesPage.outgoingFilterText !== "" ? qsTr("No documents match the filter") : qsTr("This organization shares no documents")
+		filterPlaceholder: qsTr("Filter documents...")
+		filterRightInset: outgoingCommands.width + Style.marginL
+
+		onFilterChanged: {
+			sharesPage.outgoingFilterText = text
+		}
 
 		Component.onCompleted: {
-			addHeader("objectName", qsTr("Document"), false, false)
-			addHeader("targetTenantName", qsTr("To"), false, false)
-			addHeader("contractName", qsTr("Contract"), false, false)
-			addHeader("access", qsTr("Access"), false, false)
-			addHeader("state", qsTr("State"), false, false)
-			addHeader("actions", "", false, false)
-			outgoingTable.headers = outgoingHeaders
-			outgoingTable.setColumnContentById("objectName", outgoingDocumentCellComp)
-			outgoingTable.setColumnContentById("actions", outgoingActionsCellComp)
-			sharesPage.setColumnWidths(outgoingTable, outgoingHeaders)
+			columnWidthsTimer.restart()
+		}
+	}
+
+	Row {
+		id: outgoingCommands
+
+		anchors.top: outgoingList.top
+		anchors.topMargin: Style.marginM + (Style.controlHeightM - outgoingCommands.height) / 2
+		anchors.right: headerColumn.right
+		spacing: Style.marginL
+		visible: !sharesPage.showIncoming
+
+		Text {
+			text: qsTr("Change access...")
+			font.pixelSize: Style.fontSizeM
+			font.bold: true
+			color: sharesPage.checkedOutgoingIds.length > 0 ? Style.linkColor : Style.inactiveTextColor
+			opacity: sharesPage.checkedOutgoingIds.length > 0 ? 1.0 : 0.5
+
+			MouseArea {
+				anchors.fill: parent
+				enabled: sharesPage.checkedOutgoingIds.length > 0
+				cursorShape: Qt.PointingHandCursor
+				onClicked: {
+					sharesPage.openTermsDialog(sharesPage.checkedOutgoingIds.slice(), "View")
+				}
+			}
+		}
+
+		Text {
+			text: qsTr("Revoke")
+			font.pixelSize: Style.fontSizeM
+			font.bold: true
+			color: sharesPage.checkedOutgoingIds.length > 0 ? Style.errorColor : Style.inactiveTextColor
+			opacity: sharesPage.checkedOutgoingIds.length > 0 ? 1.0 : 0.5
+
+			MouseArea {
+				anchors.fill: parent
+				enabled: sharesPage.checkedOutgoingIds.length > 0
+				cursorShape: Qt.PointingHandCursor
+				onClicked: {
+					sharesPage.confirmRemoveShares(sharesPage.checkedOutgoingIds.slice())
+				}
+			}
 		}
 	}
 

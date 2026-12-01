@@ -94,16 +94,26 @@ Column {
 				id: stageItem
 
 				width: stagesRow.width / stateBar.stages.length
-				height: stageCircle.height + Style.marginXS + stageText.height
+				height: circleArea.height + Style.marginXS + stageText.height
 
 				readonly property color stageColor: stateBar.__stageColor(index)
 				readonly property bool isCurrent: index === stateBar.currentStage
 
+				// One height for every circle: the bigger circle of the current stage does not move the line
+				Item {
+					id: circleArea
+
+					anchors.top: parent.top
+					anchors.left: parent.left
+					anchors.right: parent.right
+					height: Style.marginL
+				}
+
 				// The line to the next stage
 				Rectangle {
 					visible: index < stateBar.stages.length - 1
-					anchors.left: stageCircle.horizontalCenter
-					anchors.verticalCenter: stageCircle.verticalCenter
+					anchors.left: circleArea.horizontalCenter
+					anchors.verticalCenter: circleArea.verticalCenter
 					width: stageItem.width
 					height: 2
 					color: index < stateBar.currentStage && !stateBar.__isSkipped(index) && !stateBar.__isSkipped(index + 1) ? Style.successColor : Style.neutralSubtleColor
@@ -112,7 +122,7 @@ Column {
 				Rectangle {
 					id: stageCircle
 
-					anchors.horizontalCenter: parent.horizontalCenter
+					anchors.centerIn: circleArea
 					width: stageItem.isCurrent ? Style.marginL : Style.marginM
 					height: width
 					radius: width / 2
@@ -124,7 +134,7 @@ Column {
 				BaseText {
 					id: stageText
 
-					anchors.top: stageCircle.bottom
+					anchors.top: circleArea.bottom
 					anchors.topMargin: Style.marginXS
 					anchors.horizontalCenter: parent.horizontalCenter
 					width: stageItem.width - Style.marginS
