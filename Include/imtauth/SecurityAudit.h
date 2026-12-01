@@ -88,7 +88,15 @@ QList<ISecurityAuditLog::Event> CreateUserChangeAuditEvents(
 			const QByteArray& rolesProductId,
 			const QByteArray& actorId);
 
+QList<ISecurityAuditLog::Event> CreateUserChangeAuditEvents(
+			const IUserInfo& previousUser,
+			const QByteArrayList& previousPermissions,
+			const IUserInfo& currentUser,
+			const QByteArray& permissionsProductId,
+			const QByteArrayList& rolesProductIds,
+			bool previousIsAdmin,
+			const QByteArray& actorId);
+
 
 } // namespace imtauth
-
 

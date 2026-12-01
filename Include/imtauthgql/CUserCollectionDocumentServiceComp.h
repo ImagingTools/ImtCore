@@ -89,7 +89,8 @@ private:
 		/// Permissions of the user for permissionsProductId
 		QByteArrayList permissions;
 		QByteArray permissionsProductId;
-		QByteArray rolesProductId;
+		QByteArrayList rolesProductIds;
+		bool isAdmin = false;
 		/// Who made the last change
 		QByteArray actorId;
 	};

@@ -22,15 +22,35 @@ QList<ISecurityAuditLog::Event> CreateUserChangeAuditEvents(
 			const QByteArray& rolesProductId,
 			const QByteArray& actorId)
 {
+	return CreateUserChangeAuditEvents(
+				previousUser,
+				previousPermissions,
+				currentUser,
+				permissionsProductId,
+				QByteArrayList{rolesProductId},
+				previousUser.IsAdmin(),
+				actorId);
+}
+
+
+QList<ISecurityAuditLog::Event> CreateUserChangeAuditEvents(
+			const IUserInfo& previousUser,
+			const QByteArrayList& previousPermissions,
+			const IUserInfo& currentUser,
+			const QByteArray& permissionsProductId,
+			const QByteArrayList& rolesProductIds,
+			bool previousIsAdmin,
+			const QByteArray& actorId)
+{
 	QList<ISecurityAuditLog::Event> retVal;
 
-	auto addEvent = [&](const QByteArray& eventId, const QString& details){
+	auto addEvent = [&](const QByteArray& eventId, const QString& details, const QByteArray& productId){
 		ISecurityAuditLog::Event event;
 		event.eventId = eventId;
 		event.outcome = ISecurityAuditLog::O_SUCCESS;
 		event.actorId = actorId;
 		event.subjectId = currentUser.GetId();
-		event.productId = rolesProductId;
+		event.productId = productId;
 		event.details = details;
 		retVal.append(event);
 	};
@@ -58,44 +78,62 @@ QList<ISecurityAuditLog::Event> CreateUserChangeAuditEvents(
 		return QStringLiteral("%1: %2").arg(name, parts.join("; "));
 	};
 
+	const QByteArrayList effectiveRolesProductIds = rolesProductIds.isEmpty() ? QByteArrayList{QByteArray()} : rolesProductIds;
+	const QByteArray firstProductId = effectiveRolesProductIds.first();
 	const bool isNewUser = previousUser.GetId().isEmpty();
 	if (isNewUser){
-		addEvent(SecurityAuditEvents::s_userCreated, QStringLiteral("User editor"));
+		addEvent(SecurityAuditEvents::s_userCreated, QStringLiteral("User editor"), firstProductId);
 	}
 
 	// A new password of an existing user, also the first local one: the hash and the change time differ
 	// (a renewed hash of the same password keeps the time)
 	if (!isNewUser && previousUser.GetPasswordHash() != currentUser.GetPasswordHash()
 				&& previousUser.GetPasswordChangedAt() != currentUser.GetPasswordChangedAt()){
-		addEvent(SecurityAuditEvents::s_passwordReset, QStringLiteral("Set in the user editor"));
+		addEvent(SecurityAuditEvents::s_passwordReset, QStringLiteral("Set in the user editor"), firstProductId);
 	}
 
-	QStringList rightsChanges;
-	if (previousUser.IsAdmin() != currentUser.IsAdmin()){
-		rightsChanges << (currentUser.IsAdmin() ? QStringLiteral("administrator flag set") : QStringLiteral("administrator flag removed"));
+	QStringList commonRightsChanges;
+	if (previousIsAdmin != currentUser.IsAdmin()){
+		commonRightsChanges << (currentUser.IsAdmin() ? QStringLiteral("administrator flag set") : QStringLiteral("administrator flag removed"));
 	}
 
 	if (previousUser.IsEnabled() != currentUser.IsEnabled()){
-		rightsChanges << (currentUser.IsEnabled() ? QStringLiteral("account enabled") : QStringLiteral("account disabled"));
+		commonRightsChanges << (currentUser.IsEnabled() ? QStringLiteral("account enabled") : QStringLiteral("account disabled"));
 	}
 
 	const QString groupsChange = describeChange(QStringLiteral("groups"), previousUser.GetGroups(), currentUser.GetGroups());
 	if (!groupsChange.isEmpty()){
-		rightsChanges << groupsChange;
-	}
-
-	const QString rolesChange = describeChange(QStringLiteral("roles"), previousUser.GetRoles(rolesProductId), currentUser.GetRoles(rolesProductId));
-	if (!rolesChange.isEmpty()){
-		rightsChanges << rolesChange;
+		commonRightsChanges << groupsChange;
 	}
 
 	const QString permissionsChange = describeChange(QStringLiteral("permissions"), previousPermissions, currentUser.GetPermissions(permissionsProductId));
 	if (!permissionsChange.isEmpty()){
-		rightsChanges << permissionsChange;
+		commonRightsChanges << permissionsChange;
 	}
 
-	if (!rightsChanges.isEmpty()){
-		addEvent(SecurityAuditEvents::s_userRightsChanged, rightsChanges.join(QStringLiteral(" | ")));
+	bool commonRightsReported = false;
+	for (const QByteArray& rolesProductId : effectiveRolesProductIds){
+		const QString rolesChange = describeChange(QStringLiteral("roles"), previousUser.GetRoles(rolesProductId), currentUser.GetRoles(rolesProductId));
+		if (rolesChange.isEmpty() && (commonRightsReported || commonRightsChanges.isEmpty())){
+			continue;
+		}
+
+		QStringList rightsChanges;
+		if (!commonRightsReported){
+			rightsChanges = commonRightsChanges;
+			commonRightsReported = true;
+		}
+		if (!rolesChange.isEmpty()){
+			rightsChanges << rolesChange;
+		}
+
+		if (!rightsChanges.isEmpty()){
+			addEvent(SecurityAuditEvents::s_userRightsChanged, rightsChanges.join(QStringLiteral(" | ")), rolesProductId);
+		}
+	}
+
+	if (!commonRightsReported && !commonRightsChanges.isEmpty()){
+		addEvent(SecurityAuditEvents::s_userRightsChanged, commonRightsChanges.join(QStringLiteral(" | ")), firstProductId);
 	}
 
 	return retVal;
@@ -103,5 +141,4 @@ QList<ISecurityAuditLog::Event> CreateUserChangeAuditEvents(
 
 
 } // namespace imtauth
-
 

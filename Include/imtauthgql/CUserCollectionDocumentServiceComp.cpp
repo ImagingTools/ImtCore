@@ -405,11 +405,16 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 			baseline.userPtr = istd::IChangeableSharedPtr(previousPtr->CloneMe());
 			baseline.permissions = previousPermissions;
 			baseline.permissionsProductId = contextProductId;
+			baseline.isAdmin = userPtr->IsAdmin();
 			baselineIt = m_auditBaselines.insert(documentId, baseline);
 		}
 
-		// The same product as the role update above
-		baselineIt->rolesProductId = userData.productId ? QByteArray(*userData.productId) : QByteArray();
+		if (userData.roles){
+			const QByteArray rolesProductId = userData.productId ? QByteArray(*userData.productId) : QByteArray();
+			if (!baselineIt->rolesProductIds.contains(rolesProductId)){
+				baselineIt->rolesProductIds.append(rolesProductId);
+			}
+		}
 		baselineIt->actorId = userLogin;
 	}
 
@@ -459,11 +464,10 @@ bool CUserCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* eventP
 	QByteArray documentId = savedEventPtr->GetDocumentId();
 	QByteArray userId = savedEventPtr->GetUserId();
 
-	istd::IChangeableSharedPtr documentPtr;
-	m_documentManagerCompPtr->GetDocumentData(userId, documentId, documentPtr);
-	imtauth::CIdentifiableUserInfo* userPtr = dynamic_cast<imtauth::CIdentifiableUserInfo*>(documentPtr.GetPtr());
-	if (userPtr != nullptr){
-		ReportSavedUserChanges(documentId, *userPtr);
+	const istd::IChangeableSharedPtr savedDocumentPtr = savedEventPtr->GetSavedDocumentData();
+	const imtauth::IUserInfo* savedUserPtr = dynamic_cast<const imtauth::IUserInfo*>(savedDocumentPtr.GetPtr());
+	if (savedUserPtr != nullptr){
+		ReportSavedUserChanges(documentId, *savedUserPtr);
 	}
 
 	// The saved user is stored under this collection element ID
@@ -471,6 +475,10 @@ bool CUserCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* eventP
 	if (objectId.isEmpty()){
 		return true;
 	}
+
+	istd::IChangeableSharedPtr documentPtr;
+	m_documentManagerCompPtr->GetDocumentData(userId, documentId, documentPtr);
+	imtauth::CIdentifiableUserInfo* userPtr = dynamic_cast<imtauth::CIdentifiableUserInfo*>(documentPtr.GetPtr());
 
 	// Retrieve the tenantId that was stored during OnUpdateUserFromRepresentation
 	QByteArray tenantId;
@@ -536,6 +544,8 @@ void CUserCollectionDocumentServiceComp::ReportSavedUserChanges(const QByteArray
 		// The saved user is the baseline of the next save; in single-copy mode the other users of the document see no change
 		baselineIt->userPtr = istd::IChangeableSharedPtr(savedUser.CloneMe());
 		baselineIt->permissions = savedUser.GetPermissions(baseline.permissionsProductId);
+		baselineIt->isAdmin = savedUser.IsAdmin();
+		baselineIt->rolesProductIds.clear();
 	}
 
 	const imtauth::IUserInfo* previousUserPtr = dynamic_cast<const imtauth::IUserInfo*>(baseline.userPtr.GetPtr());
@@ -548,7 +558,8 @@ void CUserCollectionDocumentServiceComp::ReportSavedUserChanges(const QByteArray
 				baseline.permissions,
 				savedUser,
 				baseline.permissionsProductId,
-				baseline.rolesProductId,
+				baseline.rolesProductIds,
+				baseline.isAdmin,
 				baseline.actorId);
 	for (const imtauth::ISecurityAuditLog::Event& event : events){
 		m_securityAuditLogCompPtr->ReportSecurityEvent(event);

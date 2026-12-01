@@ -247,12 +247,11 @@ bool CSecurityAuditLogComp::OpenOwnerOnly(QFile& file)
 
 	return true;
 #else
-	const bool isNew = !file.exists();
 	if (!file.open(QIODevice::WriteOnly | QIODevice::Append)){
 		return false;
 	}
 
-	if (isNew && !file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner)){
+	if (!file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner)){
 		file.close();
 		return false;
 	}
@@ -265,6 +264,12 @@ bool CSecurityAuditLogComp::OpenOwnerOnly(QFile& file)
 bool CSecurityAuditLogComp::RotateFiles(const QString& filePath) const
 {
 	const int maxFileCount = qMax(*m_maxFileCountAttrPtr, 1);
+
+	QFile currentFile(filePath);
+	if (!OpenOwnerOnly(currentFile)){
+		return false;
+	}
+	currentFile.close();
 
 	const QString oldestFilePath = QStringLiteral("%1.%2").arg(filePath).arg(maxFileCount);
 	if (QFile::exists(oldestFilePath) && !QFile::remove(oldestFilePath)){
@@ -283,5 +288,3 @@ bool CSecurityAuditLogComp::RotateFiles(const QString& filePath) const
 
 
 } // namespace imtauth
-
-
