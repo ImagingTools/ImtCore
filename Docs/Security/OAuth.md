@@ -43,6 +43,9 @@ Client                         Resource (e.g. /ProLife/mcp)          Authorizati
   requested resource and limited to the permissions the user could give a personal access token of that product
   at the sign-in (`GetUserPermissions`), outside of any organization and in each organization the user is an active
   member of; at each request the permissions are again limited to those the user has.
+- **No sessions from tokens**: a personal access token, an OAuth access token or the token of a server cannot open
+  a session or select an organization (`CreateNewSession`, `SelectTenant` need the token of a session:
+  `imtauthgql::IsSessionTokenRequest`). A session has no permission boundary, so the token would leave its own.
 - **Refresh token** (`imt_ort_<grant>.<secret>`) rotates at every use. The previous access token is deleted in one
   step with the check that the user did not revoke it (`IPersonalAccessTokenManager::DeleteActiveToken`): a token
   revoked meanwhile ends the grant instead, and a deletion that fails issues nothing. Any earlier refresh token of the

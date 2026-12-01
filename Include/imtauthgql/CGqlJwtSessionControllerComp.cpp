@@ -438,6 +438,13 @@ sdl::V1_0::imtauth::CCreateNewSessionPayload CGqlJwtSessionControllerComp::OnCre
 		return response;
 	}
 
+	// A personal access token (also of OAuth) is bounded; the session it would open is not
+	if (!IsSessionTokenRequest(gqlRequest)){
+		response.ok = false;
+		response.errorMessage = QStringLiteral("A session can be created only with the token of a session");
+		return response;
+	}
+
 	if (!tenantId.isEmpty()){
 		if (authenticatedUserId != userId){
 			response.ok = false;
@@ -483,6 +490,13 @@ sdl::V1_0::imtauth::CSelectTenantPayload CGqlJwtSessionControllerComp::OnSelectT
 	if (userId.isEmpty()){
 		response.ok = false;
 		response.errorMessage = QStringLiteral("Authenticated user is required to select tenant");
+		return response;
+	}
+
+	// A personal access token (also of OAuth) is bounded; the session of the organization would not be
+	if (!IsSessionTokenRequest(gqlRequest)){
+		response.ok = false;
+		response.errorMessage = QStringLiteral("An organization can be selected only with the token of a session");
 		return response;
 	}
 

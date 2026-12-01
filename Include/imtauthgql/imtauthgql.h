@@ -1046,6 +1046,28 @@ inline bool IsSuperuserSessionRequest(const imtgql::CGqlRequest& gqlRequest)
 
 
 /**
+	The request is authenticated with a session token of its own user, not with a personal access token, the token of a
+	server or an OAuth access token. Only such a request may open a session or switch its organization: a new session
+	has no permission boundary, so a bounded token opening one would leave its boundary behind.
+	The claims are read without the signature: the token was checked when the context was created.
+*/
+inline bool IsSessionTokenRequest(const imtgql::CGqlRequest& gqlRequest)
+{
+	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
+	if (gqlContextPtr == nullptr){
+		return false;
+	}
+
+	imtauth::SessionTokenClaims claims;
+	if (!imtauth::ParseSessionTokenClaims(gqlContextPtr->GetToken(), claims)){
+		return false;
+	}
+
+	return !claims.userId.isEmpty() && !claims.sessionId.isEmpty() && claims.userId == gqlContextPtr->GetUserId();
+}
+
+
+/**
 	The product whose server sent the request, empty for a request made at this server directly.
 	A session opened or refreshed by the request belongs to it.
 */
