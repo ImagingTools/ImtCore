@@ -509,6 +509,7 @@ DecoratorBase {
 				width: Math.min(hintMetrics.width, Style.sizeHintM)
 				elide: Text.ElideNone
 				text: valueHint.hintText
+				textFormat: Text.PlainText
 				color: Style.baseColor
 				wrapMode: Text.WordWrap
 			}
@@ -521,6 +522,7 @@ DecoratorBase {
 			elide: Text.ElideNone
 			wrapMode: Text.NoWrap
 			text: valueHint.hintText
+			textFormat: Text.PlainText
 			font.family: hintLabel.font.family
 			font.pixelSize: hintLabel.font.pixelSize
 		}
@@ -850,4 +852,3 @@ DecoratorBase {
 		}
 	}
 }
-

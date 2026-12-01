@@ -220,6 +220,28 @@ void CPersonalAccessTokenTest::testSqlAtomicMutations()
 }
 
 
+void CPersonalAccessTokenTest::testSqlDeleteActiveToken()
+{
+	CTokenDatabaseEngine engine;
+	QVERIFY(engine.ExecSqlQuery(s_legacyTokenSchema).isActive());
+	imtauthdb::CPersonalAccessTokenSqlPersistence persistence(engine);
+	QVERIFY2(persistence.EnsureSchema(), qPrintable(persistence.GetErrorMessage()));
+	QVERIFY(engine.ExecSqlQuery("INSERT INTO \"PersonalAccessTokens\" (\"Id\",\"UserId\",\"TokenHash\",\"Scopes\") "
+				"VALUES ('active','owner','hash','read'),('revoked','owner','hash2','read')").isActive());
+	QVERIFY(persistence.RevokeToken("revoked"));
+
+	QCOMPARE(persistence.DeleteActiveToken("revoked"), imtauth::IPersonalAccessTokenManager::DR_REVOKED);
+	QCOMPARE(persistence.DeleteActiveToken("missing"), imtauth::IPersonalAccessTokenManager::DR_NOT_FOUND);
+	QCOMPARE(persistence.DeleteActiveToken("active"), imtauth::IPersonalAccessTokenManager::DR_DELETED);
+	QCOMPARE(persistence.DeleteActiveToken("active"), imtauth::IPersonalAccessTokenManager::DR_NOT_FOUND);
+
+	QSqlQuery rows = engine.ExecSqlQuery("SELECT \"Id\" FROM \"PersonalAccessTokens\"");
+	QVERIFY(rows.next());
+	QCOMPARE(rows.value(0).toString(), QStringLiteral("revoked"));
+	QVERIFY(!rows.next());
+}
+
+
 void CPersonalAccessTokenTest::testPostgresAtomicMigration()
 {
 	if (qEnvironmentVariableIntValue("IMT_TEST_POSTGRES_PORT") <= 0){

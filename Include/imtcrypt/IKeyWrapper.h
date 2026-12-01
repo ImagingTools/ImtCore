@@ -52,6 +52,33 @@ public:
 	*/
 	virtual bool WrapKey(const QByteArray& key, const QByteArray& context, QByteArray& wrappedKey) const = 0;
 	virtual bool UnwrapKey(const QByteArray& wrappedKey, const QByteArray& context, QByteArray& key) const = 0;
+
+	/**
+		How the master key is protected, for status pages, e.g. "Windows DPAPI".
+	*/
+	virtual QString GetProtectionName() const = 0;
+
+	/**
+		Recovery: the master key itself, for a recovery file. Not supported by wrappers that never hold the key
+		(TPM, HSM, Vault); they return false.
+	*/
+	virtual bool ExportKey(QByteArray& key, QString& errorMessage) const = 0;
+	/**
+		Recovery: keep a restored master key.
+		\return False if a master key exists already or the wrapper does not support it.
+	*/
+	virtual bool ImportKey(const QByteArray& key, QString& errorMessage) = 0;
+
+	/**
+		Rotation, step 1: a new master key that wraps keys but is not used for anything else yet.
+		Wrappers whose key service rotates by itself (Vault) return false.
+	*/
+	virtual bool CreatePendingKey(QByteArray& pendingKeyId, QString& errorMessage) = 0;
+	/// Rotation, step 2: wrap the data keys again with the pending key
+	virtual bool WrapKeyWithPendingKey(const QByteArray& key, const QByteArray& context, QByteArray& wrappedKey) const = 0;
+	/// Rotation, step 3: the pending key replaces the current one where it is kept
+	virtual bool CommitPendingKey(QString& errorMessage) = 0;
+	virtual void DiscardPendingKey() = 0;
 };
 
 

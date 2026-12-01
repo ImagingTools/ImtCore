@@ -41,6 +41,13 @@ public:
 	virtual QByteArray GetKeyId() const override;
 	virtual bool WrapKey(const QByteArray& key, const QByteArray& context, QByteArray& wrappedKey) const override;
 	virtual bool UnwrapKey(const QByteArray& wrappedKey, const QByteArray& context, QByteArray& key) const override;
+	virtual QString GetProtectionName() const override;
+	virtual bool ExportKey(QByteArray& key, QString& errorMessage) const override;
+	virtual bool ImportKey(const QByteArray& key, QString& errorMessage) override;
+	virtual bool CreatePendingKey(QByteArray& pendingKeyId, QString& errorMessage) override;
+	virtual bool WrapKeyWithPendingKey(const QByteArray& key, const QByteArray& context, QByteArray& wrappedKey) const override;
+	virtual bool CommitPendingKey(QString& errorMessage) override;
+	virtual void DiscardPendingKey() override;
 
 	/**
 		Identifier of a master key: the first 8 bytes of HMAC-SHA256(key, "imtcore-key-id"), hex.
@@ -61,6 +68,8 @@ private:
 	mutable QMutex m_mutex;
 	mutable QByteArray m_masterKey;
 	mutable QByteArray m_keyId;
+	/// New master key of a rotation, not yet kept by the source
+	QByteArray m_pendingKey;
 };
 
 

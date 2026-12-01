@@ -164,6 +164,64 @@ at the start; before, an empty key would have made tokens with an empty signatur
 | `CAesEncryption` with `StaticEncryptionKeyProvider` (licenses) | AES-CBC without authentication, fixed key and IV in the configuration |
 | SMTP password, OIDC client secrets, JWT key (`key.xml`) | Plain text in configuration and settings files; `SecretParam` replaces them |
 
+## Recovery of the master key
+
+A master key kept by DPAPI, a TPM-bound systemd credential or the Keychain cannot be moved to another machine.
+Without a copy, a lost machine means lost secrets. A **recovery file** is that copy:
+
+- The master key encrypted with AES-256-GCM under a key derived from a passphrase with scrypt
+  (N = 2^17, r = 8, p = 1: 128 MiB and about a second per try, which makes guessing slow).
+- The passphrase has at least 12 characters. The file holds the ID of the key; an import checks it.
+- An import is refused while a master key exists, and for a key other than the one the stored secrets were made
+  with. Nothing is overwritten.
+- Keep the file offline (safe, password manager of the operations team) and the passphrase apart from it.
+
+`ISecretStoreMaintenance::ExportRecovery` / `ImportRecovery`; `CMasterKeyRecovery` holds the format.
+
+## Rotation of the master key
+
+`ISecretStoreMaintenance::RotateMasterKey` replaces the master key and wraps every data key again; the encrypted
+values and their versions stay as they are. Order of the steps, so that a crash never loses a secret:
+
+1. All data keys are unwrapped with the current key and wrapped with a new one, in memory. One failure stops all.
+2. The result is written to a journal, `<store>.rotating`.
+3. The new key replaces the old one where it is kept (`IMasterKeySource::ReplaceMasterKey`, one atomic step:
+   a renamed file, one Keychain item update). A failure here removes the journal: old key, old store.
+4. The store file is replaced by the journal content, the journal is removed.
+
+The next use of the store finishes a rotation interrupted between 3 and 4 (the journal fits the current key) or
+drops a journal of a key that was never kept. A damaged journal is left alone and reported.
+
+A systemd credential is replaced by the administrator, not by the application; on Linux with a credential the
+rotation is refused. Recovery files of the old key are of no use after a rotation: export a new one.
+
+## Command line tool (`SecretStoreTool`)
+
+Run it as the account of the service, with the store and key file of the service, so it uses the same master key.
+
+```sh
+SecretStoreTool --store <store file> [--key-file <key file>] <command> [argument]
+
+status                  # state of the store and its master key; exit code 2 on a problem
+list                    # names of the secrets
+set <name>              # value from standard input (no echo on a terminal)
+remove <name>
+export-recovery <file>  # passphrase from standard input, twice on a terminal
+import-recovery <file>
+rotate
+```
+
+The tool never prints a secret. On Linux with a systemd credential run it inside the credential of the service:
+
+```sh
+systemd-run --pipe --wait -p User=<service user> \
+    -p LoadCredentialEncrypted=imtcore-master-key:/etc/credstore.encrypted/imtcore-master-key \
+    SecretStoreTool --store <store file> status
+```
+
+The tool uses the default names of `PlatformMasterKeySource` (key `imtcore-master-key`, Keychain service `ImtCore`,
+DPAPI of the account).
+
 ## Not covered yet
 
 - The rollback of a whole store file (an older backup) is not detected.
@@ -172,9 +230,8 @@ at the start; before, an empty key would have made tokens with an empty signatur
 
 ## Phases
 
-1. **This change:** `ISecretStore`, envelope encryption, file store, master key of Windows, macOS and Linux, tests.
-2. Use the store: database, SMTP and LDAP passwords and the key of the second factor (MFA) as named secrets, with
-   migration of existing settings; recovery export of the master key under a passphrase; secret store status and
-   access in the security audit log.
+1. Done: `ISecretStore`, envelope encryption, file store, master key of Windows, macOS and Linux.
+2. Done in this change: recovery file, rotation, `SecretStoreTool`. Next: database, SMTP and LDAP passwords and the
+   key of the second factor (MFA) as named secrets, with migration of existing settings.
 3. Master key in a TPM (Windows CNG Platform Crypto Provider), HSM (PKCS#11) or Vault/OpenBao Transit as further
-   `IKeyWrapper`s; rotation of the master key (rewrap of all data keys); a store in the database for clusters.
+   `IKeyWrapper`s; a store in the database for clusters.

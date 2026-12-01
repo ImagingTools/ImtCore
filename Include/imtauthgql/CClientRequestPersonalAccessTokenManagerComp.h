@@ -50,6 +50,7 @@ public:
 	virtual bool RevokeToken(const QByteArray& tokenId) override;
 	virtual bool UpdateLastUsedAt(const QByteArray& tokenId) override;
 	virtual bool DeleteToken(const QByteArray& tokenId) override;
+	virtual DeletionResult DeleteActiveToken(const QByteArray& tokenId) override;
 
 	// reimplemented (iser::ISerializable)
 	virtual bool Serialize(iser::IArchive& archive) override;
