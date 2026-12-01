@@ -16,6 +16,10 @@
 #include <QtNetwork/QTcpServer>
 #include <QtNetwork/QTcpSocket>
 #include <QtCore/QTemporaryDir>
+#include <QtCore/QMutex>
+#include <QtCore/QSharedPointer>
+#include <QtCore/QThread>
+#include <QtCore/QTimer>
 
 // ACF includes
 #include <icomp/CComponentBase.h>
@@ -263,12 +267,12 @@ public:
 		m_isReady = m_isReady && WriteFile(m_pinFilePath, "1234\n");
 	}
 
-	icomp::TSimSharedComponentPtr<imtcrypt::CPkcs11KeyWrapperComp> CreateWrapper(const QString& pinFilePath = QString()) const
+	icomp::TSimSharedComponentPtr<imtcrypt::CPkcs11KeyWrapperComp> CreateWrapper(const QString& pinFilePath = QString(), const QByteArray& keyLabel = "imtcore-master-key") const
 	{
 		icomp::TSimSharedComponentPtr<imtcrypt::CPkcs11KeyWrapperComp> retVal;
 		retVal->SetStringAttr("ModulePath", m_modulePath);
 		retVal->SetStringAttr("TokenLabel", "imt-test");
-		retVal->SetIdAttr("KeyLabel", "imtcore-master-key");
+		retVal->SetIdAttr("KeyLabel", keyLabel);
 		retVal->SetStringAttr("PinFilePath", pinFilePath.isEmpty() ? m_pinFilePath : pinFilePath);
 		retVal->InitComponent();
 
@@ -443,6 +447,98 @@ SecretParamPtr CreateSecretParam(const icomp::TSimSharedComponentPtr<imtcrypt::C
 
 	return retVal;
 }
+
+
+/**
+	HTTP server in a thread of its own that answers every request with \c body and keeps the last request.
+*/
+class CHttpTestServer
+{
+public:
+	explicit CHttpTestServer(const QByteArray& body)
+		:m_serverPtr(new QTcpServer),
+		m_port(0)
+	{
+		m_thread.start();
+		m_serverPtr->moveToThread(&m_thread);
+
+		QTcpServer* serverPtr = m_serverPtr;
+		QMutex* mutexPtr = &m_mutex;
+		QByteArray* requestPtr = &m_request;
+		quint16* portPtr = &m_port;
+		QMetaObject::invokeMethod(serverPtr, [serverPtr, mutexPtr, requestPtr, portPtr, body](){
+			if (!serverPtr->listen(QHostAddress::LocalHost)){
+				return;
+			}
+
+			*portPtr = serverPtr->serverPort();
+			QObject::connect(serverPtr, &QTcpServer::newConnection, serverPtr, [serverPtr, mutexPtr, requestPtr, body](){
+				QTcpSocket* socketPtr = serverPtr->nextPendingConnection();
+				QSharedPointer<QByteArray> receivedPtr(new QByteArray);
+				QObject::connect(socketPtr, &QTcpSocket::readyRead, socketPtr, [socketPtr, mutexPtr, requestPtr, receivedPtr, body](){
+					QByteArray& received = *receivedPtr;
+					received += socketPtr->readAll();
+					const int headerEnd = received.indexOf("\r\n\r\n");
+					if (headerEnd < 0){
+						return;
+					}
+
+					const int lengthStart = received.toLower().indexOf("content-length:");
+					const int length = lengthStart < 0 ? 0 : received.mid(lengthStart + 15, received.indexOf("\r\n", lengthStart) - lengthStart - 15).trimmed().toInt();
+					if (received.size() < headerEnd + 4 + length){
+						return;
+					}
+
+					{
+						QMutexLocker locker(mutexPtr);
+						*requestPtr = received;
+					}
+
+					socketPtr->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\nConnection: close\r\n\r\n" + body);
+					socketPtr->disconnectFromHost();
+				});
+			});
+		}, Qt::BlockingQueuedConnection);
+	}
+
+	~CHttpTestServer()
+	{
+		QTcpServer* serverPtr = m_serverPtr;
+		QMetaObject::invokeMethod(serverPtr, [serverPtr](){
+			delete serverPtr;
+		}, Qt::BlockingQueuedConnection);
+
+		m_thread.quit();
+		m_thread.wait();
+	}
+
+	quint16 GetPort() const
+	{
+		return m_port;
+	}
+
+	QByteArray GetRequest() const
+	{
+		QMutexLocker locker(&m_mutex);
+
+		return m_request;
+	}
+
+	void Close()
+	{
+		QTcpServer* serverPtr = m_serverPtr;
+		QMetaObject::invokeMethod(serverPtr, [serverPtr](){
+			serverPtr->close();
+		}, Qt::BlockingQueuedConnection);
+	}
+
+private:
+	QThread m_thread;
+	QTcpServer* m_serverPtr;
+	quint16 m_port;
+	mutable QMutex m_mutex;
+	QByteArray m_request;
+};
 
 
 icomp::TSimSharedComponentPtr<CFakeVaultKeyWrapperComp> CreateVault(const QString& tokenFilePath, const QString& roleIdFilePath = QString(), const QString& secretIdFilePath = QString())
@@ -1625,6 +1721,42 @@ void CSecretStoreTest::testPkcs11_KeyInToken()
 }
 
 
+void CSecretStoreTest::testPkcs11_InterruptedCommit()
+{
+	// A rotation stopped between the two label changes of CommitPendingKey() leaves only "<KeyLabel>.pending"
+	QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	CSoftHsmToken token(dir.path());
+	if (!token.m_isReady){
+		QSKIP("SoftHSM is not installed");
+	}
+
+	QString errorMessage;
+	QByteArray wrapped;
+	QByteArray pendingKeyId;
+	{
+		auto pendingOnly = token.CreateWrapper(QString(), "imtcore-master-key.pending");
+		QVERIFY2(pendingOnly->CreateKey(errorMessage), qPrintable(errorMessage));
+		QVERIFY(pendingOnly->WrapKey("data key", "a", wrapped));
+		pendingKeyId = pendingOnly->GetKeyId();
+	}
+
+	// The next session finishes the rotation: the new key is the current one
+	auto wrapper = token.CreateWrapper();
+	QCOMPARE(wrapper->GetKeyState(), imtcrypt::IKeyWrapper::KS_AVAILABLE);
+	QByteArray key;
+	QVERIFY(wrapper->UnwrapKey(wrapped, "a", key));
+	QCOMPARE(key, QByteArray("data key"));
+	QCOMPARE(wrapper->GetKeyId(), pendingKeyId);
+
+	QProcess process;
+	process.start("pkcs11-tool", {"--module", token.m_modulePath, "--token-label", "imt-test", "--login", "--pin", "1234", "--list-objects", "--type", "secrkey"});
+	QVERIFY(process.waitForFinished(30000));
+	const QByteArray objects = process.readAllStandardOutput();
+	QVERIFY2(!objects.contains("imtcore-master-key.pending"), objects.constData());
+}
+
+
 void CSecretStoreTest::testPkcs11_StoreAndRotation()
 {
 	QTemporaryDir dir;
@@ -1780,36 +1912,16 @@ void CSecretStoreTest::testVault_AppRoleAndStore()
 
 void CSecretStoreTest::testVault_HttpRequest()
 {
-	// The real request path against a local HTTP server: method, path, headers and body as Vault expects them
-	QTcpServer server;
-	QVERIFY(server.listen(QHostAddress::LocalHost));
-	QByteArray request;
-	QObject::connect(&server, &QTcpServer::newConnection, [&server, &request](){
-		QTcpSocket* socketPtr = server.nextPendingConnection();
-		QObject::connect(socketPtr, &QTcpSocket::readyRead, [socketPtr, &request](){
-			request += socketPtr->readAll();
-			const int headerEnd = request.indexOf("\r\n\r\n");
-			if (headerEnd < 0){
-				return;
-			}
-
-			const int lengthStart = request.toLower().indexOf("content-length:");
-			const int length = lengthStart < 0 ? 0 : request.mid(lengthStart + 15, request.indexOf("\r\n", lengthStart) - lengthStart - 15).trimmed().toInt();
-			if (request.size() < headerEnd + 4 + length){
-				return;
-			}
-
-			const QByteArray body = "{\"data\":{\"ciphertext\":\"vault:v1:abc\"}}";
-			socketPtr->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\nConnection: close\r\n\r\n" + body);
-			socketPtr->disconnectFromHost();
-		});
-	});
+	// The real request path against a local HTTP server: method, path, headers and body as Vault expects them.
+	// The server runs in a thread of its own: the wrapper runs no events of the calling thread while it waits.
+	CHttpTestServer server("{\"data\":{\"ciphertext\":\"vault:v1:abc\"}}");
+	QVERIFY(server.GetPort() != 0);
 
 	QTemporaryDir dir;
 	QVERIFY(dir.isValid());
 	QVERIFY(WriteFile(dir.filePath("token"), "s.token\n"));
 	icomp::TSimSharedComponentPtr<imtcom::CVaultTransitKeyWrapperComp> vault;
-	vault->SetStringAttr("Address", QStringLiteral("http://127.0.0.1:%1").arg(server.serverPort()));
+	vault->SetStringAttr("Address", QStringLiteral("http://127.0.0.1:%1").arg(server.GetPort()));
 	vault->SetStringAttr("Namespace", "team");
 	vault->SetStringAttr("Mount", "transit");
 	vault->SetStringAttr("KeyName", "imtcore-master-key");
@@ -1821,10 +1933,19 @@ void CSecretStoreTest::testVault_HttpRequest()
 	vault->SetIntAttr("Timeout", 5000);
 	vault->InitComponent();
 
+	// An event of the calling thread must not run during the request: it could enter the locked secret store again
+	QObject eventContext;
+	bool isEventRun = false;
+	QTimer::singleShot(0, &eventContext, [&isEventRun](){
+		isEventRun = true;
+	});
+
 	QByteArray wrapped;
 	QVERIFY(vault->WrapKey("data key", "a", wrapped));
 	QCOMPARE(wrapped.mid(1), QByteArray("vault:v1:abc"));
+	QVERIFY(!isEventRun);
 
+	const QByteArray request = server.GetRequest();
 	QVERIFY2(request.startsWith("POST /v1/transit/encrypt/imtcore-master-key HTTP/1.1\r\n"), request.constData());
 	QVERIFY(request.contains("X-Vault-Token: s.token\r\n"));
 	QVERIFY(request.contains("X-Vault-Namespace: team\r\n"));
@@ -1833,7 +1954,7 @@ void CSecretStoreTest::testVault_HttpRequest()
 	QCOMPARE(QByteArray::fromBase64(body.value("context").toString().toLatin1()), QByteArray("imtcore-wrap/v1/a"));
 
 	// No server: an error after the timeout, never a hang
-	server.close();
+	server.Close();
 	QVERIFY(!vault->WrapKey("data key", "a", wrapped));
 }
 

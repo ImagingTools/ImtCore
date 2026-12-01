@@ -75,10 +75,15 @@ protected:
 		QString error;
 	};
 
-	/// One request to Vault; tests replace it
+	/**
+		One request to Vault; tests replace it. Runs in a network thread of its own: the calling thread waits and runs
+		none of its events meanwhile.
+	*/
 	virtual Response SendRequest(const QByteArray& method, const QString& path, const QJsonObject& body, const QByteArray& token) const;
 
 private:
+	/// The request itself; called in the network thread
+	Response ExecuteRequest(const QByteArray& method, const QString& path, const QJsonObject& body, const QByteArray& token) const;
 	/// Request with the token, a new AppRole login and one retry if Vault refuses it; needs m_mutex
 	Response Send(const QByteArray& method, const QString& path, const QJsonObject& body = QJsonObject()) const;
 	bool Login(QString& errorMessage) const;

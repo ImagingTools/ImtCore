@@ -600,7 +600,29 @@ bool CPkcs11KeyWrapperComp::EnsureSession(QString& errorMessage) const
 	m_session = session;
 	m_isSessionOpen = true;
 
+	FinishInterruptedCommit();
+
 	return true;
+}
+
+
+void CPkcs11KeyWrapperComp::FinishInterruptedCommit() const
+{
+	// CommitPendingKey() relabels the current key first and the new one second. Stopped in between, only the new key
+	// is left; the journal of the store is made with it. A pending key exists only while a current one does, so this
+	// state has no other cause.
+	QString errorMessage;
+	bool isCurrentFound = false;
+	FindKey(*m_keyLabelAttrPtr, errorMessage, &isCurrentFound);
+	if (!errorMessage.isEmpty() || isCurrentFound){
+		return;
+	}
+
+	bool isPendingFound = false;
+	const CkUlong pendingHandle = FindKey(GetPendingLabel(), errorMessage, &isPendingFound);
+	if (errorMessage.isEmpty() && isPendingFound){
+		SetLabel(pendingHandle, *m_keyLabelAttrPtr);
+	}
 }
 
 

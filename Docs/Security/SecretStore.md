@@ -183,18 +183,27 @@ wrappers whose key never leaves a device or service:
 - The key is created on the first secret: `CKM_AES_KEY_GEN`, `CKA_TOKEN`, `CKA_PRIVATE`, `CKA_SENSITIVE`,
   not `CKA_EXTRACTABLE`, a random `CKA_ID`. Two keys with the same label are an error.
 - A wrong PIN or a missing token is an error, never a missing key.
+- A rotation stopped between the two label changes leaves only `<KeyLabel>.pending`; the next session makes it the
+  current key, and the journal of the store finishes the rotation.
+- The IV of AES-GCM is chosen by the wrapper. HSMs in a strict FIPS mode that only accept IVs generated in the token
+  refuse this; such a token is not supported yet.
 - Tested with SoftHSM 2. Linux TPM: `tpm2-pkcs11`.
 
 ### Windows TPM
 
 - `KeyName`, `MachineKey`. Windows only; elsewhere the key is reported as not available.
 - Not tested on Windows yet. Use it where the secrets can be set again after a hardware loss, or keep them elsewhere.
+- Wrapping uses the public half of the RSA key, so anyone who can read the public key and write the store file can put
+  in a data key of their own and secrets they chose. Only unwrapping needs the TPM. The other wrappers do not allow
+  this; protect the store file accordingly.
 
 ### Vault / OpenBao
 
 - `Address`, `Namespace`, `Mount` (`transit`), `KeyName`, and either `TokenFilePath` (e.g. the sink of Vault Agent)
   or AppRole (`AppRoleMount`, `RoleIdFilePath`, `SecretIdFilePath`). A refused token leads to one new login.
 - TLS is always verified; `CaCertificatePath` adds the CA of the Vault server.
+- Requests run in a network thread of their own. The calling thread waits without running its events, so nothing
+  enters the secret store again while it holds its lock.
 - The key must be derived (`derived=true`); a key without derivation is refused, because it would not bind the context.
 - Policy for the application: `create`/`read` on `transit/keys/<KeyName>`, `update` on `transit/encrypt/<KeyName>`,
   `transit/decrypt/<KeyName>` and `transit/keys/<KeyName>/rotate`.

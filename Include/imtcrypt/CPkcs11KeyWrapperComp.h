@@ -73,6 +73,8 @@ private:
 	/// Loads the module, opens and logs in a session; needs m_mutex
 	bool EnsureSession(QString& errorMessage) const;
 	void CloseSession() const;
+	/// The new key of a rotation stopped inside CommitPendingKey() becomes the current one; needs a session
+	void FinishInterruptedCommit() const;
 	/// Object handle of the key with \c label, 0 if there is none; needs a session
 	unsigned long FindKey(const QByteArray& label, QString& errorMessage, bool* isFoundPtr) const;
 	bool GenerateKey(const QByteArray& label, QString& errorMessage) const;

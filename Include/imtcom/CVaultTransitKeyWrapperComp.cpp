@@ -8,6 +8,7 @@
 #include <QtCore/QFile>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
+#include <QtCore/QThread>
 #include <QtCore/QTimer>
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkReply>
@@ -43,9 +44,29 @@ QByteArray GetWrapContext(const QByteArray& context)
 }
 
 
-// One per thread and never deleted, like CRequestSender: deleting it at process exit can run after Qt's thread
-// infrastructure is gone
-thread_local QNetworkAccessManager* s_networkManagerPtr = nullptr;
+// Requests run in a thread of their own; the network manager lives there. Neither is ever deleted: deleting them at
+// process exit can run after Qt's thread infrastructure is gone.
+QNetworkAccessManager* s_networkManagerPtr = nullptr;
+
+
+/**
+	Object in the network thread that requests are queued to. The calling thread waits without running its own events,
+	so nothing re-enters a secret store that holds its lock during a request.
+*/
+QObject* GetNetworkContext()
+{
+	static QObject* s_contextPtr = [](){
+		QThread* threadPtr = new QThread;
+		threadPtr->setObjectName(QStringLiteral("VaultTransitNetwork"));
+		QObject* contextPtr = new QObject;
+		contextPtr->moveToThread(threadPtr);
+		threadPtr->start();
+
+		return contextPtr;
+	}();
+
+	return s_contextPtr;
+}
 
 
 } // namespace
@@ -234,6 +255,27 @@ void CVaultTransitKeyWrapperComp::DiscardPendingKey()
 
 CVaultTransitKeyWrapperComp::Response CVaultTransitKeyWrapperComp::SendRequest(const QByteArray& method, const QString& path, const QJsonObject& body, const QByteArray& token) const
 {
+	QObject* contextPtr = GetNetworkContext();
+	if (QThread::currentThread() == contextPtr->thread()){
+		return ExecuteRequest(method, path, body, token);
+	}
+
+	Response retVal;
+	QMetaObject::invokeMethod(
+				contextPtr,
+				[this, &retVal, &method, &path, &body, &token](){
+					retVal = ExecuteRequest(method, path, body, token);
+				},
+				Qt::BlockingQueuedConnection);
+
+	return retVal;
+}
+
+
+// private methods
+
+CVaultTransitKeyWrapperComp::Response CVaultTransitKeyWrapperComp::ExecuteRequest(const QByteArray& method, const QString& path, const QJsonObject& body, const QByteArray& token) const
+{
 	Response retVal;
 
 	if (s_networkManagerPtr == nullptr){
@@ -301,8 +343,6 @@ CVaultTransitKeyWrapperComp::Response CVaultTransitKeyWrapperComp::SendRequest(c
 	return retVal;
 }
 
-
-// private methods
 
 CVaultTransitKeyWrapperComp::Response CVaultTransitKeyWrapperComp::Send(const QByteArray& method, const QString& path, const QJsonObject& body) const
 {

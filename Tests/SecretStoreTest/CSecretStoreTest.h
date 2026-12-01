@@ -42,6 +42,7 @@ private slots:
 	void testTpm_BoundKey();
 	void testPkcs11_KeyInToken();
 	void testPkcs11_StoreAndRotation();
+	void testPkcs11_InterruptedCommit();
 	void testVault_TransitKey();
 	void testVault_AppRoleAndStore();
 	void testVault_HttpRequest();
