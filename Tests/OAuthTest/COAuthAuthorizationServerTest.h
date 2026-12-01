@@ -28,6 +28,7 @@ private Q_SLOTS:
 	void testFlow_IssuesPersonalAccessTokenOfProduct();
 	void testFlow_ConfiguredResourceGivesItsProduct();
 	void testSignIn_WrongPasswordAndAttemptLimit();
+	void testSignIn_SystemUseNotification();
 	void testSignIn_DenyAndNoPermissions();
 	void testSignIn_ForeignOriginRefused();
 	void testSignIn_CanonicalOrigins();

@@ -80,6 +80,8 @@ can follow the authorization form's cross-origin redirect.
 
 The form posts login and password to the server, which runs the GraphQL query `Authorization` of the application:
 lockout (`Docs/Security/AccountLockout.md`), disabled accounts, expired passwords and LDAP apply as in the client.
+The page shows the system use notification (`Docs/Security/SystemUseNotification.md`) and, when its acknowledgment
+is required, a required check box whose value goes to `Authorization` as `systemUseNotificationAccepted`.
 The requests run in the context of the application itself; the product of the resource is named only in the input of
 `GetUserPermissions`, so a product signing in through this server needs no server token. The permissions are read
 outside of any organization and, after `SelectTenant`, in each organization the user is an active member of

@@ -8,7 +8,12 @@
 - The sign-in page (`Qml/imtauthgui/AuthorizationPage.qml`) shows the notification above the username field,
   before anybody signs in. A long text scrolls inside its frame.
 - If an acknowledgment is required, the user ticks "I have read and accept the notice above"; until then the
-  "Sign in" button and the buttons of external identity providers are disabled. The tick is cleared at sign-out.
+  "Sign in" button and the buttons of external identity providers are disabled. Every sign-in page asks again:
+  the acceptance is cleared when the page opens and when the session ends.
+- The sign-in page of the OAuth authorization server (`imtauth::COAuthAuthorizationServer`, see [OAuth.md](OAuth.md))
+  shows the same notification above its form, and a required check box when the acknowledgment is required. It
+  reads both through `IOAuthUserAuthenticator::GetSystemUseNotification` and passes the acceptance on to
+  `Authorization`.
 - The server enforces the acknowledgment too: `Authorization`, `UserToken` (also through LDAP) and
   `BeginExternalLogin` (not when linking an account in a session) are refused with
   "Accept the system use notification to sign in" unless `systemUseNotificationAccepted` is true. The refusal comes
