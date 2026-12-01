@@ -10,6 +10,7 @@
 #include <istd/TDelPtr.h>
 
 // ImtCore includes
+#include <iprm/ITextParam.h>
 #include <imtauth/IPasswordPolicy.h>
 
 
@@ -65,6 +66,16 @@ private slots:
 	void testCheckNewPassword_StrengthAndReuse();
 	void testStoreNewPasswordHash_RecordsTheChange();
 
+	// Frequently used passwords (NIST SP 800-63B)
+	void testCommonPasswords_AreRefusedByDefault();
+	void testCommonPasswords_CanBeTurnedOff();
+
+	// Settings of the server
+	void testSettings_OverrideTheAttributes();
+	void testSettings_InvalidValuesFallBackOrAreBounded();
+	void testSettings_PasswordAges();
+	void testSettings_ShortMaximumLength();
+
 private:
 	QString m_imtCorePath;
 	QString m_registryFile;
@@ -72,4 +83,11 @@ private:
 	istd::TDelPtr<ipackage::CComponentAccessor> m_compositePtr;
 	imtauth::IPasswordPolicy* m_passwordPolicyPtr = nullptr;
 	imtauth::IPasswordPolicy* m_unconfiguredPasswordPolicyPtr = nullptr;
+	imtauth::IPasswordPolicy* m_settingsPasswordPolicyPtr = nullptr;
+	imtauth::IPasswordPolicy* m_shortMaximumPasswordPolicyPtr = nullptr;
+	iprm::ITextParam* m_minPasswordLengthSettingPtr = nullptr;
+	iprm::ITextParam* m_shortMaximumMinPasswordLengthSettingPtr = nullptr;
+	iprm::ITextParam* m_passwordHistoryDepthSettingPtr = nullptr;
+	iprm::ITextParam* m_minPasswordAgeSettingPtr = nullptr;
+	iprm::ITextParam* m_maxPasswordAgeSettingPtr = nullptr;
 };
