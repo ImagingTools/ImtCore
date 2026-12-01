@@ -34,6 +34,24 @@ Dialog {
 		}
 	}
 	
+	// The value is given to the dialog after its body was created (ModalDialogManager parameters). It is
+	// passed to the body explicitly: in the web version the binding of the body to inputValue can be
+	// broken by the text field while the body is created (the field stayed empty when the dialog was
+	// opened by a click on a toolbar button).
+	onInputValueChanged: {
+		inputDialogContainer.updateBodyValue();
+	}
+
+	onBodyItemChanged: {
+		inputDialogContainer.updateBodyValue();
+	}
+
+	function updateBodyValue(){
+		if (inputDialogContainer.bodyItem && inputDialogContainer.bodyItem.inputValue !== inputDialogContainer.inputValue){
+			inputDialogContainer.bodyItem.inputValue = inputDialogContainer.inputValue;
+		}
+	}
+
 	onFinished: {
 		inputDialogContainer.isFinished = true;
 		if (buttonId == Enums.ok){
