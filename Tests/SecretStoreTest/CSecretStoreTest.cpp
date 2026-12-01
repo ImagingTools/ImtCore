@@ -225,6 +225,8 @@ void CSecretStoreTest::testStore_FileHoldsNoPlainText()
 	QFile file(filePath);
 	QVERIFY(file.open(QIODevice::ReadOnly));
 	const QByteArray content = file.readAll();
+	// An open file cannot be replaced on Windows
+	file.close();
 	QVERIFY(!content.contains(secret));
 	QVERIFY(!content.contains(secret.toBase64()));
 	QVERIFY(!content.contains(fixture.source->m_key));
