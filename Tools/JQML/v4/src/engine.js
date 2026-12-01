@@ -649,6 +649,9 @@ export class Engine {
 		this.subQueue = []; // bindings to re-run because a property they read was written
 		this.draining = false;
 		this.trackingPass = 0; // > 0 while every binding is already being swept; writes do not fan out
+		// Properties that a derived component declares again (see scopeOverrides): their names, and the file of the script that runs
+		this.overriddenNames = new Set();
+		this.codeFile = null;
 		this.completing = 0; // > 0 while Component.onCompleted handlers run
 		this.indexTrack = null; // items that receive the `index` of the ListView delegate being created
 		this.deferred = []; // signals emitted meanwhile, delivered afterwards
@@ -1291,8 +1294,97 @@ export class Engine {
 			args.push(scopeLevel.root === null ? EMPTY : scopeLevel.root, scopeLevel.ids);
 		}
 		args.push(self);
-		if (factory.plain !== undefined) return this.verified(factory(...args), factory.plain(...args), code);
-		return factory(...args);
+		const script = factory.plain !== undefined ? this.verified(factory(...args), factory.plain(...args), code) : factory(...args);
+		return this.overriddenNames.size === 0 ? script : this.inFile(script, scope.file);
+	}
+
+	// Once a property is overridden, a script says which file it is of while it runs: that decides which property a name means. Every
+	// script does, not only those that write the name: `root[key]` reads it too, and a script of another file that is called must not
+	// go on with the file of its caller.
+	inFile(script, file) {
+		const engine = this;
+		return function (...args) {
+			const outer = engine.codeFile;
+			engine.codeFile = file;
+			try {
+				return script.apply(this, args);
+			} finally {
+				engine.codeFile = outer;
+			}
+		};
+	}
+
+	// What the engine does by itself (writes the value of a binding, makes an object, polls a change handler) is not done by the
+	// code of a file, also when a script of a file started it.
+	outsideFiles(work) {
+		const outer = this.codeFile;
+		this.codeFile = null;
+		try {
+			return work();
+		} finally {
+			this.codeFile = outer;
+		}
+	}
+
+	// QML: a property that a derived component declares again hides the one of the base only from the derived component and from the
+	// code outside. The code of the base (and of what it holds) keeps its own, with its own value, bindings and change handlers.
+	// So the declaration of the base, and what the base assigns or listens to under that name, move to a name of their own, and the
+	// public name leads there for the scripts of the files of the base (see overrideProperty).
+	scopeOverrides(chain) {
+		const declared = new Map(); // name -> the places in the chain that declare it, the base first
+		for (let l = 0; l < chain.length; l++) {
+			for (const prop of chain[l].def.properties) {
+				if (!prop.isDeclaration || prop.isAlias) continue;
+				const at = declared.get(prop.name);
+				if (at === undefined) declared.set(prop.name, [l]);
+				else at.push(l);
+			}
+		}
+		let result = chain;
+		for (const [name, levels] of declared) {
+			if (levels.length < 2) continue;
+			const top = levels[levels.length - 1];
+			const files = new Map(); // file of the base -> the name of the property it means
+			const renamed = result.slice();
+			for (let l = levels[0]; l < top; l++) {
+				let own = levels[0];
+				for (const level of levels) if (level <= l) own = level;
+				const hidden = `${name}__base${own}`;
+				files.set(result[l].scope.file, hidden);
+				const handler = `on${name[0].toUpperCase()}${name.slice(1)}Changed`;
+				const properties = result[l].def.properties.map((prop) => {
+					if (prop.isHandler) return prop.name === handler ? { ...prop, name: `on${hidden[0].toUpperCase()}${hidden.slice(1)}Changed` } : prop;
+					if (prop.name === name) return { ...prop, name: hidden };
+					return prop.name.startsWith(`${name}.`) ? { ...prop, name: `${hidden}${prop.name.slice(name.length)}` } : prop;
+				});
+				renamed[l] = { def: { ...result[l].def, properties }, scope: result[l].scope };
+			}
+			for (let l = top; l < chain.length; l++) files.delete(chain[l].scope.file);
+			const properties = renamed[top].def.properties.map((prop) => (prop.isDeclaration && prop.name === name ? { ...prop, overrides: files } : prop));
+			renamed[top] = { def: { ...renamed[top].def, properties }, scope: renamed[top].scope };
+			this.overriddenNames.add(name);
+			result = renamed;
+		}
+		return result;
+	}
+
+	overrideProperty(item, name, files) {
+		const own = Object.getOwnPropertyDescriptor(item, name);
+		const engine = this;
+		(item.$overrides ??= new Map()).set(name, files);
+		Object.defineProperty(item, name, {
+			get() {
+				const hidden = files.get(engine.codeFile);
+				return hidden === undefined ? own.get.call(this) : this[hidden];
+			},
+			set(value) {
+				const hidden = files.get(engine.codeFile);
+				if (hidden === undefined) own.set.call(this, value);
+				else this[hidden] = value;
+			},
+			enumerable: true,
+			configurable: true,
+		});
 	}
 
 	// Both forms of an expression, run one after the other: what they give must be the same (see `verifyResolution`).
@@ -1590,6 +1682,7 @@ export class Engine {
 
 	// Runs one binding and remembers what it read. `silent` retries a failure on a later sweep.
 	evaluateOne(binding, silent) {
+		if (this.codeFile !== null) return this.outsideFiles(() => this.evaluateOne(binding, silent));
 		binding.queued = false;
 		if (binding.failed || binding.evaluating || binding.owner.$destroyed || binding.owner.$bindings === null) return;
 		binding.evaluating = true;
@@ -2248,6 +2341,7 @@ export class Engine {
 
 	// `Component.createObject(parent)`: instantiates the single root of a component definition.
 	instantiateComponent(component, parent, props) {
+		if (this.codeFile !== null) return this.outsideFiles(() => this.instantiateComponent(component, parent, props));
 		const def = component.$def;
 		if (def === null || def.children.length !== 1) throw new QmlError('A Component must have exactly one root item');
 		const scope = new Scope(component.$defScope, component.$defScope.file);
@@ -2637,7 +2731,7 @@ export class Engine {
 		}
 		if (this.lenient) item.$open = true;
 		item.$scope = scope;
-		const chain = [{ def, scope }, ...overlays];
+		const chain = overlays.length === 0 ? [{ def, scope }] : this.scopeOverrides([{ def, scope }, ...overlays]);
 		// The name the type has where the item is used (`ImtButton` of a component whose root is a Rectangle): the tests look items up by it.
 		if (chain.length > 1) item.$qmlType = chain[chain.length - 1].def.type;
 		item.$constructing = true;
@@ -3147,6 +3241,7 @@ export class Engine {
 
 	fireChanged(item, name) {
 		if (item.$chg === undefined) return;
+		if (this.codeFile !== null) return this.outsideFiles(() => this.fireChanged(item, name));
 		const list = item.$chg.get(name);
 		if (list === undefined) return;
 		// During construction default object values (`property Model m: Model {}`) are assigned after
@@ -3234,6 +3329,7 @@ export class Engine {
 		else if (prop.typeName === 'size') item.$defineCustom(prop.name, { width: -1, height: -1 }, null, prop.isReadonly === true);
 		else if (prop.typeName === 'rect') item.$defineCustom(prop.name, { x: 0, y: 0, width: 0, height: 0 }, null, prop.isReadonly === true);
 		else item.$defineCustom(prop.name, undefined, null, prop.isReadonly === true);
+		if (prop.overrides !== undefined) this.overrideProperty(item, prop.name, prop.overrides);
 		if (prop.text !== null) this.setValue(item, [prop.name], prop.text, scope, prop);
 	}
 
@@ -3279,12 +3375,14 @@ export class Engine {
 		};
 		if (item.$aliases === undefined) item.$aliases = new Set();
 		item.$aliases.add(name);
+		// An alias of an overridden property means the one that the file of the alias knows of, whoever reads the alias
+		const meant = (target) => (this.overriddenNames.size === 0 ? last : this.nameInFile(target, last, scope.file));
 		Object.defineProperty(item, name, {
 			get() {
 				try {
 					const target = resolveTarget();
 					if (whole) return target;
-					return target === undefined || target === null ? undefined : target[last];
+					return target === undefined || target === null ? undefined : target[meant(target)];
 				} catch {
 					return undefined;
 				}
@@ -3307,8 +3405,9 @@ export class Engine {
 				}
 				// A write through an alias replaces the target's own binding, as in Qt
 				// (`extendingInfoComp: detailComp` must win over `sourceComponent: defaultComp`).
-				this.dropBinding(target, last);
-				this.assign(target, [last], value);
+				const written = meant(target);
+				this.dropBinding(target, written);
+				this.assign(target, [written], value);
 			},
 			enumerable: true,
 			configurable: true,
@@ -3430,19 +3529,33 @@ export class Engine {
 		// Another binding may have overwritten the target after we last wrote (ControlBase: content
 		// width binding vs Binding pushing an explicit control width of 300).
 		try {
+			const path = this.bindingPath(item, target, property);
 			let current = target;
-			for (const part of property.split('.')) {
+			for (const part of path) {
 				if (current === null || current === undefined) return true;
 				current = current[part];
 			}
 			if (sameValue(current, state.value)) return false;
 			// A script that wrote the target after us took the binding of the target away (items.js scriptWrite) and wins, as in Qt:
 			// the Binding writes again when its own value changes (the first check above), not when something else changed the target.
-			if (!property.includes('.') && (target.$bindings === null || !target.$bindings.some((entry) => entry.key === property))) return false;
+			if (!property.includes('.') && (target.$bindings === null || !target.$bindings.some((entry) => entry.key === path[0]))) return false;
 			return true;
 		} catch {
 			return true;
 		}
+	}
+
+	// The name under which `item` has the property that the code of `file` calls `name` (see scopeOverrides). For what names a property
+	// by a string: a Binding item and an alias.
+	nameInFile(item, name, file) {
+		return item.$overrides?.get(name)?.get(file) ?? name;
+	}
+
+	// The path of the property of a Binding item, as the file that the Binding is written in means it.
+	bindingPath(item, target, property) {
+		const path = property.split('.');
+		if (this.overriddenNames.size > 0 && item.$scope) path[0] = this.nameInFile(target, path[0], item.$scope.file);
+		return path;
 	}
 
 	syncBindingItems(only = null) {
@@ -3466,7 +3579,7 @@ export class Engine {
 			item.$syncFrame = this.frameId;
 			// Keep the target's own binding (Qt 5): it takes over again when its inputs change. Dropping it
 			// freezes ControlBase button width at the pre-layout size (content.width still 0).
-			this.guard(() => this.assign(target, property.split('.'), value), `Binding '${property}'`, 0);
+			this.guard(() => this.assign(target, this.bindingPath(item, target, property), value), `Binding '${property}'`, 0);
 		}
 		return wrote;
 	}
