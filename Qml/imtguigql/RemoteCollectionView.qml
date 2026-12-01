@@ -256,9 +256,25 @@ CollectionView {
 
 	Connections {
 		target: AuthorizationController
+
 		function onTenantSelected(tenantId){
+			subscriptionRefreshTimer.stop()
+			subscriptionRefreshTimer.refreshPending = false
 			root.doUpdateGui()
 		}
+
+		function onTenantSwitchInProgressChanged(){
+			if (!AuthorizationController.tenantSwitchInProgress && subscriptionRefreshTimer.refreshPending)
+				subscriptionRefreshTimer.start()
+		}
+	}
+
+	Timer {
+		id: subscriptionRefreshTimer
+		interval: 1
+		repeat: false
+		property bool refreshPending: false
+		onTriggered: root.refreshFromSubscription()
 	}
 
 	Component {
@@ -316,16 +332,25 @@ CollectionView {
 	}
 
 	function handleSubscription(dataModel, changeInfo) {
-		if (changeInfo && changeInfo.valid && changeInfo.isLocalChange) {
-			root.doUpdateGui()
-		} else if (changeInfo && changeInfo.valid && changeInfo.isRemoteChange) {
-			if (root.showRemoteChangesAlert)
-				root.hasRemoteChanges = true
-			else
-				root.doUpdateGui()
-		} else {
-			root.doUpdateGui()
+		if (changeInfo && changeInfo.valid && changeInfo.isRemoteChange && !changeInfo.isLocalChange && root.showRemoteChangesAlert) {
+			root.hasRemoteChanges = true
+			return
 		}
+
+		root.scheduleSubscriptionRefresh()
+	}
+
+	function scheduleSubscriptionRefresh(){
+		subscriptionRefreshTimer.refreshPending = true
+		subscriptionRefreshTimer.start()
+	}
+
+	function refreshFromSubscription(){
+		if (AuthorizationController.tenantSwitchInProgress)
+			return
+
+		subscriptionRefreshTimer.refreshPending = false
+		root.doUpdateGui()
 	}
 
 	RemoteCollectionChangeListener {
@@ -344,7 +369,7 @@ CollectionView {
 		}
 
 		onRefreshRequired: {
-			root.doUpdateGui()
+			root.scheduleSubscriptionRefresh()
 		}
 
 		onInserted: {

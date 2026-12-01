@@ -18,11 +18,15 @@
 #include <imtbase/CCachedObjectCollectionComp.h>
 #include <imtbase/IOperationContext.h>
 #include <imtclientgql/CObjectCollectionSubscriberComp.h>
+#include <imtclientgql/CGqlRemoteRepresentationControllerComp.h>
+#include <imtclientgql/CSubscriptionManagerComp.h>
 #include <imtauth/CUserInfo.h>
 #include <itest/CStandardTestExecutor.h>
 #include <imtbase/imtbase.h>
 #include <imtgql/CGqlContext.h>
 #include <imtrest/CWebSocketProtocolEngineComp.h>
+#include <imtrest/CHttpProtocolEngineComp.h>
+#include <imtservergql/CHttpGraphQLServletComp.h>
 #include <imtservergql/CWebSocketServletComp.h>
 #include <imtservergql/imtservergql.h>
 #include <imtservergql/IServerTokenReceiver.h>
@@ -71,13 +75,19 @@ public:
 	mutable std::atomic<int> runningChecks{0};
 	mutable std::atomic<int> maxRunningChecks{0};
 	QDateTime sessionExpiresAt;
+	mutable QByteArrayList invalidatedTokens;
+	QByteArray requestContextToken;
 
-	imtgql::IGqlContextUniquePtr CreateGqlContext(const imtgql::IGqlContext::Headers&, ContextCreationError& error) const override
+	imtgql::IGqlContextUniquePtr CreateGqlContext(const imtgql::IGqlContext::Headers& headers, ContextCreationError& error) const override
 	{
 		++requestContexts;
 		error.status = CCS_OK;
-		return CreateAccessContext(access.load());
+		auto contextPtr = CreateAccessContext(access.load());
+		contextPtr->SetToken(requestContextToken.isEmpty() ? headers.value(imtbase::s_authenticationTokenHeaderId) : requestContextToken);
+		return contextPtr;
 	}
+
+	void InvalidateTokenCache(const QByteArray& token) const override { invalidatedTokens.append(token); }
 
 	imtgql::IGqlContextUniquePtr RenewGqlContext(const imtgql::IGqlContext::Headers& headers, bool isEstablished, AuthorizationState& state, ContextCreationError& error, QDateTime* sessionExpiresAtPtr = nullptr) const override
 	{
@@ -137,6 +147,60 @@ private:
 		contextPtr->SetPermissionBoundary(permissions);
 		return contextPtr;
 	}
+};
+
+
+class CUpstreamTransportComp: public icomp::CComponentBase,
+			virtual public imtrest::ITransport,
+			virtual public imtcom::IConnectionStatusProvider
+{
+public:
+	using BaseClass = icomp::CComponentBase;
+
+	I_BEGIN_COMPONENT(CUpstreamTransportComp)
+		I_REGISTER_INTERFACE(imtrest::ITransport);
+		I_REGISTER_INTERFACE(imtcom::IConnectionStatusProvider);
+	I_END_COMPONENT
+
+	mutable QList<QJsonObject> frames;
+
+	bool SendData(const QByteArray& data) const override
+	{
+		frames.append(QJsonDocument::fromJson(data).object());
+		return true;
+	}
+
+	ConnectionStatus GetConnectionStatus() const override { return CS_CONNECTED; }
+};
+
+
+class CUpstreamHttpRefusalComp: public icomp::CComponentBase, virtual public imtclientgql::IGqlClient
+{
+public:
+	using BaseClass = icomp::CComponentBase;
+
+	I_BEGIN_COMPONENT(CUpstreamHttpRefusalComp)
+		I_REGISTER_INTERFACE(imtclientgql::IGqlClient);
+	I_END_COMPONENT
+
+	int httpStatus = 0;
+	mutable QByteArray forwardedToken;
+
+	GqlResult SendRequest(GqlRequestPtr requestPtr, imtbase::IUrlParam*) const override
+	{
+		const auto* contextPtr = requestPtr->GetRequestContext();
+		forwardedToken = contextPtr != nullptr ? contextPtr->GetToken() : QByteArray();
+		return {{}, EC_ACCESS_DENIED, QStringLiteral("Upstream rejected the request"), httpStatus};
+	}
+
+	bool SendRequestNoWait(GqlRequestPtr, imtbase::IUrlParam*) const override { return false; }
+};
+
+
+class CTestableHttpServletComp: public imtservergql::CHttpGraphQLServletComp
+{
+public:
+	using CHttpGraphQLServletComp::OnPost;
 };
 
 
@@ -1630,6 +1694,169 @@ void CWebSocketCredentialsTest::ForwardedRefusalKeepsItsCode()
 		QCOMPARE(forwarded.value("id").toString(), QString("client"));
 		const QJsonObject forwardedExtensions = forwarded.value("payload").toArray().first().toObject().value("extensions").toObject();
 		QCOMPARE(forwardedExtensions.value("code").toString().toUtf8(), code);
+	}
+}
+
+
+void CWebSocketCredentialsTest::SharedBridgeSubscriptionsDeliverOnceAndStopAtLastRelease()
+{
+	icomp::TSimSharedComponentPtr<CUpstreamTransportComp> transport;
+	transport->InitComponent();
+	icomp::TSimSharedComponentPtr<imtrest::CWebSocketProtocolEngineComp> engine;
+	engine->InitComponent();
+	icomp::TSimSharedComponentPtr<imtclientgql::CSubscriptionManagerComp> manager;
+	manager->SetRef("SubscriptionSender", transport);
+	manager->SetRef("WebLoginStatus", transport);
+	manager->SetRef("ProtocolEngine", engine);
+	manager->InitComponent();
+
+	QByteArrayList sent;
+	icomp::TSimSharedComponentPtr<CResponseDispatcherComp> dispatcher;
+	dispatcher->onResponse = [&sent](const QByteArray& data){ sent << data; };
+	dispatcher->InitComponent();
+	icomp::TSimSharedComponentPtr<imtservergql::CPublisherSubscriberBridgeComp> bridge;
+	bridge->InsertMultiAttr("CommandIds", QByteArray("OnChanged"));
+	bridge->SetRef("SubscriptionManager", manager);
+	bridge->SetRef("RequestManager", dispatcher);
+	bridge->InitComponent();
+
+	imtrest::CWebSocketRequest first(*engine);
+	first.SetConnectionId("connection");
+	first.SetBody(R"({"id":"first","type":"start"})");
+	imtrest::CWebSocketRequest second(*engine);
+	second.SetConnectionId("connection");
+	second.SetBody(R"({"id":"second","type":"start"})");
+	imtrest::CWebSocketRequest third(*engine);
+	third.SetConnectionId("connection");
+	third.SetBody(R"({"id":"third","type":"start"})");
+	imtrest::CWebSocketRequest restartedFirst(*engine);
+	restartedFirst.SetConnectionId("connection");
+	restartedFirst.SetBody(R"({"id":"first","type":"start"})");
+	imtrest::CWebSocketRequest restartedThird(*engine);
+	restartedThird.SetConnectionId("connection");
+	restartedThird.SetBody(R"({"id":"third","type":"start"})");
+
+	const auto setToken = [](imtgql::CGqlRequest& request, const QByteArray& token){
+		imtgql::IGqlContextSharedPtr contextPtr(new imtgql::CGqlContext);
+		contextPtr->SetToken(token);
+		contextPtr->SetHeaders({{imtbase::s_authenticationTokenHeaderId, token}});
+		request.SetGqlContext(contextPtr);
+	};
+
+	imtgql::CGqlRequest gqlRequest(imtgql::IGqlRequest::RT_SUBSCRIPTION, "OnChanged");
+	imtgql::CGqlFieldObject field;
+	field.InsertField("id");
+	gqlRequest.AddField("data", field);
+	setToken(gqlRequest, "original-credential");
+	QString errorMessage;
+	QVERIFY2(bridge->RegisterSubscription("first", gqlRequest, first, errorMessage), qPrintable(errorMessage));
+	QVERIFY2(bridge->RegisterSubscription("second", gqlRequest, second, errorMessage), qPrintable(errorMessage));
+	QCOMPARE(transport->frames.size(), 1);
+	QCOMPARE(transport->frames.first().value("type").toString(), QString("start"));
+	const QString upstreamId = transport->frames.first().value("id").toString();
+	QVERIFY(!upstreamId.isEmpty());
+
+	imtrest::CWebSocketRequest update(*engine);
+	QJsonObject frame{{"id", upstreamId}, {"type", "data"},
+		{"payload", QJsonObject{{"data", QJsonObject{{"OnChanged", QJsonObject{{"id", "object"}}}}}}}};
+	update.SetBody(QJsonDocument(frame).toJson(QJsonDocument::Compact));
+	const auto deliveredIds = [&sent](){
+		QStringList ids;
+		for (const QByteArray& data : sent){
+			ids.append(QJsonDocument::fromJson(data.mid(data.indexOf('{'))).object().value("id").toString());
+		}
+		ids.sort();
+		return ids;
+	};
+
+	manager->ProcessRequest(update);
+	QCOMPARE(deliveredIds(), (QStringList{"first", "second"}));
+	QVERIFY(bridge->UnregisterSubscription("connection", "second"));
+	QVERIFY2(bridge->RegisterSubscription("third", gqlRequest, third, errorMessage), qPrintable(errorMessage));
+	QCOMPARE(transport->frames.size(), 1);
+	sent.clear();
+	manager->ProcessRequest(update);
+	QCOMPARE(deliveredIds(), (QStringList{"first", "third"}));
+	QVERIFY(bridge->UnregisterSubscription("connection", "first"));
+	QCOMPARE(transport->frames.size(), 1);
+	QVERIFY(bridge->UnregisterSubscription("connection", "third"));
+	QCOMPARE(transport->frames.size(), 2);
+	QCOMPARE(transport->frames.last().value("type").toString(), QString("stop"));
+	QCOMPARE(transport->frames.last().value("id").toString(), upstreamId);
+	sent.clear();
+	manager->ProcessRequest(update);
+	QVERIFY(sent.isEmpty());
+
+	setToken(gqlRequest, "renewed-credential");
+	QVERIFY2(bridge->RegisterSubscription("first", gqlRequest, restartedFirst, errorMessage), qPrintable(errorMessage));
+	QVERIFY2(bridge->RegisterSubscription("third", gqlRequest, restartedThird, errorMessage), qPrintable(errorMessage));
+	QCOMPARE(transport->frames.size(), 3);
+	const auto restartedFrame = transport->frames.last();
+	QCOMPARE(restartedFrame.value("type").toString(), QString("start"));
+	QCOMPARE(restartedFrame.value("headers").toObject().value(QString(imtbase::s_authenticationTokenHeaderId)).toString(), QString("renewed-credential"));
+	const QString restartedUpstreamId = restartedFrame.value("id").toString();
+	QVERIFY(!restartedUpstreamId.isEmpty() && restartedUpstreamId != upstreamId);
+
+	manager->ProcessRequest(update);
+	QVERIFY(sent.isEmpty());
+	frame.insert("id", restartedUpstreamId);
+	update.SetBody(QJsonDocument(frame).toJson(QJsonDocument::Compact));
+	manager->ProcessRequest(update);
+	QCOMPARE(deliveredIds(), (QStringList{"first", "third"}));
+	QVERIFY(bridge->UnregisterSubscription("connection", "first"));
+	QCOMPARE(transport->frames.size(), 3);
+	QVERIFY(bridge->UnregisterSubscription("connection", "third"));
+	QCOMPARE(transport->frames.size(), 4);
+	QCOMPARE(transport->frames.last().value("type").toString(), QString("stop"));
+	QCOMPARE(transport->frames.last().value("id").toString(), restartedUpstreamId);
+}
+
+
+void CWebSocketCredentialsTest::ForwardedHttpRefusal_data()
+{
+	QTest::addColumn<int>("upstreamStatus");
+	QTest::addColumn<QByteArray>("requestContextToken");
+	QTest::addColumn<int>("expectedStatus");
+	QTest::newRow("unauthorized") << 401 << QByteArray() << int(imtrest::IProtocolEngine::SC_UNAUTHORIZED);
+	QTest::newRow("forbidden") << 403 << QByteArray() << int(imtrest::IProtocolEngine::SC_OK);
+	QTest::newRow("unauthorized for another token") << 401 << QByteArray("upstream-credential-test") << int(imtrest::IProtocolEngine::SC_OK);
+}
+
+
+void CWebSocketCredentialsTest::ForwardedHttpRefusal()
+{
+	QFETCH(int, upstreamStatus);
+	QFETCH(QByteArray, requestContextToken);
+	QFETCH(int, expectedStatus);
+	icomp::TSimSharedComponentPtr<CCredentialContextComp> creator;
+	creator->requestContextToken = requestContextToken;
+	creator->InitComponent();
+	icomp::TSimSharedComponentPtr<CUpstreamHttpRefusalComp> client;
+	client->httpStatus = upstreamStatus;
+	client->InitComponent();
+	icomp::TSimSharedComponentPtr<imtclientgql::CGqlRemoteRepresentationControllerComp> proxy;
+	proxy->InsertMultiAttr("CommandIds", QByteArray("GetTenantList"));
+	proxy->SetRef("ApiClient", client);
+	proxy->InitComponent();
+	icomp::TSimSharedComponentPtr<CTestableHttpServletComp> servlet;
+	servlet->SetRef("GqlContextCreator", creator);
+	servlet->InsertMultiRef("GqlRequestHandler", proxy);
+	servlet->InitComponent();
+
+	imtrest::CHttpProtocolEngineComp engine;
+	imtrest::CHttpRequest request(*servlet, engine);
+	request.SetBody(R"({"query":"query GetTenantList { GetTenantList { id } }"})");
+	const QByteArray token = "user-credential-test";
+	const auto response = servlet->OnPost({}, {}, {{imtbase::s_authenticationTokenHeaderId, token}}, request);
+	QVERIFY(response.IsValid());
+	QCOMPARE(client->forwardedToken, requestContextToken.isEmpty() ? token : requestContextToken);
+	QCOMPARE(response->GetStatusCode(), expectedStatus);
+	const QByteArrayList expectedInvalidations = expectedStatus == imtrest::IProtocolEngine::SC_UNAUTHORIZED ? QByteArrayList{token} : QByteArrayList();
+	QCOMPARE(creator->invalidatedTokens, expectedInvalidations);
+	if (expectedStatus == imtrest::IProtocolEngine::SC_OK){
+		const auto errors = QJsonDocument::fromJson(response->GetData()).object().value("errors").toArray();
+		QCOMPARE(errors.first().toObject().value("message").toString(), QString("Upstream rejected the request"));
+		QCOMPARE(errors.first().toObject().value("extensions").toObject().value("type").toString(), QString("Warning"));
 	}
 }
 

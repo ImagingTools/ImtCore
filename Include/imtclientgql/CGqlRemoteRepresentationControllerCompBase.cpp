@@ -51,6 +51,7 @@ QJsonObject CGqlRemoteRepresentationControllerCompBase::CreateInternalResponse(c
 		}
 
 		const auto requestResult = m_apiClientCompPtr->SendRequest(requestPtr);
+		imtgql::CGqlRequestContextManager::SetForwardedError(requestPtr->GetRequestContext(), errorMessage, requestResult.httpStatus);
 		auto responsePtr = requestResult.responsePtr;
 		if (requestResult){
 			return CreateJsonObjectFromResponse(gqlRequest.GetCommandId(), *responsePtr);
