@@ -72,7 +72,10 @@ ViewBase {
 	// The editor that shows this page's headers in its own header (TenantEditor); null shows them here.
 	// It is told by updateSubHeaders() when editorOpen or editorTitle change.
 	property var headerHost: null
-	readonly property bool editorOpen: !root.__onListPage
+	// The editor that shows the create/edit editor of this page over its own sections (TenantEditor); null opens it in this page.
+	// It provides openSectionEditor(editorComponent) returning the editor and closeSectionEditor(editor).
+	property var editorHost: null
+	readonly property bool editorOpen: !root.__onListPage || root.__hostedEditor !== null
 	// Title of the open create/edit editor, empty on the list
 	property string editorTitle: ""
 
@@ -200,6 +203,12 @@ ViewBase {
 	property string __editItemId: ""
 	property bool __isCreating: false
 	property var __activeShellView: null
+	// The editor shown by editorHost
+	property var __hostedEditor: null
+
+	Component.onDestruction: {
+		root.__closeHostedEditor()
+	}
 
 	// Public - read by actionHandler consumers such as SimpleCollectionItemDelegateBase.
 	readonly property bool canManage: stateManager
@@ -309,6 +318,7 @@ ViewBase {
 
 	// --- stack navigation helpers ---
 	function __resetStackToList() {
+		root.__closeHostedEditor()
 		stackViewHeader.popHeader()
 		collectionStackView.previous()
 		while (collectionStackView.count > 1)
@@ -316,15 +326,29 @@ ViewBase {
 	}
 
 	function __clearExtraPages() {
+		root.__closeHostedEditor()
 		while (collectionStackView.count > 1)
 			collectionStackView.removePage(collectionStackView.count - 1)
 	}
 
+	function __closeHostedEditor() {
+		if (!root.__hostedEditor)
+			return
+		var editor = root.__hostedEditor
+		root.__hostedEditor = null
+		if (root.editorHost)
+			root.editorHost.closeSectionEditor(editor)
+	}
+
 	function __pushEditorPage() {
-		if (root.documentManager)
-			collectionStackView.addPage(editorViewComponent)
-		else if (root.customEditorComponent)
-			collectionStackView.addPage(customEditorWrapperComponent)
+		var editorComponent = root.documentManager ? editorViewComponent : (root.customEditorComponent ? customEditorWrapperComponent : null)
+		if (!editorComponent)
+			return
+		if (root.editorHost) {
+			root.__hostedEditor = root.editorHost.openSectionEditor(editorComponent)
+			return
+		}
+		collectionStackView.addPage(editorComponent)
 		collectionStackView.next()
 	}
 
@@ -620,13 +644,15 @@ ViewBase {
 	Component {
 		id: customEditorWrapperComponent
 
+		// Centered in its own width: editorHost shows it wider than this page
 		Item {
+			id: customEditorWrapper
+
 			Loader {
 				anchors.top: parent.top
 				anchors.bottom: parent.bottom
-				anchors.left: parent.left
-				anchors.leftMargin: root.contentLeftMargin
-				width: root.contentWidth
+				anchors.horizontalCenter: parent.horizontalCenter
+				width: Math.min(customEditorWrapper.width - Style.marginXL * 2, Style.contentWidthMax)
 
 				sourceComponent: root.customEditorComponent
 			}
