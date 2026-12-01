@@ -33,6 +33,12 @@ private slots:
 	void testRotation_InterruptedRotationIsFinished();
 	void testRotation_UncommittedJournalIsDropped();
 	void testWrapper_ContextIsBound();
+	void testTpm_BoundKey();
+	void testPkcs11_KeyInToken();
+	void testPkcs11_StoreAndRotation();
+	void testVault_TransitKey();
+	void testVault_AppRoleAndStore();
+	void testVault_HttpRequest();
 	void testPlatformSource_KeyFile();
 	void testPlatformSource_SystemdCredential();
 	void testPlatformSource_StoreAndReplace();

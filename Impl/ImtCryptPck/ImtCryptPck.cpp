@@ -55,6 +55,16 @@ I_EXPORT_COMPONENT(
 			"Store of named secrets in a file with envelope encryption",
 			"Secret Store Password Envelope Encryption");
 
+I_EXPORT_COMPONENT(
+			Pkcs11KeyWrapper,
+			"Master key in a hardware security module, smart card or TPM through PKCS#11",
+			"Secret Master Key HSM PKCS11 Token");
+
+I_EXPORT_COMPONENT(
+			TpmKeyWrapper,
+			"Master key in the TPM of a Windows machine",
+			"Secret Master Key TPM Windows");
+
 
 } // namespace ImtCryptPck
 

@@ -16,6 +16,8 @@
 #include <imtcrypt/CPlatformMasterKeySourceComp.h>
 #include <imtcrypt/CMasterKeyWrapperComp.h>
 #include <imtcrypt/CFileSecretStoreComp.h>
+#include <imtcrypt/CPkcs11KeyWrapperComp.h>
+#include <imtcrypt/CTpmKeyWrapperComp.h>
 
 
 namespace ImtCryptPck
@@ -32,6 +34,8 @@ typedef imtcrypt::CSystemSecretProtectorComp SystemSecretProtector;
 typedef imtcrypt::CPlatformMasterKeySourceComp PlatformMasterKeySource;
 typedef imtcrypt::CMasterKeyWrapperComp MasterKeyWrapper;
 typedef imtcrypt::CFileSecretStoreComp FileSecretStore;
+typedef imtcrypt::CPkcs11KeyWrapperComp Pkcs11KeyWrapper;
+typedef imtcrypt::CTpmKeyWrapperComp TpmKeyWrapper;
 
 
 } // namespace ImtCryptPck

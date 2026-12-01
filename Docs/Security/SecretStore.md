@@ -123,6 +123,44 @@ frameworks on macOS and iOS (linked by `imtcrypt`).
 | `CAesEncryption` with `StaticEncryptionKeyProvider` (licenses) | AES-CBC without authentication, fixed key and IV in the configuration |
 | SMTP, LDAP passwords as attributes and settings | Plain text in configuration and settings files |
 
+## Master key outside the machine: key wrappers
+
+`FileSecretStore` takes any `IKeyWrapper`. Besides `MasterKeyWrapper` (master key of the operating system) there are
+wrappers whose key never leaves a device or service:
+
+| Wrapper | Package | Key | Context binding | Recovery file | Rotation |
+| --- | --- | --- | --- | --- | --- |
+| `MasterKeyWrapper` | `ImtCryptPck` | 32 bytes from `PlatformMasterKeySource` (DPAPI, Keychain, systemd credential, key file) | AES-GCM AAD | yes | new key, old one replaced |
+| `Pkcs11KeyWrapper` | `ImtCryptPck` | AES-256 in an HSM, smart card or TPM (tpm2-pkcs11), sensitive and not extractable | AES-GCM AAD in the token | no: back up the token | new key; the old one is kept as `<KeyLabel>.retired.<ID>` |
+| `TpmKeyWrapper` | `ImtCryptPck` | RSA-2048 in the TPM of a Windows machine (Platform Crypto Provider) | hash of the context inside the RSA-OAEP data | no: the key dies with the machine | no |
+| `VaultTransitKeyWrapper` | `ImtComPck` | derived `aes256-gcm96` transit key in HashiCorp Vault or OpenBao | Vault key derivation context | no: back up Vault | Vault adds a key version; old versions still decrypt |
+
+### PKCS#11
+
+- `ModulePath`, `TokenLabel`, `KeyLabel` (`imtcore-master-key`), `PinFilePath` (one line; `$CREDENTIALS_DIRECTORY`
+  in the path is replaced, so a systemd credential can hold the PIN).
+- The key is created on the first secret: `CKM_AES_KEY_GEN`, `CKA_TOKEN`, `CKA_PRIVATE`, `CKA_SENSITIVE`,
+  not `CKA_EXTRACTABLE`, a random `CKA_ID`. Two keys with the same label are an error.
+- A wrong PIN or a missing token is an error, never a missing key.
+- Tested with SoftHSM 2. Linux TPM: `tpm2-pkcs11`.
+
+### Windows TPM
+
+- `KeyName`, `MachineKey`. Windows only; elsewhere the key is reported as not available.
+- Not tested on Windows yet. Use it where the secrets can be set again after a hardware loss, or keep them elsewhere.
+
+### Vault / OpenBao
+
+- `Address`, `Namespace`, `Mount` (`transit`), `KeyName`, and either `TokenFilePath` (e.g. the sink of Vault Agent)
+  or AppRole (`AppRoleMount`, `RoleIdFilePath`, `SecretIdFilePath`). A refused token leads to one new login.
+- TLS is always verified; `CaCertificatePath` adds the CA of the Vault server.
+- The key must be derived (`derived=true`); a key without derivation is refused, because it would not bind the context.
+- Policy for the application: `create`/`read` on `transit/keys/<KeyName>`, `update` on `transit/encrypt/<KeyName>`,
+  `transit/decrypt/<KeyName>` and `transit/keys/<KeyName>/rotate`.
+
+A store shared by several servers (a cluster) needs a key all of them reach: PKCS#11 network HSM or Vault; or the same
+local master key restored on each machine from one recovery file.
+
 ## Recovery of the master key
 
 A master key kept by DPAPI, a TPM-bound systemd credential or the Keychain cannot be moved to another machine.
@@ -190,7 +228,5 @@ DPAPI of the account).
 ## Phases
 
 1. Done: `ISecretStore`, envelope encryption, file store, master key of Windows, macOS and Linux.
-2. Done in this change: recovery file, rotation, `SecretStoreTool`. Next: database, SMTP and LDAP passwords and the
-   key of the second factor (MFA) as named secrets, with migration of existing settings.
-3. Master key in a TPM (Windows CNG Platform Crypto Provider), HSM (PKCS#11) or Vault/OpenBao Transit as further
-   `IKeyWrapper`s; a store in the database for clusters.
+2. Done: recovery file, rotation, `SecretStoreTool`; database and SMTP passwords and the JWT key as `SecretParam`s.
+3. In this change: PKCS#11, Windows TPM and Vault key wrappers. Open: the key of the second factor (MFA) as a secret.
