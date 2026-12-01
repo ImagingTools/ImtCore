@@ -10,6 +10,8 @@ import imtauthContractsSdl 1.0
  * Filter chip choosing the documents of a collection by the contracts they are shared under:
  * shared under any contract, under none, or under one contract of the organization.
  * Without a selection all documents are listed. The choice is sent as a request header, not as a field filter.
+ * The contracts come from GetContracts; a member who may not view the contracts gets the ones documents
+ * can be shared under from GetRelatedTenants, which every member reads.
  */
 OptionsFilterDelegate {
 	id: filterDelegate
@@ -35,6 +37,18 @@ OptionsFilterDelegate {
 		}
 	}
 
+	function addContract(contractId, number, name){
+		if (contractId === ""){
+			return
+		}
+
+		filterDelegate.createAndAddOption(contractId, number !== "" ? number + " " + name : name, "", true)
+	}
+
+	function loadSharingContracts(){
+		getRelatedTenantsSender.send(getContractsInput)
+	}
+
 	ContractTenantInput {
 		id: getContractsInput
 	}
@@ -46,16 +60,42 @@ OptionsFilterDelegate {
 		gqlCommandId: ImtauthContractsSdlCommandIds.s_getContracts
 
 		function onResult(data){
-			let contracts = data && data.contracts ? data.contracts : []
-			for (let i = 0; i < contracts.length; i++){
-				let contractId = contracts[i].id ? String(contracts[i].id) : ""
-				if (contractId === "" || contracts[i].state === "Draft"){
-					continue
-				}
+			if (!data || (data.errorMessage && data.errorMessage !== "")){
+				filterDelegate.loadSharingContracts()
+				return
+			}
 
-				let number = contracts[i].number ? String(contracts[i].number) : ""
-				let name = contracts[i].name ? String(contracts[i].name) : ""
-				filterDelegate.createAndAddOption(contractId, number !== "" ? number + " " + name : name, "", true)
+			let contracts = data.contracts ? data.contracts : []
+			for (let i = 0; i < contracts.length; i++){
+				if (contracts[i].state !== "Draft"){
+					filterDelegate.addContract(contracts[i].id ? String(contracts[i].id) : "", contracts[i].number ? String(contracts[i].number) : "", contracts[i].name ? String(contracts[i].name) : "")
+				}
+			}
+		}
+
+		function onError(message, type){
+			filterDelegate.loadSharingContracts()
+		}
+	}
+
+	// The contracts documents can be shared under now, once each
+	GqlSdlRequestSender {
+		id: getRelatedTenantsSender
+
+		gqlCommandId: ImtauthContractsSdlCommandIds.s_getRelatedTenants
+
+		function onResult(data){
+			let addedIds = []
+			let tenants = data && data.relatedTenants ? data.relatedTenants : []
+			for (let i = 0; i < tenants.length; i++){
+				let contracts = tenants[i].sharingContracts ? tenants[i].sharingContracts : []
+				for (let j = 0; j < contracts.length; j++){
+					let contractId = contracts[j].contractId ? String(contracts[j].contractId) : ""
+					if (addedIds.indexOf(contractId) < 0){
+						addedIds.push(contractId)
+						filterDelegate.addContract(contractId, contracts[j].number ? String(contracts[j].number) : "", contracts[j].name ? String(contracts[j].name) : "")
+					}
+				}
 			}
 		}
 	}

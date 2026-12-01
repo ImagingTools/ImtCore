@@ -311,23 +311,15 @@ bool CDocumentShareManagerComp::RemoveShares(const QByteArrayList& shareIds)
 
 bool CDocumentShareManagerComp::SetShareStatus(const QByteArrayList& shareIds, IDocumentShareInfo::ShareStatus status)
 {
-	for (const QByteArray& shareId : shareIds){
-		IDocumentShareInfoUniquePtr sharePtr = GetShare(shareId);
-		if (!sharePtr.IsValid()){
+	return ChangeShares(shareIds, [status](IDocumentShareInfo& share){
+		if (share.GetStatus() == status){
 			return false;
 		}
 
-		if (sharePtr->GetStatus() != status){
-			sharePtr->SetStatus(status);
-			sharePtr->SetUpdatedAt(QDateTime::currentDateTimeUtc());
+		share.SetStatus(status);
 
-			if (!StoreShare(*sharePtr, false)){
-				return false;
-			}
-		}
-	}
-
-	return true;
+		return true;
+	});
 }
 
 
@@ -360,24 +352,16 @@ bool CDocumentShareManagerComp::SetShareDistribution(const QByteArrayList& share
 		}
 	}
 
-	for (const QByteArray& shareId : shareIds){
-		IDocumentShareInfoUniquePtr sharePtr = GetShare(shareId);
-		if (!sharePtr.IsValid()){
+	return ChangeShares(shareIds, [mode, &targetGroupIds](IDocumentShareInfo& share){
+		if (share.GetDistributionMode() == mode && share.GetTargetGroupIds() == targetGroupIds){
 			return false;
 		}
 
-		if (sharePtr->GetDistributionMode() != mode || sharePtr->GetTargetGroupIds() != targetGroupIds){
-			sharePtr->SetDistributionMode(mode);
-			sharePtr->SetTargetGroupIds(targetGroupIds);
-			sharePtr->SetUpdatedAt(QDateTime::currentDateTimeUtc());
+		share.SetDistributionMode(mode);
+		share.SetTargetGroupIds(targetGroupIds);
 
-			if (!StoreShare(*sharePtr, false)){
-				return false;
-			}
-		}
-	}
-
-	return true;
+		return true;
+	});
 }
 
 
@@ -391,25 +375,17 @@ bool CDocumentShareManagerComp::UpdateShares(
 		return false;
 	}
 
-	for (const QByteArray& shareId : shareIds){
-		IDocumentShareInfoUniquePtr sharePtr = GetShare(shareId);
-		if (!sharePtr.IsValid()){
+	return ChangeShares(shareIds, [accessLevel, &validUntil, &message](IDocumentShareInfo& share){
+		if (share.GetAccessLevel() == accessLevel && share.GetValidUntil() == validUntil && share.GetMessage() == message){
 			return false;
 		}
 
-		if (sharePtr->GetAccessLevel() != accessLevel || sharePtr->GetValidUntil() != validUntil || sharePtr->GetMessage() != message){
-			sharePtr->SetAccessLevel(accessLevel);
-			sharePtr->SetValidUntil(validUntil);
-			sharePtr->SetMessage(message);
-			sharePtr->SetUpdatedAt(QDateTime::currentDateTimeUtc());
+		share.SetAccessLevel(accessLevel);
+		share.SetValidUntil(validUntil);
+		share.SetMessage(message);
 
-			if (!StoreShare(*sharePtr, false)){
-				return false;
-			}
-		}
-	}
-
-	return true;
+		return true;
+	});
 }
 
 
@@ -926,6 +902,85 @@ bool CDocumentShareManagerComp::StoreShare(const IDocumentShareInfo& shareInfo, 
 	++m_sharesRevision;
 
 	return retVal;
+}
+
+
+bool CDocumentShareManagerComp::ChangeShares(const QByteArrayList& shareIds, const ShareChange& change)
+{
+	QMutexLocker batchLocker(&m_batchMutex);
+
+	// Every share is read before any is stored, so a share that cannot be read changes nothing
+	DocumentShares previousShares;
+	DocumentShares changedShares;
+	QByteArrayList readIds;
+	QByteArrayList entityIds;
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	for (const QByteArray& shareId : shareIds){
+		if (readIds.contains(shareId)){
+			continue;
+		}
+
+		readIds.append(shareId);
+
+		IDocumentShareInfoUniquePtr sharePtr = GetShare(shareId);
+		IDocumentShareInfoUniquePtr previousPtr = m_shareFactoryCompPtr.CreateInstance();
+		if (!sharePtr.IsValid() || !previousPtr.IsValid() || !previousPtr->CopyFrom(*sharePtr)){
+			return false;
+		}
+
+		if (change(*sharePtr)){
+			sharePtr->SetUpdatedAt(now);
+			if (!entityIds.contains(sharePtr->GetEntityId())){
+				entityIds.append(sharePtr->GetEntityId());
+			}
+
+			previousShares.append(IDocumentShareInfoSharedPtr::CreateFromUnique(std::move(previousPtr)));
+			changedShares.append(IDocumentShareInfoSharedPtr::CreateFromUnique(std::move(sharePtr)));
+		}
+	}
+
+	if (changedShares.isEmpty()){
+		return true;
+	}
+
+	const bool isTransactionUsed = m_transactionManagerCompPtr.IsValid() && m_transactionManagerCompPtr->StartTransaction();
+	if (m_transactionManagerCompPtr.IsValid() && !isTransactionUsed){
+		SendWarningMessage(0, QStringLiteral("The transaction of the document shares could not be started, a failed change is taken back share by share"), "CDocumentShareManagerComp");
+	}
+
+	int storedCount = 0;
+	for (const IDocumentShareInfoSharedPtr& sharePtr : std::as_const(changedShares)){
+		if (!StoreShare(*sharePtr, false)){
+			break;
+		}
+
+		++storedCount;
+	}
+
+	const bool isStored = storedCount == changedShares.size();
+	if (isTransactionUsed){
+		if (isStored && m_transactionManagerCompPtr->EndTransaction()){
+			return true;
+		}
+
+		m_transactionManagerCompPtr->CancelTransaction();
+	}
+	else if (isStored){
+		return true;
+	}
+	else{
+		for (int i = 0; i < storedCount; ++i){
+			if (!StoreShare(*previousShares[i], false)){
+				SendErrorMessage(0, QStringLiteral("The document share '%1' of a failed change could not be taken back").arg(QString::fromUtf8(previousShares[i]->GetShareId())), "CDocumentShareManagerComp");
+			}
+		}
+	}
+
+	// The lists showing the documents read the shares again
+	const ChangeSet changeSet = CreateSharesChangeSet(entityIds);
+	istd::CChangeNotifier changeNotifier(this, &changeSet);
+
+	return false;
 }
 
 

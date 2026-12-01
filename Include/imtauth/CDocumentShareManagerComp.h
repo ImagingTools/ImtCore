@@ -4,6 +4,7 @@
 
 // STL includes
 #include <atomic>
+#include <functional>
 
 // Qt includes
 #include <QtCore/QHash>
@@ -121,6 +122,15 @@ private:
 	DocumentShares FindShares(const QByteArray& fieldId, const QByteArray& value, bool* isReadPtr = nullptr) const;
 	bool StoreShare(const IDocumentShareInfo& shareInfo, bool isNew);
 	static ChangeSet CreateSharesChangeSet(const QByteArrayList& entityIds);
+
+	/// Changes a share; false when it stays as it is
+	typedef std::function<bool(IDocumentShareInfo& share)> ShareChange;
+	/**
+		Change the stored shares together: every share is read first, then the changed ones are stored all or none,
+		in a transaction, or without one by putting back the shares as they were.
+		\return False when a share could not be read or stored; nothing is changed then.
+	*/
+	bool ChangeShares(const QByteArrayList& shareIds, const ShareChange& change);
 
 private:
 	I_REF(imtbase::IObjectCollection, m_shareCollectionCompPtr);

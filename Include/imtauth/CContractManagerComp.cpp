@@ -1151,7 +1151,18 @@ bool CContractManagerComp::RecordDocumentEvents(const QByteArray& productId, con
 
 		if (!contracts.contains(event.contractId)){
 			IContractInfoUniquePtr contractPtr = ReadContract(event.contractId);
-			if (!contractPtr.IsValid() || contractPtr->GetProductId() != productId){
+
+			// A read that failed may be an outage of the storage: the product sends the events again, up to its limit
+			if (!contractPtr.IsValid()){
+				errorMessage = QStringLiteral("The contract '%1' could not be read").arg(QString::fromUtf8(event.contractId));
+				if (isRetryablePtr != nullptr){
+					*isRetryablePtr = true;
+				}
+
+				return false;
+			}
+
+			if (contractPtr->GetProductId() != productId){
 				errorMessage = QStringLiteral("The contract '%1' is not one of the product").arg(QString::fromUtf8(event.contractId));
 
 				return false;
