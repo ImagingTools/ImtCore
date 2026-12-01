@@ -54,6 +54,8 @@ export const hooks = {
 	// (item) => void: the x, y, width or height of an item that has change handlers got another value.
 	geometry: null,
 	changeSignal: null,
+	// (fn) => the function to keep for a signal connected by a script (Engine.keepFile)
+	keepFile: null,
 	initializeProperty: null,
 	release: null,
 	// > 0 while the engine itself writes a value (a binding result, an initial value): such writes keep the binding.
@@ -972,11 +974,11 @@ export class Item {
 			// signal.connect(fn) / signal.disconnect(fn)
 			emit.connect = (fn) => {
 				if (typeof fn !== 'function') return;
-				signal.handlers.push(fn);
+				signal.handlers.push(hooks.keepFile === null ? fn : hooks.keepFile(fn));
 				linkToOwner(this, fn, () => emit.disconnect(fn));
 			};
 			emit.disconnect = (fn) => {
-				const at = signal.handlers.indexOf(fn);
+				const at = signal.handlers.findIndex((handler) => handler === fn || handler.$original === fn);
 				if (at >= 0) signal.handlers.splice(at, 1);
 			};
 			Object.defineProperty(this, name, {

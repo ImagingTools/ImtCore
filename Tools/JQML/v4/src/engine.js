@@ -652,6 +652,7 @@ export class Engine {
 		// Properties that a derived component declares again (see scopeOverrides): their names, and the file of the script that runs
 		this.overriddenNames = new Set();
 		this.codeFile = null;
+		this.keptFunctions = new WeakMap(); // function -> file -> the function that runs it for that file (keepFile)
 		this.completing = 0; // > 0 while Component.onCompleted handlers run
 		this.indexTrack = null; // items that receive the `index` of the ListView delegate being created
 		this.deferred = []; // signals emitted meanwhile, delivered afterwards
@@ -746,10 +747,13 @@ export class Engine {
 			size: (width, height) => ({ width, height }),
 			md5: (text) => md5(text),
 			rect: (x, y, width, height) => ({ x, y, width, height }),
-			callLater: (fn, ...args) => setTimeout(() => engine.guard(() => fn(...args), 'Qt.callLater', 0), 0),
+			callLater: (fn, ...args) => {
+				const later = engine.keepFile(fn);
+				setTimeout(() => engine.guard(() => later(...args), 'Qt.callLater', 0), 0);
+			},
 			binding: (fn) => {
 				if (typeof fn !== 'function') throw new QmlError('Qt.binding needs a function');
-				return new BindingValue(fn);
+				return new BindingValue(engine.keepFile(fn));
 			},
 			rgba: (r, g, b, a = 1) => rgbaString(r, g, b, a),
 			hsla: (h, s, l, a = 1) => hslaString(h, s, l, a),
@@ -847,6 +851,7 @@ export class Engine {
 			if (this.host !== null) this.host.$update();
 		};
 		hooks.changed = (item, name) => this.fireChanged(item, name);
+		hooks.keepFile = (fn) => this.keepFile(fn);
 		hooks.changeSignal = (item, name) => this.defineChangeSignal(item, name);
 		hooks.instantiateType = (type, parent) => this.instantiateType(type, parent);
 		hooks.createComponent = (url, second, third) => this.createComponent(url, second, third);
@@ -1312,6 +1317,32 @@ export class Engine {
 				engine.codeFile = outer;
 			}
 		};
+	}
+
+	// A function that a script hands over to be called later (a signal, Qt.callLater, Qt.binding) keeps the file of that script: the
+	// callback of a base component means the properties of the base whenever and by whomever it is called. The same function handed
+	// over again from the same file is the same function, and `$original` lets a disconnect find it.
+	keepFile(fn) {
+		const file = this.codeFile;
+		if (file === null || typeof fn !== 'function') return fn;
+		let byFile = this.keptFunctions.get(fn);
+		if (byFile === undefined) this.keptFunctions.set(fn, (byFile = new Map()));
+		let kept = byFile.get(file);
+		if (kept === undefined) {
+			const engine = this;
+			kept = function (...args) {
+				const outer = engine.codeFile;
+				engine.codeFile = file;
+				try {
+					return fn.apply(this, args);
+				} finally {
+					engine.codeFile = outer;
+				}
+			};
+			kept.$original = fn;
+			byFile.set(file, kept);
+		}
+		return kept;
 	}
 
 	// What the engine does by itself (writes the value of a binding, makes an object, polls a change handler) is not done by the
@@ -3293,7 +3324,8 @@ export class Engine {
 		const signal = () => {};
 		signal.connect = (fn) => {
 			if (typeof fn !== 'function') return;
-			const handler = { item, property: name, name: signalName, fn: () => fn(), line: 0, file: '', last: item[name], hasLast: true, failed: false, source: fn };
+			const kept = this.keepFile(fn);
+			const handler = { item, property: name, name: signalName, fn: () => kept(), line: 0, file: '', last: item[name], hasLast: true, failed: false, source: fn };
 			connected.push(handler);
 			this.addChangeHandler(handler);
 			linkToOwner(item, fn, () => signal.disconnect(fn));
