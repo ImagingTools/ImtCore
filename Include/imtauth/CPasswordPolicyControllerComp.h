@@ -48,6 +48,26 @@ const int MAX_PASSWORD_HISTORY_DEPTH_SETTING = 24;
 } // namespace PasswordPolicyDefaults
 
 
+class CPasswordPolicySettingsCompBase: public icomp::CComponentBase
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_BASE_COMPONENT(CPasswordPolicySettingsCompBase);
+		I_ASSIGN(m_minPasswordLengthParamCompPtr, "MinPasswordLengthParam", "Minimum password length, a setting of the server (at least 8); MinPasswordLength when unset or not a number", false, "MinPasswordLengthParam");
+		I_ASSIGN(m_passwordHistoryDepthParamCompPtr, "PasswordHistoryDepthParam", "Remembered password generations, a setting of the server (0-24); PasswordHistoryDepth when unset or not a number", false, "PasswordHistoryDepthParam");
+		I_ASSIGN(m_minPasswordAgeParamCompPtr, "MinPasswordAgeParam", "Minimum password age in days, a setting of the server; MinPasswordAge when unset or not a number", false, "MinPasswordAgeParam");
+		I_ASSIGN(m_maxPasswordAgeParamCompPtr, "MaxPasswordAgeParam", "Maximum password age in days (0 = no expiry), a setting of the server; MaxPasswordAge when unset or not a number", false, "MaxPasswordAgeParam");
+	I_END_COMPONENT;
+
+protected:
+	I_REF(iprm::ITextParam, m_minPasswordLengthParamCompPtr);
+	I_REF(iprm::ITextParam, m_passwordHistoryDepthParamCompPtr);
+	I_REF(iprm::ITextParam, m_minPasswordAgeParamCompPtr);
+	I_REF(iprm::ITextParam, m_maxPasswordAgeParamCompPtr);
+};
+
+
 /**
 	Configurable password policy component implementing password strength,
 	password history (reuse) and password lifetime checks according to
@@ -61,11 +81,11 @@ const int MAX_PASSWORD_HISTORY_DEPTH_SETTING = 24;
 	number falls back to the attribute; a minimum length below 8 is raised to 8.
 */
 class CPasswordPolicyControllerComp:
-			public icomp::CComponentBase,
+			public CPasswordPolicySettingsCompBase,
 			virtual public imtauth::IPasswordPolicy
 {
 public:
-	typedef icomp::CComponentBase BaseClass;
+	typedef CPasswordPolicySettingsCompBase BaseClass;
 
 	I_BEGIN_COMPONENT(CPasswordPolicyControllerComp);
 		I_REGISTER_INTERFACE(imtauth::IPasswordPolicy);
@@ -78,10 +98,6 @@ public:
 		I_ASSIGN(m_rejectLoginAsPasswordAttrPtr, "RejectLoginAsPassword", "Reject passwords equal to the login", false, PasswordPolicyDefaults::REJECT_LOGIN_AS_PASSWORD);
 		I_ASSIGN(m_blocklistFilePathAttrPtr, "BlocklistFilePath", "Path to a text file with blocked passwords (one per line)", false, "");
 		I_ASSIGN(m_useCommonPasswordListAttrPtr, "UseCommonPasswordList", "Refuse the frequently used passwords of the compiled-in list", false, PasswordPolicyDefaults::USE_COMMON_PASSWORD_LIST);
-		I_ASSIGN(m_minPasswordLengthParamCompPtr, "MinPasswordLengthParam", "Minimum password length, a setting of the server (at least 8); MinPasswordLength when unset or not a number", false, "MinPasswordLengthParam");
-		I_ASSIGN(m_passwordHistoryDepthParamCompPtr, "PasswordHistoryDepthParam", "Remembered password generations, a setting of the server (0-24); PasswordHistoryDepth when unset or not a number", false, "PasswordHistoryDepthParam");
-		I_ASSIGN(m_minPasswordAgeParamCompPtr, "MinPasswordAgeParam", "Minimum password age in days, a setting of the server; MinPasswordAge when unset or not a number", false, "MinPasswordAgeParam");
-		I_ASSIGN(m_maxPasswordAgeParamCompPtr, "MaxPasswordAgeParam", "Maximum password age in days (0 = no expiry), a setting of the server; MaxPasswordAge when unset or not a number", false, "MaxPasswordAgeParam");
 		I_ASSIGN(m_passwordHistoryDepthAttrPtr, "PasswordHistoryDepth", "Number of previous password generations that may not be reused (0 = disabled)", false, PasswordPolicyDefaults::PASSWORD_HISTORY_DEPTH);
 		I_ASSIGN(m_minPasswordAgeAttrPtr, "MinPasswordAge", "Minimum password age in days before the password may be changed again (0 = disabled)", false, PasswordPolicyDefaults::MIN_PASSWORD_AGE);
 		I_ASSIGN(m_maxPasswordAgeAttrPtr, "MaxPasswordAge", "Maximum password age in days before the password expires (0 = disabled)", false, PasswordPolicyDefaults::MAX_PASSWORD_AGE);
@@ -111,10 +127,6 @@ private:
 	I_ATTR(bool, m_rejectLoginAsPasswordAttrPtr);
 	I_ATTR(QString, m_blocklistFilePathAttrPtr);
 	I_ATTR(bool, m_useCommonPasswordListAttrPtr);
-	I_REF(iprm::ITextParam, m_minPasswordLengthParamCompPtr);
-	I_REF(iprm::ITextParam, m_passwordHistoryDepthParamCompPtr);
-	I_REF(iprm::ITextParam, m_minPasswordAgeParamCompPtr);
-	I_REF(iprm::ITextParam, m_maxPasswordAgeParamCompPtr);
 	I_ATTR(int, m_passwordHistoryDepthAttrPtr);
 	I_ATTR(int, m_minPasswordAgeAttrPtr);
 	I_ATTR(int, m_maxPasswordAgeAttrPtr);
@@ -136,5 +148,4 @@ private:
 
 
 } // namespace imtauth
-
 
