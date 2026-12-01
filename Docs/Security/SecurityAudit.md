@@ -18,13 +18,14 @@ password, a token or a hash.
 | `TokenRevoked` | success / failure | `PersonalAccessTokenManager` | token revoked or deleted |
 | `PasswordChanged` | success | `UserController` | the user changed his password with the old one |
 | `PasswordReset` | success | `UserController`, `UserCollectionDocumentService` | password set by an administrator, by account recovery or in the user editor |
-| `UserCreated` | success | `UserController`, `UserCollectionDocumentService` | self-registration, superuser at setup, user editor |
+| `UserCreated` | success | `UserController`, `UserCollectionDocumentService` | self-registration, created by a signed-in user or an administrator (the caller is the actor), superuser at setup, user editor |
 | `UserRightsChanged` | success | `UserCollectionDocumentService` | administrator flag, account state, groups, roles or permissions changed (added and removed IDs) |
 | `ConfigurationChanged` | success | `SettingsAudit` | groups of the settings changed (only the group names, never the values) |
 
-In the user editor, events are collected when the change is made. They are reported once the document is saved, so a
-change that is discarded is no event. A hash renewed at sign-in (see PasswordHashing.md) keeps the password change time,
-so it is not reported as a password change.
+In the user editor, events are reported once the document is saved: the saved user is compared with the user as last
+saved (or as opened), so a change that is discarded or undone is no event. The state is dropped when the last user holding
+the document closes it. The first local password of an existing account is reported as `PasswordReset`. A hash renewed at
+sign-in (see PasswordHashing.md) keeps the password change time, so it is not reported as a password change.
 
 ## Format
 
@@ -41,7 +42,7 @@ One JSON object per line (UTF-8), in UTC. Empty fields are left out:
 | `details` | short text; at most 1024 characters, other fields at most 256 |
 
 Before a text is written, these are masked:
-- `imt_pat_…` and `imt_ort_…` tokens;
+- `imt_pat_…`, `imt_ort_…` and `imt_srv_…` tokens;
 - JWTs;
 - `Bearer …` values;
 - PBKDF2 strings;
@@ -60,8 +61,10 @@ Control characters are replaced.
 | `ForwardToLog` | true | Also send each event to the application log (`Log`), source `SecurityAudit`. |
 | `UseSyslog` | false | Also send each event to syslog, facility `authpriv` (Unix only). |
 
-A new file is created readable and writable by its owner only. On Windows, the ACL of the folder applies, so the folder
-must be protected. A write error is reported once to the application log until a write succeeds again.
+A new file is created readable and writable by its owner only, on Unix in one step with mode 0600; an existing file with a
+wider mode is restricted, and the line is not written if this fails. On Windows, the ACL of the folder applies, so the
+folder must be protected. If the rotation fails, the line is not written, so the file does not grow without limit. A write
+or rotation error is reported once to the application log until a write succeeds again.
 
 Components that report events have an optional reference `SecurityAuditLog`:
 - `AuthorizationController`;

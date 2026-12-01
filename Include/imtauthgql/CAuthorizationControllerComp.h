@@ -3,7 +3,6 @@
 
 
 // ImtCore includes
-#include <imtservergql/CGqlRequestHandlerCompBase.h>
 #include <imtbase/IObjectCollection.h>
 #include <imtcrypt/IHashGenerator.h>
 #include <imtauth/ICredentialController.h>
@@ -11,25 +10,18 @@
 #include <imtauth/ISecurityAuditLog.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauth/IJwtSessionController.h>
-#include <imtauth/IPasswordPolicy.h>
 #include <imtauth/IPersonalAccessTokenManager.h>
-#include <imtauth/ITenantManager.h>
-#include <imtauth/ITenantMembershipManager.h>
-#include <imtauth/ITenantEntityBindingManager.h>
-#include <imtauth/IDelegatedAccess.h>
-#include <imtauth/IRoleInfoProvider.h>
-#include <imtauth/IExternalLoginController.h>
-#include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Authorization_fwd.h>
+#include <imtauthgql/CAuthorizationControllerCompBase.h>
 
 
 namespace imtauthgql
 {
 
 
-class CAuthorizationControllerComp: public sdl::V1_0::imtauth::CAuthorizationGqlHandlerCompBase
+class CAuthorizationControllerComp: public CAuthorizationControllerCompBase
 {
 public:
-	typedef sdl::V1_0::imtauth::CAuthorizationGqlHandlerCompBase BaseClass;
+	typedef CAuthorizationControllerCompBase BaseClass;
 
 	I_BEGIN_COMPONENT(CAuthorizationControllerComp);
 		I_ASSIGN(m_userCollectionCompPtr, "UserCollection", "User collection", true, "UserCollection");
@@ -41,13 +33,6 @@ public:
 		I_ASSIGN(m_jwtSessionControllerCompPtr, "JwtSessionController", "JWT session controller", false, "JwtSessionController");
 		I_ASSIGN(m_personalAccessTokenManagerCompPtr, "PersonalAccessTokenManager", "Personal access token manager", false, "PersonalAccessTokenManager");
 		I_ASSIGN(m_patPrefixAttrPtr, "PatPrefix", "Personal access token prefix", false, "imt_pat_");
-		I_ASSIGN(m_tenantManagerCompPtr, "TenantManager", "Tenant manager", false, "TenantManager");
-		I_ASSIGN(m_tenantMembershipManagerCompPtr, "TenantMembershipManager", "Tenant membership manager", false, "TenantMembershipManager");
-		I_ASSIGN(m_bindingManagerCompPtr, "BindingManager", "Tenant entity binding manager for tenant-scoped adaptation of user roles/groups/permissions", false, "TenantEntityBindingManager");
-		I_ASSIGN(m_delegatedAccessCompPtr, "DelegatedAccess", "Permissions given to the users by the contracts of the organizations", false, "ContractDelegatedAccess");
-		I_ASSIGN(m_roleInfoProviderCompPtr, "RoleInfoProvider", "Role info provider (used for delegated role product validation)", false, "RoleInfoProvider");
-		I_ASSIGN(m_passwordPolicyCompPtr, "PasswordPolicy", "Password policy for password lifetime checks", false, "PasswordPolicy");
-		I_ASSIGN(m_externalLoginControllerCompPtr, "ExternalLoginController", "Sign-in with external identity providers", false, "ExternalLoginController");
 	I_END_COMPONENT;
 
 protected:
@@ -156,16 +141,9 @@ protected:
 	I_REF(imtbase::IObjectCollection, m_userConnectionCollectionCompPtr);
 	I_REF(imtauth::IJwtSessionController, m_jwtSessionControllerCompPtr);
 	I_REF(imtauth::IPersonalAccessTokenManager, m_personalAccessTokenManagerCompPtr);
-	I_REF(imtauth::ITenantManager, m_tenantManagerCompPtr);
-	I_REF(imtauth::ITenantMembershipManager, m_tenantMembershipManagerCompPtr);
-	I_REF(imtauth::ITenantEntityBindingManager, m_bindingManagerCompPtr);
-	I_REF(imtauth::IDelegatedAccess, m_delegatedAccessCompPtr);
-	I_REF(imtauth::IRoleInfoProvider, m_roleInfoProviderCompPtr);
-	I_REF(imtauth::IPasswordPolicy, m_passwordPolicyCompPtr);
 	I_MULTIREF(imtauth::ICredentialController, m_credentialControllersCompPtr);
 	I_REF(imtauth::IAccountLockoutController, m_accountLockoutControllerCompPtr);
 	I_REF(imtauth::ISecurityAuditLog, m_securityAuditLogCompPtr);
-	I_REF(imtauth::IExternalLoginController, m_externalLoginControllerCompPtr);
 	I_MULTIATTR(QByteArray, m_systemIdsAttrPtr);
 	I_ATTR(QByteArray, m_patPrefixAttrPtr);
 };

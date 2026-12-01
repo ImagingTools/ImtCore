@@ -3,6 +3,7 @@
 
 
 // Qt includes
+#include <QtCore/QFile>
 #include <QtCore/QMutex>
 
 // ACF includes
@@ -21,9 +22,11 @@ namespace imtauth
 /**
 	Security audit trail written as JSON lines to its own file, separate from the application log.
 
-	- The file is created readable and writable by the owner only (on Windows the folder ACL applies).
+	- The file is created readable and writable by the owner only (on Windows the folder ACL applies); on Unix an existing
+	  file with a wider mode is restricted, and a line is not written if this fails.
 	- It is rotated by size: when the next line would exceed MaxFileSize, the file becomes <name>.1, older files move
-	  one number up and the oldest beyond MaxFileCount is removed.
+	  one number up and the oldest beyond MaxFileCount is removed. If the rotation fails, the line is not written and the
+	  write error is reported, so the file does not grow without limit.
 	- Each event is also sent to the application log (Log) and, on Unix, optionally to syslog (facility authpriv).
 	- Tokens, JWTs and password hashes that slip into a text are masked; fields are cut to a fixed length.
 	- An administrator can switch the trail off (EnabledParam): the opt-out required by the CRA.
@@ -76,8 +79,18 @@ protected:
 private:
 	bool IsEnabled() const;
 	QString GetFilePath() const;
+	/**
+		Append a line, rotating the file first if needed. Fails if the file cannot be rotated or protected.
+	*/
 	bool AppendLine(const QString& filePath, const QByteArray& line) const;
-	void RotateFiles(const QString& filePath) const;
+	/**
+		Open the file for appending, created or restricted to be readable and writable by the owner only.
+	*/
+	static bool OpenOwnerOnly(QFile& file);
+	/**
+		\return \c false if a file could not be removed or renamed.
+	*/
+	bool RotateFiles(const QString& filePath) const;
 
 	I_ATTR(QString, m_filePathAttrPtr);
 	I_REF(ifile::IFileNameParam, m_fileNameParamCompPtr);

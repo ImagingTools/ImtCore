@@ -331,11 +331,14 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateAu
 		// Every sign-in ends here: the session belongs to the server the request came through
 		const imtgql::IGqlContext* requestContextPtr = imtgql::CGqlRequestContextManager::GetContext();
 		userSession.productId = requestContextPtr != nullptr ? requestContextPtr->GetServerProductId() : QByteArray();
-		if (m_jwtSessionControllerCompPtr->CreateNewSession(objectId, QByteArray(), userSession)){
-			payload.refreshToken = userSession.refreshToken;
-			payload.token = userSession.accessToken;
-			payload.userId = userSession.userId;
+		if (!m_jwtSessionControllerCompPtr->CreateNewSession(objectId, QByteArray(), userSession)){
+			errorMessage = QStringLiteral("Unable to create a session for the user '%1'").arg(QString::fromUtf8(login));
+			return payload;
 		}
+
+		payload.refreshToken = userSession.refreshToken;
+		payload.token = userSession.accessToken;
+		payload.userId = userSession.userId;
 	}
 
 	if (m_userConnectionCollectionCompPtr.IsValid()){
@@ -420,7 +423,7 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateAu
 				errorMessage.isEmpty() ? imtauth::ISecurityAuditLog::O_SUCCESS : imtauth::ISecurityAuditLog::O_FAILURE,
 				userInfo.GetId(),
 				userInfo.GetId(),
-				errorMessage.isEmpty() ? (systemId.isEmpty() ? QStringLiteral("Password") : QStringLiteral("External system '%1'").arg(QString::fromUtf8(systemId))) : QStringLiteral("No session could be created"),
+				errorMessage.isEmpty() ? (systemId.isEmpty() ? QStringLiteral("Password") : QStringLiteral("External system '%1'").arg(QString::fromUtf8(systemId))) : errorMessage,
 				productId);
 
 	if (lifetimeStatus == imtauth::IPasswordPolicy::LS_EXPIRES_SOON){
@@ -970,7 +973,7 @@ sdl::V1_0::imtauth::CExternalLoginPayload CAuthorizationControllerComp::OnComple
 				sessionErrorMessage.isEmpty() ? imtauth::ISecurityAuditLog::O_SUCCESS : imtauth::ISecurityAuditLog::O_FAILURE,
 				userInfoPtr->GetId(),
 				userInfoPtr->GetId(),
-				sessionErrorMessage.isEmpty() ? QStringLiteral("External identity provider") : QStringLiteral("No session could be created"),
+				sessionErrorMessage.isEmpty() ? QStringLiteral("External identity provider") : sessionErrorMessage,
 				result.productId);
 	if (!sessionErrorMessage.isEmpty()){
 		response.message = sessionErrorMessage;

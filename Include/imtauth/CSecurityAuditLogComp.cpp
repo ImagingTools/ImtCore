@@ -12,7 +12,10 @@
 #include <QtCore/QRegularExpression>
 
 #ifdef Q_OS_UNIX
+#include <fcntl.h>
+#include <sys/stat.h>
 #include <syslog.h>
+#include <unistd.h>
 #endif
 
 
@@ -66,7 +69,7 @@ void CSecurityAuditLogComp::ReportSecurityEvent(const Event& event) const
 			// Reported once per failure period, so a full disk does not flood the application log
 			m_isWriteErrorReported = true;
 			locker.unlock();
-			SendErrorMessage(0, QStringLiteral("Unable to write the security audit file '%1'").arg(filePath), "CSecurityAuditLogComp");
+			SendErrorMessage(0, QStringLiteral("Unable to write or rotate the security audit file '%1'").arg(filePath), "CSecurityAuditLogComp");
 			locker.relock();
 		}
 	}
@@ -124,7 +127,7 @@ QByteArray CSecurityAuditLogComp::CreateEventLine(const Event& event, const QDat
 
 QString CSecurityAuditLogComp::SanitizeText(const QString& text, int maxLength)
 {
-	static const QRegularExpression s_tokenExpression(QStringLiteral("imt_(pat|ort)_[A-Za-z0-9._~+/=-]+"));
+	static const QRegularExpression s_tokenExpression(QStringLiteral("imt_(pat|ort|srv)_[A-Za-z0-9._~+/=-]+"));
 	static const QRegularExpression s_jwtExpression(QStringLiteral("eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]*"));
 	static const QRegularExpression s_bearerExpression(QStringLiteral("(?i)bearer\\s+\\S+"));
 	static const QRegularExpression s_kdfHashExpression(QStringLiteral("\\$pbkdf2-[A-Za-z0-9]+\\$[^\\s\"]*"));
@@ -198,18 +201,15 @@ bool CSecurityAuditLogComp::AppendLine(const QString& filePath, const QByteArray
 
 	const qint64 maxFileSize = qMax(*m_maxFileSizeAttrPtr, s_minFileSize);
 	if (fileInfo.exists() && fileInfo.size() + line.size() + 1 > maxFileSize){
-		RotateFiles(filePath);
+		// Without rotation the file would grow without limit
+		if (!RotateFiles(filePath)){
+			return false;
+		}
 	}
 
 	QFile file(filePath);
-	const bool isNew = !file.exists();
-	if (!file.open(QIODevice::WriteOnly | QIODevice::Append)){
+	if (!OpenOwnerOnly(file)){
 		return false;
-	}
-
-	if (isNew){
-		// Owner only: the trail names accounts and must not be readable or alterable by other local users
-		file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
 	}
 
 	const bool isWritten = file.write(line + '\n') == line.size() + 1;
@@ -218,19 +218,67 @@ bool CSecurityAuditLogComp::AppendLine(const QString& filePath, const QByteArray
 }
 
 
-void CSecurityAuditLogComp::RotateFiles(const QString& filePath) const
+bool CSecurityAuditLogComp::OpenOwnerOnly(QFile& file)
+{
+	// Owner only: the trail names accounts and must not be readable or alterable by other local users
+#ifdef Q_OS_UNIX
+	// Created with its mode in one step, so the file is never readable by others, not even briefly
+	const int descriptor = ::open(QFile::encodeName(file.fileName()).constData(), O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, S_IRUSR | S_IWUSR);
+	if (descriptor < 0){
+		return false;
+	}
+
+	// An existing file with a wider mode is restricted too
+	struct stat fileStatus;
+	if (::fstat(descriptor, &fileStatus) != 0){
+		::close(descriptor);
+		return false;
+	}
+
+	if ((fileStatus.st_mode & (S_IRWXG | S_IRWXO)) != 0 && ::fchmod(descriptor, S_IRUSR | S_IWUSR) != 0){
+		::close(descriptor);
+		return false;
+	}
+
+	if (!file.open(descriptor, QIODevice::WriteOnly | QIODevice::Append, QFileDevice::AutoCloseHandle)){
+		::close(descriptor);
+		return false;
+	}
+
+	return true;
+#else
+	const bool isNew = !file.exists();
+	if (!file.open(QIODevice::WriteOnly | QIODevice::Append)){
+		return false;
+	}
+
+	if (isNew && !file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner)){
+		file.close();
+		return false;
+	}
+
+	return true;
+#endif
+}
+
+
+bool CSecurityAuditLogComp::RotateFiles(const QString& filePath) const
 {
 	const int maxFileCount = qMax(*m_maxFileCountAttrPtr, 1);
 
-	QFile::remove(QStringLiteral("%1.%2").arg(filePath).arg(maxFileCount));
+	const QString oldestFilePath = QStringLiteral("%1.%2").arg(filePath).arg(maxFileCount);
+	if (QFile::exists(oldestFilePath) && !QFile::remove(oldestFilePath)){
+		return false;
+	}
+
 	for (int index = maxFileCount - 1; index >= 1; --index){
 		const QString source = QStringLiteral("%1.%2").arg(filePath).arg(index);
-		if (QFile::exists(source)){
-			QFile::rename(source, QStringLiteral("%1.%2").arg(filePath).arg(index + 1));
+		if (QFile::exists(source) && !QFile::rename(source, QStringLiteral("%1.%2").arg(filePath).arg(index + 1))){
+			return false;
 		}
 	}
 
-	QFile::rename(filePath, filePath + QStringLiteral(".1"));
+	return QFile::rename(filePath, filePath + QStringLiteral(".1"));
 }
 
 

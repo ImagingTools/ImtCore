@@ -63,8 +63,9 @@ QList<ISecurityAuditLog::Event> CreateUserChangeAuditEvents(
 		addEvent(SecurityAuditEvents::s_userCreated, QStringLiteral("User editor"));
 	}
 
-	// A new password: the hash and the change time differ (a renewed hash of the same password keeps the time)
-	if (!previousUser.GetPasswordHash().isEmpty() && previousUser.GetPasswordHash() != currentUser.GetPasswordHash()
+	// A new password of an existing user, also the first local one: the hash and the change time differ
+	// (a renewed hash of the same password keeps the time)
+	if (!isNewUser && previousUser.GetPasswordHash() != currentUser.GetPasswordHash()
 				&& previousUser.GetPasswordChangedAt() != currentUser.GetPasswordChangedAt()){
 		addEvent(SecurityAuditEvents::s_passwordReset, QStringLiteral("Set in the user editor"));
 	}

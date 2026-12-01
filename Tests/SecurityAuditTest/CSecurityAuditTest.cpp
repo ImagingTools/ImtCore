@@ -120,6 +120,7 @@ void CSecurityAuditTest::testSanitize_MasksSecrets()
 
 	QCOMPARE(Comp::SanitizeText("token imt_pat_AbC123.def-xyz used", 100), QString("token imt_pat_*** used"));
 	QCOMPARE(Comp::SanitizeText("refresh imt_ort_grant.secret", 100), QString("refresh imt_ort_***"));
+	QCOMPARE(Comp::SanitizeText("server imt_srv_AbC123.def-xyz used", 100), QString("server imt_srv_*** used"));
 	QCOMPARE(Comp::SanitizeText("jwt eyJhbGciOi.eyJzdWIiOiJ.sig_1 end", 100), QString("jwt [jwt] end"));
 	QCOMPARE(Comp::SanitizeText("Authorization: Bearer abc.def", 100), QString("Authorization: Bearer ***"));
 	QCOMPARE(Comp::SanitizeText("hash $pbkdf2-sha256$i=600000$c2FsdA$aGFzaA x", 100), QString("hash [hash] x"));
@@ -286,6 +287,19 @@ void CSecurityAuditTest::testUserChange_RenewedHashIsNoPasswordChange()
 	current.SetPasswordHash("$pbkdf2-sha256$renewed");
 
 	QVERIFY(imtauth::CreateUserChangeAuditEvents(previous, QByteArrayList(), current, "Puma", "Puma", "admin").isEmpty());
+
+	// The first local password of an existing account without one is a password set for the user
+	imtauth::CUserInfo externalUser;
+	externalUser.SetId("carol");
+
+	imtauth::CUserInfo internalUser;
+	internalUser.CopyFrom(externalUser);
+	internalUser.SetPasswordHash("$pbkdf2-sha256$first");
+	internalUser.SetPasswordChangedAt(QDateTime::currentDateTimeUtc());
+
+	const QList<Audit::Event> firstPasswordEvents = imtauth::CreateUserChangeAuditEvents(externalUser, QByteArrayList(), internalUser, "Puma", "Puma", "admin");
+	QCOMPARE(firstPasswordEvents.size(), 1);
+	QCOMPARE(firstPasswordEvents[0].eventId, imtauth::SecurityAuditEvents::s_passwordReset);
 }
 
 

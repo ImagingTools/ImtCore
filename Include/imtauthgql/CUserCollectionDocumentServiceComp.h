@@ -5,6 +5,7 @@
 // Qt includes
 #include <QMap>
 #include <QMutex>
+#include <QSet>
 
 // ImtCore includes
 #include <imtdoc/IDocumentService.h>
@@ -16,6 +17,7 @@
 #include <imtauth/IPasswordPolicy.h>
 #include <imtauth/IAccountLockoutController.h>
 #include <imtauth/ISecurityAuditLog.h>
+#include <imtauth/IUserInfo.h>
 
 // Generated includes
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/UserCollectionDocumentService_fwd.h>
@@ -78,10 +80,28 @@ private:
 	I_REF(imtauth::IAccountLockoutController, m_accountLockoutControllerCompPtr);
 	I_REF(imtauth::ISecurityAuditLog, m_securityAuditLogCompPtr);
 
+	/**
+		The user of a document as last saved, compared with the saved user on the next save.
+	*/
+	struct AuditBaseline
+	{
+		istd::IChangeableSharedPtr userPtr;
+		/// Permissions of the user for permissionsProductId
+		QByteArrayList permissions;
+		QByteArray permissionsProductId;
+		QByteArray rolesProductId;
+		/// Who made the last change
+		QByteArray actorId;
+	};
+
+	void ReportSavedUserChanges(const QByteArray& documentId, const imtauth::IUserInfo& savedUser) const;
+
 	mutable QMutex m_pendingTenantIdsMutex;
 	mutable QMap<QByteArray, QByteArray> m_pendingTenantIds; ///< documentId -> tenantId, stored during OnUpdateUserFromRepresentation
-	/// documentId -> security events of the change, reported once the document is saved
-	mutable QMap<QByteArray, QList<imtauth::ISecurityAuditLog::Event>> m_pendingAuditEvents;
+	/// documentId -> the user as last saved (or as opened), kept while the document is open
+	mutable QMap<QByteArray, AuditBaseline> m_auditBaselines;
+	/// documentId -> users holding the document; the baseline is dropped when the last one closes it
+	mutable QMap<QByteArray, QSet<QByteArray>> m_auditDocumentUserIds;
 };
 
 
