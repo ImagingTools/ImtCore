@@ -76,6 +76,7 @@
 #include <imtauthgql/CTenantDirectoryControllerComp.h>
 #include <imtauthgql/CContractNotificationPublisherComp.h>
 #include <imtauthgql/CRemoteContractControllerComp.h>
+#include <imtauthgql/CRemoteContractDocumentJournalComp.h>
 #include <imtauthgql/CRemoteContractCatalogControllerComp.h>
 #include <imtauthgql/CRemoteTenantDirectoryControllerComp.h>
 
@@ -156,6 +157,7 @@ typedef imtauthgql::CContractCatalogControllerComp ContractCatalogController;
 typedef imtauthgql::CTenantDirectoryControllerComp TenantDirectoryController;
 typedef imtauthgql::CContractNotificationPublisherComp ContractNotificationPublisher;
 typedef imtauthgql::CRemoteContractControllerComp RemoteContractController;
+typedef imtauthgql::CRemoteContractDocumentJournalComp RemoteContractDocumentJournal;
 typedef imtauthgql::CRemoteContractCatalogControllerComp RemoteContractCatalogController;
 typedef imtauthgql::CRemoteTenantDirectoryControllerComp RemoteTenantDirectoryController;
 

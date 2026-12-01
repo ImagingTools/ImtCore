@@ -3,6 +3,7 @@
 
 
 // ImtCore includes
+#include <imtauth/IDocumentShareInfo.h>
 #include <imtsdl/imtsdl.h>
 #include <imtsdl/TElementList.h>
 #include <imtgql/CGqlRequest.h>
@@ -67,6 +68,33 @@ imtauth::RelatedTenantInfos CRemoteContractControllerComp::GetRelatedTenants(con
 		relatedTenant.isEffective = item->isEffective.value_or(false);
 		relatedTenant.relatedContractIds = imtsdl::FromElementList(item->relatedContractIds);
 		relatedTenant.sharingContractIds = imtsdl::FromElementList(item->sharingContractIds);
+		if (item->sharingContracts){
+			for (const istd::TNullableValue<sdlauth::CContractTitle>& titleItem : *item->sharingContracts){
+				if (!titleItem || titleItem->contractId.value_or(QByteArray()).isEmpty()){
+					continue;
+				}
+
+				imtauth::ContractTitle title;
+				title.contractId = titleItem->contractId.value_or(QByteArray());
+				title.number = titleItem->number.value_or(QString());
+				title.name = titleItem->name.value_or(QString());
+				relatedTenant.sharingContracts.append(title);
+			}
+		}
+		if (item->sharingDistributions){
+			for (const istd::TNullableValue<sdlauth::CContractShareDistribution>& distributionItem : *item->sharingDistributions){
+				const int distributionMode = distributionItem ? imtauth::DistributionModeFromString(distributionItem->distributionMode.value_or(QString())) : -1;
+				if (distributionMode < 0 || distributionMode == imtauth::IDocumentShareInfo::DDM_CONTRACT_DEFAULT){
+					continue;
+				}
+
+				imtauth::ContractShareDistribution distribution;
+				distribution.contractId = distributionItem->contractId.value_or(QByteArray());
+				distribution.distributionMode = distributionMode;
+				distribution.groupIds = imtsdl::FromElementList(distributionItem->groupIds);
+				relatedTenant.sharingDistributions.append(distribution);
+			}
+		}
 		relatedTenant.relatedSince = imtsdl::FromSdlTime(item->relatedSince);
 		if (!relatedTenant.tenantId.isEmpty()){
 			retVal.append(relatedTenant);
@@ -294,6 +322,27 @@ sdl::V1_0::imtauth::CContractCommandPayload CRemoteContractControllerComp::OnSet
 
 sdl::V1_0::imtauth::CContractCommandPayload CRemoteContractControllerComp::OnSetContractAllocationGroups(
 			const sdl::V1_0::imtauth::CSetContractAllocationGroupsGqlRequest& /*setContractAllocationGroupsRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CContractCommandPayload>(gqlRequest, errorMessage);
+}
+
+
+sdl::V1_0::imtauth::CContractCommandPayload CRemoteContractControllerComp::OnAddContractDocumentEvents(
+			const sdl::V1_0::imtauth::CAddContractDocumentEventsGqlRequest& /*addContractDocumentEventsRequest*/,
+			const ::imtgql::CGqlRequest& /*gqlRequest*/,
+			QString& errorMessage) const
+{
+	// The events come from the server itself (IContractDocumentJournal), never from a client through it
+	errorMessage = QStringLiteral("The events of the documents come from the server of a product only");
+
+	return sdl::V1_0::imtauth::CContractCommandPayload();
+}
+
+
+sdl::V1_0::imtauth::CContractCommandPayload CRemoteContractControllerComp::OnSetContractDocumentDistribution(
+			const sdl::V1_0::imtauth::CSetContractDocumentDistributionGqlRequest& /*setContractDocumentDistributionRequest*/,
 			const ::imtgql::CGqlRequest& gqlRequest,
 			QString& errorMessage) const
 {

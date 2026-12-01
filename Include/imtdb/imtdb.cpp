@@ -151,8 +151,14 @@ QString QuoteIdentifier(const QString& identifier)
 
 QByteArray VariantToByteArray(const QVariant& value)
 {
+	// A NULL column is no value, whatever its type: a NULL uuid would read as the zero UUID
+	if (value.isNull()){
+		return QByteArray();
+	}
+
 	if (value.typeId() == QMetaType::QUuid){
-		return value.value<QUuid>().toByteArray(QUuid::WithoutBraces);
+		const QUuid uuid = value.value<QUuid>();
+		return uuid.isNull() ? QByteArray() : uuid.toByteArray(QUuid::WithoutBraces);
 	}
 
 	return value.toByteArray();

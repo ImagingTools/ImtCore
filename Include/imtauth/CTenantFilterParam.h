@@ -32,6 +32,13 @@ public:
 	virtual QByteArrayList GetShareOwnerTenantIds() const override;
 	virtual bool IsShareOwnerRestrictionEnabled() const override;
 	virtual void SetShareOwnerTenantIds(const QByteArrayList& tenantIds, bool restrictionEnabled) override;
+	virtual QByteArrayList GetEffectiveShareKeys() const override;
+	virtual bool IsShareKeyRestrictionEnabled() const override;
+	virtual void SetEffectiveShareKeys(const QByteArrayList& shareKeys, bool restrictionEnabled) override;
+	virtual bool IsShareDistributor() const override;
+	virtual void SetShareDistributor(bool isDistributor) override;
+	virtual QByteArrayList GetDefaultDistributedShareKeys() const override;
+	virtual void SetDefaultDistributedShareKeys(const QByteArrayList& shareKeys) override;
 	virtual int GetSharesRevision() const override;
 	virtual void SetSharesRevision(int revision) override;
 
@@ -54,6 +61,10 @@ private:
 	bool m_isGroupRestrictionEnabled;
 	QByteArrayList m_shareOwnerTenantIds;
 	bool m_isShareOwnerRestrictionEnabled;
+	QByteArrayList m_effectiveShareKeys;
+	bool m_isShareKeyRestrictionEnabled;
+	bool m_isShareDistributor;
+	QByteArrayList m_defaultDistributedShareKeys;
 	int m_sharesRevision;
 };
 

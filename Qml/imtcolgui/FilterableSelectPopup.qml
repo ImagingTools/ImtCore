@@ -1090,6 +1090,8 @@ PopupView {
 
 					anchors.fill: parent
 					hoverEnabled: true
+					// It blocks the hover only: a click goes to the row under it, so a pointer that did not move (a touch, a click at once) selects
+					acceptedButtons: Qt.NoButton
 					visible: root.__internal.hoverBlocked
 
 					onEntered: {

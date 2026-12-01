@@ -40,6 +40,21 @@ I_EXPORT_COMPONENT(
 			"Protection of a secret at rest by the operating system",
 			"Secret Protection DPAPI");
 
+I_EXPORT_COMPONENT(
+			PlatformMasterKeySource,
+			"Master key protected by the operating system: Windows DPAPI, macOS Keychain, Linux systemd credential",
+			"Secret Master Key DPAPI Keychain systemd");
+
+I_EXPORT_COMPONENT(
+			MasterKeyWrapper,
+			"Encryption of data keys with the master key (AES-256-GCM)",
+			"Secret Master Key Wrapping");
+
+I_EXPORT_COMPONENT(
+			FileSecretStore,
+			"Store of named secrets in a file with envelope encryption",
+			"Secret Store Password Envelope Encryption");
+
 
 } // namespace ImtCryptPck
 

@@ -218,7 +218,8 @@ export class Scene {
 		this.dragging = [];
 		this.flickViews = [];
 		let eaten = null;
-		if (button === 0) {
+		// a scroll bar keeps its press: the Flickable it lies on does not drag along
+		if (button === 0 && !(target !== null && target.$keepsMouseGrab === true)) {
 			for (let p = target === null ? null : target.$parent; p !== null && p !== undefined; p = p.$parent) {
 				if (p.$isFlickView === true && p.$acceptsMouse) {
 					if (p.$mousePressAt(x, y) === true && eaten === null) eaten = p;

@@ -28,6 +28,7 @@
 #include <imtdb/imtdb.h>
 #include <imtcol/IObjectTypeIdFilter.h>
 #include <imtbase/CComplexCollectionFilter.h>
+#include <imtauth/IContractDocumentFilter.h>
 #include <imtauth/ITenantFilterParam.h>
 
 
@@ -1506,29 +1507,67 @@ QString CSqlDatabaseDocumentDelegateCompBase::CreateTenantFilterQuery(const imta
 
 QString CSqlDatabaseDocumentDelegateCompBase::CreateIncomingShareFilterQuery(const imtauth::ITenantFilterParam& tenantFilter) const
 {
+	return QStringLiteral(R"(EXISTS (SELECT 1 FROM )") + CreateDocumentShareTableName() + QStringLiteral(R"( documentShares)")
+				+ QStringLiteral(R"( WHERE documentShares."EntityId" = )") + GetDocumentIdTextExpression()
+				+ QStringLiteral(" AND ") + CreateIncomingShareConditions(tenantFilter) + ')';
+}
+
+
+QString CSqlDatabaseDocumentDelegateCompBase::CreateIncomingShareConditions(const imtauth::ITenantFilterParam& tenantFilter) const
+{
 	const QString currentTime = IsSQLite()
 				? QStringLiteral("strftime('%Y-%m-%dT%H:%M:%fZ', 'now')")
 				: QStringLiteral("(NOW() AT TIME ZONE 'UTC')");
 
-	QString retVal = QStringLiteral(R"(EXISTS (SELECT 1 FROM )") + CreateDocumentShareTableName() + QStringLiteral(R"( documentShares)")
-				+ QStringLiteral(R"( WHERE documentShares."EntityId" = )") + GetDocumentIdTextExpression()
-				+ QStringLiteral(R"( AND documentShares."TargetTenantId" = ')") + SqlEncode(tenantFilter.GetTenantId())
+	QString retVal = QStringLiteral(R"(documentShares."TargetTenantId" = ')") + SqlEncode(tenantFilter.GetTenantId())
 				+ QStringLiteral(R"(' AND documentShares."Status" = )") + QString::number(imtauth::IDocumentShareInfo::DSS_ACTIVE)
 				+ QStringLiteral(R"( AND documentShares."AccessLevel" >= )") + QString::number(tenantFilter.GetMinimumAccessLevel())
 				+ QStringLiteral(R"( AND (documentShares."ValidUntil" IS NULL OR documentShares."ValidUntil" > )") + currentTime + ')';
 
+	// Who of the organization sees a received document is its own decision: every member, some groups, or the distributors only
 	if (tenantFilter.IsGroupRestrictionEnabled()){
 		QStringList groupConditions;
-		groupConditions << QStringLiteral(R"(documentShares."TargetGroupIds" = '')");
-
 		for (const QByteArray& groupId : tenantFilter.GetUserGroupIds()){
 			groupConditions << QStringLiteral(R"(documentShares."TargetGroupIds" LIKE '%,)") + SqlEncode(groupId) + QStringLiteral(",%'");
 		}
 
-		retVal += QStringLiteral(" AND (") + groupConditions.join(QStringLiteral(" OR ")) + ')';
+		QStringList distributionConditions;
+		distributionConditions << QStringLiteral(R"(documentShares."DistributionMode" = %1)").arg(QString::number(imtauth::IDocumentShareInfo::DDM_ALL_MEMBERS));
+		if (!groupConditions.isEmpty()){
+			distributionConditions << QStringLiteral(R"((documentShares."DistributionMode" = %1 AND (%2)))")
+						.arg(QString::number(imtauth::IDocumentShareInfo::DDM_GROUPS), groupConditions.join(QStringLiteral(" OR ")));
+		}
+
+		if (tenantFilter.IsShareDistributor()){
+			distributionConditions << QStringLiteral(R"(documentShares."DistributionMode" = %1)").arg(QString::number(imtauth::IDocumentShareInfo::DDM_UNDISTRIBUTED));
+		}
+
+		// A share following the decision of the organization for its contract: the contracts whose decision lets the user see it
+		QStringList defaultKeys;
+		for (const QByteArray& shareKey : tenantFilter.GetDefaultDistributedShareKeys()){
+			defaultKeys << '\'' + SqlEncode(shareKey) + '\'';
+		}
+
+		if (!defaultKeys.isEmpty()){
+			distributionConditions << QStringLiteral(R"((documentShares."DistributionMode" = %1 AND documentShares."OwnerTenantId" || '/' || documentShares."ContractId" IN (%2)))")
+						.arg(QString::number(imtauth::IDocumentShareInfo::DDM_CONTRACT_DEFAULT), defaultKeys.join(QStringLiteral(", ")));
+		}
+
+		retVal += QStringLiteral(" AND (") + distributionConditions.join(QStringLiteral(" OR ")) + ')';
 	}
 
-	if (tenantFilter.IsShareOwnerRestrictionEnabled()){
+	// A share gives access while the link of the two in its contract is in force and allows to share
+	if (tenantFilter.IsShareKeyRestrictionEnabled()){
+		QStringList shareKeys;
+		for (const QByteArray& shareKey : tenantFilter.GetEffectiveShareKeys()){
+			shareKeys << '\'' + SqlEncode(shareKey) + '\'';
+		}
+
+		retVal += shareKeys.isEmpty()
+					? QStringLiteral(" AND 1 = 0")
+					: QStringLiteral(R"( AND documentShares."OwnerTenantId" || '/' || documentShares."ContractId" IN ()") + shareKeys.join(QStringLiteral(", ")) + ')';
+	}
+	else if (tenantFilter.IsShareOwnerRestrictionEnabled()){
 		QStringList ownerIds;
 		for (const QByteArray& ownerTenantId : tenantFilter.GetShareOwnerTenantIds()){
 			ownerIds << '\'' + SqlEncode(ownerTenantId) + '\'';
@@ -1539,7 +1578,7 @@ QString CSqlDatabaseDocumentDelegateCompBase::CreateIncomingShareFilterQuery(con
 					: QStringLiteral(R"( AND documentShares."OwnerTenantId" IN ()") + ownerIds.join(QStringLiteral(", ")) + ')';
 	}
 
-	return retVal + ')';
+	return retVal;
 }
 
 
@@ -1570,6 +1609,45 @@ QString CSqlDatabaseDocumentDelegateCompBase::CreateOutgoingShareFilterQuery(con
 	return QStringLiteral(R"(EXISTS (SELECT 1 FROM )") + CreateDocumentShareTableName() + QStringLiteral(R"( documentShares)")
 				+ QStringLiteral(R"( WHERE documentShares."EntityId" = )") + GetDocumentIdTextExpression()
 				+ QStringLiteral(R"( AND documentShares."OwnerTenantId" = ')") + SqlEncode(tenantId) + QStringLiteral("')");
+}
+
+
+QString CSqlDatabaseDocumentDelegateCompBase::CreateContractFilterQuery(const imtauth::IContractDocumentFilter& contractFilter, const imtauth::ITenantFilterParam* tenantFilterPtr) const
+{
+	const imtauth::IContractDocumentFilter::FilterMode mode = contractFilter.GetFilterMode();
+	const bool isWithout = mode == imtauth::IContractDocumentFilter::FM_WITHOUT_CONTRACT;
+
+	// Without the shares no document is shared under a contract
+	if (!EnsureDocumentShareTableExists()){
+		return isWithout ? QString() : QStringLiteral("1 = 0");
+	}
+
+	QString condition = QStringLiteral(R"(documentShares."EntityId" = )") + GetDocumentIdTextExpression()
+				+ QStringLiteral(R"( AND COALESCE(documentShares."ContractId", '') <> '')");
+
+	if (mode == imtauth::IContractDocumentFilter::FM_ANY){
+		QStringList contractIds;
+		for (const QByteArray& contractId : contractFilter.GetContractIds()){
+			contractIds << '\'' + SqlEncode(contractId) + '\'';
+		}
+
+		if (contractIds.isEmpty()){
+			return QStringLiteral("1 = 0");
+		}
+
+		condition += QStringLiteral(R"( AND documentShares."ContractId" IN ()") + contractIds.join(QStringLiteral(", ")) + ')';
+	}
+
+	// The shares of the organization: given by it, also under a contract that ended, or given to it and giving its user access now.
+	// The contract and the access are checked on the same share: a document seen through one contract is not listed under another
+	if (tenantFilterPtr != nullptr && !tenantFilterPtr->GetTenantId().isEmpty()){
+		condition += QStringLiteral(R"( AND (documentShares."OwnerTenantId" = '%1' OR (%2)))")
+					.arg(SqlEncode(tenantFilterPtr->GetTenantId()), CreateIncomingShareConditions(*tenantFilterPtr));
+	}
+
+	const QString lookup = QStringLiteral(R"(SELECT 1 FROM )") + CreateDocumentShareTableName() + QStringLiteral(" documentShares WHERE ") + condition;
+
+	return (isWithout ? QStringLiteral("NOT EXISTS (%1)") : QStringLiteral("EXISTS (%1)")).arg(lookup);
 }
 
 
@@ -1854,6 +1932,17 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreateFilterQuery(const iprm::IParams
 	}
 
 	QString additionalFilters = CreateAdditionalFiltersQuery(filterParams);
+
+	if (paramIds.contains("ContractFilter")){
+		iprm::TParamsPtr<imtauth::IContractDocumentFilter> contractFilterPtr(&filterParams, "ContractFilter");
+		iprm::TParamsPtr<imtauth::ITenantFilterParam> tenantFilterPtr(&filterParams, "TenantFilter");
+		if (contractFilterPtr.IsValid()){
+			const QString contractFilterQuery = CreateContractFilterQuery(*contractFilterPtr, tenantFilterPtr.IsValid() ? tenantFilterPtr.GetPtr() : nullptr);
+			if (!contractFilterQuery.isEmpty()){
+				additionalFilters = additionalFilters.isEmpty() ? contractFilterQuery : QStringLiteral("(%1) AND (%2)").arg(additionalFilters, contractFilterQuery);
+			}
+		}
+	}
 
 	if (!tenantFilterQuery.isEmpty()){
 		if (!filterQuery.isEmpty()){

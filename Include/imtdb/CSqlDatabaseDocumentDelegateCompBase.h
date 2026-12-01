@@ -6,6 +6,7 @@
 #include <ifile/IFilePersistence.h>
 
 // ImtCore includes
+#include <imtauth/IContractDocumentFilter.h>
 #include <imtauth/ITenantFilterParam.h>
 #include <imtbase/IComplexCollectionFilter.h>
 #include <imtbase/IRevisionController.h>
@@ -183,12 +184,23 @@ protected:
 	virtual QString CreateTenantFilterQuery(const imtauth::ITenantFilterParam& tenantFilter) const;
 	virtual QString CreateIncomingShareFilterQuery(const imtauth::ITenantFilterParam& tenantFilter) const;
 	/**
+		Condition on one row "documentShares" of the document shares: a share received by the organization of the tenant filter
+		that gives its user access now (active, not expired, its contract in force, distributed to the user).
+	*/
+	QString CreateIncomingShareConditions(const imtauth::ITenantFilterParam& tenantFilter) const;
+	/**
 		Condition matching the documents other organizations shared with the organization of the tenant filter in \c filterParams,
 		empty if the request cannot see such documents. Visibility filters of a product limit the own documents only:
 		"(visibility) OR (received)".
 	*/
 	QString CreateReceivedDocumentFilterQuery(const iprm::IParamsSet& filterParams) const;
 	virtual QString CreateOutgoingShareFilterQuery(const QByteArray& tenantId) const;
+	/**
+		Condition selecting the documents by the contracts they are shared under, as the organization of \a tenantFilterPtr sees them:
+		its own documents it shared under a contract (also under a contract that ended), and the documents shared with it whose share
+		under the contract gives its user access now. Without a tenant filter the shares are not restricted.
+	*/
+	virtual QString CreateContractFilterQuery(const imtauth::IContractDocumentFilter& contractFilter, const imtauth::ITenantFilterParam* tenantFilterPtr) const;
 	virtual QByteArray CreateDocumentShareDeleteQuery(const QString& entityIdSelection) const;
 
 	// reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)

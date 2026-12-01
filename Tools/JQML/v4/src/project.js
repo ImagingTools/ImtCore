@@ -423,11 +423,21 @@ export class Project {
 				else tasks.push(this.addDirectorySingletons(resolvePath(imp.path, dir), Boolean(imp.alias)));
 			}
 			const pairs = [];
+			// The inline components of the document are its own types; what they use is loaded as well.
+			const inline = Project.inlineComponentsOf(doc.def);
+			const aliases = new Set(this.fileImports(doc).map((imp) => imp.alias).filter((alias) => alias !== ''));
 			const walk = (def) => {
-				if (!BUILTIN_TYPES.has(def.type) && def.type !== 'Repeater') pairs.push([def.type, doc.path]);
+				const type = def.type;
+				if (!BUILTIN_TYPES.has(type) && type !== 'Repeater' && !inline.has(type)) {
+					pairs.push([type, doc.path]);
+					// `Other.Name`: the inline component of the type Other
+					const dot = type.lastIndexOf('.');
+					if (dot > 0 && !aliases.has(type.slice(0, type.indexOf('.')))) pairs.push([type.slice(0, dot), doc.path]);
+				}
 				for (const child of def.children) walk(child);
 			};
 			walk(doc.def);
+			for (const def of inline.values()) walk(def);
 			for (const type of scanOf(doc).types) {
 				pairs.push([type, doc.path]);
 				if (doc.path !== this.mainPath) pairs.push([type, this.mainPath]);
@@ -582,12 +592,61 @@ export class Project {
 		return out;
 	}
 
-	// The loaded document of a component type, or null.
+	// The loaded document of a component type, or null. An inline component of the document (`component Name: Type { }`, also used in
+	// another inline component of it) comes first; `Other.Name` is the inline component Name of the type Other.
 	resolveType(type, fromFile) {
+		const from = this.docs.get(fromFile);
+		const home = from !== undefined && from.owner !== undefined ? this.docs.get(from.owner) : from;
+		if (home !== undefined && !type.includes('.')) {
+			const inline = this.inlineDoc(home, type);
+			if (inline !== null) return inline;
+		}
 		for (const candidate of this.candidates(type, fromFile)) {
 			const doc = this.docs.get(candidate);
 			if (doc) return doc;
 		}
+		const dot = type.lastIndexOf('.');
+		if (dot > 0) {
+			const outer = this.resolveType(type.slice(0, dot), fromFile);
+			if (outer !== null && outer.owner === undefined) return this.inlineDoc(outer, type.slice(dot + 1));
+		}
 		return null;
+	}
+
+	// The inline components of a document by name: [name, object] of every object of its tree.
+	static inlineComponentsOf(def) {
+		const found = new Map();
+		const walk = (object) => {
+			if (object.inlineComponents !== undefined) {
+				for (const entry of object.inlineComponents) if (!found.has(entry.name)) found.set(entry.name, entry.def);
+			}
+			for (const child of object.children) walk(child);
+		};
+		walk(def);
+		return found;
+	}
+
+	// The document of the inline component `name` of `doc`, or null: registered as `<path of doc>#<name>` (so the scopes of its objects
+	// name that file), in the folder of `doc` and with its imports.
+	inlineDoc(doc, name) {
+		if (doc.def === null || doc.def === undefined) return null;
+		if (doc.inlineDefs === undefined) doc.inlineDefs = Project.inlineComponentsOf(doc.def);
+		const def = doc.inlineDefs.get(name);
+		if (def === undefined) return null;
+		const path = `${doc.path}#${name}`;
+		let inline = this.docs.get(path);
+		if (inline === undefined) {
+			inline = {
+				path,
+				source: '',
+				def: { ...def, imports: doc.def.imports, modules: doc.def.modules },
+				error: null,
+				owner: doc.path,
+				imports: this.fileImports(doc),
+				scan: scanOf(doc),
+			};
+			this.docs.set(path, inline);
+		}
+		return inline;
 	}
 }
