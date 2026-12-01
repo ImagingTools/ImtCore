@@ -1178,6 +1178,8 @@ QtObject {
 		userTokenProvider.permissions = []
 		currentTenantId = ""
 		currentTenantName = ""
+		// The next user reads and accepts the system use notification again
+		systemUseNotificationAccepted = false
 		pendingInvitations = []
 		pendingInvitationsCount = 0
 		setAccessToken("");

@@ -44,6 +44,8 @@ Rectangle {
 	Component.onCompleted: {
 		decoratorPause.start();
 
+		// Every sign-in page asks again: the acceptance of an earlier session is not the one of the next user
+		AuthorizationController.systemUseNotificationAccepted = false;
 		AuthorizationController.loadSystemUseNotification();
 		AuthorizationController.loadExternalLoginProviders();
 
@@ -92,12 +94,6 @@ Rectangle {
 
 		function onLoggedIn(){
 			authPageContainer.isAuthenticating = false;
-		}
-
-		// The next user reads and accepts the notification again
-		function onLoggedOut(){
-			systemUseNotificationCheckBox.checkState = Qt.Unchecked;
-			AuthorizationController.systemUseNotificationAccepted = false;
 		}
 
 		function onPasswordChangeRequired(){
