@@ -25,6 +25,12 @@ private slots:
 	void testStore_InvalidNames();
 	void testStore_SecondInstanceSharesTheFile();
 	void testStore_LimitsAreKept();
+	void testSecretParam_ReadsAndWritesTheStore();
+	void testSecretParam_SettingsHoldNoSecret();
+	void testSecretParam_GeneratedKey();
+	void testSecretParam_UnavailableStore();
+	void testSecretParam_WithoutStore();
+	void testDatabaseSettings_PasswordInParam();
 	void testStore_Status();
 	void testRecovery_Document();
 	void testRecovery_ExportAndImport();
@@ -37,5 +43,4 @@ private slots:
 	void testPlatformSource_SystemdCredential();
 	void testPlatformSource_StoreAndReplace();
 };
-
 
