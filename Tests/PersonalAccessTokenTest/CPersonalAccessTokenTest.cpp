@@ -140,6 +140,13 @@ void CPersonalAccessTokenTest::testSqlSchemaMigration()
 	QVERIFY2(persistence.EnsureSchema(), qPrintable(persistence.GetErrorMessage()));
 	QVERIFY(engine.ExecSqlQuery("INSERT INTO \"PersonalAccessTokens\" (\"Id\",\"TokenHash\",\"ClientProductId\") "
 				"VALUES ('server','server-hash','client')").isActive());
+	// The organization of a token: the migration adds its column and index
+	QVERIFY(engine.ExecSqlQuery("INSERT INTO \"PersonalAccessTokens\" (\"Id\",\"UserId\",\"TokenHash\",\"TenantId\") "
+				"VALUES ('bound','owner','bound-hash','organization')").isActive());
+	QSqlQuery tenantIndex = engine.ExecSqlQuery("SELECT count(*) FROM sqlite_master WHERE name='IX_PersonalAccessTokens_TenantId'");
+	QVERIFY(tenantIndex.next());
+	QCOMPARE(tenantIndex.value(0).toInt(), 1);
+	tenantIndex.finish();
 	QSqlQuery row = engine.ExecSqlQuery("SELECT \"UserId\",\"Scopes\",\"TokenHash\" FROM \"PersonalAccessTokens\" WHERE \"Id\"='one'");
 	QVERIFY(row.next());
 	QCOMPARE(row.value(0).toString(), QString("owner"));
@@ -388,6 +395,34 @@ void CPersonalAccessTokenTest::testTokenValidation()
 	QByteArray invalidToken = "imt_pat_invalid_token_12345";
 	bool shouldBeFalse = m_tokenManagerPtr->ValidateToken(invalidToken, validatedUserId, validatedTokenId, validatedScopes);
 	QVERIFY2(!shouldBeFalse, "Invalid token was validated as valid");
+}
+
+
+void CPersonalAccessTokenTest::testTokenTenant()
+{
+	QVERIFY2(m_tokenManagerPtr != nullptr, "Token manager not initialized");
+
+	const imtauth::IPersonalAccessTokenManager::TokenCreationResult bound =
+				m_tokenManagerPtr->CreateToken("tenant_user", "product", "Bound", "", {"read:api"}, QDateTime(), QByteArray(), "organization");
+	QVERIFY(bound.success);
+	const imtauth::IPersonalAccessTokenManager::TokenCreationResult unbound =
+				m_tokenManagerPtr->CreateToken("tenant_user", "product", "Unbound", "", {"read:api"}, QDateTime());
+	QVERIFY(unbound.success);
+
+	QByteArray userId;
+	QByteArray tokenId;
+	QByteArrayList scopes;
+	QByteArray tenantId = "stale";
+	QVERIFY(m_tokenManagerPtr->ValidateToken(bound.rawToken, userId, tokenId, scopes, nullptr, nullptr, nullptr, &tenantId));
+	QCOMPARE(tenantId, QByteArray("organization"));
+	QCOMPARE(m_tokenManagerPtr->GetToken(bound.tokenId)->GetTenantId(), QByteArray("organization"));
+
+	tenantId = "stale";
+	QVERIFY(m_tokenManagerPtr->ValidateToken(unbound.rawToken, userId, tokenId, scopes, nullptr, nullptr, nullptr, &tenantId));
+	QVERIFY(tenantId.isEmpty());
+
+	// A server works in no organization of its own
+	QVERIFY(!m_tokenManagerPtr->CreateToken(QByteArray(), "product", "Server", "", {}, QDateTime(), "client", "organization").success);
 }
 
 

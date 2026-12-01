@@ -52,7 +52,8 @@ public:
 				const QString& description,
 				const QByteArrayList& scopes,
 				const QDateTime& expiresAt,
-				const QByteArray& clientProductId = QByteArray()) override
+				const QByteArray& clientProductId = QByteArray(),
+				const QByteArray& tenantId = QByteArray()) override
 	{
 		TokenCreationResult result;
 		result.success = !failCreate;
@@ -68,6 +69,7 @@ public:
 		tokenPtr->SetUserId(userId);
 		tokenPtr->SetProductId(productId);
 		tokenPtr->SetClientProductId(clientProductId);
+		tokenPtr->SetTenantId(tenantId);
 		tokenPtr->SetName(name);
 		tokenPtr->SetDescription(description);
 		tokenPtr->SetScopes(scopes);
@@ -92,7 +94,8 @@ public:
 				QByteArrayList& scopes,
 				QByteArray* productIdPtr = nullptr,
 				QByteArray* /*clientProductIdPtr*/ = nullptr,
-				bool* isCheckFailedPtr = nullptr) const override
+				bool* isCheckFailedPtr = nullptr,
+				QByteArray* tenantIdPtr = nullptr) const override
 	{
 		if (isCheckFailedPtr != nullptr){
 			*isCheckFailedPtr = false;
@@ -109,6 +112,9 @@ public:
 		scopes = tokenPtr->GetScopes();
 		if (productIdPtr != nullptr){
 			*productIdPtr = tokenPtr->GetProductId();
+		}
+		if (tenantIdPtr != nullptr){
+			*tenantIdPtr = tokenPtr->GetTenantId();
 		}
 
 		return true;
@@ -227,7 +233,10 @@ public:
 
 		result.status = AS_OK;
 		result.userId = "user-alice";
-		result.permissions = permissions;
+		Organization outside;
+		outside.permissions = permissions;
+		result.organizations.append(outside);
+		result.organizations += organizations;
 
 		return result;
 	}
@@ -237,7 +246,10 @@ public:
 		return accessToken == s_adminToken;
 	}
 
+	/// Outside of any organization
 	QByteArrayList permissions = {"/Administration/Assistant/UseMcp", "/Orders/View"};
+	/// The organizations open to the user
+	QList<Organization> organizations;
 	bool isFailing = false;
 	mutable QByteArray lastProductId;
 	mutable int callCount = 0;
@@ -427,6 +439,16 @@ struct Fixture
 		}
 
 		request.body = CreateForm({{"request_id", QString::fromLatin1(requestId)}, {"login", "alice"}, {"password", password}, {"action", action}});
+
+		return server.HandleAuthorize(request);
+	}
+
+	Server::HttpResponse ChooseOrganization(const QByteArray& requestId, const QByteArray& organization, const QString& action = QStringLiteral("allow"))
+	{
+		Server::HttpRequest request;
+		request.method = "POST";
+		request.headers.insert("origin", "https://auth.example.com");
+		request.body = CreateForm({{"request_id", QString::fromLatin1(requestId)}, {"organization", QString::fromUtf8(organization)}, {"action", action}});
 
 		return server.HandleAuthorize(request);
 	}
@@ -1383,6 +1405,152 @@ void COAuthAuthorizationServerTest::testResource_QueriesBindProduct()
 	QCOMPARE(fixture.Token(refreshParams).status, Server::HS_OK);
 }
 
+
+
+void COAuthAuthorizationServerTest::testOrganization_UserChoosesWhereTokensWork()
+{
+	Fixture fixture;
+	IOAuthUserAuthenticator::Organization alpha;
+	alpha.tenantId = "tenant-alpha";
+	alpha.name = QStringLiteral("Alpha & Co");
+	alpha.permissions = {"/Orders/View"};
+	IOAuthUserAuthenticator::Organization empty;
+	empty.tenantId = "tenant-empty";
+	empty.name = QStringLiteral("Empty");
+	fixture.authenticator.organizations = {alpha, empty};
+
+	const QByteArray clientId = fixture.RegisterClient();
+	const QByteArray requestId = FindRequestId(fixture.Authorize(clientId));
+
+	// Signed in: the user chooses where the access works; an organization without permissions is not offered
+	const Server::HttpResponse page = fixture.SubmitForm(requestId);
+	QCOMPARE(page.status, Server::HS_OK);
+	QVERIFY(page.body.contains("Choose the organization"));
+	QVERIFY(page.body.contains("value=\"-\""));
+	QVERIFY(page.body.contains("value=\"tenant-alpha\""));
+	QVERIFY(page.body.contains("Alpha &amp; Co"));
+	QVERIFY(!page.body.contains("tenant-empty"));
+	QVERIFY(!page.body.contains("checked"));
+	QCOMPARE(FindRequestId(page), requestId);
+	QCOMPARE(fixture.authenticator.callCount, 1);
+
+	// No choice, or one that was not offered, gives no code
+	for (const QByteArray& choice : {QByteArray(), QByteArray("tenant-empty"), QByteArray("tenant-other")}){
+		const Server::HttpResponse again = fixture.ChooseOrganization(requestId, choice);
+		QCOMPARE(again.status, Server::HS_OK);
+		QVERIFY(again.headers.value("location").isEmpty());
+		QVERIFY(again.body.contains("Choose the organization the access works in."));
+	}
+
+	// The choice ends the sign-in without asking for the credentials again
+	const Server::HttpResponse redirect = fixture.ChooseOrganization(requestId, "tenant-alpha");
+	QCOMPARE(redirect.status, Server::HS_FOUND);
+	const QByteArray code = GetRedirectQuery(redirect).queryItemValue("code").toLatin1();
+	QCOMPARE(code.size(), 43);
+	QCOMPARE(fixture.authenticator.callCount, 1);
+	QCOMPARE(fixture.ChooseOrganization(requestId, "tenant-alpha").status, Server::HS_BAD_REQUEST);
+
+	const QJsonObject tokens = ParseJson(fixture.ExchangeCode(clientId, code));
+	const std::shared_ptr<CPersonalAccessToken> tokenPtr = fixture.tokenManager.FindByRaw(tokens.value("access_token").toString().toLatin1());
+	QVERIFY(tokenPtr);
+	QCOMPARE(tokenPtr->GetTenantId(), QByteArray("tenant-alpha"));
+	QCOMPARE(tokenPtr->GetScopes(), alpha.permissions);
+	QCOMPARE(tokenPtr->GetName(), QStringLiteral("OAuth: Claude (Alpha & Co)"));
+	const QJsonObject grant = fixture.GetGrant(tokens.value("refresh_token").toString());
+	QCOMPARE(grant.value("tenantId").toString(), QStringLiteral("tenant-alpha"));
+
+	// A refresh keeps the organization
+	fixture.now = fixture.now.addSecs(4000);
+	const QJsonObject refreshed = ParseJson(fixture.Refresh(clientId, tokens.value("refresh_token").toString()));
+	const std::shared_ptr<CPersonalAccessToken> refreshedPtr = fixture.tokenManager.FindByRaw(refreshed.value("access_token").toString().toLatin1());
+	QVERIFY(refreshedPtr);
+	QCOMPARE(refreshedPtr->GetTenantId(), QByteArray("tenant-alpha"));
+	QCOMPARE(refreshedPtr->GetScopes(), alpha.permissions);
+}
+
+
+void COAuthAuthorizationServerTest::testOrganization_OutsideOfAnyAndSingleChoice()
+{
+	// The choice outside of any organization gives a token without one
+	{
+		Fixture fixture;
+		IOAuthUserAuthenticator::Organization alpha;
+		alpha.tenantId = "tenant-alpha";
+		alpha.name = QStringLiteral("Alpha");
+		alpha.permissions = {"/Orders/View"};
+		fixture.authenticator.organizations = {alpha};
+
+		const QByteArray clientId = fixture.RegisterClient();
+		const QByteArray requestId = FindRequestId(fixture.Authorize(clientId));
+		QCOMPARE(fixture.SubmitForm(requestId).status, Server::HS_OK);
+		const QByteArray code = GetRedirectQuery(fixture.ChooseOrganization(requestId, "-")).queryItemValue("code").toLatin1();
+		const QJsonObject tokens = ParseJson(fixture.ExchangeCode(clientId, code));
+		const std::shared_ptr<CPersonalAccessToken> tokenPtr = fixture.tokenManager.FindByRaw(tokens.value("access_token").toString().toLatin1());
+		QVERIFY(tokenPtr);
+		QVERIFY(tokenPtr->GetTenantId().isEmpty());
+		QCOMPARE(tokenPtr->GetScopes(), fixture.authenticator.permissions);
+		QCOMPARE(tokenPtr->GetName(), QStringLiteral("OAuth: Claude"));
+	}
+
+	// A single place with permissions needs no choice
+	{
+		Fixture fixture;
+		fixture.authenticator.permissions.clear();
+		IOAuthUserAuthenticator::Organization alpha;
+		alpha.tenantId = "tenant-alpha";
+		alpha.name = QStringLiteral("Alpha");
+		alpha.permissions = {"/Orders/View"};
+		fixture.authenticator.organizations = {alpha};
+
+		const QByteArray clientId = fixture.RegisterClient();
+		const QJsonObject tokens = fixture.Connect(clientId);
+		const std::shared_ptr<CPersonalAccessToken> tokenPtr = fixture.tokenManager.FindByRaw(tokens.value("access_token").toString().toLatin1());
+		QVERIFY(tokenPtr);
+		QCOMPARE(tokenPtr->GetTenantId(), QByteArray("tenant-alpha"));
+	}
+
+	// Deny on the choice ends the request
+	{
+		Fixture fixture;
+		IOAuthUserAuthenticator::Organization alpha;
+		alpha.tenantId = "tenant-alpha";
+		alpha.permissions = {"/Orders/View"};
+		fixture.authenticator.organizations = {alpha};
+
+		const QByteArray clientId = fixture.RegisterClient();
+		const QByteArray requestId = FindRequestId(fixture.Authorize(clientId));
+		QCOMPARE(fixture.SubmitForm(requestId).status, Server::HS_OK);
+		const Server::HttpResponse denied = fixture.ChooseOrganization(requestId, "tenant-alpha", QStringLiteral("deny"));
+		QCOMPARE(GetRedirectQuery(denied).queryItemValue("error"), QStringLiteral("access_denied"));
+		QCOMPARE(fixture.ChooseOrganization(requestId, "tenant-alpha").status, Server::HS_BAD_REQUEST);
+	}
+}
+
+
+void COAuthAuthorizationServerTest::testOrganization_RefreshRefusesTokenOfAnotherOrganization()
+{
+	Fixture fixture;
+	IOAuthUserAuthenticator::Organization alpha;
+	alpha.tenantId = "tenant-alpha";
+	alpha.permissions = {"/Orders/View"};
+	fixture.authenticator.permissions.clear();
+	fixture.authenticator.organizations = {alpha};
+
+	const QByteArray clientId = fixture.RegisterClient();
+	const QJsonObject tokens = fixture.Connect(clientId);
+	const std::shared_ptr<CPersonalAccessToken> tokenPtr = fixture.tokenManager.FindByRaw(tokens.value("access_token").toString().toLatin1());
+	QVERIFY(tokenPtr);
+
+	// The grant names another organization than its token: nothing is issued
+	QJsonObject grant = fixture.GetGrant(tokens.value("refresh_token").toString());
+	grant["tenantId"] = QStringLiteral("tenant-beta");
+	QVERIFY(fixture.grants.Write(grant.value("grantId").toString().toUtf8(), grant));
+
+	const int tokenCount = fixture.tokenManager.tokens.size();
+	const Server::HttpResponse response = fixture.Refresh(clientId, tokens.value("refresh_token").toString());
+	QCOMPARE(ParseJson(response).value("error").toString(), QStringLiteral("invalid_grant"));
+	QCOMPARE(fixture.tokenManager.tokens.size(), tokenCount);
+}
 
 I_ADD_TEST(COAuthAuthorizationServerTest);
 

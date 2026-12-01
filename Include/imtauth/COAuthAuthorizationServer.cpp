@@ -89,6 +89,32 @@ bool IsCanonicalUuid(const QByteArray& value)
 }
 
 
+// Value of the choice of an organization on the page; no organization ID is "-"
+const QByteArray s_outsideChoice = QByteArrayLiteral("-");
+
+
+QByteArray GetChoiceValue(const IOAuthUserAuthenticator::Organization& organization)
+{
+	return organization.tenantId.isEmpty() ? s_outsideChoice : organization.tenantId;
+}
+
+
+QString GetOrganizationLabel(const IOAuthUserAuthenticator::Organization& organization)
+{
+	return organization.tenantId.isEmpty() ? QStringLiteral("Outside of any organization") : organization.name;
+}
+
+
+const QString s_pageStyle = QStringLiteral(
+			"<style>body{font-family:'Segoe UI',sans-serif;margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#f5f5f5;color:#202020}"
+			"main{width:100%;max-width:400px;padding:32px;background:#fff;border:1px solid #ddd;border-radius:8px;box-sizing:border-box}"
+			"h1{font-size:20px;margin:0 0 12px}p{margin:0 0 12px;line-height:1.5}.error{color:#b00020}"
+			"label{display:block;margin:12px 0 4px}input[type=text],input[type=password]{width:100%;padding:8px;box-sizing:border-box;border:1px solid #bbb;border-radius:4px}"
+			"label.choice{display:flex;gap:8px;align-items:center;margin:8px 0}"
+			".buttons{display:flex;gap:8px;margin-top:20px}button{flex:1;padding:10px;border-radius:4px;border:1px solid #888;background:#fff;cursor:pointer}"
+			"button.allow{background:#1a5fb4;border-color:#1a5fb4;color:#fff}</style>");
+
+
 } // anonymous namespace
 
 
@@ -768,13 +794,7 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ShowAuthoriza
 	const QString page = QStringLiteral(
 				"<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
 				"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
-				"<title>Sign in to %1</title>"
-				"<style>body{font-family:'Segoe UI',sans-serif;margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#f5f5f5;color:#202020}"
-				"main{width:100%;max-width:400px;padding:32px;background:#fff;border:1px solid #ddd;border-radius:8px;box-sizing:border-box}"
-				"h1{font-size:20px;margin:0 0 12px}p{margin:0 0 12px;line-height:1.5}.error{color:#b00020}"
-				"label{display:block;margin:12px 0 4px}input[type=text],input[type=password]{width:100%;padding:8px;box-sizing:border-box;border:1px solid #bbb;border-radius:4px}"
-				".buttons{display:flex;gap:8px;margin-top:20px}button{flex:1;padding:10px;border-radius:4px;border:1px solid #888;background:#fff;cursor:pointer}"
-				"button.allow{background:#1a5fb4;border-color:#1a5fb4;color:#fff}</style>"
+				"<title>Sign in to %1</title>%6"
 				"</head><body><main>"
 				"<h1>Sign in to %1</h1>"
 				"<p><b>%2</b> wants to use %1 with your account and your permissions.</p>"
@@ -791,7 +811,55 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ShowAuthoriza
 					pending.clientName.toHtmlEscaped(),
 					redirectHost.toHtmlEscaped(),
 					messageHtml,
-					QString::fromLatin1(requestId));
+					QString::fromLatin1(requestId),
+					s_pageStyle);
+
+	HttpResponse response;
+	response.status = HS_OK;
+	response.contentType = QByteArrayLiteral("text/html; charset=utf-8");
+	response.body = page.toUtf8();
+	AddSecurityHeaders(response, pending.redirectUri);
+
+	return response;
+}
+
+
+COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ShowOrganizationPage(const QByteArray& requestId, const PendingRequest& pending, const QString& message) const
+{
+	const QString productName = m_settings.productNames.value(pending.productId, QString::fromUtf8(pending.productId));
+	const QString redirectHost = QUrl(pending.redirectUri).host();
+
+	const QString messageHtml = message.isEmpty() ? QString() : QStringLiteral("<p class=\"error\">%1</p>").arg(message.toHtmlEscaped());
+
+	// No choice is preselected: the user names the organization the access works in
+	QString choicesHtml;
+	for (const IOAuthUserAuthenticator::Organization& organization : pending.organizations){
+		choicesHtml += QStringLiteral("<label class=\"choice\"><input type=\"radio\" name=\"organization\" value=\"%1\" required>%2</label>")
+					.arg(QString::fromUtf8(GetChoiceValue(organization)).toHtmlEscaped(), GetOrganizationLabel(organization).toHtmlEscaped());
+	}
+
+	const QString page = QStringLiteral(
+				"<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
+				"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+				"<title>Sign in to %1</title>%6"
+				"</head><body><main>"
+				"<h1>Choose the organization</h1>"
+				"<p><b>%2</b> gets access to %1 in one organization only, with your permissions there.</p>"
+				"<p>After you allow it, the access is sent to <b>%3</b>.</p>"
+				"%4"
+				"<form method=\"post\">"
+				"<input type=\"hidden\" name=\"request_id\" value=\"%5\">"
+				"%7"
+				"<div class=\"buttons\"><button type=\"submit\" name=\"action\" value=\"deny\" formnovalidate>Deny</button>"
+				"<button type=\"submit\" name=\"action\" value=\"allow\" class=\"allow\">Allow</button></div>"
+				"</form></main></body></html>")
+				.arg(productName.toHtmlEscaped(),
+					pending.clientName.toHtmlEscaped(),
+					redirectHost.toHtmlEscaped(),
+					messageHtml,
+					QString::fromLatin1(requestId),
+					s_pageStyle,
+					choicesHtml);
 
 	HttpResponse response;
 	response.status = HS_OK;
@@ -848,6 +916,18 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::CompleteAutho
 		return CreateRedirect(pending.redirectUri, parameters);
 	}
 
+	// The second step: the user signed in and chooses one of the organizations offered then
+	if (!pending.userId.isEmpty()){
+		const QByteArray choice = params.value("organization");
+		for (const IOAuthUserAuthenticator::Organization& organization : std::as_const(pending.organizations)){
+			if (!choice.isEmpty() && GetChoiceValue(organization) == choice){
+				return IssueCode(requestId, pending, pending.userId, organization);
+			}
+		}
+
+		return ShowOrganizationPage(requestId, pending, QStringLiteral("Choose the organization the access works in."));
+	}
+
 	const QString login = QString::fromUtf8(params.value("login")).trimmed();
 	const QString password = QString::fromUtf8(params.value("password"));
 	if (login.isEmpty() || password.isEmpty()){
@@ -886,7 +966,15 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::CompleteAutho
 		return ShowAuthorizationPage(requestId, pending, message);
 	}
 
-	if (result.permissions.isEmpty()){
+	// Only where the user holds permissions in the product can the access work
+	QList<IOAuthUserAuthenticator::Organization> organizations;
+	for (const IOAuthUserAuthenticator::Organization& organization : result.organizations){
+		if (!organization.permissions.isEmpty()){
+			organizations.append(organization);
+		}
+	}
+
+	if (organizations.isEmpty()){
 		{
 			QMutexLocker locker(&m_mutex);
 
@@ -899,14 +987,49 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::CompleteAutho
 		return CreateRedirect(pending.redirectUri, parameters);
 	}
 
+	if (organizations.size() == 1){
+		return IssueCode(requestId, pending, result.userId, organizations.first());
+	}
+
+	// Several places: the user chooses one; the request keeps the signed-in user meanwhile
+	{
+		QMutexLocker locker(&m_mutex);
+
+		auto iterator = m_pendingRequests.find(requestId);
+		if (iterator == m_pendingRequests.end()){
+			return CreatePageResponse(HS_BAD_REQUEST, QStringLiteral("Sign-in expired"), QStringLiteral("The sign-in was already finished. Start the connection again in the application."));
+		}
+
+		iterator->userId = result.userId;
+		iterator->organizations = organizations;
+		pending = *iterator;
+	}
+
+	return ShowOrganizationPage(requestId, pending, QString());
+}
+
+
+COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::IssueCode(
+			const QByteArray& requestId,
+			const PendingRequest& pending,
+			const QByteArray& userId,
+			const IOAuthUserAuthenticator::Organization& organization)
+{
+	QMap<QString, QString> parameters;
+	if (!pending.state.isEmpty()){
+		parameters.insert(QStringLiteral("state"), QString::fromUtf8(pending.state));
+	}
+
 	IssuedCode issuedCode;
 	issuedCode.clientId = pending.clientId;
 	issuedCode.redirectUri = pending.redirectUri;
 	issuedCode.codeChallenge = pending.codeChallenge;
 	issuedCode.resource = pending.resource;
 	issuedCode.productId = pending.productId;
-	issuedCode.userId = result.userId;
-	issuedCode.permissions = result.permissions;
+	issuedCode.userId = userId;
+	issuedCode.permissions = organization.permissions;
+	issuedCode.tenantId = organization.tenantId;
+	issuedCode.tenantName = organization.name;
 	issuedCode.expiresAt = GetNow().addSecs(m_settings.codeLifetime);
 
 	const QByteArray code = CreateRandomString(43);
@@ -989,6 +1112,8 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ExchangeCode(
 	grant["clientName"] = client.value("clientName");
 	grant["userId"] = QString::fromUtf8(issuedCode.userId);
 	grant["productId"] = QString::fromUtf8(issuedCode.productId);
+	grant["tenantId"] = QString::fromUtf8(issuedCode.tenantId);
+	grant["tenantName"] = issuedCode.tenantName;
 	grant["resource"] = issuedCode.resource;
 	grant["createdAt"] = ToIsoString(GetNow());
 	grant["maxExpiresAt"] = ToIsoString(GetNow().addSecs(m_settings.refreshTokenMaxLifetime));
@@ -1080,6 +1205,13 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::RefreshGrant(
 		return invalidGrant;
 	}
 
+	// The organization of a grant never changes: a token of another one is not of this grant
+	if (accessTokenPtr->GetTenantId() != grant.value("tenantId").toString().toUtf8()){
+		SendErrorMessage(0, QStringLiteral("OAuth grant %1: the access token is of another organization").arg(QString::fromUtf8(grantId)), s_logCategory);
+
+		return invalidGrant;
+	}
+
 	return IssueTokens(client, grant, accessTokenPtr->GetScopes(), false);
 }
 
@@ -1094,13 +1226,20 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::IssueTokens(c
 	const QByteArray grantId = grant.value("grantId").toString().toUtf8();
 	const QDateTime accessExpiresAt = now.addSecs(m_settings.accessTokenLifetime);
 
+	// The user tells the tokens of the organizations apart by their names
+	const QString tenantName = grant.value("tenantName").toString();
+	const QString tokenName = tenantName.isEmpty()
+				? QStringLiteral("OAuth: %1").arg(client.value("clientName").toString())
+				: QStringLiteral("OAuth: %1 (%2)").arg(client.value("clientName").toString(), tenantName);
 	const IPersonalAccessTokenManager::TokenCreationResult accessToken = m_tokenManagerPtr->CreateToken(
 				grant.value("userId").toString().toUtf8(),
 				grant.value("productId").toString().toUtf8(),
-				QStringLiteral("OAuth: %1").arg(client.value("clientName").toString()),
+				tokenName,
 				QString::fromUtf8(s_grantDescriptionPrefix + grantId),
 				permissions,
-				accessExpiresAt);
+				accessExpiresAt,
+				QByteArray(),
+				grant.value("tenantId").toString().toUtf8());
 	if (!accessToken.success || accessToken.rawToken.isEmpty()){
 		SendErrorMessage(0, QStringLiteral("The access token of OAuth grant %1 could not be created").arg(QString::fromUtf8(grantId)), s_logCategory);
 

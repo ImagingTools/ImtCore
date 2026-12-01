@@ -496,6 +496,7 @@ public:
 	bool isReadable = true;
 	QByteArray ownerId = "owner";
 	QByteArray creatorId;
+	bool isActive = true;
 	mutable int reads = 0;
 
 	imtauth::ITenantInfoUniquePtr GetTenant(const QByteArray& tenantId, bool* isReadPtr) const override
@@ -512,6 +513,7 @@ public:
 		tenantPtr->SetOwnerId(ownerId);
 		tenantPtr->SetCreatorId(creatorId);
 		tenantPtr->SetTenantPermissions(permissions);
+		tenantPtr->SetActive(isActive);
 		return tenantPtr;
 	}
 	QByteArrayList GetTenantIds() const override { return QByteArrayList(); }
@@ -536,11 +538,12 @@ public:
 	QByteArrayList permissions{"/Read"};
 	QByteArray productId;
 	QByteArray clientProductId;
+	QByteArray tenantId;
 	bool isValid = true;
 	bool isCheckFailed = false;
 
 	bool ValidateToken(const QByteArray& raw, QByteArray& user, QByteArray& id, QByteArrayList& scopes,
-				QByteArray* product, QByteArray* client, bool* failed) const override
+				QByteArray* product, QByteArray* client, bool* failed, QByteArray* tenant) const override
 	{
 		user = clientProductId.isEmpty() ? s_userId : QByteArray();
 		id = raw;
@@ -553,6 +556,9 @@ public:
 		}
 		if (failed != nullptr){
 			*failed = isCheckFailed;
+		}
+		if (tenant != nullptr){
+			*tenant = tenantId;
 		}
 		return isValid && !isCheckFailed;
 	}
@@ -568,7 +574,7 @@ public:
 	int created = 0;
 	QByteArray createdProductId;
 
-	TokenCreationResult CreateToken(const QByteArray&, const QByteArray& productId, const QString&, const QString&, const QByteArrayList&, const QDateTime&, const QByteArray&) override
+	TokenCreationResult CreateToken(const QByteArray&, const QByteArray& productId, const QString&, const QString&, const QByteArrayList&, const QDateTime&, const QByteArray&, const QByteArray&) override
 	{
 		++created;
 		createdProductId = productId;
@@ -3230,6 +3236,72 @@ void CAuthorizationRenewalTest::PersonalTokenKeepsItsRoute()
 	QCOMPARE(fixture.Renew(headers), Creator::AS_DENIED);
 	QCOMPARE(fixture.Create(headers), Creator::CCS_FORBIDDEN);
 	QCOMPARE(fixture.ownerInput->requests, 0);
+}
+
+
+void CAuthorizationRenewalTest::PersonalTokenOfOrganization_data()
+{
+	QTest::addColumn<QByteArray>("change");
+	QTest::addColumn<int>("status");
+	QTest::newRow("member") << QByteArray() << int(Creator::CCS_OK);
+	QTest::newRow("left the organization") << QByteArray("no membership") << int(Creator::CCS_FORBIDDEN);
+	QTest::newRow("organization removed") << QByteArray("no organization") << int(Creator::CCS_FORBIDDEN);
+	QTest::newRow("organization inactive") << QByteArray("inactive") << int(Creator::CCS_FORBIDDEN);
+	QTest::newRow("membership not read") << QByteArray("membership unread") << int(Creator::CCS_INTERNAL_ERROR);
+	QTest::newRow("organization not read") << QByteArray("organization unread") << int(Creator::CCS_INTERNAL_ERROR);
+}
+
+
+void CAuthorizationRenewalTest::PersonalTokenOfOrganization()
+{
+	// A token of an organization runs its requests there, as a session that selected it, while the organization is open to its user
+	QFETCH(QByteArray, change);
+	QFETCH(int, status);
+	CRenewalFixture fixture;
+	fixture.personalTokens->permissions = {"/Read"};
+	fixture.personalTokens->tenantId = s_tenantId;
+	if (change == "no membership"){
+		fixture.memberships->isPresent = false;
+	}
+	else if (change == "no organization"){
+		fixture.tenants->isPresent = false;
+	}
+	else if (change == "inactive"){
+		fixture.tenants->isActive = false;
+	}
+	else if (change == "membership unread"){
+		fixture.memberships->isReadable = false;
+	}
+	else if (change == "organization unread"){
+		fixture.tenants->isReadable = false;
+	}
+	const auto headers = CRenewalFixture::Headers("imt_pat_personal");
+
+	QByteArray authorization;
+	QCOMPARE(int(fixture.Create(headers, &authorization)), status);
+	if (status == Creator::CCS_OK){
+		QCOMPARE(Part(authorization, 2), s_tenantId);
+		QVERIFY(Part(authorization, FP_ORGANIZATION_PERMISSIONS).contains("/Organization/Read"));
+		QCOMPARE(Part(authorization, FP_BOUNDARY), QByteArray("bounded:/Read"));
+		QCOMPARE(fixture.Renew(headers, nullptr, false), Creator::AS_CONFIRMED);
+	}
+	else{
+		QVERIFY(fixture.Renew(headers, nullptr, false) != Creator::AS_CONFIRMED);
+	}
+}
+
+
+void CAuthorizationRenewalTest::PersonalTokenOutsideOfOrganizations()
+{
+	// Without an organization the token works outside of any, whatever organization its user is a member of
+	CRenewalFixture fixture;
+	fixture.personalTokens->permissions = {"/Read"};
+	const auto headers = CRenewalFixture::Headers("imt_pat_personal");
+
+	QByteArray authorization;
+	QCOMPARE(fixture.Create(headers, &authorization), Creator::CCS_OK);
+	QVERIFY(Part(authorization, 2).isEmpty());
+	QVERIFY(Part(authorization, FP_ORGANIZATION_PERMISSIONS).isEmpty());
 }
 
 

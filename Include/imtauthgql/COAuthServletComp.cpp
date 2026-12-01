@@ -205,11 +205,13 @@ imtauth::IOAuthUserAuthenticator::AuthenticationResult COAuthServletComp::Authen
 	}
 
 	// Without an organization the session holds the permissions outside of any; those of an organization the user is an active member of are read in it
-	if (!ReadUserPermissions(sessionToken, productId, result.permissions)){
+	Organization outside;
+	if (!ReadUserPermissions(sessionToken, productId, outside.permissions)){
 		result.userId.clear();
 
 		return result;
 	}
+	result.organizations.append(outside);
 
 	QJsonObject membershipsInput;
 	membershipsInput["userId"] = QString::fromUtf8(result.userId);
@@ -274,16 +276,47 @@ imtauth::IOAuthUserAuthenticator::AuthenticationResult COAuthServletComp::Authen
 		// The server closed the previous session
 		sessionToken = tenantSessionToken;
 
-		if (!ReadUserPermissions(sessionToken, productId, result.permissions)){
+		// Each organization keeps its own permissions: a token works in one of them only
+		Organization organization;
+		organization.tenantId = tenantId;
+		if (!ReadUserPermissions(sessionToken, productId, organization.permissions)){
 			result.userId.clear();
+			result.organizations.clear();
 
 			return result;
 		}
+		organization.name = ReadTenantName(sessionToken, tenantId);
+		result.organizations.append(organization);
 	}
 
 	result.status = AS_OK;
 
 	return result;
+}
+
+
+QString COAuthServletComp::ReadTenantName(const QByteArray& sessionToken, const QByteArray& tenantId) const
+{
+	QJsonObject tenantInput;
+	tenantInput["tenantId"] = QString::fromUtf8(tenantId);
+
+	QJsonObject tenantVariables;
+	tenantVariables["input"] = tenantInput;
+
+	QJsonObject tenantData;
+	QString message;
+	if (ExecuteGql("query OAuthOrganization($input: GetTenantInput) { GetTenant(input: $input) { tenant { name } errorMessage } }", tenantVariables, sessionToken, tenantData, message)
+				&& tenantData.value("errorMessage").toString().isEmpty()){
+		const QString name = tenantData.value("tenant").toObject().value("name").toString().trimmed();
+		if (!name.isEmpty()){
+			return name;
+		}
+	}
+
+	// The name is only shown: the ID still tells the user which organization it is
+	SendWarningMessage(0, QStringLiteral("OAuth: the name of the organization '%1' could not be read").arg(QString::fromUtf8(tenantId)), s_logCategory);
+
+	return QString::fromUtf8(tenantId);
 }
 
 

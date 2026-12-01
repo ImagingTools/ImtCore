@@ -72,6 +72,9 @@ private slots:
 	void TenantLookupReportsCompleteness_data();
 	void TenantLookupReportsCompleteness();
 	void PersonalTokenKeepsItsRoute();
+	void PersonalTokenOfOrganization_data();
+	void PersonalTokenOfOrganization();
+	void PersonalTokenOutsideOfOrganizations();
 	void AccessWithinTheRegistration_data();
 	void AccessWithinTheRegistration();
 	void PersonalTokenRemoteUserRead_data();

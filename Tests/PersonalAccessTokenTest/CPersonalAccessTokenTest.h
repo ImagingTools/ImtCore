@@ -26,6 +26,7 @@ private slots:
 	void cleanupTestCase();
 	void testTokenCreation();
 	void testTokenValidation();
+	void testTokenTenant();
 	void testTokenRevocation();
 	void testTokenExpiration();
 	void testGetTokenIds();

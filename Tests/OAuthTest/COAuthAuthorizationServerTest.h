@@ -53,5 +53,8 @@ private Q_SLOTS:
 	void testFailedWrite_DeletesIssuedToken();
 	void testParseForm();
 	void testResource_QueriesBindProduct();
+	void testOrganization_UserChoosesWhereTokensWork();
+	void testOrganization_OutsideOfAnyAndSingleChoice();
+	void testOrganization_RefreshRefusesTokenOfAnotherOrganization();
 };
 

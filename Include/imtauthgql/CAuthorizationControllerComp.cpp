@@ -620,7 +620,7 @@ sdl::V1_0::imtauth::CPermissionList CAuthorizationControllerComp::OnGetPermissio
 	if (!patPrefix.isEmpty() && token.size() > patPrefix.size() && token.startsWith(patPrefix)){
 		isPat = true;
 		if (!m_personalAccessTokenManagerCompPtr.IsValid() ||
-			!m_personalAccessTokenManagerCompPtr->ValidateToken(token, userId, tokenId, tokenScopes)){
+			!m_personalAccessTokenManagerCompPtr->ValidateToken(token, userId, tokenId, tokenScopes, nullptr, nullptr, nullptr, &tenantId)){
 			SendWarningMessage(0, "GetPermissions called with invalid or expired personal access token", "imtauthgql::CAuthorizationControllerComp");
 			return response;
 		}
@@ -717,7 +717,8 @@ sdl::V1_0::imtauth::CPermissionList CAuthorizationControllerComp::OnGetPermissio
 	else{
 		QSet<QByteArray> tenantSet(tenantPermissions.begin(), tenantPermissions.end());
 		for (const QByteArray& permissionId : userPermissions){
-			if (tenantSet.contains(permissionId)){
+			// A token of the organization holds no more than its scopes
+			if (tenantSet.contains(permissionId) && (!isPat || imtauth::HasPermission(tokenScopes, permissionId, false))){
 				permissions.push_back(permissionId);
 			}
 		}
