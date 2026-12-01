@@ -6,6 +6,9 @@
 #include <QtCore/QFile>
 #include <QtCore/QTextStream>
 
+// ImtCore includes
+#include <imtauth/CommonPasswords.h>
+
 
 namespace imtauth
 {
@@ -19,14 +22,14 @@ IPasswordPolicy::StrengthRules CPasswordPolicyControllerComp::GetStrengthRules()
 {
 	StrengthRules retVal;
 
-	retVal.minLength = m_minPasswordLengthAttrPtr.IsValid() ? *m_minPasswordLengthAttrPtr : PasswordPolicyDefaults::MIN_PASSWORD_LENGTH;
+	retVal.minLength = GetMinPasswordLength();
 	retVal.maxLength = m_maxPasswordLengthAttrPtr.IsValid() ? *m_maxPasswordLengthAttrPtr : PasswordPolicyDefaults::MAX_PASSWORD_LENGTH;
 	retVal.requireLowercase = m_requireLowercaseAttrPtr.IsValid() ? *m_requireLowercaseAttrPtr : PasswordPolicyDefaults::REQUIRE_LOWERCASE;
 	retVal.requireUppercase = m_requireUppercaseAttrPtr.IsValid() ? *m_requireUppercaseAttrPtr : PasswordPolicyDefaults::REQUIRE_UPPERCASE;
 	retVal.requireDigit = m_requireDigitAttrPtr.IsValid() ? *m_requireDigitAttrPtr : PasswordPolicyDefaults::REQUIRE_DIGIT;
 	retVal.requireSpecialChar = m_requireSpecialCharAttrPtr.IsValid() ? *m_requireSpecialCharAttrPtr : PasswordPolicyDefaults::REQUIRE_SPECIAL_CHAR;
 	retVal.rejectLoginAsPassword = m_rejectLoginAsPasswordAttrPtr.IsValid() ? *m_rejectLoginAsPasswordAttrPtr : PasswordPolicyDefaults::REJECT_LOGIN_AS_PASSWORD;
-	retVal.blocklistUsed = !m_blockedPasswords.isEmpty();
+	retVal.blocklistUsed = !m_blockedPasswords.isEmpty() || (m_useCommonPasswordListAttrPtr.IsValid() ? *m_useCommonPasswordListAttrPtr : PasswordPolicyDefaults::USE_COMMON_PASSWORD_LIST);
 
 	return retVal;
 }
@@ -86,7 +89,7 @@ bool CPasswordPolicyControllerComp::ValidatePasswordStrength(const QByteArray& l
 		violatedRuleIds << QStringLiteral("LoginAsPassword");
 	}
 
-	if (!m_blockedPasswords.isEmpty() && m_blockedPasswords.contains(password.toLower())){
+	if (IsBlockedPassword(password)){
 		violatedRuleIds << QStringLiteral("BlocklistedPassword");
 	}
 
@@ -118,7 +121,7 @@ bool CPasswordPolicyControllerComp::IsPasswordReused(const IUserInfo& userInfo, 
 
 bool CPasswordPolicyControllerComp::IsPasswordChangeAllowed(const IUserInfo& userInfo) const
 {
-	int minPasswordAge = m_minPasswordAgeAttrPtr.IsValid() ? *m_minPasswordAgeAttrPtr : PasswordPolicyDefaults::MIN_PASSWORD_AGE;
+	int minPasswordAge = GetMinPasswordAge();
 	if (minPasswordAge <= 0){
 		return true;
 	}
@@ -144,7 +147,7 @@ IPasswordPolicy::LifetimeStatus CPasswordPolicyControllerComp::GetPasswordLifeti
 		return LS_CHANGE_REQUIRED;
 	}
 
-	int maxPasswordAge = m_maxPasswordAgeAttrPtr.IsValid() ? *m_maxPasswordAgeAttrPtr : PasswordPolicyDefaults::MAX_PASSWORD_AGE;
+	int maxPasswordAge = GetMaxPasswordAge();
 	if (maxPasswordAge <= 0){
 		return LS_OK;
 	}
@@ -177,7 +180,9 @@ IPasswordPolicy::LifetimeStatus CPasswordPolicyControllerComp::GetPasswordLifeti
 
 int CPasswordPolicyControllerComp::GetPasswordHistoryDepth() const
 {
-	return m_passwordHistoryDepthAttrPtr.IsValid() ? *m_passwordHistoryDepthAttrPtr : PasswordPolicyDefaults::PASSWORD_HISTORY_DEPTH;
+	const int attributeValue = m_passwordHistoryDepthAttrPtr.IsValid() ? *m_passwordHistoryDepthAttrPtr : PasswordPolicyDefaults::PASSWORD_HISTORY_DEPTH;
+
+	return GetSettingValue(m_passwordHistoryDepthParamCompPtr.GetPtr(), attributeValue, 0, PasswordPolicyDefaults::MAX_PASSWORD_HISTORY_DEPTH_SETTING);
 }
 
 
@@ -197,6 +202,66 @@ void CPasswordPolicyControllerComp::OnPasswordChanged(IUserInfo& userInfo, const
 	userInfo.SetPasswordHistory(passwordHistory);
 	userInfo.SetPasswordChangedAt(QDateTime::currentDateTimeUtc());
 	userInfo.SetMustChangePassword(false);
+}
+
+
+// private methods
+
+int CPasswordPolicyControllerComp::GetMinPasswordLength() const
+{
+	const int attributeValue = m_minPasswordLengthAttrPtr.IsValid() ? *m_minPasswordLengthAttrPtr : PasswordPolicyDefaults::MIN_PASSWORD_LENGTH;
+	const int maxLength = m_maxPasswordLengthAttrPtr.IsValid() ? *m_maxPasswordLengthAttrPtr : PasswordPolicyDefaults::MAX_PASSWORD_LENGTH;
+
+	// A setting above the maximum length would refuse every password
+	return GetSettingValue(
+				m_minPasswordLengthParamCompPtr.GetPtr(),
+				attributeValue,
+				PasswordPolicyDefaults::MIN_PASSWORD_LENGTH_SETTING_FLOOR,
+				(maxLength > 0) ? qMax(maxLength, int(PasswordPolicyDefaults::MIN_PASSWORD_LENGTH_SETTING_FLOOR)) : 1024);
+}
+
+
+int CPasswordPolicyControllerComp::GetMinPasswordAge() const
+{
+	const int attributeValue = m_minPasswordAgeAttrPtr.IsValid() ? *m_minPasswordAgeAttrPtr : PasswordPolicyDefaults::MIN_PASSWORD_AGE;
+
+	return GetSettingValue(m_minPasswordAgeParamCompPtr.GetPtr(), attributeValue, 0, 3650);
+}
+
+
+int CPasswordPolicyControllerComp::GetMaxPasswordAge() const
+{
+	const int attributeValue = m_maxPasswordAgeAttrPtr.IsValid() ? *m_maxPasswordAgeAttrPtr : PasswordPolicyDefaults::MAX_PASSWORD_AGE;
+
+	return GetSettingValue(m_maxPasswordAgeParamCompPtr.GetPtr(), attributeValue, 0, 3650);
+}
+
+
+bool CPasswordPolicyControllerComp::IsBlockedPassword(const QString& password) const
+{
+	if (!m_blockedPasswords.isEmpty() && m_blockedPasswords.contains(password.toLower())){
+		return true;
+	}
+
+	const bool useCommonPasswordList = m_useCommonPasswordListAttrPtr.IsValid() ? *m_useCommonPasswordListAttrPtr : PasswordPolicyDefaults::USE_COMMON_PASSWORD_LIST;
+
+	return useCommonPasswordList && IsCommonPassword(password);
+}
+
+
+int CPasswordPolicyControllerComp::GetSettingValue(const iprm::ITextParam* paramPtr, int fallback, int minValue, int maxValue)
+{
+	if (paramPtr == nullptr){
+		return fallback;
+	}
+
+	bool isNumber = false;
+	const int value = paramPtr->GetText().trimmed().toInt(&isNumber);
+	if (!isNumber){
+		return fallback;
+	}
+
+	return qBound(minValue, value, maxValue);
 }
 
 
