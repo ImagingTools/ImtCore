@@ -4551,6 +4551,7 @@ export class ListView extends Flickable {
 		this.$contentY = 0;
 		this.$rowHeight = 0;
 		this.$builtModel = undefined;
+		this.$modelReplaced = false;
 		this.$builtVersion = -1;
 		this.$builtCount = -1;
 		this.$builtRows = null; // the row objects of the model when the delegates were made (ListModel, TreeItemModel)
@@ -4807,6 +4808,20 @@ export class ListView extends Flickable {
 		return model instanceof ListModel || (model instanceof TreeItemModel && model.$wrapped !== true) ? model.$rows.slice() : null;
 	}
 
+	// Another model: as in Qt the delegates and the pool are destroyed, also with `reuseItems`. A delegate handed to a row of the new
+	// model would keep the state of the row it showed before (the pool gave them out in reverse order).
+	$dropForReplacedModel() {
+		if (!this.$modelReplaced) return;
+		this.$modelReplaced = false;
+		this.$builtModel = undefined;
+		for (const [index, item] of [...this.$delegates]) {
+			this.$delegates.delete(index);
+			if (this.releaseDelegate !== null) this.releaseDelegate(item);
+			this.$removeChild(item);
+		}
+		this.$drainPool();
+	}
+
 	// The delegates whose row is still in the model, with the new index of the row: a Map(index -> delegate). They are
 	// taken out of `$delegates`. Empty if the model is another one or its rows cannot be told apart.
 	$rowsThatStay() {
@@ -4899,6 +4914,7 @@ export class ListView extends Flickable {
 			this.$dynamicDelegate = dynamic;
 			if (hooks.setupDelegate !== undefined && hooks.setupDelegate(this, dynamic)) this.$builtModel = undefined;
 		}
+		this.$dropForReplacedModel();
 		const count = this.$rowCount;
 		const version = modelVersion(this.$model);
 		watchModel(this);
@@ -5159,6 +5175,7 @@ defineProp(
 	function (v) {
 		if (v !== this.$model) {
 			this.$model = v;
+			if (this.$builtModel !== undefined) this.$modelReplaced = true;
 			this.$update();
 			markReaders(this, 'count');
 			if (!this.$constructing && !layingOut) this.$arrange();
@@ -5326,6 +5343,7 @@ export class GridView extends ListView {
 			this.$dynamicDelegate = dynamic;
 			if (hooks.setupDelegate !== undefined && hooks.setupDelegate(this, dynamic)) this.$builtModel = undefined;
 		}
+		this.$dropForReplacedModel();
 		const count = this.$rowCount;
 		const version = modelVersion(this.$model);
 		watchModel(this);
