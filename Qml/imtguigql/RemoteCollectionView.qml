@@ -158,12 +158,22 @@ CollectionView {
 		}
 	}
 
+	// The dialog is made by the dialog manager: its handler reaches this view by a name of its own, not by "root",
+	// which names another object where the dialog is created
+	QtObject {
+		id: remoteCollectionViewSharing
+
+		function share(objectIds, targetTenantIds, accessLevel, validUntil, message, contractId){
+			root.shareDocuments(objectIds, targetTenantIds, accessLevel, validUntil, message, contractId)
+		}
+	}
+
 	Component {
 		id: shareDocumentDialogComp
 
 		ShareDocumentDialog {
 			onShareRequested: {
-				root.shareDocuments(objectIds, targetTenantIds, accessLevel, validUntil, message, contractId)
+				remoteCollectionViewSharing.share(objectIds, targetTenantIds, accessLevel, validUntil, message, contractId)
 			}
 		}
 	}
