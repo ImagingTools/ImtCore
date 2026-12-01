@@ -25,6 +25,7 @@ private slots:
 	void testVerify_LegacyHashWithoutGenerator();
 	void testPassword_TooLongIsRefused();
 	void testIterations_AreBounded();
+	void testParallelDerivations_AreLimited();
 };
 
 

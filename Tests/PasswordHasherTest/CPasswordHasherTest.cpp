@@ -2,6 +2,15 @@
 #include "CPasswordHasherTest.h"
 
 
+// STL includes
+#include <atomic>
+#include <thread>
+#include <vector>
+
+// Qt includes
+#include <QtCore/QThread>
+
+
 // ACF includes
 #include <itest/CStandardTestExecutor.h>
 
@@ -223,6 +232,41 @@ void CPasswordHasherTest::testIterations_AreBounded()
 
 	hasher.SetIterations(imtcrypt::CPasswordHasher::MAX_ITERATIONS + 1);
 	QCOMPARE(hasher.GetIterations(), int(imtcrypt::CPasswordHasher::MAX_ITERATIONS));
+}
+
+
+void CPasswordHasherTest::testParallelDerivations_AreLimited()
+{
+	imtcrypt::CPasswordHasher hasher;
+	hasher.SetIterations(imtcrypt::CPasswordHasher::MIN_ITERATIONS);
+
+	// Automatic: half of the cores, at least one
+	QCOMPARE(hasher.GetMaxParallelDerivations(), qMax(1, QThread::idealThreadCount() / 2));
+
+	hasher.SetMaxParallelDerivations(3);
+	QCOMPARE(hasher.GetMaxParallelDerivations(), 3);
+
+	hasher.SetMaxParallelDerivations(1);
+	QCOMPARE(hasher.GetMaxParallelDerivations(), 1);
+
+	// With one slot, concurrent callers wait for each other and all finish
+	std::atomic<int> matches(0);
+	const QByteArray hash = hasher.HashPassword("Secret_1");
+
+	std::vector<std::thread> threads;
+	for (int index = 0; index < 4; ++index){
+		threads.emplace_back([&hasher, &hash, &matches](){
+			if (hasher.VerifyPassword("alice", "Secret_1", hash) == imtcrypt::IPasswordHasher::VR_MATCH){
+				++matches;
+			}
+		});
+	}
+
+	for (std::thread& thread : threads){
+		thread.join();
+	}
+
+	QCOMPARE(matches.load(), 4);
 }
 
 

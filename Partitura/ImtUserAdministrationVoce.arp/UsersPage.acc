@@ -66,7 +66,7 @@
                     <AttributeInfo Id="HashCalculator" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="HashCalculator"/>
                     </AttributeInfo>
-                    <AttributeInfo Id="PasswordHasher" Type="Reference" ExportId="">
+                    <AttributeInfo Id="PasswordHasher" Type="Reference" ExportId="PasswordHasher">
                         <Data IsEnabled="true" Value="PasswordHasher"/>
                     </AttributeInfo>
                     <AttributeInfo Id="PasswordHashStore" Type="Reference" ExportId="PasswordHashStore">
@@ -132,6 +132,9 @@
                     <AttributeInfo Id="LegacyHashGenerator" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="HashCalculator"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="MaxParallelDerivations" Type="Integer" ExportId="PasswordHashMaxParallelDerivations">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                 </AttributeInfoMap>
             </Data>
         </Element>
@@ -159,7 +162,7 @@
                     <AttributeInfo Id="MinPasswordLength" Type="Integer" ExportId="MinPasswordLength">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
-                    <AttributeInfo Id="PasswordHasher" Type="Reference" ExportId="">
+                    <AttributeInfo Id="PasswordHasher" Type="Reference" ExportId="PasswordHasher">
                         <Data IsEnabled="true" Value="PasswordHasher"/>
                     </AttributeInfo>
                     <AttributeInfo Id="PasswordHistoryDepth" Type="Integer" ExportId="PasswordHistoryDepth">
@@ -268,7 +271,7 @@
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
-                    <AttributeInfo Id="PasswordHasher" Type="Reference" ExportId="">
+                    <AttributeInfo Id="PasswordHasher" Type="Reference" ExportId="PasswordHasher">
                         <Data IsEnabled="true" Value="PasswordHasher"/>
                     </AttributeInfo>
                     <AttributeInfo Id="PasswordPolicy" Type="Reference" ExportId="">
@@ -381,7 +384,7 @@
                     <AttributeInfo Id="OperationContextController" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="OperationContextController"/>
                     </AttributeInfo>
-                    <AttributeInfo Id="PasswordHasher" Type="Reference" ExportId="">
+                    <AttributeInfo Id="PasswordHasher" Type="Reference" ExportId="PasswordHasher">
                         <Data IsEnabled="true" Value="PasswordHasher"/>
                     </AttributeInfo>
                     <AttributeInfo Id="PasswordPolicy" Type="Reference" ExportId="">
@@ -738,6 +741,7 @@
         <Interface InterfaceId="istd::IPolymorphic" ComponentId="Demultiplexer"/>
     </ExportedInterfaces>
     <ExportedComponents>
+        <Component ExportedId="PasswordHasher" ComponentId="PasswordHasher"/>
         <Component ExportedId="PasswordPolicy" ComponentId="PasswordPolicy"/>
         <Component ExportedId="SmtpMessageCreator" ComponentId="SmtpMessageCreator"/>
         <Component ExportedId="UserChangeGenerator" ComponentId="UserChangeGenerator"/>

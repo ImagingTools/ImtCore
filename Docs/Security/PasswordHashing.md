@@ -78,8 +78,9 @@ A copy that sets a new password has a later change time, and a copy that renews 
 so their changes are saved. The comparison reads the stored user right before the write; a renewal in the moment
 between that read and the write is still lost and repeated at the next sign-in.
 
-The SQL engine does not log bound values when a statement fails, only their names, because the renewal binds the
-old and the new hash.
+The SQL engines do not log bound values when a statement fails, only their names, because the renewal binds the
+old and the new hash. Statements with literals, such as the save of a user with its hashes in the document, are
+logged through `imtdb::RedactSqlForLog`, which leaves out long literals and literals that look like hashes.
 
 So existing MD5 hashes are replaced at each user's next successful sign-in. No migration and no password reset is needed.
 Users who never sign in keep their MD5 hash until an administrator sets a new password.
@@ -100,6 +101,7 @@ Attributes of `PasswordHasher`:
 | --- | --- | --- |
 | `Iterations` | 600000 | Iterations of new hashes. Values below 100 000 are raised to 100 000. Stored hashes with fewer iterations are renewed at the next sign-in. Raising the value does not weaken stored hashes. |
 | `LegacyHashGenerator` | `HashCalculator` | MD5 generator used only to verify hashes of the older format. Without it those hashes are answered with `VR_UNVERIFIABLE` and never match. |
+| `MaxParallelDerivations` | 0 | Highest number of key derivations running at the same time; further callers wait. 0 means half of the cores, at least one. |
 
 These components have an optional `PasswordHasher` reference:
 - `CredentialController`;
@@ -110,12 +112,20 @@ These components have an optional `PasswordHasher` reference:
 
 Their `HashCalculator` reference is now optional too. Without a `PasswordHasher`, a component keeps the earlier behavior: it makes and compares MD5 hashes. A product that does not wire the hasher keeps working, but without the protection.
 
-The composites `AuthorizationConcept`, `AuthorizationController`, `UserCollectionDocumentService` and `UsersPage` wire the hasher. They export its iteration count as `PasswordHashIterations`.
+The composites `AuthorizationConcept`, `AuthorizationController`, `UserCollectionDocumentService` and `UsersPage` each
+contain a hasher, export its attributes as `PasswordHashIterations` and `PasswordHashMaxParallelDerivations`, and export
+the component itself as `PasswordHasher`. The `PasswordHasher` references inside them are exported as `PasswordHasher`
+too, with their own hasher as the default. A product that uses several of these composites should pass one hasher to
+all of them, for example `AuthorizationConcept/PasswordHasher`: then the iteration count is set in one place, and the
+limit of parallel derivations holds for the whole server instead of once per composite.
 
 `CredentialController` and `UserCollectionDocumentService` have an optional `PasswordHashStore` reference. The same
 composites export it as `PasswordHashStore`. `UserSqlRepository` and `SQLiteUserRepository` export their user
 database delegate as the component `PasswordHashStore` and as the interface `imtauth::IPasswordHashStore`;
-`AdministrationRepositories` passes it on. A product wires it to renew old hashes.
+`AdministrationRepositories` passes it on. `AdministrationPage` wires the store of its user repository into
+`UsersPage`. A product wires it into `AuthorizationConcept`, `AuthorizationController` and
+`UserCollectionDocumentService` from its user repository, for example `UserSqlRepository/PasswordHashStore`; until
+then these composites do not renew old hashes.
 
 The user editor (`UserCollectionDocumentService`) refuses to set a password of an internal user when neither
 `PasswordHasher` nor `HashCalculator` is wired, instead of skipping it. It renews the hash of an unchanged password only
@@ -146,6 +156,12 @@ Cost: each verification takes the time of one hash, about 0.2–0.5 s with the d
 ## Performance and limits
 
 - A sign-in costs one PBKDF2 derivation. A renewal costs a second one.
+- Every client can send sign-in attempts, also for unknown logins, and each costs a derivation of about 0.2–0.5 s of one
+  core. The hasher therefore runs at most `MaxParallelDerivations` derivations at the same time; further requests wait
+  on their worker thread. The other cores stay free for the rest of the server. Limiting the attempts per client
+  address is the task of the reverse proxy in front of the server, which knows the real address.
+- A sign-in of a user without an enabled system is refused after the work of a credential check, like a wrong
+  password, so the answer time does not tell such accounts apart.
 - Saving a user in the user editor verifies the password the editor sends, to tell an unchanged password from a new one. That costs one derivation per save.
 - A password change for an unknown account or e-mail runs the credential check too, so it costs as much as one with a
   wrong old password and its answer time does not tell which accounts exist.
@@ -153,6 +169,7 @@ Cost: each verification takes the time of one hash, about 0.2–0.5 s with the d
 
 ## Tests
 
-- `Tests/PasswordHasherTest`: format, random salt, the RFC 7914 test vector, damaged values, values of another algorithm, renewal for fewer iterations, MD5 values with and without the legacy generator, the password length limit, iteration bounds.
+- `Tests/SqlLogRedactionTest`: statements for the log keep short literals and lose documents and hashes.
+- `Tests/PasswordHasherTest`: format, random salt, the RFC 7914 test vector, damaged values, values of another algorithm, renewal for fewer iterations, MD5 values with and without the legacy generator, the password length limit, iteration bounds, the limit of parallel derivations.
 - `Tests/PasswordPolicyTest`: reuse among MD5 hashes, among salted hashes, and in a mixed history; the reuse check without hashing refuses, and so does a remembered hash that cannot be verified; a new user without a password is no reuse.
 - `Tests/UserControllerTest`: an MD5 hash is renewed at sign-in through the store without a password change; without a store it is kept; unknown and empty credentials are refused; a password change stores a salted hash.

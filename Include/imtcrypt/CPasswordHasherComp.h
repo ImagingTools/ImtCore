@@ -28,6 +28,7 @@ public:
 	I_BEGIN_COMPONENT(CPasswordHasherComp);
 		I_REGISTER_INTERFACE(IPasswordHasher);
 		I_ASSIGN(m_iterationsAttrPtr, "Iterations", "PBKDF2 iterations of new hashes; at least 100000, default 600000. Hashes with fewer are renewed at the next sign-in", true, DEFAULT_ITERATIONS);
+		I_ASSIGN(m_maxParallelDerivationsAttrPtr, "MaxParallelDerivations", "Highest number of key derivations running at the same time, further sign-ins wait; 0 = half of the cores", true, 0);
 		I_ASSIGN(m_legacyHashGeneratorCompPtr, "LegacyHashGenerator", "Generator of the hashes of the older format (MD5 of login and password), to verify and renew them", false, "HashCalculator");
 	I_END_COMPONENT;
 
@@ -38,11 +39,13 @@ protected:
 		BaseClass::OnComponentCreated();
 
 		SetIterations(*m_iterationsAttrPtr);
+		SetMaxParallelDerivations(*m_maxParallelDerivationsAttrPtr);
 		SetLegacyHashGenerator(m_legacyHashGeneratorCompPtr.GetPtr());
 	}
 
 private:
 	I_ATTR(int, m_iterationsAttrPtr);
+	I_ATTR(int, m_maxParallelDerivationsAttrPtr);
 	I_REF(IHashGenerator, m_legacyHashGeneratorCompPtr);
 };
 

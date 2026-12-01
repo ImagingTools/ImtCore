@@ -71,7 +71,7 @@
                     <AttributeInfo Id="HashCalculator" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="HashCalculator"/>
                     </AttributeInfo>
-                    <AttributeInfo Id="PasswordHasher" Type="Reference" ExportId="">
+                    <AttributeInfo Id="PasswordHasher" Type="Reference" ExportId="PasswordHasher">
                         <Data IsEnabled="true" Value="PasswordHasher"/>
                     </AttributeInfo>
                     <AttributeInfo Id="PasswordHashStore" Type="Reference" ExportId="PasswordHashStore">
@@ -158,6 +158,9 @@
                     <AttributeInfo Id="LegacyHashGenerator" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="HashCalculator"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="MaxParallelDerivations" Type="Integer" ExportId="PasswordHashMaxParallelDerivations">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                 </AttributeInfoMap>
             </Data>
         </Element>
@@ -166,5 +169,7 @@
     <ExportedInterfaces>
         <Interface InterfaceId="imtgql::IGqlRequestHandler" ComponentId="GraphQLDemultiplexer"/>
     </ExportedInterfaces>
-    <ExportedComponents/>
+    <ExportedComponents>
+        <Component ExportedId="PasswordHasher" ComponentId="PasswordHasher"/>
+    </ExportedComponents>
 </Acf>

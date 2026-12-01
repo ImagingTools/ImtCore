@@ -2,6 +2,9 @@
 #pragma once
 
 
+// Qt includes
+#include <QtCore/QSemaphore>
+
 // ImtCore includes
 #include <imtcrypt/IHashGenerator.h>
 #include <imtcrypt/IPasswordHasher.h>
@@ -25,6 +28,9 @@ namespace imtcrypt
 	Values with fewer iterations than configured are answered with VR_MATCH_NEEDS_REHASH too.
 	A failed verification of an empty, damaged or older-format value costs one derivation with the configured
 	iterations, as a failed verification of a current hash does.
+
+	At most the set number of derivations run at the same time; further callers wait. Sign-in attempts, which every
+	client can send, therefore take at most these cores and leave the others to the rest of the server.
 
 	\ingroup Cryptography
 */
@@ -53,6 +59,13 @@ public:
 	*/
 	void SetLegacyHashGenerator(const IHashGenerator* generatorPtr);
 
+	/**
+		Highest number of key derivations running at the same time. 0 or less: half of the cores, at least one.
+		Set it before the hasher is used.
+	*/
+	void SetMaxParallelDerivations(int count);
+	int GetMaxParallelDerivations() const;
+
 	// reimplemented (IPasswordHasher)
 	virtual QByteArray HashPassword(const QByteArray& password) const override;
 	virtual VerificationResult VerifyPassword(const QByteArray& login, const QByteArray& password, const QByteArray& storedHash) const override;
@@ -70,8 +83,15 @@ private:
 	*/
 	VerificationResult FailAfterWork(const QByteArray& password, VerificationResult result) const;
 
+	/**
+		DeriveKey within the limit of parallel derivations.
+	*/
+	QByteArray DeriveKeyLimited(const QByteArray& password, const QByteArray& salt, int iterations) const;
+
 	int m_iterations;
 	const IHashGenerator* m_legacyHashGeneratorPtr;
+	int m_maxParallelDerivations;
+	mutable QSemaphore m_derivationSemaphore;
 };
 
 

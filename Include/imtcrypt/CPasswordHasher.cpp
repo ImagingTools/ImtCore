@@ -4,6 +4,7 @@
 
 // Qt includes
 #include <QtCore/QByteArrayList>
+#include <QtCore/QThread>
 
 // OpenSSL includes
 #include <openssl/crypto.h>
@@ -54,8 +55,10 @@ bool AreEqual(const QByteArray& first, const QByteArray& second)
 
 CPasswordHasher::CPasswordHasher()
 	:m_iterations(DEFAULT_ITERATIONS),
-	m_legacyHashGeneratorPtr(nullptr)
+	m_legacyHashGeneratorPtr(nullptr),
+	m_maxParallelDerivations(0)
 {
+	SetMaxParallelDerivations(0);
 }
 
 
@@ -77,6 +80,29 @@ void CPasswordHasher::SetLegacyHashGenerator(const IHashGenerator* generatorPtr)
 }
 
 
+void CPasswordHasher::SetMaxParallelDerivations(int count)
+{
+	if (count <= 0){
+		count = qMax(1, QThread::idealThreadCount() / 2);
+	}
+
+	if (count > m_maxParallelDerivations){
+		m_derivationSemaphore.release(count - m_maxParallelDerivations);
+	}
+	else if (count < m_maxParallelDerivations){
+		m_derivationSemaphore.acquire(m_maxParallelDerivations - count);
+	}
+
+	m_maxParallelDerivations = count;
+}
+
+
+int CPasswordHasher::GetMaxParallelDerivations() const
+{
+	return m_maxParallelDerivations;
+}
+
+
 // reimplemented (IPasswordHasher)
 
 QByteArray CPasswordHasher::HashPassword(const QByteArray& password) const
@@ -90,7 +116,7 @@ QByteArray CPasswordHasher::HashPassword(const QByteArray& password) const
 		return QByteArray();
 	}
 
-	const QByteArray key = DeriveKey(password, salt, m_iterations);
+	const QByteArray key = DeriveKeyLimited(password, salt, m_iterations);
 	if (key.isEmpty()){
 		return QByteArray();
 	}
@@ -142,10 +168,10 @@ IPasswordHasher::VerificationResult CPasswordHasher::VerifyPassword(const QByteA
 		return FailAfterWork(password, VR_MISMATCH);
 	}
 
-	if (!AreEqual(DeriveKey(password, salt, iterations), expectedKey)){
+	if (!AreEqual(DeriveKeyLimited(password, salt, iterations), expectedKey)){
 		// A weaker stored hash is padded up to the configured work, so a failure takes as long as for an unknown login
 		if (iterations < m_iterations){
-			DeriveKey(password, QByteArray(SALT_SIZE, '\0'), m_iterations - iterations);
+			DeriveKeyLimited(password, QByteArray(SALT_SIZE, '\0'), m_iterations - iterations);
 		}
 
 		return VR_MISMATCH;
@@ -185,9 +211,19 @@ QByteArray CPasswordHasher::DeriveKey(const QByteArray& password, const QByteArr
 IPasswordHasher::VerificationResult CPasswordHasher::FailAfterWork(const QByteArray& password, VerificationResult result) const
 {
 	// The work of a verification of a current hash, so a failure takes the same time for every kind of stored value
-	DeriveKey(password, QByteArray(SALT_SIZE, '\0'), m_iterations);
+	DeriveKeyLimited(password, QByteArray(SALT_SIZE, '\0'), m_iterations);
 
 	return result;
+}
+
+
+QByteArray CPasswordHasher::DeriveKeyLimited(const QByteArray& password, const QByteArray& salt, int iterations) const
+{
+	m_derivationSemaphore.acquire();
+	const QByteArray key = DeriveKey(password, salt, iterations);
+	m_derivationSemaphore.release();
+
+	return key;
 }
 
 
