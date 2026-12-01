@@ -183,6 +183,7 @@ bool CRemoteFileSystemStructureProviderComp::SendGetEntries(
 	}
 
 	const auto requestResult = m_apiClientCompPtr->SendRequest(requestPtr, urlParamPtr);
+	imtgql::CGqlRequestContextManager::SetForwardedError(requestPtr->GetRequestContext(), error, requestResult.httpStatus);
 	auto responsePtr = requestResult.responsePtr;
 	if (!requestResult){
 		error = requestResult.errorMessage;

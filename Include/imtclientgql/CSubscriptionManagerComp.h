@@ -161,6 +161,7 @@ private:
 	{
 	public:
 		IGqlSubscriptionClient* clientPtr = nullptr;
+		int referenceCount = 1; // Guarded by m_registeredClientsMutex.
 
 		/**
 			Held across every callback to this client; UnregisterSubscription() acquires
@@ -203,6 +204,7 @@ private:
 	};
 
 	mutable QMap <QByteArray, SubscriptionHelper> m_registeredClients;
+	// Subscription sends hold this lock, so credential getters and the queued transport must not re-enter the manager.
 	mutable QMutex m_registeredClientsMutex;
 
 	mutable QHash<QString, PendingAsync> m_pendingAsync;
