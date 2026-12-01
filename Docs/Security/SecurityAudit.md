@@ -1,0 +1,93 @@
+# Security Audit Trail
+
+Security relevant events are written to a trail of their own, separate from the application log (CRA Annex I Part I
+(2)(l)). The trail is the source for incident analysis. It names accounts, tokens and settings by their IDs. It never holds a
+password, a token or a hash.
+
+## Events
+
+| Event | Outcome | Reported by | When |
+| --- | --- | --- | --- |
+| `PasswordVerification` | failure | `AuthorizationController` | wrong login or password at sign-in |
+| `SignInDenied` | failure | `AuthorizationController` | account locked, account disabled, password expired or to be changed |
+| `SignIn` | success / failure | `AuthorizationController` | session started (password, external system, external identity provider); failure if no session could be created |
+| `SignOut` | success | `AuthorizationController` | session ended by the user |
+| `AccountLocked` | success | `AccountLockoutController` | too many invalid attempts |
+| `AccountUnlocked` | success | `AccountLockoutController` | unlocked by an administrator |
+| `TokenIssued` | success / failure | `PersonalAccessTokenManager` | personal access token created (ID, name, scopes) |
+| `TokenRevoked` | success / failure | `PersonalAccessTokenManager` | token revoked or deleted |
+| `PasswordChanged` | success | `UserController` | the user changed his password with the old one |
+| `PasswordReset` | success | `UserController`, `UserCollectionDocumentService` | password set by an administrator, by account recovery or in the user editor |
+| `UserCreated` | success | `UserController`, `UserCollectionDocumentService` | self-registration, superuser at setup, user editor |
+| `UserRightsChanged` | success | `UserCollectionDocumentService` | administrator flag, account state, groups, roles or permissions changed (added and removed IDs) |
+| `ConfigurationChanged` | success | `SettingsAudit` | groups of the settings changed (only the group names, never the values) |
+
+In the user editor, events are collected when the change is made. They are reported once the document is saved, so a
+change that is discarded is no event. A hash renewed at sign-in (see PasswordHashing.md) keeps the password change time,
+so it is not reported as a password change.
+
+## Format
+
+One JSON object per line (UTF-8), in UTC. Empty fields are left out:
+
+```
+{"time":"2026-12-01T10:20:30.400Z","event":"SignIn","outcome":"success","actor":"alice","subject":"alice","product":"Puma","details":"Password"}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `actor` | who acted (login or user ID) |
+| `subject` | what the event is about (affected account, token ID, settings) |
+| `details` | short text; at most 1024 characters, other fields at most 256 |
+
+Before a text is written, these are masked:
+- `imt_pat_…` and `imt_ort_…` tokens;
+- JWTs;
+- `Bearer …` values;
+- PBKDF2 strings;
+- hex strings of 32 or more characters, such as MD5 hashes.
+
+Control characters are replaced.
+
+## `SecurityAuditLog` component (`ImtAuthPck`)
+
+| Attribute | Default | Description |
+| --- | --- | --- |
+| `FilePath` / `FileNameParam` | (empty) | Audit file. The parameter takes precedence. Without a path, no file is written. |
+| `MaxFileSize` | 10 MiB | Rotation size (at least 64 KiB). The file becomes `<name>.1` and older files move one number up. |
+| `MaxFileCount` | 10 | Rotated files kept (retention). The oldest beyond this is deleted. |
+| `EnabledParam` | on | Switch for the trail (opt-out). |
+| `ForwardToLog` | true | Also send each event to the application log (`Log`), source `SecurityAudit`. |
+| `UseSyslog` | false | Also send each event to syslog, facility `authpriv` (Unix only). |
+
+A new file is created readable and writable by its owner only. On Windows, the ACL of the folder applies, so the folder
+must be protected. A write error is reported once to the application log until a write succeeds again.
+
+Components that report events have an optional reference `SecurityAuditLog`:
+- `AuthorizationController`;
+- `AccountLockoutController`;
+- `PersonalAccessTokenManager`;
+- `UserController`;
+- `UserCollectionDocumentService`.
+
+The composites `AuthorizationController`, `AuthorizationConcept`, `PersonalAccessTokenStore`, `UsersPage` and
+`UserCollectionDocumentService` export it under that name.
+
+`SettingsAudit` observes a parameter set that is a model (for example the settings of a server). It compares each group
+by its serialized state and reports the changed group IDs.
+
+## Limitations
+
+- The client address is not recorded: the GraphQL context does not carry it.
+- Windows Event Log export is not implemented. A forwarder can read the JSON lines file.
+- Rights changes made through other paths than the user editor (collection controller `UserAdd`/`UserUpdate`, role
+  editor) are not yet reported. Those paths are recorded in the document history.
+
+## Tests
+
+`Tests/SecurityAuditTest`:
+- the event line and the masking;
+- file permissions, rotation and retention;
+- the opt-out;
+- the events of a user change, and a renewed hash that is not a password change;
+- settings changes.

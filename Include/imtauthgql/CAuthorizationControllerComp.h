@@ -8,6 +8,7 @@
 #include <imtcrypt/IHashGenerator.h>
 #include <imtauth/ICredentialController.h>
 #include <imtauth/IAccountLockoutController.h>
+#include <imtauth/ISecurityAuditLog.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauth/IJwtSessionController.h>
 #include <imtauth/IPasswordPolicy.h>
@@ -35,6 +36,7 @@ public:
 		I_ASSIGN(m_userConnectionCollectionCompPtr, "UserConnectionCollection", "User connection collection", false, "UserConnectionCollection");
 		I_ASSIGN_MULTI_0(m_credentialControllersCompPtr, "CredentialControllers", "Credential Controllers", true);
 		I_ASSIGN(m_accountLockoutControllerCompPtr, "AccountLockoutController", "Account lockout controller limiting consecutive invalid access attempts", false, "AccountLockoutController");
+		I_ASSIGN(m_securityAuditLogCompPtr, "SecurityAuditLog", "Security audit trail: sign-ins, refused sign-ins, sign-outs", false, "SecurityAuditLog");
 		I_ASSIGN_MULTI_0(m_systemIdsAttrPtr, "SystemIds", "System-IDs", true);
 		I_ASSIGN(m_jwtSessionControllerCompPtr, "JwtSessionController", "JWT session controller", false, "JwtSessionController");
 		I_ASSIGN(m_personalAccessTokenManagerCompPtr, "PersonalAccessTokenManager", "Personal access token manager", false, "PersonalAccessTokenManager");
@@ -162,6 +164,7 @@ protected:
 	I_REF(imtauth::IPasswordPolicy, m_passwordPolicyCompPtr);
 	I_MULTIREF(imtauth::ICredentialController, m_credentialControllersCompPtr);
 	I_REF(imtauth::IAccountLockoutController, m_accountLockoutControllerCompPtr);
+	I_REF(imtauth::ISecurityAuditLog, m_securityAuditLogCompPtr);
 	I_REF(imtauth::IExternalLoginController, m_externalLoginControllerCompPtr);
 	I_MULTIATTR(QByteArray, m_systemIdsAttrPtr);
 	I_ATTR(QByteArray, m_patPrefixAttrPtr);

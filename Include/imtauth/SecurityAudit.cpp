@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
+#include <imtauth/SecurityAudit.h>
+
+
+// std includes
+#include <algorithm>
+
+// Qt includes
+#include <QtCore/QSet>
+#include <QtCore/QStringList>
+
+
+namespace imtauth
+{
+
+
+QList<ISecurityAuditLog::Event> CreateUserChangeAuditEvents(
+			const IUserInfo& previousUser,
+			const QByteArrayList& previousPermissions,
+			const IUserInfo& currentUser,
+			const QByteArray& permissionsProductId,
+			const QByteArray& rolesProductId,
+			const QByteArray& actorId)
+{
+	QList<ISecurityAuditLog::Event> retVal;
+
+	auto addEvent = [&](const QByteArray& eventId, const QString& details){
+		ISecurityAuditLog::Event event;
+		event.eventId = eventId;
+		event.outcome = ISecurityAuditLog::O_SUCCESS;
+		event.actorId = actorId;
+		event.subjectId = currentUser.GetId();
+		event.productId = rolesProductId;
+		event.details = details;
+		retVal.append(event);
+	};
+
+	auto describeChange = [](const QString& name, const QByteArrayList& previous, const QByteArrayList& current) -> QString {
+		const QSet<QByteArray> previousSet(previous.cbegin(), previous.cend());
+		const QSet<QByteArray> currentSet(current.cbegin(), current.cend());
+		if (previousSet == currentSet){
+			return QString();
+		}
+
+		QByteArrayList added = (currentSet - previousSet).values();
+		QByteArrayList removed = (previousSet - currentSet).values();
+		std::sort(added.begin(), added.end());
+		std::sort(removed.begin(), removed.end());
+
+		QStringList parts;
+		if (!added.isEmpty()){
+			parts << QStringLiteral("added %1").arg(QString::fromUtf8(added.join(", ")));
+		}
+		if (!removed.isEmpty()){
+			parts << QStringLiteral("removed %1").arg(QString::fromUtf8(removed.join(", ")));
+		}
+
+		return QStringLiteral("%1: %2").arg(name, parts.join("; "));
+	};
+
+	const bool isNewUser = previousUser.GetId().isEmpty();
+	if (isNewUser){
+		addEvent(SecurityAuditEvents::s_userCreated, QStringLiteral("User editor"));
+	}
+
+	// A new password: the hash and the change time differ (a renewed hash of the same password keeps the time)
+	if (!previousUser.GetPasswordHash().isEmpty() && previousUser.GetPasswordHash() != currentUser.GetPasswordHash()
+				&& previousUser.GetPasswordChangedAt() != currentUser.GetPasswordChangedAt()){
+		addEvent(SecurityAuditEvents::s_passwordReset, QStringLiteral("Set in the user editor"));
+	}
+
+	QStringList rightsChanges;
+	if (previousUser.IsAdmin() != currentUser.IsAdmin()){
+		rightsChanges << (currentUser.IsAdmin() ? QStringLiteral("administrator flag set") : QStringLiteral("administrator flag removed"));
+	}
+
+	if (previousUser.IsEnabled() != currentUser.IsEnabled()){
+		rightsChanges << (currentUser.IsEnabled() ? QStringLiteral("account enabled") : QStringLiteral("account disabled"));
+	}
+
+	const QString groupsChange = describeChange(QStringLiteral("groups"), previousUser.GetGroups(), currentUser.GetGroups());
+	if (!groupsChange.isEmpty()){
+		rightsChanges << groupsChange;
+	}
+
+	const QString rolesChange = describeChange(QStringLiteral("roles"), previousUser.GetRoles(rolesProductId), currentUser.GetRoles(rolesProductId));
+	if (!rolesChange.isEmpty()){
+		rightsChanges << rolesChange;
+	}
+
+	const QString permissionsChange = describeChange(QStringLiteral("permissions"), previousPermissions, currentUser.GetPermissions(permissionsProductId));
+	if (!permissionsChange.isEmpty()){
+		rightsChanges << permissionsChange;
+	}
+
+	if (!rightsChanges.isEmpty()){
+		addEvent(SecurityAuditEvents::s_userRightsChanged, rightsChanges.join(QStringLiteral(" | ")));
+	}
+
+	return retVal;
+}
+
+
+} // namespace imtauth
+
+

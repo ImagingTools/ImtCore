@@ -11,6 +11,7 @@
 #include <imtauth/CUserInfo.h>
 #include <imtauth/IUserInfo.h>
 #include <imtauth/PasswordPolicyUtils.h>
+#include <imtauth/SecurityAudit.h>
 #include <imtdoc/CDocumentSavedEvent.h>
 #include <imtdoc/imtdoc.h>
 #include <imtgql/IGqlContext.h>
@@ -389,6 +390,17 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 		return response;
 	}
 
+	if (m_securityAuditLogCompPtr.IsValid()){
+		// Reported when the document is saved (ProcessEvent): a change that is never saved is no event
+		const QByteArray rolesProductId = userData.productId ? QByteArray(*userData.productId) : contextProductId;
+		QList<imtauth::ISecurityAuditLog::Event> events = imtauth::CreateUserChangeAuditEvents(*previousUserPtr, previousPermissions, *userPtr, contextProductId, rolesProductId, userLogin);
+		if (!events.isEmpty()){
+			QMutexLocker locker(&m_pendingTenantIdsMutex);
+			// Several updates may come before one save
+			m_pendingAuditEvents[documentId].append(events);
+		}
+	}
+
 	response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Success;
 
 	return response;
@@ -406,6 +418,18 @@ bool CUserCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* eventP
 
 	QByteArray documentId = savedEventPtr->GetDocumentId();
 	QByteArray userId = savedEventPtr->GetUserId();
+
+	QList<imtauth::ISecurityAuditLog::Event> auditEvents;
+	{
+		QMutexLocker locker(&m_pendingTenantIdsMutex);
+		auditEvents = m_pendingAuditEvents.take(documentId);
+	}
+
+	if (m_securityAuditLogCompPtr.IsValid()){
+		for (const imtauth::ISecurityAuditLog::Event& auditEvent : std::as_const(auditEvents)){
+			m_securityAuditLogCompPtr->ReportSecurityEvent(auditEvent);
+		}
+	}
 
 	// The saved user is stored under this collection element ID
 	const QByteArray objectId = imtdoc::SourceRefToObjectId(savedEventPtr->GetDocumentSourceRef());

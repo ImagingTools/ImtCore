@@ -131,6 +131,16 @@ I_EXPORT_COMPONENT(
 			"Account Lockout Controller");
 
 I_EXPORT_COMPONENT(
+			SecurityAuditLog,
+			"Security audit trail written as JSON lines to its own rotated file, optionally to syslog",
+			"Security Audit Log Trail Rotation Syslog CRA");
+
+I_EXPORT_COMPONENT(
+			SettingsAudit,
+			"Reports changed groups of the settings to the security audit trail",
+			"Security Audit Settings Configuration Change");
+
+I_EXPORT_COMPONENT(
 			LdapUserCollectionJoiner,
 			"Ldap user collection joiner",
 			"Ldap User Collection Joiner");

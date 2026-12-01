@@ -1,0 +1,239 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
+#include <imtauth/CSecurityAuditLogComp.h>
+
+
+// Qt includes
+#include <QtCore/QDateTime>
+#include <QtCore/QDir>
+#include <QtCore/QFile>
+#include <QtCore/QFileInfo>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
+#include <QtCore/QRegularExpression>
+
+#ifdef Q_OS_UNIX
+#include <syslog.h>
+#endif
+
+
+namespace imtauth
+{
+
+
+namespace
+{
+
+
+const int s_minFileSize = 64 * 1024;
+
+
+QString OutcomeName(ISecurityAuditLog::Outcome outcome)
+{
+	return (outcome == ISecurityAuditLog::O_SUCCESS) ? QStringLiteral("success") : QStringLiteral("failure");
+}
+
+
+} // anonymous namespace
+
+
+// public methods
+
+CSecurityAuditLogComp::CSecurityAuditLogComp()
+	:m_isWriteErrorReported(false),
+	m_isSyslogOpen(false)
+{
+}
+
+
+// reimplemented (ISecurityAuditLog)
+
+void CSecurityAuditLogComp::ReportSecurityEvent(const Event& event) const
+{
+	if (!IsEnabled()){
+		return;
+	}
+
+	const QByteArray line = CreateEventLine(event, QDateTime::currentDateTimeUtc());
+
+	QMutexLocker locker(&m_mutex);
+
+	const QString filePath = GetFilePath();
+	if (!filePath.isEmpty()){
+		if (AppendLine(filePath, line)){
+			m_isWriteErrorReported = false;
+		}
+		else if (!m_isWriteErrorReported){
+			// Reported once per failure period, so a full disk does not flood the application log
+			m_isWriteErrorReported = true;
+			locker.unlock();
+			SendErrorMessage(0, QStringLiteral("Unable to write the security audit file '%1'").arg(filePath), "CSecurityAuditLogComp");
+			locker.relock();
+		}
+	}
+
+#ifdef Q_OS_UNIX
+	if (*m_useSyslogAttrPtr){
+		if (!m_isSyslogOpen){
+			openlog("imtcore-audit", LOG_PID, LOG_AUTHPRIV);
+			m_isSyslogOpen = true;
+		}
+
+		syslog((event.outcome == O_SUCCESS) ? LOG_NOTICE : LOG_WARNING, "%s", line.constData());
+	}
+#endif
+
+	locker.unlock();
+
+	if (*m_forwardToLogAttrPtr){
+		const QString message = QStringLiteral("Security audit: %1").arg(QString::fromUtf8(line));
+		if (event.outcome == O_SUCCESS){
+			SendInfoMessage(0, message, "SecurityAudit");
+		}
+		else{
+			SendWarningMessage(0, message, "SecurityAudit");
+		}
+	}
+}
+
+
+QByteArray CSecurityAuditLogComp::CreateEventLine(const Event& event, const QDateTime& time)
+{
+	QJsonObject object;
+	object.insert(QStringLiteral("time"), time.toUTC().toString(Qt::ISODateWithMs));
+	object.insert(QStringLiteral("event"), SanitizeText(QString::fromUtf8(event.eventId), MAX_FIELD_LENGTH));
+	object.insert(QStringLiteral("outcome"), OutcomeName(event.outcome));
+	if (!event.actorId.isEmpty()){
+		object.insert(QStringLiteral("actor"), SanitizeText(QString::fromUtf8(event.actorId), MAX_FIELD_LENGTH));
+	}
+
+	if (!event.subjectId.isEmpty()){
+		object.insert(QStringLiteral("subject"), SanitizeText(QString::fromUtf8(event.subjectId), MAX_FIELD_LENGTH));
+	}
+
+	if (!event.productId.isEmpty()){
+		object.insert(QStringLiteral("product"), SanitizeText(QString::fromUtf8(event.productId), MAX_FIELD_LENGTH));
+	}
+
+	if (!event.details.isEmpty()){
+		object.insert(QStringLiteral("details"), SanitizeText(event.details, MAX_DETAILS_LENGTH));
+	}
+
+	return QJsonDocument(object).toJson(QJsonDocument::Compact);
+}
+
+
+QString CSecurityAuditLogComp::SanitizeText(const QString& text, int maxLength)
+{
+	static const QRegularExpression s_tokenExpression(QStringLiteral("imt_(pat|ort)_[A-Za-z0-9._~+/=-]+"));
+	static const QRegularExpression s_jwtExpression(QStringLiteral("eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]*"));
+	static const QRegularExpression s_bearerExpression(QStringLiteral("(?i)bearer\\s+\\S+"));
+	static const QRegularExpression s_kdfHashExpression(QStringLiteral("\\$pbkdf2-[A-Za-z0-9]+\\$[^\\s\"]*"));
+	static const QRegularExpression s_hexHashExpression(QStringLiteral("\\b[0-9a-fA-F]{32,}\\b"));
+
+	QString retVal = text;
+	retVal.replace(s_tokenExpression, QStringLiteral("imt_\\1_***"));
+	retVal.replace(s_jwtExpression, QStringLiteral("[jwt]"));
+	retVal.replace(s_bearerExpression, QStringLiteral("Bearer ***"));
+	retVal.replace(s_kdfHashExpression, QStringLiteral("[hash]"));
+	retVal.replace(s_hexHashExpression, QStringLiteral("[hash]"));
+
+	for (QChar& character : retVal){
+		if (character.category() == QChar::Other_Control){
+			character = QLatin1Char(' ');
+		}
+	}
+
+	if (retVal.size() > maxLength){
+		retVal = retVal.left(maxLength) + QStringLiteral("…");
+	}
+
+	return retVal;
+}
+
+
+// protected methods
+
+// reimplemented (icomp::CComponentBase)
+
+void CSecurityAuditLogComp::OnComponentDestroyed()
+{
+#ifdef Q_OS_UNIX
+	if (m_isSyslogOpen){
+		closelog();
+		m_isSyslogOpen = false;
+	}
+#endif
+
+	BaseClass::OnComponentDestroyed();
+}
+
+
+// private methods
+
+bool CSecurityAuditLogComp::IsEnabled() const
+{
+	return !m_enabledParamCompPtr.IsValid() || m_enabledParamCompPtr->IsEnabled();
+}
+
+
+QString CSecurityAuditLogComp::GetFilePath() const
+{
+	if (m_fileNameParamCompPtr.IsValid()){
+		const QString path = m_fileNameParamCompPtr->GetPath();
+		if (!path.isEmpty()){
+			return path;
+		}
+	}
+
+	return *m_filePathAttrPtr;
+}
+
+
+bool CSecurityAuditLogComp::AppendLine(const QString& filePath, const QByteArray& line) const
+{
+	const QFileInfo fileInfo(filePath);
+	if (!QDir().mkpath(fileInfo.absolutePath())){
+		return false;
+	}
+
+	const qint64 maxFileSize = qMax(*m_maxFileSizeAttrPtr, s_minFileSize);
+	if (fileInfo.exists() && fileInfo.size() + line.size() + 1 > maxFileSize){
+		RotateFiles(filePath);
+	}
+
+	QFile file(filePath);
+	const bool isNew = !file.exists();
+	if (!file.open(QIODevice::WriteOnly | QIODevice::Append)){
+		return false;
+	}
+
+	if (isNew){
+		// Owner only: the trail names accounts and must not be readable or alterable by other local users
+		file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+	}
+
+	const bool isWritten = file.write(line + '\n') == line.size() + 1;
+
+	return file.flush() && isWritten;
+}
+
+
+void CSecurityAuditLogComp::RotateFiles(const QString& filePath) const
+{
+	const int maxFileCount = qMax(*m_maxFileCountAttrPtr, 1);
+
+	QFile::remove(QStringLiteral("%1.%2").arg(filePath).arg(maxFileCount));
+	for (int index = maxFileCount - 1; index >= 1; --index){
+		const QString source = QStringLiteral("%1.%2").arg(filePath).arg(index);
+		if (QFile::exists(source)){
+			QFile::rename(source, QStringLiteral("%1.%2").arg(filePath).arg(index + 1));
+		}
+	}
+
+	QFile::rename(filePath, filePath + QStringLiteral(".1"));
+}
+
+
+} // namespace imtauth
+
+

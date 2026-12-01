@@ -15,6 +15,7 @@
 #include <imtauth/IDelegatedAccess.h>
 #include <imtauth/IPasswordPolicy.h>
 #include <imtauth/IAccountLockoutController.h>
+#include <imtauth/ISecurityAuditLog.h>
 
 // Generated includes
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/UserCollectionDocumentService_fwd.h>
@@ -50,6 +51,7 @@ public:
 		I_ASSIGN(m_delegatedAccessCompPtr, "DelegatedAccess", "Permissions given to the users by the contracts of the organizations", false, "ContractDelegatedAccess");
 		I_ASSIGN(m_passwordPolicyCompPtr, "PasswordPolicy", "Password policy checked for a password set in the user editor", false, "PasswordPolicy");
 		I_ASSIGN(m_accountLockoutControllerCompPtr, "AccountLockoutController", "Lockout after invalid sign-in attempts, shown in the user representation", false, "AccountLockoutController");
+		I_ASSIGN(m_securityAuditLogCompPtr, "SecurityAuditLog", "Security audit trail: created users, passwords set by an administrator, changed rights", false, "SecurityAuditLog");
 	I_END_COMPONENT
 
 protected:
@@ -74,9 +76,12 @@ private:
 	I_REF(imtauth::IDelegatedAccess, m_delegatedAccessCompPtr);
 	I_REF(imtauth::IPasswordPolicy, m_passwordPolicyCompPtr);
 	I_REF(imtauth::IAccountLockoutController, m_accountLockoutControllerCompPtr);
+	I_REF(imtauth::ISecurityAuditLog, m_securityAuditLogCompPtr);
 
 	mutable QMutex m_pendingTenantIdsMutex;
 	mutable QMap<QByteArray, QByteArray> m_pendingTenantIds; ///< documentId -> tenantId, stored during OnUpdateUserFromRepresentation
+	/// documentId -> security events of the change, reported once the document is saved
+	mutable QMap<QByteArray, QList<imtauth::ISecurityAuditLog::Event>> m_pendingAuditEvents;
 };
 
 

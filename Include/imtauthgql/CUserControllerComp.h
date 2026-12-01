@@ -7,6 +7,7 @@
 #include <imtauth/ICredentialController.h>
 #include <imtauth/IAccountLockoutController.h>
 #include <imtauth/IPasswordPolicy.h>
+#include <imtauth/ISecurityAuditLog.h>
 #include <imtauth/IUserVerificationController.h>
 #include <imtauthgql/CUserRepresentationController.h>
 #include <imtcrypt/IHashGenerator.h>
@@ -29,6 +30,7 @@ public:
 		I_ASSIGN(m_userCollectionCompPtr, "UserCollection", "User collection", true, "UserCollection");
 		I_ASSIGN(m_roleCollectionCompPtr, "RoleCollection", "Role collection", false, "RoleCollection");
 		I_ASSIGN(m_hashCalculatorCompPtr, "HashCalculator", "Hash calculator", true, "HashCalculator");
+		I_ASSIGN(m_securityAuditLogCompPtr, "SecurityAuditLog", "Security audit trail: password changes, registrations, superuser creation", false, "SecurityAuditLog");
 		I_ASSIGN(m_credentialControllerCompPtr, "CredentialController", "Credential controller", true, "CredentialController");
 		I_ASSIGN(m_userFactoryCompPtr, "UserFactory", "User factory", true, "UserFactory");
 		I_ASSIGN(m_userOperationContextControllerCompPtr, "UserOperationContextController", "User operation context controller", false, "UserOperationContextController");
@@ -100,6 +102,7 @@ private:
 	I_REF(imtbase::IObjectCollection, m_userCollectionCompPtr);
 	I_REF(imtbase::IObjectCollection, m_roleCollectionCompPtr);
 	I_REF(imtcrypt::IHashGenerator, m_hashCalculatorCompPtr);
+	I_REF(imtauth::ISecurityAuditLog, m_securityAuditLogCompPtr);
 	I_REF(imtauth::ICredentialController, m_credentialControllerCompPtr);
 	I_FACT(imtauth::IUserInfo, m_userFactoryCompPtr);
 	I_REF(imtbase::IOperationContextController, m_userOperationContextControllerCompPtr);
