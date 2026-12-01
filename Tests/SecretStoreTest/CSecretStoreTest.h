@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
+#pragma once
+
+// Qt includes
+#include <QtCore/QObject>
+#include <QtTest/QtTest>
+
+
+/**
+	Test of the secret store: envelope encryption, damaged and moved values, a missing or other master key,
+	damaged store files, the master key wrapper and the platform key source (key file, systemd credential).
+*/
+class CSecretStoreTest: public QObject
+{
+	Q_OBJECT
+
+private slots:
+	void testStore_SetGetRemove();
+	void testStore_FileHoldsNoPlainText();
+	void testStore_ChangedOrMovedValueIsRefused();
+	void testStore_DamagedFileIsNeverOverwritten();
+	void testStore_MissingKeyIsCreatedForEmptyStoreOnly();
+	void testStore_OtherMasterKeyIsRefused();
+	void testStore_FailingKeySource();
+	void testStore_InvalidNames();
+	void testStore_SecondInstanceSharesTheFile();
+	void testWrapper_ContextIsBound();
+	void testPlatformSource_KeyFile();
+	void testPlatformSource_SystemdCredential();
+};
+
+

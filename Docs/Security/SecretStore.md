@@ -1,0 +1,137 @@
+# Secret Store
+
+Applications keep passwords of the database, the mail server or LDAP, API keys and similar secrets in a
+secret store. Settings and configuration keep only the name of a secret (for example `smtp/password`).
+
+This page describes phase 1: the store, envelope encryption and the master key of the operating system on
+Windows, macOS and Linux. Later phases are listed at the end.
+
+## Design
+
+```
+secret ──AES-256-GCM──► value          (own random data key per secret; name and version authenticated)
+data key ──AES-256-GCM──► wrapped key  (master key; name of the secret authenticated)
+master key ── kept by the operating system: DPAPI · Keychain · systemd credential (TPM2) · key file
+```
+
+- **Envelope encryption.** Each secret has its own random 256-bit data key. The data key is wrapped with the
+  master key (`IKeyWrapper`). The master key never leaves the key wrapper and is never written by the store.
+- **Authenticated encryption.** AES-256-GCM with a random 96-bit nonce. The name of the secret is bound to the
+  wrapped key, name and version to the value: an entry copied to another name, a changed version or one changed
+  byte does not decrypt.
+- **Master key ID.** Every entry carries the ID of the master key it was made with (8 bytes of
+  HMAC-SHA256(key, "imtcore-key-id"), reveals nothing about the key). Another master key is reported as such.
+- **Fail closed.**
+  - A store file that cannot be read, is damaged or has an unknown version is reported (`RR_UNAVAILABLE`)
+    and never overwritten.
+  - A master key that cannot be read (locked Keychain, foreign DPAPI account, damaged key file) is an error;
+    no new key is created then.
+  - A new master key is created only for an empty store. A missing key with stored entries, or entries of
+    another master key, stop every write: a second key would hide the loss of the first.
+- **No secrets in logs.** Logs name secrets but never contain values or keys. Keys in memory are wiped
+  (`OPENSSL_cleanse`) when no longer needed.
+- Only OpenSSL (already a dependency) and the APIs of the operating systems are used.
+
+## Master key per platform (`PlatformMasterKeySource`)
+
+| Platform | Where the master key is | Created by |
+| --- | --- | --- |
+| Windows | Key file (`KeyFilePath`/`KeyFileParam`) encrypted with DPAPI, bound to the account of the process (`MachineScope` = false) or to the machine | application, on the first stored secret |
+| macOS, iOS | Keychain, generic password: service `KeychainService` (ImtCore), account `KeyName` (imtcore-master-key), "this device only" | application, on the first stored secret |
+| Linux with systemd | systemd credential `KeyName` in `$CREDENTIALS_DIRECTORY`, decrypted by systemd for the service, bound to the TPM2 if there is one | administrator, with `systemd-creds` |
+| Linux without the credential | Key file readable by the owner only; off with `AllowPlainKeyFile` = false | application, on the first stored secret |
+
+### Windows
+
+- Run the service under its own account. With `MachineScope` = false only that account can decrypt the key file.
+- The key file cannot be decrypted on another machine or by another account: restoring a backup on new hardware
+  needs the recovery export of phase 2.
+
+### macOS
+
+- A launchd daemon running as root uses the System keychain; a user agent uses the login keychain of the user.
+- A locked keychain or a denied access is reported and not taken for a missing key.
+
+### Linux
+
+Create the credential once (as root), then let systemd hand it to the service:
+
+```sh
+head -c 32 /dev/urandom > /run/imtcore-master-key
+systemd-creds encrypt --name=imtcore-master-key /run/imtcore-master-key /etc/credstore.encrypted/imtcore-master-key
+shred -u /run/imtcore-master-key
+```
+
+In the unit of the service:
+
+```ini
+[Service]
+LoadCredentialEncrypted=imtcore-master-key:/etc/credstore.encrypted/imtcore-master-key
+```
+
+`systemd-creds` uses the TPM2 of the machine and the host key (`--with-key=auto`). The decrypted credential is
+visible to this service only, in memory (`$CREDENTIALS_DIRECTORY`). Set `AllowPlainKeyFile` = false to refuse
+running without it.
+
+Back up `/etc/credstore.encrypted/imtcore-master-key` with the store; a TPM-bound credential decrypts on the
+same machine only.
+
+## Store file (`FileSecretStore`)
+
+- One JSON file (`FilePath`/`FileNameParam`), written atomically, readable and writable by the owner only.
+- Several processes may share the file: writes take a lock file (`<file>.lock`) and read the file again first.
+- Format:
+
+```json
+{
+    "format": "ImtCoreSecretStore",
+    "version": 1,
+    "secrets": {
+        "smtp/password": {
+            "version": 3,
+            "keyId": "9f2c4e1a7b3d5e60",
+            "wrappedKey": "<base64>",
+            "value": "<base64>",
+            "updated": "2026-12-01T13:45:00Z"
+        }
+    }
+}
+```
+
+- Names: 1 to 128 characters, letters, digits and `. _ - /`.
+- Back up the store file together with the master key. Neither is of use without the other.
+
+## Wiring
+
+```
+FileSecretStore (ISecretStore)
+  └─ KeyWrapper:      MasterKeyWrapper (IKeyWrapper)
+                        └─ MasterKeySource: PlatformMasterKeySource (IMasterKeySource)
+```
+
+All three are in `ImtCryptPck`. Platform libraries: `crypt32` on Windows, the `Security` and `CoreFoundation`
+frameworks on macOS and iOS (linked by `imtcrypt`).
+
+## Existing code this replaces later
+
+| Today | Problem |
+| --- | --- |
+| `imtbase::CPasswordObfuscator` (database password in the settings) | Obfuscation, not encryption |
+| `CSystemSecretProtectorComp` on Linux and macOS | Returns the secret unchanged |
+| `CAesEncryption` with `StaticEncryptionKeyProvider` (licenses) | AES-CBC without authentication, fixed key and IV in the configuration |
+| SMTP, LDAP passwords as attributes and settings | Plain text in configuration and settings files |
+
+## Not covered yet
+
+- The rollback of a whole store file (an older backup) is not detected.
+- The DPAPI and Keychain code paths have no automatic tests; they were written against the documented APIs and
+  must be checked on Windows and macOS (TeamCity build, then a manual store/read round trip).
+
+## Phases
+
+1. **This change:** `ISecretStore`, envelope encryption, file store, master key of Windows, macOS and Linux, tests.
+2. Use the store: database, SMTP and LDAP passwords and the key of the second factor (MFA) as named secrets, with
+   migration of existing settings; recovery export of the master key under a passphrase; secret store status and
+   access in the security audit log.
+3. Master key in a TPM (Windows CNG Platform Crypto Provider), HSM (PKCS#11) or Vault/OpenBao Transit as further
+   `IKeyWrapper`s; rotation of the master key (rewrap of all data keys); a store in the database for clusters.
