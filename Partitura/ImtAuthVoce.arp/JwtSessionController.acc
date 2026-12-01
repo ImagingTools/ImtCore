@@ -52,7 +52,7 @@
                     <AttributeInfo Id="RefreshTokenLifetimeParam" Type="Reference" ExportId="RefreshTokenLifetimeParam">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
-                    <AttributeInfo Id="SecretKeyParam" Type="Reference" ExportId="">
+                    <AttributeInfo Id="SecretKeyParam" Type="Reference" ExportId="JwtSecretKeyParam">
                         <Data IsEnabled="true" Value="Uuid"/>
                     </AttributeInfo>
                     <AttributeInfo Id="SessionCollection" Type="Reference" ExportId="SessionCollection">

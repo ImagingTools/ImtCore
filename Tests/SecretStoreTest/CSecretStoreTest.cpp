@@ -13,6 +13,10 @@
 
 // ACF includes
 #include <icomp/CComponentBase.h>
+#include <iprm/CNameParam.h>
+#include <iprm/CTextParam.h>
+#include <iser/CMemoryReadArchive.h>
+#include <iser/CMemoryWriteArchive.h>
 #include <icomp/TSimComponentWrap.h>
 #include <itest/CStandardTestExecutor.h>
 
@@ -20,6 +24,8 @@
 #include <imtcrypt/CFileSecretStoreComp.h>
 #include <imtcrypt/CMasterKeyWrapperComp.h>
 #include <imtcrypt/CPlatformMasterKeySourceComp.h>
+#include <imtcrypt/CSecretParamComp.h>
+#include <imtdb/CDatabaseAccessSettingsComp.h>
 
 
 namespace
@@ -157,6 +163,80 @@ bool WriteFile(const QString& filePath, const QByteArray& content)
 	}
 
 	return file.write(content) == content.size();
+}
+
+
+/// Secret parameter with a chosen time
+class CTestSecretParamComp: public imtcrypt::CSecretParamComp
+{
+public:
+	typedef imtcrypt::CSecretParamComp BaseClass;
+
+	I_BEGIN_COMPONENT(CTestSecretParamComp);
+	I_END_COMPONENT;
+
+	QDateTime m_now = QDateTime(QDate(2026, 12, 1), QTime(12, 0), Qt::UTC);
+
+protected:
+	virtual QDateTime GetCurrentTime() const override
+	{
+		return m_now;
+	}
+};
+
+
+typedef icomp::TSimSharedComponentPtr<CTestSecretParamComp> SecretParamPtr;
+
+
+SecretParamPtr CreateSecretParam(const icomp::TSimSharedComponentPtr<imtcrypt::CFileSecretStoreComp>& storePtr, const QByteArray& name, const QByteArray& tagId = "Text", bool migrate = true, int generatedLength = 0)
+{
+	SecretParamPtr retVal;
+	retVal->SetRef("SecretStore", storePtr);
+	retVal->SetIdAttr("SecretName", name);
+	retVal->SetIdAttr("ArchiveTagId", tagId);
+	retVal->SetBoolAttr("MigrateLegacyValue", migrate);
+	retVal->SetIntAttr("GeneratedLength", generatedLength);
+	retVal->SetIntAttr("CacheSeconds", 60);
+	retVal->InitComponent();
+
+	return retVal;
+}
+
+
+QByteArray Write(iser::ISerializable& object)
+{
+	iser::CMemoryWriteArchive archive;
+	if (!object.Serialize(archive)){
+		return QByteArray();
+	}
+
+	return QByteArray(static_cast<const char*>(archive.GetBuffer()), archive.GetBufferSize());
+}
+
+
+bool Read(iser::ISerializable& object, const QByteArray& data)
+{
+	iser::CMemoryReadArchive archive(data.constData(), data.size());
+
+	return object.Serialize(archive);
+}
+
+
+bool Contains(const QByteArray& data, const QString& text)
+{
+	return data.contains(text.toUtf8()) || data.contains(QByteArray(reinterpret_cast<const char*>(text.utf16()), text.size() * 2));
+}
+
+
+/// Password a settings file of \c settings would hold (the file obfuscates it, so it is read back)
+QString PasswordInSettings(iser::ISerializable& settings)
+{
+	imtdb::CDatabaseAccessSettings reread;
+	if (!Read(reread, Write(settings))){
+		return QStringLiteral("<unreadable>");
+	}
+
+	return reread.GetPassword();
 }
 
 
@@ -495,6 +575,201 @@ void CSecretStoreTest::testStore_LimitsAreKept()
 	QVERIFY(!store.SetSecret("a", "other value"));
 	QVERIFY(file.open(QIODevice::ReadOnly));
 	QCOMPARE(file.readAll(), content);
+}
+
+
+void CSecretStoreTest::testSecretParam_ReadsAndWritesTheStore()
+{
+	QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	CStoreFixture fixture(dir.filePath("store.json"));
+	SecretParamPtr param = CreateSecretParam(fixture.store, "smtp/password");
+
+	QVERIFY(param->GetText().isEmpty());
+	param->SetText("mail password");
+	QByteArray secret;
+	QCOMPARE(fixture.store->GetSecret("smtp/password", secret), Store::RR_FOUND);
+	QCOMPARE(secret, QByteArray("mail password"));
+	QCOMPARE(param->GetText(), QStringLiteral("mail password"));
+	QCOMPARE(param->GetName(), QStringLiteral("mail password"));
+
+	// A change by another process (the tool) is seen after CacheSeconds
+	QVERIFY(fixture.store->SetSecret("smtp/password", "changed by the tool"));
+	QCOMPARE(param->GetText(), QStringLiteral("mail password"));
+	param->m_now = param->m_now.addSecs(61);
+	QCOMPARE(param->GetText(), QStringLiteral("changed by the tool"));
+
+	// Copying a text parameter stores its text; an empty text removes the secret
+	iprm::CTextParam source;
+	source.SetText("copied");
+	QVERIFY(param->CopyFrom(source));
+	QCOMPARE(fixture.store->GetSecret("smtp/password", secret), Store::RR_FOUND);
+	QCOMPARE(secret, QByteArray("copied"));
+	param->SetText(QString());
+	QCOMPARE(fixture.store->GetSecret("smtp/password", secret), Store::RR_NOT_FOUND);
+	QVERIFY(param->GetText().isEmpty());
+}
+
+
+void CSecretStoreTest::testSecretParam_SettingsHoldNoSecret()
+{
+	QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	CStoreFixture fixture(dir.filePath("store.json"));
+
+	// An old settings file with the client secret as a text parameter
+	iprm::CTextParam legacy;
+	legacy.SetText("legacy client secret");
+	const QByteArray legacyData = Write(legacy);
+	QVERIFY(!legacyData.isEmpty());
+
+	SecretParamPtr param = CreateSecretParam(fixture.store, "oidc/client-secret");
+	QVERIFY(Read(*param, legacyData));
+	QCOMPARE(param->GetText(), QStringLiteral("legacy client secret"));
+
+	// Saved again: the tag stays, the secret is gone, and the file reads as an empty text parameter
+	const QByteArray savedData = Write(*param);
+	QVERIFY(!savedData.isEmpty());
+	QVERIFY(!Contains(savedData, QStringLiteral("legacy client secret")));
+	iprm::CTextParam reread;
+	reread.SetText("x");
+	QVERIFY(Read(reread, savedData));
+	QVERIFY(reread.GetText().isEmpty());
+
+	// Loading the saved file changes nothing
+	QVERIFY(Read(*param, savedData));
+	QCOMPARE(param->GetText(), QStringLiteral("legacy client secret"));
+
+	// The tag of a name parameter (the UUID of the JWT key) and no migration: the old value is not taken
+	iprm::CNameParam legacyName;
+	legacyName.SetName("{0b1c2d3e-old-uuid}");
+	SecretParamPtr keyParam = CreateSecretParam(fixture.store, "jwt/key", "Name", false, 32);
+	QVERIFY(Read(*keyParam, Write(legacyName)));
+	QVERIFY(keyParam->GetName() != QStringLiteral("{0b1c2d3e-old-uuid}"));
+	QVERIFY(!Contains(Write(*keyParam), keyParam->GetName()));
+}
+
+
+void CSecretStoreTest::testSecretParam_GeneratedKey()
+{
+	QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	CStoreFixture fixture(dir.filePath("store.json"));
+	SecretParamPtr param = CreateSecretParam(fixture.store, "jwt/key", "Name", false, 32);
+
+	const QString key = param->GetName();
+	// 32 random bytes, base64url without padding
+	QCOMPARE(key.size(), 43);
+	QCOMPARE(param->GetName(), key);
+
+	// Kept in the store: another instance (another server process) uses the same key
+	SecretParamPtr second = CreateSecretParam(fixture.store, "jwt/key", "Name", false, 32);
+	QCOMPARE(second->GetName(), key);
+
+	// Another store gets another key
+	QTemporaryDir otherDir;
+	CStoreFixture other(otherDir.filePath("store.json"));
+	SecretParamPtr otherParam = CreateSecretParam(other.store, "jwt/key", "Name", false, 32);
+	QVERIFY(otherParam->GetName() != key);
+}
+
+
+void CSecretStoreTest::testSecretParam_UnavailableStore()
+{
+	QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	const QString filePath = dir.filePath("store.json");
+	CStoreFixture fixture(filePath);
+	QVERIFY(fixture.store->SetSecret("jwt/key", "the key"));
+
+	// The store cannot be read from the start: empty, never a generated or default key
+	CStoreFixture failing(filePath);
+	failing.source->m_key = fixture.source->m_key;
+	failing.source->m_isFailing = true;
+	SecretParamPtr param = CreateSecretParam(failing.store, "jwt/key", "Name", false, 32);
+	QVERIFY(param->GetName().isEmpty());
+	QCOMPARE(failing.source->m_createCount, 0);
+
+	// Read once, then the store fails: the value read stays
+	failing.source->m_isFailing = false;
+	param->m_now = param->m_now.addSecs(61);
+	QCOMPARE(param->GetName(), QStringLiteral("the key"));
+	QVERIFY(WriteFile(filePath, "{ damaged"));
+	param->m_now = param->m_now.addSecs(61);
+	QCOMPARE(param->GetName(), QStringLiteral("the key"));
+
+	// Writing to a damaged store fails and leaves the file alone
+	param->SetText("other");
+	QFile file(filePath);
+	QVERIFY(file.open(QIODevice::ReadOnly));
+	QCOMPARE(file.readAll(), QByteArray("{ damaged"));
+}
+
+
+void CSecretStoreTest::testDatabaseSettings_PasswordInParam()
+{
+	QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	CStoreFixture fixture(dir.filePath("store.json"));
+	SecretParamPtr passwordParam = CreateSecretParam(fixture.store, "database/password");
+
+	icomp::TSimSharedComponentPtr<imtdb::CDatabaseAccessSettingsComp> settings;
+	settings->SetIdAttr("DbName", "puma");
+	settings->SetIdAttr("DbPath", "");
+	settings->SetIdAttr("UserName", "puma");
+	settings->SetIdAttr("Pasword", "password from the composition");
+	settings->SetIdAttr("HostName", "localhost");
+	settings->SetIntAttr("Port", 5432);
+	settings->SetBoolAttr("UseSSL", false);
+	settings->SetRef("PasswordParam", passwordParam);
+	settings->InitComponent();
+
+	// The password of the composition moves to the store once
+	QByteArray secret;
+	QCOMPARE(fixture.store->GetSecret("database/password", secret), Store::RR_FOUND);
+	QCOMPARE(secret, QByteArray("password from the composition"));
+	QCOMPARE(settings->GetPassword(), QStringLiteral("password from the composition"));
+
+	// Settings files hold no password
+	QVERIFY(PasswordInSettings(*settings).isEmpty());
+
+	settings->SetPassword("changed in the settings page");
+	QCOMPARE(fixture.store->GetSecret("database/password", secret), Store::RR_FOUND);
+	QCOMPARE(secret, QByteArray("changed in the settings page"));
+
+	// An old settings file with a password: it moves to the store
+	imtdb::CDatabaseAccessSettings legacy;
+	legacy.SetHost("db.example");
+	legacy.SetPort(5433);
+	legacy.SetDatabaseName("puma");
+	legacy.SetUserName("puma");
+	legacy.SetPassword("password of an old file");
+	QVERIFY(Read(*settings, Write(legacy)));
+	QCOMPARE(settings->GetHost(), QStringLiteral("db.example"));
+	QCOMPARE(settings->GetPassword(), QStringLiteral("password of an old file"));
+	QCOMPARE(fixture.store->GetSecret("database/password", secret), Store::RR_FOUND);
+	QCOMPARE(secret, QByteArray("password of an old file"));
+	QVERIFY(PasswordInSettings(*settings).isEmpty());
+
+	// A copy (settings page) carries the password and compares equal; copied back it goes to the store
+	imtdb::CDatabaseAccessSettings copy;
+	QVERIFY(copy.CopyFrom(*settings));
+	QCOMPARE(copy.GetPassword(), QStringLiteral("password of an old file"));
+	QVERIFY(settings->IsEqual(copy));
+	copy.SetPassword("edited copy");
+	QVERIFY(!settings->IsEqual(copy));
+	QVERIFY(settings->CopyFrom(copy));
+	QCOMPARE(fixture.store->GetSecret("database/password", secret), Store::RR_FOUND);
+	QCOMPARE(secret, QByteArray("edited copy"));
+	QVERIFY(PasswordInSettings(*settings).isEmpty());
+
+	// The store refuses (damaged file): the password of an old file stays in the settings and is used
+	QVERIFY(WriteFile(dir.filePath("store.json"), "{ damaged"));
+	passwordParam->m_now = passwordParam->m_now.addSecs(61);
+	legacy.SetPassword("kept in the settings");
+	QVERIFY(Read(*settings, Write(legacy)));
+	QCOMPARE(settings->GetPassword(), QStringLiteral("kept in the settings"));
+	QCOMPARE(PasswordInSettings(*settings), QStringLiteral("kept in the settings"));
 }
 
 

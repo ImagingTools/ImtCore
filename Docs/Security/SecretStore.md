@@ -114,14 +114,52 @@ FileSecretStore (ISecretStore)
 All three are in `ImtCryptPck`. Platform libraries: `crypt32` on Windows, the `Security` and `CoreFoundation`
 frameworks on macOS and iOS (linked by `imtcrypt`).
 
+## Using the store in a server
+
+`ImtCoreVoce/SecretStore` is the store as one composite (exports `StoreFileParam`, `MasterKeyFileParam`,
+`MasterKeyName`, `KeychainService`, `MachineScope`, `AllowPlainKeyFile`, `Log`; interfaces `imtcrypt::ISecretStore`
+and `imtcrypt::ISecretStoreMaintenance`).
+
+Secrets reach their users through `ImtCryptPck/SecretParam`, a text and name parameter backed by one secret.
+It takes the place of the parameter that held the value in plain text; the reading component does not change.
+
+| Secret | Name (suggested) | Where the parameter goes | `SecretParam` settings |
+| --- | --- | --- | --- |
+| Database password | `database/password` | `DatabaseAccessSettings.PasswordParam` (exported as `DatabasePasswordParam` from `ServerSettings`, `PreferencesDatabase`, `ServerPageDataModel`) | default |
+| JWT key | `jwt/key` | `JwtSessionController.SecretKeyParam` (exported as `JwtSecretKeyParam`, default the UUID of `key.xml`) | `ArchiveTagId` = `Name`, `GeneratedLength` = 32, `MigrateLegacyValue` = false |
+| SMTP password | `smtp/password` | `SmtpClient.PasswordParam` | default |
+| OIDC client secret | `oidc/<provider>/client-secret` | `ClientSecretParam` of the provider | default |
+
+Behaviour of `SecretParam`:
+
+- Reading gives the secret, kept in memory for `CacheSeconds` (60). A store that cannot be read gives the last
+  value read, or an empty text; never a default. Store errors are logged at most once per `CacheSeconds`.
+- Setting the value (settings page) writes it to the store; an empty value removes the secret.
+- In settings files it is an empty text under the tag of the parameter it replaces (`ArchiveTagId`: `Text` for
+  text parameters, `Name` for name parameters such as the UUID). A value found in an old settings file is moved to
+  the store (`MigrateLegacyValue`); the file holds it until it is saved again.
+- `GeneratedLength` > 0 creates a random secret of that many bytes when there is none (keys, never passwords).
+  The JWT key is generated new instead of taken from `key.xml`, which held it in plain text: all sessions end once
+  at the switch. Delete `key.xml` afterwards.
+
+`DatabaseAccessSettings` with `PasswordParam`:
+
+- The password of the composition (`Pasword` attribute) goes to the parameter once if it holds none; remove it
+  from the composition afterwards and set the real password with `SecretStoreTool set database/password`.
+- A password in an old settings file or in a copy from the settings page goes to the parameter; settings files
+  hold none. If the store refuses it, it stays in the settings and is used, so the database stays reachable.
+
+`JwtSessionController` refuses to sign or accept tokens while its key is empty, e.g. when the store cannot be read
+at the start; before, an empty key would have made tokens with an empty signature valid.
+
 ## Existing code this replaces later
 
 | Today | Problem |
 | --- | --- |
-| `imtbase::CPasswordObfuscator` (database password in the settings) | Obfuscation, not encryption |
+| `imtbase::CPasswordObfuscator` (database password in the settings) | Obfuscation, not encryption; not used with `PasswordParam` |
 | `CSystemSecretProtectorComp` on Linux and macOS | Returns the secret unchanged |
 | `CAesEncryption` with `StaticEncryptionKeyProvider` (licenses) | AES-CBC without authentication, fixed key and IV in the configuration |
-| SMTP, LDAP passwords as attributes and settings | Plain text in configuration and settings files |
+| SMTP password, OIDC client secrets, JWT key (`key.xml`) | Plain text in configuration and settings files; `SecretParam` replaces them |
 
 ## Not covered yet
 

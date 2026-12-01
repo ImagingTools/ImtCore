@@ -16,6 +16,7 @@
 #include <imtcrypt/CPlatformMasterKeySourceComp.h>
 #include <imtcrypt/CMasterKeyWrapperComp.h>
 #include <imtcrypt/CFileSecretStoreComp.h>
+#include <imtcrypt/CSecretParamComp.h>
 
 
 namespace ImtCryptPck
@@ -32,6 +33,7 @@ typedef imtcrypt::CSystemSecretProtectorComp SystemSecretProtector;
 typedef imtcrypt::CPlatformMasterKeySourceComp PlatformMasterKeySource;
 typedef imtcrypt::CMasterKeyWrapperComp MasterKeyWrapper;
 typedef imtcrypt::CFileSecretStoreComp FileSecretStore;
+typedef icomp::TModelCompWrap<imtcrypt::CSecretParamComp> SecretParam;
 
 
 } // namespace ImtCryptPck
