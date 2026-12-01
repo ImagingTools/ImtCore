@@ -1126,8 +1126,12 @@ bool CContractManagerComp::IsTenantUser(const QByteArray& tenantId, const QByteA
 }
 
 
-bool CContractManagerComp::RecordDocumentEvents(const QByteArray& productId, const ContractDocumentEvents& events, QString& errorMessage)
+bool CContractManagerComp::RecordDocumentEvents(const QByteArray& productId, const ContractDocumentEvents& events, QString& errorMessage, bool* isRetryablePtr)
 {
+	if (isRetryablePtr != nullptr){
+		*isRetryablePtr = false;
+	}
+
 	if (productId.isEmpty()){
 		errorMessage = QStringLiteral("The events of the documents come from the server of a product");
 
@@ -1166,16 +1170,31 @@ bool CContractManagerComp::RecordDocumentEvents(const QByteArray& productId, con
 
 	const QDateTime now = QDateTime::currentDateTimeUtc();
 	QHash<QByteArray, QByteArrayList> changedTenantIds;
+	bool isStored = true;
 	for (const ContractDocumentEvent& event : events){
 		const IContractInfoSharedPtr contractPtr = contracts.value(event.contractId);
 
+		// The ID the product gave is made one of the product, so no product names an event of another one.
+		// An event stored by an earlier delivery is not stored and told again
+		static const QUuid s_documentEventNamespace(QStringLiteral("{6d1f3a8e-2b47-4c59-9e0a-5f8b7c3d2e14}"));
+		const QByteArray eventId = event.eventId.isEmpty()
+					? CreateId()
+					: QUuid::createUuidV5(s_documentEventNamespace, productId + '/' + event.eventId).toByteArray(QUuid::WithoutBraces);
+		if (!event.eventId.isEmpty()){
+			imtbase::IObjectCollection::DataPtr storedDataPtr;
+			if (m_eventCollectionCompPtr->GetObjectData(eventId, storedDataPtr) && storedDataPtr.IsValid()){
+				continue;
+			}
+		}
+
 		IContractEventInfoUniquePtr eventPtr = m_eventFactoryCompPtr.CreateInstance();
 		if (!eventPtr.IsValid()){
-			continue;
+			isStored = false;
+
+			break;
 		}
 
 		// The documents are the business of the two parties of the shares only
-		const QByteArray eventId = CreateId();
 		eventPtr->SetEventId(eventId);
 		eventPtr->SetContractId(event.contractId);
 		eventPtr->SetEventType(event.eventType);
@@ -1190,8 +1209,9 @@ bool CContractManagerComp::RecordDocumentEvents(const QByteArray& productId, con
 
 		if (m_eventCollectionCompPtr->InsertNewObject("ContractEvent", QString(), QString(), eventPtr.GetPtr(), eventId).isEmpty()){
 			SendErrorMessage(0, QStringLiteral("An entry of the journal of the contract '%1' could not be stored").arg(QString::fromUtf8(event.contractId)), "CContractManagerComp");
+			isStored = false;
 
-			continue;
+			break;
 		}
 
 		QString tenantEventType;
@@ -1227,6 +1247,16 @@ bool CContractManagerComp::RecordDocumentEvents(const QByteArray& productId, con
 	// The open views of the parties read the journal again, once for a contract
 	for (auto iter = changedTenantIds.constBegin(); iter != changedTenantIds.constEnd(); ++iter){
 		TenantEvent::Publish(this, CreateTenantEvent(TenantEvent::s_contractChanged, *contracts.value(iter.key()), QByteArray(), iter.value()));
+	}
+
+	// The stored ones are told; the rest comes again with the same IDs
+	if (!isStored){
+		errorMessage = QStringLiteral("Not all events of the documents could be stored");
+		if (isRetryablePtr != nullptr){
+			*isRetryablePtr = true;
+		}
+
+		return false;
 	}
 
 	return true;

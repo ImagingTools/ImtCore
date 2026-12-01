@@ -1507,13 +1507,19 @@ QString CSqlDatabaseDocumentDelegateCompBase::CreateTenantFilterQuery(const imta
 
 QString CSqlDatabaseDocumentDelegateCompBase::CreateIncomingShareFilterQuery(const imtauth::ITenantFilterParam& tenantFilter) const
 {
+	return QStringLiteral(R"(EXISTS (SELECT 1 FROM )") + CreateDocumentShareTableName() + QStringLiteral(R"( documentShares)")
+				+ QStringLiteral(R"( WHERE documentShares."EntityId" = )") + GetDocumentIdTextExpression()
+				+ QStringLiteral(" AND ") + CreateIncomingShareConditions(tenantFilter) + ')';
+}
+
+
+QString CSqlDatabaseDocumentDelegateCompBase::CreateIncomingShareConditions(const imtauth::ITenantFilterParam& tenantFilter) const
+{
 	const QString currentTime = IsSQLite()
 				? QStringLiteral("strftime('%Y-%m-%dT%H:%M:%fZ', 'now')")
 				: QStringLiteral("(NOW() AT TIME ZONE 'UTC')");
 
-	QString retVal = QStringLiteral(R"(EXISTS (SELECT 1 FROM )") + CreateDocumentShareTableName() + QStringLiteral(R"( documentShares)")
-				+ QStringLiteral(R"( WHERE documentShares."EntityId" = )") + GetDocumentIdTextExpression()
-				+ QStringLiteral(R"( AND documentShares."TargetTenantId" = ')") + SqlEncode(tenantFilter.GetTenantId())
+	QString retVal = QStringLiteral(R"(documentShares."TargetTenantId" = ')") + SqlEncode(tenantFilter.GetTenantId())
 				+ QStringLiteral(R"(' AND documentShares."Status" = )") + QString::number(imtauth::IDocumentShareInfo::DSS_ACTIVE)
 				+ QStringLiteral(R"( AND documentShares."AccessLevel" >= )") + QString::number(tenantFilter.GetMinimumAccessLevel())
 				+ QStringLiteral(R"( AND (documentShares."ValidUntil" IS NULL OR documentShares."ValidUntil" > )") + currentTime + ')';
@@ -1572,7 +1578,7 @@ QString CSqlDatabaseDocumentDelegateCompBase::CreateIncomingShareFilterQuery(con
 					: QStringLiteral(R"( AND documentShares."OwnerTenantId" IN ()") + ownerIds.join(QStringLiteral(", ")) + ')';
 	}
 
-	return retVal + ')';
+	return retVal;
 }
 
 
@@ -1606,7 +1612,7 @@ QString CSqlDatabaseDocumentDelegateCompBase::CreateOutgoingShareFilterQuery(con
 }
 
 
-QString CSqlDatabaseDocumentDelegateCompBase::CreateContractFilterQuery(const imtauth::IContractDocumentFilter& contractFilter, const QByteArray& tenantId) const
+QString CSqlDatabaseDocumentDelegateCompBase::CreateContractFilterQuery(const imtauth::IContractDocumentFilter& contractFilter, const imtauth::ITenantFilterParam* tenantFilterPtr) const
 {
 	const imtauth::IContractDocumentFilter::FilterMode mode = contractFilter.GetFilterMode();
 	const bool isWithout = mode == imtauth::IContractDocumentFilter::FM_WITHOUT_CONTRACT;
@@ -1632,10 +1638,11 @@ QString CSqlDatabaseDocumentDelegateCompBase::CreateContractFilterQuery(const im
 		condition += QStringLiteral(R"( AND documentShares."ContractId" IN ()") + contractIds.join(QStringLiteral(", ")) + ')';
 	}
 
-	// The shares of the organization: given by it, or given to it and not refused
-	if (!tenantId.isEmpty()){
-		condition += QStringLiteral(R"( AND (documentShares."OwnerTenantId" = '%1' OR (documentShares."TargetTenantId" = '%1' AND documentShares."Status" = %2)))")
-					.arg(SqlEncode(tenantId), QString::number(imtauth::IDocumentShareInfo::DSS_ACTIVE));
+	// The shares of the organization: given by it, also under a contract that ended, or given to it and giving its user access now.
+	// The contract and the access are checked on the same share: a document seen through one contract is not listed under another
+	if (tenantFilterPtr != nullptr && !tenantFilterPtr->GetTenantId().isEmpty()){
+		condition += QStringLiteral(R"( AND (documentShares."OwnerTenantId" = '%1' OR (%2)))")
+					.arg(SqlEncode(tenantFilterPtr->GetTenantId()), CreateIncomingShareConditions(*tenantFilterPtr));
 	}
 
 	const QString lookup = QStringLiteral(R"(SELECT 1 FROM )") + CreateDocumentShareTableName() + QStringLiteral(" documentShares WHERE ") + condition;
@@ -1925,7 +1932,7 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreateFilterQuery(const iprm::IParams
 		iprm::TParamsPtr<imtauth::IContractDocumentFilter> contractFilterPtr(&filterParams, "ContractFilter");
 		iprm::TParamsPtr<imtauth::ITenantFilterParam> tenantFilterPtr(&filterParams, "TenantFilter");
 		if (contractFilterPtr.IsValid()){
-			const QString contractFilterQuery = CreateContractFilterQuery(*contractFilterPtr, tenantFilterPtr.IsValid() ? tenantFilterPtr->GetTenantId() : QByteArray());
+			const QString contractFilterQuery = CreateContractFilterQuery(*contractFilterPtr, tenantFilterPtr.IsValid() ? tenantFilterPtr.GetPtr() : nullptr);
 			if (!contractFilterQuery.isEmpty()){
 				additionalFilters = additionalFilters.isEmpty() ? contractFilterQuery : QStringLiteral("(%1) AND (%2)").arg(additionalFilters, contractFilterQuery);
 			}

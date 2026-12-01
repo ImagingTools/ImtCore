@@ -349,6 +349,8 @@ type ContractCommandPayload {
 	contractId: ID
 	revision: Int
 	errorMessage: String
+	# The command failed for a while, e.g. the storage did not answer: the same request may be sent again
+	isRetryable: Boolean
 }
 
 input CreateContractInput {
@@ -436,6 +438,8 @@ input SetContractPrivateInfoInput {
 
 # What a product server did to the documents shared under a contract of the product; seen by the two parties of the shares only
 input ContractDocumentEventInput {
+	# Given once by the product server: an event sent again is recorded once
+	eventId: ID
 	contractId: ID!
 	eventType: ContractEventType!
 	# The party that acted

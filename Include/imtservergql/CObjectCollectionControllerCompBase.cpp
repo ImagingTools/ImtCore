@@ -1873,7 +1873,7 @@ sdl::V1_0::imtbase::CShareDocumentsPayload CObjectCollectionControllerCompBase::
 	const imtauth::IUserInfo* userInfoPtr = gqlContextPtr->GetUserInfo();
 	const imtauth::CIdentifiableUserInfo* identifiableUserInfoPtr = dynamic_cast<const imtauth::CIdentifiableUserInfo*>(userInfoPtr);
 
-	QByteArrayList shareIds;
+	imtauth::DocumentShares requestedShares;
 	for (const QByteArray& objectId : objectIds){
 		QString objectName = m_objectCollectionCompPtr->GetElementInfo(objectId, imtbase::ICollectionInfo::EIT_NAME).toString();
 		if (objectName.isEmpty()){
@@ -1881,31 +1881,32 @@ sdl::V1_0::imtbase::CShareDocumentsPayload CObjectCollectionControllerCompBase::
 		}
 
 		for (const QByteArray& targetTenantId : targetTenantIds){
-			imtauth::CIdentifiableDocumentShareInfo shareInfo;
-			shareInfo.SetCollectionId(*m_collectionIdAttrPtr);
-			shareInfo.SetEntityId(objectId);
-			shareInfo.SetEntityName(objectName);
-			shareInfo.SetOwnerTenantId(tenantId);
-			shareInfo.SetTargetTenantId(targetTenantId);
-			shareInfo.SetContractId(contractId);
-			shareInfo.SetAccessLevel(accessLevel);
-			shareInfo.SetValidUntil(validUntil);
-			shareInfo.SetMessage(arguments.input->message.value_or(QString()));
+			istd::TUniqueInterfacePtr<imtauth::IDocumentShareInfo> shareInfoPtr(new imtauth::CIdentifiableDocumentShareInfo);
+			shareInfoPtr->SetCollectionId(*m_collectionIdAttrPtr);
+			shareInfoPtr->SetEntityId(objectId);
+			shareInfoPtr->SetEntityName(objectName);
+			shareInfoPtr->SetOwnerTenantId(tenantId);
+			shareInfoPtr->SetTargetTenantId(targetTenantId);
+			shareInfoPtr->SetContractId(contractId);
+			shareInfoPtr->SetAccessLevel(accessLevel);
+			shareInfoPtr->SetValidUntil(validUntil);
+			shareInfoPtr->SetMessage(arguments.input->message.value_or(QString()));
 			if (identifiableUserInfoPtr != nullptr){
-				shareInfo.SetCreatedByUserId(identifiableUserInfoPtr->GetObjectUuid());
+				shareInfoPtr->SetCreatedByUserId(identifiableUserInfoPtr->GetObjectUuid());
 			}
 
-			QString shareErrorMessage;
-			const QByteArray shareId = m_documentShareManagerCompPtr->ShareDocument(shareInfo, &shareErrorMessage);
-			if (shareId.isEmpty()){
-				response.errorMessage = shareErrorMessage;
-				errorMessage = shareErrorMessage;
-
-				return response;
-			}
-
-			shareIds.append(shareId);
+			requestedShares.append(imtauth::IDocumentShareInfoSharedPtr::CreateFromUnique(std::move(shareInfoPtr)));
 		}
+	}
+
+	// All the shares or none; the journal tells only what was done
+	QString shareErrorMessage;
+	const QByteArrayList shareIds = m_documentShareManagerCompPtr->ShareDocuments(requestedShares, &shareErrorMessage);
+	if (shareIds.isEmpty()){
+		response.errorMessage = shareErrorMessage;
+		errorMessage = shareErrorMessage;
+
+		return response;
 	}
 
 	imtauth::DocumentShares sharedShares;

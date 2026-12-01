@@ -55,20 +55,25 @@ QByteArrayList AppendSharingContract(QByteArrayList& contractIds, const QByteArr
 
 // private methods
 
-void CContractRelationshipProviderComp::AppendSharingDistributions(
+bool CContractRelationshipProviderComp::AppendSharingDistributions(
 			QList<ContractShareDistribution>& distributions,
 			const IContractInfo& contract,
 			const QByteArray& tenantId,
 			const QByteArrayList& contractIds) const
 {
 	if (contractIds.isEmpty()){
-		return;
+		return true;
 	}
 
-	// Only the decision of the asking organization: its private records of the contract in force
+	// Only the decision of the asking organization: its private records of the contract in force.
+	// A record that could not be read is no "nothing decided": the product default could show documents the organization restricted
 	const IContractPartyPrivateInfoUniquePtr privateInfoPtr = m_contractProviderCompPtr->GetPrivateInfo(contract.GetContractId(), tenantId);
-	if (!privateInfoPtr.IsValid() || privateInfoPtr->GetDocumentDistributionMode() < 0){
-		return;
+	if (!privateInfoPtr.IsValid()){
+		return false;
+	}
+
+	if (privateInfoPtr->GetDocumentDistributionMode() < 0){
+		return true;
 	}
 
 	for (const QByteArray& contractId : contractIds){
@@ -78,6 +83,8 @@ void CContractRelationshipProviderComp::AppendSharingDistributions(
 		distribution.groupIds = privateInfoPtr->GetDocumentGroupIds();
 		distributions.append(distribution);
 	}
+
+	return true;
 }
 
 
@@ -149,7 +156,9 @@ RelatedTenantInfos CContractRelationshipProviderComp::GetRelatedTenants(const QB
 				partner.info.isEffective = true;
 				if (link.isSharingAllowed){
 					const QByteArrayList appendedIds = AppendSharingContract(partner.info.sharingContractIds, contractPtr->GetContractId(), contractsById);
-					AppendSharingDistributions(partner.info.sharingDistributions, *contractPtr, tenantId, appendedIds);
+					if (!AppendSharingDistributions(partner.info.sharingDistributions, *contractPtr, tenantId, appendedIds) && isReadPtr != nullptr){
+						*isReadPtr = false;
+					}
 				}
 			}
 		}

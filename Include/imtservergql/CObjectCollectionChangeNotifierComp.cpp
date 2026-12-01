@@ -175,23 +175,24 @@ void CObjectCollectionChangeNotifierComp::OnSharesUpdate(const istd::IChangeable
 
 	// Without the documents named, e.g. after the contracts changed, any shared document may be seen otherwise now
 	const QByteArrayList entityIds = changeSet.GetChangeInfo(imtauth::IDocumentShareManager::CN_SHARED_ENTITIES).value<QByteArrayList>();
-	QByteArray itemId;
 	if (!entityIds.isEmpty()){
+		bool isOfCollection = false;
 		for (const QByteArray& entityId : entityIds){
 			if (m_objectCollectionCompPtr->GetElementInfo(entityId, imtbase::ICollectionInfo::EIT_NAME).isValid()){
-				itemId = entityId;
+				isOfCollection = true;
 				break;
 			}
 		}
 
-		if (itemId.isEmpty()){
+		if (!isOfCollection){
 			return;
 		}
 	}
 
+	// Every subscriber of the collection gets it, also the organizations the documents are not shared with:
+	// it names no document, the lists only read themselves again
 	QJsonObject dataObject;
 	dataObject.insert("typeOperation", "updated");
-	dataObject.insert("itemId", QString(itemId));
 
 	PublishChange(QJsonDocument(dataObject).toJson(QJsonDocument::Compact));
 }

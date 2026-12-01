@@ -798,6 +798,7 @@ sdlauth::CContractCommandPayload CContractControllerComp::OnAddContractDocumentE
 			}
 
 			imtauth::ContractDocumentEvent event;
+			event.eventId = item->eventId.value_or(QByteArray());
 			event.contractId = item->contractId.value_or(QByteArray());
 			event.eventType = item->eventType ? imtsdl::ConvertEnum<imtauth::IContractEventInfo::EventType>(*item->eventType) : imtauth::IContractEventInfo::ET_CREATED;
 			event.tenantId = item->tenantId.value_or(QByteArray());
@@ -810,9 +811,11 @@ sdlauth::CContractCommandPayload CContractControllerComp::OnAddContractDocumentE
 	}
 
 	QString error;
-	response.success = m_contractManagerCompPtr->RecordDocumentEvents(productId, events, error);
+	bool isRetryable = false;
+	response.success = m_contractManagerCompPtr->RecordDocumentEvents(productId, events, error, &isRetryable);
 	if (!response.success){
 		response.errorMessage = error;
+		response.isRetryable = isRetryable;
 	}
 
 	return response;

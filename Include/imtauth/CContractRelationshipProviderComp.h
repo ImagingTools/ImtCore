@@ -37,8 +37,9 @@ public:
 private:
 	/**
 		Add the decision of the tenant about the documents shared with it under the contract, for the contract and the ones it replaced.
+		\return false if the private record of the tenant could not be read.
 	*/
-	void AppendSharingDistributions(
+	bool AppendSharingDistributions(
 				QList<ContractShareDistribution>& distributions,
 				const IContractInfo& contract,
 				const QByteArray& tenantId,

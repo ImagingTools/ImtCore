@@ -5,6 +5,7 @@
 // Qt includes
 #include <QtCore/QDeadlineTimer>
 #include <QtCore/QMutexLocker>
+#include <QtCore/QUuid>
 
 // ImtCore includes
 #include <imtgql/CGqlContext.h>
@@ -48,7 +49,15 @@ void CRemoteContractDocumentJournalComp::RecordDocumentEvents(const QByteArray& 
 		return;
 	}
 
-	m_queue.append({productId, events});
+	// Each event gets its ID once: a batch sent again after a failure is recorded once
+	imtauth::ContractDocumentEvents identifiedEvents = events;
+	for (imtauth::ContractDocumentEvent& event : identifiedEvents){
+		if (event.eventId.isEmpty()){
+			event.eventId = QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
+		}
+	}
+
+	m_queue.append({productId, identifiedEvents});
 	m_queueCondition.wakeAll();
 }
 
@@ -147,6 +156,7 @@ CRemoteContractDocumentJournalComp::DeliveryResult CRemoteContractDocumentJourna
 	arguments.input->events.Emplace();
 	for (const imtauth::ContractDocumentEvent& event : batch.events){
 		sdlauth::CContractDocumentEventInput eventData;
+		eventData.eventId = event.eventId;
 		eventData.contractId = event.contractId;
 		eventData.eventType = imtsdl::ConvertEnum<sdlauth::ContractEventType>(event.eventType);
 		eventData.tenantId = event.tenantId;
@@ -182,6 +192,14 @@ CRemoteContractDocumentJournalComp::DeliveryResult CRemoteContractDocumentJourna
 				errorMessage,
 				&parseError);
 	if (parseError == imtclientgql::CClientRequestModelHelpers::PE_INVALID_RESPONSE){
+		return DR_NOT_ANSWERED;
+	}
+
+	// Valid events not all stored: the same batch is sent again, the stored ones are skipped by their IDs
+	if (parseError == imtclientgql::CClientRequestModelHelpers::PE_NONE && payload.success && !*payload.success && payload.isRetryable && *payload.isRetryable){
+		SendWarningMessage(0, QStringLiteral("The authorization server could not store all events of the shared documents, they are sent again: %1")
+					.arg(payload.errorMessage.value_or(QString())), "CRemoteContractDocumentJournalComp");
+
 		return DR_NOT_ANSWERED;
 	}
 

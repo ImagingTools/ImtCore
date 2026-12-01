@@ -16,6 +16,7 @@
 #include <imtauth/IDocumentShareManager.h>
 #include <imtauth/ITenantRelationshipProvider.h>
 #include <imtbase/IObjectCollection.h>
+#include <imtbase/ITransactionManager.h>
 
 
 namespace imtauth
@@ -45,11 +46,13 @@ public:
 		I_ASSIGN(m_autoAcceptAttrPtr, "AutoAccept", "Activate new shares without the confirmation of the target tenant", true, true);
 		I_ASSIGN(m_relationshipCacheTimeoutAttrPtr, "RelationshipCacheTimeout", "Seconds the related organizations of a tenant are reused before they are requested again", true, 10);
 		I_ASSIGN(m_productIdAttrPtr, "ProductId", "Product whose contracts let the organizations share documents", true, "");
+		I_ASSIGN(m_transactionManagerCompPtr, "TransactionManager", "Transactions of the database of the shares: a batch of shares is stored at once; without it a failed batch is taken back share by share", false, "TransactionManager");
 		I_ASSIGN(m_defaultDistributionModeAttrPtr, "DefaultDistributionMode", "Who of the target organization sees a share under a contract it decided nothing for: 0 - only the members distributing the received documents, 1 - every member", true, 1);
 	I_END_COMPONENT;
 
 	// reimplemented (imtauth::IDocumentShareManager)
 	virtual QByteArray ShareDocument(const IDocumentShareInfo& shareInfo, QString* errorMessagePtr = nullptr) override;
+	virtual QByteArrayList ShareDocuments(const DocumentShares& shares, QString* errorMessagePtr = nullptr) override;
 	virtual bool CanShare(const QByteArray& ownerTenantId, const QByteArray& targetTenantId, const QByteArray& contractId, QString* errorMessagePtr = nullptr) const override;
 	virtual bool RemoveShares(const QByteArrayList& shareIds) override;
 	virtual bool SetShareStatus(const QByteArrayList& shareIds, IDocumentShareInfo::ShareStatus status) override;
@@ -126,10 +129,13 @@ private:
 	I_ATTR(int, m_relationshipCacheTimeoutAttrPtr);
 	I_ATTR(QByteArray, m_productIdAttrPtr);
 	I_ATTR(int, m_defaultDistributionModeAttrPtr);
+	I_REF(imtbase::ITransactionManager, m_transactionManagerCompPtr);
 
 	std::atomic<int> m_sharesRevision{0};
 
 	mutable QMutex m_relatedTenantsCacheMutex;
+	// One batch at a time: a transaction of the database is one of the thread, and the collections leave theirs to it meanwhile
+	QMutex m_batchMutex;
 	mutable QHash<QByteArray, RelatedTenantsCacheItem> m_relatedTenantsCache;
 };
 

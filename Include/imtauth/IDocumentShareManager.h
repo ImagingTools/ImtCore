@@ -67,6 +67,13 @@ public:
 	virtual QByteArray ShareDocument(const IDocumentShareInfo& shareInfo, QString* errorMessagePtr = nullptr) = 0;
 
 	/**
+		Share or update all the given shares as ShareDocument does, or none: when one is refused or cannot be stored,
+		the shares made or changed before it are taken back.
+		\return The share IDs in the order of \a shares, empty when the shares were not made.
+	*/
+	virtual QByteArrayList ShareDocuments(const DocumentShares& shares, QString* errorMessagePtr = nullptr) = 0;
+
+	/**
 		Check that the owner may share documents with the target tenant under the contract, as ShareDocument checks it,
 		so that a request sharing many documents refuses before it shares any.
 		\param contractId The contract, or empty for the first contract of the two allowing to share.

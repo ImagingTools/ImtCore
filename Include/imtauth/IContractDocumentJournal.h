@@ -24,6 +24,8 @@ namespace imtauth
 */
 struct ContractDocumentEvent
 {
+	/// Given once by the product server: a delivery repeated after a failure records the event once
+	QByteArray eventId;
 	QByteArray contractId;
 	/// One of ET_DOCUMENTS_SHARED, ET_DOCUMENT_SHARES_CHANGED, ET_DOCUMENT_SHARES_REVOKED, ET_DOCUMENT_SHARES_DECLINED, ET_DOCUMENT_SHARES_ACCEPTED
 	IContractEventInfo::EventType eventType = IContractEventInfo::ET_DOCUMENTS_SHARED;

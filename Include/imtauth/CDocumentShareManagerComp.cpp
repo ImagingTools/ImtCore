@@ -143,6 +143,98 @@ QByteArray CDocumentShareManagerComp::ShareDocument(const IDocumentShareInfo& sh
 }
 
 
+QByteArrayList CDocumentShareManagerComp::ShareDocuments(const DocumentShares& shares, QString* errorMessagePtr)
+{
+	QMutexLocker batchLocker(&m_batchMutex);
+
+	QByteArrayList entityIds;
+	for (const IDocumentShareInfoSharedPtr& sharePtr : shares){
+		if (!sharePtr.IsValid()){
+			if (errorMessagePtr != nullptr){
+				*errorMessagePtr = QStringLiteral("The document share is not valid");
+			}
+
+			return QByteArrayList();
+		}
+
+		if (!entityIds.contains(sharePtr->GetEntityId())){
+			entityIds.append(sharePtr->GetEntityId());
+		}
+	}
+
+	const bool isTransactionUsed = m_transactionManagerCompPtr.IsValid() && m_transactionManagerCompPtr->StartTransaction();
+	if (m_transactionManagerCompPtr.IsValid() && !isTransactionUsed){
+		SendWarningMessage(0, QStringLiteral("The transaction of the document shares could not be started, a failed batch is taken back share by share"), "CDocumentShareManagerComp");
+	}
+
+	// Without a transaction the shares before the batch are kept, to put them back
+	QHash<QByteArray, IDocumentShareInfoSharedPtr> previousShares;
+	if (!isTransactionUsed){
+		for (const QByteArray& entityId : std::as_const(entityIds)){
+			bool isRead = false;
+			for (const IDocumentShareInfoSharedPtr& existingPtr : FindShares("EntityId", entityId, &isRead)){
+				previousShares.insert(existingPtr->GetShareId(), existingPtr);
+			}
+
+			if (!isRead){
+				if (errorMessagePtr != nullptr){
+					*errorMessagePtr = QStringLiteral("The shares of the document could not be read. Try again.");
+				}
+
+				return QByteArrayList();
+			}
+		}
+	}
+
+	QByteArrayList retVal;
+	bool isDone = true;
+	for (const IDocumentShareInfoSharedPtr& sharePtr : shares){
+		const QByteArray shareId = ShareDocument(*sharePtr, errorMessagePtr);
+		if (shareId.isEmpty()){
+			isDone = false;
+
+			break;
+		}
+
+		if (!retVal.contains(shareId)){
+			retVal.append(shareId);
+		}
+	}
+
+	if (isTransactionUsed){
+		if (isDone && m_transactionManagerCompPtr->EndTransaction()){
+			return retVal;
+		}
+
+		if (isDone){
+			if (errorMessagePtr != nullptr){
+				*errorMessagePtr = QStringLiteral("The document shares could not be stored");
+			}
+		}
+
+		m_transactionManagerCompPtr->CancelTransaction();
+	}
+	else if (isDone){
+		return retVal;
+	}
+	else{
+		for (const QByteArray& shareId : std::as_const(retVal)){
+			const IDocumentShareInfoSharedPtr previousPtr = previousShares.value(shareId);
+			const bool isTakenBack = previousPtr.IsValid() ? StoreShare(*previousPtr, false) : RemoveShares({shareId});
+			if (!isTakenBack){
+				SendErrorMessage(0, QStringLiteral("The document share '%1' of a failed batch could not be taken back").arg(QString::fromUtf8(shareId)), "CDocumentShareManagerComp");
+			}
+		}
+	}
+
+	// The lists showing the documents read the shares again
+	const ChangeSet changeSet = CreateSharesChangeSet(entityIds);
+	istd::CChangeNotifier changeNotifier(this, &changeSet);
+
+	return QByteArrayList();
+}
+
+
 bool CDocumentShareManagerComp::CanShare(const QByteArray& ownerTenantId, const QByteArray& targetTenantId, const QByteArray& contractId, QString* errorMessagePtr) const
 {
 	QByteArray checkedContractId = contractId;
