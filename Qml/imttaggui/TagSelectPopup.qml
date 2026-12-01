@@ -104,6 +104,7 @@ FilterableSelectPopup {
 					font.pixelSize: tagSelectPopup.textSize
 					color: tagSelectPopup.fontColor
 					text: tagSelectPopup.getItemText(model.index)
+					textFormat: Text.PlainText
 					elide: Text.ElideRight
 				}
 
@@ -115,6 +116,7 @@ FilterableSelectPopup {
 					font.pixelSize: Style.fontSizeS
 					color: Style.inactiveTextColor
 					text: tagRow.tag ? String(tagRow.tag.description) : ""
+					textFormat: Text.PlainText
 					elide: Text.ElideRight
 				}
 			}

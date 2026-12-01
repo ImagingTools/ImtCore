@@ -93,7 +93,6 @@ Item {
 
 	TagSelectDataProvider {
 		id: tagSelectDataProvider
-		context: tagCatalogPanelRoot.context
 		pageSize: 50
 
 		onDataChanged: {
@@ -308,6 +307,7 @@ Item {
 						anchors.verticalCenter: parent.verticalCenter
 						width: tagDataRow.columnsWidth * 0.46
 						text: tagDelegate.itemDescription
+						textFormat: Text.PlainText
 						font.pixelSize: Style.fontSizeM
 						color: Style.inactiveTextColor
 						elide: Text.ElideRight
@@ -402,7 +402,6 @@ Item {
 
 	GqlSdlRequestSender {
 		id: removeRequest
-		context: tagCatalogPanelRoot.context
 		requestType: 1
 		gqlCommandId: ImtbaseImtCollectionSdlCommandIds.s_removeElements
 

@@ -42,6 +42,7 @@ Rectangle {
 		id: chipText
 		anchors.centerIn: parent
 		text: tagChipRoot.isSystem ? tagChipRoot.tagName + " •" : tagChipRoot.tagName
+		textFormat: Text.PlainText
 		font.pixelSize: Style.fontSizeXS
 		color: tagChipRoot.isDarkColor(tagChipRoot.tagColor) ? "white" : "black"
 	}

@@ -113,7 +113,6 @@ Dialog {
 
 	GqlSdlRequestSender {
 		id: tagAddRequest
-		context: tagEditorDialog.context
 		requestType: 1
 		gqlCommandId: ImttagTagsSdlCommandIds.s_tagAdd
 
@@ -132,7 +131,6 @@ Dialog {
 
 	GqlSdlRequestSender {
 		id: tagUpdateRequest
-		context: tagEditorDialog.context
 		requestType: 1
 		gqlCommandId: ImttagTagsSdlCommandIds.s_tagUpdate
 

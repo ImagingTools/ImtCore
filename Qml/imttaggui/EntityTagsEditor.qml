@@ -57,7 +57,6 @@ Item {
 
 	GqlSdlRequestSender {
 		id: addRequest
-		context: entityTagsEditorRoot.context
 		requestType: 1
 		gqlCommandId: ImttagTagsSdlCommandIds.s_entityTagsAdd
 		sdlObjectComp: changedPayloadComp
@@ -69,7 +68,6 @@ Item {
 
 	GqlSdlRequestSender {
 		id: removeRequest
-		context: entityTagsEditorRoot.context
 		requestType: 1
 		gqlCommandId: ImttagTagsSdlCommandIds.s_entityTagRemove
 		sdlObjectComp: changedPayloadComp

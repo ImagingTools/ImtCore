@@ -37,6 +37,7 @@ FilterDelegateBase {
 	property Item openedPopup: null
 
 	name: qsTr("Tags")
+	valueTextFormat: Text.PlainText
 	isActive: tagFilter.isActive
 	mainButtonText: tagFilter.isActive ? tagFilterDelegateRoot.summaryText() : name
 
@@ -200,7 +201,6 @@ FilterDelegateBase {
 			itemWidth: 360
 
 			dataProvider: TagSelectDataProvider {
-				context: tagFilterDelegateRoot.context
 			}
 
 			Component.onCompleted: {

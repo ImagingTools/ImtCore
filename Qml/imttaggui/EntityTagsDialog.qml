@@ -213,7 +213,6 @@ Dialog {
 				enabled: entityTagsDialog.tagsLoaded
 
 				dataProvider: TagSelectDataProvider {
-					context: entityTagsDialog.context
 				}
 			}
 

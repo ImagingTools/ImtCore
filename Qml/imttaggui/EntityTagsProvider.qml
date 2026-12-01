@@ -95,7 +95,6 @@ Item {
 
 	GqlSdlRequestSender {
 		id: entityTagsRequest
-		context: entityTagsProviderRoot.context
 		gqlCommandId: ImttagTagsSdlCommandIds.s_entityTagsGet
 
 		sdlObjectComp: Component {
