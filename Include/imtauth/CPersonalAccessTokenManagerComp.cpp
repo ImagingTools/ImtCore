@@ -86,6 +86,25 @@ bool CPersonalAccessTokenManagerComp::DeleteToken(const QByteArray& tokenId)
 }
 
 
+IPersonalAccessTokenManager::DeletionResult CPersonalAccessTokenManagerComp::DeleteActiveToken(const QByteArray& tokenId)
+{
+	const DeletionResult result = DeleteActiveTokenUnaudited(tokenId);
+
+	// A revoked or missing token is kept as it is: no event
+	if (result == DR_DELETED || result == DR_FAILED){
+		ReportSecurityEvent(
+					m_securityAuditLogCompPtr.GetPtr(),
+					SecurityAuditEvents::s_tokenRevoked,
+					(result == DR_DELETED) ? ISecurityAuditLog::O_SUCCESS : ISecurityAuditLog::O_FAILURE,
+					QByteArray(),
+					tokenId,
+					QStringLiteral("Personal access token deleted"));
+	}
+
+	return result;
+}
+
+
 // private methods
 
 IPersonalAccessTokenManager::TokenCreationResult CPersonalAccessTokenManagerComp::CreateTokenUnaudited(
@@ -510,7 +529,7 @@ bool CPersonalAccessTokenManagerComp::DeleteTokenUnaudited(const QByteArray& tok
 }
 
 
-IPersonalAccessTokenManager::DeletionResult CPersonalAccessTokenManagerComp::DeleteActiveToken(const QByteArray& tokenId)
+IPersonalAccessTokenManager::DeletionResult CPersonalAccessTokenManagerComp::DeleteActiveTokenUnaudited(const QByteArray& tokenId)
 {
 	QMutexLocker locker(&m_tokensMutex);
 	if (!CheckStorageConfiguration()){

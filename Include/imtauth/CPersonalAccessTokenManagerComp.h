@@ -79,6 +79,7 @@ private:
 				const QByteArray& clientProductId);
 	bool RevokeTokenUnaudited(const QByteArray& tokenId);
 	bool DeleteTokenUnaudited(const QByteArray& tokenId);
+	DeletionResult DeleteActiveTokenUnaudited(const QByteArray& tokenId);
 
 private:
 	QByteArray GenerateRandomToken(const QByteArray& prefix) const;

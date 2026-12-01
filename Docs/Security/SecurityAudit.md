@@ -14,8 +14,8 @@ password, a token or a hash.
 | `SignOut` | success | `AuthorizationController` | session ended by the user |
 | `AccountLocked` | success | `AccountLockoutController` | too many invalid attempts |
 | `AccountUnlocked` | success | `AccountLockoutController` | unlocked by an administrator |
-| `TokenIssued` | success / failure | `PersonalAccessTokenManager` | personal access token created (ID, name, scopes) |
-| `TokenRevoked` | success / failure | `PersonalAccessTokenManager` | token revoked or deleted |
+| `TokenIssued` | success / failure | `PersonalAccessTokenManager` | personal access token created (ID, name, scopes), including access tokens issued by the OAuth server |
+| `TokenRevoked` | success / failure | `PersonalAccessTokenManager` | token revoked or deleted (also an access token the OAuth server replaces on refresh); a token that is already revoked or missing gives no event |
 | `PasswordChanged` | success | `UserController` | the user changed his password with the old one |
 | `PasswordReset` | success | `UserController`, `UserCollectionDocumentService` | password set by an administrator, by account recovery or in the user editor |
 | `UserCreated` | success | `UserController`, `UserCollectionDocumentService` | self-registration, created by a signed-in user or an administrator (the caller is the actor), superuser at setup, user editor |
