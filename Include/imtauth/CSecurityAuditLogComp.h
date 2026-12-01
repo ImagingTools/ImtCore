@@ -3,6 +3,7 @@
 
 
 // Qt includes
+#include <QtCore/QDateTime>
 #include <QtCore/QFile>
 #include <QtCore/QMutex>
 

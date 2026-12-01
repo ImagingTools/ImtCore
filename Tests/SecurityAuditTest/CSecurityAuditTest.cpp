@@ -4,6 +4,7 @@
 
 // Qt includes
 #include <QtCore/QFile>
+#include <QtCore/QFileInfo>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 
@@ -181,10 +182,40 @@ void CSecurityAuditTest::testFile_RotatesBySize()
 	auditLog->SetIntAttr("MaxFileCount", 2);
 	auditLog->SetBoolAttr("ForwardToLog", false);
 	auditLog->SetBoolAttr("UseSyslog", false);
+
+	QFile currentFile(filePath);
+	QVERIFY(currentFile.open(QIODevice::WriteOnly));
+	const QByteArray oversizedContent(64 * 1024, 'x');
+	QCOMPARE(currentFile.write(oversizedContent), qint64(oversizedContent.size()));
+	currentFile.close();
+
+	const QString firstArchivePath = filePath + QStringLiteral(".1");
+	QFile firstArchive(firstArchivePath);
+	QVERIFY(firstArchive.open(QIODevice::WriteOnly));
+	QCOMPARE(firstArchive.write("archive"), qint64(7));
+	firstArchive.close();
+#ifdef Q_OS_UNIX
+	QVERIFY(firstArchive.setPermissions(
+		QFileDevice::ReadOwner | QFileDevice::WriteOwner |
+		QFileDevice::ReadGroup | QFileDevice::WriteGroup |
+		QFileDevice::ReadOther | QFileDevice::WriteOther));
+#endif
+
 	auditLog->InitComponent();
 
 	// About 1 KiB per line: 300 lines fill more than four files of 64 KiB
 	const Audit& audit = static_cast<const Audit&>(auditLog.GetImpl());
+	audit.ReportSecurityEvent(MakeEvent("InitialRotation"));
+#ifdef Q_OS_UNIX
+	const QFileDevice::Permissions archivedPermissions = QFile::permissions(filePath + QStringLiteral(".2"));
+	QVERIFY(archivedPermissions.testFlag(QFileDevice::ReadOwner) && archivedPermissions.testFlag(QFileDevice::WriteOwner));
+	QVERIFY(!archivedPermissions.testFlag(QFileDevice::ReadGroup) && !archivedPermissions.testFlag(QFileDevice::ReadOther));
+	QVERIFY(!archivedPermissions.testFlag(QFileDevice::WriteGroup) && !archivedPermissions.testFlag(QFileDevice::WriteOther));
+#endif
+	QVERIFY(QFile::remove(filePath));
+	QVERIFY(QFile::remove(filePath + QStringLiteral(".1")));
+	QVERIFY(QFile::remove(filePath + QStringLiteral(".2")));
+
 	const QString details(900, QLatin1Char('x'));
 	for (int index = 0; index < 300; ++index){
 		audit.ReportSecurityEvent(MakeEvent(QByteArray::number(index), details));

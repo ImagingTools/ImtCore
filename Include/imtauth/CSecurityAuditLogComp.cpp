@@ -278,8 +278,16 @@ bool CSecurityAuditLogComp::RotateFiles(const QString& filePath) const
 
 	for (int index = maxFileCount - 1; index >= 1; --index){
 		const QString source = QStringLiteral("%1.%2").arg(filePath).arg(index);
-		if (QFile::exists(source) && !QFile::rename(source, QStringLiteral("%1.%2").arg(filePath).arg(index + 1))){
-			return false;
+		if (QFile::exists(source)){
+			QFile archivedFile(source);
+			if (!OpenOwnerOnly(archivedFile)){
+				return false;
+			}
+			archivedFile.close();
+
+			if (!QFile::rename(source, QStringLiteral("%1.%2").arg(filePath).arg(index + 1))){
+				return false;
+			}
 		}
 	}
 
