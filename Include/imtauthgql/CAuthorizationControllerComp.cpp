@@ -22,6 +22,32 @@ namespace imtauthgql
 
 // protected methods
 
+bool CAuthorizationControllerComp::IsSystemUseNotificationAccepted(const istd::TNullableValue<bool>& accepted, QString& errorMessage) const
+{
+	const bool isRequired =
+				!GetSystemUseNotificationText().isEmpty() &&
+				m_systemUseNotificationAcknowledgmentParamCompPtr.IsValid() &&
+				m_systemUseNotificationAcknowledgmentParamCompPtr->IsEnabled();
+	if (!isRequired || (accepted.HasValue() && *accepted)){
+		return true;
+	}
+
+	errorMessage = QStringLiteral("Accept the system use notification to sign in");
+
+	return false;
+}
+
+
+QString CAuthorizationControllerComp::GetSystemUseNotificationText() const
+{
+	if (!m_systemUseNotificationTextParamCompPtr.IsValid()){
+		return QString();
+	}
+
+	return m_systemUseNotificationTextParamCompPtr->GetText().trimmed();
+}
+
+
 bool CAuthorizationControllerComp::ParseDataFromGqlRequest(
 			const imtgql::CGqlRequest& gqlRequest,
 			QByteArray& login,
@@ -411,6 +437,10 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::OnAuthor
 		return sdl::V1_0::imtauth::CAuthorizationPayload();
 	}
 
+	if (!IsSystemUseNotificationAccepted(inputArgument->systemUseNotificationAccepted, errorMessage)){
+		return sdl::V1_0::imtauth::CAuthorizationPayload();
+	}
+
 	QByteArray login;
 	if (inputArgument->login){
 		login = inputArgument->login->toUtf8();
@@ -487,6 +517,10 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::OnUserTo
 	istd::TNullableValue<sdl::V1_0::imtauth::CAuthorizationInput> inputArgument = userTokenRequest.GetRequestedArguments().input;
 	if (!inputArgument.has_value()){
 		errorMessage = QStringLiteral("The input is required");
+		return sdl::V1_0::imtauth::CAuthorizationPayload();
+	}
+
+	if (!IsSystemUseNotificationAccepted(inputArgument->systemUseNotificationAccepted, errorMessage)){
 		return sdl::V1_0::imtauth::CAuthorizationPayload();
 	}
 
@@ -758,6 +792,22 @@ sdl::V1_0::imtauth::CExternalLoginProviderList CAuthorizationControllerComp::OnG
 }
 
 
+sdl::V1_0::imtauth::CSystemUseNotification CAuthorizationControllerComp::OnGetSystemUseNotification(
+			const sdl::V1_0::imtauth::CGetSystemUseNotificationGqlRequest& /*getSystemUseNotificationRequest*/,
+			const ::imtgql::CGqlRequest& /*gqlRequest*/,
+			QString& /*errorMessage*/) const
+{
+	// Public: it is shown before anybody signs in
+	sdl::V1_0::imtauth::CSystemUseNotification response;
+	const QString text = GetSystemUseNotificationText();
+	response.enabled = !text.isEmpty();
+	response.text = text;
+	response.acknowledgmentRequired = !text.isEmpty() && m_systemUseNotificationAcknowledgmentParamCompPtr.IsValid() && m_systemUseNotificationAcknowledgmentParamCompPtr->IsEnabled();
+
+	return response;
+}
+
+
 sdl::V1_0::imtauth::CExternalIdentityList CAuthorizationControllerComp::OnGetExternalIdentities(
 			const sdl::V1_0::imtauth::CGetExternalIdentitiesGqlRequest& /*getExternalIdentitiesRequest*/,
 			const ::imtgql::CGqlRequest& gqlRequest,
@@ -829,8 +879,17 @@ sdl::V1_0::imtauth::CBeginExternalLoginPayload CAuthorizationControllerComp::OnB
 
 	const QByteArray productId = input->productId.HasValue() ? *input->productId : QByteArray();
 
+	const bool isLink = input->link.HasValue() && *input->link;
+	QString notificationError;
+	// Linking an account happens in a session, after the notification was accepted at the sign-in
+	if (!isLink && !IsSystemUseNotificationAccepted(input->systemUseNotificationAccepted, notificationError)){
+		response.message = notificationError;
+
+		return response;
+	}
+
 	QByteArray linkUserId;
-	if (input->link.HasValue() && *input->link){
+	if (isLink){
 		linkUserId = GetSessionUserId(gqlRequest);
 		if (linkUserId.isEmpty()){
 			response.message = QStringLiteral("Sign in before linking an external account");

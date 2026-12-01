@@ -15,6 +15,8 @@ QtObject {
     property string userId: "";
     property string systemId: "";
     property string productId: "";
+    // The user accepted the system use notification shown before the sign-in
+    property bool systemUseNotificationAccepted: false;
     property var permissions: [];
     property bool isTokenGlobal: true
 
@@ -41,6 +43,7 @@ QtObject {
         request.addInputParam(AuthorizationInputTypeMetaInfo.s_login, loginF);
         request.addInputParam(AuthorizationInputTypeMetaInfo.s_password, passwordF);
         request.addInputParam(AuthorizationInputTypeMetaInfo.s_productId, container.productId);
+        request.addInputParam(AuthorizationInputTypeMetaInfo.s_systemUseNotificationAccepted, container.systemUseNotificationAccepted);
 
         request.send();
     }

@@ -3,6 +3,10 @@
 
 
 // ImtCore includes
+#include <istd/istd.h>
+#include <istd/TNullableValue.h>
+#include <iprm/IEnableableParam.h>
+#include <iprm/ITextParam.h>
 #include <imtservergql/CGqlRequestHandlerCompBase.h>
 #include <imtbase/IObjectCollection.h>
 #include <imtcrypt/IHashGenerator.h>
@@ -46,9 +50,17 @@ public:
 		I_ASSIGN(m_roleInfoProviderCompPtr, "RoleInfoProvider", "Role info provider (used for delegated role product validation)", false, "RoleInfoProvider");
 		I_ASSIGN(m_passwordPolicyCompPtr, "PasswordPolicy", "Password policy for password lifetime checks", false, "PasswordPolicy");
 		I_ASSIGN(m_externalLoginControllerCompPtr, "ExternalLoginController", "Sign-in with external identity providers", false, "ExternalLoginController");
+		I_ASSIGN(m_systemUseNotificationTextParamCompPtr, "SystemUseNotificationTextParam", "System use notification shown before the sign-in (IEC 62443-4-2 CR 1.12); empty: none", false, "SystemUseNotificationTextParam");
+		I_ASSIGN(m_systemUseNotificationAcknowledgmentParamCompPtr, "SystemUseNotificationAcknowledgmentParam", "The sign-in needs the acceptance of the system use notification", false, "SystemUseNotificationAcknowledgmentParam");
 	I_END_COMPONENT;
 
 protected:
+	/**
+		False if the system use notification must be accepted and \a accepted is not true.
+		Checked before the credentials, so a refused sign-in is no failed attempt.
+	*/
+	bool IsSystemUseNotificationAccepted(const istd::TNullableValue<bool>& accepted, QString& errorMessage) const;
+	QString GetSystemUseNotificationText() const;
 	bool ParseDataFromGqlRequest(const imtgql::CGqlRequest& gqlRequest, QByteArray& login, QByteArray& password, QByteArray& productId) const;
 	QByteArray GetUserObjectId(const QByteArray& login) const;
 	bool CheckCredential(const QByteArray& systemId, const QByteArray& login, const QByteArray& password) const;
@@ -120,6 +132,10 @@ protected:
 				const sdl::V1_0::imtauth::CGetExternalLoginProvidersGqlRequest& getExternalLoginProvidersRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CSystemUseNotification OnGetSystemUseNotification(
+				const sdl::V1_0::imtauth::CGetSystemUseNotificationGqlRequest& getSystemUseNotificationRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CExternalIdentityList OnGetExternalIdentities(
 				const sdl::V1_0::imtauth::CGetExternalIdentitiesGqlRequest& getExternalIdentitiesRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
@@ -163,6 +179,8 @@ protected:
 	I_MULTIREF(imtauth::ICredentialController, m_credentialControllersCompPtr);
 	I_REF(imtauth::IAccountLockoutController, m_accountLockoutControllerCompPtr);
 	I_REF(imtauth::IExternalLoginController, m_externalLoginControllerCompPtr);
+	I_REF(iprm::ITextParam, m_systemUseNotificationTextParamCompPtr);
+	I_REF(iprm::IEnableableParam, m_systemUseNotificationAcknowledgmentParamCompPtr);
 	I_MULTIATTR(QByteArray, m_systemIdsAttrPtr);
 	I_ATTR(QByteArray, m_patPrefixAttrPtr);
 };

@@ -225,6 +225,10 @@ sdl::V1_0::imtauth::CAuthorizationPayload CLdapAuthorizationControllerComp::OnAu
 
 			sdl::V1_0::imtauth::CAuthorizationInput inputArgument = *arguments.input;
 
+			if (!IsSystemUseNotificationAccepted(inputArgument.systemUseNotificationAccepted, errorMessage)){
+				return sdl::V1_0::imtauth::CAuthorizationPayload();
+			}
+
 			QByteArray login;
 			if (inputArgument.login){
 				login = inputArgument.login->toUtf8();

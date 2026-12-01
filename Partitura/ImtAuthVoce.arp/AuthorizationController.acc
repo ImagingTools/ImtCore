@@ -38,6 +38,7 @@
                         <Data IsEnabled="true">
                             <Values>
                                 <Value>UserToken</Value>
+                                <Value>GetSystemUseNotification</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>
@@ -71,6 +72,12 @@
                                 <Value>Ldap</Value>
                             </Values>
                         </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SystemUseNotificationAcknowledgmentParam" Type="Reference" ExportId="SystemUseNotificationAcknowledgmentParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SystemUseNotificationTextParam" Type="Reference" ExportId="SystemUseNotificationTextParam">
+                        <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="TranslationManager" Type="Reference" ExportId="TranslationManager">
                         <Data IsEnabled="false"/>

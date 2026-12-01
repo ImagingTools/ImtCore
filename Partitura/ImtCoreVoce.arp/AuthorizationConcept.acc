@@ -18,6 +18,7 @@
                             <Values>
                                 <Value>Authorization</Value>
                                 <Value>UserToken</Value>
+                                <Value>GetSystemUseNotification</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>
@@ -49,6 +50,12 @@
                                 <Value></Value>
                             </Values>
                         </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SystemUseNotificationAcknowledgmentParam" Type="Reference" ExportId="SystemUseNotificationAcknowledgmentParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SystemUseNotificationTextParam" Type="Reference" ExportId="SystemUseNotificationTextParam">
+                        <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
                         <Data IsEnabled="false"/>

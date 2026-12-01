@@ -39,6 +39,8 @@ QtObject {
 
 	// --- Sign-in with external accounts (Google, Apple, Facebook) ---
 	signal externalLoginProvidersLoaded();
+	// The system use notification (IEC 62443-4-2 CR 1.12) was read from the server
+	signal systemUseNotificationLoaded();
 	signal externalAccountLinked(string providerId);
 	signal externalLoginFailed(string message);
 
@@ -64,6 +66,11 @@ QtObject {
 
 	// Properties to store remember me state and credentials
 	property bool rememberMe: false
+	// System use notification shown before the sign-in; empty: none
+	property string systemUseNotificationText: ""
+	property bool systemUseNotificationAcknowledgmentRequired: false
+	// Set by the sign-in page when the user accepts the notification; sent with every sign-in
+	property bool systemUseNotificationAccepted: false
 	property string lastUser: ""
 	property string storedRefreshToken: ""
 	property bool __loginSettingsLoading: false
@@ -953,6 +960,7 @@ QtObject {
 	
 	property UserTokenProvider userTokenProvider: UserTokenProvider {
 		productId: root.productId;
+		systemUseNotificationAccepted: root.systemUseNotificationAccepted;
 		onAccepted: {
 			root.__endSessionWork()
 			let claims = root.__readTokenClaims(accessToken)
@@ -1734,6 +1742,10 @@ QtObject {
 	// The provider page opens in the browser; the server receives its answer, this client polls for the result.
 	// A browser opens a window only within a click, so the logins are prepared before: the click opens a ready URL.
 
+	function loadSystemUseNotification(){
+		root.__sendWithoutAccessToken(systemUseNotificationGqlSender)
+	}
+
 	function loadExternalLoginProviders(){
 		if (!root.externalLoginEnabled){
 			root.cancelExternalLogin()
@@ -1785,6 +1797,7 @@ QtObject {
 		prepareExternalLoginInput.m_providerId = next.providerId
 		prepareExternalLoginInput.m_productId = root.productId
 		prepareExternalLoginInput.m_link = next.isLink
+		prepareExternalLoginInput.m_systemUseNotificationAccepted = root.systemUseNotificationAccepted
 
 		if (next.isLink){
 			prepareExternalLoginGqlSender.send(prepareExternalLoginInput)
@@ -1862,6 +1875,7 @@ QtObject {
 		beginExternalLoginInput.m_providerId = providerId
 		beginExternalLoginInput.m_productId = root.productId
 		beginExternalLoginInput.m_link = isLink
+		beginExternalLoginInput.m_systemUseNotificationAccepted = root.systemUseNotificationAccepted
 
 		if (isLink){
 			beginExternalLoginGqlSender.send(beginExternalLoginInput)
@@ -1949,6 +1963,36 @@ QtObject {
 
 		onTriggered: {
 			root.__pollExternalLogin()
+		}
+	}
+
+	property GqlSdlRequestSender systemUseNotificationGqlSender: GqlSdlRequestSender {
+		permissionPath: root.permissionPath
+		gqlCommandId: ImtauthAuthorizationSdlCommandIds.s_getSystemUseNotification
+
+		sdlObjectComp: Component {
+			SystemUseNotification {
+				onFinished: {
+					root.systemUseNotificationText = m_enabled && m_text ? m_text : ""
+					root.systemUseNotificationAcknowledgmentRequired = m_enabled && m_acknowledgmentRequired
+					root.systemUseNotificationLoaded()
+				}
+			}
+		}
+
+		function createQueryParams(query){
+		}
+
+		function getHeaders(){
+			return root.__emptyAuthTokenHeaders()
+		}
+
+		function onError(message, type){
+			// Older servers know no notification; the server still refuses a sign-in it requires one for
+			console.warn("Auth: the system use notification is not available:", message)
+			root.systemUseNotificationText = ""
+			root.systemUseNotificationAcknowledgmentRequired = false
+			root.systemUseNotificationLoaded()
 		}
 	}
 
