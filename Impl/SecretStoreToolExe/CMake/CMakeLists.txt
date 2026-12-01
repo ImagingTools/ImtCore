@@ -8,6 +8,7 @@ set(ARXC_OUTDIR "${AUX_INCLUDE_DIR}")
 include(${ACFDIR}/Config/CMake/CustomBuild.cmake)
 include(${ACFDIR}/Config/CMake/ApplicationConfig.cmake)
 include(${ACFDIR}/Config/CMake/DeployQt.cmake)
+include(${IMTCOREDIR}/Config/CMake/OpenSSL.cmake)
 
 target_link_libraries(${PROJECT_NAME} PRIVATE
 	imtcrypt

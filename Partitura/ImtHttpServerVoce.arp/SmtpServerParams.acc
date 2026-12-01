@@ -10,9 +10,31 @@
     <Description></Description>
     <Keywords></Keywords>
     <ElementsList>
-        <Element Id="PasswordParam" PackageId="BasePck" ComponentId="TextParam">
+        <Element Id="PasswordParam" PackageId="ImtCryptPck" ComponentId="SecretParam">
             <Data IsEnabled="true" Flags="0">
-                <AttributeInfoMap/>
+                <AttributeInfoMap>
+                    <AttributeInfo Id="ArchiveTagId" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="Text"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="CacheSeconds" Type="Integer" ExportId="">
+                        <Data IsEnabled="true" Value="60"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="GeneratedLength" Type="Integer" ExportId="">
+                        <Data IsEnabled="true" Value="0"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="MigrateLegacyValue" Type="Boolean" ExportId="">
+                        <Data IsEnabled="true" Value="true"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SecretName" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="smtp/password"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SecretStore" Type="Reference" ExportId="SecretStore">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
             </Data>
         </Element>
         <Element Id="PortParam" PackageId="BasePck" ComponentId="TextParam">

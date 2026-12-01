@@ -410,6 +410,7 @@ function mangleDocument(def) {
 		properties: def.properties.map((prop) => (prop.text === null ? prop : { ...prop, text: mangleLocals(prop.text, '', true).body })),
 		functions: def.functions.map((fn) => ({ ...fn, ...mangleLocals(fn.body, fn.params, true) })),
 		children: def.children.map(mangleDocument),
+		...(def.inlineComponents === undefined ? {} : { inlineComponents: def.inlineComponents.map((entry) => ({ name: entry.name, def: mangleDocument(entry.def) })) }),
 	};
 }
 

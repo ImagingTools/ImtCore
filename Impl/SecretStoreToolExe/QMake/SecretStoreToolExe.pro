@@ -3,6 +3,7 @@ TARGET = SecretStoreTool
 include($$PWD/../../../Config/QMake/ToolApplicationConfig.pri)
 include($(ACFCONFIGDIR)/QMake/QtBaseConfig.pri)
 include($$PWD/../../../Config/QMake/ImtCore.pri)
+include($$PWD/../../../Config/QMake/OpenSSL.pri)
 
 LIBS += -L../../../Lib/$$COMPILER_DIR
 LIBS += -limtcrypt

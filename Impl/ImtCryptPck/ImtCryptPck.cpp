@@ -56,6 +56,11 @@ I_EXPORT_COMPONENT(
 			"Secret Store Password Envelope Encryption");
 
 I_EXPORT_COMPONENT(
+			SecretParam,
+			"Text or name parameter whose value is a secret of the secret store",
+			"Secret Store Password Parameter Text Name");
+
+I_EXPORT_COMPONENT(
 			Pkcs11KeyWrapper,
 			"Master key in a hardware security module, smart card or TPM through PKCS#11",
 			"Secret Master Key HSM PKCS11 Token");
