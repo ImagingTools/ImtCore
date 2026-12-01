@@ -649,6 +649,9 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_subdirectory("${TESTS_DIR}/PersonalAccessTokenTest/CMake" "${AUX_INCLUDE_DIR}/PersonalAccessTokenTest")
 		add_dependencies(PersonalAccessTokenTest imtbase imtauth imtaccount)
 
+		add_subdirectory("${TESTS_DIR}/OAuthTest/CMake" "${AUX_INCLUDE_DIR}/OAuthTest")
+		add_dependencies(OAuthTest imtbase imtauth)
+
 		add_subdirectory("${TESTS_DIR}/ExternalLoginTest/CMake" "${AUX_INCLUDE_DIR}/ExternalLoginTest")
 		add_dependencies(ExternalLoginTest imtbase imtauth imtaccount)
 
