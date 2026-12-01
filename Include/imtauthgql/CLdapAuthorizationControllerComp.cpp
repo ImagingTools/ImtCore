@@ -19,6 +19,7 @@
 #include <iprm/CEnableableParam.h>
 
 // ImtCore includes
+#include <imtauth/UserIdentifiers.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauth/CLdapUserCollectionControllerComp.h>
 #include <imtbase/CComplexCollectionFilter.h>
@@ -274,6 +275,14 @@ sdl::V1_0::imtauth::CAuthorizationPayload CLdapAuthorizationControllerComp::OnAu
 					}
 
 					userObjectId = userInfoPtr->GetObjectUuid();
+
+					// A local user whose login differs only in case is another account: no second one with that name
+					if (!imtauth::UserIdentifiers::IsLoginAvailable(*m_userCollectionCompPtr, userInfoPtr->GetId(), userObjectId, errorMessage)){
+						SendWarningMessage(0, QStringLiteral("The LDAP user '%1' is not created: %2").arg(QString::fromUtf8(login), errorMessage), "CLdapAuthorizationControllerComp");
+						errorMessage = QStringLiteral("The account cannot be created: a user with this name exists already");
+
+						return sdl::V1_0::imtauth::CAuthorizationPayload();
+					}
 
 					imtauth::IUserInfo::SystemInfo systemInfo;
 					systemInfo.systemId = *m_systemIdAttrPtr;

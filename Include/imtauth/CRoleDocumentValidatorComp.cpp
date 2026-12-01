@@ -6,6 +6,7 @@
 #include <QtCore/QSet>
 
 // ACF includes
+#include <ilog/CMessageContainer.h>
 #include <iprm/CParamsSet.h>
 #include <iqt/iqt.h>
 
@@ -130,9 +131,16 @@ bool CRoleDocumentValidatorComp::CheckRoleIdUnique(
 	tenantFilter.SetTenantId(tenantId);
 	tenantFilter.SetTenantType(tenantType);
 
+	// The role ID is unique without regard to case (IEC 62443-4-2 CR 1.4): the candidates are the equal IDs and the ones
+	// beginning with it (the database ignores the case there), and each one is checked after loading
+	imtbase::CComplexCollectionFilter::FilterExpression roleIdExpr;
+	roleIdExpr.logicalOperation = imtbase::IComplexCollectionFilter::LO_OR;
+	roleIdExpr.fieldFilters << imtbase::IComplexCollectionFilter::FieldFilter("RoleId", QString::fromUtf8(roleId));
+	roleIdExpr.fieldFilters << imtbase::IComplexCollectionFilter::FieldFilter("RoleId", QString::fromUtf8(roleId), imtbase::IComplexCollectionFilter::FO_STARTS_WITH);
+
 	imtbase::CComplexCollectionFilter::FilterExpression filterExpr;
 	filterExpr.logicalOperation = imtbase::IComplexCollectionFilter::LO_AND;
-	filterExpr.fieldFilters << imtbase::IComplexCollectionFilter::FieldFilter("RoleId", QString::fromUtf8(roleId));
+	filterExpr.filterExpressions << roleIdExpr;
 	filterExpr.fieldFilters << imtbase::IComplexCollectionFilter::FieldFilter("ProductId", QString::fromUtf8(productId));
 	if (!objectId.isEmpty()){
 		filterExpr.fieldFilters << imtbase::IComplexCollectionFilter::FieldFilter(
@@ -146,9 +154,36 @@ bool CRoleDocumentValidatorComp::CheckRoleIdUnique(
 	filterParams.SetEditableParameter("TenantFilter", &tenantFilter);
 	filterParams.SetEditableParameter("ComplexFilter", &complexFilter);
 
-	if (!roleCollection.GetElementIds(0, 1, &filterParams).isEmpty()){
-		errorMessage = Translate(translationManagerPtr, QT_TRANSLATE_NOOP("CRoleDocumentValidatorComp", "Role with ID: '%1' already exists"), languageId).arg(QString::fromUtf8(roleId));
+	ilog::CMessageContainer readErrors;
+	const imtbase::IObjectCollection::Ids candidateIds = roleCollection.GetElementIds(0, -1, &filterParams, &readErrors);
+	if (readErrors.GetWorstCategory() >= istd::IInformationProvider::IC_ERROR){
+		errorMessage = Translate(translationManagerPtr, QT_TRANSLATE_NOOP("CRoleDocumentValidatorComp", "The roles cannot be read to check the role ID"), languageId);
 		return false;
+	}
+
+	const QString lowerRoleId = QString::fromUtf8(roleId).toLower();
+	for (const QByteArray& candidateId : candidateIds){
+		if (!objectId.isEmpty() && candidateId == objectId){
+			continue;
+		}
+
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		const IRole* rolePtr = nullptr;
+		if (roleCollection.GetObjectData(candidateId, dataPtr)){
+			rolePtr = dynamic_cast<const IRole*>(dataPtr.GetPtr());
+		}
+
+		// A role that cannot be read may hold the ID
+		if (rolePtr == nullptr){
+			errorMessage = Translate(translationManagerPtr, QT_TRANSLATE_NOOP("CRoleDocumentValidatorComp", "The roles cannot be read to check the role ID"), languageId);
+			return false;
+		}
+
+		// The collection may ignore the filter: only roles of the product count
+		if (rolePtr->GetProductId() == productId && QString::fromUtf8(rolePtr->GetRoleId()).toLower() == lowerRoleId){
+			errorMessage = Translate(translationManagerPtr, QT_TRANSLATE_NOOP("CRoleDocumentValidatorComp", "Role with ID: '%1' already exists"), languageId).arg(QString::fromUtf8(rolePtr->GetRoleId()));
+			return false;
+		}
 	}
 
 	return true;
