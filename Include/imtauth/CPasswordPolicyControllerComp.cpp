@@ -211,13 +211,14 @@ int CPasswordPolicyControllerComp::GetMinPasswordLength() const
 {
 	const int attributeValue = m_minPasswordLengthAttrPtr.IsValid() ? *m_minPasswordLengthAttrPtr : PasswordPolicyDefaults::MIN_PASSWORD_LENGTH;
 	const int maxLength = m_maxPasswordLengthAttrPtr.IsValid() ? *m_maxPasswordLengthAttrPtr : PasswordPolicyDefaults::MAX_PASSWORD_LENGTH;
+	const int effectiveAttributeValue = (maxLength > 0) ? qMin(attributeValue, maxLength) : attributeValue;
+	const int effectiveFloor = (maxLength > 0) ? qMin(PasswordPolicyDefaults::MIN_PASSWORD_LENGTH_SETTING_FLOOR, maxLength) : PasswordPolicyDefaults::MIN_PASSWORD_LENGTH_SETTING_FLOOR;
 
-	// A setting above the maximum length would refuse every password
 	return GetSettingValue(
 				m_minPasswordLengthParamCompPtr.GetPtr(),
-				attributeValue,
-				PasswordPolicyDefaults::MIN_PASSWORD_LENGTH_SETTING_FLOOR,
-				(maxLength > 0) ? qMax(maxLength, int(PasswordPolicyDefaults::MIN_PASSWORD_LENGTH_SETTING_FLOOR)) : 1024);
+				effectiveAttributeValue,
+				effectiveFloor,
+				(maxLength > 0) ? maxLength : 1024);
 }
 
 
