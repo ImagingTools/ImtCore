@@ -231,7 +231,7 @@ DPAPI of the account).
 ## Phases
 
 1. Done: `ISecretStore`, envelope encryption, file store, master key of Windows, macOS and Linux.
-2. Done in this change: recovery file, rotation, `SecretStoreTool`. Next: database, SMTP and LDAP passwords and the
-   key of the second factor (MFA) as named secrets, with migration of existing settings.
+2. Done: recovery file, rotation, `SecretStoreTool`, and store-backed parameters for database and SMTP passwords,
+   JWT keys and OIDC client secrets. Next: product wiring, LDAP passwords and the key of the second factor (MFA).
 3. Master key in a TPM (Windows CNG Platform Crypto Provider), HSM (PKCS#11) or Vault/OpenBao Transit as further
    `IKeyWrapper`s; a store in the database for clusters.
