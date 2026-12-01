@@ -15,12 +15,18 @@ type AuthorizationPayload {
 	passwordExpired: Boolean
 	passwordExpiresInDays: Int
 	accountDisabled: Boolean
+	# The password was right; the code of the second factor (mfaCode) is still needed
+	mfaRequired: Boolean
+	# The password was right; a second factor must be set up first (BeginMfaEnrollment)
+	mfaSetupRequired: Boolean
 }
 
 input AuthorizationInput {
 	login: String!
 	password: String!
 	productId: ID
+	# One-time password of the authenticator app or a recovery code
+	mfaCode: String
 }
 
 input TokenInput {
@@ -101,12 +107,53 @@ type UnlinkExternalIdentityPayload {
 	message: String
 }
 
+# Login and password prove the user for the second factor operations, also before he can sign in
+input MfaCredentialsInput {
+	login: String!
+	password: String!
+	# One-time password of the app (CompleteMfaEnrollment, DisableMfa, RegenerateMfaRecoveryCodes) or a recovery code
+	code: String
+}
+
+type MfaEnrollmentPayload {
+	ok: Boolean!
+	message: String
+	# Secret in Base32, for a manual entry in the app
+	secret: String
+	# otpauth URI, mostly shown as a QR code
+	otpAuthUri: String
+}
+
+type MfaRecoveryCodesPayload {
+	ok: Boolean!
+	message: String
+	# Shown once; each code signs in once instead of a one-time password
+	recoveryCodes: [String]
+}
+
+type MfaStatusPayload {
+	enrolled: Boolean!
+	required: Boolean!
+	recoveryCodesLeft: Int
+	enrolledAt: String
+}
+
+type MfaResultPayload {
+	ok: Boolean!
+	message: String
+}
+
+input ResetUserMfaInput {
+	userId: ID!
+}
+
 type Query {
 	Authorization (input: AuthorizationInput): AuthorizationPayload!
 	UserToken (input: AuthorizationInput): AuthorizationPayload!
 	GetPermissions (input: TokenInput): PermissionList!
 	GetExternalLoginProviders: ExternalLoginProviderList!
 	GetExternalIdentities: ExternalIdentityList!
+	GetMfaStatus: MfaStatusPayload!
 }
 
 type Mutation {
@@ -115,4 +162,9 @@ type Mutation {
 	CompleteExternalLogin (input: ExternalLoginInput): ExternalLoginPayload!
 	HandleExternalLoginCallback (input: ExternalLoginCallbackInput): ExternalLoginCallbackPayload!
 	UnlinkExternalIdentity (input: UnlinkExternalIdentityInput): UnlinkExternalIdentityPayload!
+	BeginMfaEnrollment (input: MfaCredentialsInput): MfaEnrollmentPayload!
+	CompleteMfaEnrollment (input: MfaCredentialsInput): MfaRecoveryCodesPayload!
+	RegenerateMfaRecoveryCodes (input: MfaCredentialsInput): MfaRecoveryCodesPayload!
+	DisableMfa (input: MfaCredentialsInput): MfaResultPayload!
+	ResetUserMfa (input: ResetUserMfaInput): MfaResultPayload!
 }

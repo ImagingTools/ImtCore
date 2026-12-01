@@ -24,6 +24,10 @@ QtObject {
     signal accepted();
     signal failed(string message);
     signal passwordExpired();
+    // The password was right; the code of the second factor is still needed
+    signal mfaRequired();
+    // The password was right; a second factor must be set up first
+    signal mfaSetupRequired();
 
     property string modelState: container.authorizationGqlModel.state;
 
@@ -37,10 +41,11 @@ QtObject {
         return headers
     }
 
-    function authorization(loginF, passwordF){
+    function authorization(loginF, passwordF, mfaCodeF){
         request.addInputParam(AuthorizationInputTypeMetaInfo.s_login, loginF);
         request.addInputParam(AuthorizationInputTypeMetaInfo.s_password, passwordF);
         request.addInputParam(AuthorizationInputTypeMetaInfo.s_productId, container.productId);
+        request.addInputParam(AuthorizationInputTypeMetaInfo.s_mfaCode, mfaCodeF ? mfaCodeF : "");
 
         request.send();
     }
@@ -63,6 +68,19 @@ QtObject {
             Component {
             AuthorizationPayload {
                 onFinished: {
+                    // The password was right, but the payload carries no token until the second factor is given
+                    if (m_mfaSetupRequired === true){
+                        container.mfaSetupRequired();
+
+                        return;
+                    }
+
+                    if (m_mfaRequired === true){
+                        container.mfaRequired();
+
+                        return;
+                    }
+
                     // Credentials were accepted but the account is deactivated: the payload
                     // carries no token, so this must not go through setLoginData().
                     if (m_accountDisabled === true){

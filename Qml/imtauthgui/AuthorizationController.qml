@@ -27,6 +27,13 @@ QtObject {
 	signal loginFailed(string message);
 	// The credentials are right, but the password has expired and must be changed before the login
 	signal passwordChangeRequired();
+	// The password was right; the sign-in waits for the code of the second factor (mfaCode)
+	signal mfaRequired();
+	// The password was right; a second factor must be set up first (beginMfaEnrollment)
+	signal mfaSetupRequired();
+	signal mfaEnrollmentStarted(string secret, string otpAuthUri);
+	signal mfaEnrollmentCompleted(var recoveryCodes);
+	signal mfaOperationFailed(string message);
 	
 	signal loggedIn();
 	signal loggedOut();
@@ -983,6 +990,14 @@ QtObject {
 		onPasswordExpired: {
 			root.passwordChangeRequired();
 		}
+
+		onMfaRequired: {
+			root.mfaRequired();
+		}
+
+		onMfaSetupRequired: {
+			root.mfaSetupRequired();
+		}
 	}
 	
 	function readDataFromStorage(){
@@ -1208,9 +1223,29 @@ QtObject {
 		}
 	}
 	
+	// Code of the second factor sent with the next login; the page sets it when the server asks for it
+	property string mfaCode: ""
+
 	function login(login, password){
 		root.__sessionGeneration++
-		userTokenProvider.authorization(login, password)
+		userTokenProvider.authorization(login, password, root.mfaCode)
+		root.mfaCode = ""
+	}
+
+	// Setup of a second factor with login and password, also before the user can sign in
+	function beginMfaEnrollment(login, password){
+		root.mfaCredentialsInput.m_login = login
+		root.mfaCredentialsInput.m_password = password
+		root.mfaCredentialsInput.m_code = ""
+		root.beginMfaEnrollmentGqlSender.send(root.mfaCredentialsInput)
+	}
+
+	function completeMfaEnrollment(login, password, code){
+		root.mfaCredentialsInput.m_login = login
+		root.mfaCredentialsInput.m_password = password
+		root.mfaCredentialsInput.m_code = code
+		root.completeMfaEnrollmentGqlSender.send(root.mfaCredentialsInput)
+		root.mfaCredentialsInput.m_password = ""
 	}
 	
 	function getUserMode(){
@@ -1387,6 +1422,53 @@ QtObject {
 		}
 	}
 	
+	property MfaCredentialsInput mfaCredentialsInput: MfaCredentialsInput {}
+	property GqlSdlRequestSender beginMfaEnrollmentGqlSender: GqlSdlRequestSender {
+		permissionPath: root.permissionPath
+		requestType: 1
+		gqlCommandId: ImtauthAuthorizationSdlCommandIds.s_beginMfaEnrollment
+
+		sdlObjectComp: Component {
+			MfaEnrollmentPayload {
+				onFinished: {
+					if (m_ok){
+						root.mfaEnrollmentStarted(m_secret, m_otpAuthUri);
+					}
+					else{
+						root.mfaOperationFailed(m_message);
+					}
+				}
+			}
+		}
+
+		function onError(message, type) {
+			root.mfaOperationFailed(message);
+		}
+	}
+
+	property GqlSdlRequestSender completeMfaEnrollmentGqlSender: GqlSdlRequestSender {
+		permissionPath: root.permissionPath
+		requestType: 1
+		gqlCommandId: ImtauthAuthorizationSdlCommandIds.s_completeMfaEnrollment
+
+		sdlObjectComp: Component {
+			MfaRecoveryCodesPayload {
+				onFinished: {
+					if (m_ok){
+						root.mfaEnrollmentCompleted(m_recoveryCodes ? m_recoveryCodes : []);
+					}
+					else{
+						root.mfaOperationFailed(m_message);
+					}
+				}
+			}
+		}
+
+		function onError(message, type) {
+			root.mfaOperationFailed(message);
+		}
+	}
+
 	property ChangePasswordInput changePasswordInput : ChangePasswordInput {}
 	property GqlSdlRequestSender changePasswordGqlSender: GqlSdlRequestSender {
 		permissionPath: root.permissionPath

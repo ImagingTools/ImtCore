@@ -46,6 +46,7 @@ ConnectedProductTokensPage 1.0 ConnectedProductTokensPage.qml
 UserCollectionView 1.0 UserCollectionView.qml
 UserGroupCollectionView 1.0 UserGroupCollectionView.qml
 ChangePasswordDialog 1.0 ChangePasswordDialog.qml
+MfaEnrollmentDialog 1.0 MfaEnrollmentDialog.qml
 PasswordInput 1.0 PasswordInput.qml
 UserGeneralEditor 1.0 UserGeneralEditor.qml
 AccountLockBanner 1.0 AccountLockBanner.qml

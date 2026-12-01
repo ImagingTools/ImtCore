@@ -36,6 +36,11 @@ I_EXPORT_COMPONENT(
 			"MD5 Hash Calculator");
 
 I_EXPORT_COMPONENT(
+			SecretKeyFile,
+			"Key of the server for secrets at rest, kept in an owner-only file and created on first use",
+			"Key Secret Encryption File AES");
+
+I_EXPORT_COMPONENT(
 			SystemSecretProtector,
 			"Protection of a secret at rest by the operating system",
 			"Secret Protection DPAPI");

@@ -9,6 +9,7 @@
 // ImtCore includes
 #include <imtcrypt/IHashGenerator.h>
 #include <imtcrypt/CMD5HashCalculator.h>
+#include <imtcrypt/CSecretKeyFileComp.h>
 #include <imtcrypt/CEncryption.h>
 #include <imtcrypt/CEncryptionBasedPersistenceComp.h>
 #include <imtcrypt/CStaticEncryptionKeyProviderComp.h>
@@ -25,6 +26,7 @@ typedef icomp::TMakeComponentWrap<
 typedef imtcrypt::CEncryptionBasedPersistenceComp EncryptionBasePersistence;
 typedef icomp::TModelCompWrap<imtcrypt::CStaticEncryptionKeyProviderComp> StaticEncryptionKeyProvider;
 typedef icomp::TMakeComponentWrap<imtcrypt::CMD5HashCalculator, imtcrypt::IHashGenerator> HashCalculator;
+typedef imtcrypt::CSecretKeyFileComp SecretKeyFile;
 typedef imtcrypt::CSystemSecretProtectorComp SystemSecretProtector;
 
 

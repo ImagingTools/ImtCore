@@ -25,6 +25,7 @@
 #include <imtauthdb/CPartyRoleDbDelegateComp.h>
 #include <imtauthdb/CContractTypeDbDelegateComp.h>
 #include <imtauthdb/CTenantDirectoryProfileDbDelegateComp.h>
+#include <imtauthdb/CMfaCredentialDbDelegateComp.h>
 #include <imtauthdb/CTenantConnectionRequestDbDelegateComp.h>
 #include <imtauthdb/CTenantConnectionCodeDbDelegateComp.h>
 #include <imtauthdb/CTenantConnectionDbDelegateComp.h>
@@ -65,6 +66,7 @@ typedef imtauthdb::CContractEventDbDelegateComp ContractEventDatabaseDelegate;
 typedef imtauthdb::CPartyRoleDbDelegateComp PartyRoleDatabaseDelegate;
 typedef imtauthdb::CContractTypeDbDelegateComp ContractTypeDatabaseDelegate;
 typedef imtauthdb::CTenantDirectoryProfileDbDelegateComp TenantDirectoryProfileDatabaseDelegate;
+typedef imtauthdb::CMfaCredentialDbDelegateComp MfaCredentialDatabaseDelegate;
 typedef imtauthdb::CTenantConnectionRequestDbDelegateComp TenantConnectionRequestDatabaseDelegate;
 typedef imtauthdb::CTenantConnectionCodeDbDelegateComp TenantConnectionCodeDatabaseDelegate;
 typedef imtauthdb::CTenantConnectionDbDelegateComp TenantConnectionDatabaseDelegate;

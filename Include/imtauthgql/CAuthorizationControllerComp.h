@@ -2,6 +2,10 @@
 #pragma once
 
 
+// ACF includes
+#include <istd/istd.h>
+#include <istd/TNullableValue.h>
+
 // ImtCore includes
 #include <imtservergql/CGqlRequestHandlerCompBase.h>
 #include <imtbase/IObjectCollection.h>
@@ -18,6 +22,7 @@
 #include <imtauth/IDelegatedAccess.h>
 #include <imtauth/IRoleInfoProvider.h>
 #include <imtauth/IExternalLoginController.h>
+#include <imtauth/IMfaManager.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Authorization_fwd.h>
 
 
@@ -46,6 +51,7 @@ public:
 		I_ASSIGN(m_roleInfoProviderCompPtr, "RoleInfoProvider", "Role info provider (used for delegated role product validation)", false, "RoleInfoProvider");
 		I_ASSIGN(m_passwordPolicyCompPtr, "PasswordPolicy", "Password policy for password lifetime checks", false, "PasswordPolicy");
 		I_ASSIGN(m_externalLoginControllerCompPtr, "ExternalLoginController", "Sign-in with external identity providers", false, "ExternalLoginController");
+		I_ASSIGN(m_mfaManagerCompPtr, "MfaManager", "Second factor of the sign-in with a password (TOTP and recovery codes)", false, "MfaManager");
 	I_END_COMPONENT;
 
 protected:
@@ -99,6 +105,40 @@ protected:
 				const QByteArray& productId,
 				QString& errorMessage) const;
 
+	/**
+		Second factor of a sign-in whose password was right.
+		eturn True if the sign-in may go on; otherwise  payload asks for the code or for the setup of a second factor,
+				or  errorMessage refuses the sign-in (a wrong code counts as a failed attempt).
+	*/
+	bool CheckSecondFactor(
+				const QByteArray& userObjectId,
+				const imtauth::IUserInfo& userInfo,
+				const QByteArray& login,
+				const QByteArray& mfaCode,
+				const QByteArray& languageId,
+				sdl::V1_0::imtauth::CAuthorizationPayload& payload,
+				QString& errorMessage) const;
+
+	/**
+		Sign-in with a password, the same for Authorization and UserToken.
+	*/
+	sdl::V1_0::imtauth::CAuthorizationPayload AuthorizeWithPassword(
+				const istd::TNullableValue<sdl::V1_0::imtauth::CAuthorizationInput>& inputArgument,
+				const imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const;
+
+	/**
+		Check login and password of a second factor operation, with the same lockout as the sign-in.
+		eturn False with  message if the user is unknown, the password is wrong, the account is locked or disabled.
+	*/
+	bool AuthenticateForMfa(
+				const istd::TNullableValue<sdl::V1_0::imtauth::CMfaCredentialsInput>& inputArgument,
+				QByteArray& userObjectId,
+				imtbase::IObjectCollection::DataPtr& userDataPtr,
+				QByteArray& login,
+				QByteArray& code,
+				QString& message) const;
+
 	// reimplemented (sdl::V1_0::imtauth::CAuthorizationGqlHandlerCompBase)
 	virtual sdl::V1_0::imtauth::CAuthorizationPayload OnAuthorization(
 				const sdl::V1_0::imtauth::CAuthorizationGqlRequest& authorizationRequest,
@@ -140,6 +180,30 @@ protected:
 				const sdl::V1_0::imtauth::CUnlinkExternalIdentityGqlRequest& unlinkExternalIdentityRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CMfaStatusPayload OnGetMfaStatus(
+				const sdl::V1_0::imtauth::CGetMfaStatusGqlRequest& getMfaStatusRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CMfaEnrollmentPayload OnBeginMfaEnrollment(
+				const sdl::V1_0::imtauth::CBeginMfaEnrollmentGqlRequest& beginMfaEnrollmentRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CMfaRecoveryCodesPayload OnCompleteMfaEnrollment(
+				const sdl::V1_0::imtauth::CCompleteMfaEnrollmentGqlRequest& completeMfaEnrollmentRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CMfaRecoveryCodesPayload OnRegenerateMfaRecoveryCodes(
+				const sdl::V1_0::imtauth::CRegenerateMfaRecoveryCodesGqlRequest& regenerateMfaRecoveryCodesRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CMfaResultPayload OnDisableMfa(
+				const sdl::V1_0::imtauth::CDisableMfaGqlRequest& disableMfaRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CMfaResultPayload OnResetUserMfa(
+				const sdl::V1_0::imtauth::CResetUserMfaGqlRequest& resetUserMfaRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 
 	/**
 		User of the request authenticated with a session token, empty for anonymous callers and personal access tokens.
@@ -163,6 +227,7 @@ protected:
 	I_MULTIREF(imtauth::ICredentialController, m_credentialControllersCompPtr);
 	I_REF(imtauth::IAccountLockoutController, m_accountLockoutControllerCompPtr);
 	I_REF(imtauth::IExternalLoginController, m_externalLoginControllerCompPtr);
+	I_REF(imtauth::IMfaManager, m_mfaManagerCompPtr);
 	I_MULTIATTR(QByteArray, m_systemIdsAttrPtr);
 	I_ATTR(QByteArray, m_patPrefixAttrPtr);
 };

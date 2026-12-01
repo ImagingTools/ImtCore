@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
+#include <imtrest/CHttpRequest.h>
 #include <imtrest/CMultiThreadServer.h>
 #include <imtrest/CServerSslTools.h>
 #include <imtrest/CSocketTimeoutWatcher.h>
@@ -152,6 +153,12 @@ void CSocket::HandleReadyRead()
 
 	// The request takes only its own data from the socket, so they are not kept twice and the data of the next
 	// request are not mixed with it.
+	// The address of the connection, for the limits per client (CRateLimitedServletComp)
+	CHttpRequest* httpRequestPtr = dynamic_cast<CHttpRequest*>(m_requestPtr.GetPtr());
+	if (httpRequestPtr != nullptr && httpRequestPtr->GetRemoteAddress().isNull()){
+		httpRequestPtr->SetRemoteAddress(m_socket->peerAddress());
+	}
+
 	if (!m_requestPtr->ParseDeviceData(*m_socket)){
 		RejectRequest();
 

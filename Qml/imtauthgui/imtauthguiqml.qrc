@@ -25,6 +25,7 @@
         <file alias="imtauthgui/PermissionsController.qml">PermissionsController.qml</file>
         <file alias="imtauthgui/SuperuserPasswordPage.qml">SuperuserPasswordPage.qml</file>
         <file alias="imtauthgui/ChangePasswordDialog.qml">ChangePasswordDialog.qml</file>
+        <file alias="imtauthgui/MfaEnrollmentDialog.qml">MfaEnrollmentDialog.qml</file>
         <file alias="imtauthgui/PasswordInput.qml">PasswordInput.qml</file>
         <file alias="imtauthgui/CachedAccountCollection.qml">CachedAccountCollection.qml</file>
         <file alias="imtauthgui/CachedRoleCollection.qml">CachedRoleCollection.qml</file>

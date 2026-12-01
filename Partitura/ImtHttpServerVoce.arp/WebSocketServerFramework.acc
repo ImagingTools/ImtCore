@@ -10,6 +10,57 @@
     <Description>WebSocket server framework</Description>
     <Keywords>HTTP Server HTTPS WebSocket Company='ImagingTools' Project='&quot;Core Framework&quot;'</Keywords>
     <ElementsList>
+        <Element Id="RateLimitedHandler" PackageId="ImtRestPck" ComponentId="RateLimitedServlet">
+            <Data IsEnabled="true" Flags="2">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="RateLimiter" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="RequestRateLimiter"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SensitiveOperations" Type="Id[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>Authorization</Value>
+                                <Value>UserToken</Value>
+                                <Value>BeginMfaEnrollment</Value>
+                                <Value>CompleteMfaEnrollment</Value>
+                                <Value>RegenerateMfaRecoveryCodes</Value>
+                                <Value>DisableMfa</Value>
+                                <Value>ChangePassword</Value>
+                                <Value>RegisterUser</Value>
+                                <Value>CreateSuperuser</Value>
+                                <Value>SendEmailCode</Value>
+                                <Value>CheckEmailCode</Value>
+                                <Value>CheckEmail</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Servlet" Type="Factory" ExportId="RequestHandler">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TrustedProxies" Type="String[]" ExportId="TrustedProxies">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="RequestRateLimiter" PackageId="ImtRestPck" ComponentId="RequestRateLimiter">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="EnabledParam" Type="Reference" ExportId="RequestRateLimitEnabledParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="GeneralLimit" Type="Integer" ExportId="RequestRateLimitGeneral">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SensitiveLimit" Type="Integer" ExportId="RequestRateLimitSensitive">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
         <Element Id="SslConfigurationManager" PackageId="ImtComPck" ComponentId="SslConfigurationManager">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
@@ -127,8 +178,8 @@
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
-                    <AttributeInfo Id="RequestHandler" Type="Factory" ExportId="RequestHandler">
-                        <Data IsEnabled="false"/>
+                    <AttributeInfo Id="RequestHandler" Type="Factory" ExportId="">
+                        <Data IsEnabled="true" Value="RateLimitedHandler"/>
                     </AttributeInfo>
                     <AttributeInfo Id="RequestManager" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="WebSocketServer"/>
