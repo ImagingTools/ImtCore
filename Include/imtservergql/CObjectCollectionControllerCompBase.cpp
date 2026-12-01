@@ -1959,8 +1959,10 @@ sdl::V1_0::imtbase::CRevokeDocumentSharesPayload CObjectCollectionControllerComp
 		revokedShares.append(imtauth::IDocumentShareInfoSharedPtr::CreateFromUnique(std::move(sharePtr)));
 	}
 
-	response.success = m_documentShareManagerCompPtr->RemoveShares(shareIds);
-	if (response.success){
+	// A nullable payload field tells whether it is set, not its value: the result is kept apart
+	const bool isDone = m_documentShareManagerCompPtr->RemoveShares(shareIds);
+	response.success = isDone;
+	if (isDone){
 		RecordShareEvents(m_contractDocumentJournalCompPtr.GetPtr(), gqlRequest, imtauth::IContractEventInfo::ET_DOCUMENT_SHARES_REVOKED, revokedShares, false);
 	}
 

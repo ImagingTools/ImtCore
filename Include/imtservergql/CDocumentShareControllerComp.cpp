@@ -99,8 +99,10 @@ sdl::V1_0::imtbase::CSetDocumentSharesStatusPayload CDocumentShareControllerComp
 		}
 	}
 
-	response.success = m_documentShareManagerCompPtr->SetShareStatus(shareIds, shareStatus);
-	if (response.success && shareStatus != imtauth::IDocumentShareInfo::DSS_PENDING){
+	// A nullable payload field tells whether it is set, not its value: the result is kept apart
+	const bool isDone = m_documentShareManagerCompPtr->SetShareStatus(shareIds, shareStatus);
+	response.success = isDone;
+	if (isDone && shareStatus != imtauth::IDocumentShareInfo::DSS_PENDING){
 		const imtauth::IContractEventInfo::EventType eventType = shareStatus == imtauth::IDocumentShareInfo::DSS_DECLINED
 					? imtauth::IContractEventInfo::ET_DOCUMENT_SHARES_DECLINED
 					: imtauth::IContractEventInfo::ET_DOCUMENT_SHARES_ACCEPTED;
@@ -204,8 +206,9 @@ sdl::V1_0::imtbase::CUpdateDocumentSharesPayload CDocumentShareControllerComp::O
 		return response;
 	}
 
-	response.success = m_documentShareManagerCompPtr->UpdateShares(shareIds, accessLevel, validUntil, arguments.input->message.value_or(QString()));
-	if (!response.success){
+	const bool isDone = m_documentShareManagerCompPtr->UpdateShares(shareIds, accessLevel, validUntil, arguments.input->message.value_or(QString()));
+	response.success = isDone;
+	if (!isDone){
 		response.errorMessage = QStringLiteral("The document shares could not be changed");
 	}
 	else{
@@ -235,8 +238,9 @@ sdl::V1_0::imtbase::CRemoveOrganizationDocumentSharesPayload CDocumentShareContr
 	}
 
 	const imtauth::DocumentShares removedShares = GetShares(shareIds);
-	response.success = m_documentShareManagerCompPtr->RemoveShares(shareIds);
-	if (response.success){
+	const bool isDone = m_documentShareManagerCompPtr->RemoveShares(shareIds);
+	response.success = isDone;
+	if (isDone){
 		RecordShareEvents(m_contractDocumentJournalCompPtr.GetPtr(), gqlRequest, imtauth::IContractEventInfo::ET_DOCUMENT_SHARES_REVOKED, removedShares, false);
 	}
 

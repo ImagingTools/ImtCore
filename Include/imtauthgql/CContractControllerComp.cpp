@@ -812,8 +812,9 @@ sdlauth::CContractCommandPayload CContractControllerComp::OnAddContractDocumentE
 
 	QString error;
 	bool isRetryable = false;
-	response.success = m_contractManagerCompPtr->RecordDocumentEvents(productId, events, error, &isRetryable);
-	if (!response.success){
+	const bool isRecorded = m_contractManagerCompPtr->RecordDocumentEvents(productId, events, error, &isRetryable);
+	response.success = isRecorded;
+	if (!isRecorded){
 		response.errorMessage = error;
 		response.isRetryable = isRetryable;
 	}
