@@ -16,7 +16,8 @@ import imtauthgui 1.0
 Dialog {
 	id: editDialog
 
-	width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 100, Style.sizeHintXL))
+	// Up to 1000 px, narrower windows get the dialog at their width less the margins
+	width: Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXL, Style.sizeHintXXXL)
 	title: qsTr("Profile in the directory")
 	notClosingButtons: Enums.save
 
@@ -209,6 +210,7 @@ Dialog {
 						height: rolesTable.headerHeight + rolesTable.contentHeight
 
 						selectable: false
+						canMoveColumns: true
 						elements: editContent.__roleRows
 					}
 				}
@@ -223,6 +225,16 @@ Dialog {
 					addHeader("description", qsTr("Description"), false, false)
 					rolesTable.setColumnContentById("isOffered", offeredCellComp)
 					rolesTable.headers = rolesHeaders
+
+					// The check box needs a narrow column, the description the widest one
+					rolesTable.setWidth()
+					let offeredIndex = rolesTable.getHeaderIndex("isOffered")
+					let descriptionIndex = rolesTable.getHeaderIndex("description")
+					if (offeredIndex >= 0 && descriptionIndex >= 0 && rolesTable.widthDecorator.getItemsCount() > Math.max(offeredIndex, descriptionIndex)){
+						rolesTable.widthDecorator.setData("WidthPercent", 15, offeredIndex)
+						rolesTable.widthDecorator.setData("WidthPercent", 55, descriptionIndex)
+						rolesTable.setWidth()
+					}
 				}
 			}
 

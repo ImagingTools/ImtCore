@@ -1790,7 +1790,94 @@ sdl::V1_0::imtbase::CGetDocumentSharesPayload CObjectCollectionControllerCompBas
 
 	response.shares.Emplace();
 	for (const imtauth::IDocumentShareInfoSharedPtr& sharePtr : m_documentShareManagerCompPtr->GetDocumentShares(objectId)){
-		response.shares->push_back(CreateDocumentShareRepresentation(*sharePtr));
+		response.shares->push_back(CreateDocumentShareRepresentation(*sharePtr, m_documentShareManagerCompPtr.GetPtr(), shareContextPtr != nullptr ? shareContextPtr->GetTenantId() : QByteArray()));
+	}
+
+	return response;
+}
+
+
+sdl::V1_0::imtbase::CGetDocumentShareTargetsPayload CObjectCollectionControllerCompBase::OnGetDocumentShareTargets(
+			const sdl::V1_0::imtbase::CGetDocumentShareTargetsGqlRequest& getDocumentShareTargetsRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	sdl::V1_0::imtbase::CGetDocumentShareTargetsPayload response;
+
+	if (!m_documentShareManagerCompPtr.IsValid()){
+		errorMessage = QStringLiteral("Document sharing is not enabled for the collection '%1'").arg(QString::fromUtf8(*m_collectionIdAttrPtr));
+		return response;
+	}
+
+	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
+	const QByteArray tenantId = gqlContextPtr != nullptr ? gqlContextPtr->GetTenantId() : QByteArray();
+	if (tenantId.isEmpty()){
+		response.errorMessage = QStringLiteral("Documents can only be shared within an organization");
+		return response;
+	}
+
+	sdl::V1_0::imtbase::GetDocumentShareTargetsRequestArguments arguments = getDocumentShareTargetsRequest.GetRequestedArguments();
+	QByteArrayList objectIds;
+	if (arguments.input->objectIds){
+		objectIds = UniqueIds(arguments.input->objectIds->ToList());
+	}
+
+	if (objectIds.isEmpty() || GetOwnObjectIds(gqlRequest, objectIds).size() != objectIds.size()){
+		response.errorMessage = QStringLiteral("Only documents of the own organization can be shared");
+		return response;
+	}
+
+	bool isRead = false;
+	const imtauth::RelatedTenantInfos targets = m_documentShareManagerCompPtr->GetShareTargets(tenantId, &isRead);
+	if (!isRead){
+		response.errorMessage = QStringLiteral("The contracts of the organization could not be read. Try again.");
+		return response;
+	}
+
+	m_documentShareManagerCompPtr->RemoveUnrelatedShares(tenantId);
+
+	// The shares of the documents by the organization and the contract they are made under
+	QHash<QByteArray, QList<imtauth::IDocumentShareInfoSharedPtr>> sharesByTarget;
+	for (const QByteArray& objectId : objectIds){
+		for (const imtauth::IDocumentShareInfoSharedPtr& sharePtr : m_documentShareManagerCompPtr->GetDocumentShares(objectId)){
+			if (sharePtr.IsValid()){
+				sharesByTarget[sharePtr->GetTargetTenantId() + '/' + sharePtr->GetContractId()].append(sharePtr);
+			}
+		}
+	}
+
+	// The contracts in the order the organizations name them, each with the organizations it allows to share with
+	QByteArrayList contractIds;
+	QHash<QByteArray, sdl::V1_0::imtbase::CDocumentShareContract> contracts;
+	for (const imtauth::RelatedTenantInfo& target : targets){
+		for (const imtauth::ContractTitle& title : target.sharingContracts){
+			if (!contracts.contains(title.contractId)){
+				sdl::V1_0::imtbase::CDocumentShareContract contractData;
+				contractData.contractId = title.contractId;
+				contractData.number = title.number;
+				contractData.name = title.name;
+				contractData.targets.Emplace();
+				contracts.insert(title.contractId, contractData);
+				contractIds.append(title.contractId);
+			}
+
+			const QList<imtauth::IDocumentShareInfoSharedPtr> shares = sharesByTarget.value(target.tenantId + '/' + title.contractId);
+			sdl::V1_0::imtbase::CDocumentShareTarget targetData;
+			targetData.tenantId = target.tenantId;
+			targetData.tenantName = target.tenantName;
+			targetData.sharedCount = imtbase::narrow_cast<int>(shares.size());
+			if (objectIds.size() == 1 && !shares.isEmpty()){
+				targetData.shareId = shares.first()->GetShareId();
+				targetData.accessLevel = DocumentAccessLevelToString(shares.first()->GetAccessLevel());
+			}
+
+			contracts[title.contractId].targets->push_back(targetData);
+		}
+	}
+
+	response.contracts.Emplace();
+	for (const QByteArray& contractId : contractIds){
+		response.contracts->push_back(contracts.value(contractId));
 	}
 
 	return response;
@@ -1830,12 +1917,24 @@ sdl::V1_0::imtbase::CShareDocumentsPayload CObjectCollectionControllerCompBase::
 		objectIds = UniqueIds(requestedIds);
 	}
 
-	QByteArrayList targetTenantIds;
-	if (arguments.input->targetTenantIds){
-		targetTenantIds = UniqueIds(arguments.input->targetTenantIds->ToList());
+	// The organizations with the contract each one gets the documents under; the same organization may come under several contracts
+	const QByteArrayList requestedTargetIds = arguments.input->targetTenantIds ? arguments.input->targetTenantIds->ToList() : QByteArrayList();
+	const QByteArrayList requestedContractIds = arguments.input->targetContractIds ? arguments.input->targetContractIds->ToList() : QByteArrayList();
+	if (!requestedContractIds.isEmpty() && requestedContractIds.size() != requestedTargetIds.size()){
+		errorMessage = QStringLiteral("Every target organization needs its contract");
+		return response;
 	}
 
-	if (objectIds.isEmpty() || targetTenantIds.isEmpty()){
+	const QByteArray contractId = arguments.input->contractId.value_or(QByteArray());
+	QList<QPair<QByteArray, QByteArray>> targets;
+	for (int i = 0; i < requestedTargetIds.size(); ++i){
+		const QPair<QByteArray, QByteArray> target(requestedTargetIds[i], requestedContractIds.isEmpty() ? contractId : requestedContractIds[i]);
+		if (!target.first.isEmpty() && !targets.contains(target)){
+			targets.append(target);
+		}
+	}
+
+	if (objectIds.isEmpty() || targets.isEmpty()){
 		errorMessage = QStringLiteral("Documents and target organizations are required");
 		return response;
 	}
@@ -1858,42 +1957,65 @@ sdl::V1_0::imtbase::CShareDocumentsPayload CObjectCollectionControllerCompBase::
 		return response;
 	}
 
+	// Many documents go to every organization under its contract, or none: the organizations and the contracts are checked first
+	for (const QPair<QByteArray, QByteArray>& target : std::as_const(targets)){
+		QString targetErrorMessage;
+		if (!m_documentShareManagerCompPtr->CanShare(tenantId, target.first, target.second, &targetErrorMessage)){
+			response.errorMessage = targetErrorMessage;
+			errorMessage = targetErrorMessage;
+
+			return response;
+		}
+	}
+
 	const imtauth::IUserInfo* userInfoPtr = gqlContextPtr->GetUserInfo();
 	const imtauth::CIdentifiableUserInfo* identifiableUserInfoPtr = dynamic_cast<const imtauth::CIdentifiableUserInfo*>(userInfoPtr);
 
-	QByteArrayList shareIds;
+	imtauth::DocumentShares requestedShares;
 	for (const QByteArray& objectId : objectIds){
 		QString objectName = m_objectCollectionCompPtr->GetElementInfo(objectId, imtbase::ICollectionInfo::EIT_NAME).toString();
 		if (objectName.isEmpty()){
 			objectName = objectNames.value(objectId).trimmed();
 		}
 
-		for (const QByteArray& targetTenantId : targetTenantIds){
-			imtauth::CIdentifiableDocumentShareInfo shareInfo;
-			shareInfo.SetCollectionId(*m_collectionIdAttrPtr);
-			shareInfo.SetEntityId(objectId);
-			shareInfo.SetEntityName(objectName);
-			shareInfo.SetOwnerTenantId(tenantId);
-			shareInfo.SetTargetTenantId(targetTenantId);
-			shareInfo.SetAccessLevel(accessLevel);
-			shareInfo.SetValidUntil(validUntil);
-			shareInfo.SetMessage(arguments.input->message.value_or(QString()));
+		for (const QPair<QByteArray, QByteArray>& target : std::as_const(targets)){
+			istd::TUniqueInterfacePtr<imtauth::IDocumentShareInfo> shareInfoPtr(new imtauth::CIdentifiableDocumentShareInfo);
+			shareInfoPtr->SetCollectionId(*m_collectionIdAttrPtr);
+			shareInfoPtr->SetEntityId(objectId);
+			shareInfoPtr->SetEntityName(objectName);
+			shareInfoPtr->SetOwnerTenantId(tenantId);
+			shareInfoPtr->SetTargetTenantId(target.first);
+			shareInfoPtr->SetContractId(target.second);
+			shareInfoPtr->SetAccessLevel(accessLevel);
+			shareInfoPtr->SetValidUntil(validUntil);
+			shareInfoPtr->SetMessage(arguments.input->message.value_or(QString()));
 			if (identifiableUserInfoPtr != nullptr){
-				shareInfo.SetCreatedByUserId(identifiableUserInfoPtr->GetObjectUuid());
+				shareInfoPtr->SetCreatedByUserId(identifiableUserInfoPtr->GetObjectUuid());
 			}
 
-			QString shareErrorMessage;
-			const QByteArray shareId = m_documentShareManagerCompPtr->ShareDocument(shareInfo, &shareErrorMessage);
-			if (shareId.isEmpty()){
-				response.errorMessage = shareErrorMessage;
-				errorMessage = shareErrorMessage;
-
-				return response;
-			}
-
-			shareIds.append(shareId);
+			requestedShares.append(imtauth::IDocumentShareInfoSharedPtr::CreateFromUnique(std::move(shareInfoPtr)));
 		}
 	}
+
+	// All the shares or none; the journal tells only what was done
+	QString shareErrorMessage;
+	const QByteArrayList shareIds = m_documentShareManagerCompPtr->ShareDocuments(requestedShares, &shareErrorMessage);
+	if (shareIds.isEmpty()){
+		response.errorMessage = shareErrorMessage;
+		errorMessage = shareErrorMessage;
+
+		return response;
+	}
+
+	imtauth::DocumentShares sharedShares;
+	for (const QByteArray& shareId : std::as_const(shareIds)){
+		imtauth::IDocumentShareInfoUniquePtr sharePtr = m_documentShareManagerCompPtr->GetShare(shareId);
+		if (sharePtr.IsValid()){
+			sharedShares.append(imtauth::IDocumentShareInfoSharedPtr::CreateFromUnique(std::move(sharePtr)));
+		}
+	}
+
+	RecordShareEvents(m_contractDocumentJournalCompPtr.GetPtr(), gqlRequest, imtauth::IContractEventInfo::ET_DOCUMENTS_SHARED, sharedShares, false);
 
 	response.shareIds.Emplace();
 	response.shareIds->FromList(shareIds);
@@ -1924,15 +2046,23 @@ sdl::V1_0::imtbase::CRevokeDocumentSharesPayload CObjectCollectionControllerComp
 	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
 	const QByteArray tenantId = gqlContextPtr != nullptr ? gqlContextPtr->GetTenantId() : QByteArray();
 
+	imtauth::DocumentShares revokedShares;
 	for (const QByteArray& shareId : shareIds){
-		const imtauth::IDocumentShareInfoUniquePtr sharePtr = m_documentShareManagerCompPtr->GetShare(shareId);
+		imtauth::IDocumentShareInfoUniquePtr sharePtr = m_documentShareManagerCompPtr->GetShare(shareId);
 		if (!sharePtr.IsValid() || tenantId.isEmpty() || sharePtr->GetOwnerTenantId() != tenantId || sharePtr->GetCollectionId() != *m_collectionIdAttrPtr){
 			errorMessage = QStringLiteral("Only the organization owning the document can revoke its shares");
 			return response;
 		}
+
+		revokedShares.append(imtauth::IDocumentShareInfoSharedPtr::CreateFromUnique(std::move(sharePtr)));
 	}
 
-	response.success = m_documentShareManagerCompPtr->RemoveShares(shareIds);
+	// A nullable payload field tells whether it is set, not its value: the result is kept apart
+	const bool isDone = m_documentShareManagerCompPtr->RemoveShares(shareIds);
+	response.success = isDone;
+	if (isDone){
+		RecordShareEvents(m_contractDocumentJournalCompPtr.GetPtr(), gqlRequest, imtauth::IContractEventInfo::ET_DOCUMENT_SHARES_REVOKED, revokedShares, false);
+	}
 
 	return response;
 }
@@ -2528,6 +2658,9 @@ QJsonObject CObjectCollectionControllerCompBase::GetObjectListFromRequest(
 		return QJsonObject();
 	}
 
+	// The access the shares give is computed for the organization and the user of the request, once for the list
+	istd::TDelPtr<imtauth::CTenantFilterParam> sharingFilterPtr(m_documentShareManagerCompPtr.IsValid() ? imtauthgql::CreateTenantFilterParam(gqlRequest) : nullptr);
+
 	while (objectCollectionIterator->Next()){
 		QJsonObject itemObj;
 		if (!SetupGqlItemWithContext(gqlRequest, setupContext, itemObj, objectCollectionIterator.GetPtr(), errorMessage)){
@@ -2538,7 +2671,7 @@ QJsonObject CObjectCollectionControllerCompBase::GetObjectListFromRequest(
 		}
 
 		if (m_documentShareManagerCompPtr.IsValid()){
-			SetupSharingInfo(gqlRequest, objectCollectionIterator->GetObjectId(), itemObj);
+			SetupSharingInfo(sharingFilterPtr.GetPtr(), objectCollectionIterator->GetObjectId(), itemObj);
 		}
 
 		itemsArray.append(itemObj);
@@ -3265,6 +3398,14 @@ void CObjectCollectionControllerCompBase::AddAccessFilters(
 
 		filterParams.SetEditableParameter("TenantFilter", tenantFilterPtr, true);
 	}
+
+	// The documents by the contracts they are shared under, told by a header as the sharing scope is
+	if (m_documentShareManagerCompPtr.IsValid()){
+		imtauth::IContractDocumentFilterUniquePtr contractFilterPtr = CreateContractDocumentFilter(gqlRequest.GetHeader(s_contractFilterHeaderId));
+		if (contractFilterPtr.IsValid()){
+			filterParams.SetEditableParameter("ContractFilter", contractFilterPtr.PopInterfacePtr(), true);
+		}
+	}
 }
 
 
@@ -3334,6 +3475,23 @@ void CObjectCollectionControllerCompBase::PrepareFilters(
 			if (imtcol::CDocumentCollectionFilterRepresentationController::DocumentCollectionFilterRepresentationToModel(documentFilterSdl, *documentFilterPtr, GetLogPtr())){
 				filterParams.SetEditableParameter("DocumentFilter", documentFilterPtr.PopPtr(), true);
 			}
+		}
+	}
+
+	// The contracts the documents are shared under, as the organization of the request sees them
+	const imtgql::CGqlParamObject* contractFilterModelPtr = inputParamsGql.GetParamArgumentObjectPtr("contractFilterModel");
+	if (contractFilterModelPtr != nullptr && m_documentShareManagerCompPtr.IsValid()){
+		sdl::V1_0::imtbase::CContractDocumentFilter contractFilterSdl;
+		if (contractFilterSdl.ReadFromGraphQlObject(*contractFilterModelPtr)){
+			imtauth::IContractDocumentFilterUniquePtr contractFilterPtr = CreateContractDocumentFilter(
+						contractFilterSdl.mode.value_or(QString()),
+						contractFilterSdl.contractIds ? contractFilterSdl.contractIds->ToList() : QByteArrayList());
+			if (contractFilterPtr.IsValid()){
+				filterParams.SetEditableParameter("ContractFilter", contractFilterPtr.PopInterfacePtr(), true);
+			}
+		}
+		else{
+			SendErrorMessage(0, QStringLiteral("Unable to read the contract filter from GraphQL object"));
 		}
 	}
 
@@ -3411,12 +3569,8 @@ imtauth::CTenantFilterParam* CObjectCollectionControllerCompBase::CreateTenantFi
 	}
 
 	imtauth::CTenantFilterParam* tenantFilterPtr = imtauthgql::CreateTenantFilterParam(gqlRequest);
-	if (		tenantFilterPtr != nullptr &&
-				m_documentShareManagerCompPtr.IsValid() &&
-				tenantFilterPtr->GetTenantType() == imtbase::TT_ORGANIZATION &&
-				!tenantFilterPtr->GetTenantId().isEmpty()){
-		tenantFilterPtr->SetShareOwnerTenantIds(m_documentShareManagerCompPtr->GetShareOwnerTenantIds(tenantFilterPtr->GetTenantId()), true);
-		tenantFilterPtr->SetSharesRevision(m_documentShareManagerCompPtr->GetSharesRevision());
+	if (tenantFilterPtr != nullptr && m_documentShareManagerCompPtr.IsValid()){
+		SetEffectiveShares(*tenantFilterPtr, m_documentShareManagerCompPtr.GetPtr());
 	}
 
 	return tenantFilterPtr;
@@ -3795,24 +3949,26 @@ bool CObjectCollectionControllerCompBase::DeSerializeObject(
 }
 
 
-void CObjectCollectionControllerCompBase::SetupSharingInfo(const imtgql::CGqlRequest& gqlRequest, const QByteArray& objectId, QJsonObject& itemObj) const
+void CObjectCollectionControllerCompBase::SetupSharingInfo(const imtauth::ITenantFilterParam* tenantFilterPtr, const QByteArray& objectId, QJsonObject& itemObj) const
 {
-	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
-	const QByteArray tenantId = gqlContextPtr != nullptr ? gqlContextPtr->GetTenantId() : QByteArray();
+	imtauth::DocumentSharingInfo sharingInfo;
+	if (tenantFilterPtr != nullptr && tenantFilterPtr->GetTenantType() == imtbase::TT_ORGANIZATION && !tenantFilterPtr->GetTenantId().isEmpty()){
+		sharingInfo = m_documentShareManagerCompPtr->GetDocumentSharingInfo(objectId, *tenantFilterPtr);
+	}
 
-	imtauth::IDocumentShareInfo::AccessLevel accessLevel = imtauth::IDocumentShareInfo::DAL_OWNER;
-	if (!tenantId.isEmpty()){
-		for (const imtauth::IDocumentShareInfoSharedPtr& sharePtr : m_documentShareManagerCompPtr->GetDocumentShares(objectId)){
-			if (sharePtr->GetTargetTenantId() == tenantId){
-				// The list holds the document, so the share is effective for this user
-				accessLevel = sharePtr->GetAccessLevel();
+	// The list holds the document: a document no share gives access to is an own one, or one of no organization
+	const imtauth::IDocumentShareInfo::AccessLevel accessLevel = sharingInfo.accessLevel == imtauth::IDocumentShareInfo::DAL_NONE
+				? imtauth::IDocumentShareInfo::DAL_OWNER
+				: sharingInfo.accessLevel;
 
-				break;
-			}
-		}
+	QJsonArray contractIds;
+	for (const QByteArray& contractId : sharingInfo.contractIds){
+		contractIds.append(QString::fromUtf8(contractId));
 	}
 
 	itemObj.insert(QString::fromUtf8(s_sharingAccessFieldId), DocumentAccessLevelToString(accessLevel));
+	itemObj.insert(QString::fromUtf8(s_sharingContractsFieldId), contractIds);
+	itemObj.insert(QString::fromUtf8(s_sharingOwnerFieldId), sharingInfo.ownerTenantName);
 }
 
 

@@ -316,6 +316,27 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
+        <Element Id="RemoteContractDocumentJournal" PackageId="ImtAuthGqlPck" ComponentId="RemoteContractDocumentJournal">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="ApiClient" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="ApiClient"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="EnableVerbose" Type="Boolean" ExportId="EnableVerbose">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ServerCredentialProvider" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="ServerCredential"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
         <Element Id="RemoteJwtSessionController" PackageId="ImtAuthGqlPck" ComponentId="RemoteJwtSessionController">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
@@ -885,5 +906,7 @@
         <Component ExportedId="UserSessionRemoteRepository" ComponentId="RemoteRepositories/UserSessionRemoteRepository"/>
         <Component ExportedId="NotificationSender" ComponentId="RemoteNotificationCenter/NotificationSender"/>
         <Component ExportedId="RemoteContractController" ComponentId="RemoteTenantController/RemoteContractController"/>
+        <Component ExportedId="RemoteContractDocumentJournal" ComponentId="RemoteContractDocumentJournal"/>
+        <Component ExportedId="SubscriptionManager" ComponentId="Subscription"/>
     </ExportedComponents>
 </Acf>

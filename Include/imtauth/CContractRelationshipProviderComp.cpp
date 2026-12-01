@@ -3,6 +3,7 @@
 
 
 // Qt includes
+#include <QtCore/QHash>
 #include <QtCore/QMap>
 
 // ImtCore includes
@@ -11,6 +12,99 @@
 
 namespace imtauth
 {
+
+
+namespace
+{
+
+
+/**
+	Add the contract to the ones documents can be shared under now, once.
+*/
+void AppendContractTitle(QList<ContractTitle>& titles, const IContractInfo& contract)
+{
+	for (const ContractTitle& title : titles){
+		if (title.contractId == contract.GetContractId()){
+			return;
+		}
+	}
+
+	ContractTitle title;
+	title.contractId = contract.GetContractId();
+	title.number = contract.GetNumber();
+	title.name = contract.GetName();
+	titles.append(title);
+}
+
+
+/**
+	Add the contract and the ones it replaced: the documents shared under a replaced contract stay shared under the new one.
+*/
+QByteArrayList AppendSharingContract(QByteArrayList& contractIds, const QByteArray& contractId, const QHash<QByteArray, IContractInfoSharedPtr>& contractsById)
+{
+	QByteArrayList appendedIds;
+	QByteArrayList pendingIds = {contractId};
+	while (!pendingIds.isEmpty()){
+		const QByteArray currentId = pendingIds.takeFirst();
+		if (currentId.isEmpty() || contractIds.contains(currentId)){
+			continue;
+		}
+
+		contractIds.append(currentId);
+		appendedIds.append(currentId);
+
+		const IContractInfoSharedPtr contractPtr = contractsById.value(currentId);
+		if (!contractPtr.IsValid()){
+			continue;
+		}
+
+		for (const IContractInfo::Reference& reference : contractPtr->GetReferences()){
+			if (reference.type == IContractInfo::RT_SUPERSEDES){
+				pendingIds.append(reference.contractId);
+			}
+		}
+	}
+
+	return appendedIds;
+}
+
+
+} // anonymous namespace
+
+
+// private methods
+
+bool CContractRelationshipProviderComp::AppendSharingDistributions(
+			QList<ContractShareDistribution>& distributions,
+			const IContractInfo& contract,
+			const QByteArray& tenantId,
+			const QByteArrayList& contractIds) const
+{
+	if (contractIds.isEmpty()){
+		return true;
+	}
+
+	// Only the decision of the asking organization: its private records of the contract in force.
+	// A record that could not be read is no "nothing decided": the product default could show documents the organization restricted
+	const IContractPartyPrivateInfoUniquePtr privateInfoPtr = m_contractProviderCompPtr->GetPrivateInfo(contract.GetContractId(), tenantId);
+	if (!privateInfoPtr.IsValid()){
+		return false;
+	}
+
+	if (privateInfoPtr->GetDocumentDistributionMode() < 0){
+		return true;
+	}
+
+	for (const QByteArray& contractId : contractIds){
+		ContractShareDistribution distribution;
+		distribution.contractId = contractId;
+		distribution.distributionMode = privateInfoPtr->GetDocumentDistributionMode();
+		distribution.groupIds = privateInfoPtr->GetDocumentGroupIds();
+		distributions.append(distribution);
+	}
+
+	return true;
+}
 
 
 // reimplemented (imtauth::ITenantRelationshipProvider)
@@ -35,6 +129,13 @@ RelatedTenantInfos CContractRelationshipProviderComp::GetRelatedTenants(const QB
 	const ContractInfoList contracts = m_contractProviderCompPtr->GetContractsOfParty(tenantId, productId, &isRead);
 	if (isReadPtr != nullptr){
 		*isReadPtr = isRead;
+	}
+
+	QHash<QByteArray, IContractInfoSharedPtr> contractsById;
+	for (const IContractInfoSharedPtr& contractPtr : contracts){
+		if (contractPtr.IsValid()){
+			contractsById.insert(contractPtr->GetContractId(), contractPtr);
+		}
 	}
 
 	const QDateTime now = QDateTime::currentDateTimeUtc();
@@ -73,7 +174,11 @@ RelatedTenantInfos CContractRelationshipProviderComp::GetRelatedTenants(const QB
 			if (IsLinkInForce(*contractPtr, link, now)){
 				partner.info.isEffective = true;
 				if (link.isSharingAllowed){
-					partner.info.sharingContractIds.append(contractPtr->GetContractId());
+					AppendContractTitle(partner.info.sharingContracts, *contractPtr);
+					const QByteArrayList appendedIds = AppendSharingContract(partner.info.sharingContractIds, contractPtr->GetContractId(), contractsById);
+					if (!AppendSharingDistributions(partner.info.sharingDistributions, *contractPtr, tenantId, appendedIds) && isReadPtr != nullptr){
+						*isReadPtr = false;
+					}
 				}
 			}
 		}

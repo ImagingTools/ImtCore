@@ -17,7 +17,8 @@ import imtauthgui 1.0
 Dialog {
 	id: allocationDialog
 
-	width: Math.max(Style.sizeHintL, Math.min(ModalDialogManager.activeView.width - 100, Style.sizeHintXL))
+	// Up to 1000 px, narrower windows get the dialog at their width less the margins
+	width: Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXL, Style.sizeHintXXXL)
 
 	// The parties this organization is linked with: [{tenantId, tenantName}]
 	property var partners: []

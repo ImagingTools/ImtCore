@@ -13,8 +13,10 @@
         <Element ComponentName="GetOrganizationDocumentShares" X="575" Y="100" Note=""/>
         <Element ComponentName="PermissionsJoiner" X="600" Y="400" Note=""/>
         <Element ComponentName="RemoveOrganizationDocumentShares" X="200" Y="100" Note=""/>
+        <Element ComponentName="SetDocumentShareDistribution" X="975" Y="250" Note=""/>
         <Element ComponentName="SetDocumentShareGroups" X="975" Y="100" Note=""/>
         <Element ComponentName="SetDocumentSharesStatus" X="425" Y="200" Note=""/>
+        <Element ComponentName="UpdateDocumentShares" X="800" Y="200" Note=""/>
     </PositionMap>
     <EmbeddedRegistries/>
 </Acf>

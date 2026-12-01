@@ -122,6 +122,18 @@ QtObject {
 			return qsTr("Permissions given to groups")
 		if (eventType === "ReminderSent")
 			return qsTr("Reminder sent")
+		if (eventType === "DocumentDistributionChanged")
+			return qsTr("Received documents given to groups")
+		if (eventType === "DocumentsShared")
+			return qsTr("Documents shared")
+		if (eventType === "DocumentSharesChanged")
+			return qsTr("Access to documents changed")
+		if (eventType === "DocumentSharesRevoked")
+			return qsTr("Documents taken back")
+		if (eventType === "DocumentSharesDeclined")
+			return qsTr("Documents refused")
+		if (eventType === "DocumentSharesAccepted")
+			return qsTr("Documents taken again")
 		return eventType || ""
 	}
 

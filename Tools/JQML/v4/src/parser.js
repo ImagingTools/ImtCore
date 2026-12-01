@@ -304,6 +304,21 @@ class Parser {
 			return;
 		}
 
+		// `component Name: Type { }`: an inline component, a type of this document (see Project.inlineDoc).
+		if (this.isId('component') && this.peek(1).t === 'id' && this.isP(':', 2)) {
+			this.next();
+			const nameToken = this.next();
+			if (!isUpper(nameToken.v[0])) this.fail('The name of a component must start with an upper case letter', nameToken);
+			this.next(); // :
+			const typeToken = this.peek();
+			const object = this.parseObject(this.parseDottedName('Expected the type of the component'), typeToken);
+			if (def.inlineComponents === undefined) def.inlineComponents = [];
+			if (def.inlineComponents.some((c) => c.name === nameToken.v)) this.fail(`Component '${nameToken.v}' is declared twice`, nameToken);
+			def.inlineComponents.push({ name: nameToken.v, def: object });
+			this.skipSemicolon();
+			return;
+		}
+
 		if (this.isId('id') && this.isP(':', 1)) {
 			this.next();
 			this.next();

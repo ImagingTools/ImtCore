@@ -35,6 +35,8 @@ public:
 	virtual void SetTargetTenantName(const QString& tenantName) override;
 	virtual QByteArrayList GetTargetGroupIds() const override;
 	virtual void SetTargetGroupIds(const QByteArrayList& groupIds) override;
+	virtual DistributionMode GetDistributionMode() const override;
+	virtual void SetDistributionMode(DistributionMode mode) override;
 	virtual QByteArray GetContractId() const override;
 	virtual void SetContractId(const QByteArray& contractId) override;
 	virtual AccessLevel GetAccessLevel() const override;
@@ -71,6 +73,7 @@ protected:
 	QByteArray m_targetTenantId;
 	QString m_targetTenantName;
 	QByteArrayList m_targetGroupIds;
+	DistributionMode m_distributionMode;
 	QByteArray m_contractId;
 	AccessLevel m_accessLevel;
 	ShareStatus m_status;

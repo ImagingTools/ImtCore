@@ -54,6 +54,10 @@ static const inline QByteArray s_contractWithdrawn = QByteArrayLiteral("imtauth.
 static const inline QByteArray s_contractPermissionsWithdrawn = QByteArrayLiteral("imtauth.ContractPermissionsWithdrawn");
 static const inline QByteArray s_contractPermissionsReceived = QByteArrayLiteral("imtauth.ContractPermissionsReceived");
 static const inline QByteArray s_contractSuperseded = QByteArrayLiteral("imtauth.ContractSuperseded");
+static const inline QByteArray s_contractDocumentsReceived = QByteArrayLiteral("imtauth.ContractDocumentsReceived");
+static const inline QByteArray s_contractDocumentSharesChanged = QByteArrayLiteral("imtauth.ContractDocumentSharesChanged");
+static const inline QByteArray s_contractDocumentSharesRevoked = QByteArrayLiteral("imtauth.ContractDocumentSharesRevoked");
+static const inline QByteArray s_contractDocumentSharesDeclined = QByteArrayLiteral("imtauth.ContractDocumentSharesDeclined");
 static const inline QByteArray s_contractEndsSoon = QByteArrayLiteral("imtauth.ContractEndsSoon");
 static const inline QByteArray s_contractRenewalDeadline = QByteArrayLiteral("imtauth.ContractRenewalDeadline");
 

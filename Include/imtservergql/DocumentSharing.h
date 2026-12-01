@@ -3,6 +3,8 @@
 
 
 // ImtCore includes
+#include <imtauth/IContractDocumentFilter.h>
+#include <imtauth/IContractDocumentJournal.h>
 #include <imtauth/IDocumentShareManager.h>
 #include <imtauth/ITenantFilterParam.h>
 #include <imtbase/IObjectCollection.h>
@@ -20,10 +22,23 @@ namespace imtservergql
 static const QByteArray s_sharingScopeHeaderId = QByteArrayLiteral("sharingScope");
 
 /**
+	HTTP header selecting the documents of a list by the contracts they are shared under:
+	WithContract, WithoutContract, or the ids of the contracts separated by commas.
+*/
+static const QByteArray s_contractFilterHeaderId = QByteArrayLiteral("contractFilter");
+
+/**
 	List item field of the collections with document sharing: access level of the requesting organization (Owner, Edit or View).
 	Who the document is shared with is part of the element meta info.
 */
 static const QByteArray s_sharingAccessFieldId = QByteArrayLiteral("sharingAccess");
+
+/**
+	List item fields of the collections with document sharing: the contracts the document is shared under as the requesting
+	organization sees them (its own shares, or the ones giving it access), and the organization that shared a received document.
+*/
+static const QByteArray s_sharingContractsFieldId = QByteArrayLiteral("sharingContractIds");
+static const QByteArray s_sharingOwnerFieldId = QByteArrayLiteral("sharingOwnerName");
 
 
 /**
@@ -32,9 +47,51 @@ static const QByteArray s_sharingAccessFieldId = QByteArrayLiteral("sharingAcces
 QString DocumentAccessLevelToString(imtauth::IDocumentShareInfo::AccessLevel accessLevel);
 imtauth::IDocumentShareInfo::AccessLevel DocumentAccessLevelFromString(const QString& accessLevel);
 QString DocumentShareStatusToString(imtauth::IDocumentShareInfo::ShareStatus status);
+/**
+	The contract filter of a mode (Any, WithContract or WithoutContract) and the contracts of Any.
+	\return Nothing for an empty mode without contracts.
+*/
+imtauth::IContractDocumentFilterUniquePtr CreateContractDocumentFilter(const QString& mode, const QByteArrayList& contractIds);
+/**
+	The contract filter of the value of s_contractFilterHeaderId, nothing for an empty value.
+*/
+imtauth::IContractDocumentFilterUniquePtr CreateContractDocumentFilter(const QByteArray& headerValue);
+QString DocumentDistributionModeToString(imtauth::IDocumentShareInfo::DistributionMode mode);
+/**
+	\return False for an unknown name.
+*/
+bool DocumentDistributionModeFromString(const QString& name, imtauth::IDocumentShareInfo::DistributionMode& mode);
 imtauth::SharingScope SharingScopeFromString(const QString& sharingScope);
 
-sdl::V1_0::imtbase::CDocumentShare CreateDocumentShareRepresentation(const imtauth::IDocumentShareInfo& shareInfo);
+/**
+	The share as the organization of \a tenantId sees it: the distribution is told to the target organization only.
+	\param shareManagerPtr [optional] Tells whether the share gives access now.
+*/
+sdl::V1_0::imtbase::CDocumentShare CreateDocumentShareRepresentation(
+			const imtauth::IDocumentShareInfo& shareInfo,
+			const imtauth::IDocumentShareManager* shareManagerPtr,
+			const QByteArray& tenantId);
+
+/**
+	Restrict the received documents of the filter to the shares effective now: the pairs of an owner organization and a contract
+	whose link with the organization of the filter is in force and allows to share documents.
+	Nothing changes for a filter of no organization.
+	\param shareManagerPtr Document shares; without it no shared document is admitted.
+*/
+void SetEffectiveShares(imtauth::ITenantFilterParam& tenantFilter, const imtauth::IDocumentShareManager* shareManagerPtr);
+
+/**
+	Tell the journal of the contracts what the organization of the request did to the shares: one event for the shares
+	of a contract between the same two organizations, naming their documents. Shares without a contract are not told.
+	\param journalPtr [optional] Without it nothing is told.
+	\param isByTarget The target organization acted (refused the documents or took them again), otherwise the owner.
+*/
+void RecordShareEvents(
+			imtauth::IContractDocumentJournal* journalPtr,
+			const imtgql::CGqlRequest& gqlRequest,
+			imtauth::IContractEventInfo::EventType eventType,
+			const imtauth::DocumentShares& shares,
+			bool isByTarget);
 
 /**
 	Check whether the request bypasses the organization access checks: only a superuser outside of any organization.

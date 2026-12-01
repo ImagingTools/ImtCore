@@ -43,6 +43,7 @@
 #include <imtauth/CUserActionManagerComp.h>
 #include <imtauth/CPersonalAccessToken.h>
 #include <imtauth/CPersonalAccessTokenManagerComp.h>
+#include <imtauth/COAuthRecord.h>
 #include <imtauth/CPersonalAccessTokenMetaInfoCreatorComp.h>
 #include <imtauth/CExternalIdentity.h>
 #include <imtauth/CMfaCredential.h>
@@ -162,6 +163,7 @@ typedef icomp::TModelCompWrap<
 						istd::IChangeable>> PersonalAccessToken;
 typedef icomp::TModelCompWrap<imtauth::CPersonalAccessTokenManagerComp> PersonalAccessTokenManager;
 typedef imtauth::CPersonalAccessTokenMetaInfoCreatorComp PersonalAccessTokenMetaInfoCreator;
+typedef icomp::TModelCompWrap<imtauth::COAuthRecordComp> OAuthRecord;
 typedef icomp::TModelCompWrap<
 			icomp::TMakeComponentWrap <
 						imtauth::CExternalIdentity,
