@@ -1052,6 +1052,10 @@ Rectangle {
 			
 			property int intersectionSize: 16
 			property int arcRadius: Style.radiusL
+			// Distance from the object edge to the dot at the link end
+			property real linkEndMarkOffset: 24
+			// Link routes of the last paint, see computeLinkRoutes()
+			property var linkRoutes: ({})
 			property int textMargin: Style.marginS
 			property int textVerticalOffset: 22
 			property real imageSize: Style.iconSizeM
@@ -1162,7 +1166,9 @@ Rectangle {
 				for(let i = 0; i < canvasPage.objectsModel.count; i++){
 					setObjectWidth(ctx, i);
 				}
-				
+
+				canvas.linkRoutes = canvas.computeLinkRoutes();
+
 				//drawLink
 				for(let i = 0; i < canvasPage.objectsModel.count; i++){
 					let item = canvasPage.objectsModel.get(i).item;
@@ -1246,39 +1252,23 @@ Rectangle {
 				let py = (pointY - canvas.deltaY) / canvas.scaleCoeff;
 				let bestDistance = canvas.linkHitTolerance / canvas.scaleCoeff;
 				let best = null;
-				let check = function(fromIndex, toIndex){
-					let fromItem = canvasPage.objectsModel.get(fromIndex).item;
-					let toItem = canvasPage.objectsModel.get(toIndex).item;
-					let x1 = fromItem.m_x + (fromItem.m_width ? fromItem.m_width : canvas.mainRec_width) / 2;
-					let y1 = fromItem.m_y + canvas.mainRec_height / 2;
-					let x2 = toItem.m_x + (toItem.m_width ? toItem.m_width : canvas.mainRec_width) / 2;
-					let y2 = toItem.m_y + canvas.mainRec_height / 2;
-					let dx = x2 - x1;
-					let dy = y2 - y1;
-					let lengthSquared = dx * dx + dy * dy;
-					let t = lengthSquared > 0 ? ((px - x1) * dx + (py - y1) * dy) / lengthSquared : 0;
-					t = Math.max(0, Math.min(1, t));
-					let distance = Math.sqrt(Math.pow(px - (x1 + t * dx), 2) + Math.pow(py - (y1 + t * dy), 2));
-					if(distance <= bestDistance){
-						bestDistance = distance;
-						best = {"fromId": fromItem.m_id, "toId": toItem.m_id};
-					}
-				}
-
-				for(let i = 0; i < canvasPage.objectsModel.count; i++){
-					let links = canvasPage.objectsModel.get(i).item.m_links;
-					for(let k = 0; links && k < links.count; k++){
-						let ind = canvasPage.findModelIndex(links.get(k).item.m_id);
-						if(ind >= 0 && ind !== i){
-							check(ind, i);
+				// The links are checked by the routes they were drawn with
+				for(let key in canvas.linkRoutes){
+					let route = canvas.linkRoutes[key];
+					let points = route.points;
+					for(let i = 0; points && i < points.length - 1; i++){
+						let x1 = points[i].x;
+						let y1 = points[i].y;
+						let dx = points[i + 1].x - x1;
+						let dy = points[i + 1].y - y1;
+						let lengthSquared = dx * dx + dy * dy;
+						let t = lengthSquared > 0 ? ((px - x1) * dx + (py - y1) * dy) / lengthSquared : 0;
+						t = Math.max(0, Math.min(1, t));
+						let distance = Math.sqrt(Math.pow(px - (x1 + t * dx), 2) + Math.pow(py - (y1 + t * dy), 2));
+						if(distance <= bestDistance){
+							bestDistance = distance;
+							best = {"fromId": route.fromId, "toId": route.toId};
 						}
-					}
-				}
-				for(let i = 0; i < canvasPage.extraLinks.length; i++){
-					let fromIndex = canvasPage.findModelIndex(canvasPage.extraLinks[i].fromId);
-					let toIndex = canvasPage.findModelIndex(canvasPage.extraLinks[i].toId);
-					if(fromIndex >= 0 && toIndex >= 0 && fromIndex !== toIndex){
-						check(fromIndex, toIndex);
 					}
 				}
 				return best;
@@ -1612,25 +1602,201 @@ Rectangle {
 				}
 			}
 
+			// Bounds of the object (scheme coordinates)
+			function objectBounds(index){
+				let item = canvasPage.objectsModel.get(index).item;
+				let width_ = item.m_width ? item.m_width : canvas.mainRec_width;
+				return {
+					"left": item.m_x,
+					"top": item.m_y,
+					"right": item.m_x + width_,
+					"bottom": item.m_y + canvas.mainRec_height,
+					"centerX": item.m_x + width_ / 2,
+					"centerY": item.m_y + canvas.mainRec_height / 2
+				}
+			}
+
+			// Links to draw: [{from, to, key}] (model indexes), without duplicates and links of an object to itself
+			function collectLinks(){
+				let result = [];
+				let keys = {};
+				let add = function(fromIndex, toIndex){
+					if(fromIndex < 0 || toIndex < 0 || fromIndex === toIndex){
+						return;
+					}
+					let key = fromIndex + "_" + toIndex;
+					if(keys[key]){
+						return;
+					}
+					keys[key] = true;
+					result.push({"from": fromIndex, "to": toIndex, "key": key});
+				}
+
+				for(let i = 0; i < canvasPage.objectsModel.count; i++){
+					let links = canvasPage.objectsModel.get(i).item.m_links;
+					for(let k = 0; links && k < links.count; k++){
+						add(canvasPage.findModelIndex(links.get(k).item.m_id), i);
+					}
+				}
+				for(let i = 0; i < canvasPage.extraLinks.length; i++){
+					add(canvasPage.findModelIndex(canvasPage.extraLinks[i].fromId), canvasPage.findModelIndex(canvasPage.extraLinks[i].toId));
+				}
+				return result;
+			}
+
+			// Routes of all links: {"<fromIndex>_<toIndex>": route}. A route is a polyline of horizontal and
+			// vertical segments with at most one bend: the link leaves the source object from the top or the
+			// bottom side and enters the target object from the left or the right side. Objects lying side by
+			// side or one above another are linked by a straight line. The ends of the links on one side of
+			// an object are spread along the side, the order prevents the links from crossing each other.
+			function computeLinkRoutes(){
+				let links = collectLinks();
+				let routes = {};
+				let ports = {};
+				let addPort = function(index, side, route, isStart, order){
+					let portKey = index + "_" + side;
+					if(!ports[portKey]){
+						ports[portKey] = {"index": index, "side": side, "list": []};
+					}
+					ports[portKey].list.push({"route": route, "isStart": isStart, "order": order});
+				}
+
+				for(let i = 0; i < links.length; i++){
+					let source = canvas.objectBounds(links[i].from);
+					let target = canvas.objectBounds(links[i].to);
+					let route = {
+						"fromId": canvasPage.objectsModel.get(links[i].from).item.m_id,
+						"toId": canvasPage.objectsModel.get(links[i].to).item.m_id,
+						"source": source,
+						"target": target,
+						"kind": "",
+						"startPosition": 0,
+						"endPosition": 0
+					};
+
+					let overlapX = source.left < target.right && source.right > target.left;
+					let overlapY = source.top < target.bottom && source.bottom > target.top;
+					if(overlapX && overlapY){
+						// The objects overlap each other
+						route.kind = "overlap";
+					}
+					else if(overlapY){
+						route.kind = "horizontal";
+						route.startSide = source.centerX < target.centerX ? "right" : "left";
+						route.endSide = source.centerX < target.centerX ? "left" : "right";
+						addPort(links[i].from, route.startSide, route, true, target.centerY - source.centerY);
+						addPort(links[i].to, route.endSide, route, false, source.centerY - target.centerY);
+					}
+					else if(overlapX){
+						route.kind = "vertical";
+						route.startSide = source.centerY < target.centerY ? "bottom" : "top";
+						route.endSide = source.centerY < target.centerY ? "top" : "bottom";
+						addPort(links[i].from, route.startSide, route, true, target.centerX - source.centerX);
+						addPort(links[i].to, route.endSide, route, false, source.centerX - target.centerX);
+					}
+					else {
+						route.kind = "corner";
+						route.startSide = source.centerY < target.centerY ? "bottom" : "top";
+						route.endSide = source.centerX < target.centerX ? "left" : "right";
+
+						// The link with the nearer bend is closer to the bend direction
+						let startDistance = Math.abs(target.centerY - (route.startSide === "top" ? source.top : source.bottom));
+						addPort(links[i].from, route.startSide, route, true,
+								target.centerX < source.centerX ? -1000000 + startDistance : 1000000 - startDistance);
+
+						let endDistance = Math.abs(source.centerX - (route.endSide === "left" ? target.left : target.right));
+						addPort(links[i].to, route.endSide, route, false,
+								source.centerY < target.centerY ? -1000000 + endDistance : 1000000 - endDistance);
+					}
+
+					routes[links[i].key] = route;
+				}
+
+				// Spreading the link ends along the sides of the objects
+				for(let portKey in ports){
+					let port = ports[portKey];
+					let bounds = canvas.objectBounds(port.index);
+					let horizontalSide = port.side === "top" || port.side === "bottom";
+					let sideBegin = horizontalSide ? bounds.left : bounds.top;
+					let sideLength = horizontalSide ? bounds.right - bounds.left : bounds.bottom - bounds.top;
+
+					port.list.sort(function(a, b){ return a.order - b.order; });
+					for(let k = 0; k < port.list.length; k++){
+						let position = sideBegin + (k + 0.5) * sideLength / port.list.length;
+						if(port.list[k].isStart){
+							port.list[k].route.startPosition = position;
+						}
+						else {
+							port.list[k].route.endPosition = position;
+						}
+					}
+				}
+
+				for(let key in routes){
+					canvas.buildLinkRoute(routes[key]);
+				}
+
+				return routes;
+			}
+
+			// Points of the route and the position of the link end mark (dot and arc)
+			function buildLinkRoute(route){
+				let source = route.source;
+				let target = route.target;
+				let points = [];
+				let endX;
+				let endY;
+
+				if(route.kind === "horizontal"){
+					// The straight line lies between the positions of its ends on both objects and within both objects
+					let y = Math.max(Math.max(source.top, target.top), Math.min(Math.min(source.bottom, target.bottom), (route.startPosition + route.endPosition) / 2));
+					endX = route.endSide === "left" ? target.left : target.right;
+					points.push(Qt.point(route.endSide === "left" ? source.right : source.left, y));
+					points.push(Qt.point(endX, y));
+				}
+				else if(route.kind === "vertical"){
+					let x = Math.max(Math.max(source.left, target.left), Math.min(Math.min(source.right, target.right), (route.startPosition + route.endPosition) / 2));
+					endY = route.endSide === "top" ? target.top : target.bottom;
+					points.push(Qt.point(x, route.endSide === "top" ? source.bottom : source.top));
+					points.push(Qt.point(x, endY));
+				}
+				else if(route.kind === "corner"){
+					endX = route.endSide === "left" ? target.left : target.right;
+					points.push(Qt.point(route.startPosition, route.startSide === "top" ? source.top : source.bottom));
+					points.push(Qt.point(route.startPosition, route.endPosition));
+					points.push(Qt.point(endX, route.endPosition));
+				}
+				else {
+					points.push(Qt.point(source.centerX, source.centerY));
+					points.push(Qt.point(target.centerX, target.centerY));
+				}
+
+				route.points = points;
+				route.hasEndMark = route.kind !== "overlap";
+				if(!route.hasEndMark){
+					return;
+				}
+
+				// The end mark is placed on the last segment at a distance from the object edge
+				let end = points[points.length - 1];
+				let previous = points[points.length - 2];
+				let segmentLength = Math.abs(previous.x - end.x) + Math.abs(previous.y - end.y);
+				let offset = Math.min(canvas.linkEndMarkOffset, segmentLength);
+
+				// Direction from the end mark to the source object
+				route.endMarkAngle = Math.atan2(previous.y - end.y, previous.x - end.x);
+				route.endMarkOffset = offset;
+				route.endMark = Qt.point(end.x + offset * Math.cos(route.endMarkAngle), end.y + offset * Math.sin(route.endMarkAngle));
+			}
+
 			function drawLink(ctx, fromIndex, toIndex){
-				let fromItem = canvasPage.objectsModel.get(fromIndex).item;
-				let toItem = canvasPage.objectsModel.get(toIndex).item;
-				
-				let x1 = fromItem.m_x;
-				let y1 = fromItem.m_y;
-				let x2 = toItem.m_x;
-				let y2 = toItem.m_y;
-				
-				let width1 = fromItem.m_width ? fromItem.m_width : canvas.mainRec_width;
-				let width2 = toItem.m_width ? toItem.m_width : canvas.mainRec_width;
-				
-				let x1_link = x1 + width1/2;
-				let y1_link = y1 + canvas.mainRec_height/2;
-				let x2_link = x2 + width2/2;
-				let y2_link = y2 + canvas.mainRec_height/2;
-				
+				let route = canvas.linkRoutes[fromIndex + "_" + toIndex];
+				if(!route || !route.points){
+					return;
+				}
+
 				// The clicked link is drawn thicker with the selection color
-				let linkSelected = canvasPage.isLinkSelected(fromItem.m_id, toItem.m_id);
+				let linkSelected = canvasPage.isLinkSelected(route.fromId, route.toId);
 
 				ctx.lineCap = "round"
 				ctx.lineJoin = "round"
@@ -1639,163 +1805,24 @@ Rectangle {
 				ctx.strokeStyle = linkSelected ? canvas.selectionColor
 											   : canvas.hoverIndex === fromIndex ? canvas.selectedLinkFromColor : canvas.hoverIndex === toIndex ? canvas.selectedLinkToColor : canvas.linkColor;
 				ctx.fillStyle = ctx.strokeStyle
-				
+
+				// The link line ends at the dot so that a gap remains between the dot and the arc
+				let points = route.points;
 				ctx.beginPath()
-				ctx.moveTo(x1_link, y1_link);
-				ctx.lineTo(x2_link, y2_link);
-				ctx.stroke();
-				
-				//draw intersection
-				let x1_rec2;
-				let y1_rec2;
-				let x2_rec2;
-				let y2_rec2;
-				
-				let intersection;
-				
-				if(y1 > y2){
-					//bottom line
-					x1_rec2 = x2;
-					y1_rec2 = y2 + canvas.mainRec_height;
-					x2_rec2 = x2 + width2;
-					y2_rec2 = y2 + canvas.mainRec_height;
-					
-					intersection = findIntersection(x1_link, y1_link, x2_link, y2_link, x1_rec2, y1_rec2, x2_rec2, y2_rec2);
-					
-					if(intersection.x < x2 + width2 && intersection.x > x2){
-						//bottom line
-						x1_rec2 = x2;
-						y1_rec2 = y2 + canvas.mainRec_height;
-						x2_rec2 = x2 + width2;
-						y2_rec2 = y2 + canvas.mainRec_height;
-					}
-					else if(intersection.x >= x2 + width2){
-						//right line
-						x1_rec2 = x2  + width2;
-						y1_rec2 = y2 + canvas.mainRec_height;
-						x2_rec2 = x2 + width2;
-						y2_rec2 = y2;
-					}
-					else if(intersection.x <= x2){
-						//left line
-						x1_rec2 = x2;
-						y1_rec2 = y2 + canvas.mainRec_height;
-						x2_rec2 = x2;
-						y2_rec2 = y2;
-					}
-				}//y1 > y2
-				
-				else if (y1 < y2){
-					//top line
-					x1_rec2 = x2;
-					y1_rec2 = y2;
-					x2_rec2 = x2 + width2;
-					y2_rec2 = y2;
-					
-					intersection = findIntersection(x1_link, y1_link, x2_link, y2_link, x1_rec2, y1_rec2, x2_rec2, y2_rec2);
-					
-					if(intersection.x < x2 + width2 && intersection.x > x2){
-						//top line
-						x1_rec2 = x2;
-						y1_rec2 = y2;
-						x2_rec2 = x2 + width2;
-						y2_rec2 = y2;
-					}
-					else if(intersection.x >= x2 + width2){
-						//right line
-						x1_rec2 = x2  + width2;
-						y1_rec2 = y2 + canvas.mainRec_height;
-						x2_rec2 = x2 + width2;
-						y2_rec2 = y2;
-					}
-					else if(intersection.x <= x2){
-						//left line
-						x1_rec2 = x2;
-						y1_rec2 = y2 + canvas.mainRec_height;
-						x2_rec2 = x2;
-						y2_rec2 = y2;
-					}
-					
-				}//y1 < y2
-				
-				else if(y1 == y2){
-					if(x1 >= x2){
-						//right line
-						x1_rec2 = x2  + width2;
-						y1_rec2 = y2 + canvas.mainRec_height;
-						x2_rec2 = x2 + width2;
-						y2_rec2 = y2;
-						
-						
-					}
-					else {
-						//left line
-						x1_rec2 = x2;
-						y1_rec2 = y2 + canvas.mainRec_height;
-						x2_rec2 = x2;
-						y2_rec2 = y2;
-						
-					}
-				}//y1 == y2
-				
-				intersection = findIntersection(x1_link, y1_link, x2_link, y2_link, x1_rec2, y1_rec2, x2_rec2, y2_rec2);
-				
-				//for intersection margin
-				let angle
-				let offset
-				
-				let hasMargin = true;
-				let complexIntersection = true;
-				if(hasMargin){
-					angle = findAngle(x1_link, y1_link,intersection.x, intersection.y)
-					
-					let quarter =  Math.trunc(angle/(Math.PI/2))
-					let add = 0;
-					
-					//offset length correction
-					if(quarter % 2){
-						add = angle  - quarter * Math.PI/2  < Math.PI/4 ? Math.abs(Math.sin(angle)) : Math.abs(Math.cos(angle))
-					}
-					else {
-						add = angle  - quarter * Math.PI/2  < Math.PI/4 ? Math.abs(Math.cos(angle)) : Math.abs(Math.sin(angle))
-					}
-					
-					let smallAngle = Math.abs(angle  - (quarter + 0) * Math.PI/2) < (Math.PI/180) * 30
-						|| Math.abs(angle  - (quarter + 1) * Math.PI/2) < (Math.PI/180) * 30;
-					if(smallAngle){
-						//add = 0.5;
-					}
-					//offset length correction
-					
-					offset = 20 * (1 + add);
-					
-					let newX = intersection.x + offset * Math.cos(angle)
-					let newY = intersection.y + offset * Math.sin(angle)
-					
-					intersection = Qt.point(newX, newY);
-					
-				}//for intersection margin
-				
-				if(complexIntersection && hasMargin){
-					drawIntersectionExt(ctx, intersection,angle, false);
-					drawIntersectionArc(ctx, intersection, angle + Math.PI, offset, false)
-					
+				ctx.moveTo(points[0].x, points[0].y);
+				for(let i = 1; i < points.length - 1; i++){
+					ctx.lineTo(points[i].x, points[i].y);
 				}
-				else {//simple
-					drawIntersection(ctx, intersection, false);
+				let lastPoint = route.hasEndMark ? route.endMark : points[points.length - 1];
+				ctx.lineTo(lastPoint.x, lastPoint.y);
+				ctx.stroke();
+
+				if(route.hasEndMark){
+					drawIntersectionExt(ctx, route.endMark, route.endMarkAngle, false);
+					drawIntersectionArc(ctx, route.endMark, route.endMarkAngle + Math.PI, route.endMarkOffset, linkSelected)
 				}
 			}
-			
-			function drawIntersection(ctx, intersection, selected){
-				let size = canvas.intersectionSize;
-				
-				ctx.lineWidth = 0.5;
-				ctx.beginPath()
-				ctx.roundedRect(intersection.x - size/2, intersection.y  - size/2, size, size, size, size);
-				ctx.fill();
-				ctx.stroke();
-			}
-			
+
 			function drawIntersectionExt(ctx, intersection, angle, selected){
 				let size = canvas.intersectionSize;
 				let sizeSmall = size/2;
@@ -1834,64 +1861,13 @@ Rectangle {
 				let startX = point.x + rad * Math.cos(angle);
 				let startY = point.y  + rad * Math.sin(angle);
 				ctx.moveTo(startX, startY);
-				ctx.lineWidth = 0.6;
+				// The tail has the same width as the main link line
+				ctx.lineWidth = selected ? 3 : 2;
 				let finishX = startX + offset * Math.cos(angle)
 				let finishY = startY + offset * Math.sin(angle)
 				ctx.lineTo(finishX, finishY);
 				ctx.stroke();
 				
-			}
-			
-			function findIntersection(x1, y1, x2, y2, x3, y3, x4, y4){
-				
-				let px = ((x1 * y2 - y1 * x2) * (x3 - x4) - (x1 - x2) * (x3 * y4 - y3 * x4)) /
-					((x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4));
-				
-				let py = ((x1 * y2 - y1 * x2) * (y3 - y4) - (y1 - y2) * (x3 * y4 - y3 * x4)) /
-					((x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4));
-				
-				
-				return Qt.point(px, py);
-			}
-			
-			function findAngle(x1, y1, x2, y2){
-				if (x2 - x1 == 0){
-					return 0
-				}
-				
-				let angle;
-				angle = Math.atan((y2 - y1) / (x2 - x1))
-				
-				if((x2 == x1) && (y1 == y2)){
-					angle = 0;
-				}
-				else {
-					let angleBase = Math.atan((y2 - y1) / (x2 - x1))
-					
-					if((y1 == y2) && (x1 > x2)){
-						angle = 0
-					}
-					else if((y1 == y2) && (x1 < x2)){
-						angle = Math.PI;
-					}
-					else if((y1 < y2) && (x1 == x2)){
-						angle = 1.5 * Math.PI;
-					}
-					else if((y1 > y2) && (x1 == x2)){
-						angle = Math.PI/2;
-					}
-					//
-					else if((y1 > y2) && (x1 < x2)){//boottom left
-						angle = angleBase + Math.PI;
-					}
-					else if((y1 < y2) && (x1 < x2)){//top left
-						angle = angleBase + Math.PI;
-					}
-					else if((y1 < y2) && (x1 > x2)){//top right
-						angle = angleBase + 2 * Math.PI;
-					}
-				}
-				return angle;
 			}
 		}//canvas
 
