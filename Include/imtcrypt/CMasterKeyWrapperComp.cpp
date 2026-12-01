@@ -7,6 +7,7 @@
 
 // OpenSSL includes
 #include <openssl/crypto.h>
+#include <openssl/rand.h>
 
 // ImtCore includes
 #include <imtcrypt/CAuthenticatedEncryption.h>
@@ -107,6 +108,144 @@ bool CMasterKeyWrapperComp::UnwrapKey(const QByteArray& wrappedKey, const QByteA
 }
 
 
+QString CMasterKeyWrapperComp::GetProtectionName() const
+{
+	return m_masterKeySourceCompPtr->GetProtectionName();
+}
+
+
+bool CMasterKeyWrapperComp::ExportKey(QByteArray& key, QString& errorMessage) const
+{
+	QMutexLocker locker(&m_mutex);
+
+	if (EnsureKey(errorMessage) != KS_AVAILABLE){
+		if (errorMessage.isEmpty()){
+			errorMessage = QStringLiteral("There is no master key");
+		}
+
+		return false;
+	}
+
+	key = m_masterKey;
+
+	return true;
+}
+
+
+bool CMasterKeyWrapperComp::ImportKey(const QByteArray& key, QString& errorMessage)
+{
+	QMutexLocker locker(&m_mutex);
+
+	if (key.size() != IMasterKeySource::KEY_SIZE){
+		errorMessage = QStringLiteral("A master key has %1 bytes").arg(int(IMasterKeySource::KEY_SIZE));
+
+		return false;
+	}
+
+	const KeyState state = EnsureKey(errorMessage);
+	if (state != KS_MISSING){
+		if (state == KS_AVAILABLE){
+			errorMessage = QStringLiteral("A master key exists already");
+		}
+
+		return false;
+	}
+
+	if (!m_masterKeySourceCompPtr->StoreMasterKey(key, errorMessage)){
+		return false;
+	}
+
+	m_masterKey = key;
+	m_keyId = CalculateKeyId(m_masterKey);
+
+	return true;
+}
+
+
+bool CMasterKeyWrapperComp::CreatePendingKey(QByteArray& pendingKeyId, QString& errorMessage)
+{
+	QMutexLocker locker(&m_mutex);
+
+	if (EnsureKey(errorMessage) != KS_AVAILABLE){
+		if (errorMessage.isEmpty()){
+			errorMessage = QStringLiteral("There is no master key to rotate");
+		}
+
+		return false;
+	}
+
+	QByteArray key(IMasterKeySource::KEY_SIZE, Qt::Uninitialized);
+	if (RAND_bytes(reinterpret_cast<unsigned char*>(key.data()), IMasterKeySource::KEY_SIZE) != 1){
+		OPENSSL_cleanse(key.data(), size_t(key.size()));
+		errorMessage = QStringLiteral("No random bytes for a new master key");
+
+		return false;
+	}
+
+	if (!m_pendingKey.isEmpty()){
+		OPENSSL_cleanse(m_pendingKey.data(), size_t(m_pendingKey.size()));
+	}
+
+	m_pendingKey = key;
+	pendingKeyId = CalculateKeyId(m_pendingKey);
+	OPENSSL_cleanse(key.data(), size_t(key.size()));
+
+	return true;
+}
+
+
+bool CMasterKeyWrapperComp::WrapKeyWithPendingKey(const QByteArray& key, const QByteArray& context, QByteArray& wrappedKey) const
+{
+	QMutexLocker locker(&m_mutex);
+
+	if (m_pendingKey.isEmpty()){
+		return false;
+	}
+
+	wrappedKey = CAuthenticatedEncryption::Encrypt(m_pendingKey, key, GetWrapContext(context));
+
+	return !wrappedKey.isEmpty();
+}
+
+
+bool CMasterKeyWrapperComp::CommitPendingKey(QString& errorMessage)
+{
+	QMutexLocker locker(&m_mutex);
+
+	if (m_pendingKey.isEmpty()){
+		errorMessage = QStringLiteral("There is no new master key");
+
+		return false;
+	}
+
+	if (!m_masterKeySourceCompPtr->ReplaceMasterKey(m_pendingKey, errorMessage)){
+		return false;
+	}
+
+	if (!m_masterKey.isEmpty()){
+		OPENSSL_cleanse(m_masterKey.data(), size_t(m_masterKey.size()));
+	}
+
+	m_masterKey = m_pendingKey;
+	m_keyId = CalculateKeyId(m_masterKey);
+	m_pendingKey.clear();
+
+	return true;
+}
+
+
+void CMasterKeyWrapperComp::DiscardPendingKey()
+{
+	QMutexLocker locker(&m_mutex);
+
+	if (!m_pendingKey.isEmpty()){
+		OPENSSL_cleanse(m_pendingKey.data(), size_t(m_pendingKey.size()));
+	}
+
+	m_pendingKey.clear();
+}
+
+
 // public static methods
 
 QByteArray CMasterKeyWrapperComp::CalculateKeyId(const QByteArray& masterKey)
@@ -130,6 +269,10 @@ void CMasterKeyWrapperComp::OnComponentDestroyed()
 		}
 		m_masterKey.clear();
 		m_keyId.clear();
+		if (!m_pendingKey.isEmpty()){
+			OPENSSL_cleanse(m_pendingKey.data(), size_t(m_pendingKey.size()));
+		}
+		m_pendingKey.clear();
 	}
 
 	BaseClass::OnComponentDestroyed();

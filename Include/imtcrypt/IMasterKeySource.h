@@ -48,6 +48,18 @@ public:
 	virtual bool CreateMasterKey(QByteArray& key, QString& errorMessage) = 0;
 
 	/**
+		Keep a given key, e.g. one restored from a recovery file.
+		\return False if a key exists already or the place cannot be written.
+	*/
+	virtual bool StoreMasterKey(const QByteArray& key, QString& errorMessage) = 0;
+
+	/**
+		Replace the existing key in one step (rotation); the old key is gone afterwards.
+		\return False if there is no key, the place cannot be written or does not allow it.
+	*/
+	virtual bool ReplaceMasterKey(const QByteArray& key, QString& errorMessage) = 0;
+
+	/**
 		How the key is protected, for logs and status pages, e.g. "Windows DPAPI".
 	*/
 	virtual QString GetProtectionName() const = 0;

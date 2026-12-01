@@ -1,0 +1,130 @@
+# OAuth authorization server
+
+An application server can issue tokens to the clients of its users with OAuth 2.1, e.g. to Claude (claude.ai
+connectors, Claude Desktop, Claude Code) for the MCP endpoint of the AI assistant (ImtCore#1208). The user signs in
+on a page of the server and allows the access; the client gets a token without the user copying it anywhere.
+
+Code: `imtauth::COAuthAuthorizationServer` (logic, HTTP as data), `imtauthgql::COAuthServletComp` (endpoints, sign-in),
+`imtauthdb::COAuthRecordDbDelegateComp` (tables), composite `ImtAuthVoce/OAuthServer`. Tests: `Tests/OAuthTest`.
+
+## Flow
+
+```
+Client                         Resource (e.g. /ProLife/mcp)          Authorization server (e.g. Puma)
+  | POST /mcp (no token)  ---->  401  WWW-Authenticate: Bearer resource_metadata="…"
+  | GET /.well-known/oauth-protected-resource/ProLife/mcp  ---->  {resource, authorization_servers}
+  | GET /.well-known/oauth-authorization-server  ------------------------------------>  metadata
+  | POST /<App>/oauth/register  (RFC 7591)  ------------------------------------------>  client_id
+  | browser: GET /<App>/oauth/authorize?…&code_challenge=…&resource=…  --------------->  sign-in page
+  |          user signs in and allows  ---------------------------------------------->  302 redirect_uri?code&state&iss
+  | POST /<App>/oauth/token (code, code_verifier)  ----------------------------------->  access + refresh token
+  | POST /mcp  Authorization: Bearer <access token>  ---->  200
+```
+
+## Endpoints
+
+| Path | Method | |
+|---|---|---|
+| `/.well-known/oauth-authorization-server` (also with a path suffix), `/.well-known/openid-configuration` | GET | Metadata (RFC 8414) |
+| `/<App>/oauth/register` | POST | Client registration (RFC 7591) |
+| `/<App>/oauth/authorize` | GET, POST | Sign-in and consent page; the form posts back to it |
+| `/<App>/oauth/token` | POST | Codes and refresh tokens |
+| `/<App>/oauth/revoke` | POST | Revocation (RFC 7009) |
+| `/.well-known/oauth-protected-resource/<App>/mcp` | GET | Metadata of the protected resource (RFC 9728), served by the resource itself, e.g. the MCP servlet of ImtCore#1208 |
+
+`<App>` is the application ID (`ApplicationInfo`). The issuer is the public URL of the server (setting
+`IssuerUrlParam`, else attribute `IssuerUrl`); while both are empty, the endpoints answer 404.
+
+## Tokens
+
+- **Access token** = a personal access token (`imt_pat_…`, `Include/imtauth/PersonalAccessTokens.md`) of the user,
+  named "OAuth: <client>", valid for 1 hour (`AccessTokenLifetime`). Every server that checks personal access tokens
+  accepts it, including the product servers that check them at Puma. The token is bound to the product of the
+  requested resource and limited to the permissions the user could give a personal access token of that product
+  at the sign-in (`GetUserPermissions`), outside of any organization and in each organization the user is an active
+  member of; at each request the permissions are again limited to those the user has.
+- **Refresh token** (`imt_ort_<grant>.<secret>`) rotates at every use. The previous access token is deleted in one
+  step with the check that the user did not revoke it (`IPersonalAccessTokenManager::DeleteActiveToken`): a token
+  revoked meanwhile ends the grant instead, and a deletion that fails issues nothing. Any earlier refresh token of the
+  grant used again ends the grant (stolen token, RFC 9700): the grant keeps the hashes of all its rotated tokens.
+  A grant allows at most 5,000 rotations; it ends at that limit so the replay history remains bounded.
+  The grant lasts 30 days without use (`RefreshTokenIdleLifetime`) and 180 days at most (`RefreshTokenMaxLifetime`);
+  then the user signs in again.
+- **Authorization code**: 43 random characters, 2 minutes, once. A code used twice, also at the same time, ends the
+  grant issued with it; an ending that fails is repeated at the next use of the code until it expires.
+- Only hashes (SHA-256) of client secrets and refresh tokens are stored; codes and pending sign-ins stay in memory.
+  Tokens, codes, secrets and passwords are never logged; the log names clients and grants by their IDs.
+
+**Ending a connection:** the user revokes the token "OAuth: <client>" in his profile (Access tokens). The next
+refresh finds it revoked and ends the grant. The client can revoke its tokens itself (`/revoke`); the access token is
+revoked before the grant is marked as ended, and if it cannot be, `/revoke` answers 500 and can be repeated. A token removed
+from the list (not revoked) is not refreshed, but the grant is not marked as ended, since a missing token can also
+be a failed read.
+
+## Clients
+
+- **Self-registration** (`DynamicRegistrationEnabled`, setting `DynamicRegistrationParam`): HTTPS redirect URIs only
+  on the allowed hosts (`AllowedRedirectHosts`, default `claude.ai`, `claude.com`) and loopback addresses
+  (`localhost`, `127.0.0.1`, `::1`, any port: RFC 8252). Public clients (PKCE, `none`) and confidential ones
+  (`client_secret_post`, `client_secret_basic`). At most `MaxRegistrationsPerHour` per hour.
+- **By the administrator**: `POST /<App>/oauth/register` with `Authorization: Bearer <token of an administrator or
+  of a user with ClientManagementPermission>`; any redirect URI except plain HTTP outside the loopback address.
+  Default method `client_secret_basic`; the secret (`imt_ocs_…`) is shown once. Works also when self-registration is
+  off — e.g. for the "OAuth Client ID / Secret" fields of a claude.ai connector.
+
+The sign-in page shows the name of the client (as it registered itself, so not trusted) and the host of its redirect
+URI, which the user should recognize. Its CSP `form-action` policy allows the registered callback origin so the browser
+can follow the authorization form's cross-origin redirect.
+
+## Sign-in
+
+The form posts login and password to the server, which runs the GraphQL query `Authorization` of the application:
+lockout (`Docs/Security/AccountLockout.md`), disabled accounts, expired passwords and LDAP apply as in the client.
+The requests run in the context of the application itself; the product of the resource is named only in the input of
+`GetUserPermissions`, so a product signing in through this server needs no server token. The permissions are read
+outside of any organization and, after `SelectTenant`, in each organization the user is an active member of
+(`GetMembershipsByUser`, `GetMembership`); a read that fails refuses the sign-in. The last session of the sign-in is
+closed right away (`Logout`). Five wrong attempts end the pending sign-in.
+
+Protection of the page: the pending sign-in has a random ID bound to client, redirect URI, PKCE challenge, state and
+resource; forms with a foreign `Origin` header are refused; `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'`,
+`Cache-Control: no-store`, `Referrer-Policy: no-referrer`.
+
+## Resources and products
+
+The resource of a token (RFC 8707 `resource`) decides its product. Without one, or with `DefaultResourceUrl`
+(default `<issuer>/<App>/mcp`), it is the application itself; a grant without one records `DefaultResourceUrl`, so
+the client may name it at the token endpoint. Products that sign in through this server are listed in
+`ResourceUrls` / `ResourceProductIds`, e.g. `https://prolife.example.com/ProLife/mcp` → `ProLife`; their MCP endpoint
+names this server in `AuthorizationServers`. Unknown resources are refused (`invalid_target`).
+
+## Configuration (composite `ImtAuthVoce/OAuthServer`)
+
+| Attribute | Meaning |
+|---|---|
+| `IssuerUrlParam` / `IssuerUrl` | Public URL of the server, e.g. `https://puma.example.com`; OAuth is off while empty |
+| `PersonalAccessTokenManager` | Local manager of the personal access tokens (not the client of another server) |
+| `GqlContextCreator`, `RequestHandlers` | Authentication manager and GraphQL handlers of `Authorization`, `GetUserPermissions`, `GetMembershipsByUser`, `GetMembership`, `SelectTenant`, `Logout` |
+| `DatabaseEngine` | Database of the tables `OAuthClients` and `OAuthGrants` (created automatically) |
+| `ResourceUrls`, `ResourceProductIds` | Further resources and their products |
+| `DynamicRegistrationParam` / `DynamicRegistrationEnabled`, `AllowedRedirectHosts` | Self-registration |
+| `AccessTokenLifetime`, `RefreshTokenIdleLifetime`, `RefreshTokenMaxLifetime` | Lifetimes (seconds, days, days) |
+
+The servlet is added to `ExternalHttpRequestHandlers` of the HTTP handlers. A resource that accepts the tokens
+answers 401 with `WWW-Authenticate: Bearer resource_metadata="…"` and serves its metadata (RFC 9728) naming this
+server as issuer; the MCP servlet of the assistant does so (ImtCore#1208).
+
+## Limitations
+
+- Sign-in with password only; external providers and a second factor are not offered on the page.
+- The tokens may get the permissions of all organizations the user is an active member of; there is no choice of the
+  organization on the page.
+- A rotation whose grant cannot be stored after the previous access token was deleted leaves the grant without a
+  token: it is not refreshed any more (fails closed) and the user connects again.
+- A grant keeps one hash per rotation (with the default lifetimes and hourly refreshes, about 4300 at most).
+- Clients and grants are not removed: unused self-registered clients and ended grants stay in the tables. There is
+  no page that lists the clients or the grants; connections are ended through the access tokens.
+- The pending sign-ins and codes are in memory: they do not survive a restart and are not shared between instances.
+- The authorization server needs the personal access tokens in its own database: on a product server that signs in
+  through Puma it runs in Puma.
+- No OpenID Connect (ID tokens, userinfo): the OpenID discovery path only returns the OAuth metadata.

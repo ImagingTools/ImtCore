@@ -11,7 +11,7 @@
         <Element ComponentName="FileAutoPersistence" X="875" Y="475" Note=""/>
         <Element ComponentName="JwtSessionController" X="275" Y="275" Note=""/>
         <Element ComponentName="SessionInfo" X="275" Y="475" Note=""/>
-        <Element ComponentName="Uuid" X="550" Y="475" Note=""/>
+        <Element ComponentName="SecretKey" X="550" Y="475" Note=""/>
     </PositionMap>
     <EmbeddedRegistries/>
 </Acf>

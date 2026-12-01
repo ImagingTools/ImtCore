@@ -213,6 +213,43 @@ bool StoreInKeychain(const QString& service, const QString& account, const QByte
 	return true;
 }
 
+
+
+bool ReplaceInKeychain(const QString& service, const QString& account, const QByteArray& key, QString& errorMessage)
+{
+	CFMutableDictionaryRef queryRef = CreateKeychainQuery(service, account);
+	CFMutableDictionaryRef changesRef = CFDictionaryCreateMutable(kCFAllocatorDefault, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+	if (queryRef == nullptr || changesRef == nullptr){
+		if (queryRef != nullptr){
+			CFRelease(queryRef);
+		}
+		if (changesRef != nullptr){
+			CFRelease(changesRef);
+		}
+
+		errorMessage = QStringLiteral("Unable to write to the Keychain");
+
+		return false;
+	}
+
+	CFDataRef dataRef = CFDataCreate(kCFAllocatorDefault, reinterpret_cast<const UInt8*>(key.constData()), CFIndex(key.size()));
+	CFDictionarySetValue(changesRef, kSecValueData, dataRef);
+
+	// One item changes its value in one step: there is never a moment without a key
+	const OSStatus status = SecItemUpdate(queryRef, changesRef);
+	CFRelease(dataRef);
+	CFRelease(changesRef);
+	CFRelease(queryRef);
+
+	if (status != errSecSuccess){
+		errorMessage = QStringLiteral("Unable to replace the master key in the Keychain: %1").arg(GetKeychainErrorText(status));
+
+		return false;
+	}
+
+	return true;
+}
+
 #endif
 
 
@@ -248,16 +285,8 @@ IMasterKeySource::KeyState CPlatformMasterKeySourceComp::LoadMasterKey(QByteArra
 		return credentialState;
 	}
 
-	if (!*m_allowPlainKeyFileAttrPtr){
-		errorMessage = QStringLiteral("The systemd credential '%1' is not available and a key file is not allowed").arg(QString::fromUtf8(*m_keyNameAttrPtr));
-
-		return KS_FAILED;
-	}
-
-	const QString filePath = GetKeyFilePath();
+	const QString filePath = GetLinuxKeyFilePath(errorMessage);
 	if (filePath.isEmpty()){
-		errorMessage = QStringLiteral("No systemd credential and no key file is configured");
-
 		return KS_FAILED;
 	}
 
@@ -268,6 +297,32 @@ IMasterKeySource::KeyState CPlatformMasterKeySourceComp::LoadMasterKey(QByteArra
 
 bool CPlatformMasterKeySourceComp::CreateMasterKey(QByteArray& key, QString& errorMessage)
 {
+	QByteArray newKey;
+	if (!CreateRandomKey(newKey, errorMessage)){
+		return false;
+	}
+
+	if (!StoreMasterKey(newKey, errorMessage)){
+		Wipe(newKey);
+
+		return false;
+	}
+
+	key = newKey;
+	Wipe(newKey);
+
+	return true;
+}
+
+
+bool CPlatformMasterKeySourceComp::StoreMasterKey(const QByteArray& key, QString& errorMessage)
+{
+	if (key.size() != KEY_SIZE){
+		errorMessage = QStringLiteral("A master key has %1 bytes").arg(int(KEY_SIZE));
+
+		return false;
+	}
+
 #if defined(Q_OS_WIN)
 	const QString filePath = GetKeyFilePath();
 	if (filePath.isEmpty()){
@@ -276,33 +331,37 @@ bool CPlatformMasterKeySourceComp::CreateMasterKey(QByteArray& key, QString& err
 		return false;
 	}
 
-	return CreateKeyFile(filePath, true, *m_isMachineScopeAttrPtr, key, errorMessage);
+	return WriteKeyFile(filePath, key, true, *m_isMachineScopeAttrPtr, false, errorMessage);
 #elif defined(Q_OS_DARWIN)
-	if (!CreateRandomKey(key, errorMessage)){
-		return false;
-	}
-
-	if (!StoreInKeychain(*m_keychainServiceAttrPtr, QString::fromUtf8(*m_keyNameAttrPtr), key, errorMessage)){
-		Wipe(key);
-
-		return false;
-	}
-
-	return true;
+	return StoreInKeychain(*m_keychainServiceAttrPtr, QString::fromUtf8(*m_keyNameAttrPtr), key, errorMessage);
 #else
 	// A credential is created by the administrator (systemd-creds), never by the application
-	if (!GetCredentialsDirectory().isEmpty() && QFile::exists(GetCredentialsDirectory() + QLatin1Char('/') + QString::fromUtf8(*m_keyNameAttrPtr))){
+	const QString credentialsDirectory = GetCredentialsDirectory();
+	if (!credentialsDirectory.isEmpty() && QFile::exists(credentialsDirectory + QLatin1Char('/') + QString::fromUtf8(*m_keyNameAttrPtr))){
 		errorMessage = QStringLiteral("The systemd credential holds a master key already");
 
 		return false;
 	}
 
-	if (!*m_allowPlainKeyFileAttrPtr){
-		errorMessage = QStringLiteral("Create the systemd credential '%1' with systemd-creds; a key file is not allowed").arg(QString::fromUtf8(*m_keyNameAttrPtr));
+	const QString filePath = GetLinuxKeyFilePath(errorMessage);
+	if (filePath.isEmpty()){
+		return false;
+	}
+
+	return WriteKeyFile(filePath, key, false, false, false, errorMessage);
+#endif
+}
+
+
+bool CPlatformMasterKeySourceComp::ReplaceMasterKey(const QByteArray& key, QString& errorMessage)
+{
+	if (key.size() != KEY_SIZE){
+		errorMessage = QStringLiteral("A master key has %1 bytes").arg(int(KEY_SIZE));
 
 		return false;
 	}
 
+#if defined(Q_OS_WIN)
 	const QString filePath = GetKeyFilePath();
 	if (filePath.isEmpty()){
 		errorMessage = QStringLiteral("No key file is configured");
@@ -310,7 +369,23 @@ bool CPlatformMasterKeySourceComp::CreateMasterKey(QByteArray& key, QString& err
 		return false;
 	}
 
-	return CreateKeyFile(filePath, false, false, key, errorMessage);
+	return WriteKeyFile(filePath, key, true, *m_isMachineScopeAttrPtr, true, errorMessage);
+#elif defined(Q_OS_DARWIN)
+	return ReplaceInKeychain(*m_keychainServiceAttrPtr, QString::fromUtf8(*m_keyNameAttrPtr), key, errorMessage);
+#else
+	const QString credentialsDirectory = GetCredentialsDirectory();
+	if (!credentialsDirectory.isEmpty() && QFile::exists(credentialsDirectory + QLatin1Char('/') + QString::fromUtf8(*m_keyNameAttrPtr))){
+		errorMessage = QStringLiteral("A systemd credential is replaced by the administrator with systemd-creds");
+
+		return false;
+	}
+
+	const QString filePath = GetLinuxKeyFilePath(errorMessage);
+	if (filePath.isEmpty()){
+		return false;
+	}
+
+	return WriteKeyFile(filePath, key, false, false, true, errorMessage);
 #endif
 }
 
@@ -389,8 +464,28 @@ IMasterKeySource::KeyState CPlatformMasterKeySourceComp::LoadKeyFile(const QStri
 
 bool CPlatformMasterKeySourceComp::CreateKeyFile(const QString& filePath, bool isProtected, bool isMachineScope, QByteArray& key, QString& errorMessage)
 {
-	if (QFile::exists(filePath)){
-		errorMessage = QStringLiteral("The key file '%1' exists already").arg(filePath);
+	QByteArray newKey;
+	if (!CreateRandomKey(newKey, errorMessage)){
+		return false;
+	}
+
+	if (!WriteKeyFile(filePath, newKey, isProtected, isMachineScope, false, errorMessage)){
+		Wipe(newKey);
+
+		return false;
+	}
+
+	key = newKey;
+	Wipe(newKey);
+
+	return true;
+}
+
+
+bool CPlatformMasterKeySourceComp::WriteKeyFile(const QString& filePath, const QByteArray& key, bool isProtected, bool isMachineScope, bool isReplacing, QString& errorMessage)
+{
+	if (key.size() != KEY_SIZE){
+		errorMessage = QStringLiteral("A master key has %1 bytes").arg(int(KEY_SIZE));
 
 		return false;
 	}
@@ -401,7 +496,7 @@ bool CPlatformMasterKeySourceComp::CreateKeyFile(const QString& filePath, bool i
 		return false;
 	}
 
-	// Several processes may create the same key file: only the first one may write it
+	// Several processes may create or replace the same key file: the check and the write are one step
 	QLockFile lockFile(filePath + QStringLiteral(".lock"));
 	if (!lockFile.tryLock(10000)){
 		errorMessage = QStringLiteral("The key file '%1' is locked by another process").arg(filePath);
@@ -409,44 +504,43 @@ bool CPlatformMasterKeySourceComp::CreateKeyFile(const QString& filePath, bool i
 		return false;
 	}
 
-	if (QFile::exists(filePath)){
+	const bool exists = QFile::exists(filePath);
+	if (!isReplacing && exists){
 		errorMessage = QStringLiteral("The key file '%1' exists already").arg(filePath);
 
 		return false;
 	}
 
-	QByteArray newKey;
-	if (!CreateRandomKey(newKey, errorMessage)){
+	if (isReplacing && !exists){
+		errorMessage = QStringLiteral("There is no key file '%1' to replace").arg(filePath);
+
 		return false;
 	}
 
 	QByteArray content;
 	if (isProtected){
 #if defined(Q_OS_WIN)
-		if (!ProtectWithDpapi(newKey, isMachineScope, content)){
-			Wipe(newKey);
+		if (!ProtectWithDpapi(key, isMachineScope, content)){
 			errorMessage = QStringLiteral("Unable to protect the master key (Windows DPAPI)");
 
 			return false;
 		}
 #else
 		Q_UNUSED(isMachineScope);
-		Wipe(newKey);
 		errorMessage = QStringLiteral("Protected key files are supported on Windows only");
 
 		return false;
 #endif
 	}
 	else{
-		content = newKey;
+		content = key;
 	}
 
-	// Written to a temporary file first, so a failure never leaves a half written key
+	// Written to a temporary file first and renamed: there is never a half written or missing key
 	QSaveFile saveFile(filePath);
 	if (!saveFile.open(QIODevice::WriteOnly)){
-		Wipe(newKey);
 		Wipe(content);
-		errorMessage = QStringLiteral("Unable to create the key file '%1'").arg(filePath);
+		errorMessage = QStringLiteral("Unable to write the key file '%1'").arg(filePath);
 
 		return false;
 	}
@@ -455,16 +549,12 @@ bool CPlatformMasterKeySourceComp::CreateKeyFile(const QString& filePath, bool i
 	const bool isWritten = saveFile.write(content) == content.size() && saveFile.commit();
 	Wipe(content);
 	if (!isWritten){
-		Wipe(newKey);
 		errorMessage = QStringLiteral("Unable to write the key file '%1'").arg(filePath);
 
 		return false;
 	}
 
 	QFile::setPermissions(filePath, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
-
-	key = newKey;
-	Wipe(newKey);
 
 	return true;
 }
@@ -510,6 +600,23 @@ QString CPlatformMasterKeySourceComp::GetKeyFilePath() const
 	}
 
 	return *m_keyFilePathAttrPtr;
+}
+
+
+QString CPlatformMasterKeySourceComp::GetLinuxKeyFilePath(QString& errorMessage) const
+{
+	if (!*m_allowPlainKeyFileAttrPtr){
+		errorMessage = QStringLiteral("The systemd credential '%1' is not available and a key file is not allowed").arg(QString::fromUtf8(*m_keyNameAttrPtr));
+
+		return QString();
+	}
+
+	const QString filePath = GetKeyFilePath();
+	if (filePath.isEmpty()){
+		errorMessage = QStringLiteral("No systemd credential and no key file is configured");
+	}
+
+	return filePath;
 }
 
 

@@ -55,6 +55,11 @@ I_EXPORT_COMPONENT(
 			"Store of named secrets in a file with envelope encryption",
 			"Secret Store Password Envelope Encryption");
 
+I_EXPORT_COMPONENT(
+			SecretParam,
+			"Text or name parameter whose value is a secret of the secret store",
+			"Secret Store Password Parameter Text Name");
+
 
 } // namespace ImtCryptPck
 

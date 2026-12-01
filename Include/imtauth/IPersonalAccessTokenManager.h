@@ -46,6 +46,17 @@ public:
 	};
 
 	/**
+		Result of DeleteActiveToken.
+	*/
+	enum DeletionResult
+	{
+		DR_DELETED,   ///< The token was active and is deleted
+		DR_REVOKED,   ///< The token is revoked and was kept
+		DR_NOT_FOUND, ///< The token does not exist
+		DR_FAILED     ///< The token could not be checked or deleted
+	};
+
+	/**
 		Create a new personal access token.
 
 		Generates a cryptographically secure random token, hashes it with SHA-256,
@@ -154,6 +165,17 @@ public:
 		\return True if token was deleted successfully, false if token not found
 	*/
 	virtual bool DeleteToken(const QByteArray& tokenId) = 0;
+
+	/**
+		Delete a token unless it is revoked.
+
+		The check and the deletion are one step: a revocation running at the same time
+		either keeps the token (DR_REVOKED) or finds it deleted.
+
+		\param tokenId Token ID to delete
+		\return The state of the token, see DeletionResult
+	*/
+	virtual DeletionResult DeleteActiveToken(const QByteArray& tokenId) = 0;
 };
 
 

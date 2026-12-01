@@ -20,5 +20,6 @@
         <FilePath>../Impl/ImtControlsGallery/Impl/ControlsGallery/ControlsGallery.acc</FilePath>
         <FilePath>../Impl/OasCodeGeneratorExe/OasCodeGeneratorExe.acc</FilePath>
         <FilePath>../Impl/SdlCodeGeneratorExe/SdlCodeGenerator.acc</FilePath>
+        <FilePath>../Impl/SecretStoreToolExe/SecretStoreTool.acc</FilePath>
     </RegistryFiles>
 </Acf>

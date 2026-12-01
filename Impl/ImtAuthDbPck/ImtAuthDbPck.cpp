@@ -174,6 +174,11 @@ I_EXPORT_COMPONENT(
 			"Order Request Database Delegate");
 
 I_EXPORT_COMPONENT(
+			OAuthRecordDatabaseDelegate,
+			"SQL delegate of the records of the OAuth authorization server (clients, grants)",
+			"OAuth Record Database Delegate");
+
+I_EXPORT_COMPONENT(
 			PermissionPathMigration,
 			"Database migration step that rewrites permissions stored by feature id as full feature paths",
 			"Permission Path Migration");
