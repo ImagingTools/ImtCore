@@ -30,6 +30,24 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CRemoteTenantCollectionDocumentServ
 }
 
 
+sdl::V1_0::imtauth::CTenantProperties CRemoteTenantCollectionDocumentServiceControllerComp::OnGetTenantProperties(
+		const sdl::V1_0::imtauth::CGetTenantPropertiesGqlRequest& /*getTenantPropertiesRequest*/,
+		const ::imtgql::CGqlRequest& gqlRequest,
+		QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CTenantProperties>(gqlRequest, errorMessage);
+}
+
+
+sdl::V1_0::imtbase::CDocumentOperationStatus CRemoteTenantCollectionDocumentServiceControllerComp::OnSetTenantProperties(
+		const sdl::V1_0::imtauth::CSetTenantPropertiesGqlRequest& /*setTenantPropertiesRequest*/,
+		const ::imtgql::CGqlRequest& gqlRequest,
+		QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtbase::CDocumentOperationStatus>(gqlRequest, errorMessage);
+}
+
+
 // private methods
 
 
