@@ -58,6 +58,7 @@ public:
 	virtual bool SetTokenScopes(const QByteArray& tokenId, const QByteArrayList& scopes) override;
 	virtual bool UpdateLastUsedAt(const QByteArray& tokenId) override;
 	virtual bool DeleteToken(const QByteArray& tokenId) override;
+	virtual DeletionResult DeleteActiveToken(const QByteArray& tokenId) override;
 
 	// reimplemented (imtbase::IObjectCollectionProvider)
 	virtual const imtbase::IObjectCollection* GetObjectCollection() const override;

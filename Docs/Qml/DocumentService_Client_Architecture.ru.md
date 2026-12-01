@@ -795,7 +795,7 @@ observedChangeIds: ["licenses", "permissions"]
 
 | Ситуация | Решение |
 |---|---|
-| Своё изменение | Не читать |
+| Своё изменение | Не читать; читать при `readOwnChanges: true` (см. 5.6) |
 | Изменение другого view этого документа при `updateOnDocumentViewChange: false` | Не читать |
 | `changeIds` пустой (неизвестно, что изменилось: undo, нет конвертера) | Читать |
 | `observedChangeIds` пустой (контроллер не фильтрует) | Читать |
@@ -827,6 +827,31 @@ observedChangeIds: ["licenses", "permissions"]
   `DocumentServiceBase` нет API регистрации валидаторов, поэтому проверки делаются
   прямо в `updateDocumentFromRepresentation()` — при ошибке вызывается
   `PopupManager.addErrorMessage(...)` + `updateDocumentFailed(...)` и запрос не отправляется.
+
+### 5.6. Обновление как команда: `CommandRepresentationController`
+
+Обычный контроллер отправляет представление на каждое изменение модели и не ждёт ответа.
+`CommandRepresentationController` (наследник `DocumentRepresentationController`) нужен, когда изменение
+пользователь подтверждает явно (кнопка «Сохранить»), а ответ сервера решает, что показывать:
+
+| Ситуация | Что делает контроллер |
+|---|---|
+| Команда отправлена | `commandInProgress = true`, вызывает у вида необязательный `setCommandInProgress(true)`: вид блокирует поля |
+| Пока ответа нет | `updateDocumentFromRepresentation()` возвращает `""`: вторая команда не уходит, декоратор её не запоминает |
+| `commandFinished(requestId)` | Снимает блокировку, `documentUpdated` |
+| `commandFailed(requestId, message)` | Снимает блокировку, `updateDocumentFailed` (хост показывает причину), перечитывает документ: вид снова показывает то, что в документе |
+| Нет ответа за `commandTimeout` (30 с) | Снимает блокировку, сообщает об ошибке, перечитывает документ и ставит `readOwnChanges`: если сервер всё же применит команду, её `DocumentChanged` тоже будет прочитан |
+| Ответ на команду, которую уже не ждут | Игнорируется: `requestId` не совпадает с текущей командой |
+
+Наследник реализует только транспорт: `sendCommand()` отправляет команду и возвращает её `requestId`,
+ответ передаётся в `commandFinished` / `commandFailed`. Каждую команду отправляет **свой** `GqlSdlRequestSender`
+(создаётся на вызов): `CGqlRequest` не отменяет прежний запрос, и поздний ответ общего отправителя пришёл бы
+как ответ на следующую команду.
+
+Откат при отказе верен, только если сервер при отказе не меняет документ.
+
+Пример — `TenantPropertiesRepresentationController` (имя, описание и активность сохранённой организации,
+команда `SetTenantProperties`).
 
 ---
 
@@ -901,6 +926,23 @@ onPageAdded(item, index):
 `SingleDocumentWorkspaceContentView` создаёт **только первый** зарегистрированный
 `viewTypeId` (`viewTypeIds[0]`) и пересоздаёт его при изменении
 `documentId` / `documentTypeId` / `documentManager`. Multi-view там не разворачивается.
+
+### 6.5. Встроенные представления
+
+Страницу внутри редактора (например, вкладку `MultiPageView`) создаёт сам редактор, а не хост. Регистрировать её
+через `registerDocumentViewData` нельзя: `MultiDocumentCollectionView` создал бы для неё отдельную вкладку.
+Редактор подключает такую страницу к документу сам и передаёт фабрику её контроллера:
+
+```qml
+documentManager.onEmbeddedViewCreated(documentId, page, "Properties", propertiesControllerComp)
+```
+
+Дальше страница — обычное представление документа: свой контроллер, `sourceId`, `isUpdateRequired`,
+ленивое чтение скрытых. При уничтожении страницы декоратор отключает её сам. Контроллер не уничтожается,
+как и у остальных представлений.
+
+Пример — страница General в `TenantEditor`: у сохранённой организации она подключается как представление
+`"Properties"` с `TenantPropertiesRepresentationController`, у новой — остаётся частью `TenantEditor`.
 
 ---
 
@@ -1281,6 +1323,7 @@ documentManager.clearDocumentSaveNameResolver(documentId)
 | `DocumentServiceBase.qml` | Транспорт-независимая база: реестр типов/view, метаданные документов, `handle*`-хелперы, `documentReady`. |
 | `DocumentDecorator.qml` | Связывает документ с набором view и контроллеров представления; вся логика блокировок и обновлений. |
 | `DocumentRepresentationController.qml` | База контроллера представления. |
+| `CommandRepresentationController.qml` | Контроллер, у которого обновление — команда: блокировка до ответа, откат при отказе (5.6). |
 | `DocumentViewBase.qml` / `DocumentView.qml` | База редактора документа (`objectName === "DocumentViewBase"`). |
 | `MultiDocumentCollectionView.qml` | Мультидокументный хост (вариант B). |
 | `DocCollectionViewDelegate.qml` | Делегат команд коллекции (вариант B). |

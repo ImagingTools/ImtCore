@@ -367,6 +367,14 @@ bool CClientRequestPersonalAccessTokenManagerComp::DeleteToken(const QByteArray&
 }
 
 
+imtauth::IPersonalAccessTokenManager::DeletionResult CClientRequestPersonalAccessTokenManagerComp::DeleteActiveToken(const QByteArray& tokenId)
+{
+	// The schema has no mutation that checks the revocation and deletes in one step
+	Q_UNUSED(tokenId);
+	return DR_FAILED;
+}
+
+
 // reimplemented (iser::ISerializable)
 
 bool CClientRequestPersonalAccessTokenManagerComp::Serialize(iser::IArchive& /*archive*/)

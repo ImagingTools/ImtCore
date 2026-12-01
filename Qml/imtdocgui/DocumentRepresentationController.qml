@@ -19,6 +19,9 @@ QtObject {
 	// Only for a representation whose data that view does not change, including what the server derives from it.
 	property bool updateOnDocumentViewChange: true
 
+	// true: the own change is read too, e.g. when its answer was lost and the representation may be older than the document
+	property bool readOwnChanges: false
+
 	// The source of a change, see isUpdateRequired()
 	enum ChangeSource {
 		Own,			// the update of this controller
@@ -52,7 +55,7 @@ QtObject {
 	// changeSource: a value of ChangeSource; the result of an own change is in the representation already.
 	// Default: the own change is not read, another one is read if it touches observedChangeIds.
 	function isUpdateRequired(changeIds, changeSource){
-		if (changeSource === DocumentRepresentationController.ChangeSource.Own){
+		if (changeSource === DocumentRepresentationController.ChangeSource.Own && !root.readOwnChanges){
 			return false
 		}
 

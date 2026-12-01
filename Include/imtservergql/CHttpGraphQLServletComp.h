@@ -55,9 +55,6 @@ private:
 private:
 	I_MULTIREF(imtgql::IGqlRequestHandler, m_gqlRequestHandlerCompPtr);
 	I_REF(imtgql::IGqlContextCreator, m_gqlContextCreatorCompPtr);
-
-private:
-	mutable imtgql::CGqlRequest m_lastRequest;
 };
 
 

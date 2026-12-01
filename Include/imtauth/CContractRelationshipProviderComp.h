@@ -35,6 +35,17 @@ public:
 	virtual RelatedTenantInfos GetRelatedTenants(const QByteArray& tenantId, const QByteArray& productId, QString* tenantNamePtr = nullptr, bool* isReadPtr = nullptr) const override;
 
 private:
+	/**
+		Add the decision of the tenant about the documents shared with it under the contract, for the contract and the ones it replaced.
+		\return false if the private record of the tenant could not be read.
+	*/
+	bool AppendSharingDistributions(
+				QList<ContractShareDistribution>& distributions,
+				const IContractInfo& contract,
+				const QByteArray& tenantId,
+				const QByteArrayList& contractIds) const;
+
+private:
 	I_REF(IContractProvider, m_contractProviderCompPtr);
 	I_REF(ITenantManager, m_tenantManagerCompPtr);
 };

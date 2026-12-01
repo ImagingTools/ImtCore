@@ -31,6 +31,7 @@ sdl::V1_0::imtbase::CGetOrganizationDocumentSharesPayload CDocumentShareControll
 
 	sdl::V1_0::imtbase::GetOrganizationDocumentSharesRequestArguments arguments = getOrganizationDocumentSharesRequest.GetRequestedArguments();
 	const QString direction = arguments.input->direction.value_or(QString());
+	const QByteArray contractId = arguments.input->contractId.value_or(QByteArray());
 
 	// The shares with the organizations the relationship ended with are revoked before they are shown
 	m_documentShareManagerCompPtr->RemoveUnrelatedShares(tenantId);
@@ -49,7 +50,9 @@ sdl::V1_0::imtbase::CGetOrganizationDocumentSharesPayload CDocumentShareControll
 
 	response.shares.Emplace();
 	for (const imtauth::IDocumentShareInfoSharedPtr& sharePtr : shares){
-		response.shares->push_back(CreateDocumentShareRepresentation(*sharePtr));
+		if (contractId.isEmpty() || sharePtr->GetContractId() == contractId){
+			response.shares->push_back(CreateDocumentShareRepresentation(*sharePtr, m_documentShareManagerCompPtr.GetPtr(), tenantId));
+		}
 	}
 
 	return response;
@@ -88,7 +91,23 @@ sdl::V1_0::imtbase::CSetDocumentSharesStatusPayload CDocumentShareControllerComp
 		return response;
 	}
 
-	response.success = m_documentShareManagerCompPtr->SetShareStatus(shareIds, shareStatus);
+	// The owner is told of the shares whose status this changes only
+	QByteArrayList changedShareIds;
+	for (const imtauth::IDocumentShareInfoSharedPtr& sharePtr : GetShares(shareIds)){
+		if (sharePtr->GetStatus() != shareStatus){
+			changedShareIds.append(sharePtr->GetShareId());
+		}
+	}
+
+	// A nullable payload field tells whether it is set, not its value: the result is kept apart
+	const bool isDone = m_documentShareManagerCompPtr->SetShareStatus(shareIds, shareStatus);
+	response.success = isDone;
+	if (isDone && shareStatus != imtauth::IDocumentShareInfo::DSS_PENDING){
+		const imtauth::IContractEventInfo::EventType eventType = shareStatus == imtauth::IDocumentShareInfo::DSS_DECLINED
+					? imtauth::IContractEventInfo::ET_DOCUMENT_SHARES_DECLINED
+					: imtauth::IContractEventInfo::ET_DOCUMENT_SHARES_ACCEPTED;
+		RecordShareEvents(m_contractDocumentJournalCompPtr.GetPtr(), gqlRequest, eventType, GetShares(changedShareIds), true);
+	}
 
 	return response;
 }
@@ -120,6 +139,86 @@ sdl::V1_0::imtbase::CSetDocumentShareGroupsPayload CDocumentShareControllerComp:
 }
 
 
+sdl::V1_0::imtbase::CSetDocumentShareDistributionPayload CDocumentShareControllerComp::OnSetDocumentShareDistribution(
+			const sdl::V1_0::imtbase::CSetDocumentShareDistributionGqlRequest& setDocumentShareDistributionRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	sdl::V1_0::imtbase::CSetDocumentShareDistributionPayload response;
+	response.success = false;
+
+	sdl::V1_0::imtbase::SetDocumentShareDistributionRequestArguments arguments = setDocumentShareDistributionRequest.GetRequestedArguments();
+	QByteArrayList shareIds;
+	if (arguments.input->shareIds){
+		shareIds = arguments.input->shareIds->ToList();
+	}
+
+	QByteArrayList groupIds;
+	if (arguments.input->groupIds){
+		groupIds = arguments.input->groupIds->ToList();
+	}
+
+	imtauth::IDocumentShareInfo::DistributionMode mode = imtauth::IDocumentShareInfo::DDM_UNDISTRIBUTED;
+	const QString modeName = arguments.input->distributionMode.value_or(QString());
+	if (!DocumentDistributionModeFromString(modeName, mode)){
+		errorMessage = QStringLiteral("Invalid distribution '%1'").arg(modeName);
+		return response;
+	}
+
+	if (!CheckShareSide(gqlRequest, shareIds, SSI_TARGET, errorMessage)){
+		return response;
+	}
+
+	response.success = m_documentShareManagerCompPtr->SetShareDistribution(shareIds, mode, groupIds);
+
+	return response;
+}
+
+
+sdl::V1_0::imtbase::CUpdateDocumentSharesPayload CDocumentShareControllerComp::OnUpdateDocumentShares(
+			const sdl::V1_0::imtbase::CUpdateDocumentSharesGqlRequest& updateDocumentSharesRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	sdl::V1_0::imtbase::CUpdateDocumentSharesPayload response;
+	response.success = false;
+
+	sdl::V1_0::imtbase::UpdateDocumentSharesRequestArguments arguments = updateDocumentSharesRequest.GetRequestedArguments();
+	QByteArrayList shareIds;
+	if (arguments.input->shareIds){
+		shareIds = arguments.input->shareIds->ToList();
+	}
+
+	const imtauth::IDocumentShareInfo::AccessLevel accessLevel = DocumentAccessLevelFromString(arguments.input->accessLevel.value_or(QString()));
+	if (accessLevel == imtauth::IDocumentShareInfo::DAL_NONE){
+		errorMessage = QStringLiteral("Invalid access level");
+		return response;
+	}
+
+	const QString validUntilText = arguments.input->validUntil.value_or(QString());
+	const QDateTime validUntil = QDateTime::fromString(validUntilText, Qt::ISODateWithMs);
+	if (!validUntilText.isEmpty() && (!validUntil.isValid() || validUntil <= QDateTime::currentDateTimeUtc())){
+		errorMessage = QStringLiteral("Invalid expiration time '%1'").arg(validUntilText);
+		return response;
+	}
+
+	if (!CheckShareSide(gqlRequest, shareIds, SSI_OWNER, errorMessage)){
+		return response;
+	}
+
+	const bool isDone = m_documentShareManagerCompPtr->UpdateShares(shareIds, accessLevel, validUntil, arguments.input->message.value_or(QString()));
+	response.success = isDone;
+	if (!isDone){
+		response.errorMessage = QStringLiteral("The document shares could not be changed");
+	}
+	else{
+		RecordShareEvents(m_contractDocumentJournalCompPtr.GetPtr(), gqlRequest, imtauth::IContractEventInfo::ET_DOCUMENT_SHARES_CHANGED, GetShares(shareIds), false);
+	}
+
+	return response;
+}
+
+
 sdl::V1_0::imtbase::CRemoveOrganizationDocumentSharesPayload CDocumentShareControllerComp::OnRemoveOrganizationDocumentShares(
 			const sdl::V1_0::imtbase::CRemoveOrganizationDocumentSharesGqlRequest& removeOrganizationDocumentSharesRequest,
 			const ::imtgql::CGqlRequest& gqlRequest,
@@ -138,13 +237,32 @@ sdl::V1_0::imtbase::CRemoveOrganizationDocumentSharesPayload CDocumentShareContr
 		return response;
 	}
 
-	response.success = m_documentShareManagerCompPtr->RemoveShares(shareIds);
+	const imtauth::DocumentShares removedShares = GetShares(shareIds);
+	const bool isDone = m_documentShareManagerCompPtr->RemoveShares(shareIds);
+	response.success = isDone;
+	if (isDone){
+		RecordShareEvents(m_contractDocumentJournalCompPtr.GetPtr(), gqlRequest, imtauth::IContractEventInfo::ET_DOCUMENT_SHARES_REVOKED, removedShares, false);
+	}
 
 	return response;
 }
 
 
 // private methods
+
+imtauth::DocumentShares CDocumentShareControllerComp::GetShares(const QByteArrayList& shareIds) const
+{
+	imtauth::DocumentShares retVal;
+	for (const QByteArray& shareId : shareIds){
+		imtauth::IDocumentShareInfoUniquePtr sharePtr = m_documentShareManagerCompPtr->GetShare(shareId);
+		if (sharePtr.IsValid()){
+			retVal.append(imtauth::IDocumentShareInfoSharedPtr::CreateFromUnique(std::move(sharePtr)));
+		}
+	}
+
+	return retVal;
+}
+
 
 bool CDocumentShareControllerComp::CheckShareSide(const imtgql::CGqlRequest& gqlRequest, const QByteArrayList& shareIds, ShareSide side, QString& errorMessage) const
 {
@@ -161,7 +279,7 @@ bool CDocumentShareControllerComp::CheckShareSide(const imtgql::CGqlRequest& gql
 		const QByteArray sideTenantId = !sharePtr.IsValid() ? QByteArray() : side == SSI_OWNER ? sharePtr->GetOwnerTenantId() : sharePtr->GetTargetTenantId();
 		if (sideTenantId.isEmpty() || sideTenantId != tenantId){
 			errorMessage = side == SSI_OWNER
-						? QStringLiteral("Only the organization owning the document can remove its shares")
+						? QStringLiteral("Only the organization owning the document can change or remove its shares")
 						: QStringLiteral("Only the organization receiving the document can change its share");
 			return false;
 		}

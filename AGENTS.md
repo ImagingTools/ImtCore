@@ -73,3 +73,21 @@ When completing a task, the agent should provide:
 - The files changed
 - Tests run or why tests were not run
 - Any remaining risks or follow-up work
+
+## 10. Compositions (`.acc` and `.accl`)
+
+- Servers and applications are assembled from components in `.acc` composites, not in code. Prefer a configurable component over a subclass of one-line overrides.
+- Attributes, references and factories set in an `.acc` follow the declaration in the component header (the `I_ATTR`, `I_TEXTATTR`, `I_REF`, `I_FACT` macros), not the C++ type behind it. This applies to the `Type` of an attribute and to its multiplicity and interface. Check the component header, or a composition that already uses the same component, before writing an entry.
+
+### Layout of a composition
+
+A composition is a visual schema. Every `.acc` has a sibling `.accl` with a `PositionMap` of `X`/`Y` per element, and one more `PositionMap` per `EmbededRegistry` (spelled like that in the files). When a change adds, removes or renames components in an `.acc`, change its `.accl` in the same commit: the layout is part of the work, not a cosmetic follow-up. A change that only edits attributes or connections of existing components does not need an `.accl` change.
+
+- **Every element has an entry, and nothing else does.** A new element gets a position. A removed or renamed element loses or changes its entry. Embedded registries have their own `PositionMap` with their own origin, never the coordinates of the parent.
+- **Grid and canvas.** `X` and `Y` are multiples of 25, never negative, and inside the extent the existing compositions use: `X` up to about 1300, `Y` growing downwards, preferably not beyond 900. Never place elements at `0, 0`, at a default, or outside the canvas.
+- **No two elements on one spot or on top of each other.** Keep at least 175 between elements in one row and at least 75 between elements in one column, which is one row of the editor grid. The usual spacing is 250 and 125.
+- **Layers, top to bottom.** Entry and aggregating components (demultiplexers, joiners, root handlers) go on the top rows, the components they use below them, and leaf components (parameters, locations, constants) at the bottom. Components of the same role share a row. Put a new element next to the one that references it, in the free slot of its role, so that the connections stay short.
+- **Group instead of stacking.** A registry has about 5 elements, up to 25 at most. Once it grows beyond about 12 or contains a group that belongs together (a repository with its delegate and extractors, a handler with its permissions and headers provider), make that group its own composition: an embedded registry placed as one element, or a new `.acc` / `.accl` pair next to the others. Do not append a feature to the end of a large flat registry, and do not pile it into one corner of the canvas.
+- **Touch only what the change touches.** Do not move untouched elements, and do not re-align a composition on the side. If a registry has to be reorganized, do it in its own commit and say so.
+- **Check before you finish.** In each `.accl` you changed: every element of the `.acc` has exactly one entry, no coordinates repeat, all values are on the 25 grid and inside the canvas, and the spacing rule holds. Report what you checked. If you could not open the schema in the editor, say the layout is unchecked visually.
+- **Fix broken layouts you find.** Many existing compositions have elements at `0, 0`, outside the canvas, off the grid or on top of each other. When you change a composition and find such a layout, fix the affected elements in the same change, or in a separate commit if there are many, and say so in the summary. This is the exception to the rule above about not moving untouched elements.

@@ -13,6 +13,29 @@ namespace imtgql
 class CGqlRequestContextManager
 {
 public:
+	// Carries the upstream status alongside the legacy QString& handler output.
+	class ForwardedErrorScope
+	{
+	public:
+		ForwardedErrorScope(const QByteArray& token, QString& errorMessage);
+		~ForwardedErrorScope();
+		ForwardedErrorScope(const ForwardedErrorScope&) = delete;
+		ForwardedErrorScope& operator=(const ForwardedErrorScope&) = delete;
+
+		bool IsUnauthorized() const;
+
+	private:
+		friend class CGqlRequestContextManager;
+		ForwardedErrorScope* m_previousPtr;
+		QByteArray m_token;
+		QString& m_errorMessage;
+		bool m_isUnauthorized = false;
+	};
+
+	// Pass the servlet's original error output by reference. The last call for that output replaces
+	// the previous status, so report the upstream result that the handler actually returns.
+	static void SetForwardedError(const IGqlContext* contextPtr, const QString& errorMessage, int httpStatus);
+
 	static void SetContext(const IGqlContext* contextPtr)
 	{
 		if (contextPtr == nullptr) {
@@ -35,6 +58,7 @@ public:
 
 private:
 	static thread_local istd::TSharedInterfacePtr<IGqlContext> s_context;
+	static thread_local ForwardedErrorScope* s_forwardedErrorPtr;
 };
 
 

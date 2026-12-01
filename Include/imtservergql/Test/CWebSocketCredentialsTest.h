@@ -52,4 +52,7 @@ private slots:
 	void CollectionNotificationContainsOnlyIdentifiers();
 	void ReconnectInvalidatesCacheAndRechecksAccess();
 	void ForwardedRefusalKeepsItsCode();
+	void SharedBridgeSubscriptionsDeliverOnceAndStopAtLastRelease();
+	void ForwardedHttpRefusal_data();
+	void ForwardedHttpRefusal();
 };

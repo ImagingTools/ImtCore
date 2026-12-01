@@ -87,13 +87,13 @@ bool CGqlPublisherCompBase::RegisterSubscription(
 	// Duplicate check
 	const QByteArray connectionId = GetConnectionId(networkRequest);
 	Q_ASSERT(!connectionId.isEmpty());
-	bool isAdded = false;
+	RequestNetworks* matchingEntryPtr = nullptr;
 	for (RequestNetworks& entry : m_registeredSubscribers) {
-		if (!entry.gqlRequest.IsEqual(gqlRequest)) {
-			continue;
+		if (matchingEntryPtr == nullptr && entry.gqlRequest.IsEqual(gqlRequest)){
+			matchingEntryPtr = &entry;
 		}
 
-		QList<const imtrest::IRequest*>& requests = entry.networkRequests[subscriptionId];
+		const QList<const imtrest::IRequest*> requests = entry.networkRequests.value(subscriptionId);
 		for (const imtrest::IRequest* requestPtr : requests) {
 			Q_ASSERT(requestPtr != nullptr);
 			if (requestPtr == nullptr) {
@@ -107,14 +107,12 @@ bool CGqlPublisherCompBase::RegisterSubscription(
 				return false;
 			}
 		}
-
-		requests.append(&networkRequest);
-		isAdded = true;
-
-		break;
 	}
 
-	if (!isAdded) {
+	if (matchingEntryPtr != nullptr){
+		matchingEntryPtr->networkRequests[subscriptionId].append(&networkRequest);
+	}
+	else{
 		RequestNetworks newEntry;
 		newEntry.gqlRequest.CopyFrom(gqlRequest);
 		newEntry.networkRequests.insert(subscriptionId, QList<const imtrest::IRequest*>() << &networkRequest);

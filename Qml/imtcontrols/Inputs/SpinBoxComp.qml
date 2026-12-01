@@ -49,7 +49,8 @@ Item {
 
         anchors.fill: parent;
 
-        color: Style.inputBackgroundColor;
+        // A read-only spin box looks like a read-only text field
+        color: spinBox.editable ? Style.inputBackgroundColor : Style.alternateBaseColor;
         radius: Style.textFieldRadius;
         border.width: 1;
         border.color: Style.inputBorderColor;
@@ -143,7 +144,9 @@ Item {
             anchors.rightMargin: 2*mainRec.border.width;
 
             color: "transparent";
-            width: Style.buttonWidthS;
+            // The step buttons are hidden while the value cannot be changed
+            visible: spinBox.editable;
+            width: spinBox.editable ? Style.buttonWidthS : 0;
             height: parent.height - 2*mainRec.border.width;
             
             Column {

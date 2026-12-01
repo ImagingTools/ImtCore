@@ -43,6 +43,35 @@ the behavior is identical to previous releases (no policy enforcement).
 | `MinPasswordAge` | Integer | 0 | Minimum password age in days before the password may be changed again (0 = disabled). Prevents rapid cycling to defeat the history check. Not applied to administrator-initiated changes or required changes. |
 | `MaxPasswordAge` | Integer | 0 | Maximum password age in days before the password expires (0 = disabled). |
 | `ExpirationWarningPeriod` | Integer | 14 | Number of days before expiration during which the user is prompted to change the password (0 = disabled). |
+| `UseCommonPasswordList` | Boolean | true | Refuse the passwords of the compiled-in list of frequently used and easily guessed passwords (`BlocklistedPassword`), in addition to `BlocklistFilePath`. |
+
+### Settings of the server
+
+Four values can also come from text parameters, so an administrator can change them at run time (for example in a
+configurator) without a new composite. They are read on every check and take precedence over the attributes:
+
+| Reference | Overrides | Bounds |
+| --- | --- | --- |
+| `MinPasswordLengthParam` | `MinPasswordLength` | 8 to `MaxPasswordLength`; a lower value is raised to 8 (NIST SP 800-63B) |
+| `PasswordHistoryDepthParam` | `PasswordHistoryDepth` | 0 to 24 (each remembered hash costs one verification of a salted hash) |
+| `MinPasswordAgeParam` | `MinPasswordAge` | 0 to 3650 days |
+| `MaxPasswordAgeParam` | `MaxPasswordAge` | 0 to 3650 days, 0 = no expiry |
+
+An empty value or one that is not a whole number falls back to the attribute. A lower history depth trims the history
+of a user at his next password change. `UsersPage` and `AuthorizationController` export the references under the same
+names.
+
+### Frequently used passwords
+
+The list (`Include/imtauth/CommonPasswords.cpp`, about 16 700 entries of at least 8 characters) is compiled in, so a
+server without network access has it. It holds:
+- the most common passwords of published breach statistics;
+- common German and Russian words and names, and the product names;
+- each of these with the usual digit, year and symbol suffixes, and doubled;
+- keyboard walks, digit and letter runs, repetitions.
+
+The comparison ignores the case. NIST SP 800-63B 3.1.1.2 asks for such a check. A larger corpus can be added with
+`BlocklistFilePath`.
 
 These defaults live in `imtauth::PasswordPolicyDefaults` and are used both in `I_ASSIGN` and
 wherever an unset attribute is read. ACF applies an `I_ASSIGN` default only to **obligatory**

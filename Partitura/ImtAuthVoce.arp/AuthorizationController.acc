@@ -157,19 +157,31 @@
                     <AttributeInfo Id="MaxPasswordAge" Type="Integer" ExportId="MaxPasswordAge">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="MaxPasswordAgeParam" Type="Reference" ExportId="MaxPasswordAgeParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="MaxPasswordLength" Type="Integer" ExportId="MaxPasswordLength">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="MinPasswordAge" Type="Integer" ExportId="MinPasswordAge">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="MinPasswordAgeParam" Type="Reference" ExportId="MinPasswordAgeParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="MinPasswordLength" Type="Integer" ExportId="MinPasswordLength">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="MinPasswordLengthParam" Type="Reference" ExportId="MinPasswordLengthParam">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="PasswordHasher" Type="Reference" ExportId="PasswordHasher">
                         <Data IsEnabled="true" Value="PasswordHasher"/>
                     </AttributeInfo>
                     <AttributeInfo Id="PasswordHistoryDepth" Type="Integer" ExportId="PasswordHistoryDepth">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="PasswordHistoryDepthParam" Type="Reference" ExportId="PasswordHistoryDepthParam">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="RejectLoginAsPassword" Type="Boolean" ExportId="RejectLoginAsPassword">
@@ -185,6 +197,9 @@
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="RequireUppercase" Type="Boolean" ExportId="RequireUppercase">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="UseCommonPasswordList" Type="Boolean" ExportId="UseCommonPasswordList">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                 </AttributeInfoMap>
