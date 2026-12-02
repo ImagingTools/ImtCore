@@ -2,6 +2,9 @@
 #include "CLdapUserGroupSynchronizerTest.h"
 
 
+// STL includes
+#include <algorithm>
+
 // Qt includes
 #include <QtCore/QSet>
 #include <QtCore/QUuid>
@@ -718,6 +721,46 @@ void CLdapUserGroupSynchronizerTest::testGetMirroredLdapGroups()
 }
 
 
+void CLdapUserGroupSynchronizerTest::testGetStoredLdapGroupSids()
+{
+	CFixture fixture;
+
+	fixture.AddInternalGroup("Internal");
+
+	imtauth::CLdapUserGroupSynchronizerComp::LdapGroups ldapGroups;
+	ldapGroups << MakeLdapGroup("S-1-5-21-1", "App Root");
+	ldapGroups << MakeLdapGroup("S-1-5-21-2", "App Child", {"S-1-5-21-1"});
+	QVERIFY(fixture.synchronizer->SynchronizeGroups(ldapGroups));
+
+	// The mirrors store the SID, it is read in addition to the groups of the name filter.
+	const imtauth::IUserGroupInfo* rootPtr = fixture.GetGroup(imtauth::CLdapUserGroupSynchronizerComp::GetGroupObjectId("S-1-5-21-1"));
+	QVERIFY(rootPtr != nullptr);
+	QCOMPARE(rootPtr->GetSid(), QByteArray("S-1-5-21-1"));
+
+	QByteArrayList sids;
+	QVERIFY(fixture.synchronizer->GetStoredLdapGroupSids(sids));
+	std::sort(sids.begin(), sids.end());
+	QCOMPARE(sids, QByteArrayList({"S-1-5-21-1", "S-1-5-21-2"}));
+
+	// A mirror stored without SID (older version) is only found by reading all groups.
+	const QByteArray legacyId = imtauth::CLdapUserGroupSynchronizerComp::GetGroupObjectId("S-1-5-21-9");
+	imtauth::CIdentifiableUserGroupInfo legacyGroup;
+	legacyGroup.SetObjectUuid(legacyId);
+	legacyGroup.SetId(legacyId);
+	legacyGroup.SetName("Legacy");
+	legacyGroup.AddToSystem(LdapSystemInfo());
+	fixture.groups->InsertNewObject("Group", "Legacy", QString(), &legacyGroup, legacyId);
+
+	QVERIFY(!fixture.synchronizer->GetStoredLdapGroupSids(sids));
+
+	// The next synchronization stores the SID of the existing mirror.
+	ldapGroups << MakeLdapGroup("S-1-5-21-9", "Legacy", {}, false);
+	QVERIFY(fixture.synchronizer->SynchronizeGroups(ldapGroups));
+	QVERIFY(fixture.synchronizer->GetStoredLdapGroupSids(sids));
+	QCOMPARE(sids.count(), 3);
+}
+
+
 void CLdapUserGroupSynchronizerTest::testSynchronize_OmitsNestingCycles()
 {
 	CFixture fixture;
@@ -1085,6 +1128,18 @@ void CLdapUserGroupSynchronizerTest::testGetSearchFilter()
 	// Special characters of the filter syntax are literal characters of the name.
 	QCOMPARE(imtauth::CLdapUserGroupSynchronizerComp::GetSearchFilter("a.b(c)"), QString("(&(objectCategory=group)(name=a.b\\28c\\29))"));
 	QCOMPARE(imtauth::CLdapUserGroupSynchronizerComp::GetSearchFilter("A\\B"), QString("(&(objectCategory=group)(name=A\\5cB))"));
+
+	// The existing mirrors are queried by SID in addition to the name filter, invalid and duplicate SIDs are ignored.
+	QCOMPARE(
+				imtauth::CLdapUserGroupSynchronizerComp::GetSearchFilter("App*", {"S-1-5-21-1", "S-1-5-21-2"}),
+				QString("(&(objectCategory=group)(|(name=App*)(objectSid=S-1-5-21-1)(objectSid=S-1-5-21-2)))"));
+	QCOMPARE(
+				imtauth::CLdapUserGroupSynchronizerComp::GetSearchFilter("App*", {"S-1-5-21-1)(name=*", "", "S-1-5-21-1", "S-1-5-21-1"}),
+				QString("(&(objectCategory=group)(|(name=App*)(objectSid=S-1-5-21-1)))"));
+	QCOMPARE(
+				imtauth::CLdapUserGroupSynchronizerComp::GetSearchFilter("App*", {"invalid"}),
+				QString("(&(objectCategory=group)(name=App*))"));
+	QCOMPARE(imtauth::CLdapUserGroupSynchronizerComp::GetSearchFilter("*", {"S-1-5-21-1"}), QString("(objectCategory=group)"));
 }
 
 
