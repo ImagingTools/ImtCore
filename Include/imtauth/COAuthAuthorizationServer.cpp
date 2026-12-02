@@ -765,6 +765,20 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ShowAuthoriza
 
 	const QString messageHtml = message.isEmpty() ? QString() : QStringLiteral("<p class=\"error\">%1</p>").arg(message.toHtmlEscaped());
 
+	// System use notification (IEC 62443-4-2 CR 1.12), shown before the sign-in
+	IOAuthUserAuthenticator::SystemUseNotification notification;
+	if (m_authenticatorPtr != nullptr){
+		m_authenticatorPtr->GetSystemUseNotification(notification);
+	}
+
+	QString notificationHtml;
+	if (!notification.text.isEmpty()){
+		notificationHtml = QStringLiteral("<div class=\"notice\">%1</div>").arg(notification.text.toHtmlEscaped());
+		if (notification.isAcknowledgmentRequired){
+			notificationHtml += QStringLiteral("<label class=\"accept\"><input type=\"checkbox\" name=\"accept_notice\" value=\"1\" required> I have read and accept the notice above</label>");
+		}
+	}
+
 	const QString page = QStringLiteral(
 				"<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
 				"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
@@ -774,7 +788,9 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ShowAuthoriza
 				"h1{font-size:20px;margin:0 0 12px}p{margin:0 0 12px;line-height:1.5}.error{color:#b00020}"
 				"label{display:block;margin:12px 0 4px}input[type=text],input[type=password]{width:100%;padding:8px;box-sizing:border-box;border:1px solid #bbb;border-radius:4px}"
 				".buttons{display:flex;gap:8px;margin-top:20px}button{flex:1;padding:10px;border-radius:4px;border:1px solid #888;background:#fff;cursor:pointer}"
-				"button.allow{background:#1a5fb4;border-color:#1a5fb4;color:#fff}</style>"
+				"button.allow{background:#1a5fb4;border-color:#1a5fb4;color:#fff}"
+				".notice{max-height:200px;overflow:auto;white-space:pre-wrap;padding:8px;margin:12px 0 0;border:1px solid #bbb;border-radius:4px}"
+				".accept{display:flex;gap:8px;align-items:flex-start}</style>"
 				"</head><body><main>"
 				"<h1>Sign in to %1</h1>"
 				"<p><b>%2</b> wants to use %1 with your account and your permissions.</p>"
@@ -782,6 +798,7 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ShowAuthoriza
 				"%4"
 				"<form method=\"post\" autocomplete=\"on\">"
 				"<input type=\"hidden\" name=\"request_id\" value=\"%5\">"
+				"%6"
 				"<label for=\"login\">User name</label><input type=\"text\" id=\"login\" name=\"login\" autocomplete=\"username\" required>"
 				"<label for=\"password\">Password</label><input type=\"password\" id=\"password\" name=\"password\" autocomplete=\"current-password\" required>"
 				"<div class=\"buttons\"><button type=\"submit\" name=\"action\" value=\"deny\" formnovalidate>Deny</button>"
@@ -791,7 +808,8 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ShowAuthoriza
 					pending.clientName.toHtmlEscaped(),
 					redirectHost.toHtmlEscaped(),
 					messageHtml,
-					QString::fromLatin1(requestId));
+					QString::fromLatin1(requestId),
+					notificationHtml);
 
 	HttpResponse response;
 	response.status = HS_OK;
@@ -858,7 +876,10 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::CompleteAutho
 		return CreatePageResponse(HS_INTERNAL_ERROR, QStringLiteral("Sign-in not available"), QStringLiteral("The server cannot sign in users at the moment."));
 	}
 
-	const IOAuthUserAuthenticator::AuthenticationResult result = m_authenticatorPtr->Authenticate(login, password, pending.productId);
+	// The page requires the check box when the acknowledgment is required; the sign-in itself enforces it
+	const bool isSystemUseNotificationAccepted = params.value("accept_notice") == "1";
+
+	const IOAuthUserAuthenticator::AuthenticationResult result = m_authenticatorPtr->Authenticate(login, password, pending.productId, isSystemUseNotificationAccepted);
 	if (result.status != IOAuthUserAuthenticator::AS_OK || result.userId.isEmpty()){
 		// Only wrong credentials count: a failed check is not the fault of the user
 		bool isExhausted = false;

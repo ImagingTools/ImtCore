@@ -2,6 +2,10 @@
 #pragma once
 
 
+// ACF includes
+#include <iprm/IEnableableParam.h>
+#include <iprm/ITextParam.h>
+
 // ImtCore includes
 #include <imtservergql/CGqlRequestHandlerCompBase.h>
 #include <imtauth/IPasswordPolicy.h>
@@ -19,8 +23,8 @@ namespace imtauthgql
 
 
 /**
-	Base of CAuthorizationControllerComp with the references to tenants, delegated access, password policy and external
-	sign-in. The references are split from the controller to keep the number of static objects of the component
+	Base of CAuthorizationControllerComp with the references to tenants, delegated access, password policy, external
+	sign-in and the system use notification. The references are split from the controller to keep the number of static objects of the component
 	registration of a single class within the compiler limits (MSVC C2603).
 */
 class CAuthorizationControllerCompBase: public sdl::V1_0::imtauth::CAuthorizationGqlHandlerCompBase
@@ -36,6 +40,8 @@ public:
 		I_ASSIGN(m_roleInfoProviderCompPtr, "RoleInfoProvider", "Role info provider (used for delegated role product validation)", false, "RoleInfoProvider");
 		I_ASSIGN(m_passwordPolicyCompPtr, "PasswordPolicy", "Password policy for password lifetime checks", false, "PasswordPolicy");
 		I_ASSIGN(m_externalLoginControllerCompPtr, "ExternalLoginController", "Sign-in with external identity providers", false, "ExternalLoginController");
+		I_ASSIGN(m_systemUseNotificationTextParamCompPtr, "SystemUseNotificationTextParam", "System use notification shown before the sign-in (IEC 62443-4-2 CR 1.12); empty: none", false, "SystemUseNotificationTextParam");
+		I_ASSIGN(m_systemUseNotificationAcknowledgmentParamCompPtr, "SystemUseNotificationAcknowledgmentParam", "The sign-in needs the acceptance of the system use notification", false, "SystemUseNotificationAcknowledgmentParam");
 	I_END_COMPONENT;
 
 protected:
@@ -46,6 +52,8 @@ protected:
 	I_REF(imtauth::IRoleInfoProvider, m_roleInfoProviderCompPtr);
 	I_REF(imtauth::IPasswordPolicy, m_passwordPolicyCompPtr);
 	I_REF(imtauth::IExternalLoginController, m_externalLoginControllerCompPtr);
+	I_REF(iprm::ITextParam, m_systemUseNotificationTextParamCompPtr);
+	I_REF(iprm::IEnableableParam, m_systemUseNotificationAcknowledgmentParamCompPtr);
 };
 
 
