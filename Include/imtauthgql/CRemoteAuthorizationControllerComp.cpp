@@ -162,6 +162,15 @@ sdl::V1_0::imtauth::CExternalLoginProviderList CRemoteAuthorizationControllerCom
 }
 
 
+sdl::V1_0::imtauth::CSystemUseNotification CRemoteAuthorizationControllerComp::OnGetSystemUseNotification(
+			const sdl::V1_0::imtauth::CGetSystemUseNotificationGqlRequest& /*getSystemUseNotificationRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CSystemUseNotification>(gqlRequest, errorMessage);
+}
+
+
 sdl::V1_0::imtauth::CExternalIdentityList CRemoteAuthorizationControllerComp::OnGetExternalIdentities(
 			const sdl::V1_0::imtauth::CGetExternalIdentitiesGqlRequest& /*getExternalIdentitiesRequest*/,
 			const ::imtgql::CGqlRequest& gqlRequest,

@@ -22,6 +22,10 @@ private slots:
 	void testTenantFilter_SerializeRoundTrip();
 	void testTenantFilter_SerializationDiffersBySharing();
 	void testTenantFilter_CopyFrom();
+
+	// The decision of a party of a contract about the documents shared with it
+	void testPartyPrivateInfo_ReadsARecordWithoutTheDocumentDistribution();
+	void testPartyPrivateInfo_KeepsTheDocumentDistribution();
 };
 
 

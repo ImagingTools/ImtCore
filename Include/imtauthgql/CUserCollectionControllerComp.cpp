@@ -15,6 +15,8 @@
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Users.h>
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtauth/CollectionSelection.h>
+#include <imtauth/PasswordHashUtils.h>
+#include <imtauth/UserIdentifiers.h>
 #include <imtauth/PasswordPolicyUtils.h>
 #include <imtauth/CUserInfo.h>
 #include <imtgql/IGqlContext.h>
@@ -67,37 +69,11 @@ bool CUserCollectionControllerComp::FillObjectFromRepresentation(
 		return false;
 	}
 
-	imtbase::IComplexCollectionFilter::FieldFilter fieldFilter;
-	fieldFilter.fieldId = "Id";
-	fieldFilter.filterValue = username;
-	
-	imtbase::IComplexCollectionFilter::FilterExpression groupFilter;
-	groupFilter.fieldFilters << fieldFilter;
-	
-	imtbase::CComplexCollectionFilter complexFilter;
-	complexFilter.SetFilterExpression(groupFilter);
+	// The login is unique without regard to case (IEC 62443-4-2 CR 1.4)
+	if (!imtauth::UserIdentifiers::IsLoginAvailable(*m_objectCollectionCompPtr, username, newObjectId, errorMessage)){
+		SendWarningMessage(0, errorMessage, "CUserCollectionControllerComp");
 
-	iprm::CParamsSet filterParam;
-	filterParam.SetEditableParameter("ComplexFilter", &complexFilter);
-
-	imtbase::IObjectCollection::Ids userIds = m_objectCollectionCompPtr->GetElementIds(0, -1, &filterParam);
-	if (!userIds.isEmpty()){
-		QByteArray userObjectId = userIds[0];
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		if (m_objectCollectionCompPtr->GetObjectData(userObjectId, dataPtr)){
-			auto currentUserInfoPtr = dynamic_cast<const imtauth::CUserInfo*>(dataPtr.GetPtr());
-			if (currentUserInfoPtr != nullptr){
-				if (userObjectId != newObjectId){
-					QByteArray currentUsername = currentUserInfoPtr->GetId();
-					if (currentUsername.toLower() == username.toLower()){
-						errorMessage = QT_TR_NOOP("Username already exists");
-						SendWarningMessage(0, errorMessage, "imtauthgql::CUserControllerComp");
-
-						return false;
-					}
-				}
-			}
-		}
+		return false;
 	}
 
 	userInfoPtr->SetId(username);
@@ -504,8 +480,8 @@ istd::IChangeableUniquePtr CUserCollectionControllerComp::CreateObjectFromRepres
 		return nullptr;
 	}
 
-	if (!m_hashCalculatorCompPtr.IsValid()){
-		Q_ASSERT_X(false, "Attribute 'HashCalculator' was not set", "CUserCollectionControllerComp");
+	if (!m_hashCalculatorCompPtr.IsValid() && !m_passwordHasherCompPtr.IsValid()){
+		Q_ASSERT_X(false, "Neither 'PasswordHasher' nor 'HashCalculator' was set", "CUserCollectionControllerComp");
 		return nullptr;
 	}
 
@@ -551,11 +527,15 @@ istd::IChangeableUniquePtr CUserCollectionControllerComp::CreateObjectFromRepres
 			}
 
 			const QByteArray login = *userDataRepresentation.username;
-			const QByteArray passwordHash = m_hashCalculatorCompPtr->GenerateHash(login + password.toUtf8());
-
 			QStringList violatedRuleIds;
-			if (!imtauth::CheckNewPassword(m_passwordPolicyCompPtr.GetPtr(), *userInfoPtr, login, password, passwordHash, violatedRuleIds)){
+			if (!imtauth::CheckNewPassword(m_passwordPolicyCompPtr.GetPtr(), *userInfoPtr, login, password, violatedRuleIds)){
 				errorMessage = QStringLiteral("The password does not fulfill the password policy (%1)").arg(violatedRuleIds.join(", "));
+				return nullptr;
+			}
+
+			const QByteArray passwordHash = imtauth::CreatePasswordHash(m_passwordHasherCompPtr.GetPtr(), m_hashCalculatorCompPtr.GetPtr(), login, password.toUtf8());
+			if (passwordHash.isEmpty()){
+				errorMessage = QStringLiteral("The password could not be hashed");
 				return nullptr;
 			}
 

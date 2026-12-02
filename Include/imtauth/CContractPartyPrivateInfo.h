@@ -33,6 +33,10 @@ public:
 	virtual void SetAllocationGroups(const AllocationGroupsList& value) override;
 	virtual int GetReminderDays() const override;
 	virtual void SetReminderDays(int value) override;
+	virtual int GetDocumentDistributionMode() const override;
+	virtual void SetDocumentDistributionMode(int value) override;
+	virtual QByteArrayList GetDocumentGroupIds() const override;
+	virtual void SetDocumentGroupIds(const QByteArrayList& value) override;
 	virtual QDateTime GetUpdatedAt() const override;
 	virtual void SetUpdatedAt(const QDateTime& value) override;
 
@@ -54,6 +58,8 @@ protected:
 	IContractInfo::Attachments m_attachments;
 	AllocationGroupsList m_allocationGroups;
 	int m_reminderDays;
+	int m_documentDistributionMode;
+	QByteArrayList m_documentGroupIds;
 	QDateTime m_updatedAt;
 };
 

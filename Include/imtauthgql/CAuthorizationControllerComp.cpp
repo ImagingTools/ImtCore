@@ -9,6 +9,7 @@
 // ImtCore includes
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtauth/CUserInfo.h>
+#include <imtauth/SecurityAudit.h>
 #include <imtauth/CUserConnectionInfo.h>
 #include <imtauth/ITenantInfo.h>
 #include <imtauthgql/imtauthgql.h>
@@ -21,6 +22,40 @@ namespace imtauthgql
 
 
 // protected methods
+
+bool CAuthorizationControllerComp::IsSystemUseNotificationAccepted(
+			const istd::TNullableValue<bool>& accepted,
+			const QByteArray& languageId,
+			QString& errorMessage) const
+{
+	if (!IsSystemUseNotificationAcknowledgmentRequired() || (accepted.HasValue() && *accepted)){
+		return true;
+	}
+
+	errorMessage = Translate(QT_TRANSLATE_NOOP("CAuthorizationControllerComp", "Accept the system use notification to sign in"), languageId);
+
+	return false;
+}
+
+
+QString CAuthorizationControllerComp::GetSystemUseNotificationText() const
+{
+	if (!m_systemUseNotificationTextParamCompPtr.IsValid()){
+		return QString();
+	}
+
+	return m_systemUseNotificationTextParamCompPtr->GetText().trimmed();
+}
+
+
+bool CAuthorizationControllerComp::IsSystemUseNotificationAcknowledgmentRequired() const
+{
+	return
+				m_systemUseNotificationAcknowledgmentParamCompPtr.IsValid() &&
+				m_systemUseNotificationAcknowledgmentParamCompPtr->IsEnabled() &&
+				!GetSystemUseNotificationText().isEmpty();
+}
+
 
 bool CAuthorizationControllerComp::ParseDataFromGqlRequest(
 			const imtgql::CGqlRequest& gqlRequest,
@@ -163,6 +198,13 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateAc
 	SendWarningMessage(0,
 					QStringLiteral("Authorization denied for disabled account. Login: '%1'").arg(login),
 					"imtgql::CAuthorizationControllerComp");
+	imtauth::ReportSecurityEvent(
+				m_securityAuditLogCompPtr.GetPtr(),
+				imtauth::SecurityAuditEvents::s_signInDenied,
+				imtauth::ISecurityAuditLog::O_FAILURE,
+				login,
+				login,
+				QStringLiteral("Account disabled"));
 
 	sdl::V1_0::imtauth::CAuthorizationPayload payload;
 	payload.accountDisabled = true;
@@ -187,6 +229,13 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateAc
 	}
 
 	errorMessage = Translate(QT_TRANSLATE_NOOP("CAuthorizationControllerComp", "Too many invalid sign-in attempts. The account is locked. %1"), languageId).arg(retryText);
+	imtauth::ReportSecurityEvent(
+				m_securityAuditLogCompPtr.GetPtr(),
+				imtauth::SecurityAuditEvents::s_signInDenied,
+				imtauth::ISecurityAuditLog::O_FAILURE,
+				login,
+				login,
+				QStringLiteral("Account locked"));
 	SendErrorMessage(0, QStringLiteral("%1 Login: '%2'").arg(errorMessage, QString::fromUtf8(login)), "imtgql::CAuthorizationControllerComp");
 
 	return sdl::V1_0::imtauth::CAuthorizationPayload();
@@ -198,6 +247,14 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateFa
 			QString& errorMessage,
 			const QByteArray& languageId) const
 {
+	imtauth::ReportSecurityEvent(
+				m_securityAuditLogCompPtr.GetPtr(),
+				imtauth::SecurityAuditEvents::s_passwordVerification,
+				imtauth::ISecurityAuditLog::O_FAILURE,
+				login,
+				login,
+				QStringLiteral("Invalid login or password"));
+
 	RegisterAccessAttempt(login, false);
 
 	qint64 remainingLockoutSecs = 0;
@@ -212,6 +269,55 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateFa
 	}
 
 	return CreateInvalidLoginOrPasswordResponse(login, errorMessage, languageId, remainingAttempts, lockoutDurationSecs);
+}
+
+
+sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateUnknownUserResponse(
+			const QByteArray& login,
+			const QByteArray& password,
+			QString& errorMessage,
+			const QByteArray& languageId) const
+{
+	SpendCredentialCheck(login, password);
+
+	return CreateFailedAttemptResponse(login, errorMessage, languageId);
+}
+
+
+bool CAuthorizationControllerComp::CheckUserCredential(
+			const imtauth::IUserInfo& userInfo,
+			const QByteArray& login,
+			const QByteArray& password,
+			QByteArray& activeSystemId) const
+{
+	bool isChecked = false;
+	for (const imtauth::IUserInfo::SystemInfo& systemInfo : userInfo.GetSystemInfos()){
+		if (systemInfo.enabled){
+			isChecked = true;
+
+			if (CheckCredential(systemInfo.systemId, login, password)){
+				activeSystemId = systemInfo.systemId;
+
+				return true;
+			}
+		}
+	}
+
+	// A user without an enabled system cannot sign in, but the answer must take as long as for a wrong password
+	if (!isChecked){
+		SpendCredentialCheck(login, password);
+	}
+
+	return false;
+}
+
+
+void CAuthorizationControllerComp::SpendCredentialCheck(const QByteArray& login, const QByteArray& password) const
+{
+	const int internalIndex = m_systemIdsAttrPtr.FindValue(QByteArray());
+	if (internalIndex >= 0 && internalIndex < m_credentialControllersCompPtr.GetCount()){
+		CheckCredential(QByteArray(), login, password);
+	}
 }
 
 
@@ -308,11 +414,14 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateAu
 		// Every sign-in ends here: the session belongs to the server the request came through
 		const imtgql::IGqlContext* requestContextPtr = imtgql::CGqlRequestContextManager::GetContext();
 		userSession.productId = requestContextPtr != nullptr ? requestContextPtr->GetServerProductId() : QByteArray();
-		if (m_jwtSessionControllerCompPtr->CreateNewSession(objectId, QByteArray(), userSession)){
-			payload.refreshToken = userSession.refreshToken;
-			payload.token = userSession.accessToken;
-			payload.userId = userSession.userId;
+		if (!m_jwtSessionControllerCompPtr->CreateNewSession(objectId, QByteArray(), userSession)){
+			errorMessage = QStringLiteral("Unable to create a session for the user '%1'").arg(QString::fromUtf8(login));
+			return payload;
 		}
+
+		payload.refreshToken = userSession.refreshToken;
+		payload.token = userSession.accessToken;
+		payload.userId = userSession.userId;
 	}
 
 	if (m_userConnectionCollectionCompPtr.IsValid()){
@@ -375,6 +484,14 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateAu
 		SendErrorMessage(0,
 						QStringLiteral("The password has expired and must be changed. Login: '%1'").arg(userInfo.GetId()),
 						"imtgql::CAuthorizationControllerComp");
+		imtauth::ReportSecurityEvent(
+					m_securityAuditLogCompPtr.GetPtr(),
+					imtauth::SecurityAuditEvents::s_signInDenied,
+					imtauth::ISecurityAuditLog::O_FAILURE,
+					userInfo.GetId(),
+					userInfo.GetId(),
+					QStringLiteral("Password expired or must be changed"),
+					productId);
 
 		sdl::V1_0::imtauth::CAuthorizationPayload payload;
 		payload.passwordExpired = true;
@@ -383,6 +500,14 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateAu
 	}
 
 	sdl::V1_0::imtauth::CAuthorizationPayload payload = CreateAuthorizationSuccessfulResponse(userInfo, systemId, productId, errorMessage);
+	imtauth::ReportSecurityEvent(
+				m_securityAuditLogCompPtr.GetPtr(),
+				imtauth::SecurityAuditEvents::s_signIn,
+				errorMessage.isEmpty() ? imtauth::ISecurityAuditLog::O_SUCCESS : imtauth::ISecurityAuditLog::O_FAILURE,
+				userInfo.GetId(),
+				userInfo.GetId(),
+				errorMessage.isEmpty() ? (systemId.isEmpty() ? QStringLiteral("Password") : QStringLiteral("External system '%1'").arg(QString::fromUtf8(systemId))) : errorMessage,
+				productId);
 
 	if (lifetimeStatus == imtauth::IPasswordPolicy::LS_EXPIRES_SOON){
 		payload.passwordExpired = false;
@@ -411,6 +536,11 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::OnAuthor
 		return sdl::V1_0::imtauth::CAuthorizationPayload();
 	}
 
+	const QByteArray languageId = gqlRequest.GetRequestContext() != nullptr ? gqlRequest.GetRequestContext()->GetLanguageId() : QByteArray();
+	if (!IsSystemUseNotificationAccepted(inputArgument->systemUseNotificationAccepted, languageId, errorMessage)){
+		return sdl::V1_0::imtauth::CAuthorizationPayload();
+	}
+
 	QByteArray login;
 	if (inputArgument->login){
 		login = inputArgument->login->toUtf8();
@@ -426,7 +556,6 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::OnAuthor
 		password = inputArgument->password->toUtf8();
 	}
 
-	const QByteArray languageId = gqlRequest.GetRequestContext() != nullptr ? gqlRequest.GetRequestContext()->GetLanguageId() : QByteArray();
 	qint64 remainingLockoutSecs = 0;
 	if (IsAccountLocked(login, &remainingLockoutSecs)){
 		return CreateAccountLockedResponse(login, remainingLockoutSecs, errorMessage, languageId);
@@ -434,7 +563,7 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::OnAuthor
 
 	QByteArray userObjectId = GetUserObjectId(login);
 	if (userObjectId.isEmpty()){
-		return CreateFailedAttemptResponse(login, errorMessage, languageId);
+		return CreateUnknownUserResponse(login, password, errorMessage, languageId);
 	}
 
 	imtauth::CUserInfo* userInfoPtr = nullptr;
@@ -444,20 +573,11 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::OnAuthor
 	}
 
 	if (userInfoPtr == nullptr){
-		return CreateFailedAttemptResponse(login, errorMessage, languageId);
+		return CreateUnknownUserResponse(login, password, errorMessage, languageId);
 	}
 
 	QByteArray activeSystemId;
-	bool ok = false;
-	for (const imtauth::IUserInfo::SystemInfo& systemInfo : userInfoPtr->GetSystemInfos()){
-		if (systemInfo.enabled){
-			if (CheckCredential(systemInfo.systemId, login, password)){
-				ok = true;
-				activeSystemId = systemInfo.systemId;
-				break;
-			}
-		}
-	}
+	const bool ok = CheckUserCredential(*userInfoPtr, login, password, activeSystemId);
 
 	if (!ok){
 		return CreateFailedAttemptResponse(login, errorMessage, languageId);
@@ -490,6 +610,11 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::OnUserTo
 		return sdl::V1_0::imtauth::CAuthorizationPayload();
 	}
 
+	const QByteArray languageId = gqlRequest.GetRequestContext() != nullptr ? gqlRequest.GetRequestContext()->GetLanguageId() : QByteArray();
+	if (!IsSystemUseNotificationAccepted(inputArgument->systemUseNotificationAccepted, languageId, errorMessage)){
+		return sdl::V1_0::imtauth::CAuthorizationPayload();
+	}
+
 	QByteArray login;
 	if (inputArgument->login){
 		login = inputArgument->login->toUtf8();
@@ -505,7 +630,6 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::OnUserTo
 		password = inputArgument->password->toUtf8();
 	}
 
-	const QByteArray languageId = gqlRequest.GetRequestContext() != nullptr ? gqlRequest.GetRequestContext()->GetLanguageId() : QByteArray();
 	qint64 remainingLockoutSecs = 0;
 	if (IsAccountLocked(login, &remainingLockoutSecs)){
 		return CreateAccountLockedResponse(login, remainingLockoutSecs, errorMessage, languageId);
@@ -513,7 +637,7 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::OnUserTo
 
 	QByteArray userObjectId = GetUserObjectId(login);
 	if (userObjectId.isEmpty()){
-		return CreateFailedAttemptResponse(login, errorMessage, languageId);
+		return CreateUnknownUserResponse(login, password, errorMessage, languageId);
 	}
 
 	imtauth::CUserInfo* userInfoPtr = nullptr;
@@ -523,20 +647,11 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::OnUserTo
 	}
 
 	if (userInfoPtr == nullptr){
-		return CreateFailedAttemptResponse(login, errorMessage, languageId);
+		return CreateUnknownUserResponse(login, password, errorMessage, languageId);
 	}
 
 	QByteArray activeSystemId;
-	bool ok = false;
-	for (const imtauth::IUserInfo::SystemInfo& systemInfo : userInfoPtr->GetSystemInfos()){
-		if (systemInfo.enabled){
-			if (CheckCredential(systemInfo.systemId, login, password)){
-				ok = true;
-				activeSystemId = systemInfo.systemId;
-				break;
-			}
-		}
-	}
+	const bool ok = CheckUserCredential(*userInfoPtr, login, password, activeSystemId);
 
 	if (!ok){
 		return CreateFailedAttemptResponse(login, errorMessage, languageId);
@@ -574,6 +689,18 @@ sdl::V1_0::imtauth::CLogoutPayload CAuthorizationControllerComp::OnLogout(
 			return response;
 		}
 	}
+
+	// The login, as in the sign-in event; the user object ID only if the context has no user
+	const imtauth::IUserInfo* userInfoPtr = gqlContextPtr->GetUserInfo();
+	const QByteArray auditUserId = (userInfoPtr != nullptr && !userInfoPtr->GetId().isEmpty()) ? userInfoPtr->GetId() : gqlContextPtr->GetUserId();
+	imtauth::ReportSecurityEvent(
+				m_securityAuditLogCompPtr.GetPtr(),
+				imtauth::SecurityAuditEvents::s_signOut,
+				imtauth::ISecurityAuditLog::O_SUCCESS,
+				auditUserId,
+				auditUserId,
+				QString(),
+				gqlContextPtr->GetProductId());
 
 	response.ok = true;
 
@@ -758,6 +885,22 @@ sdl::V1_0::imtauth::CExternalLoginProviderList CAuthorizationControllerComp::OnG
 }
 
 
+sdl::V1_0::imtauth::CSystemUseNotification CAuthorizationControllerComp::OnGetSystemUseNotification(
+			const sdl::V1_0::imtauth::CGetSystemUseNotificationGqlRequest& /*getSystemUseNotificationRequest*/,
+			const ::imtgql::CGqlRequest& /*gqlRequest*/,
+			QString& /*errorMessage*/) const
+{
+	// Public: it is shown before anybody signs in
+	sdl::V1_0::imtauth::CSystemUseNotification response;
+	const QString text = GetSystemUseNotificationText();
+	response.enabled = !text.isEmpty();
+	response.text = text;
+	response.acknowledgmentRequired = IsSystemUseNotificationAcknowledgmentRequired();
+
+	return response;
+}
+
+
 sdl::V1_0::imtauth::CExternalIdentityList CAuthorizationControllerComp::OnGetExternalIdentities(
 			const sdl::V1_0::imtauth::CGetExternalIdentitiesGqlRequest& /*getExternalIdentitiesRequest*/,
 			const ::imtgql::CGqlRequest& gqlRequest,
@@ -829,8 +972,18 @@ sdl::V1_0::imtauth::CBeginExternalLoginPayload CAuthorizationControllerComp::OnB
 
 	const QByteArray productId = input->productId.HasValue() ? *input->productId : QByteArray();
 
+	const bool isLink = input->link.HasValue() && *input->link;
+	const QByteArray languageId = gqlRequest.GetRequestContext() != nullptr ? gqlRequest.GetRequestContext()->GetLanguageId() : QByteArray();
+	QString notificationError;
+	// Linking an account happens in a session, after the notification was accepted at the sign-in
+	if (!isLink && !IsSystemUseNotificationAccepted(input->systemUseNotificationAccepted, languageId, notificationError)){
+		response.message = notificationError;
+
+		return response;
+	}
+
 	QByteArray linkUserId;
-	if (input->link.HasValue() && *input->link){
+	if (isLink){
 		linkUserId = GetSessionUserId(gqlRequest);
 		if (linkUserId.isEmpty()){
 			response.message = QStringLiteral("Sign in before linking an external account");
@@ -916,6 +1069,14 @@ sdl::V1_0::imtauth::CExternalLoginPayload CAuthorizationControllerComp::OnComple
 
 	QString sessionErrorMessage;
 	sdl::V1_0::imtauth::CAuthorizationPayload authorization = CreateAuthorizationSuccessfulResponse(*userInfoPtr, QByteArray(), result.productId, sessionErrorMessage);
+	imtauth::ReportSecurityEvent(
+				m_securityAuditLogCompPtr.GetPtr(),
+				imtauth::SecurityAuditEvents::s_signIn,
+				sessionErrorMessage.isEmpty() ? imtauth::ISecurityAuditLog::O_SUCCESS : imtauth::ISecurityAuditLog::O_FAILURE,
+				userInfoPtr->GetId(),
+				userInfoPtr->GetId(),
+				sessionErrorMessage.isEmpty() ? QStringLiteral("External identity provider") : sessionErrorMessage,
+				result.productId);
 	if (!sessionErrorMessage.isEmpty()){
 		response.message = sessionErrorMessage;
 

@@ -48,7 +48,6 @@ inline bool CheckNewPassword(
 			const IUserInfo& userInfo,
 			const QByteArray& login,
 			const QString& password,
-			const QByteArray& passwordHash,
 			QStringList& violatedRuleIds)
 {
 	if (passwordPolicyPtr == nullptr){
@@ -59,7 +58,7 @@ inline bool CheckNewPassword(
 		return false;
 	}
 
-	if (passwordPolicyPtr->IsPasswordReused(userInfo, passwordHash)){
+	if (passwordPolicyPtr->IsPasswordReused(userInfo, login, password.toUtf8())){
 		violatedRuleIds << QStringLiteral("PasswordReused");
 
 		return false;

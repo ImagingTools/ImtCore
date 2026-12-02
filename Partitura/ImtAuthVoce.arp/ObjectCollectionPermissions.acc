@@ -252,6 +252,7 @@
                                 <Value>GetElementIds</Value>
                                 <Value>GetDocumentAccess</Value>
                                 <Value>GetDocumentShares</Value>
+                                <Value>GetDocumentShareTargets</Value>
                                 <Value>RevokeDocumentShares</Value>
                                 <Value>ShareDocuments</Value>
                             </Values>
@@ -411,6 +412,24 @@
                         <Data IsEnabled="true" Value="GetDocumentShares"/>
                     </AttributeInfo>
                     <AttributeInfo Id="CommandPermissions" Type="Id[]" ExportId="GetDocumentSharesPermissions">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="GetDocumentShareTargets" PackageId="ImtServerAppPck" ComponentId="SingleCommandPermissionsProvider">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="CommandId" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="GetDocumentShareTargets"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="CommandPermissions" Type="Id[]" ExportId="GetDocumentShareTargetsPermissions">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">

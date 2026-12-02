@@ -47,12 +47,45 @@ protected:
 				const sdl::V1_0::imtauth::CUpdateTenantFromRepresentationGqlRequest& updateTenantFromRepresentationRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CTenantProperties OnGetTenantProperties(
+				const sdl::V1_0::imtauth::CGetTenantPropertiesGqlRequest& getTenantPropertiesRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtbase::CDocumentOperationStatus OnSetTenantProperties(
+				const sdl::V1_0::imtauth::CSetTenantPropertiesGqlRequest& setTenantPropertiesRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 
 	// reimplemented (imtdoc::IDocumentServiceEventHandler)
 	virtual bool ProcessEvent(imtdoc::CEventBase* eventPtr) override;
 
 private:
-	// The ownership and the scope change past the open documents, so they take both from the storage.
+	// What the user of a request may do in an open organization document
+	struct EditorAccess
+	{
+		bool isSystemAdmin = false;
+		bool isCreator = false;
+		bool isOwner = false;
+		bool isAdmin = false;
+		bool isMember = false;
+		// The product permissions scoped to the organization, plus the organization permissions of the membership
+		QByteArrayList permissions;
+	};
+
+	// The open organization document the request reads: a copy synchronized with the storage, invalid with the reason when refused
+	istd::IChangeableSharedPtr GetReadableTenantDocument(
+				const QByteArray& documentId,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const;
+	EditorAccess GetEditorAccess(const imtauth::ITenantInfo& tenant, const ::imtgql::CGqlRequest& gqlRequest) const;
+	// Writes the changed copy to the open document and saves a stored organization; a refused save restores the document
+	bool CommitTenantDocument(
+				const QByteArray& userLogin,
+				const QByteArray& documentId,
+				const istd::IChangeable& changedDocument,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const;
+	// The ownership, the scope and the properties change past the open documents, so they are taken from the storage.
 	void SyncStoredData(imtauth::ITenantInfo& tenant) const;
 
 	I_REF(imtdoc::IDocumentService, m_documentManagerCompPtr);

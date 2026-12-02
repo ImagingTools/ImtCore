@@ -29,6 +29,8 @@
 #include <imtauth/CLdapCredentialControllerComp.h>
 #include <imtauth/CCredentialControllerComp.h>
 #include <imtauth/CAccountLockoutControllerComp.h>
+#include <imtauth/CSecurityAuditLogComp.h>
+#include <imtauth/CSettingsAuditComp.h>
 #include <imtauth/CPasswordPolicyControllerComp.h>
 #include <imtauth/CLdapUserCollectionJoinerComp.h>
 #include <imtauth/CLdapUserGroupSynchronizerComp.h>
@@ -44,6 +46,7 @@
 #include <imtauth/CUserActionManagerComp.h>
 #include <imtauth/CPersonalAccessToken.h>
 #include <imtauth/CPersonalAccessTokenManagerComp.h>
+#include <imtauth/COAuthRecord.h>
 #include <imtauth/CPersonalAccessTokenMetaInfoCreatorComp.h>
 #include <imtauth/CExternalIdentity.h>
 #include <imtauth/CExternalIdentityManagerComp.h>
@@ -138,6 +141,8 @@ typedef imtauth::CCredentialControllerComp CredentialController;
 typedef imtauth::CPasswordPolicyControllerComp PasswordPolicy;
 typedef imtauth::CLdapCredentialControllerComp LdapCredentialController;
 typedef imtauth::CAccountLockoutControllerComp AccountLockoutController;
+typedef imtauth::CSecurityAuditLogComp SecurityAuditLog;
+typedef imtauth::CSettingsAuditComp SettingsAudit;
 typedef imtauth::CLdapUserCollectionJoinerComp LdapUserCollectionJoiner;
 typedef imtauth::CLdapUserGroupSynchronizerComp LdapUserGroupSynchronizer;
 typedef imtauth::CUserChangeGeneratorComp UserChangeGenerator;
@@ -162,6 +167,7 @@ typedef icomp::TModelCompWrap<
 						istd::IChangeable>> PersonalAccessToken;
 typedef icomp::TModelCompWrap<imtauth::CPersonalAccessTokenManagerComp> PersonalAccessTokenManager;
 typedef imtauth::CPersonalAccessTokenMetaInfoCreatorComp PersonalAccessTokenMetaInfoCreator;
+typedef icomp::TModelCompWrap<imtauth::COAuthRecordComp> OAuthRecord;
 typedef icomp::TModelCompWrap<
 			icomp::TMakeComponentWrap <
 						imtauth::CExternalIdentity,

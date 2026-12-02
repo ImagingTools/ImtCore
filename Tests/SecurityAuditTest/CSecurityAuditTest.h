@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
+#pragma once
+
+// Qt includes
+#include <QtCore/QObject>
+#include <QtCore/QTemporaryDir>
+#include <QtTest/QtTest>
+
+
+/**
+	Test of the security audit trail: the JSON line of an event, masking of secrets, the file with its permissions and
+	rotation, the opt-out, the events of a user change and of a settings change.
+*/
+class CSecurityAuditTest: public QObject
+{
+	Q_OBJECT
+
+private slots:
+	void testEventLine_Fields();
+	void testSanitize_MasksSecrets();
+	void testFile_WritesLinesOwnerOnly();
+	void testFile_RotatesBySize();
+	void testOptOut_WritesNothing();
+	void testUserChange_CreatedPasswordAndRights();
+	void testUserChange_RenewedHashIsNoPasswordChange();
+	void testSettings_ReportsChangedGroupsOnly();
+};
+
+

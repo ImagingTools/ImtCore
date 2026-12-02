@@ -52,6 +52,7 @@
 #include <imtbase/imtbase.h>
 #include <imtclientgql/IGqlClient.h>
 #include <imtclientgql/CApiClientComp.h>
+#include <imtclientgql/CAsyncApiClientComp.h>
 #include <imtclientgql/CGqlClientSyncAdapterComp.h>
 #include <imtclientgql/CGqlObjectCollectionComp.h>
 #include <imtgql/CGqlContext.h>
@@ -3188,6 +3189,7 @@ void CAuthorizationRenewalTest::SessionAuthorizationHttpTransportFailure()
 	const bool expectedDenied = httpStatus == 401 || httpStatus == 403;
 	const auto result = client->SendRequest(requestPtr);
 	QCOMPARE(bool(result), httpStatus == 200);
+	QCOMPARE(result.httpStatus, httpStatus);
 	QCOMPARE(result.errorCategory == imtclientgql::IGqlClient::EC_ACCESS_DENIED, expectedDenied);
 	QCOMPARE(bool(client->SendRequest(requestPtr)), httpStatus == 200);
 
@@ -3226,6 +3228,17 @@ void CAuthorizationRenewalTest::SessionAuthorizationHttpTransportFailure()
 		QVERIFY(!userPtr.IsValid());
 	}
 	QCOMPARE(requests, 5);
+
+	icomp::TSimSharedComponentPtr<imtclientgql::CAsyncApiClientComp> asyncClient;
+	asyncClient->SetRef("ProtocolEngine", protocol);
+	asyncClient->InitComponent();
+	const auto future = asyncClient->SendRequest(requestPtr);
+	QTRY_VERIFY_WITH_TIMEOUT(future.isFinished(), 5000);
+	QCOMPARE(future.resultCount(), 1);
+	const auto asyncResult = future.result();
+	QCOMPARE(asyncResult.httpStatus, httpStatus);
+	QCOMPARE(asyncResult.errorCategory, result.errorCategory);
+	QCOMPARE(requests, 6);
 }
 
 

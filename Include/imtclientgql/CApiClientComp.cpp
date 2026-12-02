@@ -50,6 +50,7 @@ IGqlClient::GqlResult CApiClientComp::SendRequest(GqlRequestPtr requestPtr, imtb
 				requestTimer.start();
 				QNetworkReply* replyPtr = imtcom::CRequestSender::DoSyncPost(*networkRequestPtr, requestPtr->GetQuery(), m_timeout);
 				if (replyPtr != nullptr){
+					retVal.httpStatus = replyPtr->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
 					QNetworkReply::NetworkError error = replyPtr->error();
 					if (error == QNetworkReply::NoError){
 						QByteArray payload = replyPtr->readAll();
@@ -61,7 +62,7 @@ IGqlClient::GqlResult CApiClientComp::SendRequest(GqlRequestPtr requestPtr, imtb
 						category = istd::IInformationProvider::IC_INFO;
 					}
 					else{
-						const int status = replyPtr->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+						const int status = retVal.httpStatus;
 						// DoSyncPost aborts a running reply when its wait expires.
 						const bool isTimeout = error == QNetworkReply::TimeoutError
 									|| (error == QNetworkReply::OperationCanceledError && m_timeout > 0 && requestTimer.elapsed() >= m_timeout);

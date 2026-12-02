@@ -45,6 +45,9 @@ A `ComplexFilter` must select the same rows on PostgreSQL, SQLite and DuckDB.
 | A non-UUID value in a UUID column is an SQL error on PostgreSQL. | Use `imtauth::CollectionSelection::SelectIds`, which returns no rows for such a value. |
 | A collection that does not know a filter returns every id. | Always verify the loaded objects as well. |
 
+To find a value without regard to case, do not rely on `LIKE` / `ILIKE`. Store a key of the value in a column of its
+own and compare it exactly, like `LoginKey` and `RoleIdKey` (`imtauthdb::IdentifierKeyColumn`).
+
 **Known limitation:** the duplicate-name check of organizations (`ITenantManager::FindTenantIdsByName`) does not find duplicates on SQLite that differ only in the case of non-ASCII letters.
 
 ## 5. When you add a helper, use it everywhere

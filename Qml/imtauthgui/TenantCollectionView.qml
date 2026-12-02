@@ -667,6 +667,7 @@ RemoteCollectionView {
 					id: tenantEditor
 					apiClient: container.tenantManagementApiClient
 					contractsApiClient: container.contractsApiClient
+					propertiesControllerComp: tenantPropertiesControllerFactory
 					contractToOpenId: tenantEditor.tenantData && tenantEditor.tenantData.m_id === container.__notificationTenantId
 						&& AuthorizationController.getTenantId() === container.__notificationTenantId ? container.__notificationContractId : ""
 
@@ -711,6 +712,15 @@ RemoteCollectionView {
 				id: tenantDataControllerFactory
 
 				TenantRepresentationController {
+					collectionId: container.collectionId
+					permissionPath: container.permissionPath
+				}
+			}
+
+			Component {
+				id: tenantPropertiesControllerFactory
+
+				TenantPropertiesRepresentationController {
 					collectionId: container.collectionId
 					permissionPath: container.permissionPath
 				}

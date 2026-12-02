@@ -451,5 +451,8 @@
         <Component ExportedId="NotificationSender" ComponentId="PumaClientEngine/NotificationSender"/>
         <Component ExportedId="TicketNotificationProducer" ComponentId="DeskController/TicketNotificationProducer"/>
         <Component ExportedId="RemoteContractController" ComponentId="PumaClientEngine/RemoteContractController"/>
+        <Component ExportedId="RemoteContractDocumentJournal" ComponentId="PumaClientEngine/RemoteContractDocumentJournal"/>
+        <Component ExportedId="ServerCredential" ComponentId="PumaClientEngine/ServerCredential"/>
+        <Component ExportedId="PumaSubscriptionManager" ComponentId="PumaClientEngine/SubscriptionManager"/>
     </ExportedComponents>
 </Acf>

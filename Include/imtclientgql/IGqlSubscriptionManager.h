@@ -31,6 +31,8 @@ public:
 		One subscription may be shared between clients with an equivalent request, so the
 		same ID can be returned to several of them; unregistering one does not affect the
 		others.
+		Implementations may coalesce repeated registrations of the same client into
+		one callback. Callers must release each successful registration.
 
 		\return The subscription ID, or an empty QByteArray if registration failed --
 			nothing was registered and no callback will be delivered.
@@ -42,9 +44,9 @@ public:
 	/**
 		Unregisters \a subscriptionClient from \a subscriptionId.
 
-		Revocation is synchronous: once this returns, no callback to the client for this
-		subscription will start and none is still executing -- so the caller may destroy
-		the client immediately.
+		Revocation is synchronous: after the client's last registration is released,
+		no callback to the client for this subscription will start and none is still
+		executing -- so the caller may destroy the client immediately.
 
 		The one exception is a callback running on the calling thread, i.e. unregistering
 		from inside one. That is allowed and must not block, but the callback is the

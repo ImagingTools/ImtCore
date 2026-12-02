@@ -3,6 +3,7 @@
 
 
 // ImtCore includes
+#include <imtauth/IPasswordHashStore.h>
 #include <imtdb/CSqlDatabaseDocumentDelegateComp.h>
 
 
@@ -10,12 +11,16 @@ namespace imtauthdb
 {
 
 
-class CUserDatabaseDelegateComp: public imtdb::CSqlDatabaseDocumentDelegateComp
+/** Stores a case-folded login key for every user revision. */
+class CUserDatabaseDelegateComp:
+			public imtdb::CSqlDatabaseDocumentDelegateComp,
+			virtual public imtauth::IPasswordHashStore
 {
 public:
 	typedef imtdb::CSqlDatabaseDocumentDelegateComp BaseClass;
 
 	I_BEGIN_COMPONENT(CUserDatabaseDelegateComp)
+		I_REGISTER_INTERFACE(imtauth::IPasswordHashStore);
 		I_ASSIGN(m_userGroupDatabaseDelegateCompPtr, "UserGroupDatabaseSqlDelegate", "User group database sql delegate", false, "UserGroupDatabaseSqlDelegate");
 		I_ASSIGN(m_userGroupCollectionCompPtr, "UserGroupCollection", "User group collection", false, "UserGroupCollection");
 	I_END_COMPONENT
@@ -44,9 +49,21 @@ public:
 	virtual QByteArray CreateJoinTablesQuery() const override;
 	virtual QByteArray GetCustomColumnsQuery() const override;
 
+	// reimplemented (imtauth::IPasswordHashStore)
+	virtual bool ReplacePasswordHash(const QByteArray& userObjectId, const QByteArray& oldHash, const QByteArray& newHash) const override;
+
 protected:
+	// reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)
+	virtual bool CreateTableIfNeeded() override;
+
 	// reimplemented (imtdb::CSqlDatabaseDocumentDelegateCompBase)
 	virtual QString CreateTenantBindingFilterQuery(const QByteArray& tenantId, imtauth::TenantFilterMode filterMode = imtauth::TFM_INCLUDE) const override;
+	virtual QVariantMap GetAdditionalInsertValues(const istd::IChangeable& object) const override;
+	virtual QString CreateJsonExtractSql(
+				const QString& jsonName,
+				const QString& key,
+				QMetaType::Type metaType = QMetaType::QString,
+				const QString& tableAlias = QString()) const override;
 
 private:
 	I_REF(imtdb::ISqlDatabaseObjectDelegate, m_userGroupDatabaseDelegateCompPtr);

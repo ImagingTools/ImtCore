@@ -113,6 +113,10 @@ protected:
 				const sdl::V1_0::imtbase::CGetDocumentSharesGqlRequest& getDocumentSharesRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtbase::CGetDocumentShareTargetsPayload OnGetDocumentShareTargets(
+				const sdl::V1_0::imtbase::CGetDocumentShareTargetsGqlRequest& getDocumentShareTargetsRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtbase::CShareDocumentsPayload OnShareDocuments(
 				const sdl::V1_0::imtbase::CShareDocumentsGqlRequest& shareDocumentsRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,

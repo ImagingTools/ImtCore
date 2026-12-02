@@ -12,6 +12,7 @@
 
 // ImtCore includes
 #include <imtauth/IAccountLockoutController.h>
+#include <imtauth/ISecurityAuditLog.h>
 
 
 namespace imtauth
@@ -38,6 +39,7 @@ public:
 		I_ASSIGN(m_maxFailedAttemptsAttrPtr, "MaxFailedAttempts", "Maximum number of consecutive invalid access attempts before the account is locked (0 disables the lockout)", false, 5);
 		I_ASSIGN(m_failedAttemptsPeriodAttrPtr, "FailedAttemptsPeriod", "Time period (in secs) within which consecutive invalid access attempts are counted", false, 5 * 60);
 		I_ASSIGN(m_lockoutDurationAttrPtr, "LockoutDuration", "Time period (in secs) for which access is denied after the limit has been reached (0 locks the account until it is unlocked by an administrator)", false, 15 * 60);
+		I_ASSIGN(m_securityAuditLogCompPtr, "SecurityAuditLog", "Security audit trail: locked and unlocked accounts", false, "SecurityAuditLog");
 	I_END_COMPONENT;
 
 	// reimplemented (imtauth::IAccountLockoutController)
@@ -65,6 +67,7 @@ private:
 	I_ATTR(int, m_maxFailedAttemptsAttrPtr);
 	I_ATTR(int, m_failedAttemptsPeriodAttrPtr);
 	I_ATTR(int, m_lockoutDurationAttrPtr);
+	I_REF(imtauth::ISecurityAuditLog, m_securityAuditLogCompPtr);
 
 	mutable QMutex m_mutex;
 	mutable QHash<QByteArray, AccountState> m_accountStates;

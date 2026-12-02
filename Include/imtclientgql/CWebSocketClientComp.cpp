@@ -136,8 +136,8 @@ bool CWebSocketClientComp::SendRequestNoWait(GqlRequestPtr requestPtr, imtbase::
 
 bool CWebSocketClientComp::SendData(const QByteArray& data) const
 {
-	// Runs directly in the component's thread, queued from any other thread
-	QMetaObject::invokeMethod(const_cast<CWebSocketClientComp*>(this), [this, data](){ m_webSocket.sendTextMessage(data); });
+	// Keep frames ordered with those queued by callers on other threads.
+	QMetaObject::invokeMethod(const_cast<CWebSocketClientComp*>(this), [this, data](){ m_webSocket.sendTextMessage(data); }, Qt::QueuedConnection);
 
 	return true;
 }

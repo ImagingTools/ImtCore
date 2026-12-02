@@ -52,6 +52,7 @@
 #include <imtauthgql/CConnectedProductCollectionDocumentServiceComp.h>
 #include <imtauthgql/CClientRequestPersonalAccessTokenManagerComp.h>
 #include <imtauthgql/CExternalLoginCallbackServletComp.h>
+#include <imtauthgql/COAuthServletComp.h>
 #include <imtauthgql/CTenantCollectionControllerComp.h>
 #include <imtauthgql/CTenantMetaInfoDelegateComp.h>
 #include <imtauthgql/CTenantCollectionDocumentServiceComp.h>
@@ -76,6 +77,7 @@
 #include <imtauthgql/CTenantDirectoryControllerComp.h>
 #include <imtauthgql/CContractNotificationPublisherComp.h>
 #include <imtauthgql/CRemoteContractControllerComp.h>
+#include <imtauthgql/CRemoteContractDocumentJournalComp.h>
 #include <imtauthgql/CRemoteContractCatalogControllerComp.h>
 #include <imtauthgql/CRemoteTenantDirectoryControllerComp.h>
 
@@ -132,6 +134,7 @@ typedef imtauthgql::CTenantDirectoryCollectionControllerComp TenantDirectoryColl
 typedef imtauthgql::CConnectedProductCollectionDocumentServiceComp ConnectedProductCollectionDocumentService;
 typedef icomp::TModelCompWrap<imtauthgql::CClientRequestPersonalAccessTokenManagerComp> ClientRequestPersonalAccessTokenManager;
 typedef imtauthgql::CExternalLoginCallbackServletComp ExternalLoginCallbackServlet;
+typedef imtauthgql::COAuthServletComp OAuthServlet;
 typedef imtauthgql::CTenantCollectionControllerComp TenantCollectionController;
 typedef imtauthgql::CTenantMetaInfoDelegateComp TenantMetaInfoDelegate;
 typedef imtauthgql::CTenantCollectionDocumentServiceComp TenantCollectionDocumentService;
@@ -156,6 +159,7 @@ typedef imtauthgql::CContractCatalogControllerComp ContractCatalogController;
 typedef imtauthgql::CTenantDirectoryControllerComp TenantDirectoryController;
 typedef imtauthgql::CContractNotificationPublisherComp ContractNotificationPublisher;
 typedef imtauthgql::CRemoteContractControllerComp RemoteContractController;
+typedef imtauthgql::CRemoteContractDocumentJournalComp RemoteContractDocumentJournal;
 typedef imtauthgql::CRemoteContractCatalogControllerComp RemoteContractCatalogController;
 typedef imtauthgql::CRemoteTenantDirectoryControllerComp RemoteTenantDirectoryController;
 
