@@ -43,6 +43,9 @@
                     <AttributeInfo Id="PersonalAccessTokenManager" Type="Reference" ExportId="PersonalAccessTokenManager">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="SecurityAuditLog" Type="Reference" ExportId="SecurityAuditLog">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="SystemIds" Type="Id[]" ExportId="">
                         <Data IsEnabled="true">
                             <Values>

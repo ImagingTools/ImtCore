@@ -12,6 +12,7 @@
 #include <imtauth/CollectionSelection.h>
 #include <imtauth/PasswordHashUtils.h>
 #include <imtauth/PasswordPolicyUtils.h>
+#include <imtauth/SecurityAudit.h>
 #include <imtservergql/imtservergql.h>
 
 
@@ -202,6 +203,24 @@ sdl::V1_0::imtauth::CChangePasswordPayload CUserControllerComp::OnChangePassword
 					QStringList() << QStringLiteral("StorageError"));
 	}
 
+	// A change by the user with his old password, or a reset by an administrator or through the account recovery
+	const bool isReset = isAdminRequest || isRecovery;
+
+	// The login of the actor, as in the other events; an anonymous recovery is made by the account itself
+	QByteArray actorId = login;
+	const imtauth::IUserInfo* actorInfoPtr = (gqlContextPtr != nullptr) ? gqlContextPtr->GetUserInfo() : nullptr;
+	if (actorInfoPtr != nullptr && !actorInfoPtr->GetId().isEmpty()){
+		actorId = actorInfoPtr->GetId();
+	}
+
+	imtauth::ReportSecurityEvent(
+				m_securityAuditLogCompPtr.GetPtr(),
+				isReset ? imtauth::SecurityAuditEvents::s_passwordReset : imtauth::SecurityAuditEvents::s_passwordChanged,
+				imtauth::ISecurityAuditLog::O_SUCCESS,
+				actorId,
+				login,
+				isRecovery ? QStringLiteral("Account recovery with an e-mail code") : (isAdminRequest ? QStringLiteral("Set by an administrator") : QString()));
+
 	payload.success = true;
 
 	return payload;
@@ -355,6 +374,25 @@ sdl::V1_0::imtauth::CRegisterUserPayload CUserControllerComp::OnRegisterUser(
 
 		return sdl::V1_0::imtauth::CRegisterUserPayload();
 	}
+
+	// A signed-in caller creates the account for someone else; without one it is a self-registration
+	QByteArray actorId = *userData.username;
+	QString details = QStringLiteral("Self-registration");
+	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
+	const imtauth::IUserInfo* actorInfoPtr = (gqlContextPtr != nullptr) ? gqlContextPtr->GetUserInfo() : nullptr;
+	if (actorInfoPtr != nullptr && !actorInfoPtr->GetId().isEmpty()){
+		actorId = actorInfoPtr->GetId();
+		details = IsSuperuserRequest(gqlRequest) ? QStringLiteral("Created by an administrator") : QStringLiteral("Created by a signed-in user");
+	}
+
+	imtauth::ReportSecurityEvent(
+				m_securityAuditLogCompPtr.GetPtr(),
+				imtauth::SecurityAuditEvents::s_userCreated,
+				imtauth::ISecurityAuditLog::O_SUCCESS,
+				actorId,
+				*userData.username,
+				details,
+				productId);
 
 	return response;
 }
@@ -621,6 +659,14 @@ sdl::V1_0::imtauth::CCreateSuperuserPayload CUserControllerComp::OnCreateSuperus
 		response.message = QStringLiteral("Unable to insert superuser to user collection");
 		return retVal;
 	}
+
+	imtauth::ReportSecurityEvent(
+				m_securityAuditLogCompPtr.GetPtr(),
+				imtauth::SecurityAuditEvents::s_userCreated,
+				imtauth::ISecurityAuditLog::O_SUCCESS,
+				QByteArray(),
+				login,
+				QStringLiteral("Superuser created at setup"));
 
 	response.success = true;
 

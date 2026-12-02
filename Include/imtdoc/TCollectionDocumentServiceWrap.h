@@ -879,6 +879,7 @@ inline void TCollectionDocumentServiceWrap<Base>::DoSaveDocument(
 									newName,
 									savedSourceRef,
 									false);
+						event.SetSavedDocumentData(documentSnapshotPtr);
 						handlerPtr->ProcessEvent(&event);
 					}
 				}
@@ -944,6 +945,7 @@ inline void TCollectionDocumentServiceWrap<Base>::DoSaveDocument(
 							resultDocumentName,
 							imtdoc::ObjectIdToSourceRef(savedObjectId),
 							false);
+				event.SetSavedDocumentData(documentSnapshotPtr);
 				handlerPtr->ProcessEvent(&event);
 			}
 		}
