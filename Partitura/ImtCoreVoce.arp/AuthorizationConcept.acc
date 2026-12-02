@@ -74,7 +74,7 @@
                     <AttributeInfo Id="PasswordHasher" Type="Reference" ExportId="PasswordHasher">
                         <Data IsEnabled="true" Value="PasswordHasher"/>
                     </AttributeInfo>
-                    <AttributeInfo Id="PasswordHashStore" Type="Reference" ExportId="PasswordHashStore">
+                    <AttributeInfo Id="PasswordHashStore" Type="Reference" ExportId="UserCollection">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="UserCollection" Type="Reference" ExportId="UserCollection">

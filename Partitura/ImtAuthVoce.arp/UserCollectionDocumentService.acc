@@ -235,7 +235,7 @@
                     <AttributeInfo Id="PasswordHasher" Type="Reference" ExportId="PasswordHasher">
                         <Data IsEnabled="true" Value="PasswordHasher"/>
                     </AttributeInfo>
-                    <AttributeInfo Id="PasswordHashStore" Type="Reference" ExportId="PasswordHashStore">
+                    <AttributeInfo Id="PasswordHashStore" Type="Reference" ExportId="UserRepository">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="PasswordPolicy" Type="Reference" ExportId="PasswordPolicy">

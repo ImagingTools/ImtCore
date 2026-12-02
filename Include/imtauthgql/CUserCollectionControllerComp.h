@@ -4,8 +4,7 @@
 
 // ImtCore includes
 #include <imtservergql/CObjectCollectionControllerCompBase.h>
-#include <imtcrypt/IHashGenerator.h>
-#include <imtcrypt/IPasswordHasher.h>
+#include <imtauthgql/CUserCollectionPasswordHashingCompBase.h>
 #include <imtauth/IUserGroupInfoProvider.h>
 #include <imtauth/IDelegatedAccess.h>
 #include <imtauth/ITenantMembershipManager.h>
@@ -23,17 +22,15 @@ namespace imtauthgql
 {
 
 
-class CUserCollectionControllerComp: public sdl::V1_0::imtauth::CUserCollectionControllerCompBase
+class CUserCollectionControllerComp: public CUserCollectionPasswordHashingCompBase
 {
 public:
-	typedef sdl::V1_0::imtauth::CUserCollectionControllerCompBase BaseClass;
+	typedef CUserCollectionPasswordHashingCompBase BaseClass;
 
 	I_BEGIN_COMPONENT(CUserCollectionControllerComp);
 		I_ASSIGN(m_roleInfoProviderCompPtr, "RoleInfoProvider", "Role info provider", true, "RoleInfoProvider");
 		I_ASSIGN(m_userGroupInfoProviderCompPtr, "UserGroupInfoProvider", "User group info provider", true, "UserGroupInfoProvider");
 		I_ASSIGN(m_userInfoFactCompPtr, "UserFactory", "Factory used for creation of the new user instance", true, "UserFactory");
-		I_ASSIGN(m_hashCalculatorCompPtr, "HashCalculator", "Generator of the hashes of the older format (MD5 of login and password), used without a password hasher", false, "HashCalculator");
-		I_ASSIGN(m_passwordHasherCompPtr, "PasswordHasher", "Password hashing (salted PBKDF2) of new passwords", false, "PasswordHasher");
 		I_ASSIGN(m_delegatedAccessCompPtr, "DelegatedAccess", "Permissions given to the users by the contracts of the organizations", false, "ContractDelegatedAccess");
 		I_ASSIGN(m_membershipManagerCompPtr, "MembershipManager", "Tenant membership manager for auto-adding membership on user creation", false, "MembershipManager");
 		I_ASSIGN(m_membershipCollectionCompPtr, "MembershipCollection", "Membership collection for direct purge of user memberships on delete", false, "MembershipCollection");
@@ -143,8 +140,6 @@ protected:
 	I_REF(imtauth::IRoleInfoProvider, m_roleInfoProviderCompPtr);
 	I_REF(imtauth::IUserGroupInfoProvider, m_userGroupInfoProviderCompPtr);
 	I_FACT(imtauth::IUserInfo, m_userInfoFactCompPtr);
-	I_REF(imtcrypt::IHashGenerator, m_hashCalculatorCompPtr);
-	I_REF(imtcrypt::IPasswordHasher, m_passwordHasherCompPtr);
 	I_REF(imtauth::IDelegatedAccess, m_delegatedAccessCompPtr);
 	I_REF(imtauth::ITenantMembershipManager, m_membershipManagerCompPtr);
 	I_REF(imtbase::IObjectCollection, m_membershipCollectionCompPtr);

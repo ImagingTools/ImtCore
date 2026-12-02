@@ -144,7 +144,5 @@
         <Interface InterfaceId="imtdb::ISqlDatabaseObjectCollection" ComponentId="Repository"/>
         <Interface InterfaceId="imtdb::ISqlDatabaseObjectDelegate" ComponentId="UserDatabaseDelegate"/>
     </ExportedInterfaces>
-    <ExportedComponents>
-        <Component ExportedId="PasswordHashStore" ComponentId="UserDatabaseDelegate"/>
-    </ExportedComponents>
+    <ExportedComponents/>
 </Acf>

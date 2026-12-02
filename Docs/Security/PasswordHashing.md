@@ -119,13 +119,13 @@ too, with their own hasher as the default. A product that uses several of these 
 all of them, for example `AuthorizationConcept/PasswordHasher`: then the iteration count is set in one place, and the
 limit of parallel derivations holds for the whole server instead of once per composite.
 
-`CredentialController` and `UserCollectionDocumentService` have an optional `PasswordHashStore` reference. The same
-composites export it as `PasswordHashStore`. `UserSqlRepository` and `SQLiteUserRepository` export their user
-database delegate as the component `PasswordHashStore` and as the interface `imtauth::IPasswordHashStore`;
-`AdministrationRepositories` passes it on. `AdministrationPage` wires the store of its user repository into
-`UsersPage`. A product wires it into `AuthorizationConcept`, `AuthorizationController` and
-`UserCollectionDocumentService` from its user repository, for example `UserSqlRepository/PasswordHashStore`; until
-then these composites do not renew old hashes.
+`CredentialController` and `UserCollectionDocumentService` have an optional `PasswordHashStore` reference. The
+composites export it under the same name as their user collection (`UserCollection` in `AuthorizationConcept` and
+`AuthorizationController`, `UserRepository` in `UsersPage` and `UserCollectionDocumentService`), so a product wires
+nothing extra. `UserSqlRepository` and `SQLiteUserRepository` export the interface `imtauth::IPasswordHashStore` of
+their user database delegate, and the store is found in the user repository itself. A user collection without this
+interface (a remote collection, a cache in front of the repository) leaves the reference empty; then old hashes are
+verified but not renewed.
 
 The user editor (`UserCollectionDocumentService`) refuses to set a password of an internal user when neither
 `PasswordHasher` nor `HashCalculator` is wired, instead of skipping it. It renews the hash of an unchanged password only

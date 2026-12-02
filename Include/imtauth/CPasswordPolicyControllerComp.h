@@ -60,6 +60,8 @@ public:
 		I_ASSIGN(m_passwordHistoryDepthParamCompPtr, "PasswordHistoryDepthParam", "Remembered password generations, a setting of the server (0-24); PasswordHistoryDepth when unset or not a number", false, "PasswordHistoryDepthParam");
 		I_ASSIGN(m_minPasswordAgeParamCompPtr, "MinPasswordAgeParam", "Minimum password age in days, a setting of the server; MinPasswordAge when unset or not a number", false, "MinPasswordAgeParam");
 		I_ASSIGN(m_maxPasswordAgeParamCompPtr, "MaxPasswordAgeParam", "Maximum password age in days (0 = no expiry), a setting of the server; MaxPasswordAge when unset or not a number", false, "MaxPasswordAgeParam");
+		I_ASSIGN(m_passwordHasherCompPtr, "PasswordHasher", "Password hashing, to recognize a reused password among salted hashes", false, "PasswordHasher");
+		I_ASSIGN(m_hashCalculatorCompPtr, "HashCalculator", "Generator of the hashes of the older format (MD5 of login and password), used without a password hasher", false, "HashCalculator");
 	I_END_COMPONENT;
 
 protected:
@@ -67,6 +69,9 @@ protected:
 	I_REF(iprm::ITextParam, m_passwordHistoryDepthParamCompPtr);
 	I_REF(iprm::ITextParam, m_minPasswordAgeParamCompPtr);
 	I_REF(iprm::ITextParam, m_maxPasswordAgeParamCompPtr);
+	// In the base class: one more reference in the component exceeds the MSVC limit of local statics (C2603)
+	I_REF(imtcrypt::IPasswordHasher, m_passwordHasherCompPtr);
+	I_REF(imtcrypt::IHashGenerator, m_hashCalculatorCompPtr);
 };
 
 
@@ -103,8 +108,6 @@ public:
 		I_ASSIGN(m_passwordHistoryDepthAttrPtr, "PasswordHistoryDepth", "Number of previous password generations that may not be reused (0 = disabled)", false, PasswordPolicyDefaults::PASSWORD_HISTORY_DEPTH);
 		I_ASSIGN(m_minPasswordAgeAttrPtr, "MinPasswordAge", "Minimum password age in days before the password may be changed again (0 = disabled)", false, PasswordPolicyDefaults::MIN_PASSWORD_AGE);
 		I_ASSIGN(m_maxPasswordAgeAttrPtr, "MaxPasswordAge", "Maximum password age in days before the password expires (0 = disabled)", false, PasswordPolicyDefaults::MAX_PASSWORD_AGE);
-		I_ASSIGN(m_passwordHasherCompPtr, "PasswordHasher", "Password hashing, to recognize a reused password among salted hashes", false, "PasswordHasher");
-		I_ASSIGN(m_hashCalculatorCompPtr, "HashCalculator", "Generator of the hashes of the older format (MD5 of login and password), used without a password hasher", false, "HashCalculator");
 		I_ASSIGN(m_expirationWarningPeriodAttrPtr, "ExpirationWarningPeriod", "Number of days before expiration to prompt the user to change the password (0 = disabled)", false, PasswordPolicyDefaults::EXPIRATION_WARNING_PERIOD);
 	I_END_COMPONENT;
 
@@ -135,8 +138,6 @@ private:
 	I_ATTR(int, m_minPasswordAgeAttrPtr);
 	I_ATTR(int, m_maxPasswordAgeAttrPtr);
 	I_ATTR(int, m_expirationWarningPeriodAttrPtr);
-	I_REF(imtcrypt::IPasswordHasher, m_passwordHasherCompPtr);
-	I_REF(imtcrypt::IHashGenerator, m_hashCalculatorCompPtr);
 
 private:
 	int GetMinPasswordLength() const;

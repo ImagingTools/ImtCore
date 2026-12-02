@@ -55,9 +55,6 @@
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
-                    <AttributeInfo Id="PasswordHashStore" Type="Reference" ExportId="">
-                        <Data IsEnabled="true" Value="Repositories/UserSqlRepository/PasswordHashStore"/>
-                    </AttributeInfo>
                     <AttributeInfo Id="ProductId" Type="Id" ExportId="ProductId">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -300,9 +297,6 @@
                         <Data IsEnabled="true" Flags="0">
                             <AttributeInfoMap>
                                 <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
-                                    <Data IsEnabled="false"/>
-                                </AttributeInfo>
-                                <AttributeInfo Id="PasswordHashStore" Type="Reference" ExportId="PasswordHashStore">
                                     <Data IsEnabled="false"/>
                                 </AttributeInfo>
                                 <AttributeInfo Id="RoleInfoProvider" Type="Reference" ExportId="">
