@@ -40,6 +40,12 @@ static const inline QByteArray s_userCreated = QByteArrayLiteral("UserCreated");
 /// Administrator flag, roles, groups, permissions or account state of a user changed
 static const inline QByteArray s_userRightsChanged = QByteArrayLiteral("UserRightsChanged");
 static const inline QByteArray s_configurationChanged = QByteArrayLiteral("ConfigurationChanged");
+/// A code of the second factor was checked: a wrong one (failure) or a used recovery code (success)
+static const inline QByteArray s_secondFactorVerification = QByteArrayLiteral("SecondFactorVerification");
+static const inline QByteArray s_secondFactorEnrolled = QByteArrayLiteral("SecondFactorEnrolled");
+/// The second factor was removed by its user or reset by an administrator
+static const inline QByteArray s_secondFactorRemoved = QByteArrayLiteral("SecondFactorRemoved");
+static const inline QByteArray s_recoveryCodesRenewed = QByteArrayLiteral("RecoveryCodesRenewed");
 
 } // namespace SecurityAuditEvents
 

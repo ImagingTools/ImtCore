@@ -36,6 +36,12 @@ public:
 		\return False on a wrong key, a changed value or changed associated data.
 	*/
 	static bool Decrypt(const QByteArray& key, const QByteArray& encrypted, const QByteArray& associatedData, QByteArray& plainText);
+
+	/**
+		New random key of KEY_SIZE bytes.
+		\return Empty if no random bytes are available.
+	*/
+	static QByteArray GenerateKey();
 };
 
 

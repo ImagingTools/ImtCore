@@ -22,9 +22,15 @@ Rectangle {
 	// PasswordPolicyController instance for the sign-up form, injected by the owner.
 	property var passwordPolicy: null;
 
+	// Setup service of the second factor (MfaApiClient), given by the application
+	property MfaApiClient mfaApiClient: null;
+
 	property string appName: context ? context.appName : ""
 	
 	property bool isAuthenticating: false;
+
+	// The password was right and the server asks for the code of the second factor
+	property bool isMfaStep: false;
 
 	signal login(string login, string password)
 	signal registerUser(var userData)
@@ -85,21 +91,45 @@ Rectangle {
 
 		function onLoginFailed(message){
 			authPageContainer.isAuthenticating = false;
-			// Clear password on error (common good UX: don't leave bad credentials; username stays)
-			passwordTextInput.text = "";
 			var errorText = (message && message !== "") ? message : qsTr("Username or password is incorrect");
 			PopupManager.addErrorMessage(errorText, true);
-			passwordTextInput.forceActiveFocus();
+
 			// A notification that could not be read is shown as none: read it again, the refusal may be for it
 			AuthorizationController.loadSystemUseNotification();
+
+			// A wrong code of the second factor: the password stays, only the code is entered again
+			if (authPageContainer.isMfaStep){
+				mfaCodeInput.text = "";
+				mfaCodeInput.forceActiveFocus();
+
+				return;
+			}
+
+			// Clear password on error (common good UX: don't leave bad credentials; username stays)
+			passwordTextInput.text = "";
+			passwordTextInput.forceActiveFocus();
 		}
 
 		function onExternalLoginFailed(message){
 			AuthorizationController.loadSystemUseNotification();
 		}
 
+		function onMfaRequired(){
+			authPageContainer.isAuthenticating = false;
+			authPageContainer.isMfaStep = true;
+			mfaCodeInput.text = "";
+			mfaCodeInput.forceActiveFocus();
+		}
+
+		function onMfaSetupRequired(){
+			authPageContainer.isAuthenticating = false;
+			ModalDialogManager.openDialog(mfaEnrollmentDialogComp, {"login": loginTextInput.text, "password": passwordTextInput.text, "apiClient": authPageContainer.mfaApiClient});
+		}
+
 		function onLoggedIn(){
 			authPageContainer.isAuthenticating = false;
+			authPageContainer.isMfaStep = false;
+			mfaCodeInput.text = "";
 		}
 
 		function onPasswordChangeRequired(){
@@ -359,6 +389,11 @@ Rectangle {
 				KeyNavigation.tab: passwordTextInput;
 				KeyNavigation.backtab: passwordTextInput;
 
+				// Another user starts the sign-in from the beginning
+				onTextChanged: {
+					authPageContainer.isMfaStep = false;
+				}
+
 				onAccepted: {
 					if (!authPageContainer.isAuthenticating && passwordTextInput.text != "" && loginTextInput.text != ""){
 						loginButton.clicked();
@@ -453,6 +488,36 @@ Rectangle {
 				}
 			}
 
+			Text {
+				id: titleMfaCode;
+
+				visible: authPageContainer.isMfaStep;
+
+				color: Style.textColor;
+				font.family: Style.fontFamilyBold;
+				font.pixelSize: Style.fontSizeM;
+
+				text: qsTr("Code from your authenticator app or a recovery code");
+			}
+
+			CustomTextField {
+				id: mfaCodeInput;
+				objectName: "MfaCodeInput"
+
+				width: Style.sizeHintXS;
+				height: Style.controlHeightM;
+				visible: authPageContainer.isMfaStep;
+
+				readOnly: authPageContainer.isAuthenticating;
+				placeHolderText: qsTr("6-digit code");
+
+				onAccepted: {
+					if (!authPageContainer.isAuthenticating && mfaCodeInput.text != ""){
+						loginButton.clicked();
+					}
+				}
+			}
+
 			// Modern compact row: Remember me (left) + Password recovery (right)
 			// This is a common clean pattern in contemporary login forms.
 			Item {
@@ -533,9 +598,9 @@ Rectangle {
 						height: externalLoginItem.visible ? Style.controlHeightL : Style.controlHeightM;
 						variant: externalLoginItem.visible ? "primary" : "default";
 
-						enabled: !authPageContainer.isAuthenticating && authPageContainer.isSystemUseNotificationAccepted && loginTextInput.text != "" && passwordTextInput.text != "";
+						enabled: !authPageContainer.isAuthenticating && authPageContainer.isSystemUseNotificationAccepted && loginTextInput.text != "" && passwordTextInput.text != "" && (!authPageContainer.isMfaStep || mfaCodeInput.text != "");
 
-						text: qsTr("Sign in");
+						text: authPageContainer.isMfaStep ? qsTr("Verify") : qsTr("Sign in");
 
 						onClicked: {
 							// Enter in a field calls this too, also before the notification is read or accepted
@@ -550,6 +615,7 @@ Rectangle {
 							}
 
 							authPageContainer.isAuthenticating = true;
+							AuthorizationController.mfaCode = authPageContainer.isMfaStep ? mfaCodeInput.text : "";
 							authPageContainer.login(loginTextInput.text, passwordTextInput.text)
 						}
 
@@ -770,6 +836,28 @@ Rectangle {
 	Component{
 		id: passwordRecoveryDialogComp;
 		PasswordRecoveryDialog {}
+	}
+
+	// After the setup the sign-in goes on with a code of the new second factor
+	Component {
+		id: mfaEnrollmentDialogComp;
+		MfaEnrollmentDialog {
+			id: mfaEnrollmentDialog;
+
+			onFinished: {
+				if (buttonId === Enums.close){
+					authPageContainer.isMfaStep = mfaEnrollmentDialog.isCompleted;
+					if (mfaEnrollmentDialog.isCompleted){
+						mfaCodeInput.text = "";
+						mfaCodeInput.forceActiveFocus();
+					}
+					else{
+						passwordTextInput.text = "";
+						passwordTextInput.forceActiveFocus();
+					}
+				}
+			}
+		}
 	}
 
 	Component {

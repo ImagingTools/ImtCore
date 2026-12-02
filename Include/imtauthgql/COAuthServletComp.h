@@ -96,7 +96,12 @@ public:
 	virtual bool IsCommandSupported(const QByteArray& commandId) const override;
 
 	// reimplemented (imtauth::IOAuthUserAuthenticator)
-	virtual AuthenticationResult Authenticate(const QString& login, const QString& password, const QByteArray& productId, bool isSystemUseNotificationAccepted) const override;
+	virtual AuthenticationResult Authenticate(
+				const QString& login,
+				const QString& password,
+				const QString& secondFactorCode,
+				const QByteArray& productId,
+				bool isSystemUseNotificationAccepted) const override;
 	virtual bool GetSystemUseNotification(SystemUseNotification& notification) const override;
 	virtual bool CanManageClients(const QByteArray& accessToken) const override;
 

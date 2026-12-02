@@ -378,6 +378,15 @@ sdl::V1_0::imtauth::CAuthorizationPayload CLdapAuthorizationControllerComp::OnAu
 
 				if (userInfoPtr.IsValid()){
 					userInfoPtr->SetId(login);
+
+					// The LDAP password is the first factor only: the second one is checked like for local accounts
+					const QByteArray mfaCode = inputArgument.mfaCode ? inputArgument.mfaCode->toUtf8() : QByteArray();
+					const QByteArray languageId = gqlRequest.GetRequestContext() != nullptr ? gqlRequest.GetRequestContext()->GetLanguageId() : QByteArray();
+					sdl::V1_0::imtauth::CAuthorizationPayload mfaPayload;
+					if (!CheckSecondFactor(userObjectId, *userInfoPtr.GetPtr(), login, mfaCode, languageId, mfaPayload, errorMessage)){
+						return mfaPayload;
+					}
+
 					sdl::V1_0::imtauth::CAuthorizationPayload retVal;
 					retVal = CreateAuthorizationSuccessfulResponse(*userInfoPtr.GetPtr(), *m_systemIdAttrPtr, productId, errorMessage);
 

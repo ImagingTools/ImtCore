@@ -44,13 +44,21 @@ iauth::CUser* CSimpleLoginWrapComp::GetLoggedUser() const
 
 bool CSimpleLoginWrapComp::Login(const QString& userName, const QString& password)
 {
+	return LoginWithSecondFactor(userName, password, QString()) == LR_OK;
+}
+
+
+// reimplemented (imtauth::ISecondFactorLogin)
+
+imtauth::ISecondFactorLogin::LoginResult CSimpleLoginWrapComp::LoginWithSecondFactor(const QString& userName, const QString& password, const QString& secondFactorCode)
+{
 	if (!m_applicationInfoCompPtr.IsValid()){
 		Q_ASSERT_X(false, "Attribute 'ApplicationInfo' was not set", "CSimpleLoginWrapComp");
-		return false;
+		return LR_FAILED;
 	}
 
 	if (!m_loggedUserToken.isEmpty()){
-		return false;
+		return LR_FAILED;
 	}
 
 	namespace authsdl = sdl::V1_0::imtauth;
@@ -61,6 +69,9 @@ bool CSimpleLoginWrapComp::Login(const QString& userName, const QString& passwor
 	arguments.input->login = QString(userName);
 	arguments.input->password = QString(password);
 	arguments.input->productId = QByteArray(productId);
+	if (!secondFactorCode.isEmpty()){
+		arguments.input->mfaCode = QString(secondFactorCode);
+	}
 
 	imtgql::CGqlRequest gqlRequest;
 	if (authsdl::CAuthorizationGqlRequest::SetupGqlRequest(gqlRequest, arguments)){
@@ -69,12 +80,21 @@ bool CSimpleLoginWrapComp::Login(const QString& userName, const QString& passwor
 		QString errorMessage;
 		Response response = SendModelRequest<Response>(gqlRequest, errorMessage);
 		if (!errorMessage.isEmpty()){
-			return false;
+			return LR_FAILED;
+		}
+
+		// The password was right, but the server waits for the second factor
+		if (response.mfaSetupRequired && *response.mfaSetupRequired){
+			return LR_SECOND_FACTOR_SETUP_REQUIRED;
+		}
+
+		if (response.mfaRequired && *response.mfaRequired){
+			return LR_SECOND_FACTOR_REQUIRED;
 		}
 
 		// An expired password or a deactivated account is answered without a token
 		if (!response.token || response.token->isEmpty()){
-			return false;
+			return LR_FAILED;
 		}
 
 		m_loggedUserPassword = password.toUtf8();
@@ -85,7 +105,7 @@ bool CSimpleLoginWrapComp::Login(const QString& userName, const QString& passwor
 
 		m_userInfoPtr.FromUnique(m_userInfoFactCompPtr.CreateInstance());
 		if (!m_userInfoPtr.IsValid()){
-			return false;
+			return LR_FAILED;
 		}
 
 		if (response.username){
@@ -118,10 +138,10 @@ bool CSimpleLoginWrapComp::Login(const QString& userName, const QString& passwor
 			m_loggedUserName = *response.username;
 		}
 
-		return true;
+		return LR_OK;
 	}
 
-	return false;
+	return LR_FAILED;
 }
 
 

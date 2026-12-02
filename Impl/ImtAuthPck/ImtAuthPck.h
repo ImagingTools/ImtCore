@@ -49,6 +49,8 @@
 #include <imtauth/COAuthRecord.h>
 #include <imtauth/CPersonalAccessTokenMetaInfoCreatorComp.h>
 #include <imtauth/CExternalIdentity.h>
+#include <imtauth/CMfaCredential.h>
+#include <imtauth/CMfaManagerComp.h>
 #include <imtauth/CExternalIdentityManagerComp.h>
 #include <imtauth/CExternalLoginControllerComp.h>
 #include <imtauth/CGoogleOidcProviderComp.h>
@@ -175,6 +177,13 @@ typedef icomp::TModelCompWrap<
 						iser::ISerializable,
 						istd::IChangeable>> ExternalIdentity;
 typedef imtauth::CExternalIdentityManagerComp ExternalIdentityManager;
+typedef icomp::TModelCompWrap<
+			icomp::TMakeComponentWrap <
+						imtauth::CIdentifiableMfaCredential,
+						imtauth::IMfaCredential,
+						iser::ISerializable,
+						istd::IChangeable>> MfaCredential;
+typedef imtauth::CMfaManagerComp MfaManager;
 typedef imtauth::CExternalLoginControllerComp ExternalLoginController;
 typedef imtauth::CGoogleOidcProviderComp GoogleOidcProvider;
 typedef imtauth::CAppleOidcProviderComp AppleOidcProvider;

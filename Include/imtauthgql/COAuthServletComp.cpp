@@ -143,7 +143,12 @@ bool COAuthServletComp::IsCommandSupported(const QByteArray& commandId) const
 
 // reimplemented (imtauth::IOAuthUserAuthenticator)
 
-imtauth::IOAuthUserAuthenticator::AuthenticationResult COAuthServletComp::Authenticate(const QString& login, const QString& password, const QByteArray& productId, bool isSystemUseNotificationAccepted) const
+imtauth::IOAuthUserAuthenticator::AuthenticationResult COAuthServletComp::Authenticate(
+			const QString& login,
+			const QString& password,
+			const QString& secondFactorCode,
+			const QByteArray& productId,
+			bool isSystemUseNotificationAccepted) const
 {
 	AuthenticationResult result;
 
@@ -152,13 +157,16 @@ imtauth::IOAuthUserAuthenticator::AuthenticationResult COAuthServletComp::Authen
 	authorizationInput["password"] = password;
 	authorizationInput["productId"] = QString::fromUtf8(productId);
 	authorizationInput["systemUseNotificationAccepted"] = isSystemUseNotificationAccepted;
+	if (!secondFactorCode.isEmpty()){
+		authorizationInput["mfaCode"] = secondFactorCode;
+	}
 
 	QJsonObject variables;
 	variables["input"] = authorizationInput;
 
 	QJsonObject authorization;
 	QString message;
-	if (!ExecuteGql("query OAuthSignIn($input: AuthorizationInput) { Authorization(input: $input) { userId token passwordExpired accountDisabled } }", variables, QByteArray(), authorization, message)){
+	if (!ExecuteGql("query OAuthSignIn($input: AuthorizationInput) { Authorization(input: $input) { userId token passwordExpired accountDisabled mfaRequired mfaSetupRequired } }", variables, QByteArray(), authorization, message)){
 		// The handler refused the credentials (wrong, locked, ...); its message is the one of the sign-in of the client
 		result.status = message.isEmpty() ? AS_FAILED : AS_REFUSED;
 		result.message = message;
@@ -187,6 +195,20 @@ imtauth::IOAuthUserAuthenticator::AuthenticationResult COAuthServletComp::Authen
 	if (authorization.value("accountDisabled").toBool()){
 		result.status = AS_REFUSED;
 		result.message = QStringLiteral("The account is disabled.");
+
+		return result;
+	}
+
+	if (authorization.value("mfaSetupRequired").toBool()){
+		result.status = AS_REFUSED;
+		result.message = QStringLiteral("Set up two-factor authentication in the application first, then connect again.");
+
+		return result;
+	}
+
+	if (authorization.value("mfaRequired").toBool()){
+		result.status = AS_SECOND_FACTOR_REQUIRED;
+		result.message = QStringLiteral("Enter your user name, your password and the code from your authenticator app.");
 
 		return result;
 	}

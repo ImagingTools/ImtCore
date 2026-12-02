@@ -241,6 +241,16 @@ I_EXPORT_COMPONENT(
 			"External Identity Manager OIDC");
 
 I_EXPORT_COMPONENT(
+			MfaCredential,
+			"Second factor of a user: encrypted TOTP secret and hashed recovery codes",
+			"MFA TOTP Second Factor Credential");
+
+I_EXPORT_COMPONENT(
+			MfaManager,
+			"Second factor of the sign-in: TOTP (RFC 6238) and recovery codes",
+			"MFA TOTP Two-Factor Authentication Recovery");
+
+I_EXPORT_COMPONENT(
 			ExternalLoginController,
 			"Sign-in with external identity providers (OAuth 2.0 / OpenID Connect)",
 			"External Login Controller OIDC Google Apple Facebook");
