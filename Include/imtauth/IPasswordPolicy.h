@@ -87,12 +87,15 @@ public:
 	virtual bool ValidatePasswordStrength(const QByteArray& login, const QString& password, QStringList& violatedRuleIds) const = 0;
 
 	/**
-		Check if the password hash was already used within the configured number of password generations.
+		Check if the password was already used within the configured number of password generations.
+		The candidate is verified against the current hash and the hashes in the history, because salted hashes of the
+		same password differ.
 		\param userInfo User whose current password hash and password history are checked.
-		\param passwordHash Hash of the password candidate.
-		\return \c true if the password was already used and thus may not be reused.
+		\param login Login of the user: the hashes of the older format include it.
+		\param password The password candidate.
+		\return \c true if the password was already used and thus may not be reused, or if it cannot be verified.
 	*/
-	virtual bool IsPasswordReused(const IUserInfo& userInfo, const QByteArray& passwordHash) const = 0;
+	virtual bool IsPasswordReused(const IUserInfo& userInfo, const QByteArray& login, const QByteArray& password) const = 0;
 
 	/**
 		Check if the password of the user may be changed now with respect to the minimum password age.

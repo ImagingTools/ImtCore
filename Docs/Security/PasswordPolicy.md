@@ -99,7 +99,8 @@ behavior.
 2. The minimum password age is enforced (`violatedRules = [MinPasswordAge]`), except for
    administrator-initiated changes and required changes (expired/reset passwords).
 3. Reuse of any of the last `PasswordHistoryDepth` passwords (including the current one) is
-   rejected (`violatedRules = [PasswordReused]`).
+   rejected (`violatedRules = [PasswordReused]`). The candidate is verified against each remembered
+   hash, because salted hashes of the same password differ (see [PasswordHashing.md](PasswordHashing.md)).
 4. On success the previous password hash is prepended to the password history, the history is
    trimmed to the configured depth, the password change timestamp is updated and the
    "must change password" flag is cleared.
