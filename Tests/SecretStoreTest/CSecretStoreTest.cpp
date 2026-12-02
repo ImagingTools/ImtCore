@@ -210,7 +210,7 @@ public:
 	QDateTime m_now = QDateTime(QDate(2026, 12, 1), QTime(12, 0), Qt::UTC);
 
 protected:
-	virtual QDateTime GetCurrentTime() const override
+	virtual QDateTime GetCurrentDateTime() const override
 	{
 		return m_now;
 	}
