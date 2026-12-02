@@ -80,6 +80,9 @@ can follow the authorization form's cross-origin redirect.
 
 The form posts login and password to the server, which runs the GraphQL query `Authorization` of the application:
 lockout (`Docs/Security/AccountLockout.md`), disabled accounts, expired passwords and LDAP apply as in the client.
+An account with a second factor (`Docs/Security/MultiFactorAuthentication.md`) enters the code of its authenticator app
+or a recovery code in the optional code field; a right password without it shows the page again and is no failed
+attempt. An account that must still set up a second factor is asked to do that in the application first.
 The requests run in the context of the application itself; the product of the resource is named only in the input of
 `GetUserPermissions`, so a product signing in through this server needs no server token. The permissions are read
 outside of any organization and, after `SelectTenant`, in each organization the user is an active member of
@@ -116,7 +119,8 @@ server as issuer; the MCP servlet of the assistant does so (ImtCore#1208).
 
 ## Limitations
 
-- Sign-in with password only; external providers and a second factor are not offered on the page.
+- Sign-in with password and, if the account has one, a code of the second factor; external providers are not offered
+  on the page, and a second factor cannot be set up there.
 - The tokens may get the permissions of all organizations the user is an active member of; there is no choice of the
   organization on the page.
 - A rotation whose grant cannot be stored after the previous access token was deleted leaves the grant without a
