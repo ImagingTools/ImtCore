@@ -191,7 +191,7 @@ bool CSecretParamComp::CopyFrom(const istd::IChangeable& object, CompatibilityMo
 
 // protected methods
 
-QDateTime CSecretParamComp::GetCurrentTime() const
+QDateTime CSecretParamComp::GetCurrentDateTime() const
 {
 	return QDateTime::currentDateTimeUtc();
 }
@@ -216,7 +216,7 @@ void CSecretParamComp::OnComponentDestroyed()
 
 void CSecretParamComp::UpdateCache() const
 {
-	const QDateTime now = GetCurrentTime();
+	const QDateTime now = GetCurrentDateTime();
 	if (m_isCached && m_cacheTime.secsTo(now) >= 0 && m_cacheTime.secsTo(now) < *m_cacheSecondsAttrPtr){
 		return;
 	}
