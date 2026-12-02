@@ -3,6 +3,8 @@
 
 
 // ImtCore includes
+#include <istd/istd.h>
+#include <istd/TNullableValue.h>
 #include <imtbase/IObjectCollection.h>
 #include <imtcrypt/IHashGenerator.h>
 #include <imtauth/ICredentialController.h>
@@ -36,6 +38,19 @@ public:
 	I_END_COMPONENT;
 
 protected:
+	/**
+		False if the system use notification must be accepted and \a accepted is not true; \a errorMessage is then set
+		in the language \a languageId. Checked before the credentials, so a refused sign-in is no failed attempt.
+	*/
+	bool IsSystemUseNotificationAccepted(const istd::TNullableValue<bool>& accepted, const QByteArray& languageId, QString& errorMessage) const;
+	/**
+		Text of the system use notification without the surrounding white space; empty: no notification.
+	*/
+	QString GetSystemUseNotificationText() const;
+	/**
+		True if a sign-in needs the acceptance of the system use notification: there is a text and its acceptance is enabled.
+	*/
+	bool IsSystemUseNotificationAcknowledgmentRequired() const;
 	bool ParseDataFromGqlRequest(const imtgql::CGqlRequest& gqlRequest, QByteArray& login, QByteArray& password, QByteArray& productId) const;
 	QByteArray GetUserObjectId(const QByteArray& login) const;
 	bool CheckCredential(const QByteArray& systemId, const QByteArray& login, const QByteArray& password) const;
@@ -120,6 +135,10 @@ protected:
 				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CExternalLoginProviderList OnGetExternalLoginProviders(
 				const sdl::V1_0::imtauth::CGetExternalLoginProvidersGqlRequest& getExternalLoginProvidersRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CSystemUseNotification OnGetSystemUseNotification(
+				const sdl::V1_0::imtauth::CGetSystemUseNotificationGqlRequest& getSystemUseNotificationRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CExternalIdentityList OnGetExternalIdentities(

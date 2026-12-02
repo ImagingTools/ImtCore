@@ -31,6 +31,9 @@ Rectangle {
 
 	property bool rememberMe: rememberMeCheckBox.checkState === Qt.Checked
 
+	// The sign-in waits for the system use notification and, if the server asks for it, for its acceptance
+	property bool isSystemUseNotificationAccepted: !AuthorizationController.systemUseNotificationLoading && (!AuthorizationController.systemUseNotificationAcknowledgmentRequired || systemUseNotificationCheckBox.checkState === Qt.Checked)
+
 	// Sync rememberMe with AuthorizationController
 	Binding {
 		target: AuthorizationController
@@ -41,6 +44,9 @@ Rectangle {
 	Component.onCompleted: {
 		decoratorPause.start();
 
+		// Every sign-in page asks again: the acceptance of an earlier session is not the one of the next user
+		AuthorizationController.systemUseNotificationAccepted = false;
+		AuthorizationController.loadSystemUseNotification();
 		AuthorizationController.loadExternalLoginProviders();
 
 		authPageContainer.state = "unauthorized";
@@ -84,6 +90,12 @@ Rectangle {
 			var errorText = (message && message !== "") ? message : qsTr("Username or password is incorrect");
 			PopupManager.addErrorMessage(errorText, true);
 			passwordTextInput.forceActiveFocus();
+			// A notification that could not be read is shown as none: read it again, the refusal may be for it
+			AuthorizationController.loadSystemUseNotification();
+		}
+
+		function onExternalLoginFailed(message){
+			AuthorizationController.loadSystemUseNotification();
 		}
 
 		function onLoggedIn(){
@@ -256,6 +268,66 @@ Rectangle {
 			anchors.horizontalCenter: parent.horizontalCenter;
 
 			spacing: Style.marginL;
+
+			// System use notification (IEC 62443-4-2 CR 1.12), shown before the sign-in
+			Rectangle {
+				id: systemUseNotificationFrame;
+				objectName: "SystemUseNotification"
+
+				width: parent.width;
+				height: Math.min(systemUseNotificationText.height + 2 * Style.marginM, Style.sizeHintXS);
+				visible: AuthorizationController.systemUseNotificationText !== "";
+
+				color: "transparent";
+				border.color: Style.borderColor;
+				border.width: 1;
+				radius: Style.radiusS;
+
+				Flickable {
+					id: systemUseNotificationFlickable;
+
+					anchors.fill: parent;
+					anchors.margins: Style.marginM;
+
+					clip: true;
+					contentHeight: systemUseNotificationText.height;
+					boundsBehavior: Flickable.StopAtBounds;
+
+					Text {
+						id: systemUseNotificationText;
+
+						width: systemUseNotificationFlickable.width;
+
+						color: Style.textColor;
+						font.family: Style.fontFamily;
+						font.pixelSize: Style.fontSizeM;
+						wrapMode: Text.WordWrap;
+						// The text is set by the administrators and shown before the sign-in: never as markup
+						textFormat: Text.PlainText;
+
+						text: AuthorizationController.systemUseNotificationText;
+					}
+				}
+			}
+
+			CheckBox {
+				id: systemUseNotificationCheckBox;
+				objectName: "SystemUseNotificationCheckBox"
+
+				visible: systemUseNotificationFrame.visible && AuthorizationController.systemUseNotificationAcknowledgmentRequired;
+				enabled: !authPageContainer.isAuthenticating;
+				checkState: Qt.Unchecked;
+
+				text: qsTr("I have read and accept the notice above");
+
+				onCheckStateChanged: {
+					AuthorizationController.systemUseNotificationAccepted = systemUseNotificationCheckBox.checkState === Qt.Checked;
+					// The prepared external sign-ins were made before the acceptance
+					if (AuthorizationController.systemUseNotificationAccepted){
+						AuthorizationController.prepareExternalLogins(false);
+					}
+				}
+			}
 
 			Text {
 				id: titleLogin;
@@ -461,11 +533,22 @@ Rectangle {
 						height: externalLoginItem.visible ? Style.controlHeightL : Style.controlHeightM;
 						variant: externalLoginItem.visible ? "primary" : "default";
 
-						enabled: !authPageContainer.isAuthenticating && loginTextInput.text != "" && passwordTextInput.text != "";
+						enabled: !authPageContainer.isAuthenticating && authPageContainer.isSystemUseNotificationAccepted && loginTextInput.text != "" && passwordTextInput.text != "";
 
 						text: qsTr("Sign in");
 
 						onClicked: {
+							// Enter in a field calls this too, also before the notification is read or accepted
+							if (AuthorizationController.systemUseNotificationLoading){
+								return;
+							}
+
+							if (!authPageContainer.isSystemUseNotificationAccepted){
+								PopupManager.addErrorMessage(qsTr("Accept the notice above to sign in"), true);
+
+								return;
+							}
+
 							authPageContainer.isAuthenticating = true;
 							authPageContainer.login(loginTextInput.text, passwordTextInput.text)
 						}
@@ -560,7 +643,7 @@ Rectangle {
 								providerName: String(modelData.name);
 								providerType: String(modelData.type);
 								loading: AuthorizationController.externalLoginInProgress && AuthorizationController.externalLoginProviderId === String(modelData.id);
-								enabled: !authPageContainer.isAuthenticating && !AuthorizationController.externalLoginInProgress;
+								enabled: !authPageContainer.isAuthenticating && authPageContainer.isSystemUseNotificationAccepted && !AuthorizationController.externalLoginInProgress;
 
 								onClicked: {
 									AuthorizationController.loginWithExternalProvider(String(modelData.id));

@@ -11,6 +11,7 @@ namespace imtauthdb
 {
 
 
+/** Stores a case-folded login key for every user revision. */
 class CUserDatabaseDelegateComp:
 			public imtdb::CSqlDatabaseDocumentDelegateComp,
 			virtual public imtauth::IPasswordHashStore
@@ -52,8 +53,17 @@ public:
 	virtual bool ReplacePasswordHash(const QByteArray& userObjectId, const QByteArray& oldHash, const QByteArray& newHash) const override;
 
 protected:
+	// reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)
+	virtual bool CreateTableIfNeeded() override;
+
 	// reimplemented (imtdb::CSqlDatabaseDocumentDelegateCompBase)
 	virtual QString CreateTenantBindingFilterQuery(const QByteArray& tenantId, imtauth::TenantFilterMode filterMode = imtauth::TFM_INCLUDE) const override;
+	virtual QVariantMap GetAdditionalInsertValues(const istd::IChangeable& object) const override;
+	virtual QString CreateJsonExtractSql(
+				const QString& jsonName,
+				const QString& key,
+				QMetaType::Type metaType = QMetaType::QString,
+				const QString& tableAlias = QString()) const override;
 
 private:
 	I_REF(imtdb::ISqlDatabaseObjectDelegate, m_userGroupDatabaseDelegateCompPtr);

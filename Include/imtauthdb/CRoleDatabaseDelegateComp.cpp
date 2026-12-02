@@ -10,6 +10,8 @@
 #include <imtauth/CRole.h>
 #include <imtauth/IPrincipal.h>
 #include <imtauth/imtauth.h>
+#include <imtauth/UserIdentifiers.h>
+#include <imtauthdb/IdentifierKeyColumn.h>
 #include <imtauthdb/imtauthdb.h>
 #include <imtdb/imtdb.h>
 
@@ -165,6 +167,86 @@ QString CRoleDatabaseDelegateComp::CreateAdditionalFiltersQuery(const iprm::IPar
 	}
 
 	return conditions.join(QStringLiteral(" AND "));
+}
+
+
+// protected methods
+
+// reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)
+
+bool CRoleDatabaseDelegateComp::CreateTableIfNeeded()
+{
+	if (!BaseClass::CreateTableIfNeeded()){
+		return false;
+	}
+
+	if (!m_databaseEngineCompPtr.IsValid() || !TableExists(QString::fromUtf8(GetTableName()))){
+		return true;
+	}
+
+	const bool useTenantBindings = !m_useTenantEntityBindingsAttrPtr.IsValid() || *m_useTenantEntityBindingsAttrPtr;
+	if (useTenantBindings){
+		EnsureTenantBindingTableExists();
+	}
+
+	if (!m_databaseEngineCompPtr->BeginTransaction()){
+		return false;
+	}
+
+	QString errorMessage;
+	QStringList warnings;
+	const QString keyColumn = QString::fromUtf8(imtauth::UserIdentifiers::s_roleIdKeyColumn);
+	if (!IdentifierKeyColumn::EnsureKeyColumn(*m_databaseEngineCompPtr, GetTableScheme(), GetTableName(), IsSqliteDriver(), keyColumn, QStringLiteral("RoleId"), errorMessage, warnings,
+				useTenantBindings ? CreateTenantBindingTableName() : QString())){
+		m_databaseEngineCompPtr->CancelTransaction();
+		SendErrorMessage(0, QStringLiteral("Cannot add the role ID keys (%1) to the table '%2': %3").arg(keyColumn, QString::fromUtf8(GetTableName()), errorMessage));
+
+		return false;
+	}
+
+	for (const QString& warning : warnings){
+		SendWarningMessage(0, warning);
+	}
+
+	return m_databaseEngineCompPtr->FinishTransaction();
+}
+
+
+// reimplemented (imtdb::CSqlDatabaseDocumentDelegateCompBase)
+
+bool CRoleDatabaseDelegateComp::InsertTenantBindingBeforeDocument() const
+{
+	// The uniqueness trigger reads the owner of the new role.
+	return true;
+}
+
+
+QVariantMap CRoleDatabaseDelegateComp::GetAdditionalInsertValues(const istd::IChangeable& object) const
+{
+	QVariantMap retVal = BaseClass::GetAdditionalInsertValues(object);
+
+	// Every revision carries the key of its role ID (IEC 62443-4-2 CR 1.4)
+	const imtauth::IRole* rolePtr = dynamic_cast<const imtauth::IRole*>(&object);
+	if (rolePtr != nullptr){
+		retVal.insert(QString::fromUtf8(imtauth::UserIdentifiers::s_roleIdKeyColumn), imtauth::UserIdentifiers::CreateIdentifierKey(rolePtr->GetRoleId()));
+	}
+
+	return retVal;
+}
+
+
+QString CRoleDatabaseDelegateComp::CreateJsonExtractSql(
+			const QString& jsonName,
+			const QString& key,
+			QMetaType::Type metaType,
+			const QString& tableAlias) const
+{
+	// The key is a column of the table, not a field of the document
+	if (key == QString::fromUtf8(imtauth::UserIdentifiers::s_roleIdKeyColumn)){
+		return IdentifierKeyColumn::GetColumnSql(key, tableAlias);
+	}
+
+	return BaseClass::CreateJsonExtractSql(jsonName, key, metaType, tableAlias);
 }
 
 
