@@ -6,7 +6,7 @@
 // and root of the enclosing components (delegates have a parent scope), and finally the globals
 // (Math, JSON, Date, console, Qt, Item, time).
 
-import { Animation, ANIMATION_TYPES, AnchorLine, BindingValue, BUILTIN_TYPES, COMPONENT_ENUM_VALUE, ComponentItem, Coordinate, createSdlObject, duringChange, FILE_DIALOG_MODES, flushDeclarativeFocus, getFocusItem, hooks, Item, ListModel, ListView, linkToOwner, Loader, MapItemView, modelCount, modelScopeData, modelVersion, Placeholder, POINTER_DEVICE, queueDeclarativeFocus, readRows, readUntracked, Repeater, Instantiator, resetDrags, resetFocus, updateDrags, setSceneActive, Stack, TestCase, Timer, TRANSFORM_ORIGIN, TreeItemModel } from './items.js';
+import { readUnlaid, customDescriptor, signalDescriptor, Animation, ANIMATION_TYPES, AnchorLine, BindingValue, BUILTIN_TYPES, COMPONENT_ENUM_VALUE, ComponentItem, Coordinate, createSdlObject, duringChange, FILE_DIALOG_MODES, flushDeclarativeFocus, getFocusItem, hooks, Item, ListModel, ListView, linkToOwner, Loader, MapItemView, modelCount, modelScopeData, modelVersion, Placeholder, POINTER_DEVICE, queueDeclarativeFocus, readRows, readUntracked, Repeater, Instantiator, resetDrags, resetFocus, updateDrags, setSceneActive, Stack, TestCase, Timer, TRANSFORM_ORIGIN, TreeItemModel } from './items.js';
 import { fonts } from './fonts.js';
 import { md5 } from './md5.js';
 import { KEY, MODIFIERS, NAMED_KEY_HANDLERS, qtKeyEvent, STANDARD_KEYS } from './keys.js';
@@ -146,6 +146,17 @@ function forwardProperty(item, name, builtin) {
 		configurable: true,
 	});
 }
+
+const kindOf = (initial, coerce) => ({ initial, coerce });
+const STRING_KIND = kindOf(() => '', toQmlString);
+const INT_KIND = kindOf(() => 0, toQmlInt);
+const REAL_KIND = kindOf(() => 0, toQmlReal);
+const BOOL_KIND = kindOf(() => false, toQmlBool);
+const COLOR_KIND = kindOf(() => '#000000', toQmlColor);
+const POINT_KIND = kindOf(() => ({ x: 0, y: 0 }), null);
+const SIZE_KIND = kindOf(() => ({ width: -1, height: -1 }), null);
+const RECT_KIND = kindOf(() => ({ x: 0, y: 0, width: 0, height: 0 }), null);
+const PLAIN_KIND = kindOf(() => undefined, null);
 
 const ALIAS_RE = /^\s*([A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)*)\s*$/;
 
@@ -544,14 +555,32 @@ function emptyDef(type) {
 	return { type, id: '', propertyName: '', properties: [], functions: [], signalDefs: [], imports: [], children: [], line: 0, col: 0 };
 }
 
-// Can a value be assigned to the property `name` of `target`?
+// Can a value be assigned to the property `name` of `target`? What the item has by itself is looked at every time; what its
+// prototypes have is the same for all the items of a type, so it is worked out once.
+const assignableByProto = new WeakMap();
+function assignableAccessor(d) {
+	return d.set !== undefined || (d.writable === true && typeof d.value !== 'function');
+}
 function isAssignable(target, name) {
 	if (name.startsWith('$')) return false;
-	for (let o = target; o !== null && o !== Object.prototype; o = Object.getPrototypeOf(o)) {
-		const d = Object.getOwnPropertyDescriptor(o, name);
-		if (d !== undefined) return d.set !== undefined || (d.writable === true && typeof d.value !== 'function');
+	if (Object.prototype.hasOwnProperty.call(target, name)) return assignableAccessor(Object.getOwnPropertyDescriptor(target, name));
+	const proto = Object.getPrototypeOf(target);
+	if (proto === null || proto === Object.prototype) return false;
+	let names = assignableByProto.get(proto);
+	if (names === undefined) assignableByProto.set(proto, (names = new Map()));
+	let found = names.get(name);
+	if (found === undefined) {
+		found = false;
+		for (let o = proto; o !== null && o !== Object.prototype; o = Object.getPrototypeOf(o)) {
+			const d = Object.getOwnPropertyDescriptor(o, name);
+			if (d !== undefined) {
+				found = assignableAccessor(d);
+				break;
+			}
+		}
+		names.set(name, found);
 	}
-	return false;
+	return found;
 }
 
 function describe(error) {
@@ -672,6 +701,7 @@ export class Engine {
 		this.subQueue = []; // bindings to re-run because a property they read was written
 		this.draining = false;
 		this.trackingPass = 0; // > 0 while every binding is already being swept; writes do not fan out
+		this.bindingWrites = 0; // the values that bindings have written, all told
 		// Properties that a derived component declares again (see scopeOverrides): their names, and the file of the script that runs
 		this.overriddenNames = new Set();
 		this.scriptFiles = []; // the files of the compiled scripts, by the number in their `//# sourceURL`
@@ -1397,11 +1427,11 @@ export class Engine {
 					if (prop.name === name) return { ...prop, name: hidden };
 					return prop.name.startsWith(`${name}.`) ? { ...prop, name: `${hidden}${prop.name.slice(name.length)}` } : prop;
 				});
-				renamed[l] = { def: { ...result[l].def, properties }, scope: result[l].scope };
+				renamed[l] = { def: { ...result[l].def, properties, $transient: true }, scope: result[l].scope };
 			}
 			for (let l = top; l < chain.length; l++) files.delete(chain[l].scope.file);
 			const properties = renamed[top].def.properties.map((prop) => (prop.isDeclaration && prop.name === name ? { ...prop, overrides: files } : prop));
-			renamed[top] = { def: { ...renamed[top].def, properties }, scope: renamed[top].scope };
+			renamed[top] = { def: { ...renamed[top].def, properties, $transient: true }, scope: renamed[top].scope };
 			this.overriddenNames.add(name);
 			result = renamed;
 		}
@@ -1463,14 +1493,24 @@ export class Engine {
 	// ----- bindings -----
 
 	initializeProperty(item, name) {
-		if (item.$bindings === null) return;
-		const binding = item.$bindings.find((entry) => entry.key === name);
-		if (binding !== undefined && !binding.hasLast && !binding.evaluating && binding.writing === 0) this.evaluateOne(binding, true);
+		const list = item.$bindings;
+		if (list === null) return;
+		for (let i = 0; i < list.length; i++) {
+			const binding = list[i];
+			if (binding.key !== name) continue;
+			if (!binding.hasLast && !binding.evaluating && binding.writing === 0) this.evaluateOne(binding, true);
+			break;
+		}
+		// Nothing left that has not run (or failed): the reads of the item need not look again
+		let pending = false;
+		for (let i = 0; i < list.length; i++) if (!list[i].hasLast && !list[i].failed) pending = true;
+		item.$unrun = pending;
 	}
 
 	addBinding(owner, path, fn, line, file = '') {
 		const key = path.join('.');
 		if (owner.$bindings === null) owner.$bindings = [];
+		owner.$unrun = true;
 		for (const existing of owner.$bindings) {
 			if (existing.key === key) {
 				this.unsubscribe(existing);
@@ -1774,6 +1814,7 @@ export class Engine {
 		}
 		// The write may have run what the binding reads again (a reader of the property it wrote, a handler); that run
 		// computed from newer values and has recorded its own result.
+		this.bindingWrites++;
 		if (binding.runs !== run) return;
 		binding.last = value;
 		binding.snap = snapshot(value);
@@ -1806,8 +1847,12 @@ export class Engine {
 		this.freshLoading = true;
 		try {
 			for (let pass = 0; pass < 2; pass++) {
+				// a pass that wrote nothing and loaded nothing leaves the next one the same values to read
+				const before = this.bindingWrites;
 				for (const binding of list) this.evaluateOne(binding, true);
+				const loading = this.freshLoaders.size > 0;
 				this.loadFreshLoaders();
+				if (!loading && this.bindingWrites === before) break;
 			}
 		} finally {
 			this.freshLoading = outer;
@@ -2242,9 +2287,9 @@ export class Engine {
 		return store !== null && store !== undefined && handler.property in store;
 	}
 
-	runChangeHandler(handler) {
+	runChangeHandler(handler, unlaid = false) {
 		if (handler.failed) return;
-		const value = handler.item[handler.property];
+		const value = unlaid && GEOMETRY_PROPERTIES.has(handler.property) ? readUnlaid(handler.item, handler.property) : handler.item[handler.property];
 		if (!handler.hasLast) {
 			handler.hasLast = true;
 			handler.last = value;
@@ -2419,6 +2464,8 @@ export class Engine {
 		};
 		collect(item);
 		for (let round = 0; round < 3; round++) {
+			// a round that wrote nothing is the last: the next one would read the same values
+			const before = this.bindingWrites;
 			for (const node of items) {
 				if (node.$bindings === null || node.$bindings === undefined) continue;
 				for (const binding of [...node.$bindings]) {
@@ -2426,6 +2473,7 @@ export class Engine {
 					this.evaluateOne(binding, false);
 				}
 			}
+			if (this.bindingWrites === before) break;
 		}
 		this.runNewObjectHandlers(item);
 	}
@@ -2436,7 +2484,7 @@ export class Engine {
 			for (const list of [...item.$chg.values()]) {
 				for (const handler of [...list]) {
 					if (handler.failed || handler.immediate === true) continue;
-					this.runChangeHandler(handler);
+					this.runChangeHandler(handler, true);
 				}
 			}
 		}
@@ -2728,6 +2776,7 @@ export class Engine {
 		const type = this.moduleTypeName(def.type, scope.file);
 		if (this.lenient && IGNORED_TYPES.has(type)) return null;
 		let item;
+		let templatable = true;
 		const builtin = BUILTIN_TYPES.get(type);
 		if (this.lenient && STACK_TYPES.has(type)) {
 			item = new Stack(type);
@@ -2779,6 +2828,7 @@ export class Engine {
 			}
 			this.unknownTypes.set(type, (this.unknownTypes.get(type) || 0) + 1);
 			item = this.lenient ? createSdlObject(type) : new Placeholder(type);
+			templatable = false;
 		}
 		if (this.lenient) item.$open = true;
 		item.$scope = scope;
@@ -2811,8 +2861,15 @@ export class Engine {
 			this.qmlBindings.add(item);
 		}
 		for (const link of chain) this.defineEnums(item, link.def);
+		if (templatable) {
+			let proto = Object.getPrototypeOf(item);
+			const own = proto;
+			for (const link of chain) if (link.def.$transient !== true) proto = this.layer(link.def, proto);
+			if (proto !== own) Object.setPrototypeOf(item, proto);
+		}
 		for (const link of chain) {
-			for (const signal of link.def.signalDefs) item.$declareSignal(signal.name, signal.params);
+			const templated = templatable && link.def.$transient !== true;
+			for (const signal of link.def.signalDefs) item.$declareSignal(signal.name, signal.params, templated && item.$tSigs !== undefined && item.$tSigs.has(signal.name));
 		}
 		for (const link of chain) {
 			for (const fn of link.def.functions) this.defineFunction(item, fn, link.scope);
@@ -2832,7 +2889,8 @@ export class Engine {
 		for (let l = 0; l < chain.length; l++) {
 			const link = chain[l];
 			item.$directory = dirname(link.scope.file);
-			for (const prop of link.def.properties) this.applyProperty(item, prop, link.scope, completedHandlers, l > 0 ? overlayWrites : null);
+			const templated = templatable && link.def.$transient !== true;
+				for (const prop of link.def.properties) this.applyProperty(item, prop, link.scope, completedHandlers, l > 0 ? overlayWrites : null, templated);
 		}
 
 		queueDeclarativeFocus(item);
@@ -3144,10 +3202,10 @@ export class Engine {
 
 	// ----- properties -----
 
-	applyProperty(item, prop, scope, completedOut, capture = null) {
+	applyProperty(item, prop, scope, completedOut, capture = null, templated = false) {
 		try {
 			if (prop.isDeclaration) {
-				this.declareProperty(item, prop, scope);
+				this.declareProperty(item, prop, scope, templated);
 			} else if (prop.isHandler) {
 				this.connectHandler(item, prop, scope, completedOut);
 			} else if (this.lenient && /^[A-Z]/.test(prop.name)) {
@@ -3344,11 +3402,16 @@ export class Engine {
 	defineChangeSignal(item, name) {
 		const signalName = name + 'Changed';
 		if (Object.prototype.hasOwnProperty.call(item, signalName)) return;
-		// made on first use, like the signals of `$declareSignal`
+		Object.defineProperty(item, signalName, this.changeDescriptor(name));
+	}
+
+	// made on first use, like the signals of `$declareSignal`
+	changeDescriptor(name) {
 		this.changeDescriptors ??= new Map();
 		let descriptor = this.changeDescriptors.get(name);
 		if (descriptor === undefined) {
 			const engine = this;
+			const signalName = name + 'Changed';
 			descriptor = {
 				get() {
 					return engine.makeChangeSignal(this, name);
@@ -3361,7 +3424,7 @@ export class Engine {
 			};
 			this.changeDescriptors.set(name, descriptor);
 		}
-		Object.defineProperty(item, signalName, descriptor);
+		return descriptor;
 	}
 
 	makeChangeSignal(item, name) {
@@ -3389,23 +3452,79 @@ export class Engine {
 		return signal;
 	}
 
-	declareProperty(item, prop, scope) {
+	// What a declared property is made of: its value at the start and the function that makes what is written to it its type
+	propertyKind(prop) {
+		return prop.$kind ?? (prop.$kind = this.kindOf(prop.typeName));
+	}
+
+	kindOf(type) {
+		if (type === 'string') return STRING_KIND;
+		if (INT_TYPES.has(type)) return INT_KIND;
+		if (REAL_TYPES.has(type)) return REAL_KIND;
+		if (type === 'bool') return BOOL_KIND;
+		if (type === 'color') return COLOR_KIND;
+		if (type === 'point') return POINT_KIND;
+		if (type === 'size') return SIZE_KIND;
+		if (type === 'rect') return RECT_KIND;
+		return PLAIN_KIND;
+	}
+
+	// The properties and signals that a component declares are the same for every item made of it: they are put on a prototype of
+	// their own, once, and not on each item (which costs a defineProperty for every name). One layer for each definition of the chain, on
+	// the prototype of the layer before. What the item still defines for itself: aliases, required properties and overridden ones.
+	templatable(prop) {
+		return prop.isDeclaration && !prop.isAlias && prop.overrides === undefined && !(prop.isRequired && prop.text === null);
+	}
+
+	layer(def, parent) {
+		this.layers ??= new WeakMap();
+		let byParent = this.layers.get(def);
+		if (byParent === undefined) this.layers.set(def, (byParent = new WeakMap()));
+		let derived = byParent.get(parent);
+		if (derived !== undefined) return derived;
+		const props = [];
+		for (const prop of def.properties) if (this.templatable(prop)) props.push(prop);
+		if (props.length === 0 && def.signalDefs.length === 0) {
+			byParent.set(parent, parent);
+			return parent;
+		}
+		derived = Object.create(parent);
+		const names = new Set(parent.$tProps);
+		const signals = new Set(parent.$tSigs);
+		for (const prop of props) {
+			const kind = this.propertyKind(prop);
+			if (this.lenient) Object.defineProperty(derived, prop.name + 'Changed', this.changeDescriptor(prop.name));
+			Object.defineProperty(derived, prop.name, customDescriptor(prop.name, kind.coerce, prop.isReadonly === true));
+			names.add(prop.name);
+		}
+		for (const signal of def.signalDefs) {
+			const name = signal.name;
+			if (!(name in derived) || (name.endsWith('Changed') && !Object.prototype.hasOwnProperty.call(derived, name))) {
+				Object.defineProperty(derived, name, signalDescriptor(name));
+				signals.add(name);
+			}
+		}
+		Object.defineProperty(derived, '$tProps', { value: names, enumerable: false });
+		Object.defineProperty(derived, '$tSigs', { value: signals, enumerable: false });
+		byParent.set(parent, derived);
+		return derived;
+	}
+
+	declareProperty(item, prop, scope, templated = false) {
+		if (templated && this.templatable(prop) && item.$tProps !== undefined && item.$tProps.has(prop.name) && !Object.prototype.hasOwnProperty.call(item, prop.name)) {
+			if (item.$custom === null) item.$custom = Object.create(null);
+			item.$custom[prop.name] = this.propertyKind(prop).initial();
+			if (prop.text !== null) this.setValue(item, [prop.name], prop.text, scope, prop);
+			return;
+		}
 		if (this.lenient) this.defineChangeSignal(item, prop.name);
 		if (prop.isAlias) {
 			this.defineAlias(item, prop, scope);
 			return;
 		}
 		if (prop.isRequired && prop.text === null && this.defineRequired(item, prop.name, scope)) return;
-		// `property string` always holds a string.
-		if (prop.typeName === 'string') item.$defineCustom(prop.name, '', toQmlString, prop.isReadonly === true);
-		else if (INT_TYPES.has(prop.typeName)) item.$defineCustom(prop.name, 0, toQmlInt, prop.isReadonly === true);
-		else if (REAL_TYPES.has(prop.typeName)) item.$defineCustom(prop.name, 0, toQmlReal, prop.isReadonly === true);
-		else if (prop.typeName === 'bool') item.$defineCustom(prop.name, false, toQmlBool, prop.isReadonly === true);
-		else if (prop.typeName === 'color') item.$defineCustom(prop.name, '#000000', toQmlColor, prop.isReadonly === true);
-		else if (prop.typeName === 'point') item.$defineCustom(prop.name, { x: 0, y: 0 }, null, prop.isReadonly === true);
-		else if (prop.typeName === 'size') item.$defineCustom(prop.name, { width: -1, height: -1 }, null, prop.isReadonly === true);
-		else if (prop.typeName === 'rect') item.$defineCustom(prop.name, { x: 0, y: 0, width: 0, height: 0 }, null, prop.isReadonly === true);
-		else item.$defineCustom(prop.name, undefined, null, prop.isReadonly === true);
+		const kind = this.propertyKind(prop);
+		item.$defineCustom(prop.name, kind.initial(), kind.coerce, prop.isReadonly === true);
 		if (prop.overrides !== undefined) this.overrideProperty(item, prop.name, prop.overrides);
 		if (prop.text !== null) this.setValue(item, [prop.name], prop.text, scope, prop);
 	}
@@ -3541,7 +3660,7 @@ export class Engine {
 			throw unsupported();
 		}
 		const signalName = decapitalize(name.slice(2));
-		const signal = item.$sigs === null ? undefined : item.$sigs.get(signalName);
+		const signal = item.$signal(signalName);
 		if (signal === undefined) {
 			if (!this.lenient) throw unsupported();
 			if (name.length > 9 && name.endsWith('Changed')) {
@@ -3552,7 +3671,7 @@ export class Engine {
 				// An alias whose target does not exist yet has no value to start from: its first value is the initial one.
 				let initial;
 				try {
-					initial = item[property];
+					initial = GEOMETRY_PROPERTIES.has(property) ? readUnlaid(item, property) : item[property];
 				} catch {
 					initial = undefined;
 				}
@@ -3681,7 +3800,7 @@ export class Engine {
 
 	linkConnection(conn, target, handler) {
 		const state = conn.$conn;
-		const signal = target.$sigs === null || target.$sigs === undefined ? undefined : target.$sigs.get(handler.signal);
+		const signal = typeof target.$signal === 'function' ? target.$signal(handler.signal) : undefined;
 		let call;
 		if (handler.fn !== null) {
 			call = handler.fn;

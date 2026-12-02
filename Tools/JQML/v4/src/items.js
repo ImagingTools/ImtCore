@@ -447,6 +447,17 @@ export function flushLazyViews() {
 	lazyViews.clear();
 }
 
+// The value of a property as it is now, without a layout that a read would ask for (the start value of a change handler)
+let unlaidReads = 0;
+export function readUnlaid(item, name) {
+	unlaidReads++;
+	try {
+		return item[name];
+	} finally {
+		unlaidReads--;
+	}
+}
+
 export function setFrameLoop(on) {
 	frameLoop = on;
 	if (on) frameNumber++;
@@ -456,7 +467,7 @@ export function setFrameLoop(on) {
 // The accessor pair of a QML property, shared by every object that declares one of that name, type and access: objects with the same
 // functions keep the same hidden class, and nothing is allocated for them. The value is in `$custom` of the object.
 const customDescriptors = new Map();
-function customDescriptor(name, coerce, readonly) {
+export function customDescriptor(name, coerce, readonly) {
 	let byCoerce = customDescriptors.get(coerce);
 	if (byCoerce === undefined) customDescriptors.set(coerce, (byCoerce = new Map()));
 	const key = readonly ? `!${name}` : name;
@@ -464,7 +475,7 @@ function customDescriptor(name, coerce, readonly) {
 	if (descriptor !== undefined) return descriptor;
 	descriptor = {
 			get() {
-				if (!this.$constructing && hooks.initializeProperty !== null) hooks.initializeProperty(this, name);
+				if (this.$unrun && !this.$constructing && hooks.initializeProperty !== null) hooks.initializeProperty(this, name);
 				noteRead(this, name, true);
 				return this.$custom[name];
 			},
@@ -513,12 +524,12 @@ function customDescriptor(name, coerce, readonly) {
 
 // A signal object is made when something first reads it: most signals of a delegate are never connected by name.
 const signalDescriptors = new Map();
-function signalDescriptor(name) {
+export function signalDescriptor(name) {
 	let descriptor = signalDescriptors.get(name);
 	if (descriptor !== undefined) return descriptor;
 	descriptor = {
 		get() {
-			const signal = this.$sigs.get(name);
+			const signal = this.$signal(name);
 			const emit = (...args) => this.$emit(name, args);
 			// signal.connect(fn) / signal.disconnect(fn)
 			emit.connect = (fn) => {
@@ -851,6 +862,7 @@ export class Item {
 		this.$y = 0;
 		this.$w = 0;
 		this.$h = 0;
+		this.$fromLayout = false; // its size was written by a layout, so a read has to wait for it
 		this.$z = 0;
 		this.$opacity = 1;
 		this.$rotation = 0;
@@ -898,9 +910,8 @@ export class Item {
 		this.$scope = null;
 		this.$directory = '';
 		this.$sigs = null;
-		this.$declareSignal('focusChanged', []);
-		this.$declareSignal('activeFocusChanged', []);
 		this.$bindings = null;
+		this.$unrun = false; // some binding of the item has not run yet: a read of a property may have to run it first
 		this.$ownerIndex = -1;
 		this.$constructing = false;
 		this.$custom = null;
@@ -1017,7 +1028,7 @@ export class Item {
 			root = root.$parent;
 		}
 		if (root.$arranging === true) return;
-		if (root.$constructing) return;
+		if (root.$constructing || unlaidReads > 0) return;
 		if (!root.$layoutNeeded) {
 			this.$cleanEpoch = layoutEpoch;
 			return;
@@ -1051,7 +1062,8 @@ export class Item {
 
 	// ----- signals -----
 
-	$declareSignal(name, params) {
+	// `onPrototype`: the accessor of the signal is already on the prototype of the item (Engine.layer)
+	$declareSignal(name, params, onPrototype = false) {
 		if (this.$sigs === null) this.$sigs = new Map();
 		let signal = this.$sigs.get(name);
 		if (signal === undefined) {
@@ -1060,6 +1072,7 @@ export class Item {
 		} else {
 			signal.params = params;
 		}
+		if (onPrototype && !Object.prototype.hasOwnProperty.call(this, name)) return signal;
 		// A property of the same name (MouseArea.pressed) stays a property.
 		if (!(name in this) || (name.endsWith('Changed') && !Object.prototype.hasOwnProperty.call(this, name))) {
 			Object.defineProperty(this, name, signalDescriptor(name));
@@ -1067,15 +1080,23 @@ export class Item {
 		return signal;
 	}
 
+	// The signal of that name; the two that every item has are made when something first asks for them, most items never are asked
+	$signal(name) {
+		const signals = this.$sigs;
+		const found = signals === null ? undefined : signals.get(name);
+		if (found !== undefined || (name !== 'focusChanged' && name !== 'activeFocusChanged')) return found;
+		return this.$declareSignal(name, [], true);
+	}
+
 	$connect(name, handler) {
-		const signal = this.$sigs === null ? undefined : this.$sigs.get(name);
+		const signal = this.$signal(name);
 		if (signal === undefined) return false;
 		signal.handlers.push(handler);
 		return true;
 	}
 
 	$emit(name, args = []) {
-		const signal = this.$sigs === null ? undefined : this.$sigs.get(name);
+		const signal = this.$signal(name);
 		if (signal === undefined || signal.handlers.length === 0 || this.$blocked) return;
 		if (hooks.defer !== null && hooks.defer(this, name, args)) return;
 		// A handler is a script even when the signal comes out of a value the engine is writing: what it assigns
@@ -1608,6 +1629,9 @@ Item.prototype.$contentSized = false;
 // The type name of an item where it is used, when it is a component (see Engine.createItem); the tests look items up by it.
 Item.prototype.$qmlType = '';
 
+// The signals of every item: their accessors are on the prototype, the signal itself is made by $signal()
+Object.defineProperty(Item.prototype, 'focusChanged', signalDescriptor('focusChanged'));
+Object.defineProperty(Item.prototype, 'activeFocusChanged', signalDescriptor('activeFocusChanged'));
 Object.defineProperty(Item.prototype, Symbol.unscopables, {
 	value: Object.fromEntries(OBJECT_NAMES_UNSCOPABLE.map((name) => [name, true])),
 });
@@ -1664,7 +1688,9 @@ defineProp(
 	function () {
 		// A `width` that is a binding is worked out when another binding reads it (`Math.max(a.width, b.width)` of items made
 		// after the reader): its first value is not 0 for them.
-		if (this.$bindings !== null && !this.$constructing && hooks.initializeProperty !== null) hooks.initializeProperty(this, 'width');
+		if (this.$unrun && !this.$constructing && hooks.initializeProperty !== null) hooks.initializeProperty(this, 'width');
+		// A size that was written and that no anchors or layout give is what it is, whatever the layout will do
+		if (this.$w > 0 && this.$wSet === true && (this.$anchors === null || !this.$anchors.$affectsWidth) && this.$fromLayout !== true) return this.$w;
 		this.$ensureGeometry();
 		// `$w === 0` means unset (use the laid-out `$aw`). An explicit negative width must be
 		// readable as-is: ButtonDecorator cancels contentSpacing with `width: -Style.marginM`.
@@ -1689,7 +1715,8 @@ defineProp(
 	Item.prototype,
 	'height',
 	function () {
-		if (this.$bindings !== null && !this.$constructing && hooks.initializeProperty !== null) hooks.initializeProperty(this, 'height');
+		if (this.$unrun && !this.$constructing && hooks.initializeProperty !== null) hooks.initializeProperty(this, 'height');
+		if (this.$h > 0 && this.$hSet === true && (this.$anchors === null || !this.$anchors.$affectsHeight) && this.$fromLayout !== true) return this.$h;
 		this.$ensureGeometry();
 		if (this.$anchors !== null && this.$anchors.$affectsHeight) return this.$ah;
 		if (this.$h < 0) return this.$h;
@@ -3853,6 +3880,7 @@ function explicitSpan(item, vertical) {
 
 // Writes the readable geometry and reports the changes in x, y, width, height order.
 function commitGeometry(item, x, y, w, h) {
+	item.$fromLayout = true;
 	const writes = [];
 	if (item.$x !== x) {
 		item.$x = x;
@@ -4847,6 +4875,8 @@ export class ListView extends Flickable {
 	$dropForReplacedModel() {
 		if (!this.$modelReplaced) return;
 		this.$modelReplaced = false;
+		// With reuseItems the delegates stay and go to the rows of the new model, the first to the first (Qt makes them anew)
+		if (this.$reuseItems && this.rebindDelegate !== null) return;
 		this.$builtModel = undefined;
 		for (const [index, item] of [...this.$delegates]) {
 			this.$delegates.delete(index);
@@ -4879,7 +4909,8 @@ export class ListView extends Flickable {
 		// the rows of the cache buffer anew (a row that is made costs several times as much as one that is rebound).
 		const limit = this.$poolLimit();
 		const capacity = Number.isFinite(limit) ? limit : Math.max(MAX_POOLED_DELEGATES, this.$delegates.size);
-		for (const [index, item] of [...this.$delegates]) {
+		// the last row first: the pool hands the delegates out from its end, so the first row gets the first delegate again
+		for (const [index, item] of [...this.$delegates].reverse()) {
 			if (keep(index)) continue;
 			this.$delegates.delete(index);
 			if (this.$reuseItems && this.rebindDelegate !== null && this.$pool.length < capacity) {
