@@ -77,7 +77,7 @@ public:
 
 protected:
 	/// Time used for the cache; tests replace it
-	virtual QDateTime GetCurrentTime() const;
+	virtual QDateTime GetCurrentDateTime() const;
 
 	// reimplemented (icomp::CComponentBase)
 	virtual void OnComponentDestroyed() override;
