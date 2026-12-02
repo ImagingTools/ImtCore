@@ -28,7 +28,7 @@ support tickets with type, priority, status, and environment fields.
 | Component             | Implements       |
 |-----------------------|------------------|
 | `CSupportTicketComp`  | `ISupportTicket` |
-| `CTaskComp`           | `ITask`          |
+| `CTaskComp`           | `ITask` (component wrapper of the `CTask` data model) |
 
 ### Design Patterns
 

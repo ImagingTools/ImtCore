@@ -18,7 +18,7 @@
 // ImtCore includes
 #include <imtbase/IObjectCollection.h>
 #include <imtdesk/CSupportTicketComp.h>
-#include <imtdesk/CTaskComp.h>
+#include <imtdesk/CTask.h>
 #include <imtdeskgql/TaskHelpers.h>
 #include <GeneratedFiles/imtdeskgqlTest/CTaskSyncTest.h>
 
@@ -93,7 +93,7 @@ public:
 
 	QByteArray Insert(const QByteArray& ticketId, const QByteArray& assigneeId, imtdesk::ITask::TaskStatus status) const
 	{
-		imtdesk::CTaskComp task;
+		imtdesk::CTask task;
 		task.SetTitle(QStringLiteral("Task"));
 		task.SetTicketId(ticketId);
 		task.SetAssigneeId(assigneeId);
@@ -105,9 +105,9 @@ public:
 	/**
 		The tasks of the ticket, sorted by their assignees.
 	*/
-	QList<std::shared_ptr<imtdesk::CTaskComp>> Load(const QByteArray& ticketId) const
+	QList<std::shared_ptr<imtdesk::CTask>> Load(const QByteArray& ticketId) const
 	{
-		QList<std::shared_ptr<imtdesk::CTaskComp>> retVal;
+		QList<std::shared_ptr<imtdesk::CTask>> retVal;
 
 		QList<imtbase::IObjectCollection::DataPtr> taskDataList;
 		if (!imtdeskgql::LoadTicketTasks(*GetCollection(), ticketId, taskDataList)){
@@ -115,12 +115,12 @@ public:
 		}
 
 		for (const imtdesk::ITask* taskPtr : imtdeskgql::GetTasks(taskDataList)){
-			std::shared_ptr<imtdesk::CTaskComp> copyPtr = std::make_shared<imtdesk::CTaskComp>();
+			std::shared_ptr<imtdesk::CTask> copyPtr = std::make_shared<imtdesk::CTask>();
 			copyPtr->CopyFrom(*taskPtr);
 			retVal << copyPtr;
 		}
 
-		std::sort(retVal.begin(), retVal.end(), [](const std::shared_ptr<imtdesk::CTaskComp>& left, const std::shared_ptr<imtdesk::CTaskComp>& right){
+		std::sort(retVal.begin(), retVal.end(), [](const std::shared_ptr<imtdesk::CTask>& left, const std::shared_ptr<imtdesk::CTask>& right){
 			return left->GetAssigneeId() < right->GetAssigneeId();
 		});
 
@@ -130,7 +130,7 @@ public:
 	bool Sync(const imtdesk::ISupportTicket& ticket, bool applySchedule, QString& errorMessage) const
 	{
 		const imtdeskgql::TaskCreator createTask = [](){
-			return imtdesk::ITaskUniquePtr(new imtdesk::CTaskComp());
+			return imtdesk::ITaskUniquePtr(new imtdesk::CTask());
 		};
 
 		return imtdeskgql::SyncTasksWithTicketAssignees(*GetCollection(), createTask, ticket, m_creatorId, applySchedule, errorMessage);
@@ -145,9 +145,9 @@ private:
 };
 
 
-std::shared_ptr<imtdesk::CTaskComp> CreateTask(const QByteArray& assigneeId, imtdesk::ITask::TaskStatus status)
+std::shared_ptr<imtdesk::CTask> CreateTask(const QByteArray& assigneeId, imtdesk::ITask::TaskStatus status)
 {
-	std::shared_ptr<imtdesk::CTaskComp> taskPtr = std::make_shared<imtdesk::CTaskComp>();
+	std::shared_ptr<imtdesk::CTask> taskPtr = std::make_shared<imtdesk::CTask>();
 	taskPtr->SetId(CreateId());
 	taskPtr->SetAssigneeId(assigneeId);
 	taskPtr->SetStatus(status);
@@ -156,10 +156,10 @@ std::shared_ptr<imtdesk::CTaskComp> CreateTask(const QByteArray& assigneeId, imt
 }
 
 
-QList<const imtdesk::ITask*> GetTasks(const QList<std::shared_ptr<imtdesk::CTaskComp>>& tasks)
+QList<const imtdesk::ITask*> GetTasks(const QList<std::shared_ptr<imtdesk::CTask>>& tasks)
 {
 	QList<const imtdesk::ITask*> retVal;
-	for (const std::shared_ptr<imtdesk::CTaskComp>& taskPtr : tasks){
+	for (const std::shared_ptr<imtdesk::CTask>& taskPtr : tasks){
 		retVal << taskPtr.get();
 	}
 
@@ -187,7 +187,7 @@ void CTaskTicketSyncTest::OpenTaskAssigneesBecomeTicketAssigneesTest()
 	imtdesk::CSupportTicketComp ticket;
 	ticket.SetAssigneeIds(QByteArrayList() << legacyAssigneeId);
 
-	const QList<std::shared_ptr<imtdesk::CTaskComp>> tasks = QList<std::shared_ptr<imtdesk::CTaskComp>>()
+	const QList<std::shared_ptr<imtdesk::CTask>> tasks = QList<std::shared_ptr<imtdesk::CTask>>()
 				<< CreateTask(workerId, imtdesk::ITask::TS_PLANNED)
 				<< CreateTask(finishedWorkerId, imtdesk::ITask::TS_DONE)
 				<< CreateTask(QByteArray(), imtdesk::ITask::TS_PLANNED);
@@ -212,7 +212,7 @@ void CTaskTicketSyncTest::ReleasedAssigneeKeepsTicketWithAnotherOpenTaskTest()
 	ticket.SetAssigneeIds(QByteArrayList() << releasedId << busyId);
 
 	// The task of the released user went to the new worker; the busy user still works on another task
-	const QList<std::shared_ptr<imtdesk::CTaskComp>> tasks = QList<std::shared_ptr<imtdesk::CTaskComp>>()
+	const QList<std::shared_ptr<imtdesk::CTask>> tasks = QList<std::shared_ptr<imtdesk::CTask>>()
 				<< CreateTask(newWorkerId, imtdesk::ITask::TS_PLANNED)
 				<< CreateTask(busyId, imtdesk::ITask::TS_IN_PROGRESS);
 
@@ -233,7 +233,7 @@ void CTaskTicketSyncTest::WorkMovesTicketForwardOnlyTest()
 	imtdesk::CSupportTicketComp ticket;
 	QCOMPARE(ticket.GetWorkflowStatus(), imtdesk::ISupportTicket::WS_NEW);
 
-	QList<std::shared_ptr<imtdesk::CTaskComp>> tasks = QList<std::shared_ptr<imtdesk::CTaskComp>>()
+	QList<std::shared_ptr<imtdesk::CTask>> tasks = QList<std::shared_ptr<imtdesk::CTask>>()
 				<< CreateTask(workerId, imtdesk::ITask::TS_PLANNED);
 	imtdeskgql::ApplyTasksToTicket(ticket, GetTasks(tasks), QByteArrayList(), s_now);
 	QCOMPARE(ticket.GetWorkflowStatus(), imtdesk::ISupportTicket::WS_ASSIGNED);
@@ -262,7 +262,7 @@ void CTaskTicketSyncTest::ResolveIsOnlySuggestedTest()
 	imtdesk::CSupportTicketComp ticket;
 	ticket.SetWorkflowStatus(imtdesk::ISupportTicket::WS_IN_PROGRESS);
 
-	QList<std::shared_ptr<imtdesk::CTaskComp>> tasks;
+	QList<std::shared_ptr<imtdesk::CTask>> tasks;
 	QVERIFY(!imtdeskgql::IsResolveSuggested(ticket, GetTasks(tasks)));
 
 	tasks << CreateTask(CreateId(), imtdesk::ITask::TS_DONE) << CreateTask(CreateId(), imtdesk::ITask::TS_IN_PROGRESS);
@@ -294,9 +294,9 @@ void CTaskTicketSyncTest::TicketTasksAreSelectedByTicketTest()
 	QVERIFY(!tasks.Insert(otherTicketId, CreateId(), imtdesk::ITask::TS_PLANNED).isEmpty());
 	QVERIFY(!tasks.Insert(QByteArray(), CreateId(), imtdesk::ITask::TS_PLANNED).isEmpty());
 
-	const QList<std::shared_ptr<imtdesk::CTaskComp>> ticketTasks = tasks.Load(ticketId);
+	const QList<std::shared_ptr<imtdesk::CTask>> ticketTasks = tasks.Load(ticketId);
 	QCOMPARE(ticketTasks.size(), 2);
-	for (const std::shared_ptr<imtdesk::CTaskComp>& taskPtr : ticketTasks){
+	for (const std::shared_ptr<imtdesk::CTask>& taskPtr : ticketTasks){
 		QCOMPARE(taskPtr->GetTicketId(), ticketId);
 	}
 
@@ -328,10 +328,10 @@ void CTaskTicketSyncTest::AssigningTicketPlansTasksTest()
 	QString errorMessage;
 	QVERIFY2(tasks.Sync(ticket, false, errorMessage), qPrintable(errorMessage));
 
-	const QList<std::shared_ptr<imtdesk::CTaskComp>> planned = tasks.Load(ticket.GetId());
+	const QList<std::shared_ptr<imtdesk::CTask>> planned = tasks.Load(ticket.GetId());
 	QCOMPARE(planned.size(), 2);
 	QCOMPARE(Sorted(QByteArrayList() << planned[0]->GetAssigneeId() << planned[1]->GetAssigneeId()), Sorted(QByteArrayList() << firstId << secondId));
-	for (const std::shared_ptr<imtdesk::CTaskComp>& taskPtr : planned){
+	for (const std::shared_ptr<imtdesk::CTask>& taskPtr : planned){
 		QCOMPARE(taskPtr->GetTitle(), ticket.GetTitle());
 		QCOMPARE(taskPtr->GetProjectId(), ticket.GetProjectId());
 		QCOMPARE(taskPtr->GetPriority(), imtdesk::ITask::TP_HIGH);
@@ -364,9 +364,9 @@ void CTaskTicketSyncTest::UnassigningTicketCancelsPlannedTasksOnlyTest()
 	QString errorMessage;
 	QVERIFY2(tasks.Sync(ticket, false, errorMessage), qPrintable(errorMessage));
 
-	const QList<std::shared_ptr<imtdesk::CTaskComp>> result = tasks.Load(ticket.GetId());
+	const QList<std::shared_ptr<imtdesk::CTask>> result = tasks.Load(ticket.GetId());
 	QCOMPARE(result.size(), 2);
-	for (const std::shared_ptr<imtdesk::CTaskComp>& taskPtr : result){
+	for (const std::shared_ptr<imtdesk::CTask>& taskPtr : result){
 		if (taskPtr->GetAssigneeId() == plannedId){
 			QCOMPARE(taskPtr->GetStatus(), imtdesk::ITask::TS_CANCELLED);
 			QVERIFY(!taskPtr->GetCompletedAt().isEmpty());
@@ -405,7 +405,7 @@ void CTaskTicketSyncTest::AssigningTicketAppliesScheduleToPlannedTasksTest()
 	QString errorMessage;
 	QVERIFY2(tasks.Sync(ticket, true, errorMessage), qPrintable(errorMessage));
 
-	for (const std::shared_ptr<imtdesk::CTaskComp>& taskPtr : tasks.Load(ticket.GetId())){
+	for (const std::shared_ptr<imtdesk::CTask>& taskPtr : tasks.Load(ticket.GetId())){
 		if (taskPtr->GetAssigneeId() == plannedId){
 			QCOMPARE(QDateTime::fromString(taskPtr->GetDueDate(), Qt::ISODateWithMs), QDateTime::fromString(ticket.GetDueDate(), Qt::ISODateWithMs));
 			QCOMPARE(taskPtr->GetPlannedEffort(), 120);

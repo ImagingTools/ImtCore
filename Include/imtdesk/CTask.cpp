@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
-#include <imtdesk/CTaskComp.h>
+#include <imtdesk/CTask.h>
 
 
 // STL includes
@@ -37,97 +37,97 @@ bool SerializeLeaf(iser::IArchive& archive, const QByteArray& id, const QByteArr
 
 // reimplemented (imtdesk::ITask)
 
-QByteArray CTaskComp::GetId() const
+QByteArray CTask::GetId() const
 {
 	return m_id;
 }
 
 
-void CTaskComp::SetId(const QByteArray& id)
+void CTask::SetId(const QByteArray& id)
 {
 	SetValue(m_id, id);
 }
 
 
-int CTaskComp::GetNumber() const
+int CTask::GetNumber() const
 {
 	return m_number;
 }
 
 
-void CTaskComp::SetNumber(int number)
+void CTask::SetNumber(int number)
 {
 	SetValue(m_number, number);
 }
 
 
-QString CTaskComp::GetTitle() const
+QString CTask::GetTitle() const
 {
 	return m_title;
 }
 
 
-void CTaskComp::SetTitle(const QString& title)
+void CTask::SetTitle(const QString& title)
 {
 	SetValue(m_title, title);
 }
 
 
-QString CTaskComp::GetDescription() const
+QString CTask::GetDescription() const
 {
 	return m_description;
 }
 
 
-void CTaskComp::SetDescription(const QString& description)
+void CTask::SetDescription(const QString& description)
 {
 	SetValue(m_description, description);
 }
 
 
-QByteArray CTaskComp::GetTicketId() const
+QByteArray CTask::GetTicketId() const
 {
 	return m_ticketId;
 }
 
 
-void CTaskComp::SetTicketId(const QByteArray& ticketId)
+void CTask::SetTicketId(const QByteArray& ticketId)
 {
 	SetValue(m_ticketId, ticketId);
 }
 
 
-QByteArray CTaskComp::GetProjectId() const
+QByteArray CTask::GetProjectId() const
 {
 	return m_projectId;
 }
 
 
-void CTaskComp::SetProjectId(const QByteArray& projectId)
+void CTask::SetProjectId(const QByteArray& projectId)
 {
 	SetValue(m_projectId, projectId);
 }
 
 
-QByteArray CTaskComp::GetAssigneeId() const
+QByteArray CTask::GetAssigneeId() const
 {
 	return m_assigneeId;
 }
 
 
-void CTaskComp::SetAssigneeId(const QByteArray& assigneeId)
+void CTask::SetAssigneeId(const QByteArray& assigneeId)
 {
 	SetValue(m_assigneeId, assigneeId);
 }
 
 
-QByteArrayList CTaskComp::GetWatcherIds() const
+QByteArrayList CTask::GetWatcherIds() const
 {
 	return m_watcherIds;
 }
 
 
-void CTaskComp::SetWatcherIds(const QByteArrayList& watcherIds)
+void CTask::SetWatcherIds(const QByteArrayList& watcherIds)
 {
 	// Watchers are a set: each user once, sorted, so that a stored and reloaded task compares equal.
 	QByteArrayList uniqueIds;
@@ -142,109 +142,109 @@ void CTaskComp::SetWatcherIds(const QByteArrayList& watcherIds)
 }
 
 
-QByteArray CTaskComp::GetCreatorId() const
+QByteArray CTask::GetCreatorId() const
 {
 	return m_creatorId;
 }
 
 
-void CTaskComp::SetCreatorId(const QByteArray& creatorId)
+void CTask::SetCreatorId(const QByteArray& creatorId)
 {
 	SetValue(m_creatorId, creatorId);
 }
 
 
-ITask::TaskStatus CTaskComp::GetStatus() const
+ITask::TaskStatus CTask::GetStatus() const
 {
 	return m_status;
 }
 
 
-void CTaskComp::SetStatus(TaskStatus status)
+void CTask::SetStatus(TaskStatus status)
 {
 	SetValue(m_status, status);
 }
 
 
-ITask::TaskPriority CTaskComp::GetPriority() const
+ITask::TaskPriority CTask::GetPriority() const
 {
 	return m_priority;
 }
 
 
-void CTaskComp::SetPriority(TaskPriority priority)
+void CTask::SetPriority(TaskPriority priority)
 {
 	SetValue(m_priority, priority);
 }
 
 
-QString CTaskComp::GetStartDate() const
+QString CTask::GetStartDate() const
 {
 	return m_startDate;
 }
 
 
-void CTaskComp::SetStartDate(const QString& startDate)
+void CTask::SetStartDate(const QString& startDate)
 {
 	SetValue(m_startDate, startDate);
 }
 
 
-QString CTaskComp::GetDueDate() const
+QString CTask::GetDueDate() const
 {
 	return m_dueDate;
 }
 
 
-void CTaskComp::SetDueDate(const QString& dueDate)
+void CTask::SetDueDate(const QString& dueDate)
 {
 	SetValue(m_dueDate, dueDate);
 }
 
 
-int CTaskComp::GetPlannedEffort() const
+int CTask::GetPlannedEffort() const
 {
 	return m_plannedEffort;
 }
 
 
-void CTaskComp::SetPlannedEffort(int minutes)
+void CTask::SetPlannedEffort(int minutes)
 {
 	SetValue(m_plannedEffort, qMax(0, minutes));
 }
 
 
-QString CTaskComp::GetCreatedAt() const
+QString CTask::GetCreatedAt() const
 {
 	return m_createdAt;
 }
 
 
-void CTaskComp::SetCreatedAt(const QString& createdAt)
+void CTask::SetCreatedAt(const QString& createdAt)
 {
 	SetValue(m_createdAt, createdAt);
 }
 
 
-QString CTaskComp::GetUpdatedAt() const
+QString CTask::GetUpdatedAt() const
 {
 	return m_updatedAt;
 }
 
 
-void CTaskComp::SetUpdatedAt(const QString& updatedAt)
+void CTask::SetUpdatedAt(const QString& updatedAt)
 {
 	SetValue(m_updatedAt, updatedAt);
 }
 
 
-QString CTaskComp::GetCompletedAt() const
+QString CTask::GetCompletedAt() const
 {
 	return m_completedAt;
 }
 
 
-void CTaskComp::SetCompletedAt(const QString& completedAt)
+void CTask::SetCompletedAt(const QString& completedAt)
 {
 	SetValue(m_completedAt, completedAt);
 }
@@ -252,7 +252,7 @@ void CTaskComp::SetCompletedAt(const QString& completedAt)
 
 // reimplemented (iser::ISerializable)
 
-bool CTaskComp::Serialize(iser::IArchive& archive)
+bool CTask::Serialize(iser::IArchive& archive)
 {
 	istd::CChangeNotifier notifier(archive.IsStoring() ? nullptr : this);
 
@@ -291,7 +291,7 @@ bool CTaskComp::Serialize(iser::IArchive& archive)
 
 // reimplemented (istd::IChangeable)
 
-bool CTaskComp::CopyFrom(const IChangeable& object, CompatibilityMode /*mode*/)
+bool CTask::CopyFrom(const IChangeable& object, CompatibilityMode /*mode*/)
 {
 	const ITask* srcPtr = dynamic_cast<const ITask*>(&object);
 	if (srcPtr == nullptr){
@@ -322,7 +322,7 @@ bool CTaskComp::CopyFrom(const IChangeable& object, CompatibilityMode /*mode*/)
 }
 
 
-bool CTaskComp::IsEqual(const IChangeable& object) const
+bool CTask::IsEqual(const IChangeable& object) const
 {
 	const ITask* srcPtr = dynamic_cast<const ITask*>(&object);
 	if (srcPtr == nullptr){
@@ -349,9 +349,9 @@ bool CTaskComp::IsEqual(const IChangeable& object) const
 }
 
 
-istd::IChangeableUniquePtr CTaskComp::CloneMe(CompatibilityMode mode) const
+istd::IChangeableUniquePtr CTask::CloneMe(CompatibilityMode mode) const
 {
-	istd::TUniqueInterfacePtr<CTaskComp> clonePtr(new CTaskComp());
+	istd::TUniqueInterfacePtr<CTask> clonePtr(new CTask());
 	if (clonePtr->CopyFrom(*this, mode)){
 		return clonePtr;
 	}
@@ -360,7 +360,7 @@ istd::IChangeableUniquePtr CTaskComp::CloneMe(CompatibilityMode mode) const
 }
 
 
-bool CTaskComp::ResetData(CompatibilityMode /*mode*/)
+bool CTask::ResetData(CompatibilityMode /*mode*/)
 {
 	istd::CChangeNotifier notifier(this);
 
@@ -389,7 +389,7 @@ bool CTaskComp::ResetData(CompatibilityMode /*mode*/)
 // private methods
 
 template <typename Value>
-void CTaskComp::SetValue(Value& member, const Value& value)
+void CTask::SetValue(Value& member, const Value& value)
 {
 	if (member != value){
 		istd::CChangeNotifier notifier(this);

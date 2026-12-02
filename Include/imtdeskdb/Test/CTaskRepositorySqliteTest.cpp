@@ -22,7 +22,7 @@
 #include <imtauth/CUserGroupFilter.h>
 #include <imtbase/IObjectCollection.h>
 #include <imtdb/IDatabaseEngine.h>
-#include <imtdesk/CTaskComp.h>
+#include <imtdesk/CTask.h>
 #include <GeneratedFiles/imtdeskdbTest/CTaskRepositoryTest.h>
 
 
@@ -150,7 +150,7 @@ private:
 };
 
 
-void FillTask(imtdesk::CTaskComp& task)
+void FillTask(imtdesk::CTask& task)
 {
 	task.SetTitle(QStringLiteral("Prüfung der Lizenz 'Pro'"));
 	task.SetDescription(QStringLiteral("Check the license of the customer"));
@@ -175,7 +175,7 @@ void CTaskRepositorySqliteTest::InsertedTaskIsLoadedWithAllValuesTest()
 	CRepository repository;
 	QVERIFY(repository.IsValid());
 
-	imtdesk::CTaskComp task;
+	imtdesk::CTask task;
 	FillTask(task);
 	task.SetCompletedAt(QStringLiteral("2026-11-29T12:30:00.000Z"));
 
@@ -209,7 +209,7 @@ void CTaskRepositorySqliteTest::TasksAreNumberedInOrderTest()
 	CRepository repository;
 	QVERIFY(repository.IsValid());
 
-	imtdesk::CTaskComp task;
+	imtdesk::CTask task;
 	task.SetTitle(QStringLiteral("First"));
 	const QByteArray firstId = repository.Insert(task);
 	task.SetTitle(QStringLiteral("Second"));
@@ -240,7 +240,7 @@ void CTaskRepositorySqliteTest::UpdateReplacesWatchersTest()
 	CRepository repository;
 	QVERIFY(repository.IsValid());
 
-	imtdesk::CTaskComp task;
+	imtdesk::CTask task;
 	FillTask(task);
 	const QByteArray taskId = repository.Insert(task);
 	QVERIFY(!taskId.isEmpty());
@@ -281,7 +281,7 @@ void CTaskRepositorySqliteTest::RemoveDeletesWatchersTest()
 	CRepository repository;
 	QVERIFY(repository.IsValid());
 
-	imtdesk::CTaskComp task;
+	imtdesk::CTask task;
 	FillTask(task);
 	const QByteArray removedId = repository.Insert(task);
 	const QByteArray keptId = repository.Insert(task);
@@ -307,7 +307,7 @@ void CTaskRepositorySqliteTest::VisibilityFilterSelectsTasksOfUserTest()
 	const QByteArray userId = CreateId();
 	const QByteArray otherUserId = CreateId();
 
-	imtdesk::CTaskComp task;
+	imtdesk::CTask task;
 	task.SetTitle(QStringLiteral("Assigned"));
 	task.SetAssigneeId(userId);
 	const QByteArray assignedId = repository.Insert(task);
@@ -345,7 +345,7 @@ void CTaskRepositorySqliteTest::UnreadableWatchersFailTheLoadTest()
 	CRepository repository;
 	QVERIFY(repository.IsValid());
 
-	imtdesk::CTaskComp task;
+	imtdesk::CTask task;
 	FillTask(task);
 	const QByteArray taskId = repository.Insert(task);
 	QVERIFY(!taskId.isEmpty());
