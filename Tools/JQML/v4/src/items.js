@@ -439,6 +439,27 @@ let frameNumber = 0;
 // building itself says little about what a row costs).
 const LAZY_BUILD_ROWS = 2;
 
+// The rows of a model that can be told apart by their data, or undefined
+function rowsOf(model) {
+	if (Array.isArray(model)) return model;
+	if (model instanceof ListModel || (model instanceof TreeItemModel && model.$wrapped !== true)) return model.$rows;
+	return undefined;
+}
+
+// The data of a row as text, equal for two rows that show the same: values, SDL objects (their properties) and lists
+function rowSignature(value, depth) {
+	if (value === null || typeof value !== 'object') return typeof value === 'function' ? '' : String(JSON.stringify(value));
+	if (depth > 4) return '';
+	if (value.$rows !== undefined) return `[${value.$rows.map((row) => rowSignature(row, depth + 1))}]`;
+	const store = value.$custom !== undefined && value.$custom !== null ? value.$custom : value;
+	let text = '{';
+	for (const key of Object.keys(store)) {
+		if (key[0] === '$' || key === 'owner' || key === 'parent' || key === '_internal') continue;
+		text += `${key}:${rowSignature(store[key], depth + 1)},`;
+	}
+	return `${text}}`;
+}
+
 // The lists that have rows of their cache buffer left to build: they ask for the next frame when the frame is done.
 const lazyViews = new Set();
 
@@ -4637,9 +4658,25 @@ export class ListView extends Flickable {
 	}
 
 	// A pooled delegate for reuse, attached to the view again; null if the pool is empty.
-	$takePooled() {
-		const item = this.$pool.pop();
-		if (item === undefined) return null;
+	$takePooled(index) {
+		const pool = this.$pool;
+		if (pool.length === 0) return null;
+		let at = pool.length - 1;
+		// After a replaced model the delegate that showed the same data goes to the row: what it remembers stays true of it
+		// (a row that was moved keeps its delegate). Rows that no delegate showed take the others in order.
+		if (index !== undefined && pool.some((pooled) => pooled.$showed !== undefined)) {
+			const row = rowsOf(this.$model)?.[index];
+			if (row !== undefined) {
+				const signature = rowSignature(row, 0);
+				for (let i = pool.length - 1; i >= 0; i--) {
+					if (pool[i].$showed !== signature) continue;
+					at = i;
+					break;
+				}
+			}
+		}
+		const item = at === pool.length - 1 ? pool.pop() : pool.splice(at, 1)[0];
+		item.$showed = undefined;
 		item.$parent = this;
 		item.$visible = true;
 		markReaders(item, 'visible');
@@ -4862,6 +4899,15 @@ export class ListView extends Flickable {
 	$mouseWheel(notches, x, y, horizontalNotches = 0) {
 		if (this.$horizontal) return wheelAxis(this, 'contentX', this.$contentX, this.$maxContentX, horizontalNotches);
 		return wheelAxis(this, 'contentY', this.$contentY, this.$maxContentY, notches);
+	}
+
+	// What the delegates show, noted while the model that is about to be replaced is still there (see $takePooled)
+	$noteShown() {
+		const rows = this.$builtRows;
+		if (rows === null) return;
+		for (const [index, item] of this.$delegates) {
+			if (rows[index] !== undefined) item.$showed = rowSignature(rows[index], 0);
+		}
 	}
 
 	// A copy of the row objects of the model, or null if it has none that can be told apart.
@@ -5239,6 +5285,7 @@ defineProp(
 	},
 	function (v) {
 		if (v !== this.$model) {
+			if (this.$builtModel !== undefined && this.$reuseItems) this.$noteShown();
 			this.$model = v;
 			if (this.$builtModel !== undefined) this.$modelReplaced = true;
 			this.$update();

@@ -3121,7 +3121,7 @@ export class Engine {
 		view.createDelegate = (i) => {
 			const mark = this.completed.length;
 			const before = view.$children.length;
-			const pooled = view.$takePooled();
+			const pooled = view.$takePooled(i);
 			if (pooled !== null) {
 				view.rebindDelegate(pooled, i);
 				return pooled;
