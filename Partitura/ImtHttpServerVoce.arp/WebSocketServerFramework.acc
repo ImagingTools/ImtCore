@@ -13,6 +13,9 @@
         <Element Id="RateLimitedHandler" PackageId="ImtRestPck" ComponentId="RateLimitedServlet">
             <Data IsEnabled="true" Flags="2">
                 <AttributeInfoMap>
+                    <AttributeInfo Id="ExemptClients" Type="String[]" ExportId="RequestRateLimitExemptClients">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="RateLimiter" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="RequestRateLimiter"/>
                     </AttributeInfo>
@@ -46,6 +49,9 @@
         <Element Id="RequestRateLimiter" PackageId="ImtRestPck" ComponentId="RequestRateLimiter">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
+                    <AttributeInfo Id="Enabled" Type="Boolean" ExportId="RequestRateLimitEnabled">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="EnabledParam" Type="Reference" ExportId="RequestRateLimitEnabledParam">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>

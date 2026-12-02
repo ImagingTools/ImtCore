@@ -21,8 +21,10 @@ private slots:
 	void testLimiter_FullTableDropsWhenWindowsEnd();
 	void testLimiter_Disabled();
 	void testClientKey_ProxiesAndIpv4Mapping();
+	void testClientKey_ProxyChainAndIpv6Networks();
 	void testSensitive_WholeWordsOnly();
 	void testSensitive_EscapedJson();
+	void testSensitive_HeadersAreNoOperation();
 	void testTooManyRequestsBody();
 };
 

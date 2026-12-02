@@ -28,7 +28,8 @@ bool CRequestRateLimiterComp::AcceptRequest(const QByteArray& clientKey, Bucket 
 {
 	retryAfterSecs = 0;
 
-	if (m_enabledParamCompPtr.IsValid() && !m_enabledParamCompPtr->IsEnabled()){
+	const bool isEnabled = m_enabledParamCompPtr.IsValid() ? m_enabledParamCompPtr->IsEnabled() : *m_enabledAttrPtr;
+	if (!isEnabled){
 		return true;
 	}
 

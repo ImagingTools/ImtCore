@@ -40,7 +40,8 @@ public:
 		I_ASSIGN(m_sensitiveLimitAttrPtr, "SensitiveLimit", "Sign-in and similar requests of a client per window (0 - no limit)", true, 10);
 		I_ASSIGN(m_windowSecsAttrPtr, "WindowSecs", "Length of the window in seconds", true, 60);
 		I_ASSIGN(m_maxClientsAttrPtr, "MaxClients", "Clients tracked at most", true, 100000);
-		I_ASSIGN(m_enabledParamCompPtr, "EnabledParam", "Switches the limit on or off; on when not set", false, "EnabledParam");
+		I_ASSIGN(m_enabledAttrPtr, "Enabled", "Limit on; used when EnabledParam is not set", true, false);
+		I_ASSIGN(m_enabledParamCompPtr, "EnabledParam", "Switches the limit on or off, a setting; takes precedence over Enabled", false, "EnabledParam");
 	I_END_COMPONENT;
 
 	CRequestRateLimiterComp();
@@ -67,6 +68,7 @@ private:
 	I_ATTR(int, m_sensitiveLimitAttrPtr);
 	I_ATTR(int, m_windowSecsAttrPtr);
 	I_ATTR(int, m_maxClientsAttrPtr);
+	I_ATTR(bool, m_enabledAttrPtr);
 	I_REF(iprm::IEnableableParam, m_enabledParamCompPtr);
 
 	QMutex m_mutex;

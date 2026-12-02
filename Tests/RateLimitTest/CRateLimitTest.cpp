@@ -48,6 +48,7 @@ void Configure(icomp::TSimSharedComponentPtr<CTestLimiterComp>& limiter, int gen
 	limiter->SetIntAttr("SensitiveLimit", sensitiveLimit);
 	limiter->SetIntAttr("WindowSecs", 60);
 	limiter->SetIntAttr("MaxClients", maxClients);
+	limiter->SetBoolAttr("Enabled", true);
 	limiter->InitComponent();
 }
 
@@ -172,6 +173,15 @@ void CRateLimitTest::testLimiter_Disabled()
 	static_cast<iprm::IEnableableParam&>(enabled.GetImpl()).SetEnabled(true);
 	QVERIFY(limiter.AcceptRequest("a", Limiter::B_SENSITIVE, retryAfterSecs));
 	QVERIFY(!limiter.AcceptRequest("a", Limiter::B_SENSITIVE, retryAfterSecs));
+
+	// Off unless switched on: a product that does not configure the limit is not limited
+	icomp::TSimSharedComponentPtr<CTestLimiterComp> defaultLimiterPtr;
+	defaultLimiterPtr->SetIntAttr("GeneralLimit", 1);
+	defaultLimiterPtr->SetIntAttr("SensitiveLimit", 1);
+	defaultLimiterPtr->InitComponent();
+	for (int index = 0; index < 10; ++index){
+		QVERIFY(defaultLimiterPtr.GetImpl().AcceptRequest("a", Limiter::B_SENSITIVE, retryAfterSecs));
+	}
 }
 
 
@@ -182,7 +192,7 @@ void CRateLimitTest::testClientKey_ProxiesAndIpv4Mapping()
 
 	QCOMPARE(Servlet::GetClientKey(QHostAddress("192.168.1.7"), QByteArray(), proxies), QByteArray("192.168.1.7"));
 	QCOMPARE(Servlet::GetClientKey(QHostAddress("::ffff:192.168.1.7"), QByteArray(), proxies), QByteArray("192.168.1.7"));
-	QCOMPARE(Servlet::GetClientKey(QHostAddress("2001:db8::1"), QByteArray(), proxies), QByteArray("2001:db8::1"));
+	QCOMPARE(Servlet::GetClientKey(QHostAddress("2001:db8::1"), QByteArray(), proxies), QByteArray("2001:db8::/64"));
 
 	// A client that is no trusted proxy cannot choose its key with the header
 	QCOMPARE(Servlet::GetClientKey(QHostAddress("192.168.1.7"), "1.2.3.4", proxies), QByteArray("192.168.1.7"));
@@ -191,6 +201,24 @@ void CRateLimitTest::testClientKey_ProxiesAndIpv4Mapping()
 	QCOMPARE(Servlet::GetClientKey(QHostAddress("10.0.0.5"), "1.2.3.4, 203.0.113.9", proxies), QByteArray("203.0.113.9"));
 	QCOMPARE(Servlet::GetClientKey(QHostAddress("::ffff:10.0.0.5"), "203.0.113.9", proxies), QByteArray("203.0.113.9"));
 	QCOMPARE(Servlet::GetClientKey(QHostAddress("10.0.0.5"), "garbage", proxies), QByteArray("10.0.0.5"));
+}
+
+
+void CRateLimitTest::testClientKey_ProxyChainAndIpv6Networks()
+{
+	typedef imtrest::CRateLimitedServletComp Servlet;
+	const QList<QHostAddress> proxies = {QHostAddress("10.0.0.5"), QHostAddress("10.0.0.6")};
+
+	// Read from the right over the trusted proxies: the client claims what it likes on the left
+	QCOMPARE(Servlet::GetClientKey(QHostAddress("10.0.0.5"), "1.2.3.4, 203.0.113.9, 10.0.0.6", proxies), QByteArray("203.0.113.9"));
+	QCOMPARE(Servlet::GetClientKey(QHostAddress("10.0.0.5"), "10.0.0.6", proxies), QByteArray("10.0.0.6"));
+	QCOMPARE(Servlet::GetClientKey(QHostAddress("10.0.0.5"), "203.0.113.9, garbage", proxies), QByteArray("10.0.0.5"));
+	QCOMPARE(Servlet::GetClientKey(QHostAddress("10.0.0.5"), "198.51.100.1, 2001:db8:1:2::7", proxies), QByteArray("2001:db8:1:2::/64"));
+
+	// A whole IPv6 network is one client, another network is another one
+	const QByteArray key = Servlet::GetClientKey(QHostAddress("2001:db8:0:5::1"), QByteArray(), proxies);
+	QCOMPARE(Servlet::GetClientKey(QHostAddress("2001:db8:0:5:ffff:ffff:ffff:ffff"), QByteArray(), proxies), key);
+	QVERIFY(Servlet::GetClientKey(QHostAddress("2001:db8:0:6::1"), QByteArray(), proxies) != key);
 }
 
 
@@ -235,6 +263,39 @@ void CRateLimitTest::testSensitive_EscapedJson()
 	// Decoding does not make parts of other names count
 	QVERIFY(!Servlet::IsSensitive("{\"query\":\"{ Get\\u0041uthorizationRules { id } }\"}", operations));
 	QVERIFY(!Servlet::IsSensitive("{\"query\":", operations));
+}
+
+
+void CRateLimitTest::testSensitive_HeadersAreNoOperation()
+{
+	typedef imtrest::CRateLimitedServletComp Servlet;
+	const QByteArrayList operations = {"Authorization", "UserToken"};
+
+	// A subscription of a server client names Authorization in its extensions and headers only
+	QJsonObject authorization;
+	authorization.insert(QStringLiteral("Authorization"), QStringLiteral("token"));
+	QJsonObject extensions;
+	extensions.insert(QStringLiteral("authorization"), authorization);
+	QJsonObject payload;
+	payload.insert(QStringLiteral("data"), QStringLiteral("subscription OnUsersChanged { OnUsersChanged { id } }"));
+	payload.insert(QStringLiteral("extensions"), extensions);
+	QJsonObject headers;
+	headers.insert(QStringLiteral("Authorization"), QStringLiteral("Bearer UserToken"));
+	QJsonObject message;
+	message.insert(QStringLiteral("type"), QStringLiteral("start"));
+	message.insert(QStringLiteral("payload"), payload);
+	message.insert(QStringLiteral("headers"), headers);
+	const QByteArray subscriptionJson = QJsonDocument(message).toJson(QJsonDocument::Compact);
+	QVERIFY(subscriptionJson.contains("Authorization"));
+	QVERIFY(!Servlet::IsSensitive(subscriptionJson, operations));
+
+	// The same message with a sign-in as its operation is sensitive
+	payload.insert(QStringLiteral("data"), QStringLiteral("query { Authorization(input: {}) { token } }"));
+	message.insert(QStringLiteral("payload"), payload);
+	QVERIFY(Servlet::IsSensitive(QJsonDocument(message).toJson(QJsonDocument::Compact), operations));
+
+	// A key of the request is no operation
+	QVERIFY(!Servlet::IsSensitive("{\"Authorization\": \"x\", \"query\": \"{ GetUsers { id } }\"}", operations));
 }
 
 

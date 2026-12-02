@@ -41,6 +41,7 @@ public:
 		I_ASSIGN(m_rateLimiterCompPtr, "RateLimiter", "Limit shared by all instances", true, "RateLimiter");
 		I_ASSIGN_MULTI_0(m_sensitiveOperationsAttrPtr, "SensitiveOperations", "Names in the body that make a request sensitive, e.g. Authorization, UserToken", false);
 		I_ASSIGN_MULTI_0(m_trustedProxiesAttrPtr, "TrustedProxies", "Addresses of reverse proxies whose X-Forwarded-For is used", false);
+		I_ASSIGN_MULTI_0(m_exemptClientsAttrPtr, "ExemptClients", "Addresses whose requests are not limited, e.g. product servers that limit their own clients", false);
 	I_END_COMPONENT;
 
 	// reimplemented (IRequestServlet)
@@ -48,12 +49,14 @@ public:
 	virtual ConstResponsePtr ProcessRequest(const IRequest& request, const QByteArray& subCommandId = QByteArray()) const override;
 
 	/**
-		Client key of a request: the remote address, or the forwarded address behind a trusted proxy.
+		Client key of a request: the remote address, or behind trusted proxies the address in X-Forwarded-For
+		next to the last trusted one (read from the right). IPv6 addresses count per /64 network.
 	*/
 	static QByteArray GetClientKey(const QHostAddress& remoteAddress, const QByteArray& forwardedFor, const QList<QHostAddress>& trustedProxies);
 
 	/**
-		Whether a body names one of the operations as a whole word, as sent or in its decoded JSON (also JSON in a string).
+		Whether a body names one of the operations as a whole word: in the string values of its JSON (also JSON in a
+		string), not in keys and not under "headers" or "extensions"; a body that is no JSON is read as it is.
 	*/
 	static bool IsSensitive(const QByteArray& body, const QByteArrayList& operations);
 
@@ -71,10 +74,12 @@ private:
 	I_REF(IRequestRateLimiter, m_rateLimiterCompPtr);
 	I_MULTIATTR(QByteArray, m_sensitiveOperationsAttrPtr);
 	I_MULTIATTR(QString, m_trustedProxiesAttrPtr);
+	I_MULTIATTR(QString, m_exemptClientsAttrPtr);
 
 	istd::TUniqueInterfacePtr<IRequestServlet> m_servletPtr;
 	QByteArrayList m_sensitiveOperations;
 	QList<QHostAddress> m_trustedProxies;
+	QList<QHostAddress> m_exemptClients;
 };
 
 

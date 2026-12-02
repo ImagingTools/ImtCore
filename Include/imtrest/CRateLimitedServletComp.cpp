@@ -50,12 +50,12 @@ bool ContainsWord(const QByteArray& text, const QByteArray& word)
 }
 
 
-void CollectJsonTexts(const QByteArray& json, QByteArrayList& texts, int depth);
+bool CollectJsonTexts(const QByteArray& json, QByteArrayList& texts, int depth);
 
 
 /**
-	Decoded texts of a JSON value: the keys and strings, and the texts of the JSON in a string
-	(the query of a WebSocket message is the JSON of the HTTP request in a string).
+	Decoded string values of a JSON value, and those of the JSON in a string (the query of a WebSocket message is
+	the JSON of the HTTP request in a string). Keys and the headers and extensions of a message are no operation.
 */
 void CollectJsonTexts(const QJsonValue& value, QByteArrayList& texts, int depth)
 {
@@ -65,8 +65,9 @@ void CollectJsonTexts(const QJsonValue& value, QByteArrayList& texts, int depth)
 
 	if (value.isString()){
 		const QByteArray text = value.toString().toUtf8();
-		texts.append(text);
-		CollectJsonTexts(text, texts, depth + 1);
+		if (!CollectJsonTexts(text, texts, depth + 1)){
+			texts.append(text);
+		}
 
 		return;
 	}
@@ -83,24 +84,28 @@ void CollectJsonTexts(const QJsonValue& value, QByteArrayList& texts, int depth)
 	if (value.isObject()){
 		const QJsonObject object = value.toObject();
 		for (QJsonObject::const_iterator iter = object.constBegin(); iter != object.constEnd(); ++iter){
-			texts.append(iter.key().toUtf8());
+			const QString key = iter.key().toLower();
+			if (key == QStringLiteral("headers") || key == QStringLiteral("extensions")){
+				continue;
+			}
+
 			CollectJsonTexts(iter.value(), texts, depth + 1);
 		}
 	}
 }
 
 
-void CollectJsonTexts(const QByteArray& json, QByteArrayList& texts, int depth)
+bool CollectJsonTexts(const QByteArray& json, QByteArrayList& texts, int depth)
 {
 	const QByteArray trimmed = json.trimmed();
 	if (!trimmed.startsWith('{') && !trimmed.startsWith('[')){
-		return;
+		return false;
 	}
 
 	QJsonParseError parseError;
 	const QJsonDocument document = QJsonDocument::fromJson(trimmed, &parseError);
 	if (parseError.error != QJsonParseError::NoError){
-		return;
+		return false;
 	}
 
 	if (document.isObject()){
@@ -109,6 +114,30 @@ void CollectJsonTexts(const QByteArray& json, QByteArrayList& texts, int depth)
 	else if (document.isArray()){
 		CollectJsonTexts(QJsonValue(document.array()), texts, depth);
 	}
+
+	return true;
+}
+
+
+/// IPv4 mapped into IPv6 counts as the IPv4 address
+QHostAddress ToIpv4IfMapped(const QHostAddress& address)
+{
+	bool isIpv4 = false;
+	const quint32 ipv4Address = address.toIPv4Address(&isIpv4);
+
+	return isIpv4 ? QHostAddress(ipv4Address) : address;
+}
+
+
+bool ContainsAddress(const QList<QHostAddress>& addresses, const QHostAddress& address)
+{
+	for (const QHostAddress& listedAddress : addresses){
+		if (listedAddress.isEqual(address, QHostAddress::TolerantConversion)){
+			return true;
+		}
+	}
+
+	return false;
 }
 
 
@@ -143,8 +172,8 @@ ConstResponsePtr CRateLimitedServletComp::ProcessRequest(const IRequest& request
 		}
 	}
 
-	// Without an address (an internal request) there is nothing to count
-	if (remoteAddress.isNull()){
+	// Without an address (an internal request) there is nothing to count; exempt clients limit their own clients
+	if (remoteAddress.isNull() || ContainsAddress(m_exemptClients, remoteAddress)){
 		return m_servletPtr->ProcessRequest(request, subCommandId);
 	}
 
@@ -182,35 +211,47 @@ ConstResponsePtr CRateLimitedServletComp::ProcessRequest(const IRequest& request
 
 QByteArray CRateLimitedServletComp::GetClientKey(const QHostAddress& remoteAddress, const QByteArray& forwardedFor, const QList<QHostAddress>& trustedProxies)
 {
-	bool isTrustedProxy = false;
-	for (const QHostAddress& proxyAddress : trustedProxies){
-		if (proxyAddress.isEqual(remoteAddress, QHostAddress::TolerantConversion)){
-			isTrustedProxy = true;
-			break;
+	QHostAddress clientAddress = ToIpv4IfMapped(remoteAddress);
+
+	// Each proxy appends the address it saw: read from the right while the sender is a trusted proxy;
+	// the entries left of the first untrusted one are claims of the client
+	if (ContainsAddress(trustedProxies, clientAddress) && !forwardedFor.isEmpty()){
+		const QByteArrayList entries = forwardedFor.split(',');
+		for (qsizetype index = entries.size() - 1; index >= 0; --index){
+			const QHostAddress forwardedAddress(QString::fromLatin1(entries[index].trimmed()));
+			if (forwardedAddress.isNull()){
+				break;
+			}
+
+			clientAddress = ToIpv4IfMapped(forwardedAddress);
+			if (!ContainsAddress(trustedProxies, clientAddress)){
+				break;
+			}
 		}
 	}
 
-	if (isTrustedProxy && !forwardedFor.isEmpty()){
-		// The proxy appends the address it saw; the entries before it are the client's own claims
-		const QHostAddress forwardedAddress(QString::fromLatin1(forwardedFor.split(',').last().trimmed()));
-		if (!forwardedAddress.isNull()){
-			return forwardedAddress.toString().toLatin1();
-		}
+	if (clientAddress.protocol() != QAbstractSocket::IPv6Protocol){
+		return clientAddress.toString().toLatin1();
 	}
 
-	// IPv4 mapped into IPv6 counts as the IPv4 address
-	bool isIpv4 = false;
-	const quint32 ipv4Address = remoteAddress.toIPv4Address(&isIpv4);
+	// A host gets a whole /64 network: per address the limit would be bypassed by changing the address
+	Q_IPV6ADDR address = clientAddress.toIPv6Address();
+	for (int index = 8; index < 16; ++index){
+		address[index] = 0;
+	}
 
-	return isIpv4 ? QHostAddress(ipv4Address).toString().toLatin1() : remoteAddress.toString().toLatin1();
+	return QHostAddress(address).toString().toLatin1() + QByteArrayLiteral("/64");
 }
 
 
 bool CRateLimitedServletComp::IsSensitive(const QByteArray& body, const QByteArrayList& operations)
 {
-	// The operation is checked in the body as sent and as decoded, so an escape (\u0041uthorization) does not hide it
-	QByteArrayList texts{body};
-	CollectJsonTexts(body, texts, 0);
+	// The operation is checked in the decoded JSON, so an escape (\u0041uthorization) does not hide it,
+	// and a name in a header (the Authorization of a subscription) does not make a request sensitive
+	QByteArrayList texts;
+	if (!CollectJsonTexts(body, texts, 0)){
+		texts.append(body);
+	}
 
 	for (const QByteArray& operation : operations){
 		if (operation.isEmpty()){
@@ -265,6 +306,13 @@ void CRateLimitedServletComp::OnComponentCreated()
 		const QHostAddress address(m_trustedProxiesAttrPtr[index]);
 		if (!address.isNull()){
 			m_trustedProxies.append(address);
+		}
+	}
+
+	for (int index = 0; index < m_exemptClientsAttrPtr.GetCount(); ++index){
+		const QHostAddress address(m_exemptClientsAttrPtr[index]);
+		if (!address.isNull()){
+			m_exemptClients.append(address);
 		}
 	}
 }
