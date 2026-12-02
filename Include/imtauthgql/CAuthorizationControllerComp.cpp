@@ -576,20 +576,15 @@ bool CAuthorizationControllerComp::AuthenticateForMfa(
 
 	// A collection that ignores the filter must not lead to another user
 	if (userInfoPtr == nullptr || userInfoPtr->GetId() != login){
+		// As long as a wrong password, so the answer does not tell whether the login exists
+		SpendCredentialCheck(login, password);
 		RegisterAccessAttempt(login, false);
 		message = invalidMessage;
 		return false;
 	}
 
-	bool isAuthenticated = false;
-	for (const imtauth::IUserInfo::SystemInfo& systemInfo : userInfoPtr->GetSystemInfos()){
-		if (systemInfo.enabled && CheckCredential(systemInfo.systemId, login, password)){
-			isAuthenticated = true;
-			break;
-		}
-	}
-
-	if (!isAuthenticated){
+	QByteArray activeSystemId;
+	if (!CheckUserCredential(*userInfoPtr, login, password, activeSystemId)){
 		RegisterAccessAttempt(login, false);
 		message = invalidMessage;
 		return false;
@@ -1168,7 +1163,7 @@ sdl::V1_0::imtauth::CMfaStatusPayload CAuthorizationControllerComp::OnGetMfaStat
 
 sdl::V1_0::imtauth::CMfaEnrollmentPayload CAuthorizationControllerComp::OnBeginMfaEnrollment(
 			const sdl::V1_0::imtauth::CBeginMfaEnrollmentGqlRequest& beginMfaEnrollmentRequest,
-			const ::imtgql::CGqlRequest& /*gqlRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
 			QString& /*errorMessage*/) const
 {
 	sdl::V1_0::imtauth::CMfaEnrollmentPayload response;
@@ -1181,6 +1176,15 @@ sdl::V1_0::imtauth::CMfaEnrollmentPayload CAuthorizationControllerComp::OnBeginM
 	QString message;
 	if (!AuthenticateForMfa(beginMfaEnrollmentRequest.GetRequestedArguments().input, userObjectId, userDataPtr, login, code, message)){
 		response.message = message;
+		return response;
+	}
+
+	// The password alone opens the setup only where the sign-in waits for it; otherwise a stolen password
+	// would bind the account to the app of an attacker
+	const imtauth::IUserInfo* userInfoPtr = dynamic_cast<const imtauth::IUserInfo*>(userDataPtr.GetPtr());
+	const bool isRequired = userInfoPtr != nullptr && m_mfaManagerCompPtr->IsRequired(*userInfoPtr);
+	if (!isRequired && GetSessionUserId(gqlRequest) != userObjectId){
+		response.message = QStringLiteral("Sign in first to set up an optional second factor");
 		return response;
 	}
 
@@ -1344,8 +1348,8 @@ sdl::V1_0::imtauth::CMfaResultPayload CAuthorizationControllerComp::OnResetUserM
 	sdl::V1_0::imtauth::CMfaResultPayload response;
 	response.ok = false;
 
-	// Only an administrator of a session, never a personal access token, removes the second factor of another user.
-	// The authority is taken from the stored user: the user of the context is a copy that does not know it.
+	// Only a user of a session, never a personal access token, removes the second factor of another user.
+	// The permission of the command is checked in CheckPermissions.
 	const QByteArray sessionUserId = GetSessionUserId(gqlRequest);
 	imtbase::IObjectCollection::DataPtr sessionUserDataPtr;
 	if (!sessionUserId.isEmpty() && m_userCollectionCompPtr.IsValid()){
@@ -1353,7 +1357,14 @@ sdl::V1_0::imtauth::CMfaResultPayload CAuthorizationControllerComp::OnResetUserM
 	}
 
 	const imtauth::IUserInfo* sessionUserInfoPtr = dynamic_cast<const imtauth::IUserInfo*>(sessionUserDataPtr.GetPtr());
-	if (sessionUserInfoPtr == nullptr || !sessionUserInfoPtr->IsAdmin()){
+	if (sessionUserInfoPtr == nullptr){
+		errorMessage = QStringLiteral("The second factor of a user can only be reset in a session");
+		return response;
+	}
+
+	// Without a configured permission and its checker only an administrator; the authority is taken from the
+	// stored user, the user of the context is a copy that does not know it
+	if (!IsResetPermissionConfigured() && !sessionUserInfoPtr->IsAdmin()){
 		errorMessage = QStringLiteral("Only an administrator can reset the second factor of a user");
 		return response;
 	}
@@ -1407,10 +1418,22 @@ QByteArray CAuthorizationControllerComp::GetSessionUserId(const imtgql::CGqlRequ
 }
 
 
+bool CAuthorizationControllerComp::IsResetPermissionConfigured() const
+{
+	// Without a checker every configured permission would pass
+	return m_commandPermissionsCompPtr.IsValid() && m_checkPermissionCompPtr.IsValid();
+}
+
+
 // reimplemented (imtservergql::CPermissibleGqlRequestHandlerComp)
 
-bool CAuthorizationControllerComp::CheckPermissions(const imtgql::CGqlRequest& /*gqlRequest*/, QString& /*errorMessage*/) const
+bool CAuthorizationControllerComp::CheckPermissions(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const
 {
+	// The sign-in and the operations on the own account are open; resetting another user needs the permission configured for it
+	if (gqlRequest.GetCommandId() == sdl::V1_0::imtauth::CResetUserMfaGqlRequest::GetCommandId() && IsResetPermissionConfigured()){
+		return BaseClass::CheckPermissions(gqlRequest, errorMessage);
+	}
+
 	return true;
 }
 

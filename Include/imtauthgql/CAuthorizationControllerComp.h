@@ -11,10 +11,8 @@
 #include <imtbase/IObjectCollection.h>
 #include <imtcrypt/IHashGenerator.h>
 #include <imtauth/ICredentialController.h>
-#include <imtauth/IAccountLockoutController.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauth/IJwtSessionController.h>
-#include <imtauth/IPasswordPolicy.h>
 #include <imtauth/IPersonalAccessTokenManager.h>
 #include <imtauth/ITenantManager.h>
 #include <imtauth/ITenantMembershipManager.h>
@@ -22,24 +20,22 @@
 #include <imtauth/IDelegatedAccess.h>
 #include <imtauth/IRoleInfoProvider.h>
 #include <imtauth/IExternalLoginController.h>
-#include <imtauth/IMfaManager.h>
-#include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Authorization_fwd.h>
+#include <imtauthgql/CAuthorizationSignInCompBase.h>
 
 
 namespace imtauthgql
 {
 
 
-class CAuthorizationControllerComp: public sdl::V1_0::imtauth::CAuthorizationGqlHandlerCompBase
+class CAuthorizationControllerComp: public CAuthorizationSignInCompBase
 {
 public:
-	typedef sdl::V1_0::imtauth::CAuthorizationGqlHandlerCompBase BaseClass;
+	typedef CAuthorizationSignInCompBase BaseClass;
 
 	I_BEGIN_COMPONENT(CAuthorizationControllerComp);
 		I_ASSIGN(m_userCollectionCompPtr, "UserCollection", "User collection", true, "UserCollection");
 		I_ASSIGN(m_userConnectionCollectionCompPtr, "UserConnectionCollection", "User connection collection", false, "UserConnectionCollection");
 		I_ASSIGN_MULTI_0(m_credentialControllersCompPtr, "CredentialControllers", "Credential Controllers", true);
-		I_ASSIGN(m_accountLockoutControllerCompPtr, "AccountLockoutController", "Account lockout controller limiting consecutive invalid access attempts", false, "AccountLockoutController");
 		I_ASSIGN_MULTI_0(m_systemIdsAttrPtr, "SystemIds", "System-IDs", true);
 		I_ASSIGN(m_jwtSessionControllerCompPtr, "JwtSessionController", "JWT session controller", false, "JwtSessionController");
 		I_ASSIGN(m_personalAccessTokenManagerCompPtr, "PersonalAccessTokenManager", "Personal access token manager", false, "PersonalAccessTokenManager");
@@ -49,9 +45,7 @@ public:
 		I_ASSIGN(m_bindingManagerCompPtr, "BindingManager", "Tenant entity binding manager for tenant-scoped adaptation of user roles/groups/permissions", false, "TenantEntityBindingManager");
 		I_ASSIGN(m_delegatedAccessCompPtr, "DelegatedAccess", "Permissions given to the users by the contracts of the organizations", false, "ContractDelegatedAccess");
 		I_ASSIGN(m_roleInfoProviderCompPtr, "RoleInfoProvider", "Role info provider (used for delegated role product validation)", false, "RoleInfoProvider");
-		I_ASSIGN(m_passwordPolicyCompPtr, "PasswordPolicy", "Password policy for password lifetime checks", false, "PasswordPolicy");
 		I_ASSIGN(m_externalLoginControllerCompPtr, "ExternalLoginController", "Sign-in with external identity providers", false, "ExternalLoginController");
-		I_ASSIGN(m_mfaManagerCompPtr, "MfaManager", "Second factor of the sign-in with a password (TOTP and recovery codes)", false, "MfaManager");
 	I_END_COMPONENT;
 
 protected:
@@ -122,8 +116,8 @@ protected:
 
 	/**
 		Second factor of a sign-in whose password was right.
-		eturn True if the sign-in may go on; otherwise  payload asks for the code or for the setup of a second factor,
-				or  errorMessage refuses the sign-in (a wrong code counts as a failed attempt).
+		\return True if the sign-in may go on; otherwise \a payload asks for the code or for the setup of a second factor,
+				or \a errorMessage refuses the sign-in (a wrong code counts as a failed attempt).
 	*/
 	bool CheckSecondFactor(
 				const QByteArray& userObjectId,
@@ -144,7 +138,7 @@ protected:
 
 	/**
 		Check login and password of a second factor operation, with the same lockout as the sign-in.
-		eturn False with  message if the user is unknown, the password is wrong, the account is locked or disabled.
+		\return False with \a message if the user is unknown, the password is wrong, the account is locked or disabled.
 	*/
 	bool AuthenticateForMfa(
 				const istd::TNullableValue<sdl::V1_0::imtauth::CMfaCredentialsInput>& inputArgument,
@@ -225,6 +219,12 @@ protected:
 	*/
 	QByteArray GetSessionUserId(const imtgql::CGqlRequest& gqlRequest) const;
 
+	/**
+		Whether ResetUserMfa is decided by a configured permission (CommandPermissions and PermissionChecker) instead of
+		the administrator flag.
+	*/
+	bool IsResetPermissionConfigured() const;
+
 	// reimplemented (imtservergql::CPermissibleGqlRequestHandlerComp)
 	virtual bool CheckPermissions(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const override;
 
@@ -238,11 +238,8 @@ protected:
 	I_REF(imtauth::ITenantEntityBindingManager, m_bindingManagerCompPtr);
 	I_REF(imtauth::IDelegatedAccess, m_delegatedAccessCompPtr);
 	I_REF(imtauth::IRoleInfoProvider, m_roleInfoProviderCompPtr);
-	I_REF(imtauth::IPasswordPolicy, m_passwordPolicyCompPtr);
 	I_MULTIREF(imtauth::ICredentialController, m_credentialControllersCompPtr);
-	I_REF(imtauth::IAccountLockoutController, m_accountLockoutControllerCompPtr);
 	I_REF(imtauth::IExternalLoginController, m_externalLoginControllerCompPtr);
-	I_REF(imtauth::IMfaManager, m_mfaManagerCompPtr);
 	I_MULTIATTR(QByteArray, m_systemIdsAttrPtr);
 	I_ATTR(QByteArray, m_patPrefixAttrPtr);
 };
