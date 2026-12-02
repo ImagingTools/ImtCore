@@ -1227,10 +1227,11 @@ export class Item {
 	// position and has nothing queued below it is skipped.
 	$visit() {
 		if (this.$destroyed) return;
-		if (this.$pass || this.$aw !== this.$lw || this.$ah !== this.$lh || this.$sx !== this.$lsx || this.$sy !== this.$lsy) {
+		if (this.$pass || this.$aw !== this.$lw || this.$ah !== this.$lh || this.$lsx !== this.$lsx) {
 			this.$layoutChildren();
 			return;
 		}
+		if (this.$sx !== this.$lsx || this.$sy !== this.$lsy) this.$shift();
 		const kids = this.$dirtyKids;
 		if (kids === null || kids.length === 0) return;
 		// Kids queued while these are visited wait for the next layout.
@@ -1241,6 +1242,22 @@ export class Item {
 			kid.$visit();
 		}
 		kids.splice(0, count);
+	}
+
+	// The item has only moved (a row that is scrolled): what is inside keeps its places, so nothing is resolved or arranged again;
+	// the coordinates on the screen follow, which hit testing and mapToItem read.
+	$shift() {
+		this.$lsx = this.$sx;
+		this.$lsy = this.$sy;
+		const children = this.$children;
+		const x = this.$sx - this.$ox;
+		const y = this.$sy - this.$oy;
+		for (let i = 0; i < children.length; i++) {
+			const child = children[i];
+			child.$sx = x + child.$ax;
+			child.$sy = y + child.$ay;
+			child.$visit();
+		}
 	}
 
 	$layoutChildren() {
@@ -2018,6 +2035,10 @@ defineGroupProp(
 );
 
 const ROUND_SEGMENTS = 8;
+// The points of the four corners of a rounded rectangle on the unit circle: the same for every outline, and every frame builds them
+const CORNER_ANGLES = Array.from({ length: 4 * (ROUND_SEGMENTS + 1) }, (_, at) => ((-90 + Math.floor(at / (ROUND_SEGMENTS + 1)) * 90) * Math.PI) / 180 + ((Math.PI / 2) * (at % (ROUND_SEGMENTS + 1))) / ROUND_SEGMENTS);
+const CORNER_COS = CORNER_ANGLES.map((angle) => Math.cos(angle));
+const CORNER_SIN = CORNER_ANGLES.map((angle) => Math.sin(angle));
 
 function roundedOutline(x, y, w, h, radius) {
 	const points = [];
@@ -2028,11 +2049,10 @@ function roundedOutline(x, y, w, h, radius) {
 		[x + radius, y + radius],
 	];
 	for (let corner = 0; corner < 4; corner++) {
-		const start = ((-90 + corner * 90) * Math.PI) / 180;
 		for (let s = 0; s <= ROUND_SEGMENTS; s++) {
-			const angle = start + ((Math.PI / 2) * s) / ROUND_SEGMENTS;
-			const px = centers[corner][0] + radius * Math.cos(angle);
-			const py = centers[corner][1] + radius * Math.sin(angle);
+			const at = corner * (ROUND_SEGMENTS + 1) + s;
+			const px = centers[corner][0] + radius * CORNER_COS[at];
+			const py = centers[corner][1] + radius * CORNER_SIN[at];
 			const n = points.length;
 			if (n === 0 || (px - points[n - 2]) ** 2 + (py - points[n - 1]) ** 2 > 1e-8) {
 				points.push(px, py);
