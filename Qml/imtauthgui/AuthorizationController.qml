@@ -71,6 +71,8 @@ QtObject {
 	property bool systemUseNotificationAcknowledgmentRequired: false
 	// Set by the sign-in page when the user accepts the notification; sent with every sign-in
 	property bool systemUseNotificationAccepted: false
+	// The notification is being read: the sign-in waits for it, so it is not refused for a notification not shown yet
+	property bool systemUseNotificationLoading: false
 	property string lastUser: ""
 	property string storedRefreshToken: ""
 	property bool __loginSettingsLoading: false
@@ -1745,7 +1747,12 @@ QtObject {
 	// A browser opens a window only within a click, so the logins are prepared before: the click opens a ready URL.
 
 	function loadSystemUseNotification(){
+		root.systemUseNotificationLoading = true
 		root.__sendWithoutAccessToken(systemUseNotificationGqlSender)
+		// A request that could not be sent does not hold the sign-in
+		if (systemUseNotificationGqlSender.state !== "Loading"){
+			root.systemUseNotificationLoading = false
+		}
 	}
 
 	function loadExternalLoginProviders(){
@@ -1779,11 +1786,24 @@ QtObject {
 	function prepareExternalLogins(isLink){
 		let queue = root.__prepareQueue.slice()
 		for (let i = 0; i < root.externalLoginProviders.length; i++){
-			queue.push({ "providerId": String(root.externalLoginProviders[i].id), "isLink": isLink })
+			let providerId = String(root.externalLoginProviders[i].id)
+			if (!root.__isPrepareQueued(queue, providerId, isLink)){
+				queue.push({ "providerId": providerId, "isLink": isLink })
+			}
 		}
 		root.__prepareQueue = queue
 
 		root.__prepareNextExternalLogin()
+	}
+
+	function __isPrepareQueued(queue, providerId, isLink){
+		for (let i = 0; i < queue.length; i++){
+			if (queue[i].providerId === providerId && queue[i].isLink === isLink){
+				return true
+			}
+		}
+
+		return false
 	}
 
 	function __prepareNextExternalLogin(){
@@ -1971,6 +1991,11 @@ QtObject {
 	property GqlSdlRequestSender systemUseNotificationGqlSender: GqlSdlRequestSender {
 		permissionPath: root.permissionPath
 		gqlCommandId: ImtauthAuthorizationSdlCommandIds.s_getSystemUseNotification
+
+		// Every answer ends the waiting, also a refused request that gets no onError()
+		onFinished: {
+			root.systemUseNotificationLoading = false
+		}
 
 		sdlObjectComp: Component {
 			SystemUseNotification {

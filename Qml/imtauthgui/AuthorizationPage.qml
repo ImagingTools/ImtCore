@@ -31,8 +31,8 @@ Rectangle {
 
 	property bool rememberMe: rememberMeCheckBox.checkState === Qt.Checked
 
-	// The sign-in waits for the acceptance of the system use notification, if the server asks for it
-	property bool isSystemUseNotificationAccepted: !AuthorizationController.systemUseNotificationAcknowledgmentRequired || systemUseNotificationCheckBox.checkState === Qt.Checked
+	// The sign-in waits for the system use notification and, if the server asks for it, for its acceptance
+	property bool isSystemUseNotificationAccepted: !AuthorizationController.systemUseNotificationLoading && (!AuthorizationController.systemUseNotificationAcknowledgmentRequired || systemUseNotificationCheckBox.checkState === Qt.Checked)
 
 	// Sync rememberMe with AuthorizationController
 	Binding {
@@ -296,6 +296,8 @@ Rectangle {
 						font.family: Style.fontFamily;
 						font.pixelSize: Style.fontSizeM;
 						wrapMode: Text.WordWrap;
+						// The text is set by the administrators and shown before the sign-in: never as markup
+						textFormat: Text.PlainText;
 
 						text: AuthorizationController.systemUseNotificationText;
 					}
@@ -530,7 +532,11 @@ Rectangle {
 						text: qsTr("Sign in");
 
 						onClicked: {
-							// Enter in a field calls this too, also before the notification is accepted
+							// Enter in a field calls this too, also before the notification is read or accepted
+							if (AuthorizationController.systemUseNotificationLoading){
+								return;
+							}
+
 							if (!authPageContainer.isSystemUseNotificationAccepted){
 								PopupManager.addErrorMessage(qsTr("Accept the notice above to sign in"), true);
 
