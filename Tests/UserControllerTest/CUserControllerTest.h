@@ -18,9 +18,16 @@ class CUserControllerTest: public QObject
 	Q_OBJECT
 
 private slots:
+	// Salted password hashes
+	void testCredential_LegacyHashIsRenewedAtSignIn();
+	void testCredential_LegacyHashIsKeptWithoutStore();
+	void testCredential_UnknownOrEmptyIsRefused();
+	void testChangePassword_StoresSaltedHash();
+
 	// Change with the old password
 	void testChangeWithOldPassword_Succeeds();
 	void testChangeWithWrongOldPassword_IsRefused();
+	void testChangeToEmptyPassword_IsRefused();
 	void testChangeWithoutOldPasswordAndCode_IsRefused();
 	void testSignedInUserWithoutOldPassword_CannotChangeAnotherPassword();
 	void testAdmin_ChangesAnotherPasswordWithoutOldPassword();
@@ -37,6 +44,7 @@ private slots:
 
 	// Answers to anonymous requests
 	void testUnknownAccount_AnswersLikeAWrongPassword();
+	void testUnknownAccount_CostsAVerificationLikeAWrongPassword();
 	void testEmailOfAnAccount_AnswersLikeAnUnknownEmail();
 	void testExternalAccount_AnswersLikeAWrongPasswordUntilProven();
 	void testSendEmailCode_UnknownAccountAnswersLikeAKnownOne();

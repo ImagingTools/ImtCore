@@ -15,6 +15,7 @@ The system of a group cannot be changed through GraphQL: groups created by clien
 
 - each LDAP group matching `GroupNameFilter` becomes an internal group with the LDAP system flag. Its ID is derived from the group SID, so the ID stays the same when the group is renamed;
 - a mirrored group that leaves the filter (e.g. renamed) is kept with its assignments and still follows the directory. Only groups removed from the directory are removed;
+- the name filter is part of the directory query: only the groups matching the filter and the existing mirrors (queried by their stored SID, `objectSid`) are read, not all groups of the directory. Mirrors stored without SID by an older version are found by reading all groups once, the next synchronization stores their SID;
 - LDAP nesting (`memberOf`) becomes the parent groups. Only mirrored groups can be parents. A nesting that would create a cycle is omitted (with a warning), existing links are kept first;
 - the name and description follow the directory. A name already used by another group or by several LDAP groups gets the SID appended, e.g. `Admins (S-1-5-21-...)`;
 - the assignments an administrator makes to a mirrored group remain: roles, users and internal parent groups;

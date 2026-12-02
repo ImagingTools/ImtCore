@@ -33,6 +33,7 @@ private slots:
 	void testSynchronize_RejectsMirrorWithoutSystemFlag();
 	void testSynchronize_KeepsMirrorsOutsideOfFilter();
 	void testGetMirroredLdapGroups();
+	void testGetStoredLdapGroupSids();
 	void testSynchronize_OmitsNestingCycles();
 	void testSynchronize_DisambiguatesGroupNames();
 

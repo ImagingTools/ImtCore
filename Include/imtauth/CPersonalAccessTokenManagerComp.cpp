@@ -14,6 +14,7 @@
 // ImtCore includes
 #include <imtauth/CollectionSelection.h>
 #include <imtauth/IPersonalAccessToken.h>
+#include <imtauth/SecurityAudit.h>
 #include <imtauth/imtauth.h>
 
 
@@ -29,6 +30,84 @@ static const qint64 s_lastUsedPrecisionSeconds = 60;
 // reimplemented (imtauth::IPersonalAccessTokenManager)
 
 IPersonalAccessTokenManager::TokenCreationResult CPersonalAccessTokenManagerComp::CreateToken(
+			const QByteArray& userId,
+			const QByteArray& productId,
+			const QString& name,
+			const QString& description,
+			const QByteArrayList& scopes,
+			const QDateTime& expiresAt,
+			const QByteArray& clientProductId)
+{
+	const TokenCreationResult result = CreateTokenUnaudited(userId, productId, name, description, scopes, expiresAt, clientProductId);
+
+	// The token itself never reaches the trail, only its ID. The owner is not the actor: an administrator may issue it.
+	ReportSecurityEvent(
+				m_securityAuditLogCompPtr.GetPtr(),
+				SecurityAuditEvents::s_tokenIssued,
+				result.success ? ISecurityAuditLog::O_SUCCESS : ISecurityAuditLog::O_FAILURE,
+				QByteArray(),
+				result.tokenId,
+				QStringLiteral("Personal access token '%1' of the user %2, scopes: %3").arg(name, QString::fromUtf8(userId), QString::fromUtf8(scopes.join(", "))),
+				productId);
+
+	return result;
+}
+
+
+bool CPersonalAccessTokenManagerComp::RevokeToken(const QByteArray& tokenId)
+{
+	const bool result = RevokeTokenUnaudited(tokenId);
+
+	ReportSecurityEvent(
+				m_securityAuditLogCompPtr.GetPtr(),
+				SecurityAuditEvents::s_tokenRevoked,
+				result ? ISecurityAuditLog::O_SUCCESS : ISecurityAuditLog::O_FAILURE,
+				QByteArray(),
+				tokenId,
+				QStringLiteral("Personal access token revoked"));
+
+	return result;
+}
+
+
+bool CPersonalAccessTokenManagerComp::DeleteToken(const QByteArray& tokenId)
+{
+	const bool result = DeleteTokenUnaudited(tokenId);
+
+	ReportSecurityEvent(
+				m_securityAuditLogCompPtr.GetPtr(),
+				SecurityAuditEvents::s_tokenRevoked,
+				result ? ISecurityAuditLog::O_SUCCESS : ISecurityAuditLog::O_FAILURE,
+				QByteArray(),
+				tokenId,
+				QStringLiteral("Personal access token deleted"));
+
+	return result;
+}
+
+
+IPersonalAccessTokenManager::DeletionResult CPersonalAccessTokenManagerComp::DeleteActiveToken(const QByteArray& tokenId)
+{
+	const DeletionResult result = DeleteActiveTokenUnaudited(tokenId);
+
+	// A revoked or missing token is kept as it is: no event
+	if (result == DR_DELETED || result == DR_FAILED){
+		ReportSecurityEvent(
+					m_securityAuditLogCompPtr.GetPtr(),
+					SecurityAuditEvents::s_tokenRevoked,
+					(result == DR_DELETED) ? ISecurityAuditLog::O_SUCCESS : ISecurityAuditLog::O_FAILURE,
+					QByteArray(),
+					tokenId,
+					QStringLiteral("Personal access token deleted"));
+	}
+
+	return result;
+}
+
+
+// private methods
+
+IPersonalAccessTokenManager::TokenCreationResult CPersonalAccessTokenManagerComp::CreateTokenUnaudited(
 			const QByteArray& userId,
 			const QByteArray& productId,
 			const QString& name,
@@ -267,7 +346,7 @@ IPersonalAccessTokenSharedPtr CPersonalAccessTokenManagerComp::GetToken(const QB
 }
 
 
-bool CPersonalAccessTokenManagerComp::RevokeToken(const QByteArray& tokenId)
+bool CPersonalAccessTokenManagerComp::RevokeTokenUnaudited(const QByteArray& tokenId)
 {
 	QMutexLocker locker(&m_tokensMutex);
 	if (!CheckStorageConfiguration()){
@@ -425,7 +504,7 @@ bool CPersonalAccessTokenManagerComp::CheckStorageConfiguration() const
 }
 
 
-bool CPersonalAccessTokenManagerComp::DeleteToken(const QByteArray& tokenId)
+bool CPersonalAccessTokenManagerComp::DeleteTokenUnaudited(const QByteArray& tokenId)
 {
 	QMutexLocker locker(&m_tokensMutex);
 	if (!m_tokenCollectionCompPtr.IsValid()){
@@ -450,7 +529,7 @@ bool CPersonalAccessTokenManagerComp::DeleteToken(const QByteArray& tokenId)
 }
 
 
-IPersonalAccessTokenManager::DeletionResult CPersonalAccessTokenManagerComp::DeleteActiveToken(const QByteArray& tokenId)
+IPersonalAccessTokenManager::DeletionResult CPersonalAccessTokenManagerComp::DeleteActiveTokenUnaudited(const QByteArray& tokenId)
 {
 	QMutexLocker locker(&m_tokensMutex);
 	if (!CheckStorageConfiguration()){

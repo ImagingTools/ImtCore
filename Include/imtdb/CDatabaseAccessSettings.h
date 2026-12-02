@@ -8,6 +8,14 @@
 // ImtCore includes
 #include <imtdb/IDatabaseLoginSettings.h>
 
+// <windows.h> maps these names to their A/W variants, which breaks overriding of the interface methods
+#ifdef SetPort
+#undef SetPort
+#endif
+#ifdef GetUserName
+#undef GetUserName
+#endif
+
 
 namespace imtdb
 {
