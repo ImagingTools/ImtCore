@@ -693,6 +693,9 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_subdirectory("${TESTS_DIR}/RateLimitTest/CMake" "${AUX_INCLUDE_DIR}/RateLimitTest")
 		add_dependencies(RateLimitTest imtbase imtrest)
 
+		add_subdirectory("${TESTS_DIR}/SecurityAuditTest/CMake" "${AUX_INCLUDE_DIR}/SecurityAuditTest")
+		add_dependencies(SecurityAuditTest imtbase imtauth)
+
 		add_subdirectory("${TESTS_DIR}/UserAccountStateTest/CMake" "${AUX_INCLUDE_DIR}/UserAccountStateTest")
 		add_dependencies(UserAccountStateTest imtbase imtauth)
 

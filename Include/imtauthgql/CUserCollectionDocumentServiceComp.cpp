@@ -12,6 +12,10 @@
 #include <imtauth/IUserInfo.h>
 #include <imtauth/PasswordHashUtils.h>
 #include <imtauth/PasswordPolicyUtils.h>
+#include <imtauth/SecurityAudit.h>
+#include <imtdoc/CDocumentClosedEvent.h>
+#include <imtdoc/CDocumentCreatedEvent.h>
+#include <imtdoc/CDocumentOpenedEvent.h>
 #include <imtdoc/CDocumentSavedEvent.h>
 #include <imtdoc/imtdoc.h>
 #include <imtgql/IGqlContext.h>
@@ -434,6 +438,31 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 		return response;
 	}
 
+	if (m_securityAuditLogCompPtr.IsValid()){
+		// Reported when the document is saved (ProcessEvent), by comparing the saved user with the user as last saved:
+		// a change that is never saved or that is undone is no event. The baseline is the user before its first change.
+		QMutexLocker locker(&m_pendingTenantIdsMutex);
+		m_auditDocumentUserIds[documentId].insert(userLogin);
+
+		auto baselineIt = m_auditBaselines.find(documentId);
+		if (baselineIt == m_auditBaselines.end()){
+			AuditBaseline baseline;
+			baseline.userPtr = istd::IChangeableSharedPtr(previousPtr->CloneMe());
+			baseline.permissions = previousPermissions;
+			baseline.permissionsProductId = contextProductId;
+			baseline.isAdmin = previousUserPtr->IsAdmin();
+			baselineIt = m_auditBaselines.insert(documentId, baseline);
+		}
+
+		if (userData.roles){
+			const QByteArray rolesProductId = userData.productId ? QByteArray(*userData.productId) : QByteArray();
+			if (!baselineIt->rolesProductIds.contains(rolesProductId)){
+				baselineIt->rolesProductIds.append(rolesProductId);
+			}
+		}
+		baselineIt->actorId = userLogin;
+	}
+
 	response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Success;
 
 	return response;
@@ -444,6 +473,34 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 
 bool CUserCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* eventPtr)
 {
+	if (dynamic_cast<imtdoc::CDocumentOpenedEvent*>(eventPtr) != nullptr || dynamic_cast<imtdoc::CDocumentCreatedEvent*>(eventPtr) != nullptr){
+		if (m_securityAuditLogCompPtr.IsValid()){
+			QMutexLocker locker(&m_pendingTenantIdsMutex);
+			m_auditDocumentUserIds[eventPtr->GetDocumentId()].insert(eventPtr->GetUserId());
+		}
+
+		return true;
+	}
+
+	if (dynamic_cast<imtdoc::CDocumentClosedEvent*>(eventPtr) != nullptr){
+		// Changes that were never saved are dropped with the document; a document still open elsewhere keeps them
+		const QByteArray documentId = eventPtr->GetDocumentId();
+		QMutexLocker locker(&m_pendingTenantIdsMutex);
+		auto userIdsIt = m_auditDocumentUserIds.find(documentId);
+		if (userIdsIt != m_auditDocumentUserIds.end()){
+			userIdsIt->remove(eventPtr->GetUserId());
+			if (!userIdsIt->isEmpty()){
+				return true;
+			}
+
+			m_auditDocumentUserIds.erase(userIdsIt);
+		}
+
+		m_auditBaselines.remove(documentId);
+
+		return true;
+	}
+
 	imtdoc::CDocumentSavedEvent* savedEventPtr = dynamic_cast<imtdoc::CDocumentSavedEvent*>(eventPtr);
 	if (savedEventPtr == nullptr){
 		return true;
@@ -452,11 +509,21 @@ bool CUserCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* eventP
 	QByteArray documentId = savedEventPtr->GetDocumentId();
 	QByteArray userId = savedEventPtr->GetUserId();
 
+	const istd::IChangeableSharedPtr savedDocumentPtr = savedEventPtr->GetSavedDocumentData();
+	const imtauth::IUserInfo* savedUserPtr = dynamic_cast<const imtauth::IUserInfo*>(savedDocumentPtr.GetPtr());
+	if (savedUserPtr != nullptr){
+		ReportSavedUserChanges(documentId, *savedUserPtr);
+	}
+
 	// The saved user is stored under this collection element ID
 	const QByteArray objectId = imtdoc::SourceRefToObjectId(savedEventPtr->GetDocumentSourceRef());
 	if (objectId.isEmpty()){
 		return true;
 	}
+
+	istd::IChangeableSharedPtr documentPtr;
+	m_documentManagerCompPtr->GetDocumentData(userId, documentId, documentPtr);
+	imtauth::CIdentifiableUserInfo* userPtr = dynamic_cast<imtauth::CIdentifiableUserInfo*>(documentPtr.GetPtr());
 
 	// Retrieve the tenantId that was stored during OnUpdateUserFromRepresentation
 	QByteArray tenantId;
@@ -465,9 +532,6 @@ bool CUserCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* eventP
 		tenantId = m_pendingTenantIds.take(documentId);
 	}
 
-	istd::IChangeableSharedPtr documentPtr;
-	m_documentManagerCompPtr->GetDocumentData(userId, documentId, documentPtr);
-	imtauth::CIdentifiableUserInfo* userPtr = dynamic_cast<imtauth::CIdentifiableUserInfo*>(documentPtr.GetPtr());
 	if (userPtr == nullptr){
 		return true;
 	}
@@ -501,6 +565,50 @@ bool CUserCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* eventP
 	}
 
 	return true;
+}
+
+
+// private methods
+
+void CUserCollectionDocumentServiceComp::ReportSavedUserChanges(const QByteArray& documentId, const imtauth::IUserInfo& savedUser) const
+{
+	if (!m_securityAuditLogCompPtr.IsValid()){
+		return;
+	}
+
+	AuditBaseline baseline;
+	{
+		QMutexLocker locker(&m_pendingTenantIdsMutex);
+		auto baselineIt = m_auditBaselines.find(documentId);
+		if (baselineIt == m_auditBaselines.end()){
+			return;
+		}
+
+		baseline = *baselineIt;
+
+		// The saved user is the baseline of the next save; in single-copy mode the other users of the document see no change
+		baselineIt->userPtr = istd::IChangeableSharedPtr(savedUser.CloneMe());
+		baselineIt->permissions = savedUser.GetPermissions(baseline.permissionsProductId);
+		baselineIt->isAdmin = savedUser.IsAdmin();
+		baselineIt->rolesProductIds.clear();
+	}
+
+	const imtauth::IUserInfo* previousUserPtr = dynamic_cast<const imtauth::IUserInfo*>(baseline.userPtr.GetPtr());
+	if (previousUserPtr == nullptr){
+		return;
+	}
+
+	const QList<imtauth::ISecurityAuditLog::Event> events = imtauth::CreateUserChangeAuditEvents(
+				*previousUserPtr,
+				baseline.permissions,
+				savedUser,
+				baseline.permissionsProductId,
+				baseline.rolesProductIds,
+				baseline.isAdmin,
+				baseline.actorId);
+	for (const imtauth::ISecurityAuditLog::Event& event : events){
+		m_securityAuditLogCompPtr->ReportSecurityEvent(event);
+	}
 }
 
 

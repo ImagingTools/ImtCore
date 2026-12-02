@@ -9,6 +9,7 @@
 // ImtCore includes
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtauth/CUserInfo.h>
+#include <imtauth/SecurityAudit.h>
 #include <imtauth/CUserConnectionInfo.h>
 #include <imtauth/ITenantInfo.h>
 #include <imtauthgql/imtauthgql.h>
@@ -163,6 +164,13 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateAc
 	SendWarningMessage(0,
 					QStringLiteral("Authorization denied for disabled account. Login: '%1'").arg(login),
 					"imtgql::CAuthorizationControllerComp");
+	imtauth::ReportSecurityEvent(
+				m_securityAuditLogCompPtr.GetPtr(),
+				imtauth::SecurityAuditEvents::s_signInDenied,
+				imtauth::ISecurityAuditLog::O_FAILURE,
+				login,
+				login,
+				QStringLiteral("Account disabled"));
 
 	sdl::V1_0::imtauth::CAuthorizationPayload payload;
 	payload.accountDisabled = true;
@@ -187,6 +195,13 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateAc
 	}
 
 	errorMessage = Translate(QT_TRANSLATE_NOOP("CAuthorizationControllerComp", "Too many invalid sign-in attempts. The account is locked. %1"), languageId).arg(retryText);
+	imtauth::ReportSecurityEvent(
+				m_securityAuditLogCompPtr.GetPtr(),
+				imtauth::SecurityAuditEvents::s_signInDenied,
+				imtauth::ISecurityAuditLog::O_FAILURE,
+				login,
+				login,
+				QStringLiteral("Account locked"));
 	SendErrorMessage(0, QStringLiteral("%1 Login: '%2'").arg(errorMessage, QString::fromUtf8(login)), "imtgql::CAuthorizationControllerComp");
 
 	return sdl::V1_0::imtauth::CAuthorizationPayload();
@@ -198,6 +213,14 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateFa
 			QString& errorMessage,
 			const QByteArray& languageId) const
 {
+	imtauth::ReportSecurityEvent(
+				m_securityAuditLogCompPtr.GetPtr(),
+				imtauth::SecurityAuditEvents::s_passwordVerification,
+				imtauth::ISecurityAuditLog::O_FAILURE,
+				login,
+				login,
+				QStringLiteral("Invalid login or password"));
+
 	RegisterAccessAttempt(login, false);
 
 	qint64 remainingLockoutSecs = 0;
@@ -357,11 +380,14 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateAu
 		// Every sign-in ends here: the session belongs to the server the request came through
 		const imtgql::IGqlContext* requestContextPtr = imtgql::CGqlRequestContextManager::GetContext();
 		userSession.productId = requestContextPtr != nullptr ? requestContextPtr->GetServerProductId() : QByteArray();
-		if (m_jwtSessionControllerCompPtr->CreateNewSession(objectId, QByteArray(), userSession)){
-			payload.refreshToken = userSession.refreshToken;
-			payload.token = userSession.accessToken;
-			payload.userId = userSession.userId;
+		if (!m_jwtSessionControllerCompPtr->CreateNewSession(objectId, QByteArray(), userSession)){
+			errorMessage = QStringLiteral("Unable to create a session for the user '%1'").arg(QString::fromUtf8(login));
+			return payload;
 		}
+
+		payload.refreshToken = userSession.refreshToken;
+		payload.token = userSession.accessToken;
+		payload.userId = userSession.userId;
 	}
 
 	if (m_userConnectionCollectionCompPtr.IsValid()){
@@ -424,6 +450,14 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateAu
 		SendErrorMessage(0,
 						QStringLiteral("The password has expired and must be changed. Login: '%1'").arg(userInfo.GetId()),
 						"imtgql::CAuthorizationControllerComp");
+		imtauth::ReportSecurityEvent(
+					m_securityAuditLogCompPtr.GetPtr(),
+					imtauth::SecurityAuditEvents::s_signInDenied,
+					imtauth::ISecurityAuditLog::O_FAILURE,
+					userInfo.GetId(),
+					userInfo.GetId(),
+					QStringLiteral("Password expired or must be changed"),
+					productId);
 
 		sdl::V1_0::imtauth::CAuthorizationPayload payload;
 		payload.passwordExpired = true;
@@ -432,6 +466,14 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateAu
 	}
 
 	sdl::V1_0::imtauth::CAuthorizationPayload payload = CreateAuthorizationSuccessfulResponse(userInfo, systemId, productId, errorMessage);
+	imtauth::ReportSecurityEvent(
+				m_securityAuditLogCompPtr.GetPtr(),
+				imtauth::SecurityAuditEvents::s_signIn,
+				errorMessage.isEmpty() ? imtauth::ISecurityAuditLog::O_SUCCESS : imtauth::ISecurityAuditLog::O_FAILURE,
+				userInfo.GetId(),
+				userInfo.GetId(),
+				errorMessage.isEmpty() ? (systemId.isEmpty() ? QStringLiteral("Password") : QStringLiteral("External system '%1'").arg(QString::fromUtf8(systemId))) : errorMessage,
+				productId);
 
 	if (lifetimeStatus == imtauth::IPasswordPolicy::LS_EXPIRES_SOON){
 		payload.passwordExpired = false;
@@ -702,6 +744,18 @@ sdl::V1_0::imtauth::CLogoutPayload CAuthorizationControllerComp::OnLogout(
 			return response;
 		}
 	}
+
+	// The login, as in the sign-in event; the user object ID only if the context has no user
+	const imtauth::IUserInfo* userInfoPtr = gqlContextPtr->GetUserInfo();
+	const QByteArray auditUserId = (userInfoPtr != nullptr && !userInfoPtr->GetId().isEmpty()) ? userInfoPtr->GetId() : gqlContextPtr->GetUserId();
+	imtauth::ReportSecurityEvent(
+				m_securityAuditLogCompPtr.GetPtr(),
+				imtauth::SecurityAuditEvents::s_signOut,
+				imtauth::ISecurityAuditLog::O_SUCCESS,
+				auditUserId,
+				auditUserId,
+				QString(),
+				gqlContextPtr->GetProductId());
 
 	response.ok = true;
 
@@ -1044,6 +1098,14 @@ sdl::V1_0::imtauth::CExternalLoginPayload CAuthorizationControllerComp::OnComple
 
 	QString sessionErrorMessage;
 	sdl::V1_0::imtauth::CAuthorizationPayload authorization = CreateAuthorizationSuccessfulResponse(*userInfoPtr, QByteArray(), result.productId, sessionErrorMessage);
+	imtauth::ReportSecurityEvent(
+				m_securityAuditLogCompPtr.GetPtr(),
+				imtauth::SecurityAuditEvents::s_signIn,
+				sessionErrorMessage.isEmpty() ? imtauth::ISecurityAuditLog::O_SUCCESS : imtauth::ISecurityAuditLog::O_FAILURE,
+				userInfoPtr->GetId(),
+				userInfoPtr->GetId(),
+				sessionErrorMessage.isEmpty() ? QStringLiteral("External identity provider") : sessionErrorMessage,
+				result.productId);
 	if (!sessionErrorMessage.isEmpty()){
 		response.message = sessionErrorMessage;
 
