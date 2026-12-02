@@ -154,6 +154,7 @@ public:
 	virtual bool ClearDependentMetaInfo(const MetaFieldCleanupPlan& metaInfo) const override;
 
 protected:
+	virtual bool InsertTenantBindingBeforeDocument() const;
 	virtual QVariantMap GetAdditionalInsertValues(const istd::IChangeable& object) const;
 	virtual QByteArray PrepareInsertNewObjectQuery(
 				const QByteArray& typeId,

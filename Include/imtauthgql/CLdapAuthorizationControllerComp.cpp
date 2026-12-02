@@ -19,6 +19,8 @@
 #include <iprm/CEnableableParam.h>
 
 // ImtCore includes
+#include <imtauth/UserIdentifiers.h>
+#include <imtauth/CRoleDocumentValidatorComp.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauth/CLdapUserCollectionControllerComp.h>
 #include <imtbase/CComplexCollectionFilter.h>
@@ -70,6 +72,13 @@ QByteArray CLdapAuthorizationControllerComp::EnsureRoleExists(
 	QByteArray existingRoleId = CheckExistsRole(productId, roleType);
 	if (!existingRoleId.isEmpty()){
 		return existingRoleId;
+	}
+
+	QString errorMessage;
+	if (!m_roleCollectionCompPtr.IsValid() || !imtauth::CRoleDocumentValidatorComp::CheckRoleIdUnique(
+				*m_roleCollectionCompPtr, QByteArray(), roleId, productId, QByteArray(), imtbase::TT_ORGANIZATION, errorMessage)){
+		SendWarningMessage(0, QStringLiteral("The LDAP system role could not be created because its identifier is unavailable"));
+		return QByteArray();
 	}
 
 	return InsertNewIdentifiableRoleInfo(
@@ -275,6 +284,13 @@ sdl::V1_0::imtauth::CAuthorizationPayload CLdapAuthorizationControllerComp::OnAu
 
 					userObjectId = userInfoPtr->GetObjectUuid();
 
+					// A local user whose login differs only in case is another account: no second one with that name
+					if (!imtauth::UserIdentifiers::IsLoginAvailable(*m_userCollectionCompPtr, userInfoPtr->GetId(), userObjectId, errorMessage)){
+						SendWarningMessage(0, QStringLiteral("The LDAP user was not created because its login is unavailable"), "CLdapAuthorizationControllerComp");
+
+						return sdl::V1_0::imtauth::CAuthorizationPayload();
+					}
+
 					imtauth::IUserInfo::SystemInfo systemInfo;
 					systemInfo.systemId = *m_systemIdAttrPtr;
 					systemInfo.systemName = "LDAP";
@@ -302,6 +318,15 @@ sdl::V1_0::imtauth::CAuthorizationPayload CLdapAuthorizationControllerComp::OnAu
 
 							// Update login in case the user logged in with a different format
 							if (userInfoPtr->GetId() != login){
+								// The new login must not name another account, in any case (IEC 62443-4-2 CR 1.4). The
+								// user was found by its SID, so a local "Admin" must not let it be renamed to "admin".
+								if (!imtauth::UserIdentifiers::IsLoginAvailable(*m_userCollectionCompPtr, login, userObjectId, errorMessage)){
+									SendWarningMessage(0, QStringLiteral("The LDAP user was not renamed because its login is unavailable"),
+										"CLdapAuthorizationControllerComp");
+
+									return sdl::V1_0::imtauth::CAuthorizationPayload();
+								}
+
 								userInfoPtr->SetId(login);
 								needsUpdate = true;
 							}
