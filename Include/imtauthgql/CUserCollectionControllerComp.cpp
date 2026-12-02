@@ -15,6 +15,7 @@
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Users.h>
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtauth/CollectionSelection.h>
+#include <imtauth/PasswordHashUtils.h>
 #include <imtauth/PasswordPolicyUtils.h>
 #include <imtauth/CUserInfo.h>
 #include <imtgql/IGqlContext.h>
@@ -504,8 +505,8 @@ istd::IChangeableUniquePtr CUserCollectionControllerComp::CreateObjectFromRepres
 		return nullptr;
 	}
 
-	if (!m_hashCalculatorCompPtr.IsValid()){
-		Q_ASSERT_X(false, "Attribute 'HashCalculator' was not set", "CUserCollectionControllerComp");
+	if (!m_hashCalculatorCompPtr.IsValid() && !m_passwordHasherCompPtr.IsValid()){
+		Q_ASSERT_X(false, "Neither 'PasswordHasher' nor 'HashCalculator' was set", "CUserCollectionControllerComp");
 		return nullptr;
 	}
 
@@ -551,11 +552,15 @@ istd::IChangeableUniquePtr CUserCollectionControllerComp::CreateObjectFromRepres
 			}
 
 			const QByteArray login = *userDataRepresentation.username;
-			const QByteArray passwordHash = m_hashCalculatorCompPtr->GenerateHash(login + password.toUtf8());
-
 			QStringList violatedRuleIds;
-			if (!imtauth::CheckNewPassword(m_passwordPolicyCompPtr.GetPtr(), *userInfoPtr, login, password, passwordHash, violatedRuleIds)){
+			if (!imtauth::CheckNewPassword(m_passwordPolicyCompPtr.GetPtr(), *userInfoPtr, login, password, violatedRuleIds)){
 				errorMessage = QStringLiteral("The password does not fulfill the password policy (%1)").arg(violatedRuleIds.join(", "));
+				return nullptr;
+			}
+
+			const QByteArray passwordHash = imtauth::CreatePasswordHash(m_passwordHasherCompPtr.GetPtr(), m_hashCalculatorCompPtr.GetPtr(), login, password.toUtf8());
+			if (passwordHash.isEmpty()){
+				errorMessage = QStringLiteral("The password could not be hashed");
 				return nullptr;
 			}
 

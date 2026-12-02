@@ -10,7 +10,9 @@
 // ImtCore includes
 #include <imtauth/CUserVerification.h>
 #include <imtauth/CollectionSelection.h>
+#include <imtauth/PasswordHashUtils.h>
 #include <imtauth/PasswordPolicyUtils.h>
+#include <imtauth/SecurityAudit.h>
 #include <imtservergql/imtservergql.h>
 
 
@@ -46,10 +48,10 @@ sdl::V1_0::imtauth::CChangePasswordPayload CUserControllerComp::OnChangePassword
 					QStringList() << QStringLiteral("InternalError"));
 	}
 
-	if (!m_hashCalculatorCompPtr.IsValid()){
-		Q_ASSERT_X(false, "Attribute 'HashCalculator' was not set", "CUserControllerComp");
+	if (!m_hashCalculatorCompPtr.IsValid() && !m_passwordHasherCompPtr.IsValid()){
+		Q_ASSERT_X(false, "Neither 'PasswordHasher' nor 'HashCalculator' was set", "CUserControllerComp");
 		return CreateChangePasswordFailure(
-					QStringLiteral("Unable to change password. Error: Component 'HashCalculator' was not set"),
+					QStringLiteral("Unable to change password. Error: No password hashing was set"),
 					QStringList() << QStringLiteral("InternalError"));
 	}
 
@@ -82,23 +84,12 @@ sdl::V1_0::imtauth::CChangePasswordPayload CUserControllerComp::OnChangePassword
 		verificationCode = inputArgument.verificationCode->toUtf8();
 	}
 
-	QByteArray userId = GetUserIdByLoginOrEmail(requestedLogin);
-
-	imtauth::IUserInfo* userInfoPtr = nullptr;
-	imtbase::IObjectCollection::DataPtr dataPtr;
-	if (m_userCollectionCompPtr->GetObjectData(userId, dataPtr)){
-		userInfoPtr = dynamic_cast<imtauth::IUserInfo*>(dataPtr.GetPtr());
-	}
-
-	// An unknown account is refused like a wrong password, so the answer does not tell which accounts exist
-	if (userInfoPtr == nullptr){
+	// An empty password could never sign in, with or without a password policy
+	if (newPassword.isEmpty()){
 		return CreateChangePasswordFailure(
-					QStringLiteral("Unable to change password for user '%1'. Error: Invalid login or password.").arg(QString::fromUtf8(requestedLogin)),
-					QStringList() << QStringLiteral("InvalidCredentials"));
+					QStringLiteral("Unable to change password for user '%1'. Error: The new password cannot be empty").arg(QString::fromUtf8(requestedLogin)),
+					QStringList() << QStringLiteral("InvalidRequest"));
 	}
-
-	// The recovery may name the account by its e-mail; the credentials and the password hash use the login
-	const QByteArray login = userInfoPtr->GetId();
 
 	bool ok = false;
 	bool isAdminRequest = false;
@@ -111,6 +102,30 @@ sdl::V1_0::imtauth::CChangePasswordPayload CUserControllerComp::OnChangePassword
 			isAdminRequest = ok;
 		}
 	}
+
+	QByteArray userId = GetUserIdByLoginOrEmail(requestedLogin);
+
+	imtauth::IUserInfo* userInfoPtr = nullptr;
+	imtbase::IObjectCollection::DataPtr dataPtr;
+	if (m_userCollectionCompPtr->GetObjectData(userId, dataPtr)){
+		userInfoPtr = dynamic_cast<imtauth::IUserInfo*>(dataPtr.GetPtr());
+	}
+
+	// An unknown account is refused like a wrong password, so the answer does not tell which accounts exist.
+	// The credential check of the old password runs as for a known account: a check of an unknown login costs the
+	// work of a verification, so the answer time does not tell the account either.
+	if (userInfoPtr == nullptr){
+		if (!isAdminRequest && m_credentialControllerCompPtr.IsValid()){
+			m_credentialControllerCompPtr->CheckCredential(requestedLogin, oldPassword.toUtf8());
+		}
+
+		return CreateChangePasswordFailure(
+					QStringLiteral("Unable to change password for user '%1'. Error: Invalid login or password.").arg(QString::fromUtf8(requestedLogin)),
+					QStringList() << QStringLiteral("InvalidCredentials"));
+	}
+
+	// The recovery may name the account by its e-mail; the credentials and the password hash use the login
+	const QByteArray login = userInfoPtr->GetId();
 
 	if (!ok && m_credentialControllerCompPtr.IsValid()){
 		ok = m_credentialControllerCompPtr->CheckCredential(login, oldPassword.toUtf8());
@@ -138,8 +153,6 @@ sdl::V1_0::imtauth::CChangePasswordPayload CUserControllerComp::OnChangePassword
 		}
 	}
 
-	QByteArray passwordHash = m_hashCalculatorCompPtr->GenerateHash(login + newPassword.toUtf8());
-
 	if (m_passwordPolicyCompPtr.IsValid()){
 		QStringList violatedRuleIds;
 		if (!m_passwordPolicyCompPtr->ValidatePasswordStrength(login, newPassword, violatedRuleIds)){
@@ -155,11 +168,19 @@ sdl::V1_0::imtauth::CChangePasswordPayload CUserControllerComp::OnChangePassword
 						QStringList() << QStringLiteral("MinPasswordAge"));
 		}
 
-		if (m_passwordPolicyCompPtr->IsPasswordReused(*userInfoPtr, passwordHash)){
+		if (m_passwordPolicyCompPtr->IsPasswordReused(*userInfoPtr, login, newPassword.toUtf8())){
 			return CreateChangePasswordFailure(
 						QStringLiteral("Unable to change password for user '%1'. Error: The password was already used and may not be reused").arg(login),
 						QStringList() << QStringLiteral("PasswordReused"));
 		}
+	}
+
+	// Hashed before the code is used up, so a failure leaves the code to repeat the change
+	const QByteArray passwordHash = imtauth::CreatePasswordHash(m_passwordHasherCompPtr.GetPtr(), m_hashCalculatorCompPtr.GetPtr(), login, newPassword.toUtf8());
+	if (passwordHash.isEmpty()){
+		return CreateChangePasswordFailure(
+					QStringLiteral("Unable to change password for user '%1'. Error: The password could not be hashed").arg(login),
+					QStringList() << QStringLiteral("InternalError"));
 	}
 
 	// The code is used up before the password changes, so two requests with the same code cannot both change it
@@ -181,6 +202,24 @@ sdl::V1_0::imtauth::CChangePasswordPayload CUserControllerComp::OnChangePassword
 					QStringLiteral("Unable to change password for user '%1'. Error: The user could not be stored").arg(login),
 					QStringList() << QStringLiteral("StorageError"));
 	}
+
+	// A change by the user with his old password, or a reset by an administrator or through the account recovery
+	const bool isReset = isAdminRequest || isRecovery;
+
+	// The login of the actor, as in the other events; an anonymous recovery is made by the account itself
+	QByteArray actorId = login;
+	const imtauth::IUserInfo* actorInfoPtr = (gqlContextPtr != nullptr) ? gqlContextPtr->GetUserInfo() : nullptr;
+	if (actorInfoPtr != nullptr && !actorInfoPtr->GetId().isEmpty()){
+		actorId = actorInfoPtr->GetId();
+	}
+
+	imtauth::ReportSecurityEvent(
+				m_securityAuditLogCompPtr.GetPtr(),
+				isReset ? imtauth::SecurityAuditEvents::s_passwordReset : imtauth::SecurityAuditEvents::s_passwordChanged,
+				imtauth::ISecurityAuditLog::O_SUCCESS,
+				actorId,
+				login,
+				isRecovery ? QStringLiteral("Account recovery with an e-mail code") : (isAdminRequest ? QStringLiteral("Set by an administrator") : QString()));
 
 	payload.success = true;
 
@@ -204,8 +243,8 @@ sdl::V1_0::imtauth::CRegisterUserPayload CUserControllerComp::OnRegisterUser(
 		return sdl::V1_0::imtauth::CRegisterUserPayload();
 	}
 
-	if (!m_hashCalculatorCompPtr.IsValid()){
-		Q_ASSERT_X(false, "Attribute 'HashCalculator' was not set", "CUserControllerComp");
+	if (!m_hashCalculatorCompPtr.IsValid() && !m_passwordHasherCompPtr.IsValid()){
+		Q_ASSERT_X(false, "Neither 'PasswordHasher' nor 'HashCalculator' was set", "CUserControllerComp");
 		return sdl::V1_0::imtauth::CRegisterUserPayload();
 	}
 
@@ -282,10 +321,8 @@ sdl::V1_0::imtauth::CRegisterUserPayload CUserControllerComp::OnRegisterUser(
 		return sdl::V1_0::imtauth::CRegisterUserPayload();
 	}
 
-	const QByteArray passwordHash = m_hashCalculatorCompPtr->GenerateHash(*userData.username + password.toUtf8());
-
 	QStringList violatedRuleIds;
-	if (!imtauth::CheckNewPassword(m_passwordPolicyCompPtr.GetPtr(), *userInfoPtr, *userData.username, password, passwordHash, violatedRuleIds)){
+	if (!imtauth::CheckNewPassword(m_passwordPolicyCompPtr.GetPtr(), *userInfoPtr, *userData.username, password, violatedRuleIds)){
 		QString message = QStringLiteral("The password does not fulfill the password policy (%1)").arg(violatedRuleIds.join(", "));
 		SendErrorMessage(0, message, "CUserControllerComp");
 
@@ -298,6 +335,14 @@ sdl::V1_0::imtauth::CRegisterUserPayload CUserControllerComp::OnRegisterUser(
 		}
 
 		return failurePayload;
+	}
+
+	const QByteArray passwordHash = imtauth::CreatePasswordHash(m_passwordHasherCompPtr.GetPtr(), m_hashCalculatorCompPtr.GetPtr(), *userData.username, password.toUtf8());
+	if (passwordHash.isEmpty()){
+		errorMessage = QStringLiteral("Unable to register user. Error: The password could not be hashed");
+		SendErrorMessage(0, errorMessage, "CUserControllerComp");
+
+		return sdl::V1_0::imtauth::CRegisterUserPayload();
 	}
 
 	imtauth::StoreNewPasswordHash(*userInfoPtr, passwordHash, m_passwordPolicyCompPtr.GetPtr());
@@ -329,6 +374,25 @@ sdl::V1_0::imtauth::CRegisterUserPayload CUserControllerComp::OnRegisterUser(
 
 		return sdl::V1_0::imtauth::CRegisterUserPayload();
 	}
+
+	// A signed-in caller creates the account for someone else; without one it is a self-registration
+	QByteArray actorId = *userData.username;
+	QString details = QStringLiteral("Self-registration");
+	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
+	const imtauth::IUserInfo* actorInfoPtr = (gqlContextPtr != nullptr) ? gqlContextPtr->GetUserInfo() : nullptr;
+	if (actorInfoPtr != nullptr && !actorInfoPtr->GetId().isEmpty()){
+		actorId = actorInfoPtr->GetId();
+		details = IsSuperuserRequest(gqlRequest) ? QStringLiteral("Created by an administrator") : QStringLiteral("Created by a signed-in user");
+	}
+
+	imtauth::ReportSecurityEvent(
+				m_securityAuditLogCompPtr.GetPtr(),
+				imtauth::SecurityAuditEvents::s_userCreated,
+				imtauth::ISecurityAuditLog::O_SUCCESS,
+				actorId,
+				*userData.username,
+				details,
+				productId);
 
 	return response;
 }
@@ -501,8 +565,8 @@ sdl::V1_0::imtauth::CCreateSuperuserPayload CUserControllerComp::OnCreateSuperus
 		return retVal;
 	}
 
-	if (!m_hashCalculatorCompPtr.IsValid()){
-		Q_ASSERT_X(false, "Attribute 'HashCalculator' was not set", "CUserControllerComp");
+	if (!m_hashCalculatorCompPtr.IsValid() && !m_passwordHasherCompPtr.IsValid()){
+		Q_ASSERT_X(false, "Neither 'PasswordHasher' nor 'HashCalculator' was set", "CUserControllerComp");
 
 		return retVal;
 	}
@@ -569,11 +633,15 @@ sdl::V1_0::imtauth::CCreateSuperuserPayload CUserControllerComp::OnCreateSuperus
 	QByteArray objectId = QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
 	QByteArray login = imtauth::s_superuserLogin;
 
-	const QByteArray passwordHash = m_hashCalculatorCompPtr->GenerateHash(login + password.toUtf8());
-
 	QStringList violatedRuleIds;
-	if (!imtauth::CheckNewPassword(m_passwordPolicyCompPtr.GetPtr(), *superuserInfoPtr, login, password, passwordHash, violatedRuleIds)){
+	if (!imtauth::CheckNewPassword(m_passwordPolicyCompPtr.GetPtr(), *superuserInfoPtr, login, password, violatedRuleIds)){
 		response.message = QStringLiteral("Unable to create superuser. Error: The password does not fulfill the password policy (%1)").arg(violatedRuleIds.join(", "));
+		return retVal;
+	}
+
+	const QByteArray passwordHash = imtauth::CreatePasswordHash(m_passwordHasherCompPtr.GetPtr(), m_hashCalculatorCompPtr.GetPtr(), login, password.toUtf8());
+	if (passwordHash.isEmpty()){
+		response.message = QStringLiteral("Unable to create superuser. Error: The password could not be hashed");
 		return retVal;
 	}
 
@@ -591,6 +659,14 @@ sdl::V1_0::imtauth::CCreateSuperuserPayload CUserControllerComp::OnCreateSuperus
 		response.message = QStringLiteral("Unable to insert superuser to user collection");
 		return retVal;
 	}
+
+	imtauth::ReportSecurityEvent(
+				m_securityAuditLogCompPtr.GetPtr(),
+				imtauth::SecurityAuditEvents::s_userCreated,
+				imtauth::ISecurityAuditLog::O_SUCCESS,
+				QByteArray(),
+				login,
+				QStringLiteral("Superuser created at setup"));
 
 	response.success = true;
 
