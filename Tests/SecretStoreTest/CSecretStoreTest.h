@@ -38,8 +38,10 @@ private slots:
 	void testRotation_FailedCommitChangesNothing();
 	void testRotation_InterruptedRotationIsFinished();
 	void testRotation_UncommittedJournalIsDropped();
+	void testRotation_StoppedCommitKeepsJournal();
 	void testWrapper_ContextIsBound();
 	void testTpm_BoundKey();
+	void testTpm_KeyInTpm();
 	void testPkcs11_KeyInToken();
 	void testPkcs11_StoreAndRotation();
 	void testPkcs11_InterruptedCommit();

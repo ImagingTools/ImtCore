@@ -414,6 +414,13 @@ void CPkcs11KeyWrapperComp::DiscardPendingKey()
 		return;
 	}
 
+	// Without a current key the pending one is the only key that can be current: a stopped commit
+	bool isCurrentFound = false;
+	FindKey(*m_keyLabelAttrPtr, errorMessage, &isCurrentFound);
+	if (!isCurrentFound){
+		return;
+	}
+
 	bool isFound = false;
 	const CkUlong pendingHandle = FindKey(GetPendingLabel(), errorMessage, &isFound);
 	if (isFound){
@@ -664,6 +671,10 @@ unsigned long CPkcs11KeyWrapperComp::FindKey(const QByteArray& label, QString& e
 	rv = m_functionsPtr->findObjects(m_session, handles, 2, &count);
 	m_functionsPtr->findObjectsFinal(m_session);
 	if (rv != CKR_OK){
+		if (IsSessionLost(rv)){
+			CloseSession();
+		}
+
 		errorMessage = QStringLiteral("The keys of the token cannot be searched (0x%1)").arg(rv, 0, 16);
 
 		return 0;
@@ -830,8 +841,12 @@ bool CPkcs11KeyWrapperComp::SetLabel(unsigned long keyHandle, const QByteArray& 
 {
 	QByteArray labelData = label;
 	CkAttribute attribute = {CKA_LABEL, labelData.data(), CkUlong(labelData.size())};
+	const CkRv rv = m_functionsPtr->setAttributeValue(m_session, keyHandle, &attribute, 1);
+	if (IsSessionLost(rv)){
+		CloseSession();
+	}
 
-	return m_functionsPtr->setAttributeValue(m_session, keyHandle, &attribute, 1) == CKR_OK;
+	return rv == CKR_OK;
 }
 
 

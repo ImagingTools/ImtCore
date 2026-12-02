@@ -52,6 +52,8 @@ public:
 		I_ASSIGN(m_timeoutAttrPtr, "Timeout", "Timeout of one request in milliseconds", true, 10000);
 	I_END_COMPONENT;
 
+	CVaultTransitKeyWrapperComp();
+
 	// reimplemented (imtcrypt::IKeyWrapper)
 	virtual KeyState GetKeyState(QString* errorMessagePtr = nullptr) const override;
 	virtual bool CreateKey(QString& errorMessage) override;
@@ -84,8 +86,10 @@ protected:
 private:
 	/// The request itself; called in the network thread
 	Response ExecuteRequest(const QByteArray& method, const QString& path, const QJsonObject& body, const QByteArray& token) const;
-	/// Request with the token, a new AppRole login and one retry if Vault refuses it; needs m_mutex
+	/// Request with the token, a new login and one retry if Vault refuses the token itself; needs m_mutex
 	Response Send(const QByteArray& method, const QString& path, const QJsonObject& body = QJsonObject()) const;
+	/// False if Vault refuses the token; a 403 for an accepted token is a right its policy lacks
+	bool IsTokenAccepted() const;
 	bool Login(QString& errorMessage) const;
 	QByteArray ReadFile(const QString& path) const;
 	QString GetKeyPath(const QString& operation) const;
@@ -104,6 +108,8 @@ private:
 
 	mutable QMutex m_mutex;
 	mutable QByteArray m_token;
+	/// The key was found as a derived key; checked again after any refused request
+	mutable bool m_isKeyChecked;
 };
 
 

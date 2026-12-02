@@ -72,11 +72,26 @@ QObject* GetNetworkContext()
 } // namespace
 
 
+CVaultTransitKeyWrapperComp::CVaultTransitKeyWrapperComp()
+	:m_isKeyChecked(false)
+{
+}
+
+
 // reimplemented (imtcrypt::IKeyWrapper)
 
 imtcrypt::IKeyWrapper::KeyState CVaultTransitKeyWrapperComp::GetKeyState(QString* errorMessagePtr) const
 {
 	QMutexLocker locker(&m_mutex);
+
+	// A store asks before every read; Vault is asked again only after a refused request
+	if (m_isKeyChecked){
+		if (errorMessagePtr != nullptr){
+			errorMessagePtr->clear();
+		}
+
+		return KS_AVAILABLE;
+	}
 
 	const Response response = Send("GET", GetKeyPath("keys"));
 	if (response.status == 404){
@@ -98,6 +113,8 @@ imtcrypt::IKeyWrapper::KeyState CVaultTransitKeyWrapperComp::GetKeyState(QString
 	if (errorMessagePtr != nullptr){
 		*errorMessagePtr = errorMessage;
 	}
+
+	m_isKeyChecked = errorMessage.isEmpty();
 
 	return errorMessage.isEmpty() ? KS_AVAILABLE : KS_FAILED;
 }
@@ -356,15 +373,27 @@ CVaultTransitKeyWrapperComp::Response CVaultTransitKeyWrapperComp::Send(const QB
 
 	Response retVal = SendRequest(method, path, body, m_token);
 
-	// An expired token: one new login and one more try
-	if (retVal.status == 403){
+	// A refused token (expired, revoked): one new login and one more try. A right missing in the policy is not
+	// retried, so it never costs a login, e.g. a use of an AppRole secret ID with a limited number of uses
+	if (retVal.status == 403 && !IsTokenAccepted()){
 		Wipe(m_token);
 		if (Login(errorMessage)){
 			retVal = SendRequest(method, path, body, m_token);
 		}
 	}
 
+	if (retVal.status != 200 && retVal.status != 204){
+		m_isKeyChecked = false;
+	}
+
 	return retVal;
+}
+
+
+bool CVaultTransitKeyWrapperComp::IsTokenAccepted() const
+{
+	// Every token may look itself up (default policy of Vault and OpenBao)
+	return SendRequest("GET", QStringLiteral("auth/token/lookup-self"), QJsonObject(), m_token).status == 200;
 }
 
 

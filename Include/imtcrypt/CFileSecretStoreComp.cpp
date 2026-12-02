@@ -571,12 +571,27 @@ bool CFileSecretStoreComp::RotateMasterKey(QByteArray& newKeyId, QString& errorM
 		return false;
 	}
 
-	// 2. The new key replaces the old one. A failure here leaves the old key and the old store
+	// 2. The new key replaces the old one. After a failure the key that is current now decides
 	if (!m_keyWrapperCompPtr->CommitPendingKey(errorMessage)){
-		m_keyWrapperCompPtr->DiscardPendingKey();
-		QFile::remove(journalPath);
+		const QByteArray keyIdAfterCommit = m_keyWrapperCompPtr->GetKeyId();
+		if (keyIdAfterCommit == currentKeyId){
+			m_keyWrapperCompPtr->DiscardPendingKey();
+			QFile::remove(journalPath);
 
-		return false;
+			return false;
+		}
+
+		if (keyIdAfterCommit != pendingKeyId){
+			// Neither key is known to be current (e.g. the token went away during the commit): the journal stays,
+			// and FinishPendingRotation() decides once the current key can be read again
+			locker.unlock();
+			SendErrorMessage(0, QStringLiteral("The rotation of the master key is not finished: %1").arg(errorMessage), "CFileSecretStoreComp");
+
+			return false;
+		}
+
+		// The new key is current despite the error
+		errorMessage.clear();
 	}
 
 	// 3. The store follows. If this fails, the journal finishes it on the next use

@@ -6,13 +6,17 @@
 #include <limits>
 
 // Qt includes
+#include <QtCore/QCryptographicHash>
 #include <QtCore/QFile>
+#include <QtCore/QMap>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QJsonArray>
 #include <QtCore/QMessageAuthenticationCode>
 #include <QtCore/QProcess>
+#include <QtCore/QScopeGuard>
 #include <QtCore/QSet>
+#include <QtCore/QUuid>
 #include <QtNetwork/QTcpServer>
 #include <QtNetwork/QTcpSocket>
 #include <QtCore/QTemporaryDir>
@@ -41,6 +45,8 @@
 #include <imtcom/CVaultTransitKeyWrapperComp.h>
 #include <imtcrypt/CAuthenticatedEncryption.h>
 #include <imtcrypt/CTpmKeyWrapperComp.h>
+
+#include "TpmTestKey.h"
 
 
 namespace
@@ -305,6 +311,8 @@ public:
 
 	QMap<QString, Key> m_keys;
 	QSet<QByteArray> m_validTokens = {"file-token"};
+	/// Paths the policy of a valid token does not allow
+	QSet<QString> m_deniedPaths;
 	QByteArray m_roleId = "role";
 	QByteArray m_secretId = "secret";
 	int m_loginCount = 0;
@@ -332,9 +340,16 @@ protected:
 			return response;
 		}
 
-		if (!m_validTokens.contains(token)){
+		if (!m_validTokens.contains(token) || m_deniedPaths.contains(path)){
 			response.status = 403;
 			response.body.insert("errors", QJsonArray({"permission denied"}));
+
+			return response;
+		}
+
+		if (path == "auth/token/lookup-self" && method == "GET"){
+			response.status = 200;
+			response.body.insert("data", QJsonObject({{"id", QString::fromLatin1(token)}}));
 
 			return response;
 		}
@@ -447,6 +462,176 @@ SecretParamPtr CreateSecretParam(const icomp::TSimSharedComponentPtr<imtcrypt::C
 
 	return retVal;
 }
+
+
+/**
+	Key wrapper that keeps its keys under labels like a PKCS#11 token: a commit relabels the current key as retired
+	first and the new one as current second, and every call starts with what a new session does: a new key left
+	alone by a stopped commit becomes the current one.
+*/
+class CTokenKeyWrapperComp: public icomp::CComponentBase, virtual public imtcrypt::IKeyWrapper
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTokenKeyWrapperComp);
+		I_REGISTER_INTERFACE(imtcrypt::IKeyWrapper);
+	I_END_COMPONENT;
+
+	QMap<QByteArray, QByteArray> m_keys;
+	/// Label changes a commit makes before it stops with an error
+	int m_commitStepCount = 2;
+	/// The token goes away when a commit stops
+	bool m_isLostInCommit = false;
+	bool m_isAway = false;
+	int m_createdKeyCount = 0;
+
+	virtual KeyState GetKeyState(QString* errorMessagePtr = nullptr) const override
+	{
+		if (!StartSession()){
+			if (errorMessagePtr != nullptr){
+				*errorMessagePtr = QStringLiteral("no token");
+			}
+
+			return KS_FAILED;
+		}
+
+		return m_keys.contains("current") ? KS_AVAILABLE : KS_MISSING;
+	}
+
+	virtual bool CreateKey(QString& errorMessage) override
+	{
+		if (!StartSession() || m_keys.contains("current")){
+			errorMessage = QStringLiteral("no token or a key exists");
+
+			return false;
+		}
+
+		m_keys.insert("current", CreateNewKey());
+
+		return true;
+	}
+
+	virtual QByteArray GetKeyId() const override
+	{
+		return StartSession() && m_keys.contains("current") ? CalculateKeyId(m_keys.value("current")) : QByteArray();
+	}
+
+	virtual bool WrapKey(const QByteArray& key, const QByteArray& context, QByteArray& wrappedKey) const override
+	{
+		return Wrap("current", key, context, wrappedKey);
+	}
+
+	virtual bool UnwrapKey(const QByteArray& wrappedKey, const QByteArray& context, QByteArray& key) const override
+	{
+		return StartSession() && m_keys.contains("current") && imtcrypt::CAuthenticatedEncryption::Decrypt(m_keys.value("current"), wrappedKey, context, key);
+	}
+
+	virtual QString GetProtectionName() const override
+	{
+		return QStringLiteral("test token");
+	}
+
+	virtual bool ExportKey(QByteArray& /*key*/, QString& errorMessage) const override
+	{
+		errorMessage = QStringLiteral("not supported");
+
+		return false;
+	}
+
+	virtual bool ImportKey(const QByteArray& /*key*/, QString& errorMessage) override
+	{
+		errorMessage = QStringLiteral("not supported");
+
+		return false;
+	}
+
+	virtual bool CreatePendingKey(QByteArray& pendingKeyId, QString& errorMessage) override
+	{
+		if (!StartSession() || !m_keys.contains("current")){
+			errorMessage = QStringLiteral("no key to rotate");
+
+			return false;
+		}
+
+		m_keys.insert("pending", CreateNewKey());
+		pendingKeyId = CalculateKeyId(m_keys.value("pending"));
+
+		return true;
+	}
+
+	virtual bool WrapKeyWithPendingKey(const QByteArray& key, const QByteArray& context, QByteArray& wrappedKey) const override
+	{
+		return Wrap("pending", key, context, wrappedKey);
+	}
+
+	virtual bool CommitPendingKey(QString& errorMessage) override
+	{
+		if (!StartSession() || !m_keys.contains("current") || !m_keys.contains("pending")){
+			errorMessage = QStringLiteral("no keys to commit");
+
+			return false;
+		}
+
+		if (m_commitStepCount >= 1){
+			m_keys.insert("retired", m_keys.take("current"));
+		}
+
+		if (m_commitStepCount >= 2){
+			m_keys.insert("current", m_keys.take("pending"));
+
+			return true;
+		}
+
+		m_isAway = m_isLostInCommit;
+		errorMessage = QStringLiteral("the commit stopped");
+
+		return false;
+	}
+
+	virtual void DiscardPendingKey() override
+	{
+		if (StartSession() && m_keys.contains("current")){
+			m_keys.remove("pending");
+		}
+	}
+
+	static QByteArray CalculateKeyId(const QByteArray& key)
+	{
+		return QCryptographicHash::hash(key, QCryptographicHash::Sha256).left(8).toHex();
+	}
+
+private:
+	bool StartSession() const
+	{
+		if (m_isAway){
+			return false;
+		}
+
+		CTokenKeyWrapperComp& self = const_cast<CTokenKeyWrapperComp&>(*this);
+		if (!m_keys.contains("current") && m_keys.contains("pending")){
+			self.m_keys.insert("current", self.m_keys.take("pending"));
+		}
+
+		return true;
+	}
+
+	QByteArray CreateNewKey()
+	{
+		return QCryptographicHash::hash(QByteArray::number(++m_createdKeyCount), QCryptographicHash::Sha256);
+	}
+
+	bool Wrap(const QByteArray& label, const QByteArray& key, const QByteArray& context, QByteArray& wrappedKey) const
+	{
+		if (!StartSession() || !m_keys.contains(label)){
+			return false;
+		}
+
+		wrappedKey = imtcrypt::CAuthenticatedEncryption::Encrypt(m_keys.value(label), key, context);
+
+		return !wrappedKey.isEmpty();
+	}
+};
 
 
 /**
@@ -1453,6 +1638,60 @@ void CSecretStoreTest::testRotation_UncommittedJournalIsDropped()
 }
 
 
+void CSecretStoreTest::testRotation_StoppedCommitKeepsJournal()
+{
+	QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	const QString filePath = dir.filePath("store.json");
+
+	icomp::TSimSharedComponentPtr<CTokenKeyWrapperComp> wrapper;
+	wrapper->InitComponent();
+	icomp::TSimSharedComponentPtr<imtcrypt::CFileSecretStoreComp> store;
+	store->SetRef("KeyWrapper", wrapper);
+	store->SetStringAttr("FilePath", filePath);
+	store->InitComponent();
+	QVERIFY(store->SetSecret("a", "secret of a"));
+	const QByteArray oldKeyId = wrapper->GetKeyId();
+
+	// The commit stops after the old key was relabeled and the token goes away: which key is current is unknown,
+	// so the journal stays. The next session makes the new key current and the journal finishes the rotation
+	wrapper->m_commitStepCount = 1;
+	wrapper->m_isLostInCommit = true;
+	QByteArray newKeyId;
+	QString errorMessage;
+	QVERIFY(!store->RotateMasterKey(newKeyId, errorMessage));
+	QVERIFY(QFile::exists(filePath + ".rotating"));
+	QByteArray secret;
+	QCOMPARE(store->GetSecret("a", secret), Store::RR_UNAVAILABLE);
+	QVERIFY(QFile::exists(filePath + ".rotating"));
+
+	wrapper->m_isAway = false;
+	QCOMPARE(store->GetSecret("a", secret), Store::RR_FOUND);
+	QCOMPARE(secret, QByteArray("secret of a"));
+	QVERIFY(!QFile::exists(filePath + ".rotating"));
+	QVERIFY(wrapper->GetKeyId() != oldKeyId);
+	QCOMPARE(ReadStore(filePath).value("secrets").toObject().value("a").toObject().value("keyId").toString().toLatin1(), wrapper->GetKeyId());
+
+	// The commit stops at the same place but the token stays: the new key is current at once, the rotation is done
+	wrapper->m_isLostInCommit = false;
+	const QByteArray keyIdBefore = wrapper->GetKeyId();
+	QVERIFY2(store->RotateMasterKey(newKeyId, errorMessage), qPrintable(errorMessage));
+	QVERIFY(newKeyId != keyIdBefore);
+	QCOMPARE(wrapper->GetKeyId(), newKeyId);
+	QVERIFY(!QFile::exists(filePath + ".rotating"));
+	QCOMPARE(store->GetSecret("a", secret), Store::RR_FOUND);
+
+	// The commit fails before any change: the old key stays, the new one and the journal are dropped
+	wrapper->m_commitStepCount = 0;
+	const QByteArray currentKeyId = wrapper->GetKeyId();
+	QVERIFY(!store->RotateMasterKey(newKeyId, errorMessage));
+	QCOMPARE(wrapper->GetKeyId(), currentKeyId);
+	QVERIFY(!wrapper->m_keys.contains("pending"));
+	QVERIFY(!QFile::exists(filePath + ".rotating"));
+	QCOMPARE(store->GetSecret("a", secret), Store::RR_FOUND);
+}
+
+
 void CSecretStoreTest::testWrapper_ContextIsBound()
 {
 	icomp::TSimSharedComponentPtr<CTestMasterKeySourceComp> source;
@@ -1660,6 +1899,70 @@ void CSecretStoreTest::testTpm_BoundKey()
 }
 
 
+void CSecretStoreTest::testTpm_KeyInTpm()
+{
+#if defined(Q_OS_WIN)
+	// A key of its own in the TPM of this machine, deleted at the end
+	const QString keyName = QStringLiteral("ImtCore test key %1").arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
+	icomp::TSimSharedComponentPtr<imtcrypt::CTpmKeyWrapperComp> wrapper;
+	wrapper->SetStringAttr("KeyName", keyName);
+	wrapper->SetBoolAttr("MachineKey", false);
+	wrapper->InitComponent();
+
+	QString errorMessage;
+	if (wrapper->GetKeyState(&errorMessage) == imtcrypt::IKeyWrapper::KS_FAILED){
+		QSKIP(qPrintable(QStringLiteral("No TPM: %1").arg(errorMessage)));
+	}
+
+	const auto deleteKey = qScopeGuard([&keyName](){
+		DeleteTpmTestKey(keyName);
+	});
+
+	QCOMPARE(wrapper->GetKeyState(), imtcrypt::IKeyWrapper::KS_MISSING);
+	QVERIFY(wrapper->GetKeyId().isEmpty());
+	QVERIFY2(wrapper->CreateKey(errorMessage), qPrintable(errorMessage));
+	QVERIFY(!wrapper->CreateKey(errorMessage));
+	QCOMPARE(wrapper->GetKeyState(), imtcrypt::IKeyWrapper::KS_AVAILABLE);
+	const QByteArray keyId = wrapper->GetKeyId();
+	QCOMPARE(keyId.size(), 16);
+
+	// RSA-OAEP with SHA-256 in the TPM; the context is bound, a changed byte is refused
+	const QByteArray dataKey(32, 'd');
+	QByteArray wrapped;
+	QVERIFY(wrapper->WrapKey(dataKey, "a", wrapped));
+	QVERIFY(!wrapped.contains(dataKey));
+	QByteArray unwrapped;
+	QVERIFY(wrapper->UnwrapKey(wrapped, "a", unwrapped));
+	QCOMPARE(unwrapped, dataKey);
+	QVERIFY(!wrapper->UnwrapKey(wrapped, "b", unwrapped));
+	QByteArray changed = wrapped;
+	changed[changed.size() - 1] = char(changed[changed.size() - 1] ^ 1);
+	QVERIFY(!wrapper->UnwrapKey(changed, "a", unwrapped));
+
+	// The key never leaves the TPM and is not rotated
+	QByteArray exported;
+	QVERIFY(!wrapper->ExportKey(exported, errorMessage));
+	QByteArray pendingKeyId;
+	QVERIFY(!wrapper->CreatePendingKey(pendingKeyId, errorMessage));
+
+	// A store with the key
+	QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	icomp::TSimSharedComponentPtr<imtcrypt::CFileSecretStoreComp> store;
+	store->SetRef("KeyWrapper", wrapper);
+	store->SetStringAttr("FilePath", dir.filePath("store.json"));
+	store->InitComponent();
+	QVERIFY(store->SetSecret("db/password", "tpm protected"));
+	QByteArray secret;
+	QCOMPARE(store->GetSecret("db/password", secret), Store::RR_FOUND);
+	QCOMPARE(secret, QByteArray("tpm protected"));
+	QCOMPARE(wrapper->GetKeyId(), keyId);
+#else
+	QSKIP("The TPM key wrapper exists on Windows only");
+#endif
+}
+
+
 void CSecretStoreTest::testPkcs11_KeyInToken()
 {
 	QTemporaryDir dir;
@@ -1830,6 +2133,12 @@ void CSecretStoreTest::testVault_TransitKey()
 	QCOMPARE(vault->GetKeyState(), imtcrypt::IKeyWrapper::KS_AVAILABLE);
 	QCOMPARE(vault->GetKeyId().size(), 16);
 
+	// The key is read once, not before every use
+	const QString keyPath = "transit/keys/imtcore-master-key";
+	const int keyReadCount = vault->m_paths.count(keyPath);
+	QCOMPARE(vault->GetKeyState(), imtcrypt::IKeyWrapper::KS_AVAILABLE);
+	QCOMPARE(vault->m_paths.count(keyPath), keyReadCount);
+
 	QByteArray wrapped;
 	QVERIFY(vault->WrapKey("data key", "a", wrapped));
 	QVERIFY(wrapped.mid(1).startsWith("vault:v1:"));
@@ -1850,9 +2159,11 @@ void CSecretStoreTest::testVault_TransitKey()
 	QVERIFY(vault->UnwrapKey(wrapped, "a", key));
 	QVERIFY(vault->UnwrapKey(rewrapped, "a", key));
 
-	// A key that is not derived cannot bind the context: refused
+	// A key that is not derived cannot bind the context: refused. A request Vault refuses makes the key be read again
 	vault->m_keys["imtcore-master-key"].isDerived = false;
+	QVERIFY(!vault->UnwrapKey(wrapped, "b", key));
 	QCOMPARE(vault->GetKeyState(&errorMessage), imtcrypt::IKeyWrapper::KS_FAILED);
+	QCOMPARE(vault->m_paths.count(keyPath), keyReadCount + 1);
 	QVERIFY(errorMessage.contains("derived"));
 
 	// A refused token is an error, never a missing key
@@ -1892,6 +2203,13 @@ void CSecretStoreTest::testVault_AppRoleAndStore()
 	vault->m_validTokens.clear();
 	QCOMPARE(store->GetSecret("db/password", secret), Store::RR_FOUND);
 	QCOMPARE(vault->m_loginCount, 2);
+
+	// A right missing in the policy is no refused token: no new login, which would use up a limited secret ID
+	vault->m_deniedPaths.insert("transit/decrypt/imtcore-master-key");
+	QCOMPARE(store->GetSecret("db/password", secret), Store::RR_UNAVAILABLE);
+	QCOMPARE(vault->m_loginCount, 2);
+	vault->m_deniedPaths.clear();
+	QCOMPARE(store->GetSecret("db/password", secret), Store::RR_FOUND);
 
 	// A wrong secret ID: the store reports it and writes nothing
 	vault->m_validTokens.clear();
@@ -1947,8 +2265,10 @@ void CSecretStoreTest::testVault_HttpRequest()
 
 	const QByteArray request = server.GetRequest();
 	QVERIFY2(request.startsWith("POST /v1/transit/encrypt/imtcore-master-key HTTP/1.1\r\n"), request.constData());
-	QVERIFY(request.contains("X-Vault-Token: s.token\r\n"));
-	QVERIFY(request.contains("X-Vault-Namespace: team\r\n"));
+	// Header names are case-insensitive; Qt 6.8 sends them in lower case
+	const QByteArray lowerRequest = request.toLower();
+	QVERIFY2(lowerRequest.contains("\r\nx-vault-token: s.token\r\n"), request.constData());
+	QVERIFY2(lowerRequest.contains("\r\nx-vault-namespace: team\r\n"), request.constData());
 	const QJsonObject body = QJsonDocument::fromJson(request.mid(request.indexOf("\r\n\r\n") + 4)).object();
 	QCOMPARE(QByteArray::fromBase64(body.value("plaintext").toString().toLatin1()), QByteArray("data key"));
 	QCOMPARE(QByteArray::fromBase64(body.value("context").toString().toLatin1()), QByteArray("imtcore-wrap/v1/a"));
