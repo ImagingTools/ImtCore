@@ -23,17 +23,16 @@ namespace imtauthgql
 
 // protected methods
 
-bool CAuthorizationControllerComp::IsSystemUseNotificationAccepted(const istd::TNullableValue<bool>& accepted, QString& errorMessage) const
+bool CAuthorizationControllerComp::IsSystemUseNotificationAccepted(
+			const istd::TNullableValue<bool>& accepted,
+			const QByteArray& languageId,
+			QString& errorMessage) const
 {
-	const bool isRequired =
-				!GetSystemUseNotificationText().isEmpty() &&
-				m_systemUseNotificationAcknowledgmentParamCompPtr.IsValid() &&
-				m_systemUseNotificationAcknowledgmentParamCompPtr->IsEnabled();
-	if (!isRequired || (accepted.HasValue() && *accepted)){
+	if (!IsSystemUseNotificationAcknowledgmentRequired() || (accepted.HasValue() && *accepted)){
 		return true;
 	}
 
-	errorMessage = QStringLiteral("Accept the system use notification to sign in");
+	errorMessage = Translate(QT_TRANSLATE_NOOP("CAuthorizationControllerComp", "Accept the system use notification to sign in"), languageId);
 
 	return false;
 }
@@ -46,6 +45,15 @@ QString CAuthorizationControllerComp::GetSystemUseNotificationText() const
 	}
 
 	return m_systemUseNotificationTextParamCompPtr->GetText().trimmed();
+}
+
+
+bool CAuthorizationControllerComp::IsSystemUseNotificationAcknowledgmentRequired() const
+{
+	return
+				m_systemUseNotificationAcknowledgmentParamCompPtr.IsValid() &&
+				m_systemUseNotificationAcknowledgmentParamCompPtr->IsEnabled() &&
+				!GetSystemUseNotificationText().isEmpty();
 }
 
 
@@ -528,7 +536,8 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::OnAuthor
 		return sdl::V1_0::imtauth::CAuthorizationPayload();
 	}
 
-	if (!IsSystemUseNotificationAccepted(inputArgument->systemUseNotificationAccepted, errorMessage)){
+	const QByteArray languageId = gqlRequest.GetRequestContext() != nullptr ? gqlRequest.GetRequestContext()->GetLanguageId() : QByteArray();
+	if (!IsSystemUseNotificationAccepted(inputArgument->systemUseNotificationAccepted, languageId, errorMessage)){
 		return sdl::V1_0::imtauth::CAuthorizationPayload();
 	}
 
@@ -547,7 +556,6 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::OnAuthor
 		password = inputArgument->password->toUtf8();
 	}
 
-	const QByteArray languageId = gqlRequest.GetRequestContext() != nullptr ? gqlRequest.GetRequestContext()->GetLanguageId() : QByteArray();
 	qint64 remainingLockoutSecs = 0;
 	if (IsAccountLocked(login, &remainingLockoutSecs)){
 		return CreateAccountLockedResponse(login, remainingLockoutSecs, errorMessage, languageId);
@@ -602,7 +610,8 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::OnUserTo
 		return sdl::V1_0::imtauth::CAuthorizationPayload();
 	}
 
-	if (!IsSystemUseNotificationAccepted(inputArgument->systemUseNotificationAccepted, errorMessage)){
+	const QByteArray languageId = gqlRequest.GetRequestContext() != nullptr ? gqlRequest.GetRequestContext()->GetLanguageId() : QByteArray();
+	if (!IsSystemUseNotificationAccepted(inputArgument->systemUseNotificationAccepted, languageId, errorMessage)){
 		return sdl::V1_0::imtauth::CAuthorizationPayload();
 	}
 
@@ -621,7 +630,6 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::OnUserTo
 		password = inputArgument->password->toUtf8();
 	}
 
-	const QByteArray languageId = gqlRequest.GetRequestContext() != nullptr ? gqlRequest.GetRequestContext()->GetLanguageId() : QByteArray();
 	qint64 remainingLockoutSecs = 0;
 	if (IsAccountLocked(login, &remainingLockoutSecs)){
 		return CreateAccountLockedResponse(login, remainingLockoutSecs, errorMessage, languageId);
@@ -887,7 +895,7 @@ sdl::V1_0::imtauth::CSystemUseNotification CAuthorizationControllerComp::OnGetSy
 	const QString text = GetSystemUseNotificationText();
 	response.enabled = !text.isEmpty();
 	response.text = text;
-	response.acknowledgmentRequired = !text.isEmpty() && m_systemUseNotificationAcknowledgmentParamCompPtr.IsValid() && m_systemUseNotificationAcknowledgmentParamCompPtr->IsEnabled();
+	response.acknowledgmentRequired = IsSystemUseNotificationAcknowledgmentRequired();
 
 	return response;
 }
@@ -965,9 +973,10 @@ sdl::V1_0::imtauth::CBeginExternalLoginPayload CAuthorizationControllerComp::OnB
 	const QByteArray productId = input->productId.HasValue() ? *input->productId : QByteArray();
 
 	const bool isLink = input->link.HasValue() && *input->link;
+	const QByteArray languageId = gqlRequest.GetRequestContext() != nullptr ? gqlRequest.GetRequestContext()->GetLanguageId() : QByteArray();
 	QString notificationError;
 	// Linking an account happens in a session, after the notification was accepted at the sign-in
-	if (!isLink && !IsSystemUseNotificationAccepted(input->systemUseNotificationAccepted, notificationError)){
+	if (!isLink && !IsSystemUseNotificationAccepted(input->systemUseNotificationAccepted, languageId, notificationError)){
 		response.message = notificationError;
 
 		return response;

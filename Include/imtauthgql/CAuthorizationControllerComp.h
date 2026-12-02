@@ -39,11 +39,18 @@ public:
 
 protected:
 	/**
-		False if the system use notification must be accepted and \a accepted is not true.
-		Checked before the credentials, so a refused sign-in is no failed attempt.
+		False if the system use notification must be accepted and \a accepted is not true; \a errorMessage is then set
+		in the language \a languageId. Checked before the credentials, so a refused sign-in is no failed attempt.
 	*/
-	bool IsSystemUseNotificationAccepted(const istd::TNullableValue<bool>& accepted, QString& errorMessage) const;
+	bool IsSystemUseNotificationAccepted(const istd::TNullableValue<bool>& accepted, const QByteArray& languageId, QString& errorMessage) const;
+	/**
+		Text of the system use notification without the surrounding white space; empty: no notification.
+	*/
 	QString GetSystemUseNotificationText() const;
+	/**
+		True if a sign-in needs the acceptance of the system use notification: there is a text and its acceptance is enabled.
+	*/
+	bool IsSystemUseNotificationAcknowledgmentRequired() const;
 	bool ParseDataFromGqlRequest(const imtgql::CGqlRequest& gqlRequest, QByteArray& login, QByteArray& password, QByteArray& productId) const;
 	QByteArray GetUserObjectId(const QByteArray& login) const;
 	bool CheckCredential(const QByteArray& systemId, const QByteArray& login, const QByteArray& password) const;
