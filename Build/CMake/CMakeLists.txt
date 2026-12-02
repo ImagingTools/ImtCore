@@ -627,6 +627,16 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 				add_subdirectory("${INCLUDE_DIR}/imtdb/Test/CMake" "${AUX_INCLUDE_DIR}/imtdb/Test")
 				add_dependencies(imtdbTest imtdb imttagdb ImtDatabasePck)
 				imt_chain_windeploy_target(imtdbTest)
+
+				# The composition of the test (Include/imtdeskdb/Test/Partitura/TaskRepositoryTest.acc) uses the task repository of ImtDeskVoce
+				add_subdirectory("${INCLUDE_DIR}/imtdeskdb/Test/CMake" "${AUX_INCLUDE_DIR}/imtdeskdb/Test")
+				add_dependencies(imtdeskdbTest imtdb imtdesk imtdeskdb ImtDatabasePck ImtDeskPck ImtDeskDbPck)
+				imt_chain_windeploy_target(imtdeskdbTest)
+
+				# The rules between tickets and tasks on the same task repository
+				add_subdirectory("${INCLUDE_DIR}/imtdeskgql/Test/CMake" "${AUX_INCLUDE_DIR}/imtdeskgql/Test")
+				add_dependencies(imtdeskgqlTest imtdb imtdesk imtdeskdb imtdeskgql imtdesksdl ImtDatabasePck ImtDeskPck ImtDeskDbPck)
+				imt_chain_windeploy_target(imtdeskgqlTest)
 			endif()
 		endif()
 

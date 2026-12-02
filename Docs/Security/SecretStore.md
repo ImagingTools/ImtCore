@@ -167,6 +167,61 @@ at the start; before, an empty key would have made tokens with an empty signatur
 | `CAesEncryption` with `StaticEncryptionKeyProvider` (licenses) | AES-CBC without authentication, fixed key and IV in the configuration |
 | SMTP password, OIDC client secrets, JWT key (`key.xml`) | Plain text in configuration and settings files; `SecretParam` replaces them |
 
+## Master key outside the machine: key wrappers
+
+`FileSecretStore` takes any `IKeyWrapper`. Besides `MasterKeyWrapper` (master key of the operating system) there are
+wrappers whose key never leaves a device or service:
+
+| Wrapper | Package | Key | Context binding | Recovery file | Rotation |
+| --- | --- | --- | --- | --- | --- |
+| `MasterKeyWrapper` | `ImtCryptPck` | 32 bytes from `PlatformMasterKeySource` (DPAPI, Keychain, systemd credential, key file) | AES-GCM AAD | yes | new key, old one replaced |
+| `Pkcs11KeyWrapper` | `ImtCryptPck` | AES-256 in an HSM, smart card or TPM (tpm2-pkcs11), sensitive and not extractable | AES-GCM AAD in the token | no: back up the token | new key; the old one is kept as `<KeyLabel>.retired.<ID>` |
+| `TpmKeyWrapper` | `ImtCryptPck` | RSA-2048 in the TPM of a Windows machine (Platform Crypto Provider) | hash of the context inside the RSA-OAEP data | no: the key dies with the machine | no |
+| `VaultTransitKeyWrapper` | `ImtComPck` | derived `aes256-gcm96` transit key in HashiCorp Vault or OpenBao | Vault key derivation context | no: back up Vault | Vault adds a key version; old versions still decrypt |
+
+### PKCS#11
+
+- `ModulePath`, `TokenLabel`, `KeyLabel` (`imtcore-master-key`), `PinFilePath` (one line; `$CREDENTIALS_DIRECTORY`
+  in the path is replaced, so a systemd credential can hold the PIN).
+- The key is created on the first secret: `CKM_AES_KEY_GEN`, `CKA_TOKEN`, `CKA_PRIVATE`, `CKA_SENSITIVE`,
+  not `CKA_EXTRACTABLE`, a random `CKA_ID`. Two keys with the same label are an error.
+- A wrong PIN or a missing token is an error, never a missing key.
+- A rotation stopped between the two label changes leaves only `<KeyLabel>.pending`; the next session makes it the
+  current key, and the journal of the store finishes the rotation. A pending key is never destroyed while there is no
+  current key, and a lost session (token removed, network HSM gone) is closed at once and opened again on the next call.
+- The IV of AES-GCM is chosen by the wrapper. HSMs in a strict FIPS mode that only accept IVs generated in the token
+  refuse this; such a token is not supported yet.
+- Tested with SoftHSM 2. Linux TPM: `tpm2-pkcs11`.
+
+### Windows TPM
+
+- `KeyName`, `MachineKey`. Windows only; elsewhere the key is reported as not available.
+- Tested on Windows 11 with a TPM 2.0 (Intel PTT): RSA-OAEP with SHA-256, context binding, a store with the key.
+  `SecretStoreTest` creates a key of its own in the TPM of the machine and deletes it; without a TPM it skips.
+- Use it where the secrets can be set again after a hardware loss, or keep them elsewhere.
+- Wrapping uses the public half of the RSA key, so anyone who can read the public key and write the store file can put
+  in a data key of their own and secrets they chose. Only unwrapping needs the TPM. The other wrappers do not allow
+  this; protect the store file accordingly.
+
+### Vault / OpenBao
+
+- `Address`, `Namespace`, `Mount` (`transit`), `KeyName`, and either `TokenFilePath` (e.g. the sink of Vault Agent)
+  or AppRole (`AppRoleMount`, `RoleIdFilePath`, `SecretIdFilePath`).
+- A 403 is checked with `auth/token/lookup-self`: a refused token (expired, revoked) leads to one new login and one more
+  try; a right missing in the policy is reported as it is and costs no login, so it never uses up an AppRole secret ID
+  with a limited number of uses.
+- The key is read (`GET transit/keys/<KeyName>`) once and again after any request Vault refuses, not before every use:
+  a read of a secret is one `decrypt`.
+- TLS is always verified; `CaCertificatePath` adds the CA of the Vault server.
+- Requests run in a network thread of their own. The calling thread waits without running its events, so nothing
+  enters the secret store again while it holds its lock.
+- The key must be derived (`derived=true`); a key without derivation is refused, because it would not bind the context.
+- Policy for the application: `create`/`read` on `transit/keys/<KeyName>`, `update` on `transit/encrypt/<KeyName>`,
+  `transit/decrypt/<KeyName>` and `transit/keys/<KeyName>/rotate`.
+
+A store shared by several servers (a cluster) needs a key all of them reach: PKCS#11 network HSM or Vault; or the same
+local master key restored on each machine from one recovery file.
+
 ## Recovery of the master key
 
 A master key kept by DPAPI, a TPM-bound systemd credential or the Keychain cannot be moved to another machine.
@@ -189,7 +244,9 @@ values and their versions stay as they are. Order of the steps, so that a crash 
 1. All data keys are unwrapped with the current key and wrapped with a new one, in memory. One failure stops all.
 2. The result is written to a journal, `<store>.rotating`.
 3. The new key replaces the old one where it is kept (`IMasterKeySource::ReplaceMasterKey`, one atomic step:
-   a renamed file, one Keychain item update). A failure here removes the journal: old key, old store.
+   a renamed file, one Keychain item update). After a failure the key that is current now decides: the old one
+   removes the journal (old key, old store); the new one goes on with step 4; neither (a token went away in the
+   middle of its commit) leaves the journal for the next use of the store.
 4. The store file is replaced by the journal content, the journal is removed.
 
 The next use of the store finishes a rotation interrupted between 3 and 4 (the journal fits the current key) or
@@ -236,5 +293,5 @@ DPAPI of the account).
 1. Done: `ISecretStore`, envelope encryption, file store, master key of Windows, macOS and Linux.
 2. Done: recovery file, rotation, `SecretStoreTool`, and store-backed parameters for database and SMTP passwords,
    JWT keys and OIDC client secrets; the key of the second factor (MFA). Next: product wiring, LDAP passwords.
-3. Master key in a TPM (Windows CNG Platform Crypto Provider), HSM (PKCS#11) or Vault/OpenBao Transit as further
-   `IKeyWrapper`s; a store in the database for clusters.
+3. Done: master key in an HSM or TPM on Linux (PKCS#11), a Windows TPM (CNG Platform Crypto Provider) or
+   Vault/OpenBao Transit as further `IKeyWrapper`s. Open: a store in the database for clusters.

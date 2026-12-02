@@ -46,6 +46,22 @@ enum TicketAccessLevel {
 	ViewOnly
 }
 
+enum TicketWorkflowStatus {
+	New
+	Triaged
+	Assigned
+	InProgress
+	OnHold
+	Resolved
+	Closed
+	Rejected
+}
+
+enum TicketSourceKind {
+	Internal
+	External
+}
+
 # --- Label ---
 
 type LabelData {
@@ -117,6 +133,12 @@ type TicketItemData {
 	priority: TicketPriority
 	assignee: String
 	createdAt: String
+	workflowStatus: TicketWorkflowStatus
+	startDate: String
+	dueDate: String
+	sourceKind: TicketSourceKind
+	projectId: ID
+	installedProductId: ID
 }
 
 type TicketData {
@@ -144,6 +166,16 @@ type TicketData {
 	entityTypes: [EntityType]
 	comments: [TicketComment]
 	accessLevel: TicketAccessLevel
+	workflowStatus: TicketWorkflowStatus
+	startDate: String
+	dueDate: String
+	plannedEffort: Int
+	sourceKind: TicketSourceKind
+	# Product whose server created the ticket; empty for tickets created here.
+	connectorId: ID
+	# Project and installed product the ticket is about; empty if none.
+	projectId: ID
+	installedProductId: ID
 }
 
 input TicketsListInput {
@@ -184,6 +216,27 @@ type CreateEntityContextTicketPayload {
 	id: ID
 }
 
+# Tickets assigned to the current user; with a range only those whose start/due date falls into it.
+input MyTicketsInput {
+	from: String
+	to: String
+	includeClosed: Boolean
+}
+
+type MyTicketsPayload {
+	items: [TicketItemData]
+}
+
+# Dispatcher queue: open tickets that still need triage or assignment.
+input InboxTicketsInput {
+	includeAssigned: Boolean
+	sourceKind: TicketSourceKind
+}
+
+type InboxTicketsPayload {
+	items: [TicketItemData]
+}
+
 # --- Subscription payloads ---
 
 type TicketId {
@@ -199,6 +252,8 @@ type TicketStatusUpdate {
 type Query {
 	TicketsList (input: TicketsListInput): TicketsListPayload!
 	EntityContextTickets (input: EntityContextTicketsInput): EntityContextTicketsPayload!
+	MyTickets (input: MyTicketsInput): MyTicketsPayload!
+	InboxTickets (input: InboxTicketsInput): InboxTicketsPayload!
 }
 
 type Mutation {

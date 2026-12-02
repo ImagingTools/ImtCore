@@ -71,7 +71,8 @@ public:
 
 	/**
 		Rotation, step 1: a new master key that wraps keys but is not used for anything else yet.
-		Wrappers whose key service rotates by itself (Vault) return false.
+		A key service that keeps the old versions of a key (Vault) adds a new version here; its pending key ID is the
+		current one, and committing or discarding changes nothing. Wrappers that cannot rotate return false.
 	*/
 	virtual bool CreatePendingKey(QByteArray& pendingKeyId, QString& errorMessage) = 0;
 	/// Rotation, step 2: wrap the data keys again with the pending key

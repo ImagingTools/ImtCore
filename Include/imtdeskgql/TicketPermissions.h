@@ -7,7 +7,10 @@
 #include <imtbase/IObjectCollection.h>
 #include <imtauth/IUserInfo.h>
 #include <imtauth/IUserGroupInfoProvider.h>
+#include <imtauth/imtauth.h>
 #include <imtgql/IGqlContext.h>
+#include <imtgql/imtgql.h>
+#include <imtservergql/imtservergql.h>
 
 // Generated includes
 #include <GeneratedFiles/imtdesksdl/SDL/1.0/CPP/ImtDesk.h>
@@ -47,6 +50,135 @@ inline bool IsCurrentUserAdmin(const imtgql::IGqlContext* contextPtr)
 
 
 /**
+Returns the server of an installed product acting on its own, without a user of this server. It stands for all
+its users: the tickets that came through it are its tickets. Empty for a request of a user.
+*/
+inline QByteArray GetActingServerProductId(const imtgql::IGqlContext* contextPtr)
+{
+	return (contextPtr != nullptr) ? imtgql::GetSenderServerProductId(*contextPtr) : QByteArray();
+}
+
+
+/**
+Returns true if the server of an installed product acts and the ticket came through it. A new ticket, not saved yet,
+is its ticket too: the ticket gets this server as its source on save.
+*/
+inline bool IsTicketOfActingServer(
+		const imtgql::IGqlContext* contextPtr,
+		const imtdesk::ISupportTicket* ticketPtr)
+{
+	const QByteArray serverProductId = GetActingServerProductId(contextPtr);
+	if (serverProductId.isEmpty() || ticketPtr == nullptr){
+		return false;
+	}
+
+	return (ticketPtr->GetConnectorId() == serverProductId)
+				|| (ticketPtr->GetNumber() == 0 && ticketPtr->GetConnectorId().isEmpty());
+}
+
+
+/**
+Returns true if the current user may dispatch tickets of other users (assign, schedule, triage):
+an administrator or a holder of \a dispatchPermissionId. An empty permission id restricts dispatching to administrators.
+*/
+inline bool CanDispatchTickets(const imtgql::IGqlContext* contextPtr, const QByteArray& dispatchPermissionId)
+{
+	if (IsCurrentUserAdmin(contextPtr)){
+		return true;
+	}
+
+	if (contextPtr == nullptr || contextPtr->GetUserInfo() == nullptr || dispatchPermissionId.isEmpty()){
+		return false;
+	}
+
+	return imtauth::HasPermission(imtservergql::GetUserPermissions(*contextPtr), dispatchPermissionId);
+}
+
+
+/**
+Returns true if the current user may see the tickets of other users, also those not assigned to him and
+not reported by him or his group: an administrator or a holder of \a viewAllPermissionId.
+An empty permission id gives this view to administrators only.
+*/
+inline bool CanViewAllTickets(const imtgql::IGqlContext* contextPtr, const QByteArray& viewAllPermissionId)
+{
+	if (IsCurrentUserAdmin(contextPtr)){
+		return true;
+	}
+
+	if (contextPtr == nullptr || contextPtr->GetUserInfo() == nullptr || viewAllPermissionId.isEmpty()){
+		return false;
+	}
+
+	return imtauth::HasPermission(imtservergql::GetUserPermissions(*contextPtr), viewAllPermissionId);
+}
+
+
+/**
+Returns true if the change of the assignees from \a oldAssigneeIds to \a newAssigneeIds concerns other users
+than the current one: somebody else is assigned or unassigned. Taking or giving back a ticket oneself is no such change.
+*/
+inline bool AreOtherAssigneesChanged(
+		const imtgql::IGqlContext* contextPtr,
+		const QByteArrayList& oldAssigneeIds,
+		const QByteArrayList& newAssigneeIds)
+{
+	const QByteArray userId = (contextPtr != nullptr) ? contextPtr->GetUserId() : QByteArray();
+
+	for (const QByteArray& assigneeId : newAssigneeIds){
+		if (assigneeId != userId && !oldAssigneeIds.contains(assigneeId)){
+			return true;
+		}
+	}
+
+	for (const QByteArray& assigneeId : oldAssigneeIds){
+		if (assigneeId != userId && !newAssigneeIds.contains(assigneeId)){
+			return true;
+		}
+	}
+
+	return false;
+}
+
+
+/**
+Returns true if the current user may assign tickets to other users: an administrator or a holder of \a assignPermissionId.
+An empty permission id keeps the earlier rule: whoever may edit the core fields of a ticket assigns it.
+*/
+inline bool CanAssignOthers(const imtgql::IGqlContext* contextPtr, const QByteArray& assignPermissionId)
+{
+	if (assignPermissionId.isEmpty() || IsCurrentUserAdmin(contextPtr)){
+		return true;
+	}
+
+	if (contextPtr == nullptr || contextPtr->GetUserInfo() == nullptr){
+		return false;
+	}
+
+	return imtauth::HasPermission(imtservergql::GetUserPermissions(*contextPtr), assignPermissionId);
+}
+
+
+/**
+Returns true if the current user may set the schedule of tickets (start date, due date, planned effort):
+an administrator or a holder of \a schedulePermissionId.
+An empty permission id keeps the earlier rule: whoever may edit the core fields of a ticket schedules it.
+*/
+inline bool CanScheduleTickets(const imtgql::IGqlContext* contextPtr, const QByteArray& schedulePermissionId)
+{
+	if (schedulePermissionId.isEmpty() || IsCurrentUserAdmin(contextPtr)){
+		return true;
+	}
+
+	if (contextPtr == nullptr || contextPtr->GetUserInfo() == nullptr){
+		return false;
+	}
+
+	return imtauth::HasPermission(imtservergql::GetUserPermissions(*contextPtr), schedulePermissionId);
+}
+
+
+/**
 Returns true if the ticket has no reporter yet. Such a ticket is a newly
 created document that has not been saved; the authenticated user who is
 editing it becomes its reporter on save, so it is fully accessible to them.
@@ -78,6 +210,13 @@ inline bool IsCurrentUserRelatedToTicket(
 
 	if (contextPtr == nullptr || ticketPtr == nullptr){
 		return false;
+	}
+
+	// The server of a product reports the tickets that came through it, for all its users
+	if (IsTicketOfActingServer(contextPtr, ticketPtr)){
+		isReporter = true;
+
+		return true;
 	}
 
 	const QByteArray userId = contextPtr->GetUserId();
@@ -151,19 +290,20 @@ inline bool IsCurrentUserInSameGroupAsReporter(
 
 /**
 Returns true if the current user can see the given ticket: admin, reporter,
-assignee, or a user in the same group as the reporter.
+assignee, a user in the same group as the reporter, or a holder of \a viewAllPermissionId.
 */
 inline bool HasTicketVisibility(
 		const imtgql::IGqlContext* contextPtr,
 		const imtdesk::ISupportTicket* ticketPtr,
 		const imtbase::IObjectCollection* userCollectionPtr,
-		const imtauth::IUserGroupInfoProvider* userGroupInfoProviderPtr)
+		const imtauth::IUserGroupInfoProvider* userGroupInfoProviderPtr,
+		const QByteArray& viewAllPermissionId = QByteArray())
 {
 	if (ticketPtr == nullptr){
 		return false;
 	}
 
-	if (IsCurrentUserAdmin(contextPtr)){
+	if (CanViewAllTickets(contextPtr, viewAllPermissionId)){
 		return true;
 	}
 

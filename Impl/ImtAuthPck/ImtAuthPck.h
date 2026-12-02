@@ -11,6 +11,7 @@
 #include <imtauth/CConnectedProductComp.h>
 #include <imtauth/CConnectedProductDocumentNameProviderComp.h>
 #include <imtauth/CConnectedClientProductCatalogComp.h>
+#include <imtauth/CServerEnrollmentStoreComp.h>
 #include <imtauth/CConnectedProductDocumentValidatorComp.h>
 #include <imtauth/CProductPermissionSnapshotComp.h>
 #include <imtauth/CRoleMetaInfoCreatorComp.h>
@@ -126,6 +127,7 @@ typedef imtauth::CUserCollectionAdapterComp UserCollectionAdapter;
 typedef imtauth::CCheckPermissionCompBase CheckPermissions;
 typedef imtauth::COrganizationsPermissionsProviderComp OrganizationsPermissionsProvider;
 typedef imtauth::CConnectedClientProductCatalogComp ConnectedClientProductCatalog;
+typedef imtauth::CServerEnrollmentStoreComp ServerEnrollmentStore;
 typedef imtauth::CCheckPermissionOrComp CheckPermissionOr;
 typedef icomp::TModelCompWrap<imtauth::CUserSettingsComp> UserSettings;
 typedef imtauth::CUserGroupInfoProviderComp UserGroupInfoProvider;

@@ -19,6 +19,7 @@ public:
 
 	I_BEGIN_COMPONENT(CTicketCollectionControllerComp);
 		I_ASSIGN(m_userCollectionCompPtr, "UserCollection", "Collection of users", true, "UserCollection");
+		I_ASSIGN(m_viewAllPermissionIdAttrPtr, "ViewAllPermissionId", "Permission allowing to see the tickets not assigned to the user; empty - administrators only", false, "");
 	I_END_COMPONENT;
 
 protected:
@@ -35,6 +36,7 @@ protected:
 
 protected:
 	I_REF(imtbase::IObjectCollection, m_userCollectionCompPtr);
+	I_ATTR(QByteArray, m_viewAllPermissionIdAttrPtr);
 };
 
 

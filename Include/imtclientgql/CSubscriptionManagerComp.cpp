@@ -59,6 +59,20 @@ void InsertServerToken(const QByteArray& serverToken, QJsonObject& headersObject
 
 
 /**
+	A server acting on its own is named by its token alone: the token of the user of a request and the product named for it stay here.
+*/
+void InsertServerPrincipal(const QByteArray& serverToken, QJsonObject& headersObject)
+{
+	RemoveHeader(headersObject, imtbase::s_authenticationTokenHeaderId);
+	RemoveHeader(headersObject, imtbase::s_productIdHeaderId);
+
+	if (!serverToken.isEmpty()){
+		headersObject[QString(imtbase::s_authenticationTokenHeaderId)] = QString(serverToken);
+	}
+}
+
+
+/**
 	The product and the language the request was resolved for, as the HTTP client sends them: a web client served by a
 	product server sends no product, the server knows it.
 */
@@ -480,6 +494,9 @@ QFuture<CSubscriptionManagerComp::GqlResult> CSubscriptionManagerComp::SendReque
 		InsertContextHeaders(*contextPtr, headersObject);
 	}
 	InsertServerToken(GetServerToken(), headersObject);
+	if (IsServerPrincipal(contextPtr)){
+		InsertServerPrincipal(GetServerToken(), headersObject);
+	}
 	dataObject["headers"] = headersObject;
 
 	const QByteArray queryData = QJsonDocument(dataObject).toJson(QJsonDocument::Compact);
@@ -602,7 +619,10 @@ bool CSubscriptionManagerComp::SubscriptionRegister(const imtgql::CGqlRequest& s
 	// its token is the one that was current back then. The server authenticates
 	// every registration, so a re-registration after a refresh has to present the
 	// token that is current now, not the captured one.
-if (m_accessTokenProviderCompPtr.IsValid()){
+	if (IsServerPrincipal(contextPtr)){
+		InsertServerPrincipal(GetServerToken(), headersObject);
+	}
+	else if (m_accessTokenProviderCompPtr.IsValid()){
 		const QByteArray accessToken = m_accessTokenProviderCompPtr->GetToken(QByteArray());
 		const QString authenticationTokenHeaderId(imtbase::s_authenticationTokenHeaderId);
 		if (accessToken.isEmpty()){
@@ -645,6 +665,9 @@ bool CSubscriptionManagerComp::SubscriptionUnregister(const imtgql::CGqlRequest&
 				headersObject[headerId] = QString(headers.value(headerId));
 			}
 		}
+	}
+	if (IsServerPrincipal(contextPtr)){
+		InsertServerPrincipal(GetServerToken(), headersObject);
 	}
 
 	unregisterSubscription["headers"] = headersObject;
@@ -716,6 +739,16 @@ void CSubscriptionManagerComp::OnComponentCreated()
 QByteArray CSubscriptionManagerComp::GetServerToken() const
 {
 	return m_serverCredentialCompPtr.IsValid() ? m_serverCredentialCompPtr->GetServerToken() : QByteArray();
+}
+
+
+bool CSubscriptionManagerComp::IsServerPrincipal(const imtgql::IGqlContext* contextPtr) const
+{
+	if (!*m_forwardUserTokenAttrPtr){
+		return true;
+	}
+
+	return contextPtr != nullptr && contextPtr->GetPrincipalKind() == imtgql::IGqlContext::PK_SERVICE;
 }
 
 
