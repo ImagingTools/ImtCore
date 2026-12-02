@@ -1315,7 +1315,7 @@ void CSecretStoreTest::testDatabaseSettings_PasswordInParam()
 	settings->SetIdAttr("DbName", "puma");
 	settings->SetIdAttr("DbPath", "");
 	settings->SetIdAttr("UserName", "puma");
-	settings->SetIdAttr("Pasword", "password from the composition");
+	settings->SetIdAttr("Password", "password from the composition");
 	settings->SetIdAttr("HostName", "localhost");
 	settings->SetIntAttr("Port", 5432);
 	settings->SetBoolAttr("UseSSL", false);
