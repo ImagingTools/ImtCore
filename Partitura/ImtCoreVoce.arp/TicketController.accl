@@ -29,10 +29,18 @@
         <Element ComponentName="SupportTicket" X="1000" Y="750" Note=""/>
         <Element ComponentName="TicketCollectionController" X="1050" Y="525" Note=""/>
         <Element ComponentName="TicketCollectionDocumentService" X="775" Y="450" Note=""/>
+        <Element ComponentName="TicketAction" X="775" Y="825" Note=""/>
+        <Element ComponentName="TicketActionSqlRepository" X="525" Y="825" Note=""/>
         <Element ComponentName="TicketDocumentNameProvider" X="1050" Y="625" Note=""/>
         <Element ComponentName="TicketNotificationProducer" X="125" Y="25" Note=""/>
         <Element ComponentName="TicketSqlRepository" X="275" Y="725" Note=""/>
         <Element ComponentName="TicketsChangeNotifier" X="450" Y="150" Note=""/>
+        <Element ComponentName="SourceProductNotifications" X="450" Y="250" Note=""/>
+        <Element ComponentName="Task" X="2400" Y="700" Note=""/>
+        <Element ComponentName="TaskCollectionController" X="2400" Y="100" Note=""/>
+        <Element ComponentName="TaskController" X="2400" Y="300" Note=""/>
+        <Element ComponentName="TaskSqlRepository" X="2400" Y="500" Note=""/>
+        <Element ComponentName="TasksChangeNotifier" X="2400" Y="900" Note=""/>
     </PositionMap>
     <EmbeddedRegistries/>
 </Acf>

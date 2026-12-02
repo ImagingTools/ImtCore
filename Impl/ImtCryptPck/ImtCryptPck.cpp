@@ -46,6 +46,11 @@ I_EXPORT_COMPONENT(
 			"Secret Protection DPAPI");
 
 I_EXPORT_COMPONENT(
+			AesGcmSecretProtector,
+			"Authenticated AES-256-GCM protection of a secret with a key from the environment",
+			"Secret Protection AES GCM");
+
+I_EXPORT_COMPONENT(
 			PlatformMasterKeySource,
 			"Master key protected by the operating system: Windows DPAPI, macOS Keychain, Linux systemd credential",
 			"Secret Master Key DPAPI Keychain systemd");
@@ -77,5 +82,4 @@ I_EXPORT_COMPONENT(
 
 
 } // namespace ImtCryptPck
-
 

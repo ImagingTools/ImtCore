@@ -34,6 +34,9 @@
                     <AttributeInfo Id="EnableVerbose" Type="Boolean" ExportId="EnableVerbose">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="ForwardUserToken" Type="Boolean" ExportId="ForwardUserToken">
+                        <Data IsEnabled="true" Value="true"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -78,6 +81,12 @@
                 <AttributeInfoMap>
                     <AttributeInfo Id="ClientRequestHandler" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="SubscriptionManager"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ClientIdParam" Type="Reference" ExportId="ClientIdParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ClientId" Type="Id" ExportId="ClientIdPrefix">
+                        <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="ConnectOnCreate" Type="Boolean" ExportId="ConnectOnCreate">
                         <Data IsEnabled="false"/>

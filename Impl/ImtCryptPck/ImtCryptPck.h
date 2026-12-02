@@ -14,6 +14,7 @@
 #include <imtcrypt/CEncryptionBasedPersistenceComp.h>
 #include <imtcrypt/CStaticEncryptionKeyProviderComp.h>
 #include <imtcrypt/CSystemSecretProtectorComp.h>
+#include <imtcrypt/CAesGcmSecretProtectorComp.h>
 #include <imtcrypt/CPlatformMasterKeySourceComp.h>
 #include <imtcrypt/CMasterKeyWrapperComp.h>
 #include <imtcrypt/CFileSecretStoreComp.h>
@@ -34,6 +35,7 @@ typedef icomp::TModelCompWrap<imtcrypt::CStaticEncryptionKeyProviderComp> Static
 typedef icomp::TMakeComponentWrap<imtcrypt::CMD5HashCalculator, imtcrypt::IHashGenerator> HashCalculator;
 typedef imtcrypt::CPasswordHasherComp PasswordHasher;
 typedef imtcrypt::CSystemSecretProtectorComp SystemSecretProtector;
+typedef imtcrypt::CAesGcmSecretProtectorComp AesGcmSecretProtector;
 typedef imtcrypt::CPlatformMasterKeySourceComp PlatformMasterKeySource;
 typedef imtcrypt::CMasterKeyWrapperComp MasterKeyWrapper;
 typedef imtcrypt::CFileSecretStoreComp FileSecretStore;
@@ -43,5 +45,4 @@ typedef imtcrypt::CTpmKeyWrapperComp TpmKeyWrapper;
 
 
 } // namespace ImtCryptPck
-
 

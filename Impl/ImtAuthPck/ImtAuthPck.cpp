@@ -86,6 +86,11 @@ I_EXPORT_COMPONENT(
 			"Connected Client Product Catalog");
 
 I_EXPORT_COMPONENT(
+			ServerEnrollmentStore,
+			"Servers of products that asked to be connected, pending until approved",
+			"Server Enrollment Store");
+
+I_EXPORT_COMPONENT(
 			CheckPermissionOr,
 			"Check Permission Or",
 			"Check Permission Or");

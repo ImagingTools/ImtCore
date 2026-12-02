@@ -408,6 +408,9 @@ Add the receiver to the server registry and give it to `AuthorizableServerFramew
 `AuthorizableServerFramework`: `ServerTokenReceiver` = `ServerTokenReceiver`, and `ServerTokenReceiver` first in the GraphQL request handlers of the server.
 The product ID and the permissions a token may hold come from the permission tree. The client products are kept in PostgreSQL;
 with SQLite set `ProductRepository` to an `ImtUserAdministrationVoce/SQLiteConnectedProductRepository` element.
+A product that keeps more data in its catalog entries sets `ProductFactory` of the receiver to a factory of its own entry
+(an `imtauth::CIdentifiableConnectedProduct` with more data, stored under the type ID `ConnectedProduct`) and `ProductRepository`
+to a repository with the same factory; Claire does so for its installed products. Without it the entries are `ImtAuthPck/ConnectedProduct`.
 
 In the settings plugin of the product, list the input connection in `ServerTokenConnectionIds` of its `ConnectionCollection`
 (`imtservice::IServerTokenReceiverInfo`). Agentino offers a token only for a connection to such an input.
