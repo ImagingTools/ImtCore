@@ -65,6 +65,16 @@ I_EXPORT_COMPONENT(
 			"Text or name parameter whose value is a secret of the secret store",
 			"Secret Store Password Parameter Text Name");
 
+I_EXPORT_COMPONENT(
+			Pkcs11KeyWrapper,
+			"Master key in a hardware security module, smart card or TPM through PKCS#11",
+			"Secret Master Key HSM PKCS11 Token");
+
+I_EXPORT_COMPONENT(
+			TpmKeyWrapper,
+			"Master key in the TPM of a Windows machine",
+			"Secret Master Key TPM Windows");
+
 
 } // namespace ImtCryptPck
 
