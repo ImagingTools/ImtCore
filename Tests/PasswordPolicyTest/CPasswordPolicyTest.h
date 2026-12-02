@@ -39,6 +39,9 @@ private slots:
 	void testPasswordReuse_CurrentPassword();
 	void testPasswordReuse_HistoryGenerations();
 	void testPasswordReuse_TrimmedHistory();
+	void testPasswordReuse_SaltedHashes();
+	void testPasswordReuse_WithoutHashingIsRefused();
+	void testPasswordReuse_UnverifiableHashIsRefused();
 	void testOnPasswordChanged_UpdatesHistoryAndTimestamp();
 
 	// Password lifetime
@@ -65,6 +68,11 @@ private slots:
 	// Helpers used on every path that sets a password
 	void testCheckNewPassword_StrengthAndReuse();
 	void testStoreNewPasswordHash_RecordsTheChange();
+	void testReplacePasswordHashOfUser_ReplacesHashAndHistory();
+	void testPasswordHashWorkFactor();
+	void testKeepNewerStoredCredential_RenewedHash();
+	void testKeepNewerStoredCredential_NewerPasswordChange();
+	void testKeepNewerStoredCredential_OwnChangesAreKept();
 
 	// Frequently used passwords (NIST SP 800-63B)
 	void testCommonPasswords_AreRefusedByDefault();
@@ -83,6 +91,8 @@ private:
 	istd::TDelPtr<ipackage::CComponentAccessor> m_compositePtr;
 	imtauth::IPasswordPolicy* m_passwordPolicyPtr = nullptr;
 	imtauth::IPasswordPolicy* m_unconfiguredPasswordPolicyPtr = nullptr;
+	imtauth::IPasswordPolicy* m_saltedPasswordPolicyPtr = nullptr;
+	imtauth::IPasswordPolicy* m_policyWithoutHashingPtr = nullptr;
 	imtauth::IPasswordPolicy* m_settingsPasswordPolicyPtr = nullptr;
 	imtauth::IPasswordPolicy* m_shortMaximumPasswordPolicyPtr = nullptr;
 	iprm::ITextParam* m_minPasswordLengthSettingPtr = nullptr;

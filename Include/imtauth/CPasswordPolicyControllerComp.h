@@ -11,6 +11,8 @@
 
 // ImtCore includes
 #include <imtauth/IPasswordPolicy.h>
+#include <imtcrypt/IHashGenerator.h>
+#include <imtcrypt/IPasswordHasher.h>
 
 
 namespace imtauth
@@ -58,6 +60,8 @@ public:
 		I_ASSIGN(m_passwordHistoryDepthParamCompPtr, "PasswordHistoryDepthParam", "Remembered password generations, a setting of the server (0-24); PasswordHistoryDepth when unset or not a number", false, "PasswordHistoryDepthParam");
 		I_ASSIGN(m_minPasswordAgeParamCompPtr, "MinPasswordAgeParam", "Minimum password age in days, a setting of the server; MinPasswordAge when unset or not a number", false, "MinPasswordAgeParam");
 		I_ASSIGN(m_maxPasswordAgeParamCompPtr, "MaxPasswordAgeParam", "Maximum password age in days (0 = no expiry), a setting of the server; MaxPasswordAge when unset or not a number", false, "MaxPasswordAgeParam");
+		I_ASSIGN(m_passwordHasherCompPtr, "PasswordHasher", "Password hashing, to recognize a reused password among salted hashes", false, "PasswordHasher");
+		I_ASSIGN(m_hashCalculatorCompPtr, "HashCalculator", "Generator of the hashes of the older format (MD5 of login and password), used without a password hasher", false, "HashCalculator");
 	I_END_COMPONENT;
 
 protected:
@@ -65,6 +69,9 @@ protected:
 	I_REF(iprm::ITextParam, m_passwordHistoryDepthParamCompPtr);
 	I_REF(iprm::ITextParam, m_minPasswordAgeParamCompPtr);
 	I_REF(iprm::ITextParam, m_maxPasswordAgeParamCompPtr);
+	// In the base class: one more reference in the component exceeds the MSVC limit of local statics (C2603)
+	I_REF(imtcrypt::IPasswordHasher, m_passwordHasherCompPtr);
+	I_REF(imtcrypt::IHashGenerator, m_hashCalculatorCompPtr);
 };
 
 
@@ -107,7 +114,7 @@ public:
 	// reimplemented (imtauth::IPasswordPolicy)
 	virtual StrengthRules GetStrengthRules() const override;
 	virtual bool ValidatePasswordStrength(const QByteArray& login, const QString& password, QStringList& violatedRuleIds) const override;
-	virtual bool IsPasswordReused(const IUserInfo& userInfo, const QByteArray& passwordHash) const override;
+	virtual bool IsPasswordReused(const IUserInfo& userInfo, const QByteArray& login, const QByteArray& password) const override;
 	virtual bool IsPasswordChangeAllowed(const IUserInfo& userInfo) const override;
 	virtual LifetimeStatus GetPasswordLifetimeStatus(const IUserInfo& userInfo, int& daysUntilExpiration) const override;
 	virtual int GetPasswordHistoryDepth() const override;
