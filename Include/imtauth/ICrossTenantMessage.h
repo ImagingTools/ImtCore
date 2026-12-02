@@ -11,6 +11,7 @@
 #include <QList>
 
 #undef GetMessage
+#undef SendMessage
 
 
 namespace imtauth

@@ -35,6 +35,7 @@ namespace imtauthgql
 /**
 	A group stored under a new identity is no mirror of an external system group:
 	the synchronization of that system would remove it as a vanished mirror.
+	The SID identifies the directory group of a mirror, it is not taken over.
 */
 static void ResetToInternalSystem(imtauth::IUserGroupInfo& groupInfo)
 {
@@ -43,6 +44,7 @@ static void ResetToInternalSystem(imtauth::IUserGroupInfo& groupInfo)
 	}
 
 	groupInfo.AddToSystem(imtauth::IUserGroupInfo::SystemInfo());
+	groupInfo.SetSid(QByteArray());
 }
 
 
