@@ -100,7 +100,9 @@ public:
 				const QString& login,
 				const QString& password,
 				const QString& secondFactorCode,
-				const QByteArray& productId) const override;
+				const QByteArray& productId,
+				bool isSystemUseNotificationAccepted) const override;
+	virtual bool GetSystemUseNotification(SystemUseNotification& notification) const override;
 	virtual bool CanManageClients(const QByteArray& accessToken) const override;
 
 	enum Endpoint

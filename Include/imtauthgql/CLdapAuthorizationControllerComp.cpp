@@ -234,6 +234,11 @@ sdl::V1_0::imtauth::CAuthorizationPayload CLdapAuthorizationControllerComp::OnAu
 
 			sdl::V1_0::imtauth::CAuthorizationInput inputArgument = *arguments.input;
 
+			const QByteArray languageId = gqlRequest.GetRequestContext() != nullptr ? gqlRequest.GetRequestContext()->GetLanguageId() : QByteArray();
+			if (!IsSystemUseNotificationAccepted(inputArgument.systemUseNotificationAccepted, languageId, errorMessage)){
+				return sdl::V1_0::imtauth::CAuthorizationPayload();
+			}
+
 			QByteArray login;
 			if (inputArgument.login){
 				login = inputArgument.login->toUtf8();

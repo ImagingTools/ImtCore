@@ -27,6 +27,15 @@ input AuthorizationInput {
 	productId: ID
 	# One-time password of the authenticator app or a recovery code
 	mfaCode: String
+	# The user accepted the system use notification (needed when its acknowledgment is required)
+	systemUseNotificationAccepted: Boolean
+}
+
+# Shown before the sign-in (IEC 62443-4-2 CR 1.12); public, no session needed
+type SystemUseNotification {
+	enabled: Boolean!
+	text: String
+	acknowledgmentRequired: Boolean!
 }
 
 input TokenInput {
@@ -55,6 +64,7 @@ input BeginExternalLoginInput {
 	providerId: ID!
 	productId: ID
 	link: Boolean
+	systemUseNotificationAccepted: Boolean
 }
 
 type BeginExternalLoginPayload {
@@ -152,6 +162,7 @@ type Query {
 	UserToken (input: AuthorizationInput): AuthorizationPayload!
 	GetPermissions (input: TokenInput): PermissionList!
 	GetExternalLoginProviders: ExternalLoginProviderList!
+	GetSystemUseNotification: SystemUseNotification!
 	GetExternalIdentities: ExternalIdentityList!
 	GetMfaStatus: MfaStatusPayload!
 }

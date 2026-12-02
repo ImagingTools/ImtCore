@@ -23,6 +23,40 @@ namespace imtauthgql
 
 // protected methods
 
+bool CAuthorizationControllerComp::IsSystemUseNotificationAccepted(
+			const istd::TNullableValue<bool>& accepted,
+			const QByteArray& languageId,
+			QString& errorMessage) const
+{
+	if (!IsSystemUseNotificationAcknowledgmentRequired() || (accepted.HasValue() && *accepted)){
+		return true;
+	}
+
+	errorMessage = Translate(QT_TRANSLATE_NOOP("CAuthorizationControllerComp", "Accept the system use notification to sign in"), languageId);
+
+	return false;
+}
+
+
+QString CAuthorizationControllerComp::GetSystemUseNotificationText() const
+{
+	if (!m_systemUseNotificationTextParamCompPtr.IsValid()){
+		return QString();
+	}
+
+	return m_systemUseNotificationTextParamCompPtr->GetText().trimmed();
+}
+
+
+bool CAuthorizationControllerComp::IsSystemUseNotificationAcknowledgmentRequired() const
+{
+	return
+				m_systemUseNotificationAcknowledgmentParamCompPtr.IsValid() &&
+				m_systemUseNotificationAcknowledgmentParamCompPtr->IsEnabled() &&
+				!GetSystemUseNotificationText().isEmpty();
+}
+
+
 bool CAuthorizationControllerComp::ParseDataFromGqlRequest(
 			const imtgql::CGqlRequest& gqlRequest,
 			QByteArray& login,
@@ -664,6 +698,11 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::Authoriz
 		return sdl::V1_0::imtauth::CAuthorizationPayload();
 	}
 
+	const QByteArray languageId = gqlRequest.GetRequestContext() != nullptr ? gqlRequest.GetRequestContext()->GetLanguageId() : QByteArray();
+	if (!IsSystemUseNotificationAccepted(inputArgument->systemUseNotificationAccepted, languageId, errorMessage)){
+		return sdl::V1_0::imtauth::CAuthorizationPayload();
+	}
+
 	QByteArray login;
 	if (inputArgument->login){
 		login = inputArgument->login->toUtf8();
@@ -679,7 +718,6 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::Authoriz
 		password = inputArgument->password->toUtf8();
 	}
 
-	const QByteArray languageId = gqlRequest.GetRequestContext() != nullptr ? gqlRequest.GetRequestContext()->GetLanguageId() : QByteArray();
 	qint64 remainingLockoutSecs = 0;
 	if (IsAccountLocked(login, &remainingLockoutSecs)){
 		return CreateAccountLockedResponse(login, remainingLockoutSecs, errorMessage, languageId);
@@ -948,6 +986,22 @@ sdl::V1_0::imtauth::CExternalLoginProviderList CAuthorizationControllerComp::OnG
 }
 
 
+sdl::V1_0::imtauth::CSystemUseNotification CAuthorizationControllerComp::OnGetSystemUseNotification(
+			const sdl::V1_0::imtauth::CGetSystemUseNotificationGqlRequest& /*getSystemUseNotificationRequest*/,
+			const ::imtgql::CGqlRequest& /*gqlRequest*/,
+			QString& /*errorMessage*/) const
+{
+	// Public: it is shown before anybody signs in
+	sdl::V1_0::imtauth::CSystemUseNotification response;
+	const QString text = GetSystemUseNotificationText();
+	response.enabled = !text.isEmpty();
+	response.text = text;
+	response.acknowledgmentRequired = IsSystemUseNotificationAcknowledgmentRequired();
+
+	return response;
+}
+
+
 sdl::V1_0::imtauth::CExternalIdentityList CAuthorizationControllerComp::OnGetExternalIdentities(
 			const sdl::V1_0::imtauth::CGetExternalIdentitiesGqlRequest& /*getExternalIdentitiesRequest*/,
 			const ::imtgql::CGqlRequest& gqlRequest,
@@ -1019,8 +1073,18 @@ sdl::V1_0::imtauth::CBeginExternalLoginPayload CAuthorizationControllerComp::OnB
 
 	const QByteArray productId = input->productId.HasValue() ? *input->productId : QByteArray();
 
+	const bool isLink = input->link.HasValue() && *input->link;
+	const QByteArray languageId = gqlRequest.GetRequestContext() != nullptr ? gqlRequest.GetRequestContext()->GetLanguageId() : QByteArray();
+	QString notificationError;
+	// Linking an account happens in a session, after the notification was accepted at the sign-in
+	if (!isLink && !IsSystemUseNotificationAccepted(input->systemUseNotificationAccepted, languageId, notificationError)){
+		response.message = notificationError;
+
+		return response;
+	}
+
 	QByteArray linkUserId;
-	if (input->link.HasValue() && *input->link){
+	if (isLink){
 		linkUserId = GetSessionUserId(gqlRequest);
 		if (linkUserId.isEmpty()){
 			response.message = QStringLiteral("Sign in before linking an external account");

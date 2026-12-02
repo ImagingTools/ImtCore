@@ -147,7 +147,8 @@ imtauth::IOAuthUserAuthenticator::AuthenticationResult COAuthServletComp::Authen
 			const QString& login,
 			const QString& password,
 			const QString& secondFactorCode,
-			const QByteArray& productId) const
+			const QByteArray& productId,
+			bool isSystemUseNotificationAccepted) const
 {
 	AuthenticationResult result;
 
@@ -155,6 +156,7 @@ imtauth::IOAuthUserAuthenticator::AuthenticationResult COAuthServletComp::Authen
 	authorizationInput["login"] = login;
 	authorizationInput["password"] = password;
 	authorizationInput["productId"] = QString::fromUtf8(productId);
+	authorizationInput["systemUseNotificationAccepted"] = isSystemUseNotificationAccepted;
 	if (!secondFactorCode.isEmpty()){
 		authorizationInput["mfaCode"] = secondFactorCode;
 	}
@@ -332,6 +334,27 @@ bool COAuthServletComp::ReadUserPermissions(const QByteArray& sessionToken, cons
 				permissions.append(permissionId);
 			}
 		}
+	}
+
+	return true;
+}
+
+
+bool COAuthServletComp::GetSystemUseNotification(SystemUseNotification& notification) const
+{
+	notification = SystemUseNotification();
+
+	QJsonObject data;
+	QString message;
+	if (!ExecuteGql("query OAuthSystemUseNotification { GetSystemUseNotification { enabled text acknowledgmentRequired } }", QJsonObject(), QByteArray(), data, message)){
+		SendErrorMessage(0, QStringLiteral("OAuth: the system use notification could not be read"), s_logCategory);
+
+		return false;
+	}
+
+	if (data.value("enabled").toBool()){
+		notification.text = data.value("text").toString().trimmed();
+		notification.isAcknowledgmentRequired = !notification.text.isEmpty() && data.value("acknowledgmentRequired").toBool();
 	}
 
 	return true;

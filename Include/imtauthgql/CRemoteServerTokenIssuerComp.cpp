@@ -24,6 +24,8 @@ QByteArray CRemoteServerTokenIssuerComp::SignInSuperuser(const ServerInfo& serve
 	arguments.input->login = QString::fromUtf8(imtauth::s_superuserLogin);
 	arguments.input->password = password;
 	arguments.input->productId = server.productId;
+	// A server signs in to another server here, not a person: the system use notification is for people at the sign-in page
+	arguments.input->systemUseNotificationAccepted = true;
 
 	imtgql::CGqlRequest gqlRequest;
 	if (!sdl::V1_0::imtauth::CAuthorizationGqlRequest::SetupGqlRequest(gqlRequest, arguments)){
