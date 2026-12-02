@@ -185,11 +185,19 @@ sdl::V1_0::imtauth::CChangePasswordPayload CUserControllerComp::OnChangePassword
 
 	// A change by the user with his old password, or a reset by an administrator or through the account recovery
 	const bool isReset = isAdminRequest || isRecovery;
+
+	// The login of the actor, as in the other events; an anonymous recovery is made by the account itself
+	QByteArray actorId = login;
+	const imtauth::IUserInfo* actorInfoPtr = (gqlContextPtr != nullptr) ? gqlContextPtr->GetUserInfo() : nullptr;
+	if (actorInfoPtr != nullptr && !actorInfoPtr->GetId().isEmpty()){
+		actorId = actorInfoPtr->GetId();
+	}
+
 	imtauth::ReportSecurityEvent(
 				m_securityAuditLogCompPtr.GetPtr(),
 				isReset ? imtauth::SecurityAuditEvents::s_passwordReset : imtauth::SecurityAuditEvents::s_passwordChanged,
 				imtauth::ISecurityAuditLog::O_SUCCESS,
-				(gqlContextPtr != nullptr && !gqlContextPtr->GetUserId().isEmpty()) ? gqlContextPtr->GetUserId() : login,
+				actorId,
 				login,
 				isRecovery ? QStringLiteral("Account recovery with an e-mail code") : (isAdminRequest ? QStringLiteral("Set by an administrator") : QString()));
 

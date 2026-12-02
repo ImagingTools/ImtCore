@@ -37,7 +37,7 @@ One JSON object per line (UTF-8), in UTC. Empty fields are left out:
 
 | Field | Meaning |
 | --- | --- |
-| `actor` | who acted (login or user ID) |
+| `actor` | who acted: the login of the signed-in user or of the account that signs in; empty for events of the system (lockout) and of the token store |
 | `subject` | what the event is about (affected account, token ID, settings) |
 | `details` | short text; at most 1024 characters, other fields at most 256 |
 
@@ -73,8 +73,8 @@ Components that report events have an optional reference `SecurityAuditLog`:
 - `UserController`;
 - `UserCollectionDocumentService`.
 
-The composites `AuthorizationController`, `AuthorizationConcept`, `PersonalAccessTokenStore`, `UsersPage` and
-`UserCollectionDocumentService` export it under that name.
+The composites `AuthorizationController`, `AuthorizationConcept`, `PersonalAccessTokenStore`, `PersonalAccessTokenController`,
+`UsersPage` and `UserCollectionDocumentService` export it under that name.
 
 `SettingsAudit` observes a parameter set that is a model (for example the settings of a server). It compares each group
 by its serialized state and reports the changed group IDs.

@@ -617,12 +617,15 @@ sdl::V1_0::imtauth::CLogoutPayload CAuthorizationControllerComp::OnLogout(
 		}
 	}
 
+	// The login, as in the sign-in event; the user object ID only if the context has no user
+	const imtauth::IUserInfo* userInfoPtr = gqlContextPtr->GetUserInfo();
+	const QByteArray auditUserId = (userInfoPtr != nullptr && !userInfoPtr->GetId().isEmpty()) ? userInfoPtr->GetId() : gqlContextPtr->GetUserId();
 	imtauth::ReportSecurityEvent(
 				m_securityAuditLogCompPtr.GetPtr(),
 				imtauth::SecurityAuditEvents::s_signOut,
 				imtauth::ISecurityAuditLog::O_SUCCESS,
-				gqlContextPtr->GetUserId(),
-				gqlContextPtr->GetUserId(),
+				auditUserId,
+				auditUserId,
 				QString(),
 				gqlContextPtr->GetProductId());
 

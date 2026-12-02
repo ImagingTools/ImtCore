@@ -9,7 +9,6 @@
 #include <QtCore/QJsonObject>
 
 // ACF includes
-#include <icomp/TModelCompWrap.h>
 #include <icomp/TSimComponentWrap.h>
 #include <icomp/TSimComponentsFactory.h>
 #include <iprm/CEnableableParamComp.h>
@@ -22,6 +21,7 @@
 #include <imtauth/CSettingsAuditComp.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauth/SecurityAudit.h>
+#include <imtrest/Test/TSimModelComponentPtr.h>
 
 
 namespace
@@ -336,12 +336,12 @@ void CSecurityAuditTest::testUserChange_RenewedHashIsNoPasswordChange()
 
 void CSecurityAuditTest::testSettings_ReportsChangedGroupsOnly()
 {
-	icomp::TSimSharedComponentPtr<icomp::TModelCompWrap<iprm::CTextParamComp>> serverParam;
-	icomp::TSimSharedComponentPtr<icomp::TModelCompWrap<iprm::CTextParamComp>> policyParam;
+	TSimModelComponentPtr<iprm::CTextParamComp> serverParam;
+	TSimModelComponentPtr<iprm::CTextParamComp> policyParam;
 	serverParam->InitComponent();
 	policyParam->InitComponent();
 
-	icomp::TSimSharedComponentPtr<icomp::TModelCompWrap<iprm::CComposedParamsSetComp>> settings;
+	TSimModelComponentPtr<iprm::CComposedParamsSetComp> settings;
 	settings->InsertMultiRef("Parameters", serverParam);
 	settings->InsertMultiRef("Parameters", policyParam);
 	settings->InsertMultiAttr("ParametersId", QByteArray("Server"));

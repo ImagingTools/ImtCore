@@ -40,14 +40,14 @@ IPersonalAccessTokenManager::TokenCreationResult CPersonalAccessTokenManagerComp
 {
 	const TokenCreationResult result = CreateTokenUnaudited(userId, productId, name, description, scopes, expiresAt, clientProductId);
 
-	// The token itself never reaches the trail, only its ID
+	// The token itself never reaches the trail, only its ID. The owner is not the actor: an administrator may issue it.
 	ReportSecurityEvent(
 				m_securityAuditLogCompPtr.GetPtr(),
 				SecurityAuditEvents::s_tokenIssued,
 				result.success ? ISecurityAuditLog::O_SUCCESS : ISecurityAuditLog::O_FAILURE,
-				userId,
+				QByteArray(),
 				result.tokenId,
-				QStringLiteral("Personal access token '%1', scopes: %2").arg(name, QString::fromUtf8(scopes.join(", "))),
+				QStringLiteral("Personal access token '%1' of the user %2, scopes: %3").arg(name, QString::fromUtf8(userId), QString::fromUtf8(scopes.join(", "))),
 				productId);
 
 	return result;
