@@ -635,7 +635,7 @@ imtbase::IObjectCollectionIterator* CSqlDatabaseObjectCollectionComp::CreateObje
 		result = m_dbEngineCompPtr->ExecSqlQuery(query.toUtf8(), &sqlError, true);
 		if (sqlError.type() != QSqlError::NoError){
 			SendErrorMessage(0, sqlError.text(), "Database collection");
-			qDebug() << "SQL-error" << query;
+			qDebug() << "SQL-error" << RedactSqlForLog(query);
 
 			return false;
 		}

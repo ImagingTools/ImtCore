@@ -10,6 +10,7 @@
 #include <imtcrypt/IHashGenerator.h>
 #include <imtcrypt/CMD5HashCalculator.h>
 #include <imtcrypt/CSecretKeyFileComp.h>
+#include <imtcrypt/CPasswordHasherComp.h>
 #include <imtcrypt/CEncryption.h>
 #include <imtcrypt/CEncryptionBasedPersistenceComp.h>
 #include <imtcrypt/CStaticEncryptionKeyProviderComp.h>
@@ -31,6 +32,7 @@ typedef imtcrypt::CEncryptionBasedPersistenceComp EncryptionBasePersistence;
 typedef icomp::TModelCompWrap<imtcrypt::CStaticEncryptionKeyProviderComp> StaticEncryptionKeyProvider;
 typedef icomp::TMakeComponentWrap<imtcrypt::CMD5HashCalculator, imtcrypt::IHashGenerator> HashCalculator;
 typedef imtcrypt::CSecretKeyFileComp SecretKeyFile;
+typedef imtcrypt::CPasswordHasherComp PasswordHasher;
 typedef imtcrypt::CSystemSecretProtectorComp SystemSecretProtector;
 typedef imtcrypt::CPlatformMasterKeySourceComp PlatformMasterKeySource;
 typedef imtcrypt::CMasterKeyWrapperComp MasterKeyWrapper;

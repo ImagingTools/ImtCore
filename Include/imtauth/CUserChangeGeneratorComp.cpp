@@ -82,7 +82,11 @@ bool CUserChangeGeneratorComp::CompareDocuments(
 	InsertFlagChange(documentChangeCollection, "Admin", QT_TRANSLATE_NOOP("Attribute", "Administrator"), oldUserInfoPtr->IsAdmin(), newUserInfoPtr->IsAdmin());
 
 	// The hash itself must never reach the history, only the fact that it was replaced.
-	if (oldUserInfoPtr->GetPasswordHash() != newUserInfoPtr->GetPasswordHash()){
+	// A new hash of the same password (a renewed format) keeps the change time and the password history: no change.
+	const bool isPasswordChanged = oldUserInfoPtr->GetPasswordHash() != newUserInfoPtr->GetPasswordHash()
+				&& (oldUserInfoPtr->GetPasswordChangedAt() != newUserInfoPtr->GetPasswordChangedAt()
+					|| oldUserInfoPtr->GetPasswordHistory() != newUserInfoPtr->GetPasswordHistory());
+	if (isPasswordChanged){
 		InsertOperationDescription(documentChangeCollection, "ChangePassword", "Password", QT_TRANSLATE_NOOP("Attribute", "Password"));
 	}
 
