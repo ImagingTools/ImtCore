@@ -11,6 +11,7 @@
 #include <imtauth/IUserVerificationController.h>
 #include <imtauthgql/CUserRepresentationController.h>
 #include <imtcrypt/IHashGenerator.h>
+#include <imtcrypt/IPasswordHasher.h>
 #include <imtauth/IUserVerificationCodeSender.h>
 #include <imtdb/IDatabaseServerConnectionChecker.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Users_fwd.h>
@@ -29,7 +30,8 @@ public:
 		I_ASSIGN(m_userVerificationControllerCompPtr, "UserVerificationController", "User verification controller", true, "UserVerificationController");
 		I_ASSIGN(m_userCollectionCompPtr, "UserCollection", "User collection", true, "UserCollection");
 		I_ASSIGN(m_roleCollectionCompPtr, "RoleCollection", "Role collection", false, "RoleCollection");
-		I_ASSIGN(m_hashCalculatorCompPtr, "HashCalculator", "Hash calculator", true, "HashCalculator");
+		I_ASSIGN(m_hashCalculatorCompPtr, "HashCalculator", "Generator of the hashes of the older format (MD5 of login and password), used without a password hasher", false, "HashCalculator");
+		I_ASSIGN(m_passwordHasherCompPtr, "PasswordHasher", "Password hashing (salted PBKDF2) of new passwords", false, "PasswordHasher");
 		I_ASSIGN(m_securityAuditLogCompPtr, "SecurityAuditLog", "Security audit trail: password changes, registrations, superuser creation", false, "SecurityAuditLog");
 		I_ASSIGN(m_credentialControllerCompPtr, "CredentialController", "Credential controller", true, "CredentialController");
 		I_ASSIGN(m_userFactoryCompPtr, "UserFactory", "User factory", true, "UserFactory");
@@ -102,6 +104,7 @@ private:
 	I_REF(imtbase::IObjectCollection, m_userCollectionCompPtr);
 	I_REF(imtbase::IObjectCollection, m_roleCollectionCompPtr);
 	I_REF(imtcrypt::IHashGenerator, m_hashCalculatorCompPtr);
+	I_REF(imtcrypt::IPasswordHasher, m_passwordHasherCompPtr);
 	I_REF(imtauth::ISecurityAuditLog, m_securityAuditLogCompPtr);
 	I_REF(imtauth::ICredentialController, m_credentialControllerCompPtr);
 	I_FACT(imtauth::IUserInfo, m_userFactoryCompPtr);

@@ -10,6 +10,7 @@
 // ImtCore includes
 #include <imtauth/CUserInfo.h>
 #include <imtauth/IUserInfo.h>
+#include <imtauth/PasswordHashUtils.h>
 #include <imtauth/PasswordPolicyUtils.h>
 #include <imtauth/SecurityAudit.h>
 #include <imtdoc/CDocumentClosedEvent.h>
@@ -291,26 +292,70 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 	// Handle password: hash when user is in internal system (empty systemId, enabled)
 	if (userData.password){
 		QByteArray username = userPtr->GetId();
-		if (!username.isEmpty() && m_hashCalculatorCompPtr.IsValid()){
+		if (!username.isEmpty()){
 			for (const imtauth::IUserInfo::SystemInfo& systemInfo : userPtr->GetSystemInfos()){
 				if (systemInfo.enabled && systemInfo.systemId.isEmpty()){
-					const QString password = *userData.password;
-					const QByteArray passwordHash = password.isEmpty() ? QByteArray() : m_hashCalculatorCompPtr->GenerateHash(username + password.toUtf8());
-					// The editor sends the whole representation on every change: only a different password is a new one
-					const bool isSamePasswordOfRenamedUser = !passwordHash.isEmpty() && previousUsername != username
-								&& m_hashCalculatorCompPtr->GenerateHash(previousUsername + password.toUtf8()) == userPtr->GetPasswordHash();
-					if (isSamePasswordOfRenamedUser){
-						userPtr->SetPasswordHash(passwordHash);
+					const QByteArray password = userData.password->toUtf8();
+					if (password.isEmpty()){
+						break;
 					}
-					else if (!passwordHash.isEmpty() && passwordHash != userPtr->GetPasswordHash()){
+
+					if (!m_passwordHasherCompPtr.IsValid() && !m_hashCalculatorCompPtr.IsValid()){
+						response.message = QStringLiteral("The password could not be set: no password hashing is configured");
+						return response;
+					}
+
+					// The editor sends the whole representation on every change: only a different password is a new one.
+					// The stored hash was made under the previous login (only the older format includes the login).
+					const QByteArray oldPasswordHash = userPtr->GetPasswordHash();
+					const imtcrypt::IPasswordHasher::VerificationResult result = imtauth::VerifyPasswordHash(
+								m_passwordHasherCompPtr.GetPtr(), m_hashCalculatorCompPtr.GetPtr(), previousUsername, password, oldPasswordHash);
+					const bool isSamePassword = imtauth::IsPasswordMatch(result);
+					const bool isRenamed = previousUsername != username;
+
+					// The same password in a new format, or a hash of the older format under the new login: not a password change.
+					// A new format is only stored when the store can also replace the old hash in the retained revisions, unless
+					// the login changed and the old hash, which includes the login, would no longer verify.
+					const bool needsNewHash = isSamePassword
+								&& ((result == imtcrypt::IPasswordHasher::VR_MATCH_NEEDS_REHASH && (m_passwordHashStoreCompPtr.IsValid() || isRenamed))
+											|| (!m_passwordHasherCompPtr.IsValid() && isRenamed));
+					if (isSamePassword && !needsNewHash){
+						break;
+					}
+
+					if (!isSamePassword){
 						QStringList violatedRuleIds;
-						if (!imtauth::CheckNewPassword(m_passwordPolicyCompPtr.GetPtr(), *userPtr, username, password, passwordHash, violatedRuleIds)){
+						if (!imtauth::CheckNewPassword(m_passwordPolicyCompPtr.GetPtr(), *userPtr, username, *userData.password, violatedRuleIds)){
 							response.message = QStringLiteral("The password does not fulfill the password policy (%1)").arg(violatedRuleIds.join(", "));
 							return response;
 						}
+					}
 
+					const QByteArray passwordHash = imtauth::CreatePasswordHash(m_passwordHasherCompPtr.GetPtr(), m_hashCalculatorCompPtr.GetPtr(), username, password);
+					if (passwordHash.isEmpty()){
+						response.message = QStringLiteral("The password could not be hashed");
+						return response;
+					}
+
+					if (isSamePassword){
+						// The stored user and its retained revisions must not keep the old verifier of the same password.
+						// Replaced in the storage before the document is saved only for a hash without the login: a hash of
+						// the older format under a new login is saved together with the renamed user.
+						if (m_passwordHasherCompPtr.IsValid() && m_passwordHashStoreCompPtr.IsValid() && !userPtr->GetObjectUuid().isEmpty()){
+							if (!m_passwordHashStoreCompPtr->ReplacePasswordHash(userPtr->GetObjectUuid(), oldPasswordHash, passwordHash)){
+								response.message = QStringLiteral("The password hash could not be renewed");
+								return response;
+							}
+						}
+
+						// Also in the password history of the edited user: saved with the old hash in it, the user would write
+						// back the verifier that the store has just replaced
+						imtauth::ReplacePasswordHashOfUser(*userPtr, oldPasswordHash, passwordHash);
+					}
+					else{
 						imtauth::StoreNewPasswordHash(*userPtr, passwordHash, m_passwordPolicyCompPtr.GetPtr());
 					}
+
 					break;
 				}
 			}

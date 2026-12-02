@@ -13,6 +13,7 @@
         <Element ComponentName="CredentialController" X="525" Y="450" Note=""/>
         <Element ComponentName="Demultiplexer" X="550" Y="75" Note=""/>
         <Element ComponentName="HashCalculator" X="825" Y="550" Note=""/>
+        <Element ComponentName="PasswordHasher" X="1075" Y="550" Note=""/>
         <Element ComponentName="OperationContextController" X="1050" Y="200" Note=""/>
         <Element ComponentName="PasswordPolicy" X="325" Y="450" Note=""/>
         <Element ComponentName="SmtpMessageCreator" X="325" Y="200" Note=""/>

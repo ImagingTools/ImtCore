@@ -9,6 +9,9 @@
 #include <QtCore/QThread>
 #include <QtCore/QUuid>
 
+// ImtCore includes
+#include <imtdb/imtdb.h>
+
 
 namespace imtdb
 {
@@ -86,7 +89,7 @@ QSqlQuery CDatabaseEngineComp::ExecSqlQuery(const QByteArray& queryString, QSqlE
 			*sqlErrorPtr = queryError;
 		}
 
-		SendErrorMessage(0, QStringLiteral("Database query failed: '%1', SQL-statement: '%2'").arg(queryError.text(), queryString), __FILE__);
+		SendErrorMessage(0, QStringLiteral("Database query failed: '%1', SQL-statement: '%2'").arg(queryError.text(), RedactSqlForLog(QString::fromUtf8(queryString))), __FILE__);
 
 		return QSqlQuery();
 	}
@@ -101,7 +104,7 @@ QSqlQuery CDatabaseEngineComp::ExecSqlQuery(const QByteArray& queryString, QSqlE
 					<< "\n\t| what() sqlError Occured"
 					<< "\n\t| Database error" << dbError.text()
 					<< "\n\t| Query error" << queryError.text()
-					<< "\n\t| Executed query" << queryString;
+					<< "\n\t| Executed query" << RedactSqlForLog(QString::fromUtf8(queryString));
 	}
 
 	return retVal;
@@ -138,14 +141,15 @@ QSqlQuery CDatabaseEngineComp::ExecSqlQuery(
 	}
 
 	if ((dbError.type() != QSqlError::NoError) || (retVal.lastError().type() != QSqlError::NoError)){
+		// Only the names of the bound values are logged: the values can be credentials (password hashes, token hashes)
+		// or personal data. The executed query is not logged either, a driver without prepared statements puts the
+		// values into it. Literals of the query are redacted as in the statements without bound values.
 		qCritical() << __FILE__ << __LINE__
 					<< "\n\t| what(): sqlError Occured"
 					<< "\n\t| Database error" << dbError.text()
 					<< "\n\t| Query error" << queryError.text()
-					<< "\n\t| Executed query" << queryString
-					<< "\n\t| Bind Values" << bindValues
-					<< "\n\t| Bound Values" << retVal.boundValues()
-					<< "\n\t| Executed query" << retVal.executedQuery();
+					<< "\n\t| Query" << RedactSqlForLog(QString::fromUtf8(queryString))
+					<< "\n\t| Bound names" << bindValues.keys();
 	}
 
 	return retVal;
