@@ -33,7 +33,9 @@ public:
 		/// The credentials are wrong or the account may not sign in; the message tells the user
 		AS_REFUSED,
 		/// The check could not be done; nothing is known about the credentials
-		AS_FAILED
+		AS_FAILED,
+		/// The password is right, the code of the second factor is still needed; the message tells the user
+		AS_SECOND_FACTOR_REQUIRED
 	};
 
 	/**
@@ -60,9 +62,33 @@ public:
 	};
 
 	/**
-		Check the credentials of a user for a product.
+		System use notification shown before the sign-in (IEC 62443-4-2 CR 1.12).
 	*/
-	virtual AuthenticationResult Authenticate(const QString& login, const QString& password, const QByteArray& productId) const = 0;
+	struct SystemUseNotification
+	{
+		/// Empty: no notification
+		QString text;
+		/// The sign-in is refused unless the user accepts the notification
+		bool isAcknowledgmentRequired = false;
+	};
+
+	/**
+		Check the credentials of a user for a product.
+		\param secondFactorCode	Code of the authenticator app or a recovery code; empty if the user gave none.
+		\param isSystemUseNotificationAccepted	the user accepted the system use notification on the sign-in page
+	*/
+	virtual AuthenticationResult Authenticate(
+				const QString& login,
+				const QString& password,
+				const QString& secondFactorCode,
+				const QByteArray& productId,
+				bool isSystemUseNotificationAccepted) const = 0;
+
+	/**
+		Get the system use notification of the sign-in page.
+		\return false if it could not be read
+	*/
+	virtual bool GetSystemUseNotification(SystemUseNotification& notification) const = 0;
 
 	/**
 		Check whether the bearer of an access token may register confidential clients.

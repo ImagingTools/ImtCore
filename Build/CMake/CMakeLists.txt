@@ -113,6 +113,11 @@ add_subdirectory("${IMPL_DIR}/DdlCodeCreatorExe/CMake" "${AUX_INCLUDE_DIR}/DdlCo
 add_dependencies(DdlCodeCreator imtddl ImtDdlPck)
 imt_chain_windeploy_target(DdlCodeCreator)
 
+#------ Secret store tool ------
+add_subdirectory("${IMPL_DIR}/SecretStoreToolExe/CMake" "${AUX_INCLUDE_DIR}/SecretStoreTool")
+add_dependencies(SecretStoreTool imtcrypt ImtCryptPck)
+imt_chain_windeploy_target(SecretStoreTool)
+
 #------ SDL tool ------
 add_subdirectory("${INCLUDE_DIR}/imtsdl/CMake" "${AUX_INCLUDE_DIR}/imtsdl")
 add_subdirectory("${IMPL_DIR}/ImtSdlPck/CMake" "${AUX_INCLUDE_DIR}/ImtSdlPck")
@@ -622,6 +627,16 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 				add_subdirectory("${INCLUDE_DIR}/imtdb/Test/CMake" "${AUX_INCLUDE_DIR}/imtdb/Test")
 				add_dependencies(imtdbTest imtdb imttagdb ImtDatabasePck)
 				imt_chain_windeploy_target(imtdbTest)
+
+				# The composition of the test (Include/imtdeskdb/Test/Partitura/TaskRepositoryTest.acc) uses the task repository of ImtDeskVoce
+				add_subdirectory("${INCLUDE_DIR}/imtdeskdb/Test/CMake" "${AUX_INCLUDE_DIR}/imtdeskdb/Test")
+				add_dependencies(imtdeskdbTest imtdb imtdesk imtdeskdb ImtDatabasePck ImtDeskPck ImtDeskDbPck)
+				imt_chain_windeploy_target(imtdeskdbTest)
+
+				# The rules between tickets and tasks on the same task repository
+				add_subdirectory("${INCLUDE_DIR}/imtdeskgql/Test/CMake" "${AUX_INCLUDE_DIR}/imtdeskgql/Test")
+				add_dependencies(imtdeskgqlTest imtdb imtdesk imtdeskdb imtdeskgql imtdesksdl ImtDatabasePck ImtDeskPck ImtDeskDbPck)
+				imt_chain_windeploy_target(imtdeskgqlTest)
 			endif()
 		endif()
 
@@ -674,7 +689,25 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_dependencies(UserControllerTest imtbase imtauth imtaccount imtcrypt imtgql imtservergql imtauthsdl imtauthgql)
 
 		add_subdirectory("${TESTS_DIR}/PasswordPolicyTest/CMake" "${AUX_INCLUDE_DIR}/PasswordPolicyTest")
-		add_dependencies(PasswordPolicyTest imtbase imtauth)
+		add_dependencies(PasswordPolicyTest imtbase imtauth imtcrypt)
+
+		add_subdirectory("${TESTS_DIR}/PasswordHasherTest/CMake" "${AUX_INCLUDE_DIR}/PasswordHasherTest")
+		add_dependencies(PasswordHasherTest imtbase imtcrypt)
+
+		add_subdirectory("${TESTS_DIR}/SqlLogRedactionTest/CMake" "${AUX_INCLUDE_DIR}/SqlLogRedactionTest")
+		add_dependencies(SqlLogRedactionTest imtbase imtdb)
+
+		add_subdirectory("${TESTS_DIR}/MfaTest/CMake" "${AUX_INCLUDE_DIR}/MfaTest")
+		add_dependencies(MfaTest imtbase imtauth imtcrypt)
+
+		add_subdirectory("${TESTS_DIR}/RateLimitTest/CMake" "${AUX_INCLUDE_DIR}/RateLimitTest")
+		add_dependencies(RateLimitTest imtbase imtrest)
+
+		add_subdirectory("${TESTS_DIR}/SecurityAuditTest/CMake" "${AUX_INCLUDE_DIR}/SecurityAuditTest")
+		add_dependencies(SecurityAuditTest imtbase imtauth)
+
+		add_subdirectory("${TESTS_DIR}/IdentifierManagementTest/CMake" "${AUX_INCLUDE_DIR}/IdentifierManagementTest")
+		add_dependencies(IdentifierManagementTest imtbase imtauth)
 
 		add_subdirectory("${TESTS_DIR}/UserAccountStateTest/CMake" "${AUX_INCLUDE_DIR}/UserAccountStateTest")
 		add_dependencies(UserAccountStateTest imtbase imtauth)

@@ -13,6 +13,7 @@
 // ImtCore includes
 #include <imtcrypt/IKeyWrapper.h>
 #include <imtcrypt/ISecretStore.h>
+#include <imtcrypt/ISecretStoreMaintenance.h>
 
 
 namespace imtcrypt
@@ -34,13 +35,15 @@ namespace imtcrypt
 */
 class CFileSecretStoreComp:
 			public ilog::CLoggerComponentBase,
-			virtual public ISecretStore
+			virtual public ISecretStore,
+			virtual public ISecretStoreMaintenance
 {
 public:
 	typedef ilog::CLoggerComponentBase BaseClass;
 
 	I_BEGIN_COMPONENT(CFileSecretStoreComp);
 		I_REGISTER_INTERFACE(ISecretStore);
+		I_REGISTER_INTERFACE(ISecretStoreMaintenance);
 		I_ASSIGN(m_keyWrapperCompPtr, "KeyWrapper", "Encryption of the data keys", true, "KeyWrapper");
 		I_ASSIGN(m_filePathAttrPtr, "FilePath", "Path of the store file; FileNameParam takes precedence", false, "");
 		I_ASSIGN(m_fileNameParamCompPtr, "FileNameParam", "Path of the store file, a setting", false, "FileNameParam");
@@ -49,8 +52,15 @@ public:
 	// reimplemented (ISecretStore)
 	virtual ReadResult GetSecret(const QByteArray& name, QByteArray& secret) const override;
 	virtual bool SetSecret(const QByteArray& name, const QByteArray& secret) override;
+	virtual bool AddSecret(const QByteArray& name, const QByteArray& secret) override;
 	virtual bool RemoveSecret(const QByteArray& name) override;
 	virtual QByteArrayList GetSecretNames(bool* isReadPtr = nullptr) const override;
+
+	// reimplemented (ISecretStoreMaintenance)
+	virtual Status GetStatus() const override;
+	virtual bool ExportRecovery(const QByteArray& passphrase, QByteArray& recoveryDocument, QString& errorMessage) const override;
+	virtual bool ImportRecovery(const QByteArray& recoveryDocument, const QByteArray& passphrase, QString& errorMessage) override;
+	virtual bool RotateMasterKey(QByteArray& newKeyId, QString& errorMessage) override;
 
 	static bool IsValidName(const QByteArray& name);
 
@@ -64,8 +74,17 @@ private:
 	*/
 	bool LoadEntries(const QString& filePath, QJsonObject& entries, QString& errorMessage) const;
 	bool SaveEntries(const QString& filePath, const QJsonObject& entries, QString& errorMessage) const;
+	/// Store the secret under the lock of the file; with \a onlyIfMissing an existing one is kept and false returned
+	bool WriteSecret(const QByteArray& name, const QByteArray& secret, bool onlyIfMissing);
 	/// The master key may encrypt new entries: it exists (or is created for an empty store) and made all stored ones
 	bool PrepareKeyForWrite(const QJsonObject& entries, QByteArray& keyId, QString& errorMessage);
+
+	/**
+		Finish a rotation that was interrupted after the new master key was kept but before the store was replaced:
+		the journal \c <file>.rotating holds the store under the new key. Needs m_mutex.
+	*/
+	void FinishPendingRotation(const QString& filePath) const;
+	static QString GetRotationJournalPath(const QString& filePath);
 
 	static QByteArray GetDataKeyContext(const QByteArray& name);
 	static QByteArray GetValueContext(const QByteArray& name, int version);

@@ -9,6 +9,7 @@
 
 // ImtCore includes
 #include <imtauth/CUserInfo.h>
+#include <imtauth/UserIdentifiers.h>
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtauthgql/CAssignmentCollector.h>
 
@@ -46,37 +47,9 @@ bool CUserRepresentationController::FillUserInfoFromRepresentation(
 		return false;
 	}
 
-	imtbase::IComplexCollectionFilter::FieldFilter fieldFilter;
-	fieldFilter.fieldId = "Id";
-	fieldFilter.filterValue = username;
-	fieldFilter.filterOperation = imtbase::IComplexCollectionFilter::FO_CONTAINS;
-
-	imtbase::IComplexCollectionFilter::FilterExpression groupFilter;
-	groupFilter.fieldFilters << fieldFilter;
-
-	imtbase::CComplexCollectionFilter complexFilter;
-	complexFilter.SetFilterExpression(groupFilter);
-
-	iprm::CParamsSet filterParam;
-	filterParam.SetEditableParameter("ComplexFilter", &complexFilter);
-
-	if (userCollectionPtr != nullptr){
-		imtbase::IObjectCollection::Ids userElementIds = userCollectionPtr->GetElementIds(0, -1, &filterParam);
-		for (const imtbase::IObjectCollection::Id& userElementId : userElementIds){
-			if (userElementId != userId){
-				imtbase::IObjectCollection::DataPtr dataPtr;
-				if (userCollectionPtr->GetObjectData(userElementId, dataPtr)){
-					auto currentUserInfoPtr = dynamic_cast<const imtauth::CUserInfo*>(dataPtr.GetPtr());
-					if (currentUserInfoPtr != nullptr){
-						QByteArray currentUsername = currentUserInfoPtr->GetId();
-						if (currentUsername.toLower() == username.toLower()){
-							errorMessage = QT_TR_NOOP("Username already exists");
-							return false;
-						}
-					}
-				}
-			}
-		}
+	// The login is unique without regard to case (IEC 62443-4-2 CR 1.4)
+	if (userCollectionPtr != nullptr && !imtauth::UserIdentifiers::IsLoginAvailable(*userCollectionPtr, username, userId, errorMessage)){
+		return false;
 	}
 
 	userInfoPtr->SetId(username);

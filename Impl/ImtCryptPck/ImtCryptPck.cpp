@@ -36,9 +36,19 @@ I_EXPORT_COMPONENT(
 			"MD5 Hash Calculator");
 
 I_EXPORT_COMPONENT(
+			PasswordHasher,
+			"Password hashing for storage: PBKDF2-HMAC-SHA256 with a random salt; verifies and renews MD5 hashes of the older format",
+			"Password Hash PBKDF2 Salt Credential");
+
+I_EXPORT_COMPONENT(
 			SystemSecretProtector,
 			"Protection of a secret at rest by the operating system",
 			"Secret Protection DPAPI");
+
+I_EXPORT_COMPONENT(
+			AesGcmSecretProtector,
+			"Authenticated AES-256-GCM protection of a secret with a key from the environment",
+			"Secret Protection AES GCM");
 
 I_EXPORT_COMPONENT(
 			PlatformMasterKeySource,
@@ -55,7 +65,21 @@ I_EXPORT_COMPONENT(
 			"Store of named secrets in a file with envelope encryption",
 			"Secret Store Password Envelope Encryption");
 
+I_EXPORT_COMPONENT(
+			SecretParam,
+			"Text or name parameter whose value is a secret of the secret store",
+			"Secret Store Password Parameter Text Name");
+
+I_EXPORT_COMPONENT(
+			Pkcs11KeyWrapper,
+			"Master key in a hardware security module, smart card or TPM through PKCS#11",
+			"Secret Master Key HSM PKCS11 Token");
+
+I_EXPORT_COMPONENT(
+			TpmKeyWrapper,
+			"Master key in the TPM of a Windows machine",
+			"Secret Master Key TPM Windows");
+
 
 } // namespace ImtCryptPck
-
 

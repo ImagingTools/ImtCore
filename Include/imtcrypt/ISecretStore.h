@@ -44,6 +44,13 @@ public:
 	virtual bool SetSecret(const QByteArray& name, const QByteArray& secret) = 0;
 
 	/**
+		Store a secret only if the store holds none of this name, in one step for all processes sharing the store
+		(e.g. a key created on first use, which must never be replaced by another one).
+		\return False if a secret of this name exists, the name is not valid or the store is not usable.
+	*/
+	virtual bool AddSecret(const QByteArray& name, const QByteArray& secret) = 0;
+
+	/**
 		\return True also if there was no secret of this name.
 	*/
 	virtual bool RemoveSecret(const QByteArray& name) = 0;

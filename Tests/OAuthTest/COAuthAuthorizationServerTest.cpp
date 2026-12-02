@@ -213,9 +213,15 @@ public:
 class CFakeAuthenticator: virtual public IOAuthUserAuthenticator
 {
 public:
-	virtual AuthenticationResult Authenticate(const QString& login, const QString& password, const QByteArray& productId) const override
+	virtual AuthenticationResult Authenticate(
+				const QString& login,
+				const QString& password,
+				const QString& secondFactorCode,
+				const QByteArray& productId,
+				bool isSystemUseNotificationAccepted) const override
 	{
 		lastProductId = productId;
+		lastSecondFactorCode = secondFactorCode;
 		++callCount;
 
 		AuthenticationResult result;
@@ -225,8 +231,22 @@ public:
 			return result;
 		}
 
+		// Like the sign-in of the application: refused before the credentials are checked
+		if (notification.isAcknowledgmentRequired && !isSystemUseNotificationAccepted){
+			result.status = AS_REFUSED;
+			result.message = QStringLiteral("Accept the system use notification to sign in");
+
+			return result;
+		}
+
 		if (login != QStringLiteral("alice") || password != QStringLiteral("secret")){
 			result.status = AS_REFUSED;
+
+			return result;
+		}
+
+		if (!requiredSecondFactorCode.isEmpty() && secondFactorCode != requiredSecondFactorCode){
+			result.status = secondFactorCode.isEmpty() ? AS_SECOND_FACTOR_REQUIRED : AS_REFUSED;
 
 			return result;
 		}
@@ -241,17 +261,28 @@ public:
 		return result;
 	}
 
+	virtual bool GetSystemUseNotification(SystemUseNotification& systemUseNotification) const override
+	{
+		systemUseNotification = notification;
+
+		return true;
+	}
+
 	virtual bool CanManageClients(const QByteArray& accessToken) const override
 	{
 		return accessToken == s_adminToken;
 	}
 
+	SystemUseNotification notification;
 	/// Outside of any organization
 	QByteArrayList permissions = {"/Administration/Assistant/UseMcp", "/Orders/View"};
 	/// The organizations open to the user
 	QList<Organization> organizations;
 	bool isFailing = false;
+	/// The account has a second factor with this code
+	QString requiredSecondFactorCode;
 	mutable QByteArray lastProductId;
+	mutable QString lastSecondFactorCode;
 	mutable int callCount = 0;
 };
 
@@ -430,7 +461,13 @@ struct Fixture
 		return server.HandleAuthorize(request);
 	}
 
-	Server::HttpResponse SubmitForm(const QByteArray& requestId, const QString& action = QStringLiteral("allow"), const QString& password = QStringLiteral("secret"), const QByteArray& origin = "https://auth.example.com")
+	Server::HttpResponse SubmitForm(
+				const QByteArray& requestId,
+				const QString& action = QStringLiteral("allow"),
+				const QString& password = QStringLiteral("secret"),
+				const QByteArray& origin = "https://auth.example.com",
+				const QString& secondFactorCode = QString(),
+				bool isNoticeAccepted = false)
 	{
 		Server::HttpRequest request;
 		request.method = "POST";
@@ -438,7 +475,12 @@ struct Fixture
 			request.headers.insert("origin", origin);
 		}
 
-		request.body = CreateForm({{"request_id", QString::fromLatin1(requestId)}, {"login", "alice"}, {"password", password}, {"action", action}});
+		QList<QPair<QString, QString>> items = {{"request_id", QString::fromLatin1(requestId)}, {"login", "alice"}, {"password", password}, {"action", action}, {"code", secondFactorCode}};
+		if (isNoticeAccepted){
+			items.append(qMakePair(QStringLiteral("accept_notice"), QStringLiteral("1")));
+		}
+
+		request.body = CreateForm(items);
 
 		return server.HandleAuthorize(request);
 	}
@@ -828,6 +870,84 @@ void COAuthAuthorizationServerTest::testSignIn_WrongPasswordAndAttemptLimit()
 	response = fixture.SubmitForm(requestId);
 	QCOMPARE(response.status, Server::HS_BAD_REQUEST);
 	QVERIFY(!response.headers.contains("location"));
+}
+
+
+void COAuthAuthorizationServerTest::testSignIn_SecondFactorStepIsNoFailedAttempt()
+{
+	Fixture fixture;
+	fixture.authenticator.requiredSecondFactorCode = QStringLiteral("123456");
+	const QByteArray clientId = fixture.RegisterClient();
+	const QByteArray requestId = FindRequestId(fixture.Authorize(clientId));
+
+	// The page asks for the code; a right password without it never uses up the attempts
+	for (int attempt = 0; attempt < Server::MAX_SIGN_IN_ATTEMPTS + 1; ++attempt){
+		const Server::HttpResponse response = fixture.SubmitForm(requestId);
+		QCOMPARE(response.status, Server::HS_OK);
+		QVERIFY(response.body.contains("Enter the code from your authenticator app."));
+		QVERIFY(response.body.contains("name=\"code\""));
+		QCOMPARE(FindRequestId(response), requestId);
+	}
+
+	// A wrong code is a failed attempt
+	QCOMPARE(fixture.SubmitForm(requestId, QStringLiteral("allow"), QStringLiteral("secret"), "https://auth.example.com", QStringLiteral("000000")).status, Server::HS_OK);
+
+	const Server::HttpResponse redirect = fixture.SubmitForm(requestId, QStringLiteral("allow"), QStringLiteral("secret"), "https://auth.example.com", QStringLiteral(" 123456 "));
+	QCOMPARE(fixture.authenticator.lastSecondFactorCode, QStringLiteral("123456"));
+	QVERIFY(!GetRedirectQuery(redirect).queryItemValue("code").isEmpty());
+
+	// With a notification to accept, the code step asks for the acceptance again; the sign-in needs both
+	fixture.authenticator.notification.text = QStringLiteral("Authorized use only");
+	fixture.authenticator.notification.isAcknowledgmentRequired = true;
+	const QByteArray noticeRequestId = FindRequestId(fixture.Authorize(clientId));
+
+	const Server::HttpResponse codePage = fixture.SubmitForm(noticeRequestId, QStringLiteral("allow"), QStringLiteral("secret"), "https://auth.example.com", QString(), true);
+	QCOMPARE(codePage.status, Server::HS_OK);
+	QVERIFY(codePage.body.contains("Enter the code from your authenticator app."));
+	QVERIFY(codePage.body.contains("name=\"accept_notice\" value=\"1\" required"));
+
+	const Server::HttpResponse noticeRedirect = fixture.SubmitForm(noticeRequestId, QStringLiteral("allow"), QStringLiteral("secret"), "https://auth.example.com", QStringLiteral("123456"), true);
+	QVERIFY(!GetRedirectQuery(noticeRedirect).queryItemValue("code").isEmpty());
+}
+
+
+void COAuthAuthorizationServerTest::testSignIn_SystemUseNotification()
+{
+	Fixture fixture;
+	const QByteArray clientId = fixture.RegisterClient();
+
+	// Without a text there is no notification
+	Server::HttpResponse page = fixture.Authorize(clientId);
+	QCOMPARE(page.body.count("<style>"), 1);
+	QVERIFY(page.body.indexOf("</style>") < page.body.indexOf("</head>"));
+	QVERIFY(!page.body.contains("class=\"notice\""));
+	QVERIFY(!page.body.contains("accept_notice"));
+
+	// Shown escaped; nothing to accept
+	fixture.authenticator.notification.text = QStringLiteral("Authorized use only <b>%1</b>");
+	page = fixture.Authorize(clientId);
+	QVERIFY(page.body.contains("Authorized use only &lt;b&gt;%1&lt;/b&gt;"));
+	QCOMPARE(page.body.count("class=\"notice\""), 1);
+	QVERIFY(page.body.indexOf("class=\"notice\"") > page.body.indexOf("<form"));
+	QCOMPARE(page.body.count("<style>"), 1);
+	QVERIFY(!page.body.contains("accept_notice"));
+	QCOMPARE(fixture.SubmitForm(FindRequestId(page)).status, Server::HS_FOUND);
+
+	// The acknowledgment is required: the page asks for it and the sign-in passes it on
+	fixture.authenticator.notification.isAcknowledgmentRequired = true;
+	page = fixture.Authorize(clientId);
+	QVERIFY(page.body.contains("name=\"accept_notice\" value=\"1\" required"));
+
+	const QByteArray requestId = FindRequestId(page);
+	Server::HttpResponse response = fixture.SubmitForm(requestId);
+	QCOMPARE(response.status, Server::HS_OK);
+	QVERIFY(response.body.contains("Accept the system use notification to sign in"));
+	QVERIFY(response.body.contains("accept_notice"));
+	QCOMPARE(FindRequestId(response), requestId);
+
+	response = fixture.SubmitForm(requestId, QStringLiteral("allow"), QStringLiteral("secret"), "https://auth.example.com", QString(), true);
+	QCOMPARE(response.status, Server::HS_FOUND);
+	QVERIFY(!GetRedirectQuery(response).queryItemValue("code").isEmpty());
 }
 
 
@@ -1553,4 +1673,3 @@ void COAuthAuthorizationServerTest::testOrganization_RefreshRefusesTokenOfAnothe
 }
 
 I_ADD_TEST(COAuthAuthorizationServerTest);
-

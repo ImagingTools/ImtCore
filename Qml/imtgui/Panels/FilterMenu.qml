@@ -18,6 +18,8 @@ ControlBase {
     property CollectionFilter complexFilter: CollectionFilter {}
     property DocCollectionFilter documentFilter: DocCollectionFilter {}
     property var enabledFilters: ({})
+    //! Optional controls of the view placed on the filter row, before the search field (e.g. a view mode switch)
+    property Component extraContent: null
     
     signal close()
     signal clear()

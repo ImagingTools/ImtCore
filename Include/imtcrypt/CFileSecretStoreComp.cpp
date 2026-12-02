@@ -20,6 +20,7 @@
 
 // ImtCore includes
 #include <imtcrypt/CAuthenticatedEncryption.h>
+#include <imtcrypt/CMasterKeyRecovery.h>
 
 
 namespace imtcrypt
@@ -97,6 +98,8 @@ ISecretStore::ReadResult CFileSecretStoreComp::GetSecret(const QByteArray& name,
 
 	QMutexLocker locker(&m_mutex);
 
+	FinishPendingRotation(filePath);
+
 	QJsonObject entries;
 	QString errorMessage;
 	if (!LoadEntries(filePath, entries, errorMessage)){
@@ -166,6 +169,18 @@ ISecretStore::ReadResult CFileSecretStoreComp::GetSecret(const QByteArray& name,
 
 bool CFileSecretStoreComp::SetSecret(const QByteArray& name, const QByteArray& secret)
 {
+	return WriteSecret(name, secret, false);
+}
+
+
+bool CFileSecretStoreComp::AddSecret(const QByteArray& name, const QByteArray& secret)
+{
+	return WriteSecret(name, secret, true);
+}
+
+
+bool CFileSecretStoreComp::WriteSecret(const QByteArray& name, const QByteArray& secret, bool onlyIfMissing)
+{
 	if (!IsValidName(name)){
 		SendErrorMessage(0, QStringLiteral("'%1' is no valid name of a secret").arg(QString::fromLatin1(name.left(140))), "CFileSecretStoreComp");
 
@@ -180,6 +195,8 @@ bool CFileSecretStoreComp::SetSecret(const QByteArray& name, const QByteArray& s
 	}
 
 	QMutexLocker locker(&m_mutex);
+
+	FinishPendingRotation(filePath);
 
 	if (!QDir().mkpath(QFileInfo(filePath).absolutePath())){
 		locker.unlock();
@@ -202,6 +219,10 @@ bool CFileSecretStoreComp::SetSecret(const QByteArray& name, const QByteArray& s
 		locker.unlock();
 		SendErrorMessage(0, errorMessage, "CFileSecretStoreComp");
 
+		return false;
+	}
+
+	if (onlyIfMissing && entries.contains(QString::fromLatin1(name))){
 		return false;
 	}
 
@@ -284,6 +305,8 @@ bool CFileSecretStoreComp::RemoveSecret(const QByteArray& name)
 
 	QMutexLocker locker(&m_mutex);
 
+	FinishPendingRotation(filePath);
+
 	if (!QFile::exists(filePath)){
 		return true;
 	}
@@ -335,6 +358,8 @@ QByteArrayList CFileSecretStoreComp::GetSecretNames(bool* isReadPtr) const
 
 	QMutexLocker locker(&m_mutex);
 
+	FinishPendingRotation(filePath);
+
 	QJsonObject entries;
 	QString errorMessage;
 	if (!LoadEntries(filePath, entries, errorMessage)){
@@ -355,6 +380,256 @@ QByteArrayList CFileSecretStoreComp::GetSecretNames(bool* isReadPtr) const
 	}
 
 	return retVal;
+}
+
+
+// reimplemented (ISecretStoreMaintenance)
+
+ISecretStoreMaintenance::Status CFileSecretStoreComp::GetStatus() const
+{
+	Status retVal;
+	retVal.keyProtection = m_keyWrapperCompPtr->GetProtectionName();
+
+	const QString filePath = GetFilePath();
+	if (filePath.isEmpty()){
+		retVal.problem = QStringLiteral("No file is configured for the secret store");
+
+		return retVal;
+	}
+
+	QMutexLocker locker(&m_mutex);
+
+	FinishPendingRotation(filePath);
+
+	QJsonObject entries;
+	if (!LoadEntries(filePath, entries, retVal.problem)){
+		return retVal;
+	}
+
+	retVal.isReadable = true;
+	retVal.secretCount = entries.count();
+
+	QString keyError;
+	const IKeyWrapper::KeyState keyState = m_keyWrapperCompPtr->GetKeyState(&keyError);
+	retVal.isKeyAvailable = keyState == IKeyWrapper::KS_AVAILABLE;
+	retVal.isKeyMissing = keyState == IKeyWrapper::KS_MISSING;
+	if (retVal.isKeyAvailable){
+		retVal.keyId = m_keyWrapperCompPtr->GetKeyId();
+	}
+
+	for (QJsonObject::const_iterator iter = entries.constBegin(); iter != entries.constEnd(); ++iter){
+		const QByteArray storedKeyId = iter.value().toObject().value(QStringLiteral("keyId")).toString().toLatin1();
+		if (storedKeyId != retVal.keyId && !retVal.foreignKeyIds.contains(storedKeyId)){
+			retVal.foreignKeyIds.append(storedKeyId);
+		}
+	}
+
+	if (keyState == IKeyWrapper::KS_FAILED){
+		retVal.problem = QStringLiteral("The master key is not available: %1").arg(keyError);
+	}
+	else if (retVal.isKeyMissing && retVal.secretCount > 0){
+		retVal.problem = QStringLiteral("The master key is missing; restore it from a recovery file");
+	}
+	else if (!retVal.foreignKeyIds.isEmpty()){
+		retVal.problem = QStringLiteral("Secrets were encrypted with another master key (%1)").arg(QString::fromLatin1(retVal.foreignKeyIds.join(", ")));
+	}
+
+	return retVal;
+}
+
+
+bool CFileSecretStoreComp::ExportRecovery(const QByteArray& passphrase, QByteArray& recoveryDocument, QString& errorMessage) const
+{
+	QMutexLocker locker(&m_mutex);
+
+	QByteArray masterKey;
+	if (!m_keyWrapperCompPtr->ExportKey(masterKey, errorMessage)){
+		return false;
+	}
+
+	recoveryDocument = CMasterKeyRecovery::CreateRecoveryDocument(masterKey, passphrase, errorMessage);
+	Wipe(masterKey);
+	if (recoveryDocument.isEmpty()){
+		return false;
+	}
+
+	locker.unlock();
+	SendInfoMessage(0, QStringLiteral("A recovery file of the master key %1 was created").arg(QString::fromLatin1(m_keyWrapperCompPtr->GetKeyId())), "CFileSecretStoreComp");
+
+	return true;
+}
+
+
+bool CFileSecretStoreComp::ImportRecovery(const QByteArray& recoveryDocument, const QByteArray& passphrase, QString& errorMessage)
+{
+	const QString filePath = GetFilePath();
+	if (filePath.isEmpty()){
+		errorMessage = QStringLiteral("No file is configured for the secret store");
+
+		return false;
+	}
+
+	QByteArray masterKey;
+	QByteArray keyId;
+	if (!CMasterKeyRecovery::OpenRecoveryDocument(recoveryDocument, passphrase, masterKey, keyId, errorMessage)){
+		return false;
+	}
+
+	QMutexLocker locker(&m_mutex);
+
+	QJsonObject entries;
+	if (!LoadEntries(filePath, entries, errorMessage)){
+		Wipe(masterKey);
+
+		return false;
+	}
+
+	// Only the key the stored secrets were made with: any other one would replace nothing and block the store
+	for (QJsonObject::const_iterator iter = entries.constBegin(); iter != entries.constEnd(); ++iter){
+		const QByteArray storedKeyId = iter.value().toObject().value(QStringLiteral("keyId")).toString().toLatin1();
+		if (storedKeyId != keyId){
+			Wipe(masterKey);
+			errorMessage = QStringLiteral("The recovery file holds the master key %1, the secret '%2' was encrypted with %3")
+						.arg(QString::fromLatin1(keyId), iter.key(), QString::fromLatin1(storedKeyId));
+
+			return false;
+		}
+	}
+
+	const bool isImported = m_keyWrapperCompPtr->ImportKey(masterKey, errorMessage);
+	Wipe(masterKey);
+	if (!isImported){
+		return false;
+	}
+
+	locker.unlock();
+	SendInfoMessage(0, QStringLiteral("The master key %1 was restored from a recovery file").arg(QString::fromLatin1(keyId)), "CFileSecretStoreComp");
+
+	return true;
+}
+
+
+bool CFileSecretStoreComp::RotateMasterKey(QByteArray& newKeyId, QString& errorMessage)
+{
+	const QString filePath = GetFilePath();
+	if (filePath.isEmpty()){
+		errorMessage = QStringLiteral("No file is configured for the secret store");
+
+		return false;
+	}
+
+	QMutexLocker locker(&m_mutex);
+
+	FinishPendingRotation(filePath);
+
+	QLockFile lockFile(filePath + QStringLiteral(".lock"));
+	if (!lockFile.tryLock(s_lockTimeoutMs)){
+		errorMessage = QStringLiteral("The secret store '%1' is locked by another process").arg(filePath);
+
+		return false;
+	}
+
+	QJsonObject entries;
+	if (!LoadEntries(filePath, entries, errorMessage)){
+		return false;
+	}
+
+	QString keyError;
+	if (m_keyWrapperCompPtr->GetKeyState(&keyError) != IKeyWrapper::KS_AVAILABLE){
+		errorMessage = QStringLiteral("The master key is not available: %1").arg(keyError);
+
+		return false;
+	}
+
+	const QByteArray currentKeyId = m_keyWrapperCompPtr->GetKeyId();
+	QByteArray pendingKeyId;
+	if (!m_keyWrapperCompPtr->CreatePendingKey(pendingKeyId, errorMessage)){
+		return false;
+	}
+
+	// Every data key is unwrapped with the current key and wrapped with the new one; one failure stops all
+	QJsonObject rotatedEntries;
+	for (QJsonObject::const_iterator iter = entries.constBegin(); iter != entries.constEnd(); ++iter){
+		const QByteArray name = iter.key().toLatin1();
+		Entry entry;
+		if (!ParseEntry(iter.value(), entry) || entry.keyId != currentKeyId){
+			m_keyWrapperCompPtr->DiscardPendingKey();
+			errorMessage = QStringLiteral("The secret '%1' cannot be read with the current master key").arg(iter.key());
+
+			return false;
+		}
+
+		QByteArray dataKey;
+		QByteArray wrappedKey;
+		const bool isRewrapped =
+					m_keyWrapperCompPtr->UnwrapKey(entry.wrappedKey, GetDataKeyContext(name), dataKey) &&
+					m_keyWrapperCompPtr->WrapKeyWithPendingKey(dataKey, GetDataKeyContext(name), wrappedKey);
+		Wipe(dataKey);
+		if (!isRewrapped){
+			m_keyWrapperCompPtr->DiscardPendingKey();
+			errorMessage = QStringLiteral("The key of the secret '%1' cannot be wrapped again").arg(iter.key());
+
+			return false;
+		}
+
+		QJsonObject rotatedEntry = iter.value().toObject();
+		rotatedEntry.insert(QStringLiteral("keyId"), QString::fromLatin1(pendingKeyId));
+		rotatedEntry.insert(QStringLiteral("wrappedKey"), QString::fromLatin1(wrappedKey.toBase64()));
+		rotatedEntries.insert(iter.key(), rotatedEntry);
+	}
+
+	// 1. The journal: the store under the new key, before the key is kept anywhere
+	const QString journalPath = GetRotationJournalPath(filePath);
+	if (!SaveEntries(journalPath, rotatedEntries, errorMessage)){
+		m_keyWrapperCompPtr->DiscardPendingKey();
+		QFile::remove(journalPath);
+
+		return false;
+	}
+
+	// 2. The new key replaces the old one. After a failure the key that is current now decides
+	if (!m_keyWrapperCompPtr->CommitPendingKey(errorMessage)){
+		const QByteArray keyIdAfterCommit = m_keyWrapperCompPtr->GetKeyId();
+		if (keyIdAfterCommit == currentKeyId){
+			m_keyWrapperCompPtr->DiscardPendingKey();
+			QFile::remove(journalPath);
+
+			return false;
+		}
+
+		if (keyIdAfterCommit != pendingKeyId){
+			// Neither key is known to be current (e.g. the token went away during the commit): the journal stays,
+			// and FinishPendingRotation() decides once the current key can be read again
+			locker.unlock();
+			SendErrorMessage(0, QStringLiteral("The rotation of the master key is not finished: %1").arg(errorMessage), "CFileSecretStoreComp");
+
+			return false;
+		}
+
+		// The new key is current despite the error
+		errorMessage.clear();
+	}
+
+	// 3. The store follows. If this fails, the journal finishes it on the next use
+	if (!SaveEntries(filePath, rotatedEntries, errorMessage)){
+		locker.unlock();
+		SendErrorMessage(0, QStringLiteral("The rotation of the master key is not finished: %1").arg(errorMessage), "CFileSecretStoreComp");
+
+		return false;
+	}
+
+	QFile::remove(journalPath);
+	newKeyId = pendingKeyId;
+
+	locker.unlock();
+	SendInfoMessage(
+				0,
+				QStringLiteral("The master key %1 was replaced by %2 (%3 secrets); export a new recovery file")
+							.arg(QString::fromLatin1(currentKeyId), QString::fromLatin1(pendingKeyId))
+							.arg(rotatedEntries.count()),
+				"CFileSecretStoreComp");
+
+	return true;
 }
 
 
@@ -525,6 +800,64 @@ bool CFileSecretStoreComp::PrepareKeyForWrite(const QJsonObject& entries, QByteA
 	}
 
 	return true;
+}
+
+
+void CFileSecretStoreComp::FinishPendingRotation(const QString& filePath) const
+{
+	const QString journalPath = GetRotationJournalPath(filePath);
+	if (!QFile::exists(journalPath)){
+		return;
+	}
+
+	QLockFile lockFile(filePath + QStringLiteral(".lock"));
+	if (!lockFile.tryLock(s_lockTimeoutMs) || !QFile::exists(journalPath)){
+		return;
+	}
+
+	QJsonObject journalEntries;
+	QString errorMessage;
+	if (!LoadEntries(journalPath, journalEntries, errorMessage)){
+		SendErrorMessage(0, QStringLiteral("The journal of a rotation of the master key cannot be read: %1").arg(errorMessage), "CFileSecretStoreComp");
+
+		return;
+	}
+
+	QString keyError;
+	if (m_keyWrapperCompPtr->GetKeyState(&keyError) != IKeyWrapper::KS_AVAILABLE){
+		// Decided once the key can be read
+		return;
+	}
+
+	const QByteArray currentKeyId = m_keyWrapperCompPtr->GetKeyId();
+	bool isMadeWithCurrentKey = true;
+	for (QJsonObject::const_iterator iter = journalEntries.constBegin(); iter != journalEntries.constEnd(); ++iter){
+		if (iter.value().toObject().value(QStringLiteral("keyId")).toString().toLatin1() != currentKeyId){
+			isMadeWithCurrentKey = false;
+		}
+	}
+
+	if (!isMadeWithCurrentKey || journalEntries.isEmpty()){
+		// The new key was never kept: the rotation did not happen
+		QFile::remove(journalPath);
+
+		return;
+	}
+
+	if (!SaveEntries(filePath, journalEntries, errorMessage)){
+		SendErrorMessage(0, QStringLiteral("The rotation of the master key cannot be finished: %1").arg(errorMessage), "CFileSecretStoreComp");
+
+		return;
+	}
+
+	QFile::remove(journalPath);
+	SendInfoMessage(0, QStringLiteral("An interrupted rotation of the master key was finished"), "CFileSecretStoreComp");
+}
+
+
+QString CFileSecretStoreComp::GetRotationJournalPath(const QString& filePath)
+{
+	return filePath + QStringLiteral(".rotating");
 }
 
 

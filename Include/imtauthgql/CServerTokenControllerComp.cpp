@@ -3,7 +3,10 @@
 
 
 // Qt includes
+#include <QtCore/QCryptographicHash>
 #include <QtCore/QDateTime>
+#include <QtCore/QMutexLocker>
+#include <QtCore/QRegularExpression>
 #include <QtCore/QSet>
 
 // ImtCore includes
@@ -346,7 +349,229 @@ sdl::V1_0::imtauth::CServerFeatureList CServerTokenControllerComp::OnGetServerTo
 }
 
 
+sdl::V1_0::imtauth::CRequestServerEnrollmentPayload CServerTokenControllerComp::OnRequestServerEnrollment(
+			const sdl::V1_0::imtauth::CRequestServerEnrollmentGqlRequest& requestServerEnrollmentRequest,
+			const ::imtgql::CGqlRequest& /*gqlRequest*/,
+			QString& errorMessage) const
+{
+	sdl::V1_0::imtauth::CRequestServerEnrollmentPayload response;
+
+	if (!m_enrollmentStoreCompPtr.IsValid()){
+		errorMessage = QStringLiteral("%1 does not take requests to connect").arg(QString::fromUtf8(GetOwnProductId()));
+
+		return response;
+	}
+
+	const auto arguments = requestServerEnrollmentRequest.GetRequestedArguments();
+	if (!arguments.input.has_value()){
+		errorMessage = QStringLiteral("The input is missing");
+
+		return response;
+	}
+
+	const QByteArray productId = arguments.input->productId ? QByteArray(*arguments.input->productId) : QByteArray();
+	const QByteArray clientId = arguments.input->clientId ? QByteArray(*arguments.input->clientId) : QByteArray();
+	const QString productName = arguments.input->productName ? QString(*arguments.input->productName) : QString();
+	const QString productVersion = arguments.input->productVersion ? QString(*arguments.input->productVersion) : QString();
+	const QString secret = arguments.input->secret ? QString(*arguments.input->secret) : QString();
+	const bool hasToken = arguments.input->hasToken ? bool(*arguments.input->hasToken) : false;
+
+	// The product ID has no dash: <ProductId>-<ClientId> names one server only
+	static const QRegularExpression s_productIdExpression(QStringLiteral("^[A-Za-z0-9_.]{1,64}$"));
+	static const QRegularExpression s_clientIdExpression(QStringLiteral("^[A-Za-z0-9_.-]{1,64}$"));
+	if (!s_productIdExpression.match(QString::fromUtf8(productId)).hasMatch() || !s_clientIdExpression.match(QString::fromUtf8(clientId)).hasMatch()){
+		errorMessage = QStringLiteral("The product ID and the client ID consist of letters, digits, '_' and '.'; the client ID may contain '-' too");
+
+		return response;
+	}
+
+	if (secret.length() < 32){
+		errorMessage = QStringLiteral("The secret of the server is too short");
+
+		return response;
+	}
+
+	const QByteArray clientProductId = productId + '-' + clientId;
+	if (!CheckAnotherProduct(productId, errorMessage) || !CheckAnotherProduct(clientProductId, errorMessage)){
+		return response;
+	}
+
+	const QByteArray secretHash = QCryptographicHash::hash(secret.toUtf8(), QCryptographicHash::Sha256).toHex();
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+
+	QMutexLocker locker(&m_enrollmentMutex);
+
+	bool isRead = true;
+	const bool isListed = m_clientProductCatalogCompPtr->IsClientProduct(clientProductId, &isRead);
+	if (!isRead){
+		errorMessage = QStringLiteral("The client products of this server could not be read");
+
+		return response;
+	}
+
+	imtauth::IServerEnrollmentStore::Enrollment enrollment;
+	const bool isKnown = m_enrollmentStoreCompPtr->GetEnrollment(clientProductId, enrollment);
+	if (!isKnown || !isListed){
+		// New, or removed from the connected products: it asks to be approved again
+		enrollment = imtauth::IServerEnrollmentStore::Enrollment();
+		enrollment.clientProductId = clientProductId;
+		enrollment.productId = productId;
+		enrollment.clientId = clientId;
+		enrollment.secretHash = secretHash;
+		enrollment.status = imtauth::IServerEnrollmentStore::ES_PENDING;
+		enrollment.firstSeenAt = now;
+
+		const QString name = productName.isEmpty() ? QString::fromUtf8(productId) : productName;
+		if (!m_clientProductCatalogCompPtr->AddClientProduct(clientProductId, name, errorMessage)){
+			return response;
+		}
+	}
+	else if (enrollment.secretHash != secretHash){
+		errorMessage = QStringLiteral("Another server is connected as '%1'. Choose another client ID").arg(QString::fromUtf8(clientProductId));
+
+		return response;
+	}
+
+	enrollment.productName = productName;
+	enrollment.productVersion = productVersion;
+	enrollment.lastSeenAt = now;
+	if (!m_enrollmentStoreCompPtr->SetEnrollment(enrollment)){
+		errorMessage = QStringLiteral("The request of '%1' could not be stored").arg(QString::fromUtf8(clientProductId));
+
+		return response;
+	}
+
+	response.status = imtauth::ToString(enrollment.status);
+	response.clientProductId = clientProductId;
+
+	if (enrollment.status != imtauth::IServerEnrollmentStore::ES_APPROVED || (hasToken && HasWorkingServerToken(clientProductId))){
+		return response;
+	}
+
+	// A server without a working token gets a new one: the old ones it lost are revoked
+	if (!RevokeServerTokens(clientProductId)){
+		errorMessage = QStringLiteral("The former tokens of '%1' could not be revoked").arg(QString::fromUtf8(clientProductId));
+
+		return response;
+	}
+
+	imtlic::CProductInfo tree;
+	BuildTokenTree(tree);
+	QByteArrayList scopes = imtlic::CollectProductPermissions(tree);
+	if (!NormalizeScopes(scopes, errorMessage)){
+		return response;
+	}
+
+	// No expiration: it would stop a working server
+	const imtauth::IPersonalAccessTokenManager::TokenCreationResult result = m_tokenManagerCompPtr->CreateToken(
+				QByteArray(),
+				GetOwnProductId(),
+				QStringLiteral("Approved connection"),
+				QStringLiteral("Issued to the approved server '%1'").arg(QString::fromUtf8(clientProductId)),
+				scopes,
+				QDateTime(),
+				clientProductId);
+	if (!result.success){
+		errorMessage = QStringLiteral("Unable to create the token of '%1'").arg(QString::fromUtf8(clientProductId));
+
+		return response;
+	}
+
+	response.token = result.rawToken;
+
+	return response;
+}
+
+
+sdl::V1_0::imtauth::CSetServerEnrollmentStatusPayload CServerTokenControllerComp::OnSetServerEnrollmentStatus(
+			const sdl::V1_0::imtauth::CSetServerEnrollmentStatusGqlRequest& setServerEnrollmentStatusRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	sdl::V1_0::imtauth::CSetServerEnrollmentStatusPayload response;
+	response.success = false;
+
+	if (!CheckSuperuserSession(gqlRequest, errorMessage)){
+		return response;
+	}
+
+	if (!m_enrollmentStoreCompPtr.IsValid()){
+		errorMessage = QStringLiteral("%1 does not take requests to connect").arg(QString::fromUtf8(GetOwnProductId()));
+
+		return response;
+	}
+
+	const auto arguments = setServerEnrollmentStatusRequest.GetRequestedArguments();
+	const QByteArray clientProductId = arguments.input.has_value() && arguments.input->clientProductId ? QByteArray(*arguments.input->clientProductId) : QByteArray();
+	const bool isApproved = arguments.input.has_value() && arguments.input->approved ? bool(*arguments.input->approved) : false;
+
+	QMutexLocker locker(&m_enrollmentMutex);
+
+	imtauth::IServerEnrollmentStore::Enrollment enrollment;
+	if (!m_enrollmentStoreCompPtr->GetEnrollment(clientProductId, enrollment)){
+		errorMessage = QStringLiteral("The server '%1' has not asked to be connected").arg(QString::fromUtf8(clientProductId));
+
+		return response;
+	}
+
+	// A rejected server stops at once: its tokens are revoked
+	if (!isApproved && !RevokeServerTokens(clientProductId)){
+		errorMessage = QStringLiteral("The tokens of '%1' could not be revoked").arg(QString::fromUtf8(clientProductId));
+
+		return response;
+	}
+
+	response.success = m_enrollmentStoreCompPtr->SetEnrollmentStatus(
+				clientProductId,
+				isApproved ? imtauth::IServerEnrollmentStore::ES_APPROVED : imtauth::IServerEnrollmentStore::ES_REJECTED);
+	if (!*response.success){
+		errorMessage = QStringLiteral("The decision about '%1' could not be stored").arg(QString::fromUtf8(clientProductId));
+	}
+
+	return response;
+}
+
+
 // private methods
+
+bool CServerTokenControllerComp::HasWorkingServerToken(const QByteArray& clientProductId) const
+{
+	bool isRead = false;
+	const QByteArrayList tokenIds = m_tokenManagerCompPtr->GetServerTokenIds(clientProductId, &isRead);
+	if (!isRead){
+		// Unknown: the server keeps the token it has
+		return true;
+	}
+
+	for (const QByteArray& tokenId : tokenIds){
+		imtauth::IPersonalAccessTokenSharedPtr tokenPtr = m_tokenManagerCompPtr->GetToken(tokenId);
+		if (tokenPtr.IsValid() && !tokenPtr->IsRevoked()){
+			return true;
+		}
+	}
+
+	return false;
+}
+
+
+bool CServerTokenControllerComp::RevokeServerTokens(const QByteArray& clientProductId) const
+{
+	bool isRead = false;
+	const QByteArrayList tokenIds = m_tokenManagerCompPtr->GetServerTokenIds(clientProductId, &isRead);
+	if (!isRead){
+		return false;
+	}
+
+	for (const QByteArray& tokenId : tokenIds){
+		imtauth::IPersonalAccessTokenSharedPtr tokenPtr = m_tokenManagerCompPtr->GetToken(tokenId);
+		if (!tokenPtr.IsValid() || (!tokenPtr->IsRevoked() && !m_tokenManagerCompPtr->RevokeToken(tokenId))){
+			return false;
+		}
+	}
+
+	return true;
+}
+
 
 bool CServerTokenControllerComp::CheckSuperuserSession(const ::imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const
 {

@@ -13,8 +13,12 @@
 // ImtCore includes
 #include <imtauth/CPasswordPolicyControllerComp.h>
 #include <imtauth/CUserInfo.h>
+#include <imtauth/CommonPasswords.h>
+#include <imtauth/PasswordHashUtils.h>
 #include <imtauth/PasswordPolicyUtils.h>
 #include <imtcore/Version.h>
+#include <imtcrypt/CMD5HashCalculator.h>
+#include <imtcrypt/CPasswordHasher.h>
 
 
 namespace
@@ -67,6 +71,13 @@ private:
 };
 
 
+// Hash of the older format, as stored before salted hashes
+QByteArray LegacyHash(const QByteArray& password)
+{
+	return imtcrypt::CMD5HashCalculator().GenerateHash("user1" + password);
+}
+
+
 imtauth::CUserInfo MakeUserInfo(
 			const QByteArray& passwordHash,
 			const QByteArrayList& passwordHistory = QByteArrayList(),
@@ -99,6 +110,24 @@ void CPasswordPolicyTest::initTestCase()
 
 	m_unconfiguredPasswordPolicyPtr = m_compositePtr->GetComponentInterface<imtauth::IPasswordPolicy>("UnconfiguredPasswordPolicy");
 	QVERIFY2(m_unconfiguredPasswordPolicyPtr != nullptr, "Failed to get UnconfiguredPasswordPolicy component");
+
+	m_saltedPasswordPolicyPtr = m_compositePtr->GetComponentInterface<imtauth::IPasswordPolicy>("SaltedPasswordPolicy");
+	QVERIFY2(m_saltedPasswordPolicyPtr != nullptr, "Failed to get SaltedPasswordPolicy component");
+
+	m_policyWithoutHashingPtr = m_compositePtr->GetComponentInterface<imtauth::IPasswordPolicy>("PolicyWithoutHashing");
+	QVERIFY2(m_policyWithoutHashingPtr != nullptr, "Failed to get PolicyWithoutHashing component");
+
+	m_settingsPasswordPolicyPtr = m_compositePtr->GetComponentInterface<imtauth::IPasswordPolicy>("SettingsPasswordPolicy");
+	m_shortMaximumPasswordPolicyPtr = m_compositePtr->GetComponentInterface<imtauth::IPasswordPolicy>("ShortMaximumPasswordPolicy");
+	m_minPasswordLengthSettingPtr = m_compositePtr->GetComponentInterface<iprm::ITextParam>("MinPasswordLengthSetting");
+	m_shortMaximumMinPasswordLengthSettingPtr = m_compositePtr->GetComponentInterface<iprm::ITextParam>("ShortMaximumMinPasswordLengthSetting");
+	m_passwordHistoryDepthSettingPtr = m_compositePtr->GetComponentInterface<iprm::ITextParam>("PasswordHistoryDepthSetting");
+	m_minPasswordAgeSettingPtr = m_compositePtr->GetComponentInterface<iprm::ITextParam>("MinPasswordAgeSetting");
+	m_maxPasswordAgeSettingPtr = m_compositePtr->GetComponentInterface<iprm::ITextParam>("MaxPasswordAgeSetting");
+	QVERIFY2(m_settingsPasswordPolicyPtr != nullptr, "Failed to get SettingsPasswordPolicy component");
+	QVERIFY2(m_shortMaximumPasswordPolicyPtr != nullptr && m_shortMaximumMinPasswordLengthSettingPtr != nullptr, "Failed to get short maximum policy");
+	QVERIFY2(m_minPasswordLengthSettingPtr != nullptr && m_passwordHistoryDepthSettingPtr != nullptr, "Failed to get the settings");
+	QVERIFY2(m_minPasswordAgeSettingPtr != nullptr && m_maxPasswordAgeSettingPtr != nullptr, "Failed to get the settings");
 }
 
 
@@ -106,6 +135,15 @@ void CPasswordPolicyTest::cleanupTestCase()
 {
 	m_passwordPolicyPtr = nullptr;
 	m_unconfiguredPasswordPolicyPtr = nullptr;
+	m_saltedPasswordPolicyPtr = nullptr;
+	m_policyWithoutHashingPtr = nullptr;
+	m_settingsPasswordPolicyPtr = nullptr;
+	m_shortMaximumPasswordPolicyPtr = nullptr;
+	m_minPasswordLengthSettingPtr = nullptr;
+	m_shortMaximumMinPasswordLengthSettingPtr = nullptr;
+	m_passwordHistoryDepthSettingPtr = nullptr;
+	m_minPasswordAgeSettingPtr = nullptr;
+	m_maxPasswordAgeSettingPtr = nullptr;
 	m_compositePtr.SetPtr(nullptr);
 }
 
@@ -173,23 +211,26 @@ void CPasswordPolicyTest::testPasswordStrength_MultipleViolations()
 
 void CPasswordPolicyTest::testPasswordReuse_CurrentPassword()
 {
-	imtauth::CUserInfo userInfo = MakeUserInfo("hash-current");
+	imtauth::CUserInfo userInfo = MakeUserInfo(LegacyHash("Current_1"));
 
-	QVERIFY(m_passwordPolicyPtr->IsPasswordReused(userInfo, "hash-current"));
-	QVERIFY(!m_passwordPolicyPtr->IsPasswordReused(userInfo, "hash-new"));
+	QVERIFY(m_passwordPolicyPtr->IsPasswordReused(userInfo, "user1", "Current_1"));
+	QVERIFY(!m_passwordPolicyPtr->IsPasswordReused(userInfo, "user1", "New_1"));
+
+	// The older format includes the login: the same password of another login is a different hash
+	QVERIFY(!m_passwordPolicyPtr->IsPasswordReused(userInfo, "user2", "Current_1"));
 }
 
 
 void CPasswordPolicyTest::testPasswordReuse_HistoryGenerations()
 {
 	QByteArrayList passwordHistory;
-	passwordHistory << "hash-1" << "hash-2" << "hash-3";
-	imtauth::CUserInfo userInfo = MakeUserInfo("hash-current", passwordHistory);
+	passwordHistory << LegacyHash("Pass_1") << LegacyHash("Pass_2") << LegacyHash("Pass_3");
+	imtauth::CUserInfo userInfo = MakeUserInfo(LegacyHash("Current_1"), passwordHistory);
 
-	QVERIFY(m_passwordPolicyPtr->IsPasswordReused(userInfo, "hash-1"));
-	QVERIFY(m_passwordPolicyPtr->IsPasswordReused(userInfo, "hash-2"));
-	QVERIFY(m_passwordPolicyPtr->IsPasswordReused(userInfo, "hash-3"));
-	QVERIFY(!m_passwordPolicyPtr->IsPasswordReused(userInfo, "hash-new"));
+	QVERIFY(m_passwordPolicyPtr->IsPasswordReused(userInfo, "user1", "Pass_1"));
+	QVERIFY(m_passwordPolicyPtr->IsPasswordReused(userInfo, "user1", "Pass_2"));
+	QVERIFY(m_passwordPolicyPtr->IsPasswordReused(userInfo, "user1", "Pass_3"));
+	QVERIFY(!m_passwordPolicyPtr->IsPasswordReused(userInfo, "user1", "New_1"));
 }
 
 
@@ -198,10 +239,55 @@ void CPasswordPolicyTest::testPasswordReuse_TrimmedHistory()
 	// Only the configured number of generations (3) is checked,
 	// older entries beyond the history depth are ignored.
 	QByteArrayList passwordHistory;
-	passwordHistory << "hash-1" << "hash-2" << "hash-3" << "hash-4";
-	imtauth::CUserInfo userInfo = MakeUserInfo("hash-current", passwordHistory);
+	passwordHistory << LegacyHash("Pass_1") << LegacyHash("Pass_2") << LegacyHash("Pass_3") << LegacyHash("Pass_4");
+	imtauth::CUserInfo userInfo = MakeUserInfo(LegacyHash("Current_1"), passwordHistory);
 
-	QVERIFY(!m_passwordPolicyPtr->IsPasswordReused(userInfo, "hash-4"));
+	QVERIFY(m_passwordPolicyPtr->IsPasswordReused(userInfo, "user1", "Pass_3"));
+	QVERIFY(!m_passwordPolicyPtr->IsPasswordReused(userInfo, "user1", "Pass_4"));
+}
+
+
+void CPasswordPolicyTest::testPasswordReuse_SaltedHashes()
+{
+	// Salted hashes of the same password differ: the reuse is found by verifying the candidate against each of them
+	imtcrypt::CPasswordHasher hasher;
+	hasher.SetIterations(imtcrypt::CPasswordHasher::MIN_ITERATIONS);
+
+	const QByteArray currentHash = hasher.HashPassword("Current_1");
+	QVERIFY(currentHash != hasher.HashPassword("Current_1"));
+
+	// A history from before the switch keeps hashes of the older format
+	QByteArrayList passwordHistory;
+	passwordHistory << hasher.HashPassword("Pass_1") << LegacyHash("Pass_2");
+	imtauth::CUserInfo userInfo = MakeUserInfo(currentHash, passwordHistory);
+
+	QVERIFY(m_saltedPasswordPolicyPtr->IsPasswordReused(userInfo, "user1", "Current_1"));
+	QVERIFY(m_saltedPasswordPolicyPtr->IsPasswordReused(userInfo, "user1", "Pass_1"));
+	QVERIFY(m_saltedPasswordPolicyPtr->IsPasswordReused(userInfo, "user1", "Pass_2"));
+	QVERIFY(!m_saltedPasswordPolicyPtr->IsPasswordReused(userInfo, "user1", "New_1"));
+}
+
+
+void CPasswordPolicyTest::testPasswordReuse_WithoutHashingIsRefused()
+{
+	// Without a way to verify the hashes the rule cannot be checked: it refuses
+	imtauth::CUserInfo userInfo = MakeUserInfo(LegacyHash("Current_1"));
+
+	QVERIFY(m_policyWithoutHashingPtr->IsPasswordReused(userInfo, "user1", "New_1"));
+}
+
+
+void CPasswordPolicyTest::testPasswordReuse_UnverifiableHashIsRefused()
+{
+	// A remembered hash that cannot be verified here might be a hash of the candidate: the rule refuses
+	imtcrypt::CPasswordHasher hasher;
+	hasher.SetIterations(imtcrypt::CPasswordHasher::MIN_ITERATIONS);
+
+	imtauth::CUserInfo userInfo = MakeUserInfo(LegacyHash("Current_1"), QByteArrayList() << hasher.HashPassword("Pass_1"));
+	QVERIFY(m_passwordPolicyPtr->IsPasswordReused(userInfo, "user1", "New_1"));
+
+	// A new user without any password is no reuse
+	QVERIFY(!m_passwordPolicyPtr->IsPasswordReused(MakeUserInfo(QByteArray()), "user1", "New_1"));
 }
 
 
@@ -419,10 +505,10 @@ void CPasswordPolicyTest::testDefaults_HistoryIsKeptWhenUnconfigured()
 	// A zero history depth would silently drop the previous hash instead of storing it.
 	imtauth::CUserInfo userInfo = MakeUserInfo("hash-new");
 
-	m_unconfiguredPasswordPolicyPtr->OnPasswordChanged(userInfo, "hash-old");
+	m_unconfiguredPasswordPolicyPtr->OnPasswordChanged(userInfo, LegacyHash("Old_1"));
 
-	QCOMPARE(userInfo.GetPasswordHistory(), QByteArrayList() << "hash-old");
-	QVERIFY(m_unconfiguredPasswordPolicyPtr->IsPasswordReused(userInfo, "hash-old"));
+	QCOMPARE(userInfo.GetPasswordHistory(), QByteArrayList() << LegacyHash("Old_1"));
+	QVERIFY(m_unconfiguredPasswordPolicyPtr->IsPasswordReused(userInfo, "user1", "Old_1"));
 }
 
 
@@ -430,23 +516,23 @@ void CPasswordPolicyTest::testDefaults_HistoryIsKeptWhenUnconfigured()
 
 void CPasswordPolicyTest::testCheckNewPassword_StrengthAndReuse()
 {
-	imtauth::CUserInfo userInfo = MakeUserInfo("hash-current", QByteArrayList() << "hash-previous");
+	imtauth::CUserInfo userInfo = MakeUserInfo(LegacyHash("Current_1"), QByteArrayList() << LegacyHash("Previous_1"));
 
 	QStringList violatedRuleIds;
-	QVERIFY(imtauth::CheckNewPassword(m_passwordPolicyPtr, userInfo, "user1", "Str0ngPassword", "hash-new", violatedRuleIds));
+	QVERIFY(imtauth::CheckNewPassword(m_passwordPolicyPtr, userInfo, "user1", "Str0ngPassword", violatedRuleIds));
 	QVERIFY(violatedRuleIds.isEmpty());
 
-	QVERIFY(!imtauth::CheckNewPassword(m_passwordPolicyPtr, userInfo, "user1", "Sh0rt", "hash-new", violatedRuleIds));
+	QVERIFY(!imtauth::CheckNewPassword(m_passwordPolicyPtr, userInfo, "user1", "Sh0rt", violatedRuleIds));
 	QVERIFY(violatedRuleIds.contains("MinLength"));
 
 	// A strong password is still refused if it is one of the remembered ones
 	violatedRuleIds.clear();
-	QVERIFY(!imtauth::CheckNewPassword(m_passwordPolicyPtr, userInfo, "user1", "Str0ngPassword", "hash-previous", violatedRuleIds));
+	QVERIFY(!imtauth::CheckNewPassword(m_passwordPolicyPtr, userInfo, "user1", "Previous_1", violatedRuleIds));
 	QCOMPARE(violatedRuleIds, QStringList() << "PasswordReused");
 
 	// Without a policy every password is accepted
 	violatedRuleIds.clear();
-	QVERIFY(imtauth::CheckNewPassword(nullptr, userInfo, "user1", "1", "hash-current", violatedRuleIds));
+	QVERIFY(imtauth::CheckNewPassword(nullptr, userInfo, "user1", "1", violatedRuleIds));
 	QVERIFY(violatedRuleIds.isEmpty());
 }
 
@@ -471,6 +557,231 @@ void CPasswordPolicyTest::testStoreNewPasswordHash_RecordsTheChange()
 	QVERIFY(otherUserInfo.GetPasswordHistory().isEmpty());
 	QVERIFY(otherUserInfo.GetPasswordChangedAt().secsTo(QDateTime::currentDateTimeUtc()) < 60);
 	QVERIFY(!otherUserInfo.MustChangePassword());
+}
+
+
+void CPasswordPolicyTest::testReplacePasswordHashOfUser_ReplacesHashAndHistory()
+{
+	imtauth::CUserInfo userInfo = MakeUserInfo("hash-old", QByteArrayList() << "hash-other" << "hash-old");
+
+	imtauth::ReplacePasswordHashOfUser(userInfo, "hash-old", "hash-new");
+
+	QCOMPARE(userInfo.GetPasswordHash(), QByteArray("hash-new"));
+	QCOMPARE(userInfo.GetPasswordHistory(), QByteArrayList() << "hash-other" << "hash-new");
+
+	// Another hash is left as it is
+	imtauth::ReplacePasswordHashOfUser(userInfo, "hash-unknown", "hash-next");
+	QCOMPARE(userInfo.GetPasswordHash(), QByteArray("hash-new"));
+	QCOMPARE(userInfo.GetPasswordHistory(), QByteArrayList() << "hash-other" << "hash-new");
+}
+
+
+void CPasswordPolicyTest::testPasswordHashWorkFactor()
+{
+	QCOMPARE(imtauth::GetPasswordHashWorkFactor(QByteArray()), qint64(-1));
+	QCOMPARE(imtauth::GetPasswordHashWorkFactor("0123456789abcdef0123456789abcdef"), qint64(0));
+	QCOMPARE(imtauth::GetPasswordHashWorkFactor("$pbkdf2-sha256$i=600000$c2FsdA$aGFzaA"), qint64(600000));
+	QCOMPARE(imtauth::GetPasswordHashWorkFactor("$pbkdf2-sha256$i=x$c2FsdA$aGFzaA"), qint64(-1));
+	QCOMPARE(imtauth::GetPasswordHashWorkFactor("$argon2id$v=19$m=65536,t=3,p=4$c2FsdA$aGFzaA"), qint64(-1));
+}
+
+
+// A copy loaded before the hash was renewed at sign-in must not write the MD5 verifier back
+void CPasswordPolicyTest::testKeepNewerStoredCredential_RenewedHash()
+{
+	const QDateTime changedAt = QDateTime::currentDateTimeUtc().addDays(-10);
+	const QByteArray legacyHash = "0123456789abcdef0123456789abcdef";
+	const QByteArray renewedHash = "$pbkdf2-sha256$i=600000$c2FsdA$aGFzaA";
+
+	imtauth::CUserInfo storedUserInfo = MakeUserInfo(renewedHash, QByteArrayList() << "hash-previous", changedAt);
+	imtauth::CUserInfo staleUserInfo = MakeUserInfo(legacyHash, QByteArrayList() << "hash-previous" << legacyHash, changedAt);
+
+	QVERIFY(imtauth::KeepNewerStoredCredential(staleUserInfo, storedUserInfo));
+	QCOMPARE(staleUserInfo.GetPasswordHash(), renewedHash);
+	QCOMPARE(staleUserInfo.GetPasswordHistory(), QByteArrayList() << "hash-previous");
+	QCOMPARE(staleUserInfo.GetPasswordChangedAt(), changedAt);
+
+	// A hash with fewer iterations is replaced by the stored one with more
+	imtauth::CUserInfo weakUserInfo = MakeUserInfo("$pbkdf2-sha256$i=100000$c2FsdA$aGFzaA", QByteArrayList(), changedAt);
+	QVERIFY(imtauth::KeepNewerStoredCredential(weakUserInfo, storedUserInfo));
+	QCOMPARE(weakUserInfo.GetPasswordHash(), renewedHash);
+}
+
+
+// A copy loaded before a password change must not restore the old password
+void CPasswordPolicyTest::testKeepNewerStoredCredential_NewerPasswordChange()
+{
+	const QDateTime loadedChangedAt = QDateTime::currentDateTimeUtc().addDays(-10);
+	const QDateTime storedChangedAt = QDateTime::currentDateTimeUtc().addSecs(-60);
+
+	imtauth::CUserInfo storedUserInfo = MakeUserInfo("hash-new", QByteArrayList() << "hash-old", storedChangedAt);
+	imtauth::CUserInfo staleUserInfo = MakeUserInfo("hash-old", QByteArrayList(), loadedChangedAt);
+
+	QVERIFY(imtauth::KeepNewerStoredCredential(staleUserInfo, storedUserInfo));
+	QCOMPARE(staleUserInfo.GetPasswordHash(), QByteArray("hash-new"));
+	QCOMPARE(staleUserInfo.GetPasswordHistory(), QByteArrayList() << "hash-old");
+	QCOMPARE(staleUserInfo.GetPasswordChangedAt(), storedChangedAt);
+
+	// A legacy user without a change time is a copy older than any change
+	imtauth::CUserInfo legacyUserInfo = MakeUserInfo("hash-old");
+	QVERIFY(imtauth::KeepNewerStoredCredential(legacyUserInfo, storedUserInfo));
+	QCOMPARE(legacyUserInfo.GetPasswordHash(), QByteArray("hash-new"));
+}
+
+
+// What the copy changed itself is saved: a new password, a renewal by the editor, a hash under a new login
+void CPasswordPolicyTest::testKeepNewerStoredCredential_OwnChangesAreKept()
+{
+	const QDateTime changedAt = QDateTime::currentDateTimeUtc().addDays(-10);
+	const QByteArray legacyHash = "0123456789abcdef0123456789abcdef";
+	const QByteArray saltedHash = "$pbkdf2-sha256$i=600000$c2FsdA$aGFzaA";
+
+	// A new password set in the copy: its change time is later
+	imtauth::CUserInfo storedUserInfo = MakeUserInfo(legacyHash, QByteArrayList(), changedAt);
+	imtauth::CUserInfo changedUserInfo = MakeUserInfo("hash-new", QByteArrayList() << legacyHash, QDateTime::currentDateTimeUtc());
+	QVERIFY(!imtauth::KeepNewerStoredCredential(changedUserInfo, storedUserInfo));
+	QCOMPARE(changedUserInfo.GetPasswordHash(), QByteArray("hash-new"));
+
+	// The same password renewed by the editor of a renamed user: the copy has the stronger hash
+	imtauth::CUserInfo renewedUserInfo = MakeUserInfo(saltedHash, QByteArrayList(), changedAt);
+	QVERIFY(!imtauth::KeepNewerStoredCredential(renewedUserInfo, storedUserInfo));
+	QCOMPARE(renewedUserInfo.GetPasswordHash(), saltedHash);
+
+	// An MD5 hash under a new login, without a password hasher: equally strong, the copy is kept
+	imtauth::CUserInfo renamedUserInfo = MakeUserInfo("fedcba9876543210fedcba9876543210", QByteArrayList(), changedAt);
+	QVERIFY(!imtauth::KeepNewerStoredCredential(renamedUserInfo, storedUserInfo));
+	QCOMPARE(renamedUserInfo.GetPasswordHash(), QByteArray("fedcba9876543210fedcba9876543210"));
+
+	// Nothing changed
+	imtauth::CUserInfo sameUserInfo = MakeUserInfo(legacyHash, QByteArrayList(), changedAt);
+	QVERIFY(!imtauth::KeepNewerStoredCredential(sameUserInfo, storedUserInfo));
+}
+
+
+// Frequently used passwords
+
+void CPasswordPolicyTest::testCommonPasswords_AreRefusedByDefault()
+{
+	QVERIFY(imtauth::GetCommonPasswordCount() > 10000);
+	QVERIFY(imtauth::IsCommonPassword("password1234"));
+	QVERIFY(imtauth::IsCommonPassword("PassWord1234"));
+	QVERIFY(imtauth::IsCommonPassword("Passwort2026"));
+	QVERIFY(imtauth::IsCommonPassword("1q2w3e4r5t6y"));
+	QVERIFY(imtauth::IsCommonPassword("123456789012"));
+	QVERIFY(imtauth::IsCommonPassword("aaaaaaaaaaaa"));
+	QVERIFY(!imtauth::IsCommonPassword("Str0ngPassword"));
+	QVERIFY(!imtauth::IsCommonPassword(QString()));
+
+	// Cyrillic entries, given as UTF-8 bytes so the check does not depend on the source encoding of the compiler:
+	// "пароль123" and "ПАРОЛЬ123"
+	QVERIFY(imtauth::IsCommonPassword(QString::fromUtf8("\xd0\xbf\xd0\xb0\xd1\x80\xd0\xbe\xd0\xbb\xd1\x8c" "123")));
+	QVERIFY(imtauth::IsCommonPassword(QString::fromUtf8("\xd0\x9f\xd0\x90\xd0\xa0\xd0\x9e\xd0\x9b\xd0\xac" "123")));
+
+	// The unconfigured policy uses the list; the configured one has it (and the strength rules) too
+	QStringList violatedRuleIds;
+	QVERIFY(!m_unconfiguredPasswordPolicyPtr->ValidatePasswordStrength("user1", "Password1234", violatedRuleIds));
+	QCOMPARE(violatedRuleIds, QStringList() << "BlocklistedPassword");
+	QVERIFY(m_unconfiguredPasswordPolicyPtr->GetStrengthRules().blocklistUsed);
+
+	QVERIFY(m_unconfiguredPasswordPolicyPtr->ValidatePasswordStrength("user1", "Str0ngPassword", violatedRuleIds));
+}
+
+
+void CPasswordPolicyTest::testCommonPasswords_CanBeTurnedOff()
+{
+	QStringList violatedRuleIds;
+	QVERIFY(m_settingsPasswordPolicyPtr->ValidatePasswordStrength("user1", "Password1234", violatedRuleIds));
+	QVERIFY(!m_settingsPasswordPolicyPtr->GetStrengthRules().blocklistUsed);
+}
+
+
+// Settings of the server
+
+void CPasswordPolicyTest::testSettings_OverrideTheAttributes()
+{
+	QStringList violatedRuleIds;
+
+	m_minPasswordLengthSettingPtr->SetText("12");
+	QCOMPARE(m_settingsPasswordPolicyPtr->GetStrengthRules().minLength, 12);
+	QVERIFY(!m_settingsPasswordPolicyPtr->ValidatePasswordStrength("user1", "Abcdefgh123", violatedRuleIds));
+	QCOMPARE(violatedRuleIds, QStringList() << "MinLength");
+	QVERIFY(m_settingsPasswordPolicyPtr->ValidatePasswordStrength("user1", "Abcdefgh1234", violatedRuleIds));
+
+	// Read on every check: a changed setting applies without a restart
+	m_minPasswordLengthSettingPtr->SetText(" 16 ");
+	QCOMPARE(m_settingsPasswordPolicyPtr->GetStrengthRules().minLength, 16);
+
+	m_passwordHistoryDepthSettingPtr->SetText("2");
+	QCOMPARE(m_settingsPasswordPolicyPtr->GetPasswordHistoryDepth(), 2);
+
+	imtauth::CUserInfo userInfo = MakeUserInfo("hash-new", QByteArrayList() << "hash-1" << "hash-2");
+	m_settingsPasswordPolicyPtr->OnPasswordChanged(userInfo, "hash-current");
+	QCOMPARE(userInfo.GetPasswordHistory(), QByteArrayList() << "hash-current" << "hash-1");
+
+	m_minPasswordLengthSettingPtr->SetText(QString());
+	m_passwordHistoryDepthSettingPtr->SetText(QString());
+}
+
+
+void CPasswordPolicyTest::testSettings_InvalidValuesFallBackOrAreBounded()
+{
+	// Not a number: the attribute (here the default)
+	m_minPasswordLengthSettingPtr->SetText("twelve");
+	QCOMPARE(m_settingsPasswordPolicyPtr->GetStrengthRules().minLength, imtauth::PasswordPolicyDefaults::MIN_PASSWORD_LENGTH);
+	m_passwordHistoryDepthSettingPtr->SetText("");
+	QCOMPARE(m_settingsPasswordPolicyPtr->GetPasswordHistoryDepth(), imtauth::PasswordPolicyDefaults::PASSWORD_HISTORY_DEPTH);
+
+	// A setting cannot weaken the minimum length below 8 or refuse every password
+	m_minPasswordLengthSettingPtr->SetText("4");
+	QCOMPARE(m_settingsPasswordPolicyPtr->GetStrengthRules().minLength, 8);
+	m_minPasswordLengthSettingPtr->SetText("500");
+	QCOMPARE(m_settingsPasswordPolicyPtr->GetStrengthRules().minLength, imtauth::PasswordPolicyDefaults::MAX_PASSWORD_LENGTH);
+
+	m_passwordHistoryDepthSettingPtr->SetText("-3");
+	QCOMPARE(m_settingsPasswordPolicyPtr->GetPasswordHistoryDepth(), 0);
+	m_passwordHistoryDepthSettingPtr->SetText("1000");
+	QCOMPARE(m_settingsPasswordPolicyPtr->GetPasswordHistoryDepth(), imtauth::PasswordPolicyDefaults::MAX_PASSWORD_HISTORY_DEPTH_SETTING);
+
+	m_minPasswordLengthSettingPtr->SetText(QString());
+	m_passwordHistoryDepthSettingPtr->SetText(QString());
+}
+
+
+void CPasswordPolicyTest::testSettings_PasswordAges()
+{
+	int daysUntilExpiration = 0;
+	imtauth::CUserInfo userInfo = MakeUserInfo("hash-current", QByteArrayList(), QDateTime::currentDateTimeUtc().addDays(-40));
+
+	// The attribute gives 90 days
+	QCOMPARE(m_settingsPasswordPolicyPtr->GetPasswordLifetimeStatus(userInfo, daysUntilExpiration), imtauth::IPasswordPolicy::LS_OK);
+
+	m_maxPasswordAgeSettingPtr->SetText("30");
+	QCOMPARE(m_settingsPasswordPolicyPtr->GetPasswordLifetimeStatus(userInfo, daysUntilExpiration), imtauth::IPasswordPolicy::LS_EXPIRED);
+
+	// 0 turns the expiry off
+	m_maxPasswordAgeSettingPtr->SetText("0");
+	QCOMPARE(m_settingsPasswordPolicyPtr->GetPasswordLifetimeStatus(userInfo, daysUntilExpiration), imtauth::IPasswordPolicy::LS_OK);
+
+	m_minPasswordAgeSettingPtr->SetText("50");
+	QVERIFY(!m_settingsPasswordPolicyPtr->IsPasswordChangeAllowed(userInfo));
+	m_minPasswordAgeSettingPtr->SetText("10");
+	QVERIFY(m_settingsPasswordPolicyPtr->IsPasswordChangeAllowed(userInfo));
+
+	m_maxPasswordAgeSettingPtr->SetText(QString());
+	m_minPasswordAgeSettingPtr->SetText(QString());
+}
+
+
+void CPasswordPolicyTest::testSettings_ShortMaximumLength()
+{
+	m_shortMaximumMinPasswordLengthSettingPtr->SetText("6");
+
+	const imtauth::IPasswordPolicy::StrengthRules rules = m_shortMaximumPasswordPolicyPtr->GetStrengthRules();
+	QCOMPARE(rules.minLength, 6);
+	QCOMPARE(rules.maxLength, 6);
+
+	QStringList violatedRuleIds;
+	QVERIFY(m_shortMaximumPasswordPolicyPtr->ValidatePasswordStrength("user1", "abcdef", violatedRuleIds));
 }
 
 

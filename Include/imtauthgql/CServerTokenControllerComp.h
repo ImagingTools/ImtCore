@@ -5,10 +5,14 @@
 // STL includes
 #include <functional>
 
+// Qt includes
+#include <QtCore/QMutex>
+
 // ImtCore includes
 #include <imtauth/IClientProductCatalog.h>
 #include <imtauth/IPersonalAccessToken.h>
 #include <imtauth/IPersonalAccessTokenManager.h>
+#include <imtauth/IServerEnrollmentStore.h>
 #include <imtlic/CProductInfo.h>
 #include <imtlic/IProductInfo.h>
 #include <imtsdl/TElementList.h>
@@ -39,6 +43,7 @@ public:
 		I_ASSIGN(m_clientProductCatalogCompPtr, "ClientProductCatalog", "Products whose servers may be given a token of this server", true, "ClientProductCatalog");
 		I_ASSIGN(m_permissionTreeCompPtr, "PermissionTree", "Permissions of this server, given to the roles of the products", true, "PermissionTree");
 		I_ASSIGN(m_receiverCompPtr, "ServerTokenReceiver", "While it takes the servers of products without tokens, the permissions of this server are given without a token too", false, "ServerTokenReceiver");
+		I_ASSIGN(m_enrollmentStoreCompPtr, "EnrollmentStore", "Servers of products that ask to be connected; without it no server can ask", false, "EnrollmentStore");
 	I_END_COMPONENT;
 
 protected:
@@ -73,6 +78,14 @@ protected:
 				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CServerFeatureList OnGetServerTokenFeatures(
 				const sdl::V1_0::imtauth::CGetServerTokenFeaturesGqlRequest& getServerTokenFeaturesRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CRequestServerEnrollmentPayload OnRequestServerEnrollment(
+				const sdl::V1_0::imtauth::CRequestServerEnrollmentGqlRequest& requestServerEnrollmentRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CSetServerEnrollmentStatusPayload OnSetServerEnrollmentStatus(
+				const sdl::V1_0::imtauth::CSetServerEnrollmentStatusGqlRequest& setServerEnrollmentStatusRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
 
@@ -116,11 +129,21 @@ private:
 	*/
 	bool VisitTreeFeatures(const std::function<void(const QByteArray&, const imtlic::IFeatureInfo&)>& visitor) const;
 
+	/**
+		Revoke the working tokens of the product.
+	*/
+	bool RevokeServerTokens(const QByteArray& clientProductId) const;
+	bool HasWorkingServerToken(const QByteArray& clientProductId) const;
+
 private:
 	I_REF(imtauth::IPersonalAccessTokenManager, m_tokenManagerCompPtr);
 	I_REF(imtauth::IClientProductCatalog, m_clientProductCatalogCompPtr);
 	I_REF(imtlic::IProductInfo, m_permissionTreeCompPtr);
 	I_REF(imtservergql::IServerTokenReceiver, m_receiverCompPtr);
+	I_REF(imtauth::IServerEnrollmentStore, m_enrollmentStoreCompPtr);
+
+	// One answer at a time: two requests of the same server must not both create its entry or its token
+	mutable QMutex m_enrollmentMutex;
 };
 
 

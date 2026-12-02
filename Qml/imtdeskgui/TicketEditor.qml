@@ -41,6 +41,26 @@ DocumentViewBase {
 	readonly property bool canLock: accessLevel === "FullAccess"
 	readonly property bool canComment: accessLevel !== "ViewOnly"
 	readonly property bool canEditCoreTicketFields: isNewIssue || accessLevel === "FullAccess"
+
+	// The assignees are users of the authorization server of the desk; hidden where another one is used
+	property bool showAssignees: true
+	// Start and due dates belong to the work on a ticket (tasks), not to the customer request.
+	// Hidden fields are not written back, so the stored dates stay as they are.
+	property bool showSchedule: false
+	// Folding the description and the history keeps the comments in sight
+	property bool descriptionExpanded: true
+
+	// List commands of the projects and the installed products a ticket may be about; empty hides the choice
+	property string projectsCommandId: ""
+	property string projectsTitleField: "name"
+	property string installedProductsCommandId: ""
+	// An installed product is referred to by its catalog ID <ProductId>-<ClientId>
+	property string installedProductsIdField: "productId"
+	property string installedProductsTitleField: "productId"
+	// Field of an installed product holding its project; when set, the project follows the chosen installed product
+	property string installedProductsProjectField: ""
+	readonly property bool projectFromInstalledProduct: installedProductsProjectField !== "" && projectsCommandId !== ""
+														&& editInstalledProductCB.selectedId !== ""
 	
 	// Pending image attachments for comment being composed
 	// Each element: {id: "uuid.ext", preview: "localPreviewUrl"}
@@ -472,6 +492,45 @@ DocumentViewBase {
 		}
 		return fallback
 	}
+
+	// Server ISO timestamp -> "dd.MM.yyyy" for DateInput; only the date part is meaningful.
+	function isoToInputDate(isoStr) {
+		if (!isoStr || String(isoStr).length < 10) return ""
+		var s = String(isoStr)
+		return s.slice(8, 10) + "." + s.slice(5, 7) + "." + s.slice(0, 4)
+	}
+
+	// "dd.MM.yyyy" -> UTC midnight ISO, so the stored date does not shift with the client time zone.
+	// The project of a ticket about an installed product is the project of that product, not a choice.
+	// Returns true if the shown project was changed.
+	function applyProjectOfInstalledProduct() {
+		if (!ticketEditor.projectFromInstalledProduct) {
+			return false
+		}
+		var projectId = editInstalledProductCB.getFieldValue(editInstalledProductCB.selectedId, ticketEditor.installedProductsProjectField)
+		if (projectId === undefined || projectId === editProjectCB.selectedId) {
+			return false
+		}
+		editProjectCB.selectedId = projectId
+		return true
+	}
+
+	function inputDateToIso(dateStr) {
+		if (!dateStr || String(dateStr).length !== 10) return ""
+		var s = String(dateStr)
+		return s.slice(6, 10) + "-" + s.slice(3, 5) + "-" + s.slice(0, 2) + "T00:00:00.000Z"
+	}
+
+	function setScheduleInput(dateInputItem, isoStr) {
+		var value = isoToInputDate(isoStr)
+		if (value === "") {
+			dateInputItem.inputItem.text = ""
+			dateInputItem.dateStr = ""
+		}
+		else {
+			dateInputItem.setDateAsString(value)
+		}
+	}
 	
 	function updateGui() {
 		// Stop updating GUI if user was removed from assignees (readOnly, no new data)
@@ -486,6 +545,12 @@ DocumentViewBase {
 		editTypeCB.currentIndex = findComboIndex(editTypeCB, ticketData.m_ticketType, 1)
 		editPriorityCB.currentIndex = findComboIndex(editPriorityCB, ticketData.m_priority, 1)
 		editStatusCB.currentIndex = findComboIndex(editStatusCB, ticketData.m_status, 0)
+		editWorkflowStatusCB.currentIndex = findComboIndex(editWorkflowStatusCB, ticketData.m_workflowStatus, 0)
+		setScheduleInput(editStartDateInput, ticketData.m_startDate)
+		setScheduleInput(editDueDateInput, ticketData.m_dueDate)
+		editProjectCB.selectedId = ticketData.m_projectId ? String(ticketData.m_projectId) : ""
+		editInstalledProductCB.selectedId = ticketData.m_installedProductId ? String(ticketData.m_installedProductId) : ""
+		applyProjectOfInstalledProduct()
 		editStateReasonCB.currentIndex = findComboIndex(editStateReasonCB, ticketData.m_stateReason, 0)
 		editLockReasonInput.text = ticketData.m_lockReason || ""
 		// Model-driven flip: must not raise the lock confirmation dialog.
@@ -619,6 +684,19 @@ DocumentViewBase {
 		if (editStatusCB.model && editStatusCB.currentIndex >= 0) {
 			ticketData.m_status = editStatusCB.model.getData("id", editStatusCB.currentIndex)
 		}
+		if (editWorkflowStatusCB.model && editWorkflowStatusCB.currentIndex >= 0) {
+			ticketData.m_workflowStatus = editWorkflowStatusCB.model.getData("id", editWorkflowStatusCB.currentIndex)
+		}
+		if (ticketEditor.showSchedule){
+			ticketData.m_startDate = inputDateToIso(editStartDateInput.inputItem.text)
+			ticketData.m_dueDate = inputDateToIso(editDueDateInput.inputItem.text)
+		}
+		if (ticketEditor.projectsCommandId !== ""){
+			ticketData.m_projectId = editProjectCB.selectedId
+		}
+		if (ticketEditor.installedProductsCommandId !== ""){
+			ticketData.m_installedProductId = editInstalledProductCB.selectedId
+		}
 		if (editStateReasonCB.model && editStateReasonCB.currentIndex >= 0) {
 			ticketData.m_stateReason = editStateReasonCB.model.getData("id", editStateReasonCB.currentIndex)
 		}
@@ -685,82 +763,33 @@ DocumentViewBase {
 		onTriggered: ticketEditor._exportChatCopiedState = false
 	}
 	
+	readonly property TicketEnumNames enumNames: TicketEnumNames {}
+
 	TreeItemModel {
 		id: ticketTypeModel
-		Component.onCompleted: {
-			let index = insertNewItem()
-			setData("id", "AccessRequest", index)
-			setData("name", "Access Request", index)
-			
-			index = insertNewItem()
-			setData("id", "SupportRequest", index)
-			setData("name", "Support Request", index)
-			
-			index = insertNewItem()
-			setData("id", "FeatureRequest", index)
-			setData("name", "Feature Request", index)
-			
-			index = insertNewItem()
-			setData("id", "BugReport", index)
-			setData("name", "Bug Report", index)
-		}
+		Component.onCompleted: enumNames.fillModel(ticketTypeModel, enumNames.ticketTypes)
 	}
-	
+
 	TreeItemModel {
 		id: priorityModel
-		Component.onCompleted: {
-			let index = insertNewItem()
-			setData("id", "Low", index)
-			setData("name", "Low", index)
-			
-			index = insertNewItem()
-			setData("id", "Medium", index)
-			setData("name", "Medium", index)
-			
-			index = insertNewItem()
-			setData("id", "High", index)
-			setData("name", "High", index)
-			
-			index = insertNewItem()
-			setData("id", "Critical", index)
-			setData("name", "Critical", index)
-		}
+		Component.onCompleted: enumNames.fillModel(priorityModel, enumNames.priorities)
 	}
-	
+
 	TreeItemModel {
 		id: statusModel
-		Component.onCompleted: {
-			let index = insertNewItem()
-			setData("id", "Open", index)
-			setData("name", "Open", index)
-			
-			index = insertNewItem()
-			setData("id", "Closed", index)
-			setData("name", "Closed", index)
-		}
+		Component.onCompleted: enumNames.fillModel(statusModel, enumNames.statuses)
 	}
-	
+
+	TreeItemModel {
+		id: workflowStatusModel
+		Component.onCompleted: enumNames.fillModel(workflowStatusModel, enumNames.workflowStatuses)
+	}
+
 	TreeItemModel {
 		id: stateReasonModel
-		Component.onCompleted: {
-			let index = insertNewItem()
-			setData("id", "None", index)
-			setData("name", "None", index)
-			
-			index = insertNewItem()
-			setData("id", "Completed", index)
-			setData("name", "Completed", index)
-			
-			index = insertNewItem()
-			setData("id", "NotPlanned", index)
-			setData("name", "Not Planned", index)
-			
-			index = insertNewItem()
-			setData("id", "Reopened", index)
-			setData("name", "Reopened", index)
-		}
+		Component.onCompleted: enumNames.fillModel(stateReasonModel, enumNames.stateReasons)
 	}
-	
+
 	TreeItemModel {
 		id: entityTypeModel
 	}
@@ -1063,14 +1092,33 @@ DocumentViewBase {
 								width: parent.width
 								spacing: 4
 								
+								CollapsibleSectionHeader {
+									title: qsTr("Description")
+									textColor: editView.sectionLabelColor
+									expanded: ticketEditor.descriptionExpanded
+									onToggled: ticketEditor.descriptionExpanded = !ticketEditor.descriptionExpanded
+								}
+
+								// Folded: the first line only; a click unfolds it
 								Text {
-									text: qsTr("Description")
+									visible: !ticketEditor.descriptionExpanded
+									width: parent.width
+									text: editDescriptionInput.text.length > 0 ? editDescriptionInput.text.split("\n")[0] : qsTr("No description")
+									elide: Text.ElideRight
+									maximumLineCount: 1
+									textFormat: Text.PlainText
 									font.pixelSize: Style.fontSizeM
-									font.bold: true
-									color: editView.sectionLabelColor
+									color: Style.inactiveTextColor
+
+									MouseArea {
+										anchors.fill: parent
+										cursorShape: Qt.PointingHandCursor
+										onClicked: ticketEditor.descriptionExpanded = true
+									}
 								}
 
 								Rectangle {
+									visible: ticketEditor.descriptionExpanded
 									// Test instrumentation: this bordered box (Flickable+raw TextEdit, not
 									// the standard CustomTextField wrapper) had no objectName pair at all;
 									// the container needs one so gui.fill()'s own container-then-nested-
@@ -1228,6 +1276,20 @@ DocumentViewBase {
 									}
 								}
 							}
+
+							TicketHistoryPanel {
+								id: historyPanel
+								visible: !ticketEditor.isNewIssue
+								width: parent.width
+								ticketId: (ticketEditor.ticketData && !ticketEditor.isNewIssue) ? String(ticketEditor.ticketData.m_id || "") : ""
+								canAddResult: ticketEditor.canEdit
+								onResultAdded: {
+									if (workflowStatus !== "") {
+										// Keep the open document in sync, so its next save does not revert the status.
+										editWorkflowStatusCB.currentIndex = ticketEditor.findComboIndex(editWorkflowStatusCB, workflowStatus, editWorkflowStatusCB.currentIndex)
+									}
+								}
+							}
 							
 						}
 					}
@@ -1330,13 +1392,14 @@ DocumentViewBase {
 										model: priorityModel
 										changeable: ticketEditor.canEditCoreTicketFields
 										onCurrentIndexChanged: ticketEditor.doUpdateModel()
-										KeyNavigation.tab: editStatusCB
+										KeyNavigation.tab: editWorkflowStatusCB
 										KeyNavigation.backtab: editTypeCB
 									}
 								}
 
 								Column {
-									visible: !ticketEditor.isNewIssue
+									// Kept for the status badge; the workflow status below drives Open/Closed on the server.
+									visible: false
 									width: parent.width
 									spacing: 4
 									
@@ -1353,16 +1416,142 @@ DocumentViewBase {
 										height: Style.buttonHeightM
 										currentIndex: 0
 										model: statusModel
+										changeable: false
+									}
+								}
+
+								Column {
+									visible: !ticketEditor.isNewIssue
+									width: parent.width
+									spacing: 4
+
+									Text {
+										text: qsTr("Status")
+										font.pixelSize: Style.fontSizeM
+										color: editView.sectionLabelColor
+									}
+
+									ComboBox {
+										id: editWorkflowStatusCB
+										objectName: "TicketWorkflowStatusCombo"
+										width: parent.width
+										height: Style.buttonHeightM
+										currentIndex: 0
+										model: workflowStatusModel
 										changeable: ticketEditor.canEdit
 										onCurrentIndexChanged: ticketEditor.doUpdateModel()
 										KeyNavigation.tab: editLockedCB
 										KeyNavigation.backtab: editPriorityCB
 									}
 								}
+
+								Column {
+									visible: ticketEditor.showSchedule
+									width: parent.width
+									spacing: 4
+
+									Text {
+										text: qsTr("Start date")
+										font.pixelSize: Style.fontSizeM
+										color: editView.sectionLabelColor
+									}
+
+									DateInput {
+										id: editStartDateInput
+										objectName: "TicketStartDateInput"
+										width: parent.width
+										hasTitle: false
+										canShowCurrentDate: false
+										readOnly: !ticketEditor.canEditCoreTicketFields
+										onDateChanged: ticketEditor.doUpdateModel()
+									}
+
+									Text {
+										text: qsTr("Due date")
+										font.pixelSize: Style.fontSizeM
+										color: editView.sectionLabelColor
+									}
+
+									DateInput {
+										id: editDueDateInput
+										objectName: "TicketDueDateInput"
+										width: parent.width
+										hasTitle: false
+										canShowCurrentDate: false
+										readOnly: !ticketEditor.canEditCoreTicketFields
+										onDateChanged: ticketEditor.doUpdateModel()
+									}
+								}
 							}
 						
+							// What the ticket is about: a project and an installed product
+							Column {
+								visible: ticketEditor.projectsCommandId !== "" || ticketEditor.installedProductsCommandId !== ""
+								width: parent.width
+								spacing: 4
+
+								Text {
+									visible: editProjectCB.visible
+									text: qsTr("Project")
+									font.pixelSize: Style.fontSizeM
+									color: editView.sectionLabelColor
+								}
+
+								CollectionComboBox {
+									id: editProjectCB
+									objectName: "TicketProjectCombo"
+									visible: ticketEditor.projectsCommandId !== ""
+									width: parent.width
+									height: Style.buttonHeightM
+									commandId: ticketEditor.projectsCommandId
+									titleField: ticketEditor.projectsTitleField
+									changeable: ticketEditor.canEditCoreTicketFields && !ticketEditor.projectFromInstalledProduct
+									onEdited: ticketEditor.doUpdateModel()
+								}
+
+								Text {
+									visible: editProjectCB.visible && ticketEditor.projectFromInstalledProduct
+									width: parent.width
+									text: qsTr("Set by the installed product")
+									wrapMode: Text.Wrap
+									font.pixelSize: Style.fontSizeS
+									color: Style.inactiveTextColor
+								}
+
+								Text {
+									visible: editInstalledProductCB.visible
+									text: qsTr("Installed product")
+									font.pixelSize: Style.fontSizeM
+									color: editView.sectionLabelColor
+								}
+
+								CollectionComboBox {
+									id: editInstalledProductCB
+									objectName: "TicketInstalledProductCombo"
+									visible: ticketEditor.installedProductsCommandId !== ""
+									width: parent.width
+									height: Style.buttonHeightM
+									commandId: ticketEditor.installedProductsCommandId
+									idField: ticketEditor.installedProductsIdField
+									titleField: ticketEditor.installedProductsTitleField
+									extraFields: ticketEditor.installedProductsProjectField !== "" ? [ticketEditor.installedProductsProjectField] : []
+									changeable: ticketEditor.canEditCoreTicketFields
+									onEdited: {
+										ticketEditor.applyProjectOfInstalledProduct()
+										ticketEditor.doUpdateModel()
+									}
+									// The list arrives after the ticket: take the project of its product then
+									onLoaded: {
+										if (ticketEditor.applyProjectOfInstalledProduct() && ticketEditor.canEditCoreTicketFields && !ticketEditor.guiIsBlocked()) {
+											ticketEditor.doUpdateModel()
+										}
+									}
+								}
+							}
+
 							// Row 2: Assignees (multi-select with chips)
 							Column {
+								visible: ticketEditor.showAssignees
 								width: parent.width
 								spacing: 4
 								

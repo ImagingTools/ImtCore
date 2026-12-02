@@ -20,6 +20,7 @@
 
 // ImtCore includes
 #include <imtbase/imtbase.h>
+#include <imtclientgql/imtclientgql.h>
 #include <imtgql/CGqlResponse.h>
 #include <imtgql/CGqlRequest.h>
 #include <imtrest/CWebSocketRequest.h>
@@ -68,10 +69,7 @@ QByteArray CWebSocketClientComp::BuildRequestEnvelope(const GqlRequestPtr& reque
 	}
 	dataObject["headers"] = headersObject;
 
-	QString clientId;
-	if (m_clientIdCompPtr.IsValid()){
-		clientId = m_clientIdCompPtr->GetText();
-	}
+	const QString clientId = GetClientId();
 	if (!clientId.isEmpty()){
 		dataObject["clientid"] = clientId;
 	}
@@ -252,7 +250,9 @@ void CWebSocketClientComp::OnComponentCreated()
 	m_silenceTimer.setSingleShot(true);
 	m_silenceTimer.setInterval(qMax(0, *m_silenceTimeoutAttrPtr) * 1000);
 
-	if (m_clientIdCompPtr.IsValid()){
+	// A prefixed client-ID is a setting of the installation: it is not invented here
+	const bool isPrefixed = m_clientIdAttrPtr.IsValid() && !QByteArray(*m_clientIdAttrPtr).isEmpty();
+	if (m_clientIdCompPtr.IsValid() && !isPrefixed){
 		QString clientId = m_clientIdCompPtr->GetText();
 		if (clientId.isEmpty()){
 			clientId = QUuid::createUuid().toString(QUuid::WithoutBraces).toUtf8();
@@ -329,14 +329,7 @@ void CWebSocketClientComp::OnWebSocketConnected()
 
 	SendInfoMessage(0, "WebSocket connected", "CWebSocketClientComp");
 
-	QString clientId;
-	if (m_clientIdAttrPtr.IsValid()){
-		clientId = *m_clientIdAttrPtr;
-	}
-
-	if (m_clientIdCompPtr.IsValid()){
-		clientId = m_clientIdCompPtr->GetText();
-	}
+	const QString clientId = GetClientId();
 
 	QString body = "{ \"type\": \"connection_init\" %1}";
 	if (clientId.isEmpty()){
@@ -521,6 +514,22 @@ void CWebSocketClientComp::OnWebSocketTextMessageReceived(const QString& message
 void CWebSocketClientComp::OnWebSocketBinaryMessageReceived(const QByteArray& /*message*/)
 {
 	RestartSilenceTimer();
+}
+
+
+QString CWebSocketClientComp::GetClientId() const
+{
+	const QString attributeClientId = m_clientIdAttrPtr.IsValid() ? QString::fromUtf8(*m_clientIdAttrPtr) : QString();
+	if (!m_clientIdCompPtr.IsValid()){
+		return attributeClientId;
+	}
+
+	if (attributeClientId.isEmpty()){
+		return m_clientIdCompPtr->GetText();
+	}
+
+	// The installation of a product: the same name the remote server gave it when it enrolled
+	return attributeClientId + '-' + QString::fromUtf8(GetInstallationClientId(m_clientIdCompPtr->GetText()));
 }
 
 
