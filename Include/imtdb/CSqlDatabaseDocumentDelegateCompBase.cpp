@@ -265,7 +265,13 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CSqlDatabaseDocumentDelegateCompB
 
 	// Only the creating organization owns the document; a revision saved by an organization it is shared with adds no binding
 	if (!retVal.query.isEmpty() && operationContextPtr != nullptr){
-		retVal.query += CreateTenantBindingInsertQuery(operationContextPtr->GetTenantId(), objectId, operationContextPtr);
+		const QByteArray bindingQuery = CreateTenantBindingInsertQuery(operationContextPtr->GetTenantId(), objectId, operationContextPtr);
+		if (InsertTenantBindingBeforeDocument()){
+			retVal.query.prepend(bindingQuery);
+		}
+		else{
+			retVal.query += bindingQuery;
+		}
 	}
 
 	retVal.objectName = objectName;
@@ -737,11 +743,30 @@ bool CSqlDatabaseDocumentDelegateCompBase::RestoreRevision(
 							/*6*/ CreateJsonExtractSql(s_revisionInfoColumn, s_revisionNumberKey, QMetaType::Int),
 							/*7*/ QString::number(revision)).toUtf8();
 
-	QSqlError sqlError;
-	m_databaseEngineCompPtr->ExecSqlQuery(query, &sqlError);
-	if (sqlError.type() != QSqlError::NoError){
-		SendErrorMessage(0, sqlError.text(), "Database collection");
+	if (!m_databaseEngineCompPtr->BeginTransaction()){
+		changeNotifier.Abort();
+		return false;
+	}
 
+	const QStringList statements = imtdb::SplitSqlStatements(QString::fromUtf8(query));
+	for (const QString& statement : statements){
+		if (statement.isEmpty()){
+			continue;
+		}
+
+		QSqlError sqlError;
+		m_databaseEngineCompPtr->ExecSqlQuery(statement.toUtf8(), &sqlError);
+		if (sqlError.type() != QSqlError::NoError){
+			m_databaseEngineCompPtr->CancelTransaction();
+			changeNotifier.Abort();
+			SendErrorMessage(0, sqlError.text(), "Database collection");
+			return false;
+		}
+	}
+
+	if (!m_databaseEngineCompPtr->FinishTransaction()){
+		m_databaseEngineCompPtr->CancelTransaction();
+		changeNotifier.Abort();
 		return false;
 	}
 
@@ -987,6 +1012,12 @@ bool CSqlDatabaseDocumentDelegateCompBase::ClearDependentMetaInfo(const MetaFiel
 
 
 // protected methods
+
+bool CSqlDatabaseDocumentDelegateCompBase::InsertTenantBindingBeforeDocument() const
+{
+	return false;
+}
+
 
 QVariantMap CSqlDatabaseDocumentDelegateCompBase::GetAdditionalInsertValues(const istd::IChangeable& /*object*/) const
 {
