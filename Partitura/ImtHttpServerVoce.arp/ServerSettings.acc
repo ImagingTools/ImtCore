@@ -67,6 +67,9 @@
                     <AttributeInfo Id="HostName" Type="Id" ExportId="DefaultDatabaseHost">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="PasswordParam" Type="Reference" ExportId="DatabasePasswordParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="Pasword" Type="Id" ExportId="DefaultDatabasePassword">
                         <Data IsEnabled="true" Value="root"/>
                     </AttributeInfo>

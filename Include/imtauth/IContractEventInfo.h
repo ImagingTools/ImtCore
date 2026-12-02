@@ -10,6 +10,11 @@
 #include <iser/IObject.h>
 #include <istd/TSmartPtr.h>
 
+// <windows.h> maps GetUserName to GetUserNameW, which breaks linking against the library built without it
+#ifdef GetUserName
+#undef GetUserName
+#endif
+
 
 namespace imtauth
 {
@@ -48,13 +53,26 @@ public:
 		ET_SUPERSEDED,
 		ET_PRIVATE_INFO_CHANGED,
 		ET_ALLOCATION_GROUPS_CHANGED,
-		ET_REMINDER_SENT
+		ET_REMINDER_SENT,
+		/// The party decided who of it sees the documents shared with it under the contract
+		ET_DOCUMENT_DISTRIBUTION_CHANGED,
+		/// A party shared documents with another one under the contract
+		ET_DOCUMENTS_SHARED,
+		/// A party changed the level, the validity or the message of its shares
+		ET_DOCUMENT_SHARES_CHANGED,
+		/// A party took back documents it shared
+		ET_DOCUMENT_SHARES_REVOKED,
+		/// The receiving party refused shared documents
+		ET_DOCUMENT_SHARES_DECLINED,
+		/// The receiving party took refused documents again
+		ET_DOCUMENT_SHARES_ACCEPTED
 	};
 
 	I_DECLARE_ENUM(EventType, ET_CREATED, ET_UPDATED, ET_PARTY_ADDED, ET_SUBMITTED, ET_CANCELLED, ET_CHANGES_REQUESTED, ET_APPROVED,
 				ET_SIGNED, ET_DECLINED, ET_CONCLUDED, ET_ATTACHMENT_ADDED, ET_ATTACHMENT_REPLACED, ET_NOTICE_GIVEN, ET_NOTICE_REVOKED,
 				ET_WITHDRAWN, ET_NON_RENEWAL_NOTICE, ET_PERMISSIONS_GIVEN, ET_PERMISSIONS_WITHDRAWN, ET_SUPERSEDED, ET_PRIVATE_INFO_CHANGED,
-				ET_ALLOCATION_GROUPS_CHANGED, ET_REMINDER_SENT);
+				ET_ALLOCATION_GROUPS_CHANGED, ET_REMINDER_SENT, ET_DOCUMENT_DISTRIBUTION_CHANGED, ET_DOCUMENTS_SHARED,
+				ET_DOCUMENT_SHARES_CHANGED, ET_DOCUMENT_SHARES_REVOKED, ET_DOCUMENT_SHARES_DECLINED, ET_DOCUMENT_SHARES_ACCEPTED);
 
 	virtual QByteArray GetEventId() const = 0;
 	virtual void SetEventId(const QByteArray& value) = 0;
@@ -90,10 +108,16 @@ public:
 	virtual void SetSubjectId(const QByteArray& value) = 0;
 
 	/**
-		Seen only by the organization of the event
+		Seen only by the organization of the event, and by its peer if one is set
 	*/
 	virtual bool IsPrivate() const = 0;
 	virtual void SetPrivate(bool value) = 0;
+
+	/**
+		The other organization a private event is between, e.g. the one documents are shared with
+	*/
+	virtual QByteArray GetPeerTenantId() const = 0;
+	virtual void SetPeerTenantId(const QByteArray& value) = 0;
 };
 
 

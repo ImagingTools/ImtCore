@@ -3,6 +3,7 @@ import QtQuick 2.12
 import Acf 1.0
 import com.imtcore.imtqml 1.0
 import imtgui 1.0
+import imtcontrols 1.0
 import imtdocgui 1.0
 import imtauthgui 1.0
 import imtauthTenantsSdl 1.0
@@ -40,6 +41,9 @@ DocumentViewBase {
 
 	// Injected transport implementing the ContractsApiClient contract: the contracts, their catalogs and the directory
 	property var contractsApiClient: null
+
+	// Injected factory of the representation controller of the General page of a stored organization (TenantPropertiesRepresentationController)
+	property Component propertiesControllerComp: null
 	property string contractToOpenId: ""
 	signal contractOpenHandled()
 
@@ -163,12 +167,42 @@ DocumentViewBase {
 			callback(false)
 			return
 		}
-		container.__closeCurrentEditor(function(closed){
-			if (closed)
-				container.__closeEditorsFrom(0, callback)
-			else
+		container.__confirmGeneralChangesLost(function(confirmed){
+			if (!confirmed){
 				callback(false)
+				return
+			}
+			container.__closeCurrentEditor(function(closed){
+				if (closed)
+					container.__closeEditorsFrom(0, callback)
+				else
+					callback(false)
+			})
 		})
+	}
+
+	// The form of the General page is saved by its own button: leaving it unsaved is asked about
+	function __confirmGeneralChangesLost(callback){
+		var generalPage = multiPageView.getPageById("General")
+		if (!generalPage || generalPage.hasUnsavedChanges !== true){
+			callback(true)
+			return
+		}
+		ModalDialogManager.showConfirmationDialog(
+			qsTr("Discard the changes?"),
+			qsTr("The changes of the organization are not saved."),
+			function(result){
+				callback(result === Enums.yes)
+			})
+	}
+
+	// The General page of a stored organization is a view of the document with its own representation
+	function __connectGeneralPage(page){
+		if (stateManager_.isNewTenant || !container.propertiesControllerComp)
+			return
+		if (!container.documentManager || container.documentId === "" || typeof container.documentManager.onEmbeddedViewCreated !== "function")
+			return
+		container.documentManager.onEmbeddedViewCreated(container.documentId, page, "Properties", container.propertiesControllerComp)
 	}
 
 	// --- Composition root ---
@@ -184,8 +218,9 @@ DocumentViewBase {
 			container.apiClient.rolePermissionsTenantId = container.tenantData.m_id
 		stateManager_.loadMembersFromModel()
 		stateManager_.loadInvitationsFromModel()
-		var generalPage = multiPageView.getPageByIndex(0)
-		if (generalPage)
+		// The General page of a stored organization reads its own representation
+		var generalPage = multiPageView.getPageById("General")
+		if (generalPage && stateManager_.isNewTenant)
 			generalPage.doUpdateGui()
 		var permissionsPage = multiPageView.getPageById("Permissions")
 		if (permissionsPage)
@@ -194,8 +229,9 @@ DocumentViewBase {
 
 	// Runs inside this editor's change transaction on the shared model, so the pages must not open their own.
 	function updateModel() {
-		var generalPage = multiPageView.getPageByIndex(0)
-		if (generalPage)
+		// A stored organization changes the properties of the General page by its own command
+		var generalPage = multiPageView.getPageById("General")
+		if (generalPage && stateManager_.isNewTenant)
 			generalPage.updateModel()
 		// The permissions page writes its selection itself when it changes; rewriting it here made every commit,
 		// the one of Save included, a change of the model
@@ -204,13 +240,44 @@ DocumentViewBase {
 	}
 
 	// --- Multi-page navigation ---
+	// The create/edit editor of a section is shown over the sections, as the next level of a stack (see SimpleCollectionPage.editorHost)
+	property var __sectionEditor: null
+
+	function openSectionEditor(editorComponent){
+		container.closeSectionEditor(container.__sectionEditor)
+		var editor = editorComponent.createObject(sectionEditorArea)
+		editor.anchors.fill = sectionEditorArea
+		container.__sectionEditor = editor
+		return editor
+	}
+
+	function closeSectionEditor(editor){
+		if (!editor)
+			return
+		if (container.__sectionEditor === editor)
+			container.__sectionEditor = null
+		editor.destroy()
+	}
+
+	Item {
+		id: sectionEditorArea
+		anchors.fill: parent
+		visible: container.__sectionEditor !== null
+	}
+
 	MultiPageView {
 		id: multiPageView
 		anchors.fill: parent
 		panelWidth: Style.sizeHintXXS
+		visible: container.__sectionEditor === null
 
 		onCurrentIndexChanged: {
 			container.updateSubHeaders()
+		}
+
+		onPageLoaded: {
+			if (pageId === "General")
+				container.__connectGeneralPage(pageItem)
 		}
 
 		// Three groups: the organization itself, its people, its links to other organizations
@@ -474,8 +541,10 @@ DocumentViewBase {
 	Component {
 		id: generalPageComp
 
+		// A new organization is the model itself; a stored one gets its representation when the page is connected to the document
 		TenantGeneralPage {
-			model: container.tenantData
+			model: stateManager_.isNewTenant ? container.tenantData : null
+			tenantData: container.tenantData
 			stateManager: stateManager_
 		}
 	}
@@ -488,6 +557,7 @@ DocumentViewBase {
 			stateManager: stateManager_
 			apiClient: container.apiClient
 			headerHost: container.__headerHost ? container : null
+			editorHost: container.__headerHost ? container : null
 		}
 	}
 
@@ -499,6 +569,7 @@ DocumentViewBase {
 			stateManager: stateManager_
 			apiClient: container.apiClient
 			headerHost: container.__headerHost ? container : null
+			editorHost: container.__headerHost ? container : null
 		}
 	}
 
@@ -510,6 +581,7 @@ DocumentViewBase {
 			stateManager: stateManager_
 			apiClient: container.apiClient
 			headerHost: container.__headerHost ? container : null
+			editorHost: container.__headerHost ? container : null
 		}
 	}
 
@@ -549,6 +621,7 @@ DocumentViewBase {
 			contractsApiClient: container.contractsApiClient
 			canEditProfile: stateManager_.canEditDirectoryProfile
 			headerHost: container.__headerHost ? container : null
+			editorHost: container.__headerHost ? container : null
 
 			onProfileRequested: {
 				container.__openPage("Discovery")
@@ -587,6 +660,7 @@ DocumentViewBase {
 			apiClient: container.apiClient
 			contractsApiClient: container.contractsApiClient
 			headerHost: container.__headerHost ? container : null
+			editorHost: container.__headerHost ? container : null
 			contractToOpenId: container.contractToOpenId
 			onContractOpenHandled: container.contractOpenHandled()
 		}
@@ -600,6 +674,7 @@ DocumentViewBase {
 			stateManager: stateManager_
 			contractsApiClient: container.contractsApiClient
 			headerHost: container.__headerHost ? container : null
+			editorHost: container.__headerHost ? container : null
 		}
 	}
 
@@ -611,6 +686,7 @@ DocumentViewBase {
 			stateManager: stateManager_
 			contractsApiClient: container.contractsApiClient
 			headerHost: container.__headerHost ? container : null
+			editorHost: container.__headerHost ? container : null
 		}
 	}
 
@@ -622,6 +698,7 @@ DocumentViewBase {
 			stateManager: stateManager_
 			apiClient: container.apiClient
 			headerHost: container.__headerHost ? container : null
+			editorHost: container.__headerHost ? container : null
 		}
 	}
 }

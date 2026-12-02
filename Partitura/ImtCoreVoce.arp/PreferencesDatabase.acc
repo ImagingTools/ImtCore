@@ -92,6 +92,9 @@
                     <AttributeInfo Id="HostName" Type="Id" ExportId="HostName">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="PasswordParam" Type="Reference" ExportId="DatabasePasswordParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="Pasword" Type="Id" ExportId="Pasword">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>

@@ -96,7 +96,7 @@ QSqlQuery CDuckDatabaseEngineComp::ExecSqlQuery(const QByteArray& queryString, Q
 
 	if (IsVerboseEnabled()){
 		qDebug().noquote() << QStringLiteral("[DuckDb] exec: %1 ms, query: %2")
-					.arg(execTimer.elapsed()).arg(QString(queryString.left(80)).simplified());
+					.arg(execTimer.elapsed()).arg(imtdb::RedactSqlForLog(QString::fromUtf8(queryString)).left(80).simplified());
 	}
 
 	const QSqlError queryError = retVal.lastError();
@@ -105,7 +105,7 @@ QSqlQuery CDuckDatabaseEngineComp::ExecSqlQuery(const QByteArray& queryString, Q
 	}
 
 	if (!success){
-		SendErrorMessage(0, QStringLiteral("Database query failed: '%1', SQL-statement: '%2'").arg(queryError.text(), QString(queryString)), __FILE__);
+		SendErrorMessage(0, QStringLiteral("Database query failed: '%1', SQL-statement: '%2'").arg(queryError.text(), imtdb::RedactSqlForLog(QString::fromUtf8(queryString))), __FILE__);
 	}
 
 	return retVal;
@@ -146,7 +146,7 @@ QSqlQuery CDuckDatabaseEngineComp::ExecSqlQuery(
 
 	if (IsVerboseEnabled()){
 		qDebug().noquote() << QStringLiteral("[DuckDb] exec: %1 ms, query: %2")
-					.arg(execTimer.elapsed()).arg(QString(queryString.left(80)).simplified());
+					.arg(execTimer.elapsed()).arg(imtdb::RedactSqlForLog(QString::fromUtf8(queryString)).left(80).simplified());
 	}
 
 	const QSqlError queryError = retVal.lastError();
@@ -155,7 +155,7 @@ QSqlQuery CDuckDatabaseEngineComp::ExecSqlQuery(
 	}
 
 	if (!success){
-		SendErrorMessage(0, QStringLiteral("Database query failed: '%1', SQL-statement: '%2'").arg(queryError.text(), QString(queryString)), __FILE__);
+		SendErrorMessage(0, QStringLiteral("Database query failed: '%1', SQL-statement: '%2'").arg(queryError.text(), imtdb::RedactSqlForLog(QString::fromUtf8(queryString))), __FILE__);
 	}
 
 	return retVal;

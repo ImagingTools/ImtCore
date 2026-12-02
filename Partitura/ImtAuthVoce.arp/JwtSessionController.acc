@@ -26,7 +26,7 @@
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="Object" Type="Reference" ExportId="">
-                        <Data IsEnabled="true" Value="Uuid"/>
+                        <Data IsEnabled="true" Value="SecretKey"/>
                     </AttributeInfo>
                     <AttributeInfo Id="RuntimeStatus" Type="Reference" ExportId="RuntimeStatus">
                         <Data IsEnabled="false"/>
@@ -53,7 +53,7 @@
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="SecretKeyParam" Type="Reference" ExportId="">
-                        <Data IsEnabled="true" Value="Uuid"/>
+                        <Data IsEnabled="true" Value="SecretKey"/>
                     </AttributeInfo>
                     <AttributeInfo Id="SessionCollection" Type="Reference" ExportId="SessionCollection">
                         <Data IsEnabled="false"/>
@@ -64,13 +64,35 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
-        <Element Id="SessionInfo" PackageId="ImtAuthPck" ComponentId="SessionInfo">
-            <Data IsEnabled="true" Flags="2">
-                <AttributeInfoMap/>
+        <Element Id="SecretKey" PackageId="ImtCryptPck" ComponentId="SecretParam">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="ArchiveTagId" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="Name"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="CacheSeconds" Type="Integer" ExportId="">
+                        <Data IsEnabled="true" Value="60"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="GeneratedLength" Type="Integer" ExportId="">
+                        <Data IsEnabled="true" Value="32"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="MigrateLegacyValue" Type="Boolean" ExportId="">
+                        <Data IsEnabled="true" Value="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SecretName" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="jwt/key"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SecretStore" Type="Reference" ExportId="SecretStore">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
             </Data>
         </Element>
-        <Element Id="Uuid" PackageId="BasePck" ComponentId="Uuid">
-            <Data IsEnabled="true" Flags="0">
+        <Element Id="SessionInfo" PackageId="ImtAuthPck" ComponentId="SessionInfo">
+            <Data IsEnabled="true" Flags="2">
                 <AttributeInfoMap/>
             </Data>
         </Element>

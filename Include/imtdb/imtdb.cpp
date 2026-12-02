@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
 #include <imtdb/imtdb.h>
 
+
 // Qt includes
 #include <QtCore/QDateTime>
+#include <QtCore/QRegularExpression>
 #include <QtCore/QTimeZone>
 #include <QtCore/QUuid>
 #include <QtCore/QVariant>
@@ -47,6 +49,163 @@ QString EscapeSql(const QString& value)
 }
 
 
+QStringList SplitSqlStatements(const QString& sqlQuery)
+{
+	enum State
+	{
+		S_CODE,
+		S_LITERAL,
+		S_IDENTIFIER,
+		S_LINE_COMMENT,
+		S_BLOCK_COMMENT
+	};
+
+	QStringList statements;
+	QString statement;
+	State state = S_CODE;
+
+	const int length = sqlQuery.length();
+	for (int i = 0; i < length; ++i){
+		const QChar character = sqlQuery.at(i);
+		const QChar nextCharacter = (i + 1 < length) ? sqlQuery.at(i + 1) : QChar();
+
+		switch (state){
+		case S_CODE:
+			if (character == ';'){
+				if (!statement.trimmed().isEmpty()){
+					statements.append(statement);
+				}
+				statement.clear();
+
+				continue;
+			}
+
+			if (character == '\''){
+				state = S_LITERAL;
+			}
+			else if (character == '"'){
+				state = S_IDENTIFIER;
+			}
+			else if (character == '-' && nextCharacter == '-'){
+				state = S_LINE_COMMENT;
+			}
+			else if (character == '/' && nextCharacter == '*'){
+				// Both characters are taken, so "/*/" does not end the comment
+				state = S_BLOCK_COMMENT;
+				statement.append(character);
+				statement.append(nextCharacter);
+				++i;
+
+				continue;
+			}
+			break;
+
+		case S_LITERAL:
+		case S_IDENTIFIER:
+			if (character == ((state == S_LITERAL) ? '\'' : '"')){
+				// A doubled quote is an escaped one and stays inside
+				if (nextCharacter == character){
+					statement.append(character);
+					++i;
+				}
+				else{
+					state = S_CODE;
+				}
+			}
+			break;
+
+		case S_LINE_COMMENT:
+			if (character == '\n'){
+				state = S_CODE;
+			}
+			break;
+
+		case S_BLOCK_COMMENT:
+			if (character == '*' && nextCharacter == '/'){
+				state = S_CODE;
+				statement.append(character);
+				statement.append(nextCharacter);
+				++i;
+
+				continue;
+			}
+			break;
+		}
+
+		statement.append(character);
+	}
+
+	if (!statement.trimmed().isEmpty()){
+		statements.append(statement);
+	}
+
+	return statements;
+}
+
+
+QString RedactSqlForLog(const QString& sqlQuery)
+{
+	static const QRegularExpression s_hexExpression(QStringLiteral("[0-9a-fA-F]{32,}"));
+
+	QString retVal;
+	retVal.reserve(sqlQuery.length());
+
+	const int length = sqlQuery.length();
+	int i = 0;
+	while (i < length){
+		const QChar character = sqlQuery.at(i);
+
+		// An identifier is copied as it is, so a quote in it does not start a literal
+		if (character == '"'){
+			const int end = sqlQuery.indexOf('"', i + 1);
+			const int next = (end < 0) ? length : end + 1;
+			retVal.append(sqlQuery.mid(i, next - i));
+			i = next;
+
+			continue;
+		}
+
+		if (character != '\''){
+			retVal.append(character);
+			++i;
+
+			continue;
+		}
+
+		// A literal; a doubled quote is an escaped one and stays inside
+		QString literal;
+		int index = i + 1;
+		while (index < length){
+			if (sqlQuery.at(index) == '\''){
+				if (index + 1 < length && sqlQuery.at(index + 1) == '\''){
+					literal.append('\'');
+					index += 2;
+
+					continue;
+				}
+
+				break;
+			}
+
+			literal.append(sqlQuery.at(index));
+			++index;
+		}
+
+		const bool isSensitive = literal.length() > 40 || literal.contains('$') || s_hexExpression.match(literal).hasMatch();
+		if (isSensitive){
+			retVal.append(QStringLiteral("'<redacted: %1 chars>'").arg(literal.length()));
+		}
+		else{
+			retVal.append(sqlQuery.mid(i, qMin(index + 1, length) - i));
+		}
+
+		i = index + 1;
+	}
+
+	return retVal;
+}
+
+
 QString QuoteIdentifier(const QString& identifier)
 {
 	QString escaped = identifier;
@@ -57,8 +216,14 @@ QString QuoteIdentifier(const QString& identifier)
 
 QByteArray VariantToByteArray(const QVariant& value)
 {
+	// A NULL column is no value, whatever its type: a NULL uuid would read as the zero UUID
+	if (value.isNull()){
+		return QByteArray();
+	}
+
 	if (value.typeId() == QMetaType::QUuid){
-		return value.value<QUuid>().toByteArray(QUuid::WithoutBraces);
+		const QUuid uuid = value.value<QUuid>();
+		return uuid.isNull() ? QByteArray() : uuid.toByteArray(QUuid::WithoutBraces);
 	}
 
 	return value.toByteArray();

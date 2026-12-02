@@ -10,7 +10,12 @@
 // ImtCore includes
 #include <imtauth/CUserInfo.h>
 #include <imtauth/IUserInfo.h>
+#include <imtauth/PasswordHashUtils.h>
 #include <imtauth/PasswordPolicyUtils.h>
+#include <imtauth/SecurityAudit.h>
+#include <imtdoc/CDocumentClosedEvent.h>
+#include <imtdoc/CDocumentCreatedEvent.h>
+#include <imtdoc/CDocumentOpenedEvent.h>
 #include <imtdoc/CDocumentSavedEvent.h>
 #include <imtdoc/imtdoc.h>
 #include <imtgql/IGqlContext.h>
@@ -118,6 +123,17 @@ sdl::V1_0::imtauth::CUserData CUserCollectionDocumentServiceComp::OnGetUserRepre
 		systemEntry.name = systemInfo.systemName;
 		systemEntry.enabled = systemInfo.enabled;
 		response.systemInfos->push_back(systemEntry);
+	}
+
+	// The lock is kept by the login, not by the document
+	if (m_accountLockoutControllerCompPtr.IsValid() && !userPtr->GetId().isEmpty()){
+		qint64 remainingSecs = 0;
+		sdl::V1_0::imtauth::CAccountLock accountLock;
+		accountLock.locked = m_accountLockoutControllerCompPtr->IsAccountLocked(userPtr->GetId(), &remainingSecs);
+		if (*accountLock.locked){
+			accountLock.remainingSecs = int(remainingSecs);
+		}
+		response.accountLock = accountLock;
 	}
 
 	return response;
@@ -276,26 +292,70 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 	// Handle password: hash when user is in internal system (empty systemId, enabled)
 	if (userData.password){
 		QByteArray username = userPtr->GetId();
-		if (!username.isEmpty() && m_hashCalculatorCompPtr.IsValid()){
+		if (!username.isEmpty()){
 			for (const imtauth::IUserInfo::SystemInfo& systemInfo : userPtr->GetSystemInfos()){
 				if (systemInfo.enabled && systemInfo.systemId.isEmpty()){
-					const QString password = *userData.password;
-					const QByteArray passwordHash = password.isEmpty() ? QByteArray() : m_hashCalculatorCompPtr->GenerateHash(username + password.toUtf8());
-					// The editor sends the whole representation on every change: only a different password is a new one
-					const bool isSamePasswordOfRenamedUser = !passwordHash.isEmpty() && previousUsername != username
-								&& m_hashCalculatorCompPtr->GenerateHash(previousUsername + password.toUtf8()) == userPtr->GetPasswordHash();
-					if (isSamePasswordOfRenamedUser){
-						userPtr->SetPasswordHash(passwordHash);
+					const QByteArray password = userData.password->toUtf8();
+					if (password.isEmpty()){
+						break;
 					}
-					else if (!passwordHash.isEmpty() && passwordHash != userPtr->GetPasswordHash()){
+
+					if (!m_passwordHasherCompPtr.IsValid() && !m_hashCalculatorCompPtr.IsValid()){
+						response.message = QStringLiteral("The password could not be set: no password hashing is configured");
+						return response;
+					}
+
+					// The editor sends the whole representation on every change: only a different password is a new one.
+					// The stored hash was made under the previous login (only the older format includes the login).
+					const QByteArray oldPasswordHash = userPtr->GetPasswordHash();
+					const imtcrypt::IPasswordHasher::VerificationResult result = imtauth::VerifyPasswordHash(
+								m_passwordHasherCompPtr.GetPtr(), m_hashCalculatorCompPtr.GetPtr(), previousUsername, password, oldPasswordHash);
+					const bool isSamePassword = imtauth::IsPasswordMatch(result);
+					const bool isRenamed = previousUsername != username;
+
+					// The same password in a new format, or a hash of the older format under the new login: not a password change.
+					// A new format is only stored when the store can also replace the old hash in the retained revisions, unless
+					// the login changed and the old hash, which includes the login, would no longer verify.
+					const bool needsNewHash = isSamePassword
+								&& ((result == imtcrypt::IPasswordHasher::VR_MATCH_NEEDS_REHASH && (m_passwordHashStoreCompPtr.IsValid() || isRenamed))
+											|| (!m_passwordHasherCompPtr.IsValid() && isRenamed));
+					if (isSamePassword && !needsNewHash){
+						break;
+					}
+
+					if (!isSamePassword){
 						QStringList violatedRuleIds;
-						if (!imtauth::CheckNewPassword(m_passwordPolicyCompPtr.GetPtr(), *userPtr, username, password, passwordHash, violatedRuleIds)){
+						if (!imtauth::CheckNewPassword(m_passwordPolicyCompPtr.GetPtr(), *userPtr, username, *userData.password, violatedRuleIds)){
 							response.message = QStringLiteral("The password does not fulfill the password policy (%1)").arg(violatedRuleIds.join(", "));
 							return response;
 						}
+					}
 
+					const QByteArray passwordHash = imtauth::CreatePasswordHash(m_passwordHasherCompPtr.GetPtr(), m_hashCalculatorCompPtr.GetPtr(), username, password);
+					if (passwordHash.isEmpty()){
+						response.message = QStringLiteral("The password could not be hashed");
+						return response;
+					}
+
+					if (isSamePassword){
+						// The stored user and its retained revisions must not keep the old verifier of the same password.
+						// Replaced in the storage before the document is saved only for a hash without the login: a hash of
+						// the older format under a new login is saved together with the renamed user.
+						if (m_passwordHasherCompPtr.IsValid() && m_passwordHashStoreCompPtr.IsValid() && !userPtr->GetObjectUuid().isEmpty()){
+							if (!m_passwordHashStoreCompPtr->ReplacePasswordHash(userPtr->GetObjectUuid(), oldPasswordHash, passwordHash)){
+								response.message = QStringLiteral("The password hash could not be renewed");
+								return response;
+							}
+						}
+
+						// Also in the password history of the edited user: saved with the old hash in it, the user would write
+						// back the verifier that the store has just replaced
+						imtauth::ReplacePasswordHashOfUser(*userPtr, oldPasswordHash, passwordHash);
+					}
+					else{
 						imtauth::StoreNewPasswordHash(*userPtr, passwordHash, m_passwordPolicyCompPtr.GetPtr());
 					}
+
 					break;
 				}
 			}
@@ -378,6 +438,31 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 		return response;
 	}
 
+	if (m_securityAuditLogCompPtr.IsValid()){
+		// Reported when the document is saved (ProcessEvent), by comparing the saved user with the user as last saved:
+		// a change that is never saved or that is undone is no event. The baseline is the user before its first change.
+		QMutexLocker locker(&m_pendingTenantIdsMutex);
+		m_auditDocumentUserIds[documentId].insert(userLogin);
+
+		auto baselineIt = m_auditBaselines.find(documentId);
+		if (baselineIt == m_auditBaselines.end()){
+			AuditBaseline baseline;
+			baseline.userPtr = istd::IChangeableSharedPtr(previousPtr->CloneMe());
+			baseline.permissions = previousPermissions;
+			baseline.permissionsProductId = contextProductId;
+			baseline.isAdmin = previousUserPtr->IsAdmin();
+			baselineIt = m_auditBaselines.insert(documentId, baseline);
+		}
+
+		if (userData.roles){
+			const QByteArray rolesProductId = userData.productId ? QByteArray(*userData.productId) : QByteArray();
+			if (!baselineIt->rolesProductIds.contains(rolesProductId)){
+				baselineIt->rolesProductIds.append(rolesProductId);
+			}
+		}
+		baselineIt->actorId = userLogin;
+	}
+
 	response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Success;
 
 	return response;
@@ -388,6 +473,34 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 
 bool CUserCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* eventPtr)
 {
+	if (dynamic_cast<imtdoc::CDocumentOpenedEvent*>(eventPtr) != nullptr || dynamic_cast<imtdoc::CDocumentCreatedEvent*>(eventPtr) != nullptr){
+		if (m_securityAuditLogCompPtr.IsValid()){
+			QMutexLocker locker(&m_pendingTenantIdsMutex);
+			m_auditDocumentUserIds[eventPtr->GetDocumentId()].insert(eventPtr->GetUserId());
+		}
+
+		return true;
+	}
+
+	if (dynamic_cast<imtdoc::CDocumentClosedEvent*>(eventPtr) != nullptr){
+		// Changes that were never saved are dropped with the document; a document still open elsewhere keeps them
+		const QByteArray documentId = eventPtr->GetDocumentId();
+		QMutexLocker locker(&m_pendingTenantIdsMutex);
+		auto userIdsIt = m_auditDocumentUserIds.find(documentId);
+		if (userIdsIt != m_auditDocumentUserIds.end()){
+			userIdsIt->remove(eventPtr->GetUserId());
+			if (!userIdsIt->isEmpty()){
+				return true;
+			}
+
+			m_auditDocumentUserIds.erase(userIdsIt);
+		}
+
+		m_auditBaselines.remove(documentId);
+
+		return true;
+	}
+
 	imtdoc::CDocumentSavedEvent* savedEventPtr = dynamic_cast<imtdoc::CDocumentSavedEvent*>(eventPtr);
 	if (savedEventPtr == nullptr){
 		return true;
@@ -396,11 +509,21 @@ bool CUserCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* eventP
 	QByteArray documentId = savedEventPtr->GetDocumentId();
 	QByteArray userId = savedEventPtr->GetUserId();
 
+	const istd::IChangeableSharedPtr savedDocumentPtr = savedEventPtr->GetSavedDocumentData();
+	const imtauth::IUserInfo* savedUserPtr = dynamic_cast<const imtauth::IUserInfo*>(savedDocumentPtr.GetPtr());
+	if (savedUserPtr != nullptr){
+		ReportSavedUserChanges(documentId, *savedUserPtr);
+	}
+
 	// The saved user is stored under this collection element ID
 	const QByteArray objectId = imtdoc::SourceRefToObjectId(savedEventPtr->GetDocumentSourceRef());
 	if (objectId.isEmpty()){
 		return true;
 	}
+
+	istd::IChangeableSharedPtr documentPtr;
+	m_documentManagerCompPtr->GetDocumentData(userId, documentId, documentPtr);
+	imtauth::CIdentifiableUserInfo* userPtr = dynamic_cast<imtauth::CIdentifiableUserInfo*>(documentPtr.GetPtr());
 
 	// Retrieve the tenantId that was stored during OnUpdateUserFromRepresentation
 	QByteArray tenantId;
@@ -409,9 +532,6 @@ bool CUserCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* eventP
 		tenantId = m_pendingTenantIds.take(documentId);
 	}
 
-	istd::IChangeableSharedPtr documentPtr;
-	m_documentManagerCompPtr->GetDocumentData(userId, documentId, documentPtr);
-	imtauth::CIdentifiableUserInfo* userPtr = dynamic_cast<imtauth::CIdentifiableUserInfo*>(documentPtr.GetPtr());
 	if (userPtr == nullptr){
 		return true;
 	}
@@ -445,6 +565,50 @@ bool CUserCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* eventP
 	}
 
 	return true;
+}
+
+
+// private methods
+
+void CUserCollectionDocumentServiceComp::ReportSavedUserChanges(const QByteArray& documentId, const imtauth::IUserInfo& savedUser) const
+{
+	if (!m_securityAuditLogCompPtr.IsValid()){
+		return;
+	}
+
+	AuditBaseline baseline;
+	{
+		QMutexLocker locker(&m_pendingTenantIdsMutex);
+		auto baselineIt = m_auditBaselines.find(documentId);
+		if (baselineIt == m_auditBaselines.end()){
+			return;
+		}
+
+		baseline = *baselineIt;
+
+		// The saved user is the baseline of the next save; in single-copy mode the other users of the document see no change
+		baselineIt->userPtr = istd::IChangeableSharedPtr(savedUser.CloneMe());
+		baselineIt->permissions = savedUser.GetPermissions(baseline.permissionsProductId);
+		baselineIt->isAdmin = savedUser.IsAdmin();
+		baselineIt->rolesProductIds.clear();
+	}
+
+	const imtauth::IUserInfo* previousUserPtr = dynamic_cast<const imtauth::IUserInfo*>(baseline.userPtr.GetPtr());
+	if (previousUserPtr == nullptr){
+		return;
+	}
+
+	const QList<imtauth::ISecurityAuditLog::Event> events = imtauth::CreateUserChangeAuditEvents(
+				*previousUserPtr,
+				baseline.permissions,
+				savedUser,
+				baseline.permissionsProductId,
+				baseline.rolesProductIds,
+				baseline.isAdmin,
+				baseline.actorId);
+	for (const imtauth::ISecurityAuditLog::Event& event : events){
+		m_securityAuditLogCompPtr->ReportSecurityEvent(event);
+	}
 }
 
 

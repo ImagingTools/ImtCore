@@ -1868,7 +1868,7 @@ defineProp(
 	'parent',
 	function () {
 		const parent = this.$parent;
-		return parent instanceof ListView && !(this instanceof ViewContent) ? parent.contentItem : parent;
+		return parent instanceof ListView && !(this instanceof ViewContent) && !(this instanceof ScrollBar && this.$attachedTo === parent) ? parent.contentItem : parent;
 	},
 	function (value) {
 		const target = value instanceof Item && value !== this ? value : null;
@@ -2303,50 +2303,47 @@ function blockMetrics(info, text, wrap, limit) {
 	return { max, count: lines.length === 0 ? 1 : lines.length, lines };
 }
 
-// Qt's elidedText keeps the result strictly inside the width. The box font's ellipsis is one cell.
-function elidedWidth(info, text, limit) {
-	const ellipsis = info.advance('\u2026');
-	if (!(ellipsis < limit)) return 0;
-	let acc = 0;
-	let used = ellipsis;
-	for (const ch of text) {
-		const width = info.advance(ch);
-		if (acc + width + ellipsis < limit) {
-			acc += width;
-			used = acc + ellipsis;
-		} else {
-			break;
-		}
-	}
-	return used;
-}
-
 // Qt measures a line with the advances of the font rounded to whole pixels, the engine with the real ones: a bold figure in a box that
 // was measured with the regular font differs by a fraction of a pixel. A line that is no more than a pixel too wide is not cut.
 const ELIDE_SLACK = 1;
 
 // The text of a line that does not fit: the characters that stay and the ellipsis, as Qt's elidedText cuts them
-// (0 the start, 1 the end, 2 the middle). A cut text is strictly narrower than the limit.
+// (0 the start, 1 the end, 2 the middle). The characters are counted once, from the side that stays, while they are strictly narrower than
+// the limit with the ellipsis; the middle takes one of the start and one of the end at a time. The ellipsis alone stays while it is not
+// wider than the limit.
 function elidedText(info, text, limit, mode) {
-	const ellipsis = info.advance('…');
+	let width = info.advance('…');
+	if (!(width <= limit)) return '';
 	const chars = Array.from(text);
-	if (!(ellipsis < limit)) return '';
-	const fits = (value) => textWidth(info, value) < limit;
-	let best = '…';
-	for (let cut = 1; cut <= chars.length; cut++) {
-		const keep = chars.length - cut;
-		let value;
-		if (mode === 0) value = '…' + chars.slice(cut).join('');
-		else if (mode === 2) {
-			const left = Math.floor(keep / 2);
-			value = chars.slice(0, left).join('') + '…' + chars.slice(left + cut).join('');
-		} else value = chars.slice(0, keep).join('') + '…';
-		if (fits(value)) {
-			best = value;
-			break;
-		}
+	const sides = mode === 2 ? 2 : 1;
+	let kept = 0;
+	while ((kept + 1) * sides <= chars.length) {
+		let next = width + info.advance(chars[mode === 0 ? chars.length - 1 - kept : kept]);
+		if (mode === 2) next += info.advance(chars[chars.length - 1 - kept]);
+		if (!(next < limit)) break;
+		width = next;
+		kept++;
 	}
-	return best;
+	const head = mode === 0 ? '' : chars.slice(0, kept).join('');
+	const tail = mode === 1 ? '' : chars.slice(chars.length - kept).join('');
+	return `${head}…${tail}`;
+}
+
+// The line `index` of blockLines: the text of its paragraph from the start of the line, and `soft` when the wrapping goes on after it
+// (false: the line ends its paragraph).
+function lineRest(info, text, wrap, limit, index) {
+	let before = 0;
+	for (const para of text.split('\n')) {
+		const lines = wrap === 'none' ? [para] : wrapParagraphLines(info, para, limit, wrap);
+		if (index < before + lines.length) {
+			const own = index - before;
+			let start = 0;
+			for (let i = 0; i < own; i++) start = para.indexOf(lines[i], start) + lines[i].length;
+			return { rest: para.slice(para.indexOf(lines[own], start)), soft: own < lines.length - 1 };
+		}
+		before += lines.length;
+	}
+	return { rest: '', soft: false };
 }
 
 function wraps(mode) {
@@ -2495,6 +2492,8 @@ export class Text extends Item {
 		this.$strikeout = false;
 		this.$wrap = 0;
 		this.$elide = 3;
+		// maximumLineCount, Qt's default
+		this.$maxLines = 2147483647;
 		this.$hAlign = 1;
 		this.$vAlign = 0x20; // AlignTop
 		this.$format = 'PlainText';
@@ -2530,6 +2529,19 @@ export class Text extends Item {
 		return width > 0 ? Math.max(0, width - this.$padding('$padL') - this.$padding('$padR')) : 0;
 	}
 
+	// The height that limits the lines (Infinity: none). As in Qt only ElideRight cuts at the height, and only a text that has both its
+	// width and its height set.
+	$heightLimit() {
+		if (this.$elide !== 1 || !(this.$layoutWidth() > 0)) return Infinity;
+		const anchored = this.$anchors !== null && this.$anchors.$affectsHeight;
+		const height = anchored ? this.$ah : this.$h;
+		return height > 0 ? Math.max(0, height - this.$padding('$padT') - this.$padding('$padB')) : Infinity;
+	}
+
+	$maximumLines() {
+		return this.$maxLines > 0 ? this.$maxLines : Infinity;
+	}
+
 	// Measured text: the font, the lines and their widths. Honours wrapMode once a width is known.
 	$measure() {
 		let lay = this.$lay;
@@ -2539,7 +2551,10 @@ export class Text extends Item {
 		const explicit = this.$layoutWidth();
 		const wrap = explicit > 0 ? wrapKind(this.$wrap) : 'none';
 		const limit = wrap !== 'none' ? explicit : Infinity;
-		const elideLimit = !rich && wrap === 'none' && (this.$elide === 0 || this.$elide === 1 || this.$elide === 2) ? explicit : 0;
+		const elide = !rich && this.$elides() ? this.$elide : 3;
+		const elideLimit = elide !== 3 ? explicit : 0;
+		const maxLines = this.$maximumLines();
+		const heightLimit = this.$heightLimit();
 		if (
 			lay !== null &&
 			lay.version === fonts.version &&
@@ -2547,25 +2562,63 @@ export class Text extends Item {
 			lay.source === source &&
 			lay.wrap === wrap &&
 			lay.limit === limit &&
-			lay.elideLimit === elideLimit
+			lay.elideLimit === elideLimit &&
+			lay.elide === elide &&
+			lay.maxLines === maxLines &&
+			lay.heightLimit === heightLimit
 		) {
 			return lay;
 		}
 		const info = fonts.get(family, this.$pixelSize, this.$bold, this.$italic);
 		const lines = blockLines(info, source, wrap, limit);
+		const total = lines.length;
+		// The lines that the height holds, the first one always
+		const step = info.lineHeight * (this.$lineHeight > 0 ? this.$lineHeight : 1);
+		const fit = heightLimit === Infinity || !(step > 0) ? Infinity : Math.max(1, Math.floor(heightLimit / step + 1e-6));
+		const keep = Math.min(maxLines, fit);
+		const last = keep - 1;
+		let truncated = total > keep;
+		if (truncated) lines.length = keep;
+		const tooWide = (line) => textWidth(info, line) > elideLimit + ELIDE_SLACK;
+		// What the height cuts off still counts in the content width of Qt
+		let uncut = 0;
+		if (elideLimit > 0 && total === 1 && tooWide(lines[0])) {
+			// As in Qt, a text that is one line is cut in every mode: without wrapping, or a word that WordWrap cannot break
+			lines[0] = elidedText(info, lines[0], elideLimit, elide);
+			truncated = true;
+		} else if (elideLimit > 0 && elide === 1 && total > 1 && maxLines <= fit && total >= maxLines) {
+			// The last line of maximumLineCount goes on with the text that wrapped from it
+			const { rest, soft } = lineRest(info, source, wrap, limit, last);
+			if (soft || tooWide(lines[last])) {
+				lines[last] = elidedText(info, soft ? rest : lines[last], elideLimit, elide);
+				truncated = true;
+			}
+		} else if (elideLimit > 0 && total > fit && fit < maxLines) {
+			// The last line that the height holds gets the ellipsis, unless it ends its paragraph
+			const { soft } = lineRest(info, source, wrap, limit, last);
+			uncut = textWidth(info, lines[last]);
+			if (soft) {
+				const marked = `${lines[last]}…`;
+				lines[last] = textWidth(info, marked) < elideLimit ? marked : elidedText(info, marked, elideLimit, elide);
+			} else if (tooWide(lines[last])) lines[last] = elidedText(info, lines[last], elideLimit, elide);
+		}
+		// The spaces at the end of the last line that is left are no part of the content
+		if (total > keep) lines[last] = lines[last].replace(/ +$/, '');
 		const widths = new Array(lines.length);
 		let width = 0;
 		for (let i = 0; i < lines.length; i++) {
 			widths[i] = textWidth(info, lines[i]);
-			if (elideLimit > 0 && lines.length === 1 && widths[i] > elideLimit + ELIDE_SLACK) {
-				lines[i] = elidedText(info, lines[i], elideLimit, this.$elide);
-				widths[i] = textWidth(info, lines[i]);
-			}
 			width = Math.max(width, widths[i]);
 		}
-		lay = { version: fonts.version, family, info, source, wrap, limit, elideLimit, lines, widths, width };
+		const contentWidth = Math.max(width, uncut);
+		lay = { version: fonts.version, family, info, source, wrap, limit, elide, elideLimit, maxLines, heightLimit, lines, widths, width, contentWidth, truncated };
 		this.$lay = lay;
 		return lay;
+	}
+
+	// True for ElideLeft, ElideRight and ElideMiddle
+	$elides() {
+		return this.$elide === 0 || this.$elide === 1 || this.$elide === 2;
 	}
 
 	// How the text is read: 'plain', 'rich' (RichText: the HTML of QTextDocument) or 'styled' (StyledText, and AutoText that found markup).
@@ -2697,13 +2750,27 @@ export class Text extends Item {
 		const natural = blockMetrics(info, source, 'none', Infinity);
 		const laid = wrap ? blockMetrics(info, source, wrapKind(this.$wrap), explicit) : natural;
 		let contentWidth = laid.max;
-		if (!rich && !wrap && this.$elide !== 3 && this.$elide !== 'ElideNone' && explicit > 0 && natural.max > explicit + ELIDE_SLACK) contentWidth = textWidth(info, elidedText(info, source, explicit, this.$elide));
 		if (rich && explicit > 0) contentWidth = Math.max(explicit, laid.max);
+		// maximumLineCount and the elision leave out lines or characters. The cut is the one of the layout, which is kept: reading the sizes
+		// does not cut again.
+		const maxLines = this.$maximumLines();
+		let shown = laid.count;
+		if (!rich && (laid.count > maxLines || (this.$elides() && explicit > 0 && (laid.count > 1 || laid.max > explicit + ELIDE_SLACK)))) {
+			const lay = this.$measure();
+			if (lay.truncated) {
+				contentWidth = lay.contentWidth;
+				shown = lay.lines.length;
+			}
+		}
+		// The implicit size is that of the lines that maximumLineCount leaves, also when the height holds fewer
+		let implicitWidth = natural.max;
+		if (!wrap && natural.count > maxLines) implicitWidth = Math.max(...natural.lines.slice(0, maxLines).map((line) => textWidth(info, line)));
 		const factor = this.$lineHeight > 0 ? this.$lineHeight : 1;
 		const step = (rich ? info.lineSpacing : info.lineHeight) * factor;
-		const contentHeight = (source === '' ? 1 : laid.count) * step;
-		const implicitHeight = rich && explicit > 0 ? contentHeight - Math.floor(this.$pixelSize * (factor - 1)) : contentHeight;
-		return { implicitWidth: natural.max, implicitHeight, contentWidth, contentHeight };
+		const contentHeight = (source === '' ? 1 : shown) * step;
+		const allHeight = (source === '' ? 1 : Math.min(laid.count, maxLines)) * step;
+		const implicitHeight = rich && explicit > 0 ? contentHeight - Math.floor(this.$pixelSize * (factor - 1)) : allHeight;
+		return { implicitWidth, implicitHeight, contentWidth, contentHeight };
 	}
 
 	get $implicitWidth() {
@@ -2803,6 +2870,7 @@ const toElideMode = (value) => {
 };
 defineField(Text.prototype, 'wrapMode', '$wrap', toWrapMode);
 defineField(Text.prototype, 'elide', '$elide', toElideMode);
+defineField(Text.prototype, 'maximumLineCount', '$maxLines', (value) => (value === undefined || value === null ? 2147483647 : Math.floor(toFloat(value))));
 defineField(Text.prototype, 'horizontalAlignment', '$hAlign', toFloat);
 // Qt::Alignment: AlignTop 0x20, AlignBottom 0x40, AlignVCenter 0x80
 const toVerticalAlign = (value) => {
@@ -2850,11 +2918,11 @@ for (const [name, field] of TEXT_PADDING) {
 		true,
 	);
 }
-// True when an elide mode cut the text (a text that does not fit and does not wrap).
+// True when the elision or maximumLineCount left out a part of the text.
 defineReadOnly(Text.prototype, 'truncated', function () {
 	if (this.$text !== '' && this.$kind() !== 'plain') return false;
 	const lay = this.$measure();
-	return lay.elideLimit > 0 && lay.lines.length === 1 && lay.lines[0] !== lay.source;
+	return lay.truncated;
 });
 defineReadOnly(Text.prototype, 'contentWidth', function () {
 	return this.$metrics().contentWidth;
@@ -4069,7 +4137,10 @@ class ViewContent extends Item {
 }
 Object.defineProperty(ViewContent.prototype, '$children', {
 	get() {
-		return this.$view.$children;
+		const children = this.$view.$children;
+		// a scroll bar attached to the view is a child of the view, not of its content
+		if (this.$view.$scrollBars === undefined) return children;
+		return children.filter((child) => !(child instanceof ScrollBar && child.$attachedTo === this.$view));
 	},
 	set() {},
 });
@@ -4814,12 +4885,14 @@ export class ListView extends Flickable {
 		}
 	}
 
-	// Only active delegates belong under the view. Pool entries stay parented but off `$children`.
+	// Only active delegates belong under the view, and the scroll bars attached to it (`ScrollBar.vertical`). Pool entries stay parented
+	// but off `$children`.
 	$syncDelegateChildren() {
 		const live = new Set(this.$delegates.values());
 		const children = this.$children;
 		for (let i = children.length - 1; i >= 0; i--) {
-			if (!live.has(children[i])) children.splice(i, 1);
+			const child = children[i];
+			if (!live.has(child) && !(child instanceof ScrollBar && child.$attachedTo === this)) children.splice(i, 1);
 		}
 	}
 
@@ -5427,61 +5500,138 @@ defineProp(
 
 const MIN_THUMB_HEIGHT = 24;
 
-// A vertical scroll bar outside of its `target` ListView: it follows `target.contentY` and scrolls it by dragging.
+// A scroll bar of a Flickable (a ListView, a GridView): it follows the content position of its `target` and scrolls it when dragged.
+// Placed anywhere with `target`, or attached as in Qt Quick Controls (`ScrollBar.vertical: ScrollBar {}` written in the Flickable): then
+// it is a child of the Flickable itself (not of its content), lies along the right edge (the bottom edge for `ScrollBar.horizontal`)
+// above the content, and does not scroll with it. `policy`: AsNeeded (shown while the content is larger than the view), AlwaysOff,
+// AlwaysOn.
 export class ScrollBar extends Item {
 	constructor() {
 		super();
 		this.$typeName = 'ScrollBar';
 		this.$target = null;
 		this.$dragging = false;
+		this.$orientation = 2; // Qt.Vertical
+		this.$policy = 0; // ScrollBar.AsNeeded
+		this.$attachedTo = null; // the Flickable that has it as ScrollBar.vertical / ScrollBar.horizontal
+	}
+
+	get $horizontal() {
+		return this.$orientation === 1;
+	}
+
+	get $flick() {
+		const target = this.$target;
+		return target instanceof Flickable && !target.$destroyed ? target : null;
+	}
+
+	get $range() {
+		const flick = this.$flick;
+		if (flick === null) return 0;
+		return this.$horizontal ? flick.$maxContentX : flick.$maxContentY;
 	}
 
 	get $scrollable() {
-		const target = this.$target;
-		return target instanceof ListView && target.$maxContentY > 0;
+		return this.$range > 0;
 	}
 
-	get $thumbHeight() {
-		const target = this.$target;
-		const contentHeight = target.$maxContentY + target.$ah;
-		return Math.min(Math.max((this.$ah * target.$ah) / contentHeight, MIN_THUMB_HEIGHT), this.$ah);
+	get $length() {
+		return this.$horizontal ? this.$aw : this.$ah;
+	}
+
+	// The part of the content that is seen (0..1) and where it starts (0..1 - size), as `size` and `position` of Qt.
+	get $sizeRatio() {
+		const flick = this.$flick;
+		if (flick === null) return 1;
+		const view = this.$horizontal ? flick.$aw : flick.$ah;
+		const max = this.$range;
+		return view + max > 0 ? view / (view + max) : 1;
+	}
+
+	get $positionRatio() {
+		const flick = this.$flick;
+		const max = this.$range;
+		if (flick === null || max <= 0) return 0;
+		const content = this.$horizontal ? flick.$contentX : flick.$contentY;
+		return clamp(content / max, 0, 1) * (1 - this.$sizeRatio);
+	}
+
+	get $thumbLength() {
+		const length = this.$length;
+		return Math.min(Math.max(length * this.$sizeRatio, MIN_THUMB_HEIGHT), length);
+	}
+
+	// As thick as the bar of the Basic style, no length of its own.
+	get $implicitWidth() {
+		return this.$horizontal ? 0 : 10;
+	}
+
+	get $implicitHeight() {
+		return this.$horizontal ? 10 : 0;
 	}
 
 	get $acceptsMouse() {
-		return this.$scrollable;
+		return this.$policy !== 1 && this.$scrollable;
+	}
+
+	// The Flickable under the bar does not take the drag of the bar (see Scene.pointerDown).
+	get $keepsMouseGrab() {
+		return true;
+	}
+
+	// An attached bar keeps its place while the Flickable scrolls its children: the content offset is added back.
+	$resolve() {
+		const resolving = this.$state === 0;
+		super.$resolve();
+		const owner = this.$attachedTo;
+		if (resolving && owner !== null && owner === this.$parent) {
+			this.$ax += owner.$ox;
+			this.$ay += owner.$oy;
+		}
 	}
 
 	$mousePressAt(sceneX, sceneY) {
 		this.$dragging = true;
-		this.$dragTo(sceneY);
+		this.$dragTo(sceneX, sceneY);
+		this.$update();
 	}
 
 	$mouseMoveAt(sceneX, sceneY) {
-		if (this.$dragging) this.$dragTo(sceneY);
+		if (this.$dragging) this.$dragTo(sceneX, sceneY);
 	}
 
 	$pressChanged(pressed) {
 		if (!pressed && this.$dragging) {
 			this.$dragging = false;
+			noteWrite(this, 'pressed');
 			this.$update();
 		}
 	}
 
-	$dragTo(pointerY) {
-		if (!this.$scrollable) return;
-		const thumb = this.$thumbHeight;
-		const travel = this.$ah - thumb;
+	// The middle of the thumb goes to the pointer.
+	$dragTo(sceneX, sceneY) {
+		const flick = this.$flick;
+		if (flick === null || !this.$scrollable) return;
+		const thumb = this.$thumbLength;
+		const travel = this.$length - thumb;
 		if (travel <= 0) return;
-		const ratio = clamp((pointerY - this.$sy - thumb / 2) / travel, 0, 1);
-		this.$target.contentY = ratio * this.$target.$maxContentY;
+		const pointer = this.$horizontal ? sceneX - this.$sx : sceneY - this.$sy;
+		const ratio = clamp((pointer - thumb / 2) / travel, 0, 1);
+		flick.cancelFlick();
+		if (this.$horizontal) flick.contentX = ratio * flick.$maxContentX;
+		else flick.contentY = ratio * flick.$maxContentY;
 	}
 
 	$paint(r, opacity) {
-		if (!this.$scrollable) return;
-		const thumb = this.$thumbHeight;
-		const thumbY = clamp(this.$target.$contentY / this.$target.$maxContentY, 0, 1) * (this.$ah - thumb);
+		if (this.$policy === 1 || (this.$policy === 0 && !this.$scrollable)) return;
+		const thumb = this.$thumbLength;
+		const travel = this.$length - thumb;
+		const size = this.$sizeRatio;
+		const at = size < 1 ? (this.$positionRatio / (1 - size)) * travel : 0;
 		r.fillQuad(0, 0, this.$aw, this.$ah, r.packRgba(255, 255, 255, 0.08 * opacity));
-		r.fillQuad(1, thumbY, this.$aw - 2, thumb, r.packRgba(255, 255, 255, (this.$dragging ? 0.6 : 0.35) * opacity));
+		const color = r.packRgba(255, 255, 255, (this.$dragging ? 0.6 : 0.35) * opacity);
+		if (this.$horizontal) r.fillQuad(at, 1, thumb, this.$ah - 2, color);
+		else r.fillQuad(1, at, this.$aw - 2, thumb, color);
 	}
 }
 
@@ -5498,6 +5648,126 @@ defineProp(
 		}
 	},
 );
+defineProp(
+	ScrollBar.prototype,
+	'orientation',
+	function () {
+		return this.$orientation;
+	},
+	function (v) {
+		const orientation = toFloat(v) === 1 ? 1 : 2;
+		if (orientation !== this.$orientation) {
+			this.$orientation = orientation;
+			this.$update();
+		}
+	},
+);
+defineProp(
+	ScrollBar.prototype,
+	'policy',
+	function () {
+		return this.$policy;
+	},
+	function (v) {
+		const policy = Math.trunc(toFloat(v));
+		this.$policy = policy === 1 || policy === 2 ? policy : 0;
+		this.$update();
+	},
+);
+// The reads go through the target, so a binding of `position` follows the scrolling.
+function scrollBarRead(bar) {
+	const flick = bar.$flick;
+	if (flick === null) return;
+	noteRead(flick, bar.$horizontal ? 'contentX' : 'contentY');
+	noteRead(flick, bar.$horizontal ? 'contentWidth' : 'contentHeight');
+	noteRead(flick, bar.$horizontal ? 'width' : 'height');
+}
+for (const [name, get] of [
+	['position', (bar) => bar.$positionRatio],
+	['visualPosition', (bar) => bar.$positionRatio],
+	['size', (bar) => bar.$sizeRatio],
+	['visualSize', (bar) => bar.$sizeRatio],
+	['pressed', (bar) => bar.$dragging],
+	['active', (bar) => bar.$dragging],
+	['horizontal', (bar) => bar.$horizontal],
+	['vertical', (bar) => !bar.$horizontal],
+]) {
+	defineReadOnly(ScrollBar.prototype, name, function () {
+		scrollBarRead(this);
+		return get(this);
+	});
+}
+
+// `ScrollBar.vertical: ScrollBar {}` and `ScrollBar.horizontal` attached to a Flickable (any item may have them; they do something on a
+// Flickable). The bar becomes a child of the Flickable itself, anchored along its edge.
+class ScrollBarAttached {
+	constructor(owner) {
+		this.$owner = owner;
+		this.$vertical = null;
+		this.$horizontal = null;
+	}
+
+	$attach(bar, orientation) {
+		const owner = this.$owner;
+		if (!(bar instanceof ScrollBar)) return null;
+		bar.$attachedTo = owner;
+		bar.orientation = orientation;
+		bar.target = owner;
+		if (bar.$parent !== owner) {
+			const old = bar.$parent;
+			if (old !== null) {
+				const at = old.$children.indexOf(bar);
+				if (at >= 0) old.$children.splice(at, 1);
+				old.$update();
+			}
+			Item.prototype.$adopt.call(owner, bar); // the Flickable, not its content item
+		}
+		// A child now: released with the children, not as an object of a property as well.
+		if (owner.$owned !== undefined) {
+			const at = owner.$owned.indexOf(bar);
+			if (at >= 0) owner.$owned.splice(at, 1);
+		}
+		const anchors = bar.anchors;
+		if (orientation === 1) {
+			anchors.left = owner.left;
+			anchors.right = owner.right;
+			anchors.bottom = owner.bottom;
+		} else {
+			anchors.top = owner.top;
+			anchors.bottom = owner.bottom;
+			anchors.right = owner.right;
+		}
+		if (bar.$z === 0) bar.z = 1e6; // above the delegates, which a view makes later
+		bar.$update();
+		return bar;
+	}
+}
+ScrollBarAttached.prototype.$group = 'ScrollBar';
+for (const [name, value] of [['AsNeeded', 0], ['AlwaysOff', 1], ['AlwaysOn', 2], ['NoSnap', 0], ['SnapAlways', 1], ['SnapOnRelease', 2]]) {
+	Object.defineProperty(ScrollBarAttached.prototype, name, { value, enumerable: false });
+}
+for (const [name, field, orientation] of [['vertical', '$vertical', 2], ['horizontal', '$horizontal', 1]]) {
+	defineGroupProp(
+		ScrollBarAttached.prototype,
+		'ScrollBar',
+		name,
+		function () {
+			const bar = this[field];
+			return bar !== null && !bar.$destroyed ? bar : null;
+		},
+		function (value) {
+			this[field] = this.$attach(value, orientation);
+		},
+	);
+}
+Object.defineProperty(Item.prototype, 'ScrollBar', {
+	get() {
+		if (this.$scrollBars === undefined) this.$scrollBars = new ScrollBarAttached(this);
+		return this.$scrollBars;
+	},
+	enumerable: true,
+	configurable: true,
+});
 
 // ----- FontLoader -----
 

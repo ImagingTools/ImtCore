@@ -48,12 +48,14 @@ UserGroupCollectionView 1.0 UserGroupCollectionView.qml
 ChangePasswordDialog 1.0 ChangePasswordDialog.qml
 PasswordInput 1.0 PasswordInput.qml
 UserGeneralEditor 1.0 UserGeneralEditor.qml
+AccountLockBanner 1.0 AccountLockBanner.qml
 PasswordRecoveryDialog 1.0 PasswordRecoveryDialog.qml
 UserSettingsController 1.0 UserSettingsController.qml
 UserActionCollectionView 1.0 UserActionCollectionView.qml
 TenantCollectionView 1.0 TenantCollectionView.qml
 TenantEditor 1.0 TenantEditor.qml
 TenantRepresentationController 1.0 TenantRepresentationController.qml
+TenantPropertiesRepresentationController 1.0 TenantPropertiesRepresentationController.qml
 TenantRelationRules 1.0 TenantRelationRules.qml
 TenantEditorStateManager 1.0 TenantEditorStateManager.qml
 TenantManagementApiClient 1.0 TenantManagementApiClient.qml

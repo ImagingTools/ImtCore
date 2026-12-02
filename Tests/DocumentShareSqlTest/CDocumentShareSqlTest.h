@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
+#pragma once
+
+
+// Qt includes
+#include <QtCore/QObject>
+#include <QtTest/QtTest>
+
+
+/**
+	The selection of the documents other organizations shared under their contracts, in a real database:
+	SQLite in memory, and PostgreSQL when TEST_PG_HOST is set (TEST_PG_PORT, TEST_PG_USER, TEST_PG_PASSWORD,
+	TEST_PG_DATABASE, which must end with "_test").
+	The table of the shares has the shape the migration of a product gives it.
+*/
+class CDocumentShareSqlTest: public QObject
+{
+	Q_OBJECT
+
+private slots:
+	void initTestCase_data();
+	void init();
+	void cleanup();
+
+	void testTable_OneShareUnderEachContract();
+	void testIncomingFilter_SelectsTheSharesOfTheContractsInForce();
+	void testIncomingFilter_FollowsTheDistribution();
+	void testIncomingFilter_FollowsTheDecisionForTheContract();
+	void testIncomingFilter_SkipsDeclinedExpiredAndLowLevels();
+};

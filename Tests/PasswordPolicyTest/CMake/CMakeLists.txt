@@ -7,6 +7,7 @@ include(${IMTCOREDIR}/Config/CMake/ImtCore.cmake)
 
 target_link_libraries(${PROJECT_NAME} PRIVATE
 	imtauth
+	imtcrypt
 	Acf::ipackage
 	Acf::itest
 	Qt${QT_VERSION_MAJOR}::Test

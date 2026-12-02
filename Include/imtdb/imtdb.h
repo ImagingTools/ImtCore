@@ -5,6 +5,7 @@
 // Qt includes
 #include <QtCore/QDateTime>
 #include <QtCore/QString>
+#include <QtCore/QStringList>
 
 // ImtCore includes
 #include <imtbase/ITimeFilterParam.h>
@@ -182,6 +183,37 @@ QString UtcNow();
  * \endcode
  */
 QString EscapeSql(const QString& value);
+
+
+/**
+ * \brief Splits an SQL script into its statements at the semicolons outside of literals, identifiers and comments.
+ *
+ * A semicolon inside a '...' literal, a "..." identifier, a -- comment or a block comment does not end a statement,
+ * so values escaped with EscapeSql() keep their semicolons. Empty statements are not returned.
+ *
+ * \param sqlQuery The SQL script.
+ * \return The statements without their terminating semicolons.
+ */
+QStringList SplitSqlStatements(const QString& sqlQuery);
+
+
+/**
+ * \brief Returns an SQL statement for a log, with the content of its longer '...' literals left out.
+ *
+ * Statements carry the stored documents as literals, and with them credentials (password hashes, token hashes) and
+ * personal data, which must not reach a log. These literals are replaced by their length, for example
+ * '<redacted: 812 chars>':
+ * - a literal of more than 40 characters;
+ * - one that contains '$', as a password hash in the PHC format does;
+ * - one with a run of 32 or more hexadecimal digits, as an MD5 or SHA hash.
+ *
+ * Short literals such as UUIDs, type IDs and states stay, so the log still tells which object a statement was about.
+ * Literals are found as in SplitSqlStatements().
+ *
+ * \param sqlQuery The statement.
+ * \return The statement to log.
+ */
+QString RedactSqlForLog(const QString& sqlQuery);
 
 
 /**

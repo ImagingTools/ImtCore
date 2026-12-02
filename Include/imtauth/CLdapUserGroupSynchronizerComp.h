@@ -150,10 +150,11 @@ public:
 	static QString GetSearchPath(const QString& baseDn);
 
 	/**
-		Get the LDAP search filter of the groups matching the name filter.
+		Get the LDAP search filter of the groups matching the name filter or having one of the additional SIDs.
 		'*' is kept as wildcard, the other special characters are escaped (RFC 4515). An empty filter or '*' selects all groups.
+		The SIDs are given in the string format (S-1-5-...), invalid SIDs are ignored.
 	*/
-	static QString GetSearchFilter(const QString& nameFilter);
+	static QString GetSearchFilter(const QString& nameFilter, const QByteArrayList& additionalSids = QByteArrayList());
 
 	/**
 		Get the ADSI path of the domain containing the base DN, the users are searched in the whole domain.
@@ -170,8 +171,9 @@ public:
 	static QStringList GetUserSearchFilters(const QStringList& groupDns, int maxGroupCount = 100);
 
 	/**
-		Read all LDAP groups below the base DN, the groups not matching the name filter are marked (see LdapGroup::isMatching).
-		The name filter is not part of the directory query: existing mirrors of groups no longer matching the filter and the nesting to them must remain in the snapshot.
+		Read the LDAP groups below the base DN matching the name filter and the groups with one of the additional SIDs (see GetSearchFilter).
+		The name filter is part of the directory query, only the selected groups are read. The additional groups not matching the name filter are marked (see LdapGroup::isMatching):
+		e.g. the existing mirrors of groups no longer matching the filter must remain in the snapshot.
 		Returns \c false if the directory or any of the groups could not be read completely or the reading was cancelled.
 		The optional progress function is called before the search and after each read group, the reading is cancelled if it returns \c false.
 		It is called in the reading thread.
@@ -180,7 +182,8 @@ public:
 				const QString& nameFilter,
 				const QString& baseDn,
 				LdapGroups& groups,
-				const ReadingProgressFunction& progressFunction = ReadingProgressFunction());
+				const ReadingProgressFunction& progressFunction = ReadingProgressFunction(),
+				const QByteArrayList& additionalSids = QByteArrayList());
 
 	/**
 		Create the tree of the groups matching the name filter in depth-first order, the groups of a level are sorted by name.
@@ -202,6 +205,19 @@ public:
 		Returns \c false if the user group collection is not connected or could not be read.
 	*/
 	bool GetMirroredLdapGroups(const LdapGroups& ldapGroups, LdapGroups& mirroredGroups) const;
+
+	/**
+		Get the SIDs of the LDAP groups mirrored in the user group collection, they are read in addition to the groups matching the name filter.
+		Returns \c false if the user group collection could not be read or a mirror has no valid SID (stored by an older version):
+		then all groups must be read to keep the existing mirrors.
+	*/
+	bool GetStoredLdapGroupSids(QByteArrayList& sids) const;
+
+	/**
+		Read the snapshot of the synchronization: the groups matching the current name filter and the existing mirrors (see GetStoredLdapGroupSids).
+		If a mirror has no SID yet all groups are read once, the SIDs are stored by the next synchronization.
+	*/
+	bool ReadSynchronizedLdapGroups(LdapGroups& groups) const;
 
 	/**
 		Apply the given complete snapshot of the LDAP groups to the internal group collection.

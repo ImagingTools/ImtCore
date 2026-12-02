@@ -6,6 +6,7 @@
 #include <istd/TNullableValue.h>
 
 // ImtCore includes
+#include <imtauth/IContractDocumentJournal.h>
 #include <imtauth/IContractProvider.h>
 
 
@@ -126,6 +127,17 @@ public:
 	virtual bool SetPrivateInfo(const ContractActor& actor, const QByteArray& contractId, const ContractPrivateInfoUpdate& update, QString& errorMessage) = 0;
 
 	/**
+		Decide who of the party of the actor sees the documents shared with it under the contract,
+		unless it decided it for a share itself: a value of IDocumentShareInfo::DistributionMode except DDM_CONTRACT_DEFAULT,
+		or -1 to leave it to the product. Giving them to no group is giving them to the distributors only.
+	*/
+	virtual bool SetDocumentDistribution(
+				const ContractActor& actor,
+				const QByteArray& contractId,
+				int distributionMode,
+				const QByteArrayList& groupIds,
+				QString& errorMessage) = 0;
+	/**
 		Give the permissions an allocation gives the party of the actor to its groups; no group is nobody.
 	*/
 	virtual bool SetAllocationGroups(
@@ -135,6 +147,14 @@ public:
 				const QByteArrayList& groupIds,
 				QString& errorMessage) = 0;
 
+	/**
+		Record what a product server did to the documents shared under the contracts of the product:
+		the journal of a contract shows an event to its two parties only, and the other party is told.
+		Every event is checked before any is recorded: the contract belongs to the product and both organizations are its parties.
+		An event whose ID was recorded before is skipped, so the product server may send the events again after a failure.
+		\param isRetryablePtr Receives true when the events were valid but not all could be stored: sending them again records the rest.
+	*/
+	virtual bool RecordDocumentEvents(const QByteArray& productId, const ContractDocumentEvents& events, QString& errorMessage, bool* isRetryablePtr = nullptr) = 0;
 	/**
 		Note a reminder sent to the party.
 		\return False when it was noted before, or could not be noted.

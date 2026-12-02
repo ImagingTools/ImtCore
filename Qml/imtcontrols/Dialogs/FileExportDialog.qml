@@ -15,6 +15,8 @@ FileDialog {
 	property var mimeTypes: []
 
 	property string dataStr: ""
+	// The text to save as it is, in UTF-8. If it is set, dataStr is not used.
+	property string dataText: ""
 
 	function getDialogNameFilterIndex(nameFilters, fileExt){
 		for (let i = 0; i < nameFilters.length; i++){
@@ -69,8 +71,13 @@ FileDialog {
 			exportFileIO.source = hasSuffix ? String(name) : name + suffix;
 		}
 
-		let encodedStr = Qt.atob(dataStr);
-		exportFileIO.write(encodedStr);
+		if (dataText !== ""){
+			exportFileIO.write(dataText);
+
+			return;
+		}
+
+		exportFileIO.write(Functions.decodeBase64(dataStr));
 	}
 
 	FileIO {

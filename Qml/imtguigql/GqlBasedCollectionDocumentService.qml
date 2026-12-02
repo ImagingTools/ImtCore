@@ -446,6 +446,7 @@ DocumentServiceBase {
 	property GqlSdlRequestSender openDocumentRequest: GqlSdlRequestSender {
 		permissionPath: root.permissionPaths[gqlCommandId] || ""
 		gqlCommandId: ImtbaseCollectionDocumentServiceSdlCommandIds.s_openDocument
+		releasePreviousResponse: true
 		requestType: 1
 		sdlObjectComp: Component {
 			DocumentInfo {
@@ -479,6 +480,7 @@ DocumentServiceBase {
 	property GqlSdlRequestSender createDocumentRequest: GqlSdlRequestSender {
 		permissionPath: root.permissionPaths[gqlCommandId] || ""
 		gqlCommandId: ImtbaseCollectionDocumentServiceSdlCommandIds.s_createNewDocument
+		releasePreviousResponse: true
 		requestType: 1
 		sdlObjectComp: Component {
 			DocumentInfo {
@@ -503,6 +505,7 @@ DocumentServiceBase {
 	property GqlSdlRequestSender saveDocumentRequest: GqlSdlRequestSender {
 		permissionPath: root.permissionPaths[gqlCommandId] || ""
 		gqlCommandId: ImtbaseCollectionDocumentServiceSdlCommandIds.s_saveDocument
+		releasePreviousResponse: true
 		requestType: 1
 		sdlObjectComp: Component {
 			DocumentOperationStatus {
@@ -526,6 +529,7 @@ DocumentServiceBase {
 	property GqlSdlRequestSender closeDocumentRequest: GqlSdlRequestSender {
 		permissionPath: root.permissionPaths[gqlCommandId] || ""
 		gqlCommandId: ImtbaseCollectionDocumentServiceSdlCommandIds.s_closeDocument
+		releasePreviousResponse: true
 		requestType: 1
 		sdlObjectComp: Component {
 			DocumentOperationStatus {
@@ -549,6 +553,7 @@ DocumentServiceBase {
 	property GqlSdlRequestSender doUndoRequest: GqlSdlRequestSender {
 		permissionPath: root.permissionPaths[gqlCommandId] || ""
 		gqlCommandId: ImtbaseCollectionDocumentServiceSdlCommandIds.s_doUndo
+		releasePreviousResponse: true
 		requestType: 1
 
 		sdlObjectComp: Component {
@@ -573,6 +578,7 @@ DocumentServiceBase {
 	property GqlSdlRequestSender doRedoRequest: GqlSdlRequestSender {
 		permissionPath: root.permissionPaths[gqlCommandId] || ""
 		gqlCommandId: ImtbaseCollectionDocumentServiceSdlCommandIds.s_doRedo
+		releasePreviousResponse: true
 		requestType: 1
 
 		sdlObjectComp: Component {
@@ -597,6 +603,7 @@ DocumentServiceBase {
 	property GqlSdlRequestSender getUndoInfoRequest: GqlSdlRequestSender {
 		permissionPath: root.permissionPaths[gqlCommandId] || ""
 		gqlCommandId: ImtbaseCollectionDocumentServiceSdlCommandIds.s_getUndoInfo
+		releasePreviousResponse: true
 		sdlObjectComp: Component {
 			UndoInfo {
 				onFinished: {

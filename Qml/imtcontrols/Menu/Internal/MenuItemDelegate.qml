@@ -87,6 +87,7 @@ Rectangle {
             anchors.right: rightCluster.left
             anchors.rightMargin: Style.marginS
             text: row.menuItem ? _strip(row.menuItem.text) : ""
+            textFormat: Text.PlainText
             elide: Text.ElideRight
             color: row.menuItem && row.menuItem.enabled
                    ? Style.textColor
