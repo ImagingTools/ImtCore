@@ -82,6 +82,38 @@ bool CPersonalAccessTokenSqlPersistence::UpdateLastUsedAt(const QByteArray& toke
 }
 
 
+imtauth::IPersonalAccessTokenManager::DeletionResult CPersonalAccessTokenSqlPersistence::DeleteActiveToken(const QByteArray& tokenId)
+{
+	const QVariantMap values = {{":id", QString::fromUtf8(tokenId)}};
+	QSqlError error;
+	QSqlQuery query = m_engine.ExecSqlQuery("DELETE FROM \"PersonalAccessTokens\" WHERE \"Id\"=:id AND NOT \"Revoked\" RETURNING \"Id\"", values, &error);
+	if (error.isValid() || !query.isActive()){
+		m_errorMessage = error.isValid() ? error.text() : QStringLiteral("Token deletion failed");
+		return imtauth::IPersonalAccessTokenManager::DR_FAILED;
+	}
+	if (query.next()){
+		return imtauth::IPersonalAccessTokenManager::DR_DELETED;
+	}
+	query.finish();
+
+	// Nothing deleted: a revocation is never undone, so a token found now was revoked before
+	query = m_engine.ExecSqlQuery("SELECT \"Revoked\" FROM \"PersonalAccessTokens\" WHERE \"Id\"=:id", values, &error);
+	if (error.isValid() || !query.isActive()){
+		m_errorMessage = error.isValid() ? error.text() : QStringLiteral("Token check failed");
+		return imtauth::IPersonalAccessTokenManager::DR_FAILED;
+	}
+	if (!query.next()){
+		return imtauth::IPersonalAccessTokenManager::DR_NOT_FOUND;
+	}
+	if (!query.value(0).toBool()){
+		m_errorMessage = QStringLiteral("The active token could not be deleted");
+		return imtauth::IPersonalAccessTokenManager::DR_FAILED;
+	}
+
+	return imtauth::IPersonalAccessTokenManager::DR_REVOKED;
+}
+
+
 bool CPersonalAccessTokenSqlPersistence::MigrateSqlite(bool addClientProduct, bool removeOwnerNotNull)
 {
 	if (addClientProduct && !Execute("ALTER TABLE \"PersonalAccessTokens\" ADD COLUMN \"ClientProductId\" TEXT")){

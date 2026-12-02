@@ -25,9 +25,22 @@ private slots:
 	void testStore_InvalidNames();
 	void testStore_SecondInstanceSharesTheFile();
 	void testStore_LimitsAreKept();
+	void testSecretParam_ReadsAndWritesTheStore();
+	void testSecretParam_SettingsHoldNoSecret();
+	void testSecretParam_GeneratedKey();
+	void testSecretParam_UnavailableStore();
+	void testSecretParam_WithoutStore();
+	void testDatabaseSettings_PasswordInParam();
+	void testStore_Status();
+	void testRecovery_Document();
+	void testRecovery_ExportAndImport();
+	void testRotation_ReplacesKeyAndKeepsValues();
+	void testRotation_FailedCommitChangesNothing();
+	void testRotation_InterruptedRotationIsFinished();
+	void testRotation_UncommittedJournalIsDropped();
 	void testWrapper_ContextIsBound();
 	void testPlatformSource_KeyFile();
 	void testPlatformSource_SystemdCredential();
+	void testPlatformSource_StoreAndReplace();
 };
-
 

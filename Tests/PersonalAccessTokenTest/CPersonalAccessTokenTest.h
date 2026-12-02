@@ -34,6 +34,7 @@ private slots:
 	void testSqlSchemaMigration();
 	void testSqlMigrationRollback();
 	void testSqlAtomicMutations();
+	void testSqlDeleteActiveToken();
 	void testPostgresAtomicMigration();
 	void testDelegateMigratesOnInitialization();
 

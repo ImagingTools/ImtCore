@@ -10,6 +10,7 @@
 #include <imtbase/CComplexCollectionFilterHelper.h>
 #include <imtauth/IUserInfo.h>
 #include <imtauth/IUserGroupFilter.h>
+#include <imtauth/PasswordHashUtils.h>
 #include <imtauth/UserIdentifiers.h>
 #include <imtauthdb/IdentifierKeyColumn.h>
 #include <imtauthdb/imtauthdb.h>
@@ -73,8 +74,6 @@ QByteArray CUserDatabaseDelegateComp::CreateUpdateObjectQuery(
 		const imtbase::IOperationContext* operationContextPtr,
 		bool useExternDelegate) const
 {
-	QByteArray retVal = BaseClass::CreateUpdateObjectQuery(collection, objectId, object, operationContextPtr, useExternDelegate);
-
 	const imtauth::IUserInfo* oldObjectPtr = nullptr;
 	imtbase::IObjectCollection::DataPtr objectPtr;
 	if (collection.GetObjectData(objectId, objectPtr)){
@@ -90,6 +89,12 @@ QByteArray CUserDatabaseDelegateComp::CreateUpdateObjectQuery(
 	if (userInfoPtr == nullptr){
 		return QByteArray();
 	}
+
+	// A copy loaded before a password change or a renewal of the hash at sign-in must not write the older credential
+	// back. Applied to the saved object itself, so the caller's copy has the stored credential afterwards too.
+	imtauth::KeepNewerStoredCredential(*userInfoPtr, *oldObjectPtr);
+
+	QByteArray retVal = BaseClass::CreateUpdateObjectQuery(collection, objectId, object, operationContextPtr, useExternDelegate);
 
 	const QString newName = userInfoPtr->GetName();
 	if (!newName.isEmpty() && newName != oldObjectPtr->GetName()){
@@ -279,6 +284,51 @@ QByteArray CUserDatabaseDelegateComp::GetCustomColumnsQuery() const
 	return QByteArray(R"(
 			conn."Document"->>'LastConnection' as "LastConnection"
 	)");
+}
+
+
+// reimplemented (imtauth::IPasswordHashStore)
+
+bool CUserDatabaseDelegateComp::ReplacePasswordHash(const QByteArray& userObjectId, const QByteArray& oldHash, const QByteArray& newHash) const
+{
+	if (!m_databaseEngineCompPtr.IsValid() || userObjectId.isEmpty() || oldHash.isEmpty() || newHash.isEmpty() || oldHash == newHash){
+		return false;
+	}
+
+	QString schemaPrefix;
+	if (m_tableSchemaAttrPtr.IsValid()){
+		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
+	}
+
+	// One statement over the current state and all retained revisions of the user, without a new revision. Only whole
+	// JSON string values equal to the old hash are replaced: the stored hash and its remembered copies, which all verify
+	// the same password. Nothing else of the user is written, so a concurrent change is kept.
+	const QString newDocumentExpression = (IsSqliteDriver() || IsDuckDbDriver())
+				? QStringLiteral(R"(REPLACE("%1", :OldValue, :NewValue))").arg(s_documentColumn)
+				: QStringLiteral(R"(CAST(REPLACE(CAST("%1" AS TEXT), :OldValue, :NewValue) AS jsonb))").arg(s_documentColumn);
+
+	const QString query = QStringLiteral(R"(UPDATE %1 "%2" SET "%3" = %4 WHERE "%5" = :ObjectId;)")
+				.arg(
+							/*1*/ schemaPrefix,
+							/*2*/ *m_tableNameAttrPtr,
+							/*3*/ s_documentColumn,
+							/*4*/ newDocumentExpression,
+							/*5*/ s_documentIdColumn);
+
+	QVariantMap bindValues;
+	bindValues.insert(QStringLiteral(":OldValue"), QString::fromUtf8('"' + oldHash + '"'));
+	bindValues.insert(QStringLiteral(":NewValue"), QString::fromUtf8('"' + newHash + '"'));
+	bindValues.insert(QStringLiteral(":ObjectId"), QString::fromUtf8(userObjectId));
+
+	QSqlError sqlError;
+	m_databaseEngineCompPtr->ExecSqlQuery(query.toUtf8(), bindValues, &sqlError);
+	if (sqlError.type() != QSqlError::NoError){
+		SendErrorMessage(0, QStringLiteral("The password hash of the user '%1' could not be renewed").arg(QString::fromUtf8(userObjectId)), "CUserDatabaseDelegateComp");
+
+		return false;
+	}
+
+	return true;
 }
 
 

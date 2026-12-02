@@ -3,6 +3,7 @@
 
 
 // ImtCore includes
+#include <imtauth/IPasswordHashStore.h>
 #include <imtdb/CSqlDatabaseDocumentDelegateComp.h>
 
 
@@ -10,16 +11,16 @@ namespace imtauthdb
 {
 
 
-/**
-	Users as JSON documents. Every revision stores the key of its login in the column LoginKey
-	(imtauth::UserIdentifiers), so a login is found without regard to case (IEC 62443-4-2 CR 1.4).
-*/
-class CUserDatabaseDelegateComp: public imtdb::CSqlDatabaseDocumentDelegateComp
+/** Stores a case-folded login key for every user revision. */
+class CUserDatabaseDelegateComp:
+			public imtdb::CSqlDatabaseDocumentDelegateComp,
+			virtual public imtauth::IPasswordHashStore
 {
 public:
 	typedef imtdb::CSqlDatabaseDocumentDelegateComp BaseClass;
 
 	I_BEGIN_COMPONENT(CUserDatabaseDelegateComp)
+		I_REGISTER_INTERFACE(imtauth::IPasswordHashStore);
 		I_ASSIGN(m_userGroupDatabaseDelegateCompPtr, "UserGroupDatabaseSqlDelegate", "User group database sql delegate", false, "UserGroupDatabaseSqlDelegate");
 		I_ASSIGN(m_userGroupCollectionCompPtr, "UserGroupCollection", "User group collection", false, "UserGroupCollection");
 	I_END_COMPONENT
@@ -47,6 +48,9 @@ public:
 	virtual bool CreateSortQuery(const imtbase::IComplexCollectionFilter& collectionFilter, QString& sortQuery) const override;
 	virtual QByteArray CreateJoinTablesQuery() const override;
 	virtual QByteArray GetCustomColumnsQuery() const override;
+
+	// reimplemented (imtauth::IPasswordHashStore)
+	virtual bool ReplacePasswordHash(const QByteArray& userObjectId, const QByteArray& oldHash, const QByteArray& newHash) const override;
 
 protected:
 	// reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)

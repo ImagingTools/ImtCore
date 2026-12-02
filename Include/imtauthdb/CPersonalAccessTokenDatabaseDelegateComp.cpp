@@ -100,6 +100,20 @@ bool CPersonalAccessTokenDatabaseDelegateComp::UpdateLastUsedAt(const QByteArray
 }
 
 
+imtauth::IPersonalAccessTokenManager::DeletionResult CPersonalAccessTokenDatabaseDelegateComp::DeleteActiveToken(const QByteArray& tokenId)
+{
+	if (!CheckSchema()){
+		return imtauth::IPersonalAccessTokenManager::DR_FAILED;
+	}
+	CPersonalAccessTokenSqlPersistence persistence(*m_databaseEngineCompPtr);
+	const imtauth::IPersonalAccessTokenManager::DeletionResult result = persistence.DeleteActiveToken(tokenId);
+	if (result == imtauth::IPersonalAccessTokenManager::DR_FAILED){
+		SendErrorMessage(0, persistence.GetErrorMessage(), "DeleteActiveToken");
+	}
+	return result;
+}
+
+
 istd::IChangeableUniquePtr CPersonalAccessTokenDatabaseDelegateComp::CreateObjectFromRecord(
 		const QSqlRecord& record,
 		const iprm::IParamsSet* /*dataConfigurationPtr*/) const

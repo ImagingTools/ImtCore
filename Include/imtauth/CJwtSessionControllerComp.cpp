@@ -72,7 +72,8 @@ imtauth::IJwtSessionController::JwtState CJwtSessionControllerComp::ValidateJwt(
 	// Check signature
 	QByteArray expectedSignature = CreateSignature(headerBase64, payloadBase64);
 
-	if (signatureBase64 != expectedSignature){
+	// Without a key there is no valid signature, not even an empty one
+	if (expectedSignature.isEmpty() || signatureBase64 != expectedSignature){
 		SendWarningMessage(0, "JWT rejected: signature mismatch (forged/tampered token or secret-key rotation)", "CJwtSessionControllerComp");
 		return imtauth::IJwtSessionController::JS_INVALID;
 	}
@@ -400,6 +401,12 @@ QByteArray CJwtSessionControllerComp::CreateSignature(
 	}
 
 	QString key = m_secretKeyParamCompPtr->GetName();
+	if (key.isEmpty()){
+		// No key (e.g. the secret store cannot be read): anybody could sign
+		SendErrorMessage(0, "The JWT key is not available", "CJwtSessionControllerComp");
+
+		return QByteArray();
+	}
 
 	return QCryptographicHash::hash(headerBase64 + "." + payloadBase64 + key.toUtf8(),
 							 QCryptographicHash::Sha256).toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals);
