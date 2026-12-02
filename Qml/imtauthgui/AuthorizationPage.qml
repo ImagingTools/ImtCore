@@ -90,6 +90,12 @@ Rectangle {
 			var errorText = (message && message !== "") ? message : qsTr("Username or password is incorrect");
 			PopupManager.addErrorMessage(errorText, true);
 			passwordTextInput.forceActiveFocus();
+			// A notification that could not be read is shown as none: read it again, the refusal may be for it
+			AuthorizationController.loadSystemUseNotification();
+		}
+
+		function onExternalLoginFailed(message){
+			AuthorizationController.loadSystemUseNotification();
 		}
 
 		function onLoggedIn(){
