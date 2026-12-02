@@ -16,6 +16,14 @@
 #include <imtauth/IContractProvider.h>
 #include <imtbase/IObjectCollection.h>
 
+// <windows.h> maps these names to their A/W variants, which breaks overriding of the interface methods
+#ifdef GetMessage
+#undef GetMessage
+#endif
+#ifdef SendMessage
+#undef SendMessage
+#endif
+
 
 namespace imtauth
 {

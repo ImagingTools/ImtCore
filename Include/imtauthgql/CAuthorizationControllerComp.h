@@ -85,6 +85,21 @@ protected:
 	*/
 	sdl::V1_0::imtauth::CAuthorizationPayload CreateFailedAttemptResponse(const QByteArray& login, QString& errorMessage, const QByteArray& languageId = QByteArray()) const;
 	/**
+		Answers a sign-in of a login without a loadable user like a wrong password: the internal credential check is
+		still run, so its duration does not tell whether the login exists.
+	*/
+	sdl::V1_0::imtauth::CAuthorizationPayload CreateUnknownUserResponse(const QByteArray& login, const QByteArray& password, QString& errorMessage, const QByteArray& languageId = QByteArray()) const;
+	/**
+		Checks the password in the enabled systems of the user, in their order; \a activeSystemId receives the system
+		that accepted it. A user without an enabled system is refused after the work of a credential check, so its
+		answer takes as long as one for a wrong password.
+	*/
+	bool CheckUserCredential(const imtauth::IUserInfo& userInfo, const QByteArray& login, const QByteArray& password, QByteArray& activeSystemId) const;
+	/**
+		Runs the internal credential check only for its duration; its result is not used.
+	*/
+	void SpendCredentialCheck(const QByteArray& login, const QByteArray& password) const;
+	/**
 		Translates a message of the controller into \a languageId (context \c CAuthorizationControllerComp).
 	*/
 	QString Translate(const char* text, const QByteArray& languageId) const;

@@ -41,6 +41,11 @@ I_EXPORT_COMPONENT(
 			"Key Secret Encryption File AES");
 
 I_EXPORT_COMPONENT(
+			PasswordHasher,
+			"Password hashing for storage: PBKDF2-HMAC-SHA256 with a random salt; verifies and renews MD5 hashes of the older format",
+			"Password Hash PBKDF2 Salt Credential");
+
+I_EXPORT_COMPONENT(
 			SystemSecretProtector,
 			"Protection of a secret at rest by the operating system",
 			"Secret Protection DPAPI");

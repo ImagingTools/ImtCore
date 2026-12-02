@@ -215,6 +215,55 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateFa
 }
 
 
+sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateUnknownUserResponse(
+			const QByteArray& login,
+			const QByteArray& password,
+			QString& errorMessage,
+			const QByteArray& languageId) const
+{
+	SpendCredentialCheck(login, password);
+
+	return CreateFailedAttemptResponse(login, errorMessage, languageId);
+}
+
+
+bool CAuthorizationControllerComp::CheckUserCredential(
+			const imtauth::IUserInfo& userInfo,
+			const QByteArray& login,
+			const QByteArray& password,
+			QByteArray& activeSystemId) const
+{
+	bool isChecked = false;
+	for (const imtauth::IUserInfo::SystemInfo& systemInfo : userInfo.GetSystemInfos()){
+		if (systemInfo.enabled){
+			isChecked = true;
+
+			if (CheckCredential(systemInfo.systemId, login, password)){
+				activeSystemId = systemInfo.systemId;
+
+				return true;
+			}
+		}
+	}
+
+	// A user without an enabled system cannot sign in, but the answer must take as long as for a wrong password
+	if (!isChecked){
+		SpendCredentialCheck(login, password);
+	}
+
+	return false;
+}
+
+
+void CAuthorizationControllerComp::SpendCredentialCheck(const QByteArray& login, const QByteArray& password) const
+{
+	const int internalIndex = m_systemIdsAttrPtr.FindValue(QByteArray());
+	if (internalIndex >= 0 && internalIndex < m_credentialControllersCompPtr.GetCount()){
+		CheckCredential(QByteArray(), login, password);
+	}
+}
+
+
 QString CAuthorizationControllerComp::Translate(const char* text, const QByteArray& languageId) const
 {
 	// Without a language of the caller the text stays English, not the language of the server
@@ -527,20 +576,14 @@ bool CAuthorizationControllerComp::AuthenticateForMfa(
 
 	// A collection that ignores the filter must not lead to another user
 	if (userInfoPtr == nullptr || userInfoPtr->GetId() != login){
+		SpendCredentialCheck(login, password);
 		RegisterAccessAttempt(login, false);
 		message = invalidMessage;
 		return false;
 	}
 
-	bool isAuthenticated = false;
-	for (const imtauth::IUserInfo::SystemInfo& systemInfo : userInfoPtr->GetSystemInfos()){
-		if (systemInfo.enabled && CheckCredential(systemInfo.systemId, login, password)){
-			isAuthenticated = true;
-			break;
-		}
-	}
-
-	if (!isAuthenticated){
+	QByteArray activeSystemId;
+	if (!CheckUserCredential(*userInfoPtr, login, password, activeSystemId)){
 		RegisterAccessAttempt(login, false);
 		message = invalidMessage;
 		return false;
@@ -593,7 +636,7 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::Authoriz
 
 	QByteArray userObjectId = GetUserObjectId(login);
 	if (userObjectId.isEmpty()){
-		return CreateFailedAttemptResponse(login, errorMessage, languageId);
+		return CreateUnknownUserResponse(login, password, errorMessage, languageId);
 	}
 
 	imtauth::CUserInfo* userInfoPtr = nullptr;
@@ -603,20 +646,11 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::Authoriz
 	}
 
 	if (userInfoPtr == nullptr){
-		return CreateFailedAttemptResponse(login, errorMessage, languageId);
+		return CreateUnknownUserResponse(login, password, errorMessage, languageId);
 	}
 
 	QByteArray activeSystemId;
-	bool ok = false;
-	for (const imtauth::IUserInfo::SystemInfo& systemInfo : userInfoPtr->GetSystemInfos()){
-		if (systemInfo.enabled){
-			if (CheckCredential(systemInfo.systemId, login, password)){
-				ok = true;
-				activeSystemId = systemInfo.systemId;
-				break;
-			}
-		}
-	}
+	const bool ok = CheckUserCredential(*userInfoPtr, login, password, activeSystemId);
 
 	if (!ok){
 		return CreateFailedAttemptResponse(login, errorMessage, languageId);
