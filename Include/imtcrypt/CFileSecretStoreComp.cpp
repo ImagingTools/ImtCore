@@ -169,6 +169,18 @@ ISecretStore::ReadResult CFileSecretStoreComp::GetSecret(const QByteArray& name,
 
 bool CFileSecretStoreComp::SetSecret(const QByteArray& name, const QByteArray& secret)
 {
+	return WriteSecret(name, secret, false);
+}
+
+
+bool CFileSecretStoreComp::AddSecret(const QByteArray& name, const QByteArray& secret)
+{
+	return WriteSecret(name, secret, true);
+}
+
+
+bool CFileSecretStoreComp::WriteSecret(const QByteArray& name, const QByteArray& secret, bool onlyIfMissing)
+{
 	if (!IsValidName(name)){
 		SendErrorMessage(0, QStringLiteral("'%1' is no valid name of a secret").arg(QString::fromLatin1(name.left(140))), "CFileSecretStoreComp");
 
@@ -207,6 +219,10 @@ bool CFileSecretStoreComp::SetSecret(const QByteArray& name, const QByteArray& s
 		locker.unlock();
 		SendErrorMessage(0, errorMessage, "CFileSecretStoreComp");
 
+		return false;
+	}
+
+	if (onlyIfMissing && entries.contains(QString::fromLatin1(name))){
 		return false;
 	}
 

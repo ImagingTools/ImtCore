@@ -75,8 +75,9 @@ bool CMfaManagerComp::BeginEnrollment(
 		return false;
 	}
 
-	if (m_secretKeyProviderCompPtr->GetSecretKey().isEmpty()){
-		errorMessage = QStringLiteral("The key of the server is not available");
+	// The key is made here, at the first enrollment, so the confirmation finds it
+	if (GetKey(true).isEmpty()){
+		errorMessage = QStringLiteral("The key of the second factors is not available");
 		return false;
 	}
 
@@ -121,14 +122,17 @@ IMfaManager::EnrollmentResult CMfaManagerComp::CompleteEnrollment(
 			QByteArrayList& recoveryCodes,
 			QString& errorMessage)
 {
-	QMutexLocker locker(&m_mutex);
-
 	const qint64 now = GetCurrentTime();
-	const PendingEnrollment pendingEnrollment = m_pendingEnrollments.value(userObjectId);
-	if (pendingEnrollment.secret.isEmpty() || pendingEnrollment.expiresAt < now){
-		m_pendingEnrollments.remove(userObjectId);
-		errorMessage = QStringLiteral("No enrollment is waiting for a confirmation; start it again");
-		return ER_FAILED;
+	PendingEnrollment pendingEnrollment;
+	{
+		QMutexLocker locker(&m_mutex);
+
+		pendingEnrollment = m_pendingEnrollments.value(userObjectId);
+		if (pendingEnrollment.secret.isEmpty() || pendingEnrollment.expiresAt < now){
+			m_pendingEnrollments.remove(userObjectId);
+			errorMessage = QStringLiteral("No enrollment is waiting for a confirmation; start it again");
+			return ER_FAILED;
+		}
 	}
 
 	// A setup started before another one was finished must not replace the active second factor
@@ -140,7 +144,7 @@ IMfaManager::EnrollmentResult CMfaManagerComp::CompleteEnrollment(
 	}
 
 	if (isStored){
-		m_pendingEnrollments.remove(userObjectId);
+		RemovePendingEnrollment(userObjectId, pendingEnrollment.secret);
 		errorMessage = QStringLiteral("A second factor is already set up for this user");
 		return ER_FAILED;
 	}
@@ -151,7 +155,7 @@ IMfaManager::EnrollmentResult CMfaManagerComp::CompleteEnrollment(
 		return ER_REJECTED;
 	}
 
-	const QByteArray key = m_secretKeyProviderCompPtr->GetSecretKey();
+	const QByteArray key = GetKey(false);
 	const QByteArray encryptedSecret = imtcrypt::CAuthenticatedEncryption::Encrypt(key, pendingEnrollment.secret, userObjectId);
 	const QByteArrayList codes = imtcrypt::CRecoveryCodes::GenerateCodes();
 	const QByteArrayList codeHashes = HashRecoveryCodes(codes);
@@ -174,13 +178,13 @@ IMfaManager::EnrollmentResult CMfaManagerComp::CompleteEnrollment(
 	credentialPtr->SetRevision(0);
 
 	// Insert only: a second factor stored meanwhile by another server is kept
-	if (!InsertCredential(userObjectId, *credentialPtr)){
-		m_pendingEnrollments.remove(userObjectId);
+	const bool isInserted = InsertCredential(userObjectId, *credentialPtr);
+	RemovePendingEnrollment(userObjectId, pendingEnrollment.secret);
+	if (!isInserted){
 		errorMessage = QStringLiteral("The second factor could not be stored; it may have been set up meanwhile");
 		return ER_FAILED;
 	}
 
-	m_pendingEnrollments.remove(userObjectId);
 	recoveryCodes = codes;
 
 	return ER_COMPLETED;
@@ -189,8 +193,6 @@ IMfaManager::EnrollmentResult CMfaManagerComp::CompleteEnrollment(
 
 IMfaManager::VerificationResult CMfaManagerComp::VerifyCode(const QByteArray& userObjectId, const QByteArray& code)
 {
-	QMutexLocker locker(&m_mutex);
-
 	bool isRead = true;
 	istd::TUniqueInterfacePtr<IMfaCredential> credentialPtr = LoadCredential(userObjectId, &isRead);
 	if (!credentialPtr.IsValid()){
@@ -224,7 +226,7 @@ IMfaManager::VerificationResult CMfaManagerComp::VerifyCode(const QByteArray& us
 		return VR_REJECTED;
 	}
 
-	const QByteArray key = m_secretKeyProviderCompPtr->GetSecretKey();
+	const QByteArray key = GetKey(false);
 	if (key.isEmpty()){
 		return VR_UNAVAILABLE;
 	}
@@ -270,8 +272,6 @@ IMfaManager::VerificationResult CMfaManagerComp::VerifyCode(const QByteArray& us
 
 bool CMfaManagerComp::RegenerateRecoveryCodes(const QByteArray& userObjectId, QByteArrayList& recoveryCodes, QString& errorMessage)
 {
-	QMutexLocker locker(&m_mutex);
-
 	bool isRead = true;
 	istd::TUniqueInterfacePtr<IMfaCredential> credentialPtr = LoadCredential(userObjectId, &isRead);
 	if (!credentialPtr.IsValid()){
@@ -306,9 +306,11 @@ bool CMfaManagerComp::RegenerateRecoveryCodes(const QByteArray& userObjectId, QB
 
 bool CMfaManagerComp::RemoveEnrollment(const QByteArray& userObjectId, QString& errorMessage)
 {
-	QMutexLocker locker(&m_mutex);
+	{
+		QMutexLocker locker(&m_mutex);
 
-	m_pendingEnrollments.remove(userObjectId);
+		m_pendingEnrollments.remove(userObjectId);
+	}
 
 	// An entry that cannot be read is removed too: the reset is the way out of a damaged second factor
 	bool isRead = true;
@@ -403,6 +405,68 @@ IMfaCredentialPersistence::UpdateResult CMfaManagerComp::UpdateCredential(const 
 	credential.SetRevision(expectedRevision + 1);
 
 	return m_credentialPersistenceCompPtr->UpdateCredential(userObjectId, expectedRevision, credential);
+}
+
+
+QByteArray CMfaManagerComp::GetKey(bool isCreationAllowed) const
+{
+	QMutexLocker locker(&m_keyMutex);
+
+	if (!m_key.isEmpty()){
+		return m_key;
+	}
+
+	if (!m_secretStoreCompPtr.IsValid()){
+		return QByteArray();
+	}
+
+	const QByteArray keyName = *m_keyNameAttrPtr;
+	QByteArray storedKey;
+	imtcrypt::ISecretStore::ReadResult readResult = m_secretStoreCompPtr->GetSecret(keyName, storedKey);
+	if (readResult == imtcrypt::ISecretStore::RR_NOT_FOUND && isCreationAllowed){
+		QByteArray newKey = imtcrypt::CAuthenticatedEncryption::GenerateKey();
+		if (!newKey.isEmpty()){
+			// Added only if no other server made one meanwhile; the key of the store is read back in any case
+			QByteArray encodedKey = newKey.toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals);
+			m_secretStoreCompPtr->AddSecret(keyName, encodedKey);
+			readResult = m_secretStoreCompPtr->GetSecret(keyName, storedKey);
+			encodedKey.fill('\0');
+		}
+
+		newKey.fill('\0');
+	}
+
+	if (readResult != imtcrypt::ISecretStore::RR_FOUND){
+		locker.unlock();
+		SendErrorMessage(0, QStringLiteral("The key of the second factors '%1' cannot be read from the secret store").arg(QString::fromUtf8(keyName)), "CMfaManagerComp");
+
+		return QByteArray();
+	}
+
+	const QByteArray::FromBase64Result decoded = QByteArray::fromBase64Encoding(
+				storedKey,
+				QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals | QByteArray::AbortOnBase64DecodingErrors);
+	storedKey.fill('\0');
+	if (!decoded || decoded.decoded.size() != imtcrypt::CAuthenticatedEncryption::KEY_SIZE){
+		locker.unlock();
+		SendErrorMessage(0, QStringLiteral("The key of the second factors '%1' in the secret store is damaged").arg(QString::fromUtf8(keyName)), "CMfaManagerComp");
+
+		return QByteArray();
+	}
+
+	m_key = decoded.decoded;
+
+	return m_key;
+}
+
+
+void CMfaManagerComp::RemovePendingEnrollment(const QByteArray& userObjectId, const QByteArray& secret)
+{
+	QMutexLocker locker(&m_mutex);
+
+	if (m_pendingEnrollments.value(userObjectId).secret == secret){
+		m_pendingEnrollments.remove(userObjectId);
+	}
 }
 
 

@@ -52,6 +52,7 @@ public:
 	// reimplemented (ISecretStore)
 	virtual ReadResult GetSecret(const QByteArray& name, QByteArray& secret) const override;
 	virtual bool SetSecret(const QByteArray& name, const QByteArray& secret) override;
+	virtual bool AddSecret(const QByteArray& name, const QByteArray& secret) override;
 	virtual bool RemoveSecret(const QByteArray& name) override;
 	virtual QByteArrayList GetSecretNames(bool* isReadPtr = nullptr) const override;
 
@@ -73,6 +74,8 @@ private:
 	*/
 	bool LoadEntries(const QString& filePath, QJsonObject& entries, QString& errorMessage) const;
 	bool SaveEntries(const QString& filePath, const QJsonObject& entries, QString& errorMessage) const;
+	/// Store the secret under the lock of the file; with \a onlyIfMissing an existing one is kept and false returned
+	bool WriteSecret(const QByteArray& name, const QByteArray& secret, bool onlyIfMissing);
 	/// The master key may encrypt new entries: it exists (or is created for an empty store) and made all stored ones
 	bool PrepareKeyForWrite(const QJsonObject& entries, QByteArray& keyId, QString& errorMessage);
 

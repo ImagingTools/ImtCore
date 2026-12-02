@@ -24,6 +24,7 @@ private slots:
 	void testStore_FailingKeySource();
 	void testStore_InvalidNames();
 	void testStore_SecondInstanceSharesTheFile();
+	void testStore_AddKeepsExistingSecret();
 	void testStore_LimitsAreKept();
 	void testSecretParam_ReadsAndWritesTheStore();
 	void testSecretParam_SettingsHoldNoSecret();

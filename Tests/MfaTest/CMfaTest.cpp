@@ -3,8 +3,7 @@
 
 
 // Qt includes
-#include <QtCore/QFile>
-#include <QtCore/QTemporaryDir>
+#include <QtCore/QMap>
 #include <QtCore/QUrlQuery>
 
 // ACF includes
@@ -25,7 +24,7 @@
 #include <imtbase/CObjectCollectionBase.h>
 #include <imtcrypt/CAuthenticatedEncryption.h>
 #include <imtcrypt/CRecoveryCodes.h>
-#include <imtcrypt/CSecretKeyFileComp.h>
+#include <imtcrypt/ISecretStore.h>
 #include <imtcrypt/CTotp.h>
 
 
@@ -135,23 +134,75 @@ protected:
 };
 
 
-class CTestKeyProviderComp:
+/**
+	Secret store in memory; it can be made unreadable.
+*/
+class CTestSecretStoreComp:
 			public icomp::CComponentBase,
-			virtual public imtcrypt::ISecretKeyProvider
+			virtual public imtcrypt::ISecretStore
 {
 public:
 	typedef icomp::CComponentBase BaseClass;
 
-	I_BEGIN_COMPONENT(CTestKeyProviderComp);
-		I_REGISTER_INTERFACE(imtcrypt::ISecretKeyProvider);
+	I_BEGIN_COMPONENT(CTestSecretStoreComp);
+		I_REGISTER_INTERFACE(imtcrypt::ISecretStore);
 	I_END_COMPONENT;
 
-	virtual QByteArray GetSecretKey() const override
+	virtual ReadResult GetSecret(const QByteArray& name, QByteArray& secret) const override
 	{
-		return m_key;
+		if (!m_isAvailable){
+			return RR_UNAVAILABLE;
+		}
+
+		if (!m_secrets.contains(name)){
+			return RR_NOT_FOUND;
+		}
+
+		secret = m_secrets.value(name);
+
+		return RR_FOUND;
 	}
 
-	QByteArray m_key = QByteArray(32, 'k');
+	virtual bool SetSecret(const QByteArray& name, const QByteArray& secret) override
+	{
+		if (!m_isAvailable){
+			return false;
+		}
+
+		m_secrets.insert(name, secret);
+
+		return true;
+	}
+
+	virtual bool AddSecret(const QByteArray& name, const QByteArray& secret) override
+	{
+		if (!m_isAvailable || m_secrets.contains(name)){
+			return false;
+		}
+
+		m_secrets.insert(name, secret);
+
+		return true;
+	}
+
+	virtual bool RemoveSecret(const QByteArray& name) override
+	{
+		m_secrets.remove(name);
+
+		return m_isAvailable;
+	}
+
+	virtual QByteArrayList GetSecretNames(bool* isReadPtr = nullptr) const override
+	{
+		if (isReadPtr != nullptr){
+			*isReadPtr = m_isAvailable;
+		}
+
+		return m_isAvailable ? m_secrets.keys() : QByteArrayList();
+	}
+
+	QMap<QByteArray, QByteArray> m_secrets;
+	bool m_isAvailable = true;
 };
 
 
@@ -183,19 +234,26 @@ struct CFixture
 	CFixture()
 	{
 		collection->InitComponent();
-		keyProvider->InitComponent();
+		secretStore->InitComponent();
 
-		manager->SetRef("MfaCredentialCollection", collection);
-		manager->SetRef("MfaCredentialPersistence", collection);
-		manager->SetFactory("MfaCredentialFactory", &credentialFactory);
-		manager->SetRef("SecretKeyProvider", keyProvider);
-		manager->SetStringAttr("Issuer", "Puma");
-		manager->SetIdAttr("CredentialTypeId", "MfaCredential");
-		manager->SetBoolAttr("RequiredForAdministrators", true);
-		manager->SetBoolAttr("RequiredForAll", false);
-		manager->SetIdAttr("SuperuserId", "su");
-		manager->SetIntAttr("TimeWindow", 1);
-		manager->InitComponent();
+		InitManager(manager, secretStore);
+	}
+
+	/// A manager on the collection of the fixture, e.g. another server sharing the database
+	void InitManager(icomp::TSimSharedComponentPtr<CTestMfaManagerComp>& target, icomp::TSimSharedComponentPtr<CTestSecretStoreComp>& store)
+	{
+		target->SetRef("MfaCredentialCollection", collection);
+		target->SetRef("MfaCredentialPersistence", collection);
+		target->SetFactory("MfaCredentialFactory", &credentialFactory);
+		target->SetRef("SecretStore", store);
+		target->SetIdAttr("KeyName", "mfa/key");
+		target->SetStringAttr("Issuer", "Puma");
+		target->SetIdAttr("CredentialTypeId", "MfaCredential");
+		target->SetBoolAttr("RequiredForAdministrators", true);
+		target->SetBoolAttr("RequiredForAll", false);
+		target->SetIdAttr("SuperuserId", "su");
+		target->SetIntAttr("TimeWindow", 1);
+		target->InitComponent();
 	}
 
 	CTestMfaManagerComp& Manager()
@@ -227,7 +285,7 @@ struct CFixture
 	}
 
 	icomp::TSimSharedComponentPtr<CTestCredentialCollectionComp> collection;
-	icomp::TSimSharedComponentPtr<CTestKeyProviderComp> keyProvider;
+	icomp::TSimSharedComponentPtr<CTestSecretStoreComp> secretStore;
 	icomp::TSimComponentsFactory<CCredentialComp> credentialFactory;
 	icomp::TSimSharedComponentPtr<CTestMfaManagerComp> manager;
 };
@@ -340,32 +398,38 @@ void CMfaTest::testEncryption_RoundTripAndTampering()
 }
 
 
-void CMfaTest::testKeyFile_CreatedOnceOwnerOnly()
+void CMfaTest::testKey_CreatedOnceAndShared()
 {
-	QTemporaryDir directory;
-	QVERIFY(directory.isValid());
-	const QString filePath = directory.filePath("Keys/server.key");
+	CFixture fixture;
+	CTestMfaManagerComp& manager = fixture.Manager();
 
-	QString errorMessage;
-	const QByteArray key = imtcrypt::CSecretKeyFileComp::LoadOrCreateKey(filePath, errorMessage);
-	QCOMPARE(key.size(), 32);
-	QCOMPARE(imtcrypt::CSecretKeyFileComp::LoadOrCreateKey(filePath, errorMessage), key);
+	// No key before the first enrollment: a sign-in check does not create one
+	QCOMPARE(manager.VerifyCode("user-1", "123456"), Mfa::VR_NOT_ENROLLED);
+	QVERIFY(!fixture.secretStore->m_secrets.contains("mfa/key"));
 
-#ifdef Q_OS_UNIX
-	const QFileDevice::Permissions permissions = QFile::permissions(filePath);
-	QVERIFY(permissions.testFlag(QFileDevice::ReadOwner));
-	QVERIFY(!permissions.testFlag(QFileDevice::ReadGroup) && !permissions.testFlag(QFileDevice::ReadOther));
-#endif
+	QByteArray secretBase32;
+	QCOMPARE(fixture.Enroll("user-1", secretBase32).size(), int(imtcrypt::CRecoveryCodes::CODE_COUNT));
+	const QByteArray storedKey = fixture.secretStore->m_secrets.value("mfa/key");
+	const QByteArray::FromBase64Result decodedKey = QByteArray::fromBase64Encoding(storedKey, QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals);
+	QVERIFY(decodedKey);
+	QCOMPARE(decodedKey.decoded.size(), int(imtcrypt::CAuthenticatedEncryption::KEY_SIZE));
 
-	// A damaged key file is reported and left as it is
-	QFile file(filePath);
-	QVERIFY(QFile::setPermissions(filePath, QFileDevice::ReadOwner | QFileDevice::WriteOwner));
-	QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
-	file.write("short");
-	file.close();
-	QVERIFY(imtcrypt::CSecretKeyFileComp::LoadOrCreateKey(filePath, errorMessage).isEmpty());
-	QVERIFY(errorMessage.contains("damaged"));
-	QCOMPARE(QFileInfo(filePath).size(), qint64(5));
+	// Another server sharing the store and the database reads the same key and keeps it
+	icomp::TSimSharedComponentPtr<CTestMfaManagerComp> other;
+	fixture.InitManager(other, fixture.secretStore);
+	other.GetImpl().m_now = manager.m_now + 30;
+	QCOMPARE(other.GetImpl().VerifyCode("user-1", fixture.CodeAt(secretBase32, other.GetImpl().m_now)), Mfa::VR_ACCEPTED);
+
+	QByteArray otherSecret;
+	QVERIFY(fixture.Enroll("user-2", otherSecret).size() > 0);
+	QCOMPARE(fixture.secretStore->m_secrets.value("mfa/key"), storedKey);
+
+	// A key put into the store before is used, not replaced
+	CFixture prepared;
+	const QByteArray presetKey = QByteArray(32, 'p').toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals);
+	prepared.secretStore->m_secrets.insert("mfa/key", presetKey);
+	QVERIFY(prepared.Enroll("user-1", secretBase32).size() > 0);
+	QCOMPARE(prepared.secretStore->m_secrets.value("mfa/key"), presetKey);
 }
 
 
@@ -564,7 +628,8 @@ void CMfaTest::testManager_RequiredForAdministrators()
 	configured->SetRef("MfaCredentialCollection", fixture.collection);
 	configured->SetRef("MfaCredentialPersistence", fixture.collection);
 	configured->SetFactory("MfaCredentialFactory", &fixture.credentialFactory);
-	configured->SetRef("SecretKeyProvider", fixture.keyProvider);
+	configured->SetRef("SecretStore", fixture.secretStore);
+	configured->SetIdAttr("KeyName", "mfa/key");
 	configured->SetRef("RequiredForAllParam", forAll);
 	configured->SetRef("RequiredForAdministratorsParam", forAdministrators);
 	configured->SetIdAttr("CredentialTypeId", "MfaCredential");
@@ -591,19 +656,54 @@ void CMfaTest::testManager_WithoutKeyFailsClosed()
 	CFixture fixture;
 	CTestMfaManagerComp& manager = fixture.Manager();
 	QByteArray secretBase32;
-	fixture.Enroll("user-1", secretBase32);
+	QVERIFY(fixture.Enroll("user-1", secretBase32).size() > 0);
+	const qint64 now = manager.m_now + 30;
 
-	fixture.keyProvider->m_key.clear();
-	manager.m_now += 30;
-	QCOMPARE(manager.VerifyCode("user-1", fixture.CodeAt(secretBase32, manager.m_now)), Mfa::VR_UNAVAILABLE);
+	// A store that cannot be read: no code is accepted, no enrollment is made
+	icomp::TSimSharedComponentPtr<CTestSecretStoreComp> unavailableStore;
+	unavailableStore->InitComponent();
+	unavailableStore->m_isAvailable = false;
+	icomp::TSimSharedComponentPtr<CTestMfaManagerComp> unavailable;
+	fixture.InitManager(unavailable, unavailableStore);
+	unavailable.GetImpl().m_now = now;
+	QCOMPARE(unavailable.GetImpl().VerifyCode("user-1", fixture.CodeAt(secretBase32, now)), Mfa::VR_UNAVAILABLE);
 
 	QString uri;
 	QString errorMessage;
-	QVERIFY(!manager.BeginEnrollment("user-2", "bob", secretBase32, uri, errorMessage));
+	QByteArray otherSecret;
+	QVERIFY(!unavailable.GetImpl().BeginEnrollment("user-2", "bob", otherSecret, uri, errorMessage));
+
+	// A store without the key (lost or another store) does not get a new one at a sign-in check
+	icomp::TSimSharedComponentPtr<CTestSecretStoreComp> emptyStore;
+	emptyStore->InitComponent();
+	icomp::TSimSharedComponentPtr<CTestMfaManagerComp> withoutKey;
+	fixture.InitManager(withoutKey, emptyStore);
+	withoutKey.GetImpl().m_now = now;
+	QCOMPARE(withoutKey.GetImpl().VerifyCode("user-1", fixture.CodeAt(secretBase32, now)), Mfa::VR_UNAVAILABLE);
+	QVERIFY(!emptyStore->m_secrets.contains("mfa/key"));
 
 	// Another key cannot decrypt the secret
-	fixture.keyProvider->m_key = QByteArray(32, 'x');
-	QCOMPARE(manager.VerifyCode("user-1", fixture.CodeAt(secretBase32, manager.m_now)), Mfa::VR_UNAVAILABLE);
+	icomp::TSimSharedComponentPtr<CTestSecretStoreComp> otherKeyStore;
+	otherKeyStore->InitComponent();
+	otherKeyStore->m_secrets.insert("mfa/key", QByteArray(32, 'x').toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals));
+	icomp::TSimSharedComponentPtr<CTestMfaManagerComp> otherKey;
+	fixture.InitManager(otherKey, otherKeyStore);
+	otherKey.GetImpl().m_now = now;
+	QCOMPARE(otherKey.GetImpl().VerifyCode("user-1", fixture.CodeAt(secretBase32, now)), Mfa::VR_UNAVAILABLE);
+
+	// A damaged key is no key
+	icomp::TSimSharedComponentPtr<CTestSecretStoreComp> damagedStore;
+	damagedStore->InitComponent();
+	damagedStore->m_secrets.insert("mfa/key", "short");
+	icomp::TSimSharedComponentPtr<CTestMfaManagerComp> damaged;
+	fixture.InitManager(damaged, damagedStore);
+	damaged.GetImpl().m_now = now;
+	QCOMPARE(damaged.GetImpl().VerifyCode("user-1", fixture.CodeAt(secretBase32, now)), Mfa::VR_UNAVAILABLE);
+	QVERIFY(!damaged.GetImpl().BeginEnrollment("user-2", "bob", otherSecret, uri, errorMessage));
+	QCOMPARE(damagedStore->m_secrets.value("mfa/key"), QByteArray("short"));
+
+	// The store of the fixture still works
+	QCOMPARE(manager.VerifyCode("user-1", fixture.CodeAt(secretBase32, now)), Mfa::VR_ACCEPTED);
 }
 
 

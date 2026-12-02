@@ -36,11 +36,6 @@ I_EXPORT_COMPONENT(
 			"MD5 Hash Calculator");
 
 I_EXPORT_COMPONENT(
-			SecretKeyFile,
-			"Key of the server for secrets at rest, kept in an owner-only file and created on first use",
-			"Key Secret Encryption File AES");
-
-I_EXPORT_COMPONENT(
 			PasswordHasher,
 			"Password hashing for storage: PBKDF2-HMAC-SHA256 with a random salt; verifies and renews MD5 hashes of the older format",
 			"Password Hash PBKDF2 Salt Credential");

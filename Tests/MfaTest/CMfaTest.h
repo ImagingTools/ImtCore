@@ -19,7 +19,7 @@ private slots:
 	void testTotp_VerifyWindowAndReplay();
 	void testBase32_RoundTrip();
 	void testEncryption_RoundTripAndTampering();
-	void testKeyFile_CreatedOnceOwnerOnly();
+	void testKey_CreatedOnceAndShared();
 	void testRecoveryCodes_HashAndVerify();
 	void testManager_EnrollmentAndSignIn();
 	void testManager_RecoveryCodeIsUsedOnce();

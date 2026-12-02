@@ -14,7 +14,6 @@
         <Element ComponentName="MfaManager" X="575" Y="150" Note=""/>
         <Element ComponentName="ObjectCollection" X="275" Y="300" Note=""/>
         <Element ComponentName="Repository" X="575" Y="300" Note=""/>
-        <Element ComponentName="SecretKeyFile" X="875" Y="150" Note=""/>
         <Element ComponentName="Types" X="875" Y="475" Note=""/>
     </PositionMap>
     <EmbeddedRegistries/>

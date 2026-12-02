@@ -78,8 +78,8 @@
                     <AttributeInfo Id="RequiredForAllParam" Type="Reference" ExportId="MfaRequiredForAllParam">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
-                    <AttributeInfo Id="SecretKeyProvider" Type="Reference" ExportId="">
-                        <Data IsEnabled="true" Value="SecretKeyFile"/>
+                    <AttributeInfo Id="SecretStore" Type="Reference" ExportId="SecretStore">
+                        <Data IsEnabled="false"/>
                     </AttributeInfo>
                 </AttributeInfoMap>
             </Data>
@@ -142,18 +142,6 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
-        <Element Id="SecretKeyFile" PackageId="ImtCryptPck" ComponentId="SecretKeyFile">
-            <Data IsEnabled="true" Flags="0">
-                <AttributeInfoMap>
-                    <AttributeInfo Id="FileNameParam" Type="Reference" ExportId="SecretKeyFileParam">
-                        <Data IsEnabled="false"/>
-                    </AttributeInfo>
-                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
-                        <Data IsEnabled="false"/>
-                    </AttributeInfo>
-                </AttributeInfoMap>
-            </Data>
-        </Element>
         <Element Id="Types" PackageId="BasePck" ComponentId="SelectionConstraints">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
@@ -182,6 +170,5 @@
     <ExportedComponents>
         <Component ExportedId="MfaCredentialRepository" ComponentId="Repository"/>
         <Component ExportedId="MfaManager" ComponentId="MfaManager"/>
-        <Component ExportedId="SecretKeyProvider" ComponentId="SecretKeyFile"/>
     </ExportedComponents>
 </Acf>
