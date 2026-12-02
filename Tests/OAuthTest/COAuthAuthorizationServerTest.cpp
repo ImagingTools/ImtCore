@@ -207,9 +207,10 @@ public:
 class CFakeAuthenticator: virtual public IOAuthUserAuthenticator
 {
 public:
-	virtual AuthenticationResult Authenticate(const QString& login, const QString& password, const QByteArray& productId) const override
+	virtual AuthenticationResult Authenticate(const QString& login, const QString& password, const QString& secondFactorCode, const QByteArray& productId) const override
 	{
 		lastProductId = productId;
+		lastSecondFactorCode = secondFactorCode;
 		++callCount;
 
 		AuthenticationResult result;
@@ -221,6 +222,12 @@ public:
 
 		if (login != QStringLiteral("alice") || password != QStringLiteral("secret")){
 			result.status = AS_REFUSED;
+
+			return result;
+		}
+
+		if (!requiredSecondFactorCode.isEmpty() && secondFactorCode != requiredSecondFactorCode){
+			result.status = secondFactorCode.isEmpty() ? AS_SECOND_FACTOR_REQUIRED : AS_REFUSED;
 
 			return result;
 		}
@@ -239,7 +246,10 @@ public:
 
 	QByteArrayList permissions = {"/Administration/Assistant/UseMcp", "/Orders/View"};
 	bool isFailing = false;
+	/// The account has a second factor with this code
+	QString requiredSecondFactorCode;
 	mutable QByteArray lastProductId;
+	mutable QString lastSecondFactorCode;
 	mutable int callCount = 0;
 };
 
@@ -418,7 +428,7 @@ struct Fixture
 		return server.HandleAuthorize(request);
 	}
 
-	Server::HttpResponse SubmitForm(const QByteArray& requestId, const QString& action = QStringLiteral("allow"), const QString& password = QStringLiteral("secret"), const QByteArray& origin = "https://auth.example.com")
+	Server::HttpResponse SubmitForm(const QByteArray& requestId, const QString& action = QStringLiteral("allow"), const QString& password = QStringLiteral("secret"), const QByteArray& origin = "https://auth.example.com", const QString& secondFactorCode = QString())
 	{
 		Server::HttpRequest request;
 		request.method = "POST";
@@ -426,7 +436,7 @@ struct Fixture
 			request.headers.insert("origin", origin);
 		}
 
-		request.body = CreateForm({{"request_id", QString::fromLatin1(requestId)}, {"login", "alice"}, {"password", password}, {"action", action}});
+		request.body = CreateForm({{"request_id", QString::fromLatin1(requestId)}, {"login", "alice"}, {"password", password}, {"action", action}, {"code", secondFactorCode}});
 
 		return server.HandleAuthorize(request);
 	}
@@ -806,6 +816,31 @@ void COAuthAuthorizationServerTest::testSignIn_WrongPasswordAndAttemptLimit()
 	response = fixture.SubmitForm(requestId);
 	QCOMPARE(response.status, Server::HS_BAD_REQUEST);
 	QVERIFY(!response.headers.contains("location"));
+}
+
+
+void COAuthAuthorizationServerTest::testSignIn_SecondFactorStepIsNoFailedAttempt()
+{
+	Fixture fixture;
+	fixture.authenticator.requiredSecondFactorCode = QStringLiteral("123456");
+	const QByteArray clientId = fixture.RegisterClient();
+	const QByteArray requestId = FindRequestId(fixture.Authorize(clientId));
+
+	// The page asks for the code; a right password without it never uses up the attempts
+	for (int attempt = 0; attempt < Server::MAX_SIGN_IN_ATTEMPTS + 1; ++attempt){
+		const Server::HttpResponse response = fixture.SubmitForm(requestId);
+		QCOMPARE(response.status, Server::HS_OK);
+		QVERIFY(response.body.contains("Enter the code from your authenticator app."));
+		QVERIFY(response.body.contains("name=\"code\""));
+		QCOMPARE(FindRequestId(response), requestId);
+	}
+
+	// A wrong code is a failed attempt
+	QCOMPARE(fixture.SubmitForm(requestId, QStringLiteral("allow"), QStringLiteral("secret"), "https://auth.example.com", QStringLiteral("000000")).status, Server::HS_OK);
+
+	const Server::HttpResponse redirect = fixture.SubmitForm(requestId, QStringLiteral("allow"), QStringLiteral("secret"), "https://auth.example.com", QStringLiteral(" 123456 "));
+	QCOMPARE(fixture.authenticator.lastSecondFactorCode, QStringLiteral("123456"));
+	QVERIFY(!GetRedirectQuery(redirect).queryItemValue("code").isEmpty());
 }
 
 

@@ -213,10 +213,33 @@ void CRemoteStandardLoginGuiComp::on_LoginButton_clicked()
 	if (m_loginCompPtr.IsValid()){
 		StackedWidget->setCurrentIndex(US_WAIT_INDICATOR);
 
-		if (m_loginCompPtr->Login(userName, password)){
+		imtauth::ISecondFactorLogin::LoginResult result = imtauth::ISecondFactorLogin::LR_FAILED;
+		if (m_secondFactorLoginCompPtr.IsValid()){
+			result = m_secondFactorLoginCompPtr->LoginWithSecondFactor(userName, password, SecondFactorEdit->text().trimmed());
+		}
+		else if (m_loginCompPtr->Login(userName, password)){
+			result = imtauth::ISecondFactorLogin::LR_OK;
+		}
+
+		// The code is asked for after a right password; it is never kept for the next sign-in
+		const bool isSecondFactorStep = (result == imtauth::ISecondFactorLogin::LR_SECOND_FACTOR_REQUIRED) || (result == imtauth::ISecondFactorLogin::LR_FAILED && SecondFactorEdit->isVisible());
+		SecondFactorLabel->setVisible(isSecondFactorStep);
+		SecondFactorEdit->setVisible(isSecondFactorStep);
+		SecondFactorEdit->clear();
+
+		if (result == imtauth::ISecondFactorLogin::LR_OK){
 			if (!RememberMe->isChecked()){
 				UserEdit->setText("");
 			}
+		}
+		else if (result == imtauth::ISecondFactorLogin::LR_SECOND_FACTOR_REQUIRED){
+			PasswordMessage->setStyleSheet("");
+			PasswordMessage->setText(tr("Enter the code from your authenticator app"));
+			SecondFactorEdit->setFocus();
+		}
+		else if (result == imtauth::ISecondFactorLogin::LR_SECOND_FACTOR_SETUP_REQUIRED){
+			PasswordMessage->setStyleSheet("color: red");
+			PasswordMessage->setText(tr("Set up two-factor authentication in the web application first"));
 		}
 		else{
 			PasswordEdit->setStyleSheet("border-color: red; color: red");

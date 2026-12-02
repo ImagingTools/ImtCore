@@ -96,7 +96,11 @@ public:
 	virtual bool IsCommandSupported(const QByteArray& commandId) const override;
 
 	// reimplemented (imtauth::IOAuthUserAuthenticator)
-	virtual AuthenticationResult Authenticate(const QString& login, const QString& password, const QByteArray& productId) const override;
+	virtual AuthenticationResult Authenticate(
+				const QString& login,
+				const QString& password,
+				const QString& secondFactorCode,
+				const QByteArray& productId) const override;
 	virtual bool CanManageClients(const QByteArray& accessToken) const override;
 
 	enum Endpoint

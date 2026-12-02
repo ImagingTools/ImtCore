@@ -118,14 +118,34 @@
                </property>
               </widget>
              </item>
+             <item row="5" column="2">
+              <widget class="QLabel" name="SecondFactorLabel">
+               <property name="visible">
+                <bool>false</bool>
+               </property>
+               <property name="text">
+                <string>Code</string>
+               </property>
+              </widget>
+             </item>
              <item row="5" column="3">
+              <widget class="QLineEdit" name="SecondFactorEdit">
+               <property name="visible">
+                <bool>false</bool>
+               </property>
+               <property name="placeholderText">
+                <string>Code from your authenticator app or a recovery code</string>
+               </property>
+              </widget>
+             </item>
+             <item row="6" column="3">
               <widget class="QCheckBox" name="RememberMe">
                <property name="text">
                 <string>Remember me</string>
                </property>
               </widget>
              </item>
-             <item row="6" column="3">
+             <item row="7" column="3">
               <layout class="QHBoxLayout" name="horizontalLayout">
                <item>
                 <widget class="QLabel" name="PasswordMessage">
@@ -238,7 +258,7 @@
                </property>
               </spacer>
              </item>
-             <item row="7" column="3">
+             <item row="8" column="3">
               <spacer name="verticalSpacer_2">
                <property name="orientation">
                 <enum>Qt::Vertical</enum>
