@@ -40,6 +40,7 @@ ExternalLoginButton 1.0 ExternalLoginButton.qml
 ProfileNoticeBanner 1.0 ProfileNoticeBanner.qml
 RoleCollectionView 1.0 RoleCollectionView.qml
 ServerTokenApiClient 1.0 ServerTokenApiClient.qml
+MfaApiClient 1.0 MfaApiClient.qml
 ServerTokenPermissionsView 1.0 ServerTokenPermissionsView.qml
 ConnectedProductView 1.0 ConnectedProductView.qml
 ConnectedProductTokensPage 1.0 ConnectedProductTokensPage.qml

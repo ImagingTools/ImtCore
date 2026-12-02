@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
 import QtQuick 2.12
 import Acf 1.0
 import com.imtcore.imtqml 1.0
@@ -16,6 +17,9 @@ Dialog {
 	property string login: "";
 	property string password: "";
 
+	// Setup service of the second factor (MfaApiClient)
+	property MfaApiClient apiClient: null;
+
 	property string secret: "";
 	property string otpAuthUri: "";
 	property string recoveryCodesText: "";
@@ -25,25 +29,30 @@ Dialog {
 		addButton(Enums.apply, qsTr("Confirm"), false);
 		addButton(Enums.close, qsTr("Close"), true);
 
-		AuthorizationController.beginMfaEnrollment(rootDialog.login, rootDialog.password);
+		if (rootDialog.apiClient){
+			rootDialog.apiClient.beginEnrollment(rootDialog.login, rootDialog.password);
+		}
+		else{
+			PopupManager.addErrorMessage(qsTr("Two-factor authentication cannot be set up in this application"), true);
+		}
 	}
 
 	Connections {
-		target: AuthorizationController;
+		target: rootDialog.apiClient;
 
-		function onMfaEnrollmentStarted(secret, otpAuthUri){
+		function onEnrollmentStarted(secret, otpAuthUri){
 			rootDialog.secret = secret;
 			rootDialog.otpAuthUri = otpAuthUri;
 		}
 
-		function onMfaEnrollmentCompleted(recoveryCodes){
+		function onEnrollmentCompleted(recoveryCodes){
 			rootDialog.recoveryCodesText = recoveryCodes.join("\n");
 			rootDialog.isCompleted = true;
 			rootDialog.password = "";
 			rootDialog.buttons.setButtonState(Enums.apply, false);
 		}
 
-		function onMfaOperationFailed(message){
+		function onOperationFailed(message){
 			let errorText = message !== "" ? message : qsTr("Two-factor authentication could not be set up");
 			PopupManager.addErrorMessage(errorText, true);
 			if (rootDialog.secret !== ""){
@@ -53,9 +62,9 @@ Dialog {
 	}
 
 	onFinished: {
-		if (buttonId === Enums.apply && rootDialog.contentItem){
+		if (buttonId === Enums.apply && rootDialog.contentItem && rootDialog.apiClient){
 			rootDialog.buttons.setButtonState(Enums.apply, false);
-			AuthorizationController.completeMfaEnrollment(rootDialog.login, rootDialog.password, rootDialog.contentItem.code);
+			rootDialog.apiClient.completeEnrollment(rootDialog.login, rootDialog.password, rootDialog.contentItem.code);
 		}
 	}
 

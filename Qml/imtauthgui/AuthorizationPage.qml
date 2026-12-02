@@ -22,6 +22,9 @@ Rectangle {
 	// PasswordPolicyController instance for the sign-up form, injected by the owner.
 	property var passwordPolicy: null;
 
+	// Setup service of the second factor (MfaApiClient), given by the application
+	property MfaApiClient mfaApiClient: null;
+
 	property string appName: context ? context.appName : ""
 	
 	property bool isAuthenticating: false;
@@ -107,7 +110,7 @@ Rectangle {
 
 		function onMfaSetupRequired(){
 			authPageContainer.isAuthenticating = false;
-			ModalDialogManager.openDialog(mfaEnrollmentDialogComp, {"login": loginTextInput.text, "password": passwordTextInput.text});
+			ModalDialogManager.openDialog(mfaEnrollmentDialogComp, {"login": loginTextInput.text, "password": passwordTextInput.text, "apiClient": authPageContainer.mfaApiClient});
 		}
 
 		function onLoggedIn(){
