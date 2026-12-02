@@ -873,7 +873,10 @@ export class Engine {
 			if (this.host !== null) this.host.$update();
 		};
 		hooks.changed = (item, name) => this.fireChanged(item, name);
-		hooks.changeSignal = (item, name) => this.defineChangeSignal(item, name);
+		hooks.changeSignal = (item, name) => {
+			this.defineChangeSignal(item, name);
+			return item[`${name}Changed`];
+		};
 		hooks.instantiateType = (type, parent) => this.instantiateType(type, parent);
 		hooks.createComponent = (url, second, third) => this.createComponent(url, second, third);
 		hooks.initializeProperty = (item, name) => this.initializeProperty(item, name);
@@ -3340,7 +3343,29 @@ export class Engine {
 	// `item.nameChanged.connect(fn)` for a declared property: the property is polled like an `onNameChanged` handler.
 	defineChangeSignal(item, name) {
 		const signalName = name + 'Changed';
-		if (Object.prototype.hasOwnProperty.call(item, signalName)) return item[signalName];
+		if (Object.prototype.hasOwnProperty.call(item, signalName)) return;
+		// made on first use, like the signals of `$declareSignal`
+		this.changeDescriptors ??= new Map();
+		let descriptor = this.changeDescriptors.get(name);
+		if (descriptor === undefined) {
+			const engine = this;
+			descriptor = {
+				get() {
+					return engine.makeChangeSignal(this, name);
+				},
+				set(value) {
+					Object.defineProperty(this, signalName, { value, enumerable: false, configurable: true, writable: true });
+				},
+				enumerable: false,
+				configurable: true,
+			};
+			this.changeDescriptors.set(name, descriptor);
+		}
+		Object.defineProperty(item, signalName, descriptor);
+	}
+
+	makeChangeSignal(item, name) {
+		const signalName = name + 'Changed';
 		const connected = [];
 		const signal = () => {};
 		signal.connect = (fn) => {

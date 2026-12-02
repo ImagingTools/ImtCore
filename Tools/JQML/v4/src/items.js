@@ -453,6 +453,96 @@ export function setFrameLoop(on) {
 }
 
 // Bumped by every $update(): an item that found the layout current at this value still finds it so.
+// The accessor pair of a QML property, shared by every object that declares one of that name, type and access: objects with the same
+// functions keep the same hidden class, and nothing is allocated for them. The value is in `$custom` of the object.
+const customDescriptors = new Map();
+function customDescriptor(name, coerce, readonly) {
+	let byCoerce = customDescriptors.get(coerce);
+	if (byCoerce === undefined) customDescriptors.set(coerce, (byCoerce = new Map()));
+	const key = readonly ? `!${name}` : name;
+	let descriptor = byCoerce.get(key);
+	if (descriptor !== undefined) return descriptor;
+	descriptor = {
+			get() {
+				if (!this.$constructing && hooks.initializeProperty !== null) hooks.initializeProperty(this, name);
+				noteRead(this, name, true);
+				return this.$custom[name];
+			},
+			set(value) {
+				if (value instanceof BindingValue) {
+					if (readonly) throw new QmlError(`Cannot assign a binding to read-only property '${name}'`);
+					hooks.installBinding(this, [name], value.fn);
+					return;
+				}
+				// The declaration's own initializer and its binding updates are engine writes. A script assignment is not.
+				if (readonly && hooks.engineWrite === 0) throw new QmlError(`Cannot assign to read-only property '${name}'`);
+				if (coerce !== null) value = coerce(value);
+				scriptWrite(this, name);
+				if (!same(this.$custom[name], value)) {
+					this.$custom[name] = value;
+					this.$update();
+					if (hooks.changed !== null && this.$chg !== undefined) hooks.changed(this, name);
+					// BaseClass: the properties of an SDL object report their changes to its owner.
+					if (this.$watch !== undefined) this.$watch(name);
+					noteWrite(this, name);
+				}
+				// A Binding or Connections item has to publish the new value before the statement that caused it returns.
+				if (this.$syncing === true) return;
+				if (this.$bind !== undefined && (name === 'target' || name === 'property' || name === 'value' || name === 'when') && hooks.syncBinding !== null) {
+					this.$syncing = true;
+					try {
+						hooks.syncBinding(this);
+					} finally {
+						this.$syncing = false;
+					}
+				} else if (this.$conn !== undefined && name === 'target' && hooks.syncConnection !== null) {
+					this.$syncing = true;
+					try {
+						hooks.syncConnection(this);
+					} finally {
+						this.$syncing = false;
+					}
+				}
+			},
+		enumerable: true,
+		configurable: true,
+	};
+	byCoerce.set(key, descriptor);
+	return descriptor;
+}
+
+// A signal object is made when something first reads it: most signals of a delegate are never connected by name.
+const signalDescriptors = new Map();
+function signalDescriptor(name) {
+	let descriptor = signalDescriptors.get(name);
+	if (descriptor !== undefined) return descriptor;
+	descriptor = {
+		get() {
+			const signal = this.$sigs.get(name);
+			const emit = (...args) => this.$emit(name, args);
+			// signal.connect(fn) / signal.disconnect(fn)
+			emit.connect = (fn) => {
+				if (typeof fn !== 'function') return;
+				signal.handlers.push(fn);
+				linkToOwner(this, fn, () => emit.disconnect(fn));
+			};
+			emit.disconnect = (fn) => {
+				const at = signal.handlers.indexOf(fn);
+				if (at >= 0) signal.handlers.splice(at, 1);
+			};
+			Object.defineProperty(this, name, { value: emit, enumerable: true, configurable: true, writable: true });
+			return emit;
+		},
+		set(value) {
+			Object.defineProperty(this, name, { value, enumerable: true, configurable: true, writable: true });
+		},
+		enumerable: true,
+		configurable: true,
+	};
+	signalDescriptors.set(name, descriptor);
+	return descriptor;
+}
+
 let layoutEpoch = 0;
 // A layout that a script's read of a size asked for (see $ensureGeometry), not the one of a frame.
 let forcedLayout = false;
@@ -835,9 +925,13 @@ export class Item {
 	}
 
 	$removeChild(child) {
-		const index = this.$children.indexOf(child);
+		// A list is mostly emptied from its end or from its start: those two places are looked at before the whole array is
+		const children = this.$children;
+		const last = children.length - 1;
+		const index = children[last] === child ? last : children[0] === child ? 0 : children.indexOf(child);
 		if (index >= 0) {
-			this.$children.splice(index, 1);
+			if (index === last) children.pop();
+			else children.splice(index, 1);
 			child.$destroy();
 			this.$update();
 		}
@@ -968,23 +1062,7 @@ export class Item {
 		}
 		// A property of the same name (MouseArea.pressed) stays a property.
 		if (!(name in this) || (name.endsWith('Changed') && !Object.prototype.hasOwnProperty.call(this, name))) {
-			const emit = (...args) => this.$emit(name, args);
-			// signal.connect(fn) / signal.disconnect(fn)
-			emit.connect = (fn) => {
-				if (typeof fn !== 'function') return;
-				signal.handlers.push(fn);
-				linkToOwner(this, fn, () => emit.disconnect(fn));
-			};
-			emit.disconnect = (fn) => {
-				const at = signal.handlers.indexOf(fn);
-				if (at >= 0) signal.handlers.splice(at, 1);
-			};
-			Object.defineProperty(this, name, {
-				value: emit,
-				enumerable: true,
-				configurable: true,
-				writable: true,
-			});
+			Object.defineProperty(this, name, signalDescriptor(name));
 		}
 		return signal;
 	}
@@ -1027,51 +1105,7 @@ export class Item {
 	$defineCustom(name, initial, coerce = null, readonly = false) {
 		const store = this.$custom === null ? (this.$custom = Object.create(null)) : this.$custom;
 		store[name] = initial;
-		Object.defineProperty(this, name, {
-			get() {
-				if (!this.$constructing && hooks.initializeProperty !== null) hooks.initializeProperty(this, name);
-				noteRead(this, name, true);
-				return store[name];
-			},
-			set(value) {
-				if (value instanceof BindingValue) {
-					if (readonly) throw new QmlError(`Cannot assign a binding to read-only property '${name}'`);
-					hooks.installBinding(this, [name], value.fn);
-					return;
-				}
-				// The declaration's own initializer and its binding updates are engine writes. A script assignment is not.
-				if (readonly && hooks.engineWrite === 0) throw new QmlError(`Cannot assign to read-only property '${name}'`);
-				if (coerce !== null) value = coerce(value);
-				scriptWrite(this, name);
-				if (!same(store[name], value)) {
-					store[name] = value;
-					this.$update();
-					if (hooks.changed !== null && this.$chg !== undefined) hooks.changed(this, name);
-					// BaseClass: the properties of an SDL object report their changes to its owner.
-					if (this.$watch !== undefined) this.$watch(name);
-					noteWrite(this, name);
-				}
-				// A Binding or Connections item has to publish the new value before the statement that caused it returns.
-				if (this.$syncing === true) return;
-				if (this.$bind !== undefined && (name === 'target' || name === 'property' || name === 'value' || name === 'when') && hooks.syncBinding !== null) {
-					this.$syncing = true;
-					try {
-						hooks.syncBinding(this);
-					} finally {
-						this.$syncing = false;
-					}
-				} else if (this.$conn !== undefined && name === 'target' && hooks.syncConnection !== null) {
-					this.$syncing = true;
-					try {
-						hooks.syncConnection(this);
-					} finally {
-						this.$syncing = false;
-					}
-				}
-			},
-			enumerable: true,
-			configurable: true,
-		});
+		Object.defineProperty(this, name, customDescriptor(name, coerce, readonly));
 	}
 
 	// ----- geometry -----
