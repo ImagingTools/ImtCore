@@ -75,6 +75,10 @@ The QML client shows the secret and the `otpauth://` link as text in
 dialog uses the contract `imtauthgui/MfaApiClient.qml`; `imtguigql/GqlBasedMfaApiClient.qml`
 implements it and `ThumbnailDecorator.qml` gives it to the sign-in page.
 
+The operations are written to the security audit trail ([SecurityAudit.md](SecurityAudit.md)):
+`SecondFactorVerification` (wrong code, used recovery code), `SecondFactorEnrolled`, `SecondFactorRemoved` and
+`RecoveryCodesRenewed`. A wrong code at the sign-in is `SecondFactorVerification`, not `PasswordVerification`.
+
 ## Who must use a second factor
 
 `CMfaManagerComp` attributes:

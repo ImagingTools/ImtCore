@@ -21,6 +21,10 @@ password, a token or a hash.
 | `UserCreated` | success | `UserController`, `UserCollectionDocumentService` | self-registration, created by a signed-in user or an administrator (the caller is the actor), superuser at setup, user editor |
 | `UserRightsChanged` | success | `UserCollectionDocumentService` | administrator flag, account state, groups, roles or permissions changed (added and removed IDs) |
 | `ConfigurationChanged` | success | `SettingsAudit` | groups of the settings changed (only the group names, never the values) |
+| `SecondFactorVerification` | failure / success | `AuthorizationController` | wrong or used code of the second factor (sign-in and second factor operations); success when a recovery code was used |
+| `SecondFactorEnrolled` | success | `AuthorizationController` | a second factor was set up |
+| `SecondFactorRemoved` | success | `AuthorizationController` | removed by its user, or reset by an administrator (the administrator is the actor, the user object ID the subject) |
+| `RecoveryCodesRenewed` | success | `AuthorizationController` | new recovery codes replaced the old ones |
 
 In the user editor, events are reported once the document is saved: the saved user is compared with the user as last
 saved (or as opened), so a change that is discarded or undone is no event. The state is dropped when the last user holding

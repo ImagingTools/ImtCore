@@ -68,7 +68,7 @@ protected:
 		Registers a failed attempt and answers it: the lock message when this attempt locked the account,
 		otherwise the invalid login or password message with the number of attempts left.
 	*/
-	sdl::V1_0::imtauth::CAuthorizationPayload CreateFailedAttemptResponse(const QByteArray& login, QString& errorMessage, const QByteArray& languageId = QByteArray()) const;
+	sdl::V1_0::imtauth::CAuthorizationPayload CreateFailedAttemptResponse(const QByteArray& login, QString& errorMessage, const QByteArray& languageId = QByteArray(), bool isSecondFactor = false) const;
 	/**
 		Answers a sign-in of a login without a loadable user like a wrong password: the internal credential check is
 		still run, so its duration does not tell whether the login exists.
@@ -215,6 +215,11 @@ protected:
 		the administrator flag.
 	*/
 	bool IsResetPermissionConfigured() const;
+
+	/**
+		A wrong code of a second factor operation: an audit event and a failed attempt of the lockout.
+	*/
+	void ReportWrongSecondFactorCode(const QByteArray& login) const;
 
 	// reimplemented (imtservergql::CPermissibleGqlRequestHandlerComp)
 	virtual bool CheckPermissions(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const override;

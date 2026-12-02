@@ -211,15 +211,16 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateAc
 sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateFailedAttemptResponse(
 			const QByteArray& login,
 			QString& errorMessage,
-			const QByteArray& languageId) const
+			const QByteArray& languageId,
+			bool isSecondFactor) const
 {
 	imtauth::ReportSecurityEvent(
 				m_securityAuditLogCompPtr.GetPtr(),
-				imtauth::SecurityAuditEvents::s_passwordVerification,
+				isSecondFactor ? imtauth::SecurityAuditEvents::s_secondFactorVerification : imtauth::SecurityAuditEvents::s_passwordVerification,
 				imtauth::ISecurityAuditLog::O_FAILURE,
 				login,
 				login,
-				QStringLiteral("Invalid login or password"));
+				isSecondFactor ? QStringLiteral("Wrong or used code of the second factor") : QStringLiteral("Invalid login or password"));
 
 	RegisterAccessAttempt(login, false);
 
@@ -561,6 +562,13 @@ bool CAuthorizationControllerComp::CheckSecondFactor(
 
 	case imtauth::IMfaManager::VR_RECOVERY_CODE_ACCEPTED:
 		SendInfoMessage(0, QStringLiteral("'%1' signed in with a recovery code").arg(QString::fromUtf8(login)), "CAuthorizationControllerComp");
+		imtauth::ReportSecurityEvent(
+					m_securityAuditLogCompPtr.GetPtr(),
+					imtauth::SecurityAuditEvents::s_secondFactorVerification,
+					imtauth::ISecurityAuditLog::O_SUCCESS,
+					login,
+					login,
+					QStringLiteral("Recovery code used"));
 		return true;
 
 	case imtauth::IMfaManager::VR_UNAVAILABLE:
@@ -572,7 +580,7 @@ bool CAuthorizationControllerComp::CheckSecondFactor(
 	}
 
 	// A wrong code counts like a wrong password, so the lockout also limits guessing of codes
-	payload = CreateFailedAttemptResponse(login, errorMessage, languageId);
+	payload = CreateFailedAttemptResponse(login, errorMessage, languageId, true);
 	payload.mfaRequired = true;
 	if (!IsAccountLocked(login)){
 		errorMessage = Translate(QT_TRANSLATE_NOOP("CAuthorizationControllerComp", "The code is wrong or was already used."), languageId);
@@ -1288,7 +1296,7 @@ sdl::V1_0::imtauth::CMfaRecoveryCodesPayload CAuthorizationControllerComp::OnCom
 	if (result != imtauth::IMfaManager::ER_COMPLETED){
 		// Only a wrong code is a failed attempt; a missing enrollment or a storage error is not
 		if (result == imtauth::IMfaManager::ER_REJECTED){
-			RegisterAccessAttempt(login, false);
+			ReportWrongSecondFactorCode(login);
 		}
 
 		response.message = message;
@@ -1296,6 +1304,7 @@ sdl::V1_0::imtauth::CMfaRecoveryCodesPayload CAuthorizationControllerComp::OnCom
 	}
 
 	SendInfoMessage(0, QStringLiteral("A second factor was set up for '%1'").arg(QString::fromUtf8(login)), "CAuthorizationControllerComp");
+	imtauth::ReportSecurityEvent(m_securityAuditLogCompPtr.GetPtr(), imtauth::SecurityAuditEvents::s_secondFactorEnrolled, imtauth::ISecurityAuditLog::O_SUCCESS, login, login);
 
 	QList<QString> codes;
 	for (const QByteArray& recoveryCode : std::as_const(recoveryCodes)){
@@ -1331,7 +1340,7 @@ sdl::V1_0::imtauth::CMfaRecoveryCodesPayload CAuthorizationControllerComp::OnReg
 	const imtauth::IMfaManager::VerificationResult result = m_mfaManagerCompPtr->VerifyCode(userObjectId, code);
 	if (result != imtauth::IMfaManager::VR_ACCEPTED && result != imtauth::IMfaManager::VR_RECOVERY_CODE_ACCEPTED){
 		if (result == imtauth::IMfaManager::VR_REJECTED){
-			RegisterAccessAttempt(login, false);
+			ReportWrongSecondFactorCode(login);
 		}
 
 		response.message = QStringLiteral("The code is wrong or was already used");
@@ -1343,6 +1352,8 @@ sdl::V1_0::imtauth::CMfaRecoveryCodesPayload CAuthorizationControllerComp::OnReg
 		response.message = message;
 		return response;
 	}
+
+	imtauth::ReportSecurityEvent(m_securityAuditLogCompPtr.GetPtr(), imtauth::SecurityAuditEvents::s_recoveryCodesRenewed, imtauth::ISecurityAuditLog::O_SUCCESS, login, login);
 
 	QList<QString> codes;
 	for (const QByteArray& recoveryCode : std::as_const(recoveryCodes)){
@@ -1383,7 +1394,7 @@ sdl::V1_0::imtauth::CMfaResultPayload CAuthorizationControllerComp::OnDisableMfa
 	const imtauth::IMfaManager::VerificationResult result = m_mfaManagerCompPtr->VerifyCode(userObjectId, code);
 	if (result != imtauth::IMfaManager::VR_ACCEPTED && result != imtauth::IMfaManager::VR_RECOVERY_CODE_ACCEPTED){
 		if (result == imtauth::IMfaManager::VR_REJECTED){
-			RegisterAccessAttempt(login, false);
+			ReportWrongSecondFactorCode(login);
 		}
 
 		response.message = QStringLiteral("The code is wrong or was already used");
@@ -1395,7 +1406,8 @@ sdl::V1_0::imtauth::CMfaResultPayload CAuthorizationControllerComp::OnDisableMfa
 		return response;
 	}
 
-	SendInfoMessage(0, QStringLiteral("'%1' removed his second factor").arg(QString::fromUtf8(login)), "CAuthorizationControllerComp");
+	SendInfoMessage(0, QStringLiteral("'%1' removed the own second factor").arg(QString::fromUtf8(login)), "CAuthorizationControllerComp");
+	imtauth::ReportSecurityEvent(m_securityAuditLogCompPtr.GetPtr(), imtauth::SecurityAuditEvents::s_secondFactorRemoved, imtauth::ISecurityAuditLog::O_SUCCESS, login, login);
 	response.ok = true;
 
 	return response;
@@ -1450,6 +1462,13 @@ sdl::V1_0::imtauth::CMfaResultPayload CAuthorizationControllerComp::OnResetUserM
 	}
 
 	SendInfoMessage(0, QStringLiteral("The second factor of the user '%1' was reset by '%2'").arg(QString::fromUtf8(userObjectId), QString::fromUtf8(sessionUserInfoPtr->GetId())), "CAuthorizationControllerComp");
+	imtauth::ReportSecurityEvent(
+				m_securityAuditLogCompPtr.GetPtr(),
+				imtauth::SecurityAuditEvents::s_secondFactorRemoved,
+				imtauth::ISecurityAuditLog::O_SUCCESS,
+				sessionUserInfoPtr->GetId(),
+				userObjectId,
+				QStringLiteral("Reset by an administrator"));
 	response.ok = true;
 
 	return response;
@@ -1477,6 +1496,20 @@ QByteArray CAuthorizationControllerComp::GetSessionUserId(const imtgql::CGqlRequ
 	}
 
 	return userId;
+}
+
+
+void CAuthorizationControllerComp::ReportWrongSecondFactorCode(const QByteArray& login) const
+{
+	imtauth::ReportSecurityEvent(
+				m_securityAuditLogCompPtr.GetPtr(),
+				imtauth::SecurityAuditEvents::s_secondFactorVerification,
+				imtauth::ISecurityAuditLog::O_FAILURE,
+				login,
+				login,
+				QStringLiteral("Wrong or used code of the second factor"));
+
+	RegisterAccessAttempt(login, false);
 }
 
 
