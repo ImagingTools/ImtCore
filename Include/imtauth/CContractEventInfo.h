@@ -6,6 +6,11 @@
 #include <imtbase/TIdentifiableWrap.h>
 #include <imtauth/IContractEventInfo.h>
 
+// <windows.h> maps these names to their A/W variants, which breaks overriding of the interface methods
+#ifdef GetUserName
+#undef GetUserName
+#endif
+
 
 namespace imtauth
 {
