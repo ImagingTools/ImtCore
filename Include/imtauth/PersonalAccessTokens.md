@@ -206,6 +206,8 @@ tokenManager->DeleteToken(tokenId);
   so a token can never carry permissions its creator does not have themselves.
   The scope tree offered by the UI (`GetUserPermissions`) is filtered to the
   same effective permission set.
+- A token cannot open a session or select an organization (`CreateNewSession`,
+  `SelectTenant`): a session has no permission boundary.
 
 ## Database Schema
 
