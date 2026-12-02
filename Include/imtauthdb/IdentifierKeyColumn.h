@@ -24,9 +24,11 @@ namespace IdentifierKeyColumn
 
 
 /**
-	Adds the key column and its index to the table if missing, and fills the key of every row that has none from the
+	Within the caller?s transaction, adds the key column and its index, installs write guards on PostgreSQL and
+	SQLite, and fills the key of every row that has none from the
 	field \a identifierField of its document. The key is made here, not by the database: SQLite LOWER() folds ASCII
-	letters only.
+	letters only. Foreign tables refresh only the local column definition.
+	\param tenantBindingsTable Qualified bindings table for scoped role IDs, or empty for a global collection.
 	\param tableSchema		Schema of the table, may be empty
 	\param tableName		The table, not quoted
 	\param isSqlite			The database is SQLite: an index there is named with the schema, its table without it
@@ -44,7 +46,8 @@ bool EnsureKeyColumn(
 			const QString& keyColumn,
 			const QString& identifierField,
 			QString& errorMessage,
-			QStringList& warnings);
+			QStringList& warnings,
+			const QString& tenantBindingsTable = QString());
 
 /**
 	The key column in a selection: replaces the JSON field of the same name, which the documents do not have.
@@ -56,5 +59,3 @@ QString GetColumnSql(const QString& keyColumn, const QString& tableAlias);
 
 
 } // namespace imtauthdb
-
-

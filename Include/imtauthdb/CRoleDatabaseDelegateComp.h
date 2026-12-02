@@ -39,6 +39,7 @@ protected:
 	virtual bool CreateTableIfNeeded() override;
 
 	// reimplemented (imtdb::CSqlDatabaseDocumentDelegateCompBase)
+	virtual bool InsertTenantBindingBeforeDocument() const override;
 	virtual QVariantMap GetAdditionalInsertValues(const istd::IChangeable& object) const override;
 	virtual QString CreateJsonExtractSql(
 				const QString& jsonName,

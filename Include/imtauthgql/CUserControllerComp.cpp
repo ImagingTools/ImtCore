@@ -11,6 +11,7 @@
 #include <imtauth/CUserVerification.h>
 #include <imtauth/CollectionSelection.h>
 #include <imtauth/PasswordHashUtils.h>
+#include <imtauth/UserIdentifiers.h>
 #include <imtauth/PasswordPolicyUtils.h>
 #include <imtauth/SecurityAudit.h>
 #include <imtservergql/imtservergql.h>
@@ -574,9 +575,10 @@ sdl::V1_0::imtauth::CCreateSuperuserPayload CUserControllerComp::OnCreateSuperus
 	response.success = false;
 	response.message = "";
 
-	imtauth::IUserInfoSharedPtr userInfoPtr = GetUserInfoByLogin(imtauth::s_superuserLogin);
-	if (userInfoPtr.IsValid()){
-		response.message = QStringLiteral("Superuser already exists");
+	bool isRead = true;
+	const QByteArrayList userIds = imtauth::UserIdentifiers::FindUsersByLogin(*m_userCollectionCompPtr, imtauth::s_superuserLogin, &isRead);
+	if (!isRead || !userIds.isEmpty()){
+		response.message = isRead ? QStringLiteral("Superuser already exists") : QStringLiteral("The users cannot be read to check the login");
 
 		return retVal;
 	}

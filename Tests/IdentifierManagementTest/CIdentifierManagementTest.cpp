@@ -486,7 +486,19 @@ void CIdentifierManagementTest::testKeyColumn()
 
 		QString errorMessage;
 		QStringList warnings;
-		QVERIFY2(imtauthdb::IdentifierKeyColumn::EnsureKeyColumn(engine, QByteArray(), "KeyColumnTestUsers", isSqlite, "LoginKey", "Id", errorMessage, warnings), qPrintable(errorMessage));
+		auto migrate = [&](const QByteArray& table, const QString& key, const QString& field, const QString& bindings = QString()){
+			if (!engine.BeginTransaction()){
+				return false;
+			}
+			if (imtauthdb::IdentifierKeyColumn::EnsureKeyColumn(
+						engine, QByteArray(), table, isSqlite, key, field, errorMessage, warnings, bindings)
+					&& engine.FinishTransaction()){
+				return true;
+			}
+			engine.CancelTransaction();
+			return false;
+		};
+		QVERIFY2(migrate("KeyColumnTestUsers", "LoginKey", "Id"), qPrintable(errorMessage));
 		// The unreadable document, and one key with two accounts ("Админ" / "админ"; "operator" is one account)
 		QCOMPARE(warnings.size(), unreadableCount + 1);
 		QVERIFY(warnings.last().startsWith(QStringLiteral("1 identifiers")));
@@ -509,7 +521,7 @@ void CIdentifierManagementTest::testKeyColumn()
 
 		// A second start finds the column and the index and fills nothing again
 		warnings.clear();
-		QVERIFY2(imtauthdb::IdentifierKeyColumn::EnsureKeyColumn(engine, QByteArray(), "KeyColumnTestUsers", isSqlite, "LoginKey", "Id", errorMessage, warnings), qPrintable(errorMessage));
+		QVERIFY2(migrate("KeyColumnTestUsers", "LoginKey", "Id"), qPrintable(errorMessage));
 		QCOMPARE(warnings.size(), unreadableCount + 1);
 		QSqlQuery index = engine.ExecSqlQuery(isSqlite
 					? R"(SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'KeyColumnTestUsers_LoginKey')"
@@ -518,7 +530,50 @@ void CIdentifierManagementTest::testKeyColumn()
 		QCOMPARE(index.value(0).toInt(), 1);
 		index.finish();
 
+		// The engine guards writes that bypass the application validator. Existing
+		// duplicates survive the upgrade, and a distinct login can be saved.
+		auto writeKey = [&engine](int row, int user, const QString& key, const QString& state){
+			return engine.Exec(QStringLiteral(R"(INSERT INTO "KeyColumnTestUsers" VALUES ('%1', '%2', '{}', '%3', '%4'))")
+						.arg(RowUuid(row), RowUuid(100 + user), state, key).toUtf8());
+		};
+		QVERIFY(writeKey(7, 7, QStringLiteral("operator"), QStringLiteral("InActive")));
+		QVERIFY(!writeKey(8, 8, QStringLiteral("operator"), QStringLiteral("Active")));
+		QVERIFY(!engine.Exec(QStringLiteral(R"(UPDATE "KeyColumnTestUsers" SET "State" = 'Active' WHERE "Id" = '%1')")
+						.arg(RowUuid(7)).toUtf8()));
+		QVERIFY(writeKey(8, 8, QStringLiteral("independent"), QStringLiteral("Active")));
+
 		QVERIFY(engine.Exec(R"(DROP TABLE "KeyColumnTestUsers")"));
+
+		// Check the storage-level product and tenant scopes on both backends.
+		QVERIFY(engine.Exec(isSqlite
+					? R"(CREATE TABLE "KeyColumnTestRoles" ("Id" TEXT PRIMARY KEY, "DocumentId" TEXT NOT NULL, "Document" TEXT NOT NULL, "State" TEXT))"
+					: R"(CREATE TABLE "KeyColumnTestRoles" ("Id" UUID PRIMARY KEY, "DocumentId" UUID NOT NULL, "Document" jsonb NOT NULL, "State" TEXT))"));
+		QVERIFY(engine.Exec(R"(CREATE TABLE "KeyColumnTestBindings" ("TenantId" TEXT, "EntityType" TEXT, "EntityId" TEXT))"));
+		warnings.clear();
+		QVERIFY2(migrate("KeyColumnTestRoles", "RoleIdKey", "RoleId", QStringLiteral("\"KeyColumnTestBindings\"")), qPrintable(errorMessage));
+
+		auto writeRole = [&engine](int id, const QString& tenant, const QString& product){
+			if (!tenant.isEmpty() && !engine.Exec(QStringLiteral(R"(INSERT INTO "KeyColumnTestBindings" VALUES ('%1', 'KeyColumnTestRoles', '%2'))")
+							.arg(tenant, RowUuid(id)).toUtf8())){
+				return false;
+			}
+			return engine.Exec(QStringLiteral(R"(INSERT INTO "KeyColumnTestRoles" VALUES ('%1', '%1', '{"ProductId":"%2"}', 'Active', 'operator'))")
+						.arg(RowUuid(id), product).toUtf8());
+		};
+		QVERIFY(writeRole(1, QStringLiteral("tenant-a"), QStringLiteral("product-a")));
+		QVERIFY(writeRole(2, QStringLiteral("tenant-b"), QStringLiteral("product-a")));
+		QVERIFY(writeRole(3, QStringLiteral("tenant-a"), QStringLiteral("product-b")));
+		QVERIFY(!writeRole(4, QStringLiteral("tenant-a"), QStringLiteral("product-a")));
+		QVERIFY(writeRole(5, QString(), QStringLiteral("product-a")));
+		QVERIFY(!writeRole(6, QString(), QStringLiteral("product-a")));
+		QVERIFY(engine.Exec(R"(DROP TABLE "KeyColumnTestRoles")"));
+		QVERIFY(engine.Exec(R"(DROP TABLE "KeyColumnTestBindings")"));
+		if (!isSqlite){
+			QVERIFY(engine.Exec(R"(DROP FUNCTION "KeyColumnTestRoles_IdentifierGuard"())"));
+			QVERIFY(engine.Exec(R"(DROP TABLE "KeyColumnTestRoles_IdentifierGuard_Lock")"));
+			QVERIFY(engine.Exec(R"(DROP FUNCTION "KeyColumnTestUsers_IdentifierGuard"())"));
+			QVERIFY(engine.Exec(R"(DROP TABLE "KeyColumnTestUsers_IdentifierGuard_Lock")"));
+		}
 		database.close();
 	}
 
@@ -527,5 +582,3 @@ void CIdentifierManagementTest::testKeyColumn()
 
 
 I_ADD_TEST(CIdentifierManagementTest);
-
-

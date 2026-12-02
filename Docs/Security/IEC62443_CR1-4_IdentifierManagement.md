@@ -30,6 +30,7 @@ gives a user its login checks it without regard to case, through `imtauth::UserI
 
 - `CUserCollectionControllerComp::FillObjectFromRepresentation` (`UserAdd`, `UserUpdate`)
 - `CUserRepresentationController::FillUserInfoFromRepresentation` (`RegisterUser`)
+- `CUserControllerComp::OnCreateSuperuser`, when the system administrator is first created
 - `CUserDocumentValidatorComp`, run when the user document service saves a user
 - `CLdapAuthorizationControllerComp`, a user created at the first LDAP sign-in, and an LDAP user whose login is
   updated at sign-in (found by its SID, signed in with another login format): if the new login belongs to another
@@ -37,8 +38,8 @@ gives a user its login checks it without regard to case, through `imtauth::UserI
 - `CExternalLoginControllerComp`, a user created by an external identity provider
 - `CLdapUserGroupSynchronizerComp` compared case-insensitively already
 
-Role IDs are checked the same way within their product by `CRoleDocumentValidatorComp::CheckRoleIdUnique`, which
-the role document service runs on save.
+Role IDs are checked within their product and tenant by `CRoleDocumentValidatorComp::CheckRoleIdUnique`. The role
+controllers, role document service and automatic creation of LDAP system roles all use this check.
 
 How the check works: the database does not compare the case itself, because its rules differ from each other and
 from the comparison here. SQLite `LIKE` ignores the case of ASCII letters only ("Админ" / "админ"), and PostgreSQL
@@ -46,16 +47,21 @@ from the comparison here. SQLite `LIKE` ignores the case of ASCII letters only (
 in the column `LoginKey`, and every revision of a role the key of its role ID in `RoleIdKey`
 (`imtauthdb::IdentifierKeyColumn`, written by `CUserDatabaseDelegateComp` and `CRoleDatabaseDelegateComp`). The key is
 the identifier case folded by `imtauth::UserIdentifiers::CreateIdentifierKey` (case folding, not lower case: "ΣΊΣΥΦΟΣ"
-and "σίσυφος" are one identifier). The check selects the rows with an equal key, an exact comparison over an index, plus
-the rows with exactly the same identifier for a collection without the key column, and compares every candidate again
-after loading. If the users (roles) cannot be read, or a candidate cannot be loaded, the identifier is refused: an
+and "σίσυφος" are one identifier). The check selects the rows with an equal key or an exactly matching identifier, then verifies every candidate. The exact spelling also covers
+collections without the key column. If the users (roles) cannot be read, or a candidate cannot be loaded, the identifier is refused: an
 unreadable user may be the one that holds it.
 
-The key columns are added when the collection opens its table. Rows written before then get their key in the same
-step, computed in C++ from the document (SQLite `LOWER()` folds ASCII letters only); a document that cannot be parsed
-keeps no key and is reported in the log. If the column cannot be added or filled, the collection does not start. The
-index is not unique, because identifiers given before this check may differ only in case: their number is reported in
-the log at every start, without the identifiers themselves.
+The owning database creates the key columns and backfills existing revisions when the delegates open their tables.
+An unreadable document keeps a null key and is reported in the log. Startup also reports existing conflicts by count,
+without logging the identifiers.
+
+On PostgreSQL and SQLite, database triggers enforce uniqueness whenever a revision becomes active, including on
+restore. SQLite serializes writers. The PostgreSQL trigger locks a database row in the same transaction before
+checking for a conflict. An existing collision must be resolved by renaming or deleting an entry before another
+active revision can reuse that identifier.
+
+ProLife's PostgreSQL foreign tables refresh only their local column definitions. Deploy Puma first so the physical
+tables already have the new columns and triggers when ProLife opens them.
 
 Sign-in itself still compares the login exactly as stored.
 
@@ -63,7 +69,7 @@ Sign-in itself still compares the login exactly as stored.
 
 - Accounts or roles made before this change may still differ only in case. Their number is logged at start; an
   administrator renames or removes them. Until then the check refuses both spellings for any other account.
-- Restoring an old revision of a user or role brings back its identifier without the check.
+- The database-level write guard is available on PostgreSQL and SQLite. Other collection backends use the application validators.
 - `CreateIdentifierKey` defines the stored keys: changing it needs a migration of `LoginKey` and `RoleIdKey`.
 - A login of a removed user can be given to a new user. Object IDs are never reused, and audit records name the
   object ID, so the two stay apart.

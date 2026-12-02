@@ -58,5 +58,3 @@ bool IsLoginAvailable(const imtbase::IObjectCollection& userCollection, const QB
 
 
 } // namespace imtauth
-
-

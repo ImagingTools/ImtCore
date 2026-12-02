@@ -184,6 +184,11 @@ bool CRoleDatabaseDelegateComp::CreateTableIfNeeded()
 		return true;
 	}
 
+	const bool useTenantBindings = !m_useTenantEntityBindingsAttrPtr.IsValid() || *m_useTenantEntityBindingsAttrPtr;
+	if (useTenantBindings){
+		EnsureTenantBindingTableExists();
+	}
+
 	if (!m_databaseEngineCompPtr->BeginTransaction()){
 		return false;
 	}
@@ -191,7 +196,8 @@ bool CRoleDatabaseDelegateComp::CreateTableIfNeeded()
 	QString errorMessage;
 	QStringList warnings;
 	const QString keyColumn = QString::fromUtf8(imtauth::UserIdentifiers::s_roleIdKeyColumn);
-	if (!IdentifierKeyColumn::EnsureKeyColumn(*m_databaseEngineCompPtr, GetTableScheme(), GetTableName(), IsSqliteDriver(), keyColumn, QStringLiteral("RoleId"), errorMessage, warnings)){
+	if (!IdentifierKeyColumn::EnsureKeyColumn(*m_databaseEngineCompPtr, GetTableScheme(), GetTableName(), IsSqliteDriver(), keyColumn, QStringLiteral("RoleId"), errorMessage, warnings,
+				useTenantBindings ? CreateTenantBindingTableName() : QString())){
 		m_databaseEngineCompPtr->CancelTransaction();
 		SendErrorMessage(0, QStringLiteral("Cannot add the role ID keys (%1) to the table '%2': %3").arg(keyColumn, QString::fromUtf8(GetTableName()), errorMessage));
 
@@ -207,6 +213,13 @@ bool CRoleDatabaseDelegateComp::CreateTableIfNeeded()
 
 
 // reimplemented (imtdb::CSqlDatabaseDocumentDelegateCompBase)
+
+bool CRoleDatabaseDelegateComp::InsertTenantBindingBeforeDocument() const
+{
+	// The uniqueness trigger reads the owner of the new role.
+	return true;
+}
+
 
 QVariantMap CRoleDatabaseDelegateComp::GetAdditionalInsertValues(const istd::IChangeable& object) const
 {

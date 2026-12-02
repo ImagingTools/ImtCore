@@ -24,5 +24,3 @@ private slots:
 	void testKeyColumn_data();
 	void testKeyColumn();
 };
-
-
