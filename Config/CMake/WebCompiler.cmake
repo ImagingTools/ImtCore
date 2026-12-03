@@ -61,171 +61,10 @@ function(imtcore_compile_web)
 endfunction(imtcore_compile_web)
 
 
-function(jqml_compile_web)
-
-	set(QRC_WEB_FILE ${buildwebdir}/Resources/${PROJECT_NAME}JsWeb.qrc)
-	set(QRC_CPP_WEB_FILE ${buildwebdir}/Resources/qrc_${PROJECT_NAME}Web.cpp)
-
-	if(NOT PYTHONEXE)
-		set(PYTHONEXE "$ENV{PYTHONEXE}")
-		
-		if(PYTHONEXE STREQUAL "")
-			if (WIN32)
-				set(PYTHONEXE python.exe)
-			else()
-				set(PYTHONEXE python3)
-			endif()
-		endif()
-	endif()
-
-	message(VERBOSE "buildwebdir ${buildwebdir}")
-
-	set(NODE_EXE node)
-
-	if(${MSVC})
-		set(NODE_EXE ${IMTCOREDIR}/3rdParty/nodejs/node.exe)
-	endif()
-
-	# Python path
-	list(APPEND webdirs ${buildwebdir})
-
-	#			COMMAND ${CMAKE_COMMAND} -E rm -rf ${buildwebdir}
-
-	add_custom_command(
-		OUTPUT
-		${buildwebdir}/__header.h # fake! ensure we run!
-		${QRC_WEB_FILE}
-		PRE_BUILD
-		COMMAND ${CMAKE_COMMAND} -E make_directory ${buildwebdir}
-		COMMAND ${PYTHONEXE} ${IMTCOREDIR}/Tools/JQML/v1/preparesources.py ${webdirs}
-		WORKING_DIRECTORY ${IMTCOREDIR}/Tools/JQML/v1
-		COMMAND ${NODE_EXE} ${IMTCOREDIR}/Tools/JQML/v1/Compiler/index.js ${buildwebdir}/src
-		COMMENT "WEB COMPILER for ${PROJECT_NAME}"
-		)
-
-
-	add_custom_target(
-		CopyBuild${PROJECT_NAME} ALL
-
-		DEPENDS
-		${buildwebdir}/__header.h
-		)
-
-	add_custom_command(
-		OUTPUT ${QRC_CPP_WEB_FILE}
-		COMMAND ${CMAKE_COMMAND} -E copy ${buildwebdir}/src/jqml.full.js ${buildwebdir}/Resources/jqml.${resname}.js
-		COMMAND
-		Qt${QT_VERSION_MAJOR}::rcc
-		ARGS
-		-name ${PROJECT_NAME}Web ${QRC_WEB_FILE} -o ${QRC_CPP_WEB_FILE}
-		DEPENDS
-		${QRC_WEB_FILE}
-		COMMENT
-		"Compile QRC_WEB_FILE"
-		)
-
-	add_custom_target(
-		WebCompiler${PROJECT_NAME} ALL
-		DEPENDS ${QRC_CPP_WEB_FILE}
-		)
-
-	set(QRC_QRC_FILES)
-
-	set_property(SOURCE ${QRC_CPP_WEB_FILE} PROPERTY SKIP_AUTOMOC ON)
-	target_sources(${PROJECT_NAME} PRIVATE ${QRC_CPP_WEB_FILE})
-
-endfunction(jqml_compile_web)
-
-function(jqml_compile_web2)
-
-	set(QRC_WEB_FILE ${buildwebdir}/Resources/${PROJECT_NAME}JsWeb.qrc)
-	set(QRC_CPP_WEB_FILE ${buildwebdir}/Resources/qrc_${PROJECT_NAME}Web.cpp)
-
-	if(NOT PYTHONEXE)
-		set(PYTHONEXE "$ENV{PYTHONEXE}")
-		
-		if(PYTHONEXE STREQUAL "")
-			if (WIN32)
-				set(PYTHONEXE python.exe)
-			else()
-				set(PYTHONEXE python3)
-			endif()
-		endif()
-	endif()
-
-	message(VERBOSE "buildwebdir ${buildwebdir}")
-
-	if(NOT NODE_EXE)
-		if(${MSVC})
-			set(NODE_EXE ${IMTCOREDIR}/3rdParty/nodejs/node.exe)
-		else()
-			set(NODE_EXE node)
-		endif()
-	endif()
-
-	list(LENGTH webdirs DIRS_COUNT)
-
-	set(INDEX 0)
-	set(DEPEND_LIST)
-
-	message(VERBOSE "DIRS_COUNT ${DIRS_COUNT}")
-
-	while(INDEX LESS DIRS_COUNT)
-		list(GET webdirs ${INDEX} _FOLDER)
-		file(GLOB_RECURSE FOUND_FILES "${_FOLDER}/*.qml")
-		list(APPEND DEPEND_LIST ${FOUND_FILES})
-		math(EXPR INDEX "${INDEX} + 2")
-		set(INDEX ${INDEX})
-	endwhile()
-
-	message(VERBOSE "QRC_CPP_WEB_FILE ${QRC_CPP_WEB_FILE}")
-
-	#			COMMAND ${CMAKE_COMMAND} -E rm -rf ${buildwebdir}
-
-	add_custom_command(
-			OUTPUT
-		${buildwebdir}/Resources/jqml.${resname}.js
-		POST_BUILD
-		COMMAND ${CMAKE_COMMAND} -E make_directory ${buildwebdir}
-		COMMAND ${PYTHONEXE} ${IMTCOREDIR}/Tools/JQML/v2/preparesources.py ${webdirs}
-		WORKING_DIRECTORY ${IMTCOREDIR}/Tools/JQML/v2
-		COMMAND ${NODE_EXE} ${IMTCOREDIR}/Tools/JQML/v2/compiler/compiler.js ${buildwebdir}/src
-		COMMAND ${CMAKE_COMMAND} -E copy ${buildwebdir}/src/jqml.full.js ${buildwebdir}/Resources/jqml.${resname}.js
-		DEPENDS ${DEPEND_LIST} ${sdldependency}
-		COMMENT "WEB COMPILER for ${PROJECT_NAME}"
-		VERBATIM
-		)
-
-	add_custom_command(
-		OUTPUT ${QRC_CPP_WEB_FILE}
-		COMMAND
-		Qt${QT_VERSION_MAJOR}::rcc
-		ARGS
-		-name ${PROJECT_NAME}Web ${QRC_WEB_FILE} -o ${QRC_CPP_WEB_FILE}
-		DEPENDS
-		${buildwebdir}/Resources/jqml.${resname}.js
-		COMMENT
-		"Compile QRC_WEB_FILE"
-		)
-
-	add_custom_target(
-			WebCompiler${PROJECT_NAME} ALL
-		DEPENDS ${QRC_CPP_WEB_FILE}
-		)
-
-	add_dependencies(WebCompiler${PROJECT_NAME} ${PROJECT_NAME})
-
-	set(QRC_QRC_FILES)
-
-	set_property(SOURCE ${QRC_CPP_WEB_FILE} PROPERTY SKIP_AUTOMOC ON)
-	target_sources(${PROJECT_NAME} PRIVATE ${QRC_CPP_WEB_FILE})
-
-endfunction(jqml_compile_web2)
-
 # Declared only when not set yet, so a value given before keeps working as it did
 if(NOT DEFINED JQML_VERSION)
-	set(JQML_VERSION "" CACHE STRING "JQML version served at <ProductName>/Views/html/: v3, v4 or v5; empty takes the product's jqmlversion, then v3")
-	set_property(CACHE JQML_VERSION PROPERTY STRINGS "" v3 v4 v5)
+	set(JQML_VERSION "" CACHE STRING "JQML version served at <ProductName>/Views/html/: v4 or v5; empty takes the product's jqmlversion, then v4")
+	set_property(CACHE JQML_VERSION PROPERTY STRINGS "" v4 v5)
 endif()
 if(NOT DEFINED JQML_WEB_ALL_VERSIONS)
 	set(JQML_WEB_ALL_VERSIONS "" CACHE STRING "Also build the other JQML versions, version N at <ProductName>/Views/htmlN/: ON or OFF; empty takes the product's jqmlallversions, then OFF")
@@ -233,7 +72,7 @@ if(NOT DEFINED JQML_WEB_ALL_VERSIONS)
 endif()
 
 # Resolve and validate the selected JQML compiler version:
-# JQML_VERSION (CMake), then the JQML_VERSION environment variable, then the product's jqmlversion, then v3.
+# JQML_VERSION (CMake), then the JQML_VERSION environment variable, then the product's jqmlversion, then v4.
 function(jqml_resolve_version out_version out_compiler)
 	if(NOT "${JQML_VERSION}" STREQUAL "")
 		set(_jqml_version "${JQML_VERSION}")
@@ -242,11 +81,11 @@ function(jqml_resolve_version out_version out_compiler)
 	elseif(NOT "${jqmlversion}" STREQUAL "")
 		set(_jqml_version "${jqmlversion}")
 	else()
-		set(_jqml_version "v3")
+		set(_jqml_version "v4")
 	endif()
 
-	if(NOT "${_jqml_version}" MATCHES "^v[345]$")
-		message(FATAL_ERROR "JQML_VERSION must be v3, v4 or v5 (got '${_jqml_version}')")
+	if(NOT "${_jqml_version}" MATCHES "^v[45]$")
+		message(FATAL_ERROR "JQML_VERSION must be v4 or v5 (got '${_jqml_version}')")
 	endif()
 
 	set(_jqml_compiler "${IMTCOREDIR}/Tools/JQML/${_jqml_version}/compiler/compiler.js")
@@ -258,9 +97,9 @@ function(jqml_resolve_version out_version out_compiler)
 	set(${out_compiler} "${_jqml_compiler}" PARENT_SCOPE)
 endfunction()
 
-# Qml files declared by every qmldir that JQML3 compiles for CONFIG_PATH.
+# Qml files declared by every qmldir that JQML compiles for CONFIG_PATH.
 # The list is suitable for add_custom_command DEPENDS. Paths use forward slashes.
-function(jqml3_qmldir_qml_files out_var config_path)
+function(jqml_qmldir_qml_files out_var config_path)
 	jqml_resolve_version(_jqml_version _jqml_compiler)
 
 	if(NOT NODE_EXE)
@@ -295,7 +134,7 @@ function(jqml3_qmldir_qml_files out_var config_path)
 	)
 
 	if(NOT _jqml_result EQUAL 0)
-		message(STATUS "JQML3 --list-qml failed for ${config_path}, using the qml folder glob: ${_jqml_error}")
+		message(STATUS "JQML --list-qml failed for ${config_path}, using the qml folder glob: ${_jqml_error}")
 		set(${out_var} "" PARENT_SCOPE)
 		set(${out_var}_OK FALSE PARENT_SCOPE)
 		return()
@@ -378,7 +217,7 @@ function(jq_compile_web)
 
 	message("NODE_EXE_JQ ${NODE_EXE}")
 
-	# v5 only, so v3 and v4 builds configure as before: a missing submodule, an LFS pointer instead of node.exe,
+	# v5 only, so v4 builds configure as before: a missing submodule, an LFS pointer instead of node.exe,
 	# no node on the PATH or a node older than 12 fail here, not in the build
 	if(JQML_VERSION STREQUAL "v5" OR _jqml_all)
 		execute_process(COMMAND "${NODE_EXE}" --version OUTPUT_VARIABLE _jqml_node_version RESULT_VARIABLE _jqml_node_result
@@ -400,7 +239,7 @@ function(jq_compile_web)
 	set(_jqml_list_ok FALSE)
 
 	if(inputjs)
-		jqml3_qmldir_qml_files(DEPEND_LIST "${inputjs}")
+		jqml_qmldir_qml_files(DEPEND_LIST "${inputjs}")
 		set(_jqml_list_ok "${DEPEND_LIST_OK}")
 		if(NOT _jqml_list_ok)
 			# the qml files are not dependencies then: a change of one of them does not compile the client again
@@ -503,7 +342,7 @@ function(jq_compile_web)
 	set(_jqml_extra_outputs)
 	set(_jqml_extra_qrc_files)
 	if(_jqml_all)
-		foreach(_jqml_extra v3 v4 v5)
+		foreach(_jqml_extra v4 v5)
 			if(_jqml_extra STREQUAL JQML_VERSION)
 				continue()
 			endif()
@@ -599,9 +438,6 @@ macro(getImtBaseQmlWebDirs webdirs buildwebdir useImtControlsStyle)
 	if (NOT DEFINED useImtControlsStyle)
 		set(useImtControlsStyle TRUE)
 	endif()
-
-	list(APPEND ${webdirs} ${IMTCOREDIR}/Tools/JQML/v3/dist)
-	list(APPEND ${webdirs} ${buildwebdir}/Resources)
 
 	list(APPEND ${webdirs} ${IMTCOREDIR}/Include/imtstylecontrolsqml/Qml/Fonts)
 	list(APPEND ${webdirs} ${buildwebdir}/Resources)
