@@ -84,6 +84,7 @@ ContractReasonDialog 1.0 ContractReasonDialog.qml
 ContractSignDialog 1.0 ContractSignDialog.qml
 ContractAllocationDialog 1.0 ContractAllocationDialog.qml
 PartyRoleContractsPage 1.0 PartyRoleContractsPage.qml
+PartyRoleTemplatePage 1.0 PartyRoleTemplatePage.qml
 ContractReferenceDialog 1.0 ContractReferenceDialog.qml
 MessageView 1.0 MessageView.qml
 StatusBadge 1.0 StatusBadge.qml

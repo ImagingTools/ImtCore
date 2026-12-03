@@ -31,8 +31,8 @@ public:
 	virtual void SetPairedRoleId(const QByteArray& value) override;
 	virtual QByteArray GetTemplateProductId() const override;
 	virtual void SetTemplateProductId(const QByteArray& value) override;
-	virtual QByteArrayList GetTemplatePermissionIds() const override;
-	virtual void SetTemplatePermissionIds(const QByteArrayList& value) override;
+	virtual QByteArrayList GetGrantedRoleIds() const override;
+	virtual void SetGrantedRoleIds(const QByteArrayList& value) override;
 	virtual bool IsTemplateAutoGiven() const override;
 	virtual void SetTemplateAutoGiven(bool value) override;
 	virtual bool IsArchived() const override;
@@ -55,7 +55,7 @@ protected:
 	int m_applicability;
 	QByteArray m_pairedRoleId;
 	QByteArray m_templateProductId;
-	QByteArrayList m_templatePermissionIds;
+	QByteArrayList m_grantedRoleIds;
 	bool m_templateAutoGiven;
 	bool m_archived;
 };

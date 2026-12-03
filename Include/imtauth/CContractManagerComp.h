@@ -15,7 +15,7 @@
 #include <ilog/TLoggerCompWrap.h>
 
 // ImtCore includes
-#include <imtauth/CContractManagerProductScopeComp.h>
+#include <imtauth/CContractManagerOrganizationRolesComp.h>
 #include <imtauth/IContractManager.h>
 #include <imtauth/IContractTypeCatalog.h>
 #include <imtauth/IPartyRoleCatalog.h>
@@ -36,11 +36,11 @@ namespace imtauth
 	It is the only writer of them, so it keeps what it read until it writes it again.
 */
 class CContractManagerComp:
-			public CContractManagerProductScopeComp,
+			public CContractManagerOrganizationRolesComp,
 			virtual public IContractManager
 {
 public:
-	typedef CContractManagerProductScopeComp BaseClass;
+	typedef CContractManagerOrganizationRolesComp BaseClass;
 
 	I_BEGIN_COMPONENT(CContractManagerComp);
 		I_REGISTER_INTERFACE(IContractManager);
@@ -56,7 +56,6 @@ public:
 		I_ASSIGN(m_typeCatalogCompPtr, "ContractTypeCatalog", "Types of the contracts", true, "ContractTypeCatalog");
 		I_ASSIGN(m_connectionManagerCompPtr, "ConnectionManager", "Address books and connection codes of the organizations", true, "TenantConnectionRequestManager");
 		I_ASSIGN(m_directoryCompPtr, "TenantDirectory", "Organizations that accept contracts of unknown ones", true, "TenantDirectory");
-		I_ASSIGN(m_bindingManagerCompPtr, "TenantEntityBindingManager", "The organizations of the groups", true, "TenantEntityBindingManager");
 		I_ASSIGN(m_membershipManagerCompPtr, "MembershipManager", "Members of the organizations: who may be responsible for a contract", true, "TenantMembershipManager");
 		I_ASSIGN(m_invitationLimitAttrPtr, "UnknownInvitationsPerHour", "Organizations outside of its address book an organization invites into contracts per hour", true, 30);
 	I_END_COMPONENT;
@@ -102,6 +101,7 @@ public:
 				ContractAllocationResults& results,
 				QString& errorMessage) override;
 	virtual bool ApplyRoleTemplate(const ContractActor& actor, const QByteArray& roleId, ContractAllocationResults& results, QString& errorMessage) override;
+	virtual bool GetGrantableRoles(const ContractActor& actor, ContractGrantableRoles& roles, QString& errorMessage) const override;
 	virtual bool WithdrawAllocation(const ContractActor& actor, const QByteArray& contractId, const QByteArray& allocationId, QString& errorMessage) override;
 	virtual bool AddAttachment(
 				const ContractActor& actor,
@@ -199,9 +199,15 @@ private:
 	bool CheckAllocationScope(const IContractInfo& contract, const IContractInfo::Allocation& allocation, const AllocationScope& scope, QString& errorMessage) const;
 
 	/**
-		The permissions of the template of a role of the organization for the product, sorted and without repetitions.
+		The permissions of the template of a role of the parties of the organization for the product: the ones of the roles
+		of the organization it gives, sorted and without repetitions, before they are limited to an allocation scope.
 	*/
 	bool ReadTemplatePermissions(const QByteArray& roleId, const QByteArray& tenantId, const QByteArray& productId, QByteArrayList& permissionIds, QString& errorMessage) const;
+
+	/**
+		The permissions an organization may give in the product, in the order given.
+	*/
+	static QByteArrayList FilterToScope(const QByteArrayList& permissionIds, const AllocationScope& scope);
 
 	/**
 		The allocation the actor gives as it is stored: the permissions of its template or its own ones, sorted.
@@ -267,7 +273,6 @@ private:
 	I_REF(IContractTypeCatalog, m_typeCatalogCompPtr);
 	I_REF(ITenantConnectionRequestManager, m_connectionManagerCompPtr);
 	I_REF(ITenantDirectory, m_directoryCompPtr);
-	I_REF(ITenantEntityBindingManager, m_bindingManagerCompPtr);
 	I_REF(ITenantMembershipManager, m_membershipManagerCompPtr);
 	I_ATTR(int, m_invitationLimitAttrPtr);
 

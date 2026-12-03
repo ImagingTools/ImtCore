@@ -53,7 +53,12 @@ QtObject {
 	// The last saved role: the permissions given by its template that followed it, {changedAllocationCount, failedAllocationMessages}
 	property var templateSyncResult: null
 
+	// The roles of the organization the template of a role of the parties may give:
+	// [{roleId, name, description, permissionIds, excludedPermissionIds}], excludedPermissionIds the ones it may not give
+	property var grantableRoles: []
+
 	signal partyRolesReceived()
+	signal grantableRolesReceived()
 	signal contractTypesReceived()
 	signal catalogItemSaved(string catalog, string itemId)
 
@@ -116,8 +121,10 @@ QtObject {
 
 	// --- Catalogs ---
 	function fetchPartyRoles(tenantId, includeArchived) {}
-	// The role has the fields of PartyRoleInput, an empty roleId for a new one
+	// The role has the fields of PartyRoleInput, an empty roleId for a new one; the template gives the roles grantedRoleIds
 	function savePartyRole(tenantId, role) {}
+	// The roles of the organization in the product the template of a role of the parties may give, into grantableRoles
+	function fetchGrantableRoles(tenantId) {}
 	function setPartyRoleArchived(tenantId, roleId, isArchived) {}
 
 	function fetchContractTypes(tenantId, includeArchived) {}

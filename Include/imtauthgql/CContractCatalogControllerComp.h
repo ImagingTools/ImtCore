@@ -43,6 +43,10 @@ protected:
 				const sdl::V1_0::imtauth::CGetPartyRolesGqlRequest& getPartyRolesRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CGetPartyRoleGrantableRolesPayload OnGetPartyRoleGrantableRoles(
+				const sdl::V1_0::imtauth::CGetPartyRoleGrantableRolesGqlRequest& getPartyRoleGrantableRolesRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CGetContractTypesPayload OnGetContractTypes(
 				const sdl::V1_0::imtauth::CGetContractTypesGqlRequest& getContractTypesRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
@@ -66,6 +70,8 @@ protected:
 
 private:
 	QByteArray GetLanguageId(const ::imtgql::CGqlRequest& gqlRequest) const;
+	/// The organization and the user of the request, working in the product
+	imtauth::ContractActor CreateActor(const ::imtgql::CGqlRequest& gqlRequest, const QByteArray& tenantId, const QByteArray& productId) const;
 
 private:
 	I_REF(imtauth::IPartyRoleCatalog, m_roleCatalogCompPtr);

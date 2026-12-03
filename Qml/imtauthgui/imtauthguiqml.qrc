@@ -84,6 +84,7 @@
 	<file alias="imtauthgui/ContractSignDialog.qml">ContractSignDialog.qml</file>
 	<file alias="imtauthgui/ContractAllocationDialog.qml">ContractAllocationDialog.qml</file>
 	<file alias="imtauthgui/PartyRoleContractsPage.qml">PartyRoleContractsPage.qml</file>
+	<file alias="imtauthgui/PartyRoleTemplatePage.qml">PartyRoleTemplatePage.qml</file>
 	<file alias="imtauthgui/ContractReferenceDialog.qml">ContractReferenceDialog.qml</file>
 	<file alias="imtauthgui/MessageView.qml">MessageView.qml</file>
 	<file alias="imtauthgui/StatusBadge.qml">StatusBadge.qml</file>

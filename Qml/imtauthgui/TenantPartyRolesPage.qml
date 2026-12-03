@@ -154,8 +154,6 @@ SimpleCollectionPage {
 		PartyRoleDialog {
 			tenantId: rolesPage.__tenantId
 			contractsApiClient: rolesPage.contractsApiClient
-			tenantApiClient: rolesPage.apiClient
-			scopeIds: rolesPage.stateManager && rolesPage.stateManager.tenantData ? (rolesPage.stateManager.tenantData.m_tenantPermissions || []) : []
 			canEdit: rolesPage.__canEditRoles
 			canGive: rolesPage.stateManager ? rolesPage.stateManager.canGiveContractPermissions : false
 		}

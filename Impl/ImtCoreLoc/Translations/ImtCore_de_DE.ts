@@ -16424,6 +16424,49 @@
     </message>
 </context>
 <context>
+    <name>PartyRoleTemplatePage</name>
+    <message>
+        <source>None</source>
+        <translation>Keine</translation>
+    </message>
+    <message>
+        <source>Give automatically when a contract is signed</source>
+        <translation>Automatisch vergeben, wenn ein Vertrag unterzeichnet wird</translation>
+    </message>
+    <message>
+        <source>A party in this role receives the template when your organization signs a contract. Changes of the template and of its roles reach every contract it was given in.</source>
+        <translation>Eine Partei in dieser Rolle erhält die Vorlage, wenn Ihre Organisation einen Vertrag unterzeichnet. Änderungen der Vorlage und ihrer Rollen erreichen jeden Vertrag, in dem sie vergeben wurde.</translation>
+    </message>
+    <message>
+        <source>Gives %1 permissions, %2 stay out</source>
+        <translation>Vergibt %1 Berechtigungen, %2 bleiben außen vor</translation>
+    </message>
+    <message>
+        <source>Gives %1 permissions</source>
+        <translation>Vergibt %1 Berechtigungen</translation>
+    </message>
+    <message>
+        <source>Role</source>
+        <translation>Rolle</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Beschreibung</translation>
+    </message>
+    <message>
+        <source>Permissions</source>
+        <translation>Berechtigungen</translation>
+    </message>
+    <message>
+        <source>Not given in contracts</source>
+        <translation>In Verträgen nicht vergeben</translation>
+    </message>
+    <message>
+        <source>Your organization has no roles in this product. They are created on the page Roles.</source>
+        <translation>Ihre Organisation hat keine Rollen in diesem Produkt. Sie werden auf der Seite Rollen angelegt.</translation>
+    </message>
+</context>
+<context>
     <name>PartyRoleDialog</name>
     <message>
         <location filename="../../../Qml/imtauthgui/PartyRoleDialog.qml" line="+20"/>
@@ -16583,22 +16626,6 @@
     <message>
         <source>The other side of a link, e.g. Customer for Supplier</source>
         <translation>Die andere Seite einer Verbindung, z. B. Kunde für Lieferant</translation>
-    </message>
-    <message>
-        <source>Give automatically when a contract is signed</source>
-        <translation>Automatisch vergeben, wenn ein Vertrag unterzeichnet wird</translation>
-    </message>
-    <message>
-        <source>A party in this role receives the template when your organization signs a contract. Changes of the template reach every contract it was given in.</source>
-        <translation>Eine Partei in dieser Rolle erhält die Vorlage, wenn Ihre Organisation einen Vertrag unterzeichnet. Änderungen der Vorlage erreichen jeden Vertrag, in dem sie vergeben wurde.</translation>
-    </message>
-    <message>
-        <source>Selected: %1</source>
-        <translation>Ausgewählt: %1</translation>
-    </message>
-    <message>
-        <source>No permissions to give. Choose them on the page Available permissions.</source>
-        <translation>Keine Berechtigungen zu vergeben. Sie werden auf der Seite Verfügbare Berechtigungen gewählt.</translation>
     </message>
 </context>
 <context>

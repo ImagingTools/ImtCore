@@ -16,6 +16,7 @@
 #include <imtauth/CContractPartyPrivateInfo.h>
 #include <imtauth/CProductPermissionSnapshot.h>
 #include <imtauth/CPersonalAccessToken.h>
+#include <imtauth/CRole.h>
 #include <imtauth/CTenantConnection.h>
 #include <imtauth/CTenantInfo.h>
 #include <imtauth/CTenantInvitation.h>
@@ -239,6 +240,9 @@ istd::IChangeableUniquePtr CTestCollectionComp::CreateObjectInstance(const QByte
 	}
 	if (typeId == "UserVerification"){
 		return new imtauth::CIdentifiableUserVerificationInfo;
+	}
+	if (typeId == "Role"){
+		return new imtauth::CRole;
 	}
 
 	return nullptr;

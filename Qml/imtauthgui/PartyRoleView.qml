@@ -10,9 +10,9 @@ import imtauthgui 1.0
  * PartyRoleView
  *
  * The editor of a role of the parties. Its parts are the pages of a MultiPageView: what the role is,
- * the template of permissions the organization gives a party in the role, and the contracts the template is given in
- * (a saved role of the organization only). The permissions given by the template follow it: a change of the template
- * changes them in every contract. A system role and a role of another organization are shown read only.
+ * the roles of the organization a party in the role is given (its template), and the contracts the template is given in
+ * (a saved role of the organization only). The permissions given by the template follow it and the roles it gives:
+ * a change of either changes them in every contract. A system role and a role of another organization are shown read only.
  * The form of PartyRoleDialog.
  */
 Item {
@@ -23,10 +23,6 @@ Item {
 	property var role: null
 	// ContractsApiClient
 	property var contractsApiClient: null
-	// TenantManagementApiClient: the permissions of the product
-	property var tenantApiClient: null
-	// The permission scope of the organization: the ids of its Available permissions
-	property var scopeIds: []
 	property bool canEdit: false
 	// The organization may give its permissions to the parties of its contracts
 	property bool canGive: false
@@ -39,12 +35,14 @@ Item {
 
 	// The working copy: the fields of PartyRoleInput but the template
 	property var roleData: ({})
-	// The template of the form, saved or not
-	property var templatePermissionIds: []
+	// The template of the form, saved or not: the roles of the organization it gives
+	property var grantedRoleIds: []
 	property bool isTemplateAutoGiven: false
+	readonly property var savedGrantedRoleIds: roleView.role !== null ? (roleView.role.grantedRoleIds || []) : []
+	// What the saved template gives, computed by the server from its roles
 	readonly property var savedTemplatePermissionIds: roleView.role !== null ? (roleView.role.templatePermissionIds || []) : []
 	// The template of the form differs from the saved one: the contracts get the saved one
-	readonly property bool isTemplateChanged: roleView.templatePermissionIds.slice().sort().join("\n") !== roleView.savedTemplatePermissionIds.slice().sort().join("\n")
+	readonly property bool isTemplateChanged: roleView.grantedRoleIds.slice().sort().join("\n") !== roleView.savedGrantedRoleIds.slice().sort().join("\n")
 
 	// Shown only when the role cannot be changed
 	readonly property string hintText: !roleView.isEditable
@@ -66,7 +64,7 @@ Item {
 		roleView.roleData = {"roleId": role ? role.roleId : "", "name": role ? (role.name || "") : "", "description": role ? (role.description || "") : "",
 							 "isPartyRole": role ? role.isPartyRole === true : true, "isLinkRole": role ? role.isLinkRole === true : true,
 							 "pairedRoleId": role ? (role.pairedRoleId || "") : ""}
-		roleView.templatePermissionIds = role ? (role.templatePermissionIds || []).slice() : []
+		roleView.grantedRoleIds = role ? (role.grantedRoleIds || []).slice() : []
 		roleView.isTemplateAutoGiven = role ? role.isTemplateAutoGiven === true : false
 	}
 
@@ -81,11 +79,6 @@ Item {
 			result.push({"roleId": roles[i].roleId, "name": roles[i].name})
 		}
 		return result
-	}
-
-	// The permissions of the product the organization holds, as PermissionsTableView.rebuildFromFlatArray takes them
-	function ownPermissionGroups() {
-		return ContractTexts.scopedPermissionGroups(roleView.tenantApiClient ? (roleView.tenantApiClient.allPermissions || []) : [], roleView.scopeIds)
 	}
 
 	function __updatePagesGui() {
@@ -104,24 +97,24 @@ Item {
 		}
 	}
 
-	// The permissions of the product are read once, when the template is the current page: a system role,
+	// The roles of the organization are read once, when the template is the current page: a system role,
 	// without the template, does not read them
-	property bool __isPermissionsRequested: false
+	property bool __isGrantableRequested: false
 
-	function __requestTemplatePermissions() {
-		if (!roleView.isTemplatePageShown || roleView.__isPermissionsRequested || !roleView.tenantApiClient)
+	function __requestGrantableRoles() {
+		if (!roleView.isTemplatePageShown || roleView.__isGrantableRequested || !roleView.contractsApiClient)
 			return
 		if (multiPageView.currentIndex < 0 || multiPageView.currentIndex !== multiPageView.getIndexById("Template"))
 			return
-		roleView.__isPermissionsRequested = true
-		roleView.tenantApiClient.fetchAllPermissions()
+		roleView.__isGrantableRequested = true
+		roleView.contractsApiClient.fetchGrantableRoles(roleView.tenantId)
 	}
 
 	Connections {
 		target: multiPageView
 
 		function onCurrentIndexChanged() {
-			roleView.__requestTemplatePermissions()
+			roleView.__requestGrantableRoles()
 		}
 	}
 
@@ -190,8 +183,8 @@ Item {
 			"pairedRoleId": roleView.roleData.pairedRoleId || "",
 			// The template is of the product of the request
 			"templateProductId": "",
-			"templatePermissionIds": roleView.templatePermissionIds,
-			"isTemplateAutoGiven": roleView.isTemplateAutoGiven && roleView.templatePermissionIds.length > 0})
+			"grantedRoleIds": roleView.grantedRoleIds,
+			"isTemplateAutoGiven": roleView.isTemplateAutoGiven && roleView.grantedRoleIds.length > 0})
 		return true
 	}
 
@@ -363,95 +356,12 @@ Item {
 		}
 	}
 
-	// --- Template of permissions ---
+	// --- Template of permissions: the roles of the organization a party in the role is given ---
 	Component {
 		id: templatePageComp
 
-		Item {
-			id: templatePage
-
-			anchors.fill: parent
-
-			function updateGui() {
-				autoGivenSwitch.checked = roleView.isTemplateAutoGiven
-				templateView.rebuildFromFlatArray(roleView.ownPermissionGroups())
-				templateView.applySelection(roleView.templatePermissionIds)
-			}
-
-			function updateModel() {
-				roleView.isTemplateAutoGiven = autoGivenSwitch.checked
-			}
-
-			// The permissions of the product are read when the template is shown, by PartyRoleView
-
-			Connections {
-				target: roleView.tenantApiClient
-
-				function onAllPermissionsReceived() {
-					templatePage.updateGui()
-				}
-			}
-
-			// One line above the tree: the tree gets the rest of the page
-			Item {
-				id: templateHeader
-
-				anchors.top: parent.top
-				anchors.topMargin: Style.marginL
-				anchors.left: parent.left
-				anchors.leftMargin: Style.marginL
-				anchors.right: parent.right
-				anchors.rightMargin: Style.marginL
-
-				height: Style.controlHeightM
-
-				SwitchCustom {
-					id: autoGivenSwitch
-
-					anchors.left: parent.left
-					anchors.verticalCenter: parent.verticalCenter
-
-					height: Style.controlHeightS
-					text: qsTr("Give automatically when a contract is signed")
-					tooltipText: qsTr("A party in this role receives the template when your organization signs a contract. Changes of the template reach every contract it was given in.")
-					readOnly: !roleView.isChangeable || roleView.templatePermissionIds.length === 0
-
-					onCheckedChanged: {
-						roleView.isTemplateAutoGiven = autoGivenSwitch.checked
-					}
-				}
-
-				BaseText {
-					anchors.right: parent.right
-					anchors.verticalCenter: parent.verticalCenter
-
-					text: qsTr("Selected: %1").arg(roleView.templatePermissionIds.length)
-					font.pixelSize: Style.fontSizeS
-					color: Style.inactiveTextColor
-				}
-			}
-
-			PermissionsTableView {
-				id: templateView
-
-				anchors.top: templateHeader.bottom
-				anchors.left: parent.left
-				anchors.leftMargin: Style.marginL
-				anchors.right: parent.right
-				anchors.rightMargin: Style.marginL
-				anchors.bottom: parent.bottom
-
-				controlPanelTopMargin: Style.marginS
-				treeBottomMargin: Style.marginL
-				showDetails: false
-				readOnly: !roleView.isChangeable
-				emptyText: qsTr("No permissions to give. Choose them on the page Available permissions.")
-
-				onSelectionChanged: {
-					if (!templateView.readOnly)
-						roleView.templatePermissionIds = templateView.getCheckedIds(false)
-				}
-			}
+		PartyRoleTemplatePage {
+			roleView: roleView
 		}
 	}
 

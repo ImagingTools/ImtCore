@@ -144,6 +144,10 @@ ContractsApiClient {
 		root.__send(root.__getRolesRequest, root.__catalogInputComp, {"tenantId": tenantId, "includeArchived": includeArchived === true})
 	}
 
+	function fetchGrantableRoles(tenantId) {
+		root.__send(root.__getGrantableRolesRequest, root.__catalogInputComp, {"tenantId": tenantId, "includeArchived": false})
+	}
+
 	function savePartyRole(tenantId, role) {
 		root.__enqueue(ImtauthContractCatalogsSdlCommandIds.s_savePartyRole, "PartyRoles", root.__saveRoleInputComp,
 					   {"tenantId": tenantId, "role": role})
@@ -430,6 +434,24 @@ ContractsApiClient {
 			}
 			root.partyRoles = data.roles || []
 			root.partyRolesReceived()
+		}
+
+		function onError(message, type) {
+			root.__readFailed(message)
+		}
+	}
+
+	property GqlSdlRequestSender __getGrantableRolesRequest: GqlSdlRequestSender {
+		permissionPath: root.permissionPath
+		gqlCommandId: ImtauthContractCatalogsSdlCommandIds.s_getPartyRoleGrantableRoles
+
+		function onResult(data) {
+			if (!data || (data.errorMessage && data.errorMessage !== "")) {
+				root.__readFailed(data ? data.errorMessage : qsTr("The server returned no data. Please try again."))
+				return
+			}
+			root.grantableRoles = data.roles || []
+			root.grantableRolesReceived()
 		}
 
 		function onError(message, type) {

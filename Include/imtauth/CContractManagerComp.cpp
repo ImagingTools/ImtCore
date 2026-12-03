@@ -22,6 +22,7 @@
 // ImtCore includes
 #include <imtauth/CollectionSelection.h>
 #include <imtauth/IDocumentShareInfo.h>
+#include <imtauth/IRole.h>
 #include <imtauth/CProductPermissionSnapshot.h>
 #include <imtauth/ContractState.h>
 #include <imtauth/TenantEvents.h>
@@ -935,11 +936,8 @@ bool CContractManagerComp::ApplyRoleTemplate(const ContractActor& actor, const Q
 	// A template of another product gives nothing here: the allocations of this product keep what they gave
 	const bool isTemplateOfProduct = rolePtr->GetTemplateProductId() == actor.productId;
 	QByteArrayList templatePermissionIds;
-	if (isTemplateOfProduct){
-		templatePermissionIds = rolePtr->GetTemplatePermissionIds();
-		templatePermissionIds.removeAll(QByteArray());
-		std::sort(templatePermissionIds.begin(), templatePermissionIds.end());
-		templatePermissionIds.erase(std::unique(templatePermissionIds.begin(), templatePermissionIds.end()), templatePermissionIds.end());
+	if (isTemplateOfProduct && !ReadTemplatePermissions(roleId, actor.tenantId, actor.productId, templatePermissionIds, errorMessage)){
+		return false;
 	}
 
 	bool isRead = false;
@@ -973,6 +971,7 @@ bool CContractManagerComp::ApplyRoleTemplate(const ContractActor& actor, const Q
 			}
 
 			isScopeRead = true;
+			templatePermissionIds = FilterToScope(templatePermissionIds, scope);
 		}
 
 		ContractAllocationResults contractResults;
@@ -1031,6 +1030,45 @@ bool CContractManagerComp::ApplyRoleTemplate(const ContractActor& actor, const Q
 
 		results += contractResults;
 	}
+
+	return true;
+}
+
+
+bool CContractManagerComp::GetGrantableRoles(const ContractActor& actor, ContractGrantableRoles& roles, QString& errorMessage) const
+{
+	roles.clear();
+	if (actor.tenantId.isEmpty()){
+		errorMessage = QStringLiteral("The organization is missing");
+
+		return false;
+	}
+
+	AllocationScope scope;
+	QList<OrganizationRole> organizationRoles;
+	if (!ReadAllocationScope(actor.productId, actor.tenantId, scope, errorMessage)
+				|| !ReadOrganizationRoles(actor.tenantId, actor.productId, organizationRoles, errorMessage)){
+		return false;
+	}
+
+	for (const OrganizationRole& organizationRole : std::as_const(organizationRoles)){
+		ContractGrantableRole role;
+		role.roleId = organizationRole.roleId;
+		role.name = organizationRole.name;
+		role.description = organizationRole.description;
+		role.permissionIds = FilterToScope(organizationRole.permissionIds, scope);
+		for (const QByteArray& permissionId : organizationRole.permissionIds){
+			if (!role.permissionIds.contains(permissionId)){
+				role.excludedPermissionIds.append(permissionId);
+			}
+		}
+
+		roles.append(role);
+	}
+
+	std::sort(roles.begin(), roles.end(), [](const ContractGrantableRole& first, const ContractGrantableRole& second){
+		return first.name.localeAwareCompare(second.name) < 0;
+	});
 
 	return true;
 }
@@ -2485,12 +2523,41 @@ bool CContractManagerComp::ReadTemplatePermissions(
 		return false;
 	}
 
-	permissionIds = rolePtr->GetTemplatePermissionIds();
-	permissionIds.removeAll(QByteArray());
+	permissionIds.clear();
+	const QByteArrayList grantedRoleIds = rolePtr->GetGrantedRoleIds();
+	if (grantedRoleIds.isEmpty()){
+		return true;
+	}
+
+	QList<OrganizationRole> organizationRoles;
+	if (!ReadOrganizationRoles(tenantId, productId, organizationRoles, errorMessage)){
+		return false;
+	}
+
+	// A role removed or moved to another product gives nothing any more
+	for (const OrganizationRole& organizationRole : std::as_const(organizationRoles)){
+		if (grantedRoleIds.contains(organizationRole.roleId)){
+			permissionIds += organizationRole.permissionIds;
+		}
+	}
+
 	std::sort(permissionIds.begin(), permissionIds.end());
 	permissionIds.erase(std::unique(permissionIds.begin(), permissionIds.end()), permissionIds.end());
 
 	return true;
+}
+
+
+QByteArrayList CContractManagerComp::FilterToScope(const QByteArrayList& permissionIds, const AllocationScope& scope)
+{
+	QByteArrayList retVal;
+	for (const QByteArray& permissionId : permissionIds){
+		if (scope.productPermissions.contains(permissionId) && scope.grantorPermissions.contains(permissionId)){
+			retVal.append(permissionId);
+		}
+	}
+
+	return retVal;
 }
 
 
@@ -2577,6 +2644,17 @@ bool CContractManagerComp::AddAllocation(
 	IContractInfo::Allocation newAllocation = allocation;
 	newAllocation.allocationId = CreateId();
 	newAllocation.linkId = links[linkIndex].linkId;
+
+	// The roles of a template may hold permissions the organization does not give in a contract: they stay out
+	if (!newAllocation.templateRoleId.isEmpty()){
+		newAllocation.permissionIds = FilterToScope(newAllocation.permissionIds, scope);
+		if (newAllocation.permissionIds.isEmpty()){
+			errorMessage = QStringLiteral("The roles of the template give nothing your organization may give in this contract");
+
+			return false;
+		}
+	}
+
 	if (!CheckAllocationScope(contract, newAllocation, scope, errorMessage)){
 		return false;
 	}

@@ -62,6 +62,19 @@ sdlauth::CGetPartyRolesPayload CContractCatalogControllerComp::OnGetPartyRoles(
 
 	const QByteArray languageId = GetLanguageId(gqlRequest);
 
+	// What a template gives is computed from the roles of the organization in the product of the request, read once
+	const QByteArray productId = imtgql::GetRequestProductId(gqlRequest);
+	QHash<QByteArray, QByteArrayList> grantablePermissions;
+	if (m_contractManagerCompPtr.IsValid()){
+		imtauth::ContractGrantableRoles grantableRoles;
+		QString grantableError;
+		if (m_contractManagerCompPtr->GetGrantableRoles(CreateActor(gqlRequest, tenantId, productId), grantableRoles, grantableError)){
+			for (const imtauth::ContractGrantableRole& grantableRole : std::as_const(grantableRoles)){
+				grantablePermissions.insert(grantableRole.roleId, grantableRole.permissionIds);
+			}
+		}
+	}
+
 	response.roles.Emplace();
 	for (const imtauth::IPartyRoleInfoSharedPtr& rolePtr : roles){
 		const bool isSystem = rolePtr->GetOwnerTenantId().isEmpty();
@@ -75,10 +88,67 @@ sdlauth::CGetPartyRolesPayload CContractCatalogControllerComp::OnGetPartyRoles(
 		roleData.isLinkRole = (rolePtr->GetApplicability() & imtauth::IPartyRoleInfo::RA_LINK) != 0;
 		roleData.pairedRoleId = rolePtr->GetPairedRoleId();
 		roleData.templateProductId = rolePtr->GetTemplateProductId();
-		roleData.templatePermissionIds = imtsdl::ToElementList(rolePtr->GetTemplatePermissionIds());
+		roleData.grantedRoleIds = imtsdl::ToElementList(rolePtr->GetGrantedRoleIds());
+
+		QByteArrayList templatePermissionIds;
+		if (rolePtr->GetTemplateProductId() == productId){
+			for (const QByteArray& grantedRoleId : rolePtr->GetGrantedRoleIds()){
+				templatePermissionIds += grantablePermissions.value(grantedRoleId);
+			}
+
+			std::sort(templatePermissionIds.begin(), templatePermissionIds.end());
+			templatePermissionIds.erase(std::unique(templatePermissionIds.begin(), templatePermissionIds.end()), templatePermissionIds.end());
+		}
+
+		roleData.templatePermissionIds = imtsdl::ToElementList(templatePermissionIds);
 		roleData.isTemplateAutoGiven = rolePtr->IsTemplateAutoGiven();
 		roleData.isArchived = rolePtr->IsArchived();
 		roleData.isSystem = isSystem;
+		response.roles->push_back(roleData);
+	}
+
+	return response;
+}
+
+
+sdlauth::CGetPartyRoleGrantableRolesPayload CContractCatalogControllerComp::OnGetPartyRoleGrantableRoles(
+			const sdlauth::CGetPartyRoleGrantableRolesGqlRequest& getPartyRoleGrantableRolesRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	sdlauth::CGetPartyRoleGrantableRolesPayload response;
+
+	const sdlauth::GetPartyRoleGrantableRolesRequestArguments arguments = getPartyRoleGrantableRolesRequest.GetRequestedArguments();
+	const QByteArray tenantId = arguments.input ? arguments.input->tenantId.value_or(QByteArray()) : QByteArray();
+
+	QString error;
+	if (!HasTenantManageAccess(*m_tenantManagerCompPtr, m_membershipManagerCompPtr.GetPtr(), gqlRequest, tenantId, s_viewCatalogPermissions, error)){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	imtauth::ContractGrantableRoles roles;
+	if (!m_contractManagerCompPtr.IsValid()){
+		response.errorMessage = QStringLiteral("The roles of the organization are not available");
+
+		return response;
+	}
+
+	if (!m_contractManagerCompPtr->GetGrantableRoles(CreateActor(gqlRequest, tenantId, imtgql::GetRequestProductId(gqlRequest)), roles, error)){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	response.roles.Emplace();
+	for (const imtauth::ContractGrantableRole& role : std::as_const(roles)){
+		sdlauth::CPartyRoleGrantableRole roleData;
+		roleData.roleId = role.roleId;
+		roleData.name = role.name;
+		roleData.description = role.description;
+		roleData.permissionIds = imtsdl::ToElementList(role.permissionIds);
+		roleData.excludedPermissionIds = imtsdl::ToElementList(role.excludedPermissionIds);
 		response.roles->push_back(roleData);
 	}
 
@@ -203,27 +273,43 @@ sdlauth::CCatalogCommandPayload CContractCatalogControllerComp::OnSavePartyRole(
 	rolePtr->SetPairedRoleId(input.pairedRoleId.value_or(QByteArray()));
 
 	// The template is given in the contracts of a product: the one of the request unless named
-	const QByteArrayList templatePermissionIds = imtsdl::FromElementList(input.templatePermissionIds);
+	QByteArrayList grantedRoleIds;
+	for (const QByteArray& grantedRoleId : imtsdl::FromElementList(input.grantedRoleIds)){
+		if (!grantedRoleId.isEmpty() && !grantedRoleIds.contains(grantedRoleId)){
+			grantedRoleIds.append(grantedRoleId);
+		}
+	}
 	QByteArray templateProductId = input.templateProductId.value_or(QByteArray());
 	if (templateProductId.isEmpty()){
 		templateProductId = imtgql::GetRequestProductId(gqlRequest);
 	}
 
-	QSet<QByteArray> tenantPermissions;
-	for (const QByteArray& permissionId : m_tenantManagerCompPtr->GetTenantPermissions(tenantId)){
-		tenantPermissions.insert(permissionId.trimmed());
-	}
-
-	for (const QByteArray& permissionId : templatePermissionIds){
-		if (!tenantPermissions.contains(permissionId)){
-			response.errorMessage = QStringLiteral("The permission '%1' is not available to your organization").arg(QString::fromUtf8(permissionId));
+	// The template gives roles of the organization in its product only
+	if (!grantedRoleIds.isEmpty()){
+		imtauth::ContractGrantableRoles grantableRoles;
+		if (!m_contractManagerCompPtr.IsValid()
+					|| !m_contractManagerCompPtr->GetGrantableRoles(CreateActor(gqlRequest, tenantId, templateProductId), grantableRoles, error)){
+			response.errorMessage = error.isEmpty() ? QStringLiteral("The roles of the organization are not available") : error;
 
 			return response;
+		}
+
+		QSet<QByteArray> grantableRoleIds;
+		for (const imtauth::ContractGrantableRole& grantableRole : std::as_const(grantableRoles)){
+			grantableRoleIds.insert(grantableRole.roleId);
+		}
+
+		for (const QByteArray& grantedRoleId : std::as_const(grantedRoleIds)){
+			if (!grantableRoleIds.contains(grantedRoleId)){
+				response.errorMessage = QStringLiteral("The role '%1' is not a role of your organization in the product").arg(QString::fromUtf8(grantedRoleId));
+
+				return response;
+			}
 		}
 	}
 
 	rolePtr->SetTemplateProductId(templateProductId);
-	rolePtr->SetTemplatePermissionIds(templatePermissionIds);
+	rolePtr->SetGrantedRoleIds(grantedRoleIds);
 	rolePtr->SetTemplateAutoGiven(input.isTemplateAutoGiven.value_or(false));
 
 	QByteArray roleId = rolePtr->GetRoleId();
@@ -246,14 +332,7 @@ sdlauth::CCatalogCommandPayload CContractCatalogControllerComp::OnSavePartyRole(
 
 	// The permissions given by the template follow it; a new role gave nothing yet
 	if (!isNew && m_contractManagerCompPtr.IsValid()){
-		const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
-		const imtauth::IUserInfo* userInfoPtr = (contextPtr != nullptr) ? contextPtr->GetUserInfo() : nullptr;
-
-		imtauth::ContractActor actor;
-		actor.tenantId = tenantId;
-		actor.userId = (contextPtr != nullptr) ? contextPtr->GetUserId() : QByteArray();
-		actor.userName = (userInfoPtr != nullptr) ? userInfoPtr->GetName() : QString();
-		actor.productId = imtgql::GetRequestProductId(gqlRequest);
+		const imtauth::ContractActor actor = CreateActor(gqlRequest, tenantId, imtgql::GetRequestProductId(gqlRequest));
 
 		imtauth::ContractAllocationResults results;
 		QString applyError;
@@ -437,6 +516,21 @@ QByteArray CContractCatalogControllerComp::GetLanguageId(const ::imtgql::CGqlReq
 	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
 
 	return (contextPtr != nullptr) ? contextPtr->GetLanguageId() : QByteArray();
+}
+
+
+imtauth::ContractActor CContractCatalogControllerComp::CreateActor(const ::imtgql::CGqlRequest& gqlRequest, const QByteArray& tenantId, const QByteArray& productId) const
+{
+	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+	const imtauth::IUserInfo* userInfoPtr = (contextPtr != nullptr) ? contextPtr->GetUserInfo() : nullptr;
+
+	imtauth::ContractActor retVal;
+	retVal.tenantId = tenantId;
+	retVal.userId = (contextPtr != nullptr) ? contextPtr->GetUserId() : QByteArray();
+	retVal.userName = (userInfoPtr != nullptr) ? userInfoPtr->GetName() : QString();
+	retVal.productId = productId;
+
+	return retVal;
 }
 
 

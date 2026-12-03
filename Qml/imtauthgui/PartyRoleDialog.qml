@@ -26,10 +26,6 @@ Dialog {
 	property string tenantId: ""
 	// ContractsApiClient
 	property var contractsApiClient: null
-	// TenantManagementApiClient: the permissions of the product for the template
-	property var tenantApiClient: null
-	// The permission scope of the organization
-	property var scopeIds: []
 	property bool canEdit: false
 	property bool canGive: false
 
@@ -115,8 +111,6 @@ Dialog {
 				tenantId: roleDialog.tenantId
 				role: roleDialog.__role
 				contractsApiClient: roleDialog.contractsApiClient
-				tenantApiClient: roleDialog.tenantApiClient
-				scopeIds: roleDialog.scopeIds
 				canEdit: roleDialog.canEdit
 				canGive: roleDialog.canGive
 			}

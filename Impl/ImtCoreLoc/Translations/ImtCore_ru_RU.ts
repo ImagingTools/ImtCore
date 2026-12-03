@@ -16966,6 +16966,49 @@
     </message>
 </context>
 <context>
+    <name>PartyRoleTemplatePage</name>
+    <message>
+        <source>None</source>
+        <translation>Нет</translation>
+    </message>
+    <message>
+        <source>Give automatically when a contract is signed</source>
+        <translation>Выдавать автоматически при подписании контракта</translation>
+    </message>
+    <message>
+        <source>A party in this role receives the template when your organization signs a contract. Changes of the template and of its roles reach every contract it was given in.</source>
+        <translation>Сторона в этой роли получает шаблон, когда ваша организация подписывает контракт. Изменения шаблона и его ролей доходят до всех контрактов, где он выдан.</translation>
+    </message>
+    <message>
+        <source>Gives %1 permissions, %2 stay out</source>
+        <translation>Выдаёт прав: %1, не выдаётся: %2</translation>
+    </message>
+    <message>
+        <source>Gives %1 permissions</source>
+        <translation>Выдаёт прав: %1</translation>
+    </message>
+    <message>
+        <source>Role</source>
+        <translation>Роль</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Описание</translation>
+    </message>
+    <message>
+        <source>Permissions</source>
+        <translation>Права</translation>
+    </message>
+    <message>
+        <source>Not given in contracts</source>
+        <translation>Не выдаются в контрактах</translation>
+    </message>
+    <message>
+        <source>Your organization has no roles in this product. They are created on the page Roles.</source>
+        <translation>У вашей организации нет ролей в этом продукте. Они создаются на странице «Роли».</translation>
+    </message>
+</context>
+<context>
     <name>PartyRoleDialog</name>
     <message>
         <location filename="../../../Qml/imtauthgui/PartyRoleDialog.qml" line="+20"/>
@@ -17125,22 +17168,6 @@
     <message>
         <source>The other side of a link, e.g. Customer for Supplier</source>
         <translation>Другая сторона связи, например «Заказчик» для «Поставщика»</translation>
-    </message>
-    <message>
-        <source>Give automatically when a contract is signed</source>
-        <translation>Выдавать автоматически при подписании контракта</translation>
-    </message>
-    <message>
-        <source>A party in this role receives the template when your organization signs a contract. Changes of the template reach every contract it was given in.</source>
-        <translation>Сторона в этой роли получает шаблон, когда ваша организация подписывает контракт. Изменения шаблона доходят до всех контрактов, где он выдан.</translation>
-    </message>
-    <message>
-        <source>Selected: %1</source>
-        <translation>Выбрано: %1</translation>
-    </message>
-    <message>
-        <source>No permissions to give. Choose them on the page Available permissions.</source>
-        <translation>Нет прав для выдачи. Они выбираются на странице «Доступные права».</translation>
     </message>
 </context>
 <context>

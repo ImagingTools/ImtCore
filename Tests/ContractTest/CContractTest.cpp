@@ -613,13 +613,18 @@ void CContractTest::testStoredJson_WithoutTheNewFieldsIsRead()
 	imtauth::CPartyRoleInfo role;
 	role.SetRoleId("subscriber");
 	role.SetTemplateProductId("ProLife");
-	role.SetTemplatePermissionIds({"Read"});
+	role.SetGrantedRoleIds({"operator"});
 	role.SetTemplateAutoGiven(true);
 
 	imtauth::CPartyRoleInfo readRole;
 	QVERIFY(ReadWithoutKey(role, "IsTemplateAutoGiven", readRole));
 	QVERIFY(!readRole.IsTemplateAutoGiven());
-	QCOMPARE(readRole.GetTemplatePermissionIds(), QByteArrayList({"Read"}));
+	QCOMPARE(readRole.GetGrantedRoleIds(), QByteArrayList({"operator"}));
+
+	// A role stored before the template gave roles has none
+	QVERIFY(ReadWithoutKey(role, "GrantedRoleIds", readRole));
+	QVERIFY(readRole.GetGrantedRoleIds().isEmpty());
+	QVERIFY(readRole.IsTemplateAutoGiven());
 
 	// Stored with the fields they are read back
 	QVERIFY(ReadWithoutKey(role, QString(), readRole));

@@ -366,7 +366,7 @@ TestCase {
 	function test_theComponentsCompile_data(){
 		return [
 			{"tag": "ContractPartyDialog"}, {"tag": "ContractReasonDialog"}, {"tag": "ContractSignDialog"},
-			{"tag": "ContractAllocationDialog"}, {"tag": "PartyRoleContractsPage"}, {"tag": "ContractReferenceDialog"}, {"tag": "ContractRoleSlotDialog"},
+			{"tag": "ContractAllocationDialog"}, {"tag": "PartyRoleContractsPage"}, {"tag": "PartyRoleTemplatePage"}, {"tag": "ContractReferenceDialog"}, {"tag": "ContractRoleSlotDialog"},
 			{"tag": "PartnerInviteDialog"}, {"tag": "TenantContractsPage"}, {"tag": "ChoiceModel"},
 			{"tag": "ContractTermsPage"}, {"tag": "ContractPeriodPage"}, {"tag": "ContractPartiesPage"},
 			{"tag": "ContractLinksPage"}, {"tag": "ContractPermissionsPage"}, {"tag": "ContractReferencesPage"},
@@ -487,6 +487,92 @@ TestCase {
 		query = JSON.parse(GqlTestTransport.lastRequestBody).query
 		verify(/allMatching:\s*true/.test(query) && /text:\s*"Acme"/.test(query), query)
 		verify(!/granteeTenantId/.test(query), query)
+	}
+
+	// The template gives roles of the organization: they are read for the editor and sent with the role, not its permissions
+	function test_theTemplateGivesRolesOfTheOrganization(){
+		let component = Qt.createComponent("qrc:/qml/imtguigql/GqlBasedContractsApiClient.qml")
+		let client = createTemporaryObject(component, testCase)
+		let received = createTemporaryObject(grantableSpyComp, testCase, {"target": client})
+		GqlTestTransport.reset()
+		GqlTestTransport.responseBody = '{"data":{"GetPartyRoleGrantableRoles":{"roles":[{"roleId":"operator","name":"Operator","permissionIds":["a","b"],"excludedPermissionIds":["admin"]}]}}}'
+
+		client.fetchGrantableRoles("me")
+		tryCompare(received, "count", 1)
+		let query = JSON.parse(GqlTestTransport.lastRequestBody).query
+		verify(/GetPartyRoleGrantableRoles/.test(query) && /tenantId:\s*"me"/.test(query), query)
+		compare(client.grantableRoles.length, 1)
+		compare(client.grantableRoles[0].excludedPermissionIds, ["admin"])
+
+		GqlTestTransport.responseBody = '{"data":{"SavePartyRole":{"success":true,"itemId":"subscriber"}}}'
+		client.savePartyRole("me", {"roleId": "subscriber", "name": "Subscriber", "grantedRoleIds": ["operator"], "isTemplateAutoGiven": true})
+		tryCompare(GqlTestTransport, "requestCount", 2)
+		query = JSON.parse(GqlTestTransport.lastRequestBody).query
+		verify(/grantedRoleIds:\s*\["operator"\]/.test(query), query)
+		verify(!/templatePermissionIds/.test(query), query)
+	}
+
+	// The page of the template counts what the ticked roles give and what of them stays out; a tick changes the roles of the form
+	function test_theTemplatePageCountsWhatTheRolesGive(){
+		let client = createTemporaryObject(grantableClientComp, testCase)
+		let form = createTemporaryObject(roleFormComp, testCase, {"contractsApiClient": client, "grantedRoleIds": ["operator"]})
+		let page = createTemporaryObject(templatePageComp, testCase, {"roleView": form})
+		verify(page.__isLoading, "The roles are being read")
+
+		client.grantableRoles = [{"roleId": "operator", "name": "Operator", "permissionIds": ["a", "b"], "excludedPermissionIds": ["admin"]},
+			{"roleId": "viewer", "name": "Viewer", "permissionIds": ["a"], "excludedPermissionIds": []}]
+		client.grantableRolesReceived()
+		verify(!page.__isLoading)
+		compare(page.__rows.length, 2)
+		compare(page.__givenCount, 2)
+		compare(page.__excludedCount, 1)
+
+		page.setChecked(page.__rows[1], true)
+		compare(form.grantedRoleIds, ["operator", "viewer"])
+		compare(page.__givenCount, 2, "The viewer gives nothing the operator does not")
+		page.setChecked(page.__rows[0], false)
+		compare(form.grantedRoleIds, ["viewer"])
+		compare(page.__givenCount, 1)
+		compare(page.__excludedCount, 0)
+	}
+
+	Component {
+		id: grantableClientComp
+
+		QtObject {
+			property var grantableRoles: []
+
+			signal grantableRolesReceived()
+			signal requestFailed(string message)
+		}
+	}
+
+	Component {
+		id: roleFormComp
+
+		QtObject {
+			property var contractsApiClient: null
+			property var grantedRoleIds: []
+			property bool isTemplateAutoGiven: false
+			property bool isChangeable: true
+		}
+	}
+
+	Component {
+		id: templatePageComp
+
+		PartyRoleTemplatePage {
+			width: 800
+			height: 500
+		}
+	}
+
+	Component {
+		id: grantableSpyComp
+
+		SignalSpy {
+			signalName: "grantableRolesReceived"
+		}
 	}
 
 	Component {

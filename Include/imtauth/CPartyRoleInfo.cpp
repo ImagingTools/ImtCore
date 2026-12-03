@@ -126,15 +126,15 @@ void CPartyRoleInfo::SetTemplateProductId(const QByteArray& value)
 }
 
 
-QByteArrayList CPartyRoleInfo::GetTemplatePermissionIds() const
+QByteArrayList CPartyRoleInfo::GetGrantedRoleIds() const
 {
-	return m_templatePermissionIds;
+	return m_grantedRoleIds;
 }
 
 
-void CPartyRoleInfo::SetTemplatePermissionIds(const QByteArrayList& value)
+void CPartyRoleInfo::SetGrantedRoleIds(const QByteArrayList& value)
 {
-	AssignValue(*this, m_templatePermissionIds, value);
+	AssignValue(*this, m_grantedRoleIds, value);
 }
 
 
@@ -205,8 +205,6 @@ bool CPartyRoleInfo::Serialize(iser::IArchive& archive)
 	retVal = retVal && archive.Process(m_templateProductId);
 	retVal = retVal && archive.EndTag(templateProductIdTag);
 
-	retVal = retVal && iser::CPrimitiveTypesSerializer::SerializeContainer<QByteArrayList>(archive, m_templatePermissionIds, "TemplatePermissionIds", "PermissionId");
-
 	iser::CArchiveTag isArchivedTag("IsArchived", "Is archived", iser::CArchiveTag::TT_LEAF);
 	retVal = retVal && archive.BeginTag(isArchivedTag);
 	retVal = retVal && archive.Process(m_archived);
@@ -221,6 +219,12 @@ bool CPartyRoleInfo::Serialize(iser::IArchive& archive)
 	}
 	else{
 		m_templateAutoGiven = false;
+	}
+
+	// Added after roles were stored: a role without it has an empty template
+	if (!iser::CPrimitiveTypesSerializer::SerializeContainer<QByteArrayList>(archive, m_grantedRoleIds, "GrantedRoleIds", "RoleId")){
+		retVal = retVal && !archive.IsStoring();
+		m_grantedRoleIds.clear();
 	}
 
 	return retVal;
@@ -245,7 +249,7 @@ bool CPartyRoleInfo::CopyFrom(const IChangeable& object, CompatibilityMode /*mod
 	m_applicability = sourcePtr->GetApplicability();
 	m_pairedRoleId = sourcePtr->GetPairedRoleId();
 	m_templateProductId = sourcePtr->GetTemplateProductId();
-	m_templatePermissionIds = sourcePtr->GetTemplatePermissionIds();
+	m_grantedRoleIds = sourcePtr->GetGrantedRoleIds();
 	m_templateAutoGiven = sourcePtr->IsTemplateAutoGiven();
 	m_archived = sourcePtr->IsArchived();
 
@@ -267,7 +271,7 @@ bool CPartyRoleInfo::IsEqual(const IChangeable& object) const
 				&& m_applicability == otherPtr->GetApplicability()
 				&& m_pairedRoleId == otherPtr->GetPairedRoleId()
 				&& m_templateProductId == otherPtr->GetTemplateProductId()
-				&& m_templatePermissionIds == otherPtr->GetTemplatePermissionIds()
+				&& m_grantedRoleIds == otherPtr->GetGrantedRoleIds()
 				&& m_templateAutoGiven == otherPtr->IsTemplateAutoGiven()
 				&& m_archived == otherPtr->IsArchived();
 }
@@ -295,7 +299,7 @@ bool CPartyRoleInfo::ResetData(CompatibilityMode /*mode*/)
 	m_applicability = RA_ANY;
 	m_pairedRoleId = QByteArray();
 	m_templateProductId = QByteArray();
-	m_templatePermissionIds = QByteArrayList();
+	m_grantedRoleIds = QByteArrayList();
 	m_templateAutoGiven = false;
 	m_archived = false;
 

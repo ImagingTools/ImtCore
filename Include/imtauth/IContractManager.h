@@ -78,6 +78,24 @@ typedef QList<ContractAllocationResult> ContractAllocationResults;
 
 
 /**
+	A role of the organization of the actor the template of a role of the parties may give: what of it a party receives
+	in a contract of the product, and what of it stays out because the organization may not give it there.
+*/
+struct ContractGrantableRole
+{
+	QByteArray roleId;
+	QString name;
+	QString description;
+	/// Its permissions, the ones of its included roles too, that a party receives
+	QByteArrayList permissionIds;
+	/// Its permissions out of the product or of the permissions of the organization
+	QByteArrayList excludedPermissionIds;
+};
+
+typedef QList<ContractGrantableRole> ContractGrantableRoles;
+
+
+/**
 	The life of the contracts: the draft of the initiator, the review and the signatures of the parties,
 	the leaving of a party and the end of a contract.
 	A change of the terms takes the expected revision; a change made meanwhile refuses it.
@@ -168,6 +186,12 @@ public:
 		\return False when nothing was tried, e.g. the role is not one of the organization of the actor.
 	*/
 	virtual bool ApplyRoleTemplate(const ContractActor& actor, const QByteArray& roleId, ContractAllocationResults& results, QString& errorMessage) = 0;
+
+	/**
+		The roles of the organization of the actor in its product a role of the parties may give to the parties in it,
+		sorted by the name.
+	*/
+	virtual bool GetGrantableRoles(const ContractActor& actor, ContractGrantableRoles& roles, QString& errorMessage) const = 0;
 
 	/**
 		The organization of the actor takes back permissions it gave.
