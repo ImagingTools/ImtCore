@@ -19,6 +19,7 @@
 // ImtCore includes
 #include <imtcom/CRequestSender.h>
 #include <imtfile/CFileTools.h>
+#include <imtrest/CHttpRangeTools.h>
 #include <imtrest/HttpHeaderIds.h>
 
 
@@ -111,11 +112,26 @@ bool WriteEntityTag(const QString& entityTagFilePath, const QByteArray& entityTa
 }
 
 
-void DiscardPartFile(QFile& partFile)
+// A file that does not exist any more, or is empty now
+bool RemoveOrEmptyFile(const QString& filePath)
+{
+	return !QFile::exists(filePath) || QFile::remove(filePath) || QFile::resize(filePath, 0);
+}
+
+
+/**
+	Gives up the bytes of the part file and its entity tag. A file that cannot be removed (another program holds it open) is
+	emptied instead: its bytes must not be continued under another entity tag.
+	\return \c false if a file can neither be removed nor emptied
+*/
+bool DiscardPartFile(QFile& partFile)
 {
 	partFile.close();
-	partFile.remove();
-	QFile::remove(GetEntityTagFilePath(partFile.fileName()));
+
+	const bool isPartDiscarded = RemoveOrEmptyFile(partFile.fileName());
+	const bool isEntityTagDiscarded = RemoveOrEmptyFile(GetEntityTagFilePath(partFile.fileName()));
+
+	return isPartDiscarded && isEntityTagDiscarded;
 }
 
 
@@ -135,16 +151,23 @@ bool PreparePartFile(
 
 	const QString entityTagFilePath = GetEntityTagFilePath(partFile.fileName());
 	const QByteArray entityTag = link.etag.toUtf8();
+	QIODevice::OpenMode openMode = QIODevice::ReadWrite;
 	if (entityTag.isEmpty() || ReadEntityTag(entityTagFilePath) != entityTag){
-		DiscardPartFile(partFile);
+		if (!DiscardPartFile(partFile)){
+			error = QStringLiteral("The file '%1' cannot be written: its previous bytes can neither be removed nor emptied").arg(partFile.fileName());
+
+			return false;
+		}
 
 		// The entity tag is written before the first byte: no byte is kept without it
 		if (!entityTag.isEmpty() && !WriteEntityTag(entityTagFilePath, entityTag, error)){
 			return false;
 		}
+
+		openMode |= QIODevice::Truncate;
 	}
 
-	if (!partFile.open(QIODevice::ReadWrite)){
+	if (!partFile.open(openMode)){
 		error = QStringLiteral("The file '%1' cannot be written: %2").arg(partFile.fileName(), partFile.errorString());
 
 		return false;
@@ -170,39 +193,6 @@ bool PreparePartFile(
 		}
 
 		hash.addData(data);
-	}
-
-	return true;
-}
-
-
-/**
-	The first byte and the size of the file in "bytes <first>-<last>/<size>"; the size is -1 for "*".
-*/
-bool ParseContentRange(const QByteArray& contentRange, qint64& first, qint64& size)
-{
-	static const QByteArray s_unit = QByteArrayLiteral("bytes ");
-	first = -1;
-	size = -1;
-
-	const qsizetype dashIndex = contentRange.indexOf('-');
-	const qsizetype slashIndex = contentRange.indexOf('/');
-	if (!contentRange.startsWith(s_unit) || dashIndex < 0 || slashIndex < dashIndex){
-		return false;
-	}
-
-	bool isNumber = false;
-	first = contentRange.mid(s_unit.size(), dashIndex - s_unit.size()).trimmed().toLongLong(&isNumber);
-	if (!isNumber){
-		return false;
-	}
-
-	const QByteArray sizeText = contentRange.mid(slashIndex + 1).trimmed();
-	if (sizeText != "*"){
-		size = sizeText.toLongLong(&isNumber);
-		if (!isNumber){
-			size = -1;
-		}
 	}
 
 	return true;
@@ -253,6 +243,8 @@ public:
 		const std::unique_ptr<QNetworkReply> replyPtr(manager.get(request));
 		m_replyPtr = replyPtr.get();
 
+		// Without a positive idle timeout a connection is waited for as long as it lasts
+		const bool hasIdleTimeout = m_settings.idleTimeoutMs > 0;
 		QTimer idleTimer;
 		idleTimer.setSingleShot(true);
 		idleTimer.setInterval(m_settings.idleTimeoutMs);
@@ -272,14 +264,18 @@ public:
 			}
 		});
 
-		QObject::connect(m_replyPtr, &QNetworkReply::readyRead, &loop, [this, &idleTimer](){
-			idleTimer.start();
+		QObject::connect(m_replyPtr, &QNetworkReply::readyRead, &loop, [this, &idleTimer, hasIdleTimeout](){
+			if (hasIdleTimeout){
+				idleTimer.start();
+			}
 			Receive();
 		});
 		QObject::connect(m_replyPtr, &QNetworkReply::finished, &loop, &QEventLoop::quit);
 
 		m_progressTimer.start();
-		idleTimer.start();
+		if (hasIdleTimeout){
+			idleTimer.start();
+		}
 		checkTimer.start();
 		if (!m_replyPtr->isFinished()){
 			loop.exec();
@@ -299,7 +295,12 @@ public:
 			}
 		}
 
-		m_partFile.flush();
+		// The bytes are in the hash once they are given to the file: a failed flush (a full disk) loses some of them
+		if (!m_partFile.flush() && m_result.outcome != TransferOutcome::WriteFailed){
+			m_result.outcome = TransferOutcome::WriteFailed;
+			m_result.error = QStringLiteral("The file '%1' cannot be written: %2").arg(m_partFile.fileName(), m_partFile.errorString());
+		}
+
 		ReportProgress(true);
 
 		return m_result;
@@ -332,6 +333,18 @@ private:
 		}
 
 		if (status == 416){
+			// The part file holds the whole file already: the server names its size, nothing is left to send
+			imtrest::CHttpRangeTools::ContentRange contentRange;
+			if (m_offset > 0
+						&& imtrest::CHttpRangeTools::ParseContentRange(m_replyPtr->rawHeader(imtrest::HttpHeaderIds::s_contentRange), contentRange)
+						&& !contentRange.IsByteRange()
+						&& contentRange.completeLength == m_offset){
+				m_result.announcedSize = contentRange.completeLength;
+				Stop(TransferOutcome::Received, QString());
+
+				return false;
+			}
+
 			Stop(TransferOutcome::Restart, QStringLiteral("The server refused the range of the download (HTTP 416)"));
 
 			return false;
@@ -352,20 +365,27 @@ private:
 		}
 
 		if (status == 206){
-			qint64 first = -1;
-			if (!ParseContentRange(m_replyPtr->rawHeader(imtrest::HttpHeaderIds::s_contentRange), first, m_result.announcedSize) || first != m_offset){
+			imtrest::CHttpRangeTools::ContentRange contentRange;
+			if (!imtrest::CHttpRangeTools::ParseContentRange(m_replyPtr->rawHeader(imtrest::HttpHeaderIds::s_contentRange), contentRange)
+						|| !contentRange.IsByteRange()
+						|| contentRange.first != m_offset){
 				Stop(TransferOutcome::Restart, QStringLiteral("The server sent another range than asked for"));
 
 				return false;
 			}
 
-			return true;
+			m_result.announcedSize = contentRange.completeLength;
+
+			return CheckAnnouncedSize();
 		}
 
 		// The whole file
 		bool isNumber = false;
 		const qint64 contentLength = m_replyPtr->rawHeader(imtrest::HttpHeaderIds::s_contentLength).toLongLong(&isNumber);
 		m_result.announcedSize = isNumber ? contentLength : -1;
+		if (!CheckAnnouncedSize()){
+			return false;
+		}
 
 		if (!m_partFile.resize(0) || !m_partFile.seek(0)){
 			Stop(TransferOutcome::WriteFailed, QStringLiteral("The file '%1' cannot be written: %2").arg(m_partFile.fileName(), m_partFile.errorString()));
@@ -374,6 +394,21 @@ private:
 		}
 
 		m_hash.reset();
+
+		return true;
+	}
+
+	/**
+		The server sends another file than the link describes when the sizes differ: the link is not used any more.
+	*/
+	bool CheckAnnouncedSize()
+	{
+		if (m_settings.linkSize >= 0 && m_result.announcedSize >= 0 && m_result.announcedSize != m_settings.linkSize){
+			Stop(TransferOutcome::LinkRefused, QStringLiteral("The server has %1 bytes of the file, its link says %2")
+						.arg(m_result.announcedSize).arg(m_settings.linkSize));
+
+			return false;
+		}
 
 		return true;
 	}
@@ -503,6 +538,9 @@ CFileDownloader::Result CompleteDownload(
 
 	QFile::remove(entityTagFilePath);
 
+	// An error of an attempt before, e.g. of a URL that did not answer, is no error of a completed download
+	error.clear();
+
 	return CFileDownloader::Result::Completed;
 }
 
@@ -570,6 +608,12 @@ CFileDownloader::Result CFileDownloader::Download(
 			return isCanceled ? Result::Canceled : Result::Failed;
 		}
 
+		// A part file that holds the whole file (its replacement failed before, or the download stopped after the last byte)
+		// is not asked for again: the server would refuse a range after the end of the file
+		if (link.size >= 0 && partFile.size() == link.size){
+			return CompleteDownload(link, partFile, hash, filePath, error);
+		}
+
 		const QStringList urls = QStringList(link.url) + link.alternativeUrls;
 
 		TransferSettings settings;
@@ -620,6 +664,7 @@ CFileDownloader::Result CFileDownloader::Download(
 			break;
 
 		case TransferOutcome::Restart:
+			// Bytes that cannot be given up fail the next PreparePartFile
 			DiscardPartFile(partFile);
 			if (++restarts > s_maxRestarts){
 				error = transfer.error;
