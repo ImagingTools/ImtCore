@@ -486,7 +486,7 @@ Component {
 
 **Клавиатура.** В `TagEditorDialog` фокус сразу в имени; Tab / Shift+Tab: имя → описание → палитра → hex → «Random» → флажок «System»; Enter в текстовом поле сохраняет, Esc отменяет. В списках тегов (`TagSelectPopup`, диалог, фильтр) работает навигация `FilterableSelectPopup`: стрелки, Space / Enter — отметить, Tab — между поиском и списком. Строки страницы «Теги», как и у Support / History, открываются мышью: у `SimpleCollectionTable` нет своей клавиатурной навигации.
 
-**Инициализация ресурсов** в приложении: `ImtCoreInitTagQmlResources()` (клиент) и `ImtCoreInitTagSqlResources()` (сервер) из `imtcore/CImtCoreTagInitializer.h`. Для web-клиента каталоги модуля уже добавлены в `getImtCoreQmlWebDirs`.
+**Инициализация ресурсов** в приложении: `ImtCoreInitTagQmlResources()` (клиент) и `ImtCoreInitTagSqlResources()` (сервер) из `imtcore/CImtCoreTagInitializer.h`. `RemoteCollectionView` импортирует `imttaggui` ради `TagFilterDelegate`, поэтому `imttagguiqml` подключается вместе с `imtguigqlqml` (зависимость в CMake и `ImtCoreInitQmlApplicationCoreResources()`). Для web-клиента каталоги модуля уже добавлены в `getImtCoreQmlWebDirs`.
 
 ---
 

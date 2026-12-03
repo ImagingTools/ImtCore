@@ -79,4 +79,5 @@ Q_ALWAYS_INLINE static void ImtCoreInitQmlApplicationCoreResources()
 	Q_INIT_RESOURCE(imtcontrolsqml);
 
 	Q_INIT_RESOURCE(imtguigqlqml);
+	Q_INIT_RESOURCE(imttagguiqml);
 }

@@ -97,6 +97,7 @@ void CObjectCollectionChangeNotifierComp::OnUpdate(const istd::IChangeable::Chan
 	QByteArray itemId;
 	QJsonObject dataObject;
 	bool isRemoved = false;
+	bool isAllChanged = false;
 	bool recognized = false;
 
 	if (changeSet.Contains(imtbase::ICollectionInfo::CF_ADDED)){
@@ -140,6 +141,12 @@ void CObjectCollectionChangeNotifierComp::OnUpdate(const istd::IChangeable::Chan
 		dataObject.insert("typeOperation", "updated");
 		recognized = true;
 	}
+	else if (changeSet.GetChangeInfo(imtbase::ICollectionInfo::CN_ALL_CHANGED).isValid()){
+		// The whole collection changed, no single element is named: the lists read themselves again
+		dataObject.insert("typeOperation", "updated");
+		isAllChanged = true;
+		recognized = true;
+	}
 
 	if (!recognized){
 		return;
@@ -155,7 +162,7 @@ void CObjectCollectionChangeNotifierComp::OnUpdate(const istd::IChangeable::Chan
 		dataObject.insert("operationContext", operationContextObject);
 	}
 
-	if (!isRemoved){
+	if (!isRemoved && !isAllChanged){
 		dataObject.insert("itemId", QString(itemId));
 	}
 
