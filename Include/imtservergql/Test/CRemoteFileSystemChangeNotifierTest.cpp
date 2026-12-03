@@ -5,6 +5,7 @@
 #include <functional>
 #include <memory>
 #include <utility>
+#include <QtCore/QCoreApplication>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
@@ -124,6 +125,36 @@ public:
 
 	void OnSubscriptionStatusChanged(const QByteArray& /*subscriptionId*/, const SubscriptionStatus& /*status*/, const QString& /*message*/) override
 	{
+	}
+};
+
+
+/**
+	Registers every subscription as one that is confirmed already: it reports the status from inside the registration, as a
+	manager does for a shared subscription, and then takes its time before it returns.
+*/
+class CConfirmedSubscriptionManagerComp: public icomp::CComponentBase, virtual public imtclientgql::IGqlSubscriptionManager
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+	I_BEGIN_COMPONENT(CConfirmedSubscriptionManagerComp)
+		I_REGISTER_INTERFACE(imtclientgql::IGqlSubscriptionManager);
+	I_END_COMPONENT
+
+	int registrationTimeMs = 0;
+
+	// reimplemented (imtclientgql::IGqlSubscriptionManager)
+	QByteArray RegisterSubscription(const imtgql::IGqlRequest& /*subscriptionRequest*/, imtclientgql::IGqlSubscriptionClient& subscriptionClient) override
+	{
+		subscriptionClient.OnSubscriptionStatusChanged(QByteArrayLiteral("subscription"), imtclientgql::IGqlSubscriptionClient::SS_REGISTERED, QString());
+		QThread::msleep(static_cast<unsigned long>(registrationTimeMs));
+
+		return QByteArrayLiteral("subscription");
+	}
+
+	bool UnregisterSubscription(const QByteArray& /*subscriptionId*/, const imtclientgql::IGqlSubscriptionClient& /*subscriptionClient*/) override
+	{
+		return true;
 	}
 };
 
@@ -653,6 +684,37 @@ void CRemoteFileSystemChangeNotifierTest::NotifierOfAnEndedThreadReportsTest()
 	QTRY_COMPARE(fixture.listener.GetCount(watchId), 2);
 
 	(*notifierPtr)->RemoveWatch(watchId);
+}
+
+
+// The status reported from inside the registration is delivered after the watch is added, also when the delivery would come before
+void CRemoteFileSystemChangeNotifierTest::StatusDuringTheRegistrationIsReportedTest()
+{
+	CRecordingListener listener;
+	icomp::TSimSharedComponentPtr<CConfirmedSubscriptionManagerComp> manager;
+	icomp::TSimSharedComponentPtr<imtclientgql::CRemoteFileSystemChangeNotifierComp> notifier;
+	manager->registrationTimeMs = s_quietTime;
+	manager->InitComponent();
+	notifier->SetRef("SubscriptionManager", manager);
+	notifier->SetIntAttr("NotificationDelayMs", s_notificationDelay);
+	notifier->InitComponent();
+
+	// The watch is added in another thread: the delivery in the thread of the application is due while the registration goes on
+	QByteArray watchId;
+	QString error;
+	std::unique_ptr<QThread> threadPtr(QThread::create([&notifier, &listener, &watchId, &error](){
+		notifier->AddWatch(QStringLiteral("/data/in"), listener, watchId, error);
+	}));
+	threadPtr->start();
+	while (!threadPtr->wait(10)){
+		QCoreApplication::processEvents();
+	}
+	QVERIFY2(!watchId.isEmpty(), qPrintable(error));
+
+	QTRY_COMPARE(listener.GetCount(watchId), 1);
+	QCOMPARE(listener.GetLastPath(), QStringLiteral("/data/in"));
+
+	notifier->RemoveWatch(watchId);
 }
 
 

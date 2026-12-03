@@ -149,9 +149,20 @@ bool CRemoteFileSystemChangeNotifierComp::AddWatch(
 	const QByteArray newWatchId = QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
 	const WatchPtr watchPtr = std::make_shared<Watch>(*this, newWatchId, path, listener);
 
-	// The manager reports the status of the subscription from inside this call
+	// The manager reports the status of the subscription from inside this call (of a shared subscription at once), and other
+	// threads may report it before the watch is added below: these notifications wait until the watch is added
+	{
+		QMutexLocker locker(&m_mutex);
+		m_registeringWatches.insert(newWatchId, false);
+	}
+
 	const QByteArray subscriptionId = m_subscriptionManagerCompPtr->RegisterSubscription(subscriptionRequest, *watchPtr);
 	if (subscriptionId.isEmpty()){
+		{
+			QMutexLocker locker(&m_mutex);
+			m_registeringWatches.remove(newWatchId);
+		}
+
 		error = QStringLiteral("Unable to subscribe to the changes of '%1'").arg(path);
 		SendErrorMessage(0, QStringLiteral("The subscription manager did not register the subscription for '%1'").arg(path), "CRemoteFileSystemChangeNotifierComp");
 
@@ -159,9 +170,15 @@ bool CRemoteFileSystemChangeNotifierComp::AddWatch(
 	}
 
 	watchPtr->SetSubscriptionId(subscriptionId);
+	bool isNotificationPending = false;
 	{
 		QMutexLocker locker(&m_mutex);
+		isNotificationPending = m_registeringWatches.take(newWatchId);
 		m_watches.insert(newWatchId, watchPtr);
+	}
+
+	if (isNotificationPending){
+		ScheduleNotification(newWatchId);
 	}
 
 	watchId = newWatchId;
@@ -223,6 +240,15 @@ void CRemoteFileSystemChangeNotifierComp::ScheduleNotification(const QByteArray&
 {
 	{
 		QMutexLocker locker(&m_mutex);
+
+		// A watch in registration is not known to the delivery yet: its notification is scheduled once it is added
+		const auto registeringIter = m_registeringWatches.find(watchId);
+		if (registeringIter != m_registeringWatches.end()){
+			registeringIter.value() = true;
+
+			return;
+		}
+
 		m_scheduledWatchIds.insert(watchId);
 		if (m_isNotificationScheduled){
 			return;
