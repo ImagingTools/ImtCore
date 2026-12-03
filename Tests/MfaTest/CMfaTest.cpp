@@ -220,7 +220,7 @@ public:
 	I_BEGIN_COMPONENT(CTestMfaManagerComp);
 	I_END_COMPONENT;
 
-	virtual qint64 GetCurrentTime() const override
+	virtual qint64 GetCurrentSecsSinceEpoch() const override
 	{
 		return m_now;
 	}
