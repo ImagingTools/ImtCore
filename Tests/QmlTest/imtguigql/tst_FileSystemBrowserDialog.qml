@@ -13,8 +13,11 @@ TestCase {
 	when: windowShown
 
 	// The listings of the server: the dialog opens in "C:/Data", which holds the folder "C:/Data/b"
-	readonly property string dataListing: '{"data":{"GetFileSystemEntries":{"path":"C:/Data","parentPath":"C:/","entries":[{"name":"b","path":"C:/Data/b","entryType":"Directory"}],"totalCount":1,"hasMore":false}}}'
+	readonly property string dataListing: '{"data":{"GetFileSystemEntries":{"path":"C:/Data","parentPath":"C:/","entries":[{"name":"b","path":"C:/Data/b","entryType":"Dir"}],"totalCount":1,"hasMore":false}}}'
 	readonly property string subfolderListing: '{"data":{"GetFileSystemEntries":{"path":"C:/Data/b","parentPath":"C:/Data","entries":[],"totalCount":0,"hasMore":false}}}'
+	// "C:/Data" after the folder "b" has been removed
+	readonly property string emptyDataListing: '{"data":{"GetFileSystemEntries":{"path":"C:/Data","parentPath":"C:/","totalCount":0,"hasMore":false}}}'
+	readonly property string refusedListing: '{"errors":[{"message":"Access to the folder is denied"}]}'
 
 	// The application installs the button decorator; the test host has none
 	property var previousButtonDecorator: null
@@ -229,6 +232,102 @@ TestCase {
 		tryCompare(dialog, "isLoading", false, 5000)
 		wait(300)
 		compare(GqlTestTransport.requestCount, 3)
+	}
+
+	// The listing after a change runs in the background: the list is neither dimmed nor covered
+	function test_changeListsTheFolderInTheBackground(){
+		let dialog = openDialog(true)
+		tryVerify(function(){ return server.starts.length === 1 }, 5000)
+
+		GqlTestTransport.queueDelay("GetFileSystemEntries", 500)
+		server.sendChange(server.starts[0].id, "C:/Data")
+		tryCompare(GqlTestTransport, "requestCount", 2, 5000)
+
+		verify(dialog.isLoading)
+		verify(!dialog.__showsLoading)
+		verify(dialog.statusLabel() !== qsTr("Loading…"))
+		tryCompare(dialog, "isLoading", false, 5000)
+		compare(dialog.currentPath, "C:/Data")
+	}
+
+	// A navigation asked for during a background listing is not dropped: it follows the listing
+	function test_navigationDuringABackgroundListingFollowsIt(){
+		let dialog = openDialog(true)
+		tryVerify(function(){ return server.starts.length === 1 }, 5000)
+
+		GqlTestTransport.queueDelay("GetFileSystemEntries", 500)
+		GqlTestTransport.queueResponse("GetFileSystemEntries", testCase.dataListing)
+		GqlTestTransport.queueResponse("GetFileSystemEntries", testCase.subfolderListing)
+		server.sendChange(server.starts[0].id, "C:/Data")
+		tryCompare(GqlTestTransport, "requestCount", 2, 5000)
+		verify(dialog.isLoading)
+
+		// A double click on the folder "b" while the list is listed again
+		verify(dialog.isDirectoryEntry(dialog.findEntryByPath("C:/Data/b").entryType))
+		dialog.activateEntry(0)
+
+		tryCompare(dialog, "currentPath", "C:/Data/b", 5000)
+		compare(GqlTestTransport.requestCount, 3)
+		compare(lastListedPath(), "C:/Data/b")
+	}
+
+	// A selected entry that the server has removed is not selected any more after the background listing
+	function test_removedEntryIsNotSelected(){
+		let dialog = openDialog(true)
+		tryVerify(function(){ return server.starts.length === 1 }, 5000)
+
+		dialog.onRowClicked(0, "C:/Data/b", 0)
+		compare(dialog.selectedPaths, ["C:/Data/b"])
+		verify(dialog.selectionIsValid())
+
+		GqlTestTransport.queueResponse("GetFileSystemEntries", testCase.emptyDataListing)
+		server.sendChange(server.starts[0].id, "C:/Data")
+		tryCompare(GqlTestTransport, "requestCount", 2, 5000)
+		tryCompare(dialog, "isLoading", false, 5000)
+
+		compare(dialog.selectedPaths, [])
+		compare(dialog.selectedPath, "")
+	}
+
+	// A failed navigation keeps its error during a background listing, and its target does not replace the selection later
+	function test_failedNavigationIsNotUndoneLater(){
+		let dialog = openDialog(true)
+		tryVerify(function(){ return server.starts.length === 1 }, 5000)
+		dialog.onRowClicked(0, "C:/Data/b", 0)
+
+		GqlTestTransport.queueResponse("GetFileSystemEntries", testCase.refusedListing)
+		dialog.browseUp()
+		tryCompare(dialog, "isLoading", false, 5000)
+		verify(dialog.errorText !== "")
+		compare(dialog.currentPath, "C:/Data")
+
+		server.sendChange(server.starts[0].id, "C:/Data")
+		tryCompare(GqlTestTransport, "requestCount", 3, 5000)
+		tryCompare(dialog, "isLoading", false, 5000)
+		verify(dialog.errorText !== "")
+		compare(dialog.selectedPath, "C:/Data/b")
+
+		// Refresh: the error goes, the selection stays (the failed "up" revealed the folder "C:/Data" before)
+		dialog.browse(dialog.currentPath, false)
+		tryCompare(GqlTestTransport, "requestCount", 4, 5000)
+		tryCompare(dialog, "isLoading", false, 5000)
+		compare(dialog.errorText, "")
+		compare(dialog.selectedPath, "C:/Data/b")
+	}
+
+	// The option may be switched while the dialog is open
+	function test_watchChangesCanBeSwitched(){
+		let dialog = openDialog(false)
+		wait(300)
+		compare(server.starts.length, 0)
+
+		dialog.watchChanges = true
+		tryVerify(function(){ return server.starts.length === 1 }, 5000)
+		compare(parseStart(server.starts[0]).params.input.path, "C:/Data")
+
+		dialog.watchChanges = false
+		tryVerify(function(){ return server.stoppedIds.length === 1 }, 5000)
+		compare(server.stoppedIds[0], server.starts[0].id)
 	}
 
 	// Without the option nothing is watched
