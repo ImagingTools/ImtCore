@@ -17,9 +17,9 @@ namespace
 {
 
 
-typedef IFileSystemStructureProvider::FileSystemEntry FileSystemEntry;
-typedef IFileSystemStructureProvider::FileSystemQuery FileSystemQuery;
-typedef IFileSystemStructureProvider::SortBy SortBy;
+using FileSystemEntry = IFileSystemStructureProvider::FileSystemEntry;
+using FileSystemQuery = IFileSystemStructureProvider::FileSystemQuery;
+using SortBy = IFileSystemStructureProvider::SortBy;
 
 
 // Shell-style glob → regex: * = any run of chars, ? = one char; all other

@@ -28,12 +28,12 @@ class CRemoteFileSystemChangeNotifierComp::Watch: public IGqlSubscriptionClient
 public:
 	Watch(
 				CRemoteFileSystemChangeNotifierComp& notifier,
-				const QByteArray& watchId,
-				const QString& path,
+				QByteArray watchId,
+				QString path,
 				imtfile::IFileSystemChangeListener& listener)
 		:m_notifier(notifier),
-		m_watchId(watchId),
-		m_path(path),
+		m_watchId(std::move(watchId)),
+		m_path(std::move(path)),
 		m_listener(listener)
 	{
 	}
@@ -123,6 +123,13 @@ bool CRemoteFileSystemChangeNotifierComp::AddWatch(
 			QString& error)
 {
 	namespace filesdl = sdl::V1_0::imtbase;
+
+	if (!m_subscriptionManagerCompPtr.IsValid()){
+		error = QStringLiteral("Unable to subscribe to the changes of '%1'").arg(path);
+		SendErrorMessage(0, QStringLiteral("Attribute 'SubscriptionManager' was not set"), "CRemoteFileSystemChangeNotifierComp");
+
+		return false;
+	}
 
 	filesdl::OnFileSystemChangedRequestArguments arguments;
 	arguments.input.emplace();
@@ -225,7 +232,7 @@ void CRemoteFileSystemChangeNotifierComp::ScheduleNotification(const QByteArray&
 	}
 
 	// The timer is started in the thread of the application
-	const int delay = *m_notificationDelayAttrPtr;
+	const int delay = qMax(0, *m_notificationDelayAttrPtr);
 	QMetaObject::invokeMethod(&m_notificationContext, [this, delay](){
 		QTimer::singleShot(delay, &m_notificationContext, [this](){
 			NotifyScheduledWatches();
@@ -260,7 +267,10 @@ void CRemoteFileSystemChangeNotifierComp::NotifyScheduledWatches()
 void CRemoteFileSystemChangeNotifierComp::StopWatch(Watch& watch)
 {
 	// The manager waits for its running calls of the watch, and they take the mutex: it is not held here
-	m_subscriptionManagerCompPtr->UnregisterSubscription(watch.GetSubscriptionId(), watch);
+	// A watch exists only with a manager (AddWatch)
+	if (m_subscriptionManagerCompPtr.IsValid()){
+		m_subscriptionManagerCompPtr->UnregisterSubscription(watch.GetSubscriptionId(), watch);
+	}
 	watch.Stop();
 }
 
