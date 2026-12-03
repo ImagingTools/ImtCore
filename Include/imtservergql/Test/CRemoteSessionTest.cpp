@@ -47,6 +47,8 @@ public:
 		Refusal,
 		// An answer without a token
 		ExpiredPassword,
+		// HTTP 401 or 403
+		AccessDenied,
 		NoConnection
 	};
 
@@ -125,6 +127,8 @@ public:
 		case Answer::ExpiredPassword:
 			root = QJsonObject{{QStringLiteral("data"), QJsonObject{{QStringLiteral("Authorization"), QJsonObject{{QStringLiteral("passwordExpired"), true}}}}}};
 			break;
+		case Answer::AccessDenied:
+			return GqlResult{{}, EC_ACCESS_DENIED, QStringLiteral("Forbidden")};
 		case Answer::NoConnection:
 			return GqlResult{{}, EC_NETWORK, QStringLiteral("Connection refused")};
 		}
@@ -152,6 +156,10 @@ private:
 typedef CScriptedSignInClientComp::Answer Answer;
 
 
+// The default of the component, s
+const int s_refusedSignInPause = 900;
+
+
 class CTokenObserver: public imod::CSingleModelObserverBase
 {
 public:
@@ -175,7 +183,7 @@ struct CSessionFixture
 	icomp::TSimSharedComponentPtr<iprm::CTextParamComp> password;
 	icomp::TSimSharedComponentPtr<icomp::TModelCompWrap<imtauthgql::CRemoteSessionComp>> session;
 
-	explicit CSessionFixture(const QList<Answer>& answers = QList<Answer>())
+	explicit CSessionFixture(const QList<Answer>& answers = QList<Answer>(), int refusedSignInPause = s_refusedSignInPause)
 	{
 		client->answers = answers;
 		client->InitComponent();
@@ -187,6 +195,7 @@ struct CSessionFixture
 		session->SetRef("LoginParam", login);
 		session->SetRef("PasswordParam", password);
 		session->SetIdAttr("ProductId", "RemoteProduct");
+		session->SetIntAttr("RefusedSignInPause", refusedSignInPause);
 		session->InitComponent();
 	}
 
@@ -264,7 +273,7 @@ void CRemoteSessionTest::RejectedTokenIsReplacedTest()
 }
 
 
-// A refused sign-in is not sent again with the same credentials: a server may lock the account
+// A refused sign-in is not sent again with the same credentials within the pause: a server may lock the account
 void CRemoteSessionTest::RefusedSignInIsNotRepeatedTest()
 {
 	CSessionFixture fixture({Answer::Refusal});
@@ -276,6 +285,38 @@ void CRemoteSessionTest::RefusedSignInIsNotRepeatedTest()
 	error.clear();
 	QVERIFY(fixture.RequestToken(&error).isEmpty());
 	QVERIFY(!error.isEmpty());
+	QCOMPARE(fixture.client->GetSentSignIns().size(), 1);
+}
+
+
+// A GraphQL error of the sign-in may be temporary (the authorization server restarts, the account is locked for a while):
+// after the pause the same credentials are tried again
+void CRemoteSessionTest::RefusedSignInIsTriedAfterThePauseTest()
+{
+	// 1 s, and a wait a little longer than that
+	const int pause = 1;
+	const int pauseEndMs = 1100;
+	CSessionFixture fixture({Answer::Refusal}, pause);
+
+	QVERIFY(fixture.RequestToken().isEmpty());
+	QVERIFY(fixture.RequestToken().isEmpty());
+	QCOMPARE(fixture.client->GetSentSignIns().size(), 1);
+
+	QTest::qWait(pauseEndMs);
+	QCOMPARE(fixture.RequestToken(), QByteArrayLiteral("token-1"));
+	QCOMPARE(fixture.client->GetSentSignIns().size(), 2);
+}
+
+
+// HTTP 401 or 403 to the sign-in is a refusal as well
+void CRemoteSessionTest::AccessDeniedSignInIsARefusalTest()
+{
+	CSessionFixture fixture({Answer::AccessDenied});
+
+	QString error;
+	QVERIFY(fixture.RequestToken(&error).isEmpty());
+	QVERIFY2(error.contains(QStringLiteral("Forbidden")), qPrintable(error));
+	QVERIFY(fixture.RequestToken().isEmpty());
 	QCOMPARE(fixture.client->GetSentSignIns().size(), 1);
 }
 
@@ -292,6 +333,22 @@ void CRemoteSessionTest::ChangedPasswordIsTriedTest()
 	const QList<CScriptedSignInClientComp::SentSignIn> signIns = fixture.client->GetSentSignIns();
 	QCOMPARE(signIns.size(), 2);
 	QCOMPARE(signIns[1].password, QStringLiteral("new-secret"));
+}
+
+
+// After a change of the login the requests do not go on behalf of the previous account: its token is dropped
+void CRemoteSessionTest::ChangedLoginDropsTheTokenTest()
+{
+	CSessionFixture fixture;
+	QCOMPARE(fixture.RequestToken(), QByteArrayLiteral("token-1"));
+
+	fixture.login->SetText(QStringLiteral("reader"));
+	QCOMPARE(fixture.RequestToken(), QByteArrayLiteral("token-2"));
+	QCOMPARE(fixture.RequestToken(), QByteArrayLiteral("token-2"));
+
+	const QList<CScriptedSignInClientComp::SentSignIn> signIns = fixture.client->GetSentSignIns();
+	QCOMPARE(signIns.size(), 2);
+	QCOMPARE(signIns[1].login, QStringLiteral("reader"));
 }
 
 

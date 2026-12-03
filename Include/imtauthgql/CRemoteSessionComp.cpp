@@ -6,6 +6,9 @@
 #include <QtCore/QCryptographicHash>
 #include <QtCore/QThread>
 
+// STL includes
+#include <chrono>
+
 // ImtCore includes
 #include <imtclientgql/TClientRequestManagerCompWrap.h>
 #include <imtgql/CGqlContext.h>
@@ -78,7 +81,14 @@ QByteArray CRemoteSessionComp::GetToken(const QByteArray& /*userId*/) const
 
 QByteArray CRemoteSessionComp::ObtainToken(QString& error)
 {
+	const QByteArray credentialsHash = HashCredentials(m_loginParamCompPtr->GetText(), m_passwordParamCompPtr->GetText());
+
 	QMutexLocker stateLocker(&m_stateMutex);
+
+	// The account of the session has changed: its requests do not go on behalf of the previous one
+	if (!m_token.isEmpty() && m_tokenCredentialsHash != credentialsHash){
+		m_token.clear();
+	}
 
 	while (m_token.isEmpty()){
 		if (m_signInThreadPtr == nullptr){
@@ -115,7 +125,7 @@ QByteArray CRemoteSessionComp::SignIn(QMutexLocker<QMutex>& stateLocker, QString
 	const QString login = m_loginParamCompPtr->GetText();
 	const QString password = m_passwordParamCompPtr->GetText();
 	const QByteArray credentialsHash = HashCredentials(login, password);
-	if (credentialsHash == m_refusedCredentialsHash){
+	if (credentialsHash == m_refusedCredentialsHash && !m_refusalDeadline.hasExpired()){
 		error = m_refusalMessage;
 
 		return QByteArray();
@@ -138,12 +148,14 @@ QByteArray CRemoteSessionComp::SignIn(QMutexLocker<QMutex>& stateLocker, QString
 		if (isRefused){
 			m_refusedCredentialsHash = credentialsHash;
 			m_refusalMessage = error;
+			m_refusalDeadline = QDeadlineTimer(std::chrono::seconds(qMax(0, *m_refusedSignInPauseAttrPtr)));
 		}
 
 		return QByteArray();
 	}
 
 	m_token = token;
+	m_tokenCredentialsHash = credentialsHash;
 	m_refusedCredentialsHash.clear();
 	m_refusalMessage.clear();
 	AnnounceTokenChange();
@@ -232,7 +244,8 @@ QByteArray CRemoteSessionComp::RequestToken(const QString& login, const QString&
 	}
 
 	error = QStringLiteral("The remote server refused the sign-in of '%1': %2. "
-				"It is not tried again until the login or the password changes").arg(login, refusalReason);
+				"It is tried again in %3 s, or at once with another login or password")
+				.arg(login, refusalReason).arg(qMax(0, *m_refusedSignInPauseAttrPtr));
 	SendErrorMessage(0, error, "CRemoteSessionComp");
 	isRefused = true;
 
