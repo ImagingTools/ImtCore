@@ -12,6 +12,7 @@
 #include <QtCore/QDir>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QFile>
+#include <QtCore/QFileInfo>
 #include <QtCore/QMutex>
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QThread>
@@ -110,6 +111,7 @@ public:
 		QByteArray token;
 		QByteArray range;
 		QByteArray ifRange;
+		QByteArray acceptEncoding;
 	};
 
 	void SetFile(const QString& filePath, const QByteArray& entityTag)
@@ -125,10 +127,11 @@ public:
 		m_isRefusingAll = isRefusingAll;
 	}
 
-	void RefuseToken(const QByteArray& token)
+	// The requests of the token are answered with the status, without the file
+	void RefuseToken(const QByteArray& token, imtrest::IProtocolEngine::StatusCode status = imtrest::IProtocolEngine::SC_UNAUTHORIZED)
 	{
 		QMutexLocker locker(&m_mutex);
-		m_refusedTokens.append(token);
+		m_refusedTokens.insert(token, status);
 	}
 
 	QList<ReceivedRequest> GetRequests() const
@@ -145,11 +148,15 @@ public:
 		receivedRequest.token = request.GetCommandId().split('/').last();
 		receivedRequest.range = request.GetHeaderValue("range");
 		receivedRequest.ifRange = request.GetHeaderValue("if-range");
+		receivedRequest.acceptEncoding = request.GetHeaderValue("accept-encoding");
 
 		QMutexLocker locker(&m_mutex);
 		m_requests.append(receivedRequest);
-		if (m_isRefusingAll || m_refusedTokens.contains(receivedRequest.token)){
+		if (m_isRefusingAll){
 			return imtrest::IProtocolEngine::SC_UNAUTHORIZED;
+		}
+		if (m_refusedTokens.contains(receivedRequest.token)){
+			return m_refusedTokens.value(receivedRequest.token);
 		}
 
 		file.filePath = m_filePath;
@@ -163,7 +170,7 @@ private:
 	QString m_filePath;
 	QByteArray m_entityTag;
 	bool m_isRefusingAll = false;
-	QByteArrayList m_refusedTokens;
+	QMap<QByteArray, imtrest::IProtocolEngine::StatusCode> m_refusedTokens;
 	mutable QList<ReceivedRequest> m_requests;
 };
 
@@ -391,6 +398,8 @@ void CFileDownloaderTest::DownloadsTheFileTest()
 	const QList<CTestFileResolverComp::ReceivedRequest> requests = fixture.GetRequests();
 	QCOMPARE(requests.size(), 1);
 	QVERIFY(requests[0].range.isEmpty());
+	// The bytes as they are on the server: the offsets of a compressed answer would not match the part file
+	QCOMPARE(requests[0].acceptEncoding, QByteArrayLiteral("identity"));
 	QCOMPARE(fixture.links.GetRequestCount(), 1);
 	QCOMPARE(fixture.links.GetLastPath(), s_remotePath);
 
@@ -477,11 +486,24 @@ void CFileDownloaderTest::ChangedFileIsDownloadedWithANewLinkTest()
 }
 
 
+void CFileDownloaderTest::RefusedLinkIsRenewedTest_data()
+{
+	QTest::addColumn<int>("status");
+
+	QTest::newRow("401") << static_cast<int>(imtrest::IProtocolEngine::SC_UNAUTHORIZED);
+	QTest::newRow("403") << static_cast<int>(imtrest::IProtocolEngine::SC_FORBIDDEN);
+	QTest::newRow("404") << static_cast<int>(imtrest::IProtocolEngine::SC_NOT_FOUND);
+	QTest::newRow("410") << static_cast<int>(imtrest::IProtocolEngine::SC_GONE);
+}
+
+
 // A refused link is replaced by a new one
 void CFileDownloaderTest::RefusedLinkIsRenewedTest()
 {
+	QFETCH(int, status);
+
 	CDownloadFixture fixture;
-	fixture.server.resolver->RefuseToken(QByteArrayLiteral("token-1"));
+	fixture.server.resolver->RefuseToken(QByteArrayLiteral("token-1"), static_cast<imtrest::IProtocolEngine::StatusCode>(status));
 
 	QString error;
 	QCOMPARE(fixture.Download(error), Result::Completed);
@@ -537,7 +559,7 @@ void CFileDownloaderTest::WrongChecksumDiscardsThePartTest()
 }
 
 
-// More bytes than the size of the link are not taken
+// More bytes than the size of the link are not taken: the size the server announces refuses the link before the first byte
 void CFileDownloaderTest::OversizedFileDiscardsThePartTest()
 {
 	CDownloadFixture fixture;
@@ -547,22 +569,71 @@ void CFileDownloaderTest::OversizedFileDiscardsThePartTest()
 	QCOMPARE(fixture.Download(error), Result::Failed);
 	QVERIFY(!error.isEmpty());
 	QVERIFY(!QFile::exists(fixture.filePath));
-	QVERIFY(!QFile::exists(fixture.partFilePath));
+	QCOMPARE(QFileInfo(fixture.partFilePath).size(), Q_INT64_C(0));
 }
 
 
-// An answer that ends before the size of the link is no file: the part file stays for the next attempt
-void CFileDownloaderTest::ShortAnswerKeepsThePartTest()
+void CFileDownloaderTest::FileOfAnotherSizeRefusesTheLinkTest_data()
 {
+	QTest::addColumn<bool>("withPartFile");
+
+	// The size comes in Content-Length of 200, or in Content-Range of 206
+	QTest::newRow("whole file") << false;
+	QTest::newRow("range") << true;
+}
+
+
+// The server has a file of another size than the link says: no byte of it is taken, the link is renewed and finally refused
+void CFileDownloaderTest::FileOfAnotherSizeRefusesTheLinkTest()
+{
+	QFETCH(bool, withPartFile);
+
 	CDownloadFixture fixture;
 	fixture.links.links[0].size = s_fileSize + 1;
+	if (withPartFile){
+		fixture.CreatePartFile(fixture.content.left(s_partSize), QByteArrayLiteral("\"v1\""));
+	}
 
 	QString error;
 	QCOMPARE(fixture.Download(error), Result::Failed);
-	QVERIFY2(error.contains(QStringLiteral("ended after")), qPrintable(error));
+	QVERIFY2(error.contains(QStringLiteral("its link says")), qPrintable(error));
+	QCOMPARE(fixture.links.GetRequestCount(), 1 + imtcom::CFileDownloader::s_defaultMaxLinkRenewals);
 	QVERIFY(!QFile::exists(fixture.filePath));
-	QVERIFY(ReadFile(fixture.partFilePath) == fixture.content);
-	QVERIFY(QFile::exists(fixture.entityTagFilePath));
+	QCOMPARE(QFileInfo(fixture.partFilePath).size(), withPartFile ? s_partSize : Q_INT64_C(0));
+}
+
+
+// A part file that holds the whole file completes the download without a request: the server would refuse a range after its end
+void CFileDownloaderTest::CompletePartFileIsNotDownloadedAgainTest()
+{
+	CDownloadFixture fixture;
+	fixture.CreatePartFile(fixture.content, QByteArrayLiteral("\"v1\""));
+
+	QString error;
+	QCOMPARE(fixture.Download(error), Result::Completed);
+	QVERIFY2(error.isEmpty(), qPrintable(error));
+	QVERIFY(ReadFile(fixture.filePath) == fixture.content);
+	QVERIFY(!QFile::exists(fixture.partFilePath));
+	QVERIFY(!QFile::exists(fixture.entityTagFilePath));
+	QVERIFY(fixture.GetRequests().isEmpty());
+}
+
+
+// Without the size in the link, the answer 416 that names the size of the part file completes it
+void CFileDownloaderTest::CompletePartFileOfALinkWithoutSizeTest()
+{
+	CDownloadFixture fixture;
+	fixture.links.links[0].size = -1;
+	fixture.CreatePartFile(fixture.content, QByteArrayLiteral("\"v1\""));
+
+	QString error;
+	QCOMPARE(fixture.Download(error), Result::Completed);
+	QVERIFY2(error.isEmpty(), qPrintable(error));
+	QVERIFY(ReadFile(fixture.filePath) == fixture.content);
+
+	const QList<CTestFileResolverComp::ReceivedRequest> requests = fixture.GetRequests();
+	QCOMPARE(requests.size(), 1);
+	QCOMPARE(requests[0].range, QByteArray("bytes=") + QByteArray::number(s_fileSize) + '-');
 }
 
 
@@ -599,12 +670,13 @@ void CFileDownloaderTest::UnreplaceableFileKeepsThePartTest()
 	QVERIFY(ReadFile(fixture.partFilePath) == fixture.content);
 	QVERIFY(QFile::exists(fixture.entityTagFilePath));
 
-	// Once the way is free, the next attempt completes the file
+	// Once the way is free, the next attempt completes the file without downloading it again
 	QVERIFY(QDir(fixture.filePath).removeRecursively());
 	error.clear();
 	QCOMPARE(fixture.Download(error), Result::Completed);
 	QVERIFY(ReadFile(fixture.filePath) == fixture.content);
 	QVERIFY(!QFile::exists(fixture.partFilePath));
+	QCOMPARE(fixture.GetRequests().size(), 1);
 }
 
 
@@ -617,12 +689,35 @@ void CFileDownloaderTest::AlternativeUrlIsTriedTest()
 
 	QString error;
 	QCOMPARE(fixture.Download(error), Result::Completed);
+	// The failure of the first URL is no error of the completed download
+	QVERIFY2(error.isEmpty(), qPrintable(error));
 	QVERIFY(ReadFile(fixture.filePath) == fixture.content);
 	QCOMPARE(fixture.links.GetRequestCount(), 1);
 
 	const QList<CTestFileResolverComp::ReceivedRequest> requests = fixture.GetRequests();
 	QCOMPARE(requests.size(), 1);
 	QCOMPARE(requests[0].token, QByteArrayLiteral("token-mirror"));
+}
+
+
+// An error of the server is no refusal of the link: the next URL is tried
+void CFileDownloaderTest::ServerErrorTriesTheNextUrlTest()
+{
+	CDownloadFixture fixture;
+	fixture.server.resolver->RefuseToken(QByteArrayLiteral("token-broken"), imtrest::IProtocolEngine::SC_INTERNAL_ERROR);
+	fixture.links.links[0].url = fixture.server.GetBaseUrl() + QStringLiteral("/files/token-broken");
+	fixture.links.links[0].alternativeUrls = QStringList{fixture.server.GetBaseUrl() + QStringLiteral("/files/token-mirror")};
+
+	QString error;
+	QCOMPARE(fixture.Download(error), Result::Completed);
+	QVERIFY2(error.isEmpty(), qPrintable(error));
+	QVERIFY(ReadFile(fixture.filePath) == fixture.content);
+	QCOMPARE(fixture.links.GetRequestCount(), 1);
+
+	const QList<CTestFileResolverComp::ReceivedRequest> requests = fixture.GetRequests();
+	QCOMPARE(requests.size(), 2);
+	QCOMPARE(requests[0].token, QByteArrayLiteral("token-broken"));
+	QCOMPARE(requests[1].token, QByteArrayLiteral("token-mirror"));
 }
 
 
@@ -642,6 +737,18 @@ void CFileDownloaderTest::SilentServerTimesOutTest()
 	QVERIFY2(error.contains(QStringLiteral("No data")), qPrintable(error));
 	QVERIFY(timer.elapsed() < 5000);
 	QVERIFY(QFile::exists(fixture.entityTagFilePath));
+}
+
+
+// An idle timeout of 0 is no timeout: the connection is waited for
+void CFileDownloaderTest::ZeroIdleTimeoutIsNoTimeoutTest()
+{
+	CDownloadFixture fixture;
+	fixture.downloader.SetIdleTimeout(0);
+
+	QString error;
+	QCOMPARE(fixture.Download(error), Result::Completed);
+	QVERIFY(ReadFile(fixture.filePath) == fixture.content);
 }
 
 
