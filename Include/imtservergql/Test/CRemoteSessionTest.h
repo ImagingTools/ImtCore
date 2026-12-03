@@ -14,7 +14,10 @@ private slots:
 	void TokenServesTheNextRequestsTest();
 	void RejectedTokenIsReplacedTest();
 	void RefusedSignInIsNotRepeatedTest();
+	void RefusedSignInIsTriedAfterThePauseTest();
+	void AccessDeniedSignInIsARefusalTest();
 	void ChangedPasswordIsTriedTest();
+	void ChangedLoginDropsTheTokenTest();
 	void AnswerWithoutTokenIsARefusalTest();
 	void ConnectionFailureIsNoRefusalTest();
 	void ParallelRequestsShareOneSignInTest();
