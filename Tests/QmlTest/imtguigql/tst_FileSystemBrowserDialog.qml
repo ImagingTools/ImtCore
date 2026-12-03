@@ -179,6 +179,9 @@ TestCase {
 		compare(subscription.requestType, "subscription")
 		compare(subscription.commandId, "OnFileSystemChanged")
 		compare(subscription.params.input.path, "C:/Data")
+		// The event has the field "path" only
+		compare(subscription.fields.path, true)
+		verify(subscription.fields.notification === undefined)
 		compare(GqlTestTransport.requestCount, 1)
 
 		server.sendChange(server.starts[0].id, "C:/Data")
@@ -269,6 +272,29 @@ TestCase {
 		tryCompare(dialog, "currentPath", "C:/Data/b", 5000)
 		compare(GqlTestTransport.requestCount, 3)
 		compare(lastListedPath(), "C:/Data/b")
+	}
+
+	// A navigation that replaces a pending "up" does not reveal its target
+	function test_replacedNavigationDoesNotRevealTheOldTarget(){
+		let dialog = openDialog(true)
+		tryVerify(function(){ return server.starts.length === 1 }, 5000)
+
+		GqlTestTransport.queueDelay("GetFileSystemEntries", 500)
+		GqlTestTransport.queueResponse("GetFileSystemEntries", testCase.dataListing)
+		GqlTestTransport.queueResponse("GetFileSystemEntries", testCase.subfolderListing)
+		server.sendChange(server.starts[0].id, "C:/Data")
+		tryCompare(GqlTestTransport, "requestCount", 2, 5000)
+		verify(dialog.isLoading)
+
+		// "Up" and then a double click on the folder "b" while the list is listed again
+		dialog.browseUp()
+		dialog.activateEntry(0)
+
+		tryCompare(dialog, "currentPath", "C:/Data/b", 5000)
+		tryCompare(dialog, "isLoading", false, 5000)
+		compare(GqlTestTransport.requestCount, 3)
+		compare(dialog.selectedPath, "C:/Data/b")
+		compare(dialog.__revealTarget, "")
 	}
 
 	// A selected entry that the server has removed is not selected any more after the background listing

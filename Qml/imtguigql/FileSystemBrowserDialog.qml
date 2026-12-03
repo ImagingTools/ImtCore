@@ -142,6 +142,8 @@ Dialog {
 	property bool __isReloadingInBackground: false
 	property bool __hasPendingNavigation: false
 	property string __pendingNavigationPath: ""
+	// The reveal target of the pending navigation: a navigation that replaces it does not reveal it
+	property string __pendingRevealTarget: ""
 	// The error on screen came from a background listing: the next successful one clears it
 	property bool __isBackgroundError: false
 	// A listing the user waits for: a background one is not shown
@@ -646,6 +648,17 @@ Dialog {
 			return root.resolveHeaders()
 		}
 
+		// The event of OnFileSystemChanged has the field "path" only
+		function getGqlQuery(){
+			var query = Gql.GqlRequest("subscription", changeSubscription.gqlCommandId)
+			var inputParams = Gql.GqlObject("input")
+			inputParams.fromObject(subscriptionInput)
+			query.AddParam(inputParams)
+			query.AddField(Gql.GqlObject("path"))
+
+			return query
+		}
+
 		onMessageReceived: {
 			root.onFolderChanged()
 		}
@@ -708,6 +721,8 @@ Dialog {
 		root.__hasPendingNavigation = false
 		root.__pendingFilterRefresh = false
 		root.__pendingChangeRefresh = false
+		root.__revealTarget = root.__pendingRevealTarget
+		root.__pendingRevealTarget = ""
 		root.browse(root.__pendingNavigationPath, false)
 	}
 
@@ -720,6 +735,8 @@ Dialog {
 			if (root.__isReloadingInBackground && append !== true){
 				root.__hasPendingNavigation = true
 				root.__pendingNavigationPath = requestPath
+				root.__pendingRevealTarget = root.__revealTarget
+				root.__revealTarget = ""
 			}
 			return
 		}
