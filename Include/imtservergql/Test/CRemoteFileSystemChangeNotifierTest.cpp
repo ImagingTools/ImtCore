@@ -469,6 +469,58 @@ void CRemoteFileSystemChangeNotifierTest::RemovedWatchIsNotReportedTest()
 }
 
 
+// A watch removed before the server answers is stopped as well: the server knows the subscription once it is sent
+void CRemoteFileSystemChangeNotifierTest::RemovalDuringTheRegistrationStopsTest()
+{
+	CNotifierFixture fixture;
+	const QByteArray watchId = fixture.AddWatch(QStringLiteral("/data/in"));
+	const QByteArray subscriptionId = fixture.GetLastSubscriptionId();
+
+	fixture.notifier->RemoveWatch(watchId);
+	QCOMPARE(fixture.GetStopCount(subscriptionId), 1);
+}
+
+
+// After the connection is lost the server has dropped the subscription: no stop is sent for it
+void CRemoteFileSystemChangeNotifierTest::RemovalAfterADisconnectionSendsNoStopTest()
+{
+	CNotifierFixture fixture;
+	const QByteArray watchId = fixture.AddWatch(QStringLiteral("/data/in"));
+	const QByteArray subscriptionId = fixture.GetLastSubscriptionId();
+	fixture.Receive(QStringLiteral("start_ack"), subscriptionId);
+
+	fixture.connection->SetConnectionStatus(imtcom::IConnectionStatusProvider::CS_DISCONNECTED);
+	fixture.notifier->RemoveWatch(watchId);
+	QCOMPARE(fixture.GetStopCount(subscriptionId), 0);
+}
+
+
+// A notifier that is destroyed stops its watches: their subscriptions end at the server
+void CRemoteFileSystemChangeNotifierTest::DestroyedNotifierStopsItsWatchesTest()
+{
+	CNotifierFixture fixture;
+
+	using NotifierPtr = icomp::TSimSharedComponentPtr<imtclientgql::CRemoteFileSystemChangeNotifierComp>;
+	auto notifierPtr = std::make_unique<NotifierPtr>();
+	(*notifierPtr)->SetRef("SubscriptionManager", fixture.manager);
+	(*notifierPtr)->SetIntAttr("NotificationDelayMs", s_notificationDelay);
+	(*notifierPtr)->InitComponent();
+
+	QByteArray watchId;
+	QString error;
+	QVERIFY2((*notifierPtr)->AddWatch(QStringLiteral("/data/in"), fixture.listener, watchId, error), qPrintable(error));
+	const QByteArray subscriptionId = fixture.GetLastSubscriptionId();
+	fixture.Receive(QStringLiteral("start_ack"), subscriptionId);
+
+	notifierPtr.reset();
+	QCOMPARE(fixture.GetStopCount(subscriptionId), 1);
+
+	// The confirmation scheduled before is not reported by the destroyed notifier
+	QTest::qWait(s_quietTime);
+	QCOMPARE(fixture.listener.GetCount(watchId), 0);
+}
+
+
 // The watches of one folder share a subscription, which is stopped with its last watch
 void CRemoteFileSystemChangeNotifierTest::WatchesOfOneFolderShareASubscriptionTest()
 {

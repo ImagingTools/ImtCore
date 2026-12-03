@@ -17,6 +17,9 @@ private slots:
 	void RefusalIsReportedOnceTest();
 	void ResentSubscriptionIsStoppedTest();
 	void RemovedWatchIsNotReportedTest();
+	void RemovalDuringTheRegistrationStopsTest();
+	void RemovalAfterADisconnectionSendsNoStopTest();
+	void DestroyedNotifierStopsItsWatchesTest();
 	void WatchesOfOneFolderShareASubscriptionTest();
 	void ListenerMayRemoveItsWatchTest();
 	void WatchRemovedDuringTheNotificationIsNotReportedTest();

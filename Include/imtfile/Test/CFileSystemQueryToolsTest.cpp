@@ -102,19 +102,21 @@ void CFileSystemQueryToolsTest::SortBySizeAndDateTest()
 // A drive has no size and no date of its own: it sorts by its total and by its free space, as its columns show them
 void CFileSystemQueryToolsTest::DrivesSortByCapacityTest()
 {
+	// The order by the total size, by the free space and by the name differ from each other
 	const QList<FileSystemEntry> drives{
-		MakeDrive(QStringLiteral("C:"), 100, 10),
-		MakeDrive(QStringLiteral("D:"), 50, 40)};
+		MakeDrive(QStringLiteral("C:"), 100, 20),
+		MakeDrive(QStringLiteral("D:"), 50, 30),
+		MakeDrive(QStringLiteral("E:"), 70, 10)};
 
 	FileSystemQuery query;
 	FileSystemListing listing;
 	query.sortBy = SortBy::Size;
 	imtfile::CFileSystemQueryTools::ApplyQuery(drives, query, listing);
-	QCOMPARE(GetNames(listing), (QStringList{"D:", "C:"}));
+	QCOMPARE(GetNames(listing), (QStringList{"D:", "E:", "C:"}));
 
 	query.sortBy = SortBy::Date;
 	imtfile::CFileSystemQueryTools::ApplyQuery(drives, query, listing);
-	QCOMPARE(GetNames(listing), (QStringList{"C:", "D:"}));
+	QCOMPARE(GetNames(listing), (QStringList{"E:", "C:", "D:"}));
 }
 
 
