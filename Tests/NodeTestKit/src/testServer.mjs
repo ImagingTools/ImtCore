@@ -112,6 +112,9 @@ export class TestServer
 		/** The environment variables the setup steps of the services pass to the servers started after them. */
 		this.serverEnvironment = {};
 
+		/** The same by the name of a program, for the setup steps that name the program they are for. */
+		this.programEnvironments = {};
+
 		this.serverProcess = null;
 		this.serverStarts = 0;
 		this.simProcesses = [];
@@ -256,7 +259,8 @@ export class TestServer
 		Runs the setup steps of a service once it is ready, in their order ("setup" is one step or a list of them): each is a
 		Node script that prepares what the servers started after it need, such as a token, and writes the environment
 		variables they get to the file of --out as { "environment": { <name>: <value> } }. The values are not logged, since
-		they may be secrets.
+		they may be secrets. A step with "for": "<program>" passes them to that program only, as the servers of two products
+		need each its own server token.
 	*/
 	async RunServiceSetup(spec)
 	{
@@ -290,7 +294,8 @@ export class TestServer
 		}
 
 		const output = JSON.parse(fs.readFileSync(outputPath, 'utf8'));
-		Object.assign(this.serverEnvironment, output.environment ?? {});
+		const targetEnvironment = (setup.for === undefined) ? this.serverEnvironment : (this.programEnvironments[setup.for] ??= {});
+		Object.assign(targetEnvironment, output.environment ?? {});
 		fs.rmSync(outputPath, { force: true });
 		Log(`Setup ${setup.name} passes ${Object.keys(output.environment ?? {}).join(', ')}`);
 	}
@@ -665,7 +670,7 @@ export class TestServer
 		*/
 		const retVal = spawn(binary, programArguments, {
 			cwd: path.dirname(binary),
-			env: { ...process.env, ...this.serverEnvironment },
+			env: { ...process.env, ...this.serverEnvironment, ...this.programEnvironments[spec.name] },
 			stdio: ['ignore', stdout, stderr],
 			detached: this.keepServer,
 		});

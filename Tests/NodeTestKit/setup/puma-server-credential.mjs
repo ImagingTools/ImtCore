@@ -12,7 +12,7 @@
 	The token is passed as IMT_PUMA_SERVER_CREDENTIAL, which the server reads (imtclientgql::IServerCredentialProvider).
 	The collection environment holds suMail and suPassword, and productId, the product of the server; --client names another
 	product, for a suite that starts the servers of two products.
-	Usage: node puma-server-credential.mjs --http <Puma URL> --env <environment.json> --out <file> [--client <product>]
+	Usage: node puma-server-credential.mjs --http <Puma URL> --env <environment.json> --out <file> [--client <product>] [--receiver <product>]
 	In suite.json: "setup": { "name": "puma-server-credential", "kit": "puma-server-credential.mjs" }, or a list of steps
 	when the service has more; "arguments": { "client": "<product>" } names the product of the token.
 */
@@ -27,12 +27,14 @@ const { values: options } = parseArgs({
 		'env': { type: 'string' },
 		'out': { type: 'string' },
 		'client': { type: 'string' },
+		'receiver': { type: 'string' },
 	},
 });
 
 const environment = JSON.parse(fs.readFileSync(options.env, 'utf8'));
 const variables = Object.fromEntries(environment.values.map((value) => [value.key, value.value]));
-const graphqlUrl = `${options.http}/Puma/graphql`;
+const receiverProductId = options.receiver ?? 'Puma';
+const graphqlUrl = `${options.http}/${receiverProductId}/graphql`;
 const clientProductId = options.client ?? variables.productId;
 
 
@@ -48,7 +50,7 @@ function Log(message)
 */
 async function Request(operation, query, token)
 {
-	const headers = { 'Content-Type': 'application/json', 'productid': 'Puma' };
+	const headers = { 'Content-Type': 'application/json', 'productid': receiverProductId };
 	if (token !== undefined){
 		headers['x-authentication-token'] = token;
 	}
@@ -65,15 +67,20 @@ async function Request(operation, query, token)
 
 async function Main()
 {
-	/** The superuser exists when another setup step created it first: the answer is then a refusal, not an error. */
-	await Request('CreateSuperuser', `mutation { CreateSuperuser(input: { name: "Super User", mail: ${JSON.stringify(variables.suMail)}, password: ${JSON.stringify(variables.suPassword)} }) { success message } }`);
+	/**
+		The superuser exists when another setup step created it first: the answer is then a refusal, not an error.
+		Only Puma holds the users: another receiver signs the superuser in through Puma.
+	*/
+	if (receiverProductId === 'Puma'){
+		await Request('CreateSuperuser', `mutation { CreateSuperuser(input: { name: "Super User", mail: ${JSON.stringify(variables.suMail)}, password: ${JSON.stringify(variables.suPassword)} }) { success message } }`);
+	}
 
-	const login = await Request('Authorization', `query { Authorization(input: { login: "su", password: ${JSON.stringify(variables.suPassword)}, productId: "Puma" }) { token } }`);
+	const login = await Request('Authorization', `query { Authorization(input: { login: "su", password: ${JSON.stringify(variables.suPassword)}, productId: "${receiverProductId}" }) { token } }`);
 	const superuserToken = login.Authorization.token;
 
 	const client = await Request('AddServerTokenClient', `mutation { AddServerTokenClient(input: { clientProductId: "${clientProductId}", name: "${clientProductId}" }) { success } }`, superuserToken);
 	if (!client.AddServerTokenClient.success){
-		throw new Error(`Puma could not make ${clientProductId} its client`);
+		throw new Error(`${receiverProductId} could not make ${clientProductId} its client`);
 	}
 
 	const receiver = await Request('GetServerTokenReceiver', `query { GetServerTokenReceiver(input: { clientProductId: "${clientProductId}" }) { groups { entries { permissionId } } } }`, superuserToken);
@@ -81,12 +88,12 @@ async function Main()
 		.flatMap((group) => group.entries ?? [])
 		.map((entry) => JSON.stringify(entry.permissionId));
 
-	const token = await Request('CreateServerToken', `mutation { CreateServerToken(input: { clientProductId: "${clientProductId}", name: "${clientProductId} for Puma", scopes: [${scopes.join(', ')}] }) { token success } }`, superuserToken);
+	const token = await Request('CreateServerToken', `mutation { CreateServerToken(input: { clientProductId: "${clientProductId}", name: "${clientProductId} for ${receiverProductId}", scopes: [${scopes.join(', ')}] }) { token success } }`, superuserToken);
 	if (!token.CreateServerToken.success || !token.CreateServerToken.token){
-		throw new Error(`Puma could not issue the server token of ${clientProductId}`);
+		throw new Error(`${receiverProductId} could not issue the server token of ${clientProductId}`);
 	}
 
-	fs.writeFileSync(options.out, JSON.stringify({ environment: { IMT_PUMA_SERVER_CREDENTIAL: token.CreateServerToken.token } }));
+	fs.writeFileSync(options.out, JSON.stringify({ environment: { [`IMT_${receiverProductId.toUpperCase()}_SERVER_CREDENTIAL`]: token.CreateServerToken.token } }));
 	Log(`superuser and the server token of ${clientProductId} are created (${scopes.length} permissions)`);
 }
 
