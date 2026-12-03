@@ -78,7 +78,8 @@ private:
 				const QString& description,
 				const QByteArrayList& scopes,
 				const QDateTime& expiresAt,
-				const QByteArray& clientProductId);
+				const QByteArray& clientProductId,
+				const QByteArray& tenantId);
 	bool RevokeTokenUnaudited(const QByteArray& tokenId);
 	bool DeleteTokenUnaudited(const QByteArray& tokenId);
 	DeletionResult DeleteActiveTokenUnaudited(const QByteArray& tokenId);

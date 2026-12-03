@@ -39,7 +39,7 @@ IPersonalAccessTokenManager::TokenCreationResult CPersonalAccessTokenManagerComp
 			const QByteArray& clientProductId,
 			const QByteArray& tenantId)
 {
-	const TokenCreationResult result = CreateTokenUnaudited(userId, productId, name, description, scopes, expiresAt, clientProductId);
+	const TokenCreationResult result = CreateTokenUnaudited(userId, productId, name, description, scopes, expiresAt, clientProductId, tenantId);
 
 	// The token itself never reaches the trail, only its ID. The owner is not the actor: an administrator may issue it.
 	ReportSecurityEvent(
@@ -115,7 +115,8 @@ IPersonalAccessTokenManager::TokenCreationResult CPersonalAccessTokenManagerComp
 			const QString& description,
 			const QByteArrayList& scopes,
 			const QDateTime& expiresAt,
-			const QByteArray& clientProductId)
+			const QByteArray& clientProductId,
+			const QByteArray& tenantId)
 {
 	QMutexLocker locker(&m_tokensMutex);
 	TokenCreationResult result;
