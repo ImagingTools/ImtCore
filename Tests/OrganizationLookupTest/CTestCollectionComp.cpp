@@ -402,9 +402,37 @@ bool CTestCollectionComp::GetFieldValue(const istd::IChangeable& object, const Q
 
 // public methods of CTestRelationshipProviderComp
 
-void CTestRelationshipProviderComp::AddRelationship(const QByteArray& tenantId, const QByteArray& otherTenantId, const QDateTime& relatedSince, bool isEffective)
+void CTestRelationshipProviderComp::AddRelationship(
+			const QByteArray& tenantId,
+			const QByteArray& otherTenantId,
+			const QDateTime& relatedSince,
+			bool isEffective,
+			const QByteArray& contractId)
 {
-	m_relationships.append({tenantId, otherTenantId, relatedSince, isEffective});
+	m_relationships.append({tenantId, otherTenantId, relatedSince, isEffective, contractId.isEmpty() ? ContractOf(tenantId, otherTenantId) : contractId});
+}
+
+
+void CTestRelationshipProviderComp::SetDistribution(const QByteArray& tenantId, const QByteArray& contractId, int distributionMode, const QByteArrayList& groupIds)
+{
+	const QByteArray key = tenantId + '/' + contractId;
+	if (distributionMode < 0){
+		m_distributions.remove(key);
+
+		return;
+	}
+
+	imtauth::ContractShareDistribution distribution;
+	distribution.contractId = contractId;
+	distribution.distributionMode = distributionMode;
+	distribution.groupIds = groupIds;
+	m_distributions.insert(key, distribution);
+}
+
+
+QByteArray CTestRelationshipProviderComp::ContractOf(const QByteArray& tenantId, const QByteArray& otherTenantId)
+{
+	return QByteArrayLiteral("contract-") + tenantId + otherTenantId;
 }
 
 
@@ -442,26 +470,47 @@ imtauth::RelatedTenantInfos CTestRelationshipProviderComp::GetRelatedTenants(con
 	}
 
 	for (const Relationship& relationship : m_relationships){
-		imtauth::RelatedTenantInfo relatedTenant;
+		QByteArray partnerId;
 		if (relationship.tenantId == tenantId){
-			relatedTenant.tenantId = relationship.otherTenantId;
+			partnerId = relationship.otherTenantId;
 		}
 		else if (relationship.otherTenantId == tenantId){
-			relatedTenant.tenantId = relationship.tenantId;
+			partnerId = relationship.tenantId;
 		}
 		else{
 			continue;
 		}
 
-		// One contract of the two, whose link allows to share while it is in force
-		const QByteArray contractId = QByteArrayLiteral("contract-") + relationship.tenantId + relationship.otherTenantId;
-		relatedTenant.relatedSince = relationship.relatedSince;
-		relatedTenant.isEffective = relationship.isEffective;
-		relatedTenant.relatedContractIds = {contractId};
-		if (relationship.isEffective){
-			relatedTenant.sharingContractIds = {contractId};
+		int partnerIndex = -1;
+		for (int i = 0; i < retVal.size(); ++i){
+			if (retVal[i].tenantId == partnerId){
+				partnerIndex = i;
+				break;
+			}
 		}
-		retVal.append(relatedTenant);
+
+		if (partnerIndex < 0){
+			imtauth::RelatedTenantInfo relatedTenant;
+			relatedTenant.tenantId = partnerId;
+			relatedTenant.relatedSince = relationship.relatedSince;
+			relatedTenant.isEffective = false;
+			retVal.append(relatedTenant);
+			partnerIndex = int(retVal.size()) - 1;
+		}
+
+		// The contract of the two, whose link allows to share while it is in force
+		imtauth::RelatedTenantInfo& relatedTenant = retVal[partnerIndex];
+		relatedTenant.relatedContractIds.append(relationship.contractId);
+		if (relationship.isEffective){
+			relatedTenant.isEffective = true;
+			relatedTenant.sharingContractIds.append(relationship.contractId);
+
+			// Only the decisions of the asking tenant
+			const auto distributionIter = m_distributions.constFind(tenantId + '/' + relationship.contractId);
+			if (distributionIter != m_distributions.constEnd()){
+				relatedTenant.sharingDistributions.append(*distributionIter);
+			}
+		}
 	}
 
 	return retVal;

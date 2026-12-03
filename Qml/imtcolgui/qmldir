@@ -19,6 +19,8 @@ GridExtendingBaseDelegate 1.0 GridExtendingBaseDelegate.qml
 CollectionFilter 1.0 CollectionFilter.qml
 CollectionCommandsController 1.0 CollectionCommandsController.qml
 CollectionViewDelegate 1.0 CollectionViewDelegate.qml
+TagChip 1.0 TagChip.qml
+TableCellTagsDelegate 1.0 TableCellTagsDelegate.qml
 
 MessageCollectionFilterDecorator 1.0 MessageCollectionFilterDecorator.qml
 MessageCollectionFilter 1.0 MessageCollectionFilter.qml
@@ -42,5 +44,7 @@ DocCollectionFilter 1.0 DocCollectionFilter.qml
 CollectionWorkspacePageView 1.0 CollectionWorkspacePageView.qml
 ItemSelectElementView 1.0 ItemSelectElementView.qml
 CollectionItemSelectElementView 1.0 CollectionItemSelectElementView.qml
+CollectionComboBox 1.0 CollectionComboBox.qml
+CollectionComboBoxElementView 1.0 CollectionComboBoxElementView.qml
 CollectionSelectElementView 1.0 CollectionSelectElementView.qml
 CollectionFieldFilterDelegate 1.0 CollectionFieldFilterDelegate.qml

@@ -20,7 +20,7 @@ SimpleCollectionPage {
 	entityNamePlural: qsTr("Contracts")
 	createButtonText: qsTr("+ New contract")
 	descriptionText: qsTr("The agreements of the organization with other organizations: the parties, their roles, the permissions they give each other and the documents.")
-	emptyText: qsTr("No contracts yet. Press \"+ New contract\", add a partner as a party, agree on the terms and sign. A partner is added on the page Address book.")
+	emptyText: qsTr("No contracts")
 
 	// The transport of the contracts (ContractsApiClient)
 	property var contractsApiClient: null

@@ -2,6 +2,10 @@
 #include "CPermissionRequirementsTest.h"
 
 
+// Qt includes
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
+
 // ACF includes
 #include <itest/CStandardTestExecutor.h>
 
@@ -10,6 +14,7 @@
 #include <imtauth/CUserInfo.h>
 #include <imtauthgql/imtauthgql.h>
 #include <imtgql/CGqlContext.h>
+#include <imtgql/CGqlRequest.h>
 #include <imtgql/imtgql.h>
 #include <imtlic/CFeatureInfo.h>
 #include <imtlic/CProductInfo.h>
@@ -407,6 +412,41 @@ void CPermissionRequirementsTest::testPrincipalAndBoundaryCopyReset()
 	QCOMPARE(copy.GetPrincipalKind(), imtgql::IGqlContext::PK_ANONYMOUS);
 	QVERIFY(!copy.HasPermissionBoundary());
 	QVERIFY(imtgql::GetSenderServerProductId(copy).isEmpty());
+}
+
+
+void CPermissionRequirementsTest::testOnlySessionTokenOpensSessions()
+{
+	auto createSessionToken = [](const QByteArray& userId){
+		QJsonObject payload;
+		payload["userId"] = QString::fromUtf8(userId);
+		payload["sessionId"] = QStringLiteral("session");
+		payload["exp"] = 4102444800.0;
+
+		return "e30." + QJsonDocument(payload).toJson(QJsonDocument::Compact).toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals) + ".signature";
+	};
+	auto isSessionTokenRequest = [](const QByteArray& token, const QByteArray& userId){
+		imtgql::IGqlContextUniquePtr contextPtr(new imtgql::CGqlContext);
+		contextPtr->SetToken(token);
+		contextPtr->SetUserId(userId);
+		imtgql::CGqlRequest request(imtgql::IGqlRequest::RT_MUTATION, "SelectTenant");
+		request.SetGqlContext(imtgql::IGqlContextSharedPtr::CreateFromUnique(std::move(contextPtr)));
+
+		return imtauthgql::IsSessionTokenRequest(request);
+	};
+
+	QVERIFY(isSessionTokenRequest(createSessionToken("user"), "user"));
+
+	// Personal access tokens, OAuth access tokens and server tokens are bounded: they open no session
+	QVERIFY(!isSessionTokenRequest("imt_pat_0123456789abcdef", "user"));
+	QVERIFY(!isSessionTokenRequest(imtauth::s_serverTokenPrefix + "0123456789abcdef", "user"));
+	// The session of another user, and a request without user or token
+	QVERIFY(!isSessionTokenRequest(createSessionToken("other"), "user"));
+	QVERIFY(!isSessionTokenRequest(createSessionToken("user"), QByteArray()));
+	QVERIFY(!isSessionTokenRequest(QByteArray(), "user"));
+
+	imtgql::CGqlRequest requestWithoutContext(imtgql::IGqlRequest::RT_MUTATION, "SelectTenant");
+	QVERIFY(!imtauthgql::IsSessionTokenRequest(requestWithoutContext));
 }
 
 

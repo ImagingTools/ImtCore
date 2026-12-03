@@ -77,6 +77,9 @@ DocumentViewBase {
 	// The superuser asked to lift the lock after invalid sign-in attempts.
 	signal unlockAccountRequested()
 
+	// An administrator asked to remove the second factor of the user.
+	signal resetMfaRequested()
+
 	function setAccountUnlocking(unlocking){
 		var generalPageInstance = multiPageView.getPageByIndex(0)
 		if (generalPageInstance)
@@ -243,6 +246,7 @@ DocumentViewBase {
 
 				userGeneralEditor.passwordInput.visible = container.isNew;
 				userGeneralEditor.changePasswordButton.visible = !container.isNew;
+				userGeneralEditor.canResetMfa = !container.isNew && container.hasValidUserId;
 			}
 
 			function checkSystemId(){
@@ -342,6 +346,10 @@ DocumentViewBase {
 
 						onUnlockAccountRequested: {
 							container.unlockAccountRequested();
+						}
+
+						onResetMfaRequested: {
+							container.resetMfaRequested();
 						}
 					}
 					

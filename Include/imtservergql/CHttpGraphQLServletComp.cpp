@@ -6,6 +6,7 @@
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QJsonArray>
+#include <QtCore/QScopedValueRollback>
 
 // ACF includes
 #include <iprm/TParamsPtr.h>
@@ -26,6 +27,15 @@ namespace imtservergql
 
 namespace
 {
+
+struct ActiveRequest
+{
+	const CHttpGraphQLServletComp* servletPtr = nullptr;
+	const imtgql::CGqlRequest* requestPtr = nullptr;
+};
+
+thread_local ActiveRequest s_activeRequest;
+
 
 QString MaskToken(const QByteArray& token)
 {
@@ -69,24 +79,26 @@ imtrest::ConstResponsePtr CHttpGraphQLServletComp::OnPost(
 		imtgql::CGqlRequestContextManager::Clear();
 	});
 
-	m_lastRequest.ResetData();
+	imtgql::CGqlRequest gqlRequest;
+	QScopedValueRollback<ActiveRequest> activeRequest(s_activeRequest, {this, &gqlRequest});
 
 	qsizetype errorPosition = -1;
 	const QByteArray requestBody = request.GetBody();
-	if (!m_lastRequest.ParseQuery(requestBody, errorPosition)){
+	if (!gqlRequest.ParseQuery(requestBody, errorPosition)){
 		qCritical() << __FILE__ << __LINE__ << QStringLiteral("Error when parsing request; Error position: '%1'").arg(errorPosition);
 
 		return GenerateError(StatusCode::SC_BAD_REQUEST, QStringLiteral("Request is incorrect"), request);
 	}
 
-	const QByteArray gqlCommand = m_lastRequest.GetCommandId();
+	const QByteArray gqlCommand = gqlRequest.GetCommandId();
+	const QByteArray token = headers.value(imtbase::s_authenticationTokenHeaderId);
 
 	// Set protocol version - RFC 2616: 4.2 case-insensitive header comparison
 	for (HeadersMap::const_iterator headerIter = headers.cbegin(); headerIter != headers.cend(); ++headerIter) {
 		// find header. compare with lowercase. RFC 2616: 4.2
 		if (headerIter.key().toLower() == imtbase::s_protocolVersionHeaderId.toLower()) {
 			const QByteArray& protocolVersion = *headerIter;
-			m_lastRequest.SetProtocolVersion(protocolVersion);
+			gqlRequest.SetProtocolVersion(protocolVersion);
 
 			break;
 		}
@@ -96,7 +108,7 @@ imtrest::ConstResponsePtr CHttpGraphQLServletComp::OnPost(
 		imtgql::IGqlContextCreator::ContextCreationError contextError;
 		imtgql::IGqlContextUniquePtr gqlContextPtr = m_gqlContextCreatorCompPtr->CreateGqlContext(headers, contextError);
 		if (!gqlContextPtr.IsValid()){
-			const QString maskedToken = MaskToken(headers.value(imtbase::s_authenticationTokenHeaderId));
+			const QString maskedToken = MaskToken(token);
 			if (contextError.status == imtgql::IGqlContextCreator::CCS_UNAUTHORIZED){
 				// Client should refresh the access token; log detail for diagnostics.
 				SendWarningMessage(
@@ -123,7 +135,7 @@ imtrest::ConstResponsePtr CHttpGraphQLServletComp::OnPost(
 			return GenerateError(StatusCode::SC_INTERNAL_SERVER_ERROR, QStringLiteral("Request context is invalid"), request);
 		}
 
-		m_lastRequest.SetGqlContext(std::move(gqlContextPtr));
+		gqlRequest.SetGqlContext(std::move(gqlContextPtr));
 	}
 	else{
 		// No GqlContextCreator wired for this servlet's assembly: every request is
@@ -150,14 +162,15 @@ imtrest::ConstResponsePtr CHttpGraphQLServletComp::OnPost(
 			continue;
 		}
 
-		if (!requestHandlerPtr->IsRequestSupported(m_lastRequest)) {
+		if (!requestHandlerPtr->IsRequestSupported(gqlRequest)) {
 			// unsupported request
 			continue;
 		}
 
 		QString errorMessage;
 		QString errorType = QStringLiteral("Warning");
-		QJsonObject sourceItemObj = requestHandlerPtr->CreateResponse(m_lastRequest, errorMessage);
+		imtgql::CGqlRequestContextManager::ForwardedErrorScope forwardedError(token, errorMessage);
+		QJsonObject sourceItemObj = requestHandlerPtr->CreateResponse(gqlRequest, errorMessage);
 
 		bool isError = sourceItemObj.isEmpty();
 
@@ -177,6 +190,13 @@ imtrest::ConstResponsePtr CHttpGraphQLServletComp::OnPost(
 		}
 
 		if (isError) {
+			if (forwardedError.IsUnauthorized()){
+				if (m_gqlContextCreatorCompPtr.IsValid()){
+					m_gqlContextCreatorCompPtr->InvalidateTokenCache(token);
+				}
+				errorType = QStringLiteral("Unauthorized");
+			}
+
 			// Permission handler reports unauthenticated callers as type Unauthorized.
 			// Map to HTTP 401 so clients run the same reactive refresh path as expired JWT.
 			if (errorType.compare(QStringLiteral("Unauthorized"), Qt::CaseInsensitive) == 0){
@@ -252,7 +272,7 @@ imtrest::ConstResponsePtr CHttpGraphQLServletComp::OnPost(
 
 const imtgql::IGqlRequest* CHttpGraphQLServletComp::GetGqlRequest() const
 {
-	return &m_lastRequest;
+	return s_activeRequest.servletPtr == this ? s_activeRequest.requestPtr : nullptr;
 }
 
 

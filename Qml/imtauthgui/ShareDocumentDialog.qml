@@ -3,23 +3,25 @@ import QtQuick 2.12
 import Acf 1.0
 import com.imtcore.imtqml 1.0
 import imtcontrols 1.0
+import imtgui 1.0
 import imtguigql 1.0
 import imtauthgui 1.0
 import imtbaseImtCollectionSdl 1.0
-import imtauthContractsSdl 1.0
 
 /**
  * ShareDocumentDialog
  *
- * Shares the selected documents of a collection with organizations related to the current one.
- * The organizations come from the active relationships; for a single document each organization
- * shows the access it already has, which can be removed in place.
- * The share request itself is sent by the caller through the shareRequested signal.
+ * Shares the selected documents of a collection, one or many, with the parties of the contracts in force allowing it.
+ * One request (GetDocumentShareTargets) gives the contracts, the organizations each one allows to share with,
+ * and how the documents are shared with them already. The organizations are checked under each contract:
+ * the documents go under several contracts at once, also to the same organization.
+ * For a single document an organization shows the access it has under the contract, which can be removed in place.
+ * The share request itself is sent by the caller through the shareRequested signal: all the shares or none.
  */
 Dialog {
 	id: shareDialog
 
-	width: Style.sizeHintL
+	width: Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXL, Style.sizeHintXL)
 	backgroundColor: Style.baseColor
 	title: shareDialog.objectIds.length === 1 && shareDialog.documentName !== ""
 		? qsTr("Share \"%1\"").arg(shareDialog.documentName)
@@ -30,17 +32,22 @@ Dialog {
 	property string documentName: ""
 	property var permissionPaths: ({})
 
-	property var relatedTenants: []
-	property var selectedTenantIds: []
-	property var shares: []
-	property bool relationshipsLoading: true
+	// The rows of the list: a contract, then the organizations it allows to share with
+	// [{key, isContract, contractId, title}] or [{key, isContract: false, contractId, tenantId, name, sharedCount, shareId, accessLevel}]
+	property var rows: []
+	property int targetsCount: 0
+	property bool isLoading: true
+	// The checked organizations, as "tenantId/contractId"
+	property var selectedKeys: []
 	property string errorText: ""
 	property string accessLevel: "View"
 	property int expirationDays: 0
 	property string message: ""
-	property int labelWidth: Style.sizeHintBXS
 
-	signal shareRequested(var targetTenantIds, string accessLevel, string validUntil, string message)
+	readonly property bool canShare: shareDialog.targetsCount > 0
+
+	// targetContractIds: the contract of each organization of targetTenantIds, in its order
+	signal shareRequested(var targetTenantIds, var targetContractIds, string accessLevel, string validUntil, string message)
 
 	Component.onCompleted: {
 		addButton(Enums.ok, qsTr("Share"), false)
@@ -49,14 +56,25 @@ Dialog {
 
 	onStarted: {
 		shareDialog.setButtonEnabled(Enums.ok, false)
-		shareDialog.loadRelatedTenants()
-		shareDialog.loadShares()
+		shareDialog.loadTargets()
 	}
 
 	onFinished: {
-		if (buttonId == Enums.ok && shareDialog.selectedTenantIds.length > 0){
-			shareDialog.shareRequested(shareDialog.selectedTenantIds, shareDialog.accessLevel, shareDialog.computeValidUntil(), shareDialog.message.trim())
+		if (buttonId != Enums.ok || shareDialog.selectedKeys.length === 0){
+			return
 		}
+
+		let tenantIds = []
+		let contractIds = []
+		for (let i = 0; i < shareDialog.rows.length; i++){
+			let row = shareDialog.rows[i]
+			if (!row.isContract && shareDialog.selectedKeys.indexOf(row.key) >= 0){
+				tenantIds.push(row.tenantId)
+				contractIds.push(row.contractId)
+			}
+		}
+
+		shareDialog.shareRequested(tenantIds, contractIds, shareDialog.accessLevel, shareDialog.computeValidUntil(), shareDialog.message.trim())
 	}
 
 	Keys.onPressed: {
@@ -65,21 +83,118 @@ Dialog {
 		}
 	}
 
-	function loadRelatedTenants(){
-		shareDialog.relationshipsLoading = true
-		getRelationshipsInput.m_tenantId = AuthorizationController.getTenantId()
-		getRelationshipsSender.send(getRelationshipsInput)
+	function loadTargets(){
+		shareDialog.isLoading = true
+		getTargetsInput.m_collectionId = shareDialog.collectionId
+		getTargetsInput.m_objectIds = shareDialog.objectIds
+		getTargetsSender.send(getTargetsInput)
 	}
 
-	function loadShares(){
-		if (shareDialog.objectIds.length !== 1){
-			shareDialog.shares = []
-			return
+	function readRows(data){
+		let rows = []
+		let targetsCount = 0
+		let contracts = data && data.contracts ? data.contracts : []
+		for (let i = 0; i < contracts.length; i++){
+			let contractId = String(contracts[i].contractId)
+			let number = contracts[i].number ? String(contracts[i].number) : ""
+			let name = contracts[i].name ? String(contracts[i].name) : ""
+			rows.push({"key": contractId, "isContract": true, "contractId": contractId, "title": number !== "" ? number + " " + name : name})
+
+			let targets = contracts[i].targets ? contracts[i].targets : []
+			for (let j = 0; j < targets.length; j++){
+				let tenantId = String(targets[j].tenantId)
+				rows.push({
+					"key": tenantId + "/" + contractId,
+					"isContract": false,
+					"contractId": contractId,
+					"tenantId": tenantId,
+					"name": targets[j].tenantName ? String(targets[j].tenantName) : tenantId,
+					"sharedCount": targets[j].sharedCount ? Number(targets[j].sharedCount) : 0,
+					"shareId": targets[j].shareId ? String(targets[j].shareId) : "",
+					"accessLevel": targets[j].accessLevel ? String(targets[j].accessLevel) : ""
+				})
+				targetsCount++
+			}
 		}
 
-		getSharesInput.m_collectionId = shareDialog.collectionId
-		getSharesInput.m_objectId = shareDialog.objectIds[0]
-		getSharesSender.send(getSharesInput)
+		shareDialog.targetsCount = targetsCount
+
+		return rows
+	}
+
+	// The checked organizations still offered stay checked when the list is read again
+	function setRows(rows){
+		let selectedKeys = []
+		for (let i = 0; i < rows.length; i++){
+			if (!rows[i].isContract && shareDialog.selectedKeys.indexOf(rows[i].key) >= 0){
+				selectedKeys.push(rows[i].key)
+			}
+		}
+
+		shareDialog.rows = rows
+		shareDialog.setSelectedKeys(selectedKeys)
+	}
+
+	function setSelectedKeys(keys){
+		shareDialog.selectedKeys = keys
+		shareDialog.setButtonEnabled(Enums.ok, keys.length > 0)
+	}
+
+	function toggleTarget(key){
+		let keys = shareDialog.selectedKeys.slice()
+		let index = keys.indexOf(key)
+		if (index >= 0){
+			keys.splice(index, 1)
+		}
+		else{
+			keys.push(key)
+		}
+
+		shareDialog.setSelectedKeys(keys)
+	}
+
+	// Checks every organization of the contract, or clears them when all are checked
+	function toggleContract(contractId){
+		let contractKeys = []
+		let checkedCount = 0
+		for (let i = 0; i < shareDialog.rows.length; i++){
+			let row = shareDialog.rows[i]
+			if (!row.isContract && row.contractId === contractId){
+				contractKeys.push(row.key)
+				if (shareDialog.selectedKeys.indexOf(row.key) >= 0){
+					checkedCount++
+				}
+			}
+		}
+
+		let keys = []
+		for (let i = 0; i < shareDialog.selectedKeys.length; i++){
+			if (contractKeys.indexOf(shareDialog.selectedKeys[i]) < 0){
+				keys.push(shareDialog.selectedKeys[i])
+			}
+		}
+
+		if (checkedCount < contractKeys.length){
+			keys = keys.concat(contractKeys)
+		}
+
+		shareDialog.setSelectedKeys(keys)
+	}
+
+	function contractCheckState(contractId, selectedKeys){
+		let count = 0
+		let checkedCount = 0
+		for (let i = 0; i < shareDialog.rows.length; i++){
+			let row = shareDialog.rows[i]
+			if (!row.isContract && row.contractId === contractId){
+				count++
+				if (selectedKeys.indexOf(row.key) >= 0){
+					checkedCount++
+				}
+			}
+		}
+
+		return checkedCount === 0 ? Qt.Unchecked : (checkedCount === count ? Qt.Checked : Qt.PartiallyChecked)
 	}
 
 	function revokeShare(shareId){
@@ -88,45 +203,17 @@ Dialog {
 		revokeSharesSender.send(revokeSharesInput)
 	}
 
-	function toggleTenant(tenantId){
-		let ids = shareDialog.selectedTenantIds.slice()
-		let index = ids.indexOf(tenantId)
-		if (index >= 0){
-			ids.splice(index, 1)
-		}
-		else{
-			ids.push(tenantId)
+	// What the organization has of the documents under the contract already
+	function targetStateText(row){
+		if (row.shareId !== ""){
+			return row.accessLevel === "Edit" ? qsTr("Can edit") : qsTr("Can view")
 		}
 
-		shareDialog.selectedTenantIds = ids
-		shareDialog.setButtonEnabled(Enums.ok, ids.length > 0)
-	}
-
-	function toggleAllTenants(){
-		let ids = []
-		if (shareDialog.selectedTenantIds.length < shareDialog.relatedTenants.length){
-			for (let i = 0; i < shareDialog.relatedTenants.length; i++){
-				ids.push(shareDialog.relatedTenants[i].id)
-			}
+		if (row.sharedCount > 0){
+			return qsTr("Has %1 of %2").arg(row.sharedCount).arg(shareDialog.objectIds.length)
 		}
 
-		shareDialog.selectedTenantIds = ids
-		shareDialog.setButtonEnabled(Enums.ok, ids.length > 0)
-	}
-
-	// shares is passed explicitly so that bindings re-evaluate when the shares are reloaded
-	function existingShare(tenantId, shares){
-		for (let i = 0; i < shares.length; i++){
-			if (shares[i].tenantId === tenantId){
-				return shares[i]
-			}
-		}
-
-		return null
-	}
-
-	function accessLevelText(accessLevel){
-		return accessLevel === "Edit" ? qsTr("Can edit") : qsTr("Can view")
+		return ""
 	}
 
 	function computeValidUntil(){
@@ -143,19 +230,19 @@ Dialog {
 	contentComp: Component {
 		Item {
 			width: shareDialog.width
-			height: bodyColumn.height + 2 * Style.marginL
+			height: bodyColumn.height + 2 * Style.marginXL
 
 			Column {
 				id: bodyColumn
 
 				anchors.top: parent.top
-				anchors.topMargin: Style.marginL
+				anchors.topMargin: Style.marginXL
 				anchors.left: parent.left
-				anchors.leftMargin: Style.marginL
+				anchors.leftMargin: Style.marginXL
 				anchors.right: parent.right
-				anchors.rightMargin: Style.marginL
+				anchors.rightMargin: Style.marginXL
 
-				spacing: Style.marginM
+				spacing: Style.marginL
 
 				BaseText {
 					width: parent.width
@@ -165,281 +252,241 @@ Dialog {
 					wrapMode: Text.WordWrap
 				}
 
-				Item {
+				// Nothing to share under: one message instead of an empty form
+				Rectangle {
 					width: parent.width
-					height: Style.controlHeightS
+					height: emptyText.height + 2 * Style.marginL
+					visible: !shareDialog.canShare
+					radius: Style.radiusM
+					color: Style.alternateBaseColor
+					border.width: 1
+					border.color: Style.borderColor
 
 					BaseText {
+						id: emptyText
 						anchors.left: parent.left
+						anchors.right: parent.right
 						anchors.verticalCenter: parent.verticalCenter
+						anchors.margins: Style.marginL
+						horizontalAlignment: Text.AlignHCenter
+						wrapMode: Text.WordWrap
+						color: Style.inactiveTextColor
+						text: shareDialog.isLoading
+							? qsTr("Loading...")
+							: qsTr("There is nobody to share with. Documents are shared with the parties of a contract in force whose links allow to share documents.")
+					}
+				}
 
-						text: qsTr("Share with")
-						font.pixelSize: Style.fontSizeM
+				// The contracts and their organizations
+				Column {
+					width: parent.width
+					spacing: Style.marginXS
+					visible: shareDialog.canShare
+
+					BaseText {
+						text: shareDialog.selectedKeys.length > 0
+							? qsTr("Share with (%1 selected)").arg(shareDialog.selectedKeys.length)
+							: qsTr("Share with")
 						font.bold: true
 					}
 
 					BaseText {
-						anchors.right: parent.right
-						anchors.verticalCenter: parent.verticalCenter
-
-						visible: shareDialog.relatedTenants.length > 1
-						text: shareDialog.selectedTenantIds.length === shareDialog.relatedTenants.length ? qsTr("Clear selection") : qsTr("Select all")
-						color: Style.textSelectedColor
-						font.pixelSize: Style.fontSizeS
-
-						MouseArea {
-							anchors.fill: parent
-							cursorShape: Qt.PointingHandCursor
-
-							onClicked: {
-								shareDialog.toggleAllTenants()
-							}
-						}
-					}
-				}
-
-				Rectangle {
-					width: parent.width
-					height: shareDialog.relatedTenants.length === 0 ? Style.sizeHintBXS : Math.min(shareDialog.relatedTenants.length, 5) * Style.controlHeightL + 2
-
-					radius: Style.radiusM
-					color: Style.baseColor
-					border.width: 1
-					border.color: Style.borderColor
-					clip: true
-
-					BaseText {
-						anchors.centerIn: parent
-						width: parent.width - 2 * Style.marginL
-
-						visible: shareDialog.relatedTenants.length === 0
-						text: shareDialog.relationshipsLoading
-							? qsTr("Loading organizations...")
-							: qsTr("There are no organizations to share with. Documents are shared with the parties of your contracts whose terms allow it.")
+						width: parent.width
+						text: qsTr("Check the organizations under each contract the documents go under. An organization may get them under several contracts.")
 						color: Style.inactiveTextColor
-						horizontalAlignment: Text.AlignHCenter
+						font.pixelSize: Style.fontSizeS
 						wrapMode: Text.WordWrap
 					}
 
-					ListView {
-						id: tenantsList
-
-						anchors.fill: parent
-						anchors.margins: 1
-
+					Rectangle {
+						width: parent.width
+						height: Math.min(targetsList.contentHeight, 8 * Style.controlHeightL) + 2
+						radius: Style.radiusM
+						color: Style.baseColor
+						border.width: 1
+						border.color: Style.borderColor
 						clip: true
-						boundsBehavior: Flickable.StopAtBounds
-						model: shareDialog.relatedTenants
 
-						delegate: Rectangle {
-							id: tenantRow
+						ListView {
+							id: targetsList
 
-							property var share: shareDialog.existingShare(modelData.id, shareDialog.shares)
-							property bool selected: shareDialog.selectedTenantIds.indexOf(modelData.id) >= 0
+							anchors.fill: parent
+							anchors.margins: 1
+							clip: true
+							boundsBehavior: Flickable.StopAtBounds
+							model: shareDialog.rows
 
-							width: tenantsList.width
-							height: Style.controlHeightL
+							delegate: Rectangle {
+								id: targetRow
 
-							color: tenantRowMouseArea.containsMouse ? Style.hover : "transparent"
+								readonly property bool selected: !modelData.isContract && shareDialog.selectedKeys.indexOf(modelData.key) >= 0
+								readonly property string stateText: modelData.isContract ? "" : shareDialog.targetStateText(modelData)
 
-							MouseArea {
-								id: tenantRowMouseArea
+								width: targetsList.width
+								height: modelData.isContract ? Style.controlHeightM : Style.controlHeightL
+								color: modelData.isContract ? Style.alternateBaseColor
+									: (targetRow.selected ? Style.selectedColor : (targetRowMouseArea.containsMouse ? Style.hover : "transparent"))
 
-								anchors.fill: parent
-								hoverEnabled: true
-								cursorShape: Qt.PointingHandCursor
+								MouseArea {
+									id: targetRowMouseArea
 
-								onClicked: {
-									shareDialog.toggleTenant(modelData.id)
+									anchors.fill: parent
+									hoverEnabled: true
+									cursorShape: Qt.PointingHandCursor
+
+									onClicked: {
+										if (modelData.isContract){
+											shareDialog.toggleContract(modelData.contractId)
+										}
+										else{
+											shareDialog.toggleTarget(modelData.key)
+										}
+									}
+								}
+
+								CheckBox {
+									id: targetCheckBox
+
+									anchors.left: parent.left
+									anchors.leftMargin: modelData.isContract ? Style.marginM : Style.marginM + Style.marginL
+									anchors.verticalCenter: parent.verticalCenter
+									isActive: false
+									checkState: modelData.isContract
+										? shareDialog.contractCheckState(modelData.contractId, shareDialog.selectedKeys)
+										: (targetRow.selected ? Qt.Checked : Qt.Unchecked)
+								}
+
+								BaseText {
+									anchors.left: targetCheckBox.right
+									anchors.leftMargin: Style.marginM
+									anchors.right: stateRow.left
+									anchors.rightMargin: Style.marginM
+									anchors.verticalCenter: parent.verticalCenter
+									text: modelData.isContract ? qsTr("Contract %1").arg(modelData.title) : modelData.name
+									font.bold: modelData.isContract
+									elide: Text.ElideRight
+								}
+
+								Row {
+									id: stateRow
+
+									anchors.right: parent.right
+									anchors.rightMargin: Style.marginM
+									anchors.verticalCenter: parent.verticalCenter
+									spacing: Style.marginM
+
+									// What the organization has already, as a chip
+									Rectangle {
+										anchors.verticalCenter: parent.verticalCenter
+										visible: targetRow.stateText !== ""
+										width: stateChipText.width + 2 * Style.marginS
+										height: Style.controlHeightS
+										radius: height / 2
+										color: Style.alternateBaseColor
+										border.width: 1
+										border.color: Style.borderColor
+
+										BaseText {
+											id: stateChipText
+											anchors.centerIn: parent
+											text: targetRow.stateText
+											font.pixelSize: Style.fontSizeS
+											color: Style.inactiveTextColor
+										}
+									}
+
+									BaseText {
+										anchors.verticalCenter: parent.verticalCenter
+										visible: !modelData.isContract && modelData.shareId !== ""
+										text: qsTr("Remove access")
+										color: Style.errorColor
+										font.pixelSize: Style.fontSizeS
+
+										MouseArea {
+											anchors.fill: parent
+											cursorShape: Qt.PointingHandCursor
+
+											onClicked: {
+												shareDialog.revokeShare(modelData.shareId)
+											}
+										}
+									}
+								}
+
+								Rectangle {
+									anchors.left: parent.left
+									anchors.right: parent.right
+									anchors.bottom: parent.bottom
+									height: 1
+									color: Style.borderColor
+									visible: index < shareDialog.rows.length - 1
 								}
 							}
+						}
+					}
+				}
 
-							CheckBox {
-								id: tenantCheckBox
+				// The terms of the shares
+				GroupElementView {
+					width: parent.width
+					visible: shareDialog.canShare
 
-								anchors.left: parent.left
-								anchors.leftMargin: Style.marginM
-								anchors.verticalCenter: parent.verticalCenter
+					ElementView {
+						name: qsTr("Access")
+						description: shareDialog.accessLevel === "Edit"
+							? qsTr("The organizations can open and change the documents. Only yours can delete them.")
+							: qsTr("The organizations can open the documents, but cannot change them.")
+						controlComp: Component {
+							SegmentedButton {
+								height: Style.controlHeightM
+								isExclusive: true
 
-								isActive: false
-								checkState: tenantRow.selected ? Qt.Checked : Qt.Unchecked
-							}
+								Button {
+									checkable: true
+									checked: true
+									text: qsTr("Can view")
+									widthFromDecorator: true
+									heightFromDecorator: true
+								}
 
-							BaseText {
-								anchors.left: tenantCheckBox.right
-								anchors.leftMargin: Style.marginM
-								anchors.right: shareStateText.left
-								anchors.rightMargin: Style.marginM
-								anchors.verticalCenter: parent.verticalCenter
-
-								text: modelData.name
-								elide: Text.ElideRight
-							}
-
-							BaseText {
-								id: shareStateText
-
-								anchors.right: revokeButton.visible ? revokeButton.left : parent.right
-								anchors.rightMargin: Style.marginM
-								anchors.verticalCenter: parent.verticalCenter
-
-								text: tenantRow.share ? shareDialog.accessLevelText(tenantRow.share.accessLevel) : ""
-								color: Style.inactiveTextColor
-								font.pixelSize: Style.fontSizeS
-							}
-
-							Button {
-								id: revokeButton
-
-								anchors.right: parent.right
-								anchors.rightMargin: Style.marginM
-								anchors.verticalCenter: parent.verticalCenter
-
-								visible: tenantRow.share !== null
-								text: qsTr("Remove access")
+								Button {
+									checkable: true
+									text: qsTr("Can edit")
+									widthFromDecorator: true
+									heightFromDecorator: true
+								}
 
 								onClicked: {
-									shareDialog.revokeShare(tenantRow.share.id)
+									shareDialog.accessLevel = index === 1 ? "Edit" : "View"
 								}
 							}
+						}
+					}
 
-							Rectangle {
-								anchors.left: parent.left
-								anchors.right: parent.right
-								anchors.bottom: parent.bottom
+					ElementView {
+						name: qsTr("Expires")
+						controlComp: Component {
+							ComboBox {
+								id: expirationCb
 
-								height: 1
-								color: Style.borderColor
-								visible: index < shareDialog.relatedTenants.length - 1
+								width: Style.sizeHintXXS
+								height: Style.controlHeightM
+								model: expirationModel
+								currentIndex: 0
+
+								onCurrentIndexChanged: {
+									shareDialog.expirationDays = Number(expirationModel.getData("id", expirationCb.currentIndex))
+								}
 							}
 						}
 					}
-				}
 
-				Item {
-					width: parent.width
-					height: Style.marginXS
-				}
-
-				Item {
-					width: parent.width
-					height: accessColumn.height
-
-					BaseText {
-						anchors.left: parent.left
-						anchors.top: parent.top
-						anchors.topMargin: Style.marginS
-
-						width: shareDialog.labelWidth
-						text: qsTr("Access")
-						color: Style.inactiveTextColor
-					}
-
-					Column {
-						id: accessColumn
-
-						anchors.left: parent.left
-						anchors.leftMargin: shareDialog.labelWidth
-						anchors.right: parent.right
-
-						spacing: Style.marginXS
-
-						SegmentedButton {
-							height: Style.controlHeightM
-							isExclusive: true
-
-							Button {
-								checkable: true
-								checked: true
-								text: qsTr("Can view")
-								widthFromDecorator: true
-								heightFromDecorator: true
-							}
-
-							Button {
-								checkable: true
-								text: qsTr("Can edit")
-								widthFromDecorator: true
-								heightFromDecorator: true
-							}
-
-							onClicked: {
-								shareDialog.accessLevel = index === 1 ? "Edit" : "View"
-							}
-						}
-
-						BaseText {
-							width: parent.width
-							text: shareDialog.accessLevel === "Edit"
-								? qsTr("Members of the organizations can open and change the document. Only your organization can delete it.")
-								: qsTr("Members of the organizations can open the document, but cannot change it.")
-							color: Style.inactiveTextColor
-							font.pixelSize: Style.fontSizeS
-							wrapMode: Text.WordWrap
-						}
-					}
-				}
-
-				Item {
-					width: parent.width
-					height: Style.controlHeightM
-
-					BaseText {
-						anchors.left: parent.left
-						anchors.verticalCenter: parent.verticalCenter
-
-						width: shareDialog.labelWidth
-						text: qsTr("Expires")
-						color: Style.inactiveTextColor
-					}
-
-					ComboBox {
-						id: expirationCb
-
-						anchors.left: parent.left
-						anchors.leftMargin: shareDialog.labelWidth
-						anchors.verticalCenter: parent.verticalCenter
-
-						width: Style.sizeHintXXS
-						height: Style.controlHeightM
-						model: expirationModel
-						currentIndex: 0
-
-						onCurrentIndexChanged: {
-							shareDialog.expirationDays = Number(expirationModel.getData("id", expirationCb.currentIndex))
-						}
-					}
-				}
-
-				Item {
-					width: parent.width
-					height: Style.controlHeightM
-
-					BaseText {
-						anchors.left: parent.left
-						anchors.verticalCenter: parent.verticalCenter
-
-						width: shareDialog.labelWidth
-						text: qsTr("Message")
-						color: Style.inactiveTextColor
-					}
-
-					CustomTextField {
+					TextInputElementView {
 						id: messageInput
-
-						anchors.left: parent.left
-						anchors.leftMargin: shareDialog.labelWidth
-						anchors.right: parent.right
-						anchors.verticalCenter: parent.verticalCenter
-
-						height: Style.controlHeightM
+						name: qsTr("Message")
 						placeHolderText: qsTr("Optional note for the organizations")
 
-						onTextEdited: {
-							shareDialog.message = messageInput.text
-						}
-
-						onEditingFinished: {
+						onTextChanged: {
 							shareDialog.message = messageInput.text
 						}
 					}
@@ -470,87 +517,33 @@ Dialog {
 		}
 	}
 
-	ContractTenantInput {
-		id: getRelationshipsInput
+	GetDocumentShareTargetsInput {
+		id: getTargetsInput
 	}
 
-	// The organizations whose contracts link them to this one and allow to share documents now
+	// The contracts, their organizations and the shares of the documents, in one request
 	GqlSdlRequestSender {
-		id: getRelationshipsSender
+		id: getTargetsSender
 
-		gqlCommandId: ImtauthContractsSdlCommandIds.s_getRelatedTenants
+		gqlCommandId: ImtbaseImtCollectionSdlCommandIds.s_getDocumentShareTargets
+		permissionPath: shareDialog.permissionPaths[gqlCommandId] || ""
 
-		sdlObjectComp: Component {
-			GetRelatedTenantsPayload {
-				onFinished: {
-					shareDialog.relationshipsLoading = false
-
-					if (m_errorMessage && m_errorMessage !== ""){
-						shareDialog.errorText = m_errorMessage
-						return
-					}
-
-					let currentTenantId = AuthorizationController.getTenantId()
-					let tenants = []
-					let knownIds = []
-					if (m_relatedTenants){
-						for (let i = 0; i < m_relatedTenants.count; i++){
-							let relatedTenant = m_relatedTenants.get(i).item
-							if (!relatedTenant || !relatedTenant.m_isEffective || !relatedTenant.m_sharingContractIds || relatedTenant.m_sharingContractIds.length === 0){
-								continue
-							}
-
-							let tenantId = String(relatedTenant.m_tenantId)
-							let tenantName = relatedTenant.m_tenantName
-							if (tenantId !== "" && tenantId !== currentTenantId && knownIds.indexOf(tenantId) < 0){
-								knownIds.push(tenantId)
-								tenants.push({"id": tenantId, "name": tenantName ? String(tenantName) : tenantId})
-							}
-						}
-					}
-
-					shareDialog.relatedTenants = tenants
-				}
+		function onResult(data){
+			shareDialog.isLoading = false
+			if (!data || (data.errorMessage && data.errorMessage !== "")){
+				shareDialog.errorText = data && data.errorMessage ? data.errorMessage : qsTr("The organizations to share with could not be read")
+				shareDialog.targetsCount = 0
+				shareDialog.setRows([])
+				return
 			}
+
+			shareDialog.errorText = ""
+			shareDialog.setRows(shareDialog.readRows(data))
 		}
 
 		function onError(message, type){
-			shareDialog.relationshipsLoading = false
+			shareDialog.isLoading = false
 			shareDialog.errorText = message
-		}
-	}
-
-	GetDocumentSharesInput {
-		id: getSharesInput
-	}
-
-	GqlSdlRequestSender {
-		id: getSharesSender
-
-		gqlCommandId: ImtbaseImtCollectionSdlCommandIds.s_getDocumentShares
-		permissionPath: shareDialog.permissionPaths[gqlCommandId] || ""
-
-		sdlObjectComp: Component {
-			GetDocumentSharesPayload {
-				onFinished: {
-					let shares = []
-					if (m_shares){
-						for (let i = 0; i < m_shares.count; i++){
-							let share = m_shares.get(i).item
-							if (share){
-								shares.push({
-									"id": String(share.m_id),
-									"tenantId": String(share.m_targetTenantId),
-									"tenantName": share.m_targetTenantName ? String(share.m_targetTenantName) : String(share.m_targetTenantId),
-									"accessLevel": String(share.m_accessLevel)
-								})
-							}
-						}
-					}
-
-					shareDialog.shares = shares
-				}
-			}
 		}
 	}
 
@@ -568,7 +561,7 @@ Dialog {
 		sdlObjectComp: Component {
 			RevokeDocumentSharesPayload {
 				onFinished: {
-					shareDialog.loadShares()
+					shareDialog.loadTargets()
 				}
 			}
 		}

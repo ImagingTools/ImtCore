@@ -14,6 +14,7 @@
         <file alias="imtauthgui/RoleCollectionViewCommandsDelegate.qml">RoleCollectionViewCommandsDelegate.qml</file>
         <file alias="imtauthgui/RoleCollectionView.qml">RoleCollectionView.qml</file>
         <file alias="imtauthgui/ServerTokenApiClient.qml">ServerTokenApiClient.qml</file>
+        <file alias="imtauthgui/MfaApiClient.qml">MfaApiClient.qml</file>
         <file alias="imtauthgui/ServerTokenPermissionsView.qml">ServerTokenPermissionsView.qml</file>
         <file alias="imtauthgui/ConnectedProductView.qml">ConnectedProductView.qml</file>
         <file alias="imtauthgui/ConnectedProductTokensPage.qml">ConnectedProductTokensPage.qml</file>
@@ -25,6 +26,7 @@
         <file alias="imtauthgui/PermissionsController.qml">PermissionsController.qml</file>
         <file alias="imtauthgui/SuperuserPasswordPage.qml">SuperuserPasswordPage.qml</file>
         <file alias="imtauthgui/ChangePasswordDialog.qml">ChangePasswordDialog.qml</file>
+        <file alias="imtauthgui/MfaEnrollmentDialog.qml">MfaEnrollmentDialog.qml</file>
         <file alias="imtauthgui/PasswordInput.qml">PasswordInput.qml</file>
         <file alias="imtauthgui/CachedAccountCollection.qml">CachedAccountCollection.qml</file>
         <file alias="imtauthgui/CachedRoleCollection.qml">CachedRoleCollection.qml</file>
@@ -55,6 +57,7 @@
 	<file alias="imtauthgui/TenantCollectionView.qml">TenantCollectionView.qml</file>
 	<file alias="imtauthgui/TenantEditor.qml">TenantEditor.qml</file>
 	<file alias="imtauthgui/TenantRepresentationController.qml">TenantRepresentationController.qml</file>
+	<file alias="imtauthgui/TenantPropertiesRepresentationController.qml">TenantPropertiesRepresentationController.qml</file>
 	<file alias="imtauthgui/TenantRelationRules.qml">TenantRelationRules.qml</file>
 	<file alias="imtauthgui/TenantEditorStateManager.qml">TenantEditorStateManager.qml</file>
 	<file alias="imtauthgui/TenantManagementApiClient.qml">TenantManagementApiClient.qml</file>

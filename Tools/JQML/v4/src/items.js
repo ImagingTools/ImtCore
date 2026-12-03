@@ -1967,7 +1967,7 @@ defineProp(
 	'parent',
 	function () {
 		const parent = this.$parent;
-		return parent instanceof ListView && !(this instanceof ViewContent) ? parent.contentItem : parent;
+		return parent instanceof ListView && !(this instanceof ViewContent) && !(this instanceof ScrollBar && this.$attachedTo === parent) ? parent.contentItem : parent;
 	},
 	function (value) {
 		const target = value instanceof Item && value !== this ? value : null;
@@ -4240,7 +4240,10 @@ class ViewContent extends Item {
 }
 Object.defineProperty(ViewContent.prototype, '$children', {
 	get() {
-		return this.$view.$children;
+		const children = this.$view.$children;
+		// a scroll bar attached to the view is a child of the view, not of its content
+		if (this.$view.$scrollBars === undefined) return children;
+		return children.filter((child) => !(child instanceof ScrollBar && child.$attachedTo === this.$view));
 	},
 	set() {},
 });
@@ -5028,12 +5031,14 @@ export class ListView extends Flickable {
 		}
 	}
 
-	// Only active delegates belong under the view. Pool entries stay parented but off `$children`.
+	// Only active delegates belong under the view, and the scroll bars attached to it (`ScrollBar.vertical`). Pool entries stay parented
+	// but off `$children`.
 	$syncDelegateChildren() {
 		const live = new Set(this.$delegates.values());
 		const children = this.$children;
 		for (let i = children.length - 1; i >= 0; i--) {
-			if (!live.has(children[i])) children.splice(i, 1);
+			const child = children[i];
+			if (!live.has(child) && !(child instanceof ScrollBar && child.$attachedTo === this)) children.splice(i, 1);
 		}
 	}
 
@@ -5645,61 +5650,138 @@ defineProp(
 
 const MIN_THUMB_HEIGHT = 24;
 
-// A vertical scroll bar outside of its `target` ListView: it follows `target.contentY` and scrolls it by dragging.
+// A scroll bar of a Flickable (a ListView, a GridView): it follows the content position of its `target` and scrolls it when dragged.
+// Placed anywhere with `target`, or attached as in Qt Quick Controls (`ScrollBar.vertical: ScrollBar {}` written in the Flickable): then
+// it is a child of the Flickable itself (not of its content), lies along the right edge (the bottom edge for `ScrollBar.horizontal`)
+// above the content, and does not scroll with it. `policy`: AsNeeded (shown while the content is larger than the view), AlwaysOff,
+// AlwaysOn.
 export class ScrollBar extends Item {
 	constructor() {
 		super();
 		this.$typeName = 'ScrollBar';
 		this.$target = null;
 		this.$dragging = false;
+		this.$orientation = 2; // Qt.Vertical
+		this.$policy = 0; // ScrollBar.AsNeeded
+		this.$attachedTo = null; // the Flickable that has it as ScrollBar.vertical / ScrollBar.horizontal
+	}
+
+	get $horizontal() {
+		return this.$orientation === 1;
+	}
+
+	get $flick() {
+		const target = this.$target;
+		return target instanceof Flickable && !target.$destroyed ? target : null;
+	}
+
+	get $range() {
+		const flick = this.$flick;
+		if (flick === null) return 0;
+		return this.$horizontal ? flick.$maxContentX : flick.$maxContentY;
 	}
 
 	get $scrollable() {
-		const target = this.$target;
-		return target instanceof ListView && target.$maxContentY > 0;
+		return this.$range > 0;
 	}
 
-	get $thumbHeight() {
-		const target = this.$target;
-		const contentHeight = target.$maxContentY + target.$ah;
-		return Math.min(Math.max((this.$ah * target.$ah) / contentHeight, MIN_THUMB_HEIGHT), this.$ah);
+	get $length() {
+		return this.$horizontal ? this.$aw : this.$ah;
+	}
+
+	// The part of the content that is seen (0..1) and where it starts (0..1 - size), as `size` and `position` of Qt.
+	get $sizeRatio() {
+		const flick = this.$flick;
+		if (flick === null) return 1;
+		const view = this.$horizontal ? flick.$aw : flick.$ah;
+		const max = this.$range;
+		return view + max > 0 ? view / (view + max) : 1;
+	}
+
+	get $positionRatio() {
+		const flick = this.$flick;
+		const max = this.$range;
+		if (flick === null || max <= 0) return 0;
+		const content = this.$horizontal ? flick.$contentX : flick.$contentY;
+		return clamp(content / max, 0, 1) * (1 - this.$sizeRatio);
+	}
+
+	get $thumbLength() {
+		const length = this.$length;
+		return Math.min(Math.max(length * this.$sizeRatio, MIN_THUMB_HEIGHT), length);
+	}
+
+	// As thick as the bar of the Basic style, no length of its own.
+	get $implicitWidth() {
+		return this.$horizontal ? 0 : 10;
+	}
+
+	get $implicitHeight() {
+		return this.$horizontal ? 10 : 0;
 	}
 
 	get $acceptsMouse() {
-		return this.$scrollable;
+		return this.$policy !== 1 && this.$scrollable;
+	}
+
+	// The Flickable under the bar does not take the drag of the bar (see Scene.pointerDown).
+	get $keepsMouseGrab() {
+		return true;
+	}
+
+	// An attached bar keeps its place while the Flickable scrolls its children: the content offset is added back.
+	$resolve() {
+		const resolving = this.$state === 0;
+		super.$resolve();
+		const owner = this.$attachedTo;
+		if (resolving && owner !== null && owner === this.$parent) {
+			this.$ax += owner.$ox;
+			this.$ay += owner.$oy;
+		}
 	}
 
 	$mousePressAt(sceneX, sceneY) {
 		this.$dragging = true;
-		this.$dragTo(sceneY);
+		this.$dragTo(sceneX, sceneY);
+		this.$update();
 	}
 
 	$mouseMoveAt(sceneX, sceneY) {
-		if (this.$dragging) this.$dragTo(sceneY);
+		if (this.$dragging) this.$dragTo(sceneX, sceneY);
 	}
 
 	$pressChanged(pressed) {
 		if (!pressed && this.$dragging) {
 			this.$dragging = false;
+			noteWrite(this, 'pressed');
 			this.$update();
 		}
 	}
 
-	$dragTo(pointerY) {
-		if (!this.$scrollable) return;
-		const thumb = this.$thumbHeight;
-		const travel = this.$ah - thumb;
+	// The middle of the thumb goes to the pointer.
+	$dragTo(sceneX, sceneY) {
+		const flick = this.$flick;
+		if (flick === null || !this.$scrollable) return;
+		const thumb = this.$thumbLength;
+		const travel = this.$length - thumb;
 		if (travel <= 0) return;
-		const ratio = clamp((pointerY - this.$sy - thumb / 2) / travel, 0, 1);
-		this.$target.contentY = ratio * this.$target.$maxContentY;
+		const pointer = this.$horizontal ? sceneX - this.$sx : sceneY - this.$sy;
+		const ratio = clamp((pointer - thumb / 2) / travel, 0, 1);
+		flick.cancelFlick();
+		if (this.$horizontal) flick.contentX = ratio * flick.$maxContentX;
+		else flick.contentY = ratio * flick.$maxContentY;
 	}
 
 	$paint(r, opacity) {
-		if (!this.$scrollable) return;
-		const thumb = this.$thumbHeight;
-		const thumbY = clamp(this.$target.$contentY / this.$target.$maxContentY, 0, 1) * (this.$ah - thumb);
+		if (this.$policy === 1 || (this.$policy === 0 && !this.$scrollable)) return;
+		const thumb = this.$thumbLength;
+		const travel = this.$length - thumb;
+		const size = this.$sizeRatio;
+		const at = size < 1 ? (this.$positionRatio / (1 - size)) * travel : 0;
 		r.fillQuad(0, 0, this.$aw, this.$ah, r.packRgba(255, 255, 255, 0.08 * opacity));
-		r.fillQuad(1, thumbY, this.$aw - 2, thumb, r.packRgba(255, 255, 255, (this.$dragging ? 0.6 : 0.35) * opacity));
+		const color = r.packRgba(255, 255, 255, (this.$dragging ? 0.6 : 0.35) * opacity);
+		if (this.$horizontal) r.fillQuad(at, 1, thumb, this.$ah - 2, color);
+		else r.fillQuad(1, at, this.$aw - 2, thumb, color);
 	}
 }
 
@@ -5716,6 +5798,126 @@ defineProp(
 		}
 	},
 );
+defineProp(
+	ScrollBar.prototype,
+	'orientation',
+	function () {
+		return this.$orientation;
+	},
+	function (v) {
+		const orientation = toFloat(v) === 1 ? 1 : 2;
+		if (orientation !== this.$orientation) {
+			this.$orientation = orientation;
+			this.$update();
+		}
+	},
+);
+defineProp(
+	ScrollBar.prototype,
+	'policy',
+	function () {
+		return this.$policy;
+	},
+	function (v) {
+		const policy = Math.trunc(toFloat(v));
+		this.$policy = policy === 1 || policy === 2 ? policy : 0;
+		this.$update();
+	},
+);
+// The reads go through the target, so a binding of `position` follows the scrolling.
+function scrollBarRead(bar) {
+	const flick = bar.$flick;
+	if (flick === null) return;
+	noteRead(flick, bar.$horizontal ? 'contentX' : 'contentY');
+	noteRead(flick, bar.$horizontal ? 'contentWidth' : 'contentHeight');
+	noteRead(flick, bar.$horizontal ? 'width' : 'height');
+}
+for (const [name, get] of [
+	['position', (bar) => bar.$positionRatio],
+	['visualPosition', (bar) => bar.$positionRatio],
+	['size', (bar) => bar.$sizeRatio],
+	['visualSize', (bar) => bar.$sizeRatio],
+	['pressed', (bar) => bar.$dragging],
+	['active', (bar) => bar.$dragging],
+	['horizontal', (bar) => bar.$horizontal],
+	['vertical', (bar) => !bar.$horizontal],
+]) {
+	defineReadOnly(ScrollBar.prototype, name, function () {
+		scrollBarRead(this);
+		return get(this);
+	});
+}
+
+// `ScrollBar.vertical: ScrollBar {}` and `ScrollBar.horizontal` attached to a Flickable (any item may have them; they do something on a
+// Flickable). The bar becomes a child of the Flickable itself, anchored along its edge.
+class ScrollBarAttached {
+	constructor(owner) {
+		this.$owner = owner;
+		this.$vertical = null;
+		this.$horizontal = null;
+	}
+
+	$attach(bar, orientation) {
+		const owner = this.$owner;
+		if (!(bar instanceof ScrollBar)) return null;
+		bar.$attachedTo = owner;
+		bar.orientation = orientation;
+		bar.target = owner;
+		if (bar.$parent !== owner) {
+			const old = bar.$parent;
+			if (old !== null) {
+				const at = old.$children.indexOf(bar);
+				if (at >= 0) old.$children.splice(at, 1);
+				old.$update();
+			}
+			Item.prototype.$adopt.call(owner, bar); // the Flickable, not its content item
+		}
+		// A child now: released with the children, not as an object of a property as well.
+		if (owner.$owned !== undefined) {
+			const at = owner.$owned.indexOf(bar);
+			if (at >= 0) owner.$owned.splice(at, 1);
+		}
+		const anchors = bar.anchors;
+		if (orientation === 1) {
+			anchors.left = owner.left;
+			anchors.right = owner.right;
+			anchors.bottom = owner.bottom;
+		} else {
+			anchors.top = owner.top;
+			anchors.bottom = owner.bottom;
+			anchors.right = owner.right;
+		}
+		if (bar.$z === 0) bar.z = 1e6; // above the delegates, which a view makes later
+		bar.$update();
+		return bar;
+	}
+}
+ScrollBarAttached.prototype.$group = 'ScrollBar';
+for (const [name, value] of [['AsNeeded', 0], ['AlwaysOff', 1], ['AlwaysOn', 2], ['NoSnap', 0], ['SnapAlways', 1], ['SnapOnRelease', 2]]) {
+	Object.defineProperty(ScrollBarAttached.prototype, name, { value, enumerable: false });
+}
+for (const [name, field, orientation] of [['vertical', '$vertical', 2], ['horizontal', '$horizontal', 1]]) {
+	defineGroupProp(
+		ScrollBarAttached.prototype,
+		'ScrollBar',
+		name,
+		function () {
+			const bar = this[field];
+			return bar !== null && !bar.$destroyed ? bar : null;
+		},
+		function (value) {
+			this[field] = this.$attach(value, orientation);
+		},
+	);
+}
+Object.defineProperty(Item.prototype, 'ScrollBar', {
+	get() {
+		if (this.$scrollBars === undefined) this.$scrollBars = new ScrollBarAttached(this);
+		return this.$scrollBars;
+	},
+	enumerable: true,
+	configurable: true,
+});
 
 // ----- FontLoader -----
 

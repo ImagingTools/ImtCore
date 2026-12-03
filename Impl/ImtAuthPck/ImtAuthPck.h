@@ -11,6 +11,7 @@
 #include <imtauth/CConnectedProductComp.h>
 #include <imtauth/CConnectedProductDocumentNameProviderComp.h>
 #include <imtauth/CConnectedClientProductCatalogComp.h>
+#include <imtauth/CServerEnrollmentStoreComp.h>
 #include <imtauth/CConnectedProductDocumentValidatorComp.h>
 #include <imtauth/CProductPermissionSnapshotComp.h>
 #include <imtauth/CRoleMetaInfoCreatorComp.h>
@@ -28,6 +29,8 @@
 #include <imtauth/CLdapCredentialControllerComp.h>
 #include <imtauth/CCredentialControllerComp.h>
 #include <imtauth/CAccountLockoutControllerComp.h>
+#include <imtauth/CSecurityAuditLogComp.h>
+#include <imtauth/CSettingsAuditComp.h>
 #include <imtauth/CPasswordPolicyControllerComp.h>
 #include <imtauth/CLdapUserCollectionJoinerComp.h>
 #include <imtauth/CLdapUserGroupSynchronizerComp.h>
@@ -43,8 +46,11 @@
 #include <imtauth/CUserActionManagerComp.h>
 #include <imtauth/CPersonalAccessToken.h>
 #include <imtauth/CPersonalAccessTokenManagerComp.h>
+#include <imtauth/COAuthRecord.h>
 #include <imtauth/CPersonalAccessTokenMetaInfoCreatorComp.h>
 #include <imtauth/CExternalIdentity.h>
+#include <imtauth/CMfaCredential.h>
+#include <imtauth/CMfaManagerComp.h>
 #include <imtauth/CExternalIdentityManagerComp.h>
 #include <imtauth/CExternalLoginControllerComp.h>
 #include <imtauth/CGoogleOidcProviderComp.h>
@@ -121,6 +127,7 @@ typedef imtauth::CUserCollectionAdapterComp UserCollectionAdapter;
 typedef imtauth::CCheckPermissionCompBase CheckPermissions;
 typedef imtauth::COrganizationsPermissionsProviderComp OrganizationsPermissionsProvider;
 typedef imtauth::CConnectedClientProductCatalogComp ConnectedClientProductCatalog;
+typedef imtauth::CServerEnrollmentStoreComp ServerEnrollmentStore;
 typedef imtauth::CCheckPermissionOrComp CheckPermissionOr;
 typedef icomp::TModelCompWrap<imtauth::CUserSettingsComp> UserSettings;
 typedef imtauth::CUserGroupInfoProviderComp UserGroupInfoProvider;
@@ -136,6 +143,8 @@ typedef imtauth::CCredentialControllerComp CredentialController;
 typedef imtauth::CPasswordPolicyControllerComp PasswordPolicy;
 typedef imtauth::CLdapCredentialControllerComp LdapCredentialController;
 typedef imtauth::CAccountLockoutControllerComp AccountLockoutController;
+typedef imtauth::CSecurityAuditLogComp SecurityAuditLog;
+typedef imtauth::CSettingsAuditComp SettingsAudit;
 typedef imtauth::CLdapUserCollectionJoinerComp LdapUserCollectionJoiner;
 typedef imtauth::CLdapUserGroupSynchronizerComp LdapUserGroupSynchronizer;
 typedef imtauth::CUserChangeGeneratorComp UserChangeGenerator;
@@ -160,6 +169,7 @@ typedef icomp::TModelCompWrap<
 						istd::IChangeable>> PersonalAccessToken;
 typedef icomp::TModelCompWrap<imtauth::CPersonalAccessTokenManagerComp> PersonalAccessTokenManager;
 typedef imtauth::CPersonalAccessTokenMetaInfoCreatorComp PersonalAccessTokenMetaInfoCreator;
+typedef icomp::TModelCompWrap<imtauth::COAuthRecordComp> OAuthRecord;
 typedef icomp::TModelCompWrap<
 			icomp::TMakeComponentWrap <
 						imtauth::CExternalIdentity,
@@ -167,6 +177,13 @@ typedef icomp::TModelCompWrap<
 						iser::ISerializable,
 						istd::IChangeable>> ExternalIdentity;
 typedef imtauth::CExternalIdentityManagerComp ExternalIdentityManager;
+typedef icomp::TModelCompWrap<
+			icomp::TMakeComponentWrap <
+						imtauth::CIdentifiableMfaCredential,
+						imtauth::IMfaCredential,
+						iser::ISerializable,
+						istd::IChangeable>> MfaCredential;
+typedef imtauth::CMfaManagerComp MfaManager;
 typedef imtauth::CExternalLoginControllerComp ExternalLoginController;
 typedef imtauth::CGoogleOidcProviderComp GoogleOidcProvider;
 typedef imtauth::CAppleOidcProviderComp AppleOidcProvider;

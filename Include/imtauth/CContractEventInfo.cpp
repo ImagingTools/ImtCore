@@ -174,6 +174,18 @@ void CContractEventInfo::SetPrivate(bool value)
 }
 
 
+QByteArray CContractEventInfo::GetPeerTenantId() const
+{
+	return m_peerTenantId;
+}
+
+
+void CContractEventInfo::SetPeerTenantId(const QByteArray& value)
+{
+	AssignValue(*this, m_peerTenantId, value);
+}
+
+
 // reimplemented (iser::ISerializable)
 
 bool CContractEventInfo::Serialize(iser::IArchive& archive)
@@ -237,6 +249,14 @@ bool CContractEventInfo::Serialize(iser::IArchive& archive)
 	retVal = retVal && archive.Process(m_private);
 	retVal = retVal && archive.EndTag(isPrivateTag);
 
+	// Added after events were stored: an event without it has no peer
+	iser::CArchiveTag peerTenantIdTag("PeerTenantId", "Peer tenant ID", iser::CArchiveTag::TT_LEAF);
+	if (archive.IsStoring() || archive.BeginTag(peerTenantIdTag)){
+		retVal = retVal && (!archive.IsStoring() || archive.BeginTag(peerTenantIdTag));
+		retVal = retVal && archive.Process(m_peerTenantId);
+		retVal = retVal && archive.EndTag(peerTenantIdTag);
+	}
+
 	return retVal;
 }
 
@@ -263,6 +283,7 @@ bool CContractEventInfo::CopyFrom(const IChangeable& object, CompatibilityMode /
 	m_comment = sourcePtr->GetComment();
 	m_subjectId = sourcePtr->GetSubjectId();
 	m_private = sourcePtr->IsPrivate();
+	m_peerTenantId = sourcePtr->GetPeerTenantId();
 
 	return true;
 }
@@ -285,7 +306,8 @@ bool CContractEventInfo::IsEqual(const IChangeable& object) const
 				&& m_revision == otherPtr->GetRevision()
 				&& m_comment == otherPtr->GetComment()
 				&& m_subjectId == otherPtr->GetSubjectId()
-				&& m_private == otherPtr->IsPrivate();
+				&& m_private == otherPtr->IsPrivate()
+				&& m_peerTenantId == otherPtr->GetPeerTenantId();
 }
 
 
@@ -315,6 +337,7 @@ bool CContractEventInfo::ResetData(CompatibilityMode /*mode*/)
 	m_comment = QString();
 	m_subjectId = QByteArray();
 	m_private = false;
+	m_peerTenantId.clear();
 
 	return true;
 }

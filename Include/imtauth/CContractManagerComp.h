@@ -102,6 +102,13 @@ public:
 				bool isInternal,
 				QString& errorMessage) override;
 	virtual bool SetPrivateInfo(const ContractActor& actor, const QByteArray& contractId, const ContractPrivateInfoUpdate& update, QString& errorMessage) override;
+	virtual bool RecordDocumentEvents(const QByteArray& productId, const ContractDocumentEvents& events, QString& errorMessage, bool* isRetryablePtr = nullptr) override;
+	virtual bool SetDocumentDistribution(
+				const ContractActor& actor,
+				const QByteArray& contractId,
+				int distributionMode,
+				const QByteArrayList& groupIds,
+				QString& errorMessage) override;
 	virtual bool SetAllocationGroups(
 				const ContractActor& actor,
 				const QByteArray& contractId,

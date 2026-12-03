@@ -22,6 +22,7 @@
 // ImtCore includes
 #include <imtbase/IIdentifiable.h>
 #include <imtauth/CollectionSelection.h>
+#include <imtauth/UserIdentifiers.h>
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtauth/IRole.h>
 
@@ -733,21 +734,11 @@ IUserInfoSharedPtr CExternalLoginControllerComp::GetUser(const QByteArray& userI
 
 bool CExternalLoginControllerComp::IsLoginUsed(const QByteArray& login) const
 {
-	imtbase::CComplexCollectionFilter complexFilter;
-	complexFilter.AddFieldFilter(imtbase::IComplexCollectionFilter::FieldFilter(QByteArrayLiteral("Id"), QString::fromUtf8(login)));
+	// Unique without regard to case (IEC 62443-4-2 CR 1.4); users that cannot be read count as using it
+	bool isRead = true;
+	const QByteArrayList userIds = UserIdentifiers::FindUsersByLogin(*m_userCollectionCompPtr, login, &isRead);
 
-	iprm::CParamsSet filterParams;
-	filterParams.SetEditableParameter("ComplexFilter", &complexFilter);
-
-	const imtbase::ICollectionInfo::Ids userIds = m_userCollectionCompPtr->GetElementIds(0, -1, &filterParams);
-	for (const QByteArray& userId : userIds){
-		IUserInfoSharedPtr userPtr = GetUser(userId);
-		if (userPtr.IsValid() && userPtr->GetId() == login){
-			return true;
-		}
-	}
-
-	return false;
+	return !isRead || !userIds.isEmpty();
 }
 
 

@@ -844,6 +844,8 @@ export class Engine {
 				Horizontal: 1, Vertical: 2,
 				...enumObject(['Beginning', 'Center', 'End', 'Visible', 'Contain', 'SnapToItem', 'NoSnap', 'SnapOneItem']),
 			}),
+			// `policy: ScrollBar.AlwaysOn` (outside an item; inside one, the attached ScrollBar has them too).
+			ScrollBar: Object.freeze({ AsNeeded: 0, AlwaysOff: 1, AlwaysOn: 2, NoSnap: 0, SnapAlways: 1, SnapOnRelease: 2 }),
 			FlexboxLayout: enumObject(['Row', 'RowReverse', 'Column', 'ColumnReverse', 'NoWrap', 'Wrap', 'WrapReverse', 'JustifyFlexStart', 'JustifyCenter', 'JustifyFlexEnd', 'JustifySpaceBetween', 'JustifySpaceAround', 'JustifySpaceEvenly', 'AlignFlexStart', 'AlignCenter', 'AlignFlexEnd', 'AlignStretch', 'AlignStart', 'AlignEnd']),
 			// Qt prints these as numbers: Null 0, Ready 1, Loading 2, Error 3.
 			Loader: Object.freeze({ Null: 0, Ready: 1, Loading: 2, Error: 3 }),
@@ -3050,7 +3052,9 @@ export class Engine {
 					// An object given for a property replaces what a base type bound it to (`property Component body: null`).
 					this.dropBinding(item, propertyName);
 					if (capture !== null) capture.push({ name: propertyName, old: this.readOld(item, propertyName) });
-					this.guard(() => this.assign(item, [propertyName], value), `property '${propertyName}'`, child.line);
+					// `ScrollBar.vertical: ScrollBar {}`: an object for a property of an attached or a group object.
+					const path = propertyName.includes('.') ? propertyName.split('.') : [propertyName];
+					this.guard(() => this.assign(item, path, value), `property '${propertyName}'`, child.line);
 				}
 			} else {
 				this.createItem(child, link.scope, item, [], index, depth);

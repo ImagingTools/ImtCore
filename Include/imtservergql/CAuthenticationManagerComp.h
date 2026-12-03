@@ -290,7 +290,7 @@ private:
 				const QByteArray& patClientProductId = QByteArray()) const;
 	void StoreExpiredToken(const QByteArray& token) const;
 	void InvalidateExpiredJwt(const QByteArray& token, bool expiryAccepted) const;
-	void InvalidateTokenCache(const QByteArray& token) const;
+	void InvalidateTokenCache(const QByteArray& token) const override;
 	void InvalidateSessionTokenCache(const QByteArray& sessionId, bool notifyChange = true) const;
 	qint64 GetJwtCacheGeneration() const;
 

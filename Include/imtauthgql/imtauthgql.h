@@ -24,6 +24,7 @@
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Tenants.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Permissions.h>
 #include <imtauthgql/CAssignmentCollector.h>
+#include <imtauthgql/TenantAccess.h>
 #include <imtservergql/imtservergql.h>
 #include <imtservergql/CAuthorizationSnapshot.h>
 
@@ -1001,9 +1002,14 @@ inline imtauth::CTenantFilterParam* CreateTenantFilterParam(const imtgql::CGqlRe
 	tenantFilterPtr->SetTenantId(tenantId);
 	tenantFilterPtr->SetTenantType(tenantType);
 
-	// Owner and superuser see every document shared with the organization, regardless of the target groups
+	// Owner and superuser see every document shared with the organization, regardless of its distribution
 	const bool isPrivilegedUser = gqlContextPtr->IsTenantOwner() || isSuperuser;
 	tenantFilterPtr->SetUserGroupIds(userInfoPtr != nullptr ? userInfoPtr->GetGroups() : QByteArrayList(), !isPrivilegedUser);
+
+	// The members distributing the received documents see the ones not given to any group yet
+	if (!isPrivilegedUser && tenantType == imtbase::TT_ORGANIZATION && !tenantId.isEmpty()){
+		tenantFilterPtr->SetShareDistributor(imtauth::HasPermission(imtservergql::GetUserPermissions(*gqlContextPtr), s_distributeContractPermissionsPermission));
+	}
 
 	return tenantFilterPtr;
 }
@@ -1036,6 +1042,28 @@ inline bool IsSuperuserRequest(const imtgql::CGqlRequest& gqlRequest)
 inline bool IsSuperuserSessionRequest(const imtgql::CGqlRequest& gqlRequest)
 {
 	return IsSuperuserRequest(gqlRequest) && !gqlRequest.GetRequestContext()->GetToken().startsWith(QByteArrayLiteral("imt_pat_"));
+}
+
+
+/**
+	The request is authenticated with a session token of its own user, not with a personal access token, the token of a
+	server or an OAuth access token. Only such a request may open a session or switch its organization: a new session
+	has no permission boundary, so a bounded token opening one would leave its boundary behind.
+	The claims are read without the signature: the token was checked when the context was created.
+*/
+inline bool IsSessionTokenRequest(const imtgql::CGqlRequest& gqlRequest)
+{
+	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
+	if (gqlContextPtr == nullptr){
+		return false;
+	}
+
+	imtauth::SessionTokenClaims claims;
+	if (!imtauth::ParseSessionTokenClaims(gqlContextPtr->GetToken(), claims)){
+		return false;
+	}
+
+	return !claims.userId.isEmpty() && !claims.sessionId.isEmpty() && claims.userId == gqlContextPtr->GetUserId();
 }
 
 

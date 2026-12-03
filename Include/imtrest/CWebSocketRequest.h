@@ -57,6 +57,7 @@ public:
 	QUrl GetUrl() const;
 	QByteArray GetClientId() const;
 	QHostAddress GetRemoteAddress() const;
+	void SetRemoteAddress(const QHostAddress& remoteAddress);
 	void SetBody(const QByteArray& body);
 	void SetRequestHandler(const IRequestServlet* requestHandlerPtr);
 	MethodType GetMethodType() const;

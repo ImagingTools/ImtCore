@@ -6,6 +6,11 @@
 #include <imtbase/TIdentifiableWrap.h>
 #include <imtauth/IContractEventInfo.h>
 
+// <windows.h> maps these names to their A/W variants, which breaks overriding of the interface methods
+#ifdef GetUserName
+#undef GetUserName
+#endif
+
 
 namespace imtauth
 {
@@ -39,6 +44,8 @@ public:
 	virtual void SetSubjectId(const QByteArray& value) override;
 	virtual bool IsPrivate() const override;
 	virtual void SetPrivate(bool value) override;
+	virtual QByteArray GetPeerTenantId() const override;
+	virtual void SetPeerTenantId(const QByteArray& value) override;
 
 	// reimplemented (iser::ISerializable)
 	virtual bool Serialize(iser::IArchive& archive) override;
@@ -61,6 +68,7 @@ protected:
 	QString m_comment;
 	QByteArray m_subjectId;
 	bool m_private;
+	QByteArray m_peerTenantId;
 };
 
 

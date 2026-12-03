@@ -86,6 +86,11 @@ I_EXPORT_COMPONENT(
 			"Connected Client Product Catalog");
 
 I_EXPORT_COMPONENT(
+			ServerEnrollmentStore,
+			"Servers of products that asked to be connected, pending until approved",
+			"Server Enrollment Store");
+
+I_EXPORT_COMPONENT(
 			CheckPermissionOr,
 			"Check Permission Or",
 			"Check Permission Or");
@@ -129,6 +134,16 @@ I_EXPORT_COMPONENT(
 			AccountLockoutController,
 			"Account lockout controller",
 			"Account Lockout Controller");
+
+I_EXPORT_COMPONENT(
+			SecurityAuditLog,
+			"Security audit trail written as JSON lines to its own rotated file, optionally to syslog",
+			"Security Audit Log Trail Rotation Syslog CRA");
+
+I_EXPORT_COMPONENT(
+			SettingsAudit,
+			"Reports changed groups of the settings to the security audit trail",
+			"Security Audit Settings Configuration Change");
 
 I_EXPORT_COMPONENT(
 			LdapUserCollectionJoiner,
@@ -206,6 +221,11 @@ I_EXPORT_COMPONENT(
 			"Personal Access Token Manager");
 
 I_EXPORT_COMPONENT(
+			OAuthRecord,
+			"Record of the OAuth authorization server: a client or a grant",
+			"OAuth Record Client Grant");
+
+I_EXPORT_COMPONENT(
 			PersonalAccessTokenMetaInfoCreator,
 			"Personal access token meta info creator",
 			"Personal Access Token Meta Info Creator");
@@ -219,6 +239,16 @@ I_EXPORT_COMPONENT(
 			ExternalIdentityManager,
 			"Manager of the links between external provider accounts and users",
 			"External Identity Manager OIDC");
+
+I_EXPORT_COMPONENT(
+			MfaCredential,
+			"Second factor of a user: encrypted TOTP secret and hashed recovery codes",
+			"MFA TOTP Second Factor Credential");
+
+I_EXPORT_COMPONENT(
+			MfaManager,
+			"Second factor of the sign-in: TOTP (RFC 6238) and recovery codes",
+			"MFA TOTP Two-Factor Authentication Recovery");
 
 I_EXPORT_COMPONENT(
 			ExternalLoginController,

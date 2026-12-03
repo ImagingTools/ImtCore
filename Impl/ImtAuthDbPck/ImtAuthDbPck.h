@@ -25,12 +25,14 @@
 #include <imtauthdb/CPartyRoleDbDelegateComp.h>
 #include <imtauthdb/CContractTypeDbDelegateComp.h>
 #include <imtauthdb/CTenantDirectoryProfileDbDelegateComp.h>
+#include <imtauthdb/CMfaCredentialDbDelegateComp.h>
 #include <imtauthdb/CTenantConnectionRequestDbDelegateComp.h>
 #include <imtauthdb/CTenantConnectionCodeDbDelegateComp.h>
 #include <imtauthdb/CTenantConnectionDbDelegateComp.h>
 #include <imtauthdb/CCrossTenantMessageDbDelegateComp.h>
 #include <imtauthdb/COrderRequestDbDelegateComp.h>
 #include <imtauthdb/CPermissionPathMigrationComp.h>
+#include <imtauthdb/COAuthRecordDbDelegateComp.h>
 
 /**
 	ImtAuthDbPck package
@@ -65,12 +67,14 @@ typedef imtauthdb::CContractEventDbDelegateComp ContractEventDatabaseDelegate;
 typedef imtauthdb::CPartyRoleDbDelegateComp PartyRoleDatabaseDelegate;
 typedef imtauthdb::CContractTypeDbDelegateComp ContractTypeDatabaseDelegate;
 typedef imtauthdb::CTenantDirectoryProfileDbDelegateComp TenantDirectoryProfileDatabaseDelegate;
+typedef imtauthdb::CMfaCredentialDbDelegateComp MfaCredentialDatabaseDelegate;
 typedef imtauthdb::CTenantConnectionRequestDbDelegateComp TenantConnectionRequestDatabaseDelegate;
 typedef imtauthdb::CTenantConnectionCodeDbDelegateComp TenantConnectionCodeDatabaseDelegate;
 typedef imtauthdb::CTenantConnectionDbDelegateComp TenantConnectionDatabaseDelegate;
 typedef imtauthdb::CCrossTenantMessageDbDelegateComp CrossTenantMessageDatabaseDelegate;
 typedef imtauthdb::CPermissionPathMigrationComp PermissionPathMigration;
 typedef imtauthdb::COrderRequestDbDelegateComp OrderRequestDatabaseDelegate;
+typedef imtauthdb::COAuthRecordDbDelegateComp OAuthRecordDatabaseDelegate;
 
 
 } // namespace ImtAuthDbPck

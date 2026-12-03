@@ -110,6 +110,9 @@ PopupView {
 	property string filterPlaceholder: qsTr("Filter...")
 	property string emptyText: qsTr("No items found")
 
+	// --- Corner radius of the filter field ---
+	property int filterRadius: Style.radiusL
+
 	// --- Optional header component (rendered above filter field) ---
 	property Component headerComponent: null
 
@@ -671,7 +674,7 @@ PopupView {
 				textSize: root.textSize
 				fontColor: root.fontColor
 				placeHolderText: root.filterPlaceholder
-				radius: Style.textFieldRadius
+				radius: root.filterRadius
 
 				// A click into the filter moves the focus off the footer as well
 				onTextInputFocusChanged: {
@@ -1087,6 +1090,8 @@ PopupView {
 
 					anchors.fill: parent
 					hoverEnabled: true
+					// It blocks the hover only: a click goes to the row under it, so a pointer that did not move (a touch, a click at once) selects
+					acceptedButtons: Qt.NoButton
 					visible: root.__internal.hoverBlocked
 
 					onEntered: {

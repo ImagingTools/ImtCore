@@ -132,6 +132,15 @@
                     <AttributeInfo Id="VersionInfo" Type="Reference" ExportId="VersionInfo">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="TicketViewAllPermissionId" Type="Id" ExportId="TicketViewAllPermissionId">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TicketAssignPermissionId" Type="Id" ExportId="TicketAssignPermissionId">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TicketSchedulePermissionId" Type="Id" ExportId="TicketSchedulePermissionId">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                 </AttributeInfoMap>
             </Data>
         </Element>
@@ -142,6 +151,15 @@
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="RequestHandler" Type="Factory" ExportId="RequestHandler">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RequestRateLimitEnabled" Type="Boolean" ExportId="RequestRateLimitEnabled">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RequestRateLimitEnabledParam" Type="Reference" ExportId="RequestRateLimitEnabledParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RequestRateLimitExemptClients" Type="String[]" ExportId="RequestRateLimitExemptClients">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="RuntimeStatus" Type="Reference" ExportId="RuntimeStatus">
@@ -157,6 +175,9 @@
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TrustedProxies" Type="String[]" ExportId="TrustedProxies">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                 </AttributeInfoMap>
@@ -356,6 +377,15 @@
                             </Values>
                         </Data>
                     </AttributeInfo>
+                    <AttributeInfo Id="RequestRateLimitEnabled" Type="Boolean" ExportId="RequestRateLimitEnabled">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RequestRateLimitEnabledParam" Type="Reference" ExportId="RequestRateLimitEnabledParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RequestRateLimitExemptClients" Type="String[]" ExportId="RequestRateLimitExemptClients">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="ServerTokenReceiver" Type="Reference" ExportId="ServerTokenReceiver">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -400,6 +430,9 @@
                     <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="TrustedProxies" Type="String[]" ExportId="TrustedProxies">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="WebServerConnectionInterface" Type="Reference" ExportId="ServerInterface">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -416,6 +449,9 @@
     </ExportedInterfaces>
     <ExportedComponents>
         <Component ExportedId="AttachmentStorage" ComponentId="DeskController/AttachmentStorage"/>
+        <Component ExportedId="TicketCollection" ComponentId="DeskController/TicketCollection"/>
+        <Component ExportedId="TicketActionCollection" ComponentId="DeskController/TicketActionCollection"/>
+        <Component ExportedId="TicketEntityReferenceStorage" ComponentId="DeskController/EntityReferenceStorage"/>
         <Component ExportedId="AuthenticationManager" ComponentId="AuthenticationManager"/>
         <Component ExportedId="AuthServerVersionInfo" ComponentId="PumaClientEngine/AuthServerVersionInfo"/>
         <Component ExportedId="CachedGroupCollection" ComponentId="PumaClientEngine/CachedGroupCollection"/>
@@ -439,5 +475,8 @@
         <Component ExportedId="NotificationSender" ComponentId="PumaClientEngine/NotificationSender"/>
         <Component ExportedId="TicketNotificationProducer" ComponentId="DeskController/TicketNotificationProducer"/>
         <Component ExportedId="RemoteContractController" ComponentId="PumaClientEngine/RemoteContractController"/>
+        <Component ExportedId="RemoteContractDocumentJournal" ComponentId="PumaClientEngine/RemoteContractDocumentJournal"/>
+        <Component ExportedId="ServerCredential" ComponentId="PumaClientEngine/ServerCredential"/>
+        <Component ExportedId="PumaSubscriptionManager" ComponentId="PumaClientEngine/SubscriptionManager"/>
     </ExportedComponents>
 </Acf>

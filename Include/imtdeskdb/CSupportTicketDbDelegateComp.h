@@ -78,6 +78,8 @@ private:
 	QString EscapeSqlLikePattern(const QString& value) const;
 	bool IsSqliteDatabase() const;
 	QString CreateVisibilityCondition(const QByteArray& userId, const QByteArrayList& currentUserGroups) const;
+	QString CreateExtendedFieldsUpdateQuery(const imtdesk::ISupportTicket& ticket, const QString& ticketId) const;
+	void EnsureExtendedColumns() const;
 
 private:
 	I_FACT(imtdesk::ISupportTicket, m_ticketFactCompPtr);

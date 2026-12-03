@@ -22986,12 +22986,12 @@ ID входных данных: </translation>
     <message>
         <location filename="../../../Qml/imtdeskgui/TicketBadge.qml" line="+26"/>
         <source>Open</source>
-        <translation>Открыть</translation>
+        <translation>Открыта</translation>
     </message>
     <message>
         <location line="+0"/>
         <source>Closed</source>
-        <translation>Закрыто</translation>
+        <translation>Закрыта</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -23016,17 +23016,17 @@ ID входных данных: </translation>
     <message>
         <location line="+1"/>
         <source>Completed</source>
-        <translation>Завершено</translation>
+        <translation>Выполнена</translation>
     </message>
     <message>
         <location line="+0"/>
         <source>Not planned</source>
-        <translation>Не запланировано</translation>
+        <translation>Не запланирована</translation>
     </message>
     <message>
         <location line="+0"/>
         <source>Reopened</source>
-        <translation>Переоткрыто</translation>
+        <translation>Открыта повторно</translation>
     </message>
 </context>
 <context>
@@ -23039,12 +23039,12 @@ ID входных данных: </translation>
     <message>
         <location line="+5"/>
         <source>Open</source>
-        <translation>Открыть</translation>
+        <translation>Открыта</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Closed</source>
-        <translation>Закрыто</translation>
+        <translation>Закрыта</translation>
     </message>
     <message>
         <location line="+8"/>
@@ -23090,6 +23090,14 @@ ID входных данных: </translation>
         <location line="+13"/>
         <source>Ticket</source>
         <translation>Заявка</translation>
+    </message>
+    <message>
+        <source>Project</source>
+        <translation>Проект</translation>
+    </message>
+    <message>
+        <source>Installed product</source>
+        <translation>Установленный продукт</translation>
     </message>
 </context>
 <context>
@@ -23488,6 +23496,62 @@ ID входных данных: </translation>
         <location line="+1"/>
         <source>You have read-only access to this ticket. Only the reporter, assignees, and administrators can edit.</source>
         <translation>У вас доступ только для чтения к этой заявке. Редактировать могут только автор, исполнители и администраторы.</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Новая</translation>
+    </message>
+    <message>
+        <source>Triaged</source>
+        <translation>Разобрана</translation>
+    </message>
+    <message>
+        <source>Assigned</source>
+        <translation>Назначена</translation>
+    </message>
+    <message>
+        <source>In progress</source>
+        <translation>В работе</translation>
+    </message>
+    <message>
+        <source>On hold</source>
+        <translation>Приостановлена</translation>
+    </message>
+    <message>
+        <source>Resolved</source>
+        <translation>Решена</translation>
+    </message>
+    <message>
+        <source>Closed</source>
+        <translation>Закрыта</translation>
+    </message>
+    <message>
+        <source>Rejected</source>
+        <translation>Отклонена</translation>
+    </message>
+    <message>
+        <source>No description</source>
+        <translation>Нет описания</translation>
+    </message>
+    <message>
+        <source>Start date</source>
+        <translation>Дата начала</translation>
+    </message>
+    <message>
+        <source>Due date</source>
+        <translation>Срок</translation>
+    </message>
+    <message>
+        <source>Project</source>
+        <translation>Проект</translation>
+    </message>
+    <message>
+        <source>Installed product</source>
+        <translation>Установленный продукт</translation>
+    </message>
+    <message>
+        <source>Set by the installed product</source>
+        <translation>Задаётся установленным продуктом</translation>
     </message>
 </context>
 <context>
@@ -26755,6 +26819,252 @@ ID входных данных: </translation>
         <location filename="../../../Include/imtservergql/CStructureControllerCompBase.cpp" line="+300"/>
         <source>Internal error</source>
         <translation>Внутренняя ошибка</translation>
+    </message>
+</context>
+<context>
+    <name>ConnectedProductCollectionView</name>
+    <message>
+        <source>All tokens of its servers are revoked. Its roles stay.</source>
+        <translation>Все токены его серверов будут отозваны. Его роли сохранятся.</translation>
+    </message>
+</context>
+<context>
+    <name>CRoleDocumentValidatorComp</name>
+    <message>
+        <source>Role-ID can&apos;t be empty!</source>
+        <translation>Role-ID не может быть пустым!</translation>
+    </message>
+    <message>
+        <source>Role with ID: &apos;%1&apos; already exists</source>
+        <translation>Роль с ID &apos;%1&apos; уже существует</translation>
+    </message>
+    <message>
+        <source>Permission &apos;%1&apos; is not allowed for tenant &apos;%2&apos;</source>
+        <translation>Разрешение &apos;%1&apos; недоступно для организации &apos;%2&apos;</translation>
+    </message>
+    <message>
+        <source>The parent role &apos;%1&apos; belongs to another organization</source>
+        <translation>Родительская роль &apos;%1&apos; принадлежит другой организации</translation>
+    </message>
+    <message>
+        <source>The parent role &apos;%1&apos; belongs to another product</source>
+        <translation>Родительская роль &apos;%1&apos; принадлежит другому продукту</translation>
+    </message>
+</context>
+<context>
+    <name>CAuthorizationControllerComp</name>
+    <message>
+        <source>Invalid login or password. Login: &apos;%1&apos;</source>
+        <translation>Неверный логин или пароль. Логин: &apos;%1&apos;</translation>
+    </message>
+    <message>
+        <source>Attempts left before the account is locked for %1: %2.</source>
+        <translation>Осталось попыток до блокировки учётной записи на %1: %2.</translation>
+    </message>
+    <message>
+        <source>Attempts left before the account is locked until an administrator unlocks it: %1.</source>
+        <translation>Осталось попыток до блокировки учётной записи, снять которую сможет только администратор: %1.</translation>
+    </message>
+    <message>
+        <source>It stays locked until an administrator unlocks it.</source>
+        <translation>Она останется заблокированной, пока её не разблокирует администратор.</translation>
+    </message>
+    <message>
+        <source>Try again in %1.</source>
+        <translation>Повторите попытку через %1.</translation>
+    </message>
+    <message>
+        <source>Too many invalid sign-in attempts. The account is locked. %1</source>
+        <translation>Слишком много неудачных попыток входа. Учётная запись заблокирована. %1</translation>
+    </message>
+    <message>
+        <source>1 second</source>
+        <translation>1 сек.</translation>
+    </message>
+    <message>
+        <source>%1 seconds</source>
+        <translation>%1 сек.</translation>
+    </message>
+    <message>
+        <source>1 minute</source>
+        <translation>1 мин.</translation>
+    </message>
+    <message>
+        <source>%1 minutes</source>
+        <translation>%1 мин.</translation>
+    </message>
+    <message>
+        <source>%1 hours</source>
+        <translation>%1 ч.</translation>
+    </message>
+</context>
+<context>
+    <name>TicketEnumNames</name>
+    <message>
+        <source>Access request</source>
+        <translation>Запрос доступа</translation>
+    </message>
+    <message>
+        <source>Support request</source>
+        <translation>Запрос поддержки</translation>
+    </message>
+    <message>
+        <source>Feature request</source>
+        <translation>Запрос функции</translation>
+    </message>
+    <message>
+        <source>Bug report</source>
+        <translation>Сообщение об ошибке</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Открыта</translation>
+    </message>
+    <message>
+        <source>Closed</source>
+        <translation>Закрыта</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Новая</translation>
+    </message>
+    <message>
+        <source>Triaged</source>
+        <translation>Разобрана</translation>
+    </message>
+    <message>
+        <source>Assigned</source>
+        <translation>Назначена</translation>
+    </message>
+    <message>
+        <source>In progress</source>
+        <translation>В работе</translation>
+    </message>
+    <message>
+        <source>On hold</source>
+        <translation>Приостановлена</translation>
+    </message>
+    <message>
+        <source>Resolved</source>
+        <translation>Решена</translation>
+    </message>
+    <message>
+        <source>Rejected</source>
+        <translation>Отклонена</translation>
+    </message>
+    <message>
+        <source>Low</source>
+        <translation>Низкий</translation>
+    </message>
+    <message>
+        <source>Medium</source>
+        <translation>Средний</translation>
+    </message>
+    <message>
+        <source>High</source>
+        <translation>Высокий</translation>
+    </message>
+    <message>
+        <source>Critical</source>
+        <translation>Критический</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Нет</translation>
+    </message>
+    <message>
+        <source>Completed</source>
+        <translation>Выполнена</translation>
+    </message>
+    <message>
+        <source>Not planned</source>
+        <translation>Не запланирована</translation>
+    </message>
+    <message>
+        <source>Reopened</source>
+        <translation>Открыта повторно</translation>
+    </message>
+    <message>
+        <source>Internal</source>
+        <translation>Внутренняя</translation>
+    </message>
+    <message>
+        <source>External</source>
+        <translation>Внешняя</translation>
+    </message>
+    <message>
+        <source>Planned</source>
+        <translation>Запланирована</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Выполнена</translation>
+    </message>
+    <message>
+        <source>Cancelled</source>
+        <translation>Отменена</translation>
+    </message>
+</context>
+<context>
+    <name>TicketHistoryPanel</name>
+    <message>
+        <source>Created</source>
+        <translation>Создана</translation>
+    </message>
+    <message>
+        <source>Status changed</source>
+        <translation>Изменён статус</translation>
+    </message>
+    <message>
+        <source>Assignees changed</source>
+        <translation>Изменены исполнители</translation>
+    </message>
+    <message>
+        <source>Schedule changed</source>
+        <translation>Изменены сроки</translation>
+    </message>
+    <message>
+        <source>Priority changed</source>
+        <translation>Изменён приоритет</translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <translation>Результат</translation>
+    </message>
+    <message>
+        <source>Keep status</source>
+        <translation>Не менять статус</translation>
+    </message>
+    <message>
+        <source>Unable to save the result</source>
+        <translation>Не удалось сохранить результат</translation>
+    </message>
+    <message>
+        <source>Execution history</source>
+        <translation>История выполнения</translation>
+    </message>
+    <message>
+        <source>No recorded actions yet</source>
+        <translation>Действий пока нет</translation>
+    </message>
+    <message>
+        <source>Add result</source>
+        <translation>Добавить результат</translation>
+    </message>
+    <message>
+        <source>Describe what was done...</source>
+        <translation>Опишите, что сделано...</translation>
+    </message>
+    <message>
+        <source>Save result</source>
+        <translation>Сохранить результат</translation>
+    </message>
+</context>
+<context>
+    <name>CollectionComboBox</name>
+    <message>
+        <source>None</source>
+        <translation>Нет</translation>
     </message>
 </context>
 </TS>

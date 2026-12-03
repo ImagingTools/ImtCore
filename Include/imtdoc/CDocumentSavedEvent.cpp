@@ -25,6 +25,18 @@ CDocumentSavedEvent::CDocumentSavedEvent(
 }
 
 
+void CDocumentSavedEvent::SetSavedDocumentData(const istd::IChangeableSharedPtr& documentPtr)
+{
+	m_savedDocumentPtr = documentPtr;
+}
+
+
+istd::IChangeableSharedPtr CDocumentSavedEvent::GetSavedDocumentData() const
+{
+	return m_savedDocumentPtr;
+}
+
+
 // reimplemented (CEventBase)
 
 QByteArray CDocumentSavedEvent::Type() const
@@ -34,5 +46,4 @@ QByteArray CDocumentSavedEvent::Type() const
 
 
 } // namespace imtdoc
-
 

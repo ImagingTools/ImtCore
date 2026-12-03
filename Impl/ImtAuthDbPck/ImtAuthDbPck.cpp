@@ -148,6 +148,11 @@ I_EXPORT_COMPONENT(
 			"Tenant Directory Profile Database Delegate");
 
 I_EXPORT_COMPONENT(
+			MfaCredentialDatabaseDelegate,
+			"SQL delegate of the second factors of the users",
+			"MFA TOTP Second Factor Database Delegate");
+
+I_EXPORT_COMPONENT(
 			TenantConnectionRequestDatabaseDelegate,
 			"SQL delegate for tenant connection requests (hydration, INSERT/UPDATE/DELETE)",
 			"Tenant Connection Request Database Delegate");
@@ -172,6 +177,11 @@ I_EXPORT_COMPONENT(
 			OrderRequestDatabaseDelegate,
 			"SQL delegate for order requests (hydration, INSERT/UPDATE/DELETE)",
 			"Order Request Database Delegate");
+
+I_EXPORT_COMPONENT(
+			OAuthRecordDatabaseDelegate,
+			"SQL delegate of the records of the OAuth authorization server (clients, grants)",
+			"OAuth Record Database Delegate");
 
 I_EXPORT_COMPONENT(
 			PermissionPathMigration,

@@ -17,6 +17,7 @@
 #include <imtcom/IConnectionStatusProvider.h>
 #include <imtauth/ISuperuserController.h>
 #include <imtauth/ISuperuserProvider.h>
+#include <imtauth/ISecondFactorLogin.h>
 #include <GeneratedFiles/imtauthgui/ui_CRemoteStandardLoginGuiComp.h>
 
 
@@ -44,6 +45,7 @@ public:
 		I_REGISTER_SUBELEMENT(LoginLog);
 		I_REGISTER_SUBELEMENT_INTERFACE(LoginLog, ilog::IMessageConsumer, ExtractLoginLog);
 		I_ASSIGN(m_loginCompPtr, "Login", "Login", false, "Login");
+		I_ASSIGN_TO(m_secondFactorLoginCompPtr, m_loginCompPtr, false);
 		I_ASSIGN(m_superuserProviderCompPtr, "SuperuserProvider", "Superuser provider", false, "SuperuserProvider");
 		I_ASSIGN(m_settingsProviderCompPtr, "SettingsProvider", "Application settings provider", false, "SettingsProvider");
 		I_ASSIGN(m_superuserControllerCompPtr, "SuperuserController", "Superuser controller", false, "SuperuserController");
@@ -139,6 +141,7 @@ private:
 	I_REF(imtauth::ISuperuserProvider, m_superuserProviderCompPtr);
 	I_REF(imtauth::ISuperuserController, m_superuserControllerCompPtr);
 	I_REF(iauth::ILogin, m_loginCompPtr);
+	I_REF(imtauth::ISecondFactorLogin, m_secondFactorLoginCompPtr);
 	I_REF(iqt::ISettingsProvider, m_settingsProviderCompPtr);
 	I_REF(imtcom::IConnectionStatusProvider, m_loginStatusProviderCompPtr);
 	I_REF(imtcom::IConnectionStatusProvider, m_pumaLoginStatusProviderCompPtr);

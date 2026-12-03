@@ -27,6 +27,10 @@ QtObject {
 	signal loginFailed(string message);
 	// The credentials are right, but the password has expired and must be changed before the login
 	signal passwordChangeRequired();
+	// The password was right; the sign-in waits for the code of the second factor (mfaCode)
+	signal mfaRequired();
+	// The password was right; a second factor must be set up first (MfaApiClient)
+	signal mfaSetupRequired();
 	
 	signal loggedIn();
 	signal loggedOut();
@@ -39,6 +43,8 @@ QtObject {
 
 	// --- Sign-in with external accounts (Google, Apple, Facebook) ---
 	signal externalLoginProvidersLoaded();
+	// The system use notification (IEC 62443-4-2 CR 1.12) was read from the server
+	signal systemUseNotificationLoaded();
 	signal externalAccountLinked(string providerId);
 	signal externalLoginFailed(string message);
 
@@ -64,6 +70,13 @@ QtObject {
 
 	// Properties to store remember me state and credentials
 	property bool rememberMe: false
+	// System use notification shown before the sign-in; empty: none
+	property string systemUseNotificationText: ""
+	property bool systemUseNotificationAcknowledgmentRequired: false
+	// Set by the sign-in page when the user accepts the notification; sent with every sign-in
+	property bool systemUseNotificationAccepted: false
+	// The notification is being read: the sign-in waits for it, so it is not refused for a notification not shown yet
+	property bool systemUseNotificationLoading: false
 	property string lastUser: ""
 	property string storedRefreshToken: ""
 	property bool __loginSettingsLoading: false
@@ -72,6 +85,7 @@ QtObject {
 	property var __permissionsRefreshCallbacks: []
 	property bool __tenantRemovalSwitchInProgress: false
 	property bool __tenantSwitchInProgress: false
+	readonly property bool tenantSwitchInProgress: root.__tenantSwitchInProgress
 	property string __pendingTenantId: ""
 	property bool __hasPendingTenantSwitch: false
 	// An inactive organization cannot be selected; it is activated outside of any organization first.
@@ -952,6 +966,7 @@ QtObject {
 	
 	property UserTokenProvider userTokenProvider: UserTokenProvider {
 		productId: root.productId;
+		systemUseNotificationAccepted: root.systemUseNotificationAccepted;
 		onAccepted: {
 			root.__endSessionWork()
 			let claims = root.__readTokenClaims(accessToken)
@@ -982,6 +997,14 @@ QtObject {
 
 		onPasswordExpired: {
 			root.passwordChangeRequired();
+		}
+
+		onMfaRequired: {
+			root.mfaRequired();
+		}
+
+		onMfaSetupRequired: {
+			root.mfaSetupRequired();
 		}
 	}
 	
@@ -1169,6 +1192,8 @@ QtObject {
 		userTokenProvider.permissions = []
 		currentTenantId = ""
 		currentTenantName = ""
+		// The next user reads and accepts the system use notification again
+		systemUseNotificationAccepted = false
 		pendingInvitations = []
 		pendingInvitationsCount = 0
 		setAccessToken("");
@@ -1208,9 +1233,13 @@ QtObject {
 		}
 	}
 	
+	// Code of the second factor sent with the next login; the page sets it when the server asks for it
+	property string mfaCode: ""
+
 	function login(login, password){
 		root.__sessionGeneration++
-		userTokenProvider.authorization(login, password)
+		userTokenProvider.authorization(login, password, root.mfaCode)
+		root.mfaCode = ""
 	}
 	
 	function getUserMode(){
@@ -1733,6 +1762,15 @@ QtObject {
 	// The provider page opens in the browser; the server receives its answer, this client polls for the result.
 	// A browser opens a window only within a click, so the logins are prepared before: the click opens a ready URL.
 
+	function loadSystemUseNotification(){
+		root.systemUseNotificationLoading = true
+		root.__sendWithoutAccessToken(systemUseNotificationGqlSender)
+		// A request that could not be sent does not hold the sign-in
+		if (systemUseNotificationGqlSender.state !== "Loading"){
+			root.systemUseNotificationLoading = false
+		}
+	}
+
 	function loadExternalLoginProviders(){
 		if (!root.externalLoginEnabled){
 			root.cancelExternalLogin()
@@ -1764,11 +1802,24 @@ QtObject {
 	function prepareExternalLogins(isLink){
 		let queue = root.__prepareQueue.slice()
 		for (let i = 0; i < root.externalLoginProviders.length; i++){
-			queue.push({ "providerId": String(root.externalLoginProviders[i].id), "isLink": isLink })
+			let providerId = String(root.externalLoginProviders[i].id)
+			if (!root.__isPrepareQueued(queue, providerId, isLink)){
+				queue.push({ "providerId": providerId, "isLink": isLink })
+			}
 		}
 		root.__prepareQueue = queue
 
 		root.__prepareNextExternalLogin()
+	}
+
+	function __isPrepareQueued(queue, providerId, isLink){
+		for (let i = 0; i < queue.length; i++){
+			if (queue[i].providerId === providerId && queue[i].isLink === isLink){
+				return true
+			}
+		}
+
+		return false
 	}
 
 	function __prepareNextExternalLogin(){
@@ -1784,6 +1835,7 @@ QtObject {
 		prepareExternalLoginInput.m_providerId = next.providerId
 		prepareExternalLoginInput.m_productId = root.productId
 		prepareExternalLoginInput.m_link = next.isLink
+		prepareExternalLoginInput.m_systemUseNotificationAccepted = root.systemUseNotificationAccepted
 
 		if (next.isLink){
 			prepareExternalLoginGqlSender.send(prepareExternalLoginInput)
@@ -1861,6 +1913,7 @@ QtObject {
 		beginExternalLoginInput.m_providerId = providerId
 		beginExternalLoginInput.m_productId = root.productId
 		beginExternalLoginInput.m_link = isLink
+		beginExternalLoginInput.m_systemUseNotificationAccepted = root.systemUseNotificationAccepted
 
 		if (isLink){
 			beginExternalLoginGqlSender.send(beginExternalLoginInput)
@@ -1948,6 +2001,42 @@ QtObject {
 
 		onTriggered: {
 			root.__pollExternalLogin()
+		}
+	}
+
+	property GqlSdlRequestSender systemUseNotificationGqlSender: GqlSdlRequestSender {
+		permissionPath: root.permissionPath
+		gqlCommandId: ImtauthAuthorizationSdlCommandIds.s_getSystemUseNotification
+
+		// Every answer ends the waiting, also a refused request that gets no onError()
+		onFinished: {
+			root.systemUseNotificationLoading = false
+		}
+
+		sdlObjectComp: Component {
+			SystemUseNotification {
+				onFinished: {
+					root.systemUseNotificationText = m_enabled && m_text ? m_text : ""
+					root.systemUseNotificationAcknowledgmentRequired = m_enabled && m_acknowledgmentRequired
+					root.systemUseNotificationLoaded()
+				}
+			}
+		}
+
+		function createQueryParams(query){
+		}
+
+		function getHeaders(){
+			return root.__emptyAuthTokenHeaders()
+		}
+
+		function onError(message, type){
+			// Older servers know no notification. A failed read is shown as none too: the sign-in page reads it again
+			// after a refused sign-in, and the server still refuses a sign-in it requires the acceptance for
+			console.warn("Auth: the system use notification is not available:", message)
+			root.systemUseNotificationText = ""
+			root.systemUseNotificationAcknowledgmentRequired = false
+			root.systemUseNotificationLoaded()
 		}
 	}
 
