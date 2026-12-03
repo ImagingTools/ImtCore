@@ -144,6 +144,34 @@ Rectangle {
 				&& ((link.fromId === fromId && link.toId === toId) || (link.fromId === toId && link.toId === fromId))
 	}
 
+	// Shapes of the links changed by the user (a segment of a link is dragged with the left button):
+	// {"<fromId>|<toId>": {"startSide", "endSide", "coordinates"}}. coordinates are the positions of the
+	// inner segments of the link (scheme coordinates), see canvas.linkShapePoints(). A shape is used
+	// while the link leaves and enters the objects from the same sides, otherwise the link is routed
+	// automatically. A double click on the link restores the automatic route.
+	property var linkShapes: ({})
+	onLinkShapesChanged: canvas.requestPaint()
+	// The user can change the shapes of the links (false: a drag on a link pans the scheme).
+	property bool linkShapesEditable: true
+	// The user has finished changing the shape of the link or has reset it.
+	signal linkShapeChanged(string fromId, string toId)
+
+	function linkShapeKey(fromId, toId){
+		return fromId + "|" + toId
+	}
+
+	// Restores the automatic route of the link; false if its shape was not changed.
+	function resetLinkShape(fromId, toId){
+		let key = canvasPage.linkShapeKey(fromId, toId)
+		if (!canvasPage.linkShapes || !canvasPage.linkShapes[key]){
+			return false
+		}
+		delete canvasPage.linkShapes[key]
+		canvas.requestPaint()
+		canvasPage.linkShapeChanged(fromId, toId)
+		return true
+	}
+
 	//for scrollBars
 	property real contentHeight: backgroundRec.height;
 	property real contentY: -canvas.deltaY;
@@ -605,8 +633,14 @@ Rectangle {
 			property string pressMode: "none";
 			// Object under the cursor at the press, -1 for none.
 			property int pressedIndex: -1;
-			// Link under the cursor at the press ({fromId, toId} or null); selected by a click.
+			// Link under the cursor at the press ({fromId, toId, segment, ...} or null, see canvas.findLinkAt());
+			// selected by a click, its segment is moved by a drag (pressMode "link").
 			property var pressedLink: null;
+			// Route of the pressed link and the positions of its segments at the press.
+			property var pressedLinkRoute: null;
+			property var pressedLinkValues: [];
+			// The shape of the pressed link is being changed by the drag.
+			property bool linkShapeChanging: false;
 			// A press on one of several selected objects keeps them for moving; a click without moving selects this object only.
 			property bool pendingSingleSelect: false;
 			// Selection when the selection rectangle was started (restored by Escape).
@@ -645,6 +679,8 @@ Rectangle {
 				controlArea.rightButtonPressed = mouse.button == Qt.RightButton;
 				controlArea.pendingSingleSelect = false;
 				controlArea.pressedLink = null;
+				controlArea.pressedLinkRoute = null;
+				controlArea.linkShapeChanging = false;
 				controlArea.pressedIndex = canvas.findObjectAt(controlArea.coordPressed.x, controlArea.coordPressed.y);
 
 				// Ctrl: the selection is changed on the release (click) or while dragging (rectangle);
@@ -677,8 +713,17 @@ Rectangle {
 					controlArea.pressMode = "none";
 					return;
 				}
-				controlArea.pressMode = "pan";
 				controlArea.pressedLink = canvas.findLinkAt(controlArea.coordPressed.x, controlArea.coordPressed.y);
+				let pressedRoute = controlArea.pressedLink ? canvas.linkRoutes[controlArea.pressedLink.key] : null;
+				if (pressedRoute && controlArea.pressedLink.editable && canvasPage.linkShapesEditable){
+					// A drag moves the segment of the link under the cursor across its direction
+					controlArea.pressMode = "link";
+					controlArea.pressedLinkRoute = pressedRoute;
+					controlArea.pressedLinkValues = canvas.linkSegmentValues(pressedRoute);
+					controlArea.cursorShape = controlArea.pressedLink.vertical ? Qt.SizeHorCursor : Qt.SizeVerCursor;
+					return;
+				}
+				controlArea.pressMode = "pan";
 				controlArea.cursorShape = Qt.ClosedHandCursor;
 			}
 
@@ -686,6 +731,7 @@ Rectangle {
 				controlArea.isPressed = false;
 				controlArea.wasMoving = false;
 				controlArea.pressMode = "none";
+				controlArea.linkShapeChanging = false;
 				canvas.rubberBandActive = false;
 				canvas.rubberBandCanceled = false;
 				canvasPage.resetDrop();
@@ -733,13 +779,20 @@ Rectangle {
 				controlArea.pendingSingleSelect = false;
 
 				// A click on a link (not on an object) selects it, a click on an empty place clears the selected link.
-				if (pressMode === "pan" && !controlArea.movedFromPress()){
+				// The link whose shape was changed by the drag gets selected.
+				if (pressMode === "link" && controlArea.linkShapeChanging){
+					canvasPage.setSelectedLink(controlArea.pressedLink);
+					canvasPage.linkShapeChanged(controlArea.pressedLink.fromId, controlArea.pressedLink.toId);
+				}
+				else if ((pressMode === "pan" || pressMode === "link") && !controlArea.movedFromPress()){
 					let link = controlArea.pressedLink;
 					canvasPage.setSelectedLink(link);
 					if (link){
 						canvasPage.linkClicked(link.fromId, link.toId);
 					}
 				}
+				controlArea.linkShapeChanging = false;
+				controlArea.pressedLinkRoute = null;
 
 				if(canvas.selectedIndex >= 0){
 					controlArea.cursorShape = Qt.ArrowCursor;
@@ -759,6 +812,13 @@ Rectangle {
 				if(canvas.selectedIndex >= 0 && mouse.button != Qt.RightButton && !(mouse.modifiers & Qt.ControlModifier)){
 					canvasPage.goInside();
 				}
+				// A double click on a link restores its automatic route
+				else if(canvas.selectedIndex < 0 && mouse.button != Qt.RightButton && canvasPage.linkShapesEditable){
+					let link = canvas.findLinkAt(controlArea.coordPressed.x, controlArea.coordPressed.y);
+					if(link){
+						canvasPage.resetLinkShape(link.fromId, link.toId);
+					}
+				}
 			}
 
 			onDeltaSignal: {
@@ -777,6 +837,22 @@ Rectangle {
 						canvas.rubberBandActive = true;
 					}
 					canvasPage.updateRubberBand(controlArea.coordPressed, controlArea.coord);
+					return;
+				}
+
+				if (controlArea.pressMode === "link"){
+					let route = controlArea.pressedLinkRoute;
+					if (!route || canvas.scaleCoeff < 0.0000001 || (!controlArea.linkShapeChanging && !controlArea.movedFromPress())){
+						return;
+					}
+					controlArea.linkShapeChanging = true;
+					if (!canvasPage.linkShapes){
+						canvasPage.linkShapes = {};
+					}
+					canvasPage.linkShapes[route.shapeKey] = canvas.movedLinkShape(route, controlArea.pressedLinkValues, controlArea.pressedLink.segment,
+							(controlArea.coord.x - controlArea.coordPressed.x) / canvas.scaleCoeff,
+							(controlArea.coord.y - controlArea.coordPressed.y) / canvas.scaleCoeff);
+					canvas.requestPaint();
 					return;
 				}
 
@@ -915,8 +991,11 @@ Rectangle {
 					canvas.requestPaint();
 				}
 				else {
-					// A link can be clicked
-					controlArea.cursorShape = canvas.findLinkAt(position.x, position.y) ? Qt.PointingHandCursor : Qt.OpenHandCursor;
+					// A link can be clicked; its segment can be dragged across its direction
+					let hoverLink = canvas.findLinkAt(position.x, position.y);
+					controlArea.cursorShape = !hoverLink ? Qt.OpenHandCursor
+											: !hoverLink.editable || !canvasPage.linkShapesEditable ? Qt.PointingHandCursor
+											: hoverLink.vertical ? Qt.SizeHorCursor : Qt.SizeVerCursor;
 					if(canvas.linkSelected){
 						canvas.linkSelected = false;
 						canvas.requestPaint();
@@ -1056,6 +1135,11 @@ Rectangle {
 			property real linkEndMarkOffset: 24
 			// Diameter of the dot at the link end, smaller than the arc (arcRadius) to keep a gap between them
 			property real linkEndDotSize: 10
+			// Radius of the rounded bends of the links
+			property real linkCornerRadius: 10
+			// Length of the segment leaving the object when the user drags the end segment of a link;
+			// longer than linkEndMarkOffset + arcRadius + linkCornerRadius, so the end mark stays on a straight part
+			property real linkStubLength: 50
 			// Link routes of the last paint, see computeLinkRoutes()
 			property var linkRoutes: ({})
 			property int textMargin: Style.marginS
@@ -1269,7 +1353,15 @@ Rectangle {
 						let distance = Math.sqrt(Math.pow(px - (x1 + t * dx), 2) + Math.pow(py - (y1 + t * dy), 2));
 						if(distance <= bestDistance){
 							bestDistance = distance;
-							best = {"fromId": route.fromId, "toId": route.toId};
+							// segment: index of the segment of the route under the point; vertical: its direction
+							best = {
+								"fromId": route.fromId,
+								"toId": route.toId,
+								"key": key,
+								"segment": i,
+								"editable": route.editable,
+								"vertical": canvas.isLinkSegmentVertical(route.startVertical, i)
+							};
 						}
 					}
 				}
@@ -1666,9 +1758,12 @@ Rectangle {
 				for(let i = 0; i < links.length; i++){
 					let source = canvas.objectBounds(links[i].from);
 					let target = canvas.objectBounds(links[i].to);
+					let fromId = canvasPage.objectsModel.get(links[i].from).item.m_id;
+					let toId = canvasPage.objectsModel.get(links[i].to).item.m_id;
 					let route = {
-						"fromId": canvasPage.objectsModel.get(links[i].from).item.m_id,
-						"toId": canvasPage.objectsModel.get(links[i].to).item.m_id,
+						"fromId": fromId,
+						"toId": toId,
+						"shapeKey": canvasPage.linkShapeKey(fromId, toId),
 						"source": source,
 						"target": target,
 						"kind": "",
@@ -1773,6 +1868,20 @@ Rectangle {
 					points.push(Qt.point(target.centerX, target.centerY));
 				}
 
+				// The shape changed by the user keeps the ends of the automatic route
+				route.editable = route.kind !== "overlap";
+				route.startVertical = route.startSide === "top" || route.startSide === "bottom";
+				route.shaped = false;
+				let shape = canvasPage.linkShapes ? canvasPage.linkShapes[route.shapeKey] : null;
+				if(route.editable && shape && shape.startSide === route.startSide && shape.endSide === route.endSide
+						&& canvas.isLinkShapeValid(route.startSide, route.endSide, shape.coordinates)){
+					let start = points[0];
+					let end = points[points.length - 1];
+					let coordinates = canvas.clampLinkShapeCoordinates(start, end, route.startSide, route.endSide, shape.coordinates);
+					points = canvas.linkShapePoints(start, end, route.startVertical, coordinates);
+					route.shaped = true;
+				}
+
 				route.points = points;
 				route.hasEndMark = route.kind !== "overlap";
 				if(!route.hasEndMark){
@@ -1789,6 +1898,129 @@ Rectangle {
 				route.endMarkAngle = Math.atan2(previous.y - end.y, previous.x - end.x);
 				route.endMarkOffset = offset;
 				route.endMark = Qt.point(end.x + offset * Math.cos(route.endMarkAngle), end.y + offset * Math.sin(route.endMarkAngle));
+			}
+
+			// The route of a link is a chain of segments, horizontal and vertical in turn. The first segment
+			// leaves the source object (its side gives the direction), the last one enters the target object.
+			// The positions of the end segments are given by the ends of the link, the positions of the inner
+			// segments (x of a vertical, y of a horizontal segment) by the coordinates of the shape.
+			function isLinkSegmentVertical(startVertical, segment){
+				return segment % 2 === 0 ? startVertical : !startVertical;
+			}
+
+			// The last segment has to enter the target object across its side.
+			function isLinkShapeValid(startSide, endSide, coordinates){
+				if(!coordinates || coordinates.length === undefined){
+					return false;
+				}
+				let startVertical = startSide === "top" || startSide === "bottom";
+				let endVertical = endSide === "top" || endSide === "bottom";
+				return canvas.isLinkSegmentVertical(startVertical, coordinates.length + 1) === endVertical;
+			}
+
+			// The link leaves and enters the objects from outside: the segment after the first one and the
+			// segment before the last one lie at least linkStubLength away from the side of the object.
+			// Otherwise (a segment dragged over the side, an object moved after the shape was changed)
+			// the link would cross its object and the end mark would be hidden under the target object.
+			// Returns the corrected copy of the coordinates of the shape.
+			function clampLinkShapeCoordinates(start, end, startSide, endSide, coordinates){
+				let result = coordinates.slice();
+				if(result.length === 0){
+					return result;
+				}
+
+				let stub = canvas.linkStubLength;
+				let outside = function(value, side, point){
+					return side === "top" ? Math.min(value, point.y - stub)
+						 : side === "bottom" ? Math.max(value, point.y + stub)
+						 : side === "left" ? Math.min(value, point.x - stub)
+						 : Math.max(value, point.x + stub);
+				}
+
+				result[0] = outside(result[0], startSide, start);
+				// The end mark is more important: applied last if both limit the only inner segment
+				result[result.length - 1] = outside(result[result.length - 1], endSide, end);
+				return result;
+			}
+
+			// Points of the route: the ends and the bends between the segments.
+			function linkShapePoints(start, end, startVertical, coordinates){
+				let count = coordinates.length + 2;
+				let values = [startVertical ? start.x : start.y];
+				for(let i = 0; i < coordinates.length; i++){
+					values.push(coordinates[i]);
+				}
+				values.push(canvas.isLinkSegmentVertical(startVertical, count - 1) ? end.x : end.y);
+
+				let points = [start];
+				for(let i = 0; i < count - 1; i++){
+					points.push(canvas.isLinkSegmentVertical(startVertical, i) ? Qt.point(values[i], values[i + 1]) : Qt.point(values[i + 1], values[i]));
+				}
+				points.push(end);
+				return points;
+			}
+
+			// Positions of all segments of the route (x of a vertical, y of a horizontal segment).
+			function linkSegmentValues(route){
+				let values = [];
+				for(let i = 0; i < route.points.length - 1; i++){
+					values.push(canvas.isLinkSegmentVertical(route.startVertical, i) ? route.points[i].x : route.points[i].y);
+				}
+				return values;
+			}
+
+			// Coordinates of the shape after the segment of the route was moved across its direction by the
+			// offset (scheme coordinates). An inner segment is simply moved. A moved end segment stays attached
+			// to its object: a short segment leaving the object and a crossing segment are added before it.
+			// values: positions of the segments when the drag began, see linkSegmentValues().
+			function movedLinkShape(route, values, segment, offsetX, offsetY){
+				let count = values.length;
+				let offset = canvas.isLinkSegmentVertical(route.startVertical, segment) ? offsetX : offsetY;
+				let start = route.points[0];
+				let end = route.points[route.points.length - 1];
+				let stub = canvas.linkStubLength;
+				let startStub = route.startSide === "top" ? start.y - stub : route.startSide === "bottom" ? start.y + stub
+							  : route.startSide === "left" ? start.x - stub : start.x + stub;
+				let endStub = route.endSide === "top" ? end.y - stub : route.endSide === "bottom" ? end.y + stub
+							: route.endSide === "left" ? end.x - stub : end.x + stub;
+
+				let coordinates = [];
+				if(count === 1){
+					coordinates = [startStub, values[0] + offset, endStub];
+				}
+				else if(segment === 0){
+					coordinates = [startStub, values[0] + offset].concat(values.slice(1, count - 1));
+				}
+				else if(segment === count - 1){
+					coordinates = values.slice(1, count - 1).concat([values[count - 1] + offset, endStub]);
+				}
+				else {
+					coordinates = values.slice(1, count - 1);
+					coordinates[segment - 1] = values[segment] + offset;
+				}
+
+				// The stored shape is the one shown: a segment dragged over the side of its object stops there
+				coordinates = canvas.clampLinkShapeCoordinates(start, end, route.startSide, route.endSide, coordinates);
+				return {"startSide": route.startSide, "endSide": route.endSide, "coordinates": coordinates};
+			}
+
+			// The route as a spline: straight segments joined by arcs at the bends. lastPoint replaces the end
+			// of the route (the link line ends at the dot of the end mark).
+			function traceLinkPath(ctx, points, lastPoint){
+				let path = points.slice(0, points.length - 1);
+				path.push(lastPoint);
+
+				let distance = function(a, b){
+					return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+				}
+
+				ctx.beginPath();
+				ctx.moveTo(path[0].x, path[0].y);
+				for(let i = 1; i < path.length - 1; i++){
+					let radius = Math.min(canvas.linkCornerRadius, distance(path[i - 1], path[i]) / 2, distance(path[i], path[i + 1]) / 2);
+					ctx.arcTo(path[i].x, path[i].y, path[i + 1].x, path[i + 1].y, Math.max(0, radius));
+				}
+				ctx.lineTo(path[path.length - 1].x, path[path.length - 1].y);
 			}
 
 			function drawLink(ctx, fromIndex, toIndex){
@@ -1810,13 +2042,7 @@ Rectangle {
 
 				// The link line ends at the dot so that a gap remains between the dot and the arc
 				let points = route.points;
-				ctx.beginPath()
-				ctx.moveTo(points[0].x, points[0].y);
-				for(let i = 1; i < points.length - 1; i++){
-					ctx.lineTo(points[i].x, points[i].y);
-				}
-				let lastPoint = route.hasEndMark ? route.endMark : points[points.length - 1];
-				ctx.lineTo(lastPoint.x, lastPoint.y);
+				canvas.traceLinkPath(ctx, points, route.hasEndMark ? route.endMark : points[points.length - 1]);
 				ctx.stroke();
 
 				if(route.hasEndMark){
