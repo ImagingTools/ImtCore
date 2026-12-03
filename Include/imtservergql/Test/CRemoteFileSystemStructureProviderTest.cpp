@@ -427,6 +427,50 @@ void CRemoteFileSystemStructureProviderTest::StatOfTheRootListsTheRootTest()
 }
 
 
+void CRemoteFileSystemStructureProviderTest::StatToleratesATrailingSeparatorTest_data()
+{
+	QTest::addColumn<QString>("path");
+	QTest::addColumn<QString>("parentPath");
+	QTest::addColumn<QString>("listedPath");
+
+	QTest::newRow("folder") << QStringLiteral("/Releases/Windows/") << QStringLiteral("/Releases") << QStringLiteral("/Releases/Windows");
+	QTest::newRow("folder of a drive") << QStringLiteral("C:/Data//") << QStringLiteral("C:/") << QStringLiteral("C:/Data");
+}
+
+
+// A trailing '/' is cut: a name cannot contain it, and the listing gives no path with it
+void CRemoteFileSystemStructureProviderTest::StatToleratesATrailingSeparatorTest()
+{
+	QFETCH(QString, path);
+	QFETCH(QString, parentPath);
+	QFETCH(QString, listedPath);
+
+	CLoopbackFixture fixture;
+	fixture.provider.nextListing.resolvedPath = parentPath;
+	fixture.provider.nextListing.entries.append(MakeFolderEntry(listedPath, QStringLiteral("Item")));
+
+	imtfile::IFileSystemStructureProvider::FileSystemEntry entry;
+	QString error;
+	QVERIFY2(fixture.remoteProvider->Stat(path, entry, error), qPrintable(error));
+	QCOMPARE(fixture.provider.lastPath, parentPath);
+	QCOMPARE(entry.path, listedPath);
+}
+
+
+// A backslash is not taken for a separator: on Linux it is a character of a name
+void CRemoteFileSystemStructureProviderTest::StatDoesNotConvertBackslashesTest()
+{
+	CLoopbackFixture fixture;
+	fixture.provider.nextListing.resolvedPath = QStringLiteral("C:/");
+	fixture.provider.nextListing.entries.append(MakeFolderEntry(QStringLiteral("C:/Data"), QStringLiteral("Data")));
+
+	imtfile::IFileSystemStructureProvider::FileSystemEntry entry;
+	QString error;
+	QVERIFY(!fixture.remoteProvider->Stat(QStringLiteral("C:\\Data"), entry, error));
+	QVERIFY(!error.isEmpty());
+}
+
+
 // An entry is found by its whole path exactly: neither by its name alone nor in another letter case
 void CRemoteFileSystemStructureProviderTest::StatMatchesTheWholePathTest()
 {
