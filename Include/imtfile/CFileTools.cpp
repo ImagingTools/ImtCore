@@ -118,7 +118,7 @@ QByteArray CFileTools::GetFileDigest(const QString& filePath)
 }
 
 
-bool CFileTools::ReplaceFile(const QString& sourcePath, const QString& targetPath, QString& errorMessage)
+bool CFileTools::ReplaceFileAtomically(const QString& sourcePath, const QString& targetPath, QString& errorMessage)
 {
 #ifdef Q_OS_WIN
 	const qint64 maxWaitMs = 1000;

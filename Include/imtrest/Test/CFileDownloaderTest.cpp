@@ -316,6 +316,8 @@ struct CDownloadFixture
 
 	QMutex progressMutex;
 	QList<QPair<qint64, qint64>> progress;
+	// Set by the progress function once it reports all bytes of the file
+	std::atomic<bool>* cancelOnLastBytesPtr = nullptr;
 
 	CDownloadFixture()
 	{
@@ -340,12 +342,12 @@ struct CDownloadFixture
 		return link;
 	}
 
-	// Leaves a part file of the given bytes, of the given entity tag
-	void CreatePartFile(const QByteArray& data, const QByteArray& entityTag) const
+	// Leaves a part file of the given bytes, of the given entity tag of the given remote path
+	void CreatePartFile(const QByteArray& data, const QByteArray& entityTag, const QString& remotePath = s_remotePath) const
 	{
 		WriteFile(partFilePath, data);
 		if (!entityTag.isEmpty()){
-			WriteFile(entityTagFilePath, entityTag);
+			WriteFile(entityTagFilePath, remotePath.toUtf8() + '\n' + entityTag);
 		}
 	}
 
@@ -359,6 +361,9 @@ struct CDownloadFixture
 		const imtcom::CFileDownloader::ProgressFunction progressFunction = [this](qint64 receivedBytes, qint64 totalBytes){
 			QMutexLocker locker(&progressMutex);
 			progress.append(qMakePair(receivedBytes, totalBytes));
+			if (cancelOnLastBytesPtr != nullptr && receivedBytes == totalBytes){
+				*cancelOnLastBytesPtr = true;
+			}
 		};
 
 		std::unique_ptr<QThread> threadPtr(QThread::create([this, &result, &isCanceled, &progressFunction, &error](){
@@ -440,6 +445,36 @@ void CFileDownloaderTest::PartFileOfAnotherVersionStartsAnewTest()
 	const QList<CTestFileResolverComp::ReceivedRequest> requests = fixture.GetRequests();
 	QCOMPARE(requests.size(), 1);
 	QVERIFY(requests[0].range.isEmpty());
+}
+
+
+// The same entity tag of another file is no entity tag of this one: the part file of another remote path starts anew
+void CFileDownloaderTest::PartFileOfAnotherPathStartsAnewTest()
+{
+	CDownloadFixture fixture;
+	fixture.CreatePartFile(CreateContent(s_partSize, 0), QByteArrayLiteral("\"v1\""), QStringLiteral("/versions/0.9/setup.bin"));
+
+	QString error;
+	QCOMPARE(fixture.Download(error), Result::Completed);
+	QVERIFY(ReadFile(fixture.filePath) == fixture.content);
+
+	const QList<CTestFileResolverComp::ReceivedRequest> requests = fixture.GetRequests();
+	QCOMPARE(requests.size(), 1);
+	QVERIFY(requests[0].range.isEmpty());
+}
+
+
+// A complete part file of another remote path is not taken for this one
+void CFileDownloaderTest::CompletePartFileOfAnotherPathIsNotTakenTest()
+{
+	CDownloadFixture fixture;
+	const QByteArray otherContent = CreateContent(s_fileSize, 0);
+	fixture.CreatePartFile(otherContent, QByteArrayLiteral("\"v1\""), QStringLiteral("/versions/0.9/setup.bin"));
+
+	QString error;
+	QCOMPARE(fixture.Download(error), Result::Completed);
+	QVERIFY(ReadFile(fixture.filePath) == fixture.content);
+	QCOMPARE(fixture.GetRequests().size(), 1);
 }
 
 
@@ -771,6 +806,23 @@ void CFileDownloaderTest::CancelStopsTheDownloadTest()
 	QCOMPARE(fixture.Download(error, &isCanceled), Result::Canceled);
 	QVERIFY(timer.elapsed() < 5000);
 	QVERIFY(!QFile::exists(fixture.filePath));
+	QVERIFY(QFile::exists(fixture.entityTagFilePath));
+}
+
+
+// A cancellation from the last report of the progress keeps the previous file; the complete part file stays for the next attempt
+void CFileDownloaderTest::CancelWithTheLastBytesKeepsThePreviousFileTest()
+{
+	CDownloadFixture fixture;
+	QVERIFY(WriteFile(fixture.filePath, QByteArrayLiteral("the previous version")));
+
+	std::atomic<bool> isCanceled{false};
+	fixture.cancelOnLastBytesPtr = &isCanceled;
+
+	QString error;
+	QCOMPARE(fixture.Download(error, &isCanceled), Result::Canceled);
+	QCOMPARE(ReadFile(fixture.filePath), QByteArrayLiteral("the previous version"));
+	QVERIFY(ReadFile(fixture.partFilePath) == fixture.content);
 	QVERIFY(QFile::exists(fixture.entityTagFilePath));
 }
 
