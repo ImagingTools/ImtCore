@@ -7,6 +7,7 @@
 
 // ImtCore includes
 #include <imtlic/CFeatureContainer.h>
+#include <imtlic/CFeatureInfo.h>
 #include <imtlic/IFeatureInfoProvider.h>
 
 
@@ -15,7 +16,8 @@ namespace imttaggql
 
 
 /**
-	Declares the tag permissions (ViewTags, AssignTags, ManageTags) for the roles of a tenant.
+	Declares the tag permissions for the roles of a tenant: the "Tags" feature with the
+	"View", "Assign" and "Manage" sub-features (the paths /Tags/View, /Tags/Assign and /Tags/Manage).
 	Changing system tags needs the superuser and is not a grantable permission.
 */
 class CTagPermissionsProviderComp:
@@ -38,7 +40,15 @@ protected:
 	virtual void OnComponentCreated() override;
 
 private:
-	void InsertPermission(const QByteArray& featureId, const QString& name, const QString& description);
+	static imtlic::CFeatureInfo* CreatePermission(
+				const QByteArray& featureId,
+				const QString& name,
+				const QString& description);
+	static void AddPermission(
+				imtlic::CFeatureInfo& parent,
+				const QByteArray& featureId,
+				const QString& name,
+				const QString& description);
 
 	imtlic::CFeatureContainer m_featureCollection;
 };
