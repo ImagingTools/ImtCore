@@ -602,7 +602,18 @@ Item {
 			let requestedFields = root.getRequestedFields()
 
 			for (let i = 0; i < requestedFields.length; ++i){
-				queryFields.InsertField(requestedFields[i])
+				// "tags" is a nested list in the SDL, so it needs a sub-selection instead of a plain field
+				if (requestedFields[i] === "tags"){
+					let tagsField = Gql.GqlObject("tags")
+					tagsField.InsertField("id")
+					tagsField.InsertField("name")
+					tagsField.InsertField("color")
+					tagsField.InsertField("isSystem")
+					queryFields.InsertFieldObject(tagsField)
+				}
+				else{
+					queryFields.InsertField(requestedFields[i])
+				}
 			}
 
 			query.AddField(queryFields);

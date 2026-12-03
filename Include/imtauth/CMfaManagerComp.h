@@ -85,7 +85,7 @@ public:
 	/**
 		Current Unix time; a test may replace it.
 	*/
-	virtual qint64 GetCurrentTime() const;
+	virtual qint64 GetCurrentSecsSinceEpoch() const;
 
 	enum
 	{

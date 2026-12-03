@@ -66,6 +66,13 @@ Dialog {
 	// not shown at all. Default false: files are listed too (pickable only when
 	// pathKind allows files).
 	property bool showOnlyFolders: false
+	// Entries to point out (e.g. new ones), as paths: their name is shown in the
+	// accent color with highlightText after it. Compared as paths (separators; the
+	// case of a Windows path is ignored). Empty: nothing is highlighted.
+	property var highlightedPaths: []
+	// Short label shown after the name of a highlighted entry (e.g. "New"); empty
+	// shows a dot instead.
+	property string highlightText: ""
 	// The open folder is listed again when the server reports a change of it. Default
 	// false: the listing changes only by navigation and Refresh.
 	property bool watchChanges: false
@@ -330,6 +337,18 @@ Dialog {
 
 	function isPathSelected(path){
 		return root.selectedPaths.indexOf(path) >= 0
+	}
+
+	function isPathHighlighted(path){
+		var paths = root.highlightedPaths
+		if (!paths || !paths.length)
+			return false
+		var target = root.comparablePath(path)
+		for (var i = 0; i < paths.length; i++){
+			if (root.comparablePath(paths[i]) === target)
+				return true
+		}
+		return false
 	}
 
 	// Row for a selected path, or null if it is not on the current page (e.g.
@@ -1696,6 +1715,7 @@ Dialog {
 						property bool rowHovered: false
 						property bool rowSelected: root.isPathSelected(model.path)
 						property bool rowSelectable: root.isSelectableEntry(model.entryType)
+						property bool rowHighlighted: root.isPathHighlighted(model.path)
 
 						color: rowSelected ? Style.selectedColor
 							: rowHovered ? Style.hover
@@ -1743,14 +1763,38 @@ Dialog {
 									}
 
 									Text {
-										width: Math.max(0, parent.width - entryIcon.width - parent.spacing)
+										id: entryName
+										width: Math.max(0, Math.min(implicitWidth,
+											parent.width - entryIcon.width - parent.spacing
+											- (highlightMark.visible ? highlightMark.width + parent.spacing : 0)))
 										anchors.verticalCenter: parent.verticalCenter
 										text: model.name
-										color: Style.textColor
+										color: rowRoot.rowHighlighted ? Style.imagingToolsAccentColor : Style.textColor
 										font.pixelSize: Style.fontSizeM
 										font.bold: model.isDir
 										elide: Text.ElideRight
 										verticalAlignment: Text.AlignVCenter
+									}
+
+									// Mark of a highlighted entry: the label in an accent pill, or a dot without a label
+									Rectangle {
+										id: highlightMark
+										anchors.verticalCenter: parent.verticalCenter
+										visible: rowRoot.rowHighlighted
+										height: root.highlightText !== "" ? Style.fontSizeXS + Style.marginXS : Style.spacingM
+										width: root.highlightText !== "" ? Math.max(height, highlightLabel.width + Style.marginS) : height
+										radius: height / 2
+										color: Style.imagingToolsAccentColor
+
+										Text {
+											id: highlightLabel
+											anchors.centerIn: parent
+											visible: root.highlightText !== ""
+											text: root.highlightText
+											color: Style.highlightedTextColor
+											font.family: Style.fontFamilyBold
+											font.pixelSize: Style.fontSizeXS
+										}
 									}
 								}
 							}

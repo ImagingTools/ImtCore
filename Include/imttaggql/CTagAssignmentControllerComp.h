@@ -3,7 +3,9 @@
 
 
 // ImtCore includes
+#include <imtauth/IDocumentShareManager.h>
 #include <imtbase/IObjectCollection.h>
+#include <imttag/CTagOperationContext.h>
 #include <imttag/ITagAssignmentManager.h>
 #include <GeneratedFiles/imttagsdl/SDL/1.0/CPP/Tags_fwd.h>
 
@@ -25,6 +27,7 @@ public:
 	I_BEGIN_COMPONENT(CTagAssignmentControllerComp);
 		I_ASSIGN(m_assignmentManagerCompPtr, "AssignmentManager", "Tag assignment manager", true, "TagAssignmentManager");
 		I_ASSIGN(m_tagCollectionCompPtr, "TagCollection", "Tag catalog", true, "TagCollection");
+		I_ASSIGN(m_documentShareManagerCompPtr, "DocumentShareManager", "Manager of the document shares; without it no document shared with the tenant can be tagged", false, "DocumentShareManager");
 	I_END_COMPONENT;
 
 protected:
@@ -54,12 +57,17 @@ private:
 				const sdl::V1_0::imttag::CEntityTagsChangeInput& input,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const;
+	void InitTagOperationContext(
+				const ::imtgql::CGqlRequest& gqlRequest,
+				const QString& description,
+				imttag::CTagOperationContext& operationContext) const;
 	static sdl::V1_0::imttag::CEntityTagsChangedPayload CreateChangedPayload(
 				const QString& entityType,
 				const imttag::ITagAssignmentManager::EntityTagChanges& changes);
 
 	I_REF(imttag::ITagAssignmentManager, m_assignmentManagerCompPtr);
 	I_REF(imtbase::IObjectCollection, m_tagCollectionCompPtr);
+	I_REF(imtauth::IDocumentShareManager, m_documentShareManagerCompPtr);
 };
 
 
