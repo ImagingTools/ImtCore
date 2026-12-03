@@ -19,6 +19,8 @@ ParamEditorBase {
 
 	sourceComp: Component {
 		IntegerInputElementView {
+			id: integerInput
+
 			width: integerParamEditor.width
 			name: integerParamEditor.name
 			description: integerParamEditor.description
@@ -30,9 +32,17 @@ ParamEditorBase {
 			showErrorWhenInvalid: true
 			errorText: qsTr("Enter a whole number from %1 to %2").arg(integerParamEditor.bottomValue).arg(integerParamEditor.topValue)
 
+			// also emitted while typing: an invalid text is not saved
 			onEditingFinished: {
+				if (integerParamEditor.valueParam && integerInput.inputValid){
+					integerParamEditor.valueParam.m_value = integerInput.value
+				}
+			}
+
+			// the field shows the stored value again, as QSpinBox does
+			onInvalidInputDiscarded: {
 				if (integerParamEditor.valueParam){
-					integerParamEditor.valueParam.m_value = value
+					integerInput.text = integerParamEditor.valueParam.m_value.toString()
 				}
 			}
 		}

@@ -11,6 +11,18 @@ TextInputElementView {
     property alias bottomValue: intValidator.bottom;
 
     property int value: 0;
+    // the text is a whole number inside the bounds; value keeps the last such number while it is not
+    property bool inputValid: true;
+    property bool inputActiveFocus: root.controlItem ? root.controlItem.textInputActiveFocus : false;
+
+    // The focus left a text that is not a valid number; editingFinished does not come then (Qt emits it only for acceptable input)
+    signal invalidInputDiscarded();
+
+    onInputActiveFocusChanged: {
+        if (!root.inputActiveFocus && !root.inputValid){
+            root.invalidInputDiscarded()
+        }
+    }
 
     IntValidator {
         id: intValidator;
@@ -23,7 +35,8 @@ TextInputElementView {
     // Not acceptableInput: Qt does not say it is updated before textChanged, and a stale value let "1" through on the way to "14"
     onTextChanged: {
         let number = Number(text)
-        if (text !== "" && Number.isInteger(number) && number >= intValidator.bottom && number <= intValidator.top){
+        inputValid = text !== "" && Number.isInteger(number) && number >= intValidator.bottom && number <= intValidator.top
+        if (inputValid){
             value = number
         }
     }
