@@ -5,6 +5,7 @@ import imtcontrols 1.0
 import imtguigql 1.0
 import imtauthgui 1.0
 import imtcolgui 1.0
+import imttaggui 1.0
 import imtbaseImtCollectionSdl 1.0
 
 CollectionView {
@@ -94,9 +95,7 @@ CollectionView {
 		root.unregisterFieldFilterDelegate("Tags")
 
 		if (root.showTagsFilter){
-			// Created from a string, as imttaggui itself imports imtguigql
-			let comp = Qt.createQmlObject("import QtQuick 2.12; import imttaggui 1.0; Component { TagFilterDelegate {} }", root, "TagsFilterComp")
-			root.filterMenu.registerFieldFilterDelegateAfter("Tags", comp, "DocumentState")
+			root.filterMenu.registerFieldFilterDelegateAfter("Tags", tagsFilterComp, "DocumentState")
 		}
 	}
 
@@ -216,6 +215,13 @@ CollectionView {
 		id: contractFilterComp
 
 		ContractFilterDelegate {
+		}
+	}
+
+	Component {
+		id: tagsFilterComp
+
+		TagFilterDelegate {
 		}
 	}
 
