@@ -72,4 +72,3 @@ bool CSystemSecretProtectorComp::Unprotect(const QByteArray& protectedSecret, QB
 
 
 } // namespace imtcrypt
-

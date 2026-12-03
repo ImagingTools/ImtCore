@@ -22,6 +22,7 @@ private slots:
 	void testService_EnabledBySetting();
 	void testProtectedTextParam_StoresProtected();
 	void testProtectedTextParam_RefusesWithoutProtection();
+	void testProtectedTextParam_RefusesInvalidStoredSecret();
+	void testSystemProtector_RefusesUnsupportedPlatform();
 };
-
 

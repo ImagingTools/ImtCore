@@ -61,7 +61,11 @@ QtObject {
 		root.sendRequest("AssistantGetStatus", {})
 	}
 
-	function handleStatus(isAvailable){
+	function handleStatus(isAvailable, requestGeneration){
+		if (requestGeneration !== undefined && requestGeneration !== root.conversationGeneration){
+			return
+		}
+
 		root.available = isAvailable === true
 		root.availabilityChecked(root.available)
 	}
@@ -374,8 +378,8 @@ QtObject {
 
 	// Called by the transport if a command failed without an answer.
 	function handleError(commandId, message, conversationId, requestGeneration){
-		if ((requestGeneration !== undefined && requestGeneration !== root.conversationGeneration) ||
-				(commandId !== "AssistantGetStatus" && conversationId !== undefined && conversationId !== root.conversationId)){
+		if ((commandId !== "AssistantGetStatus" && conversationId !== undefined && conversationId !== root.conversationId) ||
+				(requestGeneration !== undefined && requestGeneration !== root.conversationGeneration)){
 			return
 		}
 

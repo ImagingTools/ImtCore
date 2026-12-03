@@ -77,6 +77,7 @@ typedef icomp::TSimSharedComponentPtr<iprm::CSelectionParamComp> SelectionParam;
 typedef icomp::TSimSharedComponentPtr<iprm::CEnableableParamComp> EnableableParam;
 typedef icomp::TSimSharedComponentPtr<CAssistantProviderPresetListComp> ProviderList;
 typedef icomp::TSimSharedComponentPtr<CTestSecretProtectorComp> TestProtector;
+typedef icomp::TSimSharedComponentPtr<imtcrypt::CSystemSecretProtectorComp> SystemProtector;
 typedef icomp::TSimComponentWrap<CHttpAssistantProviderComp> HttpProvider;
 typedef icomp::TSimComponentWrap<CAssistantLogicControllerComp> AssistantLogicController;
 typedef icomp::TSimComponentWrap<imtcrypt::CProtectedTextParamComp> ProtectedTextParam;
@@ -349,47 +350,61 @@ void CAssistantSettingsTest::testProtectedTextParam_RefusesWithoutProtection()
 	iser::CMemoryWriteArchive writeArchive;
 	QVERIFY(!param.Serialize(writeArchive));
 
+	QCOMPARE(writeArchive.GetBufferSize(), 0);
 	QByteArray stored(static_cast<const char*>(writeArchive.GetBuffer()), writeArchive.GetBufferSize());
 	QVERIFY(!stored.contains("sk-secret-123"));
+}
 
+
+void CAssistantSettingsTest::testProtectedTextParam_RefusesInvalidStoredSecret()
+{
 	TestProtector protector;
 	protector->InitComponent();
 
 	ProtectedTextParam storedParam;
 	storedParam.SetRef("SecretProtector", protector);
 	storedParam.InitComponent();
-	storedParam.SetText("sk-secret-123");
+	storedParam.SetText("stored-secret");
 
-	iser::CMemoryWriteArchive protectedArchive;
-	QVERIFY(storedParam.Serialize(protectedArchive));
+	iser::CMemoryWriteArchive writeArchive;
+	QVERIFY(storedParam.Serialize(writeArchive));
 
-	TestProtector unavailableProtector;
-	unavailableProtector->SetBoolAttr("Failing", true);
-	unavailableProtector->InitComponent();
+	TestProtector failingProtector;
+	failingProtector->SetBoolAttr("Failing", true);
+	failingProtector->InitComponent();
 
-	ProtectedTextParam unavailableParam;
-	unavailableParam.SetRef("SecretProtector", unavailableProtector);
-	unavailableParam.InitComponent();
-	unavailableParam.SetText("existing secret");
+	ProtectedTextParam loaded;
+	loaded.SetRef("SecretProtector", failingProtector);
+	loaded.InitComponent();
+	loaded.SetText("existing-secret");
 
-	iser::CMemoryReadArchive protectedReadArchive(protectedArchive);
-	QVERIFY(!unavailableParam.Serialize(protectedReadArchive));
-	QCOMPARE(unavailableParam.GetText(), QString("existing secret"));
+	iser::CMemoryReadArchive readArchive(writeArchive);
+	QVERIFY(!loaded.Serialize(readArchive));
+	QCOMPARE(loaded.GetText(), QStringLiteral("existing-secret"));
+}
 
+
+void CAssistantSettingsTest::testSystemProtector_RefusesUnsupportedPlatform()
+{
 #ifndef Q_OS_WIN
-	icomp::TSimComponentWrap<imtcrypt::CSystemSecretProtectorComp> systemProtector;
-	systemProtector.InitComponent();
+	SystemProtector protector;
+	protector->InitComponent();
 
 	QByteArray protectedSecret;
-	QVERIFY(!systemProtector->Protect(QByteArray("secret"), protectedSecret));
+	QVERIFY(!protector->Protect(QByteArrayLiteral("secret"), protectedSecret));
+
+	QByteArray secret;
+	QVERIFY(!protector->Unprotect(QByteArrayLiteral("secret"), secret));
 
 	ProtectedTextParam systemProtectedParam;
-	systemProtectedParam.SetRef("SecretProtector", systemProtector);
+	systemProtectedParam.SetRef("SecretProtector", protector);
 	systemProtectedParam.InitComponent();
-	systemProtectedParam.SetText("secret");
+	systemProtectedParam.SetText(QStringLiteral("secret"));
 
 	iser::CMemoryWriteArchive unsupportedArchive;
 	QVERIFY(!systemProtectedParam.Serialize(unsupportedArchive));
+#else
+	QSKIP("The system protector is supported on Windows");
 #endif
 }
 
