@@ -52,7 +52,7 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
-        <Element Id="PortParam" PackageId="MeasPck" ComponentId="NumericParams">
+        <Element Id="PortParam" PackageId="ImtCorePck" ComponentId="TextStoredNumericParam">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
                     <AttributeInfo Id="Constraints" Type="Reference" ExportId="">

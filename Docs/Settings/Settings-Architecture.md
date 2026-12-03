@@ -95,8 +95,13 @@ for (const IJsonRepresentationController* controllerPtr : m_representationContro
 | Контроллер | Модель | Тип в SDL |
 |---|---|---|
 | `PasswordParamRepresentationController` | `ITextParam` с `imtcrypt::ISecretParam` (`ImtCryptPck/SecretParam`) | `PasswordParam`, скрытое поле |
-| `ConstrainedIntegerParamRepresentationController` | `imeas::INumericValue` с одним значением и ограничениями точности 0 (`MeasPck/NumericParams` + `NumericConstraints`) | `ConstrainedIntegerParam`, пределы из `MinValue`..`MaxValue` ограничений; значение вне них не сохраняется |
+| `ConstrainedIntegerParamRepresentationController` | `imeas::INumericValue` с одним значением и ограничениями точности 0 (`ImtCorePck/TextStoredNumericParam` + `NumericConstraints`) | `ConstrainedIntegerParam`, пределы из `MinValue`..`MaxValue` ограничений; значение вне них не сохраняется |
 | `TextParamRepresentationController` | любой `ITextParam` | `TextParam` |
+
+Числовой параметр настроек — `ImtCorePck/TextStoredNumericParam` (`imtbase::CTextStoredNumericParamComp`):
+это `imeas::CNumericParamsComp`, который хранит своё значение под тегом `Text`, как текстовый параметр
+(`<Parameter Id="Port" Text="465"/>`). Поэтому параметр, бывший текстовым, читает уже сохранённые файлы
+настроек: `MeasPck/NumericParams` пишет `<Values>`, и одна старая запись не дала бы загрузить весь файл.
 
 Пример: `Puma/Partitura/PumaVoce.arp/PumaSettingsRepresentation.acc`,
 `Partitura/ImtHttpServerVoce.arp/SmtpParamsRepresentation.acc`.
