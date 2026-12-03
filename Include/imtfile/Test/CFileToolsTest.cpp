@@ -4,6 +4,7 @@
 
 // Qt includes
 #include <QtCore/QCryptographicHash>
+#include <QtCore/QDir>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QFile>
 #include <QtCore/QTemporaryDir>
@@ -128,6 +129,60 @@ void CFileToolsTest::SpecialFileIsNotWaitedForTest()
 	QVERIFY(elapsed < writerDelay);
 	QVERIFY(digest.isEmpty());
 #endif
+}
+
+
+
+// The new file takes the place of the old one, and the source is gone
+void CFileToolsTest::ReplaceFileTest()
+{
+	QTemporaryDir root;
+	QVERIFY(root.isValid());
+	const QString sourcePath = root.filePath(QStringLiteral("Data.txt.part"));
+	const QString targetPath = root.filePath(QStringLiteral("Data.txt"));
+	QVERIFY(WriteFile(targetPath, "old"));
+	QVERIFY(WriteFile(sourcePath, "new"));
+
+	QString errorMessage;
+	QVERIFY2(imtfile::CFileTools::ReplaceFile(sourcePath, targetPath, errorMessage), qPrintable(errorMessage));
+	QCOMPARE(imtfile::CFileTools::GetFileDigest(targetPath), QCryptographicHash::hash("new", QCryptographicHash::Sha256));
+	QVERIFY(!QFile::exists(sourcePath));
+}
+
+
+// A missing target is created
+void CFileToolsTest::ReplaceMissingFileTest()
+{
+	QTemporaryDir root;
+	QVERIFY(root.isValid());
+	const QString sourcePath = root.filePath(QStringLiteral("Data.txt.part"));
+	const QString targetPath = root.filePath(QStringLiteral("Data.txt"));
+	QVERIFY(WriteFile(sourcePath, "new"));
+
+	QString errorMessage;
+	QVERIFY2(imtfile::CFileTools::ReplaceFile(sourcePath, targetPath, errorMessage), qPrintable(errorMessage));
+	QCOMPARE(imtfile::CFileTools::GetFileDigest(targetPath), QCryptographicHash::hash("new", QCryptographicHash::Sha256));
+	QVERIFY(!QFile::exists(sourcePath));
+}
+
+
+// A failed replacement leaves both as they were and tells why
+void CFileToolsTest::FailedReplacementKeepsBothTest()
+{
+	QTemporaryDir root;
+	QVERIFY(root.isValid());
+	const QString sourcePath = root.filePath(QStringLiteral("Data.txt.part"));
+	const QString targetPath = root.filePath(QStringLiteral("Data.txt"));
+	QVERIFY(WriteFile(sourcePath, "new"));
+	// A folder that is not empty cannot be replaced by a file
+	QVERIFY(QDir(root.path()).mkdir(QStringLiteral("Data.txt")));
+	QVERIFY(WriteFile(targetPath + QStringLiteral("/Inner.txt"), "inner"));
+
+	QString errorMessage;
+	QVERIFY(!imtfile::CFileTools::ReplaceFile(sourcePath, targetPath, errorMessage));
+	QVERIFY2(errorMessage.contains(QStringLiteral("cannot be replaced")), qPrintable(errorMessage));
+	QCOMPARE(imtfile::CFileTools::GetFileDigest(sourcePath), QCryptographicHash::hash("new", QCryptographicHash::Sha256));
+	QVERIFY(QFile::exists(targetPath + QStringLiteral("/Inner.txt")));
 }
 
 
