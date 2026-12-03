@@ -512,7 +512,7 @@ void CRemoteFileSystemChangeNotifierTest::DestroyedNotifierStopsItsWatchesTest()
 	const QByteArray subscriptionId = fixture.GetLastSubscriptionId();
 	fixture.Receive(QStringLiteral("start_ack"), subscriptionId);
 
-	notifierPtr.reset();
+	notifierPtr = nullptr;
 	QCOMPARE(fixture.GetStopCount(subscriptionId), 1);
 
 	// The confirmation scheduled before is not reported by the destroyed notifier
