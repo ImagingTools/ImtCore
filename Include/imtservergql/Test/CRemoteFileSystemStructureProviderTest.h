@@ -11,6 +11,7 @@ class CRemoteFileSystemStructureProviderTest: public QObject
 
 private slots:
 	void LargeSizesSurviveTheWireTest();
+	void LastModifiedSurvivesTheWireTest();
 	void ServerErrorReachesTheCallerTest();
 	void RequestsEveryFieldOfTheListingTest();
 	void DownloadLinkSurvivesTheWireTest();

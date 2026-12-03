@@ -93,7 +93,7 @@ void CFileSystemControllerTest::HappyPathMapsPayloadTest()
 	entry.path = QStringLiteral("/root/sub/file.txt");
 	entry.type = imtfile::IFileSystemStructureProvider::FileSystemEntry::Type::File;
 	entry.size = 42;
-	entry.lastModified = QDateTime::fromString(QStringLiteral("2024-01-02T03:04:05"), Qt::ISODate);
+	entry.lastModified = QDateTime(QDate(2024, 1, 2), QTime(3, 4, 5), QTimeZone::fromSecondsAheadOfUtc(3 * 3600));
 	provider.nextListing.entries.append(entry);
 
 	CTestableFileSystemController controller;
@@ -123,6 +123,42 @@ void CFileSystemControllerTest::HappyPathMapsPayloadTest()
 	QCOMPARE(*mapped.entryType, sdl::V1_0::imtbase::FileSystemEntryType::File);
 	QVERIFY(mapped.size.has_value());
 	QCOMPARE(*mapped.size, 42);
+	// The moment of the change in UTC, as the schema says, whatever the time zone of the provider
+	QVERIFY(mapped.lastModified.has_value());
+	QCOMPARE(*mapped.lastModified, QStringLiteral("2024-01-02T00:04:05Z"));
+}
+
+
+// A local time of the provider goes in UTC as well
+void CFileSystemControllerTest::LocalLastModifiedIsSentInUtcTest()
+{
+	const QDateTime localTime(QDate(2024, 6, 5), QTime(12, 34, 56));
+	QCOMPARE(localTime.timeSpec(), Qt::LocalTime);
+
+	CMockFileSystemProvider provider;
+	provider.nextListing.resolvedPath = QStringLiteral("/root");
+	provider.nextListing.totalCount = 1;
+	imtfile::IFileSystemStructureProvider::FileSystemEntry entry;
+	entry.name = QStringLiteral("file.txt");
+	entry.path = QStringLiteral("/root/file.txt");
+	entry.lastModified = localTime;
+	provider.nextListing.entries.append(entry);
+
+	CTestableFileSystemController controller;
+	controller.SetProvider(&provider);
+
+	const imtgql::CGqlRequest request = MakeGetFileSystemEntriesRequest(QStringLiteral("/root"));
+	sdl::V1_0::imtbase::CGetFileSystemEntriesGqlRequest typedRequest(request, true);
+	QString error;
+	const auto payload = controller.OnGetFileSystemEntries(typedRequest, request, error);
+
+	QVERIFY2(error.isEmpty(), error.toUtf8().constData());
+	QVERIFY(payload.entries.has_value());
+	QVERIFY(payload.entries->at(0).has_value());
+	QVERIFY(payload.entries->at(0)->lastModified.has_value());
+	const QString sentTime = *payload.entries->at(0)->lastModified;
+	QVERIFY2(sentTime.endsWith(QLatin1Char('Z')), qPrintable(sentTime));
+	QCOMPARE(QDateTime::fromString(sentTime, Qt::ISODate), localTime);
 }
 
 
@@ -270,6 +306,28 @@ void CFileSystemControllerTest::DownloadLinkOmitsUnknownFieldsTest()
 	QVERIFY(!payload.link->size.has_value());
 	QVERIFY(!payload.link->sha256.has_value());
 	QVERIFY(!payload.link->etag.has_value());
+}
+
+
+// An empty file has a known size: 0 is sent, not omitted like an unknown size
+void CFileSystemControllerTest::DownloadLinkOfAnEmptyFileHasSizeTest()
+{
+	CMockDownloadLinkProvider linkProvider;
+	linkProvider.nextLink.url = QStringLiteral("http://storage-1:7390/blobs/1?t=ticket");
+	linkProvider.nextLink.size = 0;
+
+	CTestableFileSystemController controller;
+	controller.SetDownloadLinkProvider(&linkProvider);
+
+	const imtgql::CGqlRequest request = MakeGetDownloadLinkRequest(QStringLiteral("/root/empty.txt"));
+	sdl::V1_0::imtbase::CGetDownloadLinkGqlRequest typedRequest(request, true);
+	QString error;
+	const auto payload = controller.OnGetDownloadLink(typedRequest, request, error);
+
+	QVERIFY2(error.isEmpty(), error.toUtf8().constData());
+	QVERIFY(payload.link.has_value());
+	QVERIFY(payload.link->size.has_value());
+	QCOMPARE(*payload.link->size, Q_INT64_C(0));
 }
 
 

@@ -208,6 +208,32 @@ void CRemoteFileSystemStructureProviderTest::LargeSizesSurviveTheWireTest()
 }
 
 
+// The moment of the last change reaches the caller exactly, whatever the time zones of the two sides
+void CRemoteFileSystemStructureProviderTest::LastModifiedSurvivesTheWireTest()
+{
+	const QDateTime lastModified(QDate(2026, 11, 26), QTime(13, 15, 30), QTimeZone::fromSecondsAheadOfUtc(3 * 3600));
+
+	CLoopbackFixture fixture;
+	fixture.provider.nextListing.resolvedPath = QStringLiteral("/root");
+	fixture.provider.nextListing.totalCount = 1;
+	imtfile::IFileSystemStructureProvider::FileSystemEntry file;
+	file.name = QStringLiteral("setup.exe");
+	file.path = QStringLiteral("/root/setup.exe");
+	file.lastModified = lastModified;
+	fixture.provider.nextListing.entries.append(file);
+
+	imtfile::IFileSystemStructureProvider::FileSystemQuery query;
+	query.path = QStringLiteral("/root");
+	imtfile::IFileSystemStructureProvider::FileSystemListing listing;
+	QString error;
+	QVERIFY2(fixture.remoteProvider->GetEntries(query, listing, error), qPrintable(error));
+
+	QCOMPARE(listing.entries.size(), 1);
+	QCOMPARE(listing.entries[0].lastModified, lastModified);
+	QCOMPARE(listing.entries[0].lastModified.toUTC().time(), QTime(10, 15, 30));
+}
+
+
 void CRemoteFileSystemStructureProviderTest::ServerErrorReachesTheCallerTest()
 {
 	CLoopbackFixture fixture;
