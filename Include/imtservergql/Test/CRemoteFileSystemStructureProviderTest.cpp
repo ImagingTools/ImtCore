@@ -383,6 +383,7 @@ void CRemoteFileSystemStructureProviderTest::StatListsTheParentFolderTest_data()
 	QTest::newRow("file on a drive") << QStringLiteral("C:/Data/Setup.exe") << QStringLiteral("C:/Data");
 	QTest::newRow("top folder of a drive") << QStringLiteral("C:/Data") << QStringLiteral("C:/");
 	QTest::newRow("drive") << QStringLiteral("C:/") << QString();
+	QTest::newRow("folder of a name with a colon") << QStringLiteral("/data/report:/2024") << QStringLiteral("/data/report:");
 }
 
 
@@ -438,6 +439,9 @@ void CRemoteFileSystemStructureProviderTest::StatToleratesATrailingSeparatorTest
 
 	QTest::newRow("folder") << QStringLiteral("/Releases/Windows/") << QStringLiteral("/Releases") << QStringLiteral("/Releases/Windows");
 	QTest::newRow("folder of a drive") << QStringLiteral("C:/Data//") << QStringLiteral("C:/") << QStringLiteral("C:/Data");
+	// Only a bare drive prefix keeps its separator: a name on Linux can end with ':'
+	QTest::newRow("name with a colon") << QStringLiteral("/data/report:/") << QStringLiteral("/data") << QStringLiteral("/data/report:");
+	QTest::newRow("name with a colon, no separator") << QStringLiteral("/data/report:") << QStringLiteral("/data") << QStringLiteral("/data/report:");
 }
 
 

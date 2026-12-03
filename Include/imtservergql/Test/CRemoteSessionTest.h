@@ -22,6 +22,8 @@ private slots:
 	void ConnectionFailureIsNoRefusalTest();
 	void ParallelRequestsShareOneSignInTest();
 	void ParallelRequestsShareAFailedSignInTest();
+	void ChangedLoginDuringTheSignInIsNotSharedTest_data();
+	void ChangedLoginDuringTheSignInIsNotSharedTest();
 	void RequestFromInsideTheSignInFailsTest();
 	void NewTokenIsAnnouncedInTheThreadOfTheSessionTest();
 	void NewTokenOfASessionOfAnEndedThreadIsAnnouncedTest();

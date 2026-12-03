@@ -99,18 +99,26 @@ void CRemoteSessionComp::OnComponentCreated()
 
 QByteArray CRemoteSessionComp::ObtainToken(QString& error)
 {
-	const QByteArray credentialsHash = HashCredentials(m_loginParamCompPtr->GetText(), m_passwordParamCompPtr->GetText());
+	// The request goes on behalf of the account it started with, also after a wait for a sign-in
+	const QString login = m_loginParamCompPtr->GetText();
+	const QString password = m_passwordParamCompPtr->GetText();
+	const QByteArray credentialsHash = HashCredentials(login, password);
 
 	QMutexLocker stateLocker(&m_stateMutex);
 
-	// The account of the session has changed: its requests do not go on behalf of the previous one
-	if (!m_token.isEmpty() && m_tokenCredentialsHash != credentialsHash){
-		m_token.clear();
-	}
+	for (;;){
+		// The account of the session has changed: its requests do not go on behalf of the previous one.
+		// It is checked again after each wait: the sign-in waited for may have been one of another account.
+		if (!m_token.isEmpty() && m_tokenCredentialsHash != credentialsHash){
+			m_token.clear();
+		}
 
-	while (m_token.isEmpty()){
+		if (!m_token.isEmpty()){
+			return m_token;
+		}
+
 		if (m_signInThreadPtr == nullptr){
-			return SignIn(stateLocker, error);
+			return SignIn(login, password, stateLocker, error);
 		}
 
 		// A synchronous request waits for its answer in a nested event loop that runs the queued calls of its thread,
@@ -121,27 +129,23 @@ QByteArray CRemoteSessionComp::ObtainToken(QString& error)
 			return QByteArray();
 		}
 
-		// Another thread signs in: this request takes the outcome of that sign-in
+		// Another thread signs in: this request takes the outcome of that sign-in if it was one of the same account
 		const quint64 awaitedSignIn = m_finishedSignInCount;
 		while (m_finishedSignInCount == awaitedSignIn){
 			m_signInFinished.wait(&m_stateMutex);
 		}
 
-		if (m_token.isEmpty() && !m_lastSignInError.isEmpty()){
+		if (m_token.isEmpty() && !m_lastSignInError.isEmpty() && m_lastSignInCredentialsHash == credentialsHash){
 			error = m_lastSignInError;
 
 			return QByteArray();
 		}
 	}
-
-	return m_token;
 }
 
 
-QByteArray CRemoteSessionComp::SignIn(QMutexLocker<QMutex>& stateLocker, QString& error)
+QByteArray CRemoteSessionComp::SignIn(const QString& login, const QString& password, QMutexLocker<QMutex>& stateLocker, QString& error)
 {
-	const QString login = m_loginParamCompPtr->GetText();
-	const QString password = m_passwordParamCompPtr->GetText();
 	const QByteArray credentialsHash = HashCredentials(login, password);
 	if (credentialsHash == m_refusedCredentialsHash && !m_refusalDeadline.hasExpired()){
 		error = m_refusalMessage;
@@ -159,6 +163,7 @@ QByteArray CRemoteSessionComp::SignIn(QMutexLocker<QMutex>& stateLocker, QString
 
 	m_signInThreadPtr = nullptr;
 	++m_finishedSignInCount;
+	m_lastSignInCredentialsHash = credentialsHash;
 	m_lastSignInError = token.isEmpty() ? error : QString();
 	m_signInFinished.wakeAll();
 

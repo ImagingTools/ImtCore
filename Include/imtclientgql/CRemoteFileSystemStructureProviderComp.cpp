@@ -47,6 +47,22 @@ QString TrimTrailingSeparators(const QString& path)
 
 
 /**
+	A bare Windows drive prefix like "C:", the root of a drive without its separator. Another path that ends with ':' is no
+	root: a name on Linux can end with it ("/data/report:").
+*/
+bool IsDrivePrefix(const QString& path)
+{
+	if (path.size() != 2 || path[1] != QLatin1Char(':')){
+		return false;
+	}
+
+	const QChar driveLetter = path[0].toUpper();
+
+	return driveLetter >= QLatin1Char('A') && driveLetter <= QLatin1Char('Z');
+}
+
+
+/**
 	Parent of a path of the remote file service, found by '/' whatever the OS of this side:
 	"/A/B" -> "/A", "/A" -> "/", "C:/A" -> "C:/", "C:/" -> "" (the drives root).
 */
@@ -60,7 +76,7 @@ QString GetParentPath(const QString& path)
 
 	// A root keeps its separator: "/" and a drive root like "C:/"
 	QString parentPath = trimmedPath.left(separatorIndex);
-	if (parentPath.isEmpty() || parentPath.endsWith(QLatin1Char(':'))){
+	if (parentPath.isEmpty() || IsDrivePrefix(parentPath)){
 		return trimmedPath.left(separatorIndex + 1);
 	}
 
@@ -75,7 +91,7 @@ QString GetParentPath(const QString& path)
 QString GetListedPath(const QString& path)
 {
 	QString trimmedPath = TrimTrailingSeparators(path);
-	if (trimmedPath.isEmpty() || trimmedPath.endsWith(QLatin1Char(':'))){
+	if (trimmedPath.isEmpty() || IsDrivePrefix(trimmedPath)){
 		return trimmedPath + QLatin1Char('/');
 	}
 

@@ -473,6 +473,58 @@ void CRemoteSessionTest::ParallelRequestsShareAFailedSignInTest()
 }
 
 
+// A request of another login that waits for the sign-in of the previous one takes neither its token nor its failure: it signs in itself
+void CRemoteSessionTest::ChangedLoginDuringTheSignInIsNotSharedTest_data()
+{
+	QTest::addColumn<bool>("isFirstSignInRefused");
+
+	QTest::newRow("token") << false;
+	QTest::newRow("refusal") << true;
+}
+
+
+void CRemoteSessionTest::ChangedLoginDuringTheSignInIsNotSharedTest()
+{
+	QFETCH(bool, isFirstSignInRefused);
+
+	CSessionFixture fixture(isFirstSignInRefused ? QList<Answer>{Answer::Refusal} : QList<Answer>());
+	QSemaphore firstSignInGate;
+	fixture.client->firstSignInGatePtr = &firstSignInGate;
+
+	QByteArray previousToken;
+	std::unique_ptr<QThread> previousThreadPtr(QThread::create([&fixture, &previousToken](){
+		previousToken = fixture.RequestToken();
+	}));
+	previousThreadPtr->start();
+	QVERIFY(fixture.client->firstSignInStarted.tryAcquire(1, 5000));
+
+	fixture.login->SetText(QStringLiteral("reader"));
+	QByteArray readerToken;
+	QString readerError;
+	std::unique_ptr<QThread> readerThreadPtr(QThread::create([&fixture, &readerToken, &readerError](){
+		readerToken = fixture.RequestToken(&readerError);
+	}));
+	readerThreadPtr->start();
+
+	// The request of the new login comes while the sign-in of the previous one waits for its answer
+	QTest::qWait(200);
+	firstSignInGate.release();
+
+	QVERIFY(previousThreadPtr->wait(5000));
+	QVERIFY(readerThreadPtr->wait(5000));
+
+	QCOMPARE(previousToken, isFirstSignInRefused ? QByteArray() : QByteArrayLiteral("token-1"));
+	QVERIFY2(!readerToken.isEmpty(), qPrintable(readerError));
+	QVERIFY(readerToken != previousToken);
+	QCOMPARE(fixture.session->GetToken(QByteArray()), readerToken);
+
+	const QList<CScriptedSignInClientComp::SentSignIn> signIns = fixture.client->GetSentSignIns();
+	QCOMPARE(signIns.size(), 2);
+	QCOMPARE(signIns[0].login, QStringLiteral("service"));
+	QCOMPARE(signIns[1].login, QStringLiteral("reader"));
+}
+
+
 // A synchronous sign-in waits in a nested event loop of its thread; a request that comes from that loop fails at once instead of blocking the thread for ever
 void CRemoteSessionTest::RequestFromInsideTheSignInFailsTest()
 {
