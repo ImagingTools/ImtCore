@@ -16929,8 +16929,8 @@
         <translation>??????</translation>
     </message>
     <message>
-        <source>The template is empty</source>
-        <translation>Шаблон пуст</translation>
+        <source>No roles are given yet</source>
+        <translation>Роли ещё не выбраны</translation>
     </message>
     <message>
         <source>Save the role to give the changed template</source>
@@ -16953,8 +16953,8 @@
         <translation>Ничего не найдено</translation>
     </message>
     <message>
-        <source>Choose permissions</source>
-        <translation>Выбрать права</translation>
+        <source>Choose roles</source>
+        <translation>Выбрать роли</translation>
     </message>
     <message>
         <source>Clear</source>
@@ -16968,16 +16968,16 @@
 <context>
     <name>PartyRoleTemplatePage</name>
     <message>
-        <source>None</source>
-        <translation>Нет</translation>
+        <source>Not available</source>
+        <translation>Недоступна</translation>
     </message>
     <message>
         <source>Give automatically when a contract is signed</source>
         <translation>Выдавать автоматически при подписании контракта</translation>
     </message>
     <message>
-        <source>A party in this role receives the template when your organization signs a contract. Changes of the template and of its roles reach every contract it was given in.</source>
-        <translation>Сторона в этой роли получает шаблон, когда ваша организация подписывает контракт. Изменения шаблона и его ролей доходят до всех контрактов, где он выдан.</translation>
+        <source>A party in this role receives these roles when your organization signs a contract. Changes of the roles reach every contract they were given in.</source>
+        <translation>Сторона в этой роли получает эти роли, когда ваша организация подписывает контракт. Изменения ролей доходят до всех контрактов, где они выданы.</translation>
     </message>
     <message>
         <source>Gives %1 permissions, %2 stay out</source>
@@ -16986,6 +16986,10 @@
     <message>
         <source>Gives %1 permissions</source>
         <translation>Выдаёт прав: %1</translation>
+    </message>
+    <message>
+        <source>Filter the roles...</source>
+        <translation>Поиск ролей...</translation>
     </message>
     <message>
         <source>Role</source>
@@ -17004,8 +17008,32 @@
         <translation>Не выдаются в контрактах</translation>
     </message>
     <message>
-        <source>Your organization has no roles in this product. They are created on the page Roles.</source>
-        <translation>У вашей организации нет ролей в этом продукте. Они создаются на странице «Роли».</translation>
+        <source>No roles are given yet. Add roles of your organization.</source>
+        <translation>Роли ещё не выбраны. Добавьте роли вашей организации.</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>+ Add roles</source>
+        <translation>+ Добавить роли</translation>
+    </message>
+    <message>
+        <source>Type or choose a role</source>
+        <translation>Введите или выберите роль</translation>
+    </message>
+    <message>
+        <source>No other roles of your organization in this product</source>
+        <translation>Других ролей вашей организации в этом продукте нет</translation>
+    </message>
+    <message>
+        <source>Create a role</source>
+        <translation>Создать роль</translation>
+    </message>
+    <message>
+        <source>Add (%1)</source>
+        <translation>Добавить (%1)</translation>
     </message>
 </context>
 <context>
@@ -17134,8 +17162,16 @@
         <translation>Парная роль</translation>
     </message>
     <message>
-        <source>Template of permissions</source>
-        <translation>?????? ????</translation>
+        <source>Roles to give</source>
+        <translation>Выдаваемые роли</translation>
+    </message>
+    <message>
+        <source>Create a role</source>
+        <translation>Создать роль</translation>
+    </message>
+    <message>
+        <source>The roles to give are not saved. Leave this role and lose them?</source>
+        <translation>Выдаваемые роли не сохранены. Уйти из этой роли и потерять их?</translation>
     </message>
     <message>
         <source>Contracts</source>

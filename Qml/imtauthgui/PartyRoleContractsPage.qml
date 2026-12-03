@@ -52,7 +52,7 @@ Item {
 
 	readonly property bool __isTemplateWarning: !contractsPage.__hasTemplate || contractsPage.__isTemplateChanged
 	readonly property string __statusText: !contractsPage.__hasTemplate
-		? qsTr("The template is empty")
+		? qsTr("No roles are given yet")
 		: contractsPage.__isTemplateChanged ? qsTr("Save the role to give the changed template")
 		: contractsPage.__isGiving ? qsTr("Giving...") : contractsPage.__summary
 
@@ -354,7 +354,7 @@ Item {
 			Text {
 				anchors.verticalCenter: parent.verticalCenter
 				visible: !contractsPage.__hasTemplate
-				text: qsTr("Choose permissions")
+				text: qsTr("Choose roles")
 				font.pixelSize: Style.fontSizeS
 				color: Style.linkColor
 

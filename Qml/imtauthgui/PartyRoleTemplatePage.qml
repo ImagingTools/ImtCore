@@ -4,15 +4,18 @@ import Acf 1.0
 import com.imtcore.imtqml 1.0
 import imtgui 1.0
 import imtcontrols 1.0
+import imtcolgui 1.0
 import imtauthgui 1.0
 
 /**
  * PartyRoleTemplatePage
  *
- * The template of a role of the parties, a page of PartyRoleView: the roles of the organization a party in the role
- * is given, ticked in a list of them like the lists of the members, roles and groups. A party receives the permissions
- * of the ticked roles, of their included roles too, the organization may give in a contract; the others stay out and
- * are counted in their row. The permissions given follow the roles: a change of a role reaches every contract.
+ * The roles of the organization a party in a role of the parties is given (its template), a page of PartyRoleView,
+ * listed like the roles of the organization: a search box with the commands on its line and SimpleCollectionTable.
+ * "Add roles" offers the other roles of the organization in a popup, and a new role is created from there when
+ * the user may create roles. A party receives the permissions of the roles, of their included roles too,
+ * the organization may give in a contract; the others stay out and are counted in their row.
+ * The permissions given follow the roles: a change of a role reaches every contract.
  */
 Item {
 	id: templatePage
@@ -24,10 +27,12 @@ Item {
 
 	readonly property var __client: templatePage.roleView ? templatePage.roleView.contractsApiClient : null
 	readonly property bool __isChangeable: templatePage.roleView ? templatePage.roleView.isChangeable : false
+	readonly property int __selectedCount: rolesTable.selectionManager ? rolesTable.selectionManager.selectedIds.length : 0
 
 	property bool __isLoading: true
+	property string __filterText: ""
 	property var __rows: []
-	// What the ticked roles give, and what of them stays out
+	// What the roles give, and what of them stays out
 	property int __givenCount: 0
 	property int __excludedCount: 0
 
@@ -40,29 +45,39 @@ Item {
 		templatePage.roleView.isTemplateAutoGiven = autoGivenSwitch.checked
 	}
 
-	function __fillRows() {
+	function __grantableRole(roleId) {
 		var roles = templatePage.__client ? (templatePage.__client.grantableRoles || []) : []
+		for (var i = 0; i < roles.length; i++) {
+			if (roles[i].roleId === roleId)
+				return roles[i]
+		}
+		return null
+	}
+
+	// The roles given, a role removed or of another product too: it is shown to be taken out
+	function __fillRows() {
 		var grantedRoleIds = templatePage.roleView.grantedRoleIds
+		var text = templatePage.__filterText.toLowerCase()
 		var given = {}
 		var excluded = {}
 		var rows = []
-		for (var i = 0; i < roles.length; i++) {
-			var role = roles[i]
-			var isChecked = grantedRoleIds.indexOf(role.roleId) >= 0
-			var permissionIds = role.permissionIds || []
-			var excludedPermissionIds = role.excludedPermissionIds || []
-			if (isChecked) {
-				for (var p = 0; p < permissionIds.length; p++)
-					given[permissionIds[p]] = true
-				for (var e = 0; e < excludedPermissionIds.length; e++)
-					excluded[excludedPermissionIds[e]] = true
-			}
-			rows.push({"id": role.roleId,
-					   "roleId": role.roleId,
-					   "isChecked": isChecked,
-					   "name": role.name || role.roleId,
-					   "description": role.description || "",
-					   "permissions": permissionIds.length > 0 ? String(permissionIds.length) : qsTr("None"),
+		for (var i = 0; i < grantedRoleIds.length; i++) {
+			var role = templatePage.__grantableRole(grantedRoleIds[i])
+			var permissionIds = role ? (role.permissionIds || []) : []
+			var excludedPermissionIds = role ? (role.excludedPermissionIds || []) : []
+			for (var p = 0; p < permissionIds.length; p++)
+				given[permissionIds[p]] = true
+			for (var e = 0; e < excludedPermissionIds.length; e++)
+				excluded[excludedPermissionIds[e]] = true
+
+			var name = role ? (role.name || role.roleId) : grantedRoleIds[i]
+			var description = role ? (role.description || "") : ""
+			if (text !== "" && name.toLowerCase().indexOf(text) < 0 && description.toLowerCase().indexOf(text) < 0)
+				continue
+			rows.push({"id": grantedRoleIds[i],
+					   "name": name,
+					   "description": description,
+					   "permissions": role ? String(permissionIds.length) : qsTr("Not available"),
 					   "excluded": excludedPermissionIds.length > 0 ? String(excludedPermissionIds.length) : ""})
 		}
 		templatePage.__rows = rows
@@ -75,17 +90,48 @@ Item {
 		return item
 	}
 
-	function setChecked(row, isChecked) {
+	function addRoles(roleIds) {
 		var grantedRoleIds = templatePage.roleView.grantedRoleIds.slice()
-		var index = grantedRoleIds.indexOf(row.roleId)
-		if (isChecked && index < 0)
-			grantedRoleIds.push(row.roleId)
-		else if (!isChecked && index >= 0)
-			grantedRoleIds.splice(index, 1)
-		else
-			return
+		for (var i = 0; i < roleIds.length; i++) {
+			if (grantedRoleIds.indexOf(roleIds[i]) < 0)
+				grantedRoleIds.push(roleIds[i])
+		}
 		templatePage.roleView.grantedRoleIds = grantedRoleIds
 		templatePage.__fillRows()
+	}
+
+	function removeRoles(roleIds) {
+		var grantedRoleIds = []
+		for (var i = 0; i < templatePage.roleView.grantedRoleIds.length; i++) {
+			if (roleIds.indexOf(templatePage.roleView.grantedRoleIds[i]) < 0)
+				grantedRoleIds.push(templatePage.roleView.grantedRoleIds[i])
+		}
+		templatePage.roleView.grantedRoleIds = grantedRoleIds
+		templatePage.__fillRows()
+	}
+
+	// The roles of the organization not given yet, as the popup takes them
+	function __availableItems() {
+		var roles = templatePage.__client ? (templatePage.__client.grantableRoles || []) : []
+		var items = []
+		for (var i = 0; i < roles.length; i++) {
+			if (templatePage.roleView.grantedRoleIds.indexOf(roles[i].roleId) >= 0)
+				continue
+			items.push({"id": roles[i].roleId, "title": roles[i].name || roles[i].roleId, "description": roles[i].description || ""})
+		}
+		return items
+	}
+
+	function openAddRoles() {
+		availableRolesProvider.clearSelection()
+		availableRolesProvider.sourceItems = templatePage.__availableItems()
+		var point = addRolesCommand.mapToItem(null, 0, addRolesCommand.height)
+		ModalDialogManager.openDialog(addRolesPopupComp, {"x": point.x, "y": point.y})
+	}
+
+	ArrayFilterableSelectDataProvider {
+		id: availableRolesProvider
+		multiSelect: true
 	}
 
 	Connections {
@@ -102,7 +148,7 @@ Item {
 		}
 	}
 
-	// One line above the roles: giving by itself and what the template gives
+	// One line above the roles: giving by itself and what the roles give
 	Item {
 		id: templateHeader
 
@@ -123,7 +169,7 @@ Item {
 
 			height: Style.controlHeightS
 			text: qsTr("Give automatically when a contract is signed")
-			tooltipText: qsTr("A party in this role receives the template when your organization signs a contract. Changes of the template and of its roles reach every contract it was given in.")
+			tooltipText: qsTr("A party in this role receives these roles when your organization signs a contract. Changes of the roles reach every contract they were given in.")
 			readOnly: !templatePage.__isChangeable || templatePage.roleView.grantedRoleIds.length === 0
 
 			onCheckedChanged: {
@@ -155,62 +201,132 @@ Item {
 
 		horizontalMargin: 0
 		maximumWidth: rolesTable.width
-		filterEnabled: false
-		selectionEnabled: false
+		filterPlaceholder: qsTr("Filter the roles...")
+		filterRightInset: commandsRow.width + Style.marginL
+		selectionEnabled: templatePage.__isChangeable
 		actionHandler: templatePage
 		model: templatePage.__rows
-		columnIds: ["isChecked", "name", "description", "permissions", "excluded"]
-		columnNames: ["", qsTr("Role"), qsTr("Description"), qsTr("Permissions"), qsTr("Not given in contracts")]
-		columnDelegateIds: ["isChecked"]
-		columnDelegateComponents: [checkedCellComp]
-		emptyText: qsTr("Your organization has no roles in this product. They are created on the page Roles.")
+		columnIds: ["name", "description", "permissions", "excluded"]
+		columnNames: [qsTr("Role"), qsTr("Description"), qsTr("Permissions"), qsTr("Not given in contracts")]
+		emptyText: qsTr("No roles are given yet. Add roles of your organization.")
 		initialLoading: templatePage.__isLoading
 
-		Component.onCompleted: {
-			columnWidthTimer.start()
+		onFilterChanged: {
+			templatePage.__filterText = text
+			templatePage.__fillRows()
 		}
 	}
 
-	// The check box needs a narrow column. Applied once SimpleCollectionTable has built its headers.
-	Timer {
-		id: columnWidthTimer
+	// The commands on the line of the search box, like SimpleCollectionPage
+	Row {
+		id: commandsRow
 
-		interval: 0
+		anchors.top: rolesTable.top
+		anchors.topMargin: Style.marginM
+		anchors.right: rolesTable.right
+		height: Style.controlHeightM
+		spacing: Style.marginL
+		visible: templatePage.__isChangeable
 
-		onTriggered: {
-			var table = rolesTable.table
-			table.setWidth()
-			var checkedIndex = table.getHeaderIndex("isChecked")
-			var nameIndex = table.getHeaderIndex("name")
-			var descriptionIndex = table.getHeaderIndex("description")
-			if (checkedIndex >= 0 && table.widthDecorator.getItemsCount() > Math.max(checkedIndex, nameIndex, descriptionIndex)) {
-				table.widthDecorator.setData("Width", Style.controlHeightM + 2 * Style.marginM, checkedIndex)
-				table.widthDecorator.setData("WidthPercent", -1, checkedIndex)
-				table.widthDecorator.setData("WidthPercent", 25, nameIndex)
-				table.widthDecorator.setData("WidthPercent", 40, descriptionIndex)
-				table.setWidth()
+		Text {
+			id: removeCommand
+
+			anchors.verticalCenter: parent.verticalCenter
+			text: qsTr("Remove")
+			font.pixelSize: Style.fontSizeM
+			font.bold: true
+			color: templatePage.__selectedCount > 0 ? Style.errorColor : Style.inactiveTextColor
+			opacity: templatePage.__selectedCount > 0 ? 1.0 : 0.5
+
+			MouseArea {
+				anchors.fill: parent
+				enabled: templatePage.__selectedCount > 0
+				cursorShape: templatePage.__selectedCount > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
+				onClicked: {
+					templatePage.removeRoles(rolesTable.selectionManager.selectedIds.slice())
+				}
+			}
+		}
+
+		Text {
+			id: addRolesCommand
+
+			anchors.verticalCenter: parent.verticalCenter
+			text: qsTr("+ Add roles")
+			font.pixelSize: Style.fontSizeM
+			font.bold: true
+			color: Style.linkColor
+
+			MouseArea {
+				anchors.fill: parent
+				cursorShape: Qt.PointingHandCursor
+				onClicked: {
+					templatePage.openAddRoles()
+				}
 			}
 		}
 	}
 
+	// --- The roles of the organization to add ---
 	Component {
-		id: checkedCellComp
+		id: addRolesPopupComp
 
-		TableCellDelegateBase {
-			id: checkedCell
+		FilterableSelectPopup {
+			id: addRolesPopup
 
-			readonly property var rowData: checkedCell.getRowData()
+			dataProvider: availableRolesProvider
+			itemWidth: Style.sizeHintXS
+			showCheckBox: true
+			filterPlaceholder: qsTr("Type or choose a role")
+			emptyText: qsTr("No other roles of your organization in this product")
 
-			CheckBox {
-				anchors.verticalCenter: parent.verticalCenter
-				anchors.left: parent.left
-				anchors.leftMargin: Style.marginM
-				enabled: templatePage.__isChangeable
-				checkState: checkedCell.rowData && checkedCell.rowData.isChecked ? Qt.Checked : Qt.Unchecked
-				onCheckStateChanged: {
-					if (checkedCell.rowData && templatePage.__isChangeable)
-						templatePage.setChecked(checkedCell.rowData, checkState === Qt.Checked)
+			// The roles ticked in the popup; they are added only on the button Add
+			property var newSelection: []
+
+			footerComponent: Component {
+				Item {
+					height: addButton.height
+
+					// The keyboard of the popup reaches the button Add after the list
+					property Item keyboardItem: addButton
+
+					Text {
+						id: createRoleLink
+
+						anchors.left: parent.left
+						anchors.verticalCenter: parent.verticalCenter
+						visible: templatePage.roleView.canCreateOrganizationRoles
+						text: qsTr("Create a role")
+						font.pixelSize: Style.fontSizeM
+						color: Style.linkColor
+
+						MouseArea {
+							anchors.fill: parent
+							cursorShape: Qt.PointingHandCursor
+							onClicked: {
+								addRolesPopup.closePopup()
+								templatePage.roleView.requestOrganizationRoleCreation()
+							}
+						}
+					}
+
+					Button {
+						id: addButton
+
+						anchors.right: parent.right
+						text: qsTr("Add (%1)").arg(addRolesPopup.newSelection.length)
+						variant: "primary"
+						enabled: addRolesPopup.newSelection.length > 0
+						onClicked: {
+							templatePage.addRoles(addRolesPopup.newSelection)
+							addRolesPopup.closePopup()
+						}
+					}
 				}
+			}
+
+			onSelectionChanged: {
+				addRolesPopup.newSelection = selectedIds.slice()
 			}
 		}
 	}

@@ -28,6 +28,9 @@ SimpleCollectionPage {
 	// ContractsApiClient
 	property var contractsApiClient: null
 
+	// A role of the parties asks for a new role of the organization, created on the page Roles
+	signal organizationRoleCreationRequested()
+
 	readonly property string __tenantId: rolesPage.model && rolesPage.model.m_id ? String(rolesPage.model.m_id) : ""
 	readonly property bool __canEditRoles: rolesPage.stateManager ? rolesPage.stateManager.canEditPartyRoles : false
 
@@ -156,6 +159,11 @@ SimpleCollectionPage {
 			contractsApiClient: rolesPage.contractsApiClient
 			canEdit: rolesPage.__canEditRoles
 			canGive: rolesPage.stateManager ? rolesPage.stateManager.canGiveContractPermissions : false
+			canCreateOrganizationRoles: rolesPage.stateManager ? rolesPage.stateManager.canCreateOrganizationRoles : false
+
+			onOrganizationRoleCreationRequested: {
+				rolesPage.organizationRoleCreationRequested()
+			}
 		}
 	}
 }

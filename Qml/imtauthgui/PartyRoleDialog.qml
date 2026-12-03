@@ -28,6 +28,10 @@ Dialog {
 	property var contractsApiClient: null
 	property bool canEdit: false
 	property bool canGive: false
+	property bool canCreateOrganizationRoles: false
+
+	// The dialog is closed for a new role of the organization, created on the page Roles
+	signal organizationRoleCreationRequested()
 
 	readonly property var __role: roleDialog.__findRole(roleDialog.itemId)
 	readonly property bool __isEditable: roleDialog.canEdit
@@ -113,6 +117,12 @@ Dialog {
 				contractsApiClient: roleDialog.contractsApiClient
 				canEdit: roleDialog.canEdit
 				canGive: roleDialog.canGive
+				canCreateOrganizationRoles: roleDialog.canCreateOrganizationRoles
+
+				onOrganizationRoleCreationRequested: {
+					roleDialog.organizationRoleCreationRequested()
+					roleDialog.finished(Enums.close)
+				}
 			}
 		}
 	}

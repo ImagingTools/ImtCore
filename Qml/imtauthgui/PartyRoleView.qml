@@ -26,6 +26,11 @@ Item {
 	property bool canEdit: false
 	// The organization may give its permissions to the parties of its contracts
 	property bool canGive: false
+	// The user may create roles of the organization: the template offers to create one
+	property bool canCreateOrganizationRoles: false
+
+	// A new role of the organization is to be created; the role of the parties is left for it
+	signal organizationRoleCreationRequested()
 
 	readonly property bool isNew: roleView.role === null
 	readonly property bool isEditable: roleView.canEdit && (roleView.isNew || (!roleView.role.isSystem && roleView.role.ownerTenantId === roleView.tenantId))
@@ -118,9 +123,23 @@ Item {
 		}
 	}
 
-	// Opens the page Template of permissions, e.g. from the page Contracts when the template is empty
+	// Opens the page Roles to give, e.g. from the page Contracts when no roles are given
 	function openTemplatePage() {
 		multiPageView.activatePage(multiPageView.getIndexById("Template"))
+	}
+
+	// The role of the parties is left for the new role of the organization: the roles chosen and not saved are lost
+	function requestOrganizationRoleCreation() {
+		if (!roleView.isTemplateChanged) {
+			roleView.organizationRoleCreationRequested()
+			return
+		}
+		ModalDialogManager.showConfirmationDialog(qsTr("Create a role"),
+												  qsTr("The roles to give are not saved. Leave this role and lose them?"),
+												  function(result) {
+													  if (result === Enums.yes)
+														  roleView.organizationRoleCreationRequested()
+												  })
 	}
 
 	// The template is chosen in an own role of the organization only: a system role or another one has nothing to show
@@ -147,7 +166,7 @@ Item {
 		if (hasTemplate)
 			multiPageView.removePage("Template")
 		if (roleView.isTemplatePageShown)
-			multiPageView.addPage("Template", qsTr("Template of permissions"), templatePageComp, "Icons/Key")
+			multiPageView.addPage("Template", qsTr("Roles to give"), templatePageComp, "Icons/Key")
 		if (roleView.isContractsPageShown)
 			multiPageView.addPage("Contracts", qsTr("Contracts"), contractsPageComp, "Icons/Assignment")
 		// A removed page rebuilds the pages: the current one is shown again
@@ -356,7 +375,7 @@ Item {
 		}
 	}
 
-	// --- Template of permissions: the roles of the organization a party in the role is given ---
+	// --- Roles to give: the roles of the organization a party in the role is given ---
 	Component {
 		id: templatePageComp
 

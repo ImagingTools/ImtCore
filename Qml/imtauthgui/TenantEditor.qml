@@ -676,6 +676,13 @@ DocumentViewBase {
 			contractsApiClient: container.contractsApiClient
 			headerHost: container.__headerHost ? container : null
 			editorHost: container.__headerHost ? container : null
+
+			onOrganizationRoleCreationRequested: {
+				container.__openPage("Roles")
+				var rolesPage = multiPageView.getPageById("Roles")
+				if (rolesPage)
+					rolesPage.openCreate()
+			}
 		}
 	}
 

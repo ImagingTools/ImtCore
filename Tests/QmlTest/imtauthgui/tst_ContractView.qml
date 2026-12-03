@@ -512,26 +512,46 @@ TestCase {
 		verify(!/templatePermissionIds/.test(query), query)
 	}
 
-	// The page of the template counts what the ticked roles give and what of them stays out; a tick changes the roles of the form
-	function test_theTemplatePageCountsWhatTheRolesGive(){
+	// The page lists the roles given only and counts what they give; the others are offered to add, a role
+	// read no more stays listed to be removed
+	function test_theTemplatePageListsTheRolesGiven(){
 		let client = createTemporaryObject(grantableClientComp, testCase)
-		let form = createTemporaryObject(roleFormComp, testCase, {"contractsApiClient": client, "grantedRoleIds": ["operator"]})
+		let form = createTemporaryObject(roleFormComp, testCase, {"contractsApiClient": client, "grantedRoleIds": ["operator", "removed"]})
 		let page = createTemporaryObject(templatePageComp, testCase, {"roleView": form})
 		verify(page.__isLoading, "The roles are being read")
 
 		client.grantableRoles = [{"roleId": "operator", "name": "Operator", "permissionIds": ["a", "b"], "excludedPermissionIds": ["admin"]},
-			{"roleId": "viewer", "name": "Viewer", "permissionIds": ["a"], "excludedPermissionIds": []}]
+			{"roleId": "viewer", "name": "Viewer", "description": "Reads", "permissionIds": ["a"], "excludedPermissionIds": []}]
 		client.grantableRolesReceived()
 		verify(!page.__isLoading)
 		compare(page.__rows.length, 2)
+		compare(page.__rows[0].name, "Operator")
+		compare(page.__rows[1].id, "removed")
+		compare(page.__rows[1].permissions, "Not available")
 		compare(page.__givenCount, 2)
 		compare(page.__excludedCount, 1)
 
-		page.setChecked(page.__rows[1], true)
-		compare(form.grantedRoleIds, ["operator", "viewer"])
+		let available = page.__availableItems()
+		compare(available.length, 1, "The roles given are not offered again")
+		compare(available[0].id, "viewer")
+		compare(available[0].title, "Viewer")
+
+		page.addRoles(["viewer", "operator"])
+		compare(form.grantedRoleIds, ["operator", "removed", "viewer"])
+		compare(page.__rows.length, 3)
 		compare(page.__givenCount, 2, "The viewer gives nothing the operator does not")
-		page.setChecked(page.__rows[0], false)
+		compare(page.__availableItems().length, 0)
+
+		page.__filterText = "read"
+		page.__fillRows()
+		compare(page.__rows.length, 1, "The filter matches the description")
+		compare(page.__rows[0].id, "viewer")
+		compare(page.__givenCount, 2, "The filter changes the rows, not what the roles give")
+
+		page.__filterText = ""
+		page.removeRoles(["operator", "removed"])
 		compare(form.grantedRoleIds, ["viewer"])
+		compare(page.__rows.length, 1)
 		compare(page.__givenCount, 1)
 		compare(page.__excludedCount, 0)
 	}
@@ -555,6 +575,7 @@ TestCase {
 			property var grantedRoleIds: []
 			property bool isTemplateAutoGiven: false
 			property bool isChangeable: true
+			property bool canCreateOrganizationRoles: false
 		}
 	}
 

@@ -16387,8 +16387,8 @@
         <translation>Vorlage</translation>
     </message>
     <message>
-        <source>The template is empty</source>
-        <translation>Die Vorlage ist leer</translation>
+        <source>No roles are given yet</source>
+        <translation>Noch keine Rollen gewählt</translation>
     </message>
     <message>
         <source>Save the role to give the changed template</source>
@@ -16411,8 +16411,8 @@
         <translation>Nichts gefunden</translation>
     </message>
     <message>
-        <source>Choose permissions</source>
-        <translation>Berechtigungen wählen</translation>
+        <source>Choose roles</source>
+        <translation>Rollen wählen</translation>
     </message>
     <message>
         <source>Clear</source>
@@ -16426,16 +16426,16 @@
 <context>
     <name>PartyRoleTemplatePage</name>
     <message>
-        <source>None</source>
-        <translation>Keine</translation>
+        <source>Not available</source>
+        <translation>Nicht verfügbar</translation>
     </message>
     <message>
         <source>Give automatically when a contract is signed</source>
         <translation>Automatisch vergeben, wenn ein Vertrag unterzeichnet wird</translation>
     </message>
     <message>
-        <source>A party in this role receives the template when your organization signs a contract. Changes of the template and of its roles reach every contract it was given in.</source>
-        <translation>Eine Partei in dieser Rolle erhält die Vorlage, wenn Ihre Organisation einen Vertrag unterzeichnet. Änderungen der Vorlage und ihrer Rollen erreichen jeden Vertrag, in dem sie vergeben wurde.</translation>
+        <source>A party in this role receives these roles when your organization signs a contract. Changes of the roles reach every contract they were given in.</source>
+        <translation>Eine Partei in dieser Rolle erhält diese Rollen, wenn Ihre Organisation einen Vertrag unterzeichnet. Änderungen der Rollen erreichen jeden Vertrag, in dem sie vergeben wurden.</translation>
     </message>
     <message>
         <source>Gives %1 permissions, %2 stay out</source>
@@ -16444,6 +16444,10 @@
     <message>
         <source>Gives %1 permissions</source>
         <translation>Vergibt %1 Berechtigungen</translation>
+    </message>
+    <message>
+        <source>Filter the roles...</source>
+        <translation>Rollen filtern...</translation>
     </message>
     <message>
         <source>Role</source>
@@ -16462,8 +16466,32 @@
         <translation>In Verträgen nicht vergeben</translation>
     </message>
     <message>
-        <source>Your organization has no roles in this product. They are created on the page Roles.</source>
-        <translation>Ihre Organisation hat keine Rollen in diesem Produkt. Sie werden auf der Seite Rollen angelegt.</translation>
+        <source>No roles are given yet. Add roles of your organization.</source>
+        <translation>Noch keine Rollen gewählt. Fügen Sie Rollen Ihrer Organisation hinzu.</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Entfernen</translation>
+    </message>
+    <message>
+        <source>+ Add roles</source>
+        <translation>+ Rollen hinzufügen</translation>
+    </message>
+    <message>
+        <source>Type or choose a role</source>
+        <translation>Rolle eingeben oder wählen</translation>
+    </message>
+    <message>
+        <source>No other roles of your organization in this product</source>
+        <translation>Keine weiteren Rollen Ihrer Organisation in diesem Produkt</translation>
+    </message>
+    <message>
+        <source>Create a role</source>
+        <translation>Rolle anlegen</translation>
+    </message>
+    <message>
+        <source>Add (%1)</source>
+        <translation>Hinzufügen (%1)</translation>
     </message>
 </context>
 <context>
@@ -16592,8 +16620,16 @@
         <translation>Gegenrolle</translation>
     </message>
     <message>
-        <source>Template of permissions</source>
-        <translation>Berechtigungsvorlage</translation>
+        <source>Roles to give</source>
+        <translation>Zu vergebende Rollen</translation>
+    </message>
+    <message>
+        <source>Create a role</source>
+        <translation>Rolle anlegen</translation>
+    </message>
+    <message>
+        <source>The roles to give are not saved. Leave this role and lose them?</source>
+        <translation>Die zu vergebenden Rollen sind nicht gespeichert. Diese Rolle verlassen und sie verwerfen?</translation>
     </message>
     <message>
         <source>Contracts</source>
