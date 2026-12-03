@@ -76,10 +76,19 @@ ContractsApiClient {
 					   {"tenantId": tenantId, "contractId": contractId, "reason": reason || "", "isImmediate": isImmediate === true})
 	}
 
-	function givePermissions(tenantId, contractId, granteeTenantId, permissionIds, validUntil, comment) {
+	function givePermissions(tenantId, contractId, granteeTenantId, permissionIds, validUntil, comment, templateRoleId) {
 		root.__enqueue(ImtauthContractsSdlCommandIds.s_giveContractPermissions, "contract", root.__giveInputComp,
-					   {"tenantId": tenantId, "contractId": contractId, "granteeTenantId": granteeTenantId,
-						"permissionIds": permissionIds, "validUntil": validUntil || "", "comment": comment || ""})
+					   {"tenantId": tenantId, "contractId": contractId, "granteeTenantId": granteeTenantId, "templateRoleId": templateRoleId || "",
+						"permissionIds": templateRoleId ? [] : permissionIds, "validUntil": validUntil || "", "comment": comment || ""})
+	}
+
+	function fetchAllocationTargets(tenantId, templateRoleId) {
+		root.__send(root.__getAllocationTargetsRequest, root.__allocationTargetsInputComp, {"tenantId": tenantId, "templateRoleId": templateRoleId || ""})
+	}
+
+	function givePermissionsToMany(tenantId, templateRoleId, targets) {
+		root.__enqueue(ImtauthContractsSdlCommandIds.s_giveContractPermissionsToMany, "allocations", root.__giveToManyInputComp,
+					   {"tenantId": tenantId, "templateRoleId": templateRoleId, "targets": targets})
 	}
 
 	function withdrawPermissions(tenantId, contractId, allocationId) {
@@ -237,6 +246,9 @@ ContractsApiClient {
 		else if (kind === "contract") {
 			root.commandSucceeded(command, itemId, revision)
 		}
+		else if (kind === "allocations") {
+			root.permissionsGivenToMany(root.__lastResults)
+		}
 		else if (kind === "Directory") {
 			root.directoryProfileSaved()
 		}
@@ -245,6 +257,8 @@ ContractsApiClient {
 		}
 		root.__sendNextCommand()
 	}
+
+	property var __lastResults: []
 
 	property GqlSdlRequestSender __commandRequest: GqlSdlRequestSender {
 		permissionPath: root.permissionPath
@@ -260,6 +274,10 @@ ContractsApiClient {
 				root.__finishCommand(false, "", 0, errorMessage)
 				return
 			}
+			root.__lastResults = data.results || []
+			if (root.__runningKind === "PartyRoles")
+				root.templateSyncResult = {"changedAllocationCount": data.changedAllocationCount || 0,
+										   "failedAllocationMessages": data.failedAllocationMessages || []}
 			var itemId = data.contractId || data.itemId || ""
 			root.__finishCommand(true, itemId, data.revision || 0, "")
 		}
@@ -347,6 +365,24 @@ ContractsApiClient {
 			}
 			root.partyCandidates = data.candidates || []
 			root.partyCandidatesReceived()
+		}
+
+		function onError(message, type) {
+			root.__readFailed(message)
+		}
+	}
+
+	property GqlSdlRequestSender __getAllocationTargetsRequest: GqlSdlRequestSender {
+		permissionPath: root.permissionPath
+		gqlCommandId: ImtauthContractsSdlCommandIds.s_getContractAllocationTargets
+
+		function onResult(data) {
+			if (!data || (data.errorMessage && data.errorMessage !== "")) {
+				root.__readFailed(data ? data.errorMessage : qsTr("The server returned no data. Please try again."))
+				return
+			}
+			root.allocationTargets = data.targets || []
+			root.allocationTargetsReceived()
 		}
 
 		function onError(message, type) {
@@ -454,6 +490,8 @@ ContractsApiClient {
 	property Component __signInputComp: Component { SignContractInput {} }
 	property Component __noticeInputComp: Component { GiveContractNoticeInput {} }
 	property Component __giveInputComp: Component { GiveContractPermissionsInput {} }
+	property Component __giveToManyInputComp: Component { GiveContractPermissionsToManyInput {} }
+	property Component __allocationTargetsInputComp: Component { GetContractAllocationTargetsInput {} }
 	property Component __withdrawInputComp: Component { WithdrawContractPermissionsInput {} }
 	property Component __attachmentInputComp: Component { AddContractAttachmentInput {} }
 	property Component __getAttachmentInputComp: Component { GetContractAttachmentInput {} }

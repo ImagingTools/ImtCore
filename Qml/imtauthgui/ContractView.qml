@@ -707,12 +707,12 @@ ViewBase {
 		&& contractView.myParty !== null && contractView.myPartyState !== "Declined" && contractView.myPartyState !== "Withdrawn"
 		&& ["Cancelled", "Expired", "Terminated", "Superseded"].indexOf(contractView.contractState) < 0
 
-	function givePermissions(granteeTenantId, permissionIds, validUntil, comment) {
+	function givePermissions(granteeTenantId, templateRoleId, permissionIds, validUntil, comment) {
 		if (!contractView.contractsApiClient || contractView.__busy)
 			return
 		contractView.__busy = true
 		contractView.contractsApiClient.givePermissions(contractView.tenantId, contractView.__currentId, granteeTenantId,
-														permissionIds, validUntil, comment)
+														permissionIds, validUntil, comment, templateRoleId)
 	}
 
 	function withdrawPermissions(allocationId) {
@@ -1204,6 +1204,8 @@ ViewBase {
 				}
 				ModalDialogManager.openDialog(allocationDialogComp, {"partners": partners,
 																	 "tenantApiClient": contractView.tenantApiClient,
+																	 "templateRoles": ContractTexts.templateRoles(contractView.contractsApiClient ? contractView.contractsApiClient.partyRoles : [],
+																												  contractView.tenantId),
 																	 "scopeIds": contractView.stateManager && contractView.stateManager.tenantData
 																		 ? (contractView.stateManager.tenantData.m_tenantPermissions || []) : []})
 			}
@@ -1417,7 +1419,7 @@ ViewBase {
 				var content = allocationDialog.contentItem
 				if (buttonId != Enums.ok || !content)
 					return
-				contractView.givePermissions(content.granteeTenantId, content.permissionIds, content.validUntil(), content.comment)
+				contractView.givePermissions(content.granteeTenantId, content.templateRoleId, content.permissionIds, content.validUntil(), content.comment)
 			}
 		}
 	}

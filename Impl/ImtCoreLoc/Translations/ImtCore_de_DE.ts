@@ -10533,6 +10533,77 @@
     </message>
 </context>
 <context>
+    <name>ContractAllocationBulkDialog</name>
+    <message>
+        <source>Give the template to the parties of contracts</source>
+        <translation>Die Vorlage an die Parteien von Vertr?gen vergeben</translation>
+    </message>
+    <message>
+        <source>Give</source>
+        <translation>Vergeben</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Schlie?en</translation>
+    </message>
+    <message>
+        <source>Refused: %1</source>
+        <translation>Abgelehnt: %1</translation>
+    </message>
+    <message>
+        <source>Given now</source>
+        <translation>Jetzt vergeben</translation>
+    </message>
+    <message>
+        <source>Given</source>
+        <translation>Vergeben</translation>
+    </message>
+    <message>
+        <source>Draft</source>
+        <translation>Entwurf</translation>
+    </message>
+    <message>
+        <source>The template of the role %1 is given to the ticked parties. The permissions then follow the template: a change of the role changes them in every contract. The parties in this role that have no template yet are ticked; each receiving organization gives the permissions to its groups.</source>
+        <translation>Die Vorlage der Rolle %1 wird an die markierten Parteien vergeben. Die Berechtigungen folgen dann der Vorlage: eine ?nderung der Rolle ?ndert sie in jedem Vertrag. Markiert sind die Parteien in dieser Rolle, die die Vorlage noch nicht haben; jede empfangende Organisation gibt die Berechtigungen an ihre Gruppen weiter.</translation>
+    </message>
+    <message>
+        <source>Tick all</source>
+        <translation>Alle markieren</translation>
+    </message>
+    <message>
+        <source>Tick none</source>
+        <translation>Keine markieren</translation>
+    </message>
+    <message>
+        <source>Ticked: %1</source>
+        <translation>Markiert: %1</translation>
+    </message>
+    <message>
+        <source>Your organization gives permissions in no contract now: it is linked with no party in a contract that is not over.</source>
+        <translation>Ihre Organisation vergibt derzeit in keinem Vertrag Berechtigungen: sie ist mit keiner Partei in einem laufenden Vertrag verbunden.</translation>
+    </message>
+    <message>
+        <source>Contract</source>
+        <translation>Vertrag</translation>
+    </message>
+    <message>
+        <source>Party</source>
+        <translation>Partei</translation>
+    </message>
+    <message>
+        <source>Role</source>
+        <translation>Rolle</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>Template</source>
+        <translation>Vorlage</translation>
+    </message>
+</context>
+<context>
     <name>ContractAllocationDialog</name>
     <message>
         <source>Add</source>
@@ -10632,6 +10703,26 @@
     <message>
         <source>Permissions of your organization</source>
         <translation type="vanished">Berechtigungen Ihrer Organisation</translation>
+    </message>
+    <message>
+        <source>Template of the role %1</source>
+        <translation>Vorlage der Rolle %1</translation>
+    </message>
+    <message>
+        <source>Permissions chosen one by one</source>
+        <translation>Einzeln gew?hlte Berechtigungen</translation>
+    </message>
+    <message>
+        <source>The permissions follow the template: a change of the role changes them in every contract it was given in</source>
+        <translation>Die Berechtigungen folgen der Vorlage: eine ?nderung der Rolle ?ndert sie in jedem Vertrag, in dem sie vergeben wurde</translation>
+    </message>
+    <message>
+        <source>Given once: a change of a template does not change them</source>
+        <translation>Einmal vergeben: eine ?nderung einer Vorlage ?ndert sie nicht</translation>
+    </message>
+    <message>
+        <source>The template is edited in the role, on the page Roles of the parties. %1 gives the permissions to its groups; while the contract is in force, their members work in your organization with them.</source>
+        <translation>Die Vorlage wird in der Rolle auf der Seite Rollen der Parteien bearbeitet. %1 gibt die Berechtigungen an ihre Gruppen weiter; solange der Vertrag gilt, arbeiten deren Mitglieder damit in Ihrer Organisation.</translation>
     </message>
 </context>
 <context>
@@ -11268,6 +11359,14 @@
         <source>Save</source>
         <translation>Speichern</translation>
     </message>
+    <message>
+        <source>Template %1</source>
+        <translation>Vorlage %1</translation>
+    </message>
+    <message>
+        <source>nothing for now</source>
+        <translation>derzeit nichts</translation>
+    </message>
 </context>
 <context>
     <name>ContractReasonDialog</name>
@@ -11865,6 +11964,10 @@
         <location line="+0"/>
         <source>open-ended</source>
         <translation>unbefristet</translation>
+    </message>
+    <message>
+        <source>Permissions changed by the template</source>
+        <translation>Berechtigungen durch die Vorlage ge?ndert</translation>
     </message>
 </context>
 <context>
@@ -16458,6 +16561,38 @@
         <location line="+1"/>
         <source>The role of the other side of a link, e.g. Customer for Supplier; the role itself for a symmetric one, e.g. Partner</source>
         <translation>Die Rolle der anderen Seite einer Verbindung, z. B. Kunde zu Lieferant; bei einer symmetrischen Rolle sie selbst, z. B. Partner</translation>
+    </message>
+    <message>
+        <source>Template of permissions</source>
+        <translation>Berechtigungsvorlage</translation>
+    </message>
+    <message>
+        <source>The permissions your organization gives a party in this role, e.g. the same ones to every subscriber. The permissions given by the template follow it: a change here changes them in every contract the template was given in.</source>
+        <translation>Die Berechtigungen, die Ihre Organisation einer Partei in dieser Rolle gibt, z. B. jedem Abonnenten dieselben. Nach der Vorlage vergebene Berechtigungen folgen ihr: eine ?nderung hier ?ndert sie in jedem Vertrag, in dem die Vorlage vergeben wurde.</translation>
+    </message>
+    <message>
+        <source>Your organization holds no permissions to give. They are chosen on the page Available permissions.</source>
+        <translation>Ihre Organisation hat keine Berechtigungen, die sie vergeben kann. Sie werden auf der Seite Verf?gbare Berechtigungen gew?hlt.</translation>
+    </message>
+    <message>
+        <source>Give by itself</source>
+        <translation>Automatisch vergeben</translation>
+    </message>
+    <message>
+        <source>When your organization signs a contract, a party in this role receives the template without the button Give permissions</source>
+        <translation>Wenn Ihre Organisation einen Vertrag unterzeichnet, erh?lt eine Partei in dieser Rolle die Vorlage ohne die Schaltfl?che Berechtigungen vergeben</translation>
+    </message>
+    <message>
+        <source>Choose the permissions of the template first</source>
+        <translation>W?hlen Sie zuerst die Berechtigungen der Vorlage</translation>
+    </message>
+    <message>
+        <source>Give to the parties of contracts...</source>
+        <translation>An die Parteien von Vertr?gen vergeben...</translation>
+    </message>
+    <message>
+        <source>The saved template, to many contracts at once</source>
+        <translation>Die gespeicherte Vorlage, an viele Vertr?ge auf einmal</translation>
     </message>
 </context>
 <context>
@@ -22044,6 +22179,14 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <location line="+24"/>
         <source>The role was saved</source>
         <translation>Die Rolle wurde gespeichert</translation>
+    </message>
+    <message>
+        <source>The permissions given by the template changed in %1 contract(s)</source>
+        <translation>Die nach der Vorlage vergebenen Berechtigungen wurden in %1 Vertrag/Vertr?gen ge?ndert</translation>
+    </message>
+    <message>
+        <source>The permissions given by the template stayed as they were in:</source>
+        <translation>Die nach der Vorlage vergebenen Berechtigungen blieben unver?ndert in:</translation>
     </message>
 </context>
 <context>

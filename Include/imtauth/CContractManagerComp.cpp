@@ -704,6 +704,8 @@ bool CContractManagerComp::SignContract(
 
 		record.journal.append(CreateEntry(actor, IContractEventInfo::ET_SIGNED, signature.position));
 
+		GiveAutomaticTemplates(actor, contract, record);
+
 		bool areAllSigned = true;
 		for (const IContractInfo::Party& otherParty : std::as_const(parties)){
 			areAllSigned = areAllSigned && otherParty.state == IContractInfo::PS_SIGNED;
@@ -850,56 +852,187 @@ bool CContractManagerComp::GiveNonRenewalNotice(const ContractActor& actor, cons
 
 bool CContractManagerComp::GiveAllocation(const ContractActor& actor, const QByteArray& contractId, const IContractInfo::Allocation& allocation, QString& errorMessage)
 {
-	IContractInfo::Allocation newAllocation = allocation;
-	newAllocation.allocationId = CreateId();
-	newAllocation.grantorTenantId = actor.tenantId;
-	newAllocation.permissionIds.removeAll(QByteArray());
-	std::sort(newAllocation.permissionIds.begin(), newAllocation.permissionIds.end());
-	newAllocation.permissionIds.erase(std::unique(newAllocation.permissionIds.begin(), newAllocation.permissionIds.end()), newAllocation.permissionIds.end());
-
-	if (newAllocation.permissionIds.isEmpty()){
-		errorMessage = QStringLiteral("Choose the permissions to give");
-
-		return false;
-	}
-
-	if (newAllocation.validFrom.isValid() && newAllocation.validUntil.isValid() && newAllocation.validUntil <= newAllocation.validFrom){
-		errorMessage = QStringLiteral("The permissions end after they start");
-
+	IContractInfo::Allocation newAllocation;
+	if (!PrepareAllocation(actor, allocation, newAllocation, errorMessage)){
 		return false;
 	}
 
 	return ChangeContract(actor, contractId, [&](IContractInfo& contract, ChangeRecord& record, QString& error){
-		if (!CanPartyChangeAllocations(contract, actor.tenantId, error)){
+		AllocationScope scope;
+		if (!ReadAllocationScope(contract.GetProductId(), actor.tenantId, scope, error)){
 			return false;
 		}
 
-		const IContractInfo::Links links = contract.GetLinks();
-		const int linkIndex = FindContractLinkOfPair(links, actor.tenantId, newAllocation.granteeTenantId);
-		if (linkIndex < 0 || newAllocation.granteeTenantId == actor.tenantId){
-			error = QStringLiteral("Your organization gives permissions to a party it is linked with (page Links)");
-
+		QByteArray allocationId;
+		bool isUnchanged = false;
+		if (!AddAllocation(actor, contract, record, newAllocation, scope, allocationId, error, &isUnchanged)){
 			return false;
 		}
 
-		newAllocation.linkId = links[linkIndex].linkId;
-		if (!CheckAllocationScope(contract, newAllocation, error)){
+		if (isUnchanged){
+			error = QStringLiteral("The party received the permissions of this role already");
+
 			return false;
-		}
-
-		IContractInfo::Allocations allocations = contract.GetAllocations();
-		allocations.append(newAllocation);
-		contract.SetAllocations(allocations);
-
-		JournalEntry entry = CreateEntry(actor, IContractEventInfo::ET_PERMISSIONS_GIVEN, FindTenantName(newAllocation.granteeTenantId));
-		entry.subjectId = newAllocation.allocationId;
-		record.journal.append(entry);
-		if (contract.GetSignedAt().isValid()){
-			record.events.append(CreateTenantEvent(TenantEvent::s_contractPermissionsReceived, contract, actor.tenantId, {newAllocation.granteeTenantId}));
 		}
 
 		return true;
 	}, errorMessage);
+}
+
+
+bool CContractManagerComp::GiveAllocations(
+			const ContractActor& actor,
+			const IContractInfo::Allocation& allocation,
+			const ContractAllocationTargets& targets,
+			ContractAllocationResults& results,
+			QString& errorMessage)
+{
+	results.clear();
+
+	IContractInfo::Allocation newAllocation;
+	if (!PrepareAllocation(actor, allocation, newAllocation, errorMessage)){
+		return false;
+	}
+
+	// The contracts of the product of the actor only: the scope is read once for all of them
+	AllocationScope scope;
+	if (!ReadAllocationScope(actor.productId, actor.tenantId, scope, errorMessage)){
+		return false;
+	}
+
+	for (const ContractAllocationTarget& target : targets){
+		ContractAllocationResult result;
+		result.contractId = target.contractId;
+		result.granteeTenantId = target.granteeTenantId;
+
+		IContractInfo::Allocation targetAllocation = newAllocation;
+		targetAllocation.granteeTenantId = target.granteeTenantId;
+
+		bool isUnchanged = false;
+		const bool isGiven = ChangeContract(actor, target.contractId, [&](IContractInfo& contract, ChangeRecord& record, QString& error){
+			return AddAllocation(actor, contract, record, targetAllocation, scope, result.allocationId, error, &isUnchanged);
+		}, result.errorMessage);
+
+		result.status = !isGiven ? ContractAllocationResult::RS_FAILED : (isUnchanged ? ContractAllocationResult::RS_UNCHANGED : ContractAllocationResult::RS_DONE);
+		results.append(result);
+	}
+
+	return true;
+}
+
+
+bool CContractManagerComp::ApplyRoleTemplate(const ContractActor& actor, const QByteArray& roleId, ContractAllocationResults& results, QString& errorMessage)
+{
+	results.clear();
+
+	IPartyRoleInfoUniquePtr rolePtr = m_roleCatalogCompPtr->GetRole(roleId);
+	if (!rolePtr.IsValid() || actor.tenantId.isEmpty() || rolePtr->GetOwnerTenantId() != actor.tenantId){
+		errorMessage = QStringLiteral("The role is not one of your organization");
+
+		return false;
+	}
+
+	// A template of another product gives nothing here: the allocations of this product keep what they gave
+	const bool isTemplateOfProduct = rolePtr->GetTemplateProductId() == actor.productId;
+	QByteArrayList templatePermissionIds;
+	if (isTemplateOfProduct){
+		templatePermissionIds = rolePtr->GetTemplatePermissionIds();
+		templatePermissionIds.removeAll(QByteArray());
+		std::sort(templatePermissionIds.begin(), templatePermissionIds.end());
+		templatePermissionIds.erase(std::unique(templatePermissionIds.begin(), templatePermissionIds.end()), templatePermissionIds.end());
+	}
+
+	bool isRead = false;
+	const ContractInfoList contracts = GetContractsOfParty(actor.tenantId, actor.productId, &isRead);
+	if (!isRead){
+		errorMessage = QStringLiteral("The contracts of the organization could not be read");
+
+		return false;
+	}
+
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	AllocationScope scope;
+	bool isScopeRead = false;
+	for (const IContractInfoSharedPtr& contractPtr : contracts){
+		if (!contractPtr.IsValid() || contractPtr->GetProductId() != actor.productId || !CanPartyGiveAllocations(*contractPtr, actor.tenantId, now)){
+			continue;
+		}
+
+		bool usesTemplate = false;
+		for (const IContractInfo::Allocation& allocation : contractPtr->GetAllocations()){
+			usesTemplate = usesTemplate || (allocation.grantorTenantId == actor.tenantId && allocation.templateRoleId == roleId);
+		}
+
+		if (!usesTemplate){
+			continue;
+		}
+
+		if (!isScopeRead){
+			if (!ReadAllocationScope(actor.productId, actor.tenantId, scope, errorMessage)){
+				return false;
+			}
+
+			isScopeRead = true;
+		}
+
+		ContractAllocationResults contractResults;
+		QString contractError;
+		const bool isChanged = ChangeContract(actor, contractPtr->GetContractId(), [&](IContractInfo& contract, ChangeRecord& record, QString& /*error*/){
+			IContractInfo::Allocations allocations = contract.GetAllocations();
+			for (IContractInfo::Allocation& allocation : allocations){
+				if (allocation.grantorTenantId != actor.tenantId || allocation.templateRoleId != roleId){
+					continue;
+				}
+
+				ContractAllocationResult result;
+				result.contractId = contract.GetContractId();
+				result.granteeTenantId = allocation.granteeTenantId;
+				result.allocationId = allocation.allocationId;
+				result.status = ContractAllocationResult::RS_UNCHANGED;
+
+				if (!isTemplateOfProduct){
+					result.status = ContractAllocationResult::RS_FAILED;
+					result.errorMessage = QStringLiteral("The template of the role is not one of the product of the contract");
+				}
+				else if (allocation.permissionIds != templatePermissionIds){
+					IContractInfo::Allocation changed = allocation;
+					changed.permissionIds = templatePermissionIds;
+					if (CheckAllocationScope(contract, changed, scope, result.errorMessage)){
+						allocation.permissionIds = templatePermissionIds;
+						result.status = ContractAllocationResult::RS_DONE;
+
+						JournalEntry entry = CreateEntry(actor, IContractEventInfo::ET_PERMISSIONS_CHANGED, FindTenantName(allocation.granteeTenantId));
+						entry.subjectId = allocation.allocationId;
+						record.journal.append(entry);
+						if (contract.GetSignedAt().isValid()){
+							record.events.append(CreateTenantEvent(TenantEvent::s_contractPermissionsReceived, contract, actor.tenantId, {allocation.granteeTenantId}));
+						}
+					}
+					else{
+						result.status = ContractAllocationResult::RS_FAILED;
+					}
+				}
+
+				contractResults.append(result);
+			}
+
+			contract.SetAllocations(allocations);
+
+			return true;
+		}, contractError);
+
+		if (!isChanged){
+			// Nothing of the contract was stored: every allocation of it keeps what it gave
+			for (ContractAllocationResult& result : contractResults){
+				result.status = ContractAllocationResult::RS_FAILED;
+				result.errorMessage = contractError;
+			}
+		}
+
+		results += contractResults;
+	}
+
+	return true;
 }
 
 
@@ -2215,18 +2348,18 @@ bool CContractManagerComp::CheckReferences(const IContractInfo& contract, QStrin
 }
 
 
-bool CContractManagerComp::CheckAllocationScope(const IContractInfo& contract, const IContractInfo::Allocation& allocation, QString& errorMessage) const
+bool CContractManagerComp::ReadAllocationScope(const QByteArray& productId, const QByteArray& grantorTenantId, AllocationScope& scope, QString& errorMessage) const
 {
-	QSet<QByteArray> productPermissions;
-	if (m_permissionTreeCompPtr.IsValid() && m_permissionTreeCompPtr->GetProductId() == contract.GetProductId()){
+	scope = AllocationScope();
+	if (m_permissionTreeCompPtr.IsValid() && m_permissionTreeCompPtr->GetProductId() == productId){
 		const QByteArrayList permissions = imtlic::CollectProductPermissions(*m_permissionTreeCompPtr);
-		productPermissions = QSet<QByteArray>(permissions.begin(), permissions.end());
+		scope.productPermissions = QSet<QByteArray>(permissions.begin(), permissions.end());
 	}
 	else{
 		bool isTreeRead = false;
 		imtbase::IObjectCollection::DataPtr snapshotData;
 		const CProductPermissionSnapshot* snapshotPtr = m_snapshotCollectionCompPtr.IsValid()
-					? GetProductPermissionSnapshot(*m_snapshotCollectionCompPtr, contract.GetProductId(), snapshotData, &isTreeRead) : nullptr;
+					? GetProductPermissionSnapshot(*m_snapshotCollectionCompPtr, productId, snapshotData, &isTreeRead) : nullptr;
 		const QJsonDocument tree = snapshotPtr != nullptr ? QJsonDocument::fromJson(snapshotPtr->GetTree()) : QJsonDocument();
 		if (!isTreeRead || !tree.isObject()){
 			errorMessage = QStringLiteral("The permission tree of the product could not be read");
@@ -2235,25 +2368,30 @@ bool CContractManagerComp::CheckAllocationScope(const IContractInfo& contract, c
 
 		for (const QJsonValue& group : tree.object().value(QStringLiteral("groups")).toArray()){
 			for (const QJsonValue& entry : group.toObject().value(QStringLiteral("entries")).toArray()){
-				productPermissions.insert(entry.toObject().value(QStringLiteral("permissionId")).toString().toUtf8());
+				scope.productPermissions.insert(entry.toObject().value(QStringLiteral("permissionId")).toString().toUtf8());
 			}
 		}
 	}
 
+	for (const QByteArray& permissionId : m_tenantManagerCompPtr->GetTenantPermissions(grantorTenantId)){
+		scope.grantorPermissions.insert(permissionId.trimmed());
+	}
+
+	return true;
+}
+
+
+bool CContractManagerComp::CheckAllocationScope(const IContractInfo& contract, const IContractInfo::Allocation& allocation, const AllocationScope& scope, QString& errorMessage) const
+{
 	for (const QByteArray& permissionId : allocation.permissionIds){
-		if (!productPermissions.contains(permissionId)){
+		if (!scope.productPermissions.contains(permissionId)){
 			errorMessage = QStringLiteral("The permission is not part of the contract product");
 			return false;
 		}
 	}
 
-	QSet<QByteArray> scope;
-	for (const QByteArray& permissionId : m_tenantManagerCompPtr->GetTenantPermissions(allocation.grantorTenantId)){
-		scope.insert(permissionId.trimmed());
-	}
-
 	for (const QByteArray& permissionId : allocation.permissionIds){
-		if (!scope.contains(permissionId)){
+		if (!scope.grantorPermissions.contains(permissionId)){
 			errorMessage = QStringLiteral("The permission '%1' is not available to your organization").arg(QString::fromUtf8(permissionId));
 
 			return false;
@@ -2299,22 +2437,207 @@ bool CContractManagerComp::CheckAllocationScope(const IContractInfo& contract, c
 
 bool CContractManagerComp::CanPartyChangeAllocations(const IContractInfo& contract, const QByteArray& tenantId, QString& errorMessage) const
 {
-	const ContractState state = ComputeContractState(contract, QDateTime::currentDateTimeUtc()).state;
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	if (CanPartyGiveAllocations(contract, tenantId, now)){
+		return true;
+	}
+
+	const ContractState state = ComputeContractState(contract, now).state;
 	if (state == CS_CANCELLED || state == CS_EXPIRED || state == CS_TERMINATED || state == CS_SUPERSEDED){
 		errorMessage = QStringLiteral("The permissions of an ended contract stay as they were");
 
 		return false;
 	}
 
-	const IContractInfo::Parties parties = contract.GetParties();
-	const int partyIndex = FindContractParty(parties, tenantId);
-	if (partyIndex < 0 || parties[partyIndex].state == IContractInfo::PS_DECLINED || parties[partyIndex].state == IContractInfo::PS_WITHDRAWN){
-		errorMessage = QStringLiteral("A party that declined or left the contract gives no permissions");
+	errorMessage = QStringLiteral("A party that declined or left the contract gives no permissions");
+
+	return false;
+}
+
+
+bool CContractManagerComp::ReadTemplatePermissions(
+			const QByteArray& roleId,
+			const QByteArray& tenantId,
+			const QByteArray& productId,
+			QByteArrayList& permissionIds,
+			QString& errorMessage) const
+{
+	IPartyRoleInfoUniquePtr rolePtr = m_roleCatalogCompPtr->GetRole(roleId);
+	if (!rolePtr.IsValid() || tenantId.isEmpty() || rolePtr->GetOwnerTenantId() != tenantId){
+		errorMessage = QStringLiteral("Your organization gives the template of one of its own roles");
+
+		return false;
+	}
+
+	if (rolePtr->GetTemplateProductId() != productId){
+		errorMessage = QStringLiteral("The role has no template of permissions for the product of the contract");
+
+		return false;
+	}
+
+	permissionIds = rolePtr->GetTemplatePermissionIds();
+	permissionIds.removeAll(QByteArray());
+	std::sort(permissionIds.begin(), permissionIds.end());
+	permissionIds.erase(std::unique(permissionIds.begin(), permissionIds.end()), permissionIds.end());
+
+	return true;
+}
+
+
+bool CContractManagerComp::PrepareAllocation(const ContractActor& actor, const IContractInfo::Allocation& allocation, IContractInfo::Allocation& prepared, QString& errorMessage) const
+{
+	prepared = allocation;
+	prepared.allocationId.clear();
+	prepared.linkId.clear();
+	prepared.grantorTenantId = actor.tenantId;
+	if (!prepared.templateRoleId.isEmpty()){
+		if (!ReadTemplatePermissions(prepared.templateRoleId, actor.tenantId, actor.productId, prepared.permissionIds, errorMessage)){
+			return false;
+		}
+	}
+	else{
+		prepared.permissionIds.removeAll(QByteArray());
+		std::sort(prepared.permissionIds.begin(), prepared.permissionIds.end());
+		prepared.permissionIds.erase(std::unique(prepared.permissionIds.begin(), prepared.permissionIds.end()), prepared.permissionIds.end());
+	}
+
+	if (prepared.permissionIds.isEmpty()){
+		errorMessage = prepared.templateRoleId.isEmpty()
+					? QStringLiteral("Choose the permissions to give")
+					: QStringLiteral("The template of the role has no permissions");
+
+		return false;
+	}
+
+	if (prepared.validFrom.isValid() && prepared.validUntil.isValid() && prepared.validUntil <= prepared.validFrom){
+		errorMessage = QStringLiteral("The permissions end after they start");
 
 		return false;
 	}
 
 	return true;
+}
+
+
+bool CContractManagerComp::AddAllocation(
+			const ContractActor& actor,
+			IContractInfo& contract,
+			ChangeRecord& record,
+			const IContractInfo::Allocation& allocation,
+			const AllocationScope& scope,
+			QByteArray& allocationId,
+			QString& errorMessage,
+			bool* isUnchangedPtr) const
+{
+	if (isUnchangedPtr != nullptr){
+		*isUnchangedPtr = false;
+	}
+
+	if (!CanPartyChangeAllocations(contract, actor.tenantId, errorMessage)){
+		return false;
+	}
+
+	const IContractInfo::Links links = contract.GetLinks();
+	const int linkIndex = FindContractLinkOfPair(links, actor.tenantId, allocation.granteeTenantId);
+	if (linkIndex < 0 || allocation.granteeTenantId == actor.tenantId){
+		errorMessage = QStringLiteral("Your organization gives permissions to a party it is linked with (page Links)");
+
+		return false;
+	}
+
+	IContractInfo::Allocations allocations = contract.GetAllocations();
+	if (!allocation.templateRoleId.isEmpty()){
+		const int givenIndex = FindTemplateAllocation(allocations, actor.tenantId, allocation.granteeTenantId, allocation.templateRoleId);
+		if (givenIndex >= 0){
+			allocationId = allocations[givenIndex].allocationId;
+			if (isUnchangedPtr != nullptr){
+				*isUnchangedPtr = true;
+			}
+
+			return true;
+		}
+	}
+
+	IContractInfo::Allocation newAllocation = allocation;
+	newAllocation.allocationId = CreateId();
+	newAllocation.linkId = links[linkIndex].linkId;
+	if (!CheckAllocationScope(contract, newAllocation, scope, errorMessage)){
+		return false;
+	}
+
+	allocations.append(newAllocation);
+	contract.SetAllocations(allocations);
+	allocationId = newAllocation.allocationId;
+
+	JournalEntry entry = CreateEntry(actor, IContractEventInfo::ET_PERMISSIONS_GIVEN, FindTenantName(newAllocation.granteeTenantId));
+	entry.subjectId = newAllocation.allocationId;
+	record.journal.append(entry);
+	if (contract.GetSignedAt().isValid()){
+		record.events.append(CreateTenantEvent(TenantEvent::s_contractPermissionsReceived, contract, actor.tenantId, {newAllocation.granteeTenantId}));
+	}
+
+	return true;
+}
+
+
+void CContractManagerComp::GiveAutomaticTemplates(const ContractActor& actor, IContractInfo& contract, ChangeRecord& record) const
+{
+	const IContractInfo::Parties parties = contract.GetParties();
+	AllocationScope scope;
+	bool isScopeRead = false;
+	for (const IContractInfo::Link& link : contract.GetLinks()){
+		const bool isA = link.tenantAId == actor.tenantId;
+		if (!isA && link.tenantBId != actor.tenantId){
+			continue;
+		}
+
+		const QByteArray granteeTenantId = isA ? link.tenantBId : link.tenantAId;
+		const int granteeIndex = FindContractParty(parties, granteeTenantId);
+
+		// The role of the other party towards the organization, else its role in the whole contract
+		QByteArrayList roleIds;
+		const QByteArray linkRoleId = isA ? link.roleBId : link.roleAId;
+		if (!linkRoleId.isEmpty()){
+			roleIds.append(linkRoleId);
+		}
+
+		if (granteeIndex >= 0 && !parties[granteeIndex].roleId.isEmpty() && !roleIds.contains(parties[granteeIndex].roleId)){
+			roleIds.append(parties[granteeIndex].roleId);
+		}
+
+		for (const QByteArray& roleId : std::as_const(roleIds)){
+			IPartyRoleInfoUniquePtr rolePtr = m_roleCatalogCompPtr->GetRole(roleId);
+			if (!rolePtr.IsValid() || rolePtr->GetOwnerTenantId() != actor.tenantId || !rolePtr->IsTemplateAutoGiven() || rolePtr->IsArchived()){
+				continue;
+			}
+
+			IContractInfo::Allocation allocation;
+			allocation.granteeTenantId = granteeTenantId;
+			allocation.templateRoleId = roleId;
+
+			IContractInfo::Allocation prepared;
+			QString error;
+			if (!PrepareAllocation(actor, allocation, prepared, error)){
+				continue;
+			}
+
+			if (!isScopeRead){
+				if (!ReadAllocationScope(contract.GetProductId(), actor.tenantId, scope, error)){
+					SendWarningMessage(0, QStringLiteral("The templates of the roles could not be given in the contract '%1': %2").arg(QString::fromUtf8(contract.GetContractId()), error), "CContractManagerComp");
+
+					return;
+				}
+
+				isScopeRead = true;
+			}
+
+			QByteArray allocationId;
+			if (!AddAllocation(actor, contract, record, prepared, scope, allocationId, error)){
+				SendWarningMessage(0, QStringLiteral("The template of the role '%1' could not be given in the contract '%2': %3")
+							.arg(QString::fromUtf8(roleId), QString::fromUtf8(contract.GetContractId()), error), "CContractManagerComp");
+			}
+		}
+	}
 }
 
 

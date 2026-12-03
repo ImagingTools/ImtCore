@@ -136,6 +136,11 @@ SimpleCollectionPage {
 			if (catalog !== "PartyRoles")
 				return
 			PopupManager.addSuccessMessage(qsTr("The role was saved"), true)
+			var sync = rolesPage.contractsApiClient.templateSyncResult
+			if (sync && sync.changedAllocationCount > 0)
+				PopupManager.addInfoMessage(qsTr("The permissions given by the template changed in %1 contract(s)").arg(sync.changedAllocationCount), true)
+			if (sync && sync.failedAllocationMessages.length > 0)
+				PopupManager.addWarningMessage(qsTr("The permissions given by the template stayed as they were in:") + "\n" + sync.failedAllocationMessages.join("\n"), true)
 			rolesPage.refresh()
 		}
 
@@ -149,7 +154,10 @@ SimpleCollectionPage {
 		PartyRoleDialog {
 			tenantId: rolesPage.__tenantId
 			contractsApiClient: rolesPage.contractsApiClient
+			tenantApiClient: rolesPage.apiClient
+			scopeIds: rolesPage.stateManager && rolesPage.stateManager.tenantData ? (rolesPage.stateManager.tenantData.m_tenantPermissions || []) : []
 			canEdit: rolesPage.__canEditRoles
+			canGive: rolesPage.stateManager ? rolesPage.stateManager.canGiveContractPermissions : false
 		}
 	}
 }

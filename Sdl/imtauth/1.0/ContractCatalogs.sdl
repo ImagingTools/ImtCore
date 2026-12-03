@@ -18,6 +18,8 @@ type PartyRole {
 	pairedRoleId: ID
 	templateProductId: ID
 	templatePermissionIds: [ID]
+	# The organization gives the template to a party of the role by itself when it signs a contract
+	isTemplateAutoGiven: Boolean
 	isArchived: Boolean
 	isSystem: Boolean
 }
@@ -30,8 +32,10 @@ input PartyRoleInput {
 	isPartyRole: Boolean
 	isLinkRole: Boolean
 	pairedRoleId: ID
+	# Empty for the product of the request
 	templateProductId: ID
 	templatePermissionIds: [ID]
+	isTemplateAutoGiven: Boolean
 }
 
 type ContractTypeRoleSlot {
@@ -137,6 +141,9 @@ type CatalogCommandPayload {
 	success: Boolean
 	itemId: ID
 	errorMessage: String
+	# A saved template of a role: the permissions given by it that followed the change, and the ones that could not
+	changedAllocationCount: Int
+	failedAllocationMessages: [String]
 }
 
 type Query {

@@ -70,6 +70,12 @@ public:
 	virtual void SetTemplatePermissionIds(const QByteArrayList& value) = 0;
 
 	/**
+		The owner gives the template to a party of the role by itself when it signs a contract of the template product
+	*/
+	virtual bool IsTemplateAutoGiven() const = 0;
+	virtual void SetTemplateAutoGiven(bool value) = 0;
+
+	/**
 		Not offered for new contracts, kept by the contracts using it
 	*/
 	virtual bool IsArchived() const = 0;

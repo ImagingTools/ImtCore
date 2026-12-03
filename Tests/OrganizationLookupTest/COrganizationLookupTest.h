@@ -22,6 +22,8 @@ private slots:
 	void testContracts_SelectionAndCacheAreProductScoped();
 	void testContracts_PermissionsMustBelongToProduct();
 	void testContracts_DocumentDistributionOfAParty();
+	void testContracts_TemplateGivenToManyFollowsTheRole();
+	void testContracts_TemplateIsGivenOnSigning();
 	// Memberships
 	void testFindMembership_LoadsOnlyTheCandidate();
 	void testFindMembership_CollectionWithoutFilters_FindsTheRightOne();

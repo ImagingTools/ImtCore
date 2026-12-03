@@ -861,6 +861,9 @@
         <Element Id="ContractCatalogController" PackageId="ImtAuthGqlPck" ComponentId="ContractCatalogController">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
+                    <AttributeInfo Id="ContractManager" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="ContractManager"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="ContractTypeCatalog" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="ContractTypeCatalog"/>
                     </AttributeInfo>

@@ -237,6 +237,19 @@ int FindContractAllocation(const IContractInfo::Allocations& allocations, const 
 }
 
 
+int FindTemplateAllocation(const IContractInfo::Allocations& allocations, const QByteArray& grantorTenantId, const QByteArray& granteeTenantId, const QByteArray& templateRoleId)
+{
+	for (int i = 0; i < allocations.size(); ++i){
+		const IContractInfo::Allocation& allocation = allocations[i];
+		if (allocation.grantorTenantId == grantorTenantId && allocation.granteeTenantId == granteeTenantId && allocation.templateRoleId == templateRoleId){
+			return i;
+		}
+	}
+
+	return -1;
+}
+
+
 int FindContractAttachment(const IContractInfo::Attachments& attachments, const QByteArray& attachmentId)
 {
 	for (int i = 0; i < attachments.size(); ++i){
@@ -485,6 +498,20 @@ bool IsAllocationInForce(const IContractInfo& contract, const IContractInfo::All
 	}
 
 	return !(allocation.validFrom.isValid() && now < allocation.validFrom) && !(allocation.validUntil.isValid() && now >= allocation.validUntil);
+}
+
+
+bool CanPartyGiveAllocations(const IContractInfo& contract, const QByteArray& tenantId, const QDateTime& now)
+{
+	const ContractState state = ComputeContractState(contract, now).state;
+	if (state == CS_CANCELLED || state == CS_EXPIRED || state == CS_TERMINATED || state == CS_SUPERSEDED){
+		return false;
+	}
+
+	const IContractInfo::Parties parties = contract.GetParties();
+	const int partyIndex = FindContractParty(parties, tenantId);
+
+	return partyIndex >= 0 && parties[partyIndex].state != IContractInfo::PS_DECLINED && parties[partyIndex].state != IContractInfo::PS_WITHDRAWN;
 }
 
 

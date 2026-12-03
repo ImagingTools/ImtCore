@@ -35,6 +35,7 @@ private slots:
 	void testContractInfo_SerializeRoundTrip();
 	void testContractTypeInfo_SerializeRoundTrip();
 	void testContractEventInfo_SerializeRoundTrip();
+	void testStoredJson_WithoutTheNewFieldsIsRead();
 };
 
 

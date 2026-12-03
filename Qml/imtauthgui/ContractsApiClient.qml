@@ -38,9 +38,17 @@ QtObject {
 	// A contract changed; the user who changed it, empty when unknown
 	signal contractNotified(string contractId, string tenantId, string sourceUserId, string sourceUserName)
 
+	// --- The permissions given to many parties ---
+	property var allocationTargets: []
+
+	signal allocationTargetsReceived()
+	signal permissionsGivenToMany(var results)
+
 	// --- Catalogs ---
 	property var partyRoles: []
 	property var contractTypes: []
+	// The last saved role: the permissions given by its template that followed it, {changedAllocationCount, failedAllocationMessages}
+	property var templateSyncResult: null
 
 	signal partyRolesReceived()
 	signal contractTypesReceived()
@@ -80,9 +88,17 @@ QtObject {
 	function runCommand(command, tenantId, contractId, revision, comment) {}
 	function signContract(tenantId, contractId, revision, position) {}
 	function giveNotice(tenantId, contractId, reason, isImmediate) {}
-	// The organization gives its own permissions to a party it is linked with, and takes them back
-	function givePermissions(tenantId, contractId, granteeTenantId, permissionIds, validUntil, comment) {}
+	// The organization gives its own permissions to a party it is linked with, and takes them back.
+	// A template role gives the template of the role: the permissions then follow it, permissionIds is not used
+	function givePermissions(tenantId, contractId, granteeTenantId, permissionIds, validUntil, comment, templateRoleId) {}
 	function withdrawPermissions(tenantId, contractId, allocationId) {}
+
+	// The parties of the contracts the organization may give permissions to now, the receivers of the template marked:
+	// allocationTargets has contractId, number, name, state, granteeTenantId, granteeName, granteeRoleId, granteeRoleName, isGiven
+	function fetchAllocationTargets(tenantId, templateRoleId) {}
+	// The template of a role to many parties at once; the targets are [{contractId, granteeTenantId}].
+	// Answered by permissionsGivenToMany with a result for each target: contractId, granteeTenantId, status (Done, Unchanged, Failed), errorMessage
+	function givePermissionsToMany(tenantId, templateRoleId, targets) {}
 
 	// The data is the Base64 of the file
 	function addAttachment(tenantId, contractId, fileName, mimeType, data, replacesAttachmentId, isInternal) {}

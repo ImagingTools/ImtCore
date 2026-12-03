@@ -134,7 +134,64 @@ QtObject {
 			return qsTr("Documents refused")
 		if (eventType === "DocumentSharesAccepted")
 			return qsTr("Documents taken again")
+		if (eventType === "PermissionsChanged")
+			return qsTr("Permissions changed by the template")
 		return eventType || ""
+	}
+
+	// --- The permissions an organization gives ---
+
+	// The groups of the permissions of the product (TenantManagementApiClient.allPermissions) the organization holds,
+	// as PermissionsTableView.rebuildFromFlatArray takes them
+	function scopedPermissionGroups(groups, scopeIds) {
+		var allowed = {}
+		for (var i = 0; i < scopeIds.length; i++)
+			allowed[String(scopeIds[i])] = true
+		var result = []
+		for (var g = 0; g < groups.length; g++) {
+			var entries = groups[g].entries || []
+			var allowedEntries = []
+			for (var e = 0; e < entries.length; e++) {
+				if (allowed[String(entries[e].permissionId)])
+					allowedEntries.push(entries[e])
+			}
+			if (allowedEntries.length > 0)
+				result.push({"groupId": groups[g].groupId, "groupName": groups[g].groupName, "entries": allowedEntries})
+		}
+		return result
+	}
+
+	// The names of the permissions, joined; an id unknown to the product stays an id
+	function permissionNames(ids, groups) {
+		var names = []
+		for (var i = 0; i < ids.length; i++) {
+			var name = ""
+			for (var g = 0; g < groups.length && name === ""; g++) {
+				var entries = groups[g].entries || []
+				for (var e = 0; e < entries.length; e++) {
+					if (entries[e].permissionId === ids[i]) {
+						name = entries[e].displayName || ""
+						break
+					}
+				}
+			}
+			names.push(name !== "" ? name : ids[i])
+		}
+		return names.join(", ")
+	}
+
+	// The own roles of the organization with a template of permissions: [{roleId, name, templatePermissionIds}]
+	function templateRoles(roles, tenantId) {
+		var result = []
+		for (var i = 0; i < roles.length; i++) {
+			var role = roles[i]
+			if (role.isSystem || role.isArchived || role.ownerTenantId !== tenantId)
+				continue
+			if (!role.templatePermissionIds || role.templatePermissionIds.length === 0)
+				continue
+			result.push(role)
+		}
+		return result
 	}
 
 	function __pad(value) {

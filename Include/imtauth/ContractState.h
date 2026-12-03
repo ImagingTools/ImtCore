@@ -65,6 +65,10 @@ int FindContractParty(const IContractInfo::Parties& parties, const QByteArray& t
 int FindContractLink(const IContractInfo::Links& links, const QByteArray& linkId);
 int FindContractLinkOfPair(const IContractInfo::Links& links, const QByteArray& tenantId, const QByteArray& otherTenantId);
 int FindContractAllocation(const IContractInfo::Allocations& allocations, const QByteArray& allocationId);
+/**
+	The allocation the grantor gave the grantee by the template of its role, -1 when there is none.
+*/
+int FindTemplateAllocation(const IContractInfo::Allocations& allocations, const QByteArray& grantorTenantId, const QByteArray& granteeTenantId, const QByteArray& templateRoleId);
 int FindContractAttachment(const IContractInfo::Attachments& attachments, const QByteArray& attachmentId);
 QByteArrayList GetContractPartyTenantIds(const IContractInfo& contract);
 
@@ -105,6 +109,11 @@ bool IsContractInForce(const IContractInfo& contract, const QDateTime& now);
 bool IsLinkInForce(const IContractInfo& contract, const IContractInfo::Link& link, const QDateTime& now);
 
 bool IsAllocationInForce(const IContractInfo& contract, const IContractInfo::Allocation& allocation, const QDateTime& now);
+
+/**
+	A party gives and takes back its permissions until the contract ends, unless it declined or left it.
+*/
+bool CanPartyGiveAllocations(const IContractInfo& contract, const QByteArray& tenantId, const QDateTime& now);
 
 /**
 	The time a link of a contract signed by all parties began and, when it is over, ended.

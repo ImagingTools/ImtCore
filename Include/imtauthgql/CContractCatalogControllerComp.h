@@ -6,6 +6,7 @@
 #include <iqt/ITranslationManager.h>
 
 // ImtCore includes
+#include <imtauth/IContractManager.h>
 #include <imtauth/IContractTypeCatalog.h>
 #include <imtauth/IPartyRoleCatalog.h>
 #include <imtauth/ITenantManager.h>
@@ -33,6 +34,7 @@ public:
 		I_ASSIGN(m_tenantManagerCompPtr, "TenantManager", "Organizations", true, "TenantManager");
 		I_ASSIGN(m_membershipManagerCompPtr, "MembershipManager", "Members and their permissions in the organizations", true, "TenantMembershipManager");
 		I_ASSIGN(m_translationManagerCompPtr, "TranslationManager", "Translations of the system roles and types", false, "TranslationManager");
+		I_ASSIGN(m_contractManagerCompPtr, "ContractManager", "Contracts: the permissions given by the template of a role follow its change", false, "ContractManager");
 	I_END_COMPONENT;
 
 protected:
@@ -73,6 +75,7 @@ private:
 	I_REF(imtauth::ITenantManager, m_tenantManagerCompPtr);
 	I_REF(imtauth::ITenantMembershipManager, m_membershipManagerCompPtr);
 	I_REF(iqt::ITranslationManager, m_translationManagerCompPtr);
+	I_REF(imtauth::IContractManager, m_contractManagerCompPtr);
 };
 
 

@@ -343,7 +343,7 @@ TestCase {
 	function test_theComponentsCompile_data(){
 		return [
 			{"tag": "ContractPartyDialog"}, {"tag": "ContractReasonDialog"}, {"tag": "ContractSignDialog"},
-			{"tag": "ContractAllocationDialog"}, {"tag": "ContractReferenceDialog"}, {"tag": "ContractRoleSlotDialog"},
+			{"tag": "ContractAllocationDialog"}, {"tag": "ContractAllocationBulkDialog"}, {"tag": "ContractReferenceDialog"}, {"tag": "ContractRoleSlotDialog"},
 			{"tag": "PartnerInviteDialog"}, {"tag": "TenantContractsPage"}, {"tag": "ChoiceModel"},
 			{"tag": "ContractTermsPage"}, {"tag": "ContractPeriodPage"}, {"tag": "ContractPartiesPage"},
 			{"tag": "ContractLinksPage"}, {"tag": "ContractPermissionsPage"}, {"tag": "ContractReferencesPage"},
@@ -384,5 +384,68 @@ TestCase {
 		verify(/notes:\s*""/.test(query), query)
 		verify(/reminderDays:\s*0/.test(query), query)
 		verify(!/responsibleUserId|internalNumber/.test(query), query)
+	}
+
+	// The template of a role is sent instead of the permissions: the server gives the ones of the template
+	function test_givePermissionsByTemplateSendsTheRole(){
+		let component = Qt.createComponent("qrc:/qml/imtguigql/GqlBasedContractsApiClient.qml")
+		let client = createTemporaryObject(component, testCase)
+		GqlTestTransport.reset()
+		GqlTestTransport.responseBody = '{"data":{"GiveContractPermissions":{"success":true,"contractId":"c1","revision":2}}}'
+
+		client.givePermissions("me", "c1", "partner", ["/Product/View"], "", "", "subscriber")
+		tryCompare(GqlTestTransport, "requestCount", 1)
+		let query = JSON.parse(GqlTestTransport.lastRequestBody).query
+		verify(/templateRoleId:\s*"subscriber"/.test(query), query)
+		verify(!/\/Product\/View/.test(query), query)
+	}
+
+	function test_givePermissionsToManyAnswersWithTheResults(){
+		let component = Qt.createComponent("qrc:/qml/imtguigql/GqlBasedContractsApiClient.qml")
+		let client = createTemporaryObject(component, testCase)
+		let answered = createTemporaryObject(givenSpyComp, testCase, {"target": client})
+		GqlTestTransport.reset()
+		GqlTestTransport.responseBody = '{"data":{"GiveContractPermissionsToMany":{"success":true,"results":['
+			+ '{"contractId":"c1","granteeTenantId":"p1","allocationId":"a1","status":"Done"},'
+			+ '{"contractId":"c2","granteeTenantId":"p2","status":"Failed","errorMessage":"Refused"}]}}}'
+
+		client.givePermissionsToMany("me", "subscriber", [{"contractId": "c1", "granteeTenantId": "p1"}, {"contractId": "c2", "granteeTenantId": "p2"}])
+		tryCompare(answered, "count", 1)
+		let query = JSON.parse(GqlTestTransport.lastRequestBody).query
+		verify(/GiveContractPermissionsToMany/.test(query), query)
+		verify(/templateRoleId:\s*"subscriber"/.test(query), query)
+		verify(/contractId:\s*"c2"/.test(query) && /granteeTenantId:\s*"p2"/.test(query), query)
+		let results = answered.signalArguments[0][0]
+		compare(results.length, 2)
+		compare(results[1].status, "Failed")
+		compare(results[1].errorMessage, "Refused")
+	}
+
+	// The organization gives only what it holds; the roles of others and roles without a template are no templates
+	function test_scopeAndTemplatesOfTheOrganization(){
+		let groups = [{"groupId": "g", "groupName": "G", "entries": [{"permissionId": "a", "displayName": "A"}, {"permissionId": "b", "displayName": "B"}]},
+					  {"groupId": "h", "groupName": "H", "entries": [{"permissionId": "c", "displayName": "C"}]}]
+		let scoped = ContractTexts.scopedPermissionGroups(groups, ["b"])
+		compare(scoped.length, 1)
+		compare(scoped[0].entries.length, 1)
+		compare(scoped[0].entries[0].permissionId, "b")
+		compare(ContractTexts.permissionNames(["b", "x"], groups), "B, x")
+
+		let roles = [{"roleId": "own", "ownerTenantId": "me", "templatePermissionIds": ["a"]},
+					 {"roleId": "empty", "ownerTenantId": "me", "templatePermissionIds": []},
+					 {"roleId": "archived", "ownerTenantId": "me", "isArchived": true, "templatePermissionIds": ["a"]},
+					 {"roleId": "other", "ownerTenantId": "them", "templatePermissionIds": ["a"]},
+					 {"roleId": "system", "isSystem": true, "ownerTenantId": "", "templatePermissionIds": ["a"]}]
+		let templates = ContractTexts.templateRoles(roles, "me")
+		compare(templates.length, 1)
+		compare(templates[0].roleId, "own")
+	}
+
+	Component {
+		id: givenSpyComp
+
+		SignalSpy {
+			signalName: "permissionsGivenToMany"
+		}
 	}
 }

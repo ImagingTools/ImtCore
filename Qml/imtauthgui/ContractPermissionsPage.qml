@@ -41,23 +41,13 @@ Item {
 			permissionsPage.editor.tenantApiClient.fetchAllPermissions()
 	}
 
-	// The names of the permissions; an id unknown to the product stays an id
-	function __permissionNames(ids, catalog) {
-		var names = []
-		for (var i = 0; i < ids.length; i++) {
-			var name = ""
-			for (var g = 0; g < catalog.length && name === ""; g++) {
-				var entries = catalog[g].entries || []
-				for (var e = 0; e < entries.length; e++) {
-					if (entries[e].permissionId === ids[i]) {
-						name = entries[e].displayName || ""
-						break
-					}
-				}
-			}
-			names.push(name !== "" ? name : ids[i])
-		}
-		return names.join(", ")
+	// The names of the permissions; the permissions of a template name the template first
+	function __permissionsText(allocation, catalog) {
+		var names = ContractTexts.permissionNames(allocation.permissionIds || [], catalog)
+		if (!allocation.templateRoleId || allocation.templateRoleId === "")
+			return names
+		var template = qsTr("Template %1").arg(allocation.templateRoleName || allocation.templateRoleId)
+		return names !== "" ? template + ": " + names : template + ": " + qsTr("nothing for now")
 	}
 
 	function __stateText(allocation) {
@@ -90,7 +80,7 @@ Item {
 					   "allocationId": allocation.allocationId || "",
 					   "grantor": permissionsPage.editor.partyName(allocation.grantorTenantId),
 					   "grantee": permissionsPage.editor.partyName(allocation.granteeTenantId),
-					   "permissions": permissionsPage.__permissionNames(allocation.permissionIds || [], catalog || []),
+					   "permissions": permissionsPage.__permissionsText(allocation, catalog || []),
 					   "validUntil": ContractTexts.dateText(allocation.validUntil),
 					   "groups": permissionsPage.__groupsText(allocation, isReceived),
 					   "state": permissionsPage.__stateText(allocation),

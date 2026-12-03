@@ -75,6 +75,7 @@ enum ContractEventType {
 	DocumentSharesRevoked
 	DocumentSharesDeclined
 	DocumentSharesAccepted
+	PermissionsChanged
 }
 
 type ContractSignature {
@@ -141,6 +142,9 @@ type ContractAllocation {
 	linkId: ID!
 	grantorTenantId: ID!
 	granteeTenantId: ID!
+	# A role of the grantor whose template the permissions follow; empty for permissions chosen one by one
+	templateRoleId: ID
+	templateRoleName: String
 	permissionIds: [ID]
 	validFrom: String
 	validUntil: String
@@ -396,14 +400,77 @@ input GiveContractNoticeInput {
 	isImmediate: Boolean
 }
 
-# The organization gives its own permissions to a party it is linked with
+# The organization gives its own permissions to a party it is linked with: the template of one of its roles, or permissions chosen one by one
 input GiveContractPermissionsInput {
 	tenantId: ID!
 	contractId: ID!
 	granteeTenantId: ID!
+	templateRoleId: ID
 	permissionIds: [ID]
 	validUntil: String
 	comment: String
+}
+
+input ContractAllocationTargetInput {
+	contractId: ID!
+	granteeTenantId: ID!
+}
+
+# The organization gives the same permissions, usually the template of one of its roles, to the parties of many contracts at once
+input GiveContractPermissionsToManyInput {
+	tenantId: ID!
+	templateRoleId: ID
+	permissionIds: [ID]
+	validUntil: String
+	comment: String
+	targets: [ContractAllocationTargetInput]!
+}
+
+enum ContractAllocationResultStatus {
+	Done
+	Unchanged
+	Failed
+}
+
+# What became of the permissions of one party of a contract
+type ContractAllocationResult {
+	contractId: ID!
+	granteeTenantId: ID
+	allocationId: ID
+	status: ContractAllocationResultStatus
+	errorMessage: String
+}
+
+type GiveContractPermissionsToManyPayload {
+	success: Boolean
+	results: [ContractAllocationResult]
+	errorMessage: String
+}
+
+# The parties of the contracts of the organization it may give permissions to now
+input GetContractAllocationTargetsInput {
+	tenantId: ID!
+	# The template whose receivers are marked, may be empty
+	templateRoleId: ID
+}
+
+type ContractAllocationTarget {
+	contractId: ID!
+	number: String
+	name: String
+	state: ContractState
+	granteeTenantId: ID!
+	granteeName: String
+	# The role of the party towards the organization
+	granteeRoleId: ID
+	granteeRoleName: String
+	# The party received the template already
+	isGiven: Boolean
+}
+
+type GetContractAllocationTargetsPayload {
+	targets: [ContractAllocationTarget]
+	errorMessage: String
 }
 
 input WithdrawContractPermissionsInput {
@@ -538,6 +605,7 @@ type Query {
 	GetContractAttachment (input: GetContractAttachmentInput): GetContractAttachmentPayload!
 	GetRelatedTenants (input: ContractTenantInput): GetRelatedTenantsPayload!
 	GetContractPartyCandidates (input: ContractTenantInput): GetContractPartyCandidatesPayload!
+	GetContractAllocationTargets (input: GetContractAllocationTargetsInput): GetContractAllocationTargetsPayload!
 }
 
 type Mutation {
@@ -555,6 +623,7 @@ type Mutation {
 	RevokeContractNotice (input: ContractCommandInput): ContractCommandPayload!
 	GiveContractNonRenewalNotice (input: ContractCommandInput): ContractCommandPayload!
 	GiveContractPermissions (input: GiveContractPermissionsInput): ContractCommandPayload!
+	GiveContractPermissionsToMany (input: GiveContractPermissionsToManyInput): GiveContractPermissionsToManyPayload!
 	WithdrawContractPermissions (input: WithdrawContractPermissionsInput): ContractCommandPayload!
 	AddContractAttachment (input: AddContractAttachmentInput): ContractCommandPayload!
 	SetContractPrivateInfo (input: SetContractPrivateInfoInput): ContractCommandPayload!

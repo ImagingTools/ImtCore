@@ -396,6 +396,92 @@ sdlauth::CGetContractPartyCandidatesPayload CContractControllerComp::OnGetContra
 }
 
 
+sdlauth::CGetContractAllocationTargetsPayload CContractControllerComp::OnGetContractAllocationTargets(
+			const sdlauth::CGetContractAllocationTargetsGqlRequest& getContractAllocationTargetsRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	sdlauth::CGetContractAllocationTargetsPayload response;
+
+	const sdlauth::GetContractAllocationTargetsRequestArguments arguments = getContractAllocationTargetsRequest.GetRequestedArguments();
+	const QByteArray tenantId = arguments.input ? arguments.input->tenantId.value_or(QByteArray()) : QByteArray();
+	const QByteArray templateRoleId = arguments.input ? arguments.input->templateRoleId.value_or(QByteArray()) : QByteArray();
+
+	imtauth::ContractActor actor;
+	QString accessError;
+	if (!CheckAccess(gqlRequest, tenantId, s_giveContractPermissionsPermission, actor, accessError)){
+		response.errorMessage = accessError;
+
+		return response;
+	}
+
+	bool isRead = false;
+	const imtauth::ContractInfoList contracts = m_contractManagerCompPtr->GetContractsOfParty(tenantId, actor.productId, &isRead);
+	if (!isRead){
+		response.errorMessage = QStringLiteral("The contracts of the organization could not be read");
+
+		return response;
+	}
+
+	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+	const QByteArray languageId = (contextPtr != nullptr) ? contextPtr->GetLanguageId() : QByteArray();
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	// Many subscribers share a few roles: each name is read once
+	QHash<QByteArray, QString> roleNames;
+
+	response.targets.Emplace();
+	for (const imtauth::IContractInfoSharedPtr& contractPtr : contracts){
+		if (!contractPtr.IsValid() || contractPtr->GetProductId() != actor.productId || !imtauth::CanPartyGiveAllocations(*contractPtr, tenantId, now)){
+			continue;
+		}
+
+		// The draft is the business of its initiator
+		if (!contractPtr->GetSubmittedAt().isValid() && contractPtr->GetInitiatorTenantId() != tenantId){
+			continue;
+		}
+
+		const imtauth::IContractInfo::Parties parties = contractPtr->GetParties();
+		const imtauth::IContractInfo::Allocations allocations = contractPtr->GetAllocations();
+		const sdlauth::ContractState state = imtsdl::ConvertEnum<sdlauth::ContractState>(imtauth::ComputeContractState(*contractPtr, now).state);
+		QByteArrayList granteeTenantIds;
+		for (const imtauth::IContractInfo::Link& link : contractPtr->GetLinks()){
+			const bool isA = link.tenantAId == tenantId;
+			if (!isA && link.tenantBId != tenantId){
+				continue;
+			}
+
+			const QByteArray granteeTenantId = isA ? link.tenantBId : link.tenantAId;
+			const int granteeIndex = imtauth::FindContractParty(parties, granteeTenantId);
+			if (granteeIndex < 0 || granteeTenantIds.contains(granteeTenantId)){
+				continue;
+			}
+
+			granteeTenantIds.append(granteeTenantId);
+
+			const QByteArray granteeRoleId = isA ? link.roleBId : link.roleAId;
+			auto nameIter = roleNames.constFind(granteeRoleId);
+			if (nameIter == roleNames.constEnd()){
+				nameIter = roleNames.insert(granteeRoleId, GetRoleName(granteeRoleId, isA ? link.roleBName : link.roleAName, languageId));
+			}
+
+			sdlauth::CContractAllocationTarget targetData;
+			targetData.contractId = contractPtr->GetContractId();
+			targetData.number = contractPtr->GetNumber();
+			targetData.name = contractPtr->GetName();
+			targetData.state = state;
+			targetData.granteeTenantId = granteeTenantId;
+			targetData.granteeName = parties[granteeIndex].tenantName;
+			targetData.granteeRoleId = granteeRoleId;
+			targetData.granteeRoleName = *nameIter;
+			targetData.isGiven = !templateRoleId.isEmpty() && imtauth::FindTemplateAllocation(allocations, tenantId, granteeTenantId, templateRoleId) >= 0;
+			response.targets->push_back(targetData);
+		}
+	}
+
+	return response;
+}
+
+
 sdlauth::CContractCommandPayload CContractControllerComp::OnCreateContract(
 			const sdlauth::CCreateContractGqlRequest& createContractRequest,
 			const ::imtgql::CGqlRequest& gqlRequest,
@@ -650,6 +736,7 @@ sdlauth::CContractCommandPayload CContractControllerComp::OnGiveContractPermissi
 
 	imtauth::IContractInfo::Allocation allocation;
 	allocation.granteeTenantId = input.granteeTenantId.value_or(QByteArray());
+	allocation.templateRoleId = input.templateRoleId.value_or(QByteArray());
 	allocation.permissionIds = imtsdl::FromElementList(input.permissionIds);
 	allocation.validUntil = imtsdl::FromSdlTime(input.validUntil);
 	allocation.comment = input.comment.value_or(QString());
@@ -657,6 +744,76 @@ sdlauth::CContractCommandPayload CContractControllerComp::OnGiveContractPermissi
 	return RunCommand(gqlRequest, input.tenantId.value_or(QByteArray()), contractId, s_giveContractPermissionsPermission, [&](const imtauth::ContractActor& actor, QString& error){
 		return m_contractManagerCompPtr->GiveAllocation(actor, contractId, allocation, error);
 	});
+}
+
+
+sdlauth::CGiveContractPermissionsToManyPayload CContractControllerComp::OnGiveContractPermissionsToMany(
+			const sdlauth::CGiveContractPermissionsToManyGqlRequest& giveContractPermissionsToManyRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	sdlauth::CGiveContractPermissionsToManyPayload response;
+	response.success = false;
+
+	const sdlauth::GiveContractPermissionsToManyRequestArguments arguments = giveContractPermissionsToManyRequest.GetRequestedArguments();
+	const sdlauth::CGiveContractPermissionsToManyInput input = arguments.input ? *arguments.input : sdlauth::CGiveContractPermissionsToManyInput();
+
+	imtauth::ContractActor actor;
+	QString error;
+	if (!CheckAccess(gqlRequest, input.tenantId.value_or(QByteArray()), s_giveContractPermissionsPermission, actor, error)){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	imtauth::IContractInfo::Allocation allocation;
+	allocation.templateRoleId = input.templateRoleId.value_or(QByteArray());
+	allocation.permissionIds = imtsdl::FromElementList(input.permissionIds);
+	allocation.validUntil = imtsdl::FromSdlTime(input.validUntil);
+	allocation.comment = input.comment.value_or(QString());
+
+	imtauth::ContractAllocationTargets targets;
+	if (input.targets){
+		for (const istd::TNullableValue<sdlauth::CContractAllocationTargetInput>& item : *input.targets){
+			if (!item){
+				continue;
+			}
+
+			imtauth::ContractAllocationTarget target;
+			target.contractId = item->contractId.value_or(QByteArray());
+			target.granteeTenantId = item->granteeTenantId.value_or(QByteArray());
+			targets.append(target);
+		}
+	}
+
+	if (targets.isEmpty()){
+		response.errorMessage = QStringLiteral("Choose the parties receiving the permissions");
+
+		return response;
+	}
+
+	imtauth::ContractAllocationResults results;
+	if (!m_contractManagerCompPtr->GiveAllocations(actor, allocation, targets, results, error)){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	response.success = true;
+	response.results.Emplace();
+	for (const imtauth::ContractAllocationResult& result : results){
+		sdlauth::CContractAllocationResult resultData;
+		resultData.contractId = result.contractId;
+		resultData.granteeTenantId = result.granteeTenantId;
+		resultData.allocationId = result.allocationId;
+		resultData.status = result.status == imtauth::ContractAllocationResult::RS_DONE
+					? sdlauth::ContractAllocationResultStatus::Done
+					: (result.status == imtauth::ContractAllocationResult::RS_UNCHANGED ? sdlauth::ContractAllocationResultStatus::Unchanged : sdlauth::ContractAllocationResultStatus::Failed);
+		resultData.errorMessage = result.errorMessage;
+		response.results->push_back(resultData);
+	}
+
+	return response;
 }
 
 
@@ -1054,12 +1211,24 @@ sdlauth::CContract CContractControllerComp::CreateContractData(const imtauth::IC
 	}
 
 	retVal.allocations.Emplace();
+	QHash<QByteArray, QString> templateNames;
 	for (const imtauth::IContractInfo::Allocation& allocation : contract.GetAllocations()){
 		sdlauth::CContractAllocation allocationData;
 		allocationData.allocationId = allocation.allocationId;
 		allocationData.linkId = allocation.linkId;
 		allocationData.grantorTenantId = allocation.grantorTenantId;
 		allocationData.granteeTenantId = allocation.granteeTenantId;
+		allocationData.templateRoleId = allocation.templateRoleId;
+		if (!allocation.templateRoleId.isEmpty()){
+			auto nameIter = templateNames.constFind(allocation.templateRoleId);
+			if (nameIter == templateNames.constEnd()){
+				imtauth::IPartyRoleInfoUniquePtr rolePtr = m_roleCatalogCompPtr->GetRole(allocation.templateRoleId);
+				nameIter = templateNames.insert(allocation.templateRoleId, rolePtr.IsValid() ? rolePtr->GetName() : QString());
+			}
+
+			allocationData.templateRoleName = *nameIter;
+		}
+
 		allocationData.permissionIds = imtsdl::ToElementList(allocation.permissionIds);
 		allocationData.validFrom = imtsdl::ToSdlTime(allocation.validFrom);
 		allocationData.validUntil = imtsdl::ToSdlTime(allocation.validUntil);

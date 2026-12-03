@@ -25,7 +25,12 @@ Dialog {
 	property string tenantId: ""
 	// ContractsApiClient
 	property var contractsApiClient: null
+	// TenantManagementApiClient: the permissions of the product for the template
+	property var tenantApiClient: null
+	// The permission scope of the organization
+	property var scopeIds: []
 	property bool canEdit: false
+	property bool canGive: false
 
 	readonly property var __role: roleDialog.__findRole(roleDialog.itemId)
 	readonly property bool __isEditable: roleDialog.canEdit
@@ -109,8 +114,24 @@ Dialog {
 				tenantId: roleDialog.tenantId
 				role: roleDialog.__role
 				contractsApiClient: roleDialog.contractsApiClient
+				tenantApiClient: roleDialog.tenantApiClient
+				scopeIds: roleDialog.scopeIds
 				canEdit: roleDialog.canEdit
+				canGive: roleDialog.canGive
+
+				onGiveTemplateRequested: {
+					ModalDialogManager.openDialog(bulkDialogComp, {"tenantId": roleDialog.tenantId,
+																   "contractsApiClient": roleDialog.contractsApiClient,
+																   "templateRole": roleDialog.__role})
+				}
 			}
+		}
+	}
+
+	Component {
+		id: bulkDialogComp
+
+		ContractAllocationBulkDialog {
 		}
 	}
 }

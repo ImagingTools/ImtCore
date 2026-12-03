@@ -34,6 +34,7 @@ void AssignValue(istd::IChangeable& object, Value& member, const Value& value)
 
 CPartyRoleInfo::CPartyRoleInfo():
 	m_applicability(RA_ANY),
+	m_templateAutoGiven(false),
 	m_archived(false)
 {
 }
@@ -137,6 +138,18 @@ void CPartyRoleInfo::SetTemplatePermissionIds(const QByteArrayList& value)
 }
 
 
+bool CPartyRoleInfo::IsTemplateAutoGiven() const
+{
+	return m_templateAutoGiven;
+}
+
+
+void CPartyRoleInfo::SetTemplateAutoGiven(bool value)
+{
+	AssignValue(*this, m_templateAutoGiven, value);
+}
+
+
 bool CPartyRoleInfo::IsArchived() const
 {
 	return m_archived;
@@ -199,6 +212,17 @@ bool CPartyRoleInfo::Serialize(iser::IArchive& archive)
 	retVal = retVal && archive.Process(m_archived);
 	retVal = retVal && archive.EndTag(isArchivedTag);
 
+	// Added after roles were stored: a role without it gives its template by hand only
+	iser::CArchiveTag templateAutoGivenTag("IsTemplateAutoGiven", "Is template auto given", iser::CArchiveTag::TT_LEAF);
+	if (archive.IsStoring() || archive.BeginTag(templateAutoGivenTag)){
+		retVal = retVal && (!archive.IsStoring() || archive.BeginTag(templateAutoGivenTag));
+		retVal = retVal && archive.Process(m_templateAutoGiven);
+		retVal = retVal && archive.EndTag(templateAutoGivenTag);
+	}
+	else{
+		m_templateAutoGiven = false;
+	}
+
 	return retVal;
 }
 
@@ -222,6 +246,7 @@ bool CPartyRoleInfo::CopyFrom(const IChangeable& object, CompatibilityMode /*mod
 	m_pairedRoleId = sourcePtr->GetPairedRoleId();
 	m_templateProductId = sourcePtr->GetTemplateProductId();
 	m_templatePermissionIds = sourcePtr->GetTemplatePermissionIds();
+	m_templateAutoGiven = sourcePtr->IsTemplateAutoGiven();
 	m_archived = sourcePtr->IsArchived();
 
 	return true;
@@ -243,6 +268,7 @@ bool CPartyRoleInfo::IsEqual(const IChangeable& object) const
 				&& m_pairedRoleId == otherPtr->GetPairedRoleId()
 				&& m_templateProductId == otherPtr->GetTemplateProductId()
 				&& m_templatePermissionIds == otherPtr->GetTemplatePermissionIds()
+				&& m_templateAutoGiven == otherPtr->IsTemplateAutoGiven()
 				&& m_archived == otherPtr->IsArchived();
 }
 
@@ -270,6 +296,7 @@ bool CPartyRoleInfo::ResetData(CompatibilityMode /*mode*/)
 	m_pairedRoleId = QByteArray();
 	m_templateProductId = QByteArray();
 	m_templatePermissionIds = QByteArrayList();
+	m_templateAutoGiven = false;
 	m_archived = false;
 
 	return true;

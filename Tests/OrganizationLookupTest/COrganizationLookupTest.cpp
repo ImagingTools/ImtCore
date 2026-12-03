@@ -22,6 +22,8 @@
 #include <imtauth/CContractInfoComp.h>
 #include <imtauth/CContractEventInfoComp.h>
 #include <imtauth/CContractPartyPrivateInfoComp.h>
+#include <imtauth/CPartyRoleInfo.h>
+#include <imtauth/IPartyRoleCatalog.h>
 #include <imtauth/CProductPermissionSnapshot.h>
 #include <imtauth/CDocumentShareInfoComp.h>
 #include <imtauth/CDocumentShareManagerComp.h>
@@ -1764,6 +1766,74 @@ void COrganizationLookupTest::testGetEffectiveShareKeys_UnreadShareIsBoundLater(
 
 namespace
 {
+class CTestRoleCatalogComp: public icomp::CComponentBase, virtual public imtauth::IPartyRoleCatalog
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTestRoleCatalogComp);
+		I_REGISTER_INTERFACE(imtauth::IPartyRoleCatalog);
+	I_END_COMPONENT;
+
+	void Put(const QByteArray& roleId, const QByteArray& ownerTenantId, const QByteArray& productId, const QByteArrayList& permissionIds, bool isAutoGiven)
+	{
+		imtauth::CPartyRoleInfo role;
+		role.SetRoleId(roleId);
+		role.SetName(QString::fromUtf8(roleId));
+		role.SetOwnerTenantId(ownerTenantId);
+		role.SetTemplateProductId(productId);
+		role.SetTemplatePermissionIds(permissionIds);
+		role.SetTemplateAutoGiven(isAutoGiven);
+		UpdateRole(role, m_error);
+	}
+
+	// reimplemented (imtauth::IPartyRoleCatalog)
+	virtual imtauth::PartyRoleInfoList GetRoles(const QByteArray& /*tenantId*/, bool /*includeArchived*/, bool* isReadPtr = nullptr) const override
+	{
+		if (isReadPtr != nullptr){
+			*isReadPtr = true;
+		}
+
+		return m_roles.values();
+	}
+
+	virtual imtauth::IPartyRoleInfoUniquePtr GetRole(const QByteArray& roleId) const override
+	{
+		if (!m_roles.contains(roleId)){
+			return nullptr;
+		}
+
+		imtauth::IPartyRoleInfoUniquePtr retVal(new imtauth::CPartyRoleInfo);
+		retVal->CopyFrom(*m_roles.value(roleId));
+
+		return retVal;
+	}
+
+	virtual QByteArray CreateRole(const imtauth::IPartyRoleInfo& role, QString& errorMessage) override
+	{
+		return UpdateRole(role, errorMessage) ? role.GetRoleId() : QByteArray();
+	}
+
+	virtual bool UpdateRole(const imtauth::IPartyRoleInfo& role, QString& /*errorMessage*/) override
+	{
+		imtauth::IPartyRoleInfoSharedPtr stored(new imtauth::CPartyRoleInfo);
+		stored->CopyFrom(role);
+		m_roles.insert(role.GetRoleId(), stored);
+
+		return true;
+	}
+
+	virtual bool SetRoleArchived(const QByteArray& /*tenantId*/, const QByteArray& /*roleId*/, bool /*isArchived*/, QString& /*errorMessage*/) override
+	{
+		return false;
+	}
+
+private:
+	QMap<QByteArray, imtauth::IPartyRoleInfoSharedPtr> m_roles;
+	QString m_error;
+};
+
+
 class CContractFixture
 {
 public:
@@ -1774,6 +1844,7 @@ public:
 		events->InitComponent();
 		snapshots->InitComponent();
 		tenantCollection->InitComponent();
+		roleCatalog->InitComponent();
 		tenantManager->SetRef("TenantCollection", tenantCollection);
 		tenantManager->SetFactory("TenantFactory", &tenantFactory);
 		tenantManager->InitComponent();
@@ -1786,13 +1857,22 @@ public:
 		manager->SetRef("PrivateInfoCollection", privateRecords);
 		manager->SetRef("EventCollection", events);
 		manager->SetRef("SnapshotCollection", snapshots);
+		manager->SetRef("PartyRoleCatalog", roleCatalog);
 		manager->SetFactory("ContractFactory", &contractFactory);
 		manager->SetFactory("EventFactory", &eventFactory);
 		manager->SetFactory("PrivateInfoFactory", &privateFactory);
 		manager->InitComponent();
 	}
 
-	QByteArray Add(const QByteArray& productId)
+	void AddSnapshot(const QByteArray& productId)
+	{
+		imtauth::CIdentifiableProductPermissionSnapshot snapshot;
+		snapshot.SetProductId(productId);
+		snapshot.SetTree(R"({"groups":[{"entries":[{"permissionId":"/Product/View"},{"permissionId":"/OtherProduct/Edit"}]}]})");
+		snapshots->AddObject("ProductPermissionSnapshot", snapshot, NewId());
+	}
+
+	QByteArray Add(const QByteArray& productId, const QByteArray& partnerRoleId = QByteArray(), bool isNegotiated = false)
 	{
 		imtauth::CIdentifiableContractInfo contract;
 		contract.SetContractId(NewId());
@@ -1803,16 +1883,23 @@ public:
 		owner.tenantId = "11111111-1111-4111-8111-111111111111";
 		imtauth::IContractInfo::Party partner;
 		partner.tenantId = "partner";
+		if (isNegotiated){
+			contract.SetSubmittedAt(QDateTime::currentDateTimeUtc());
+			owner.state = imtauth::IContractInfo::PS_REVIEWING;
+			partner.state = imtauth::IContractInfo::PS_REVIEWING;
+		}
 		contract.SetParties({owner, partner});
 		imtauth::IContractInfo::Link link;
 		link.linkId = "link";
 		link.tenantAId = "11111111-1111-4111-8111-111111111111";
 		link.tenantBId = "partner";
+		link.roleBId = partnerRoleId;
 		contract.SetLinks({link});
 		return contracts->AddObject("Contract", contract, contract.GetContractId());
 	}
 
 	icomp::TSimSharedComponentPtr<CTestCollectionComp> contracts, privateRecords, events, snapshots, tenantCollection;
+	icomp::TSimSharedComponentPtr<CTestRoleCatalogComp> roleCatalog;
 	icomp::TSimSharedComponentPtr<imtauth::CTenantManagerComp> tenantManager;
 	icomp::TSimComponentsFactory<imtauth::CTenantInfoComp> tenantFactory;
 	icomp::TSimComponentsFactory<imtauth::CContractInfoComp> contractFactory;
@@ -1952,6 +2039,127 @@ void COrganizationLookupTest::testContracts_PermissionsMustBelongToProduct()
 	allocation.permissionIds = {"/Product/View"};
 	QVERIFY2(fixture.manager->GiveAllocation({"11111111-1111-4111-8111-111111111111", "user", {}, "ProLife"}, id, allocation, error), qPrintable(error));
 	QCOMPARE(fixture.manager->GetContract(id)->GetAllocations().size(), 1);
+}
+
+
+void COrganizationLookupTest::testContracts_TemplateGivenToManyFollowsTheRole()
+{
+	CContractFixture fixture;
+	fixture.AddSnapshot("ProLife");
+	const QByteArray tenantId = "11111111-1111-4111-8111-111111111111";
+	const imtauth::ContractActor actor = {tenantId, "user", QStringLiteral("User"), "ProLife"};
+	fixture.roleCatalog->Put("subscriber", tenantId, "ProLife", {"/Product/View"}, false);
+	fixture.roleCatalog->Put("foreign", "other", "ProLife", {"/Product/View"}, false);
+	const QByteArray first = fixture.Add("ProLife");
+	const QByteArray second = fixture.Add("ProLife");
+	const QByteArray otherProduct = fixture.Add("Puma");
+
+	// Permissions chosen one by one stay as given when the template changes
+	imtauth::IContractInfo::Allocation manual;
+	manual.granteeTenantId = "partner";
+	manual.permissionIds = {"/Product/View"};
+	QString error;
+	QVERIFY2(fixture.manager->GiveAllocation(actor, first, manual, error), qPrintable(error));
+
+	imtauth::IContractInfo::Allocation byTemplate;
+	byTemplate.templateRoleId = "subscriber";
+	// The permissions of the template are given, not the ones asked
+	byTemplate.permissionIds = {"/OtherProduct/Edit"};
+	const imtauth::ContractAllocationTargets targets = {{first, "partner"}, {second, "partner"}, {otherProduct, "partner"}, {first, "stranger"}};
+	imtauth::ContractAllocationResults results;
+	QVERIFY2(fixture.manager->GiveAllocations(actor, byTemplate, targets, results, error), qPrintable(error));
+	QCOMPARE(results.size(), 4);
+	QCOMPARE(int(results[0].status), int(imtauth::ContractAllocationResult::RS_DONE));
+	QCOMPARE(int(results[1].status), int(imtauth::ContractAllocationResult::RS_DONE));
+	QCOMPARE(int(results[2].status), int(imtauth::ContractAllocationResult::RS_FAILED));
+	QCOMPARE(int(results[3].status), int(imtauth::ContractAllocationResult::RS_FAILED));
+	QVERIFY(!results[3].errorMessage.isEmpty());
+	QVERIFY(fixture.manager->GetContract(otherProduct)->GetAllocations().isEmpty());
+
+	const imtauth::IContractInfo::Allocations given = fixture.manager->GetContract(second)->GetAllocations();
+	QCOMPARE(given.size(), 1);
+	QCOMPARE(given.first().templateRoleId, QByteArray("subscriber"));
+	QCOMPARE(given.first().permissionIds, QByteArrayList({"/Product/View"}));
+	QCOMPARE(given.first().allocationId, results[1].allocationId);
+
+	// Given again, nothing changes: the same template once per party
+	QVERIFY2(fixture.manager->GiveAllocations(actor, byTemplate, {{second, "partner"}}, results, error), qPrintable(error));
+	QCOMPARE(int(results.first().status), int(imtauth::ContractAllocationResult::RS_UNCHANGED));
+	QCOMPARE(results.first().allocationId, given.first().allocationId);
+	QVERIFY(!fixture.manager->GiveAllocation(actor, second, byTemplate, error));
+	QCOMPARE(fixture.manager->GetContract(second)->GetAllocations().size(), 1);
+
+	// A template of another organization is not given at all
+	imtauth::IContractInfo::Allocation foreign;
+	foreign.templateRoleId = "foreign";
+	QVERIFY(!fixture.manager->GiveAllocations(actor, foreign, {{second, "partner"}}, results, error));
+	QVERIFY(results.isEmpty());
+
+	// The changed template changes the permissions it gave, in every contract, and only them
+	fixture.roleCatalog->Put("subscriber", tenantId, "ProLife", {"/Product/View", "/OtherProduct/Edit"}, false);
+	QVERIFY2(fixture.manager->ApplyRoleTemplate(actor, "subscriber", results, error), qPrintable(error));
+	QCOMPARE(results.size(), 2);
+	for (const imtauth::ContractAllocationResult& result : std::as_const(results)){
+		QCOMPARE(int(result.status), int(imtauth::ContractAllocationResult::RS_DONE));
+	}
+
+	for (const QByteArray& contractId : {first, second}){
+		for (const imtauth::IContractInfo::Allocation& allocation : fixture.manager->GetContract(contractId)->GetAllocations()){
+			const QByteArrayList expected = allocation.templateRoleId.isEmpty()
+						? QByteArrayList({"/Product/View"})
+						: QByteArrayList({"/OtherProduct/Edit", "/Product/View"});
+			QCOMPARE(allocation.permissionIds, expected);
+		}
+	}
+
+	const int eventCount = fixture.events->GetElementIds().size();
+	QVERIFY2(fixture.manager->ApplyRoleTemplate(actor, "subscriber", results, error), qPrintable(error));
+	for (const imtauth::ContractAllocationResult& result : std::as_const(results)){
+		QCOMPARE(int(result.status), int(imtauth::ContractAllocationResult::RS_UNCHANGED));
+	}
+	QCOMPARE(fixture.events->GetElementIds().size(), eventCount);
+
+	// A permission the organization does not hold is not given by a changed template
+	fixture.roleCatalog->Put("subscriber", tenantId, "ProLife", {"/Product/View", "/Product/Delete"}, false);
+	QVERIFY2(fixture.manager->ApplyRoleTemplate(actor, "subscriber", results, error), qPrintable(error));
+	QCOMPARE(results.size(), 2);
+	QCOMPARE(int(results.first().status), int(imtauth::ContractAllocationResult::RS_FAILED));
+	QCOMPARE(fixture.manager->GetContract(second)->GetAllocations().first().permissionIds, QByteArrayList({"/OtherProduct/Edit", "/Product/View"}));
+
+	// An empty template gives nothing any more, the allocation stays to follow it
+	fixture.roleCatalog->Put("subscriber", tenantId, "ProLife", {}, false);
+	QVERIFY2(fixture.manager->ApplyRoleTemplate(actor, "subscriber", results, error), qPrintable(error));
+	QCOMPARE(int(results.first().status), int(imtauth::ContractAllocationResult::RS_DONE));
+	QCOMPARE(fixture.manager->GetContract(second)->GetAllocations().size(), 1);
+	QVERIFY(fixture.manager->GetContract(second)->GetAllocations().first().permissionIds.isEmpty());
+
+	QVERIFY(!fixture.manager->ApplyRoleTemplate(actor, "foreign", results, error));
+}
+
+
+void COrganizationLookupTest::testContracts_TemplateIsGivenOnSigning()
+{
+	CContractFixture fixture;
+	fixture.AddSnapshot("ProLife");
+	const QByteArray tenantId = "11111111-1111-4111-8111-111111111111";
+	const imtauth::ContractActor actor = {tenantId, "user", QStringLiteral("User"), "ProLife"};
+	fixture.roleCatalog->Put("subscriber", tenantId, "ProLife", {"/Product/View"}, true);
+	fixture.roleCatalog->Put("byHand", tenantId, "ProLife", {"/Product/View"}, false);
+
+	const QByteArray automatic = fixture.Add("ProLife", "subscriber", true);
+	const QByteArray byHand = fixture.Add("ProLife", "byHand", true);
+
+	QString error;
+	QVERIFY2(fixture.manager->SignContract(actor, automatic, 1, {}, error), qPrintable(error));
+	const imtauth::IContractInfo::Allocations given = fixture.manager->GetContract(automatic)->GetAllocations();
+	QCOMPARE(given.size(), 1);
+	QCOMPARE(given.first().grantorTenantId, tenantId);
+	QCOMPARE(given.first().granteeTenantId, QByteArray("partner"));
+	QCOMPARE(given.first().templateRoleId, QByteArray("subscriber"));
+	QCOMPARE(given.first().permissionIds, QByteArrayList({"/Product/View"}));
+
+	QVERIFY2(fixture.manager->SignContract(actor, byHand, 1, {}, error), qPrintable(error));
+	QVERIFY(fixture.manager->GetContract(byHand)->GetAllocations().isEmpty());
 }
 
 

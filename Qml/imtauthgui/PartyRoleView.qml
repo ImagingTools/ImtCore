@@ -9,8 +9,10 @@ import imtauthgui 1.0
 /**
  * PartyRoleView
  *
- * The form of a role of the parties: its name, where it is used and the role of the other side of a link.
- * A system role and a role of another organization are shown read only. The form of PartyRoleDialog.
+ * The form of a role of the parties: its name, where it is used and the role of the other side of a link,
+ * and the template of permissions the organization gives a party in the role. The permissions given by the template
+ * follow it: a change of the template changes them in every contract. A system role and a role of another organization
+ * are shown read only. The form of PartyRoleDialog.
  */
 Item {
 	id: roleView
@@ -20,7 +22,15 @@ Item {
 	property var role: null
 	// ContractsApiClient
 	property var contractsApiClient: null
+	// TenantManagementApiClient: the permissions of the product
+	property var tenantApiClient: null
+	// The permission scope of the organization: the ids of its Available permissions
+	property var scopeIds: []
 	property bool canEdit: false
+	// The organization may give its permissions to the parties of its contracts
+	property bool canGive: false
+
+	signal giveTemplateRequested()
 
 	readonly property bool isNew: roleView.role === null
 	readonly property bool isEditable: roleView.canEdit && (roleView.isNew || (!roleView.role.isSystem && roleView.role.ownerTenantId === roleView.tenantId))
@@ -29,14 +39,25 @@ Item {
 	readonly property bool isChangeable: roleView.isEditable && !roleView.isArchived
 	readonly property bool isValid: nameInput.text.trim() !== "" && (partySwitch.checked || linkSwitch.checked)
 	readonly property real preferredHeight: formColumn.height + 2 * Style.marginXL
+	// The template of the form, saved or not
+	property var templatePermissionIds: []
+	readonly property bool hasSavedTemplate: roleView.role !== null && (roleView.role.templatePermissionIds || []).length > 0
 
 	Component.onCompleted: {
 		roleView.fill()
+		if (roleView.tenantApiClient)
+			roleView.tenantApiClient.fetchAllPermissions()
 	}
 
 	// A dialog gives the role after the form is created
 	onRoleChanged: {
 		roleView.fill()
+	}
+
+	function rebuildTemplate() {
+		templateView.rebuildFromFlatArray(ContractTexts.scopedPermissionGroups(roleView.tenantApiClient ? (roleView.tenantApiClient.allPermissions || []) : [],
+																			   roleView.scopeIds))
+		templateView.applySelection(roleView.templatePermissionIds)
 	}
 
 	// The roles that can be the other side of a link of this one, the role itself for a symmetric one
@@ -59,6 +80,9 @@ Item {
 		partySwitch.checked = role ? role.isPartyRole === true : true
 		linkSwitch.checked = role ? role.isLinkRole === true : true
 		pairedCB.currentIndex = pairedModel.fill(roleView.pairedRoles(), "roleId", "name", role ? (role.pairedRoleId || "") : "")
+		autoGivenSwitch.checked = role ? role.isTemplateAutoGiven === true : false
+		roleView.templatePermissionIds = role ? (role.templatePermissionIds || []) : []
+		roleView.rebuildTemplate()
 	}
 
 	// Sends the role; false, with the errors shown, when the form is not valid
@@ -77,9 +101,19 @@ Item {
 			"isPartyRole": partySwitch.checked,
 			"isLinkRole": linkSwitch.checked,
 			"pairedRoleId": pairedModel.idAt(pairedCB.currentIndex),
-			"templateProductId": role ? (role.templateProductId || "") : "",
-			"templatePermissionIds": role ? (role.templatePermissionIds || []) : []})
+			// The template is of the product of the request
+			"templateProductId": "",
+			"templatePermissionIds": roleView.templatePermissionIds,
+			"isTemplateAutoGiven": autoGivenSwitch.checked && roleView.templatePermissionIds.length > 0})
 		return true
+	}
+
+	Connections {
+		target: roleView.tenantApiClient
+
+		function onAllPermissionsReceived() {
+			roleView.rebuildTemplate()
+		}
 	}
 
 	Connections {
@@ -184,6 +218,68 @@ Item {
 					description: qsTr("The role of the other side of a link, e.g. Customer for Supplier; the role itself for a symmetric one, e.g. Partner")
 					model: pairedModel
 					changeable: roleView.isChangeable
+				}
+			}
+
+			BaseText {
+				width: parent.width
+				wrapMode: Text.WordWrap
+				font.bold: true
+				text: qsTr("Template of permissions")
+			}
+
+			BaseText {
+				width: parent.width
+				wrapMode: Text.WordWrap
+				text: qsTr("The permissions your organization gives a party in this role, e.g. the same ones to every subscriber. The permissions given by the template follow it: a change here changes them in every contract the template was given in.")
+				font.pixelSize: Style.fontSizeS
+				color: Style.inactiveTextColor
+			}
+
+			PermissionsTableView {
+				id: templateView
+				width: parent.width
+				height: Style.sizeHintS
+				showDetails: false
+				readOnly: !roleView.isChangeable
+				emptyText: qsTr("Your organization holds no permissions to give. They are chosen on the page Available permissions.")
+
+				onSelectionChanged: {
+					if (!templateView.readOnly)
+						roleView.templatePermissionIds = templateView.getCheckedIds(false)
+				}
+			}
+
+			GroupElementView {
+				width: parent.width
+
+				SwitchElementView {
+					id: autoGivenSwitch
+					name: qsTr("Give by itself")
+					description: roleView.templatePermissionIds.length > 0
+								 ? qsTr("When your organization signs a contract, a party in this role receives the template without the button Give permissions")
+								 : qsTr("Choose the permissions of the template first")
+					readOnly: !roleView.isChangeable || roleView.templatePermissionIds.length === 0
+				}
+			}
+
+			Row {
+				spacing: Style.marginM
+				visible: roleView.canGive && roleView.hasSavedTemplate && !roleView.isArchived && roleView.isEditable
+
+				Button {
+					id: giveButton
+					text: qsTr("Give to the parties of contracts...")
+					onClicked: {
+						roleView.giveTemplateRequested()
+					}
+				}
+
+				BaseText {
+					anchors.verticalCenter: parent.verticalCenter
+					text: qsTr("The saved template, to many contracts at once")
+					font.pixelSize: Style.fontSizeS
+					color: Style.inactiveTextColor
 				}
 			}
 		}

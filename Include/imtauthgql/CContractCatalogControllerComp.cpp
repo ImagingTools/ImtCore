@@ -3,11 +3,13 @@
 
 
 // ImtCore includes
+#include <imtauth/IUserInfo.h>
 #include <imtbase/imtbase.h>
 #include <imtsdl/imtsdl.h>
 #include <imtsdl/TElementList.h>
 #include <imtauthgql/TenantAccess.h>
 #include <imtgql/IGqlContext.h>
+#include <imtgql/imtgql.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/ContractCatalogs.h>
 
 
@@ -74,6 +76,7 @@ sdlauth::CGetPartyRolesPayload CContractCatalogControllerComp::OnGetPartyRoles(
 		roleData.pairedRoleId = rolePtr->GetPairedRoleId();
 		roleData.templateProductId = rolePtr->GetTemplateProductId();
 		roleData.templatePermissionIds = imtsdl::ToElementList(rolePtr->GetTemplatePermissionIds());
+		roleData.isTemplateAutoGiven = rolePtr->IsTemplateAutoGiven();
 		roleData.isArchived = rolePtr->IsArchived();
 		roleData.isSystem = isSystem;
 		response.roles->push_back(roleData);
@@ -198,11 +201,34 @@ sdlauth::CCatalogCommandPayload CContractCatalogControllerComp::OnSavePartyRole(
 	rolePtr->SetOwnerTenantId(tenantId);
 	rolePtr->SetApplicability(applicability);
 	rolePtr->SetPairedRoleId(input.pairedRoleId.value_or(QByteArray()));
-	rolePtr->SetTemplateProductId(input.templateProductId.value_or(QByteArray()));
-	rolePtr->SetTemplatePermissionIds(imtsdl::FromElementList(input.templatePermissionIds));
+
+	// The template is given in the contracts of a product: the one of the request unless named
+	const QByteArrayList templatePermissionIds = imtsdl::FromElementList(input.templatePermissionIds);
+	QByteArray templateProductId = input.templateProductId.value_or(QByteArray());
+	if (templateProductId.isEmpty()){
+		templateProductId = imtgql::GetRequestProductId(gqlRequest);
+	}
+
+	QSet<QByteArray> tenantPermissions;
+	for (const QByteArray& permissionId : m_tenantManagerCompPtr->GetTenantPermissions(tenantId)){
+		tenantPermissions.insert(permissionId.trimmed());
+	}
+
+	for (const QByteArray& permissionId : templatePermissionIds){
+		if (!tenantPermissions.contains(permissionId)){
+			response.errorMessage = QStringLiteral("The permission '%1' is not available to your organization").arg(QString::fromUtf8(permissionId));
+
+			return response;
+		}
+	}
+
+	rolePtr->SetTemplateProductId(templateProductId);
+	rolePtr->SetTemplatePermissionIds(templatePermissionIds);
+	rolePtr->SetTemplateAutoGiven(input.isTemplateAutoGiven.value_or(false));
 
 	QByteArray roleId = rolePtr->GetRoleId();
-	if (roleId.isEmpty()){
+	const bool isNew = roleId.isEmpty();
+	if (isNew){
 		roleId = m_roleCatalogCompPtr->CreateRole(*rolePtr, error);
 	}
 	else if (!m_roleCatalogCompPtr->UpdateRole(*rolePtr, error)){
@@ -217,6 +243,41 @@ sdlauth::CCatalogCommandPayload CContractCatalogControllerComp::OnSavePartyRole(
 
 	response.success = true;
 	response.itemId = roleId;
+
+	// The permissions given by the template follow it; a new role gave nothing yet
+	if (!isNew && m_contractManagerCompPtr.IsValid()){
+		const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+		const imtauth::IUserInfo* userInfoPtr = (contextPtr != nullptr) ? contextPtr->GetUserInfo() : nullptr;
+
+		imtauth::ContractActor actor;
+		actor.tenantId = tenantId;
+		actor.userId = (contextPtr != nullptr) ? contextPtr->GetUserId() : QByteArray();
+		actor.userName = (userInfoPtr != nullptr) ? userInfoPtr->GetName() : QString();
+		actor.productId = imtgql::GetRequestProductId(gqlRequest);
+
+		imtauth::ContractAllocationResults results;
+		QString applyError;
+		int changedCount = 0;
+		QList<QString> failedMessages;
+		if (m_contractManagerCompPtr->ApplyRoleTemplate(actor, roleId, results, applyError)){
+			for (const imtauth::ContractAllocationResult& result : std::as_const(results)){
+				if (result.status == imtauth::ContractAllocationResult::RS_DONE){
+					++changedCount;
+				}
+				else if (result.status == imtauth::ContractAllocationResult::RS_FAILED){
+					imtauth::IContractInfoUniquePtr contractPtr = m_contractManagerCompPtr->GetContract(result.contractId);
+					const QString contractTitle = contractPtr.IsValid() ? contractPtr->GetNumber() : QString::fromUtf8(result.contractId);
+					failedMessages.append(QStringLiteral("%1: %2").arg(contractTitle, result.errorMessage));
+				}
+			}
+		}
+		else{
+			failedMessages.append(applyError);
+		}
+
+		response.changedAllocationCount = changedCount;
+		response.failedAllocationMessages = imtsdl::ToElementList(failedMessages);
+	}
 
 	return response;
 }
