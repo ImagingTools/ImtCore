@@ -211,7 +211,17 @@ bool CSubscriptionManagerComp::UnregisterSubscription(
 		}
 
 		if (foundIt->m_clients.isEmpty()){
-			SubscriptionUnregister(foundIt->m_request, subscriptionId);
+			// The server knows the subscription once it is sent over the connection, unless it refused it.
+			// Not for the subscriptions routed to the clients of this server (RequestManager): their WebSocket client
+			// does not handle a stop, and one sent to a client gone offline would only be reported as an error.
+			// Sent under the lock, like every frame of a subscription: it cannot overtake a "start" of ReregisterSubscriptions().
+			const bool isKnownToServer = m_subscriptionSenderCompPtr.IsValid()
+						&& foundIt->m_isRegistrationSent
+						&& foundIt->m_status != IGqlSubscriptionClient::SS_REFUSED;
+			if (isKnownToServer){
+				SubscriptionUnregister(foundIt->m_request, subscriptionId);
+			}
+
 			m_registeredClients.erase(foundIt);
 		}
 	}
