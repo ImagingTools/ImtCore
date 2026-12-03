@@ -203,6 +203,44 @@ QT_WARNING_POP
 }
 
 
+bool CSslConfigurationManagerComp::IsInsecureProtocol(QSsl::SslProtocol protocol)
+{
+QT_WARNING_PUSH
+QT_WARNING_DISABLE_DEPRECATED
+	switch (protocol){
+	case QSsl::TlsV1_0:
+	case QSsl::TlsV1_0OrLater:
+	case QSsl::TlsV1_1:
+	case QSsl::TlsV1_1OrLater:
+	case QSsl::DtlsV1_0:
+	case QSsl::DtlsV1_0OrLater:
+	case QSsl::AnyProtocol:
+	case QSsl::UnknownProtocol:
+		return true;
+	default:
+		return false;
+	}
+QT_WARNING_POP
+}
+
+
+QSsl::SslProtocol CSslConfigurationManagerComp::GetSecureProtocol(QSsl::SslProtocol protocol)
+{
+	if (!IsInsecureProtocol(protocol)){
+		return protocol;
+	}
+
+QT_WARNING_PUSH
+QT_WARNING_DISABLE_DEPRECATED
+	if (protocol == QSsl::DtlsV1_0 || protocol == QSsl::DtlsV1_0OrLater){
+		return QSsl::DtlsV1_2OrLater;
+	}
+QT_WARNING_POP
+
+	return QSsl::TlsV1_2OrLater;
+}
+
+
 QSslSocket::PeerVerifyMode CSslConfigurationManagerComp::GetVerifyModeFromParams(const iprm::IParamsSet& params) const
 {
 	QSslSocket::PeerVerifyMode retVal = QSslSocket::VerifyNone;
@@ -426,8 +464,19 @@ bool CSslConfigurationManagerComp::CreateSslConfiguration(const iprm::IParamsSet
 	const QSslSocket::PeerVerifyMode verifyMode = GetVerifyModeFromParams(params);
 	output.setPeerVerifyMode(verifyMode);
 
-	// setup protocol
-	const QSsl::SslProtocol sslProtocol = GetSslProtocolFromParams(params);
+	// setup protocol: versions that are no longer secure are raised to TLS 1.2 or later, unless they are allowed explicitly
+	QSsl::SslProtocol sslProtocol = GetSslProtocolFromParams(params);
+	const bool allowInsecureProtocols = m_allowInsecureProtocolsAttrPtr.IsValid() && *m_allowInsecureProtocolsAttrPtr;
+	if (IsInsecureProtocol(sslProtocol)){
+		if (allowInsecureProtocols){
+			SendWarningMessage(0, "The SSL protocol setting allows TLS 1.0 or TLS 1.1, which are no longer secure. It is used because 'AllowInsecureProtocols' is set.");
+		}
+		else{
+			sslProtocol = GetSecureProtocol(sslProtocol);
+			SendWarningMessage(0, "The SSL protocol setting allows TLS 1.0 or TLS 1.1, which are no longer secure. TLS 1.2 or later is used instead. Select 'TLSv1.2 and later versions' in the settings.");
+		}
+	}
+
 	output.setProtocol(sslProtocol);
 
 	return retValue;

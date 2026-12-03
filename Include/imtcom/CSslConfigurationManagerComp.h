@@ -35,6 +35,7 @@ public:
 	typedef ilog::CLoggerComponentBase BaseClass;
 	I_BEGIN_COMPONENT(CSslConfigurationManagerComp)
 		I_REGISTER_INTERFACE(ISslConfigurationManager)
+		I_ASSIGN(m_allowInsecureProtocolsAttrPtr, "AllowInsecureProtocols", "Allow TLS 1.0, TLS 1.1, DTLS 1.0 and 'any protocol'. Off: such a setting is raised to TLS 1.2 or later", false, false);
 	I_END_COMPONENT
 
 	QSsl::KeyAlgorithm GetKeyAlgorithmFromParams(const iprm::IParamsSet& params) const;;
@@ -57,6 +58,18 @@ public:
 		the server), then the additional ones (the intermediate certificates) that are not in the chain yet.
 		If there are no certificates of the server, the additional ones are the chain.
 	*/
+	/**
+		Check whether a protocol setting allows a protocol version that is no longer secure: TLS 1.0, TLS 1.1, DTLS 1.0 or
+		any protocol. \c QSsl::UnknownProtocol counts as insecure too, because it sets no lower limit.
+	*/
+	static bool IsInsecureProtocol(QSsl::SslProtocol protocol);
+
+	/**
+		Raise a protocol setting that is not secure (see \c IsInsecureProtocol) to the secure one of the same kind:
+		DTLS to DTLS 1.2 or later, everything else to TLS 1.2 or later. A secure setting is returned as it is.
+	*/
+	static QSsl::SslProtocol GetSecureProtocol(QSsl::SslProtocol protocol);
+
 	static QList<QSslCertificate> ComposeCertificateChain(const QList<QSslCertificate>& certificates, const QList<QSslCertificate>& additionalCertificates);
 
 	// reimplemented (ISslConfigurationManager)
@@ -68,6 +81,9 @@ private:
 		\return \c false if a set is missing or has no certificates.
 	*/
 	bool CreateSslCertificatesFromManager(const iprm::IParamsManager& manager, QList<QSslCertificate>& certificates) const;
+
+private:
+	I_ATTR(bool, m_allowInsecureProtocolsAttrPtr);
 };
 
 
