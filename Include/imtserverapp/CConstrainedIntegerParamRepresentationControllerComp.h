@@ -2,10 +2,19 @@
 #pragma once
 
 
-// ImtCore includes
+// ACF includes
 #include <ilog/TLoggerCompWrap.h>
+#include <istd/TRange.h>
+
+// ImtCore includes
 #include <imtserverapp/TJsonRepresentationControllerWrap.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/Settings_fwd.h>
+
+
+namespace imeas
+{
+	class INumericValue;
+}
 
 
 namespace imtserverapp
@@ -13,20 +22,18 @@ namespace imtserverapp
 
 
 /**
-	Edits a whole number kept in a text parameter (iprm::ITextParam) as a number with optional limits
-	(ConstrainedIntegerParam). A value that is no whole number or out of the limits is refused.
+	Edits a whole number (imeas::INumericValue with one value and constraints of precision 0) in the limits of its
+	constraints (ConstrainedIntegerParam). A value out of the limits is refused.
 */
-class CIntegerTextParamRepresentationControllerComp:
+class CConstrainedIntegerParamRepresentationControllerComp:
 			public ilog::CLoggerComponentBase,
 			public TJsonRepresentationControllerWrap<sdl::V1_0::imtbase::CConstrainedIntegerParam>
 {
 public:
 	typedef ilog::CLoggerComponentBase BaseClass;
 
-	I_BEGIN_COMPONENT(CIntegerTextParamRepresentationControllerComp)
+	I_BEGIN_COMPONENT(CConstrainedIntegerParamRepresentationControllerComp)
 		I_REGISTER_INTERFACE(IJsonRepresentationController);
-		I_ASSIGN(m_minValueAttrPtr, "MinValue", "Smallest allowed value; without it there is no lower limit", false, 0);
-		I_ASSIGN(m_maxValueAttrPtr, "MaxValue", "Largest allowed value; without it there is no upper limit", false, 0);
 	I_END_COMPONENT;
 
 protected:
@@ -42,11 +49,8 @@ protected:
 				const sdl::V1_0::imtbase::CConstrainedIntegerParam& sdlRepresentation) const override;
 
 private:
-	bool IsInLimits(int value) const;
-
-private:
-	I_ATTR(int, m_minValueAttrPtr);
-	I_ATTR(int, m_maxValueAttrPtr);
+	/// Limits of a whole number; false if the value is no such number
+	static bool GetIntegerRange(const imeas::INumericValue& numericValue, istd::CRange& range);
 };
 
 

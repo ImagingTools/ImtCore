@@ -76,14 +76,9 @@ I_EXPORT_COMPONENT(
 			"Password Param Representation Controller");
 
 I_EXPORT_COMPONENT(
-			IntegerTextParamRepresentationController,
-			"Whole number of a text param with limits, representation controller",
-			"Integer Text Param Representation Controller");
-
-I_EXPORT_COMPONENT(
-			MultiLineTextParamRepresentationController,
-			"Text param of several lines, representation controller",
-			"Multi Line Text Param Representation Controller");
+			ConstrainedIntegerParamRepresentationController,
+			"Whole number in the limits of its constraints, representation controller",
+			"Constrained Integer Param Representation Controller");
 
 I_EXPORT_COMPONENT(
 			ParamSetRepresentationController,

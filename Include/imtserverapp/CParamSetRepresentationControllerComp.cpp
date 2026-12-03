@@ -49,18 +49,6 @@ void CParamSetRepresentationControllerComp::OnComponentCreated()
 	if (m_translationManagerCompPtr.IsValid()){
 		m_representationController.SetTranslationManager(m_translationManagerCompPtr.GetPtr());
 	}
-
-	const int paramPathCount = m_paramPathsAttrPtr.GetCount();
-	if (paramPathCount != m_paramPathControllersCompPtr.GetCount()){
-		SendErrorMessage(0, QString("ParamPaths has %1 entries, ParamPathControllers %2").arg(paramPathCount).arg(m_paramPathControllersCompPtr.GetCount()));
-	}
-
-	for (int index = 0; index < qMin(paramPathCount, m_paramPathControllersCompPtr.GetCount()); ++index){
-		const IJsonRepresentationController* controllerPtr = m_paramPathControllersCompPtr[index];
-		if (controllerPtr != nullptr){
-			m_representationController.RegisterParamController(m_paramPathsAttrPtr[index], *controllerPtr);
-		}
-	}
 }
 
 

@@ -89,15 +89,17 @@ for (const IJsonRepresentationController* controllerPtr : m_representationContro
 }
 ```
 
-Контроллер можно закрепить за путём параметра: атрибуты `ParamPaths[]` и
-`ParamPathControllers[]` компонента `ParamSetRepresentationController` (пары по индексу,
-путь — ID через `/`, например `Security/PasswordPolicy/MinPasswordLength`). Так тот же
-`ITextParam` показывается как пароль (`PasswordParamRepresentationController`), как
-многострочный текст (`MultiLineTextParamRepresentationController`, тип
-`MultiLineTextParam`) или как число в пределах `MinValue`..`MaxValue`
-(`IntegerTextParamRepresentationController`, тип `ConstrainedIntegerParam`; значение вне
-пределов не сохраняется). Закреплённый контроллер берётся, только если он поддерживает
-модель; иначе — перебор ниже. Пример: `Puma/Partitura/PumaVoce.arp/PumaSettingsRepresentation.acc`.
+Контроллер выбирается по типу параметра: берётся первый из `ParamRepresentationControllers`,
+который поддерживает модель. Поэтому контроллеры частных типов стоят в списке раньше общих:
+
+| Контроллер | Модель | Тип в SDL |
+|---|---|---|
+| `PasswordParamRepresentationController` | `ITextParam` с `imtcrypt::ISecretParam` (`ImtCryptPck/SecretParam`) | `PasswordParam`, скрытое поле |
+| `ConstrainedIntegerParamRepresentationController` | `imeas::INumericValue` с одним значением и ограничениями точности 0 (`MeasPck/NumericParams` + `NumericConstraints`) | `ConstrainedIntegerParam`, пределы из `MinValue`..`MaxValue` ограничений; значение вне них не сохраняется |
+| `TextParamRepresentationController` | любой `ITextParam` | `TextParam` |
+
+Пример: `Puma/Partitura/PumaVoce.arp/PumaSettingsRepresentation.acc`,
+`Partitura/ImtHttpServerVoce.arp/SmtpParamsRepresentation.acc`.
 
 Параметры идут в порядке, заданном набором (`ParametersId` у `ComposedParamsSet`), а не по ID;
 параметры не из `iprm::CParamsSet` (например, slave-набора) — после них, по ID.

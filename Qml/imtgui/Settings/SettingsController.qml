@@ -20,7 +20,6 @@ QtObject {
 	property var registeredControllers: ({})
 	
 	property Component textParamEditorComp: Component { TextParamEditor {} }
-	property Component multiLineTextParamEditorComp: Component { MultiLineTextParamEditor {} }
 	property Component textViewParamEditorComp: Component { TextParamView {} }
 	property Component urlParamEditorComp: Component { UrlParamEditor {} }
 	property Component databaseAccessSettingsEditorComp: Component { DatabaseAccessSettingsEditor {} }
@@ -38,7 +37,6 @@ QtObject {
 
 	Component.onCompleted: {
 		registerParamEditor(ParamTypeIdsTypeMetaInfo.s_textParam, textParamEditorComp)
-		registerParamEditor(ParamTypeIdsTypeMetaInfo.s_multiLineTextParam, multiLineTextParamEditorComp)
 		registerParamEditor(ParamTypeIdsTypeMetaInfo.s_idParam, textParamEditorComp)
 		registerParamEditor(ParamTypeIdsTypeMetaInfo.s_urlParam, urlParamEditorComp)
 		registerParamEditor(ParamTypeIdsTypeMetaInfo.s_databaseAccessSettings, databaseAccessSettingsEditorComp, true)

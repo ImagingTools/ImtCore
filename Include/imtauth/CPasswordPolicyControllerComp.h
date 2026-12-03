@@ -7,7 +7,9 @@
 
 // ACF includes
 #include <icomp/CComponentBase.h>
-#include <iprm/ITextParam.h>
+
+// ACF-Solutions includes
+#include <imeas/INumericValue.h>
 
 // ImtCore includes
 #include <imtauth/IPasswordPolicy.h>
@@ -56,19 +58,19 @@ public:
 	typedef icomp::CComponentBase BaseClass;
 
 	I_BEGIN_BASE_COMPONENT(CPasswordPolicySettingsCompBase);
-		I_ASSIGN(m_minPasswordLengthParamCompPtr, "MinPasswordLengthParam", "Minimum password length, a setting of the server (at least 8); MinPasswordLength when unset or not a number", false, "MinPasswordLengthParam");
-		I_ASSIGN(m_passwordHistoryDepthParamCompPtr, "PasswordHistoryDepthParam", "Remembered password generations, a setting of the server (0-24); PasswordHistoryDepth when unset or not a number", false, "PasswordHistoryDepthParam");
-		I_ASSIGN(m_minPasswordAgeParamCompPtr, "MinPasswordAgeParam", "Minimum password age in days, a setting of the server; MinPasswordAge when unset or not a number", false, "MinPasswordAgeParam");
-		I_ASSIGN(m_maxPasswordAgeParamCompPtr, "MaxPasswordAgeParam", "Maximum password age in days (0 = no expiry), a setting of the server; MaxPasswordAge when unset or not a number", false, "MaxPasswordAgeParam");
+		I_ASSIGN(m_minPasswordLengthParamCompPtr, "MinPasswordLengthParam", "Minimum password length, a setting of the server (at least 8); MinPasswordLength when unset", false, "MinPasswordLengthParam");
+		I_ASSIGN(m_passwordHistoryDepthParamCompPtr, "PasswordHistoryDepthParam", "Remembered password generations, a setting of the server (0-24); PasswordHistoryDepth when unset", false, "PasswordHistoryDepthParam");
+		I_ASSIGN(m_minPasswordAgeParamCompPtr, "MinPasswordAgeParam", "Minimum password age in days, a setting of the server; MinPasswordAge when unset", false, "MinPasswordAgeParam");
+		I_ASSIGN(m_maxPasswordAgeParamCompPtr, "MaxPasswordAgeParam", "Maximum password age in days (0 = no expiry), a setting of the server; MaxPasswordAge when unset", false, "MaxPasswordAgeParam");
 		I_ASSIGN(m_passwordHasherCompPtr, "PasswordHasher", "Password hashing, to recognize a reused password among salted hashes", false, "PasswordHasher");
 		I_ASSIGN(m_hashCalculatorCompPtr, "HashCalculator", "Generator of the hashes of the older format (MD5 of login and password), used without a password hasher", false, "HashCalculator");
 	I_END_COMPONENT;
 
 protected:
-	I_REF(iprm::ITextParam, m_minPasswordLengthParamCompPtr);
-	I_REF(iprm::ITextParam, m_passwordHistoryDepthParamCompPtr);
-	I_REF(iprm::ITextParam, m_minPasswordAgeParamCompPtr);
-	I_REF(iprm::ITextParam, m_maxPasswordAgeParamCompPtr);
+	I_REF(imeas::INumericValue, m_minPasswordLengthParamCompPtr);
+	I_REF(imeas::INumericValue, m_passwordHistoryDepthParamCompPtr);
+	I_REF(imeas::INumericValue, m_minPasswordAgeParamCompPtr);
+	I_REF(imeas::INumericValue, m_maxPasswordAgeParamCompPtr);
 	// In the base class: one more reference in the component exceeds the MSVC limit of local statics (C2603)
 	I_REF(imtcrypt::IPasswordHasher, m_passwordHasherCompPtr);
 	I_REF(imtcrypt::IHashGenerator, m_hashCalculatorCompPtr);
@@ -148,7 +150,7 @@ private:
 	/**
 		Value of a setting of the server, or the fallback if the setting is not given or not a whole number.
 	*/
-	static int GetSettingValue(const iprm::ITextParam* paramPtr, int fallback, int minValue, int maxValue);
+	static int GetSettingValue(const imeas::INumericValue* paramPtr, int fallback, int minValue, int maxValue);
 
 	QSet<QString> m_blockedPasswords;
 };

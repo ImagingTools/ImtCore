@@ -80,64 +80,6 @@ bool CParamSetRepresentationController::GetSdlRepresentationFromDataModel(
 		return false;
 	}
 
-	return GetSdlRepresentationOfSet(sdlRepresentation, *paramsSetPtr, QByteArray(), paramsPtr);
-}
-
-
-bool CParamSetRepresentationController::GetDataModelFromSdlRepresentation(
-			istd::IChangeable& dataModel,
-			const sdl::V1_0::imtbase::CParamsSet& sdlRepresentation) const
-{
-	iprm::IParamsSet* paramsSetPtr = dynamic_cast<iprm::IParamsSet*>(&dataModel);
-	Q_ASSERT(paramsSetPtr != nullptr);
-	if (paramsSetPtr == nullptr){
-		return false;
-	}
-
-	return SetSetFromSdlRepresentation(*paramsSetPtr, sdlRepresentation, QByteArray());
-}
-
-
-bool CParamSetRepresentationController::RegisterSubController(const imtserverapp::IJsonRepresentationController& controller) const
-{
-	if (m_representationControllers.contains(&controller)){
-		return false;
-	}
-
-	m_representationControllers << &controller;
-
-	return true;
-}
-
-
-bool CParamSetRepresentationController::RegisterParamController(const QByteArray& paramPath, const imtserverapp::IJsonRepresentationController& controller) const
-{
-	if (paramPath.isEmpty() || m_paramControllers.contains(paramPath)){
-		return false;
-	}
-
-	m_paramControllers.insert(paramPath, &controller);
-
-	return true;
-}
-
-
-void CParamSetRepresentationController::SetTranslationManager(iqt::ITranslationManager* translationManagerPtr)
-{
-	m_translationManagerPtr = translationManagerPtr;
-}
-
-
-// private methods
-
-bool CParamSetRepresentationController::GetSdlRepresentationOfSet(
-			sdl::V1_0::imtbase::CParamsSet& sdlRepresentation,
-			const iprm::IParamsSet& paramsSet,
-			const QByteArray& setPath,
-			const iprm::IParamsSet* paramsPtr) const
-{
-	const iprm::IParamsSet* paramsSetPtr = &paramsSet;
-
 	QByteArray languageId;
 	if (paramsPtr != nullptr){
 		iprm::TParamsPtr<iprm::IIdParam> languageParamPtr(paramsPtr, "LanguageParam");
@@ -164,10 +106,8 @@ bool CParamSetRepresentationController::GetSdlRepresentationOfSet(
 		QByteArray typeId;
 		QJsonObject parameterRepresentation;
 
-		const QByteArray paramPath = setPath.isEmpty() ? parameterId : setPath + '/' + parameterId;
-
 		// a registered (e.g. custom) sub-controller for this specific type takes priority over generic nested paramset handling
-		const IJsonRepresentationController* subControllerPtr = GetRepresentationController(paramPath, *parameterPtr);
+		const IJsonRepresentationController* subControllerPtr = GetRepresentationController(*parameterPtr);
 		if (subControllerPtr != nullptr){
 			typeId = subControllerPtr->GetTypeId();
 
@@ -182,7 +122,7 @@ bool CParamSetRepresentationController::GetSdlRepresentationOfSet(
 			}
 
 			sdl::V1_0::imtbase::CParamsSet subRepresentation;
-			if (!GetSdlRepresentationOfSet(subRepresentation, *subParamsSetPtr, paramPath, paramsPtr)){
+			if (!GetSdlRepresentationFromDataModel(subRepresentation, *subParamsSetPtr, paramsPtr)){
 				return false;
 			}
 
@@ -234,11 +174,16 @@ bool CParamSetRepresentationController::GetSdlRepresentationOfSet(
 }
 
 
-bool CParamSetRepresentationController::SetSetFromSdlRepresentation(
-			iprm::IParamsSet& paramsSet,
-			const sdl::V1_0::imtbase::CParamsSet& sdlRepresentation,
-			const QByteArray& setPath) const
+bool CParamSetRepresentationController::GetDataModelFromSdlRepresentation(
+			istd::IChangeable& dataModel,
+			const sdl::V1_0::imtbase::CParamsSet& sdlRepresentation) const
 {
+	iprm::IParamsSet* paramsSetPtr = dynamic_cast<iprm::IParamsSet*>(&dataModel);
+	Q_ASSERT(paramsSetPtr != nullptr);
+	if (paramsSetPtr == nullptr){
+		return false;
+	}
+
 	if (!sdlRepresentation.parameters){
 		return false;
 	}
@@ -251,7 +196,7 @@ bool CParamSetRepresentationController::SetSetFromSdlRepresentation(
 		}
 
 		const QByteArray parameterId = *parameter->id;
-		iser::ISerializable* parameterPtr = paramsSet.GetEditableParameter(parameterId);
+		iser::ISerializable* parameterPtr = paramsSetPtr->GetEditableParameter(parameterId);
 		if (parameterPtr == nullptr){
 			continue;
 		}
@@ -270,10 +215,8 @@ bool CParamSetRepresentationController::SetSetFromSdlRepresentation(
 			return false;
 		}
 
-		const QByteArray paramPath = setPath.isEmpty() ? parameterId : setPath + '/' + parameterId;
-
 		// a registered (e.g. custom) sub-controller for this specific type takes priority over generic nested paramset handling
-		const IJsonRepresentationController* subControllerPtr = GetRepresentationController(paramPath, *parameterPtr);
+		const IJsonRepresentationController* subControllerPtr = GetRepresentationController(*parameterPtr);
 		if (subControllerPtr != nullptr){
 			if (!subControllerPtr->GetDataModelFromRepresentation(document.object(), *parameterPtr)){
 				return false;
@@ -285,12 +228,7 @@ bool CParamSetRepresentationController::SetSetFromSdlRepresentation(
 				return false;
 			}
 
-			sdl::V1_0::imtbase::CParamsSet subRepresentation;
-			if (!subRepresentation.ReadFromJsonObject(document.object())){
-				return false;
-			}
-
-			if (!SetSetFromSdlRepresentation(*subParamsSetPtr, subRepresentation, paramPath)){
+			if (!GetDataModelFromRepresentation(document.object(), *subParamsSetPtr)){
 				return false;
 			}
 		}
@@ -300,15 +238,11 @@ bool CParamSetRepresentationController::SetSetFromSdlRepresentation(
 }
 
 
+// private methods
+
 const IJsonRepresentationController* CParamSetRepresentationController::GetRepresentationController(
-			const QByteArray& paramPath,
 			const istd::IChangeable& dataModel) const
 {
-	const IJsonRepresentationController* paramControllerPtr = m_paramControllers.value(paramPath, nullptr);
-	if (paramControllerPtr != nullptr && paramControllerPtr->IsModelSupported(dataModel)){
-		return paramControllerPtr;
-	}
-
 	for (const IJsonRepresentationController* controllerPtr : m_representationControllers){
 		if (controllerPtr != nullptr && controllerPtr->IsModelSupported(dataModel)){
 			return controllerPtr;
@@ -316,6 +250,23 @@ const IJsonRepresentationController* CParamSetRepresentationController::GetRepre
 	}
 
 	return nullptr;
+}
+
+bool CParamSetRepresentationController::RegisterSubController(const imtserverapp::IJsonRepresentationController& controller) const
+{
+	if (m_representationControllers.contains(&controller)){
+		return false;
+	}
+
+	m_representationControllers << &controller;
+
+	return true;
+}
+
+
+void CParamSetRepresentationController::SetTranslationManager(iqt::ITranslationManager* translationManagerPtr)
+{
+	m_translationManagerPtr = translationManagerPtr;
 }
 
 
