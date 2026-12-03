@@ -74,6 +74,15 @@ QString GetPathName(const QString& path)
 }
 
 
+// What the caller learns when the remote file service cannot be asked: the reason stays in the log
+QString GetListingFailure(const QString& path)
+{
+	return IsRootPath(path)
+				? QStringLiteral("Unable to get the entries of the root folder")
+				: QStringLiteral("Unable to get the entries of '%1'").arg(path);
+}
+
+
 } // namespace
 
 
@@ -86,7 +95,7 @@ bool CRemoteFileSystemStructureProviderComp::GetEntries(
 			FileSystemListing& result,
 			QString& error) const
 {
-	return SendGetEntries(query, result, error);
+	return SendGetEntries(query, GetListingFailure(query.path), result, error);
 }
 
 
@@ -103,7 +112,7 @@ bool CRemoteFileSystemStructureProviderComp::Stat(
 		query.path = path;
 
 		FileSystemListing listing;
-		if (!SendGetEntries(query, listing, error)){
+		if (!SendGetEntries(query, GetListingFailure(path), listing, error)){
 			return false;
 		}
 
@@ -120,7 +129,7 @@ bool CRemoteFileSystemStructureProviderComp::Stat(
 	query.path = GetParentPath(path);
 
 	FileSystemListing listing;
-	if (!SendGetEntries(query, listing, error)){
+	if (!SendGetEntries(query, QStringLiteral("Unable to get the entry '%1'").arg(path), listing, error)){
 		return false;
 	}
 
@@ -148,14 +157,15 @@ bool CRemoteFileSystemStructureProviderComp::GetDownloadLink(
 	link = DownloadLink();
 	error.clear();
 
+	const QString failureMessage = QStringLiteral("Unable to get a download link for '%1'").arg(path);
+
 	sdl::V1_0::imtbase::GetDownloadLinkRequestArguments arguments;
 	arguments.input.emplace();
 	arguments.input->path = path;
 
 	imtgql::CGqlRequest gqlRequest;
 	if (!sdl::V1_0::imtbase::CGetDownloadLinkGqlRequest::SetupGqlRequest(gqlRequest, arguments)){
-		error = QStringLiteral("Unable to build GetDownloadLink request");
-		SendErrorMessage(0, error, "CRemoteFileSystemStructureProviderComp");
+		ReportFailure(QStringLiteral("Unable to build GetDownloadLink request"), failureMessage, error);
 
 		return false;
 	}
@@ -174,13 +184,13 @@ bool CRemoteFileSystemStructureProviderComp::GetDownloadLink(
 	gqlRequest.AddField(PayloadFields::Link.toUtf8(), linkFields);
 
 	QJsonObject commandData;
-	if (!SendRequest(gqlRequest, commandData, error)){
+	if (!SendRequest(gqlRequest, failureMessage, commandData, error)){
 		return false;
 	}
 
 	sdl::V1_0::imtbase::CGetDownloadLinkPayload payload;
 	if (!payload.ReadFromJsonObject(commandData) || !payload.link.has_value()){
-		error = QStringLiteral("Unable to parse remote GetDownloadLink payload");
+		ReportFailure(QStringLiteral("Unable to parse remote GetDownloadLink payload"), failureMessage, error);
 
 		return false;
 	}
@@ -213,6 +223,7 @@ bool CRemoteFileSystemStructureProviderComp::GetDownloadLink(
 
 bool CRemoteFileSystemStructureProviderComp::SendGetEntries(
 			const FileSystemQuery& query,
+			const QString& failureMessage,
 			FileSystemListing& result,
 			QString& error) const
 {
@@ -254,8 +265,7 @@ bool CRemoteFileSystemStructureProviderComp::SendGetEntries(
 	arguments.input->sortAscending = query.sortAscending;
 
 	if (!sdl::V1_0::imtbase::CGetFileSystemEntriesGqlRequest::SetupGqlRequest(gqlRequest, arguments)){
-		error = QStringLiteral("Unable to build GetFileSystemEntries request");
-		SendErrorMessage(0, error, "CRemoteFileSystemStructureProviderComp");
+		ReportFailure(QStringLiteral("Unable to build GetFileSystemEntries request"), failureMessage, error);
 
 		return false;
 	}
@@ -279,13 +289,13 @@ bool CRemoteFileSystemStructureProviderComp::SendGetEntries(
 	gqlRequest.AddField(PayloadFields::Entries.toUtf8(), entriesFields);
 
 	QJsonObject commandData;
-	if (!SendRequest(gqlRequest, commandData, error)){
+	if (!SendRequest(gqlRequest, failureMessage, commandData, error)){
 		return false;
 	}
 
 	sdl::V1_0::imtbase::CGetFileSystemEntriesPayload payload;
 	if (!payload.ReadFromJsonObject(commandData)){
-		error = QStringLiteral("Unable to parse remote GetFileSystemEntries payload");
+		ReportFailure(QStringLiteral("Unable to parse remote GetFileSystemEntries payload"), failureMessage, error);
 
 		return false;
 	}
@@ -344,14 +354,14 @@ bool CRemoteFileSystemStructureProviderComp::SendGetEntries(
 
 bool CRemoteFileSystemStructureProviderComp::SendRequest(
 			const imtgql::CGqlRequest& gqlRequest,
+			const QString& failureMessage,
 			QJsonObject& commandData,
 			QString& error) const
 {
 	const QString commandId = QString::fromUtf8(gqlRequest.GetCommandId());
 
 	if (!m_apiClientCompPtr.IsValid()){
-		error = QStringLiteral("Unable to send %1 request. Error: Attribute 'ApiClient' was not set").arg(commandId);
-		SendErrorMessage(0, error, "CRemoteFileSystemStructureProviderComp");
+		ReportFailure(QStringLiteral("Unable to send %1 request. Error: Attribute 'ApiClient' was not set").arg(commandId), failureMessage, error);
 
 		return false;
 	}
@@ -360,8 +370,11 @@ bool CRemoteFileSystemStructureProviderComp::SendRequest(
 	if (m_sessionCompPtr.IsValid()){
 		// After a refused token the session signs in again, and the request goes once more
 		for (int attemptIndex = 0; attemptIndex < s_sessionAttemptCount; ++attemptIndex){
-			const imtgql::IGqlContextSharedPtr contextPtr = m_sessionCompPtr->CreateRequestContext(error);
+			QString sessionError;
+			const imtgql::IGqlContextSharedPtr contextPtr = m_sessionCompPtr->CreateRequestContext(sessionError);
 			if (!contextPtr.IsValid()){
+				ReportFailure(QStringLiteral("Unable to send %1 request without a session: %2").arg(commandId, sessionError), failureMessage, error);
+
 				return false;
 			}
 
@@ -378,15 +391,14 @@ bool CRemoteFileSystemStructureProviderComp::SendRequest(
 	}
 
 	if (!requestResult){
-		error = requestResult.errorMessage;
-		SendErrorMessage(0, error, "CRemoteFileSystemStructureProviderComp");
+		ReportFailure(QStringLiteral("Unable to send %1 request: %2").arg(commandId, requestResult.errorMessage), failureMessage, error);
 
 		return false;
 	}
 
 	const QJsonDocument document = QJsonDocument::fromJson(requestResult.responsePtr->GetResponseData());
 	if (!document.isObject()){
-		error = QStringLiteral("Remote file service returned an invalid response");
+		ReportFailure(QStringLiteral("Remote file service returned an invalid response to %1 request").arg(commandId), failureMessage, error);
 
 		return false;
 	}
@@ -398,12 +410,13 @@ bool CRemoteFileSystemStructureProviderComp::SendRequest(
 		object = payloadValue.toObject();
 	}
 
+	// The answer of the remote file service is for its clients, like "the folder does not exist": it goes on as it is
 	const QJsonValue errorsValue = object.value(QStringLiteral("errors"));
 	if (errorsValue.isArray() && !errorsValue.toArray().isEmpty()){
 		const QJsonObject firstError = errorsValue.toArray().at(0).toObject();
 		error = firstError.value(QStringLiteral("message")).toString();
 		if (error.isEmpty()){
-			error = QStringLiteral("Remote file service returned an error");
+			error = failureMessage;
 		}
 
 		return false;
@@ -421,6 +434,13 @@ bool CRemoteFileSystemStructureProviderComp::SendRequest(
 	commandData = object;
 
 	return true;
+}
+
+
+void CRemoteFileSystemStructureProviderComp::ReportFailure(const QString& details, const QString& failureMessage, QString& error) const
+{
+	SendErrorMessage(0, details, "CRemoteFileSystemStructureProviderComp");
+	error = failureMessage;
 }
 
 

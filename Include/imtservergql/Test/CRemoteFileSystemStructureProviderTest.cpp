@@ -23,7 +23,7 @@ namespace
 
 
 // Sends each request as query text to a handler in this process and wraps the answer like the HTTP GraphQL servlet.
-// The tokens of deniedTokens are refused like a server refuses them (HTTP 401).
+// The tokens of deniedTokens are refused like a server refuses them (HTTP 401); with networkError nothing is answered.
 class CLoopbackGqlClientComp: public icomp::CComponentBase, virtual public imtclientgql::IGqlClient
 {
 public:
@@ -34,6 +34,7 @@ public:
 
 	const imtgql::IGqlRequestHandler* handlerPtr = nullptr;
 	QByteArrayList deniedTokens;
+	QString networkError;
 	mutable QByteArray lastQuery;
 	mutable QByteArrayList sentTokens;
 	mutable QByteArrayList sentProductIds;
@@ -44,6 +45,9 @@ public:
 		const QByteArray token = contextPtr != nullptr ? contextPtr->GetToken() : QByteArray();
 		sentTokens.append(token);
 		sentProductIds.append(contextPtr != nullptr ? contextPtr->GetProductId() : QByteArray());
+		if (!networkError.isEmpty()){
+			return GqlResult{{}, EC_NETWORK, networkError};
+		}
 		if (deniedTokens.contains(token)){
 			return GqlResult{{}, EC_ACCESS_DENIED, QStringLiteral("Unauthorized")};
 		}
@@ -506,16 +510,53 @@ void CRemoteFileSystemStructureProviderTest::TokenRefusedAgainFailsTest()
 }
 
 
-// A refused sign-in: nothing goes to the remote server, and the reason reaches the caller
+// A refused sign-in: nothing goes to the remote server, and the caller gets a general error, not the account and the
+// reason (they go to the log)
 void CRemoteFileSystemStructureProviderTest::RefusedSignInSendsNothingTest()
 {
 	CLoopbackFixture fixture(true);
-	fixture.session->signInError = QStringLiteral("The sign-in was refused");
+	fixture.session->signInError = QStringLiteral("The remote server refused the sign-in of 'service': Invalid login or password");
 
 	QString error;
 	QVERIFY(!fixture.ListRoot(error));
-	QCOMPARE(error, QStringLiteral("The sign-in was refused"));
+	QCOMPARE(error, QStringLiteral("Unable to get the entries of the root folder"));
 	QVERIFY(fixture.client->sentTokens.isEmpty());
+}
+
+
+// A remote file service that cannot be reached: the caller gets a general error, not the address and the reason
+void CRemoteFileSystemStructureProviderTest::UnreachableServiceGivesAGeneralErrorTest()
+{
+	CLoopbackFixture fixture;
+	fixture.client->networkError = QStringLiteral("Connection to storage-1:7390 refused");
+
+	imtfile::IFileDownloadLinkProvider::DownloadLink link;
+	QString error;
+	QVERIFY(!fixture.remoteProvider->GetDownloadLink(QStringLiteral("/root/setup.exe"), link, error));
+	QCOMPARE(error, QStringLiteral("Unable to get a download link for '/root/setup.exe'"));
+
+	imtfile::IFileSystemStructureProvider::FileSystemQuery query;
+	query.path = QStringLiteral("/root");
+	imtfile::IFileSystemStructureProvider::FileSystemListing listing;
+	QVERIFY(!fixture.remoteProvider->GetEntries(query, listing, error));
+	QCOMPARE(error, QStringLiteral("Unable to get the entries of '/root'"));
+
+	imtfile::IFileSystemStructureProvider::FileSystemEntry entry;
+	QVERIFY(!fixture.remoteProvider->Stat(QStringLiteral("/root/setup.exe"), entry, error));
+	QCOMPARE(error, QStringLiteral("Unable to get the entry '/root/setup.exe'"));
+}
+
+
+// Without an API client the settings are wrong: the caller does not learn them
+void CRemoteFileSystemStructureProviderTest::MissingApiClientGivesAGeneralErrorTest()
+{
+	icomp::TSimSharedComponentPtr<imtclientgql::CRemoteFileSystemStructureProviderComp> remoteProvider;
+	remoteProvider->InitComponent();
+
+	imtfile::IFileDownloadLinkProvider::DownloadLink link;
+	QString error;
+	QVERIFY(!remoteProvider->GetDownloadLink(QStringLiteral("/root/setup.exe"), link, error));
+	QCOMPARE(error, QStringLiteral("Unable to get a download link for '/root/setup.exe'"));
 }
 
 

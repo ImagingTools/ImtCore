@@ -93,7 +93,8 @@ public:
 		\brief Lists file system entries for the given folder.
 		\param query [INPUT] - folder path and optional pagination
 		\param result [OUTPUT] - listing result
-		\param error [OUTPUT] - error description if the operation fails
+		\param error [OUTPUT] - error description if the operation fails. It may reach a client of the server as it is:
+			no internal details (addresses, settings, accounts); the provider logs those itself.
 		\return \c true if the listing could be provided
 	*/
 	virtual bool GetEntries(
@@ -105,7 +106,8 @@ public:
 		\brief Returns metadata for a single path inside the authorized root.
 		\param path [INPUT] - path to inspect
 		\param entry [OUTPUT] - entry metadata
-		\param error [OUTPUT] - error description if the operation fails
+		\param error [OUTPUT] - error description if the operation fails. It may reach a client of the server as it is:
+			no internal details (addresses, settings, accounts); the provider logs those itself.
 		\return \c true if the path exists and is accessible
 	*/
 	virtual bool Stat(

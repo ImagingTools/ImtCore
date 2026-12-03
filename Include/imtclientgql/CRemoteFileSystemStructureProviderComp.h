@@ -26,6 +26,9 @@ namespace imtclientgql
 	Forwards GetEntries/Stat/GetDownloadLink through IGqlClient to a remote FileSystem controller.
 	The requests go with the context of the current request, or with the context of the session
 	with the remote server when 'Session' is set.
+	An error of the remote file service (e.g. a folder that does not exist) reaches the caller as it is. When the
+	service cannot be asked (settings, connection, sign-in, an answer that cannot be read), the caller gets a general
+	message and the reason goes to the log: the callers pass the message on to their clients.
  */
 class CRemoteFileSystemStructureProviderComp:
 			virtual public imtfile::IFileSystemStructureProvider,
@@ -60,18 +63,29 @@ public:
 				QString& error) const override;
 
 private:
+	/**
+		\param failureMessage [INPUT] - the error for the caller when the remote file service cannot be asked
+	*/
 	bool SendGetEntries(
 				const FileSystemQuery& query,
+				const QString& failureMessage,
 				FileSystemListing& result,
 				QString& error) const;
 	/**
 		Sends the request to the remote file service.
+		\param failureMessage [INPUT] - the error for the caller when the remote file service cannot be asked
 		\param commandData [OUTPUT] - the answer to the command of the request
+		\param error [OUTPUT] - the error of the remote file service, or failureMessage
 	*/
 	bool SendRequest(
 				const imtgql::CGqlRequest& gqlRequest,
+				const QString& failureMessage,
 				QJsonObject& commandData,
 				QString& error) const;
+	/**
+		Logs the reason of a failure and gives the caller the general message.
+	*/
+	void ReportFailure(const QString& details, const QString& failureMessage, QString& error) const;
 	/**
 		Sends a copy of the request with the given context, or with the context of the current request when it is invalid.
 		\param error [INPUT] - the error output of the request being handled: an upstream 401 for the token of that request
