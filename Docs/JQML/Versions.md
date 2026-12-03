@@ -83,6 +83,25 @@ Nothing is installed during the build; everything v5 needs is in the repository:
 - Python 3.8 or newer for `preparesources.py`, as for v4.
 - `dist/core.js` is committed (built by `npm run build`); webpack is not needed.
 
+## Where the QML and the translations come from
+
+`jq_compile_web` takes the QML from the config `inputjs`: its `dirs` and the configs of `includes`; products include
+`Qml/web/imtcore.json` for the modules of ImtCore. The translations:
+
+- v4 embeds the `.ts` files of the `translation_dir` of the config and of its includes into `index.js`;
+- v5 loads `Translations/<application>_<language>.ts` at run time from the resource `qmlTranslationsWeb.qrc`, which
+  `jq_compile_web` builds from `Impl/ImtCoreLoc/Translations` and the folders a product lists in `jqmltranslationdirs`:
+
+```
+set(jqmltranslationdirs "${PROLIFEDIR}/Impl/ProLifeLoc/Translations")
+```
+
+A product sets both: `translation_dir` in its config for v4, `jqmltranslationdirs` for v5.
+
+The `webdirs` pairs and the macros `getImtCoreQmlWebDirs`, `getImtBaseQmlWebDirs` and the like are removed: they
+listed the folders that the copying compilers v1 and v2 copied, and `jq_compile_web` only looked for `.ts` files in
+them.
+
 ## Removed versions
 
 v1, v2 and v3 were removed together with `jqml_compile_web`, `jqml_compile_web2` (CMake), `compyleWeb` and
