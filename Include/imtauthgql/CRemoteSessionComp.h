@@ -37,7 +37,9 @@ namespace imtauthgql
 
 	The token is issued for the product of the remote server ('ProductId'), and the requests name that product,
 	not the product of this application. A new token is announced to the model observers (subscription managers)
-	in the thread of the component; register the component with icomp::TModelCompWrap.
+	in the thread of the application, which needs an event loop; register the component with icomp::TModelCompWrap.
+	The thread that creates the component does not matter: ACF creates a referenced component when it is first used,
+	e.g. in the thread of a WebSocket connection, which ends with the connection.
 */
 class CRemoteSessionComp:
 			public ilog::CLoggerComponentBase,
@@ -67,6 +69,10 @@ public:
 		The current token; empty before the first sign-in. It never signs in itself.
 	*/
 	virtual QByteArray GetToken(const QByteArray& userId) const override;
+
+protected:
+	// reimplemented (icomp::CComponentBase)
+	virtual void OnComponentCreated() override;
 
 private:
 	/**
@@ -110,7 +116,7 @@ private:
 	QByteArray m_refusedCredentialsHash;
 	QString m_refusalMessage;
 	QDeadlineTimer m_refusalDeadline;
-	// Lives in the thread of the component: the observers get the token change there
+	// Lives in the thread of the application: the observers get the token change there
 	QObject m_announcementContext;
 };
 

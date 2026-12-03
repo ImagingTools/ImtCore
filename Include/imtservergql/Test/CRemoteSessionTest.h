@@ -24,4 +24,5 @@ private slots:
 	void ParallelRequestsShareAFailedSignInTest();
 	void RequestFromInsideTheSignInFailsTest();
 	void NewTokenIsAnnouncedInTheThreadOfTheSessionTest();
+	void NewTokenOfASessionOfAnEndedThreadIsAnnouncedTest();
 };

@@ -20,6 +20,7 @@ private slots:
 	void ListenerMayRemoveItsWatchTest();
 	void WatchRemovedDuringTheNotificationIsNotReportedTest();
 	void RemovalWaitsForTheListenerTest();
+	void NotifierOfAnEndedThreadReportsTest();
 	void FailedRegistrationFailsTheWatchTest();
 	void RoutedSubscriptionIsNotStoppedTest();
 };
