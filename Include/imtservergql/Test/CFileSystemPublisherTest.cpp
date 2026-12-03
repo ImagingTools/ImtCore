@@ -253,6 +253,24 @@ void CFileSystemPublisherTest::RefusedSubscriptionStartsNoWatchTest()
 }
 
 
+// A repeated subscription ID with another folder is refused: the first watch stays the only one, and it ends with the subscription
+void CFileSystemPublisherTest::RepeatedSubscriptionIdIsRefusedTest()
+{
+	CPublisherFixture fixture;
+	const std::unique_ptr<imtrest::CWebSocketRequest> firstRequestPtr = fixture.MakeNetworkRequest("connection-1", "subscription-1");
+	const std::unique_ptr<imtrest::CWebSocketRequest> secondRequestPtr = fixture.MakeNetworkRequest("connection-1", "subscription-1");
+
+	QString error;
+	QVERIFY2(fixture.Subscribe(*firstRequestPtr, QStringLiteral("/A"), error), qPrintable(error));
+	QVERIFY(!fixture.Subscribe(*secondRequestPtr, QStringLiteral("/B"), error));
+	QVERIFY(!error.isEmpty());
+	QCOMPARE(fixture.notifier->watchedPaths, QStringList{QStringLiteral("/A")});
+
+	QVERIFY(fixture.publisher->UnregisterSubscription("connection-1", "subscription-1"));
+	QCOMPARE(fixture.notifier->removedWatchIds, QByteArrayList{QByteArrayLiteral("watch-1")});
+}
+
+
 // After the subscriber unsubscribes, the watch ends, and a late change is not sent
 void CFileSystemPublisherTest::UnsubscribingEndsTheWatchTest()
 {

@@ -27,6 +27,7 @@
 #include <imtrest/CWebSocketRequest.h>
 #include <imtrest/IResponseDispatcher.h>
 #include <imtrest/ITransport.h>
+#include <imtservergql/imtservergql.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/FileSystem.h>
 
 
@@ -419,6 +420,31 @@ void CRemoteFileSystemChangeNotifierTest::RefusalIsReportedOnceTest()
 
 	fixture.notifier->RemoveWatch(watchId);
 	QCOMPARE(fixture.GetStopCount(subscriptionId), 0);
+}
+
+
+// A subscription refused for its token is sent again with a new token; the last watch that goes before the answer stops it
+void CRemoteFileSystemChangeNotifierTest::ResentSubscriptionIsStoppedTest()
+{
+	CNotifierFixture fixture;
+	const QByteArray watchId = fixture.AddWatch(QStringLiteral("/data/in"));
+	const QByteArray subscriptionId = fixture.GetLastSubscriptionId();
+
+	const QJsonObject extensions{{QStringLiteral("code"), QString::fromUtf8(imtservergql::s_subscriptionUnauthorizedCode)}};
+	fixture.Receive(QStringLiteral("error"), subscriptionId,
+				QJsonArray{QJsonObject{{QStringLiteral("message"), QStringLiteral("The token is not valid")}, {QStringLiteral("extensions"), extensions}}});
+	QCOMPARE(fixture.GetStopCount(subscriptionId), 0);
+
+	// A new token: the manager stops and starts the subscription again
+	{
+		istd::CChangeNotifier tokenNotifier(&fixture.tokens.GetImpl());
+		Q_UNUSED(tokenNotifier);
+	}
+	QCOMPARE(fixture.transport->GetMessages(QStringLiteral("start")).size(), 2);
+	QCOMPARE(fixture.GetStopCount(subscriptionId), 1);
+
+	fixture.notifier->RemoveWatch(watchId);
+	QCOMPARE(fixture.GetStopCount(subscriptionId), 2);
 }
 
 

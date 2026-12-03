@@ -14,6 +14,7 @@ private slots:
 	void ChangeReachesItsSubscriberOnlyTest();
 	void RefusedWatchRefusesTheSubscriptionTest();
 	void RefusedSubscriptionStartsNoWatchTest();
+	void RepeatedSubscriptionIdIsRefusedTest();
 	void UnsubscribingEndsTheWatchTest();
 	void DroppedConnectionEndsTheWatchTest();
 };

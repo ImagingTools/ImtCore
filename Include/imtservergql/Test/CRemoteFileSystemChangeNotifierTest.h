@@ -15,6 +15,7 @@ private slots:
 	void ChangesWithinTheDelayAreReportedOnceTest();
 	void ReconnectionIsReportedTest();
 	void RefusalIsReportedOnceTest();
+	void ResentSubscriptionIsStoppedTest();
 	void RemovedWatchIsNotReportedTest();
 	void WatchesOfOneFolderShareASubscriptionTest();
 	void ListenerMayRemoveItsWatchTest();
