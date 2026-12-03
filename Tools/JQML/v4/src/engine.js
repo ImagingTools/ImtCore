@@ -6,7 +6,7 @@
 // and root of the enclosing components (delegates have a parent scope), and finally the globals
 // (Math, JSON, Date, console, Qt, Item, time).
 
-import { readUnlaid, customDescriptor, signalDescriptor, Animation, ANIMATION_TYPES, AnchorLine, BindingValue, BUILTIN_TYPES, COMPONENT_ENUM_VALUE, ComponentItem, Coordinate, createSdlObject, duringChange, FILE_DIALOG_MODES, flushDeclarativeFocus, getFocusItem, hooks, Item, ListModel, ListView, linkToOwner, Loader, MapItemView, modelCount, modelScopeData, modelVersion, Placeholder, POINTER_DEVICE, queueDeclarativeFocus, readRows, readUntracked, Repeater, Instantiator, resetDrags, resetFocus, updateDrags, setSceneActive, Stack, TestCase, Timer, TRANSFORM_ORIGIN, TreeItemModel } from './items.js';
+import { readUnlaid, customDescriptor, signalDescriptor, Animation, ANIMATION_TYPES, AnchorLine, BindingValue, BUILTIN_TYPES, COMPONENT_ENUM_VALUE, ComponentItem, Coordinate, createSdlObject, duringChange, FILE_DIALOG_MODES, flushDeclarativeFocus, getFocusItem, hooks, Item, ListModel, ListView, linkToOwner, Loader, MapItemView, modelCount, modelScopeData, modelVersion, Placeholder, POINTER_DEVICE, queueDeclarativeFocus, readRows, readUntracked, Repeater, Instantiator, resetDrags, resetFocus, updateDrags, setSceneActive, Stack, TestCase, TEXT_FORMAT, Timer, TRANSFORM_ORIGIN, TreeItemModel } from './items.js';
 import { fonts } from './fonts.js';
 import { md5 } from './md5.js';
 import { KEY, MODIFIERS, NAMED_KEY_HANDLERS, qtKeyEvent, STANDARD_KEYS } from './keys.js';
@@ -176,7 +176,7 @@ const QT_ENUMS = [
 	'Key_Return', 'Key_Enter', 'Key_Escape',
 	'Key_Tab', 'Key_Backspace', 'Key_Delete', 'Key_Up', 'Key_Down', 'Key_Left', 'Key_Right', 'Key_Space', 'NoModifier',
 	'ControlModifier', 'ShiftModifier', 'AltModifier', 'ItemIsEnabled', 'ItemIsSelectable', 'ElideNone', 'ElideLeft',
-	'ElideMiddle', 'ElideRight', 'PlainText', 'RichText', 'AutoText', 'StyledText', 'MarkdownText', 'AscendingOrder',
+	'ElideMiddle', 'ElideRight', 'AscendingOrder',
 	'DescendingOrder', 'LeftToRight', 'RightToLeft',
 	'CaseInsensitive', 'CaseSensitive', 'ScrollBarAlwaysOn', 'ScrollBarAlwaysOff',
 	'ScrollBarAsNeeded', 'Dialog', 'Popup', 'Window', 'FramelessWindowHint',
@@ -408,9 +408,7 @@ const CURSOR = Object.freeze({
 	OpenHandCursor: 17,
 	ClosedHandCursor: 18,
 });
-const TEXT_ENUMS = [
-	'PlainText', 'RichText', 'AutoText', 'StyledText', 'MarkdownText', 'Normal', 'Outline', 'Raised', 'Sunken',
-];
+const TEXT_ENUMS = ['Normal', 'Outline', 'Raised', 'Sunken'];
 const FLICKABLE_ENUMS = ['AutoFlickDirection', 'HorizontalFlick', 'VerticalFlick', 'HorizontalAndVerticalFlick', 'AutoFlickIfNeeded', 'StopAtBounds', 'DragOverBounds', 'OvershootBounds', 'DragAndOvershootBounds'];
 
 // Qt::Alignment. AlignCenter is AlignVCenter | AlignHCenter.
@@ -731,6 +729,7 @@ export class Engine {
 		const engine = this;
 		const qt = Object.freeze({
 			...enumObject(QT_ENUMS),
+			...TEXT_FORMAT,
 			...CURSOR,
 			...BRUSH_PATTERN,
 			// Qt::InputMethodHint: what the page's input element of an editor is made for (keyboard layout, autocapitalization).
@@ -828,9 +827,9 @@ export class Engine {
 			QtPositioning: Object.freeze({ coordinate: (latitude, longitude, altitude) => new Coordinate(latitude, longitude, altitude) }),
 			context: this.context,
 			Item: TRANSFORM_ORIGIN,
-			Text: Object.freeze({ ...enumObject(TEXT_ENUMS), ...ALIGN, ...WRAP, ...ELIDE }),
-			TextInput: Object.freeze({ ...enumObject(TEXT_ENUMS.concat(['Normal', 'Password', 'NoEcho', 'PasswordEchoOnEdit', 'CursorBeforeChar', 'CursorOnCharacter'])), ...ALIGN, ...WRAP, ...ELIDE, ...ECHO }),
-			TextEdit: Object.freeze({ ...enumObject(TEXT_ENUMS), ...ALIGN, ...WRAP, ...ELIDE }),
+			Text: Object.freeze({ ...enumObject(TEXT_ENUMS), ...TEXT_FORMAT, ...ALIGN, ...WRAP, ...ELIDE }),
+			TextInput: Object.freeze({ ...enumObject(TEXT_ENUMS.concat(['Normal', 'Password', 'NoEcho', 'PasswordEchoOnEdit', 'CursorBeforeChar', 'CursorOnCharacter'])), ...TEXT_FORMAT, ...ALIGN, ...WRAP, ...ELIDE, ...ECHO }),
+			TextEdit: Object.freeze({ ...enumObject(TEXT_ENUMS), ...TEXT_FORMAT, ...ALIGN, ...WRAP, ...ELIDE }),
 			// Qt logs Image enums as their numeric values (FillMode, Status, alignment).
 			Image: Object.freeze({
 				Stretch: 0, PreserveAspectFit: 1, PreserveAspectCrop: 2, Tile: 3, TileVertically: 4, TileHorizontally: 5, Pad: 6,

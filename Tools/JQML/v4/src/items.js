@@ -12,6 +12,10 @@ import { KEY, MODIFIERS, parseKeySequence, pointerState, qtKeyToDom, STANDARD_KE
 import { QmlError } from './lexer.js';
 import { colorToString, parseColor, toColor, toFloat } from './util.js';
 
+// Text.TextFormat, numbers as in Qt, so that an int property holds them. A name assigned by a script is read as its number.
+export const TEXT_FORMAT = Object.freeze({ PlainText: 0, RichText: 1, AutoText: 2, MarkdownText: 3, StyledText: 4 });
+const toTextFormat = (value) => TEXT_FORMAT[value] ?? (Number(value) || 0);
+
 // ----- Hooks the engine fills in -----
 
 export const hooks = {
@@ -2598,7 +2602,7 @@ export class Text extends Item {
 		this.$maxLines = 2147483647;
 		this.$hAlign = 1;
 		this.$vAlign = 0x20; // AlignTop
-		this.$format = 'PlainText';
+		this.$format = TEXT_FORMAT.PlainText;
 		this.$lineHeight = 1;
 		this.$font = null;
 		this.$lay = null;
@@ -2725,11 +2729,10 @@ export class Text extends Item {
 
 	// How the text is read: 'plain', 'rich' (RichText: the HTML of QTextDocument) or 'styled' (StyledText, and AutoText that found markup).
 	$kind() {
-		let format = this.$format;
-		if (typeof format === 'number' || /^\d+$/.test(String(format))) format = ['PlainText', 'RichText', 'AutoText', 'MarkdownText', 'StyledText'][Number(format)] ?? 'PlainText';
-		if (format === 'RichText') return 'rich';
-		if (format === 'StyledText') return 'styled';
-		if (format === 'AutoText') return mightBeRichText(this.$text) ? 'styled' : 'plain';
+		const format = this.$format;
+		if (format === TEXT_FORMAT.RichText) return 'rich';
+		if (format === TEXT_FORMAT.StyledText) return 'styled';
+		if (format === TEXT_FORMAT.AutoText) return mightBeRichText(this.$text) ? 'styled' : 'plain';
 		return 'plain';
 	}
 
@@ -2982,7 +2985,7 @@ const toVerticalAlign = (value) => {
 	return toFloat(value);
 };
 defineField(Text.prototype, 'verticalAlignment', '$vAlign', toVerticalAlign);
-defineField(Text.prototype, 'textFormat', '$format', (value) => (value === undefined || value === null ? 'PlainText' : String(value)));
+defineField(Text.prototype, 'textFormat', '$format', toTextFormat);
 defineField(Text.prototype, 'lineHeight', '$lineHeight', toFloat);
 const TEXT_PADDING = [['leftPadding', '$padL'], ['rightPadding', '$padR'], ['topPadding', '$padT'], ['bottomPadding', '$padB']];
 // `padding` is the padding of every side that has none of its own
@@ -6437,7 +6440,7 @@ class TextEditor extends Item {
 		this.$passChar = PASSWORD_CHAR;
 		this.$maxLength = 32767;
 		this.$wrap = 0;
-		this.$format = 'PlainText';
+		this.$format = TEXT_FORMAT.PlainText;
 		this.$hAlign = 1;
 		this.$vAlign = 0x20;
 		this.$selColor = HIGHLIGHT;
@@ -6492,7 +6495,7 @@ class TextEditor extends Item {
 
 	// Rich text is laid out and painted like the rich text of a Text (colors, backgrounds); it cannot be edited or selected by the mouse.
 	get $rich() {
-		return this.$multi && this.$format === 'RichText';
+		return this.$multi && this.$format === TEXT_FORMAT.RichText;
 	}
 
 	get $editable() {
@@ -7413,7 +7416,7 @@ for (const [name, field, coerce] of [
 	['wrapMode', '$wrap', toWrapMode],
 	['echoMode', '$echo', toEcho],
 	['inputMethodHints', '$hints', toFloat],
-	['textFormat', '$format', (value) => (value === undefined || value === null ? 'PlainText' : String(value))],
+	['textFormat', '$format', toTextFormat],
 ]) {
 	defineProp(
 		TextEditor.prototype,
