@@ -2079,12 +2079,22 @@ bool CContractManagerComp::ApplyDraft(const IContractInfo& draft, IContractInfo&
 
 	contract.SetLinks(links);
 
-	// The permissions a party gives are its own: they stay while their link does
+	// The permissions a party gives are its own: they stay while their link does.
+	// The template of a role stays while the party is in this role.
+	const IContractInfo::Parties draftParties = contract.GetParties();
 	IContractInfo::Allocations allocations;
 	for (const IContractInfo::Allocation& allocation : contract.GetAllocations()){
-		if (FindContractLink(links, allocation.linkId) >= 0){
-			allocations.append(allocation);
+		const int linkIndex = FindContractLink(links, allocation.linkId);
+		if (linkIndex < 0){
+			continue;
 		}
+
+		if (!allocation.templateRoleId.isEmpty()
+					&& !GetLinkedPartyRoleIds(draftParties, links[linkIndex], allocation.grantorTenantId).contains(allocation.templateRoleId)){
+			continue;
+		}
+
+		allocations.append(allocation);
 	}
 
 	contract.SetAllocations(allocations);
@@ -2547,6 +2557,12 @@ bool CContractManagerComp::AddAllocation(
 
 	IContractInfo::Allocations allocations = contract.GetAllocations();
 	if (!allocation.templateRoleId.isEmpty()){
+		if (!GetLinkedPartyRoleIds(contract.GetParties(), links[linkIndex], actor.tenantId).contains(allocation.templateRoleId)){
+			errorMessage = QStringLiteral("The template of a role is given to a party in this role");
+
+			return false;
+		}
+
 		const int givenIndex = FindTemplateAllocation(allocations, actor.tenantId, allocation.granteeTenantId, allocation.templateRoleId);
 		if (givenIndex >= 0){
 			allocationId = allocations[givenIndex].allocationId;
@@ -2592,20 +2608,8 @@ void CContractManagerComp::GiveAutomaticTemplates(const ContractActor& actor, IC
 		}
 
 		const QByteArray granteeTenantId = isA ? link.tenantBId : link.tenantAId;
-		const int granteeIndex = FindContractParty(parties, granteeTenantId);
-
-		// The role of the other party towards the organization, else its role in the whole contract
-		QByteArrayList roleIds;
-		const QByteArray linkRoleId = isA ? link.roleBId : link.roleAId;
-		if (!linkRoleId.isEmpty()){
-			roleIds.append(linkRoleId);
-		}
-
-		if (granteeIndex >= 0 && !parties[granteeIndex].roleId.isEmpty() && !roleIds.contains(parties[granteeIndex].roleId)){
-			roleIds.append(parties[granteeIndex].roleId);
-		}
-
-		for (const QByteArray& roleId : std::as_const(roleIds)){
+		const QByteArrayList roleIds = GetLinkedPartyRoleIds(parties, link, actor.tenantId);
+		for (const QByteArray& roleId : roleIds){
 			IPartyRoleInfoUniquePtr rolePtr = m_roleCatalogCompPtr->GetRole(roleId);
 			if (!rolePtr.IsValid() || rolePtr->GetOwnerTenantId() != actor.tenantId || !rolePtr->IsTemplateAutoGiven() || rolePtr->IsArchived()){
 				continue;

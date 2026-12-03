@@ -2050,9 +2050,11 @@ void COrganizationLookupTest::testContracts_TemplateGivenToManyFollowsTheRole()
 	const imtauth::ContractActor actor = {tenantId, "user", QStringLiteral("User"), "ProLife"};
 	fixture.roleCatalog->Put("subscriber", tenantId, "ProLife", {"/Product/View"}, false);
 	fixture.roleCatalog->Put("foreign", "other", "ProLife", {"/Product/View"}, false);
-	const QByteArray first = fixture.Add("ProLife");
-	const QByteArray second = fixture.Add("ProLife");
-	const QByteArray otherProduct = fixture.Add("Puma");
+	const QByteArray first = fixture.Add("ProLife", "subscriber");
+	const QByteArray second = fixture.Add("ProLife", "subscriber");
+	const QByteArray otherProduct = fixture.Add("Puma", "subscriber");
+	// The partner is in another role there: the template of the subscribers is not given to it
+	const QByteArray otherRole = fixture.Add("ProLife", "partnerRole");
 
 	// Permissions chosen one by one stay as given when the template changes
 	imtauth::IContractInfo::Allocation manual;
@@ -2065,16 +2067,25 @@ void COrganizationLookupTest::testContracts_TemplateGivenToManyFollowsTheRole()
 	byTemplate.templateRoleId = "subscriber";
 	// The permissions of the template are given, not the ones asked
 	byTemplate.permissionIds = {"/OtherProduct/Edit"};
-	const imtauth::ContractAllocationTargets targets = {{first, "partner"}, {second, "partner"}, {otherProduct, "partner"}, {first, "stranger"}};
+	const imtauth::ContractAllocationTargets targets = {{first, "partner"}, {second, "partner"}, {otherProduct, "partner"}, {first, "stranger"}, {otherRole, "partner"}};
 	imtauth::ContractAllocationResults results;
 	QVERIFY2(fixture.manager->GiveAllocations(actor, byTemplate, targets, results, error), qPrintable(error));
-	QCOMPARE(results.size(), 4);
+	QCOMPARE(results.size(), 5);
 	QCOMPARE(int(results[0].status), int(imtauth::ContractAllocationResult::RS_DONE));
 	QCOMPARE(int(results[1].status), int(imtauth::ContractAllocationResult::RS_DONE));
 	QCOMPARE(int(results[2].status), int(imtauth::ContractAllocationResult::RS_FAILED));
 	QCOMPARE(int(results[3].status), int(imtauth::ContractAllocationResult::RS_FAILED));
 	QVERIFY(!results[3].errorMessage.isEmpty());
+	QCOMPARE(int(results[4].status), int(imtauth::ContractAllocationResult::RS_FAILED));
+	QCOMPARE(results[4].errorMessage, QStringLiteral("The template of a role is given to a party in this role"));
 	QVERIFY(fixture.manager->GetContract(otherProduct)->GetAllocations().isEmpty());
+	QVERIFY(fixture.manager->GetContract(otherRole)->GetAllocations().isEmpty());
+
+	// Given in the contract itself, it is refused the same way
+	imtauth::IContractInfo::Allocation toOtherRole = byTemplate;
+	toOtherRole.granteeTenantId = "partner";
+	QVERIFY(!fixture.manager->GiveAllocation(actor, otherRole, toOtherRole, error));
+	QCOMPARE(error, QStringLiteral("The template of a role is given to a party in this role"));
 
 	const imtauth::IContractInfo::Allocations given = fixture.manager->GetContract(second)->GetAllocations();
 	QCOMPARE(given.size(), 1);

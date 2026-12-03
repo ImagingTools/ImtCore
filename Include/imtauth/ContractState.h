@@ -64,6 +64,11 @@ struct ContractStateInfo
 int FindContractParty(const IContractInfo::Parties& parties, const QByteArray& tenantId);
 int FindContractLink(const IContractInfo::Links& links, const QByteArray& linkId);
 int FindContractLinkOfPair(const IContractInfo::Links& links, const QByteArray& tenantId, const QByteArray& otherTenantId);
+/**
+	The roles the other side of a link has towards an organization of the link: its role in the link, then its role
+	in the contract. The template of a role is given to a party in that role only.
+*/
+QByteArrayList GetLinkedPartyRoleIds(const IContractInfo::Parties& parties, const IContractInfo::Link& link, const QByteArray& tenantId);
 int FindContractAllocation(const IContractInfo::Allocations& allocations, const QByteArray& allocationId);
 /**
 	The allocation the grantor gave the grantee by the template of its role, -1 when there is none.

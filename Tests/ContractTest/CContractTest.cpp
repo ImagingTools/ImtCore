@@ -381,6 +381,36 @@ void CContractTest::testPartyBound_UntilItLeaves()
 }
 
 
+void CContractTest::testLinkedPartyRoles_TheLinkRoleThenThePartyRole()
+{
+	imtauth::IContractInfo::Party a;
+	a.tenantId = "A";
+	a.roleId = "supplier";
+	imtauth::IContractInfo::Party b;
+	b.tenantId = "B";
+	b.roleId = "customer";
+	const imtauth::IContractInfo::Parties parties = {a, b};
+
+	imtauth::IContractInfo::Link link;
+	link.tenantAId = "A";
+	link.tenantBId = "B";
+	link.roleAId = "supplier";
+	link.roleBId = "subscriber";
+
+	// Towards A, B is a subscriber by the link and a customer by the contract
+	QCOMPARE(imtauth::GetLinkedPartyRoleIds(parties, link, "A"), QByteArrayList({"subscriber", "customer"}));
+
+	// The same role is named once; a link without a role leaves the role in the contract
+	link.roleAId.clear();
+	QCOMPARE(imtauth::GetLinkedPartyRoleIds(parties, link, "B"), QByteArrayList({"supplier"}));
+	link.roleBId = "customer";
+	QCOMPARE(imtauth::GetLinkedPartyRoleIds(parties, link, "A"), QByteArrayList({"customer"}));
+
+	// An organization outside the link sees no roles
+	QVERIFY(imtauth::GetLinkedPartyRoleIds(parties, link, "C").isEmpty());
+}
+
+
 // Content hash
 
 void CContractTest::testContentHash_IgnoresOrderAndProgress()

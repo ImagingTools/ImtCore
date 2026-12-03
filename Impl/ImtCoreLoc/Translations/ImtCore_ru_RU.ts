@@ -16905,16 +16905,8 @@
         <translation>??????: %1, ??? ????: %2, ????????: %3</translation>
     </message>
     <message>
-        <source>Contract, party or role</source>
-        <translation>????????, ??????? ??? ????</translation>
-    </message>
-    <message>
         <source>Without the template</source>
         <translation>??? ???????</translation>
-    </message>
-    <message>
-        <source>In this role only</source>
-        <translation>?????? ? ???? ????</translation>
     </message>
     <message>
         <source>Giving...</source>
@@ -16927,10 +16919,6 @@
     <message>
         <source>Party</source>
         <translation>???????</translation>
-    </message>
-    <message>
-        <source>Role</source>
-        <translation>????</translation>
     </message>
     <message>
         <source>State</source>
@@ -16971,6 +16959,10 @@
     <message>
         <source>Clear</source>
         <translation>Сбросить</translation>
+    </message>
+    <message>
+        <source>Contract or party</source>
+        <translation>Контракт или сторона</translation>
     </message>
 </context>
 <context>

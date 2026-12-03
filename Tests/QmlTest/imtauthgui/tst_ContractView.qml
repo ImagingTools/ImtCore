@@ -176,6 +176,29 @@ TestCase {
 		compare(client.lastCommand, "ApproveContract")
 	}
 
+	// A party is offered the templates of its roles towards the organization only: its role in the link, then in the contract
+	function test_thePartnersCarryTheirRoles(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let view = createView(client, "c1")
+		tryCompare(client, "contractReads", 1)
+
+		client.contract = {"id": "c1", "name": "Supply", "initiatorTenantId": "me", "state": "Negotiation", "revision": 1,
+			"submittedAt": "2027-01-01T00:00:00Z",
+			"parties": [{"tenantId": "me", "tenantName": "Me", "state": "Reviewing", "roleId": "supplier"},
+				{"tenantId": "a", "tenantName": "A", "state": "Reviewing", "roleId": "partner"},
+				{"tenantId": "b", "tenantName": "B", "state": "Reviewing", "roleId": "customer"}],
+			"links": [{"linkId": "l1", "tenantAId": "me", "tenantBId": "a", "roleAId": "supplier", "roleBId": "partner"},
+				{"linkId": "l2", "tenantAId": "b", "tenantBId": "me", "roleAId": "subscriber", "roleBId": "supplier"}]}
+		client.contractReceived("c1")
+
+		let partners = view.linkedPartners()
+		compare(partners.length, 2)
+		compare(partners[0].tenantId, "a")
+		compare(partners[0].roleIds, ["partner"])
+		compare(partners[1].tenantId, "b")
+		compare(partners[1].roleIds, ["subscriber", "customer"])
+	}
+
 	// A contract of the organization, sent to one partner
 	function editableContract(revision){
 		return {"id": "c1", "name": "Supply", "initiatorTenantId": "me", "state": "Negotiation", "revision": revision,
@@ -449,7 +472,7 @@ TestCase {
 		GqlTestTransport.reset()
 		GqlTestTransport.responseBody = '{"data":{"GetContractAllocationTargets":{"totalCount":120,"notGivenCount":80,"targets":[{"contractId":"c1","granteeTenantId":"p1","isGiven":false}]}}}'
 
-		client.fetchAllocationTargets("me", "subscriber", {"text": "Acme", "onlyNotGiven": true, "onlyInRole": false}, 50, 25)
+		client.fetchAllocationTargets("me", "subscriber", {"text": "Acme", "onlyNotGiven": true}, 50, 25)
 		tryCompare(received, "count", 1)
 		let query = JSON.parse(GqlTestTransport.lastRequestBody).query
 		verify(/offset:\s*50/.test(query) && /count:\s*25/.test(query), query)
@@ -459,10 +482,10 @@ TestCase {
 		compare(client.allocationTargets.length, 1)
 
 		GqlTestTransport.responseBody = '{"data":{"GiveContractPermissionsToMany":{"success":true,"results":[]}}}'
-		client.givePermissionsToAllMatching("me", "subscriber", {"text": "Acme", "onlyInRole": true})
+		client.givePermissionsToAllMatching("me", "subscriber", {"text": "Acme", "onlyNotGiven": false})
 		tryCompare(GqlTestTransport, "requestCount", 2)
 		query = JSON.parse(GqlTestTransport.lastRequestBody).query
-		verify(/allMatching:\s*true/.test(query) && /onlyInRole:\s*true/.test(query), query)
+		verify(/allMatching:\s*true/.test(query) && /text:\s*"Acme"/.test(query), query)
 		verify(!/granteeTenantId/.test(query), query)
 	}
 

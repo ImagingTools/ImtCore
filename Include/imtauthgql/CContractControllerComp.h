@@ -202,8 +202,6 @@ public:
 		/// A part of the number or the name of the contract, of the name of the party or of its role
 		QString text;
 		bool onlyNotGiven = false;
-		/// The role of the party towards the organization is the role of the template
-		bool onlyInRole = false;
 	};
 
 	/**

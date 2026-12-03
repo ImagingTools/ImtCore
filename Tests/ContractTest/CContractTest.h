@@ -26,6 +26,7 @@ private slots:
 	void testLink_InForceWithinItsPeriodAndBoundParties();
 	void testAllocation_InForceOnItsLinkWhileTheGrantorIsBound();
 	void testPartyBound_UntilItLeaves();
+	void testLinkedPartyRoles_TheLinkRoleThenThePartyRole();
 
 	// Content hash
 	void testContentHash_IgnoresOrderAndProgress();

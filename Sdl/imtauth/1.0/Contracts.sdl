@@ -450,14 +450,13 @@ type GiveContractPermissionsToManyPayload {
 	errorMessage: String
 }
 
-# Which parties of the contracts are listed: all parts of the filter must match
+# Which parties of the contracts are listed: all parts of the filter must match.
+# The template of a role is given to the parties in this role only: the others are never listed.
 input ContractAllocationTargetFilter {
 	# A part of the number or the name of the contract, of the name of the party or of its role
 	text: String
 	# Only the parties that have not the template yet
 	onlyNotGiven: Boolean
-	# Only the parties whose role towards the organization is the role of the template
-	onlyInRole: Boolean
 }
 
 # The parties of the contracts of the organization it may give permissions to now, a page of them

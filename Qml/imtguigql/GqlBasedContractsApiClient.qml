@@ -98,8 +98,7 @@ ContractsApiClient {
 	}
 
 	function __targetFilter(filter) {
-		return {"text": filter ? (filter.text || "") : "", "onlyNotGiven": filter ? filter.onlyNotGiven === true : false,
-				"onlyInRole": filter ? filter.onlyInRole === true : false}
+		return {"text": filter ? (filter.text || "") : "", "onlyNotGiven": filter ? filter.onlyNotGiven === true : false}
 	}
 
 	function withdrawPermissions(tenantId, contractId, allocationId) {

@@ -16363,16 +16363,8 @@
         <translation>Vergeben: %1, bereits vorhanden: %2, abgelehnt: %3</translation>
     </message>
     <message>
-        <source>Contract, party or role</source>
-        <translation>Vertrag, Partei oder Rolle</translation>
-    </message>
-    <message>
         <source>Without the template</source>
         <translation>Ohne die Vorlage</translation>
-    </message>
-    <message>
-        <source>In this role only</source>
-        <translation>Nur in dieser Rolle</translation>
     </message>
     <message>
         <source>Giving...</source>
@@ -16385,10 +16377,6 @@
     <message>
         <source>Party</source>
         <translation>Partei</translation>
-    </message>
-    <message>
-        <source>Role</source>
-        <translation>Rolle</translation>
     </message>
     <message>
         <source>State</source>
@@ -16429,6 +16417,10 @@
     <message>
         <source>Clear</source>
         <translation>Zurücksetzen</translation>
+    </message>
+    <message>
+        <source>Contract or party</source>
+        <translation>Vertrag oder Partei</translation>
     </message>
 </context>
 <context>

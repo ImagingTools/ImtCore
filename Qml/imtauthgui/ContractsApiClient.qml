@@ -98,7 +98,7 @@ QtObject {
 
 	// The parties of the contracts the organization may give permissions to now, a page of them, the receivers of the template marked:
 	// allocationTargets has contractId, number, name, state, granteeTenantId, granteeName, granteeRoleId, granteeRoleName, isGiven.
-	// The filter has text, onlyNotGiven and onlyInRole; a count of 0 reads all of them
+	// The parties in the role of the template only. The filter has text and onlyNotGiven; a count of 0 reads all of them
 	function fetchAllocationTargets(tenantId, templateRoleId, filter, offset, count) {}
 	// The template of a role to many parties at once; the targets are [{contractId, granteeTenantId}].
 	// Answered by permissionsGivenToMany with a result for each target: contractId, granteeTenantId, status (Done, Unchanged, Failed), errorMessage

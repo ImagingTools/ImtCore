@@ -225,6 +225,29 @@ int FindContractLinkOfPair(const IContractInfo::Links& links, const QByteArray& 
 }
 
 
+QByteArrayList GetLinkedPartyRoleIds(const IContractInfo::Parties& parties, const IContractInfo::Link& link, const QByteArray& tenantId)
+{
+	QByteArrayList retVal;
+
+	const bool isA = link.tenantAId == tenantId;
+	if (!isA && link.tenantBId != tenantId){
+		return retVal;
+	}
+
+	const QByteArray linkRoleId = isA ? link.roleBId : link.roleAId;
+	if (!linkRoleId.isEmpty()){
+		retVal.append(linkRoleId);
+	}
+
+	const int partyIndex = FindContractParty(parties, isA ? link.tenantBId : link.tenantAId);
+	if (partyIndex >= 0 && !parties[partyIndex].roleId.isEmpty() && !retVal.contains(parties[partyIndex].roleId)){
+		retVal.append(parties[partyIndex].roleId);
+	}
+
+	return retVal;
+}
+
+
 int FindContractAllocation(const IContractInfo::Allocations& allocations, const QByteArray& allocationId)
 {
 	for (int i = 0; i < allocations.size(); ++i){

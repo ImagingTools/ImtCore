@@ -10,9 +10,10 @@ import imtauthgui 1.0
  * PartyRoleContractsPage
  *
  * The contracts the template of a role is given in, a page of PartyRoleView, drawn like the lists of the members,
- * roles and groups: a search box with the commands on its line and SimpleCollectionTable. The parties the organization
- * may give permissions to now are filtered on the server (a text, the ones without the template, the ones in the role)
- * and loaded a portion at a time while the list is scrolled. The template is given to the ticked parties, kept while
+ * roles and groups: a search box with the commands on its line and SimpleCollectionTable. The parties in the role the
+ * organization may give permissions to now are filtered on the server (a text, the ones without the template) and loaded
+ * a portion at a time while the list is scrolled. A party in another role does not get the template of this one.
+ * The template is given to the ticked parties, kept while
  * the list grows, or to every party without it that matches the filter. The result of each party is shown in its row.
  * The saved template is given: a changed one is saved first.
  */
@@ -64,7 +65,7 @@ Item {
 	}
 
 	function __filter() {
-		return {"text": searchInput.text.trim(), "onlyNotGiven": notGivenSwitch.checked, "onlyInRole": inRoleSwitch.checked}
+		return {"text": searchInput.text.trim(), "onlyNotGiven": notGivenSwitch.checked}
 	}
 
 	function __fetch(offset) {
@@ -111,7 +112,6 @@ Item {
 					   "isChecked": contractsPage.__checked[key] !== undefined,
 					   "contract": target.number ? target.number + " " + (target.name || "") : (target.name || qsTr("Draft")),
 					   "party": target.granteeName || target.granteeTenantId,
-					   "role": target.granteeRoleName || "",
 					   "state": ContractTexts.contractStateText(target.state),
 					   "result": contractsPage.__resultText(target)})
 		}
@@ -236,7 +236,7 @@ Item {
 			anchors.verticalCenter: parent.verticalCenter
 
 			height: Style.controlHeightM
-			placeHolderText: qsTr("Contract, party or role")
+			placeHolderText: qsTr("Contract or party")
 
 			onSearchChanged: {
 				contractsPage.refresh()
@@ -337,17 +337,6 @@ Item {
 					contractsPage.refresh()
 				}
 			}
-
-			SwitchCustom {
-				id: inRoleSwitch
-				anchors.verticalCenter: parent.verticalCenter
-				height: Style.controlHeightS
-				text: qsTr("In this role only")
-
-				onCheckedChanged: {
-					contractsPage.refresh()
-				}
-			}
 		}
 
 		Row {
@@ -396,8 +385,8 @@ Item {
 		selectionEnabled: false
 		actionHandler: contractsPage
 		model: contractsPage.__rows
-		columnIds: ["isChecked", "contract", "party", "role", "state", "result"]
-		columnNames: ["", qsTr("Contract"), qsTr("Party"), qsTr("Role"), qsTr("State"), qsTr("Template")]
+		columnIds: ["isChecked", "contract", "party", "state", "result"]
+		columnNames: ["", qsTr("Contract"), qsTr("Party"), qsTr("State"), qsTr("Template")]
 		columnDelegateIds: ["isChecked"]
 		columnDelegateComponents: [checkedCellComp]
 		emptyText: qsTr("Nothing found")

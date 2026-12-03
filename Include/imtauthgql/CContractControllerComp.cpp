@@ -52,7 +52,6 @@ CContractControllerComp::AllocationTargetFilter ReadTargetFilter(const istd::TNu
 	if (input){
 		retVal.text = input->text.value_or(QString()).trimmed();
 		retVal.onlyNotGiven = input->onlyNotGiven.value_or(false);
-		retVal.onlyInRole = input->onlyInRole.value_or(false);
 	}
 
 	return retVal;
@@ -1404,18 +1403,26 @@ bool CContractControllerComp::CollectAllocationTargets(
 				continue;
 			}
 
+			// The template of a role is given to a party in this role only
+			const QByteArrayList granteeRoleIds = imtauth::GetLinkedPartyRoleIds(parties, link, actor.tenantId);
+			if (!templateRoleId.isEmpty() && !granteeRoleIds.contains(templateRoleId)){
+				continue;
+			}
+
 			granteeTenantIds.append(granteeTenantId);
 
 			AllocationTargetRow row;
-			row.granteeRoleId = isA ? link.roleBId : link.roleAId;
+			row.granteeRoleId = templateRoleId.isEmpty() ? granteeRoleIds.value(0) : templateRoleId;
 			row.isGiven = !templateRoleId.isEmpty() && imtauth::FindTemplateAllocation(allocations, actor.tenantId, granteeTenantId, templateRoleId) >= 0;
-			if ((filter.onlyNotGiven && row.isGiven) || (filter.onlyInRole && row.granteeRoleId != templateRoleId)){
+			if (filter.onlyNotGiven && row.isGiven){
 				continue;
 			}
 
 			auto nameIter = roleNames.constFind(row.granteeRoleId);
 			if (nameIter == roleNames.constEnd()){
-				nameIter = roleNames.insert(row.granteeRoleId, GetRoleName(row.granteeRoleId, isA ? link.roleBName : link.roleAName, languageId));
+				const QByteArray linkRoleId = isA ? link.roleBId : link.roleAId;
+				const QString storedName = row.granteeRoleId == linkRoleId ? (isA ? link.roleBName : link.roleAName) : parties[granteeIndex].roleName;
+				nameIter = roleNames.insert(row.granteeRoleId, GetRoleName(row.granteeRoleId, storedName, languageId));
 			}
 
 			row.contractId = contractPtr->GetContractId();

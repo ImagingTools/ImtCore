@@ -21,7 +21,7 @@ Dialog {
 	// Up to 1000 px, narrower windows get the dialog at their width less the margins
 	width: Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXL, Style.sizeHintXXXL)
 
-	// The parties this organization is linked with: [{tenantId, tenantName}]
+	// The parties this organization is linked with: [{tenantId, tenantName, roleIds}], roleIds their roles towards it
 	property var partners: []
 	// TenantManagementApiClient: the permissions of the product arrive after the dialog opens
 	property var tenantApiClient: null
@@ -97,17 +97,41 @@ Dialog {
 
 			function sourceItems() {
 				var items = []
-				for (var i = 0; i < allocationDialog.templateRoles.length; i++)
-					items.push({"id": allocationDialog.templateRoles[i].roleId, "name": qsTr("Template of the role %1").arg(allocationDialog.templateRoles[i].name)})
+				var partner = allocationContent.partnerOf(allocationContent.granteeTenantId)
+				var roleIds = partner && partner.roleIds ? partner.roleIds : []
+				for (var i = 0; i < allocationDialog.templateRoles.length; i++) {
+					// The template of a role is given to a party in this role only
+					if (roleIds.indexOf(allocationDialog.templateRoles[i].roleId) >= 0)
+						items.push({"id": allocationDialog.templateRoles[i].roleId, "name": qsTr("Template of the role %1").arg(allocationDialog.templateRoles[i].name)})
+				}
 				items.push({"id": "", "name": qsTr("Permissions chosen one by one")})
 				return items
+			}
+
+			function partnerOf(tenantId) {
+				for (var i = 0; i < allocationDialog.partners.length; i++) {
+					if (allocationDialog.partners[i].tenantId === tenantId)
+						return allocationDialog.partners[i]
+				}
+				return null
+			}
+
+			// The templates follow the party receiving them: the one chosen stays while the party is in its role
+			function updateSources() {
+				var items = allocationContent.sourceItems()
+				var currentId = allocationContent.templateRoleId
+				var keptId = items[0].id
+				for (var i = 0; i < items.length; i++) {
+					if (items[i].id === currentId)
+						keptId = currentId
+				}
+				sourceCB.currentIndex = sourceModel.fill(items, "id", "name", keptId)
 			}
 
 			function init() {
 				var partners = allocationDialog.partners
 				partnerCB.currentIndex = partnerModel.fill(partners, "tenantId", "tenantName", partners.length > 0 ? partners[0].tenantId : "")
-				var items = allocationContent.sourceItems()
-				sourceCB.currentIndex = sourceModel.fill(items, "id", "name", items[0].id)
+				allocationContent.updateSources()
 				allocationContent.rebuildPermissions()
 			}
 
@@ -116,6 +140,7 @@ Dialog {
 			}
 
 			onGranteeTenantIdChanged: {
+				allocationContent.updateSources()
 				allocationDialog.__updateOk(allocationContent)
 			}
 

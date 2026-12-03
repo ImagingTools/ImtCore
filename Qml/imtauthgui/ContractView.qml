@@ -688,16 +688,25 @@ ViewBase {
 
 	// --- The permissions ---
 
-	// The parties the organization is linked with by the saved contract: it gives its permissions to them
+	// The parties the organization is linked with by the saved contract: it gives its permissions to them.
+	// roleIds are the roles of a party towards the organization, its role in the link and then in the contract:
+	// the template of a role is given to a party in this role only
 	function linkedPartners() {
 		var result = []
 		var links = contractView.contract ? (contractView.contract.links || []) : []
 		for (var i = 0; i < links.length; i++) {
-			var otherId = links[i].tenantAId === contractView.tenantId ? links[i].tenantBId
-				: (links[i].tenantBId === contractView.tenantId ? links[i].tenantAId : "")
+			var isA = links[i].tenantAId === contractView.tenantId
+			var otherId = isA ? links[i].tenantBId : (links[i].tenantBId === contractView.tenantId ? links[i].tenantAId : "")
 			var other = otherId !== "" ? contractView.contractParty(otherId) : null
-			if (other && other.state !== "Declined" && other.state !== "Withdrawn")
-				result.push({"tenantId": otherId, "tenantName": other.tenantName || otherId})
+			if (!other || other.state === "Declined" || other.state === "Withdrawn")
+				continue
+			var roleIds = []
+			var linkRoleId = isA ? (links[i].roleBId || "") : (links[i].roleAId || "")
+			if (linkRoleId !== "")
+				roleIds.push(linkRoleId)
+			if (other.roleId && roleIds.indexOf(other.roleId) < 0)
+				roleIds.push(other.roleId)
+			result.push({"tenantId": otherId, "tenantName": other.tenantName || otherId, "roleIds": roleIds})
 		}
 		return result
 	}
