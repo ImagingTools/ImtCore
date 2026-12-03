@@ -423,7 +423,10 @@ input GiveContractPermissionsToManyInput {
 	permissionIds: [ID]
 	validUntil: String
 	comment: String
-	targets: [ContractAllocationTargetInput]!
+	targets: [ContractAllocationTargetInput]
+	# Instead of the targets: every party that matches the filter and has not the template yet
+	allMatching: Boolean
+	filter: ContractAllocationTargetFilter
 }
 
 enum ContractAllocationResultStatus {
@@ -447,11 +450,25 @@ type GiveContractPermissionsToManyPayload {
 	errorMessage: String
 }
 
-# The parties of the contracts of the organization it may give permissions to now
+# Which parties of the contracts are listed: all parts of the filter must match
+input ContractAllocationTargetFilter {
+	# A part of the number or the name of the contract, of the name of the party or of its role
+	text: String
+	# Only the parties that have not the template yet
+	onlyNotGiven: Boolean
+	# Only the parties whose role towards the organization is the role of the template
+	onlyInRole: Boolean
+}
+
+# The parties of the contracts of the organization it may give permissions to now, a page of them
 input GetContractAllocationTargetsInput {
 	tenantId: ID!
 	# The template whose receivers are marked, may be empty
 	templateRoleId: ID
+	filter: ContractAllocationTargetFilter
+	offset: Int
+	# Empty for all
+	count: Int
 }
 
 type ContractAllocationTarget {
@@ -470,6 +487,9 @@ type ContractAllocationTarget {
 
 type GetContractAllocationTargetsPayload {
 	targets: [ContractAllocationTarget]
+	# The parties that match the filter, and the ones of them without the template
+	totalCount: Int
+	notGivenCount: Int
 	errorMessage: String
 }
 

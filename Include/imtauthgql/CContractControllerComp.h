@@ -193,6 +193,49 @@ private:
 	sdl::V1_0::imtauth::CContractListItem CreateListItem(const imtauth::IContractInfo& contract, const QByteArray& tenantId) const;
 	QString GetRoleName(const QByteArray& roleId, const QString& storedName, const QByteArray& languageId) const;
 
+public:
+	/**
+		Which parties of the contracts are listed for the permissions of the organization: all parts must match.
+	*/
+	struct AllocationTargetFilter
+	{
+		/// A part of the number or the name of the contract, of the name of the party or of its role
+		QString text;
+		bool onlyNotGiven = false;
+		/// The role of the party towards the organization is the role of the template
+		bool onlyInRole = false;
+	};
+
+	/**
+		A party of a contract the organization may give permissions to now.
+	*/
+	struct AllocationTargetRow
+	{
+		QByteArray contractId;
+		QString number;
+		QString name;
+		int state = 0;
+		QByteArray granteeTenantId;
+		QString granteeName;
+		QByteArray granteeRoleId;
+		QString granteeRoleName;
+		/// The party received the template already
+		bool isGiven = false;
+	};
+
+private:
+	/**
+		The parties the organization of the actor may give permissions to now in the contracts of its product,
+		sorted by the number of the contract and the name of the party.
+	*/
+	bool CollectAllocationTargets(
+				const imtauth::ContractActor& actor,
+				const QByteArray& templateRoleId,
+				const AllocationTargetFilter& filter,
+				const QByteArray& languageId,
+				QList<AllocationTargetRow>& rows,
+				QString& errorMessage) const;
+
 private:
 	I_REF(imtauth::IContractManager, m_contractManagerCompPtr);
 	I_FACT(imtauth::IContractInfo, m_contractFactoryCompPtr);

@@ -40,6 +40,9 @@ QtObject {
 
 	// --- The permissions given to many parties ---
 	property var allocationTargets: []
+	// The parties that match the filter, and the ones of them without the template
+	property int allocationTargetsTotalCount: 0
+	property int allocationTargetsNotGivenCount: 0
 
 	signal allocationTargetsReceived()
 	signal permissionsGivenToMany(var results)
@@ -93,12 +96,15 @@ QtObject {
 	function givePermissions(tenantId, contractId, granteeTenantId, permissionIds, validUntil, comment, templateRoleId) {}
 	function withdrawPermissions(tenantId, contractId, allocationId) {}
 
-	// The parties of the contracts the organization may give permissions to now, the receivers of the template marked:
-	// allocationTargets has contractId, number, name, state, granteeTenantId, granteeName, granteeRoleId, granteeRoleName, isGiven
-	function fetchAllocationTargets(tenantId, templateRoleId) {}
+	// The parties of the contracts the organization may give permissions to now, a page of them, the receivers of the template marked:
+	// allocationTargets has contractId, number, name, state, granteeTenantId, granteeName, granteeRoleId, granteeRoleName, isGiven.
+	// The filter has text, onlyNotGiven and onlyInRole; a count of 0 reads all of them
+	function fetchAllocationTargets(tenantId, templateRoleId, filter, offset, count) {}
 	// The template of a role to many parties at once; the targets are [{contractId, granteeTenantId}].
 	// Answered by permissionsGivenToMany with a result for each target: contractId, granteeTenantId, status (Done, Unchanged, Failed), errorMessage
 	function givePermissionsToMany(tenantId, templateRoleId, targets) {}
+	// The template of a role to every party that matches the filter and has not it yet; answered as givePermissionsToMany
+	function givePermissionsToAllMatching(tenantId, templateRoleId, filter) {}
 
 	// The data is the Base64 of the file
 	function addAttachment(tenantId, contractId, fileName, mimeType, data, replacesAttachmentId, isInternal) {}

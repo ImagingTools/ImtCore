@@ -10533,77 +10533,6 @@
     </message>
 </context>
 <context>
-    <name>ContractAllocationBulkDialog</name>
-    <message>
-        <source>Give the template to the parties of contracts</source>
-        <translation>Die Vorlage an die Parteien von Vertr?gen vergeben</translation>
-    </message>
-    <message>
-        <source>Give</source>
-        <translation>Vergeben</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation>Schlie?en</translation>
-    </message>
-    <message>
-        <source>Refused: %1</source>
-        <translation>Abgelehnt: %1</translation>
-    </message>
-    <message>
-        <source>Given now</source>
-        <translation>Jetzt vergeben</translation>
-    </message>
-    <message>
-        <source>Given</source>
-        <translation>Vergeben</translation>
-    </message>
-    <message>
-        <source>Draft</source>
-        <translation>Entwurf</translation>
-    </message>
-    <message>
-        <source>The template of the role %1 is given to the ticked parties. The permissions then follow the template: a change of the role changes them in every contract. The parties in this role that have no template yet are ticked; each receiving organization gives the permissions to its groups.</source>
-        <translation>Die Vorlage der Rolle %1 wird an die markierten Parteien vergeben. Die Berechtigungen folgen dann der Vorlage: eine ?nderung der Rolle ?ndert sie in jedem Vertrag. Markiert sind die Parteien in dieser Rolle, die die Vorlage noch nicht haben; jede empfangende Organisation gibt die Berechtigungen an ihre Gruppen weiter.</translation>
-    </message>
-    <message>
-        <source>Tick all</source>
-        <translation>Alle markieren</translation>
-    </message>
-    <message>
-        <source>Tick none</source>
-        <translation>Keine markieren</translation>
-    </message>
-    <message>
-        <source>Ticked: %1</source>
-        <translation>Markiert: %1</translation>
-    </message>
-    <message>
-        <source>Your organization gives permissions in no contract now: it is linked with no party in a contract that is not over.</source>
-        <translation>Ihre Organisation vergibt derzeit in keinem Vertrag Berechtigungen: sie ist mit keiner Partei in einem laufenden Vertrag verbunden.</translation>
-    </message>
-    <message>
-        <source>Contract</source>
-        <translation>Vertrag</translation>
-    </message>
-    <message>
-        <source>Party</source>
-        <translation>Partei</translation>
-    </message>
-    <message>
-        <source>Role</source>
-        <translation>Rolle</translation>
-    </message>
-    <message>
-        <source>State</source>
-        <translation>Status</translation>
-    </message>
-    <message>
-        <source>Template</source>
-        <translation>Vorlage</translation>
-    </message>
-</context>
-<context>
     <name>ContractAllocationDialog</name>
     <message>
         <source>Add</source>
@@ -16408,6 +16337,105 @@
     </message>
 </context>
 <context>
+    <name>PartyRoleContractsPage</name>
+    <message>
+        <source>Refused: %1</source>
+        <translation>Abgelehnt: %1</translation>
+    </message>
+    <message>
+        <source>Given now</source>
+        <translation>Jetzt vergeben</translation>
+    </message>
+    <message>
+        <source>Given</source>
+        <translation>Vergeben</translation>
+    </message>
+    <message>
+        <source>Draft</source>
+        <translation>Entwurf</translation>
+    </message>
+    <message>
+        <source>Give the template</source>
+        <translation>Vorlage vergeben</translation>
+    </message>
+    <message>
+        <source>Give the template to %1 parties that match the filter and have not it yet?</source>
+        <translation>Die Vorlage an %1 Parteien vergeben, die zum Filter passen und sie noch nicht haben?</translation>
+    </message>
+    <message>
+        <source>Given: %1, had it already: %2, refused: %3</source>
+        <translation>Vergeben: %1, bereits vorhanden: %2, abgelehnt: %3</translation>
+    </message>
+    <message>
+        <source>The parties your organization may give permissions to now. The template is given to the ticked parties, or to every party without it that matches the filter; each receiving organization gives the permissions to its groups.</source>
+        <translation>Die Parteien, denen Ihre Organisation jetzt Berechtigungen geben kann. Die Vorlage wird den markierten Parteien vergeben oder allen zum Filter passenden ohne sie; jede empfangende Organisation gibt die Berechtigungen an ihre Gruppen weiter.</translation>
+    </message>
+    <message>
+        <source>The saved template has no permissions: choose them on the page Template of permissions and save the role.</source>
+        <translation>Die gespeicherte Vorlage hat keine Berechtigungen: w?hlen Sie sie auf der Seite Berechtigungsvorlage und speichern Sie die Rolle.</translation>
+    </message>
+    <message>
+        <source>The template is changed: save the role first, the saved template is given.</source>
+        <translation>Die Vorlage ist ge?ndert: speichern Sie zuerst die Rolle, vergeben wird die gespeicherte Vorlage.</translation>
+    </message>
+    <message>
+        <source>Contract, party or role</source>
+        <translation>Vertrag, Partei oder Rolle</translation>
+    </message>
+    <message>
+        <source>Without the template</source>
+        <translation>Ohne die Vorlage</translation>
+    </message>
+    <message>
+        <source>In this role only</source>
+        <translation>Nur in dieser Rolle</translation>
+    </message>
+    <message>
+        <source>Tick the page</source>
+        <translation>Seite markieren</translation>
+    </message>
+    <message>
+        <source>Tick none</source>
+        <translation>Keine markieren</translation>
+    </message>
+    <message>
+        <source>Give to the ticked (%1)</source>
+        <translation>An die markierten vergeben (%1)</translation>
+    </message>
+    <message>
+        <source>Give to all found without it (%1)</source>
+        <translation>An alle gefundenen ohne sie vergeben (%1)</translation>
+    </message>
+    <message>
+        <source>Giving...</source>
+        <translation>Wird vergeben...</translation>
+    </message>
+    <message>
+        <source>No party matches the filter. Your organization gives permissions in contracts that are not over, to the parties it is linked with.</source>
+        <translation>Keine Partei passt zum Filter. Ihre Organisation vergibt Berechtigungen in laufenden Vertr?gen an die Parteien, mit denen sie verbunden ist.</translation>
+    </message>
+    <message>
+        <source>Contract</source>
+        <translation>Vertrag</translation>
+    </message>
+    <message>
+        <source>Party</source>
+        <translation>Partei</translation>
+    </message>
+    <message>
+        <source>Role</source>
+        <translation>Rolle</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>Template</source>
+        <translation>Vorlage</translation>
+    </message>
+</context>
+<context>
     <name>PartyRoleDialog</name>
     <message>
         <location filename="../../../Qml/imtauthgui/PartyRoleDialog.qml" line="+20"/>
@@ -16593,6 +16621,22 @@
     <message>
         <source>The saved template, to many contracts at once</source>
         <translation>Die gespeicherte Vorlage, an viele Vertr?ge auf einmal</translation>
+    </message>
+    <message>
+        <source>A role names what an organization is in a contract, e.g. Subscriber. Its template of permissions is given to the parties in the role at once, and every change of it reaches them.</source>
+        <translation>Eine Rolle benennt, was eine Organisation in einem Vertrag ist, z. B. Abonnent. Ihre Berechtigungsvorlage wird den Parteien in der Rolle auf einmal vergeben, und jede ?nderung erreicht sie.</translation>
+    </message>
+    <message>
+        <source>Contracts</source>
+        <translation>Vertr?ge</translation>
+    </message>
+    <message>
+        <source>General</source>
+        <translation>Allgemein</translation>
+    </message>
+    <message>
+        <source>e.g. Subscriber</source>
+        <translation>z. B. Abonnent</translation>
     </message>
 </context>
 <context>

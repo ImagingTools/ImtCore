@@ -82,13 +82,24 @@ ContractsApiClient {
 						"permissionIds": templateRoleId ? [] : permissionIds, "validUntil": validUntil || "", "comment": comment || ""})
 	}
 
-	function fetchAllocationTargets(tenantId, templateRoleId) {
-		root.__send(root.__getAllocationTargetsRequest, root.__allocationTargetsInputComp, {"tenantId": tenantId, "templateRoleId": templateRoleId || ""})
+	function fetchAllocationTargets(tenantId, templateRoleId, filter, offset, count) {
+		root.__send(root.__getAllocationTargetsRequest, root.__allocationTargetsInputComp,
+					{"tenantId": tenantId, "templateRoleId": templateRoleId || "", "filter": root.__targetFilter(filter), "offset": offset || 0, "count": count || 0})
 	}
 
 	function givePermissionsToMany(tenantId, templateRoleId, targets) {
 		root.__enqueue(ImtauthContractsSdlCommandIds.s_giveContractPermissionsToMany, "allocations", root.__giveToManyInputComp,
 					   {"tenantId": tenantId, "templateRoleId": templateRoleId, "targets": targets})
+	}
+
+	function givePermissionsToAllMatching(tenantId, templateRoleId, filter) {
+		root.__enqueue(ImtauthContractsSdlCommandIds.s_giveContractPermissionsToMany, "allocations", root.__giveToManyInputComp,
+					   {"tenantId": tenantId, "templateRoleId": templateRoleId, "allMatching": true, "filter": root.__targetFilter(filter)})
+	}
+
+	function __targetFilter(filter) {
+		return {"text": filter ? (filter.text || "") : "", "onlyNotGiven": filter ? filter.onlyNotGiven === true : false,
+				"onlyInRole": filter ? filter.onlyInRole === true : false}
 	}
 
 	function withdrawPermissions(tenantId, contractId, allocationId) {
@@ -382,6 +393,8 @@ ContractsApiClient {
 				return
 			}
 			root.allocationTargets = data.targets || []
+			root.allocationTargetsTotalCount = data.totalCount || 0
+			root.allocationTargetsNotGivenCount = data.notGivenCount || 0
 			root.allocationTargetsReceived()
 		}
 

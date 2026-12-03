@@ -343,7 +343,7 @@ TestCase {
 	function test_theComponentsCompile_data(){
 		return [
 			{"tag": "ContractPartyDialog"}, {"tag": "ContractReasonDialog"}, {"tag": "ContractSignDialog"},
-			{"tag": "ContractAllocationDialog"}, {"tag": "ContractAllocationBulkDialog"}, {"tag": "ContractReferenceDialog"}, {"tag": "ContractRoleSlotDialog"},
+			{"tag": "ContractAllocationDialog"}, {"tag": "PartyRoleContractsPage"}, {"tag": "ContractReferenceDialog"}, {"tag": "ContractRoleSlotDialog"},
 			{"tag": "PartnerInviteDialog"}, {"tag": "TenantContractsPage"}, {"tag": "ChoiceModel"},
 			{"tag": "ContractTermsPage"}, {"tag": "ContractPeriodPage"}, {"tag": "ContractPartiesPage"},
 			{"tag": "ContractLinksPage"}, {"tag": "ContractPermissionsPage"}, {"tag": "ContractReferencesPage"},
@@ -439,6 +439,39 @@ TestCase {
 		let templates = ContractTexts.templateRoles(roles, "me")
 		compare(templates.length, 1)
 		compare(templates[0].roleId, "own")
+	}
+
+	// The page of the parties is filtered and paged on the server; giving to all found sends the filter, not the parties
+	function test_allocationTargetsAreFilteredAndPaged(){
+		let component = Qt.createComponent("qrc:/qml/imtguigql/GqlBasedContractsApiClient.qml")
+		let client = createTemporaryObject(component, testCase)
+		let received = createTemporaryObject(targetsSpyComp, testCase, {"target": client})
+		GqlTestTransport.reset()
+		GqlTestTransport.responseBody = '{"data":{"GetContractAllocationTargets":{"totalCount":120,"notGivenCount":80,"targets":[{"contractId":"c1","granteeTenantId":"p1","isGiven":false}]}}}'
+
+		client.fetchAllocationTargets("me", "subscriber", {"text": "Acme", "onlyNotGiven": true, "onlyInRole": false}, 50, 25)
+		tryCompare(received, "count", 1)
+		let query = JSON.parse(GqlTestTransport.lastRequestBody).query
+		verify(/offset:\s*50/.test(query) && /count:\s*25/.test(query), query)
+		verify(/text:\s*"Acme"/.test(query) && /onlyNotGiven:\s*true/.test(query), query)
+		compare(client.allocationTargetsTotalCount, 120)
+		compare(client.allocationTargetsNotGivenCount, 80)
+		compare(client.allocationTargets.length, 1)
+
+		GqlTestTransport.responseBody = '{"data":{"GiveContractPermissionsToMany":{"success":true,"results":[]}}}'
+		client.givePermissionsToAllMatching("me", "subscriber", {"text": "Acme", "onlyInRole": true})
+		tryCompare(GqlTestTransport, "requestCount", 2)
+		query = JSON.parse(GqlTestTransport.lastRequestBody).query
+		verify(/allMatching:\s*true/.test(query) && /onlyInRole:\s*true/.test(query), query)
+		verify(!/granteeTenantId/.test(query), query)
+	}
+
+	Component {
+		id: targetsSpyComp
+
+		SignalSpy {
+			signalName: "allocationTargetsReceived"
+		}
 	}
 
 	Component {
