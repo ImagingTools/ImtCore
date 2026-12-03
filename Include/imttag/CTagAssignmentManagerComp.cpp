@@ -296,6 +296,14 @@ bool CTagAssignmentManagerComp::ChangeTags(
 	changeSet.SetChangeInfo("Changes", changeList);
 	istd::CChangeNotifier notifier(this, &changeSet);
 
+	imtbase::IObjectCollection* mutableCollectionPtr = const_cast<imtbase::IObjectCollection*>(entityCollectionPtr);
+
+	imtbase::ICollectionInfo::MultiElementNotifierInfo allChangedInfo;
+
+	istd::IChangeable::ChangeSet entityChangeSet(istd::IChangeable::CF_ANY);
+	entityChangeSet.SetChangeInfo(imtbase::ICollectionInfo::CN_ALL_CHANGED, QVariant::fromValue(allChangedInfo));
+	istd::CChangeNotifier entityNotifier(mutableCollectionPtr, &entityChangeSet);
+
 	return true;
 }
 
