@@ -14,7 +14,6 @@
 #include <QtCore/QMutex>
 #include <QtCore/QSemaphore>
 #include <QtCore/QThread>
-#include <icomp/TModelCompWrap.h>
 #include <icomp/TSimComponentWrap.h>
 #include <imod/CSingleModelObserverBase.h>
 #include <iprm/CTextParamComp.h>
@@ -24,6 +23,7 @@
 #include <imtgql/CGqlRequest.h>
 #include <imtgql/CGqlRequestContextManager.h>
 #include <imtgql/CGqlResponse.h>
+#include <imtrest/Test/TSimModelComponentPtr.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Authorization.h>
 
 
@@ -181,7 +181,8 @@ struct CSessionFixture
 	icomp::TSimSharedComponentPtr<CScriptedSignInClientComp> client;
 	icomp::TSimSharedComponentPtr<iprm::CTextParamComp> login;
 	icomp::TSimSharedComponentPtr<iprm::CTextParamComp> password;
-	icomp::TSimSharedComponentPtr<icomp::TModelCompWrap<imtauthgql::CRemoteSessionComp>> session;
+	// A model with references and attributes: it leaves its context before its destructor (see TSimModelComponentPtr)
+	TSimModelComponentPtr<imtauthgql::CRemoteSessionComp> session;
 
 	explicit CSessionFixture(const QList<Answer>& answers = QList<Answer>(), int refusedSignInPause = s_refusedSignInPause)
 	{
