@@ -6,7 +6,7 @@
 // and root of the enclosing components (delegates have a parent scope), and finally the globals
 // (Math, JSON, Date, console, Qt, Item, time).
 
-import { Animation, ANIMATION_TYPES, AnchorLine, BindingValue, BUILTIN_TYPES, COMPONENT_ENUM_VALUE, ComponentItem, Coordinate, createSdlObject, duringChange, FILE_DIALOG_MODES, flushDeclarativeFocus, getFocusItem, hooks, Item, ListModel, ListView, linkToOwner, Loader, MapItemView, modelCount, modelScopeData, modelVersion, Placeholder, POINTER_DEVICE, queueDeclarativeFocus, readRows, readUntracked, Repeater, Instantiator, resetDrags, resetFocus, updateDrags, setSceneActive, Stack, TestCase, Timer, TRANSFORM_ORIGIN, TreeItemModel } from './items.js';
+import { readUnlaid, customDescriptor, signalDescriptor, Animation, ANIMATION_TYPES, AnchorLine, BindingValue, BUILTIN_TYPES, COMPONENT_ENUM_VALUE, ComponentItem, Coordinate, createSdlObject, duringChange, FILE_DIALOG_MODES, flushDeclarativeFocus, getFocusItem, hooks, Item, ListModel, ListView, linkToOwner, Loader, MapItemView, modelCount, modelScopeData, modelVersion, Placeholder, POINTER_DEVICE, queueDeclarativeFocus, readRows, readUntracked, Repeater, Instantiator, resetDrags, resetFocus, updateDrags, setSceneActive, Stack, TestCase, TEXT_FORMAT, Timer, TRANSFORM_ORIGIN, TreeItemModel } from './items.js';
 import { fonts } from './fonts.js';
 import { md5 } from './md5.js';
 import { KEY, MODIFIERS, NAMED_KEY_HANDLERS, qtKeyEvent, STANDARD_KEYS } from './keys.js';
@@ -124,6 +124,40 @@ if (!('arg' in String.prototype)) {
 
 const EMPTY_LITERAL_RE = /^\s*(\[\s*\]|\(?\s*\{\s*\}\s*\)?)\s*;?\s*$/;
 const CONSTANT_PUNCTUATION = new Set(['+', '-', '*', '/', '%', '(', ')', '!', '<', '>', '<=', '>=', '==', '!=', '===', '!==', '&&', '||', '?', ':']);
+// The accessor pair with which the type of an item has a property of that name by itself, or null.
+function builtinProperty(item, name) {
+	for (let proto = Object.getPrototypeOf(item); proto !== null && proto !== Object.prototype; proto = Object.getPrototypeOf(proto)) {
+		const found = Object.getOwnPropertyDescriptor(proto, name);
+		if (found !== undefined) return found.get !== undefined ? found : null;
+	}
+	return null;
+}
+
+// A second name for a built-in property, for the files that still mean it when a derived component declares the name again
+function forwardProperty(item, name, builtin) {
+	Object.defineProperty(item, name, {
+		get() {
+			return builtin.get.call(this);
+		},
+		set(value) {
+			builtin.set.call(this, value);
+		},
+		enumerable: false,
+		configurable: true,
+	});
+}
+
+const kindOf = (initial, coerce) => ({ initial, coerce });
+const STRING_KIND = kindOf(() => '', toQmlString);
+const INT_KIND = kindOf(() => 0, toQmlInt);
+const REAL_KIND = kindOf(() => 0, toQmlReal);
+const BOOL_KIND = kindOf(() => false, toQmlBool);
+const COLOR_KIND = kindOf(() => '#000000', toQmlColor);
+const POINT_KIND = kindOf(() => ({ x: 0, y: 0 }), null);
+const SIZE_KIND = kindOf(() => ({ width: -1, height: -1 }), null);
+const RECT_KIND = kindOf(() => ({ x: 0, y: 0, width: 0, height: 0 }), null);
+const PLAIN_KIND = kindOf(() => undefined, null);
+
 const ALIAS_RE = /^\s*([A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)*)\s*$/;
 
 // Types that are silently skipped in lenient mode: animations, states and other things that only
@@ -142,7 +176,7 @@ const QT_ENUMS = [
 	'Key_Return', 'Key_Enter', 'Key_Escape',
 	'Key_Tab', 'Key_Backspace', 'Key_Delete', 'Key_Up', 'Key_Down', 'Key_Left', 'Key_Right', 'Key_Space', 'NoModifier',
 	'ControlModifier', 'ShiftModifier', 'AltModifier', 'ItemIsEnabled', 'ItemIsSelectable', 'ElideNone', 'ElideLeft',
-	'ElideMiddle', 'ElideRight', 'PlainText', 'RichText', 'AutoText', 'StyledText', 'MarkdownText', 'AscendingOrder',
+	'ElideMiddle', 'ElideRight', 'AscendingOrder',
 	'DescendingOrder', 'LeftToRight', 'RightToLeft',
 	'CaseInsensitive', 'CaseSensitive', 'ScrollBarAlwaysOn', 'ScrollBarAlwaysOff',
 	'ScrollBarAsNeeded', 'Dialog', 'Popup', 'Window', 'FramelessWindowHint',
@@ -374,9 +408,7 @@ const CURSOR = Object.freeze({
 	OpenHandCursor: 17,
 	ClosedHandCursor: 18,
 });
-const TEXT_ENUMS = [
-	'PlainText', 'RichText', 'AutoText', 'StyledText', 'MarkdownText', 'Normal', 'Outline', 'Raised', 'Sunken',
-];
+const TEXT_ENUMS = ['Normal', 'Outline', 'Raised', 'Sunken'];
 const FLICKABLE_ENUMS = ['AutoFlickDirection', 'HorizontalFlick', 'VerticalFlick', 'HorizontalAndVerticalFlick', 'AutoFlickIfNeeded', 'StopAtBounds', 'DragOverBounds', 'OvershootBounds', 'DragAndOvershootBounds'];
 
 // Qt::Alignment. AlignCenter is AlignVCenter | AlignHCenter.
@@ -521,14 +553,32 @@ function emptyDef(type) {
 	return { type, id: '', propertyName: '', properties: [], functions: [], signalDefs: [], imports: [], children: [], line: 0, col: 0 };
 }
 
-// Can a value be assigned to the property `name` of `target`?
+// Can a value be assigned to the property `name` of `target`? What the item has by itself is looked at every time; what its
+// prototypes have is the same for all the items of a type, so it is worked out once.
+const assignableByProto = new WeakMap();
+function assignableAccessor(d) {
+	return d.set !== undefined || (d.writable === true && typeof d.value !== 'function');
+}
 function isAssignable(target, name) {
 	if (name.startsWith('$')) return false;
-	for (let o = target; o !== null && o !== Object.prototype; o = Object.getPrototypeOf(o)) {
-		const d = Object.getOwnPropertyDescriptor(o, name);
-		if (d !== undefined) return d.set !== undefined || (d.writable === true && typeof d.value !== 'function');
+	if (Object.prototype.hasOwnProperty.call(target, name)) return assignableAccessor(Object.getOwnPropertyDescriptor(target, name));
+	const proto = Object.getPrototypeOf(target);
+	if (proto === null || proto === Object.prototype) return false;
+	let names = assignableByProto.get(proto);
+	if (names === undefined) assignableByProto.set(proto, (names = new Map()));
+	let found = names.get(name);
+	if (found === undefined) {
+		found = false;
+		for (let o = proto; o !== null && o !== Object.prototype; o = Object.getPrototypeOf(o)) {
+			const d = Object.getOwnPropertyDescriptor(o, name);
+			if (d !== undefined) {
+				found = assignableAccessor(d);
+				break;
+			}
+		}
+		names.set(name, found);
 	}
-	return false;
+	return found;
 }
 
 function describe(error) {
@@ -649,6 +699,11 @@ export class Engine {
 		this.subQueue = []; // bindings to re-run because a property they read was written
 		this.draining = false;
 		this.trackingPass = 0; // > 0 while every binding is already being swept; writes do not fan out
+		this.bindingWrites = 0; // the values that bindings have written, all told
+		// Properties that a derived component declares again (see scopeOverrides): their names, and the file of the script that runs
+		this.overriddenNames = new Set();
+		this.scriptFiles = []; // the files of the compiled scripts, by the number in their `//# sourceURL`
+		this.scriptFileIds = new Map();
 		this.completing = 0; // > 0 while Component.onCompleted handlers run
 		this.indexTrack = null; // items that receive the `index` of the ListView delegate being created
 		this.deferred = []; // signals emitted meanwhile, delivered afterwards
@@ -674,6 +729,7 @@ export class Engine {
 		const engine = this;
 		const qt = Object.freeze({
 			...enumObject(QT_ENUMS),
+			...TEXT_FORMAT,
 			...CURSOR,
 			...BRUSH_PATTERN,
 			// Qt::InputMethodHint: what the page's input element of an editor is made for (keyboard layout, autocapitalization).
@@ -743,7 +799,9 @@ export class Engine {
 			size: (width, height) => ({ width, height }),
 			md5: (text) => md5(text),
 			rect: (x, y, width, height) => ({ x, y, width, height }),
-			callLater: (fn, ...args) => setTimeout(() => engine.guard(() => fn(...args), 'Qt.callLater', 0), 0),
+			callLater: (fn, ...args) => {
+				setTimeout(() => engine.guard(() => fn(...args), 'Qt.callLater', 0), 0);
+			},
 			binding: (fn) => {
 				if (typeof fn !== 'function') throw new QmlError('Qt.binding needs a function');
 				return new BindingValue(fn);
@@ -769,9 +827,9 @@ export class Engine {
 			QtPositioning: Object.freeze({ coordinate: (latitude, longitude, altitude) => new Coordinate(latitude, longitude, altitude) }),
 			context: this.context,
 			Item: TRANSFORM_ORIGIN,
-			Text: Object.freeze({ ...enumObject(TEXT_ENUMS), ...ALIGN, ...WRAP, ...ELIDE }),
-			TextInput: Object.freeze({ ...enumObject(TEXT_ENUMS.concat(['Normal', 'Password', 'NoEcho', 'PasswordEchoOnEdit', 'CursorBeforeChar', 'CursorOnCharacter'])), ...ALIGN, ...WRAP, ...ELIDE, ...ECHO }),
-			TextEdit: Object.freeze({ ...enumObject(TEXT_ENUMS), ...ALIGN, ...WRAP, ...ELIDE }),
+			Text: Object.freeze({ ...enumObject(TEXT_ENUMS), ...TEXT_FORMAT, ...ALIGN, ...WRAP, ...ELIDE }),
+			TextInput: Object.freeze({ ...enumObject(TEXT_ENUMS.concat(['Normal', 'Password', 'NoEcho', 'PasswordEchoOnEdit', 'CursorBeforeChar', 'CursorOnCharacter'])), ...TEXT_FORMAT, ...ALIGN, ...WRAP, ...ELIDE, ...ECHO }),
+			TextEdit: Object.freeze({ ...enumObject(TEXT_ENUMS), ...TEXT_FORMAT, ...ALIGN, ...WRAP, ...ELIDE }),
 			// Qt logs Image enums as their numeric values (FillMode, Status, alignment).
 			Image: Object.freeze({
 				Stretch: 0, PreserveAspectFit: 1, PreserveAspectCrop: 2, Tile: 3, TileVertically: 4, TileHorizontally: 5, Pad: 6,
@@ -846,7 +904,10 @@ export class Engine {
 			if (this.host !== null) this.host.$update();
 		};
 		hooks.changed = (item, name) => this.fireChanged(item, name);
-		hooks.changeSignal = (item, name) => this.defineChangeSignal(item, name);
+		hooks.changeSignal = (item, name) => {
+			this.defineChangeSignal(item, name);
+			return item[`${name}Changed`];
+		};
 		hooks.instantiateType = (type, parent) => this.instantiateType(type, parent);
 		hooks.createComponent = (url, second, third) => this.createComponent(url, second, third);
 		hooks.initializeProperty = (item, name) => this.initializeProperty(item, name);
@@ -1247,7 +1308,8 @@ export class Engine {
 		// The factories of a script: by the code first (the same string each time a binding is made, which keeps its hash; a key
 		// made of the whole text had to be hashed again at every call), then by the shape of the scope, the kind and the parameters.
 		const debugging = this.sourceBase !== null && line > 0 && typeof scope.file === 'string' && scope.file !== '';
-		const shape = `${depth}\n${contexts}\n${kind}\n${params}${debugging ? `\n${scope.file}:${line}` : ''}`;
+		const file = this.scriptFileId(scope.file);
+		const shape = `${depth}\n${contexts}\n${kind}\n${params}\n${file}${debugging ? `:${line}` : ''}`;
 		let shapes = this.factories.get(code);
 		if (shapes === undefined) {
 			shapes = new Map();
@@ -1280,8 +1342,12 @@ export class Engine {
 			const body = kind === 'expr' ? `return (${js}\n);` : js;
 			let source = `${open} return function (${params}) {\n${body}\n}; ${'}'.repeat(closing)}`;
 			// A debug build runs the text of the script as it is (the resolved form is another text), tagged with the QML file.
-			const resolved = !debugging && kind === 'expr' && this.resolveNames ? resolveExpression(code, params, depth, contexts) : null;
+			let resolved = !debugging && kind === 'expr' && this.resolveNames ? resolveExpression(code, params, depth, contexts) : null;
+			// The file the script is written in, in the name that a stack shows for its functions (fileOfScript)
+			const tag = `\n//# sourceURL=jqml-file/${file}`;
+			if (resolved !== null) resolved += tag;
 			if (debugging) source += scriptTail(`${this.sourceBase}/${encodeURI(scope.file)}`, scope.file, line, source.split('\n').length);
+			else source += tag;
 			if (kind === 'expr') this.resolveStats[resolved !== null ? 'resolved' : 'withChain']++;
 			factory = new Function(...names, resolved !== null ? resolved : source);
 			if (resolved !== null && this.verifyResolution) factory.plain = new Function(...names, source);
@@ -1295,6 +1361,108 @@ export class Engine {
 		args.push(self);
 		if (factory.plain !== undefined) return this.verified(factory(...args), factory.plain(...args), code);
 		return factory(...args);
+	}
+
+	scriptFileId(file) {
+		let id = this.scriptFileIds.get(file);
+		if (id === undefined) {
+			id = this.scriptFiles.push(file) - 1;
+			this.scriptFileIds.set(file, id);
+		}
+		return id;
+	}
+
+	// The file of the function that is reading or writing: the innermost script on the stack, so a function means the properties of the
+	// file it is written in wherever it is kept and whoever calls it. Null for the engine itself, also when a script started it
+	// (outsideFiles). It costs a stack, and is asked for an overridden property only.
+	fileOfScript() {
+		const limit = Error.stackTraceLimit;
+		Error.stackTraceLimit = 40;
+		const stack = new Error().stack;
+		Error.stackTraceLimit = limit;
+		// A script of a debug build is named after its file instead (see scriptTail)
+		const found = /jqml-file\/(\d+)|jqml-script:\/\/\/([^#]+)#|outsideFiles/.exec(stack);
+		if (found === null) return null;
+		if (found[2] !== undefined) return found[2];
+		return found[1] === undefined ? null : this.scriptFiles[Number(found[1])];
+	}
+
+	// What the engine does by itself (writes the value of a binding, makes an object, polls a change handler) is not done by the
+	// code of a file, also when a script of a file started it. The name of this method is what fileOfScript looks for.
+	outsideFiles(work) {
+		return work();
+	}
+
+	// QML: a property that a derived component declares again hides the one of the base only from the derived component and from the
+	// code outside. The code of the base (and of what it holds) keeps its own, with its own value, bindings and change handlers.
+	// So the declaration of the base, and what the base assigns or listens to under that name, move to a name of their own, and the
+	// public name leads there for the scripts of the files of the base (see overrideProperty).
+	scopeOverrides(chain, item) {
+		const declared = new Map(); // name -> the places in the chain that declare it, the base first
+		for (let l = 0; l < chain.length; l++) {
+			for (const prop of chain[l].def.properties) {
+				if (!prop.isDeclaration || prop.isAlias) continue;
+				const at = declared.get(prop.name);
+				if (at === undefined) declared.set(prop.name, [l]);
+				else at.push(l);
+			}
+		}
+		let result = chain;
+		for (const [name, levels] of declared) {
+			// A property that the type has by itself: the files under the first that declares it keep the built-in one
+			const builtin = levels[0] > 0 ? builtinProperty(item, name) : null;
+			if (levels.length < 2 && builtin === null) continue;
+			const top = levels[levels.length - 1];
+			const files = new Map(); // file of the base -> the name of the property it means
+			const renamed = result.slice();
+			if (builtin !== null) forwardProperty(item, `${name}__builtin`, builtin);
+			for (let l = builtin !== null ? 0 : levels[0]; l < top; l++) {
+				let own = -1;
+				for (const level of levels) if (level <= l) own = level;
+				const hidden = own < 0 ? `${name}__builtin` : `${name}__base${own}`;
+				files.set(result[l].scope.file, hidden);
+				const handler = `on${name[0].toUpperCase()}${name.slice(1)}Changed`;
+				const properties = result[l].def.properties.map((prop) => {
+					// the change signal of a built-in property stays the one of the type
+					if (prop.isHandler) return prop.name === handler && own >= 0 ? { ...prop, name: `on${hidden[0].toUpperCase()}${hidden.slice(1)}Changed` } : prop;
+					if (prop.name === name) return { ...prop, name: hidden };
+					return prop.name.startsWith(`${name}.`) ? { ...prop, name: `${hidden}${prop.name.slice(name.length)}` } : prop;
+				});
+				renamed[l] = { def: { ...result[l].def, properties, $transient: true }, scope: result[l].scope };
+			}
+			for (let l = top; l < chain.length; l++) files.delete(chain[l].scope.file);
+			const properties = renamed[top].def.properties.map((prop) => (prop.isDeclaration && prop.name === name ? { ...prop, overrides: files } : prop));
+			renamed[top] = { def: { ...renamed[top].def, properties, $transient: true }, scope: renamed[top].scope };
+			this.overriddenNames.add(name);
+			result = renamed;
+		}
+		return result;
+	}
+
+	overrideProperty(item, name, files) {
+		const own = Object.getOwnPropertyDescriptor(item, name);
+		const engine = this;
+		(item.$overrides ??= new Map()).set(name, files);
+		const names = [...new Set(files.values())];
+		Object.defineProperty(item, name, {
+			get() {
+				const value = own.get.call(this);
+				// While the properties of the name hold one value, who asks does not matter: no stack is taken for it. A button that
+				// declares `enabled` again has it read thousands of times, nearly always with both true.
+				let differ = false;
+				for (const other of names) differ = differ || !Object.is(this[other], value);
+				if (!differ) return value;
+				const hidden = files.get(engine.fileOfScript());
+				return hidden === undefined ? value : this[hidden];
+			},
+			set(value) {
+				const hidden = files.get(engine.fileOfScript());
+				if (hidden === undefined) own.set.call(this, value);
+				else this[hidden] = value;
+			},
+			enumerable: true,
+			configurable: true,
+		});
 	}
 
 	// Both forms of an expression, run one after the other: what they give must be the same (see `verifyResolution`).
@@ -1326,14 +1494,24 @@ export class Engine {
 	// ----- bindings -----
 
 	initializeProperty(item, name) {
-		if (item.$bindings === null) return;
-		const binding = item.$bindings.find((entry) => entry.key === name);
-		if (binding !== undefined && !binding.hasLast && !binding.evaluating && binding.writing === 0) this.evaluateOne(binding, true);
+		const list = item.$bindings;
+		if (list === null) return;
+		for (let i = 0; i < list.length; i++) {
+			const binding = list[i];
+			if (binding.key !== name) continue;
+			if (!binding.hasLast && !binding.evaluating && binding.writing === 0) this.evaluateOne(binding, true);
+			break;
+		}
+		// Nothing left that has not run (or failed): the reads of the item need not look again
+		let pending = false;
+		for (let i = 0; i < list.length; i++) if (!list[i].hasLast && !list[i].failed) pending = true;
+		item.$unrun = pending;
 	}
 
 	addBinding(owner, path, fn, line, file = '') {
 		const key = path.join('.');
 		if (owner.$bindings === null) owner.$bindings = [];
+		owner.$unrun = true;
 		for (const existing of owner.$bindings) {
 			if (existing.key === key) {
 				this.unsubscribe(existing);
@@ -1625,7 +1803,8 @@ export class Engine {
 		// A value the property refuses must not abort the whole document. The binding is retried like any other failure.
 		binding.writing++;
 		try {
-			this.assign(binding.owner, binding.path, value);
+			if (this.overriddenNames.size === 0) this.assign(binding.owner, binding.path, value);
+			else this.outsideFiles(() => this.assign(binding.owner, binding.path, value));
 		} catch (error) {
 			if (!silent) this.failBinding(binding, error);
 			this.setVolatile(binding, !binding.failed);
@@ -1636,6 +1815,7 @@ export class Engine {
 		}
 		// The write may have run what the binding reads again (a reader of the property it wrote, a handler); that run
 		// computed from newer values and has recorded its own result.
+		this.bindingWrites++;
 		if (binding.runs !== run) return;
 		binding.last = value;
 		binding.snap = snapshot(value);
@@ -1668,8 +1848,12 @@ export class Engine {
 		this.freshLoading = true;
 		try {
 			for (let pass = 0; pass < 2; pass++) {
+				// a pass that wrote nothing and loaded nothing leaves the next one the same values to read
+				const before = this.bindingWrites;
 				for (const binding of list) this.evaluateOne(binding, true);
+				const loading = this.freshLoaders.size > 0;
 				this.loadFreshLoaders();
+				if (!loading && this.bindingWrites === before) break;
 			}
 		} finally {
 			this.freshLoading = outer;
@@ -2104,9 +2288,9 @@ export class Engine {
 		return store !== null && store !== undefined && handler.property in store;
 	}
 
-	runChangeHandler(handler) {
+	runChangeHandler(handler, unlaid = false) {
 		if (handler.failed) return;
-		const value = handler.item[handler.property];
+		const value = unlaid && GEOMETRY_PROPERTIES.has(handler.property) ? readUnlaid(handler.item, handler.property) : handler.item[handler.property];
 		if (!handler.hasLast) {
 			handler.hasLast = true;
 			handler.last = value;
@@ -2250,6 +2434,11 @@ export class Engine {
 
 	// `Component.createObject(parent)`: instantiates the single root of a component definition.
 	instantiateComponent(component, parent, props) {
+		if (this.overriddenNames.size === 0) return this.instantiateNow(component, parent, props);
+		return this.outsideFiles(() => this.instantiateNow(component, parent, props));
+	}
+
+	instantiateNow(component, parent, props) {
 		const def = component.$def;
 		if (def === null || def.children.length !== 1) throw new QmlError('A Component must have exactly one root item');
 		const scope = new Scope(component.$defScope, component.$defScope.file);
@@ -2276,6 +2465,8 @@ export class Engine {
 		};
 		collect(item);
 		for (let round = 0; round < 3; round++) {
+			// a round that wrote nothing is the last: the next one would read the same values
+			const before = this.bindingWrites;
 			for (const node of items) {
 				if (node.$bindings === null || node.$bindings === undefined) continue;
 				for (const binding of [...node.$bindings]) {
@@ -2283,6 +2474,7 @@ export class Engine {
 					this.evaluateOne(binding, false);
 				}
 			}
+			if (this.bindingWrites === before) break;
 		}
 		this.runNewObjectHandlers(item);
 	}
@@ -2293,7 +2485,7 @@ export class Engine {
 			for (const list of [...item.$chg.values()]) {
 				for (const handler of [...list]) {
 					if (handler.failed || handler.immediate === true) continue;
-					this.runChangeHandler(handler);
+					this.runChangeHandler(handler, true);
 				}
 			}
 		}
@@ -2585,6 +2777,7 @@ export class Engine {
 		const type = this.moduleTypeName(def.type, scope.file);
 		if (this.lenient && IGNORED_TYPES.has(type)) return null;
 		let item;
+		let templatable = true;
 		const builtin = BUILTIN_TYPES.get(type);
 		if (this.lenient && STACK_TYPES.has(type)) {
 			item = new Stack(type);
@@ -2636,10 +2829,11 @@ export class Engine {
 			}
 			this.unknownTypes.set(type, (this.unknownTypes.get(type) || 0) + 1);
 			item = this.lenient ? createSdlObject(type) : new Placeholder(type);
+			templatable = false;
 		}
 		if (this.lenient) item.$open = true;
 		item.$scope = scope;
-		const chain = [{ def, scope }, ...overlays];
+		const chain = overlays.length === 0 ? [{ def, scope }] : this.scopeOverrides([{ def, scope }, ...overlays], item);
 		// The name the type has where the item is used (`ImtButton` of a component whose root is a Rectangle): the tests look items up by it.
 		if (chain.length > 1) item.$qmlType = chain[chain.length - 1].def.type;
 		item.$constructing = true;
@@ -2668,8 +2862,15 @@ export class Engine {
 			this.qmlBindings.add(item);
 		}
 		for (const link of chain) this.defineEnums(item, link.def);
+		if (templatable) {
+			let proto = Object.getPrototypeOf(item);
+			const own = proto;
+			for (const link of chain) if (link.def.$transient !== true) proto = this.layer(link.def, proto);
+			if (proto !== own) Object.setPrototypeOf(item, proto);
+		}
 		for (const link of chain) {
-			for (const signal of link.def.signalDefs) item.$declareSignal(signal.name, signal.params);
+			const templated = templatable && link.def.$transient !== true;
+			for (const signal of link.def.signalDefs) item.$declareSignal(signal.name, signal.params, templated && item.$tSigs !== undefined && item.$tSigs.has(signal.name));
 		}
 		for (const link of chain) {
 			for (const fn of link.def.functions) this.defineFunction(item, fn, link.scope);
@@ -2689,7 +2890,8 @@ export class Engine {
 		for (let l = 0; l < chain.length; l++) {
 			const link = chain[l];
 			item.$directory = dirname(link.scope.file);
-			for (const prop of link.def.properties) this.applyProperty(item, prop, link.scope, completedHandlers, l > 0 ? overlayWrites : null);
+			const templated = templatable && link.def.$transient !== true;
+				for (const prop of link.def.properties) this.applyProperty(item, prop, link.scope, completedHandlers, l > 0 ? overlayWrites : null, templated);
 		}
 
 		queueDeclarativeFocus(item);
@@ -2922,7 +3124,7 @@ export class Engine {
 		view.createDelegate = (i) => {
 			const mark = this.completed.length;
 			const before = view.$children.length;
-			const pooled = view.$takePooled();
+			const pooled = view.$takePooled(i);
 			if (pooled !== null) {
 				view.rebindDelegate(pooled, i);
 				return pooled;
@@ -3003,10 +3205,10 @@ export class Engine {
 
 	// ----- properties -----
 
-	applyProperty(item, prop, scope, completedOut, capture = null) {
+	applyProperty(item, prop, scope, completedOut, capture = null, templated = false) {
 		try {
 			if (prop.isDeclaration) {
-				this.declareProperty(item, prop, scope);
+				this.declareProperty(item, prop, scope, templated);
 			} else if (prop.isHandler) {
 				this.connectHandler(item, prop, scope, completedOut);
 			} else if (this.lenient && /^[A-Z]/.test(prop.name)) {
@@ -3151,6 +3353,11 @@ export class Engine {
 
 	fireChanged(item, name) {
 		if (item.$chg === undefined) return;
+		if (this.overriddenNames.size === 0) return this.fireChangedNow(item, name);
+		return this.outsideFiles(() => this.fireChangedNow(item, name));
+	}
+
+	fireChangedNow(item, name) {
 		const list = item.$chg.get(name);
 		if (list === undefined) return;
 		// During construction default object values (`property Model m: Model {}`) are assigned after
@@ -3197,7 +3404,34 @@ export class Engine {
 	// `item.nameChanged.connect(fn)` for a declared property: the property is polled like an `onNameChanged` handler.
 	defineChangeSignal(item, name) {
 		const signalName = name + 'Changed';
-		if (Object.prototype.hasOwnProperty.call(item, signalName)) return item[signalName];
+		if (Object.prototype.hasOwnProperty.call(item, signalName)) return;
+		Object.defineProperty(item, signalName, this.changeDescriptor(name));
+	}
+
+	// made on first use, like the signals of `$declareSignal`
+	changeDescriptor(name) {
+		this.changeDescriptors ??= new Map();
+		let descriptor = this.changeDescriptors.get(name);
+		if (descriptor === undefined) {
+			const engine = this;
+			const signalName = name + 'Changed';
+			descriptor = {
+				get() {
+					return engine.makeChangeSignal(this, name);
+				},
+				set(value) {
+					Object.defineProperty(this, signalName, { value, enumerable: false, configurable: true, writable: true });
+				},
+				enumerable: false,
+				configurable: true,
+			};
+			this.changeDescriptors.set(name, descriptor);
+		}
+		return descriptor;
+	}
+
+	makeChangeSignal(item, name) {
+		const signalName = name + 'Changed';
 		const connected = [];
 		const signal = () => {};
 		signal.connect = (fn) => {
@@ -3221,23 +3455,80 @@ export class Engine {
 		return signal;
 	}
 
-	declareProperty(item, prop, scope) {
+	// What a declared property is made of: its value at the start and the function that makes what is written to it its type
+	propertyKind(prop) {
+		return prop.$kind ?? (prop.$kind = this.kindOf(prop.typeName));
+	}
+
+	kindOf(type) {
+		if (type === 'string') return STRING_KIND;
+		if (INT_TYPES.has(type)) return INT_KIND;
+		if (REAL_TYPES.has(type)) return REAL_KIND;
+		if (type === 'bool') return BOOL_KIND;
+		if (type === 'color') return COLOR_KIND;
+		if (type === 'point') return POINT_KIND;
+		if (type === 'size') return SIZE_KIND;
+		if (type === 'rect') return RECT_KIND;
+		return PLAIN_KIND;
+	}
+
+	// The properties and signals that a component declares are the same for every item made of it: they are put on a prototype of
+	// their own, once, and not on each item (which costs a defineProperty for every name). One layer for each definition of the chain, on
+	// the prototype of the layer before. What the item still defines for itself: aliases, required properties and overridden ones.
+	templatable(prop) {
+		return prop.isDeclaration && !prop.isAlias && prop.overrides === undefined && !(prop.isRequired && prop.text === null);
+	}
+
+	layer(def, parent) {
+		this.layers ??= new WeakMap();
+		let byParent = this.layers.get(def);
+		if (byParent === undefined) this.layers.set(def, (byParent = new WeakMap()));
+		let derived = byParent.get(parent);
+		if (derived !== undefined) return derived;
+		const props = [];
+		for (const prop of def.properties) if (this.templatable(prop)) props.push(prop);
+		if (props.length === 0 && def.signalDefs.length === 0) {
+			byParent.set(parent, parent);
+			return parent;
+		}
+		derived = Object.create(parent);
+		const names = new Set(parent.$tProps);
+		const signals = new Set(parent.$tSigs);
+		for (const prop of props) {
+			const kind = this.propertyKind(prop);
+			if (this.lenient) Object.defineProperty(derived, prop.name + 'Changed', this.changeDescriptor(prop.name));
+			Object.defineProperty(derived, prop.name, customDescriptor(prop.name, kind.coerce, prop.isReadonly === true));
+			names.add(prop.name);
+		}
+		for (const signal of def.signalDefs) {
+			const name = signal.name;
+			if (!(name in derived) || (name.endsWith('Changed') && !Object.prototype.hasOwnProperty.call(derived, name))) {
+				Object.defineProperty(derived, name, signalDescriptor(name));
+				signals.add(name);
+			}
+		}
+		Object.defineProperty(derived, '$tProps', { value: names, enumerable: false });
+		Object.defineProperty(derived, '$tSigs', { value: signals, enumerable: false });
+		byParent.set(parent, derived);
+		return derived;
+	}
+
+	declareProperty(item, prop, scope, templated = false) {
+		if (templated && this.templatable(prop) && item.$tProps !== undefined && item.$tProps.has(prop.name) && !Object.prototype.hasOwnProperty.call(item, prop.name)) {
+			if (item.$custom === null) item.$custom = Object.create(null);
+			item.$custom[prop.name] = this.propertyKind(prop).initial();
+			if (prop.text !== null) this.setValue(item, [prop.name], prop.text, scope, prop);
+			return;
+		}
 		if (this.lenient) this.defineChangeSignal(item, prop.name);
 		if (prop.isAlias) {
 			this.defineAlias(item, prop, scope);
 			return;
 		}
 		if (prop.isRequired && prop.text === null && this.defineRequired(item, prop.name, scope)) return;
-		// `property string` always holds a string.
-		if (prop.typeName === 'string') item.$defineCustom(prop.name, '', toQmlString, prop.isReadonly === true);
-		else if (INT_TYPES.has(prop.typeName)) item.$defineCustom(prop.name, 0, toQmlInt, prop.isReadonly === true);
-		else if (REAL_TYPES.has(prop.typeName)) item.$defineCustom(prop.name, 0, toQmlReal, prop.isReadonly === true);
-		else if (prop.typeName === 'bool') item.$defineCustom(prop.name, false, toQmlBool, prop.isReadonly === true);
-		else if (prop.typeName === 'color') item.$defineCustom(prop.name, '#000000', toQmlColor, prop.isReadonly === true);
-		else if (prop.typeName === 'point') item.$defineCustom(prop.name, { x: 0, y: 0 }, null, prop.isReadonly === true);
-		else if (prop.typeName === 'size') item.$defineCustom(prop.name, { width: -1, height: -1 }, null, prop.isReadonly === true);
-		else if (prop.typeName === 'rect') item.$defineCustom(prop.name, { x: 0, y: 0, width: 0, height: 0 }, null, prop.isReadonly === true);
-		else item.$defineCustom(prop.name, undefined, null, prop.isReadonly === true);
+		const kind = this.propertyKind(prop);
+		item.$defineCustom(prop.name, kind.initial(), kind.coerce, prop.isReadonly === true);
+		if (prop.overrides !== undefined) this.overrideProperty(item, prop.name, prop.overrides);
 		if (prop.text !== null) this.setValue(item, [prop.name], prop.text, scope, prop);
 	}
 
@@ -3283,12 +3574,14 @@ export class Engine {
 		};
 		if (item.$aliases === undefined) item.$aliases = new Set();
 		item.$aliases.add(name);
+		// An alias of an overridden property means the one that the file of the alias knows of, whoever reads the alias
+		const meant = (target) => (this.overriddenNames.size === 0 ? last : this.nameInFile(target, last, scope.file));
 		Object.defineProperty(item, name, {
 			get() {
 				try {
 					const target = resolveTarget();
 					if (whole) return target;
-					return target === undefined || target === null ? undefined : target[last];
+					return target === undefined || target === null ? undefined : target[meant(target)];
 				} catch {
 					return undefined;
 				}
@@ -3311,8 +3604,9 @@ export class Engine {
 				}
 				// A write through an alias replaces the target's own binding, as in Qt
 				// (`extendingInfoComp: detailComp` must win over `sourceComponent: defaultComp`).
-				this.dropBinding(target, last);
-				this.assign(target, [last], value);
+				const written = meant(target);
+				this.dropBinding(target, written);
+				this.assign(target, [written], value);
 			},
 			enumerable: true,
 			configurable: true,
@@ -3369,7 +3663,7 @@ export class Engine {
 			throw unsupported();
 		}
 		const signalName = decapitalize(name.slice(2));
-		const signal = item.$sigs === null ? undefined : item.$sigs.get(signalName);
+		const signal = item.$signal(signalName);
 		if (signal === undefined) {
 			if (!this.lenient) throw unsupported();
 			if (name.length > 9 && name.endsWith('Changed')) {
@@ -3380,7 +3674,7 @@ export class Engine {
 				// An alias whose target does not exist yet has no value to start from: its first value is the initial one.
 				let initial;
 				try {
-					initial = item[property];
+					initial = GEOMETRY_PROPERTIES.has(property) ? readUnlaid(item, property) : item[property];
 				} catch {
 					initial = undefined;
 				}
@@ -3434,19 +3728,33 @@ export class Engine {
 		// Another binding may have overwritten the target after we last wrote (ControlBase: content
 		// width binding vs Binding pushing an explicit control width of 300).
 		try {
+			const path = this.bindingPath(item, target, property);
 			let current = target;
-			for (const part of property.split('.')) {
+			for (const part of path) {
 				if (current === null || current === undefined) return true;
 				current = current[part];
 			}
 			if (sameValue(current, state.value)) return false;
 			// A script that wrote the target after us took the binding of the target away (items.js scriptWrite) and wins, as in Qt:
 			// the Binding writes again when its own value changes (the first check above), not when something else changed the target.
-			if (!property.includes('.') && (target.$bindings === null || !target.$bindings.some((entry) => entry.key === property))) return false;
+			if (!property.includes('.') && (target.$bindings === null || !target.$bindings.some((entry) => entry.key === path[0]))) return false;
 			return true;
 		} catch {
 			return true;
 		}
+	}
+
+	// The name under which `item` has the property that the code of `file` calls `name` (see scopeOverrides). For what names a property
+	// by a string: a Binding item and an alias.
+	nameInFile(item, name, file) {
+		return item.$overrides?.get(name)?.get(file) ?? name;
+	}
+
+	// The path of the property of a Binding item, as the file that the Binding is written in means it.
+	bindingPath(item, target, property) {
+		const path = property.split('.');
+		if (this.overriddenNames.size > 0 && item.$scope) path[0] = this.nameInFile(target, path[0], item.$scope.file);
+		return path;
 	}
 
 	syncBindingItems(only = null) {
@@ -3470,7 +3778,7 @@ export class Engine {
 			item.$syncFrame = this.frameId;
 			// Keep the target's own binding (Qt 5): it takes over again when its inputs change. Dropping it
 			// freezes ControlBase button width at the pre-layout size (content.width still 0).
-			this.guard(() => this.assign(target, property.split('.'), value), `Binding '${property}'`, 0);
+			this.guard(() => this.assign(target, this.bindingPath(item, target, property), value), `Binding '${property}'`, 0);
 		}
 		return wrote;
 	}
@@ -3495,7 +3803,7 @@ export class Engine {
 
 	linkConnection(conn, target, handler) {
 		const state = conn.$conn;
-		const signal = target.$sigs === null || target.$sigs === undefined ? undefined : target.$sigs.get(handler.signal);
+		const signal = typeof target.$signal === 'function' ? target.$signal(handler.signal) : undefined;
 		let call;
 		if (handler.fn !== null) {
 			call = handler.fn;

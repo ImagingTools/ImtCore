@@ -12,6 +12,10 @@ import { KEY, MODIFIERS, parseKeySequence, pointerState, qtKeyToDom, STANDARD_KE
 import { QmlError } from './lexer.js';
 import { colorToString, parseColor, toColor, toFloat } from './util.js';
 
+// Text.TextFormat, numbers as in Qt, so that an int property holds them. A name assigned by a script is read as its number.
+export const TEXT_FORMAT = Object.freeze({ PlainText: 0, RichText: 1, AutoText: 2, MarkdownText: 3, StyledText: 4 });
+const toTextFormat = (value) => TEXT_FORMAT[value] ?? (Number(value) || 0);
+
 // ----- Hooks the engine fills in -----
 
 export const hooks = {
@@ -439,6 +443,27 @@ let frameNumber = 0;
 // building itself says little about what a row costs).
 const LAZY_BUILD_ROWS = 2;
 
+// The rows of a model that can be told apart by their data, or undefined
+function rowsOf(model) {
+	if (Array.isArray(model)) return model;
+	if (model instanceof ListModel || (model instanceof TreeItemModel && model.$wrapped !== true)) return model.$rows;
+	return undefined;
+}
+
+// The data of a row as text, equal for two rows that show the same: values, SDL objects (their properties) and lists
+function rowSignature(value, depth) {
+	if (value === null || typeof value !== 'object') return typeof value === 'function' ? '' : String(JSON.stringify(value));
+	if (depth > 4) return '';
+	if (value.$rows !== undefined) return `[${value.$rows.map((row) => rowSignature(row, depth + 1))}]`;
+	const store = value.$custom !== undefined && value.$custom !== null ? value.$custom : value;
+	let text = '{';
+	for (const key of Object.keys(store)) {
+		if (key[0] === '$' || key === 'owner' || key === 'parent' || key === '_internal') continue;
+		text += `${key}:${rowSignature(store[key], depth + 1)},`;
+	}
+	return `${text}}`;
+}
+
 // The lists that have rows of their cache buffer left to build: they ask for the next frame when the frame is done.
 const lazyViews = new Set();
 
@@ -447,12 +472,113 @@ export function flushLazyViews() {
 	lazyViews.clear();
 }
 
+// The value of a property as it is now, without a layout that a read would ask for (the start value of a change handler)
+let unlaidReads = 0;
+export function readUnlaid(item, name) {
+	unlaidReads++;
+	try {
+		return item[name];
+	} finally {
+		unlaidReads--;
+	}
+}
+
 export function setFrameLoop(on) {
 	frameLoop = on;
 	if (on) frameNumber++;
 }
 
 // Bumped by every $update(): an item that found the layout current at this value still finds it so.
+// The accessor pair of a QML property, shared by every object that declares one of that name, type and access: objects with the same
+// functions keep the same hidden class, and nothing is allocated for them. The value is in `$custom` of the object.
+const customDescriptors = new Map();
+export function customDescriptor(name, coerce, readonly) {
+	let byCoerce = customDescriptors.get(coerce);
+	if (byCoerce === undefined) customDescriptors.set(coerce, (byCoerce = new Map()));
+	const key = readonly ? `!${name}` : name;
+	let descriptor = byCoerce.get(key);
+	if (descriptor !== undefined) return descriptor;
+	descriptor = {
+			get() {
+				if (this.$unrun && !this.$constructing && hooks.initializeProperty !== null) hooks.initializeProperty(this, name);
+				noteRead(this, name, true);
+				return this.$custom[name];
+			},
+			set(value) {
+				if (value instanceof BindingValue) {
+					if (readonly) throw new QmlError(`Cannot assign a binding to read-only property '${name}'`);
+					hooks.installBinding(this, [name], value.fn);
+					return;
+				}
+				// The declaration's own initializer and its binding updates are engine writes. A script assignment is not.
+				if (readonly && hooks.engineWrite === 0) throw new QmlError(`Cannot assign to read-only property '${name}'`);
+				if (coerce !== null) value = coerce(value);
+				scriptWrite(this, name);
+				if (!same(this.$custom[name], value)) {
+					this.$custom[name] = value;
+					this.$update();
+					if (hooks.changed !== null && this.$chg !== undefined) hooks.changed(this, name);
+					// BaseClass: the properties of an SDL object report their changes to its owner.
+					if (this.$watch !== undefined) this.$watch(name);
+					noteWrite(this, name);
+				}
+				// A Binding or Connections item has to publish the new value before the statement that caused it returns.
+				if (this.$syncing === true) return;
+				if (this.$bind !== undefined && (name === 'target' || name === 'property' || name === 'value' || name === 'when') && hooks.syncBinding !== null) {
+					this.$syncing = true;
+					try {
+						hooks.syncBinding(this);
+					} finally {
+						this.$syncing = false;
+					}
+				} else if (this.$conn !== undefined && name === 'target' && hooks.syncConnection !== null) {
+					this.$syncing = true;
+					try {
+						hooks.syncConnection(this);
+					} finally {
+						this.$syncing = false;
+					}
+				}
+			},
+		enumerable: true,
+		configurable: true,
+	};
+	byCoerce.set(key, descriptor);
+	return descriptor;
+}
+
+// A signal object is made when something first reads it: most signals of a delegate are never connected by name.
+const signalDescriptors = new Map();
+export function signalDescriptor(name) {
+	let descriptor = signalDescriptors.get(name);
+	if (descriptor !== undefined) return descriptor;
+	descriptor = {
+		get() {
+			const signal = this.$signal(name);
+			const emit = (...args) => this.$emit(name, args);
+			// signal.connect(fn) / signal.disconnect(fn)
+			emit.connect = (fn) => {
+				if (typeof fn !== 'function') return;
+				signal.handlers.push(fn);
+				linkToOwner(this, fn, () => emit.disconnect(fn));
+			};
+			emit.disconnect = (fn) => {
+				const at = signal.handlers.indexOf(fn);
+				if (at >= 0) signal.handlers.splice(at, 1);
+			};
+			Object.defineProperty(this, name, { value: emit, enumerable: true, configurable: true, writable: true });
+			return emit;
+		},
+		set(value) {
+			Object.defineProperty(this, name, { value, enumerable: true, configurable: true, writable: true });
+		},
+		enumerable: true,
+		configurable: true,
+	};
+	signalDescriptors.set(name, descriptor);
+	return descriptor;
+}
+
 let layoutEpoch = 0;
 // A layout that a script's read of a size asked for (see $ensureGeometry), not the one of a frame.
 let forcedLayout = false;
@@ -761,6 +887,7 @@ export class Item {
 		this.$y = 0;
 		this.$w = 0;
 		this.$h = 0;
+		this.$fromLayout = false; // its size was written by a layout, so a read has to wait for it
 		this.$z = 0;
 		this.$opacity = 1;
 		this.$rotation = 0;
@@ -808,9 +935,8 @@ export class Item {
 		this.$scope = null;
 		this.$directory = '';
 		this.$sigs = null;
-		this.$declareSignal('focusChanged', []);
-		this.$declareSignal('activeFocusChanged', []);
 		this.$bindings = null;
+		this.$unrun = false; // some binding of the item has not run yet: a read of a property may have to run it first
 		this.$ownerIndex = -1;
 		this.$constructing = false;
 		this.$custom = null;
@@ -835,9 +961,13 @@ export class Item {
 	}
 
 	$removeChild(child) {
-		const index = this.$children.indexOf(child);
+		// A list is mostly emptied from its end or from its start: those two places are looked at before the whole array is
+		const children = this.$children;
+		const last = children.length - 1;
+		const index = children[last] === child ? last : children[0] === child ? 0 : children.indexOf(child);
 		if (index >= 0) {
-			this.$children.splice(index, 1);
+			if (index === last) children.pop();
+			else children.splice(index, 1);
 			child.$destroy();
 			this.$update();
 		}
@@ -923,7 +1053,7 @@ export class Item {
 			root = root.$parent;
 		}
 		if (root.$arranging === true) return;
-		if (root.$constructing) return;
+		if (root.$constructing || unlaidReads > 0) return;
 		if (!root.$layoutNeeded) {
 			this.$cleanEpoch = layoutEpoch;
 			return;
@@ -957,7 +1087,8 @@ export class Item {
 
 	// ----- signals -----
 
-	$declareSignal(name, params) {
+	// `onPrototype`: the accessor of the signal is already on the prototype of the item (Engine.layer)
+	$declareSignal(name, params, onPrototype = false) {
 		if (this.$sigs === null) this.$sigs = new Map();
 		let signal = this.$sigs.get(name);
 		if (signal === undefined) {
@@ -966,38 +1097,31 @@ export class Item {
 		} else {
 			signal.params = params;
 		}
+		if (onPrototype && !Object.prototype.hasOwnProperty.call(this, name)) return signal;
 		// A property of the same name (MouseArea.pressed) stays a property.
 		if (!(name in this) || (name.endsWith('Changed') && !Object.prototype.hasOwnProperty.call(this, name))) {
-			const emit = (...args) => this.$emit(name, args);
-			// signal.connect(fn) / signal.disconnect(fn)
-			emit.connect = (fn) => {
-				if (typeof fn !== 'function') return;
-				signal.handlers.push(fn);
-				linkToOwner(this, fn, () => emit.disconnect(fn));
-			};
-			emit.disconnect = (fn) => {
-				const at = signal.handlers.indexOf(fn);
-				if (at >= 0) signal.handlers.splice(at, 1);
-			};
-			Object.defineProperty(this, name, {
-				value: emit,
-				enumerable: true,
-				configurable: true,
-				writable: true,
-			});
+			Object.defineProperty(this, name, signalDescriptor(name));
 		}
 		return signal;
 	}
 
+	// The signal of that name; the two that every item has are made when something first asks for them, most items never are asked
+	$signal(name) {
+		const signals = this.$sigs;
+		const found = signals === null ? undefined : signals.get(name);
+		if (found !== undefined || (name !== 'focusChanged' && name !== 'activeFocusChanged')) return found;
+		return this.$declareSignal(name, [], true);
+	}
+
 	$connect(name, handler) {
-		const signal = this.$sigs === null ? undefined : this.$sigs.get(name);
+		const signal = this.$signal(name);
 		if (signal === undefined) return false;
 		signal.handlers.push(handler);
 		return true;
 	}
 
 	$emit(name, args = []) {
-		const signal = this.$sigs === null ? undefined : this.$sigs.get(name);
+		const signal = this.$signal(name);
 		if (signal === undefined || signal.handlers.length === 0 || this.$blocked) return;
 		if (hooks.defer !== null && hooks.defer(this, name, args)) return;
 		// A handler is a script even when the signal comes out of a value the engine is writing: what it assigns
@@ -1027,51 +1151,7 @@ export class Item {
 	$defineCustom(name, initial, coerce = null, readonly = false) {
 		const store = this.$custom === null ? (this.$custom = Object.create(null)) : this.$custom;
 		store[name] = initial;
-		Object.defineProperty(this, name, {
-			get() {
-				if (!this.$constructing && hooks.initializeProperty !== null) hooks.initializeProperty(this, name);
-				noteRead(this, name, true);
-				return store[name];
-			},
-			set(value) {
-				if (value instanceof BindingValue) {
-					if (readonly) throw new QmlError(`Cannot assign a binding to read-only property '${name}'`);
-					hooks.installBinding(this, [name], value.fn);
-					return;
-				}
-				// The declaration's own initializer and its binding updates are engine writes. A script assignment is not.
-				if (readonly && hooks.engineWrite === 0) throw new QmlError(`Cannot assign to read-only property '${name}'`);
-				if (coerce !== null) value = coerce(value);
-				scriptWrite(this, name);
-				if (!same(store[name], value)) {
-					store[name] = value;
-					this.$update();
-					if (hooks.changed !== null && this.$chg !== undefined) hooks.changed(this, name);
-					// BaseClass: the properties of an SDL object report their changes to its owner.
-					if (this.$watch !== undefined) this.$watch(name);
-					noteWrite(this, name);
-				}
-				// A Binding or Connections item has to publish the new value before the statement that caused it returns.
-				if (this.$syncing === true) return;
-				if (this.$bind !== undefined && (name === 'target' || name === 'property' || name === 'value' || name === 'when') && hooks.syncBinding !== null) {
-					this.$syncing = true;
-					try {
-						hooks.syncBinding(this);
-					} finally {
-						this.$syncing = false;
-					}
-				} else if (this.$conn !== undefined && name === 'target' && hooks.syncConnection !== null) {
-					this.$syncing = true;
-					try {
-						hooks.syncConnection(this);
-					} finally {
-						this.$syncing = false;
-					}
-				}
-			},
-			enumerable: true,
-			configurable: true,
-		});
+		Object.defineProperty(this, name, customDescriptor(name, coerce, readonly));
 	}
 
 	// ----- geometry -----
@@ -1151,10 +1231,11 @@ export class Item {
 	// position and has nothing queued below it is skipped.
 	$visit() {
 		if (this.$destroyed) return;
-		if (this.$pass || this.$aw !== this.$lw || this.$ah !== this.$lh || this.$sx !== this.$lsx || this.$sy !== this.$lsy) {
+		if (this.$pass || this.$aw !== this.$lw || this.$ah !== this.$lh || this.$lsx !== this.$lsx) {
 			this.$layoutChildren();
 			return;
 		}
+		if (this.$sx !== this.$lsx || this.$sy !== this.$lsy) this.$shift();
 		const kids = this.$dirtyKids;
 		if (kids === null || kids.length === 0) return;
 		// Kids queued while these are visited wait for the next layout.
@@ -1165,6 +1246,22 @@ export class Item {
 			kid.$visit();
 		}
 		kids.splice(0, count);
+	}
+
+	// The item has only moved (a row that is scrolled): what is inside keeps its places, so nothing is resolved or arranged again;
+	// the coordinates on the screen follow, which hit testing and mapToItem read.
+	$shift() {
+		this.$lsx = this.$sx;
+		this.$lsy = this.$sy;
+		const children = this.$children;
+		const x = this.$sx - this.$ox;
+		const y = this.$sy - this.$oy;
+		for (let i = 0; i < children.length; i++) {
+			const child = children[i];
+			child.$sx = x + child.$ax;
+			child.$sy = y + child.$ay;
+			child.$visit();
+		}
 	}
 
 	$layoutChildren() {
@@ -1574,6 +1671,9 @@ Item.prototype.$contentSized = false;
 // The type name of an item where it is used, when it is a component (see Engine.createItem); the tests look items up by it.
 Item.prototype.$qmlType = '';
 
+// The signals of every item: their accessors are on the prototype, the signal itself is made by $signal()
+Object.defineProperty(Item.prototype, 'focusChanged', signalDescriptor('focusChanged'));
+Object.defineProperty(Item.prototype, 'activeFocusChanged', signalDescriptor('activeFocusChanged'));
 Object.defineProperty(Item.prototype, Symbol.unscopables, {
 	value: Object.fromEntries(OBJECT_NAMES_UNSCOPABLE.map((name) => [name, true])),
 });
@@ -1630,7 +1730,9 @@ defineProp(
 	function () {
 		// A `width` that is a binding is worked out when another binding reads it (`Math.max(a.width, b.width)` of items made
 		// after the reader): its first value is not 0 for them.
-		if (this.$bindings !== null && !this.$constructing && hooks.initializeProperty !== null) hooks.initializeProperty(this, 'width');
+		if (this.$unrun && !this.$constructing && hooks.initializeProperty !== null) hooks.initializeProperty(this, 'width');
+		// A size that was written and that no anchors or layout give is what it is, whatever the layout will do
+		if (this.$w > 0 && this.$wSet === true && (this.$anchors === null || !this.$anchors.$affectsWidth) && this.$fromLayout !== true) return this.$w;
 		this.$ensureGeometry();
 		// `$w === 0` means unset (use the laid-out `$aw`). An explicit negative width must be
 		// readable as-is: ButtonDecorator cancels contentSpacing with `width: -Style.marginM`.
@@ -1655,7 +1757,8 @@ defineProp(
 	Item.prototype,
 	'height',
 	function () {
-		if (this.$bindings !== null && !this.$constructing && hooks.initializeProperty !== null) hooks.initializeProperty(this, 'height');
+		if (this.$unrun && !this.$constructing && hooks.initializeProperty !== null) hooks.initializeProperty(this, 'height');
+		if (this.$h > 0 && this.$hSet === true && (this.$anchors === null || !this.$anchors.$affectsHeight) && this.$fromLayout !== true) return this.$h;
 		this.$ensureGeometry();
 		if (this.$anchors !== null && this.$anchors.$affectsHeight) return this.$ah;
 		if (this.$h < 0) return this.$h;
@@ -1936,6 +2039,10 @@ defineGroupProp(
 );
 
 const ROUND_SEGMENTS = 8;
+// The points of the four corners of a rounded rectangle on the unit circle: the same for every outline, and every frame builds them
+const CORNER_ANGLES = Array.from({ length: 4 * (ROUND_SEGMENTS + 1) }, (_, at) => ((-90 + Math.floor(at / (ROUND_SEGMENTS + 1)) * 90) * Math.PI) / 180 + ((Math.PI / 2) * (at % (ROUND_SEGMENTS + 1))) / ROUND_SEGMENTS);
+const CORNER_COS = CORNER_ANGLES.map((angle) => Math.cos(angle));
+const CORNER_SIN = CORNER_ANGLES.map((angle) => Math.sin(angle));
 
 function roundedOutline(x, y, w, h, radius) {
 	const points = [];
@@ -1946,11 +2053,10 @@ function roundedOutline(x, y, w, h, radius) {
 		[x + radius, y + radius],
 	];
 	for (let corner = 0; corner < 4; corner++) {
-		const start = ((-90 + corner * 90) * Math.PI) / 180;
 		for (let s = 0; s <= ROUND_SEGMENTS; s++) {
-			const angle = start + ((Math.PI / 2) * s) / ROUND_SEGMENTS;
-			const px = centers[corner][0] + radius * Math.cos(angle);
-			const py = centers[corner][1] + radius * Math.sin(angle);
+			const at = corner * (ROUND_SEGMENTS + 1) + s;
+			const px = centers[corner][0] + radius * CORNER_COS[at];
+			const py = centers[corner][1] + radius * CORNER_SIN[at];
 			const n = points.length;
 			if (n === 0 || (px - points[n - 2]) ** 2 + (py - points[n - 1]) ** 2 > 1e-8) {
 				points.push(px, py);
@@ -2496,7 +2602,7 @@ export class Text extends Item {
 		this.$maxLines = 2147483647;
 		this.$hAlign = 1;
 		this.$vAlign = 0x20; // AlignTop
-		this.$format = 'PlainText';
+		this.$format = TEXT_FORMAT.PlainText;
 		this.$lineHeight = 1;
 		this.$font = null;
 		this.$lay = null;
@@ -2623,11 +2729,10 @@ export class Text extends Item {
 
 	// How the text is read: 'plain', 'rich' (RichText: the HTML of QTextDocument) or 'styled' (StyledText, and AutoText that found markup).
 	$kind() {
-		let format = this.$format;
-		if (typeof format === 'number' || /^\d+$/.test(String(format))) format = ['PlainText', 'RichText', 'AutoText', 'MarkdownText', 'StyledText'][Number(format)] ?? 'PlainText';
-		if (format === 'RichText') return 'rich';
-		if (format === 'StyledText') return 'styled';
-		if (format === 'AutoText') return mightBeRichText(this.$text) ? 'styled' : 'plain';
+		const format = this.$format;
+		if (format === TEXT_FORMAT.RichText) return 'rich';
+		if (format === TEXT_FORMAT.StyledText) return 'styled';
+		if (format === TEXT_FORMAT.AutoText) return mightBeRichText(this.$text) ? 'styled' : 'plain';
 		return 'plain';
 	}
 
@@ -2880,7 +2985,7 @@ const toVerticalAlign = (value) => {
 	return toFloat(value);
 };
 defineField(Text.prototype, 'verticalAlignment', '$vAlign', toVerticalAlign);
-defineField(Text.prototype, 'textFormat', '$format', (value) => (value === undefined || value === null ? 'PlainText' : String(value)));
+defineField(Text.prototype, 'textFormat', '$format', toTextFormat);
 defineField(Text.prototype, 'lineHeight', '$lineHeight', toFloat);
 const TEXT_PADDING = [['leftPadding', '$padL'], ['rightPadding', '$padR'], ['topPadding', '$padT'], ['bottomPadding', '$padB']];
 // `padding` is the padding of every side that has none of its own
@@ -3819,6 +3924,7 @@ function explicitSpan(item, vertical) {
 
 // Writes the readable geometry and reports the changes in x, y, width, height order.
 function commitGeometry(item, x, y, w, h) {
+	item.$fromLayout = true;
 	const writes = [];
 	if (item.$x !== x) {
 		item.$x = x;
@@ -4554,6 +4660,7 @@ export class ListView extends Flickable {
 		this.$contentY = 0;
 		this.$rowHeight = 0;
 		this.$builtModel = undefined;
+		this.$modelReplaced = false;
 		this.$builtVersion = -1;
 		this.$builtCount = -1;
 		this.$builtRows = null; // the row objects of the model when the delegates were made (ListModel, TreeItemModel)
@@ -4577,9 +4684,25 @@ export class ListView extends Flickable {
 	}
 
 	// A pooled delegate for reuse, attached to the view again; null if the pool is empty.
-	$takePooled() {
-		const item = this.$pool.pop();
-		if (item === undefined) return null;
+	$takePooled(index) {
+		const pool = this.$pool;
+		if (pool.length === 0) return null;
+		let at = pool.length - 1;
+		// After a replaced model the delegate that showed the same data goes to the row: what it remembers stays true of it
+		// (a row that was moved keeps its delegate). Rows that no delegate showed take the others in order.
+		if (index !== undefined && pool.some((pooled) => pooled.$showed !== undefined)) {
+			const row = rowsOf(this.$model)?.[index];
+			if (row !== undefined) {
+				const signature = rowSignature(row, 0);
+				for (let i = pool.length - 1; i >= 0; i--) {
+					if (pool[i].$showed !== signature) continue;
+					at = i;
+					break;
+				}
+			}
+		}
+		const item = at === pool.length - 1 ? pool.pop() : pool.splice(at, 1)[0];
+		item.$showed = undefined;
 		item.$parent = this;
 		item.$visible = true;
 		markReaders(item, 'visible');
@@ -4804,10 +4927,35 @@ export class ListView extends Flickable {
 		return wheelAxis(this, 'contentY', this.$contentY, this.$maxContentY, notches);
 	}
 
+	// What the delegates show, noted while the model that is about to be replaced is still there (see $takePooled)
+	$noteShown() {
+		const rows = this.$builtRows;
+		if (rows === null) return;
+		for (const [index, item] of this.$delegates) {
+			if (rows[index] !== undefined) item.$showed = rowSignature(rows[index], 0);
+		}
+	}
+
 	// A copy of the row objects of the model, or null if it has none that can be told apart.
 	$modelRows() {
 		const model = this.$model;
 		return model instanceof ListModel || (model instanceof TreeItemModel && model.$wrapped !== true) ? model.$rows.slice() : null;
+	}
+
+	// Another model: as in Qt the delegates and the pool are destroyed, also with `reuseItems`. A delegate handed to a row of the new
+	// model would keep the state of the row it showed before (the pool gave them out in reverse order).
+	$dropForReplacedModel() {
+		if (!this.$modelReplaced) return;
+		this.$modelReplaced = false;
+		// With reuseItems the delegates stay and go to the rows of the new model, the first to the first (Qt makes them anew)
+		if (this.$reuseItems && this.rebindDelegate !== null) return;
+		this.$builtModel = undefined;
+		for (const [index, item] of [...this.$delegates]) {
+			this.$delegates.delete(index);
+			if (this.releaseDelegate !== null) this.releaseDelegate(item);
+			this.$removeChild(item);
+		}
+		this.$drainPool();
 	}
 
 	// The delegates whose row is still in the model, with the new index of the row: a Map(index -> delegate). They are
@@ -4833,7 +4981,8 @@ export class ListView extends Flickable {
 		// the rows of the cache buffer anew (a row that is made costs several times as much as one that is rebound).
 		const limit = this.$poolLimit();
 		const capacity = Number.isFinite(limit) ? limit : Math.max(MAX_POOLED_DELEGATES, this.$delegates.size);
-		for (const [index, item] of [...this.$delegates]) {
+		// the last row first: the pool hands the delegates out from its end, so the first row gets the first delegate again
+		for (const [index, item] of [...this.$delegates].reverse()) {
 			if (keep(index)) continue;
 			this.$delegates.delete(index);
 			if (this.$reuseItems && this.rebindDelegate !== null && this.$pool.length < capacity) {
@@ -4904,6 +5053,7 @@ export class ListView extends Flickable {
 			this.$dynamicDelegate = dynamic;
 			if (hooks.setupDelegate !== undefined && hooks.setupDelegate(this, dynamic)) this.$builtModel = undefined;
 		}
+		this.$dropForReplacedModel();
 		const count = this.$rowCount;
 		const version = modelVersion(this.$model);
 		watchModel(this);
@@ -5163,7 +5313,9 @@ defineProp(
 	},
 	function (v) {
 		if (v !== this.$model) {
+			if (this.$builtModel !== undefined && this.$reuseItems) this.$noteShown();
 			this.$model = v;
+			if (this.$builtModel !== undefined) this.$modelReplaced = true;
 			this.$update();
 			markReaders(this, 'count');
 			if (!this.$constructing && !layingOut) this.$arrange();
@@ -5331,6 +5483,7 @@ export class GridView extends ListView {
 			this.$dynamicDelegate = dynamic;
 			if (hooks.setupDelegate !== undefined && hooks.setupDelegate(this, dynamic)) this.$builtModel = undefined;
 		}
+		this.$dropForReplacedModel();
 		const count = this.$rowCount;
 		const version = modelVersion(this.$model);
 		watchModel(this);
@@ -6287,7 +6440,7 @@ class TextEditor extends Item {
 		this.$passChar = PASSWORD_CHAR;
 		this.$maxLength = 32767;
 		this.$wrap = 0;
-		this.$format = 'PlainText';
+		this.$format = TEXT_FORMAT.PlainText;
 		this.$hAlign = 1;
 		this.$vAlign = 0x20;
 		this.$selColor = HIGHLIGHT;
@@ -6342,7 +6495,7 @@ class TextEditor extends Item {
 
 	// Rich text is laid out and painted like the rich text of a Text (colors, backgrounds); it cannot be edited or selected by the mouse.
 	get $rich() {
-		return this.$multi && this.$format === 'RichText';
+		return this.$multi && this.$format === TEXT_FORMAT.RichText;
 	}
 
 	get $editable() {
@@ -7263,7 +7416,7 @@ for (const [name, field, coerce] of [
 	['wrapMode', '$wrap', toWrapMode],
 	['echoMode', '$echo', toEcho],
 	['inputMethodHints', '$hints', toFloat],
-	['textFormat', '$format', (value) => (value === undefined || value === null ? 'PlainText' : String(value))],
+	['textFormat', '$format', toTextFormat],
 ]) {
 	defineProp(
 		TextEditor.prototype,
@@ -8513,9 +8666,10 @@ export class TreeItemModel extends Item {
 		return row !== undefined && Object.prototype.hasOwnProperty.call(row, key);
 	}
 
+	// As the C++ model: a row or a key that is not there reads as undefined, not as an empty value
 	getData(key, index = 0) {
 		const row = this.$rows[index];
-		if (row === undefined || !Object.prototype.hasOwnProperty.call(row, key)) return '';
+		if (row === undefined || !Object.prototype.hasOwnProperty.call(row, key)) return undefined;
 		const value = row[key];
 		return isRecord(value) || Array.isArray(value) ? TreeItemModel.$wrap(value) : value;
 	}
