@@ -29,7 +29,7 @@ namespace
 {
 
 
-typedef imtfile::IFileDownloadLinkProvider::DownloadLink DownloadLink;
+using DownloadLink = imtfile::IFileDownloadLinkProvider::DownloadLink;
 
 
 const qint64 s_readChunkSize = Q_INT64_C(1024) * 1024;

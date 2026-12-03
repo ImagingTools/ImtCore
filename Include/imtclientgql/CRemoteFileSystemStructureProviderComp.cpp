@@ -8,6 +8,9 @@
 #include <QtCore/QJsonArray>
 #include <QtCore/QDateTime>
 
+// STL includes
+#include <utility>
+
 // ImtCore includes
 #include <imtgql/CGqlRequest.h>
 #include <imtgql/CGqlFieldObject.h>
@@ -71,7 +74,7 @@ QString GetParentPath(const QString& path)
 */
 QString GetListedPath(const QString& path)
 {
-	const QString trimmedPath = TrimTrailingSeparators(path);
+	QString trimmedPath = TrimTrailingSeparators(path);
 	if (trimmedPath.isEmpty() || trimmedPath.endsWith(QLatin1Char(':'))){
 		return trimmedPath + QLatin1Char('/');
 	}
@@ -151,7 +154,7 @@ bool CRemoteFileSystemStructureProviderComp::Stat(
 		return false;
 	}
 
-	for (const FileSystemEntry& candidate : listing.entries){
+	for (const FileSystemEntry& candidate : std::as_const(listing.entries)){
 		if (candidate.path == listedPath){
 			entry = candidate;
 
@@ -335,7 +338,8 @@ bool CRemoteFileSystemStructureProviderComp::SendGetEntries(
 	}
 
 	if (payload.entries.has_value()){
-		for (const sdl::V1_0::imtbase::CFileSystemEntry& sdlEntry : payload.entries->ToList()){
+		const QList<sdl::V1_0::imtbase::CFileSystemEntry> sdlEntries = payload.entries->ToList();
+		for (const sdl::V1_0::imtbase::CFileSystemEntry& sdlEntry : sdlEntries){
 			FileSystemEntry entry;
 			if (sdlEntry.name.has_value()){
 				entry.name = *sdlEntry.name;

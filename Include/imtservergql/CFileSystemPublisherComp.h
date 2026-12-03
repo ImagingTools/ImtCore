@@ -52,7 +52,7 @@ protected:
 
 private:
 	// Connection ID and subscription ID
-	typedef QPair<QByteArray, QByteArray> SubscriptionKey;
+	using SubscriptionKey = QPair<QByteArray, QByteArray>;
 
 	I_REF(imtfile::IFileSystemChangeNotifier, m_changeNotifierCompPtr);
 

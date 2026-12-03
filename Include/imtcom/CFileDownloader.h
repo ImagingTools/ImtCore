@@ -57,7 +57,7 @@ public:
 		\param receivedBytes - the bytes of the file received so far, those of the part file included
 		\param totalBytes - the size of the file; -1 if it is not known
 	*/
-	typedef std::function<void(qint64 receivedBytes, qint64 totalBytes)> ProgressFunction;
+	using ProgressFunction = std::function<void(qint64 receivedBytes, qint64 totalBytes)>;
 
 	static constexpr int s_defaultIdleTimeoutMs = 30 * 1000;
 	static constexpr int s_defaultMaxLinkRenewals = 3;
@@ -94,7 +94,7 @@ public:
 				QString& error) const;
 
 private:
-	typedef imtfile::IFileDownloadLinkProvider::DownloadLink DownloadLink;
+	using DownloadLink = imtfile::IFileDownloadLinkProvider::DownloadLink;
 
 	bool RequestLink(const QString& remotePath, DownloadLink& link, QString& error) const;
 

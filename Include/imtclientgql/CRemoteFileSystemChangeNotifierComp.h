@@ -69,7 +69,7 @@ protected:
 
 private:
 	class Watch;
-	typedef std::shared_ptr<Watch> WatchPtr;
+	using WatchPtr = std::shared_ptr<Watch>;
 
 	/**
 		Reports a change of the watch after the delay, together with the other changes meanwhile. It may be called from any thread.
