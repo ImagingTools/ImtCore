@@ -31,6 +31,8 @@ private slots:
 	void RefusedTokenIsReplacedOnceTest();
 	void TokenRefusedAgainFailsTest();
 	void RefusedSignInSendsNothingTest();
+	void UpstreamUnauthorizedOfTheCallerIsForwardedTest();
+	void UpstreamUnauthorizedOfTheSessionIsNotForwardedTest();
 	void UnreachableServiceGivesAGeneralErrorTest();
 	void MissingApiClientGivesAGeneralErrorTest();
 };
