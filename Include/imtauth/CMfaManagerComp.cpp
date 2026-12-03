@@ -102,7 +102,7 @@ bool CMfaManagerComp::BeginEnrollment(
 
 	PendingEnrollment pendingEnrollment;
 	pendingEnrollment.secret = secret;
-	pendingEnrollment.expiresAt = GetCurrentTime() + ENROLLMENT_TIMEOUT;
+	pendingEnrollment.expiresAt = GetCurrentSecsSinceEpoch() + ENROLLMENT_TIMEOUT;
 
 	{
 		QMutexLocker locker(&m_mutex);
@@ -122,7 +122,7 @@ IMfaManager::EnrollmentResult CMfaManagerComp::CompleteEnrollment(
 			QByteArrayList& recoveryCodes,
 			QString& errorMessage)
 {
-	const qint64 now = GetCurrentTime();
+	const qint64 now = GetCurrentSecsSinceEpoch();
 	PendingEnrollment pendingEnrollment;
 	{
 		QMutexLocker locker(&m_mutex);
@@ -242,7 +242,7 @@ IMfaManager::VerificationResult CMfaManagerComp::VerifyCode(const QByteArray& us
 	const bool isAccepted = imtcrypt::CTotp::VerifyCode(
 				secret,
 				code,
-				GetCurrentTime(),
+				GetCurrentSecsSinceEpoch(),
 				qBound(0, *m_timeWindowAttrPtr, 2),
 				credentialPtr->GetLastUsedStep(),
 				matchedStep);
@@ -327,7 +327,7 @@ bool CMfaManagerComp::RemoveEnrollment(const QByteArray& userObjectId, QString& 
 }
 
 
-qint64 CMfaManagerComp::GetCurrentTime() const
+qint64 CMfaManagerComp::GetCurrentSecsSinceEpoch() const
 {
 	return QDateTime::currentSecsSinceEpoch();
 }
