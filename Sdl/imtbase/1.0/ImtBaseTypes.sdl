@@ -38,6 +38,7 @@ type ParamTypeIds
 	UrlParam: ID
 	IdParam: ID
 	TextParam: ID
+	MultiLineTextParam: ID
 	TextView: ID
 	SelectionParam: ID
 	SchedulerParam: ID

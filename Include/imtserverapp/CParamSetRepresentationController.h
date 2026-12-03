@@ -27,13 +27,30 @@ public:
 
 	bool RegisterSubController(const imtserverapp::IJsonRepresentationController& controller) const;
 
+	/**
+		Controller of one parameter, e.g. a password editor for a text parameter. \c paramPath is the path of the
+		parameter from the represented set, its ID and the IDs of the sets it is nested in, separated by '/'
+		(e.g. Security/PasswordPolicy/MinPasswordLength). It takes precedence over the controllers of the types.
+	*/
+	bool RegisterParamController(const QByteArray& paramPath, const imtserverapp::IJsonRepresentationController& controller) const;
+
 	void SetTranslationManager(iqt::ITranslationManager* translationManagerPtr);
 
 private:
-	const IJsonRepresentationController* GetRepresentationController(const istd::IChangeable& dataModel) const;
+	bool GetSdlRepresentationOfSet(
+				sdl::V1_0::imtbase::CParamsSet& sdlRepresentation,
+				const iprm::IParamsSet& paramsSet,
+				const QByteArray& setPath,
+				const iprm::IParamsSet* paramsPtr) const;
+	bool SetSetFromSdlRepresentation(
+				iprm::IParamsSet& paramsSet,
+				const sdl::V1_0::imtbase::CParamsSet& sdlRepresentation,
+				const QByteArray& setPath) const;
+	const IJsonRepresentationController* GetRepresentationController(const QByteArray& paramPath, const istd::IChangeable& dataModel) const;
 
 private:
 	mutable QList<const IJsonRepresentationController*> m_representationControllers;
+	mutable QMap<QByteArray, const IJsonRepresentationController*> m_paramControllers;
 };
 
 

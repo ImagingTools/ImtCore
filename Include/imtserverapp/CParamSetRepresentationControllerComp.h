@@ -27,6 +27,8 @@ public:
 		I_ASSIGN_MULTI_0(m_paramRepresentationControllersCompPtr, "ParamRepresentationControllers", "Sub parameters representation controllers", false);
 		I_ASSIGN(m_customParamRepresentationControllerCompPtr, "CustomParamRepresentationController", "Additional application-specific sub parameter representation controller", false, "");
 		I_ASSIGN(m_translationManagerCompPtr, "TranslationManager", "Translation manager", false, "TranslationManager");
+		I_ASSIGN_MULTI_0(m_paramPathsAttrPtr, "ParamPaths", "Paths of single parameters with an own controller, e.g. Security/PasswordPolicy/MinPasswordLength", false);
+		I_ASSIGN_MULTI_0(m_paramPathControllersCompPtr, "ParamPathControllers", "Controllers of the parameters in ParamPaths, in the same order; they take precedence over the controllers of the types", false);
 	I_END_COMPONENT;
 
 protected:
@@ -51,6 +53,8 @@ protected:
 	I_MULTIREF(IJsonRepresentationController, m_paramRepresentationControllersCompPtr);
 	I_REF(IJsonRepresentationController, m_customParamRepresentationControllerCompPtr);
 	I_REF(iqt::ITranslationManager, m_translationManagerCompPtr);
+	I_MULTIATTR(QByteArray, m_paramPathsAttrPtr);
+	I_MULTIREF(IJsonRepresentationController, m_paramPathControllersCompPtr);
 
 private:
 	CParamSetRepresentationController m_representationController;

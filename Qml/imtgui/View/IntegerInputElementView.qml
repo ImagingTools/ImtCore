@@ -20,9 +20,11 @@ TextInputElementView {
         root.textInputValidator = intValidator;
     }
 
+    // Not acceptableInput: Qt does not say it is updated before textChanged, and a stale value let "1" through on the way to "14"
     onTextChanged: {
-        if (acceptableInput){
-            value = Number(text)
+        let number = Number(text)
+        if (text !== "" && Number.isInteger(number) && number >= intValidator.bottom && number <= intValidator.top){
+            value = number
         }
     }
 

@@ -89,6 +89,32 @@ for (const IJsonRepresentationController* controllerPtr : m_representationContro
 }
 ```
 
+Контроллер можно закрепить за путём параметра: атрибуты `ParamPaths[]` и
+`ParamPathControllers[]` компонента `ParamSetRepresentationController` (пары по индексу,
+путь — ID через `/`, например `Security/PasswordPolicy/MinPasswordLength`). Так тот же
+`ITextParam` показывается как пароль (`PasswordParamRepresentationController`), как
+многострочный текст (`MultiLineTextParamRepresentationController`, тип
+`MultiLineTextParam`) или как число в пределах `MinValue`..`MaxValue`
+(`IntegerTextParamRepresentationController`, тип `ConstrainedIntegerParam`; значение вне
+пределов не сохраняется). Закреплённый контроллер берётся, только если он поддерживает
+модель; иначе — перебор ниже. Пример: `Puma/Partitura/PumaVoce.arp/PumaSettingsRepresentation.acc`.
+
+Параметры идут в порядке, заданном набором (`ParametersId` у `ComposedParamsSet`), а не по ID;
+параметры не из `iprm::CParamsSet` (например, slave-набора) — после них, по ID.
+
+На клиенте [ComposedParamsGui.qml](../../Qml/imtgui/Params/ComposedParamsGui.qml) кладёт одиночные
+параметры набора в одну карточку компактных строк (`ElementView.flat`), за ней — вложенные наборы
+под своими заголовками и редакторы со своими рамками. Редактор со своими группами регистрируется
+как `registerParamEditor(typeId, comp, true)` (так зарегистрированы `DatabaseAccessSettings`,
+`SchedulerParam`, `ServerConnectionParam`).
+
+Под текущей страницей навигация `Preference` перечисляет её группы (вложенные наборы, редакторы со своими рамками и расширение
+страницы со свойством `sectionTitle`): клик прокручивает к группе, при прокрутке отмечена группа
+у верхнего края. Страница с одной группой списка не показывает.
+
+`CObserverQmlComp` применяет настройки целиком или никак: если контроллер отказал в значении,
+уже применённые параметры возвращаются к прежнему представлению, и в файл ничего не попадает.
+
 Если контроллер не найден — параметр `continue`-ится без ошибки
 ([CParamSetRepresentationController.cpp:66-69](../../Include/imtserverapp/CParamSetRepresentationController.cpp#L66-L69)).
 
