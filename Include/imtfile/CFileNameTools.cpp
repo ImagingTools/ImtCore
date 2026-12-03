@@ -56,10 +56,7 @@ QString GetNameError(const QString& name)
 		return QStringLiteral("The name '%1' is not allowed").arg(name);
 	}
 
-	if (name.toUtf8().size() > s_maxNameBytes){
-		return QStringLiteral("The name is longer than %1 bytes in UTF-8").arg(s_maxNameBytes);
-	}
-
+	// The characters go first: the length in UTF-8 is exact for a valid text only (an unpaired surrogate has none)
 	for (qsizetype index = 0; index < name.size(); ++index){
 		const QChar character = name.at(index);
 		if (s_forbiddenCharacters.contains(character)){
@@ -79,6 +76,10 @@ QString GetNameError(const QString& name)
 		if (character.isSurrogate()){
 			return QStringLiteral("The name contains an unpaired surrogate");
 		}
+	}
+
+	if (name.toUtf8().size() > s_maxNameBytes){
+		return QStringLiteral("The name is longer than %1 bytes in UTF-8").arg(s_maxNameBytes);
 	}
 
 	if (name.endsWith(QLatin1Char('.')) || name.endsWith(QLatin1Char(' '))){

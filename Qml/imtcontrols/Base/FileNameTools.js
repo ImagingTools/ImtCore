@@ -86,10 +86,7 @@ function checkFileName(name){
 		return "The name '" + name + "' is not allowed"
 	}
 
-	if (getUtf8Length(name) > maxNameBytes){
-		return "The name is longer than " + maxNameBytes + " bytes in UTF-8"
-	}
-
+	// The characters go first: the length in UTF-8 is exact for a valid text only (an unpaired surrogate has none)
 	for (var index = 0; index < name.length; ++index){
 		var code = name.charCodeAt(index)
 		var character = name.charAt(index)
@@ -110,6 +107,10 @@ function checkFileName(name){
 		if (isHighSurrogate(code) || isLowSurrogate(code)){
 			return "The name contains an unpaired surrogate"
 		}
+	}
+
+	if (getUtf8Length(name) > maxNameBytes){
+		return "The name is longer than " + maxNameBytes + " bytes in UTF-8"
 	}
 
 	var lastCharacter = name.charAt(name.length - 1)
