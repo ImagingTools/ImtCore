@@ -54,11 +54,16 @@ private:
 	// Connection ID and subscription ID
 	using SubscriptionKey = QPair<QByteArray, QByteArray>;
 
+	void PublishChange(const SubscriptionKey& subscriptionKey, const QString& path);
+
 	I_REF(imtfile::IFileSystemChangeNotifier, m_changeNotifierCompPtr);
 
 	QMutex m_watchMutex;
 	QMap<QByteArray, SubscriptionKey> m_subscriptionsOfWatches;
 	QMap<SubscriptionKey, QByteArray> m_watchesOfSubscriptions;
+	// The calls of AddWatch in progress, and the changes reported meanwhile of the watches not known yet
+	int m_addingWatchCount = 0;
+	QMap<QByteArray, QString> m_changesOfAddedWatches;
 };
 
 
