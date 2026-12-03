@@ -18,11 +18,16 @@ import imtbaseFileSystemSdl 1.0
     support Ctrl-click (toggle), Shift-click (range) and a select-all header box.
     On confirm both pathSelected(path) and pathsSelected(paths) are emitted.
 
-    Options (both off by default):
+    Options (all off by default):
     - restrictToStartFolder: Up stops at the folder the dialog opens in; nothing
       above it can be opened.
     - showOnlyFolders: the files of a folder are not listed, only folders (links,
       drives). Without it files are listed and pathKind decides what is pickable.
+    - watchChanges: the open folder is listed again when the server reports a
+      change of it (subscription OnFileSystemChanged). A server without the
+      subscription refuses it, and the dialog works as without the option.
+      Such a listing runs in the background: the list stays usable, and a
+      navigation asked for meanwhile follows it.
 */
 
 Dialog {
@@ -61,6 +66,9 @@ Dialog {
 	// not shown at all. Default false: files are listed too (pickable only when
 	// pathKind allows files).
 	property bool showOnlyFolders: false
+	// The open folder is listed again when the server reports a change of it. Default
+	// false: the listing changes only by navigation and Refresh.
+	property bool watchChanges: false
 
 	property string currentPath: ""
 	// Whether a parent exists, kept apart from parentPath: an EMPTY parentPath is
@@ -127,6 +135,23 @@ Dialog {
 	property Item filterFieldItem: null
 	// Set when the filter changes while a request is in flight; applied after load.
 	property bool __pendingFilterRefresh: false
+	// Set when the server reports a change of the folder while a request is in flight; applied after load.
+	property bool __pendingChangeRefresh: false
+	// The folder on screen is listed again because the server reported a change of it: the list is neither dimmed nor
+	// covered, its error and selection stay, and a navigation asked for meanwhile is done after it, not dropped.
+	property bool __isReloadingInBackground: false
+	property bool __hasPendingNavigation: false
+	property string __pendingNavigationPath: ""
+	// The reveal target of the pending navigation: a navigation that replaces it does not reveal it
+	property string __pendingRevealTarget: ""
+	// The error on screen came from a background listing: the next successful one clears it
+	property bool __isBackgroundError: false
+	// A listing the user waits for: a background one is not shown
+	readonly property bool __showsLoading: root.isLoading && !root.__isReloadingInBackground
+	// The folder the change subscription watches (watchChanges), kept apart from
+	// its emptiness, since "" is a real address (the virtual drives root).
+	property string __watchedPath: ""
+	property bool __isWatching: false
 	// Set for a same-folder reload (sort / filter / refresh): keep the current
 	// selection instead of resetting it, and re-focus a still-visible selected row.
 	property bool __preserveSelection: false
@@ -348,12 +373,24 @@ Dialog {
 		root.selectedPaths = (path === "" ? [] : [path])
 	}
 
-	function clearInvalidSelections(){
+	// The selected paths that are rows of the listing on screen
+	function listedSelectedPaths(){
+		var paths = []
+		for (var i = 0; i < root.selectedPaths.length; i++){
+			if (root.findEntryByPath(root.selectedPaths[i]))
+				paths.push(root.selectedPaths[i])
+		}
+		return paths
+	}
+
+	// Checks the selection against the new listing: a wrong-kind row is dropped, and so is a removed path (one of
+	// removedPaths that is not listed any more). Any other path that is not a row is kept, see selectionIsValid().
+	function clearInvalidSelections(removedPaths){
 		var validPaths = []
 		for (var i = 0; i < root.selectedPaths.length; i++){
 			var path = root.selectedPaths[i]
 			var entry = root.findEntryByPath(path)
-			if (!entry || root.isSelectableEntry(entry.entryType))
+			if (entry ? root.isSelectableEntry(entry.entryType) : removedPaths.indexOf(path) < 0)
 				validPaths.push(path)
 		}
 		root.selectedPaths = validPaths
@@ -493,7 +530,7 @@ Dialog {
 	}
 
 	function toggleSort(columnId){
-		if (root.isLoading)
+		if (root.__showsLoading)
 			return
 		if (root.sortColumn === columnId){
 			root.sortAscending = !root.sortAscending
@@ -594,9 +631,115 @@ Dialog {
 		}
 	}
 
-	function browse(path, append){
-		if (root.isLoading)
+	// ─── Change subscription (watchChanges) ─────────────────────────────────
+
+	FileSystemSubscriptionInput {
+		id: subscriptionInput
+	}
+
+	SubscriptionClient {
+		id: changeSubscription
+
+		gqlCommandId: ImtbaseFileSystemSdlCommandIds.s_onFileSystemChanged
+		autoSubscribe: false
+		sdlInputObject: subscriptionInput
+
+		function getHeaders(){
+			return root.resolveHeaders()
+		}
+
+		// The event of OnFileSystemChanged has the field "path" only
+		function getGqlQuery(){
+			var query = Gql.GqlRequest("subscription", changeSubscription.gqlCommandId)
+			var inputParams = Gql.GqlObject("input")
+			inputParams.fromObject(subscriptionInput)
+			query.AddParam(inputParams)
+			query.AddField(Gql.GqlObject("path"))
+
+			return query
+		}
+
+		onMessageReceived: {
+			root.onFolderChanged()
+		}
+
+		// Changes may have been missed while the connection was lost
+		onRefreshRequired: {
+			root.onFolderChanged()
+		}
+	}
+
+	// The option may change after the dialog has opened
+	onWatchChangesChanged: {
+		if (root.watchChanges){
+			if (root.__hasLoaded)
+				root.watchCurrentFolder()
+		}
+		else if (root.__isWatching){
+			changeSubscription.unRegisterSubscription()
+			root.__isWatching = false
+		}
+	}
+
+	// The subscription follows the folder on screen: it is moved after each listing of another folder.
+	function watchCurrentFolder(){
+		if (!root.watchChanges)
 			return
+		if (root.__isWatching && root.__watchedPath === root.currentPath)
+			return
+
+		if (root.__isWatching)
+			changeSubscription.unRegisterSubscription()
+
+		subscriptionInput.m_path = root.currentPath
+		root.__watchedPath = root.currentPath
+		root.__isWatching = true
+		changeSubscription.registerSubscription()
+	}
+
+	// Same-folder reload in the background; a listing in flight is followed by one more.
+	function onFolderChanged(){
+		if (root.isLoading){
+			root.__pendingChangeRefresh = true
+			return
+		}
+		root.reloadInBackground()
+	}
+
+	function reloadInBackground(){
+		root.__isReloadingInBackground = true
+		root.browse(root.currentPath, false)
+		// Nothing was sent (restrictToStartFolder)
+		if (!root.isLoading)
+			root.__isReloadingInBackground = false
+	}
+
+	// The navigation asked for during a background listing; it lists anew, so the pending reloads are done by it
+	function runPendingNavigation(){
+		if (!root.__hasPendingNavigation)
+			return
+		root.__hasPendingNavigation = false
+		root.__pendingFilterRefresh = false
+		root.__pendingChangeRefresh = false
+		root.__revealTarget = root.__pendingRevealTarget
+		root.__pendingRevealTarget = ""
+		root.browse(root.__pendingNavigationPath, false)
+	}
+
+	function browse(path, append){
+		var requestPath = path !== undefined && path !== null ? path : ""
+
+		if (root.isLoading){
+			// A navigation during a background listing is done after it. "Load more" is not kept: the
+			// background listing starts from the first page again.
+			if (root.__isReloadingInBackground && append !== true){
+				root.__hasPendingNavigation = true
+				root.__pendingNavigationPath = requestPath
+				root.__pendingRevealTarget = root.__revealTarget
+				root.__revealTarget = ""
+			}
+			return
+		}
 
 		// Nothing above the start folder is opened (restrictToStartFolder).
 		if (root.restrictToStartFolder && root.startFolderKnown && !root.isPathWithin(path, root.startFolder))
@@ -606,21 +749,25 @@ Dialog {
 		// Fresh navigation into a different folder: clear the name filter.
 		// Sort preference is kept across folders (Explorer-like).
 		if (!root.__appending){
-			var nextPath = path !== undefined && path !== null ? path : ""
-			if (nextPath !== root.currentPath && nextPath !== root.__lastAttemptedPath)
+			if (requestPath !== root.currentPath && requestPath !== root.__lastAttemptedPath)
 				root.filterText = ""
 			// Same-folder, non-append reload (sort / filter / refresh) keeps the
 			// current selection; a reveal-on-open/browseUp target takes precedence,
 			// and the very first navigation (nothing loaded yet) never preserves.
-			root.__preserveSelection = root.__hasLoaded
-				&& (nextPath === root.currentPath) && (root.__revealTarget === "")
+			// A background listing always keeps it and leaves a reveal target to a navigation.
+			root.__preserveSelection = root.__isReloadingInBackground || (root.__hasLoaded
+				&& (requestPath === root.currentPath) && (root.__revealTarget === ""))
 		}
 
 		root.isLoading = true
-		root.errorText = ""
-		root.__lastAttemptedPath = path !== undefined && path !== null ? path : ""
+		// A background listing leaves the error of the user's last navigation on screen
+		if (!root.__isReloadingInBackground){
+			root.errorText = ""
+			root.__isBackgroundError = false
+			root.__lastAttemptedPath = requestPath
+		}
 
-		root.fillEntriesInput(root.__lastAttemptedPath, root.__appending)
+		root.fillEntriesInput(requestPath, root.__appending)
 		requestSender.send()
 	}
 
@@ -631,10 +778,20 @@ Dialog {
 	// does not navigate into a folder it could not open - so Up/Refresh and
 	// the current listing (if any) are never disturbed by a failed attempt.
 	function onLoadFailed(message){
+		var wasInBackground = root.__isReloadingInBackground
 		root.isLoading = false
+		root.__isReloadingInBackground = false
 		root.__appending = false
 		root.__preserveSelection = false
+		// A failed navigation reveals nothing later: a reload would select its target instead of keeping
+		// the selection. A failed background listing leaves the target of a pending navigation.
+		if (!wasInBackground)
+			root.__revealTarget = ""
 		root.errorText = message
+		root.__isBackgroundError = wasInBackground
+		// A change of the folder on screen reported meanwhile stays pending: a reload now
+		// would hide the error at once. The next listing applies it.
+		root.runPendingNavigation()
 	}
 
 	// Repeats the navigation that just failed (offered only while nothing has
@@ -657,7 +814,7 @@ Dialog {
 		// currentPath, so this catches it even if hasParent's presence-tracking
 		// (has_value on an omitted parentPath) does not survive the web build
 		// faithfully. It also stops at the start folder (restrictToStartFolder).
-		if (root.isLoading || !root.canGoUp)
+		if (root.__showsLoading || !root.canGoUp)
 			return
 		root.__revealTarget = root.normalizePath(root.currentPath)
 		root.browse(root.parentPath, false)
@@ -681,12 +838,21 @@ Dialog {
 			return
 		}
 
+		var wasInBackground = root.__isReloadingInBackground
 		root.isLoading = false
-		root.errorText = ""
+		root.__isReloadingInBackground = false
+		// A background listing clears only an error of a background listing
+		if (!wasInBackground || root.__isBackgroundError){
+			root.errorText = ""
+			root.__isBackgroundError = false
+		}
 		root.__hasLoaded = true
 
-		var reveal = root.__revealTarget
+		// A background listing does not take the reveal target of a navigation asked for meanwhile
+		var reveal = wasInBackground ? "" : root.__revealTarget
 		var freshLoad = !root.__appending
+		// The selected rows of the listing on screen: one of them missing in a complete new listing has been removed
+		var listedSelection = []
 
 		root.currentPath = payload.m_path
 		// The first folder opened is the start folder (the upper bound of restrictToStartFolder).
@@ -706,8 +872,8 @@ Dialog {
 		// Replace the listing only once the response arrives, so a failed
 		// navigation leaves the previous directory visible.
 		if (freshLoad){
-			if (root.__preserveSelection)
-				root.clearInvalidSelections()
+			if (wasInBackground)
+				listedSelection = root.listedSelectedPaths()
 			entriesModel.clear()
 			root.loadedCount = 0
 			root.__anchorIndex = -1
@@ -753,14 +919,32 @@ Dialog {
 				root.hasMore = false
 		}
 
+		// Checked against the new rows; a removed path is known for sure only in a complete listing
+		if (freshLoad && root.__preserveSelection)
+			root.clearInvalidSelections(root.hasMore ? [] : listedSelection)
+
 		if (freshLoad)
 			root.applySelectionAfterLoad(reveal)
 
 		root.__appending = false
 
+		if (freshLoad)
+			root.watchCurrentFolder()
+
+		if (root.__hasPendingNavigation){
+			root.runPendingNavigation()
+			return
+		}
+
+		// One reload serves both: it lists the folder on screen with the current filter
 		if (root.__pendingFilterRefresh){
 			root.__pendingFilterRefresh = false
+			root.__pendingChangeRefresh = false
 			root.browse(root.currentPath, false)
+		}
+		else if (root.__pendingChangeRefresh){
+			root.__pendingChangeRefresh = false
+			root.reloadInBackground()
 		}
 	}
 
@@ -1004,7 +1188,7 @@ Dialog {
 	function statusLabel(){
 		if (root.errorText !== "")
 			return root.errorText
-		if (root.isLoading)
+		if (root.__showsLoading)
 			return qsTr("Loading…")
 		if (root.filterText !== "" && entriesModel.count === 0)
 			return qsTr("No items match \"%1\"").arg(root.filterText)
@@ -1172,7 +1356,7 @@ Dialog {
 						id: upButton
 						widthFromDecorator: true
 						// canGoUp: a parent below the start folder bound - see browseUp()'s comment.
-						enabled: root.canGoUp && !root.isLoading
+						enabled: root.canGoUp && !root.__showsLoading
 						iconSource: "../../../" + Style.getIconPath("Icons/Up", Icon.State.On,
 							enabled ? Icon.Mode.Normal : Icon.Mode.Disabled)
 						decorator: Component {
@@ -1191,7 +1375,7 @@ Dialog {
 					Button {
 						id: refreshButton
 						widthFromDecorator: true
-						enabled: !root.isLoading
+						enabled: !root.__showsLoading
 						iconSource: "../../../" + Style.getIconPath("Icons/AutoUpdate", Icon.State.On,
 							enabled ? Icon.Mode.Normal : Icon.Mode.Disabled)
 						decorator: Component {
@@ -1491,7 +1675,7 @@ Dialog {
 					boundsBehavior: Flickable.StopAtBounds
 					model: entriesModel
 					cacheBuffer: 0
-					opacity: root.isLoading && !root.__appending ? 0.35 : 1
+					opacity: root.__showsLoading && !root.__appending ? 0.35 : 1
 
 					// Auto-page the next slice once the user scrolls near the bottom -
 					// avoids "atYEnd" (unused elsewhere in this codebase, so unverified
@@ -1677,7 +1861,7 @@ Dialog {
 					anchors.centerIn: parent
 					width: Math.min(parent.width - 2 * Style.marginXL, Style.sizeHintM)
 					spacing: Style.spacingM
-					visible: !root.isLoading && entriesModel.count === 0
+					visible: !root.__showsLoading && entriesModel.count === 0
 
 					Text {
 						width: parent.width
@@ -1736,7 +1920,7 @@ Dialog {
 					anchors.fill: parent
 					radius: Style.radiusM
 					color: Style.baseColor
-					opacity: (root.isLoading && !root.__appending) ? 0.85 : 0
+					opacity: (root.__showsLoading && !root.__appending) ? 0.85 : 0
 					visible: opacity > 0.01
 					z: 10
 
@@ -1745,7 +1929,7 @@ Dialog {
 						width: Style.iconSizeL
 						height: Style.iconSizeL
 						indicatorSize: Style.iconSizeM
-						visible: root.isLoading
+						visible: root.__showsLoading
 						background.color: "transparent"
 					}
 				}
@@ -1770,7 +1954,7 @@ Dialog {
 					anchors.verticalCenter: parent.verticalCenter
 					radius: width / 2
 					color: root.errorText !== "" ? Style.errorColor
-						: (root.isLoading ? Style.highlightColor : Style.imagingToolsAccentColor)
+						: (root.__showsLoading ? Style.highlightColor : Style.imagingToolsAccentColor)
 				}
 
 				Text {
