@@ -29,10 +29,25 @@ TableCellDelegateBase {
 	readonly property int textRightMargin: tagsCell.rowDelegate ? tagsCell.rowDelegate.textRightMargin : 0
 	readonly property real textSpace: Math.max(0, tagsCell.width - tagsCell.textLeftMargin - tagsCell.textRightMargin)
 
+	//! The cell value is the nested tags model when the column is "tags", which is not text.
+	function cellTextValue(){
+		var value = tagsCell.getValue()
+		return (value === undefined || value === null || typeof value === "object") ? "" : String(value)
+	}
+
 	function readTags(){
 		var tags = []
 		if (tagsCell.table && tagsCell.table.elements && tagsCell.rowIndex >= 0){
-			var tagsModel = tagsCell.table.elements.getData("tags", tagsCell.rowIndex)
+			// The native client returns a nested list only through getTreeItemModel(), getData() gives
+			// no model there. JQML returns the nested model from getData(), so it is the fallback.
+			var elements = tagsCell.table.elements
+			var tagsModel = null
+			if (elements.getTreeItemModel){
+				tagsModel = elements.getTreeItemModel("tags", tagsCell.rowIndex)
+			}
+			if (!tagsModel){
+				tagsModel = elements.getData("tags", tagsCell.rowIndex)
+			}
 			var count = tagsModel && tagsModel.getItemsCount ? tagsModel.getItemsCount() : 0
 			for (var i = 0; i < count; i++){
 				tags.push({
@@ -52,8 +67,20 @@ TableCellDelegateBase {
 		tagsCell.visibleTags = visible
 	}
 
+	// The base delegate emits reused() only when "ok" changes. The native client can create the cell
+	// with "ok" already true, so the tags are also read on creation and when the row or table changes.
+	Component.onCompleted: {
+		tagsCellText.text = tagsCell.cellTextValue()
+		tagsCell.readTags()
+	}
+
+	onRowIndexChanged: {
+		tagsCellText.text = tagsCell.cellTextValue()
+		tagsCell.readTags()
+	}
+
 	onReused: {
-		tagsCellText.text = tagsCell.getValue()
+		tagsCellText.text = tagsCell.cellTextValue()
 		tagsCell.readTags()
 	}
 

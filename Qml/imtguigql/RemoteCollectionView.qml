@@ -30,6 +30,11 @@ CollectionView {
 	// Set when the server offers the Share command: the documents can be shared with related organizations
 	property bool sharingEnabled: false
 
+	// Shows the "Tags" filter (a list of tags with checkboxes) in the filter panel; the collection's SQL delegate must set TaggableEntityType.
+	// With no tag ticked the filter is inactive.
+	property bool showTagsFilter: false
+	property bool tagsFilterReady: false
+
 	signal removed(string objectId)
 	signal collectionChanged(var changeInfo)
 	signal collectionInserted(var changeInfo)
@@ -78,6 +83,23 @@ CollectionView {
 		root.sharingEnabled = true
 		root.registerFieldFilterDelegate("SharingScope", sharingScopeFilterComp)
 		root.registerFieldFilterDelegate("Contracts", contractFilterComp)
+	}
+
+	function updateTagsFilter(){
+		// Registering the same id twice adds a second delegate, so the previous one is removed first
+		root.unregisterFieldFilterDelegate("Tags")
+
+		if (root.showTagsFilter){
+			// Created from a string, as imttaggui itself imports imtguigql
+			let comp = Qt.createQmlObject("import QtQuick 2.12; import imttaggui 1.0; Component { TagFilterDelegate {} }", root, "TagsFilterComp")
+			root.filterMenu.registerFieldFilterDelegateAfter("Tags", comp, "DocumentState")
+		}
+	}
+
+	onShowTagsFilterChanged: {
+		if (root.tagsFilterReady){
+			root.updateTagsFilter()
+		}
 	}
 
 	function getContractFilter(){
@@ -243,6 +265,14 @@ CollectionView {
 	}
 
 	Component.onCompleted: {
+		// Deferred, so that the filter panel has registered its Date and Document State filters first
+		Qt.callLater(function(){
+			root.tagsFilterReady = true
+			if (root.showTagsFilter){
+				root.updateTagsFilter()
+			}
+		})
+
 		table.setSortingInfo("timeStamp", "DESC")
 		table.saveWidth.connect(root.tableViewParamsAccepted)
 		Events.subscribeEvent("UpdateAllModels", root.receiveRemoteChanges);

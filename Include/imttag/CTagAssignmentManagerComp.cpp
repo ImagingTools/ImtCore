@@ -473,6 +473,10 @@ void CTagAssignmentManagerComp::InitScopeParams(
 	if (operationContextPtr != nullptr){
 		imtauth::CTenantFilterParam* tenantFilterPtr = new imtauth::CTenantFilterParam;
 		tenantFilterPtr->SetTenantId(operationContextPtr->GetTenantId());
+		// The tenant type distinguishes a personal space from an organization; without it the filter matched the wrong tenant
+		tenantFilterPtr->SetTenantType(operationContextPtr->GetTenantType());
+		// Documents shared with the organization must be visible and taggable, not only the ones it owns
+		tenantFilterPtr->SetSharingScope(imtauth::SS_ACCESSIBLE);
 		paramsSet.SetEditableParameter("TenantFilter", tenantFilterPtr, true);
 	}
 }

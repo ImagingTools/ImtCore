@@ -57,7 +57,7 @@
                     <AttributeInfo Id="CommandPermissions" Type="Id[]" ExportId="">
                         <Data IsEnabled="true">
                             <Values>
-                                <Value>ViewTags</Value>
+                                <Value>/Tags/View</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>
@@ -73,7 +73,7 @@
                     <AttributeInfo Id="CommandPermissions" Type="Id[]" ExportId="">
                         <Data IsEnabled="true">
                             <Values>
-                                <Value>ViewTags</Value>
+                                <Value>/Tags/View</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>
@@ -89,7 +89,7 @@
                     <AttributeInfo Id="CommandPermissions" Type="Id[]" ExportId="">
                         <Data IsEnabled="true">
                             <Values>
-                                <Value>ManageTags</Value>
+                                <Value>/Tags/Manage</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>
@@ -105,7 +105,7 @@
                     <AttributeInfo Id="CommandPermissions" Type="Id[]" ExportId="">
                         <Data IsEnabled="true">
                             <Values>
-                                <Value>ManageTags</Value>
+                                <Value>/Tags/Manage</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>
@@ -121,7 +121,7 @@
                     <AttributeInfo Id="CommandPermissions" Type="Id[]" ExportId="">
                         <Data IsEnabled="true">
                             <Values>
-                                <Value>ManageTags</Value>
+                                <Value>/Tags/Manage</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>
@@ -137,7 +137,7 @@
                     <AttributeInfo Id="CommandPermissions" Type="Id[]" ExportId="">
                         <Data IsEnabled="true">
                             <Values>
-                                <Value>ManageTags</Value>
+                                <Value>/Tags/Manage</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>
@@ -153,7 +153,7 @@
                     <AttributeInfo Id="CommandPermissions" Type="Id[]" ExportId="">
                         <Data IsEnabled="true">
                             <Values>
-                                <Value>AssignTags</Value>
+                                <Value>/Tags/Assign</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>
@@ -169,7 +169,7 @@
                     <AttributeInfo Id="CommandPermissions" Type="Id[]" ExportId="">
                         <Data IsEnabled="true">
                             <Values>
-                                <Value>AssignTags</Value>
+                                <Value>/Tags/Assign</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>
