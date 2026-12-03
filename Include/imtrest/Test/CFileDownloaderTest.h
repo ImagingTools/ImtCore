@@ -13,6 +13,8 @@ private slots:
 	void DownloadsTheFileTest();
 	void PartFileIsContinuedTest();
 	void PartFileOfAnotherVersionStartsAnewTest();
+	void PartFileOfAnotherPathStartsAnewTest();
+	void CompletePartFileOfAnotherPathIsNotTakenTest();
 	void LinkWithoutEntityTagStartsAnewTest();
 	void ChangedFileIsDownloadedWithANewLinkTest();
 	void RefusedLinkIsRenewedTest_data();
@@ -32,4 +34,5 @@ private slots:
 	void SilentServerTimesOutTest();
 	void ZeroIdleTimeoutIsNoTimeoutTest();
 	void CancelStopsTheDownloadTest();
+	void CancelWithTheLastBytesKeepsThePreviousFileTest();
 };

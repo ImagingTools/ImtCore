@@ -47,7 +47,7 @@ public:
 		\param errorMessage [OUTPUT] - why the file cannot be replaced, with the error of the system
 		\return \c true if the target file is the source file now
 	*/
-	static bool ReplaceFile(const QString& sourcePath, const QString& targetPath, QString& errorMessage);
+	static bool ReplaceFileAtomically(const QString& sourcePath, const QString& targetPath, QString& errorMessage);
 };
 
 

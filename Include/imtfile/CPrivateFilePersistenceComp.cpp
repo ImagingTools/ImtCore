@@ -1121,7 +1121,7 @@ ifile::IFilePersistence::OperationState CPrivateFilePersistenceComp::SaveToFile(
 			// older one
 			QMutexLocker locker(&m_savedDigestsMutex);
 
-			if (CFileTools::ReplaceFile(workingPath, path, errorMessage)){
+			if (CFileTools::ReplaceFileAtomically(workingPath, path, errorMessage)){
 				m_savedDigests[path] = digest;
 			}
 			else{

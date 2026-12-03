@@ -144,7 +144,7 @@ void CFileToolsTest::ReplaceFileTest()
 	QVERIFY(WriteFile(sourcePath, "new"));
 
 	QString errorMessage;
-	QVERIFY2(imtfile::CFileTools::ReplaceFile(sourcePath, targetPath, errorMessage), qPrintable(errorMessage));
+	QVERIFY2(imtfile::CFileTools::ReplaceFileAtomically(sourcePath, targetPath, errorMessage), qPrintable(errorMessage));
 	QCOMPARE(imtfile::CFileTools::GetFileDigest(targetPath), QCryptographicHash::hash("new", QCryptographicHash::Sha256));
 	QVERIFY(!QFile::exists(sourcePath));
 }
@@ -160,7 +160,7 @@ void CFileToolsTest::ReplaceMissingFileTest()
 	QVERIFY(WriteFile(sourcePath, "new"));
 
 	QString errorMessage;
-	QVERIFY2(imtfile::CFileTools::ReplaceFile(sourcePath, targetPath, errorMessage), qPrintable(errorMessage));
+	QVERIFY2(imtfile::CFileTools::ReplaceFileAtomically(sourcePath, targetPath, errorMessage), qPrintable(errorMessage));
 	QCOMPARE(imtfile::CFileTools::GetFileDigest(targetPath), QCryptographicHash::hash("new", QCryptographicHash::Sha256));
 	QVERIFY(!QFile::exists(sourcePath));
 }
@@ -179,7 +179,7 @@ void CFileToolsTest::FailedReplacementKeepsBothTest()
 	QVERIFY(WriteFile(targetPath + QStringLiteral("/Inner.txt"), "inner"));
 
 	QString errorMessage;
-	QVERIFY(!imtfile::CFileTools::ReplaceFile(sourcePath, targetPath, errorMessage));
+	QVERIFY(!imtfile::CFileTools::ReplaceFileAtomically(sourcePath, targetPath, errorMessage));
 	QVERIFY2(errorMessage.contains(QStringLiteral("cannot be replaced")), qPrintable(errorMessage));
 	QCOMPARE(imtfile::CFileTools::GetFileDigest(sourcePath), QCryptographicHash::hash("new", QCryptographicHash::Sha256));
 	QVERIFY(QFile::exists(targetPath + QStringLiteral("/Inner.txt")));

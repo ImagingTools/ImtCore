@@ -88,7 +88,17 @@ QString GetEntityTagFilePath(const QString& partFilePath)
 }
 
 
-QByteArray ReadEntityTag(const QString& entityTagFilePath)
+/**
+	What the bytes of a part file are of: the remote path and the entity tag of its link. An entity tag is only valid for its own
+	file, two files can have the same one. An entity tag has no line break, so the last line is the entity tag.
+*/
+QByteArray GetSourceIdentity(const QString& remotePath, const QByteArray& entityTag)
+{
+	return remotePath.toUtf8() + '\n' + entityTag;
+}
+
+
+QByteArray ReadSourceIdentity(const QString& entityTagFilePath)
 {
 	QFile file(entityTagFilePath);
 	if (!file.open(QIODevice::ReadOnly)){
@@ -99,10 +109,10 @@ QByteArray ReadEntityTag(const QString& entityTagFilePath)
 }
 
 
-bool WriteEntityTag(const QString& entityTagFilePath, const QByteArray& entityTag, QString& error)
+bool WriteSourceIdentity(const QString& entityTagFilePath, const QByteArray& sourceIdentity, QString& error)
 {
 	QFile file(entityTagFilePath);
-	if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate) || file.write(entityTag) != entityTag.size()){
+	if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate) || file.write(sourceIdentity) != sourceIdentity.size()){
 		error = QStringLiteral("The file '%1' cannot be written: %2").arg(entityTagFilePath, file.errorString());
 
 		return false;
@@ -136,11 +146,12 @@ bool DiscardPartFile(QFile& partFile)
 
 
 /**
-	Opens the part file at its end, with its bytes in the hash. The bytes of another entity tag, or for a link without one,
-	are discarded: they cannot be continued.
+	Opens the part file at its end, with its bytes in the hash. The bytes of another remote path or entity tag, or for a link
+	without an entity tag, are discarded: they cannot be continued.
 	\return \c false on failure or when canceled
 */
 bool PreparePartFile(
+			const QString& remotePath,
 			const DownloadLink& link,
 			QFile& partFile,
 			QCryptographicHash& hash,
@@ -151,16 +162,17 @@ bool PreparePartFile(
 
 	const QString entityTagFilePath = GetEntityTagFilePath(partFile.fileName());
 	const QByteArray entityTag = link.etag.toUtf8();
+	const QByteArray sourceIdentity = GetSourceIdentity(remotePath, entityTag);
 	QIODevice::OpenMode openMode = QIODevice::ReadWrite;
-	if (entityTag.isEmpty() || ReadEntityTag(entityTagFilePath) != entityTag){
+	if (entityTag.isEmpty() || ReadSourceIdentity(entityTagFilePath) != sourceIdentity){
 		if (!DiscardPartFile(partFile)){
 			error = QStringLiteral("The file '%1' cannot be written: its previous bytes can neither be removed nor emptied").arg(partFile.fileName());
 
 			return false;
 		}
 
-		// The entity tag is written before the first byte: no byte is kept without it
-		if (!entityTag.isEmpty() && !WriteEntityTag(entityTagFilePath, entityTag, error)){
+		// The remote path and the entity tag are written before the first byte: no byte is kept without them
+		if (!entityTag.isEmpty() && !WriteSourceIdentity(entityTagFilePath, sourceIdentity, error)){
 			return false;
 		}
 
@@ -518,8 +530,16 @@ CFileDownloader::Result CompleteDownload(
 			QFile& partFile,
 			QCryptographicHash& hash,
 			const QString& filePath,
+			const std::atomic<bool>& isCanceled,
 			QString& error)
 {
+	// A cancellation that came with the last bytes, e.g. from the last report of the progress, keeps the previous file
+	if (isCanceled){
+		partFile.close();
+
+		return CFileDownloader::Result::Canceled;
+	}
+
 	if (!link.sha256.isEmpty() && hash.result().toHex() != link.sha256.toLatin1().toLower()){
 		// The bytes are wrong: the next download starts anew
 		DiscardPartFile(partFile);
@@ -532,7 +552,7 @@ CFileDownloader::Result CompleteDownload(
 	partFile.close();
 
 	// One rename: the previous version of the file stays until the new one takes its place, and a failure keeps both
-	if (!imtfile::CFileTools::ReplaceFile(partFile.fileName(), filePath, error)){
+	if (!imtfile::CFileTools::ReplaceFileAtomically(partFile.fileName(), filePath, error)){
 		return CFileDownloader::Result::Failed;
 	}
 
@@ -602,7 +622,7 @@ CFileDownloader::Result CFileDownloader::Download(
 		}
 
 		QCryptographicHash hash(QCryptographicHash::Sha256);
-		if (!PreparePartFile(link, partFile, hash, isCanceled, error)){
+		if (!PreparePartFile(remotePath, link, partFile, hash, isCanceled, error)){
 			partFile.close();
 
 			return isCanceled ? Result::Canceled : Result::Failed;
@@ -611,7 +631,7 @@ CFileDownloader::Result CFileDownloader::Download(
 		// A part file that holds the whole file (its replacement failed before, or the download stopped after the last byte)
 		// is not asked for again: the server would refuse a range after the end of the file
 		if (link.size >= 0 && partFile.size() == link.size){
-			return CompleteDownload(link, partFile, hash, filePath, error);
+			return CompleteDownload(link, partFile, hash, filePath, isCanceled, error);
 		}
 
 		const QStringList urls = QStringList(link.url) + link.alternativeUrls;
@@ -628,7 +648,7 @@ CFileDownloader::Result CFileDownloader::Download(
 		case TransferOutcome::Received:{
 			const qint64 size = (link.size >= 0) ? link.size : transfer.announcedSize;
 			if (size < 0 || partFile.size() >= size){
-				return CompleteDownload(link, partFile, hash, filePath, error);
+				return CompleteDownload(link, partFile, hash, filePath, isCanceled, error);
 			}
 
 			// The answer ended before the end of the file: the part file is continued
