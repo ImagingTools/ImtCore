@@ -20,8 +20,9 @@ namespace imtservergql
 	Publishes OnFileSystemChanged of FileSystem.sdl.
 	Each subscription watches its folder through IFileSystemChangeNotifier, in the context of the subscription request,
 	and a change of the folder goes to that subscriber only. The subscription ends the watch when the subscriber
-	unsubscribes or its connection drops. A subscriber reads the folder after the subscription is registered,
-	so it misses no change. With a remote provider as the source it relays the subscription of another server.
+	unsubscribes or its connection drops. The notifier reports a change once the watch works (see
+	IFileSystemChangeNotifier::AddWatch), so a subscriber that read the folder before subscribing misses no change.
+	With a remote provider as the source it relays the subscription of another server.
 */
 class CFileSystemPublisherComp:
 			public CGqlPublisherCompBase,
