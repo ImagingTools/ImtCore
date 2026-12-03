@@ -16359,24 +16359,8 @@
         <translation>Vorlage vergeben</translation>
     </message>
     <message>
-        <source>Give the template to %1 parties that match the filter and have not it yet?</source>
-        <translation>Die Vorlage an %1 Parteien vergeben, die zum Filter passen und sie noch nicht haben?</translation>
-    </message>
-    <message>
         <source>Given: %1, had it already: %2, refused: %3</source>
         <translation>Vergeben: %1, bereits vorhanden: %2, abgelehnt: %3</translation>
-    </message>
-    <message>
-        <source>The parties your organization may give permissions to now. The template is given to the ticked parties, or to every party without it that matches the filter; each receiving organization gives the permissions to its groups.</source>
-        <translation>Die Parteien, denen Ihre Organisation jetzt Berechtigungen geben kann. Die Vorlage wird den markierten Parteien vergeben oder allen zum Filter passenden ohne sie; jede empfangende Organisation gibt die Berechtigungen an ihre Gruppen weiter.</translation>
-    </message>
-    <message>
-        <source>The saved template has no permissions: choose them on the page Template of permissions and save the role.</source>
-        <translation>Die gespeicherte Vorlage hat keine Berechtigungen: w?hlen Sie sie auf der Seite Berechtigungsvorlage und speichern Sie die Rolle.</translation>
-    </message>
-    <message>
-        <source>The template is changed: save the role first, the saved template is given.</source>
-        <translation>Die Vorlage ist ge?ndert: speichern Sie zuerst die Rolle, vergeben wird die gespeicherte Vorlage.</translation>
     </message>
     <message>
         <source>Contract, party or role</source>
@@ -16399,20 +16383,8 @@
         <translation>Keine markieren</translation>
     </message>
     <message>
-        <source>Give to the ticked (%1)</source>
-        <translation>An die markierten vergeben (%1)</translation>
-    </message>
-    <message>
-        <source>Give to all found without it (%1)</source>
-        <translation>An alle gefundenen ohne sie vergeben (%1)</translation>
-    </message>
-    <message>
         <source>Giving...</source>
         <translation>Wird vergeben...</translation>
-    </message>
-    <message>
-        <source>No party matches the filter. Your organization gives permissions in contracts that are not over, to the parties it is linked with.</source>
-        <translation>Keine Partei passt zum Filter. Ihre Organisation vergibt Berechtigungen in laufenden Vertr?gen an die Parteien, mit denen sie verbunden ist.</translation>
     </message>
     <message>
         <source>Contract</source>
@@ -16433,6 +16405,34 @@
     <message>
         <source>Template</source>
         <translation>Vorlage</translation>
+    </message>
+    <message>
+        <source>The template is empty</source>
+        <translation>Die Vorlage ist leer</translation>
+    </message>
+    <message>
+        <source>Save the role to give the changed template</source>
+        <translation>Speichern Sie die Rolle, um die geänderte Vorlage zu vergeben</translation>
+    </message>
+    <message>
+        <source>Give the template to %1 parties?</source>
+        <translation>Die Vorlage an %1 Parteien vergeben?</translation>
+    </message>
+    <message>
+        <source>Give to ticked (%1)</source>
+        <translation>An Markierte vergeben (%1)</translation>
+    </message>
+    <message>
+        <source>Give to all found (%1)</source>
+        <translation>An alle Gefundenen vergeben (%1)</translation>
+    </message>
+    <message>
+        <source>Every party that matches the filter and has not the template yet, on all pages</source>
+        <translation>Jede Partei, die dem Filter entspricht und die Vorlage noch nicht hat, auf allen Seiten</translation>
+    </message>
+    <message>
+        <source>Nothing found</source>
+        <translation>Nichts gefunden</translation>
     </message>
 </context>
 <context>
@@ -16511,26 +16511,6 @@
 <context>
     <name>PartyRoleView</name>
     <message>
-        <location filename="../../../Qml/imtauthgui/PartyRoleView.qml" line="+133"/>
-        <source>A system role is the same for every organization and is read only. Create your own role if you need another one.</source>
-        <translation>Eine Systemrolle ist für alle Organisationen gleich und schreibgeschützt. Legen Sie eine eigene Rolle an, wenn Sie eine andere brauchen.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>You can read the role but not change it.</source>
-        <translation>Sie können die Rolle lesen, aber nicht ändern.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>The role is archived: the contracts keep it, new contracts are not offered it. Restore it to use it again.</source>
-        <translation>Die Rolle ist archiviert: Die Verträge behalten sie, neuen Verträgen wird sie nicht angeboten. Stellen Sie sie wieder her, um sie erneut zu verwenden.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>A role names what an organization is in a contract, e.g. Supplier, or towards the other side of a link, e.g. Customer of a supplier.</source>
-        <translation>Eine Rolle benennt, was eine Organisation in einem Vertrag ist, z. B. Lieferant, oder gegenüber der anderen Seite einer Verbindung, z. B. Kunde eines Lieferanten.</translation>
-    </message>
-    <message>
         <location line="+13"/>
         <source>Enter the name of the role</source>
         <translation>Geben Sie den Namen der Rolle ein</translation>
@@ -16539,11 +16519,6 @@
         <location line="+2"/>
         <source>Name</source>
         <translation>Name</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>e.g. Distributor</source>
-        <translation>z. B. Distributor</translation>
     </message>
     <message>
         <location line="+5"/>
@@ -16586,45 +16561,8 @@
         <translation>Gegenrolle</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <source>The role of the other side of a link, e.g. Customer for Supplier; the role itself for a symmetric one, e.g. Partner</source>
-        <translation>Die Rolle der anderen Seite einer Verbindung, z. B. Kunde zu Lieferant; bei einer symmetrischen Rolle sie selbst, z. B. Partner</translation>
-    </message>
-    <message>
         <source>Template of permissions</source>
         <translation>Berechtigungsvorlage</translation>
-    </message>
-    <message>
-        <source>The permissions your organization gives a party in this role, e.g. the same ones to every subscriber. The permissions given by the template follow it: a change here changes them in every contract the template was given in.</source>
-        <translation>Die Berechtigungen, die Ihre Organisation einer Partei in dieser Rolle gibt, z. B. jedem Abonnenten dieselben. Nach der Vorlage vergebene Berechtigungen folgen ihr: eine ?nderung hier ?ndert sie in jedem Vertrag, in dem die Vorlage vergeben wurde.</translation>
-    </message>
-    <message>
-        <source>Your organization holds no permissions to give. They are chosen on the page Available permissions.</source>
-        <translation>Ihre Organisation hat keine Berechtigungen, die sie vergeben kann. Sie werden auf der Seite Verf?gbare Berechtigungen gew?hlt.</translation>
-    </message>
-    <message>
-        <source>Give by itself</source>
-        <translation>Automatisch vergeben</translation>
-    </message>
-    <message>
-        <source>When your organization signs a contract, a party in this role receives the template without the button Give permissions</source>
-        <translation>Wenn Ihre Organisation einen Vertrag unterzeichnet, erh?lt eine Partei in dieser Rolle die Vorlage ohne die Schaltfl?che Berechtigungen vergeben</translation>
-    </message>
-    <message>
-        <source>Choose the permissions of the template first</source>
-        <translation>W?hlen Sie zuerst die Berechtigungen der Vorlage</translation>
-    </message>
-    <message>
-        <source>Give to the parties of contracts...</source>
-        <translation>An die Parteien von Vertr?gen vergeben...</translation>
-    </message>
-    <message>
-        <source>The saved template, to many contracts at once</source>
-        <translation>Die gespeicherte Vorlage, an viele Vertr?ge auf einmal</translation>
-    </message>
-    <message>
-        <source>A role names what an organization is in a contract, e.g. Subscriber. Its template of permissions is given to the parties in the role at once, and every change of it reaches them.</source>
-        <translation>Eine Rolle benennt, was eine Organisation in einem Vertrag ist, z. B. Abonnent. Ihre Berechtigungsvorlage wird den Parteien in der Rolle auf einmal vergeben, und jede ?nderung erreicht sie.</translation>
     </message>
     <message>
         <source>Contracts</source>
@@ -16637,6 +16575,42 @@
     <message>
         <source>e.g. Subscriber</source>
         <translation>z. B. Abonnent</translation>
+    </message>
+    <message>
+        <source>System role, read only</source>
+        <translation>Systemrolle, schreibgeschützt</translation>
+    </message>
+    <message>
+        <source>Read only</source>
+        <translation>Schreibgeschützt</translation>
+    </message>
+    <message>
+        <source>Archived. Restore the role to change it</source>
+        <translation>Archiviert. Stellen Sie die Rolle wieder her, um sie zu ändern</translation>
+    </message>
+    <message>
+        <source>Turn on at least one of them</source>
+        <translation>Schalten Sie mindestens eine davon ein</translation>
+    </message>
+    <message>
+        <source>The other side of a link, e.g. Customer for Supplier</source>
+        <translation>Die andere Seite einer Verbindung, z. B. Kunde für Lieferant</translation>
+    </message>
+    <message>
+        <source>Give automatically when a contract is signed</source>
+        <translation>Automatisch vergeben, wenn ein Vertrag unterzeichnet wird</translation>
+    </message>
+    <message>
+        <source>A party in this role receives the template when your organization signs a contract. Changes of the template reach every contract it was given in.</source>
+        <translation>Eine Partei in dieser Rolle erhält die Vorlage, wenn Ihre Organisation einen Vertrag unterzeichnet. Änderungen der Vorlage erreichen jeden Vertrag, in dem sie vergeben wurde.</translation>
+    </message>
+    <message>
+        <source>Selected: %1</source>
+        <translation>Ausgewählt: %1</translation>
+    </message>
+    <message>
+        <source>No permissions to give. Choose them on the page Available permissions.</source>
+        <translation>Keine Berechtigungen zu vergeben. Sie werden auf der Seite Verfügbare Berechtigungen gewählt.</translation>
     </message>
 </context>
 <context>

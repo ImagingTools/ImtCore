@@ -16,8 +16,8 @@ import imtauthgui 1.0
 Dialog {
 	id: roleDialog
 
-	// Up to 1000 px, narrower windows get the dialog at their width less the margins
-	width: Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXL, Style.sizeHintXXXL)
+	// Up to 1200 px, narrower windows get the dialog at their width less the margins
+	width: Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXL, Style.sizeHintXXXL * 1.2)
 	title: roleDialog.__role === null ? qsTr("New role") : (roleDialog.__role.name || qsTr("Role"))
 	notClosingButtons: Enums.save | Enums.apply
 
@@ -102,7 +102,8 @@ Dialog {
 			id: roleContent
 
 			width: roleDialog.width
-			height: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.height - 220, Style.sizeHintXL))
+			// The tree of permissions needs height: the dialog takes the window less its title and buttons
+			height: Math.max(Style.sizeHintM, ModalDialogManager.activeView.height - 180)
 
 			property alias form: roleForm
 

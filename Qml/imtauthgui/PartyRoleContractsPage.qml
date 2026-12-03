@@ -41,6 +41,12 @@ Item {
 	property var __results: ({})
 	property string __summary: ""
 
+	readonly property bool __isTemplateWarning: !contractsPage.__hasTemplate || contractsPage.__isTemplateChanged
+	readonly property string __statusText: !contractsPage.__hasTemplate
+		? qsTr("The template is empty")
+		: contractsPage.__isTemplateChanged ? qsTr("Save the role to give the changed template")
+		: contractsPage.__isGiving ? qsTr("Giving...") : contractsPage.__summary
+
 	function updateGui() {
 		contractsPage.refresh()
 	}
@@ -138,7 +144,7 @@ Item {
 			return
 		var filter = contractsPage.__filter()
 		ModalDialogManager.showConfirmationDialog(qsTr("Give the template"),
-												  qsTr("Give the template to %1 parties that match the filter and have not it yet?").arg(contractsPage.__notGivenCount),
+												  qsTr("Give the template to %1 parties?").arg(contractsPage.__notGivenCount),
 												  function(result) {
 													  if (result !== Enums.yes)
 														  return
@@ -191,49 +197,33 @@ Item {
 		}
 	}
 
-	Column {
-		id: headerColumn
+	// Row 1: the filter, then the giving; a narrow dialog moves what does not fit to the next line
+	Flow {
+		id: toolbar
 
 		anchors.top: parent.top
-		anchors.topMargin: Style.marginXL
+		anchors.topMargin: Style.marginL
 		anchors.left: parent.left
-		anchors.leftMargin: Style.marginXL
+		anchors.leftMargin: Style.marginL
 		anchors.right: parent.right
-		anchors.rightMargin: Style.marginXL
+		anchors.rightMargin: Style.marginL
 
-		spacing: Style.marginM
+		spacing: Style.marginL
 
-		BaseText {
-			width: parent.width
-			wrapMode: Text.WordWrap
-			font.pixelSize: Style.fontSizeS
-			color: Style.inactiveTextColor
-			text: qsTr("The parties your organization may give permissions to now. The template is given to the ticked parties, or to every party without it that matches the filter; each receiving organization gives the permissions to its groups.")
-		}
+		SearchTextInput {
+			id: searchInput
+			width: Style.sizeHintXS
+			height: Style.controlHeightM
+			placeHolderText: qsTr("Contract, party or role")
 
-		BaseText {
-			width: parent.width
-			visible: !contractsPage.__hasTemplate || contractsPage.__isTemplateChanged
-			wrapMode: Text.WordWrap
-			color: Style.errorTextColor
-			text: !contractsPage.__hasTemplate
-				  ? qsTr("The saved template has no permissions: choose them on the page Template of permissions and save the role.")
-				  : qsTr("The template is changed: save the role first, the saved template is given.")
-		}
-
-		Row {
-			spacing: Style.marginL
-
-			SearchTextInput {
-				id: searchInput
-				width: Style.sizeHintS
-				height: Style.controlHeightM
-				placeHolderText: qsTr("Contract, party or role")
-
-				onSearchChanged: {
-					contractsPage.__refreshFromStart()
-				}
+			onSearchChanged: {
+				contractsPage.__refreshFromStart()
 			}
+		}
+
+		Item {
+			width: notGivenCheckBox.width
+			height: Style.controlHeightM
 
 			CheckBox {
 				id: notGivenCheckBox
@@ -245,6 +235,11 @@ Item {
 					contractsPage.__refreshFromStart()
 				}
 			}
+		}
+
+		Item {
+			width: inRoleCheckBox.width
+			height: Style.controlHeightM
 
 			CheckBox {
 				id: inRoleCheckBox
@@ -258,27 +253,12 @@ Item {
 		}
 
 		Row {
+			height: Style.controlHeightM
 			spacing: Style.marginM
 
 			Button {
-				text: qsTr("Tick the page")
-				enabled: !contractsPage.__isGiving && contractsPage.__rows.length > 0
-				onClicked: {
-					contractsPage.checkPage(true)
-				}
-			}
-
-			Button {
-				text: qsTr("Tick none")
-				enabled: !contractsPage.__isGiving && contractsPage.__checkedCount > 0
-				onClicked: {
-					contractsPage.checkPage(false)
-				}
-			}
-
-			Button {
 				variant: "primary"
-				text: qsTr("Give to the ticked (%1)").arg(contractsPage.__checkedCount)
+				text: qsTr("Give to ticked (%1)").arg(contractsPage.__checkedCount)
 				enabled: contractsPage.__canGive && contractsPage.__checkedCount > 0
 				onClicked: {
 					contractsPage.giveChecked()
@@ -286,43 +266,98 @@ Item {
 			}
 
 			Button {
-				text: qsTr("Give to all found without it (%1)").arg(contractsPage.__notGivenCount)
+				text: qsTr("Give to all found (%1)").arg(contractsPage.__notGivenCount)
+				tooltipText: qsTr("Every party that matches the filter and has not the template yet, on all pages")
 				enabled: contractsPage.__canGive && contractsPage.__notGivenCount > 0
 				onClicked: {
 					contractsPage.giveAllMatching()
 				}
 			}
+		}
+	}
 
-			BaseText {
-				anchors.verticalCenter: parent.verticalCenter
-				text: contractsPage.__isGiving ? qsTr("Giving...") : contractsPage.__summary
-				font.pixelSize: Style.fontSizeS
-				color: Style.inactiveTextColor
+	// Row 2: ticking on the left, the state on the right
+	Item {
+		id: statusBar
+
+		anchors.top: toolbar.bottom
+		anchors.topMargin: Style.marginM
+		anchors.left: toolbar.left
+		anchors.right: toolbar.right
+
+		height: tickRow.height
+
+		Row {
+			id: tickRow
+
+			anchors.left: parent.left
+			spacing: Style.marginL
+
+			Text {
+				text: qsTr("Tick the page")
+				font.pixelSize: Style.fontSizeM
+				color: tickPageMouse.enabled ? Style.linkColor : Style.inactiveTextColor
+
+				MouseArea {
+					id: tickPageMouse
+					anchors.fill: parent
+					enabled: !contractsPage.__isGiving && contractsPage.__rows.length > 0
+					cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+					onClicked: {
+						contractsPage.checkPage(true)
+					}
+				}
 			}
+
+			Text {
+				text: qsTr("Tick none")
+				font.pixelSize: Style.fontSizeM
+				color: tickNoneMouse.enabled ? Style.linkColor : Style.inactiveTextColor
+
+				MouseArea {
+					id: tickNoneMouse
+					anchors.fill: parent
+					enabled: !contractsPage.__isGiving && contractsPage.__checkedCount > 0
+					cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+					onClicked: {
+						contractsPage.checkPage(false)
+					}
+				}
+			}
+		}
+
+		BaseText {
+			anchors.right: parent.right
+			anchors.verticalCenter: tickRow.verticalCenter
+			anchors.left: tickRow.right
+			anchors.leftMargin: Style.marginXL
+
+			horizontalAlignment: Text.AlignRight
+			elide: Text.ElideRight
+			font.pixelSize: Style.fontSizeS
+			color: contractsPage.__isTemplateWarning ? Style.errorTextColor : Style.inactiveTextColor
+			text: contractsPage.__statusText
 		}
 	}
 
 	BaseText {
-		anchors.top: headerColumn.bottom
-		anchors.topMargin: Style.marginL
-		anchors.left: parent.left
-		anchors.leftMargin: Style.marginXL
-		anchors.right: parent.right
-		anchors.rightMargin: Style.marginXL
+		anchors.top: statusBar.bottom
+		anchors.topMargin: Style.marginXL
+		anchors.horizontalCenter: parent.horizontalCenter
 		visible: !contractsPage.__isLoading && contractsPage.__rows.length === 0
-		wrapMode: Text.WordWrap
-		text: qsTr("No party matches the filter. Your organization gives permissions in contracts that are not over, to the parties it is linked with.")
+		text: qsTr("Nothing found")
+		color: Style.inactiveTextColor
 	}
 
 	Table {
 		id: targetsTable
 
-		anchors.top: headerColumn.bottom
+		anchors.top: statusBar.bottom
 		anchors.topMargin: Style.marginM
 		anchors.left: parent.left
-		anchors.leftMargin: Style.marginXL
+		anchors.leftMargin: Style.marginL
 		anchors.right: parent.right
-		anchors.rightMargin: Style.marginXL
+		anchors.rightMargin: Style.marginL
 		anchors.bottom: pagination.top
 		anchors.bottomMargin: Style.marginM
 
@@ -366,7 +401,7 @@ Item {
 			let contractIndex = targetsTable.getHeaderIndex("contract")
 			let resultIndex = targetsTable.getHeaderIndex("result")
 			if (checkedIndex >= 0 && targetsTable.widthDecorator.getItemsCount() > Math.max(checkedIndex, contractIndex, resultIndex)){
-				targetsTable.widthDecorator.setData("Width", Style.sizeHintXXS, checkedIndex)
+				targetsTable.widthDecorator.setData("Width", Style.controlHeightM + 2 * Style.marginM, checkedIndex)
 				targetsTable.widthDecorator.setData("WidthPercent", -1, checkedIndex)
 				targetsTable.widthDecorator.setData("WidthPercent", 30, contractIndex)
 				targetsTable.widthDecorator.setData("WidthPercent", 25, resultIndex)

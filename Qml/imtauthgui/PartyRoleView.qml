@@ -46,13 +46,10 @@ Item {
 	// The template of the form differs from the saved one: the contracts get the saved one
 	readonly property bool isTemplateChanged: roleView.templatePermissionIds.slice().sort().join("\n") !== roleView.savedTemplatePermissionIds.slice().sort().join("\n")
 
+	// Shown only when the role cannot be changed
 	readonly property string hintText: !roleView.isEditable
-		? (roleView.role && roleView.role.isSystem
-		   ? qsTr("A system role is the same for every organization and is read only. Create your own role if you need another one.")
-		   : qsTr("You can read the role but not change it."))
-		: roleView.isArchived
-		  ? qsTr("The role is archived: the contracts keep it, new contracts are not offered it. Restore it to use it again.")
-		  : qsTr("A role names what an organization is in a contract, e.g. Subscriber. Its template of permissions is given to the parties in the role at once, and every change of it reaches them.")
+		? (roleView.role && roleView.role.isSystem ? qsTr("System role, read only") : qsTr("Read only"))
+		: roleView.isArchived ? qsTr("Archived. Restore the role to change it") : ""
 
 	Component.onCompleted: {
 		roleView.fill()
@@ -170,13 +167,14 @@ Item {
 		id: hintLabel
 
 		anchors.top: parent.top
-		anchors.topMargin: Style.marginL
+		anchors.topMargin: Style.marginM
 		anchors.left: parent.left
 		anchors.leftMargin: Style.marginXL
 		anchors.right: parent.right
 		anchors.rightMargin: Style.marginXL
 
-		wrapMode: Text.WordWrap
+		visible: roleView.hintText !== ""
+		elide: Text.ElideRight
 		text: roleView.hintText
 		font.pixelSize: Style.fontSizeS
 		color: Style.inactiveTextColor
@@ -185,8 +183,8 @@ Item {
 	MultiPageView {
 		id: multiPageView
 
-		anchors.top: hintLabel.bottom
-		anchors.topMargin: Style.marginM
+		anchors.top: hintLabel.visible ? hintLabel.bottom : parent.top
+		anchors.topMargin: hintLabel.visible ? Style.marginM : 0
 		anchors.left: parent.left
 		anchors.right: parent.right
 		anchors.bottom: parent.bottom
@@ -306,7 +304,7 @@ Item {
 							name: qsTr("Role in a link")
 							description: partySwitch.checked || linkSwitch.checked
 										 ? qsTr("Offered for the sides of a link between two parties")
-										 : qsTr("A role is used for a party, in a link or both: turn one of them on")
+										 : qsTr("Turn on at least one of them")
 							descriptionColor: partySwitch.checked || linkSwitch.checked ? Style.inactiveTextColor : Style.errorTextColor
 							readOnly: !roleView.isChangeable
 						}
@@ -314,7 +312,7 @@ Item {
 						ClearableComboBoxElementView {
 							id: pairedCB
 							name: qsTr("Paired role")
-							description: qsTr("The role of the other side of a link, e.g. Customer for Supplier; the role itself for a symmetric one, e.g. Partner")
+							description: qsTr("The other side of a link, e.g. Customer for Supplier")
 							model: pairedModel
 							changeable: roleView.isChangeable
 						}
@@ -351,41 +349,42 @@ Item {
 				}
 			}
 
-			Column {
+			// One line above the tree: the tree gets the rest of the page
+			Item {
 				id: templateHeader
 
 				anchors.top: parent.top
-				anchors.topMargin: Style.marginXL
+				anchors.topMargin: Style.marginL
 				anchors.left: parent.left
-				anchors.leftMargin: Style.marginXL
+				anchors.leftMargin: Style.marginL
 				anchors.right: parent.right
-				anchors.rightMargin: Style.marginXL
+				anchors.rightMargin: Style.marginL
 
-				spacing: Style.marginL
+				height: Style.controlHeightM
 
-				BaseText {
-					width: parent.width
-					wrapMode: Text.WordWrap
-					text: qsTr("The permissions your organization gives a party in this role, e.g. the same ones to every subscriber. The permissions given by the template follow it: a change here changes them in every contract the template was given in.")
-					font.pixelSize: Style.fontSizeS
-					color: Style.inactiveTextColor
+				SwitchCustom {
+					id: autoGivenSwitch
+
+					anchors.left: parent.left
+					anchors.verticalCenter: parent.verticalCenter
+
+					height: Style.controlHeightS
+					text: qsTr("Give automatically when a contract is signed")
+					tooltipText: qsTr("A party in this role receives the template when your organization signs a contract. Changes of the template reach every contract it was given in.")
+					readOnly: !roleView.isChangeable || roleView.templatePermissionIds.length === 0
+
+					onCheckedChanged: {
+						roleView.isTemplateAutoGiven = autoGivenSwitch.checked
+					}
 				}
 
-				GroupElementView {
-					width: parent.width
+				BaseText {
+					anchors.right: parent.right
+					anchors.verticalCenter: parent.verticalCenter
 
-					SwitchElementView {
-						id: autoGivenSwitch
-						name: qsTr("Give by itself")
-						description: roleView.templatePermissionIds.length > 0
-									 ? qsTr("When your organization signs a contract, a party in this role receives the template without the button Give permissions")
-									 : qsTr("Choose the permissions of the template first")
-						readOnly: !roleView.isChangeable || roleView.templatePermissionIds.length === 0
-
-						onCheckedChanged: {
-							roleView.isTemplateAutoGiven = autoGivenSwitch.checked
-						}
-					}
+					text: qsTr("Selected: %1").arg(roleView.templatePermissionIds.length)
+					font.pixelSize: Style.fontSizeS
+					color: Style.inactiveTextColor
 				}
 			}
 
@@ -393,17 +392,17 @@ Item {
 				id: templateView
 
 				anchors.top: templateHeader.bottom
-				anchors.topMargin: Style.marginM
 				anchors.left: parent.left
-				anchors.leftMargin: Style.marginXL
+				anchors.leftMargin: Style.marginL
 				anchors.right: parent.right
-				anchors.rightMargin: Style.marginXL
+				anchors.rightMargin: Style.marginL
 				anchors.bottom: parent.bottom
-				anchors.bottomMargin: Style.marginXL
 
+				controlPanelTopMargin: Style.marginS
+				treeBottomMargin: Style.marginL
 				showDetails: false
 				readOnly: !roleView.isChangeable
-				emptyText: qsTr("Your organization holds no permissions to give. They are chosen on the page Available permissions.")
+				emptyText: qsTr("No permissions to give. Choose them on the page Available permissions.")
 
 				onSelectionChanged: {
 					if (!templateView.readOnly)
