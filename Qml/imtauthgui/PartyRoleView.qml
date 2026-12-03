@@ -53,8 +53,6 @@ Item {
 
 	Component.onCompleted: {
 		roleView.fill()
-		if (roleView.tenantApiClient)
-			roleView.tenantApiClient.fetchAllPermissions()
 	}
 
 	// A dialog gives the role after the form is created
@@ -106,24 +104,63 @@ Item {
 		}
 	}
 
+	// The permissions of the product are read once, when the template is the current page: a system role,
+	// without the template, does not read them
+	property bool __isPermissionsRequested: false
+
+	function __requestTemplatePermissions() {
+		if (!roleView.isTemplatePageShown || roleView.__isPermissionsRequested || !roleView.tenantApiClient)
+			return
+		if (multiPageView.currentIndex < 0 || multiPageView.currentIndex !== multiPageView.getIndexById("Template"))
+			return
+		roleView.__isPermissionsRequested = true
+		roleView.tenantApiClient.fetchAllPermissions()
+	}
+
+	Connections {
+		target: multiPageView
+
+		function onCurrentIndexChanged() {
+			roleView.__requestTemplatePermissions()
+		}
+	}
+
 	// Opens the page Template of permissions, e.g. from the page Contracts when the template is empty
 	function openTemplatePage() {
 		multiPageView.activatePage(multiPageView.getIndexById("Template"))
 	}
 
+	// The template is chosen in an own role of the organization only: a system role or another one has nothing to show
+	readonly property bool isTemplatePageShown: roleView.isEditable
 	// The contracts the template is given in: a saved role of the organization only
 	readonly property bool isContractsPageShown: !roleView.isNew && roleView.isEditable && !roleView.isArchived && roleView.canGive
 
-	onIsContractsPageShownChanged: {
-		roleView.__updateContractsPage()
+	onIsTemplatePageShownChanged: {
+		roleView.__updateOptionalPages()
 	}
 
-	function __updateContractsPage() {
-		var index = multiPageView.getIndexById("Contracts")
-		if (roleView.isContractsPageShown && index < 0)
-			multiPageView.addPage("Contracts", qsTr("Contracts"), contractsPageComp, "Icons/Assignment")
-		else if (!roleView.isContractsPageShown && index >= 0)
+	onIsContractsPageShownChanged: {
+		roleView.__updateOptionalPages()
+	}
+
+	// MultiPageView appends pages only: the optional ones are added again in their order when one of them changes
+	function __updateOptionalPages() {
+		var hasTemplate = multiPageView.getIndexById("Template") >= 0
+		var hasContracts = multiPageView.getIndexById("Contracts") >= 0
+		if (hasTemplate === roleView.isTemplatePageShown && hasContracts === roleView.isContractsPageShown)
+			return
+		if (hasContracts)
 			multiPageView.removePage("Contracts")
+		if (hasTemplate)
+			multiPageView.removePage("Template")
+		if (roleView.isTemplatePageShown)
+			multiPageView.addPage("Template", qsTr("Template of permissions"), templatePageComp, "Icons/Key")
+		if (roleView.isContractsPageShown)
+			multiPageView.addPage("Contracts", qsTr("Contracts"), contractsPageComp, "Icons/Assignment")
+		// A removed page rebuilds the pages: the current one is shown again
+		var current = Math.max(0, Math.min(multiPageView.currentIndex, multiPageView.pagesModel.count - 1))
+		multiPageView.currentIndex = -1
+		multiPageView.activatePage(current)
 	}
 
 	// Sends the role; false, with the errors shown, when the form is not valid
@@ -203,8 +240,7 @@ Item {
 
 		Component.onCompleted: {
 			multiPageView.addPage("General", qsTr("General"), generalPageComp, "Icons/Settings")
-			multiPageView.addPage("Template", qsTr("Template of permissions"), templatePageComp, "Icons/Key")
-			roleView.__updateContractsPage()
+			roleView.__updateOptionalPages()
 			multiPageView.activatePage(0)
 		}
 	}
@@ -345,6 +381,8 @@ Item {
 			function updateModel() {
 				roleView.isTemplateAutoGiven = autoGivenSwitch.checked
 			}
+
+			// The permissions of the product are read when the template is shown, by PartyRoleView
 
 			Connections {
 				target: roleView.tenantApiClient

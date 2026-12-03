@@ -9,11 +9,12 @@ import imtauthgui 1.0
 /**
  * PartyRoleContractsPage
  *
- * The contracts the template of a role is given in, a page of PartyRoleView. The parties the organization may give
- * permissions to now are listed a page at a time, filtered on the server: by a text, the ones without the template,
- * the ones in the role. The template is given to the ticked parties, kept over the pages, or to every party without it
- * that matches the filter. The result of each party is shown in its row. The saved template is given: a changed one
- * is saved first.
+ * The contracts the template of a role is given in, a page of PartyRoleView, drawn like the lists of the members,
+ * roles and groups: a search box with the commands on its line and SimpleCollectionTable. The parties the organization
+ * may give permissions to now are filtered on the server (a text, the ones without the template, the ones in the role)
+ * and loaded a portion at a time while the list is scrolled. The template is given to the ticked parties, kept while
+ * the list grows, or to every party without it that matches the filter. The result of each party is shown in its row.
+ * The saved template is given: a changed one is saved first.
  */
 Item {
 	id: contractsPage
@@ -29,12 +30,19 @@ Item {
 	readonly property bool __isTemplateChanged: contractsPage.roleView ? contractsPage.roleView.isTemplateChanged : false
 	readonly property bool __canGive: contractsPage.__hasTemplate && !contractsPage.__isTemplateChanged && !contractsPage.__isGiving
 
+	readonly property int __portionSize: 50
+
 	property bool __isGiving: false
 	property bool __isLoading: false
+	property bool __isLoadingMore: false
+	// The offset of the portion asked for: 0 starts the list again
+	property int __requestOffset: 0
 	property int __totalCount: 0
 	property int __notGivenCount: 0
+	// The parties loaded so far
+	property var __targets: []
 	property var __rows: []
-	// The ticked parties over the pages: key -> {contractId, granteeTenantId}
+	// The ticked parties: key -> {contractId, granteeTenantId}
 	property var __checked: ({})
 	property int __checkedCount: 0
 	// The answer to the last giving: key -> {status, errorMessage}
@@ -56,23 +64,29 @@ Item {
 	}
 
 	function __filter() {
-		return {"text": searchInput.text.trim(), "onlyNotGiven": notGivenCheckBox.checkState === Qt.Checked, "onlyInRole": inRoleCheckBox.checkState === Qt.Checked}
+		return {"text": searchInput.text.trim(), "onlyNotGiven": notGivenSwitch.checked, "onlyInRole": inRoleSwitch.checked}
 	}
 
+	function __fetch(offset) {
+		contractsPage.__requestOffset = offset
+		contractsPage.__client.fetchAllocationTargets(contractsPage.roleView.tenantId, contractsPage.__roleId, contractsPage.__filter(),
+													  offset, contractsPage.__portionSize)
+	}
+
+	// Another filter starts the list again
 	function refresh() {
 		if (!contractsPage.__client || contractsPage.__roleId === "")
 			return
 		contractsPage.__isLoading = true
-		contractsPage.__client.fetchAllocationTargets(contractsPage.roleView.tenantId, contractsPage.__roleId, contractsPage.__filter(),
-													  pagination.currentIndex * pagination.countElements, pagination.countElements)
+		contractsPage.__isLoadingMore = false
+		contractsPage.__fetch(0)
 	}
 
-	// Another filter starts from its first page
-	function __refreshFromStart() {
-		if (pagination.currentIndex !== 0)
-			pagination.currentIndex = 0
-		else
-			contractsPage.refresh()
+	function __loadMore() {
+		if (contractsPage.__isLoading || contractsPage.__isLoadingMore || contractsPage.__targets.length >= contractsPage.__totalCount)
+			return
+		contractsPage.__isLoadingMore = true
+		contractsPage.__fetch(contractsPage.__targets.length)
 	}
 
 	function __resultText(target) {
@@ -85,7 +99,7 @@ Item {
 	}
 
 	function __fillRows() {
-		var targets = contractsPage.__client ? (contractsPage.__client.allocationTargets || []) : []
+		var targets = contractsPage.__targets
 		var rows = []
 		for (var i = 0; i < targets.length; i++) {
 			var target = targets[i]
@@ -104,6 +118,11 @@ Item {
 		contractsPage.__rows = rows
 	}
 
+	// SimpleCollectionTable takes the rows as they are
+	function createRow(item) {
+		return item
+	}
+
 	function setChecked(row, isChecked) {
 		var checked = contractsPage.__checked
 		if (isChecked)
@@ -114,18 +133,9 @@ Item {
 		contractsPage.__checkedCount = Object.keys(checked).length
 	}
 
-	// The parties of the page without the template, or none of all pages
-	function checkPage(isChecked) {
-		if (!isChecked) {
-			contractsPage.__checked = {}
-			contractsPage.__checkedCount = 0
-		}
-		else {
-			for (var i = 0; i < contractsPage.__rows.length; i++) {
-				if (!contractsPage.__rows[i].isGiven)
-					contractsPage.setChecked(contractsPage.__rows[i], true)
-			}
-		}
+	function clearChecked() {
+		contractsPage.__checked = {}
+		contractsPage.__checkedCount = 0
 		contractsPage.__fillRows()
 	}
 
@@ -157,11 +167,12 @@ Item {
 		target: contractsPage.__client
 
 		function onAllocationTargetsReceived() {
+			var received = contractsPage.__client.allocationTargets || []
+			contractsPage.__targets = contractsPage.__requestOffset === 0 ? received : contractsPage.__targets.concat(received)
 			contractsPage.__isLoading = false
+			contractsPage.__isLoadingMore = false
 			contractsPage.__totalCount = contractsPage.__client.allocationTargetsTotalCount
 			contractsPage.__notGivenCount = contractsPage.__client.allocationTargetsNotGivenCount
-			pagination.countAllElements = contractsPage.__totalCount
-			pagination.pagesSize = Math.max(1, Math.ceil(contractsPage.__totalCount / pagination.countElements))
 			contractsPage.__fillRows()
 		}
 
@@ -189,6 +200,12 @@ Item {
 			contractsPage.refresh()
 		}
 
+		// A failed reading of the list ends its loading; the client shows the error
+		function onRequestFailed(message) {
+			contractsPage.__isLoading = false
+			contractsPage.__isLoadingMore = false
+		}
+
 		function onCommandFailed(command, errorMessage) {
 			if (command === "GiveContractPermissionsToMany" && contractsPage.__isGiving) {
 				contractsPage.__isGiving = false
@@ -197,9 +214,9 @@ Item {
 		}
 	}
 
-	// Row 1: the filter on the left, the giving on the right; a narrow dialog puts the giving below the filter
+	// The search box with the commands on its line, like SimpleCollectionPage
 	Item {
-		id: toolbar
+		id: searchLine
 
 		anchors.top: parent.top
 		anchors.topMargin: Style.marginL
@@ -208,148 +225,132 @@ Item {
 		anchors.right: parent.right
 		anchors.rightMargin: Style.marginL
 
-		readonly property int filterWidth: searchInput.width + notGivenItem.width + inRoleItem.width + 2 * Style.marginL
-		readonly property bool isStacked: toolbar.filterWidth + Style.marginXL + giveRow.width > toolbar.width
+		height: Style.controlHeightM
 
-		height: toolbar.isStacked ? filterFlow.height + Style.marginM + giveRow.height : Math.max(filterFlow.height, giveRow.height)
+		SearchTextInput {
+			id: searchInput
 
-		Flow {
-			id: filterFlow
-
-			anchors.top: parent.top
 			anchors.left: parent.left
+			anchors.right: commandsRow.left
+			anchors.rightMargin: Style.marginXL
+			anchors.verticalCenter: parent.verticalCenter
 
-			width: toolbar.isStacked ? toolbar.width : toolbar.filterWidth
-			spacing: Style.marginL
+			height: Style.controlHeightM
+			placeHolderText: qsTr("Contract, party or role")
 
-			SearchTextInput {
-				id: searchInput
-				width: Style.sizeHintXS
-				height: Style.controlHeightM
-				placeHolderText: qsTr("Contract, party or role")
-
-				onSearchChanged: {
-					contractsPage.__refreshFromStart()
-				}
-			}
-
-			Item {
-				id: notGivenItem
-				width: notGivenCheckBox.width
-				height: Style.controlHeightM
-
-				CheckBox {
-					id: notGivenCheckBox
-					anchors.verticalCenter: parent.verticalCenter
-					text: qsTr("Without the template")
-					checkState: Qt.Checked
-
-					onCheckStateChanged: {
-						contractsPage.__refreshFromStart()
-					}
-				}
-			}
-
-			Item {
-				id: inRoleItem
-				width: inRoleCheckBox.width
-				height: Style.controlHeightM
-
-				CheckBox {
-					id: inRoleCheckBox
-					anchors.verticalCenter: parent.verticalCenter
-					text: qsTr("In this role only")
-
-					onCheckStateChanged: {
-						contractsPage.__refreshFromStart()
-					}
-				}
+			onSearchChanged: {
+				contractsPage.refresh()
 			}
 		}
 
 		Row {
-			id: giveRow
+			id: commandsRow
 
 			anchors.right: parent.right
-			y: toolbar.isStacked ? filterFlow.height + Style.marginM : 0
+			anchors.verticalCenter: parent.verticalCenter
+			spacing: Style.marginL
 
-			height: Style.controlHeightM
-			spacing: Style.marginM
+			Text {
+				text: qsTr("Clear")
+				visible: contractsPage.__checkedCount > 0
+				font.pixelSize: Style.fontSizeM
+				font.bold: true
+				color: Style.linkColor
 
-			Button {
-				variant: "primary"
-				text: qsTr("Give to ticked (%1)").arg(contractsPage.__checkedCount)
-				enabled: contractsPage.__canGive && contractsPage.__checkedCount > 0
-				onClicked: {
-					contractsPage.giveChecked()
+				MouseArea {
+					anchors.fill: parent
+					cursorShape: Qt.PointingHandCursor
+					onClicked: {
+						contractsPage.clearChecked()
+					}
 				}
 			}
 
-			Button {
+			Text {
+				id: giveTickedCommand
+
+				readonly property bool isActive: contractsPage.__canGive && contractsPage.__checkedCount > 0
+
+				text: qsTr("Give to ticked (%1)").arg(contractsPage.__checkedCount)
+				font.pixelSize: Style.fontSizeM
+				font.bold: true
+				color: giveTickedCommand.isActive ? Style.linkColor : Style.inactiveTextColor
+				opacity: giveTickedCommand.isActive ? 1.0 : 0.5
+
+				MouseArea {
+					anchors.fill: parent
+					enabled: giveTickedCommand.isActive
+					cursorShape: giveTickedCommand.isActive ? Qt.PointingHandCursor : Qt.ArrowCursor
+					onClicked: {
+						contractsPage.giveChecked()
+					}
+				}
+			}
+
+			Text {
+				id: giveAllCommand
+
+				readonly property bool isActive: contractsPage.__canGive && contractsPage.__notGivenCount > 0
+
 				text: qsTr("Give to all found (%1)").arg(contractsPage.__notGivenCount)
-				tooltipText: qsTr("Every party that matches the filter and has not the template yet, on all pages")
-				enabled: contractsPage.__canGive && contractsPage.__notGivenCount > 0
-				onClicked: {
-					contractsPage.giveAllMatching()
+				font.pixelSize: Style.fontSizeM
+				font.bold: true
+				color: giveAllCommand.isActive ? Style.linkColor : Style.inactiveTextColor
+				opacity: giveAllCommand.isActive ? 1.0 : 0.5
+
+				MouseArea {
+					anchors.fill: parent
+					enabled: giveAllCommand.isActive
+					cursorShape: giveAllCommand.isActive ? Qt.PointingHandCursor : Qt.ArrowCursor
+					onClicked: {
+						contractsPage.giveAllMatching()
+					}
 				}
 			}
 		}
 	}
 
-	// Row 2: ticking on the left, the state of the giving on the right, under its buttons
+	// The filters on the left, the state of the giving on the right
 	Item {
-		id: statusBar
+		id: filterLine
 
-		anchors.top: toolbar.bottom
+		anchors.top: searchLine.bottom
 		anchors.topMargin: Style.marginM
-		anchors.left: toolbar.left
-		anchors.right: toolbar.right
+		anchors.left: searchLine.left
+		anchors.right: searchLine.right
 
-		height: Math.max(tickRow.height, statusRow.height)
+		height: Style.controlHeightM
 
 		Row {
-			id: tickRow
-
 			anchors.left: parent.left
 			anchors.verticalCenter: parent.verticalCenter
-			spacing: Style.marginL
+			spacing: Style.marginXL
 
-			Text {
-				text: qsTr("Tick the page")
-				font.pixelSize: Style.fontSizeM
-				color: tickPageMouse.enabled ? Style.linkColor : Style.inactiveTextColor
+			SwitchCustom {
+				id: notGivenSwitch
+				anchors.verticalCenter: parent.verticalCenter
+				height: Style.controlHeightS
+				text: qsTr("Without the template")
+				checked: true
 
-				MouseArea {
-					id: tickPageMouse
-					anchors.fill: parent
-					enabled: !contractsPage.__isGiving && contractsPage.__rows.length > 0
-					cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-					onClicked: {
-						contractsPage.checkPage(true)
-					}
+				onCheckedChanged: {
+					contractsPage.refresh()
 				}
 			}
 
-			Text {
-				text: qsTr("Tick none")
-				font.pixelSize: Style.fontSizeM
-				color: tickNoneMouse.enabled ? Style.linkColor : Style.inactiveTextColor
+			SwitchCustom {
+				id: inRoleSwitch
+				anchors.verticalCenter: parent.verticalCenter
+				height: Style.controlHeightS
+				text: qsTr("In this role only")
 
-				MouseArea {
-					id: tickNoneMouse
-					anchors.fill: parent
-					enabled: !contractsPage.__isGiving && contractsPage.__checkedCount > 0
-					cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-					onClicked: {
-						contractsPage.checkPage(false)
-					}
+				onCheckedChanged: {
+					contractsPage.refresh()
 				}
 			}
 		}
 
 		Row {
-			id: statusRow
-
 			anchors.right: parent.right
 			anchors.verticalCenter: parent.verticalCenter
 			spacing: Style.marginM
@@ -379,72 +380,58 @@ Item {
 		}
 	}
 
-	Table {
+	SimpleCollectionTable {
 		id: targetsTable
 
-		anchors.top: statusBar.bottom
-		anchors.topMargin: Style.marginM
+		anchors.top: filterLine.bottom
 		anchors.left: parent.left
 		anchors.leftMargin: Style.marginL
 		anchors.right: parent.right
 		anchors.rightMargin: Style.marginL
-		anchors.bottom: pagination.top
-		anchors.bottomMargin: Style.marginM
-
-		selectable: false
-		elements: contractsPage.__rows
-	}
-
-	// The headers stay: the empty list says so under them
-	BaseText {
-		anchors.top: targetsTable.top
-		anchors.topMargin: targetsTable.headerHeight + Style.marginXL
-		anchors.horizontalCenter: targetsTable.horizontalCenter
-		visible: !contractsPage.__isLoading && contractsPage.__rows.length === 0
-		text: qsTr("Nothing found")
-		color: Style.inactiveTextColor
-	}
-
-	Pagination {
-		id: pagination
-
 		anchors.bottom: parent.bottom
-		anchors.bottomMargin: Style.marginL
-		anchors.horizontalCenter: parent.horizontalCenter
 
-		onCurrentIndexChanged: {
-			contractsPage.refresh()
+		horizontalMargin: 0
+		maximumWidth: targetsTable.width
+		filterEnabled: false
+		selectionEnabled: false
+		actionHandler: contractsPage
+		model: contractsPage.__rows
+		columnIds: ["isChecked", "contract", "party", "role", "state", "result"]
+		columnNames: ["", qsTr("Contract"), qsTr("Party"), qsTr("Role"), qsTr("State"), qsTr("Template")]
+		columnDelegateIds: ["isChecked"]
+		columnDelegateComponents: [checkedCellComp]
+		emptyText: qsTr("Nothing found")
+		initialLoading: contractsPage.__isLoading && contractsPage.__rows.length === 0
+		loadingMore: contractsPage.__isLoadingMore
+
+		onLoadMoreRequested: {
+			contractsPage.__loadMore()
 		}
-
-		onCountElementsChanged: {
-			contractsPage.__refreshFromStart()
-		}
-	}
-
-	TableHeaders {
-		id: targetsHeaders
 
 		Component.onCompleted: {
-			addHeader("isChecked", "", false, false)
-			addHeader("contract", qsTr("Contract"), false, false)
-			addHeader("party", qsTr("Party"), false, false)
-			addHeader("role", qsTr("Role"), false, false)
-			addHeader("state", qsTr("State"), false, false)
-			addHeader("result", qsTr("Template"), false, false)
-			targetsTable.setColumnContentById("isChecked", checkedCellComp)
-			targetsTable.headers = targetsHeaders
+			columnWidthTimer.start()
+		}
+	}
 
-			// The check box needs a narrow column, the contract and the result the widest ones
-			targetsTable.setWidth()
-			let checkedIndex = targetsTable.getHeaderIndex("isChecked")
-			let contractIndex = targetsTable.getHeaderIndex("contract")
-			let resultIndex = targetsTable.getHeaderIndex("result")
-			if (checkedIndex >= 0 && targetsTable.widthDecorator.getItemsCount() > Math.max(checkedIndex, contractIndex, resultIndex)){
-				targetsTable.widthDecorator.setData("Width", Style.controlHeightM + 2 * Style.marginM, checkedIndex)
-				targetsTable.widthDecorator.setData("WidthPercent", -1, checkedIndex)
-				targetsTable.widthDecorator.setData("WidthPercent", 30, contractIndex)
-				targetsTable.widthDecorator.setData("WidthPercent", 25, resultIndex)
-				targetsTable.setWidth()
+	// The check box needs a narrow column, the contract and the result the widest ones.
+	// Applied once SimpleCollectionTable has built its headers.
+	Timer {
+		id: columnWidthTimer
+
+		interval: 0
+
+		onTriggered: {
+			var table = targetsTable.table
+			table.setWidth()
+			var checkedIndex = table.getHeaderIndex("isChecked")
+			var contractIndex = table.getHeaderIndex("contract")
+			var resultIndex = table.getHeaderIndex("result")
+			if (checkedIndex >= 0 && table.widthDecorator.getItemsCount() > Math.max(checkedIndex, contractIndex, resultIndex)) {
+				table.widthDecorator.setData("Width", Style.controlHeightM + 2 * Style.marginM, checkedIndex)
+				table.widthDecorator.setData("WidthPercent", -1, checkedIndex)
+				table.widthDecorator.setData("WidthPercent", 30, contractIndex)
+				table.widthDecorator.setData("WidthPercent", 25, resultIndex)
+				table.setWidth()
 			}
 		}
 	}

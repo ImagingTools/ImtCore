@@ -16917,14 +16917,6 @@
         <translation>?????? ? ???? ????</translation>
     </message>
     <message>
-        <source>Tick the page</source>
-        <translation>???????? ????????</translation>
-    </message>
-    <message>
-        <source>Tick none</source>
-        <translation>????? ???</translation>
-    </message>
-    <message>
         <source>Giving...</source>
         <translation>??????...</translation>
     </message>
@@ -16969,16 +16961,16 @@
         <translation>Выдать всем найденным (%1)</translation>
     </message>
     <message>
-        <source>Every party that matches the filter and has not the template yet, on all pages</source>
-        <translation>Всем сторонам, подходящим под фильтр и ещё без шаблона, на всех страницах</translation>
-    </message>
-    <message>
         <source>Nothing found</source>
         <translation>Ничего не найдено</translation>
     </message>
     <message>
         <source>Choose permissions</source>
         <translation>Выбрать права</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Сбросить</translation>
     </message>
 </context>
 <context>

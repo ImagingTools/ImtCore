@@ -16375,14 +16375,6 @@
         <translation>Nur in dieser Rolle</translation>
     </message>
     <message>
-        <source>Tick the page</source>
-        <translation>Seite markieren</translation>
-    </message>
-    <message>
-        <source>Tick none</source>
-        <translation>Keine markieren</translation>
-    </message>
-    <message>
         <source>Giving...</source>
         <translation>Wird vergeben...</translation>
     </message>
@@ -16427,16 +16419,16 @@
         <translation>An alle Gefundenen vergeben (%1)</translation>
     </message>
     <message>
-        <source>Every party that matches the filter and has not the template yet, on all pages</source>
-        <translation>Jede Partei, die dem Filter entspricht und die Vorlage noch nicht hat, auf allen Seiten</translation>
-    </message>
-    <message>
         <source>Nothing found</source>
         <translation>Nichts gefunden</translation>
     </message>
     <message>
         <source>Choose permissions</source>
         <translation>Berechtigungen wählen</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Zurücksetzen</translation>
     </message>
 </context>
 <context>
