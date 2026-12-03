@@ -136,8 +136,9 @@ sdl::V1_0::imtbase::CGetFileSystemEntriesPayload CFileSystemControllerComp::OnGe
 			entry.path = domainEntry.path;
 			entry.entryType = ToSdlEntryType(domainEntry.type);
 			entry.size = domainEntry.size;
+			// In UTC, as the schema says: a provider gives the local time of its machine
 			if (domainEntry.lastModified.isValid()){
-				entry.lastModified = domainEntry.lastModified.toString(Qt::ISODate);
+				entry.lastModified = domainEntry.lastModified.toUTC().toString(Qt::ISODate);
 			}
 			// Drive-only capacity
 			if (domainEntry.totalBytes >= 0){

@@ -135,11 +135,13 @@ private slots:
 	void MissingProviderFailsTest();
 	void ProviderErrorIsPropagatedTest();
 	void HappyPathMapsPayloadTest();
+	void LocalLastModifiedIsSentInUtcTest();
 	void LargeSizesAreNotTruncatedTest();
 	void PermissionDeniedCreateResponseTest();
 	void DownloadLinkWithoutProviderIsRefusedTest();
 	void DownloadLinkMapsAllFieldsTest();
 	void DownloadLinkOmitsUnknownFieldsTest();
+	void DownloadLinkOfAnEmptyFileHasSizeTest();
 	void DownloadLinkProviderErrorIsPropagatedTest();
 	void DownloadLinkFailureWithoutMessageIsAnErrorTest();
 };
