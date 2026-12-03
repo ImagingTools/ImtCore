@@ -77,15 +77,17 @@ protected:
 private:
 	/**
 		The current token, or the token of a new sign-in; a token of another login or password is not used.
+		The login and the password are read once: a request that waits for the sign-in of another account takes neither
+		its token nor its failure, it signs in itself.
 		\return empty on failure
 	*/
 	QByteArray ObtainToken(QString& error);
 	/**
-		Signs in with the current login and password and keeps the outcome. It is called with stateLocker locked
+		Signs in with the login and the password and keeps the outcome. It is called with stateLocker locked
 		and unlocks it for the time of the request.
 		\return the new token, empty on failure
 	*/
-	QByteArray SignIn(QMutexLocker<QMutex>& stateLocker, QString& error);
+	QByteArray SignIn(const QString& login, const QString& password, QMutexLocker<QMutex>& stateLocker, QString& error);
 	/**
 		Sends the sign-in request; it touches no state of the session.
 		\param isRefused [OUTPUT] - the remote server refused the login and the password (not a failed connection)
@@ -110,7 +112,8 @@ private:
 	QThread* m_signInThreadPtr = nullptr;
 	QWaitCondition m_signInFinished;
 	quint64 m_finishedSignInCount = 0;
-	// Why the last sign-in failed; empty after a successful one
+	// The login and the password of the last sign-in (hashed), and why it failed; the error is empty after a successful one
+	QByteArray m_lastSignInCredentialsHash;
 	QString m_lastSignInError;
 	// The login and the password the remote server refused (hashed), and why; they are not sent again before the deadline
 	QByteArray m_refusedCredentialsHash;
