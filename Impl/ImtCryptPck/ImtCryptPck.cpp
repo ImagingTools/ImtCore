@@ -46,6 +46,11 @@ I_EXPORT_COMPONENT(
 			"Secret Protection DPAPI");
 
 I_EXPORT_COMPONENT(
+			AesGcmSecretProtector,
+			"Authenticated AES-256-GCM protection of a secret with a key from the environment",
+			"Secret Protection AES GCM");
+
+I_EXPORT_COMPONENT(
 			ProtectedTextParam,
 			"Secret text parameter stored protected by a secret protector, e.g. an API key in the server settings",
 			"Secret Text Parameter Protected Password API Key");
@@ -82,4 +87,3 @@ I_EXPORT_COMPONENT(
 
 
 } // namespace ImtCryptPck
-

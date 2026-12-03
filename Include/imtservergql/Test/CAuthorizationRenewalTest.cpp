@@ -536,13 +536,15 @@ public:
 	QByteArrayList permissions{"/Read"};
 	QByteArray productId;
 	QByteArray clientProductId;
+	// A user the store gives with the token, whatever kind it is of
+	QByteArray storedUserId;
 	bool isValid = true;
 	bool isCheckFailed = false;
 
 	bool ValidateToken(const QByteArray& raw, QByteArray& user, QByteArray& id, QByteArrayList& scopes,
 				QByteArray* product, QByteArray* client, bool* failed) const override
 	{
-		user = clientProductId.isEmpty() ? s_userId : QByteArray();
+		user = !storedUserId.isEmpty() ? storedUserId : (clientProductId.isEmpty() ? s_userId : QByteArray());
 		id = raw;
 		scopes = permissions;
 		if (product != nullptr){
@@ -1772,6 +1774,41 @@ void CAuthorizationRenewalTest::TokenBoundariesAreCompared()
 	tokens.isValid = true;
 	tokens.isCheckFailed = true;
 	QCOMPARE(fixture.Renew(headers), Creator::AS_UNAVAILABLE);
+}
+
+
+void CAuthorizationRenewalTest::ServerTokenActsWithoutUser()
+{
+	CRenewalFixture fixture(CRenewalFixture::O_RECEIVER);
+	fixture.Role(s_roleId).SetLocalPermissions({"/Read", "/Write"});
+	fixture.User().SetRoles("Client", {s_roleId});
+	fixture.User().isAdmin = true;
+	fixture.serverTokens->permissions = {"/Read"};
+	// A store that gives a user for a NULL column, or holds one by mistake
+	fixture.serverTokens->storedUserId = s_userId;
+
+	imtgql::IGqlContext::Headers headers;
+	headers.insert(imtbase::s_productIdHeaderId, "Client");
+	headers.insert(imtbase::s_authenticationTokenHeaderId, "imt_srv_client");
+
+	// A request, a new subscription and an established one are built alike
+	for (const int built : {0, 1, 2}){
+		Creator::ContextCreationError error;
+		Creator::AuthorizationState state = Creator::AS_UNAVAILABLE;
+		const imtgql::IGqlContextUniquePtr contextPtr = built != 0
+					? fixture.authentication->RenewGqlContext(headers, built == 2, state, error)
+					: fixture.authentication->CreateGqlContext(headers, error);
+		imtgql::CGqlRequestContextManager::Clear();
+		QVERIFY2(contextPtr.IsValid(), qPrintable(error.message));
+
+		// The server acts as itself, with the scopes of its token only
+		QVERIFY(contextPtr->GetUserId().isEmpty());
+		QCOMPARE(contextPtr->GetPrincipalKind(), imtgql::IGqlContext::PK_SERVICE);
+		QCOMPARE(contextPtr->GetServerProductId(), QByteArray("Client"));
+		QVERIFY(contextPtr->GetUserInfo() != nullptr);
+		QCOMPARE(contextPtr->GetUserInfo()->IsAdmin(), false);
+		QCOMPARE(imtservergql::GetUserPermissions(*contextPtr), QByteArrayList({"/Read"}));
+	}
 }
 
 

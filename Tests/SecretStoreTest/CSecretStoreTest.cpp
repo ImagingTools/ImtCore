@@ -1083,6 +1083,35 @@ void CSecretStoreTest::testStore_SecondInstanceSharesTheFile()
 }
 
 
+void CSecretStoreTest::testStore_AddKeepsExistingSecret()
+{
+	QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	const QString filePath = dir.filePath("store.json");
+	CStoreFixture first(filePath);
+	CStoreFixture second(filePath);
+
+	QVERIFY(first.store->AddSecret("mfa/key", "first key"));
+	second.source->m_key = first.source->m_key;
+
+	// Another instance on the same file finds it and keeps it; a replacement is refused, not merged
+	QVERIFY(!second.store->AddSecret("mfa/key", "second key"));
+	QVERIFY(!first.store->AddSecret("mfa/key", "first again"));
+
+	QByteArray secret;
+	QCOMPARE(second.store->GetSecret("mfa/key", secret), Store::RR_FOUND);
+	QCOMPARE(secret, QByteArray("first key"));
+
+	// SetSecret still replaces
+	QVERIFY(first.store->SetSecret("mfa/key", "replaced"));
+	QCOMPARE(second.store->GetSecret("mfa/key", secret), Store::RR_FOUND);
+	QCOMPARE(secret, QByteArray("replaced"));
+
+	QVERIFY(!first.store->AddSecret("bad name!", "value"));
+	QVERIFY(!QFile::exists(filePath + ".lock"));
+}
+
+
 void CSecretStoreTest::testStore_LimitsAreKept()
 {
 	QTemporaryDir dir;
@@ -1315,7 +1344,7 @@ void CSecretStoreTest::testDatabaseSettings_PasswordInParam()
 	settings->SetIdAttr("DbName", "puma");
 	settings->SetIdAttr("DbPath", "");
 	settings->SetIdAttr("UserName", "puma");
-	settings->SetIdAttr("Pasword", "password from the composition");
+	settings->SetIdAttr("Password", "password from the composition");
 	settings->SetIdAttr("HostName", "localhost");
 	settings->SetIntAttr("Port", 5432);
 	settings->SetBoolAttr("UseSSL", false);

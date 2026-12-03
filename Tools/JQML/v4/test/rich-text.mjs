@@ -21,6 +21,10 @@ Item {
 	property alias label: label
 	property alias plain: plain
 	property alias below: below
+	property alias follower: follower
+	property alias edit: edit
+	property int kept: Text.AutoText
+	property var formats: [Text.AutoText, TextEdit.RichText, Qt.StyledText]
 
 	MouseArea {
 		id: below
@@ -41,6 +45,18 @@ Item {
 		y: 100
 		font.pixelSize: 20
 		text: "<b>x</b>"
+	}
+	Text {
+		id: follower
+		y: 200
+		textFormat: root.kept
+		text: "<b>x</b>"
+	}
+	TextEdit {
+		id: edit
+		y: 240
+		width: 100
+		textFormat: root.kept
 	}
 }
 `,
@@ -172,6 +188,12 @@ label.text = '<b>a</b>';
 check('AutoText finds the markup', label.$kind(), 'styled');
 label.text = 'a < b';
 check('and a text that has none', label.$kind(), 'plain');
+
+// the formats are the numbers of Qt: an int property holds them, and a Text or TextEdit bound to it follows
+check('the formats are numbers', [root.kept, Array.from(root.formats)], [2, [2, 1, 4]]);
+check('a text bound to an int property', [root.follower.textFormat, root.follower.$kind()], [2, 'styled']);
+root.kept = 1; // Text.RichText
+check('follows it, and so does a TextEdit', [root.follower.$kind(), root.edit.textFormat, root.edit.$rich], ['rich', 1, true]);
 
 check('nothing failed', engine.errors.length, 0);
 console.log(failures === 0 ? 'All good' : `${failures} failed`);

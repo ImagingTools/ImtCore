@@ -166,6 +166,85 @@ void CTicketPermissionsTest::testHasTicketVisibility_NoAccess()
 	QVERIFY(!imtdeskgql::HasTicketVisibility(m_contextPtr, m_ticketPtr, m_reporterGroupsPtr));
 }
 
+void CTicketPermissionsTest::testHasTicketVisibility_ViewAllPermission()
+{
+	// Unrelated user holding the view-all permission sees the ticket
+	m_userInfoPtr->groups = {"group-x"};
+	m_reporterGroupsPtr->groups = {"group-y"};
+	m_userInfoPtr->permissions = {"/SupportTickets/ViewAll"};
+	QVERIFY(imtdeskgql::HasTicketVisibility(m_contextPtr, m_ticketPtr, m_reporterGroupsPtr, "/SupportTickets/ViewAll"));
+}
+
+void CTicketPermissionsTest::testHasTicketVisibility_ViewAllPermissionNotConfigured()
+{
+	// Without a configured permission id the held permission gives nothing
+	m_userInfoPtr->permissions = {"/SupportTickets/ViewAll"};
+	QVERIFY(!imtdeskgql::HasTicketVisibility(m_contextPtr, m_ticketPtr, m_reporterGroupsPtr));
+}
+
+
+// --- CanAssignOthers / AreOtherAssigneesChanged ---
+
+void CTicketPermissionsTest::testCanAssignOthers_NoPermissionConfigured()
+{
+	QVERIFY(imtdeskgql::CanAssignOthers(m_contextPtr, QByteArray()));
+}
+
+void CTicketPermissionsTest::testCanAssignOthers_WithPermission()
+{
+	m_userInfoPtr->permissions = {"/SupportTickets/Assign"};
+	QVERIFY(imtdeskgql::CanAssignOthers(m_contextPtr, "/SupportTickets/Assign"));
+}
+
+void CTicketPermissionsTest::testCanAssignOthers_WithoutPermission()
+{
+	QVERIFY(!imtdeskgql::CanAssignOthers(m_contextPtr, "/SupportTickets/Assign"));
+}
+
+void CTicketPermissionsTest::testAreOtherAssigneesChanged_SelfOnly()
+{
+	// Taking a ticket oneself or giving it back is not assigning others
+	QVERIFY(!imtdeskgql::AreOtherAssigneesChanged(m_contextPtr, {"other"}, {"other", m_currentUserId}));
+	QVERIFY(!imtdeskgql::AreOtherAssigneesChanged(m_contextPtr, {m_currentUserId}, {}));
+}
+
+void CTicketPermissionsTest::testAreOtherAssigneesChanged_OtherAdded()
+{
+	QVERIFY(imtdeskgql::AreOtherAssigneesChanged(m_contextPtr, {m_currentUserId}, {m_currentUserId, "other"}));
+}
+
+void CTicketPermissionsTest::testAreOtherAssigneesChanged_OtherRemoved()
+{
+	QVERIFY(imtdeskgql::AreOtherAssigneesChanged(m_contextPtr, {"other"}, {}));
+}
+
+
+// --- CanScheduleTickets ---
+
+void CTicketPermissionsTest::testCanScheduleTickets_NoPermissionConfigured()
+{
+	// Without a configured permission the earlier rules apply
+	QVERIFY(imtdeskgql::CanScheduleTickets(m_contextPtr, QByteArray()));
+}
+
+void CTicketPermissionsTest::testCanScheduleTickets_Admin()
+{
+	m_userInfoPtr->isAdmin = true;
+	QVERIFY(imtdeskgql::CanScheduleTickets(m_contextPtr, "/SupportTickets/Schedule"));
+}
+
+void CTicketPermissionsTest::testCanScheduleTickets_WithPermission()
+{
+	m_userInfoPtr->permissions << "/SupportTickets/Schedule";
+	QVERIFY(imtdeskgql::CanScheduleTickets(m_contextPtr, "/SupportTickets/Schedule"));
+}
+
+void CTicketPermissionsTest::testCanScheduleTickets_WithoutPermission()
+{
+	m_userInfoPtr->permissions << "/SupportTickets/Assign";
+	QVERIFY(!imtdeskgql::CanScheduleTickets(m_contextPtr, "/SupportTickets/Schedule"));
+}
+
 
 // --- CanEditTicket ---
 

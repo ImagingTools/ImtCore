@@ -23,6 +23,8 @@ private slots:
 	void OrganizationPermissionsAreCompared();
 	void TokenBoundariesAreCompared_data();
 	void TokenBoundariesAreCompared();
+	// A user stored with the token of a server does not act through it
+	void ServerTokenActsWithoutUser();
 	void ExpiredAccessToken_data();
 	void ExpiredAccessToken();
 	void SessionCheckCrossesNetwork_data();

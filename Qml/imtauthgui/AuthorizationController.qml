@@ -27,6 +27,10 @@ QtObject {
 	signal loginFailed(string message);
 	// The credentials are right, but the password has expired and must be changed before the login
 	signal passwordChangeRequired();
+	// The password was right; the sign-in waits for the code of the second factor (mfaCode)
+	signal mfaRequired();
+	// The password was right; a second factor must be set up first (MfaApiClient)
+	signal mfaSetupRequired();
 	
 	signal loggedIn();
 	signal loggedOut();
@@ -997,6 +1001,14 @@ QtObject {
 		onPasswordExpired: {
 			root.passwordChangeRequired();
 		}
+
+		onMfaRequired: {
+			root.mfaRequired();
+		}
+
+		onMfaSetupRequired: {
+			root.mfaSetupRequired();
+		}
 	}
 	
 	function readDataFromStorage(){
@@ -1224,9 +1236,13 @@ QtObject {
 		}
 	}
 	
+	// Code of the second factor sent with the next login; the page sets it when the server asks for it
+	property string mfaCode: ""
+
 	function login(login, password){
 		root.__sessionGeneration++
-		userTokenProvider.authorization(login, password)
+		userTokenProvider.authorization(login, password, root.mfaCode)
+		root.mfaCode = ""
 	}
 	
 	function getUserMode(){

@@ -101,6 +101,8 @@ same machine only.
 ```
 
 - Names: 1 to 128 characters, letters, digits and `. _ - /`.
+- `SetSecret` stores or replaces a secret. `AddSecret` stores it only if the store holds none of this name, under the
+  lock of the file, so of several processes creating the same key only the first one keeps it and all read that one.
 - Back up the store file together with the master key. Neither is of use without the other.
 
 ## Wiring
@@ -129,6 +131,7 @@ It takes the place of the parameter that held the value in plain text; the readi
 | JWT key | `jwt/key` | `ImtAuthVoce/JwtSessionController`: `SecretKey` (`Name` tag, 32 random bytes, no migration) replaces the UUID | set the exported `SecretStore` |
 | Database password | `database/password` | `DatabaseAccessSettings.PasswordParam`, exported as `DatabasePasswordParam` from `ServerSettings`, `PreferencesDatabase`, `ServerPageDataModel` | add a `SecretParam` and set the export |
 | OIDC client secret | `oidc/<provider>/client-secret` | `ClientSecretParam` of the provider | add a `SecretParam` |
+| Key of the second factors | `mfa/key` | `ImtAuthVoce/MfaManager`: `SecretStore` (32 random bytes, created at the first enrollment with `AddSecret`) | set the exported `SecretStore` |
 
 Without `SecretStore` a `SecretParam` is an ordinary parameter (value in memory and in the settings file), so the
 SMTP and JWT composites behave as before until a product connects the store; an existing `key.xml` stays the key.
@@ -147,7 +150,7 @@ Behaviour of `SecretParam`:
 
 `DatabaseAccessSettings` with `PasswordParam`:
 
-- The password of the composition (`Pasword` attribute) goes to the parameter once if it holds none; remove it
+- The password of the composition (`Password` attribute) goes to the parameter once if it holds none; remove it
   from the composition afterwards and set the real password with `SecretStoreTool set database/password`.
 - A password in an old settings file or in a copy from the settings page goes to the parameter; settings files
   hold none. If the store refuses it, it stays in the settings and is used, so the database stays reachable.
@@ -289,6 +292,6 @@ DPAPI of the account).
 
 1. Done: `ISecretStore`, envelope encryption, file store, master key of Windows, macOS and Linux.
 2. Done: recovery file, rotation, `SecretStoreTool`, and store-backed parameters for database and SMTP passwords,
-   JWT keys and OIDC client secrets. Next: product wiring, LDAP passwords and the key of the second factor (MFA).
+   JWT keys and OIDC client secrets; the key of the second factor (MFA). Next: product wiring, LDAP passwords.
 3. Done: master key in an HSM or TPM on Linux (PKCS#11), a Windows TPM (CNG Platform Crypto Provider) or
    Vault/OpenBao Transit as further `IKeyWrapper`s. Open: a store in the database for clusters.

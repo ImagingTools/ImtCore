@@ -17,10 +17,56 @@ type UpdateTicketInput {
 	ticket: TicketData!
 }
 
+type TicketHistoryItem {
+	id: ID
+	userId: ID
+	userName: String
+	actionTypeId: String
+	actionName: String
+	description: String
+	timestamp: String
+}
+
+input TicketHistoryInput {
+	ticketId: ID!
+}
+
+type TicketHistoryPayload {
+	items: [TicketHistoryItem]
+}
+
+input AddTicketResultInput {
+	ticketId: ID!
+	content: String!
+	workflowStatus: TicketWorkflowStatus
+}
+
+type AddTicketResultPayload {
+	success: Boolean
+	workflowStatus: TicketWorkflowStatus
+}
+
+input AssignTicketInput {
+	ticketId: ID!
+	assigneeIds: [ID]
+	startDate: String
+	dueDate: String
+	priority: TicketPriority
+	workflowStatus: TicketWorkflowStatus
+}
+
+type AssignTicketPayload {
+	success: Boolean
+	workflowStatus: TicketWorkflowStatus
+}
+
 type Query {
 	GetTicketRepresentation(input: DocumentId): TicketData!
+	TicketHistory(input: TicketHistoryInput): TicketHistoryPayload!
 }
 
 type Mutation {
 	UpdateTicketFromRepresentation(input: UpdateTicketInput): DocumentOperationStatus!
+	AddTicketResult(input: AddTicketResultInput): AddTicketResultPayload!
+	AssignTicket(input: AssignTicketInput): AssignTicketPayload!
 }

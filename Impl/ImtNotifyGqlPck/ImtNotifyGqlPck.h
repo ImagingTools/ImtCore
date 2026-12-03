@@ -10,6 +10,8 @@
 #include <imtnotifygql/CNotificationPublisherComp.h>
 #include <imtnotifygql/CRemoteNotificationsControllerComp.h>
 #include <imtnotifygql/CRemoteNotificationSenderComp.h>
+#include <imtnotifygql/CRelayedNotificationPublisherComp.h>
+#include <imtnotifygql/CRelayedNotificationReceiverComp.h>
 
 
 /**
@@ -24,6 +26,8 @@ typedef imtnotifygql::CNotificationCollectionControllerComp NotificationCollecti
 typedef imtnotifygql::CNotificationPublisherComp NotificationPublisher;
 typedef imtnotifygql::CRemoteNotificationsControllerComp RemoteNotificationsController;
 typedef imtnotifygql::CRemoteNotificationSenderComp RemoteNotificationSender;
+typedef imtnotifygql::CRelayedNotificationPublisherComp RelayedNotificationPublisher;
+typedef imtnotifygql::CRelayedNotificationReceiverComp RelayedNotificationReceiver;
 typedef imtnotify::CNotificationTypeComp NotificationType;
 typedef imtnotify::CNotificationTypeListComp NotificationTypeList;
 

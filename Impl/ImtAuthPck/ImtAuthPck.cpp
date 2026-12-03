@@ -86,6 +86,11 @@ I_EXPORT_COMPONENT(
 			"Connected Client Product Catalog");
 
 I_EXPORT_COMPONENT(
+			ServerEnrollmentStore,
+			"Servers of products that asked to be connected, pending until approved",
+			"Server Enrollment Store");
+
+I_EXPORT_COMPONENT(
 			CheckPermissionOr,
 			"Check Permission Or",
 			"Check Permission Or");
@@ -234,6 +239,16 @@ I_EXPORT_COMPONENT(
 			ExternalIdentityManager,
 			"Manager of the links between external provider accounts and users",
 			"External Identity Manager OIDC");
+
+I_EXPORT_COMPONENT(
+			MfaCredential,
+			"Second factor of a user: encrypted TOTP secret and hashed recovery codes",
+			"MFA TOTP Second Factor Credential");
+
+I_EXPORT_COMPONENT(
+			MfaManager,
+			"Second factor of the sign-in: TOTP (RFC 6238) and recovery codes",
+			"MFA TOTP Two-Factor Authentication Recovery");
 
 I_EXPORT_COMPONENT(
 			ExternalLoginController,

@@ -38,6 +38,19 @@ struct CipherContext
 } // anonymous namespace
 
 
+QByteArray CAuthenticatedEncryption::GenerateKey()
+{
+	QByteArray key(KEY_SIZE, Qt::Uninitialized);
+	if (RAND_bytes(reinterpret_cast<unsigned char*>(key.data()), KEY_SIZE) != 1){
+		OPENSSL_cleanse(key.data(), size_t(key.size()));
+
+		return QByteArray();
+	}
+
+	return key;
+}
+
+
 QByteArray CAuthenticatedEncryption::Encrypt(const QByteArray& key, const QByteArray& plainText, const QByteArray& associatedData)
 {
 	if (key.size() != KEY_SIZE){

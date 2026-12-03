@@ -70,8 +70,8 @@
                     <AttributeInfo Id="PasswordParam" Type="Reference" ExportId="DatabasePasswordParam">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
-                    <AttributeInfo Id="Pasword" Type="Id" ExportId="DefaultDatabasePassword">
-                        <Data IsEnabled="true" Value="root"/>
+                    <AttributeInfo Id="Password" Type="Id" ExportId="DefaultDatabasePassword">
+                        <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="Port" Type="Integer" ExportId="DefaultDatabasePort">
                         <Data IsEnabled="false"/>

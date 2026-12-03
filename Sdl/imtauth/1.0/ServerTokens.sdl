@@ -106,6 +106,36 @@ input UpdateServerTokenScopesInput {
 	scopes: [ID]
 }
 
+# A server of a product asks to be connected; it is known as <productId>-<clientId> once approved here.
+input RequestServerEnrollmentInput {
+	productId: ID!
+	clientId: ID!
+	productName: String
+	productVersion: String
+	# Generated once by the asking server: only the server that asked first gets the token.
+	secret: String!
+	# False when the server has no working token: an approved server is given a new one.
+	hasToken: Boolean
+}
+
+type RequestServerEnrollmentPayload {
+	# Pending, Approved or Rejected
+	status: String
+	clientProductId: ID
+	# Given once, after the approval, to a server without a working token.
+	token: ID
+	message: String
+}
+
+input SetServerEnrollmentStatusInput {
+	clientProductId: ID!
+	approved: Boolean!
+}
+
+type SetServerEnrollmentStatusPayload {
+	success: Boolean!
+}
+
 type Query {
 	GetServerTokenList (input: ServerTokenListInput!): ServerTokenList!
 	GetServerTokenReceiver (input: ServerTokenReceiverInput!): ServerTokenReceiver!
@@ -120,4 +150,7 @@ type Mutation {
 	DeleteServerToken (input: InputId!): DeleteServerTokenPayload!
 	UpdateServerTokenScopes (input: UpdateServerTokenScopesInput!): UpdateServerTokenScopesPayload!
 	AddServerTokenClient (input: AddServerTokenClientInput!): AddServerTokenClientPayload!
+	# Anonymous: the asking server proves itself by its secret.
+	RequestServerEnrollment (input: RequestServerEnrollmentInput!): RequestServerEnrollmentPayload!
+	SetServerEnrollmentStatus (input: SetServerEnrollmentStatusInput!): SetServerEnrollmentStatusPayload!
 }

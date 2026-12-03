@@ -50,6 +50,7 @@ public:
 	virtual MethodType GetMethodType() const;
 	virtual QByteArray GetBody() const override;
 	QHostAddress GetRemoteAddress() const;
+	void SetRemoteAddress(const QHostAddress& remoteAddress);
 
 	/**
 		Get the receiver of the body if the policy chose IHttpRequestBodyPolicy::BM_STREAM, otherwise \c nullptr. The body of such

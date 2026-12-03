@@ -18,6 +18,8 @@ ControlBase {
     property CollectionFilter complexFilter: CollectionFilter {}
     property DocCollectionFilter documentFilter: DocCollectionFilter {}
     property var enabledFilters: ({})
+    //! Optional controls of the view placed on the filter row, before the search field (e.g. a view mode switch)
+    property Component extraContent: null
     
     signal close()
     signal clear()
@@ -61,6 +63,18 @@ ControlBase {
     }
 
     function registerFieldFilterDelegate(filterId, filterDelegateComp){
+        filtersModel.append({id: filterId, comp:filterDelegateComp})
+    }
+
+    // Registers the delegate right after the one with afterFilterId; at the end if there is no such one
+    function registerFieldFilterDelegateAfter(filterId, filterDelegateComp, afterFilterId){
+        for (let i = 0; i < filtersModel.count; i++){
+            if (filtersModel.get(i).id === afterFilterId){
+                filtersModel.insert(i + 1, {id: filterId, comp:filterDelegateComp})
+                return
+            }
+        }
+
         filtersModel.append({id: filterId, comp:filterDelegateComp})
     }
 

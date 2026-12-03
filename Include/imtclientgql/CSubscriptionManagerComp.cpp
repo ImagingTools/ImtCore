@@ -59,6 +59,20 @@ void InsertServerToken(const QByteArray& serverToken, QJsonObject& headersObject
 
 
 /**
+	A server acting on its own is named by its token alone: the token of the user of a request and the product named for it stay here.
+*/
+void InsertServerPrincipal(const QByteArray& serverToken, QJsonObject& headersObject)
+{
+	RemoveHeader(headersObject, imtbase::s_authenticationTokenHeaderId);
+	RemoveHeader(headersObject, imtbase::s_productIdHeaderId);
+
+	if (!serverToken.isEmpty()){
+		headersObject[QString(imtbase::s_authenticationTokenHeaderId)] = QString(serverToken);
+	}
+}
+
+
+/**
 	The product and the language the request was resolved for, as the HTTP client sends them: a web client served by a
 	product server sends no product, the server knows it.
 */
@@ -197,7 +211,17 @@ bool CSubscriptionManagerComp::UnregisterSubscription(
 		}
 
 		if (foundIt->m_clients.isEmpty()){
-			SubscriptionUnregister(foundIt->m_request, subscriptionId);
+			// The server knows the subscription once it is sent over the connection, unless it refused it.
+			// Not for the subscriptions routed to the clients of this server (RequestManager): their WebSocket client
+			// does not handle a stop, and one sent to a client gone offline would only be reported as an error.
+			// Sent under the lock, like every frame of a subscription: it cannot overtake a "start" of ReregisterSubscriptions().
+			const bool isKnownToServer = m_subscriptionSenderCompPtr.IsValid()
+						&& foundIt->m_isRegistrationSent
+						&& foundIt->m_status != IGqlSubscriptionClient::SS_REFUSED;
+			if (isKnownToServer){
+				SubscriptionUnregister(foundIt->m_request, subscriptionId);
+			}
+
 			m_registeredClients.erase(foundIt);
 		}
 	}
@@ -480,6 +504,9 @@ QFuture<CSubscriptionManagerComp::GqlResult> CSubscriptionManagerComp::SendReque
 		InsertContextHeaders(*contextPtr, headersObject);
 	}
 	InsertServerToken(GetServerToken(), headersObject);
+	if (IsServerPrincipal(contextPtr)){
+		InsertServerPrincipal(GetServerToken(), headersObject);
+	}
 	dataObject["headers"] = headersObject;
 
 	const QByteArray queryData = QJsonDocument(dataObject).toJson(QJsonDocument::Compact);
@@ -602,7 +629,10 @@ bool CSubscriptionManagerComp::SubscriptionRegister(const imtgql::CGqlRequest& s
 	// its token is the one that was current back then. The server authenticates
 	// every registration, so a re-registration after a refresh has to present the
 	// token that is current now, not the captured one.
-if (m_accessTokenProviderCompPtr.IsValid()){
+	if (IsServerPrincipal(contextPtr)){
+		InsertServerPrincipal(GetServerToken(), headersObject);
+	}
+	else if (m_accessTokenProviderCompPtr.IsValid()){
 		const QByteArray accessToken = m_accessTokenProviderCompPtr->GetToken(QByteArray());
 		const QString authenticationTokenHeaderId(imtbase::s_authenticationTokenHeaderId);
 		if (accessToken.isEmpty()){
@@ -645,6 +675,9 @@ bool CSubscriptionManagerComp::SubscriptionUnregister(const imtgql::CGqlRequest&
 				headersObject[headerId] = QString(headers.value(headerId));
 			}
 		}
+	}
+	if (IsServerPrincipal(contextPtr)){
+		InsertServerPrincipal(GetServerToken(), headersObject);
 	}
 
 	unregisterSubscription["headers"] = headersObject;
@@ -719,6 +752,16 @@ QByteArray CSubscriptionManagerComp::GetServerToken() const
 }
 
 
+bool CSubscriptionManagerComp::IsServerPrincipal(const imtgql::IGqlContext* contextPtr) const
+{
+	if (!*m_forwardUserTokenAttrPtr){
+		return true;
+	}
+
+	return contextPtr != nullptr && contextPtr->GetPrincipalKind() == imtgql::IGqlContext::PK_SERVICE;
+}
+
+
 void CSubscriptionManagerComp::ScheduleRefusedRetry() const
 {
 	if (m_isRefusedRetryScheduled.exchange(true)){
@@ -754,6 +797,9 @@ void CSubscriptionManagerComp::ReregisterSubscriptions() const
 		// Queue both frames while holding the registry lock so a final stop cannot
 		// overtake the new start and leave an untracked subscription on the server.
 		SubscriptionUnregister(it->m_request, it.key());
+		// The new "start" is under way, as in RetryRefusedSubscriptions(): a subscription refused before is known to
+		// the server again, and the last client that leaves before the answer stops it (UnregisterSubscription)
+		it->m_status = IGqlSubscriptionClient::SS_IN_REGISTRATION;
 		it->m_isRegistrationSent = SubscriptionRegister(it->m_request, it.key());
 	}
 }

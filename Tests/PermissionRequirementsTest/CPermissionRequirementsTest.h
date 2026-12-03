@@ -50,6 +50,7 @@ private Q_SLOTS:
 	void testRequirementsBeforeTokenIntersection();
 	void testTokenBoundaryCannotExpand();
 	void testPrincipalAndBoundaryCopyReset();
+	void testOnlySessionTokenOpensSessions();
 
 	// Matching of held and requested paths
 	void testBareIdIsNeverHeld();

@@ -40,12 +40,14 @@ ExternalLoginButton 1.0 ExternalLoginButton.qml
 ProfileNoticeBanner 1.0 ProfileNoticeBanner.qml
 RoleCollectionView 1.0 RoleCollectionView.qml
 ServerTokenApiClient 1.0 ServerTokenApiClient.qml
+MfaApiClient 1.0 MfaApiClient.qml
 ServerTokenPermissionsView 1.0 ServerTokenPermissionsView.qml
 ConnectedProductView 1.0 ConnectedProductView.qml
 ConnectedProductTokensPage 1.0 ConnectedProductTokensPage.qml
 UserCollectionView 1.0 UserCollectionView.qml
 UserGroupCollectionView 1.0 UserGroupCollectionView.qml
 ChangePasswordDialog 1.0 ChangePasswordDialog.qml
+MfaEnrollmentDialog 1.0 MfaEnrollmentDialog.qml
 PasswordInput 1.0 PasswordInput.qml
 UserGeneralEditor 1.0 UserGeneralEditor.qml
 AccountLockBanner 1.0 AccountLockBanner.qml

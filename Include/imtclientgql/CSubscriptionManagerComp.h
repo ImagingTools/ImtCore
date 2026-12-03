@@ -74,12 +74,16 @@ public:
 		I_ASSIGN_TO(m_accessTokenProviderModelCompPtr, m_accessTokenProviderCompPtr, false);
 		I_ASSIGN(m_requestTimeoutMsAttrPtr, "RequestTimeoutMs", "Async request timeout (ms)", false, 100000);
 		I_ASSIGN(m_serverCredentialCompPtr, "ServerCredentialProvider", "Token of this server, sent with every message to prove the product it comes through", false, "ServerCredentialProvider");
+		I_ASSIGN(m_forwardUserTokenAttrPtr, "ForwardUserToken", "Send the token of the user of a request on. Disabled, this server acts with its own token: the server behind it does not know the users of this one", true, true);
 	I_END_COMPONENT;
 
 	// reimplemented (imtclientgql::IGqlSubscriptionManager)
 	virtual QByteArray RegisterSubscription(
 			const imtgql::IGqlRequest& subscriptionRequest,
 			imtclientgql::IGqlSubscriptionClient& subscriptionClient) override;
+	/**
+		With a 'SubscriptionSender', the last client of a subscription ends it at the server as well (a "stop" message).
+	*/
 	virtual bool UnregisterSubscription(
 			const QByteArray& subscriptionId,
 			const imtclientgql::IGqlSubscriptionClient& subscriptionClient) override;
@@ -137,6 +141,11 @@ private:
 	QByteArray GetServerToken() const;
 
 	/**
+		The server acts with its own token: for its own subscriptions, and for all when it does not send the tokens of its users on.
+	*/
+	bool IsServerPrincipal(const imtgql::IGqlContext* contextPtr) const;
+
+	/**
 		A refused subscription is sent again after a while: the reason may be gone while the connection stays.
 	*/
 	void ScheduleRefusedRetry() const;
@@ -186,6 +195,7 @@ private:
 	I_REF(imod::IModel, m_accessTokenProviderModelCompPtr);
 	I_REF(imtrest::IProtocolEngine, m_engineCompPtr);
 	I_ATTR(int, m_requestTimeoutMsAttrPtr);
+	I_ATTR(bool, m_forwardUserTokenAttrPtr);
 	I_REF(IServerCredentialProvider, m_serverCredentialCompPtr);
 	mutable std::atomic<bool> m_isRefusedRetryScheduled = false;
 

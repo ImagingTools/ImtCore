@@ -801,6 +801,7 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ShowAuthoriza
 				"%6"
 				"<label for=\"login\">User name</label><input type=\"text\" id=\"login\" name=\"login\" autocomplete=\"username\" required>"
 				"<label for=\"password\">Password</label><input type=\"password\" id=\"password\" name=\"password\" autocomplete=\"current-password\" required>"
+				"<label for=\"code\">Code from your authenticator app, if two-factor authentication is on</label><input type=\"text\" id=\"code\" name=\"code\" autocomplete=\"one-time-code\" inputmode=\"numeric\">"
 				"<div class=\"buttons\"><button type=\"submit\" name=\"action\" value=\"deny\" formnovalidate>Deny</button>"
 				"<button type=\"submit\" name=\"action\" value=\"allow\" class=\"allow\">Allow</button></div>"
 				"</form></main></body></html>")
@@ -878,8 +879,21 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::CompleteAutho
 
 	// The page requires the check box when the acknowledgment is required; the sign-in itself enforces it
 	const bool isSystemUseNotificationAccepted = params.value("accept_notice") == "1";
+	const QString secondFactorCode = QString::fromUtf8(params.value("code")).trimmed();
 
-	const IOAuthUserAuthenticator::AuthenticationResult result = m_authenticatorPtr->Authenticate(login, password, pending.productId, isSystemUseNotificationAccepted);
+	const IOAuthUserAuthenticator::AuthenticationResult result = m_authenticatorPtr->Authenticate(
+				login,
+				password,
+				secondFactorCode,
+				pending.productId,
+				isSystemUseNotificationAccepted);
+	if (result.status == IOAuthUserAuthenticator::AS_SECOND_FACTOR_REQUIRED){
+		// Not a failed attempt: the password was right, the user is asked for the code
+		const QString message = result.message.isEmpty() ? QStringLiteral("Enter the code from your authenticator app.") : result.message;
+
+		return ShowAuthorizationPage(requestId, pending, message);
+	}
+
 	if (result.status != IOAuthUserAuthenticator::AS_OK || result.userId.isEmpty()){
 		// Only wrong credentials count: a failed check is not the fault of the user
 		bool isExhausted = false;

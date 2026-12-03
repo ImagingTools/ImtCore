@@ -17,6 +17,14 @@ CREATE TABLE IF NOT EXISTS "Tickets"
     "CreatedAt"      TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "UpdatedAt"      TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "ClosedAt"       TEXT,
-    "ResolvedAt"     TEXT
+    "ResolvedAt"     TEXT,
+    "WorkflowStatus" INTEGER NOT NULL DEFAULT 0,
+    "StartDate"      TEXT,
+    "DueDate"        TEXT,
+    "PlannedEffort"  INTEGER NOT NULL DEFAULT 0,
+    "SourceKind"     INTEGER NOT NULL DEFAULT 0,
+    "ConnectorId"    TEXT,
+    "ProjectId"      TEXT,
+    "InstalledProductId" TEXT
 );
 CREATE INDEX IF NOT EXISTS "IX_Tickets_ConversationId" ON "Tickets" ("ConversationId");

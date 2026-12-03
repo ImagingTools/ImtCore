@@ -307,6 +307,11 @@ Rectangle {
 			
 			canRecoveryPassword: thumbnailDecoratorContainer.canRecoveryPassword;
 			passwordPolicy: passwordPolicyProvider;
+			mfaApiClient: gqlMfaApiClient;
+
+			GqlBasedMfaApiClient {
+				id: gqlMfaApiClient;
+			}
 			
 			Component.onCompleted: {
 				Events.sendEvent("SetUserPanelEnabled", false);

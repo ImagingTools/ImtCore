@@ -98,6 +98,12 @@ QHostAddress CWebSocketRequest::GetRemoteAddress() const
 }
 
 
+void CWebSocketRequest::SetRemoteAddress(const QHostAddress& remoteAddress)
+{
+	m_remoteAddress = remoteAddress;
+}
+
+
 void CWebSocketRequest::SetBody(const QByteArray &body)
 {
 	this->m_body = body;

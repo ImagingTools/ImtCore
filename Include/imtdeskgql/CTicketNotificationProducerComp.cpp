@@ -145,7 +145,6 @@ void CTicketNotificationProducerComp::OnMessageAdded(const QByteArray& messageId
 	}
 
 	imtnotify::INotificationSender::Audience audience;
-	audience.productId = GetProductId();
 	audience.userIds = ticketPtr->GetAssigneeIds();
 	audience.userIds.prepend(ticketPtr->GetReporterId());
 
@@ -166,7 +165,10 @@ void CTicketNotificationProducerComp::OnMessageAdded(const QByteArray& messageId
 	message.groupKey = GetMessagesKey(ticketId);
 	message.dedupKey = QByteArrayLiteral("message:") + messageId;
 
-	m_notificationSenderCompPtr->Send(audience, message);
+	for (const auto& sender : GetSenders(GetSourceProductId(*ticketPtr))){
+		audience.productId = sender.second;
+		sender.first->Send(audience, message);
+	}
 }
 
 
@@ -187,11 +189,19 @@ void CTicketNotificationProducerComp::OnTicketChanged(const QByteArray& ticketId
 	}
 
 	const QByteArrayList currentAssignees = ticketPtr->GetAssigneeIds();
+	const QByteArray sourceProductId = GetSourceProductId(*ticketPtr);
 
 	QByteArrayList addedAssignees;
 	QByteArrayList removedAssignees;
 	{
 		QMutexLocker locker(&m_assigneesMutex);
+
+		if (sourceProductId.isEmpty()){
+			m_knownSourceProducts.remove(ticketId);
+		}
+		else{
+			m_knownSourceProducts.insert(ticketId, sourceProductId);
+		}
 
 		const bool isKnown = m_knownAssignees.contains(ticketId);
 		const QByteArrayList previousAssignees = m_knownAssignees.value(ticketId);
@@ -210,18 +220,20 @@ void CTicketNotificationProducerComp::OnTicketChanged(const QByteArray& ticketId
 		}
 	}
 
-	const QByteArray productId = GetProductId();
+	const QList<QPair<imtnotify::INotificationSender*, QByteArray>> senders = GetSenders(sourceProductId);
 
 	// A removed assignee has no access to the ticket any more: the assignment and the messages lead nowhere.
 	// The reporter keeps the access.
 	for (const QByteArray& assigneeId : std::as_const(removedAssignees)){
-		imtnotify::INotificationSender::Audience audience;
-		audience.productId = productId;
-		audience.userIds = {assigneeId};
+		for (const auto& sender : senders){
+			imtnotify::INotificationSender::Audience audience;
+			audience.productId = sender.second;
+			audience.userIds = {assigneeId};
 
-		m_notificationSenderCompPtr->Withdraw(audience, GetAssigneeKey(ticketId, assigneeId));
-		if (assigneeId != ticketPtr->GetReporterId()){
-			m_notificationSenderCompPtr->Withdraw(audience, GetMessagesKey(ticketId));
+			sender.first->Withdraw(audience, GetAssigneeKey(ticketId, assigneeId));
+			if (assigneeId != ticketPtr->GetReporterId()){
+				sender.first->Withdraw(audience, GetMessagesKey(ticketId));
+			}
 		}
 	}
 
@@ -236,14 +248,16 @@ void CTicketNotificationProducerComp::OnTicketChanged(const QByteArray& ticketId
 
 	// One notification per assignee: each one is withdrawn on its own when the assignee is removed
 	for (const QByteArray& assigneeId : std::as_const(addedAssignees)){
-		imtnotify::INotificationSender::Audience audience;
-		audience.productId = productId;
-		audience.userIds = {assigneeId};
-
 		message.groupKey = GetAssigneeKey(ticketId, assigneeId);
 		message.dedupKey = message.groupKey;
 
-		m_notificationSenderCompPtr->Send(audience, message);
+		for (const auto& sender : senders){
+			imtnotify::INotificationSender::Audience audience;
+			audience.productId = sender.second;
+			audience.userIds = {assigneeId};
+
+			sender.first->Send(audience, message);
+		}
 	}
 }
 
@@ -255,20 +269,24 @@ void CTicketNotificationProducerComp::OnTicketRemoved(const QByteArray& ticketId
 	}
 
 	QByteArrayList assigneeIds;
+	QByteArray sourceProductId;
 	{
 		QMutexLocker locker(&m_assigneesMutex);
 
 		assigneeIds = m_knownAssignees.take(ticketId);
+		sourceProductId = m_knownSourceProducts.take(ticketId);
 	}
 
 	// The notifications of a removed ticket lead nowhere
-	imtnotify::INotificationSender::Audience audience;
-	audience.productId = GetProductId();
-	for (const QByteArray& assigneeId : std::as_const(assigneeIds)){
-		m_notificationSenderCompPtr->Withdraw(audience, GetAssigneeKey(ticketId, assigneeId));
-	}
+	for (const auto& sender : GetSenders(sourceProductId)){
+		imtnotify::INotificationSender::Audience audience;
+		audience.productId = sender.second;
+		for (const QByteArray& assigneeId : std::as_const(assigneeIds)){
+			sender.first->Withdraw(audience, GetAssigneeKey(ticketId, assigneeId));
+		}
 
-	m_notificationSenderCompPtr->Withdraw(audience, GetMessagesKey(ticketId));
+		sender.first->Withdraw(audience, GetMessagesKey(ticketId));
+	}
 }
 
 
@@ -327,6 +345,25 @@ QString CTicketNotificationProducerComp::FindUserName(const QByteArray& userId) 
 QByteArray CTicketNotificationProducerComp::GetProductId() const
 {
 	return m_productIdAttrPtr.IsValid() ? *m_productIdAttrPtr : QByteArray();
+}
+
+
+QList<QPair<imtnotify::INotificationSender*, QByteArray>> CTicketNotificationProducerComp::GetSenders(const QByteArray& sourceProductId) const
+{
+	QList<QPair<imtnotify::INotificationSender*, QByteArray>> retVal;
+	retVal.append(qMakePair(m_notificationSenderCompPtr.GetPtr(), GetProductId()));
+
+	if (!sourceProductId.isEmpty() && sourceProductId != GetProductId() && m_sourceProductNotificationSenderCompPtr.IsValid()){
+		retVal.append(qMakePair(m_sourceProductNotificationSenderCompPtr.GetPtr(), sourceProductId));
+	}
+
+	return retVal;
+}
+
+
+QByteArray CTicketNotificationProducerComp::GetSourceProductId(const imtdesk::ISupportTicket& ticket)
+{
+	return (ticket.GetSourceKind() == imtdesk::ISupportTicket::SK_EXTERNAL) ? ticket.GetConnectorId() : QByteArray();
 }
 
 

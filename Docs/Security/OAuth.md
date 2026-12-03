@@ -43,6 +43,9 @@ Client                         Resource (e.g. /ProLife/mcp)          Authorizati
   requested resource and limited to the permissions the user could give a personal access token of that product
   at the sign-in (`GetUserPermissions`), outside of any organization and in each organization the user is an active
   member of; at each request the permissions are again limited to those the user has.
+- **No sessions from tokens**: a personal access token, an OAuth access token or the token of a server cannot open
+  a session or select an organization (`CreateNewSession`, `SelectTenant` need the token of a session:
+  `imtauthgql::IsSessionTokenRequest`). A session has no permission boundary, so the token would leave its own.
 - **Refresh token** (`imt_ort_<grant>.<secret>`) rotates at every use. The previous access token is deleted in one
   step with the check that the user did not revoke it (`IPersonalAccessTokenManager::DeleteActiveToken`): a token
   revoked meanwhile ends the grant instead, and a deletion that fails issues nothing. Any earlier refresh token of the
@@ -80,6 +83,9 @@ can follow the authorization form's cross-origin redirect.
 
 The form posts login and password to the server, which runs the GraphQL query `Authorization` of the application:
 lockout (`Docs/Security/AccountLockout.md`), disabled accounts, expired passwords and LDAP apply as in the client.
+An account with a second factor (`Docs/Security/MultiFactorAuthentication.md`) enters the code of its authenticator app
+or a recovery code in the optional code field; a right password without it shows the page again and is no failed
+attempt. An account that must still set up a second factor is asked to do that in the application first.
 The page shows the system use notification (`Docs/Security/SystemUseNotification.md`) and, when its acknowledgment
 is required, a required check box whose value goes to `Authorization` as `systemUseNotificationAccepted`.
 The requests run in the context of the application itself; the product of the resource is named only in the input of
@@ -118,7 +124,8 @@ server as issuer; the MCP servlet of the assistant does so (ImtCore#1208).
 
 ## Limitations
 
-- Sign-in with password only; external providers and a second factor are not offered on the page.
+- Sign-in with password and, if the account has one, a code of the second factor; external providers are not offered
+  on the page, and a second factor cannot be set up there.
 - The tokens may get the permissions of all organizations the user is an active member of; there is no choice of the
   organization on the page.
 - A rotation whose grant cannot be stored after the previous access token was deleted leaves the grant without a

@@ -21,6 +21,11 @@ I_EXPORT_COMPONENT(
 			"Server Credential Provider");
 
 I_EXPORT_COMPONENT(
+			EnrollingServerCredentialProvider,
+			"Token of this server obtained by asking the remote server to connect it, approved there",
+			"Enrolling Server Credential Provider");
+
+I_EXPORT_COMPONENT(
 			ApiClient,
 			"General API client",
 			"GraphQL API Client");
@@ -114,6 +119,11 @@ I_EXPORT_COMPONENT(
 			RemoteFileSystemStructureProvider,
 			"Remote file system structure provider forwarding browse requests through IGqlClient",
 			"Remote File System Structure Provider Folder Browser");
+
+I_EXPORT_COMPONENT(
+			RemoteFileSystemChangeNotifier,
+			"Changes of the folders of a remote file system through its subscription OnFileSystemChanged",
+			"Remote File System Change Notifier Subscription Folder");
 
 I_EXPORT_COMPONENT(
 			RemoteFilterableSelectController,

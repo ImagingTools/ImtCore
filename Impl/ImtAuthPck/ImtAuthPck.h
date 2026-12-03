@@ -11,6 +11,7 @@
 #include <imtauth/CConnectedProductComp.h>
 #include <imtauth/CConnectedProductDocumentNameProviderComp.h>
 #include <imtauth/CConnectedClientProductCatalogComp.h>
+#include <imtauth/CServerEnrollmentStoreComp.h>
 #include <imtauth/CConnectedProductDocumentValidatorComp.h>
 #include <imtauth/CProductPermissionSnapshotComp.h>
 #include <imtauth/CRoleMetaInfoCreatorComp.h>
@@ -48,6 +49,8 @@
 #include <imtauth/COAuthRecord.h>
 #include <imtauth/CPersonalAccessTokenMetaInfoCreatorComp.h>
 #include <imtauth/CExternalIdentity.h>
+#include <imtauth/CMfaCredential.h>
+#include <imtauth/CMfaManagerComp.h>
 #include <imtauth/CExternalIdentityManagerComp.h>
 #include <imtauth/CExternalLoginControllerComp.h>
 #include <imtauth/CGoogleOidcProviderComp.h>
@@ -124,6 +127,7 @@ typedef imtauth::CUserCollectionAdapterComp UserCollectionAdapter;
 typedef imtauth::CCheckPermissionCompBase CheckPermissions;
 typedef imtauth::COrganizationsPermissionsProviderComp OrganizationsPermissionsProvider;
 typedef imtauth::CConnectedClientProductCatalogComp ConnectedClientProductCatalog;
+typedef imtauth::CServerEnrollmentStoreComp ServerEnrollmentStore;
 typedef imtauth::CCheckPermissionOrComp CheckPermissionOr;
 typedef icomp::TModelCompWrap<imtauth::CUserSettingsComp> UserSettings;
 typedef imtauth::CUserGroupInfoProviderComp UserGroupInfoProvider;
@@ -173,6 +177,13 @@ typedef icomp::TModelCompWrap<
 						iser::ISerializable,
 						istd::IChangeable>> ExternalIdentity;
 typedef imtauth::CExternalIdentityManagerComp ExternalIdentityManager;
+typedef icomp::TModelCompWrap<
+			icomp::TMakeComponentWrap <
+						imtauth::CIdentifiableMfaCredential,
+						imtauth::IMfaCredential,
+						iser::ISerializable,
+						istd::IChangeable>> MfaCredential;
+typedef imtauth::CMfaManagerComp MfaManager;
 typedef imtauth::CExternalLoginControllerComp ExternalLoginController;
 typedef imtauth::CGoogleOidcProviderComp GoogleOidcProvider;
 typedef imtauth::CAppleOidcProviderComp AppleOidcProvider;

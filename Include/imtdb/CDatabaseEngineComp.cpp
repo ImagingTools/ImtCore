@@ -6,6 +6,7 @@
 #include <QtCore/QDataStream>
 #include <QtCore/QFileInfo>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QStringList>
 #include <QtCore/QThread>
 #include <QtCore/QUuid>
 
@@ -643,8 +644,6 @@ bool CDatabaseEngineComp::CreateDatabaseInstance() const
 		return false;
 	}
 
-	qDebug() << GetHostName() << GetUserName() << GetDatabaseName();
-
 	bool retVal = false;
 	QSqlDatabase maintainanceDb = QSqlDatabase::addDatabase(*m_dbTypeAttrPtr, *m_maintenanceDatabaseNameAttrPtr);
 
@@ -813,7 +812,7 @@ QString CDatabaseEngineComp::GetPassword() const
 		return m_databaseAccessSettingsCompPtr->GetPassword();
 	}
 
-	return *m_paswordAttrPtr;
+	return *m_passwordAttrPtr;
 }
 
 
@@ -848,19 +847,18 @@ int CDatabaseEngineComp::GetDatabaseVersion() const
 
 QString CDatabaseEngineComp::GetConnectionOptionsString(const QByteArray& databaseDriverId) const
 {
-	if (!m_databaseAccessSettingsCompPtr.IsValid()){
-		return QString();
+	QStringList options;
+
+	// libpq applies the last occurrence of a parameter, so the explicit options must follow the flag-based ones.
+	if ((databaseDriverId == QByteArrayLiteral("QPSQL")) && IsSslConnectionRequired()){
+		options << QStringLiteral("sslmode=require");
 	}
 
-	QString retVal;
-	int flags = m_databaseAccessSettingsCompPtr->GetConnectionFlags();
-	if (flags > 0){
-		if (databaseDriverId == QStringLiteral("PSQL") && (flags & imtdb::IDatabaseLoginSettings::COF_SSL)){
-			retVal += QStringLiteral("requiressl=1");
-		}
+	if (m_connectOptionsAttrPtr.IsValid() && !(*m_connectOptionsAttrPtr).isEmpty()){
+		options << *m_connectOptionsAttrPtr;
 	}
 
-	return retVal;
+	return options.join(QLatin1Char(';'));
 }
 
 

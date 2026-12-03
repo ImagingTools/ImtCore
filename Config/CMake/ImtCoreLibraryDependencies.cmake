@@ -102,7 +102,7 @@ declare_target_dependencies(imtdbgql				imtservergql Qt${QT_VERSION_MAJOR}::WebS
 declare_target_dependencies(imtdbgui				Acf::iqtgui imtdb)
 declare_target_dependencies(imtdesk					imtauth)
 declare_target_dependencies(imtdeskdb				imtdb imtdesk imtgql Qt${QT_VERSION_MAJOR}::Sql)
-declare_target_dependencies(imtdeskgql				imtchat imtdesksdl imtservergql imtnotify)
+declare_target_dependencies(imtdeskgql				imtchat imtcom imtdesksdl imtservergql imtnotify Qt${QT_VERSION_MAJOR}::Network)
 declare_target_dependencies(imttag					imtauth imtcol)
 declare_target_dependencies(imttagdb				imtdb imttag Qt${QT_VERSION_MAJOR}::Sql)
 declare_target_dependencies(imttaggql				imttagsdl imtservergql imtlic)
@@ -167,12 +167,11 @@ declare_target_dependencies(imtdeskguiqml			imtqml imtgui)
 declare_target_dependencies(imttagguiqml			imtqml imtgui)
 declare_target_dependencies(imtdocguiqml			imtqml imtgui imtdoc)
 declare_target_dependencies(imtgeoguiqml			imtqml imtgui imtgeo)
-declare_target_dependencies(imtguigqlqml			imtqml imtgui imtguigql)
+declare_target_dependencies(imtguigqlqml			imtqml imtgui imtguigql imttagguiqml)
 declare_target_dependencies(imtguiqml				imtqml imtgui)
 declare_target_dependencies(imtlicguiqml			imtqml imtlicgui)
 declare_target_dependencies(imtstylecontrolsqml		imtqml imtgui imtstyle)
 
 # --- Arxc-generated static libraries ----------------------------------------
 declare_target_dependencies(ImtCoreLoc				AcfSln::AcfSlnLoc)
-
 
