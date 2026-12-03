@@ -63,7 +63,8 @@ public:
 };
 
 
-// Gives out "watch-1", "watch-2"... or refuses; can send a change also to a watch that has ended, like a late call of another thread
+// Gives out "watch-1", "watch-2"... or refuses; can send a change also to a watch that has ended, like a late call of another thread,
+// or before AddWatch returns, like a call of another thread at once
 class CScriptedChangeNotifierComp: public icomp::CComponentBase, virtual public imtfile::IFileSystemChangeNotifier
 {
 public:
@@ -73,6 +74,7 @@ public:
 	I_END_COMPONENT
 
 	QString refusal;
+	QString changeDuringTheWatch;
 	QStringList watchedPaths;
 	QByteArrayList removedWatchIds;
 
@@ -87,6 +89,9 @@ public:
 
 		watchId = QByteArrayLiteral("watch-") + QByteArray::number(watchedPaths.size());
 		m_listeners.insert(watchId, &listener);
+		if (!changeDuringTheWatch.isEmpty()){
+			listener.OnFileSystemChanged(watchId, changeDuringTheWatch);
+		}
 
 		return true;
 	}
@@ -219,6 +224,30 @@ void CFileSystemPublisherTest::ChangeReachesItsSubscriberOnlyTest()
 	QCOMPARE(sentEvent.subscriptionId, QByteArrayLiteral("subscription"));
 	QCOMPARE(sentEvent.commandId, sdl::V1_0::imtbase::COnFileSystemChangedGqlRequest::GetCommandId());
 	QCOMPARE(sentEvent.event.value(sdl::V1_0::imtbase::CFileSystemChangedEvent::FileSystemChangedEventFields::Path).toString(), QStringLiteral("/B"));
+}
+
+
+// A change reported before the watch is added reaches the subscriber once the watch is added
+void CFileSystemPublisherTest::ChangeDuringTheWatchIsSentTest()
+{
+	CPublisherFixture fixture;
+	fixture.notifier->changeDuringTheWatch = QStringLiteral("/Releases");
+	const std::unique_ptr<imtrest::CWebSocketRequest> networkRequestPtr = fixture.MakeNetworkRequest("connection-1", "subscription-1");
+
+	QString error;
+	QVERIFY2(fixture.Subscribe(*networkRequestPtr, QStringLiteral("/Releases"), error), qPrintable(error));
+
+	QCOMPARE(fixture.publisher->sentEvents.size(), 1);
+	const CTestableFileSystemPublisherComp::SentEvent& sentEvent = fixture.publisher->sentEvents.first();
+	QCOMPARE(sentEvent.connectionId, QByteArrayLiteral("connection-1"));
+	QCOMPARE(sentEvent.subscriptionId, QByteArrayLiteral("subscription-1"));
+	QCOMPARE(sentEvent.event.value(sdl::V1_0::imtbase::CFileSystemChangedEvent::FileSystemChangedEventFields::Path).toString(), QStringLiteral("/Releases"));
+
+	// The change is sent once, not kept for later
+	fixture.notifier->changeDuringTheWatch.clear();
+	const std::unique_ptr<imtrest::CWebSocketRequest> otherRequestPtr = fixture.MakeNetworkRequest("connection-2", "subscription-2");
+	QVERIFY2(fixture.Subscribe(*otherRequestPtr, QStringLiteral("/Other"), error), qPrintable(error));
+	QCOMPARE(fixture.publisher->sentEvents.size(), 1);
 }
 
 

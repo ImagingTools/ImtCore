@@ -12,6 +12,7 @@ class CFileSystemPublisherTest: public QObject
 private slots:
 	void SubscriptionWatchesItsFolderTest();
 	void ChangeReachesItsSubscriberOnlyTest();
+	void ChangeDuringTheWatchIsSentTest();
 	void RefusedWatchRefusesTheSubscriptionTest();
 	void RefusedSubscriptionStartsNoWatchTest();
 	void RepeatedSubscriptionIdIsRefusedTest();

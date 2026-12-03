@@ -54,17 +54,47 @@ bool CFileSystemPublisherComp::RegisterSubscription(
 
 	// The notifier resolves the path and checks the access in the context of this subscription request
 	const QByteArray connectionId = GetConnectionId(networkRequest);
+	{
+		// The notifier may report a change before AddWatch returns: it is kept until the watch is known
+		QMutexLocker watchLocker(&m_watchMutex);
+		++m_addingWatchCount;
+	}
+
 	QByteArray watchId;
-	if (!m_changeNotifierCompPtr->AddWatch(path, *this, watchId, errorMessage)){
+	const bool isWatchAdded = m_changeNotifierCompPtr->AddWatch(path, *this, watchId, errorMessage);
+
+	const SubscriptionKey subscriptionKey(connectionId, subscriptionId);
+	bool isChangeKept = false;
+	QString changedPath;
+	{
+		QMutexLocker watchLocker(&m_watchMutex);
+		if (isWatchAdded){
+			m_subscriptionsOfWatches.insert(watchId, subscriptionKey);
+			m_watchesOfSubscriptions.insert(subscriptionKey, watchId);
+
+			const auto keptIter = m_changesOfAddedWatches.find(watchId);
+			if (keptIter != m_changesOfAddedWatches.end()){
+				isChangeKept = true;
+				changedPath = keptIter.value();
+				m_changesOfAddedWatches.erase(keptIter);
+			}
+		}
+
+		// The changes still kept belong to no added watch
+		if (--m_addingWatchCount == 0){
+			m_changesOfAddedWatches.clear();
+		}
+	}
+
+	if (!isWatchAdded){
 		BaseClass::UnregisterSubscription(connectionId, subscriptionId);
 
 		return false;
 	}
 
-	QMutexLocker watchLocker(&m_watchMutex);
-	const SubscriptionKey subscriptionKey(connectionId, subscriptionId);
-	m_subscriptionsOfWatches.insert(watchId, subscriptionKey);
-	m_watchesOfSubscriptions.insert(subscriptionKey, watchId);
+	if (isChangeKept){
+		PublishChange(subscriptionKey, changedPath);
+	}
 
 	return true;
 }
@@ -97,13 +127,49 @@ void CFileSystemPublisherComp::OnFileSystemChanged(const QByteArray& watchId, co
 		QMutexLocker watchLocker(&m_watchMutex);
 		const auto found = m_subscriptionsOfWatches.constFind(watchId);
 		if (found == m_subscriptionsOfWatches.constEnd()){
-			// The subscription has ended meanwhile
+			// The watch may be in AddWatch yet, otherwise the subscription has ended meanwhile
+			if (m_addingWatchCount > 0){
+				m_changesOfAddedWatches.insert(watchId, path);
+			}
+
 			return;
 		}
 
 		subscriptionKey = found.value();
 	}
 
+	PublishChange(subscriptionKey, path);
+}
+
+
+// protected methods
+
+// reimplemented (icomp::CComponentBase)
+
+void CFileSystemPublisherComp::OnComponentDestroyed()
+{
+	QByteArrayList watchIds;
+	{
+		QMutexLocker watchLocker(&m_watchMutex);
+		watchIds = m_subscriptionsOfWatches.keys();
+		m_subscriptionsOfWatches.clear();
+		m_watchesOfSubscriptions.clear();
+	}
+
+	if (m_changeNotifierCompPtr.IsValid()){
+		for (const QByteArray& watchId : std::as_const(watchIds)){
+			m_changeNotifierCompPtr->RemoveWatch(watchId);
+		}
+	}
+
+	BaseClass::OnComponentDestroyed();
+}
+
+
+// private methods
+
+void CFileSystemPublisherComp::PublishChange(const SubscriptionKey& subscriptionKey, const QString& path)
+{
 	sdl::V1_0::imtbase::CFileSystemChangedEvent event;
 	event.path = path;
 	QJsonObject eventObject;
@@ -132,30 +198,6 @@ void CFileSystemPublisherComp::OnFileSystemChanged(const QByteArray& watchId, co
 			}
 		}
 	}
-}
-
-
-// protected methods
-
-// reimplemented (icomp::CComponentBase)
-
-void CFileSystemPublisherComp::OnComponentDestroyed()
-{
-	QByteArrayList watchIds;
-	{
-		QMutexLocker watchLocker(&m_watchMutex);
-		watchIds = m_subscriptionsOfWatches.keys();
-		m_subscriptionsOfWatches.clear();
-		m_watchesOfSubscriptions.clear();
-	}
-
-	if (m_changeNotifierCompPtr.IsValid()){
-		for (const QByteArray& watchId : std::as_const(watchIds)){
-			m_changeNotifierCompPtr->RemoveWatch(watchId);
-		}
-	}
-
-	BaseClass::OnComponentDestroyed();
 }
 
 
