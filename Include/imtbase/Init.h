@@ -92,6 +92,7 @@ public:
 		Q_INIT_RESOURCE(imtcolguiqml);
 		Q_INIT_RESOURCE(imtdocguiqml);
 		Q_INIT_RESOURCE(imtguigqlqml);
+		Q_INIT_RESOURCE(imttagguiqml);
 		Q_INIT_RESOURCE(imtauthguiqml);
 		Q_INIT_RESOURCE(imtlicguiqml);
 	}
