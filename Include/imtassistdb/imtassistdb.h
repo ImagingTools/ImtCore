@@ -5,5 +5,5 @@
 /**
 	\defgroup imtassistdb Database storage of the AI assistant
 	SQL storage of the assistant configurations of the tenants.
-	Call Init::InitAssistantDb() (imtbase/Init.h) in the application to register the SQL scripts.
+	Call DefaultImtCoreQmlInitializer::InitAssistantDb() (imtbase/Init.h) in the application to register the SQL scripts.
 */

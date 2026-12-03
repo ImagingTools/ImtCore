@@ -160,7 +160,7 @@ at the start; before, an empty key would have made tokens with an empty signatur
 | Today | Problem |
 | --- | --- |
 | `imtbase::CPasswordObfuscator` (database password in the settings) | Obfuscation, not encryption; not used with `PasswordParam` |
-| `CSystemSecretProtectorComp` on Linux and macOS | Returns the secret unchanged |
+| `CSystemSecretProtectorComp` on Linux and macOS | Refuses protection |
 | `CAesEncryption` with `StaticEncryptionKeyProvider` (licenses) | AES-CBC without authentication, fixed key and IV in the configuration |
 | SMTP password, OIDC client secrets, JWT key (`key.xml`) | Plain text in configuration and settings files; `SecretParam` replaces them |
 

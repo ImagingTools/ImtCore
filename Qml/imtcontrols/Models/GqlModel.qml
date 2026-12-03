@@ -29,6 +29,7 @@ TreeItemModel {
     }
 
     function setGqlQuery(gqlData, headers, context){
+        this.responseContext = context === undefined ? null : context
         this.state = "Loading"
         var xhr = new XMLHttpRequest;
         xhr.open("POST", "../../graphql");
@@ -36,7 +37,7 @@ TreeItemModel {
 
         xhr.onreadystatechange = function(){
             if (xhr.readyState === XMLHttpRequest.DONE){
-                this.responseContext = context
+                this.responseContext = context === undefined ? null : context
                 this.json = xhr.responseText;
                 this.state = "Processing"
                 this.updateJSONModel()

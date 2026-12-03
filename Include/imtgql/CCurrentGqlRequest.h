@@ -30,16 +30,8 @@ public:
 	class Scope
 	{
 	public:
-		explicit Scope(const IGqlRequest& request)
-			:m_previousRequestPtr(Current())
-		{
-			Current() = &request;
-		}
-
-		~Scope()
-		{
-			Current() = m_previousRequestPtr;
-		}
+		explicit Scope(const IGqlRequest& request);
+		~Scope();
 
 		Scope(const Scope&) = delete;
 		Scope& operator=(const Scope&) = delete;
@@ -51,21 +43,12 @@ public:
 	/**
 		The request set by the innermost scope of the current thread, or null.
 	*/
-	static const IGqlRequest* Get()
-	{
-		return Current();
-	}
+	static const IGqlRequest* Get();
 
 private:
-	static const IGqlRequest*& Current()
-	{
-		static thread_local const IGqlRequest* s_requestPtr = nullptr;
-
-		return s_requestPtr;
-	}
+	static const IGqlRequest*& Current();
 };
 
 
 } // namespace imtgql
-
 

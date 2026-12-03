@@ -243,7 +243,7 @@ own provider, model and API key and enables the assistant for its members.
 | `imtassist::IAssistantConfiguration` / `CAssistantConfiguration` | `TenantId`, `Enabled`, `PresetId`, `Model`, `Endpoint`, `Region`, `Project`, `Resource`, protected API key, `MaxOutputTokens`, `AdditionalInstructions`, `UpdatedAt` |
 | `ImtAssistPck/AssistantConfigurationStore` | Store in an object collection (object ID = tenant ID) and the **policy of the server**: `AllowedPresets` (default: all providers with a fixed public endpoint, i.e. not `openai-compatible`, `ollama`, `vllm`, `llamacpp`), `AllowCustomEndpoints` (default `false`), `SecretProtector`, `CacheTimeToLive` (10 s). Also the tenant policy of the service. |
 | `ImtAssistPck/TenantAssistantProvider` | Provider that reads the configuration of the tenant of every request. `AllowServerCredentials` (default `false`): only then the environment variables of the server are used for tenants without own key. `AdditionalInstructions` of the product come before those of the tenant. |
-| `ImtAssistGqlPck/AssistantConfigurationDatabaseDelegate`, `imtassistdb` | Table `AssistantConfigurations` (SQLite, PostgreSQL); call `Init::InitAssistantDb()` in the server |
+| `ImtAssistGqlPck/AssistantConfigurationDatabaseDelegate`, `imtassistdb` | Table `AssistantConfigurations` (SQLite, PostgreSQL); call `DefaultImtCoreQmlInitializer::InitAssistantDb()` in the server |
 | `ImtAssistGqlPck/AssistantConfigurationController` | `AssistantGetConfiguration`, `AssistantSetConfiguration` |
 | `imtassistgui/AssistantSettingsPage` | The page of the administration |
 

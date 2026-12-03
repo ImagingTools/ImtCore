@@ -5,6 +5,7 @@
 // Qt includes
 #include <QtCore/QJsonArray>
 #include <QtCore/QSet>
+#include <QtCore/QUuid>
 
 
 namespace imtassist
@@ -17,6 +18,14 @@ const QString CAssistantToolService::s_discardToolName = QStringLiteral("assista
 
 namespace
 {
+
+
+bool IsValidPreviewId(const QByteArray& previewId)
+{
+	QUuid uuid = QUuid::fromString(QString::fromUtf8(previewId));
+
+	return !uuid.isNull() && (uuid.toString(QUuid::WithoutBraces).toLatin1() == previewId);
+}
 
 
 QJsonObject CreatePreviewIdSchema()
@@ -292,7 +301,7 @@ CAssistantToolService::CallResult CAssistantToolService::PrepareChange(const CAs
 CAssistantToolService::CallResult CAssistantToolService::ApplyChange(const CAssistantRequestContext& context, const QJsonObject& arguments)
 {
 	const QByteArray previewId = arguments.value(QStringLiteral("previewId")).toString().toUtf8();
-	if (previewId.isEmpty() || (arguments.size() != 1)){
+	if (!IsValidPreviewId(previewId) || (arguments.size() != 1)){
 		return CreateResult(CS_INVALID_PARAMETERS, QStringLiteral("Invalid parameters: previewId is required"));
 	}
 
@@ -434,5 +443,4 @@ QJsonObject CAssistantToolService::CreatePreviewData(const QByteArray& previewId
 
 
 } // namespace imtassist
-
 

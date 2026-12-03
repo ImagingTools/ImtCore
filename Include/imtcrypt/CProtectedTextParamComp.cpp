@@ -31,6 +31,8 @@ bool CProtectedTextParamComp::Serialize(iser::IArchive& archive)
 			}
 			else{
 				SendErrorMessage(0, QStringLiteral("The secret could not be protected and is not stored"), "ProtectedTextParam");
+
+				return false;
 			}
 		}
 
@@ -57,6 +59,8 @@ bool CProtectedTextParamComp::Serialize(iser::IArchive& archive)
 		}
 		else{
 			SendErrorMessage(0, QStringLiteral("The stored secret could not be unprotected; it is ignored"), "ProtectedTextParam");
+
+			return false;
 		}
 	}
 
@@ -67,5 +71,4 @@ bool CProtectedTextParamComp::Serialize(iser::IArchive& archive)
 
 
 } // namespace imtcrypt
-
 

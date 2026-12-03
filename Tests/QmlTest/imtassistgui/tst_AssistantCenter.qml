@@ -138,11 +138,13 @@ TestCase {
 		compare(controller.conversationId, "c-1")
 
 		AssistantCenter.open([{"kind": "administration", "label": "Users", "data": {}}])
+		controller.__pendingText = "message awaiting a conversation"
 		AssistantCenter.stop()
 
 		verify(!AssistantCenter.active)
 		verify(!AssistantCenter.panelVisible)
 		compare(controller.conversationId, "")
+		compare(controller.__pendingText, "")
 		compare(controller.contextItems.length, 0)
 		verify(controller.requests.indexOf("AssistantCloseConversation") >= 0)
 	}

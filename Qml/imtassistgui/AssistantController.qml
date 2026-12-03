@@ -74,6 +74,7 @@ QtObject {
 
 	function newConversation(){
 		root.conversationGeneration++
+		root.__pendingText = ""
 
 		if (root.conversationId !== ""){
 			root.sendRequest("AssistantCloseConversation", {"conversationId": root.conversationId})
@@ -373,9 +374,8 @@ QtObject {
 
 	// Called by the transport if a command failed without an answer.
 	function handleError(commandId, message, conversationId, requestGeneration){
-		if (commandId !== "AssistantGetStatus" &&
-				((conversationId !== undefined && conversationId !== root.conversationId) ||
-					(requestGeneration !== undefined && requestGeneration !== root.conversationGeneration))){
+		if ((requestGeneration !== undefined && requestGeneration !== root.conversationGeneration) ||
+				(commandId !== "AssistantGetStatus" && conversationId !== undefined && conversationId !== root.conversationId)){
 			return
 		}
 

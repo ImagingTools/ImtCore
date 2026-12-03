@@ -5,7 +5,8 @@
 			"prefix": "/AssistantApi",
 			"directories": [
 				{"path": "Sdl/imtauth/1.0", "suffix": ".sdl", "aliasPrefix": "imtauth/"},
-				{"path": "Sdl/imtbase/1.0", "suffix": ".sdl", "aliasPrefix": "imtbase/"}
+				{"path": "Sdl/imtbase/1.0", "suffix": ".sdl", "aliasPrefix": "imtbase/"},
+				{"path": "Sdl/imtlic/1.0", "suffix": ".sdl", "aliasPrefix": "imtlic/"}
 			]
 		},
 		{

@@ -21,6 +21,7 @@
 #include <imtassist/CAssistantLogicControllerComp.h>
 #include <imtassist/CHttpAssistantProviderComp.h>
 #include <imtcrypt/CProtectedTextParamComp.h>
+#include <imtcrypt/CSystemSecretProtectorComp.h>
 
 
 using namespace imtassist;
@@ -346,7 +347,7 @@ void CAssistantSettingsTest::testProtectedTextParam_RefusesWithoutProtection()
 
 	// The secret is not written in clear text when it cannot be protected.
 	iser::CMemoryWriteArchive writeArchive;
-	QVERIFY(param.Serialize(writeArchive));
+	QVERIFY(!param.Serialize(writeArchive));
 
 	QByteArray stored(static_cast<const char*>(writeArchive.GetBuffer()), writeArchive.GetBufferSize());
 	QVERIFY(!stored.contains("sk-secret-123"));
@@ -354,16 +355,43 @@ void CAssistantSettingsTest::testProtectedTextParam_RefusesWithoutProtection()
 	TestProtector protector;
 	protector->InitComponent();
 
-	ProtectedTextParam loaded;
-	loaded.SetRef("SecretProtector", protector);
-	loaded.InitComponent();
+	ProtectedTextParam storedParam;
+	storedParam.SetRef("SecretProtector", protector);
+	storedParam.InitComponent();
+	storedParam.SetText("sk-secret-123");
 
-	iser::CMemoryReadArchive readArchive(writeArchive);
-	QVERIFY(loaded.Serialize(readArchive));
-	QVERIFY(loaded.GetText().isEmpty());
+	iser::CMemoryWriteArchive protectedArchive;
+	QVERIFY(storedParam.Serialize(protectedArchive));
+
+	TestProtector unavailableProtector;
+	unavailableProtector->SetBoolAttr("Failing", true);
+	unavailableProtector->InitComponent();
+
+	ProtectedTextParam unavailableParam;
+	unavailableParam.SetRef("SecretProtector", unavailableProtector);
+	unavailableParam.InitComponent();
+	unavailableParam.SetText("existing secret");
+
+	iser::CMemoryReadArchive protectedReadArchive(protectedArchive);
+	QVERIFY(!unavailableParam.Serialize(protectedReadArchive));
+	QCOMPARE(unavailableParam.GetText(), QString("existing secret"));
+
+#ifndef Q_OS_WIN
+	icomp::TSimComponentWrap<imtcrypt::CSystemSecretProtectorComp> systemProtector;
+	systemProtector.InitComponent();
+
+	QByteArray protectedSecret;
+	QVERIFY(!systemProtector->Protect(QByteArray("secret"), protectedSecret));
+
+	ProtectedTextParam systemProtectedParam;
+	systemProtectedParam.SetRef("SecretProtector", systemProtector);
+	systemProtectedParam.InitComponent();
+	systemProtectedParam.SetText("secret");
+
+	iser::CMemoryWriteArchive unsupportedArchive;
+	QVERIFY(!systemProtectedParam.Serialize(unsupportedArchive));
+#endif
 }
 
 
 I_ADD_TEST(CAssistantSettingsTest);
-
-

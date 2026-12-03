@@ -73,6 +73,34 @@ TestCase {
 		compare(controller.messagesModel.count, 0)
 	}
 
+	function test_lateAvailabilityResponseAfterConversationChangeIsIgnored(){
+		let controller = startedController()
+
+		GqlTestTransport.queueDelay("AssistantGetStatus", 200)
+		GqlTestTransport.queueResponse("AssistantGetStatus", response("AssistantGetStatus", {"available": true}))
+		controller.checkAvailability()
+		waitForCommand("AssistantGetStatus")
+
+		controller.newConversation()
+		wait(300)
+		verify(!controller.available)
+	}
+
+	function test_lateAvailabilityErrorAfterConversationChangeIsIgnored(){
+		let controller = startedController()
+		controller.handleStatus(true)
+
+		GqlTestTransport.queueDelay("AssistantGetStatus", 200)
+		GqlTestTransport.queueStatus("AssistantGetStatus", 500)
+		GqlTestTransport.queueResponse("AssistantGetStatus", failure("AssistantGetStatus"))
+		controller.checkAvailability()
+		waitForCommand("AssistantGetStatus")
+
+		controller.newConversation()
+		wait(300)
+		verify(controller.available)
+	}
+
 	function test_messageWithContextIsSentAndAnswered(){
 		let controller = startedController()
 

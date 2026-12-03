@@ -321,8 +321,12 @@ void CAssistantMcpTest::testChange_AppliedOnceByThePreparingUser()
 	QCOMPARE(again.status, CAssistantToolService::CS_PREVIEW_ALREADY_APPLIED);
 	QCOMPARE(fixture.domain.applyCount, 1);
 
-	QCOMPARE(fixture.service.CallTool(CreateContext(), "assistant_applyChange", QJsonObject({{"previewId", "unknown"}})).status, CAssistantToolService::CS_PREVIEW_NOT_FOUND);
+	const int auditEventCount = fixture.auditLog.events.size();
+	QCOMPARE(fixture.service.CallTool(CreateContext(), "assistant_applyChange", QJsonObject({{"previewId", "unknown"}})).status, CAssistantToolService::CS_INVALID_PARAMETERS);
+	QCOMPARE(fixture.service.CallTool(CreateContext(), "assistant_applyChange", QJsonObject({{"previewId", "bad\npreview\nid"}})).status, CAssistantToolService::CS_INVALID_PARAMETERS);
 	QCOMPARE(fixture.service.CallTool(CreateContext(), "assistant_applyChange", QJsonObject()).status, CAssistantToolService::CS_INVALID_PARAMETERS);
+	QCOMPARE(fixture.auditLog.events.size(), auditEventCount);
+	QCOMPARE(fixture.service.CallTool(CreateContext(), "assistant_applyChange", QJsonObject({{"previewId", "00000000-0000-0000-0000-000000000001"}})).status, CAssistantToolService::CS_PREVIEW_NOT_FOUND);
 }
 
 
@@ -490,5 +494,3 @@ void CAssistantMcpTest::testProtocol_ResourceMetadata()
 
 
 I_ADD_TEST(CAssistantMcpTest);
-
-
