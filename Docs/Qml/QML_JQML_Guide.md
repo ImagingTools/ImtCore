@@ -293,6 +293,7 @@ jqCompileWeb(<buildwebdir>, <config.json>, <Start.qml>, <dataroot>, <appicon>, <
 - QML-Quellen werden direkt aus den in der JSON-Konfiguration aufgeführten Verzeichnissen kompiliert (kein Kopieren nach `buildwebdir/src`)
 - Erzeugt `<buildwebdir>/Resources/qrc_$${TARGET}Web.cpp` (Ressourcenname `$${TARGET}Web`)
 - Die QML-SDL-Generierung (`Config/QMake/SdlConfiguration.pri`) erzeugt dafür `generation_info.json` neben den generierten QML-Modulen
+- Der Generator ergänzt `generation_info.json` nur; beim CMake-Konfigurieren entfernt `ImtCorePruneRemovedSdlQml` (`Config/CMake/ImtCoreSdlCustomConfig.cmake`) die Module, Depfiles und Einträge gelöschter Schemas, damit inkrementelle Builds keine veralteten QML-Typen kompilieren
 - Beispiel: `Impl/ImtControlsGallery/Qml/controlsgalleryqml/QMake/controlsgalleryqml.pro`
 - Die v2-Funktionen `prepareWebQml`/`compyleWeb` bleiben für bestehende Projekte erhalten
 
