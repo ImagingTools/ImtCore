@@ -65,6 +65,21 @@ QString GetParentPath(const QString& path)
 }
 
 
+/**
+	A path in the form the listing gives it: without a trailing '/', except the one of a root ("/", "C:/").
+	A name cannot contain '/', so the cut changes no path; '\\' is not converted: it is a character of a name on Linux.
+*/
+QString GetListedPath(const QString& path)
+{
+	const QString trimmedPath = TrimTrailingSeparators(path);
+	if (trimmedPath.isEmpty() || trimmedPath.endsWith(QLatin1Char(':'))){
+		return trimmedPath + QLatin1Char('/');
+	}
+
+	return trimmedPath;
+}
+
+
 // Last segment of a path: "/A/B" -> "B", "C:/" -> "C:", "/" -> ""
 QString GetPathName(const QString& path)
 {
@@ -106,10 +121,12 @@ bool CRemoteFileSystemStructureProviderComp::Stat(
 {
 	entry = FileSystemEntry();
 
+	const QString listedPath = path.isEmpty() ? path : GetListedPath(path);
+
 	// The root is a folder when it can be listed
-	if (IsRootPath(path)){
+	if (IsRootPath(listedPath)){
 		FileSystemQuery query;
-		query.path = path;
+		query.path = listedPath;
 
 		FileSystemListing listing;
 		if (!SendGetEntries(query, GetListingFailure(path), listing, error)){
@@ -124,9 +141,10 @@ bool CRemoteFileSystemStructureProviderComp::Stat(
 	}
 
 	// Any other path is looked up in the listing of its parent. The parent is found by '/',
-	// not by the rules of the local OS, and the entry only by its whole path as the listing gives it.
+	// not by the rules of the local OS, and the entry only by its whole path as the listing gives it:
+	// another spelling of the path (backslashes, letter case) is not found, see IFileSystemStructureProvider::Stat
 	FileSystemQuery query;
-	query.path = GetParentPath(path);
+	query.path = GetParentPath(listedPath);
 
 	FileSystemListing listing;
 	if (!SendGetEntries(query, QStringLiteral("Unable to get the entry '%1'").arg(path), listing, error)){
@@ -134,7 +152,7 @@ bool CRemoteFileSystemStructureProviderComp::Stat(
 	}
 
 	for (const FileSystemEntry& candidate : listing.entries){
-		if (candidate.path == path){
+		if (candidate.path == listedPath){
 			entry = candidate;
 
 			return true;
@@ -383,6 +401,8 @@ bool CRemoteFileSystemStructureProviderComp::SendRequest(
 				break;
 			}
 
+			// Also after the last attempt, on purpose: a token the server has just refused is of no use to the next
+			// request either, which signs in again (see TokenRefusedAgainFailsTest)
 			m_sessionCompPtr->OnTokenRejected(contextPtr->GetToken());
 		}
 	}

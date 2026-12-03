@@ -23,6 +23,9 @@ private slots:
 	void StatOfTheRootListsTheRootTest_data();
 	void StatOfTheRootListsTheRootTest();
 	void StatMatchesTheWholePathTest();
+	void StatToleratesATrailingSeparatorTest_data();
+	void StatToleratesATrailingSeparatorTest();
+	void StatDoesNotConvertBackslashesTest();
 	void SessionContextReplacesTheCallerContextTest();
 	void WithoutSessionTheCallerContextGoesOnTest();
 	void RefusedTokenIsReplacedOnceTest();
