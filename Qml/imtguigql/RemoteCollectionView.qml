@@ -87,6 +87,10 @@ CollectionView {
 
 	function updateTagsFilter(){
 		// Registering the same id twice adds a second delegate, so the previous one is removed first
+		let tagsDelegate = root.filterMenu.getFilterDelegate("Tags")
+		if (tagsDelegate && tagsDelegate.isActive){
+			tagsDelegate.clearFilter(false)
+		}
 		root.unregisterFieldFilterDelegate("Tags")
 
 		if (root.showTagsFilter){
