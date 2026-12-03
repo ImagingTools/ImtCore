@@ -44,7 +44,8 @@ public:
 		\brief Provides a download link to a file.
 		\param path [INPUT] - path of the file as IFileSystemStructureProvider lists it
 		\param link [OUTPUT] - the link
-		\param error [OUTPUT] - error description if the operation fails
+		\param error [OUTPUT] - error description if the operation fails. It may reach a client of the server as it is:
+			no internal details (addresses, settings, accounts); the provider logs those itself.
 		\return \c true if the link could be provided
 	*/
 	virtual bool GetDownloadLink(

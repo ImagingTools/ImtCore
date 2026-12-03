@@ -28,4 +28,6 @@ private slots:
 	void RefusedTokenIsReplacedOnceTest();
 	void TokenRefusedAgainFailsTest();
 	void RefusedSignInSendsNothingTest();
+	void UnreachableServiceGivesAGeneralErrorTest();
+	void MissingApiClientGivesAGeneralErrorTest();
 };

@@ -178,6 +178,7 @@ sdl::V1_0::imtbase::CGetDownloadLinkPayload CFileSystemControllerComp::OnGetDown
 		path = *arguments.input->path;
 	}
 
+	// The message of the provider is meant for the client, see IFileDownloadLinkProvider
 	imtfile::IFileDownloadLinkProvider::DownloadLink link;
 	if (!providerPtr->GetDownloadLink(path, link, errorMessage)){
 		// Without a message the answer would pass for a success without a link
