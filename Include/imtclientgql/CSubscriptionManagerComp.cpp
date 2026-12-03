@@ -797,6 +797,9 @@ void CSubscriptionManagerComp::ReregisterSubscriptions() const
 		// Queue both frames while holding the registry lock so a final stop cannot
 		// overtake the new start and leave an untracked subscription on the server.
 		SubscriptionUnregister(it->m_request, it.key());
+		// The new "start" is under way, as in RetryRefusedSubscriptions(): a subscription refused before is known to
+		// the server again, and the last client that leaves before the answer stops it (UnregisterSubscription)
+		it->m_status = IGqlSubscriptionClient::SS_IN_REGISTRATION;
 		it->m_isRegistrationSent = SubscriptionRegister(it->m_request, it.key());
 	}
 }
