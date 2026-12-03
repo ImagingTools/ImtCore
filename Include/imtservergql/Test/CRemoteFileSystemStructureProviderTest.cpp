@@ -49,7 +49,10 @@ public:
 			return GqlResult{{}, EC_NETWORK, networkError};
 		}
 		if (deniedTokens.contains(token)){
-			return GqlResult{{}, EC_ACCESS_DENIED, QStringLiteral("Unauthorized")};
+			GqlResult refusal{{}, EC_ACCESS_DENIED, QStringLiteral("Unauthorized")};
+			refusal.httpStatus = 401;
+
+			return refusal;
 		}
 
 		lastQuery = requestPtr->GetQuery();
@@ -565,6 +568,58 @@ void CRemoteFileSystemStructureProviderTest::RefusedSignInSendsNothingTest()
 	QVERIFY(!fixture.ListRoot(error));
 	QCOMPARE(error, QStringLiteral("Unable to get the entries of the root folder"));
 	QVERIFY(fixture.client->sentTokens.isEmpty());
+}
+
+
+// Without a session the request goes with the token of the request being handled: an upstream 401 for it reaches that
+// client (the servlet of this server answers 401 then, see ForwardedErrorScope)
+void CRemoteFileSystemStructureProviderTest::UpstreamUnauthorizedOfTheCallerIsForwardedTest()
+{
+	CLoopbackFixture fixture;
+	fixture.client->deniedTokens = QByteArrayList{QByteArrayLiteral("caller-token")};
+
+	imtgql::CGqlContext callerContext;
+	callerContext.SetToken(QByteArrayLiteral("caller-token"));
+	imtgql::CGqlRequestContextManager::SetContext(&callerContext);
+
+	QString error;
+	bool isListed = true;
+	bool isUnauthorized = false;
+	{
+		imtgql::CGqlRequestContextManager::ForwardedErrorScope forwardedError(QByteArrayLiteral("caller-token"), error);
+		isListed = fixture.ListRoot(error);
+		isUnauthorized = forwardedError.IsUnauthorized();
+	}
+	imtgql::CGqlRequestContextManager::Clear();
+
+	QVERIFY(!isListed);
+	QVERIFY(isUnauthorized);
+}
+
+
+// With a session an upstream 401 refuses the token of the session, not the one of the client: nothing is forwarded
+void CRemoteFileSystemStructureProviderTest::UpstreamUnauthorizedOfTheSessionIsNotForwardedTest()
+{
+	CLoopbackFixture fixture(true);
+	fixture.session->tokens = QByteArrayList{QByteArrayLiteral("token-1"), QByteArrayLiteral("token-2")};
+	fixture.client->deniedTokens = fixture.session->tokens;
+
+	imtgql::CGqlContext callerContext;
+	callerContext.SetToken(QByteArrayLiteral("caller-token"));
+	imtgql::CGqlRequestContextManager::SetContext(&callerContext);
+
+	QString error;
+	bool isListed = true;
+	bool isUnauthorized = true;
+	{
+		imtgql::CGqlRequestContextManager::ForwardedErrorScope forwardedError(QByteArrayLiteral("caller-token"), error);
+		isListed = fixture.ListRoot(error);
+		isUnauthorized = forwardedError.IsUnauthorized();
+	}
+	imtgql::CGqlRequestContextManager::Clear();
+
+	QVERIFY(!isListed);
+	QVERIFY(!isUnauthorized);
 }
 
 
