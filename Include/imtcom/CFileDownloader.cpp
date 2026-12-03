@@ -18,6 +18,7 @@
 
 // ImtCore includes
 #include <imtcom/CRequestSender.h>
+#include <imtfile/CFileTools.h>
 #include <imtrest/HttpHeaderIds.h>
 
 
@@ -495,15 +496,8 @@ CFileDownloader::Result CompleteDownload(
 	const QString entityTagFilePath = GetEntityTagFilePath(partFile.fileName());
 	partFile.close();
 
-	if (QFile::exists(filePath) && !QFile::remove(filePath)){
-		error = QStringLiteral("The file '%1' cannot be replaced").arg(filePath);
-
-		return CFileDownloader::Result::Failed;
-	}
-
-	if (!partFile.rename(filePath)){
-		error = QStringLiteral("The file '%1' cannot be written: %2").arg(filePath, partFile.errorString());
-
+	// One rename: the previous version of the file stays until the new one takes its place, and a failure keeps both
+	if (!imtfile::CFileTools::ReplaceFile(partFile.fileName(), filePath, error)){
 		return CFileDownloader::Result::Failed;
 	}
 

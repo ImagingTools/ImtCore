@@ -22,6 +22,7 @@ private slots:
 	void OversizedFileDiscardsThePartTest();
 	void ShortAnswerKeepsThePartTest();
 	void TooLongPartFileStartsAnewTest();
+	void UnreplaceableFileKeepsThePartTest();
 	void AlternativeUrlIsTriedTest();
 	void SilentServerTimesOutTest();
 	void CancelStopsTheDownloadTest();

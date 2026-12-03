@@ -11,7 +11,7 @@
 
 
 /**
-	Tests of CFileTools: only regular files are read, nothing is waited for.
+	Tests of CFileTools: only regular files are read, nothing is waited for; a file is replaced in one step.
 */
 class CFileToolsTest: public QObject
 {
@@ -21,6 +21,9 @@ private slots:
 	void FolderAndMissingFileHaveNoDigestTest();
 	void LinkIsNotFollowedTest();
 	void SpecialFileIsNotWaitedForTest();
+	void ReplaceFileTest();
+	void ReplaceMissingFileTest();
+	void FailedReplacementKeepsBothTest();
 };
 
 

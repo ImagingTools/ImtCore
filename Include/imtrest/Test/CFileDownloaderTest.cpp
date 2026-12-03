@@ -9,6 +9,7 @@
 
 // Qt includes
 #include <QtCore/QCryptographicHash>
+#include <QtCore/QDir>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QFile>
 #include <QtCore/QMutex>
@@ -580,6 +581,30 @@ void CFileDownloaderTest::TooLongPartFileStartsAnewTest()
 	QCOMPARE(requests.size(), 2);
 	QCOMPARE(requests[0].range, QByteArray("bytes=") + QByteArray::number(s_fileSize + s_partSize) + '-');
 	QVERIFY(requests[1].range.isEmpty());
+}
+
+
+// A file that cannot be replaced (here a folder of its name) stays as it is, and the complete part file stays for the next attempt
+void CFileDownloaderTest::UnreplaceableFileKeepsThePartTest()
+{
+	CDownloadFixture fixture;
+	QVERIFY(QDir(fixture.directory.path()).mkdir(QStringLiteral("setup.bin")));
+	const QString innerFilePath = fixture.filePath + QStringLiteral("/inner.txt");
+	QVERIFY(WriteFile(innerFilePath, QByteArrayLiteral("inner")));
+
+	QString error;
+	QCOMPARE(fixture.Download(error), Result::Failed);
+	QVERIFY2(error.contains(QStringLiteral("cannot be replaced")), qPrintable(error));
+	QVERIFY(QFile::exists(innerFilePath));
+	QVERIFY(ReadFile(fixture.partFilePath) == fixture.content);
+	QVERIFY(QFile::exists(fixture.entityTagFilePath));
+
+	// Once the way is free, the next attempt completes the file
+	QVERIFY(QDir(fixture.filePath).removeRecursively());
+	error.clear();
+	QCOMPARE(fixture.Download(error), Result::Completed);
+	QVERIFY(ReadFile(fixture.filePath) == fixture.content);
+	QVERIFY(!QFile::exists(fixture.partFilePath));
 }
 
 
