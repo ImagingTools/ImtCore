@@ -50,7 +50,9 @@ AssistantController {
 
 			function onResult(data){
 				if (requestSender.commandId === "AssistantGetStatus"){
-					root.handleStatus(data && data.containsKey("available") && data.getData("available") === true)
+					root.handleStatus(
+								data && data.containsKey("available") && data.getData("available") === true,
+								requestSender.requestGeneration)
 				}
 				else if (requestSender.commandId !== "AssistantCancelRequest" && requestSender.commandId !== "AssistantCloseConversation"){
 					root.handleResponse(

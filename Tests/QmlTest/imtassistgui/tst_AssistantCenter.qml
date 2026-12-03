@@ -133,6 +133,7 @@ TestCase {
 
 	function test_stopEndsConversation(){
 		let controller = availableController()
+		controller.__pendingText = "pending message"
 		controller.startConversation()
 		controller.handleResponse("AssistantStartConversation", "c-1", "[]")
 		compare(controller.conversationId, "c-1")
@@ -144,7 +145,23 @@ TestCase {
 		verify(!AssistantCenter.panelVisible)
 		compare(controller.conversationId, "")
 		compare(controller.contextItems.length, 0)
+		compare(controller.__pendingText, "")
 		verify(controller.requests.indexOf("AssistantCloseConversation") >= 0)
+	}
+
+	function test_staleAvailabilityDoesNotReactivateAfterStop(){
+		let controller = createTemporaryObject(controllerComp, testCase)
+		AssistantCenter.controller = controller
+		let requestGeneration = controller.conversationGeneration
+
+		AssistantCenter.stop()
+		controller.handleStatus(true, requestGeneration)
+		verify(!AssistantCenter.active)
+
+		controller.handleStatus(true, controller.conversationGeneration)
+		controller.handleStatus(false, requestGeneration)
+		controller.handleError("AssistantGetStatus", "network", "", requestGeneration)
+		verify(AssistantCenter.active)
 	}
 
 	function test_refreshAsksTheServer(){
