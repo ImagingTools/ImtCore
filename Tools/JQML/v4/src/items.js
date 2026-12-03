@@ -8461,9 +8461,10 @@ export class TreeItemModel extends Item {
 		return row !== undefined && Object.prototype.hasOwnProperty.call(row, key);
 	}
 
+	// As the C++ model: a row or a key that is not there reads as undefined, not as an empty value
 	getData(key, index = 0) {
 		const row = this.$rows[index];
-		if (row === undefined || !Object.prototype.hasOwnProperty.call(row, key)) return '';
+		if (row === undefined || !Object.prototype.hasOwnProperty.call(row, key)) return undefined;
 		const value = row[key];
 		return isRecord(value) || Array.isArray(value) ? TreeItemModel.$wrap(value) : value;
 	}
