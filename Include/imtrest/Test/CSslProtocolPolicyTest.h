@@ -16,16 +16,15 @@ class CSslProtocolPolicyTest: public QObject
 private slots:
 	// The rule
 	void InsecureProtocolsTest();
-	void SecureProtocolsTest();
+	void HigherProtocolsTest();
 	void RaiseInsecureProtocolTest();
 	void KeepSecureProtocolTest();
 
 	// The configuration
 	void ConfigurationRaisesTls10Test();
 	void ConfigurationRaisesAnyProtocolTest();
+	void ConfigurationRaisesSecureProtocolsTest();
 	void ConfigurationKeepsTls12OrLaterTest();
 	void ConfigurationKeepsTls13Test();
 	void DefaultSelectionIsSecureTest();
 };
-
-

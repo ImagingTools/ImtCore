@@ -216,6 +216,7 @@ QT_WARNING_DISABLE_DEPRECATED
 	case QSsl::DtlsV1_0OrLater:
 	case QSsl::AnyProtocol:
 	case QSsl::UnknownProtocol:
+	case QSsl::SecureProtocols:
 		return true;
 	default:
 		return false;
@@ -468,12 +469,17 @@ bool CSslConfigurationManagerComp::CreateSslConfiguration(const iprm::IParamsSet
 	QSsl::SslProtocol sslProtocol = GetSslProtocolFromParams(params);
 	const bool allowInsecureProtocols = m_allowInsecureProtocolsAttrPtr.IsValid() && *m_allowInsecureProtocolsAttrPtr;
 	if (IsInsecureProtocol(sslProtocol)){
+		const bool isDtlsProtocol = sslProtocol == QSsl::DtlsV1_0 || sslProtocol == QSsl::DtlsV1_0OrLater;
+		const QString protocolVersions = isDtlsProtocol ? QStringLiteral("DTLS 1.0") : QStringLiteral("TLS 1.0 or TLS 1.1");
 		if (allowInsecureProtocols){
-			SendWarningMessage(0, "The SSL protocol setting allows TLS 1.0 or TLS 1.1, which are no longer secure. It is used because 'AllowInsecureProtocols' is set.");
+			SendWarningMessage(0, QStringLiteral("The SSL protocol setting allows versions that are no longer secure (%1). They are used because 'AllowInsecureProtocols' is set.").arg(protocolVersions));
 		}
 		else{
 			sslProtocol = GetSecureProtocol(sslProtocol);
-			SendWarningMessage(0, "The SSL protocol setting allows TLS 1.0 or TLS 1.1, which are no longer secure. TLS 1.2 or later is used instead. Select 'TLSv1.2 and later versions' in the settings.");
+			const QString minimumProtocol = isDtlsProtocol ? QStringLiteral("DTLS 1.2") : QStringLiteral("TLS 1.2");
+			const QString settingsOption = isDtlsProtocol ? QStringLiteral("DTLSv1.2 and later versions") : QStringLiteral("TLSv1.2 and later versions");
+			SendWarningMessage(0, QStringLiteral("The SSL protocol setting allows versions that are no longer secure (%1). %2 or later is used instead. Select '%3' in the settings.")
+				.arg(protocolVersions, minimumProtocol, settingsOption));
 		}
 	}
 
@@ -485,5 +491,4 @@ bool CSslConfigurationManagerComp::CreateSslConfiguration(const iprm::IParamsSet
 
 
 } // namespace imtcom
-
 

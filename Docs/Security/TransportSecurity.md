@@ -12,9 +12,9 @@ client. A protocol setting that is no longer secure is raised before it is used:
 
 | Setting | Used |
 | --- | --- |
-| TLSv1.0, TLSv1.0 and later, TLSv1.1, TLSv1.1 and later, Any, Unknown | TLSv1.2 and later |
+| TLSv1.0, TLSv1.0 and later, TLSv1.1, TLSv1.1 and later, Any, Unknown, Secure Protocols | TLSv1.2 and later |
 | DTLSv1.0, DTLSv1.0 and later | DTLSv1.2 and later |
-| TLSv1.2, TLSv1.2 and later, TLSv1.3, TLSv1.3 and later, Secure Protocols, DTLSv1.2 (and later) | as set |
+| TLSv1.2, TLSv1.2 and later, TLSv1.3, TLSv1.3 and later, DTLSv1.2 (and later) | as set |
 
 The server writes a warning to the log when it raises a setting. The settings page marks the
 raised options as "(insecure, raised to TLSv1.2)". The options stay in the list, so stored

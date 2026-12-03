@@ -17,7 +17,7 @@ CSslProtocolOptionList::CSslProtocolOptionList(): CStaticOptionList()
 	// we should call direct base-method to insert options
 	// clazy:exclude=skipped-base-method
 	COptionsManager::InsertOption("Unknown", ISslConfigurationManager::ToString(ISslConfigurationManager::SP_UNKNOWN_PROTOCOL));
-	COptionsManager::InsertOption("Secure Protocols", ISslConfigurationManager::ToString(ISslConfigurationManager::SP_SECURE_PROTOCOLS));
+	COptionsManager::InsertOption("Secure Protocols (insecure, raised to TLSv1.2)", ISslConfigurationManager::ToString(ISslConfigurationManager::SP_SECURE_PROTOCOLS));
 	COptionsManager::InsertOption("Any (insecure, raised to TLSv1.2)", ISslConfigurationManager::ToString(ISslConfigurationManager::SP_ANY_PROTOCOL));
 	COptionsManager::InsertOption("TLSv1.0 (insecure, raised to TLSv1.2)", ISslConfigurationManager::ToString(ISslConfigurationManager::SP_TLS_V1_0));
 	COptionsManager::InsertOption("TLSv1.0 and later versions (insecure, raised to TLSv1.2)", ISslConfigurationManager::ToString(ISslConfigurationManager::SP_TLS_V1_0_OR_LATER));
@@ -38,5 +38,4 @@ CSslProtocolOptionList::CSslProtocolOptionList(): CStaticOptionList()
 
 
 } // namespace imtcom
-
 

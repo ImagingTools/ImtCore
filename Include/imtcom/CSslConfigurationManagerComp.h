@@ -35,7 +35,7 @@ public:
 	typedef ilog::CLoggerComponentBase BaseClass;
 	I_BEGIN_COMPONENT(CSslConfigurationManagerComp)
 		I_REGISTER_INTERFACE(ISslConfigurationManager)
-		I_ASSIGN(m_allowInsecureProtocolsAttrPtr, "AllowInsecureProtocols", "Allow TLS 1.0, TLS 1.1, DTLS 1.0 and 'any protocol'. Off: such a setting is raised to TLS 1.2 or later", false, false);
+		I_ASSIGN(m_allowInsecureProtocolsAttrPtr, "AllowInsecureProtocols", "Allow TLS 1.0, TLS 1.1, DTLS 1.0, 'any protocol' and 'secure protocols'. Off: such a setting is raised to TLS 1.2 or later", false, false);
 	I_END_COMPONENT
 
 	QSsl::KeyAlgorithm GetKeyAlgorithmFromParams(const iprm::IParamsSet& params) const;;
@@ -59,8 +59,9 @@ public:
 		If there are no certificates of the server, the additional ones are the chain.
 	*/
 	/**
-		Check whether a protocol setting allows a protocol version that is no longer secure: TLS 1.0, TLS 1.1, DTLS 1.0 or
-		any protocol. \c QSsl::UnknownProtocol counts as insecure too, because it sets no lower limit.
+		Check whether a protocol setting allows a protocol version that is no longer secure: TLS 1.0, TLS 1.1, DTLS 1.0,
+		or a protocol setting without an explicit version 1.2 minimum. \c QSsl::UnknownProtocol counts as insecure too,
+		because it sets no lower limit.
 	*/
 	static bool IsInsecureProtocol(QSsl::SslProtocol protocol);
 
@@ -90,5 +91,3 @@ private:
 
 
 } // namespace imtcom
-
-

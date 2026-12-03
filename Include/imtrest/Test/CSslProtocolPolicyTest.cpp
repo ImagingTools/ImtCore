@@ -6,6 +6,7 @@
 #include <QtNetwork/QSslConfiguration>
 
 // ACF includes
+#include <icomp/TSimComponentWrap.h>
 #include <iprm/CParamsSet.h>
 
 // ImtCore includes
@@ -17,7 +18,7 @@ namespace
 {
 
 
-typedef imtcom::CSslConfigurationManagerComp Manager;
+typedef icomp::TSimComponentWrap<imtcom::CSslConfigurationManagerComp> Manager;
 typedef imtcom::ISslConfigurationManager SslManager;
 
 
@@ -37,6 +38,7 @@ QSslConfiguration CreateConfiguration(SslManager::SslProtocol protocol)
 	params.SetEditableParameter(SslManager::ParamKeys::s_protocolParamKey, &protocolSelection);
 
 	Manager manager;
+	manager.InitComponent();
 	QSslConfiguration configuration;
 	manager.CreateSslConfiguration(params, configuration);
 
@@ -61,10 +63,11 @@ void CSslProtocolPolicyTest::InsecureProtocolsTest()
 	QVERIFY(Manager::IsInsecureProtocol(QSsl::DtlsV1_0OrLater));
 	QVERIFY(Manager::IsInsecureProtocol(QSsl::AnyProtocol));
 	QVERIFY(Manager::IsInsecureProtocol(QSsl::UnknownProtocol));
+	QVERIFY(Manager::IsInsecureProtocol(QSsl::SecureProtocols));
 }
 
 
-void CSslProtocolPolicyTest::SecureProtocolsTest()
+void CSslProtocolPolicyTest::HigherProtocolsTest()
 {
 	QVERIFY(!Manager::IsInsecureProtocol(QSsl::TlsV1_2));
 	QVERIFY(!Manager::IsInsecureProtocol(QSsl::TlsV1_2OrLater));
@@ -72,7 +75,6 @@ void CSslProtocolPolicyTest::SecureProtocolsTest()
 	QVERIFY(!Manager::IsInsecureProtocol(QSsl::TlsV1_3OrLater));
 	QVERIFY(!Manager::IsInsecureProtocol(QSsl::DtlsV1_2));
 	QVERIFY(!Manager::IsInsecureProtocol(QSsl::DtlsV1_2OrLater));
-	QVERIFY(!Manager::IsInsecureProtocol(QSsl::SecureProtocols));
 }
 
 
@@ -82,6 +84,7 @@ void CSslProtocolPolicyTest::RaiseInsecureProtocolTest()
 	QCOMPARE(Manager::GetSecureProtocol(QSsl::TlsV1_1OrLater), QSsl::TlsV1_2OrLater);
 	QCOMPARE(Manager::GetSecureProtocol(QSsl::AnyProtocol), QSsl::TlsV1_2OrLater);
 	QCOMPARE(Manager::GetSecureProtocol(QSsl::UnknownProtocol), QSsl::TlsV1_2OrLater);
+	QCOMPARE(Manager::GetSecureProtocol(QSsl::SecureProtocols), QSsl::TlsV1_2OrLater);
 	QCOMPARE(Manager::GetSecureProtocol(QSsl::DtlsV1_0), QSsl::DtlsV1_2OrLater);
 	QCOMPARE(Manager::GetSecureProtocol(QSsl::DtlsV1_0OrLater), QSsl::DtlsV1_2OrLater);
 }
@@ -91,7 +94,6 @@ void CSslProtocolPolicyTest::KeepSecureProtocolTest()
 {
 	QCOMPARE(Manager::GetSecureProtocol(QSsl::TlsV1_2), QSsl::TlsV1_2);
 	QCOMPARE(Manager::GetSecureProtocol(QSsl::TlsV1_3OrLater), QSsl::TlsV1_3OrLater);
-	QCOMPARE(Manager::GetSecureProtocol(QSsl::SecureProtocols), QSsl::SecureProtocols);
 }
 
 
@@ -108,6 +110,13 @@ void CSslProtocolPolicyTest::ConfigurationRaisesTls10Test()
 void CSslProtocolPolicyTest::ConfigurationRaisesAnyProtocolTest()
 {
 	const QSslConfiguration configuration = CreateConfiguration(SslManager::SP_ANY_PROTOCOL);
+	QCOMPARE(configuration.protocol(), QSsl::TlsV1_2OrLater);
+}
+
+
+void CSslProtocolPolicyTest::ConfigurationRaisesSecureProtocolsTest()
+{
+	const QSslConfiguration configuration = CreateConfiguration(SslManager::SP_SECURE_PROTOCOLS);
 	QCOMPARE(configuration.protocol(), QSsl::TlsV1_2OrLater);
 }
 
@@ -136,5 +145,3 @@ void CSslProtocolPolicyTest::DefaultSelectionIsSecureTest()
 
 
 I_ADD_TEST(CSslProtocolPolicyTest);
-
-
