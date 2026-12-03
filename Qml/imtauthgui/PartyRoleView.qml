@@ -106,6 +106,11 @@ Item {
 		}
 	}
 
+	// Opens the page Template of permissions, e.g. from the page Contracts when the template is empty
+	function openTemplatePage() {
+		multiPageView.activatePage(multiPageView.getIndexById("Template"))
+	}
+
 	// The contracts the template is given in: a saved role of the organization only
 	readonly property bool isContractsPageShown: !roleView.isNew && roleView.isEditable && !roleView.isArchived && roleView.canGive
 

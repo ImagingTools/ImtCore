@@ -16434,6 +16434,10 @@
         <source>Nothing found</source>
         <translation>Nichts gefunden</translation>
     </message>
+    <message>
+        <source>Choose permissions</source>
+        <translation>Berechtigungen wählen</translation>
+    </message>
 </context>
 <context>
     <name>PartyRoleDialog</name>

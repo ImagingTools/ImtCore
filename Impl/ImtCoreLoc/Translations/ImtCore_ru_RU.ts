@@ -16976,6 +16976,10 @@
         <source>Nothing found</source>
         <translation>Ничего не найдено</translation>
     </message>
+    <message>
+        <source>Choose permissions</source>
+        <translation>Выбрать права</translation>
+    </message>
 </context>
 <context>
     <name>PartyRoleDialog</name>

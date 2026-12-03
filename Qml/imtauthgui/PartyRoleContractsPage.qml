@@ -197,8 +197,8 @@ Item {
 		}
 	}
 
-	// Row 1: the filter, then the giving; a narrow dialog moves what does not fit to the next line
-	Flow {
+	// Row 1: the filter on the left, the giving on the right; a narrow dialog puts the giving below the filter
+	Item {
 		id: toolbar
 
 		anchors.top: parent.top
@@ -208,51 +208,71 @@ Item {
 		anchors.right: parent.right
 		anchors.rightMargin: Style.marginL
 
-		spacing: Style.marginL
+		readonly property int filterWidth: searchInput.width + notGivenItem.width + inRoleItem.width + 2 * Style.marginL
+		readonly property bool isStacked: toolbar.filterWidth + Style.marginXL + giveRow.width > toolbar.width
 
-		SearchTextInput {
-			id: searchInput
-			width: Style.sizeHintXS
-			height: Style.controlHeightM
-			placeHolderText: qsTr("Contract, party or role")
+		height: toolbar.isStacked ? filterFlow.height + Style.marginM + giveRow.height : Math.max(filterFlow.height, giveRow.height)
 
-			onSearchChanged: {
-				contractsPage.__refreshFromStart()
-			}
-		}
+		Flow {
+			id: filterFlow
 
-		Item {
-			width: notGivenCheckBox.width
-			height: Style.controlHeightM
+			anchors.top: parent.top
+			anchors.left: parent.left
 
-			CheckBox {
-				id: notGivenCheckBox
-				anchors.verticalCenter: parent.verticalCenter
-				text: qsTr("Without the template")
-				checkState: Qt.Checked
+			width: toolbar.isStacked ? toolbar.width : toolbar.filterWidth
+			spacing: Style.marginL
 
-				onCheckStateChanged: {
+			SearchTextInput {
+				id: searchInput
+				width: Style.sizeHintXS
+				height: Style.controlHeightM
+				placeHolderText: qsTr("Contract, party or role")
+
+				onSearchChanged: {
 					contractsPage.__refreshFromStart()
 				}
 			}
-		}
 
-		Item {
-			width: inRoleCheckBox.width
-			height: Style.controlHeightM
+			Item {
+				id: notGivenItem
+				width: notGivenCheckBox.width
+				height: Style.controlHeightM
 
-			CheckBox {
-				id: inRoleCheckBox
-				anchors.verticalCenter: parent.verticalCenter
-				text: qsTr("In this role only")
+				CheckBox {
+					id: notGivenCheckBox
+					anchors.verticalCenter: parent.verticalCenter
+					text: qsTr("Without the template")
+					checkState: Qt.Checked
 
-				onCheckStateChanged: {
-					contractsPage.__refreshFromStart()
+					onCheckStateChanged: {
+						contractsPage.__refreshFromStart()
+					}
+				}
+			}
+
+			Item {
+				id: inRoleItem
+				width: inRoleCheckBox.width
+				height: Style.controlHeightM
+
+				CheckBox {
+					id: inRoleCheckBox
+					anchors.verticalCenter: parent.verticalCenter
+					text: qsTr("In this role only")
+
+					onCheckStateChanged: {
+						contractsPage.__refreshFromStart()
+					}
 				}
 			}
 		}
 
 		Row {
+			id: giveRow
+
+			anchors.right: parent.right
+			y: toolbar.isStacked ? filterFlow.height + Style.marginM : 0
+
 			height: Style.controlHeightM
 			spacing: Style.marginM
 
@@ -276,7 +296,7 @@ Item {
 		}
 	}
 
-	// Row 2: ticking on the left, the state on the right
+	// Row 2: ticking on the left, the state of the giving on the right, under its buttons
 	Item {
 		id: statusBar
 
@@ -285,12 +305,13 @@ Item {
 		anchors.left: toolbar.left
 		anchors.right: toolbar.right
 
-		height: tickRow.height
+		height: Math.max(tickRow.height, statusRow.height)
 
 		Row {
 			id: tickRow
 
 			anchors.left: parent.left
+			anchors.verticalCenter: parent.verticalCenter
 			spacing: Style.marginL
 
 			Text {
@@ -326,27 +347,36 @@ Item {
 			}
 		}
 
-		BaseText {
+		Row {
+			id: statusRow
+
 			anchors.right: parent.right
-			anchors.verticalCenter: tickRow.verticalCenter
-			anchors.left: tickRow.right
-			anchors.leftMargin: Style.marginXL
+			anchors.verticalCenter: parent.verticalCenter
+			spacing: Style.marginM
 
-			horizontalAlignment: Text.AlignRight
-			elide: Text.ElideRight
-			font.pixelSize: Style.fontSizeS
-			color: contractsPage.__isTemplateWarning ? Style.errorTextColor : Style.inactiveTextColor
-			text: contractsPage.__statusText
+			BaseText {
+				anchors.verticalCenter: parent.verticalCenter
+				font.pixelSize: Style.fontSizeS
+				color: contractsPage.__isTemplateWarning ? Style.errorTextColor : Style.inactiveTextColor
+				text: contractsPage.__statusText
+			}
+
+			Text {
+				anchors.verticalCenter: parent.verticalCenter
+				visible: !contractsPage.__hasTemplate
+				text: qsTr("Choose permissions")
+				font.pixelSize: Style.fontSizeS
+				color: Style.linkColor
+
+				MouseArea {
+					anchors.fill: parent
+					cursorShape: Qt.PointingHandCursor
+					onClicked: {
+						contractsPage.roleView.openTemplatePage()
+					}
+				}
+			}
 		}
-	}
-
-	BaseText {
-		anchors.top: statusBar.bottom
-		anchors.topMargin: Style.marginXL
-		anchors.horizontalCenter: parent.horizontalCenter
-		visible: !contractsPage.__isLoading && contractsPage.__rows.length === 0
-		text: qsTr("Nothing found")
-		color: Style.inactiveTextColor
 	}
 
 	Table {
@@ -361,9 +391,18 @@ Item {
 		anchors.bottom: pagination.top
 		anchors.bottomMargin: Style.marginM
 
-		visible: contractsPage.__rows.length > 0
 		selectable: false
 		elements: contractsPage.__rows
+	}
+
+	// The headers stay: the empty list says so under them
+	BaseText {
+		anchors.top: targetsTable.top
+		anchors.topMargin: targetsTable.headerHeight + Style.marginXL
+		anchors.horizontalCenter: targetsTable.horizontalCenter
+		visible: !contractsPage.__isLoading && contractsPage.__rows.length === 0
+		text: qsTr("Nothing found")
+		color: Style.inactiveTextColor
 	}
 
 	Pagination {
