@@ -16,6 +16,9 @@
                     <AttributeInfo Id="ExemptClients" Type="String[]" ExportId="RequestRateLimitExemptClients">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="ExemptClientsParam" Type="Reference" ExportId="RequestRateLimitExemptClientsParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="RateLimiter" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="RequestRateLimiter"/>
                     </AttributeInfo>
@@ -41,6 +44,9 @@
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="TrustedProxies" Type="String[]" ExportId="TrustedProxies">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TrustedProxiesParam" Type="Reference" ExportId="TrustedProxiesParam">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                 </AttributeInfoMap>
