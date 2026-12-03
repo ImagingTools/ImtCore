@@ -73,6 +73,7 @@ private:
 
 	/**
 		Reports a change of the watch after the delay, together with the other changes meanwhile. It may be called from any thread.
+		A change of a watch that is still in registration is reported once the watch is added.
 	*/
 	void ScheduleNotification(const QByteArray& watchId);
 	void NotifyScheduledWatches();
@@ -88,6 +89,8 @@ private:
 	// Never held across a call of the subscription manager or of a listener: they call back
 	QMutex m_mutex;
 	QHash<QByteArray, WatchPtr> m_watches;
+	// The watches in AddWatch before they are added, and whether a notification of each waits for that
+	QHash<QByteArray, bool> m_registeringWatches;
 	QSet<QByteArray> m_scheduledWatchIds;
 	bool m_isNotificationScheduled = false;
 	// Lives in the thread of the application: the listeners are called there

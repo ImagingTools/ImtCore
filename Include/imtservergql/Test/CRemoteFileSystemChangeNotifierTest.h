@@ -25,6 +25,7 @@ private slots:
 	void WatchRemovedDuringTheNotificationIsNotReportedTest();
 	void RemovalWaitsForTheListenerTest();
 	void NotifierOfAnEndedThreadReportsTest();
+	void StatusDuringTheRegistrationIsReportedTest();
 	void FailedRegistrationFailsTheWatchTest();
 	void RoutedSubscriptionIsNotStoppedTest();
 };
