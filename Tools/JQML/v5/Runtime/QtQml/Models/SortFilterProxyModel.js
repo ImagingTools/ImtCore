@@ -191,14 +191,12 @@ class SortFilterProxyModel extends QtObject {
         this.$source = null
         this.$map = []           // proxy row -> source row
         this.$views = null
-        this.$complete = false
         engine.scheduleComponentComplete(this)
     }
     get $isProxyModel(){ return true }
     $plain(id, value){ QtObject.prototype.$write.call(this, id, value) }
     $componentComplete(){
         if(super.$componentComplete) super.$componentComplete()
-        this.$complete = true
         this.$update()
     }
     $setSource(model){
@@ -231,7 +229,7 @@ class SortFilterProxyModel extends QtObject {
     $sorters(){ return (this.$v[SortFilterProxyModel.SORTERS] || []).filter(s => s instanceof SorterBase) }
     // QSortFilterProxyModel: the accepted rows, sorted (stable)
     $update(){
-        if(!this.$complete) return
+        if(!(this.$f & engine.COMPLETED)) return
         let rows = sourceRows(this.$source)
         let filters = this.$filters().filter(f => f.$v[FilterBase.ENABLED])
         let sorters = this.$sorters().filter(s => s.$v[SorterBase.ENABLED])

@@ -212,8 +212,9 @@ class Canvas extends Item {
         return this.$imageSource(String(source))
     }
 
-    // QQuickContext2D::flush: the commands go to the canvas, painted() when there were any (textureChanged)
-    $flush(){
+    // QQuickContext2D::flush: the commands go to the canvas, painted() when there were any (textureChanged); not $flush,
+    // which is Item's write of the geometry to the DOM
+    $flushContext(){
         if(this.$context && this.$drawn){
             this.$drawn = false
             engine.emit(this, Canvas.SIGNAL_painted)
@@ -319,7 +320,7 @@ class Canvas extends Item {
         let mime = String(mimeType === undefined ? 'image/png' : mimeType).toLowerCase()
         if(!this.$context || !this.$canvas) return 'data:,'
         // toImage(): the commands go to the canvas first
-        this.$flush()
+        this.$flushContext()
         if(!mime.startsWith('image/')) return 'data:,'
         let ext = mime.slice(6)
         if(ext !== 'png' && ext !== 'jpeg') return 'data:,'
