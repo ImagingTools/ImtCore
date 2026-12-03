@@ -926,8 +926,8 @@ bool CContractManagerComp::ApplyRoleTemplate(const ContractActor& actor, const Q
 {
 	results.clear();
 
-	IPartyRoleInfoUniquePtr rolePtr = m_roleCatalogCompPtr->GetRole(roleId);
-	if (!rolePtr.IsValid() || actor.tenantId.isEmpty() || rolePtr->GetOwnerTenantId() != actor.tenantId){
+	IPartyRoleInfoUniquePtr rolePtr = m_roleCatalogCompPtr->GetTenantRole(actor.tenantId, roleId);
+	if (!rolePtr.IsValid()){
 		errorMessage = QStringLiteral("The role is not one of your organization");
 
 		return false;
@@ -2510,9 +2510,10 @@ bool CContractManagerComp::ReadTemplatePermissions(
 			QByteArrayList& permissionIds,
 			QString& errorMessage) const
 {
-	IPartyRoleInfoUniquePtr rolePtr = m_roleCatalogCompPtr->GetRole(roleId);
-	if (!rolePtr.IsValid() || tenantId.isEmpty() || rolePtr->GetOwnerTenantId() != tenantId){
-		errorMessage = QStringLiteral("Your organization gives the template of one of its own roles");
+	// A role of the organization or a system role with the template of the organization
+	IPartyRoleInfoUniquePtr rolePtr = m_roleCatalogCompPtr->GetTenantRole(tenantId, roleId);
+	if (!rolePtr.IsValid()){
+		errorMessage = QStringLiteral("Your organization gives the template of one of its own roles or of a system role");
 
 		return false;
 	}
@@ -2688,8 +2689,8 @@ void CContractManagerComp::GiveAutomaticTemplates(const ContractActor& actor, IC
 		const QByteArray granteeTenantId = isA ? link.tenantBId : link.tenantAId;
 		const QByteArrayList roleIds = GetLinkedPartyRoleIds(parties, link, actor.tenantId);
 		for (const QByteArray& roleId : roleIds){
-			IPartyRoleInfoUniquePtr rolePtr = m_roleCatalogCompPtr->GetRole(roleId);
-			if (!rolePtr.IsValid() || rolePtr->GetOwnerTenantId() != actor.tenantId || !rolePtr->IsTemplateAutoGiven() || rolePtr->IsArchived()){
+			IPartyRoleInfoUniquePtr rolePtr = m_roleCatalogCompPtr->GetTenantRole(actor.tenantId, roleId);
+			if (!rolePtr.IsValid() || !rolePtr->IsTemplateAutoGiven() || rolePtr->IsArchived()){
 				continue;
 			}
 

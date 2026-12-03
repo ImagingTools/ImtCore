@@ -180,12 +180,12 @@ QtObject {
 		return names.join(", ")
 	}
 
-	// The own roles of the organization with a template of permissions: [{roleId, name, templatePermissionIds}]
+	// The roles with a template of the organization, its own ones and the system ones: [{roleId, name, templatePermissionIds}]
 	function templateRoles(roles, tenantId) {
 		var result = []
 		for (var i = 0; i < roles.length; i++) {
 			var role = roles[i]
-			if (role.isSystem || role.isArchived || role.ownerTenantId !== tenantId)
+			if (role.isArchived || (!role.isSystem && role.ownerTenantId !== tenantId))
 				continue
 			if (!role.templatePermissionIds || role.templatePermissionIds.length === 0)
 				continue

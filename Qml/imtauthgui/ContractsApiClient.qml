@@ -59,6 +59,8 @@ QtObject {
 
 	signal partyRolesReceived()
 	signal grantableRolesReceived()
+	// The roles of the organization could not be read; the message may be empty
+	signal grantableRolesFailed(string message)
 	signal contractTypesReceived()
 	signal catalogItemSaved(string catalog, string itemId)
 

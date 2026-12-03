@@ -11,12 +11,13 @@ import imtauthgui 1.0
  *
  * The editor of a role of the parties. Its parts are the pages of a MultiPageView: what the role is,
  * the roles of the organization a party in the role is given (its template), and the contracts the template is given in
- * (a saved role of the organization only). The permissions given by the template follow it and the roles it gives:
- * a change of either changes them in every contract. A system role and a role of another organization are shown read only.
+ * (a saved role only). The permissions given by the template follow it and the roles it gives: a change of either
+ * changes them in every contract. A system role is the same for every organization: its general part is read only,
+ * the roles it gives are the own template of the organization. A role of another organization is shown read only.
  * The form of PartyRoleDialog.
  */
 Item {
-	id: roleView
+	id: partyRoleView
 
 	property string tenantId: ""
 	// The role edited, null for a new one
@@ -29,55 +30,95 @@ Item {
 	// The user may create roles of the organization: the template offers to create one
 	property bool canCreateOrganizationRoles: false
 
-	// A new role of the organization is to be created; the role of the parties is left for it
-	signal organizationRoleCreationRequested()
+	// The roles of the organization known before a role was created for this one: the roles read next that are not
+	// among them are added to the roles to give, to be saved. Empty: nothing is added.
+	property var rolesKnownBefore: []
 
-	readonly property bool isNew: roleView.role === null
-	readonly property bool isEditable: roleView.canEdit && (roleView.isNew || (!roleView.role.isSystem && roleView.role.ownerTenantId === roleView.tenantId))
-	readonly property bool isArchived: roleView.role !== null && roleView.role.isArchived === true
+	// A new role of the organization is to be created; the role of the parties is left for it.
+	// knownRoleIds: the roles of the organization known now
+	signal organizationRoleCreationRequested(var knownRoleIds)
+
+	readonly property bool isNew: partyRoleView.role === null
+	readonly property bool isSystem: partyRoleView.role !== null && partyRoleView.role.isSystem === true
+	readonly property bool isOwnRole: partyRoleView.isNew || (!partyRoleView.isSystem && partyRoleView.role.ownerTenantId === partyRoleView.tenantId)
+	readonly property bool isEditable: partyRoleView.canEdit && partyRoleView.isOwnRole
+	readonly property bool isArchived: partyRoleView.role !== null && partyRoleView.role.isArchived === true
 	// An archived role is restored before it is changed
-	readonly property bool isChangeable: roleView.isEditable && !roleView.isArchived
+	readonly property bool isChangeable: partyRoleView.isEditable && !partyRoleView.isArchived
+	// The roles to give: of an own role, and the own template of the organization of a system role
+	readonly property bool isTemplateChangeable: partyRoleView.canEdit && (partyRoleView.isOwnRole || partyRoleView.isSystem) && !partyRoleView.isArchived
 
 	// The working copy: the fields of PartyRoleInput but the template
 	property var roleData: ({})
 	// The template of the form, saved or not: the roles of the organization it gives
 	property var grantedRoleIds: []
 	property bool isTemplateAutoGiven: false
-	readonly property var savedGrantedRoleIds: roleView.role !== null ? (roleView.role.grantedRoleIds || []) : []
+	readonly property var savedGrantedRoleIds: partyRoleView.role !== null ? (partyRoleView.role.grantedRoleIds || []) : []
 	// What the saved template gives, computed by the server from its roles
-	readonly property var savedTemplatePermissionIds: roleView.role !== null ? (roleView.role.templatePermissionIds || []) : []
+	readonly property var savedTemplatePermissionIds: partyRoleView.role !== null ? (partyRoleView.role.templatePermissionIds || []) : []
 	// The template of the form differs from the saved one: the contracts get the saved one
-	readonly property bool isTemplateChanged: roleView.grantedRoleIds.slice().sort().join("\n") !== roleView.savedGrantedRoleIds.slice().sort().join("\n")
+	readonly property bool isTemplateChanged: partyRoleView.grantedRoleIds.slice().sort().join("\n") !== partyRoleView.savedGrantedRoleIds.slice().sort().join("\n")
 
 	// Shown only when the role cannot be changed
-	readonly property string hintText: !roleView.isEditable
-		? (roleView.role && roleView.role.isSystem ? qsTr("System role, read only") : qsTr("Read only"))
-		: roleView.isArchived ? qsTr("Archived. Restore the role to change it") : ""
+	readonly property string hintText: partyRoleView.isSystem
+		? (partyRoleView.isTemplateChangeable ? qsTr("System role: only the roles to give are of your organization") : qsTr("System role, read only"))
+		: !partyRoleView.isEditable ? qsTr("Read only")
+		: partyRoleView.isArchived ? qsTr("Archived. Restore the role to change it") : ""
 
 	Component.onCompleted: {
-		roleView.fill()
+		partyRoleView.fill()
 	}
+
+	// The role the form was filled from; the same role read again keeps the changes of the form
+	property string __filledRoleId: ""
+	property bool __isFilled: false
 
 	// A dialog gives the role after the form is created
 	onRoleChanged: {
-		roleView.fill()
-		roleView.__updatePagesGui()
+		var roleId = partyRoleView.role ? partyRoleView.role.roleId : ""
+		if (partyRoleView.__isFilled && roleId === partyRoleView.__filledRoleId)
+			return
+		partyRoleView.fill()
+		partyRoleView.__updatePagesGui()
 	}
 
 	function fill() {
-		var role = roleView.role
-		roleView.roleData = {"roleId": role ? role.roleId : "", "name": role ? (role.name || "") : "", "description": role ? (role.description || "") : "",
+		var role = partyRoleView.role
+		partyRoleView.__filledRoleId = role ? role.roleId : ""
+		partyRoleView.__isFilled = true
+		partyRoleView.roleData = {"roleId": role ? role.roleId : "", "name": role ? (role.name || "") : "", "description": role ? (role.description || "") : "",
 							 "isPartyRole": role ? role.isPartyRole === true : true, "isLinkRole": role ? role.isLinkRole === true : true,
 							 "pairedRoleId": role ? (role.pairedRoleId || "") : ""}
-		roleView.grantedRoleIds = role ? (role.grantedRoleIds || []).slice() : []
-		roleView.isTemplateAutoGiven = role ? role.isTemplateAutoGiven === true : false
+		partyRoleView.grantedRoleIds = role ? (role.grantedRoleIds || []).slice() : []
+		partyRoleView.isTemplateAutoGiven = role ? role.isTemplateAutoGiven === true : false
+	}
+
+	// The page Roles to give reads the roles of the organization: the new one is found there
+	onRolesKnownBeforeChanged: {
+		if (partyRoleView.rolesKnownBefore.length > 0 && multiPageView.getIndexById("Template") >= 0)
+			partyRoleView.openTemplatePage()
+	}
+
+	// The roles created since are chosen, not saved: the page Roles to give shows them to be saved
+	function __addNewRoles() {
+		if (partyRoleView.rolesKnownBefore.length === 0 || !partyRoleView.isTemplateChangeable || !partyRoleView.contractsApiClient)
+			return
+		var roles = partyRoleView.contractsApiClient.grantableRoles || []
+		var grantedRoleIds = partyRoleView.grantedRoleIds.slice()
+		for (var i = 0; i < roles.length; i++) {
+			if (partyRoleView.rolesKnownBefore.indexOf(roles[i].roleId) < 0 && grantedRoleIds.indexOf(roles[i].roleId) < 0)
+				grantedRoleIds.push(roles[i].roleId)
+		}
+		partyRoleView.rolesKnownBefore = []
+		partyRoleView.grantedRoleIds = grantedRoleIds
+		partyRoleView.__updatePagesGui()
 	}
 
 	// The roles that can be the other side of a link of this one, the role itself for a symmetric one
 	function pairedRoles() {
 		var result = []
-		var roles = roleView.contractsApiClient ? roleView.contractsApiClient.partyRoles : []
-		var pairedRoleId = roleView.roleData.pairedRoleId || ""
+		var roles = partyRoleView.contractsApiClient ? partyRoleView.contractsApiClient.partyRoles : []
+		var pairedRoleId = partyRoleView.roleData.pairedRoleId || ""
 		for (var i = 0; i < roles.length; i++) {
 			if (roles[i].isArchived && roles[i].roleId !== pairedRoleId)
 				continue
@@ -102,27 +143,6 @@ Item {
 		}
 	}
 
-	// The roles of the organization are read once, when the template is the current page: a system role,
-	// without the template, does not read them
-	property bool __isGrantableRequested: false
-
-	function __requestGrantableRoles() {
-		if (!roleView.isTemplatePageShown || roleView.__isGrantableRequested || !roleView.contractsApiClient)
-			return
-		if (multiPageView.currentIndex < 0 || multiPageView.currentIndex !== multiPageView.getIndexById("Template"))
-			return
-		roleView.__isGrantableRequested = true
-		roleView.contractsApiClient.fetchGrantableRoles(roleView.tenantId)
-	}
-
-	Connections {
-		target: multiPageView
-
-		function onCurrentIndexChanged() {
-			roleView.__requestGrantableRoles()
-		}
-	}
-
 	// Opens the page Roles to give, e.g. from the page Contracts when no roles are given
 	function openTemplatePage() {
 		multiPageView.activatePage(multiPageView.getIndexById("Template"))
@@ -130,44 +150,54 @@ Item {
 
 	// The role of the parties is left for the new role of the organization: the roles chosen and not saved are lost
 	function requestOrganizationRoleCreation() {
-		if (!roleView.isTemplateChanged) {
-			roleView.organizationRoleCreationRequested()
+		var knownRoleIds = []
+		var roles = partyRoleView.contractsApiClient ? (partyRoleView.contractsApiClient.grantableRoles || []) : []
+		for (var i = 0; i < roles.length; i++)
+			knownRoleIds.push(roles[i].roleId)
+		// No roles known yet: an id nobody has keeps the list from being empty
+		if (knownRoleIds.length === 0)
+			knownRoleIds.push("")
+		if (!partyRoleView.isTemplateChanged) {
+			partyRoleView.organizationRoleCreationRequested(knownRoleIds)
 			return
 		}
 		ModalDialogManager.showConfirmationDialog(qsTr("Create a role"),
 												  qsTr("The roles to give are not saved. Leave this role and lose them?"),
 												  function(result) {
 													  if (result === Enums.yes)
-														  roleView.organizationRoleCreationRequested()
+														  partyRoleView.organizationRoleCreationRequested(knownRoleIds)
 												  })
 	}
 
-	// The template is chosen in an own role of the organization only: a system role or another one has nothing to show
-	readonly property bool isTemplatePageShown: roleView.isEditable
-	// The contracts the template is given in: a saved role of the organization only
-	readonly property bool isContractsPageShown: !roleView.isNew && roleView.isEditable && !roleView.isArchived && roleView.canGive
+	// The template is chosen in an own role and in a system role; a role of another organization has none to show
+	readonly property bool isTemplatePageShown: partyRoleView.canEdit && (partyRoleView.isOwnRole || partyRoleView.isSystem)
+	// The contracts the template is given in: a saved role only
+	readonly property bool isContractsPageShown: !partyRoleView.isNew && partyRoleView.isTemplateChangeable && partyRoleView.canGive
 
 	onIsTemplatePageShownChanged: {
-		roleView.__updateOptionalPages()
+		partyRoleView.__updateOptionalPages()
 	}
 
 	onIsContractsPageShownChanged: {
-		roleView.__updateOptionalPages()
+		partyRoleView.__updateOptionalPages()
 	}
 
 	// MultiPageView appends pages only: the optional ones are added again in their order when one of them changes
 	function __updateOptionalPages() {
+		// The page General comes first: the optional ones follow it once it is there
+		if (multiPageView.getIndexById("General") < 0)
+			return
 		var hasTemplate = multiPageView.getIndexById("Template") >= 0
 		var hasContracts = multiPageView.getIndexById("Contracts") >= 0
-		if (hasTemplate === roleView.isTemplatePageShown && hasContracts === roleView.isContractsPageShown)
+		if (hasTemplate === partyRoleView.isTemplatePageShown && hasContracts === partyRoleView.isContractsPageShown)
 			return
 		if (hasContracts)
 			multiPageView.removePage("Contracts")
 		if (hasTemplate)
 			multiPageView.removePage("Template")
-		if (roleView.isTemplatePageShown)
+		if (partyRoleView.isTemplatePageShown)
 			multiPageView.addPage("Template", qsTr("Roles to give"), templatePageComp, "Icons/Key")
-		if (roleView.isContractsPageShown)
+		if (partyRoleView.isContractsPageShown)
 			multiPageView.addPage("Contracts", qsTr("Contracts"), contractsPageComp, "Icons/Assignment")
 		// A removed page rebuilds the pages: the current one is shown again
 		var current = Math.max(0, Math.min(multiPageView.currentIndex, multiPageView.pagesModel.count - 1))
@@ -177,43 +207,47 @@ Item {
 
 	// Sends the role; false, with the errors shown, when the form is not valid
 	function save() {
-		if (!roleView.contractsApiClient || !roleView.isChangeable)
+		if (!partyRoleView.contractsApiClient || !partyRoleView.isTemplateChangeable)
 			return false
-		roleView.__updateFromPages()
+		partyRoleView.__updateFromPages()
 		var generalIndex = multiPageView.getIndexById("General")
-		if (!roleView.roleData.name || roleView.roleData.name.trim() === "") {
+		if (!partyRoleView.roleData.name || partyRoleView.roleData.name.trim() === "") {
 			multiPageView.activatePage(generalIndex)
 			var generalPage = multiPageView.getPageById("General")
 			if (generalPage)
 				generalPage.revealErrors()
 			return false
 		}
-		if (!roleView.roleData.isPartyRole && !roleView.roleData.isLinkRole) {
+		if (!partyRoleView.roleData.isPartyRole && !partyRoleView.roleData.isLinkRole) {
 			multiPageView.activatePage(generalIndex)
 			PopupManager.addWarningMessage(qsTr("A role is used for a party, in a link or both: turn one of them on"), true)
 			return false
 		}
-		roleView.contractsApiClient.savePartyRole(roleView.tenantId, {
-			"roleId": roleView.roleData.roleId,
-			"name": roleView.roleData.name.trim(),
-			"description": (roleView.roleData.description || "").trim(),
-			"isPartyRole": roleView.roleData.isPartyRole,
-			"isLinkRole": roleView.roleData.isLinkRole,
-			"pairedRoleId": roleView.roleData.pairedRoleId || "",
+		partyRoleView.contractsApiClient.savePartyRole(partyRoleView.tenantId, {
+			"roleId": partyRoleView.roleData.roleId,
+			"name": partyRoleView.roleData.name.trim(),
+			"description": (partyRoleView.roleData.description || "").trim(),
+			"isPartyRole": partyRoleView.roleData.isPartyRole,
+			"isLinkRole": partyRoleView.roleData.isLinkRole,
+			"pairedRoleId": partyRoleView.roleData.pairedRoleId || "",
 			// The template is of the product of the request
 			"templateProductId": "",
-			"grantedRoleIds": roleView.grantedRoleIds,
-			"isTemplateAutoGiven": roleView.isTemplateAutoGiven && roleView.grantedRoleIds.length > 0})
+			"grantedRoleIds": partyRoleView.grantedRoleIds,
+			"isTemplateAutoGiven": partyRoleView.isTemplateAutoGiven && partyRoleView.grantedRoleIds.length > 0})
 		return true
 	}
 
 	Connections {
-		target: roleView.contractsApiClient
+		target: partyRoleView.contractsApiClient
 
 		function onPartyRolesReceived() {
 			var generalPage = multiPageView.getPageById("General")
 			if (generalPage)
 				generalPage.updatePairedRoles()
+		}
+
+		function onGrantableRolesReceived() {
+			partyRoleView.__addNewRoles()
 		}
 	}
 
@@ -227,9 +261,9 @@ Item {
 		anchors.right: parent.right
 		anchors.rightMargin: Style.marginXL
 
-		visible: roleView.hintText !== ""
+		visible: partyRoleView.hintText !== ""
 		elide: Text.ElideRight
-		text: roleView.hintText
+		text: partyRoleView.hintText
 		font.pixelSize: Style.fontSizeS
 		color: Style.inactiveTextColor
 	}
@@ -252,7 +286,7 @@ Item {
 
 		Component.onCompleted: {
 			multiPageView.addPage("General", qsTr("General"), generalPageComp, "Icons/Settings")
-			roleView.__updateOptionalPages()
+			partyRoleView.__updateOptionalPages()
 			multiPageView.activatePage(0)
 		}
 	}
@@ -271,23 +305,23 @@ Item {
 			}
 
 			function updatePairedRoles() {
-				pairedCB.currentIndex = pairedModel.fill(roleView.pairedRoles(), "roleId", "name", roleView.roleData.pairedRoleId || "")
+				pairedCB.currentIndex = pairedModel.fill(partyRoleView.pairedRoles(), "roleId", "name", partyRoleView.roleData.pairedRoleId || "")
 			}
 
 			function updateGui() {
-				nameInput.text = roleView.roleData.name || ""
-				descriptionInput.text = roleView.roleData.description || ""
-				partySwitch.checked = roleView.roleData.isPartyRole === true
-				linkSwitch.checked = roleView.roleData.isLinkRole === true
+				nameInput.text = partyRoleView.roleData.name || ""
+				descriptionInput.text = partyRoleView.roleData.description || ""
+				partySwitch.checked = partyRoleView.roleData.isPartyRole === true
+				linkSwitch.checked = partyRoleView.roleData.isLinkRole === true
 				generalPage.updatePairedRoles()
 			}
 
 			function updateModel() {
-				roleView.roleData.name = nameInput.text
-				roleView.roleData.description = descriptionInput.text
-				roleView.roleData.isPartyRole = partySwitch.checked
-				roleView.roleData.isLinkRole = linkSwitch.checked
-				roleView.roleData.pairedRoleId = pairedModel.idAt(pairedCB.currentIndex)
+				partyRoleView.roleData.name = nameInput.text
+				partyRoleView.roleData.description = descriptionInput.text
+				partyRoleView.roleData.isPartyRole = partySwitch.checked
+				partyRoleView.roleData.isLinkRole = linkSwitch.checked
+				partyRoleView.roleData.pairedRoleId = pairedModel.idAt(pairedCB.currentIndex)
 			}
 
 			ChoiceModel {
@@ -334,14 +368,14 @@ Item {
 							errorText: qsTr("Enter the name of the role")
 							textInputValidator: nameValidator
 							name: qsTr("Name")
-							readOnly: !roleView.isChangeable
+							readOnly: !partyRoleView.isChangeable
 							placeHolderText: qsTr("e.g. Subscriber")
 						}
 
 						TextInputElementView {
 							id: descriptionInput
 							name: qsTr("Description")
-							readOnly: !roleView.isChangeable
+							readOnly: !partyRoleView.isChangeable
 							placeHolderText: qsTr("Optional")
 						}
 
@@ -349,7 +383,7 @@ Item {
 							id: partySwitch
 							name: qsTr("Role of a party")
 							description: qsTr("Offered when a party is added to a contract")
-							readOnly: !roleView.isChangeable
+							readOnly: !partyRoleView.isChangeable
 						}
 
 						SwitchElementView {
@@ -359,7 +393,7 @@ Item {
 										 ? qsTr("Offered for the sides of a link between two parties")
 										 : qsTr("Turn on at least one of them")
 							descriptionColor: partySwitch.checked || linkSwitch.checked ? Style.inactiveTextColor : Style.errorTextColor
-							readOnly: !roleView.isChangeable
+							readOnly: !partyRoleView.isChangeable
 						}
 
 						ClearableComboBoxElementView {
@@ -367,7 +401,7 @@ Item {
 							name: qsTr("Paired role")
 							description: qsTr("The other side of a link, e.g. Customer for Supplier")
 							model: pairedModel
-							changeable: roleView.isChangeable
+							changeable: partyRoleView.isChangeable
 						}
 					}
 				}
@@ -380,7 +414,7 @@ Item {
 		id: templatePageComp
 
 		PartyRoleTemplatePage {
-			roleView: roleView
+			roleView: partyRoleView
 		}
 	}
 
@@ -389,7 +423,7 @@ Item {
 		id: contractsPageComp
 
 		PartyRoleContractsPage {
-			roleView: roleView
+			roleView: partyRoleView
 		}
 	}
 }

@@ -459,9 +459,11 @@ TestCase {
 					 {"roleId": "archived", "ownerTenantId": "me", "isArchived": true, "templatePermissionIds": ["a"]},
 					 {"roleId": "other", "ownerTenantId": "them", "templatePermissionIds": ["a"]},
 					 {"roleId": "system", "isSystem": true, "ownerTenantId": "", "templatePermissionIds": ["a"]}]
+		// A system role comes with the template of the organization: it is one of its templates
 		let templates = ContractTexts.templateRoles(roles, "me")
-		compare(templates.length, 1)
+		compare(templates.length, 2)
 		compare(templates[0].roleId, "own")
+		compare(templates[1].roleId, "system")
 	}
 
 	// The page of the parties is filtered and paged on the server; giving to all found sends the filter, not the parties
@@ -510,6 +512,71 @@ TestCase {
 		query = JSON.parse(GqlTestTransport.lastRequestBody).query
 		verify(/grantedRoleIds:\s*\["operator"\]/.test(query), query)
 		verify(!/templatePermissionIds/.test(query), query)
+	}
+
+	// A refused reading of the roles is reported as such, so that the page waiting for them stops loading
+	function test_aRefusedReadingOfTheRolesIsReported(){
+		let component = Qt.createComponent("qrc:/qml/imtguigql/GqlBasedContractsApiClient.qml")
+		let client = createTemporaryObject(component, testCase)
+		let failed = createTemporaryObject(grantableFailedSpyComp, testCase, {"target": client})
+		GqlTestTransport.reset()
+		GqlTestTransport.responseBody = '{"data":{"GetPartyRoleGrantableRoles":{"errorMessage":"No access"}}}'
+
+		client.fetchGrantableRoles("me")
+		tryCompare(failed, "count", 1)
+		compare(failed.signalArguments[0][0], "No access")
+	}
+
+	// The page reads the roles by itself, once; a failure ends the loading with the message and a retry reads again
+	function test_theTemplatePageReadsTheRolesItself(){
+		let client = createTemporaryObject(grantableClientComp, testCase)
+		let form = createTemporaryObject(roleFormComp, testCase, {"contractsApiClient": client, "tenantId": "me"})
+		let page = createTemporaryObject(templatePageComp, testCase, {"roleView": form})
+		compare(client.requestedTenantIds, ["me"])
+		verify(page.__isLoading)
+
+		client.grantableRolesFailed("")
+		verify(!page.__isLoading)
+		verify(page.__errorText !== "", "A failure without a message is shown too")
+
+		page.__isRequested = false
+		page.__requestRoles()
+		compare(client.requestedTenantIds, ["me", "me"])
+		verify(page.__isLoading)
+		compare(page.__errorText, "")
+		client.grantableRolesReceived()
+		verify(!page.__isLoading)
+	}
+
+	// The template of a system role is the own one of the organization: it is chosen and given, the rest stays as it is
+	function test_aSystemRoleGivesTheRolesOfTheOrganization(){
+		let client = createTemporaryObject(grantableClientComp, testCase)
+		let system = {"roleId": "Partner", "name": "Partner", "isSystem": true, "ownerTenantId": "", "grantedRoleIds": ["operator"], "isPartyRole": true, "isLinkRole": true}
+		let view = createTemporaryObject(partyRoleViewComp, testCase, {"contractsApiClient": client, "tenantId": "me", "canEdit": true, "canGive": true, "role": system})
+		verify(!view.isChangeable, "The system role itself stays")
+		verify(view.isTemplateChangeable)
+		verify(view.isTemplatePageShown)
+		verify(view.isContractsPageShown)
+		compare(view.grantedRoleIds, ["operator"])
+
+		// The same role read again keeps the changes of the form
+		view.grantedRoleIds = ["operator", "reader"]
+		view.role = {"roleId": "Partner", "name": "Partner", "isSystem": true, "ownerTenantId": "", "grantedRoleIds": ["operator"], "isPartyRole": true, "isLinkRole": true}
+		compare(view.grantedRoleIds, ["operator", "reader"])
+		view.grantedRoleIds = ["operator"]
+
+		// A role of the organization created for it is added once the roles are read again, to be saved
+		view.rolesKnownBefore = ["operator", "reader"]
+		client.grantableRoles = [{"roleId": "operator"}, {"roleId": "reader"}, {"roleId": "viewer"}]
+		client.grantableRolesReceived()
+		compare(view.grantedRoleIds, ["operator", "viewer"])
+		verify(view.isTemplateChanged)
+		compare(view.rolesKnownBefore, [], "Added once")
+
+		let foreign = {"roleId": "theirs", "name": "Theirs", "isSystem": false, "ownerTenantId": "them"}
+		view.role = foreign
+		verify(!view.isTemplateChangeable)
+		verify(!view.isTemplatePageShown, "A role of another organization has no template of this one")
 	}
 
 	// The page lists the roles given only and counts what they give; the others are offered to add, a role
@@ -561,9 +628,19 @@ TestCase {
 
 		QtObject {
 			property var grantableRoles: []
+			property var requestedTenantIds: []
+			property var partyRoles: []
 
+			signal partyRolesReceived()
 			signal grantableRolesReceived()
+			signal grantableRolesFailed(string message)
 			signal requestFailed(string message)
+
+			function fetchGrantableRoles(tenantId) {
+				var ids = requestedTenantIds.slice()
+				ids.push(tenantId)
+				requestedTenantIds = ids
+			}
 		}
 	}
 
@@ -572,9 +649,10 @@ TestCase {
 
 		QtObject {
 			property var contractsApiClient: null
+			property string tenantId: ""
 			property var grantedRoleIds: []
 			property bool isTemplateAutoGiven: false
-			property bool isChangeable: true
+			property bool isTemplateChangeable: true
 			property bool canCreateOrganizationRoles: false
 		}
 	}
@@ -585,6 +663,23 @@ TestCase {
 		PartyRoleTemplatePage {
 			width: 800
 			height: 500
+		}
+	}
+
+	Component {
+		id: partyRoleViewComp
+
+		PartyRoleView {
+			width: 900
+			height: 600
+		}
+	}
+
+	Component {
+		id: grantableFailedSpyComp
+
+		SignalSpy {
+			signalName: "grantableRolesFailed"
 		}
 	}
 

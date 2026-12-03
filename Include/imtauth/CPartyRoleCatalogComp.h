@@ -19,6 +19,8 @@ namespace imtauth
 
 /**
 	The system roles of the .acc file and the roles the organizations keep in a collection.
+	The template an organization sets for a system role is kept in the same collection: a record of the organization
+	with the id "<system role id>@<tenant id>", never listed as a role of its own.
 */
 class CPartyRoleCatalogComp:
 			public ilog::CLoggerComponentBase,
@@ -37,12 +39,27 @@ public:
 	// reimplemented (imtauth::IPartyRoleCatalog)
 	virtual PartyRoleInfoList GetRoles(const QByteArray& tenantId, bool includeArchived, bool* isReadPtr = nullptr) const override;
 	virtual IPartyRoleInfoUniquePtr GetRole(const QByteArray& roleId) const override;
+	virtual IPartyRoleInfoUniquePtr GetTenantRole(const QByteArray& tenantId, const QByteArray& roleId) const override;
+	virtual bool SetRoleTemplate(
+				const QByteArray& tenantId,
+				const QByteArray& roleId,
+				const QByteArray& productId,
+				const QByteArrayList& grantedRoleIds,
+				bool isAutoGiven,
+				QString& errorMessage) override;
 	virtual QByteArray CreateRole(const IPartyRoleInfo& role, QString& errorMessage) override;
 	virtual bool UpdateRole(const IPartyRoleInfo& role, QString& errorMessage) override;
 	virtual bool SetRoleArchived(const QByteArray& tenantId, const QByteArray& roleId, bool isArchived, QString& errorMessage) override;
 
 private:
+	static QByteArray GetTemplateRecordId(const QByteArray& tenantId, const QByteArray& systemRoleId);
+	static bool IsTemplateRecordId(const QByteArray& id);
+	const IPartyRoleInfo* FindSystemRole(const QByteArray& roleId) const;
 	IPartyRoleInfoUniquePtr CopyRole(const IPartyRoleInfo& role) const;
+	/**
+		The system role with the template of the organization; the system role alone when the organization set none.
+	*/
+	IPartyRoleInfoUniquePtr CreateSystemRoleOfTenant(const IPartyRoleInfo& systemRole, const QByteArray& tenantId) const;
 	IPartyRoleInfoUniquePtr ReadStoredRole(const QByteArray& roleId) const;
 	bool StoreRole(const IPartyRoleInfo& role, bool isNew);
 	bool CheckRole(const IPartyRoleInfo& role, QString& errorMessage) const;

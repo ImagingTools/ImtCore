@@ -13,7 +13,9 @@ import imtauthgui 1.0
  * The roles of the organization a party in a role of the parties is given (its template), a page of PartyRoleView,
  * listed like the roles of the organization: a search box with the commands on its line and SimpleCollectionTable.
  * "Add roles" offers the other roles of the organization in a popup, and a new role is created from there when
- * the user may create roles. A party receives the permissions of the roles, of their included roles too,
+ * the user may create roles. A system role is given the same way: every organization chooses its own roles for it.
+ * The page reads the roles of the organization itself when it is created; a failed reading is shown with a retry.
+ * A party receives the permissions of the roles, of their included roles too,
  * the organization may give in a contract; the others stay out and are counted in their row.
  * The permissions given follow the roles: a change of a role reaches every contract.
  */
@@ -26,23 +28,47 @@ Item {
 	property var roleView: null
 
 	readonly property var __client: templatePage.roleView ? templatePage.roleView.contractsApiClient : null
-	readonly property bool __isChangeable: templatePage.roleView ? templatePage.roleView.isChangeable : false
+	readonly property bool __isChangeable: templatePage.roleView ? templatePage.roleView.isTemplateChangeable : false
 	readonly property int __selectedCount: rolesTable.selectionManager ? rolesTable.selectionManager.selectedIds.length : 0
 
 	property bool __isLoading: true
+	property bool __isRequested: false
+	property string __errorText: ""
 	property string __filterText: ""
 	property var __rows: []
 	// What the roles give, and what of them stays out
 	property int __givenCount: 0
 	property int __excludedCount: 0
 
+	Component.onCompleted: {
+		templatePage.__requestRoles()
+	}
+
+	onRoleViewChanged: {
+		templatePage.updateGui()
+		templatePage.__requestRoles()
+	}
+
 	function updateGui() {
+		if (!templatePage.roleView)
+			return
 		autoGivenSwitch.checked = templatePage.roleView.isTemplateAutoGiven
 		templatePage.__fillRows()
 	}
 
 	function updateModel() {
-		templatePage.roleView.isTemplateAutoGiven = autoGivenSwitch.checked
+		if (templatePage.roleView)
+			templatePage.roleView.isTemplateAutoGiven = autoGivenSwitch.checked
+	}
+
+	// The roles of the organization are read once for the page, again on a retry
+	function __requestRoles() {
+		if (!templatePage.roleView || !templatePage.__client || templatePage.__isRequested)
+			return
+		templatePage.__isRequested = true
+		templatePage.__isLoading = true
+		templatePage.__errorText = ""
+		templatePage.__client.fetchGrantableRoles(templatePage.roleView.tenantId)
 	}
 
 	function __grantableRole(roleId) {
@@ -56,6 +82,8 @@ Item {
 
 	// The roles given, a role removed or of another product too: it is shown to be taken out
 	function __fillRows() {
+		if (!templatePage.roleView)
+			return
 		var grantedRoleIds = templatePage.roleView.grantedRoleIds
 		var text = templatePage.__filterText.toLowerCase()
 		var given = {}
@@ -139,12 +167,13 @@ Item {
 
 		function onGrantableRolesReceived() {
 			templatePage.__isLoading = false
+			templatePage.__errorText = ""
 			templatePage.__fillRows()
 		}
 
-		// A failed reading of the roles ends its loading; the client shows the error
-		function onRequestFailed(message) {
+		function onGrantableRolesFailed(message) {
 			templatePage.__isLoading = false
+			templatePage.__errorText = message !== "" ? message : qsTr("The roles of your organization could not be read")
 		}
 	}
 
@@ -173,7 +202,8 @@ Item {
 			readOnly: !templatePage.__isChangeable || templatePage.roleView.grantedRoleIds.length === 0
 
 			onCheckedChanged: {
-				templatePage.roleView.isTemplateAutoGiven = autoGivenSwitch.checked
+				if (templatePage.roleView)
+					templatePage.roleView.isTemplateAutoGiven = autoGivenSwitch.checked
 			}
 		}
 
@@ -210,6 +240,12 @@ Item {
 		columnNames: [qsTr("Role"), qsTr("Description"), qsTr("Permissions"), qsTr("Not given in contracts")]
 		emptyText: qsTr("No roles are given yet. Add roles of your organization.")
 		initialLoading: templatePage.__isLoading
+		errorMessage: templatePage.__errorText
+
+		onRetryRequested: {
+			templatePage.__isRequested = false
+			templatePage.__requestRoles()
+		}
 
 		onFilterChanged: {
 			templatePage.__filterText = text

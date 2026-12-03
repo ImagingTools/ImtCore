@@ -11492,12 +11492,12 @@
         <translation>Сохранить</translation>
     </message>
     <message>
-        <source>Template %1</source>
-        <translation>?????? %1</translation>
+        <source>%1 permissions (role %2)</source>
+        <translation>Прав: %1 (роль %2)</translation>
     </message>
     <message>
-        <source>nothing for now</source>
-        <translation>???? ??????</translation>
+        <source>Nothing for now (role %1)</source>
+        <translation>Пока ничего (роль %1)</translation>
     </message>
 </context>
 <context>
@@ -16897,16 +16897,16 @@
         <translation>????????</translation>
     </message>
     <message>
-        <source>Give the template</source>
-        <translation>?????? ??????</translation>
+        <source>Give the roles</source>
+        <translation>Выдать роли</translation>
     </message>
     <message>
         <source>Given: %1, had it already: %2, refused: %3</source>
         <translation>??????: %1, ??? ????: %2, ????????: %3</translation>
     </message>
     <message>
-        <source>Without the template</source>
-        <translation>??? ???????</translation>
+        <source>Not given yet</source>
+        <translation>Ещё не выданы</translation>
     </message>
     <message>
         <source>Giving...</source>
@@ -16925,20 +16925,20 @@
         <translation>?????????</translation>
     </message>
     <message>
-        <source>Template</source>
-        <translation>??????</translation>
+        <source>Roles</source>
+        <translation>Роли</translation>
     </message>
     <message>
         <source>No roles are given yet</source>
         <translation>Роли ещё не выбраны</translation>
     </message>
     <message>
-        <source>Save the role to give the changed template</source>
-        <translation>Сохраните роль, чтобы выдать изменённый шаблон</translation>
+        <source>Save the role to give the changed roles</source>
+        <translation>Сохраните роль, чтобы выдать изменённые роли</translation>
     </message>
     <message>
-        <source>Give the template to %1 parties?</source>
-        <translation>Выдать шаблон сторонам: %1?</translation>
+        <source>Give the roles to %1 parties?</source>
+        <translation>Выдать роли сторонам: %1?</translation>
     </message>
     <message>
         <source>Give to ticked (%1)</source>
@@ -17034,6 +17034,10 @@
     <message>
         <source>Add (%1)</source>
         <translation>Добавить (%1)</translation>
+    </message>
+    <message>
+        <source>The roles of your organization could not be read</source>
+        <translation>Не удалось прочитать роли вашей организации</translation>
     </message>
 </context>
 <context>
@@ -17204,6 +17208,10 @@
     <message>
         <source>The other side of a link, e.g. Customer for Supplier</source>
         <translation>Другая сторона связи, например «Заказчик» для «Поставщика»</translation>
+    </message>
+    <message>
+        <source>System role: only the roles to give are of your organization</source>
+        <translation>Системная роль: выдаваемые роли — роли вашей организации</translation>
     </message>
 </context>
 <context>
@@ -22974,6 +22982,14 @@ ID входных данных: </translation>
     <message>
         <source>The permissions given by the template stayed as they were in:</source>
         <translation>?????, ???????? ?? ???????, ???????? ???????? ?:</translation>
+    </message>
+    <message>
+        <source>Roles to give</source>
+        <translation>Выдаваемые роли</translation>
+    </message>
+    <message>
+        <source>%1, on signing</source>
+        <translation>%1, при подписании</translation>
     </message>
 </context>
 <context>

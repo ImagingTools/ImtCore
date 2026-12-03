@@ -53,7 +53,7 @@ Item {
 	readonly property bool __isTemplateWarning: !contractsPage.__hasTemplate || contractsPage.__isTemplateChanged
 	readonly property string __statusText: !contractsPage.__hasTemplate
 		? qsTr("No roles are given yet")
-		: contractsPage.__isTemplateChanged ? qsTr("Save the role to give the changed template")
+		: contractsPage.__isTemplateChanged ? qsTr("Save the role to give the changed roles")
 		: contractsPage.__isGiving ? qsTr("Giving...") : contractsPage.__summary
 
 	function updateGui() {
@@ -153,8 +153,8 @@ Item {
 		if (contractsPage.__notGivenCount === 0 || !contractsPage.__canGive)
 			return
 		var filter = contractsPage.__filter()
-		ModalDialogManager.showConfirmationDialog(qsTr("Give the template"),
-												  qsTr("Give the template to %1 parties?").arg(contractsPage.__notGivenCount),
+		ModalDialogManager.showConfirmationDialog(qsTr("Give the roles"),
+												  qsTr("Give the roles to %1 parties?").arg(contractsPage.__notGivenCount),
 												  function(result) {
 													  if (result !== Enums.yes)
 														  return
@@ -330,7 +330,7 @@ Item {
 				id: notGivenSwitch
 				anchors.verticalCenter: parent.verticalCenter
 				height: Style.controlHeightS
-				text: qsTr("Without the template")
+				text: qsTr("Not given yet")
 				checked: true
 
 				onCheckedChanged: {
@@ -386,7 +386,7 @@ Item {
 		actionHandler: contractsPage
 		model: contractsPage.__rows
 		columnIds: ["isChecked", "contract", "party", "state", "result"]
-		columnNames: ["", qsTr("Contract"), qsTr("Party"), qsTr("State"), qsTr("Template")]
+		columnNames: ["", qsTr("Contract"), qsTr("Party"), qsTr("State"), qsTr("Roles")]
 		columnDelegateIds: ["isChecked"]
 		columnDelegateComponents: [checkedCellComp]
 		emptyText: qsTr("Nothing found")

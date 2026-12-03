@@ -27,6 +27,8 @@
 #include <imtauth/CPartyRoleTemplateSyncComp.h>
 #include <imtauth/CRole.h>
 #include <imtauth/ITenantEntityBindingManager.h>
+#include <imtauth/CPartyRoleCatalogComp.h>
+#include <imtauth/CPartyRoleInfoComp.h>
 #include <imtauth/IPartyRoleCatalog.h>
 #include <imtauth/CProductPermissionSnapshot.h>
 #include <imtauth/CDocumentShareInfoComp.h>
@@ -1864,17 +1866,21 @@ private:
 typedef icomp::TModelCompWrap<CTestCollectionComp> CTestModelCollectionComp;
 
 
-class CTestRoleCatalogComp: public icomp::CComponentBase, virtual public imtauth::IPartyRoleCatalog
+// The catalog itself: the roles of the parties are put into its collection directly, with the ids of the tests
+class CTestRoleCatalogComp: public imtauth::CPartyRoleCatalogComp
 {
 public:
-	typedef icomp::CComponentBase BaseClass;
+	typedef imtauth::CPartyRoleCatalogComp BaseClass;
 
 	I_BEGIN_COMPONENT(CTestRoleCatalogComp);
-		I_REGISTER_INTERFACE(imtauth::IPartyRoleCatalog);
 	I_END_COMPONENT;
 
-	void SetOrganizationRoles(imtbase::IObjectCollection* organizationRolesPtr, imtauth::ITenantEntityBindingManager* bindingsPtr)
+	void SetCollections(
+				imtbase::IObjectCollection* partyRolesPtr,
+				imtbase::IObjectCollection* organizationRolesPtr,
+				imtauth::ITenantEntityBindingManager* bindingsPtr)
 	{
+		m_partyRolesPtr = partyRolesPtr;
 		m_organizationRolesPtr = organizationRolesPtr;
 		m_bindingsPtr = bindingsPtr;
 	}
@@ -1894,7 +1900,22 @@ public:
 		role.SetTemplateProductId(productId);
 		role.SetGrantedRoleIds({organizationRoleId});
 		role.SetTemplateAutoGiven(isAutoGiven);
-		UpdateRole(role, m_error);
+		PutRole(role);
+	}
+
+	void PutRole(const imtauth::IPartyRoleInfo& role)
+	{
+		// The collection keeps identifiable roles, as the one of the server
+		imtauth::CIdentifiablePartyRoleInfo storedRole;
+		storedRole.imtauth::CPartyRoleInfo::CopyFrom(role);
+
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		if (m_partyRolesPtr->GetObjectData(role.GetRoleId(), dataPtr)){
+			m_partyRolesPtr->SetObjectData(role.GetRoleId(), storedRole);
+		}
+		else{
+			m_partyRolesPtr->InsertNewObject("PartyRole", role.GetName(), QString(), &storedRole, role.GetRoleId());
+		}
 	}
 
 	void PutOrganizationRole(
@@ -1924,50 +1945,8 @@ public:
 		m_bindingsPtr->AddBinding(ownerTenantId, "Roles", organizationRoleId);
 	}
 
-	// reimplemented (imtauth::IPartyRoleCatalog)
-	virtual imtauth::PartyRoleInfoList GetRoles(const QByteArray& /*tenantId*/, bool /*includeArchived*/, bool* isReadPtr = nullptr) const override
-	{
-		if (isReadPtr != nullptr){
-			*isReadPtr = true;
-		}
-
-		return m_roles.values();
-	}
-
-	virtual imtauth::IPartyRoleInfoUniquePtr GetRole(const QByteArray& roleId) const override
-	{
-		if (!m_roles.contains(roleId)){
-			return nullptr;
-		}
-
-		imtauth::IPartyRoleInfoUniquePtr retVal(new imtauth::CPartyRoleInfo);
-		retVal->CopyFrom(*m_roles.value(roleId));
-
-		return retVal;
-	}
-
-	virtual QByteArray CreateRole(const imtauth::IPartyRoleInfo& role, QString& errorMessage) override
-	{
-		return UpdateRole(role, errorMessage) ? role.GetRoleId() : QByteArray();
-	}
-
-	virtual bool UpdateRole(const imtauth::IPartyRoleInfo& role, QString& /*errorMessage*/) override
-	{
-		imtauth::IPartyRoleInfoSharedPtr stored(new imtauth::CPartyRoleInfo);
-		stored->CopyFrom(role);
-		m_roles.insert(role.GetRoleId(), stored);
-
-		return true;
-	}
-
-	virtual bool SetRoleArchived(const QByteArray& /*tenantId*/, const QByteArray& /*roleId*/, bool /*isArchived*/, QString& /*errorMessage*/) override
-	{
-		return false;
-	}
-
 private:
-	QMap<QByteArray, imtauth::IPartyRoleInfoSharedPtr> m_roles;
-	QString m_error;
+	imtbase::IObjectCollection* m_partyRolesPtr = nullptr;
 	imtbase::IObjectCollection* m_organizationRolesPtr = nullptr;
 	imtauth::ITenantEntityBindingManager* m_bindingsPtr = nullptr;
 };
@@ -1983,10 +1962,17 @@ public:
 		events->InitComponent();
 		snapshots->InitComponent();
 		tenantCollection->InitComponent();
-		roleCatalog->InitComponent();
+		partyRoles->InitComponent();
 		organizationRoles->InitComponent();
 		bindings->InitComponent();
-		roleCatalog->SetOrganizationRoles(&organizationRoles.GetImpl(), &bindings.GetImpl());
+		partner->SetRoleId("partnerRole");
+		partner->SetName(QStringLiteral("Partner"));
+		partner->InitComponent();
+		roleCatalog->InsertMultiRef("SystemRoles", partner);
+		roleCatalog->SetRef("RoleCollection", partyRoles);
+		roleCatalog->SetFactory("RoleFactory", &partyRoleFactory);
+		roleCatalog->InitComponent();
+		roleCatalog->SetCollections(&partyRoles.GetImpl(), &organizationRoles.GetImpl(), &bindings.GetImpl());
 		tenantManager->SetRef("TenantCollection", tenantCollection);
 		tenantManager->SetFactory("TenantFactory", &tenantFactory);
 		tenantManager->InitComponent();
@@ -2042,7 +2028,10 @@ public:
 		return contracts->AddObject("Contract", contract, contract.GetContractId());
 	}
 
-	icomp::TSimSharedComponentPtr<CTestCollectionComp> contracts, privateRecords, events, snapshots, tenantCollection;
+	icomp::TSimSharedComponentPtr<CTestCollectionComp> contracts, privateRecords, events, snapshots, tenantCollection, partyRoles;
+	// A system role of the parties: every organization sets its own template of it
+	icomp::TSimSharedComponentPtr<imtauth::CPartyRoleInfoComp> partner;
+	icomp::TSimComponentsFactory<imtauth::CPartyRoleInfoComp> partyRoleFactory;
 	icomp::TSimSharedComponentPtr<CTestRoleCatalogComp> roleCatalog;
 	icomp::TSimSharedComponentPtr<CTestModelCollectionComp> organizationRoles;
 	icomp::TSimSharedComponentPtr<CTestBindingManagerComp> bindings;
@@ -2348,7 +2337,7 @@ void COrganizationLookupTest::testContracts_TemplateGivesTheRolesOfTheOrganizati
 	subscriber.SetOwnerTenantId(tenantId);
 	subscriber.SetTemplateProductId("ProLife");
 	subscriber.SetGrantedRoleIds({"operator", "pumaRole", "removed"});
-	QVERIFY(fixture.roleCatalog->UpdateRole(subscriber, error));
+	fixture.roleCatalog->PutRole(subscriber);
 
 	const QByteArray contractId = fixture.Add("ProLife", "subscriber");
 	imtauth::IContractInfo::Allocation byTemplate;
@@ -2361,7 +2350,7 @@ void COrganizationLookupTest::testContracts_TemplateGivesTheRolesOfTheOrganizati
 	subscriber.SetRoleId("outOfScope");
 	fixture.roleCatalog->PutOrganizationRole("deleter", tenantId, "ProLife", {"/Product/Delete"});
 	subscriber.SetGrantedRoleIds({"deleter"});
-	QVERIFY(fixture.roleCatalog->UpdateRole(subscriber, error));
+	fixture.roleCatalog->PutRole(subscriber);
 	const QByteArray otherContractId = fixture.Add("ProLife", "outOfScope");
 	byTemplate.templateRoleId = "outOfScope";
 	QVERIFY(!fixture.manager->GiveAllocation(actor, otherContractId, byTemplate, error));
@@ -2407,6 +2396,91 @@ void COrganizationLookupTest::testContracts_TemplateFollowsTheRolesOfTheOrganiza
 	QVERIFY(fixture.organizationRoles->RemoveElements({"subscriber.org"}));
 	QVERIFY(fixture.roleCatalog->GetRole("subscriber")->GetGrantedRoleIds().isEmpty());
 	QVERIFY(fixture.manager->GetContract(contractId)->GetAllocations().first().permissionIds.isEmpty());
+}
+
+
+
+void COrganizationLookupTest::testContracts_SystemRoleHasTheTemplateOfEachOrganization()
+{
+	CContractFixture fixture;
+	fixture.AddSnapshot("ProLife");
+	const QByteArray tenantId = "11111111-1111-4111-8111-111111111111";
+	const imtauth::ContractActor actor = {tenantId, "user", QStringLiteral("User"), "ProLife"};
+	fixture.roleCatalog->PutOrganizationRole("viewer", tenantId, "ProLife", {"/Product/View"});
+	fixture.roleCatalog->PutOrganizationRole("editor", tenantId, "ProLife", {"/OtherProduct/Edit"});
+	fixture.roleCatalog->PutOrganizationRole("theirs", "other", "ProLife", {"/Product/Delete"});
+
+	icomp::TSimSharedComponentPtr<imtauth::CPartyRoleTemplateSyncComp> sync;
+	sync->SetRef("OrganizationRoleCollection", fixture.organizationRoles);
+	sync->SetRef("PartyRoleCatalog", fixture.roleCatalog);
+	sync->SetRef("ContractManager", fixture.manager);
+	sync->SetRef("TenantEntityBindingManager", fixture.bindings);
+	sync->SetRef("TenantManager", fixture.tenantManager);
+	sync->InitComponent();
+
+	// Each organization sets its own template of the system role; the system role itself stays without one
+	QString error;
+	QVERIFY2(fixture.roleCatalog->SetRoleTemplate(tenantId, "partnerRole", "ProLife", {"viewer"}, true, error), qPrintable(error));
+	QVERIFY2(fixture.roleCatalog->SetRoleTemplate("other", "partnerRole", "ProLife", {"theirs"}, false, error), qPrintable(error));
+	QCOMPARE(fixture.roleCatalog->GetTenantRole(tenantId, "partnerRole")->GetGrantedRoleIds(), QByteArrayList({"viewer"}));
+	QVERIFY(fixture.roleCatalog->GetTenantRole(tenantId, "partnerRole")->IsTemplateAutoGiven());
+	QCOMPARE(fixture.roleCatalog->GetTenantRole("other", "partnerRole")->GetGrantedRoleIds(), QByteArrayList({"theirs"}));
+	QVERIFY(fixture.roleCatalog->GetTenantRole("third", "partnerRole")->GetGrantedRoleIds().isEmpty());
+	QVERIFY(fixture.roleCatalog->GetRole("partnerRole")->GetGrantedRoleIds().isEmpty());
+	QVERIFY(fixture.roleCatalog->GetTenantRole("other", "subscriber") == nullptr);
+
+	// The list of the organization has the system role once, with its template, and no record of the template
+	bool isRead = false;
+	const imtauth::PartyRoleInfoList roles = fixture.roleCatalog->GetRoles(tenantId, true, &isRead);
+	QVERIFY(isRead);
+	QCOMPARE(roles.size(), 1);
+	QCOMPARE(roles.first()->GetRoleId(), QByteArray("partnerRole"));
+	QVERIFY(roles.first()->GetOwnerTenantId().isEmpty());
+	QCOMPARE(roles.first()->GetGrantedRoleIds(), QByteArrayList({"viewer"}));
+
+	// The record of a template is no role: it is neither read, changed nor archived as one
+	const QByteArray recordId = QByteArray("partnerRole@") + tenantId;
+	QVERIFY(fixture.roleCatalog->GetRole(recordId) == nullptr);
+	QVERIFY(fixture.roleCatalog->GetTenantRole(tenantId, recordId) == nullptr);
+	QVERIFY(!fixture.roleCatalog->SetRoleArchived(tenantId, recordId, true, error));
+	imtauth::CPartyRoleInfo record;
+	record.SetRoleId(recordId);
+	record.SetName(QStringLiteral("Renamed"));
+	record.SetOwnerTenantId(tenantId);
+	QVERIFY(!fixture.roleCatalog->UpdateRole(record, error));
+	QVERIFY(!fixture.roleCatalog->SetRoleTemplate(tenantId, recordId, "ProLife", {"viewer"}, false, error));
+
+	// Given on signing and by hand, as the template of the organization
+	const QByteArray signedId = fixture.Add("ProLife", "partnerRole", true);
+	QVERIFY2(fixture.manager->SignContract(actor, signedId, 1, {}, error), qPrintable(error));
+	QCOMPARE(fixture.manager->GetContract(signedId)->GetAllocations().size(), 1);
+	QCOMPARE(fixture.manager->GetContract(signedId)->GetAllocations().first().templateRoleId, QByteArray("partnerRole"));
+	QCOMPARE(fixture.manager->GetContract(signedId)->GetAllocations().first().permissionIds, QByteArrayList({"/Product/View"}));
+
+	const QByteArray contractId = fixture.Add("ProLife", "partnerRole");
+	imtauth::IContractInfo::Allocation byTemplate;
+	byTemplate.granteeTenantId = "partner";
+	byTemplate.templateRoleId = "partnerRole";
+	QVERIFY2(fixture.manager->GiveAllocation(actor, contractId, byTemplate, error), qPrintable(error));
+
+	// The changed template changes what it gave in every contract of the organization
+	QVERIFY2(fixture.roleCatalog->SetRoleTemplate(tenantId, "partnerRole", "ProLife", {"viewer", "editor"}, true, error), qPrintable(error));
+	imtauth::ContractAllocationResults results;
+	QVERIFY2(fixture.manager->ApplyRoleTemplate(actor, "partnerRole", results, error), qPrintable(error));
+	QCOMPARE(results.size(), 2);
+	for (const QByteArray& id : {signedId, contractId}){
+		QCOMPARE(fixture.manager->GetContract(id)->GetAllocations().first().permissionIds, QByteArrayList({"/OtherProduct/Edit", "/Product/View"}));
+	}
+
+	// A removed role of the organization leaves its template of the system role; the template of the other stays
+	QVERIFY(fixture.organizationRoles->RemoveElements({"editor"}));
+	QCOMPARE(fixture.roleCatalog->GetTenantRole(tenantId, "partnerRole")->GetGrantedRoleIds(), QByteArrayList({"viewer"}));
+	QCOMPARE(fixture.manager->GetContract(contractId)->GetAllocations().first().permissionIds, QByteArrayList({"/Product/View"}));
+	QCOMPARE(fixture.roleCatalog->GetTenantRole("other", "partnerRole")->GetGrantedRoleIds(), QByteArrayList({"theirs"}));
+
+	// An empty template gives nothing by itself any more
+	QVERIFY2(fixture.roleCatalog->SetRoleTemplate(tenantId, "partnerRole", "ProLife", {}, true, error), qPrintable(error));
+	QVERIFY(!fixture.roleCatalog->GetTenantRole(tenantId, "partnerRole")->IsTemplateAutoGiven());
 }
 
 

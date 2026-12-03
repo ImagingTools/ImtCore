@@ -15,6 +15,7 @@
 #include <imtauth/CContractEventInfo.h>
 #include <imtauth/CContractPartyPrivateInfo.h>
 #include <imtauth/CProductPermissionSnapshot.h>
+#include <imtauth/CPartyRoleInfo.h>
 #include <imtauth/CPersonalAccessToken.h>
 #include <imtauth/CRole.h>
 #include <imtauth/CTenantConnection.h>
@@ -244,6 +245,9 @@ istd::IChangeableUniquePtr CTestCollectionComp::CreateObjectInstance(const QByte
 	if (typeId == "Role"){
 		return new imtauth::CRole;
 	}
+	if (typeId == "PartyRole"){
+		return new imtauth::CIdentifiablePartyRoleInfo;
+	}
 
 	return nullptr;
 }
@@ -390,6 +394,10 @@ bool CTestCollectionComp::GetFieldValue(const istd::IChangeable& object, const Q
 		rawValue = fieldId == "TenantAId" ? connectionPtr->GetTenantAId()
 					: fieldId == "TenantBId" ? connectionPtr->GetTenantBId()
 					: connectionPtr->GetConnectionId();
+	}
+	else if (const imtauth::IPartyRoleInfo* partyRolePtr = dynamic_cast<const imtauth::IPartyRoleInfo*>(&object)){
+		isKnown = fieldId == "OwnerTenantId";
+		rawValue = partyRolePtr->GetOwnerTenantId();
 	}
 	else if (const imtauth::IPersonalAccessToken* tokenPtr = dynamic_cast<const imtauth::IPersonalAccessToken*>(&object)){
 		isKnown = fieldId == "UserId" || fieldId == "TokenHash";

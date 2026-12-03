@@ -445,9 +445,10 @@ ContractsApiClient {
 		permissionPath: root.permissionPath
 		gqlCommandId: ImtauthContractCatalogsSdlCommandIds.s_getPartyRoleGrantableRoles
 
+		// A failure ends the reading even without a message: the page waiting for the roles shows it
 		function onResult(data) {
 			if (!data || (data.errorMessage && data.errorMessage !== "")) {
-				root.__readFailed(data ? data.errorMessage : qsTr("The server returned no data. Please try again."))
+				root.grantableRolesFailed(data ? data.errorMessage : qsTr("The server returned no data. Please try again."))
 				return
 			}
 			root.grantableRoles = data.roles || []
@@ -455,7 +456,7 @@ ContractsApiClient {
 		}
 
 		function onError(message, type) {
-			root.__readFailed(message)
+			root.grantableRolesFailed(message || "")
 		}
 	}
 

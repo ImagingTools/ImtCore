@@ -11,7 +11,8 @@ import imtauthgui 1.0
  *
  * Creates or changes a role of the parties (PartyRoleView, its parts on the pages of a MultiPageView).
  * Save stores the role and keeps the dialog open: a new role then gets its page Contracts, where its template is given.
- * A refused role is shown and can be corrected. An archived role is restored here; a system role is shown read only.
+ * A refused role is shown and can be corrected. An archived role is restored here. Of a system role only the roles
+ * it gives are saved: they are the own template of the organization.
  */
 Dialog {
 	id: roleDialog
@@ -29,13 +30,16 @@ Dialog {
 	property bool canEdit: false
 	property bool canGive: false
 	property bool canCreateOrganizationRoles: false
+	// The roles of the organization known before one was created for the role: the new ones are added to its roles to give
+	property var rolesKnownBefore: []
 
-	// The dialog is closed for a new role of the organization, created on the page Roles
-	signal organizationRoleCreationRequested()
+	// The dialog is closed for a new role of the organization, created on the page Roles; partyRoleId is the role
+	// edited, "" for a new one
+	signal organizationRoleCreationRequested(string partyRoleId, var knownRoleIds)
 
 	readonly property var __role: roleDialog.__findRole(roleDialog.itemId)
 	readonly property bool __isEditable: roleDialog.canEdit
-		&& (roleDialog.__role === null || (!roleDialog.__role.isSystem && roleDialog.__role.ownerTenantId === roleDialog.tenantId))
+		&& (roleDialog.__role === null || roleDialog.__role.isSystem || roleDialog.__role.ownerTenantId === roleDialog.tenantId)
 	readonly property bool __isArchived: roleDialog.__role !== null && roleDialog.__role.isArchived === true
 	property bool __isSaving: false
 
@@ -118,9 +122,10 @@ Dialog {
 				canEdit: roleDialog.canEdit
 				canGive: roleDialog.canGive
 				canCreateOrganizationRoles: roleDialog.canCreateOrganizationRoles
+				rolesKnownBefore: roleDialog.rolesKnownBefore
 
 				onOrganizationRoleCreationRequested: {
-					roleDialog.organizationRoleCreationRequested()
+					roleDialog.organizationRoleCreationRequested(roleDialog.itemId, knownRoleIds)
 					roleDialog.finished(Enums.close)
 				}
 			}

@@ -357,6 +357,34 @@ DocumentViewBase {
 		multiPageView.activatePage(multiPageView.getIndexById(pageId))
 	}
 
+	// A role of the parties waits for the role of the organization created for it on the page Roles,
+	// with the roles of the organization known before
+	property string __partyRoleWaitingId: ""
+	property var __knownRoleIds: []
+
+	Connections {
+		target: container.apiClient ? container.apiClient.roleDocumentManager : null
+
+		function onDocumentSaved(documentId) {
+			container.__returnToPartyRole()
+		}
+	}
+
+	// The saved role goes to the roles to give of the role of the parties that asked for it
+	function __returnToPartyRole() {
+		var partyRoleId = container.__partyRoleWaitingId
+		if (partyRoleId === "")
+			return
+		container.__partyRoleWaitingId = ""
+		var rolesPage = multiPageView.getPageById("Roles")
+		if (rolesPage)
+			rolesPage.requestCloseEditor(function(isClosed) {})
+		container.__openPage("PartyRoles")
+		var partyRolesPage = multiPageView.getPageById("PartyRoles")
+		if (partyRolesPage)
+			partyRolesPage.openRoleWithNewRoles(partyRoleId, container.__knownRoleIds)
+	}
+
 	function __fetchConnectionRequests() {
 		if (container.apiClient && container.tenantData && container.tenantData.m_id)
 			container.apiClient.fetchConnectionRequests(String(container.tenantData.m_id))
@@ -565,11 +593,19 @@ DocumentViewBase {
 		id: rolesPageComp
 
 		TenantRolesPage {
+			id: tenantRolesPage
+
 			model: container.tenantData
 			stateManager: stateManager_
 			apiClient: container.apiClient
 			headerHost: container.__headerHost ? container : null
 			editorHost: container.__headerHost ? container : null
+
+			// A role editor closed without saving gives the role of the parties nothing
+			onEditorOpenChanged: {
+				if (!tenantRolesPage.editorOpen)
+					container.__partyRoleWaitingId = ""
+			}
 		}
 	}
 
@@ -680,8 +716,11 @@ DocumentViewBase {
 			onOrganizationRoleCreationRequested: {
 				container.__openPage("Roles")
 				var rolesPage = multiPageView.getPageById("Roles")
-				if (rolesPage)
-					rolesPage.openCreate()
+				if (!rolesPage)
+					return
+				rolesPage.openCreate()
+				container.__partyRoleWaitingId = partyRoleId
+				container.__knownRoleIds = knownRoleIds
 			}
 		}
 	}

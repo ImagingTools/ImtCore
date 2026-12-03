@@ -11289,12 +11289,12 @@
         <translation>Speichern</translation>
     </message>
     <message>
-        <source>Template %1</source>
-        <translation>Vorlage %1</translation>
+        <source>%1 permissions (role %2)</source>
+        <translation>%1 Berechtigungen (Rolle %2)</translation>
     </message>
     <message>
-        <source>nothing for now</source>
-        <translation>derzeit nichts</translation>
+        <source>Nothing for now (role %1)</source>
+        <translation>Derzeit nichts (Rolle %1)</translation>
     </message>
 </context>
 <context>
@@ -16355,16 +16355,16 @@
         <translation>Entwurf</translation>
     </message>
     <message>
-        <source>Give the template</source>
-        <translation>Vorlage vergeben</translation>
+        <source>Give the roles</source>
+        <translation>Rollen vergeben</translation>
     </message>
     <message>
         <source>Given: %1, had it already: %2, refused: %3</source>
         <translation>Vergeben: %1, bereits vorhanden: %2, abgelehnt: %3</translation>
     </message>
     <message>
-        <source>Without the template</source>
-        <translation>Ohne die Vorlage</translation>
+        <source>Not given yet</source>
+        <translation>Noch nicht vergeben</translation>
     </message>
     <message>
         <source>Giving...</source>
@@ -16383,20 +16383,20 @@
         <translation>Status</translation>
     </message>
     <message>
-        <source>Template</source>
-        <translation>Vorlage</translation>
+        <source>Roles</source>
+        <translation>Rollen</translation>
     </message>
     <message>
         <source>No roles are given yet</source>
         <translation>Noch keine Rollen gewählt</translation>
     </message>
     <message>
-        <source>Save the role to give the changed template</source>
-        <translation>Speichern Sie die Rolle, um die geänderte Vorlage zu vergeben</translation>
+        <source>Save the role to give the changed roles</source>
+        <translation>Speichern Sie die Rolle, um die geänderten Rollen zu vergeben</translation>
     </message>
     <message>
-        <source>Give the template to %1 parties?</source>
-        <translation>Die Vorlage an %1 Parteien vergeben?</translation>
+        <source>Give the roles to %1 parties?</source>
+        <translation>Die Rollen an %1 Parteien vergeben?</translation>
     </message>
     <message>
         <source>Give to ticked (%1)</source>
@@ -16492,6 +16492,10 @@
     <message>
         <source>Add (%1)</source>
         <translation>Hinzufügen (%1)</translation>
+    </message>
+    <message>
+        <source>The roles of your organization could not be read</source>
+        <translation>Die Rollen Ihrer Organisation konnten nicht gelesen werden</translation>
     </message>
 </context>
 <context>
@@ -16662,6 +16666,10 @@
     <message>
         <source>The other side of a link, e.g. Customer for Supplier</source>
         <translation>Die andere Seite einer Verbindung, z. B. Kunde für Lieferant</translation>
+    </message>
+    <message>
+        <source>System role: only the roles to give are of your organization</source>
+        <translation>Systemrolle: nur die zu vergebenden Rollen gehören Ihrer Organisation</translation>
     </message>
 </context>
 <context>
@@ -22256,6 +22264,14 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
     <message>
         <source>The permissions given by the template stayed as they were in:</source>
         <translation>Die nach der Vorlage vergebenen Berechtigungen blieben unver?ndert in:</translation>
+    </message>
+    <message>
+        <source>Roles to give</source>
+        <translation>Zu vergebende Rollen</translation>
+    </message>
+    <message>
+        <source>%1, on signing</source>
+        <translation>%1, bei Unterzeichnung</translation>
     </message>
 </context>
 <context>

@@ -41,13 +41,14 @@ Item {
 			permissionsPage.editor.tenantApiClient.fetchAllPermissions()
 	}
 
-	// The names of the permissions; the permissions of a template name the template first
+	// The names of the permissions; the ones given by a role of the parties are counted, with the role
 	function __permissionsText(allocation, catalog) {
 		var names = ContractTexts.permissionNames(allocation.permissionIds || [], catalog)
 		if (!allocation.templateRoleId || allocation.templateRoleId === "")
 			return names
-		var template = qsTr("Template %1").arg(allocation.templateRoleName || allocation.templateRoleId)
-		return names !== "" ? template + ": " + names : template + ": " + qsTr("nothing for now")
+		var roleName = allocation.templateRoleName || allocation.templateRoleId
+		var count = (allocation.permissionIds || []).length
+		return count > 0 ? qsTr("%1 permissions (role %2)").arg(count).arg(roleName) : qsTr("Nothing for now (role %1)").arg(roleName)
 	}
 
 	function __stateText(allocation) {

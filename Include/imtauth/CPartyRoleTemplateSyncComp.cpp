@@ -110,23 +110,23 @@ void CPartyRoleTemplateSyncComp::ApplyRoleChange(const QByteArray& roleId, bool 
 			continue;
 		}
 
+		// The own roles of the organization and the system roles with its template
 		for (const IPartyRoleInfoSharedPtr& partyRolePtr : partyRoles){
 			QByteArrayList grantedRoleIds = partyRolePtr->GetGrantedRoleIds();
-			if (partyRolePtr->GetOwnerTenantId() != tenantId || !grantedRoleIds.contains(roleId)){
+			if (!grantedRoleIds.contains(roleId)){
 				continue;
 			}
 
 			QString error;
 			if (isRemoved){
 				grantedRoleIds.removeAll(roleId);
-
-				IPartyRoleInfoUniquePtr changedPtr = m_partyRoleCatalogCompPtr->GetRole(partyRolePtr->GetRoleId());
-				if (!changedPtr.IsValid()){
-					continue;
-				}
-
-				changedPtr->SetGrantedRoleIds(grantedRoleIds);
-				if (!m_partyRoleCatalogCompPtr->UpdateRole(*changedPtr, error)){
+				if (!m_partyRoleCatalogCompPtr->SetRoleTemplate(
+							tenantId,
+							partyRolePtr->GetRoleId(),
+							partyRolePtr->GetTemplateProductId(),
+							grantedRoleIds,
+							partyRolePtr->IsTemplateAutoGiven(),
+							error)){
 					SendWarningMessage(0, QStringLiteral("The removed role '%1' could not be taken out of the role of the parties '%2': %3")
 								.arg(QString::fromUtf8(roleId), partyRolePtr->GetName(), error), "CPartyRoleTemplateSyncComp");
 				}

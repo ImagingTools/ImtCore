@@ -29,7 +29,12 @@ SimpleCollectionPage {
 	property var contractsApiClient: null
 
 	// A role of the parties asks for a new role of the organization, created on the page Roles
-	signal organizationRoleCreationRequested()
+	signal organizationRoleCreationRequested(string partyRoleId, var knownRoleIds)
+
+	// Opens a role of the parties with the roles of the organization created since knownRoleIds added to its roles to give
+	function openRoleWithNewRoles(partyRoleId, knownRoleIds) {
+		ModalDialogManager.openDialog(rolesPage.editorDialogComponent, {"itemId": partyRoleId, "rolesKnownBefore": knownRoleIds})
+	}
 
 	readonly property string __tenantId: rolesPage.model && rolesPage.model.m_id ? String(rolesPage.model.m_id) : ""
 	readonly property bool __canEditRoles: rolesPage.stateManager ? rolesPage.stateManager.canEditPartyRoles : false
@@ -38,8 +43,8 @@ SimpleCollectionPage {
 	editPermissionIds: ["/OrganizationManagement/Contracts/View", "/OrganizationManagement/PartyRoles/Edit"]
 	deletePermissionIds: ["/OrganizationManagement/PartyRoles/Edit"]
 
-	columnIds: ["name", "kind", "pairedRole", "origin", "state"]
-	columnNames: [qsTr("Name"), qsTr("Used for"), qsTr("Paired role"), qsTr("Owner"), qsTr("State")]
+	columnIds: ["name", "kind", "pairedRole", "origin", "given", "state"]
+	columnNames: [qsTr("Name"), qsTr("Used for"), qsTr("Paired role"), qsTr("Owner"), qsTr("Roles to give"), qsTr("State")]
 
 	listModel: rolesPage.__rows
 
@@ -79,6 +84,14 @@ SimpleCollectionPage {
 		return role.isPartyRole ? qsTr("Party") : qsTr("Link")
 	}
 
+	// How many roles of the organization a party in the role receives, and whether on signing
+	function __givenText(role) {
+		var count = role.grantedRoleIds ? role.grantedRoleIds.length : 0
+		if (count === 0)
+			return ""
+		return role.isTemplateAutoGiven ? qsTr("%1, on signing").arg(count) : String(count)
+	}
+
 	function __rowOf(role) {
 		var paired = role.pairedRoleId ? rolesPage.__roleById(role.pairedRoleId) : null
 		return {"id": role.roleId,
@@ -87,6 +100,7 @@ SimpleCollectionPage {
 				"kind": rolesPage.__kindText(role),
 				"pairedRole": paired ? paired.name : "",
 				"origin": role.isSystem ? qsTr("System") : qsTr("Organization"),
+				"given": rolesPage.__givenText(role),
 				"state": role.isArchived ? qsTr("Archived") : qsTr("In use")}
 	}
 
@@ -162,7 +176,7 @@ SimpleCollectionPage {
 			canCreateOrganizationRoles: rolesPage.stateManager ? rolesPage.stateManager.canCreateOrganizationRoles : false
 
 			onOrganizationRoleCreationRequested: {
-				rolesPage.organizationRoleCreationRequested()
+				rolesPage.organizationRoleCreationRequested(partyRoleId, knownRoleIds)
 			}
 		}
 	}

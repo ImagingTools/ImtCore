@@ -314,8 +314,17 @@ sdlauth::CCatalogCommandPayload CContractCatalogControllerComp::OnSavePartyRole(
 
 	QByteArray roleId = rolePtr->GetRoleId();
 	const bool isNew = roleId.isEmpty();
+
+	// A system role is the same for every organization: each one sets only its own template of it
+	imtauth::IPartyRoleInfoUniquePtr storedRolePtr = isNew ? nullptr : m_roleCatalogCompPtr->GetRole(roleId);
+	const bool isSystemRole = storedRolePtr.IsValid() && storedRolePtr->GetOwnerTenantId().isEmpty();
 	if (isNew){
 		roleId = m_roleCatalogCompPtr->CreateRole(*rolePtr, error);
+	}
+	else if (isSystemRole){
+		if (!m_roleCatalogCompPtr->SetRoleTemplate(tenantId, roleId, templateProductId, grantedRoleIds, rolePtr->IsTemplateAutoGiven(), error)){
+			roleId.clear();
+		}
 	}
 	else if (!m_roleCatalogCompPtr->UpdateRole(*rolePtr, error)){
 		roleId.clear();
