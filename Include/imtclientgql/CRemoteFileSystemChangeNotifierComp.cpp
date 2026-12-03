@@ -3,6 +3,7 @@
 
 
 // Qt includes
+#include <QtCore/QCoreApplication>
 #include <QtCore/QRecursiveMutex>
 #include <QtCore/QTimer>
 #include <QtCore/QUuid>
@@ -180,6 +181,19 @@ void CRemoteFileSystemChangeNotifierComp::RemoveWatch(const QByteArray& watchId)
 
 // reimplemented (icomp::CComponentBase)
 
+void CRemoteFileSystemChangeNotifierComp::OnComponentCreated()
+{
+	BaseClass::OnComponentCreated();
+
+	// The thread that creates the component may end soon, e.g. the thread of a WebSocket connection: queued calls to an
+	// object of a thread without an event loop never run. Before the application object exists this is its thread anyway.
+	const QCoreApplication* applicationPtr = QCoreApplication::instance();
+	if (applicationPtr != nullptr){
+		m_notificationContext.moveToThread(applicationPtr->thread());
+	}
+}
+
+
 void CRemoteFileSystemChangeNotifierComp::OnComponentDestroyed()
 {
 	QHash<QByteArray, WatchPtr> watches;
@@ -210,7 +224,7 @@ void CRemoteFileSystemChangeNotifierComp::ScheduleNotification(const QByteArray&
 		m_isNotificationScheduled = true;
 	}
 
-	// The timer is started in the thread of the component
+	// The timer is started in the thread of the application
 	const int delay = *m_notificationDelayAttrPtr;
 	QMetaObject::invokeMethod(&m_notificationContext, [this, delay](){
 		QTimer::singleShot(delay, &m_notificationContext, [this](){

@@ -199,6 +199,20 @@ struct CSessionFixture
 		session->InitComponent();
 	}
 
+	// The observer counts the announcements of new tokens only: the update that comes with the attachment is not counted
+	bool AttachTokenObserver(CTokenObserver& observer)
+	{
+		auto* modelPtr = dynamic_cast<imod::IModel*>(&session.GetImpl());
+		if (modelPtr == nullptr || !modelPtr->AttachObserver(&observer)){
+			return false;
+		}
+
+		observer.updateCount = 0;
+		observer.updateThreadPtr = nullptr;
+
+		return true;
+	}
+
 	QByteArray RequestToken(QString* errorPtr = nullptr)
 	{
 		QString error;
@@ -479,15 +493,12 @@ void CRemoteSessionTest::RequestFromInsideTheSignInFailsTest()
 }
 
 
-// The observers learn about a new token in the thread of the session, also after a sign-in in another thread
+// The observers learn about a new token in the thread of the application, also after a sign-in in another thread
 void CRemoteSessionTest::NewTokenIsAnnouncedInTheThreadOfTheSessionTest()
 {
 	CSessionFixture fixture;
-	auto* modelPtr = dynamic_cast<imod::IModel*>(&fixture.session.GetImpl());
-	QVERIFY(modelPtr != nullptr);
-
 	CTokenObserver observer;
-	QVERIFY(modelPtr->AttachObserver(&observer));
+	QVERIFY(fixture.AttachTokenObserver(observer));
 
 	std::unique_ptr<QThread> threadPtr(QThread::create([&fixture](){
 		fixture.RequestToken();
@@ -497,6 +508,27 @@ void CRemoteSessionTest::NewTokenIsAnnouncedInTheThreadOfTheSessionTest()
 
 	QTRY_COMPARE(observer.updateCount, 1);
 	QCOMPARE(observer.updateThreadPtr, QThread::currentThread());
+}
+
+
+// ACF creates the session when it is first used, maybe in the thread of a WebSocket connection that ends:
+// a new token is still announced, in the thread of the application
+void CRemoteSessionTest::NewTokenOfASessionOfAnEndedThreadIsAnnouncedTest()
+{
+	std::unique_ptr<CSessionFixture> fixturePtr;
+	std::unique_ptr<QThread> connectionThreadPtr(QThread::create([&fixturePtr](){
+		fixturePtr = std::make_unique<CSessionFixture>();
+	}));
+	connectionThreadPtr->start();
+	QVERIFY(connectionThreadPtr->wait(5000));
+	// The thread has ended, its object stays for a while, like the thread of a closed WebSocket connection
+
+	CTokenObserver observer;
+	QVERIFY(fixturePtr->AttachTokenObserver(observer));
+
+	QCOMPARE(fixturePtr->RequestToken(), QByteArrayLiteral("token-1"));
+	QTRY_COMPARE(observer.updateCount, 1);
+	QCOMPARE(observer.updateThreadPtr, QCoreApplication::instance()->thread());
 }
 
 

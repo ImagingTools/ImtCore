@@ -3,6 +3,7 @@
 
 
 // Qt includes
+#include <QtCore/QCoreApplication>
 #include <QtCore/QCryptographicHash>
 #include <QtCore/QThread>
 
@@ -74,6 +75,23 @@ QByteArray CRemoteSessionComp::GetToken(const QByteArray& /*userId*/) const
 	QMutexLocker stateLocker(&m_stateMutex);
 
 	return m_token;
+}
+
+
+// protected methods
+
+// reimplemented (icomp::CComponentBase)
+
+void CRemoteSessionComp::OnComponentCreated()
+{
+	BaseClass::OnComponentCreated();
+
+	// The thread that creates the component may end soon, e.g. the thread of a WebSocket connection: queued calls to an
+	// object of a thread without an event loop never run. Before the application object exists this is its thread anyway.
+	const QCoreApplication* applicationPtr = QCoreApplication::instance();
+	if (applicationPtr != nullptr){
+		m_announcementContext.moveToThread(applicationPtr->thread());
+	}
 }
 
 
@@ -255,7 +273,7 @@ QByteArray CRemoteSessionComp::RequestToken(const QString& login, const QString&
 
 void CRemoteSessionComp::AnnounceTokenChange()
 {
-	// The observers work in the thread of the component; the sign-in may run in the thread of a request
+	// The observers work in the thread of the application; the sign-in may run in the thread of a request
 	QMetaObject::invokeMethod(&m_announcementContext, [this](){
 		istd::CChangeNotifier notifier(this);
 		Q_UNUSED(notifier);

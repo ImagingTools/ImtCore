@@ -536,6 +536,48 @@ void CRemoteFileSystemChangeNotifierTest::RemovalWaitsForTheListenerTest()
 }
 
 
+// ACF creates the notifier when it is first used, here in the thread of a WebSocket connection that adds a watch and ends:
+// the changes are still reported, in the thread of the application
+void CRemoteFileSystemChangeNotifierTest::NotifierOfAnEndedThreadReportsTest()
+{
+	CNotifierFixture fixture;
+
+	// Destroyed before the fixture: the manager outlives the notifier, the listener outlives both
+	using NotifierPtr = icomp::TSimSharedComponentPtr<imtclientgql::CRemoteFileSystemChangeNotifierComp>;
+	std::unique_ptr<NotifierPtr> notifierPtr;
+	QByteArray watchId;
+	std::unique_ptr<QThread> connectionThreadPtr(QThread::create([&fixture, &notifierPtr, &watchId](){
+		notifierPtr = std::make_unique<NotifierPtr>();
+		(*notifierPtr)->SetRef("SubscriptionManager", fixture.manager);
+		(*notifierPtr)->SetIntAttr("NotificationDelayMs", s_notificationDelay);
+		(*notifierPtr)->InitComponent();
+
+		QString error;
+		if (!(*notifierPtr)->AddWatch(QStringLiteral("/data/in"), fixture.listener, watchId, error)){
+			qWarning() << error;
+		}
+	}));
+	connectionThreadPtr->start();
+	QVERIFY(connectionThreadPtr->wait(5000));
+	// The thread has ended, its object stays for a while, like the thread of a closed WebSocket connection
+	QVERIFY(!watchId.isEmpty());
+
+	QThread* listenerThreadPtr = nullptr;
+	fixture.listener.onChange = [&listenerThreadPtr](const QByteArray& /*changedWatchId*/){
+		listenerThreadPtr = QThread::currentThread();
+	};
+
+	fixture.Receive(QStringLiteral("start_ack"), fixture.GetLastSubscriptionId());
+	QTRY_COMPARE(fixture.listener.GetCount(watchId), 1);
+	QCOMPARE(listenerThreadPtr, QCoreApplication::instance()->thread());
+
+	fixture.ReceiveChange(fixture.GetLastSubscriptionId(), QStringLiteral("/data/in"));
+	QTRY_COMPARE(fixture.listener.GetCount(watchId), 2);
+
+	(*notifierPtr)->RemoveWatch(watchId);
+}
+
+
 // A subscription the manager does not register is no watch
 void CRemoteFileSystemChangeNotifierTest::FailedRegistrationFailsTheWatchTest()
 {

@@ -31,10 +31,15 @@ namespace imtclientgql
 	the context of the current request is not sent. AddWatch does not wait for the remote server, so a refused subscription
 	is not its error: the watch reports a change, and the listing of the folder then reports the error.
 
-	The listener is called in the thread of the component, which needs an event loop, and not more than once per watch
+	The listener is called in the thread of the application, which needs an event loop, and not more than once per watch
 	within 'NotificationDelayMs'. Besides the changes of the folder, a watch reports a change when the remote server confirms
-	the subscription (the first time and after each reconnection) and when it refuses it: the changes meanwhile are not
-	known, so the folder is to be read again.
+	the subscription (the first time, after each reconnection and after each new token of the subscription manager) and
+	when it refuses it: the changes meanwhile are not known, so the folder is to be read again.
+
+	The thread that creates the component does not matter: ACF creates a referenced component when it is first used, e.g.
+	in the thread of the WebSocket connection of the first subscriber, which ends with the connection. The subscription
+	manager and its WebSocket client are components of their own and need a thread that lives as long as they do: create
+	them at the start of the application (Flags="1" in the composition), not on the first use.
 */
 class CRemoteFileSystemChangeNotifierComp:
 			public ilog::CLoggerComponentBase,
@@ -59,6 +64,7 @@ public:
 
 protected:
 	// reimplemented (icomp::CComponentBase)
+	virtual void OnComponentCreated() override;
 	virtual void OnComponentDestroyed() override;
 
 private:
@@ -84,7 +90,7 @@ private:
 	QHash<QByteArray, WatchPtr> m_watches;
 	QSet<QByteArray> m_scheduledWatchIds;
 	bool m_isNotificationScheduled = false;
-	// Lives in the thread of the component: the listeners are called there
+	// Lives in the thread of the application: the listeners are called there
 	QObject m_notificationContext;
 };
 
