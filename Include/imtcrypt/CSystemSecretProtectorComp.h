@@ -15,8 +15,7 @@ namespace imtcrypt
 
 /**
 	Protection by the operating system. On Windows the data protection API binds a secret to the account running the process,
-	or to the machine. Elsewhere there is no such service: the secret is kept as it is and the file holding it must be readable
-	by the account of the process only.
+	or to the machine. Elsewhere there is no supported protection service, so protection and unprotection fail.
 */
 class CSystemSecretProtectorComp: public icomp::CComponentBase, virtual public ISecretProtector
 {
@@ -38,5 +37,3 @@ private:
 
 
 } // namespace imtcrypt
-
-

@@ -27,7 +27,8 @@ class GqlModel extends TreeItemModel {
 		return XMLHttpRequest.QMLProductId || ""
 	}
     
-    setGqlQuery(gqlData, headers){
+    setGqlQuery(gqlData, headers, context){
+        this.responseContext = context === undefined ? null : context
         this.state = "Loading"
         let xhr = new XMLHttpRequest
         xhr.open("POST", "../../graphql")
@@ -44,6 +45,7 @@ class GqlModel extends TreeItemModel {
 
         xhr.onreadystatechange = ()=>{
             if (!this.__destroyed && xhr.readyState === XMLHttpRequest.DONE){
+				this.responseContext = context === undefined ? null : context
 				if (xhr.status === 401){
 					this.state = "Unauthorized"
 				}

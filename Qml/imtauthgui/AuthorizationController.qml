@@ -891,7 +891,10 @@ QtObject {
 				if (item.gqlRequestRef && item.gqlData !== undefined && item.gqlData !== null) {
 					if (item.gqlRequestRef.sessionOwner)
 						item.gqlRequestRef.accessToken = root.getAccessToken()
-					item.gqlRequestRef.setGqlQuery(item.gqlData, item.gqlHeaders)
+					if (item.gqlRequestRef.responseContext !== undefined)
+						item.gqlRequestRef.setGqlQuery(item.gqlData, item.gqlHeaders, item.gqlRequestRef.responseContext)
+					else
+						item.gqlRequestRef.setGqlQuery(item.gqlData, item.gqlHeaders)
 				}
 			} catch (e) {
 				// One stale/destroyed sender (e.g. the view that issued it was closed while
