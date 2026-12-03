@@ -253,13 +253,21 @@ export class TestServer
 
 
 	/**
-		Runs the setup step of a service once it is ready: a Node script that prepares what the servers started after it
-		need, such as a token, and writes the environment variables they get to the file of --out as
-		{ "environment": { <name>: <value> } }. The values are not logged, since they may be secrets.
+		Runs the setup steps of a service once it is ready, in their order ("setup" is one step or a list of them): each is a
+		Node script that prepares what the servers started after it need, such as a token, and writes the environment
+		variables they get to the file of --out as { "environment": { <name>: <value> } }. The values are not logged, since
+		they may be secrets.
 	*/
 	async RunServiceSetup(spec)
 	{
-		const setup = spec.setup;
+		for (const setup of [spec.setup].flat()){
+			await this.RunSetupStep(spec, setup);
+		}
+	}
+
+
+	async RunSetupStep(spec, setup)
+	{
 		const outputPath = path.join(this.resultsDir, `${setup.name}.json`);
 		fs.rmSync(outputPath, { force: true });
 
