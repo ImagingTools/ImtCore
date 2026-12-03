@@ -22,7 +22,7 @@
                     <AttributeInfo Id="CommandPermissions" Type="Id[]" ExportId="">
                         <Data IsEnabled="true">
                             <Values>
-                                <Value>AssignTags</Value>
+                                <Value>/Tags/Assign</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>

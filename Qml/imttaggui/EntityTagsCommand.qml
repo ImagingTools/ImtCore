@@ -59,6 +59,18 @@ Item {
 		}
 	}
 
+	//! The native client passes the selection as a list object that is not a JS array, which GraphQL rejects.
+	function toIdList(ids){
+		var result = []
+		if (ids){
+			for (var i = 0; i < ids.length; i++){
+				result.push(String(ids[i]))
+			}
+		}
+
+		return result
+	}
+
 	function openDialog(){
 		if (entityTagsCommandRoot.entityType === "" || entityTagsCommandRoot.entityIds.length === 0){
 			return
@@ -66,7 +78,7 @@ Item {
 
 		ModalDialogManager.openDialog(entityTagsDialogComp, {
 			entityType: entityTagsCommandRoot.entityType,
-			entityIds: entityTagsCommandRoot.entityIds
+			entityIds: entityTagsCommandRoot.toIdList(entityTagsCommandRoot.entityIds)
 		})
 	}
 
@@ -92,7 +104,7 @@ Item {
 		}
 
 		function onSelectionChanged(selectedIds, selectedIndexes){
-			entityTagsCommandRoot.entityIds = selectedIds
+			entityTagsCommandRoot.entityIds = entityTagsCommandRoot.toIdList(selectedIds)
 		}
 	}
 
