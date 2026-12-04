@@ -2,6 +2,7 @@ import QtQuick 2.12
 import Acf 1.0
 import com.imtcore.imtqml 1.0
 import imtcontrols 1.0
+import imttagTagsSdl 1.0
 
 /*!
 	\qmltype TableCellTagsDelegate
@@ -154,10 +155,10 @@ readonly property int fitCount: tagsCell.tagsExpanded ? Math.min(tagsCell.expand
 			var count = tagsModel && tagsModel.getItemsCount ? tagsModel.getItemsCount() : 0
 			for (var i = 0; i < count; i++){
 				tags.push({
-					id: String(tagsModel.getData("id", i) || ""),
-					name: String(tagsModel.getData("name", i) || ""),
-					color: String(tagsModel.getData("color", i) || "ededed"),
-					isSystem: tagsModel.getData("isSystem", i) === true
+					id: String(tagsModel.getData(TagDataTypeMetaInfo.s_id, i) || ""),
+					name: String(tagsModel.getData(TagDataTypeMetaInfo.s_name, i) || ""),
+					color: String(tagsModel.getData(TagDataTypeMetaInfo.s_color, i) || "ededed"),
+					isSystem: tagsModel.getData(TagDataTypeMetaInfo.s_isSystem, i) === true
 				})
 			}
 		}
