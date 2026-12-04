@@ -38,6 +38,48 @@ bool IsWithinRoot(const QString& path, const QString& canonicalRootPath)
 }
 
 
+// A link - a junction on Windows too - may lead out of a folder or back into it: a folder size does not follow it.
+bool IsLink(const QFileInfo& info)
+{
+#if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
+	if (info.isJunction()){
+		return true;
+	}
+#endif
+
+	return info.isSymLink();
+}
+
+
+// Total size of the files inside a folder, its subfolders included, hidden and system ones too.
+// The links are neither followed nor counted; a folder that cannot be read counts as empty.
+qint64 GetFolderSize(const QString& folderPath)
+{
+	qint64 retVal = 0;
+
+	QStringList folderPaths;
+	folderPaths << folderPath;
+	while (!folderPaths.isEmpty()){
+		const QDir folder(folderPaths.takeLast());
+		const QFileInfoList infoList = folder.entryInfoList(QDir::Dirs | QDir::Files | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
+		for (const QFileInfo& info : infoList){
+			if (IsLink(info)){
+				continue;
+			}
+
+			if (info.isDir()){
+				folderPaths << info.absoluteFilePath();
+			}
+			else{
+				retVal += info.size();
+			}
+		}
+	}
+
+	return retVal;
+}
+
+
 } // namespace
 
 
@@ -147,13 +189,30 @@ void CFileSystemStructureProviderComp::AppendPage(
 			bool drivesRoot,
 			FileSystemListing& result) const
 {
+	// Sorted by size, every folder needs its size before the sort and the pagination;
+	// otherwise only the folders of the page need it, after them.
+	const bool sizesBeforeSort = query.folderSizes && query.sortBy == SortBy::Size;
+
 	QList<FileSystemEntry> entries;
 	entries.reserve(infoList.size());
 	for (const QFileInfo& info : infoList){
-		entries.append(drivesRoot ? MakeDriveEntry(info) : MakeEntry(info));
+		FileSystemEntry entry = drivesRoot ? MakeDriveEntry(info) : MakeEntry(info);
+		if (sizesBeforeSort && entry.type == FileSystemEntry::Type::Dir){
+			entry.size = GetFolderSize(info.absoluteFilePath());
+		}
+
+		entries.append(entry);
 	}
 
 	CFileSystemQueryTools::ApplyQuery(std::move(entries), query, result);
+
+	if (query.folderSizes && !sizesBeforeSort){
+		for (FileSystemEntry& entry : result.entries){
+			if (entry.type == FileSystemEntry::Type::Dir){
+				entry.size = GetFolderSize(entry.path);
+			}
+		}
+	}
 }
 
 

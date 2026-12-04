@@ -15,7 +15,7 @@ enum FileSystemEntryType {
 # Client-requested column sort for GetFileSystemEntries.
 # Name is the default (dirs-first, case-insensitive).
 # Date maps to lastModified for files/folders and freeBytes for drives.
-# Size maps to size for files and totalBytes for drives (folders sort as 0).
+# Size maps to size for files and folders (folders: 0 unless folderSizes is set) and totalBytes for drives.
 enum FileSystemSortBy {
 	Name
 	Date
@@ -42,6 +42,12 @@ input GetFileSystemEntriesInput
 	sortBy: FileSystemSortBy
 	# Default true (A→Z / oldest / smallest). false = reverse.
 	sortAscending: Boolean
+	# Default false: the size of a folder is 0. true: the size of a folder (not of a
+	# link or a drive) is the total size of the files inside it, its subfolders
+	# included (links are not followed). The folders of the page are walked
+	# through (sorted by Size: every folder of the listing), which may take long
+	# for large trees: meant for small ones.
+	folderSizes: Boolean
 }
 
 type FileSystemEntry

@@ -99,6 +99,32 @@ void CFileSystemQueryToolsTest::SortBySizeAndDateTest()
 }
 
 
+// The sizes of the folders are set (FileSystemQuery::folderSizes): the folders sort by them, still above the files
+void CFileSystemQueryToolsTest::FoldersSortBySizeTest()
+{
+	QList<FileSystemEntry> entries = MakeFolderContent();
+	for (FileSystemEntry& entry : entries){
+		if (entry.name == QStringLiteral("Docs")){
+			entry.size = 10;
+		}
+		else if (entry.name == QStringLiteral("bin")){
+			entry.size = 1000;
+		}
+	}
+
+	FileSystemQuery query;
+	query.sortBy = SortBy::Size;
+
+	FileSystemListing listing;
+	imtfile::CFileSystemQueryTools::ApplyQuery(entries, query, listing);
+	QCOMPARE(GetNames(listing), (QStringList{"Docs", "bin", "service", "file2.txt", "Setup.EXE", "file10.txt"}));
+
+	query.sortAscending = false;
+	imtfile::CFileSystemQueryTools::ApplyQuery(entries, query, listing);
+	QCOMPARE(GetNames(listing), (QStringList{"bin", "Docs", "file10.txt", "Setup.EXE", "file2.txt", "service"}));
+}
+
+
 // A drive has no size and no date of its own: it sorts by its total and by its free space, as its columns show them
 void CFileSystemQueryToolsTest::DrivesSortByCapacityTest()
 {
