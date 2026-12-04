@@ -14,6 +14,7 @@
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtbase/IOperationContext.h>
 #include <imtcol/CDocumentIdFilter.h>
+#include <imttag/CTagOperationContext.h>
 
 
 namespace imttag
@@ -296,6 +297,14 @@ bool CTagAssignmentManagerComp::ChangeTags(
 	changeSet.SetChangeInfo("Changes", changeList);
 	istd::CChangeNotifier notifier(this, &changeSet);
 
+	imtbase::IObjectCollection* mutableCollectionPtr = const_cast<imtbase::IObjectCollection*>(entityCollectionPtr);
+
+	imtbase::ICollectionInfo::MultiElementNotifierInfo allChangedInfo;
+
+	istd::IChangeable::ChangeSet entityChangeSet(istd::IChangeable::CF_ANY);
+	entityChangeSet.SetChangeInfo(imtbase::ICollectionInfo::CN_ALL_CHANGED, QVariant::fromValue(allChangedInfo));
+	istd::CChangeNotifier entityNotifier(mutableCollectionPtr, &entityChangeSet);
+
 	return true;
 }
 
@@ -472,7 +481,20 @@ void CTagAssignmentManagerComp::InitScopeParams(
 
 	if (operationContextPtr != nullptr){
 		imtauth::CTenantFilterParam* tenantFilterPtr = new imtauth::CTenantFilterParam;
-		tenantFilterPtr->SetTenantId(operationContextPtr->GetTenantId());
+
+		// The filter of the request admits the documents shared with the tenant only for the groups of the user and the shares in force
+		const CTagOperationContext* tagContextPtr = dynamic_cast<const CTagOperationContext*>(operationContextPtr);
+		const imtauth::ITenantFilterParam* requestFilterPtr = (tagContextPtr != nullptr) ? tagContextPtr->GetTenantFilter() : nullptr;
+		if ((requestFilterPtr == nullptr) || !tenantFilterPtr->CopyFrom(*requestFilterPtr)){
+			tenantFilterPtr->SetTenantId(operationContextPtr->GetTenantId());
+			// The tenant type distinguishes a personal space from an organization; without it the filter matched the wrong tenant
+			tenantFilterPtr->SetTenantType(operationContextPtr->GetTenantType());
+			// Without the rules of the request no document shared with the tenant is admitted
+			tenantFilterPtr->SetEffectiveShareKeys(QByteArrayList(), true);
+		}
+
+		// Documents shared with the organization must be visible and taggable, not only the ones it owns
+		tenantFilterPtr->SetSharingScope(imtauth::SS_ACCESSIBLE);
 		paramsSet.SetEditableParameter("TenantFilter", tenantFilterPtr, true);
 	}
 }

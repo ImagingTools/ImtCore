@@ -561,6 +561,45 @@ void CFileSystemStructureProviderTest::SortBySizeFilesAfterDirsTest()
 }
 
 
+// A folder has a size only on request (FileSystemQuery::folderSizes): the total of its files, nested folders included
+void CFileSystemStructureProviderTest::FolderSizesTest()
+{
+	ConfigureProvider(m_tempDir.path());
+
+	CreateFile(QStringLiteral("sized/a.bin"), QByteArray(3, 'a'));
+	CreateFile(QStringLiteral("sized/inner/b.bin"), QByteArray(4, 'b'));
+
+	auto findSize = [this](bool folderSizes, qint64& size) -> bool {
+		imtfile::IFileSystemStructureProvider::FileSystemQuery query;
+		query.folderSizes = folderSizes;
+		query.nameFilter = QStringLiteral("sized");
+
+		imtfile::IFileSystemStructureProvider::FileSystemListing listing;
+		QString error;
+		if (!m_provider.GetEntries(query, listing, error)){
+			return false;
+		}
+		for (const auto& entry : listing.entries){
+			if (entry.name == QStringLiteral("sized")){
+				size = entry.size;
+
+				return true;
+			}
+		}
+
+		return false;
+	};
+
+	qint64 size = -1;
+	QVERIFY(findSize(true, size));
+	QCOMPARE(size, qint64(7));
+
+	size = -1;
+	QVERIFY(findSize(false, size));
+	QCOMPARE(size, qint64(0));
+}
+
+
 // private methods
 
 void CFileSystemStructureProviderTest::ConfigureProvider(

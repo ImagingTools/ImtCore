@@ -84,6 +84,7 @@ QtObject {
 
 	readonly property bool canViewOrganizationRoles: stateManager.hasPermission("/OrganizationManagement/Roles/View")
 	readonly property bool canManageOrganizationRoles: stateManager.hasAnyPermission(["/OrganizationManagement/Roles/Edit/Change", "/OrganizationManagement/Roles/Edit/Remove", "/OrganizationManagement/Roles/Edit/Add"])
+	readonly property bool canCreateOrganizationRoles: stateManager.canViewOrganizationRoles && stateManager.hasPermission("/OrganizationManagement/Roles/Edit/Add")
 
 	readonly property bool canViewOrganizationGroups: stateManager.hasPermission("/OrganizationManagement/Groups/View")
 	readonly property bool canManageOrganizationGroups: stateManager.hasAnyPermission(["/OrganizationManagement/Groups/Edit/Change", "/OrganizationManagement/Groups/Edit/Remove", "/OrganizationManagement/Groups/Edit/Add"])
@@ -121,6 +122,7 @@ QtObject {
 		(canViewOrganizationConnectionCode ? "VCC" : "") +
 		(canConnectOrganization ? "CO" : "") +
 		(canViewContracts ? "VK" : "") +
+		(canDistributeContractPermissions ? "DK" : "") +
 		(canEditPartyRoles || canEditContractTypes ? "EK" : "") +
 		(canEditDirectoryProfile ? "ED" : "")
 

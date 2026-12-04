@@ -52,7 +52,7 @@ public:
 	/**
 		Current time in seconds; a test may replace it.
 	*/
-	virtual qint64 GetCurrentTime() const;
+	virtual qint64 GetCurrentSecsSinceEpoch() const;
 
 private:
 	struct Window

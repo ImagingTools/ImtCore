@@ -378,6 +378,11 @@ I_EXPORT_COMPONENT(
 			"Party Role Catalog");
 
 I_EXPORT_COMPONENT(
+			PartyRoleTemplateSync,
+			"Keeps the permissions given by the templates of the roles of the parties in step with the roles of the organizations they give",
+			"Party Role Template Sync");
+
+I_EXPORT_COMPONENT(
 			ContractTypeInfo,
 			"Type of contracts of an organization",
 			"Contract Type Info");

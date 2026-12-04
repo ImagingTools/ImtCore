@@ -42,6 +42,60 @@ struct ContractPrivateInfoUpdate
 
 
 /**
+	A party of a contract that receives the permissions of the organization of the actor.
+*/
+struct ContractAllocationTarget
+{
+	QByteArray contractId;
+	QByteArray granteeTenantId;
+};
+
+typedef QList<ContractAllocationTarget> ContractAllocationTargets;
+
+
+/**
+	What became of the permissions of one target, or of one allocation following a template.
+*/
+struct ContractAllocationResult
+{
+	enum Status
+	{
+		/// Given, or changed to follow the template
+		RS_DONE = 0,
+		/// Already as wanted: given by the same template before, or the template did not change it
+		RS_UNCHANGED,
+		RS_FAILED
+	};
+
+	QByteArray contractId;
+	QByteArray granteeTenantId;
+	QByteArray allocationId;
+	Status status = RS_FAILED;
+	QString errorMessage;
+};
+
+typedef QList<ContractAllocationResult> ContractAllocationResults;
+
+
+/**
+	A role of the organization of the actor the template of a role of the parties may give: what of it a party receives
+	in a contract of the product, and what of it stays out because the organization may not give it there.
+*/
+struct ContractGrantableRole
+{
+	QByteArray roleId;
+	QString name;
+	QString description;
+	/// Its permissions, the ones of its included roles too, that a party receives
+	QByteArrayList permissionIds;
+	/// Its permissions out of the product or of the permissions of the organization
+	QByteArrayList excludedPermissionIds;
+};
+
+typedef QList<ContractGrantableRole> ContractGrantableRoles;
+
+
+/**
 	The life of the contracts: the draft of the initiator, the review and the signatures of the parties,
 	the leaving of a party and the end of a contract.
 	A change of the terms takes the expected revision; a change made meanwhile refuses it.
@@ -83,6 +137,11 @@ public:
 	virtual bool CancelContract(const ContractActor& actor, const QByteArray& contractId, const QString& reason, QString& errorMessage) = 0;
 	virtual bool RequestChanges(const ContractActor& actor, const QByteArray& contractId, int expectedRevision, const QString& comment, QString& errorMessage) = 0;
 	virtual bool ApproveContract(const ContractActor& actor, const QByteArray& contractId, int expectedRevision, QString& errorMessage) = 0;
+	/**
+		Sign the terms on behalf of the organization of the actor. A party linked with it whose role towards it
+		is a role of the organization with a template given by itself (IPartyRoleInfo::IsTemplateAutoGiven)
+		receives the template of the role with the signature.
+	*/
 	virtual bool SignContract(
 				const ContractActor& actor,
 				const QByteArray& contractId,
@@ -102,8 +161,43 @@ public:
 		The organization of the actor gives its own permissions to a party it is linked with; it decides it alone,
 		so the terms and the signatures stay. The permissions work while the contract is in force.
 		The grantor and the link of \c allocation are set here.
+		An allocation naming a template role of the grantor takes the permissions of the template, not the ones given;
+		the same template is given to the same party of a contract once.
 	*/
 	virtual bool GiveAllocation(const ContractActor& actor, const QByteArray& contractId, const IContractInfo::Allocation& allocation, QString& errorMessage) = 0;
+
+	/**
+		Give the same permissions to the parties of many contracts at once, e.g. the template of a role to every subscriber.
+		Each target is given alone: one refused target does not stop the others, its result tells why.
+		A target given the same template before is left unchanged.
+		\return False when nothing was tried, e.g. the template is not one of the organization of the actor.
+	*/
+	virtual bool GiveAllocations(
+				const ContractActor& actor,
+				const IContractInfo::Allocation& allocation,
+				const ContractAllocationTargets& targets,
+				ContractAllocationResults& results,
+				QString& errorMessage) = 0;
+
+	/**
+		The template of a role of the organization of the actor changed: every allocation it gave by the template
+		in the contracts of the product of the actor takes the permissions of the template now.
+		A template of another product gives nothing in the product of the actor: its allocations there are emptied.
+		The allocations of ended contracts stay as they were.
+		\return False when nothing was tried, e.g. the role is not one of the organization of the actor.
+	*/
+	virtual bool ApplyRoleTemplate(const ContractActor& actor, const QByteArray& roleId, ContractAllocationResults& results, QString& errorMessage) = 0;
+
+	/**
+		The roles of the organization of the actor in its product a role of the parties may give to the parties in it,
+		sorted by the name.
+		\param roleIdsPtr [optional] Only these roles; the others are not read. All of them when null.
+	*/
+	virtual bool GetGrantableRoles(
+				const ContractActor& actor,
+				ContractGrantableRoles& roles,
+				QString& errorMessage,
+				const QByteArrayList* roleIdsPtr = nullptr) const = 0;
 
 	/**
 		The organization of the actor takes back permissions it gave.
@@ -144,6 +238,18 @@ public:
 				const ContractActor& actor,
 				const QByteArray& contractId,
 				const QByteArray& allocationId,
+				const QByteArrayList& groupIds,
+				QString& errorMessage) = 0;
+	/**
+		Choose the groups of the organization of the actor getting what the other parties give it: for one allocation,
+		for all allocations of a contract (no allocation ID), or for all contracts of the product of the actor (no contract ID).
+		No group is nobody. \c isInherited drops the choice, so the level above decides; with nothing above, nobody gets it.
+	*/
+	virtual bool SetReceivedGroups(
+				const ContractActor& actor,
+				const QByteArray& contractId,
+				const QByteArray& allocationId,
+				bool isInherited,
 				const QByteArrayList& groupIds,
 				QString& errorMessage) = 0;
 

@@ -264,19 +264,18 @@ bool CPasswordPolicyControllerComp::IsBlockedPassword(const QString& password) c
 }
 
 
-int CPasswordPolicyControllerComp::GetSettingValue(const iprm::ITextParam* paramPtr, int fallback, int minValue, int maxValue)
+int CPasswordPolicyControllerComp::GetSettingValue(const imeas::INumericValue* paramPtr, int fallback, int minValue, int maxValue)
 {
 	if (paramPtr == nullptr){
 		return fallback;
 	}
 
-	bool isNumber = false;
-	const int value = paramPtr->GetText().trimmed().toInt(&isNumber);
-	if (!isNumber){
+	const imath::CVarVector values = paramPtr->GetValues();
+	if (values.GetElementsCount() < 1){
 		return fallback;
 	}
 
-	return qBound(minValue, value, maxValue);
+	return qBound(minValue, qRound(values[0]), maxValue);
 }
 
 

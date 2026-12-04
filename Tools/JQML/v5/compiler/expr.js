@@ -103,9 +103,32 @@ function parse(source, where){
     }
 }
 
+// resolve.shadow (codegen computeShadowed): the code reaches the root of the component of its file as the file sees it for
+// the names a derived type declares again. The root is the source resolve.shadow.root of an id, $self in the code of the
+// root, `this` in a method of the root (marked $qmlRoot); root.name of such a name and root[key] become
+// JQ.sv(root, T_File).name and JQ.sv(root, T_File)[key], which stay places to assign to
+function isShadowRoot(node, shadow){
+    return !!node.$qmlRoot || (shadow.selfIsRoot && node instanceof U.AST_SymbolRef && node.name === '$self')
+}
+
+function scopedMember(node, shadow){
+    if(!(node instanceof U.AST_Dot || node instanceof U.AST_Sub) || !isShadowRoot(node.expression, shadow)) return false
+    let key = node instanceof U.AST_Dot ? node.property : node.property instanceof U.AST_String ? node.property.value : null
+    return key === null || shadow.names.has(key)
+}
+
+// `this` of a method of the root: not in the functions the method makes, but in its arrow functions
+function markRootThis(fn){
+    fn.walk(new U.TreeWalker(function(node){
+        if(node !== fn && node instanceof U.AST_Lambda && !(node instanceof U.AST_Arrow)) return true
+        if(node instanceof U.AST_This) node.$qmlRoot = true
+    }))
+}
+
 // resolve.callingContext(), when the resolver has it: the calling context of the code for a call x.createQmlObject(...)
 // (QV4 callingQmlContext), as JS sources { qt, scope, ids }
 function transformFree(ast, resolve, free){
+    let shadow = resolve.shadow || null
     // Singleton.EnumValue: a value of the type (resolve.typeMember); T.Overlay: the attached object of a type of a
     // namespace (resolve.qualifiedMember); before the name in it is resolved
     const before = (node) => {
@@ -131,7 +154,13 @@ function transformFree(ast, resolve, free){
             let source = resolve(node.name)
             if(source === null || source === undefined) return undefined
             if(free) free.add(node.name)
-            return replacementNode(source)
+            let replacement = replacementNode(source)
+            if(shadow && source === shadow.root) replacement.$qmlRoot = true
+            return replacement
+        }
+        if(shadow && scopedMember(node, shadow)){
+            node.expression = new U.AST_Call({ expression: replacementNode('JQ.sv'), args: [node.expression, replacementNode(shadow.cls)] })
+            return node
         }
         // `typeof name` of a name looked up at run time is "undefined" when it is not found, like JavaScript
         if(node instanceof U.AST_UnaryPrefix && node.operator === 'typeof' && node.expression instanceof U.AST_Call
@@ -275,6 +304,7 @@ function rewriteMethod(raw, prologue, resolve, where, waitNames = null){
         fn = ast.body[0].body
     }
     fn.body.unshift(U.parse(prologue).body[0])
+    if(resolve.shadow && resolve.shadow.selfIsRoot) markRootThis(fn)
     ast.figure_out_scope()
     ast = transformFree(ast, resolve, null)
     let code = ast.print_to_string(PRINT).replace(/;$/, '')

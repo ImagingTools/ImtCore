@@ -28,12 +28,12 @@ void CDatabaseAccessSettingsComp::OnComponentCreated()
 
 	if (m_passwordParamCompPtr.IsValid()){
 		// The attribute is the password of installations from before the parameter: it is kept there once
-		if (m_passwordParamCompPtr->GetText().isEmpty() && !(*m_paswordAttrPtr).isEmpty()){
-			m_passwordParamCompPtr->SetText(QString::fromUtf8(*m_paswordAttrPtr));
+		if (m_passwordParamCompPtr->GetText().isEmpty() && !(*m_passwordAttrPtr).isEmpty()){
+			m_passwordParamCompPtr->SetText(QString::fromUtf8(*m_passwordAttrPtr));
 		}
 	}
 	else{
-		BaseClass2::SetPassword(*m_paswordAttrPtr);
+		BaseClass2::SetPassword(*m_passwordAttrPtr);
 	}
 }
 

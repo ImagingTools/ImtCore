@@ -36,6 +36,12 @@ void Wipe(QString& text)
 
 // reimplemented (iprm::ITextParam)
 
+QByteArray CSecretParamComp::GetSecretName() const
+{
+	return *m_secretNameAttrPtr;
+}
+
+
 QString CSecretParamComp::GetText() const
 {
 	QMutexLocker locker(&m_mutex);

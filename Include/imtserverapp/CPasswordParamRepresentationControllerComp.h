@@ -23,9 +23,11 @@ public:
 protected:
 	// reimplemented (TJsonRepresentationControllerWrap<sdl::V1_0::imtbase::CTextParam>)
 	virtual QByteArray GetTypeId() const override;
+	/// A text parameter whose value is a secret (imtcrypt::ISecretParam)
+	virtual bool IsModelSupported(const istd::IChangeable& dataModel) const override;
 };
 
 
-} // namespace imtbase
+} // namespace imtserverapp
 
 

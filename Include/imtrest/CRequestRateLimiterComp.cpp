@@ -39,7 +39,7 @@ bool CRequestRateLimiterComp::AcceptRequest(const QByteArray& clientKey, Bucket 
 	}
 
 	const qint64 windowSecs = qMax(1, *m_windowSecsAttrPtr);
-	const qint64 now = GetCurrentTime();
+	const qint64 now = GetCurrentSecsSinceEpoch();
 	const QByteArray key = QByteArray::number(int(bucket)) + ':' + clientKey;
 
 	QMutexLocker locker(&m_mutex);
@@ -87,7 +87,7 @@ bool CRequestRateLimiterComp::AcceptRequest(const QByteArray& clientKey, Bucket 
 }
 
 
-qint64 CRequestRateLimiterComp::GetCurrentTime() const
+qint64 CRequestRateLimiterComp::GetCurrentSecsSinceEpoch() const
 {
 	return QDateTime::currentSecsSinceEpoch();
 }

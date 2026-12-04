@@ -31,6 +31,10 @@ public:
 	virtual void SetAttachments(const IContractInfo::Attachments& value) override;
 	virtual AllocationGroupsList GetAllocationGroups() const override;
 	virtual void SetAllocationGroups(const AllocationGroupsList& value) override;
+	virtual bool IsReceivedGroupsChosen() const override;
+	virtual void SetReceivedGroupsChosen(bool value) override;
+	virtual QByteArrayList GetReceivedGroupIds() const override;
+	virtual void SetReceivedGroupIds(const QByteArrayList& value) override;
 	virtual int GetReminderDays() const override;
 	virtual void SetReminderDays(int value) override;
 	virtual int GetDocumentDistributionMode() const override;
@@ -57,6 +61,8 @@ protected:
 	QString m_notes;
 	IContractInfo::Attachments m_attachments;
 	AllocationGroupsList m_allocationGroups;
+	bool m_isReceivedGroupsChosen;
+	QByteArrayList m_receivedGroupIds;
 	int m_reminderDays;
 	int m_documentDistributionMode;
 	QByteArrayList m_documentGroupIds;

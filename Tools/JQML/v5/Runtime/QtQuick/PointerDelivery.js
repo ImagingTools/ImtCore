@@ -44,20 +44,30 @@ const handlesMouseItself = (item) => item.$mousePress !== undefined || item.$acc
 const handlesMouse = (item) => handlesMouseItself(item) || (item.$handlers !== undefined && item.$handlers.length > 0)
 
 // Items under a scene point that take mouse events (all items with `all`), topmost first, each with the point in its
-// own coordinates. Invisible or disabled items hide their subtree; a clipping item hides children outside it.
-function itemsAt(item, x, y, out, all){
+// own coordinates. Invisible or disabled items hide their subtree; a clipping item hides children outside it. With
+// `wheel`, a disabled item with a WheelHandler is among them ({ disabled: true }): its handlers still get the wheel
+// (checked with Qt 6.12), the item does not.
+function itemsAt(item, x, y, out, all, wheel = false){
     if(!item.$v[Item.VISIBLE]) return out
-    if(!item.$v[Item.ENABLED]) return out
+    if(!item.$v[Item.ENABLED]){
+        if(wheel && hasWheelHandler(item)){
+            let lx = x - item.$v[Item.X], ly = y - item.$v[Item.Y]
+            if(contains(item, lx, ly)) out.push({ item, x: lx, y: ly, disabled: true })
+        }
+        return out
+    }
     let lx = x - item.$v[Item.X], ly = y - item.$v[Item.Y]
     let inside = contains(item, lx, ly)
     if(item.$v[Item.CLIP] && !inside) return out
     let children = paintOrder(item)
     if(children){
-        for(let i = children.length - 1; i >= 0; i--) itemsAt(children[i], lx, ly, out, all)
+        for(let i = children.length - 1; i >= 0; i--) itemsAt(children[i], lx, ly, out, all, wheel)
     }
     if(inside && (all || handlesMouse(item))) out.push({ item, x: lx, y: ly })
     return out
 }
+
+const hasWheelHandler = (item) => item.$handlers !== undefined && item.$handlers.some(handler => handler.$wheelEvent !== undefined)
 
 // ---- delivery -------------------------------------------------------------------------------
 
@@ -111,12 +121,12 @@ const scene = {
     eventTime: null,
 }
 
-function targetsAt(x, y, all = false){
+function targetsAt(x, y, all = false, wheel = false){
     let out = []
     for(let i = scene.roots.length - 1; i >= 0; i--){
         let root = scene.roots[i]
         if(root.$f & engine.DESTROYED) continue
-        itemsAt(root, x, y, out, all)
+        itemsAt(root, x, y, out, all, wheel)
     }
     return out
 }
@@ -373,11 +383,17 @@ function leaveWindow(){
     })
 }
 
+// the wheel: the items under the point from the topmost, the WheelHandlers of an item before the item, until one takes it
 function wheel(x, y, angleDelta, pixelDelta, buttons, modifiers){
     let accepted = false
     engine.batch(() => {
-        for(let target of targetsAt(x, y)){
+        for(let target of targetsAt(x, y, false, true)){
             let item = target.item
+            if(item.$handlers && item.$handlers.some(handler => handler.$wheelEvent && handler.$wheelEvent(target.x, target.y, angleDelta, pixelDelta, buttons, modifiers))){
+                accepted = true
+                break
+            }
+            if(target.disabled) continue
             if(item.$wheel && item.$wheel(target.x, target.y, angleDelta, pixelDelta, buttons, modifiers)){
                 accepted = true
                 break

@@ -194,6 +194,11 @@ I_EXPORT_COMPONENT(
 			DelegatedUrlParam,
 			"Delegated url param",
 			"Delegated Url Param");
+
+I_EXPORT_COMPONENT(
+			TextStoredNumericParam,
+			"Single numeric value stored in the settings as a text parameter",
+			"Numeric Number Integer Text Parameter Settings");
 			
 I_EXPORT_COMPONENT(
 			SelectionParamSummaryRepresentationController,

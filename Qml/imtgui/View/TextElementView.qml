@@ -18,6 +18,10 @@ ElementView {
         Text {
             id: txt;
 
+            // level with the name, which is centred on the height of a control
+            height: Style.controlHeightM;
+            verticalAlignment: Text.AlignVCenter;
+
             color: Style.textColor;
 
             font.family: Style.fontFamily;
