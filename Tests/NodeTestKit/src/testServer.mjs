@@ -295,7 +295,11 @@ export class TestServer
 
 		const output = JSON.parse(fs.readFileSync(outputPath, 'utf8'));
 		const targetEnvironment = (setup.for === undefined) ? this.serverEnvironment : (this.programEnvironments[setup.for] ??= {});
-		Object.assign(targetEnvironment, output.environment ?? {});
+		for (const [name, value] of Object.entries(output.environment ?? {})){
+			if (name !== '__proto__'){
+				targetEnvironment[name] = value;
+			}
+		}
 		fs.rmSync(outputPath, { force: true });
 		Log(`Setup ${setup.name} passes ${Object.keys(output.environment ?? {}).join(', ')}`);
 	}
