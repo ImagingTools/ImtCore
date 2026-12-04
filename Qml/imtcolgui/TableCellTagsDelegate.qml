@@ -73,7 +73,15 @@ TableCellDelegateBase {
 
 		tagsCell.tooltipTags = hidden
 
-		var point = moreText.mapToItem(null, 0, moreText.height + Style.spacingXS)
+		// Same size as the tooltip content: up to 8 circles in a row, centered over "+N", right above it.
+		var columns = Math.max(1, Math.min(hidden.length, 8))
+		var rows = Math.ceil(hidden.length / columns)
+		var tooltipWidth = columns * (tagsCell.chipSize + Style.spacingXS) - Style.spacingXS + Style.marginS * 2
+		var tooltipHeight = rows * (tagsCell.chipSize + Style.spacingXS) - Style.spacingXS + Style.marginS * 2
+
+		var point = moreText.mapToItem(null, moreText.width / 2 - tooltipWidth / 2, -tooltipHeight - Style.spacingXS)
+		point.x = Math.max(0, point.x)
+		point.y = Math.max(0, point.y)
 		moreTooltip.open(point.x, point.y)
 	}
 
