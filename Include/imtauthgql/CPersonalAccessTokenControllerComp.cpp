@@ -22,6 +22,9 @@ static sdl::V1_0::imtauth::CPersonalAccessToken ConvertToSdlToken(
 	sdlToken.id = token.GetId();
 	sdlToken.userId = token.GetUserId();
 	sdlToken.productId = token.GetProductId();
+	if (!token.GetTenantId().isEmpty()){
+		sdlToken.tenantId = token.GetTenantId();
+	}
 	sdlToken.name = token.GetName();
 	sdlToken.description = token.GetDescription();
 	sdlToken.tokenHash = token.GetTokenHash();
@@ -297,7 +300,8 @@ sdl::V1_0::imtauth::CValidateTokenPayload CPersonalAccessTokenControllerComp::On
 	QByteArrayList scopes;
 	QByteArray productId;
 	QByteArray clientProductId;
-	bool isValid = m_tokenManagerCompPtr->ValidateToken(rawToken, userId, tokenId, scopes, &productId, &clientProductId);
+	QByteArray tenantId;
+	bool isValid = m_tokenManagerCompPtr->ValidateToken(rawToken, userId, tokenId, scopes, &productId, &clientProductId, nullptr, &tenantId);
 
 	response.valid = isValid;
 
@@ -308,6 +312,10 @@ sdl::V1_0::imtauth::CValidateTokenPayload CPersonalAccessTokenControllerComp::On
 		response.userId = userId;
 		response.productId = productId;
 		response.clientProductId = clientProductId;
+		// The receiving server runs the requests of the token in its organization
+		if (!tenantId.isEmpty()){
+			response.tenantId = tenantId;
+		}
 		response.scopes.Emplace().FromList(scopes);
 		response.message = "Token is valid";
 	}

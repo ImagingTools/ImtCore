@@ -249,10 +249,16 @@ inline bool CheckPermissions(
 		return false;
 	}
 
-	const imtauth::IUserInfo::FeatureIds heldPermissions = imtauth::CollectHeldPermissions(
+	imtauth::IUserInfo::FeatureIds heldPermissions = imtauth::CollectHeldPermissions(
 				GetUserPermissions(*gqlContextPtr),
 				gqlContextPtr->GetOrganizationPermissions(),
 				applicablePermissions);
+	if (gqlContextPtr->HasPermissionBoundary()){
+		const QByteArrayList boundary = gqlContextPtr->GetPermissionBoundary();
+		heldPermissions.removeIf([&boundary](const QByteArray& permission){
+			return !imtauth::IsPermissionPathDeclared(boundary, permission);
+		});
+	}
 
 	const QByteArray permissionPath = GetPermissionPath(gqlRequest);
 	if (!permissionPath.isEmpty()){

@@ -848,7 +848,7 @@ sdl::V1_0::imtauth::CPermissionList CAuthorizationControllerComp::OnGetPermissio
 	if (!patPrefix.isEmpty() && token.size() > patPrefix.size() && token.startsWith(patPrefix)){
 		isPat = true;
 		if (!m_personalAccessTokenManagerCompPtr.IsValid() ||
-			!m_personalAccessTokenManagerCompPtr->ValidateToken(token, userId, tokenId, tokenScopes)){
+			!m_personalAccessTokenManagerCompPtr->ValidateToken(token, userId, tokenId, tokenScopes, nullptr, nullptr, nullptr, &tenantId)){
 			SendWarningMessage(0, "GetPermissions called with invalid or expired personal access token", "imtauthgql::CAuthorizationControllerComp");
 			return response;
 		}
@@ -897,6 +897,43 @@ sdl::V1_0::imtauth::CPermissionList CAuthorizationControllerComp::OnGetPermissio
 		return response;
 	}
 
+	QByteArrayList tenantPermissions;
+	bool isTenantOwner = false;
+	if (!tenantId.isEmpty()){
+		if (!m_tenantManagerCompPtr.IsValid()){
+			SendWarningMessage(0, "GetPermissions cannot resolve organization for provided token", "imtauthgql::CAuthorizationControllerComp");
+			return response;
+		}
+
+		bool isTenantRead = false;
+		imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(tenantId, &isTenantRead);
+		if (!isTenantRead || !tenantPtr.IsValid()){
+			SendWarningMessage(0, "GetPermissions cannot read organization for provided token", "imtauthgql::CAuthorizationControllerComp");
+			return response;
+		}
+		if (!tenantPtr->IsActive()){
+			SendWarningMessage(0, "GetPermissions called with token for inactive organization", "imtauthgql::CAuthorizationControllerComp");
+			return response;
+		}
+
+		tenantPermissions = tenantPtr->GetTenantPermissions();
+		isTenantOwner = tenantPtr->GetOwnerId() == userId;
+		bool hasOrganizationAccess = isTenantOwner || tenantPtr->GetCreatorId() == userId || !m_tenantMembershipManagerCompPtr.IsValid();
+		if (!hasOrganizationAccess && m_tenantMembershipManagerCompPtr.IsValid()){
+			bool isMembershipRead = false;
+			imtauth::ITenantMembershipUniquePtr membershipPtr = m_tenantMembershipManagerCompPtr->FindMembership(userId, tenantId, &isMembershipRead);
+			if (!isMembershipRead){
+				SendWarningMessage(0, "GetPermissions cannot read organization membership for provided token", "imtauthgql::CAuthorizationControllerComp");
+				return response;
+			}
+			hasOrganizationAccess = membershipPtr.IsValid() && membershipPtr->IsActive();
+		}
+		if (!hasOrganizationAccess){
+			SendWarningMessage(0, "GetPermissions called with token for an organization not open to its user", "imtauthgql::CAuthorizationControllerComp");
+			return response;
+		}
+	}
+
 	QByteArrayList userPermissions = tenantId.isEmpty()
 		? (productId.isEmpty() ? userInfoPtr->GetPermissions() : userInfoPtr->GetPermissions(productId))
 		: GetEffectiveUserPermissions(
@@ -929,23 +966,21 @@ sdl::V1_0::imtauth::CPermissionList CAuthorizationControllerComp::OnGetPermissio
 		return response;
 	}
 
-	QByteArrayList tenantPermissions;
-	bool isTenantOwner = false;
-	if (m_tenantManagerCompPtr.IsValid()){
-		tenantPermissions = m_tenantManagerCompPtr->GetTenantPermissions(tenantId);
-		imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(tenantId);
-		isTenantOwner = tenantPtr.IsValid() && tenantPtr->GetOwnerId() == userId;
-	}
-
 	// Within an organization only its scope applies: the owner holds all of it, an empty scope grants nothing
 	QByteArrayList permissions;
-	if (isTenantOwner && !isPat){
+	if (isTenantOwner){
 		permissions = tenantPermissions;
+		if (isPat){
+			permissions.removeIf([&tokenScopes](const QByteArray& permission){
+				return !imtauth::HasPermission(tokenScopes, permission, false);
+			});
+		}
 	}
 	else{
 		QSet<QByteArray> tenantSet(tenantPermissions.begin(), tenantPermissions.end());
 		for (const QByteArray& permissionId : userPermissions){
-			if (tenantSet.contains(permissionId)){
+			// A token of the organization holds no more than its scopes
+			if (tenantSet.contains(permissionId) && (!isPat || imtauth::HasPermission(tokenScopes, permissionId, false))){
 				permissions.push_back(permissionId);
 			}
 		}
