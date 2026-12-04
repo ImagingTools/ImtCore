@@ -12,7 +12,8 @@ import imtgui 1.0
 
 	The server side of the command is ImtTagVoce/AssignTagsCommand in the view's command list.
 	In a collection view the command works on the selected objects; an editor sets \c entityIds
-	to its saved document. The command is enabled while there is something to tag.
+	to its saved document. A cross on a tag chip in the collection table is handled here too:
+	the tag is removed from that row through \c itemTagRemoveRequested of the view. The command is enabled while there is something to tag.
 
 	\code
 	EntityTagsCommand {
@@ -103,6 +104,12 @@ Item {
 			}
 		}
 
+		function onItemTagRemoveRequested(entityId, tagId){
+			if (entityTagsCommandRoot.entityType !== ""){
+				removeTagEditor.removeTags(entityTagsCommandRoot.entityType, [entityId], [tagId])
+			}
+		}
+
 		function onSelectionChanged(selectedIds, selectedIndexes){
 			entityTagsCommandRoot.entityIds = entityTagsCommandRoot.toIdList(selectedIds)
 		}
@@ -113,6 +120,15 @@ Item {
 
 		function onCommandsReceived(typeId, commands){
 			entityTagsCommandRoot.updateCommandState()
+		}
+	}
+
+	EntityTagsEditor {
+		id: removeTagEditor
+		context: entityTagsCommandRoot.context
+
+		onChanged: {
+			entityTagsCommandRoot.tagsChanged([])
 		}
 	}
 
