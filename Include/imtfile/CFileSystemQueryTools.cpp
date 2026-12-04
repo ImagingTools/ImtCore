@@ -189,6 +189,10 @@ qint64 SortKeySize(const FileSystemEntry& entry)
 	if (entry.type == FileSystemEntry::Type::Drive){
 		return entry.totalBytes >= 0 ? entry.totalBytes : 0;
 	}
+	// The size of a folder is 0 unless FileSystemQuery::folderSizes is set
+	if (entry.type == FileSystemEntry::Type::Dir){
+		return entry.size;
+	}
 	if (IsContainerType(entry.type)){
 		return 0;
 	}
