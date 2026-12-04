@@ -294,9 +294,11 @@ export class TestServer
 		}
 
 		const output = JSON.parse(fs.readFileSync(outputPath, 'utf8'));
-		const targetEnvironment = (setup.for === undefined) ? this.serverEnvironment : (this.programEnvironments[setup.for] ??= {});
+		const targetEnvironment = (setup.for === undefined)
+			? this.serverEnvironment
+			: (this.programEnvironments[setup.for] ??= Object.create(null));
 		for (const [name, value] of Object.entries(output.environment ?? {})){
-			if (name !== '__proto__'){
+			if (name !== '__proto__' && name !== 'constructor' && name !== 'prototype'){
 				targetEnvironment[name] = value;
 			}
 		}
