@@ -18,6 +18,11 @@ Flow {
 
 	property var tags: []
 
+	//! Shows a cross at every chip; a click emits tagRemoveRequested(tagId).
+	property bool removable: false
+
+	signal tagRemoveRequested(string tagId)
+
 	spacing: Style.spacingS
 
 	Repeater {
@@ -27,6 +32,11 @@ Flow {
 			tagName: String(modelData.name)
 			tagColor: String(modelData.color)
 			isSystem: modelData.isSystem === true
+			removable: tagChipRowRoot.removable
+
+			onRemoveClicked: {
+				tagChipRowRoot.tagRemoveRequested(String(modelData.id))
+			}
 		}
 	}
 }
