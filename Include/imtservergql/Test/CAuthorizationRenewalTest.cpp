@@ -33,10 +33,12 @@
 #include <imtauth/IUserGroupInfoProvider.h>
 #include <imtauth/ITenantEntityBindingManager.h>
 #include <imtauth/IDelegatedAccess.h>
+#include <imtauth/IPermissionChecker.h>
 #include <imtauthgql/CGqlJwtSessionControllerComp.h>
 #include <imtauthgql/CPersonalAccessTokenControllerComp.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/PersonalAccessTokens.h>
 #include <imtauthgql/imtauthgql.h>
+#include <imtservergql/imtservergql.h>
 #include <imtauthgql/CRemoteJwtSessionControllerComp.h>
 #include <imtauthgql/CUserCollectionControllerComp.h>
 #include <imtauth/CUserInfoComp.h>
@@ -701,6 +703,27 @@ public:
 };
 
 
+class CTestPermissionChecker: public icomp::CComponentBase, virtual public imtauth::IPermissionChecker
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+	I_BEGIN_COMPONENT(CTestPermissionChecker)
+		I_REGISTER_INTERFACE(imtauth::IPermissionChecker);
+	I_END_COMPONENT
+
+	bool CheckPermission(const imtauth::IUserInfo::FeatureIds& userPermissions, const QByteArrayList& permissions) override
+	{
+		for (const QByteArray& permission : permissions){
+			if (imtauth::HasPermission(userPermissions, permission)){
+				return true;
+			}
+		}
+
+		return false;
+	}
+};
+
+
 class CCompletedAsyncClientComp: public icomp::CComponentBase, virtual public imtclientgql::IAsyncGqlClient
 {
 public:
@@ -1128,6 +1151,9 @@ struct CRenewalFixture
 		sessions->InitComponent();
 		memberships->InitComponent();
 		tenants->InitComponent();
+		bindings->InitComponent();
+		delegations->membershipsPtr = &*memberships;
+		delegations->InitComponent();
 		personalTokens->InitComponent();
 		serverTokens->productId = "Receiver";
 		serverTokens->clientProductId = "Client";
@@ -1136,9 +1162,6 @@ struct CRenewalFixture
 		receiver->InitComponent();
 
 		if (options & O_COMPUTED_BY_SOURCE){
-			bindings->InitComponent();
-			delegations->membershipsPtr = &*memberships;
-			delegations->InitComponent();
 			owner->SetRef("ObjectCollection", users);
 			owner->SetRef("RoleCollection", roles);
 			owner->SetRef("UserGroupCollection", groups);
@@ -1279,6 +1302,8 @@ struct CRenewalFixture
 		}
 		authentication->SetRef("TenantManager", (options & O_COMPUTED_BY_SOURCE) ? serverTenants : tenants);
 		authentication->SetRef("PersonalAccessTokenManager", personalTokens);
+		authentication->SetRef("BindingManager", bindings);
+		authentication->SetRef("DelegatedAccess", delegations);
 		if (options & O_RECEIVER){
 			authentication->SetRef("ServerTokenReceiver", receiver);
 		}
@@ -1781,6 +1806,37 @@ void CAuthorizationRenewalTest::TokenBoundariesAreCompared()
 	tokens.isValid = true;
 	tokens.isCheckFailed = true;
 	QCOMPARE(fixture.Renew(headers), Creator::AS_UNAVAILABLE);
+}
+
+
+void CAuthorizationRenewalTest::OrganizationOwnerPermissionsRespectTokenBoundary()
+{
+	imtauth::CIdentifiableUserInfo user;
+	user.SetEnabled(true);
+
+	imtgql::IGqlContextSharedPtr contextPtr(new imtgql::CGqlContext);
+	contextPtr->SetUserInfo(&user);
+	contextPtr->SetTenantId(s_tenantId);
+	contextPtr->SetOrganizationPermissions({imtauth::s_organizationManagementPermission});
+	contextPtr->SetPermissionBoundary({"/Read"});
+
+	imtgql::CGqlRequest request;
+	request.SetGqlContext(contextPtr);
+	CTestPermissionChecker permissionChecker;
+	QString refusalReason;
+	QVERIFY(!imtservergql::CheckPermissions(
+				request,
+				&permissionChecker,
+				{"/OrganizationManagement/Members/View"},
+				refusalReason));
+
+	contextPtr->SetPermissionBoundary({imtauth::s_organizationManagementPermission});
+	refusalReason.clear();
+	QVERIFY(imtservergql::CheckPermissions(
+				request,
+				&permissionChecker,
+				{"/OrganizationManagement/Members/View"},
+				refusalReason));
 }
 
 
@@ -3325,6 +3381,27 @@ void CAuthorizationRenewalTest::PersonalTokenOfOrganization()
 	}
 	else{
 		QVERIFY(fixture.Renew(headers, nullptr, false) != Creator::AS_CONFIRMED);
+	}
+}
+
+
+void CAuthorizationRenewalTest::PersonalTokenUsesTenantEffectivePermissions()
+{
+	CRenewalFixture fixture;
+	fixture.tenants->permissions = {"/Read", "/Write"};
+	fixture.personalTokens->permissions = {"/Read", "/Write"};
+	fixture.personalTokens->tenantId = s_tenantId;
+	fixture.bindings->Bind("another-tenant", "Roles", s_roleId);
+
+	const auto headers = CRenewalFixture::Headers("imt_pat_personal");
+	QCOMPARE(fixture.Create(headers), Creator::CCS_OK);
+
+	for (const bool isEstablished : {false, true}){
+		Creator::ContextCreationError error;
+		Creator::AuthorizationState state = Creator::AS_UNAVAILABLE;
+		const imtgql::IGqlContextUniquePtr contextPtr = fixture.authentication->RenewGqlContext(headers, isEstablished, state, error);
+		QVERIFY2(contextPtr.IsValid(), qPrintable(error.message));
+		QVERIFY(!contextPtr->GetUserInfo()->GetPermissions(s_productId).contains("/Write"));
 	}
 }
 

@@ -10,13 +10,46 @@
 // ACF includes
 #include <itest/CStandardTestExecutor.h>
 #include <icomp/TSimComponentWrap.h>
+#include <iser/CMemoryReadArchive.h>
+#include <iser/CMemoryWriteArchive.h>
 
 #include <imtauthdb/CPersonalAccessTokenSqlPersistence.h>
 #include <imtauthdb/CPersonalAccessTokenDatabaseDelegateComp.h>
+#include <imtauth/CPersonalAccessToken.h>
+#include <imtcore/Version.h>
 
 
 namespace
 {
+
+class CFixedVersionInfo: virtual public iser::IVersionInfo
+{
+public:
+	explicit CFixedVersionInfo(quint32 imtCoreVersion): m_imtCoreVersion(imtCoreVersion)
+	{
+	}
+
+	VersionIds GetVersionIds() const override
+	{
+		return {imtcore::VI_IMTCORE};
+	}
+
+	bool GetVersionNumber(int versionId, quint32& result) const override
+	{
+		if (versionId != imtcore::VI_IMTCORE){
+			return false;
+		}
+
+		result = m_imtCoreVersion;
+		return true;
+	}
+
+	QString GetVersionIdDescription(int) const override { return QStringLiteral("ImtCore"); }
+	QString GetEncodedVersionName(int, quint32 versionNumber) const override { return QString::number(versionNumber); }
+
+private:
+	quint32 m_imtCoreVersion;
+};
 
 
 class CTokenDatabaseEngine: public imtdb::IDatabaseEngine
@@ -423,6 +456,32 @@ void CPersonalAccessTokenTest::testTokenTenant()
 
 	// A server works in no organization of its own
 	QVERIFY(!m_tokenManagerPtr->CreateToken(QByteArray(), "product", "Server", "", {}, QDateTime(), "client", "organization").success);
+}
+
+
+void CPersonalAccessTokenTest::testTokenTenantSerializationVersion()
+{
+	imtauth::CPersonalAccessToken source;
+	source.SetTenantId("organization");
+
+	CFixedVersionInfo legacyVersion(23950);
+	iser::CMemoryWriteArchive legacyWriteArchive(&legacyVersion);
+	QVERIFY(source.Serialize(legacyWriteArchive));
+
+	imtauth::CPersonalAccessToken legacyRestored;
+	legacyRestored.SetTenantId("stale");
+	iser::CMemoryReadArchive legacyReadArchive(legacyWriteArchive);
+	QVERIFY(legacyRestored.Serialize(legacyReadArchive));
+	QVERIFY(legacyRestored.GetTenantId().isEmpty());
+
+	CFixedVersionInfo currentVersion(23951);
+	iser::CMemoryWriteArchive currentWriteArchive(&currentVersion);
+	QVERIFY(source.Serialize(currentWriteArchive));
+
+	imtauth::CPersonalAccessToken currentRestored;
+	iser::CMemoryReadArchive currentReadArchive(currentWriteArchive);
+	QVERIFY(currentRestored.Serialize(currentReadArchive));
+	QCOMPARE(currentRestored.GetTenantId(), QByteArray("organization"));
 }
 
 

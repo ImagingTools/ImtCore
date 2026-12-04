@@ -514,7 +514,48 @@ imtgql::IGqlContextUniquePtr CAuthenticationManagerComp::CreateContext(
 		}
 
 		if (isPat){
-			gqlContextPtr->SetUserInfo(userInfoPtr);
+			if (tenantId.isEmpty()){
+				gqlContextPtr->SetUserInfo(userInfoPtr);
+			}
+			else{
+				if (!m_bindingManagerCompPtr.IsValid()){
+					imtgql::CGqlRequestContextManager::Clear();
+					SetError(error, imtgql::IGqlContextCreator::CCS_INTERNAL_ERROR, QStringLiteral("Tenant entity bindings are not configured."));
+					return nullptr;
+				}
+
+				imtauthgql::TenantUserSources userSources;
+				userSources.userCollectionPtr = m_userCollectionCompPtr.GetPtr();
+				userSources.roleCollectionPtr = m_roleCollectionCompPtr.GetPtr();
+				userSources.groupCollectionPtr = m_userGroupCollectionCompPtr.GetPtr();
+				userSources.bindingManagerPtr = m_bindingManagerCompPtr.GetPtr();
+				userSources.delegatedAccessPtr = m_delegatedAccessCompPtr.IsValid() ? m_delegatedAccessCompPtr.GetPtr() : nullptr;
+				istd::IChangeableUniquePtr effectiveUserPtr;
+				QString effectiveUserError;
+				const imtservergql::CAuthorizationSnapshot::ReadStatus effectiveUserStatus = imtauthgql::ComputeTenantUser(
+							userSources,
+							resolvedUserId,
+							tenantId,
+							productId,
+							effectiveUserPtr,
+							effectiveUserError);
+				const imtauth::IUserInfo* effectiveUserInfoPtr = dynamic_cast<const imtauth::IUserInfo*>(effectiveUserPtr.GetPtr());
+				if (effectiveUserStatus != imtservergql::CAuthorizationSnapshot::RS_READ || effectiveUserInfoPtr == nullptr){
+					imtgql::CGqlRequestContextManager::Clear();
+					SetError(error, effectiveUserStatus == imtservergql::CAuthorizationSnapshot::RS_DENIED
+								? imtgql::IGqlContextCreator::CCS_FORBIDDEN
+								: imtgql::IGqlContextCreator::CCS_INTERNAL_ERROR,
+								effectiveUserError.isEmpty() ? QStringLiteral("Unable to resolve current personal token permissions.") : effectiveUserError);
+					return nullptr;
+				}
+				if (!effectiveUserInfoPtr->IsEnabled()){
+					imtgql::CGqlRequestContextManager::Clear();
+					SetError(error, imtgql::IGqlContextCreator::CCS_FORBIDDEN, QStringLiteral("User account is disabled."));
+					return nullptr;
+				}
+
+				gqlContextPtr->SetUserInfo(effectiveUserInfoPtr);
+			}
 			if (!imtauthgql::RestrictUserPermissions(*gqlContextPtr, scopes)){
 				imtgql::CGqlRequestContextManager::Clear();
 				SetError(error, imtgql::IGqlContextCreator::CCS_INTERNAL_ERROR, QStringLiteral("Unable to restrict personal token permissions."));

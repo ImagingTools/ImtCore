@@ -8,6 +8,9 @@
 #include <iser/CArchiveTag.h>
 #include <iser/CPrimitiveTypesSerializer.h>
 
+// ImtCore includes
+#include <imtcore/Version.h>
+
 
 namespace imtauth
 {
@@ -248,6 +251,8 @@ bool CPersonalAccessToken::Serialize(iser::IArchive& archive)
 	istd::CChangeNotifier changeNotifier(archive.IsStoring() ? nullptr : this);
 
 	bool retVal = true;
+	quint32 imtCoreVersion = 0;
+	archive.GetVersionInfo().GetVersionNumber(imtcore::VI_IMTCORE, imtCoreVersion);
 
 	static iser::CArchiveTag idTag("Id", "Token identifier");
 	retVal = retVal && archive.BeginTag(idTag);
@@ -306,10 +311,15 @@ bool CPersonalAccessToken::Serialize(iser::IArchive& archive)
 	retVal = retVal && archive.Process(m_revoked);
 	retVal = retVal && archive.EndTag(revokedTag);
 
-	static iser::CArchiveTag tenantIdTag("TenantId", "Organization the token works in");
-	retVal = retVal && archive.BeginTag(tenantIdTag);
-	retVal = retVal && archive.Process(m_tenantId);
-	retVal = retVal && archive.EndTag(tenantIdTag);
+	if (imtCoreVersion >= 23951){
+		static iser::CArchiveTag tenantIdTag("TenantId", "Organization the token works in");
+		retVal = retVal && archive.BeginTag(tenantIdTag);
+		retVal = retVal && archive.Process(m_tenantId);
+		retVal = retVal && archive.EndTag(tenantIdTag);
+	}
+	else if (!archive.IsStoring()){
+		m_tenantId.clear();
+	}
 
 	return retVal;
 }
@@ -401,5 +411,4 @@ bool CPersonalAccessToken::ResetData(CompatibilityMode /*mode*/)
 
 
 } // namespace imtauth
-
 

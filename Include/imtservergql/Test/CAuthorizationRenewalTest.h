@@ -23,6 +23,7 @@ private slots:
 	void OrganizationPermissionsAreCompared();
 	void TokenBoundariesAreCompared_data();
 	void TokenBoundariesAreCompared();
+	void OrganizationOwnerPermissionsRespectTokenBoundary();
 	// A user stored with the token of a server does not act through it
 	void ServerTokenActsWithoutUser();
 	void ExpiredAccessToken_data();
@@ -76,6 +77,7 @@ private slots:
 	void PersonalTokenKeepsItsRoute();
 	void PersonalTokenOfOrganization_data();
 	void PersonalTokenOfOrganization();
+	void PersonalTokenUsesTenantEffectivePermissions();
 	void PersonalTokenOutsideOfOrganizations();
 	void AccessWithinTheRegistration_data();
 	void AccessWithinTheRegistration();
