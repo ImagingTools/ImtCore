@@ -161,6 +161,10 @@ bool CContractDelegatedAccessComp::VisitUserAllocations(const QByteArray& userId
 			continue;
 		}
 
+		// The groups the organization chose for all its contracts, read once and only when a contract follows them
+		IContractPartyPrivateInfoUniquePtr organizationRecordPtr;
+		bool isOrganizationRecordRead = false;
+
 		bool areContractsRead = false;
 		const ContractInfoList contracts = grantorTenantId.isEmpty()
 					? m_contractProviderCompPtr->GetContractsOfParty(homeTenantId, productId, &areContractsRead)
@@ -192,8 +196,16 @@ bool CContractDelegatedAccessComp::VisitUserAllocations(const QByteArray& userId
 					}
 				}
 
+				QByteArrayList allocationGroupIds;
+				if (!FindAllocationGroupIds(*privateInfoPtr, allocation.allocationId, allocationGroupIds) && !privateInfoPtr->IsReceivedGroupsChosen()
+							&& !isOrganizationRecordRead){
+					isOrganizationRecordRead = true;
+					organizationRecordPtr = m_contractProviderCompPtr->GetPrivateInfo(GetOrganizationRecordId(productId), homeTenantId);
+					isRead = isRead && organizationRecordPtr.IsValid();
+				}
+
 				bool isGroupOfUser = false;
-				for (const QByteArray& groupId : GetAllocationGroupIds(*privateInfoPtr, allocation.allocationId)){
+				for (const QByteArray& groupId : GetReceivedGroupIds(*privateInfoPtr, organizationRecordPtr.GetPtr(), allocation.allocationId)){
 					isGroupOfUser = isGroupOfUser || groupIds.contains(groupId);
 				}
 

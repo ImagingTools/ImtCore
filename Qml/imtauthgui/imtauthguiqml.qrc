@@ -95,6 +95,8 @@
 	<file alias="imtauthgui/ContractPartiesPage.qml">ContractPartiesPage.qml</file>
 	<file alias="imtauthgui/ContractLinksPage.qml">ContractLinksPage.qml</file>
 	<file alias="imtauthgui/ContractPermissionsPage.qml">ContractPermissionsPage.qml</file>
+	<file alias="imtauthgui/ReceivedGroupsPopup.qml">ReceivedGroupsPopup.qml</file>
+	<file alias="imtauthgui/TenantReceivedPermissionsPage.qml">TenantReceivedPermissionsPage.qml</file>
 	<file alias="imtauthgui/ContractReferencesPage.qml">ContractReferencesPage.qml</file>
 	<file alias="imtauthgui/ContractDocumentsPage.qml">ContractDocumentsPage.qml</file>
 	<file alias="imtauthgui/ContractJournalPage.qml">ContractJournalPage.qml</file>

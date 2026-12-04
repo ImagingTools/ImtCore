@@ -140,6 +140,7 @@ bool IContractPartyPrivateInfo::AllocationGroups::operator!=(const AllocationGro
 // public methods
 
 CContractPartyPrivateInfo::CContractPartyPrivateInfo():
+	m_isReceivedGroupsChosen(false),
 	m_reminderDays(0),
 	m_documentDistributionMode(-1)
 {
@@ -229,6 +230,30 @@ IContractPartyPrivateInfo::AllocationGroupsList CContractPartyPrivateInfo::GetAl
 void CContractPartyPrivateInfo::SetAllocationGroups(const IContractPartyPrivateInfo::AllocationGroupsList& value)
 {
 	AssignValue(*this, m_allocationGroups, value);
+}
+
+
+bool CContractPartyPrivateInfo::IsReceivedGroupsChosen() const
+{
+	return m_isReceivedGroupsChosen;
+}
+
+
+void CContractPartyPrivateInfo::SetReceivedGroupsChosen(bool value)
+{
+	AssignValue(*this, m_isReceivedGroupsChosen, value);
+}
+
+
+QByteArrayList CContractPartyPrivateInfo::GetReceivedGroupIds() const
+{
+	return m_receivedGroupIds;
+}
+
+
+void CContractPartyPrivateInfo::SetReceivedGroupIds(const QByteArrayList& value)
+{
+	AssignValue(*this, m_receivedGroupIds, value);
 }
 
 
@@ -361,6 +386,14 @@ bool CContractPartyPrivateInfo::Serialize(iser::IArchive& archive)
 		m_documentGroupIds.removeAll(QByteArray());
 	}
 
+	QByteArray receivedGroupIds = m_receivedGroupIds.join(';');
+	retVal = retVal && SerializeLaterLeaf(archive, "ReceivedGroupsChosen", m_isReceivedGroupsChosen);
+	retVal = retVal && SerializeLaterLeaf(archive, "ReceivedGroupIds", receivedGroupIds);
+	if (!archive.IsStoring()){
+		m_receivedGroupIds = receivedGroupIds.split(';');
+		m_receivedGroupIds.removeAll(QByteArray());
+	}
+
 	return retVal;
 }
 
@@ -383,6 +416,8 @@ bool CContractPartyPrivateInfo::CopyFrom(const IChangeable& object, Compatibilit
 	m_notes = sourcePtr->GetNotes();
 	m_attachments = sourcePtr->GetAttachments();
 	m_allocationGroups = sourcePtr->GetAllocationGroups();
+	m_isReceivedGroupsChosen = sourcePtr->IsReceivedGroupsChosen();
+	m_receivedGroupIds = sourcePtr->GetReceivedGroupIds();
 	m_reminderDays = sourcePtr->GetReminderDays();
 	m_documentDistributionMode = sourcePtr->GetDocumentDistributionMode();
 	m_documentGroupIds = sourcePtr->GetDocumentGroupIds();
@@ -406,6 +441,8 @@ bool CContractPartyPrivateInfo::IsEqual(const IChangeable& object) const
 				&& m_notes == otherPtr->GetNotes()
 				&& m_attachments == otherPtr->GetAttachments()
 				&& m_allocationGroups == otherPtr->GetAllocationGroups()
+				&& m_isReceivedGroupsChosen == otherPtr->IsReceivedGroupsChosen()
+				&& m_receivedGroupIds == otherPtr->GetReceivedGroupIds()
 				&& m_reminderDays == otherPtr->GetReminderDays()
 				&& m_documentDistributionMode == otherPtr->GetDocumentDistributionMode()
 				&& m_documentGroupIds == otherPtr->GetDocumentGroupIds()
@@ -435,6 +472,8 @@ bool CContractPartyPrivateInfo::ResetData(CompatibilityMode /*mode*/)
 	m_notes = QString();
 	m_attachments = IContractInfo::Attachments();
 	m_allocationGroups = IContractPartyPrivateInfo::AllocationGroupsList();
+	m_isReceivedGroupsChosen = false;
+	m_receivedGroupIds.clear();
 	m_reminderDays = 0;
 	m_documentDistributionMode = -1;
 	m_documentGroupIds.clear();

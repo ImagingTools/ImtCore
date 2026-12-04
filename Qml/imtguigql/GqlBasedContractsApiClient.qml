@@ -135,8 +135,13 @@ ContractsApiClient {
 	}
 
 	function setAllocationGroups(tenantId, contractId, allocationId, groupIds) {
+		root.setReceivedGroups(tenantId, contractId, allocationId, false, groupIds)
+	}
+
+	function setReceivedGroups(tenantId, contractId, allocationId, inherit, groupIds) {
 		root.__enqueue(ImtauthContractsSdlCommandIds.s_setContractAllocationGroups, "contract", root.__allocationGroupsInputComp,
-					   {"tenantId": tenantId, "contractId": contractId, "allocationId": allocationId, "groupIds": groupIds || []})
+					   {"tenantId": tenantId, "contractId": contractId || "", "allocationId": allocationId || "", "inherit": inherit === true,
+						"groupIds": groupIds || []})
 	}
 
 	// --- Catalogs ---
@@ -322,6 +327,7 @@ ContractsApiClient {
 				root.__readFailed(data ? data.errorMessage : qsTr("The server returned no data. Please try again."))
 				return
 			}
+			root.receivedGroupIds = data.receivedGroupIds || []
 			root.contracts = data.contracts || []
 			root.contractsReceived()
 		}

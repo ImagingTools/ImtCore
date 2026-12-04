@@ -304,15 +304,17 @@ bool IsTermsAttachment(const IContractInfo& contract, const IContractInfo::Attac
 }
 
 
-QByteArrayList GetAllocationGroupIds(const IContractPartyPrivateInfo& privateInfo, const QByteArray& allocationId)
+bool FindAllocationGroupIds(const IContractPartyPrivateInfo& privateInfo, const QByteArray& allocationId, QByteArrayList& groupIds)
 {
 	for (const IContractPartyPrivateInfo::AllocationGroups& entry : privateInfo.GetAllocationGroups()){
 		if (entry.allocationId == allocationId){
-			return entry.groupIds;
+			groupIds = entry.groupIds;
+
+			return true;
 		}
 	}
 
-	return QByteArrayList();
+	return false;
 }
 
 
@@ -320,25 +322,58 @@ void SetAllocationGroupIds(IContractPartyPrivateInfo& privateInfo, const QByteAr
 {
 	IContractPartyPrivateInfo::AllocationGroupsList entries = privateInfo.GetAllocationGroups();
 	bool isFound = false;
-	for (int i = 0; i < entries.size(); ++i){
-		if (entries[i].allocationId == allocationId){
+	for (IContractPartyPrivateInfo::AllocationGroups& entry : entries){
+		if (entry.allocationId == allocationId){
+			entry.groupIds = groupIds;
 			isFound = true;
-			if (groupIds.isEmpty()){
-				entries.removeAt(i);
-			}
-			else{
-				entries[i].groupIds = groupIds;
-			}
 
 			break;
 		}
 	}
 
-	if (!isFound && !groupIds.isEmpty()){
+	if (!isFound){
 		entries.append({allocationId, groupIds});
 	}
 
 	privateInfo.SetAllocationGroups(entries);
+}
+
+
+void RemoveAllocationGroupIds(IContractPartyPrivateInfo& privateInfo, const QByteArray& allocationId)
+{
+	IContractPartyPrivateInfo::AllocationGroupsList entries = privateInfo.GetAllocationGroups();
+	for (int i = 0; i < entries.size(); ++i){
+		if (entries[i].allocationId == allocationId){
+			entries.removeAt(i);
+			privateInfo.SetAllocationGroups(entries);
+
+			return;
+		}
+	}
+}
+
+
+QByteArray GetOrganizationRecordId(const QByteArray& productId)
+{
+	return QByteArrayLiteral("@") + productId;
+}
+
+
+QByteArrayList GetReceivedGroupIds(
+			const IContractPartyPrivateInfo& privateInfo,
+			const IContractPartyPrivateInfo* organizationRecordPtr,
+			const QByteArray& allocationId)
+{
+	QByteArrayList retVal;
+	if (FindAllocationGroupIds(privateInfo, allocationId, retVal)){
+		return retVal;
+	}
+
+	if (privateInfo.IsReceivedGroupsChosen()){
+		return privateInfo.GetReceivedGroupIds();
+	}
+
+	return (organizationRecordPtr != nullptr) ? organizationRecordPtr->GetReceivedGroupIds() : QByteArrayList();
 }
 
 

@@ -127,6 +127,13 @@ public:
 				const QByteArray& allocationId,
 				const QByteArrayList& groupIds,
 				QString& errorMessage) override;
+	virtual bool SetReceivedGroups(
+				const ContractActor& actor,
+				const QByteArray& contractId,
+				const QByteArray& allocationId,
+				bool isInherited,
+				const QByteArrayList& groupIds,
+				QString& errorMessage) override;
 	virtual bool RecordReminder(const QByteArray& contractId, const QByteArray& tenantId, const QByteArray& reminderKey) override;
 
 private:
@@ -185,6 +192,15 @@ private:
 	bool CheckReferences(const IContractInfo& contract, QString& errorMessage) const;
 	/// The owner, the creator or an active member of the organization
 	bool IsTenantUser(const QByteArray& tenantId, const QByteArray& userId) const;
+	/**
+		The groups belong to the organization: each once, in the order given.
+	*/
+	bool CheckOrganizationGroups(const QByteArray& tenantId, const QByteArrayList& groupIds, QByteArrayList& checkedGroupIds, QString& errorMessage) const;
+	/**
+		The organization of the actor chooses the groups getting what it receives in all its contracts of the product;
+		the contracts it receives something in are announced as changed.
+	*/
+	bool SetOrganizationReceivedGroups(const ContractActor& actor, const QByteArrayList& groupIds, QString& errorMessage);
 	/**
 		What an organization may give in a product: the permissions of the product and the ones it holds.
 		Read once for many allocations.

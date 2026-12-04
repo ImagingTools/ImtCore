@@ -11228,8 +11228,8 @@
     </message>
     <message>
         <location line="+1"/>
-        <source>Each party gives its own permissions to the parties it is linked with, and may take them back at any time. The receiver gives them to its groups (button Groups) once the contract is sent; while the contract is in force, the members of these groups work in the organization of the giver. Only the receiver sees and chooses its groups.</source>
-        <translation>Jede Partei erteilt ihre eigenen Berechtigungen den Parteien, mit denen sie verbunden ist, und kann sie jederzeit zurücknehmen. Der Empfänger gibt sie an seine Gruppen weiter (Schaltfläche „Gruppen“), sobald der Vertrag gesendet ist; solange der Vertrag gilt, arbeiten die Mitglieder dieser Gruppen in der Organisation des Gebers. Nur der Empfänger sieht und wählt seine Gruppen.</translation>
+        <source>Each party gives its own permissions to the parties it is linked with, and may take them back at any time. The receiver chooses which of its groups get them: for all its contracts, for this contract, or for one allocation (button Groups). While the contract is in force, the members of these groups work in the organization of the giver. Only the receiver sees and chooses its groups.</source>
+        <translation>Jede Partei erteilt ihre eigenen Berechtigungen den Parteien, mit denen sie verbunden ist, und kann sie jederzeit zurücknehmen. Der Empfänger wählt, welche seiner Gruppen sie erhalten: für alle seine Verträge, für diesen Vertrag oder für eine Zuteilung (Schaltfläche „Gruppen“). Solange der Vertrag gilt, arbeiten die Mitglieder dieser Gruppen in der Organisation des Gebers. Nur der Empfänger sieht und wählt seine Gruppen.</translation>
     </message>
     <message>
         <location line="+11"/>
@@ -11299,6 +11299,58 @@
     <message>
         <source>Nothing for now (role %1)</source>
         <translation>Derzeit nichts (Rolle %1)</translation>
+    </message>
+    <message>
+        <source>own</source>
+        <translation>eigene</translation>
+    </message>
+    <message>
+        <source>as in the contract</source>
+        <translation>wie im Vertrag</translation>
+    </message>
+    <message>
+        <source>as in the organization</source>
+        <translation>wie in der Organisation</translation>
+    </message>
+    <message>
+        <source>Who of us gets what the partners give: %1 (%2)</source>
+        <translation>Wer bei uns erhält, was die Partner erteilen: %1 (%2)</translation>
+    </message>
+    <message>
+        <source>chosen for this contract</source>
+        <translation>für diesen Vertrag gewählt</translation>
+    </message>
+    <message>
+        <source>Change</source>
+        <translation>Ändern</translation>
+    </message>
+    <message>
+        <source>As in the organization</source>
+        <translation>Wie in der Organisation</translation>
+    </message>
+    <message>
+        <source>As in the contract</source>
+        <translation>Wie im Vertrag</translation>
+    </message>
+    <message>
+        <source>The partners gave 1 permission, but nobody here gets it yet.</source>
+        <translation>Die Partner haben 1 Berechtigung erteilt, aber bei uns erhält sie noch niemand.</translation>
+    </message>
+    <message>
+        <source>The partners gave %1 permissions, but nobody here gets them yet.</source>
+        <translation>Die Partner haben %1 Berechtigungen erteilt, aber bei uns erhält sie noch niemand.</translation>
+    </message>
+    <message>
+        <source>A member allowed to distribute the permissions of contracts chooses the groups.</source>
+        <translation>Die Gruppen wählt ein Mitglied, das die Berechtigungen aus Verträgen verteilen darf.</translation>
+    </message>
+    <message>
+        <source>Choose groups for this contract</source>
+        <translation>Gruppen für diesen Vertrag wählen</translation>
+    </message>
+    <message>
+        <source>Set for the whole organization</source>
+        <translation>Für die ganze Organisation festlegen</translation>
     </message>
 </context>
 <context>
@@ -11901,6 +11953,18 @@
     <message>
         <source>Permissions changed by the template</source>
         <translation>Berechtigungen durch die Vorlage geändert</translation>
+    </message>
+    <message>
+        <source>Nobody</source>
+        <translation>Niemand</translation>
+    </message>
+    <message>
+        <source>1 group</source>
+        <translation>1 Gruppe</translation>
+    </message>
+    <message>
+        <source>%1 groups</source>
+        <translation>%1 Gruppen</translation>
     </message>
 </context>
 <context>
@@ -21632,6 +21696,10 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <source>You have been removed from this organization. Closing editor.</source>
         <translation>Sie wurden aus dieser Organisation entfernt. Der Editor wird geschlossen.</translation>
     </message>
+    <message>
+        <source>Received permissions</source>
+        <translation>Erhaltene Berechtigungen</translation>
+    </message>
 </context>
 <context>
     <name>TenantEditorStateManager</name>
@@ -26268,6 +26336,44 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <location filename="../../../Include/imtservergql/CStructureControllerCompBase.cpp" line="+300"/>
         <source>Internal error</source>
         <translation>Interner Fehler</translation>
+    </message>
+</context>
+<context>
+    <name>ReceivedGroupsPopup</name>
+    <message>
+        <source>Groups receiving the permissions</source>
+        <translation>Gruppen, die die Berechtigungen erhalten</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Speichern</translation>
+    </message>
+</context>
+<context>
+    <name>TenantReceivedPermissionsPage</name>
+    <message>
+        <source>The groups were saved</source>
+        <translation>Die Gruppen wurden gespeichert</translation>
+    </message>
+    <message>
+        <source>Received permissions</source>
+        <translation>Erhaltene Berechtigungen</translation>
+    </message>
+    <message>
+        <source>Who of our members gets the permissions the partners give under contracts. A contract or a single allocation may choose its own groups on the card of the contract, tab Permissions. While no groups are chosen, nobody gets them.</source>
+        <translation>Wer von unseren Mitgliedern die Berechtigungen erhält, die die Partner unter Verträgen erteilen. Ein Vertrag oder eine einzelne Zuteilung kann auf der Karte des Vertrags, Registerkarte Berechtigungen, eigene Gruppen wählen. Solange keine Gruppen gewählt sind, erhält sie niemand.</translation>
+    </message>
+    <message>
+        <source>Groups</source>
+        <translation>Gruppen</translation>
+    </message>
+    <message>
+        <source>Loading...</source>
+        <translation>Wird geladen...</translation>
+    </message>
+    <message>
+        <source>Change</source>
+        <translation>Ändern</translation>
     </message>
 </context>
 </TS>

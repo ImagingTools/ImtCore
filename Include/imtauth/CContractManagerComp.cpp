@@ -1552,19 +1552,8 @@ bool CContractManagerComp::SetDocumentDistribution(
 
 	QByteArrayList checkedGroupIds;
 	if (distributionMode == IDocumentShareInfo::DDM_GROUPS){
-		for (const QByteArray& groupId : groupIds){
-			bool isRead = false;
-			if (!m_bindingManagerCompPtr->HasBinding(actor.tenantId, s_groupEntityType, groupId, &isRead)){
-				errorMessage = isRead
-							? QStringLiteral("The group '%1' is not a group of the organization").arg(QString::fromUtf8(groupId))
-							: QStringLiteral("The groups of the organization could not be read");
-
-				return false;
-			}
-
-			if (!checkedGroupIds.contains(groupId)){
-				checkedGroupIds.append(groupId);
-			}
+		if (!CheckOrganizationGroups(actor.tenantId, groupIds, checkedGroupIds, errorMessage)){
+			return false;
 		}
 
 		// Giving the documents to no group is giving them to the distributors only
@@ -1611,6 +1600,35 @@ bool CContractManagerComp::SetAllocationGroups(
 			const QByteArrayList& groupIds,
 			QString& errorMessage)
 {
+	if (contractId.isEmpty() || allocationId.isEmpty()){
+		errorMessage = QStringLiteral("The organization gives only the permissions it receives");
+
+		return false;
+	}
+
+	return SetReceivedGroups(actor, contractId, allocationId, false, groupIds, errorMessage);
+}
+
+
+bool CContractManagerComp::SetReceivedGroups(
+			const ContractActor& actor,
+			const QByteArray& contractId,
+			const QByteArray& allocationId,
+			bool isInherited,
+			const QByteArrayList& groupIds,
+			QString& errorMessage)
+{
+	if (contractId.isEmpty()){
+		if (!allocationId.isEmpty()){
+			errorMessage = QStringLiteral("An allocation belongs to a contract");
+
+			return false;
+		}
+
+		// Nothing above the organization: dropping its choice is choosing nobody
+		return SetOrganizationReceivedGroups(actor, isInherited ? QByteArrayList() : groupIds, errorMessage);
+	}
+
 	QMutexLocker locker(&m_changeMutex);
 
 	IContractInfoUniquePtr contractPtr = ReadContract(contractId);
@@ -1620,28 +1638,26 @@ bool CContractManagerComp::SetAllocationGroups(
 		return false;
 	}
 
-	const IContractInfo::Allocations allocations = contractPtr->GetAllocations();
-	const int allocationIndex = FindContractAllocation(allocations, allocationId);
-	if (allocationIndex < 0 || allocations[allocationIndex].granteeTenantId != actor.tenantId || !contractPtr->GetSubmittedAt().isValid()){
+	// A party chooses for the contract once it is sent; an allocation is chosen by its grantee only
+	if (!contractPtr->GetSubmittedAt().isValid() || FindContractParty(contractPtr->GetParties(), actor.tenantId) < 0){
 		errorMessage = QStringLiteral("The organization gives only the permissions it receives");
 
 		return false;
 	}
 
-	QByteArrayList checkedGroupIds;
-	for (const QByteArray& groupId : groupIds){
-		bool isRead = false;
-		if (!m_bindingManagerCompPtr->HasBinding(actor.tenantId, s_groupEntityType, groupId, &isRead)){
-			errorMessage = isRead
-						? QStringLiteral("The group '%1' is not a group of the organization").arg(QString::fromUtf8(groupId))
-						: QStringLiteral("The groups of the organization could not be read");
+	if (!allocationId.isEmpty()){
+		const IContractInfo::Allocations allocations = contractPtr->GetAllocations();
+		const int allocationIndex = FindContractAllocation(allocations, allocationId);
+		if (allocationIndex < 0 || allocations[allocationIndex].granteeTenantId != actor.tenantId){
+			errorMessage = QStringLiteral("The organization gives only the permissions it receives");
 
 			return false;
 		}
+	}
 
-		if (!checkedGroupIds.contains(groupId)){
-			checkedGroupIds.append(groupId);
-		}
+	QByteArrayList checkedGroupIds;
+	if (!isInherited && !CheckOrganizationGroups(actor.tenantId, groupIds, checkedGroupIds, errorMessage)){
+		return false;
 	}
 
 	IContractPartyPrivateInfoUniquePtr privateInfoPtr = ReadPrivateInfo(contractId, actor.tenantId);
@@ -1651,7 +1667,19 @@ bool CContractManagerComp::SetAllocationGroups(
 		return false;
 	}
 
-	SetAllocationGroupIds(*privateInfoPtr, allocationId, checkedGroupIds);
+	if (!allocationId.isEmpty()){
+		if (isInherited){
+			RemoveAllocationGroupIds(*privateInfoPtr, allocationId);
+		}
+		else{
+			SetAllocationGroupIds(*privateInfoPtr, allocationId, checkedGroupIds);
+		}
+	}
+	else{
+		privateInfoPtr->SetReceivedGroupsChosen(!isInherited);
+		privateInfoPtr->SetReceivedGroupIds(checkedGroupIds);
+	}
+
 	privateInfoPtr->SetUpdatedAt(QDateTime::currentDateTimeUtc());
 	if (!StorePrivateInfo(*privateInfoPtr)){
 		errorMessage = QStringLiteral("The records of the party could not be stored");
@@ -1665,6 +1693,85 @@ bool CContractManagerComp::SetAllocationGroups(
 	entry.isPrivate = true;
 	record.journal.append(entry);
 	Announce(*contractPtr, record);
+
+	return true;
+}
+
+
+bool CContractManagerComp::CheckOrganizationGroups(
+			const QByteArray& tenantId,
+			const QByteArrayList& groupIds,
+			QByteArrayList& checkedGroupIds,
+			QString& errorMessage) const
+{
+	for (const QByteArray& groupId : groupIds){
+		bool isRead = false;
+		if (!m_bindingManagerCompPtr->HasBinding(tenantId, s_groupEntityType, groupId, &isRead)){
+			errorMessage = isRead
+						? QStringLiteral("The group '%1' is not a group of the organization").arg(QString::fromUtf8(groupId))
+						: QStringLiteral("The groups of the organization could not be read");
+
+			return false;
+		}
+
+		if (!checkedGroupIds.contains(groupId)){
+			checkedGroupIds.append(groupId);
+		}
+	}
+
+	return true;
+}
+
+
+bool CContractManagerComp::SetOrganizationReceivedGroups(const ContractActor& actor, const QByteArrayList& groupIds, QString& errorMessage)
+{
+	if (actor.productId.isEmpty() || actor.tenantId.isEmpty()){
+		errorMessage = QStringLiteral("The organization could not be read");
+
+		return false;
+	}
+
+	QByteArrayList checkedGroupIds;
+	if (!CheckOrganizationGroups(actor.tenantId, groupIds, checkedGroupIds, errorMessage)){
+		return false;
+	}
+
+	QMutexLocker locker(&m_changeMutex);
+
+	IContractPartyPrivateInfoUniquePtr recordPtr = ReadPrivateInfo(GetOrganizationRecordId(actor.productId), actor.tenantId);
+	if (!recordPtr.IsValid()){
+		errorMessage = QStringLiteral("The records of the organization could not be read");
+
+		return false;
+	}
+
+	if (recordPtr->GetReceivedGroupIds() == checkedGroupIds){
+		return true;
+	}
+
+	recordPtr->SetReceivedGroupsChosen(true);
+	recordPtr->SetReceivedGroupIds(checkedGroupIds);
+	recordPtr->SetUpdatedAt(QDateTime::currentDateTimeUtc());
+	if (!StorePrivateInfo(*recordPtr)){
+		errorMessage = QStringLiteral("The records of the organization could not be stored");
+
+		return false;
+	}
+
+	// The access of the members changes in every contract giving the organization permissions
+	for (const IContractInfoSharedPtr& contractPtr : GetContractsOfParty(actor.tenantId, actor.productId)){
+		bool isGrantee = false;
+		for (const IContractInfo::Allocation& allocation : contractPtr->GetAllocations()){
+			isGrantee = isGrantee || allocation.granteeTenantId == actor.tenantId;
+		}
+
+		if (isGrantee){
+			QVariantMap changed = CreateTenantEvent(TenantEvent::s_contractChanged, *contractPtr, QByteArray(), {actor.tenantId});
+			changed.insert(TenantEvent::s_userId, actor.userId);
+			changed.insert(TenantEvent::s_userName, actor.userName);
+			TenantEvent::Publish(this, changed);
+		}
+	}
 
 	return true;
 }

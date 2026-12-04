@@ -731,20 +731,49 @@ ViewBase {
 		contractView.contractsApiClient.withdrawPermissions(contractView.tenantId, contractView.__currentId, allocationId)
 	}
 
-	function allocationGroupIds(allocationId) {
+	// --- Who of the organization gets what the partners give: an allocation, else the contract, else the organization ---
+
+	readonly property bool isContractGroupsChosen: contractView.privateInfo ? contractView.privateInfo.receivedGroupsChosen === true : false
+	readonly property var organizationReceivedGroupIds: contractView.privateInfo ? (contractView.privateInfo.organizationReceivedGroupIds || []) : []
+	readonly property var contractReceivedGroupIds: contractView.isContractGroupsChosen
+		? (contractView.privateInfo.receivedGroupIds || []) : contractView.organizationReceivedGroupIds
+
+	// The entry chosen for the allocation itself, null when it follows the contract
+	function __allocationGroupsEntry(allocationId) {
 		var groups = contractView.privateInfo ? (contractView.privateInfo.allocationGroups || []) : []
 		for (var i = 0; i < groups.length; i++) {
 			if (groups[i].allocationId === allocationId)
-				return groups[i].groupIds || []
+				return groups[i]
 		}
-		return []
+		return null
 	}
 
-	function giveAllocationToGroups(allocationId, groupIds) {
+	// "Allocation", "Contract" or "Organization"
+	function allocationGroupsSource(allocationId) {
+		if (contractView.__allocationGroupsEntry(allocationId) !== null)
+			return "Allocation"
+		return contractView.isContractGroupsChosen ? "Contract" : "Organization"
+	}
+
+	function allocationGroupIds(allocationId) {
+		var entry = contractView.__allocationGroupsEntry(allocationId)
+		return entry !== null ? (entry.groupIds || []) : contractView.contractReceivedGroupIds
+	}
+
+	// No allocation ID chooses for the contract; inherit drops the choice, so the level above decides
+	function setReceivedGroups(allocationId, inherit, groupIds) {
 		if (!contractView.contractsApiClient || contractView.__busy)
 			return
 		contractView.__busy = true
-		contractView.contractsApiClient.setAllocationGroups(contractView.tenantId, contractView.__currentId, allocationId, groupIds)
+		contractView.contractsApiClient.setReceivedGroups(contractView.tenantId, contractView.__currentId, allocationId, inherit, groupIds)
+	}
+
+	// For all contracts of the organization
+	function setOrganizationReceivedGroups(groupIds) {
+		if (!contractView.contractsApiClient || contractView.__busy)
+			return
+		contractView.__busy = true
+		contractView.contractsApiClient.setReceivedGroups(contractView.tenantId, "", "", false, groupIds)
 	}
 
 	// --- The references ---

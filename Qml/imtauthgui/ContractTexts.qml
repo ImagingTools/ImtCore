@@ -180,6 +180,25 @@ QtObject {
 		return names.join(", ")
 	}
 
+	// The names of the groups, joined; their count while a name is not known. The items are the ones of a data provider: {id, title}
+	function groupsText(ids, items) {
+		var list = ids || []
+		if (list.length === 0)
+			return qsTr("Nobody")
+		var names = []
+		for (var i = 0; i < list.length; i++) {
+			var name = ""
+			for (var k = 0; k < items.length && name === ""; k++) {
+				if (String(items[k].id) === String(list[i]))
+					name = items[k].title || ""
+			}
+			if (name === "")
+				return list.length === 1 ? qsTr("1 group") : qsTr("%1 groups").arg(list.length)
+			names.push(name)
+		}
+		return names.join(", ")
+	}
+
 	// The roles with a template of the organization, its own ones and the system ones: [{roleId, name, templatePermissionIds}]
 	function templateRoles(roles, tenantId) {
 		var result = []

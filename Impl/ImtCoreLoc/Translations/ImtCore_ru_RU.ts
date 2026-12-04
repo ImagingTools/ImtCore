@@ -11431,8 +11431,8 @@
     </message>
     <message>
         <location line="+1"/>
-        <source>Each party gives its own permissions to the parties it is linked with, and may take them back at any time. The receiver gives them to its groups (button Groups) once the contract is sent; while the contract is in force, the members of these groups work in the organization of the giver. Only the receiver sees and chooses its groups.</source>
-        <translation>Каждая сторона сама выдаёт свои права сторонам, с которыми у неё есть связь, и может в любой момент их забрать. Получатель передаёт их своим группам (кнопка «Группы»), как только контракт отправлен; пока контракт действует, участники этих групп работают в организации, выдавшей права. Группы видит и выбирает только получатель.</translation>
+        <source>Each party gives its own permissions to the parties it is linked with, and may take them back at any time. The receiver chooses which of its groups get them: for all its contracts, for this contract, or for one allocation (button Groups). While the contract is in force, the members of these groups work in the organization of the giver. Only the receiver sees and chooses its groups.</source>
+        <translation>Каждая сторона сама выдаёт свои права сторонам, с которыми у неё есть связь, и может в любой момент их забрать. Получатель выбирает, какие его группы их получают: для всех своих контрактов, для этого контракта или для одной выдачи (кнопка «Группы»). Пока контракт действует, участники этих групп работают в организации, выдавшей права. Группы видит и выбирает только получатель.</translation>
     </message>
     <message>
         <location line="+11"/>
@@ -11502,6 +11502,58 @@
     <message>
         <source>Nothing for now (role %1)</source>
         <translation>Пока ничего (роль %1)</translation>
+    </message>
+    <message>
+        <source>own</source>
+        <translation>свои</translation>
+    </message>
+    <message>
+        <source>as in the contract</source>
+        <translation>как в контракте</translation>
+    </message>
+    <message>
+        <source>as in the organization</source>
+        <translation>как в организации</translation>
+    </message>
+    <message>
+        <source>Who of us gets what the partners give: %1 (%2)</source>
+        <translation>Кто у нас получает то, что выдают партнёры: %1 (%2)</translation>
+    </message>
+    <message>
+        <source>chosen for this contract</source>
+        <translation>выбрано для этого контракта</translation>
+    </message>
+    <message>
+        <source>Change</source>
+        <translation>Изменить</translation>
+    </message>
+    <message>
+        <source>As in the organization</source>
+        <translation>Как в организации</translation>
+    </message>
+    <message>
+        <source>As in the contract</source>
+        <translation>Как в контракте</translation>
+    </message>
+    <message>
+        <source>The partners gave 1 permission, but nobody here gets it yet.</source>
+        <translation>Партнёры выдали 1 право, но у нас его пока никто не получает.</translation>
+    </message>
+    <message>
+        <source>The partners gave %1 permissions, but nobody here gets them yet.</source>
+        <translation>Партнёры выдали прав: %1, но у нас их пока никто не получает.</translation>
+    </message>
+    <message>
+        <source>A member allowed to distribute the permissions of contracts chooses the groups.</source>
+        <translation>Группы выбирает участник, которому разрешено распределять права по контрактам.</translation>
+    </message>
+    <message>
+        <source>Choose groups for this contract</source>
+        <translation>Выбрать группы для этого контракта</translation>
+    </message>
+    <message>
+        <source>Set for the whole organization</source>
+        <translation>Задать для всей организации</translation>
     </message>
 </context>
 <context>
@@ -12104,6 +12156,18 @@
     <message>
         <source>Permissions changed by the template</source>
         <translation>Права изменены шаблоном</translation>
+    </message>
+    <message>
+        <source>Nobody</source>
+        <translation>Никто</translation>
+    </message>
+    <message>
+        <source>1 group</source>
+        <translation>1 группа</translation>
+    </message>
+    <message>
+        <source>%1 groups</source>
+        <translation>Групп: %1</translation>
     </message>
 </context>
 <context>
@@ -22158,6 +22222,10 @@ ID входных данных: </translation>
         <source>Permissions</source>
         <translation type="vanished">Права</translation>
     </message>
+    <message>
+        <source>Received permissions</source>
+        <translation>Полученные права</translation>
+    </message>
 </context>
 <context>
     <name>TenantEditorStateManager</name>
@@ -27381,6 +27449,44 @@ ID входных данных: </translation>
     <message>
         <source>None</source>
         <translation>Нет</translation>
+    </message>
+</context>
+<context>
+    <name>ReceivedGroupsPopup</name>
+    <message>
+        <source>Groups receiving the permissions</source>
+        <translation>Группы, получающие права</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Сохранить</translation>
+    </message>
+</context>
+<context>
+    <name>TenantReceivedPermissionsPage</name>
+    <message>
+        <source>The groups were saved</source>
+        <translation>Группы сохранены</translation>
+    </message>
+    <message>
+        <source>Received permissions</source>
+        <translation>Полученные права</translation>
+    </message>
+    <message>
+        <source>Who of our members gets the permissions the partners give under contracts. A contract or a single allocation may choose its own groups on the card of the contract, tab Permissions. While no groups are chosen, nobody gets them.</source>
+        <translation>Кто из наших участников получает права, которые партнёры выдают по контрактам. Контракт или отдельная выдача могут выбрать свои группы в карточке контракта, вкладка «Права». Пока группы не выбраны, права никто не получает.</translation>
+    </message>
+    <message>
+        <source>Groups</source>
+        <translation>Группы</translation>
+    </message>
+    <message>
+        <source>Loading...</source>
+        <translation>Загрузка...</translation>
+    </message>
+    <message>
+        <source>Change</source>
+        <translation>Изменить</translation>
     </message>
 </context>
 </TS>

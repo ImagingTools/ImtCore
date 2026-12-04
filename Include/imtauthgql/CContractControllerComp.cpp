@@ -78,6 +78,17 @@ sdlauth::CGetContractsPayload CContractControllerComp::OnGetContracts(
 		response.contracts->push_back(item);
 	}
 
+	if (!actor.productId.isEmpty()){
+		imtauth::IContractPartyPrivateInfoUniquePtr organizationRecordPtr = m_contractManagerCompPtr->GetPrivateInfo(imtauth::GetOrganizationRecordId(actor.productId), tenantId);
+		if (!organizationRecordPtr.IsValid()){
+			response.errorMessage = QStringLiteral("The records of the organization could not be read");
+
+			return response;
+		}
+
+		response.receivedGroupIds = imtsdl::ToElementList(organizationRecordPtr->GetReceivedGroupIds());
+	}
+
 	return response;
 }
 
@@ -154,6 +165,17 @@ sdlauth::CGetContractPayload CContractControllerComp::OnGetContract(
 		groupsData.groupIds = imtsdl::ToElementList(entry.groupIds);
 		privateData.allocationGroups->push_back(groupsData);
 	}
+
+	privateData.receivedGroupsChosen = privateInfoPtr->IsReceivedGroupsChosen();
+	privateData.receivedGroupIds = imtsdl::ToElementList(privateInfoPtr->GetReceivedGroupIds());
+	imtauth::IContractPartyPrivateInfoUniquePtr organizationRecordPtr = m_contractManagerCompPtr->GetPrivateInfo(imtauth::GetOrganizationRecordId(contractPtr->GetProductId()), tenantId);
+	if (!organizationRecordPtr.IsValid()){
+		response.errorMessage = QStringLiteral("The records of the organization could not be read");
+
+		return response;
+	}
+
+	privateData.organizationReceivedGroupIds = imtsdl::ToElementList(organizationRecordPtr->GetReceivedGroupIds());
 
 	response.privateInfo = privateData;
 
@@ -905,7 +927,13 @@ sdlauth::CContractCommandPayload CContractControllerComp::OnSetContractAllocatio
 	const QByteArray contractId = input.contractId.value_or(QByteArray());
 
 	return RunCommand(gqlRequest, input.tenantId.value_or(QByteArray()), contractId, s_distributeContractPermissionsPermission, [&](const imtauth::ContractActor& actor, QString& error){
-		return m_contractManagerCompPtr->SetAllocationGroups(actor, contractId, input.allocationId.value_or(QByteArray()), imtsdl::FromElementList(input.groupIds), error);
+		return m_contractManagerCompPtr->SetReceivedGroups(
+					actor,
+					contractId,
+					input.allocationId.value_or(QByteArray()),
+					input.inherit.value_or(false),
+					imtsdl::FromElementList(input.groupIds),
+					error);
 	});
 }
 

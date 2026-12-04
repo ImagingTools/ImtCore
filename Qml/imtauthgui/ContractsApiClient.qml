@@ -19,6 +19,8 @@ QtObject {
 
 	// --- Contracts ---
 	property var contracts: []
+	// The groups of the organization getting what the parties give it under all its contracts, read with the contracts
+	property var receivedGroupIds: []
 	// The contract last read, its private part of the organization and its journal
 	property var contract: null
 	property var privateInfo: null
@@ -120,6 +122,9 @@ QtObject {
 	// Supply only the fields to change: internalNumber, responsibleUserId, notes, reminderDays.
 	function setPrivateInfo(tenantId, contractId, info) {}
 	function setAllocationGroups(tenantId, contractId, allocationId, groupIds) {}
+	// The groups getting what the parties give the organization: for an allocation, for a contract (no allocationId)
+	// or for all contracts (no contractId). inherit drops the choice, so the level above decides; answered as SetContractAllocationGroups
+	function setReceivedGroups(tenantId, contractId, allocationId, inherit, groupIds) {}
 
 	// --- Catalogs ---
 	function fetchPartyRoles(tenantId, includeArchived) {}

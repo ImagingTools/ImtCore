@@ -240,6 +240,18 @@ public:
 				const QByteArray& allocationId,
 				const QByteArrayList& groupIds,
 				QString& errorMessage) = 0;
+	/**
+		Choose the groups of the organization of the actor getting what the other parties give it: for one allocation,
+		for all allocations of a contract (no allocation ID), or for all contracts of the product of the actor (no contract ID).
+		No group is nobody. \c isInherited drops the choice, so the level above decides; with nothing above, nobody gets it.
+	*/
+	virtual bool SetReceivedGroups(
+				const ContractActor& actor,
+				const QByteArray& contractId,
+				const QByteArray& allocationId,
+				bool isInherited,
+				const QByteArrayList& groupIds,
+				QString& errorMessage) = 0;
 
 	/**
 		Record what a product server did to the documents shared under the contracts of the product:

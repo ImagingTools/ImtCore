@@ -122,6 +122,7 @@ QtObject {
 		(canViewOrganizationConnectionCode ? "VCC" : "") +
 		(canConnectOrganization ? "CO" : "") +
 		(canViewContracts ? "VK" : "") +
+		(canDistributeContractPermissions ? "DK" : "") +
 		(canEditPartyRoles || canEditContractTypes ? "EK" : "") +
 		(canEditDirectoryProfile ? "ED" : "")
 

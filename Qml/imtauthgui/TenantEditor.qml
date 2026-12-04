@@ -336,6 +336,8 @@ DocumentViewBase {
 				multiPageView.addPage("ContractsGroup", qsTr("Contracts"), null, "Icons/Assignment")
 				if (canSeeContracts)
 					multiPageView.addSubPage("ContractsGroup", "Contracts", qsTr("Contracts"), contractsPageComp)
+				if (canSeeContracts && stateManager_.canDistributeContractPermissions)
+					multiPageView.addSubPage("ContractsGroup", "ReceivedPermissions", qsTr("Received permissions"), receivedPermissionsPageComp)
 				if (canSeeCatalogs) {
 					multiPageView.addSubPage("ContractsGroup", "ContractTypes", qsTr("Types of contracts"), contractTypesPageComp)
 					multiPageView.addSubPage("ContractsGroup", "PartyRoles", qsTr("Roles of the parties"), partyRolesPageComp)
@@ -699,6 +701,17 @@ DocumentViewBase {
 			editorHost: container.__headerHost ? container : null
 			contractToOpenId: container.contractToOpenId
 			onContractOpenHandled: container.contractOpenHandled()
+		}
+	}
+
+	Component {
+		id: receivedPermissionsPageComp
+
+		TenantReceivedPermissionsPage {
+			model: container.tenantData
+			stateManager: stateManager_
+			apiClient: container.apiClient
+			contractsApiClient: container.contractsApiClient
 		}
 	}
 

@@ -285,6 +285,11 @@ type ContractPrivateInfo {
 	# Who of the organization sees the documents shared with it under the contract: Undistributed, AllMembers or Groups; empty when not decided
 	documentDistributionMode: String
 	documentGroupIds: [ID]
+	# Who of the organization gets what the other parties give it under the contract, unless chosen for an allocation
+	receivedGroupsChosen: Boolean
+	receivedGroupIds: [ID]
+	# The groups the organization chose for all its contracts, followed while the contract chooses none
+	organizationReceivedGroupIds: [ID]
 	updatedAt: String
 }
 
@@ -558,15 +563,20 @@ input SetContractDocumentDistributionInput {
 	groupIds: [ID]
 }
 
+# The groups getting what the other parties give the organization: for an allocation, for a contract (no allocation)
+# or for all contracts of the product (no contract). inherit drops the choice, so the level above decides
 input SetContractAllocationGroupsInput {
 	tenantId: ID!
-	contractId: ID!
-	allocationId: ID!
+	contractId: ID
+	allocationId: ID
+	inherit: Boolean
 	groupIds: [ID]
 }
 
 type GetContractsPayload {
 	contracts: [ContractListItem]
+	# The groups the organization chose for what it receives under all its contracts
+	receivedGroupIds: [ID]
 	errorMessage: String
 }
 
