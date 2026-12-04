@@ -1313,8 +1313,8 @@ sdl::V1_0::imtbase::CInsertNewObjectPayload CObjectCollectionControllerCompBase:
 		return sdl::V1_0::imtbase::CInsertNewObjectPayload();
 	}
 
-	CreateUserActionLog(objectId, typeId, imtauth::IUserRecentAction::s_createActionTypeId, gqlRequest);
-	response.objectId = objectId;
+	CreateUserActionLog(result, typeId, imtauth::IUserRecentAction::s_createActionTypeId, gqlRequest);
+	response.objectId = result;
 
 	return response;
 }
