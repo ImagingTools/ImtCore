@@ -4,6 +4,7 @@
 
 
 // ACF includes
+#include <iprm/CParamsSet.h>
 #include <iprm/IIdParam.h>
 #include <iprm/IParamsInfoProvider.h>
 #include <iprm/TParamsPtr.h>
@@ -15,6 +16,39 @@
 
 namespace imtserverapp
 {
+
+
+namespace
+{
+
+
+/// The params in the order the set declares them (e.g. ParametersId of a composed set), the others after them by ID
+QByteArrayList GetOrderedParamIds(const iprm::IParamsSet& paramsSet)
+{
+	QByteArrayList retVal;
+
+	iprm::IParamsSet::Ids remainingIds = paramsSet.GetParamIds();
+
+	const iprm::CParamsSet* declaredSetPtr = dynamic_cast<const iprm::CParamsSet*>(&paramsSet);
+	if (declaredSetPtr != nullptr){
+		const iprm::CParamsSet::ParameterInfos& parameterInfos = declaredSetPtr->GetParameterInfos();
+		for (int index = 0; index < parameterInfos.GetCount(); ++index){
+			const QByteArray& parameterId = parameterInfos.GetAt(index)->parameterId;
+			if (remainingIds.remove(parameterId)){
+				retVal.append(parameterId);
+			}
+		}
+	}
+
+	QByteArrayList otherIds = remainingIds.values();
+	std::sort(otherIds.begin(), otherIds.end());
+	retVal.append(otherIds);
+
+	return retVal;
+}
+
+
+} // anonymous namespace
 
 
 // protected methods
@@ -54,9 +88,7 @@ bool CParamSetRepresentationController::GetSdlRepresentationFromDataModel(
 		}
 	}
 
-	iprm::IParamsSet::Ids paramSetIds = paramsSetPtr->GetParamIds();
-	QByteArrayList parameterIds = paramSetIds.values();
-	std::sort(parameterIds.begin(), parameterIds.end());
+	const QByteArrayList parameterIds = GetOrderedParamIds(*paramsSetPtr);
 
 	imtsdl::TElementList<sdl::V1_0::imtbase::CParameter> parameterList;
 

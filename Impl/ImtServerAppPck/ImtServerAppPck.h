@@ -27,6 +27,7 @@
 #include <imtserverapp/CIntegerParamRepresentationControllerComp.h>
 #include <imtserverapp/CDoubleParamRepresentationControllerComp.h>
 #include <imtserverapp/CPasswordParamRepresentationControllerComp.h>
+#include <imtserverapp/CConstrainedIntegerParamRepresentationControllerComp.h>
 #include <imtserverapp/CServerLogDataProviderComp.h>
 #include <imtserverapp/CGuiElementModelComp.h>
 #include <imtserverapp/CGuiElementContainerComp.h>
@@ -37,6 +38,7 @@
 #include <imtserverapp/CParamsRepresentationControllerComp.h>
 #include <imtserverapp/CPageGuiElementModelComp.h>
 #include <imtserverapp/CObserverQmlComp.h>
+#include <imtserverapp/CSecretStoreQmlControllerComp.h>
 #include <imtserverapp/CFeaturePackageRepresentationControllerComp.h>
 #include <imtserverapp/CSystemStatusComp.h>
 #include <imtserverapp/CGqlObjectCollectionDelegateComp.h>
@@ -74,6 +76,7 @@ typedef imtserverapp::CSchedulerParamsRepresentationControllerComp SchedulerPara
 typedef imtserverapp::CIntegerParamRepresentationControllerComp IntegerParamRepresentationController;
 typedef imtserverapp::CDoubleParamRepresentationControllerComp DoubleParamRepresentationController;
 typedef imtserverapp::CPasswordParamRepresentationControllerComp PasswordParamRepresentationController;
+typedef imtserverapp::CConstrainedIntegerParamRepresentationControllerComp ConstrainedIntegerParamRepresentationController;
 typedef imtserverapp::CServerLogDataProviderComp ServerLogDataProvider;
 typedef imtserverapp::CEnableableParamRepresentationControllerComp EnableableParamRepresentationController;
 typedef imtserverapp::CServerConnectionParamRepresentationControllerComp ServerConnectionParamRepresentationController;
@@ -83,6 +86,7 @@ typedef imtserverapp::CIdParamRepresentationControllerComp IdParamRepresentation
 typedef imtserverapp::CParamsRepresentationControllerComp ParamsRepresentationController;
 typedef imtserverapp::CPageGuiElementModelComp PageGuiElementModel;
 typedef imtserverapp::CObserverQmlComp ObserverQml;
+typedef imtserverapp::CSecretStoreQmlControllerComp SecretStoreQmlController;
 typedef imtserverapp::CFeaturePackageRepresentationControllerComp FeaturePackageRepresentationController;
 typedef imtserverapp::CGqlObjectCollectionDelegateComp GqlObjectCollectionDelegate;
 typedef icomp::TModelCompWrap<imtserverapp::CSystemStatusComp> SystemStatus;

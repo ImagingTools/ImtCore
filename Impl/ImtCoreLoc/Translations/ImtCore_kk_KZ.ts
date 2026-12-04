@@ -5867,6 +5867,13 @@
     </message>
 </context>
 <context>
+    <name>ConstrainedIntegerParamEditor</name>
+    <message>
+        <source>Enter a whole number from %1 to %2</source>
+        <translation>%1 мен %2 аралығындағы бүтін санды енгізіңіз</translation>
+    </message>
+</context>
+<context>
     <name>ConversationCollectionView</name>
     <message>
         <location filename="../../../Qml/imtchatgui/ConversationCollectionView.qml" line="+30"/>

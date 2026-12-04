@@ -9,8 +9,10 @@
 #include <ipackage/CComponentAccessor.h>
 #include <istd/TDelPtr.h>
 
+// ACF-Solutions includes
+#include <imeas/INumericValue.h>
+
 // ImtCore includes
-#include <iprm/ITextParam.h>
 #include <imtauth/IPasswordPolicy.h>
 
 
@@ -95,9 +97,9 @@ private:
 	imtauth::IPasswordPolicy* m_policyWithoutHashingPtr = nullptr;
 	imtauth::IPasswordPolicy* m_settingsPasswordPolicyPtr = nullptr;
 	imtauth::IPasswordPolicy* m_shortMaximumPasswordPolicyPtr = nullptr;
-	iprm::ITextParam* m_minPasswordLengthSettingPtr = nullptr;
-	iprm::ITextParam* m_shortMaximumMinPasswordLengthSettingPtr = nullptr;
-	iprm::ITextParam* m_passwordHistoryDepthSettingPtr = nullptr;
-	iprm::ITextParam* m_minPasswordAgeSettingPtr = nullptr;
-	iprm::ITextParam* m_maxPasswordAgeSettingPtr = nullptr;
+	imeas::INumericValue* m_minPasswordLengthSettingPtr = nullptr;
+	imeas::INumericValue* m_shortMaximumMinPasswordLengthSettingPtr = nullptr;
+	imeas::INumericValue* m_passwordHistoryDepthSettingPtr = nullptr;
+	imeas::INumericValue* m_minPasswordAgeSettingPtr = nullptr;
+	imeas::INumericValue* m_maxPasswordAgeSettingPtr = nullptr;
 };

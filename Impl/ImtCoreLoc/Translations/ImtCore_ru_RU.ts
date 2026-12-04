@@ -10736,6 +10736,13 @@
     </message>
 </context>
 <context>
+    <name>ConstrainedIntegerParamEditor</name>
+    <message>
+        <source>Enter a whole number from %1 to %2</source>
+        <translation>Введите целое число от %1 до %2</translation>
+    </message>
+</context>
+<context>
     <name>ContractAllocationDialog</name>
     <message>
         <source>Add</source>

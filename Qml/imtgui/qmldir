@@ -118,6 +118,7 @@ ParamController 1.0 Params/ParamController.qml
 ParamsSetController 1.0 Params/ParamsSetController.qml
 DoubleParamEditor 1.0 Params/DoubleParamEditor.qml
 ConstrainedDoubleParamEditor 1.0 Params/ConstrainedDoubleParamEditor.qml
+ConstrainedIntegerParamEditor 1.0 Params/ConstrainedIntegerParamEditor.qml
 IntegerParamEditor 1.0 Params/IntegerParamEditor.qml
 EnableableParamEditor 1.0 Params/EnableableParamEditor.qml
 ServerConnectionParamEditor 1.0 Params/ServerConnectionParamEditor.qml

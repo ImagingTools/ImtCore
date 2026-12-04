@@ -93,6 +93,19 @@ imtauth::CUserInfo MakeUserInfo(
 }
 
 
+void SetSetting(imeas::INumericValue* settingPtr, int value)
+{
+	settingPtr->SetValues(imath::CVarVector(1, value));
+}
+
+
+// A setting without a value, as when it is not set
+void ClearSetting(imeas::INumericValue* settingPtr)
+{
+	settingPtr->SetValues(imath::CVarVector());
+}
+
+
 } // anonymous namespace
 
 
@@ -119,11 +132,11 @@ void CPasswordPolicyTest::initTestCase()
 
 	m_settingsPasswordPolicyPtr = m_compositePtr->GetComponentInterface<imtauth::IPasswordPolicy>("SettingsPasswordPolicy");
 	m_shortMaximumPasswordPolicyPtr = m_compositePtr->GetComponentInterface<imtauth::IPasswordPolicy>("ShortMaximumPasswordPolicy");
-	m_minPasswordLengthSettingPtr = m_compositePtr->GetComponentInterface<iprm::ITextParam>("MinPasswordLengthSetting");
-	m_shortMaximumMinPasswordLengthSettingPtr = m_compositePtr->GetComponentInterface<iprm::ITextParam>("ShortMaximumMinPasswordLengthSetting");
-	m_passwordHistoryDepthSettingPtr = m_compositePtr->GetComponentInterface<iprm::ITextParam>("PasswordHistoryDepthSetting");
-	m_minPasswordAgeSettingPtr = m_compositePtr->GetComponentInterface<iprm::ITextParam>("MinPasswordAgeSetting");
-	m_maxPasswordAgeSettingPtr = m_compositePtr->GetComponentInterface<iprm::ITextParam>("MaxPasswordAgeSetting");
+	m_minPasswordLengthSettingPtr = m_compositePtr->GetComponentInterface<imeas::INumericValue>("MinPasswordLengthSetting");
+	m_shortMaximumMinPasswordLengthSettingPtr = m_compositePtr->GetComponentInterface<imeas::INumericValue>("ShortMaximumMinPasswordLengthSetting");
+	m_passwordHistoryDepthSettingPtr = m_compositePtr->GetComponentInterface<imeas::INumericValue>("PasswordHistoryDepthSetting");
+	m_minPasswordAgeSettingPtr = m_compositePtr->GetComponentInterface<imeas::INumericValue>("MinPasswordAgeSetting");
+	m_maxPasswordAgeSettingPtr = m_compositePtr->GetComponentInterface<imeas::INumericValue>("MaxPasswordAgeSetting");
 	QVERIFY2(m_settingsPasswordPolicyPtr != nullptr, "Failed to get SettingsPasswordPolicy component");
 	QVERIFY2(m_shortMaximumPasswordPolicyPtr != nullptr && m_shortMaximumMinPasswordLengthSettingPtr != nullptr, "Failed to get short maximum policy");
 	QVERIFY2(m_minPasswordLengthSettingPtr != nullptr && m_passwordHistoryDepthSettingPtr != nullptr, "Failed to get the settings");
@@ -701,49 +714,49 @@ void CPasswordPolicyTest::testSettings_OverrideTheAttributes()
 {
 	QStringList violatedRuleIds;
 
-	m_minPasswordLengthSettingPtr->SetText("12");
+	SetSetting(m_minPasswordLengthSettingPtr, 12);
 	QCOMPARE(m_settingsPasswordPolicyPtr->GetStrengthRules().minLength, 12);
 	QVERIFY(!m_settingsPasswordPolicyPtr->ValidatePasswordStrength("user1", "Abcdefgh123", violatedRuleIds));
 	QCOMPARE(violatedRuleIds, QStringList() << "MinLength");
 	QVERIFY(m_settingsPasswordPolicyPtr->ValidatePasswordStrength("user1", "Abcdefgh1234", violatedRuleIds));
 
 	// Read on every check: a changed setting applies without a restart
-	m_minPasswordLengthSettingPtr->SetText(" 16 ");
+	SetSetting(m_minPasswordLengthSettingPtr, 16);
 	QCOMPARE(m_settingsPasswordPolicyPtr->GetStrengthRules().minLength, 16);
 
-	m_passwordHistoryDepthSettingPtr->SetText("2");
+	SetSetting(m_passwordHistoryDepthSettingPtr, 2);
 	QCOMPARE(m_settingsPasswordPolicyPtr->GetPasswordHistoryDepth(), 2);
 
 	imtauth::CUserInfo userInfo = MakeUserInfo("hash-new", QByteArrayList() << "hash-1" << "hash-2");
 	m_settingsPasswordPolicyPtr->OnPasswordChanged(userInfo, "hash-current");
 	QCOMPARE(userInfo.GetPasswordHistory(), QByteArrayList() << "hash-current" << "hash-1");
 
-	m_minPasswordLengthSettingPtr->SetText(QString());
-	m_passwordHistoryDepthSettingPtr->SetText(QString());
+	ClearSetting(m_minPasswordLengthSettingPtr);
+	ClearSetting(m_passwordHistoryDepthSettingPtr);
 }
 
 
 void CPasswordPolicyTest::testSettings_InvalidValuesFallBackOrAreBounded()
 {
-	// Not a number: the attribute (here the default)
-	m_minPasswordLengthSettingPtr->SetText("twelve");
+	// No value: the attribute (here the default)
+	ClearSetting(m_minPasswordLengthSettingPtr);
 	QCOMPARE(m_settingsPasswordPolicyPtr->GetStrengthRules().minLength, imtauth::PasswordPolicyDefaults::MIN_PASSWORD_LENGTH);
-	m_passwordHistoryDepthSettingPtr->SetText("");
+	ClearSetting(m_passwordHistoryDepthSettingPtr);
 	QCOMPARE(m_settingsPasswordPolicyPtr->GetPasswordHistoryDepth(), imtauth::PasswordPolicyDefaults::PASSWORD_HISTORY_DEPTH);
 
 	// A setting cannot weaken the minimum length below 8 or refuse every password
-	m_minPasswordLengthSettingPtr->SetText("4");
+	SetSetting(m_minPasswordLengthSettingPtr, 4);
 	QCOMPARE(m_settingsPasswordPolicyPtr->GetStrengthRules().minLength, 8);
-	m_minPasswordLengthSettingPtr->SetText("500");
+	SetSetting(m_minPasswordLengthSettingPtr, 500);
 	QCOMPARE(m_settingsPasswordPolicyPtr->GetStrengthRules().minLength, imtauth::PasswordPolicyDefaults::MAX_PASSWORD_LENGTH);
 
-	m_passwordHistoryDepthSettingPtr->SetText("-3");
+	SetSetting(m_passwordHistoryDepthSettingPtr, -3);
 	QCOMPARE(m_settingsPasswordPolicyPtr->GetPasswordHistoryDepth(), 0);
-	m_passwordHistoryDepthSettingPtr->SetText("1000");
+	SetSetting(m_passwordHistoryDepthSettingPtr, 1000);
 	QCOMPARE(m_settingsPasswordPolicyPtr->GetPasswordHistoryDepth(), imtauth::PasswordPolicyDefaults::MAX_PASSWORD_HISTORY_DEPTH_SETTING);
 
-	m_minPasswordLengthSettingPtr->SetText(QString());
-	m_passwordHistoryDepthSettingPtr->SetText(QString());
+	ClearSetting(m_minPasswordLengthSettingPtr);
+	ClearSetting(m_passwordHistoryDepthSettingPtr);
 }
 
 
@@ -755,26 +768,26 @@ void CPasswordPolicyTest::testSettings_PasswordAges()
 	// The attribute gives 90 days
 	QCOMPARE(m_settingsPasswordPolicyPtr->GetPasswordLifetimeStatus(userInfo, daysUntilExpiration), imtauth::IPasswordPolicy::LS_OK);
 
-	m_maxPasswordAgeSettingPtr->SetText("30");
+	SetSetting(m_maxPasswordAgeSettingPtr, 30);
 	QCOMPARE(m_settingsPasswordPolicyPtr->GetPasswordLifetimeStatus(userInfo, daysUntilExpiration), imtauth::IPasswordPolicy::LS_EXPIRED);
 
 	// 0 turns the expiry off
-	m_maxPasswordAgeSettingPtr->SetText("0");
+	SetSetting(m_maxPasswordAgeSettingPtr, 0);
 	QCOMPARE(m_settingsPasswordPolicyPtr->GetPasswordLifetimeStatus(userInfo, daysUntilExpiration), imtauth::IPasswordPolicy::LS_OK);
 
-	m_minPasswordAgeSettingPtr->SetText("50");
+	SetSetting(m_minPasswordAgeSettingPtr, 50);
 	QVERIFY(!m_settingsPasswordPolicyPtr->IsPasswordChangeAllowed(userInfo));
-	m_minPasswordAgeSettingPtr->SetText("10");
+	SetSetting(m_minPasswordAgeSettingPtr, 10);
 	QVERIFY(m_settingsPasswordPolicyPtr->IsPasswordChangeAllowed(userInfo));
 
-	m_maxPasswordAgeSettingPtr->SetText(QString());
-	m_minPasswordAgeSettingPtr->SetText(QString());
+	ClearSetting(m_maxPasswordAgeSettingPtr);
+	ClearSetting(m_minPasswordAgeSettingPtr);
 }
 
 
 void CPasswordPolicyTest::testSettings_ShortMaximumLength()
 {
-	m_shortMaximumMinPasswordLengthSettingPtr->SetText("6");
+	SetSetting(m_shortMaximumMinPasswordLengthSettingPtr, 6);
 
 	const imtauth::IPasswordPolicy::StrengthRules rules = m_shortMaximumPasswordPolicyPtr->GetStrengthRules();
 	QCOMPARE(rules.minLength, 6);
