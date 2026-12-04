@@ -27,9 +27,10 @@ TableCellDelegateBase {
 	readonly property real chipSize: sizeProbe.height
 	readonly property real chipsGap: tagsCellText.implicitWidth > 0 ? Style.spacingS : 0
 	readonly property real minTextWidth: Math.min(tagsCellText.implicitWidth, tagsCell.textSpace / 2)
+	readonly property real morePillWidth: tagsCell.chipSize * 2
 	readonly property real chipsSpace: tagsCell.textSpace - tagsCell.minTextWidth - tagsCell.chipsGap
 	readonly property int allFitCount: tagsCell.chipSize > 0 ? Math.max(0, Math.floor((tagsCell.chipsSpace + Style.spacingXS) / (tagsCell.chipSize + Style.spacingXS))) : 0
-	readonly property int partFitCount: tagsCell.chipSize > 0 ? Math.max(0, Math.floor((tagsCell.chipsSpace - moreProbe.width) / (tagsCell.chipSize + Style.spacingXS))) : 0
+	readonly property int partFitCount: tagsCell.chipSize > 0 ? Math.max(0, Math.floor((tagsCell.chipsSpace - tagsCell.morePillWidth) / (tagsCell.chipSize + Style.spacingXS))) : 0
 	readonly property int fitCount: tagsCell.allFitCount >= tagsCell.cellTags.length ? tagsCell.cellTags.length : tagsCell.partFitCount
 	readonly property int hiddenCount: tagsCell.cellTags.length - tagsCell.fitCount
 
@@ -168,14 +169,31 @@ TableCellDelegateBase {
 			}
 		}
 
-		BaseText {
+		Rectangle {
 			id: moreText
 
 			anchors.verticalCenter: parent.verticalCenter
 			visible: tagsCell.hiddenCount > 0
-			text: "+" + tagsCell.hiddenCount
-			font.pixelSize: Style.fontSizeXS
-			color: Style.inactiveTextColor
+			width: tagsCell.morePillWidth
+			height: tagsCell.chipSize
+			radius: height / 2
+			color: Style.borderColor
+
+			Row {
+				anchors.centerIn: parent
+				spacing: Style.spacingXS
+
+				Repeater {
+					model: 3
+
+					delegate: Rectangle {
+						width: 4
+						height: 4
+						radius: 2
+						color: Style.inactiveTextColor
+					}
+				}
+			}
 
 			MouseArea {
 				id: moreMouseArea
@@ -196,14 +214,6 @@ TableCellDelegateBase {
 				}
 			}
 		}
-	}
-
-	BaseText {
-		id: moreProbe
-
-		visible: false
-		text: "+" + tagsCell.cellTags.length
-		font.pixelSize: Style.fontSizeXS
 	}
 
 	Timer {
