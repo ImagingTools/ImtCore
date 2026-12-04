@@ -23,11 +23,19 @@ TableCellDelegateBase {
 
 	property var cellTags: []
 
-	//! Circle size; the text keeps at least a half of the cell, circles that do not fit are not shown.
+	//! Circle size; the text keeps at least a half of the cell. Circles that do not fit are not shown, "+N" stands for them.
 	readonly property real chipSize: sizeProbe.height
 	readonly property real chipsGap: tagsCellText.implicitWidth > 0 ? Style.spacingS : 0
 	readonly property real minTextWidth: Math.min(tagsCellText.implicitWidth, tagsCell.textSpace / 2)
-	readonly property int fitCount: tagsCell.hasTags && tagsCell.chipSize > 0 ? Math.max(0, Math.min(tagsCell.cellTags.length, Math.floor((tagsCell.textSpace - tagsCell.minTextWidth - tagsCell.chipsGap + Style.spacingXS) / (tagsCell.chipSize + Style.spacingXS)))) : 0
+	readonly property real chipsSpace: tagsCell.textSpace - tagsCell.minTextWidth - tagsCell.chipsGap
+	readonly property int allFitCount: tagsCell.chipSize > 0 ? Math.max(0, Math.floor((tagsCell.chipsSpace + Style.spacingXS) / (tagsCell.chipSize + Style.spacingXS))) : 0
+	readonly property int partFitCount: tagsCell.chipSize > 0 ? Math.max(0, Math.floor((tagsCell.chipsSpace - moreProbe.width) / (tagsCell.chipSize + Style.spacingXS))) : 0
+	readonly property int fitCount: tagsCell.allFitCount >= tagsCell.cellTags.length ? tagsCell.cellTags.length : tagsCell.partFitCount
+	readonly property int hiddenCount: tagsCell.cellTags.length - tagsCell.fitCount
+
+	property var tooltipTags: []
+	property bool moreHovered: false
+	property bool tooltipHovered: false
 
 	readonly property bool hasTags: tagsCell.cellTags.length > 0
 	readonly property int textLeftMargin: tagsCell.rowDelegate ? tagsCell.rowDelegate.textLeftMargin : 0
@@ -51,6 +59,22 @@ TableCellDelegateBase {
 		}
 
 		tagsCell.tagRemoveRequested(entityId, tagId)
+	}
+
+	function openMoreTooltip(){
+		if (moreTooltip.openST){
+			return
+		}
+
+		var hidden = []
+		for (var i = tagsCell.fitCount; i < tagsCell.cellTags.length; i++){
+			hidden.push(tagsCell.cellTags[i])
+		}
+
+		tagsCell.tooltipTags = hidden
+
+		var point = moreText.mapToItem(null, 0, moreText.height + Style.spacingXS)
+		moreTooltip.open(point.x, point.y)
 	}
 
 	function readTags(){
@@ -103,7 +127,7 @@ TableCellDelegateBase {
 		anchors.left: parent.left
 		anchors.leftMargin: tagsCell.textLeftMargin
 		anchors.verticalCenter: parent.verticalCenter
-		width: tagsCell.fitCount > 0 ? Math.max(0, Math.min(tagsCellText.implicitWidth, tagsCell.textSpace - tagChipsRow.width - tagsCell.chipsGap)) : tagsCell.textSpace
+		width: tagsCell.hasTags ? Math.max(0, Math.min(tagsCellText.implicitWidth, tagsCell.textSpace - tagChipsRow.width - tagsCell.chipsGap)) : tagsCell.textSpace
 		rowDelegate: tagsCell.rowDelegate
 		columnIndex: tagsCell.columnIndex
 	}
@@ -115,7 +139,7 @@ TableCellDelegateBase {
 		anchors.leftMargin: tagsCell.chipsGap
 		anchors.verticalCenter: parent.verticalCenter
 		spacing: Style.spacingXS
-		visible: tagsCell.fitCount > 0
+		visible: tagsCell.hasTags
 
 		Repeater {
 			model: tagsCell.cellTags
@@ -132,6 +156,118 @@ TableCellDelegateBase {
 
 				onRemoveClicked: {
 					tagsCell.removeTag(String(modelData.id))
+				}
+			}
+		}
+
+		BaseText {
+			id: moreText
+
+			anchors.verticalCenter: parent.verticalCenter
+			visible: tagsCell.hiddenCount > 0
+			text: "+" + tagsCell.hiddenCount
+			font.pixelSize: Style.fontSizeXS
+			color: Style.inactiveTextColor
+
+			MouseArea {
+				id: moreMouseArea
+
+				anchors.fill: parent
+				anchors.margins: -2
+				hoverEnabled: true
+				acceptedButtons: Qt.NoButton
+
+				onContainsMouseChanged: {
+					tagsCell.moreHovered = moreMouseArea.containsMouse
+					if (moreMouseArea.containsMouse){
+						tagsCell.openMoreTooltip()
+					}
+					else{
+						tooltipCloseTimer.restart()
+					}
+				}
+			}
+		}
+	}
+
+	BaseText {
+		id: moreProbe
+
+		visible: false
+		text: "+" + tagsCell.cellTags.length
+		font.pixelSize: Style.fontSizeXS
+	}
+
+	Timer {
+		id: tooltipCloseTimer
+
+		interval: 250
+		repeat: false
+
+		onTriggered: {
+			if (!tagsCell.moreHovered && !tagsCell.tooltipHovered){
+				moreTooltip.closeTooltip()
+			}
+		}
+	}
+
+	CustomTooltip {
+		id: moreTooltip
+
+		tooltipContentComp: Component {
+			Rectangle {
+				id: moreTooltipContent
+
+				property bool forceFocus: false
+				readonly property int columns: Math.max(1, Math.min(tagsCell.tooltipTags.length, 8))
+
+				width: moreTooltipFlow.width + Style.marginS * 2
+				height: moreTooltipFlow.height + Style.marginS * 2
+				color: Style.baseColor
+				border.width: 1
+				border.color: Style.borderColor
+				radius: Style.radiusM
+
+				MouseArea {
+					id: moreTooltipMouseArea
+
+					anchors.fill: parent
+					hoverEnabled: true
+					acceptedButtons: Qt.NoButton
+
+					onContainsMouseChanged: {
+						tagsCell.tooltipHovered = moreTooltipMouseArea.containsMouse
+						if (!moreTooltipMouseArea.containsMouse){
+							tooltipCloseTimer.restart()
+						}
+					}
+				}
+
+				Flow {
+					id: moreTooltipFlow
+
+					x: Style.marginS
+					y: Style.marginS
+					width: moreTooltipContent.columns * (tagsCell.chipSize + Style.spacingXS) - Style.spacingXS
+					spacing: Style.spacingXS
+
+					Repeater {
+						model: tagsCell.tooltipTags
+
+						delegate: TagChip {
+							tagName: String(modelData.name)
+							tagColor: String(modelData.color)
+							isSystem: modelData.isSystem === true
+							collapsible: true
+							expandOnHover: false
+							removable: true
+
+							onRemoveClicked: {
+								moreTooltip.closeTooltip()
+								tagsCell.removeTag(String(modelData.id))
+							}
+						}
+					}
 				}
 			}
 		}
