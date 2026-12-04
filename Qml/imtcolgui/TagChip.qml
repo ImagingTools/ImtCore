@@ -28,7 +28,9 @@ Rectangle {
 	//! A removable chip shows a cross on hover: at the right of the pill, or in the circle.
 	property bool removable: false
 
-	readonly property bool expanded: !tagChipRoot.collapsible || (tagChipRoot.expandOnHover && chipMouseArea.containsMouse)
+	readonly property bool hovered: chipMouseArea.containsMouse
+
+	readonly property bool expanded: !tagChipRoot.collapsible || (tagChipRoot.expandOnHover && tagChipRoot.hovered)
 	readonly property color textColor: tagChipRoot.isDarkColor(tagChipRoot.tagColor) ? "white" : "black"
 
 	signal removeClicked()
@@ -38,7 +40,7 @@ Rectangle {
 	radius: height / 2
 	color: "#" + tagChipRoot.tagColor
 	border.width: 1
-	border.color: Style.borderColor
+	border.color: Qt.darker(tagChipRoot.color, 1.25)
 
 	function isDarkColor(hexColor){
 		if (hexColor.length !== 6){
@@ -56,8 +58,33 @@ Rectangle {
 		id: chipMouseArea
 
 		anchors.fill: parent
-		hoverEnabled: tagChipRoot.collapsible || tagChipRoot.removable
+		hoverEnabled: true
 		acceptedButtons: Qt.NoButton
+
+		onContainsMouseChanged: {
+			if (containsMouse && !tagChipRoot.expanded && tagChipRoot.tagName !== ""){
+				if (!chipTooltip.openST){
+					var chipPoint = tagChipRoot.mapToItem(null, tagChipRoot.width / 2, 0)
+					var tipX = Number(chipPoint.x) - chipTooltip.tooltipWidth / 2
+					var tipY = Number(chipPoint.y) - chipTooltip.componentHeight - Style.spacingXS
+					if (tipY < 0){
+						tipY = Number(chipPoint.y) + tagChipRoot.height + Style.spacingXS
+					}
+					chipTooltip.open(Math.max(0, tipX), tipY)
+				}
+			}
+			else{
+				chipTooltip.hide()
+			}
+		}
+	}
+
+	CustomTooltip {
+		id: chipTooltip
+
+		text: tagChipRoot.tagName
+		fitToTextWidth: true
+		fitToHCenter: true
 	}
 
 	Row {
@@ -79,7 +106,7 @@ Rectangle {
 		BaseText {
 			id: removeText
 
-			visible: tagChipRoot.removable && (!tagChipRoot.collapsible || chipMouseArea.containsMouse)
+			visible: tagChipRoot.removable && (!tagChipRoot.collapsible || tagChipRoot.hovered)
 			text: "✕"
 			font.pixelSize: Style.fontSizeXS
 			color: tagChipRoot.textColor
@@ -100,7 +127,7 @@ Rectangle {
 		id: circleRemoveText
 
 		anchors.centerIn: parent
-		visible: !tagChipRoot.expanded && tagChipRoot.removable && chipMouseArea.containsMouse
+		visible: !tagChipRoot.expanded && tagChipRoot.removable && tagChipRoot.hovered
 		text: "✕"
 		font.pixelSize: Style.fontSizeXS
 		color: tagChipRoot.textColor

@@ -22,21 +22,64 @@ TableCellDelegateBase {
 	signal tagRemoveRequested(string entityId, string tagId)
 
 	property var cellTags: []
+	property bool tagsRemovable: true
+
+	//! Chips are shown as full pills with names; false shows collapsed circles with "+N".
+	property bool tagsExpanded: true
+	property int expandedFitCount: 0
+
+	onCellTagsChanged: tagsCell.updateExpandedFit()
+	onChipsSpaceChanged: tagsCell.updateExpandedFit()
+	onMorePillWidthChanged: tagsCell.updateExpandedFit()
+
+	function updateExpandedFit(){
+		var total = tagsCell.cellTags.length
+		var widths = []
+		var allWidth = 0
+		for (var i = 0; i < total; i++){
+			var probeItem = probeRepeater.itemAt(i)
+			var itemWidth = probeItem ? probeItem.width : 0
+			widths.push(itemWidth)
+			allWidth += itemWidth + (i > 0 ? Style.spacingXS : 0)
+		}
+
+		var count = 0
+		if (allWidth <= tagsCell.chipsSpace){
+			count = total
+		}
+		else{
+			var limit = tagsCell.chipsSpace - tagsCell.morePillWidth - Style.spacingXS
+			var used = 0
+			for (var j = 0; j < total; j++){
+				var next = used + (j > 0 ? Style.spacingXS : 0) + widths[j]
+				if (next > limit){
+					break
+				}
+				used = next
+				count++
+			}
+		}
+
+		tagsCell.expandedFitCount = count
+	}
 
 	//! Circle size; the text keeps at least a half of the cell. Circles that do not fit are not shown, a pill with dots and the number stands for them.
 	readonly property real chipSize: sizeProbe.height
 	readonly property real chipsGap: tagsCellText.implicitWidth > 0 ? Style.spacingS : 0
 	readonly property real minTextWidth: Math.min(tagsCellText.implicitWidth, tagsCell.textSpace / 2)
 	// Three dots and the number; measured with the largest possible number so the pill does not change the fit.
-	readonly property real morePillWidth: Math.max(tagsCell.chipSize * 2, 3 * 4 + 3 * Style.spacingXS + moreCountProbe.width + Style.spacingS * 2)
+	readonly property real morePillWidth: Math.max(tagsCell.chipSize * 2, 3 * 4 + 2 * 2 + Style.spacingXS + moreCountProbe.width + Style.spacingS * 2)
 	readonly property real chipsSpace: tagsCell.textSpace - tagsCell.minTextWidth - tagsCell.chipsGap
 	readonly property int allFitCount: tagsCell.chipSize > 0 ? Math.max(0, Math.floor((tagsCell.chipsSpace + Style.spacingXS) / (tagsCell.chipSize + Style.spacingXS))) : 0
-	readonly property int partFitCount: tagsCell.chipSize > 0 ? Math.max(0, Math.floor((tagsCell.chipsSpace - tagsCell.morePillWidth) / (tagsCell.chipSize + Style.spacingXS))) : 0
-	readonly property int fitCount: tagsCell.allFitCount >= tagsCell.cellTags.length ? tagsCell.cellTags.length : tagsCell.partFitCount
+readonly property int partFitCount: tagsCell.chipSize > 0 ? Math.max(0, Math.floor((tagsCell.chipsSpace - tagsCell.morePillWidth) / (tagsCell.chipSize + Style.spacingXS))) : 0
+readonly property int fitCount: tagsCell.tagsExpanded ? Math.min(tagsCell.expandedFitCount, tagsCell.cellTags.length) : (tagsCell.allFitCount >= tagsCell.cellTags.length ? tagsCell.cellTags.length : tagsCell.partFitCount)
 	readonly property int hiddenCount: tagsCell.cellTags.length - tagsCell.fitCount
 
 	property var tooltipTags: []
 	property bool moreHovered: false
+	property bool tooltipChipHovered: false
+	property real tooltipAnchorX: 0
+	property real tooltipAnchorY: 0
 	property bool tooltipHovered: false
 
 	readonly property bool hasTags: tagsCell.cellTags.length > 0
@@ -81,10 +124,18 @@ TableCellDelegateBase {
 		var tooltipWidth = columns * (tagsCell.chipSize + Style.spacingXS) - Style.spacingXS + Style.marginS * 2
 		var tooltipHeight = rows * (tagsCell.chipSize + Style.spacingXS) - Style.spacingXS + Style.marginS * 2
 
-		var point = moreText.mapToItem(null, moreText.width / 2 - tooltipWidth / 2, -tooltipHeight - Style.spacingXS)
-		point.x = Math.max(0, point.x)
-		point.y = Math.max(0, point.y)
-		moreTooltip.open(point.x, point.y)
+		var origin = moreText.mapToItem(null, 0, 0)
+		tagsCell.tooltipAnchorX = Number(origin.x) + moreText.width / 2
+		tagsCell.tooltipAnchorY = Number(origin.y)
+		var posX = tagsCell.tooltipAnchorX - tooltipWidth / 2
+		var posY = Number(origin.y) - tooltipHeight - Style.spacingXS
+		if (!isFinite(posY) || posY < 0){
+			posY = Number(origin.y) + moreText.height + Style.spacingXS
+		}
+		if (!isFinite(posX)){
+			posX = 0
+		}
+		moreTooltip.open(Math.max(0, posX), Math.max(0, posY))
 	}
 
 	function readTags(){
@@ -160,9 +211,9 @@ TableCellDelegateBase {
 				tagName: String(modelData.name)
 				tagColor: String(modelData.color)
 				isSystem: modelData.isSystem === true
-				collapsible: true
+				collapsible: !tagsCell.tagsExpanded
 				expandOnHover: false
-				removable: true
+				removable: tagsCell.tagsRemovable
 
 				onRemoveClicked: {
 					tagsCell.removeTag(String(modelData.id))
@@ -178,20 +229,27 @@ TableCellDelegateBase {
 			width: tagsCell.morePillWidth
 			height: tagsCell.chipSize
 			radius: height / 2
-			color: Style.borderColor
+			color: Style.baseColor
+			border.width: 1
+			border.color: Style.borderColor
 
 			Row {
 				anchors.centerIn: parent
 				spacing: Style.spacingXS
 
-				Repeater {
-					model: 3
+				Row {
+					anchors.verticalCenter: parent.verticalCenter
+					spacing: 2
 
-					delegate: Rectangle {
-						width: 4
-						height: 4
-						radius: 2
-						color: Style.inactiveTextColor
+					Repeater {
+						model: 3
+
+						delegate: Rectangle {
+							width: 4
+							height: 4
+							radius: 2
+							color: Style.inactiveTextColor
+						}
 					}
 				}
 
@@ -224,6 +282,23 @@ TableCellDelegateBase {
 		}
 	}
 
+	Repeater {
+		id: probeRepeater
+
+		model: tagsCell.cellTags
+
+		delegate: TagChip {
+			visible: false
+			tagName: String(modelData.name)
+			isSystem: modelData.isSystem === true
+			collapsible: !tagsCell.tagsExpanded
+			removable: tagsCell.tagsRemovable
+			onWidthChanged: tagsCell.updateExpandedFit()
+		}
+
+		onItemAdded: tagsCell.updateExpandedFit()
+	}
+
 	BaseText {
 		id: moreCountProbe
 
@@ -239,7 +314,7 @@ TableCellDelegateBase {
 		repeat: false
 
 		onTriggered: {
-			if (!tagsCell.moreHovered && !tagsCell.tooltipHovered){
+			if (!tagsCell.moreHovered && !tagsCell.tooltipHovered && !tagsCell.tooltipChipHovered){
 				moreTooltip.closeTooltip()
 			}
 		}
@@ -262,6 +337,19 @@ TableCellDelegateBase {
 				border.color: Style.borderColor
 				radius: Style.radiusM
 
+				function place(){
+					var newY = tagsCell.tooltipAnchorY - height - Style.spacingXS
+					if (newY < 0){
+						newY = tagsCell.tooltipAnchorY + Style.controlHeightS
+					}
+					x = Math.max(0, tagsCell.tooltipAnchorX - width / 2)
+					y = newY
+				}
+
+				onHeightChanged: place()
+				onWidthChanged: place()
+				Component.onCompleted: place()
+
 				MouseArea {
 					id: moreTooltipMouseArea
 
@@ -282,7 +370,7 @@ TableCellDelegateBase {
 
 					x: Style.marginS
 					y: Style.marginS
-					width: moreTooltipContent.columns * (tagsCell.chipSize + Style.spacingXS) - Style.spacingXS
+					width: tagsCell.tagsExpanded ? Style.sizeHintXXS : moreTooltipContent.columns * (tagsCell.chipSize + Style.spacingXS) - Style.spacingXS
 					spacing: Style.spacingXS
 
 					Repeater {
@@ -292,11 +380,19 @@ TableCellDelegateBase {
 							tagName: String(modelData.name)
 							tagColor: String(modelData.color)
 							isSystem: modelData.isSystem === true
-							collapsible: true
+							collapsible: !tagsCell.tagsExpanded
 							expandOnHover: false
-							removable: true
+							removable: tagsCell.tagsRemovable
+
+							onHoveredChanged: {
+								tagsCell.tooltipChipHovered = hovered
+								if (!hovered){
+									tooltipCloseTimer.restart()
+								}
+							}
 
 							onRemoveClicked: {
+								tagsCell.tooltipChipHovered = false
 								moreTooltip.closeTooltip()
 								tagsCell.removeTag(String(modelData.id))
 							}

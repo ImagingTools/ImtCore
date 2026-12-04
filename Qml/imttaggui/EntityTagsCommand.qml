@@ -166,6 +166,9 @@ Item {
 		context: entityTagsCommandRoot.context
 
 		onChanged: {
+			if (entityTagsCommandRoot.view && entityTagsCommandRoot.view.refreshMetaInfo){
+				entityTagsCommandRoot.view.refreshMetaInfo()
+			}
 			entityTagsCommandRoot.tagsChanged([])
 		}
 	}
@@ -178,6 +181,9 @@ Item {
 			context: entityTagsCommandRoot.context
 
 			onTagsChanged: {
+				if (entityTagsCommandRoot.view && entityTagsCommandRoot.view.refreshMetaInfo){
+					entityTagsCommandRoot.view.refreshMetaInfo()
+				}
 				entityTagsCommandRoot.tagsChanged(entityTagsDialogItem.entityIds)
 			}
 		}
