@@ -9,14 +9,16 @@ import imtauthgui 1.0
 /**
  * PartyRoleDialog
  *
- * Creates or changes a role of the parties (PartyRoleView). Save stays enabled only for a valid form;
- * the dialog stays open until the server has stored the role, a refused one is shown and can be corrected.
- * An archived role is restored here; a system role is shown read only.
+ * Creates or changes a role of the parties (PartyRoleView, its parts on the pages of a MultiPageView).
+ * Save stores the role and keeps the dialog open: a new role then gets its page Contracts, where its template is given.
+ * A refused role is shown and can be corrected. An archived role is restored here. Of a system role only the roles
+ * it gives are saved: they are the own template of the organization.
  */
 Dialog {
 	id: roleDialog
 
-	width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 100, Style.sizeHintXL))
+	// Up to 1200 px, narrower windows get the dialog at their width less the margins
+	width: Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXL, Style.sizeHintXXXL * 1.2)
 	title: roleDialog.__role === null ? qsTr("New role") : (roleDialog.__role.name || qsTr("Role"))
 	notClosingButtons: Enums.save | Enums.apply
 
@@ -26,10 +28,19 @@ Dialog {
 	// ContractsApiClient
 	property var contractsApiClient: null
 	property bool canEdit: false
+	property bool canGive: false
+	property bool canCreateOrganizationRoles: false
+	// The roles of the organization known before one was created for the role: the new ones are added to its roles to give
+	property var rolesKnownBefore: []
+
+	// The dialog is closed for a new role of the organization, created on the page Roles; partyRoleId is the role
+	// edited, "" for a new one
+	signal organizationRoleCreationRequested(string partyRoleId, var knownRoleIds)
 
 	readonly property var __role: roleDialog.__findRole(roleDialog.itemId)
+	// Of a system role only the roles to give are saved: by the ones who give the permissions
 	readonly property bool __isEditable: roleDialog.canEdit
-		&& (roleDialog.__role === null || (!roleDialog.__role.isSystem && roleDialog.__role.ownerTenantId === roleDialog.tenantId))
+		&& (roleDialog.__role === null || (roleDialog.__role.isSystem ? roleDialog.canGive : roleDialog.__role.ownerTenantId === roleDialog.tenantId))
 	readonly property bool __isArchived: roleDialog.__role !== null && roleDialog.__role.isArchived === true
 	property bool __isSaving: false
 
@@ -45,20 +56,20 @@ Dialog {
 	// The parameters of openDialog are set after the dialog is created: it is set up when it starts
 	onStarted: {
 		if (roleDialog.__isEditable && !roleDialog.__isArchived)
-			addButton(Enums.save, qsTr("Save"), roleDialog.__role !== null, false, "primary")
+			addButton(Enums.save, qsTr("Save"), true, false, "primary")
 		if (roleDialog.__isEditable && roleDialog.__isArchived)
 			addButton(Enums.apply, qsTr("Restore"), true, false, "primary")
-		addButton(Enums.cancel, roleDialog.__isEditable && !roleDialog.__isArchived ? qsTr("Cancel") : qsTr("Close"), true)
-		if (roleDialog.contentItem)
-			roleDialog.contentItem.init()
+		addButton(Enums.cancel, qsTr("Close"), true)
 	}
 
 	onFinished: {
 		var content = roleDialog.contentItem
 		if (!content || roleDialog.__isSaving)
 			return
-		if (buttonId == Enums.save && content.form.save())
-			roleDialog.__isSaving = true
+		// The form tells when the role is sent: a confirmation may come first
+		if (buttonId == Enums.save) {
+			content.form.save()
+		}
 		else if (buttonId == Enums.apply && roleDialog.__role) {
 			roleDialog.__isSaving = true
 			roleDialog.contractsApiClient.setPartyRoleArchived(roleDialog.tenantId, roleDialog.__role.roleId, false)
@@ -68,16 +79,26 @@ Dialog {
 	Connections {
 		target: roleDialog.contractsApiClient
 
+		// A saved role stays open, a new one becomes the role edited; a restored one is closed
 		function onCatalogItemSaved(catalog, itemId) {
-			if (catalog === "PartyRoles" && roleDialog.__isSaving) {
-				roleDialog.__isSaving = false
+			if (catalog !== "PartyRoles" || !roleDialog.__isSaving)
+				return
+			roleDialog.__isSaving = false
+			if (roleDialog.__isArchived) {
 				roleDialog.finished(Enums.close)
+				return
 			}
+			roleDialog.itemId = itemId
+			if (roleDialog.buttons)
+				roleDialog.buttons.setButtonState(Enums.save, true)
 		}
 
 		function onCommandFailed(command, errorMessage) {
-			if (command.indexOf("PartyRole") >= 0)
-				roleDialog.__isSaving = false
+			if (command.indexOf("PartyRole") < 0 || !roleDialog.__isSaving)
+				return
+			roleDialog.__isSaving = false
+			if (roleDialog.buttons)
+				roleDialog.buttons.setButtonState(Enums.save, true)
 		}
 	}
 
@@ -86,20 +107,10 @@ Dialog {
 			id: roleContent
 
 			width: roleDialog.width
-			height: Math.min(roleForm.preferredHeight, ModalDialogManager.activeView.height - 200)
+			// The tree of permissions needs height: the dialog takes the window less its title and buttons
+			height: Math.max(Style.sizeHintM, ModalDialogManager.activeView.height - 180)
 
 			property alias form: roleForm
-			readonly property bool canSave: roleForm.isChangeable && roleForm.isValid && !roleDialog.__isSaving
-
-			onCanSaveChanged: {
-				if (roleDialog.buttons)
-					roleDialog.buttons.setButtonState(Enums.save, roleContent.canSave)
-			}
-
-			function init() {
-				if (roleDialog.buttons)
-					roleDialog.buttons.setButtonState(Enums.save, roleContent.canSave)
-			}
 
 			PartyRoleView {
 				id: roleForm
@@ -110,6 +121,20 @@ Dialog {
 				role: roleDialog.__role
 				contractsApiClient: roleDialog.contractsApiClient
 				canEdit: roleDialog.canEdit
+				canGive: roleDialog.canGive
+				canCreateOrganizationRoles: roleDialog.canCreateOrganizationRoles
+				rolesKnownBefore: roleDialog.rolesKnownBefore
+
+				onSaveSent: {
+					roleDialog.__isSaving = true
+					if (roleDialog.buttons)
+						roleDialog.buttons.setButtonState(Enums.save, false)
+				}
+
+				onOrganizationRoleCreationRequested: {
+					roleDialog.organizationRoleCreationRequested(roleDialog.itemId, knownRoleIds)
+					roleDialog.finished(Enums.close)
+				}
 			}
 		}
 	}

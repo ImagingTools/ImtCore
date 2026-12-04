@@ -38,6 +38,7 @@ MetaInfoListDelegate 1.0 MetaInfoListDelegate.qml
 
 CollectionDataController 1.0 CollectionDataController.qml
 FilterableSelectDataProvider 1.0 FilterableSelectDataProvider.qml
+ArrayFilterableSelectDataProvider 1.0 ArrayFilterableSelectDataProvider.qml
 FilterableSelectCollectionDataProvider 1.0 FilterableSelectCollectionDataProvider.qml
 FilterableSelectPopup 1.0 FilterableSelectPopup.qml
 DocCollectionFilter 1.0 DocCollectionFilter.qml

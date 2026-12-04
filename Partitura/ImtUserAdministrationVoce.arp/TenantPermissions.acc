@@ -231,6 +231,7 @@
                                 <Value>GetContractAttachment</Value>
                                 <Value>GetRelatedTenants</Value>
                                 <Value>GetContractPartyCandidates</Value>
+                                <Value>GetContractAllocationTargets</Value>
                                 <Value>CreateContract</Value>
                                 <Value>UpdateContract</Value>
                                 <Value>AddContractPartyByCode</Value>
@@ -245,12 +246,14 @@
                                 <Value>RevokeContractNotice</Value>
                                 <Value>GiveContractNonRenewalNotice</Value>
                                 <Value>GiveContractPermissions</Value>
+                                <Value>GiveContractPermissionsToMany</Value>
                                 <Value>WithdrawContractPermissions</Value>
                                 <Value>AddContractAttachment</Value>
                                 <Value>SetContractPrivateInfo</Value>
                                 <Value>SetContractAllocationGroups</Value>
                                 <Value>SetContractDocumentDistribution</Value>
                                 <Value>GetPartyRoles</Value>
+                                <Value>GetPartyRoleGrantableRoles</Value>
                                 <Value>GetContractTypes</Value>
                                 <Value>SavePartyRole</Value>
                                 <Value>SetPartyRoleArchived</Value>
@@ -1156,6 +1159,28 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
+        <Element Id="GetContractAllocationTargets" PackageId="ImtServerAppPck" ComponentId="SingleCommandPermissionsProvider">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="CommandId" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="GetContractAllocationTargets"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="CommandPermissions" Type="Id[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>/OrganizationManagement/View</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
         <Element Id="CreateContract" PackageId="ImtServerAppPck" ComponentId="SingleCommandPermissionsProvider">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
@@ -1464,6 +1489,28 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
+        <Element Id="GiveContractPermissionsToMany" PackageId="ImtServerAppPck" ComponentId="SingleCommandPermissionsProvider">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="CommandId" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="GiveContractPermissionsToMany"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="CommandPermissions" Type="Id[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>/OrganizationManagement/View</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
         <Element Id="WithdrawContractPermissions" PackageId="ImtServerAppPck" ComponentId="SingleCommandPermissionsProvider">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
@@ -1579,6 +1626,28 @@
                 <AttributeInfoMap>
                     <AttributeInfo Id="CommandId" Type="Id" ExportId="">
                         <Data IsEnabled="true" Value="GetPartyRoles"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="CommandPermissions" Type="Id[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>/OrganizationManagement/View</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="GetPartyRoleGrantableRoles" PackageId="ImtServerAppPck" ComponentId="SingleCommandPermissionsProvider">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="CommandId" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="GetPartyRoleGrantableRoles"/>
                     </AttributeInfo>
                     <AttributeInfo Id="CommandPermissions" Type="Id[]" ExportId="">
                         <Data IsEnabled="true">

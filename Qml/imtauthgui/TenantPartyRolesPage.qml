@@ -28,6 +28,14 @@ SimpleCollectionPage {
 	// ContractsApiClient
 	property var contractsApiClient: null
 
+	// A role of the parties asks for a new role of the organization, created on the page Roles
+	signal organizationRoleCreationRequested(string partyRoleId, var knownRoleIds)
+
+	// Opens a role of the parties with the roles of the organization created since knownRoleIds added to its roles to give
+	function openRoleWithNewRoles(partyRoleId, knownRoleIds) {
+		ModalDialogManager.openDialog(rolesPage.editorDialogComponent, {"itemId": partyRoleId, "rolesKnownBefore": knownRoleIds})
+	}
+
 	readonly property string __tenantId: rolesPage.model && rolesPage.model.m_id ? String(rolesPage.model.m_id) : ""
 	readonly property bool __canEditRoles: rolesPage.stateManager ? rolesPage.stateManager.canEditPartyRoles : false
 
@@ -35,8 +43,8 @@ SimpleCollectionPage {
 	editPermissionIds: ["/OrganizationManagement/Contracts/View", "/OrganizationManagement/PartyRoles/Edit"]
 	deletePermissionIds: ["/OrganizationManagement/PartyRoles/Edit"]
 
-	columnIds: ["name", "kind", "pairedRole", "origin", "state"]
-	columnNames: [qsTr("Name"), qsTr("Used for"), qsTr("Paired role"), qsTr("Owner"), qsTr("State")]
+	columnIds: ["name", "kind", "pairedRole", "origin", "given", "state"]
+	columnNames: [qsTr("Name"), qsTr("Used for"), qsTr("Paired role"), qsTr("Owner"), qsTr("Roles to give"), qsTr("State")]
 
 	listModel: rolesPage.__rows
 
@@ -76,6 +84,18 @@ SimpleCollectionPage {
 		return role.isPartyRole ? qsTr("Party") : qsTr("Link")
 	}
 
+	// How many roles of the organization a party in the role receives: on signing, or in the contracts of another product
+	function __givenText(role) {
+		var count = role.grantedRoleIds ? role.grantedRoleIds.length : 0
+		if (count === 0)
+			return ""
+		var text = count === 1 ? qsTr("1 role") : qsTr("%1 roles").arg(count)
+		if (role.templateProductId && role.templateProductId !== AuthorizationController.productId)
+			return qsTr("%1 in %2").arg(text).arg(role.templateProductId)
+		// An archived role is given on signing no more
+		return role.isTemplateAutoGiven && !role.isArchived ? qsTr("%1, on signing").arg(text) : text
+	}
+
 	function __rowOf(role) {
 		var paired = role.pairedRoleId ? rolesPage.__roleById(role.pairedRoleId) : null
 		return {"id": role.roleId,
@@ -84,6 +104,7 @@ SimpleCollectionPage {
 				"kind": rolesPage.__kindText(role),
 				"pairedRole": paired ? paired.name : "",
 				"origin": role.isSystem ? qsTr("System") : qsTr("Organization"),
+				"given": rolesPage.__givenText(role),
 				"state": role.isArchived ? qsTr("Archived") : qsTr("In use")}
 	}
 
@@ -136,6 +157,11 @@ SimpleCollectionPage {
 			if (catalog !== "PartyRoles")
 				return
 			PopupManager.addSuccessMessage(qsTr("The role was saved"), true)
+			var sync = rolesPage.contractsApiClient.templateSyncResult
+			if (sync && sync.changedAllocationCount > 0)
+				PopupManager.addInfoMessage(qsTr("The permissions given by the template changed in %1 contract(s)").arg(sync.changedAllocationCount), true)
+			if (sync && sync.failedAllocationMessages.length > 0)
+				PopupManager.addWarningMessage(qsTr("The permissions given by the template stayed as they were in:") + "\n" + sync.failedAllocationMessages.join("\n"), true)
 			rolesPage.refresh()
 		}
 
@@ -150,6 +176,12 @@ SimpleCollectionPage {
 			tenantId: rolesPage.__tenantId
 			contractsApiClient: rolesPage.contractsApiClient
 			canEdit: rolesPage.__canEditRoles
+			canGive: rolesPage.stateManager ? rolesPage.stateManager.canGiveContractPermissions : false
+			canCreateOrganizationRoles: rolesPage.stateManager ? rolesPage.stateManager.canCreateOrganizationRoles : false
+
+			onOrganizationRoleCreationRequested: {
+				rolesPage.organizationRoleCreationRequested(partyRoleId, knownRoleIds)
+			}
 		}
 	}
 }

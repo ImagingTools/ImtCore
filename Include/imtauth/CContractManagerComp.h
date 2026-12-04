@@ -5,6 +5,7 @@
 // Qt includes
 #include <QtCore/QHash>
 #include <QtCore/QMutex>
+#include <QtCore/QSet>
 #include <QtCore/QVariantMap>
 
 // STL includes
@@ -14,7 +15,7 @@
 #include <ilog/TLoggerCompWrap.h>
 
 // ImtCore includes
-#include <imtauth/CContractManagerProductScopeComp.h>
+#include <imtauth/CContractManagerOrganizationRolesComp.h>
 #include <imtauth/IContractManager.h>
 #include <imtauth/IContractTypeCatalog.h>
 #include <imtauth/IPartyRoleCatalog.h>
@@ -35,11 +36,11 @@ namespace imtauth
 	It is the only writer of them, so it keeps what it read until it writes it again.
 */
 class CContractManagerComp:
-			public CContractManagerProductScopeComp,
+			public CContractManagerOrganizationRolesComp,
 			virtual public IContractManager
 {
 public:
-	typedef CContractManagerProductScopeComp BaseClass;
+	typedef CContractManagerOrganizationRolesComp BaseClass;
 
 	I_BEGIN_COMPONENT(CContractManagerComp);
 		I_REGISTER_INTERFACE(IContractManager);
@@ -55,7 +56,6 @@ public:
 		I_ASSIGN(m_typeCatalogCompPtr, "ContractTypeCatalog", "Types of the contracts", true, "ContractTypeCatalog");
 		I_ASSIGN(m_connectionManagerCompPtr, "ConnectionManager", "Address books and connection codes of the organizations", true, "TenantConnectionRequestManager");
 		I_ASSIGN(m_directoryCompPtr, "TenantDirectory", "Organizations that accept contracts of unknown ones", true, "TenantDirectory");
-		I_ASSIGN(m_bindingManagerCompPtr, "TenantEntityBindingManager", "The organizations of the groups", true, "TenantEntityBindingManager");
 		I_ASSIGN(m_membershipManagerCompPtr, "MembershipManager", "Members of the organizations: who may be responsible for a contract", true, "TenantMembershipManager");
 		I_ASSIGN(m_invitationLimitAttrPtr, "UnknownInvitationsPerHour", "Organizations outside of its address book an organization invites into contracts per hour", true, 30);
 	I_END_COMPONENT;
@@ -94,6 +94,18 @@ public:
 	virtual bool RevokeNotice(const ContractActor& actor, const QByteArray& contractId, QString& errorMessage) override;
 	virtual bool GiveNonRenewalNotice(const ContractActor& actor, const QByteArray& contractId, QString& errorMessage) override;
 	virtual bool GiveAllocation(const ContractActor& actor, const QByteArray& contractId, const IContractInfo::Allocation& allocation, QString& errorMessage) override;
+	virtual bool GiveAllocations(
+				const ContractActor& actor,
+				const IContractInfo::Allocation& allocation,
+				const ContractAllocationTargets& targets,
+				ContractAllocationResults& results,
+				QString& errorMessage) override;
+	virtual bool ApplyRoleTemplate(const ContractActor& actor, const QByteArray& roleId, ContractAllocationResults& results, QString& errorMessage) override;
+	virtual bool GetGrantableRoles(
+				const ContractActor& actor,
+				ContractGrantableRoles& roles,
+				QString& errorMessage,
+				const QByteArrayList* roleIdsPtr = nullptr) const override;
 	virtual bool WithdrawAllocation(const ContractActor& actor, const QByteArray& contractId, const QByteArray& allocationId, QString& errorMessage) override;
 	virtual bool AddAttachment(
 				const ContractActor& actor,
@@ -113,6 +125,13 @@ public:
 				const ContractActor& actor,
 				const QByteArray& contractId,
 				const QByteArray& allocationId,
+				const QByteArrayList& groupIds,
+				QString& errorMessage) override;
+	virtual bool SetReceivedGroups(
+				const ContractActor& actor,
+				const QByteArray& contractId,
+				const QByteArray& allocationId,
+				bool isInherited,
 				const QByteArrayList& groupIds,
 				QString& errorMessage) override;
 	virtual bool RecordReminder(const QByteArray& contractId, const QByteArray& tenantId, const QByteArray& reminderKey) override;
@@ -174,9 +193,66 @@ private:
 	/// The owner, the creator or an active member of the organization
 	bool IsTenantUser(const QByteArray& tenantId, const QByteArray& userId) const;
 	/**
+		The groups belong to the organization: each once, in the order given.
+	*/
+	bool CheckOrganizationGroups(const QByteArray& tenantId, const QByteArrayList& groupIds, QByteArrayList& checkedGroupIds, QString& errorMessage) const;
+	/**
+		The organization of the actor chooses the groups getting what it receives in all its contracts of the product;
+		the contracts it receives something in are announced as changed.
+	*/
+	bool SetOrganizationReceivedGroups(const ContractActor& actor, const QByteArrayList& groupIds, QString& errorMessage);
+	/**
+		What an organization may give in a product: the permissions of the product and the ones it holds.
+		Read once for many allocations.
+	*/
+	struct AllocationScope
+	{
+		QSet<QByteArray> productPermissions;
+		QSet<QByteArray> grantorPermissions;
+	};
+
+	bool ReadAllocationScope(const QByteArray& productId, const QByteArray& grantorTenantId, AllocationScope& scope, QString& errorMessage) const;
+
+	/**
 		The grantor holds the permissions it gives, and a framework contract it is concluded under gives them too.
 	*/
-	bool CheckAllocationScope(const IContractInfo& contract, const IContractInfo::Allocation& allocation, QString& errorMessage) const;
+	bool CheckAllocationScope(const IContractInfo& contract, const IContractInfo::Allocation& allocation, const AllocationScope& scope, QString& errorMessage) const;
+
+	/**
+		The permissions of the template of a role of the parties of the organization for the product: the ones of the roles
+		of the organization it gives, sorted and without repetitions, before they are limited to an allocation scope.
+	*/
+	bool ReadTemplatePermissions(const QByteArray& roleId, const QByteArray& tenantId, const QByteArray& productId, QByteArrayList& permissionIds, QString& errorMessage) const;
+
+	/**
+		The permissions an organization may give in the product, in the order given.
+	*/
+	static QByteArrayList FilterToScope(const QByteArrayList& permissionIds, const AllocationScope& scope);
+
+	/**
+		The allocation the actor gives as it is stored: the permissions of its template or its own ones, sorted.
+		False when it gives nothing or ends before it starts.
+	*/
+	bool PrepareAllocation(const ContractActor& actor, const IContractInfo::Allocation& allocation, IContractInfo::Allocation& prepared, QString& errorMessage) const;
+
+	/**
+		Within a change of the contract: the organization of the actor gives the prepared allocation to the party it names.
+		\param isUnchangedPtr [optional] Receives true when the same template was given to the party before; nothing is added then.
+	*/
+	bool AddAllocation(
+				const ContractActor& actor,
+				IContractInfo& contract,
+				ChangeRecord& record,
+				const IContractInfo::Allocation& allocation,
+				const AllocationScope& scope,
+				QByteArray& allocationId,
+				QString& errorMessage,
+				bool* isUnchangedPtr = nullptr) const;
+
+	/**
+		Within the signature of the organization of the actor: the parties linked with it in its roles with a template given by itself receive it.
+	*/
+	void GiveAutomaticTemplates(const ContractActor& actor, IContractInfo& contract, ChangeRecord& record) const;
 
 	/**
 		A party gives and takes back its permissions until the contract ends, unless it declined or left it.
@@ -217,7 +293,6 @@ private:
 	I_REF(IContractTypeCatalog, m_typeCatalogCompPtr);
 	I_REF(ITenantConnectionRequestManager, m_connectionManagerCompPtr);
 	I_REF(ITenantDirectory, m_directoryCompPtr);
-	I_REF(ITenantEntityBindingManager, m_bindingManagerCompPtr);
 	I_REF(ITenantMembershipManager, m_membershipManagerCompPtr);
 	I_ATTR(int, m_invitationLimitAttrPtr);
 

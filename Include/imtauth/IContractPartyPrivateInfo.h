@@ -62,10 +62,24 @@ public:
 	virtual void SetAttachments(const IContractInfo::Attachments& value) = 0;
 
 	/**
-		No groups for an allocation is nobody
+		The groups the party chose for single allocations; no groups is nobody.
+		An allocation without an entry follows the received groups of the contract.
 	*/
 	virtual AllocationGroupsList GetAllocationGroups() const = 0;
 	virtual void SetAllocationGroups(const AllocationGroupsList& value) = 0;
+
+	/**
+		Whether the party chose the groups getting what the other parties give it in the contract;
+		if not, the groups it chose for all its contracts of the product get it.
+	*/
+	virtual bool IsReceivedGroupsChosen() const = 0;
+	virtual void SetReceivedGroupsChosen(bool value) = 0;
+
+	/**
+		The groups getting what the other parties give the party, when chosen; no groups is nobody.
+	*/
+	virtual QByteArrayList GetReceivedGroupIds() const = 0;
+	virtual void SetReceivedGroupIds(const QByteArrayList& value) = 0;
 
 	/**
 		The party is reminded of the deadlines so many days before, 0 is never

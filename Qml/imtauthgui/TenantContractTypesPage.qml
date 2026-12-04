@@ -79,7 +79,7 @@ SimpleCollectionPage {
 				"prefix": type.numberPrefix || "",
 				"term": type.termDays ? qsTr("%n day(s)", "", type.termDays) : qsTr("No term"),
 				"renewal": type.autoRenew ? qsTr("Automatic") : qsTr("No"),
-				"origin": type.isSystem ? qsTr("System") : qsTr("Organization"),
+				"origin": type.isSystem ? (type.hasOwnRoles === true ? qsTr("System, own roles") : qsTr("System")) : qsTr("Organization"),
 				"state": type.isArchived ? qsTr("Archived") : qsTr("In use")}
 	}
 
