@@ -21,8 +21,8 @@ Dialog {
 	property string entityType: ""
 	property var entityIds: []
 
-	//! Name of the document the dialog is opened for; ignored when several documents are selected.
-	property string entityName: ""
+	//! Names of the documents the dialog is opened for, in the order of entityIds.
+	property var entityNames: []
 
 	property var initialTagIds: []
 	property bool tagsLoaded: false
@@ -68,7 +68,11 @@ Dialog {
 			return qsTr("%1 documents selected").arg(entityTagsDialog.entityIds.length)
 		}
 
-		return entityTagsDialog.entityName
+		return entityTagsDialog.entityNames.length > 0 ? String(entityTagsDialog.entityNames[0]) : ""
+	}
+
+	function namesText(){
+		return entityTagsDialog.entityNames.join("\n")
 	}
 
 	function commonTagIds(){
@@ -187,7 +191,7 @@ Dialog {
 		Item {
 			id: tagsContent
 			width: entityTagsDialog.width
-			height: nameText.height + tagSelectPopup.height + hintText.height + 2 * Style.marginL + Style.marginS
+			height: captionText.height + nameText.height + tagSelectPopup.height + hintText.height + 2 * Style.marginL + 2 * Style.marginS
 
 			function getSelectedIds(){
 				return tagSelectPopup.dataProvider.getSelectedIds()
@@ -211,9 +215,20 @@ Dialog {
 			}
 
 			BaseText {
-				id: nameText
+				id: captionText
 				anchors.top: parent.top
 				anchors.topMargin: Style.marginL
+				anchors.left: parent.left
+				anchors.leftMargin: Style.marginL
+				text: qsTr("Documents:")
+				font.pixelSize: Style.fontSizeXS
+				color: Style.inactiveTextColor
+			}
+
+			BaseText {
+				id: nameText
+				anchors.top: captionText.bottom
+				anchors.topMargin: Style.marginS
 				anchors.left: parent.left
 				anchors.leftMargin: Style.marginL
 				anchors.right: parent.right
@@ -221,6 +236,34 @@ Dialog {
 				text: entityTagsDialog.headerText()
 				textFormat: Text.PlainText
 				elide: Text.ElideRight
+
+				MouseArea {
+					id: namesMouseArea
+					anchors.fill: parent
+					hoverEnabled: true
+					acceptedButtons: Qt.NoButton
+
+					onEntered: {
+						if (entityTagsDialog.entityIds.length > 1){
+							namesTooltip.show(namesMouseArea.mouseX, namesMouseArea.mouseY)
+						}
+					}
+
+					onExited: {
+						namesTooltip.hide()
+					}
+
+					onCanceled: {
+						namesTooltip.hide()
+					}
+				}
+
+				CustomTooltip {
+					id: namesTooltip
+					targetItem: nameText
+					text: entityTagsDialog.namesText()
+					fitToTextWidth: true
+				}
 			}
 
 			TagSelectPopup {

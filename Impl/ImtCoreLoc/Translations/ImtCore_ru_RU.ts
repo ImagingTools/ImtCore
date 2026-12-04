@@ -14514,6 +14514,11 @@
         <translation>Выбрано документов: %1</translation>
     </message>
     <message>
+        <location line="+0"/>
+        <source>Documents:</source>
+        <translation>Документы:</translation>
+    </message>
+    <message>
         <location line="+181"/>
         <source>Space toggles a tag, Ctrl+Enter applies, Esc cancels</source>
         <translation>Пробел переключает тег, Ctrl+Enter применяет, Esc отменяет</translation>

@@ -108,10 +108,16 @@ Item {
 		}
 
 		var ids = entityTagsCommandRoot.toIdList(entityTagsCommandRoot.entityIds)
+		var names = []
+		for (var i = 0; i < ids.length; i++){
+			var name = entityTagsCommandRoot.getEntityName(ids[i])
+			names.push(name !== "" ? name : ids[i])
+		}
+
 		ModalDialogManager.openDialog(entityTagsDialogComp, {
 			entityType: entityTagsCommandRoot.entityType,
 			entityIds: ids,
-			entityName: ids.length === 1 ? entityTagsCommandRoot.getEntityName(ids[0]) : ""
+			entityNames: names
 		})
 	}
 
