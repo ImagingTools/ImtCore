@@ -13,6 +13,8 @@ QtObject {
 	}
 	
 	property var supportedParamEditors: ({})
+	// Types whose editor draws its own groups and frames; the others are rows of the card of their set
+	property var framedParamEditors: ({})
 	// Components shown below the parameters of a settings page, key is the ID of the page parameter
 	property var pageExtensionComps: ({})
 	property var registeredControllers: ({})
@@ -29,6 +31,7 @@ QtObject {
 	property Component integerParamEditorComp: Component { IntegerParamEditor {}}
 	property Component doubleParamEditorComp: Component { DoubleParamEditor {}}
 	property Component constrainedDoubleParamEditorComp: Component { ConstrainedDoubleParamEditor{}}
+	property Component constrainedIntegerParamEditorComp: Component { ConstrainedIntegerParamEditor {}}
 	property Component enableableParamEditorComp: Component { EnableableParamEditor {}}
 	property Component serverConnectionParamEditorComp: Component { ServerConnectionParamEditor {}}
 
@@ -36,18 +39,19 @@ QtObject {
 		registerParamEditor(ParamTypeIdsTypeMetaInfo.s_textParam, textParamEditorComp)
 		registerParamEditor(ParamTypeIdsTypeMetaInfo.s_idParam, textParamEditorComp)
 		registerParamEditor(ParamTypeIdsTypeMetaInfo.s_urlParam, urlParamEditorComp)
-		registerParamEditor(ParamTypeIdsTypeMetaInfo.s_databaseAccessSettings, databaseAccessSettingsEditorComp)
+		registerParamEditor(ParamTypeIdsTypeMetaInfo.s_databaseAccessSettings, databaseAccessSettingsEditorComp, true)
 		registerParamEditor(ParamTypeIdsTypeMetaInfo.s_paramsSet, paramsSetEditorComp)
 		registerParamEditor(ParamTypeIdsTypeMetaInfo.s_fileNameParam, fileNameParamEditorComp)
-		registerParamEditor(ParamTypeIdsTypeMetaInfo.s_schedulerParam, schedulerParamEditorComp)
+		registerParamEditor(ParamTypeIdsTypeMetaInfo.s_schedulerParam, schedulerParamEditorComp, true)
 		registerParamEditor(ParamTypeIdsTypeMetaInfo.s_selectionParam, selectionParamEditorComp)
 		registerParamEditor(ParamTypeIdsTypeMetaInfo.s_textView, textViewParamEditorComp)
 		registerParamEditor(ParamTypeIdsTypeMetaInfo.s_passwordParam, passwordParamEditorComp)
 		registerParamEditor(ParamTypeIdsTypeMetaInfo.s_integerParam, integerParamEditorComp)
 		registerParamEditor(ParamTypeIdsTypeMetaInfo.s_doubleParam, doubleParamEditorComp)
 		registerParamEditor(ParamTypeIdsTypeMetaInfo.s_constrainedDoubleParam, constrainedDoubleParamEditorComp)
+		registerParamEditor(ParamTypeIdsTypeMetaInfo.s_constrainedIntegerParam, constrainedIntegerParamEditorComp)
 		registerParamEditor(ParamTypeIdsTypeMetaInfo.s_enableableParam, enableableParamEditorComp)
-		registerParamEditor(ParamTypeIdsTypeMetaInfo.s_serverConnectionParam, serverConnectionParamEditorComp)
+		registerParamEditor(ParamTypeIdsTypeMetaInfo.s_serverConnectionParam, serverConnectionParamEditorComp, true)
 	}
 	
 	function addParamsSet(id, name, paramsSet){
@@ -64,14 +68,22 @@ QtObject {
 		return true
 	}
 	
-	function registerParamEditor(typeId, paramEditorComp){
+	// isFramed: the editor draws its own groups and frames, like DatabaseAccessSettingsEditor
+	function registerParamEditor(typeId, paramEditorComp, isFramed){
 		if (typeId in supportedParamEditors){
 			return false
 		}
 		
 		supportedParamEditors[typeId] = paramEditorComp
+		if (isFramed === true){
+			framedParamEditors[typeId] = true
+		}
 		
 		return true
+	}
+	
+	function isFramedParamEditor(typeId){
+		return typeId in framedParamEditors
 	}
 	
 	function getParamEditor(typeId){

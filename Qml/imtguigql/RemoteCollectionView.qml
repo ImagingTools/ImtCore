@@ -5,6 +5,7 @@ import imtcontrols 1.0
 import imtguigql 1.0
 import imtauthgui 1.0
 import imtcolgui 1.0
+import imttaggui 1.0
 import imtbaseImtCollectionSdl 1.0
 
 CollectionView {
@@ -29,6 +30,11 @@ CollectionView {
 
 	// Set when the server offers the Share command: the documents can be shared with related organizations
 	property bool sharingEnabled: false
+
+	// Shows the "Tags" filter (a list of tags with checkboxes) in the filter panel; the collection's SQL delegate must set TaggableEntityType.
+	// With no tag ticked the filter is inactive.
+	property bool showTagsFilter: false
+	property bool tagsFilterReady: false
 
 	signal removed(string objectId)
 	signal collectionChanged(var changeInfo)
@@ -78,6 +84,25 @@ CollectionView {
 		root.sharingEnabled = true
 		root.registerFieldFilterDelegate("SharingScope", sharingScopeFilterComp)
 		root.registerFieldFilterDelegate("Contracts", contractFilterComp)
+	}
+
+	function updateTagsFilter(){
+		// Registering the same id twice adds a second delegate, so the previous one is removed first
+		let tagsDelegate = root.filterMenu.getFilterDelegate("Tags")
+		if (tagsDelegate && tagsDelegate.isActive){
+			tagsDelegate.clearFilter(false)
+		}
+		root.unregisterFieldFilterDelegate("Tags")
+
+		if (root.showTagsFilter){
+			root.filterMenu.registerFieldFilterDelegateAfter("Tags", tagsFilterComp, "DocumentState")
+		}
+	}
+
+	onShowTagsFilterChanged: {
+		if (root.tagsFilterReady){
+			root.updateTagsFilter()
+		}
 	}
 
 	function getContractFilter(){
@@ -193,6 +218,13 @@ CollectionView {
 		}
 	}
 
+	Component {
+		id: tagsFilterComp
+
+		TagFilterDelegate {
+		}
+	}
+
 	TableViewParamController {
 		id: tableViewParamController;
 		tableId: root.collectionId;
@@ -243,6 +275,14 @@ CollectionView {
 	}
 
 	Component.onCompleted: {
+		// Deferred, so that the filter panel has registered its Date and Document State filters first
+		Qt.callLater(function(){
+			root.tagsFilterReady = true
+			if (root.showTagsFilter){
+				root.updateTagsFilter()
+			}
+		})
+
 		table.setSortingInfo("timeStamp", "DESC")
 		table.saveWidth.connect(root.tableViewParamsAccepted)
 		Events.subscribeEvent("UpdateAllModels", root.receiveRemoteChanges);

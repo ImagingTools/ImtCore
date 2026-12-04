@@ -211,4 +211,67 @@ function makeReadonly(Class, name){
     Class.$readonlyNames.add(name)
 }
 
-module.exports = { defineType, TypeInfo, isDefined, makeReadonly }
+// A property that a derived QML type declares again overrides the property of its base, and the code of the base keeps
+// its own (QQmlPropertyCache: the name is resolved in the context of the file the code is written in). The compiler
+// gives that code the object as its file sees it: scopedView(obj, Class) reads and writes the properties and aliases of
+// the names Class knows with the accessors of Class; every other name, the change signals too, is the object's own (Qt
+// connects root.nameChanged and a Connections of the base to the property of the derived type).
+const scopedDescriptors = new WeakMap()     // Class -> name -> accessor descriptor of Class, or null
+
+function scopedDescriptor(Class, name){
+    let byName = scopedDescriptors.get(Class)
+    if(!byName) scopedDescriptors.set(Class, byName = new Map())
+    let descriptor = byName.get(name)
+    if(descriptor !== undefined) return descriptor
+    descriptor = null
+    let type = Class.$type
+    if(type && typeof name === 'string' && (type.propByName.has(name) || (Class.$qmlAliases && Class.$qmlAliases.includes(name)))){
+        for(let proto = Class.prototype; proto; proto = Object.getPrototypeOf(proto)){
+            let own = Object.getOwnPropertyDescriptor(proto, name)
+            if(!own) continue
+            if(own.get) descriptor = own
+            break
+        }
+    }
+    byName.set(name, descriptor)
+    return descriptor
+}
+
+const scopedHandlers = new WeakMap()        // Class -> Proxy handler
+
+function scopedHandler(Class){
+    let handler = scopedHandlers.get(Class)
+    if(handler) return handler
+    handler = {
+        get(target, name){
+            let descriptor = scopedDescriptor(Class, name)
+            return descriptor ? descriptor.get.call(target) : target[name]
+        },
+        set(target, name, value){
+            let descriptor = scopedDescriptor(Class, name)
+            if(!descriptor) target[name] = value
+            else if(descriptor.set) descriptor.set.call(target, value)
+            else throw new TypeError('Cannot assign to read-only property "' + name + '"')
+            return true
+        },
+    }
+    scopedHandlers.set(Class, handler)
+    return handler
+}
+
+// an object of Class itself has no property of a derived type: it is its own view
+function scopedView(obj, Class){
+    if(!obj || typeof obj !== 'object' || !Class || obj.constructor === Class || !(obj instanceof Class)) return obj
+    let views = obj.$scopedViews || (obj.$scopedViews = new Map())
+    let view = views.get(Class)
+    if(!view) views.set(Class, view = new Proxy(obj, scopedHandler(Class)))
+    return view
+}
+
+// the type a Binding of a file resolves the property of target in: the type of the file for the root of its component
+// (the compiler sets $ctxRoot and $ctxType), the type of target otherwise
+function contextType(owner, target){
+    return (owner.$ctxType && owner.$ctxRoot === target ? owner.$ctxType : target.constructor).$type
+}
+
+module.exports = { defineType, TypeInfo, isDefined, makeReadonly, scopedView, contextType }

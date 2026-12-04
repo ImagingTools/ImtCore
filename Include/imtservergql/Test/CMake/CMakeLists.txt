@@ -25,6 +25,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 	Acf::istd
 	Acf::ilog
 	Acf::icomp
+	AcfSln::imeas
 	Qt${QT_VERSION_MAJOR}::Test
 )
 

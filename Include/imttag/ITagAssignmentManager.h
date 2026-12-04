@@ -26,6 +26,7 @@ namespace imttag
 
 	Every mutating call is scoped by the tenant of the operation context: a tag must be
 	a system tag or belong to that tenant, and every entity must be visible in that tenant.
+	Entities shared with the tenant are visible only through a CTagOperationContext carrying the tenant filter of the request.
 	Tags are never created implicitly. Each effective change is recorded as a tag event
 	and announced with CF_ASSIGNMENTS_CHANGED.
 	\ingroup imttag

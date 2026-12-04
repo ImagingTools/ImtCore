@@ -10533,6 +10533,13 @@
     </message>
 </context>
 <context>
+    <name>ConstrainedIntegerParamEditor</name>
+    <message>
+        <source>Enter a whole number from %1 to %2</source>
+        <translation>Geben Sie eine ganze Zahl von %1 bis %2 ein</translation>
+    </message>
+</context>
+<context>
     <name>ContractAllocationDialog</name>
     <message>
         <source>Add</source>

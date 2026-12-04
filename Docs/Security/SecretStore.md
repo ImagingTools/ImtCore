@@ -150,7 +150,7 @@ Behaviour of `SecretParam`:
 
 `DatabaseAccessSettings` with `PasswordParam`:
 
-- The password of the composition (`Pasword` attribute) goes to the parameter once if it holds none; remove it
+- The password of the composition (`Password` attribute) goes to the parameter once if it holds none; remove it
   from the composition afterwards and set the real password with `SecretStoreTool set database/password`.
 - A password in an old settings file or in a copy from the settings page goes to the parameter; settings files
   hold none. If the store refuses it, it stays in the settings and is used, so the database stays reachable.

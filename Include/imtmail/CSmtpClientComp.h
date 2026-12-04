@@ -11,6 +11,9 @@
 #include <ilog/TLoggerCompWrap.h>
 #include <iprm/ITextParam.h>
 
+// ACF-Solutions includes
+#include <imeas/INumericValue.h>
+
 // ImtCore includes
 #include <imtmail/ISmtpClient.h>
 
@@ -80,7 +83,7 @@ private:
 	I_ATTR(QString, m_hostNameAttrPtr);
 	I_REF(iprm::ITextParam, m_hostParamCompPtr);
 	I_ATTR(int, m_portAttrPtr);
-	I_REF(iprm::ITextParam, m_portParamCompPtr);
+	I_REF(imeas::INumericValue, m_portParamCompPtr);
 	I_ATTR(int, m_timeoutAttrPtr);
 	I_ATTR(int, m_maxAttemptsAttrPtr);
 
