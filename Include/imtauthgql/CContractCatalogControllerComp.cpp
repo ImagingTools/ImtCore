@@ -2,6 +2,9 @@
 #include <imtauthgql/CContractCatalogControllerComp.h>
 
 
+// STL includes
+#include <algorithm>
+
 // ImtCore includes
 #include <imtauth/IUserInfo.h>
 #include <imtbase/imtbase.h>
@@ -60,15 +63,29 @@ sdlauth::CGetPartyRolesPayload CContractCatalogControllerComp::OnGetPartyRoles(
 		return response;
 	}
 
-	const QByteArray languageId = GetLanguageId(gqlRequest);
+	const QByteArray languageId = imtgql::GetRequestLanguageId(gqlRequest);
 
-	// What a template gives is computed from the roles of the organization in the product of the request, read once
+	// What a template gives is computed from the roles of the organization in the product of the request:
+	// only the roles the templates give are read, once
 	const QByteArray productId = imtgql::GetRequestProductId(gqlRequest);
+	QByteArrayList templateRoleIds;
+	for (const imtauth::IPartyRoleInfoSharedPtr& rolePtr : roles){
+		if (rolePtr->GetTemplateProductId() != productId){
+			continue;
+		}
+
+		for (const QByteArray& grantedRoleId : rolePtr->GetGrantedRoleIds()){
+			if (!templateRoleIds.contains(grantedRoleId)){
+				templateRoleIds.append(grantedRoleId);
+			}
+		}
+	}
+
 	QHash<QByteArray, QByteArrayList> grantablePermissions;
-	if (m_contractManagerCompPtr.IsValid()){
+	if (m_contractManagerCompPtr.IsValid() && !templateRoleIds.isEmpty()){
 		imtauth::ContractGrantableRoles grantableRoles;
 		QString grantableError;
-		if (m_contractManagerCompPtr->GetGrantableRoles(CreateActor(gqlRequest, tenantId, productId), grantableRoles, grantableError)){
+		if (m_contractManagerCompPtr->GetGrantableRoles(CreateActor(gqlRequest, tenantId, productId), grantableRoles, grantableError, &templateRoleIds)){
 			for (const imtauth::ContractGrantableRole& grantableRole : std::as_const(grantableRoles)){
 				grantablePermissions.insert(grantableRole.roleId, grantableRole.permissionIds);
 			}
@@ -182,7 +199,7 @@ sdlauth::CGetContractTypesPayload CContractCatalogControllerComp::OnGetContractT
 		return response;
 	}
 
-	const QByteArray languageId = GetLanguageId(gqlRequest);
+	const QByteArray languageId = imtgql::GetRequestLanguageId(gqlRequest);
 
 	response.types.Emplace();
 	for (const imtauth::IContractTypeInfoSharedPtr& typePtr : types){
@@ -203,6 +220,15 @@ sdlauth::CGetContractTypesPayload CContractCatalogControllerComp::OnGetContractT
 		typeData.terminationNoticeDays = typePtr->GetTerminationNoticeDays();
 		typeData.isArchived = typePtr->IsArchived();
 		typeData.isSystem = isSystem;
+
+		bool hasOwnRoles = false;
+		if (isSystem){
+			imtauth::IContractTypeInfoUniquePtr systemTypePtr = m_typeCatalogCompPtr->GetType(typePtr->GetTypeId());
+			hasOwnRoles = systemTypePtr.IsValid()
+						&& (systemTypePtr->GetRoleSlots() != typePtr->GetRoleSlots() || systemTypePtr->GetStarRoleId() != typePtr->GetStarRoleId());
+		}
+
+		typeData.hasOwnRoles = hasOwnRoles;
 
 		typeData.roleSlots.Emplace();
 		for (const imtauth::IContractInfo::RoleSlot& slot : typePtr->GetRoleSlots()){
@@ -272,23 +298,51 @@ sdlauth::CCatalogCommandPayload CContractCatalogControllerComp::OnSavePartyRole(
 	rolePtr->SetApplicability(applicability);
 	rolePtr->SetPairedRoleId(input.pairedRoleId.value_or(QByteArray()));
 
-	// The template is given in the contracts of a product: the one of the request unless named
 	QByteArrayList grantedRoleIds;
 	for (const QByteArray& grantedRoleId : imtsdl::FromElementList(input.grantedRoleIds)){
 		if (!grantedRoleId.isEmpty() && !grantedRoleIds.contains(grantedRoleId)){
 			grantedRoleIds.append(grantedRoleId);
 		}
 	}
+
+	const bool isAutoGiven = input.isTemplateAutoGiven.value_or(false) && !grantedRoleIds.isEmpty();
+
+	QByteArray roleId = rolePtr->GetRoleId();
+	const bool isNew = roleId.isEmpty();
+
+	// The template as the organization gives it now: of its own role, or its own one of a system role
+	imtauth::IPartyRoleInfoUniquePtr storedTemplatePtr = isNew ? nullptr : m_roleCatalogCompPtr->GetTenantRole(tenantId, roleId);
+	QByteArrayList storedGrantedRoleIds = storedTemplatePtr.IsValid() ? storedTemplatePtr->GetGrantedRoleIds() : QByteArrayList();
+	const QByteArray storedProductId = storedTemplatePtr.IsValid() ? storedTemplatePtr->GetTemplateProductId() : QByteArray();
+	const bool storedAutoGiven = storedTemplatePtr.IsValid() && storedTemplatePtr->IsTemplateAutoGiven();
+
+	QByteArrayList sortedGrantedRoleIds = grantedRoleIds;
+	std::sort(sortedGrantedRoleIds.begin(), sortedGrantedRoleIds.end());
+	std::sort(storedGrantedRoleIds.begin(), storedGrantedRoleIds.end());
+	const bool areGrantedRolesChanged = sortedGrantedRoleIds != storedGrantedRoleIds;
+
+	// The template is given in the contracts of a product: the one named, else the stored one unless the roles change,
+	// else the one of the request
 	QByteArray templateProductId = input.templateProductId.value_or(QByteArray());
 	if (templateProductId.isEmpty()){
-		templateProductId = imtgql::GetRequestProductId(gqlRequest);
+		templateProductId = (!areGrantedRolesChanged && !storedProductId.isEmpty()) ? storedProductId : imtgql::GetRequestProductId(gqlRequest);
+	}
+
+	// A changed template changes the permissions given in the contracts: it is giving them
+	const bool isTemplateChanged = areGrantedRolesChanged || isAutoGiven != storedAutoGiven
+				|| (templateProductId != storedProductId && !(grantedRoleIds.isEmpty() && storedGrantedRoleIds.isEmpty()));
+	if (isTemplateChanged
+				&& !HasTenantManageAccess(*m_tenantManagerCompPtr, m_membershipManagerCompPtr.GetPtr(), gqlRequest, tenantId, {s_giveContractPermissionsPermission}, error)){
+		response.errorMessage = QStringLiteral("The roles a role gives are changed by the ones who give the permissions in the contracts");
+
+		return response;
 	}
 
 	// The template gives roles of the organization in its product only
-	if (!grantedRoleIds.isEmpty()){
+	if (isTemplateChanged && !grantedRoleIds.isEmpty()){
 		imtauth::ContractGrantableRoles grantableRoles;
 		if (!m_contractManagerCompPtr.IsValid()
-					|| !m_contractManagerCompPtr->GetGrantableRoles(CreateActor(gqlRequest, tenantId, templateProductId), grantableRoles, error)){
+					|| !m_contractManagerCompPtr->GetGrantableRoles(CreateActor(gqlRequest, tenantId, templateProductId), grantableRoles, error, &grantedRoleIds)){
 			response.errorMessage = error.isEmpty() ? QStringLiteral("The roles of the organization are not available") : error;
 
 			return response;
@@ -310,10 +364,7 @@ sdlauth::CCatalogCommandPayload CContractCatalogControllerComp::OnSavePartyRole(
 
 	rolePtr->SetTemplateProductId(templateProductId);
 	rolePtr->SetGrantedRoleIds(grantedRoleIds);
-	rolePtr->SetTemplateAutoGiven(input.isTemplateAutoGiven.value_or(false));
-
-	QByteArray roleId = rolePtr->GetRoleId();
-	const bool isNew = roleId.isEmpty();
+	rolePtr->SetTemplateAutoGiven(isAutoGiven);
 
 	// A system role is the same for every organization: each one sets only its own template of it
 	imtauth::IPartyRoleInfoUniquePtr storedRolePtr = isNew ? nullptr : m_roleCatalogCompPtr->GetRole(roleId);
@@ -322,7 +373,7 @@ sdlauth::CCatalogCommandPayload CContractCatalogControllerComp::OnSavePartyRole(
 		roleId = m_roleCatalogCompPtr->CreateRole(*rolePtr, error);
 	}
 	else if (isSystemRole){
-		if (!m_roleCatalogCompPtr->SetRoleTemplate(tenantId, roleId, templateProductId, grantedRoleIds, rolePtr->IsTemplateAutoGiven(), error)){
+		if (!m_roleCatalogCompPtr->SetRoleTemplate(tenantId, roleId, templateProductId, grantedRoleIds, isAutoGiven, error)){
 			roleId.clear();
 		}
 	}
@@ -338,29 +389,17 @@ sdlauth::CCatalogCommandPayload CContractCatalogControllerComp::OnSavePartyRole(
 
 	response.success = true;
 	response.itemId = roleId;
+	response.changedAllocationCount = 0;
 
 	// The permissions given by the template follow it; a new role gave nothing yet
-	if (!isNew && m_contractManagerCompPtr.IsValid()){
-		const imtauth::ContractActor actor = CreateActor(gqlRequest, tenantId, imtgql::GetRequestProductId(gqlRequest));
-
-		imtauth::ContractAllocationResults results;
-		QString applyError;
+	if (!isNew && isTemplateChanged && m_contractManagerCompPtr.IsValid()){
 		int changedCount = 0;
 		QList<QString> failedMessages;
-		if (m_contractManagerCompPtr->ApplyRoleTemplate(actor, roleId, results, applyError)){
-			for (const imtauth::ContractAllocationResult& result : std::as_const(results)){
-				if (result.status == imtauth::ContractAllocationResult::RS_DONE){
-					++changedCount;
-				}
-				else if (result.status == imtauth::ContractAllocationResult::RS_FAILED){
-					imtauth::IContractInfoUniquePtr contractPtr = m_contractManagerCompPtr->GetContract(result.contractId);
-					const QString contractTitle = contractPtr.IsValid() ? contractPtr->GetNumber() : QString::fromUtf8(result.contractId);
-					failedMessages.append(QStringLiteral("%1: %2").arg(contractTitle, result.errorMessage));
-				}
-			}
-		}
-		else{
-			failedMessages.append(applyError);
+		ApplyTemplate(CreateActor(gqlRequest, tenantId, templateProductId), roleId, changedCount, failedMessages);
+
+		// The template left its product: what it gave there is taken back
+		if (!storedProductId.isEmpty() && storedProductId != templateProductId){
+			ApplyTemplate(CreateActor(gqlRequest, tenantId, storedProductId), roleId, changedCount, failedMessages);
 		}
 
 		response.changedAllocationCount = changedCount;
@@ -470,6 +509,25 @@ sdlauth::CCatalogCommandPayload CContractCatalogControllerComp::OnSaveContractTy
 	typePtr->SetAllocationTemplates(allocationTemplates);
 
 	QByteArray typeId = typePtr->GetTypeId();
+
+	// A system type is the same for every organization: each one sets only its own roles of the parties for it
+	imtauth::IContractTypeInfoUniquePtr storedTypePtr = typeId.isEmpty() ? nullptr : m_typeCatalogCompPtr->GetType(typeId);
+	if (storedTypePtr.IsValid() && storedTypePtr->GetOwnerTenantId().isEmpty()){
+		const bool isSet = input.resetRoles.value_or(false)
+					? m_typeCatalogCompPtr->ResetTypeRoles(tenantId, typeId, error)
+					: m_typeCatalogCompPtr->SetTypeRoles(tenantId, typeId, roleSlots, typePtr->GetStarRoleId(), error);
+		if (!isSet){
+			response.errorMessage = error;
+
+			return response;
+		}
+
+		response.success = true;
+		response.itemId = typeId;
+
+		return response;
+	}
+
 	if (typeId.isEmpty()){
 		typeId = m_typeCatalogCompPtr->CreateType(*typePtr, error);
 	}
@@ -520,14 +578,6 @@ sdlauth::CCatalogCommandPayload CContractCatalogControllerComp::OnSetContractTyp
 
 // private methods
 
-QByteArray CContractCatalogControllerComp::GetLanguageId(const ::imtgql::CGqlRequest& gqlRequest) const
-{
-	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
-
-	return (contextPtr != nullptr) ? contextPtr->GetLanguageId() : QByteArray();
-}
-
-
 imtauth::ContractActor CContractCatalogControllerComp::CreateActor(const ::imtgql::CGqlRequest& gqlRequest, const QByteArray& tenantId, const QByteArray& productId) const
 {
 	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
@@ -540,6 +590,29 @@ imtauth::ContractActor CContractCatalogControllerComp::CreateActor(const ::imtgq
 	retVal.productId = productId;
 
 	return retVal;
+}
+
+
+void CContractCatalogControllerComp::ApplyTemplate(const imtauth::ContractActor& actor, const QByteArray& roleId, int& changedCount, QList<QString>& failedMessages) const
+{
+	imtauth::ContractAllocationResults results;
+	QString error;
+	if (!m_contractManagerCompPtr->ApplyRoleTemplate(actor, roleId, results, error)){
+		failedMessages.append(error);
+
+		return;
+	}
+
+	for (const imtauth::ContractAllocationResult& result : std::as_const(results)){
+		if (result.status == imtauth::ContractAllocationResult::RS_DONE){
+			++changedCount;
+		}
+		else if (result.status == imtauth::ContractAllocationResult::RS_FAILED){
+			imtauth::IContractInfoUniquePtr contractPtr = m_contractManagerCompPtr->GetContract(result.contractId);
+			const QString contractTitle = contractPtr.IsValid() ? contractPtr->GetNumber() : QString::fromUtf8(result.contractId);
+			failedMessages.append(QStringLiteral("%1: %2").arg(contractTitle, result.errorMessage));
+		}
+	}
 }
 
 

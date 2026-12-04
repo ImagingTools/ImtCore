@@ -38,25 +38,6 @@ QByteArray ReadProductScope(const imtgql::CGqlRequest& request, const QByteArray
 }
 
 
-QByteArray GetLanguageId(const imtgql::CGqlRequest& request)
-{
-	const imtgql::IGqlContext* contextPtr = request.GetRequestContext();
-
-	return (contextPtr != nullptr) ? contextPtr->GetLanguageId() : QByteArray();
-}
-
-
-CContractControllerComp::AllocationTargetFilter ReadTargetFilter(const istd::TNullableValue<sdlauth::CContractAllocationTargetFilter>& input)
-{
-	CContractControllerComp::AllocationTargetFilter retVal;
-	if (input){
-		retVal.text = input->text.value_or(QString()).trimmed();
-		retVal.onlyNotGiven = input->onlyNotGiven.value_or(false);
-	}
-
-	return retVal;
-}
-
 }
 
 
@@ -439,7 +420,7 @@ sdlauth::CGetContractAllocationTargetsPayload CContractControllerComp::OnGetCont
 	}
 
 	QList<AllocationTargetRow> rows;
-	if (!CollectAllocationTargets(actor, templateRoleId, ReadTargetFilter(input.filter), GetLanguageId(gqlRequest), rows, error)){
+	if (!CollectAllocationTargets(actor, templateRoleId, ReadTargetFilter(input.filter), imtgql::GetRequestLanguageId(gqlRequest), rows, error)){
 		response.errorMessage = error;
 
 		return response;
@@ -768,10 +749,17 @@ sdlauth::CGiveContractPermissionsToManyPayload CContractControllerComp::OnGiveCo
 
 	imtauth::ContractAllocationTargets targets;
 	if (input.allMatching.value_or(false)){
+		// Everybody found gets the same template: permissions chosen one by one are given to parties picked one by one
+		if (allocation.templateRoleId.isEmpty()){
+			response.errorMessage = QStringLiteral("The template of a role is given to every party found; other permissions to the parties ticked");
+
+			return response;
+		}
+
 		QList<AllocationTargetRow> rows;
 		AllocationTargetFilter filter = ReadTargetFilter(input.filter);
 		filter.onlyNotGiven = true;
-		if (!CollectAllocationTargets(actor, allocation.templateRoleId, filter, GetLanguageId(gqlRequest), rows, error)){
+		if (!CollectAllocationTargets(actor, allocation.templateRoleId, filter, imtgql::GetRequestLanguageId(gqlRequest), rows, error)){
 			response.errorMessage = error;
 
 			return response;
@@ -1351,6 +1339,18 @@ sdlauth::CContractListItem CContractControllerComp::CreateListItem(const imtauth
 	}
 
 	retVal.isMyTurnToSign = isMyTurn;
+
+	return retVal;
+}
+
+
+CContractControllerComp::AllocationTargetFilter CContractControllerComp::ReadTargetFilter(const istd::TNullableValue<sdlauth::CContractAllocationTargetFilter>& input)
+{
+	AllocationTargetFilter retVal;
+	if (input){
+		retVal.text = input->text.value_or(QString()).trimmed();
+		retVal.onlyNotGiven = input->onlyNotGiven.value_or(false);
+	}
 
 	return retVal;
 }

@@ -36,6 +36,11 @@ public:
 		I_ASSIGN(m_roleFactoryCompPtr, "RoleFactory", "Factory of a role", true, "PartyRoleInfo");
 	I_END_COMPONENT;
 
+protected:
+	// reimplemented (icomp::CComponentBase)
+	virtual void OnComponentCreated() override;
+
+public:
 	// reimplemented (imtauth::IPartyRoleCatalog)
 	virtual PartyRoleInfoList GetRoles(const QByteArray& tenantId, bool includeArchived, bool* isReadPtr = nullptr) const override;
 	virtual IPartyRoleInfoUniquePtr GetRole(const QByteArray& roleId) const override;

@@ -20,6 +20,27 @@ namespace imtauth
 using namespace CollectionSelection;
 
 
+// protected methods
+
+// reimplemented (icomp::CComponentBase)
+
+void CPartyRoleCatalogComp::OnComponentCreated()
+{
+	BaseClass::OnComponentCreated();
+
+	// The separator of the records of the templates is never part of the id of a system role
+	for (int i = 0; i < m_systemRolesCompPtr.GetCount(); ++i){
+		const IPartyRoleInfo* systemRolePtr = m_systemRolesCompPtr[i];
+		if (systemRolePtr != nullptr && IsTemplateRecordId(systemRolePtr->GetRoleId())){
+			SendErrorMessage(0, QStringLiteral("The id of the system role '%1' contains '@': its templates cannot be kept")
+						.arg(QString::fromUtf8(systemRolePtr->GetRoleId())), "CPartyRoleCatalogComp");
+		}
+	}
+}
+
+
+// public methods
+
 // reimplemented (imtauth::IPartyRoleCatalog)
 
 PartyRoleInfoList CPartyRoleCatalogComp::GetRoles(const QByteArray& tenantId, bool includeArchived, bool* isReadPtr) const

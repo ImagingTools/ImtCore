@@ -3,6 +3,7 @@
 
 
 // Qt includes
+#include <QtCore/QHash>
 #include <QtCore/QSet>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonArray>
@@ -81,6 +82,51 @@ QByteArrayList GetGranteeTenantIds(const IContractInfo& contract, const QByteArr
 	}
 
 	return retVal;
+}
+
+
+/**
+	A contract under a framework gives no more than the framework does: the frameworks come before the contracts under them.
+*/
+void SortFrameworksFirst(ContractInfoList& contracts)
+{
+	QHash<QByteArray, QByteArray> frameworkIds;
+	for (const IContractInfoSharedPtr& contractPtr : std::as_const(contracts)){
+		if (!contractPtr.IsValid()){
+			continue;
+		}
+
+		for (const IContractInfo::Reference& reference : contractPtr->GetReferences()){
+			if (reference.type == IContractInfo::RT_FRAMEWORK){
+				frameworkIds.insert(contractPtr->GetContractId(), reference.contractId);
+			}
+		}
+	}
+
+	if (frameworkIds.isEmpty()){
+		return;
+	}
+
+	// Bounded by the size of the list: references looping must not hang
+	QHash<QByteArray, int> depths;
+	for (const IContractInfoSharedPtr& contractPtr : std::as_const(contracts)){
+		if (!contractPtr.IsValid()){
+			continue;
+		}
+
+		int depth = 0;
+		QByteArray contractId = contractPtr->GetContractId();
+		while (frameworkIds.contains(contractId) && depth < contracts.size()){
+			contractId = frameworkIds.value(contractId);
+			++depth;
+		}
+
+		depths.insert(contractPtr->GetContractId(), depth);
+	}
+
+	std::stable_sort(contracts.begin(), contracts.end(), [&depths](const IContractInfoSharedPtr& first, const IContractInfoSharedPtr& second){
+		return depths.value(first.IsValid() ? first->GetContractId() : QByteArray()) < depths.value(second.IsValid() ? second->GetContractId() : QByteArray());
+	});
 }
 
 
@@ -901,21 +947,44 @@ bool CContractManagerComp::GiveAllocations(
 		return false;
 	}
 
+	QList<int> pendingIndexes;
 	for (const ContractAllocationTarget& target : targets){
 		ContractAllocationResult result;
 		result.contractId = target.contractId;
 		result.granteeTenantId = target.granteeTenantId;
-
-		IContractInfo::Allocation targetAllocation = newAllocation;
-		targetAllocation.granteeTenantId = target.granteeTenantId;
-
-		bool isUnchanged = false;
-		const bool isGiven = ChangeContract(actor, target.contractId, [&](IContractInfo& contract, ChangeRecord& record, QString& error){
-			return AddAllocation(actor, contract, record, targetAllocation, scope, result.allocationId, error, &isUnchanged);
-		}, result.errorMessage);
-
-		result.status = !isGiven ? ContractAllocationResult::RS_FAILED : (isUnchanged ? ContractAllocationResult::RS_UNCHANGED : ContractAllocationResult::RS_DONE);
+		result.status = ContractAllocationResult::RS_FAILED;
+		pendingIndexes.append(results.size());
 		results.append(result);
+	}
+
+	// A contract under a framework gives no more than the framework does: given here too, the framework may come later,
+	// so the refused ones are given again while any other is given
+	bool isProgress = true;
+	while (isProgress && !pendingIndexes.isEmpty()){
+		isProgress = false;
+		QList<int> failedIndexes;
+		for (int index : std::as_const(pendingIndexes)){
+			ContractAllocationResult& result = results[index];
+			IContractInfo::Allocation targetAllocation = newAllocation;
+			targetAllocation.granteeTenantId = result.granteeTenantId;
+
+			bool isUnchanged = false;
+			result.errorMessage.clear();
+			const bool isGiven = ChangeContract(actor, result.contractId, [&](IContractInfo& contract, ChangeRecord& record, QString& error){
+				return AddAllocation(actor, contract, record, targetAllocation, scope, result.allocationId, error, &isUnchanged);
+			}, result.errorMessage);
+
+			if (!isGiven){
+				failedIndexes.append(index);
+
+				continue;
+			}
+
+			result.status = isUnchanged ? ContractAllocationResult::RS_UNCHANGED : ContractAllocationResult::RS_DONE;
+			isProgress = isProgress || !isUnchanged;
+		}
+
+		pendingIndexes = failedIndexes;
 	}
 
 	return true;
@@ -933,20 +1002,21 @@ bool CContractManagerComp::ApplyRoleTemplate(const ContractActor& actor, const Q
 		return false;
 	}
 
-	// A template of another product gives nothing here: the allocations of this product keep what they gave
-	const bool isTemplateOfProduct = rolePtr->GetTemplateProductId() == actor.productId;
+	// A template moved to another product gives nothing here any more: the allocations of this product are emptied like by an empty template
 	QByteArrayList templatePermissionIds;
-	if (isTemplateOfProduct && !ReadTemplatePermissions(roleId, actor.tenantId, actor.productId, templatePermissionIds, errorMessage)){
+	if (rolePtr->GetTemplateProductId() == actor.productId && !ReadTemplatePermissions(roleId, actor.tenantId, actor.productId, templatePermissionIds, errorMessage)){
 		return false;
 	}
 
 	bool isRead = false;
-	const ContractInfoList contracts = GetContractsOfParty(actor.tenantId, actor.productId, &isRead);
+	ContractInfoList contracts = GetContractsOfParty(actor.tenantId, actor.productId, &isRead);
 	if (!isRead){
 		errorMessage = QStringLiteral("The contracts of the organization could not be read");
 
 		return false;
 	}
+
+	SortFrameworksFirst(contracts);
 
 	const QDateTime now = QDateTime::currentDateTimeUtc();
 	AllocationScope scope;
@@ -989,14 +1059,16 @@ bool CContractManagerComp::ApplyRoleTemplate(const ContractActor& actor, const Q
 				result.allocationId = allocation.allocationId;
 				result.status = ContractAllocationResult::RS_UNCHANGED;
 
-				if (!isTemplateOfProduct){
-					result.status = ContractAllocationResult::RS_FAILED;
-					result.errorMessage = QStringLiteral("The template of the role is not one of the product of the contract");
-				}
-				else if (allocation.permissionIds != templatePermissionIds){
+				if (allocation.permissionIds != templatePermissionIds){
 					IContractInfo::Allocation changed = allocation;
 					changed.permissionIds = templatePermissionIds;
 					if (CheckAllocationScope(contract, changed, scope, result.errorMessage)){
+						// Only taken away, the permissions are withdrawn; any added one is received
+						bool isAdded = false;
+						for (const QByteArray& permissionId : std::as_const(templatePermissionIds)){
+							isAdded = isAdded || !allocation.permissionIds.contains(permissionId);
+						}
+
 						allocation.permissionIds = templatePermissionIds;
 						result.status = ContractAllocationResult::RS_DONE;
 
@@ -1004,7 +1076,8 @@ bool CContractManagerComp::ApplyRoleTemplate(const ContractActor& actor, const Q
 						entry.subjectId = allocation.allocationId;
 						record.journal.append(entry);
 						if (contract.GetSignedAt().isValid()){
-							record.events.append(CreateTenantEvent(TenantEvent::s_contractPermissionsReceived, contract, actor.tenantId, {allocation.granteeTenantId}));
+							const QString eventType = isAdded ? TenantEvent::s_contractPermissionsReceived : TenantEvent::s_contractPermissionsWithdrawn;
+							record.events.append(CreateTenantEvent(eventType, contract, actor.tenantId, {allocation.granteeTenantId}));
 						}
 					}
 					else{
@@ -1035,7 +1108,11 @@ bool CContractManagerComp::ApplyRoleTemplate(const ContractActor& actor, const Q
 }
 
 
-bool CContractManagerComp::GetGrantableRoles(const ContractActor& actor, ContractGrantableRoles& roles, QString& errorMessage) const
+bool CContractManagerComp::GetGrantableRoles(
+			const ContractActor& actor,
+			ContractGrantableRoles& roles,
+			QString& errorMessage,
+			const QByteArrayList* roleIdsPtr) const
 {
 	roles.clear();
 	if (actor.tenantId.isEmpty()){
@@ -1044,10 +1121,14 @@ bool CContractManagerComp::GetGrantableRoles(const ContractActor& actor, Contrac
 		return false;
 	}
 
+	if (roleIdsPtr != nullptr && roleIdsPtr->isEmpty()){
+		return true;
+	}
+
 	AllocationScope scope;
 	QList<OrganizationRole> organizationRoles;
 	if (!ReadAllocationScope(actor.productId, actor.tenantId, scope, errorMessage)
-				|| !ReadOrganizationRoles(actor.tenantId, actor.productId, organizationRoles, errorMessage)){
+				|| !ReadOrganizationRoles(actor.tenantId, actor.productId, organizationRoles, errorMessage, roleIdsPtr)){
 		return false;
 	}
 
@@ -1925,7 +2006,8 @@ void CContractManagerComp::AddSchemeLinks(IContractInfo& contract, const QByteAr
 	bool isStar = false;
 	QByteArray starRoleId;
 	if (!contract.GetTypeId().isEmpty()){
-		IContractTypeInfoUniquePtr typePtr = m_typeCatalogCompPtr->GetType(contract.GetTypeId());
+		// The center of the links is a role the initiator set for the type
+		IContractTypeInfoUniquePtr typePtr = m_typeCatalogCompPtr->GetTenantType(initiatorTenantId, contract.GetTypeId());
 		if (typePtr.IsValid()){
 			isStar = typePtr->GetLinkScheme() == IContractTypeInfo::LS_STAR;
 			starRoleId = typePtr->GetStarRoleId();
@@ -2005,9 +2087,9 @@ bool CContractManagerComp::ApplyDraft(const IContractInfo& draft, IContractInfo&
 		contract.SetTypeName(QString());
 		contract.SetRoleSlots(IContractInfo::RoleSlots());
 		if (!draft.GetTypeId().isEmpty()){
-			IContractTypeInfoUniquePtr typePtr = m_typeCatalogCompPtr->GetType(draft.GetTypeId());
-			if (!typePtr.IsValid() || typePtr->IsArchived()
-						|| (!typePtr->GetOwnerTenantId().isEmpty() && typePtr->GetOwnerTenantId() != initiatorTenantId)){
+			// A system type has the roles of the parties the initiator set for it
+			IContractTypeInfoUniquePtr typePtr = m_typeCatalogCompPtr->GetTenantType(initiatorTenantId, draft.GetTypeId());
+			if (!typePtr.IsValid() || typePtr->IsArchived()){
 				errorMessage = QStringLiteral("The type of the contract is not available to the organization");
 
 				return false;
@@ -2531,15 +2613,13 @@ bool CContractManagerComp::ReadTemplatePermissions(
 	}
 
 	QList<OrganizationRole> organizationRoles;
-	if (!ReadOrganizationRoles(tenantId, productId, organizationRoles, errorMessage)){
+	// A role removed or moved to another product gives nothing any more: it is not read back
+	if (!ReadOrganizationRoles(tenantId, productId, organizationRoles, errorMessage, &grantedRoleIds)){
 		return false;
 	}
 
-	// A role removed or moved to another product gives nothing any more
 	for (const OrganizationRole& organizationRole : std::as_const(organizationRoles)){
-		if (grantedRoleIds.contains(organizationRole.roleId)){
-			permissionIds += organizationRole.permissionIds;
-		}
+		permissionIds += organizationRole.permissionIds;
 	}
 
 	std::sort(permissionIds.begin(), permissionIds.end());

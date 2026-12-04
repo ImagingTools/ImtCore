@@ -101,7 +101,11 @@ public:
 				ContractAllocationResults& results,
 				QString& errorMessage) override;
 	virtual bool ApplyRoleTemplate(const ContractActor& actor, const QByteArray& roleId, ContractAllocationResults& results, QString& errorMessage) override;
-	virtual bool GetGrantableRoles(const ContractActor& actor, ContractGrantableRoles& roles, QString& errorMessage) const override;
+	virtual bool GetGrantableRoles(
+				const ContractActor& actor,
+				ContractGrantableRoles& roles,
+				QString& errorMessage,
+				const QByteArrayList* roleIdsPtr = nullptr) const override;
 	virtual bool WithdrawAllocation(const ContractActor& actor, const QByteArray& contractId, const QByteArray& allocationId, QString& errorMessage) override;
 	virtual bool AddAttachment(
 				const ContractActor& actor,

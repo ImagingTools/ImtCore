@@ -19,7 +19,12 @@ namespace imtauth
 
 // protected methods
 
-bool CContractManagerOrganizationRolesComp::ReadOrganizationRoles(const QByteArray& tenantId, const QByteArray& productId, QList<OrganizationRole>& roles, QString& errorMessage) const
+bool CContractManagerOrganizationRolesComp::ReadOrganizationRoles(
+			const QByteArray& tenantId,
+			const QByteArray& productId,
+			QList<OrganizationRole>& roles,
+			QString& errorMessage,
+			const QByteArrayList* roleIdsPtr) const
 {
 	roles.clear();
 	if (!m_organizationRoleCollectionCompPtr.IsValid()){
@@ -30,46 +35,61 @@ bool CContractManagerOrganizationRolesComp::ReadOrganizationRoles(const QByteArr
 
 	struct StoredRole
 	{
+		bool isOfProduct = false;
 		OrganizationRole role;
 		QByteArrayList includedRoleIds;
 	};
 
-	// The roles of the organization are read once: the included ones are taken from them, not read again
+	const QByteArrayList tenantRoleIds = m_bindingManagerCompPtr->GetEntityIds(tenantId, QByteArrayLiteral("Roles"));
+	const QSet<QByteArray> tenantRoleIdSet(tenantRoleIds.begin(), tenantRoleIds.end());
+
+	// Each role is read once, and only when it is asked for or included: the others are not read at all
 	QHash<QByteArray, StoredRole> storedRoles;
-	QByteArrayList roleIds;
-	for (const QByteArray& roleId : m_bindingManagerCompPtr->GetEntityIds(tenantId, QByteArrayLiteral("Roles"))){
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		const IRole* organizationRolePtr = m_organizationRoleCollectionCompPtr->GetObjectData(roleId, dataPtr) ? dynamic_cast<const IRole*>(dataPtr.GetPtr()) : nullptr;
-		if (organizationRolePtr == nullptr || organizationRolePtr->GetProductId() != productId){
-			continue;
+	auto readRole = [&](const QByteArray& roleId) -> const StoredRole& {
+		auto storedIter = storedRoles.find(roleId);
+		if (storedIter != storedRoles.end()){
+			return *storedIter;
 		}
 
 		StoredRole stored;
-		stored.role.roleId = roleId;
-		stored.role.name = organizationRolePtr->GetRoleName();
-		stored.role.description = organizationRolePtr->GetRoleDescription();
-		stored.role.permissionIds = organizationRolePtr->GetLocalPermissions();
-		stored.includedRoleIds = organizationRolePtr->GetIncludedRoles();
-		storedRoles.insert(roleId, stored);
-		roleIds.append(roleId);
-	}
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		const IRole* organizationRolePtr = tenantRoleIdSet.contains(roleId) && m_organizationRoleCollectionCompPtr->GetObjectData(roleId, dataPtr)
+					? dynamic_cast<const IRole*>(dataPtr.GetPtr()) : nullptr;
+		if (organizationRolePtr != nullptr && organizationRolePtr->GetProductId() == productId){
+			stored.isOfProduct = true;
+			stored.role.roleId = roleId;
+			stored.role.name = organizationRolePtr->GetRoleName();
+			stored.role.description = organizationRolePtr->GetRoleDescription();
+			stored.role.permissionIds = organizationRolePtr->GetLocalPermissions();
+			stored.includedRoleIds = organizationRolePtr->GetIncludedRoles();
+		}
 
-	for (const QByteArray& roleId : std::as_const(roleIds)){
-		OrganizationRole role = storedRoles.value(roleId).role;
+		return *storedRoles.insert(roleId, stored);
+	};
+
+	for (const QByteArray& roleId : (roleIdsPtr != nullptr) ? *roleIdsPtr : tenantRoleIds){
+		const StoredRole stored = readRole(roleId);
+		if (!stored.isOfProduct){
+			continue;
+		}
+
+		OrganizationRole role = stored.role;
 
 		// Walked with a visited set: a cycle of the included roles must not loop
-		QByteArrayList pendingRoleIds = storedRoles.value(roleId).includedRoleIds;
+		QByteArrayList pendingRoleIds = stored.includedRoleIds;
 		QSet<QByteArray> visitedRoleIds = {roleId};
 		while (!pendingRoleIds.isEmpty()){
 			const QByteArray includedRoleId = pendingRoleIds.takeFirst();
-			if (visitedRoleIds.contains(includedRoleId) || !storedRoles.contains(includedRoleId)){
+			if (visitedRoleIds.contains(includedRoleId)){
 				continue;
 			}
 
 			visitedRoleIds.insert(includedRoleId);
-			const StoredRole& included = storedRoles[includedRoleId];
-			role.permissionIds += included.role.permissionIds;
-			pendingRoleIds += included.includedRoleIds;
+			const StoredRole included = readRole(includedRoleId);
+			if (included.isOfProduct){
+				role.permissionIds += included.role.permissionIds;
+				pendingRoleIds += included.includedRoleIds;
+			}
 		}
 
 		role.permissionIds.removeAll(QByteArray());

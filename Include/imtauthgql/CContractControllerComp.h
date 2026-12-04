@@ -193,7 +193,6 @@ private:
 	sdl::V1_0::imtauth::CContractListItem CreateListItem(const imtauth::IContractInfo& contract, const QByteArray& tenantId) const;
 	QString GetRoleName(const QByteArray& roleId, const QString& storedName, const QByteArray& languageId) const;
 
-public:
 	/**
 		Which parties of the contracts are listed for the permissions of the organization: all parts must match.
 	*/
@@ -221,7 +220,8 @@ public:
 		bool isGiven = false;
 	};
 
-private:
+	static AllocationTargetFilter ReadTargetFilter(const istd::TNullableValue<sdl::V1_0::imtauth::CContractAllocationTargetFilter>& input);
+
 	/**
 		The parties the organization of the actor may give permissions to now in the contracts of its product,
 		sorted by the number of the contract and the name of the party.

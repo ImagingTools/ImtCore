@@ -23,6 +23,8 @@
 #include <imtauth/CContractInfoComp.h>
 #include <imtauth/CContractEventInfoComp.h>
 #include <imtauth/CContractPartyPrivateInfoComp.h>
+#include <imtauth/CContractTypeCatalogComp.h>
+#include <imtauth/CContractTypeInfoComp.h>
 #include <imtauth/CPartyRoleInfo.h>
 #include <imtauth/CPartyRoleTemplateSyncComp.h>
 #include <imtauth/CRole.h>
@@ -1952,6 +1954,42 @@ private:
 };
 
 
+/**
+	The contract manager keeping the events it publishes.
+*/
+class CTestContractManagerComp: public imtauth::CContractManagerComp
+{
+public:
+	typedef imtauth::CContractManagerComp BaseClass;
+
+	I_BEGIN_COMPONENT(CTestContractManagerComp);
+	I_END_COMPONENT;
+
+	QStringList TakeEventTypes()
+	{
+		QStringList retVal;
+		for (const QVariantMap& event : std::as_const(m_events)){
+			retVal << event.value(imtauth::TenantEvent::s_type).toString();
+		}
+
+		m_events.clear();
+
+		return retVal;
+	}
+
+	// reimplemented (istd::IChangeable)
+	virtual void EndChanges(const ChangeSet& changeSet) override
+	{
+		m_events += imtauth::TenantEvent::GetEvents(changeSet);
+
+		BaseClass::EndChanges(changeSet);
+	}
+
+private:
+	QList<QVariantMap> m_events;
+};
+
+
 class CContractFixture
 {
 public:
@@ -1973,6 +2011,18 @@ public:
 		roleCatalog->SetFactory("RoleFactory", &partyRoleFactory);
 		roleCatalog->InitComponent();
 		roleCatalog->SetCollections(&partyRoles.GetImpl(), &organizationRoles.GetImpl(), &bindings.GetImpl());
+		typeCollection->InitComponent();
+		supply->SetTypeId("supply");
+		supply->SetName(QStringLiteral("Supply"));
+		supply->SetLinkScheme(imtauth::IContractTypeInfo::LS_STAR);
+		supply->SetStarRoleId("partnerRole");
+		supply->SetRoleSlots({{"partnerRole", 1, 1}});
+		supply->InitComponent();
+		typeCatalog->InsertMultiRef("SystemTypes", supply);
+		typeCatalog->SetRef("TypeCollection", typeCollection);
+		typeCatalog->SetFactory("TypeFactory", &typeFactory);
+		typeCatalog->SetRef("PartyRoleCatalog", roleCatalog);
+		typeCatalog->InitComponent();
 		tenantManager->SetRef("TenantCollection", tenantCollection);
 		tenantManager->SetFactory("TenantFactory", &tenantFactory);
 		tenantManager->InitComponent();
@@ -1986,6 +2036,7 @@ public:
 		manager->SetRef("EventCollection", events);
 		manager->SetRef("SnapshotCollection", snapshots);
 		manager->SetRef("PartyRoleCatalog", roleCatalog);
+		manager->SetRef("ContractTypeCatalog", typeCatalog);
 		manager->SetRef("OrganizationRoleCollection", organizationRoles);
 		manager->SetRef("TenantEntityBindingManager", bindings);
 		manager->SetFactory("ContractFactory", &contractFactory);
@@ -2028,11 +2079,38 @@ public:
 		return contracts->AddObject("Contract", contract, contract.GetContractId());
 	}
 
-	icomp::TSimSharedComponentPtr<CTestCollectionComp> contracts, privateRecords, events, snapshots, tenantCollection, partyRoles;
+	/**
+		The contract is concluded under the framework and signed: the parties are told of the permissions.
+	*/
+	void SignUnderFramework(const QByteArray& contractId, const QByteArray& frameworkId)
+	{
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		QVERIFY(contracts->GetObjectData(contractId, dataPtr));
+		imtauth::IContractInfo* contractPtr = dynamic_cast<imtauth::IContractInfo*>(dataPtr.GetPtr());
+		QVERIFY(contractPtr != nullptr);
+		if (!frameworkId.isEmpty()){
+			imtauth::IContractInfo::Reference reference;
+			reference.contractId = frameworkId;
+			reference.type = imtauth::IContractInfo::RT_FRAMEWORK;
+			contractPtr->SetReferences({reference});
+		}
+		contractPtr->SetSubmittedAt(QDateTime::currentDateTimeUtc().addSecs(-60));
+		contractPtr->SetSignedAt(QDateTime::currentDateTimeUtc().addSecs(-60));
+		QVERIFY(contracts->SetObjectData(contractId, *contractPtr));
+	}
+
+	icomp::TSimSharedComponentPtr<CTestCollectionComp> contracts, privateRecords, events, snapshots, partyRoles;
+	// Followed by the synchronization of the templates
+	icomp::TSimSharedComponentPtr<CTestModelCollectionComp> tenantCollection;
 	// A system role of the parties: every organization sets its own template of it
 	icomp::TSimSharedComponentPtr<imtauth::CPartyRoleInfoComp> partner;
 	icomp::TSimComponentsFactory<imtauth::CPartyRoleInfoComp> partyRoleFactory;
 	icomp::TSimSharedComponentPtr<CTestRoleCatalogComp> roleCatalog;
+	// A system type of the contracts: every organization may set its own roles of the parties for it
+	icomp::TSimSharedComponentPtr<imtauth::CContractTypeInfoComp> supply;
+	icomp::TSimComponentsFactory<imtauth::CContractTypeInfoComp> typeFactory;
+	icomp::TSimSharedComponentPtr<CTestCollectionComp> typeCollection;
+	icomp::TSimSharedComponentPtr<imtauth::CContractTypeCatalogComp> typeCatalog;
 	icomp::TSimSharedComponentPtr<CTestModelCollectionComp> organizationRoles;
 	icomp::TSimSharedComponentPtr<CTestBindingManagerComp> bindings;
 	icomp::TSimSharedComponentPtr<imtauth::CTenantManagerComp> tenantManager;
@@ -2040,7 +2118,7 @@ public:
 	icomp::TSimComponentsFactory<imtauth::CContractInfoComp> contractFactory;
 	icomp::TSimComponentsFactory<imtauth::CContractEventInfoComp> eventFactory;
 	icomp::TSimComponentsFactory<imtauth::CContractPartyPrivateInfoComp> privateFactory;
-	icomp::TSimSharedComponentPtr<imtauth::CContractManagerComp> manager;
+	icomp::TSimSharedComponentPtr<CTestContractManagerComp> manager;
 };
 }
 
@@ -2279,6 +2357,15 @@ void COrganizationLookupTest::testContracts_TemplateGivenToManyFollowsTheRole()
 	QCOMPARE(fixture.manager->GetContract(second)->GetAllocations().size(), 1);
 	QVERIFY(fixture.manager->GetContract(second)->GetAllocations().first().permissionIds.isEmpty());
 
+	// The template moved to another product gives nothing in this one any more: what it gave here is taken back
+	fixture.roleCatalog->Put("subscriber", tenantId, "ProLife", {"/Product/View"}, false);
+	QVERIFY2(fixture.manager->ApplyRoleTemplate(actor, "subscriber", results, error), qPrintable(error));
+	QCOMPARE(fixture.manager->GetContract(second)->GetAllocations().first().permissionIds, QByteArrayList({"/Product/View"}));
+	fixture.roleCatalog->Put("subscriber", tenantId, "Puma", {"/Product/View"}, false);
+	QVERIFY2(fixture.manager->ApplyRoleTemplate(actor, "subscriber", results, error), qPrintable(error));
+	QCOMPARE(int(results.first().status), int(imtauth::ContractAllocationResult::RS_DONE));
+	QVERIFY(fixture.manager->GetContract(second)->GetAllocations().first().permissionIds.isEmpty());
+
 	QVERIFY(!fixture.manager->ApplyRoleTemplate(actor, "foreign", results, error));
 }
 
@@ -2392,12 +2479,191 @@ void COrganizationLookupTest::testContracts_TemplateFollowsTheRolesOfTheOrganiza
 	fixture.roleCatalog->PutOrganizationRole("unused", tenantId, "ProLife", {"/OtherProduct/Edit"});
 	QCOMPARE(fixture.events->GetElementIds().size(), eventCount);
 
-	// The role is removed: it leaves the template, and the allocation gives nothing any more
+	// A role included by the role given changes: the allocation follows it too, without a change of the role given
+	fixture.roleCatalog->PutOrganizationRole("included", tenantId, "ProLife", {"/OtherProduct/Edit"});
+	fixture.roleCatalog->PutOrganizationRole("subscriber.org", tenantId, "ProLife", {"/Product/View"}, {"included"});
+	QCOMPARE(fixture.manager->GetContract(contractId)->GetAllocations().first().permissionIds, QByteArrayList({"/OtherProduct/Edit", "/Product/View"}));
+	fixture.roleCatalog->PutOrganizationRole("included", tenantId, "ProLife", {});
+	QCOMPARE(fixture.manager->GetContract(contractId)->GetAllocations().first().permissionIds, QByteArrayList({"/Product/View"}));
+
+	// Removed with its binding, as the server removes a role: the included role leaves the allocation
+	fixture.roleCatalog->PutOrganizationRole("included", tenantId, "ProLife", {"/OtherProduct/Edit"});
+	QCOMPARE(fixture.manager->GetContract(contractId)->GetAllocations().first().permissionIds.size(), 2);
+	QVERIFY(fixture.bindings->RemoveBinding(tenantId, "Roles", "included"));
+	QVERIFY(fixture.organizationRoles->RemoveElements({"included"}));
+	QCOMPARE(fixture.manager->GetContract(contractId)->GetAllocations().first().permissionIds, QByteArrayList({"/Product/View"}));
+
+	// The role given is removed with its binding: no user tells its organization, it leaves the template all the same
+	QVERIFY(fixture.bindings->RemoveBinding(tenantId, "Roles", "subscriber.org"));
 	QVERIFY(fixture.organizationRoles->RemoveElements({"subscriber.org"}));
 	QVERIFY(fixture.roleCatalog->GetRole("subscriber")->GetGrantedRoleIds().isEmpty());
 	QVERIFY(fixture.manager->GetContract(contractId)->GetAllocations().first().permissionIds.isEmpty());
 }
 
+
+
+void COrganizationLookupTest::testContracts_TemplateFollowsTheFrameworkFirst()
+{
+	// The contract under the framework comes first in the collection, then last: the framework is given first either way
+	for (bool isFrameworkFirst : {false, true}){
+		CContractFixture fixture;
+		fixture.AddSnapshot("ProLife");
+		const QByteArray tenantId = "11111111-1111-4111-8111-111111111111";
+		const imtauth::ContractActor actor = {tenantId, "user", QStringLiteral("User"), "ProLife"};
+		fixture.roleCatalog->Put("subscriber", tenantId, "ProLife", {"/Product/View"}, false);
+
+		const QByteArray first = fixture.Add("ProLife", "subscriber");
+		const QByteArray second = fixture.Add("ProLife", "subscriber");
+		const QByteArray framework = isFrameworkFirst ? first : second;
+		const QByteArray underFramework = isFrameworkFirst ? second : first;
+		fixture.SignUnderFramework(framework, QByteArray());
+		fixture.SignUnderFramework(underFramework, framework);
+
+		// Given to both at once: the contract under the framework is given once the framework gives the permissions
+		imtauth::IContractInfo::Allocation byTemplate;
+		byTemplate.templateRoleId = "subscriber";
+		imtauth::ContractAllocationResults results;
+		QString error;
+		QVERIFY2(fixture.manager->GiveAllocations(actor, byTemplate, {{underFramework, "partner"}, {framework, "partner"}}, results, error), qPrintable(error));
+		QCOMPARE(results.size(), 2);
+		QCOMPARE(results[0].contractId, underFramework);
+		for (const imtauth::ContractAllocationResult& result : std::as_const(results)){
+			QVERIFY2(result.status == imtauth::ContractAllocationResult::RS_DONE, qPrintable(result.errorMessage));
+		}
+		QCOMPARE(fixture.manager->TakeEventTypes().count(imtauth::TenantEvent::s_contractPermissionsReceived), 2);
+
+		// The template grows: the framework gives more first, the contract under it follows
+		fixture.roleCatalog->Put("subscriber", tenantId, "ProLife", {"/Product/View", "/OtherProduct/Edit"}, false);
+		QVERIFY2(fixture.manager->ApplyRoleTemplate(actor, "subscriber", results, error), qPrintable(error));
+		QCOMPARE(results.size(), 2);
+		for (const imtauth::ContractAllocationResult& result : std::as_const(results)){
+			QVERIFY2(result.status == imtauth::ContractAllocationResult::RS_DONE, qPrintable(result.errorMessage));
+		}
+		QCOMPARE(fixture.manager->GetContract(underFramework)->GetAllocations().first().permissionIds, QByteArrayList({"/OtherProduct/Edit", "/Product/View"}));
+		QCOMPARE(fixture.manager->TakeEventTypes().count(imtauth::TenantEvent::s_contractPermissionsReceived), 2);
+
+		// Only taken away, the permissions are withdrawn, not received
+		fixture.roleCatalog->Put("subscriber", tenantId, "ProLife", {"/Product/View"}, false);
+		QVERIFY2(fixture.manager->ApplyRoleTemplate(actor, "subscriber", results, error), qPrintable(error));
+		QCOMPARE(fixture.manager->GetContract(underFramework)->GetAllocations().first().permissionIds, QByteArrayList({"/Product/View"}));
+		const QStringList eventTypes = fixture.manager->TakeEventTypes();
+		QCOMPARE(eventTypes.count(imtauth::TenantEvent::s_contractPermissionsWithdrawn), 2);
+		QCOMPARE(eventTypes.count(imtauth::TenantEvent::s_contractPermissionsReceived), 0);
+	}
+}
+
+
+void COrganizationLookupTest::testContracts_TemplateFollowsThePermissionsOfTheOrganization()
+{
+	CContractFixture fixture;
+	fixture.AddSnapshot("ProLife");
+	const QByteArray tenantId = "11111111-1111-4111-8111-111111111111";
+	const imtauth::ContractActor actor = {tenantId, "user", QStringLiteral("User"), "ProLife"};
+	QVERIFY(fixture.tenantManager->SetTenantPermissions(tenantId, {"/Product/View"}));
+	fixture.roleCatalog->Put("subscriber", tenantId, "ProLife", {"/Product/View", "/OtherProduct/Edit"}, false);
+
+	icomp::TSimSharedComponentPtr<imtauth::CPartyRoleTemplateSyncComp> sync;
+	sync->SetRef("OrganizationRoleCollection", fixture.organizationRoles);
+	sync->SetRef("TenantCollection", fixture.tenantCollection);
+	sync->SetRef("PartyRoleCatalog", fixture.roleCatalog);
+	sync->SetRef("ContractManager", fixture.manager);
+	sync->SetRef("TenantEntityBindingManager", fixture.bindings);
+	sync->SetRef("TenantManager", fixture.tenantManager);
+	sync->InitComponent();
+
+	// The organization may not give a permission of the role: it stays out
+	const QByteArray contractId = fixture.Add("ProLife", "subscriber");
+	imtauth::IContractInfo::Allocation byTemplate;
+	byTemplate.granteeTenantId = "partner";
+	byTemplate.templateRoleId = "subscriber";
+	QString error;
+	QVERIFY2(fixture.manager->GiveAllocation(actor, contractId, byTemplate, error), qPrintable(error));
+	QCOMPARE(fixture.manager->GetContract(contractId)->GetAllocations().first().permissionIds, QByteArrayList({"/Product/View"}));
+
+	// Now it may: the allocation gets it without a change of the roles
+	QVERIFY(fixture.tenantManager->SetTenantPermissions(tenantId, {"/Product/View", "/OtherProduct/Edit"}));
+	QCOMPARE(fixture.manager->GetContract(contractId)->GetAllocations().first().permissionIds, QByteArrayList({"/OtherProduct/Edit", "/Product/View"}));
+
+	// And not any more: the allocation loses it
+	QVERIFY(fixture.tenantManager->SetTenantPermissions(tenantId, {"/OtherProduct/Edit"}));
+	QCOMPARE(fixture.manager->GetContract(contractId)->GetAllocations().first().permissionIds, QByteArrayList({"/OtherProduct/Edit"}));
+}
+
+
+void COrganizationLookupTest::testContracts_SystemTypeTakesTheRolesOfTheOrganization()
+{
+	CContractFixture fixture;
+	const QByteArray tenantId = "11111111-1111-4111-8111-111111111111";
+	const imtauth::ContractActor actor = {tenantId, "user", QStringLiteral("User"), "ProLife"};
+	imtauth::CPartyRoleInfo buyer;
+	buyer.SetRoleId("buyer");
+	buyer.SetName(QStringLiteral("Buyer"));
+	buyer.SetOwnerTenantId(tenantId);
+	fixture.roleCatalog->PutRole(buyer);
+	imtauth::CPartyRoleInfo theirs;
+	theirs.SetRoleId("theirs");
+	theirs.SetName(QStringLiteral("Theirs"));
+	theirs.SetOwnerTenantId("other");
+	fixture.roleCatalog->PutRole(theirs);
+
+	// The organization sets its own roles of the parties; the system type and the other organizations keep the system ones
+	const imtauth::IContractInfo::RoleSlots ownSlots = {{"partnerRole", 1, 1}, {"buyer", 1, 0}};
+	QString error;
+	QVERIFY2(fixture.typeCatalog->SetTypeRoles(tenantId, "supply", ownSlots, "buyer", error), qPrintable(error));
+	imtauth::IContractTypeInfoUniquePtr ownTypePtr = fixture.typeCatalog->GetTenantType(tenantId, "supply");
+	QVERIFY(ownTypePtr.IsValid());
+	QCOMPARE(ownTypePtr->GetRoleSlots(), ownSlots);
+	QCOMPARE(ownTypePtr->GetStarRoleId(), QByteArray("buyer"));
+	QCOMPARE(ownTypePtr->GetName(), QStringLiteral("Supply"));
+	QVERIFY(ownTypePtr->GetOwnerTenantId().isEmpty());
+	QCOMPARE(fixture.typeCatalog->GetTenantType("other", "supply")->GetRoleSlots().size(), 1);
+	QCOMPARE(fixture.typeCatalog->GetType("supply")->GetStarRoleId(), QByteArray("partnerRole"));
+
+	// The list of the organization has the system type once, with its roles, and no record of them
+	bool isRead = false;
+	const imtauth::ContractTypeInfoList types = fixture.typeCatalog->GetTypes(tenantId, true, &isRead);
+	QVERIFY(isRead);
+	QCOMPARE(types.size(), 1);
+	QCOMPARE(types.first()->GetTypeId(), QByteArray("supply"));
+	QCOMPARE(types.first()->GetRoleSlots(), ownSlots);
+
+	// The record of the roles is no type: it is neither read, changed nor archived as one
+	const QByteArray recordId = QByteArray("supply@") + tenantId;
+	QVERIFY(fixture.typeCatalog->GetType(recordId) == nullptr);
+	QVERIFY(fixture.typeCatalog->GetTenantType(tenantId, recordId) == nullptr);
+	QVERIFY(!fixture.typeCatalog->SetTypeArchived(tenantId, recordId, true, error));
+	imtauth::CContractTypeInfo record;
+	record.SetTypeId(recordId);
+	record.SetName(QStringLiteral("Renamed"));
+	record.SetOwnerTenantId(tenantId);
+	QVERIFY(!fixture.typeCatalog->UpdateType(record, error));
+	QVERIFY(!fixture.typeCatalog->SetTypeRoles(tenantId, recordId, ownSlots, "buyer", error));
+
+	// Refused: a role of another organization, a role twice, a center of the links that is not one of the roles, a type of an organization
+	QVERIFY(!fixture.typeCatalog->SetTypeRoles(tenantId, "supply", {{"theirs", 1, 1}}, "theirs", error));
+	QVERIFY(!fixture.typeCatalog->SetTypeRoles(tenantId, "supply", {{"buyer", 1, 1}, {"buyer", 0, 1}}, "buyer", error));
+	QVERIFY(!fixture.typeCatalog->SetTypeRoles(tenantId, "supply", {{"buyer", 1, 1}}, "partnerRole", error));
+	QVERIFY(!fixture.typeCatalog->SetTypeRoles(tenantId, "unknown", ownSlots, "buyer", error));
+	QCOMPARE(fixture.typeCatalog->GetTenantType(tenantId, "supply")->GetRoleSlots(), ownSlots);
+
+	// A contract of the type takes the roles its initiator set
+	imtauth::CContractInfo draft;
+	draft.SetName(QStringLiteral("Supply of the organization"));
+	draft.SetTypeId("supply");
+	const QByteArray contractId = fixture.manager->CreateContract(actor, draft, error);
+	QVERIFY2(!contractId.isEmpty(), qPrintable(error));
+	QCOMPARE(fixture.manager->GetContract(contractId)->GetRoleSlots(), ownSlots);
+
+	// The roles of the system again: the record is gone, the contract keeps the roles it took
+	QVERIFY2(fixture.typeCatalog->ResetTypeRoles(tenantId, "supply", error), qPrintable(error));
+	QCOMPARE(fixture.typeCatalog->GetTenantType(tenantId, "supply")->GetRoleSlots(), fixture.typeCatalog->GetType("supply")->GetRoleSlots());
+	QVERIFY(fixture.typeCollection->GetElementIds().isEmpty());
+	QCOMPARE(fixture.manager->GetContract(contractId)->GetRoleSlots(), ownSlots);
+
+	// Setting the roles of the system type keeps no record either
+	QVERIFY2(fixture.typeCatalog->SetTypeRoles(tenantId, "supply", {{"partnerRole", 1, 1}}, "partnerRole", error), qPrintable(error));
+	QVERIFY(fixture.typeCollection->GetElementIds().isEmpty());
+}
 
 
 void COrganizationLookupTest::testContracts_SystemRoleHasTheTemplateOfEachOrganization()

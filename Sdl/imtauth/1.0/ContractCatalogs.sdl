@@ -91,6 +91,8 @@ type ContractType {
 	allocationTemplates: [ContractAllocationTemplate]
 	isArchived: Boolean
 	isSystem: Boolean
+	# A system type with the roles of the parties the organization set for it
+	hasOwnRoles: Boolean
 }
 
 input ContractTypeInput {
@@ -108,6 +110,8 @@ input ContractTypeInput {
 	renewalNoticeDays: Int
 	terminationNoticeDays: Int
 	allocationTemplates: [ContractAllocationTemplateInput]
+	# A system type gets back its own roles of the parties for the organization
+	resetRoles: Boolean
 }
 
 input ContractCatalogInput {

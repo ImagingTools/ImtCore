@@ -39,9 +39,15 @@ protected:
 	};
 
 	/**
-		The roles of the organization in the product, read at once; an included role of another organization adds nothing.
+		The roles of the organization in the product; an included role of another organization or product adds nothing.
+		\param roleIdsPtr [optional] Only these roles, in this order: the others are not read. All roles of the organization when null.
 	*/
-	bool ReadOrganizationRoles(const QByteArray& tenantId, const QByteArray& productId, QList<OrganizationRole>& roles, QString& errorMessage) const;
+	bool ReadOrganizationRoles(
+				const QByteArray& tenantId,
+				const QByteArray& productId,
+				QList<OrganizationRole>& roles,
+				QString& errorMessage,
+				const QByteArrayList* roleIdsPtr = nullptr) const;
 
 protected:
 	I_REF(ITenantEntityBindingManager, m_bindingManagerCompPtr);

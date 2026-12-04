@@ -182,6 +182,7 @@ public:
 	/**
 		The template of a role of the organization of the actor changed: every allocation it gave by the template
 		in the contracts of the product of the actor takes the permissions of the template now.
+		A template of another product gives nothing in the product of the actor: its allocations there are emptied.
 		The allocations of ended contracts stay as they were.
 		\return False when nothing was tried, e.g. the role is not one of the organization of the actor.
 	*/
@@ -190,8 +191,13 @@ public:
 	/**
 		The roles of the organization of the actor in its product a role of the parties may give to the parties in it,
 		sorted by the name.
+		\param roleIdsPtr [optional] Only these roles; the others are not read. All of them when null.
 	*/
-	virtual bool GetGrantableRoles(const ContractActor& actor, ContractGrantableRoles& roles, QString& errorMessage) const = 0;
+	virtual bool GetGrantableRoles(
+				const ContractActor& actor,
+				ContractGrantableRoles& roles,
+				QString& errorMessage,
+				const QByteArrayList* roleIdsPtr = nullptr) const = 0;
 
 	/**
 		The organization of the actor takes back permissions it gave.

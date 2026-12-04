@@ -26,7 +26,10 @@ private slots:
 	void testContracts_TemplateIsGivenOnSigning();
 	void testContracts_TemplateGivesTheRolesOfTheOrganization();
 	void testContracts_TemplateFollowsTheRolesOfTheOrganization();
+	void testContracts_TemplateFollowsTheFrameworkFirst();
+	void testContracts_TemplateFollowsThePermissionsOfTheOrganization();
 	void testContracts_SystemRoleHasTheTemplateOfEachOrganization();
+	void testContracts_SystemTypeTakesTheRolesOfTheOrganization();
 	// Memberships
 	void testFindMembership_LoadsOnlyTheCandidate();
 	void testFindMembership_CollectionWithoutFilters_FindsTheRightOne();

@@ -69,9 +69,10 @@ protected:
 				QString& errorMessage) const override;
 
 private:
-	QByteArray GetLanguageId(const ::imtgql::CGqlRequest& gqlRequest) const;
 	/// The organization and the user of the request, working in the product
 	imtauth::ContractActor CreateActor(const ::imtgql::CGqlRequest& gqlRequest, const QByteArray& tenantId, const QByteArray& productId) const;
+	/// The allocations given by the template of the role in the product of the actor follow it; the changed ones are counted, the refused ones described
+	void ApplyTemplate(const imtauth::ContractActor& actor, const QByteArray& roleId, int& changedCount, QList<QString>& failedMessages) const;
 
 private:
 	I_REF(imtauth::IPartyRoleCatalog, m_roleCatalogCompPtr);

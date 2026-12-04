@@ -86,8 +86,9 @@
         <Element ComponentName="SaveContractType" X="1350" Y="2550" Note=""/>
         <Element ComponentName="SetContractTypeArchived" X="150" Y="2700" Note=""/>
         <Element ComponentName="GetDirectoryProfile" X="450" Y="2700" Note=""/>
-        <Element ComponentName="SearchDirectory" X="750" Y="2700" Note=""/>
+        <Element ComponentName="DirectoryProfilesList" X="750" Y="2700" Note=""/>
         <Element ComponentName="SetDirectoryProfile" X="1050" Y="2700" Note=""/>
+        <Element ComponentName="GetPartyRoleGrantableRoles" X="150" Y="2850" Note=""/>
     </PositionMap>
     <EmbeddedRegistries/>
 </Acf>
