@@ -23,11 +23,12 @@ TableCellDelegateBase {
 
 	property var cellTags: []
 
-	//! Circle size; the text keeps at least a half of the cell. Circles that do not fit are not shown, "+N" stands for them.
+	//! Circle size; the text keeps at least a half of the cell. Circles that do not fit are not shown, a pill with dots and the number stands for them.
 	readonly property real chipSize: sizeProbe.height
 	readonly property real chipsGap: tagsCellText.implicitWidth > 0 ? Style.spacingS : 0
 	readonly property real minTextWidth: Math.min(tagsCellText.implicitWidth, tagsCell.textSpace / 2)
-	readonly property real morePillWidth: tagsCell.chipSize * 2
+	// Three dots and the number; measured with the largest possible number so the pill does not change the fit.
+	readonly property real morePillWidth: Math.max(tagsCell.chipSize * 2, 3 * 4 + 3 * Style.spacingXS + moreCountProbe.width + Style.spacingS * 2)
 	readonly property real chipsSpace: tagsCell.textSpace - tagsCell.minTextWidth - tagsCell.chipsGap
 	readonly property int allFitCount: tagsCell.chipSize > 0 ? Math.max(0, Math.floor((tagsCell.chipsSpace + Style.spacingXS) / (tagsCell.chipSize + Style.spacingXS))) : 0
 	readonly property int partFitCount: tagsCell.chipSize > 0 ? Math.max(0, Math.floor((tagsCell.chipsSpace - tagsCell.morePillWidth) / (tagsCell.chipSize + Style.spacingXS))) : 0
@@ -193,6 +194,13 @@ TableCellDelegateBase {
 						color: Style.inactiveTextColor
 					}
 				}
+
+				BaseText {
+					anchors.verticalCenter: parent.verticalCenter
+					text: String(tagsCell.hiddenCount)
+					font.pixelSize: Style.fontSizeXS
+					color: Style.inactiveTextColor
+				}
 			}
 
 			MouseArea {
@@ -214,6 +222,14 @@ TableCellDelegateBase {
 				}
 			}
 		}
+	}
+
+	BaseText {
+		id: moreCountProbe
+
+		visible: false
+		text: String(tagsCell.cellTags.length)
+		font.pixelSize: Style.fontSizeXS
 	}
 
 	Timer {
