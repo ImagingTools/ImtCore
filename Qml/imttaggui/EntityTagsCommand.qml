@@ -72,14 +72,46 @@ Item {
 		return result
 	}
 
+	//! A document editor knows its document name, a collection view keeps it in the row of the table.
+	function getEntityName(entityId){
+		var view = entityTagsCommandRoot.view
+		if (!view){
+			return ""
+		}
+
+		if (view.documentName !== undefined){
+			return String(view.documentName)
+		}
+
+		var elements = view.table ? view.table.elements : null
+		if (!elements){
+			return ""
+		}
+
+		for (var i = 0; i < elements.getItemsCount(); i++){
+			if (String(elements.getData("id", i)) === entityId){
+				var name = elements.getData("name", i)
+				if (name === undefined || name === null || name === ""){
+					name = elements.getData("mainText", i)
+				}
+
+				return name ? String(name) : ""
+			}
+		}
+
+		return ""
+	}
+
 	function openDialog(){
 		if (entityTagsCommandRoot.entityType === "" || entityTagsCommandRoot.entityIds.length === 0){
 			return
 		}
 
+		var ids = entityTagsCommandRoot.toIdList(entityTagsCommandRoot.entityIds)
 		ModalDialogManager.openDialog(entityTagsDialogComp, {
 			entityType: entityTagsCommandRoot.entityType,
-			entityIds: entityTagsCommandRoot.toIdList(entityTagsCommandRoot.entityIds)
+			entityIds: ids,
+			entityName: ids.length === 1 ? entityTagsCommandRoot.getEntityName(ids[0]) : ""
 		})
 	}
 

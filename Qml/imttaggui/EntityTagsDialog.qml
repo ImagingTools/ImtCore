@@ -21,6 +21,9 @@ Dialog {
 	property string entityType: ""
 	property var entityIds: []
 
+	//! Name of the document the dialog is opened for; ignored when several documents are selected.
+	property string entityName: ""
+
 	property var initialTagIds: []
 	property bool tagsLoaded: false
 	property int pendingRequestCount: 0
@@ -58,6 +61,14 @@ Dialog {
 		}
 
 		return items
+	}
+
+	function headerText(){
+		if (entityTagsDialog.entityIds.length > 1){
+			return qsTr("%1 documents selected").arg(entityTagsDialog.entityIds.length)
+		}
+
+		return entityTagsDialog.entityName
 	}
 
 	function commonTagIds(){
@@ -176,7 +187,7 @@ Dialog {
 		Item {
 			id: tagsContent
 			width: entityTagsDialog.width
-			height: tagSelectPopup.height + hintText.height + 2 * Style.marginL
+			height: nameText.height + tagSelectPopup.height + hintText.height + 2 * Style.marginL + Style.marginS
 
 			function getSelectedIds(){
 				return tagSelectPopup.dataProvider.getSelectedIds()
@@ -199,10 +210,23 @@ Dialog {
 				}
 			}
 
-			TagSelectPopup {
-				id: tagSelectPopup
+			BaseText {
+				id: nameText
 				anchors.top: parent.top
 				anchors.topMargin: Style.marginL
+				anchors.left: parent.left
+				anchors.leftMargin: Style.marginL
+				anchors.right: parent.right
+				anchors.rightMargin: Style.marginL
+				text: entityTagsDialog.headerText()
+				textFormat: Text.PlainText
+				elide: Text.ElideRight
+			}
+
+			TagSelectPopup {
+				id: tagSelectPopup
+				anchors.top: nameText.bottom
+				anchors.topMargin: Style.marginS
 				anchors.left: parent.left
 				anchors.leftMargin: Style.marginL
 				anchors.right: parent.right
