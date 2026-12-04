@@ -9,9 +9,6 @@ import imtcolgui 1.0
 	\inqmlmodule imttaggui
 	\brief Wrapping row of tag chips, e.g. for a collection cell.
 
-	Chips have a cross by default (\c removable). Set \c entityType and \c entityId to let the row remove
-	the tag on the server itself, then refresh the panel on \c tagRemoved().
-
 	\c tags is an array of objects with \c id, \c name, \c color and \c isSystem,
 	as produced by EntityTagsProvider.getTags().
 */
@@ -21,36 +18,10 @@ Flow {
 
 	property var tags: []
 
-	property string context: ""
+	//! Shows a cross at every chip; a click emits tagRemoveRequested(tagId).
+	property bool removable: false
 
-	//! With both set, a click on a cross removes the tag from the entity on the server.
-	property string entityType: ""
-	property string entityId: ""
-
-	//! Shows a cross at every chip.
-	property bool removable: true
-
-	//! Emitted on a click on a cross, and also after the server removed the tag if entityType and entityId are set.
 	signal tagRemoveRequested(string tagId)
-	signal tagRemoved()
-
-	function removeTag(tagId){
-		tagChipRowRoot.tagRemoveRequested(tagId)
-
-		if (tagChipRowRoot.entityType !== "" && tagChipRowRoot.entityId !== ""){
-			tagsEditor.removeTags(tagChipRowRoot.entityType, [tagChipRowRoot.entityId], [tagId])
-		}
-	}
-
-	EntityTagsEditor {
-		id: tagsEditor
-		visible: false
-		context: tagChipRowRoot.context
-
-		onChanged: {
-			tagChipRowRoot.tagRemoved()
-		}
-	}
 
 	spacing: Style.spacingS
 
@@ -64,7 +35,7 @@ Flow {
 			removable: tagChipRowRoot.removable
 
 			onRemoveClicked: {
-				tagChipRowRoot.removeTag(String(modelData.id))
+				tagChipRowRoot.tagRemoveRequested(String(modelData.id))
 			}
 		}
 	}
