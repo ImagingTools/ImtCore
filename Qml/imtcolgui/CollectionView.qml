@@ -78,6 +78,9 @@ Item {
 	signal tableViewParamsAccepted();
 
 	signal commandActivated(string commandId);
+
+	//! A cross of a tag chip in a row was clicked; the owner removes the tag from the entity.
+	signal itemTagRemoveRequested(string entityId, string tagId)
 	
 	LocalizationEvent {
 		onLocalizationChanged: {
@@ -253,7 +256,11 @@ Item {
 	Component {
 		id: itemTagsCellComp
 
-		TableCellTagsDelegate {}
+		TableCellTagsDelegate {
+			onTagRemoveRequested: {
+				root.itemTagRemoveRequested(entityId, tagId)
+			}
+		}
 	}
 
 	function getSelectedIds(){

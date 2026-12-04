@@ -19,7 +19,18 @@ Rectangle {
 	property string tagColor: "ededed"
 	property bool isSystem: false
 
-	width: chipText.width + Style.paddingM * 2
+	//! A collapsible chip is a plain circle until the mouse is over it.
+	property bool collapsible: false
+
+	//! A removable chip shows a cross at the right while it is expanded.
+	property bool removable: false
+
+	readonly property bool expanded: !tagChipRoot.collapsible || chipMouseArea.containsMouse
+	readonly property color textColor: tagChipRoot.isDarkColor(tagChipRoot.tagColor) ? "white" : "black"
+
+	signal removeClicked()
+
+	width: tagChipRoot.expanded ? chipRow.width + Style.paddingM * 2 : tagChipRoot.height
 	height: chipText.height + Style.paddingS
 	radius: height / 2
 	color: "#" + tagChipRoot.tagColor
@@ -38,12 +49,47 @@ Rectangle {
 		return (red * 299 + green * 587 + blue * 114) / 1000 < 150
 	}
 
-	BaseText {
-		id: chipText
+	MouseArea {
+		id: chipMouseArea
+
+		anchors.fill: parent
+		hoverEnabled: tagChipRoot.collapsible
+		acceptedButtons: Qt.NoButton
+	}
+
+	Row {
+		id: chipRow
+
 		anchors.centerIn: parent
-		text: tagChipRoot.isSystem ? tagChipRoot.tagName + " •" : tagChipRoot.tagName
-		textFormat: Text.PlainText
-		font.pixelSize: Style.fontSizeXS
-		color: tagChipRoot.isDarkColor(tagChipRoot.tagColor) ? "white" : "black"
+		spacing: Style.spacingXS
+		visible: tagChipRoot.expanded
+
+		BaseText {
+			id: chipText
+
+			text: tagChipRoot.isSystem ? tagChipRoot.tagName + " •" : tagChipRoot.tagName
+			textFormat: Text.PlainText
+			font.pixelSize: Style.fontSizeXS
+			color: tagChipRoot.textColor
+		}
+
+		BaseText {
+			id: removeText
+
+			visible: tagChipRoot.removable
+			text: "✕"
+			font.pixelSize: Style.fontSizeXS
+			color: tagChipRoot.textColor
+
+			MouseArea {
+				anchors.fill: parent
+				anchors.margins: -2
+				cursorShape: Qt.PointingHandCursor
+
+				onClicked: {
+					tagChipRoot.removeClicked()
+				}
+			}
+		}
 	}
 }

@@ -21,6 +21,9 @@ TableCellDelegateBase {
 	//! More tags than that collapse into "+N".
 	property int maxChips: 3
 
+	//! Emitted when the cross of a chip is clicked.
+	signal tagRemoveRequested(string entityId, string tagId)
+
 	property var cellTags: []
 	property var visibleTags: []
 
@@ -33,6 +36,19 @@ TableCellDelegateBase {
 	function cellTextValue(){
 		var value = tagsCell.getValue()
 		return (value === undefined || value === null || typeof value === "object") ? "" : String(value)
+	}
+
+	function removeTag(tagId){
+		if (tagId === "" || !tagsCell.table || !tagsCell.table.elements){
+			return
+		}
+
+		var entityId = String(tagsCell.table.elements.getData("id", tagsCell.rowIndex) || "")
+		if (entityId === ""){
+			return
+		}
+
+		tagsCell.tagRemoveRequested(entityId, tagId)
 	}
 
 	function readTags(){
@@ -51,6 +67,7 @@ TableCellDelegateBase {
 			var count = tagsModel && tagsModel.getItemsCount ? tagsModel.getItemsCount() : 0
 			for (var i = 0; i < count; i++){
 				tags.push({
+					id: String(tagsModel.getData("id", i) || ""),
 					name: String(tagsModel.getData("name", i) || ""),
 					color: String(tagsModel.getData("color", i) || "ededed"),
 					isSystem: tagsModel.getData("isSystem", i) === true
@@ -112,6 +129,12 @@ TableCellDelegateBase {
 				tagName: String(modelData.name)
 				tagColor: String(modelData.color)
 				isSystem: modelData.isSystem === true
+				collapsible: true
+				removable: true
+
+				onRemoveClicked: {
+					tagsCell.removeTag(String(modelData.id))
+				}
 			}
 		}
 
