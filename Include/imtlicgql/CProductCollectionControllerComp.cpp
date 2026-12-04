@@ -2,24 +2,28 @@
 #include <imtlicgql/CProductCollectionControllerComp.h>
 
 // Qt includes
-#include <QtCore/QFile>
 #include <QtCore/QMap>
-#include <QtCore/QTemporaryDir>
+#include <QtCore/QUuid>
 
 // ACF includes
 #include <istd/TDelPtr.h>
+#include <ilog/CMessageContainer.h>
 #include <iprm/CParamsSet.h>
 #include <idoc/IDocumentMetaInfo.h>
 
 // ImtCore includes
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/ImtCollection.h>
 #include <GeneratedFiles/imtlicsdl/SDL/1.0/CPP/Products.h>
+#include <imtauth/CTenantFilterParam.h>
 #include <imtbase/CComplexCollectionFilter.h>
+#include <imtcol/CDocumentIdFilter.h>
 #include <imtlic/CLicenseDefinition.h>
 #include <imtlic/CProductInfo.h>
 #include <imtlic/IFeatureInfo.h>
 #include <imtlicgql/imtlicgql.h>
+#include <imtgql/imtgql.h>
 #include <imtlicgql/ProductRepresentation.h>
+#include <imtservergql/DocumentSharing.h>
 
 
 namespace imtlicgql
@@ -34,25 +38,125 @@ sdl::V1_0::imtbase::CImportObjectPayload CProductCollectionControllerComp::OnImp
 			const ::imtgql::CGqlRequest& gqlRequest,
 			QString& errorMessage) const
 {
-	if (!CanImportProduct(importObjectRequest, errorMessage)){
-		SendErrorMessage(0, errorMessage, "CProductCollectionControllerComp");
-
-		sdl::V1_0::imtbase::CImportObjectPayload response;
-		response.success = false;
-
-		return response;
-	}
-
 	sdl::V1_0::imtbase::CImportObjectPayload response = BaseClass::OnImportObject(importObjectRequest, gqlRequest, errorMessage);
 	if (response.success && *response.success && response.objectId){
-		WriteImportedFeatures(*response.objectId);
+		WriteImportedFeatures(*response.objectId, gqlRequest);
 	}
 
 	return response;
 }
 
 
-void CProductCollectionControllerComp::WriteImportedFeatures(const QByteArray& objectId) const
+bool CProductCollectionControllerComp::PrepareImportedObject(const imtgql::CGqlRequest& gqlRequest, istd::IChangeable& object, QString& errorMessage) const
+{
+	imtlic::IProductInfo* productInfoPtr = dynamic_cast<imtlic::IProductInfo*>(&object);
+	if (productInfoPtr == nullptr){
+		return true;
+	}
+
+	const QString readErrorMessage = QStringLiteral("The product catalog could not be read, the product is not imported");
+
+	// One product id names one product of the tenant: the import creates products, it does not replace them.
+	QByteArrayList tenantProductIds;
+	if (!SelectElementIds(*m_objectCollectionCompPtr, QByteArrayList(), &gqlRequest, tenantProductIds)){
+		errorMessage = readErrorMessage;
+
+		return false;
+	}
+
+	const QByteArray productId = productInfoPtr->GetProductId();
+	for (const imtbase::ICollectionInfo::Id& objectId : tenantProductIds){
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		if (m_objectCollectionCompPtr->GetObjectData(objectId, dataPtr)){
+			const imtlic::IProductInfo* tenantProductInfoPtr = dynamic_cast<const imtlic::IProductInfo*>(dataPtr.GetPtr());
+			if (tenantProductInfoPtr != nullptr && tenantProductInfoPtr->GetProductId() == productId){
+				errorMessage = QStringLiteral("The product '%1' already exists").arg(QString::fromUtf8(productId));
+
+				return false;
+			}
+		}
+	}
+
+	imtbase::IObjectCollection* featureCollectionPtr = productInfoPtr->GetFeatures();
+	const QByteArrayList featureUuids = featureCollectionPtr != nullptr ? featureCollectionPtr->GetElementIds() : QByteArrayList();
+	if (featureUuids.isEmpty()){
+		return true;
+	}
+
+	QMap<QByteArray, QByteArray> featureKeys;
+	if (!MapFeatureKeys(featureUuids, gqlRequest, featureKeys)){
+		errorMessage = readErrorMessage;
+
+		return false;
+	}
+
+	// A root feature already in the catalog of the tenant under another key would give two features one path.
+	QByteArrayList tenantCatalogIds;
+	if (!SelectElementIds(*m_featureCollectionCompPtr, QByteArrayList(), &gqlRequest, tenantCatalogIds)){
+		errorMessage = readErrorMessage;
+
+		return false;
+	}
+
+	QMap<QByteArray, QByteArray> catalogRootKeys;
+	for (const imtbase::ICollectionInfo::Id& catalogFeatureId : tenantCatalogIds){
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		if (m_featureCollectionCompPtr->GetObjectData(catalogFeatureId, dataPtr)){
+			const imtlic::IFeatureInfo* featureInfoPtr = dynamic_cast<const imtlic::IFeatureInfo*>(dataPtr.GetPtr());
+			if (featureInfoPtr != nullptr){
+				catalogRootKeys.insert(featureInfoPtr->GetFeatureId(), catalogFeatureId);
+			}
+		}
+	}
+
+	QStringList conflicts;
+	for (const QByteArray& featureUuid : featureUuids){
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		if (!featureCollectionPtr->GetObjectData(featureUuid, dataPtr)){
+			continue;
+		}
+
+		const imtlic::IFeatureInfo* featureInfoPtr = dynamic_cast<const imtlic::IFeatureInfo*>(dataPtr.GetPtr());
+		const QByteArray catalogKey = featureInfoPtr != nullptr ? catalogRootKeys.value(featureInfoPtr->GetFeatureId()) : QByteArray();
+		if (!catalogKey.isEmpty() && catalogKey != featureKeys.value(featureUuid)){
+			conflicts << QString::fromUtf8(featureInfoPtr->GetFeatureId());
+		}
+	}
+
+	if (!conflicts.isEmpty()){
+		errorMessage = QStringLiteral("The feature catalog already has these root features under another uuid: %1").arg(conflicts.join(QStringLiteral(", ")));
+
+		return false;
+	}
+
+	// The product refers to its features by their keys in the catalog of the tenant; each feature keeps its public uuid
+	imtlic::IProductInfo::OptionalFeatureInfos optionalFeatures = productInfoPtr->GetOptionalFeatures();
+	for (imtlic::IProductInfo::OptionalFeatureInfo& optionalFeature : optionalFeatures){
+		optionalFeature.featureId = featureKeys.value(optionalFeature.featureId, optionalFeature.featureId);
+	}
+
+	for (const QByteArray& featureUuid : featureUuids){
+		const QByteArray featureKey = featureKeys.value(featureUuid);
+		if (featureKey == featureUuid){
+			continue;
+		}
+
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		const imtlic::IFeatureInfo* featureInfoPtr = featureCollectionPtr->GetObjectData(featureUuid, dataPtr) ? dynamic_cast<const imtlic::IFeatureInfo*>(dataPtr.GetPtr()) : nullptr;
+		if (featureInfoPtr == nullptr || !productInfoPtr->RemoveFeature(featureUuid) || !productInfoPtr->AddFeature(featureKey, *featureInfoPtr)){
+			errorMessage = QStringLiteral("The feature '%1' of the product could not be keyed for the organization").arg(QString::fromUtf8(featureUuid));
+
+			return false;
+		}
+	}
+
+	productInfoPtr->SetOptionalFeatures(optionalFeatures);
+
+	return true;
+}
+
+
+void CProductCollectionControllerComp::WriteImportedFeatures(const QByteArray& objectId, const ::imtgql::CGqlRequest& gqlRequest) const
 {
 	imtbase::IObjectCollection::DataPtr dataPtr;
 	imtlic::IProductInfo* productInfoPtr = nullptr;
@@ -65,8 +169,19 @@ void CProductCollectionControllerComp::WriteImportedFeatures(const QByteArray& o
 		return;
 	}
 
-	const imtbase::ICollectionInfo::Ids catalogFeatureIds = m_featureCollectionCompPtr->GetElementIds();
-	for (const imtbase::ICollectionInfo::Id& productFeatureId : featureCollectionPtr->GetElementIds()){
+	const imtbase::ICollectionInfo::Ids productFeatureIds = featureCollectionPtr->GetElementIds();
+	if (productFeatureIds.isEmpty()){
+		return;
+	}
+
+	QByteArrayList catalogFeatureIds;
+	if (!SelectElementIds(*m_featureCollectionCompPtr, productFeatureIds, &gqlRequest, catalogFeatureIds)){
+		SendErrorMessage(0, QStringLiteral("Unable to read the feature catalog, the features of the product '%1' are not written").arg(QString::fromUtf8(objectId)), "CProductCollectionControllerComp");
+
+		return;
+	}
+
+	for (const imtbase::ICollectionInfo::Id& productFeatureId : productFeatureIds){
 		imtbase::IObjectCollection::DataPtr productFeatureDataPtr;
 		if (!featureCollectionPtr->GetObjectData(productFeatureId, productFeatureDataPtr)){
 			continue;
@@ -78,7 +193,9 @@ void CProductCollectionControllerComp::WriteImportedFeatures(const QByteArray& o
 		}
 
 		if (!catalogFeatureIds.contains(productFeatureId)){
-			if (m_featureCollectionCompPtr->InsertNewObject(QByteArrayLiteral("Feature"), "", "", featureInfoPtr, productFeatureId).isEmpty()){
+			// The new feature belongs to the tenant importing the product
+			istd::TDelPtr<imtbase::IOperationContext> operationContextPtr(imtservergql::CreateRequestOperationContext(gqlRequest));
+			if (m_featureCollectionCompPtr->InsertNewObject(QByteArrayLiteral("Feature"), "", "", featureInfoPtr, productFeatureId, nullptr, nullptr, operationContextPtr.GetPtr()).isEmpty()){
 				SendWarningMessage(0, QStringLiteral("Unable to insert new feature with ID '%1' from product serialization").arg(productFeatureId), "CProductCollectionControllerComp");
 			}
 		}
@@ -89,86 +206,79 @@ void CProductCollectionControllerComp::WriteImportedFeatures(const QByteArray& o
 }
 
 
-bool CProductCollectionControllerComp::CanImportProduct(
-			const sdl::V1_0::imtbase::CImportObjectGqlRequest& importObjectRequest,
-			QString& errorMessage) const
+bool CProductCollectionControllerComp::MapFeatureKeys(
+			const QByteArrayList& featureUuids,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QMap<QByteArray, QByteArray>& featureKeys) const
 {
-	sdl::V1_0::imtbase::ImportObjectRequestArguments arguments = importObjectRequest.GetRequestedArguments();
-	if (!arguments.input || !arguments.input->fileData || !arguments.input->mimeType){
-		return true;
+	QByteArray tenantId;
+	const imtgql::IGqlContext* requestContextPtr = gqlRequest.GetRequestContext();
+	if (requestContextPtr != nullptr){
+		imtbase::TenantType tenantType = imtbase::TT_ORGANIZATION;
+		tenantId = imtgql::GetDataTenantId(*requestContextPtr, tenantType);
 	}
 
-	imtbase::CMimeType mimeType;
-	const int index = GetMimeTypeIndex(*arguments.input->mimeType);
-	if (index < 0 || index >= m_filePersistenceCompPtr.GetCount() || m_filePersistenceCompPtr[index] == nullptr || !mimeType.FromString(*arguments.input->mimeType)){
-		// The import itself reports what is wrong with the request.
-		return true;
+	QMap<QByteArray, QByteArray> derivedKeys;
+	QByteArrayList candidateKeys = featureUuids;
+	for (const QByteArray& featureUuid : featureUuids){
+		const QByteArray derivedKey = tenantId.isEmpty()
+					? featureUuid
+					: QUuid::createUuidV5(QUuid(), tenantId + '/' + featureUuid).toByteArray(QUuid::WithoutBraces);
+		derivedKeys.insert(featureUuid, derivedKey);
+		candidateKeys << derivedKey;
 	}
 
-	QTemporaryDir tempDir;
-	const QString filePath = tempDir.path() + QStringLiteral("/Product.") + GetExtensionFromMimeType(mimeType);
-	QFile file(filePath);
-	if (!file.open(QIODevice::WriteOnly)){
-		return true;
-	}
-	file.write(QByteArray::fromBase64(*arguments.input->fileData));
-	file.close();
-
-	imtlic::CIdentifiableProductInfo importedProduct;
-	if (m_filePersistenceCompPtr[index]->LoadFromFile(importedProduct, filePath) != ifile::IFilePersistence::OS_OK){
-		return true;
-	}
-
-	// One product id names one product: the import creates products, it does not replace them.
-	const QByteArray productId = importedProduct.GetProductId();
-	for (const imtbase::ICollectionInfo::Id& objectId : m_objectCollectionCompPtr->GetElementIds()){
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		if (m_objectCollectionCompPtr->GetObjectData(objectId, dataPtr)){
-			const imtlic::IProductInfo* productInfoPtr = dynamic_cast<const imtlic::IProductInfo*>(dataPtr.GetPtr());
-			if (productInfoPtr != nullptr && productInfoPtr->GetProductId() == productId){
-				errorMessage = QStringLiteral("The product '%1' already exists").arg(QString::fromUtf8(productId));
-
-				return false;
-			}
-		}
-	}
-
-	// A root feature already in the catalog under another uuid would give two features one path.
-	QMap<QByteArray, QByteArray> catalogRootIds;
-	for (const imtbase::ICollectionInfo::Id& catalogFeatureId : m_featureCollectionCompPtr->GetElementIds()){
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		if (m_featureCollectionCompPtr->GetObjectData(catalogFeatureId, dataPtr)){
-			const imtlic::IFeatureInfo* featureInfoPtr = dynamic_cast<const imtlic::IFeatureInfo*>(dataPtr.GetPtr());
-			if (featureInfoPtr != nullptr){
-				catalogRootIds.insert(featureInfoPtr->GetFeatureId(), catalogFeatureId);
-			}
-		}
-	}
-
-	QStringList conflicts;
-	imtbase::IObjectCollection* featureCollectionPtr = importedProduct.GetFeatures();
-	if (featureCollectionPtr != nullptr){
-		for (const imtbase::ICollectionInfo::Id& productFeatureId : featureCollectionPtr->GetElementIds()){
-			imtbase::IObjectCollection::DataPtr dataPtr;
-			if (!featureCollectionPtr->GetObjectData(productFeatureId, dataPtr)){
-				continue;
-			}
-
-			const imtlic::IFeatureInfo* featureInfoPtr = dynamic_cast<const imtlic::IFeatureInfo*>(dataPtr.GetPtr());
-			const QByteArray catalogId = featureInfoPtr != nullptr ? catalogRootIds.value(featureInfoPtr->GetFeatureId()) : QByteArray();
-			if (!catalogId.isEmpty() && catalogId != productFeatureId){
-				conflicts << QString::fromUtf8(featureInfoPtr->GetFeatureId());
-			}
-		}
-	}
-
-	if (!conflicts.isEmpty()){
-		errorMessage = QStringLiteral("The feature catalog already has these root features under another uuid: %1").arg(conflicts.join(QStringLiteral(", ")));
-
+	QByteArrayList tenantKeys;
+	QByteArrayList usedUuids;
+	if (		!SelectElementIds(*m_featureCollectionCompPtr, candidateKeys, &gqlRequest, tenantKeys) ||
+				!SelectElementIds(*m_featureCollectionCompPtr, featureUuids, nullptr, usedUuids)){
 		return false;
 	}
 
+	featureKeys.clear();
+	for (const QByteArray& featureUuid : featureUuids){
+		const QByteArray derivedKey = derivedKeys.value(featureUuid);
+		if (tenantKeys.contains(featureUuid)){
+			featureKeys.insert(featureUuid, featureUuid);
+		}
+		else if (tenantKeys.contains(derivedKey)){
+			featureKeys.insert(featureUuid, derivedKey);
+		}
+		else{
+			featureKeys.insert(featureUuid, usedUuids.contains(featureUuid) ? derivedKey : featureUuid);
+		}
+	}
+
 	return true;
+}
+
+
+bool CProductCollectionControllerComp::SelectElementIds(
+			const imtbase::IObjectCollection& collection,
+			const QByteArrayList& objectIds,
+			const ::imtgql::CGqlRequest* tenantRequestPtr,
+			QByteArrayList& selectedIds) const
+{
+	iprm::CParamsSet filterParams;
+
+	if (tenantRequestPtr != nullptr){
+		imtauth::CTenantFilterParam* tenantFilterPtr = CreateTenantFilterParam(*tenantRequestPtr);
+		if (tenantFilterPtr != nullptr){
+			filterParams.SetEditableParameter("TenantFilter", tenantFilterPtr, true);
+		}
+	}
+
+	if (!objectIds.isEmpty()){
+		imtcol::CDocumentIdFilter* documentIdFilterPtr = new imtcol::CDocumentIdFilter();
+		documentIdFilterPtr->SetConditionType(imtcol::IDocumentIdFilter::CT_IN);
+		documentIdFilterPtr->SetDocumentIds(objectIds);
+		filterParams.SetEditableParameter("DocumentIdFilter", documentIdFilterPtr, true);
+	}
+
+	ilog::CMessageContainer readErrors;
+	selectedIds = collection.GetElementIds(0, -1, &filterParams, &readErrors);
+
+	return readErrors.GetWorstCategory() < istd::IInformationProvider::IC_ERROR;
 }
 
 

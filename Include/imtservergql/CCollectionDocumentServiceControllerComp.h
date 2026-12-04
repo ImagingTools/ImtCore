@@ -109,7 +109,6 @@ protected:
 
 private:
 	int GetObjectFactoryIndex(const QByteArray& typeId) const;
-	imtbase::IOperationContext* CreateOperationContextFromGqlRequest(const ::imtgql::CGqlRequest& gqlRequest) const;
 	/**
 		Fill the changes collection of \a operationContext with the differences produced by saving
 		the given document instance, so that the collection can store them as history.

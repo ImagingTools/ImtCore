@@ -475,7 +475,9 @@ sdl::V1_0::imtbase::CDuplicateElementsPayload CObjectCollectionControllerCompBas
 					duplicateName = elementName + " Copy";
 				}
 
-				m_objectCollectionCompPtr->InsertNewObject(typeId, duplicateName, "", clonedObjectPtr.GetPtr());
+				const QByteArray duplicateId = QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
+				istd::TDelPtr<imtbase::IOperationContext> operationContextPtr(CreateInsertOperationContext(gqlRequest, duplicateId, clonedObjectPtr.GetPtr()));
+				m_objectCollectionCompPtr->InsertNewObject(typeId, duplicateName, "", clonedObjectPtr.GetPtr(), duplicateId, nullptr, nullptr, operationContextPtr.GetPtr());
 			}
 		}
 	}
@@ -1055,12 +1057,19 @@ sdl::V1_0::imtbase::CImportObjectPayload CObjectCollectionControllerCompBase::On
 		return sdl::V1_0::imtbase::CImportObjectPayload();
 	}
 
+	if (!PrepareImportedObject(gqlRequest, *collectionObjectInstancePtr.GetPtr(), errorMessage)){
+		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
+		QFile::remove(filePathTmp);
+		return sdl::V1_0::imtbase::CImportObjectPayload();
+	}
+
 	if (!CheckObjectData(gqlRequest, QByteArray(), *collectionObjectInstancePtr.GetPtr(), errorMessage)){
 		QFile::remove(filePathTmp);
 		return sdl::V1_0::imtbase::CImportObjectPayload();
 	}
 
-	QByteArray insertRetVal = m_objectCollectionCompPtr->InsertNewObject(typeId, name, description, collectionObjectInstancePtr.GetPtr(), objectUuid);
+	istd::TDelPtr<imtbase::IOperationContext> operationContextPtr(CreateInsertOperationContext(gqlRequest, objectUuid, collectionObjectInstancePtr.GetPtr()));
+	QByteArray insertRetVal = m_objectCollectionCompPtr->InsertNewObject(typeId, name, description, collectionObjectInstancePtr.GetPtr(), objectUuid, nullptr, nullptr, operationContextPtr.GetPtr());
 	if (insertRetVal.isEmpty()){
 		errorMessage = QStringLiteral("Unable to import object with ID: '%1' to the collection. Error: The object could not be inserted into the collection").arg(objectUuid);
 		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
@@ -1296,10 +1305,7 @@ sdl::V1_0::imtbase::CInsertNewObjectPayload CObjectCollectionControllerCompBase:
 		}
 	}
 
-	istd::TDelPtr<imtbase::IOperationContext> operationContextPtr = nullptr;
-	if (m_operationContextControllerCompPtr.IsValid()){
-		operationContextPtr = m_operationContextControllerCompPtr->CreateOperationContext("Create", objectId, objectPtr.GetPtr());
-	}
+	istd::TDelPtr<imtbase::IOperationContext> operationContextPtr(CreateInsertOperationContext(gqlRequest, objectId, objectPtr.GetPtr()));
 
 	QByteArray result = m_objectCollectionCompPtr->InsertNewObject(typeId, name, description, objectPtr.GetPtr(), objectId, nullptr, nullptr, operationContextPtr.GetPtr());
 	if (result.isEmpty()){
@@ -2357,10 +2363,7 @@ QJsonObject CObjectCollectionControllerCompBase::InsertObject(
 		return QJsonObject();
 	}
 
-	istd::TDelPtr<imtbase::IOperationContext> operationContextPtr = nullptr;
-	if (m_operationContextControllerCompPtr.IsValid()){
-		operationContextPtr = m_operationContextControllerCompPtr->CreateOperationContext("Create", objectId, newObjectPtr.GetPtr());
-	}
+	istd::TDelPtr<imtbase::IOperationContext> operationContextPtr(CreateInsertOperationContext(gqlRequest, objectId, newObjectPtr.GetPtr()));
 
 	QByteArray newObjectId = m_objectCollectionCompPtr->InsertNewObject(typeId, name, description, newObjectPtr.GetPtr(), objectId, nullptr, nullptr, operationContextPtr.GetPtr());
 	if (newObjectId.isEmpty()){
@@ -2942,6 +2945,13 @@ QJsonObject CObjectCollectionControllerCompBase::ImportObject(const imtgql::CGql
 		return QJsonObject();
 	}
 
+	if (!PrepareImportedObject(gqlRequest, *collectionObjectInstancePtr.GetPtr(), errorMessage)){
+		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
+		QFile::remove(filePathTmp);
+
+		return QJsonObject();
+	}
+
 	// An import is an insertion: it is checked as one
 	if (!CheckObjectData(gqlRequest, QByteArray(), *collectionObjectInstancePtr.GetPtr(), errorMessage)){
 		QFile::remove(filePathTmp);
@@ -2949,7 +2959,8 @@ QJsonObject CObjectCollectionControllerCompBase::ImportObject(const imtgql::CGql
 		return QJsonObject();
 	}
 
-	QByteArray retVal = m_objectCollectionCompPtr->InsertNewObject(typeId, name, description, collectionObjectInstancePtr.GetPtr(), objectUuid);
+	istd::TDelPtr<imtbase::IOperationContext> operationContextPtr(CreateInsertOperationContext(gqlRequest, objectUuid, collectionObjectInstancePtr.GetPtr()));
+	QByteArray retVal = m_objectCollectionCompPtr->InsertNewObject(typeId, name, description, collectionObjectInstancePtr.GetPtr(), objectUuid, nullptr, nullptr, operationContextPtr.GetPtr());
 	if (retVal.isEmpty()){
 		errorMessage = QStringLiteral("Unable to import object with ID: '%1' to the collection. Error: The object could not be inserted into the collection").arg(objectUuid);
 		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
@@ -3080,6 +3091,12 @@ bool CObjectCollectionControllerCompBase::ConvertObject(const istd::IChangeable&
 {
 	Q_UNUSED(errorMessage);
 	return target.CopyFrom(source);
+}
+
+
+bool CObjectCollectionControllerCompBase::PrepareImportedObject(const imtgql::CGqlRequest& /*gqlRequest*/, istd::IChangeable& /*object*/, QString& /*errorMessage*/) const
+{
+	return true;
 }
 
 
@@ -4139,6 +4156,19 @@ QByteArrayList CObjectCollectionControllerCompBase::GetOwnObjectIds(const imtgql
 	}
 
 	return retVal;
+}
+
+
+imtbase::IOperationContext* CObjectCollectionControllerCompBase::CreateInsertOperationContext(
+			const imtgql::CGqlRequest& gqlRequest,
+			const QByteArray& objectId,
+			const istd::IChangeable* objectPtr) const
+{
+	if (m_operationContextControllerCompPtr.IsValid()){
+		return m_operationContextControllerCompPtr->CreateOperationContext("Create", objectId, objectPtr);
+	}
+
+	return CreateRequestOperationContext(gqlRequest);
 }
 
 
