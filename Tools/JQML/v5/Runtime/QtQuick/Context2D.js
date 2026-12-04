@@ -1731,7 +1731,7 @@ class Context2D {
         let [x, y, w, h] = args.slice(0, 4).map(num)
         if(![x, y, w, h].every(Number.isFinite)) throw domException(NOT_SUPPORTED_ERR, 'getImageData(): Invalid arguments')
         if(w <= 0 || h <= 0) throw domException(INDEX_SIZE_ERR, 'getImageData(): Invalid arguments')
-        this.$item.$flush()
+        this.$item.$flushContext()
         let iw = Math.round(w), ih = Math.round(h)
         let r = this.$ratioOf()
         let dom = this.$dom
