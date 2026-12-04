@@ -125,6 +125,7 @@ imtgql::IGqlRequest* CGqlObjectCollectionDelegateComp::CreateInsertObjectRequest
 	sdl::V1_0::imtbase::InsertNewObjectRequestArguments arguments;
 	arguments.input.emplace();
 	arguments.input->collectionId = *m_collectionIdAttrPtr;
+	arguments.input->typeId = typeId;
 	arguments.input->name = name;
 	arguments.input->description = description;
 
