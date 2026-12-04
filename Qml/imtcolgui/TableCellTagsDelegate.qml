@@ -130,6 +130,7 @@ TableCellDelegateBase {
 				tagColor: String(modelData.color)
 				isSystem: modelData.isSystem === true
 				collapsible: true
+				expandOnHover: false
 				removable: true
 
 				onRemoveClicked: {

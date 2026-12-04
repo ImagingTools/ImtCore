@@ -22,10 +22,13 @@ Rectangle {
 	//! A collapsible chip is a plain circle until the mouse is over it.
 	property bool collapsible: false
 
-	//! A removable chip shows a cross at the right while it is expanded.
+	//! A collapsible chip expands to the pill on hover. Otherwise it stays a circle.
+	property bool expandOnHover: true
+
+	//! A removable chip shows a cross on hover: at the right of the pill, or in the circle.
 	property bool removable: false
 
-	readonly property bool expanded: !tagChipRoot.collapsible || chipMouseArea.containsMouse
+	readonly property bool expanded: !tagChipRoot.collapsible || (tagChipRoot.expandOnHover && chipMouseArea.containsMouse)
 	readonly property color textColor: tagChipRoot.isDarkColor(tagChipRoot.tagColor) ? "white" : "black"
 
 	signal removeClicked()
@@ -53,7 +56,7 @@ Rectangle {
 		id: chipMouseArea
 
 		anchors.fill: parent
-		hoverEnabled: tagChipRoot.collapsible
+		hoverEnabled: tagChipRoot.collapsible || tagChipRoot.removable
 		acceptedButtons: Qt.NoButton
 	}
 
@@ -76,7 +79,7 @@ Rectangle {
 		BaseText {
 			id: removeText
 
-			visible: tagChipRoot.removable
+			visible: tagChipRoot.removable && (!tagChipRoot.collapsible || chipMouseArea.containsMouse)
 			text: "✕"
 			font.pixelSize: Style.fontSizeXS
 			color: tagChipRoot.textColor
@@ -89,6 +92,26 @@ Rectangle {
 				onClicked: {
 					tagChipRoot.removeClicked()
 				}
+			}
+		}
+	}
+
+	BaseText {
+		id: circleRemoveText
+
+		anchors.centerIn: parent
+		visible: !tagChipRoot.expanded && tagChipRoot.removable && chipMouseArea.containsMouse
+		text: "✕"
+		font.pixelSize: Style.fontSizeXS
+		color: tagChipRoot.textColor
+
+		MouseArea {
+			anchors.fill: parent
+			anchors.margins: -4
+			cursorShape: Qt.PointingHandCursor
+
+			onClicked: {
+				tagChipRoot.removeClicked()
 			}
 		}
 	}
