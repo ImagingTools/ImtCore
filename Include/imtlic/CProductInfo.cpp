@@ -473,6 +473,35 @@ QByteArrayList CollectImpliedPermissions(const PermissionRequirements& requireme
 }
 
 
+void MergeSubFeatures(const IFeatureInfo& sourceFeatureInfo, IFeatureInfo& targetFeatureInfo)
+{
+	for (const IFeatureInfo::FeatureInfoPtr& sourceSubFeaturePtr : sourceFeatureInfo.GetSubFeatures()){
+		if (!sourceSubFeaturePtr.IsValid()){
+			continue;
+		}
+
+		IFeatureInfo::FeatureInfoPtr targetSubFeaturePtr;
+		for (const IFeatureInfo::FeatureInfoPtr& candidatePtr : targetFeatureInfo.GetSubFeatures()){
+			if (candidatePtr.IsValid() && candidatePtr->GetFeatureId() == sourceSubFeaturePtr->GetFeatureId()){
+				targetSubFeaturePtr = candidatePtr;
+
+				break;
+			}
+		}
+
+		if (targetSubFeaturePtr.IsValid()){
+			MergeSubFeatures(*sourceSubFeaturePtr, *targetSubFeaturePtr);
+
+			continue;
+		}
+
+		CFeatureInfo* subFeatureCopyPtr = new CFeatureInfo;
+		subFeatureCopyPtr->CopyFrom(*sourceSubFeaturePtr);
+		targetFeatureInfo.InsertSubFeature(IFeatureInfo::FeatureInfoPtr(subFeatureCopyPtr));
+	}
+}
+
+
 QByteArrayList CollectProductPermissions(IProductInfo& productInfo)
 {
 	QByteArrayList retVal;
