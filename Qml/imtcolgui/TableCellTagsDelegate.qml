@@ -25,8 +25,9 @@ TableCellDelegateBase {
 
 	//! Circle size; the text keeps at least a half of the cell, circles that do not fit are not shown.
 	readonly property real chipSize: sizeProbe.height
+	readonly property real chipsGap: tagsCellText.implicitWidth > 0 ? Style.spacingS : 0
 	readonly property real minTextWidth: Math.min(tagsCellText.implicitWidth, tagsCell.textSpace / 2)
-	readonly property int fitCount: tagsCell.hasTags && tagsCell.chipSize > 0 ? Math.max(0, Math.min(tagsCell.cellTags.length, Math.floor((tagsCell.textSpace - tagsCell.minTextWidth - Style.spacingS + Style.spacingXS) / (tagsCell.chipSize + Style.spacingXS)))) : 0
+	readonly property int fitCount: tagsCell.hasTags && tagsCell.chipSize > 0 ? Math.max(0, Math.min(tagsCell.cellTags.length, Math.floor((tagsCell.textSpace - tagsCell.minTextWidth - tagsCell.chipsGap + Style.spacingXS) / (tagsCell.chipSize + Style.spacingXS)))) : 0
 
 	readonly property bool hasTags: tagsCell.cellTags.length > 0
 	readonly property int textLeftMargin: tagsCell.rowDelegate ? tagsCell.rowDelegate.textLeftMargin : 0
@@ -102,7 +103,7 @@ TableCellDelegateBase {
 		anchors.left: parent.left
 		anchors.leftMargin: tagsCell.textLeftMargin
 		anchors.verticalCenter: parent.verticalCenter
-		width: tagsCell.fitCount > 0 ? Math.max(0, Math.min(tagsCellText.implicitWidth, tagsCell.textSpace - tagChipsRow.width - Style.spacingS)) : tagsCell.textSpace
+		width: tagsCell.fitCount > 0 ? Math.max(0, Math.min(tagsCellText.implicitWidth, tagsCell.textSpace - tagChipsRow.width - tagsCell.chipsGap)) : tagsCell.textSpace
 		rowDelegate: tagsCell.rowDelegate
 		columnIndex: tagsCell.columnIndex
 	}
@@ -111,7 +112,7 @@ TableCellDelegateBase {
 		id: tagChipsRow
 
 		anchors.left: tagsCellText.right
-		anchors.leftMargin: Style.spacingS
+		anchors.leftMargin: tagsCell.chipsGap
 		anchors.verticalCenter: parent.verticalCenter
 		spacing: Style.spacingXS
 		visible: tagsCell.fitCount > 0
