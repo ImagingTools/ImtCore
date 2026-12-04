@@ -48,6 +48,8 @@ Item {
 			return names
 		var roleName = allocation.templateRoleName || allocation.templateRoleId
 		var count = (allocation.permissionIds || []).length
+		if (count === 1)
+			return qsTr("1 permission (role %1)").arg(roleName)
 		return count > 0 ? qsTr("%1 permissions (role %2)").arg(count).arg(roleName) : qsTr("Nothing for now (role %1)").arg(roleName)
 	}
 
@@ -161,10 +163,12 @@ Item {
 			allocationsTable.setColumnContentById("actions", allocationActionsComp)
 			allocationsTable.headers = allocationsHeaders
 
-			// The buttons need their own width only, the rest goes to the text columns
+			// The permissions get the widest column (they name the role of the parties), the buttons their own width only
 			allocationsTable.setWidth()
+			let permissionsIndex = allocationsTable.getHeaderIndex("permissions")
 			let actionsIndex = allocationsTable.getHeaderIndex("actions")
-			if (actionsIndex >= 0 && allocationsTable.widthDecorator.getItemsCount() > actionsIndex){
+			if (permissionsIndex >= 0 && actionsIndex >= 0 && allocationsTable.widthDecorator.getItemsCount() > Math.max(permissionsIndex, actionsIndex)){
+				allocationsTable.widthDecorator.setData("WidthPercent", 30, permissionsIndex)
 				allocationsTable.widthDecorator.setData("Width", Style.sizeHintXXS + Style.marginXL, actionsIndex)
 				allocationsTable.widthDecorator.setData("WidthPercent", -1, actionsIndex)
 				allocationsTable.setWidth()

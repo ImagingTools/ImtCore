@@ -45,8 +45,12 @@ Item {
 	readonly property bool isArchived: partyRoleView.role !== null && partyRoleView.role.isArchived === true
 	// An archived role is restored before it is changed
 	readonly property bool isChangeable: partyRoleView.isEditable && !partyRoleView.isArchived
-	// The roles to give: of an own role, and the own template of the organization of a system role
-	readonly property bool isTemplateChangeable: partyRoleView.canEdit && (partyRoleView.isOwnRole || partyRoleView.isSystem) && !partyRoleView.isArchived
+	// The roles to give: of an own role, and the own template of the organization of a system role.
+	// They change the permissions given in the contracts: only the ones who give them change them
+	readonly property bool isTemplateChangeable: partyRoleView.canEdit && partyRoleView.canGive
+		&& (partyRoleView.isOwnRole || partyRoleView.isSystem) && !partyRoleView.isArchived
+	// Save sends the general part of an own role and the roles to give
+	readonly property bool isSavable: partyRoleView.isChangeable || partyRoleView.isTemplateChangeable
 
 	// The working copy: the fields of PartyRoleInput but the template
 	property var roleData: ({})
@@ -56,6 +60,11 @@ Item {
 	readonly property var savedGrantedRoleIds: partyRoleView.role !== null ? (partyRoleView.role.grantedRoleIds || []) : []
 	// What the saved template gives, computed by the server from its roles
 	readonly property var savedTemplatePermissionIds: partyRoleView.role !== null ? (partyRoleView.role.templatePermissionIds || []) : []
+	// The product whose contracts the saved template is given in
+	readonly property string templateProductId: partyRoleView.role !== null ? (partyRoleView.role.templateProductId || "") : ""
+	// The saved template gives roles of another product: they are not read here, and other roles move it to this product
+	readonly property bool isTemplateOfOtherProduct: partyRoleView.savedGrantedRoleIds.length > 0 && partyRoleView.templateProductId !== ""
+		&& partyRoleView.templateProductId !== AuthorizationController.productId
 	// The template of the form differs from the saved one: the contracts get the saved one
 	readonly property bool isTemplateChanged: partyRoleView.grantedRoleIds.slice().sort().join("\n") !== partyRoleView.savedGrantedRoleIds.slice().sort().join("\n")
 
@@ -205,9 +214,26 @@ Item {
 		multiPageView.activatePage(current)
 	}
 
-	// Sends the role; false, with the errors shown, when the form is not valid
+	// The role was sent to be saved
+	signal saveSent()
+
+	// Saving takes back at once what the saved template gave: the roles taken out, or all it gave in another product
+	function __takeBackText() {
+		if (partyRoleView.isNew || !partyRoleView.isTemplateChanged)
+			return ""
+		if (partyRoleView.isTemplateOfOtherProduct)
+			return qsTr("The role gives roles in %1. Saving gives the chosen roles in this product instead and takes back at once what it gave in %1. Save?").arg(partyRoleView.templateProductId)
+		for (var i = 0; i < partyRoleView.savedGrantedRoleIds.length; i++) {
+			if (partyRoleView.grantedRoleIds.indexOf(partyRoleView.savedGrantedRoleIds[i]) < 0)
+				return qsTr("The roles taken out are taken back at once in every contract the role gave them in. Save?")
+		}
+		return ""
+	}
+
+	// Sends the role, after a confirmation when it takes permissions back; false, with the errors shown, when the form
+	// is not valid or the confirmation is asked. saveSent tells when it is sent
 	function save() {
-		if (!partyRoleView.contractsApiClient || !partyRoleView.isTemplateChangeable)
+		if (!partyRoleView.contractsApiClient || !partyRoleView.isSavable)
 			return false
 		partyRoleView.__updateFromPages()
 		var generalIndex = multiPageView.getIndexById("General")
@@ -223,6 +249,19 @@ Item {
 			PopupManager.addWarningMessage(qsTr("A role is used for a party, in a link or both: turn one of them on"), true)
 			return false
 		}
+		var takeBackText = partyRoleView.__takeBackText()
+		if (takeBackText !== "") {
+			ModalDialogManager.showConfirmationDialog(qsTr("Take back roles"), takeBackText, function(result) {
+				if (result === Enums.yes)
+					partyRoleView.__send()
+			})
+			return false
+		}
+		partyRoleView.__send()
+		return true
+	}
+
+	function __send() {
 		partyRoleView.contractsApiClient.savePartyRole(partyRoleView.tenantId, {
 			"roleId": partyRoleView.roleData.roleId,
 			"name": partyRoleView.roleData.name.trim(),
@@ -234,7 +273,7 @@ Item {
 			"templateProductId": "",
 			"grantedRoleIds": partyRoleView.grantedRoleIds,
 			"isTemplateAutoGiven": partyRoleView.isTemplateAutoGiven && partyRoleView.grantedRoleIds.length > 0})
-		return true
+		partyRoleView.saveSent()
 	}
 
 	Connections {

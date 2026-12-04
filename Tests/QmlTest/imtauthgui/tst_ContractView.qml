@@ -573,10 +573,91 @@ TestCase {
 		verify(view.isTemplateChanged)
 		compare(view.rolesKnownBefore, [], "Added once")
 
+		// The roles to give change the permissions given in the contracts: without giving them nothing is saved
+		view.canGive = false
+		verify(!view.isTemplateChangeable)
+		verify(!view.isSavable)
+		verify(!view.save())
+		view.canGive = true
+
 		let foreign = {"roleId": "theirs", "name": "Theirs", "isSystem": false, "ownerTenantId": "them"}
 		view.role = foreign
 		verify(!view.isTemplateChangeable)
 		verify(!view.isTemplatePageShown, "A role of another organization has no template of this one")
+	}
+
+	// Saving asks first when it takes back what the saved template gave: a role taken out, or the template of another product
+	function test_takingRolesBackIsConfirmed(){
+		let client = createTemporaryObject(grantableClientComp, testCase)
+		let own = {"roleId": "sub", "name": "Subscriber", "isSystem": false, "ownerTenantId": "me", "grantedRoleIds": ["operator"], "isPartyRole": true, "isLinkRole": true}
+		let view = createTemporaryObject(partyRoleViewComp, testCase, {"contractsApiClient": client, "tenantId": "me", "canEdit": true, "canGive": true, "role": own})
+		compare(view.__takeBackText(), "", "Nothing changed")
+
+		view.grantedRoleIds = ["operator", "reader"]
+		compare(view.__takeBackText(), "", "A role added takes nothing back")
+
+		view.grantedRoleIds = ["reader"]
+		verify(view.__takeBackText() !== "", "A role taken out is taken back")
+
+		view.role = {"roleId": "sub2", "name": "Other", "isSystem": false, "ownerTenantId": "me", "grantedRoleIds": ["remote"],
+					 "templateProductId": "OtherProduct", "isPartyRole": true, "isLinkRole": true}
+		verify(view.isTemplateOfOtherProduct)
+		view.grantedRoleIds = ["remote", "reader"]
+		verify(view.__takeBackText().indexOf("OtherProduct") >= 0, "The template moves from the other product")
+
+		view.role = null
+		view.grantedRoleIds = ["reader"]
+		compare(view.__takeBackText(), "", "A new role has given nothing")
+	}
+
+	// Roles chosen that give nothing in a contract are told apart from no roles chosen
+	function test_aTemplateGivingNothingIsToldApart(){
+		let client = createTemporaryObject(targetsClientComp, testCase)
+		let form = createTemporaryObject(contractsRoleFormComp, testCase, {"contractsApiClient": client, "savedTemplatePermissionIds": [], "savedGrantedRoleIds": ["onlyOut"]})
+		let page = createTemporaryObject(contractsPageComp, testCase, {"roleView": form})
+		verify(!page.__hasTemplate)
+		verify(page.__hasGrantedRoles)
+		verify(page.__statusText !== "No roles are given yet")
+
+		form.savedGrantedRoleIds = []
+		verify(!page.__hasGrantedRoles)
+		compare(page.__statusText, "No roles are given yet")
+	}
+
+	// A system type is the same for every organization: it sets only its own roles of the parties, and gets back the system ones
+	function test_aSystemTypeTakesTheRolesOfTheOrganization(){
+		let client = createTemporaryObject(typesClientComp, testCase)
+		let system = {"typeId": "Supply", "name": "Supply", "isSystem": true, "ownerTenantId": "", "linkScheme": "Mesh",
+					  "roleSlots": [{"roleId": "Supplier", "minCount": 1, "maxCount": 1}], "hasOwnRoles": true}
+		let view = createTemporaryObject(typeViewComp, testCase, {"contractsApiClient": client, "tenantId": "me", "canEdit": true, "contractType": system})
+		verify(!view.isChangeable, "The terms of the system type stay")
+		verify(view.areRolesChangeable)
+		verify(view.hasOwnRoles)
+
+		view.setSlot("Buyer", 1, 0)
+		verify(view.save())
+		compare(client.savedTypes.length, 1)
+		compare(client.savedTypes[0].typeId, "Supply")
+		compare(client.savedTypes[0].roleSlots.length, 2)
+		verify(client.savedTypes[0].resetRoles !== true)
+
+		view.resetRoles()
+		compare(client.savedTypes.length, 2)
+		compare(client.savedTypes[1].typeId, "Supply")
+		verify(client.savedTypes[1].resetRoles === true)
+
+		// Without the right to edit the types nothing is changed or sent
+		view.canEdit = false
+		verify(!view.areRolesChangeable)
+		verify(!view.save())
+		view.resetRoles()
+		compare(client.savedTypes.length, 2)
+
+		// A type of another organization stays as it is
+		view.canEdit = true
+		view.contractType = {"typeId": "theirs", "name": "Theirs", "isSystem": false, "ownerTenantId": "them", "roleSlots": []}
+		verify(!view.areRolesChangeable)
+		verify(!view.save())
 	}
 
 	// The page lists the roles given only and counts what they give; the others are offered to add, a role
@@ -623,6 +704,88 @@ TestCase {
 		compare(page.__excludedCount, 0)
 	}
 
+	// One reading of the parties at a time: an answer started before the filter changed is dropped and the list read again
+	function test_theContractsPageReadsOnePortionAtATime(){
+		let client = createTemporaryObject(targetsClientComp, testCase)
+		let form = createTemporaryObject(contractsRoleFormComp, testCase, {"contractsApiClient": client})
+		let page = createTemporaryObject(contractsPageComp, testCase, {"roleView": form})
+
+		page.refresh()
+		compare(client.offsets, [0])
+		page.refresh()
+		compare(client.offsets, [0], "No second reading while one runs")
+
+		client.allocationTargets = [{"contractId": "stale", "granteeTenantId": "p"}]
+		client.allocationTargetsTotalCount = 1
+		client.allocationTargetsReceived()
+		compare(page.__targets.length, 0, "The answer to the old filter is dropped")
+		compare(client.offsets, [0, 0], "The list is read again")
+
+		client.allocationTargets = [{"contractId": "c1", "granteeTenantId": "p"}]
+		client.allocationTargetsTotalCount = 120
+		client.allocationTargetsReceived()
+		compare(page.__targets.length, 1)
+		compare(page.__targets[0].contractId, "c1")
+		verify(!page.__isLoading)
+
+		page.__loadMore()
+		compare(client.offsets, [0, 0, 1])
+		page.__loadMore()
+		compare(client.offsets, [0, 0, 1], "The next portion waits for the one asked for")
+
+		// A failed reading ends the loading and lets the list be read again
+		client.requestFailed("No access")
+		verify(!page.__isLoadingMore)
+		page.refresh()
+		compare(client.offsets, [0, 0, 1, 0])
+	}
+
+	Component {
+		id: targetsClientComp
+
+		QtObject {
+			property var allocationTargets: []
+			property int allocationTargetsTotalCount: 0
+			property int allocationTargetsNotGivenCount: 0
+			property var offsets: []
+
+			signal allocationTargetsReceived()
+			signal permissionsGivenToMany(var results)
+			signal requestFailed(string message)
+			signal commandFailed(string command, string errorMessage)
+
+			function fetchAllocationTargets(tenantId, templateRoleId, filter, offset, count) {
+				var values = offsets.slice()
+				values.push(offset)
+				offsets = values
+			}
+		}
+	}
+
+	Component {
+		id: contractsRoleFormComp
+
+		QtObject {
+			property var contractsApiClient: null
+			property string tenantId: "me"
+			property var role: ({"roleId": "subscriber"})
+			property var savedTemplatePermissionIds: ["a"]
+			property var savedGrantedRoleIds: ["a"]
+			property bool isTemplateChanged: false
+
+			function openTemplatePage() {}
+		}
+	}
+
+	Component {
+		id: contractsPageComp
+
+		PartyRoleContractsPage {
+			width: 800
+			height: 500
+		}
+	}
+
 	Component {
 		id: grantableClientComp
 
@@ -641,6 +804,9 @@ TestCase {
 				ids.push(tenantId)
 				requestedTenantIds = ids
 			}
+
+			// The page Contracts of a saved role reads its parties
+			function fetchAllocationTargets(tenantId, templateRoleId, filter, offset, count) {}
 		}
 	}
 
@@ -663,6 +829,35 @@ TestCase {
 		PartyRoleTemplatePage {
 			width: 800
 			height: 500
+		}
+	}
+
+	Component {
+		id: typesClientComp
+
+		QtObject {
+			property var partyRoles: [{"roleId": "Supplier", "name": "Supplier", "isPartyRole": true}, {"roleId": "Buyer", "name": "Buyer", "isPartyRole": true}]
+			property var contractTypes: []
+			property var savedTypes: []
+
+			signal catalogItemSaved(string catalog, string itemId)
+			signal commandFailed(string command, string errorMessage)
+			signal requestFailed(string message)
+
+			function saveContractType(tenantId, contractType) {
+				var types = savedTypes.slice()
+				types.push(contractType)
+				savedTypes = types
+			}
+		}
+	}
+
+	Component {
+		id: typeViewComp
+
+		ContractTypeView {
+			width: 900
+			height: 600
 		}
 	}
 

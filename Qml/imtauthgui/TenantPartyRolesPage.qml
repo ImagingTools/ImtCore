@@ -84,12 +84,16 @@ SimpleCollectionPage {
 		return role.isPartyRole ? qsTr("Party") : qsTr("Link")
 	}
 
-	// How many roles of the organization a party in the role receives, and whether on signing
+	// How many roles of the organization a party in the role receives: on signing, or in the contracts of another product
 	function __givenText(role) {
 		var count = role.grantedRoleIds ? role.grantedRoleIds.length : 0
 		if (count === 0)
 			return ""
-		return role.isTemplateAutoGiven ? qsTr("%1, on signing").arg(count) : String(count)
+		var text = count === 1 ? qsTr("1 role") : qsTr("%1 roles").arg(count)
+		if (role.templateProductId && role.templateProductId !== AuthorizationController.productId)
+			return qsTr("%1 in %2").arg(text).arg(role.templateProductId)
+		// An archived role is given on signing no more
+		return role.isTemplateAutoGiven && !role.isArchived ? qsTr("%1, on signing").arg(text) : text
 	}
 
 	function __rowOf(role) {

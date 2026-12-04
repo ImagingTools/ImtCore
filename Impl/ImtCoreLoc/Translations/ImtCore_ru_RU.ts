@@ -10838,23 +10838,23 @@
     </message>
     <message>
         <source>Template of the role %1</source>
-        <translation>?????? ???? %1</translation>
+        <translation>Шаблон роли %1</translation>
     </message>
     <message>
         <source>Permissions chosen one by one</source>
-        <translation>?????, ????????? ???????</translation>
+        <translation>Права, выбранные по одному</translation>
     </message>
     <message>
         <source>The permissions follow the template: a change of the role changes them in every contract it was given in</source>
-        <translation>????? ??????? ???????: ????????? ???? ?????? ?? ?? ???? ??????????, ??? ?????? ?????</translation>
+        <translation>Права следуют шаблону: изменение роли меняет их во всех контрактах, где она выдана</translation>
     </message>
     <message>
         <source>Given once: a change of a template does not change them</source>
-        <translation>???????? ???? ???: ????????? ??????? ?? ?? ??????</translation>
+        <translation>Выданы один раз: изменение шаблона их не меняет</translation>
     </message>
     <message>
         <source>The template is edited in the role, on the page Roles of the parties. %1 gives the permissions to its groups; while the contract is in force, their members work in your organization with them.</source>
-        <translation>?????? ????????????? ? ????, ?? ???????? ????? ???????. %1 ??????? ????? ????? ???????; ???? ???????? ?????????, ?? ????????? ???????? ? ????? ??????? ? ????? ???????????.</translation>
+        <translation>Шаблон правится в роли, на странице «Роли сторон». %1 выдаёт права своим группам; пока контракт действует, их участники работают с ними в вашей организации.</translation>
     </message>
 </context>
 <context>
@@ -11375,6 +11375,10 @@
 </context>
 <context>
     <name>ContractPermissionsPage</name>
+    <message>
+        <source>1 permission (role %1)</source>
+        <translation>Прав: 1 (роль %1)</translation>
+    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+62"/>
         <source>In force</source>
@@ -12099,7 +12103,7 @@
     </message>
     <message>
         <source>Permissions changed by the template</source>
-        <translation>????? ???????? ?? ???????</translation>
+        <translation>Права изменены шаблоном</translation>
     </message>
 </context>
 <context>
@@ -12413,6 +12417,22 @@
         <location line="+16"/>
         <source>Parties of the role</source>
         <translation>Стороны с этой ролью</translation>
+    </message>
+    <message>
+        <source>A system type is the same for every organization: only the roles of the parties are of your organization. Create your own type if you need other terms.</source>
+        <translation>Системный тип общий для всех организаций: роли сторон в нём — роли вашей организации. Создайте свой тип, если нужны другие условия.</translation>
+    </message>
+    <message>
+        <source>Your organization set its own roles for this system type. How many parties of a role a contract of this type takes; a role without a slot is free.</source>
+        <translation>Ваша организация задала свои роли для этого системного типа. Сколько сторон каждой роли принимает контракт этого типа; роль без слота не ограничена.</translation>
+    </message>
+    <message>
+        <source>Roles of the system</source>
+        <translation>Роли системы</translation>
+    </message>
+    <message>
+        <source>The roles of the system type again, for new contracts of your organization</source>
+        <translation>Снова роли системного типа — для новых контрактов вашей организации</translation>
     </message>
 </context>
 <context>
@@ -16881,20 +16901,28 @@
 <context>
     <name>PartyRoleContractsPage</name>
     <message>
+        <source>The roles give nothing your organization may give in contracts</source>
+        <translation>Роли не дают ничего, что ваша организация может выдать в контрактах</translation>
+    </message>
+    <message>
+        <source>The role gives its roles in the contracts of %1</source>
+        <translation>Роль выдаёт свои роли в контрактах %1</translation>
+    </message>
+    <message>
         <source>Refused: %1</source>
-        <translation>????????: %1</translation>
+        <translation>Отказано: %1</translation>
     </message>
     <message>
         <source>Given now</source>
-        <translation>????? ??????</translation>
+        <translation>Выдано сейчас</translation>
     </message>
     <message>
         <source>Given</source>
-        <translation>?????</translation>
+        <translation>Выдано</translation>
     </message>
     <message>
         <source>Draft</source>
-        <translation>????????</translation>
+        <translation>Черновик</translation>
     </message>
     <message>
         <source>Give the roles</source>
@@ -16902,7 +16930,7 @@
     </message>
     <message>
         <source>Given: %1, had it already: %2, refused: %3</source>
-        <translation>??????: %1, ??? ????: %2, ????????: %3</translation>
+        <translation>Выдано: %1, уже было: %2, отказано: %3</translation>
     </message>
     <message>
         <source>Not given yet</source>
@@ -16910,19 +16938,19 @@
     </message>
     <message>
         <source>Giving...</source>
-        <translation>??????...</translation>
+        <translation>Выдача...</translation>
     </message>
     <message>
         <source>Contract</source>
-        <translation>????????</translation>
+        <translation>Контракт</translation>
     </message>
     <message>
         <source>Party</source>
-        <translation>???????</translation>
+        <translation>Сторона</translation>
     </message>
     <message>
         <source>State</source>
-        <translation>?????????</translation>
+        <translation>Состояние</translation>
     </message>
     <message>
         <source>Roles</source>
@@ -16967,6 +16995,38 @@
 </context>
 <context>
     <name>PartyRoleTemplatePage</name>
+    <message>
+        <source>Gives 1 permission</source>
+        <translation>Выдаёт прав: 1</translation>
+    </message>
+    <message>
+        <source>Gives 1 permission, %1 stay out</source>
+        <translation>Выдаёт прав: 1, не выдаётся: %1</translation>
+    </message>
+    <message>
+        <source>These roles give nothing in contracts: your organization may not give any of their permissions (page Available permissions).</source>
+        <translation>Эти роли ничего не дают в контрактах: ваша организация не может выдавать ни одно из их прав (страница «Доступные права»).</translation>
+    </message>
+    <message>
+        <source>Only the members who give permissions in contracts choose the roles to give.</source>
+        <translation>Роли для выдачи выбирают только участники, которые выдают права в контрактах.</translation>
+    </message>
+    <message>
+        <source>A role in %1</source>
+        <translation>Роль в %1</translation>
+    </message>
+    <message>
+        <source>Given in %1</source>
+        <translation>Выдаётся в %1</translation>
+    </message>
+    <message>
+        <source>Given in the contracts of %1</source>
+        <translation>Выдаётся в контрактах %1</translation>
+    </message>
+    <message>
+        <source>This role gives roles of your organization in %1. Roles chosen here are given in this product instead, and what the role gave in %1 is taken back.</source>
+        <translation>Эта роль выдаёт роли вашей организации в %1. Роли, выбранные здесь, будут выдаваться в этом продукте, а выданное ролью в %1 будет отозвано.</translation>
+    </message>
     <message>
         <source>Not available</source>
         <translation>Недоступна</translation>
@@ -17116,6 +17176,18 @@
 <context>
     <name>PartyRoleView</name>
     <message>
+        <source>Take back roles</source>
+        <translation>Отозвать роли</translation>
+    </message>
+    <message>
+        <source>The role gives roles in %1. Saving gives the chosen roles in this product instead and takes back at once what it gave in %1. Save?</source>
+        <translation>Роль выдаёт роли в %1. После сохранения выбранные роли будут выдаваться в этом продукте, а выданное в %1 будет сразу отозвано. Сохранить?</translation>
+    </message>
+    <message>
+        <source>The roles taken out are taken back at once in every contract the role gave them in. Save?</source>
+        <translation>Убранные роли будут сразу отозваны во всех контрактах, где роль их выдала. Сохранить?</translation>
+    </message>
+    <message>
         <location line="+13"/>
         <source>Enter the name of the role</source>
         <translation>Введите название роли</translation>
@@ -17179,15 +17251,15 @@
     </message>
     <message>
         <source>Contracts</source>
-        <translation>?????????</translation>
+        <translation>Контракты</translation>
     </message>
     <message>
         <source>General</source>
-        <translation>?????</translation>
+        <translation>Общее</translation>
     </message>
     <message>
         <source>e.g. Subscriber</source>
-        <translation>????????, ???????</translation>
+        <translation>например, Подписчик</translation>
     </message>
     <message>
         <source>System role, read only</source>
@@ -21295,6 +21367,10 @@ ID входных данных: </translation>
         <source>The type was saved</source>
         <translation>Тип сохранён</translation>
     </message>
+    <message>
+        <source>System, own roles</source>
+        <translation>Системный, свои роли</translation>
+    </message>
 </context>
 <context>
     <name>TenantContractsPage</name>
@@ -22861,6 +22937,18 @@ ID входных данных: </translation>
 <context>
     <name>TenantPartyRolesPage</name>
     <message>
+        <source>1 role</source>
+        <translation>1 роль</translation>
+    </message>
+    <message>
+        <source>%1 roles</source>
+        <translation>Ролей: %1</translation>
+    </message>
+    <message>
+        <source>%1 in %2</source>
+        <translation>%1 в %2</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+20"/>
         <source>Role</source>
         <translation>Роль</translation>
@@ -22977,11 +23065,11 @@ ID входных данных: </translation>
     </message>
     <message>
         <source>The permissions given by the template changed in %1 contract(s)</source>
-        <translation>?????, ???????? ?? ???????, ???????? ? ??????????: %1</translation>
+        <translation>Права, выданные по шаблону, изменены в контрактах: %1</translation>
     </message>
     <message>
         <source>The permissions given by the template stayed as they were in:</source>
-        <translation>?????, ???????? ?? ???????, ???????? ???????? ?:</translation>
+        <translation>Права, выданные по шаблону, остались прежними в:</translation>
     </message>
     <message>
         <source>Roles to give</source>

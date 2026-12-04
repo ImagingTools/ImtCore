@@ -38,8 +38,9 @@ Dialog {
 	signal organizationRoleCreationRequested(string partyRoleId, var knownRoleIds)
 
 	readonly property var __role: roleDialog.__findRole(roleDialog.itemId)
+	// Of a system role only the roles to give are saved: by the ones who give the permissions
 	readonly property bool __isEditable: roleDialog.canEdit
-		&& (roleDialog.__role === null || roleDialog.__role.isSystem || roleDialog.__role.ownerTenantId === roleDialog.tenantId)
+		&& (roleDialog.__role === null || (roleDialog.__role.isSystem ? roleDialog.canGive : roleDialog.__role.ownerTenantId === roleDialog.tenantId))
 	readonly property bool __isArchived: roleDialog.__role !== null && roleDialog.__role.isArchived === true
 	property bool __isSaving: false
 
@@ -65,9 +66,9 @@ Dialog {
 		var content = roleDialog.contentItem
 		if (!content || roleDialog.__isSaving)
 			return
-		if (buttonId == Enums.save && content.form.save()) {
-			roleDialog.__isSaving = true
-			roleDialog.buttons.setButtonState(Enums.save, false)
+		// The form tells when the role is sent: a confirmation may come first
+		if (buttonId == Enums.save) {
+			content.form.save()
 		}
 		else if (buttonId == Enums.apply && roleDialog.__role) {
 			roleDialog.__isSaving = true
@@ -123,6 +124,12 @@ Dialog {
 				canGive: roleDialog.canGive
 				canCreateOrganizationRoles: roleDialog.canCreateOrganizationRoles
 				rolesKnownBefore: roleDialog.rolesKnownBefore
+
+				onSaveSent: {
+					roleDialog.__isSaving = true
+					if (roleDialog.buttons)
+						roleDialog.buttons.setButtonState(Enums.save, false)
+				}
 
 				onOrganizationRoleCreationRequested: {
 					roleDialog.organizationRoleCreationRequested(roleDialog.itemId, knownRoleIds)

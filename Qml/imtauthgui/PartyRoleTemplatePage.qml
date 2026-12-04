@@ -30,6 +30,7 @@ Item {
 	readonly property var __client: templatePage.roleView ? templatePage.roleView.contractsApiClient : null
 	readonly property bool __isChangeable: templatePage.roleView ? templatePage.roleView.isTemplateChangeable : false
 	readonly property int __selectedCount: rolesTable.selectionManager ? rolesTable.selectionManager.selectedIds.length : 0
+	readonly property bool __isOfOtherProduct: templatePage.roleView ? templatePage.roleView.isTemplateOfOtherProduct : false
 
 	property bool __isLoading: true
 	property bool __isRequested: false
@@ -98,14 +99,16 @@ Item {
 			for (var e = 0; e < excludedPermissionIds.length; e++)
 				excluded[excludedPermissionIds[e]] = true
 
-			var name = role ? (role.name || role.roleId) : grantedRoleIds[i]
+			// A role of the saved template of another product is not read here
+			var isOfOtherProduct = !role && templatePage.__isOfOtherProduct && templatePage.roleView.savedGrantedRoleIds.indexOf(grantedRoleIds[i]) >= 0
+			var name = role ? (role.name || role.roleId) : isOfOtherProduct ? qsTr("A role in %1").arg(templatePage.roleView.templateProductId) : grantedRoleIds[i]
 			var description = role ? (role.description || "") : ""
 			if (text !== "" && name.toLowerCase().indexOf(text) < 0 && description.toLowerCase().indexOf(text) < 0)
 				continue
 			rows.push({"id": grantedRoleIds[i],
 					   "name": name,
 					   "description": description,
-					   "permissions": role ? String(permissionIds.length) : qsTr("Not available"),
+					   "permissions": role ? String(permissionIds.length) : isOfOtherProduct ? qsTr("Given in %1").arg(templatePage.roleView.templateProductId) : qsTr("Not available"),
 					   "excluded": excludedPermissionIds.length > 0 ? String(excludedPermissionIds.length) : ""})
 		}
 		templatePage.__rows = rows
@@ -211,18 +214,51 @@ Item {
 			anchors.right: parent.right
 			anchors.verticalCenter: parent.verticalCenter
 
-			text: templatePage.__excludedCount > 0
+			text: templatePage.__isOfOtherProduct ? qsTr("Given in the contracts of %1").arg(templatePage.roleView.templateProductId)
+				  : templatePage.__excludedCount > 0 && templatePage.__givenCount === 1
+				  ? qsTr("Gives 1 permission, %1 stay out").arg(templatePage.__excludedCount)
+				  : templatePage.__excludedCount > 0
 				  ? qsTr("Gives %1 permissions, %2 stay out").arg(templatePage.__givenCount).arg(templatePage.__excludedCount)
+				  : templatePage.__givenCount === 1 ? qsTr("Gives 1 permission")
 				  : qsTr("Gives %1 permissions").arg(templatePage.__givenCount)
 			font.pixelSize: Style.fontSizeS
 			color: Style.inactiveTextColor
 		}
 	}
 
+	// The roles chosen give nothing in a contract: the organization has none of their permissions to give
+	readonly property bool __givesNothing: !templatePage.__isLoading && templatePage.__errorText === "" && templatePage.__filterText === ""
+		&& templatePage.__rows.length > 0 && templatePage.__givenCount === 0 && !templatePage.__isOfOtherProduct
+	// Why the roles cannot be chosen, the template of another product, or a template giving nothing
+	readonly property string __noteText: templatePage.__isOfOtherProduct
+		? qsTr("This role gives roles of your organization in %1. Roles chosen here are given in this product instead, and what the role gave in %1 is taken back.").arg(templatePage.roleView ? templatePage.roleView.templateProductId : "")
+		: templatePage.__givesNothing
+		? qsTr("These roles give nothing in contracts: your organization may not give any of their permissions (page Available permissions).")
+		: !templatePage.__isChangeable && templatePage.roleView && !templatePage.roleView.isArchived
+		? qsTr("Only the members who give permissions in contracts choose the roles to give.")
+		: ""
+
+	BaseText {
+		id: templateNote
+
+		anchors.top: templateHeader.bottom
+		anchors.left: parent.left
+		anchors.leftMargin: Style.marginL
+		anchors.right: parent.right
+		anchors.rightMargin: Style.marginL
+
+		visible: templatePage.__noteText !== ""
+		height: templateNote.visible ? templateNote.implicitHeight : 0
+		wrapMode: Text.WordWrap
+		font.pixelSize: Style.fontSizeS
+		color: templatePage.__isOfOtherProduct || templatePage.__givesNothing ? Style.errorTextColor : Style.inactiveTextColor
+		text: templatePage.__noteText
+	}
+
 	SimpleCollectionTable {
 		id: rolesTable
 
-		anchors.top: templateHeader.bottom
+		anchors.top: templateNote.bottom
 		anchors.left: parent.left
 		anchors.leftMargin: Style.marginL
 		anchors.right: parent.right

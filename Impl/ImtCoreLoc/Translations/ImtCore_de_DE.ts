@@ -10639,15 +10639,15 @@
     </message>
     <message>
         <source>Permissions chosen one by one</source>
-        <translation>Einzeln gew?hlte Berechtigungen</translation>
+        <translation>Einzeln gewählte Berechtigungen</translation>
     </message>
     <message>
         <source>The permissions follow the template: a change of the role changes them in every contract it was given in</source>
-        <translation>Die Berechtigungen folgen der Vorlage: eine ?nderung der Rolle ?ndert sie in jedem Vertrag, in dem sie vergeben wurde</translation>
+        <translation>Die Berechtigungen folgen der Vorlage: eine Änderung der Rolle ändert sie in jedem Vertrag, in dem sie vergeben wurde</translation>
     </message>
     <message>
         <source>Given once: a change of a template does not change them</source>
-        <translation>Einmal vergeben: eine ?nderung einer Vorlage ?ndert sie nicht</translation>
+        <translation>Einmal vergeben: eine Änderung einer Vorlage ändert sie nicht</translation>
     </message>
     <message>
         <source>The template is edited in the role, on the page Roles of the parties. %1 gives the permissions to its groups; while the contract is in force, their members work in your organization with them.</source>
@@ -11172,6 +11172,10 @@
 </context>
 <context>
     <name>ContractPermissionsPage</name>
+    <message>
+        <source>1 permission (role %1)</source>
+        <translation>1 Berechtigung (Rolle %1)</translation>
+    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+62"/>
         <source>In force</source>
@@ -11896,7 +11900,7 @@
     </message>
     <message>
         <source>Permissions changed by the template</source>
-        <translation>Berechtigungen durch die Vorlage ge?ndert</translation>
+        <translation>Berechtigungen durch die Vorlage geändert</translation>
     </message>
 </context>
 <context>
@@ -12210,6 +12214,22 @@
         <location line="+16"/>
         <source>Parties of the role</source>
         <translation>Parteien der Rolle</translation>
+    </message>
+    <message>
+        <source>A system type is the same for every organization: only the roles of the parties are of your organization. Create your own type if you need other terms.</source>
+        <translation>Ein Systemtyp ist für alle Organisationen gleich: nur die Rollen der Parteien sind die Ihrer Organisation. Legen Sie einen eigenen Typ an, wenn Sie andere Bedingungen brauchen.</translation>
+    </message>
+    <message>
+        <source>Your organization set its own roles for this system type. How many parties of a role a contract of this type takes; a role without a slot is free.</source>
+        <translation>Ihre Organisation hat eigene Rollen für diesen Systemtyp festgelegt. Wie viele Parteien einer Rolle ein Vertrag dieses Typs aufnimmt; eine Rolle ohne Platz ist frei.</translation>
+    </message>
+    <message>
+        <source>Roles of the system</source>
+        <translation>Rollen des Systems</translation>
+    </message>
+    <message>
+        <source>The roles of the system type again, for new contracts of your organization</source>
+        <translation>Wieder die Rollen des Systemtyps, für neue Verträge Ihrer Organisation</translation>
     </message>
 </context>
 <context>
@@ -16339,6 +16359,14 @@
 <context>
     <name>PartyRoleContractsPage</name>
     <message>
+        <source>The roles give nothing your organization may give in contracts</source>
+        <translation>Die Rollen vergeben nichts, was Ihre Organisation in Verträgen vergeben darf</translation>
+    </message>
+    <message>
+        <source>The role gives its roles in the contracts of %1</source>
+        <translation>Die Rolle vergibt ihre Rollen in den Verträgen von %1</translation>
+    </message>
+    <message>
         <source>Refused: %1</source>
         <translation>Abgelehnt: %1</translation>
     </message>
@@ -16425,6 +16453,38 @@
 </context>
 <context>
     <name>PartyRoleTemplatePage</name>
+    <message>
+        <source>Gives 1 permission</source>
+        <translation>Vergibt 1 Berechtigung</translation>
+    </message>
+    <message>
+        <source>Gives 1 permission, %1 stay out</source>
+        <translation>Vergibt 1 Berechtigung, %1 bleiben außen vor</translation>
+    </message>
+    <message>
+        <source>These roles give nothing in contracts: your organization may not give any of their permissions (page Available permissions).</source>
+        <translation>Diese Rollen vergeben in Verträgen nichts: Ihre Organisation darf keine ihrer Berechtigungen vergeben (Seite Verfügbare Berechtigungen).</translation>
+    </message>
+    <message>
+        <source>Only the members who give permissions in contracts choose the roles to give.</source>
+        <translation>Nur Mitglieder, die in Verträgen Berechtigungen vergeben, wählen die zu vergebenden Rollen.</translation>
+    </message>
+    <message>
+        <source>A role in %1</source>
+        <translation>Eine Rolle in %1</translation>
+    </message>
+    <message>
+        <source>Given in %1</source>
+        <translation>Vergeben in %1</translation>
+    </message>
+    <message>
+        <source>Given in the contracts of %1</source>
+        <translation>Vergeben in den Verträgen von %1</translation>
+    </message>
+    <message>
+        <source>This role gives roles of your organization in %1. Roles chosen here are given in this product instead, and what the role gave in %1 is taken back.</source>
+        <translation>Diese Rolle vergibt Rollen Ihrer Organisation in %1. Hier gewählte Rollen werden stattdessen in diesem Produkt vergeben, und was die Rolle in %1 vergeben hat, wird zurückgenommen.</translation>
+    </message>
     <message>
         <source>Not available</source>
         <translation>Nicht verfügbar</translation>
@@ -16574,6 +16634,18 @@
 <context>
     <name>PartyRoleView</name>
     <message>
+        <source>Take back roles</source>
+        <translation>Rollen zurücknehmen</translation>
+    </message>
+    <message>
+        <source>The role gives roles in %1. Saving gives the chosen roles in this product instead and takes back at once what it gave in %1. Save?</source>
+        <translation>Die Rolle vergibt Rollen in %1. Beim Speichern werden die gewählten Rollen stattdessen in diesem Produkt vergeben, und was sie in %1 vergeben hat, wird sofort zurückgenommen. Speichern?</translation>
+    </message>
+    <message>
+        <source>The roles taken out are taken back at once in every contract the role gave them in. Save?</source>
+        <translation>Die entfernten Rollen werden sofort in jedem Vertrag zurückgenommen, in dem die Rolle sie vergeben hat. Speichern?</translation>
+    </message>
+    <message>
         <location line="+13"/>
         <source>Enter the name of the role</source>
         <translation>Geben Sie den Namen der Rolle ein</translation>
@@ -16637,7 +16709,7 @@
     </message>
     <message>
         <source>Contracts</source>
-        <translation>Vertr?ge</translation>
+        <translation>Verträge</translation>
     </message>
     <message>
         <source>General</source>
@@ -20773,6 +20845,10 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <source>The type was saved</source>
         <translation>Der Typ wurde gespeichert</translation>
     </message>
+    <message>
+        <source>System, own roles</source>
+        <translation>System, eigene Rollen</translation>
+    </message>
 </context>
 <context>
     <name>TenantContractsPage</name>
@@ -22143,6 +22219,18 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
 <context>
     <name>TenantPartyRolesPage</name>
     <message>
+        <source>1 role</source>
+        <translation>1 Rolle</translation>
+    </message>
+    <message>
+        <source>%1 roles</source>
+        <translation>%1 Rollen</translation>
+    </message>
+    <message>
+        <source>%1 in %2</source>
+        <translation>%1 in %2</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+20"/>
         <source>Role</source>
         <translation>Rolle</translation>
@@ -22259,11 +22347,11 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
     </message>
     <message>
         <source>The permissions given by the template changed in %1 contract(s)</source>
-        <translation>Die nach der Vorlage vergebenen Berechtigungen wurden in %1 Vertrag/Vertr?gen ge?ndert</translation>
+        <translation>Die nach der Vorlage vergebenen Berechtigungen wurden in %1 Vertrag/Verträgen geändert</translation>
     </message>
     <message>
         <source>The permissions given by the template stayed as they were in:</source>
-        <translation>Die nach der Vorlage vergebenen Berechtigungen blieben unver?ndert in:</translation>
+        <translation>Die nach der Vorlage vergebenen Berechtigungen blieben unverändert in:</translation>
     </message>
     <message>
         <source>Roles to give</source>

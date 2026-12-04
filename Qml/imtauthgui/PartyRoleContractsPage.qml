@@ -38,6 +38,10 @@ Item {
 	property bool __isLoadingMore: false
 	// The offset of the portion asked for: 0 starts the list again
 	property int __requestOffset: 0
+	// One reading at a time: the answers carry no request, a later one could be taken for another
+	property bool __isRequestRunning: false
+	// The filter changed while a reading ran: its answer is dropped and the list read again
+	property bool __isRefreshPending: false
 	property int __totalCount: 0
 	property int __notGivenCount: 0
 	// The parties loaded so far
@@ -50,8 +54,15 @@ Item {
 	property var __results: ({})
 	property string __summary: ""
 
+	readonly property bool __isOfOtherProduct: contractsPage.roleView ? contractsPage.roleView.isTemplateOfOtherProduct : false
+	// The saved template chooses roles, though they may give nothing in a contract
+	readonly property bool __hasGrantedRoles: contractsPage.roleView && contractsPage.roleView.savedGrantedRoleIds ? contractsPage.roleView.savedGrantedRoleIds.length > 0 : false
 	readonly property bool __isTemplateWarning: !contractsPage.__hasTemplate || contractsPage.__isTemplateChanged
-	readonly property string __statusText: !contractsPage.__hasTemplate
+	readonly property string __statusText: contractsPage.__isOfOtherProduct
+		? qsTr("The role gives its roles in the contracts of %1").arg(contractsPage.roleView.templateProductId)
+		: !contractsPage.__hasTemplate && contractsPage.__hasGrantedRoles
+		? qsTr("The roles give nothing your organization may give in contracts")
+		: !contractsPage.__hasTemplate
 		? qsTr("No roles are given yet")
 		: contractsPage.__isTemplateChanged ? qsTr("Save the role to give the changed roles")
 		: contractsPage.__isGiving ? qsTr("Giving...") : contractsPage.__summary
@@ -70,6 +81,7 @@ Item {
 
 	function __fetch(offset) {
 		contractsPage.__requestOffset = offset
+		contractsPage.__isRequestRunning = true
 		contractsPage.__client.fetchAllocationTargets(contractsPage.roleView.tenantId, contractsPage.__roleId, contractsPage.__filter(),
 													  offset, contractsPage.__portionSize)
 	}
@@ -80,11 +92,25 @@ Item {
 			return
 		contractsPage.__isLoading = true
 		contractsPage.__isLoadingMore = false
+		if (contractsPage.__isRequestRunning) {
+			contractsPage.__isRefreshPending = true
+			return
+		}
 		contractsPage.__fetch(0)
 	}
 
+	// The answer of a reading started before the filter changed is not taken: the list is read again
+	function __takeRefreshPending() {
+		if (!contractsPage.__isRefreshPending)
+			return false
+		contractsPage.__isRefreshPending = false
+		contractsPage.__fetch(0)
+		return true
+	}
+
 	function __loadMore() {
-		if (contractsPage.__isLoading || contractsPage.__isLoadingMore || contractsPage.__targets.length >= contractsPage.__totalCount)
+		if (contractsPage.__isRequestRunning || contractsPage.__isLoading || contractsPage.__isLoadingMore
+				|| contractsPage.__targets.length >= contractsPage.__totalCount)
 			return
 		contractsPage.__isLoadingMore = true
 		contractsPage.__fetch(contractsPage.__targets.length)
@@ -167,6 +193,9 @@ Item {
 		target: contractsPage.__client
 
 		function onAllocationTargetsReceived() {
+			contractsPage.__isRequestRunning = false
+			if (contractsPage.__takeRefreshPending())
+				return
 			var received = contractsPage.__client.allocationTargets || []
 			contractsPage.__targets = contractsPage.__requestOffset === 0 ? received : contractsPage.__targets.concat(received)
 			contractsPage.__isLoading = false
@@ -202,6 +231,9 @@ Item {
 
 		// A failed reading of the list ends its loading; the client shows the error
 		function onRequestFailed(message) {
+			contractsPage.__isRequestRunning = false
+			if (contractsPage.__takeRefreshPending())
+				return
 			contractsPage.__isLoading = false
 			contractsPage.__isLoadingMore = false
 		}
@@ -353,7 +385,7 @@ Item {
 
 			Text {
 				anchors.verticalCenter: parent.verticalCenter
-				visible: !contractsPage.__hasTemplate
+				visible: !contractsPage.__hasTemplate && !contractsPage.__isOfOtherProduct
 				text: qsTr("Choose roles")
 				font.pixelSize: Style.fontSizeS
 				color: Style.linkColor
