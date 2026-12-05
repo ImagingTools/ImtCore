@@ -92,7 +92,9 @@ Rectangle {
 		function onLoginFailed(message){
 			authPageContainer.isAuthenticating = false;
 			var errorText = (message && message !== "") ? message : qsTr("Username or password is incorrect");
-			PopupManager.addErrorMessage(errorText, true);
+			// Stays until closed and replaces the reason shown on loading: a refusal such as a missing connection is long to read
+			PopupManager.closeMessage("SuperuserCheckFailed");
+			PopupManager.addErrorMessage(errorText, false, "LoginFailed");
 
 			// A notification that could not be read is shown as none: read it again, the refusal may be for it
 			AuthorizationController.loadSystemUseNotification();
@@ -127,6 +129,7 @@ Rectangle {
 		}
 
 		function onLoggedIn(){
+			PopupManager.closeMessage("LoginFailed");
 			authPageContainer.isAuthenticating = false;
 			authPageContainer.isMfaStep = false;
 			mfaCodeInput.text = "";
