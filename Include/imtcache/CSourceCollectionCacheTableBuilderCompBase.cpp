@@ -30,6 +30,14 @@ namespace imtcache
 
 // protected methods
 
+// reimplemented (imtcache::ICacheTableBuilder)
+
+imod::IModel* CSourceCollectionCacheTableBuilderCompBase::GetSourceModel() const
+{
+	return m_sourceCollectionModelCompPtr.GetPtr();
+}
+
+
 const imtbase::IObjectCollection* CSourceCollectionCacheTableBuilderCompBase::GetSourceCollection() const
 {
 	return m_sourceCollectionCompPtr.GetPtr();

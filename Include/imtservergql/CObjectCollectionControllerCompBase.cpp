@@ -1313,8 +1313,8 @@ sdl::V1_0::imtbase::CInsertNewObjectPayload CObjectCollectionControllerCompBase:
 		return sdl::V1_0::imtbase::CInsertNewObjectPayload();
 	}
 
-	CreateUserActionLog(objectId, typeId, imtauth::IUserRecentAction::s_createActionTypeId, gqlRequest);
-	response.objectId = objectId;
+	CreateUserActionLog(result, typeId, imtauth::IUserRecentAction::s_createActionTypeId, gqlRequest);
+	response.objectId = result;
 
 	return response;
 }
@@ -2618,11 +2618,18 @@ QJsonObject CObjectCollectionControllerCompBase::GetObjectListFromRequest(
 
 		PrepareFilters(gqlRequest, *viewParamsPtr, filterParams);
 	}
-	else if (inputParamsPtr->ContainsParam("selectionParams")){
+	else if (inputParamsPtr != nullptr){
+		// The offset and the count are arguments of the input, with or without the selection parameters
+		if (inputParamsPtr->ContainsParam("offset")){
+			offset = inputParamsPtr->GetParamArgumentValue("offset").toInt();
+		}
+
+		if (inputParamsPtr->ContainsParam("count")){
+			count = inputParamsPtr->GetParamArgumentValue("count").toInt();
+		}
+
 		const imtgql::CGqlParamObject* selectionParamsPtr = inputParamsPtr->GetParamArgumentObjectPtr("selectionParams");
 		if (selectionParamsPtr != nullptr){
-			offset = inputParamsPtr->GetParamArgumentValue("offset").toInt();
-			count = inputParamsPtr->GetParamArgumentValue("count").toInt();
 			PrepareFilters(gqlRequest, *selectionParamsPtr, filterParams);
 		}
 	}

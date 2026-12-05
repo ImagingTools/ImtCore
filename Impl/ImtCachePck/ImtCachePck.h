@@ -7,6 +7,7 @@
 #include <icomp/TMakeComponentWrap.h>
 
 // ImtCore includes
+#include <imtcache/CCacheBackedCollectionComp.h>
 #include <imtcache/CCacheBuilderComp.h>
 #include <imtcache/CCacheCollectionChangeNotifierComp.h>
 #include <imtcache/CMaterializedTableBuilderComp.h>
@@ -20,6 +21,7 @@ namespace ImtCachePck
 {
 
 
+using CacheBackedCollection = imtcache::CCacheBackedCollectionComp;
 using CacheBuilder = imtcache::CCacheBuilderComp;
 using CacheCollectionChangeNotifier = imtcache::CCacheCollectionChangeNotifierComp;
 using MaterializedTableBuilder = imtcache::CMaterializedTableBuilderComp;

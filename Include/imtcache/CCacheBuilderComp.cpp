@@ -26,6 +26,12 @@ namespace imtcache
 
 CCacheBuilderComp::UpdateResult CCacheBuilderComp::Update(UpdateMode mode)
 {
+	/**
+		The updates share the shadow tables of the cache tables, so a synchronous update of a caller and the one that was requested
+		meanwhile run one after another.
+	*/
+	QMutexLocker updateLocker(&m_updateMutex);
+
 	UpdateResult retVal;
 
 	if (!m_connectionProviderCompPtr.IsValid()){
@@ -211,6 +217,12 @@ void CCacheBuilderComp::OnComponentCreated()
 
 	connect(&m_updateWatcher, &QFutureWatcher<void>::finished, this, &CCacheBuilderComp::OnUpdateFinished);
 
+	/**
+		Deferred like the update below: the collections belong to other registries that may not be wired
+		yet, and attaching to them must not create them before the application runs.
+	*/
+	QTimer::singleShot(0, this, [this](){ RegisterSourceModels(); });
+
 	if (*m_buildOnStartupAttrPtr){
 		/**
 			Deferred rather than called directly: the component graph is still being wired here, and
@@ -232,6 +244,8 @@ void CCacheBuilderComp::OnComponentCreated()
 
 void CCacheBuilderComp::OnComponentDestroyed()
 {
+	BaseClass2::UnregisterAllModels();
+
 	if (m_updateTimerPtr != nullptr){
 		m_updateTimerPtr->stop();
 	}
@@ -243,6 +257,14 @@ void CCacheBuilderComp::OnComponentDestroyed()
 	}
 
 	BaseClass::OnComponentDestroyed();
+}
+
+
+// reimplemented (imod::CMultiModelDispatcherBase)
+
+void CCacheBuilderComp::OnModelChanged(int /*modelId*/, const istd::IChangeable::ChangeSet& /*changeSet*/)
+{
+	RequestUpdate(UM_INCREMENTAL);
 }
 
 
@@ -270,6 +292,23 @@ void CCacheBuilderComp::OnUpdateFinished()
 
 
 // private methods
+
+void CCacheBuilderComp::RegisterSourceModels()
+{
+	QSet<imod::IModel*> sourceModels;
+	for (int index = 0; index < m_tableBuildersCompPtr.GetCount(); ++index){
+		const ICacheTableBuilder* tableBuilderPtr = m_tableBuildersCompPtr[index];
+		imod::IModel* modelPtr = tableBuilderPtr != nullptr ? tableBuilderPtr->GetSourceModel() : nullptr;
+		if (modelPtr == nullptr || sourceModels.contains(modelPtr)){
+			continue;
+		}
+
+		sourceModels.insert(modelPtr);
+
+		BaseClass2::RegisterModel(modelPtr, index);
+	}
+}
+
 
 void CCacheBuilderComp::RunUpdate(UpdateMode mode)
 {

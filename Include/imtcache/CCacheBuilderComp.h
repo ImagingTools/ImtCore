@@ -11,6 +11,7 @@
 
 // ACF includes
 #include <ilog/TLoggerCompWrap.h>
+#include <imod/CMultiModelDispatcherBase.h>
 
 // ImtCore includes
 #include <imtcache/ICacheTableBuilder.h>
@@ -38,11 +39,13 @@ namespace imtcache
 class CCacheBuilderComp:
 			public QObject,
 			public ilog::CLoggerComponentBase,
+			private imod::CMultiModelDispatcherBase,
 			virtual public ICacheUpdateController
 {
 	Q_OBJECT
 public:
 	using BaseClass = ilog::CLoggerComponentBase;
+	using BaseClass2 = imod::CMultiModelDispatcherBase;
 
 	I_BEGIN_COMPONENT(CCacheBuilderComp)
 		I_REGISTER_INTERFACE(ICacheUpdateController)
@@ -69,10 +72,18 @@ protected:
 	virtual void OnComponentCreated() override;
 	virtual void OnComponentDestroyed() override;
 
+	// reimplemented (imod::CMultiModelDispatcherBase)
+	virtual void OnModelChanged(int modelId, const istd::IChangeable::ChangeSet& changeSet) override;
+
 private Q_SLOTS:
 	void OnUpdateFinished();
 
 private:
+	/**
+		Starts watching the collections the table builders mirror: any change of one asks for an update.
+	*/
+	void RegisterSourceModels();
+
 	/**
 		Body executed on the worker thread; takes its own connection and touches no shared state.
 	*/
@@ -107,6 +118,7 @@ private:
 	QFutureWatcher<void> m_updateWatcher;
 	QTimer* m_updateTimerPtr = nullptr;
 
+	QMutex m_updateMutex;
 	mutable QMutex m_stateMutex;
 	bool m_isUpdateRunning = false;
 	int m_suspendCount = 0;
