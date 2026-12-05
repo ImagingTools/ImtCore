@@ -685,6 +685,7 @@ export class Engine {
 		this.ignoredProperties = new Map(); // 'Type.property' -> count
 		this.fontStamp = -1; // the main font family and when it was read (see mainFontFamily)
 		this.fontFamily = '';
+		this.overrideCache = new WeakMap(); // prototype -> definitions of the chain -> what scopeOverrides gives for them
 		this.changeHandlers = [];
 		// What runChangeHandlers polls, made from changeHandlers again when that changes (planHandlers)
 		this.handlerPlan = null;
@@ -1491,7 +1492,33 @@ ${js}
 	// public name leads there for the scripts of the files of the base (see overrideProperty).
 	// `item` is the item, or the prototype it is made with: what it has by itself is looked up there. The second names of built-in
 	// properties that the files of the base still mean are in `forwards` of the result, to be defined on the item (forwardProperty).
+	// The result depends on the definitions of the chain and on the prototype only: it is kept for them (overrideCache), so the renamed
+	// definitions are the same objects for every item, and so are the scripts compiled for their properties (see compileFor).
 	scopeOverrides(chain, item) {
+		if (Object.prototype.hasOwnProperty.call(item, 'constructor')) {
+			// a node per definition of the chain: the nodes of the longer chains in `next`, the result of the chain that ends there in `kept`
+			let node = this.overrideCache.get(item);
+			if (node === undefined) this.overrideCache.set(item, (node = { next: new WeakMap(), kept: new WeakMap() }));
+			for (let l = 0; l < chain.length - 1; l++) {
+				let next = node.next.get(chain[l].def);
+				if (next === undefined) node.next.set(chain[l].def, (next = { next: new WeakMap(), kept: new WeakMap() }));
+				node = next;
+			}
+			let kept = node.kept.get(chain[chain.length - 1].def);
+			if (kept === undefined) {
+				const result = this.computeOverrides(chain, item);
+				kept = result === chain ? null : { defs: result.map((link) => link.def), forwards: result.forwards };
+				node.kept.set(chain[chain.length - 1].def, kept);
+			}
+			if (kept === null) return chain;
+			const result = kept.defs.map((def, l) => (def === chain[l].def ? chain[l] : { def, scope: chain[l].scope }));
+			if (kept.forwards !== undefined) result.forwards = kept.forwards;
+			return result;
+		}
+		return this.computeOverrides(chain, item);
+	}
+
+	computeOverrides(chain, item) {
 		let forwards = null;
 		const declared = new Map(); // name -> the places in the chain that declare it, the base first
 		for (let l = 0; l < chain.length; l++) {
