@@ -13,7 +13,7 @@ import { KEY, MODIFIERS, NAMED_KEY_HANDLERS, qtKeyEvent, STANDARD_KEYS } from '.
 import { QmlError, escapeSourceBreaks, tokenize, topLevelNames } from './lexer.js';
 import { callableHandler, parseQmlDocument } from './parser.js';
 import { scriptTail } from './debugmap.js';
-import { resolveExpression } from './resolve.js';
+import { resolveExpressionText } from './resolve.js';
 import { scanOf } from './project.js';
 import { basename, dirname, hslaString, joinPath, normalizePath, parseColor, resolvePath, rgbaString, SCRIPT_IMPORT_RE } from './util.js';
 
@@ -557,7 +557,8 @@ function emptyDef(type) {
 // prototypes have is the same for all the items of a type, so it is worked out once.
 const assignableByProto = new WeakMap();
 function assignableAccessor(d) {
-	return d.set !== undefined || (d.writable === true && typeof d.value !== 'function');
+	if (d.set !== undefined) return d.set.$method !== true;
+	return d.writable === true && typeof d.value !== 'function';
 }
 function isAssignable(target, name) {
 	if (name.startsWith('$')) return false;
@@ -1295,72 +1296,95 @@ export class Engine {
 		return module;
 	}
 
-	// Compiles script text into a function. kind: 'expr' (the function returns the expression) or
-	// 'body' (the function runs statements). The function is called with the item as `this`.
-	// `line`: the line of the QML file on which `code` starts; with it a debug build (`sourceBase`) tags the script for the debugger.
+	// Compiles script text into a function of the item: kind 'expr' (the function returns the expression) or 'body' (it runs statements).
+	// The function is called with the item as `this`. Made for one item; the code itself is shared (see compileRaw).
 	compile(kind, code, params, scope, self, line = 0) {
-		const levels = [];
-		for (let s = scope; s !== null; s = s.parent) levels.push(s);
-		const depth = levels.length;
+		const raw = this.compileRaw(kind, code, params, scope, line);
+		return function (...args) {
+			return raw.call(this, scope, ...args);
+		};
+	}
+
+	// The function of a script, shared by every item and scope of the same shape: `raw.call(item, scope, ...args)`. It reads the ids, the
+	// roots and the contexts of the levels of `scope` when it runs, so nothing is made per item. `line`: the line of the QML file on which
+	// `code` starts; with it a debug build (`sourceBase`) tags the script for the debugger.
+	compileRaw(kind, code, params, scope, line = 0) {
+		let depth = 0;
 		// The levels that are delegates have a context (roles) that is looked up after the objects of the level.
 		let contexts = '';
-		for (const level of levels) contexts += level.data !== null ? '1' : '0';
+		for (let s = scope; s !== null; s = s.parent) {
+			depth++;
+			contexts += s.data !== null ? '1' : '0';
+		}
 		// The factories of a script: by the code first (the same string each time a binding is made, which keeps its hash; a key
 		// made of the whole text had to be hashed again at every call), then by the shape of the scope, the kind and the parameters.
 		const debugging = this.sourceBase !== null && line > 0 && typeof scope.file === 'string' && scope.file !== '';
 		const file = this.scriptFileId(scope.file);
-		const shape = `${depth}\n${contexts}\n${kind}\n${params}\n${file}${debugging ? `:${line}` : ''}`;
+		const shape = `${depth}
+${contexts}
+${kind}
+${params}
+${file}${debugging ? `:${line}` : ''}`;
 		let shapes = this.factories.get(code);
 		if (shapes === undefined) {
 			shapes = new Map();
 			this.factories.set(code, shapes);
 		}
-		let factory = shapes.get(shape);
-		if (factory === undefined) {
-			const names = ['__g'];
-			let open = 'with (__g) {';
-			let closing = 2 * depth + 2;
-			// Like Qt, the ids of the component win over the properties of the item itself (`editorView: editorView`).
-			for (let l = depth - 1; l >= 1; l--) {
-				if (contexts[l] === '1') {
-					open += `with (__c${l}) {`;
-					closing++;
-				}
-				open += `with (__r${l}) { with (__i${l}) {`;
-			}
-			if (depth > 0 && contexts[0] === '1') {
-				open += 'with (__c0) {';
+		let raw = shapes.get(shape);
+		if (raw === undefined) {
+			raw = this.makeRaw(kind, code, params, depth, contexts, debugging, file, scope, line);
+			shapes.set(shape, raw);
+		}
+		return raw;
+	}
+
+	makeRaw(kind, code, params, depth, contexts, debugging, file, scope, line) {
+		// The objects of the levels, read from the scope when the function runs: __i ids, __r root, __c context of each level.
+		let prologue = 'var __self = this, __L = __S';
+		for (let l = 0; l < depth; l++) {
+			if (l > 0) prologue += ', __L = __L.parent';
+			prologue += `, __i${l} = __L.ids, __r${l} = __L.root === null ? __E : __L.root`;
+			if (contexts[l] === '1') prologue += `, __c${l} = __L.context`;
+		}
+		prologue += ';';
+		// Like Qt, the ids of the component win over the properties of the item itself (`editorView: editorView`).
+		let open = 'with (__g) {';
+		let closing = 1;
+		for (let l = depth - 1; l >= 1; l--) {
+			if (contexts[l] === '1') {
+				open += `with (__c${l}) {`;
 				closing++;
 			}
-			open += depth > 0 ? 'with (__r0) { with (__self) { with (__i0) {' : 'with (__self) {';
-			for (let l = 0; l < depth; l++) {
-				if (contexts[l] === '1') names.push(`__c${l}`);
-				names.push(`__r${l}`, `__i${l}`);
-			}
-			names.push('__self');
-			const js = escapeSourceBreaks(code);
-			const body = kind === 'expr' ? `return (${js}\n);` : js;
-			let source = `${open} return function (${params}) {\n${body}\n}; ${'}'.repeat(closing)}`;
-			// A debug build runs the text of the script as it is (the resolved form is another text), tagged with the QML file.
-			let resolved = !debugging && kind === 'expr' && this.resolveNames ? resolveExpression(code, params, depth, contexts) : null;
-			// The file the script is written in, in the name that a stack shows for its functions (fileOfScript)
-			const tag = `\n//# sourceURL=jqml-file/${file}`;
-			if (resolved !== null) resolved += tag;
-			if (debugging) source += scriptTail(`${this.sourceBase}/${encodeURI(scope.file)}`, scope.file, line, source.split('\n').length);
-			else source += tag;
-			if (kind === 'expr') this.resolveStats[resolved !== null ? 'resolved' : 'withChain']++;
-			factory = new Function(...names, resolved !== null ? resolved : source);
-			if (resolved !== null && this.verifyResolution) factory.plain = new Function(...names, source);
-			shapes.set(shape, factory);
+			open += `with (__r${l}) { with (__i${l}) {`;
+			closing += 2;
 		}
-		const args = [this.globals];
-		for (const scopeLevel of levels) {
-			if (scopeLevel.data !== null) args.push(scopeLevel.context);
-			args.push(scopeLevel.root === null ? EMPTY : scopeLevel.root, scopeLevel.ids);
+		if (depth > 0 && contexts[0] === '1') {
+			open += 'with (__c0) {';
+			closing++;
 		}
-		args.push(self);
-		if (factory.plain !== undefined) return this.verified(factory(...args), factory.plain(...args), code);
-		return factory(...args);
+		open += depth > 0 ? 'with (__r0) { with (__self) { with (__i0) {' : 'with (__self) {';
+		closing += depth > 0 ? 3 : 1;
+		const js = escapeSourceBreaks(code);
+		const tag = `
+//# sourceURL=jqml-file/${file}`;
+		// The statements of a body run in a function of their own inside the `with` chain: their `var`s and functions are its locals,
+		// not properties of the objects of the chain.
+		let source;
+		if (kind === 'expr') source = `return function (__S) { ${prologue} ${open} return (${js}
+); ${'}'.repeat(closing)} };`;
+		else source = `return function (__S, ...__a) { ${prologue} ${open} return (function (${params}) {
+${js}
+}).apply(this, __a); ${'}'.repeat(closing)} };`;
+		// A debug build runs the text of the script as it is (the resolved form is another text), tagged with the QML file.
+		const text = !debugging && kind === 'expr' && this.resolveNames ? resolveExpressionText(code, depth, contexts) : null;
+		let resolved = text === null ? null : `return function (__S) { ${prologue} var __h; return (${text}
+); };${tag}`;
+		if (debugging) source += scriptTail(`${this.sourceBase}/${encodeURI(scope.file)}`, scope.file, line, source.split(String.fromCharCode(10)).length);
+		else source += tag;
+		if (kind === 'expr') this.resolveStats[resolved !== null ? 'resolved' : 'withChain']++;
+		const raw = new Function('__g', '__E', resolved !== null ? resolved : source)(this.globals, EMPTY);
+		if (resolved !== null && this.verifyResolution) return this.verified(raw, new Function('__g', '__E', source)(this.globals, EMPTY), code);
+		return raw;
 	}
 
 	scriptFileId(file) {
@@ -1467,7 +1491,8 @@ export class Engine {
 
 	// Both forms of an expression, run one after the other: what they give must be the same (see `verifyResolution`).
 	verified(resolved, plain, code) {
-		return (...a) => {
+		const engine = this;
+		return function (...a) {
 			let expected;
 			let failure = null;
 			try {
@@ -1483,8 +1508,8 @@ export class Engine {
 				thrown = error;
 			}
 			const same = failure !== null || thrown !== null ? failure !== null && thrown !== null && String(failure.constructor) === String(thrown.constructor) : sameResult(value, expected);
-			if (!same && this.resolveMismatches.length < 100) {
-				this.resolveMismatches.push({ code, resolved: thrown !== null ? `threw ${thrown}` : String(value), plain: failure !== null ? `threw ${failure}` : String(expected) });
+			if (!same && engine.resolveMismatches.length < 100) {
+				engine.resolveMismatches.push({ code, resolved: thrown !== null ? `threw ${thrown}` : String(value), plain: failure !== null ? `threw ${failure}` : String(expected) });
 			}
 			if (failure !== null) throw failure;
 			return expected;
@@ -1508,7 +1533,8 @@ export class Engine {
 		item.$unrun = pending;
 	}
 
-	addBinding(owner, path, fn, line, file = '') {
+	// `fn` is called as `fn.call(owner, scope)`: the shared function of a script (compileRaw) and the scope it was written in.
+	addBinding(owner, path, fn, line, file = '', scope = null) {
 		const key = path.join('.');
 		if (owner.$bindings === null) owner.$bindings = [];
 		owner.$unrun = true;
@@ -1516,6 +1542,7 @@ export class Engine {
 			if (existing.key === key) {
 				this.unsubscribe(existing);
 				existing.fn = fn;
+				existing.scope = scope;
 				existing.failed = false;
 				existing.hasLast = false;
 				existing.snap = undefined;
@@ -1523,7 +1550,7 @@ export class Engine {
 				return;
 			}
 		}
-		const binding = { owner, path, key, fn, line, file, last: undefined, hasLast: false, failed: false, failures: 0, dItems: null, dNames: null, nOld: 0, nCur: 0, diverged: false, curItems: null, curNames: null, queued: false, evaluating: false, writing: 0, runs: 0, seq: this.bindingSeq++, volatile: false, volatileNow: false, layoutNow: false, dataOnly: false, readsRow: true, why: null, inHeap: false };
+		const binding = { owner, path, key, fn, scope, line, file, last: undefined, hasLast: false, failed: false, failures: 0, dItems: null, dNames: null, nOld: 0, nCur: 0, diverged: false, curItems: null, curNames: null, queued: false, evaluating: false, writing: 0, runs: 0, seq: this.bindingSeq++, volatile: false, volatileNow: false, layoutNow: false, dataOnly: false, readsRow: true, why: null, inHeap: false };
 		owner.$bindings.push(binding);
 		this.bindings.add(binding);
 		this.fresh.push(binding);
@@ -1783,7 +1810,7 @@ export class Engine {
 		let value;
 		let thrown = false;
 		try {
-			value = binding.fn.call(binding.owner);
+			value = binding.fn.call(binding.owner, binding.scope);
 		} catch (error) {
 			thrown = true;
 			if (!silent) this.failBinding(binding, error);
@@ -2711,7 +2738,7 @@ export class Engine {
 		hooks.reading = null;
 		try {
 			for (const entry of ordered) {
-				this.guard(() => entry.fn.call(entry.item), `handler 'Component.onCompleted' (${entry.file})`, entry.line);
+				this.guard(() => entry.fn.call(entry.item, entry.scope), `handler 'Component.onCompleted' (${entry.file})`, entry.line);
 			}
 		} finally {
 			this.trackingPass = trackingPass;
@@ -2865,15 +2892,18 @@ export class Engine {
 		if (templatable) {
 			let proto = Object.getPrototypeOf(item);
 			const own = proto;
-			for (const link of chain) if (link.def.$transient !== true) proto = this.layer(link.def, proto);
+			for (let l = 0; l < chain.length; l++) if (chain[l].def.$transient !== true) proto = this.layer(chain[l].def, proto, l);
 			if (proto !== own) Object.setPrototypeOf(item, proto);
 		}
+		// The functions of the layers run in the scope of the level that wrote them (see methodOf)
+		if (chain.length > 1) item.$scopes = chain.map((link) => link.scope);
 		for (const link of chain) {
 			const templated = templatable && link.def.$transient !== true;
 			for (const signal of link.def.signalDefs) item.$declareSignal(signal.name, signal.params, templated && item.$tSigs !== undefined && item.$tSigs.has(signal.name));
 		}
 		for (const link of chain) {
-			for (const fn of link.def.functions) this.defineFunction(item, fn, link.scope);
+			// The functions of a layer are on its prototype already
+			if (!templatable || link.def.$transient === true) for (const fn of link.def.functions) this.defineFunction(item, fn, link.scope);
 			// `function onFoo(args) {}` in a Connections item is a handler of the target's signal `foo`.
 			if (item.$conn !== undefined) {
 				for (const fn of link.def.functions) {
@@ -2958,7 +2988,7 @@ export class Engine {
 				const binding = item.$bindings === null ? undefined : item.$bindings.find((b) => b.key === path[0]);
 				if (binding !== undefined) {
 					try {
-						const object = binding.fn.call(item);
+						const object = binding.fn.call(item, binding.scope);
 						if (object !== undefined && object !== null) {
 							hooks.engineWrite++;
 							try {
@@ -3077,7 +3107,7 @@ export class Engine {
 	// Calls the `ListView.onPooled` / `ListView.onReused` handlers of a delegate.
 	runDelegateHandlers(item, list, where) {
 		if (list === undefined) return;
-		for (const entry of list) this.guard(() => entry.fn.call(item), `handler '${where}' (${entry.file})`, entry.line);
+		for (const entry of list) this.guard(() => entry.fn.call(item, entry.scope), `handler '${where}' (${entry.file})`, entry.line);
 	}
 
 	// Re-runs the bindings under a reused ListView delegate that read the row (`model`, `modelData`, a role), so they pick up the
@@ -3284,9 +3314,9 @@ export class Engine {
 
 	setValue(item, path, text, scope, prop, capture = null) {
 		if (prop.isReturnBlock) {
-			const block = this.compile('body', text, '', scope, item, prop.line);
+			const block = this.compileRaw('body', text, '', scope, prop.line);
 			this.dropGroupBinding(item, path);
-			this.addBinding(item, path, () => block.call(item), prop.line, scope.file);
+			this.addBinding(item, path, block, prop.line, scope.file, scope);
 			return;
 		}
 		const value = this.constantValue(text);
@@ -3303,9 +3333,9 @@ export class Engine {
 			this.assign(item, path, text.includes('[') ? [] : {});
 			return;
 		}
-		const fn = this.compile('expr', text, '', scope, item, prop.line);
+		const fn = this.compileRaw('expr', text, '', scope, prop.line);
 		this.dropGroupBinding(item, path);
-		this.addBinding(item, path, () => fn.call(item), prop.line, scope.file);
+		this.addBinding(item, path, fn, prop.line, scope.file, scope);
 	}
 
 	// `border.width: 0` on a use of a component that aliases `border` of one of its items replaces the binding that item has
@@ -3394,7 +3424,7 @@ export class Engine {
 		hooks.engineWrite = 0;
 		try {
 			duringChange(handler.item, handler.property, () => {
-				this.guard(() => handler.fn.call(handler.item), `handler '${handler.name}' (${handler.file})`, handler.line);
+				this.guard(() => handler.fn.call(handler.item, handler.scope), `handler '${handler.name}' (${handler.file})`, handler.line);
 			});
 		} finally {
 			hooks.engineWrite = engineWrite;
@@ -3479,16 +3509,19 @@ export class Engine {
 		return prop.isDeclaration && !prop.isAlias && prop.overrides === undefined && !(prop.isRequired && prop.text === null);
 	}
 
-	layer(def, parent) {
+	// `level`: the place of the definition in the chain of the item, whose scope its functions run in.
+	layer(def, parent, level) {
 		this.layers ??= new WeakMap();
 		let byParent = this.layers.get(def);
 		if (byParent === undefined) this.layers.set(def, (byParent = new WeakMap()));
-		let derived = byParent.get(parent);
+		let byLevel = byParent.get(parent);
+		if (byLevel === undefined) byParent.set(parent, (byLevel = []));
+		let derived = byLevel[level];
 		if (derived !== undefined) return derived;
 		const props = [];
 		for (const prop of def.properties) if (this.templatable(prop)) props.push(prop);
-		if (props.length === 0 && def.signalDefs.length === 0) {
-			byParent.set(parent, parent);
+		if (props.length === 0 && def.signalDefs.length === 0 && def.functions.length === 0) {
+			byLevel[level] = parent;
 			return parent;
 		}
 		derived = Object.create(parent);
@@ -3507,9 +3540,16 @@ export class Engine {
 				signals.add(name);
 			}
 		}
+		// A function is made for an item when the item first reads it (most functions of a delegate never run): see methodOf
+		const functions = parent.$tFns === undefined ? [] : parent.$tFns.slice();
+		for (const fn of def.functions) {
+			Object.defineProperty(derived, fn.name, methodDescriptor(this, fn, level));
+			if (!functions.includes(fn.name)) functions.push(fn.name);
+		}
 		Object.defineProperty(derived, '$tProps', { value: names, enumerable: false });
 		Object.defineProperty(derived, '$tSigs', { value: signals, enumerable: false });
-		byParent.set(parent, derived);
+		Object.defineProperty(derived, '$tFns', { value: functions, enumerable: false });
+		byLevel[level] = derived;
 		return derived;
 	}
 
@@ -3616,11 +3656,22 @@ export class Engine {
 	// The function of a handler: its statements, or the arrow or function expression that is the whole handler
 	// (`Keys.onPressed: function(event) {...}`), not a statement that builds and drops it. Called with the item as `this`.
 	compileHandler(body, params, scope, item, line) {
-		if (!callableHandler(body)) return this.compile('body', body, params, scope, item, line);
-		const produce = this.compile('expr', body, '', scope, item, line);
+		const raw = this.compileHandlerRaw(body, params, scope, line);
 		return function (...args) {
-			return produce.call(this).apply(this, args);
+			return raw.call(this, scope, ...args);
 		};
+	}
+
+	// The shared function of a handler: `raw.call(item, scope, ...args)`.
+	compileHandlerRaw(body, params, scope, line) {
+		if (!callableHandler(body)) return this.compileRaw('body', body, params, scope, line);
+		const produce = this.compileRaw('expr', body, '', scope, line);
+		if (produce.$callable === undefined) {
+			produce.$callable = function (__S, ...args) {
+				return produce.call(this, __S).apply(this, args);
+			};
+		}
+		return produce.$callable;
 	}
 
 	connectHandler(item, prop, scope, completedOut) {
@@ -3631,18 +3682,18 @@ export class Engine {
 			return;
 		}
 		if (name === 'Component.onCompleted') {
-			completedOut.push({ fn: this.compileHandler(body, '', scope, item, prop.line), item, line: prop.line, file: scope.file });
+			completedOut.push({ fn: this.compileHandlerRaw(body, '', scope, prop.line), scope, item, line: prop.line, file: scope.file });
 			return;
 		}
 		if (name === 'ListView.onPooled' || name === 'ListView.onReused') {
 			const key = name === 'ListView.onPooled' ? '$pooledFns' : '$reusedFns';
 			if (item[key] === undefined) item[key] = [];
-			item[key].push({ fn: this.compileHandler(body, '', scope, item, prop.line), file: scope.file, line: prop.line });
+			item[key].push({ fn: this.compileHandlerRaw(body, '', scope, prop.line), scope, file: scope.file, line: prop.line });
 			return;
 		}
 		if (name === 'Component.onDestruction') {
 			if (item.$destruction === undefined) item.$destruction = [];
-			item.$destruction.push({ fn: this.compileHandler(body, '', scope, item, prop.line), file: scope.file, line: prop.line });
+			item.$destruction.push({ fn: this.compileHandlerRaw(body, '', scope, prop.line), scope, file: scope.file, line: prop.line });
 			return;
 		}
 		if (name === 'Keys.onPressed' || name === 'Keys.onReleased' || NAMED_KEY_HANDLERS.has(name)) {
@@ -3669,7 +3720,7 @@ export class Engine {
 			if (name.length > 9 && name.endsWith('Changed')) {
 				// A property change handler: the property is polled once per evaluation pass.
 				const property = decapitalize(name.slice(2, -7));
-				const fn = this.compileHandler(body, '', scope, item, prop.line);
+				const fn = this.compileHandlerRaw(body, '', scope, prop.line);
 				// The handler starts from the value the property has now, so the first assigned or bound value is a change (as in Qt).
 				// An alias whose target does not exist yet has no value to start from: its first value is the initial one.
 				let initial;
@@ -3680,14 +3731,13 @@ export class Engine {
 				}
 				const lateAlias = initial === undefined && item.$aliases !== undefined && item.$aliases.has(property);
 				// The children that the item is made with are not a change: Qt tells of the ones that come or go afterwards.
-				this.addChangeHandler({ item, property, name, fn, line: prop.line, file: scope.file, last: initial, hasLast: !lateAlias && property !== 'children', failed: false });
+				this.addChangeHandler({ item, property, name, fn, scope, line: prop.line, file: scope.file, last: initial, hasLast: !lateAlias && property !== 'children', failed: false });
 			} else {
 				this.noteIgnored(item, [name]);
 			}
 			return;
 		}
-		const fn = this.compileHandler(body, signal.params.join(', '), scope, item, prop.line);
-		item.$connect(signalName, (...args) => this.guard(() => fn.apply(item, args), `handler '${name}' (${scope.file})`, prop.line));
+		item.$connect(signalName, new Slot(this, this.compileHandlerRaw(body, signal.params.join(', '), scope, prop.line), scope, item, name, scope.file, prop.line));
 	}
 
 	// ----- dynamic creation and release -----
@@ -4146,7 +4196,7 @@ export class Engine {
 		if (item.$destruction !== undefined) {
 			const list = item.$destruction;
 			item.$destruction = undefined;
-			for (const entry of list) this.guard(() => entry.fn.call(item), `handler 'Component.onDestruction' (${entry.file})`, entry.line);
+			for (const entry of list) this.guard(() => entry.fn.call(item, entry.scope), `handler 'Component.onDestruction' (${entry.file})`, entry.line);
 		}
 		if (item.$component !== undefined) {
 			this.guard(() => item.$component.$emit('destruction'), 'signal \'Component.destruction\'', 0);
@@ -4297,6 +4347,68 @@ export class Engine {
 	}
 }
 
+
+// The accessor of a QML function on the prototype of a layer. The function of an item is made when it is first read, bound to the item
+// and to the scope of its level, and kept in `$fns` of the item; a value written over the name is kept there too.
+function methodDescriptor(engine, fn, level) {
+	const name = fn.name;
+	const set = function (value) {
+		if (this.$fns === null) this.$fns = new Map();
+		this.$fns.set(name, value);
+	};
+	set.$method = true;
+	return {
+		get() {
+			let fns = this.$fns;
+			if (fns !== null) {
+				const found = fns.get(name);
+				if (found !== undefined || fns.has(name)) return found;
+			} else {
+				fns = this.$fns = new Map();
+			}
+			const scope = level === 0 || this.$scopes === null ? this.$scope : this.$scopes[level];
+			let raw;
+			try {
+				raw = engine.compileRaw('body', fn.body, fn.params, scope, fn.line);
+			} catch (error) {
+				throw new QmlError(describe(error), fn.line, fn.col);
+			}
+			const item = this;
+			const method = function (...args) {
+				return raw.call(item, scope, ...args);
+			};
+			method.$owner = item;
+			fns.set(name, method);
+			return method;
+		},
+		set,
+		enumerable: true,
+		configurable: true,
+	};
+}
+
+// A handler written in QML (`onClicked: ...`): the shared function of its script, run for its item in its scope. The signal holds it
+// in its list of handlers like a function, and runs it with `$run`.
+class Slot {
+	constructor(engine, fn, scope, item, name, file, line) {
+		this.engine = engine;
+		this.fn = fn;
+		this.scope = scope;
+		this.item = item;
+		this.name = name;
+		this.file = file;
+		this.line = line;
+	}
+
+	$run(args) {
+		try {
+			return this.fn.call(this.item, this.scope, ...args);
+		} catch (error) {
+			this.engine.report(`handler '${this.name}' (${this.file})`, error, error instanceof QmlError && error.line ? error.line : this.line);
+			return undefined;
+		}
+	}
+}
 
 function safeStringify(value) {
 	try {

@@ -943,6 +943,8 @@ export class Item {
 		this.$functions = null;
 		this.$pendingAliasWrites = null;
 		this.$completed = null;
+		this.$fns = null; // the functions of QML that the item was asked for (see methodDescriptor of the engine)
+		this.$scopes = null; // the scopes of the levels of the chain of definitions, when there are several
 	}
 
 	// ----- tree -----
@@ -1006,6 +1008,7 @@ export class Item {
 		this.$dirtyKids = null;
 		this.$scope = null;
 		this.$anchors = null;
+		if (this.$tFns !== undefined) for (const name of this.$tFns) this[name] = undefined;
 		if (this.$fnNames !== undefined) for (const name of this.$fnNames) this[name] = undefined; // the functions of the item hold its scope; a script that still has the item tests `item.fn !== undefined` (CustomTooltip.hide), and null would pass that test and then fail to be called
 		if (this.$sigs !== null) for (const signal of this.$sigs.values()) signal.handlers = [];
 		this.$owned = undefined;
@@ -1129,7 +1132,17 @@ export class Item {
 		const engineWrite = hooks.engineWrite;
 		hooks.engineWrite = 0;
 		try {
-			for (const handler of signal.handlers.slice()) handler(...args);
+			const handlers = signal.handlers;
+			if (handlers.length === 1) {
+				const handler = handlers[0];
+				if (handler.$run !== undefined) handler.$run(args);
+				else handler(...args);
+			} else {
+				for (const handler of handlers.slice()) {
+					if (handler.$run !== undefined) handler.$run(args);
+					else handler(...args);
+				}
+			}
 		} finally {
 			hooks.engineWrite = engineWrite;
 		}
