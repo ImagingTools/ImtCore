@@ -118,11 +118,11 @@ Complete documentation for QML UI development and JQML web compilation in ImtCor
 
 - **[Getting Started](Docs/Qml/QML_Getting_Started.md)** ⭐ **START HERE** - Introduction to QML development with ImtCore
 - **[Module Reference](Docs/Qml/QML_Module_Reference.md)** - Detailed reference for all QML modules (~300 components)
-- **[JQML Guide](Docs/Qml/QML_JQML_Guide.md)** - JQML versions (v1/v2/v3), web compilation, cross-platform development
+- **[JQML Guide](Docs/Qml/QML_JQML_Guide.md)** - JQML versions (v4/v5), web compilation, cross-platform development
 - **[Component Tutorials](Docs/Qml/QML_Component_Tutorials.md)** - 10 practical tutorials for common UI patterns
 
 **Modules**: imtcontrols (~160 components) · imtgui (~90) · imtguigql (~35) · 8 domain-specific modules
-**JQML**: v1 (PureQML) · v2 (JQML2 + 3D/Three.js) · v3 (JQ compiler with source maps)
+**JQML**: v4 (default) · v5
 **Total**: 70KB+ of documentation | 10 tutorials | Cross-platform Desktop + Web
 
 ## Server Communication and Connection Management
