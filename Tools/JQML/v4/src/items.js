@@ -596,7 +596,10 @@ function notifyViews(model) {
 	if (model.$views === undefined) return;
 	for (const view of model.$views) {
 		if (view.$destroyed || view.$model !== model) model.$views.delete(view);
-		else view.$update();
+		else {
+			view.$update();
+			view.$announceCount();
+		}
 	}
 }
 
@@ -912,8 +915,6 @@ export class Item {
 		this.$gy = NaN;
 		this.$gw = NaN;
 		this.$gh = NaN;
-		this.$sx = 0;
-		this.$sy = 0;
 		this.$state = 0; // 0 pending, 1 resolving, 2 resolved
 		this.$updateRequested = true;
 		this.$layoutNeeded = true;
@@ -926,7 +927,6 @@ export class Item {
 		this.$lw = NaN;
 		this.$lh = NaN;
 		this.$lsx = NaN;
-		this.$lsy = NaN;
 		this.$nonVisual = false;
 		this.$open = false; // lenient mode: unknown properties become plain custom properties
 
@@ -1205,8 +1205,6 @@ export class Item {
 			this.$ay = this.$y;
 			this.$aw = this.$w;
 			this.$ah = this.$h;
-			this.$sx = this.$ax;
-			this.$sy = this.$ay;
 			this.$state = 2;
 			this.$commitGeometry();
 			this.$visit();
@@ -1248,7 +1246,6 @@ export class Item {
 			this.$layoutChildren();
 			return;
 		}
-		if (this.$sx !== this.$lsx || this.$sy !== this.$lsy) this.$shift();
 		const kids = this.$dirtyKids;
 		if (kids === null || kids.length === 0) return;
 		// Kids queued while these are visited wait for the next layout.
@@ -1261,28 +1258,25 @@ export class Item {
 		kids.splice(0, count);
 	}
 
-	// The item has only moved (a row that is scrolled): what is inside keeps its places, so nothing is resolved or arranged again;
-	// the coordinates on the screen follow, which hit testing and mapToItem read.
-	$shift() {
-		this.$lsx = this.$sx;
-		this.$lsy = this.$sy;
-		const children = this.$children;
-		const x = this.$sx - this.$ox;
-		const y = this.$sy - this.$oy;
-		for (let i = 0; i < children.length; i++) {
-			const child = children[i];
-			child.$sx = x + child.$ax;
-			child.$sy = y + child.$ay;
-			child.$visit();
-		}
+	// The position of the item in the scene: worked out from the laid-out positions of the item and of the items above it when it is
+	// asked for (hit testing passes it down instead). An item that only moved (a row that is scrolled) costs nothing in the layout.
+	get $sx() {
+		let x = this.$ax;
+		for (let item = this.$parent; item !== null; item = item.$parent) x += item.$ax - item.$ox;
+		return x;
+	}
+
+	get $sy() {
+		let y = this.$ay;
+		for (let item = this.$parent; item !== null; item = item.$parent) y += item.$ay - item.$oy;
+		return y;
 	}
 
 	$layoutChildren() {
 		this.$pass = false;
 		this.$lw = this.$aw;
 		this.$lh = this.$ah;
-		this.$lsx = this.$sx;
-		this.$lsy = this.$sy;
+		this.$lsx = 0; // laid out once
 		const kids = this.$dirtyKids;
 		if (kids !== null && kids.length > 0) {
 			for (let i = 0; i < kids.length; i++) kids[i].$queued = false;
@@ -1297,12 +1291,8 @@ export class Item {
 		for (let i = 0; i < children.length; i++) children[i].$resolve();
 		this.$arrange();
 		const list = this.$children;
-		const ox = this.$ox;
-		const oy = this.$oy;
 		for (let i = 0; i < list.length; i++) {
 			const child = list[i];
-			child.$sx = this.$sx + child.$ax - ox;
-			child.$sy = this.$sy + child.$ay - oy;
 			child.$commitGeometry();
 			child.$visit();
 		}
@@ -1488,14 +1478,15 @@ export class Item {
 
 	// The topmost visible item that accepts mouse (or wheel) input at a scene position. `button` is the pressed one
 	// (0 left, 2 right); -1 is a pointer that only moves.
-	$itemAt(px, py, wheel = false, button = -1) {
+	// `sx`, `sy`: the position of the item in the scene, when the caller knows it.
+	$itemAt(px, py, wheel = false, button = -1, sx = this.$sx, sy = this.$sy) {
 		if (!this.$visible) return null;
 
 		if (this.$rotation !== 0 || this.$scale !== 1) {
 			if (this.$scale === 0) return null;
 			const fraction = ORIGIN_FRACTIONS[this.$origin];
-			const ox = this.$sx + fraction[0] * this.$aw;
-			const oy = this.$sy + fraction[1] * this.$ah;
+			const ox = sx + fraction[0] * this.$aw;
+			const oy = sy + fraction[1] * this.$ah;
 			const radians = (this.$rotation * Math.PI) / 180;
 			const cos = Math.cos(radians);
 			const sin = Math.sin(radians);
@@ -1505,21 +1496,16 @@ export class Item {
 			py = oy + (-dx * sin + dy * cos) / this.$scale;
 		}
 
-		const inside = px >= this.$sx && py >= this.$sy && px < this.$sx + this.$aw && py < this.$sy + this.$ah;
+		const inside = px >= sx && py >= sy && px < sx + this.$aw && py < sy + this.$ah;
 		if (this.$clip && !inside) return null;
 
-		const children = this.$children;
-		if (!this.$hasZOrder()) {
-			for (let i = children.length - 1; i >= 0; i--) {
-				const hit = children[i].$itemAt(px, py, wheel, button);
-				if (hit !== null) return hit;
-			}
-		} else {
-			const ordered = this.$childrenByZ();
-			for (let i = ordered.length - 1; i >= 0; i--) {
-				const hit = ordered[i].$itemAt(px, py, wheel, button);
-				if (hit !== null) return hit;
-			}
+		const children = this.$hasZOrder() ? this.$childrenByZ() : this.$children;
+		const cx = sx - this.$ox;
+		const cy = sy - this.$oy;
+		for (let i = children.length - 1; i >= 0; i--) {
+			const child = children[i];
+			const hit = child.$itemAt(px, py, wheel, button, cx + child.$ax, cy + child.$ay);
+			if (hit !== null) return hit;
 		}
 		return (wheel ? this.$acceptsWheel : this.$acceptsButton(button)) && inside ? this : null;
 	}
@@ -1655,13 +1641,13 @@ export class Item {
 	}
 
 	// The items under a scene position that have an enabled handler of the kind, deepest first.
-	$handlerItems(px, py, kind, found) {
+	$handlerItems(px, py, kind, found, sx = this.$sx, sy = this.$sy) {
 		if (!this.$visible) return;
 		if (this.$rotation !== 0 || this.$scale !== 1) {
 			if (this.$scale === 0) return;
 			const fraction = ORIGIN_FRACTIONS[this.$origin];
-			const ox = this.$sx + fraction[0] * this.$aw;
-			const oy = this.$sy + fraction[1] * this.$ah;
+			const ox = sx + fraction[0] * this.$aw;
+			const oy = sy + fraction[1] * this.$ah;
 			const radians = (this.$rotation * Math.PI) / 180;
 			const cos = Math.cos(radians);
 			const sin = Math.sin(radians);
@@ -1670,10 +1656,15 @@ export class Item {
 			px = ox + (dx * cos + dy * sin) / this.$scale;
 			py = oy + (-dx * sin + dy * cos) / this.$scale;
 		}
-		const inside = px >= this.$sx && py >= this.$sy && px < this.$sx + this.$aw && py < this.$sy + this.$ah;
+		const inside = px >= sx && py >= sy && px < sx + this.$aw && py < sy + this.$ah;
 		if (this.$clip && !inside) return;
 		const children = this.$hasZOrder() ? this.$childrenByZ() : this.$children;
-		for (let i = children.length - 1; i >= 0; i--) children[i].$handlerItems(px, py, kind, found);
+		const cx = sx - this.$ox;
+		const cy = sy - this.$oy;
+		for (let i = children.length - 1; i >= 0; i--) {
+			const child = children[i];
+			child.$handlerItems(px, py, kind, found, cx + child.$ax, cy + child.$ay);
+		}
 		if (inside && this.$handlers(kind).length > 0) found.push(this);
 	}
 }
@@ -2802,8 +2793,8 @@ export class Text extends Item {
 	}
 
 	// A text with links takes the pointer over a link only: the hand, the hovered link, and `linkActivated` for a click on it.
-	$itemAt(px, py, wheel = false, button = -1) {
-		if (wheel || !this.$visible || this.$text === '' || this.$kind() === 'plain' || !this.$text.includes('href')) return super.$itemAt(px, py, wheel, button);
+	$itemAt(px, py, wheel = false, button = -1, sx = this.$sx, sy = this.$sy) {
+		if (wheel || !this.$visible || this.$text === '' || this.$kind() === 'plain' || !this.$text.includes('href')) return super.$itemAt(px, py, wheel, button, sx, sy);
 		if (button > 0 || this.$rotation !== 0 || this.$scale !== 1) return null;
 		const layout = this.$richLayout(this.$layoutWidth());
 		if (layout.links.length === 0) return null;
@@ -4654,6 +4645,15 @@ const POSITION_MODES = ['Beginning', 'Center', 'End', 'Visible', 'Contain'];
 // Qt: ListView and GridView are Flickables (QQuickItemView is a QQuickFlickable): the drag, the flick, their signals and properties are
 // those of Flickable. The view keeps its delegates in itself and scrolls them by its own layout (contentX, contentY, $arrange).
 export class ListView extends Flickable {
+	// The readers of `count` run again when the number of rows is not the one they last read.
+	$announceCount() {
+		if (this.$seenCount === undefined) return;
+		const count = this.$rowCount;
+		if (count === this.$seenCount) return;
+		this.$seenCount = count;
+		markReaders(this, 'count');
+	}
+
 	// The delegates are the children of the view itself.
 	get contentItem() {
 		return this.$viewContent !== undefined ? this.$viewContent : (this.$viewContent = new ViewContent(this));
@@ -4869,8 +4869,27 @@ export class ListView extends Flickable {
 		return 0;
 	}
 
+	// Like Qt (FxViewItem::setVisible culls a delegate), a delegate that is wholly outside of the view, one of the cache buffer, is not drawn.
 	$renderContent(r, opacity) {
-		Item.prototype.$renderContent.call(this, r, opacity);
+		this.$paint(r, opacity);
+		let clipToken = null;
+		if (this.$clip) {
+			clipToken = r.beginClip(this.$aw, this.$ah);
+			if (clipToken === null) return;
+		}
+		const w = this.$aw;
+		const h = this.$ah;
+		let culled = null;
+		for (const delegate of this.$delegates.values()) {
+			if (delegate.$ax >= w || delegate.$ay >= h || delegate.$ax + delegate.$aw <= 0 || delegate.$ay + delegate.$ah <= 0) (culled ??= new Set()).add(delegate);
+		}
+		const children = this.$hasZOrder() ? this.$childrenByZ() : this.$children;
+		for (let i = 0; i < children.length; i++) {
+			const child = children[i];
+			if (culled === null || !culled.has(child)) child.$render(r, opacity);
+		}
+		this.$paintOverlay(r, opacity);
+		if (clipToken !== null) r.endClip(clipToken);
 	}
 
 	// A list is dragged along its own axis only.
@@ -5033,15 +5052,6 @@ export class ListView extends Flickable {
 			this.$arrangeBody();
 			this.$trimPool();
 			this.$syncDelegateChildren();
-			// contentY/X can call $arrange outside a layout pass — keep screen coords in sync for hit-testing.
-			if (!layingOut) {
-				const sx = this.$sx;
-				const sy = this.$sy;
-				for (const child of this.$children) {
-					child.$sx = sx + child.$ax;
-					child.$sy = sy + child.$ay;
-				}
-			}
 		} finally {
 			this.$arranging = false;
 		}
@@ -5070,6 +5080,7 @@ export class ListView extends Flickable {
 		const count = this.$rowCount;
 		const version = modelVersion(this.$model);
 		watchModel(this);
+		this.$announceCount();
 		if (this.$builtModel !== this.$model || this.$builtVersion !== version || this.$builtCount !== count) {
 			// The model changed: the delegates are created again. The old current item does not log a focus loss.
 			this.$scopeFocus = null;
@@ -5384,9 +5395,19 @@ defineProp(
 		if (!this.$constructing && !layingOut) this.$arrange();
 	},
 );
-defineReadOnly(ListView.prototype, 'count', function () {
-	return this.$rowCount;
-});
+// `count` follows the rows of the model: a change is announced when the model tells the view of it (notifyViews), when another model is
+// given, and when the view arranges its rows; the bindings that read it are not run again on every change of any model.
+defineReadOnly(
+	ListView.prototype,
+	'count',
+	function () {
+		const count = this.$rowCount;
+		this.$seenCount = count;
+		return count;
+	},
+	"Cannot assign to read-only property 'count'",
+	true,
+);
 defineProp(
 	ListView.prototype,
 	'contentHeight',
@@ -5476,14 +5497,6 @@ export class GridView extends ListView {
 			this.$arrangeGrid();
 			this.$trimPool();
 			this.$syncDelegateChildren();
-			if (!layingOut) {
-				const sx = this.$sx;
-				const sy = this.$sy;
-				for (const child of this.$children) {
-					child.$sx = sx + child.$ax;
-					child.$sy = sy + child.$ay;
-				}
-			}
 		} finally {
 			this.$arranging = false;
 		}
@@ -5500,6 +5513,7 @@ export class GridView extends ListView {
 		const count = this.$rowCount;
 		const version = modelVersion(this.$model);
 		watchModel(this);
+		this.$announceCount();
 		if (this.$builtModel !== this.$model || this.$builtVersion !== version || this.$builtCount !== count) {
 			this.$releaseWhere(() => false);
 			this.$builtModel = this.$model;
@@ -11037,8 +11051,8 @@ class MapObject extends Item {
 		if (this.$placed) super.$render(r, opacity);
 	}
 
-	$itemAt(px, py, wheel = false, button = -1) {
-		return this.$placed ? super.$itemAt(px, py, wheel, button) : null;
+	$itemAt(px, py, wheel = false, button = -1, sx = this.$sx, sy = this.$sy) {
+		return this.$placed ? super.$itemAt(px, py, wheel, button, sx, sy) : null;
 	}
 }
 

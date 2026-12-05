@@ -1849,6 +1849,12 @@ ${js}
 		binding.hasLast = true;
 	}
 
+	// A binding whose value may have changed since it last ran: one that read a property written since (it is marked), one that has no value
+	// yet (it did not run, or it threw) and one that reads something whose changes are not announced. Running any other gives what it gave.
+	stale(binding) {
+		return !binding.hasLast || binding.volatile || binding.inHeap || this.dirty.has(binding) || this.retry.has(binding);
+	}
+
 	failBinding(binding, error) {
 		if (this.lenient && ++binding.failures < 30) return;
 		if (this.lenient && error instanceof TypeError && /Cannot read propert(y|ies) of (null|undefined)/.test(error.message)) {
@@ -1875,9 +1881,11 @@ ${js}
 		this.freshLoading = true;
 		try {
 			for (let pass = 0; pass < 2; pass++) {
-				// a pass that wrote nothing and loaded nothing leaves the next one the same values to read
+				// a pass that wrote nothing and loaded nothing leaves the next one the same values to read; the second pass runs only what
+				// may give another value: what was written since it ran, what has no value yet, and what reads something not announced
 				const before = this.bindingWrites;
-				for (const binding of list) this.evaluateOne(binding, true);
+				if (pass === 0) for (const binding of list) this.evaluateOne(binding, true);
+				else for (const binding of list) if (this.stale(binding)) this.evaluateOne(binding, true);
 				const loading = this.freshLoaders.size > 0;
 				this.loadFreshLoaders();
 				if (!loading && this.bindingWrites === before) break;
@@ -2497,7 +2505,7 @@ ${js}
 			for (const node of items) {
 				if (node.$bindings === null || node.$bindings === undefined) continue;
 				for (const binding of [...node.$bindings]) {
-					if (binding.failed || binding.evaluating) continue;
+					if (binding.failed || binding.evaluating || !this.stale(binding)) continue;
 					this.evaluateOne(binding, false);
 				}
 			}
