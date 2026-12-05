@@ -98,7 +98,8 @@ void InsertContextHeaders(const imtgql::IGqlContext& context, QJsonObject& heade
 // public methods
 
 CSubscriptionManagerComp::CSubscriptionManagerComp()
-	:m_accessTokenObserver(*this)
+	:m_accessTokenObserver(*this),
+	m_serverCredentialObserver(*this)
 {
 }
 
@@ -742,6 +743,10 @@ void CSubscriptionManagerComp::OnComponentCreated()
 
 	if (m_accessTokenProviderModelCompPtr.IsValid()){
 		m_accessTokenProviderModelCompPtr->AttachObserver(&m_accessTokenObserver);
+	}
+
+	if (m_serverCredentialModelCompPtr.IsValid()){
+		m_serverCredentialModelCompPtr->AttachObserver(&m_serverCredentialObserver);
 	}
 }
 

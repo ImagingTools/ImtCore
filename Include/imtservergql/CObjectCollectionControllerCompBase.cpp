@@ -2175,13 +2175,13 @@ void CObjectCollectionControllerCompBase::UpdateFieldsInfoFromHeaders(imtbase::I
 			if (fieldInfoPtr != nullptr){
 				if (headerInfo.filterable){
 					if (!(fieldInfoPtr->metaInfo.flags & imtbase::IComplexCollectionFilter::SO_TEXT_FILTER)){
-						fieldInfoPtr->metaInfo.flags &= imtbase::IComplexCollectionFilter::SO_TEXT_FILTER;
+						fieldInfoPtr->metaInfo.flags |= imtbase::IComplexCollectionFilter::SO_TEXT_FILTER;
 					}
 				}
 
 				if (headerInfo.sortable){
 					if (!(fieldInfoPtr->metaInfo.flags & imtbase::IComplexCollectionFilter::SO_SORT)){
-						fieldInfoPtr->metaInfo.flags &= imtbase::IComplexCollectionFilter::SO_SORT;
+						fieldInfoPtr->metaInfo.flags |= imtbase::IComplexCollectionFilter::SO_SORT;
 					}
 				}
 

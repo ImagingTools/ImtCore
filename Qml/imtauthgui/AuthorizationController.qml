@@ -2034,6 +2034,8 @@ QtObject {
 			// Older servers know no notification. A failed read is shown as none too: the sign-in page reads it again
 			// after a refused sign-in, and the server still refuses a sign-in it requires the acceptance for
 			console.warn("Auth: the system use notification is not available:", message)
+			// A failed read ends the waiting too, else the sign-in stays disabled
+			root.systemUseNotificationLoading = false
 			root.systemUseNotificationText = ""
 			root.systemUseNotificationAcknowledgmentRequired = false
 			root.systemUseNotificationLoaded()

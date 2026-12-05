@@ -10,60 +10,54 @@ import {
 	"Permissions.sdl"
 }
 
-# A personal access token without an owner: it identifies a server of a product.
-type ServerToken
+# A server of a product that registered itself here. It gets a token only after an administrator authorizes it.
+type ServerInstance
 {
+	# The instance ID the server generated
 	id: ID!
-	clientProductId: ID!
+	typeId: ID
 	productId: ID!
-	name: String!
-	description: String
+	# The client product its token is issued for
+	clientProductId: ID!
+	instanceName: String
+	productName: String
+	productVersion: String
+	# Host at the first registration and at the last request: two different ones mean a copied instance
+	hostName: String
+	lastHostName: String
+	# Pending, Authorized or Rejected
+	status: String!
+	# The administrator compares it with the code the server shows before authorizing it
+	verificationCode: String
+	# The permissions its token holds
 	scopes: [ID]
-	createdAt: String
-	lastUsedAt: String
-	revoked: Bool
+	firstSeenAt: String
+	lastSeenAt: String
+	tokenCreatedAt: String
+	tokenLastUsedAt: String
 }
 
-type ServerTokenList
+type ServerInstanceList
 {
-	tokens: [ServerToken]
+	instances: [ServerInstance]
 }
 
-input ServerTokenListInput {
-	clientProductId: ID!
+# The servers as the collection "ServerInstances": filtered, searched and sorted by the list of the collection.
+input ServerInstancesListInput {
+	viewParams: CollectionViewParams
 }
 
-# The token is issued by this server for itself.
-input CreateServerTokenInput {
-	clientProductId: ID!
-	name: String!
-	description: String
-	scopes: [ID]
+type ServerInstancesListPayload {
+	items: [ServerInstance]
+	notification: NotificationItem
 }
 
-type CreateServerTokenPayload {
-	id: ID
-	token: ID
-	# The permissions the token holds: the requested ones with the ones they require.
-	scopes: [ID]
-	success: Boolean!
+input ServerInstanceListInput {
+	# All products when empty
+	clientProductId: ID
 }
 
-type UpdateServerTokenScopesPayload {
-	# The permissions the token holds: the requested ones with the ones they require.
-	scopes: [ID]
-	success: Boolean!
-}
-
-type RevokeServerTokenPayload {
-	success: Boolean!
-}
-
-type DeleteServerTokenPayload {
-	success: Boolean!
-}
-
-# This server as the receiver of the tokens of a client product: the permissions a token can hold.
+# This server as the receiver of the tokens: the permissions a token can hold.
 type ServerTokenReceiver
 {
 	productId: ID!
@@ -85,72 +79,72 @@ type ServerFeatureList
 	features: [ServerFeature]
 }
 
-input ServerTokenReceiverInput {
-	clientProductId: ID!
+# A server of a product registers itself and asks again until it is authorized.
+input RequestServerEnrollmentInput {
+	productId: ID!
+	# Generated once by the server
+	instanceId: ID!
+	instanceName: String
+	productName: String
+	productVersion: String
+	hostName: String
+	# Generated once by the server: only the server that registered first gets the token
+	secret: String!
+	# SHA-256 (hex) of the token the server holds, empty without one: an authorized server holding another than its working token is given a new one
+	tokenHash: String
 }
 
-# Makes the product a client of this server; nothing changes when it is one already.
-input AddServerTokenClientInput {
-	clientProductId: ID!
-	name: String
+type RequestServerEnrollmentPayload {
+	# Pending, Authorized or Rejected
+	status: String
+	clientProductId: ID
+	verificationCode: String
+	# Given to an authorized server without a working token
+	token: ID
+	# False while this server takes the servers of products without tokens: the server sends none
+	serverTokensEnabled: Boolean
 }
 
-type AddServerTokenClientPayload {
-	# False when the product was a client already.
-	added: Boolean
-	success: Boolean!
-}
-
-input UpdateServerTokenScopesInput {
+input ServerInstanceScopesInput {
 	id: ID!
 	scopes: [ID]
 }
 
-# A server of a product asks to be connected; it is known as <productId>-<clientId> once approved here.
-input RequestServerEnrollmentInput {
-	productId: ID!
-	clientId: ID!
-	productName: String
-	productVersion: String
-	# Generated once by the asking server: only the server that asked first gets the token.
-	secret: String!
-	# False when the server has no working token: an approved server is given a new one.
-	hasToken: Boolean
+type ServerInstanceScopesPayload {
+	# The permissions the token holds: the requested ones with the ones they require.
+	scopes: [ID]
+	success: Boolean!
 }
 
-type RequestServerEnrollmentPayload {
-	# Pending, Approved or Rejected
-	status: String
-	clientProductId: ID
-	# Given once, after the approval, to a server without a working token.
-	token: ID
-	message: String
-}
-
-input SetServerEnrollmentStatusInput {
-	clientProductId: ID!
-	approved: Boolean!
-}
-
-type SetServerEnrollmentStatusPayload {
+type ServerInstanceChangePayload {
 	success: Boolean!
 }
 
 type Query {
-	GetServerTokenList (input: ServerTokenListInput!): ServerTokenList!
-	GetServerTokenReceiver (input: ServerTokenReceiverInput!): ServerTokenReceiver!
+	GetServerInstanceList (input: ServerInstanceListInput!): ServerInstanceList!
+	ServerInstancesList (input: ServerInstancesListInput): ServerInstancesListPayload!
+	GetServerTokenReceiver: ServerTokenReceiver!
 	# The permissions of this server the token of the calling product server allows, for the roles of that product.
 	GetServerTokenFeatures: ServerFeatureList!
 }
 
 type Mutation {
-	CreateServerToken (input: CreateServerTokenInput!): CreateServerTokenPayload!
-	RevokeServerToken (input: InputId!): RevokeServerTokenPayload!
-	# Removes a revoked token from the list.
-	DeleteServerToken (input: InputId!): DeleteServerTokenPayload!
-	UpdateServerTokenScopes (input: UpdateServerTokenScopesInput!): UpdateServerTokenScopesPayload!
-	AddServerTokenClient (input: AddServerTokenClientInput!): AddServerTokenClientPayload!
-	# Anonymous: the asking server proves itself by its secret.
+	# Anonymous: the server proves itself by its secret.
 	RequestServerEnrollment (input: RequestServerEnrollmentInput!): RequestServerEnrollmentPayload!
-	SetServerEnrollmentStatus (input: SetServerEnrollmentStatusInput!): SetServerEnrollmentStatusPayload!
+	# The server gets its token at its next request.
+	AuthorizeServerInstance (input: ServerInstanceScopesInput!): ServerInstanceScopesPayload!
+	UpdateServerInstanceScopes (input: ServerInstanceScopesInput!): ServerInstanceScopesPayload!
+	# Its token is revoked; it stays rejected until it is authorized.
+	RejectServerInstance (input: InputId!): ServerInstanceChangePayload!
+	# Its token is revoked; the server registers anew as pending.
+	RemoveServerInstance (input: InputId!): ServerInstanceChangePayload!
+}
+
+collectionSchema {
+	type ServerInstanceEntry {
+		ref: ServerInstance
+		operations {
+			list: ServerInstancesList
+		}
+	}
 }

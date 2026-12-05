@@ -27,6 +27,8 @@ ViewBase {
 	// is still an unanswered request, not an empty collection.
 	property bool updating: false;
 	property bool contentLoaded: false;
+	// Why the list could not be loaded, empty while it loads fine
+	property string loadErrorMessage: "";
 	property bool filterMenuVisible: collectionViewBaseContainer.hasFilter;
 	property alias pagination: pagination_;
 	property alias elementsCount: tableInternal.elementsCount;
@@ -172,7 +174,7 @@ ViewBase {
 		anchors.left: parent.left;
 		anchors.topMargin: 0;
 		anchors.bottom: paginationObj.top;
-		width: tableInternal.minWidth * tableInternal.columnCount < parent.width ? tableInternal.minWidth * tableInternal.columnCount : parent.width;
+		width: tableInternal.columnCount > 0 && tableInternal.minWidth * tableInternal.columnCount < parent.width ? tableInternal.minWidth * tableInternal.columnCount : parent.width;
 		color: Style.baseColor;
 		
 		TreeItemModel{
@@ -402,6 +404,33 @@ ViewBase {
 					&& collectionViewBaseContainer.contentLoaded && !collectionViewBaseContainer.updating;
 
 			readonly property bool filtered: collectionViewBaseContainer.activeFilterCount > 0;
+			readonly property bool failed: collectionViewBaseContainer.loadErrorMessage !== "";
+
+			function getIconName(){
+				if (emptyState.failed){
+					return "Icons/Error"
+				}
+
+				return emptyState.filtered ? "Icons/Filter" : "Icons/Table"
+			}
+
+			function getTitle(){
+				if (emptyState.failed){
+					return qsTr("Unable to load the list")
+				}
+
+				return emptyState.filtered ? qsTr("Nothing matches the filters") : qsTr("Nothing here yet")
+			}
+
+			function getDescription(){
+				if (emptyState.failed){
+					return collectionViewBaseContainer.loadErrorMessage
+				}
+
+				return emptyState.filtered
+					? qsTr("%1 filters are narrowing this list down.").arg(collectionViewBaseContainer.activeFilterCount)
+					: qsTr("Items added to this collection will show up here.")
+			}
 
 			Image {
 				anchors.horizontalCenter: parent.horizontalCenter;
@@ -410,8 +439,7 @@ ViewBase {
 				height: width;
 				sourceSize.width: width;
 				sourceSize.height: height;
-				source: "qrc:/" + Style.getIconPath(emptyState.filtered ? "Icons/Filter" : "Icons/Table",
-					Icon.State.On, Icon.Mode.Disabled);
+				source: "qrc:/" + Style.getIconPath(emptyState.getIconName(), Icon.State.On, Icon.Mode.Disabled);
 			}
 
 			BaseText {
@@ -419,7 +447,7 @@ ViewBase {
 
 				width: Math.min(parent.width - 2 * Style.marginXL, Style.sizeHintM);
 				horizontalAlignment: Text.AlignHCenter;
-				text: emptyState.filtered ? qsTr("Nothing matches the filters") : qsTr("Nothing here yet");
+				text: emptyState.getTitle();
 				font.pixelSize: Style.fontSizeL;
 				color: Style.textColor;
 				wrapMode: Text.WordWrap;
@@ -430,9 +458,7 @@ ViewBase {
 
 				width: Math.min(parent.width - 2 * Style.marginXL, Style.sizeHintM);
 				horizontalAlignment: Text.AlignHCenter;
-				text: emptyState.filtered
-					? qsTr("%1 filters are narrowing this list down.").arg(collectionViewBaseContainer.activeFilterCount)
-					: qsTr("Items added to this collection will show up here.");
+				text: emptyState.getDescription();
 				color: Style.subtitleColor;
 				wrapMode: Text.WordWrap;
 			}
@@ -442,7 +468,7 @@ ViewBase {
 			ToolbarButton {
 				anchors.horizontalCenter: parent.horizontalCenter;
 
-				visible: emptyState.filtered && collectionViewBaseContainer.canResetFilters;
+				visible: !emptyState.failed && emptyState.filtered && collectionViewBaseContainer.canResetFilters;
 				text: qsTr("Clear all filters");
 				iconSource: "qrc:/" + Style.getIconPath("Icons/FilterReset", Icon.State.On, Icon.Mode.Normal);
 
@@ -458,7 +484,7 @@ ViewBase {
 			anchors.right: parent.right;
 			anchors.bottom: parent.bottom;
 			width: collectionViewBaseContainer.hasFilter ? 35 : 0;
-			visible: tableInternal.width > 0;
+			visible: tableInternal.width > 0 && tableInternal.columnCount > 0;
 			
 			Item {
 				id: filterItem;

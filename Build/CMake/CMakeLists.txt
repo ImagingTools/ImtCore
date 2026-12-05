@@ -686,7 +686,7 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_dependencies(ContractNotificationTest imtbase imtauth imtauthgql)
 
 		add_subdirectory("${TESTS_DIR}/UserControllerTest/CMake" "${AUX_INCLUDE_DIR}/UserControllerTest")
-		add_dependencies(UserControllerTest imtbase imtauth imtaccount imtcrypt imtgql imtservergql imtauthsdl imtauthgql)
+		add_dependencies(UserControllerTest imtbase imtauth imtaccount imtcrypt imtlic imtgql imtservergql imtauthsdl imtauthgql)
 
 		add_subdirectory("${TESTS_DIR}/PasswordPolicyTest/CMake" "${AUX_INCLUDE_DIR}/PasswordPolicyTest")
 		add_dependencies(PasswordPolicyTest imtbase imtauth imtcrypt)

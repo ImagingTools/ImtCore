@@ -8,12 +8,14 @@
 #include <QtCore/QTimer>
 
 // ACF includes
+#include <ibase/IApplicationInfo.h>
 #include <ilog/TLoggerCompWrap.h>
 #include <iprm/ITextParam.h>
 
 // ImtCore includes
 #include <imtclientgql/IAsyncGqlClient.h>
 #include <imtclientgql/IServerCredentialProvider.h>
+#include <imtcrypt/ISecretStore.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/ServerTokens_fwd.h>
 
 
@@ -22,12 +24,13 @@ namespace imtclientgql
 
 
 /**
-	Token of this server obtained by asking the remote server to connect it as <ProductId>-<ClientId>.
+	Token of this server for a remote server, obtained by registering this server there.
 
-	A token in the environment variable of \c CServerCredentialProviderComp is used as it is.
-	Otherwise the server asks the remote server until an administrator there approves it; the token
-	it gets then and the secret proving that it asked are kept in a file of the application data directory,
-	readable by the owner only. A rejected server, or one whose client ID changed, drops its token.
+	At its first start the server generates its instance ID and a secret and keeps them in its secret store. It registers
+	itself at the remote server and asks again until an administrator there authorizes it, then it gets its token and keeps
+	it in the store too. Only the server that knows the secret gets the token. A rejected or removed server drops its token
+	and waits for a new authorization. The administrator compares the verification code this server logs with the one shown there.
+	A new, loaded or dropped token is announced to the model observers; register the component with icomp::TModelCompWrap.
 */
 class CEnrollingServerCredentialProviderComp:
 			public QObject,
@@ -40,12 +43,13 @@ public:
 
 	I_BEGIN_COMPONENT(CEnrollingServerCredentialProviderComp);
 		I_REGISTER_INTERFACE(IServerCredentialProvider);
-		I_ASSIGN(m_serverProductIdAttrPtr, "ServerProductId", "Product of the remote server; it names the environment variable and the file of the token", true, "");
+		I_ASSIGN(m_serverProductIdAttrPtr, "ServerProductId", "Product of the remote server; it names the secrets of this server for it", true, "");
 		I_ASSIGN(m_productIdAttrPtr, "ProductId", "Product of this server", true, "");
-		I_ASSIGN(m_productNameAttrPtr, "ProductName", "Name of this product shown to the administrator of the remote server", false, "");
-		I_ASSIGN(m_clientIdCompPtr, "ClientId", "Identifier of this installation, e.g. test or production", true, "ClientId");
+		I_ASSIGN(m_applicationInfoCompPtr, "ApplicationInfo", "Name and version of this product shown to the administrator of the remote server", false, "ApplicationInfo");
+		I_ASSIGN(m_instanceNameCompPtr, "InstanceNameParam", "Name of this server shown there, a setting; the host name when it is empty. A catalog of installations takes it as the client ID", false, "InstanceNameParam");
+		I_ASSIGN(m_secretStoreCompPtr, "SecretStore", "Secret store of this server: instance ID, secret and token; without it this server does not register and has no token", false, "SecretStore");
 		I_ASSIGN(m_asyncClientCompPtr, "AsyncClient", "Client of the remote server sending no token", true, "AsyncClient");
-		I_ASSIGN(m_pollIntervalAttrPtr, "PollInterval", "Pause in ms between the requests while this server waits for the approval", false, 30000);
+		I_ASSIGN(m_pollIntervalAttrPtr, "PollInterval", "Pause in ms between the requests to the remote server: an authorization, a rejection or a removal there reaches this server within it", true, 30000);
 	I_END_COMPONENT;
 
 	// reimplemented (imtclientgql::IServerCredentialProvider)
@@ -57,28 +61,32 @@ protected:
 	virtual void OnComponentDestroyed() override;
 
 private:
-	QString GetFilePath() const;
-	void Load();
-	void Save() const;
-	QByteArray GetClientId() const;
+	QByteArray GetSecretName(const char* key) const;
+
+	/**
+		Read the identity of this server from the store, creating it at the first start.
+	*/
+	bool LoadIdentity();
+	QString GetInstanceName() const;
 	void SendRequest();
 	void OnRequestFinished(const GqlModelResult<sdl::V1_0::imtauth::CRequestServerEnrollmentPayload>& result);
+	void SetToken(const QByteArray& token);
 	void ScheduleRequest();
 
 private:
 	I_ATTR(QByteArray, m_serverProductIdAttrPtr);
 	I_ATTR(QByteArray, m_productIdAttrPtr);
-	I_ATTR(QString, m_productNameAttrPtr);
-	I_REF(iprm::ITextParam, m_clientIdCompPtr);
+	I_REF(ibase::IApplicationInfo, m_applicationInfoCompPtr);
+	I_REF(iprm::ITextParam, m_instanceNameCompPtr);
+	I_REF(imtcrypt::ISecretStore, m_secretStoreCompPtr);
 	I_REF(IAsyncGqlClient, m_asyncClientCompPtr);
 	I_ATTR(int, m_pollIntervalAttrPtr);
 
 	mutable QMutex m_mutex;
 	QByteArray m_token;
+	QByteArray m_instanceId;
 	QByteArray m_secret;
-	// The client ID the token was given for
-	QByteArray m_clientId;
-	bool m_isEnvironmentToken = false;
+	bool m_isIdentityLoaded = false;
 	QString m_lastStatus;
 	QString m_lastError;
 	QTimer m_requestTimer;

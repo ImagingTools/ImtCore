@@ -4,18 +4,26 @@ A product server that calls another product server proves who it is with a serve
 The receiving server issues the token for itself only and keeps it.
 The calling server sends the token in the header `x-server-token` with its product in `productid`.
 
+A calling server is not set up by hand: it registers itself at the receiver, as a build agent registers at its build server.
+An administrator of the receiver sees the new server, authorizes it with the permissions it may hold, and the server picks
+its token up by itself.
+
 ```
-Operator (Agentino or the Puma console)        Receiving server (Puma, Lisa, ...)           Calling server (ProLife, ...)
-   | Authorization (superuser of the receiver) --> session
-   | AddServerTokenClient (clientProductId)    --> the product becomes a client (no change if it is one)
-   | GetServerTokenReceiver (clientProductId)  --> permission tree the token can hold
-   | CreateServerToken / UpdateServerTokenScopes / RevokeServerToken / DeleteServerToken
-   |                                             <-- token value (only at creation)
-   | the value reaches the calling server (Agentino passes it in IMT_<RECEIVER>_SERVER_CREDENTIAL)
-   |                                                                                            | request
-   |                                             <------------------ x-server-token, productid
-   |                                             AuthenticationManager: token issued here, for this client
-   |                                             the handlers check the request with the permissions of the token
+Calling server (ProLife, ...)                       Receiving server (Puma, Lisa, ...)            Administrator of the receiver
+   | first start: instance ID (UUID) and secret,
+   |   kept in its secret store
+   | RequestServerEnrollment (product, instance,  --> a new instance, Pending
+   |   name, version, host, secret)               <-- Pending, verification code XXXX-XXXX
+   | logs the verification code                                                                     | sees "waiting for the authorization"
+   | ... asks again every 30 s ...                                                                  | compares the code with the log of the server
+   |                                                    AuthorizeServerInstance (scopes)       <--  | Authorize, picks the permissions
+   | RequestServerEnrollment                      --> Authorized: a token is issued for the instance
+   |                                              <-- the token value (only to the holder of the secret)
+   | keeps the token in its secret store
+   | ... asks again every 30 s, learns a rejection or a removal ...
+   | request                                      --> x-server-token, productid
+   |                                                    AuthenticationManager: token issued here, for this client
+   |                                                    the handlers check the request with the permissions of the token
 ```
 
 ## What a token allows
@@ -57,7 +65,7 @@ Revocation, scope changes and usage timestamps use field-specific SQL updates th
 `IPersonalAccessTokenPersistence`; they do not save an earlier copy of the complete token.
 Usage updates cannot broaden scopes or undo revocation, timestamps cannot move backwards,
 and scope changes on revoked tokens are rejected.
-`DeleteServerToken` removes a revoked token only: a token in use is revoked first, so its subscriptions see the revocation.
+Removing or rejecting a server instance revokes its token first, so its subscriptions see the revocation.
 An empty scope list is valid and grants no product permissions. Scope updates store it as a non-null empty
 string, including repeated updates to an already empty list.
 Custom persistent registries must wire this interface too. `InMemoryUpdates=true` is an explicit opt-in
@@ -376,13 +384,119 @@ Product repositories migrate `ProductId` into an indexed physical column and enf
 record while retaining historical revisions. Existing conflicting active IDs abort migration without deleting rows.
 Repair such conflicts explicitly and restart the component. Concurrent initial registrations re-read the winning row.
 
+## Registration of a server
+
+Each running server of a product is an **instance**: its product ID (unchanged, the roles and permissions of the receiver
+are bound to it), an instance ID that the server generates once (a UUID) and a readable name. Two ProLife servers with data folders of their own,
+on one machine or on two, are two instances; each is authorized on its own and has a token of its own. Two servers sharing
+a data folder share its secret store and are one instance.
+
+The calling server (`imtclientgql::CEnrollingServerCredentialProviderComp`, composition `ImtClientVoce/ServerEnrollment`):
+
+- At its first start it generates the instance ID and a random secret (32 bytes) and keeps both in its secret store
+  (`imtcrypt::ISecretStore`) under `server-link/<receiver>/instance-id` and `server-link/<receiver>/secret`.
+  The names hold the product of the receiver only: the secret store of a server is its own, so several products on one machine
+  do not share anything. If the store cannot be read, the server does not register (and does not create a second identity).
+- Calls `RequestServerEnrollment` anonymously with the product ID, instance ID, name, product name and version, host and secret.
+  The instance name is `InstanceNameParam` if it is set, else the host name.
+- While it is pending, logs a warning with the verification code and asks again every `PollInterval` (30 s by default).
+- When it is authorized, it receives the token, keeps it in the secret store (`server-link/<receiver>/token`) and sends it with every
+  request to the receiver. It keeps asking every `PollInterval`: a rejection, a removal or a new authorization reaches it
+  within that time, and a token that was revoked or lost is renewed.
+- When the receiver answers that it is pending or rejected, or that it takes servers without tokens (below), it drops its token.
+  A network error keeps the token.
+- A new, loaded or dropped token is announced to the observers of the provider (a model): the subscriptions to the receiver are
+  registered again with it, the state of the connection is checked again and the permission tree is published.
+
+The receiver (`imtauthgql::CServerTokenControllerComp`):
+
+- Keeps the instances in the table `ServerInstances` of its database (`ImtAuthVoce/ServerInstanceRepository`), with the SHA-256 of
+  the secret only. A request with the instance ID of a known instance and another secret is refused: an instance ID alone is not
+  enough to take over an instance.
+- Takes at most `MaxPendingInstances` (50) pending instances; pending instances not seen for `PendingLifetime` (7 days) are removed.
+  `RequestServerEnrollment` is a sensitive operation of the request rate limit ([RequestRateLimiting.md](RequestRateLimiting.md)).
+- Notes the host of every request: a host other than at the first registration is shown in red in the list of servers, since it
+  means a copied installation (with its secret store).
+- Issues the token of an authorized instance at its next request, and again if the token was revoked or the server holds another
+  one or none: the server sends the SHA-256 of the token it holds. The old one is revoked then. The token has no expiration and is bound to the client product of the instance.
+- Puts the product of an authorized instance into its catalog of client products. Removing the product from the catalog revokes
+  the tokens of its instances, which become pending again.
+
+The GraphQL commands, in `Sdl/imtauth/1.0/ServerTokens.sdl`:
+
+| Command | Who | What |
+|---|---|---|
+| `RequestServerEnrollment` | the calling server, anonymously | registers the instance, answers its status, verification code and, when authorized, its token |
+| `GetServerInstanceList` | superuser of the receiver | the instances, of all products or of one client product |
+| `ServerInstancesList` | superuser of the receiver | the instances as the collection `ServerInstances`: paging, filters, search and sorting (below) |
+| `GetServerTokenReceiver`, `GetServerTokenFeatures` | superuser of the receiver | the product of the receiver and the permissions a token may hold |
+| `AuthorizeServerInstance` | superuser of the receiver | authorizes an instance with the chosen permissions |
+| `UpdateServerInstanceScopes` | superuser of the receiver | changes the permissions of the token at once |
+| `RejectServerInstance` | superuser of the receiver | revokes its token; the instance stays known and is refused |
+| `RemoveServerInstance` | superuser of the receiver | revokes its token and forgets the instance; it registers again as a new one |
+
+Changes of the instances are published as `OnServerInstancesChanged` and, for the collection, `OnServerInstancesCollectionChanged`.
+
+### The collection of the servers
+
+`ImtAuthVoce/ServerInstanceCatalog` serves `ServerInstancesList` (`imtauthgql::CServerInstanceCollectionControllerComp`) with its
+headers and the commands `Authorize`, `Permissions`, `Reject` and `Remove` of the type `ServerInstances`. A receiver embeds it next to
+`ServerTokenReceiver` and gives it `Receiver/ServerInstanceCollection`, as `ConnectedProductCatalog` and the catalog of Claire do.
+
+- Filters and sorting work on the columns of the table only: `Id`, `ProductId`, `ClientProductId`, `InstanceName`, `ProductName`,
+  `ProductVersion`, `HostName`, `Status`, `FirstSeenAt`, `LastSeenAt`, named in any case (`status` or `Status`). A filter on another
+  field finds nothing. Without a sorting the servers that asked last come first.
+- The search looks for the text in the names, the host, the version and the client product, in any case; `%` and `_` are taken literally.
+  SQLite compares the case of ASCII letters only.
+- The request header `clientProductId` limits the list to one client product (the page of a product).
+- `LastSeenAt` is the time of the last request of the server: a running server asks every `PollInterval` (30 s by default), whether it is
+  authorized or not. `tokenLastUsedAt` is the last request made with its token.
+
+### Operator
+
+In Puma, the menu page **Servers** (`Qml/imtguigql/ServerInstancesPage.qml`) lists all servers as a collection, with a bar above it
+while servers wait for the authorization; the page *Servers* of a product lists its own. Filter them by **Status** (waiting, authorized, rejected) and by **Product**, search by name or host.
+The status is a colored badge: green authorized, amber waiting, red rejected. **Last request** shows how long ago the server asked,
+with a green dot while it keeps asking (within two minutes); **Token last used** says *No token* or *Never used* when there is nothing to show.
+A host in red means the server asks from another host than the one it registered from: a copied installation.
+For a pending server compare the verification code with the one in the log of the server, then **Authorize** (or double-click) and pick
+the permissions. **Permissions** changes them later, **Reject** stops the server, **Remove** forgets it.
+
+### What the users of a product see
+
+- **The server of the product is not authorized** (waiting, rejected or removed): the sign-in page of the product shows
+  *"ProLife is not connected to Puma: its server has no valid server token. An administrator of Puma has to authorize it in the list of servers."*
+  The message stays until the user closes it; the sign-in stays possible and gets the same answer until the server is authorized.
+  The server learns its authorization at its next poll (`PollInterval`, 30 s), the user then signs in without a restart of anything.
+- **The token of the server holds too few permissions:** the request is refused with
+  *"Invalid permissions for the user '...'. The request came through the server of ProLife, which may do only what it was allowed in the list of servers."*
+  A list that cannot be loaded shows this reason in place of its rows. A change of the permissions of a server applies to the next request.
+
+### Installations of one product (Claire)
+
+A receiver that keeps one catalog entry per installation sets `ClientProductPerInstance` of `ServerTokenReceiver`. The client product of
+an instance is then `<ProductId>-<instance name>` instead of the product, and its catalog entry is named after the instance.
+The instance name must be unique per product there; a second instance with the same name is refused.
+
+### Security
+
+- The verification code is computed from the secret of the server on both sides. Comparing it before the authorization makes sure
+  the administrator authorizes the server they see, not another one that registered with the same name.
+- The token is given only to the holder of the secret, over the connection the server registered by. Use TLS between servers in
+  production: the secret and the token pass with every poll.
+- The secret store of the server protects the secret and the token: on Windows by the data protection of the account
+  (`CFileSecretStoreComp`), elsewhere by the permissions of its file.
+- A copied installation keeps the secret and works as the same instance; it is visible through the changed host.
+  Reject or remove the instance to stop both, and let the right one register again.
+
 ## What a receiver is made of
 
 | Part | Component | Role |
 |---|---|---|
 | The receiver | `ImtAuthVoce/ServerTokenReceiver` | One element of the server registry. It holds everything below and exports `imtservergql::IServerTokenReceiver`: the product of the server and its token store. |
-| Token commands | `imtauthgql::CServerTokenControllerComp` | Adds client products, issues, lists, changes, revokes and deletes the tokens of this server, offering the permission tree of the server. A superuser session opened at this server only. |
-| Allowed clients | `imtauth::IClientProductCatalog` | The client products in the table `ConnectedProducts` of the database of the server. `AddServerTokenClient` adds a product, so a configurator (Agentino) sets up the whole connection. Puma shows the same table as its catalog of products (`ImtAuthVoce/ConnectedProductCatalog` embeds the receiver). |
+| Server commands | `imtauthgql::CServerTokenControllerComp` | Registers servers, authorizes, rejects and removes them, issues their tokens and changes their permissions, offering the permission tree of the server. Everything but the registration needs a superuser session opened at this server. |
+| Registered servers | `ImtAuthVoce/ServerInstanceRepository` | The table `ServerInstances` of the database of the server. |
+| Allowed clients | `imtauth::IClientProductCatalog` | The client products in the table `ConnectedProducts` of the database of the server. The authorization of a server adds its product. Puma shows the same table as its catalog of products (`ImtAuthVoce/ConnectedProductCatalog` embeds the receiver). |
 | Token storage | `ImtAuthVoce/PersonalAccessTokenStore` | The table `PersonalAccessTokens` of the server. A server token starts with `imt_srv_`, a personal token with `imt_pat_`: each is looked up only where its kind is kept. |
 | Check of a request | `imtservergql::CAuthenticationManagerComp` | Takes the receiver as its `ServerTokenReceiver` reference. Refuses another product without a token of its server, checks the token, bounds the request by it (above) and checks where a session may be used (below). |
 
@@ -412,12 +526,15 @@ A product that keeps more data in its catalog entries sets `ProductFactory` of t
 (an `imtauth::CIdentifiableConnectedProduct` with more data, stored under the type ID `ConnectedProduct`) and `ProductRepository`
 to a repository with the same factory; Claire does so for its installed products. Without it the entries are `ImtAuthPck/ConnectedProduct`.
 
-In the settings plugin of the product, list the input connection in `ServerTokenConnectionIds` of its `ConnectionCollection`
-(`imtservice::IServerTokenReceiverInfo`). Agentino offers a token only for a connection to such an input.
+## Making a product a caller
 
-The calling product reads the token from `IMT_<RECEIVER>_SERVER_CREDENTIAL`
-(`imtclientgql::GetServerCredentialVariableName`) once at the start, removes the variable so that the processes it starts
-do not inherit it, and sends the token with every request to the receiver.
+`AuthorizableServerFramework` registers the server at Puma by itself (`PumaClientEngine` holds `ImtClientVoce/ServerEnrollment`).
+The product gives it a secret store in `SecretStore`, for example an `ImtCoreVoce/SecretStore` element whose file lies in the data
+folder of the product. Without it the server does not register and sends no token (see below). Optional: `InstanceNameParam` (the name shown at Puma, else the host name) and `PumaEnrollmentPollInterval`
+(milliseconds, shorter in test servers). A product that calls another receiver adds an `ImtClientVoce/ServerEnrollment` element
+with `ServerProductId` and `ServerPrefix` of that receiver to its client engine.
+
+There is no environment variable for the token and nothing to pass to a server at its start.
 
 ## Working without server tokens
 
@@ -434,9 +551,11 @@ While it is off, the receiver:
   takes a subscriber who has not signed in when it is given the receiver (`ServerTokenReceiver` of `CGqlPublisherCompBase`): the cached
   collections of a product server subscribe so;
 - gives its permission tree (`GetServerTokenFeatures`) to any caller, so the roles of a product still hold the `Administration` permissions;
-- keeps issuing and managing tokens, so they can be prepared before the setting is turned on.
+- keeps registering servers, so they can be authorized before the setting is turned on, but gives them no token and tells them
+  so (`serverTokensEnabled: false`): a server sends no token then. After the setting is turned on an authorized server gets its token
+  at its next request, within `PollInterval`.
 
-A product server without its token (`IMT_<RECEIVER>_SERVER_CREDENTIAL` not set) works the same way on its side:
+A product server without its token (not authorized yet, or without a secret store) works the same way on its side:
 it reads its users, roles and groups at the authorization server with the tokens of the users instead of asking for the authorization
 of the session (`ISessionAuthorizationProvider::IsAvailable`), fetches the permission tree there but publishes none, and sends no notifications.
 A product without a token works only with a receiver that has the setting off. A product with a token and a receiver with the setting off
@@ -458,14 +577,15 @@ a session that came through a server never manages server tokens.
 ## Who signs in
 
 The operator signs in at the receiver as its superuser.
-A product without its own users (Lisa) forwards the sign-in to Puma, so the superuser of Puma issues its tokens.
+A product without its own users (Lisa) forwards the sign-in to Puma, so the superuser of Puma authorizes the servers registered at it.
 The tokens are still issued and kept by the product.
 
 ## Known limitations
 
-- A token has no expiration: it would stop a working server. Replace it by issuing a new one.
+- A token has no expiration: it would stop a working server. Remove the instance to replace it; the server registers again.
 - The password of the superuser of a product without users of its own (Lisa) passes through the server of that product at the sign-in.
   The binding of sessions keeps the server within its token, but a compromised server can read the password.
-- On systems other than Windows a stored token (Agentino) is protected by the file permissions only: there is no protection service of the system.
+- On systems other than Windows the secret and the token of a server are protected by the file permissions only: there is no protection service of the system.
+- The receiver does not see the network address of a registering server, only the host it names. The verification code is the check.
 - A token bounds a request only where a handler checks a permission, a user or the product of the server.
   A command the receiver serves without any authentication stays open to anybody, servers included.

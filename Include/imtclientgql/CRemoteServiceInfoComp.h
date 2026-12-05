@@ -58,6 +58,7 @@ public:
 		I_ASSIGN(m_connectionStatusCompPtr, "ConnectionStatus", "Status of the connection to the remote service, the information is requested on each connection", true, "ConnectionStatus");
 		I_ASSIGN_TO(m_connectionStatusModelCompPtr, m_connectionStatusCompPtr, true);
 		I_ASSIGN(m_serverCredentialCompPtr, "ServerCredentialProvider", "Token of this server at the remote service, its state is reported with the information", false, "ServerCredentialProvider");
+		I_ASSIGN_TO(m_serverCredentialModelCompPtr, m_serverCredentialCompPtr, false);
 		I_ASSIGN(m_rejectionRecheckIntervalAttrPtr, "RejectionRecheckInterval", "Pause in ms before a refused token is checked again, doubled for each refusal up to the periodic check", false, 5000);
 	I_END_COMPONENT;
 
@@ -65,6 +66,12 @@ public:
 	virtual ServiceInfo GetServiceInfo() const override;
 
 protected:
+	enum ModelId
+	{
+		MI_CONNECTION_STATUS,
+		MI_SERVER_CREDENTIAL
+	};
+
 	// reimplemented (imod::CMultiModelDispatcherBase)
 	virtual void OnModelChanged(int modelId, const istd::IChangeable::ChangeSet& changeSet) override;
 
@@ -93,6 +100,7 @@ private:
 	I_REF(imtcom::IConnectionStatusProvider, m_connectionStatusCompPtr);
 	I_REF(imod::IModel, m_connectionStatusModelCompPtr);
 	I_REF(IServerCredentialProvider, m_serverCredentialCompPtr);
+	I_REF(imod::IModel, m_serverCredentialModelCompPtr);
 	I_ATTR(int, m_rejectionRecheckIntervalAttrPtr);
 
 	mutable QMutex m_serviceInfoMutex;
