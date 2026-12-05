@@ -107,6 +107,7 @@ private:
 	QFutureWatcher<void> m_updateWatcher;
 	QTimer* m_updateTimerPtr = nullptr;
 
+	QMutex m_updateMutex;
 	mutable QMutex m_stateMutex;
 	bool m_isUpdateRunning = false;
 	int m_suspendCount = 0;
