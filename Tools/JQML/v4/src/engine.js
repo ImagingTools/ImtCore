@@ -3379,13 +3379,13 @@ ${js}
 				this.declareProperty(item, prop, scope, templated);
 			} else if (prop.isHandler) {
 				this.connectHandler(item, prop, scope, completedOut);
-			} else if (this.lenient && /^[A-Z]/.test(prop.name)) {
+			} else if (this.lenient && propFact(prop, 'attached', () => /^[A-Z]/.test(prop.name))) {
 				// `Layout.preferredWidth` and the rest of the attached layout spec. Other attached
 				// properties (Keys.enabled, ...) stay unsupported.
 				if (prop.name.startsWith('Layout.') || prop.name.startsWith('KeyNavigation.') || prop.name.startsWith('Drag.')) this.setValue(item, prop.name.split('.'), prop.text, scope, prop);
 				else this.noteIgnored(item, prop.name.split('.'));
 			} else {
-				this.setValue(item, prop.name.split('.'), prop.text, scope, prop, capture);
+				this.setValue(item, propFact(prop, 'path', () => prop.name.split('.')), prop.text, scope, prop, capture);
 			}
 		} catch (error) {
 			let failure = error;
@@ -3457,17 +3457,25 @@ ${js}
 			this.addBinding(item, path, block, prop.line, scope.file, scope);
 			return;
 		}
-		const value = this.constantValue(text);
+		let value;
+		if (prop.$constEngine === this && prop.$constText === text) value = prop.$const;
+		else {
+			value = this.constantValue(text);
+			prop.$constEngine = this;
+			prop.$constText = text;
+			prop.$const = value;
+			prop.$empty = value === NOT_CONSTANT && EMPTY_LITERAL_RE.test(text);
+		}
 		if (value !== NOT_CONSTANT) {
-			this.dropBinding(item, path.join('.'));
+			this.dropBinding(item, path.length === 1 ? path[0] : path.join('.'));
 			this.dropGroupBinding(item, path);
 			if (capture !== null && path.length === 1) capture.push({ name: path[0], old: this.readOld(item, path[0]) });
 			this.assign(item, path, value);
 			return;
 		}
 		// `[]` and `({})` are initial values, not bindings: a fresh object per item, never re-evaluated.
-		if (EMPTY_LITERAL_RE.test(text)) {
-			this.dropBinding(item, path.join('.'));
+		if (prop.$empty) {
+			this.dropBinding(item, path.length === 1 ? path[0] : path.join('.'));
 			this.assign(item, path, text.includes('[') ? [] : {});
 			return;
 		}
@@ -3721,7 +3729,7 @@ ${js}
 		if (templated && this.templatable(prop) && item.$tProps !== undefined && item.$tProps.has(prop.name) && !Object.prototype.hasOwnProperty.call(item, prop.name)) {
 			if (item.$custom === null) item.$custom = new CustomStore();
 			item.$custom[prop.name] = this.propertyKind(prop).initial();
-			if (prop.text !== null) this.setValue(item, [prop.name], prop.text, scope, prop);
+			if (prop.text !== null) this.setValue(item, propFact(prop, 'path1', () => [prop.name]), prop.text, scope, prop);
 			return;
 		}
 		// An alias of a layer is an accessor of its prototype (aliasDescriptor): only its text is checked here
@@ -3738,7 +3746,7 @@ ${js}
 		const kind = this.propertyKind(prop);
 		item.$defineCustom(prop.name, kind.initial(), kind.coerce, prop.isReadonly === true);
 		if (prop.overrides !== undefined) this.overrideProperty(item, prop.name, prop.overrides);
-		if (prop.text !== null) this.setValue(item, [prop.name], prop.text, scope, prop);
+		if (prop.text !== null) this.setValue(item, propFact(prop, 'path1', () => [prop.name]), prop.text, scope, prop);
 	}
 
 	// `required property var modelData` of a delegate: Qt sets it from the row, as `index`, `model` and the roles. The property
@@ -3833,7 +3841,16 @@ ${js}
 
 	// The shared function of a handler: `raw.call(item, scope, ...args)`.
 	compileHandlerRaw(body, params, scope, line, owner = null) {
-		if (!callableHandler(body)) return owner === null ? this.compileRaw('body', body, params, scope, line) : this.compileFor(owner, 'body', body, params, scope, line);
+		let callable;
+		if (owner === null) callable = callableHandler(body);
+		else {
+			if (owner.$callableOf !== body) {
+				owner.$callableOf = body;
+				owner.$callable = callableHandler(body);
+			}
+			callable = owner.$callable;
+		}
+		if (!callable) return owner === null ? this.compileRaw('body', body, params, scope, line) : this.compileFor(owner, 'body', body, params, scope, line);
 		const produce = owner === null ? this.compileRaw('expr', body, '', scope, line) : this.compileFor(owner, 'expr', body, '', scope, line);
 		if (produce.$callable === undefined) {
 			produce.$callable = function (__S, ...args) {
@@ -3882,13 +3899,13 @@ ${js}
 			if (this.lenient) return this.noteIgnored(item, name.split('.'));
 			throw unsupported();
 		}
-		const signalName = decapitalize(name.slice(2));
+		const signalName = propFact(prop, 'signal', () => decapitalize(name.slice(2)));
 		const signal = item.$signal(signalName);
 		if (signal === undefined) {
 			if (!this.lenient) throw unsupported();
 			if (name.length > 9 && name.endsWith('Changed')) {
 				// A property change handler: the property is polled once per evaluation pass.
-				const property = decapitalize(name.slice(2, -7));
+				const property = propFact(prop, 'changed', () => decapitalize(name.slice(2, -7)));
 				const fn = this.compileHandlerRaw(body, '', scope, prop.line, prop);
 				// The handler starts from the value the property has now, so the first assigned or bound value is a change (as in Qt).
 				// An alias whose target does not exist yet has no value to start from: its first value is the initial one.
@@ -4561,6 +4578,16 @@ function methodDescriptor(engine, fn, level) {
 }
 
 const NO_ARGS = [];
+
+// What a property of a definition always gives (its path, the name of its signal): worked out once. The facts are kept for the
+// name they were made for, as a copy of the property under another name (scopeOverrides) takes them along.
+function propFact(prop, kind, make) {
+	let facts = prop.$facts;
+	if (facts === undefined || facts.name !== prop.name) prop.$facts = facts = { name: prop.name, signal: undefined, changed: undefined, attached: undefined, path: undefined, path1: undefined };
+	let value = facts[kind];
+	if (value === undefined) facts[kind] = value = make();
+	return value;
+}
 
 // The folder of a file, kept: every item asks for the one of its file.
 const directories = new Map();
