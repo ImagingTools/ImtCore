@@ -2001,8 +2001,10 @@ ${js}
 				// a pass that wrote nothing and loaded nothing leaves the next one the same values to read; the second pass runs only what
 				// may give another value: what was written since it ran, what has no value yet, and what reads something not announced
 				const before = this.bindingWrites;
-				if (pass === 0) for (const binding of list) this.evaluateOne(binding, true);
-				else for (const binding of list) if (this.stale(binding)) this.evaluateOne(binding, true);
+				for (let i = 0; i < list.length; i++) {
+					const binding = list[i];
+					if (pass === 0 || this.stale(binding)) this.evaluateOne(binding, true);
+				}
 				const loading = this.freshLoaders.size > 0;
 				this.loadFreshLoaders();
 				if (!loading && this.bindingWrites === before) break;
@@ -2657,10 +2659,20 @@ ${js}
 			// a round that wrote nothing is the last: the next one would read the same values
 			const before = this.bindingWrites;
 			for (const node of items) {
-				if (node.$bindings === null || node.$bindings === undefined) continue;
-				for (const binding of [...node.$bindings]) {
-					if (binding.failed || binding.evaluating || !this.stale(binding)) continue;
-					this.evaluateOne(binding, false);
+				const list = node.$bindings;
+				if (list === null || list === undefined) continue;
+				// Most bindings of a new object are up to date: the list is copied (a run may add or drop bindings) only from the first
+				// one that runs.
+				for (let i = 0; i < list.length; i++) {
+					const first = list[i];
+					if (first.failed || first.evaluating || !this.stale(first)) continue;
+					const rest = list.slice(i);
+					for (let j = 0; j < rest.length; j++) {
+						const binding = rest[j];
+						if (binding.failed || binding.evaluating || !this.stale(binding)) continue;
+						this.evaluateOne(binding, false);
+					}
+					break;
 				}
 			}
 			if (this.bindingWrites === before) break;

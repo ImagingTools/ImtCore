@@ -67,3 +67,6 @@ thousands of objects stays as slow as it is in Qt; there only making fewer objec
 |---|---|---|
 | before | | 600 ms |
 | 1 | started: the renamed definitions of overridden properties are kept per chain (`overrideCache`); the bindings of an item with many are kept by key (`bindingOf`) | 585 ms |
+| 1 | `createItem`, `evaluateFresh` and `settleNewObject` walk their lists by index and copy a list only when a binding of it runs | 565 to 575 ms |
+| 3 | not taken: accessors compiled for each property name (`this.$custom.width` instead of `this.$custom[name]`) made the build slower, 603 ms, and the heap 6 MB larger. The keyed load is not where the time goes, so moving the values into the object would not pay either | |
+| 5 | not taken: a build renews the subscriptions of 53 700 bindings with 327 000 reads, and only 12 500 sets of readers are alive after it; keeping the readers in arrays does the same number of operations. `endTracking`, `unsubscribe`, `depend` and `markDirty` take about 30 ms of the 940 ms of a profiled build together | |
