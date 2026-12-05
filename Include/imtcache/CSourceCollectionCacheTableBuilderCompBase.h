@@ -41,6 +41,7 @@ public:
 
 	I_BEGIN_BASE_COMPONENT(CSourceCollectionCacheTableBuilderCompBase)
 		I_ASSIGN(m_sourceCollectionCompPtr, "SourceCollection", "PostgreSQL collection this cache table mirrors", true, "SourceCollection");
+		I_ASSIGN_TO(m_sourceCollectionModelCompPtr, m_sourceCollectionCompPtr, false);
 		I_ASSIGN(m_modificationTimeFieldAttrPtr, "ModificationTimeField", "Field of the source collection holding the time a row was last changed. Address collections use LastModified, document collections use TimeStamp", true, "LastModified");
 		I_ASSIGN(m_stateFilterParamIdAttrPtr, "StateFilterParamId", "Selection parameter id under which the source collection reads its document state filter. Address collections use State, document collections use DocumentFilter", true, "State");
 		I_ASSIGN(m_reconcileDeletionsAttrPtr, "ReconcileDeletions", "Find removed rows by comparing the ids of the active source rows with the cache instead of by modification time. Required when deleting a source row does not change its modification time, and it also catches rows deleted for good. Costs a scan of all active source rows per update", true, false);
@@ -60,6 +61,9 @@ protected:
 		Source collection, for subclasses that need it beyond the standard iteration.
 	*/
 	const imtbase::IObjectCollection* GetSourceCollection() const;
+
+	// reimplemented (imtcache::ICacheTableBuilder)
+	virtual imod::IModel* GetSourceModel() const override;
 
 	// reimplemented (imtcache::CCacheTableBuilderCompBase)
 	virtual bool LoadRows(
@@ -153,6 +157,7 @@ private:
 
 private:
 	I_REF(imtbase::IObjectCollection, m_sourceCollectionCompPtr);
+	I_REF(imod::IModel, m_sourceCollectionModelCompPtr);
 	I_ATTR(QByteArray, m_modificationTimeFieldAttrPtr);
 	I_ATTR(QByteArray, m_stateFilterParamIdAttrPtr);
 	I_ATTR(bool, m_reconcileDeletionsAttrPtr);

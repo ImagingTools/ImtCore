@@ -7,6 +7,7 @@
 #include <QtCore/QString>
 
 // ACF includes
+#include <imod/IModel.h>
 #include <istd/IPolymorphic.h>
 
 // ImtCore includes
@@ -54,6 +55,16 @@ public:
 		Cache tables that must be up to date before this one can be built.
 	*/
 	virtual QStringList GetRequiredCacheTables() const = 0;
+
+	/**
+		Model of the collection this table mirrors, if it has one. The cache builder watches it and
+		asks for an update at every change, so a change of the source reaches the cache without
+		anyone else having to report it.
+	*/
+	virtual imod::IModel* GetSourceModel() const
+	{
+		return nullptr;
+	}
 
 	/**
 		Rebuilds the table from scratch. Readers keep seeing the previous contents until it completes.
