@@ -130,6 +130,14 @@ QByteArray GetRequestProductId(const CGqlRequest& gqlRequest)
 }
 
 
+QByteArray GetRequestLanguageId(const CGqlRequest& gqlRequest)
+{
+	const IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+
+	return (contextPtr != nullptr) ? contextPtr->GetLanguageId() : QByteArray();
+}
+
+
 QByteArray GetLanguageIdFromRequest(const QList<CGqlParamObject>& inputParams)
 {
 	qsizetype count = inputParams.count();

@@ -3,6 +3,7 @@
 
 
 // Qt includes
+#include <QtCore/QHash>
 #include <QtCore/QUuid>
 
 // ACF includes
@@ -19,19 +20,33 @@ namespace imtauth
 using namespace CollectionSelection;
 
 
+// protected methods
+
+// reimplemented (icomp::CComponentBase)
+
+void CPartyRoleCatalogComp::OnComponentCreated()
+{
+	BaseClass::OnComponentCreated();
+
+	// The separator of the records of the templates is never part of the id of a system role
+	for (int i = 0; i < m_systemRolesCompPtr.GetCount(); ++i){
+		const IPartyRoleInfo* systemRolePtr = m_systemRolesCompPtr[i];
+		if (systemRolePtr != nullptr && IsTemplateRecordId(systemRolePtr->GetRoleId())){
+			SendErrorMessage(0, QStringLiteral("The id of the system role '%1' contains '@': its templates cannot be kept")
+						.arg(QString::fromUtf8(systemRolePtr->GetRoleId())), "CPartyRoleCatalogComp");
+		}
+	}
+}
+
+
+// public methods
+
 // reimplemented (imtauth::IPartyRoleCatalog)
 
 PartyRoleInfoList CPartyRoleCatalogComp::GetRoles(const QByteArray& tenantId, bool includeArchived, bool* isReadPtr) const
 {
-	PartyRoleInfoList retVal;
-	for (int i = 0; i < m_systemRolesCompPtr.GetCount(); ++i){
-		const IPartyRoleInfo* systemRolePtr = m_systemRolesCompPtr[i];
-		IPartyRoleInfoUniquePtr rolePtr = (systemRolePtr != nullptr) ? CopyRole(*systemRolePtr) : nullptr;
-		if (rolePtr.IsValid()){
-			retVal.append(IPartyRoleInfoSharedPtr::CreateFromUnique(std::move(rolePtr)));
-		}
-	}
-
+	PartyRoleInfoList ownRoles;
+	QHash<QByteArray, IPartyRoleInfoSharedPtr> templateRecords;
 	bool isRead = true;
 	if (!tenantId.isEmpty()){
 		for (const QByteArray& id : SelectIds(*m_roleCollectionCompPtr, ColumnEquals("OwnerTenantId", tenantId), QByteArrayList(), &isRead)){
@@ -42,11 +57,38 @@ PartyRoleInfoList CPartyRoleCatalogComp::GetRoles(const QByteArray& tenantId, bo
 				continue;
 			}
 
-			if (rolePtr->GetOwnerTenantId() == tenantId && (includeArchived || !rolePtr->IsArchived())){
-				retVal.append(IPartyRoleInfoSharedPtr::CreateFromUnique(std::move(rolePtr)));
+			if (rolePtr->GetOwnerTenantId() != tenantId){
+				continue;
+			}
+
+			if (IsTemplateRecordId(id)){
+				templateRecords.insert(id, IPartyRoleInfoSharedPtr::CreateFromUnique(std::move(rolePtr)));
+			}
+			else if (includeArchived || !rolePtr->IsArchived()){
+				ownRoles.append(IPartyRoleInfoSharedPtr::CreateFromUnique(std::move(rolePtr)));
 			}
 		}
 	}
+
+	PartyRoleInfoList retVal;
+	for (int i = 0; i < m_systemRolesCompPtr.GetCount(); ++i){
+		const IPartyRoleInfo* systemRolePtr = m_systemRolesCompPtr[i];
+		IPartyRoleInfoUniquePtr rolePtr = (systemRolePtr != nullptr) ? CopyRole(*systemRolePtr) : nullptr;
+		if (!rolePtr.IsValid()){
+			continue;
+		}
+
+		const IPartyRoleInfoSharedPtr templatePtr = templateRecords.value(GetTemplateRecordId(tenantId, rolePtr->GetRoleId()));
+		if (templatePtr.IsValid()){
+			rolePtr->SetTemplateProductId(templatePtr->GetTemplateProductId());
+			rolePtr->SetGrantedRoleIds(templatePtr->GetGrantedRoleIds());
+			rolePtr->SetTemplateAutoGiven(templatePtr->IsTemplateAutoGiven());
+		}
+
+		retVal.append(IPartyRoleInfoSharedPtr::CreateFromUnique(std::move(rolePtr)));
+	}
+
+	retVal += ownRoles;
 
 	if (isReadPtr != nullptr){
 		*isReadPtr = isRead;
@@ -62,14 +104,95 @@ IPartyRoleInfoUniquePtr CPartyRoleCatalogComp::GetRole(const QByteArray& roleId)
 		return nullptr;
 	}
 
-	for (int i = 0; i < m_systemRolesCompPtr.GetCount(); ++i){
-		const IPartyRoleInfo* systemRolePtr = m_systemRolesCompPtr[i];
-		if (systemRolePtr != nullptr && systemRolePtr->GetRoleId() == roleId){
-			return CopyRole(*systemRolePtr);
-		}
+	const IPartyRoleInfo* systemRolePtr = FindSystemRole(roleId);
+	if (systemRolePtr != nullptr){
+		return CopyRole(*systemRolePtr);
+	}
+
+	// The template of a system role is not a role
+	if (IsTemplateRecordId(roleId)){
+		return nullptr;
 	}
 
 	return ReadStoredRole(roleId);
+}
+
+
+IPartyRoleInfoUniquePtr CPartyRoleCatalogComp::GetTenantRole(const QByteArray& tenantId, const QByteArray& roleId) const
+{
+	if (tenantId.isEmpty() || roleId.isEmpty() || IsTemplateRecordId(roleId)){
+		return nullptr;
+	}
+
+	const IPartyRoleInfo* systemRolePtr = FindSystemRole(roleId);
+	if (systemRolePtr != nullptr){
+		return CreateSystemRoleOfTenant(*systemRolePtr, tenantId);
+	}
+
+	IPartyRoleInfoUniquePtr rolePtr = ReadStoredRole(roleId);
+	if (!rolePtr.IsValid() || rolePtr->GetOwnerTenantId() != tenantId){
+		return nullptr;
+	}
+
+	return rolePtr;
+}
+
+
+bool CPartyRoleCatalogComp::SetRoleTemplate(
+			const QByteArray& tenantId,
+			const QByteArray& roleId,
+			const QByteArray& productId,
+			const QByteArrayList& grantedRoleIds,
+			bool isAutoGiven,
+			QString& errorMessage)
+{
+	QMutexLocker locker(&m_changeMutex);
+
+	if (tenantId.isEmpty() || IsTemplateRecordId(roleId)){
+		errorMessage = QStringLiteral("The role is not a role of the organization");
+
+		return false;
+	}
+
+	IPartyRoleInfoUniquePtr rolePtr;
+	bool isNew = false;
+	const IPartyRoleInfo* systemRolePtr = FindSystemRole(roleId);
+	if (systemRolePtr != nullptr){
+		const QByteArray recordId = GetTemplateRecordId(tenantId, roleId);
+		rolePtr = ReadStoredRole(recordId);
+		isNew = !rolePtr.IsValid();
+		if (isNew){
+			rolePtr = CopyRole(*systemRolePtr);
+			if (rolePtr.IsValid()){
+				rolePtr->SetRoleId(recordId);
+				rolePtr->SetOwnerTenantId(tenantId);
+				rolePtr->SetArchived(false);
+			}
+		}
+	}
+	else{
+		rolePtr = ReadStoredRole(roleId);
+		if (rolePtr.IsValid() && rolePtr->GetOwnerTenantId() != tenantId){
+			rolePtr.Reset();
+		}
+	}
+
+	if (!rolePtr.IsValid()){
+		errorMessage = QStringLiteral("The role is not a role of the organization");
+
+		return false;
+	}
+
+	rolePtr->SetTemplateProductId(productId);
+	rolePtr->SetGrantedRoleIds(grantedRoleIds);
+	rolePtr->SetTemplateAutoGiven(isAutoGiven && !grantedRoleIds.isEmpty());
+	if (!StoreRole(*rolePtr, isNew)){
+		errorMessage = QStringLiteral("The template of the role could not be stored");
+
+		return false;
+	}
+
+	return true;
 }
 
 
@@ -105,7 +228,7 @@ bool CPartyRoleCatalogComp::UpdateRole(const IPartyRoleInfo& role, QString& erro
 {
 	QMutexLocker locker(&m_changeMutex);
 
-	IPartyRoleInfoUniquePtr storedRolePtr = ReadStoredRole(role.GetRoleId());
+	IPartyRoleInfoUniquePtr storedRolePtr = IsTemplateRecordId(role.GetRoleId()) ? nullptr : ReadStoredRole(role.GetRoleId());
 	IPartyRoleInfoUniquePtr changedRolePtr = CopyRole(role);
 	if (!storedRolePtr.IsValid() || !changedRolePtr.IsValid() || storedRolePtr->GetOwnerTenantId() != role.GetOwnerTenantId()){
 		errorMessage = QStringLiteral("The role is not a role of the organization");
@@ -133,7 +256,7 @@ bool CPartyRoleCatalogComp::SetRoleArchived(const QByteArray& tenantId, const QB
 {
 	QMutexLocker locker(&m_changeMutex);
 
-	IPartyRoleInfoUniquePtr rolePtr = ReadStoredRole(roleId);
+	IPartyRoleInfoUniquePtr rolePtr = IsTemplateRecordId(roleId) ? nullptr : ReadStoredRole(roleId);
 	if (!rolePtr.IsValid() || rolePtr->GetOwnerTenantId() != tenantId){
 		errorMessage = QStringLiteral("The role is not a role of the organization");
 
@@ -156,6 +279,49 @@ bool CPartyRoleCatalogComp::SetRoleArchived(const QByteArray& tenantId, const QB
 
 
 // private methods
+
+QByteArray CPartyRoleCatalogComp::GetTemplateRecordId(const QByteArray& tenantId, const QByteArray& systemRoleId)
+{
+	return systemRoleId + '@' + tenantId;
+}
+
+
+bool CPartyRoleCatalogComp::IsTemplateRecordId(const QByteArray& id)
+{
+	return id.contains('@');
+}
+
+
+const IPartyRoleInfo* CPartyRoleCatalogComp::FindSystemRole(const QByteArray& roleId) const
+{
+	for (int i = 0; i < m_systemRolesCompPtr.GetCount(); ++i){
+		const IPartyRoleInfo* systemRolePtr = m_systemRolesCompPtr[i];
+		if (systemRolePtr != nullptr && systemRolePtr->GetRoleId() == roleId){
+			return systemRolePtr;
+		}
+	}
+
+	return nullptr;
+}
+
+
+IPartyRoleInfoUniquePtr CPartyRoleCatalogComp::CreateSystemRoleOfTenant(const IPartyRoleInfo& systemRole, const QByteArray& tenantId) const
+{
+	IPartyRoleInfoUniquePtr retVal = CopyRole(systemRole);
+	if (!retVal.IsValid()){
+		return nullptr;
+	}
+
+	IPartyRoleInfoUniquePtr templatePtr = ReadStoredRole(GetTemplateRecordId(tenantId, systemRole.GetRoleId()));
+	if (templatePtr.IsValid() && templatePtr->GetOwnerTenantId() == tenantId){
+		retVal->SetTemplateProductId(templatePtr->GetTemplateProductId());
+		retVal->SetGrantedRoleIds(templatePtr->GetGrantedRoleIds());
+		retVal->SetTemplateAutoGiven(templatePtr->IsTemplateAutoGiven());
+	}
+
+	return retVal;
+}
+
 
 IPartyRoleInfoUniquePtr CPartyRoleCatalogComp::CopyRole(const IPartyRoleInfo& role) const
 {

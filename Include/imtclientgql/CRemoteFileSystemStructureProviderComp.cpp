@@ -300,6 +300,10 @@ bool CRemoteFileSystemStructureProviderComp::SendGetEntries(
 		break;
 	}
 	arguments.input->sortAscending = query.sortAscending;
+	// Sent only when asked for: a remote side of a former version does not know the field.
+	if (query.folderSizes){
+		arguments.input->folderSizes = true;
+	}
 
 	if (!sdl::V1_0::imtbase::CGetFileSystemEntriesGqlRequest::SetupGqlRequest(gqlRequest, arguments)){
 		ReportFailure(QStringLiteral("Unable to build GetFileSystemEntries request"), failureMessage, error);

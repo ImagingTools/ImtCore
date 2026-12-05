@@ -76,10 +76,29 @@ ContractsApiClient {
 					   {"tenantId": tenantId, "contractId": contractId, "reason": reason || "", "isImmediate": isImmediate === true})
 	}
 
-	function givePermissions(tenantId, contractId, granteeTenantId, permissionIds, validUntil, comment) {
+	function givePermissions(tenantId, contractId, granteeTenantId, permissionIds, validUntil, comment, templateRoleId) {
 		root.__enqueue(ImtauthContractsSdlCommandIds.s_giveContractPermissions, "contract", root.__giveInputComp,
-					   {"tenantId": tenantId, "contractId": contractId, "granteeTenantId": granteeTenantId,
-						"permissionIds": permissionIds, "validUntil": validUntil || "", "comment": comment || ""})
+					   {"tenantId": tenantId, "contractId": contractId, "granteeTenantId": granteeTenantId, "templateRoleId": templateRoleId || "",
+						"permissionIds": templateRoleId ? [] : permissionIds, "validUntil": validUntil || "", "comment": comment || ""})
+	}
+
+	function fetchAllocationTargets(tenantId, templateRoleId, filter, offset, count) {
+		root.__send(root.__getAllocationTargetsRequest, root.__allocationTargetsInputComp,
+					{"tenantId": tenantId, "templateRoleId": templateRoleId || "", "filter": root.__targetFilter(filter), "offset": offset || 0, "count": count || 0})
+	}
+
+	function givePermissionsToMany(tenantId, templateRoleId, targets) {
+		root.__enqueue(ImtauthContractsSdlCommandIds.s_giveContractPermissionsToMany, "allocations", root.__giveToManyInputComp,
+					   {"tenantId": tenantId, "templateRoleId": templateRoleId, "targets": targets})
+	}
+
+	function givePermissionsToAllMatching(tenantId, templateRoleId, filter) {
+		root.__enqueue(ImtauthContractsSdlCommandIds.s_giveContractPermissionsToMany, "allocations", root.__giveToManyInputComp,
+					   {"tenantId": tenantId, "templateRoleId": templateRoleId, "allMatching": true, "filter": root.__targetFilter(filter)})
+	}
+
+	function __targetFilter(filter) {
+		return {"text": filter ? (filter.text || "") : "", "onlyNotGiven": filter ? filter.onlyNotGiven === true : false}
 	}
 
 	function withdrawPermissions(tenantId, contractId, allocationId) {
@@ -116,13 +135,22 @@ ContractsApiClient {
 	}
 
 	function setAllocationGroups(tenantId, contractId, allocationId, groupIds) {
+		root.setReceivedGroups(tenantId, contractId, allocationId, false, groupIds)
+	}
+
+	function setReceivedGroups(tenantId, contractId, allocationId, inherit, groupIds) {
 		root.__enqueue(ImtauthContractsSdlCommandIds.s_setContractAllocationGroups, "contract", root.__allocationGroupsInputComp,
-					   {"tenantId": tenantId, "contractId": contractId, "allocationId": allocationId, "groupIds": groupIds || []})
+					   {"tenantId": tenantId, "contractId": contractId || "", "allocationId": allocationId || "", "inherit": inherit === true,
+						"groupIds": groupIds || []})
 	}
 
 	// --- Catalogs ---
 	function fetchPartyRoles(tenantId, includeArchived) {
 		root.__send(root.__getRolesRequest, root.__catalogInputComp, {"tenantId": tenantId, "includeArchived": includeArchived === true})
+	}
+
+	function fetchGrantableRoles(tenantId) {
+		root.__send(root.__getGrantableRolesRequest, root.__catalogInputComp, {"tenantId": tenantId, "includeArchived": false})
 	}
 
 	function savePartyRole(tenantId, role) {
@@ -237,6 +265,9 @@ ContractsApiClient {
 		else if (kind === "contract") {
 			root.commandSucceeded(command, itemId, revision)
 		}
+		else if (kind === "allocations") {
+			root.permissionsGivenToMany(root.__lastResults)
+		}
 		else if (kind === "Directory") {
 			root.directoryProfileSaved()
 		}
@@ -245,6 +276,8 @@ ContractsApiClient {
 		}
 		root.__sendNextCommand()
 	}
+
+	property var __lastResults: []
 
 	property GqlSdlRequestSender __commandRequest: GqlSdlRequestSender {
 		permissionPath: root.permissionPath
@@ -260,6 +293,10 @@ ContractsApiClient {
 				root.__finishCommand(false, "", 0, errorMessage)
 				return
 			}
+			root.__lastResults = data.results || []
+			if (root.__runningKind === "PartyRoles")
+				root.templateSyncResult = {"changedAllocationCount": data.changedAllocationCount || 0,
+										   "failedAllocationMessages": data.failedAllocationMessages || []}
 			var itemId = data.contractId || data.itemId || ""
 			root.__finishCommand(true, itemId, data.revision || 0, "")
 		}
@@ -290,6 +327,7 @@ ContractsApiClient {
 				root.__readFailed(data ? data.errorMessage : qsTr("The server returned no data. Please try again."))
 				return
 			}
+			root.receivedGroupIds = data.receivedGroupIds || []
 			root.contracts = data.contracts || []
 			root.contractsReceived()
 		}
@@ -354,6 +392,26 @@ ContractsApiClient {
 		}
 	}
 
+	property GqlSdlRequestSender __getAllocationTargetsRequest: GqlSdlRequestSender {
+		permissionPath: root.permissionPath
+		gqlCommandId: ImtauthContractsSdlCommandIds.s_getContractAllocationTargets
+
+		function onResult(data) {
+			if (!data || (data.errorMessage && data.errorMessage !== "")) {
+				root.__readFailed(data ? data.errorMessage : qsTr("The server returned no data. Please try again."))
+				return
+			}
+			root.allocationTargets = data.targets || []
+			root.allocationTargetsTotalCount = data.totalCount || 0
+			root.allocationTargetsNotGivenCount = data.notGivenCount || 0
+			root.allocationTargetsReceived()
+		}
+
+		function onError(message, type) {
+			root.__readFailed(message)
+		}
+	}
+
 	property GqlSdlRequestSender __getAttachmentRequest: GqlSdlRequestSender {
 		permissionPath: root.permissionPath
 		gqlCommandId: ImtauthContractsSdlCommandIds.s_getContractAttachment
@@ -386,6 +444,25 @@ ContractsApiClient {
 
 		function onError(message, type) {
 			root.__readFailed(message)
+		}
+	}
+
+	property GqlSdlRequestSender __getGrantableRolesRequest: GqlSdlRequestSender {
+		permissionPath: root.permissionPath
+		gqlCommandId: ImtauthContractCatalogsSdlCommandIds.s_getPartyRoleGrantableRoles
+
+		// A failure ends the reading even without a message: the page waiting for the roles shows it
+		function onResult(data) {
+			if (!data || (data.errorMessage && data.errorMessage !== "")) {
+				root.grantableRolesFailed(data ? data.errorMessage : qsTr("The server returned no data. Please try again."))
+				return
+			}
+			root.grantableRoles = data.roles || []
+			root.grantableRolesReceived()
+		}
+
+		function onError(message, type) {
+			root.grantableRolesFailed(message || "")
 		}
 	}
 
@@ -454,6 +531,8 @@ ContractsApiClient {
 	property Component __signInputComp: Component { SignContractInput {} }
 	property Component __noticeInputComp: Component { GiveContractNoticeInput {} }
 	property Component __giveInputComp: Component { GiveContractPermissionsInput {} }
+	property Component __giveToManyInputComp: Component { GiveContractPermissionsToManyInput {} }
+	property Component __allocationTargetsInputComp: Component { GetContractAllocationTargetsInput {} }
 	property Component __withdrawInputComp: Component { WithdrawContractPermissionsInput {} }
 	property Component __attachmentInputComp: Component { AddContractAttachmentInput {} }
 	property Component __getAttachmentInputComp: Component { GetContractAttachmentInput {} }

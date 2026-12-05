@@ -3,6 +3,7 @@
 
 
 // Qt includes
+#include <QtCore/QHash>
 #include <QtCore/QUuid>
 
 // ACF includes
@@ -19,19 +20,33 @@ namespace imtauth
 using namespace CollectionSelection;
 
 
+// protected methods
+
+// reimplemented (icomp::CComponentBase)
+
+void CContractTypeCatalogComp::OnComponentCreated()
+{
+	BaseClass::OnComponentCreated();
+
+	// The separator of the records of the roles is never part of the id of a system type
+	for (int i = 0; i < m_systemTypesCompPtr.GetCount(); ++i){
+		const IContractTypeInfo* systemTypePtr = m_systemTypesCompPtr[i];
+		if (systemTypePtr != nullptr && IsRolesRecordId(systemTypePtr->GetTypeId())){
+			SendErrorMessage(0, QStringLiteral("The id of the system type '%1' contains '@': the roles the organizations set for it cannot be kept")
+						.arg(QString::fromUtf8(systemTypePtr->GetTypeId())), "CContractTypeCatalogComp");
+		}
+	}
+}
+
+
+// public methods
+
 // reimplemented (imtauth::IContractTypeCatalog)
 
 ContractTypeInfoList CContractTypeCatalogComp::GetTypes(const QByteArray& tenantId, bool includeArchived, bool* isReadPtr) const
 {
-	ContractTypeInfoList retVal;
-	for (int i = 0; i < m_systemTypesCompPtr.GetCount(); ++i){
-		const IContractTypeInfo* systemTypePtr = m_systemTypesCompPtr[i];
-		IContractTypeInfoUniquePtr typePtr = (systemTypePtr != nullptr) ? CopyType(*systemTypePtr) : nullptr;
-		if (typePtr.IsValid()){
-			retVal.append(IContractTypeInfoSharedPtr::CreateFromUnique(std::move(typePtr)));
-		}
-	}
-
+	ContractTypeInfoList ownTypes;
+	QHash<QByteArray, IContractTypeInfoSharedPtr> rolesRecords;
 	bool isRead = true;
 	if (!tenantId.isEmpty()){
 		for (const QByteArray& id : SelectIds(*m_typeCollectionCompPtr, ColumnEquals("OwnerTenantId", tenantId), QByteArrayList(), &isRead)){
@@ -42,11 +57,34 @@ ContractTypeInfoList CContractTypeCatalogComp::GetTypes(const QByteArray& tenant
 				continue;
 			}
 
-			if (typePtr->GetOwnerTenantId() == tenantId && (includeArchived || !typePtr->IsArchived())){
-				retVal.append(IContractTypeInfoSharedPtr::CreateFromUnique(std::move(typePtr)));
+			if (typePtr->GetOwnerTenantId() != tenantId){
+				continue;
+			}
+
+			if (IsRolesRecordId(id)){
+				rolesRecords.insert(id, IContractTypeInfoSharedPtr::CreateFromUnique(std::move(typePtr)));
+			}
+			else if (includeArchived || !typePtr->IsArchived()){
+				ownTypes.append(IContractTypeInfoSharedPtr::CreateFromUnique(std::move(typePtr)));
 			}
 		}
 	}
+
+	ContractTypeInfoList retVal;
+	for (int i = 0; i < m_systemTypesCompPtr.GetCount(); ++i){
+		const IContractTypeInfo* systemTypePtr = m_systemTypesCompPtr[i];
+		if (systemTypePtr == nullptr){
+			continue;
+		}
+
+		const IContractTypeInfoSharedPtr recordPtr = rolesRecords.value(GetRolesRecordId(tenantId, systemTypePtr->GetTypeId()));
+		IContractTypeInfoUniquePtr typePtr = CreateSystemTypeOfTenant(*systemTypePtr, recordPtr.GetPtr());
+		if (typePtr.IsValid()){
+			retVal.append(IContractTypeInfoSharedPtr::CreateFromUnique(std::move(typePtr)));
+		}
+	}
+
+	retVal += ownTypes;
 
 	if (isReadPtr != nullptr){
 		*isReadPtr = isRead;
@@ -62,14 +100,114 @@ IContractTypeInfoUniquePtr CContractTypeCatalogComp::GetType(const QByteArray& t
 		return nullptr;
 	}
 
-	for (int i = 0; i < m_systemTypesCompPtr.GetCount(); ++i){
-		const IContractTypeInfo* systemTypePtr = m_systemTypesCompPtr[i];
-		if (systemTypePtr != nullptr && systemTypePtr->GetTypeId() == typeId){
-			return CopyType(*systemTypePtr);
-		}
+	const IContractTypeInfo* systemTypePtr = FindSystemType(typeId);
+	if (systemTypePtr != nullptr){
+		return CopyType(*systemTypePtr);
+	}
+
+	// The roles an organization set for a system type are not a type
+	if (IsRolesRecordId(typeId)){
+		return nullptr;
 	}
 
 	return ReadStoredType(typeId);
+}
+
+
+IContractTypeInfoUniquePtr CContractTypeCatalogComp::GetTenantType(const QByteArray& tenantId, const QByteArray& typeId) const
+{
+	if (tenantId.isEmpty() || typeId.isEmpty() || IsRolesRecordId(typeId)){
+		return nullptr;
+	}
+
+	const IContractTypeInfo* systemTypePtr = FindSystemType(typeId);
+	if (systemTypePtr != nullptr){
+		IContractTypeInfoUniquePtr recordPtr = ReadStoredType(GetRolesRecordId(tenantId, typeId));
+		const bool isOwnRecord = recordPtr.IsValid() && recordPtr->GetOwnerTenantId() == tenantId;
+
+		return CreateSystemTypeOfTenant(*systemTypePtr, isOwnRecord ? recordPtr.GetPtr() : nullptr);
+	}
+
+	IContractTypeInfoUniquePtr typePtr = ReadStoredType(typeId);
+	if (!typePtr.IsValid() || typePtr->GetOwnerTenantId() != tenantId){
+		return nullptr;
+	}
+
+	return typePtr;
+}
+
+
+bool CContractTypeCatalogComp::SetTypeRoles(
+			const QByteArray& tenantId,
+			const QByteArray& typeId,
+			const IContractInfo::RoleSlots& roleSlots,
+			const QByteArray& starRoleId,
+			QString& errorMessage)
+{
+	QMutexLocker locker(&m_changeMutex);
+
+	const IContractTypeInfo* systemTypePtr = FindSystemType(typeId);
+	if (tenantId.isEmpty() || systemTypePtr == nullptr){
+		errorMessage = QStringLiteral("An organization sets its own roles of the parties for a system type only");
+
+		return false;
+	}
+
+	const QByteArray recordId = GetRolesRecordId(tenantId, typeId);
+	IContractTypeInfoUniquePtr storedRecordPtr = ReadStoredType(recordId);
+	const bool isStored = storedRecordPtr.IsValid();
+
+	// The roles of the system type need no record
+	const QByteArray effectiveStarRoleId = (systemTypePtr->GetLinkScheme() == IContractTypeInfo::LS_STAR) ? starRoleId : systemTypePtr->GetStarRoleId();
+	if (roleSlots == systemTypePtr->GetRoleSlots() && effectiveStarRoleId == systemTypePtr->GetStarRoleId()){
+		istd::CChangeNotifier changeNotifier(this);
+
+		if (isStored && !m_typeCollectionCompPtr->RemoveElements({recordId})){
+			errorMessage = QStringLiteral("The roles of the parties could not be stored");
+
+			return false;
+		}
+
+		return true;
+	}
+
+	IContractTypeInfoUniquePtr recordPtr = CopyType(*systemTypePtr);
+	if (!recordPtr.IsValid()){
+		errorMessage = QStringLiteral("The roles of the parties could not be stored");
+
+		return false;
+	}
+
+	recordPtr->SetTypeId(recordId);
+	recordPtr->SetOwnerTenantId(tenantId);
+	recordPtr->SetArchived(false);
+	recordPtr->SetRoleSlots(roleSlots);
+	recordPtr->SetStarRoleId(effectiveStarRoleId);
+	recordPtr->SetAllocationTemplates(IContractTypeInfo::AllocationTemplates());
+	if (!CheckRoles(*recordPtr, tenantId, errorMessage)){
+		return false;
+	}
+
+	if (!StoreType(*recordPtr, !isStored)){
+		errorMessage = QStringLiteral("The roles of the parties could not be stored");
+
+		return false;
+	}
+
+	return true;
+}
+
+
+bool CContractTypeCatalogComp::ResetTypeRoles(const QByteArray& tenantId, const QByteArray& typeId, QString& errorMessage)
+{
+	const IContractTypeInfo* systemTypePtr = FindSystemType(typeId);
+	if (systemTypePtr == nullptr){
+		errorMessage = QStringLiteral("An organization sets its own roles of the parties for a system type only");
+
+		return false;
+	}
+
+	return SetTypeRoles(tenantId, typeId, systemTypePtr->GetRoleSlots(), systemTypePtr->GetStarRoleId(), errorMessage);
 }
 
 
@@ -105,7 +243,8 @@ bool CContractTypeCatalogComp::UpdateType(const IContractTypeInfo& type, QString
 {
 	QMutexLocker locker(&m_changeMutex);
 
-	IContractTypeInfoUniquePtr storedTypePtr = ReadStoredType(type.GetTypeId());
+	// The roles an organization set for a system type are changed as roles only
+	IContractTypeInfoUniquePtr storedTypePtr = IsRolesRecordId(type.GetTypeId()) ? nullptr : ReadStoredType(type.GetTypeId());
 	IContractTypeInfoUniquePtr changedTypePtr = CopyType(type);
 	if (!storedTypePtr.IsValid() || !changedTypePtr.IsValid() || storedTypePtr->GetOwnerTenantId() != type.GetOwnerTenantId()){
 		errorMessage = QStringLiteral("The type is not a type of the organization");
@@ -133,7 +272,7 @@ bool CContractTypeCatalogComp::SetTypeArchived(const QByteArray& tenantId, const
 {
 	QMutexLocker locker(&m_changeMutex);
 
-	IContractTypeInfoUniquePtr typePtr = ReadStoredType(typeId);
+	IContractTypeInfoUniquePtr typePtr = IsRolesRecordId(typeId) ? nullptr : ReadStoredType(typeId);
 	if (!typePtr.IsValid() || typePtr->GetOwnerTenantId() != tenantId){
 		errorMessage = QStringLiteral("The type is not a type of the organization");
 
@@ -156,6 +295,61 @@ bool CContractTypeCatalogComp::SetTypeArchived(const QByteArray& tenantId, const
 
 
 // private methods
+
+QByteArray CContractTypeCatalogComp::GetRolesRecordId(const QByteArray& tenantId, const QByteArray& systemTypeId)
+{
+	return systemTypeId + '@' + tenantId;
+}
+
+
+bool CContractTypeCatalogComp::IsRolesRecordId(const QByteArray& id)
+{
+	return id.contains('@');
+}
+
+
+const IContractTypeInfo* CContractTypeCatalogComp::FindSystemType(const QByteArray& typeId) const
+{
+	for (int i = 0; i < m_systemTypesCompPtr.GetCount(); ++i){
+		const IContractTypeInfo* systemTypePtr = m_systemTypesCompPtr[i];
+		if (systemTypePtr != nullptr && systemTypePtr->GetTypeId() == typeId){
+			return systemTypePtr;
+		}
+	}
+
+	return nullptr;
+}
+
+
+IContractTypeInfoUniquePtr CContractTypeCatalogComp::CreateSystemTypeOfTenant(const IContractTypeInfo& systemType, const IContractTypeInfo* recordPtr) const
+{
+	IContractTypeInfoUniquePtr retVal = CopyType(systemType);
+	if (!retVal.IsValid() || recordPtr == nullptr){
+		return retVal;
+	}
+
+	const IContractInfo::RoleSlots roleSlots = recordPtr->GetRoleSlots();
+	retVal->SetRoleSlots(roleSlots);
+	retVal->SetStarRoleId(recordPtr->GetStarRoleId());
+
+	// The permissions the system type suggests between its roles stay between the roles the organization kept
+	QByteArrayList slotRoleIds;
+	for (const IContractInfo::RoleSlot& slot : roleSlots){
+		slotRoleIds.append(slot.roleId);
+	}
+
+	IContractTypeInfo::AllocationTemplates allocationTemplates;
+	for (const IContractTypeInfo::AllocationTemplate& allocationTemplate : systemType.GetAllocationTemplates()){
+		if (slotRoleIds.contains(allocationTemplate.grantorRoleId) && slotRoleIds.contains(allocationTemplate.granteeRoleId)){
+			allocationTemplates.append(allocationTemplate);
+		}
+	}
+
+	retVal->SetAllocationTemplates(allocationTemplates);
+
+	return retVal;
+}
+
 
 IContractTypeInfoUniquePtr CContractTypeCatalogComp::CopyType(const IContractTypeInfo& type) const
 {
@@ -224,33 +418,13 @@ bool CContractTypeCatalogComp::CheckType(const IContractTypeInfo& type, QString&
 		return false;
 	}
 
-	QByteArrayList slotRoleIds;
-	for (const IContractInfo::RoleSlot& slot : type.GetRoleSlots()){
-		if (slotRoleIds.contains(slot.roleId)){
-			errorMessage = QStringLiteral("A role has one slot");
-
-			return false;
-		}
-
-		slotRoleIds.append(slot.roleId);
-
-		if (!IsRoleAvailable(slot.roleId, ownerTenantId)){
-			errorMessage = QStringLiteral("The role '%1' is not available to the organization").arg(QString::fromUtf8(slot.roleId));
-
-			return false;
-		}
-
-		if (slot.minCount < 0 || slot.maxCount < 0 || (slot.maxCount > 0 && slot.maxCount < slot.minCount)){
-			errorMessage = QStringLiteral("The slot of the role '%1' has wrong limits").arg(QString::fromUtf8(slot.roleId));
-
-			return false;
-		}
+	if (!CheckRoles(type, ownerTenantId, errorMessage)){
+		return false;
 	}
 
-	if (type.GetLinkScheme() == IContractTypeInfo::LS_STAR && !slotRoleIds.contains(type.GetStarRoleId())){
-		errorMessage = QStringLiteral("The center of the links is one of the roles of the type");
-
-		return false;
+	QByteArrayList slotRoleIds;
+	for (const IContractInfo::RoleSlot& slot : type.GetRoleSlots()){
+		slotRoleIds.append(slot.roleId);
 	}
 
 	for (const IContractTypeInfo::AllocationTemplate& allocationTemplate : type.GetAllocationTemplates()){
@@ -276,6 +450,41 @@ bool CContractTypeCatalogComp::CheckType(const IContractTypeInfo& type, QString&
 
 			return false;
 		}
+	}
+
+	return true;
+}
+
+
+bool CContractTypeCatalogComp::CheckRoles(const IContractTypeInfo& type, const QByteArray& tenantId, QString& errorMessage) const
+{
+	QByteArrayList slotRoleIds;
+	for (const IContractInfo::RoleSlot& slot : type.GetRoleSlots()){
+		if (slotRoleIds.contains(slot.roleId)){
+			errorMessage = QStringLiteral("A role has one slot");
+
+			return false;
+		}
+
+		slotRoleIds.append(slot.roleId);
+
+		if (!IsRoleAvailable(slot.roleId, tenantId)){
+			errorMessage = QStringLiteral("The role '%1' is not available to the organization").arg(QString::fromUtf8(slot.roleId));
+
+			return false;
+		}
+
+		if (slot.minCount < 0 || slot.maxCount < 0 || (slot.maxCount > 0 && slot.maxCount < slot.minCount)){
+			errorMessage = QStringLiteral("The slot of the role '%1' has wrong limits").arg(QString::fromUtf8(slot.roleId));
+
+			return false;
+		}
+	}
+
+	if (type.GetLinkScheme() == IContractTypeInfo::LS_STAR && !slotRoleIds.contains(type.GetStarRoleId())){
+		errorMessage = QStringLiteral("The center of the links is one of the roles of the type");
+
+		return false;
 	}
 
 	return true;

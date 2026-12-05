@@ -222,6 +222,30 @@ void CRateLimitTest::testClientKey_ProxyChainAndIpv6Networks()
 }
 
 
+void CRateLimitTest::testParseAddresses_SeparatorsAndInvalidEntries()
+{
+	typedef imtrest::CRateLimitedServletComp Servlet;
+
+	// One entry per line as the multi-line editor writes it, commas and semicolons as typed by hand
+	QStringList invalidEntries;
+	const QList<QHostAddress> addresses = Servlet::ParseAddresses("10.0.0.5\n 2001:db8::1 ,10.0.0.6;\r\nproxy.local\t\t::ffff:10.0.0.7\n\n", &invalidEntries);
+	const QList<QHostAddress> expected = {QHostAddress("10.0.0.5"), QHostAddress("2001:db8::1"), QHostAddress("10.0.0.6"), QHostAddress("::ffff:10.0.0.7")};
+	QCOMPARE(addresses, expected);
+	QCOMPARE(invalidEntries, QStringList({"proxy.local"}));
+
+	QVERIFY(Servlet::ParseAddresses(QString()).isEmpty());
+	QVERIFY(Servlet::ParseAddresses(" \n,; ").isEmpty());
+
+	// A mistyped address is reported, not taken as another one
+	invalidEntries.clear();
+	QVERIFY(Servlet::ParseAddresses("10.0.0.256 2001:db8::g", &invalidEntries).isEmpty());
+	QCOMPARE(invalidEntries, QStringList({"10.0.0.256", "2001:db8::g"}));
+
+	// The key behind a proxy taken from the parsed text
+	QCOMPARE(Servlet::GetClientKey(QHostAddress("10.0.0.6"), "203.0.113.9", Servlet::ParseAddresses("10.0.0.5\n10.0.0.6")), QByteArray("203.0.113.9"));
+}
+
+
 void CRateLimitTest::testSensitive_WholeWordsOnly()
 {
 	typedef imtrest::CRateLimitedServletComp Servlet;

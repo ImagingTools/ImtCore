@@ -89,6 +89,39 @@ for (const IJsonRepresentationController* controllerPtr : m_representationContro
 }
 ```
 
+Контроллер выбирается по типу параметра: берётся первый из `ParamRepresentationControllers`,
+который поддерживает модель. Поэтому контроллеры частных типов стоят в списке раньше общих:
+
+| Контроллер | Модель | Тип в SDL |
+|---|---|---|
+| `PasswordParamRepresentationController` | `ITextParam` с `imtcrypt::ISecretParam` (`ImtCryptPck/SecretParam`) | `PasswordParam`, скрытое поле |
+| `ConstrainedIntegerParamRepresentationController` | `imeas::INumericValue` с одним значением и ограничениями точности 0 (`ImtCorePck/TextStoredNumericParam` + `NumericConstraints`) | `ConstrainedIntegerParam`, пределы из `MinValue`..`MaxValue` ограничений; значение вне них не сохраняется |
+| `TextParamRepresentationController` | любой `ITextParam` | `TextParam` |
+
+Числовой параметр настроек — `ImtCorePck/TextStoredNumericParam` (`imtbase::CTextStoredNumericParamComp`):
+это `imeas::CNumericParamsComp`, который хранит своё значение под тегом `Text`, как текстовый параметр
+(`<Parameter Id="Port" Text="465"/>`). Поэтому параметр, бывший текстовым, читает уже сохранённые файлы
+настроек: `MeasPck/NumericParams` пишет `<Values>`, и одна старая запись не дала бы загрузить весь файл.
+
+Пример: `Puma/Partitura/PumaVoce.arp/PumaSettingsRepresentation.acc`,
+`Partitura/ImtHttpServerVoce.arp/SmtpParamsRepresentation.acc`.
+
+Параметры идут в порядке, заданном набором (`ParametersId` у `ComposedParamsSet`), а не по ID;
+параметры не из `iprm::CParamsSet` (например, slave-набора) — после них, по ID.
+
+На клиенте [ComposedParamsGui.qml](../../Qml/imtgui/Params/ComposedParamsGui.qml) кладёт одиночные
+параметры набора в одну карточку компактных строк (`ElementView.flat`), за ней — вложенные наборы
+под своими заголовками и редакторы со своими рамками. Редактор со своими группами регистрируется
+как `registerParamEditor(typeId, comp, true)` (так зарегистрированы `DatabaseAccessSettings`,
+`SchedulerParam`, `ServerConnectionParam`).
+
+Под текущей страницей навигация `Preference` перечисляет её группы (вложенные наборы, редакторы со своими рамками и расширение
+страницы со свойством `sectionTitle`): клик прокручивает к группе, при прокрутке отмечена группа
+у верхнего края. Страница с одной группой списка не показывает.
+
+`CObserverQmlComp` применяет настройки целиком или никак: если контроллер отказал в значении,
+уже применённые параметры возвращаются к прежнему представлению, и в файл ничего не попадает.
+
 Если контроллер не найден — параметр `continue`-ится без ошибки
 ([CParamSetRepresentationController.cpp:66-69](../../Include/imtserverapp/CParamSetRepresentationController.cpp#L66-L69)).
 

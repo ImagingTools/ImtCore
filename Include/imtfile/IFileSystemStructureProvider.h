@@ -72,6 +72,11 @@ public:
 		QStringList extensions;
 		SortBy sortBy = SortBy::Name;
 		bool sortAscending = true;
+		// The size of a folder entry (not of a link or a drive) is the total size of
+		// the files inside it, its subfolders included (links are not followed).
+		// Default false: the size of a folder is 0. Computed for the folders of the
+		// page; sorted by size, for every folder of the listing: meant for small trees.
+		bool folderSizes = false;
 	};
 
 	struct FileSystemListing

@@ -57,8 +57,15 @@ GroupElementView {
 		name: qsTr("Http Port")
 		description: qsTr("Port used for HTTP service requests")
 		readOnly: root.readOnly
+		// also emitted while typing: an invalid text is not saved
 		onEditingFinished: {
-			root.httpPort = value
+			if (httpPortInput_.inputValid){
+				root.httpPort = httpPortInput_.value
+			}
+		}
+
+		onInvalidInputDiscarded: {
+			httpPortInput_.text = root.httpPort.toString()
 		}
 	}
 
@@ -68,8 +75,15 @@ GroupElementView {
 		name: qsTr("Web Socket Port")
 		description: qsTr("Port used for WebSocket connections and subscriptions")
 		readOnly: root.readOnly
+		// also emitted while typing: an invalid text is not saved
 		onEditingFinished: {
-			root.wsPort = value
+			if (wsPortInput_.inputValid){
+				root.wsPort = wsPortInput_.value
+			}
+		}
+
+		onInvalidInputDiscarded: {
+			wsPortInput_.text = root.wsPort.toString()
 		}
 	}
 	

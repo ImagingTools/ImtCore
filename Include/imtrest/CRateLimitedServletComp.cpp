@@ -6,6 +6,7 @@
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+#include <QtCore/QRegularExpression>
 
 // ImtCore includes
 #include <imtrest/CHttpRequest.h>
@@ -172,12 +173,19 @@ ConstResponsePtr CRateLimitedServletComp::ProcessRequest(const IRequest& request
 		}
 	}
 
-	// Without an address (an internal request) there is nothing to count; exempt clients limit their own clients
-	if (remoteAddress.isNull() || ContainsAddress(m_exemptClients, remoteAddress)){
+	// Without an address (an internal request) there is nothing to count
+	if (remoteAddress.isNull()){
 		return m_servletPtr->ProcessRequest(request, subCommandId);
 	}
 
-	const QByteArray clientKey = GetClientKey(remoteAddress, forwardedFor, m_trustedProxies);
+	// Exempt clients limit their own clients
+	const QList<QHostAddress> exemptClients = GetAddresses(m_exemptClientsParamCompPtr.GetPtr(), m_exemptClients, m_exemptClientsText, m_exemptClientsOfText);
+	if (ContainsAddress(exemptClients, remoteAddress)){
+		return m_servletPtr->ProcessRequest(request, subCommandId);
+	}
+
+	const QList<QHostAddress> trustedProxies = GetAddresses(m_trustedProxiesParamCompPtr.GetPtr(), m_trustedProxies, m_trustedProxiesText, m_trustedProxiesOfText);
+	const QByteArray clientKey = GetClientKey(remoteAddress, forwardedFor, trustedProxies);
 
 	qint64 retryAfterSecs = 0;
 	bool isAccepted = m_rateLimiterCompPtr->AcceptRequest(clientKey, IRequestRateLimiter::B_GENERAL, retryAfterSecs);
@@ -288,6 +296,27 @@ QByteArray CRateLimitedServletComp::CreateTooManyRequestsBody(qint64 retryAfterS
 }
 
 
+QList<QHostAddress> CRateLimitedServletComp::ParseAddresses(const QString& text, QStringList* invalidEntriesPtr)
+{
+	static const QRegularExpression s_separators(QStringLiteral("[\\s,;]+"));
+
+	QList<QHostAddress> retVal;
+
+	const QStringList entries = text.split(s_separators, Qt::SkipEmptyParts);
+	for (const QString& entry : entries){
+		const QHostAddress address(entry);
+		if (!address.isNull()){
+			retVal.append(address);
+		}
+		else if (invalidEntriesPtr != nullptr){
+			invalidEntriesPtr->append(entry);
+		}
+	}
+
+	return retVal;
+}
+
+
 // protected methods
 
 // reimplemented (icomp::CComponentBase)
@@ -315,6 +344,31 @@ void CRateLimitedServletComp::OnComponentCreated()
 			m_exemptClients.append(address);
 		}
 	}
+}
+
+
+// private methods
+
+QList<QHostAddress> CRateLimitedServletComp::GetAddresses(
+			const iprm::ITextParam* paramPtr,
+			const QList<QHostAddress>& attributeAddresses,
+			QString& cachedText,
+			QList<QHostAddress>& cachedAddresses) const
+{
+	if (paramPtr == nullptr){
+		return attributeAddresses;
+	}
+
+	const QString text = paramPtr->GetText();
+
+	QMutexLocker locker(&m_settingsMutex);
+
+	if (text != cachedText){
+		cachedText = text;
+		cachedAddresses = ParseAddresses(text);
+	}
+
+	return cachedAddresses;
 }
 
 

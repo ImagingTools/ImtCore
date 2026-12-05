@@ -6,9 +6,14 @@
 #include <algorithm>
 
 // Qt includes
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
 #include <QtCore/QTimeZone>
 
 // ACF includes
+#include <iser/CJsonMemReadArchive.h>
+#include <iser/CJsonMemWriteArchive.h>
 #include <iser/CMemoryReadArchive.h>
 #include <iser/CMemoryWriteArchive.h>
 #include <itest/CStandardTestExecutor.h>
@@ -17,6 +22,7 @@
 #include <imtauth/CContractEventInfo.h>
 #include <imtauth/CContractInfo.h>
 #include <imtauth/CContractTypeInfo.h>
+#include <imtauth/CPartyRoleInfo.h>
 #include <imtauth/ContractState.h>
 
 
@@ -25,6 +31,55 @@ namespace
 
 
 const QDateTime s_start = QDateTime(QDate(2026, 1, 1), QTime(12, 0), QTimeZone::UTC);
+
+
+QJsonValue WithoutKey(const QJsonValue& value, const QString& key)
+{
+	if (value.isArray()){
+		QJsonArray array;
+		for (const QJsonValue& item : value.toArray()){
+			array.append(WithoutKey(item, key));
+		}
+
+		return array;
+	}
+
+	if (!value.isObject()){
+		return value;
+	}
+
+	QJsonObject object;
+	const QJsonObject source = value.toObject();
+	for (auto iter = source.constBegin(); iter != source.constEnd(); ++iter){
+		if (iter.key() != key){
+			object.insert(iter.key(), WithoutKey(iter.value(), key));
+		}
+	}
+
+	return object;
+}
+
+
+/**
+	Store as the collections do, drop a field as data stored before it was added, and read it back.
+*/
+bool ReadWithoutKey(iser::ISerializable& source, const QString& key, iser::ISerializable& target)
+{
+	iser::CJsonMemWriteArchive writeArchive(nullptr, false);
+	if (!source.Serialize(writeArchive)){
+		return false;
+	}
+
+	const QJsonDocument document = QJsonDocument::fromJson(writeArchive.GetData());
+	if (!key.isEmpty() && !document.toJson().contains(key.toUtf8())){
+		return false;
+	}
+
+	const QByteArray stored = QJsonDocument(WithoutKey(document.object(), key).toObject()).toJson();
+	iser::CJsonMemReadArchive readArchive(stored, false);
+
+	return target.Serialize(readArchive);
+}
 
 
 QDateTime Day(int days)
@@ -326,6 +381,36 @@ void CContractTest::testPartyBound_UntilItLeaves()
 }
 
 
+void CContractTest::testLinkedPartyRoles_TheLinkRoleThenThePartyRole()
+{
+	imtauth::IContractInfo::Party a;
+	a.tenantId = "A";
+	a.roleId = "supplier";
+	imtauth::IContractInfo::Party b;
+	b.tenantId = "B";
+	b.roleId = "customer";
+	const imtauth::IContractInfo::Parties parties = {a, b};
+
+	imtauth::IContractInfo::Link link;
+	link.tenantAId = "A";
+	link.tenantBId = "B";
+	link.roleAId = "supplier";
+	link.roleBId = "subscriber";
+
+	// Towards A, B is a subscriber by the link and a customer by the contract
+	QCOMPARE(imtauth::GetLinkedPartyRoleIds(parties, link, "A"), QByteArrayList({"subscriber", "customer"}));
+
+	// The same role is named once; a link without a role leaves the role in the contract
+	link.roleAId.clear();
+	QCOMPARE(imtauth::GetLinkedPartyRoleIds(parties, link, "B"), QByteArrayList({"supplier"}));
+	link.roleBId = "customer";
+	QCOMPARE(imtauth::GetLinkedPartyRoleIds(parties, link, "A"), QByteArrayList({"customer"}));
+
+	// An organization outside the link sees no roles
+	QVERIFY(imtauth::GetLinkedPartyRoleIds(parties, link, "C").isEmpty());
+}
+
+
 // Content hash
 
 void CContractTest::testContentHash_IgnoresOrderAndProgress()
@@ -419,6 +504,7 @@ void CContractTest::testContractInfo_SerializeRoundTrip()
 	allocation.linkId = "AB";
 	allocation.grantorTenantId = "A";
 	allocation.granteeTenantId = "B";
+	allocation.templateRoleId = "subscriber";
 	allocation.permissionIds = {"Read", "Write"};
 	source.SetAllocations({allocation});
 
@@ -442,6 +528,7 @@ void CContractTest::testContractInfo_SerializeRoundTrip()
 	QVERIFY(!copied.IsEqual(source));
 	QCOMPARE(imtauth::ComputeContractContentHash(copied), imtauth::ComputeContractContentHash(source));
 	QCOMPARE(target.GetAllocations().first().permissionIds, QByteArrayList({"Read", "Write"}));
+	QCOMPARE(target.GetAllocations().first().templateRoleId, QByteArray("subscriber"));
 	QCOMPARE(int(target.GetReferences().first().type), int(imtauth::IContractInfo::RT_FRAMEWORK));
 	QCOMPARE(imtauth::ComputeContractContentHash(target), imtauth::ComputeContractContentHash(source));
 }
@@ -501,6 +588,47 @@ void CContractTest::testContractEventInfo_SerializeRoundTrip()
 	QVERIFY(target.IsEqual(source));
 	QCOMPARE(int(target.GetEventType()), int(imtauth::IContractEventInfo::ET_SIGNED));
 	QCOMPARE(target.GetTime(), s_start);
+}
+
+
+void CContractTest::testStoredJson_WithoutTheNewFieldsIsRead()
+{
+	imtauth::CContractInfo contract;
+	FillContract(contract, true);
+	imtauth::IContractInfo::Allocation allocation;
+	allocation.allocationId = "allocation";
+	allocation.linkId = "AB";
+	allocation.grantorTenantId = "A";
+	allocation.granteeTenantId = "B";
+	allocation.templateRoleId = "subscriber";
+	allocation.permissionIds = {"Read"};
+	contract.SetAllocations({allocation});
+
+	imtauth::CContractInfo readContract;
+	QVERIFY(ReadWithoutKey(contract, "TemplateRoleId", readContract));
+	QCOMPARE(readContract.GetAllocations().size(), 1);
+	QVERIFY(readContract.GetAllocations().first().templateRoleId.isEmpty());
+	QCOMPARE(readContract.GetAllocations().first().permissionIds, QByteArrayList({"Read"}));
+
+	imtauth::CPartyRoleInfo role;
+	role.SetRoleId("subscriber");
+	role.SetTemplateProductId("ProLife");
+	role.SetGrantedRoleIds({"operator"});
+	role.SetTemplateAutoGiven(true);
+
+	imtauth::CPartyRoleInfo readRole;
+	QVERIFY(ReadWithoutKey(role, "IsTemplateAutoGiven", readRole));
+	QVERIFY(!readRole.IsTemplateAutoGiven());
+	QCOMPARE(readRole.GetGrantedRoleIds(), QByteArrayList({"operator"}));
+
+	// A role stored before the template gave roles has none
+	QVERIFY(ReadWithoutKey(role, "GrantedRoleIds", readRole));
+	QVERIFY(readRole.GetGrantedRoleIds().isEmpty());
+	QVERIFY(readRole.IsTemplateAutoGiven());
+
+	// Stored with the fields they are read back
+	QVERIFY(ReadWithoutKey(role, QString(), readRole));
+	QVERIFY(readRole.IsEqual(role));
 }
 
 
