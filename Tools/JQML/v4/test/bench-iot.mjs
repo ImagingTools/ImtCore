@@ -27,7 +27,7 @@ const option = (name, fallback) => {
 	const at = process.argv.indexOf(`--${name}`);
 	return at > 0 ? process.argv[at + 1] : fallback;
 };
-const ROUNDS = Number(option('rounds', 5));
+const ROUNDS = Number(option('rounds', 7));
 const PROFILE = option('profile', '');
 const JSON_OUT = process.argv.includes('--json');
 const ROWS = 500;
@@ -259,9 +259,10 @@ async function round(index) {
 const all = [];
 for (let i = 0; i < ROUNDS; i++) all.push(await round(i));
 // The first round compiles: its build is the cold one; the others are warm.
+// The median of the warm rounds: a round that a collection of the garbage of the one before fell into does not move it.
 const mean = (key, from = 1) => {
-	const values = all.slice(from).map((r) => r[key]);
-	return values.reduce((a, b) => a + b, 0) / values.length;
+	const values = all.slice(from).map((r) => r[key]).sort((a, b) => a - b);
+	return values[Math.floor(values.length / 2)];
 };
 const last = all[all.length - 1];
 const summary = {

@@ -126,7 +126,7 @@ const EMPTY_LITERAL_RE = /^\s*(\[\s*\]|\(?\s*\{\s*\}\s*\)?)\s*;?\s*$/;
 const CONSTANT_PUNCTUATION = new Set(['+', '-', '*', '/', '%', '(', ')', '!', '<', '>', '<=', '>=', '==', '!=', '===', '!==', '&&', '||', '?', ':']);
 // The accessor pair with which the type of an item has a property of that name by itself, or null.
 function builtinProperty(item, name) {
-	for (let proto = Object.getPrototypeOf(item); proto !== null && proto !== Object.prototype; proto = Object.getPrototypeOf(proto)) {
+	for (let proto = Object.prototype.hasOwnProperty.call(item, '$typeName') ? Object.getPrototypeOf(item) : item; proto !== null && proto !== Object.prototype; proto = Object.getPrototypeOf(proto)) {
 		const found = Object.getOwnPropertyDescriptor(proto, name);
 		if (found !== undefined) return found.get !== undefined ? found : null;
 	}
@@ -546,6 +546,7 @@ class Scope {
 		this.context = Object.create(null);
 		this.root = null;
 		this.data = null; // model data of a delegate scope (replaced when a ListView reuses the delegate)
+		this.$sid = -1; // the number of the shape of the scope (Engine.shapeId): its depth, which levels are delegates, its file
 	}
 }
 
@@ -634,6 +635,10 @@ export class Engine {
 		this.primed = true; // false after a full sweep: the next incremental pass has to run every binding
 		this.bindingSeq = 0;
 		this.dirty = new Set();
+		this.shapeIds = new Map();
+		// Every marking and every run of a binding takes the next stamp: a binding marked before its last run (`marked < ran`) read the
+		// newest values already and need not run again.
+		this.stamp = 0;
 		this.dirtyGen = 0; // counts the times `dirty` was emptied (see markReaders)
 		this.retry = new Set(); // bound properties a Binding item wrote over: they apply their value on the next pass only
 		this.volatile = new Set();
@@ -1308,6 +1313,38 @@ export class Engine {
 	// The function of a script, shared by every item and scope of the same shape: `raw.call(item, scope, ...args)`. It reads the ids, the
 	// roots and the contexts of the levels of `scope` when it runs, so nothing is made per item. `line`: the line of the QML file on which
 	// `code` starts; with it a debug build (`sourceBase`) tags the script for the debugger.
+	// The number of the shape of a scope: scripts of one text compiled for scopes of one shape are the same function.
+	shapeId(scope) {
+		if (scope.$sid >= 0) return scope.$sid;
+		let depth = 0;
+		let contexts = '';
+		for (let s = scope; s !== null; s = s.parent) {
+			depth++;
+			contexts += s.data !== null ? '1' : '0';
+		}
+		const key = `${depth}\n${contexts}\n${this.scriptFileId(scope.file)}`;
+		this.shapeIds ??= new Map();
+		let id = this.shapeIds.get(key);
+		if (id === undefined) this.shapeIds.set(key, (id = this.shapeIds.size));
+		scope.$sid = id;
+		return id;
+	}
+
+	// compileRaw for a property, a handler or a function of a definition (`owner`): the function of the last shape is kept on it, so a
+	// script of a delegate made a thousand times is looked up once by its text.
+	compileFor(owner, kind, code, params, scope, line = 0) {
+		if (this.sourceBase !== null) return this.compileRaw(kind, code, params, scope, line);
+		const id = this.shapeId(scope);
+		if (owner.$rawSid === id && owner.$rawKind === kind && owner.$rawCode === code && owner.$rawParams === params) return owner.$raw;
+		const raw = this.compileRaw(kind, code, params, scope, line);
+		owner.$rawSid = id;
+		owner.$rawKind = kind;
+		owner.$rawCode = code;
+		owner.$rawParams = params;
+		owner.$raw = raw;
+		return raw;
+	}
+
 	compileRaw(kind, code, params, scope, line = 0) {
 		let depth = 0;
 		// The levels that are delegates have a context (roles) that is looked up after the objects of the level.
@@ -1421,7 +1458,10 @@ ${js}
 	// code outside. The code of the base (and of what it holds) keeps its own, with its own value, bindings and change handlers.
 	// So the declaration of the base, and what the base assigns or listens to under that name, move to a name of their own, and the
 	// public name leads there for the scripts of the files of the base (see overrideProperty).
+	// `item` is the item, or the prototype it is made with: what it has by itself is looked up there. The second names of built-in
+	// properties that the files of the base still mean are in `forwards` of the result, to be defined on the item (forwardProperty).
 	scopeOverrides(chain, item) {
+		let forwards = null;
 		const declared = new Map(); // name -> the places in the chain that declare it, the base first
 		for (let l = 0; l < chain.length; l++) {
 			for (const prop of chain[l].def.properties) {
@@ -1439,7 +1479,7 @@ ${js}
 			const top = levels[levels.length - 1];
 			const files = new Map(); // file of the base -> the name of the property it means
 			const renamed = result.slice();
-			if (builtin !== null) forwardProperty(item, `${name}__builtin`, builtin);
+			if (builtin !== null) (forwards ??= []).push([`${name}__builtin`, builtin]);
 			for (let l = builtin !== null ? 0 : levels[0]; l < top; l++) {
 				let own = -1;
 				for (const level of levels) if (level <= l) own = level;
@@ -1460,6 +1500,7 @@ ${js}
 			this.overriddenNames.add(name);
 			result = renamed;
 		}
+		if (forwards !== null) result.forwards = forwards;
 		return result;
 	}
 
@@ -1550,7 +1591,7 @@ ${js}
 				return;
 			}
 		}
-		const binding = { owner, path, key, fn, scope, line, file, last: undefined, hasLast: false, failed: false, failures: 0, dItems: null, dNames: null, nOld: 0, nCur: 0, diverged: false, curItems: null, curNames: null, queued: false, evaluating: false, writing: 0, runs: 0, seq: this.bindingSeq++, volatile: false, volatileNow: false, layoutNow: false, dataOnly: false, readsRow: true, why: null, inHeap: false };
+		const binding = { owner, path, key, fn, scope, line, file, last: undefined, hasLast: false, failed: false, failures: 0, dItems: null, dNames: null, nOld: 0, nCur: 0, diverged: false, curItems: null, curNames: null, queued: false, evaluating: false, writing: 0, runs: 0, marked: 0, ran: 0, seq: this.bindingSeq++, volatile: false, volatileNow: false, layoutNow: false, dataOnly: false, readsRow: true, why: null, inHeap: false };
 		owner.$bindings.push(binding);
 		this.bindings.add(binding);
 		this.fresh.push(binding);
@@ -1710,6 +1751,7 @@ ${js}
 	// The binding runs again: later in the running pass if its turn has not come, else in the next pass.
 	markDirty(binding) {
 		if (!this.incremental || binding.failed || binding.evaluating || binding.writing) return;
+		binding.marked = ++this.stamp;
 		if (this.inPass && binding.seq > this.cursor) {
 			if (!binding.inHeap) this.pushPending(binding);
 		} else {
@@ -1800,6 +1842,7 @@ ${js}
 		binding.queued = false;
 		if (binding.failed || binding.evaluating || binding.owner.$destroyed || binding.owner.$bindings === null) return;
 		binding.evaluating = true;
+		binding.ran = ++this.stamp;
 		binding.volatileNow = false;
 		binding.layoutNow = false;
 		binding.readsRow = false;
@@ -1852,7 +1895,7 @@ ${js}
 	// A binding whose value may have changed since it last ran: one that read a property written since (it is marked), one that has no value
 	// yet (it did not run, or it threw) and one that reads something whose changes are not announced. Running any other gives what it gave.
 	stale(binding) {
-		return !binding.hasLast || binding.volatile || binding.inHeap || this.dirty.has(binding) || this.retry.has(binding);
+		return !binding.hasLast || binding.volatile || binding.inHeap || binding.marked > binding.ran || this.retry.has(binding);
 	}
 
 	failBinding(binding, error) {
@@ -2159,6 +2202,7 @@ ${js}
 	applyModelData(scope, model, index) {
 		const fresh = scope.data === null;
 		scope.data = modelScopeData(model, index);
+		if (fresh) scope.$sid = -1;
 		if (!fresh) {
 			// Reused delegate: the variables read the new row through `scope.data`; only new roles need a variable.
 			for (const key of Object.keys(scope.data.roles)) {
@@ -2214,7 +2258,10 @@ ${js}
 				// After a full sweep (or at the start) nothing says what changed: every binding has to run.
 				if (!this.primed) {
 					this.primed = true;
-					for (const binding of this.bindings) this.dirty.add(binding);
+					for (const binding of this.bindings) {
+						binding.marked = ++this.stamp;
+						this.dirty.add(binding);
+					}
 				}
 				this.runIncrementalPass();
 			} else {
@@ -2232,7 +2279,8 @@ ${js}
 		const outer = this.inPass;
 		this.inPass = true;
 		try {
-			for (const binding of this.dirty) if (!binding.inHeap) this.pushPending(binding);
+			// A binding that ran after it was marked has read what was written already
+			for (const binding of this.dirty) if (!binding.inHeap && (binding.marked > binding.ran || !binding.hasLast)) this.pushPending(binding);
 			this.dirty.clear();
 			this.dirtyGen++;
 			for (const binding of this.retry) if (!binding.inHeap && !binding.failed) this.pushPending(binding);
@@ -2250,6 +2298,7 @@ ${js}
 			this.cursor = 0;
 			for (const binding of this.passHeap) {
 				binding.inHeap = false;
+				binding.marked = ++this.stamp;
 				this.dirty.add(binding);
 			}
 			this.passHeap.length = 0;
@@ -2811,32 +2860,36 @@ ${js}
 	createItem(def, scope, parent, overlays, index, depth, fromScript = false) {
 		const type = this.moduleTypeName(def.type, scope.file);
 		if (this.lenient && IGNORED_TYPES.has(type)) return null;
-		let item;
+		// The class of the item and the arguments of its constructor: the item is made once its prototype is known (see below).
+		let cls = null;
+		let args = NO_ARGS;
+		let item = null;
 		let templatable = true;
 		const builtin = BUILTIN_TYPES.get(type);
 		if (this.lenient && STACK_TYPES.has(type)) {
-			item = new Stack(type);
+			cls = Stack;
+			args = [type];
 		} else if (this.lenient && type === 'Loader') {
-			item = new Loader();
-			this.loaders.add(item);
+			cls = Loader;
 		} else if (this.lenient && type === 'TreeItemModel') {
-			item = new TreeItemModel();
+			cls = TreeItemModel;
 		} else if (this.lenient && type === 'ListModel') {
-			item = new ListModel();
+			cls = ListModel;
 		} else if (this.lenient && (type === 'Repeater' || type === 'MapItemView' || type === 'Instantiator')) {
-			item = type === 'MapItemView' ? new MapItemView() : type === 'Instantiator' ? new Instantiator() : new Repeater();
-			this.repeaters.add(item);
+			cls = type === 'MapItemView' ? MapItemView : type === 'Instantiator' ? Instantiator : Repeater;
 		} else if (this.lenient && ANIMATION_TYPES.has(type)) {
-			item = new Animation(this, type);
+			cls = Animation;
+			args = [this, type];
 		} else if (this.lenient && type === 'ListElement') {
 			return this.createListElement(def, scope, parent, overlays);
 		} else if (this.lenient && type === 'FocusScope') {
-			item = new Item();
-			item.$typeName = type;
+			cls = Item;
 		} else if (this.lenient && SILENT_TYPES.has(type)) {
-			item = new Placeholder(type);
+			cls = Placeholder;
+			args = [type];
 		} else if (builtin !== undefined) {
-			item = type === 'Timer' ? new Timer(this) : type === 'TestCase' ? new TestCase(this) : new builtin();
+			cls = builtin;
+			if (type === 'Timer' || type === 'TestCase') args = [this];
 		} else if (type === 'Component' && this.lenient) {
 			item = new ComponentItem();
 			item.$def = def;
@@ -2866,9 +2919,29 @@ ${js}
 			item = this.lenient ? createSdlObject(type) : new Placeholder(type);
 			templatable = false;
 		}
+		const chain = overlays.length === 0 ? [{ def, scope }] : this.scopeOverrides([{ def, scope }, ...overlays], item !== null ? item : cls.prototype);
+		if (item === null) {
+			// The prototypes of the definitions of the chain (Engine.layer) are known before the item is made: it is made with its own
+			// prototype at once, not given another one afterwards, which V8 makes slow.
+			let proto = cls.prototype;
+			for (let l = 0; l < chain.length; l++) if (chain[l].def.$transient !== true) proto = this.layer(chain[l].def, proto, l);
+			// An item made for a row has `index` (Repeater, ListView): an accessor of a layer of its own
+			if (index !== undefined) proto = indexLayer(proto);
+			item = proto === cls.prototype ? new cls(...args) : Reflect.construct(cls, args, constructorFor(proto));
+			// The values of the properties the layers declare, in fields that are there from the start (see storeFor)
+			if (proto.$tProps !== undefined || index !== undefined) item.$custom = new (storeFor(proto))();
+			if (type === 'FocusScope') item.$typeName = type;
+			else if (cls === Loader) this.loaders.add(item);
+			else if (cls === Repeater || cls === MapItemView || cls === Instantiator) this.repeaters.add(item);
+		} else if (templatable && !(item instanceof ComponentItem)) {
+			let proto = Object.getPrototypeOf(item);
+			const own = proto;
+			for (let l = 0; l < chain.length; l++) if (chain[l].def.$transient !== true) proto = this.layer(chain[l].def, proto, l);
+			if (proto !== own) Object.setPrototypeOf(item, proto);
+		}
+		if (chain.forwards !== undefined) for (const [name, builtinProp] of chain.forwards) forwardProperty(item, name, builtinProp);
 		if (this.lenient) item.$open = true;
 		item.$scope = scope;
-		const chain = overlays.length === 0 ? [{ def, scope }] : this.scopeOverrides([{ def, scope }, ...overlays], item);
 		// The name the type has where the item is used (`ImtButton` of a component whose root is a Rectangle): the tests look items up by it.
 		if (chain.length > 1) item.$qmlType = chain[chain.length - 1].def.type;
 		item.$constructing = true;
@@ -2883,7 +2956,8 @@ ${js}
 		if (parent !== null) parent.$adopt(item, fromScript);
 		if (parent === null || type === 'FocusScope' || type === 'Window') item.$isFocusScope = true;
 		if (index !== undefined) {
-			item.$defineCustom('index', index);
+			if (item.$tIndexed === true && !Object.prototype.hasOwnProperty.call(item, 'index')) item.$custom.index = index;
+			else item.$defineCustom('index', index);
 			if (this.indexTrack !== null) this.indexTrack.push(item);
 		}
 		if (type === 'Timer') this.timers.add(item);
@@ -2896,13 +2970,7 @@ ${js}
 			item.$bind = { target: undefined, property: undefined, value: undefined, has: false };
 			this.qmlBindings.add(item);
 		}
-		for (const link of chain) this.defineEnums(item, link.def);
-		if (templatable) {
-			let proto = Object.getPrototypeOf(item);
-			const own = proto;
-			for (let l = 0; l < chain.length; l++) if (chain[l].def.$transient !== true) proto = this.layer(chain[l].def, proto, l);
-			if (proto !== own) Object.setPrototypeOf(item, proto);
-		}
+		for (const link of chain) if (!templatable || link.def.$transient === true) this.defineEnums(item, link.def);
 		// The functions of the layers run in the scope of the level that wrote them (see methodOf)
 		if (chain.length > 1) item.$scopes = chain.map((link) => link.scope);
 		for (const link of chain) {
@@ -3322,7 +3390,7 @@ ${js}
 
 	setValue(item, path, text, scope, prop, capture = null) {
 		if (prop.isReturnBlock) {
-			const block = this.compileRaw('body', text, '', scope, prop.line);
+			const block = this.compileFor(prop, 'body', text, '', scope, prop.line);
 			this.dropGroupBinding(item, path);
 			this.addBinding(item, path, block, prop.line, scope.file, scope);
 			return;
@@ -3341,7 +3409,7 @@ ${js}
 			this.assign(item, path, text.includes('[') ? [] : {});
 			return;
 		}
-		const fn = this.compileRaw('expr', text, '', scope, prop.line);
+		const fn = this.compileFor(prop, 'expr', text, '', scope, prop.line);
 		this.dropGroupBinding(item, path);
 		this.addBinding(item, path, fn, prop.line, scope.file, scope);
 	}
@@ -3358,13 +3426,13 @@ ${js}
 		}
 		if (group === undefined || group === null) {
 			// The aliased item is created after the properties of the root: wait for it.
-			if (item.$constructing && item.$aliases !== undefined && item.$aliases.has(path[0])) {
+			if (item.$constructing && hasAlias(item, path[0])) {
 				if (item.$pendingGroupDrops === undefined) item.$pendingGroupDrops = [];
 				item.$pendingGroupDrops.push(path);
 			}
 			return;
 		}
-		if (group.$owner === undefined && group !== item && group.$bindings !== undefined && item.$aliases !== undefined && item.$aliases.has(path[0])) {
+		if (group.$owner === undefined && group !== item && group.$bindings !== undefined && hasAlias(item, path[0])) {
 			// `tableRowViewer.height: 40` on a use of a component that aliases `tableRowViewer` to one of its items replaces the
 			// `height` binding that item has, as in Qt; otherwise the old binding writes over the new one when its inputs change.
 			this.dropBinding(group, path[1]);
@@ -3455,10 +3523,11 @@ ${js}
 			const signalName = name + 'Changed';
 			descriptor = {
 				get() {
-					return engine.makeChangeSignal(this, name);
+					const made = this.$chgSigs === null ? undefined : this.$chgSigs.get(signalName);
+					return made !== undefined ? made : engine.makeChangeSignal(this, name);
 				},
 				set(value) {
-					Object.defineProperty(this, signalName, { value, enumerable: false, configurable: true, writable: true });
+					(this.$chgSigs ??= new Map()).set(signalName, value);
 				},
 				enumerable: false,
 				configurable: true,
@@ -3489,7 +3558,8 @@ ${js}
 			if (list !== undefined && list.indexOf(connected[at]) >= 0) list.splice(list.indexOf(connected[at]), 1);
 			connected.splice(at, 1);
 		};
-		Object.defineProperty(item, signalName, { value: signal, enumerable: false, configurable: true, writable: true });
+		if (item.$chgSigs === null || item.$chgSigs === undefined) item.$chgSigs = new Map();
+		item.$chgSigs.set(signalName, signal);
 		return signal;
 	}
 
@@ -3528,7 +3598,10 @@ ${js}
 		if (derived !== undefined) return derived;
 		const props = [];
 		for (const prop of def.properties) if (this.templatable(prop)) props.push(prop);
-		if (props.length === 0 && def.signalDefs.length === 0 && def.functions.length === 0) {
+		const aliases = [];
+		for (const prop of def.properties) if (prop.isDeclaration && prop.isAlias && prop.overrides === undefined && ALIAS_RE.exec(prop.text === null ? '' : prop.text) !== null) aliases.push(prop);
+		const enums = def.enums || [];
+		if (props.length === 0 && aliases.length === 0 && enums.length === 0 && def.signalDefs.length === 0 && def.functions.length === 0) {
 			byLevel[level] = parent;
 			return parent;
 		}
@@ -3548,6 +3621,21 @@ ${js}
 				signals.add(name);
 			}
 		}
+		// The aliases of the definition and their change signals
+		const aliasNames = parent.$tAliases === undefined ? [] : parent.$tAliases.slice();
+		for (const prop of aliases) {
+			if (this.lenient) Object.defineProperty(derived, prop.name + 'Changed', this.changeDescriptor(prop.name));
+			Object.defineProperty(derived, prop.name, aliasDescriptor(this, prop, level));
+			if (!aliasNames.includes(prop.name)) aliasNames.push(prop.name);
+		}
+		// The enums of the document: `Name.Value` and `Value`
+		for (const e of enums) {
+			const values = Object.freeze({ ...e.values });
+			Object.defineProperty(derived, e.name, { value: values, enumerable: true, configurable: true });
+			for (const [name, value] of Object.entries(values)) {
+				if (!(name in derived)) Object.defineProperty(derived, name, { value, enumerable: true, configurable: true });
+			}
+		}
 		// A function is made for an item when the item first reads it (most functions of a delegate never run): see methodOf
 		const functions = parent.$tFns === undefined ? [] : parent.$tFns.slice();
 		for (const fn of def.functions) {
@@ -3557,15 +3645,21 @@ ${js}
 		Object.defineProperty(derived, '$tProps', { value: names, enumerable: false });
 		Object.defineProperty(derived, '$tSigs', { value: signals, enumerable: false });
 		Object.defineProperty(derived, '$tFns', { value: functions, enumerable: false });
+		Object.defineProperty(derived, '$tAliases', { value: aliasNames, enumerable: false });
 		byLevel[level] = derived;
 		return derived;
 	}
 
 	declareProperty(item, prop, scope, templated = false) {
 		if (templated && this.templatable(prop) && item.$tProps !== undefined && item.$tProps.has(prop.name) && !Object.prototype.hasOwnProperty.call(item, prop.name)) {
-			if (item.$custom === null) item.$custom = Object.create(null);
+			if (item.$custom === null) item.$custom = new CustomStore();
 			item.$custom[prop.name] = this.propertyKind(prop).initial();
 			if (prop.text !== null) this.setValue(item, [prop.name], prop.text, scope, prop);
+			return;
+		}
+		// An alias of a layer is an accessor of its prototype (aliasDescriptor): only its text is checked here
+		if (templated && prop.isAlias && prop.overrides === undefined && item.$tAliases !== undefined && item.$tAliases.includes(prop.name) && !Object.prototype.hasOwnProperty.call(item, prop.name)) {
+			if (ALIAS_RE.exec(prop.text === null ? '' : prop.text) === null) throw new QmlError(`Invalid alias target '${prop.text}'`, prop.line, prop.col);
 			return;
 		}
 		if (this.lenient) this.defineChangeSignal(item, prop.name);
@@ -3671,9 +3765,9 @@ ${js}
 	}
 
 	// The shared function of a handler: `raw.call(item, scope, ...args)`.
-	compileHandlerRaw(body, params, scope, line) {
-		if (!callableHandler(body)) return this.compileRaw('body', body, params, scope, line);
-		const produce = this.compileRaw('expr', body, '', scope, line);
+	compileHandlerRaw(body, params, scope, line, owner = null) {
+		if (!callableHandler(body)) return owner === null ? this.compileRaw('body', body, params, scope, line) : this.compileFor(owner, 'body', body, params, scope, line);
+		const produce = owner === null ? this.compileRaw('expr', body, '', scope, line) : this.compileFor(owner, 'expr', body, '', scope, line);
 		if (produce.$callable === undefined) {
 			produce.$callable = function (__S, ...args) {
 				return produce.call(this, __S).apply(this, args);
@@ -3690,7 +3784,7 @@ ${js}
 			return;
 		}
 		if (name === 'Component.onCompleted') {
-			completedOut.push({ fn: this.compileHandlerRaw(body, '', scope, prop.line), scope, item, line: prop.line, file: scope.file });
+			completedOut.push({ fn: this.compileHandlerRaw(body, '', scope, prop.line, prop), scope, item, line: prop.line, file: scope.file });
 			return;
 		}
 		if (name === 'ListView.onPooled' || name === 'ListView.onReused') {
@@ -3728,7 +3822,7 @@ ${js}
 			if (name.length > 9 && name.endsWith('Changed')) {
 				// A property change handler: the property is polled once per evaluation pass.
 				const property = decapitalize(name.slice(2, -7));
-				const fn = this.compileHandlerRaw(body, '', scope, prop.line);
+				const fn = this.compileHandlerRaw(body, '', scope, prop.line, prop);
 				// The handler starts from the value the property has now, so the first assigned or bound value is a change (as in Qt).
 				// An alias whose target does not exist yet has no value to start from: its first value is the initial one.
 				let initial;
@@ -3737,7 +3831,7 @@ ${js}
 				} catch {
 					initial = undefined;
 				}
-				const lateAlias = initial === undefined && item.$aliases !== undefined && item.$aliases.has(property);
+				const lateAlias = initial === undefined && hasAlias(item, property);
 				// The children that the item is made with are not a change: Qt tells of the ones that come or go afterwards.
 				this.addChangeHandler({ item, property, name, fn, scope, line: prop.line, file: scope.file, last: initial, hasLast: !lateAlias && property !== 'children', failed: false });
 			} else {
@@ -3745,7 +3839,7 @@ ${js}
 			}
 			return;
 		}
-		item.$connect(signalName, new Slot(this, this.compileHandlerRaw(body, signal.params.join(', '), scope, prop.line), scope, item, name, scope.file, prop.line));
+		item.$connect(signalName, new Slot(this, this.compileHandlerRaw(body, signal.params.join(', '), scope, prop.line, prop), scope, item, name, scope.file, prop.line));
 	}
 
 	// ----- dynamic creation and release -----
@@ -4377,7 +4471,7 @@ function methodDescriptor(engine, fn, level) {
 			const scope = level === 0 || this.$scopes === null ? this.$scope : this.$scopes[level];
 			let raw;
 			try {
-				raw = engine.compileRaw('body', fn.body, fn.params, scope, fn.line);
+				raw = engine.compileFor(fn, 'body', fn.body, fn.params, scope, fn.line);
 			} catch (error) {
 				throw new QmlError(describe(error), fn.line, fn.col);
 			}
@@ -4393,6 +4487,114 @@ function methodDescriptor(engine, fn, level) {
 		enumerable: true,
 		configurable: true,
 	};
+}
+
+const NO_ARGS = [];
+
+// Whether `name` is an alias of the item: one of its own (defineAlias) or one of its layers (aliasDescriptor).
+function hasAlias(item, name) {
+	return (item.$aliases !== undefined && item.$aliases.has(name)) || (item.$tAliases !== undefined && item.$tAliases.includes(name));
+}
+
+// The object of the values of the declared properties of an item: a plain object whose fields are made in the same order for every item
+// of a type, so V8 keeps one hidden class for them (an object made by Object.create(null) is a dictionary from the start).
+const NULL_PROTO = Object.freeze(Object.create(null));
+function CustomStore() {}
+CustomStore.prototype = NULL_PROTO;
+const stores = new WeakMap();
+function storeFor(proto) {
+	let store = stores.get(proto);
+	if (store === undefined) {
+		const names = proto.$tProps === undefined ? [] : [...proto.$tProps];
+		if (proto.$tIndexed === true && !names.includes('index')) names.push('index');
+		store = new Function(names.map((name) => `this[${JSON.stringify(name)}] = undefined;`).join('\n'));
+		store.prototype = NULL_PROTO;
+		stores.set(proto, store);
+	}
+	return store;
+}
+
+// The prototype of the items of `proto` that are made for a row: `index` is a property of it.
+const indexLayers = new WeakMap();
+function indexLayer(proto) {
+	let layer = indexLayers.get(proto);
+	if (layer === undefined) {
+		layer = Object.create(proto);
+		Object.defineProperty(layer, 'index', customDescriptor('index', null, false));
+		Object.defineProperty(layer, '$tIndexed', { value: true, enumerable: false });
+		indexLayers.set(proto, layer);
+	}
+	return layer;
+}
+
+// The accessor of `property alias name: target.property` on the prototype of a layer: it reads and writes the target in the scope of the
+// level of the item that wrote the alias (see defineAlias, which does the same for one item).
+function aliasDescriptor(engine, prop, level) {
+	const match = ALIAS_RE.exec(prop.text === null ? '' : prop.text);
+	const parts = match[1].split('.').map((part) => part.trim());
+	const last = parts[parts.length - 1];
+	const targetCode = parts.length > 1 ? parts.slice(0, -1).join('.') : last;
+	const whole = parts.length === 1;
+	const name = prop.name;
+	const first = parts[0];
+	const site = { line: prop.line };
+	const scopeOf = (item) => (level === 0 || item.$scopes === null ? item.$scope : item.$scopes[level]);
+	// The target of an alias is an id of the same component (or a property of the item). Until that item is created the name must not be
+	// found in the scopes around: a view inside of a view that has an item with the same id (`container`) would write to the outer one.
+	const resolveTarget = (item, scope) => {
+		if (scope === null || (!Object.prototype.hasOwnProperty.call(scope.ids, first) && !(first in item))) return undefined;
+		return engine.compileFor(site, 'expr', targetCode, '', scope, prop.line).call(item, scope);
+	};
+	// An alias of an overridden property means the one that the file of the alias knows of, whoever reads the alias
+	const meant = (target, scope) => (engine.overriddenNames.size === 0 ? last : engine.nameInFile(target, last, scope.file));
+	return {
+		get() {
+			try {
+				const scope = scopeOf(this);
+				const target = resolveTarget(this, scope);
+				if (whole) return target;
+				return target === undefined || target === null ? undefined : target[meant(target, scope)];
+			} catch {
+				return undefined;
+			}
+		},
+		set(value) {
+			if (whole) throw new QmlError(`Cannot assign to the alias '${name}' of an item`);
+			const scope = scopeOf(this);
+			let target;
+			try {
+				target = resolveTarget(this, scope);
+			} catch {
+				target = undefined;
+			}
+			if (target === undefined || target === null) {
+				if (this.$constructing) {
+					if (this.$pendingAliasWrites === null) this.$pendingAliasWrites = [];
+					this.$pendingAliasWrites.push([name, value]);
+					return;
+				}
+				throw new QmlError(`The target of the alias '${name}' does not exist`);
+			}
+			// A write through an alias replaces the target's own binding, as in Qt
+			const written = meant(target, scope);
+			engine.dropBinding(target, written);
+			engine.assign(target, [written], value);
+		},
+		enumerable: true,
+		configurable: true,
+	};
+}
+
+// The constructor that makes an item with the prototype `proto` (a layer of Engine.layer) through Reflect.construct.
+const constructors = new WeakMap();
+function constructorFor(proto) {
+	let ctor = constructors.get(proto);
+	if (ctor === undefined) {
+		ctor = function () {};
+		ctor.prototype = proto;
+		constructors.set(proto, ctor);
+	}
+	return ctor;
 }
 
 // A handler written in QML (`onClicked: ...`): the shared function of its script, run for its item in its scope. The signal holds it

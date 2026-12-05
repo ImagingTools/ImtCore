@@ -547,6 +547,11 @@ export function customDescriptor(name, coerce, readonly) {
 	return descriptor;
 }
 
+// The values of the declared properties of an item that has no layer for them: not made by Object.create(null), which V8 keeps as a
+// dictionary (see storeFor of the engine).
+function CustomStore() {}
+CustomStore.prototype = Object.freeze(Object.create(null));
+
 // A signal object is made when something first reads it: most signals of a delegate are never connected by name.
 const signalDescriptors = new Map();
 export function signalDescriptor(name) {
@@ -555,6 +560,7 @@ export function signalDescriptor(name) {
 	descriptor = {
 		get() {
 			const signal = this.$signal(name);
+			if (signal !== undefined && signal.emit !== undefined) return signal.emit;
 			const emit = (...args) => this.$emit(name, args);
 			// signal.connect(fn) / signal.disconnect(fn)
 			emit.connect = (fn) => {
@@ -566,11 +572,14 @@ export function signalDescriptor(name) {
 				const at = signal.handlers.indexOf(fn);
 				if (at >= 0) signal.handlers.splice(at, 1);
 			};
-			Object.defineProperty(this, name, { value: emit, enumerable: true, configurable: true, writable: true });
+			// kept with the signal, not as a property of the item: an item that got a property of its own after it was made is slower
+			if (signal !== undefined) signal.emit = emit;
 			return emit;
 		},
 		set(value) {
-			Object.defineProperty(this, name, { value, enumerable: true, configurable: true, writable: true });
+			const signal = this.$signal(name);
+			if (signal !== undefined) signal.emit = value;
+			else Object.defineProperty(this, name, { value, enumerable: true, configurable: true, writable: true });
 		},
 		enumerable: true,
 		configurable: true,
@@ -943,6 +952,7 @@ export class Item {
 		this.$functions = null;
 		this.$pendingAliasWrites = null;
 		this.$completed = null;
+		this.$chgSigs = null; // the `nameChanged` signals of declared properties that were asked for (Engine.makeChangeSignal)
 		this.$fns = null; // the functions of QML that the item was asked for (see methodDescriptor of the engine)
 		this.$scopes = null; // the scopes of the levels of the chain of definitions, when there are several
 	}
@@ -1095,7 +1105,7 @@ export class Item {
 		if (this.$sigs === null) this.$sigs = new Map();
 		let signal = this.$sigs.get(name);
 		if (signal === undefined) {
-			signal = { params, handlers: [] };
+			signal = { params, handlers: [], emit: undefined };
 			this.$sigs.set(name, signal);
 		} else {
 			signal.params = params;
@@ -1162,7 +1172,7 @@ export class Item {
 	// ----- custom properties -----
 
 	$defineCustom(name, initial, coerce = null, readonly = false) {
-		const store = this.$custom === null ? (this.$custom = Object.create(null)) : this.$custom;
+		const store = this.$custom === null ? (this.$custom = new CustomStore()) : this.$custom;
 		store[name] = initial;
 		Object.defineProperty(this, name, customDescriptor(name, coerce, readonly));
 	}
@@ -8546,6 +8556,7 @@ export class QtObject extends Item {
 		if (this.$custom !== null) {
 			for (const name of Object.keys(this.$custom)) result[name] = true;
 		}
+		if (this.$tAliases !== undefined) for (const name of this.$tAliases) result[name] = true;
 		if (this.$aliases !== undefined) {
 			for (const name of this.$aliases) result[name] = true;
 		}
@@ -9563,6 +9574,7 @@ export class BaseClass extends QtObject {
 		const list = [];
 		const names = [];
 		if (this.$custom !== null) for (const name in this.$custom) names.push(name);
+		if (this.$tAliases !== undefined) for (const name of this.$tAliases) names.push(name);
 		if (this.$aliases !== undefined) for (const name of this.$aliases) names.push(name);
 		for (const key of names) {
 			if ((key.indexOf('m_') >= 0 && key !== 'owner' && key !== 's_keys' && key !== 'objectName' && key !== 'enableNotifications' && typeof this[key] !== 'function') || key === '__typename') {
