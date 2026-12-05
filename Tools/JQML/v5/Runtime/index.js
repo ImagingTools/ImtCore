@@ -518,6 +518,8 @@ const JQ = {
     shortcut: require('./QtQuick/Shortcut'),
     flickable: require('./QtQuick/Flickable'),
     translations: require('./Core/Translations'),
+    // the translation catalogs the compiler embeds into a bundle (compiler/translations.js)
+    addTranslations: Translations.addEmbedded,
     textLayout: require('./QtQuick/TextLayout'),
     QtObject, GroupObject, Item, Anchors, Rectangle, Text, MouseArea, Column, Row, Component, Timer, FocusScope,
 }

@@ -4,7 +4,8 @@ const path = require('path')
 const parser = require('./parser')
 const { FileModel } = require('./model')
 const { Codegen } = require('./codegen')
-const { loadConfig, loadIconTheme } = require('./config')
+const { loadConfig, loadIconTheme, loadTranslationDirs } = require('./config')
+const { loadTranslations, translationsCode } = require('./translations')
 
 // the icons of a theme: index.theme lists its directories (Size, Scale); a file <dir>/<name>.png|svg of one of them
 // (the url of a file is its resource path, as under ":/" in Qt: from the folder above the search path, "icons/...")
@@ -327,6 +328,10 @@ function compile(options){
     let entryFile = [...files.values()].find(file => path.normalize(file.fileName).toLowerCase() === path.normalize(entry).toLowerCase())
     let codegen = new Codegen(files, entryFile)
     let code = codegen.generate()
+    // the translations of the translation_dir of the config and its includes, in the bundle (compiler/translations.js)
+    let translations = options.config && fs.existsSync(options.config)
+        ? loadTranslations(loadTranslationDirs(options.config), (message) => codegen.warnings.push(options.config + ': warning: ' + message))
+        : { catalogs: {} }
     for(let warning of codegen.warnings) console.log(warning)
 
     let runtime = fs.readFileSync(path.resolve(__dirname, '../dist/core.js'), 'utf8')
@@ -360,7 +365,7 @@ window.addEventListener('load', () => {
     let usesQmlCompiler = [...files.values()].some(file => file.createsQmlObjects)
         || [...codegen.scripts.keys()].some(fileName => fs.existsSync(fileName) && fs.readFileSync(fileName, 'utf8').includes('createQmlObject'))
     let qmlCompiler = usesQmlCompiler ? fs.readFileSync(path.resolve(__dirname, '../dist/qmlcompiler.js'), 'utf8') + '\n' : ''
-    let application = ';(function(){\n' + code + '\n' + bootstrap + '\n})();\n'
+    let application = ';(function(){\n' + translationsCode(translations.catalogs) + '\n' + code + '\n' + bootstrap + '\n})();\n'
     // --minify: the names of the code are shortened and the spaces dropped; the names of functions and classes stay, the
     // runtime reads them (Qt.createComponent of a lazy type, the messages of errors)
     if(options.minify){

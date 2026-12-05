@@ -99,7 +99,7 @@ function textControl(Base, name){
             if(id === Item.WIDTH || id === Item.HEIGHT) this.$resizeBackground()
         }
         // hover (QQuickTextField::hoverEnterEvent)
-        $acceptsHover(){ return this.$v[TextControl.HOVERENABLED] && this.$v[Item.ENABLED] }
+        $acceptsHover(){ return this.$v[TextControl.HOVERENABLED] }
         $hoverEnter(){ Base.prototype.$write.call(this, TextControl.HOVERED, true) }
         $hoverMove(){}
         $hoverLeave(){ Base.prototype.$write.call(this, TextControl.HOVERED, false) }
