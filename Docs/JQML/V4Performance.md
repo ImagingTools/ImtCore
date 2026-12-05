@@ -46,13 +46,13 @@ Results on one machine (Node 22, median of the warm rounds, ms):
 
 | Phase | Before (2231ba7585) | Now |
 |---|---|---|
-| build | 877 | 600 |
+| build | 877 | 573 |
 | reload | 64.7 | 41 |
-| wheel step | 12.96 | 6.0 |
-| scroll bar jump | 20.8 | 18.1 |
-| redraw | 2.90 | 1.10 |
+| wheel step | 12.96 | 5.9 |
+| scroll bar jump | 20.8 | 17.9 |
+| redraw | 2.90 | 1.07 |
 | items kept as dictionaries | 928 of 3737 | 0 |
-| heap | 97.8 MB | 76 MB |
+| heap | 97.8 MB | 77.6 MB |
 
 The same scenario in a browser with WebGL 2 (each frame waits for the GPU with `gl.finish()`): build 646 → 493, reload 50 → 39,
 step 10.2 → 4.9, jump 16.9 → 15.0, redraw 3.3 → 1.7.
