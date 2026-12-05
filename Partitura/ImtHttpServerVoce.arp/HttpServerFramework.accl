@@ -9,11 +9,11 @@
     </AcfHeader>
     <PositionMap>
         <Element ComponentName="HttpProtocolEngine" X="600" Y="400" Note=""/>
-        <Element ComponentName="SslConfigurationManager" X="300" Y="220" Note=""/>
+        <Element ComponentName="SslConfigurationManager" X="300" Y="225" Note=""/>
         <Element ComponentName="TcpServer" X="600" Y="225" Note=""/>
-        <Element ComponentName="WorkerManager" X="940" Y="40" Note=""/>
-        <Element ComponentName="RateLimitedHandler" X="940" Y="190" Note=""/>
-        <Element ComponentName="RequestRateLimiter" X="1240" Y="190" Note=""/>
+        <Element ComponentName="WorkerManager" X="950" Y="100" Note=""/>
+        <Element ComponentName="RateLimitedHandler" X="950" Y="200" Note=""/>
+        <Element ComponentName="RequestRateLimiter" X="1250" Y="200" Note=""/>
     </PositionMap>
     <EmbeddedRegistries/>
 </Acf>
