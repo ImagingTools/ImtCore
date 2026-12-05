@@ -960,6 +960,7 @@ export class Item {
 		this.$directory = '';
 		this.$sigs = null;
 		this.$bindings = null;
+		this.$bindingByKey = null; // the bindings by key, for an item that has many (see Engine.bindingOf)
 		this.$unrun = false; // some binding of the item has not run yet: a read of a property may have to run it first
 		this.$ownerIndex = -1;
 		this.$constructing = false;

@@ -47,9 +47,23 @@ Measured on the build of the device table before the milestones (CPU profile, se
 A whole round of the benchmark makes about 680 000 name lookups (`"x" in object`) in scripts, a few tens of milliseconds:
 milestone 2 can take little, and waits.
 
+## Against Qt itself
+
+`Tools/JQML/v4/test/bench-create.mjs` makes 3000 table cells (an Item with a Rectangle and a Text, their bindings and a handler) with
+`createObject()`, here and, with `QT_QML_RUNNER`, in desktop Qt from the same file:
+
+| Engine | One cell |
+|---|---|
+| JQML v4 before this work (2231ba7585) | 101 to 121 µs |
+| JQML v4 now | 81 to 86 µs |
+| Qt 6.12.1 (`qml.exe`, release) | 86 to 92 µs |
+
+Making objects costs as much as in Qt already. The milestones make the engine cheaper around the objects, but a page that makes
+thousands of objects stays as slow as it is in Qt; there only making fewer objects helps.
+
 ## State
 
 | Milestone | State | Build of the table |
 |---|---|---|
 | before | | 600 ms |
-| 1 | started: the renamed definitions of overridden properties are kept per chain (`overrideCache`) | 587 ms |
+| 1 | started: the renamed definitions of overridden properties are kept per chain (`overrideCache`); the bindings of an item with many are kept by key (`bindingOf`) | 585 ms |

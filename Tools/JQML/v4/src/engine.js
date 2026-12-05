@@ -1632,13 +1632,31 @@ ${js}
 		item.$unrun = pending;
 	}
 
+	// The binding of `key` of an item, or undefined. An item with many bindings keeps them by key as well (`$bindingByKey`): every
+	// write of a property asks for its binding (markBoundPropertyWritten).
+	bindingOf(item, key) {
+		const list = item.$bindings;
+		if (list === null || list === undefined) return undefined;
+		if (list.length <= BINDINGS_SCANNED) {
+			for (let i = 0; i < list.length; i++) if (list[i].key === key) return list[i];
+			return undefined;
+		}
+		let byKey = item.$bindingByKey;
+		if (byKey === null || byKey === undefined) {
+			byKey = item.$bindingByKey = new Map();
+			for (const binding of list) byKey.set(binding.key, binding);
+		}
+		return byKey.get(key);
+	}
+
 	// `fn` is called as `fn.call(owner, scope)`: the shared function of a script (compileRaw) and the scope it was written in.
-	addBinding(owner, path, fn, line, file = '', scope = null) {
-		const key = path.join('.');
+	// `key`: the path joined, when the caller has it.
+	addBinding(owner, path, fn, line, file = '', scope = null, key = path.length === 1 ? path[0] : path.join('.')) {
 		if (owner.$bindings === null) owner.$bindings = [];
 		owner.$unrun = true;
-		for (const existing of owner.$bindings) {
-			if (existing.key === key) {
+		const existing = this.bindingOf(owner, key);
+		if (existing !== undefined) {
+			{
 				this.unsubscribe(existing);
 				existing.fn = fn;
 				existing.scope = scope;
@@ -1651,6 +1669,7 @@ ${js}
 		}
 		const binding = new Binding(owner, path, key, fn, scope, line, file, this.bindingSeq++);
 		owner.$bindings.push(binding);
+		if (owner.$bindingByKey !== null && owner.$bindingByKey !== undefined) owner.$bindingByKey.set(key, binding);
 		this.bindings.add(binding);
 		this.fresh.push(binding);
 		this.markDirty(binding);
@@ -1661,9 +1680,10 @@ ${js}
 	dropBinding(item, key) {
 		const list = item.$bindings;
 		if (list === null || list === undefined) return;
-		const at = list.findIndex((b) => b.key === key);
-		if (at < 0) return;
-		const binding = list[at];
+		const binding = this.bindingOf(item, key);
+		if (binding === undefined) return;
+		const at = list.indexOf(binding);
+		if (item.$bindingByKey !== null && item.$bindingByKey !== undefined) item.$bindingByKey.delete(key);
 		binding.failed = true;
 		this.unsubscribe(binding);
 		this.bindings.delete(binding);
@@ -1674,9 +1694,7 @@ ${js}
 	// A script writes a property whose binding has not run yet (a handler that a use site's assignment runs while the component is
 	// built): in Qt the binding had run at construction, so the write replaces it. Without this the first run would undo the write.
 	dropUnrun(item, key) {
-		const list = item.$bindings;
-		if (list === undefined) return;
-		const binding = list.find((b) => b.key === key);
+		const binding = this.bindingOf(item, key);
 		if (binding !== undefined && binding.runs === 0 && !binding.evaluating) this.dropBinding(item, key);
 	}
 
@@ -1684,9 +1702,7 @@ ${js}
 	// `last`/`snap` are applied — e.g. ControlBase stamps width 30 after content measured to 100.
 	// Point both at the written value so the next pass re-applies (evaluateOne also compares `snap`).
 	markBoundPropertyWritten(item, key, written) {
-		const list = item.$bindings;
-		if (list === null || list === undefined) return false;
-		const binding = list.find((b) => b.key === key);
+		const binding = this.bindingOf(item, key);
 		if (binding === undefined || binding.failed || !binding.hasLast) return false;
 		// The binding's own write: evaluateOne records it (a run nested in the write has recorded a newer one already).
 		if (binding.writing > 0) return false;
@@ -3507,8 +3523,8 @@ ${js}
 			return;
 		}
 		const fn = this.compileFor(prop, 'expr', text, '', scope, prop.line);
-		this.dropGroupBinding(item, path);
-		this.addBinding(item, path, fn, prop.line, scope.file, scope);
+		if (path.length === 2) this.dropGroupBinding(item, path);
+		this.addBinding(item, path, fn, prop.line, scope.file, scope, path.length === 1 ? path[0] : propFact(prop, 'key', () => path.join('.')));
 	}
 
 	// `border.width: 0` on a use of a component that aliases `border` of one of its items replaces the binding that item has
@@ -4389,6 +4405,7 @@ ${js}
 				this.volatile.delete(binding);
 			}
 			item.$bindings = null;
+			item.$bindingByKey = null;
 		}
 		item.$subs = undefined;
 		if (item.$typeName === 'Timer') this.timers.delete(item);
@@ -4606,11 +4623,14 @@ function methodDescriptor(engine, fn, level) {
 
 const NO_ARGS = [];
 
+// Up to so many bindings of an item are looked through; an item with more keeps them by key (see Engine.bindingOf)
+const BINDINGS_SCANNED = 6;
+
 // What a property of a definition always gives (its path, the name of its signal): worked out once. The facts are kept for the
 // name they were made for, as a copy of the property under another name (scopeOverrides) takes them along.
 function propFact(prop, kind, make) {
 	let facts = prop.$facts;
-	if (facts === undefined || facts.name !== prop.name) prop.$facts = facts = { name: prop.name, signal: undefined, changed: undefined, attached: undefined, path: undefined, path1: undefined };
+	if (facts === undefined || facts.name !== prop.name) prop.$facts = facts = { name: prop.name, signal: undefined, changed: undefined, attached: undefined, path: undefined, path1: undefined, key: undefined };
 	let value = facts[kind];
 	if (value === undefined) facts[kind] = value = make();
 	return value;
