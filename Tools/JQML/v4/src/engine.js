@@ -668,6 +668,9 @@ export class Engine {
 		this.unknownTypes = new Map(); // type -> count
 		this.ignoredProperties = new Map(); // 'Type.property' -> count
 		this.changeHandlers = [];
+		// What runChangeHandlers polls, made from changeHandlers again when that changes (planHandlers)
+		this.handlerPlan = null;
+		this.handlerSeq = 0;
 		// The items whose x, y, width or height changed since their handlers were polled last: only these are polled (see runChangeHandlers).
 		this.geoDirty = new Set();
 		// For tests: poll the other geometry handlers too, and tell which of them would have run.
@@ -2334,27 +2337,58 @@ ${js}
 		return missed;
 	}
 
-	runChangeHandlers() {
-		// Qt reports every width change before every height change when a layout sets both.
-		const heights = [];
-		// The handlers of x, y, width and height are polled only for the items whose geometry changed (the layout reports it when it
-		// commits a value, a setter when it gets another one): reading `width` of an item first works out its layout, and a table
-		// has 1000 such handlers. A handler that was never polled (no `last` yet) is polled as well.
-		const moved = this.geoDirty;
-		if (moved.size > 0) this.geoDirty = new Set();
+	// The handlers that are polled in every pass (`always`, in the order of changeHandlers) and the handlers of x, y, width and height by
+	// their item (`geometry`), polled only when the item moved. A handler of a declared property runs when it is assigned and is in none.
+	planHandlers() {
+		const always = [];
+		const geometry = new Map();
 		for (const handler of this.changeHandlers) {
-			if (handler.hasLast && GEOMETRY_PROPERTIES.has(handler.property) && !moved.has(handler.item) && !this.geoDirty.has(handler.item)) {
-				if (this.auditGeometry && !handler.failed) this.auditGeometryHandler(handler);
+			if (handler.hasLast && GEOMETRY_PROPERTIES.has(handler.property)) {
+				const list = geometry.get(handler.item);
+				if (list === undefined) geometry.set(handler.item, [handler]);
+				else list.push(handler);
 				continue;
 			}
 			// A property of the component that was declared in QML runs its handlers when it is assigned (see fireChanged), so a
 			// poll would find nothing: the 9000 handlers of a table were read in every frame, 9 ms of it.
 			if (handler.immediate === undefined && handler.hasLast) handler.immediate = this.runsAtAssignment(handler);
 			if (handler.immediate === true) continue;
-			if (handler.property === 'height') heights.push(handler);
+			always.push(handler);
+		}
+		return { always, geometry, fresh: always.some((handler) => !handler.hasLast) };
+	}
+
+	runChangeHandlers() {
+		// The handlers of x, y, width and height are polled only for the items whose geometry changed (the layout reports it when it
+		// commits a value, a setter when it gets another one): reading `width` of an item first works out its layout, and a table
+		// has 1000 such handlers. A handler that was never polled (no `last` yet) is polled as well.
+		let plan = this.handlerPlan;
+		if (plan === null) plan = this.handlerPlan = this.planHandlers();
+		const moved = this.geoDirty;
+		if (moved.size > 0) this.geoDirty = new Set();
+		if (this.auditGeometry) {
+			for (const [item, list] of plan.geometry) if (!moved.has(item)) for (const handler of list) if (!handler.failed) this.auditGeometryHandler(handler);
+		}
+		let run = plan.always;
+		if (moved.size > 0 && plan.geometry.size > 0) {
+			let polled = null;
+			for (const item of moved) {
+				const list = plan.geometry.get(item);
+				if (list !== undefined) (polled ??= run.slice()).push(...list);
+			}
+			// in the order the handlers were made, as one loop over all of them would run them
+			if (polled !== null) run = polled.sort((a, b) => a.seq - b.seq);
+		}
+		// The first poll gives a handler its value: it is put where it belongs after it
+		if (plan.fresh) this.handlerPlan = null;
+		// Qt reports every width change before every height change when a layout sets both.
+		let heights = null;
+		for (let i = 0; i < run.length; i++) {
+			const handler = run[i];
+			if (handler.property === 'height') (heights ??= []).push(handler);
 			else this.runChangeHandler(handler);
 		}
-		for (const handler of heights) this.runChangeHandler(handler);
+		if (heights !== null) for (const handler of heights) this.runChangeHandler(handler);
 	}
 
 	// A geometry handler that was not polled: it must not have found a change.
@@ -3449,7 +3483,11 @@ ${js}
 		// only. In the list of the engine it would keep the item for good, as the SDL objects of the replies that a page asked for, and
 		// the loop over the list would pass it in every frame.
 		if (handler.hasLast && this.runsAtAssignment(handler)) handler.immediate = true;
-		else this.changeHandlers.push(handler);
+		else {
+			handler.seq = this.handlerSeq++;
+			this.changeHandlers.push(handler);
+			this.handlerPlan = null;
+		}
 		const item = handler.item;
 		if (item.$chg === undefined) item.$chg = new Map();
 		const list = item.$chg.get(handler.property);
@@ -3554,6 +3592,7 @@ ${js}
 			connected[at].failed = true;
 			const registered = this.changeHandlers.indexOf(connected[at]);
 			if (registered >= 0) this.changeHandlers.splice(registered, 1);
+			this.handlerPlan = null;
 			const list = item.$chg === undefined ? undefined : item.$chg.get(name);
 			if (list !== undefined && list.indexOf(connected[at]) >= 0) list.splice(list.indexOf(connected[at]), 1);
 			connected.splice(at, 1);
@@ -3981,6 +4020,7 @@ ${js}
 				entry.failed = true;
 				const at = this.changeHandlers.indexOf(entry);
 				if (at >= 0) this.changeHandlers.splice(at, 1);
+				this.handlerPlan = null;
 				const list = target.$chg.get(property);
 				if (list !== undefined && list.indexOf(entry) >= 0) list.splice(list.indexOf(entry), 1);
 			});
@@ -4223,7 +4263,10 @@ ${js}
 	releaseSubtree(item) {
 		const dead = new Set();
 		this.releaseItem(item, dead);
-		if (dead.size > 0) this.changeHandlers = this.changeHandlers.filter((h) => !dead.has(h));
+		if (dead.size > 0) {
+			this.changeHandlers = this.changeHandlers.filter((h) => !dead.has(h));
+			this.handlerPlan = null;
+		}
 	}
 
 	releaseItem(item, dead) {

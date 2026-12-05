@@ -681,6 +681,17 @@ function defineReadOnly(proto, name, get, message = `Cannot assign to read-only 
 }
 
 // A property backed by `field`; `coerce` converts the assigned value. Only its setter changes the field.
+// Moves on every change of a list of children or of a z: the order of the children by z that an item keeps is checked against it.
+let zEpoch = 0;
+// The number of the culling of a view: a delegate culled by it has it in $culledAt (see ListView.$renderContent).
+let cullStamp = 0;
+
+function sortByZ(children) {
+	const ordered = children.map((child, index) => ({ child, index }));
+	ordered.sort((l, rr) => l.child.$z - rr.child.$z || l.index - rr.index);
+	return ordered.map((entry) => entry.child);
+}
+
 function defineField(proto, name, field, coerce) {
 	defineProp(
 		proto,
@@ -901,6 +912,10 @@ export class Item {
 		this.$h = 0;
 		this.$fromLayout = false; // its size was written by a layout, so a read has to wait for it
 		this.$z = 0;
+		this.$zEpoch = -1; // the order of the children by z, and when it was made (see $hasZOrder)
+		this.$zOf = null;
+		this.$zSorted = null;
+		this.$culledAt = 0;
 		this.$opacity = 1;
 		this.$rotation = 0;
 		this.$scale = 1;
@@ -963,6 +978,7 @@ export class Item {
 		child.$parent = this;
 		markReparented(child);
 		if (this.$children.indexOf(child) < 0) this.$children.push(child);
+		zEpoch++;
 		this.$update();
 	}
 
@@ -980,6 +996,7 @@ export class Item {
 		if (index >= 0) {
 			if (index === last) children.pop();
 			else children.splice(index, 1);
+			zEpoch++;
 			child.$destroy();
 			this.$update();
 		}
@@ -1015,8 +1032,12 @@ export class Item {
 			this.$parent = null;
 		}
 		this.$children = [];
+		this.$zOf = null;
+		this.$zSorted = null;
 		this.$dirtyKids = null;
 		this.$scope = null;
+		this.$scopes = null;
+		this.$chgSigs = null;
 		this.$anchors = null;
 		if (this.$tFns !== undefined) for (const name of this.$tFns) this[name] = undefined;
 		if (this.$fnNames !== undefined) for (const name of this.$fnNames) this[name] = undefined; // the functions of the item hold its scope; a script that still has the item tests `item.fn !== undefined` (CustomTooltip.hide), and null would pass that test and then fail to be called
@@ -1454,12 +1475,8 @@ export class Item {
 			if (clipToken === null) return; // nothing of the subtree can be visible
 		}
 
-		const children = this.$children;
-		if (!this.$hasZOrder()) {
-			for (let i = 0; i < children.length; i++) children[i].$render(r, opacity);
-		} else {
-			for (const child of this.$childrenByZ()) child.$render(r, opacity);
-		}
+		const children = this.$childrenByZ();
+		for (let i = 0; i < children.length; i++) children[i].$render(r, opacity);
 		this.$paintOverlay(r, opacity);
 
 		if (clipToken !== null) r.endClip(clipToken);
@@ -1469,19 +1486,26 @@ export class Item {
 
 	$paintOverlay(r, opacity) {}
 
-	// Sorting is only needed when some child has a non-default z.
+	// Sorting is only needed when some child has a non-default z. The answer and the order are kept until a child or a z changes
+	// anywhere (zEpoch) or the list of children is another one.
 	$hasZOrder() {
 		const children = this.$children;
+		if (this.$zEpoch === zEpoch && this.$zOf === children) return this.$zSorted !== null;
+		let found = false;
 		for (let i = 0; i < children.length; i++) {
-			if (children[i].$z !== 0) return true;
+			if (children[i].$z !== 0) {
+				found = true;
+				break;
+			}
 		}
-		return false;
+		this.$zEpoch = zEpoch;
+		this.$zOf = children;
+		this.$zSorted = found ? sortByZ(children) : null;
+		return found;
 	}
 
 	$childrenByZ() {
-		const ordered = this.$children.map((child, index) => ({ child, index }));
-		ordered.sort((l, rr) => l.child.$z - rr.child.$z || l.index - rr.index);
-		return ordered.map((entry) => entry.child);
+		return this.$hasZOrder() ? this.$zSorted : this.$children;
 	}
 
 	// ----- input -----
@@ -1509,7 +1533,7 @@ export class Item {
 		const inside = px >= sx && py >= sy && px < sx + this.$aw && py < sy + this.$ah;
 		if (this.$clip && !inside) return null;
 
-		const children = this.$hasZOrder() ? this.$childrenByZ() : this.$children;
+		const children = this.$childrenByZ();
 		const cx = sx - this.$ox;
 		const cy = sy - this.$oy;
 		for (let i = children.length - 1; i >= 0; i--) {
@@ -1668,7 +1692,7 @@ export class Item {
 		}
 		const inside = px >= sx && py >= sy && px < sx + this.$aw && py < sy + this.$ah;
 		if (this.$clip && !inside) return;
-		const children = this.$hasZOrder() ? this.$childrenByZ() : this.$children;
+		const children = this.$childrenByZ();
 		const cx = sx - this.$ox;
 		const cy = sy - this.$oy;
 		for (let i = children.length - 1; i >= 0; i--) {
@@ -1791,7 +1815,22 @@ defineProp(
 	},
 	true,
 );
-defineField(Item.prototype, 'z', '$z', toFloat);
+defineProp(
+	Item.prototype,
+	'z',
+	function () {
+		return this.$z;
+	},
+	function (value) {
+		const v = toFloat(value);
+		if (!same(this.$z, v)) {
+			this.$z = v;
+			zEpoch++;
+			this.$update();
+		}
+	},
+	true,
+);
 defineField(Item.prototype, 'opacity', '$opacity', toFloat);
 defineField(Item.prototype, 'rotation', '$rotation', toFloat);
 defineField(Item.prototype, 'scale', '$scale', toFloat);
@@ -1994,6 +2033,7 @@ defineProp(
 		if (old !== null) {
 			const at = old.$children.indexOf(this);
 			if (at >= 0) old.$children.splice(at, 1);
+			zEpoch++;
 			old.$update();
 		}
 		this.$parent = null;
@@ -2630,6 +2670,7 @@ export class Text extends Item {
 		this.$padR = null;
 		this.$padT = null;
 		this.$padB = null;
+		this.$mc = null; // the sizes of plain text and what they were measured for (see $metrics)
 		this.$declareSignal('linkActivated', ['link']);
 		this.$declareSignal('linkHovered', ['link']);
 	}
@@ -2851,10 +2892,66 @@ export class Text extends Item {
 
 	// Laid-out size: the implicit size has the padding, the content size does not. Plain text uses the font height; rich text uses the
 	// wider line spacing.
+	// The sizes of plain text are kept while nothing they are made of changes: a frame paints every text, and its vertical alignment
+	// and the bindings to its implicit size read them again and again. The object is shared: callers only read it.
 	$metrics() {
-		const metrics = this.$text !== '' && this.$kind() !== 'plain' ? this.$richMetrics() : this.$plainMetrics();
-		metrics.implicitWidth += this.$padding('$padL') + this.$padding('$padR');
-		metrics.implicitHeight += this.$padding('$padT') + this.$padding('$padB');
+		if (this.$text !== '' && this.$kind() !== 'plain') {
+			const metrics = this.$richMetrics();
+			metrics.implicitWidth += this.$padding('$padL') + this.$padding('$padR');
+			metrics.implicitHeight += this.$padding('$padT') + this.$padding('$padB');
+			return metrics;
+		}
+		const family = this.$family !== '' ? this.$family : fonts.defaultFamily();
+		const explicit = this.$layoutWidth();
+		const heightLimit = this.$heightLimit();
+		const pl = this.$padding('$padL');
+		const pr = this.$padding('$padR');
+		const pt = this.$padding('$padT');
+		const pb = this.$padding('$padB');
+		const c = this.$mc;
+		if (
+			c !== null &&
+			c.version === fonts.version &&
+			c.text === this.$text &&
+			c.family === family &&
+			c.size === this.$pixelSize &&
+			c.bold === this.$bold &&
+			c.italic === this.$italic &&
+			c.explicit === explicit &&
+			c.heightLimit === heightLimit &&
+			c.wrap === this.$wrap &&
+			c.maxLines === this.$maxLines &&
+			c.elide === this.$elide &&
+			c.lineHeight === this.$lineHeight &&
+			c.pl === pl &&
+			c.pr === pr &&
+			c.pt === pt &&
+			c.pb === pb
+		) {
+			return c.metrics;
+		}
+		const metrics = this.$plainMetrics();
+		metrics.implicitWidth += pl + pr;
+		metrics.implicitHeight += pt + pb;
+		this.$mc = {
+			version: fonts.version,
+			text: this.$text,
+			family,
+			size: this.$pixelSize,
+			bold: this.$bold,
+			italic: this.$italic,
+			explicit,
+			heightLimit,
+			wrap: this.$wrap,
+			maxLines: this.$maxLines,
+			elide: this.$elide,
+			lineHeight: this.$lineHeight,
+			pl,
+			pr,
+			pt,
+			pb,
+			metrics,
+		};
 		return metrics;
 	}
 
@@ -4461,7 +4558,7 @@ export class Flickable extends Item {
 		}
 		const a = r.ma, b = r.mb, c = r.mc, d = r.md, e = r.me, f = r.mf;
 		r.translate(-this.$contentX, -this.$contentY);
-		const children = this.$hasZOrder() ? this.$childrenByZ() : this.$children;
+		const children = this.$childrenByZ();
 		for (let i = 0; i < children.length; i++) children[i].$render(r, opacity);
 		r.setMatrix(a, b, c, d, e, f);
 		this.$paintOverlay(r, opacity);
@@ -4730,6 +4827,7 @@ export class ListView extends Flickable {
 		item.$visible = true;
 		markReaders(item, 'visible');
 		if (this.$children.indexOf(item) < 0) this.$children.push(item);
+		zEpoch++;
 		this.$update();
 		return item;
 	}
@@ -4889,14 +4987,14 @@ export class ListView extends Flickable {
 		}
 		const w = this.$aw;
 		const h = this.$ah;
-		let culled = null;
+		const stamp = ++cullStamp;
 		for (const delegate of this.$delegates.values()) {
-			if (delegate.$ax >= w || delegate.$ay >= h || delegate.$ax + delegate.$aw <= 0 || delegate.$ay + delegate.$ah <= 0) (culled ??= new Set()).add(delegate);
+			if (delegate.$ax >= w || delegate.$ay >= h || delegate.$ax + delegate.$aw <= 0 || delegate.$ay + delegate.$ah <= 0) delegate.$culledAt = stamp;
 		}
-		const children = this.$hasZOrder() ? this.$childrenByZ() : this.$children;
+		const children = this.$childrenByZ();
 		for (let i = 0; i < children.length; i++) {
 			const child = children[i];
-			if (culled === null || !culled.has(child)) child.$render(r, opacity);
+			if (child.$culledAt !== stamp) child.$render(r, opacity);
 		}
 		this.$paintOverlay(r, opacity);
 		if (clipToken !== null) r.endClip(clipToken);
@@ -5030,6 +5128,7 @@ export class ListView extends Flickable {
 			if (this.$reuseItems && this.rebindDelegate !== null && this.$pool.length < capacity) {
 				const at = this.$children.indexOf(item);
 				if (at >= 0) this.$children.splice(at, 1);
+				zEpoch++;
 				item.$parent = this;
 				item.$visible = false;
 				markReaders(item, 'visible');
@@ -5075,6 +5174,7 @@ export class ListView extends Flickable {
 		for (let i = children.length - 1; i >= 0; i--) {
 			const child = children[i];
 			if (!live.has(child) && !(child instanceof ScrollBar && child.$attachedTo === this)) children.splice(i, 1);
+			zEpoch++;
 		}
 	}
 
@@ -5908,6 +6008,7 @@ class ScrollBarAttached {
 			if (old !== null) {
 				const at = old.$children.indexOf(bar);
 				if (at >= 0) old.$children.splice(at, 1);
+				zEpoch++;
 				old.$update();
 			}
 			Item.prototype.$adopt.call(owner, bar); // the Flickable, not its content item
@@ -7292,7 +7393,7 @@ class TextEditor extends Item {
 			if (clipToken === null) return;
 		}
 		this.$paint(r, opacity);
-		const children = this.$hasZOrder() ? this.$childrenByZ() : this.$children;
+		const children = this.$childrenByZ();
 		for (let i = 0; i < children.length; i++) children[i].$render(r, opacity);
 		this.$paintOverlay(r, opacity);
 		if (clipToken !== null) r.endClip(clipToken);
@@ -11175,6 +11276,7 @@ defineProp(
 		if (old !== null) {
 			const at = this.$children.indexOf(old);
 			if (at >= 0) this.$children.splice(at, 1);
+			zEpoch++;
 			old.$parent = null;
 		}
 		this.$source = next;
@@ -11858,7 +11960,7 @@ export class MapItem extends Item {
 		const clipToken = r.beginClip(this.$aw, this.$ah);
 		if (clipToken === null) return;
 		this.$paint(r, opacity);
-		const children = this.$hasZOrder() ? this.$childrenByZ() : this.$children;
+		const children = this.$childrenByZ();
 		for (let i = 0; i < children.length; i++) children[i].$render(r, opacity);
 		this.$paintOverlay(r, opacity);
 		r.endClip(clipToken);
