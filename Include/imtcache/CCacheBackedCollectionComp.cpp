@@ -38,7 +38,7 @@ imtbase::ICollectionInfo::Id CCacheBackedCollectionComp::InsertNewObject(
 			const idoc::IDocumentMetaInfo* elementMetaInfoPtr,
 			const imtbase::IOperationContext* operationContextPtr)
 {
-	const Id retVal = m_sourceCollectionCompPtr->InsertNewObject(
+	return m_sourceCollectionCompPtr->InsertNewObject(
 				typeId,
 				name,
 				description,
@@ -47,55 +47,30 @@ imtbase::ICollectionInfo::Id CCacheBackedCollectionComp::InsertNewObject(
 				dataMetaInfoPtr,
 				elementMetaInfoPtr,
 				operationContextPtr);
-	if (!retVal.isEmpty()){
-		UpdateCache();
-	}
-
-	return retVal;
 }
 
 
 bool CCacheBackedCollectionComp::RemoveElements(const Ids& elementIds, const imtbase::IOperationContext* operationContextPtr)
 {
-	const bool retVal = m_sourceCollectionCompPtr->RemoveElements(elementIds, operationContextPtr);
-	if (retVal){
-		UpdateCache();
-	}
-
-	return retVal;
+	return m_sourceCollectionCompPtr->RemoveElements(elementIds, operationContextPtr);
 }
 
 
 bool CCacheBackedCollectionComp::RemoveElementSet(const iprm::IParamsSet* selectionParamsPtr, const imtbase::IOperationContext* operationContextPtr)
 {
-	const bool retVal = m_sourceCollectionCompPtr->RemoveElementSet(selectionParamsPtr, operationContextPtr);
-	if (retVal){
-		UpdateCache();
-	}
-
-	return retVal;
+	return m_sourceCollectionCompPtr->RemoveElementSet(selectionParamsPtr, operationContextPtr);
 }
 
 
 bool CCacheBackedCollectionComp::RestoreObjects(const Ids& objectIds, const imtbase::IOperationContext* operationContextPtr)
 {
-	const bool retVal = m_sourceCollectionCompPtr->RestoreObjects(objectIds, operationContextPtr);
-	if (retVal){
-		UpdateCache();
-	}
-
-	return retVal;
+	return m_sourceCollectionCompPtr->RestoreObjects(objectIds, operationContextPtr);
 }
 
 
 bool CCacheBackedCollectionComp::RestoreObjectSet(const iprm::IParamsSet* selectionParamsPtr, const imtbase::IOperationContext* operationContextPtr)
 {
-	const bool retVal = m_sourceCollectionCompPtr->RestoreObjectSet(selectionParamsPtr, operationContextPtr);
-	if (retVal){
-		UpdateCache();
-	}
-
-	return retVal;
+	return m_sourceCollectionCompPtr->RestoreObjectSet(selectionParamsPtr, operationContextPtr);
 }
 
 
@@ -117,12 +92,7 @@ bool CCacheBackedCollectionComp::SetObjectData(
 			CompatibilityMode mode,
 			const imtbase::IOperationContext* operationContextPtr)
 {
-	const bool retVal = m_sourceCollectionCompPtr->SetObjectData(objectId, object, mode, operationContextPtr);
-	if (retVal){
-		UpdateCache();
-	}
-
-	return retVal;
+	return m_sourceCollectionCompPtr->SetObjectData(objectId, object, mode, operationContextPtr);
 }
 
 
@@ -221,16 +191,6 @@ bool CCacheBackedCollectionComp::SetElementDescription(const Id& elementId, cons
 bool CCacheBackedCollectionComp::SetElementEnabled(const Id& elementId, bool isEnabled, ilog::IMessageConsumer* logPtr)
 {
 	return m_sourceCollectionCompPtr->SetElementEnabled(elementId, isEnabled, logPtr);
-}
-
-
-// private methods
-
-void CCacheBackedCollectionComp::UpdateCache() const
-{
-	if (m_cacheUpdateControllerCompPtr.IsValid()){
-		m_cacheUpdateControllerCompPtr->Update(ICacheUpdateController::UM_INCREMENTAL);
-	}
 }
 
 

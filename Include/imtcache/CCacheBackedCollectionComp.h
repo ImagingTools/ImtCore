@@ -7,7 +7,6 @@
 
 // ImtCore includes
 #include <imtbase/IObjectCollection.h>
-#include <imtcache/ICacheUpdateController.h>
 
 
 namespace imtcache
@@ -21,8 +20,7 @@ namespace imtcache
 	no iterator and answers a request for a list slowly. Everything else, the data of an object included, is taken from
 	the source collection, and so are all changes. For a user of the collection it is one collection.
 
-	A change shows up in the lists once the cache has it, \sa CCacheCollectionChangeNotifierComp. When the cache update controller is set,
-	the cache is updated right after a change, so that the lists show it to the one who made it.
+	A change shows up in the lists once the cache has it, which it gets from the subscription to the source, \sa CCacheCollectionChangeNotifierComp.
 	\ingroup Collection
 */
 class CCacheBackedCollectionComp:
@@ -38,7 +36,6 @@ public:
 		I_REGISTER_INTERFACE(imtbase::ICollectionInfo);
 		I_ASSIGN(m_sourceCollectionCompPtr, "SourceCollection", "Collection that holds the data: the objects are read from it and all changes go to it", true, "SourceCollection");
 		I_ASSIGN(m_cacheCollectionCompPtr, "CacheCollection", "Cache of the source: the lists, the counts and the ids of the elements are read from it", true, "CacheCollection");
-		I_ASSIGN(m_cacheUpdateControllerCompPtr, "CacheUpdateController", "Updates the cache right after a change of the source collection", false, "CacheUpdateController");
 	I_END_COMPONENT;
 
 	// reimplemented (imtbase::IObjectCollection)
@@ -100,12 +97,8 @@ public:
 	virtual bool SetElementEnabled(const Id& elementId, bool isEnabled = true, ilog::IMessageConsumer* logPtr = nullptr) override;
 
 private:
-	void UpdateCache() const;
-
-private:
 	I_REF(imtbase::IObjectCollection, m_sourceCollectionCompPtr);
 	I_REF(imtbase::IObjectCollection, m_cacheCollectionCompPtr);
-	I_REF(ICacheUpdateController, m_cacheUpdateControllerCompPtr);
 };
 
 
