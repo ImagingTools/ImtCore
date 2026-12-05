@@ -1079,12 +1079,17 @@ export class Item {
 	// A script that changes geometry and then reads it must see the new anchors. One layout at a time.
 	$ensureGeometry() {
 		if (layingOut || this.$cleanEpoch === layoutEpoch) return;
+		// The layout of an item, of its children and of the items above it place this item; work queued anywhere else (a cell of
+		// another row that was just made) does not move it. `$pass` is set on the parent of every item that changed, and up through
+		// the items that take their size from their children (see $update).
+		let stale = this.$pass;
 		let root = this;
 		while (root.$parent !== null) {
 			// Rebinding a pooled ListView delegate must not nest a full layout mid-$arrange
 			// (that duplicated children and stacked rows on scroll).
 			if (root.$arranging === true) return;
 			root = root.$parent;
+			if (root.$pass) stale = true;
 		}
 		if (root.$arranging === true) return;
 		if (root.$constructing || unlaidReads > 0) return;
@@ -1092,6 +1097,7 @@ export class Item {
 			this.$cleanEpoch = layoutEpoch;
 			return;
 		}
+		if (!stale) return;
 		// A read in a script must not swallow the frame that still has to evaluate the bindings.
 		if (frameLoop) root.$updateRequested = false;
 		const epoch = layoutEpoch;

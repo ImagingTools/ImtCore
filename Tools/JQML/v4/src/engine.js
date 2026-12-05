@@ -535,11 +535,27 @@ function sameResult(a, b) {
 	return true;
 }
 
+// The object of the ids of a scope: made by a constructor, not by Object.create, which gives an object that V8 keeps as a dictionary
+// from the start. Every name of a script is looked up in it first (see resolve.js). Its prototype is the layer of the names of its file
+// (Engine.fileLayer), or an empty object without a prototype.
+const ID_ROOT = Object.freeze(Object.create(null));
+const idConstructors = new WeakMap();
+function idsFor(layer) {
+	const proto = layer === null ? ID_ROOT : layer;
+	let make = idConstructors.get(proto);
+	if (make === undefined) {
+		make = function Ids() {};
+		make.prototype = proto;
+		idConstructors.set(proto, make);
+	}
+	return make;
+}
+
 class Scope {
 	constructor(parent, file) {
 		this.parent = parent;
 		this.file = file;
-		this.ids = Object.create(null);
+		this.ids = new (idsFor(null))();
 		// The roles, `model` and `modelData` of a delegate. Like in Qt they are properties of the context: below the ids of the
 		// component and the properties of the objects (a `Loader` inside of a delegate with the role `item` sees its own
 		// `item`).
@@ -1273,7 +1289,7 @@ export class Engine {
 	newScope(parent, file) {
 		const scope = new Scope(parent, file);
 		const layer = this.project === null ? null : this.fileLayer(file);
-		if (layer !== null) scope.ids = Object.create(layer);
+		if (layer !== null) scope.ids = new (idsFor(layer))();
 		const doc = this.project === null ? undefined : this.project.docs.get(file);
 		if (doc && doc.def) {
 			for (const imp of doc.def.imports) {
@@ -3041,7 +3057,7 @@ ${js}
 		const overlayWrites = [];
 		for (let l = 0; l < chain.length; l++) {
 			const link = chain[l];
-			item.$directory = dirname(link.scope.file);
+			item.$directory = directoryOf(link.scope.file);
 			const templated = templatable && link.def.$transient !== true;
 				for (const prop of link.def.properties) this.applyProperty(item, prop, link.scope, completedHandlers, l > 0 ? overlayWrites : null, templated);
 		}
@@ -4545,6 +4561,14 @@ function methodDescriptor(engine, fn, level) {
 }
 
 const NO_ARGS = [];
+
+// The folder of a file, kept: every item asks for the one of its file.
+const directories = new Map();
+function directoryOf(file) {
+	let dir = directories.get(file);
+	if (dir === undefined) directories.set(file, (dir = dirname(file)));
+	return dir;
+}
 
 // A property bound to a script. Every field is made here, so all the bindings have one shape.
 class Binding {
