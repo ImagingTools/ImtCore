@@ -25,6 +25,10 @@ What the engine of `Tools/JQML/v4` does so that a page with thousands of items s
 - The sizes of plain text are kept until the text, its font, its width or its padding change (`Text.$metrics`).
 - The order of children by `z` is kept until a child or a `z` changes (`zEpoch`).
 - The main font of the `Style` is read once per frame (`Engine.mainFontFamily`).
+- A read of a size or a position lays the scene out only when the item or an item above it has work queued (`$ensureGeometry`):
+  a cell made in another row does not move it. While the device table shows its rows this leaves 104 of 907 layouts.
+- The ids of a scope are an object of a fixed shape (`idsFor`), and the facts of a property of a definition (its path, the name of
+  its signal, its constant value) are worked out once (`propFact`).
 - Change handlers are polled from a plan made when the handlers change: geometry handlers only for the items that moved, handlers of
   declared properties never (they run at assignment).
 
@@ -42,16 +46,16 @@ Results on one machine (Node 22, median of the warm rounds, ms):
 
 | Phase | Before (2231ba7585) | Now |
 |---|---|---|
-| build | 877 | 680 |
-| reload | 64.7 | 40 |
-| wheel step | 12.96 | 6.3 |
+| build | 877 | 600 |
+| reload | 64.7 | 41 |
+| wheel step | 12.96 | 6.0 |
 | scroll bar jump | 20.8 | 18.1 |
-| redraw | 2.90 | 1.12 |
+| redraw | 2.90 | 1.10 |
 | items kept as dictionaries | 928 of 3737 | 0 |
-| heap | 97.8 MB | 79 MB |
+| heap | 97.8 MB | 76 MB |
 
-The same scenario in a browser with WebGL 2 (each frame waits for the GPU with `gl.finish()`): build 646 → 548, reload 50 → 47,
-step 10.2 → 4.9, jump 16.9 → 15.1, redraw 3.3 → 1.7.
+The same scenario in a browser with WebGL 2 (each frame waits for the GPU with `gl.finish()`): build 646 → 493, reload 50 → 39,
+step 10.2 → 4.9, jump 16.9 → 15.0, redraw 3.3 → 1.7.
 
 ## What is left
 
