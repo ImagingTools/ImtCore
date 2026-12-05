@@ -215,15 +215,25 @@ void CEnrollingServerCredentialProviderComp::OnRequestFinished(const GqlModelRes
 	const QString clientProductId = result.model.clientProductId.HasValue() ? QString::fromUtf8(*result.model.clientProductId) : QString();
 	const QString verificationCode = result.model.verificationCode.HasValue() ? QString(*result.model.verificationCode) : QString();
 	const bool areTokensEnabled = !result.model.serverTokensEnabled.HasValue() || *result.model.serverTokensEnabled;
+	const QByteArrayList scopes = result.model.scopes.HasValue() ? result.model.scopes->ToList() : QByteArrayList();
 
 	// A token is sent only where it is taken: a receiver that takes servers without tokens refuses their sessions with one
+	bool isTokenChanged = false;
 	if (status == QStringLiteral("Authorized") && areTokensEnabled){
 		if (!token.isEmpty()){
-			SetToken(token);
+			isTokenChanged = SetToken(token);
 		}
 	}
 	else{
-		SetToken(QByteArray());
+		isTokenChanged = SetToken(QByteArray());
+	}
+
+	// The subscriptions the receiver ended for the former permissions of the same token are registered again
+	const bool areScopesChanged = m_areScopesKnown && scopes != m_scopes;
+	m_scopes = scopes;
+	m_areScopesKnown = true;
+	if (areScopesChanged && !isTokenChanged){
+		istd::CChangeNotifier notifier(this);
 	}
 
 	if (status != m_lastStatus){
@@ -245,12 +255,12 @@ void CEnrollingServerCredentialProviderComp::OnRequestFinished(const GqlModelRes
 }
 
 
-void CEnrollingServerCredentialProviderComp::SetToken(const QByteArray& token)
+bool CEnrollingServerCredentialProviderComp::SetToken(const QByteArray& token)
 {
 	{
 		QMutexLocker locker(&m_mutex);
 		if (m_token == token){
-			return;
+			return false;
 		}
 
 		m_token = token;
@@ -264,6 +274,8 @@ void CEnrollingServerCredentialProviderComp::SetToken(const QByteArray& token)
 	if (!isStored){
 		SendErrorMessage(0, QStringLiteral("The token for %1 could not be stored: after a restart this server gets a new one").arg(QString::fromUtf8(*m_serverProductIdAttrPtr)), "CEnrollingServerCredentialProviderComp");
 	}
+
+	return true;
 }
 
 

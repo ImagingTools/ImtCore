@@ -103,6 +103,8 @@ type RequestServerEnrollmentPayload {
 	token: ID
 	# False while this server takes the servers of products without tokens: the server sends none
 	serverTokensEnabled: Boolean
+	# The permissions of the token of an authorized server: a change keeps the token, the server subscribes again
+	scopes: [ID]
 }
 
 input ServerInstanceScopesInput {

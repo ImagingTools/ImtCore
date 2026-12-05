@@ -415,7 +415,14 @@ imtrest::ConstResponsePtr CSubscriptionManagerComp::ProcessRequest(const imtrest
 					SendErrorMessage(0, QStringLiteral("The server refused the subscription '%1': %2").arg(QString::fromUtf8(commandId), QString::fromUtf8(body)), QStringLiteral("CSubscriptionManagerComp"));
 				}
 				UpdateCustomerSubscriptionStatuses(subscriptionId, QString::fromUtf8(body));
-				ScheduleRefusedRetry();
+
+				// Ended for a change of the access, as the web client does: started again at once, a refusal then waits for the retry
+				if (code == imtservergql::s_subscriptionPermissionsChangedCode){
+					RetryRefusedSubscriptions(subscriptionId);
+				}
+				else{
+					ScheduleRefusedRetry();
+				}
 
 				return imtrest::ConstResponsePtr();
 			}
@@ -783,10 +790,14 @@ void CSubscriptionManagerComp::ScheduleRefusedRetry() const
 }
 
 
-void CSubscriptionManagerComp::RetryRefusedSubscriptions() const
+void CSubscriptionManagerComp::RetryRefusedSubscriptions(const QByteArray& subscriptionId) const
 {
 	QMutexLocker locker(&m_registeredClientsMutex);
 	for (auto it = m_registeredClients.begin(); it != m_registeredClients.end(); ++it){
+		if (!subscriptionId.isEmpty() && it.key() != subscriptionId){
+			continue;
+		}
+
 		if (it->m_status == IGqlSubscriptionClient::SS_REFUSED && !it->m_isRefusedForCredentials){
 			it->m_status = IGqlSubscriptionClient::SS_IN_REGISTRATION;
 			it->m_isRegistrationSent = SubscriptionRegister(it->m_request, it.key());

@@ -370,6 +370,8 @@ that read it:
 | `Unauthorized` | The token expired or its session is closed | Waits for a refreshed token or a reconnect |
 | `Forbidden` | The access is refused, or the channel is not open to the subscriber | Waits for a refreshed token or a reconnect |
 
+A product server subscribing at Puma (`imtclientgql::CSubscriptionManagerComp`) also subscribes again at once after `PermissionsChanged`;
+a refusal of that start and the other codes wait for its retry after 60 s, or for a new token or new permissions of its server token.
 A product server forwarding a subscription to Puma (`CPublisherSubscriberBridgeComp`) passes the code of a refusal by Puma on to its
 client. A refusal for the read permissions of a publisher has no code yet (ImtCore#1110).
 
@@ -407,6 +409,9 @@ The calling server (`imtclientgql::CEnrollingServerCredentialProviderComp`, comp
   A network error keeps the token.
 - A new, loaded or dropped token is announced to the observers of the provider (a model): the subscriptions to the receiver are
   registered again with it, the state of the connection is checked again and the permission tree is published.
+- A change of the permissions of its token is announced the same way: the answer of an authorized server carries them (`scopes`).
+  The receiver ends the subscriptions the former permissions no longer allow; given back, they are registered again within
+  `PollInterval` instead of the 60 s retry of a refused subscription.
 
 The receiver (`imtauthgql::CServerTokenControllerComp`):
 
@@ -426,7 +431,7 @@ The GraphQL commands, in `Sdl/imtauth/1.0/ServerTokens.sdl`:
 
 | Command | Who | What |
 |---|---|---|
-| `RequestServerEnrollment` | the calling server, anonymously | registers the instance, answers its status, verification code and, when authorized, its token |
+| `RequestServerEnrollment` | the calling server, anonymously | registers the instance, answers its status, verification code and, when authorized, the permissions of its token and the token itself when the server does not hold it |
 | `GetServerInstanceList` | superuser of the receiver | the instances, of all products or of one client product |
 | `ServerInstancesList` | superuser of the receiver | the instances as the collection `ServerInstances`: paging, filters, search and sorting (below) |
 | `GetServerTokenReceiver`, `GetServerTokenFeatures` | superuser of the receiver | the product of the receiver and the permissions a token may hold |

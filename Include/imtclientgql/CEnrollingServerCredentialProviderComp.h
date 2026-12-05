@@ -70,7 +70,10 @@ private:
 	QString GetInstanceName() const;
 	void SendRequest();
 	void OnRequestFinished(const GqlModelResult<sdl::V1_0::imtauth::CRequestServerEnrollmentPayload>& result);
-	void SetToken(const QByteArray& token);
+	/**
+		Keep and announce a new token; returns false if it is the token already held.
+	*/
+	bool SetToken(const QByteArray& token);
 	void ScheduleRequest();
 
 private:
@@ -89,6 +92,8 @@ private:
 	bool m_isIdentityLoaded = false;
 	QString m_lastStatus;
 	QString m_lastError;
+	QByteArrayList m_scopes;
+	bool m_areScopesKnown = false;
 	QTimer m_requestTimer;
 };
 

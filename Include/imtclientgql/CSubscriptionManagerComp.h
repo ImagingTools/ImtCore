@@ -150,7 +150,11 @@ private:
 		A refused subscription is sent again after a while: the reason may be gone while the connection stays.
 	*/
 	void ScheduleRefusedRetry() const;
-	void RetryRefusedSubscriptions() const;
+
+	/**
+		Send the refused subscriptions again, or only the one given.
+	*/
+	void RetryRefusedSubscriptions(const QByteArray& subscriptionId = QByteArray()) const;
 	virtual imtrest::ConstResponsePtr CreateErrorResponse(const QByteArray& errorMessage, const imtrest::IRequest& request) const;
 
 	struct PendingAsync

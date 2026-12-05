@@ -410,6 +410,8 @@ struct Answer
 	QString verificationCode;
 	QByteArray token;
 	bool serverTokensEnabled = false;
+	bool hasScopes = false;
+	QByteArrayList scopes;
 	QString errorMessage;
 };
 
@@ -488,6 +490,8 @@ public:
 		answer.verificationCode = payload.verificationCode ? QString(*payload.verificationCode) : QString();
 		answer.token = payload.token ? QByteArray(*payload.token) : QByteArray();
 		answer.serverTokensEnabled = payload.serverTokensEnabled && *payload.serverTokensEnabled;
+		answer.hasScopes = payload.scopes.HasValue();
+		answer.scopes = answer.hasScopes ? payload.scopes->ToList() : QByteArrayList();
 
 		return answer;
 	}
@@ -806,14 +810,23 @@ void CServerTokenControllerTest::testAuthorization_NeedsSuperuserSession()
 void CServerTokenControllerTest::testUpdateScopes_ChangesToken()
 {
 	CFixture fixture;
-	const Server server;
+	Server server;
 	QVERIFY(fixture.Enroll(server).errorMessage.isEmpty());
 
 	QString errorMessage;
 	QVERIFY(fixture.Authorize(server.instanceId, {s_editTickets}, errorMessage));
-	QVERIFY(!fixture.Enroll(server).token.isEmpty());
+	const Answer authorized = fixture.Enroll(server);
+	QVERIFY(!authorized.token.isEmpty());
+	QCOMPARE(authorized.scopes, QByteArrayList({s_viewTickets, s_editTickets}));
+	server.token = authorized.token;
 
 	QVERIFY2(fixture.UpdateScopes(server.instanceId, {s_viewTickets}, errorMessage), qPrintable(errorMessage));
+
+	// The server keeps its token and learns its new permissions at its next request
+	const Answer updated = fixture.Enroll(server);
+	QVERIFY2(updated.errorMessage.isEmpty(), qPrintable(updated.errorMessage));
+	QVERIFY(updated.token.isEmpty());
+	QCOMPARE(updated.scopes, QByteArrayList{s_viewTickets});
 
 	const QByteArrayList tokenIds = fixture.tokens->WorkingTokenIds("ProLife");
 	QCOMPARE(tokenIds.count(), 1);
@@ -1013,6 +1026,7 @@ void CServerTokenControllerTest::testTokensDisabled_NoTokenIsIssued()
 	QCOMPARE(disabled.status, QStringLiteral("Authorized"));
 	QVERIFY(!disabled.serverTokensEnabled);
 	QVERIFY(disabled.token.isEmpty());
+	QVERIFY(!disabled.hasScopes);
 	QVERIFY(fixture.tokens->m_tokens.isEmpty());
 
 	// Turned on, the next request gets the token

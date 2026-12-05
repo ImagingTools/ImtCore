@@ -400,6 +400,10 @@ sdl::V1_0::imtauth::CRequestServerEnrollmentPayload CServerTokenControllerComp::
 		response.token = token;
 	}
 
+	if (areTokensEnabled && instancePtr->GetStatus() == imtauth::IServerInstance::S_AUTHORIZED){
+		response.scopes.Emplace().FromList(instancePtr->GetScopes());
+	}
+
 	return response;
 }
 
