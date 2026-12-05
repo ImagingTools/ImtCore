@@ -156,6 +156,13 @@ not when sending `start`. Sending the WebSocket registration before an HTTP read
 that registration has completed. Failed registration attempts retain the interruption flag until an
 acknowledged retry can request the refresh.
 
+`start_ack` belongs to the dialect of the ImtCore clients only: a `start` on a connection without a
+subprotocol. Clients of the standard protocols get no acknowledgement, as their protocols require: a
+`subscribe` (graphql-transport-ws), or a `start` on a connection that negotiated `graphql-ws`
+(Apollo subscriptions-transport-ws). An accepted subscription of theirs is answered with silence, a
+refused one with `error`. Such a client connects only when `SupportedSubprotocols` of the WebSocket
+server lists its subprotocol.
+
 The servlet tracks access-model events during registration as well as token invalidations.
 An event after reading access triggers a registration recheck; an event after that recheck but
 before insertion into the schedule schedules that credential key for another check. Insertion

@@ -591,6 +591,42 @@ void CWebSocketCredentialsTest::RegistrationWithoutChange()
 }
 
 
+void CWebSocketCredentialsTest::AcknowledgementFollowsTheDialect_data()
+{
+	QTest::addColumn<QString>("type");
+	QTest::addColumn<QString>("subprotocol");
+	QTest::addColumn<bool>("isAcknowledged");
+
+	QTest::newRow("imtcore-start") << "start" << "" << true;
+	QTest::newRow("graphql-ws-start") << "start" << "graphql-ws" << false;
+	QTest::newRow("graphql-transport-ws-subscribe") << "subscribe" << "graphql-transport-ws" << false;
+	QTest::newRow("subscribe-without-subprotocol") << "subscribe" << "" << false;
+}
+
+
+// The ImtCore clients get start_ack; graphql-ws and graphql-transport-ws clients only a refusal, an accepted start is silent
+void CWebSocketCredentialsTest::AcknowledgementFollowsTheDialect()
+{
+	QFETCH(QString, type);
+	QFETCH(QString, subprotocol);
+	QFETCH(bool, isAcknowledged);
+
+	CSubscriptionFixture fixture;
+	QJsonObject message = QJsonDocument::fromJson(fixture.request.GetBody()).object();
+	message.insert("type", type);
+	fixture.request.SetBody(QJsonDocument(message).toJson());
+	fixture.request.SetSubprotocol(subprotocol);
+
+	fixture.servlet->RegisterSubscription(fixture.request);
+
+	QVERIFY2(fixture.servlet->error.isEmpty(), fixture.servlet->error.constData());
+	QCOMPARE(fixture.controller->registrations.load(), 1);
+	QCOMPARE(fixture.controller->removals.load(), 0);
+	QCOMPARE(fixture.servlet->response.contains("start_ack"), isAcknowledged);
+	QCOMPARE(fixture.servlet->response.isEmpty(), !isAcknowledged);
+}
+
+
 void CWebSocketCredentialsTest::RefusedCredentialsAreNotRegistered_data()
 {
 	QTest::addColumn<int>("state");

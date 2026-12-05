@@ -67,6 +67,11 @@ public:
 	void SetCommandId(const QByteArray& commandId);
 	QByteArray GetConnectionId() const;
 	void SetConnectionId(const QByteArray& connectionId);
+	/**
+		The subprotocol negotiated for the connection, such as "graphql-transport-ws"; empty for none.
+	*/
+	QString GetSubprotocol() const;
+	void SetSubprotocol(const QString& subprotocol);
 
 	// reimplemented (IRequest)
 	virtual RequestState GetState() const override;
@@ -106,6 +111,7 @@ private:
 	QList<IRequestEventHandler*> m_requestEventHandlers;
 	QByteArray m_requestId;
 	QByteArray m_connectionId;
+	QString m_subprotocol;
 };
 
 
