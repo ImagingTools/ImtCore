@@ -434,6 +434,16 @@ function(jq_compile_web)
 	endwhile()
 	
 
+	# Page title for v5 (v3 and v4 keep the name): the product's apptitle, else the product folder of dataroot ("/ProLife/Views/")
+	set(_jqml_title "${apptitle}")
+	if("${_jqml_title}" STREQUAL "" AND "${dataroot}" MATCHES "^/?([^/]+)")
+		set(_jqml_title "${CMAKE_MATCH_1}")
+	endif()
+	set(_jqml_title_args)
+	if(NOT "${_jqml_title}" STREQUAL "" AND JQML_VERSION STREQUAL "v5")
+		set(_jqml_title_args -t "${_jqml_title}")
+	endif()
+
 	message(VERBOSE "QRC_CPP_WEB_FILE ${QRC_CPP_WEB_FILE}")
 	list(APPEND webdirs_n ${IMTCOREDIR}/Tools/JQML/${JQML_VERSION}/dist)
 	list(APPEND webdirs_n ${buildwebdir}/Resources)
@@ -457,6 +467,7 @@ function(jq_compile_web)
 		${NODE_EXE}
 		${JQML_COMPILER}
 		-n index
+		${_jqml_title_args}
 		-i ${appicon}
 		-o ${buildwebdir}/Resources/
 		-m html
@@ -513,6 +524,10 @@ function(jq_compile_web)
 			set(_jqml_extra_out ${buildwebdir}/Resources/${_jqml_extra})
 			set(_jqml_extra_qrc ${_jqml_extra_out}/qmlJsWeb${_jqml_number}.qrc)
 			jqml_runtime_files(_jqml_extra_runtime ${_jqml_extra})
+			set(_jqml_extra_title_args)
+			if(NOT "${_jqml_title}" STREQUAL "" AND _jqml_extra STREQUAL "v5")
+				set(_jqml_extra_title_args -t "${_jqml_title}")
+			endif()
 
 			# the version's own file list under its own prefix
 			file(READ ${_jqml_extra_dir}/dist/qmlJsWeb.qrc _jqml_qrc)
@@ -529,6 +544,7 @@ function(jq_compile_web)
 				${NODE_EXE}
 				${_jqml_extra_dir}/compiler/compiler.js
 				-n index
+				${_jqml_extra_title_args}
 				-i ${appicon}
 				-o ${_jqml_extra_out}/
 				-m html

@@ -288,6 +288,10 @@ function fontFaces(){
         `@font-face { font-family: '${family}'; font-weight: ${weight}; src: ${locals.map(name => `local('${name}')`).join(', ')}; }`).join('\n')
 }
 
+function escapeHtml(text){
+    return String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+}
+
 function html(options){
     let icon = options.icon ? `<link rel="icon" href="${options.icon}">` : ''
     return `<!DOCTYPE html>
@@ -295,7 +299,7 @@ function html(options){
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>${options.name}</title>
+<title>${escapeHtml(options.title || options.name)}</title>
 ${icon}
 <style>
 ${fontFaces()}
