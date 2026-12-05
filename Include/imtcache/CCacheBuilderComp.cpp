@@ -26,6 +26,12 @@ namespace imtcache
 
 CCacheBuilderComp::UpdateResult CCacheBuilderComp::Update(UpdateMode mode)
 {
+	/**
+		The updates share the shadow tables of the cache tables, so a synchronous update of a caller and the one that was requested
+		meanwhile run one after another.
+	*/
+	QMutexLocker updateLocker(&m_updateMutex);
+
 	UpdateResult retVal;
 
 	if (!m_connectionProviderCompPtr.IsValid()){
