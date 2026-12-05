@@ -98,6 +98,8 @@ export class Scene {
 
 	// Runs one frame; returns true if something was painted.
 	drawFrame(seconds) {
+		// The main font of the Style is read again once in every frame (see Engine.mainFontFamily)
+		if (this.engine !== null && this.engine !== undefined) this.engine.fontStamp = -1;
 		if (this.frameHandler !== null) this.frameHandler(seconds);
 		// An area that was hidden or disabled while its button is down loses the press.
 		const pressed = this.pressed;

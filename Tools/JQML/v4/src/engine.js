@@ -667,6 +667,8 @@ export class Engine {
 		this.maxErrors = MAX_ERRORS;
 		this.unknownTypes = new Map(); // type -> count
 		this.ignoredProperties = new Map(); // 'Type.property' -> count
+		this.fontStamp = -1; // the main font family and when it was read (see mainFontFamily)
+		this.fontFamily = '';
 		this.changeHandlers = [];
 		// What runChangeHandlers polls, made from changeHandlers again when that changes (planHandlers)
 		this.handlerPlan = null;
@@ -958,6 +960,16 @@ export class Engine {
 	// The font of text that sets no `font.family`: the main font of the `Style` singleton - the family of its
 	// `mainFontLoader` when a font file was loaded, otherwise `Style.fontFamily`.
 	mainFontFamily() {
+		// Every text asks for it when it is measured or painted: the answer is kept while nothing was marked or run (`stamp`), so a frame
+		// that paints reads the Style once; a binding that is running moved the stamp when it started, so it reads (and follows) the Style.
+		if (this.fontStamp === this.stamp && hooks.reading === null) return this.fontFamily;
+		const family = this.readMainFontFamily();
+		this.fontStamp = hooks.reading === null ? this.stamp : -1;
+		this.fontFamily = family;
+		return family;
+	}
+
+	readMainFontFamily() {
 		if (this.project === null) return '';
 		const style = this.globals.Style;
 		if (style === undefined || style === null) return '';
@@ -1594,7 +1606,7 @@ ${js}
 				return;
 			}
 		}
-		const binding = { owner, path, key, fn, scope, line, file, last: undefined, hasLast: false, failed: false, failures: 0, dItems: null, dNames: null, nOld: 0, nCur: 0, diverged: false, curItems: null, curNames: null, queued: false, evaluating: false, writing: 0, runs: 0, marked: 0, ran: 0, seq: this.bindingSeq++, volatile: false, volatileNow: false, layoutNow: false, dataOnly: false, readsRow: true, why: null, inHeap: false };
+		const binding = new Binding(owner, path, key, fn, scope, line, file, this.bindingSeq++);
 		owner.$bindings.push(binding);
 		this.bindings.add(binding);
 		this.fresh.push(binding);
@@ -4533,6 +4545,47 @@ function methodDescriptor(engine, fn, level) {
 }
 
 const NO_ARGS = [];
+
+// A property bound to a script. Every field is made here, so all the bindings have one shape.
+class Binding {
+	constructor(owner, path, key, fn, scope, line, file, seq) {
+		this.owner = owner;
+		this.path = path;
+		this.key = key;
+		this.fn = fn; // called as fn.call(owner, scope)
+		this.scope = scope;
+		this.line = line;
+		this.file = file;
+		this.last = undefined; // the value it wrote last
+		this.snap = undefined; // a copy of it (see snapshot)
+		this.hasLast = false;
+		this.failed = false;
+		this.failures = 0;
+		this.overridden = false;
+		// what it read in its last run, and what it reads in the run that goes on (see depend)
+		this.dItems = null;
+		this.dNames = null;
+		this.nOld = 0;
+		this.nCur = 0;
+		this.diverged = false;
+		this.curItems = null;
+		this.curNames = null;
+		this.queued = false;
+		this.evaluating = false;
+		this.writing = 0;
+		this.runs = 0;
+		this.marked = 0; // the stamps of its last marking and of its last run
+		this.ran = 0;
+		this.seq = seq;
+		this.volatile = false;
+		this.volatileNow = false;
+		this.layoutNow = false;
+		this.dataOnly = false;
+		this.readsRow = true;
+		this.why = null;
+		this.inHeap = false;
+	}
+}
 
 // Whether `name` is an alias of the item: one of its own (defineAlias) or one of its layers (aliasDescriptor).
 function hasAlias(item, name) {
