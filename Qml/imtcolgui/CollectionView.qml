@@ -55,6 +55,8 @@ Item {
 	// Rows that come with a 'tags' list show it as chips after the text of one column:
 	// itemTagsHeaderId, or the first column without its own content that is not a link.
 	property bool showItemTags: true
+	//! Allows removing tags by the cross of a chip in the table and in the meta info panel.
+	property bool itemTagsRemovable: true
 	property string itemTagsHeaderId: ""
 
 	property alias canResetFilters: container.canResetFilters;
@@ -78,6 +80,9 @@ Item {
 	signal tableViewParamsAccepted();
 
 	signal commandActivated(string commandId);
+
+	//! A cross of a tag chip in a row was clicked; the owner removes the tag from the entity.
+	signal itemTagRemoveRequested(string entityId, string tagId)
 	
 	LocalizationEvent {
 		onLocalizationChanged: {
@@ -253,11 +258,24 @@ Item {
 	Component {
 		id: itemTagsCellComp
 
-		TableCellTagsDelegate {}
+		TableCellTagsDelegate {
+			tagsRemovable: root.itemTagsRemovable
+
+			onTagRemoveRequested: {
+				root.itemTagRemoveRequested(entityId, tagId)
+			}
+		}
 	}
 
 	function getSelectedIds(){
 		return container.getSelectedIds()
+	}
+
+	function refreshMetaInfo(){
+		let ids = root.getSelectedIds()
+		if (root.dataController && root.visibleMetaInfo && ids && ids.length === 1){
+			root.dataController.getObjectMetaInfo(ids[0])
+		}
 	}
 	
 	function hasActiveFilter(){
@@ -637,11 +655,19 @@ Item {
 		anchors.right: parent.right;
 
 		width: visible ? root.metaInfoWidth : 0;
-		height: parent.height;
+		height: Math.max(0, parent.height - container.viewContentY);
 
 		visible: root.visibleMetaInfo;
+		tagsRemovable: root.itemTagsRemovable;
+
+		onTagRemoveRequested: {
+			let ids = root.getSelectedIds()
+			if (ids && ids.length === 1){
+				root.itemTagRemoveRequested(String(ids[0]), tagId)
+			}
+		}
 	}
-	
+
 	Rectangle {
 		id: additionalInformation;
 		

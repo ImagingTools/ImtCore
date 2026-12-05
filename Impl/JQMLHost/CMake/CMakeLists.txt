@@ -17,6 +17,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 	imt2dsdl
 	imtchatsdl
 	imtdesksdl
+	imttagsdl
 	imtpaysdl
 	imtcontrolsqml
 	imtstylecontrolsqml
