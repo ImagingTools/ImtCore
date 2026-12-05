@@ -3050,7 +3050,8 @@ ${js}
 		// The name the type has where the item is used (`ImtButton` of a component whose root is a Rectangle): the tests look items up by it.
 		if (chain.length > 1) item.$qmlType = chain[chain.length - 1].def.type;
 		item.$constructing = true;
-		for (const link of chain) {
+		for (let l = 0; l < chain.length; l++) {
+			const link = chain[l];
 			if (link.scope.root === null) link.scope.root = item;
 			if (link.def.id) link.scope.ids[link.def.id] = item;
 		}
@@ -3075,14 +3076,20 @@ ${js}
 			item.$bind = { target: undefined, property: undefined, value: undefined, has: false };
 			this.qmlBindings.add(item);
 		}
-		for (const link of chain) if (!templatable || link.def.$transient === true) this.defineEnums(item, link.def);
+		for (let l = 0; l < chain.length; l++) if (!templatable || chain[l].def.$transient === true) this.defineEnums(item, chain[l].def);
 		// The functions of the layers run in the scope of the level that wrote them (see methodOf)
 		if (chain.length > 1) item.$scopes = chain.map((link) => link.scope);
-		for (const link of chain) {
+		for (let l = 0; l < chain.length; l++) {
+			const link = chain[l];
 			const templated = templatable && link.def.$transient !== true;
-			for (const signal of link.def.signalDefs) item.$declareSignal(signal.name, signal.params, templated && item.$tSigs !== undefined && item.$tSigs.has(signal.name));
+			const signals = link.def.signalDefs;
+			for (let i = 0; i < signals.length; i++) {
+				const signal = signals[i];
+				item.$declareSignal(signal.name, signal.params, templated && item.$tSigs !== undefined && item.$tSigs.has(signal.name));
+			}
 		}
-		for (const link of chain) {
+		for (let l = 0; l < chain.length; l++) {
+			const link = chain[l];
 			// The functions of a layer are on its prototype already
 			if (!templatable || link.def.$transient === true) for (const fn of link.def.functions) this.defineFunction(item, fn, link.scope);
 			// `function onFoo(args) {}` in a Connections item is a handler of the target's signal `foo`.
@@ -3102,7 +3109,8 @@ ${js}
 			const link = chain[l];
 			item.$directory = directoryOf(link.scope.file);
 			const templated = templatable && link.def.$transient !== true;
-				for (const prop of link.def.properties) this.applyProperty(item, prop, link.scope, completedHandlers, l > 0 ? overlayWrites : null, templated);
+				const properties = link.def.properties;
+				for (let i = 0; i < properties.length; i++) this.applyProperty(item, properties[i], link.scope, completedHandlers, l > 0 ? overlayWrites : null, templated);
 		}
 
 		queueDeclarativeFocus(item);
@@ -3131,7 +3139,9 @@ ${js}
 		for (let l = 0; l < chain.length; l++) {
 			const link = chain[l];
 			const lists = new Map();
-			for (const child of link.def.children) {
+			const children = link.def.children;
+			for (let c = 0; c < children.length; c++) {
+				const child = children[c];
 				if (delegateDef !== null && child === delegateDef.def) continue;
 				if (this.lenient && this.boundByOverlay(child, chain, l)) continue;
 				if (this.lenient) {
@@ -3143,9 +3153,8 @@ ${js}
 				}
 			}
 			for (const [name, list] of lists) this.guard(() => this.assign(item, [name], list), `property '${name}'`, link.def.line);
-			for (const prop of link.def.properties) {
-				if (prop.isDefault) defaultProperty = prop.name;
-			}
+			const properties = link.def.properties;
+			for (let i = 0; i < properties.length; i++) if (properties[i].isDefault) defaultProperty = properties[i].name;
 		}
 		if (item instanceof ListModel) item.$collect();
 
@@ -3187,7 +3196,7 @@ ${js}
 				this.assign(item, path, value);
 			}
 		}
-		for (const handler of completedHandlers) this.completed.push(handler);
+		for (let i = 0; i < completedHandlers.length; i++) this.completed.push(completedHandlers[i]);
 		if (item instanceof Loader) this.updateLoader(item, false);
 		return item;
 	}
@@ -4064,18 +4073,27 @@ ${js}
 
 	// Connections: (re)connects the handlers of every Connections item to its current `target`.
 	syncConnections(only = null) {
-		for (const conn of only === null ? [...this.connections] : [only]) {
+		if (only === null) {
+			// deleting from a Set while it is iterated is safe; the Set is not copied for every new object (evaluateFresh asks)
+			this.connections.forEach((conn) => this.syncConnection(conn));
+			return;
+		}
+		this.syncConnection(only);
+	}
+
+	syncConnection(conn) {
+		{
 			if (conn.$destroyed) {
 				this.connections.delete(conn);
-				continue;
+				return;
 			}
 			const state = conn.$conn;
 			const target = conn.target;
-			if (target === state.target) continue;
+			if (target === state.target) return;
 			state.target = target;
 			for (const undo of state.links) undo();
 			state.links = [];
-			if (target === null || target === undefined || typeof target !== 'object') continue;
+			if (target === null || target === undefined || typeof target !== 'object') return;
 			for (const handler of state.handlers) this.guard(() => this.linkConnection(conn, target, handler), `Connections '${handler.name}'`, handler.line || 0);
 		}
 	}
