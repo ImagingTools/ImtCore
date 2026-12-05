@@ -8,6 +8,7 @@
 #include <imtauth/IDocumentShareManager.h>
 #include <imtauth/ITenantFilterParam.h>
 #include <imtbase/IObjectCollection.h>
+#include <imtbase/IOperationContext.h>
 #include <imtgql/CGqlRequest.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/ImtCollection_fwd.h>
 
@@ -109,6 +110,12 @@ bool AreObjectsInSharingScope(
 			const QByteArrayList& objectIds,
 			imtauth::SharingScope sharingScope,
 			imtauth::IDocumentShareInfo::AccessLevel accessLevel);
+
+/**
+	Create the context of an operation of the request: the initiating user and the tenant that owns the documents it creates.
+	Returns nullptr when the request has no context. The returned pointer is owned by the caller.
+*/
+imtbase::IOperationContext* CreateRequestOperationContext(const imtgql::CGqlRequest& gqlRequest);
 
 /**
 	Check that the organization of the request may access all objects of the collection at the given level:
