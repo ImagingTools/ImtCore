@@ -181,6 +181,9 @@ void CWebSocketThread::ProcessTextMessage(const QString& textMessage)
 		webSocketRequest->SetBody(textMessage.toUtf8());
 		webSocketRequest->SetConnectionId(m_connectionId);
 		webSocketRequest->SetRemoteAddress(webSocketPtr->peerAddress());
+#if QT_VERSION >= QT_VERSION_CHECK(6, 4, 0)
+		webSocketRequest->SetSubprotocol(webSocketPtr->subprotocol());
+#endif
 
 		imtrest::CWebSocketRequest::MethodType methodType = webSocketRequest->GetMethodType();
 		if (methodType == CWebSocketRequest::MT_START || methodType == CWebSocketRequest::MT_SUBSCRIBE){
