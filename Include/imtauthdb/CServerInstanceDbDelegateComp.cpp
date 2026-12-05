@@ -110,16 +110,24 @@ bool CServerInstanceDbDelegateComp::CreateTextFilterQuery(const imtbase::IComple
 		return true;
 	}
 
-	// LIKE of PostgreSQL tells the case apart, the one of SQLite does not: both sides are compared in lower case
-	QString pattern = text.toLower();
-	pattern.replace('!', QStringLiteral("!!"));
-	pattern.replace('%', QStringLiteral("!%"));
-	pattern.replace('_', QStringLiteral("!_"));
-	pattern = SqlEncode(pattern);
+	const auto toPattern = [this](QString value){
+		value.replace('!', QStringLiteral("!!"));
+		value.replace('%', QStringLiteral("!%"));
+		value.replace('_', QStringLiteral("!_"));
+
+		return SqlEncode(value);
+	};
+
+	// Both sides in lower case for the case of PostgreSQL; LOWER of SQLite keeps letters other than Latin, so the text as typed too
+	const QString lowerPattern = toPattern(text.toLower());
+	const QString pattern = toPattern(text);
 
 	QStringList conditions;
 	for (const QString& columnName : GetSearchedColumnNames()){
-		conditions << QStringLiteral(R"(LOWER("%1") LIKE '%%2%' ESCAPE '!')").arg(columnName, pattern);
+		conditions << QStringLiteral(R"(LOWER("%1") LIKE '%%2%' ESCAPE '!')").arg(columnName, lowerPattern);
+		if (pattern != lowerPattern){
+			conditions << QStringLiteral(R"("%1" LIKE '%%2%' ESCAPE '!')").arg(columnName, pattern);
+		}
 	}
 
 	textFilterQuery = conditions.join(QStringLiteral(" OR "));

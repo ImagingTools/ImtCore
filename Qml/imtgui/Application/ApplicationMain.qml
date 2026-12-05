@@ -528,6 +528,11 @@ Item {
 		let status = ApplicationInfoProvider.superuserStatus;
 		let message = ApplicationInfoProvider.superuserMessage;
 
+		// Stays until closed or until the check succeeds: the reason, such as a missing connection, is long to read
+		if (status === "EXISTS" || status === "NOT_EXISTS"){
+			PopupManager.closeMessage("SuperuserCheckFailed")
+		}
+
 		if (AuthorizationController.getLoggedUserId() !== ""){
 			// Already logged in - a background refresh (e.g. on WebSocket reconnect)
 			// must not disturb the current session/page.
@@ -536,11 +541,6 @@ Item {
 				PopupManager.addWarningMessage(message, false, "SuperuserCheckFailed")
 			}
 			return;
-		}
-
-		// Stays until closed or until the check succeeds: the reason, such as a missing connection, is long to read
-		if (status === "EXISTS" || status === "NOT_EXISTS"){
-			PopupManager.closeMessage("SuperuserCheckFailed")
 		}
 
 		if (status === "EXISTS"){

@@ -64,6 +64,8 @@ ServerInstanceApiClient {
 
 	property GqlSdlRequestSender __listRequest: GqlSdlRequestSender {
 		gqlCommandId: ImtauthServerTokensSdlCommandIds.s_getServerInstanceList
+		// Reloaded at every poll of a server: the former lists are released
+		releasePreviousResponse: true
 		sdlObjectComp: Component {
 			ServerInstanceList {
 				onFinished: {
