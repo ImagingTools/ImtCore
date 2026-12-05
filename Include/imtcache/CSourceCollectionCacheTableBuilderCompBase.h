@@ -61,6 +61,11 @@ protected:
 	*/
 	const imtbase::IObjectCollection* GetSourceCollection() const;
 
+	/**
+		The time the remote source row the iterator points at was last changed, as UTC. Invalid when it has none.
+	*/
+	static QDateTime GetRemoteModificationTime(const imtbase::IObjectCollectionIterator& iterator);
+
 	// reimplemented (imtcache::CCacheTableBuilderCompBase)
 	virtual bool LoadRows(
 				imtduckdb::IDuckConnection& connection,
@@ -145,11 +150,6 @@ private:
 		Selects the rows after the cursor: changed later than its time, or at its time with a greater id. Times are ISO text.
 	*/
 	void FillAfterCursorFilter(imtbase::CComplexCollectionFilter& filter, const QString& cursorTime, const QByteArray& cursorId) const;
-
-	/**
-		The time the remote source row the iterator points at was last changed, as UTC. Invalid when it has none.
-	*/
-	static QDateTime GetRemoteModificationTime(const imtbase::IObjectCollectionIterator& iterator);
 
 private:
 	I_REF(imtbase::IObjectCollection, m_sourceCollectionCompPtr);
