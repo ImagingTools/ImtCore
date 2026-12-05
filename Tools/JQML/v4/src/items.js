@@ -5094,8 +5094,6 @@ export class ListView extends Flickable {
 	$dropForReplacedModel() {
 		if (!this.$modelReplaced) return;
 		this.$modelReplaced = false;
-		// With reuseItems the delegates stay and go to the rows of the new model, the first to the first (Qt makes them anew)
-		if (this.$reuseItems && this.rebindDelegate !== null) return;
 		this.$builtModel = undefined;
 		for (const [index, item] of [...this.$delegates]) {
 			this.$delegates.delete(index);

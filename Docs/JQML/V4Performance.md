@@ -57,6 +57,14 @@ Results on one machine (Node 22, median of the warm rounds, ms):
 The same scenario in a browser with WebGL 2 (each frame waits for the GPU with `gl.finish()`): build 646 → 493, reload 50 → 39,
 step 10.2 → 4.9, jump 16.9 → 15.0, redraw 3.3 → 1.7.
 
+## Another model
+
+A view with `reuseItems` makes its delegates anew when it gets another model, as Qt does (`ListView_035_reuse_model_replaced`): a
+delegate handed to a row of the new model would keep what it remembered of its old row. It costs: the meters page of IotPlatform
+puts a new model into its table at every page of 500 rows and at every address chosen in the tree, and the browser works 1.3 to
+1.5 s for it, against 0.1 to 0.2 s when the delegates were handed on (debug server, 1500 x 900). A page that puts new rows into the
+same model (`clear()` and `createFromJson()`) keeps its delegates: 43 ms against 461 ms on the table of `test/bench-iot.mjs`.
+
 ## What is left
 
 Most of the time of building and scrolling the table is making the cells (`createObject` of a cell delegate for each of 24 columns of
