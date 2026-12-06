@@ -26,12 +26,12 @@ TableCellDelegateBase {
 	property bool tagsRemovable: true
 
 	//! Chips are shown as full pills with names; false shows collapsed circles with "+N".
-	property bool tagsExpanded: true
+	property bool tagsExpanded: false
 	property int expandedFitCount: 0
 
 	onCellTagsChanged: tagsCell.updateExpandedFit()
 	onChipsSpaceChanged: tagsCell.updateExpandedFit()
-	onMorePillWidthChanged: tagsCell.updateExpandedFit()
+	onMoreIndicatorWidthChanged: tagsCell.updateExpandedFit()
 
 	function updateExpandedFit(){
 		var total = tagsCell.cellTags.length
@@ -49,7 +49,7 @@ TableCellDelegateBase {
 			count = total
 		}
 		else{
-			var limit = tagsCell.chipsSpace - tagsCell.morePillWidth - Style.spacingXS
+			var limit = tagsCell.chipsSpace - tagsCell.moreIndicatorWidth - Style.spacingXS
 			var used = 0
 			for (var j = 0; j < total; j++){
 				var next = used + (j > 0 ? Style.spacingXS : 0) + widths[j]
@@ -71,12 +71,16 @@ TableCellDelegateBase {
 	// Three dots and the number; measured with the largest possible number so the pill does not change the fit.
 	readonly property real morePillWidth: Math.max(tagsCell.chipSize * 2, 3 * 4 + 2 * 2 + Style.spacingXS + moreCountProbe.width + Style.spacingS * 2)
 	readonly property real chipsSpace: tagsCell.textSpace - tagsCell.minTextWidth - tagsCell.chipsGap
+	// Too little room even for the full pill: fall back to a dots-only circle the size of a chip.
+	readonly property bool moreCompact: tagsCell.chipsSpace < tagsCell.morePillWidth
+	readonly property real moreIndicatorWidth: tagsCell.moreCompact ? tagsCell.chipSize : tagsCell.morePillWidth
 	readonly property int allFitCount: tagsCell.chipSize > 0 ? Math.max(0, Math.floor((tagsCell.chipsSpace + Style.spacingXS) / (tagsCell.chipSize + Style.spacingXS))) : 0
-readonly property int partFitCount: tagsCell.chipSize > 0 ? Math.max(0, Math.floor((tagsCell.chipsSpace - tagsCell.morePillWidth) / (tagsCell.chipSize + Style.spacingXS))) : 0
-readonly property int fitCount: tagsCell.tagsExpanded ? Math.min(tagsCell.expandedFitCount, tagsCell.cellTags.length) : (tagsCell.allFitCount >= tagsCell.cellTags.length ? tagsCell.cellTags.length : tagsCell.partFitCount)
+	readonly property int partFitCount: tagsCell.chipSize > 0 ? Math.max(0, Math.floor((tagsCell.chipsSpace - tagsCell.moreIndicatorWidth) / (tagsCell.chipSize + Style.spacingXS))) : 0
+	readonly property int fitCount: tagsCell.tagsExpanded ? Math.min(tagsCell.expandedFitCount, tagsCell.cellTags.length) : (tagsCell.allFitCount >= tagsCell.cellTags.length ? tagsCell.cellTags.length : tagsCell.partFitCount)
 	readonly property int hiddenCount: tagsCell.cellTags.length - tagsCell.fitCount
 
 	property var tooltipTags: []
+	property string tooltipEntityId: ""
 	property bool moreHovered: false
 	property bool tooltipChipHovered: false
 	property real tooltipAnchorX: 0
@@ -94,17 +98,35 @@ readonly property int fitCount: tagsCell.tagsExpanded ? Math.min(tagsCell.expand
 		return (value === undefined || value === null || typeof value === "object") ? "" : String(value)
 	}
 
+	function currentRowEntityId(){
+		if (!tagsCell.table || !tagsCell.table.elements){
+			return ""
+		}
+
+		return String(tagsCell.table.elements.getData("id", tagsCell.rowIndex) || "")
+	}
+
 	function removeTag(tagId){
-		if (tagId === "" || !tagsCell.table || !tagsCell.table.elements){
+		if (tagId === ""){
 			return
 		}
 
-		var entityId = String(tagsCell.table.elements.getData("id", tagsCell.rowIndex) || "")
+		var entityId = tagsCell.currentRowEntityId()
 		if (entityId === ""){
 			return
 		}
 
 		tagsCell.tagRemoveRequested(entityId, tagId)
+	}
+
+	//! Same as removeTag(), but for a chip in the overflow tooltip: it targets the entity the
+	//! tooltip was opened for, not the cell's current row, which may have been reused meanwhile.
+	function removeTooltipTag(tagId){
+		if (tagId === "" || tagsCell.tooltipEntityId === ""){
+			return
+		}
+
+		tagsCell.tagRemoveRequested(tagsCell.tooltipEntityId, tagId)
 	}
 
 	function openMoreTooltip(){
@@ -118,6 +140,7 @@ readonly property int fitCount: tagsCell.tagsExpanded ? Math.min(tagsCell.expand
 		}
 
 		tagsCell.tooltipTags = hidden
+		tagsCell.tooltipEntityId = tagsCell.currentRowEntityId()
 
 		// Same size as the tooltip content: up to 8 circles in a row, centered over "+N", right above it.
 		var columns = Math.max(1, Math.min(hidden.length, 8))
@@ -140,6 +163,12 @@ readonly property int fitCount: tagsCell.tagsExpanded ? Math.min(tagsCell.expand
 	}
 
 	function readTags(){
+		// The cell is reused for a different row; any open overflow tooltip was built for the
+		// previous row's entity and must not be left pointing at it.
+		if (moreTooltip.openST){
+			moreTooltip.closeTooltip()
+		}
+
 		var tags = []
 		if (tagsCell.table && tagsCell.table.elements && tagsCell.rowIndex >= 0){
 			// The native client returns a nested list only through getTreeItemModel(), getData() gives
@@ -227,7 +256,7 @@ readonly property int fitCount: tagsCell.tagsExpanded ? Math.min(tagsCell.expand
 
 			anchors.verticalCenter: parent.verticalCenter
 			visible: tagsCell.hiddenCount > 0
-			width: tagsCell.morePillWidth
+			width: tagsCell.moreIndicatorWidth
 			height: tagsCell.chipSize
 			radius: height / 2
 			color: Style.baseColor
@@ -256,6 +285,7 @@ readonly property int fitCount: tagsCell.tagsExpanded ? Math.min(tagsCell.expand
 
 				BaseText {
 					anchors.verticalCenter: parent.verticalCenter
+					visible: !tagsCell.moreCompact
 					text: String(tagsCell.hiddenCount)
 					font.pixelSize: Style.fontSizeXS
 					color: Style.inactiveTextColor
@@ -328,6 +358,7 @@ readonly property int fitCount: tagsCell.tagsExpanded ? Math.min(tagsCell.expand
 			Rectangle {
 				id: moreTooltipContent
 
+				property Item root: null
 				property bool forceFocus: false
 				readonly property int columns: Math.max(1, Math.min(tagsCell.tooltipTags.length, 8))
 
@@ -395,7 +426,7 @@ readonly property int fitCount: tagsCell.tagsExpanded ? Math.min(tagsCell.expand
 							onRemoveClicked: {
 								tagsCell.tooltipChipHovered = false
 								moreTooltip.closeTooltip()
-								tagsCell.removeTag(String(modelData.id))
+								tagsCell.removeTooltipTag(String(modelData.id))
 							}
 						}
 					}

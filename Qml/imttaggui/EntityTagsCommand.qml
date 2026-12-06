@@ -171,6 +171,10 @@ Item {
 			}
 			entityTagsCommandRoot.tagsChanged([])
 		}
+
+		onFailed: {
+			PopupManager.addErrorMessage(message)
+		}
 	}
 
 	Component {

@@ -106,7 +106,8 @@ Rectangle {
 		BaseText {
 			id: removeText
 
-			visible: tagChipRoot.removable && (!tagChipRoot.collapsible || tagChipRoot.hovered)
+			visible: tagChipRoot.removable
+			opacity: tagChipRoot.hovered ? 1 : 0
 			text: "✕"
 			font.pixelSize: Style.fontSizeXS
 			color: tagChipRoot.textColor
@@ -115,6 +116,7 @@ Rectangle {
 				anchors.fill: parent
 				anchors.margins: -2
 				cursorShape: Qt.PointingHandCursor
+				enabled: tagChipRoot.hovered
 
 				onClicked: {
 					tagChipRoot.removeClicked()
