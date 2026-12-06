@@ -1746,8 +1746,10 @@ ${js}
 		binding.nCur = n + 1;
 	}
 
-	// Makes the subscriptions match what the evaluation that just ended read.
-	endTracking(binding) {
+	// Makes the subscriptions match what the evaluation that just ended read. `unmarked`: the evaluation took a mark outside a pass, so the
+	// readers of what it read are no longer all marked. markReaders marks a set once per emptying of `dirty`; without this a later change
+	// of the same value (the height of a wrapped Text that the layout corrects after the binding read a stale one) would be dropped.
+	endTracking(binding, unmarked = false) {
 		const same = !binding.diverged && binding.nCur === binding.nOld;
 		const diverged = binding.diverged;
 		const curItems = binding.curItems;
@@ -1758,7 +1760,10 @@ ${js}
 		binding.curItems = null;
 		binding.curNames = null;
 		// A binding that failed while evaluating was unsubscribed already (dItems is null): nothing to renew.
-		if (same || binding.failed || (binding.dItems === null && !diverged)) return;
+		if (same || binding.failed || (binding.dItems === null && !diverged)) {
+			if (unmarked && same && binding.dItems !== null) this.forgetMarked(binding);
+			return;
+		}
 		const items = diverged ? curItems : binding.dItems.slice(0, read);
 		const names = diverged ? curNames : binding.dNames.slice(0, read);
 		this.unsubscribe(binding);
@@ -1774,6 +1779,17 @@ ${js}
 		binding.dItems = items;
 		binding.dNames = names;
 		binding.nOld = items.length;
+	}
+
+	// The sets of what the binding reads are marked again by the next change (see markReaders).
+	forgetMarked(binding) {
+		const items = binding.dItems;
+		const names = binding.dNames;
+		for (let i = 0; i < items.length; i++) {
+			const subs = items[i].$subs;
+			const set = subs === undefined ? undefined : subs.get(names[i]);
+			if (set !== undefined) set.markedGen = -1;
+		}
 	}
 
 	unsubscribe(binding) {
@@ -1916,6 +1932,9 @@ ${js}
 		binding.queued = false;
 		if (binding.failed || binding.evaluating || binding.owner.$destroyed || binding.owner.$bindings === null) return;
 		binding.evaluating = true;
+		// A marked binding that runs outside a pass (a new one in evaluateFresh, a subscriber of a script's write) takes its mark: what it
+		// read is told of the next change again (see endTracking).
+		const unmarked = !this.inPass && binding.marked > binding.ran;
 		binding.ran = ++this.stamp;
 		binding.volatileNow = false;
 		binding.layoutNow = false;
@@ -1934,7 +1953,7 @@ ${js}
 		} finally {
 			hooks.reading = previous;
 			binding.evaluating = false;
-			this.endTracking(binding);
+			this.endTracking(binding, unmarked);
 		}
 		// A binding that failed is retried on every pass: what it needs may not be announced.
 		if (thrown && binding.why === null) binding.why = 'thrown';
