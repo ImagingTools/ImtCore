@@ -57,6 +57,8 @@ Item {
 	property bool showItemTags: true
 	//! Allows removing tags by the cross of a chip in the table and in the meta info panel.
 	property bool itemTagsRemovable: true
+	//! Item tag chips (and the overflow tooltip) are shown as full pills with names.
+	property bool itemTagsExpanded: true
 	property string itemTagsHeaderId: ""
 
 	property alias canResetFilters: container.canResetFilters;
@@ -269,6 +271,7 @@ Item {
 
 		TableCellTagsDelegate {
 			tagsRemovable: root.itemTagsRemovable
+			tagsExpanded: root.itemTagsExpanded
 
 			onTagRemoveRequested: {
 				root.itemTagRemoveRequested(entityId, tagId)

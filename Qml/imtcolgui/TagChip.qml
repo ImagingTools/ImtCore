@@ -91,38 +91,66 @@ Rectangle {
 		id: chipRow
 
 		anchors.centerIn: parent
-		spacing: Style.spacingXS
+		spacing: spaceProbe.width
 		visible: tagChipRoot.expanded
 
 		BaseText {
 			id: chipText
 
-			text: tagChipRoot.isSystem ? tagChipRoot.tagName + " •" : tagChipRoot.tagName
+			text: tagChipRoot.tagName
 			textFormat: Text.PlainText
 			font.pixelSize: Style.fontSizeXS
 			color: tagChipRoot.textColor
 		}
 
-		BaseText {
-			id: removeText
+		//! The marker slot is as wide as the widest of its glyphs, so the dot of a system tag and
+		//! the cross shown on hover take the same place and the chip does not change its width.
+		Item {
+			id: markerSlot
 
-			visible: tagChipRoot.removable
-			opacity: tagChipRoot.hovered ? 1 : 0
-			text: "✕"
-			font.pixelSize: Style.fontSizeXS
-			color: tagChipRoot.textColor
+			visible: tagChipRoot.isSystem || tagChipRoot.removable
+			width: Math.max(tagChipRoot.isSystem ? dotText.implicitWidth : 0, tagChipRoot.removable ? removeText.implicitWidth : 0)
+			height: chipText.height
+
+			BaseText {
+				id: dotText
+
+				anchors.centerIn: parent
+				visible: tagChipRoot.isSystem && !(tagChipRoot.removable && tagChipRoot.hovered)
+				text: "•"
+				font.pixelSize: Style.fontSizeXS
+				color: tagChipRoot.textColor
+			}
+
+			BaseText {
+				id: removeText
+
+				anchors.centerIn: parent
+				visible: tagChipRoot.removable && tagChipRoot.hovered
+				text: "✕"
+				font.pixelSize: Style.fontSizeXS
+				color: tagChipRoot.textColor
+			}
 
 			MouseArea {
 				anchors.fill: parent
 				anchors.margins: -2
 				cursorShape: Qt.PointingHandCursor
-				enabled: tagChipRoot.hovered
+				enabled: tagChipRoot.removable && tagChipRoot.hovered
 
 				onClicked: {
 					tagChipRoot.removeClicked()
 				}
 			}
 		}
+	}
+
+	BaseText {
+		id: spaceProbe
+
+		visible: false
+		text: " "
+		font.pixelSize: Style.fontSizeXS
 	}
 
 	BaseText {

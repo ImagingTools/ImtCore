@@ -129,10 +129,20 @@ TableCellDelegateBase {
 		tagsCell.tagRemoveRequested(tagsCell.tooltipEntityId, tagId)
 	}
 
+	function hideMoreTooltip(){
+		tagsCell.moreHovered = false
+		tagsCell.tooltipHovered = false
+		tagsCell.tooltipChipHovered = false
+		tooltipCloseTimer.stop()
+		moreTooltip.closeTooltip()
+	}
+
 	function openMoreTooltip(){
 		if (moreTooltip.openST){
 			return
 		}
+
+		TagTooltipRegistry.activate(tagsCell)
 
 		var hidden = []
 		for (var i = tagsCell.fitCount; i < tagsCell.cellTags.length; i++){
@@ -369,18 +379,48 @@ TableCellDelegateBase {
 				border.color: Style.borderColor
 				radius: Style.radiusM
 
+				//! Centers the tooltip horizontally over the "..." chip and puts it right above it.
+				//! The position is mapped from the chip into the tooltip's own parent, so it does not
+				//! depend on the tooltip width or on the coordinate space of the dialog host.
 				function place(){
-					var newY = tagsCell.tooltipAnchorY - height - Style.spacingXS
-					if (newY < 0){
-						newY = tagsCell.tooltipAnchorY + Style.controlHeightS
+					var anchorX = tagsCell.tooltipAnchorX
+					var anchorY = tagsCell.tooltipAnchorY
+					var chipHeight = Style.controlHeightS
+					if (parent && moreText){
+						var p = parent.mapFromItem(moreText, moreText.width / 2, 0)
+						if (isFinite(Number(p.x)) && isFinite(Number(p.y))){
+							anchorX = Number(p.x)
+							anchorY = Number(p.y)
+							chipHeight = moreText.height
+						}
 					}
-					x = Math.max(0, tagsCell.tooltipAnchorX - width / 2)
+
+					var newY = anchorY - height - Style.spacingXS
+					if (newY < 0){
+						newY = anchorY + chipHeight + Style.spacingXS
+					}
+					x = Math.max(0, anchorX - width / 2)
 					y = newY
 				}
 
 				onHeightChanged: place()
 				onWidthChanged: place()
-				Component.onCompleted: place()
+				onParentChanged: place()
+				Component.onCompleted: {
+					place()
+					placeTimer.restart()
+				}
+
+				//! The dialog manager applies the x/y it was opened with after the content is created,
+				//! so the position is corrected once more right after that.
+				Timer {
+					id: placeTimer
+
+					interval: 0
+					repeat: false
+
+					onTriggered: moreTooltipContent.place()
+				}
 
 				MouseArea {
 					id: moreTooltipMouseArea
