@@ -60,6 +60,12 @@ DocumentServiceBase {
 		onRefreshRequired: {
 			root.synchronizeDocuments()
 		}
+
+		onIsRegisteredChanged: {
+			if (root.documentManagerSubscription.isRegistered && root.__hasLoadingDocument()){
+				root.getOpenedDocumentList()
+			}
+		}
 	}
 
 	property SubscriptionClient undoManagerSubscription: SubscriptionClient {
@@ -162,7 +168,7 @@ DocumentServiceBase {
 		}
 
 		// One navigation can ask for the same object twice before the first answer arrives.
-		if (root.__openingObjectIds[documentId]){
+		if (root.__openingObjectIds[documentId] !== undefined){
 			return
 		}
 
@@ -173,7 +179,7 @@ DocumentServiceBase {
 			return
 		}
 
-		root.__openingObjectIds[documentId] = true
+		root.__openingObjectIds[documentId] = root.documentManagerSubscription.registrationCount
 		openDocumentRequest.typeId = typeId
 		objectIdInput.m_id = documentId
 		objectIdInput.m_collectionId = collectionId
@@ -395,6 +401,19 @@ DocumentServiceBase {
 	// the document loading forever: the opened document list tells the state, asked again while the server still loads.
 	property int __loadingResyncAttemptsLeft: 0
 
+	// A DocumentDataLoaded sent while the subscription is not acknowledged is lost, e.g. right after a switch to another
+	// organization, when every subscription starts again: the opened document list is asked as soon as the messages arrive.
+	// registrationCountAtOpen: the acknowledgements counted when the document was asked for.
+	function __syncLoadingAfterOpen(registrationCountAtOpen){
+		if (!root.documentManagerSubscription.isRegistered){
+			return
+		}
+
+		if (root.documentManagerSubscription.registrationCount !== registrationCountAtOpen && root.__hasLoadingDocument()){
+			root.getOpenedDocumentList()
+		}
+	}
+
 	// Every editor of the service learns that a missed DocumentDataLoaded happened, not only the collection hosts.
 	// The read-only state is recorded before the hosts restore the listed documents.
 	function __applyLoadingStates(documentInfoList){
@@ -451,10 +470,13 @@ DocumentServiceBase {
 		sdlObjectComp: Component {
 			DocumentInfo {
 				onFinished: {
+					let registrationCountAtOpen = root.__openingObjectIds[m_objectId]
 					delete root.__openingObjectIds[m_objectId]
 					root.handleDocumentOpened(m_documentId, m_objectId, m_objectTypeId, m_documentName, m_hasNameProvider, m_isDirty, m_isLoading === false, m_isReadOnly === true)
-					if (root.documentIsLoading(m_documentId))
+					if (root.documentIsLoading(m_documentId)){
 						root.__startLoadingResync()
+						root.__syncLoadingAfterOpen(registrationCountAtOpen)
+					}
 				}
 			}
 		}
@@ -471,7 +493,8 @@ DocumentServiceBase {
 		}
 	}
 
-	// Object ids whose OpenDocument request has been sent and not answered yet.
+	// Object ids whose OpenDocument request has been sent and not answered yet, with the acknowledgements of the document
+	// subscription counted when it was sent.
 	property var __openingObjectIds: ({})
 
 	// Documents whose representation is re-read once the server confirms it still has them.
