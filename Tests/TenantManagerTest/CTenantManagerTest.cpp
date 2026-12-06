@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
 #include "CTenantManagerTest.h"
 
+
+// ACF includes
+#include <itest/CStandardTestExecutor.h>
+
+// ImtCore includes
 #include <imtauth/CTenantDocumentValidatorComp.h>
 #include <imtauth/imtauth.h>
 
@@ -339,3 +344,8 @@ void CTenantManagerTest::testSubOrganizationOwnerCanChangePermissions()
 	QVERIFY(imtauth::IsTenantPermissionScopeEditor("creator", "owner", "parent", "owner", false));
 	QVERIFY(!imtauth::IsTenantPermissionScopeEditor("creator", "owner", "", "owner", false));
 }
+
+
+I_ADD_TEST(CTenantManagerTest);
+
+
