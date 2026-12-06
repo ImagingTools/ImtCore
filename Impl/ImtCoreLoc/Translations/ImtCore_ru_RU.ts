@@ -14487,6 +14487,44 @@
     </message>
 </context>
 <context>
+    <name>EntityTagsDialog</name>
+    <message>
+        <location filename="../../../Qml/imttaggui/EntityTagsDialog.qml" line="+33"/>
+        <source>Tags of %1 objects</source>
+        <translation>Теги объектов: %1</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Tags</source>
+        <translation>Теги</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Apply</source>
+        <translation>Применить</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <location line="+29"/>
+        <source>%1 documents selected</source>
+        <translation>Выбрано документов: %1</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Documents:</source>
+        <translation>Документы:</translation>
+    </message>
+    <message>
+        <location line="+181"/>
+        <source>Space toggles a tag, Ctrl+Enter applies, Esc cancels</source>
+        <translation>Пробел переключает тег, Ctrl+Enter применяет, Esc отменяет</translation>
+    </message>
+</context>
+<context>
     <name>ErrorDialog</name>
     <message>
         <location filename="../../../Qml/imtcontrols/Dialogs/ErrorDialog.qml" line="+11"/>
