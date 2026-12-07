@@ -281,11 +281,11 @@ Item {
 				Style.logoIconName = serverApplicationInfo.m_logoIconName;
 
 				// make the application version kind (e.g. "Beta Version") and the build time visible in the UI
-				pageAboutProvider.serverVersion = pageAboutProvider.formatVersion(serverApplicationInfo.m_version, serverApplicationInfo.m_versionKind, serverApplicationInfo.m_buildTime)
-
 				// services the server depends on (e.g. the authorization server) with their runtime status
-				pageAboutProvider.serverName = serverApplicationInfo.m_applicationName
-				pageAboutProvider.dependencies = serverApplicationInfo.m_dependencies ? serverApplicationInfo.m_dependencies : null
+				pageAboutProvider.setServerInfo(
+					serverApplicationInfo.m_applicationName,
+					pageAboutProvider.formatVersion(serverApplicationInfo.m_version, serverApplicationInfo.m_versionKind, serverApplicationInfo.m_buildTime),
+					serverApplicationInfo.m_dependencies ? serverApplicationInfo.m_dependencies : null)
 
 				AuthorizationController.productId = serverApplicationInfo.m_applicationId
 			}

@@ -10,7 +10,7 @@ import imtauthgui 1.0
  * TenantPermissionsPage
  *
  * Permission scope of the organization: the product permissions its roles and owner may hold.
- * Only the creator edits it; a sub-organization chooses within the scope of its parent.
+ * The creator, the superuser and the owner of a sub-organization edit it; a sub-organization chooses within the scope of its parent.
  * (Organization-specific permissions are assigned per-member via memberships, not here.)
  */
 ViewBase {
