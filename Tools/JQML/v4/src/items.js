@@ -1627,6 +1627,14 @@ export class Item {
 	// The JQML runtime hook of a finished item: nothing to do here.
 	$complete() {}
 
+	// As in Qt an object has its properties, methods and signals as its own, though the engine keeps them on the prototype of its
+	// type: a Loader sets those of its item after `item.hasOwnProperty(name)`. The fields of the engine ($...) are not among them.
+	hasOwnProperty(name) {
+		if (typeof name !== 'string') return Object.prototype.hasOwnProperty.call(this, name);
+		if (name.charCodeAt(0) === 36 || OBJECT_NAMES_UNSCOPABLE.includes(name)) return false;
+		return name in this;
+	}
+
 	mapToItem(item, x, y) {
 		readUntracked('mapToItem()');
 		const target = item || null;
