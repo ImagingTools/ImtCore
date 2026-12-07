@@ -4943,6 +4943,10 @@ export class ListView extends Flickable {
 		this.$orientation = 2; // Qt.Vertical
 		this.$contentX = 0;
 		this.$contentY = 0;
+		// The scroll offset of the last layout: the delegates are placed in the content, as in Qt, and the view shifts them by it
+		// when drawing and finding the item under a point ($ox / $oy).
+		this.$bakedX = 0;
+		this.$bakedY = 0;
 		this.$rowHeight = 0;
 		this.$builtModel = undefined;
 		this.$modelReplaced = false;
@@ -5133,13 +5137,13 @@ export class ListView extends Flickable {
 		Item.prototype.$adopt.call(this, child, fromScript);
 	}
 
-	// The layout of the view moves the delegates; nothing is shifted when drawing.
+	// The scroll offset of the last layout, not the contentX / contentY of now: a scroll moves the delegates at the next layout.
 	get $ox() {
-		return 0;
+		return this.$bakedX;
 	}
 
 	get $oy() {
-		return 0;
+		return this.$bakedY;
 	}
 
 	// Like Qt (FxViewItem::setVisible culls a delegate), a delegate that is wholly outside of the view, one of the cache buffer, is not drawn.
@@ -5150,17 +5154,22 @@ export class ListView extends Flickable {
 			clipToken = r.beginClip(this.$aw, this.$ah);
 			if (clipToken === null) return;
 		}
-		const w = this.$aw;
-		const h = this.$ah;
+		const ox = this.$bakedX;
+		const oy = this.$bakedY;
+		const w = this.$aw + ox;
+		const h = this.$ah + oy;
 		const stamp = ++cullStamp;
 		for (const delegate of this.$delegates.values()) {
-			if (delegate.$ax >= w || delegate.$ay >= h || delegate.$ax + delegate.$aw <= 0 || delegate.$ay + delegate.$ah <= 0) delegate.$culledAt = stamp;
+			if (delegate.$ax >= w || delegate.$ay >= h || delegate.$ax + delegate.$aw <= ox || delegate.$ay + delegate.$ah <= oy) delegate.$culledAt = stamp;
 		}
+		const a = r.ma, b = r.mb, c = r.mc, d = r.md, e = r.me, f = r.mf;
+		r.translate(-ox, -oy);
 		const children = this.$childrenByZ();
 		for (let i = 0; i < children.length; i++) {
 			const child = children[i];
 			if (child.$culledAt !== stamp) child.$render(r, opacity);
 		}
+		r.setMatrix(a, b, c, d, e, f);
 		this.$paintOverlay(r, opacity);
 		if (clipToken !== null) r.endClip(clipToken);
 	}
@@ -5545,12 +5554,14 @@ export class ListView extends Flickable {
 		}
 
 		let cursor = pos;
+		this.$bakedX = horizontal ? offset : this.$contentX;
+		this.$bakedY = horizontal ? 0 : offset;
 		for (let i = first; i <= last; i++) {
 			const item = this.$delegates.get(i);
 			if (item === undefined) continue;
 			const ext = this.$extentAt(i);
 			if (horizontal) {
-				item.$x = cursor - offset;
+				item.$x = cursor;
 				item.$y = 0;
 				item.$ax = item.$x;
 				item.$ay = item.$y;
@@ -5559,8 +5570,8 @@ export class ListView extends Flickable {
 			} else {
 				// A list that is wider than its view (a table with `contentWidth`) moves its rows with `contentX`; a row is as wide
 				// as it says, the view's width if it does not say.
-				item.$x = -this.$contentX;
-				item.$y = cursor - offset;
+				item.$x = 0;
+				item.$y = cursor;
 				item.$ax = item.$x;
 				item.$ay = item.$y;
 				item.$aw = item.$w > 0 ? item.$w : this.$aw;
@@ -5576,6 +5587,28 @@ export class ListView extends Flickable {
 		if (!Number.isFinite(i) || i < 0) return null;
 		const item = this.$delegates.get(i);
 		return item === undefined ? null : item;
+	}
+
+	// The index of the delegate at the point (x, y) of the content, -1 when none of the delegates that are made is there (as in Qt,
+	// a row that is not made is not found).
+	indexAt(x, y) {
+		const px = Number(x);
+		const py = Number(y);
+		for (const [index, item] of this.$delegates) {
+			if (!item.$visible) continue;
+			if (this.$holdsPoint(index, item, px, py)) return index;
+		}
+		return -1;
+	}
+
+	itemAt(x, y) {
+		const index = this.indexAt(x, y);
+		return index < 0 ? null : this.itemAtIndex(index);
+	}
+
+	// Is the point of the content inside the delegate? A list looks at the delegate itself.
+	$holdsPoint(index, item, x, y) {
+		return x >= item.$ax && x < item.$ax + item.$aw && y >= item.$ay && y < item.$ay + item.$ah;
 	}
 
 	// Qt: a non-empty model with no current selects 0; an explicit currentIndex (e.g. `currentIndex: 1`
@@ -5843,6 +5876,8 @@ export class GridView extends ListView {
 			if (horizontal) this.contentX = offset;
 			else this.contentY = offset;
 		}
+		this.$bakedX = horizontal ? offset : 0;
+		this.$bakedY = horizontal ? 0 : offset;
 		const viewSpan = horizontal ? this.$aw : this.$ah;
 		const buffer = Math.max(0, this.$cacheBuffer);
 		// The lines of the grid that the view and the cache buffer reach, as the indexes of their first and last cell.
@@ -5903,24 +5938,21 @@ export class GridView extends ListView {
 		for (const [index, item] of this.$delegates) {
 			const lane = index % cols;
 			const along = Math.floor(index / cols);
-			const x = horizontal ? along * cw - offset : lane * cw;
-			const y = horizontal ? lane * ch : along * ch - offset;
+			const x = horizontal ? along * cw : lane * cw;
+			const y = horizontal ? lane * ch : along * ch;
 			const an = item.$anchors;
 			// Delegates may pin themselves with anchors (GridExtendingBaseDelegate shifts rows
-			// below an open panel via topMargin). Anchors win over the grid slot, as in Qt; the
-			// baked content offset is still applied because our contentItem does not move.
+			// below an open panel via topMargin). Anchors win over the grid slot, as in Qt.
 			if (an !== null && (an.$affectsX || an.$affectsY)) {
 				item.$state = 0;
 				item.$resolve();
 				if (an.$affectsX) {
-					if (horizontal) item.$ax -= offset;
 					item.$x = item.$ax;
 				} else {
 					item.$x = x;
 					item.$ax = x;
 				}
 				if (an.$affectsY) {
-					if (!horizontal) item.$ay -= offset;
 					item.$y = item.$ay;
 				} else {
 					item.$y = y;
@@ -5933,6 +5965,16 @@ export class GridView extends ListView {
 				item.$ay = y;
 			}
 		}
+	}
+
+	// A grid looks at the cell of the delegate, as Qt does.
+	$holdsPoint(index, item, x, y) {
+		const cols = this.$columns();
+		const lane = index % cols;
+		const along = Math.floor(index / cols);
+		const left = (this.$horizontal ? along : lane) * this.$cellWidth;
+		const top = (this.$horizontal ? lane : along) * this.$cellHeight;
+		return x >= left && x < left + this.$cellWidth && y >= top && y < top + this.$cellHeight;
 	}
 
 	// A grid places a cell by the line that holds it.
