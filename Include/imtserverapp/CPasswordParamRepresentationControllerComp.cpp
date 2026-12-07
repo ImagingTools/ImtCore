@@ -3,6 +3,7 @@
 
 
 // ImtCore includes
+#include <imtcrypt/ISecretParam.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/Settings.h>
 
 
@@ -15,6 +16,12 @@ namespace imtserverapp
 QByteArray CPasswordParamRepresentationControllerComp::GetTypeId() const
 {
 	return sdl::V1_0::imtbase::CParamTypeIds::ParamTypeIdsFields::PasswordParam.toUtf8();
+}
+
+
+bool CPasswordParamRepresentationControllerComp::IsModelSupported(const istd::IChangeable& dataModel) const
+{
+	return (dynamic_cast<const imtcrypt::ISecretParam*>(&dataModel) != nullptr) && BaseClass::IsModelSupported(dataModel);
 }
 
 

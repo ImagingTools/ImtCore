@@ -344,7 +344,7 @@ CDM::CDocumentOperationStatus CCollectionDocumentServiceControllerComp::OnSaveDo
 		}
 
 		istd::TDelPtr<imtbase::IOperationContext> operationContextPtr;
-		operationContextPtr.SetPtr(CreateOperationContextFromGqlRequest(gqlRequest));
+		operationContextPtr.SetPtr(CreateRequestOperationContext(gqlRequest));
 
 		if (operationContextPtr.IsValid()){
 			GenerateDocumentChanges(userId, *saveDocumentInput->documentId, *operationContextPtr);
@@ -787,33 +787,6 @@ bool CCollectionDocumentServiceControllerComp::IsRequestSupported(const imtgql::
 
 
 // private methods
-
-imtbase::IOperationContext* CCollectionDocumentServiceControllerComp::CreateOperationContextFromGqlRequest(const ::imtgql::CGqlRequest& gqlRequest) const
-{
-	const imtgql::IGqlContext* requestContextPtr = gqlRequest.GetRequestContext();
-	if (requestContextPtr == nullptr){
-		return nullptr;
-	}
-
-	const imtauth::CIdentifiableUserInfo* userInfoPtr = dynamic_cast<const imtauth::CIdentifiableUserInfo*>(requestContextPtr->GetUserInfo());
-
-	istd::TDelPtr<imtbase::COperationContext> operationContextPtr;
-	operationContextPtr.SetPtr(new imtbase::COperationContext);
-
-	if (userInfoPtr != nullptr){
-		imtbase::IOperationContext::IdentifableObjectInfo objectInfo;
-		objectInfo.id = userInfoPtr->GetObjectUuid();
-		objectInfo.name = userInfoPtr->GetName();
-		operationContextPtr->SetOperationOwnerId(objectInfo);
-	}
-
-	imtbase::TenantType tenantType = imtbase::TT_ORGANIZATION;
-	const QByteArray tenantId = imtgql::GetDataTenantId(*requestContextPtr, tenantType);
-	operationContextPtr->SetTenantId(tenantId, tenantType);
-
-	return operationContextPtr.PopPtr();
-}
-
 
 bool CCollectionDocumentServiceControllerComp::CheckObjectAccess(
 			const ::imtgql::CGqlRequest& gqlRequest,

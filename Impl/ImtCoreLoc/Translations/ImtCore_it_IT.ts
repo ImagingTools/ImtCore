@@ -6185,6 +6185,13 @@
     </message>
 </context>
 <context>
+    <name>ConstrainedIntegerParamEditor</name>
+    <message>
+        <source>Enter a whole number from %1 to %2</source>
+        <translation>Inserire un numero intero da %1 a %2</translation>
+    </message>
+</context>
+<context>
     <name>ContactInfoEditor</name>
     <message>
         <source>first name</source>

@@ -3,7 +3,7 @@
 
 
 // ACF includes
-#include <istd/IPolymorphic.h>
+#include <istd/IChangeable.h>
 
 // Qt includes
 #include <QtCore/QByteArray>
@@ -17,8 +17,9 @@ namespace imtclientgql
 	The token identifying this server at another server.
 	Only requests the server itself creates may use it, never a request made for a client:
 	an anonymous browser would get the rights of the server through such a request.
+	The token may come, change or go while the server runs: a change is announced to the observers of the model.
 */
-class IServerCredentialProvider: virtual public istd::IPolymorphic
+class IServerCredentialProvider: virtual public istd::IChangeable
 {
 public:
 	/**
@@ -26,16 +27,6 @@ public:
 	*/
 	virtual QByteArray GetServerToken() const = 0;
 };
-
-
-/**
-	Name of the environment variable a server reads its token for the server of the given product from,
-	e.g. IMT_PUMA_SERVER_CREDENTIAL; whoever starts the server passes the token in it.
-*/
-inline QByteArray GetServerCredentialVariableName(const QByteArray& serverProductId)
-{
-	return QByteArrayLiteral("IMT_") + serverProductId.toUpper() + QByteArrayLiteral("_SERVER_CREDENTIAL");
-}
 
 
 } // namespace imtclientgql

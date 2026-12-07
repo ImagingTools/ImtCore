@@ -11,7 +11,8 @@ import imtauthgui 1.0
  * ContractPermissionsPage
  *
  * The permissions the parties give each other within the links of a contract. Each party gives and takes back
- * its own permissions; the one receiving them gives them to its groups while the contract is in force.
+ * its own permissions; the one receiving them chooses which of its groups get them: for one allocation,
+ * for the contract, or for all contracts of the organization. While nothing is chosen, nobody gets them.
  * A page of ContractView: the permissions are the ones of the stored contract.
  */
 Item {
@@ -24,40 +25,87 @@ Item {
 
 	readonly property bool __canGive: permissionsPage.editor ? permissionsPage.editor.canChangeOwnPermissions : false
 	// The receiver chooses its groups once the contract is sent, so the permissions work from the day it comes into force
-	readonly property bool __canChooseGroups: permissionsPage.editor !== null && permissionsPage.editor.canDistribute && permissionsPage.editor.isSubmitted
+	readonly property bool __isOpen: permissionsPage.editor !== null && permissionsPage.editor.isSubmitted
 		&& ["Cancelled", "Expired", "Terminated", "Superseded"].indexOf(permissionsPage.editor.contractState) < 0
+	readonly property bool __canChooseGroups: permissionsPage.__isOpen && permissionsPage.editor.canDistribute
 
 	signal addAllocationRequested()
 
-	readonly property var allocationRows: permissionsPage.__allocationRows(permissionsPage.editor && permissionsPage.editor.contract ? (permissionsPage.editor.contract.allocations || []) : [],
+	readonly property var __allocations: permissionsPage.editor && permissionsPage.editor.contract ? (permissionsPage.editor.contract.allocations || []) : []
+	readonly property var allocationRows: permissionsPage.__allocationRows(permissionsPage.__allocations,
 																		  permissionsPage.editor ? permissionsPage.editor.privateInfo : null,
-																		  permissionsPage.__catalog)
+																		  permissionsPage.__catalog,
+																		  permissionsPage.__groupItems)
 	// The permissions of the product, for their names
 	readonly property var __catalog: permissionsPage.editor && permissionsPage.editor.tenantApiClient ? permissionsPage.editor.tenantApiClient.allPermissions : []
+	// The groups of the organization, for their names
+	readonly property var __groupProvider: permissionsPage.editor && permissionsPage.editor.tenantApiClient ? permissionsPage.editor.tenantApiClient.groupListDataProvider : null
+	readonly property var __groupItems: permissionsPage.__groupProvider ? permissionsPage.__groupProvider.items : []
+
+	// The permissions the partners gave the organization that no group of it gets
+	readonly property int __unassignedCount: permissionsPage.__unassignedPermissionCount(permissionsPage.__allocations,
+																						 permissionsPage.editor ? permissionsPage.editor.privateInfo : null)
+	readonly property bool __hasReceived: permissionsPage.__receivedCount(permissionsPage.__allocations) > 0
 
 	Component.onCompleted: {
 		// The names of the permissions; one request at a time, the provider keeps one pending request
 		if (permissionsPage.editor && permissionsPage.editor.tenantApiClient)
 			permissionsPage.editor.tenantApiClient.fetchAllPermissions()
+		if (permissionsPage.__groupProvider && permissionsPage.__groupItems.length === 0)
+			permissionsPage.__groupProvider.fetch("")
 	}
 
-	// The names of the permissions; an id unknown to the product stays an id
-	function __permissionNames(ids, catalog) {
-		var names = []
-		for (var i = 0; i < ids.length; i++) {
-			var name = ""
-			for (var g = 0; g < catalog.length && name === ""; g++) {
-				var entries = catalog[g].entries || []
-				for (var e = 0; e < entries.length; e++) {
-					if (entries[e].permissionId === ids[i]) {
-						name = entries[e].displayName || ""
-						break
-					}
-				}
-			}
-			names.push(name !== "" ? name : ids[i])
+	function __receivedCount(allocations) {
+		var count = 0
+		for (var i = 0; i < allocations.length; i++) {
+			if (permissionsPage.editor && allocations[i].granteeTenantId === permissionsPage.editor.tenantId)
+				count++
 		}
-		return names.join(", ")
+		return count
+	}
+
+	function __unassignedPermissionCount(allocations, privateInfo) {
+		if (!permissionsPage.__isOpen || !privateInfo)
+			return 0
+		var permissionIds = []
+		for (var i = 0; i < allocations.length; i++) {
+			var allocation = allocations[i]
+			if (allocation.granteeTenantId !== permissionsPage.editor.tenantId)
+				continue
+			if (permissionsPage.editor.allocationGroupIds(allocation.allocationId).length > 0)
+				continue
+			var ids = allocation.permissionIds || []
+			for (var p = 0; p < ids.length; p++) {
+				if (permissionIds.indexOf(ids[p]) < 0)
+					permissionIds.push(ids[p])
+			}
+		}
+		return permissionIds.length
+	}
+
+	function __sourceText(source) {
+		if (source === "Allocation")
+			return qsTr("own")
+		return source === "Contract" ? qsTr("as in the contract") : qsTr("as in the organization")
+	}
+
+	function __openGroupsPopup(button, values) {
+		var point = button.mapToItem(null, 0, button.height)
+		values["x"] = point.x
+		values["y"] = point.y
+		ModalDialogManager.openDialog(groupsPopupComp, values)
+	}
+
+	// The names of the permissions; the ones given by a role of the parties are counted, with the role
+	function __permissionsText(allocation, catalog) {
+		var names = ContractTexts.permissionNames(allocation.permissionIds || [], catalog)
+		if (!allocation.templateRoleId || allocation.templateRoleId === "")
+			return names
+		var roleName = allocation.templateRoleName || allocation.templateRoleId
+		var count = (allocation.permissionIds || []).length
+		if (count === 1)
+			return qsTr("1 permission (role %1)").arg(roleName)
+		return count > 0 ? qsTr("%1 permissions (role %2)").arg(count).arg(roleName) : qsTr("Nothing for now (role %1)").arg(roleName)
 	}
 
 	function __stateText(allocation) {
@@ -69,17 +117,16 @@ Item {
 		return permissionsPage.editor.contractState === "Signed" ? qsTr("Once the contract comes into force") : qsTr("Not in force")
 	}
 
-	// The receiver chooses its groups and only it sees them
-	function __groupsText(allocation, isReceived) {
+	// The receiver chooses its groups and only it sees them; where the choice comes from is told
+	function __groupsText(allocation, isReceived, groupItems) {
 		if (!isReceived)
 			return qsTr("Set by receiver")
-		var count = permissionsPage.editor.allocationGroupIds(allocation.allocationId).length
-		if (count === 0)
-			return qsTr("None yet")
-		return count === 1 ? qsTr("1 group") : qsTr("%1 groups").arg(count)
+		var groupIds = permissionsPage.editor.allocationGroupIds(allocation.allocationId)
+		var source = permissionsPage.editor.allocationGroupsSource(allocation.allocationId)
+		return ContractTexts.groupsText(groupIds, groupItems) + " (" + permissionsPage.__sourceText(source) + ")"
 	}
 
-	function __allocationRows(allocations, privateInfo, catalog) {
+	function __allocationRows(allocations, privateInfo, catalog, groupItems) {
 		var rows = []
 		for (var i = 0; i < allocations.length; i++) {
 			var allocation = allocations[i]
@@ -90,9 +137,9 @@ Item {
 					   "allocationId": allocation.allocationId || "",
 					   "grantor": permissionsPage.editor.partyName(allocation.grantorTenantId),
 					   "grantee": permissionsPage.editor.partyName(allocation.granteeTenantId),
-					   "permissions": permissionsPage.__permissionNames(allocation.permissionIds || [], catalog || []),
+					   "permissions": permissionsPage.__permissionsText(allocation, catalog || []),
 					   "validUntil": ContractTexts.dateText(allocation.validUntil),
-					   "groups": permissionsPage.__groupsText(allocation, isReceived),
+					   "groups": permissionsPage.__groupsText(allocation, isReceived, groupItems || []),
 					   "state": permissionsPage.__stateText(allocation),
 					   "comment": allocation.comment || "",
 					   "isReceived": isReceived,
@@ -121,7 +168,7 @@ Item {
 			anchors.verticalCenter: parent.verticalCenter
 			wrapMode: Text.WordWrap
 			text: (permissionsPage.allocationRows.length === 0 ? qsTr("No permissions are given yet.") + " " : "")
-				+ qsTr("Each party gives its own permissions to the parties it is linked with, and may take them back at any time. The receiver gives them to its groups (button Groups) once the contract is sent; while the contract is in force, the members of these groups work in the organization of the giver. Only the receiver sees and chooses its groups.")
+				+ qsTr("Each party gives its own permissions to the parties it is linked with, and may take them back at any time. The receiver chooses which of its groups get them: for all its contracts, for this contract, or for one allocation (button Groups). While the contract is in force, the members of these groups work in the organization of the giver. Only the receiver sees and chooses its groups.")
 			font.pixelSize: Style.fontSizeS
 			color: Style.inactiveTextColor
 		}
@@ -139,10 +186,111 @@ Item {
 		}
 	}
 
+	// Who of the organization gets what the partners give under this contract
+	Item {
+		id: receivedItem
+
+		anchors.top: headerItem.bottom
+		anchors.topMargin: receivedItem.visible ? Style.marginM : 0
+		anchors.left: headerItem.left
+		anchors.right: headerItem.right
+
+		visible: permissionsPage.__hasReceived && permissionsPage.editor !== null && permissionsPage.editor.isSubmitted
+		height: receivedItem.visible ? Math.max(receivedText.height, changeReceivedButton.height) : 0
+
+		BaseText {
+			id: receivedText
+			anchors.left: parent.left
+			anchors.right: changeReceivedButton.left
+			anchors.rightMargin: Style.marginL
+			anchors.verticalCenter: parent.verticalCenter
+			wrapMode: Text.WordWrap
+			text: permissionsPage.editor
+				  ? qsTr("Who of us gets what the partners give: %1 (%2)")
+					.arg(ContractTexts.groupsText(permissionsPage.editor.contractReceivedGroupIds, permissionsPage.__groupItems))
+					.arg(permissionsPage.editor.isContractGroupsChosen ? qsTr("chosen for this contract") : qsTr("as in the organization"))
+				  : ""
+		}
+
+		Button {
+			id: changeReceivedButton
+			anchors.right: parent.right
+			anchors.verticalCenter: parent.verticalCenter
+			visible: permissionsPage.__canChooseGroups
+			text: qsTr("Change")
+			onClicked: {
+				permissionsPage.__openGroupsPopup(changeReceivedButton, {"level": "Contract",
+												  "inheritText": permissionsPage.editor.isContractGroupsChosen ? qsTr("As in the organization") : "",
+												  "preselectedIds": permissionsPage.editor.contractReceivedGroupIds})
+			}
+		}
+	}
+
+	// The partners gave permissions nobody of the organization gets
+	Rectangle {
+		id: unassignedBanner
+
+		anchors.top: receivedItem.bottom
+		anchors.topMargin: unassignedBanner.visible ? Style.marginM : 0
+		anchors.left: headerItem.left
+		anchors.right: headerItem.right
+
+		visible: permissionsPage.__unassignedCount > 0
+		height: unassignedBanner.visible ? unassignedColumn.height + 2 * Style.marginM : 0
+		radius: Style.radiusL
+		color: Style.attentionSubtleColor
+		border.width: 1
+		border.color: Style.attentionColor
+
+		Column {
+			id: unassignedColumn
+
+			anchors.left: parent.left
+			anchors.leftMargin: Style.marginM
+			anchors.right: parent.right
+			anchors.rightMargin: Style.marginM
+			anchors.verticalCenter: parent.verticalCenter
+			spacing: Style.marginM
+
+			BaseText {
+				width: parent.width
+				wrapMode: Text.WordWrap
+				text: (permissionsPage.__unassignedCount === 1
+					   ? qsTr("The partners gave 1 permission, but nobody here gets it yet.")
+					   : qsTr("The partners gave %1 permissions, but nobody here gets them yet.").arg(permissionsPage.__unassignedCount))
+					+ (permissionsPage.__canChooseGroups ? "" : " " + qsTr("A member allowed to distribute the permissions of contracts chooses the groups."))
+			}
+
+			Row {
+				visible: permissionsPage.__canChooseGroups
+				spacing: Style.marginM
+
+				Button {
+					id: contractGroupsButton
+					variant: "primary"
+					text: qsTr("Choose groups for this contract")
+					onClicked: {
+						permissionsPage.__openGroupsPopup(contractGroupsButton, {"level": "Contract", "inheritText": "",
+														  "preselectedIds": permissionsPage.editor.contractReceivedGroupIds})
+					}
+				}
+
+				Button {
+					id: organizationGroupsButton
+					text: qsTr("Set for the whole organization")
+					onClicked: {
+						permissionsPage.__openGroupsPopup(organizationGroupsButton, {"level": "Organization", "inheritText": "",
+														  "preselectedIds": permissionsPage.editor.organizationReceivedGroupIds})
+					}
+				}
+			}
+		}
+	}
+
 	Table {
 		id: allocationsTable
 
-		anchors.top: headerItem.bottom
+		anchors.top: unassignedBanner.bottom
 		anchors.topMargin: Style.marginM
 		anchors.left: parent.left
 		anchors.leftMargin: Style.marginXL
@@ -170,10 +318,16 @@ Item {
 			allocationsTable.setColumnContentById("actions", allocationActionsComp)
 			allocationsTable.headers = allocationsHeaders
 
-			// The buttons need their own width only, the rest goes to the text columns
+			// The permissions get the widest column (they name the role of the parties), the buttons their own width only
 			allocationsTable.setWidth()
+			let permissionsIndex = allocationsTable.getHeaderIndex("permissions")
 			let actionsIndex = allocationsTable.getHeaderIndex("actions")
-			if (actionsIndex >= 0 && allocationsTable.widthDecorator.getItemsCount() > actionsIndex){
+			let groupsIndex = allocationsTable.getHeaderIndex("groups")
+			if (permissionsIndex >= 0 && actionsIndex >= 0 && groupsIndex >= 0
+					&& allocationsTable.widthDecorator.getItemsCount() > Math.max(permissionsIndex, actionsIndex, groupsIndex)){
+				allocationsTable.widthDecorator.setData("WidthPercent", 24, permissionsIndex)
+				// The groups name where the choice comes from
+				allocationsTable.widthDecorator.setData("WidthPercent", 20, groupsIndex)
 				allocationsTable.widthDecorator.setData("Width", Style.sizeHintXXS + Style.marginXL, actionsIndex)
 				allocationsTable.widthDecorator.setData("WidthPercent", -1, actionsIndex)
 				allocationsTable.setWidth()
@@ -202,10 +356,11 @@ Item {
 					text: qsTr("Groups")
 					visible: allocationActions.canGiveToGroups
 					onClicked: {
-						var point = groupsButton.mapToItem(null, 0, groupsButton.height)
 						var allocationId = allocationActions.rowData.allocationId
-						ModalDialogManager.openDialog(groupsPopupComp, {"x": point.x, "y": point.y, "allocationId": allocationId,
-																		"preselectedIds": permissionsPage.editor.allocationGroupIds(allocationId)})
+						var isOwn = permissionsPage.editor.allocationGroupsSource(allocationId) === "Allocation"
+						permissionsPage.__openGroupsPopup(groupsButton, {"level": "Allocation", "allocationId": allocationId,
+														  "inheritText": isOwn ? qsTr("As in the contract") : "",
+														  "preselectedIds": permissionsPage.editor.allocationGroupIds(allocationId)})
 					}
 				}
 
@@ -230,45 +385,23 @@ Item {
 	Component {
 		id: groupsPopupComp
 
-		FilterableSelectPopup {
+		ReceivedGroupsPopup {
 			id: groupsPopup
 			dataProvider: permissionsPage.editor && permissionsPage.editor.tenantApiClient ? permissionsPage.editor.tenantApiClient.groupsMultiSelectDataProvider : null
 
+			// "Allocation", "Contract" or "Organization"
+			property string level: ""
 			property string allocationId: ""
-			property var newSelection: []
 
-			itemWidth: 280
-			showCheckBox: true
-			// Only the ids of the chosen groups are known: they are ticked in the one list
-			showSelectedGroup: false
-			filterPlaceholder: qsTr("Groups receiving the permissions")
-
-			footerComponent: Component {
-				Item {
-					height: saveGroupsButton.height
-
-					property Item keyboardItem: saveGroupsButton
-
-					Button {
-						id: saveGroupsButton
-						anchors.right: parent.right
-						text: qsTr("Save")
-						variant: "primary"
-						onClicked: {
-							permissionsPage.editor.giveAllocationToGroups(groupsPopup.allocationId, groupsPopup.newSelection)
-							groupsPopup.closePopup()
-						}
-					}
-				}
+			onSaveRequested: {
+				if (groupsPopup.level === "Organization")
+					permissionsPage.editor.setOrganizationReceivedGroups(groupIds)
+				else
+					permissionsPage.editor.setReceivedGroups(groupsPopup.allocationId, false, groupIds)
 			}
 
-			// The parameters of openDialog are set after the popup is created
-			onPreselectedIdsChanged: {
-				groupsPopup.newSelection = groupsPopup.preselectedIds.slice()
-			}
-
-			onSelectionChanged: {
-				groupsPopup.newSelection = selectedIds.slice()
+			onInheritRequested: {
+				permissionsPage.editor.setReceivedGroups(groupsPopup.allocationId, true, [])
 			}
 		}
 	}

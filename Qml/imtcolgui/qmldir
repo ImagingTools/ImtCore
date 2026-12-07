@@ -21,6 +21,7 @@ CollectionCommandsController 1.0 CollectionCommandsController.qml
 CollectionViewDelegate 1.0 CollectionViewDelegate.qml
 TagChip 1.0 TagChip.qml
 TableCellTagsDelegate 1.0 TableCellTagsDelegate.qml
+singleton TagTooltipRegistry 1.0 TagTooltipRegistry.qml
 
 MessageCollectionFilterDecorator 1.0 MessageCollectionFilterDecorator.qml
 MessageCollectionFilter 1.0 MessageCollectionFilter.qml
@@ -35,9 +36,11 @@ MetaInfoTextDelegate 1.0 MetaInfoTextDelegate.qml
 MetaInfoDateDelegate 1.0 MetaInfoDateDelegate.qml
 MetaInfoStringListDelegate 1.0 MetaInfoStringListDelegate.qml
 MetaInfoListDelegate 1.0 MetaInfoListDelegate.qml
+MetaInfoTagsDelegate 1.0 MetaInfoTagsDelegate.qml
 
 CollectionDataController 1.0 CollectionDataController.qml
 FilterableSelectDataProvider 1.0 FilterableSelectDataProvider.qml
+ArrayFilterableSelectDataProvider 1.0 ArrayFilterableSelectDataProvider.qml
 FilterableSelectCollectionDataProvider 1.0 FilterableSelectCollectionDataProvider.qml
 FilterableSelectPopup 1.0 FilterableSelectPopup.qml
 DocCollectionFilter 1.0 DocCollectionFilter.qml

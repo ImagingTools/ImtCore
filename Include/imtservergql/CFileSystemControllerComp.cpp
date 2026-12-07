@@ -108,6 +108,9 @@ sdl::V1_0::imtbase::CGetFileSystemEntriesPayload CFileSystemControllerComp::OnGe
 		if (arguments.input->sortAscending.has_value()){
 			query.sortAscending = *arguments.input->sortAscending;
 		}
+		if (arguments.input->folderSizes.has_value()){
+			query.folderSizes = *arguments.input->folderSizes;
+		}
 	}
 
 	imtfile::IFileSystemStructureProvider::FileSystemListing listing;

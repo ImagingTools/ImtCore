@@ -64,7 +64,16 @@ struct ContractStateInfo
 int FindContractParty(const IContractInfo::Parties& parties, const QByteArray& tenantId);
 int FindContractLink(const IContractInfo::Links& links, const QByteArray& linkId);
 int FindContractLinkOfPair(const IContractInfo::Links& links, const QByteArray& tenantId, const QByteArray& otherTenantId);
+/**
+	The roles the other side of a link has towards an organization of the link: its role in the link, then its role
+	in the contract. The template of a role is given to a party in that role only.
+*/
+QByteArrayList GetLinkedPartyRoleIds(const IContractInfo::Parties& parties, const IContractInfo::Link& link, const QByteArray& tenantId);
 int FindContractAllocation(const IContractInfo::Allocations& allocations, const QByteArray& allocationId);
+/**
+	The allocation the grantor gave the grantee by the template of its role, -1 when there is none.
+*/
+int FindTemplateAllocation(const IContractInfo::Allocations& allocations, const QByteArray& grantorTenantId, const QByteArray& granteeTenantId, const QByteArray& templateRoleId);
 int FindContractAttachment(const IContractInfo::Attachments& attachments, const QByteArray& attachmentId);
 QByteArrayList GetContractPartyTenantIds(const IContractInfo& contract);
 
@@ -74,10 +83,33 @@ QByteArrayList GetContractPartyTenantIds(const IContractInfo& contract);
 bool IsTermsAttachment(const IContractInfo& contract, const IContractInfo::Attachment& attachment);
 
 /**
-	The groups a party gives the permissions of an allocation to; none is nobody.
+	The groups a party chose for one allocation; false when it chose none for it, so the allocation follows the contract.
 */
-QByteArrayList GetAllocationGroupIds(const IContractPartyPrivateInfo& privateInfo, const QByteArray& allocationId);
+bool FindAllocationGroupIds(const IContractPartyPrivateInfo& privateInfo, const QByteArray& allocationId, QByteArrayList& groupIds);
+/**
+	Choose the groups of one allocation; an empty choice is nobody.
+*/
 void SetAllocationGroupIds(IContractPartyPrivateInfo& privateInfo, const QByteArray& allocationId, const QByteArrayList& groupIds);
+/**
+	The allocation follows the received groups of the contract again.
+*/
+void RemoveAllocationGroupIds(IContractPartyPrivateInfo& privateInfo, const QByteArray& allocationId);
+
+/**
+	The record of an organization for all its contracts of a product, kept with the records of the contracts:
+	its contract ID is no ID of a contract.
+*/
+QByteArray GetOrganizationRecordId(const QByteArray& productId);
+
+/**
+	The groups of the party getting the permissions of an allocation: the ones of the allocation, else of the contract,
+	else of the organization; none is nobody.
+	\param organizationRecordPtr [optional] The record of the organization; none chose no groups.
+*/
+QByteArrayList GetReceivedGroupIds(
+			const IContractPartyPrivateInfo& privateInfo,
+			const IContractPartyPrivateInfo* organizationRecordPtr,
+			const QByteArray& allocationId);
 
 /**
 	A contract comes into force at its effectiveFrom, otherwise when the last party signed.
@@ -105,6 +137,11 @@ bool IsContractInForce(const IContractInfo& contract, const QDateTime& now);
 bool IsLinkInForce(const IContractInfo& contract, const IContractInfo::Link& link, const QDateTime& now);
 
 bool IsAllocationInForce(const IContractInfo& contract, const IContractInfo::Allocation& allocation, const QDateTime& now);
+
+/**
+	A party gives and takes back its permissions until the contract ends, unless it declined or left it.
+*/
+bool CanPartyGiveAllocations(const IContractInfo& contract, const QByteArray& tenantId, const QDateTime& now);
 
 /**
 	The time a link of a contract signed by all parties began and, when it is over, ended.

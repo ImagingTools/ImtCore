@@ -28,6 +28,10 @@ protected:
 				const sdl::V1_0::imtauth::CGetPartyRolesGqlRequest& getPartyRolesRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CGetPartyRoleGrantableRolesPayload OnGetPartyRoleGrantableRoles(
+				const sdl::V1_0::imtauth::CGetPartyRoleGrantableRolesGqlRequest& getPartyRoleGrantableRolesRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CGetContractTypesPayload OnGetContractTypes(
 				const sdl::V1_0::imtauth::CGetContractTypesGqlRequest& getContractTypesRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,

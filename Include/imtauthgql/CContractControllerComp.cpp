@@ -5,6 +5,9 @@
 // Qt includes
 #include <QtCore/QCryptographicHash>
 
+// STL includes
+#include <algorithm>
+
 // ImtCore includes
 #include <imtauth/ContractState.h>
 #include <imtauth/IDocumentShareInfo.h>
@@ -33,6 +36,7 @@ QByteArray ReadProductScope(const imtgql::CGqlRequest& request, const QByteArray
 {
 	return productId == QByteArrayLiteral("Puma") && IsSuperuserRequest(request) ? QByteArray() : productId;
 }
+
 
 }
 
@@ -72,6 +76,17 @@ sdlauth::CGetContractsPayload CContractControllerComp::OnGetContracts(
 		sdlauth::CContractListItem item = CreateListItem(*contractPtr, tenantId);
 		item.isReadOnly = contractPtr->GetProductId() != actor.productId;
 		response.contracts->push_back(item);
+	}
+
+	if (!actor.productId.isEmpty()){
+		imtauth::IContractPartyPrivateInfoUniquePtr organizationRecordPtr = m_contractManagerCompPtr->GetPrivateInfo(imtauth::GetOrganizationRecordId(actor.productId), tenantId);
+		if (!organizationRecordPtr.IsValid()){
+			response.errorMessage = QStringLiteral("The records of the organization could not be read");
+
+			return response;
+		}
+
+		response.receivedGroupIds = imtsdl::ToElementList(organizationRecordPtr->GetReceivedGroupIds());
 	}
 
 	return response;
@@ -150,6 +165,17 @@ sdlauth::CGetContractPayload CContractControllerComp::OnGetContract(
 		groupsData.groupIds = imtsdl::ToElementList(entry.groupIds);
 		privateData.allocationGroups->push_back(groupsData);
 	}
+
+	privateData.receivedGroupsChosen = privateInfoPtr->IsReceivedGroupsChosen();
+	privateData.receivedGroupIds = imtsdl::ToElementList(privateInfoPtr->GetReceivedGroupIds());
+	imtauth::IContractPartyPrivateInfoUniquePtr organizationRecordPtr = m_contractManagerCompPtr->GetPrivateInfo(imtauth::GetOrganizationRecordId(contractPtr->GetProductId()), tenantId);
+	if (!organizationRecordPtr.IsValid()){
+		response.errorMessage = QStringLiteral("The records of the organization could not be read");
+
+		return response;
+	}
+
+	privateData.organizationReceivedGroupIds = imtsdl::ToElementList(organizationRecordPtr->GetReceivedGroupIds());
 
 	response.privateInfo = privateData;
 
@@ -390,6 +416,63 @@ sdlauth::CGetContractPartyCandidatesPayload CContractControllerComp::OnGetContra
 		candidateData.tenantName = tenantPtr->GetTenantName();
 		candidateData.channel = candidate.second;
 		response.candidates->push_back(candidateData);
+	}
+
+	return response;
+}
+
+
+sdlauth::CGetContractAllocationTargetsPayload CContractControllerComp::OnGetContractAllocationTargets(
+			const sdlauth::CGetContractAllocationTargetsGqlRequest& getContractAllocationTargetsRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	sdlauth::CGetContractAllocationTargetsPayload response;
+
+	const sdlauth::GetContractAllocationTargetsRequestArguments arguments = getContractAllocationTargetsRequest.GetRequestedArguments();
+	const sdlauth::CGetContractAllocationTargetsInput input = arguments.input ? *arguments.input : sdlauth::CGetContractAllocationTargetsInput();
+	const QByteArray templateRoleId = input.templateRoleId.value_or(QByteArray());
+
+	imtauth::ContractActor actor;
+	QString error;
+	if (!CheckAccess(gqlRequest, input.tenantId.value_or(QByteArray()), s_giveContractPermissionsPermission, actor, error)){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	QList<AllocationTargetRow> rows;
+	if (!CollectAllocationTargets(actor, templateRoleId, ReadTargetFilter(input.filter), imtgql::GetRequestLanguageId(gqlRequest), rows, error)){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	int notGivenCount = 0;
+	for (const AllocationTargetRow& row : std::as_const(rows)){
+		notGivenCount += row.isGiven ? 0 : 1;
+	}
+
+	response.totalCount = int(rows.size());
+	response.notGivenCount = notGivenCount;
+
+	const int offset = qMax(0, input.offset.value_or(0));
+	const int count = input.count.value_or(0) > 0 ? *input.count : int(rows.size());
+	response.targets.Emplace();
+	for (int i = offset; i < rows.size() && i < offset + count; ++i){
+		const AllocationTargetRow& row = rows[i];
+
+		sdlauth::CContractAllocationTarget targetData;
+		targetData.contractId = row.contractId;
+		targetData.number = row.number;
+		targetData.name = row.name;
+		targetData.state = imtsdl::ConvertEnum<sdlauth::ContractState>(row.state);
+		targetData.granteeTenantId = row.granteeTenantId;
+		targetData.granteeName = row.granteeName;
+		targetData.granteeRoleId = row.granteeRoleId;
+		targetData.granteeRoleName = row.granteeRoleName;
+		targetData.isGiven = row.isGiven;
+		response.targets->push_back(targetData);
 	}
 
 	return response;
@@ -650,6 +733,7 @@ sdlauth::CContractCommandPayload CContractControllerComp::OnGiveContractPermissi
 
 	imtauth::IContractInfo::Allocation allocation;
 	allocation.granteeTenantId = input.granteeTenantId.value_or(QByteArray());
+	allocation.templateRoleId = input.templateRoleId.value_or(QByteArray());
 	allocation.permissionIds = imtsdl::FromElementList(input.permissionIds);
 	allocation.validUntil = imtsdl::FromSdlTime(input.validUntil);
 	allocation.comment = input.comment.value_or(QString());
@@ -657,6 +741,100 @@ sdlauth::CContractCommandPayload CContractControllerComp::OnGiveContractPermissi
 	return RunCommand(gqlRequest, input.tenantId.value_or(QByteArray()), contractId, s_giveContractPermissionsPermission, [&](const imtauth::ContractActor& actor, QString& error){
 		return m_contractManagerCompPtr->GiveAllocation(actor, contractId, allocation, error);
 	});
+}
+
+
+sdlauth::CGiveContractPermissionsToManyPayload CContractControllerComp::OnGiveContractPermissionsToMany(
+			const sdlauth::CGiveContractPermissionsToManyGqlRequest& giveContractPermissionsToManyRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	sdlauth::CGiveContractPermissionsToManyPayload response;
+	response.success = false;
+
+	const sdlauth::GiveContractPermissionsToManyRequestArguments arguments = giveContractPermissionsToManyRequest.GetRequestedArguments();
+	const sdlauth::CGiveContractPermissionsToManyInput input = arguments.input ? *arguments.input : sdlauth::CGiveContractPermissionsToManyInput();
+
+	imtauth::ContractActor actor;
+	QString error;
+	if (!CheckAccess(gqlRequest, input.tenantId.value_or(QByteArray()), s_giveContractPermissionsPermission, actor, error)){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	imtauth::IContractInfo::Allocation allocation;
+	allocation.templateRoleId = input.templateRoleId.value_or(QByteArray());
+	allocation.permissionIds = imtsdl::FromElementList(input.permissionIds);
+	allocation.validUntil = imtsdl::FromSdlTime(input.validUntil);
+	allocation.comment = input.comment.value_or(QString());
+
+	imtauth::ContractAllocationTargets targets;
+	if (input.allMatching.value_or(false)){
+		// Everybody found gets the same template: permissions chosen one by one are given to parties picked one by one
+		if (allocation.templateRoleId.isEmpty()){
+			response.errorMessage = QStringLiteral("The template of a role is given to every party found; other permissions to the parties ticked");
+
+			return response;
+		}
+
+		QList<AllocationTargetRow> rows;
+		AllocationTargetFilter filter = ReadTargetFilter(input.filter);
+		filter.onlyNotGiven = true;
+		if (!CollectAllocationTargets(actor, allocation.templateRoleId, filter, imtgql::GetRequestLanguageId(gqlRequest), rows, error)){
+			response.errorMessage = error;
+
+			return response;
+		}
+
+		for (const AllocationTargetRow& row : std::as_const(rows)){
+			imtauth::ContractAllocationTarget target;
+			target.contractId = row.contractId;
+			target.granteeTenantId = row.granteeTenantId;
+			targets.append(target);
+		}
+	}
+	else if (input.targets){
+		for (const istd::TNullableValue<sdlauth::CContractAllocationTargetInput>& item : *input.targets){
+			if (!item){
+				continue;
+			}
+
+			imtauth::ContractAllocationTarget target;
+			target.contractId = item->contractId.value_or(QByteArray());
+			target.granteeTenantId = item->granteeTenantId.value_or(QByteArray());
+			targets.append(target);
+		}
+	}
+
+	if (targets.isEmpty()){
+		response.errorMessage = QStringLiteral("Choose the parties receiving the permissions");
+
+		return response;
+	}
+
+	imtauth::ContractAllocationResults results;
+	if (!m_contractManagerCompPtr->GiveAllocations(actor, allocation, targets, results, error)){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	response.success = true;
+	response.results.Emplace();
+	for (const imtauth::ContractAllocationResult& result : results){
+		sdlauth::CContractAllocationResult resultData;
+		resultData.contractId = result.contractId;
+		resultData.granteeTenantId = result.granteeTenantId;
+		resultData.allocationId = result.allocationId;
+		resultData.status = result.status == imtauth::ContractAllocationResult::RS_DONE
+					? sdlauth::ContractAllocationResultStatus::Done
+					: (result.status == imtauth::ContractAllocationResult::RS_UNCHANGED ? sdlauth::ContractAllocationResultStatus::Unchanged : sdlauth::ContractAllocationResultStatus::Failed);
+		resultData.errorMessage = result.errorMessage;
+		response.results->push_back(resultData);
+	}
+
+	return response;
 }
 
 
@@ -749,7 +927,13 @@ sdlauth::CContractCommandPayload CContractControllerComp::OnSetContractAllocatio
 	const QByteArray contractId = input.contractId.value_or(QByteArray());
 
 	return RunCommand(gqlRequest, input.tenantId.value_or(QByteArray()), contractId, s_distributeContractPermissionsPermission, [&](const imtauth::ContractActor& actor, QString& error){
-		return m_contractManagerCompPtr->SetAllocationGroups(actor, contractId, input.allocationId.value_or(QByteArray()), imtsdl::FromElementList(input.groupIds), error);
+		return m_contractManagerCompPtr->SetReceivedGroups(
+					actor,
+					contractId,
+					input.allocationId.value_or(QByteArray()),
+					input.inherit.value_or(false),
+					imtsdl::FromElementList(input.groupIds),
+					error);
 	});
 }
 
@@ -1054,12 +1238,24 @@ sdlauth::CContract CContractControllerComp::CreateContractData(const imtauth::IC
 	}
 
 	retVal.allocations.Emplace();
+	QHash<QByteArray, QString> templateNames;
 	for (const imtauth::IContractInfo::Allocation& allocation : contract.GetAllocations()){
 		sdlauth::CContractAllocation allocationData;
 		allocationData.allocationId = allocation.allocationId;
 		allocationData.linkId = allocation.linkId;
 		allocationData.grantorTenantId = allocation.grantorTenantId;
 		allocationData.granteeTenantId = allocation.granteeTenantId;
+		allocationData.templateRoleId = allocation.templateRoleId;
+		if (!allocation.templateRoleId.isEmpty()){
+			auto nameIter = templateNames.constFind(allocation.templateRoleId);
+			if (nameIter == templateNames.constEnd()){
+				imtauth::IPartyRoleInfoUniquePtr rolePtr = m_roleCatalogCompPtr->GetRole(allocation.templateRoleId);
+				nameIter = templateNames.insert(allocation.templateRoleId, rolePtr.IsValid() ? rolePtr->GetName() : QString());
+			}
+
+			allocationData.templateRoleName = *nameIter;
+		}
+
 		allocationData.permissionIds = imtsdl::ToElementList(allocation.permissionIds);
 		allocationData.validFrom = imtsdl::ToSdlTime(allocation.validFrom);
 		allocationData.validUntil = imtsdl::ToSdlTime(allocation.validUntil);
@@ -1173,6 +1369,118 @@ sdlauth::CContractListItem CContractControllerComp::CreateListItem(const imtauth
 	retVal.isMyTurnToSign = isMyTurn;
 
 	return retVal;
+}
+
+
+CContractControllerComp::AllocationTargetFilter CContractControllerComp::ReadTargetFilter(const istd::TNullableValue<sdlauth::CContractAllocationTargetFilter>& input)
+{
+	AllocationTargetFilter retVal;
+	if (input){
+		retVal.text = input->text.value_or(QString()).trimmed();
+		retVal.onlyNotGiven = input->onlyNotGiven.value_or(false);
+	}
+
+	return retVal;
+}
+
+
+bool CContractControllerComp::CollectAllocationTargets(
+			const imtauth::ContractActor& actor,
+			const QByteArray& templateRoleId,
+			const AllocationTargetFilter& filter,
+			const QByteArray& languageId,
+			QList<AllocationTargetRow>& rows,
+			QString& errorMessage) const
+{
+	rows.clear();
+
+	bool isRead = false;
+	const imtauth::ContractInfoList contracts = m_contractManagerCompPtr->GetContractsOfParty(actor.tenantId, actor.productId, &isRead);
+	if (!isRead){
+		errorMessage = QStringLiteral("The contracts of the organization could not be read");
+
+		return false;
+	}
+
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	// Many subscribers share a few roles: each name is read once
+	QHash<QByteArray, QString> roleNames;
+	for (const imtauth::IContractInfoSharedPtr& contractPtr : contracts){
+		if (!contractPtr.IsValid() || contractPtr->GetProductId() != actor.productId || !imtauth::CanPartyGiveAllocations(*contractPtr, actor.tenantId, now)){
+			continue;
+		}
+
+		// The draft is the business of its initiator
+		if (!contractPtr->GetSubmittedAt().isValid() && contractPtr->GetInitiatorTenantId() != actor.tenantId){
+			continue;
+		}
+
+		const imtauth::IContractInfo::Parties parties = contractPtr->GetParties();
+		const imtauth::IContractInfo::Allocations allocations = contractPtr->GetAllocations();
+		const int state = imtauth::ComputeContractState(*contractPtr, now).state;
+		QByteArrayList granteeTenantIds;
+		for (const imtauth::IContractInfo::Link& link : contractPtr->GetLinks()){
+			const bool isA = link.tenantAId == actor.tenantId;
+			if (!isA && link.tenantBId != actor.tenantId){
+				continue;
+			}
+
+			const QByteArray granteeTenantId = isA ? link.tenantBId : link.tenantAId;
+			const int granteeIndex = imtauth::FindContractParty(parties, granteeTenantId);
+			if (granteeIndex < 0 || granteeTenantIds.contains(granteeTenantId)){
+				continue;
+			}
+
+			// The template of a role is given to a party in this role only
+			const QByteArrayList granteeRoleIds = imtauth::GetLinkedPartyRoleIds(parties, link, actor.tenantId);
+			if (!templateRoleId.isEmpty() && !granteeRoleIds.contains(templateRoleId)){
+				continue;
+			}
+
+			granteeTenantIds.append(granteeTenantId);
+
+			AllocationTargetRow row;
+			row.granteeRoleId = templateRoleId.isEmpty() ? granteeRoleIds.value(0) : templateRoleId;
+			row.isGiven = !templateRoleId.isEmpty() && imtauth::FindTemplateAllocation(allocations, actor.tenantId, granteeTenantId, templateRoleId) >= 0;
+			if (filter.onlyNotGiven && row.isGiven){
+				continue;
+			}
+
+			auto nameIter = roleNames.constFind(row.granteeRoleId);
+			if (nameIter == roleNames.constEnd()){
+				const QByteArray linkRoleId = isA ? link.roleBId : link.roleAId;
+				const QString storedName = row.granteeRoleId == linkRoleId ? (isA ? link.roleBName : link.roleAName) : parties[granteeIndex].roleName;
+				nameIter = roleNames.insert(row.granteeRoleId, GetRoleName(row.granteeRoleId, storedName, languageId));
+			}
+
+			row.contractId = contractPtr->GetContractId();
+			row.number = contractPtr->GetNumber();
+			row.name = contractPtr->GetName();
+			row.state = state;
+			row.granteeTenantId = granteeTenantId;
+			row.granteeName = parties[granteeIndex].tenantName;
+			row.granteeRoleName = *nameIter;
+			if (!filter.text.isEmpty()
+						&& !row.number.contains(filter.text, Qt::CaseInsensitive)
+						&& !row.name.contains(filter.text, Qt::CaseInsensitive)
+						&& !row.granteeName.contains(filter.text, Qt::CaseInsensitive)
+						&& !row.granteeRoleName.contains(filter.text, Qt::CaseInsensitive)){
+				continue;
+			}
+
+			rows.append(row);
+		}
+	}
+
+	std::sort(rows.begin(), rows.end(), [](const AllocationTargetRow& first, const AllocationTargetRow& second){
+		if (first.number != second.number){
+			return first.number < second.number;
+		}
+
+		return first.granteeName.localeAwareCompare(second.granteeName) < 0;
+	});
+
+	return true;
 }
 
 

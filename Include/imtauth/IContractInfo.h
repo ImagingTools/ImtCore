@@ -147,6 +147,11 @@ public:
 		QByteArray linkId;
 		QByteArray grantorTenantId;
 		QByteArray granteeTenantId;
+		/**
+			A role of the grantor whose template of permissions the allocation follows (\see IPartyRoleInfo):
+			a change of the template changes the permissions. Empty for permissions chosen one by one.
+		*/
+		QByteArray templateRoleId;
 		QByteArrayList permissionIds;
 		QDateTime validFrom;
 		QDateTime validUntil;

@@ -12,6 +12,7 @@
 #include <iprm/ITextParam.h>
 
 // ImtCore includes
+#include <imtcrypt/ISecretParam.h>
 #include <imtcrypt/ISecretStore.h>
 
 
@@ -38,7 +39,8 @@ namespace imtcrypt
 class CSecretParamComp:
 			public ilog::CLoggerComponentBase,
 			virtual public iprm::ITextParam,
-			virtual public iprm::INameParam
+			virtual public iprm::INameParam,
+			virtual public ISecretParam
 {
 public:
 	typedef ilog::CLoggerComponentBase BaseClass;
@@ -46,6 +48,7 @@ public:
 	I_BEGIN_COMPONENT(CSecretParamComp);
 		I_REGISTER_INTERFACE(iprm::ITextParam);
 		I_REGISTER_INTERFACE(iprm::INameParam);
+		I_REGISTER_INTERFACE(ISecretParam);
 		I_REGISTER_INTERFACE(iser::ISerializable);
 		I_ASSIGN(m_secretStoreCompPtr, "SecretStore", "Store that keeps the secret; without it the value is kept and serialized like an ordinary parameter", false, "SecretStore");
 		I_ASSIGN(m_secretNameAttrPtr, "SecretName", "Name of the secret in the store, e.g. smtp/password", true, "");
@@ -64,6 +67,9 @@ public:
 	virtual const QString& GetName() const override;
 	virtual void SetName(const QString& name) override;
 	virtual bool IsNameFixed() const override;
+
+	// reimplemented (imtcrypt::ISecretParam)
+	virtual QByteArray GetSecretName() const override;
 
 	// reimplemented (iser::ISerializable)
 	virtual bool Serialize(iser::IArchive& archive) override;

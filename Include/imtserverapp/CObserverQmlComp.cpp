@@ -5,6 +5,9 @@
 // ImtCore includes
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/Settings.h>
 
+// ACF includes
+#include <istd/CChangeGroup.h>
+
 
 namespace imtserverapp
 {
@@ -67,12 +70,25 @@ void CObserverQmlComp::OnSettingsChanged(QString jsonData)
 		return;
 	}
 	
+	// Params are applied one by one: a refused value must not leave the ones before it applied, the persistence would write them
+	QJsonObject previousRepresentation;
+	const bool hasPreviousRepresentation = m_settingsRepresentationControllerCompPtr->GetRepresentationFromDataModel(*m_settingsCompPtr, previousRepresentation);
+
+	istd::CChangeGroup changeGroup(m_settingsCompPtr.GetPtr());
+
 	if (m_settingsRepresentationControllerCompPtr->GetDataModelFromRepresentation(jsonDocument.object(), *m_settingsCompPtr)){
 		QMetaObject::invokeMethod(quickItem, "settingsSaved");
+
+		return;
 	}
-	else{
-		QMetaObject::invokeMethod(quickItem, "settingsSaveFailed");
+
+	SendErrorMessage(0, QStringLiteral("The settings were not saved: a value was refused"));
+
+	if (!hasPreviousRepresentation || !m_settingsRepresentationControllerCompPtr->GetDataModelFromRepresentation(previousRepresentation, *m_settingsCompPtr)){
+		SendCriticalMessage(0, QStringLiteral("The settings could not be restored after a failed save"));
 	}
+
+	QMetaObject::invokeMethod(quickItem, "settingsSaveFailed");
 }
 
 

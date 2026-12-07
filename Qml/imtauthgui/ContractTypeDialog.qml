@@ -11,7 +11,7 @@ import imtauthgui 1.0
  *
  * Creates or changes a type of contracts (ContractTypeView, its parts on the pages of a MultiPageView).
  * The dialog stays open until the server has stored the type, a refused one is shown and can be corrected.
- * An archived type is restored here; a system type is shown read only.
+ * An archived type is restored here; of a system type the organization changes only its own roles of the parties.
  */
 Dialog {
 	id: typeDialog
@@ -30,7 +30,7 @@ Dialog {
 
 	readonly property var __type: typeDialog.__findType(typeDialog.itemId)
 	readonly property bool __isEditable: typeDialog.canEdit
-		&& (typeDialog.__type === null || (!typeDialog.__type.isSystem && typeDialog.__type.ownerTenantId === typeDialog.tenantId))
+		&& (typeDialog.__type === null || typeDialog.__type.isSystem === true || typeDialog.__type.ownerTenantId === typeDialog.tenantId)
 	readonly property bool __isArchived: typeDialog.__type !== null && typeDialog.__type.isArchived === true
 	property bool __isSaving: false
 

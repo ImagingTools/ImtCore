@@ -52,6 +52,7 @@
         <Element ComponentName="CrossTenantMessageNotificationPublisher" X="1650" Y="1350" Note=""/>
         <Element ComponentName="Demultiplexer" X="150" Y="1550" Note=""/>
         <Element ComponentName="SlaveSubscriberController" X="450" Y="1550" Note=""/>
+        <Element ComponentName="PartyRoleTemplateSync" X="750" Y="1550" Note=""/>
     </PositionMap>
     <EmbeddedRegistries/>
 </Acf>

@@ -10,7 +10,9 @@
 #include <ilog/TLoggerCompWrap.h>
 #include <ifile/IFileNameParam.h>
 #include <iprm/INameParam.h>
-#include <iprm/ITextParam.h>
+
+// ACF-Solutions includes
+#include <imeas/INumericValue.h>
 
 // ImtCore includes
 #include <imtauth/IJwtSessionController.h>
@@ -62,7 +64,7 @@ private:
 	int GetJwtLifetime() const;
 	int GetRefreshTokenLifetime() const;
 	/// A positive whole number of seconds of the setting, or the attribute.
-	static int GetLifetime(const iprm::ITextParam* paramPtr, int attributeValue);
+	static int GetLifetime(const imeas::INumericValue* paramPtr, int attributeValue);
 	/**
 		A refresh token rotated before. While its successor is unused it gives the current tokens of its session again: the answer
 		to it may have been lost, or another client of the session refreshed at the same time. A token whose successor was rotated
@@ -78,8 +80,8 @@ private:
 	I_FACT(imtauth::ISession, m_sessionFactoryCompPtr);
 	I_ATTR(int, m_refreshTokenLifetimeAttrPtr);
 	I_ATTR(int, m_jwtLifetimeAttrPtr);
-	I_REF(iprm::ITextParam, m_refreshTokenLifetimeParamCompPtr);
-	I_REF(iprm::ITextParam, m_jwtLifetimeParamCompPtr);
+	I_REF(imeas::INumericValue, m_refreshTokenLifetimeParamCompPtr);
+	I_REF(imeas::INumericValue, m_jwtLifetimeParamCompPtr);
 	I_ATTR(int, m_reuseLeewayAttrPtr);
 
 	// Serializes refresh-token rotation so that two concurrent refresh calls

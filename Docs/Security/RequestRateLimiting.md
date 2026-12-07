@@ -24,7 +24,8 @@ slows down password and code guessing across many accounts, and floods from one 
   checked as it is.
   The server frameworks list `Authorization`, `UserToken`, the MFA operations,
   `ChangePassword`, `RegisterUser`, `CreateSuperuser`, `SendEmailCode`, `CheckEmailCode`
-  and `CheckEmail`.
+  `CheckEmail` and `RequestServerEnrollment` (the registration of a server, see
+  [ServerTokens.md](ServerTokens.md)).
 - A limit of 0 switches that counter off.
 
 ## Client address
@@ -41,6 +42,14 @@ slows down password and code guessing across many accounts, and floods from one 
   clients cannot choose their own address.
 - IPv4 mapped into IPv6 counts as the IPv4 address. An IPv6 client counts per `/64` network,
   so a host cannot escape its limit by changing the address inside its network.
+
+## Lists in the settings
+
+`TrustedProxies` and `RequestRateLimitExemptClients` are fixed attributes. To change them in
+the settings, set the references `TrustedProxiesParam` and `RequestRateLimitExemptClientsParam`
+to an `iprm::ITextParam`: the text takes precedence over the attribute, holds addresses
+separated by line breaks, spaces, commas or semicolons, and is read again when it changes,
+without a restart. Entries that are no address are ignored.
 
 ## Product servers
 
@@ -72,9 +81,11 @@ from then on, so a flood of new addresses does not scan it for each request.
 In `ImtHttpServerVoce/HttpServerFramework` and `WebSocketServerFramework` the worker
 handler is wrapped by `RateLimitedHandler`. Exported settings:
 `RequestRateLimitEnabled`, `RequestRateLimitEnabledParam`, `RequestRateLimitGeneral`,
-`RequestRateLimitSensitive`, `RequestRateLimitExemptClients`, `TrustedProxies`.
+`RequestRateLimitSensitive`, `RequestRateLimitExemptClients`,
+`RequestRateLimitExemptClientsParam`, `TrustedProxies`, `TrustedProxiesParam`.
 `ImtHttpServerVoce/AuthorizableServerFramework` exports `RequestRateLimitEnabled`,
-`RequestRateLimitEnabledParam`, `RequestRateLimitExemptClients` and `TrustedProxies` for both
+`RequestRateLimitEnabledParam`, `RequestRateLimitExemptClients`,
+`RequestRateLimitExemptClientsParam`, `TrustedProxies` and `TrustedProxiesParam` for both
 of its servers.
 
 Tests: `Tests/RateLimitTest`.

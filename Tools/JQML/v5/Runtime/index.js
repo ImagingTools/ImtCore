@@ -1,6 +1,6 @@
 // The runtime, exposed as window.JQ: the QML types by name and what generated code calls.
 const engine = require('./Core/engine')
-const { defineType } = require('./Core/type')
+const { defineType, scopedView } = require('./Core/type')
 const { QtObject, GroupObject, QtBinding } = require('./Core/QtObject')
 const { setRootProvider } = require('./Core/Resources')
 const { Qt } = require('./Qt/Qt')
@@ -134,17 +134,19 @@ function forward(source, sourceSignal, target, targetSignal){
     engine.connect(source, sourceSignal, (a, b) => engine.emit(target, targetSignal, a, b))
 }
 
-function forwardAliasProperty(source, name, target, targetSignal){
+// scopeClass: the type of the file of the alias when source is the root of its component and a derived type declares
+// the property again (scopedView)
+function forwardAliasProperty(source, name, target, targetSignal, scopeClass){
     if(!source?.constructor?.$type) return
     // In Qt a font subproperty shares the notifier of the enclosing QFont.
     const font = source instanceof Font
     if(font) source.$valueAliasObserved = true
-    const signal = font ? Font.SIGNAL_valueChanged : source.constructor.$type.signalByName.get(name + 'Changed')
+    const signal = font ? Font.SIGNAL_valueChanged : (scopeClass || source.constructor).$type.signalByName.get(name + 'Changed')
     if(signal !== undefined) forward(source, signal, target, targetSignal)
 }
 
-function aliasTarget(target, name, forList = false){
-    let prop = target.constructor.$type.propByName.get(name)
+function aliasTarget(target, name, forList = false, scopeClass = null){
+    let prop = (scopeClass || target.constructor).$type.propByName.get(name)
     if(forList){
         if(prop?.kind === 'list') return [target, name, true]
         return target.constructor.$listAliases?.[name]?.(target) || target.constructor.$aliases?.[name]?.(target, true)
@@ -466,7 +468,7 @@ function csetm(obj, key, name, v){
 }
 
 const JQ = {
-    cset, csetm, qsTrIn, forward, forwardAliasProperty, bindAlias, aliasTarget, aliasFieldTarget, readAliasField, writeAliasField, handleGroup, callCreateQmlObject, files, scripts, script, si, sis, moduleScripts, make: engine.make, inContext: engine.inContext, callCreateComponent, sctx, sctxValue, sset, singleton, defineMethod, defaultParent, defaultAssign, aliasAssign, ownValue, ctx, ctxValue, mctx, mrole, as, ns, qmlModule, subAssign, rootContext,
+    sv: scopedView, cset, csetm, qsTrIn, forward, forwardAliasProperty, bindAlias, aliasTarget, aliasFieldTarget, readAliasField, writeAliasField, handleGroup, callCreateQmlObject, files, scripts, script, si, sis, moduleScripts, make: engine.make, inContext: engine.inContext, callCreateComponent, sctx, sctxValue, sset, singleton, defineMethod, defaultParent, defaultAssign, aliasAssign, ownValue, ctx, ctxValue, mctx, mrole, as, ns, qmlModule, subAssign, rootContext,
     engine, defineType, create,
     batch: engine.batch,
     stats: engine.stats,
@@ -491,7 +493,7 @@ const JQ = {
         StandardPaths: require('./QtCore/StandardPaths').StandardPaths,
         ...require('./QtQuick/Path'),
         ...(({ Shape, ShapePath, ShapeGradient, LinearGradient, RadialGradient, ConicalGradient }) => ({ Shape, ShapePath, ShapeGradient, LinearGradient, RadialGradient, ConicalGradient }))(require('./QtQuick/Shapes')),
-        ...(({ PointerDevice, PointerHandler, HoverHandler, DragHandler }) => ({ PointerDevice, PointerHandler, HoverHandler, DragHandler }))(require('./QtQuick/PointerHandlers')),
+        ...(({ PointerDevice, PointerHandler, HoverHandler, DragHandler, WheelHandler }) => ({ PointerDevice, PointerHandler, HoverHandler, DragHandler, WheelHandler }))(require('./QtQuick/PointerHandlers')),
         ...(({ PlaceholderText, ColorImage, IconImage, IconLabel, PaddedRectangle, ColorType }) => ({ PlaceholderText, ColorImage, IconImage, IconLabel, PaddedRectangle, Color: ColorType }))(require('./QtQuick/Controls/impl')),
         MultiEffect: require('./QtQuick/Effects').MultiEffect, ShaderEffectSource: require('./QtQuick/Effects').ShaderEffectSource,
         ...(({ SortFilterProxyModel, ValueFilter, FunctionFilter, RoleSorter, StringSorter, FunctionSorter }) => ({ SortFilterProxyModel, ValueFilter, FunctionFilter, RoleSorter, StringSorter, FunctionSorter }))(require('./QtQml/Models/SortFilterProxyModel')),
@@ -516,6 +518,8 @@ const JQ = {
     shortcut: require('./QtQuick/Shortcut'),
     flickable: require('./QtQuick/Flickable'),
     translations: require('./Core/Translations'),
+    // the translation catalogs the compiler embeds into a bundle (compiler/translations.js)
+    addTranslations: Translations.addEmbedded,
     textLayout: require('./QtQuick/TextLayout'),
     QtObject, GroupObject, Item, Anchors, Rectangle, Text, MouseArea, Column, Row, Component, Timer, FocusScope,
 }

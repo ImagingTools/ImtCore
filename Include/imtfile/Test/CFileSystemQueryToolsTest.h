@@ -19,6 +19,7 @@ class CFileSystemQueryToolsTest: public QObject
 private slots:
 	void ContainersComeFirstInEveryOrderTest();
 	void SortBySizeAndDateTest();
+	void FoldersSortBySizeTest();
 	void DrivesSortByCapacityTest();
 	void NameFilterTest_data();
 	void NameFilterTest();

@@ -46,6 +46,8 @@ Item {
 
 	signal beginUpdate();
 	signal endUpdate();
+	// The headers or the elements could not be loaded, with the reason
+	signal loadFailed(string message);
 
 	Component {
 		id: selectionParamsComp
@@ -133,6 +135,15 @@ Item {
 		getCollectionHeaders()
 	}
 	
+	// The view shows the reason in place of an empty list; a list with rows keeps them and gets a popup
+	function reportLoadFailure(message){
+		if (root.elementsModel && root.elementsModel.getItemsCount() > 0){
+			PopupManager.addErrorMessage(message, true)
+		}
+
+		root.loadFailed(message)
+	}
+
 	function getCollectionHeaders(){
 		root.beginUpdate();
 		getCollectionHeadersInput.m_collectionId = collectionId
@@ -553,6 +564,11 @@ Item {
 			}
 		}
 
+		function onError(message, type){
+			root.reportLoadFailure(message)
+			getCollectionHeadersRequest.finished(-1)
+		}
+
 		// HTTP headers
 		function getHeaders(){
 			return root.getHeaders();
@@ -588,6 +604,10 @@ Item {
 		id: elementsGqlModel;
 		gqlCommandId: root.gqlGetListCommandId;
 		permissionPath: root.permissionPaths[gqlCommandId] || ""
+
+		function onError(message, type){
+			root.reportLoadFailure(message)
+		}
 		
 		function createQueryParams(query, params){
 			var viewParams = Gql.GqlObject("viewParams");
