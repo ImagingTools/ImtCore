@@ -113,12 +113,8 @@ QByteArray CNotificationDbDelegateComp::GetSelectionQuery(
 	}
 
 	iprm::TParamsPtr<imtbase::IComplexCollectionFilter> complexFilterParamPtr(paramsPtr, QByteArrayLiteral("ComplexFilter"), false);
-	iprm::TParamsPtr<imtbase::ICollectionFilter> collectionFilterParamPtr(paramsPtr, QByteArrayLiteral("Filter"), false);
 	if (complexFilterParamPtr.IsValid()){
 		CreateSortQuery(*complexFilterParamPtr, sortQuery);
-	}
-	else if (collectionFilterParamPtr.IsValid()){
-		CreateSortQuery(*collectionFilterParamPtr, sortQuery);
 	}
 
 	if (sortQuery.isEmpty()){
@@ -246,14 +242,6 @@ bool CNotificationDbDelegateComp::CreateObjectFilterQuery(const imtbase::IComple
 }
 
 
-bool CNotificationDbDelegateComp::CreateTextFilterQuery(const imtbase::ICollectionFilter& collectionFilter, QString& textFilterQuery) const
-{
-	textFilterQuery = CreateSearchQuery(collectionFilter.GetTextFilter());
-
-	return true;
-}
-
-
 bool CNotificationDbDelegateComp::CreateTextFilterQuery(const imtbase::IComplexCollectionFilter& collectionFilter, QString& textFilterQuery) const
 {
 	textFilterQuery = CreateSearchQuery(collectionFilter.GetTextFilter());
@@ -303,20 +291,6 @@ QString CNotificationDbDelegateComp::CreateAdditionalFiltersQuery(const iprm::IP
 	return QStringLiteral(
 				R"("ProductId" IN ('%1', '') AND "TenantId" IN ('%2', '') AND "RecipientId" = '%3')")
 				.arg(productId, tenantId, SqlEncode(QString::fromUtf8(userId)));
-}
-
-
-bool CNotificationDbDelegateComp::CreateSortQuery(const imtbase::ICollectionFilter& collectionFilter, QString& sortQuery) const
-{
-	sortQuery.clear();
-
-	const QByteArrayList sortingInfoIds = collectionFilter.GetSortingInfoIds();
-	const imtbase::ICollectionFilter::SortingOrder sortingOrder = collectionFilter.GetSortingOrder();
-	if (!sortingInfoIds.isEmpty() && sortingOrder != imtbase::ICollectionFilter::SO_NO_ORDER){
-		sortQuery = CreateOrderQuery(sortingInfoIds.first(), sortingOrder == imtbase::ICollectionFilter::SO_ASC);
-	}
-
-	return true;
 }
 
 

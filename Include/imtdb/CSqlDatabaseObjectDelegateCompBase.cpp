@@ -160,18 +160,9 @@ QByteArray CSqlDatabaseObjectDelegateCompBase::GetSelectionQuery(
 			return QByteArray();
 		}
 
-		iprm::IParamsSet::Ids paramIds = selectionParamsPtr->GetParamIds();
-		if (paramIds.contains(QByteArrayLiteral("ComplexFilter"))){
-			iprm::TParamsPtr<imtbase::IComplexCollectionFilter> complexFilterParamPtr(selectionParamsPtr.GetPtr(), QByteArrayLiteral("ComplexFilter"));
-			if (!CreateSortQuery(*complexFilterParamPtr, sortQuery)){
-				return QByteArray();
-			}
-		}
-		else if (paramIds.contains(QByteArrayLiteral("Filter"))){
-			iprm::TParamsPtr<imtbase::ICollectionFilter> collectionFilterParamPtr(selectionParamsPtr.GetPtr(), QByteArrayLiteral("Filter"));
-			if (!CreateSortQuery(*collectionFilterParamPtr, sortQuery)){
-				return QByteArray();
-			}
+		iprm::TParamsPtr<imtbase::IComplexCollectionFilter> complexFilterParamPtr(selectionParamsPtr.GetPtr(), QByteArrayLiteral("ComplexFilter"), false);
+		if (complexFilterParamPtr.IsValid() && !CreateSortQuery(*complexFilterParamPtr, sortQuery)){
+			return QByteArray();
 		}
 	}
 
@@ -530,20 +521,8 @@ bool CSqlDatabaseObjectDelegateCompBase::CreateFilterQuery(const iprm::IParamsSe
 }
 
 
-bool CSqlDatabaseObjectDelegateCompBase::CreateTableFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
+bool CSqlDatabaseObjectDelegateCompBase::CreateTableFilterConditions(const iprm::IParamsSet& /*filterParams*/, QStringList& /*conditions*/) const
 {
-	iprm::TParamsPtr<imtbase::ICollectionFilter> collectionFilterParamPtr(&filterParams, QByteArrayLiteral("Filter"), false);
-	if (!collectionFilterParamPtr.IsValid()){
-		return true;
-	}
-
-	QString textFilterQuery;
-	if (!CreateTextFilterQuery(*collectionFilterParamPtr, textFilterQuery)){
-		return false;
-	}
-
-	conditions << textFilterQuery;
-
 	return true;
 }
 
@@ -554,32 +533,6 @@ bool CSqlDatabaseObjectDelegateCompBase::CreateObjectFilterQuery(const imtbase::
 	const QString entityIdExpression = IsSqliteDriver() ? idColumn : idColumn + QStringLiteral("::text");
 
 	filterQuery = CreateComplexFilterQuery(collectionFilter, entityIdExpression);
-
-	return true;
-}
-
-
-bool CSqlDatabaseObjectDelegateCompBase::CreateTextFilterQuery(
-			const imtbase::ICollectionFilter& collectionFilter,
-			QString& textFilterQuery) const
-{
-	QByteArrayList filteringColumnIds = collectionFilter.GetFilteringInfoIds();
-	if (filteringColumnIds.isEmpty()){
-		return true;
-	}
-
-	QString textFilter = collectionFilter.GetTextFilter();
-	if (textFilter.isEmpty()){
-		return true;
-	}
-
-	QString encodedFilter = SqlEncode(textFilter);
-	textFilterQuery = QStringLiteral(R"("%1" ILIKE '%%2%')").arg(filteringColumnIds.first(), encodedFilter);
-
-	for (int i = 1; i < filteringColumnIds.count(); ++i){
-		textFilterQuery += QStringLiteral(" OR ");
-		textFilterQuery += QStringLiteral(R"("%1" ILIKE '%%2%')").arg(filteringColumnIds[i], encodedFilter);
-	}
 
 	return true;
 }
@@ -653,37 +606,6 @@ bool CSqlDatabaseObjectDelegateCompBase::CreateTimeFilterQuery(const imtbase::IT
 QString CSqlDatabaseObjectDelegateCompBase::GetCreationTimeColumn() const
 {
 	return QString();
-}
-
-
-bool CSqlDatabaseObjectDelegateCompBase::CreateSortQuery(
-			const imtbase::ICollectionFilter& collectionFilter,
-			QString& sortQuery) const
-{
-	QByteArray columnId;
-	QByteArray sortOrder;
-
-	const QByteArrayList sortingInfoIds = collectionFilter.GetSortingInfoIds();
-	if (!sortingInfoIds.isEmpty()){
-		columnId = sortingInfoIds.first();
-	}
-
-	switch (collectionFilter.GetSortingOrder()){
-	case imtbase::ICollectionFilter::SO_ASC:
-		sortOrder = QByteArrayLiteral("ASC");
-		break;
-	case imtbase::ICollectionFilter::SO_DESC:
-		sortOrder = QByteArrayLiteral("DESC");
-		break;
-	default:
-		break;
-	}
-
-	if (!columnId.isEmpty() && !sortOrder.isEmpty()){
-		sortQuery = QStringLiteral(R"(ORDER BY "%1" %2)").arg(columnId, sortOrder);
-	}
-
-	return true;
 }
 
 

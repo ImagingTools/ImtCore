@@ -17,7 +17,6 @@
 #include <iprm/ITextParam.h>
 #include <iprm/CParamsSet.h>
 #include <iprm/TParamsPtr.h>
-#include <imtbase/ICollectionFilter.h>
 #include <imtbase/IComplexCollectionFilter.h>
 #include <imtdb/CDatabaseEngineComp.h>
 #include <imtdb/imtdb.h>
@@ -428,18 +427,9 @@ QByteArray CTenantDbDelegateComp::GetSelectionQuery(
 			return QByteArray();
 		}
 
-		iprm::IParamsSet::Ids paramIds = selectionParamsPtr->GetParamIds();
-		if (paramIds.contains("ComplexFilter")){
-			iprm::TParamsPtr<imtbase::IComplexCollectionFilter> complexFilterParamPtr(selectionParamsPtr.GetPtr(), "ComplexFilter");
-			if (!CreateSortQuery(*complexFilterParamPtr, sortQuery)){
-				return QByteArray();
-			}
-		}
-		else if (paramIds.contains("Filter")){
-			iprm::TParamsPtr<imtbase::ICollectionFilter> collectionFilterParamPtr(selectionParamsPtr.GetPtr(), "Filter");
-			if (!CreateSortQuery(*collectionFilterParamPtr, sortQuery)){
-				return QByteArray();
-			}
+		iprm::TParamsPtr<imtbase::IComplexCollectionFilter> complexFilterParamPtr(selectionParamsPtr.GetPtr(), QByteArrayLiteral("ComplexFilter"), false);
+		if (complexFilterParamPtr.IsValid() && !CreateSortQuery(*complexFilterParamPtr, sortQuery)){
+			return QByteArray();
 		}
 	}
 

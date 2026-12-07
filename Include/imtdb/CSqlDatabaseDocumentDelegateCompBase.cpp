@@ -23,7 +23,6 @@
 
 // ImtCore includes
 #include <imtbase/imtbase.h>
-#include <imtbase/ICollectionFilter.h>
 #include <imtdb/CComplexCollectionFilterConverter.h>
 #include <imtdb/imtdb.h>
 #include <imtcol/IObjectTypeIdFilter.h>
@@ -1835,39 +1834,6 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreatePaginationQuery(int offset, int
 		}
 		else{
 			paginationQuery = QStringLiteral("OFFSET %1 ROWS FETCH NEXT %2 ROWS ONLY").arg(QString::number(offset), QString::number(count)).toUtf8();
-		}
-	}
-
-	return true;
-}
-
-
-bool CSqlDatabaseDocumentDelegateCompBase::CreateSortQuery(const imtbase::ICollectionFilter& collectionFilter, QString& sortQuery) const
-{
-	QByteArray columnId;
-	QByteArray sortOrder;
-
-	if (!collectionFilter.GetSortingInfoIds().isEmpty()){
-		columnId = collectionFilter.GetSortingInfoIds().constFirst();
-	}
-
-	switch (collectionFilter.GetSortingOrder()){
-	case imtbase::ICollectionFilter::SO_ASC:
-		sortOrder = QByteArrayLiteral("ASC");
-		break;
-	case imtbase::ICollectionFilter::SO_DESC:
-		sortOrder = QByteArrayLiteral("DESC");
-		break;
-	default:
-		break;
-	}
-
-	if (!columnId.isEmpty() && !sortOrder.isEmpty()){
-		if (columnId == s_lastModifiedColumn || columnId == s_addedColumn || columnId == s_nameColumn || columnId == s_descriptionColumn || columnId == s_typeIdColumn){
-			sortQuery = QStringLiteral(R"(ORDER BY root."%1" %2)").arg(columnId, sortOrder);
-		}
-		else{
-			sortQuery = QStringLiteral("ORDER BY %1 %2").arg(CreateJsonExtractSql(QStringLiteral(R"(root."%1")").arg(s_dataMetaInfoColumn), columnId), sortOrder);
 		}
 	}
 

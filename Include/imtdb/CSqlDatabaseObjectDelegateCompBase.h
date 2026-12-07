@@ -128,13 +128,12 @@ protected:
 	*/
 	virtual bool CreateFilterQuery(const iprm::IParamsSet& filterParams, QString& filterQuery) const;
 	/**
-		The conditions that the kind of table defines. A plain table applies the text of the "Filter" parameter to its
-		columns; the document table replaces it by the conditions of the documents (state, organization, ...).
+		The conditions that the kind of table defines. A plain table has none; the document table adds the conditions of the
+		documents (state, organization, ...).
 		Only a delegate of another kind of table overrides it: a delegate of a single table uses CreateAdditionalFiltersQuery().
 	*/
 	virtual bool CreateTableFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const;
 	virtual bool CreateObjectFilterQuery(const imtbase::IComplexCollectionFilter& collectionFilter, QString& filterQuery) const;
-	virtual bool CreateTextFilterQuery(const imtbase::ICollectionFilter& collectionFilter, QString& textFilterQuery) const;
 	virtual bool CreateTextFilterQuery(const imtbase::IComplexCollectionFilter& collectionFilter, QString& textFilterQuery) const;
 	virtual bool CreateTimeFilterQuery(const imtbase::ITimeFilterParam& timeFilter, QString& timeFilterQuery, const QString& timeFieldId = QStringLiteral(R"(root1."TimeStamp")")) const;
 	virtual QString CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const;
@@ -144,7 +143,6 @@ protected:
 		the time filter selects every object.
 	*/
 	virtual QString GetCreationTimeColumn() const;
-	virtual bool CreateSortQuery(const imtbase::ICollectionFilter& collectionFilter, QString& sortQuery) const;
 	virtual bool CreateSortQuery(const imtbase::IComplexCollectionFilter& collectionFilter, QString& sortQuery) const;
 	virtual QString EncodeTextArgument(const QString& argument) const;
 	virtual bool CreateTableIfNeeded();
