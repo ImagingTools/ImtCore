@@ -55,6 +55,10 @@ Item {
 	// Rows that come with a 'tags' list show it as chips after the text of one column:
 	// itemTagsHeaderId, or the first column without its own content that is not a link.
 	property bool showItemTags: true
+	//! Allows removing tags by the cross of a chip in the table and in the meta info panel.
+	property bool itemTagsRemovable: true
+	//! Item tag chips (and the overflow tooltip) are shown as full pills with names.
+	property bool itemTagsExpanded: true
 	property string itemTagsHeaderId: ""
 
 	property alias canResetFilters: container.canResetFilters;
@@ -78,6 +82,18 @@ Item {
 	signal tableViewParamsAccepted();
 
 	signal commandActivated(string commandId);
+
+	//! A cross of a tag chip in a row was clicked; the owner removes the tag from the entity.
+	signal itemTagRemoveRequested(string entityId, string tagId)
+
+	// The entity ID whose metadata is currently shown in the meta info panel, the ID of the currently
+	// selected entity (when exactly one is selected), and - while a request is outstanding - the ID of
+	// the next entity to request once the current request completes. Kept in sync so tag removal in
+	// the panel never targets an entity other than the one whose metadata is actually displayed.
+	property string displayedMetaInfoEntityId: ""
+	property string selectedSingleId: ""
+	property string pendingMetaInfoEntityId: ""
+	property string queuedMetaInfoEntityId: ""
 	
 	LocalizationEvent {
 		onLocalizationChanged: {
@@ -253,11 +269,44 @@ Item {
 	Component {
 		id: itemTagsCellComp
 
-		TableCellTagsDelegate {}
+		TableCellTagsDelegate {
+			tagsRemovable: root.itemTagsRemovable
+			tagsExpanded: root.itemTagsExpanded
+
+			onTagRemoveRequested: {
+				root.itemTagRemoveRequested(entityId, tagId)
+			}
+		}
 	}
 
 	function getSelectedIds(){
 		return container.getSelectedIds()
+	}
+
+	function refreshMetaInfo(){
+		let ids = root.getSelectedIds()
+		if (root.dataController && root.visibleMetaInfo && ids && ids.length === 1){
+			root.requestObjectMetaInfo(ids[0], false)
+		}
+	}
+
+	// Serializes getObjectMetaInfo() requests so that a response can always be attributed to the
+	// entity it was requested for, rather than to whatever happens to be selected when it arrives.
+	function requestObjectMetaInfo(entityId, showLoading){
+		if (!root.dataController){
+			return
+		}
+
+		if (root.pendingMetaInfoEntityId !== ""){
+			root.queuedMetaInfoEntityId = String(entityId)
+			return
+		}
+
+		root.pendingMetaInfoEntityId = String(entityId)
+		if (showLoading){
+			collectionMetaInfo.startLoading()
+		}
+		root.dataController.getObjectMetaInfo(entityId)
 	}
 	
 	function hasActiveFilter(){
@@ -314,12 +363,11 @@ Item {
 		
 		function onSelectionChanged(ids, indexes){
 			root.selectionChanged(ids, indexes);
-			
-			if (root.dataController){
-				if (root.visibleMetaInfo && ids.length === 1){
-					collectionMetaInfo.startLoading()
-					root.dataController.getObjectMetaInfo(ids[0])
-				}
+
+			root.selectedSingleId = ids.length === 1 ? String(ids[0]) : "";
+
+			if (root.visibleMetaInfo && ids.length === 1){
+				root.requestObjectMetaInfo(ids[0], true)
 			}
 
 			collectionMetaInfo.contentVisible = ids.length === 1;
@@ -379,11 +427,9 @@ Item {
 
 				if(root.visibleMetaInfo ){
 					let ids = container.selectionManager.selectedIds
-					if (root.dataController){
-						if (ids.length === 1){
-							collectionMetaInfo.startLoading()
-							root.dataController.getObjectMetaInfo(ids[0])
-						}
+					root.selectedSingleId = ids.length === 1 ? String(ids[0]) : "";
+					if (ids.length === 1){
+						root.requestObjectMetaInfo(ids[0], true)
 					}
 					collectionMetaInfo.contentVisible = ids.length === 1;
 					additionalInformation.visible = root.visibleMetaInfo && ids.length === 0;
@@ -405,12 +451,28 @@ Item {
 			}
 
 			function onObjectMetaInfoReceived(metaInfoData){
+				root.displayedMetaInfoEntityId = root.pendingMetaInfoEntityId
+				root.pendingMetaInfoEntityId = ""
+
 				collectionMetaInfo.elementMetaInfo = metaInfoData
 				collectionMetaInfo.stopLoading()
+
+				if (root.queuedMetaInfoEntityId !== ""){
+					let nextEntityId = root.queuedMetaInfoEntityId
+					root.queuedMetaInfoEntityId = ""
+					root.requestObjectMetaInfo(nextEntityId, true)
+				}
 			}
 
 			function onObjectMetaInfoReceiveFailed(message){
+				root.pendingMetaInfoEntityId = ""
 				collectionMetaInfo.stopLoading()
+
+				if (root.queuedMetaInfoEntityId !== ""){
+					let nextEntityId = root.queuedMetaInfoEntityId
+					root.queuedMetaInfoEntityId = ""
+					root.requestObjectMetaInfo(nextEntityId, true)
+				}
 			}
 			
 			function onHeadersReceived(headers){
@@ -642,11 +704,18 @@ Item {
 		anchors.right: parent.right;
 
 		width: visible ? root.metaInfoWidth : 0;
-		height: parent.height;
+		height: Math.max(0, parent.height - container.viewContentY);
 
 		visible: root.visibleMetaInfo;
+		tagsRemovable: root.itemTagsRemovable && root.displayedMetaInfoEntityId !== "" && root.displayedMetaInfoEntityId === root.selectedSingleId;
+
+		onTagRemoveRequested: {
+			if (root.displayedMetaInfoEntityId !== "" && root.displayedMetaInfoEntityId === root.selectedSingleId){
+				root.itemTagRemoveRequested(root.displayedMetaInfoEntityId, tagId)
+			}
+		}
 	}
-	
+
 	Rectangle {
 		id: additionalInformation;
 		
