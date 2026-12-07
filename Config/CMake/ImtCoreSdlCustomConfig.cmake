@@ -382,6 +382,7 @@ function (ImtCorePruneRemovedSdlQml QML_DIR)
 
 	file(GLOB DEP_FILES "${QML_DIR}/*.depfile")
 
+	set(REMOVED_DEP_FILES)
 	set(REMOVED_MODULE_DIRS)
 	foreach (DEP_FILE ${DEP_FILES})
 		get_filename_component(DEP_SCHEMA_NAME "${DEP_FILE}" NAME_WE)
@@ -394,42 +395,68 @@ function (ImtCorePruneRemovedSdlQml QML_DIR)
 		string(REPLACE "\\ " " " DEP_FIRST_LINE "${DEP_FIRST_LINE}")
 		if (DEP_FIRST_LINE MATCHES "^(.+)/[^/]+\\.qrc[ \t]*:")
 			cmake_path(NORMAL_PATH CMAKE_MATCH_1 OUTPUT_VARIABLE MODULE_DIR)
+			string(REGEX REPLACE "/$" "" MODULE_DIR "${MODULE_DIR}")
 			cmake_path(GET MODULE_DIR PARENT_PATH MODULE_PARENT_DIR)
 			# only a module folder directly in the QML folder, never the QML folder itself or anything outside it
 			if (MODULE_PARENT_DIR STREQUAL NORMAL_QML_DIR)
-				file(REMOVE_RECURSE "${MODULE_DIR}")
 				list(APPEND REMOVED_MODULE_DIRS "${MODULE_DIR}")
 			endif()
 		endif()
-		file(REMOVE "${DEP_FILE}")
-
-		message(STATUS "SDL QML: removed the output of the deleted schema '${DEP_SCHEMA_NAME}' in '${QML_DIR}'")
+		list(APPEND REMOVED_DEP_FILES "${DEP_FILE}")
 	endforeach()
 
+	if (NOT REMOVED_DEP_FILES)
+		return()
+	endif()
+
+	# the manifest is validated before anything is deleted: the depfiles are kept until it can be updated, so the cleanup is retried
 	set(GENERATION_INFO_PATH "${QML_DIR}/generation_info.json")
-	if (NOT REMOVED_MODULE_DIRS OR NOT EXISTS "${GENERATION_INFO_PATH}")
-		return()
-	endif()
-
-	file(READ "${GENERATION_INFO_PATH}" GENERATION_INFO)
-	string(JSON DIRS_COUNT ERROR_VARIABLE JSON_ERROR LENGTH "${GENERATION_INFO}" "dirs")
-	if (JSON_ERROR)
-		# unreadable: keep it as is, the generator rewrites only the entries of the schemas it runs for
-		message(WARNING "SDL QML: unable to read '${GENERATION_INFO_PATH}': ${JSON_ERROR}")
-		return()
-	endif()
-
-	math(EXPR DIR_INDEX "${DIRS_COUNT} - 1")
-	while (DIR_INDEX GREATER_EQUAL 0)
-		string(JSON LISTED_DIR GET "${GENERATION_INFO}" "dirs" ${DIR_INDEX})
-		cmake_path(NORMAL_PATH LISTED_DIR)
-		if (LISTED_DIR IN_LIST REMOVED_MODULE_DIRS)
-			string(JSON GENERATION_INFO REMOVE "${GENERATION_INFO}" "dirs" ${DIR_INDEX})
+	set(UPDATE_GENERATION_INFO FALSE)
+	# 'if (EXISTS)' reports an unreadable file as missing, the glob does not
+	file(GLOB GENERATION_INFO_FOUND LIST_DIRECTORIES true "${GENERATION_INFO_PATH}")
+	if (REMOVED_MODULE_DIRS AND GENERATION_INFO_FOUND)
+		execute_process(
+			COMMAND "${CMAKE_COMMAND}" -E cat "${GENERATION_INFO_PATH}"
+			OUTPUT_VARIABLE GENERATION_INFO
+			ERROR_VARIABLE READ_ERROR
+			RESULT_VARIABLE READ_RESULT)
+		if (NOT READ_RESULT EQUAL 0)
+			message(WARNING "SDL QML: unable to read '${GENERATION_INFO_PATH}', the output of deleted schemas is kept: ${READ_ERROR}")
+			return()
 		endif()
-		math(EXPR DIR_INDEX "${DIR_INDEX} - 1")
-	endwhile()
 
-	file(WRITE "${GENERATION_INFO_PATH}" "${GENERATION_INFO}")
+		string(JSON DIRS_COUNT ERROR_VARIABLE JSON_ERROR LENGTH "${GENERATION_INFO}" "dirs")
+		if (JSON_ERROR)
+			message(WARNING "SDL QML: unable to parse '${GENERATION_INFO_PATH}', the output of deleted schemas is kept: ${JSON_ERROR}")
+			return()
+		endif()
+
+		math(EXPR DIR_INDEX "${DIRS_COUNT} - 1")
+		while (DIR_INDEX GREATER_EQUAL 0)
+			string(JSON LISTED_DIR GET "${GENERATION_INFO}" "dirs" ${DIR_INDEX})
+			cmake_path(NORMAL_PATH LISTED_DIR)
+			string(REGEX REPLACE "/$" "" LISTED_DIR "${LISTED_DIR}")
+			if (LISTED_DIR IN_LIST REMOVED_MODULE_DIRS)
+				string(JSON GENERATION_INFO REMOVE "${GENERATION_INFO}" "dirs" ${DIR_INDEX})
+				set(UPDATE_GENERATION_INFO TRUE)
+			endif()
+			math(EXPR DIR_INDEX "${DIR_INDEX} - 1")
+		endwhile()
+	endif()
+
+	foreach (MODULE_DIR ${REMOVED_MODULE_DIRS})
+		file(REMOVE_RECURSE "${MODULE_DIR}")
+	endforeach()
+
+	if (UPDATE_GENERATION_INFO)
+		file(WRITE "${GENERATION_INFO_PATH}" "${GENERATION_INFO}")
+	endif()
+
+	foreach (DEP_FILE ${REMOVED_DEP_FILES})
+		file(REMOVE "${DEP_FILE}")
+		get_filename_component(DEP_SCHEMA_NAME "${DEP_FILE}" NAME_WE)
+		message(STATUS "SDL QML: removed the output of the deleted schema '${DEP_SCHEMA_NAME}' in '${QML_DIR}'")
+	endforeach()
 endfunction()
 
 
