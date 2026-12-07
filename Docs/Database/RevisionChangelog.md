@@ -81,8 +81,11 @@ correctly, and it uses the fields that the generator logs today.
 
 ### Revision dialog (widgets)
 
-`imtgui::CObjectCollectionRevisionDialog` uses the generator if the view delegate has one (reference
-`DocumentChangeGenerator` of `CDocumentCollectionViewDelegateComp` and `CStandardCollectionViewDelegateComp`):
+`imtgui::CObjectCollectionRevisionDialog` uses the generator if the view delegate has one
+(`CObjectCollectionViewDelegate::SetDocumentChangeGenerator`; reference `DocumentChangeGenerator` of
+`CStandardCollectionViewDelegateComp`). `CDocumentCollectionViewDelegateComp` has no such reference: one more
+attribute exceeds the limit of MSVC for static objects in `InitStaticInfo` (error C2603), so a derived component
+sets the generator in `OnComponentCreated`.
 
 - Several revisions can be selected. **Compare** (button and context menu) shows the changes between the two selected
   revisions, from the lower to the higher revision number.

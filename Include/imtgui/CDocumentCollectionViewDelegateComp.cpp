@@ -489,7 +489,6 @@ void CDocumentCollectionViewDelegateComp::OnComponentCreated()
 
 	BaseClass2::SetMaxLengthComment(*m_maxLengthCommentAttrPtr);
 	BaseClass2::SetLengthRevisionComment(*m_maxLengthRevisionCommentAttrPtr);
-	BaseClass2::SetDocumentChangeGenerator(m_documentChangeGeneratorCompPtr.GetPtr());
 
 	SetupSummaryInformation();
 

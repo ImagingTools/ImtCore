@@ -59,7 +59,6 @@ public:
 		I_ASSIGN(m_editCommandDescriptionAttrPtr, "EditCommandDescription", "Description of the edit command", true, "Edit existing object");
 		I_ASSIGN(m_maxLengthRevisionCommentAttrPtr, "MaxLengthRevisionComment", "Maximum length of the revision comment when saving document", true, 1000);
 		I_ASSIGN(m_maxLengthCommentAttrPtr, "MaxLengthComment", "Maximum length of the document comment", true, 1000);
-		I_ASSIGN(m_documentChangeGeneratorCompPtr, "DocumentChangeGenerator", "Generator for the changes of a document, used by the revision dialog to show the changelog of a revision and to compare revisions", false, "DocumentChangeGenerator");
 	I_END_COMPONENT;
 
 	CDocumentCollectionViewDelegateComp();
@@ -228,11 +227,6 @@ private:
 		View used for showing the information about the currently selected item.
 	*/
 	I_REF(iqtgui::IGuiObject, m_informationViewCompPtr);
-
-	/**
-		Generator for the changes of a document, used by the revision dialog.
-	*/
-	I_REF(imtbase::IDocumentChangeGenerator, m_documentChangeGeneratorCompPtr);
 
 private:
 	idoc::MetaInfoPtr m_selectedMetaInfoPtr;
