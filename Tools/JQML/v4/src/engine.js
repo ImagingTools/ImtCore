@@ -15,7 +15,7 @@ import { callableHandler, parseQmlDocument } from './parser.js';
 import { scriptTail } from './debugmap.js';
 import { resolveExpressionText } from './resolve.js';
 import { scanOf } from './project.js';
-import { basename, dirname, hslaString, joinPath, normalizePath, parseColor, resolvePath, rgbaString, scaleColorValue, SCRIPT_IMPORT_RE, tintColor } from './util.js';
+import { basename, colorToString, dirname, hslaString, joinPath, normalizePath, parseColor, resolvePath, rgbaString, scaleColorValue, SCRIPT_IMPORT_RE, tintColor } from './util.js';
 
 const MAX_COMPONENT_DEPTH = 50;
 const MAX_ERRORS = 20;
@@ -490,9 +490,7 @@ function toQmlColor(value) {
 	if (value === undefined) badValue(value);
 	if (typeof value === 'string' && value.trim() !== '') {
 		try {
-			const c = parseColor(value.trim());
-			const hex = (v) => v.toString(16).padStart(2, '0');
-			return c.A === 255 ? `#${hex(c.R)}${hex(c.G)}${hex(c.B)}` : `#${hex(c.A)}${hex(c.R)}${hex(c.G)}${hex(c.B)}`;
+			return colorToString(parseColor(value.trim()));
 		} catch {
 			return '#000000';
 		}

@@ -214,11 +214,15 @@ export function toColor(value) {
 	return parseColor(value);
 }
 
-const hex2 = (v) => v.toString(16).toUpperCase().padStart(2, '0');
+const hex2 = (v) => v.toString(16).padStart(2, '0');
 
-// "#AARRGGBB", the form in which colors are returned to scripts.
+// The form in which colors are returned to scripts, as Qt names them: "#rrggbb" when opaque, "#aarrggbb" when not.
 export function colorToString(c) {
-	return `#${hex2(c.A)}${hex2(c.R)}${hex2(c.G)}${hex2(c.B)}`;
+	return colorName(c.R, c.G, c.B, c.A);
+}
+
+function colorName(r, g, b, a) {
+	return a === 255 ? `#${hex2(r)}${hex2(g)}${hex2(b)}` : `#${hex2(a)}${hex2(r)}${hex2(g)}${hex2(b)}`;
 }
 
 function hueToChannel(p, q, t) {
@@ -234,7 +238,7 @@ const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const byte = (v) => Math.round(clamp01(v) * 255);
 
 export function rgbaString(r, g, b, a = 1) {
-	return `#${hex2(byte(a))}${hex2(byte(r))}${hex2(byte(g))}${hex2(byte(b))}`;
+	return colorName(byte(r), byte(g), byte(b), byte(a));
 }
 
 export function hslaString(h, s, l, a = 1) {
