@@ -105,16 +105,6 @@
 	
 	\subsection comp_object_controllers Object Controllers
 	
-	**CLicenseControllerComp**
-	- Individual license object controller
-	- Single license CRUD operations
-	- Delegates to CLicenseCollectionControllerComp
-	
-	**CFeatureControllerComp**
-	- Individual feature object controller
-	- Single feature CRUD operations
-	- Delegates to CFeatureCollectionControllerComp
-	
 	**CProductControllerComp**
 	- Individual product object controller
 	- Single product CRUD operations

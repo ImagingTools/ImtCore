@@ -238,8 +238,6 @@ GraphQL adapter layer providing RESTful API access to licensing functionality.
 Handle bulk operations, filtering, pagination, and synchronization.
 
 **2. Object Controllers**
-- `CLicenseControllerComp` - Single license operations
-- `CFeatureControllerComp` - Single feature operations
 - `CProductControllerComp` - Single product operations
 
 Handle individual object CRUD operations.

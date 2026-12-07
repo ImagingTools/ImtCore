@@ -43,8 +43,6 @@ The **imtlicgql** module provides a GraphQL-based web API layer over the imtlic 
 | `CLicenseCollectionControllerComp` | Collection Controller | License collection CRUD |
 | `CProductCollectionControllerComp` | Collection Controller | Product collection CRUD |
 | `CAccountControllerComp` | Collection Controller | Account management |
-| `CFeatureControllerComp` | Object Controller | Single feature operations |
-| `CLicenseControllerComp` | Object Controller | Single license operations |
 | `CProductControllerComp` | Object Controller | Single product operations |
 | `CProductInfoProviderComp` | Data Provider | Product licensing queries |
 | `CFeatureDependenciesProviderComp` | Data Provider | Dependency navigation |
