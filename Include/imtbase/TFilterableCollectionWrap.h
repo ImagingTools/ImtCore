@@ -7,8 +7,9 @@
 #include <idoc/CStandardDocumentMetaInfo.h>
 
 // ImtCore includes
-#include <imtbase/ICollectionFilter.h>
+#include <imtbase/IComplexCollectionFilter.h>
 #include <imtbase/IObjectCollectionIterator.h>
+#include <imtcol/IObjectTypeIdFilter.h>
 
 
 namespace imtbase
@@ -224,13 +225,20 @@ ICollectionInfo::Ids TFilterableCollectionWrap<Base>::GetSortedElementIds(
 			const iprm::IParamsSet& filterParams) const
 {
 	ICollectionInfo::Ids retVal;
-	iprm::TParamsPtr<ICollectionFilter> filterParamPtr(&filterParams, "Filter");
+	iprm::TParamsPtr<IComplexCollectionFilter> filterParamPtr(&filterParams, QByteArrayLiteral("ComplexFilter"), false);
 	if (filterParamPtr.IsValid()){
-		ICollectionFilter::SortingOrder sortingOrder = filterParamPtr->GetSortingOrder();
-		if (sortingOrder == ICollectionFilter::SO_NO_ORDER){
-			return filteredIds;
+		// The first sorting field sorts the elements
+		IComplexCollectionFilter::SortingOrder sortingOrder = IComplexCollectionFilter::SO_NO_ORDER;
+		QByteArrayList relatedIds;
+		for (const IComplexCollectionFilter::FieldInfo& fieldInfo : filterParamPtr->GetFields()){
+			if ((fieldInfo.metaInfo.flags & IComplexCollectionFilter::SO_SORT) && (fieldInfo.metaInfo.sortingOrder != IComplexCollectionFilter::SO_NO_ORDER)){
+				sortingOrder = fieldInfo.metaInfo.sortingOrder;
+				relatedIds << fieldInfo.id;
+
+				break;
+			}
 		}
-		QByteArrayList relatedIds = filterParamPtr->GetSortingInfoIds();
+
 		if (!relatedIds.isEmpty()){
 			QList<QPair<QString, QByteArray>> listObjects;
 			for (int i = 0; i < filteredIds.count(); i++){
@@ -278,7 +286,7 @@ ICollectionInfo::Ids TFilterableCollectionWrap<Base>::GetSortedElementIds(
 				}
 			}
 			if (!listObjects.isEmpty()){
-				if (sortingOrder == ICollectionFilter::SO_ASC){
+				if (sortingOrder == IComplexCollectionFilter::SO_ASC){
 					std::sort(listObjects.begin(), listObjects.end(), [](const QPair<QString, QByteArray> &a, const QPair<QString, QByteArray> &b){
 						if(a.first.isEmpty()) {
 							return true;
@@ -326,22 +334,31 @@ ICollectionInfo::Ids TFilterableCollectionWrap<Base>::GetSortedElementIds(
 template <class Base>
 bool TFilterableCollectionWrap<Base>::IsAcceptedByFilter(const QByteArray& objectId, const iprm::IParamsSet& filterParams) const
 {
-	iprm::TParamsPtr<ICollectionFilter> filterParamPtr(&filterParams, "Filter");
-	if (filterParamPtr.IsValid()){
-		QByteArray allowedTypeId = filterParamPtr->GetObjectTypeId();
+	iprm::TParamsPtr<imtcol::IObjectTypeIdFilter> objectTypeIdFilterPtr(&filterParams, QByteArrayLiteral("ObjectTypeIdFilter"), false);
+	if (objectTypeIdFilterPtr.IsValid()){
+		QByteArray allowedTypeId = objectTypeIdFilterPtr->GetObjectTypeId();
 		if (!allowedTypeId.isEmpty()){
 			QByteArray typeId = BaseClass::GetObjectTypeId(objectId);
 			if (typeId != allowedTypeId){
 				return false;
 			}
 		}
+	}
 
+	iprm::TParamsPtr<IComplexCollectionFilter> filterParamPtr(&filterParams, QByteArrayLiteral("ComplexFilter"), false);
+	if (filterParamPtr.IsValid()){
 		QString textFilter = filterParamPtr->GetTextFilter();
 		if (textFilter.isEmpty()){
 			return true;
 		}
 
-		QByteArrayList relatedIds = filterParamPtr->GetFilteringInfoIds();
+		QByteArrayList relatedIds;
+		for (const IComplexCollectionFilter::FieldInfo& fieldInfo : filterParamPtr->GetFields()){
+			if (fieldInfo.metaInfo.flags & IComplexCollectionFilter::SO_TEXT_FILTER){
+				relatedIds << fieldInfo.id;
+			}
+		}
+
 		if (relatedIds.isEmpty()){
 			return true;
 		}

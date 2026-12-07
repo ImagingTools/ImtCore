@@ -8,6 +8,8 @@
 
 // ImtCore includes
 #include <imtbase/CCollectionFilter.h>
+#include <imtbase/CComplexCollectionFilter.h>
+#include <imtbase/CComplexCollectionFilterHelper.h>
 #include <imtbase/IObjectCollection.h>
 #include <imtaccount/CAccountInfo.h>
 #include <imtaccount/CAccountInfoMetaInfo.h>
@@ -694,8 +696,10 @@ void CObjectCollectionPartituraTestBase::GetElementsCountTest()
 			QByteArrayList filteringIds;
 			filteringIds.append("Name");
 			filter.SetFilteringInfoIds(filteringIds);
+			imtbase::CComplexCollectionFilter complexFilter;
+			imtbase::CComplexCollectionFilterHelper::AddCollectionFilter(complexFilter, filter);
 			iprm::CParamsSet filterParams;
-			filterParams.SetEditableParameter("Filter", &filter);
+			filterParams.SetEditableParameter("ComplexFilter", &complexFilter);
 
 			// Insert 20 objects in collection
 			for (int i = 0; i < 20; i++){
@@ -883,8 +887,10 @@ void CObjectCollectionPartituraTestBase::FilterTest()
 			columns.append(column);
 			filter.SetTextFilter(textFilter);
 			filter.SetFilteringInfoIds(columns);
+			imtbase::CComplexCollectionFilter complexFilter;
+			imtbase::CComplexCollectionFilterHelper::AddCollectionFilter(complexFilter, filter);
 			iprm::CParamsSet filterParams;
-			filterParams.SetEditableParameter("Filter", &filter);
+			filterParams.SetEditableParameter("ComplexFilter", &complexFilter);
 
 			// Insert 20 objects in collection
 			for (int i = 0; i < 20; i++){
@@ -983,8 +989,10 @@ void CObjectCollectionPartituraTestBase::SortingTest()
 			columns.append(column);
 			filter.SetSortingOrder(sortOrder == "NO ORDER" ? imtbase::ICollectionFilter::SO_NO_ORDER : sortOrder == "ASC" ? imtbase::ICollectionFilter::SO_ASC : imtbase::ICollectionFilter::SO_DESC);
 			filter.SetSortingInfoIds(columns);
+			imtbase::CComplexCollectionFilter complexFilter;
+			imtbase::CComplexCollectionFilterHelper::AddCollectionFilter(complexFilter, filter);
 			iprm::CParamsSet filterParams;
-			filterParams.SetEditableParameter("Filter", &filter);
+			filterParams.SetEditableParameter("ComplexFilter", &complexFilter);
 
 			// Insert 20 objects in collection
 			QStringList listObjects = {"bTest", "cTest", "1Test", "2Test", "aTest", "3Test", "11aTest", "2B2Test", "aaTest", "abTest", "a1Test", "aATest", "AaTest", "ABTest", "aBTest", "A2aTest", "a1ATest", "B1aTest", "cA1Test", "aaaTest"};
@@ -1114,8 +1122,10 @@ void CObjectCollectionPartituraTestBase::GetElementIdsTest()
 			filter.SetSortingOrder(sortOrder == "NO ORDER" ? imtbase::ICollectionFilter::SO_NO_ORDER : sortOrder == "ASC" ? imtbase::ICollectionFilter::SO_ASC : imtbase::ICollectionFilter::SO_DESC);
 			filter.SetSortingInfoIds(columns);
 			filter.SetFilteringInfoIds(columns);
+			imtbase::CComplexCollectionFilter complexFilter;
+			imtbase::CComplexCollectionFilterHelper::AddCollectionFilter(complexFilter, filter);
 			iprm::CParamsSet filterParams;
-			filterParams.SetEditableParameter("Filter", &filter);
+			filterParams.SetEditableParameter("ComplexFilter", &complexFilter);
 
 			// Insert 20 objects in collection
 			for (int i = 0; i < 20; i++){
