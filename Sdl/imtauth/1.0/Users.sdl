@@ -117,6 +117,19 @@ type RegisterUserPayload {
 	id: ID!
 	message: String
 	violatedRules: [String]
+	# Set when the account is created only after the code sent to its e-mail is confirmed
+	registrationId: ID
+}
+
+input ConfirmRegistrationInput {
+	registrationId: ID!
+	code: String!
+}
+
+type ConfirmRegistrationPayload {
+	id: ID
+	success: Boolean!
+	message: String
 }
 
 input PasswordPolicyInput {
@@ -220,6 +233,7 @@ type Mutation {
 	UserAdd (input: UserDataInput): AddedNotificationPayload!
 	ChangePassword (input: ChangePasswordInput): ChangePasswordPayload!
 	RegisterUser (input: RegisterUserInput): RegisterUserPayload!
+	ConfirmRegistration (input: ConfirmRegistrationInput): ConfirmRegistrationPayload!
 	CreateSuperuser (input: CreateSuperuserInput): CreateSuperuserPayload!
 	UnlockUser (input: UnlockUserInput): UnlockUserPayload!
 }

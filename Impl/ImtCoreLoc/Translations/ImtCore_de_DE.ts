@@ -7564,8 +7564,8 @@
     <message>
         <location line="-52"/>
         <location line="+199"/>
-        <source>Username</source>
-        <translation>Benutzername</translation>
+        <source>Username or e-mail</source>
+        <translation>Benutzername oder E-Mail</translation>
     </message>
     <message>
         <location line="-183"/>
@@ -7574,8 +7574,8 @@
     </message>
     <message>
         <location line="+202"/>
-        <source>Enter your username</source>
-        <translation>Geben Sie Ihren Benutzernamen ein</translation>
+        <source>Enter your username or e-mail</source>
+        <translation>Geben Sie Ihren Benutzernamen oder Ihre E-Mail-Adresse ein</translation>
     </message>
     <message>
         <location line="+48"/>
@@ -7623,6 +7623,38 @@
         <location line="+48"/>
         <source>Unable to register the user</source>
         <translation>Der Benutzer konnte nicht registriert werden</translation>
+    </message>
+    <message>
+        <source>Confirm your e-mail</source>
+        <translation>Bestätigen Sie Ihre E-Mail-Adresse</translation>
+    </message>
+    <message>
+        <source>Unable to confirm the e-mail</source>
+        <translation>Die E-Mail-Adresse konnte nicht bestätigt werden</translation>
+    </message>
+    <message>
+        <source>Confirm</source>
+        <translation>Bestätigen</translation>
+    </message>
+    <message>
+        <source>Code</source>
+        <translation>Code</translation>
+    </message>
+    <message>
+        <source>Enter the code</source>
+        <translation>Code eingeben</translation>
+    </message>
+    <message>
+        <source>A code was sent to the e-mail of the new account. The account is created when you enter it.</source>
+        <translation>An die E-Mail-Adresse des neuen Kontos wurde ein Code gesendet. Das Konto wird angelegt, sobald Sie ihn eingeben.</translation>
+    </message>
+    <message>
+        <source>Send the code again</source>
+        <translation>Code erneut senden</translation>
+    </message>
+    <message>
+        <source>Send</source>
+        <translation>Senden</translation>
     </message>
 </context>
 <context>
@@ -17626,6 +17658,26 @@ Datei auswählen und importieren?</translation>
         <location line="+14"/>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <source>The e-mail changes when you enter the code sent to it</source>
+        <translation>Die E-Mail-Adresse wird geändert, sobald Sie den an sie gesendeten Code eingeben</translation>
+    </message>
+    <message>
+        <source>The new e-mail is confirmed</source>
+        <translation>Die neue E-Mail-Adresse ist bestätigt</translation>
+    </message>
+    <message>
+        <source>Confirm your new e-mail</source>
+        <translation>Bestätigen Sie Ihre neue E-Mail-Adresse</translation>
+    </message>
+    <message>
+        <source>Enter the code sent to the new e-mail</source>
+        <translation>Geben Sie den an die neue E-Mail-Adresse gesendeten Code ein</translation>
+    </message>
+    <message>
+        <source>Enter the code</source>
+        <translation>Code eingeben</translation>
     </message>
 </context>
 <context>

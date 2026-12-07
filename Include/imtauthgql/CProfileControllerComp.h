@@ -2,6 +2,10 @@
 #pragma once
 
 
+// Qt includes
+#include <QtCore/QHash>
+#include <QtCore/QMutex>
+
 // ACF includes
 #include <iqt/ITranslationManager.h>
 
@@ -16,6 +20,8 @@
 #include <imtauth/IUserInfo.h>
 #include <imtauth/ITenantEntityBindingManager.h>
 #include <imtauth/IRoleInfoProvider.h>
+#include <imtauth/IUserVerificationController.h>
+#include <imtauth/IUserVerificationCodeSender.h>
 #include <imtsdl/TElementList.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Profile_fwd.h>
 
@@ -40,6 +46,9 @@ public:
 		I_ASSIGN(m_roleInfoProviderCompPtr, "RoleInfoProvider", "Role info provider (used for delegated role product validation)", false, "RoleInfoProvider");
 		I_ASSIGN(m_userChangeGeneratorCompPtr, "UserChangeGenerator", "Generates the change description of a profile update", false, "UserChangeGenerator");
 		I_ASSIGN(m_translationManagerCompPtr, "TranslationManager", "Translates the permission names of the profile", false, "TranslationManager");
+		I_ASSIGN(m_userVerificationControllerCompPtr, "UserVerificationController", "Codes that confirm a new e-mail of the profile", false, "UserVerificationController");
+		I_ASSIGN(m_emailChangeCodeSenderCompPtr, "EmailChangeCodeSender", "Sends the code that confirms a new e-mail of the profile", false, "EmailChangeCodeSender");
+		I_ASSIGN(m_isEmailChangeConfirmationRequiredAttrPtr, "RequireEmailChangeConfirmation", "A user's new e-mail is set only after the code sent to it is confirmed", false, true);
 	I_END_COMPONENT;
 
 protected:
@@ -52,6 +61,10 @@ protected:
 				const sdl::V1_0::imtauth::CSetProfileGqlRequest& setProfileRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CConfirmEmailChangePayload OnConfirmEmailChange(
+				const sdl::V1_0::imtauth::CConfirmEmailChangeGqlRequest& confirmEmailChangeRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CGetUserOrganizationsPayload OnGetUserOrganizations(
 				const sdl::V1_0::imtauth::CGetUserOrganizationsGqlRequest& getUserOrganizationsRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
@@ -59,6 +72,9 @@ protected:
 private:
 	imtsdl::TElementList<sdl::V1_0::imtauth::CProfileTenantInfo> CreateOrganizationList(
 				const QByteArray& userId, const QByteArray& productId) const;
+	bool StoreProfile(const QByteArray& id, imtauth::IUserInfo& userInfo, const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const;
+	/// Sends a code to the new e-mail, or nothing if it is in use, and keeps the e-mail until the code is confirmed
+	void SendEmailChangeCode(const QByteArray& id, const imtauth::IUserInfo& userInfo, const QString& email) const;
 protected:
 	I_REF(imtbase::IObjectCollection, m_userCollectionCompPtr);
 	I_REF(imtbase::IObjectCollection, m_roleCollectionCompPtr);
@@ -70,6 +86,13 @@ protected:
 	I_REF(imtauth::IRoleInfoProvider, m_roleInfoProviderCompPtr);
 	I_REF(imtbase::IDocumentChangeGenerator, m_userChangeGeneratorCompPtr);
 	I_REF(iqt::ITranslationManager, m_translationManagerCompPtr);
+	I_REF(imtauth::IUserVerificationController, m_userVerificationControllerCompPtr);
+	I_REF(imtauth::IUserVerificationCodeSender, m_emailChangeCodeSenderCompPtr);
+	I_ATTR(bool, m_isEmailChangeConfirmationRequiredAttrPtr);
+
+	/// userId -> the new e-mail waiting for its code
+	mutable QMutex m_pendingMailsMutex;
+	mutable QHash<QByteArray, QString> m_pendingMails;
 };
 
 
