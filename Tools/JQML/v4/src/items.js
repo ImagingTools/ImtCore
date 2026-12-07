@@ -1974,15 +1974,21 @@ Object.defineProperty(Item.prototype, 'KeyNavigation', {
 	enumerable: true,
 	configurable: true,
 });
+// A child that `children` leaves out: a non-visual one (a Timer). A Repeater is a visual item in Qt, one of the children, though it
+// is not drawn, positioned or laid out here.
+function unlistedChild(child) {
+	return child.$nonVisual && !(child instanceof Repeater);
+}
+
 // Assigning a list reparents the items: the listed items become the children, the others are detached.
 defineProp(
 	Item.prototype,
 	'children',
 	function () {
-		if (!this.$children.some((child) => child.$nonVisual)) return this.$children;
+		if (!this.$children.some(unlistedChild)) return this.$children;
 		// The list without the non-visual children (a Timer) is the same list while the children are the same: `onChildrenChanged` is
 		// polled by comparing what `children` gives, and a new list on every read made it run on every pass.
-		const list = this.$children.filter((child) => !child.$nonVisual);
+		const list = this.$children.filter((child) => !unlistedChild(child));
 		const last = this.$visibleChildren;
 		if (last !== undefined && last.length === list.length && last.every((child, i) => child === list[i])) return last;
 		this.$visibleChildren = list;
@@ -1991,7 +1997,7 @@ defineProp(
 	function (list) {
 		const items = Array.from(list || []).filter((item) => item instanceof Item && item !== this);
 		for (const child of this.$children) {
-			if (!child.$nonVisual && !items.includes(child)) {
+			if (!unlistedChild(child) && !items.includes(child)) {
 				child.$parent = null;
 				markReparented(child);
 			}
@@ -2006,7 +2012,7 @@ defineProp(
 			item.$parent = this;
 			markReparented(item);
 		}
-		this.$children = items.concat(this.$children.filter((child) => child.$nonVisual && !items.includes(child)));
+		this.$children = items.concat(this.$children.filter((child) => unlistedChild(child) && !items.includes(child)));
 		this.$update();
 	},
 );

@@ -2213,15 +2213,15 @@ ${js}
 		this.refreshDelegateBindings(item);
 	}
 
-	// Puts freshly built delegates just after the repeater (or after the delegates already there).
+	// Puts freshly built delegates just before the repeater (after the delegates already there), as Qt stacks them.
 	placeRepeaterItems(repeater, parent, built) {
 		const siblings = parent.$children;
 		for (const item of built) {
 			const at = siblings.lastIndexOf(item);
 			if (at >= 0) siblings.splice(at, 1);
 		}
-		const anchor = repeater.$built.length > 0 ? repeater.$built[repeater.$built.length - 1] : repeater;
-		siblings.splice(siblings.indexOf(anchor) + 1, 0, ...built);
+		const at = repeater.$built.length > 0 ? siblings.indexOf(repeater.$built[repeater.$built.length - 1]) + 1 : siblings.indexOf(repeater);
+		siblings.splice(at, 0, ...built);
 	}
 
 	rebuildRepeater(repeater, count) {
