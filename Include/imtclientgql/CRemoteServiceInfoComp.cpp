@@ -67,7 +67,11 @@ void CRemoteServiceInfoComp::OnComponentCreated()
 
 	// An auto instance is created before QCoreApplication, the connection (e.g. its SSL setup) must not be created that early
 	QMetaObject::invokeMethod(this, [this](){
-		BaseClass2::RegisterModel(m_connectionStatusModelCompPtr.GetPtr());
+		BaseClass2::RegisterModel(m_connectionStatusModelCompPtr.GetPtr(), MI_CONNECTION_STATUS);
+		// A token that comes, changes or goes is checked at once
+		if (m_serverCredentialModelCompPtr.IsValid()){
+			BaseClass2::RegisterModel(m_serverCredentialModelCompPtr.GetPtr(), MI_SERVER_CREDENTIAL);
+		}
 
 		m_credentialCheckTimer.setSingleShot(true);
 		connect(&m_credentialCheckTimer, &QTimer::timeout, this, &CRemoteServiceInfoComp::UpdateServiceInfo);
