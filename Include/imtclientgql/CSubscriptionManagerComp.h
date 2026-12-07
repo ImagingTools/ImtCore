@@ -74,6 +74,7 @@ public:
 		I_ASSIGN_TO(m_accessTokenProviderModelCompPtr, m_accessTokenProviderCompPtr, false);
 		I_ASSIGN(m_requestTimeoutMsAttrPtr, "RequestTimeoutMs", "Async request timeout (ms)", false, 100000);
 		I_ASSIGN(m_serverCredentialCompPtr, "ServerCredentialProvider", "Token of this server, sent with every message to prove the product it comes through", false, "ServerCredentialProvider");
+		I_ASSIGN_TO(m_serverCredentialModelCompPtr, m_serverCredentialCompPtr, false);
 		I_ASSIGN(m_forwardUserTokenAttrPtr, "ForwardUserToken", "Send the token of the user of a request on. Disabled, this server acts with its own token: the server behind it does not know the users of this one", true, true);
 	I_END_COMPONENT;
 
@@ -149,7 +150,11 @@ private:
 		A refused subscription is sent again after a while: the reason may be gone while the connection stays.
 	*/
 	void ScheduleRefusedRetry() const;
-	void RetryRefusedSubscriptions() const;
+
+	/**
+		Send the refused subscriptions again, or only the one given.
+	*/
+	void RetryRefusedSubscriptions(const QByteArray& subscriptionId = QByteArray()) const;
 	virtual imtrest::ConstResponsePtr CreateErrorResponse(const QByteArray& errorMessage, const imtrest::IRequest& request) const;
 
 	struct PendingAsync
@@ -197,9 +202,12 @@ private:
 	I_ATTR(int, m_requestTimeoutMsAttrPtr);
 	I_ATTR(bool, m_forwardUserTokenAttrPtr);
 	I_REF(IServerCredentialProvider, m_serverCredentialCompPtr);
+	I_REF(imod::IModel, m_serverCredentialModelCompPtr);
 	mutable std::atomic<bool> m_isRefusedRetryScheduled = false;
 
 	AccessTokenObserver m_accessTokenObserver;
+	// The subscriptions refused while this server waited for its token are sent with it
+	AccessTokenObserver m_serverCredentialObserver;
 
 	class SubscriptionHelper
 	{

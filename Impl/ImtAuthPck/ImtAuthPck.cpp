@@ -86,11 +86,6 @@ I_EXPORT_COMPONENT(
 			"Connected Client Product Catalog");
 
 I_EXPORT_COMPONENT(
-			ServerEnrollmentStore,
-			"Servers of products that asked to be connected, pending until approved",
-			"Server Enrollment Store");
-
-I_EXPORT_COMPONENT(
 			CheckPermissionOr,
 			"Check Permission Or",
 			"Check Permission Or");
@@ -244,6 +239,11 @@ I_EXPORT_COMPONENT(
 			MfaCredential,
 			"Second factor of a user: encrypted TOTP secret and hashed recovery codes",
 			"MFA TOTP Second Factor Credential");
+
+I_EXPORT_COMPONENT(
+			ServerInstance,
+			"Server of a product that registered itself, pending until an administrator authorizes it",
+			"Server Instance Enrollment Token");
 
 I_EXPORT_COMPONENT(
 			MfaManager,

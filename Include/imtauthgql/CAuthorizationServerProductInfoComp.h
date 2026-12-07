@@ -51,9 +51,12 @@ public:
 		I_REGISTER_INTERFACE(iser::ISerializable);
 		I_ASSIGN(m_productInfoCompPtr, "ProductInfo", "Permission tree of this product", true, "ProductInfo");
 		I_ASSIGN(m_serverCredentialCompPtr, "ServerCredentialProvider", "Token of this server: without it the tree of the product is not published", false, "ServerCredentialProvider");
+		I_ASSIGN_TO(m_serverCredentialModelCompPtr, m_serverCredentialCompPtr, false);
 		I_ASSIGN(m_connectionStatusModelCompPtr, "ConnectionStatus", "Connection to the authorization server: a reconnection publishes and fetches again", false, "ConnectionStatus");
 		I_ASSIGN(m_applicationInfoCompPtr, "ApplicationInfo", "Version of the product, published with its tree", false, "ApplicationInfo");
 	I_END_COMPONENT;
+
+	CAuthorizationServerProductInfoComp();
 
 	// reimplemented (imtlic::IProductInfo)
 	virtual const IProductInfo* GetProductFamilyInfo() const override;
@@ -99,10 +102,28 @@ private:
 	QString GetProductVersion() const;
 	bool Fetch();
 	void Run();
+	/**
+		A token that comes publishes the tree and fetches again; without a token nothing is published.
+	*/
+	void OnServerCredentialChanged();
+
+	class ServerCredentialObserver: public imod::CSingleModelObserverBase
+	{
+	public:
+		ServerCredentialObserver(CAuthorizationServerProductInfoComp& parent);
+
+	protected:
+		// reimplemented (imod::CSingleModelObserverBase)
+		virtual void OnUpdate(const istd::IChangeable::ChangeSet& changeSet) override;
+
+	private:
+		CAuthorizationServerProductInfoComp& m_parent;
+	};
 
 private:
 	I_REF(imtlic::IProductInfo, m_productInfoCompPtr);
 	I_REF(imtclientgql::IServerCredentialProvider, m_serverCredentialCompPtr);
+	I_REF(imod::IModel, m_serverCredentialModelCompPtr);
 	I_REF(imod::IModel, m_connectionStatusModelCompPtr);
 	I_REF(ibase::IApplicationInfo, m_applicationInfoCompPtr);
 
@@ -121,6 +142,8 @@ private:
 	bool m_isPublishEnabled = true;
 	bool m_isFetchNeeded = true;
 	bool m_isReconnected = false;
+
+	ServerCredentialObserver m_serverCredentialObserver;
 };
 
 

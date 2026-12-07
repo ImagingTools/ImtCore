@@ -63,13 +63,39 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
+        <Element Id="ServerInstance" PackageId="ImtAuthPck" ComponentId="ServerInstance">
+            <Data IsEnabled="true" Flags="2">
+                <AttributeInfoMap/>
+            </Data>
+        </Element>
+        <Element Id="ServerInstances" PackageId="ImtAuthVoce" ComponentId="ServerInstanceRepository">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="DatabaseEngine" Type="Reference" ExportId="DatabaseEngine">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="EnableVerbose" Type="Boolean" ExportId="">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="VersionInfo" Type="Reference" ExportId="VersionInfo">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
         <Element Id="ServerTokenController" PackageId="ImtAuthGqlPck" ComponentId="ServerTokenController">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
                     <AttributeInfo Id="ClientProductCatalog" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="ClientProductCatalog"/>
                     </AttributeInfo>
-                    <AttributeInfo Id="EnrollmentStore" Type="Reference" ExportId="EnrollmentStore">
+                    <AttributeInfo Id="ClientProductPerInstance" Type="Boolean" ExportId="ClientProductPerInstance">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
@@ -80,6 +106,12 @@
                     </AttributeInfo>
                     <AttributeInfo Id="PersonalAccessTokenManager" Type="Reference" ExportId="TokenManager">
                         <Data IsEnabled="true" Value="TokenStore/PersonalAccessTokenManager"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ServerInstanceCollection" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="ServerInstances"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ServerInstanceFactory" Type="Factory" ExportId="">
+                        <Data IsEnabled="true" Value="ServerInstance"/>
                     </AttributeInfo>
                     <AttributeInfo Id="ServerTokenReceiver" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="Receiver"/>
@@ -117,5 +149,6 @@
     </ExportedInterfaces>
     <ExportedComponents>
         <Component ExportedId="ClientProductCatalog" ComponentId="ClientProductCatalog"/>
+        <Component ExportedId="ServerInstanceCollection" ComponentId="ServerInstances"/>
     </ExportedComponents>
 </Acf>

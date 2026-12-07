@@ -53,6 +53,8 @@ private slots:
 	void ReconnectInvalidatesCacheAndRechecksAccess();
 	void ForwardedRefusalKeepsItsCode();
 	void SharedBridgeSubscriptionsDeliverOnceAndStopAtLastRelease();
+	void EndedForChangedAccessStartsAgainAtOnce_data();
+	void EndedForChangedAccessStartsAgainAtOnce();
 	void ForwardedHttpRefusal_data();
 	void ForwardedHttpRefusal();
 };
