@@ -52,6 +52,37 @@ ParamEditorBase {
 		prefix: "/files/"
 	}
 
+	// Log to download, it is requested after the user has chosen where to save it
+	property string pendingLogId: ""
+
+	function downloadLog(logId, fileName){
+		// The browser saves the file itself, and it must be requested right in the click handler, otherwise the download can be blocked as a popup
+		if (Qt.platform.os === "web"){
+			remoteFileController.getFile(logId, fileName)
+			return
+		}
+
+		serviceDependencyView.pendingLogId = logId
+		logSaveDialog.currentFile = "file:///" + fileName
+		logSaveDialog.open()
+	}
+
+	FileDialog {
+		id: logSaveDialog
+		title: qsTr("Save file")
+		fileMode: FileDialog.SaveFile
+		nameFilters: ["Text files (*.txt)", "All files (*)"]
+
+		onAccepted: {
+			let fileUrl = decodeURIComponent(logSaveDialog.file.toString())
+			let filePath = fileUrl.replace(Qt.platform.os === "windows" ? "file:///" : "file://", "")
+			let separatorIndex = filePath.lastIndexOf("/")
+
+			remoteFileController.downloadedFileLocation = filePath.substring(0, separatorIndex)
+			remoteFileController.getFile(serviceDependencyView.pendingLogId, filePath.substring(separatorIndex + 1))
+		}
+	}
+
 	// The page gets the tree once as JSON, so the open page is refreshed from the provider
 	Connections {
 		target: ApplicationInfoProvider
@@ -101,7 +132,7 @@ ParamEditorBase {
 
 	// Same as addRow, but for the raw GetApplicationInfo data, where the version is not formatted yet
 	function addRawRow(info, level, isLast, isRoot){
-		let hasChildren = info.m_dependencies && info.m_dependencies.getItemsCount() > 0
+		let hasChildren = !!(info.m_dependencies && info.m_dependencies.getItemsCount() > 0)
 		let name = info.m_applicationName ? String(info.m_applicationName) : (info.m_serviceId ? String(info.m_serviceId) : "")
 		let status = isRoot ? ServiceStatusEnum.s_cONNECTED : (info.m_status ? String(info.m_status) : ServiceStatusEnum.s_uNKNOWN)
 		let credentialStatus = info.m_credentialStatus ? String(info.m_credentialStatus) : ServerCredentialStatusEnum.s_nOT_USED
@@ -195,6 +226,8 @@ ParamEditorBase {
 
 							property int dotX: model.level * serviceDependencyView.indentWidth
 							property int lineX: (model.level - 1) * serviceDependencyView.indentWidth + Style.iconSizeXS / 2
+							// Position of the status column, it does not depend on the size of the name, so the name width has no binding loop
+							property real statusX: Math.max(0, Math.min(serviceDependencyView.versionX, rowItem.width - Style.sizeHintBXS - (downloadLogButton.visible ? downloadLogButton.width + Style.spacingS : 0)))
 
 							// Line from the parent down to this row, the last child ends it at its own level
 							Rectangle {
@@ -239,7 +272,7 @@ ParamEditorBase {
 								anchors.verticalCenter: rowItem.verticalCenter
 								anchors.left: statusIndicator.right
 								anchors.leftMargin: Style.spacingS
-								width: Math.max(0, statusText.x - x - Style.spacingS)
+								width: Math.max(0, rowItem.statusX - (rowItem.dotX + Style.iconSizeXS + Style.spacingS) - Style.spacingS)
 								elide: Text.ElideRight
 								font.bold: true
 								text: model.name
@@ -264,7 +297,7 @@ ParamEditorBase {
 							BaseText {
 								id: statusText
 								anchors.verticalCenter: rowItem.verticalCenter
-								x: Math.max(0, Math.min(serviceDependencyView.versionX, rowItem.width - Style.sizeHintBXS - (downloadLogButton.visible ? downloadLogButton.width + Style.spacingS : 0)))
+								x: rowItem.statusX
 								width: Math.max(0, rowItem.width - x - (downloadLogButton.visible ? downloadLogButton.width + Style.spacingS : 0))
 								elide: Text.ElideRight
 								color: model.status === ServiceStatusEnum.s_dISCONNECTED || serviceDependencyView.getCredentialText(model.credentialStatus) !== "" ? Style.dangerColor : Style.textColor
@@ -295,7 +328,7 @@ ParamEditorBase {
 								text: qsTr("Download Log")
 
 								onClicked: {
-									remoteFileController.getFile(model.logId, String(model.name).replace(/[\\/:*?"<>|\x00-\x1f]/g, "_") + "Log.txt")
+									serviceDependencyView.downloadLog(model.logId, String(model.name).replace(/[\\/:*?"<>|\x00-\x1f]/g, "_") + "Log.txt")
 								}
 							}
 						}
