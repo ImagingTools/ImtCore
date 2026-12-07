@@ -8805,6 +8805,9 @@ defineProp(
 			this.$model = v;
 			noteListModelWatcher(v, 1);
 			this.$update();
+			// As in Qt the delegates of the new model are there before the next line of the script. The first delegates are made as
+			// before, when the engine goes over its repeaters ($lastCount is -1 until then).
+			if (this.$lastCount >= 0 && hooks.syncRepeater !== null) hooks.syncRepeater(this);
 		}
 	},
 	true,

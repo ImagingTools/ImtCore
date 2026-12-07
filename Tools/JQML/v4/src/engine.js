@@ -2239,7 +2239,10 @@ ${js}
 				parent.$removeChild(old);
 			}
 			repeater.$built = [];
-			for (const [index, old] of removed) repeater.$emit('itemRemoved', [index, old]);
+			// Qt (measured): a Repeater tells of the removed delegates from the last one, an Instantiator from the first (a MapItemView,
+			// not measured, as before).
+			if (repeater instanceof Instantiator || repeater instanceof MapItemView) for (const entry of removed) repeater.$emit('itemRemoved', entry);
+			else for (let i = removed.length - 1; i >= 0; i--) repeater.$emit('itemRemoved', removed[i]);
 
 			if (delegate === null) return;
 			if (count > MAX_REPEATER_COUNT) count = MAX_REPEATER_COUNT;
