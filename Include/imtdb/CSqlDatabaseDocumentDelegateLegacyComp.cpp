@@ -12,7 +12,6 @@
 #include <istd/CCrcCalculator.h>
 #include <iser/IVersionInfo.h>
 #include <iprm/TParamsPtr.h>
-#include <iser/CJsonMemWriteArchive.h>
 
 // ImtCore includes
 #include <imtbase/imtbase.h>
@@ -894,20 +893,7 @@ QByteArray CSqlDatabaseDocumentDelegateLegacyComp::CreateOperationDescriptionQue
 	if (operationContextPtr != nullptr){
 		imtbase::IOperationContext* operationPtr = const_cast<imtbase::IOperationContext*>(operationContextPtr);
 		if (operationPtr != nullptr){
-			iser::ISerializable* changeCollectionPtr = dynamic_cast<iser::ISerializable*>(operationPtr->GetChangesCollection());
-
-			QByteArray json;
-			{
-				iser::CJsonMemWriteArchive archive(m_versionInfoCompPtr.GetPtr());
-				if (changeCollectionPtr->Serialize(archive)){
-					json = archive.GetData();
-				}
-				else{
-					qDebug() << QStringLiteral("Unable to serialize a change object collection");
-				}
-			}
-
-			QString operationDescription = json;
+			const QString operationDescription = QString::fromUtf8(imtbase::COperationChanges::ToJson(operationContextPtr, m_versionInfoCompPtr.GetPtr()));
 
 			imtbase::IOperationContext::IdentifableObjectInfo objectInfo = operationPtr->GetOperationOwnerId();
 			return QStringLiteral(R"(UPDATE "%1" SET "OwnerId" = '%2', "OwnerName" = '%3', "OperationDescription" = '%4' WHERE "IsActive" = true AND "DocumentId" = '%5')")

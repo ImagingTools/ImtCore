@@ -14,7 +14,6 @@
 #include <istd/CSystem.h>
 #include <istd/CCrcCalculator.h>
 #include <imod/TModelWrap.h>
-#include <iser/CJsonMemWriteArchive.h>
 #include <iprm/CParamsSet.h>
 #include <iprm/CIdParam.h>
 #include <iprm/TParamsPtr.h>
@@ -22,6 +21,7 @@
 #include <idoc/CStandardDocumentMetaInfo.h>
 
 // ImtCore includes
+#include <imtbase/COperationChanges.h>
 #include <imtbase/imtbase.h>
 #include <imtbase/ICollectionFilter.h>
 #include <imtdb/CComplexCollectionFilterConverter.h>
@@ -1166,21 +1166,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateRevisionInfoQuery(
 		paramMap[s_ownerIdKey] = objectInfo.id;
 		paramMap[s_ownerNameKey] = objectInfo.name;
 
-		QByteArray json;
-
-		imtbase::IOperationContext* nonConstOperationPtr = const_cast<imtbase::IOperationContext*>(operationContextPtr);
-		if (nonConstOperationPtr != nullptr){
-			iser::ISerializable* changeCollectionPtr = dynamic_cast<iser::ISerializable*>(nonConstOperationPtr->GetChangesCollection());
-			if (changeCollectionPtr != nullptr){
-				iser::CJsonMemWriteArchive archive(m_versionInfoCompPtr.GetPtr());
-				if (!changeCollectionPtr->Serialize(archive)){
-					qDebug() << QStringLiteral("Unable to serialize a change object collection");
-				}
-				else{
-					json = archive.GetData();
-				}
-			}
-		}
+		const QByteArray json = imtbase::COperationChanges::ToJson(operationContextPtr, m_versionInfoCompPtr.GetPtr());
 
 		paramMap[s_operationDescriptionKey] = SqlEncode(json);
 	}

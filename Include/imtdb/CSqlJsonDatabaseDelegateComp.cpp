@@ -15,6 +15,7 @@
 #include <idoc/CStandardDocumentMetaInfo.h>
 
 // ImtCore includes
+#include <imtbase/COperationChanges.h>
 #include <imtbase/imtbase.h>
 #include <imtbase/CObjectCollection.h>
 #include <imtcol/IDocumentCollectionFilter.h>
@@ -700,17 +701,7 @@ QByteArray CSqlJsonDatabaseDelegateComp::CreateOperationDescriptionQuery(
 
 	imtbase::IOperationContext* operationPtr = const_cast<imtbase::IOperationContext*>(operationContextPtr);
 
-	QByteArray json;
-	iser::ISerializable* changeCollectionPtr = dynamic_cast<iser::ISerializable*>(operationPtr->GetChangesCollection());
-	if (changeCollectionPtr != nullptr){
-		iser::CJsonMemWriteArchive archive(m_versionInfoCompPtr.GetPtr());
-		if (!changeCollectionPtr->Serialize(archive)){
-			SendWarningMessage(0, "Unable to serialize a change object collection", "CSqlJsonDatabaseDelegateComp");
-		}
-		else{
-			json = archive.GetData();
-		}
-	}
+	const QByteArray json = imtbase::COperationChanges::ToJson(operationContextPtr, m_versionInfoCompPtr.GetPtr());
 
 	imtbase::IOperationContext::IdentifableObjectInfo objectInfo = operationPtr->GetOperationOwnerId();
 

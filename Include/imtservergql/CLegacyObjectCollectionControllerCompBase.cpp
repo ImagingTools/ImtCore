@@ -19,10 +19,9 @@
 #include <iprm/CIdParam.h>
 #include <iprm/CEnableableParam.h>
 #include <istd/TDelPtr.h>
-#include <iser/CJsonMemReadArchive.h>
-#include <istd/TSingleFactory.h>
 
 // ImtCore includes
+#include <imtbase/COperationChanges.h>
 #include <imtbase/IIdentifiable.h>
 #include <imtbase/CMimeType.h>
 #include <imtbase/CCollectionFilter.h>
@@ -31,7 +30,6 @@
 #include <imtbase/COperationContext.h>
 #include <imtbase/CTimeFilterParam.h>
 #include <imtbase/CObjectCollection.h>
-#include <imtbase/COperationDescription.h>
 #include <imtgql/imtgql.h>
 #include <imtcol/CComplexCollectionFilterRepresentationController.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/ComplexCollectionFilter.h>
@@ -972,12 +970,7 @@ QJsonObject CLegacyObjectCollectionControllerCompBase::GetObjectHistory(const im
 
 		if (!ownerId.isEmpty() && !operationsDescriptionJson.isEmpty()){
 			imtbase::CObjectCollection changeCollection;
-
-			typedef istd::TSingleFactory<istd::IChangeable, imtbase::COperationDescription> FactoryOperationDescriptionImpl;
-			changeCollection.RegisterFactory<FactoryOperationDescriptionImpl>("OperationInfo");
-
-			iser::CJsonMemReadArchive archive(operationsDescriptionJson);
-			if (changeCollection.Serialize(archive)){
+			if (imtbase::COperationChanges::FromJson(operationsDescriptionJson, changeCollection)){
 				QString operationDescription = m_documentChangeGeneratorCompPtr->GetOperationDescription(changeCollection, languageId);
 				if (!operationDescription.isEmpty()){
 					QJsonObject itemObj;
