@@ -49,9 +49,6 @@
         <Element Id="GroupRemoteRepository" PackageId="ImtGraphQlVoce" ComponentId="RemoteRepository">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
-                    <AttributeInfo Id="AccessTokenParam" Type="Reference" ExportId="AccessTokenParam">
-                        <Data IsEnabled="false"/>
-                    </AttributeInfo>
                     <AttributeInfo Id="ReadPermissions" Type="Id[]" ExportId="">
                         <Data IsEnabled="true">
                             <Values>
@@ -112,6 +109,9 @@
                     <AttributeInfo Id="VersionInfo" Type="Reference" ExportId="VersionInfo">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="UseServerTokenWithoutCaller" Type="Boolean" ExportId="UseServerTokenWithoutCaller">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                 </AttributeInfoMap>
             </Data>
         </Element>
@@ -136,9 +136,6 @@
         <Element Id="RoleRemoteRepository" PackageId="ImtGraphQlVoce" ComponentId="RemoteRepository">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
-                    <AttributeInfo Id="AccessTokenParam" Type="Reference" ExportId="AccessTokenParam">
-                        <Data IsEnabled="false"/>
-                    </AttributeInfo>
                     <AttributeInfo Id="ReadPermissions" Type="Id[]" ExportId="">
                         <Data IsEnabled="true">
                             <Values>
@@ -197,6 +194,9 @@
                         </Data>
                     </AttributeInfo>
                     <AttributeInfo Id="VersionInfo" Type="Reference" ExportId="VersionInfo">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="UseServerTokenWithoutCaller" Type="Boolean" ExportId="UseServerTokenWithoutCaller">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                 </AttributeInfoMap>
@@ -268,9 +268,6 @@
         <Element Id="UserRemoteRepository" PackageId="ImtGraphQlVoce" ComponentId="RemoteRepository">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
-                    <AttributeInfo Id="AccessTokenParam" Type="Reference" ExportId="AccessTokenParam">
-                        <Data IsEnabled="false"/>
-                    </AttributeInfo>
                     <AttributeInfo Id="ReadPermissions" Type="Id[]" ExportId="">
                         <Data IsEnabled="true">
                             <Values>
@@ -329,6 +326,9 @@
                         </Data>
                     </AttributeInfo>
                     <AttributeInfo Id="VersionInfo" Type="Reference" ExportId="VersionInfo">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="UseServerTokenWithoutCaller" Type="Boolean" ExportId="UseServerTokenWithoutCaller">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                 </AttributeInfoMap>
