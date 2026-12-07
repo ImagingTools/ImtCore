@@ -939,7 +939,7 @@ export class Item {
 		this.$gy = NaN;
 		this.$gw = NaN;
 		this.$gh = NaN;
-		this.$state = 0; // 0 pending, 1 resolving, 2 resolved
+		this.$state = 0; // 0 pending, 1 resolving x, 4 x resolved, 3 resolving y, 2 resolved (see $resolve)
 		this.$updateRequested = true;
 		this.$layoutNeeded = true;
 		this.$cleanEpoch = -1;
@@ -1348,60 +1348,33 @@ export class Item {
 
 	$arrange() {}
 
-	// Applies anchors to the position and size of this item, in the coordinates of its parent.
+	// Applies anchors to the position and size of this item, in the coordinates of its parent. As in Qt the two axes are resolved
+	// apart: an anchor line across reads only that axis of its target, so a sibling that anchors this item's y to its own and its own x
+	// to this item (a battery beside an icon) is not a loop. $state: 0 pending, 1 resolving x, 4 x resolved, 3 resolving y, 2 resolved.
 	$resolve() {
-		if (this.$state !== 0) return;
-		this.$state = 1;
+		if (this.$state === 0) this.$resolveH();
+		if (this.$state !== 4) return;
+		this.$state = 3;
 
 		const an = this.$anchors;
-		let w = this.$w > 0 ? this.$w : this.$w === 0 && this.$wSet === true ? 0 : this.$effW;
 		// `height: 0` (and `width: 0`) that a script or a binding wrote is a size of 0 (a hidden header that is `visible ? implicitHeight : 0`), not "no size".
+		// The height of a text that wraps is the height at the width just resolved.
 		let h = this.$h > 0 ? this.$h : this.$h === 0 && this.$hSet === true ? 0 : this.$effH;
-		let x = this.$x;
 		let y = this.$y;
 
 		if (an !== null && an.$active) {
-			let hs = NaN;
-			let he = NaN;
-			let hc = NaN;
 			let vs = NaN;
 			let ve = NaN;
 			let vc = NaN;
 			if (an.$fill !== null) {
-				hs = this.$lineValue(an.$fill, 0);
-				he = this.$lineValue(an.$fill, 1);
 				vs = this.$lineValue(an.$fill, 2);
 				ve = this.$lineValue(an.$fill, 3);
 			} else {
-				if (an.$left !== null) hs = this.$lineValue(an.$left.item, an.$left.edge);
-				if (an.$right !== null) he = this.$lineValue(an.$right.item, an.$right.edge);
 				if (an.$top !== null) vs = this.$lineValue(an.$top.item, an.$top.edge);
 				if (an.$bottom !== null) ve = this.$lineValue(an.$bottom.item, an.$bottom.edge);
 			}
-			if (an.$centerIn !== null) {
-				hc = this.$lineValue(an.$centerIn, 4);
-				vc = this.$lineValue(an.$centerIn, 5);
-			} else {
-				if (an.$hcenter !== null) hc = this.$lineValue(an.$hcenter.item, an.$hcenter.edge);
-				if (an.$vcenter !== null) vc = this.$lineValue(an.$vcenter.item, an.$vcenter.edge);
-			}
-
-			if (hs === hs && he === he) {
-				x = hs + an.$lm;
-				w = Math.max(0, he - an.$rm - x);
-			} else if (hs === hs) {
-				x = hs + an.$lm;
-			} else if (he === he) {
-				x = he - an.$rm - w;
-			} else if (hc === hc) {
-				x = hc - w / 2 + an.$hco;
-			}
-
-			// The height of a text that wraps is the height at the width that the anchors have just given.
-			if (this.$h <= 0 && w !== this.$aw) {
-				this.$aw = w;
-				h = this.$effH;
-			}
+			if (an.$centerIn !== null) vc = this.$lineValue(an.$centerIn, 5);
+			else if (an.$vcenter !== null) vc = this.$lineValue(an.$vcenter.item, an.$vcenter.edge);
 
 			if (vs === vs && ve === ve) {
 				y = vs + an.$tm;
@@ -1415,11 +1388,49 @@ export class Item {
 			}
 		}
 
-		this.$ax = x;
 		this.$ay = y;
-		this.$aw = w;
 		this.$ah = h;
 		this.$state = 2;
+	}
+
+	// The x and the width of this item (see $resolve).
+	$resolveH() {
+		if (this.$state !== 0) return;
+		this.$state = 1;
+
+		const an = this.$anchors;
+		let w = this.$w > 0 ? this.$w : this.$w === 0 && this.$wSet === true ? 0 : this.$effW;
+		let x = this.$x;
+
+		if (an !== null && an.$active) {
+			let hs = NaN;
+			let he = NaN;
+			let hc = NaN;
+			if (an.$fill !== null) {
+				hs = this.$lineValue(an.$fill, 0);
+				he = this.$lineValue(an.$fill, 1);
+			} else {
+				if (an.$left !== null) hs = this.$lineValue(an.$left.item, an.$left.edge);
+				if (an.$right !== null) he = this.$lineValue(an.$right.item, an.$right.edge);
+			}
+			if (an.$centerIn !== null) hc = this.$lineValue(an.$centerIn, 4);
+			else if (an.$hcenter !== null) hc = this.$lineValue(an.$hcenter.item, an.$hcenter.edge);
+
+			if (hs === hs && he === he) {
+				x = hs + an.$lm;
+				w = Math.max(0, he - an.$rm - x);
+			} else if (hs === hs) {
+				x = hs + an.$lm;
+			} else if (he === he) {
+				x = he - an.$rm - w;
+			} else if (hc === hc) {
+				x = hc - w / 2 + an.$hco;
+			}
+		}
+
+		this.$ax = x;
+		this.$aw = w;
+		this.$state = 4;
 	}
 
 	// An anchor line of the parent or of a sibling in the coordinates of the parent; NaN if invalid.
@@ -1435,7 +1446,8 @@ export class Item {
 			tw = target.$aw;
 			th = target.$ah;
 		} else if (target.$parent === parent && target !== this) {
-			target.$resolve();
+			if (edge === 0 || edge === 1 || edge === 4) target.$resolveH();
+			else target.$resolve();
 			tx = target.$ax;
 			ty = target.$ay;
 			tw = target.$aw;
@@ -6111,14 +6123,18 @@ export class ScrollBar extends Item {
 	}
 
 	// An attached bar keeps its place while the Flickable scrolls its children: the content offset is added back.
-	$resolve() {
+	$resolveH() {
 		const resolving = this.$state === 0;
+		super.$resolveH();
+		const owner = this.$attachedTo;
+		if (resolving && owner !== null && owner === this.$parent) this.$ax += owner.$ox;
+	}
+
+	$resolve() {
+		const resolving = this.$state === 0 || this.$state === 4;
 		super.$resolve();
 		const owner = this.$attachedTo;
-		if (resolving && owner !== null && owner === this.$parent) {
-			this.$ax += owner.$ox;
-			this.$ay += owner.$oy;
-		}
+		if (resolving && owner !== null && owner === this.$parent) this.$ay += owner.$oy;
 	}
 
 	$mousePressAt(sceneX, sceneY) {
