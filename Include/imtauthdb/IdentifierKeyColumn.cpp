@@ -143,7 +143,8 @@ bool EnsureKeyColumn(
 			const QString& identifierField,
 			QString& errorMessage,
 			QStringList& warnings,
-			const QString& tenantBindingsTable)
+			const QString& tenantBindingsTable,
+			bool isWriteGuarded)
 {
 	const bool isPostgres = databaseEngine.GetDatabaseDriverId().compare("QPSQL", Qt::CaseInsensitive) == 0;
 	const QString schemaPrefix = tableSchema.isEmpty()
@@ -249,7 +250,7 @@ bool EnsureKeyColumn(
 	}
 
 	const QString conflict = CreateConflictCondition(qualifiedTable, quotedKeyColumn, name, identifierField, tenantBindingsTable, isSqlite);
-	if ((isSqlite || isPostgres) && !EnsureWriteGuard(
+	if (isWriteGuarded && (isSqlite || isPostgres) && !EnsureWriteGuard(
 				databaseEngine, schemaPrefix, qualifiedTable, quotedTable, name, quotedKeyColumn, conflict, isSqlite, errorMessage)){
 		return false;
 	}
@@ -257,7 +258,7 @@ bool EnsureKeyColumn(
 	// Report them by number only: the identifiers themselves are personal data.
 	QSqlQuery duplicates = databaseEngine.ExecSqlQuery(
 				QStringLiteral(R"(SELECT COUNT(DISTINCT current_row.%2) FROM %1 AS current_row
-					WHERE current_row."State" = 'Active' AND EXISTS (%3))")
+					WHERE current_row."State" = 'Active' AND current_row.%2 <> '' AND EXISTS (%3))")
 						.arg(qualifiedTable, quotedKeyColumn, conflict).toUtf8(), &error);
 	if (error.type() != QSqlError::NoError || !duplicates.next()){
 		errorMessage = error.text();

@@ -33,6 +33,8 @@
                                 <Value>DisableMfa</Value>
                                 <Value>ChangePassword</Value>
                                 <Value>RegisterUser</Value>
+                                <Value>ConfirmRegistration</Value>
+                                <Value>ConfirmEmailChange</Value>
                                 <Value>CreateSuperuser</Value>
                                 <Value>SendEmailCode</Value>
                                 <Value>CheckEmailCode</Value>

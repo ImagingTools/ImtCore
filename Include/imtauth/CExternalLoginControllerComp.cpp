@@ -589,7 +589,14 @@ IExternalLoginController::LoginResult CExternalLoginControllerComp::ResolveUser(
 	}
 
 	if (*m_linkByVerifiedEmailAttrPtr && account.isEmailVerified){
-		const QByteArrayList userIds = FindUsersByEmail(account.email);
+		bool isRead = true;
+		const QByteArrayList userIds = UserIdentifiers::FindUsersByMail(*m_userCollectionCompPtr, account.email, &isRead);
+		if (!isRead){
+			SendErrorMessage(0, QStringLiteral("The %1 account '%2' is not linked: the users cannot be read").arg(provider.GetProviderName(), account.email));
+
+			return CreateFailedResult(QStringLiteral("The user could not be found."));
+		}
+
 		if (userIds.count() == 1){
 			IUserInfoSharedPtr userPtr = GetUser(userIds.first());
 			if (userPtr.IsValid() && !userPtr->IsEnabled()){
@@ -668,6 +675,12 @@ IExternalLoginController::LoginResult CExternalLoginControllerComp::RegisterUser
 		return CreateFailedResult(QStringLiteral("A user with the login '%1' already exists. Please contact your administrator.").arg(account.email));
 	}
 
+	// An e-mail names one account, so it can sign in and recover the password
+	QString mailError;
+	if (!UserIdentifiers::IsMailAvailable(*m_userCollectionCompPtr, account.email, QByteArray(), mailError)){
+		return CreateFailedResult(QStringLiteral("A user with the e-mail '%1' already exists. Please contact your administrator.").arg(account.email));
+	}
+
 	IUserInfoUniquePtr userPtr = m_userFactoryCompPtr.CreateInstance();
 	imtbase::IIdentifiable* identifiablePtr = dynamic_cast<imtbase::IIdentifiable*>(userPtr.GetPtr());
 	if (!userPtr.IsValid() || identifiablePtr == nullptr){
@@ -739,29 +752,6 @@ bool CExternalLoginControllerComp::IsLoginUsed(const QByteArray& login) const
 	const QByteArrayList userIds = UserIdentifiers::FindUsersByLogin(*m_userCollectionCompPtr, login, &isRead);
 
 	return !isRead || !userIds.isEmpty();
-}
-
-
-QByteArrayList CExternalLoginControllerComp::FindUsersByEmail(const QString& email) const
-{
-	// The pattern match ignores the case; '_' and '%' in an address are wildcards, so every hit is compared.
-	imtbase::CComplexCollectionFilter complexFilter;
-	complexFilter.AddFieldFilter(imtbase::IComplexCollectionFilter::FieldFilter(QByteArrayLiteral("Mail"), email, imtbase::IComplexCollectionFilter::FO_CONTAINS));
-
-	iprm::CParamsSet filterParams;
-	filterParams.SetEditableParameter("ComplexFilter", &complexFilter);
-
-	QByteArrayList retVal;
-
-	const imtbase::ICollectionInfo::Ids userIds = m_userCollectionCompPtr->GetElementIds(0, -1, &filterParams);
-	for (const QByteArray& userId : userIds){
-		IUserInfoSharedPtr userPtr = GetUser(userId);
-		if (userPtr.IsValid() && userPtr->GetMail().trimmed().compare(email, Qt::CaseInsensitive) == 0){
-			retVal.append(userId);
-		}
-	}
-
-	return retVal;
 }
 
 

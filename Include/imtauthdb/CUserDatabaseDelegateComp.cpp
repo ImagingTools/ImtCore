@@ -360,6 +360,15 @@ bool CUserDatabaseDelegateComp::CreateTableIfNeeded()
 		return false;
 	}
 
+	// Unique e-mails are checked by the application: the e-mails of several users given before stay writable
+	const QString mailKeyColumn = QString::fromUtf8(imtauth::UserIdentifiers::s_mailKeyColumn);
+	if (!IdentifierKeyColumn::EnsureKeyColumn(*m_databaseEngineCompPtr, GetTableScheme(), GetTableName(), IsSqliteDriver(), mailKeyColumn, QStringLiteral("Mail"), errorMessage, warnings, QString(), false)){
+		m_databaseEngineCompPtr->CancelTransaction();
+		SendErrorMessage(0, QStringLiteral("Cannot add the e-mail keys (%1) to the table '%2': %3").arg(mailKeyColumn, QString::fromUtf8(GetTableName()), errorMessage));
+
+		return false;
+	}
+
 	for (const QString& warning : warnings){
 		SendWarningMessage(0, warning);
 	}
@@ -407,10 +416,11 @@ QVariantMap CUserDatabaseDelegateComp::GetAdditionalInsertValues(const istd::ICh
 {
 	QVariantMap retVal = BaseClass::GetAdditionalInsertValues(object);
 
-	// Every revision carries the key of its login (IEC 62443-4-2 CR 1.4)
+	// Every revision carries the keys of its login (IEC 62443-4-2 CR 1.4) and e-mail
 	const imtauth::IUserInfo* userInfoPtr = dynamic_cast<const imtauth::IUserInfo*>(&object);
 	if (userInfoPtr != nullptr){
 		retVal.insert(QString::fromUtf8(imtauth::UserIdentifiers::s_loginKeyColumn), imtauth::UserIdentifiers::CreateIdentifierKey(userInfoPtr->GetId()));
+		retVal.insert(QString::fromUtf8(imtauth::UserIdentifiers::s_mailKeyColumn), imtauth::UserIdentifiers::CreateMailKey(userInfoPtr->GetMail()));
 	}
 
 	return retVal;
@@ -423,8 +433,8 @@ QString CUserDatabaseDelegateComp::CreateJsonExtractSql(
 			QMetaType::Type metaType,
 			const QString& tableAlias) const
 {
-	// The key is a column of the table, not a field of the document
-	if (key == QString::fromUtf8(imtauth::UserIdentifiers::s_loginKeyColumn)){
+	// The keys are columns of the table, not fields of the document
+	if (key == QString::fromUtf8(imtauth::UserIdentifiers::s_loginKeyColumn) || key == QString::fromUtf8(imtauth::UserIdentifiers::s_mailKeyColumn)){
 		return IdentifierKeyColumn::GetColumnSql(key, tableAlias);
 	}
 

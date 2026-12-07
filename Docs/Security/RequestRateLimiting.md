@@ -23,7 +23,7 @@ slows down password and code guessing across many accounts, and floods from one 
   server client carries `"Authorization"` there and is no sign-in. A body that is no JSON is
   checked as it is.
   The server frameworks list `Authorization`, `UserToken`, the MFA operations,
-  `ChangePassword`, `RegisterUser`, `CreateSuperuser`, `SendEmailCode`, `CheckEmailCode`
+  `ChangePassword`, `RegisterUser`, `ConfirmRegistration`, `ConfirmEmailChange`, `CreateSuperuser`, `SendEmailCode`, `CheckEmailCode`
   `CheckEmail` and `RequestServerEnrollment` (the registration of a server, see
   [ServerTokens.md](ServerTokens.md)).
 - A limit of 0 switches that counter off.

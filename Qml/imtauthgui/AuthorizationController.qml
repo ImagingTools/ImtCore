@@ -40,6 +40,9 @@ QtObject {
 	signal changePasswordFailed(string message, var violatedRules);
 	signal registerSuccessfully();
 	signal registerFailed(string message, var violatedRules);
+	// The account is created after the code sent to its e-mail is confirmed
+	signal registrationConfirmationRequired(string registrationId);
+	signal registrationConfirmationFailed(string message);
 
 	// --- Sign-in with external accounts (Google, Apple, Facebook) ---
 	signal externalLoginProvidersLoaded();
@@ -1402,6 +1405,9 @@ QtObject {
 						PopupManager.addSuccessMessage(qsTr("The user has been successfully registered"), true);
 						root.registerSuccessfully();
 					}
+					else if (m_registrationId != ""){
+						root.registrationConfirmationRequired(m_registrationId);
+					}
 					else{
 						root.registerFailed(m_message, m_violatedRules);
 					}
@@ -1416,6 +1422,39 @@ QtObject {
 		}
 	}
 	
+	function confirmRegistration(registrationId, code){
+		confirmRegistrationInput.m_registrationId = registrationId;
+		confirmRegistrationInput.m_code = code;
+		confirmRegistrationRequestSender.send(confirmRegistrationInput);
+	}
+
+	property ConfirmRegistrationInput confirmRegistrationInput: ConfirmRegistrationInput {}
+
+	property GqlSdlRequestSender confirmRegistrationRequestSender: GqlSdlRequestSender {
+		permissionPath: root.permissionPath
+		requestType: 1; // Mutation
+		gqlCommandId: ImtauthUsersSdlCommandIds.s_confirmRegistration;
+
+		sdlObjectComp: Component {
+			ConfirmRegistrationPayload {
+				onFinished: {
+					if (m_success){
+						PopupManager.addSuccessMessage(qsTr("The user has been successfully registered"), true);
+						root.registerSuccessfully();
+					}
+					else{
+						root.registrationConfirmationFailed(m_message);
+					}
+				}
+			}
+		}
+
+		function onError(message, type) {
+			console.warn("Auth: confirmRegistration request error:", message, type);
+			root.registrationConfirmationFailed(message);
+		}
+	}
+
 	property ChangePasswordInput changePasswordInput : ChangePasswordInput {}
 	property GqlSdlRequestSender changePasswordGqlSender: GqlSdlRequestSender {
 		permissionPath: root.permissionPath

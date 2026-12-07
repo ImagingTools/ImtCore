@@ -7754,8 +7754,8 @@
     <message>
         <location line="-158"/>
         <location line="+199"/>
-        <source>Username</source>
-        <translation>Логин</translation>
+        <source>Username or e-mail</source>
+        <translation>Логин или e-mail</translation>
     </message>
     <message>
         <location line="-183"/>
@@ -7769,8 +7769,8 @@
     </message>
     <message>
         <location line="+166"/>
-        <source>Enter your username</source>
-        <translation>Введите логин</translation>
+        <source>Enter your username or e-mail</source>
+        <translation>Введите логин или e-mail</translation>
     </message>
     <message>
         <location line="+48"/>
@@ -7818,6 +7818,38 @@
         <location line="+48"/>
         <source>Unable to register the user</source>
         <translation>Не удалось зарегистрировать пользователя</translation>
+    </message>
+    <message>
+        <source>Confirm your e-mail</source>
+        <translation>Подтвердите e-mail</translation>
+    </message>
+    <message>
+        <source>Unable to confirm the e-mail</source>
+        <translation>Не удалось подтвердить e-mail</translation>
+    </message>
+    <message>
+        <source>Confirm</source>
+        <translation>Подтвердить</translation>
+    </message>
+    <message>
+        <source>Code</source>
+        <translation>Код</translation>
+    </message>
+    <message>
+        <source>Enter the code</source>
+        <translation>Введите код</translation>
+    </message>
+    <message>
+        <source>A code was sent to the e-mail of the new account. The account is created when you enter it.</source>
+        <translation>На e-mail новой учётной записи отправлен код. Учётная запись будет создана после его ввода.</translation>
+    </message>
+    <message>
+        <source>Send the code again</source>
+        <translation>Отправить код повторно</translation>
+    </message>
+    <message>
+        <source>Send</source>
+        <translation>Отправить</translation>
     </message>
 </context>
 <context>
@@ -18344,6 +18376,26 @@ Choose a file and import?</source>
         <location line="+14"/>
         <source>Cancel</source>
         <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>The e-mail changes when you enter the code sent to it</source>
+        <translation>E-mail изменится после ввода кода, отправленного на него</translation>
+    </message>
+    <message>
+        <source>The new e-mail is confirmed</source>
+        <translation>Новый e-mail подтверждён</translation>
+    </message>
+    <message>
+        <source>Confirm your new e-mail</source>
+        <translation>Подтвердите новый e-mail</translation>
+    </message>
+    <message>
+        <source>Enter the code sent to the new e-mail</source>
+        <translation>Введите код, отправленный на новый e-mail</translation>
+    </message>
+    <message>
+        <source>Enter the code</source>
+        <translation>Введите код</translation>
     </message>
 </context>
 <context>
