@@ -6,11 +6,14 @@
 #include <QtCore/QSet>
 
 // ACF includes
+#include <ilog/CMessageContainer.h>
 #include <iprm/CParamsSet.h>
+#include <iqt/iqt.h>
 
 // ImtCore includes
 #include <imtauth/CTenantFilterParam.h>
 #include <imtauth/IRole.h>
+#include <imtauth/UserIdentifiers.h>
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtbase/IOperationContext.h>
 #include <imtdoc/imtdoc.h>
@@ -20,6 +23,17 @@ namespace imtauth
 {
 
 
+static QString Translate(const iqt::ITranslationManager* translationManagerPtr, const char* text, const QByteArray& languageId)
+{
+	// Without a language of the caller the text stays English, not the language of the server
+	if (languageId.isEmpty()){
+		return QString::fromUtf8(text);
+	}
+
+	return QString::fromUtf8(iqt::GetTranslation(translationManagerPtr, text, languageId, "CRoleDocumentValidatorComp"));
+}
+
+
 bool CRoleDocumentValidatorComp::ValidateDocumentData(
 			const istd::IChangeable& document,
 			QString& errorMessage,
@@ -27,6 +41,8 @@ bool CRoleDocumentValidatorComp::ValidateDocumentData(
 			const imtbase::IOperationContext* operationContextPtr) const
 {
 	const QByteArray objectId = imtdoc::GetObjectIdFromParams(validationParams);
+	const QByteArray languageId = imtdoc::GetLanguageIdFromParams(validationParams);
+	const iqt::ITranslationManager* translationManagerPtr = m_translationManagerCompPtr.GetPtr();
 
 	const imtauth::IRole* roleInfoPtr = dynamic_cast<const imtauth::IRole*>(&document);
 	if (roleInfoPtr == nullptr){
@@ -36,7 +52,7 @@ bool CRoleDocumentValidatorComp::ValidateDocumentData(
 
 	const QByteArray roleId = roleInfoPtr->GetRoleId();
 	if (roleId.isEmpty()){
-		errorMessage = QStringLiteral("Role-ID can't be empty!");
+		errorMessage = Translate(translationManagerPtr, QT_TRANSLATE_NOOP("CRoleDocumentValidatorComp", "Role-ID can't be empty!"), languageId);
 		return false;
 	}
 
@@ -48,19 +64,26 @@ bool CRoleDocumentValidatorComp::ValidateDocumentData(
 	}
 
 	QByteArray tenantId;
+	imtbase::TenantType tenantType = imtbase::TT_ORGANIZATION;
 	if (operationContextPtr != nullptr){
 		tenantId = operationContextPtr->GetTenantId().trimmed();
+		tenantType = operationContextPtr->GetTenantType();
 	}
 
-	if (!CheckRoleIdUnique(*m_roleCollectionCompPtr, objectId, roleId, productId, tenantId, errorMessage)){
+	if (!CheckRoleIdUnique(*m_roleCollectionCompPtr, objectId, roleId, productId, tenantId, tenantType, errorMessage, translationManagerPtr, languageId)){
 		return false;
 	}
 
-	if (!CheckParentRolesInTenant(*m_roleCollectionCompPtr, roleInfoPtr->GetIncludedRoles(), tenantId, errorMessage)){
+	if (!CheckParentRolesInTenant(*m_roleCollectionCompPtr, roleInfoPtr->GetIncludedRoles(), tenantId, tenantType, errorMessage, translationManagerPtr, languageId)){
 		return false;
 	}
 
-	if (!tenantId.isEmpty()){
+	if (!CheckParentRolesInProduct(*m_roleCollectionCompPtr, roleInfoPtr->GetIncludedRoles(), productId, errorMessage, translationManagerPtr, languageId)){
+		return false;
+	}
+
+	// A personal space has no permission scope
+	if (!tenantId.isEmpty() && tenantType == imtbase::TT_ORGANIZATION){
 		if (!m_tenantManagerCompPtr.IsValid()){
 			errorMessage = QStringLiteral("Tenant manager is not configured for tenant-scoped role permissions validation");
 			return false;
@@ -83,7 +106,7 @@ bool CRoleDocumentValidatorComp::ValidateDocumentData(
 			}
 
 			if (!tenantPermissionsSet.contains(normalizedPermissionId)){
-				errorMessage = QStringLiteral("Permission '%1' is not allowed for tenant '%2'")
+				errorMessage = Translate(translationManagerPtr, QT_TRANSLATE_NOOP("CRoleDocumentValidatorComp", "Permission '%1' is not allowed for tenant '%2'"), languageId)
 						.arg(QString::fromUtf8(normalizedPermissionId), QString::fromUtf8(tenantId));
 				return false;
 			}
@@ -100,14 +123,28 @@ bool CRoleDocumentValidatorComp::CheckRoleIdUnique(
 			const QByteArray& roleId,
 			const QByteArray& productId,
 			const QByteArray& tenantId,
-			QString& errorMessage)
+			imtbase::TenantType tenantType,
+			QString& errorMessage,
+			const iqt::ITranslationManager* translationManagerPtr,
+			const QByteArray& languageId)
 {
 	imtauth::CTenantFilterParam tenantFilter;
 	tenantFilter.SetTenantId(tenantId);
+	tenantFilter.SetTenantType(tenantType);
+
+	// The role ID is unique in its product without regard to case (IEC 62443-4-2 CR 1.4). The roles are selected by the
+	// key of the role ID, an exact comparison that involves no rule of the database about case or escapes, or by exactly
+	// this role ID (a collection without the key column). Each candidate is checked after loading.
+	const QString roleIdKey = UserIdentifiers::CreateIdentifierKey(roleId);
+
+	imtbase::CComplexCollectionFilter::FilterExpression roleIdExpr;
+	roleIdExpr.logicalOperation = imtbase::IComplexCollectionFilter::LO_OR;
+	roleIdExpr.fieldFilters << imtbase::IComplexCollectionFilter::FieldFilter(UserIdentifiers::s_roleIdKeyColumn, roleIdKey);
+	roleIdExpr.fieldFilters << imtbase::IComplexCollectionFilter::FieldFilter("RoleId", QString::fromUtf8(roleId));
 
 	imtbase::CComplexCollectionFilter::FilterExpression filterExpr;
 	filterExpr.logicalOperation = imtbase::IComplexCollectionFilter::LO_AND;
-	filterExpr.fieldFilters << imtbase::IComplexCollectionFilter::FieldFilter("RoleId", QString::fromUtf8(roleId));
+	filterExpr.filterExpressions << roleIdExpr;
 	filterExpr.fieldFilters << imtbase::IComplexCollectionFilter::FieldFilter("ProductId", QString::fromUtf8(productId));
 	if (!objectId.isEmpty()){
 		filterExpr.fieldFilters << imtbase::IComplexCollectionFilter::FieldFilter(
@@ -121,9 +158,35 @@ bool CRoleDocumentValidatorComp::CheckRoleIdUnique(
 	filterParams.SetEditableParameter("TenantFilter", &tenantFilter);
 	filterParams.SetEditableParameter("ComplexFilter", &complexFilter);
 
-	if (!roleCollection.GetElementIds(0, 1, &filterParams).isEmpty()){
-		errorMessage = QStringLiteral("Role with ID: '%1' already exists").arg(roleId);
+	ilog::CMessageContainer readErrors;
+	const imtbase::IObjectCollection::Ids candidateIds = roleCollection.GetElementIds(0, -1, &filterParams, &readErrors);
+	if (readErrors.GetWorstCategory() >= istd::IInformationProvider::IC_ERROR){
+		errorMessage = Translate(translationManagerPtr, QT_TRANSLATE_NOOP("CRoleDocumentValidatorComp", "The roles cannot be read to check the role ID"), languageId);
 		return false;
+	}
+
+	for (const QByteArray& candidateId : candidateIds){
+		if (!objectId.isEmpty() && candidateId == objectId){
+			continue;
+		}
+
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		const IRole* rolePtr = nullptr;
+		if (roleCollection.GetObjectData(candidateId, dataPtr)){
+			rolePtr = dynamic_cast<const IRole*>(dataPtr.GetPtr());
+		}
+
+		// A role that cannot be read may hold the ID
+		if (rolePtr == nullptr){
+			errorMessage = Translate(translationManagerPtr, QT_TRANSLATE_NOOP("CRoleDocumentValidatorComp", "The roles cannot be read to check the role ID"), languageId);
+			return false;
+		}
+
+		// The collection may ignore the filter: only roles of the product count
+		if (rolePtr->GetProductId() == productId && UserIdentifiers::CreateIdentifierKey(rolePtr->GetRoleId()) == roleIdKey){
+			errorMessage = Translate(translationManagerPtr, QT_TRANSLATE_NOOP("CRoleDocumentValidatorComp", "Role with ID: '%1' already exists"), languageId).arg(QString::fromUtf8(rolePtr->GetRoleId()));
+			return false;
+		}
 	}
 
 	return true;
@@ -134,7 +197,10 @@ bool CRoleDocumentValidatorComp::CheckParentRolesInTenant(
 			const imtbase::IObjectCollection& roleCollection,
 			const QByteArrayList& parentRoleIds,
 			const QByteArray& tenantId,
-			QString& errorMessage)
+			imtbase::TenantType tenantType,
+			QString& errorMessage,
+			const iqt::ITranslationManager* translationManagerPtr,
+			const QByteArray& languageId)
 {
 	if (parentRoleIds.isEmpty()){
 		return true;
@@ -142,6 +208,7 @@ bool CRoleDocumentValidatorComp::CheckParentRolesInTenant(
 
 	imtauth::CTenantFilterParam tenantFilter;
 	tenantFilter.SetTenantId(tenantId);
+	tenantFilter.SetTenantType(tenantType);
 
 	imtbase::CComplexCollectionFilter::FilterExpression filterExpr;
 	filterExpr.logicalOperation = imtbase::IComplexCollectionFilter::LO_OR;
@@ -159,7 +226,28 @@ bool CRoleDocumentValidatorComp::CheckParentRolesInTenant(
 	const imtbase::ICollectionInfo::Ids tenantRoleIds = roleCollection.GetElementIds(0, -1, &filterParams);
 	for (const QByteArray& parentRoleId : parentRoleIds){
 		if (!tenantRoleIds.contains(parentRoleId)){
-			errorMessage = QStringLiteral("The parent role '%1' belongs to another organization").arg(QString::fromUtf8(parentRoleId));
+			errorMessage = Translate(translationManagerPtr, QT_TRANSLATE_NOOP("CRoleDocumentValidatorComp", "The parent role '%1' belongs to another organization"), languageId).arg(QString::fromUtf8(parentRoleId));
+			return false;
+		}
+	}
+
+	return true;
+}
+
+
+bool CRoleDocumentValidatorComp::CheckParentRolesInProduct(
+			const imtbase::IObjectCollection& roleCollection,
+			const QByteArrayList& parentRoleIds,
+			const QByteArray& productId,
+			QString& errorMessage,
+			const iqt::ITranslationManager* translationManagerPtr,
+			const QByteArray& languageId)
+{
+	for (const QByteArray& parentRoleId : parentRoleIds){
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		const imtauth::IRole* parentRolePtr = roleCollection.GetObjectData(parentRoleId, dataPtr) ? dynamic_cast<const imtauth::IRole*>(dataPtr.GetPtr()) : nullptr;
+		if (parentRolePtr == nullptr || parentRolePtr->GetProductId() != productId){
+			errorMessage = Translate(translationManagerPtr, QT_TRANSLATE_NOOP("CRoleDocumentValidatorComp", "The parent role '%1' belongs to another product"), languageId).arg(QString::fromUtf8(parentRoleId));
 			return false;
 		}
 	}

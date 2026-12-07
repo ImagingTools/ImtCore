@@ -71,15 +71,25 @@ QNetworkRequest* CGqlClientEngineComp::CreateNetworkRequest(const imtgql::IGqlRe
 
 	networkRequest->setUrl(url);
 
+	// It names the product only: the rights of a request come from the token of its user
+	const QByteArray serverToken = m_serverCredentialCompPtr.IsValid() ? m_serverCredentialCompPtr->GetServerToken() : QByteArray();
+
+	const bool isUserTokenForwarded = *m_forwardUserTokenAttrPtr;
+
+	if (m_clientProductIdAttrPtr.IsValid() && !(*m_clientProductIdAttrPtr).isEmpty()){
+		networkRequest->setRawHeader(imtbase::s_productIdHeaderId, *m_clientProductIdAttrPtr);
+	}
+
 	const imtgql::IGqlContext* contextPtr = request.GetRequestContext();
 	if (contextPtr != nullptr){
+		// Acting on its own, the server is named by its token alone
 		QByteArray productId = contextPtr->GetProductId();
-		if (!productId.isEmpty()){
+		if (isUserTokenForwarded && !productId.isEmpty()){
 			networkRequest->setRawHeader(imtbase::s_productIdHeaderId, productId);
 		}
 
 		QByteArray token = contextPtr->GetToken();
-		if (!token.isEmpty()){
+		if (isUserTokenForwarded && !token.isEmpty()){
 			networkRequest->setRawHeader(imtbase::s_authenticationTokenHeaderId, token);
 		}
 
@@ -92,6 +102,15 @@ QNetworkRequest* CGqlClientEngineComp::CreateNetworkRequest(const imtgql::IGqlRe
 		QByteArray requestId = contextPtr->GetHeaders().value(imtbase::s_requestIdHeaderId.toLower());
 		if (!requestId.isEmpty()){
 			networkRequest->setRawHeader(imtbase::s_requestIdHeaderId, requestId);
+		}
+	}
+
+	if (!serverToken.isEmpty()){
+		networkRequest->setRawHeader(imtbase::s_serverTokenHeaderId, serverToken);
+
+		// The users of this server are unknown behind it: the server acts with its own token and its rights
+		if (!isUserTokenForwarded){
+			networkRequest->setRawHeader(imtbase::s_authenticationTokenHeaderId, serverToken);
 		}
 	}
 

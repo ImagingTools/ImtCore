@@ -19,6 +19,7 @@
 #include <imtbase/imtbase.h>
 #include <imtrest/CWebSocketRequest.h>
 #include <imtgql/CGqlResponse.h>
+#include <imtservergql/imtservergql.h>
 
 
 namespace imtclientgql
@@ -29,6 +30,48 @@ namespace
 {
 
 
+// A refused subscription is sent again in a minute
+const int s_refusedRetryInterval = 60 * 1000;
+
+
+void RemoveHeader(QJsonObject& headersObject, const QByteArray& headerKey)
+{
+	for (const QString& headerId : headersObject.keys()){
+		if (headerId.compare(QString(headerKey), Qt::CaseInsensitive) == 0){
+			headersObject.remove(headerId);
+		}
+	}
+}
+
+
+/**
+	The token of this server names the product only: the rights of a request come from the token of its user.
+	The same headers a client sent here are dropped: they are not this server's to forward.
+*/
+void InsertServerToken(const QByteArray& serverToken, QJsonObject& headersObject)
+{
+	RemoveHeader(headersObject, imtbase::s_serverTokenHeaderId);
+
+	if (!serverToken.isEmpty()){
+		headersObject[QString(imtbase::s_serverTokenHeaderId)] = QString(serverToken);
+	}
+}
+
+
+/**
+	A server acting on its own is named by its token alone: the token of the user of a request and the product named for it stay here.
+*/
+void InsertServerPrincipal(const QByteArray& serverToken, QJsonObject& headersObject)
+{
+	RemoveHeader(headersObject, imtbase::s_authenticationTokenHeaderId);
+	RemoveHeader(headersObject, imtbase::s_productIdHeaderId);
+
+	if (!serverToken.isEmpty()){
+		headersObject[QString(imtbase::s_authenticationTokenHeaderId)] = QString(serverToken);
+	}
+}
+
+
 /**
 	The product and the language the request was resolved for, as the HTTP client sends them: a web client served by a
 	product server sends no product, the server knows it.
@@ -37,11 +80,7 @@ void InsertContextHeaders(const imtgql::IGqlContext& context, QJsonObject& heade
 {
 	const QByteArray productId = context.GetProductId();
 	if (!productId.isEmpty()){
-		for (const QString& headerId : headersObject.keys()){
-			if (headerId.compare(QString(imtbase::s_productIdHeaderId), Qt::CaseInsensitive) == 0){
-				headersObject.remove(headerId);
-			}
-		}
+		RemoveHeader(headersObject, imtbase::s_productIdHeaderId);
 
 		headersObject[QString(imtbase::s_productIdHeaderId)] = QString(productId);
 	}
@@ -59,7 +98,8 @@ void InsertContextHeaders(const imtgql::IGqlContext& context, QJsonObject& heade
 // public methods
 
 CSubscriptionManagerComp::CSubscriptionManagerComp()
-	:m_accessTokenObserver(*this)
+	:m_accessTokenObserver(*this),
+	m_serverCredentialObserver(*this)
 {
 }
 
@@ -92,9 +132,27 @@ QByteArray CSubscriptionManagerComp::RegisterSubscription(
 		return registrationPtr;
 	};
 
-	for (QByteArray subscriptionId : m_registeredClients.keys()){
-		if (m_registeredClients[subscriptionId].m_request.IsEqual(subscriptionRequest) && m_registeredClients[subscriptionId].m_clientId == clientId){
-			m_registeredClients[subscriptionId].m_clients.append(createRegistration());
+	for (auto it = m_registeredClients.begin(); it != m_registeredClients.end(); ++it){
+		if (it->m_clientId == clientId && it->m_request.IsEqual(subscriptionRequest)){
+			const QByteArray subscriptionId = it.key();
+			for (const auto& registrationPtr : it->m_clients){
+				if (registrationPtr->clientPtr == &subscriptionClient){
+					++registrationPtr->referenceCount;
+					return subscriptionId;
+				}
+			}
+
+			const std::shared_ptr<ClientRegistration> registrationPtr = createRegistration();
+			it->m_clients.append(registrationPtr);
+			const IGqlSubscriptionClient::SubscriptionStatus status = it->m_status;
+
+			locker.unlock();
+
+			// The subscription is shared and under way: the new client learns where it stands
+			QMutexLocker dispatchLocker(&registrationPtr->dispatchMutex);
+			if (registrationPtr->isRegistered){
+				subscriptionClient.OnSubscriptionStatusChanged(subscriptionId, status, QString());
+			}
 
 			return subscriptionId;
 		}
@@ -109,23 +167,17 @@ QByteArray CSubscriptionManagerComp::RegisterSubscription(
 	subscriptionHelper.m_clients.append(createRegistration());
 	m_registeredClients.insert(subscriptionId, subscriptionHelper);
 
-	locker.unlock();
-
 	if (!SubscriptionRegister(*requestImplPtr, subscriptionId)){
-		QMutexLocker failedRegistrationLocker(&m_registeredClientsMutex);
 		m_registeredClients.remove(subscriptionId);
 
 		return QByteArray();
 	}
 
-	if (m_connectionStatusProviderCompPtr->GetConnectionStatus() == imtcom::IConnectionStatusProvider::CS_CONNECTED){
-		{
-			QMutexLocker registeredLocker(&m_registeredClientsMutex);
-			if (m_registeredClients.contains(subscriptionId)){
-				m_registeredClients[subscriptionId].m_status = IGqlSubscriptionClient::SS_REGISTERED;
-			}
-		}
+	const bool isConnected = m_connectionStatusProviderCompPtr->GetConnectionStatus() == imtcom::IConnectionStatusProvider::CS_CONNECTED;
+	m_registeredClients[subscriptionId].m_isRegistrationSent = isConnected;
+	locker.unlock();
 
+	if (isConnected){
 		UpdateCustomerSubscriptionStatuses(subscriptionId);
 	}
 
@@ -149,6 +201,10 @@ bool CSubscriptionManagerComp::UnregisterSubscription(
 
 		for (int index = 0; index < foundIt->m_clients.size(); index++){
 			if (foundIt->m_clients.at(index)->clientPtr == &subscriptionClient){
+				if (--foundIt->m_clients.at(index)->referenceCount > 0){
+					return true;
+				}
+
 				registrationPtr = foundIt->m_clients.takeAt(index);
 
 				break;
@@ -156,6 +212,17 @@ bool CSubscriptionManagerComp::UnregisterSubscription(
 		}
 
 		if (foundIt->m_clients.isEmpty()){
+			// The server knows the subscription once it is sent over the connection, unless it refused it.
+			// Not for the subscriptions routed to the clients of this server (RequestManager): their WebSocket client
+			// does not handle a stop, and one sent to a client gone offline would only be reported as an error.
+			// Sent under the lock, like every frame of a subscription: it cannot overtake a "start" of ReregisterSubscriptions().
+			const bool isKnownToServer = m_subscriptionSenderCompPtr.IsValid()
+						&& foundIt->m_isRegistrationSent
+						&& foundIt->m_status != IGqlSubscriptionClient::SS_REFUSED;
+			if (isKnownToServer){
+				SubscriptionUnregister(foundIt->m_request, subscriptionId);
+			}
+
 			m_registeredClients.erase(foundIt);
 		}
 	}
@@ -191,15 +258,14 @@ void CSubscriptionManagerComp::OnUpdate(const istd::IChangeable::ChangeSet& chan
 	for (const QByteArray& subscriptionId : subscriptionIds){
 		if (changeSet.Contains(imtcom::IConnectionStatusProvider::CF_CONNECTED)){
 			if (m_registeredClients[subscriptionId].m_clientId == clientId){
-				const bool isRegistered = SubscriptionRegister(m_registeredClients[subscriptionId].m_request, subscriptionId);
-				m_registeredClients[subscriptionId].m_status = isRegistered
-						? IGqlSubscriptionClient::SS_REGISTERED
-						: IGqlSubscriptionClient::SS_IN_REGISTRATION;
+				m_registeredClients[subscriptionId].m_isRegistrationSent = SubscriptionRegister(m_registeredClients[subscriptionId].m_request, subscriptionId);
+				m_registeredClients[subscriptionId].m_status = IGqlSubscriptionClient::SS_IN_REGISTRATION;
 			}
 		}
 		else{
 			if (m_registeredClients[subscriptionId].m_clientId == clientId){
 				m_registeredClients[subscriptionId].m_status = IGqlSubscriptionClient::SS_IN_REGISTRATION;
+				m_registeredClients[subscriptionId].m_isRegistrationSent = false;
 			}
 		}
 	}
@@ -245,31 +311,24 @@ imtrest::ConstResponsePtr CSubscriptionManagerComp::ProcessRequest(const imtrest
 		switch (webSocketRequest->GetMethodType())
 		{
 		case imtrest::CWebSocketRequest::MT_CONNECTION_ACK:
-			// keys() is a copy, so it stays valid while the lock is released below;
-			// the map itself must be re-checked on every iteration for the same reason.
-			for (const QByteArray& subscriptionId : m_registeredClients.keys()){
-				const auto foundIt = m_registeredClients.constFind(subscriptionId);
-				if (foundIt == m_registeredClients.constEnd()){
-					continue;
-				}
-
-				if (foundIt->m_status == IGqlSubscriptionClient::SS_IN_REGISTRATION){
-					istd::IChangeableUniquePtr objectPtr(foundIt->m_request.CloneMe());
-					locker.unlock();
-					auto requestPtr = dynamic_cast<imtgql::CGqlRequest*>(objectPtr.GetPtr());
-					if (requestPtr != nullptr){
-						SubscriptionRegister(*requestPtr, subscriptionId);
-					}
-					locker.relock();
+			for (auto it = m_registeredClients.begin(); it != m_registeredClients.end(); ++it){
+				if (it->m_status == IGqlSubscriptionClient::SS_IN_REGISTRATION && !it->m_isRegistrationSent){
+					it->m_isRegistrationSent = SubscriptionRegister(it->m_request, it.key());
 				}
 			}
 		break;
+
+		case imtrest::CWebSocketRequest::MT_COMPLETE:
+			break;
 
 		case imtrest::CWebSocketRequest::MT_START_ACK:{
 			QByteArray subscriptionId = rootObject.value("id").toString().toLocal8Bit();
 			const auto foundIt = m_registeredClients.find(subscriptionId);
 			if (foundIt != m_registeredClients.end()){
 				foundIt->m_status = IGqlSubscriptionClient::SS_REGISTERED;
+				foundIt->m_isRegistrationSent = true;
+				foundIt->m_isRefusalReported = false;
+				foundIt->m_isRefusedForCredentials = false;
 
 				// Dispatched outside the lock, like MT_DATA below.
 				locker.unlock();
@@ -340,6 +399,33 @@ imtrest::ConstResponsePtr CSubscriptionManagerComp::ProcessRequest(const imtrest
 		{
 			const QString key = QString::fromUtf8(webSocketRequest->GetQueryId());
 			QByteArray body = webSocketRequest->GetBody();
+			const QByteArray subscriptionId = rootObject.value("id").toString().toUtf8();
+			const auto foundIt = m_registeredClients.find(subscriptionId);
+			if (foundIt != m_registeredClients.end()){
+				foundIt->m_status = IGqlSubscriptionClient::SS_REFUSED;
+				const QJsonArray errors = rootObject.value("payload").toArray();
+				const QByteArray code = errors.isEmpty() ? QByteArray() : errors.first().toObject().value("extensions").toObject().value("code").toString().toUtf8();
+				foundIt->m_isRefusedForCredentials = code == imtservergql::s_subscriptionUnauthorizedCode;
+				const QByteArray commandId = foundIt->m_request.GetCommandId();
+				const bool isReported = foundIt->m_isRefusalReported;
+				foundIt->m_isRefusalReported = true;
+
+				locker.unlock();
+				if (!isReported){
+					SendErrorMessage(0, QStringLiteral("The server refused the subscription '%1': %2").arg(QString::fromUtf8(commandId), QString::fromUtf8(body)), QStringLiteral("CSubscriptionManagerComp"));
+				}
+				UpdateCustomerSubscriptionStatuses(subscriptionId, QString::fromUtf8(body));
+
+				// Ended for a change of the access, as the web client does: started again at once, a refusal then waits for the retry
+				if (code == imtservergql::s_subscriptionPermissionsChangedCode){
+					RetryRefusedSubscriptions(subscriptionId);
+				}
+				else{
+					ScheduleRefusedRetry();
+				}
+
+				return imtrest::ConstResponsePtr();
+			}
 			{
 				const QJsonDocument envelope = QJsonDocument::fromJson(body);
 				if (envelope.isObject()){
@@ -424,6 +510,10 @@ QFuture<CSubscriptionManagerComp::GqlResult> CSubscriptionManagerComp::SendReque
 		}
 
 		InsertContextHeaders(*contextPtr, headersObject);
+	}
+	InsertServerToken(GetServerToken(), headersObject);
+	if (IsServerPrincipal(contextPtr)){
+		InsertServerPrincipal(GetServerToken(), headersObject);
 	}
 	dataObject["headers"] = headersObject;
 
@@ -541,12 +631,16 @@ bool CSubscriptionManagerComp::SubscriptionRegister(const imtgql::CGqlRequest& s
 
 		InsertContextHeaders(*contextPtr, headersObject);
 	}
+	InsertServerToken(GetServerToken(), headersObject);
 
 	// The request context is a clone taken when the subscription was created, so
 	// its token is the one that was current back then. The server authenticates
 	// every registration, so a re-registration after a refresh has to present the
 	// token that is current now, not the captured one.
-if (m_accessTokenProviderCompPtr.IsValid()){
+	if (IsServerPrincipal(contextPtr)){
+		InsertServerPrincipal(GetServerToken(), headersObject);
+	}
+	else if (m_accessTokenProviderCompPtr.IsValid()){
 		const QByteArray accessToken = m_accessTokenProviderCompPtr->GetToken(QByteArray());
 		const QString authenticationTokenHeaderId(imtbase::s_authenticationTokenHeaderId);
 		if (accessToken.isEmpty()){
@@ -589,6 +683,9 @@ bool CSubscriptionManagerComp::SubscriptionUnregister(const imtgql::CGqlRequest&
 				headersObject[headerId] = QString(headers.value(headerId));
 			}
 		}
+	}
+	if (IsServerPrincipal(contextPtr)){
+		InsertServerPrincipal(GetServerToken(), headersObject);
 	}
 
 	unregisterSubscription["headers"] = headersObject;
@@ -654,36 +751,72 @@ void CSubscriptionManagerComp::OnComponentCreated()
 	if (m_accessTokenProviderModelCompPtr.IsValid()){
 		m_accessTokenProviderModelCompPtr->AttachObserver(&m_accessTokenObserver);
 	}
+
+	if (m_serverCredentialModelCompPtr.IsValid()){
+		m_serverCredentialModelCompPtr->AttachObserver(&m_serverCredentialObserver);
+	}
+}
+
+
+QByteArray CSubscriptionManagerComp::GetServerToken() const
+{
+	return m_serverCredentialCompPtr.IsValid() ? m_serverCredentialCompPtr->GetServerToken() : QByteArray();
+}
+
+
+bool CSubscriptionManagerComp::IsServerPrincipal(const imtgql::IGqlContext* contextPtr) const
+{
+	if (!*m_forwardUserTokenAttrPtr){
+		return true;
+	}
+
+	return contextPtr != nullptr && contextPtr->GetPrincipalKind() == imtgql::IGqlContext::PK_SERVICE;
+}
+
+
+void CSubscriptionManagerComp::ScheduleRefusedRetry() const
+{
+	if (m_isRefusedRetryScheduled.exchange(true)){
+		return;
+	}
+
+	QMetaObject::invokeMethod(const_cast<CSubscriptionManagerComp*>(this), [this](){
+		QTimer::singleShot(s_refusedRetryInterval, const_cast<CSubscriptionManagerComp*>(this), [this](){
+			m_isRefusedRetryScheduled = false;
+
+			RetryRefusedSubscriptions();
+		});
+	}, Qt::QueuedConnection);
+}
+
+
+void CSubscriptionManagerComp::RetryRefusedSubscriptions(const QByteArray& subscriptionId) const
+{
+	QMutexLocker locker(&m_registeredClientsMutex);
+	for (auto it = m_registeredClients.begin(); it != m_registeredClients.end(); ++it){
+		if (!subscriptionId.isEmpty() && it.key() != subscriptionId){
+			continue;
+		}
+
+		if (it->m_status == IGqlSubscriptionClient::SS_REFUSED && !it->m_isRefusedForCredentials){
+			it->m_status = IGqlSubscriptionClient::SS_IN_REGISTRATION;
+			it->m_isRegistrationSent = SubscriptionRegister(it->m_request, it.key());
+		}
+	}
 }
 
 
 void CSubscriptionManagerComp::ReregisterSubscriptions() const
 {
-	QByteArrayList subscriptionIds;
-	{
-		QMutexLocker locker(&m_registeredClientsMutex);
-		subscriptionIds = m_registeredClients.keys();
-	}
-
-	for (const QByteArray& subscriptionId : subscriptionIds){
-		imtgql::CGqlRequest request;
-		{
-			QMutexLocker locker(&m_registeredClientsMutex);
-			if (!m_registeredClients.contains(subscriptionId)){
-				continue;
-			}
-
-			request = m_registeredClients[subscriptionId].m_request;
-		}
-
-		// Sent outside the lock: registration goes through the transport and
-		// may re-enter this component.
-		// The "stop" is sent first, because server side controllers append a new
-		// registration for a repeated "start" instead of replacing the old one.
-		// The transport keeps the message order, so the server drops the previous
-		// registration before the new one arrives.
-		SubscriptionUnregister(request, subscriptionId);
-		SubscriptionRegister(request, subscriptionId);
+	QMutexLocker locker(&m_registeredClientsMutex);
+	for (auto it = m_registeredClients.begin(); it != m_registeredClients.end(); ++it){
+		// Queue both frames while holding the registry lock so a final stop cannot
+		// overtake the new start and leave an untracked subscription on the server.
+		SubscriptionUnregister(it->m_request, it.key());
+		// The new "start" is under way, as in RetryRefusedSubscriptions(): a subscription refused before is known to
+		// the server again, and the last client that leaves before the answer stops it (UnregisterSubscription)
+		it->m_status = IGqlSubscriptionClient::SS_IN_REGISTRATION;
+		it->m_isRegistrationSent = SubscriptionRegister(it->m_request, it.key());
 	}
 }
 

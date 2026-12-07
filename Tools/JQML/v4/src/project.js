@@ -6,6 +6,7 @@
 import { fonts } from './fonts.js';
 import { QmlError } from './lexer.js';
 import { parseQmlDocument } from './parser.js';
+import { unpackDocument } from './packed.js';
 import { BUILTIN_TYPES } from './items.js';
 import { basename, dirname, joinPath, normalizePath, resolvePath, SCRIPT_IMPORT_RE } from './util.js';
 
@@ -97,6 +98,58 @@ class LazyDocument {
 const DYNAMIC_TYPE_RE = /createObject\s*\(\s*(["'])([A-Za-z_][\w.]*)\1/g;
 const FONT_FILE_RE = /(["'])([^"'\n]+\.(?:ttf|otf|woff2?))\1/gi;
 const QML_FILE_RE = /(["'])([\w./-]+\.qml)\1/g;
+const ENUM_RE = /^\s*enum\s+[A-Z]/m;
+
+// What the project looks for in the text of a document besides its tree: the font files and the QML files it names, the types that
+// `createObject("Type")` makes, and whether it declares an enum. The compiler works it out once (see compiler/compiler.js).
+export function scanSource(source) {
+	return {
+		fonts: [...source.matchAll(FONT_FILE_RE)].map((match) => match[2]),
+		types: [...source.matchAll(DYNAMIC_TYPE_RE)].map((match) => match[2]),
+		files: [...source.matchAll(QML_FILE_RE)].map((match) => match[2]),
+		enums: ENUM_RE.test(source),
+	};
+}
+
+// The scan of a document: the one the compiler carried, or the one of its text.
+export function scanOf(doc) {
+	if (doc.scan === undefined) doc.scan = scanSource(doc.source);
+	return doc.scan;
+}
+
+// A document of a compiled application: its tree comes packed (src/packed.js) and is unpacked when the engine first asks for it,
+// there is no text. `record` is the JSON text of the packed tree, or of { error: [message, line, col] } for a document that does
+// not parse; `scan` is what scanSource found in the text.
+class CompiledDocument {
+	constructor(path, record, scan) {
+		this.path = path;
+		this.record = record;
+		this.scan = scan;
+		this.source = undefined;
+		this.parsed = false;
+		this.tree = null;
+		this.failure = null;
+	}
+
+	parse() {
+		if (this.parsed) return;
+		this.parsed = true;
+		const value = JSON.parse(this.record);
+		if (value.error !== undefined) this.failure = new QmlError(value.error[0], value.error[1], value.error[2]);
+		else this.tree = unpackDocument(value);
+		this.record = null;
+	}
+
+	get def() {
+		this.parse();
+		return this.tree;
+	}
+
+	get error() {
+		this.parse();
+		return this.failure;
+	}
+}
 
 // `Type 1.0 path/File.qml` lines of a qmldir file; singletons, internal types and other directives are ignored.
 const QMLDIR_TYPE_RE = /^(singleton\s+)?([A-Z]\w*)\s+(\d+)(?:\.(\d+))?\s+(\S+\.(?:qml|js))\s*$/;
@@ -132,6 +185,10 @@ export class Project {
 	constructor(fs, options = {}) {
 		this.fs = fs;
 		this.importPaths = options.importPaths || [];
+		// The scripts of the documents were checked by the compiler: they are not checked again while parsing.
+		this.trusted = options.trusted === true;
+		// path -> CompiledDocument: the documents of a compiled application come without their text
+		this.compiled = new Map();
 		this.moduleDirs = new Map();
 		for (const [name, dirs] of Object.entries(options.modules || {})) {
 			this.moduleDirs.set(name, Array.isArray(dirs) ? dirs : [dirs]);
@@ -153,6 +210,11 @@ export class Project {
 		this.directoryGlobal = new Set(); // directories whose singletons are global names
 	}
 
+	// A document of a compiled application (see CompiledDocument).
+	addCompiled(path, record, scan) {
+		this.compiled.set(path, new CompiledDocument(path, record, scan));
+	}
+
 	// Loads the main document and everything it refers to. Throws a QmlError if the main file is
 	// missing or has a syntax error.
 	async load(mainPath) {
@@ -170,6 +232,7 @@ export class Project {
 	// imports would have discovered is read here from the file system instead: every module and directory qmldir,
 	// every JavaScript file and the fonts named in the sources.
 	async loadEmbedded() {
+		for (const [path, doc] of this.compiled) if (!this.docs.has(path)) this.docs.set(path, doc);
 		const files = this.fs.files;
 		if (!(files instanceof Map)) return;
 		const paths = [...files.keys()];
@@ -192,8 +255,8 @@ export class Project {
 			if (basename(path) === 'qmldir' && !moduleDirs.has(dirname(path))) await this.addDirectorySingletons(dirname(path));
 			else if (path.endsWith('.js')) await this.addScript(path);
 		}
-		for (const doc of lazy) {
-			for (const match of doc.source.matchAll(FONT_FILE_RE)) await this.addFont(resolvePath(match[2], dirname(doc.path)));
+		for (const doc of [...lazy, ...this.compiled.values()]) {
+			for (const font of scanOf(doc).fonts) await this.addFont(resolvePath(font, dirname(doc.path)));
 		}
 		while (this.pending.length > 0) await Promise.all(this.pending.splice(0));
 	}
@@ -201,6 +264,11 @@ export class Project {
 	async addDoc(path, required) {
 		const existing = this.docs.get(path);
 		if (existing) return existing;
+		const compiled = this.compiled.get(path);
+		if (compiled !== undefined) {
+			this.docs.set(path, compiled);
+			return compiled;
+		}
 		const source = await this.fs.readText(path);
 		if (source === null) {
 			if (required) throw new QmlError(`Cannot read '${path}'${this.fs.failure ? ` (${this.fs.failure})` : ''}`);
@@ -209,7 +277,7 @@ export class Project {
 		const doc = { path, source, def: null, error: null };
 		this.docs.set(path, doc);
 		try {
-			doc.def = parseQmlDocument(source);
+			doc.def = parseQmlDocument(source, !this.trusted);
 		} catch (error) {
 			if (!(error instanceof QmlError)) throw error;
 			doc.error = error;
@@ -355,14 +423,24 @@ export class Project {
 				else tasks.push(this.addDirectorySingletons(resolvePath(imp.path, dir), Boolean(imp.alias)));
 			}
 			const pairs = [];
+			// The inline components of the document are its own types; what they use is loaded as well.
+			const inline = Project.inlineComponentsOf(doc.def);
+			const aliases = new Set(this.fileImports(doc).map((imp) => imp.alias).filter((alias) => alias !== ''));
 			const walk = (def) => {
-				if (!BUILTIN_TYPES.has(def.type) && def.type !== 'Repeater') pairs.push([def.type, doc.path]);
+				const type = def.type;
+				if (!BUILTIN_TYPES.has(type) && type !== 'Repeater' && !inline.has(type)) {
+					pairs.push([type, doc.path]);
+					// `Other.Name`: the inline component of the type Other
+					const dot = type.lastIndexOf('.');
+					if (dot > 0 && !aliases.has(type.slice(0, type.indexOf('.')))) pairs.push([type.slice(0, dot), doc.path]);
+				}
 				for (const child of def.children) walk(child);
 			};
 			walk(doc.def);
-			for (const match of doc.source.matchAll(DYNAMIC_TYPE_RE)) {
-				pairs.push([match[2], doc.path]);
-				if (doc.path !== this.mainPath) pairs.push([match[2], this.mainPath]);
+			for (const def of inline.values()) walk(def);
+			for (const type of scanOf(doc).types) {
+				pairs.push([type, doc.path]);
+				if (doc.path !== this.mainPath) pairs.push([type, this.mainPath]);
 			}
 			const seen = new Set();
 			for (const [type, from] of pairs) {
@@ -373,11 +451,10 @@ export class Project {
 			}
 		}
 
-		for (const match of doc.source.matchAll(FONT_FILE_RE)) {
-			tasks.push(this.addFont(resolvePath(match[2], dir)));
-		}
+		const scan = scanOf(doc);
+		for (const font of scan.fonts) tasks.push(this.addFont(resolvePath(font, dir)));
 		// Loader.source and setSource: QML files named by a string literal.
-		for (const match of doc.source.matchAll(QML_FILE_RE)) tasks.push(this.addSingleton(resolvePath(match[2], dir)));
+		for (const file of scan.files) tasks.push(this.addSingleton(resolvePath(file, dir)));
 		await Promise.all(tasks);
 	}
 
@@ -515,12 +592,61 @@ export class Project {
 		return out;
 	}
 
-	// The loaded document of a component type, or null.
+	// The loaded document of a component type, or null. An inline component of the document (`component Name: Type { }`, also used in
+	// another inline component of it) comes first; `Other.Name` is the inline component Name of the type Other.
 	resolveType(type, fromFile) {
+		const from = this.docs.get(fromFile);
+		const home = from !== undefined && from.owner !== undefined ? this.docs.get(from.owner) : from;
+		if (home !== undefined && !type.includes('.')) {
+			const inline = this.inlineDoc(home, type);
+			if (inline !== null) return inline;
+		}
 		for (const candidate of this.candidates(type, fromFile)) {
 			const doc = this.docs.get(candidate);
 			if (doc) return doc;
 		}
+		const dot = type.lastIndexOf('.');
+		if (dot > 0) {
+			const outer = this.resolveType(type.slice(0, dot), fromFile);
+			if (outer !== null && outer.owner === undefined) return this.inlineDoc(outer, type.slice(dot + 1));
+		}
 		return null;
+	}
+
+	// The inline components of a document by name: [name, object] of every object of its tree.
+	static inlineComponentsOf(def) {
+		const found = new Map();
+		const walk = (object) => {
+			if (object.inlineComponents !== undefined) {
+				for (const entry of object.inlineComponents) if (!found.has(entry.name)) found.set(entry.name, entry.def);
+			}
+			for (const child of object.children) walk(child);
+		};
+		walk(def);
+		return found;
+	}
+
+	// The document of the inline component `name` of `doc`, or null: registered as `<path of doc>#<name>` (so the scopes of its objects
+	// name that file), in the folder of `doc` and with its imports.
+	inlineDoc(doc, name) {
+		if (doc.def === null || doc.def === undefined) return null;
+		if (doc.inlineDefs === undefined) doc.inlineDefs = Project.inlineComponentsOf(doc.def);
+		const def = doc.inlineDefs.get(name);
+		if (def === undefined) return null;
+		const path = `${doc.path}#${name}`;
+		let inline = this.docs.get(path);
+		if (inline === undefined) {
+			inline = {
+				path,
+				source: '',
+				def: { ...def, imports: doc.def.imports, modules: doc.def.modules },
+				error: null,
+				owner: doc.path,
+				imports: this.fileImports(doc),
+				scan: scanOf(doc),
+			};
+			this.docs.set(path, inline);
+		}
+		return inline;
 	}
 }

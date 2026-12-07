@@ -7,9 +7,14 @@
 
 import { CanvasContext, commandsExceed, replayCommands } from './canvas.js';
 import { fonts } from './fonts.js';
-import { KEY, MODIFIERS } from './keys.js';
+import { layoutRichText, linkAtPoint, mightBeRichText, paintRichText, parseRichText } from './richtext.js';
+import { KEY, MODIFIERS, parseKeySequence, pointerState, qtKeyToDom, STANDARD_KEYS } from './keys.js';
 import { QmlError } from './lexer.js';
 import { colorToString, parseColor, toColor, toFloat } from './util.js';
+
+// Text.TextFormat, numbers as in Qt, so that an int property holds them. A name assigned by a script is read as its number.
+export const TEXT_FORMAT = Object.freeze({ PlainText: 0, RichText: 1, AutoText: 2, MarkdownText: 3, StyledText: 4 });
+const toTextFormat = (value) => TEXT_FORMAT[value] ?? (Number(value) || 0);
 
 // ----- Hooks the engine fills in -----
 
@@ -35,6 +40,11 @@ export const hooks = {
 	syncModel: null,
 	// (repeater) => void: its delegate component was replaced and the items must exist before the next line.
 	syncRepeater: null,
+	// (area) => void: a MouseArea waits for pressAndHold; () => seconds: the time of the engine.
+	watchHold: null,
+	// (flickable) => void: a Flickable runs on after the release (the engine calls its $flickTick with every frame).
+	watchFlick: null,
+	now: () => 0,
 	// (item) => void: a Binding or Connections item changed and must apply before the next statement.
 	syncBinding: null,
 	syncConnection: null,
@@ -108,6 +118,20 @@ export function setDestroyObserver(callback) {
 	destroyObserver = callback;
 }
 
+// The destroyed items wait for the end of the running script, then let go of what they hold (Item.$sever).
+let severQueue = null;
+function severLater(item) {
+	if (severQueue === null) {
+		severQueue = [];
+		queueMicrotask(() => {
+			const list = severQueue;
+			severQueue = null;
+			for (const dead of list) dead.$sever();
+		});
+	}
+	severQueue.push(item);
+}
+
 // ----- Keyboard focus -----
 
 // One focused child per focus scope. The root (and every FocusScope) is a scope.
@@ -120,6 +144,19 @@ let activeSet = new Set();
 
 export function getFocusItem() {
 	return activeLeaf !== null ? activeLeaf : chainLeaf;
+}
+
+// Non-zero while the pointer press or click of the user is handled: forceActiveFocus() there is what the user asked for (a click on a row
+// of a list that is not active gives the row the active focus, so the keys go to it).
+let userGesture = 0;
+
+export function userGestureScope(fn) {
+	userGesture++;
+	try {
+		return fn();
+	} finally {
+		userGesture--;
+	}
 }
 
 export function resetFocus() {
@@ -406,6 +443,27 @@ let frameNumber = 0;
 // building itself says little about what a row costs).
 const LAZY_BUILD_ROWS = 2;
 
+// The rows of a model that can be told apart by their data, or undefined
+function rowsOf(model) {
+	if (Array.isArray(model)) return model;
+	if (model instanceof ListModel || (model instanceof TreeItemModel && model.$wrapped !== true)) return model.$rows;
+	return undefined;
+}
+
+// The data of a row as text, equal for two rows that show the same: values, SDL objects (their properties) and lists
+function rowSignature(value, depth) {
+	if (value === null || typeof value !== 'object') return typeof value === 'function' ? '' : String(JSON.stringify(value));
+	if (depth > 4) return '';
+	if (value.$rows !== undefined) return `[${value.$rows.map((row) => rowSignature(row, depth + 1))}]`;
+	const store = value.$custom !== undefined && value.$custom !== null ? value.$custom : value;
+	let text = '{';
+	for (const key of Object.keys(store)) {
+		if (key[0] === '$' || key === 'owner' || key === 'parent' || key === '_internal') continue;
+		text += `${key}:${rowSignature(store[key], depth + 1)},`;
+	}
+	return `${text}}`;
+}
+
 // The lists that have rows of their cache buffer left to build: they ask for the next frame when the frame is done.
 const lazyViews = new Set();
 
@@ -414,12 +472,113 @@ export function flushLazyViews() {
 	lazyViews.clear();
 }
 
+// The value of a property as it is now, without a layout that a read would ask for (the start value of a change handler)
+let unlaidReads = 0;
+export function readUnlaid(item, name) {
+	unlaidReads++;
+	try {
+		return item[name];
+	} finally {
+		unlaidReads--;
+	}
+}
+
 export function setFrameLoop(on) {
 	frameLoop = on;
 	if (on) frameNumber++;
 }
 
 // Bumped by every $update(): an item that found the layout current at this value still finds it so.
+// The accessor pair of a QML property, shared by every object that declares one of that name, type and access: objects with the same
+// functions keep the same hidden class, and nothing is allocated for them. The value is in `$custom` of the object.
+const customDescriptors = new Map();
+export function customDescriptor(name, coerce, readonly) {
+	let byCoerce = customDescriptors.get(coerce);
+	if (byCoerce === undefined) customDescriptors.set(coerce, (byCoerce = new Map()));
+	const key = readonly ? `!${name}` : name;
+	let descriptor = byCoerce.get(key);
+	if (descriptor !== undefined) return descriptor;
+	descriptor = {
+			get() {
+				if (this.$unrun && !this.$constructing && hooks.initializeProperty !== null) hooks.initializeProperty(this, name);
+				noteRead(this, name, true);
+				return this.$custom[name];
+			},
+			set(value) {
+				if (value instanceof BindingValue) {
+					if (readonly) throw new QmlError(`Cannot assign a binding to read-only property '${name}'`);
+					hooks.installBinding(this, [name], value.fn);
+					return;
+				}
+				// The declaration's own initializer and its binding updates are engine writes. A script assignment is not.
+				if (readonly && hooks.engineWrite === 0) throw new QmlError(`Cannot assign to read-only property '${name}'`);
+				if (coerce !== null) value = coerce(value);
+				scriptWrite(this, name);
+				if (!same(this.$custom[name], value)) {
+					this.$custom[name] = value;
+					this.$update();
+					if (hooks.changed !== null && this.$chg !== undefined) hooks.changed(this, name);
+					// BaseClass: the properties of an SDL object report their changes to its owner.
+					if (this.$watch !== undefined) this.$watch(name);
+					noteWrite(this, name);
+				}
+				// A Binding or Connections item has to publish the new value before the statement that caused it returns.
+				if (this.$syncing === true) return;
+				if (this.$bind !== undefined && (name === 'target' || name === 'property' || name === 'value' || name === 'when') && hooks.syncBinding !== null) {
+					this.$syncing = true;
+					try {
+						hooks.syncBinding(this);
+					} finally {
+						this.$syncing = false;
+					}
+				} else if (this.$conn !== undefined && name === 'target' && hooks.syncConnection !== null) {
+					this.$syncing = true;
+					try {
+						hooks.syncConnection(this);
+					} finally {
+						this.$syncing = false;
+					}
+				}
+			},
+		enumerable: true,
+		configurable: true,
+	};
+	byCoerce.set(key, descriptor);
+	return descriptor;
+}
+
+// A signal object is made when something first reads it: most signals of a delegate are never connected by name.
+const signalDescriptors = new Map();
+export function signalDescriptor(name) {
+	let descriptor = signalDescriptors.get(name);
+	if (descriptor !== undefined) return descriptor;
+	descriptor = {
+		get() {
+			const signal = this.$signal(name);
+			const emit = (...args) => this.$emit(name, args);
+			// signal.connect(fn) / signal.disconnect(fn)
+			emit.connect = (fn) => {
+				if (typeof fn !== 'function') return;
+				signal.handlers.push(fn);
+				linkToOwner(this, fn, () => emit.disconnect(fn));
+			};
+			emit.disconnect = (fn) => {
+				const at = signal.handlers.indexOf(fn);
+				if (at >= 0) signal.handlers.splice(at, 1);
+			};
+			Object.defineProperty(this, name, { value: emit, enumerable: true, configurable: true, writable: true });
+			return emit;
+		},
+		set(value) {
+			Object.defineProperty(this, name, { value, enumerable: true, configurable: true, writable: true });
+		},
+		enumerable: true,
+		configurable: true,
+	};
+	signalDescriptors.set(name, descriptor);
+	return descriptor;
+}
+
 let layoutEpoch = 0;
 // A layout that a script's read of a size asked for (see $ensureGeometry), not the one of a frame.
 let forcedLayout = false;
@@ -441,12 +600,19 @@ function notifyViews(model) {
 	}
 }
 
-// A function of a QML object connected to a signal of another object is disconnected when its object is destroyed.
+// A function of a QML object connected to a signal of another object is disconnected when its object is destroyed, and when the
+// object with the signal is destroyed (Qt drops the connection with either end). Both objects know the link: the owner to undo it,
+// the source to let the owner forget it. Without the second, an object that stays holds the undo function of a connection to an item of
+// a closed page, and the undo function holds that item.
 export function linkToOwner(source, fn, undo) {
 	const owner = fn.$owner;
 	if (owner === undefined || owner === source) return;
+	undo.$owner = owner;
+	undo.$source = source;
 	if (owner.$links === undefined) owner.$links = [];
 	owner.$links.push(undo);
+	if (source.$linksIn === undefined) source.$linksIn = new Set();
+	source.$linksIn.add(undo);
 }
 
 // Script assignment replaces a binding on these Item properties (Qt). `visible` must be
@@ -721,6 +887,7 @@ export class Item {
 		this.$y = 0;
 		this.$w = 0;
 		this.$h = 0;
+		this.$fromLayout = false; // its size was written by a layout, so a read has to wait for it
 		this.$z = 0;
 		this.$opacity = 1;
 		this.$rotation = 0;
@@ -768,9 +935,8 @@ export class Item {
 		this.$scope = null;
 		this.$directory = '';
 		this.$sigs = null;
-		this.$declareSignal('focusChanged', []);
-		this.$declareSignal('activeFocusChanged', []);
 		this.$bindings = null;
+		this.$unrun = false; // some binding of the item has not run yet: a read of a property may have to run it first
 		this.$ownerIndex = -1;
 		this.$constructing = false;
 		this.$custom = null;
@@ -795,9 +961,13 @@ export class Item {
 	}
 
 	$removeChild(child) {
-		const index = this.$children.indexOf(child);
+		// A list is mostly emptied from its end or from its start: those two places are looked at before the whole array is
+		const children = this.$children;
+		const last = children.length - 1;
+		const index = children[last] === child ? last : children[0] === child ? 0 : children.indexOf(child);
 		if (index >= 0) {
-			this.$children.splice(index, 1);
+			if (index === last) children.pop();
+			else children.splice(index, 1);
 			child.$destroy();
 			this.$update();
 		}
@@ -816,6 +986,31 @@ export class Item {
 		if (this.$owned !== undefined) for (const owned of this.$owned) owned.$destroy();
 		this.$destroyed = true;
 		if (destroyObserver !== null) destroyObserver(this);
+		severLater(this);
+	}
+
+	// What is left of a destroyed item holds nothing of the tree around it. In Qt a reference to a deleted object reads as null and the
+	// object is freed; here a script variable (a `property var` or `property Item` of an item that stays) can keep the husk alive, and
+	// through its parent, its scope and its properties the whole page it was in. It runs after the script that called destroy() has
+	// returned (QObject::deleteLater), so that script can still read the item.
+	$sever() {
+		const parent = this.$parent;
+		if (parent !== null) {
+			if (this.$queued && parent.$dirtyKids !== null) {
+				const index = parent.$dirtyKids.indexOf(this);
+				if (index >= 0) parent.$dirtyKids.splice(index, 1);
+			}
+			this.$parent = null;
+		}
+		this.$children = [];
+		this.$dirtyKids = null;
+		this.$scope = null;
+		this.$anchors = null;
+		if (this.$fnNames !== undefined) for (const name of this.$fnNames) this[name] = undefined; // the functions of the item hold its scope; a script that still has the item tests `item.fn !== undefined` (CustomTooltip.hide), and null would pass that test and then fail to be called
+		if (this.$sigs !== null) for (const signal of this.$sigs.values()) signal.handlers = [];
+		this.$owned = undefined;
+		if (this.$defScope !== undefined) this.$defScope = null; // a Component: the scope it was written in
+		if (this.$custom !== null) for (const name in this.$custom) this.$custom[name] = null;
 	}
 
 	// Requests a new layout and repaint. This item needs a pass over its children, and so does its parent (it has to
@@ -858,7 +1053,7 @@ export class Item {
 			root = root.$parent;
 		}
 		if (root.$arranging === true) return;
-		if (root.$constructing) return;
+		if (root.$constructing || unlaidReads > 0) return;
 		if (!root.$layoutNeeded) {
 			this.$cleanEpoch = layoutEpoch;
 			return;
@@ -892,7 +1087,8 @@ export class Item {
 
 	// ----- signals -----
 
-	$declareSignal(name, params) {
+	// `onPrototype`: the accessor of the signal is already on the prototype of the item (Engine.layer)
+	$declareSignal(name, params, onPrototype = false) {
 		if (this.$sigs === null) this.$sigs = new Map();
 		let signal = this.$sigs.get(name);
 		if (signal === undefined) {
@@ -901,38 +1097,31 @@ export class Item {
 		} else {
 			signal.params = params;
 		}
+		if (onPrototype && !Object.prototype.hasOwnProperty.call(this, name)) return signal;
 		// A property of the same name (MouseArea.pressed) stays a property.
 		if (!(name in this) || (name.endsWith('Changed') && !Object.prototype.hasOwnProperty.call(this, name))) {
-			const emit = (...args) => this.$emit(name, args);
-			// signal.connect(fn) / signal.disconnect(fn)
-			emit.connect = (fn) => {
-				if (typeof fn !== 'function') return;
-				signal.handlers.push(fn);
-				linkToOwner(this, fn, () => emit.disconnect(fn));
-			};
-			emit.disconnect = (fn) => {
-				const at = signal.handlers.indexOf(fn);
-				if (at >= 0) signal.handlers.splice(at, 1);
-			};
-			Object.defineProperty(this, name, {
-				value: emit,
-				enumerable: true,
-				configurable: true,
-				writable: true,
-			});
+			Object.defineProperty(this, name, signalDescriptor(name));
 		}
 		return signal;
 	}
 
+	// The signal of that name; the two that every item has are made when something first asks for them, most items never are asked
+	$signal(name) {
+		const signals = this.$sigs;
+		const found = signals === null ? undefined : signals.get(name);
+		if (found !== undefined || (name !== 'focusChanged' && name !== 'activeFocusChanged')) return found;
+		return this.$declareSignal(name, [], true);
+	}
+
 	$connect(name, handler) {
-		const signal = this.$sigs === null ? undefined : this.$sigs.get(name);
+		const signal = this.$signal(name);
 		if (signal === undefined) return false;
 		signal.handlers.push(handler);
 		return true;
 	}
 
 	$emit(name, args = []) {
-		const signal = this.$sigs === null ? undefined : this.$sigs.get(name);
+		const signal = this.$signal(name);
 		if (signal === undefined || signal.handlers.length === 0 || this.$blocked) return;
 		if (hooks.defer !== null && hooks.defer(this, name, args)) return;
 		// A handler is a script even when the signal comes out of a value the engine is writing: what it assigns
@@ -962,51 +1151,7 @@ export class Item {
 	$defineCustom(name, initial, coerce = null, readonly = false) {
 		const store = this.$custom === null ? (this.$custom = Object.create(null)) : this.$custom;
 		store[name] = initial;
-		Object.defineProperty(this, name, {
-			get() {
-				if (!this.$constructing && hooks.initializeProperty !== null) hooks.initializeProperty(this, name);
-				noteRead(this, name, true);
-				return store[name];
-			},
-			set(value) {
-				if (value instanceof BindingValue) {
-					if (readonly) throw new QmlError(`Cannot assign a binding to read-only property '${name}'`);
-					hooks.installBinding(this, [name], value.fn);
-					return;
-				}
-				// The declaration's own initializer and its binding updates are engine writes. A script assignment is not.
-				if (readonly && hooks.engineWrite === 0) throw new QmlError(`Cannot assign to read-only property '${name}'`);
-				if (coerce !== null) value = coerce(value);
-				scriptWrite(this, name);
-				if (!same(store[name], value)) {
-					store[name] = value;
-					this.$update();
-					if (hooks.changed !== null && this.$chg !== undefined) hooks.changed(this, name);
-					// BaseClass: the properties of an SDL object report their changes to its owner.
-					if (this.$watch !== undefined) this.$watch(name);
-					noteWrite(this, name);
-				}
-				// A Binding or Connections item has to publish the new value before the statement that caused it returns.
-				if (this.$syncing === true) return;
-				if (this.$bind !== undefined && (name === 'target' || name === 'property' || name === 'value' || name === 'when') && hooks.syncBinding !== null) {
-					this.$syncing = true;
-					try {
-						hooks.syncBinding(this);
-					} finally {
-						this.$syncing = false;
-					}
-				} else if (this.$conn !== undefined && name === 'target' && hooks.syncConnection !== null) {
-					this.$syncing = true;
-					try {
-						hooks.syncConnection(this);
-					} finally {
-						this.$syncing = false;
-					}
-				}
-			},
-			enumerable: true,
-			configurable: true,
-		});
+		Object.defineProperty(this, name, customDescriptor(name, coerce, readonly));
 	}
 
 	// ----- geometry -----
@@ -1086,10 +1231,11 @@ export class Item {
 	// position and has nothing queued below it is skipped.
 	$visit() {
 		if (this.$destroyed) return;
-		if (this.$pass || this.$aw !== this.$lw || this.$ah !== this.$lh || this.$sx !== this.$lsx || this.$sy !== this.$lsy) {
+		if (this.$pass || this.$aw !== this.$lw || this.$ah !== this.$lh || this.$lsx !== this.$lsx) {
 			this.$layoutChildren();
 			return;
 		}
+		if (this.$sx !== this.$lsx || this.$sy !== this.$lsy) this.$shift();
 		const kids = this.$dirtyKids;
 		if (kids === null || kids.length === 0) return;
 		// Kids queued while these are visited wait for the next layout.
@@ -1100,6 +1246,22 @@ export class Item {
 			kid.$visit();
 		}
 		kids.splice(0, count);
+	}
+
+	// The item has only moved (a row that is scrolled): what is inside keeps its places, so nothing is resolved or arranged again;
+	// the coordinates on the screen follow, which hit testing and mapToItem read.
+	$shift() {
+		this.$lsx = this.$sx;
+		this.$lsy = this.$sy;
+		const children = this.$children;
+		const x = this.$sx - this.$ox;
+		const y = this.$sy - this.$oy;
+		for (let i = 0; i < children.length; i++) {
+			const child = children[i];
+			child.$sx = x + child.$ax;
+			child.$sy = y + child.$ay;
+			child.$visit();
+		}
 	}
 
 	$layoutChildren() {
@@ -1372,6 +1534,7 @@ export class Item {
 		// still-inactive view — that would activate the row when the dialog/popup takes focus.
 		const list = enclosingListView(this);
 		const scopedListCurrent =
+			userGesture === 0 &&
 			list !== null && list.$scopeFocus === this && !list.$focus && (activeLeaf === null || !focusHostOwnsList(list, activeLeaf));
 		if (!scopedListCurrent) {
 			let parent = this.$parent;
@@ -1505,6 +1668,12 @@ export class Item {
 // Types whose own size follows their children: a change below them changes how their parent places them.
 Item.prototype.$contentSized = false;
 
+// The type name of an item where it is used, when it is a component (see Engine.createItem); the tests look items up by it.
+Item.prototype.$qmlType = '';
+
+// The signals of every item: their accessors are on the prototype, the signal itself is made by $signal()
+Object.defineProperty(Item.prototype, 'focusChanged', signalDescriptor('focusChanged'));
+Object.defineProperty(Item.prototype, 'activeFocusChanged', signalDescriptor('activeFocusChanged'));
 Object.defineProperty(Item.prototype, Symbol.unscopables, {
 	value: Object.fromEntries(OBJECT_NAMES_UNSCOPABLE.map((name) => [name, true])),
 });
@@ -1561,7 +1730,9 @@ defineProp(
 	function () {
 		// A `width` that is a binding is worked out when another binding reads it (`Math.max(a.width, b.width)` of items made
 		// after the reader): its first value is not 0 for them.
-		if (this.$bindings !== null && !this.$constructing && hooks.initializeProperty !== null) hooks.initializeProperty(this, 'width');
+		if (this.$unrun && !this.$constructing && hooks.initializeProperty !== null) hooks.initializeProperty(this, 'width');
+		// A size that was written and that no anchors or layout give is what it is, whatever the layout will do
+		if (this.$w > 0 && this.$wSet === true && (this.$anchors === null || !this.$anchors.$affectsWidth) && this.$fromLayout !== true) return this.$w;
 		this.$ensureGeometry();
 		// `$w === 0` means unset (use the laid-out `$aw`). An explicit negative width must be
 		// readable as-is: ButtonDecorator cancels contentSpacing with `width: -Style.marginM`.
@@ -1586,7 +1757,8 @@ defineProp(
 	Item.prototype,
 	'height',
 	function () {
-		if (this.$bindings !== null && !this.$constructing && hooks.initializeProperty !== null) hooks.initializeProperty(this, 'height');
+		if (this.$unrun && !this.$constructing && hooks.initializeProperty !== null) hooks.initializeProperty(this, 'height');
+		if (this.$h > 0 && this.$hSet === true && (this.$anchors === null || !this.$anchors.$affectsHeight) && this.$fromLayout !== true) return this.$h;
 		this.$ensureGeometry();
 		if (this.$anchors !== null && this.$anchors.$affectsHeight) return this.$ah;
 		if (this.$h < 0) return this.$h;
@@ -1747,7 +1919,14 @@ defineProp(
 	Item.prototype,
 	'children',
 	function () {
-		return this.$children.some((child) => child.$nonVisual) ? this.$children.filter((child) => !child.$nonVisual) : this.$children;
+		if (!this.$children.some((child) => child.$nonVisual)) return this.$children;
+		// The list without the non-visual children (a Timer) is the same list while the children are the same: `onChildrenChanged` is
+		// polled by comparing what `children` gives, and a new list on every read made it run on every pass.
+		const list = this.$children.filter((child) => !child.$nonVisual);
+		const last = this.$visibleChildren;
+		if (last !== undefined && last.length === list.length && last.every((child, i) => child === list[i])) return last;
+		this.$visibleChildren = list;
+		return list;
 	},
 	function (list) {
 		const items = Array.from(list || []).filter((item) => item instanceof Item && item !== this);
@@ -1792,7 +1971,7 @@ defineProp(
 	'parent',
 	function () {
 		const parent = this.$parent;
-		return parent instanceof ListView && !(this instanceof ViewContent) ? parent.contentItem : parent;
+		return parent instanceof ListView && !(this instanceof ViewContent) && !(this instanceof ScrollBar && this.$attachedTo === parent) ? parent.contentItem : parent;
 	},
 	function (value) {
 		const target = value instanceof Item && value !== this ? value : null;
@@ -1804,7 +1983,7 @@ defineProp(
 			old.$update();
 		}
 		this.$parent = null;
-		if (target !== null) target.$adopt(this);
+		if (target !== null) target.$adopt(this, true);
 		this.$update();
 	},
 	true,
@@ -1860,6 +2039,10 @@ defineGroupProp(
 );
 
 const ROUND_SEGMENTS = 8;
+// The points of the four corners of a rounded rectangle on the unit circle: the same for every outline, and every frame builds them
+const CORNER_ANGLES = Array.from({ length: 4 * (ROUND_SEGMENTS + 1) }, (_, at) => ((-90 + Math.floor(at / (ROUND_SEGMENTS + 1)) * 90) * Math.PI) / 180 + ((Math.PI / 2) * (at % (ROUND_SEGMENTS + 1))) / ROUND_SEGMENTS);
+const CORNER_COS = CORNER_ANGLES.map((angle) => Math.cos(angle));
+const CORNER_SIN = CORNER_ANGLES.map((angle) => Math.sin(angle));
 
 function roundedOutline(x, y, w, h, radius) {
 	const points = [];
@@ -1870,11 +2053,10 @@ function roundedOutline(x, y, w, h, radius) {
 		[x + radius, y + radius],
 	];
 	for (let corner = 0; corner < 4; corner++) {
-		const start = ((-90 + corner * 90) * Math.PI) / 180;
 		for (let s = 0; s <= ROUND_SEGMENTS; s++) {
-			const angle = start + ((Math.PI / 2) * s) / ROUND_SEGMENTS;
-			const px = centers[corner][0] + radius * Math.cos(angle);
-			const py = centers[corner][1] + radius * Math.sin(angle);
+			const at = corner * (ROUND_SEGMENTS + 1) + s;
+			const px = centers[corner][0] + radius * CORNER_COS[at];
+			const py = centers[corner][1] + radius * CORNER_SIN[at];
 			const n = points.length;
 			if (n === 0 || (px - points[n - 2]) ** 2 + (py - points[n - 1]) ** 2 > 1e-8) {
 				points.push(px, py);
@@ -2156,7 +2338,10 @@ function textWidth(info, text) {
 	return width;
 }
 
-function wrapParagraphLines(info, para, limit) {
+// The lines of a paragraph in a width, broken as in Qt (measured) by the kind of wrapMode (wrapKind): 'word' at the spaces only, a word
+// wider than the line goes out of it; 'boundary' at the spaces, and a word wider than the line from a line of its own between its
+// characters; 'anywhere' every line is filled up to the width, between the characters of a word too. The space of a break is in no line.
+function wrapParagraphLines(info, para, limit, mode = 'word') {
 	if (para === '') return [''];
 	const space = info.advance(' ');
 	const words = para.split(' ');
@@ -2165,18 +2350,37 @@ function wrapParagraphLines(info, para, limit) {
 	let line = 0;
 	for (const word of words) {
 		const wordWidth = textWidth(info, word);
-		if (current === '') {
+		if (current !== '' && line + space + wordWidth <= limit) {
+			current += ` ${word}`;
+			line += space + wordWidth;
+			continue;
+		}
+		if (mode === 'word' || (mode === 'boundary' && wordWidth <= limit)) {
+			if (current !== '') lines.push(current);
 			current = word;
 			line = wordWidth;
 			continue;
 		}
-		if (line + space + wordWidth > limit) {
+		// The word is broken between its characters: on the same line after the space (anywhere) or from the next line (boundary)
+		let gap = current !== '' && mode === 'anywhere';
+		if (current !== '' && !gap) {
 			lines.push(current);
-			current = word;
-			line = wordWidth;
-		} else {
-			current += ` ${word}`;
-			line += space + wordWidth;
+			current = '';
+			line = 0;
+		}
+		for (const ch of word) {
+			const width = info.advance(ch);
+			if (current !== '' && line + (gap ? space : 0) + width > limit) {
+				lines.push(current);
+				current = '';
+				line = 0;
+			} else if (gap) {
+				current += ' ';
+				line += space;
+			}
+			gap = false;
+			current += ch;
+			line += width;
 		}
 	}
 	if (current !== '' || lines.length === 0) lines.push(current);
@@ -2187,12 +2391,13 @@ function wrapParagraph(info, para, limit) {
 	return wrapParagraphLines(info, para, limit).map((line) => textWidth(info, line));
 }
 
+// wrap: the kind of wrapMode (wrapKind)
 function blockLines(info, text, wrap, limit) {
 	const paras = text.split('\n');
 	const lines = [];
 	for (const para of paras) {
-		if (!wrap) lines.push(para);
-		else lines.push(...wrapParagraphLines(info, para, limit));
+		if (wrap === 'none') lines.push(para);
+		else lines.push(...wrapParagraphLines(info, para, limit, wrap));
 	}
 	return lines.length > 0 ? lines : [''];
 }
@@ -2204,55 +2409,59 @@ function blockMetrics(info, text, wrap, limit) {
 	return { max, count: lines.length === 0 ? 1 : lines.length, lines };
 }
 
-// Qt's elidedText keeps the result strictly inside the width. The box font's ellipsis is one cell.
-function elidedWidth(info, text, limit) {
-	const ellipsis = info.advance('\u2026');
-	if (!(ellipsis < limit)) return 0;
-	let acc = 0;
-	let used = ellipsis;
-	for (const ch of text) {
-		const width = info.advance(ch);
-		if (acc + width + ellipsis < limit) {
-			acc += width;
-			used = acc + ellipsis;
-		} else {
-			break;
-		}
-	}
-	return used;
-}
-
 // Qt measures a line with the advances of the font rounded to whole pixels, the engine with the real ones: a bold figure in a box that
 // was measured with the regular font differs by a fraction of a pixel. A line that is no more than a pixel too wide is not cut.
 const ELIDE_SLACK = 1;
 
 // The text of a line that does not fit: the characters that stay and the ellipsis, as Qt's elidedText cuts them
-// (0 the start, 1 the end, 2 the middle). A cut text is strictly narrower than the limit.
+// (0 the start, 1 the end, 2 the middle). The characters are counted once, from the side that stays, while they are strictly narrower than
+// the limit with the ellipsis; the middle takes one of the start and one of the end at a time. The ellipsis alone stays while it is not
+// wider than the limit.
 function elidedText(info, text, limit, mode) {
-	const ellipsis = info.advance('…');
+	let width = info.advance('…');
+	if (!(width <= limit)) return '';
 	const chars = Array.from(text);
-	if (!(ellipsis < limit)) return '';
-	const fits = (value) => textWidth(info, value) < limit;
-	let best = '…';
-	for (let cut = 1; cut <= chars.length; cut++) {
-		const keep = chars.length - cut;
-		let value;
-		if (mode === 0) value = '…' + chars.slice(cut).join('');
-		else if (mode === 2) {
-			const left = Math.floor(keep / 2);
-			value = chars.slice(0, left).join('') + '…' + chars.slice(left + cut).join('');
-		} else value = chars.slice(0, keep).join('') + '…';
-		if (fits(value)) {
-			best = value;
-			break;
-		}
+	const sides = mode === 2 ? 2 : 1;
+	let kept = 0;
+	while ((kept + 1) * sides <= chars.length) {
+		let next = width + info.advance(chars[mode === 0 ? chars.length - 1 - kept : kept]);
+		if (mode === 2) next += info.advance(chars[chars.length - 1 - kept]);
+		if (!(next < limit)) break;
+		width = next;
+		kept++;
 	}
-	return best;
+	const head = mode === 0 ? '' : chars.slice(0, kept).join('');
+	const tail = mode === 1 ? '' : chars.slice(chars.length - kept).join('');
+	return `${head}…${tail}`;
+}
+
+// The line `index` of blockLines: the text of its paragraph from the start of the line, and `soft` when the wrapping goes on after it
+// (false: the line ends its paragraph).
+function lineRest(info, text, wrap, limit, index) {
+	let before = 0;
+	for (const para of text.split('\n')) {
+		const lines = wrap === 'none' ? [para] : wrapParagraphLines(info, para, limit, wrap);
+		if (index < before + lines.length) {
+			const own = index - before;
+			let start = 0;
+			for (let i = 0; i < own; i++) start = para.indexOf(lines[i], start) + lines[i].length;
+			return { rest: para.slice(para.indexOf(lines[own], start)), soft: own < lines.length - 1 };
+		}
+		before += lines.length;
+	}
+	return { rest: '', soft: false };
 }
 
 function wraps(mode) {
 	if (typeof mode === 'number') return mode === 1 || mode === 3 || mode === 4;
 	return mode === 'WordWrap' || mode === 'Wrap' || mode === 'WrapAnywhere' || mode === 'WrapAtWordBoundaryOrAnywhere';
+}
+
+// How a wrapMode breaks the lines of a plain text: 'none', 'word' (WordWrap), 'anywhere' (WrapAnywhere) or 'boundary' (Wrap).
+function wrapKind(mode) {
+	if (!wraps(mode)) return 'none';
+	if (mode === 1 || mode === 'WordWrap') return 'word';
+	return mode === 3 || mode === 'WrapAnywhere' ? 'anywhere' : 'boundary';
 }
 
 class FontGroup {
@@ -2327,7 +2536,7 @@ export class DropShadow extends Item {
 			fillRounded(r, r.pack(color, opacity * alpha), x, y, this.$aw + 2 * grow, this.$ah + 2 * grow, Math.max(corner + grow, 0), aa);
 		}
 		// The effect shows its source over the shadow: the inside of the outline is the source, not the shadow. A source that
-		// covers the same box (`anchors.fill: source`) is painted again here.
+		// covers the same box (`anchors.fill: source`) is painted again here, with what is inside of it (a button of a panel).
 		if (
 			source instanceof Rectangle &&
 			source.$parent === this.$parent &&
@@ -2336,7 +2545,7 @@ export class DropShadow extends Item {
 			Math.abs(source.$aw - this.$aw) < 0.5 &&
 			Math.abs(source.$ah - this.$ah) < 0.5
 		) {
-			source.$paint(r, opacity * source.$opacity);
+			source.$renderContent(r, opacity * source.$opacity);
 		}
 	}
 }
@@ -2389,27 +2598,69 @@ export class Text extends Item {
 		this.$strikeout = false;
 		this.$wrap = 0;
 		this.$elide = 3;
+		// maximumLineCount, Qt's default
+		this.$maxLines = 2147483647;
 		this.$hAlign = 1;
-		this.$format = 'PlainText';
+		this.$vAlign = 0x20; // AlignTop
+		this.$format = TEXT_FORMAT.PlainText;
 		this.$lineHeight = 1;
 		this.$font = null;
 		this.$lay = null;
+		this.$linkColor = colorToString(toColor('#0000ff'));
+		this.$hoveredLink = '';
+		this.$pressedLink = '';
+		this.$richState = { docKey: null, doc: null, key: null, layout: null };
+		// `padding` and the padding of each side; a side without its own (null) has `padding`
+		this.$pad = 0;
+		this.$padL = null;
+		this.$padR = null;
+		this.$padT = null;
+		this.$padB = null;
+		this.$declareSignal('linkActivated', ['link']);
+		this.$declareSignal('linkHovered', ['link']);
 	}
 
 	get font() {
 		return this.$font !== null ? this.$font : (this.$font = new FontGroup(this));
 	}
 
+	$padding(field) {
+		const own = this[field];
+		return own === null ? this.$pad : own;
+	}
+
+	// The width the text is laid out in: the width of the item without its left and right padding (0: none).
+	$layoutWidth() {
+		const width = this.$w > 0 ? this.$w : this.$aw > 0 ? this.$aw : 0;
+		return width > 0 ? Math.max(0, width - this.$padding('$padL') - this.$padding('$padR')) : 0;
+	}
+
+	// The height that limits the lines (Infinity: none). As in Qt only ElideRight cuts at the height, and only a text that has both its
+	// width and its height set.
+	$heightLimit() {
+		if (this.$elide !== 1 || !(this.$layoutWidth() > 0)) return Infinity;
+		const anchored = this.$anchors !== null && this.$anchors.$affectsHeight;
+		const height = anchored ? this.$ah : this.$h;
+		return height > 0 ? Math.max(0, height - this.$padding('$padT') - this.$padding('$padB')) : Infinity;
+	}
+
+	$maximumLines() {
+		return this.$maxLines > 0 ? this.$maxLines : Infinity;
+	}
+
 	// Measured text: the font, the lines and their widths. Honours wrapMode once a width is known.
 	$measure() {
 		let lay = this.$lay;
 		const family = this.$family !== '' ? this.$family : fonts.defaultFamily();
-		const rich = this.$format === 'RichText' || this.$format === 'StyledText';
-		const source = rich ? richPlain(this.$text) : this.$text;
-		const explicit = this.$w > 0 ? this.$w : this.$aw > 0 ? this.$aw : 0;
-		const wrap = explicit > 0 && wraps(this.$wrap);
-		const limit = wrap ? explicit : Infinity;
-		const elideLimit = !rich && !wrap && (this.$elide === 0 || this.$elide === 1 || this.$elide === 2) ? explicit : 0;
+		const rich = false;
+		const source = this.$text;
+		const explicit = this.$layoutWidth();
+		const wrap = explicit > 0 ? wrapKind(this.$wrap) : 'none';
+		const limit = wrap !== 'none' ? explicit : Infinity;
+		const elide = !rich && this.$elides() ? this.$elide : 3;
+		const elideLimit = elide !== 3 ? explicit : 0;
+		const maxLines = this.$maximumLines();
+		const heightLimit = this.$heightLimit();
 		if (
 			lay !== null &&
 			lay.version === fonts.version &&
@@ -2417,25 +2668,166 @@ export class Text extends Item {
 			lay.source === source &&
 			lay.wrap === wrap &&
 			lay.limit === limit &&
-			lay.elideLimit === elideLimit
+			lay.elideLimit === elideLimit &&
+			lay.elide === elide &&
+			lay.maxLines === maxLines &&
+			lay.heightLimit === heightLimit
 		) {
 			return lay;
 		}
 		const info = fonts.get(family, this.$pixelSize, this.$bold, this.$italic);
 		const lines = blockLines(info, source, wrap, limit);
+		const total = lines.length;
+		// The lines that the height holds, the first one always
+		const step = info.lineHeight * (this.$lineHeight > 0 ? this.$lineHeight : 1);
+		const fit = heightLimit === Infinity || !(step > 0) ? Infinity : Math.max(1, Math.floor(heightLimit / step + 1e-6));
+		const keep = Math.min(maxLines, fit);
+		const last = keep - 1;
+		let truncated = total > keep;
+		if (truncated) lines.length = keep;
+		const tooWide = (line) => textWidth(info, line) > elideLimit + ELIDE_SLACK;
+		// What the height cuts off still counts in the content width of Qt
+		let uncut = 0;
+		if (elideLimit > 0 && total === 1 && tooWide(lines[0])) {
+			// As in Qt, a text that is one line is cut in every mode: without wrapping, or a word that WordWrap cannot break
+			lines[0] = elidedText(info, lines[0], elideLimit, elide);
+			truncated = true;
+		} else if (elideLimit > 0 && elide === 1 && total > 1 && maxLines <= fit && total >= maxLines) {
+			// The last line of maximumLineCount goes on with the text that wrapped from it
+			const { rest, soft } = lineRest(info, source, wrap, limit, last);
+			if (soft || tooWide(lines[last])) {
+				lines[last] = elidedText(info, soft ? rest : lines[last], elideLimit, elide);
+				truncated = true;
+			}
+		} else if (elideLimit > 0 && total > fit && fit < maxLines) {
+			// The last line that the height holds gets the ellipsis, unless it ends its paragraph
+			const { soft } = lineRest(info, source, wrap, limit, last);
+			uncut = textWidth(info, lines[last]);
+			if (soft) {
+				const marked = `${lines[last]}…`;
+				lines[last] = textWidth(info, marked) < elideLimit ? marked : elidedText(info, marked, elideLimit, elide);
+			} else if (tooWide(lines[last])) lines[last] = elidedText(info, lines[last], elideLimit, elide);
+		}
+		// The spaces at the end of the last line that is left are no part of the content
+		if (total > keep) lines[last] = lines[last].replace(/ +$/, '');
 		const widths = new Array(lines.length);
 		let width = 0;
 		for (let i = 0; i < lines.length; i++) {
 			widths[i] = textWidth(info, lines[i]);
-			if (elideLimit > 0 && lines.length === 1 && widths[i] > elideLimit + ELIDE_SLACK) {
-				lines[i] = elidedText(info, lines[i], elideLimit, this.$elide);
-				widths[i] = textWidth(info, lines[i]);
-			}
 			width = Math.max(width, widths[i]);
 		}
-		lay = { version: fonts.version, family, info, source, wrap, limit, elideLimit, lines, widths, width };
+		const contentWidth = Math.max(width, uncut);
+		lay = { version: fonts.version, family, info, source, wrap, limit, elide, elideLimit, maxLines, heightLimit, lines, widths, width, contentWidth, truncated };
 		this.$lay = lay;
 		return lay;
+	}
+
+	// True for ElideLeft, ElideRight and ElideMiddle
+	$elides() {
+		return this.$elide === 0 || this.$elide === 1 || this.$elide === 2;
+	}
+
+	// How the text is read: 'plain', 'rich' (RichText: the HTML of QTextDocument) or 'styled' (StyledText, and AutoText that found markup).
+	$kind() {
+		const format = this.$format;
+		if (format === TEXT_FORMAT.RichText) return 'rich';
+		if (format === TEXT_FORMAT.StyledText) return 'styled';
+		if (format === TEXT_FORMAT.AutoText) return mightBeRichText(this.$text) ? 'styled' : 'plain';
+		return 'plain';
+	}
+
+	// The layout of the marked up text for a width (0: none), kept while nothing it depends on changes.
+	$richLayout(width) {
+		const kind = this.$kind();
+		const family = this.$family !== '' ? this.$family : fonts.defaultFamily();
+		const size = this.$pixelSize > 0 ? this.$pixelSize : 12;
+		const wrap = !wraps(this.$wrap) ? 'none' : this.$wrap === 1 || this.$wrap === 'WordWrap' ? 'word' : 'anywhere';
+		const key = [kind, family, size, this.$bold, this.$italic, width, wrap, this.$lineHeight, this.$hAlign, fonts.version].join('|');
+		const state = this.$richState;
+		const docKey = `${kind}\n${this.$text}`;
+		if (state.key === key && state.docKey === docKey) return state.layout;
+		if (state.docKey !== docKey) {
+			state.doc = parseRichText(this.$text, kind === 'styled');
+			state.docKey = docKey;
+		}
+		const layout = layoutRichText(state.doc, { fonts, family, size, bold: this.$bold, italic: this.$italic, width, wrap, styled: kind === 'styled', lineHeightFactor: this.$lineHeight, align: this.$hAlign });
+		state.key = key;
+		state.layout = layout;
+		return layout;
+	}
+
+	$richMetrics() {
+		const kind = this.$kind();
+		const explicit = this.$layoutWidth();
+		const lay = this.$richLayout(explicit);
+		const factor = this.$lineHeight > 0 ? this.$lineHeight : 1;
+		const contentWidth = kind === 'rich' && explicit > 0 ? Math.max(explicit, lay.contentWidth) : lay.contentWidth;
+		const implicitHeight = kind === 'rich' && explicit > 0 && factor !== 1 ? lay.implicitHeight - Math.floor(this.$pixelSize * (factor - 1)) : lay.implicitHeight;
+		return { implicitWidth: lay.naturalWidth, implicitHeight, contentWidth, contentHeight: lay.contentHeight };
+	}
+
+	$paintRich(r, opacity) {
+		const layout = this.$richLayout(this.$layoutWidth());
+		const family = this.$family !== '' ? this.$family : fonts.defaultFamily();
+		paintRichText(r, layout, {
+			fonts,
+			family,
+			size: this.$pixelSize > 0 ? this.$pixelSize : 12,
+			bold: this.$bold,
+			italic: this.$italic,
+			width: this.$layoutWidth(),
+			pack: (color) => r.pack(toColor(color), opacity),
+			baseColor: layout.baseColor !== null ? r.pack(toColor(layout.baseColor), opacity) : r.pack(this.$color, opacity),
+			linkColor: r.pack(toColor(this.$linkColor), opacity),
+		});
+	}
+
+	// The link at a point of the text, or ''.
+	linkAt(x, y) {
+		if (this.$text === '' || this.$kind() === 'plain') return '';
+		return linkAtPoint(this.$richLayout(this.$layoutWidth()), toFloat(x) - this.$padding('$padL'), toFloat(y) - this.$padding('$padT'));
+	}
+
+	// A text with links takes the pointer over a link only: the hand, the hovered link, and `linkActivated` for a click on it.
+	$itemAt(px, py, wheel = false, button = -1) {
+		if (wheel || !this.$visible || this.$text === '' || this.$kind() === 'plain' || !this.$text.includes('href')) return super.$itemAt(px, py, wheel, button);
+		if (button > 0 || this.$rotation !== 0 || this.$scale !== 1) return null;
+		const layout = this.$richLayout(this.$layoutWidth());
+		if (layout.links.length === 0) return null;
+		return this.$linkAtScene(px, py) !== '' ? this : null;
+	}
+
+	$linkAtScene(x, y) {
+		return linkAtPoint(this.$richLayout(this.$layoutWidth()), x - this.$sx - this.$padding('$padL'), y - this.$sy - this.$padding('$padT'));
+	}
+
+	$setHoveredLink(link) {
+		if (this.$hoveredLink === link) return;
+		this.$hoveredLink = link;
+		markReaders(this, 'hoveredLink');
+		this.$emit('linkHovered', [link]);
+	}
+
+	$mouseMoveAt(sceneX, sceneY) {
+		this.$setHoveredLink(this.$linkAtScene(sceneX, sceneY));
+	}
+
+	$hoverChanged(hovered) {
+		if (!hovered) this.$setHoveredLink('');
+	}
+
+	$mousePressAt(sceneX, sceneY) {
+		this.$pressedLink = this.$linkAtScene(sceneX, sceneY);
+	}
+
+	$mouseClicked() {
+		const link = this.$pressedLink;
+		this.$pressedLink = '';
+		if (link !== '') this.$emit('linkActivated', [link]);
+	}
+
+	get $cursorShape() {
+		return this.$hoveredLink !== '' ? 13 : 0; // Qt.PointingHandCursor
 	}
 
 	$fontInfo() {
@@ -2443,25 +2835,47 @@ export class Text extends Item {
 		return fonts.get(family, this.$pixelSize > 0 ? this.$pixelSize : 12, this.$bold, this.$italic);
 	}
 
-	// Laid-out size. Plain text uses the font height; rich text uses the wider line spacing.
-	// An explicit width makes rich text report that width, and a lineHeight other than 1 shortens the implicit height by the extra leading.
+	// Laid-out size: the implicit size has the padding, the content size does not. Plain text uses the font height; rich text uses the
+	// wider line spacing.
 	$metrics() {
+		const metrics = this.$text !== '' && this.$kind() !== 'plain' ? this.$richMetrics() : this.$plainMetrics();
+		metrics.implicitWidth += this.$padding('$padL') + this.$padding('$padR');
+		metrics.implicitHeight += this.$padding('$padT') + this.$padding('$padB');
+		return metrics;
+	}
+
+	// An explicit width makes rich text report that width, and a lineHeight other than 1 shortens the implicit height by the extra leading.
+	$plainMetrics() {
 		const info = this.$fontInfo();
-		const rich = this.$format === 'RichText' || this.$format === 'StyledText';
-		const source = rich ? richPlain(this.$text) : this.$text;
+		const rich = false;
+		const source = this.$text;
 		// The width that the anchors give (`anchors.left` and `anchors.right`) wraps the text like a `width` does.
-		const explicit = this.$w > 0 ? this.$w : this.$aw > 0 ? this.$aw : 0;
+		const explicit = this.$layoutWidth();
 		const wrap = explicit > 0 && wraps(this.$wrap);
-		const natural = blockMetrics(info, source, false, Infinity);
-		const laid = wrap ? blockMetrics(info, source, true, explicit) : natural;
+		const natural = blockMetrics(info, source, 'none', Infinity);
+		const laid = wrap ? blockMetrics(info, source, wrapKind(this.$wrap), explicit) : natural;
 		let contentWidth = laid.max;
-		if (!rich && !wrap && this.$elide !== 3 && this.$elide !== 'ElideNone' && explicit > 0 && natural.max > explicit + ELIDE_SLACK) contentWidth = textWidth(info, elidedText(info, source, explicit, this.$elide));
 		if (rich && explicit > 0) contentWidth = Math.max(explicit, laid.max);
+		// maximumLineCount and the elision leave out lines or characters. The cut is the one of the layout, which is kept: reading the sizes
+		// does not cut again.
+		const maxLines = this.$maximumLines();
+		let shown = laid.count;
+		if (!rich && (laid.count > maxLines || (this.$elides() && explicit > 0 && (laid.count > 1 || laid.max > explicit + ELIDE_SLACK)))) {
+			const lay = this.$measure();
+			if (lay.truncated) {
+				contentWidth = lay.contentWidth;
+				shown = lay.lines.length;
+			}
+		}
+		// The implicit size is that of the lines that maximumLineCount leaves, also when the height holds fewer
+		let implicitWidth = natural.max;
+		if (!wrap && natural.count > maxLines) implicitWidth = Math.max(...natural.lines.slice(0, maxLines).map((line) => textWidth(info, line)));
 		const factor = this.$lineHeight > 0 ? this.$lineHeight : 1;
 		const step = (rich ? info.lineSpacing : info.lineHeight) * factor;
-		const contentHeight = (source === '' ? 1 : laid.count) * step;
-		const implicitHeight = rich && explicit > 0 ? contentHeight - Math.floor(this.$pixelSize * (factor - 1)) : contentHeight;
-		return { implicitWidth: natural.max, implicitHeight, contentWidth, contentHeight };
+		const contentHeight = (source === '' ? 1 : shown) * step;
+		const allHeight = (source === '' ? 1 : Math.min(laid.count, maxLines)) * step;
+		const implicitHeight = rich && explicit > 0 ? contentHeight - Math.floor(this.$pixelSize * (factor - 1)) : allHeight;
+		return { implicitWidth, implicitHeight, contentWidth, contentHeight };
 	}
 
 	get $implicitWidth() {
@@ -2472,12 +2886,31 @@ export class Text extends Item {
 		return this.$metrics().implicitHeight;
 	}
 
+	// The text is painted inside the padding.
 	$paint(r, opacity) {
 		if (this.$text.length === 0 || this.$pixelSize <= 0) return;
+		const left = this.$padding('$padL');
+		const top = this.$padding('$padT') + this.$verticalShift();
+		r.translate(left, top);
+		if (this.$kind() !== 'plain') this.$paintRich(r, opacity);
+		else this.$paintPlain(r, opacity);
+		r.translate(-left, -top);
+	}
+
+	// How far verticalAlignment moves the text down from the top padding: the room that the height leaves under the text, all of it
+	// (AlignBottom) or half of it, half rounded up (AlignVCenter). The room is negative for a text higher than the item (measured in Qt).
+	$verticalShift() {
+		const align = this.$vAlign;
+		if ((align & 0xc0) === 0) return 0;
+		const free = this.$ah - this.$padding('$padT') - this.$padding('$padB') - this.$metrics().contentHeight;
+		return (align & 0x40) !== 0 ? free : Math.floor(free / 2 + 0.5);
+	}
+
+	$paintPlain(r, opacity) {
 		const lay = this.$measure();
 		const info = lay.info;
 		const color = r.pack(this.$color, opacity);
-		const box = this.$aw > 0 ? this.$aw : lay.width;
+		const box = this.$aw > 0 ? Math.max(0, this.$aw - this.$padding('$padL') - this.$padding('$padR')) : lay.width;
 		const align = this.$hAlign;
 		for (let li = 0; li < lay.lines.length; li++) {
 			const baseline = li * info.lineHeight + info.ascent;
@@ -2542,13 +2975,59 @@ const toElideMode = (value) => {
 };
 defineField(Text.prototype, 'wrapMode', '$wrap', toWrapMode);
 defineField(Text.prototype, 'elide', '$elide', toElideMode);
+defineField(Text.prototype, 'maximumLineCount', '$maxLines', (value) => (value === undefined || value === null ? 2147483647 : Math.floor(toFloat(value))));
 defineField(Text.prototype, 'horizontalAlignment', '$hAlign', toFloat);
-defineField(Text.prototype, 'textFormat', '$format', (value) => (value === undefined || value === null ? 'PlainText' : String(value)));
+// Qt::Alignment: AlignTop 0x20, AlignBottom 0x40, AlignVCenter 0x80
+const toVerticalAlign = (value) => {
+	if (value === 'AlignBottom') return 0x40;
+	if (value === 'AlignVCenter') return 0x80;
+	if (value === 'AlignTop' || value === undefined || value === null) return 0x20;
+	return toFloat(value);
+};
+defineField(Text.prototype, 'verticalAlignment', '$vAlign', toVerticalAlign);
+defineField(Text.prototype, 'textFormat', '$format', toTextFormat);
 defineField(Text.prototype, 'lineHeight', '$lineHeight', toFloat);
-// True when an elide mode cut the text (a text that does not fit and does not wrap).
+const TEXT_PADDING = [['leftPadding', '$padL'], ['rightPadding', '$padR'], ['topPadding', '$padT'], ['bottomPadding', '$padB']];
+// `padding` is the padding of every side that has none of its own
+defineProp(
+	Text.prototype,
+	'padding',
+	function () {
+		return this.$pad;
+	},
+	function (value) {
+		const v = toFloat(value);
+		if (same(this.$pad, v)) return;
+		this.$pad = v;
+		for (const [name, field] of TEXT_PADDING) {
+			if (this[field] === null) markReaders(this, name);
+		}
+		this.$update();
+	},
+	true,
+);
+// The padding of a side; undefined gives it `padding` again (Qt's reset)
+for (const [name, field] of TEXT_PADDING) {
+	defineProp(
+		Text.prototype,
+		name,
+		function () {
+			return this.$padding(field);
+		},
+		function (value) {
+			const v = value === undefined || value === null ? null : toFloat(value);
+			if (same(this[field], v)) return;
+			this[field] = v;
+			this.$update();
+		},
+		true,
+	);
+}
+// True when the elision or maximumLineCount left out a part of the text.
 defineReadOnly(Text.prototype, 'truncated', function () {
+	if (this.$text !== '' && this.$kind() !== 'plain') return false;
 	const lay = this.$measure();
-	return lay.elideLimit > 0 && lay.lines.length === 1 && lay.lines[0] !== lay.source;
+	return lay.truncated;
 });
 defineReadOnly(Text.prototype, 'contentWidth', function () {
 	return this.$metrics().contentWidth;
@@ -2557,8 +3036,18 @@ defineReadOnly(Text.prototype, 'contentHeight', function () {
 	return this.$metrics().contentHeight;
 });
 defineReadOnly(Text.prototype, 'lineCount', function () {
+	const kind = this.$text === '' ? 'plain' : this.$kind();
+	if (kind === 'rich') return 1; // Qt does not count the lines of a document
+	if (kind === 'styled') {
+		const lines = this.$richLayout(this.$layoutWidth()).lines;
+		return Math.max(1, lines.filter((line) => !line.trailingSynthetic && !line.spacer).length);
+	}
 	return this.$measure().lines.length;
 });
+defineField(Text.prototype, 'linkColor', '$linkColor', (value) => colorToString(toColor(value === undefined || value === null ? '#0000ff' : value)));
+defineReadOnly(Text.prototype, 'hoveredLink', function () {
+	return this.$hoveredLink;
+}, undefined, true);
 
 // ----- Canvas -----
 
@@ -2573,6 +3062,10 @@ export class Canvas extends Item {
 		this.$paintedHeight = -1;
 		this.$context = null;
 		this.$measureContext = null;
+		this.$images = new Map(); // address -> 'loading', 'ready' or 'error'
+		this.$pictures = new Map();
+		this.$drawWaits = new Set(); // addresses drawImage waits for
+		this.$announced = new Set(); // addresses loadImage() was called with: imageLoaded is sent for them
 		this.$renderTarget = 0; // Canvas.Image
 		this.$renderStrategy = 0; // Canvas.Immediate
 		this.$declareSignal('paint', []);
@@ -2581,28 +3074,65 @@ export class Canvas extends Item {
 	}
 
 	// The first paint happens while the image is still loading, then imageLoaded is delivered. That is the order Qt logs.
+	// The picture is kept for `createPattern(url, ...)`; the engine finds it from the address like the one of an Image.
 	loadImage(src) {
 		const url = toStr(src);
-		if (this.$images === undefined) this.$images = new Map();
 		const state = this.$images.get(url);
+		if (state !== 'ready') this.$announced.add(url);
 		if (state === 'ready' || state === 'loading') return;
 		this.$images.set(url, 'loading');
 		this.$painted = false;
 		this.$ensurePainted();
-		this.$images.set(url, 'ready');
-		this.$emit('imageLoaded');
+		this.$requestPicture(url);
+	}
+
+	// drawImage() of an address that is not loaded: as in Qt the picture shows without a loadImage() call, here one paint later.
+	$drawRequest(url) {
+		const state = this.$images.get(url);
+		if (state === 'ready' || state === 'error') return;
+		this.$drawWaits.add(url);
+		if (state === 'loading') return;
+		this.$images.set(url, 'loading');
+		this.$requestPicture(url);
+	}
+
+	$requestPicture(url) {
+		const canvas = this;
+		hooks.loadImage(
+			{
+				$source: url,
+				$directory: canvas.$directory,
+				get $destroyed() {
+					return canvas.$destroyed === true;
+				},
+				$setImage(picture, status) {
+					if (canvas.$images.get(url) !== 'loading') return;
+					if (status === 3) {
+						canvas.$images.set(url, 'error');
+						canvas.$drawWaits.delete(url);
+						return;
+					}
+					if (picture !== null) canvas.$pictures.set(url, picture);
+					canvas.$images.set(url, 'ready');
+					if (canvas.$drawWaits.delete(url)) canvas.requestPaint();
+					if (canvas.$announced.delete(url)) canvas.$emit('imageLoaded');
+				},
+			},
+			url,
+		);
 	}
 
 	unloadImage(src) {
-		if (this.$images !== undefined) this.$images.delete(toStr(src));
+		this.$images.delete(toStr(src));
+		this.$pictures.delete(toStr(src));
 	}
 
 	isImageLoaded(src) {
-		return this.$images !== undefined && this.$images.get(toStr(src)) === 'ready';
+		return this.$images.get(toStr(src)) === 'ready';
 	}
 
 	isImageLoading(src) {
-		return this.$images !== undefined && this.$images.get(toStr(src)) === 'loading';
+		return this.$images.get(toStr(src)) === 'loading';
 	}
 
 	// Inside onPaint this is the recording context. Outside of it (e.g. a hidden canvas used only
@@ -2623,10 +3153,12 @@ export class Canvas extends Item {
 		this.$painted = true;
 		this.$paintedWidth = this.$aw;
 		this.$paintedHeight = this.$ah;
+		// The textures of the pictures that putImageData drew are not needed any more.
+		for (const old of this.$cmds) if (old.k === 'bitmap' && old.page !== null) (this.$stalePages ??= []).push(old.page);
 		this.$cmds = [];
 		const signal = this.$sigs.get('paint');
 		if (signal.handlers.length > 0) {
-			this.$context = new CanvasContext(this.$aw, this.$ah, this.$cmds);
+			this.$context = new CanvasContext(this.$aw, this.$ah, this.$cmds, this.$pictures, (url) => this.$drawRequest(url));
 			try {
 				this.$emit('paint');
 			} finally {
@@ -2638,6 +3170,10 @@ export class Canvas extends Item {
 
 	$paint(r, opacity) {
 		this.$ensurePainted();
+		if (this.$stalePages !== undefined) {
+			for (const page of this.$stalePages) r.dropPage(page);
+			this.$stalePages = undefined;
+		}
 		if (this.$cmds.length === 0) return;
 		if (this.$cmdsChecked !== this.$cmds) {
 			this.$cmdsChecked = this.$cmds;
@@ -2690,6 +3226,15 @@ export class MouseArea extends Item {
 		this.$mouseY = 0;
 		this.$sceneX = NaN;
 		this.$sceneY = NaN;
+		this.$mouseDrag = new MouseDrag(this);
+		this.$dragFrom = null; // where the button went down, while it is down
+		this.$dragStart = null; // where the target was when the drag began
+		this.$dragRef = null; // where the pointer was when it went farther than the threshold
+		this.$dragged = false;
+		this.$holdInterval = 800;
+		this.$holdDeadline = 0; // seconds of the engine time at which pressAndHold is sent; 0 when it is not awaited
+		this.$held = false;
+		this.$wheelPassed = false; // true while a wheel event it did not accept looks for the item below it
 		this.$declareSignal('clicked', ['mouse']);
 		this.$declareSignal('pressed', ['mouse']);
 		this.$declareSignal('released', ['mouse']);
@@ -2698,11 +3243,13 @@ export class MouseArea extends Item {
 		this.$declareSignal('entered', []);
 		this.$declareSignal('exited', []);
 		this.$declareSignal('wheel', ['wheel']);
+		this.$declareSignal('pressAndHold', ['mouse']);
+		this.$declareSignal('canceled', []);
 	}
 
 	$mouseEvent() {
 		const button = this.$pressButton === 2 ? 'RightButton' : 'LeftButton';
-		return { x: this.$mouseX, y: this.$mouseY, button, buttons: button, modifiers: 0, accepted: true, wasHeld: false, isClick: true };
+		return { x: this.$mouseX, y: this.$mouseY, button, buttons: button, modifiers: pointerState.modifiers, accepted: true, wasHeld: this.$held, isClick: true };
 	}
 
 	get $acceptsMouse() {
@@ -2713,14 +3260,126 @@ export class MouseArea extends Item {
 		return button < 0 || (this.$buttons & (button === 2 ? 2 : button === 1 ? 4 : 1)) !== 0;
 	}
 
+	// As in Qt the area takes the wheel only when something listens to `wheel`.
+	get $acceptsWheel() {
+		if (this.$wheelPassed || this.$sigs === null || !itemEnabled(this)) return false;
+		const signal = this.$sigs.get('wheel');
+		return signal !== undefined && signal.handlers.length > 0;
+	}
+
+	// True when a handler left the event accepted.
+	$mouseWheel(notches, x, y, horizontalNotches = 0) {
+		if (!this.$acceptsWheel) return false;
+		const event = { x: x - this.$sx, y: y - this.$sy, angleDelta: { x: horizontalNotches * 120, y: notches * 120 }, pixelDelta: { x: 0, y: 0 }, buttons: 0, modifiers: pointerState.modifiers, inverted: false, accepted: true };
+		this.$emit('wheel', [event]);
+		return event.accepted;
+	}
+
 	$mousePressAt(sceneX, sceneY) {
 		this.$trackMouse(sceneX, sceneY, false);
+		this.$dragFrom = { x: sceneX, y: sceneY };
+		this.$dragStart = null;
+		this.$dragRef = null;
+		this.$dragged = false;
+		this.$held = false;
+		this.$holdDeadline = 0;
 		this.$emit('pressed', [this.$mouseEvent()]);
+		// As in Qt the wait for a hold starts only when something listens to pressAndHold (and then a hold is no click).
+		const hold = this.$sigs === null ? undefined : this.$sigs.get('pressAndHold');
+		if (hold !== undefined && hold.handlers.length > 0 && this.$pressed && hooks.watchHold !== null) {
+			this.$holdDeadline = hooks.now() + this.$holdInterval / 1000;
+			hooks.watchHold(this);
+		}
+	}
+
+	// The engine calls it when the button has been held for pressAndHoldInterval.
+	// Qt (measured): the time runs while the button is down wherever the pointer goes; the hold is sent only if the pointer is in the area then.
+	$fireHold() {
+		if (!this.$pressed || this.$holdDeadline === 0) return;
+		this.$holdDeadline = 0;
+		if (this.$mouseX < 0 || this.$mouseY < 0 || this.$mouseX >= this.$aw || this.$mouseY >= this.$ah) return;
+		this.$held = true;
+		this.$emit('pressAndHold', [this.$mouseEvent()]);
+	}
+
+	// True when the press can no longer go on: the area or one of its parents was hidden while the button is down. A disabled area keeps the
+	// press and gets its release and click (measured in Qt with QtTest).
+	$pressLost() {
+		if (!this.$pressed) return false;
+		for (let item = this; item !== null; item = item.$parent) {
+			if (!item.$visible) return true;
+		}
+		return false;
+	}
+
+	// An area that moves a target by the drag keeps the drag of the pointer: a Flickable below it does not take it (Qt, measured).
+	get $dragsTarget() {
+		return this.$mouseDrag.$target !== null;
+	}
+
+	// The press is taken away (the area was hidden, another item took the drag): `canceled`, and no `released` or `clicked` follow.
+	$cancelPress() {
+		if (!this.$pressed) return;
+		this.$pressed = false;
+		this.$held = false;
+		this.$holdDeadline = 0;
+		this.$dragEnd();
+		markReaders(this, 'pressed');
+		markReaders(this, 'containsPress');
+		if (!this.$hoverEnabled && this.$containsMouse) {
+			this.$containsMouse = false;
+			markReaders(this, 'containsMouse');
+			this.$emit('exited', []);
+		}
+		this.$update();
+		this.$emit('canceled', []);
 	}
 
 	$mouseMoveAt(sceneX, sceneY) {
 		// Without hoverEnabled, Qt only reports moves while a button is held.
 		this.$trackMouse(sceneX, sceneY, this.$pressed || this.$hoverEnabled);
+		if (this.$pressed) this.$dragTo(sceneX, sceneY);
+	}
+
+	// The target of `drag.target` follows the pointer after it has moved the threshold along an axis that is allowed.
+	$dragTo(sceneX, sceneY) {
+		const drag = this.$mouseDrag;
+		const target = drag.$target;
+		if (this.$dragFrom === null || target === null) return;
+		if (!drag.$active) {
+			// Qt (measured): the move that goes farther than the threshold from the press only takes the pointer as the reference; the drag
+			// starts with the next move, and the target follows the pointer from the reference.
+			if (this.$dragRef === null) {
+				const dx = sceneX - this.$dragFrom.x;
+				const dy = sceneY - this.$dragFrom.y;
+				const over = ((drag.$axis & 1) !== 0 && Math.abs(dx) > drag.$threshold) || ((drag.$axis & 2) !== 0 && Math.abs(dy) > drag.$threshold);
+				if (over) {
+					this.$dragRef = { x: sceneX, y: sceneY };
+					this.$dragged = true; // the grab is taken: a release now is no click, though the drag has not started
+				}
+				return;
+			}
+			this.$dragStart = { x: target.$x, y: target.$y };
+			this.$dragged = true;
+			drag.$active = true;
+			markReaders(this, 'drag.active');
+			noteWrite(this, 'drag.active');
+		}
+		if (this.$dragStart === null || this.$dragRef === null) return;
+		const dx = sceneX - this.$dragRef.x;
+		const dy = sceneY - this.$dragRef.y;
+		if ((drag.$axis & 1) !== 0) target.x = Math.min(Math.max(this.$dragStart.x + dx, drag.$minX), drag.$maxX);
+		if ((drag.$axis & 2) !== 0) target.y = Math.min(Math.max(this.$dragStart.y + dy, drag.$minY), drag.$maxY);
+	}
+
+	$dragEnd() {
+		this.$dragFrom = null;
+		this.$dragRef = null;
+		this.$dragStart = null;
+		if (!this.$mouseDrag.$active) return;
+		this.$mouseDrag.$active = false;
+		markReaders(this, 'drag.active');
+		noteWrite(this, 'drag.active');
 	}
 
 	$trackMouse(sceneX, sceneY, notify) {
@@ -2765,11 +3424,22 @@ export class MouseArea extends Item {
 				this.$emit(pressed ? 'entered' : 'exited', []);
 			}
 			this.$update();
-			if (!pressed) this.$emit('released', [this.$mouseEvent()]);
+			if (!pressed) {
+				this.$holdDeadline = 0;
+				this.$emit('released', [this.$mouseEvent()]);
+				// the drag ends after `released`: its handler may still drop the item (`onReleased: tile.Drag.drop()`)
+				this.$dragEnd();
+			}
 		}
 	}
 
 	$mouseClicked() {
+		// a press that was held, or that dragged the target, is no click
+		if (this.$held || this.$dragged) {
+			this.$held = false;
+			this.$dragged = false;
+			return;
+		}
 		this.$emit('clicked', [this.$mouseEvent()]);
 	}
 
@@ -2791,6 +3461,19 @@ defineReadOnly(MouseArea.prototype, 'containsPress', function () {
 }, undefined, true);
 defineField(MouseArea.prototype, 'hoverEnabled', '$hoverEnabled', toBool);
 defineField(MouseArea.prototype, 'preventStealing', '$preventStealing', toBool);
+defineReadOnly(
+	MouseArea.prototype,
+	'drag',
+	function () {
+		return this.$mouseDrag;
+	},
+	undefined,
+	true,
+);
+defineField(MouseArea.prototype, 'pressAndHoldInterval', '$holdInterval', (value) => {
+	const interval = Number(value);
+	return Number.isFinite(interval) && interval >= 0 ? interval : 800;
+});
 // `Qt.LeftButton | Qt.RightButton` is 0 here (the enumerations are names), which stands for every button.
 defineProp(
 	MouseArea.prototype,
@@ -2812,6 +3495,366 @@ defineReadOnly(MouseArea.prototype, 'mouseX', function () {
 defineReadOnly(MouseArea.prototype, 'mouseY', function () {
 	return this.$mouseY;
 });
+
+// ----- Drag, DropArea and MouseArea.drag -----
+
+// The drags that are going on (an item with `Drag.active`): what the DropAreas below them are told of, once for every frame and when the drag
+// starts, ends or drops.
+const activeDrags = new Set();
+
+export function resetDrags() {
+	activeDrags.clear();
+}
+
+function topOf(item) {
+	let top = item;
+	while (top.$parent !== null) top = top.$parent;
+	return top;
+}
+
+// The hot spot of a drag in the scene. A move that the layout has not caught up with yet is taken from the position of the parent.
+function dragPoint(drag) {
+	const item = drag.$owner;
+	const parent = item.$parent;
+	const pending = parent !== null && topOf(item).$updateRequested === true;
+	const x = pending ? parent.$sx + item.$x : item.$sx;
+	const y = pending ? parent.$sy + item.$y : item.$sy;
+	return { x: x + drag.$hotSpot.$x, y: y + drag.$hotSpot.$y };
+}
+
+function dropAreaAt(item, x, y, drag, skip) {
+	if (item === skip || !item.$visible) return null;
+	for (let i = item.$children.length - 1; i >= 0; i--) {
+		const hit = dropAreaAt(item.$children[i], x, y, drag, skip);
+		if (hit !== null) return hit;
+	}
+	if (item.$isDropArea === true && item.$enabled !== false && x >= item.$sx && y >= item.$sy && x < item.$sx + item.$aw && y < item.$sy + item.$ah && item.$takes(drag.$keys)) return item;
+	return null;
+}
+
+function dragEvent(drag, area, point, accepted) {
+	const keys = drag.$keys.slice();
+	return {
+		x: point.x - area.$sx,
+		y: point.y - area.$sy,
+		source: drag.source,
+		keys,
+		formats: keys,
+		supportedActions: drag.$supportedActions,
+		proposedAction: drag.$proposedAction,
+		action: drag.$proposedAction,
+		accepted,
+		hasText: false,
+		hasHtml: false,
+		hasUrls: false,
+		hasColor: false,
+		text: '',
+		html: '',
+		urls: [],
+		accept() {
+			this.accepted = true;
+		},
+		acceptProposedAction() {
+			this.accepted = true;
+		},
+		getDataAsString() {
+			return '';
+		},
+	};
+}
+
+// Tells the areas what the drag did since the last time: it came over one, left it or moved inside it.
+function evaluateDrag(drag) {
+	const point = dragPoint(drag);
+	const area = dropAreaAt(topOf(drag.$owner), point.x, point.y, drag, drag.$owner);
+	if (area !== drag.$target) {
+		const old = drag.$target;
+		drag.$target = area;
+		drag.$last = point;
+		if (old !== null) old.$leave();
+		if (area !== null) area.$enter(dragEvent(drag, area, point, true));
+		noteWrite(drag.$owner, 'Drag.target');
+		return;
+	}
+	if (area !== null && (drag.$last.x !== point.x || drag.$last.y !== point.y)) {
+		drag.$last = point;
+		area.$move(dragEvent(drag, area, point, true));
+	}
+	drag.$last = point;
+}
+
+// One step for every drag that is going on; the scene calls it after the layout of a frame.
+export function updateDrags() {
+	for (const drag of [...activeDrags]) evaluateDrag(drag);
+}
+
+// The hot spot of a drag: `Drag.hotSpot.x`, `Drag.hotSpot.y`.
+class DragHotSpot {
+	constructor(owner) {
+		this.$owner = owner;
+		this.$x = 0;
+		this.$y = 0;
+	}
+}
+DragHotSpot.prototype.$group = 'Drag.hotSpot';
+for (const [name, field] of [['x', '$x'], ['y', '$y']]) {
+	defineGroupProp(
+		DragHotSpot.prototype,
+		'Drag.hotSpot',
+		name,
+		function () {
+			return this[field];
+		},
+		function (value) {
+			this[field] = toFloat(value);
+		},
+	);
+}
+
+// `Drag` attached to an item. `active` starts a drag sequence (the areas under the hot spot are told: entered, positionChanged, exited) and
+// ends it, which is a cancel: no drop is sent. `drop()` sends the drop to the area under the hot spot and ends the sequence.
+export class DragAttached {
+	constructor(item) {
+		this.$owner = item;
+		this.$active = false;
+		this.$hotSpot = new DragHotSpot(item);
+		this.$keys = [];
+		this.$dragType = 2; // Drag.Internal in Qt is the default of Drag.dragType only for a script; Automatic needs the system
+		this.$source = null;
+		this.$target = null;
+		this.$last = { x: NaN, y: NaN };
+		this.$supportedActions = 7; // Qt::CopyAction | MoveAction | LinkAction
+		this.$proposedAction = 2; // Qt::MoveAction
+		this.$mimeData = {};
+	}
+
+	get hotSpot() {
+		return this.$hotSpot;
+	}
+
+	get target() {
+		noteRead(this.$owner, 'Drag.target', true);
+		return this.$target;
+	}
+
+	$begin() {
+		if (this.$active) return;
+		this.$active = true;
+		activeDrags.add(this);
+		markReaders(this.$owner, 'Drag.active');
+		noteWrite(this.$owner, 'Drag.active');
+		evaluateDrag(this);
+	}
+
+	// The drag ends without a drop: the area under it is told that it left.
+	cancel() {
+		if (!this.$active) return;
+		this.$active = false;
+		activeDrags.delete(this);
+		const area = this.$target;
+		this.$target = null;
+		if (area !== null) area.$leave();
+		markReaders(this.$owner, 'Drag.active');
+		noteWrite(this.$owner, 'Drag.active');
+		noteWrite(this.$owner, 'Drag.target');
+	}
+
+	// Sends the drop to the area under the hot spot and ends the drag; answers the action that the area accepted (Qt.IgnoreAction, 0, when none).
+	drop() {
+		if (!this.$active) return 0;
+		evaluateDrag(this);
+		const area = this.$target;
+		let action = 0;
+		this.$active = false;
+		activeDrags.delete(this);
+		this.$target = null;
+		if (area !== null) {
+			const event = dragEvent(this, area, this.$last, false);
+			area.$drop(event);
+			if (event.accepted) action = event.action;
+		}
+		markReaders(this.$owner, 'Drag.active');
+		noteWrite(this.$owner, 'Drag.active');
+		noteWrite(this.$owner, 'Drag.target');
+		return action;
+	}
+
+	start() {
+		this.$begin();
+	}
+}
+DragAttached.prototype.$group = 'Drag';
+for (const [name, value] of [['None', 0], ['Automatic', 1], ['Internal', 2], ['XAxis', 1], ['YAxis', 2], ['XAndYAxis', 3]]) {
+	Object.defineProperty(DragAttached.prototype, name, { value, enumerable: false });
+}
+defineGroupProp(
+	DragAttached.prototype,
+	'Drag',
+	'active',
+	function () {
+		return this.$active;
+	},
+	function (value) {
+		if (toBool(value)) this.$begin();
+		else this.cancel();
+	},
+);
+for (const [name, field, coerce] of [
+	['dragType', '$dragType', (value) => (typeof value === 'number' ? value : 2)],
+	['supportedActions', '$supportedActions', toFloat],
+	['proposedAction', '$proposedAction', toFloat],
+	['keys', '$keys', (value) => (Array.isArray(value) ? value.map(String) : [])],
+	['mimeData', '$mimeData', (value) => value],
+	['source', '$source', (value) => value],
+]) {
+	defineGroupProp(
+		DragAttached.prototype,
+		'Drag',
+		name,
+		function () {
+			return name === 'source' && this.$source === null ? this.$owner : this[field];
+		},
+		function (value) {
+			this[field] = coerce(value);
+		},
+	);
+}
+Object.defineProperty(Item.prototype, 'Drag', {
+	get() {
+		if (this.$drag === undefined) this.$drag = new DragAttached(this);
+		return this.$drag;
+	},
+	enumerable: true,
+	configurable: true,
+});
+
+// `DropArea`: takes the items that are dragged over it (an item with `Drag.active`, or the target of a MouseArea.drag that has it). An area with
+// `keys` takes the drags that have one of them, an area with no keys takes every drag.
+export class DropArea extends Item {
+	constructor() {
+		super();
+		this.$typeName = 'DropArea';
+		this.$isDropArea = true;
+		this.$keys = [];
+		this.$containsDrag = false;
+		this.$dragInfo = { source: null, x: 0, y: 0 };
+		this.$declareSignal('entered', ['drag']);
+		this.$declareSignal('exited', []);
+		this.$declareSignal('dropped', ['drop']);
+		this.$declareSignal('positionChanged', ['drag']);
+	}
+
+	$takes(keys) {
+		if (this.$keys.length === 0) return true;
+		return keys.some((key) => this.$keys.includes(key));
+	}
+
+	$setContains(value) {
+		if (this.$containsDrag === value) return;
+		this.$containsDrag = value;
+		markReaders(this, 'containsDrag');
+		this.$update();
+	}
+
+	$info(event) {
+		this.$dragInfo = { source: event.source, x: event.x, y: event.y };
+		markReaders(this, 'drag');
+	}
+
+	$enter(event) {
+		this.$setContains(true);
+		this.$info(event);
+		this.$emit('entered', [event]);
+	}
+
+	$move(event) {
+		this.$info(event);
+		this.$emit('positionChanged', [event]);
+	}
+
+	$leave() {
+		this.$setContains(false);
+		this.$emit('exited', []);
+	}
+
+	$drop(event) {
+		this.$info(event);
+		this.$setContains(false);
+		this.$emit('dropped', [event]);
+	}
+}
+defineField(DropArea.prototype, 'keys', '$keys', (value) => (Array.isArray(value) ? value.map(String) : []));
+defineReadOnly(
+	DropArea.prototype,
+	'containsDrag',
+	function () {
+		return this.$containsDrag;
+	},
+	undefined,
+	true,
+);
+defineReadOnly(
+	DropArea.prototype,
+	'drag',
+	function () {
+		return this.$dragInfo;
+	},
+	undefined,
+	true,
+);
+
+// `MouseArea.drag`: `drag.target` follows the pointer once it has moved `drag.threshold` along an allowed `drag.axis`, between the minimum and the
+// maximum of each axis; `drag.active` tells that it does.
+class MouseDrag {
+	constructor(owner) {
+		this.$owner = owner;
+		this.$target = null;
+		this.$axis = 3;
+		this.$active = false;
+		this.$threshold = 10;
+		this.$minX = -3.4028234663852886e38; // FLT_MAX, as Qt answers
+		this.$maxX = 3.4028234663852886e38;
+		this.$minY = -3.4028234663852886e38;
+		this.$maxY = 3.4028234663852886e38;
+		this.$filterChildren = false;
+		this.$smoothed = true;
+	}
+}
+MouseDrag.prototype.$group = 'drag';
+for (const [name, field, coerce] of [
+	['target', '$target', (value) => (value !== null && typeof value === 'object' ? value : null)],
+	['axis', '$axis', (value) => (typeof value === 'number' ? value : 3)],
+	['threshold', '$threshold', toFloat],
+	['minimumX', '$minX', toFloat],
+	['maximumX', '$maxX', toFloat],
+	['minimumY', '$minY', toFloat],
+	['maximumY', '$maxY', toFloat],
+	['filterChildren', '$filterChildren', toBool],
+	['smoothed', '$smoothed', toBool],
+]) {
+	defineGroupProp(
+		MouseDrag.prototype,
+		'drag',
+		name,
+		function () {
+			return this[field];
+		},
+		function (value) {
+			this[field] = coerce(value);
+		},
+	);
+}
+defineGroupProp(
+	MouseDrag.prototype,
+	'drag',
+	'active',
+	function () {
+		return this.$active;
+	},
+	function () {
+		throw new QmlError("Cannot assign to read-only property 'active'");
+	},
+);
 
 // ----- Qt Quick Layouts -----
 
@@ -2881,6 +3924,7 @@ function explicitSpan(item, vertical) {
 
 // Writes the readable geometry and reports the changes in x, y, width, height order.
 function commitGeometry(item, x, y, w, h) {
+	item.$fromLayout = true;
 	const writes = [];
 	if (item.$x !== x) {
 		item.$x = x;
@@ -3199,7 +4243,10 @@ class ViewContent extends Item {
 }
 Object.defineProperty(ViewContent.prototype, '$children', {
 	get() {
-		return this.$view.$children;
+		const children = this.$view.$children;
+		// a scroll bar attached to the view is a child of the view, not of its content
+		if (this.$view.$scrollBars === undefined) return children;
+		return children.filter((child) => !(child instanceof ScrollBar && child.$attachedTo === this.$view));
 	},
 	set() {},
 });
@@ -3243,7 +4290,357 @@ function sizeUnresolved(item) {
 	return false;
 }
 
-export class ListView extends Item {
+// ----- Flickable -----
+
+// Qt (measured): the pointer goes farther than this (px) before a drag starts; the content is thrown only above this velocity (px/s),
+// and not when the pointer rested for FLICK_IDLE seconds before the release.
+const FLICK_DRAG_THRESHOLD = 10;
+const FLICK_MIN_VELOCITY = 75;
+const FLICK_IDLE = 0.1;
+
+// A viewport onto its children: they are shifted by (-contentX, -contentY). Scrolls with the wheel and by
+// dragging an empty part of the viewport (a child that accepts the mouse keeps its own presses); no kinetic flick.
+class FlickableContentItem extends Item {
+	constructor(view) {
+		super();
+		this.$flickable = view;
+	}
+
+	// The content item moves against the scroll position (read-only here: the Flickable moves it).
+	get x() {
+		return -this.$flickable.contentX;
+	}
+
+	set x(value) {}
+
+	get y() {
+		return -this.$flickable.contentY;
+	}
+
+	set y(value) {}
+
+
+	get $implicitWidth() {
+		return this.$flickable.$aw;
+	}
+
+	get $implicitHeight() {
+		return this.$flickable.$ah;
+	}
+}
+
+export class Flickable extends Item {
+	constructor() {
+		super();
+		this.$typeName = 'Flickable';
+		this.$contentX = 0;
+		this.$contentY = 0;
+		this.$contentW = 0;
+		this.$contentH = 0;
+		this.$dragFrom = null;
+		this.$initFlick();
+		this.$initContent();
+	}
+
+	// As in Qt the visual children live in contentItem, which is the only entry of `children`. A view (ListView, GridView) keeps
+	// its delegates in itself and has no content item of this kind.
+	$initContent() {
+		this.$content = new FlickableContentItem(this);
+		super.$adopt(this.$content);
+	}
+
+	// The state of the drag and the flick; a Flickable and the views (ListView, GridView) share it.
+	$initFlick() {
+		this.$interactive = true;
+		this.$flickDeceleration = 1500;
+		this.$maximumFlickVelocity = 2500;
+		// the press that may become a drag: { x, y, cx, cy, ax, ay, samples, exceeded: [x, y], started: [x, y] }
+		this.$press = null;
+		// the flick of an axis after the release: null, or { start, from, v (signed, px/s), dur, bound }
+		this.$flickAxis = [null, null];
+		this.$flags = { dragging: false, flicking: false, moving: false };
+		this.$velocity = [0, 0];
+		this.$declareSignal('movementStarted', []);
+		this.$declareSignal('movementEnded', []);
+		this.$declareSignal('flickStarted', []);
+		this.$declareSignal('flickEnded', []);
+		this.$declareSignal('dragStarted', []);
+		this.$declareSignal('dragEnded', []);
+	}
+
+	// The scroll range of the axes that the user can drag: [x, y].
+	$flickRange() {
+		return [this.$maxContentX, this.$maxContentY];
+	}
+
+	// The scroll views below the pointer that may take its drag (see Scene.pointerDown).
+	get $isFlickView() {
+		return true;
+	}
+
+	// Sets moving, dragging or flicking and tells those who wait for it.
+	$setFlag(name, value) {
+		if (this.$flags[name] === value) return;
+		this.$flags[name] = value;
+		noteWrite(this, name);
+		const signal = name + 'Changed';
+		if (this.$sigs !== null && this.$sigs.has(signal)) this.$emit(signal, []);
+	}
+
+	// Qt (measured with QtTest): `moving` is set by the start of a drag and ends with the drag when nothing flicks on, otherwise with the flick.
+	$beginMovement() {
+		if (this.$flags.moving) return;
+		this.$setFlag('moving', true);
+		this.$emit('movementStarted', []);
+	}
+
+	$endMovement() {
+		if (!this.$flags.moving) return;
+		this.$setFlag('moving', false);
+		this.$emit('movementEnded', []);
+	}
+
+	$setVelocity(x, y) {
+		if (this.$velocity[0] !== x) {
+			this.$velocity[0] = x;
+			noteWrite(this, 'horizontalVelocity');
+		}
+		if (this.$velocity[1] !== y) {
+			this.$velocity[1] = y;
+			noteWrite(this, 'verticalVelocity');
+		}
+	}
+
+	get contentItem() {
+		return this.$content;
+	}
+
+	// The items declared in a Flickable (and a Repeater, a visual item in Qt, whose delegates share its parent) go to the content item.
+	// An item that gets the Flickable as its parent from a script (`parent = flick`, `createObject(flick)`) stays a child of the Flickable.
+	$adopt(child, fromScript = false) {
+		if (fromScript || child === this.$content || (child.$nonVisual && !(child instanceof Repeater))) super.$adopt(child);
+		else this.$content.$adopt(child);
+	}
+
+	get $maxContentX() {
+		return Math.max(0, this.$contentW - this.$aw);
+	}
+
+	get $maxContentY() {
+		return Math.max(0, this.$contentH - this.$ah);
+	}
+
+	get $ox() {
+		return this.$contentX;
+	}
+
+	get $oy() {
+		return this.$contentY;
+	}
+
+	$renderContent(r, opacity) {
+		this.$paint(r, opacity);
+		let clipToken = null;
+		if (this.$clip) {
+			clipToken = r.beginClip(this.$aw, this.$ah);
+			if (clipToken === null) return;
+		}
+		const a = r.ma, b = r.mb, c = r.mc, d = r.md, e = r.me, f = r.mf;
+		r.translate(-this.$contentX, -this.$contentY);
+		const children = this.$hasZOrder() ? this.$childrenByZ() : this.$children;
+		for (let i = 0; i < children.length; i++) children[i].$render(r, opacity);
+		r.setMatrix(a, b, c, d, e, f);
+		this.$paintOverlay(r, opacity);
+		if (clipToken !== null) r.endClip(clipToken);
+	}
+
+	get $acceptsMouse() {
+		return this.$interactive && (this.$maxContentX > 0 || this.$maxContentY > 0);
+	}
+
+	get $acceptsWheel() {
+		return this.$interactive;
+	}
+
+	$mouseWheel(notches, x, y, horizontalNotches = 0) {
+		if (!this.$interactive) return false;
+		const vertical = wheelAxis(this, 'contentY', this.$contentY, this.$maxContentY, notches);
+		const horizontal = wheelAxis(this, 'contentX', this.$contentX, this.$maxContentX, horizontalNotches);
+		return vertical || horizontal;
+	}
+
+	// True when the press stopped a flick that was running: Qt (measured) keeps that press for the Flickable, the item below does not get it.
+	$mousePressAt(sceneX, sceneY) {
+		this.$dragFrom = { x: sceneX, y: sceneY, cx: this.$contentX, cy: this.$contentY };
+		if (!this.$interactive) return false;
+		const stopped = this.$flags.flicking;
+		if (stopped) {
+			// the content stops, the movement goes on until the release
+			this.$flickAxis = [null, null];
+			this.$setVelocity(0, 0);
+			this.$setFlag('flicking', false);
+			this.$emit('flickEnded', []);
+		}
+		this.$press = { x: sceneX, y: sceneY, cx: this.$contentX, cy: this.$contentY, ax: sceneX, ay: sceneY, samples: [], exceeded: [false, false], started: [false, false] };
+		return stopped;
+	}
+
+	// Qt (measured with QtTest): the drag of an axis starts at the first move after the one that went farther than 10 px from the press;
+	// the content follows the pointer from the place of that move.
+	$mouseMoveAt(sceneX, sceneY) {
+		const press = this.$press;
+		if (press === null || !this.$interactive) return;
+		const now = performance.now() / 1000;
+		press.samples.push({ t: now, x: sceneX, y: sceneY });
+		if (press.samples.length > 12) press.samples.shift();
+		const range = this.$flickRange();
+		const pointer = [sceneX, sceneY];
+		const origin = [press.x, press.y];
+		for (let axis = 0; axis < 2; axis++) {
+			if (range[axis] <= 0 || press.started[axis]) continue;
+			if (press.exceeded[axis]) {
+				press.started[axis] = true;
+				if (axis === 0) {
+					press.ax = sceneX;
+					press.cx = this.$contentX;
+				} else {
+					press.ay = sceneY;
+					press.cy = this.$contentY;
+				}
+				const first = !this.$flags.dragging;
+				this.$setFlag('dragging', true);
+				this.$beginMovement();
+				if (first) this.$emit('dragStarted', []);
+			} else if (Math.abs(pointer[axis] - origin[axis]) > FLICK_DRAG_THRESHOLD) {
+				press.exceeded[axis] = true;
+			}
+		}
+		if (press.started[0]) this.contentX = clamp(press.cx - (sceneX - press.ax), 0, range[0]);
+		if (press.started[1]) this.contentY = clamp(press.cy - (sceneY - press.ay), 0, range[1]);
+	}
+
+	$pressChanged(pressed) {
+		if (pressed) return;
+		this.$dragFrom = null;
+		const press = this.$press;
+		this.$press = null;
+		if (press === null) return;
+		if (!this.$flags.dragging) {
+			// a press that only stopped a flick: the movement ends with the release
+			if (this.$flags.moving && !this.$flags.flicking) this.$endMovement();
+			return;
+		}
+		const now = performance.now() / 1000;
+		this.$setFlag('dragging', false);
+		this.$emit('dragEnded', []);
+		const velocity = [0, 0];
+		const samples = press.samples;
+		// the pointer that rested for 100 ms or more does not throw the content
+		if (samples.length > 1 && now - samples[samples.length - 1].t < FLICK_IDLE) {
+			for (let axis = 0; axis < 2; axis++) {
+				if (!press.started[axis]) continue;
+				let sum = 0;
+				let weights = 0;
+				for (let i = 1; i < samples.length; i++) {
+					const dt = samples[i].t - samples[i - 1].t;
+					if (dt <= 0 || samples[samples.length - 1].t - samples[i].t >= FLICK_IDLE) continue;
+					const delta = axis === 0 ? samples[i].x - samples[i - 1].x : samples[i].y - samples[i - 1].y;
+					sum += i * clamp(-delta / dt, -this.$maximumFlickVelocity, this.$maximumFlickVelocity);
+					weights += i;
+				}
+				velocity[axis] = weights > 0 ? sum / weights : 0;
+			}
+		}
+		if (!this.$startFlick(velocity[0], velocity[1])) this.$endMovement();
+	}
+
+	// Starts the flick of the axes whose velocity (px/s of the content) is above 75; true if one runs.
+	$startFlick(vx, vy) {
+		const velocity = [vx, vy];
+		const position = [this.$contentX, this.$contentY];
+		const range = this.$flickRange();
+		const start = hooks.now();
+		let any = false;
+		for (let axis = 0; axis < 2; axis++) {
+			this.$flickAxis[axis] = null;
+			const v = clamp(velocity[axis], -this.$maximumFlickVelocity, this.$maximumFlickVelocity);
+			if (Math.abs(v) <= FLICK_MIN_VELOCITY || range[axis] <= 0 || this.$flickDeceleration <= 0) continue;
+			const room = v > 0 ? range[axis] - position[axis] : position[axis];
+			if (room <= 0) continue;
+			// the content stops at its end exactly: Qt keeps the velocity and takes the deceleration that the distance needs
+			const free = (v * v) / (2 * this.$flickDeceleration);
+			const bound = free > room;
+			const dur = bound ? (2 * room) / Math.abs(v) : Math.abs(v) / this.$flickDeceleration;
+			this.$flickAxis[axis] = { start, from: position[axis], v, dur, bound };
+			any = true;
+		}
+		if (!any) return false;
+		this.$beginMovement();
+		this.$setFlag('flicking', true);
+		this.$emit('flickStarted', []);
+		if (hooks.watchFlick !== null) hooks.watchFlick(this);
+		this.$update();
+		return true;
+	}
+
+	// The engine calls it with every frame while the content runs on; false when it came to rest.
+	$flickTick(seconds) {
+		let running = false;
+		const velocity = [0, 0];
+		for (let axis = 0; axis < 2; axis++) {
+			const state = this.$flickAxis[axis];
+			if (state === null) continue;
+			const t = clamp(seconds - state.start, 0, state.dur);
+			const speed = Math.abs(state.v);
+			const sign = state.v > 0 ? 1 : -1;
+			const decel = state.bound ? speed / state.dur : this.$flickDeceleration;
+			const travelled = speed * t - (decel * t * t) / 2;
+			const target = clamp(state.from + sign * travelled, 0, this.$flickRange()[axis]);
+			if (axis === 0) this.contentX = target;
+			else this.contentY = target;
+			if (t >= state.dur) {
+				this.$flickAxis[axis] = null;
+			} else {
+				running = true;
+				velocity[axis] = sign * (speed - decel * t);
+			}
+		}
+		this.$setVelocity(velocity[0], velocity[1]);
+		if (running) return true;
+		this.$finishFlick();
+		return false;
+	}
+
+	$finishFlick() {
+		this.$flickAxis = [null, null];
+		this.$setVelocity(0, 0);
+		if (!this.$flags.flicking) return;
+		this.$setFlag('flicking', false);
+		this.$emit('flickEnded', []);
+		this.$endMovement();
+	}
+
+	// Qt: the arguments are the velocity of the content (a positive one scrolls towards the start)
+	flick(xVelocity, yVelocity) {
+		if (this.$flags.flicking) this.cancelFlick();
+		this.$startFlick(-toFloat(xVelocity), -toFloat(yVelocity));
+	}
+
+	cancelFlick() {
+		if (this.$flags.flicking) this.$finishFlick();
+	}
+
+	returnToBounds() {
+		this.contentX = clamp(this.$contentX, 0, this.$maxContentX);
+		this.contentY = clamp(this.$contentY, 0, this.$maxContentY);
+	}
+}
+
+const POSITION_MODES = ['Beginning', 'Center', 'End', 'Visible', 'Contain'];
+
+// Qt: ListView and GridView are Flickables (QQuickItemView is a QQuickFlickable): the drag, the flick, their signals and properties are
+// those of Flickable. The view keeps its delegates in itself and scrolls them by its own layout (contentX, contentY, $arrange).
+export class ListView extends Flickable {
 	// The delegates are the children of the view itself.
 	get contentItem() {
 		return this.$viewContent !== undefined ? this.$viewContent : (this.$viewContent = new ViewContent(this));
@@ -3263,6 +4660,7 @@ export class ListView extends Item {
 		this.$contentY = 0;
 		this.$rowHeight = 0;
 		this.$builtModel = undefined;
+		this.$modelReplaced = false;
 		this.$builtVersion = -1;
 		this.$builtCount = -1;
 		this.$builtRows = null; // the row objects of the model when the delegates were made (ListModel, TreeItemModel)
@@ -3286,9 +4684,25 @@ export class ListView extends Item {
 	}
 
 	// A pooled delegate for reuse, attached to the view again; null if the pool is empty.
-	$takePooled() {
-		const item = this.$pool.pop();
-		if (item === undefined) return null;
+	$takePooled(index) {
+		const pool = this.$pool;
+		if (pool.length === 0) return null;
+		let at = pool.length - 1;
+		// After a replaced model the delegate that showed the same data goes to the row: what it remembers stays true of it
+		// (a row that was moved keeps its delegate). Rows that no delegate showed take the others in order.
+		if (index !== undefined && pool.some((pooled) => pooled.$showed !== undefined)) {
+			const row = rowsOf(this.$model)?.[index];
+			if (row !== undefined) {
+				const signature = rowSignature(row, 0);
+				for (let i = pool.length - 1; i >= 0; i--) {
+					if (pool[i].$showed !== signature) continue;
+					at = i;
+					break;
+				}
+			}
+		}
+		const item = at === pool.length - 1 ? pool.pop() : pool.splice(at, 1)[0];
+		item.$showed = undefined;
 		item.$parent = this;
 		item.$visible = true;
 		markReaders(item, 'visible');
@@ -3426,16 +4840,122 @@ export class ListView extends Item {
 		return true;
 	}
 
+	// The delegates are the children of the view, a content item does not exist.
+	$initContent() {}
+
+	$adopt(child, fromScript = false) {
+		Item.prototype.$adopt.call(this, child, fromScript);
+	}
+
+	// The layout of the view moves the delegates; nothing is shifted when drawing.
+	get $ox() {
+		return 0;
+	}
+
+	get $oy() {
+		return 0;
+	}
+
+	$renderContent(r, opacity) {
+		Item.prototype.$renderContent.call(this, r, opacity);
+	}
+
+	// A list is dragged along its own axis only.
+	$flickRange() {
+		return this.$horizontal ? [this.$maxContentX, 0] : [0, this.$maxContentY];
+	}
+
+	get $isFlickView() {
+		return true;
+	}
+
+	get $acceptsMouse() {
+		if (!this.$interactive || !itemEnabled(this)) return false;
+		const range = this.$flickRange();
+		return range[0] > 0 || range[1] > 0;
+	}
+
+	// The place of a row along the main axis: { pos, size }.
+	$indexSpan(index) {
+		const spacing = Math.max(0, this.$spacing);
+		if (this.$oddExtents === 0) {
+			const base = this.$rowHeight > 0 ? this.$rowHeight : 40;
+			return { pos: index * (base + spacing), size: base };
+		}
+		let pos = 0;
+		for (let i = 0; i < index; i++) pos += this.$extentAt(i) + spacing;
+		return { pos, size: this.$extentAt(index) };
+	}
+
+	// ListView.Beginning, Center, End, Visible, Contain (Qt, measured): the view moves so that the row is there; Visible and Contain
+	// move it as little as possible (Visible only when no part of the row shows); the position stays inside the content.
+	positionViewAtIndex(index, mode) {
+		// the enum of the engine is the name of the value (ListView.Contain is 'Contain'), Qt's is its number
+		if (typeof mode === 'string') mode = POSITION_MODES.indexOf(mode);
+		index = toFloat(index);
+		if (!(index >= 0 && index < this.$rowCount)) return;
+		const { pos, size } = this.$indexSpan(Math.floor(index));
+		const horizontal = this.$horizontal;
+		const view = horizontal ? this.$aw : this.$ah;
+		const current = horizontal ? this.$contentX : this.$contentY;
+		const max = horizontal ? this.$maxContentX : this.$maxContentY;
+		let target = current;
+		if (mode === 0) target = pos;
+		else if (mode === 1) target = pos + size / 2 - view / 2;
+		else if (mode === 2) target = pos + size - view;
+		else if (mode === 3 && (pos + size <= current || pos >= current + view)) target = pos < current ? pos : pos + size - view;
+		else if (mode === 4) target = pos < current ? pos : pos + size > current + view ? pos + size - view : current;
+		this.$scrollTo(clamp(target, 0, max));
+	}
+
+	positionViewAtBeginning() {
+		this.$scrollTo(0);
+	}
+
+	positionViewAtEnd() {
+		this.$scrollTo(this.$horizontal ? this.$maxContentX : this.$maxContentY);
+	}
+
+	$scrollTo(value) {
+		if (this.$horizontal) this.contentX = value;
+		else this.contentY = value;
+	}
+
 	// A list scrolls along its own axis only: a vertical wheel does not move a horizontal list (Qt).
 	$mouseWheel(notches, x, y, horizontalNotches = 0) {
 		if (this.$horizontal) return wheelAxis(this, 'contentX', this.$contentX, this.$maxContentX, horizontalNotches);
 		return wheelAxis(this, 'contentY', this.$contentY, this.$maxContentY, notches);
 	}
 
+	// What the delegates show, noted while the model that is about to be replaced is still there (see $takePooled)
+	$noteShown() {
+		const rows = this.$builtRows;
+		if (rows === null) return;
+		for (const [index, item] of this.$delegates) {
+			if (rows[index] !== undefined) item.$showed = rowSignature(rows[index], 0);
+		}
+	}
+
 	// A copy of the row objects of the model, or null if it has none that can be told apart.
 	$modelRows() {
 		const model = this.$model;
 		return model instanceof ListModel || (model instanceof TreeItemModel && model.$wrapped !== true) ? model.$rows.slice() : null;
+	}
+
+	// Another model: as in Qt the delegates and the pool are destroyed, also with `reuseItems`. A delegate handed to a row of the new
+	// model would keep the state of the row it showed before (the pool gave them out in reverse order).
+	$dropForReplacedModel() {
+		if (!this.$modelReplaced) return;
+		this.$modelReplaced = false;
+		// With reuseItems the delegates stay and go to the rows of the new model, the first to the first (Qt makes them anew)
+		if (this.$reuseItems && this.rebindDelegate !== null) return;
+		this.$builtModel = undefined;
+		for (const [index, item] of [...this.$delegates]) {
+			this.$delegates.delete(index);
+			if (this.releaseDelegate !== null) this.releaseDelegate(item);
+			this.$removeChild(item);
+		}
+		this.$drainPool();
 	}
 
 	// The delegates whose row is still in the model, with the new index of the row: a Map(index -> delegate). They are
@@ -3461,7 +4981,8 @@ export class ListView extends Item {
 		// the rows of the cache buffer anew (a row that is made costs several times as much as one that is rebound).
 		const limit = this.$poolLimit();
 		const capacity = Number.isFinite(limit) ? limit : Math.max(MAX_POOLED_DELEGATES, this.$delegates.size);
-		for (const [index, item] of [...this.$delegates]) {
+		// the last row first: the pool hands the delegates out from its end, so the first row gets the first delegate again
+		for (const [index, item] of [...this.$delegates].reverse()) {
 			if (keep(index)) continue;
 			this.$delegates.delete(index);
 			if (this.$reuseItems && this.rebindDelegate !== null && this.$pool.length < capacity) {
@@ -3513,12 +5034,14 @@ export class ListView extends Item {
 		}
 	}
 
-	// Only active delegates belong under the view. Pool entries stay parented but off `$children`.
+	// Only active delegates belong under the view, and the scroll bars attached to it (`ScrollBar.vertical`). Pool entries stay parented
+	// but off `$children`.
 	$syncDelegateChildren() {
 		const live = new Set(this.$delegates.values());
 		const children = this.$children;
 		for (let i = children.length - 1; i >= 0; i--) {
-			if (!live.has(children[i])) children.splice(i, 1);
+			const child = children[i];
+			if (!live.has(child) && !(child instanceof ScrollBar && child.$attachedTo === this)) children.splice(i, 1);
 		}
 	}
 
@@ -3530,6 +5053,7 @@ export class ListView extends Item {
 			this.$dynamicDelegate = dynamic;
 			if (hooks.setupDelegate !== undefined && hooks.setupDelegate(this, dynamic)) this.$builtModel = undefined;
 		}
+		this.$dropForReplacedModel();
 		const count = this.$rowCount;
 		const version = modelVersion(this.$model);
 		watchModel(this);
@@ -3789,7 +5313,9 @@ defineProp(
 	},
 	function (v) {
 		if (v !== this.$model) {
+			if (this.$builtModel !== undefined && this.$reuseItems) this.$noteShown();
 			this.$model = v;
+			if (this.$builtModel !== undefined) this.$modelReplaced = true;
 			this.$update();
 			markReaders(this, 'count');
 			if (!this.$constructing && !layingOut) this.$arrange();
@@ -3877,14 +5403,28 @@ defineReadOnly(ListView.prototype, 'originX', function () {
 defineReadOnly(ListView.prototype, 'originY', function () {
 	return 0;
 });
-for (const name of ['positionViewAtIndex', 'positionViewAtBeginning', 'positionViewAtEnd']) {
-	ListView.prototype[name] = function () {};
-}
 ListView.prototype.forceLayout = function () {
 	this.$arrange();
 };
 
 // Cells in row-major order. `columns` is how many cell widths fit in the view.
+// As for a Flickable in Qt, the visual children of a view live in its contentItem, which is the only entry of `children`: the delegate of
+// row i is `view.children[0].children[i]` (InputView of ImtCore sets the parameters of a row that way). The engine keeps the delegates in
+// the view itself, ViewContent stands in for the contentItem.
+const itemChildren = Object.getOwnPropertyDescriptor(Item.prototype, 'children');
+defineProp(
+	ListView.prototype,
+	'children',
+	function () {
+		if (this.$childrenList === undefined) this.$childrenList = [this.contentItem];
+		return this.$childrenList;
+	},
+	function (list) {
+		itemChildren.set.call(this, list);
+	},
+	true,
+);
+
 export class GridView extends ListView {
 	constructor() {
 		super();
@@ -3943,6 +5483,7 @@ export class GridView extends ListView {
 			this.$dynamicDelegate = dynamic;
 			if (hooks.setupDelegate !== undefined && hooks.setupDelegate(this, dynamic)) this.$builtModel = undefined;
 		}
+		this.$dropForReplacedModel();
 		const count = this.$rowCount;
 		const version = modelVersion(this.$model);
 		watchModel(this);
@@ -4063,8 +5604,9 @@ export class GridView extends ListView {
 		}
 	}
 
-	positionViewAtBeginning() {
-		this.contentY = 0;
+	// A grid places a cell by the row that holds it.
+	$indexSpan(index) {
+		return { pos: Math.floor(index / this.$columns()) * this.$cellHeight, size: this.$cellHeight };
 	}
 }
 
@@ -4111,61 +5653,138 @@ defineProp(
 
 const MIN_THUMB_HEIGHT = 24;
 
-// A vertical scroll bar outside of its `target` ListView: it follows `target.contentY` and scrolls it by dragging.
+// A scroll bar of a Flickable (a ListView, a GridView): it follows the content position of its `target` and scrolls it when dragged.
+// Placed anywhere with `target`, or attached as in Qt Quick Controls (`ScrollBar.vertical: ScrollBar {}` written in the Flickable): then
+// it is a child of the Flickable itself (not of its content), lies along the right edge (the bottom edge for `ScrollBar.horizontal`)
+// above the content, and does not scroll with it. `policy`: AsNeeded (shown while the content is larger than the view), AlwaysOff,
+// AlwaysOn.
 export class ScrollBar extends Item {
 	constructor() {
 		super();
 		this.$typeName = 'ScrollBar';
 		this.$target = null;
 		this.$dragging = false;
+		this.$orientation = 2; // Qt.Vertical
+		this.$policy = 0; // ScrollBar.AsNeeded
+		this.$attachedTo = null; // the Flickable that has it as ScrollBar.vertical / ScrollBar.horizontal
+	}
+
+	get $horizontal() {
+		return this.$orientation === 1;
+	}
+
+	get $flick() {
+		const target = this.$target;
+		return target instanceof Flickable && !target.$destroyed ? target : null;
+	}
+
+	get $range() {
+		const flick = this.$flick;
+		if (flick === null) return 0;
+		return this.$horizontal ? flick.$maxContentX : flick.$maxContentY;
 	}
 
 	get $scrollable() {
-		const target = this.$target;
-		return target instanceof ListView && target.$maxContentY > 0;
+		return this.$range > 0;
 	}
 
-	get $thumbHeight() {
-		const target = this.$target;
-		const contentHeight = target.$maxContentY + target.$ah;
-		return Math.min(Math.max((this.$ah * target.$ah) / contentHeight, MIN_THUMB_HEIGHT), this.$ah);
+	get $length() {
+		return this.$horizontal ? this.$aw : this.$ah;
+	}
+
+	// The part of the content that is seen (0..1) and where it starts (0..1 - size), as `size` and `position` of Qt.
+	get $sizeRatio() {
+		const flick = this.$flick;
+		if (flick === null) return 1;
+		const view = this.$horizontal ? flick.$aw : flick.$ah;
+		const max = this.$range;
+		return view + max > 0 ? view / (view + max) : 1;
+	}
+
+	get $positionRatio() {
+		const flick = this.$flick;
+		const max = this.$range;
+		if (flick === null || max <= 0) return 0;
+		const content = this.$horizontal ? flick.$contentX : flick.$contentY;
+		return clamp(content / max, 0, 1) * (1 - this.$sizeRatio);
+	}
+
+	get $thumbLength() {
+		const length = this.$length;
+		return Math.min(Math.max(length * this.$sizeRatio, MIN_THUMB_HEIGHT), length);
+	}
+
+	// As thick as the bar of the Basic style, no length of its own.
+	get $implicitWidth() {
+		return this.$horizontal ? 0 : 10;
+	}
+
+	get $implicitHeight() {
+		return this.$horizontal ? 10 : 0;
 	}
 
 	get $acceptsMouse() {
-		return this.$scrollable;
+		return this.$policy !== 1 && this.$scrollable;
+	}
+
+	// The Flickable under the bar does not take the drag of the bar (see Scene.pointerDown).
+	get $keepsMouseGrab() {
+		return true;
+	}
+
+	// An attached bar keeps its place while the Flickable scrolls its children: the content offset is added back.
+	$resolve() {
+		const resolving = this.$state === 0;
+		super.$resolve();
+		const owner = this.$attachedTo;
+		if (resolving && owner !== null && owner === this.$parent) {
+			this.$ax += owner.$ox;
+			this.$ay += owner.$oy;
+		}
 	}
 
 	$mousePressAt(sceneX, sceneY) {
 		this.$dragging = true;
-		this.$dragTo(sceneY);
+		this.$dragTo(sceneX, sceneY);
+		this.$update();
 	}
 
 	$mouseMoveAt(sceneX, sceneY) {
-		if (this.$dragging) this.$dragTo(sceneY);
+		if (this.$dragging) this.$dragTo(sceneX, sceneY);
 	}
 
 	$pressChanged(pressed) {
 		if (!pressed && this.$dragging) {
 			this.$dragging = false;
+			noteWrite(this, 'pressed');
 			this.$update();
 		}
 	}
 
-	$dragTo(pointerY) {
-		if (!this.$scrollable) return;
-		const thumb = this.$thumbHeight;
-		const travel = this.$ah - thumb;
+	// The middle of the thumb goes to the pointer.
+	$dragTo(sceneX, sceneY) {
+		const flick = this.$flick;
+		if (flick === null || !this.$scrollable) return;
+		const thumb = this.$thumbLength;
+		const travel = this.$length - thumb;
 		if (travel <= 0) return;
-		const ratio = clamp((pointerY - this.$sy - thumb / 2) / travel, 0, 1);
-		this.$target.contentY = ratio * this.$target.$maxContentY;
+		const pointer = this.$horizontal ? sceneX - this.$sx : sceneY - this.$sy;
+		const ratio = clamp((pointer - thumb / 2) / travel, 0, 1);
+		flick.cancelFlick();
+		if (this.$horizontal) flick.contentX = ratio * flick.$maxContentX;
+		else flick.contentY = ratio * flick.$maxContentY;
 	}
 
 	$paint(r, opacity) {
-		if (!this.$scrollable) return;
-		const thumb = this.$thumbHeight;
-		const thumbY = clamp(this.$target.$contentY / this.$target.$maxContentY, 0, 1) * (this.$ah - thumb);
+		if (this.$policy === 1 || (this.$policy === 0 && !this.$scrollable)) return;
+		const thumb = this.$thumbLength;
+		const travel = this.$length - thumb;
+		const size = this.$sizeRatio;
+		const at = size < 1 ? (this.$positionRatio / (1 - size)) * travel : 0;
 		r.fillQuad(0, 0, this.$aw, this.$ah, r.packRgba(255, 255, 255, 0.08 * opacity));
-		r.fillQuad(1, thumbY, this.$aw - 2, thumb, r.packRgba(255, 255, 255, (this.$dragging ? 0.6 : 0.35) * opacity));
+		const color = r.packRgba(255, 255, 255, (this.$dragging ? 0.6 : 0.35) * opacity);
+		if (this.$horizontal) r.fillQuad(at, 1, thumb, this.$ah - 2, color);
+		else r.fillQuad(1, at, this.$aw - 2, thumb, color);
 	}
 }
 
@@ -4182,6 +5801,126 @@ defineProp(
 		}
 	},
 );
+defineProp(
+	ScrollBar.prototype,
+	'orientation',
+	function () {
+		return this.$orientation;
+	},
+	function (v) {
+		const orientation = toFloat(v) === 1 ? 1 : 2;
+		if (orientation !== this.$orientation) {
+			this.$orientation = orientation;
+			this.$update();
+		}
+	},
+);
+defineProp(
+	ScrollBar.prototype,
+	'policy',
+	function () {
+		return this.$policy;
+	},
+	function (v) {
+		const policy = Math.trunc(toFloat(v));
+		this.$policy = policy === 1 || policy === 2 ? policy : 0;
+		this.$update();
+	},
+);
+// The reads go through the target, so a binding of `position` follows the scrolling.
+function scrollBarRead(bar) {
+	const flick = bar.$flick;
+	if (flick === null) return;
+	noteRead(flick, bar.$horizontal ? 'contentX' : 'contentY');
+	noteRead(flick, bar.$horizontal ? 'contentWidth' : 'contentHeight');
+	noteRead(flick, bar.$horizontal ? 'width' : 'height');
+}
+for (const [name, get] of [
+	['position', (bar) => bar.$positionRatio],
+	['visualPosition', (bar) => bar.$positionRatio],
+	['size', (bar) => bar.$sizeRatio],
+	['visualSize', (bar) => bar.$sizeRatio],
+	['pressed', (bar) => bar.$dragging],
+	['active', (bar) => bar.$dragging],
+	['horizontal', (bar) => bar.$horizontal],
+	['vertical', (bar) => !bar.$horizontal],
+]) {
+	defineReadOnly(ScrollBar.prototype, name, function () {
+		scrollBarRead(this);
+		return get(this);
+	});
+}
+
+// `ScrollBar.vertical: ScrollBar {}` and `ScrollBar.horizontal` attached to a Flickable (any item may have them; they do something on a
+// Flickable). The bar becomes a child of the Flickable itself, anchored along its edge.
+class ScrollBarAttached {
+	constructor(owner) {
+		this.$owner = owner;
+		this.$vertical = null;
+		this.$horizontal = null;
+	}
+
+	$attach(bar, orientation) {
+		const owner = this.$owner;
+		if (!(bar instanceof ScrollBar)) return null;
+		bar.$attachedTo = owner;
+		bar.orientation = orientation;
+		bar.target = owner;
+		if (bar.$parent !== owner) {
+			const old = bar.$parent;
+			if (old !== null) {
+				const at = old.$children.indexOf(bar);
+				if (at >= 0) old.$children.splice(at, 1);
+				old.$update();
+			}
+			Item.prototype.$adopt.call(owner, bar); // the Flickable, not its content item
+		}
+		// A child now: released with the children, not as an object of a property as well.
+		if (owner.$owned !== undefined) {
+			const at = owner.$owned.indexOf(bar);
+			if (at >= 0) owner.$owned.splice(at, 1);
+		}
+		const anchors = bar.anchors;
+		if (orientation === 1) {
+			anchors.left = owner.left;
+			anchors.right = owner.right;
+			anchors.bottom = owner.bottom;
+		} else {
+			anchors.top = owner.top;
+			anchors.bottom = owner.bottom;
+			anchors.right = owner.right;
+		}
+		if (bar.$z === 0) bar.z = 1e6; // above the delegates, which a view makes later
+		bar.$update();
+		return bar;
+	}
+}
+ScrollBarAttached.prototype.$group = 'ScrollBar';
+for (const [name, value] of [['AsNeeded', 0], ['AlwaysOff', 1], ['AlwaysOn', 2], ['NoSnap', 0], ['SnapAlways', 1], ['SnapOnRelease', 2]]) {
+	Object.defineProperty(ScrollBarAttached.prototype, name, { value, enumerable: false });
+}
+for (const [name, field, orientation] of [['vertical', '$vertical', 2], ['horizontal', '$horizontal', 1]]) {
+	defineGroupProp(
+		ScrollBarAttached.prototype,
+		'ScrollBar',
+		name,
+		function () {
+			const bar = this[field];
+			return bar !== null && !bar.$destroyed ? bar : null;
+		},
+		function (value) {
+			this[field] = this.$attach(value, orientation);
+		},
+	);
+}
+Object.defineProperty(Item.prototype, 'ScrollBar', {
+	get() {
+		if (this.$scrollBars === undefined) this.$scrollBars = new ScrollBarAttached(this);
+		return this.$scrollBars;
+	},
+	enumerable: true,
+	configurable: true,
+});
 
 // ----- FontLoader -----
 
@@ -4232,7 +5971,7 @@ export class ImageItem extends Item {
 		this.$status = 0;
 		this.$page = null;
 		this.$pageKey = '';
-		this.sourceSize = { width: 0, height: 0 };
+		this.$sourceSize = new SourceSize(this);
 	}
 
 	$setImage(img, status) {
@@ -4240,15 +5979,63 @@ export class ImageItem extends Item {
 		this.$status = status;
 		this.$page = null;
 		this.$pageKey = '';
+		// what a picture of the size it has makes of `sourceSize` and of the implicit size
+		markReaders(this, 'sourceSize.width');
+		markReaders(this, 'sourceSize.height');
 		this.$update();
 	}
 
-	get $naturalWidth() {
+	// The size of the picture as it was loaded.
+	get $rawWidth() {
 		return this.$img === null ? 0 : this.$img.naturalWidth || this.$img.width || 0;
 	}
 
-	get $naturalHeight() {
+	get $rawHeight() {
 		return this.$img === null ? 0 : this.$img.naturalHeight || this.$img.height || 0;
+	}
+
+	// The size Qt loads the picture at for `sourceSize` (measured in Qt 6.11, test/qt-measure/image). Both sides of the request unset: the size of the picture.
+	// A picture made of pixels is only made smaller: one side asked for keeps the proportions, both sides fit the picture into the box, with
+	// PreserveAspectFit or PreserveAspectCrop the picture covers the box (and may be made larger). A vector picture (.svg) is made to the size asked for:
+	// both sides are exactly the box, one side keeps the proportions.
+	$loadedSize() {
+		const nw = this.$rawWidth;
+		const nh = this.$rawHeight;
+		const rw = this.$sourceSize.$w;
+		const rh = this.$sourceSize.$h;
+		if (nw <= 0 || nh <= 0 || (rw <= 0 && rh <= 0)) return { w: nw, h: nh };
+		const vector = /\.svgz?(?:[?#]|$)/i.test(this.$source);
+		const cover = this.$fillMode === 1 || this.$fillMode === 2;
+		let w;
+		let h;
+		if (rw > 0 && rh > 0) {
+			if (cover) {
+				const scale = Math.max(rw / nw, rh / nh);
+				w = nw * scale;
+				h = nh * scale;
+			} else if (vector) {
+				w = rw;
+				h = rh;
+			} else {
+				const scale = Math.min(rw / nw, rh / nh, 1);
+				w = nw * scale;
+				h = nh * scale;
+			}
+		} else {
+			let scale = rw > 0 ? rw / nw : rh / nh;
+			if (!vector) scale = Math.min(scale, 1);
+			w = nw * scale;
+			h = nh * scale;
+		}
+		return { w: Math.max(1, Math.round(w)), h: Math.max(1, Math.round(h)) };
+	}
+
+	get $naturalWidth() {
+		return this.$loadedSize().w;
+	}
+
+	get $naturalHeight() {
+		return this.$loadedSize().h;
 	}
 
 	get $implicitWidth() {
@@ -4306,8 +6093,8 @@ export class ImageItem extends Item {
 		const full = { w: fit.w / (fit.u1 - fit.u0), h: fit.h / (fit.v1 - fit.v0) };
 		const pw = Math.min(2048, Math.max(1, Math.round(full.w * k)));
 		const ph = Math.min(2048, Math.max(1, Math.round(full.h * k)));
-		const nw = this.$naturalWidth;
-		const nh = this.$naturalHeight;
+		const nw = this.$rawWidth;
+		const nh = this.$rawHeight;
 		// Integer (or near-1:1) scales keep bitmap icons crisp; fractional scales need smoothing.
 		const sx = nw > 0 ? pw / nw : 0;
 		const sy = nh > 0 ? ph / nh : 0;
@@ -4374,6 +6161,67 @@ defineProp(
 		}
 	},
 );
+// `sourceSize` of an Image: the size the picture is read at (`sourceSize.width: 20`, `sourceSize: Qt.size(16, 8)`). The width and height read back as
+// written; when neither is set they are the size of the loaded picture (Qt). The implicit size of the image follows them (see $loadedSize).
+class SourceSize {
+	constructor(owner) {
+		this.$owner = owner;
+		this.$w = 0;
+		this.$h = 0;
+		this.$asked = false; // written at least once: what it holds is read back as it is, even 0 and 0 (Qt)
+	}
+
+	// A size is a value in Qt: after a change the item holds a new one, which is what the handlers of sourceSizeChanged compare.
+	$changed() {
+		const next = new SourceSize(this.$owner);
+		next.$w = this.$w;
+		next.$h = this.$h;
+		next.$asked = true;
+		this.$owner.$sourceSize = next;
+		markReaders(this.$owner, 'sourceSize.width');
+		markReaders(this.$owner, 'sourceSize.height');
+		reportHandlerChange(this.$owner, 'sourceSize');
+		this.$owner.$update(); // the implicit size follows
+	}
+
+	$set(width, height) {
+		if (this.$w === width && this.$h === height && this.$asked) return;
+		this.$w = width;
+		this.$h = height;
+		this.$changed();
+	}
+}
+SourceSize.prototype.$group = 'sourceSize';
+for (const [name, field] of [['width', '$w'], ['height', '$h']]) {
+	defineGroupProp(
+		SourceSize.prototype,
+		'sourceSize',
+		name,
+		function () {
+			// neither side asked for: the size of the picture that is loaded
+			if (!this.$asked) return name === 'width' ? this.$owner.$rawWidth : this.$owner.$rawHeight;
+			return this[field];
+		},
+		function (value) {
+			const size = Math.max(0, toFloat(value));
+			if (this[field] === size && this.$asked) return;
+			this[field] = size;
+			this.$changed();
+		},
+	);
+}
+defineProp(
+	ImageItem.prototype,
+	'sourceSize',
+	function () {
+		return this.$sourceSize;
+	},
+	function (value) {
+		if (value === null || typeof value !== 'object') return;
+		this.$sourceSize.$set(Math.max(0, toFloat(value.width)), Math.max(0, toFloat(value.height)));
+	},
+	true,
+);
 defineField(ImageItem.prototype, 'horizontalAlignment', '$hAlign', toFloat);
 defineField(ImageItem.prototype, 'verticalAlignment', '$vAlign', toFloat);
 defineReadOnly(ImageItem.prototype, 'status', function () {
@@ -4389,121 +6237,24 @@ defineReadOnly(ImageItem.prototype, 'paintedHeight', function () {
 	return this.$fit().h;
 });
 
-// ----- Flickable -----
-
-// A viewport onto its children: they are shifted by (-contentX, -contentY). Scrolls with the wheel and by
-// dragging an empty part of the viewport (a child that accepts the mouse keeps its own presses); no kinetic flick.
-class FlickableContentItem extends Item {
-	constructor(view) {
-		super();
-		this.$flickable = view;
-	}
-
-	get $implicitWidth() {
-		return this.$flickable.$aw;
-	}
-
-	get $implicitHeight() {
-		return this.$flickable.$ah;
-	}
-}
-
-export class Flickable extends Item {
-	constructor() {
-		super();
-		this.$typeName = 'Flickable';
-		this.$contentX = 0;
-		this.$contentY = 0;
-		this.$contentW = 0;
-		this.$contentH = 0;
-		this.$interactive = true;
-		this.$dragFrom = null;
-		// As in Qt the visual children live in contentItem, which is the only entry of `children`.
-		this.$content = new FlickableContentItem(this);
-		super.$adopt(this.$content);
-	}
-
-	get contentItem() {
-		return this.$content;
-	}
-
-	// A Repeater is a visual item in Qt: its delegates share its parent, the content item.
-	$adopt(child) {
-		if (child === this.$content || (child.$nonVisual && !(child instanceof Repeater))) super.$adopt(child);
-		else this.$content.$adopt(child);
-	}
-
-	get $maxContentX() {
-		return Math.max(0, this.$contentW - this.$aw);
-	}
-
-	get $maxContentY() {
-		return Math.max(0, this.$contentH - this.$ah);
-	}
-
-	get $ox() {
-		return this.$contentX;
-	}
-
-	get $oy() {
-		return this.$contentY;
-	}
-
-	$renderContent(r, opacity) {
-		this.$paint(r, opacity);
-		let clipToken = null;
-		if (this.$clip) {
-			clipToken = r.beginClip(this.$aw, this.$ah);
-			if (clipToken === null) return;
-		}
-		const a = r.ma, b = r.mb, c = r.mc, d = r.md, e = r.me, f = r.mf;
-		r.translate(-this.$contentX, -this.$contentY);
-		const children = this.$hasZOrder() ? this.$childrenByZ() : this.$children;
-		for (let i = 0; i < children.length; i++) children[i].$render(r, opacity);
-		r.setMatrix(a, b, c, d, e, f);
-		this.$paintOverlay(r, opacity);
-		if (clipToken !== null) r.endClip(clipToken);
-	}
-
-	get $acceptsMouse() {
-		return this.$interactive && (this.$maxContentX > 0 || this.$maxContentY > 0);
-	}
-
-	get $acceptsWheel() {
-		return this.$interactive;
-	}
-
-	$mouseWheel(notches, x, y, horizontalNotches = 0) {
-		if (!this.$interactive) return false;
-		const vertical = wheelAxis(this, 'contentY', this.$contentY, this.$maxContentY, notches);
-		const horizontal = wheelAxis(this, 'contentX', this.$contentX, this.$maxContentX, horizontalNotches);
-		return vertical || horizontal;
-	}
-
-	$mousePressAt(sceneX, sceneY) {
-		this.$dragFrom = { x: sceneX, y: sceneY, cx: this.$contentX, cy: this.$contentY };
-	}
-
-	$mouseMoveAt(sceneX, sceneY) {
-		const from = this.$dragFrom;
-		if (from === null || !this.$interactive) return;
-		this.contentX = clamp(from.cx - (sceneX - from.x), 0, this.$maxContentX);
-		this.contentY = clamp(from.cy - (sceneY - from.y), 0, this.$maxContentY);
-	}
-
-	$pressChanged(pressed) {
-		if (!pressed) this.$dragFrom = null;
-	}
-
-	flick() {}
-
-	cancelFlick() {}
-
-	returnToBounds() {
-		this.contentX = clamp(this.$contentX, 0, this.$maxContentX);
-		this.contentY = clamp(this.$contentY, 0, this.$maxContentY);
-	}
-}
+// The drag and the flick of the views are those of a Flickable (Qt: a ListView and a GridView are Flickables).
+defineReadOnly(Flickable.prototype, 'moving', function () {
+	return this.$flags.moving;
+});
+defineReadOnly(Flickable.prototype, 'dragging', function () {
+	return this.$flags.dragging;
+});
+defineReadOnly(Flickable.prototype, 'flicking', function () {
+	return this.$flags.flicking;
+});
+defineReadOnly(Flickable.prototype, 'horizontalVelocity', function () {
+	return this.$velocity[0];
+});
+defineReadOnly(Flickable.prototype, 'verticalVelocity', function () {
+	return this.$velocity[1];
+});
+defineField(Flickable.prototype, 'flickDeceleration', '$flickDeceleration', toFloat);
+defineField(Flickable.prototype, 'maximumFlickVelocity', '$maximumFlickVelocity', toFloat);
 
 function defineContent(name, field, sizeField = null) {
 	defineProp(
@@ -4662,12 +6413,17 @@ function wrapRanges(info, text, start, stop, limit, anywhere, out) {
 	out.push({ start: lineStart, end: stop });
 }
 
+// The text editors of the scene (src/textproxy.js keeps an input element of the page for some of them).
+export const textEditors = new Set();
+
 // The editing core of TextInput (one line) and TextEdit (many lines). The cursor and the other end of the selection
 // (`$anchor`) are indexes into `$text`; undo steps are snapshots taken before a change.
 class TextEditor extends Item {
 	constructor(multiline) {
 		super();
+		textEditors.add(this);
 		this.$multi = multiline;
+		this.$hints = 0; // Qt.InputMethodHints
 		this.$text = '';
 		this.$color = BLACK;
 		this.$pixelSize = 12;
@@ -4684,7 +6440,7 @@ class TextEditor extends Item {
 		this.$passChar = PASSWORD_CHAR;
 		this.$maxLength = 32767;
 		this.$wrap = 0;
-		this.$format = 'PlainText';
+		this.$format = TEXT_FORMAT.PlainText;
 		this.$hAlign = 1;
 		this.$vAlign = 0x20;
 		this.$selColor = HIGHLIGHT;
@@ -4737,9 +6493,9 @@ class TextEditor extends Item {
 		for (const name of LAYOUT_DEPENDENT) noteWrite(this, name);
 	}
 
-	// Rich text is shown as plain text and cannot be edited or selected by the mouse.
+	// Rich text is laid out and painted like the rich text of a Text (colors, backgrounds); it cannot be edited or selected by the mouse.
 	get $rich() {
-		return this.$multi && this.$format === 'RichText';
+		return this.$multi && this.$format === TEXT_FORMAT.RichText;
 	}
 
 	get $editable() {
@@ -4785,7 +6541,8 @@ class TextEditor extends Item {
 			if (w > 0) limit = w;
 		}
 		const cached = this.$cache;
-		if (cached !== null && cached.info === info && cached.version === fonts.version && cached.shown === shown && cached.limit === limit) return cached;
+		const source = this.$rich ? this.$text : '';
+		if (cached !== null && cached.info === info && cached.version === fonts.version && cached.shown === shown && cached.limit === limit && cached.source === source) return cached;
 		const step = this.$multi && shown !== '' ? info.lineSpacing : info.lineHeight;
 		const lines = this.$multi ? textRanges(info, shown, limit, this.$wrap === 3 || this.$wrap === 4) : [{ start: 0, end: shown.length }];
 		let width = 0;
@@ -4793,9 +6550,35 @@ class TextEditor extends Item {
 			line.width = textWidth(info, shown.slice(line.start, line.end));
 			width = Math.max(width, line.width);
 		}
-		const lay = { info, version: fonts.version, shown, limit, step, lines, width, height: lines.length * step, natural: -1 };
+		const lay = { info, version: fonts.version, shown, limit, step, lines, width, height: lines.length * step, natural: -1, source, rich: null };
+		if (this.$rich) {
+			// the size is that of the marked up text
+			const rich = this.$richLayout(limit, family);
+			lay.rich = rich;
+			lay.width = rich.contentWidth;
+			lay.height = rich.contentHeight;
+			lay.natural = rich.naturalWidth;
+		}
 		this.$cache = lay;
 		return lay;
+	}
+
+	// The layout of the marked up text for a width (Infinity: none), kept while nothing it depends on changes.
+	$richLayout(limit, family) {
+		const size = this.$pixelSize > 0 ? this.$pixelSize : 12;
+		const wrap = limit === Infinity ? 'none' : this.$wrap === 1 || this.$wrap === 'WordWrap' ? 'word' : 'anywhere';
+		const width = limit === Infinity ? 0 : limit;
+		const key = [family, size, this.$bold, this.$italic, width, wrap, this.$hAlign, fonts.version].join('|');
+		let state = this.$richState;
+		if (state === undefined) state = this.$richState = { docKey: null, doc: null, key: null, layout: null };
+		if (state.key === key && state.docKey === this.$text) return state.layout;
+		if (state.docKey !== this.$text) {
+			state.doc = parseRichText(this.$text, false);
+			state.docKey = this.$text;
+		}
+		state.layout = layoutRichText(state.doc, { fonts, family, size, bold: this.$bold, italic: this.$italic, width, wrap, styled: false, lineHeightFactor: 1, align: this.$hAlign });
+		state.key = key;
+		return state.layout;
 	}
 
 	// The widest line without wrapping.
@@ -5028,6 +6811,42 @@ class TextEditor extends Item {
 		this.$touched();
 	}
 
+	// What the input element of the page mirrors: the text and the selection.
+	$domState() {
+		return { text: this.$text, start: this.$lo, end: this.$hi, backward: this.$cursor < this.$anchor };
+	}
+
+	// The input element of the page changed (typing, a virtual keyboard, a composition, a paste, the autofill of the browser): the model
+	// follows. `start` and `end` are the selection of the element. The change is found as what is between the common head and tail of the
+	// old and the new text, so the undo history, the cursor and `textEdited` work as for a typed key. Returns whether the text changed.
+	$fromDom(value, start, end, backward) {
+		if (!this.$editable) return false;
+		const next = this.$multi ? String(value) : String(value).replace(/[\r\n]/g, ' ');
+		const old = this.$text;
+		let changed = false;
+		if (next !== old) {
+			const shortest = Math.min(old.length, next.length);
+			let head = 0;
+			while (head < shortest && old.charCodeAt(head) === next.charCodeAt(head)) head++;
+			if (head > 0 && head < shortest && isHighSurrogate(old.charCodeAt(head - 1))) head--;
+			let tail = 0;
+			while (tail < shortest - head && old.charCodeAt(old.length - 1 - tail) === next.charCodeAt(next.length - 1 - tail)) tail++;
+			if (tail > 0 && isLowSurrogate(old.charCodeAt(old.length - tail))) tail--;
+			const inserted = next.slice(head, next.length - tail);
+			changed = this.$splice(head, old.length - tail, inserted, inserted === '' ? 'delete' : 'type', false);
+			this.$emit('textEdited', []);
+		}
+		if (this.$text === next) {
+			const n = next.length;
+			const lo = clampIndex(start, n);
+			const hi = clampIndex(end, n);
+			this.$cursor = backward ? lo : hi;
+			this.$anchor = backward ? hi : lo;
+			this.$touched();
+		}
+		return changed;
+	}
+
 	// ----- the API of the QML types -----
 
 	select(start, end) {
@@ -5159,6 +6978,61 @@ class TextEditor extends Item {
 
 	// ----- keys -----
 
+	// Whether the editor keeps a key for itself, so that a Shortcut does not get it (QQuickTextInput and QQuickTextEdit accept the
+	// ShortcutOverride of Qt): the keys that edit or move in the text, and what the standard keys of editing are. A read-only editor
+	// keeps none; a TextEdit keeps Return, Up, Down and Tab as well. What an editor does not keep goes to a Shortcut first
+	// (Escape, F2, Ctrl+S).
+	$shortcutOverride(event) {
+		if (this.$readOnly) return false;
+		const key = event.key;
+		const modifiers = event.modifiers & (MODIFIERS.ShiftModifier | MODIFIERS.ControlModifier | MODIFIERS.AltModifier | MODIFIERS.MetaModifier);
+		if (modifiers === 0 || modifiers === MODIFIERS.ShiftModifier) {
+			// a character (the key codes of Qt below Key_Escape are characters)
+			if (key < KEY.Key_Escape) return true;
+			switch (key) {
+				case KEY.Key_Delete:
+				case KEY.Key_Home:
+				case KEY.Key_End:
+				case KEY.Key_Backspace:
+				case KEY.Key_Left:
+				case KEY.Key_Right:
+					return true;
+				case KEY.Key_Return:
+				case KEY.Key_Enter:
+				case KEY.Key_Up:
+				case KEY.Key_Down:
+				case KEY.Key_Tab:
+					return this.$multi;
+				default:
+					break;
+			}
+		}
+		const ctrl = modifiers === MODIFIERS.ControlModifier;
+		const ctrlShift = modifiers === (MODIFIERS.ControlModifier | MODIFIERS.ShiftModifier);
+		switch (key) {
+			// copy, paste, cut, undo, redo, select all
+			case KEY.Key_C:
+			case KEY.Key_V:
+			case KEY.Key_X:
+			case KEY.Key_Z:
+			case KEY.Key_Y:
+			case KEY.Key_A:
+				return ctrl || (key === KEY.Key_Z && ctrlShift);
+			case KEY.Key_Insert:
+				return ctrl || modifiers === MODIFIERS.ShiftModifier;
+			case KEY.Key_Left:
+			case KEY.Key_Right:
+			case KEY.Key_Home:
+			case KEY.Key_End:
+			case KEY.Key_Delete:
+			case KEY.Key_Backspace:
+				// by words and to the ends, with the selection, deleting by words
+				return ctrl || ctrlShift || modifiers === MODIFIERS.ShiftModifier;
+			default:
+				return key === KEY.Key_Backspace && modifiers === MODIFIERS.AltModifier;
+		}
+	}
+
 	$keyPressed(event) {
 		const mods = event.modifiers;
 		const handled = this.$handleKey(event.key, (mods & MODIFIERS.ControlModifier) !== 0, (mods & MODIFIERS.ShiftModifier) !== 0, (mods & MODIFIERS.AltModifier) !== 0, event.text);
@@ -5219,6 +7093,9 @@ class TextEditor extends Item {
 			case KEY.Key_Return:
 			case KEY.Key_Enter:
 				return this.$enter();
+			case KEY.Key_Tab:
+				// a TextEdit types a tab, Shift+Tab as well, and the focus stays (Qt); a TextInput leaves it to the focus chain
+				return this.$multi && !ctrl && !alt && this.$type('	');
 			default:
 				break;
 		}
@@ -5295,6 +7172,11 @@ class TextEditor extends Item {
 	}
 
 	// ----- focus and the text cursor -----
+
+	$destroy() {
+		textEditors.delete(this);
+		super.$destroy();
+	}
 
 	$focusEdge() {
 		const now = this.$active;
@@ -5391,7 +7273,22 @@ class TextEditor extends Item {
 		const selectionBack = r.pack(this.$selColor, opacity);
 		const selectionText = r.pack(this.$selTextColor, opacity);
 		const y0 = this.$originY(lay);
-		for (let row = 0; row < lay.lines.length; row++) {
+		if (lay.rich !== null) {
+			r.translate(this.$padL, y0);
+			paintRichText(r, lay.rich, {
+				fonts,
+				family: this.$family !== '' ? this.$family : fonts.defaultFamily(),
+				size: this.$pixelSize > 0 ? this.$pixelSize : 12,
+				bold: this.$bold,
+				italic: this.$italic,
+				width: lay.limit === Infinity ? 0 : lay.limit,
+				pack: (value) => r.pack(toColor(value), opacity),
+				baseColor: lay.rich.baseColor !== null ? r.pack(toColor(lay.rich.baseColor), opacity) : color,
+				linkColor: r.pack(toColor('#0000ff'), opacity),
+			});
+			r.translate(-this.$padL, -y0);
+		}
+		for (let row = 0; lay.rich === null && row < lay.lines.length; row++) {
 			const line = lay.lines[row];
 			const top = y0 + row * lay.step;
 			const x0 = this.$originX(lay, line);
@@ -5518,7 +7415,8 @@ for (const [name, field, coerce] of [
 	['bottomPadding', '$padB', toFloat],
 	['wrapMode', '$wrap', toWrapMode],
 	['echoMode', '$echo', toEcho],
-	['textFormat', '$format', (value) => (value === undefined || value === null ? 'PlainText' : String(value))],
+	['inputMethodHints', '$hints', toFloat],
+	['textFormat', '$format', toTextFormat],
 ]) {
 	defineProp(
 		TextEditor.prototype,
@@ -5608,14 +7506,202 @@ readOnlyProp('canPaste', function () {
 	return !this.$readOnly && hooks.clipboardRead().text !== '';
 });
 
+// `Shortcut`: a key sequence that works wherever the focus is (the engine looks for it in dispatchKey, before the item that has the
+// focus gets the key; a text editor keeps the keys of editing for itself). `sequence` is a text ("Ctrl+Z", "Esc") or a StandardKey,
+// `sequences` a list of them; a sequence that is not valid never activates. Two enabled shortcuts of the same sequence activate none
+// of them: the one that was made last gets `activatedAmbiguously`. The visibility of the parent does not matter, and `context` is
+// not looked at (there is one window).
 export class Shortcut extends Item {
 	constructor() {
 		super();
 		this.$typeName = 'Shortcut';
 		this.$nonVisual = true;
+		this.$sequence = '';
+		this.$sequences = [];
+		this.$sequencesSet = false;
+		this.$enabled = true;
+		this.$context = 1; // Qt.WindowShortcut
+		this.$autoRepeat = true;
+		this.$parsed = null;
 		this.$declareSignal('activated', []);
+		this.$declareSignal('activatedAmbiguously', []);
+	}
+
+	// The valid sequences it listens to: [{ key, modifiers }, ...] of the first step of each, and the text of the first one.
+	$sequenceList() {
+		if (this.$parsed !== null) return this.$parsed;
+		const values = this.$sequencesSet ? this.$sequences.concat(this.$sequence === '' ? [] : [this.$sequence]) : [this.$sequence];
+		const combos = [];
+		let text = '';
+		for (const value of values) {
+			const parsed = parseKeySequence(typeof value === 'number' ? (STANDARD_KEYS.find((entry) => entry[1] === value) || [])[2] : value);
+			if (parsed === null) continue;
+			// a sequence of several steps waits for all of them; only its first step is known here, and it never activates
+			if (parsed.steps.length === 1) combos.push(parsed.steps[0]);
+			if (text === '') text = parsed.text;
+		}
+		this.$parsed = { combos, text };
+		return this.$parsed;
+	}
+
+	$matches(key, modifiers) {
+		for (const combo of this.$sequenceList().combos) if (combo.key === key && combo.modifiers === modifiers) return true;
+		return false;
 	}
 }
+
+defineProp(
+	Shortcut.prototype,
+	'sequence',
+	function () {
+		// with `sequences` set, Qt has no `sequence`
+		return this.$sequencesSet && this.$sequence === '' ? undefined : this.$sequence;
+	},
+	function (value) {
+		this.$sequence = typeof value === 'number' ? value : toStr(value);
+		this.$parsed = null;
+	},
+	true,
+);
+defineProp(
+	Shortcut.prototype,
+	'sequences',
+	function () {
+		return this.$sequences;
+	},
+	function (value) {
+		this.$sequences = Array.from(value || []);
+		this.$sequencesSet = true;
+		this.$parsed = null;
+	},
+	true,
+);
+defineField(Shortcut.prototype, 'enabled', '$enabled', toBool);
+defineField(Shortcut.prototype, 'autoRepeat', '$autoRepeat', toBool);
+defineField(Shortcut.prototype, 'context', '$context', toFloat);
+defineReadOnly(Shortcut.prototype, 'nativeText', function () {
+	return this.$sequenceList().text;
+});
+defineReadOnly(Shortcut.prototype, 'portableText', function () {
+	return this.$sequenceList().text;
+});
+
+// `TestCase` of QtTest, as far as the tests of the keyboard need it: keyPress, keyRelease and keyClick send the keys to the item that
+// has the focus the way the keyboard of a window does (a modifier is a key of its own, pressed before the key and released after it).
+export class TestCase extends Item {
+	constructor(engine) {
+		super();
+		this.$typeName = 'TestCase';
+		this.$nonVisual = true;
+		this.$engine = engine;
+		this.$name = '';
+		this.$when = true;
+	}
+
+	$send(key, modifiers, down) {
+		const modifierKeys = [
+			[MODIFIERS.ShiftModifier, KEY.Key_Shift],
+			[MODIFIERS.ControlModifier, KEY.Key_Control],
+			[MODIFIERS.AltModifier, KEY.Key_Alt],
+			[MODIFIERS.MetaModifier, KEY.Key_Meta],
+		].filter(([bit]) => (modifiers & bit) !== 0);
+		const withModifiers = (extra) => qtKeyToDom(extra, modifiers);
+		if (down) {
+			for (const [, modifierKey] of modifierKeys) this.$engine.dispatchKey(withModifiers(modifierKey), true);
+			this.$engine.dispatchKey(withModifiers(key), true);
+		} else {
+			this.$engine.dispatchKey(withModifiers(key), false);
+			for (const [, modifierKey] of modifierKeys.reverse()) this.$engine.dispatchKey(withModifiers(modifierKey), false);
+		}
+	}
+
+	keyPress(key, modifiers = 0) {
+		this.$send(toFloat(key), toFloat(modifiers), true);
+	}
+
+	keyRelease(key, modifiers = 0) {
+		this.$send(toFloat(key), toFloat(modifiers), false);
+	}
+
+	keyClick(key, modifiers = 0) {
+		this.$send(toFloat(key), toFloat(modifiers), true);
+		this.$send(toFloat(key), toFloat(modifiers), false);
+	}
+
+	// The mouse of a test: the pointer of a window that the comparison runner provides (`engine.pointerDriver`), the positions are in the
+	// coordinates of `item`, a delay (ms) lets the time of the window pass before the event, and `wait` lets it pass.
+	$pointer() {
+		const driver = this.$engine.pointerDriver;
+		if (driver === null || driver === undefined) // without a window the mouse of QtTest fails as it does under offscreen qml (see the `mouseMove` of the globals)
+			throw new Error('QtQuickTest::fail');
+		return driver;
+	}
+
+	$pointerAt(item, x, y) {
+		this.$pointer().sync();
+		return [item.$sx + toFloat(x), item.$sy + toFloat(y)];
+	}
+
+	// Qt.LeftButton is the name 'LeftButton' in the engine, 1 in Qt: the number of Qt (1 left, 2 right, 4 middle) goes on.
+	$buttonNumber(button) {
+		if (typeof button === 'string') return { LeftButton: 1, RightButton: 2, MiddleButton: 4 }[button] || 1;
+		return toFloat(button);
+	}
+
+	mousePress(item, x = 0, y = 0, button = 1, modifiers = 0, delay = -1) {
+		const driver = this.$pointer();
+		if (delay > 0) driver.advance(delay);
+		const [px, py] = this.$pointerAt(item, x, y);
+		driver.down(px, py, this.$buttonNumber(button));
+	}
+
+	mouseRelease(item, x = 0, y = 0, button = 1, modifiers = 0, delay = -1) {
+		const driver = this.$pointer();
+		if (delay > 0) driver.advance(delay);
+		const [px, py] = this.$pointerAt(item, x, y);
+		driver.up(px, py, this.$buttonNumber(button));
+	}
+
+	mouseMove(item, x = 0, y = 0, delay = -1, buttons = 0) {
+		const driver = this.$pointer();
+		if (delay > 0) driver.advance(delay);
+		const [px, py] = this.$pointerAt(item, x, y);
+		driver.move(px, py);
+	}
+
+	mouseClick(item, x = 0, y = 0, button = 1, modifiers = 0, delay = -1) {
+		this.mousePress(item, x, y, button, modifiers, delay);
+		this.mouseRelease(item, x, y, button, modifiers, delay);
+	}
+
+	wait(ms = 0) {
+		this.$pointer().advance(toFloat(ms));
+	}
+}
+defineProp(
+	TestCase.prototype,
+	'name',
+	function () {
+		return this.$name;
+	},
+	function (value) {
+		this.$name = toStr(value);
+	},
+	true,
+);
+defineProp(
+	TestCase.prototype,
+	'when',
+	function () {
+		return this.$when;
+	},
+	function (value) {
+		this.$when = toBool(value);
+	},
+	true,
+);
+defineReadOnly(TestCase.prototype, 'windowShown', () => true, undefined, true);
+defineReadOnly(TestCase.prototype, 'running', () => true, undefined, true);
 
 // ----- Timer -----
 
@@ -5741,6 +7827,134 @@ export const ANIMATION_TYPES = new Set([
 // All animation types. A leaf animation moves `property` of `target` linearly from `from` to `to` in
 // `duration` ms (an easing curve is not applied); a Sequential/ParallelAnimation runs its child animations;
 // a PauseAnimation only waits. The engine ticks the running animations with its clock.
+// The curves of QEasingCurve (qeasingcurve.cpp): the progress 0..1 of the time as a progress of the value. `type` is the number of Easing.*;
+// the curves that are no function of the time (InCurve ...) and the spline are linear.
+const EASING_FAMILIES = [null, 'Quad', 'Cubic', 'Quart', 'Quint', 'Sine', 'Expo', 'Circ', 'Elastic', 'Back', 'Bounce'];
+const EASING_IN = {
+	Quad: (t) => t * t,
+	Cubic: (t) => t * t * t,
+	Quart: (t) => t * t * t * t,
+	Quint: (t) => t * t * t * t * t,
+	Sine: (t) => -Math.cos((t * Math.PI) / 2) + 1,
+	Expo: (t) => (t === 0 ? 0 : 2 ** (10 * (t - 1)) - 0.001),
+	Circ: (t) => -(Math.sqrt(1 - t * t) - 1),
+};
+const EASING_OUT = {
+	Quad: (t) => -t * (t - 2),
+	Cubic: (t) => (t - 1) ** 3 + 1,
+	Quart: (t) => -((t - 1) ** 4 - 1),
+	Quint: (t) => (t - 1) ** 5 + 1,
+	Sine: (t) => Math.sin((t * Math.PI) / 2),
+	Expo: (t) => (t === 1 ? 1 : 1.001 * (-(2 ** (-10 * t)) + 1)),
+	Circ: (t) => Math.sqrt(1 - (t - 1) * (t - 1)),
+};
+function elasticParameters(amplitude, period, fallback) {
+	const p = period > 0 ? period : fallback;
+	let a = amplitude;
+	let s;
+	if (a < 1) {
+		a = 1;
+		s = p / 4;
+	} else {
+		s = (p / (2 * Math.PI)) * Math.asin(1 / a);
+	}
+	return { a, s, p };
+}
+function bounceOut(t) {
+	if (t < 1 / 2.75) return 7.5625 * t * t;
+	if (t < 2 / 2.75) {
+		t -= 1.5 / 2.75;
+		return 7.5625 * t * t + 0.75;
+	}
+	if (t < 2.5 / 2.75) {
+		t -= 2.25 / 2.75;
+		return 7.5625 * t * t + 0.9375;
+	}
+	t -= 2.625 / 2.75;
+	return 7.5625 * t * t + 0.984375;
+}
+function easingIn(family, t, amplitude, overshoot, period) {
+	if (family === 'Elastic') {
+		if (t === 0) return 0;
+		if (t === 1) return 1;
+		const { a, s, p } = elasticParameters(amplitude, period, 0.3);
+		t -= 1;
+		return -(a * 2 ** (10 * t) * Math.sin(((t - s) * 2 * Math.PI) / p));
+	}
+	if (family === 'Back') return t * t * ((overshoot + 1) * t - overshoot);
+	if (family === 'Bounce') return 1 - bounceOut(1 - t);
+	return EASING_IN[family](t);
+}
+function easingOut(family, t, amplitude, overshoot, period) {
+	if (family === 'Elastic') {
+		if (t === 0) return 0;
+		if (t === 1) return 1;
+		const { a, s, p } = elasticParameters(amplitude, period, 0.3);
+		return a * 2 ** (-10 * t) * Math.sin(((t - s) * 2 * Math.PI) / p) + 1;
+	}
+	if (family === 'Back') {
+		t -= 1;
+		return t * t * ((overshoot + 1) * t + overshoot) + 1;
+	}
+	if (family === 'Bounce') return bounceOut(t);
+	return EASING_OUT[family](t);
+}
+export function easingValue(type, t, amplitude = 1, overshoot = 1.70158, period = 0.3) {
+	if (!(type >= 1 && type <= 40) || t <= 0 || t >= 1) return t < 0 ? 0 : t > 1 ? 1 : t;
+	const family = EASING_FAMILIES[Math.floor((type - 1) / 4) + 1];
+	const kind = (type - 1) % 4; // 0 in, 1 out, 2 in-out, 3 out-in
+	if (kind === 0) return easingIn(family, t, amplitude, overshoot, period);
+	if (kind === 1) return easingOut(family, t, amplitude, overshoot, period);
+	if (kind === 2) {
+		if (family === 'Elastic') {
+			const { a, s, p } = elasticParameters(amplitude, period, 0.3 * 1.5);
+			t *= 2;
+			if (t < 1) {
+				t -= 1;
+				return -0.5 * (a * 2 ** (10 * t) * Math.sin(((t - s) * 2 * Math.PI) / p));
+			}
+			t -= 1;
+			return a * 2 ** (-10 * t) * Math.sin(((t - s) * 2 * Math.PI) / p) * 0.5 + 1;
+		}
+		if (family === 'Back') {
+			const s = overshoot * 1.525;
+			t *= 2;
+			if (t < 1) return 0.5 * (t * t * ((s + 1) * t - s));
+			t -= 2;
+			return 0.5 * (t * t * ((s + 1) * t + s) + 2);
+		}
+		return t < 0.5 ? 0.5 * easingIn(family, 2 * t, amplitude, overshoot, period) : 0.5 + 0.5 * easingOut(family, 2 * t - 1, amplitude, overshoot, period);
+	}
+	// OutInElastic follows the samples of Qt (6.11) with the amplitude doubled
+	if (family === 'Elastic') amplitude *= 2;
+	return t < 0.5 ? 0.5 * easingOut(family, 2 * t, amplitude, overshoot, period) : 0.5 + 0.5 * easingIn(family, 2 * t - 1, amplitude, overshoot, period);
+}
+
+// `easing.type`, `easing.amplitude`, `easing.overshoot`, `easing.period` of an animation.
+class EasingGroup {
+	constructor(owner) {
+		this.$owner = owner;
+		this.$type = 0;
+		this.$amplitude = 1;
+		this.$overshoot = 1.70158;
+		this.$period = 0.3;
+	}
+}
+EasingGroup.prototype.$group = 'easing';
+for (const [name, field] of [['type', '$type'], ['amplitude', '$amplitude'], ['overshoot', '$overshoot'], ['period', '$period']]) {
+	defineGroupProp(
+		EasingGroup.prototype,
+		'easing',
+		name,
+		function () {
+			return this[field];
+		},
+		function (value) {
+			this[field] = toFloat(value);
+		},
+	);
+}
+
 export class Animation extends Item {
 	constructor(engine, kind) {
 		super();
@@ -5760,6 +7974,7 @@ export class Animation extends Item {
 		this.$began = 0;
 		this.$pausedAt = 0;
 		this.$captured = null;
+		this.$easing = new EasingGroup(this);
 		this.$declareSignal('started', []);
 		this.$declareSignal('stopped', []);
 		this.$declareSignal('finished', []);
@@ -5836,7 +8051,9 @@ export class Animation extends Item {
 		const target = this.$resolveTarget();
 		if (target === null || target === undefined || this.$to === undefined) return;
 		if (intermediate && target instanceof Item && target.visible === false) return;
-		const progress = this.$duration > 0 ? Math.min(Math.max(t / this.$duration, 0), 1) : 1;
+		const linear = this.$duration > 0 ? Math.min(Math.max(t / this.$duration, 0), 1) : 1;
+		const curve = this.$easing;
+		const progress = curve.$type === 0 ? linear : easingValue(curve.$type, linear, curve.$amplitude, curve.$overshoot, curve.$period);
 		if (this.$captured === null) this.$captured = Object.create(null);
 		// Animation writes are not script assignments: they must not drop a binding on the
 		// animated property (width/opacity/… are in BREAKS_BINDING for real script writes).
@@ -5928,6 +8145,15 @@ export class Animation extends Item {
 }
 
 defineField(Animation.prototype, 'duration', '$duration', toFloat);
+defineReadOnly(
+	Animation.prototype,
+	'easing',
+	function () {
+		return this.$easing;
+	},
+	undefined,
+	true,
+);
 defineField(Animation.prototype, 'loops', '$loops', toFloat);
 defineField(Animation.prototype, 'property', '$property', (v) => (v === undefined || v === null ? '' : String(v)));
 defineField(Animation.prototype, 'properties', '$properties', (v) => (v === undefined || v === null ? '' : String(v)));
@@ -6208,6 +8434,68 @@ defineReadOnly(Repeater.prototype, 'count', function () {
 	return this.$built.length;
 });
 
+// `Instantiator` (QtQml): makes an object of the delegate for every row of the model, like a Repeater does for items. The objects are
+// not drawn (a QtObject, a MenuItem); `objectAdded(index, object)` / `objectRemoved(index, object)` are the signals of itemAdded / itemRemoved,
+// `objectAt(index)` is itemAt. While `active` is false there are no objects.
+export class Instantiator extends Repeater {
+	constructor() {
+		super();
+		this.$typeName = 'Instantiator';
+		this.$active = true;
+		this.$declareSignal('objectAdded', ['index', 'object']);
+		this.$declareSignal('objectRemoved', ['index', 'object']);
+		this.$rawModel = 0;
+		Object.defineProperty(this, '$model', {
+			get: () => (this.$active ? this.$rawModel : 0),
+			set: (value) => {
+				this.$rawModel = value;
+			},
+		});
+	}
+
+	$emit(name, args = []) {
+		if (name === 'itemAdded') name = 'objectAdded';
+		else if (name === 'itemRemoved') name = 'objectRemoved';
+		super.$emit(name, args);
+	}
+
+	objectAt(index) {
+		return this.itemAt(index);
+	}
+}
+// A change of the model or of `active` makes the objects before the next line of the script, as in Qt.
+defineProp(
+	Instantiator.prototype,
+	'model',
+	function () {
+		return this.$rawModel;
+	},
+	function (value) {
+		if (value === this.$rawModel) return;
+		noteListModelWatcher(this.$rawModel, -1);
+		this.$model = value;
+		noteListModelWatcher(value, 1);
+		this.$update();
+		if (!this.$constructing && hooks.syncRepeater !== null) hooks.syncRepeater(this);
+	},
+	true,
+);
+defineProp(
+	Instantiator.prototype,
+	'active',
+	function () {
+		return this.$active;
+	},
+	function (value) {
+		const active = toBool(value);
+		if (active === this.$active) return;
+		this.$active = active;
+		this.$update();
+		if (!this.$constructing && hooks.syncRepeater !== null) hooks.syncRepeater(this);
+	},
+	true,
+);
+
 // A type the engine does not implement (Connections, an unknown component ...): an
 // item that only keeps its properties and children, draws nothing and ignores unknown handlers.
 export class Placeholder extends Item {
@@ -6261,6 +8549,45 @@ defineField(RegularExpressionValidator.prototype, 'regularExpression', '$express
 	return value;
 });
 
+// `IntValidator`: an integer from `bottom` to `top`.
+export class IntValidator extends QtObject {
+	constructor() {
+		super();
+		this.$typeName = 'IntValidator';
+		for (const [name, initial] of [['bottom', -2147483648], ['top', 2147483647], ['locale', '']]) this.$defineCustom(name, initial);
+	}
+
+	accepts(text) {
+		const value = String(text).trim();
+		if (!/^[+-]?\d+$/.test(value)) return false;
+		const number = Number(value);
+		return number >= this.bottom && number <= this.top;
+	}
+}
+
+// `DoubleValidator`: a number from `bottom` to `top` with at most `decimals` digits after the decimal point of the locale
+// (the one of the browser, as Qt.locale(); '.' for the locale "C"). `notation`: 0 standard, 1 scientific (the default).
+export class DoubleValidator extends QtObject {
+	constructor() {
+		super();
+		this.$typeName = 'DoubleValidator';
+		for (const [name, initial] of [['bottom', -Infinity], ['top', Infinity], ['decimals', 1000], ['notation', 1], ['locale', '']]) {
+			this.$defineCustom(name, initial);
+		}
+	}
+
+	accepts(text) {
+		const point = this.locale === 'C' ? '.' : (1.5).toLocaleString().charAt(1);
+		const value = String(text).trim().replace(point, '.');
+		const pattern = this.notation === 0 ? /^[+-]?(\d*)(?:\.(\d*))?$/ : /^[+-]?(\d*)(?:\.(\d*))?(?:[eE][+-]?\d+)?$/;
+		const match = pattern.exec(value);
+		if (match === null || (match[1] === '' && !match[2])) return false;
+		if (match[2] !== undefined && match[2].length > this.decimals) return false;
+		const number = Number(value);
+		return Number.isFinite(number) && number >= this.bottom && number <= this.top;
+	}
+}
+
 // The data model of ImtCore (`TreeItemModel`): a list of rows, each row is a map key -> value, where a value
 // is a plain value or a nested model. Only the commonly used part of its interface is implemented.
 /* probe-xhr */ if (typeof XMLHttpRequest !== 'undefined') { const open = XMLHttpRequest.prototype.open; XMLHttpRequest.prototype.open = function () { const r = open.apply(this, arguments); if (XMLHttpRequest.QMLAuthToken) this.setRequestHeader('X-authentication-token', XMLHttpRequest.QMLAuthToken); return r; }; }
@@ -6280,8 +8607,24 @@ export class TreeItemModel extends Item {
 		hooks.touch();
 		markReaders(this, '$rows');
 		markReaders(this, 'count');
+		if (this.$updatesOff === true) return;
 		notifyViews(this);
 		if (this.$sigs.get('modelChanged').handlers.length > 0) this.$emit('modelChanged', []);
+	}
+
+	// The model that holds this one as the value of a key (CTreeItemModel::GetParent), null for the top one.
+	getParent() {
+		return this.$ownerModel || null;
+	}
+
+	// While it is false the model does not tell its views and handlers about changes (m_isUpdateEnabled); the data is written all the same.
+	setUpdateEnabled(enabled) {
+		this.$updatesOff = !toBool(enabled);
+	}
+
+	$adopt(value) {
+		if (value instanceof TreeItemModel && value !== this && !value.$wrapped) value.$ownerModel = this;
+		return value;
 	}
 
 	static $wrap(value) {
@@ -6323,9 +8666,10 @@ export class TreeItemModel extends Item {
 		return row !== undefined && Object.prototype.hasOwnProperty.call(row, key);
 	}
 
+	// As the C++ model: a row or a key that is not there reads as undefined, not as an empty value
 	getData(key, index = 0) {
 		const row = this.$rows[index];
-		if (row === undefined || !Object.prototype.hasOwnProperty.call(row, key)) return '';
+		if (row === undefined || !Object.prototype.hasOwnProperty.call(row, key)) return undefined;
 		const value = row[key];
 		return isRecord(value) || Array.isArray(value) ? TreeItemModel.$wrap(value) : value;
 	}
@@ -6336,14 +8680,14 @@ export class TreeItemModel extends Item {
 	}
 
 	setData(key, value, index = 0) {
-		this.$ensureRow(index)[key] = value;
+		this.$ensureRow(index)[key] = this.$adopt(value);
 		this.$touch();
 		return true;
 	}
 
 	addTreeModel(key, index = 0) {
 		const model = new TreeItemModel();
-		this.$ensureRow(index)[key] = model;
+		this.$ensureRow(index)[key] = this.$adopt(model);
 		this.$touch();
 		return model;
 	}
@@ -6358,6 +8702,15 @@ export class TreeItemModel extends Item {
 		this.$rows.splice(at, 0, {});
 		this.$touch();
 		return at;
+	}
+
+	// A row at `index` with the keys of the object; an index out of range is ignored (CTreeItemModel::InsertNewItemWithParameters).
+	insertNewItemWithParameters(index, parameters) {
+		if (!(index >= 0 && index <= this.$rows.length)) return;
+		const row = {};
+		for (const key of Object.keys(parameters || {})) row[key] = this.$adopt(parameters[key]);
+		this.$rows.splice(index, 0, row);
+		this.$touch();
 	}
 
 	removeItem(index) {
@@ -6383,6 +8736,11 @@ export class TreeItemModel extends Item {
 		return this.containsKey(key, index) && this.$rows[index][key] !== undefined && this.$rows[index][key] !== null;
 	}
 
+	// True if the value of the key is a nested model (a record or an array is one, getTreeItemModel wraps it), as in the C++ model.
+	isTreeModel(key, index = 0) {
+		return this.getTreeItemModel(key, index) !== null;
+	}
+
 	copyMe() {
 		const model = new TreeItemModel();
 		model.copy(this);
@@ -6403,6 +8761,19 @@ export class TreeItemModel extends Item {
 		this.$rows[index] = clone.$rows[0] === undefined ? {} : clone.$rows[0];
 		this.$touch();
 		return true;
+	}
+
+	// The keys of the row `index` are set in the row `externalIndex` of `other` (the C++ CopyItemDataToModel): the values are not
+	// copied deeply, a nested model is shared. false when the row has no keys, as in C++.
+	copyItemDataToModel(index, other, externalIndex = 0) {
+		const row = this.$rows[index];
+		if (row === undefined || !(other instanceof TreeItemModel)) return false;
+		let result = false;
+		for (const key of Object.keys(row)) {
+			result = other.setData(key, row[key], externalIndex);
+			if (!result) break;
+		}
+		return result;
 	}
 }
 
@@ -6634,9 +9005,22 @@ export class Loader extends Item {
 		this.$sizing = false;
 		this.$failed = false;
 		this.$statusSent = 0;
+		this.$loaded = null; // the item that was loaded: the other children are declared in the Loader (a Connections, a Timer) and stay
 		this.$declareSignal('loaded', []);
 		this.$declareSignal('itemChanged', []);
 		this.$declareSignal('statusChanged', []);
+	}
+
+	// The item the Loader loaded, or null. Not `$children[0]`: what is declared inside the Loader comes first.
+	$loadedItem() {
+		const item = this.$loaded;
+		return item !== null && item.$parent === this && item.$destroyed !== true ? item : null;
+	}
+
+	$sever() {
+		this.$sourceComponent = null;
+		this.$loaded = null;
+		super.$sever();
 	}
 
 	// An explicit width (or anchors that set it) wins; otherwise the loaded item's width.
@@ -6649,13 +9033,13 @@ export class Loader extends Item {
 	}
 
 	get $implicitWidth() {
-		const item = this.$children.length > 0 ? this.$children[0] : null;
+		const item = this.$loadedItem();
 		if (item === null) return 0;
 		return this.$widthExplicit() ? item.$implicitWidth : item.width;
 	}
 
 	get $implicitHeight() {
-		const item = this.$children.length > 0 ? this.$children[0] : null;
+		const item = this.$loadedItem();
 		if (item === null) return 0;
 		return this.$heightExplicit() ? item.$implicitHeight : item.height;
 	}
@@ -6664,7 +9048,7 @@ export class Loader extends Item {
 	// Only when the Loader's size changed or the item is new: a script may resize the item afterwards (Qt).
 	$pushSize() {
 		if (this.$holdSize === true) return;
-		const item = this.$children.length > 0 ? this.$children[0] : null;
+		const item = this.$loadedItem();
 		if (item === null) {
 			this.$pushedItem = null;
 			return;
@@ -6789,7 +9173,7 @@ defineProp(
 	function () {
 		if (this.$anchors !== null && this.$anchors.$affectsWidth) return this.$aw;
 		if (this.$w > 0) return this.$w;
-		const item = this.$children.length > 0 ? this.$children[0] : null;
+		const item = this.$loadedItem();
 		return item !== null ? item.width : 0;
 	},
 	function (v) {
@@ -6807,7 +9191,7 @@ defineProp(
 	function () {
 		if (this.$anchors !== null && this.$anchors.$affectsHeight) return this.$ah;
 		if (this.$h > 0) return this.$h;
-		const item = this.$children.length > 0 ? this.$children[0] : null;
+		const item = this.$loadedItem();
 		return item !== null ? item.height : 0;
 	},
 	function (v) {
@@ -6820,12 +9204,12 @@ defineProp(
 	},
 );
 defineReadOnly(Loader.prototype, 'item', function () {
-	return this.$children.length > 0 ? this.$children[0] : null;
+	return this.$loadedItem();
 });
 defineReadOnly(Loader.prototype, 'status', function () {
 	if (!this.$active) return 0;
 	if (this.$failed) return 3;
-	return this.$children.length > 0 ? 1 : 0;
+	return this.$loadedItem() !== null ? 1 : 0;
 });
 Loader.prototype.$contentSized = true;
 
@@ -7836,6 +10220,79 @@ defineProp(
 	},
 	true,
 );
+
+// `FolderDialog` (Qt.labs.platform) backed by the browser chooser of a folder, which is an `<input type=file webkitdirectory>`. The browser gives
+// the files of the folder, not its path: `folder` is `file:///<name of the folder>`, which the QML of ImtCore cuts down to the name
+// (`folder.toString().replace('file:///', '')`). `currentFolder` follows it, like `currentFile` follows the file of FileDialog.
+export class FolderDialog extends FileDialog {
+	constructor() {
+		super();
+		this.$typeName = 'FolderDialog';
+	}
+
+	open() {
+		if (typeof document === 'undefined') return;
+		this.$shown = true;
+		const input = document.createElement('input');
+		input.type = 'file';
+		input.webkitdirectory = true;
+		input.addEventListener('change', () => {
+			const files = [...input.files];
+			if (files.length === 0) this.$reject();
+			else this.$acceptFolder(files);
+		});
+		input.addEventListener('cancel', () => this.$reject());
+		input.click();
+	}
+
+	$acceptFolder(files) {
+		this.$shown = false;
+		const path = String(files[0].webkitRelativePath || '');
+		const name = path.includes('/') ? path.slice(0, path.indexOf('/')) : '';
+		this.folder = `file:///${name}`;
+		this.currentFolder = this.folder;
+		this.$emit('accepted');
+	}
+}
+
+// `FileIO` (imtqml::CFileIO: `source`, `read()`, `write(data)`). The browser has no file system: `write` saves the data as a download named after
+// the last part of `source` and answers true, `read` has no file to read and answers an empty string.
+export class FileIO extends Item {
+	constructor() {
+		super();
+		this.$typeName = 'FileIO';
+		this.$nonVisual = true;
+		this.$defineCustom('source', '');
+	}
+
+	read() {
+		return '';
+	}
+
+	write(data) {
+		if (typeof document === 'undefined' || typeof Blob === 'undefined' || typeof URL === 'undefined' || !URL.createObjectURL) return false;
+		const text = String(data === undefined || data === null ? '' : data);
+		// A string that holds bytes (the result of Qt.atob) is saved as they are; any other text as UTF-8.
+		let bytes = new Uint8Array(text.length);
+		for (let i = 0; i < text.length; i++) {
+			const code = text.charCodeAt(i);
+			if (code > 0xff) {
+				bytes = new TextEncoder().encode(text);
+				break;
+			}
+			bytes[i] = code;
+		}
+		const parts = String(this.source || '').split(/[\\/]/);
+		const link = document.createElement('a');
+		link.href = URL.createObjectURL(new Blob([bytes]));
+		link.download = parts[parts.length - 1] || 'file';
+		if (document.body) document.body.appendChild(link);
+		link.click();
+		if (document.body) document.body.removeChild(link);
+		if (URL.revokeObjectURL) URL.revokeObjectURL(link.href);
+		return true;
+	}
+}
 
 // `StackLayout`: one visible child, resized to the stack. `currentIndex` applies before the next read.
 export class StackLayout extends Item {
@@ -9620,7 +12077,7 @@ export class WheelHandler extends PointerHandler {
 		}
 		const px = x - item.$sx;
 		const py = y - item.$sy;
-		this.$emit('wheel', [{ x: px, y: py, angleDelta: { x: vertical ? 0 : angle, y: vertical ? angle : 0 }, pixelDelta: { x: 0, y: 0 }, modifiers: 0, inverted: false, accepted: true, position: { x: px, y: py }, scenePosition: { x, y } }]);
+		this.$emit('wheel', [{ x: px, y: py, angleDelta: { x: vertical ? 0 : angle, y: vertical ? angle : 0 }, pixelDelta: { x: 0, y: 0 }, modifiers: pointerState.modifiers, inverted: false, accepted: true, position: { x: px, y: py }, scenePosition: { x, y } }]);
 		return true;
 	}
 }
@@ -9798,6 +12255,8 @@ readsUntracked(SdlList, ['get']);
 
 export const BUILTIN_TYPES = new Map([
 	['RegularExpressionValidator', RegularExpressionValidator],
+	['IntValidator', IntValidator],
+	['DoubleValidator', DoubleValidator],
 	['Settings', Settings],
 	['WebSocket', WebSocketItem],
 	['GqlModel', GqlModel],
@@ -9805,6 +12264,10 @@ export const BUILTIN_TYPES = new Map([
 	['BaseClass', BaseClass],
 	['BaseModel', BaseModel],
 	['FileDialog', FileDialog],
+	['DropArea', DropArea],
+	['Instantiator', Instantiator],
+	['FolderDialog', FolderDialog],
+	['FileIO', FileIO],
 	['Item', Item],
 	['Rectangle', Rectangle],
 	['DropShadow', DropShadow],
@@ -9837,6 +12300,7 @@ export const BUILTIN_TYPES = new Map([
 	['Timer', Timer],
 	['QtObject', QtObject],
 	['Shortcut', Shortcut],
+	['TestCase', TestCase],
 	['Gradient', Gradient],
 	['GradientStop', GradientStop],
 ]);

@@ -6,6 +6,9 @@
 #include <QtCore/QDateTime>
 #include <QtCore/QMutexLocker>
 
+// ImtCore includes
+#include <imtauth/SecurityAudit.h>
+
 
 namespace imtauth
 {
@@ -36,6 +39,43 @@ bool CAccountLockoutControllerComp::IsAccountLocked(const QByteArray& login, qin
 	}
 
 	return true;
+}
+
+
+int CAccountLockoutControllerComp::GetRemainingAttempts(const QByteArray& login, qint64* lockoutDurationSecsPtr) const
+{
+	const int maxFailedAttempts = *m_maxFailedAttemptsAttrPtr;
+	if (maxFailedAttempts <= 0){
+		return -1;
+	}
+
+	if (lockoutDurationSecsPtr != nullptr){
+		const int lockoutDurationSecs = *m_lockoutDurationAttrPtr;
+		*lockoutDurationSecsPtr = (lockoutDurationSecs > 0) ? lockoutDurationSecs : -1;
+	}
+
+	QMutexLocker locker(&m_mutex);
+
+	auto iter = m_accountStates.find(login);
+	if (iter == m_accountStates.end()){
+		return maxFailedAttempts;
+	}
+
+	const qint64 nowSecs = QDateTime::currentSecsSinceEpoch();
+	if (IsLockedInternal(*iter, nowSecs)){
+		return 0;
+	}
+
+	// The same window as RegisterFailedAttempt(): older attempts no longer count
+	const qint64 periodStartSecs = nowSecs - *m_failedAttemptsPeriodAttrPtr;
+	int countedAttempts = 0;
+	for (const qint64 attemptTime : std::as_const(iter->failedAttemptTimes)){
+		if (attemptTime >= periodStartSecs){
+			++countedAttempts;
+		}
+	}
+
+	return qMax(0, maxFailedAttempts - countedAttempts);
 }
 
 
@@ -77,6 +117,15 @@ bool CAccountLockoutControllerComp::RegisterFailedAttempt(const QByteArray& logi
 						.arg(QString(login))
 						.arg(maxFailedAttempts),
 					"CAccountLockoutControllerComp");
+	ReportSecurityEvent(
+				m_securityAuditLogCompPtr.GetPtr(),
+				SecurityAuditEvents::s_accountLocked,
+				ISecurityAuditLog::O_SUCCESS,
+				QByteArray(),
+				login,
+				(lockoutDurationSecs > 0)
+							? QStringLiteral("%1 invalid attempts; locked for %2 s").arg(maxFailedAttempts).arg(lockoutDurationSecs)
+							: QStringLiteral("%1 invalid attempts; locked until an administrator unlocks it").arg(maxFailedAttempts));
 
 	return true;
 }
@@ -109,6 +158,13 @@ bool CAccountLockoutControllerComp::UnlockAccount(const QByteArray& login)
 		SendInfoMessage(0,
 						QStringLiteral("Account '%1' has been unlocked by an administrator").arg(QString(login)),
 						"CAccountLockoutControllerComp");
+		ReportSecurityEvent(
+					m_securityAuditLogCompPtr.GetPtr(),
+					SecurityAuditEvents::s_accountUnlocked,
+					ISecurityAuditLog::O_SUCCESS,
+					QByteArray(),
+					login,
+					QStringLiteral("Unlocked by an administrator"));
 	}
 
 	return true;

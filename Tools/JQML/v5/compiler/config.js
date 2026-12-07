@@ -1,4 +1,4 @@
-// Compiler config: { dirs: [...], includes: [...] }, ${ENV} substitution, includes merged recursively.
+// Compiler config: { dirs: [...], includes: [...], translation_dir: "..." }, ${ENV} substitution, includes merged recursively.
 // Same rules as loadCompilerConfig of compiler/compiler.js.
 const fs = require('fs')
 const path = require('path')
@@ -49,4 +49,37 @@ function loadConfig(configPath, env = process.env){
     return collect(read(configPath), path.dirname(path.resolve(configPath)))
 }
 
-module.exports = { loadConfig }
+// The folders of the translations (.ts) of a config and of its includes, as loadCompilerConfig of v4 gives them:
+// "translation_dir" with ${ENV}, a relative one from the folder of its own config, the folders of the includes first
+// (an include after its own includes), the config's own last
+function loadTranslationDirs(configPath, env = process.env){
+    let read = (file) => JSON.parse(envFill(fs.readFileSync(file, 'utf8'), env))
+    let dirs = []
+    let add = (config, baseDir) => {
+        if(typeof config.translation_dir === 'string' && config.translation_dir.trim()) dirs.push(resolveRef(baseDir, config.translation_dir, env))
+    }
+    let collect = (config, baseDir) => {
+        for(let include of config.includes || []){
+            let includePath = resolveRef(baseDir, include, env)
+            let included = read(includePath)
+            collect(included, path.dirname(includePath))
+            add(included, path.dirname(includePath))
+        }
+    }
+    let configDir = path.dirname(path.resolve(configPath))
+    let config = read(configPath)
+    collect(config, configDir)
+    add(config, configDir)
+    return dirs
+}
+
+// The icon theme of the application (QIcon::setThemeName of a main.cpp): { name, paths } from "iconTheme" and
+// "iconThemePaths" (the folders with <name>/index.theme, like QIcon::themeSearchPaths); null without one
+function loadIconTheme(configPath, env = process.env){
+    let config = JSON.parse(envFill(fs.readFileSync(configPath, 'utf8'), env))
+    if(!config.iconTheme) return null
+    let baseDir = path.dirname(path.resolve(configPath))
+    return { name: config.iconTheme, paths: (config.iconThemePaths || ['icons']).map(dir => resolveRef(baseDir, dir, env)) }
+}
+
+module.exports = { loadConfig, loadIconTheme, loadTranslationDirs }

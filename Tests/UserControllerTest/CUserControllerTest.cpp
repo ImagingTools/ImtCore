@@ -29,10 +29,12 @@
 #include <imtauth/ITenantManager.h>
 #include <imtauth/CUserVerification.h>
 #include <imtauth/CUserVerificationControllerComp.h>
+#include <imtauth/IPasswordHashStore.h>
 #include <imtauth/IUserVerificationCodeSender.h>
 #include <imtauthgql/CUserCollectionControllerComp.h>
 #include <imtauthgql/CUserControllerComp.h>
 #include <imtcrypt/CMD5HashCalculator.h>
+#include <imtcrypt/CPasswordHasherComp.h>
 #include <imtgql/CGqlContext.h>
 #include <imtgql/CGqlRequest.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Users.h>
@@ -44,10 +46,12 @@ namespace
 
 /**
 	Users selected like the SQL user table does: by the login ("Id"), the e-mail ("Mail") and the password hash.
+	A password hash is replaced in place like the SQL user table does, in the hash and in the password history.
 */
 class CTestUserCollectionComp:
 			public icomp::CComponentBase,
-			public imtbase::CObjectCollectionBase
+			public imtbase::CObjectCollectionBase,
+			virtual public imtauth::IPasswordHashStore
 {
 public:
 	typedef icomp::CComponentBase BaseClass;
@@ -56,7 +60,46 @@ public:
 		I_REGISTER_INTERFACE(imtbase::IObjectCollection);
 		I_REGISTER_INTERFACE(imtbase::IObjectCollectionInfo);
 		I_REGISTER_INTERFACE(imtbase::ICollectionInfo);
+		I_REGISTER_INTERFACE(imtauth::IPasswordHashStore);
 	I_END_COMPONENT;
+
+	// reimplemented (imtauth::IPasswordHashStore)
+	virtual bool ReplacePasswordHash(const QByteArray& userObjectId, const QByteArray& oldHash, const QByteArray& newHash) const override
+	{
+		DataPtr dataPtr;
+		if (oldHash.isEmpty() || newHash.isEmpty() || !imtbase::CObjectCollectionBase::GetObjectData(userObjectId, dataPtr)){
+			return false;
+		}
+
+		const imtauth::IUserInfo* userInfoPtr = dynamic_cast<const imtauth::IUserInfo*>(dataPtr.GetPtr());
+		if (userInfoPtr == nullptr){
+			return false;
+		}
+
+		istd::IChangeableUniquePtr userCopyPtr = userInfoPtr->CloneMe();
+		imtauth::IUserInfo* userCopyInfoPtr = dynamic_cast<imtauth::IUserInfo*>(userCopyPtr.GetPtr());
+		if (userCopyInfoPtr == nullptr){
+			return false;
+		}
+
+		if (userCopyInfoPtr->GetPasswordHash() == oldHash){
+			userCopyInfoPtr->SetPasswordHash(newHash);
+		}
+
+		QByteArrayList passwordHistory = userCopyInfoPtr->GetPasswordHistory();
+		for (QByteArray& passwordHash : passwordHistory){
+			if (passwordHash == oldHash){
+				passwordHash = newHash;
+			}
+		}
+		userCopyInfoPtr->SetPasswordHistory(passwordHistory);
+
+		++m_replacedHashCount;
+
+		return const_cast<CTestUserCollectionComp*>(this)->SetObjectData(userObjectId, *userCopyInfoPtr);
+	}
+
+	mutable int m_replacedHashCount = 0;
 
 	// reimplemented (imtbase::ICollectionInfo)
 	virtual Ids GetElementIds(
@@ -211,6 +254,41 @@ public:
 typedef icomp::TMakeComponentWrap<imtcrypt::CMD5HashCalculator, imtcrypt::IHashGenerator> CHashCalculatorComp;
 
 
+/**
+	Counts the password verifications of the hasher it passes the calls to, to compare the work of two answers.
+*/
+class CCountingPasswordHasherComp:
+			public icomp::CComponentBase,
+			virtual public imtcrypt::IPasswordHasher
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CCountingPasswordHasherComp);
+		I_REGISTER_INTERFACE(imtcrypt::IPasswordHasher);
+		I_ASSIGN(m_passwordHasherCompPtr, "PasswordHasher", "Hasher the calls are passed to", true, "PasswordHasher");
+	I_END_COMPONENT;
+
+	// reimplemented (imtcrypt::IPasswordHasher)
+	virtual QByteArray HashPassword(const QByteArray& password) const override
+	{
+		return m_passwordHasherCompPtr->HashPassword(password);
+	}
+
+	virtual VerificationResult VerifyPassword(const QByteArray& login, const QByteArray& password, const QByteArray& storedHash) const override
+	{
+		++m_verificationCount;
+
+		return m_passwordHasherCompPtr->VerifyPassword(login, password, storedHash);
+	}
+
+	mutable int m_verificationCount = 0;
+
+private:
+	I_REF(imtcrypt::IPasswordHasher, m_passwordHasherCompPtr);
+};
+
+
 QByteArray NewId()
 {
 	return QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
@@ -329,8 +407,11 @@ public:
 
 	// reimplemented (imtauth::ITenantManager)
 	virtual QByteArrayList GetTenantIds() const override { return {m_tenantId}; }
-	virtual imtauth::ITenantInfoUniquePtr GetTenant(const QByteArray& tenantId) const override
+	virtual imtauth::ITenantInfoUniquePtr GetTenant(const QByteArray& tenantId, bool* isReadPtr = nullptr) const override
 	{
+		if (isReadPtr != nullptr){
+			*isReadPtr = !m_isLoadFailing;
+		}
 		if (m_isLoadFailing || tenantId != m_tenantId){
 			return imtauth::ITenantInfoUniquePtr();
 		}
@@ -390,8 +471,10 @@ class CRemovalFixture
 public:
 	CRemovalFixture()
 	{
+		users->InitComponent();
 		invitations->InitComponent();
 		tenants->InitComponent();
+		controller->SetRef("ObjectCollection", users);
 		controller->SetRef("InvitationCollection", invitations);
 		controller->SetRef("TenantManager", tenants);
 		controller->InitComponent();
@@ -411,11 +494,19 @@ public:
 		return invitationId;
 	}
 
+	// The removed users are stored: the removal reads each of them first
 	bool RemoveUsers(const QByteArrayList& userIds, QString& errorMessage)
 	{
+		for (const QByteArray& userId : userIds){
+			imtauth::CIdentifiableUserInfo user;
+			user.SetObjectUuid(userId);
+			users->InsertNewObject("User", QString(), QString(), &user, userId);
+		}
+
 		return controller->OnBeforeRemoveElements(userIds, imtgql::CGqlRequest(), errorMessage);
 	}
 
+	icomp::TSimSharedComponentPtr<CTestUserCollectionComp> users;
 	icomp::TSimSharedComponentPtr<CTestInvitationCollectionComp> invitations;
 	icomp::TSimSharedComponentPtr<CTestTenantManagerComp> tenants;
 	icomp::TSimSharedComponentPtr<CTestUserCollectionControllerComp> controller;
@@ -425,11 +516,32 @@ public:
 class CFixture
 {
 public:
-	CFixture()
+	/**
+		\param withPasswordHasher	Hash new passwords salted (PBKDF2) as a configured server does; without it only the
+									hashes of the older format are made and compared.
+		\param withPasswordHashStore	Renew old hashes at sign-in through the user collection as the password hash store.
+	*/
+	explicit CFixture(bool withPasswordHasher = false, bool withPasswordHashStore = true)
 	{
 		users->InitComponent();
 		hashCalculator->InitComponent();
 		codeSender->InitComponent();
+
+		if (withPasswordHasher){
+			passwordHasher->SetIntAttr("Iterations", imtcrypt::CPasswordHasher::MIN_ITERATIONS);
+			passwordHasher->SetRef("LegacyHashGenerator", hashCalculator);
+			passwordHasher->InitComponent();
+
+			countingPasswordHasher->SetRef("PasswordHasher", passwordHasher);
+			countingPasswordHasher->InitComponent();
+
+			credentials->SetRef("PasswordHasher", countingPasswordHasher);
+			controller->SetRef("PasswordHasher", passwordHasher);
+		}
+
+		if (withPasswordHashStore){
+			credentials->SetRef("PasswordHashStore", users);
+		}
 
 		credentials->SetRef("HashCalculator", hashCalculator);
 		credentials->SetRef("UserCollection", users);
@@ -484,6 +596,27 @@ public:
 	bool HasPassword(const QByteArray& login, const QString& password)
 	{
 		return static_cast<imtauth::ICredentialController&>(credentials.GetImpl()).CheckCredential(login, password.toUtf8());
+	}
+
+	QByteArray StoredHash(const QByteArray& objectId)
+	{
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		if (!users->GetObjectData(objectId, dataPtr)){
+			return QByteArray();
+		}
+
+		const imtauth::IUserInfo* userInfoPtr = dynamic_cast<const imtauth::IUserInfo*>(dataPtr.GetPtr());
+
+		return (userInfoPtr != nullptr) ? userInfoPtr->GetPasswordHash() : QByteArray();
+	}
+
+	const imtauth::IUserInfo* StoredUser(const QByteArray& objectId, imtbase::IObjectCollection::DataPtr& dataPtr)
+	{
+		if (!users->GetObjectData(objectId, dataPtr)){
+			return nullptr;
+		}
+
+		return dynamic_cast<const imtauth::IUserInfo*>(dataPtr.GetPtr());
 	}
 
 	ChangeResult ChangePassword(
@@ -596,6 +729,8 @@ public:
 
 	icomp::TSimSharedComponentPtr<CTestUserCollectionComp> users;
 	icomp::TSimSharedComponentPtr<CHashCalculatorComp> hashCalculator;
+	icomp::TSimSharedComponentPtr<imtcrypt::CPasswordHasherComp> passwordHasher;
+	icomp::TSimSharedComponentPtr<CCountingPasswordHasherComp> countingPasswordHasher;
 	icomp::TSimSharedComponentPtr<CTestCodeSenderComp> codeSender;
 	icomp::TSimSharedComponentPtr<imtauth::CCredentialControllerComp> credentials;
 	icomp::TSimSharedComponentPtr<CTestUserCollectionComp> verifications;
@@ -628,6 +763,82 @@ private:
 } // anonymous namespace
 
 
+// Salted password hashes
+
+void CUserControllerTest::testCredential_LegacyHashIsRenewedAtSignIn()
+{
+	CFixture fixture(true);
+	const QByteArray objectId = fixture.AddUser("alice", "Old_Pass_1");
+	const QByteArray legacyHash = fixture.Hash("alice", "Old_Pass_1");
+	QCOMPARE(fixture.StoredHash(objectId), legacyHash);
+
+	// A wrong password changes nothing
+	QVERIFY(!fixture.HasPassword("alice", "Wrong_Pass_1"));
+	QCOMPARE(fixture.StoredHash(objectId), legacyHash);
+
+	QVERIFY(fixture.HasPassword("alice", "Old_Pass_1"));
+	const QByteArray renewedHash = fixture.StoredHash(objectId);
+	QVERIFY(renewedHash.startsWith("$pbkdf2-sha256$i=100000$"));
+
+	// The same password in a new format is no password change
+	imtbase::IObjectCollection::DataPtr dataPtr;
+	const imtauth::IUserInfo* userInfoPtr = fixture.StoredUser(objectId, dataPtr);
+	QVERIFY(userInfoPtr != nullptr);
+	QVERIFY(userInfoPtr->GetPasswordHistory().isEmpty());
+	QVERIFY(!userInfoPtr->GetPasswordChangedAt().isValid());
+
+	// The renewed hash is used from now on and kept
+	QVERIFY(fixture.HasPassword("alice", "Old_Pass_1"));
+	QCOMPARE(fixture.StoredHash(objectId), renewedHash);
+	QVERIFY(!fixture.HasPassword("alice", "Wrong_Pass_1"));
+	QCOMPARE(fixture.users->m_replacedHashCount, 1);
+}
+
+
+void CUserControllerTest::testCredential_LegacyHashIsKeptWithoutStore()
+{
+	CFixture fixture(true, false);
+	const QByteArray objectId = fixture.AddUser("alice", "Old_Pass_1");
+	const QByteArray legacyHash = fixture.Hash("alice", "Old_Pass_1");
+
+	// Without a store that also replaces it in the retained revisions the old hash is kept, and still works
+	QVERIFY(fixture.HasPassword("alice", "Old_Pass_1"));
+	QCOMPARE(fixture.StoredHash(objectId), legacyHash);
+	QVERIFY(fixture.HasPassword("alice", "Old_Pass_1"));
+	QCOMPARE(fixture.users->m_replacedHashCount, 0);
+}
+
+
+void CUserControllerTest::testCredential_UnknownOrEmptyIsRefused()
+{
+	CFixture fixture(true);
+	fixture.AddUser("alice", "Old_Pass_1");
+
+	QVERIFY(!fixture.HasPassword("nobody", "Old_Pass_1"));
+	QVERIFY(!fixture.HasPassword("alice", QString()));
+	QVERIFY(!fixture.HasPassword(QByteArray(), "Old_Pass_1"));
+
+	// The hash itself is not a password
+	QVERIFY(!fixture.HasPassword("alice", QString::fromUtf8(fixture.Hash("alice", "Old_Pass_1"))));
+}
+
+
+void CUserControllerTest::testChangePassword_StoresSaltedHash()
+{
+	CFixture fixture(true);
+	const QByteArray objectId = fixture.AddUser("alice", "Old_Pass_1");
+
+	const ChangeResult result = fixture.ChangePassword("alice", "Old_Pass_1", "New_Pass_2");
+	QVERIFY2(result.success, qPrintable(result.message));
+
+	const QByteArray storedHash = fixture.StoredHash(objectId);
+	QVERIFY(storedHash.startsWith("$pbkdf2-sha256$"));
+	QVERIFY(storedHash != fixture.Hash("alice", "New_Pass_2"));
+	QVERIFY(fixture.HasPassword("alice", "New_Pass_2"));
+	QVERIFY(!fixture.HasPassword("alice", "Old_Pass_1"));
+}
+
+
 // Change with the old password
 
 void CUserControllerTest::testChangeWithOldPassword_Succeeds()
@@ -651,6 +862,19 @@ void CUserControllerTest::testChangeWithWrongOldPassword_IsRefused()
 	const ChangeResult result = fixture.ChangePassword("alice", "Wrong_Pass", "New_Pass_2");
 	QVERIFY(!result.success);
 	QCOMPARE(result.violatedRules, QStringList({"InvalidCredentials"}));
+	QVERIFY(fixture.HasPassword("alice", "Old_Pass_1"));
+}
+
+
+void CUserControllerTest::testChangeToEmptyPassword_IsRefused()
+{
+	CFixture fixture(true);
+	fixture.AddUser("alice", "Old_Pass_1");
+
+	// Without a password policy an empty password must still be refused: it could never sign in
+	const ChangeResult result = fixture.ChangePassword("alice", "Old_Pass_1", QString());
+	QVERIFY(!result.success);
+	QCOMPARE(result.violatedRules, QStringList({"InvalidRequest"}));
 	QVERIFY(fixture.HasPassword("alice", "Old_Pass_1"));
 }
 
@@ -854,6 +1078,27 @@ void CUserControllerTest::testUnknownAccount_AnswersLikeAWrongPassword()
 	QVERIFY(!unknown.success);
 	QCOMPARE(unknown.violatedRules, wrong.violatedRules);
 	QCOMPARE(unknown.message, wrong.message.replace("alice", "nobody"));
+}
+
+
+// The time of the answer does not tell the account either: an unknown login or e-mail costs a verification too
+void CUserControllerTest::testUnknownAccount_CostsAVerificationLikeAWrongPassword()
+{
+	CFixture fixture(true);
+	fixture.AddUser("alice", "Old_Pass_1");
+
+	fixture.countingPasswordHasher->m_verificationCount = 0;
+	QVERIFY(!fixture.ChangePassword("alice", "Any_Pass_1", "New_Pass_2").success);
+	const int knownCount = fixture.countingPasswordHasher->m_verificationCount;
+	QVERIFY(knownCount > 0);
+
+	fixture.countingPasswordHasher->m_verificationCount = 0;
+	QVERIFY(!fixture.ChangePassword("nobody", "Any_Pass_1", "New_Pass_2").success);
+	QCOMPARE(fixture.countingPasswordHasher->m_verificationCount, knownCount);
+
+	fixture.countingPasswordHasher->m_verificationCount = 0;
+	QVERIFY(!fixture.ChangePassword(CFixture::Mail("nobody").toUtf8(), "Any_Pass_1", "New_Pass_2").success);
+	QCOMPARE(fixture.countingPasswordHasher->m_verificationCount, knownCount);
 }
 
 

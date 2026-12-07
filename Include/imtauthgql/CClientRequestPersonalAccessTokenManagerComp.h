@@ -33,13 +33,24 @@ public:
 				const QString& name,
 				const QString& description,
 				const QByteArrayList& scopes,
-				const QDateTime& expiresAt) override;
-	virtual bool ValidateToken(const QByteArray& rawToken, QByteArray& userId, QByteArray& tokenId, QByteArrayList& scopes) const override;
+				const QDateTime& expiresAt,
+				const QByteArray& clientProductId = QByteArray()) override;
+	virtual bool ValidateToken(
+				const QByteArray& rawToken,
+				QByteArray& userId,
+				QByteArray& tokenId,
+				QByteArrayList& scopes,
+				QByteArray* productIdPtr = nullptr,
+				QByteArray* clientProductIdPtr = nullptr,
+				bool* isCheckFailedPtr = nullptr) const override;
+	virtual QByteArrayList GetServerTokenIds(const QByteArray& clientProductId, bool* isReadPtr = nullptr) const override;
+	virtual bool SetTokenScopes(const QByteArray& tokenId, const QByteArrayList& scopes) override;
 	virtual QByteArrayList GetTokenIds(const QByteArray& userId) const override;
 	virtual imtauth::IPersonalAccessTokenSharedPtr GetToken(const QByteArray& tokenId) const override;
 	virtual bool RevokeToken(const QByteArray& tokenId) override;
 	virtual bool UpdateLastUsedAt(const QByteArray& tokenId) override;
 	virtual bool DeleteToken(const QByteArray& tokenId) override;
+	virtual DeletionResult DeleteActiveToken(const QByteArray& tokenId) override;
 
 	// reimplemented (iser::ISerializable)
 	virtual bool Serialize(iser::IArchive& archive) override;

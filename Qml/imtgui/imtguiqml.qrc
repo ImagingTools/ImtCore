@@ -10,7 +10,9 @@
         <file alias="imtgui/Application/LanguageProvider.qml">Application/LanguageProvider.qml</file>
         <file alias="imtgui/Application/PagesManager.qml">Application/PagesManager.qml</file>
         <file alias="imtgui/Application/PagesProvider.qml">Application/PagesProvider.qml</file>
+        <file alias="imtgui/Application/StandartSplashScreen.qml">Application/StandartSplashScreen.qml</file>
         <file alias="imtgui/Application/ThumbnailDecorator.qml">Application/ThumbnailDecorator.qml</file>
+        <file alias="imtgui/Resources/Images/StandartSplashScreen.png">Resources/Images/StandartSplashScreen.png</file>
         <file alias="imtgui/Application/ApplicationEvents.qml">Application/ApplicationEvents.qml</file>
         <file alias="imtgui/Application/ClientSettingsController.qml">Application/ClientSettingsController.qml</file>
         <file alias="imtgui/Panels/ButtonPanel.qml">Panels/ButtonPanel.qml</file>
@@ -20,6 +22,7 @@
         <file alias="imtgui/Panels/MenuPanel.qml">Panels/MenuPanel.qml</file>
         <file alias="imtgui/Panels/MenuPanelButton.qml">Panels/MenuPanelButton.qml</file>
         <file alias="imtgui/Panels/MenuPanelButtonDecorator.qml">Panels/MenuPanelButtonDecorator.qml</file>
+        <file alias="imtgui/Panels/MenuPanelGroupHeader.qml">Panels/MenuPanelGroupHeader.qml</file>
         <file alias="imtgui/Panels/SubMenuPanelButtonDecorator.qml">Panels/SubMenuPanelButtonDecorator.qml</file>
         <file alias="imtgui/Panels/TabDelegate.qml">Panels/TabDelegate.qml</file>
         <file alias="imtgui/Panels/TabPanel.qml">Panels/TabPanel.qml</file>
@@ -114,6 +117,7 @@
         <file alias="imtgui/Params/IntegerParamEditor.qml">Params/IntegerParamEditor.qml</file>
         <file alias="imtgui/Params/DoubleParamEditor.qml">Params/DoubleParamEditor.qml</file>
         <file alias="imtgui/Params/ConstrainedDoubleParamEditor.qml">Params/ConstrainedDoubleParamEditor.qml</file>
+        <file alias="imtgui/Params/ConstrainedIntegerParamEditor.qml">Params/ConstrainedIntegerParamEditor.qml</file>
         <file alias="imtgui/Params/EnableableParamEditor.qml">Params/EnableableParamEditor.qml</file>
         <file alias="imtgui/Params/ServerConnectionParamEditor.qml">Params/ServerConnectionParamEditor.qml</file>
     </qresource>

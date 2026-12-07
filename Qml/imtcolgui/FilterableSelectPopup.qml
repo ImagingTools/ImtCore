@@ -110,6 +110,9 @@ PopupView {
 	property string filterPlaceholder: qsTr("Filter...")
 	property string emptyText: qsTr("No items found")
 
+	// --- Corner radius of the filter field ---
+	property int filterRadius: Style.radiusL
+
 	// --- Optional header component (rendered above filter field) ---
 	property Component headerComponent: null
 
@@ -409,6 +412,14 @@ PopupView {
 		}
 	}
 
+	// A new filter replaces the rows: they are shown from the top, a shorter list must not
+	// stay scrolled past its end (e.g. after the selected row was revealed further down).
+	function __showFromTop(){
+		root.__internal.restoreAfterFetch = false
+		__restoreScrollTimer.stop()
+		popupListView.contentY = 0
+	}
+
 	function __scrollToRow(index){
 		var maxContentY = Math.max(0, popupListView.contentHeight - popupListView.height)
 		var rowTop = index * root.itemHeight
@@ -597,6 +608,7 @@ PopupView {
 		onFinished: {
 			if (root.dataProvider){
 				root.focusedIndex = -1
+				root.__showFromTop()
 				root.dataProvider.fetch(filterField.text)
 			}
 		}
@@ -662,7 +674,7 @@ PopupView {
 				textSize: root.textSize
 				fontColor: root.fontColor
 				placeHolderText: root.filterPlaceholder
-				radius: Style.textFieldRadius
+				radius: root.filterRadius
 
 				// A click into the filter moves the focus off the footer as well
 				onTextInputFocusChanged: {
@@ -681,6 +693,7 @@ PopupView {
 					debounce.stop()
 					if (root.dataProvider){
 						root.focusedIndex = -1
+						root.__showFromTop()
 						root.dataProvider.fetch(filterField.text)
 					}
 				}
@@ -1077,6 +1090,8 @@ PopupView {
 
 					anchors.fill: parent
 					hoverEnabled: true
+					// It blocks the hover only: a click goes to the row under it, so a pointer that did not move (a touch, a click at once) selects
+					acceptedButtons: Qt.NoButton
 					visible: root.__internal.hoverBlocked
 
 					onEntered: {

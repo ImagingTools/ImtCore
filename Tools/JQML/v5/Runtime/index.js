@@ -1,7 +1,7 @@
 // The runtime, exposed as window.JQ: the QML types by name and what generated code calls.
 const engine = require('./Core/engine')
-const { defineType } = require('./Core/type')
-const { QtObject, GroupObject } = require('./Core/QtObject')
+const { defineType, scopedView } = require('./Core/type')
+const { QtObject, GroupObject, QtBinding } = require('./Core/QtObject')
 const { setRootProvider } = require('./Core/Resources')
 const { Qt } = require('./Qt/Qt')
 const { files, load } = require('./QtQml/files')
@@ -9,13 +9,17 @@ const { Component } = require('./QtQml/Component')
 const { Timer } = require('./QtQml/Timer')
 const { Connections } = require('./QtQml/Connections')
 const { Binding } = require('./QtQml/Binding')
+const { aliasValue, withAliasField, bindAliasField } = require('./QtQml/AliasValue')
 const { ListModel } = require('./QtQml/Models/ListModel')
 const { Instantiator } = require('./QtQml/Models/Instantiator')
+const { ItemSelectionModel } = require('./QtQml/Models/ItemSelectionModel')
+const { TableModel, TableModelColumn } = require('./QtQml/Models/TableModel')
 const { Item, Anchors } = require('./QtQuick/Item')
 const { FocusScope } = require('./QtQuick/FocusScope')
 const { Keys } = require('./QtQuick/Keys')
 const { KeyNavigation } = require('./QtQuick/KeyNavigation')
 require('./QtQuick/KeyDelivery')
+require('./QtQuick/LayoutMirroring')
 const { Rectangle, Border } = require('./QtQuick/Rectangle')
 const { Gradient, GradientStop } = require('./QtQuick/Gradient')
 const { Text } = require('./QtQuick/Text')
@@ -26,6 +30,7 @@ const { Image } = require('./QtQuick/Image')
 const { Canvas } = require('./QtQuick/Canvas')
 const { MouseArea, MouseDrag } = require('./QtQuick/MouseArea')
 const { DropArea } = require('./QtQuick/DropArea')
+const { Drag } = require('./QtQuick/Drag')
 const { Flickable } = require('./QtQuick/Flickable')
 const { Column } = require('./QtQuick/Column')
 const { Row } = require('./QtQuick/Row')
@@ -34,6 +39,14 @@ const { Repeater } = require('./QtQuick/Repeater')
 const { Loader } = require('./QtQuick/Loader')
 const { ListView } = require('./QtQuick/ListView')
 const { GridView } = require('./QtQuick/GridView')
+const { TableView } = require('./QtQuick/TableView')
+const { TreeView } = require('./QtQuick/TreeView')
+const { HorizontalHeaderView, VerticalHeaderView, HeaderViewDelegate, HorizontalHeaderViewDelegate, VerticalHeaderViewDelegate } = require('./QtQuick/Controls/HeaderView')
+const { TableViewDelegate, TreeViewDelegate } = require('./QtQuick/Controls/ViewDelegates')
+const { SelectionRectangle } = require('./QtQuick/Controls/SelectionRectangle')
+const { DelegateModel } = require('./QtQml/Models/DelegateModel')
+const { TreeModel } = require('./QtQml/Models/TreeModel')
+const { DelegateChooser, DelegateChoice } = require('./QtQml/Models/DelegateChooser')
 const { Shortcut, StandardKey } = require('./QtQuick/Shortcut')
 const { IntValidator } = require('./QtQuick/IntValidator')
 const { DoubleValidator } = require('./QtQuick/DoubleValidator')
@@ -98,6 +111,20 @@ function create(build){
 }
 
 // a handler written on a grouped attached property (Keys.onPressed) runs with the item as its object
+// x.createQmlObject(...) written in QML (compiler/expr.js): when x is Qt, the object is created in the context of the
+// call (QV4 callingQmlContext): the calling file, its scope and the names of the ids; any other x is called as is
+function callCreateQmlObject(target, fileQt, scope, ids, ...args){
+    if(target && target.$isQt === true) return Qt.$createQmlObject(fileQt.$base || '', scope, ids, ...args)
+    return target.createQmlObject(...args)
+}
+
+// x.createComponent(...) written in QML: a component of Qt is made in the context of the call (its creation context)
+function callCreateComponent(target, scope, ...args){
+    let component = target.createComponent(...args)
+    if(target && target.$isQt === true && component && component.$build !== undefined) component.$cctx = scope
+    return component
+}
+
 function handleGroup(group, signal, fn, scope, owner){
     return engine.subscribe(new engine.Link(group, signal, 0, fn, owner, scope))
 }
@@ -107,16 +134,59 @@ function forward(source, sourceSignal, target, targetSignal){
     engine.connect(source, sourceSignal, (a, b) => engine.emit(target, targetSignal, a, b))
 }
 
+// scopeClass: the type of the file of the alias when source is the root of its component and a derived type declares
+// the property again (scopedView)
+function forwardAliasProperty(source, name, target, targetSignal, scopeClass){
+    if(!source?.constructor?.$type) return
+    // In Qt a font subproperty shares the notifier of the enclosing QFont.
+    const font = source instanceof Font
+    if(font) source.$valueAliasObserved = true
+    const signal = font ? Font.SIGNAL_valueChanged : (scopeClass || source.constructor).$type.signalByName.get(name + 'Changed')
+    if(signal !== undefined) forward(source, signal, target, targetSignal)
+}
+
+function aliasTarget(target, name, forList = false, scopeClass = null){
+    let prop = (scopeClass || target.constructor).$type.propByName.get(name)
+    if(forList){
+        if(prop?.kind === 'list') return [target, name, true]
+        return target.constructor.$listAliases?.[name]?.(target) || target.constructor.$aliases?.[name]?.(target, true)
+    }
+    return prop ? [target, prop.id] : target.constructor.$aliases[name](target)
+}
+
+function aliasFieldTarget(target, name, field, kind){
+    return [...aliasTarget(target, name), field, kind]
+}
+
+function readAliasField(target, name, field, kind){
+    return aliasValue(target[name], kind)[field]
+}
+
+function writeAliasField(target, name, field, kind, next){
+    const [owner, id] = aliasTarget(target, name)
+    if(next instanceof QtBinding){
+        bindAliasField(owner, id, field, kind, next.fn, null, target)
+        return
+    }
+    owner.$removeBindings(id, field, true)
+    owner.$write(id, withAliasField(aliasValue(owner.$v[id], kind), field, next))
+}
+
 // Binding written on an alias goes to the aliased property, evaluated with the alias owner as self
 function bindAlias(owner, name, fn, scope){
-    let [target, id] = owner.constructor.$aliases[name](owner)
-    return target.$bind(id, fn, scope, owner)
+    let [target, id, field, kind] = owner.constructor.$aliases[name](owner)
+    if(field === undefined) return target.$bind(id, fn, scope, owner)
+    return bindAliasField(target, id, field, kind, fn, scope, owner)
 }
 
 // QML methods are bound to their object, also when read as a value: obj.ping.connect(handler).
 // The bound function is made on first access and kept on the object.
-function defineMethod(Class, name, fn){
+function defineMethod(Class, name, fn, params){
     let key = '$m_' + name
+    if(params){
+        if(!Object.prototype.hasOwnProperty.call(Class, '$methodParams')) Class.$methodParams = Object.assign({}, Class.$methodParams)
+        Class.$methodParams[name] = params
+    }
     Object.defineProperty(Class.prototype, name, {
         get(){
             return Object.prototype.hasOwnProperty.call(this, key) ? this[key] : (this[key] = fn.bind(this))
@@ -132,13 +202,61 @@ function defineMethod(Class, name, fn){
 function defaultParent(Class, obj){
     return Class.$defaultParent ? Class.$defaultParent(obj) : obj
 }
+// a child of a type whose default property is an alias of an object property (pane.contentItem): assigned to it
+// an object declared in an alias (media: Item {}): appended to the list of an alias of data / children / resources
+// (QQmlObjectCreator appends to a list property), else the value of the alias
+function aliasAssign(obj, name, child, array = false){
+    let list = aliasTarget(obj, name, true)
+    if(!list){
+        obj[name] = array ? child.map(item => ownValue(obj, item)) : child
+        return
+    }
+    let [owner, prop, typed] = list
+    let items = array ? child : [child]
+    if(typed){
+        owner[prop].push(...items.map(item => ownValue(owner, item)))
+        return
+    }
+    for(const item of items){
+        if(item?.$setParent && (prop !== 'children' || item.$isItem)) item.$setParent(owner)
+    }
+}
+
+// an object made as the value of a property (`property QtObject helper: QtObject {}`, `model: ListModel {}`): its
+// QObject parent is the object it was made for (QQmlObjectCreator), which destroys it; no visual parent
+function ownValue(owner, value){
+    if(!value || !(value instanceof QtObject) || value.$parent || value.$valueOwner || value === owner) return value
+    value.$valueOwner = owner
+    let list = owner.$valueObjects || (owner.$valueObjects = [])
+    list.push(value)
+    return value
+}
+
+function defaultAssign(Class, obj, child){
+    Class.$defaultAssign(obj, child)
+}
 
 // Root context properties: "context" is CClientUserContextComp on the desktop, the web context in a browser
 const rootContext = { context: typeof window !== 'undefined' ? new (require('./ImtCore/WebContext').WebContext)() : null }
 
 // A name the compiler could not resolve: the context chain from the scope up through the scopes the
-// components were created in (QQmlContext parents): delegate roles, model / index / modelData, root properties
+// components were created in (QQmlContext parents). Each context: delegate roles, model / index / modelData, its ids
+// ($s.$i, codegen scopeNames), the properties of its object (the scope root); then the root context
 function ctx(s, name){
+    let found = lookup(s, name)
+    if(found === MISSING) throw new ReferenceError(name + ' is not defined')
+    return found
+}
+
+// `typeof name`: undefined for a name that is nowhere (compiler/expr.js)
+function ctxValue(s, name){
+    let found = lookup(s, name)
+    return found === MISSING ? undefined : found
+}
+
+const MISSING = {}
+
+function lookup(s, name){
     for(let scope = s; scope;){
         let c = scope.$ctx
         if(c){
@@ -147,11 +265,22 @@ function ctx(s, name){
             if(name === 'modelData') return c.modelData
             if(c.$row && typeof c.$row === 'object' && name in c.$row) return c.$role(name)
         }
+        let names = scope.$i
+        if(names && Object.prototype.hasOwnProperty.call(names.ids, name)) return scope[names.ids[name]]
+        let object = scope[0]
+        if(object && typeof object === 'object' && name[0] !== '$' && name in object) return object[name]
         if(scope.$p) scope = scope.$p
         else scope = scope[0] && scope[0].$cctx || null
     }
     if(name in rootContext) return rootContext[name]
-    throw new ReferenceError(name + ' is not defined')
+    return MISSING
+}
+
+// `value as Type` of QML (a type assertion, Qt 6): the value when it is an instance of the type, else null
+function as(value, Type){
+    if(value === null || value === undefined) return null
+    if(typeof Type !== 'function') return value
+    return value instanceof Type ? value : null
 }
 
 // The nearest model context up the context chain: a component declared in a delegate and created by a Loader
@@ -165,7 +294,83 @@ function mctx(s){
     return null
 }
 
+// A name of a delegate the compiler did not find: a role of the model, else a name of the contexts above (an id of
+// the document the view is in: QQmlContextWrapper looks the role up in the delegate's context, then goes up)
+function mrole(s, name){
+    let c = mctx(s)
+    if(c && c.$row && typeof c.$row === 'object' && name in c.$row) return c.$role(name)
+    let found = lookup(s, name)
+    if(found !== MISSING) return found
+    if(c) return c.$role(name)
+    throw new ReferenceError(name + ' is not defined')
+}
+
 const modules = {}      // module -> type name -> class
+const scripts = {}      // url of a JavaScript resource -> its script (compiler/scripts.js)
+
+// A JavaScript resource: factory(Qt, the context scope, ...its imports) makes an instance and returns its qualifier
+// pure: made on its first use (compiler/scripts.js isPure), any other script with each document instance
+function script(url, library, factory, imports, pure = false){
+    return { url, library, factory, imports, pure, shared: null }
+}
+
+// QQmlScriptData::scriptValueForContext: a .pragma library script has one instance, any other one per document
+// instance (s: the scope of the document), made on its first use
+function si(ref, s){
+    if(ref.library || !s) return ref.shared || (ref.shared = instantiate(ref, null))
+    let made = s.$js || (s.$js = new Map())
+    let instance = made.get(ref)
+    if(!instance){
+        instance = instantiate(ref, s)
+        made.set(ref, instance)
+    }
+    return instance
+}
+
+// the scripts of a document instance, made with its context (QQmlObjectCreator::init): refs or lists of them
+function sis(s, refs){
+    for(let ref of refs){
+        if(Array.isArray(ref)) sis(s, ref)
+        else if(!ref.pure) si(ref, s)
+    }
+}
+
+const moduleScripts = {}    // module -> its qmldir scripts
+
+// a script imported by a script: a library is shared, another script gets an instance of its own in the same context
+function instantiate(ref, s){
+    let imports = ref.imports().map(i => i && i.factory ? (i.library ? si(i, null) : instantiate(i, s)) : i)
+    return ref.factory(Qt.$at(ref.url), s, ...imports)
+}
+
+// a free name of a script: the importing context, then the global object
+function sctx(s, name){
+    let found = s ? lookup(s, name) : MISSING
+    if(found !== MISSING) return found
+    if(name in globalThis) return globalThis[name]
+    throw new ReferenceError(name + ' is not defined')
+}
+
+function sctxValue(s, name){
+    let found = s ? lookup(s, name) : MISSING
+    if(found !== MISSING) return found
+    return globalThis[name]
+}
+
+// `name = value` of a script: a property of an object of the importing context, else a global
+function sset(s, name, value){
+    for(let scope = s; scope;){
+        let object = scope[0]
+        if(object && typeof object === 'object' && name[0] !== '$' && name in object){
+            object[name] = value
+            return value
+        }
+        if(scope.$p) scope = scope.$p
+        else scope = scope[0] && scope[0].$cctx || null
+    }
+    globalThis[name] = value
+    return value
+}
 const namespaces = {}
 
 function qmlModule(name){
@@ -223,45 +428,114 @@ function subAssign(owner, name, entries, scope){
     else owner[name] = build(owner, scope)
 }
 
-// pragma Singleton types: one instance, created on first use
+// pragma Singleton types: one instance, created on first use. It is the instance from its construction on: its own
+// bindings and Component.onCompleted, run before the creation ends, read the singleton through its name
 function singleton(Class){
-    if(!Object.prototype.hasOwnProperty.call(Class, '$instance')) Class.$instance = create(() => new Class(null))
+    if(!Object.prototype.hasOwnProperty.call(Class, '$instance')) create(() => Class.$instance = new Class(null))
     return Class.$instance
 }
 
+const Translations = require('./Core/Translations')
+
+function translateIn(context, text, disambiguation, n){
+    let c = rootContext.context
+    return c && c.translateIn ? c.translateIn(context, text, disambiguation, n) : Translations.translate(null, context, text, disambiguation, n)
+}
+
+// qsTr of a QML document: in the context of its file (compiler/codegen.js)
+const trFunctions = new Map()
+function qsTrIn(context){
+    let fn = trFunctions.get(context)
+    if(!fn) trFunctions.set(context, fn = (text, disambiguation, n) => translateIn(context, text, disambiguation, n))
+    return fn
+}
+
+// c.a = v, item.color.r = v: a component of a color written (compiler/valueWrites.js). A color is a string that does
+// not change: the new color goes where the value came from (the variable, or the property of obj); another value gets
+// the member as JavaScript gives it
+function cset(value, name, v, assign){
+    let color = require('./Core/color').setComponent(value, name, v)
+    if(color === null) value[name] = v
+    else if(assign) assign(color)
+    return v
+}
+function csetm(obj, key, name, v){
+    let value = obj[key]
+    let color = require('./Core/color').setComponent(value, name, v)
+    if(color === null) value[name] = v
+    else obj[key] = color
+    return v
+}
+
 const JQ = {
-    forward, bindAlias, handleGroup, files, singleton, defineMethod, defaultParent, ctx, mctx, ns, qmlModule, subAssign, rootContext,
+    sv: scopedView, cset, csetm, qsTrIn, forward, forwardAliasProperty, bindAlias, aliasTarget, aliasFieldTarget, readAliasField, writeAliasField, handleGroup, callCreateQmlObject, files, scripts, script, si, sis, moduleScripts, make: engine.make, inContext: engine.inContext, callCreateComponent, sctx, sctxValue, sset, singleton, defineMethod, defaultParent, defaultAssign, aliasAssign, ownValue, ctx, ctxValue, mctx, mrole, as, ns, qmlModule, subAssign, rootContext,
     engine, defineType, create,
     batch: engine.batch,
     stats: engine.stats,
     Qt,
     // QML types by name
     types: {
-        QtObject, Component, Timer, Connections, Binding, ListModel, Instantiator,
+        QtObject, Component, Timer, Connections, Binding, ListModel, Instantiator, ItemSelectionModel, TableModel, TableModelColumn, TreeModel,
         Item, Anchors, FocusScope, Keys, KeyNavigation, Rectangle, Border, Gradient, GradientStop, Text, Font, TextInput, TextEdit, Image, Canvas,
-        MouseArea, MouseDrag, DropArea, Flickable, Column, Row, Flow, Repeater, Loader, ListView, GridView, Shortcut, StandardKey,
+        MouseArea, MouseDrag, DropArea, Drag, Flickable, Column, Row, Flow, Grid: require('./QtQuick/Grid').Grid, Repeater, Loader, ListView, GridView, TableView, TreeView, HorizontalHeaderView, VerticalHeaderView, HeaderViewDelegate, TableViewDelegate, TreeViewDelegate, SelectionRectangle, DelegateModel, Shortcut, StandardKey,
+        DelegateChooser, DelegateChoice, ObjectModel: require('./QtQml/Models/ObjectModel').ObjectModel,
+        TextSelection: require('./QtQuick/TextSelection').TextSelection, TextDocument: require('./QtQuick/TextDocumentType').TextDocument,
         IntValidator, DoubleValidator, RegularExpressionValidator, RegExpValidator, FontLoader,
         State, PropertyChanges, StateChangeScript, Transition, StateGroup,
         Animation, PauseAnimation, PropertyAnimation, NumberAnimation, ColorAnimation, RotationAnimation, SmoothedAnimation,
         XAnimator, YAnimator, ScaleAnimator, RotationAnimator, OpacityAnimator, PropertyAction, ScriptAction,
         SequentialAnimation, ParallelAnimation, Behavior, Easing, EasingGroup,
+        Accessible: require('./QtQuick/Accessible').Accessible,
+        EnterKey: require('./QtQuick/Accessible').EnterKey,
+        Screen: require('./QtQuick/Screen').Screen,
+        PathView: require('./QtQuick/PathView').PathView,
+        ColorDialog: require('./QtQuick/Dialogs/ColorDialog').ColorDialog,
+        StandardPaths: require('./QtCore/StandardPaths').StandardPaths,
+        ...require('./QtQuick/Path'),
+        ...(({ Shape, ShapePath, ShapeGradient, LinearGradient, RadialGradient, ConicalGradient }) => ({ Shape, ShapePath, ShapeGradient, LinearGradient, RadialGradient, ConicalGradient }))(require('./QtQuick/Shapes')),
+        ...(({ PointerDevice, PointerHandler, HoverHandler, DragHandler, WheelHandler }) => ({ PointerDevice, PointerHandler, HoverHandler, DragHandler, WheelHandler }))(require('./QtQuick/PointerHandlers')),
+        ...(({ PlaceholderText, ColorImage, IconImage, IconLabel, PaddedRectangle, ColorType }) => ({ PlaceholderText, ColorImage, IconImage, IconLabel, PaddedRectangle, Color: ColorType }))(require('./QtQuick/Controls/impl')),
+        MultiEffect: require('./QtQuick/Effects').MultiEffect, ShaderEffectSource: require('./QtQuick/Effects').ShaderEffectSource,
+        ...(({ SortFilterProxyModel, ValueFilter, FunctionFilter, RoleSorter, StringSorter, FunctionSorter }) => ({ SortFilterProxyModel, ValueFilter, FunctionFilter, RoleSorter, StringSorter, FunctionSorter }))(require('./QtQml/Models/SortFilterProxyModel')),
+        Translate: require('./QtQuick/Transform').Translate, Scale: require('./QtQuick/Transform').Scale, Rotation: require('./QtQuick/Transform').Rotation, Matrix4x4: require('./QtQuick/Transform').Matrix4x4,
         LayoutAttached, RowLayout, ColumnLayout, GridLayout, StackLayout, LayoutItemProxy,
         Window, FileDialog, FolderDialog, Settings, WebSocket: QmlWebSocket, DropShadow, TestCase, SignalSpy,
         BaseClass, BaseModel, TreeItemModel, GqlModel, GqlRequest, FileIO, Process, RemoteFileController, NavigationHistory,
+        // the Locale of QML: Locale.ShortFormat, the type of Qt.locale()
+        Locale: require('./Qt/Locale').Locale,
+        // QtQuick.Controls (Basic) and QtQuick.Templates ('T.Button')
+        ...require('./QtQuick/Controls/index').types(),
+        'T.HeaderViewDelegate': HeaderViewDelegate,
+        // the table controls have no style of their own: the templates are the same types (QtQuick.Templates 6.12)
+        'T.HorizontalHeaderView': HorizontalHeaderView, 'T.VerticalHeaderView': VerticalHeaderView,
+        'T.TableViewDelegate': TableViewDelegate, 'T.TreeViewDelegate': TreeViewDelegate, 'T.SelectionRectangle': SelectionRectangle,
+        HorizontalHeaderViewDelegate, VerticalHeaderViewDelegate,
+        SplitHandle: require('./QtQuick/Controls/SplitView').SplitHandle, 'T.SplitHandle': require('./QtQuick/Controls/SplitView').SplitHandle,
     },
     mouse: require('./QtQuick/PointerDelivery'),
+    keys: require('./QtQuick/KeyDelivery'),
+    keyEvent: require('./QtQuick/KeyEvent'),
+    shortcut: require('./QtQuick/Shortcut'),
+    flickable: require('./QtQuick/Flickable'),
+    translations: require('./Core/Translations'),
+    // the translation catalogs the compiler embeds into a bundle (compiler/translations.js)
+    addTranslations: Translations.addEmbedded,
+    textLayout: require('./QtQuick/TextLayout'),
     QtObject, GroupObject, Item, Anchors, Rectangle, Text, MouseArea, Column, Row, Component, Timer, FocusScope,
 }
 
 if(typeof globalThis !== 'undefined'){
     // the web context translates (and makes qsTr bindings follow the language)
-    globalThis.qsTr = (text) => rootContext.context ? rootContext.context.translate(String(text)) : String(text)
-    globalThis.qsTranslate = (context, text) => globalThis.qsTr(text)
-    if(!globalThis.qsTrId) globalThis.qsTrId = (id) => String(id)
+    // qsTr(sourceText, disambiguation, n), qsTranslate(context, sourceText, disambiguation, n), qsTrId(id, n): the
+    // message of the context (a qsTr of a JavaScript file has none: any context), with n its numerus form and %n
+    globalThis.qsTr = (text, disambiguation, n) => translateIn(null, text, disambiguation, n)
+    globalThis.qsTranslate = (context, text, disambiguation, n) => translateIn(context, text, disambiguation, n)
+    globalThis.qsTrId = (id, n) => rootContext.context && rootContext.context.translateId ? rootContext.context.translateId(id, n) : Translations.translateId(null, id, n)
     if(!globalThis.QT_TR_NOOP) globalThis.QT_TR_NOOP = (text) => text
 }
 
 require('./Qt/Locale').install()
+require('./Core/color').installComponents()
 
 if(!String.prototype.arg){
     // QString::arg: replaces the lowest-numbered %N
@@ -282,6 +556,8 @@ if(!String.prototype.arg){
 }
 
 Qt.$types = JQ.types
+Qt.$qmlModules = modules
+Qt.$qmlScripts = scripts
 
 JQ.rootPath = ''
 

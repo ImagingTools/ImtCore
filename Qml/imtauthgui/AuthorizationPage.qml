@@ -22,14 +22,23 @@ Rectangle {
 	// PasswordPolicyController instance for the sign-up form, injected by the owner.
 	property var passwordPolicy: null;
 
+	// Setup service of the second factor (MfaApiClient), given by the application
+	property MfaApiClient mfaApiClient: null;
+
 	property string appName: context ? context.appName : ""
 	
 	property bool isAuthenticating: false;
+
+	// The password was right and the server asks for the code of the second factor
+	property bool isMfaStep: false;
 
 	signal login(string login, string password)
 	signal registerUser(var userData)
 
 	property bool rememberMe: rememberMeCheckBox.checkState === Qt.Checked
+
+	// The sign-in waits for the system use notification and, if the server asks for it, for its acceptance
+	property bool isSystemUseNotificationAccepted: !AuthorizationController.systemUseNotificationLoading && (!AuthorizationController.systemUseNotificationAcknowledgmentRequired || systemUseNotificationCheckBox.checkState === Qt.Checked)
 
 	// Sync rememberMe with AuthorizationController
 	Binding {
@@ -41,6 +50,9 @@ Rectangle {
 	Component.onCompleted: {
 		decoratorPause.start();
 
+		// Every sign-in page asks again: the acceptance of an earlier session is not the one of the next user
+		AuthorizationController.systemUseNotificationAccepted = false;
+		AuthorizationController.loadSystemUseNotification();
 		AuthorizationController.loadExternalLoginProviders();
 
 		authPageContainer.state = "unauthorized";
@@ -79,15 +91,48 @@ Rectangle {
 
 		function onLoginFailed(message){
 			authPageContainer.isAuthenticating = false;
+			var errorText = (message && message !== "") ? message : qsTr("Username or password is incorrect");
+			// Stays until closed and replaces the reason shown on loading: a refusal such as a missing connection is long to read
+			PopupManager.closeMessage("SuperuserCheckFailed");
+			PopupManager.addErrorMessage(errorText, false, "LoginFailed");
+
+			// A notification that could not be read is shown as none: read it again, the refusal may be for it
+			AuthorizationController.loadSystemUseNotification();
+
+			// A wrong code of the second factor: the password stays, only the code is entered again
+			if (authPageContainer.isMfaStep){
+				mfaCodeInput.text = "";
+				mfaCodeInput.forceActiveFocus();
+
+				return;
+			}
+
 			// Clear password on error (common good UX: don't leave bad credentials; username stays)
 			passwordTextInput.text = "";
-			var errorText = (message && message !== "") ? message : qsTr("Username or password is incorrect");
-			PopupManager.addErrorMessage(errorText, true);
 			passwordTextInput.forceActiveFocus();
 		}
 
-		function onLoggedIn(){
+		function onExternalLoginFailed(message){
+			AuthorizationController.loadSystemUseNotification();
+		}
+
+		function onMfaRequired(){
 			authPageContainer.isAuthenticating = false;
+			authPageContainer.isMfaStep = true;
+			mfaCodeInput.text = "";
+			mfaCodeInput.forceActiveFocus();
+		}
+
+		function onMfaSetupRequired(){
+			authPageContainer.isAuthenticating = false;
+			ModalDialogManager.openDialog(mfaEnrollmentDialogComp, {"login": loginTextInput.text, "password": passwordTextInput.text, "apiClient": authPageContainer.mfaApiClient});
+		}
+
+		function onLoggedIn(){
+			PopupManager.closeMessage("LoginFailed");
+			authPageContainer.isAuthenticating = false;
+			authPageContainer.isMfaStep = false;
+			mfaCodeInput.text = "";
 		}
 
 		function onPasswordChangeRequired(){
@@ -257,6 +302,66 @@ Rectangle {
 
 			spacing: Style.marginL;
 
+			// System use notification (IEC 62443-4-2 CR 1.12), shown before the sign-in
+			Rectangle {
+				id: systemUseNotificationFrame;
+				objectName: "SystemUseNotification"
+
+				width: parent.width;
+				height: Math.min(systemUseNotificationText.height + 2 * Style.marginM, Style.sizeHintXS);
+				visible: AuthorizationController.systemUseNotificationText !== "";
+
+				color: "transparent";
+				border.color: Style.borderColor;
+				border.width: 1;
+				radius: Style.radiusS;
+
+				Flickable {
+					id: systemUseNotificationFlickable;
+
+					anchors.fill: parent;
+					anchors.margins: Style.marginM;
+
+					clip: true;
+					contentHeight: systemUseNotificationText.height;
+					boundsBehavior: Flickable.StopAtBounds;
+
+					Text {
+						id: systemUseNotificationText;
+
+						width: systemUseNotificationFlickable.width;
+
+						color: Style.textColor;
+						font.family: Style.fontFamily;
+						font.pixelSize: Style.fontSizeM;
+						wrapMode: Text.WordWrap;
+						// The text is set by the administrators and shown before the sign-in: never as markup
+						textFormat: Text.PlainText;
+
+						text: AuthorizationController.systemUseNotificationText;
+					}
+				}
+			}
+
+			CheckBox {
+				id: systemUseNotificationCheckBox;
+				objectName: "SystemUseNotificationCheckBox"
+
+				visible: systemUseNotificationFrame.visible && AuthorizationController.systemUseNotificationAcknowledgmentRequired;
+				enabled: !authPageContainer.isAuthenticating;
+				checkState: Qt.Unchecked;
+
+				text: qsTr("I have read and accept the notice above");
+
+				onCheckStateChanged: {
+					AuthorizationController.systemUseNotificationAccepted = systemUseNotificationCheckBox.checkState === Qt.Checked;
+					// The prepared external sign-ins were made before the acceptance
+					if (AuthorizationController.systemUseNotificationAccepted){
+						AuthorizationController.prepareExternalLogins(false);
+					}
+				}
+			}
+
 			Text {
 				id: titleLogin;
 
@@ -286,6 +391,11 @@ Rectangle {
 				placeHolderText: qsTr("Enter your username");
 				KeyNavigation.tab: passwordTextInput;
 				KeyNavigation.backtab: passwordTextInput;
+
+				// Another user starts the sign-in from the beginning
+				onTextChanged: {
+					authPageContainer.isMfaStep = false;
+				}
 
 				onAccepted: {
 					if (!authPageContainer.isAuthenticating && passwordTextInput.text != "" && loginTextInput.text != ""){
@@ -381,6 +491,36 @@ Rectangle {
 				}
 			}
 
+			Text {
+				id: titleMfaCode;
+
+				visible: authPageContainer.isMfaStep;
+
+				color: Style.textColor;
+				font.family: Style.fontFamilyBold;
+				font.pixelSize: Style.fontSizeM;
+
+				text: qsTr("Code from your authenticator app or a recovery code");
+			}
+
+			CustomTextField {
+				id: mfaCodeInput;
+				objectName: "MfaCodeInput"
+
+				width: Style.sizeHintXS;
+				height: Style.controlHeightM;
+				visible: authPageContainer.isMfaStep;
+
+				readOnly: authPageContainer.isAuthenticating;
+				placeHolderText: qsTr("6-digit code");
+
+				onAccepted: {
+					if (!authPageContainer.isAuthenticating && mfaCodeInput.text != ""){
+						loginButton.clicked();
+					}
+				}
+			}
+
 			// Modern compact row: Remember me (left) + Password recovery (right)
 			// This is a common clean pattern in contemporary login forms.
 			Item {
@@ -461,12 +601,24 @@ Rectangle {
 						height: externalLoginItem.visible ? Style.controlHeightL : Style.controlHeightM;
 						variant: externalLoginItem.visible ? "primary" : "default";
 
-						enabled: !authPageContainer.isAuthenticating && loginTextInput.text != "" && passwordTextInput.text != "";
+						enabled: !authPageContainer.isAuthenticating && authPageContainer.isSystemUseNotificationAccepted && loginTextInput.text != "" && passwordTextInput.text != "" && (!authPageContainer.isMfaStep || mfaCodeInput.text != "");
 
-						text: qsTr("Sign in");
+						text: authPageContainer.isMfaStep ? qsTr("Verify") : qsTr("Sign in");
 
 						onClicked: {
+							// Enter in a field calls this too, also before the notification is read or accepted
+							if (AuthorizationController.systemUseNotificationLoading){
+								return;
+							}
+
+							if (!authPageContainer.isSystemUseNotificationAccepted){
+								PopupManager.addErrorMessage(qsTr("Accept the notice above to sign in"), true);
+
+								return;
+							}
+
 							authPageContainer.isAuthenticating = true;
+							AuthorizationController.mfaCode = authPageContainer.isMfaStep ? mfaCodeInput.text : "";
 							authPageContainer.login(loginTextInput.text, passwordTextInput.text)
 						}
 
@@ -560,7 +712,7 @@ Rectangle {
 								providerName: String(modelData.name);
 								providerType: String(modelData.type);
 								loading: AuthorizationController.externalLoginInProgress && AuthorizationController.externalLoginProviderId === String(modelData.id);
-								enabled: !authPageContainer.isAuthenticating && !AuthorizationController.externalLoginInProgress;
+								enabled: !authPageContainer.isAuthenticating && authPageContainer.isSystemUseNotificationAccepted && !AuthorizationController.externalLoginInProgress;
 
 								onClicked: {
 									AuthorizationController.loginWithExternalProvider(String(modelData.id));
@@ -687,6 +839,28 @@ Rectangle {
 	Component{
 		id: passwordRecoveryDialogComp;
 		PasswordRecoveryDialog {}
+	}
+
+	// After the setup the sign-in goes on with a code of the new second factor
+	Component {
+		id: mfaEnrollmentDialogComp;
+		MfaEnrollmentDialog {
+			id: mfaEnrollmentDialog;
+
+			onFinished: {
+				if (buttonId === Enums.close){
+					authPageContainer.isMfaStep = mfaEnrollmentDialog.isCompleted;
+					if (mfaEnrollmentDialog.isCompleted){
+						mfaCodeInput.text = "";
+						mfaCodeInput.forceActiveFocus();
+					}
+					else{
+						passwordTextInput.text = "";
+						passwordTextInput.forceActiveFocus();
+					}
+				}
+			}
+		}
 	}
 
 	Component {

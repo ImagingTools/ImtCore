@@ -17,6 +17,15 @@ Column {
 
 	signal emitUpdateModel();
 	signal emitUpdateGui();
+	signal unlockAccountRequested();
+	// An administrator asked to remove the second factor of this user (lost phone)
+	signal resetMfaRequested();
+
+	// The editor shows a stored user in the administration; the server allows the reset to administrators only
+	property bool canResetMfa: false;
+
+	// The unlock request of the superuser is running.
+	property alias accountUnlocking: accountLockBanner.unlocking;
 
 	property alias usernameInput: usernameInput_;
 	property alias nameInput: nameInput_;
@@ -68,6 +77,10 @@ Column {
 			enabledSwitch_.checked = container.userData.m_enabled === false ? false : true;
 		}
 
+		let accountLock = container.userData.hasAccountLock() ? container.userData.m_accountLock : null;
+		accountLockBanner.locked = accountLock ? accountLock.m_locked === true : false;
+		accountLockBanner.remainingSecs = accountLock && accountLock.hasRemainingSecs() ? accountLock.m_remainingSecs : -1;
+
 		container.updatingGui = false;
 	}
 
@@ -95,6 +108,19 @@ Column {
 		}
 		if (container.accountEnabledAvailable){
 			container.userData.m_enabled = enabledSwitch_.checked;
+		}
+	}
+
+	AccountLockBanner {
+		id: accountLockBanner;
+
+		objectName: "AccountLockBanner";
+		width: parent.width;
+		// Mirrors the server side guard of UnlockUser
+		canUnlock: AuthorizationController.loggedUserIsSuperuser() && !container.readOnly;
+
+		onUnlockRequested: {
+			container.unlockAccountRequested();
 		}
 	}
 
@@ -375,6 +401,32 @@ Column {
 
 				function onChangePasswordSuccessfully() {
 					passwordChangeConnections.enabled = false;
+				}
+			}
+		}
+
+		ElementView {
+			id: resetMfaElement_;
+			objectName: "ResetMfaElement";
+
+			name: qsTr("Two-factor authentication");
+			visible: container.canResetMfa && !container.readOnly;
+
+			controlComp: Component {
+				Button {
+					width: Style.buttonWidthXXL;
+					height: Style.controlHeightM;
+					text: qsTr("Reset");
+					onClicked: {
+						ModalDialogManager.showConfirmationDialog(
+									qsTr("Reset two-factor authentication"),
+									qsTr("The user signs in with the password only and sets up a new authenticator app. Continue?"),
+									function(result){
+										if (result === Enums.yes){
+											container.resetMfaRequested();
+										}
+									});
+					}
 				}
 			}
 		}

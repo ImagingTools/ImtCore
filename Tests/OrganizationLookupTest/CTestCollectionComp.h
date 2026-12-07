@@ -144,14 +144,31 @@ public:
 		I_REGISTER_INTERFACE(imtauth::ITenantRelationshipProvider);
 	I_END_COMPONENT;
 
-	void AddRelationship(const QByteArray& tenantId, const QByteArray& otherTenantId, const QDateTime& relatedSince = QDateTime(), bool isEffective = true);
+	// The relationships are kept for this product only, as the contracts are
+	static const inline QByteArray s_productId = QByteArrayLiteral("ProLife");
+
+	/**
+		Link the two by a contract. Several contracts of the same two are told as one related organization, as the contracts are.
+		\param contractId [optional] The contract; ContractOf(tenantId, otherTenantId) if empty.
+	*/
+	void AddRelationship(
+				const QByteArray& tenantId,
+				const QByteArray& otherTenantId,
+				const QDateTime& relatedSince = QDateTime(),
+				bool isEffective = true,
+				const QByteArray& contractId = QByteArray());
+	static QByteArray ContractOf(const QByteArray& tenantId, const QByteArray& otherTenantId);
+	/**
+		The decision of the tenant about the documents shared with it under the contract; a mode below 0 takes it back.
+	*/
+	void SetDistribution(const QByteArray& tenantId, const QByteArray& contractId, int distributionMode, const QByteArrayList& groupIds = QByteArrayList());
 	void SetReadable(bool isReadable);
 	/// The relationships are answered, but the read is reported incomplete, e.g. part of their history is missing.
 	void SetPartialRead(bool isPartial);
 	int GetReadCount() const;
 
 	// reimplemented (imtauth::ITenantRelationshipProvider)
-	virtual imtauth::RelatedTenantInfos GetRelatedTenants(const QByteArray& tenantId, QString* tenantNamePtr = nullptr, bool* isReadPtr = nullptr) const override;
+	virtual imtauth::RelatedTenantInfos GetRelatedTenants(const QByteArray& tenantId, const QByteArray& productId, QString* tenantNamePtr = nullptr, bool* isReadPtr = nullptr) const override;
 
 private:
 	struct Relationship
@@ -160,9 +177,11 @@ private:
 		QByteArray otherTenantId;
 		QDateTime relatedSince;
 		bool isEffective = true;
+		QByteArray contractId;
 	};
 
 	QList<Relationship> m_relationships;
+	QHash<QByteArray, imtauth::ContractShareDistribution> m_distributions;
 	bool m_isReadable = true;
 	bool m_isPartialRead = false;
 	mutable int m_readCount = 0;

@@ -16,6 +16,7 @@
 #include <imtclientgql/CGqlRemoteRepresentationControllerCompBase.h>
 #include <imtclientgql/CGqlRemoteRepresentationControllerComp.h>
 #include <imtclientgql/CSubscriptionManagerComp.h>
+#include <imtclientgql/CEnrollingServerCredentialProviderComp.h>
 #include <imtclientgql/CWebSocketClientComp.h>
 #include <imtclientgql/CModelSubscriberComp.h>
 #include <imtclientgql/CGqlHierarchicalStructureDelegateComp.h>
@@ -26,6 +27,7 @@
 #include <imtclientgql/CRemoteCollectionDocumentServiceControllerComp.h>
 #include <imtclientgql/CRemoteCommandsControllerComp.h>
 #include <imtclientgql/CRemoteFileSystemStructureProviderComp.h>
+#include <imtclientgql/CRemoteFileSystemChangeNotifierComp.h>
 #include <imtclientgql/CRemoteFilterableSelectControllerComp.h>
 #include <imtclientgql/CRemoteServiceInfoComp.h>
 
@@ -38,6 +40,7 @@ namespace ImtClientGqlPck
 
 
 typedef imtclientgql::CApiClientComp ApiClient;
+typedef icomp::TModelCompWrap<imtclientgql::CEnrollingServerCredentialProviderComp> EnrollingServerCredentialProvider;
 typedef imtclientgql::CAsyncApiClientComp AsyncApiClient;
 typedef imtclientgql::CGqlClientSyncAdapterComp GqlClientSyncAdapter;
 typedef icomp::TModelCompWrap<imtclientgql::CGqlHeartbeatCheckerComp> GqlHeartbeatChecker;
@@ -57,6 +60,7 @@ typedef imtclientgql::CRemoteCollectionDocumentServiceControllerComp RemoteColle
 typedef imtclientgql::CObjectCollectionSubscriberComp ObjectCollectionSubscriber;
 typedef imtclientgql::CRemoteCommandsControllerComp RemoteCommandsController;
 typedef imtclientgql::CRemoteFileSystemStructureProviderComp RemoteFileSystemStructureProvider;
+typedef imtclientgql::CRemoteFileSystemChangeNotifierComp RemoteFileSystemChangeNotifier;
 typedef imtclientgql::CRemoteFilterableSelectControllerComp RemoteFilterableSelectController;
 typedef imtclientgql::CRemoteServiceInfoComp RemoteServiceInfo;
 

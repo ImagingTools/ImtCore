@@ -6189,6 +6189,13 @@
     </message>
 </context>
 <context>
+    <name>ConstrainedIntegerParamEditor</name>
+    <message>
+        <source>Enter a whole number from %1 to %2</source>
+        <translation>%1 から %2 までの整数を入力してください</translation>
+    </message>
+</context>
+<context>
     <name>ContactInfoEditor</name>
     <message>
         <source>first name</source>

@@ -7,8 +7,9 @@
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 
-// ACF includes
-#include <iser/CJsonMemWriteArchive.h>
+// ImtCore includes
+#include <imtbase/IOperationContext.h>
+#include <imtauth/IDocumentShareManager.h>
 
 
 namespace imtservergql
@@ -37,6 +38,17 @@ bool CObjectCollectionChangeNotifierComp::IsRequestSupported(const imtgql::CGqlR
 }
 
 
+bool CObjectCollectionChangeNotifierComp::IsOpenFor(SubscriberKind subscriberKind, const imtgql::CGqlRequest& /*gqlRequest*/) const
+{
+	switch (subscriberKind){
+	case SK_USER:
+		return *m_isOpenToUsersAttrPtr || m_readPermissionsAttrPtr.GetCount() > 0;
+	default:
+		return false;
+	}
+}
+
+
 // reimplemented (icomp::CComponentBase)
 
 void CObjectCollectionChangeNotifierComp::OnComponentCreated()
@@ -46,11 +58,17 @@ void CObjectCollectionChangeNotifierComp::OnComponentCreated()
 	if (m_objectCollectionModelCompPtr.IsValid()){
 		m_objectCollectionModelCompPtr->AttachObserver(this);
 	}
+
+	if (m_documentShareManagerModelCompPtr.IsValid()){
+		m_documentShareManagerModelCompPtr->AttachObserver(&m_sharesObserver);
+	}
 }
 
 
 void CObjectCollectionChangeNotifierComp::OnComponentDestroyed()
 {
+	m_sharesObserver.EnsureModelDetached();
+
 	if (m_objectCollectionModelCompPtr.IsValid()){
 		m_objectCollectionModelCompPtr->DetachObserver(this);
 	}
@@ -79,6 +97,7 @@ void CObjectCollectionChangeNotifierComp::OnUpdate(const istd::IChangeable::Chan
 	QByteArray itemId;
 	QJsonObject dataObject;
 	bool isRemoved = false;
+	bool isAllChanged = false;
 	bool recognized = false;
 
 	if (changeSet.Contains(imtbase::ICollectionInfo::CF_ADDED)){
@@ -122,6 +141,12 @@ void CObjectCollectionChangeNotifierComp::OnUpdate(const istd::IChangeable::Chan
 		dataObject.insert("typeOperation", "updated");
 		recognized = true;
 	}
+	else if (changeSet.GetChangeInfo(imtbase::ICollectionInfo::CN_ALL_CHANGED).isValid()){
+		// The whole collection changed, no single element is named: the lists read themselves again
+		dataObject.insert("typeOperation", "updated");
+		isAllChanged = true;
+		recognized = true;
+	}
 
 	if (!recognized){
 		return;
@@ -133,37 +158,59 @@ void CObjectCollectionChangeNotifierComp::OnUpdate(const istd::IChangeable::Chan
 
 		imtbase::IOperationContext::OperationContextInfo info = operationContext.value<imtbase::IOperationContext::OperationContextInfo>();
 		operationContextObject.insert("ownerId", QString(info.id));
-		operationContextObject.insert("ownerName", info.name);
 
 		dataObject.insert("operationContext", operationContextObject);
 	}
 
-	if (!isRemoved){
+	if (!isRemoved && !isAllChanged){
 		dataObject.insert("itemId", QString(itemId));
-
-		// Send serialized item payload only when itemId is valid.
-		if (!itemId.isEmpty() && m_isSendItemSource.IsValid() && m_objectCollectionCompPtr.IsValid() && *m_isSendItemSource){
-			imtbase::IObjectCollection::DataPtr dataPtr;
-			m_objectCollectionCompPtr->GetObjectData(itemId, dataPtr);
-			QByteArray representationData;
-			iser::ISerializable* objectPtr = dynamic_cast<iser::ISerializable*>(dataPtr.GetPtr());
-			if (objectPtr != nullptr){
-				iser::CJsonMemWriteArchive archive;
-
-				if (objectPtr->Serialize(archive)){
-					representationData = archive.GetData();
-				}
-				else{
-					Q_ASSERT(false);
-				}
-			}
-			dataObject.insert("item", QString(representationData));
-		}
 	}
 
 	QJsonDocument jsonDocument;
 	jsonDocument.setObject(dataObject);
 	const QByteArray data = jsonDocument.toJson(QJsonDocument::Compact);
+
+	PublishChange(data);
+}
+
+
+void CObjectCollectionChangeNotifierComp::OnSharesUpdate(const istd::IChangeable::ChangeSet& changeSet)
+{
+	if (!m_requestManagerCompPtr.IsValid() || !m_objectCollectionCompPtr.IsValid()){
+		return;
+	}
+
+	// Without the documents named, e.g. after the contracts changed, any shared document may be seen otherwise now
+	const QByteArrayList entityIds = changeSet.GetChangeInfo(imtauth::IDocumentShareManager::CN_SHARED_ENTITIES).value<QByteArrayList>();
+	if (!entityIds.isEmpty()){
+		bool isOfCollection = false;
+		for (const QByteArray& entityId : entityIds){
+			if (m_objectCollectionCompPtr->GetElementInfo(entityId, imtbase::ICollectionInfo::EIT_NAME).isValid()){
+				isOfCollection = true;
+				break;
+			}
+		}
+
+		if (!isOfCollection){
+			return;
+		}
+	}
+
+	// Every subscriber of the collection gets it, also the organizations the documents are not shared with:
+	// it names no document, the lists only read themselves again
+	QJsonObject dataObject;
+	dataObject.insert("typeOperation", "updated");
+
+	PublishChange(QJsonDocument(dataObject).toJson(QJsonDocument::Compact));
+}
+
+
+void CObjectCollectionChangeNotifierComp::PublishChange(const QByteArray& data)
+{
+	QByteArray collectionChangedCommandId;
+	if (m_collectionIdAttrPtr.IsValid() && !(*m_collectionIdAttrPtr).isEmpty()){
+		collectionChangedCommandId = QByteArrayLiteral("On") + *m_collectionIdAttrPtr + QByteArrayLiteral("CollectionChanged");
+	}
 
 	if (!collectionChangedCommandId.isEmpty()){
 		PublishData(collectionChangedCommandId, data);
@@ -179,4 +226,3 @@ void CObjectCollectionChangeNotifierComp::OnUpdate(const istd::IChangeable::Chan
 
 
 } // namespace imtservergql
-

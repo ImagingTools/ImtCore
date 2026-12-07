@@ -6,8 +6,22 @@ const { Item } = require('./Item')
 const { Keys } = require('./Keys')
 const { KeyNavigation } = require('./KeyNavigation')
 const { KeyEvent } = require('./KeyEvent')
+const QtEnums = require('../Qt/enums')
 
-const agent = { root: null, activeFocusItem: null, windowFocused: false }
+// focusReason: the Qt::FocusReason of the focus change in progress (Tab, Backtab, a press of the mouse...); OtherFocusReason
+const agent = { root: null, activeFocusItem: null, windowFocused: false, windowFocusReason: false, focusReason: 7 }
+const MouseFocusReason = 0, TabFocusReason = 1, BacktabFocusReason = 2, ActiveWindowFocusReason = 3, OtherFocusReason = 7
+
+// runs fn with the Qt::FocusReason of the focus changes it makes (QQuickItemPrivate::setFocusInScope(.., reason))
+function withFocusReason(reason, fn){
+    let previous = agent.focusReason
+    agent.focusReason = reason
+    try {
+        return fn()
+    } finally {
+        agent.focusReason = previous
+    }
+}
 
 // setFocusInScope / clearFocusInScope options
 const DONT_CHANGE_FOCUS_PROPERTY = 1
@@ -19,11 +33,9 @@ const CONSUMED = 2
 
 let syncingDom = false
 
+// the effective enabled of an item (Item.enabled holds it)
 function isEnabled(item){
-    for(let it = item; it instanceof Item; it = it.$parent){
-        if(!it.$v[Item.ENABLED]) return false
-    }
-    return true
+    return item instanceof Item ? !!item.$v[Item.ENABLED] : true
 }
 
 // (a test page stands for JQMLHost, which builds an Item root without a window and shows a Window root)
@@ -71,6 +83,8 @@ function notify(changed){
         }
         if(item.$notifiedActiveFocus !== active){
             item.$notifiedActiveFocus = active
+            // QQuickItem::focusInEvent / focusOutEvent with their reason (QQuickControl: focusReason, visualFocus)
+            if(item.$focusEvent) item.$focusEvent(active, agent.windowFocusReason ? ActiveWindowFocusReason : agent.focusReason)
             engine.emit(item, Item.SIGNAL_activeFocusChanged, !active, active)
         }
     }
@@ -122,7 +136,10 @@ function setFocusInScope(scope, item, options = 0){
             }
         }
     }
-    if(oldActive !== agent.activeFocusItem) syncDomFocus()
+    if(oldActive !== agent.activeFocusItem){
+        syncDomFocus()
+        activeFocusItemChanged()
+    }
     notify(changed)
 }
 
@@ -147,8 +164,20 @@ function clearFocusInScope(scope, item, options = 0){
         changed.push(item)
     }
     if(newActive) agent.activeFocusItem = newActive
-    if(oldActive !== agent.activeFocusItem) syncDomFocus()
+    if(oldActive !== agent.activeFocusItem){
+        syncDomFocus()
+        activeFocusItemChanged()
+    }
     notify(changed)
+}
+
+// QQuickWindow::activeFocusItemChanged, before the items are told (QQuickDeliveryAgentPrivate::setFocusInScope)
+function activeFocusItemChanged(){
+    let Window = require('./Window/Window').Window
+    for(let window of Array.from(Window.$all || [])){
+        if(window.$f & engine.DESTROYED) Window.$all.delete(window)
+        else engine.emit(window, Window.SIGNAL_activeFocusItemChanged)
+    }
 }
 
 // The DOM follows the active focus: a text field's input is focused, any other item blurs the input that has it
@@ -173,7 +202,13 @@ function setWindowFocused(focused){
     if(!agent.root || agent.windowFocused === focused) return
     if(focused && noWindow()) return
     agent.windowFocused = focused
-    engine.batch(() => agent.root.$setFocus(focused))
+    // the focus events of this change have Qt::ActiveWindowFocusReason
+    agent.windowFocusReason = true
+    try {
+        engine.batch(() => agent.root.$setFocus(focused))
+    } finally {
+        agent.windowFocusReason = false
+    }
 }
 
 function windowCreated(){
@@ -197,7 +232,103 @@ function deliverTo(item, event, kind){
         if(result) return result
     }
     if(filterKey(item, event, kind, true)) return ACCEPTED
+    // QQuickItemPrivate::deliverKeyEvent: a Tab nobody took moves the focus along the chain, from the contentItem or an
+    // item that takes the focus by Tab; not with Ctrl or Alt
+    if(kind === 'pressed' && (item === agent.root || item.$v[Item.ACTIVEFOCUSONTAB]) && !(event.modifiers & (QtEnums.ControlModifier | QtEnums.AltModifier))){
+        let backward = event.key === QtEnums.Key_Backtab || (event.key === QtEnums.Key_Tab && (event.modifiers & QtEnums.ShiftModifier))
+        if((backward || event.key === QtEnums.Key_Tab) && focusNextPrev(item, !backward)) return ACCEPTED
+    }
     return 0
+}
+
+// ---- the tab focus chain (QQuickItemPrivate::nextPrevItemInTabFocusChain) ----
+
+const childItems = (item) => (item.$children || []).filter((child) => child instanceof Item)
+const parentItem = (item) => item.$parent instanceof Item ? item.$parent : null
+
+// depth-first through the items of the window, children in their order; the first visible, enabled item with
+// activeFocusOnTab (Qt::TabFocusAllControls: QQuickItemPrivate::canAcceptTabFocus takes any item of the window).
+// With wrap the chain goes on from the start; it gives the item itself when no other one takes the focus
+function nextPrevItemInTabFocusChain(item, forward, wrap = true){
+    if(!inWindow(item)) return item
+    let from = null
+    if(forward) from = parentItem(item)
+    else {
+        let children = childItems(item)
+        from = children.length ? children[0] : parentItem(item)
+    }
+    let startItem = item
+    let originalStartItem = startItem
+    while(startItem && !startItem.$v[Item.VISIBLE]) startItem = parentItem(startItem)
+    if(!startItem) return item
+    let firstFromItem = from
+    let current = item
+    let seen = new Set()
+    let skip
+    do {
+        skip = false
+        let last = current
+        let children = childItems(current)
+        let hasChildren = children.length > 0 && isEnabled(current) && current.$v[Item.VISIBLE]
+        let firstChild = hasChildren ? children[0] : null
+        let lastChild = hasChildren ? children[children.length - 1] : null
+        let parent = parentItem(current)
+        if(hasChildren && from === parent){
+            if(forward) current = firstChild
+            else {
+                current = lastChild
+                if(childItems(current).length) skip = true
+            }
+        } else if(hasChildren && forward && from !== lastChild){
+            current = children[children.indexOf(from) + 1]
+        } else if(hasChildren && !forward && from !== firstChild){
+            current = children[children.indexOf(from) - 1]
+            if(!current) return item
+            if(childItems(current).length) skip = true
+        } else if(parent){
+            // the parent would be visited twice
+            if(forward) skip = true
+            else {
+                let firstSibling = childItems(parent)[0]
+                if(firstSibling && (last !== firstSibling || (parent.$isFocusScope && parent.$v[Item.ACTIVEFOCUSONTAB] && parent.$v[Item.ACTIVEFOCUS]))) skip = true
+            }
+            current = parent
+        } else if(hasChildren){
+            if(!wrap) return null
+            if(forward) current = firstChild
+            else {
+                current = lastChild
+                if(childItems(current).length) skip = true
+            }
+        }
+        from = last
+        let cycle = false
+        if(!skip){
+            cycle = seen.has(current)
+            seen.add(current)
+        }
+        if(((current === startItem || current === originalStartItem) && from === firstFromItem) || cycle){
+            return item === agent.root ? item : startItem
+        }
+        if(!firstFromItem){
+            startItem = current
+            firstFromItem = from
+        }
+    } while(skip || !current.$v[Item.ACTIVEFOCUSONTAB] || !isEnabled(current) || !current.$v[Item.VISIBLE])
+    return current
+}
+
+// QQuickItemPrivate::focusNextPrev
+function focusNextPrev(item, forward){
+    let next = nextPrevItemInTabFocusChain(item, forward, true)
+    if(!next || next === item) return false
+    withFocusReason(forward ? TabFocusReason : BacktabFocusReason, () => next.forceActiveFocus())
+    return true
+}
+
+// Item.nextItemInFocusChain(forward = true)
+Item.prototype.nextItemInFocusChain = function(forward = true){
+    return nextPrevItemInTabFocusChain(this, forward !== false, true)
 }
 
 // QQuickItemKeyFilter chain: the attached object made last comes first
@@ -210,6 +341,12 @@ function filterKey(item, event, kind, post){
 }
 
 // from the item with active focus up the parents until one accepts; a Shortcut that matched has the key already
+// QObject::installEventFilter of an item on the focus object: an object that sees the key before the focus item does
+// (TableView on the focus item of its editor); $filterEditKey(event, kind, target) returns true to take it
+const keyFilters = []
+function addKeyFilter(filter){ if(keyFilters.indexOf(filter) < 0) keyFilters.push(filter) }
+function removeKeyFilter(filter){ let i = keyFilters.indexOf(filter); if(i >= 0) keyFilters.splice(i, 1) }
+
 function deliverKey(e, kind){
     if(engine.isStopped() || e.defaultPrevented) return
     let item = agent.activeFocusItem
@@ -217,7 +354,19 @@ function deliverKey(e, kind){
     let event = new KeyEvent(e)
     let result = 0
     engine.batch(() => {
+        for(let filter of keyFilters.slice()){
+            if(!(filter.$f & engine.DESTROYED) && filter.$filterEditKey(event, kind, item)){
+                result = ACCEPTED
+                return
+            }
+        }
         for(let it = item; it instanceof Item && !result; it = it.$parent) result = deliverTo(it, event, kind)
+        // an Escape nothing took: the topmost popup of the window that closes on it (the Overlay)
+        if(!result && kind === 'pressed' && event.key === QtEnums.Key_Escape){
+            let top = item
+            while(top.$parent instanceof Item) top = top.$parent
+            if(top.$overlay && top.$overlay.$escape && top.$overlay.$escape()) result = ACCEPTED
+        }
     })
     if(result === ACCEPTED) e.preventDefault()
 }
@@ -272,8 +421,9 @@ Item.prototype.$setFocus = function(value){
     notify(changed)
 }
 
-// QQuickItem::forceActiveFocus: the item and every focus scope above it take focus
-Item.prototype.forceActiveFocus = function(){
+// QQuickItem::forceActiveFocus(reason = Qt.OtherFocusReason): the item and every focus scope above it take focus
+Item.prototype.forceActiveFocus = function(reason){
+    if(reason !== undefined && reason !== OtherFocusReason) return withFocusReason(reason, () => this.forceActiveFocus())
     engine.batch(() => {
         this.$setFocus(true)
         for(let parent = this.$parent; parent instanceof Item; parent = parent.$parent){
@@ -332,7 +482,7 @@ function enableChanged(item, scope, enabled){
     if(scope && !enabled && item.$v[Item.ACTIVEFOCUS]) clearFocusInScope(scope, item, options)
     let childScope = item.$isFocusScope && scope ? item : scope
     for(let child of item.$children || []){
-        if(child instanceof Item && child.$v[Item.ENABLED]) enableChanged(child, childScope, enabled)
+        if(child instanceof Item && child.$ownEnabled !== false) enableChanged(child, childScope, enabled)
     }
     if(scope && enabled && item.$v[Item.FOCUS] && inWindow(item)) setFocusInScope(scope, item, options)
 }
@@ -373,4 +523,4 @@ for(let [name, Group] of [['Keys', Keys], ['KeyNavigation', KeyNavigation]]){
     }
 }
 
-module.exports = { agent, deliverTo, isEnabled, setWindowFocused, activateWindow, windowCreated, isSyncingDom: () => syncingDom, ACCEPTED, CONSUMED }
+module.exports = { agent, withFocusReason, MouseFocusReason, TabFocusReason, BacktabFocusReason, OtherFocusReason, addKeyFilter, removeKeyFilter, deliverKey, deliverTo, nextPrevItemInTabFocusChain, focusNextPrev, isEnabled, setWindowFocused, activateWindow, windowCreated, isSyncingDom: () => syncingDom, ACCEPTED, CONSUMED }

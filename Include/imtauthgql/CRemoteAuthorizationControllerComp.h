@@ -5,6 +5,7 @@
 // ImtCore includes
 #include <imtclientgql/TClientRequestManagerCompWrap.h>
 #include <imtauth/IExternalLoginCallbackHandler.h>
+#include <imtauth/IJwtSessionController.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Authorization_fwd.h>
 
 
@@ -27,6 +28,7 @@ public:
 
 	I_BEGIN_COMPONENT(CRemoteAuthorizationControllerComp);
 		I_REGISTER_INTERFACE(imtauth::IExternalLoginCallbackHandler);
+		I_ASSIGN(m_jwtSessionControllerCompPtr, "JwtSessionController", "Sessions as this server knows them: a logout drops what it keeps of the token", false, "JwtSessionController");
 	I_END_COMPONENT;
 
 	// reimplemented (imtauth::IExternalLoginCallbackHandler)
@@ -59,6 +61,10 @@ protected:
 				const sdl::V1_0::imtauth::CGetExternalLoginProvidersGqlRequest& getExternalLoginProvidersRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CSystemUseNotification OnGetSystemUseNotification(
+				const sdl::V1_0::imtauth::CGetSystemUseNotificationGqlRequest& getSystemUseNotificationRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CExternalIdentityList OnGetExternalIdentities(
 				const sdl::V1_0::imtauth::CGetExternalIdentitiesGqlRequest& getExternalIdentitiesRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
@@ -79,10 +85,36 @@ protected:
 				const sdl::V1_0::imtauth::CUnlinkExternalIdentityGqlRequest& unlinkExternalIdentityRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CMfaStatusPayload OnGetMfaStatus(
+				const sdl::V1_0::imtauth::CGetMfaStatusGqlRequest& getMfaStatusRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CMfaEnrollmentPayload OnBeginMfaEnrollment(
+				const sdl::V1_0::imtauth::CBeginMfaEnrollmentGqlRequest& beginMfaEnrollmentRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CMfaRecoveryCodesPayload OnCompleteMfaEnrollment(
+				const sdl::V1_0::imtauth::CCompleteMfaEnrollmentGqlRequest& completeMfaEnrollmentRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CMfaRecoveryCodesPayload OnRegenerateMfaRecoveryCodes(
+				const sdl::V1_0::imtauth::CRegenerateMfaRecoveryCodesGqlRequest& regenerateMfaRecoveryCodesRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CMfaResultPayload OnDisableMfa(
+				const sdl::V1_0::imtauth::CDisableMfaGqlRequest& disableMfaRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CMfaResultPayload OnResetUserMfa(
+				const sdl::V1_0::imtauth::CResetUserMfaGqlRequest& resetUserMfaRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 
 private:
 	// The accounts service knows no product tree, so what the permissions include is added here.
 	void AddImpliedPermissions(const imtgql::CGqlRequest& gqlRequest, sdl::V1_0::imtauth::CAuthorizationPayload& payload) const;
+
+	I_REF(imtauth::IJwtSessionController, m_jwtSessionControllerCompPtr);
 };
 
 

@@ -83,7 +83,11 @@ Besondere Aktionen eines Bereichs sind Blätter neben `View` (`/SensorManagement
 ├─ Roles/{View, Edit → Roles/View /{Add, Change, Remove}}
 ├─ Groups/{View, Edit → Groups/View /{Add, Change, Remove}}
 ├─ Permissions/{View, Change → Permissions/View}
-└─ Connections/{View, ViewCode, Edit → Connections/View /{Connect, Remove}}
+├─ Connections/{View, ViewCode, Edit → Connections/View /{Connect, Remove}}
+├─ Contracts/{View, Edit, Approve, Sign, Suspend, Distribute} → Contracts/View
+├─ PartyRoles/Edit
+├─ ContractTypes/Edit
+└─ Directory/Edit
 ```
 
 Berechtigungen dieses Baums werden wie Produktberechtigungen nur als vollständige Pfade gespeichert und geprüft (Abschnitt 4).
@@ -113,10 +117,20 @@ Interne Organisationsbefehle werden mit der Produktberechtigung `/OrganizationMa
 | `GetTenantPermissions` | `Permissions/View` oder `Roles/View` |
 | Berechtigungen eines anderen Mitglieds lesen (`GetOrganizationPermissions`) | `Permissions/View` |
 | Berechtigungen eines Mitglieds ändern (`UpdateMembershipPermissions`) | Jedes Blatt `Members/Edit/*` (13.23) |
-| Verbindungen, Anfragen, Angebote, Verträge, Grants, Nachrichten und Anträge lesen | `Connections/View` |
+| Adressbuch, Anfragen, Nachrichten und Anträge lesen | `Connections/View` |
 | Verbindungscode | `Connections/ViewCode` |
-| Erstellen, Annehmen, Ablehnen oder Abbrechen; Verträge, Grants, Nachrichten oder Anträge ändern; Verbindungscode ändern | `Connections/Edit/Connect` |
-| Verbindung entfernen | `Connections/Edit/Remove` |
+| Adressbucheintrag anfragen (per Code oder aus dem Verzeichnis), annehmen, ablehnen oder abbrechen; Nachrichten oder Anträge ändern; Verbindungscode ändern | `Connections/Edit/Connect` |
+| Verträge, ihre Anhänge, Journal und verbundene Organisationen lesen | `Contracts/View` |
+| Entwurf, Bedingungen ändern, senden, Angebot zurückziehen, Änderungen anfordern, Anhänge, interne Daten | `Contracts/Edit` |
+| Genehmigen | `Contracts/Approve` |
+| Unterschreiben, ablehnen, kündigen, Verlängerung beenden, einvernehmlich aufheben | `Contracts/Sign` |
+| Durch einen Vertrag gewährte Berechtigungen aussetzen | `Contracts/Suspend` |
+| Durch einen Vertrag erhaltene Berechtigungen an Gruppen geben | `Contracts/Distribute` |
+| Kataloge der Rollen und Typen lesen | `Contracts/View`, `Contracts/Edit`, `PartyRoles/Edit` oder `ContractTypes/Edit` |
+| Eigene Rollen / eigene Vertragstypen | `PartyRoles/Edit` / `ContractTypes/Edit` |
+| Im Organisationsverzeichnis suchen | `Connections/Edit/Connect` oder `Contracts/Edit` |
+| Profil der Organisation im Verzeichnis | `Directory/Edit` |
+| Adressbucheintrag entfernen | `Connections/Edit/Remove` |
 | Freigaben: auf Gruppen beschränken, Status, Entfernen (`SetDocumentShareGroups`, `SetDocumentSharesStatus`, `RemoveOrganizationDocumentShares`) | Produktberechtigung `/OrganizationManagement/Shares/Edit` (ProLife, Attribut `EditCommandPermissions` der Komposition `DocumentShareController`); Lesen (`GetOrganizationDocumentShares`) ist `View` |
 
 ## 4. Kennungsformat und Vergleichsregel
@@ -324,7 +338,7 @@ Berechtigungen(product, tenant) = Rollen des Benutzers im Produkt
 ```
 
 - **R8.1. Berechtigungen sind produktspezifisch** (`IRole::GetProductId`, `IPrincipal::GetRoles(productId)`, `GetPermissions(productId)`). Der Server bestimmt das Anfrageprodukt anhand seiner Konfiguration, nicht der Client (13.13). Rollen aus einem anderen Produkt öffnen keine Befehle dieses Produkts.
-- **R8.2. Organisation (Tenant).** Für eine Organisation werden nur ihr **zugeordnete** Rollen, Gruppen und Berechtigungen berücksichtigt; bei „keine Organisation“ nur nicht zugeordnete (globale). Eine Elternrolle/-gruppe aus einer anderen Organisation gewährt nichts. Eine delegierte Rolle (Cross-Org-Delegation) zählt nur, wenn ihr Produkt übereinstimmt (`imtauthgql::AdaptUserForTenant`, `GetEffectiveUserPermissions`, `GetTenantUserPermissions`). Dies gilt auch bei Befehlsprüfungen, einschließlich in Puma selbst (13.14).
+- **R8.2. Organisation (Tenant).** Für eine Organisation werden nur ihr **zugeordnete** Rollen, Gruppen und Berechtigungen berücksichtigt; bei „keine Organisation“ nur die an keine Organisation gebundenen (globale und persönliche). Eine Elternrolle/-gruppe aus einer anderen Organisation gewährt nichts. Eine delegierte Rolle (Cross-Org-Delegation) zählt nur, wenn ihr Produkt übereinstimmt (`imtauthgql::AdaptUserForTenant`, `GetEffectiveUserPermissions`, `GetTenantUserPermissions`). Dies gilt auch bei Befehlsprüfungen, einschließlich in Puma selbst (13.14).
 - **R8.3. Zyklen in Rollen und Gruppen sind verboten:** Eine Elternrolle/-gruppe, die einen Zyklus schließt, wird mit Fehler abgelehnt (`CreatesRoleCycle`, `CreatesGroupCycle`).
 - **R8.4. Verbote (`prohibitions`)** werden gespeichert, aber bei der Berechnung von Berechtigungen **nicht angewendet** (13.8). Nicht verwenden.
 - **R8.5.** Für entfernte Verbraucher (ProLife usw.) werden aus Rollen stammende Berechtigungen in einer serialisierbaren Benutzerkopie **materialisiert** (`CUserCollectionControllerComp::CreateAdaptedObjectData`); andernfalls hat ein PAT-Benutzer ohne Rollen keine Berechtigungen.
@@ -346,18 +360,26 @@ Berechtigungen(product, tenant) = Rollen des Benutzers im Produkt
 
 **Organisationen (Tenants).**
 - `ITenantInfo::GetTenantPermissions()` ist der **scope**, die Obergrenze: die Produktberechtigungen, die der Organisation zur Verfügung stehen. Innerhalb der Organisation wirkt nichts außerhalb des scope, **ein leerer scope gewährt nichts** (`imtgql::CollectImpliedPermissions`).
-- **Nur der Ersteller** der Organisation (`CreatorId`) setzt den scope, in `UpdateTenant` und bei jedem Speichern eines bestehenden Organisationsdokuments (`CTenantDocumentValidatorComp`): Der Validator vergleicht den übermittelten scope mit den gespeicherten Daten und prüft den authentifizierten Operationsinhaber, sodass ein Inhaber widerrufene Berechtigungen nicht mit einem veralteten Snapshot, auch nicht über Undo/Redo, wiederherstellen kann. Der Editor erhält `canEditTenantPermissions` und für eine Unterorganisation den scope des Elternteils `parentTenantPermissions`.
-- **Der Inhaber** hält den gesamten scope als Berechtigungen (Abschnitt 9) und sieht ihn nur lesend.
+- **Der Ersteller** der Organisation (`CreatorId`), der Superuser und in einer Unterorganisation ihr Inhaber setzen den scope (`imtauth::IsTenantPermissionScopeEditor`; den scope einer Unterorganisation begrenzt das Elternteil, der Inhaber einer Stammorganisation ändert ihn nicht), in `UpdateTenant` und bei jedem Speichern eines bestehenden Organisationsdokuments (`CTenantDocumentValidatorComp`): Der Validator vergleicht den übermittelten scope mit den gespeicherten Daten und prüft den authentifizierten Operationsinhaber, sodass der Inhaber einer Stammorganisation widerrufene Berechtigungen nicht mit einem veralteten Snapshot, auch nicht über Undo/Redo, wiederherstellen kann. Der Editor erhält `canEditTenantPermissions` und für eine Unterorganisation den scope des Elternteils `parentTenantPermissions`.
+- **Der Inhaber** hält den gesamten scope als Berechtigungen (Abschnitt 9); in einer Stammorganisation sieht er ihn nur lesend, in einer Unterorganisation ändert er ihn innerhalb des Eltern-scope.
 - **Anlegen.** Eine Organisation legt der Superuser oder ein Benutzer mit `/OrganizationManagement/Add` an (`imtauthgql::CanCreateOrganization`, in `CreateTenant` und im Dokumentdienst `Tenants`). Eine aus einer anderen Organisation heraus angelegte Organisation ist deren Kind: das Elternteil wird nicht gewählt, es ist die Organisation des Kontexts (ein abweichendes `parentTenantId` wird abgelehnt), und `/OrganizationManagement/Add` muss auch im Eltern-scope liegen. Der scope einer Unterorganisation ist eine Teilmenge des Eltern-scope: „Permission '%1' is not available to the parent organization“; geprüft bei jeder Änderung des scope und bei jedem Speichern des Dokuments (`CTenantDocumentValidatorComp`). `CreateTenant` gibt einer Unterorganisation den Standardsatz, gekürzt auf den Eltern-scope.
 - **Kaskade.** Das Einschränken eines scope kürzt den scope aller Nachkommen (`ITenantManager::SetTenantPermissions`).
 - **Standard-scope** einer über `CreateTenant` angelegten Stammorganisation: die Blätter `/Administration/{Users, Roles, Groups}/{ViewPage, View, Edit/Add, Edit/Change, Edit/Remove, Revisions/View}` (`CTenantManagerComp`).
 - **Die Seite „Organisationen“** ist sichtbar, sobald es mindestens eine Organisation oder eine offene Einladung gibt, außerhalb jeder Organisation auch für Inhaber von `/OrganizationManagement/Add`: der Server fügt `/OrganizationManagement/{ViewPage, View}` innerhalb einer Organisation den Mitgliedern, dem Inhaber und dem Ersteller hinzu, außerhalb jeder Organisation einem Mitglied irgendeiner Organisation, einem Eingeladenen und einem Benutzer, der Organisationen anlegen darf (`CAuthenticationManagerComp::HasOrganizationAccess`). Auf Produktservern (ohne Mitgliedschaftsmanager) außerhalb jeder Organisation nur Inhabern von `Add` (13.30).
-- **Cache.** scope, Inhaberkennzeichen und Organisationszugang werden für `TenantDataCacheLifetime` (standardmäßig 10 s) am Token zwischengespeichert: Änderungen erreichen offene Sitzungen spätestens nach dieser Zeit.
+- **Cache.** scope, Inhaberkennzeichen und Organisationszugang werden für `TenantDataCacheLifetime` (standardmäßig 10 s) am Token zwischengespeichert: eine Änderung eines Zugriffsmodells (`AccessModels`: Benutzer, Rollen, Gruppen, Mitgliedschaften, Organisationen) verwirft ihn sofort, die Lebensdauer begrenzt nur Änderungen, von denen der Server nicht erfährt. Ein Produktserver verwirft seine Caches der Benutzer, Rollen und Gruppen des Autorisierungsservers, wenn eine Änderung über ihn läuft. Die Sitzung erfährt eine Änderung ihres Zugriffs (`OnAccessChanged`) und liest ihre Rechte neu.
 - Eine Organisationsrolle darf nur Berechtigungen aus dieser Liste enthalten (`CRoleDocumentValidatorComp`: „Permission '%1' is not allowed for tenant“).
 - Organisationsberechtigungen müssen mit Requirements übereinstimmen: Beim Hinzufügen einer Berechtigung ergänzt der Editor selbst die Blätter, die sie einschließt. Andernfalls würde `ChangeUser` ohne `ViewUsers` Änderungen ohne Anzeige ermöglichen.
 - `GetProductPermissions(productId, tenantId)` gibt den auf Organisationsberechtigungen beschränkten Baum zurück; `GetUserPermissions(productId)` liefert die Berechtigungen des aktuellen Benutzers (Superuser erhalten den gesamten Baum).
 - „Globale“ Berechtigungen in der Autorisierungsantwort sind Benutzerberechtigungen, die zu keiner Organisation gehören, in der der Benutzer Mitglied ist (`CalculateGlobalPermissions`).
 - Organisationsverwaltung verwendet einen eigenen Baum (R3.6); Eigentümer/Ersteller gelten als Organisationsadministratoren.
+
+**Persönlicher Bereich (Daten außerhalb jeder Organisation).**
+- Außerhalb jeder Organisation ist der Benutzer der Mandant seiner Daten: ein von ihm erstelltes Dokument wird in `TenantEntityBindings` an seine Benutzer-ID mit `TenantType` = 1 (`imtbase::TT_USER`; Organisationen haben 0) gebunden. Jeder Benutzer sieht nur seine eigenen Dokumente, in Listen und per ID; auch Organisationen sehen sie nicht. `imtgql::GetDataTenantId` wählt den Mandanten: die Organisation der Sitzung, sonst den Benutzer; ein Server oder ein anonymer Aufruf außerhalb jeder Organisation hat keinen.
+- Die Sitzung selbst bleibt außerhalb jeder Organisation: Berechtigungen kommen wie bisher aus den globalen Rollen (Abschnitt 8).
+- Der Superuser sieht außerhalb von Organisationen in den Listen alles, was an keine Organisation gebunden ist: die eigenen Dokumente, die persönlichen aller Benutzer und die ungebundenen. Daten von Organisationen sieht er nur in ihnen. Seine eigenen neuen Dokumente bleiben persönlich.
+- Ein persönlicher Bereich teilt keine Dokumente und erhält keine; Freigaben gibt es nur zwischen Organisationen.
+- Die Isolation schaltet ein einziges Delegat-Attribut, `UseTenantEntityBindings`: an — die Sammlung ist nach Organisationen und nach Benutzern isoliert; aus — keine Bindungen (Benutzer). Auch Rollen und Benutzergruppen sind persönlich: außerhalb von Organisationen steht eine Rolle nur in der Liste ihres Erstellers, gewährt ihre Berechtigungen aber allen, denen sie zugewiesen ist: außerhalb von Organisationen zählt jede Rolle und Gruppe, die an keine Organisation gebunden ist (`ITenantEntityBindingManager::HasOrganizationBinding`).
+- Dokumente, die vor dieser Regel erstellt wurden, haben keine Bindung: nur der Superuser sieht sie außerhalb von Organisationen in den Listen, per ID lassen sie sich aber von jedem öffnen (`SS_ACCESSIBLE`, wie bei Organisationen).
 
 **Personal Access Tokens.**
 - Token-scopes sind eine Teilmenge der Berechtigungen des **Erstellers**: `HasPermission(wirksame Berechtigungen des Erstellers, scope)`. Ein Superuser kann beliebige scopes vergeben; ein eingeschränktes Token kann kein umfassenderes Token erstellen.
@@ -367,7 +389,7 @@ Berechtigungen(product, tenant) = Rollen des Benutzers im Produkt
 ## 11. Tests
 
 - **Unit-Tests:** `ImtCore/Tests/PermissionRequirementsTest` (25) prüft `HasPermission` (Tabelle in Abschnitt 4, bloße Kennungen) und Requirement-Expansion (Tabellen in Abschnitt 5: vier Abhängigkeitstypen, Transitivität, Zyklen, Organisationsgrenze, Anfrageprodukt und unzulässige Abhängigkeiten). `ImtCore/Tests/PermissionCheckTest` (38) prüft vollständige Serverbefehle (`CheckRequestPermissions`): Identitäten, Deklarationen, alle Requirement-Typen, Produkt und Organisation, `permissionPath`, GUI-Elemente und Revisionen (`CheckRevisionPermissions`). Neue Fälle wurden mutiert getestet: Jeder schlägt fehl, wenn Vergleiche bloßer Kennungen oder Revisionsprüfungen anhand einer Gruppe bzw. einer fremden Sammlung wieder eingeführt werden.
-- **API (Postman):** Puma `TenantApiPostman`, Ordner 20 „Organization permissions by path“ (Organisationsberechtigungen anhand von Pfaden; bloße Kennungen und Gruppen gewähren nichts), Ordner 00D „Organization creators“ (Recht, Organisationen anzulegen) und 23 „Organization permission scope“ (scope vom Ersteller, der Inhaber hält den gesamten scope und kann ihn nicht ändern, Unterorganisation über die API und über das Dokument, ein scope breiter als das Elternteil wird abgelehnt, Kaskade, leerer scope, Sichtbarkeit der Seite durch Einladung); ProLife `ProLifeApiPostman`, Ordner 11 „Permission Model“ (Serverprodukt, PAT-scopes mit Pfaden und bloßen Kennungen, Übereinstimmung der `GetPermissions`-Ergebnisse mit Serverentscheidungen).
+- **API (Postman):** Puma `TenantApiPostman`, Ordner 20 „Organization permissions by path“ (Organisationsberechtigungen anhand von Pfaden; bloße Kennungen und Gruppen gewähren nichts), Ordner 00D „Organization creators“ (Recht, Organisationen anzulegen) und 23 „Organization permission scope“ (scope vom Ersteller, der Inhaber hält den gesamten scope und kann ihn in einer Stammorganisation nicht ändern, der Inhaber einer Unterorganisation ändert ihren scope, Unterorganisation über die API und über das Dokument, ein scope breiter als das Elternteil wird abgelehnt, Kaskade, leerer scope, Sichtbarkeit der Seite durch Einladung); ProLife `ProLifeApiPostman`, Ordner 11 „Permission Model“ (Serverprodukt, PAT-scopes mit Pfaden und bloßen Kennungen, Übereinstimmung der `GetPermissions`-Ergebnisse mit Serverentscheidungen).
 - **Server-API-Tests:** Für jeden geschützten Befehl wird ein Benutzer ohne Berechtigung abgewiesen; bei jedem Requirement schließt die Berechtigung ihr Ziel ein, das Ziel gewährt aber nicht umgekehrt die Quelle.
 - **GUI (`GuiTestKit`).** Keine Matrizen „Berechtigung → Seite“ pflegen: Der Client wird aus den Benutzerberechtigungen aufgebaut, daher fragen Tests den Client direkt ab—`page.isAvailable()`, `page.commands.isAvailable(id)`, `admin.hasSubPage(id)`. Übersprungen wird nur mit `requires(user, permission)` (nicht `!user.can(x)`: „nicht ermittelbar“ bedeutet nicht „keine Berechtigung“).
 - **Benutzer-Fixtures** führen Blätter **so auf, wie der Server sie benennt** (`GetProductPermissions(productId)`). `seed.js` prüft sie gegen den aktuellen Baum; eine veraltete Kennung lässt den Testlauf fehlschlagen. Eingeschlossene Berechtigungen werden nicht in Fixtures aufgeführt, sondern vom Server ergänzt. Liste nicht aus `.acc`/QML ableiten: `EditFeature` in `PagePermissions` ist eine Gruppe, keine vergebbare Berechtigung.

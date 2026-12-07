@@ -1,5 +1,5 @@
 const engine = require('../Core/engine')
-const { defineType } = require('../Core/type')
+const { defineType, makeReadonly } = require('../Core/type')
 const { Item } = require('./Item')
 const { Positioner, relayout } = require('./Positioner')
 
@@ -42,12 +42,18 @@ class Flow extends Positioner {
         }
         this.$write(Item.IMPLICITWIDTH, maxX + right)
         this.$write(Item.IMPLICITHEIGHT, maxY + bottom)
+        this.$mirror(this.$visibleChildren())
         engine.emitArgs(this, Positioner.SIGNAL_positioningComplete, [])
     }
 }
 defineType(Flow, {
-    props: { flow: { kind: 'int', effect: relayout } },
+    props: {
+        flow: { kind: 'int', effect: relayout },
+        layoutDirection: { kind: 'int', effect: (flow) => { engine.emit(flow, Flow.SIGNAL_effectiveLayoutDirectionChanged); relayout(flow) } },
+        effectiveLayoutDirection: { kind: 'int', readonly: true },
+    },
 })
+require('./Positioner').effectiveDirection(Flow)
 Flow.LeftToRight = 0
 Flow.TopToBottom = 1
 
@@ -59,5 +65,9 @@ Flow.TopToBottom = 1
         if((id === Item.WIDTH || id === Item.HEIGHT) && this.$f & engine.COMPLETED) engine.queuePolish(this)
     }
 }
+
+// read-only in Qt, writable in the base class
+makeReadonly(Flow, 'implicitWidth')
+makeReadonly(Flow, 'implicitHeight')
 
 module.exports = { Flow }

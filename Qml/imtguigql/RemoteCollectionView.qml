@@ -5,6 +5,7 @@ import imtcontrols 1.0
 import imtguigql 1.0
 import imtauthgui 1.0
 import imtcolgui 1.0
+import imttaggui 1.0
 import imtbaseImtCollectionSdl 1.0
 
 CollectionView {
@@ -29,6 +30,11 @@ CollectionView {
 
 	// Set when the server offers the Share command: the documents can be shared with related organizations
 	property bool sharingEnabled: false
+
+	// Shows the "Tags" filter (a list of tags with checkboxes) in the filter panel; the collection's SQL delegate must set TaggableEntityType.
+	// With no tag ticked the filter is inactive.
+	property bool showTagsFilter: false
+	property bool tagsFilterReady: false
 
 	signal removed(string objectId)
 	signal collectionChanged(var changeInfo)
@@ -77,6 +83,32 @@ CollectionView {
 
 		root.sharingEnabled = true
 		root.registerFieldFilterDelegate("SharingScope", sharingScopeFilterComp)
+		root.registerFieldFilterDelegate("Contracts", contractFilterComp)
+	}
+
+	function updateTagsFilter(){
+		// Registering the same id twice adds a second delegate, so the previous one is removed first
+		let tagsDelegate = root.filterMenu.getFilterDelegate("Tags")
+		if (tagsDelegate && tagsDelegate.isActive){
+			tagsDelegate.clearFilter(false)
+		}
+		root.unregisterFieldFilterDelegate("Tags")
+
+		if (root.showTagsFilter){
+			root.filterMenu.registerFieldFilterDelegateAfter("Tags", tagsFilterComp, "DocumentState")
+		}
+	}
+
+	onShowTagsFilterChanged: {
+		if (root.tagsFilterReady){
+			root.updateTagsFilter()
+		}
+	}
+
+	function getContractFilter(){
+		let filterDelegate = root.sharingEnabled ? root.filterMenu.getFilterDelegate("Contracts") : null
+
+		return filterDelegate ? filterDelegate.contractFilter : ""
 	}
 
 	function getSharingScope(){
@@ -96,7 +128,8 @@ CollectionView {
 		return headerId !== "" && elements.containsKey(headerId, index) ? String(elements.getData(headerId, index)) : ""
 	}
 
-	function shareDocuments(objectIds, targetTenantIds, accessLevel, validUntil, message){
+	// targetContractIds: the contract of each organization of targetTenantIds, in its order
+	function shareDocuments(objectIds, targetTenantIds, targetContractIds, accessLevel, validUntil, message){
 		let objectNames = []
 		for (let i = 0; i < objectIds.length; i++){
 			let name = ""
@@ -114,6 +147,7 @@ CollectionView {
 		shareDocumentsInput.m_objectIds = objectIds
 		shareDocumentsInput.m_objectNames = objectNames
 		shareDocumentsInput.m_targetTenantIds = targetTenantIds
+		shareDocumentsInput.m_targetContractIds = targetContractIds
 		shareDocumentsInput.m_accessLevel = accessLevel
 		shareDocumentsInput.m_validUntil = validUntil
 		shareDocumentsInput.m_message = message
@@ -150,12 +184,22 @@ CollectionView {
 		}
 	}
 
+	// The dialog is made by the dialog manager: its handler reaches this view by a name of its own, not by "root",
+	// which names another object where the dialog is created
+	QtObject {
+		id: remoteCollectionViewSharing
+
+		function share(objectIds, targetTenantIds, targetContractIds, accessLevel, validUntil, message){
+			root.shareDocuments(objectIds, targetTenantIds, targetContractIds, accessLevel, validUntil, message)
+		}
+	}
+
 	Component {
 		id: shareDocumentDialogComp
 
 		ShareDocumentDialog {
 			onShareRequested: {
-				root.shareDocuments(objectIds, targetTenantIds, accessLevel, validUntil, message)
+				remoteCollectionViewSharing.share(objectIds, targetTenantIds, targetContractIds, accessLevel, validUntil, message)
 			}
 		}
 	}
@@ -164,6 +208,20 @@ CollectionView {
 		id: sharingScopeFilterComp
 
 		SharingScopeFilterDelegate {
+		}
+	}
+
+	Component {
+		id: contractFilterComp
+
+		ContractFilterDelegate {
+		}
+	}
+
+	Component {
+		id: tagsFilterComp
+
+		TagFilterDelegate {
 		}
 	}
 
@@ -206,6 +264,9 @@ CollectionView {
 				let headers = root.getHeaders()
 				if (root.sharingEnabled){
 					headers["sharingScope"] = root.getSharingScope()
+					if (root.getContractFilter() !== ""){
+						headers["contractFilter"] = root.getContractFilter()
+					}
 				}
 
 				return headers;
@@ -214,6 +275,14 @@ CollectionView {
 	}
 
 	Component.onCompleted: {
+		// Deferred, so that the filter panel has registered its Date and Document State filters first
+		Qt.callLater(function(){
+			root.tagsFilterReady = true
+			if (root.showTagsFilter){
+				root.updateTagsFilter()
+			}
+		})
+
 		table.setSortingInfo("timeStamp", "DESC")
 		table.saveWidth.connect(root.tableViewParamsAccepted)
 		Events.subscribeEvent("UpdateAllModels", root.receiveRemoteChanges);
@@ -256,9 +325,25 @@ CollectionView {
 
 	Connections {
 		target: AuthorizationController
+
 		function onTenantSelected(tenantId){
+			subscriptionRefreshTimer.stop()
+			subscriptionRefreshTimer.refreshPending = false
 			root.doUpdateGui()
 		}
+
+		function onTenantSwitchInProgressChanged(){
+			if (!AuthorizationController.tenantSwitchInProgress && subscriptionRefreshTimer.refreshPending)
+				subscriptionRefreshTimer.start()
+		}
+	}
+
+	Timer {
+		id: subscriptionRefreshTimer
+		interval: 1
+		repeat: false
+		property bool refreshPending: false
+		onTriggered: root.refreshFromSubscription()
 	}
 
 	Component {
@@ -316,16 +401,25 @@ CollectionView {
 	}
 
 	function handleSubscription(dataModel, changeInfo) {
-		if (changeInfo && changeInfo.valid && changeInfo.isLocalChange) {
-			root.doUpdateGui()
-		} else if (changeInfo && changeInfo.valid && changeInfo.isRemoteChange) {
-			if (root.showRemoteChangesAlert)
-				root.hasRemoteChanges = true
-			else
-				root.doUpdateGui()
-		} else {
-			root.doUpdateGui()
+		if (changeInfo && changeInfo.valid && changeInfo.isRemoteChange && !changeInfo.isLocalChange && root.showRemoteChangesAlert) {
+			root.hasRemoteChanges = true
+			return
 		}
+
+		root.scheduleSubscriptionRefresh()
+	}
+
+	function scheduleSubscriptionRefresh(){
+		subscriptionRefreshTimer.refreshPending = true
+		subscriptionRefreshTimer.start()
+	}
+
+	function refreshFromSubscription(){
+		if (AuthorizationController.tenantSwitchInProgress)
+			return
+
+		subscriptionRefreshTimer.refreshPending = false
+		root.doUpdateGui()
 	}
 
 	RemoteCollectionChangeListener {
@@ -344,7 +438,7 @@ CollectionView {
 		}
 
 		onRefreshRequired: {
-			root.doUpdateGui()
+			root.scheduleSubscriptionRefresh()
 		}
 
 		onInserted: {

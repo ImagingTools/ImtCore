@@ -20,6 +20,7 @@ FilterPanelDecorator 1.0 Panels/FilterPanelDecorator.qml
 MenuPanel 1.0 Panels/MenuPanel.qml
 MenuPanelButton 1.0 Panels/MenuPanelButton.qml
 MenuPanelButtonDecorator 1.0 Panels/MenuPanelButtonDecorator.qml
+MenuPanelGroupHeader 1.0 Panels/MenuPanelGroupHeader.qml
 SubMenuPanelButtonDecorator 1.0 Panels/SubMenuPanelButtonDecorator.qml
 TabDelegate 1.0 Panels/TabDelegate.qml
 TabPanel 1.0 Panels/TabPanel.qml
@@ -117,6 +118,7 @@ ParamController 1.0 Params/ParamController.qml
 ParamsSetController 1.0 Params/ParamsSetController.qml
 DoubleParamEditor 1.0 Params/DoubleParamEditor.qml
 ConstrainedDoubleParamEditor 1.0 Params/ConstrainedDoubleParamEditor.qml
+ConstrainedIntegerParamEditor 1.0 Params/ConstrainedIntegerParamEditor.qml
 IntegerParamEditor 1.0 Params/IntegerParamEditor.qml
 EnableableParamEditor 1.0 Params/EnableableParamEditor.qml
 ServerConnectionParamEditor 1.0 Params/ServerConnectionParamEditor.qml

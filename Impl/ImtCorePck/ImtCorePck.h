@@ -42,6 +42,7 @@
 #include <imtbase/CTableViewParam.h>
 #include <imtbase/CModelUpdateBridgeComp.h>
 #include <imtbase/CDelegatedUrlParamComp.h>
+#include <imtbase/CTextStoredNumericParamComp.h>
 #include <imtbase/CNumericParamSummaryRepresentationControllerComp.h>
 #include <imtbase/CSelectionParamSummaryRepresentationControllerComp.h>
 #include <imtbase/CComplexCollectionFilter.h>
@@ -50,6 +51,8 @@
 #include <imtbase/CApplicationInfoControllerComp.h>
 #include <imtbase/CApplicationInfoDelegatorComp.h>
 #include <imtbase/COrderedObjectCollectionProxyComp.h>
+#include <imtbase/CCollectionStorageResolverComp.h>
+#include <imtbase/CStorageResolverRegistryComp.h>
 
 
 /**
@@ -110,6 +113,7 @@ typedef icomp::TModelCompWrap<
 						iser::ISerializable>> TableViewParam;
 typedef ibase::TModelObserverCompWrap<imtbase::CModelUpdateBridgeComp> ModelUpdateBridge;
 typedef icomp::TModelCompWrap<imtbase::CDelegatedUrlParamComp> DelegatedUrlParam;
+typedef icomp::TModelCompWrap<imtbase::CTextStoredNumericParamComp> TextStoredNumericParam;
 typedef imtbase::CSelectionParamSummaryRepresentationControllerComp SelectionParamSummaryRepresentationController;
 typedef icomp::TModelCompWrap<icomp::TMakeComponentWrap<imtbase::CComplexCollectionFilter, imtbase::IComplexCollectionFilter, iser::ISerializable>> ComplexCollectionFilter;
 typedef icomp::TModelCompWrap<icomp::TMakeComponentWrap<imtbase::CCollectionFilter, imtbase::ICollectionFilter, iser::ISerializable>> CollectionFilter;
@@ -117,6 +121,8 @@ typedef icomp::TModelCompWrap<imtbase::CDelegatedParamsSetComp> DelegatedParamsS
 typedef icomp::TModelCompWrap<imtbase::CApplicationInfoControllerComp> ApplicationInfoController;
 typedef imtbase::CApplicationInfoDelegatorComp ApplicationInfoDelegator;
 typedef icomp::TModelCompWrap<imtbase::COrderedObjectCollectionProxyComp> OrderedObjectCollectionProxy;
+using CollectionStorageResolver		= imtbase::CCollectionStorageResolverComp;
+using StorageResolverRegistry		= imtbase::CStorageResolverRegistryComp;
 
 
 } // namespace ImtCorePck

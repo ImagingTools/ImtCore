@@ -14,6 +14,7 @@ import imtauthUsersSdl 1.0
 import imtauthRoleCollectionDocumentServiceSdl 1.0
 import imtauthGroupCollectionDocumentServiceSdl 1.0
 import imtauthUserCollectionDocumentServiceSdl 1.0
+import imtauthAuthorizationSdl 1.0
 import imtauthgui 1.0
 
 /**
@@ -98,6 +99,7 @@ QtObject {
 
 	property var organizationPermissions: root.__permissionsProvider ? root.__permissionsProvider.organizationPermissions : []
 	property var memberOrganizationPermissions: root.__permissionsProvider ? root.__permissionsProvider.memberOrganizationPermissions : []
+	property var administratorOrganizationPermissions: root.__permissionsProvider ? root.__permissionsProvider.administratorOrganizationPermissions : []
 	signal organizationPermissionsReceived()
 
 	function setRolePermissionsTenantId(tenantId) {
@@ -720,6 +722,73 @@ QtObject {
 
 				function onAssignmentsChanged(){
 					userReprController.assignmentsRefresher.request()
+				}
+
+				function onUnlockAccountRequested(){
+					userReprController.unlockUserInput.m_login = userReprController.representationModel.m_username
+					userReprController.view.setAccountUnlocking(true)
+					userReprController.unlockUserRequest.send(userReprController.unlockUserInput)
+				}
+
+				function onResetMfaRequested(){
+					userReprController.resetUserMfaInput.m_userId = userReprController.representationModel.m_id
+					userReprController.resetUserMfaRequest.send(userReprController.resetUserMfaInput)
+				}
+			}
+
+			property ResetUserMfaInput resetUserMfaInput: ResetUserMfaInput {}
+
+			// The second factor is not part of the document: nothing is read again.
+			property GqlSdlRequestSender resetUserMfaRequest: GqlSdlRequestSender {
+				permissionPath: root.permissionPath
+				gqlCommandId: ImtauthAuthorizationSdlCommandIds.s_resetUserMfa
+				requestType: 1
+				sdlObjectComp: Component {
+					MfaResultPayload {
+						onFinished: {
+							if (m_ok){
+								PopupManager.addSuccessMessage(qsTr("Two-factor authentication has been reset"), true)
+							}
+							else{
+								PopupManager.addErrorMessage(m_message !== "" ? m_message : qsTr("Two-factor authentication could not be reset"), true)
+							}
+						}
+					}
+				}
+
+				function onError(message, type){
+					PopupManager.addErrorMessage(message, true)
+				}
+			}
+
+			property UnlockUserInput unlockUserInput: UnlockUserInput {}
+
+			// The lock is not part of the document: the representation is read again to show that it is gone.
+			property GqlSdlRequestSender unlockUserRequest: GqlSdlRequestSender {
+				permissionPath: root.permissionPath
+				gqlCommandId: ImtauthUsersSdlCommandIds.s_unlockUser
+				requestType: 1
+				sdlObjectComp: Component {
+					UnlockUserPayload {
+						onFinished: {
+							if (userReprController.view)
+								userReprController.view.setAccountUnlocking(false)
+
+							if (m_success){
+								PopupManager.addSuccessMessage(qsTr("The account has been unlocked"), true)
+								userReprController.updateRepresentationFromDocument()
+							}
+							else{
+								PopupManager.addErrorMessage(m_message !== "" ? m_message : qsTr("The account could not be unlocked"), true)
+							}
+						}
+					}
+				}
+
+				function onError(message, type){
+					if (userReprController.view)
+						userReprController.view.setAccountUnlocking(false)
+					PopupManager.addErrorMessage(message, true)
 				}
 			}
 

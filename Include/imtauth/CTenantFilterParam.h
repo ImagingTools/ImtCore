@@ -18,8 +18,8 @@ public:
 	// reimplemented (imtauth::ITenantFilterParam)
 	virtual QByteArray GetTenantId() const override;
 	virtual void SetTenantId(const QByteArray& tenantId) override;
-	virtual QByteArray GetOwnerId() const override;
-	virtual void SetOwnerId(const QByteArray& ownerId) override;
+	virtual imtbase::TenantType GetTenantType() const override;
+	virtual void SetTenantType(imtbase::TenantType tenantType) override;
 	virtual TenantFilterMode GetFilterMode() const override;
 	virtual void SetFilterMode(TenantFilterMode mode) override;
 	virtual SharingScope GetSharingScope() const override;
@@ -32,6 +32,13 @@ public:
 	virtual QByteArrayList GetShareOwnerTenantIds() const override;
 	virtual bool IsShareOwnerRestrictionEnabled() const override;
 	virtual void SetShareOwnerTenantIds(const QByteArrayList& tenantIds, bool restrictionEnabled) override;
+	virtual QByteArrayList GetEffectiveShareKeys() const override;
+	virtual bool IsShareKeyRestrictionEnabled() const override;
+	virtual void SetEffectiveShareKeys(const QByteArrayList& shareKeys, bool restrictionEnabled) override;
+	virtual bool IsShareDistributor() const override;
+	virtual void SetShareDistributor(bool isDistributor) override;
+	virtual QByteArrayList GetDefaultDistributedShareKeys() const override;
+	virtual void SetDefaultDistributedShareKeys(const QByteArrayList& shareKeys) override;
 	virtual int GetSharesRevision() const override;
 	virtual void SetSharesRevision(int revision) override;
 
@@ -46,7 +53,7 @@ public:
 
 private:
 	QByteArray m_tenantId;
-	QByteArray m_ownerId;
+	imtbase::TenantType m_tenantType;
 	TenantFilterMode m_filterMode;
 	SharingScope m_sharingScope;
 	IDocumentShareInfo::AccessLevel m_minimumAccessLevel;
@@ -54,6 +61,10 @@ private:
 	bool m_isGroupRestrictionEnabled;
 	QByteArrayList m_shareOwnerTenantIds;
 	bool m_isShareOwnerRestrictionEnabled;
+	QByteArrayList m_effectiveShareKeys;
+	bool m_isShareKeyRestrictionEnabled;
+	bool m_isShareDistributor;
+	QByteArrayList m_defaultDistributedShareKeys;
 	int m_sharesRevision;
 };
 

@@ -25,6 +25,12 @@ TestCase {
 		}
 	}
 
+	Component {
+		id: contractsClientComp
+
+		ContractsApiClient {}
+	}
+
 	// What GetTenantRepresentation brings for the organization the user created
 	Component {
 		id: representationComp
@@ -122,6 +128,18 @@ TestCase {
 		verify(context.pageView.getIndexById("Members") >= 0, "The pages of an existing organization are listed")
 	}
 
+	function test_contractLinkWaitsForTheOrganization(){
+		let context = openEditor()
+		context.editor.contractsApiClient = createTemporaryObject(contractsClientComp, testCase)
+		context.editor.contractToOpenId = "contract-id"
+		compare(context.pageView.getIndexById("Contracts"), -1)
+
+		context.model.copyFrom(createTemporaryObject(representationComp, testCase))
+		tryVerify(function(){ return context.pageView.getPageById("Contracts") !== null })
+		compare(context.pageView.currentIndex, context.pageView.getIndexById("Contracts"))
+		compare(context.pageView.getPageById("Contracts").contractToOpenId, "contract-id")
+	}
+
 	// A re-read after a notification brings the same organization: the page the user works in stays
 	function test_sameRepresentationKeepsTheShownPage(){
 		let context = openEditor()
@@ -170,13 +188,13 @@ TestCase {
 
 		let page = openPageEditor(context, "Members")
 		compare(context.host.headers.length, 2)
-		compare(context.host.headers[0], "section:Members")
+		compare(context.host.headers[0], "section:Members and invitations")
 		compare(context.host.headers[1], "editor:" + page.editorTitle)
 		verify(context.editor.canNavigateBack())
 
 		context.editor.navigateBack()
 		verify(!page.editorOpen)
-		compare(context.host.headers, ["section:Members"])
+		compare(context.host.headers, ["section:Members and invitations"])
 		verify(!context.editor.canNavigateBack())
 	}
 
@@ -207,18 +225,20 @@ TestCase {
 		context.editor.navigateToHeader("tenant-document-id")
 
 		verify(!page.editorOpen)
-		compare(context.pageView.currentIndex, 0)
+		// The first section is the first page of the Organization group
+		compare(context.pageView.currentIndex, context.pageView.getIndexById("General"))
+		verify(context.pageView.getIndexById("General") >= 0)
 	}
 
 	// Leaving the organization closes the editors of all sections, each shown while it is closed
 	function test_leaveClosesTheEditorsOfAllSections(){
 		let context = openHostedEditor()
 		let members = openPageEditor(context, "Members")
-		let grants = openPageEditor(context, "CrossOrgGrants")
+		let roles = openPageEditor(context, "Roles")
 		context.pageView.activatePage(0)
 		let shown = []
 		members.editorOpenChanged.connect(function(){ shown.push("Members:" + context.pageView.currentIndex) })
-		grants.editorOpenChanged.connect(function(){ shown.push("CrossOrgGrants:" + context.pageView.currentIndex) })
+		roles.editorOpenChanged.connect(function(){ shown.push("Roles:" + context.pageView.currentIndex) })
 		let answers = []
 
 		context.editor.requestLeave(function(left){
@@ -227,8 +247,8 @@ TestCase {
 
 		compare(answers, [true])
 		verify(!members.editorOpen)
-		verify(!grants.editorOpen)
-		compare(shown, ["Members:" + context.pageView.getIndexById("Members"), "CrossOrgGrants:" + context.pageView.getIndexById("CrossOrgGrants")])
+		verify(!roles.editorOpen)
+		compare(shown, ["Members:" + context.pageView.getIndexById("Members"), "Roles:" + context.pageView.getIndexById("Roles")])
 	}
 
 	// The pages are not rebuilt under an open editor: that would drop its changes

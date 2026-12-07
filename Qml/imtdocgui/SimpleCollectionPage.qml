@@ -21,6 +21,8 @@ import imtcontrols 1.0
  *     fetch/fetchMore/retry and reflects its loading and error state.
  *   - `listModel` - a model the subclass builds and refreshes itself. Note
  *     that `refresh()` does nothing in this mode; the subclass owns reloading.
+ *     An array of rows is filtered by the text of the filter in its columns,
+ *     unless the subclass filters it itself (`filtersListModel: false`).
  *
  * It also implements the `actionHandler` interface expected by
  * SimpleCollectionItemDelegateBase (canManage/canEdit/canDelete, openEdit,
@@ -59,6 +61,8 @@ ViewBase {
 	property var columnDelegateComponents: []
 	property Component headerButtonsComponent: null
 	property Component customEditorComponent: null
+	// A dialog creates and edits the items instead of an editor page; it is opened with {"itemId": id}, "" for a new item
+	property Component editorDialogComponent: null
 	property bool showCreateButton: true
 	property var managePermissionIds: []
 	property var createPermissionIds: []
@@ -68,7 +72,10 @@ ViewBase {
 	// The editor that shows this page's headers in its own header (TenantEditor); null shows them here.
 	// It is told by updateSubHeaders() when editorOpen or editorTitle change.
 	property var headerHost: null
-	readonly property bool editorOpen: !root.__onListPage
+	// The editor that shows the create/edit editor of this page over its own sections (TenantEditor); null opens it in this page.
+	// It provides openSectionEditor(editorComponent) returning the editor and closeSectionEditor(editor).
+	property var editorHost: null
+	readonly property bool editorOpen: !root.__onListPage || root.__hostedEditor !== null
 	// Title of the open create/edit editor, empty on the list
 	property string editorTitle: ""
 
@@ -196,6 +203,12 @@ ViewBase {
 	property string __editItemId: ""
 	property bool __isCreating: false
 	property var __activeShellView: null
+	// The editor shown by editorHost
+	property var __hostedEditor: null
+
+	Component.onDestruction: {
+		root.__closeHostedEditor()
+	}
 
 	// Public - read by actionHandler consumers such as SimpleCollectionItemDelegateBase.
 	readonly property bool canManage: stateManager
@@ -226,7 +239,29 @@ ViewBase {
 	property bool __refreshPending: false
 
 	// Exactly one of listModel/dataProvider should be set; listModel wins if both are (see __warnIfMisconfigured).
-	readonly property var effectiveModel: root.listModel ? root.listModel : root.__listItems
+	readonly property var effectiveModel: root.listModel ? root.__filteredList(root.listModel, root.__lastFilterText) : root.__listItems
+
+	// False when the subclass applies the filter to its listModel itself
+	property bool filtersListModel: true
+
+	// The rows of an array whose shown columns contain the text; a ListModel is left as it is
+	function __filteredList(model, text) {
+		var lowerText = text ? text.trim().toLowerCase() : ""
+		if (!root.filtersListModel || lowerText === "" || model.count !== undefined || model.length === undefined)
+			return model
+		var result = []
+		for (var i = 0; i < model.length; i++) {
+			var row = model[i]
+			for (var c = 0; c < root.columnIds.length; c++) {
+				var value = row ? row[root.columnIds[c]] : undefined
+				if (value !== undefined && value !== null && String(value).toLowerCase().indexOf(lowerText) >= 0) {
+					result.push(row)
+					break
+				}
+			}
+		}
+		return result
+	}
 
 	function __findItemById(id) {
 		var items = root.effectiveModel
@@ -283,6 +318,7 @@ ViewBase {
 
 	// --- stack navigation helpers ---
 	function __resetStackToList() {
+		root.__closeHostedEditor()
 		stackViewHeader.popHeader()
 		collectionStackView.previous()
 		while (collectionStackView.count > 1)
@@ -290,19 +326,37 @@ ViewBase {
 	}
 
 	function __clearExtraPages() {
+		root.__closeHostedEditor()
 		while (collectionStackView.count > 1)
 			collectionStackView.removePage(collectionStackView.count - 1)
 	}
 
+	function __closeHostedEditor() {
+		if (!root.__hostedEditor)
+			return
+		var editor = root.__hostedEditor
+		root.__hostedEditor = null
+		if (root.editorHost)
+			root.editorHost.closeSectionEditor(editor)
+	}
+
 	function __pushEditorPage() {
-		if (root.documentManager)
-			collectionStackView.addPage(editorViewComponent)
-		else if (root.customEditorComponent)
-			collectionStackView.addPage(customEditorWrapperComponent)
+		var editorComponent = root.documentManager ? editorViewComponent : (root.customEditorComponent ? customEditorWrapperComponent : null)
+		if (!editorComponent)
+			return
+		if (root.editorHost) {
+			root.__hostedEditor = root.editorHost.openSectionEditor(editorComponent)
+			return
+		}
+		collectionStackView.addPage(editorComponent)
 		collectionStackView.next()
 	}
 
 	function openCreate() {
+		if (root.editorDialogComponent) {
+			ModalDialogManager.openDialog(root.editorDialogComponent, {"itemId": ""})
+			return
+		}
 		__clearExtraPages()
 		root.__isCreating = true
 		root.editorTitle = qsTr("Create New %1").arg(root.entityName)
@@ -313,7 +367,7 @@ ViewBase {
 	// A double-clicked row of the table; pages with rows that are not documents override it
 	function openItem(itemId) {
 		var item = root.__findItemById(itemId)
-		if (item && root.canEdit && (root.documentManager || root.customEditorComponent))
+		if (item && root.canEdit && (root.documentManager || root.customEditorComponent || root.editorDialogComponent))
 			root.__openEdit(itemId, item.title || item.id || "", item.description || "")
 	}
 
@@ -322,6 +376,10 @@ ViewBase {
 	}
 
 	function __openEdit(itemId, itemName, itemDescription) {
+		if (root.editorDialogComponent) {
+			ModalDialogManager.openDialog(root.editorDialogComponent, {"itemId": itemId})
+			return
+		}
 		root.__editItemId = itemId
 		root.__isCreating = false
 		__clearExtraPages()
@@ -586,13 +644,15 @@ ViewBase {
 	Component {
 		id: customEditorWrapperComponent
 
+		// Centered in its own width: editorHost shows it wider than this page
 		Item {
+			id: customEditorWrapper
+
 			Loader {
 				anchors.top: parent.top
 				anchors.bottom: parent.bottom
-				anchors.left: parent.left
-				anchors.leftMargin: root.contentLeftMargin
-				width: root.contentWidth
+				anchors.horizontalCenter: parent.horizontalCenter
+				width: Math.min(customEditorWrapper.width - Style.marginXL * 2, Style.contentWidthMax)
 
 				sourceComponent: root.customEditorComponent
 			}

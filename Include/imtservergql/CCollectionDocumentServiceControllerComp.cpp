@@ -128,7 +128,7 @@ CDM::CDocumentInfo CCollectionDocumentServiceControllerComp::OnOpenDocument(
 
 	const auto& arguments = openDocumentRequest.GetRequestedArguments();
 	if (!arguments.input.has_value()){
-		Q_ASSERT(false);
+		errorMessage = QStringLiteral("The input is required");
 		return retVal;
 	}
 
@@ -197,7 +197,7 @@ CDM::CDocumentInfo CCollectionDocumentServiceControllerComp::OnGetDocumentName(
 
 	const auto& arguments = getDocumentNameRequest.GetRequestedArguments();
 	if (!arguments.input.has_value()){
-		Q_ASSERT(false);
+		errorMessage = QStringLiteral("The input is required");
 		return retVal;
 	}
 
@@ -250,7 +250,7 @@ CDM::CDocumentOperationStatus CCollectionDocumentServiceControllerComp::OnSetDoc
 
 	const auto& arguments = setDocumentNameRequest.GetRequestedArguments();
 	if (!arguments.input.has_value()){
-		Q_ASSERT(false);
+		errorMessage = QStringLiteral("The input is required");
 		return retVal;
 	}
 	auto documentId = arguments.input;
@@ -309,7 +309,7 @@ CDM::CDocumentOperationStatus CCollectionDocumentServiceControllerComp::OnSaveDo
 
 	const auto& arguments = saveDocumentRequest.GetRequestedArguments();
 	if (!arguments.input.has_value()){
-		Q_ASSERT(false);
+		errorMessage = QStringLiteral("The input is required");
 		return retVal;
 	}
 	auto saveDocumentInput = arguments.input;
@@ -344,7 +344,7 @@ CDM::CDocumentOperationStatus CCollectionDocumentServiceControllerComp::OnSaveDo
 		}
 
 		istd::TDelPtr<imtbase::IOperationContext> operationContextPtr;
-		operationContextPtr.SetPtr(CreateOperationContextFromGqlRequest(gqlRequest));
+		operationContextPtr.SetPtr(CreateRequestOperationContext(gqlRequest));
 
 		if (operationContextPtr.IsValid()){
 			GenerateDocumentChanges(userId, *saveDocumentInput->documentId, *operationContextPtr);
@@ -355,6 +355,9 @@ CDM::CDocumentOperationStatus CCollectionDocumentServiceControllerComp::OnSaveDo
 		taskParams.documentId = *saveDocumentInput->documentId;
 		taskParams.documentName = *saveDocumentInput->documentName;
 		taskParams.operationContextPtr = operationContextPtr.GetPtr();
+		if (gqlRequest.GetRequestContext() != nullptr){
+			taskParams.languageId = gqlRequest.GetRequestContext()->GetLanguageId();
+		}
 		QByteArray taskId = m_documentManagerCompPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_SAVE, taskParams);
 		imtdoc::IDocumentService::TaskResult taskResult = m_documentManagerCompPtr->WaitForTaskFinished(taskId);
 		QString saveErrorMessage = taskResult.errorMessage;
@@ -410,7 +413,7 @@ CDM::CDocumentOperationStatus CCollectionDocumentServiceControllerComp::OnCloseD
 
 	const auto& arguments = closeDocumentRequest.GetRequestedArguments();
 	if (!arguments.input.has_value()){
-		Q_ASSERT(false);
+		errorMessage = QStringLiteral("The input is required");
 		return retVal;
 	}
 	auto documentId = arguments.input;
@@ -476,7 +479,7 @@ sdl::V1_0::imtbase::CUndoInfo CCollectionDocumentServiceControllerComp::OnGetUnd
 
 	const auto& arguments = getUndoInfoRequest.GetRequestedArguments();
 	if (!arguments.input.has_value()){
-		Q_ASSERT(false);
+		errorMessage = QStringLiteral("The input is required");
 		return retVal;
 	}
 	auto documentId = arguments.input;
@@ -715,7 +718,7 @@ sdl::V1_0::imtbase::CUndoStatus CCollectionDocumentServiceControllerComp::OnRese
 
 	const auto& arguments = resetUndoRequest.GetRequestedArguments();
 	if (!arguments.input.has_value()){
-		Q_ASSERT(false);
+		errorMessage = QStringLiteral("The input is required");
 		return retVal;
 	}
 	auto documentId = arguments.input;
@@ -785,32 +788,6 @@ bool CCollectionDocumentServiceControllerComp::IsRequestSupported(const imtgql::
 
 // private methods
 
-imtbase::IOperationContext* CCollectionDocumentServiceControllerComp::CreateOperationContextFromGqlRequest(const ::imtgql::CGqlRequest& gqlRequest) const
-{
-	const imtgql::IGqlContext* requestContextPtr = gqlRequest.GetRequestContext();
-	if (requestContextPtr == nullptr){
-		return nullptr;
-	}
-
-	const imtauth::CIdentifiableUserInfo* userInfoPtr = dynamic_cast<const imtauth::CIdentifiableUserInfo*>(requestContextPtr->GetUserInfo());
-
-	istd::TDelPtr<imtbase::COperationContext> operationContextPtr;
-	operationContextPtr.SetPtr(new imtbase::COperationContext);
-
-	if (userInfoPtr != nullptr){
-		imtbase::IOperationContext::IdentifableObjectInfo objectInfo;
-		objectInfo.id = userInfoPtr->GetObjectUuid();
-		objectInfo.name = userInfoPtr->GetName();
-		operationContextPtr->SetOperationOwnerId(objectInfo);
-	}
-
-	QByteArray tenantId = requestContextPtr->GetTenantId();
-	operationContextPtr->SetTenantId(tenantId);
-
-	return operationContextPtr.PopPtr();
-}
-
-
 bool CCollectionDocumentServiceControllerComp::CheckObjectAccess(
 			const ::imtgql::CGqlRequest& gqlRequest,
 			const QByteArray& objectId,
@@ -856,14 +833,7 @@ QByteArray CCollectionDocumentServiceControllerComp::GetCollectionObjectId(const
 		return QByteArray();
 	}
 
-	const imtdoc::IDocumentService::DocumentList documentList = m_documentManagerCompPtr->GetOpenedDocumentList(userId);
-	for (const imtdoc::IDocumentService::DocumentListItem& documentItem : documentList){
-		if (documentItem.documentId == documentId){
-			return imtdoc::SourceRefToObjectId(documentItem.documentSourceRef);
-		}
-	}
-
-	return QByteArray();
+	return imtdoc::GetDocumentObjectId(*m_documentManagerCompPtr, userId, documentId);
 }
 
 

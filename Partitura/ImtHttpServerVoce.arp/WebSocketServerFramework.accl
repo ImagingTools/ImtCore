@@ -10,9 +10,11 @@
     <PositionMap>
         <Element ComponentName="SslConfigurationManager" X="150" Y="375" Note=""/>
         <Element ComponentName="WebSocketProtocolEngine" X="1025" Y="375" Note=""/>
-        <Element ComponentName="WebSocketServer" X="450" Y="375" Note=""/>
+        <Element ComponentName="WebSocketServer" X="450" Y="400" Note=""/>
         <Element ComponentName="WebSocketServlet" X="800" Y="250" Note=""/>
         <Element ComponentName="WorkerManager" X="425" Y="175" Note=""/>
+        <Element ComponentName="RateLimitedHandler" X="425" Y="325" Note=""/>
+        <Element ComponentName="RequestRateLimiter" X="725" Y="325" Note=""/>
     </PositionMap>
     <EmbeddedRegistries/>
 </Acf>

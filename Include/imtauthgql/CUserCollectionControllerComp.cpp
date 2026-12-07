@@ -15,6 +15,8 @@
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Users.h>
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtauth/CollectionSelection.h>
+#include <imtauth/PasswordHashUtils.h>
+#include <imtauth/UserIdentifiers.h>
 #include <imtauth/PasswordPolicyUtils.h>
 #include <imtauth/CUserInfo.h>
 #include <imtgql/IGqlContext.h>
@@ -28,6 +30,9 @@
 
 namespace imtauthgql
 {
+
+
+static const QByteArray s_removeUserPermission = QByteArrayLiteral("/Administration/Users/Edit/Remove");
 
 
 // protected methods
@@ -64,37 +69,11 @@ bool CUserCollectionControllerComp::FillObjectFromRepresentation(
 		return false;
 	}
 
-	imtbase::IComplexCollectionFilter::FieldFilter fieldFilter;
-	fieldFilter.fieldId = "Id";
-	fieldFilter.filterValue = username;
-	
-	imtbase::IComplexCollectionFilter::FilterExpression groupFilter;
-	groupFilter.fieldFilters << fieldFilter;
-	
-	imtbase::CComplexCollectionFilter complexFilter;
-	complexFilter.SetFilterExpression(groupFilter);
+	// The login is unique without regard to case (IEC 62443-4-2 CR 1.4)
+	if (!imtauth::UserIdentifiers::IsLoginAvailable(*m_objectCollectionCompPtr, username, newObjectId, errorMessage)){
+		SendWarningMessage(0, errorMessage, "CUserCollectionControllerComp");
 
-	iprm::CParamsSet filterParam;
-	filterParam.SetEditableParameter("ComplexFilter", &complexFilter);
-
-	imtbase::IObjectCollection::Ids userIds = m_objectCollectionCompPtr->GetElementIds(0, -1, &filterParam);
-	if (!userIds.isEmpty()){
-		QByteArray userObjectId = userIds[0];
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		if (m_objectCollectionCompPtr->GetObjectData(userObjectId, dataPtr)){
-			auto currentUserInfoPtr = dynamic_cast<const imtauth::CUserInfo*>(dataPtr.GetPtr());
-			if (currentUserInfoPtr != nullptr){
-				if (userObjectId != newObjectId){
-					QByteArray currentUsername = currentUserInfoPtr->GetId();
-					if (currentUsername.toLower() == username.toLower()){
-						errorMessage = QT_TR_NOOP("Username already exists");
-						SendWarningMessage(0, errorMessage, "imtauthgql::CUserControllerComp");
-
-						return false;
-					}
-				}
-			}
-		}
+		return false;
 	}
 
 	userInfoPtr->SetId(username);
@@ -501,8 +480,8 @@ istd::IChangeableUniquePtr CUserCollectionControllerComp::CreateObjectFromRepres
 		return nullptr;
 	}
 
-	if (!m_hashCalculatorCompPtr.IsValid()){
-		Q_ASSERT_X(false, "Attribute 'HashCalculator' was not set", "CUserCollectionControllerComp");
+	if (!m_hashCalculatorCompPtr.IsValid() && !m_passwordHasherCompPtr.IsValid()){
+		Q_ASSERT_X(false, "Neither 'PasswordHasher' nor 'HashCalculator' was set", "CUserCollectionControllerComp");
 		return nullptr;
 	}
 
@@ -548,11 +527,15 @@ istd::IChangeableUniquePtr CUserCollectionControllerComp::CreateObjectFromRepres
 			}
 
 			const QByteArray login = *userDataRepresentation.username;
-			const QByteArray passwordHash = m_hashCalculatorCompPtr->GenerateHash(login + password.toUtf8());
-
 			QStringList violatedRuleIds;
-			if (!imtauth::CheckNewPassword(m_passwordPolicyCompPtr.GetPtr(), *userInfoPtr, login, password, passwordHash, violatedRuleIds)){
+			if (!imtauth::CheckNewPassword(m_passwordPolicyCompPtr.GetPtr(), *userInfoPtr, login, password, violatedRuleIds)){
 				errorMessage = QStringLiteral("The password does not fulfill the password policy (%1)").arg(violatedRuleIds.join(", "));
+				return nullptr;
+			}
+
+			const QByteArray passwordHash = imtauth::CreatePasswordHash(m_passwordHasherCompPtr.GetPtr(), m_hashCalculatorCompPtr.GetPtr(), login, password.toUtf8());
+			if (passwordHash.isEmpty()){
+				errorMessage = QStringLiteral("The password could not be hashed");
 				return nullptr;
 			}
 
@@ -608,6 +591,10 @@ bool CUserCollectionControllerComp::CreateRepresentationFromObject(
 	std::sort(roleList.begin(), roleList.end());
 
 	CAssignmentCollector collector;
+	const imtgql::IGqlContext* gqlContextPtr = userItemRequest.GetRequestContext();
+	if (gqlContextPtr != nullptr && m_bindingManagerCompPtr.IsValid()){
+		collector.SetTenantScope(m_bindingManagerCompPtr.GetPtr(), gqlContextPtr->GetTenantId());
+	}
 	collector.CollectUser(*userInfoPtr, roleList, roleList, productId);
 	collector.FillUser(representationPayload);
 
@@ -659,6 +646,14 @@ bool CUserCollectionControllerComp::UpdateObjectFromRepresentationRequest(
 
 	QByteArray objectId = userInfoPtr->GetObjectUuid();
 
+	const istd::IChangeableUniquePtr previousPtr = userInfoPtr->CloneMe();
+	const imtauth::IUserInfo* previousUserPtr = dynamic_cast<const imtauth::IUserInfo*>(previousPtr.GetPtr());
+	if (previousUserPtr == nullptr){
+		errorMessage = QStringLiteral("Unable to copy the user");
+
+		return false;
+	}
+
 	QByteArrayList groupIds = userInfoPtr->GetGroups();
 	for (const QByteArray& groupId : groupIds){
 		if (!groupId.isEmpty()){
@@ -671,7 +666,11 @@ bool CUserCollectionControllerComp::UpdateObjectFromRepresentationRequest(
 		userInfoPtr->RemoveFromSystem(systemInfo.systemId);
 	}
 
-	return FillObjectFromRepresentation(userData, object, objectId, IsSuperuserRequest(rawGqlRequest), errorMessage);
+	if (!FillObjectFromRepresentation(userData, object, objectId, IsSuperuserRequest(rawGqlRequest), errorMessage)){
+		return false;
+	}
+
+	return CheckUserGrants(rawGqlRequest, objectId, previousUserPtr, *userInfoPtr, errorMessage);
 }
 
 
@@ -688,6 +687,15 @@ istd::IChangeableUniquePtr CUserCollectionControllerComp::CreateObjectFromReques
 		userInfoPtr->SetEnabled(true);
 	}
 
+	if (userInfoPtr != nullptr){
+		const QByteArray contextProductId = gqlRequest.GetRequestContext() != nullptr ? gqlRequest.GetRequestContext()->GetProductId() : QByteArray();
+		if (!CheckOtherProductsUnchanged(gqlRequest.GetRequestContext(), nullptr, *userInfoPtr, errorMessage)
+					|| !CheckAddedRolesOfProducts(m_roleInfoProviderCompPtr.GetPtr(), nullptr, *userInfoPtr, errorMessage)
+					|| !CheckGrantedPermissions(gqlRequest.GetRequestContext(), QByteArrayList(), userInfoPtr->GetPermissions(contextProductId), errorMessage)){
+			return nullptr;
+		}
+	}
+
 	return objectPtr;
 }
 
@@ -697,9 +705,10 @@ istd::IChangeableUniquePtr CUserCollectionControllerComp::CreateObjectFromReques
 istd::IChangeableUniquePtr CUserCollectionControllerComp::CreateAdaptedObjectData(
 			const QByteArray& objectId,
 			const istd::IChangeable& object,
-			const imtgql::CGqlRequest& gqlRequest) const
+			const imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
 {
-	istd::IChangeableUniquePtr baseAdaptedPtr = BaseClass::CreateAdaptedObjectData(objectId, object, gqlRequest);
+	istd::IChangeableUniquePtr baseAdaptedPtr = BaseClass::CreateAdaptedObjectData(objectId, object, gqlRequest, errorMessage);
 
 	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
 	if (gqlContextPtr == nullptr){
@@ -712,47 +721,50 @@ istd::IChangeableUniquePtr CUserCollectionControllerComp::CreateAdaptedObjectDat
 	// Delegate to the shared tenant adaptation logic (also used by profile).
 	imtauth::ITenantEntityBindingManager* bindingPtr = m_bindingManagerCompPtr.IsValid() ? m_bindingManagerCompPtr.GetPtr() : nullptr;
 	imtauth::IDelegatedAccess* delegatedPtr = m_delegatedAccessCompPtr.IsValid() ? m_delegatedAccessCompPtr.GetPtr() : nullptr;
-	imtauth::ITenantMembershipManager* membershipPtr = m_membershipManagerCompPtr.IsValid() ? m_membershipManagerCompPtr.GetPtr() : nullptr;
-	imtauth::IRoleInfoProvider* roleProviderPtr = m_roleInfoProviderCompPtr.IsValid() ? m_roleInfoProviderCompPtr.GetPtr() : nullptr;
 
-	// Invalid result means the stored object needs no tenant filtering.
-	istd::IChangeableUniquePtr adaptedPtr = AdaptUserForTenant(
-				objectId,
-				object,
-				currentTenantId,
-				currentProductId,
-				bindingPtr,
-				delegatedPtr,
-				membershipPtr,
-				roleProviderPtr);
-
+	istd::IChangeableUniquePtr userPtr;
 	if (currentProductId.isEmpty()){
-		return adaptedPtr;
+		// Invalid result means the stored object needs no tenant filtering.
+		userPtr = AdaptUserForTenant(
+					objectId,
+					object,
+					currentTenantId,
+					currentProductId,
+					bindingPtr,
+					delegatedPtr);
+	}
+	else{
+		// A product server trusts the permissions handed out with the user: only a complete read gives them
+		const TenantUserSources sources{
+			m_objectCollectionCompPtr.GetPtr(),
+			m_roleCollectionCompPtr.GetPtr(),
+			m_userGroupCollectionCompPtr.GetPtr(),
+			bindingPtr,
+			delegatedPtr
+		};
+
+		if (ComputeTenantUser(sources, objectId, currentTenantId, currentProductId, userPtr, errorMessage) == imtservergql::CAuthorizationSnapshot::RS_ABSENT){
+			errorMessage = QStringLiteral("The user '%1' does not exist.").arg(QString::fromUtf8(objectId));
+		}
+		if (!userPtr.IsValid()){
+			return userPtr;
+		}
 	}
 
-	// Remote consumers expand roles through the caller's token, which a PAT cannot do; send the resolved permissions with the object.
-	const imtauth::IUserInfo* sourceUserPtr = adaptedPtr.IsValid()
-				? dynamic_cast<const imtauth::IUserInfo*>(adaptedPtr.GetPtr())
-				: dynamic_cast<const imtauth::IUserInfo*>(&object);
-	if (sourceUserPtr == nullptr){
-		return adaptedPtr;
+	// Only the server of a product writes the user back, so only it gets the password data
+	if (GetRequestServerProductId(gqlRequest).isEmpty()){
+		if (!userPtr.IsValid()){
+			userPtr = object.CloneMe();
+		}
+		imtauth::IUserInfo* userInfoPtr = dynamic_cast<imtauth::IUserInfo*>(userPtr.GetPtr());
+		if (userInfoPtr == nullptr){
+			errorMessage = QStringLiteral("The user '%1' could not be copied.").arg(QString::fromUtf8(objectId));
+			return istd::IChangeableUniquePtr();
+		}
+		RemovePasswordData(*userInfoPtr);
 	}
 
-	const imtauth::IUserInfo::FeatureIds resolvedPermissions = GetTenantUserPermissions(*sourceUserPtr, currentTenantId, currentProductId, bindingPtr, roleProviderPtr);
-	if (resolvedPermissions.isEmpty()){
-		return adaptedPtr;
-	}
-
-	if (!adaptedPtr.IsValid()){
-		adaptedPtr = object.CloneMe();
-	}
-
-	imtauth::IUserInfo* resultUserPtr = dynamic_cast<imtauth::IUserInfo*>(adaptedPtr.GetPtr());
-	if (resultUserPtr != nullptr){
-		resultUserPtr->SetLocalPermissions(currentProductId, resolvedPermissions);
-	}
-
-	return adaptedPtr;
+	return userPtr;
 }
 
 
@@ -775,6 +787,30 @@ bool CUserCollectionControllerComp::CheckObjectAccess(
 	}
 
 	return BaseClass::CheckObjectAccess(gqlRequest, objectIds, accessLevel, errorMessage);
+}
+
+
+bool CUserCollectionControllerComp::CheckObjectData(const imtgql::CGqlRequest& gqlRequest, const QByteArray& objectId, const istd::IChangeable& object, QString& errorMessage) const
+{
+	const imtauth::IUserInfo* userInfoPtr = dynamic_cast<const imtauth::IUserInfo*>(&object);
+	if (userInfoPtr == nullptr){
+		errorMessage = QStringLiteral("Invalid user data");
+
+		return false;
+	}
+
+	imtbase::IObjectCollection::DataPtr storedDataPtr;
+	const imtauth::IUserInfo* storedUserPtr = nullptr;
+	if (!objectId.isEmpty()){
+		storedUserPtr = m_objectCollectionCompPtr->GetObjectData(objectId, storedDataPtr) ? dynamic_cast<const imtauth::IUserInfo*>(storedDataPtr.GetPtr()) : nullptr;
+		if (storedUserPtr == nullptr){
+			errorMessage = QStringLiteral("Unable to read the user '%1'").arg(QString::fromUtf8(objectId));
+
+			return false;
+		}
+	}
+
+	return CheckUserGrants(gqlRequest, objectId, storedUserPtr, *userInfoPtr, errorMessage);
 }
 
 
@@ -808,6 +844,10 @@ bool CUserCollectionControllerComp::CheckPermissions(const imtgql::CGqlRequest& 
 
 	if (!requestOwnerId.isEmpty() && requestOwnerId == requestedUserId){
 		return true;
+	}
+
+	if (!CheckAdministeredProducts(gqlRequest, errorMessage)){
+		return false;
 	}
 
 	return BaseClass::CheckPermissions(gqlRequest, errorMessage);
@@ -855,6 +895,20 @@ QJsonObject CUserCollectionControllerComp::InsertObject(
 // reimplemented (imtservergql::CObjectCollectionControllerCompBase)
 bool CUserCollectionControllerComp::OnBeforeRemoveElements(const QByteArrayList& elementIds, const ::imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const
 {
+	for (const QByteArray& userId : elementIds){
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		const imtauth::IUserInfo* userPtr = m_objectCollectionCompPtr->GetObjectData(userId, dataPtr) ? dynamic_cast<const imtauth::IUserInfo*>(dataPtr.GetPtr()) : nullptr;
+		if (userPtr == nullptr){
+			errorMessage = QStringLiteral("Unable to read the user '%1'").arg(QString::fromUtf8(userId));
+
+			return false;
+		}
+
+		if (!CheckSharedUserChange(gqlRequest.GetRequestContext(), userId, *userPtr, s_removeUserPermission, errorMessage)){
+			return false;
+		}
+	}
+
 	if (m_tenantManagerCompPtr.IsValid()){
 		for (const QByteArray& userId : elementIds){
 			// An organization that cannot be read may be owned by the user: it would be left with a removed owner
@@ -1070,6 +1124,35 @@ void CUserCollectionControllerComp::SetAdditionalFilters(
 	imtbase::CComplexCollectionFilter* complexFilterPtr = new imtbase::CComplexCollectionFilter();
 	complexFilterPtr->SetFilterExpression(filterExpr);
 	filterParamsPtr->SetEditableParameter("ComplexFilter", complexFilterPtr, true);
+}
+
+
+// private methods
+
+bool CUserCollectionControllerComp::CheckUserGrants(
+			const imtgql::CGqlRequest& gqlRequest,
+			const QByteArray& objectId,
+			const imtauth::IUserInfo* previousPtr,
+			const imtauth::IUserInfo& user,
+			QString& errorMessage) const
+{
+	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
+	const QByteArray productId = gqlContextPtr != nullptr ? gqlContextPtr->GetProductId() : QByteArray();
+
+	if (previousPtr != nullptr && !CheckUserAccountChange(gqlContextPtr, objectId, *previousPtr, user, errorMessage)){
+		return false;
+	}
+
+	if (!CheckJoinedUserGroups(gqlContextPtr, m_userGroupInfoProviderCompPtr.GetPtr(), previousPtr != nullptr ? previousPtr->GetGroups() : QByteArrayList(), user.GetGroups(), errorMessage)){
+		return false;
+	}
+
+	if (!CheckOtherProductsUnchanged(gqlContextPtr, previousPtr, user, errorMessage)
+				|| !CheckAddedRolesOfProducts(m_roleInfoProviderCompPtr.GetPtr(), previousPtr, user, errorMessage)){
+		return false;
+	}
+
+	return CheckGrantedPermissions(gqlContextPtr, previousPtr != nullptr ? previousPtr->GetPermissions(productId) : QByteArrayList(), user.GetPermissions(productId), errorMessage);
 }
 
 

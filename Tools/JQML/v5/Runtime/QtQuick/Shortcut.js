@@ -80,8 +80,12 @@ function keyOf(e){
     return key
 }
 
+// Qt on macOS (Qt::AA_MacDontSwapCtrlAndMeta off): the Command key is Qt::ControlModifier, the Control key Qt::MetaModifier
+const isMac = () => typeof navigator !== 'undefined' && !!navigator && /Mac|iPhone|iPad|iPod/.test(String(navigator.platform || ''))
+
 function modsOf(e){
-    return (e.ctrlKey ? CTRL : 0) | (e.shiftKey ? SHIFT : 0) | (e.altKey ? ALT : 0) | (e.metaKey ? META : 0)
+    let mac = isMac()
+    return (e.ctrlKey ? (mac ? META : CTRL) : 0) | (e.shiftKey ? SHIFT : 0) | (e.altKey ? ALT : 0) | (e.metaKey ? (mac ? CTRL : META) : 0)
 }
 
 function comboMatches(combo, key, mods){
@@ -114,6 +118,11 @@ function onKeyDown(e){
         return
     }
 
+    // QQuickPopupItem: an open popup with the focus takes Escape before the shortcuts (ShortcutOverride)
+    if(Shortcut.$override && Shortcut.$override(key, mods)){
+        partial = []
+        return
+    }
     let candidates = partial.length ? partial : null
     let next = [], complete = []
     let consider = (shortcut, sequence, index) => {
@@ -168,7 +177,8 @@ class Shortcut extends QtObject {
     }
 
     $enabledNow(){
-        return this.$v[Shortcut.ENABLED] && !(this.$f & engine.DESTROYED)
+        // QQuickShortcutContext: a shortcut out of an open modal popup does not work (Popup.js: $blocked)
+        return this.$v[Shortcut.ENABLED] && !(this.$f & engine.DESTROYED) && !(Shortcut.$blocked && Shortcut.$blocked(this))
     }
 
     $update(){
@@ -202,4 +212,4 @@ defineType(Shortcut, {
     signals: ['activated', 'activatedAmbiguously'],
 })
 
-module.exports = { Shortcut, StandardKey, parseSequences }
+module.exports = { Shortcut, StandardKey, parseSequences, modsOf, keyOf, onKeyDown }

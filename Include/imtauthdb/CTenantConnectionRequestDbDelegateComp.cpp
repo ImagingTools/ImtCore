@@ -112,15 +112,16 @@ CTenantConnectionRequestDbDelegateComp::NewObjectQuery CTenantConnectionRequestD
 	result.query = QString(
 		"INSERT INTO \"%1\" (\"Id\", \"SourceTenantId\", \"TargetTenantId\", \"ConnectionCode\", \"Message\", \"Status\", \"CreatedAt\", \"RespondedAt\") "
 		"VALUES ('%2', '%3', %4, %5, %6, %7, '%8', %9);")
-		.arg(*m_tableNameAttrPtr)
-		.arg(id)
-		.arg(sourceTenantId)
-		.arg(targetTenantId)
-		.arg(connectionCode)
-		.arg(message)
-		.arg(QString::number(status))
-		.arg(createdAt)
-		.arg(respondedAt).toUtf8();
+		.arg(
+					QString::fromUtf8(*m_tableNameAttrPtr),
+					id,
+					sourceTenantId,
+					targetTenantId,
+					connectionCode,
+					message,
+					QString::number(status),
+					createdAt,
+					respondedAt).toUtf8();
 
 	return result;
 }

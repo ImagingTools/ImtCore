@@ -5,6 +5,7 @@
 // Qt includes
 #include <QtCore/QDateTime>
 #include <QtCore/QString>
+#include <QtCore/QStringList>
 
 // ImtCore includes
 #include <imtbase/ITimeFilterParam.h>
@@ -185,6 +186,37 @@ QString EscapeSql(const QString& value);
 
 
 /**
+ * \brief Splits an SQL script into its statements at the semicolons outside of literals, identifiers and comments.
+ *
+ * A semicolon inside a '...' literal, a "..." identifier, a -- comment or a block comment does not end a statement,
+ * so values escaped with EscapeSql() keep their semicolons. Empty statements are not returned.
+ *
+ * \param sqlQuery The SQL script.
+ * \return The statements without their terminating semicolons.
+ */
+QStringList SplitSqlStatements(const QString& sqlQuery);
+
+
+/**
+ * \brief Returns an SQL statement for a log, with the content of its longer '...' literals left out.
+ *
+ * Statements carry the stored documents as literals, and with them credentials (password hashes, token hashes) and
+ * personal data, which must not reach a log. These literals are replaced by their length, for example
+ * '<redacted: 812 chars>':
+ * - a literal of more than 40 characters;
+ * - one that contains '$', as a password hash in the PHC format does;
+ * - one with a run of 32 or more hexadecimal digits, as an MD5 or SHA hash.
+ *
+ * Short literals such as UUIDs, type IDs and states stay, so the log still tells which object a statement was about.
+ * Literals are found as in SplitSqlStatements().
+ *
+ * \param sqlQuery The statement.
+ * \return The statement to log.
+ */
+QString RedactSqlForLog(const QString& sqlQuery);
+
+
+/**
  * \brief Quotes an SQL identifier (e.g. table or column name) for safe use in SQL statements.
  *
  * Wraps the identifier in double quotes and doubles any embedded double-quote characters,
@@ -215,7 +247,7 @@ QString QuoteIdentifier(const QString& identifier);
  * QVariant::toByteArray().
  *
  * \param value The QVariant value to convert.
- * \return The byte array representation without UUID braces.
+ * \return The byte array representation without UUID braces; empty for a NULL value.
  *
  * Example:
  * \code{.cpp}
@@ -277,6 +309,27 @@ QString SqlValue(double value, bool useDefaultIfEmpty = false);
  * its end day included, as the time filter of the client chooses days.
  */
 void GetTimeFilterBounds(const imtbase::ITimeFilterParam& timeFilter, const QDateTime& now, QDateTime& begin, QDateTime& end);
+
+
+/**
+ * \brief Adds a column to an existing table that was created before the column existed.
+ *
+ * A table created by its auto-creation script is never created again, so a column added to the script reaches
+ * the old tables only this way.
+ *
+ * \param databaseEngine  The engine of the database holding the table.
+ * \param tableName       The quoted table name, with the schema if any (e.g. "TenantEntityBindings").
+ * \param columnName      The column name, unquoted.
+ * \param columnType      The SQL type of the column, e.g. INTEGER or TEXT.
+ * \param defaultValue    [optional] The SQL literal of the default; with one the column is NOT NULL (where the database allows it).
+ * \return False if the columns could not be read or the column could not be added.
+ */
+bool AddColumnIfMissing(
+			const IDatabaseEngine& databaseEngine,
+			const QString& tableName,
+			const QString& columnName,
+			const QString& columnType,
+			const QString& defaultValue = QString());
 
 
 } // namespace imtdb

@@ -4,9 +4,14 @@
 
 // Qt includes
 #include <QtCore/QDataStream>
+#include <QtCore/QFileInfo>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QStringList>
 #include <QtCore/QThread>
 #include <QtCore/QUuid>
+
+// ImtCore includes
+#include <imtdb/imtdb.h>
 
 
 namespace imtdb
@@ -85,7 +90,7 @@ QSqlQuery CDatabaseEngineComp::ExecSqlQuery(const QByteArray& queryString, QSqlE
 			*sqlErrorPtr = queryError;
 		}
 
-		SendErrorMessage(0, QStringLiteral("Database query failed: '%1', SQL-statement: '%2'").arg(queryError.text(), queryString), __FILE__);
+		SendErrorMessage(0, QStringLiteral("Database query failed: '%1', SQL-statement: '%2'").arg(queryError.text(), RedactSqlForLog(QString::fromUtf8(queryString))), __FILE__);
 
 		return QSqlQuery();
 	}
@@ -100,7 +105,7 @@ QSqlQuery CDatabaseEngineComp::ExecSqlQuery(const QByteArray& queryString, QSqlE
 					<< "\n\t| what() sqlError Occured"
 					<< "\n\t| Database error" << dbError.text()
 					<< "\n\t| Query error" << queryError.text()
-					<< "\n\t| Executed query" << queryString;
+					<< "\n\t| Executed query" << RedactSqlForLog(QString::fromUtf8(queryString));
 	}
 
 	return retVal;
@@ -137,14 +142,15 @@ QSqlQuery CDatabaseEngineComp::ExecSqlQuery(
 	}
 
 	if ((dbError.type() != QSqlError::NoError) || (retVal.lastError().type() != QSqlError::NoError)){
+		// Only the names of the bound values are logged: the values can be credentials (password hashes, token hashes)
+		// or personal data. The executed query is not logged either, a driver without prepared statements puts the
+		// values into it. Literals of the query are redacted as in the statements without bound values.
 		qCritical() << __FILE__ << __LINE__
 					<< "\n\t| what(): sqlError Occured"
 					<< "\n\t| Database error" << dbError.text()
 					<< "\n\t| Query error" << queryError.text()
-					<< "\n\t| Executed query" << queryString
-					<< "\n\t| Bind Values" << bindValues
-					<< "\n\t| Bound Values" << retVal.boundValues()
-					<< "\n\t| Executed query" << retVal.executedQuery();
+					<< "\n\t| Query" << RedactSqlForLog(QString::fromUtf8(queryString))
+					<< "\n\t| Bound names" << bindValues.keys();
 	}
 
 	return retVal;
@@ -185,8 +191,37 @@ QSqlQuery CDatabaseEngineComp::ExecSqlQueryFromFile(
 
 // reimplemented (IDatabaseServerConnectionChecker)
 
-bool CDatabaseEngineComp::CheckDatabaseConnection(QString& errorMessage) const
+IDatabaseServerConnectionChecker::DatabaseState CDatabaseEngineComp::CheckDatabaseConnection(QString& errorMessage) const
 {
+	const QByteArray driverId = GetDatabaseDriverId();
+	if (driverId.compare(QByteArrayLiteral("QSQLITE"), Qt::CaseInsensitive) == 0){
+		return QFileInfo::exists(GetDatabasePath()) ? DS_EXISTS : DS_MISSING;
+	}
+
+	if (driverId.compare(QByteArrayLiteral("QPSQL"), Qt::CaseInsensitive) != 0){
+		errorMessage = QStringLiteral("The database cannot be checked with the driver '%1'").arg(QString::fromUtf8(driverId));
+
+		return DS_NOT_CONNECTED;
+	}
+
+	QVariantMap bindValues;
+	bindValues.insert(QStringLiteral(":DatabaseName"), GetDatabaseName());
+
+	bool hasRow = false;
+	if (!QueryMaintenanceDatabase(QStringLiteral("SELECT 1 FROM pg_database WHERE datname = :DatabaseName"), bindValues, hasRow, errorMessage)){
+		return DS_NOT_CONNECTED;
+	}
+
+	return hasRow ? DS_EXISTS : DS_MISSING;
+}
+
+
+// private methods
+
+bool CDatabaseEngineComp::QueryMaintenanceDatabase(const QString& query, const QVariantMap& bindValues, bool& hasRow, QString& errorMessage) const
+{
+	hasRow = false;
+
 	// This is invoked off CSystemStatusComp's periodic health-check timer via QtConcurrent::run(), so
 	// overlapping calls from different worker-pool threads are expected (more likely to actually overlap
 	// under load, when a check takes long enough that the next timer tick fires before it finishes).
@@ -216,6 +251,21 @@ bool CDatabaseEngineComp::CheckDatabaseConnection(QString& errorMessage) const
 		if (!isConnected){
 			QSqlError sqlError = maintainanceDb.lastError();
 			errorMessage = sqlError.text();
+		}
+		else{
+			QSqlQuery sqlQuery(maintainanceDb);
+			sqlQuery.prepare(query);
+			for (QVariantMap::const_iterator it = bindValues.constBegin(); it != bindValues.constEnd(); ++it){
+				sqlQuery.bindValue(it.key(), it.value());
+			}
+
+			if (sqlQuery.exec()){
+				hasRow = sqlQuery.next();
+			}
+			else{
+				errorMessage = sqlQuery.lastError().text();
+				isConnected = false;
+			}
 		}
 
 		maintainanceDb.close();
@@ -548,7 +598,7 @@ bool CDatabaseEngineComp::EnsureDatabaseCreated() const
 		}
 
 		QString errorMessage;
-		bool isServerConnected = CheckDatabaseConnection(errorMessage);
+		const bool isServerConnected = CheckDatabaseConnection(errorMessage) != DS_NOT_CONNECTED;
 		if (isServerConnected){
 			if (*m_autoCreateDatabaseAttrPtr >= 1){
 				return CreateDatabase(DCF_ALL);
@@ -593,8 +643,6 @@ bool CDatabaseEngineComp::CreateDatabaseInstance() const
 
 		return false;
 	}
-
-	qDebug() << GetHostName() << GetUserName() << GetDatabaseName();
 
 	bool retVal = false;
 	QSqlDatabase maintainanceDb = QSqlDatabase::addDatabase(*m_dbTypeAttrPtr, *m_maintenanceDatabaseNameAttrPtr);
@@ -764,7 +812,7 @@ QString CDatabaseEngineComp::GetPassword() const
 		return m_databaseAccessSettingsCompPtr->GetPassword();
 	}
 
-	return *m_paswordAttrPtr;
+	return *m_passwordAttrPtr;
 }
 
 
@@ -799,19 +847,18 @@ int CDatabaseEngineComp::GetDatabaseVersion() const
 
 QString CDatabaseEngineComp::GetConnectionOptionsString(const QByteArray& databaseDriverId) const
 {
-	if (!m_databaseAccessSettingsCompPtr.IsValid()){
-		return QString();
+	QStringList options;
+
+	// libpq applies the last occurrence of a parameter, so the explicit options must follow the flag-based ones.
+	if ((databaseDriverId == QByteArrayLiteral("QPSQL")) && IsSslConnectionRequired()){
+		options << QStringLiteral("sslmode=require");
 	}
 
-	QString retVal;
-	int flags = m_databaseAccessSettingsCompPtr->GetConnectionFlags();
-	if (flags > 0){
-		if (databaseDriverId == QStringLiteral("PSQL") && (flags & imtdb::IDatabaseLoginSettings::COF_SSL)){
-			retVal += QStringLiteral("requiressl=1");
-		}
+	if (m_connectOptionsAttrPtr.IsValid() && !(*m_connectOptionsAttrPtr).isEmpty()){
+		options << *m_connectOptionsAttrPtr;
 	}
 
-	return retVal;
+	return options.join(QLatin1Char(';'));
 }
 
 

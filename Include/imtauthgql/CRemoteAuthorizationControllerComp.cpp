@@ -87,7 +87,15 @@ sdl::V1_0::imtauth::CLogoutPayload CRemoteAuthorizationControllerComp::OnLogout(
 			const ::imtgql::CGqlRequest& gqlRequest,
 			QString& errorMessage) const
 {
-	return SendModelRequest<sdl::V1_0::imtauth::CLogoutPayload>(gqlRequest, errorMessage);
+	sdl::V1_0::imtauth::CLogoutPayload payload = SendModelRequest<sdl::V1_0::imtauth::CLogoutPayload>(gqlRequest, errorMessage);
+
+	// Kept here the token would open requests until its cache expires
+	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+	if (m_jwtSessionControllerCompPtr.IsValid() && contextPtr != nullptr && payload.ok.HasValue() && *payload.ok){
+		m_jwtSessionControllerCompPtr->InvalidateToken(contextPtr->GetToken());
+	}
+
+	return payload;
 }
 
 
@@ -154,6 +162,15 @@ sdl::V1_0::imtauth::CExternalLoginProviderList CRemoteAuthorizationControllerCom
 }
 
 
+sdl::V1_0::imtauth::CSystemUseNotification CRemoteAuthorizationControllerComp::OnGetSystemUseNotification(
+			const sdl::V1_0::imtauth::CGetSystemUseNotificationGqlRequest& /*getSystemUseNotificationRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CSystemUseNotification>(gqlRequest, errorMessage);
+}
+
+
 sdl::V1_0::imtauth::CExternalIdentityList CRemoteAuthorizationControllerComp::OnGetExternalIdentities(
 			const sdl::V1_0::imtauth::CGetExternalIdentitiesGqlRequest& /*getExternalIdentitiesRequest*/,
 			const ::imtgql::CGqlRequest& gqlRequest,
@@ -196,6 +213,60 @@ sdl::V1_0::imtauth::CUnlinkExternalIdentityPayload CRemoteAuthorizationControlle
 			QString& errorMessage) const
 {
 	return SendModelRequest<sdl::V1_0::imtauth::CUnlinkExternalIdentityPayload>(gqlRequest, errorMessage);
+}
+
+
+sdl::V1_0::imtauth::CMfaStatusPayload CRemoteAuthorizationControllerComp::OnGetMfaStatus(
+			const sdl::V1_0::imtauth::CGetMfaStatusGqlRequest& /*getMfaStatusRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CMfaStatusPayload>(gqlRequest, errorMessage);
+}
+
+
+sdl::V1_0::imtauth::CMfaEnrollmentPayload CRemoteAuthorizationControllerComp::OnBeginMfaEnrollment(
+			const sdl::V1_0::imtauth::CBeginMfaEnrollmentGqlRequest& /*beginMfaEnrollmentRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CMfaEnrollmentPayload>(gqlRequest, errorMessage);
+}
+
+
+sdl::V1_0::imtauth::CMfaRecoveryCodesPayload CRemoteAuthorizationControllerComp::OnCompleteMfaEnrollment(
+			const sdl::V1_0::imtauth::CCompleteMfaEnrollmentGqlRequest& /*completeMfaEnrollmentRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CMfaRecoveryCodesPayload>(gqlRequest, errorMessage);
+}
+
+
+sdl::V1_0::imtauth::CMfaRecoveryCodesPayload CRemoteAuthorizationControllerComp::OnRegenerateMfaRecoveryCodes(
+			const sdl::V1_0::imtauth::CRegenerateMfaRecoveryCodesGqlRequest& /*regenerateMfaRecoveryCodesRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CMfaRecoveryCodesPayload>(gqlRequest, errorMessage);
+}
+
+
+sdl::V1_0::imtauth::CMfaResultPayload CRemoteAuthorizationControllerComp::OnDisableMfa(
+			const sdl::V1_0::imtauth::CDisableMfaGqlRequest& /*disableMfaRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CMfaResultPayload>(gqlRequest, errorMessage);
+}
+
+
+sdl::V1_0::imtauth::CMfaResultPayload CRemoteAuthorizationControllerComp::OnResetUserMfa(
+			const sdl::V1_0::imtauth::CResetUserMfaGqlRequest& /*resetUserMfaRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CMfaResultPayload>(gqlRequest, errorMessage);
 }
 
 

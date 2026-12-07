@@ -18,7 +18,7 @@ namespace imtrest
 {
 
 
-class IRequestEventHandler: public istd::IPolymorphic
+class IRequestEventHandler: virtual public istd::IPolymorphic
 {
 public:
 	virtual void OnRequestDestroyed(IRequest* request) = 0;
@@ -57,6 +57,7 @@ public:
 	QUrl GetUrl() const;
 	QByteArray GetClientId() const;
 	QHostAddress GetRemoteAddress() const;
+	void SetRemoteAddress(const QHostAddress& remoteAddress);
 	void SetBody(const QByteArray& body);
 	void SetRequestHandler(const IRequestServlet* requestHandlerPtr);
 	MethodType GetMethodType() const;
@@ -64,6 +65,13 @@ public:
 	QByteArray GetQueryId() const;
 	void RegisterRequestEventHandler(IRequestEventHandler* requestEventHandler);
 	void SetCommandId(const QByteArray& commandId);
+	QByteArray GetConnectionId() const;
+	void SetConnectionId(const QByteArray& connectionId);
+	/**
+		The subprotocol negotiated for the connection, such as "graphql-transport-ws"; empty for none.
+	*/
+	QString GetSubprotocol() const;
+	void SetSubprotocol(const QString& subprotocol);
 
 	// reimplemented (IRequest)
 	virtual RequestState GetState() const override;
@@ -102,6 +110,8 @@ private:
 	QByteArray m_lastHeader;
 	QList<IRequestEventHandler*> m_requestEventHandlers;
 	QByteArray m_requestId;
+	QByteArray m_connectionId;
+	QString m_subprotocol;
 };
 
 

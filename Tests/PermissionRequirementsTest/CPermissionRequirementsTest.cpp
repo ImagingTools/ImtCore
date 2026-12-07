@@ -2,13 +2,20 @@
 #include "CPermissionRequirementsTest.h"
 
 
+// Qt includes
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
+
 // ACF includes
 #include <itest/CStandardTestExecutor.h>
 
 // ImtCore includes
 #include <imtauth/imtauth.h>
 #include <imtauth/CUserInfo.h>
+#include <imtauthgql/imtauthgql.h>
 #include <imtgql/CGqlContext.h>
+#include <imtgql/CGqlRequest.h>
+#include <imtgql/imtgql.h>
 #include <imtlic/CFeatureInfo.h>
 #include <imtlic/CProductInfo.h>
 #include <imtlicgql/imtlicgql.h>
@@ -343,6 +350,106 @@ void CPermissionRequirementsTest::testBareIdIsNeverHeld()
 }
 
 
+void CPermissionRequirementsTest::testRequirementsBeforeTokenIntersection()
+{
+	imtlic::CProductInfo productInfo;
+	SetupProduct(productInfo, {{s_changeUser, {s_viewUsers}}, {s_viewUsers, {s_viewRevisions}}});
+	imtauth::CIdentifiableUserInfo user;
+	user.SetLocalPermissions("Lisa", {s_changeUser});
+	user.SetLocalPermissions("Other", {s_changeRole});
+	imtgql::CGqlContext context;
+	context.SetProductId("Lisa");
+	context.SetProductInfo(&productInfo);
+	context.SetUserInfo(&user);
+	QVERIFY(imtauthgql::RestrictUserPermissions(context, {s_viewUsers}));
+	QCOMPARE(context.GetUserInfo()->GetPermissions("Lisa"), QByteArrayList{s_viewUsers});
+	QVERIFY(context.GetUserInfo()->GetPermissions("Other").isEmpty());
+	QVERIFY(context.GetImpliedPermissions().isEmpty());
+	QCOMPARE(context.GetPrincipalKind(), imtgql::IGqlContext::PK_USER);
+}
+
+
+void CPermissionRequirementsTest::testTokenBoundaryCannotExpand()
+{
+	imtlic::CProductInfo productInfo;
+	SetupProduct(productInfo, {{s_changeUser, {s_viewUsers}}, {s_viewUsers, {s_viewRevisions}}});
+	imtauth::CIdentifiableUserInfo user;
+	user.SetLocalPermissions("Lisa", {s_changeUser});
+	imtgql::CGqlContext context;
+	context.SetProductId("Lisa");
+	context.SetProductInfo(&productInfo);
+	context.SetUserInfo(&user);
+	QVERIFY(imtauthgql::RestrictUserPermissions(context, {s_viewUsers, s_viewRevisions}));
+	QVERIFY(imtauthgql::RestrictUserPermissions(context, {s_changeUser, s_viewUsers}));
+	QCOMPARE(context.GetUserInfo()->GetPermissions("Lisa"), QByteArrayList{s_viewUsers});
+	QVERIFY(context.GetImpliedPermissions().isEmpty());
+	QCOMPARE(context.GetPermissionBoundary(), QByteArrayList{s_viewUsers});
+	QVERIFY(imtauthgql::RestrictUserPermissions(context, {}));
+	QVERIFY(context.HasPermissionBoundary());
+	QVERIFY(context.GetUserInfo()->GetPermissions("Lisa").isEmpty());
+	QVERIFY(context.GetImpliedPermissions().isEmpty());
+	QVERIFY(imtauthgql::RestrictUserPermissions(context, {s_changeUser}));
+	QVERIFY(context.GetUserInfo()->GetPermissions("Lisa").isEmpty());
+}
+
+
+void CPermissionRequirementsTest::testPrincipalAndBoundaryCopyReset()
+{
+	imtauth::CIdentifiableUserInfo service;
+	service.SetLocalPermissions("Lisa", {s_viewUsers});
+	imtgql::CGqlContext context;
+	context.SetUserInfo(&service);
+	context.SetPrincipalKind(imtgql::IGqlContext::PK_SERVICE);
+	context.SetServerProductId("Sender");
+	context.SetPermissionBoundary({});
+	imtgql::CGqlContext copy;
+	QVERIFY(copy.CopyFrom(context));
+	QCOMPARE(copy.GetPrincipalKind(), imtgql::IGqlContext::PK_SERVICE);
+	QCOMPARE(imtgql::GetSenderServerProductId(copy), QByteArray("Sender"));
+	QVERIFY(copy.HasPermissionBoundary());
+	QVERIFY(copy.GetPermissionBoundary().isEmpty());
+	QVERIFY(copy.ResetData());
+	QCOMPARE(copy.GetPrincipalKind(), imtgql::IGqlContext::PK_ANONYMOUS);
+	QVERIFY(!copy.HasPermissionBoundary());
+	QVERIFY(imtgql::GetSenderServerProductId(copy).isEmpty());
+}
+
+
+void CPermissionRequirementsTest::testOnlySessionTokenOpensSessions()
+{
+	auto createSessionToken = [](const QByteArray& userId){
+		QJsonObject payload;
+		payload["userId"] = QString::fromUtf8(userId);
+		payload["sessionId"] = QStringLiteral("session");
+		payload["exp"] = 4102444800.0;
+
+		return "e30." + QJsonDocument(payload).toJson(QJsonDocument::Compact).toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals) + ".signature";
+	};
+	auto isSessionTokenRequest = [](const QByteArray& token, const QByteArray& userId){
+		imtgql::IGqlContextUniquePtr contextPtr(new imtgql::CGqlContext);
+		contextPtr->SetToken(token);
+		contextPtr->SetUserId(userId);
+		imtgql::CGqlRequest request(imtgql::IGqlRequest::RT_MUTATION, "SelectTenant");
+		request.SetGqlContext(imtgql::IGqlContextSharedPtr::CreateFromUnique(std::move(contextPtr)));
+
+		return imtauthgql::IsSessionTokenRequest(request);
+	};
+
+	QVERIFY(isSessionTokenRequest(createSessionToken("user"), "user"));
+
+	// Personal access tokens, OAuth access tokens and server tokens are bounded: they open no session
+	QVERIFY(!isSessionTokenRequest("imt_pat_0123456789abcdef", "user"));
+	QVERIFY(!isSessionTokenRequest(imtauth::s_serverTokenPrefix + "0123456789abcdef", "user"));
+	// The session of another user, and a request without user or token
+	QVERIFY(!isSessionTokenRequest(createSessionToken("other"), "user"));
+	QVERIFY(!isSessionTokenRequest(createSessionToken("user"), QByteArray()));
+	QVERIFY(!isSessionTokenRequest(QByteArray(), "user"));
+
+	imtgql::CGqlRequest requestWithoutContext(imtgql::IGqlRequest::RT_MUTATION, "SelectTenant");
+	QVERIFY(!imtauthgql::IsSessionTokenRequest(requestWithoutContext));
+}
+
+
 void CPermissionRequirementsTest::testBareIdIsNeverRequested()
 {
 	const QByteArrayList userPermissions{s_changeUser};
@@ -419,5 +526,4 @@ void CPermissionRequirementsTest::testIsPermissionSurvivesCopy()
 
 
 I_ADD_TEST(CPermissionRequirementsTest);
-
 

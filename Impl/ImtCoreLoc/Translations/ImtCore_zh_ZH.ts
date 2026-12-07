@@ -6166,6 +6166,13 @@
     </message>
 </context>
 <context>
+    <name>ConstrainedIntegerParamEditor</name>
+    <message>
+        <source>Enter a whole number from %1 to %2</source>
+        <translation>请输入 %1 到 %2 之间的整数</translation>
+    </message>
+</context>
+<context>
     <name>ContactInfoEditor</name>
     <message>
         <source>Country</source>

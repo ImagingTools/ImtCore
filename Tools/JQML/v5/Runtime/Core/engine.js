@@ -17,6 +17,7 @@ const PRIORITY_NORMAL = 0
 const DESTROYED = 1
 const BLOCKED = 2
 const COMPLETED = 4
+const DELETING = 8         // in a tree being destroyed (QQmlData::isQueuedForDeletion): no bindings, no guard notifications
 
 // binding flags
 const EVALUATING = 1
@@ -129,18 +130,32 @@ function unsubscribe(link){
     }
 }
 
-function connect(source, signal, fn, receiver = null, priority = PRIORITY_NORMAL){
-    return subscribe(new Link(source, signal, priority === PRIORITY_GEOMETRY ? GEOMETRY : 0, fn, receiver, null))
+// owner: the object whose destruction removes the connection (QObjectPrivate::connect with a receiver)
+function connect(source, signal, fn, receiver = null, priority = PRIORITY_NORMAL, owner = null){
+    let link = subscribe(new Link(source, signal, priority === PRIORITY_GEOMETRY ? GEOMETRY : 0, fn, receiver, null))
+    if(owner !== null && owner !== source) (owner.$inbound || (owner.$inbound = [])).push(link)
+    return link
 }
 
-function disconnect(source, signal, fn, receiver = null){
+function disconnect(source, signal, fn, receiver = null, owner = null){
     for(let link = headOf(source, signal); link; link = link.nextSub){
         if(!(link.flags & DEP) && link.fn === fn && link.receiver === receiver){
             unsubscribe(link)
+            let inbound = owner !== null ? owner.$inbound : null
+            let at = inbound ? inbound.indexOf(link) : -1
+            if(at >= 0) inbound.splice(at, 1)
             return true
         }
     }
     return false
+}
+
+// obj is destroyed: the connections it receives go (a destroyed receiver is disconnected)
+function dropConnections(obj){
+    let inbound = obj.$inbound
+    if(!inbound) return
+    obj.$inbound = null
+    for(let i = 0; i < inbound.length; i++) unsubscribe(inbound[i])
 }
 
 function connectHandler(source, signal, fn, scope){
@@ -160,7 +175,11 @@ function dropSubscribers(obj){
     let subs = obj.$subs
     if(!subs) return
     for(let i = 1; i < subs.length; i += 2){
-        for(let link = subs[i]; link; link = link.nextSub) link.flags |= DEAD
+        for(let link = subs[i]; link; link = link.nextSub){
+            if(link.flags & DEAD) continue
+            link.flags |= DEAD
+            stats.links--
+        }
     }
     obj.$subs = null
 }
@@ -177,6 +196,12 @@ function clearScope(scope, recursive){
     if(!scope || scope.$cleared === CLEARED_TREE) return
     scope.$cleared = recursive ? CLEARED_TREE : CLEARED_OWN
     anyCleared = true
+}
+
+// contexts in the order they were made: QQmlContextData::emitDestruction goes from the newest child context
+let scopes = 0
+function nextScope(){
+    return ++scopes
 }
 
 function scopeCleared(scope){
@@ -251,26 +276,31 @@ function endUpdate(){
     depth++
     try {
         // Order: deferred calls, DOM writes, deferred deletes. Polish runs with the next frame, and while one is
-        // pending the DOM waits for it: a frame is rendered after its items are polished (QQuickWindow::polishItems)
-        while(callLater.length){
-            let calls = callLater
-            callLater = []
-            for(let fn of calls) fn()
-        }
-        if(dirty.length && !polish.length){
-            let items = dirty
-            dirty = []
-            for(let item of items){
-                let bits = item.$dirty
-                item.$dirty = 0
-                if(!(item.$f & DESTROYED)) item.$flush(bits)
+        // pending the DOM waits for it: a frame is rendered after its items are polished (QQuickWindow::polishItems).
+        // What a pass queues (a call or a delete from Component.onDestruction, an item changed by a delete) runs in
+        // another pass: the event loop would take it at once, nothing else may come to run it
+        do {
+            while(callLater.length){
+                let calls = callLater
+                callLater = []
+                for(let fn of calls) fn()
             }
-        }
-        if(deleteLater.length){
-            let objects = deleteLater
-            deleteLater = []
-            for(let obj of objects) obj.$destroyNow()
-        }
+            if(dirty.length && !polish.length){
+                let items = dirty
+                dirty = []
+                for(let item of items){
+                    let bits = item.$dirty
+                    item.$dirty = 0
+                    if(!(item.$f & DESTROYED)) item.$flush(bits)
+                }
+                if(sceneChanged) sceneChanged()
+            }
+            if(deleteLater.length){
+                let objects = deleteLater
+                deleteLater = []
+                for(let obj of objects) obj.$destroyNow()
+            }
+        } while(callLater.length || deleteLater.length || (dirty.length && !polish.length))
     } finally {
         depth--
     }
@@ -283,6 +313,14 @@ function batch(fn){
     } finally {
         endUpdate()
     }
+}
+
+// Called once the changed items are written to the DOM (QQuickWindowPrivate::dirtyItemList is not empty): the
+// pointer delivery gives a still pointer its hover again in the next frame (flushFrameSynchronousEvents)
+let sceneChanged = null
+
+function onSceneChanged(fn){
+    sceneChanged = fn
 }
 
 function markDirty(item, bits){
@@ -300,13 +338,44 @@ function queuePolish(item){
     requestFrame()
 }
 
+// QQuickWindowPrivate::polishItems with its PolishLoopDetector: an item whose polish queues a polish again, 1000 times
+// in a row, gets the warning "possible QQuickItem::polish() loop"; at 10000 the loop gives up, so the frame is rendered
+// ("not a fix, just a remedy so that the application can be somewhat responsive") and the items left wait for the
+// next frame
+const POLISH_LOOP_WARN = 1000, POLISH_LOOP_GIVE_UP = 10000
+let polishNextFrame = []
+
 function runPolish(){
+    let loops = 0
     while(polish.length){
         let items = polish
         polish = []
-        for(let item of items){
+        for(let i = 0; i < items.length; i++){
+            let item = items[i]
             item.$polishQueued = false
-            if(!(item.$f & DESTROYED)) item.$polish()
+            if(item.$f & DESTROYED) continue
+            let queued = polish.length
+            item.$polish()
+            if(polish.length <= queued){
+                loops = 0
+                continue
+            }
+            loops++
+            if(loops >= POLISH_LOOP_WARN && loops < POLISH_LOOP_WARN + 5){
+                let guilty = polish[polish.length - 1]
+                console.warn('JQML: ' + item.constructor.name + ': possible QQuickItem::polish() loop')
+                console.warn('JQML: ' + guilty.constructor.name + ': ' + guilty.constructor.name + ' called polish() inside updatePolish() of ' + item.constructor.name)
+            }
+            if(loops === POLISH_LOOP_GIVE_UP){
+                for(let k = i + 1; k < items.length; k++){
+                    items[k].$polishQueued = true
+                    polishNextFrame.push(items[k])
+                }
+                for(let queuedItem of polish) polishNextFrame.push(queuedItem)
+                polish = []
+                requestFrame()
+                return
+            }
         }
     }
 }
@@ -334,6 +403,47 @@ function isStopped(){
     return stopped
 }
 
+// Timers whose time has come before the frame. Qt renders a frame on the window's UpdateRequest, which
+// QWindow::requestUpdate delivers with the next vsync; until then the event loop runs the timers that expire,
+// a zero timer (QTimer with interval 0, a Timer of interval 0) on every pass - one that starts another, or
+// itself again, runs again on the next pass. requestAnimationFrame runs right before the browser paints, and a
+// setTimeout started in the same turn often comes after it, so the frame first runs the timers that are due,
+// for at most TIMER_BUDGET ms (the time left to the vsync), then polishes. A timer started by the polish fires
+// after the frame, as in Qt (QQuickWindow::polishItems runs in the frame, after the event loop pass).
+const now = typeof performance === 'object' && performance && typeof performance.now === 'function'
+    ? () => performance.now() : () => Date.now()
+const TIMER_BUDGET = 8
+let dueTimers = new Set()
+
+function timerScheduled(timer, interval){
+    timer.$due = now() + interval
+    dueTimers.delete(timer)
+    dueTimers.add(timer)
+}
+
+function timerDone(timer){
+    dueTimers.delete(timer)
+}
+
+function runDueTimers(){
+    let start = now()
+    while(dueTimers.size){
+        let time = now()
+        let due = []
+        for(let timer of dueTimers){
+            if(timer.$due <= time) due.push(timer)
+        }
+        if(!due.length) return
+        // one pass of the event loop: the timers in the order they expire, the same expiry in the order they
+        // started (stable sort)
+        due.sort((a, b) => a.$due - b.$due)
+        for(let timer of due){
+            if(dueTimers.has(timer) && timer.$due <= time) timer.$fireNow()
+        }
+        if(now() - start >= TIMER_BUDGET) return
+    }
+}
+
 function runFrame(){
     if(!frameRequested) return
     frameRequested = false
@@ -341,9 +451,14 @@ function runFrame(){
     clearTimeout(frameTimer)
     frameHandle = frameTimer = 0
     if(stopped) return
-    let items = frameItems
-    frameItems = []
+    if(polishNextFrame.length){
+        polish = polishNextFrame.concat(polish)
+        polishNextFrame = []
+    }
     batch(() => {
+        runDueTimers()
+        let items = frameItems
+        frameItems = []
         for(let item of items){
             item.$frameQueued = false
             if(!(item.$f & DESTROYED)) item.$frame()
@@ -524,6 +639,19 @@ function track(obj, signal){
     subscribe(link)
 }
 
+// Only the alias' own notifier is captured. The getter still follows the current object,
+// while Qt may keep listening to the originally declared object or have no notifier.
+function readNestedAlias(target, signal, source, property, field){
+    track(target, signal)
+    const previous = active
+    active = null
+    try {
+        return source?.[property]?.[field]
+    } finally {
+        active = previous
+    }
+}
+
 function evaluate(binding){
     if(binding.flags & EVALUATING){
         console.warn('JQML: ' + binding.target.constructor.name + ': Binding loop detected for property "' + binding.target.constructor.$type.props[binding.prop].name + '"' + (binding.fn.name ? ' (' + binding.fn.name + ')' : ''))
@@ -571,9 +699,9 @@ function sweep(binding){
 
 // Like QQmlBinding::update: the flag covers evaluation, the write and the notification.
 function runBinding(binding){
-    if(binding.flags & DISPOSED || binding.target.$f & DESTROYED) return
+    if(binding.flags & DISPOSED || binding.target.$f & (DESTROYED | DELETING)) return
     if(binding.scope && scopeCleared(binding.scope)){
-        binding.target.$takeBinding(binding.prop)
+        binding.target.$takeBinding(binding.prop, binding)
         disposeBinding(binding)
         return
     }
@@ -596,12 +724,18 @@ function runBinding(binding){
     runningFailed = false
     try {
         let value = evaluate(binding)
-        // an error further down the notification does not stop the other subscribers of the signal
+        // an error further down the notification does not stop the other subscribers of the signal. The write reads
+        // with no binding active: a binding enabled by a read of another one's evaluation (flushPending) gives that one
+        // no dependency on what its setter reads (QQmlBinding::update captures the expression only)
         if(value !== NO_VALUE){
+            let previousActive = active
+            active = null
             try {
                 binding.target.$write(binding.prop, value)
             } catch(error) {
                 reportError(error, binding.target.constructor.name + '.' + binding.target.constructor.$type.props[binding.prop].name)
+            } finally {
+                active = previousActive
             }
         }
         if(!runningFailed && erroredBindings.size) erroredBindings.delete(binding)
@@ -634,7 +768,7 @@ let creating = null
 
 function beginCreate(){
     let previous = creating
-    creating = { bindings: [], componentComplete: [], completed: [], roots: [] }
+    creating = { bindings: [], componentComplete: [], finalizers: [], completed: [], roots: [] }
     inProgressCreations++
     beginUpdate()
     return previous
@@ -649,17 +783,32 @@ function endCreate(previous){
         // (allParserStatusCallbacks.back()/pop_back()), then the Component.onCompleted handlers
         for(let i = current.bindings.length - 1; i >= 0; i--){
             let binding = current.bindings[i]
-            if(!(binding.flags & DISPOSED)) enablePending(binding)
+            if(!(binding.flags & DISPOSED) && !isQPropertyBinding(binding)) enablePending(binding)
+        }
+        // a binding of a bindable property (QQuickItem x, y, width, height: Q_OBJECT_COMPAT_PROPERTY) is a
+        // QQmlPropertyBinding, stashed in allQPropertyBindings and set after the others, in the order made (pop_front)
+        for(let binding of current.bindings){
+            if(!(binding.flags & DISPOSED) && isQPropertyBinding(binding)) enablePending(binding)
         }
         for(let i = current.componentComplete.length - 1; i >= 0; i--){
             let obj = current.componentComplete[i]
             if(!(obj.$f & DESTROYED)) obj.$componentComplete()
         }
+        // QQmlFinalizerHook::componentFinalized, in the order the objects were made, before Component.onCompleted
+        for(let obj of current.finalizers) if(!(obj.$f & DESTROYED)) obj.$componentFinalized()
         for(let obj of completionOrder(current)) obj.$complete()
     } finally {
         endUpdate()
         if(--inProgressCreations === 0 && erroredBindings.size) flushErroredBindings()
     }
+}
+
+// QQmlObjectCreator::setPropertyBinding: bindingProperty->acceptsQBinding() - a QML binding written on a bindable
+// property of the object itself (not a binding through an alias, not one the anchors set)
+function isQPropertyBinding(binding){
+    let target = binding.target
+    return binding.self === target && !(binding.flags & SETTER) && target.$bindableSignals !== undefined
+        && target.$bindableSignals.has(selfSignal(binding))
 }
 
 // Component.onCompleted order of the current runtime (confirmed against Qt by the tests):
@@ -682,11 +831,48 @@ function completionOrder(current){
     return order
 }
 
+// The context a QML type is being built in: its document sees it while it is built (the parent of its QQmlContext)
+let buildContext = null
+
+function make(Class, s){
+    let previous = buildContext
+    buildContext = s
+    let obj
+    try {
+        obj = new Class(null)
+    } finally {
+        buildContext = previous
+    }
+    obj.$cctx = s
+    return obj
+}
+
+function inContext(root){
+    if(!root.$cctx && buildContext) root.$cctx = buildContext
+}
+
+// builds with fn() an object of a component made in the context s
+function buildIn(s, fn){
+    let previous = buildContext
+    buildContext = s
+    try {
+        return fn()
+    } finally {
+        buildContext = previous
+    }
+}
+
 function scheduleComponentComplete(obj){
     if(obj.$ccScheduled) return
     obj.$ccScheduled = true
     if(creating) creating.componentComplete.push(obj)
     else obj.$componentComplete()
+}
+
+// an object with a QQmlFinalizerHook: componentFinalized() runs after every componentComplete of the creation
+function scheduleFinalize(obj){
+    if(creating) creating.finalizers.push(obj)
+    else obj.$componentFinalized()
 }
 
 function creatingRoot(obj){
@@ -712,11 +898,13 @@ function enablePending(binding){
 // QObjectWrapper::getProperty -> QQmlData::flushPendingBinding: reading a property whose binding is still
 // pending enables that binding first. Anchors are bindings of anchors.*, not of x/width, so they stay pending
 function flushPending(obj, prop){
-    for(let binding = obj.$bindings; binding; binding = binding.next){
+    for(let binding = obj.$bindings; binding;){
+        const next = binding.next
         if(binding.prop === prop && binding.flags & PENDING && !(binding.flags & SETTER)){
             enablePending(binding)
-            return
+            if(binding.field === undefined) return
         }
+        binding = next
     }
 }
 
@@ -728,13 +916,14 @@ function scheduleCompleted(obj){
 module.exports = {
     PENDING,
     PRIORITY_GEOMETRY, PRIORITY_CROSS, PRIORITY_HANDLER, PRIORITY_NORMAL,
-    DESTROYED, BLOCKED, COMPLETED, SETTER,
-    clearScope, scopeCleared,
+    DESTROYED, BLOCKED, COMPLETED, DELETING, SETTER,
+    clearScope, scopeCleared, nextScope, parentScope, make, inContext, buildIn,
     Link, Binding, stats,
-    connect, disconnect, connectHandler, subscribe, unsubscribe, hasSubscribers, dropSubscribers,
-    emit, emitArgs, track, evaluate, runBinding, disposeBinding, isUpdating, flushPending,
-    beginUpdate, endUpdate, batch, markDirty, queuePolish, queueCall, queueDelete, queueFrame, flushFrame, stop, isStopped,
-    beginCreate, endCreate, creatingRoot, scheduleComponentComplete, scheduleBinding, scheduleCompleted,
+    connect, disconnect, connectHandler, subscribe, unsubscribe, hasSubscribers, dropSubscribers, dropConnections,
+    emit, emitArgs, track, readNestedAlias, evaluate, runBinding, disposeBinding, isUpdating, flushPending,
+    beginUpdate, endUpdate, batch, markDirty, onSceneChanged, queuePolish, queueCall, queueDelete, queueFrame, flushFrame, stop, isStopped,
+    timerScheduled, timerDone,
+    beginCreate, endCreate, creatingRoot, scheduleComponentComplete, scheduleFinalize, scheduleBinding, scheduleCompleted,
     reportError,
     writeError, bindingError
 }

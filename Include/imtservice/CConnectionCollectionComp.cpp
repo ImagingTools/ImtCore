@@ -140,6 +140,8 @@ QByteArray CConnectionCollectionComp::InsertNewConnection(
 }
 
 
+// reimplemented (ilog::ITracingConfiguration)
+
 int CConnectionCollectionComp::GetTracingLevel() const
 {
 	if (!m_tracingConfigurationCompPtr.IsValid()){

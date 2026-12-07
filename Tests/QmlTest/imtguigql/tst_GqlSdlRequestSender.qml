@@ -84,6 +84,43 @@ TestCase {
 		}
 	}
 
+	Component {
+		id: responseSender
+		GqlSdlRequestSender {
+			id: sender
+			property int releasedResponses: 0
+			sdlObjectComp: Component {
+				QtObject {
+					property int value: 0
+					function fromObject(data){
+						value = data.value
+					}
+					Component.onDestruction: sender.releasedResponses++
+				}
+			}
+		}
+	}
+
+	function test_releasePreviousResponse(){
+		let sender = createTemporaryObject(responseSender, testCase, {releasePreviousResponse: true})
+		verify(sender !== null)
+		sender.onResult({value: 1})
+		compare(sender.sdlObject.value, 1)
+		sender.onResult({value: 2})
+		tryCompare(sender, "releasedResponses", 1)
+		compare(sender.sdlObject.value, 2)
+
+		let retainingSender = createTemporaryObject(responseSender, testCase)
+		verify(retainingSender !== null)
+		retainingSender.onResult({value: 1})
+		let first = retainingSender.sdlObject
+		retainingSender.onResult({value: 2})
+		wait(1)
+		compare(first.value, 1)
+		compare(retainingSender.releasedResponses, 0)
+		compare(retainingSender.sdlObject.value, 2)
+	}
+
 	ComplexCollectionFilter {
 		id: complexFilter
 	}
@@ -281,12 +318,13 @@ TestCase {
 
 		fileSystemSender.send(fileSystemInput)
 
-		compareSentQuery('query GetFileSystemEntries {GetFileSystemEntries(input: {__typename: "GetFileSystemEntriesInput", path: "C:\\\\Data \\"x\\"\\nnext", offset: 10, limit: 20, nameFilter: "", extensionFilter: "", sortBy: "", sortAscending: false}) {path entries {name entryType} totalCount}}')
+		compareSentQuery('query GetFileSystemEntries {GetFileSystemEntries(input: {__typename: "GetFileSystemEntriesInput", path: "C:\\\\Data \\"x\\"\\nnext", offset: 10, limit: 20, nameFilter: "", extensionFilter: "", sortBy: "", sortAscending: false, folderSizes: false}) {path entries {name entryType} totalCount}}')
 
 		let request = parseSentQuery()
 		compare(request.params.input.path, 'C:\\Data "x"\nnext')
 		compare(request.params.input.offset, 10)
 		compare(request.params.input.sortAscending, false)
+		compare(request.params.input.folderSizes, false)
 		compare(request.fields, {path: true, entries: {name: true, entryType: true}, totalCount: true})
 
 		waitFinished(1)
@@ -551,7 +589,6 @@ TestCase {
 			{tag: "empty body", status: 200, body: '', result: -1, message: "Network error", type: ""},
 			{tag: "server error", status: 500, body: '{"data":{"GetFileSystemEntries":' + entries + '}}', result: -1, message: "Network error", type: ""},
 			{tag: "not found", status: 404, body: '', result: -1, message: "Network error", type: ""},
-			{tag: "unauthorized", status: 401, body: '', result: -1, message: "", type: ""},
 			{tag: "forbidden", status: 403, body: '', result: -1, message: "", type: ""}
 		]
 	}
@@ -568,5 +605,22 @@ TestCase {
 
 		compare(fileSystemSender.errorMessage, data.message)
 		compare(fileSystemSender.errorType, data.type)
+	}
+
+	// A 401 is not the end: the authorization sends it again after the refresh, or ends it failed once
+	function test_unauthorizedEndsWhenTheAuthorizationDecides(){
+		GqlTestTransport.responseStatus = 401
+		fileSystemSender.errorMessage = ""
+
+		startSending(fileSystemSender)
+		fileSystemSender.send(fileSystemInput)
+		tryCompare(fileSystemSender, "state", "Unauthorized", 3000)
+		wait(200)
+		compare(finishedSpy.count, 0, "Not ended by the refusal")
+
+		fileSystemSender.onAuthorizationLost()
+
+		waitFinished(-1)
+		compare(fileSystemSender.errorMessage, "", "No error message: the sign-in tells why")
 	}
 }

@@ -74,6 +74,18 @@ DocumentViewBase {
 	// Emitted after a change of the direct assignments that other ones are inherited through.
 	signal assignmentsChanged()
 
+	// The superuser asked to lift the lock after invalid sign-in attempts.
+	signal unlockAccountRequested()
+
+	// An administrator asked to remove the second factor of the user.
+	signal resetMfaRequested()
+
+	function setAccountUnlocking(unlocking){
+		var generalPageInstance = multiPageView.getPageByIndex(0)
+		if (generalPageInstance)
+			generalPageInstance.setAccountUnlocking(unlocking)
+	}
+
 	// The inherited assignments are being recalculated.
 	property bool assignmentsUpdating: false
 
@@ -197,6 +209,10 @@ DocumentViewBase {
 				return userGeneralEditor.inputsAcceptable();
 			}
 
+			function setAccountUnlocking(unlocking){
+				userGeneralEditor.accountUnlocking = unlocking;
+			}
+
 			function revealValidationErrors(){
 				userGeneralEditor.revealValidationErrors();
 			}
@@ -230,6 +246,7 @@ DocumentViewBase {
 
 				userGeneralEditor.passwordInput.visible = container.isNew;
 				userGeneralEditor.changePasswordButton.visible = !container.isNew;
+				userGeneralEditor.canResetMfa = !container.isNew && container.hasValidUserId;
 			}
 
 			function checkSystemId(){
@@ -325,6 +342,14 @@ DocumentViewBase {
 						
 						onEmitUpdateGui: {
 							container.doUpdateGui();
+						}
+
+						onUnlockAccountRequested: {
+							container.unlockAccountRequested();
+						}
+
+						onResetMfaRequested: {
+							container.resetMfaRequested();
 						}
 					}
 					
@@ -545,13 +570,7 @@ DocumentViewBase {
 					addButtonText: qsTr("Add Role")
 					visible: false
 
-					// The role list is scoped by product, as a header and as an input field.
-					function getHeaders(){
-						let headers = {}
-						headers["productId"] = container.productId
-						return headers
-					}
-
+					// The role list is scoped by product. The header of the product comes from the application.
 					function setCustomInputParams(inputParams){
 						if (container.productId){
 							inputParams.InsertField(RoleItemInputTypeMetaInfo.s_productId, container.productId)

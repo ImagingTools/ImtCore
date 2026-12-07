@@ -448,6 +448,14 @@ sdl::V1_0::imtbase::CDuplicateElementsPayload CObjectCollectionControllerCompBas
 
 	response.success = false;
 
+	// A copy is a new object: every copy is checked as an insertion before anything is copied
+	for (const QByteArray& elementId : elementIds){
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		if (m_objectCollectionCompPtr->GetObjectData(elementId, dataPtr) && dataPtr.IsValid() && !CheckObjectData(gqlRequest, QByteArray(), *dataPtr.GetPtr(), errorMessage)){
+			return response;
+		}
+	}
+
 	istd::CChangeGroup changeGroup(m_objectCollectionCompPtr.GetPtr());
 
 	int count = imtbase::narrow_cast<int>(elementIds.size());
@@ -467,7 +475,9 @@ sdl::V1_0::imtbase::CDuplicateElementsPayload CObjectCollectionControllerCompBas
 					duplicateName = elementName + " Copy";
 				}
 
-				m_objectCollectionCompPtr->InsertNewObject(typeId, duplicateName, "", clonedObjectPtr.GetPtr());
+				const QByteArray duplicateId = QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
+				istd::TDelPtr<imtbase::IOperationContext> operationContextPtr(CreateInsertOperationContext(gqlRequest, duplicateId, clonedObjectPtr.GetPtr()));
+				m_objectCollectionCompPtr->InsertNewObject(typeId, duplicateName, "", clonedObjectPtr.GetPtr(), duplicateId, nullptr, nullptr, operationContextPtr.GetPtr());
 			}
 		}
 	}
@@ -599,6 +609,8 @@ sdl::V1_0::imtbase::CRemoveElementSetPayload CObjectCollectionControllerCompBase
 		}
 	}
 
+	ApplyHeaderFilters(gqlRequest, filterParams);
+
 	// The storage removes a set without regard to the tenant, so the selected objects are removed by their IDs
 	istd::TDelPtr<imtauth::CTenantFilterParam> tenantFilterPtr(CreateTenantFilterParam(gqlRequest));
 	const bool isTenantRestricted = tenantFilterPtr.IsValid() && !IsAccessCheckBypassed(gqlRequest);
@@ -641,8 +653,8 @@ sdl::V1_0::imtbase::CRemoveElementSetPayload CObjectCollectionControllerCompBase
 
 sdl::V1_0::imtbase::CRestoreObjectsPayload CObjectCollectionControllerCompBase::OnRestoreObjects(
 			const sdl::V1_0::imtbase::CRestoreObjectsGqlRequest& restoreObjectsRequest,
-			const ::imtgql::CGqlRequest& /*gqlRequest*/,
-			QString& /*errorMessage*/) const
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
 {
 	sdl::V1_0::imtbase::CRestoreObjectsPayload response;
 
@@ -650,6 +662,10 @@ sdl::V1_0::imtbase::CRestoreObjectsPayload CObjectCollectionControllerCompBase::
 	QByteArrayList objectIds;
 	if (arguments.input->objectIds){
 		objectIds = arguments.input->objectIds->ToList();
+	}
+
+	if (!CheckObjectAccess(gqlRequest, objectIds, imtauth::IDocumentShareInfo::DAL_EDIT, errorMessage)){
+		return response;
 	}
 
 	istd::TDelPtr<imtbase::IOperationContext> operationContextPtr = nullptr;
@@ -665,7 +681,7 @@ sdl::V1_0::imtbase::CRestoreObjectsPayload CObjectCollectionControllerCompBase::
 
 sdl::V1_0::imtbase::CRestoreObjectSetPayload CObjectCollectionControllerCompBase::OnRestoreObjectSet(
 			const sdl::V1_0::imtbase::CRestoreObjectSetGqlRequest& restoreObjectSetRequest,
-			const ::imtgql::CGqlRequest& /*gqlRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
 			QString& errorMessage) const
 {
 	sdl::V1_0::imtbase::CRestoreObjectSetPayload response;
@@ -681,6 +697,9 @@ sdl::V1_0::imtbase::CRestoreObjectSetPayload CObjectCollectionControllerCompBase
 			}
 		}
 	}
+
+	AddAccessFilters(gqlRequest, imtgql::CGqlParamObject(), filterParams);
+	ApplyHeaderFilters(gqlRequest, filterParams);
 
 	imtbase::ICollectionInfo::Ids elementIds = m_objectCollectionCompPtr->GetElementIds(0, -1, &filterParams);
 
@@ -910,7 +929,7 @@ sdl::V1_0::imtbase::CExportObjectPayload CObjectCollectionControllerCompBase::On
 
 sdl::V1_0::imtbase::CImportObjectPayload CObjectCollectionControllerCompBase::OnImportObject(
 			const sdl::V1_0::imtbase::CImportObjectGqlRequest& importObjectRequest,
-			const ::imtgql::CGqlRequest& /*gqlRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
 			QString& errorMessage) const
 {
 	sdl::V1_0::imtbase::CImportObjectPayload response;
@@ -1038,7 +1057,19 @@ sdl::V1_0::imtbase::CImportObjectPayload CObjectCollectionControllerCompBase::On
 		return sdl::V1_0::imtbase::CImportObjectPayload();
 	}
 
-	QByteArray insertRetVal = m_objectCollectionCompPtr->InsertNewObject(typeId, name, description, collectionObjectInstancePtr.GetPtr(), objectUuid);
+	if (!PrepareImportedObject(gqlRequest, *collectionObjectInstancePtr.GetPtr(), errorMessage)){
+		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
+		QFile::remove(filePathTmp);
+		return sdl::V1_0::imtbase::CImportObjectPayload();
+	}
+
+	if (!CheckObjectData(gqlRequest, QByteArray(), *collectionObjectInstancePtr.GetPtr(), errorMessage)){
+		QFile::remove(filePathTmp);
+		return sdl::V1_0::imtbase::CImportObjectPayload();
+	}
+
+	istd::TDelPtr<imtbase::IOperationContext> operationContextPtr(CreateInsertOperationContext(gqlRequest, objectUuid, collectionObjectInstancePtr.GetPtr()));
+	QByteArray insertRetVal = m_objectCollectionCompPtr->InsertNewObject(typeId, name, description, collectionObjectInstancePtr.GetPtr(), objectUuid, nullptr, nullptr, operationContextPtr.GetPtr());
 	if (insertRetVal.isEmpty()){
 		errorMessage = QStringLiteral("Unable to import object with ID: '%1' to the collection. Error: The object could not be inserted into the collection").arg(objectUuid);
 		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
@@ -1165,6 +1196,7 @@ sdl::V1_0::imtbase::CGetElementsCountPayload CObjectCollectionControllerCompBase
 	}
 
 	AddAccessFilters(gqlRequest, imtgql::CGqlParamObject(), filterParams);
+	ApplyHeaderFilters(gqlRequest, filterParams);
 
 	response.count = m_objectCollectionCompPtr->GetElementsCount(&filterParams);
 
@@ -1207,6 +1239,7 @@ sdl::V1_0::imtbase::CGetElementIdsPayload CObjectCollectionControllerCompBase::O
 	}
 
 	AddAccessFilters(gqlRequest, imtgql::CGqlParamObject(), filterParams);
+	ApplyHeaderFilters(gqlRequest, filterParams);
 
 	imtbase::IObjectCollection::Ids ids = m_objectCollectionCompPtr->GetElementIds(offset, count, &filterParams);
 	response.elementIds.Emplace();
@@ -1266,12 +1299,13 @@ sdl::V1_0::imtbase::CInsertNewObjectPayload CObjectCollectionControllerCompBase:
 			errorMessage = QStringLiteral("Unable to insert new object to collection '%1'. Error: Object serialization failed").arg(*m_collectionIdAttrPtr);
 			return sdl::V1_0::imtbase::CInsertNewObjectPayload();
 		}
+
+		if (!CheckObjectData(gqlRequest, QByteArray(), *objectPtr.GetPtr(), errorMessage)){
+			return sdl::V1_0::imtbase::CInsertNewObjectPayload();
+		}
 	}
 
-	istd::TDelPtr<imtbase::IOperationContext> operationContextPtr = nullptr;
-	if (m_operationContextControllerCompPtr.IsValid()){
-		operationContextPtr = m_operationContextControllerCompPtr->CreateOperationContext("Create", objectId, objectPtr.GetPtr());
-	}
+	istd::TDelPtr<imtbase::IOperationContext> operationContextPtr(CreateInsertOperationContext(gqlRequest, objectId, objectPtr.GetPtr()));
 
 	QByteArray result = m_objectCollectionCompPtr->InsertNewObject(typeId, name, description, objectPtr.GetPtr(), objectId, nullptr, nullptr, operationContextPtr.GetPtr());
 	if (result.isEmpty()){
@@ -1331,6 +1365,10 @@ sdl::V1_0::imtbase::CSetObjectDataPayload CObjectCollectionControllerCompBase::O
 		return sdl::V1_0::imtbase::CSetObjectDataPayload();
 	}
 
+	if (!CheckObjectData(gqlRequest, objectId, *objectPtr.GetPtr(), errorMessage)){
+		return sdl::V1_0::imtbase::CSetObjectDataPayload();
+	}
+
 	istd::TDelPtr<imtbase::IOperationContext> operationContextPtr = nullptr;
 	if (m_operationContextControllerCompPtr.IsValid()){
 		operationContextPtr = m_operationContextControllerCompPtr->CreateOperationContext("Update", objectId, objectPtr.GetPtr());
@@ -1375,7 +1413,13 @@ sdl::V1_0::imtbase::CGetObjectDataPayload CObjectCollectionControllerCompBase::O
 		return sdl::V1_0::imtbase::CGetObjectDataPayload();
 	}
 
-	istd::IChangeableUniquePtr adaptedObjectPtr = CreateAdaptedObjectData(objectId, *dataPtr.GetPtr(), gqlRequest);
+	QString adaptationError;
+	istd::IChangeableUniquePtr adaptedObjectPtr = CreateAdaptedObjectData(objectId, *dataPtr.GetPtr(), gqlRequest, adaptationError);
+	if (!adaptationError.isEmpty()){
+		errorMessage = adaptationError;
+		return sdl::V1_0::imtbase::CGetObjectDataPayload();
+	}
+
 	istd::IChangeable* objectToSerializePtr = adaptedObjectPtr.IsValid() ? adaptedObjectPtr.GetPtr() : dataPtr.GetPtr();
 
 	QByteArray objectData;
@@ -1522,7 +1566,7 @@ sdl::V1_0::imtbase::CGetElementMetaInfoPayload CObjectCollectionControllerCompBa
 
 sdl::V1_0::imtbase::CCreateSubCollectionPayload CObjectCollectionControllerCompBase::OnCreateSubCollection(
 			const sdl::V1_0::imtbase::CCreateSubCollectionGqlRequest& createSubCollectionRequest,
-			const ::imtgql::CGqlRequest& /*gqlRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
 			QString& errorMessage) const
 {
 
@@ -1554,6 +1598,9 @@ sdl::V1_0::imtbase::CCreateSubCollectionPayload CObjectCollectionControllerCompB
 			return {};
 		}
 	}
+
+	AddAccessFilters(gqlRequest, imtgql::CGqlParamObject(), filterParams);
+	ApplyHeaderFilters(gqlRequest, filterParams);
 
 	if (!requestInfo.isItemsRequested){
 		return {};
@@ -1749,7 +1796,94 @@ sdl::V1_0::imtbase::CGetDocumentSharesPayload CObjectCollectionControllerCompBas
 
 	response.shares.Emplace();
 	for (const imtauth::IDocumentShareInfoSharedPtr& sharePtr : m_documentShareManagerCompPtr->GetDocumentShares(objectId)){
-		response.shares->push_back(CreateDocumentShareRepresentation(*sharePtr));
+		response.shares->push_back(CreateDocumentShareRepresentation(*sharePtr, m_documentShareManagerCompPtr.GetPtr(), shareContextPtr != nullptr ? shareContextPtr->GetTenantId() : QByteArray()));
+	}
+
+	return response;
+}
+
+
+sdl::V1_0::imtbase::CGetDocumentShareTargetsPayload CObjectCollectionControllerCompBase::OnGetDocumentShareTargets(
+			const sdl::V1_0::imtbase::CGetDocumentShareTargetsGqlRequest& getDocumentShareTargetsRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	sdl::V1_0::imtbase::CGetDocumentShareTargetsPayload response;
+
+	if (!m_documentShareManagerCompPtr.IsValid()){
+		errorMessage = QStringLiteral("Document sharing is not enabled for the collection '%1'").arg(QString::fromUtf8(*m_collectionIdAttrPtr));
+		return response;
+	}
+
+	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
+	const QByteArray tenantId = gqlContextPtr != nullptr ? gqlContextPtr->GetTenantId() : QByteArray();
+	if (tenantId.isEmpty()){
+		response.errorMessage = QStringLiteral("Documents can only be shared within an organization");
+		return response;
+	}
+
+	sdl::V1_0::imtbase::GetDocumentShareTargetsRequestArguments arguments = getDocumentShareTargetsRequest.GetRequestedArguments();
+	QByteArrayList objectIds;
+	if (arguments.input->objectIds){
+		objectIds = UniqueIds(arguments.input->objectIds->ToList());
+	}
+
+	if (objectIds.isEmpty() || GetOwnObjectIds(gqlRequest, objectIds).size() != objectIds.size()){
+		response.errorMessage = QStringLiteral("Only documents of the own organization can be shared");
+		return response;
+	}
+
+	bool isRead = false;
+	const imtauth::RelatedTenantInfos targets = m_documentShareManagerCompPtr->GetShareTargets(tenantId, &isRead);
+	if (!isRead){
+		response.errorMessage = QStringLiteral("The contracts of the organization could not be read. Try again.");
+		return response;
+	}
+
+	m_documentShareManagerCompPtr->RemoveUnrelatedShares(tenantId);
+
+	// The shares of the documents by the organization and the contract they are made under
+	QHash<QByteArray, QList<imtauth::IDocumentShareInfoSharedPtr>> sharesByTarget;
+	for (const QByteArray& objectId : objectIds){
+		for (const imtauth::IDocumentShareInfoSharedPtr& sharePtr : m_documentShareManagerCompPtr->GetDocumentShares(objectId)){
+			if (sharePtr.IsValid()){
+				sharesByTarget[sharePtr->GetTargetTenantId() + '/' + sharePtr->GetContractId()].append(sharePtr);
+			}
+		}
+	}
+
+	// The contracts in the order the organizations name them, each with the organizations it allows to share with
+	QByteArrayList contractIds;
+	QHash<QByteArray, sdl::V1_0::imtbase::CDocumentShareContract> contracts;
+	for (const imtauth::RelatedTenantInfo& target : targets){
+		for (const imtauth::ContractTitle& title : target.sharingContracts){
+			if (!contracts.contains(title.contractId)){
+				sdl::V1_0::imtbase::CDocumentShareContract contractData;
+				contractData.contractId = title.contractId;
+				contractData.number = title.number;
+				contractData.name = title.name;
+				contractData.targets.Emplace();
+				contracts.insert(title.contractId, contractData);
+				contractIds.append(title.contractId);
+			}
+
+			const QList<imtauth::IDocumentShareInfoSharedPtr> shares = sharesByTarget.value(target.tenantId + '/' + title.contractId);
+			sdl::V1_0::imtbase::CDocumentShareTarget targetData;
+			targetData.tenantId = target.tenantId;
+			targetData.tenantName = target.tenantName;
+			targetData.sharedCount = imtbase::narrow_cast<int>(shares.size());
+			if (objectIds.size() == 1 && !shares.isEmpty()){
+				targetData.shareId = shares.first()->GetShareId();
+				targetData.accessLevel = DocumentAccessLevelToString(shares.first()->GetAccessLevel());
+			}
+
+			contracts[title.contractId].targets->push_back(targetData);
+		}
+	}
+
+	response.contracts.Emplace();
+	for (const QByteArray& contractId : contractIds){
+		response.contracts->push_back(contracts.value(contractId));
 	}
 
 	return response;
@@ -1789,12 +1923,24 @@ sdl::V1_0::imtbase::CShareDocumentsPayload CObjectCollectionControllerCompBase::
 		objectIds = UniqueIds(requestedIds);
 	}
 
-	QByteArrayList targetTenantIds;
-	if (arguments.input->targetTenantIds){
-		targetTenantIds = UniqueIds(arguments.input->targetTenantIds->ToList());
+	// The organizations with the contract each one gets the documents under; the same organization may come under several contracts
+	const QByteArrayList requestedTargetIds = arguments.input->targetTenantIds ? arguments.input->targetTenantIds->ToList() : QByteArrayList();
+	const QByteArrayList requestedContractIds = arguments.input->targetContractIds ? arguments.input->targetContractIds->ToList() : QByteArrayList();
+	if (!requestedContractIds.isEmpty() && requestedContractIds.size() != requestedTargetIds.size()){
+		errorMessage = QStringLiteral("Every target organization needs its contract");
+		return response;
 	}
 
-	if (objectIds.isEmpty() || targetTenantIds.isEmpty()){
+	const QByteArray contractId = arguments.input->contractId.value_or(QByteArray());
+	QList<QPair<QByteArray, QByteArray>> targets;
+	for (int i = 0; i < requestedTargetIds.size(); ++i){
+		const QPair<QByteArray, QByteArray> target(requestedTargetIds[i], requestedContractIds.isEmpty() ? contractId : requestedContractIds[i]);
+		if (!target.first.isEmpty() && !targets.contains(target)){
+			targets.append(target);
+		}
+	}
+
+	if (objectIds.isEmpty() || targets.isEmpty()){
 		errorMessage = QStringLiteral("Documents and target organizations are required");
 		return response;
 	}
@@ -1817,42 +1963,65 @@ sdl::V1_0::imtbase::CShareDocumentsPayload CObjectCollectionControllerCompBase::
 		return response;
 	}
 
+	// Many documents go to every organization under its contract, or none: the organizations and the contracts are checked first
+	for (const QPair<QByteArray, QByteArray>& target : std::as_const(targets)){
+		QString targetErrorMessage;
+		if (!m_documentShareManagerCompPtr->CanShare(tenantId, target.first, target.second, &targetErrorMessage)){
+			response.errorMessage = targetErrorMessage;
+			errorMessage = targetErrorMessage;
+
+			return response;
+		}
+	}
+
 	const imtauth::IUserInfo* userInfoPtr = gqlContextPtr->GetUserInfo();
 	const imtauth::CIdentifiableUserInfo* identifiableUserInfoPtr = dynamic_cast<const imtauth::CIdentifiableUserInfo*>(userInfoPtr);
 
-	QByteArrayList shareIds;
+	imtauth::DocumentShares requestedShares;
 	for (const QByteArray& objectId : objectIds){
 		QString objectName = m_objectCollectionCompPtr->GetElementInfo(objectId, imtbase::ICollectionInfo::EIT_NAME).toString();
 		if (objectName.isEmpty()){
 			objectName = objectNames.value(objectId).trimmed();
 		}
 
-		for (const QByteArray& targetTenantId : targetTenantIds){
-			imtauth::CIdentifiableDocumentShareInfo shareInfo;
-			shareInfo.SetCollectionId(*m_collectionIdAttrPtr);
-			shareInfo.SetEntityId(objectId);
-			shareInfo.SetEntityName(objectName);
-			shareInfo.SetOwnerTenantId(tenantId);
-			shareInfo.SetTargetTenantId(targetTenantId);
-			shareInfo.SetAccessLevel(accessLevel);
-			shareInfo.SetValidUntil(validUntil);
-			shareInfo.SetMessage(arguments.input->message.value_or(QString()));
+		for (const QPair<QByteArray, QByteArray>& target : std::as_const(targets)){
+			istd::TUniqueInterfacePtr<imtauth::IDocumentShareInfo> shareInfoPtr(new imtauth::CIdentifiableDocumentShareInfo);
+			shareInfoPtr->SetCollectionId(*m_collectionIdAttrPtr);
+			shareInfoPtr->SetEntityId(objectId);
+			shareInfoPtr->SetEntityName(objectName);
+			shareInfoPtr->SetOwnerTenantId(tenantId);
+			shareInfoPtr->SetTargetTenantId(target.first);
+			shareInfoPtr->SetContractId(target.second);
+			shareInfoPtr->SetAccessLevel(accessLevel);
+			shareInfoPtr->SetValidUntil(validUntil);
+			shareInfoPtr->SetMessage(arguments.input->message.value_or(QString()));
 			if (identifiableUserInfoPtr != nullptr){
-				shareInfo.SetCreatedByUserId(identifiableUserInfoPtr->GetObjectUuid());
+				shareInfoPtr->SetCreatedByUserId(identifiableUserInfoPtr->GetObjectUuid());
 			}
 
-			QString shareErrorMessage;
-			const QByteArray shareId = m_documentShareManagerCompPtr->ShareDocument(shareInfo, &shareErrorMessage);
-			if (shareId.isEmpty()){
-				response.errorMessage = shareErrorMessage;
-				errorMessage = shareErrorMessage;
-
-				return response;
-			}
-
-			shareIds.append(shareId);
+			requestedShares.append(imtauth::IDocumentShareInfoSharedPtr::CreateFromUnique(std::move(shareInfoPtr)));
 		}
 	}
+
+	// All the shares or none; the journal tells only what was done
+	QString shareErrorMessage;
+	const QByteArrayList shareIds = m_documentShareManagerCompPtr->ShareDocuments(requestedShares, &shareErrorMessage);
+	if (shareIds.isEmpty()){
+		response.errorMessage = shareErrorMessage;
+		errorMessage = shareErrorMessage;
+
+		return response;
+	}
+
+	imtauth::DocumentShares sharedShares;
+	for (const QByteArray& shareId : std::as_const(shareIds)){
+		imtauth::IDocumentShareInfoUniquePtr sharePtr = m_documentShareManagerCompPtr->GetShare(shareId);
+		if (sharePtr.IsValid()){
+			sharedShares.append(imtauth::IDocumentShareInfoSharedPtr::CreateFromUnique(std::move(sharePtr)));
+		}
+	}
+
+	RecordShareEvents(m_contractDocumentJournalCompPtr.GetPtr(), gqlRequest, imtauth::IContractEventInfo::ET_DOCUMENTS_SHARED, sharedShares, false);
 
 	response.shareIds.Emplace();
 	response.shareIds->FromList(shareIds);
@@ -1883,15 +2052,23 @@ sdl::V1_0::imtbase::CRevokeDocumentSharesPayload CObjectCollectionControllerComp
 	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
 	const QByteArray tenantId = gqlContextPtr != nullptr ? gqlContextPtr->GetTenantId() : QByteArray();
 
+	imtauth::DocumentShares revokedShares;
 	for (const QByteArray& shareId : shareIds){
-		const imtauth::IDocumentShareInfoUniquePtr sharePtr = m_documentShareManagerCompPtr->GetShare(shareId);
+		imtauth::IDocumentShareInfoUniquePtr sharePtr = m_documentShareManagerCompPtr->GetShare(shareId);
 		if (!sharePtr.IsValid() || tenantId.isEmpty() || sharePtr->GetOwnerTenantId() != tenantId || sharePtr->GetCollectionId() != *m_collectionIdAttrPtr){
 			errorMessage = QStringLiteral("Only the organization owning the document can revoke its shares");
 			return response;
 		}
+
+		revokedShares.append(imtauth::IDocumentShareInfoSharedPtr::CreateFromUnique(std::move(sharePtr)));
 	}
 
-	response.success = m_documentShareManagerCompPtr->RemoveShares(shareIds);
+	// A nullable payload field tells whether it is set, not its value: the result is kept apart
+	const bool isDone = m_documentShareManagerCompPtr->RemoveShares(shareIds);
+	response.success = isDone;
+	if (isDone){
+		RecordShareEvents(m_contractDocumentJournalCompPtr.GetPtr(), gqlRequest, imtauth::IContractEventInfo::ET_DOCUMENT_SHARES_REVOKED, revokedShares, false);
+	}
 
 	return response;
 }
@@ -2004,13 +2181,13 @@ void CObjectCollectionControllerCompBase::UpdateFieldsInfoFromHeaders(imtbase::I
 			if (fieldInfoPtr != nullptr){
 				if (headerInfo.filterable){
 					if (!(fieldInfoPtr->metaInfo.flags & imtbase::IComplexCollectionFilter::SO_TEXT_FILTER)){
-						fieldInfoPtr->metaInfo.flags &= imtbase::IComplexCollectionFilter::SO_TEXT_FILTER;
+						fieldInfoPtr->metaInfo.flags |= imtbase::IComplexCollectionFilter::SO_TEXT_FILTER;
 					}
 				}
 
 				if (headerInfo.sortable){
 					if (!(fieldInfoPtr->metaInfo.flags & imtbase::IComplexCollectionFilter::SO_SORT)){
-						fieldInfoPtr->metaInfo.flags &= imtbase::IComplexCollectionFilter::SO_SORT;
+						fieldInfoPtr->metaInfo.flags |= imtbase::IComplexCollectionFilter::SO_SORT;
 					}
 				}
 
@@ -2155,7 +2332,9 @@ QJsonObject CObjectCollectionControllerCompBase::InsertObject(
 	QString description = gqlInputParamPtr->GetParamArgumentValue("description").toString();
 
 	if (typeId.isEmpty()){
-		typeId = "DocumentInfo";
+		// A collection of one type stores the object as that type: a "DocumentInfo" row of a typed collection cannot be read back
+		const iprm::IOptionsList* typesPtr = m_objectCollectionCompPtr->GetObjectTypesInfo();
+		typeId = (typesPtr != nullptr && typesPtr->GetOptionsCount() == 1) ? typesPtr->GetOptionId(0) : QByteArrayLiteral("DocumentInfo");
 	}
 
 	QByteArray objectId;
@@ -2184,10 +2363,7 @@ QJsonObject CObjectCollectionControllerCompBase::InsertObject(
 		return QJsonObject();
 	}
 
-	istd::TDelPtr<imtbase::IOperationContext> operationContextPtr = nullptr;
-	if (m_operationContextControllerCompPtr.IsValid()){
-		operationContextPtr = m_operationContextControllerCompPtr->CreateOperationContext("Create", objectId, newObjectPtr.GetPtr());
-	}
+	istd::TDelPtr<imtbase::IOperationContext> operationContextPtr(CreateInsertOperationContext(gqlRequest, objectId, newObjectPtr.GetPtr()));
 
 	QByteArray newObjectId = m_objectCollectionCompPtr->InsertNewObject(typeId, name, description, newObjectPtr.GetPtr(), objectId, nullptr, nullptr, operationContextPtr.GetPtr());
 	if (newObjectId.isEmpty()){
@@ -2485,6 +2661,9 @@ QJsonObject CObjectCollectionControllerCompBase::GetObjectListFromRequest(
 		return QJsonObject();
 	}
 
+	// The access the shares give is computed for the organization and the user of the request, once for the list
+	istd::TDelPtr<imtauth::CTenantFilterParam> sharingFilterPtr(m_documentShareManagerCompPtr.IsValid() ? imtauthgql::CreateTenantFilterParam(gqlRequest) : nullptr);
+
 	while (objectCollectionIterator->Next()){
 		QJsonObject itemObj;
 		if (!SetupGqlItemWithContext(gqlRequest, setupContext, itemObj, objectCollectionIterator.GetPtr(), errorMessage)){
@@ -2495,7 +2674,7 @@ QJsonObject CObjectCollectionControllerCompBase::GetObjectListFromRequest(
 		}
 
 		if (m_documentShareManagerCompPtr.IsValid()){
-			SetupSharingInfo(gqlRequest, objectCollectionIterator->GetObjectId(), itemObj);
+			SetupSharingInfo(sharingFilterPtr.GetPtr(), objectCollectionIterator->GetObjectId(), itemObj);
 		}
 
 		itemsArray.append(itemObj);
@@ -2766,7 +2945,22 @@ QJsonObject CObjectCollectionControllerCompBase::ImportObject(const imtgql::CGql
 		return QJsonObject();
 	}
 
-	QByteArray retVal = m_objectCollectionCompPtr->InsertNewObject(typeId, name, description, collectionObjectInstancePtr.GetPtr(), objectUuid);
+	if (!PrepareImportedObject(gqlRequest, *collectionObjectInstancePtr.GetPtr(), errorMessage)){
+		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
+		QFile::remove(filePathTmp);
+
+		return QJsonObject();
+	}
+
+	// An import is an insertion: it is checked as one
+	if (!CheckObjectData(gqlRequest, QByteArray(), *collectionObjectInstancePtr.GetPtr(), errorMessage)){
+		QFile::remove(filePathTmp);
+
+		return QJsonObject();
+	}
+
+	istd::TDelPtr<imtbase::IOperationContext> operationContextPtr(CreateInsertOperationContext(gqlRequest, objectUuid, collectionObjectInstancePtr.GetPtr()));
+	QByteArray retVal = m_objectCollectionCompPtr->InsertNewObject(typeId, name, description, collectionObjectInstancePtr.GetPtr(), objectUuid, nullptr, nullptr, operationContextPtr.GetPtr());
 	if (retVal.isEmpty()){
 		errorMessage = QStringLiteral("Unable to import object with ID: '%1' to the collection. Error: The object could not be inserted into the collection").arg(objectUuid);
 		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
@@ -2897,6 +3091,12 @@ bool CObjectCollectionControllerCompBase::ConvertObject(const istd::IChangeable&
 {
 	Q_UNUSED(errorMessage);
 	return target.CopyFrom(source);
+}
+
+
+bool CObjectCollectionControllerCompBase::PrepareImportedObject(const imtgql::CGqlRequest& /*gqlRequest*/, istd::IChangeable& /*object*/, QString& /*errorMessage*/) const
+{
+	return true;
 }
 
 
@@ -3215,6 +3415,14 @@ void CObjectCollectionControllerCompBase::AddAccessFilters(
 
 		filterParams.SetEditableParameter("TenantFilter", tenantFilterPtr, true);
 	}
+
+	// The documents by the contracts they are shared under, told by a header as the sharing scope is
+	if (m_documentShareManagerCompPtr.IsValid()){
+		imtauth::IContractDocumentFilterUniquePtr contractFilterPtr = CreateContractDocumentFilter(gqlRequest.GetHeader(s_contractFilterHeaderId));
+		if (contractFilterPtr.IsValid()){
+			filterParams.SetEditableParameter("ContractFilter", contractFilterPtr.PopInterfacePtr(), true);
+		}
+	}
 }
 
 
@@ -3286,6 +3494,71 @@ void CObjectCollectionControllerCompBase::PrepareFilters(
 			}
 		}
 	}
+
+	// The contracts the documents are shared under, as the organization of the request sees them
+	const imtgql::CGqlParamObject* contractFilterModelPtr = inputParamsGql.GetParamArgumentObjectPtr("contractFilterModel");
+	if (contractFilterModelPtr != nullptr && m_documentShareManagerCompPtr.IsValid()){
+		sdl::V1_0::imtbase::CContractDocumentFilter contractFilterSdl;
+		if (contractFilterSdl.ReadFromGraphQlObject(*contractFilterModelPtr)){
+			imtauth::IContractDocumentFilterUniquePtr contractFilterPtr = CreateContractDocumentFilter(
+						contractFilterSdl.mode.value_or(QString()),
+						contractFilterSdl.contractIds ? contractFilterSdl.contractIds->ToList() : QByteArrayList());
+			if (contractFilterPtr.IsValid()){
+				filterParams.SetEditableParameter("ContractFilter", contractFilterPtr.PopInterfacePtr(), true);
+			}
+		}
+		else{
+			SendErrorMessage(0, QStringLiteral("Unable to read the contract filter from GraphQL object"));
+		}
+	}
+
+	ApplyHeaderFilters(gqlRequest, filterParams);
+}
+
+
+void CObjectCollectionControllerCompBase::ApplyHeaderFilters(const imtgql::CGqlRequest& gqlRequest, iprm::CParamsSet& filterParams) const
+{
+	imtbase::IComplexCollectionFilter::FilterExpression fixedExpression;
+	fixedExpression.logicalOperation = imtbase::IComplexCollectionFilter::LO_AND;
+
+	const int count = qMin(m_headerFilterHeaderIdsAttrPtr.GetCount(), m_headerFilterFieldIdsAttrPtr.GetCount());
+	for (int i = 0; i < count; ++i){
+		const QByteArray headerValue = gqlRequest.GetHeader(m_headerFilterHeaderIdsAttrPtr[i]);
+		if (!headerValue.isEmpty()){
+			fixedExpression.fieldFilters << imtbase::IComplexCollectionFilter::FieldFilter(m_headerFilterFieldIdsAttrPtr[i], QString::fromUtf8(headerValue));
+		}
+	}
+
+	AddFixedFilters(gqlRequest, fixedExpression);
+
+	if (fixedExpression.fieldFilters.isEmpty() && fixedExpression.filterExpressions.isEmpty()){
+		return;
+	}
+
+	imtbase::CComplexCollectionFilter* complexFilterPtr = dynamic_cast<imtbase::CComplexCollectionFilter*>(filterParams.GetEditableParameter(QByteArrayLiteral("ComplexFilter")));
+	if (complexFilterPtr == nullptr){
+		istd::TDelPtr<imtbase::CComplexCollectionFilter> newFilterPtr = new imtbase::CComplexCollectionFilter();
+		newFilterPtr->SetFilterExpression(fixedExpression);
+
+		filterParams.SetEditableParameter(QByteArrayLiteral("ComplexFilter"), newFilterPtr.PopPtr(), true);
+
+		return;
+	}
+
+	// The client's own filter becomes a nested expression, so its OR-logic cannot widen the fixed restriction.
+	const imtbase::IComplexCollectionFilter::FilterExpression& clientExpression = complexFilterPtr->GetFilterExpression();
+	if (!clientExpression.fieldFilters.isEmpty() || !clientExpression.filterExpressions.isEmpty()){
+		fixedExpression.filterExpressions << clientExpression;
+	}
+
+	complexFilterPtr->SetFilterExpression(fixedExpression);
+}
+
+
+void CObjectCollectionControllerCompBase::AddFixedFilters(
+			const imtgql::CGqlRequest& /*gqlRequest*/,
+			imtbase::IComplexCollectionFilter::FilterExpression& /*fixedExpression*/) const
+{
 }
 
 
@@ -3313,9 +3586,8 @@ imtauth::CTenantFilterParam* CObjectCollectionControllerCompBase::CreateTenantFi
 	}
 
 	imtauth::CTenantFilterParam* tenantFilterPtr = imtauthgql::CreateTenantFilterParam(gqlRequest);
-	if (tenantFilterPtr != nullptr && m_documentShareManagerCompPtr.IsValid() && !tenantFilterPtr->GetTenantId().isEmpty()){
-		tenantFilterPtr->SetShareOwnerTenantIds(m_documentShareManagerCompPtr->GetShareOwnerTenantIds(tenantFilterPtr->GetTenantId()), true);
-		tenantFilterPtr->SetSharesRevision(m_documentShareManagerCompPtr->GetSharesRevision());
+	if (tenantFilterPtr != nullptr && m_documentShareManagerCompPtr.IsValid()){
+		SetEffectiveShares(*tenantFilterPtr, m_documentShareManagerCompPtr.GetPtr());
 	}
 
 	return tenantFilterPtr;
@@ -3553,7 +3825,8 @@ bool CObjectCollectionControllerCompBase::IsDescriptionStoredInDocument() const
 istd::IChangeableUniquePtr CObjectCollectionControllerCompBase::CreateAdaptedObjectData(
 			const QByteArray& /*objectId*/,
 			const istd::IChangeable& /*object*/,
-			const imtgql::CGqlRequest& /*gqlRequest*/) const
+			const imtgql::CGqlRequest& /*gqlRequest*/,
+			QString& /*errorMessage*/) const
 {
 	return istd::IChangeableUniquePtr();
 }
@@ -3693,24 +3966,26 @@ bool CObjectCollectionControllerCompBase::DeSerializeObject(
 }
 
 
-void CObjectCollectionControllerCompBase::SetupSharingInfo(const imtgql::CGqlRequest& gqlRequest, const QByteArray& objectId, QJsonObject& itemObj) const
+void CObjectCollectionControllerCompBase::SetupSharingInfo(const imtauth::ITenantFilterParam* tenantFilterPtr, const QByteArray& objectId, QJsonObject& itemObj) const
 {
-	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
-	const QByteArray tenantId = gqlContextPtr != nullptr ? gqlContextPtr->GetTenantId() : QByteArray();
+	imtauth::DocumentSharingInfo sharingInfo;
+	if (tenantFilterPtr != nullptr && tenantFilterPtr->GetTenantType() == imtbase::TT_ORGANIZATION && !tenantFilterPtr->GetTenantId().isEmpty()){
+		sharingInfo = m_documentShareManagerCompPtr->GetDocumentSharingInfo(objectId, *tenantFilterPtr);
+	}
 
-	imtauth::IDocumentShareInfo::AccessLevel accessLevel = imtauth::IDocumentShareInfo::DAL_OWNER;
-	if (!tenantId.isEmpty()){
-		for (const imtauth::IDocumentShareInfoSharedPtr& sharePtr : m_documentShareManagerCompPtr->GetDocumentShares(objectId)){
-			if (sharePtr->GetTargetTenantId() == tenantId){
-				// The list holds the document, so the share is effective for this user
-				accessLevel = sharePtr->GetAccessLevel();
+	// The list holds the document: a document no share gives access to is an own one, or one of no organization
+	const imtauth::IDocumentShareInfo::AccessLevel accessLevel = sharingInfo.accessLevel == imtauth::IDocumentShareInfo::DAL_NONE
+				? imtauth::IDocumentShareInfo::DAL_OWNER
+				: sharingInfo.accessLevel;
 
-				break;
-			}
-		}
+	QJsonArray contractIds;
+	for (const QByteArray& contractId : sharingInfo.contractIds){
+		contractIds.append(QString::fromUtf8(contractId));
 	}
 
 	itemObj.insert(QString::fromUtf8(s_sharingAccessFieldId), DocumentAccessLevelToString(accessLevel));
+	itemObj.insert(QString::fromUtf8(s_sharingContractsFieldId), contractIds);
+	itemObj.insert(QString::fromUtf8(s_sharingOwnerFieldId), sharingInfo.ownerTenantName);
 }
 
 
@@ -3819,6 +4094,30 @@ QJsonObject CObjectCollectionControllerCompBase::CreateElementMetaInfoResponse(c
 }
 
 
+bool CObjectCollectionControllerCompBase::CheckObjectChange(
+			const imtgql::CGqlRequest& gqlRequest,
+			const QByteArray& objectId,
+			const istd::IChangeable* dataPtr,
+			QString& errorMessage) const
+{
+	if (!CheckObjectAccess(gqlRequest, {objectId}, imtauth::IDocumentShareInfo::DAL_EDIT, errorMessage)){
+		return false;
+	}
+
+	return dataPtr == nullptr || CheckObjectData(gqlRequest, objectId, *dataPtr, errorMessage);
+}
+
+
+bool CObjectCollectionControllerCompBase::CheckObjectData(
+			const imtgql::CGqlRequest& /*gqlRequest*/,
+			const QByteArray& /*objectId*/,
+			const istd::IChangeable& /*object*/,
+			QString& /*errorMessage*/) const
+{
+	return true;
+}
+
+
 bool CObjectCollectionControllerCompBase::CheckObjectAccess(
 			const imtgql::CGqlRequest& gqlRequest,
 			const QByteArrayList& objectIds,
@@ -3857,6 +4156,19 @@ QByteArrayList CObjectCollectionControllerCompBase::GetOwnObjectIds(const imtgql
 	}
 
 	return retVal;
+}
+
+
+imtbase::IOperationContext* CObjectCollectionControllerCompBase::CreateInsertOperationContext(
+			const imtgql::CGqlRequest& gqlRequest,
+			const QByteArray& objectId,
+			const istd::IChangeable* objectPtr) const
+{
+	if (m_operationContextControllerCompPtr.IsValid()){
+		return m_operationContextControllerCompPtr->CreateOperationContext("Create", objectId, objectPtr);
+	}
+
+	return CreateRequestOperationContext(gqlRequest);
 }
 
 

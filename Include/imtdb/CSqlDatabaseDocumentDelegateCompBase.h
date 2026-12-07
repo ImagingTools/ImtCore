@@ -6,6 +6,7 @@
 #include <ifile/IFilePersistence.h>
 
 // ImtCore includes
+#include <imtauth/IContractDocumentFilter.h>
 #include <imtauth/ITenantFilterParam.h>
 #include <imtbase/IComplexCollectionFilter.h>
 #include <imtbase/IRevisionController.h>
@@ -57,7 +58,7 @@ public:
 		I_REGISTER_INTERFACE(imtbase::IRevisionController);
 		I_REGISTER_INTERFACE(imtdb::IDependentMetaInfoController);
 		I_ASSIGN(m_useDataMetaInfoAttrPtr, "UseDataMetaInfo", "If true - documents will be searched and sorted by the 'DataMetaInfo' column,\n else - otherwise according to the contents of the 'Document' column", true, false);
-		I_ASSIGN(m_useTenantEntityBindingsAttrPtr, "UseTenantEntityBindings", "If true - the delegate auto-creates bindings in TenantEntityBindings on object insert/update and applies tenant binding filters. Set false (e.g. for Users) to disable auto-binding creation and binding-based tenant filters (global list view).", true, true);
+		I_ASSIGN(m_useTenantEntityBindingsAttrPtr, "UseTenantEntityBindings", "If true - the documents are isolated by tenant: a new document is bound to the organization of the session, outside of organizations to the user, and the lists show only the documents of that tenant. Set false (e.g. for Users) for a collection without isolation.", true, true);
 		I_ASSIGN_MULTI_0(m_documentFactoriesCompPtr, "DocumentFactories", "Factory list used for creation of the new document instance according to the given type-ID", true);
 		I_ASSIGN(m_metaInfoCreatorCompPtr, "MetaInfoCreator", "Creator of metainformation of object data", false, "MetaInfoCreator");
 		I_ASSIGN(m_jsonBasedMetaInfoDelegateCompPtr, "JsonBasedMetaInfoDelegate", "Delegate for converting document metainfo to JSON representation", false, "JsonBasedMetaInfoDelegate");
@@ -153,6 +154,8 @@ public:
 	virtual bool ClearDependentMetaInfo(const MetaFieldCleanupPlan& metaInfo) const override;
 
 protected:
+	virtual bool InsertTenantBindingBeforeDocument() const;
+	virtual QVariantMap GetAdditionalInsertValues(const istd::IChangeable& object) const;
 	virtual QByteArray PrepareInsertNewObjectQuery(
 				const QByteArray& typeId,
 				const QByteArray& objectId,
@@ -171,6 +174,10 @@ protected:
 	virtual QByteArray CreateTenantBindingTableInitializationQuery() const;
 	virtual void EnsureTenantBindingTableExists() const;
 	virtual QString CreateTenantBindingFilterQuery(const QByteArray& tenantId, imtauth::TenantFilterMode filterMode = imtauth::TFM_INCLUDE) const;
+	/**
+		Condition matching every document not bound to an organization: the own, the personal ones of all users and the unbound ones.
+	*/
+	QString CreatePersonalSpacesFilterQuery() const;
 	virtual QByteArray CreateTenantBindingInsertQuery(const QByteArray& tenantId, const QByteArray& entityId, const imtbase::IOperationContext* operationContextPtr) const;
 	virtual QByteArray CreateTenantBindingDeleteQuery(const QByteArrayList& entityIds) const;
 	virtual QString CreateDocumentShareTableName() const;
@@ -178,12 +185,23 @@ protected:
 	virtual QString CreateTenantFilterQuery(const imtauth::ITenantFilterParam& tenantFilter) const;
 	virtual QString CreateIncomingShareFilterQuery(const imtauth::ITenantFilterParam& tenantFilter) const;
 	/**
+		Condition on one row "documentShares" of the document shares: a share received by the organization of the tenant filter
+		that gives its user access now (active, not expired, its contract in force, distributed to the user).
+	*/
+	QString CreateIncomingShareConditions(const imtauth::ITenantFilterParam& tenantFilter) const;
+	/**
 		Condition matching the documents other organizations shared with the organization of the tenant filter in \c filterParams,
 		empty if the request cannot see such documents. Visibility filters of a product limit the own documents only:
 		"(visibility) OR (received)".
 	*/
 	QString CreateReceivedDocumentFilterQuery(const iprm::IParamsSet& filterParams) const;
 	virtual QString CreateOutgoingShareFilterQuery(const QByteArray& tenantId) const;
+	/**
+		Condition selecting the documents by the contracts they are shared under, as the organization of \a tenantFilterPtr sees them:
+		its own documents it shared under a contract (also under a contract that ended), and the documents shared with it whose share
+		under the contract gives its user access now. Without a tenant filter the shares are not restricted.
+	*/
+	virtual QString CreateContractFilterQuery(const imtauth::IContractDocumentFilter& contractFilter, const imtauth::ITenantFilterParam* tenantFilterPtr) const;
 	virtual QByteArray CreateDocumentShareDeleteQuery(const QString& entityIdSelection) const;
 
 	// reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)

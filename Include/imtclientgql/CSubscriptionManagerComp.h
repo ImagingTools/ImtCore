@@ -11,6 +11,7 @@
 #include <QtCore/QTimer>
 
 // stdlib
+#include <atomic>
 #include <memory>
 
 // ACF includes
@@ -28,6 +29,7 @@
 #include <imtgql/CGqlRequest.h>
 #include <imtclientgql/IAsyncGqlClient.h>
 #include <imtclientgql/IGqlSubscriptionManager.h>
+#include <imtclientgql/IServerCredentialProvider.h>
 
 
 namespace imtclientgql
@@ -71,12 +73,18 @@ public:
 		I_ASSIGN(m_accessTokenProviderCompPtr, "AccessTokenProvider", "Provider of the current access token", false, "AccessTokenProvider");
 		I_ASSIGN_TO(m_accessTokenProviderModelCompPtr, m_accessTokenProviderCompPtr, false);
 		I_ASSIGN(m_requestTimeoutMsAttrPtr, "RequestTimeoutMs", "Async request timeout (ms)", false, 100000);
+		I_ASSIGN(m_serverCredentialCompPtr, "ServerCredentialProvider", "Token of this server, sent with every message to prove the product it comes through", false, "ServerCredentialProvider");
+		I_ASSIGN_TO(m_serverCredentialModelCompPtr, m_serverCredentialCompPtr, false);
+		I_ASSIGN(m_forwardUserTokenAttrPtr, "ForwardUserToken", "Send the token of the user of a request on. Disabled, this server acts with its own token: the server behind it does not know the users of this one", true, true);
 	I_END_COMPONENT;
 
 	// reimplemented (imtclientgql::IGqlSubscriptionManager)
 	virtual QByteArray RegisterSubscription(
 			const imtgql::IGqlRequest& subscriptionRequest,
 			imtclientgql::IGqlSubscriptionClient& subscriptionClient) override;
+	/**
+		With a 'SubscriptionSender', the last client of a subscription ends it at the server as well (a "stop" message).
+	*/
 	virtual bool UnregisterSubscription(
 			const QByteArray& subscriptionId,
 			const imtclientgql::IGqlSubscriptionClient& subscriptionClient) override;
@@ -130,6 +138,23 @@ Q_SIGNALS:
 
 private:
 	void UpdateCustomerSubscriptionStatuses(const QByteArray& subscriptionId, const QString& message = QString()) const;
+
+	QByteArray GetServerToken() const;
+
+	/**
+		The server acts with its own token: for its own subscriptions, and for all when it does not send the tokens of its users on.
+	*/
+	bool IsServerPrincipal(const imtgql::IGqlContext* contextPtr) const;
+
+	/**
+		A refused subscription is sent again after a while: the reason may be gone while the connection stays.
+	*/
+	void ScheduleRefusedRetry() const;
+
+	/**
+		Send the refused subscriptions again, or only the one given.
+	*/
+	void RetryRefusedSubscriptions(const QByteArray& subscriptionId = QByteArray()) const;
 	virtual imtrest::ConstResponsePtr CreateErrorResponse(const QByteArray& errorMessage, const imtrest::IRequest& request) const;
 
 	struct PendingAsync
@@ -150,6 +175,7 @@ private:
 	{
 	public:
 		IGqlSubscriptionClient* clientPtr = nullptr;
+		int referenceCount = 1; // Guarded by m_registeredClientsMutex.
 
 		/**
 			Held across every callback to this client; UnregisterSubscription() acquires
@@ -174,8 +200,14 @@ private:
 	I_REF(imod::IModel, m_accessTokenProviderModelCompPtr);
 	I_REF(imtrest::IProtocolEngine, m_engineCompPtr);
 	I_ATTR(int, m_requestTimeoutMsAttrPtr);
+	I_ATTR(bool, m_forwardUserTokenAttrPtr);
+	I_REF(IServerCredentialProvider, m_serverCredentialCompPtr);
+	I_REF(imod::IModel, m_serverCredentialModelCompPtr);
+	mutable std::atomic<bool> m_isRefusedRetryScheduled = false;
 
 	AccessTokenObserver m_accessTokenObserver;
+	// The subscriptions refused while this server waited for its token are sent with it
+	AccessTokenObserver m_serverCredentialObserver;
 
 	class SubscriptionHelper
 	{
@@ -183,10 +215,14 @@ private:
 		imtgql::CGqlRequest m_request;
 		QByteArray m_clientId;
 		IGqlSubscriptionClient::SubscriptionStatus m_status = IGqlSubscriptionClient::SS_UNKNOWN;
+		bool m_isRegistrationSent = false; // over the current connection, the answer is awaited
+		bool m_isRefusalReported = false; // once, a retry is refused the same way
+		bool m_isRefusedForCredentials = false; // only a new token helps: no retry with the same one
 		QList<std::shared_ptr<ClientRegistration>> m_clients;
 	};
 
 	mutable QMap <QByteArray, SubscriptionHelper> m_registeredClients;
+	// Subscription sends hold this lock, so credential getters and the queued transport must not re-enter the manager.
 	mutable QMutex m_registeredClientsMutex;
 
 	mutable QHash<QString, PendingAsync> m_pendingAsync;

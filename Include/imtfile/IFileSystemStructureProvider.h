@@ -72,6 +72,11 @@ public:
 		QStringList extensions;
 		SortBy sortBy = SortBy::Name;
 		bool sortAscending = true;
+		// The size of a folder entry (not of a link or a drive) is the total size of
+		// the files inside it, its subfolders included (links are not followed).
+		// Default false: the size of a folder is 0. Computed for the folders of the
+		// page; sorted by size, for every folder of the listing: meant for small trees.
+		bool folderSizes = false;
 	};
 
 	struct FileSystemListing
@@ -93,7 +98,8 @@ public:
 		\brief Lists file system entries for the given folder.
 		\param query [INPUT] - folder path and optional pagination
 		\param result [OUTPUT] - listing result
-		\param error [OUTPUT] - error description if the operation fails
+		\param error [OUTPUT] - error description if the operation fails. It may reach a client of the server as it is:
+			no internal details (addresses, settings, accounts); the provider logs those itself.
 		\return \c true if the listing could be provided
 	*/
 	virtual bool GetEntries(
@@ -103,9 +109,12 @@ public:
 
 	/**
 		\brief Returns metadata for a single path inside the authorized root.
-		\param path [INPUT] - path to inspect
+		\param path [INPUT] - path to inspect, as GetEntries gives it (FileSystemEntry::path, FileSystemListing::resolvedPath).
+			Another spelling of the same path (other separators, letter case, a relative path) is not necessarily found:
+			a remote provider looks the path up in the listing of its parent and only tolerates a trailing '/'.
 		\param entry [OUTPUT] - entry metadata
-		\param error [OUTPUT] - error description if the operation fails
+		\param error [OUTPUT] - error description if the operation fails. It may reach a client of the server as it is:
+			no internal details (addresses, settings, accounts); the provider logs those itself.
 		\return \c true if the path exists and is accessible
 	*/
 	virtual bool Stat(

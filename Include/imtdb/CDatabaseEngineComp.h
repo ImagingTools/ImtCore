@@ -30,7 +30,7 @@ namespace imtdb
 /**
 	Attributes of the engine that are declared apart from CDatabaseEngineComp: the static information of a component is built in one
 	function, and the compiler of Windows (MSVC) limits the number of the objects with a constructor that a function may have (error C2603).
-	CDatabaseEngineComp is close to this limit, so a new attribute is declared here.
+	CDatabaseEngineComp is at this limit: a new attribute of the engine is declared here, not in CDatabaseEngineComp.
 */
 class CDatabaseEngineAttr: public ilog::CLoggerComponentBase
 {
@@ -38,10 +38,14 @@ public:
 	typedef ilog::CLoggerComponentBase BaseClass;
 	I_BEGIN_COMPONENT(CDatabaseEngineAttr);
 		I_ASSIGN(m_connectionConfiguratorCompPtr, "ConnectionConfigurator", "Sets up every connection that the engine opens (the engine has a connection for every thread), for example the settings of a concrete database. Without it the connections keep the defaults of the driver", false, "ConnectionConfigurator");
+		I_ASSIGN(m_connectOptionsAttrPtr, "ConnectOptions", "Additional driver-specific connection options separated by ';'. For QPSQL these are libpq parameters, e.g. 'sslmode=verify-full;sslrootcert=/etc/<PRODUCT-NAME>/db-ca.crt'. They follow the options from the connection flags and take precedence over them", false, "");
+		I_ASSIGN(m_migrationControllerCompPtr, "MigrationController", "Migration controller", false, "MigrationController");
 	I_END_COMPONENT;
 
 protected:
 	I_REF(imtdb::IDatabaseConnectionConfigurator, m_connectionConfiguratorCompPtr);
+	I_ATTR(QString, m_connectOptionsAttrPtr);
+	I_REF(imtdb::IMigrationController, m_migrationControllerCompPtr);
 };
 
 
@@ -68,13 +72,12 @@ public:
 		I_ASSIGN(m_dbNameAttrPtr, "DbName", "The property holds connection's database name", true, "");
 		I_ASSIGN(m_dbFilePathCompPtr, "DbPath", "Database path for a file-based database", false, "");
 		I_ASSIGN(m_userNameAttrPtr, "UserName", "The property holds connection's user name", true, "postgres");
-		I_ASSIGN(m_paswordAttrPtr, "Pasword", "The property holds connection's password.", true, "12345");
+		I_ASSIGN(m_passwordAttrPtr, "Password", "The property holds connection's password. Leave empty to let libpq use peer authentication or PGPASSFILE", true, "");
 		I_ASSIGN(m_hostNameAttrPtr, "HostName", "The property holds connection's host name.", true, "localhost");
 		I_ASSIGN(m_maintenanceDatabaseNameAttrPtr, "MaintainanceDatabase", "Name of Maintenance database. It's necessary for creating database if it not exists", true, "postgres");
 		I_ASSIGN(m_autoCreateDatabaseAttrPtr, "AutoCreateDatabase", "The property holds behavior to create database on startup.\n Possible values:\n0 - will not create new database;\n1 - will create database once;\n2 - will create database at each startup", true, 1);
 		I_ASSIGN(m_autoCreateTablesAttrPtr, "AutoCreateTables", "The property holds behavior to create tables on startup.\n Possible values:\n0 - will not create new tables;\n1 - will create tables once;\n2 - will create tables at each startup", true, 1);
 		I_ASSIGN(m_portAttrPtr, "Port", "The property holds connection's port number", true, 5432);
-		I_ASSIGN(m_migrationControllerCompPtr, "MigrationController", "Migration controller", false, "MigrationController");
 	I_END_COMPONENT;
 
 	CDatabaseEngineComp();
@@ -90,7 +93,7 @@ public:
 	virtual QSqlQuery ExecSqlQueryFromFile(const QString& filePath, const QVariantMap& bindValues, QSqlError* sqlError = nullptr, bool isForwardOnly = false) const override;
 
 	// reimplemented (IDatabaseServerConnectionChecker)
-	virtual bool CheckDatabaseConnection(QString& errorMessage) const override;
+	virtual DatabaseState CheckDatabaseConnection(QString& errorMessage) const override;
 
 	static void DrectBindValue(QByteArray* string, const QByteArray& what, const QByteArray& expr);
 	static void DrectBindValueInsertDefault(QByteArray* string, const QByteArray& what);
@@ -118,6 +121,13 @@ protected:
 	virtual void OnComponentDestroyed() override;
 
 private:
+	/**
+		Opens a connection of its own to the maintenance database of the server and runs \a query there.
+		\param hasRow	Set to whether the query returned a row.
+		\return	\c false if the server cannot be connected or the query fails; the reason is in \a errorMessage.
+	*/
+	bool QueryMaintenanceDatabase(const QString& query, const QVariantMap& bindValues, bool& hasRow, QString& errorMessage) const;
+
 	/**
 		Internal method for reconnection database on disconnect or not connected.
 		\value sqlError[optional] - use it to track sql errors during the connection check
@@ -178,14 +188,13 @@ private:
 	I_ATTR(QByteArray, m_dbNameAttrPtr);
 	I_REF(ifile::IFileNameParam, m_dbFilePathCompPtr);
 	I_ATTR(QByteArray, m_userNameAttrPtr);
-	I_ATTR(QByteArray, m_paswordAttrPtr);
+	I_ATTR(QByteArray, m_passwordAttrPtr);
 	I_ATTR(QByteArray, m_hostNameAttrPtr);
 	I_ATTR(QByteArray, m_maintenanceDatabaseNameAttrPtr);
 	I_ATTR(QByteArray, m_databaseCreationScriptPathAttrPtr);
 	I_ATTR(int, m_autoCreateDatabaseAttrPtr);
 	I_ATTR(int, m_autoCreateTablesAttrPtr);
 	I_ATTR(int, m_portAttrPtr);
-	I_REF(imtdb::IMigrationController, m_migrationControllerCompPtr);
 
 	imtbase::TModelUpdateBinder<imtdb::IDatabaseLoginSettings, CDatabaseEngineComp> m_databaseAccessObserver;
 

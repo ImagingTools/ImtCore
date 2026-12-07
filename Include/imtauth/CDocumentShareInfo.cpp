@@ -44,7 +44,8 @@ void SetValue(istd::IChangeable& object, Value& member, const Value& value)
 
 
 CDocumentShareInfo::CDocumentShareInfo()
-	:m_accessLevel(DAL_VIEW),
+	:m_distributionMode(DDM_ALL_MEMBERS),
+	m_accessLevel(DAL_VIEW),
 	m_status(DSS_PENDING)
 {
 }
@@ -163,6 +164,30 @@ void CDocumentShareInfo::SetTargetGroupIds(const QByteArrayList& groupIds)
 }
 
 
+IDocumentShareInfo::DistributionMode CDocumentShareInfo::GetDistributionMode() const
+{
+	return m_distributionMode;
+}
+
+
+void CDocumentShareInfo::SetDistributionMode(DistributionMode mode)
+{
+	SetValue(*this, m_distributionMode, mode);
+}
+
+
+QByteArray CDocumentShareInfo::GetContractId() const
+{
+	return m_contractId;
+}
+
+
+void CDocumentShareInfo::SetContractId(const QByteArray& contractId)
+{
+	SetValue(*this, m_contractId, contractId);
+}
+
+
 IDocumentShareInfo::AccessLevel CDocumentShareInfo::GetAccessLevel() const
 {
 	return m_accessLevel;
@@ -254,6 +279,7 @@ bool CDocumentShareInfo::Serialize(iser::IArchive& archive)
 	istd::CChangeNotifier notifier(archive.IsStoring() ? nullptr : this);
 
 	QByteArray targetGroupIds = m_targetGroupIds.join(';');
+	int distributionMode = m_distributionMode;
 	int accessLevel = m_accessLevel;
 	int status = m_status;
 	QString validUntil = m_validUntil.toString(Qt::ISODateWithMs);
@@ -270,6 +296,7 @@ bool CDocumentShareInfo::Serialize(iser::IArchive& archive)
 	retVal = retVal && SerializeLeaf(archive, "TargetTenantId", m_targetTenantId);
 	retVal = retVal && SerializeLeaf(archive, "TargetTenantName", m_targetTenantName);
 	retVal = retVal && SerializeLeaf(archive, "TargetGroupIds", targetGroupIds);
+	retVal = retVal && SerializeLeaf(archive, "ContractId", m_contractId);
 	retVal = retVal && SerializeLeaf(archive, "AccessLevel", accessLevel);
 	retVal = retVal && SerializeLeaf(archive, "Status", status);
 	retVal = retVal && SerializeLeaf(archive, "ValidUntil", validUntil);
@@ -277,10 +304,12 @@ bool CDocumentShareInfo::Serialize(iser::IArchive& archive)
 	retVal = retVal && SerializeLeaf(archive, "CreatedByUserId", m_createdByUserId);
 	retVal = retVal && SerializeLeaf(archive, "CreatedAt", createdAt);
 	retVal = retVal && SerializeLeaf(archive, "UpdatedAt", updatedAt);
+	retVal = retVal && SerializeLeaf(archive, "DistributionMode", distributionMode);
 
 	if (!archive.IsStoring()){
 		m_targetGroupIds = targetGroupIds.split(';');
 		m_targetGroupIds.removeAll(QByteArray());
+		m_distributionMode = static_cast<DistributionMode>(distributionMode);
 		m_accessLevel = static_cast<AccessLevel>(accessLevel);
 		m_status = static_cast<ShareStatus>(status);
 		m_validUntil = QDateTime::fromString(validUntil, Qt::ISODateWithMs);
@@ -312,6 +341,8 @@ bool CDocumentShareInfo::CopyFrom(const IChangeable& object, CompatibilityMode /
 	m_targetTenantId = sourcePtr->GetTargetTenantId();
 	m_targetTenantName = sourcePtr->GetTargetTenantName();
 	m_targetGroupIds = sourcePtr->GetTargetGroupIds();
+	m_distributionMode = sourcePtr->GetDistributionMode();
+	m_contractId = sourcePtr->GetContractId();
 	m_accessLevel = sourcePtr->GetAccessLevel();
 	m_status = sourcePtr->GetStatus();
 	m_validUntil = sourcePtr->GetValidUntil();
@@ -340,6 +371,8 @@ bool CDocumentShareInfo::IsEqual(const IChangeable& object) const
 				&& m_targetTenantId == otherPtr->GetTargetTenantId()
 				&& m_targetTenantName == otherPtr->GetTargetTenantName()
 				&& m_targetGroupIds == otherPtr->GetTargetGroupIds()
+				&& m_distributionMode == otherPtr->GetDistributionMode()
+				&& m_contractId == otherPtr->GetContractId()
 				&& m_accessLevel == otherPtr->GetAccessLevel()
 				&& m_status == otherPtr->GetStatus()
 				&& m_validUntil == otherPtr->GetValidUntil()
@@ -374,6 +407,8 @@ bool CDocumentShareInfo::ResetData(CompatibilityMode /*mode*/)
 	m_targetTenantId.clear();
 	m_targetTenantName.clear();
 	m_targetGroupIds.clear();
+	m_distributionMode = DDM_ALL_MEMBERS;
+	m_contractId.clear();
 	m_accessLevel = DAL_VIEW;
 	m_status = DSS_PENDING;
 	m_validUntil = QDateTime();

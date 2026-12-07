@@ -29,15 +29,32 @@ static const inline QByteArray s_changeOrganizationRolePermission = QByteArrayLi
 static const inline QByteArray s_viewOrganizationGroupsPermission = QByteArrayLiteral("/OrganizationManagement/Groups/View");
 static const inline QByteArray s_changeOrganizationGroupPermission = QByteArrayLiteral("/OrganizationManagement/Groups/Edit/Change");
 static const inline QByteArray s_viewOrganizationPermissionsPermission = QByteArrayLiteral("/OrganizationManagement/Permissions/View");
+static const inline QByteArray s_changeOrganizationPermissionsPermission = QByteArrayLiteral("/OrganizationManagement/Permissions/Change");
 static const inline QByteArray s_viewOrganizationConnectionsPermission = QByteArrayLiteral("/OrganizationManagement/Connections/View");
 static const inline QByteArray s_viewOrganizationConnectionCodePermission = QByteArrayLiteral("/OrganizationManagement/Connections/ViewCode");
 static const inline QByteArray s_connectOrganizationPermission = QByteArrayLiteral("/OrganizationManagement/Connections/Edit/Connect");
 static const inline QByteArray s_removeOrganizationConnectionPermission = QByteArrayLiteral("/OrganizationManagement/Connections/Edit/Remove");
+static const inline QByteArray s_viewContractsPermission = QByteArrayLiteral("/OrganizationManagement/Contracts/View");
+static const inline QByteArray s_editContractsPermission = QByteArrayLiteral("/OrganizationManagement/Contracts/Edit");
+static const inline QByteArray s_approveContractsPermission = QByteArrayLiteral("/OrganizationManagement/Contracts/Approve");
+static const inline QByteArray s_signContractsPermission = QByteArrayLiteral("/OrganizationManagement/Contracts/Sign");
+static const inline QByteArray s_giveContractPermissionsPermission = QByteArrayLiteral("/OrganizationManagement/Contracts/Give");
+static const inline QByteArray s_distributeContractPermissionsPermission = QByteArrayLiteral("/OrganizationManagement/Contracts/Distribute");
+static const inline QByteArray s_editPartyRolesPermission = QByteArrayLiteral("/OrganizationManagement/PartyRoles/Edit");
+static const inline QByteArray s_editContractTypesPermission = QByteArrayLiteral("/OrganizationManagement/ContractTypes/Edit");
+static const inline QByteArray s_editDirectoryProfilePermission = QByteArrayLiteral("/OrganizationManagement/Directory/Edit");
 /**
 	Every leaf that edits the organization itself, or its members.
 */
 QByteArrayList GetEditOrganizationPermissions();
 QByteArrayList GetEditOrganizationMemberPermissions();
+
+/**
+	Check that the caller may remove the organization: its creator, its owner or a superuser.
+	An organization is shared by all products, so no permission of a product role removes it.
+	\param tenantPtr The organization, null when it could not be read: that refuses.
+*/
+bool CheckTenantRemovalAccess(const imtgql::IGqlContext* gqlContextPtr, const imtauth::ITenantInfo* tenantPtr, QString& errorMessage);
 
 /**
 	Tell whether the organization permissions held include any of the requested ones (\see imtauth::HasPermission).
@@ -75,17 +92,20 @@ bool HasTenantManageAccess(
 bool CanCreateOrganization(const imtgql::IGqlContext& context);
 
 /**
-	Check a change of the permission scope of an organization: only its creator changes it,
-	and a sub-organization gets nothing its parent lacks. An unchanged scope always passes.
+	Check a change of the permission scope of an organization: its creator, the superuser and the owner of a sub-organization
+	change it (imtauth::IsTenantPermissionScopeEditor), and a sub-organization gets nothing its parent lacks.
+	An unchanged scope always passes.
 	\param creatorId	The creator of the organization; empty for one not stored yet.
 */
 bool CheckTenantPermissionsChange(
 			const imtauth::ITenantManager& tenantManager,
 			const QByteArray& creatorId,
+			const QByteArray& ownerId,
 			const QByteArray& parentTenantId,
 			const QByteArrayList& currentPermissions,
 			const QByteArrayList& newPermissions,
 			const QByteArray& contextUserId,
+			bool isSuperuser,
 			QString& errorMessage);
 
 /**

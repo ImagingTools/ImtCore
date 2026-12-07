@@ -105,6 +105,10 @@ QtObject {
 	}
 
 	onUndoInfoReceived: {
+		let index = getDocumentIndexByDocumentId(documentId)
+		if (index >= 0){
+			__internal.openedDocuments[index].undoStepCount = availableUndoSteps
+		}
 		setDocumentIsDirty(documentId, isDirty)
 	}
 
@@ -518,6 +522,17 @@ QtObject {
 		return __internal.openedDocuments[index].isDirty
 	}
 
+	// A new document nobody has edited yet: the server keeps it dirty, yet closing it loses nothing
+	function documentIsUntouchedNew(documentId){
+		let index = getDocumentIndexByDocumentId(documentId)
+		if (index < 0){
+			return false
+		}
+
+		let docData = __internal.openedDocuments[index]
+		return docData.isNew && docData.undoStepCount === 0
+	}
+
 	// A read-only document (e.g. opened from an object revision) can only be closed.
 	// The flag comes from the server only (DocumentInfo.isReadOnly).
 	function documentIsReadOnly(documentId){
@@ -650,6 +665,18 @@ QtObject {
 
 		__internal.openedDocuments[index].addView(viewTypeId, view)
 		__internal.maybeEmitDocumentReady(documentId)
+	}
+
+	// A view the editor of the document creates itself, e.g. a page of the editor: the hosts do not create it, so it brings its representation controller
+	function onEmbeddedViewCreated(documentId, view, viewTypeId, representationControllerComp){
+		let index = getDocumentIndexByDocumentId(documentId)
+		if (index < 0 || !view || !viewTypeId || !representationControllerComp){
+			console.error("Unable to add embedded view '" + viewTypeId + "' to document '" + documentId + "'")
+			return
+		}
+
+		__internal.openedDocuments[index].embeddedControllerComps[viewTypeId] = representationControllerComp
+		__internal.openedDocuments[index].addView(viewTypeId, view)
 	}
 
 	function getDocumentServiceActiveView(){
@@ -861,10 +888,13 @@ QtObject {
 				property string objectId: ""
 				property bool isDirty: false
 				property bool isNew: true
+				property int undoStepCount: 0
 				property bool isLoading: false
 				property bool isClosing: false
 				property bool representationReceived: false
 				property var views: ({})
+				// ViewTypeId -> representation controller factory of an embedded view (see onEmbeddedViewCreated)
+				property var embeddedControllerComps: ({})
 				property DocumentDecorator documentDecorator: DocumentDecorator {
 					documentId: documentData.id
 					documentName: documentData.name
@@ -894,7 +924,9 @@ QtObject {
 				signal viewAdded(string viewTypeId, var view)
 
 				onViewAdded: {
-					let representationControllerFactory = root.getDocumentRepresentationControllerFactory(typeId, viewTypeId)
+					let representationControllerFactory = viewTypeId in embeddedControllerComps
+								? embeddedControllerComps[viewTypeId]
+								: root.getDocumentRepresentationControllerFactory(typeId, viewTypeId)
 					if (representationControllerFactory === null){
 						console.error("Unable to register view '"+viewTypeId+"' to document '"+id+"'")
 						return

@@ -194,6 +194,11 @@ I_EXPORT_COMPONENT(
 			DelegatedUrlParam,
 			"Delegated url param",
 			"Delegated Url Param");
+
+I_EXPORT_COMPONENT(
+			TextStoredNumericParam,
+			"Single numeric value stored in the settings as a text parameter",
+			"Numeric Number Integer Text Parameter Settings");
 			
 I_EXPORT_COMPONENT(
 			SelectionParamSummaryRepresentationController,
@@ -229,6 +234,16 @@ I_EXPORT_COMPONENT(
 			OrderedObjectCollectionProxy,
 			"Implementation of an ordered object collection facade",
 			"Object Data Model Collection Container Composition Order");
+
+I_EXPORT_COMPONENT(
+			CollectionStorageResolver,
+			"Storage resolver of the storage links on top of an object collection",
+			"Storage Link Resolver Object Collection");
+
+I_EXPORT_COMPONENT(
+			StorageResolverRegistry,
+			"Application-wide registry of the storage resolvers by the logical storage ID",
+			"Storage Link Resolver Registry Provider");
 
 
 } // namespace ImtCorePck

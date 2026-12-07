@@ -4,6 +4,7 @@
 
 // ImtCore includes
 #include <imtdoc/CEventBase.h>
+#include <istd/IChangeable.h>
 
 
 namespace imtdoc
@@ -31,11 +32,16 @@ public:
 				const QByteArray& documentSourceRef,
 				bool isDirty);
 
+	void SetSavedDocumentData(const istd::IChangeableSharedPtr& documentPtr);
+	istd::IChangeableSharedPtr GetSavedDocumentData() const;
+
 	// reimplemented (CEventBase)
 	virtual QByteArray Type() const override;
+
+private:
+	istd::IChangeableSharedPtr m_savedDocumentPtr;
 };
 
 
 } // namespace imtdoc
-
 

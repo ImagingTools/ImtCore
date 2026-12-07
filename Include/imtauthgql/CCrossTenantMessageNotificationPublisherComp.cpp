@@ -83,6 +83,21 @@ bool CCrossTenantMessageNotificationPublisherComp::IsRequestSupported(const imtg
 }
 
 
+bool CCrossTenantMessageNotificationPublisherComp::IsOpenFor(SubscriberKind subscriberKind, const imtgql::CGqlRequest& gqlRequest) const
+{
+	// Its notifications go to their recipient by its identity: its permissions do not decide them
+	if (subscriberKind == SK_RECIPIENT){
+		const QByteArray commandId = (m_commandIdsAttrPtr.IsValid() && m_commandIdsAttrPtr.GetCount() > 0)
+					? m_commandIdsAttrPtr[0]
+					: QByteArrayLiteral("OnCrossTenantMessageNotification");
+
+		return m_readPermissionsAttrPtr.GetCount() == 0 && gqlRequest.GetCommandId() == commandId;
+	}
+
+	return BaseClass::IsOpenFor(subscriberKind, gqlRequest);
+}
+
+
 // reimplemented (icomp::CComponentBase)
 
 void CCrossTenantMessageNotificationPublisherComp::OnComponentCreated()
@@ -185,7 +200,7 @@ void CCrossTenantMessageNotificationPublisherComp::PublishNotification(
 	notification.messageId = message.messageId;
 	notification.sourceTenantId = message.sourceTenantId;
 	notification.targetTenantId = message.targetTenantId;
-	notification.relationshipId = message.relationshipId;
+	notification.contractId = message.contractId;
 	notification.messageType = ToSdlMessageType(message.messageType);
 	notification.status = ToSdlMessageStatus(message.status);
 	notification.tenantName = tenantName;

@@ -301,8 +301,7 @@ class BaseClass extends QtObject {
             this[name] = null
             return
         }
-        let binding = this.$takeBinding(prop.id)
-        if(binding) engine.disposeBinding(binding)
+        this.$removeBindings(prop.id)
         let old = this.$v[prop.id]
         if(old === null) return
         this.$v[prop.id] = null

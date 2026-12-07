@@ -1,10 +1,18 @@
 const engine = require('../Core/engine')
 const mouse = require('../QtQuick/PointerDelivery')
 const QtEnums = require('../Qt/enums')
+const { domKey: domKeyOf } = require('../QtQuick/KeyEvent')
 const { defineType } = require('../Core/type')
 const { Item } = require('../QtQuick/Item')
 
+// Qt on macOS (Qt::AA_MacDontSwapCtrlAndMeta off): the Command key is Qt::ControlModifier, the Control key Qt::MetaModifier
+const isMac = () => typeof navigator !== 'undefined' && !!navigator && /Mac|iPhone|iPad|iPod/.test(String(navigator.platform || ''))
+
+
 const NoButton = 0, LeftButton = 1
+
+// QtQuickTest::lastMouseTimestamp (quicktestevent.cpp): the timestamps of the mouse events of the tests
+let lastMouseTimestamp = 0
 
 class TestFailError extends Error {}
 class TestSkipError extends Error {}
@@ -63,6 +71,19 @@ class TestCase extends Item {
     }
 
     async $run(){
+        // qmltestrunner shows the root item of the document in a window and waits for it to be active
+        // (qWaitForWindowActive); a page that was not mounted (node) gets that window here
+        let keys = require('../QtQuick/KeyDelivery')
+        let top = this
+        while(top.$parent instanceof Item) top = top.$parent
+        if(!keys.agent.root){
+            keys.agent.root = top
+            top.$isFocusScope = true
+        }
+        if(!mouse.scene.roots.length) mouse.scene.roots.push(top)
+        keys.activateWindow()
+        // qWaitForWindowExposed: the window has shown a frame, its items are polished (positioners laid out)
+        engine.flushFrame()
         this.running = true
         try {
             await this.$call('initTestCase')
@@ -237,41 +258,67 @@ class TestCase extends Item {
         if(!(item instanceof Item)) return this.$failed('mouse event target should be an Item')
         if(x === undefined) x = item.width / 2
         if(y === undefined) y = item.height / 2
+        // QuickTestEvent: mapToScene(pos).toPoint(), rounded as qRound (a half away from zero)
         let pos = mouse.scenePos(item)
-        return { x: pos.x + x, y: pos.y + y }
+        let round = (v) => v < 0 ? -Math.round(-v) : Math.round(v)
+        return { x: round(pos.x + x), y: round(pos.y + y) }
     }
 
-    mousePress(item, x, y, button = LeftButton, modifiers = 0){
+    // QtQuickTest::mouseEvent: a delay (-1: QTest::defaultMouseDelay, 0) passes first (qWait) and goes into the
+    // timestamps; each event is a millisecond after the one before, a release 500 more (no double click)
+    $mouseDelay(delay){
+        delay = Number(delay)
+        if(!(delay > 0)) return
+        this.sleep(delay)
+        lastMouseTimestamp += delay
+    }
+
+    $mouseEvent(deliver, release = false){
+        mouse.scene.eventTime = ++lastMouseTimestamp
+        try {
+            deliver()
+        } finally {
+            mouse.scene.eventTime = null
+        }
+        if(release) lastMouseTimestamp += 500
+    }
+
+    mousePress(item, x, y, button = LeftButton, modifiers = 0, delay = -1){
         let p = this.$scene(item, x, y)
+        this.$mouseDelay(delay)
         this.$pressedButtons |= button
-        mouse.press(p.x, p.y, button, this.$pressedButtons, modifiers, false)
+        this.$mouseEvent(() => mouse.press(p.x, p.y, button, this.$pressedButtons, modifiers, false))
     }
 
-    mouseRelease(item, x, y, button = LeftButton, modifiers = 0){
+    mouseRelease(item, x, y, button = LeftButton, modifiers = 0, delay = -1){
         let p = this.$scene(item, x, y)
+        this.$mouseDelay(delay)
         this.$pressedButtons &= ~button
-        mouse.release(p.x, p.y, button, this.$pressedButtons, modifiers)
+        this.$mouseEvent(() => mouse.release(p.x, p.y, button, this.$pressedButtons, modifiers), true)
     }
 
-    mouseMove(item, x, y, delay, buttons = NoButton, modifiers = 0){
+    mouseMove(item, x, y, delay = -1, buttons = NoButton, modifiers = 0){
         let p = this.$scene(item, x, y)
-        mouse.move(p.x, p.y, buttons || this.$pressedButtons, modifiers)
+        this.$mouseDelay(delay)
+        this.$mouseEvent(() => mouse.move(p.x, p.y, buttons || this.$pressedButtons, modifiers))
     }
 
-    mouseClick(item, x, y, button = LeftButton, modifiers = 0){
+    mouseClick(item, x, y, button = LeftButton, modifiers = 0, delay = -1){
         let p = this.$scene(item, x, y)
         // a native control is focused by the browser on a real press
         if(item.$input) item.$input.focus()
-        mouse.press(p.x, p.y, button, button | this.$pressedButtons, modifiers, false)
-        mouse.release(p.x, p.y, button, this.$pressedButtons, modifiers)
+        this.$mouseDelay(delay)
+        this.$mouseEvent(() => mouse.press(p.x, p.y, button, button | this.$pressedButtons, modifiers, false))
+        this.$mouseEvent(() => mouse.release(p.x, p.y, button, this.$pressedButtons, modifiers), true)
     }
 
-    mouseDoubleClickSequence(item, x, y, button = LeftButton, modifiers = 0){
+    mouseDoubleClickSequence(item, x, y, button = LeftButton, modifiers = 0, delay = -1){
         let p = this.$scene(item, x, y)
-        mouse.press(p.x, p.y, button, button, modifiers, false)
-        mouse.release(p.x, p.y, button, NoButton, modifiers)
-        mouse.press(p.x, p.y, button, button, modifiers, true)
-        mouse.release(p.x, p.y, button, NoButton, modifiers)
+        this.$mouseDelay(delay)
+        this.$mouseEvent(() => mouse.press(p.x, p.y, button, button, modifiers, false))
+        this.$mouseEvent(() => mouse.release(p.x, p.y, button, NoButton, modifiers), true)
+        this.$mouseEvent(() => mouse.press(p.x, p.y, button, button, modifiers, true))
+        this.$mouseEvent(() => mouse.release(p.x, p.y, button, NoButton, modifiers), true)
     }
 
     // deprecated in Qt 5: a lone MouseButtonDblClick event
@@ -307,35 +354,48 @@ class TestCase extends Item {
 
     $key(type, key, modifiers = 0){
         if(typeof window === 'undefined') return
-        // Qt key enums are DOM key names; letter and digit codes become characters, Backtab is Shift+Tab
-        let domKey = String(key)
+        // a Qt key is the DOM key it stands for: a named key by its name, a letter or digit code its character (lower
+        // case without Shift), another code its character; Backtab is Shift+Tab; a string is a character
+        let domKey = typeof key === 'string' ? key : domKeyOf(key)
         if(typeof key === 'number' && ((key >= 0x30 && key <= 0x39) || (key >= 0x41 && key <= 0x5a))){
             domKey = String.fromCharCode(key)
             if(!(modifiers & QtEnums.ShiftModifier)) domKey = domKey.toLowerCase()
+        } else if(typeof key === 'number' && domKey === null){
+            domKey = key > 0 && key < 0x110000 ? String.fromCodePoint(key) : 'Unidentified'
         }
         if(key === QtEnums.Key_Backtab){
             domKey = 'Tab'
             modifiers |= QtEnums.ShiftModifier
         }
-        let event = new KeyboardEvent(type, {
+        let init = {
             bubbles: true,
             cancelable: true,
             key: domKey,
             code: domKey,
+            location: key === QtEnums.Key_Enter ? 3 : 0,
             shiftKey: !!(modifiers & QtEnums.ShiftModifier),
-            ctrlKey: !!(modifiers & QtEnums.ControlModifier),
+            ctrlKey: !!(modifiers & (isMac() ? QtEnums.MetaModifier : QtEnums.ControlModifier)),
             altKey: !!(modifiers & QtEnums.AltModifier),
-            metaKey: !!(modifiers & QtEnums.MetaModifier),
-        })
+            metaKey: !!(modifiers & (isMac() ? QtEnums.ControlModifier : QtEnums.MetaModifier)),
+        }
+        // without a document (node): the event goes to the key delivery as the window listener gives it
+        if(typeof document === 'undefined' || typeof KeyboardEvent === 'undefined'){
+            let event = Object.assign({ type, repeat: false, defaultPrevented: false, preventDefault(){ this.defaultPrevented = true } }, init)
+            // the shortcuts first, as the window's listener of the capture phase does in a page
+            if(type === 'keydown') require('../QtQuick/Shortcut').onKeyDown(event)
+            if(event.defaultPrevented) return
+            require('../QtQuick/KeyDelivery').deliverKey(event, type === 'keydown' ? 'pressed' : 'released')
+            return
+        }
         let target = document.activeElement && document.activeElement !== document.body ? document.activeElement : window
-        target.dispatchEvent(event)
+        target.dispatchEvent(new KeyboardEvent(type, init))
     }
 
     keyPress(key, modifiers){ this.$key('keydown', key, modifiers) }
     keyRelease(key, modifiers){ this.$key('keyup', key, modifiers) }
 
     keyClick(key, modifiers){
-        let input = document.activeElement
+        let input = typeof document === 'undefined' ? null : document.activeElement
         if(!modifiers && input && (input.tagName === 'TEXTAREA' || input.tagName === 'INPUT')){
             let ch = typeof key === 'string' && key.length === 1 ? key : key === QtEnums.Key_Return && input.tagName === 'TEXTAREA' ? '\n' : null
             if(ch){
@@ -366,13 +426,13 @@ class TestCase extends Item {
             input.value = current
             input.setSelectionRange(current.length, current.length)
         }
-        this.$key('keydown', ch === '\n' ? QtEnums.Key_Enter : ch)
+        this.$key('keydown', ch === '\n' ? QtEnums.Key_Return : ch)
         let start = input.selectionStart === null ? input.value.length : input.selectionStart
         let end = input.selectionEnd === null ? start : input.selectionEnd
         input.value = input.value.slice(0, start) + ch + input.value.slice(end)
         input.setSelectionRange(start + 1, start + 1)
         input.dispatchEvent(new Event('input', { bubbles: true }))
-        this.$key('keyup', ch === '\n' ? QtEnums.Key_Enter : ch)
+        this.$key('keyup', ch === '\n' ? QtEnums.Key_Return : ch)
     }
 
     keySequence(sequence){

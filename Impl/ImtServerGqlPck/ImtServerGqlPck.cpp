@@ -26,6 +26,11 @@ I_EXPORT_COMPONENT(
 			"GraphQL WebSocket Receiver");
 
 I_EXPORT_COMPONENT(
+			ServerTokenReceiver,
+			"How this server receives the servers of other products: its tokens and what they may send",
+			"Product Server Token Receiver Policy");
+
+I_EXPORT_COMPONENT(
 			GraphQLDemultiplexer,
 			"GraphQLDemultiplexer",
 			"GraphQL Demultiplexer");
@@ -121,6 +126,11 @@ I_EXPORT_COMPONENT(
 			"Table View Param Controller");
 
 I_EXPORT_COMPONENT(
+			AccessChangePublisher,
+			"Channel telling a signed-in user that the own access changed, granted or taken",
+			"Access Change Publisher");
+
+I_EXPORT_COMPONENT(
 			ConnectionStatusSubscriberController,
 			"Connection status subscriber controller",
 			"Connection Status Subscriber Controller");
@@ -214,6 +224,11 @@ I_EXPORT_COMPONENT(
 			FileSystemController,
 			"File system controller for browsing the folder hierarchy",
 			"File System Controller Folder Browser");
+
+I_EXPORT_COMPONENT(
+			FileSystemPublisher,
+			"Publishes the changes of the folders a subscriber watches",
+			"File System Publisher Subscription");
 
 
 } // namespace ImtServerGqlPck

@@ -306,6 +306,37 @@ function(jqml3_qmldir_qml_files out_var config_path)
 	set(${out_var}_OK TRUE PARENT_SCOPE)
 endfunction()
 
+# The JavaScript sources of the JQML version VERSION (its runtime and its compiler): a web client is compiled again when
+# one of them changes, not only when a qml file does. The folders of the version except node_modules, the tests, the
+# editor extension and dist; CONFIGURE_DEPENDS: a file that is added or removed is seen by the next build.
+function(jqml_runtime_files out_var version)
+	set(_jqml_dir "${IMTCOREDIR}/Tools/JQML/${version}")
+	set(_jqml_sources)
+	file(GLOB _jqml_children CONFIGURE_DEPENDS LIST_DIRECTORIES true "${_jqml_dir}/*")
+
+	foreach(_jqml_child ${_jqml_children})
+		get_filename_component(_jqml_name "${_jqml_child}" NAME)
+		if(NOT IS_DIRECTORY "${_jqml_child}" OR _jqml_name MATCHES "^(node_modules|tests?|vscode-extension|dist)$")
+			continue()
+		endif()
+		file(GLOB_RECURSE _jqml_found CONFIGURE_DEPENDS "${_jqml_child}/*.js")
+		list(APPEND _jqml_sources ${_jqml_found})
+	# Track consumed runtime bundles without including unrelated dist artifacts.
+
+	file(GLOB _jqml_bundles CONFIGURE_DEPENDS
+
+		"${_jqml_dir}/dist/main.js"
+
+		"${_jqml_dir}/dist/core.js"
+
+		"${_jqml_dir}/dist/qmlcompiler.js")
+
+	list(APPEND _jqml_sources ${_jqml_bundles})
+
+	endforeach()
+	set(${out_var} "${_jqml_sources}" PARENT_SCOPE)
+endfunction()
+
 function(jq_compile_web)
 	set(QRC_WEB_FILE ${buildwebdir}/Resources/qmlJsWeb.qrc)
 	set(QRC_CPP_WEB_FILE ${buildwebdir}/Resources/qrc_${resname}Web.cpp)
@@ -371,11 +402,17 @@ function(jq_compile_web)
 	if(inputjs)
 		jqml3_qmldir_qml_files(DEPEND_LIST "${inputjs}")
 		set(_jqml_list_ok "${DEPEND_LIST_OK}")
+		if(NOT _jqml_list_ok)
+			# the qml files are not dependencies then: a change of one of them does not compile the client again
+			message(WARNING "JQML: the qml files of ${inputjs} are not known (see the message above), a changed qml file does not rebuild the web client of ${PROJECT_NAME}")
+		endif()
 		if(startqml)
 			list(APPEND DEPEND_LIST "${startqml}")
 		endif()
 		list(APPEND DEPEND_LIST "${inputjs}")
 	endif()
+
+	jqml_runtime_files(_jqml_runtime ${JQML_VERSION})
 
 	message(VERBOSE "DIRS_COUNT ${DIRS_COUNT}")
 
@@ -396,6 +433,16 @@ function(jq_compile_web)
 		set(INDEX ${INDEX})
 	endwhile()
 	
+
+	# Page title for v5 (v3 and v4 keep the name): the product's apptitle, else the product folder of dataroot ("/ProLife/Views/")
+	set(_jqml_title "${apptitle}")
+	if("${_jqml_title}" STREQUAL "" AND "${dataroot}" MATCHES "^/?([^/]+)")
+		set(_jqml_title "${CMAKE_MATCH_1}")
+	endif()
+	set(_jqml_title_args)
+	if(NOT "${_jqml_title}" STREQUAL "" AND JQML_VERSION STREQUAL "v5")
+		set(_jqml_title_args -t "${_jqml_title}")
+	endif()
 
 	message(VERBOSE "QRC_CPP_WEB_FILE ${QRC_CPP_WEB_FILE}")
 	list(APPEND webdirs_n ${IMTCOREDIR}/Tools/JQML/${JQML_VERSION}/dist)
@@ -420,13 +467,26 @@ function(jq_compile_web)
 		${NODE_EXE}
 		${JQML_COMPILER}
 		-n index
+		${_jqml_title_args}
 		-i ${appicon}
 		-o ${buildwebdir}/Resources/
 		-m html
-		DEPENDS ${DEPEND_LIST} ${sdldependency}
+		DEPENDS ${DEPEND_LIST} ${_jqml_runtime} ${sdldependency}
 		COMMENT "Create html for ${PROJECT_NAME}"
 		VERBATIM
 	)
+
+	# v5: the compiled QML of a Release build is minified; JQML_MINIFY ON / OFF decides for any build
+	set(_jqml_minify_args)
+	if(JQML_VERSION STREQUAL "v5")
+		if(DEFINED JQML_MINIFY)
+			if(JQML_MINIFY)
+				set(_jqml_minify_args --minify)
+			endif()
+		elseif(CMAKE_BUILD_TYPE STREQUAL "Release")
+			set(_jqml_minify_args --minify)
+		endif()
+	endif()
 
 	# JS build
 	add_custom_command(
@@ -444,7 +504,8 @@ function(jq_compile_web)
 		-r ${dataroot}
 		-e ${startqml}
 		-m js
-		DEPENDS ${DEPEND_LIST} ${sdldependency}
+		${_jqml_minify_args}
+		DEPENDS ${DEPEND_LIST} ${_jqml_runtime} ${sdldependency}
 		COMMENT "WEB COMPILER for ${PROJECT_NAME}"
 		VERBATIM
 	)
@@ -462,6 +523,11 @@ function(jq_compile_web)
 			set(_jqml_extra_dir ${IMTCOREDIR}/Tools/JQML/${_jqml_extra})
 			set(_jqml_extra_out ${buildwebdir}/Resources/${_jqml_extra})
 			set(_jqml_extra_qrc ${_jqml_extra_out}/qmlJsWeb${_jqml_number}.qrc)
+			jqml_runtime_files(_jqml_extra_runtime ${_jqml_extra})
+			set(_jqml_extra_title_args)
+			if(NOT "${_jqml_title}" STREQUAL "" AND _jqml_extra STREQUAL "v5")
+				set(_jqml_extra_title_args -t "${_jqml_title}")
+			endif()
 
 			# the version's own file list under its own prefix
 			file(READ ${_jqml_extra_dir}/dist/qmlJsWeb.qrc _jqml_qrc)
@@ -478,11 +544,12 @@ function(jq_compile_web)
 				${NODE_EXE}
 				${_jqml_extra_dir}/compiler/compiler.js
 				-n index
+				${_jqml_extra_title_args}
 				-i ${appicon}
 				-o ${_jqml_extra_out}/
 				-m html
 				WORKING_DIRECTORY ${_jqml_extra_dir}
-				DEPENDS ${DEPEND_LIST} ${sdldependency}
+				DEPENDS ${DEPEND_LIST} ${_jqml_extra_runtime} ${sdldependency}
 				COMMENT "Create html ${_jqml_extra} for ${PROJECT_NAME}"
 				VERBATIM
 			)
@@ -501,7 +568,7 @@ function(jq_compile_web)
 				-r ${dataroot}
 				-e ${startqml}
 				-m js
-				DEPENDS ${DEPEND_LIST} ${sdldependency} ${_jqml_extra_out}/index.html
+				DEPENDS ${DEPEND_LIST} ${_jqml_extra_runtime} ${sdldependency} ${_jqml_extra_out}/index.html
 				COMMENT "WEB COMPILER ${_jqml_extra} for ${PROJECT_NAME}"
 				VERBATIM
 			)
@@ -658,6 +725,9 @@ macro(getImtLicQmlWebDirs webdirs buildwebdir)
 	list(APPEND ${webdirs} ${IMTCOREDIR_BUILD}/AuxInclude/${TARGETNAME}/GeneratedFiles/imtlicsdl/SDL/1.0/QML/imtlicProductsSdl)
 	list(APPEND ${webdirs} ${buildwebdir}/src/imtlicProductsSdl)
 
+	list(APPEND ${webdirs} ${IMTCOREDIR_BUILD}/AuxInclude/${TARGETNAME}/GeneratedFiles/imtlicsdl/SDL/1.0/QML/imtlicProductCollectionDocumentServiceSdl)
+	list(APPEND ${webdirs} ${buildwebdir}/src/imtlicProductCollectionDocumentServiceSdl)
+
 	list(APPEND ${webdirs} ${IMTCOREDIR_BUILD}/AuxInclude/${TARGETNAME}/GeneratedFiles/imtlicsdl/SDL/1.0/QML/imtlicLicensesSdl)
 	list(APPEND ${webdirs} ${buildwebdir}/src/imtlicLicensesSdl)
 endmacro(getImtLicQmlWebDirs)
@@ -672,8 +742,6 @@ macro(getImtAuthQmlWebDirs webdirs buildwebdir)
 	list(APPEND ${webdirs} ${IMTCOREDIR_BUILD}/AuxInclude/${TARGETNAME}/GeneratedFiles/imtauthsdl/SDL/1.0/QML/imtauthGroupsSdl)
 	list(APPEND ${webdirs} ${buildwebdir}/src/imtauthGroupsSdl)
 
-	list(APPEND ${webdirs} ${IMTCOREDIR_BUILD}/AuxInclude/${TARGETNAME}/GeneratedFiles/imtauthsdl/SDL/1.0/QML/imtauthRelationshipCollectionDocumentServiceSdl)
-	list(APPEND ${webdirs} ${buildwebdir}/src/imtauthRelationshipCollectionDocumentServiceSdl)
 
 	list(APPEND ${webdirs} ${IMTCOREDIR_BUILD}/AuxInclude/${TARGETNAME}/GeneratedFiles/imtauthsdl/SDL/1.0/QML/imtauthRolesSdl)
 	list(APPEND ${webdirs} ${buildwebdir}/src/imtauthRolesSdl)
@@ -692,6 +760,18 @@ macro(getImtAuthQmlWebDirs webdirs buildwebdir)
 
 	list(APPEND ${webdirs} ${IMTCOREDIR_BUILD}/AuxInclude/${TARGETNAME}/GeneratedFiles/imtauthsdl/SDL/1.0/QML/imtauthPersonalAccessTokensSdl)
 	list(APPEND ${webdirs} ${buildwebdir}/src/imtauthPersonalAccessTokensSdl)
+
+	list(APPEND ${webdirs} ${IMTCOREDIR_BUILD}/AuxInclude/${TARGETNAME}/GeneratedFiles/imtauthsdl/SDL/1.0/QML/imtauthServerTokensSdl)
+	list(APPEND ${webdirs} ${buildwebdir}/src/imtauthServerTokensSdl)
+
+	list(APPEND ${webdirs} ${IMTCOREDIR_BUILD}/AuxInclude/${TARGETNAME}/GeneratedFiles/imtauthsdl/SDL/1.0/QML/imtauthConnectedProductsSdl)
+	list(APPEND ${webdirs} ${buildwebdir}/src/imtauthConnectedProductsSdl)
+
+	list(APPEND ${webdirs} ${IMTCOREDIR_BUILD}/AuxInclude/${TARGETNAME}/GeneratedFiles/imtauthsdl/SDL/1.0/QML/imtauthConnectedProductCollectionDocumentServiceSdl)
+	list(APPEND ${webdirs} ${buildwebdir}/src/imtauthConnectedProductCollectionDocumentServiceSdl)
+
+	list(APPEND ${webdirs} ${IMTCOREDIR_BUILD}/AuxInclude/${TARGETNAME}/GeneratedFiles/imtauthsdl/SDL/1.0/QML/imtauthProductPermissionCatalogSdl)
+	list(APPEND ${webdirs} ${buildwebdir}/src/imtauthProductPermissionCatalogSdl)
 
 	list(APPEND ${webdirs} ${IMTCOREDIR_BUILD}/AuxInclude/${TARGETNAME}/GeneratedFiles/imtauthsdl/SDL/1.0/QML/imtauthPermissionsSdl)
 	list(APPEND ${webdirs} ${buildwebdir}/src/imtauthPermissionsSdl)
@@ -713,9 +793,16 @@ macro(getImtAuthQmlWebDirs webdirs buildwebdir)
 
 	list(APPEND ${webdirs} ${IMTCOREDIR_BUILD}/AuxInclude/${TARGETNAME}/GeneratedFiles/imtauthsdl/SDL/1.0/QML/imtauthTenantMembershipsSdl)
 	list(APPEND ${webdirs} ${buildwebdir}/src/imtauthTenantMembershipsSdl)
+
+	list(APPEND ${webdirs} ${IMTCOREDIR_BUILD}/AuxInclude/${TARGETNAME}/GeneratedFiles/imtauthsdl/SDL/1.0/QML/imtauthContractsSdl)
+	list(APPEND ${webdirs} ${buildwebdir}/src/imtauthContractsSdl)
+
+	list(APPEND ${webdirs} ${IMTCOREDIR_BUILD}/AuxInclude/${TARGETNAME}/GeneratedFiles/imtauthsdl/SDL/1.0/QML/imtauthContractCatalogsSdl)
+	list(APPEND ${webdirs} ${buildwebdir}/src/imtauthContractCatalogsSdl)
+
+	list(APPEND ${webdirs} ${IMTCOREDIR_BUILD}/AuxInclude/${TARGETNAME}/GeneratedFiles/imtauthsdl/SDL/1.0/QML/imtauthTenantDirectorySdl)
+	list(APPEND ${webdirs} ${buildwebdir}/src/imtauthTenantDirectorySdl)
 	
-	list(APPEND ${webdirs} ${IMTCOREDIR_BUILD}/AuxInclude/${TARGETNAME}/GeneratedFiles/imtauthsdl/SDL/1.0/QML/imtauthCrossOrgGrantCollectionDocumentServiceSdl)
-	list(APPEND ${webdirs} ${buildwebdir}/src/imtauthCrossOrgGrantCollectionDocumentServiceSdl)
 endmacro(getImtAuthQmlWebDirs)
 
 macro(getImtGeoQmlWebDirs webdirs buildwebdir)
@@ -733,6 +820,14 @@ macro(getImtDeskQmlWebDirs webdirs buildwebdir)
 	list(APPEND ${webdirs} ${IMTCOREDIR_BUILD}/AuxInclude/${TARGETNAME}/GeneratedFiles/imtdesksdl/SDL/1.0/QML/imtdeskTicketCollectionDocumentServiceSdl)
 	list(APPEND ${webdirs} ${buildwebdir}/src/imtdeskTicketCollectionDocumentServiceSdl)
 endmacro(getImtDeskQmlWebDirs)
+
+macro(getImtTagQmlWebDirs webdirs buildwebdir)
+	list(APPEND ${webdirs} ${IMTCOREDIR}/Qml/imttaggui)
+	list(APPEND ${webdirs} ${buildwebdir}/src/imttaggui)
+
+	list(APPEND ${webdirs} ${IMTCOREDIR_BUILD}/AuxInclude/${TARGETNAME}/GeneratedFiles/imttagsdl/SDL/1.0/QML/imttagTagsSdl)
+	list(APPEND ${webdirs} ${buildwebdir}/src/imttagTagsSdl)
+endmacro(getImtTagQmlWebDirs)
 
 macro(getImtNotifyQmlWebDirs webdirs buildwebdir)
 	list(APPEND ${webdirs} ${IMTCOREDIR}/Qml/imtnotifygui)
@@ -764,6 +859,7 @@ macro(getImtCoreQmlWebDirs webdirs buildwebdir)
 	getImtAuthQmlWebDirs(${webdirs} ${buildwebdir})
 	getImtGeoQmlWebDirs(${webdirs} ${buildwebdir})
 	getImtDeskQmlWebDirs(${webdirs} ${buildwebdir})
+	getImtTagQmlWebDirs(${webdirs} ${buildwebdir})
 	getImtNotifyQmlWebDirs(${webdirs} ${buildwebdir})
 	getImtChatQmlWebDirs(${webdirs} ${buildwebdir})
 endmacro(getImtCoreQmlWebDirs)

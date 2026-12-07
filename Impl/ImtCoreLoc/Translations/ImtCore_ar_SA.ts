@@ -4455,6 +4455,13 @@
     </message>
 </context>
 <context>
+    <name>ConstrainedIntegerParamEditor</name>
+    <message>
+        <source>Enter a whole number from %1 to %2</source>
+        <translation>أدخل عددًا صحيحًا من %1 إلى %2</translation>
+    </message>
+</context>
+<context>
     <name>DatabaseBackupController</name>
     <message>
         <location filename="../../../Qml/imtgui/Application/DatabaseBackupController.qml" line="+26"/>

@@ -12,6 +12,8 @@ class TypeInfo {
         this.handlers = base ? base.handlers.slice() : []
         this.signalArgs = base ? base.signalArgs.slice() : []
         this.initial = base ? base.initial.slice() : []
+        this.groups = base ? base.groups.slice() : []   // ids of the grouped properties
+        this.varIds = base ? base.varIds.slice() : []   // ids of the guarded properties (QtObject guards)
     }
 
     addSignal(name, args = []){
@@ -22,6 +24,13 @@ class TypeInfo {
         this.signalArgs.push(args)
         return id
     }
+}
+
+// QObjectWrapper::method_connect: the receiver of a connection is the object of a signal, else the given this object. A
+// function, a function declared in a QML object too, has none and stays connected while the sender lives (checked in Qt 6.8)
+function ownerOf(fn, thisObject){
+    if(fn && fn.$receiver) return fn.$receiver
+    return thisObject && thisObject.$f !== undefined ? thisObject : null
 }
 
 // spec.props: { name: kindName | { kind, initial, effect, get, set, group } }
@@ -36,13 +45,16 @@ function defineSignalAccessor(Class, name, id){
             if(!facade){
                 let obj = this
                 facade = function(...args){ engine.emitArgs(obj, id, args) }
+                facade.$receiver = obj
                 facade.connect = (receiver, fn) => {
-                    if(typeof receiver === 'function') return engine.connect(obj, id, receiver, null)
-                    return engine.connect(obj, id, typeof fn === 'string' ? receiver[fn] : fn, receiver)
+                    if(typeof receiver === 'function') return engine.connect(obj, id, receiver, null, undefined, ownerOf(receiver, null))
+                    fn = typeof fn === 'string' ? receiver[fn] : fn
+                    return engine.connect(obj, id, fn, receiver, undefined, ownerOf(fn, receiver))
                 }
                 facade.disconnect = (receiver, fn) => {
-                    if(typeof receiver === 'function') return engine.disconnect(obj, id, receiver, null)
-                    return engine.disconnect(obj, id, typeof fn === 'string' ? receiver[fn] : fn, receiver)
+                    if(typeof receiver === 'function') return engine.disconnect(obj, id, receiver, null, ownerOf(receiver, null))
+                    fn = typeof fn === 'string' ? receiver[fn] : fn
+                    return engine.disconnect(obj, id, fn, receiver, ownerOf(fn, receiver))
                 }
                 facades.set(id, facade)
             }
@@ -52,7 +64,52 @@ function defineSignalAccessor(Class, name, id){
     })
 }
 
+// names of the classes defined so far: a QML type of the bundle is loaded once its class is (Qt.createComponent)
+const definedNames = new Set()
+
+function isDefined(name){
+    return definedNames.has(name)
+}
+
+// the list of a list<T> property as JavaScript sees it (QmlListWrapper): an array whose changes (push, splice, an
+// index or the length written) are changes of the property
+const LIST_MUTATORS = new Set(['push', 'pop', 'shift', 'unshift', 'splice', 'reverse', 'sort', 'fill', 'copyWithin'])
+const listViews = new WeakMap()
+function listOf(owner, array, signal){
+    let view = listViews.get(array)
+    if(view) return view
+    let inMethod = 0
+    let changed = () => { if(!(owner.$f & engine.DESTROYED)) engine.emit(owner, signal, array, array) }
+    view = new Proxy(array, {
+        get(target, key){
+            let value = target[key]
+            if(typeof key === 'string' && LIST_MUTATORS.has(key) && typeof value === 'function'){
+                return function(...args){
+                    inMethod++
+                    let result
+                    try {
+                        result = value.apply(target, args)
+                    } finally {
+                        inMethod--
+                    }
+                    changed()
+                    return result === target ? view : result
+                }
+            }
+            return value
+        },
+        set(target, key, value){
+            target[key] = value
+            if(!inMethod) changed()
+            return true
+        },
+    })
+    listViews.set(array, view)
+    return view
+}
+
 function defineType(Class, spec = {}){
+    definedNames.add(Class.name)
     let base = Object.getPrototypeOf(Class).$type || null
     let type = new TypeInfo(base)
 
@@ -75,10 +132,15 @@ function defineType(Class, spec = {}){
             coerce: kind ? kind.coerce : null,
             effect: def.effect || null,
             group: def.group || null,
+            readonly: !!def.readonly,
+            // QQmlVMEMetaObject guards the objects held by the properties a QML document declares, not by C++ ones (anchors.fill)
+            guarded: !!spec.qml && def.kind === 'var',
         }
         type.props.push(prop)
         type.propByName.set(name, prop)
         type.initial.push(isGroup ? null : ('initial' in def ? def.initial : kind.initial))
+        if(isGroup) type.groups.push(id)
+        if(prop.guarded) type.varIds.push(id)
 
         if(isGroup){
             let Group = def.group
@@ -92,11 +154,17 @@ function defineType(Class, spec = {}){
             })
         } else {
             Object.defineProperty(Class.prototype, name, {
-                get: def.get || function(){
+                get: def.get || (def.kind === 'list' ? function(){
+                    if(this.$pending) engine.flushPending(this, id)
+                    engine.track(this, signal)
+                    // each object its own empty list
+                    let value = this.$v[id] || (this.$v[id] = [])
+                    return listOf(this, value, signal)
+                } : function(){
                     if(this.$pending) engine.flushPending(this, id)
                     engine.track(this, signal)
                     return this.$v[id]
-                },
+                }),
                 set: def.set || (def.readonly
                     ? function(){ throw new TypeError('Cannot assign to read-only property "' + name + '"') }
                     : function(value){ this.$assign(id, value) }),
@@ -129,4 +197,81 @@ function defineType(Class, spec = {}){
     return Class
 }
 
-module.exports = { defineType, TypeInfo }
+// A property the base class lets write and the class makes read-only, like Qt (Text.implicitWidth): a JavaScript write
+// throws; Class.$readonlyNames tells the compiler
+function makeReadonly(Class, name){
+    let descriptor = null
+    for(let proto = Class.prototype; proto && !descriptor; proto = Object.getPrototypeOf(proto)) descriptor = Object.getOwnPropertyDescriptor(proto, name)
+    Object.defineProperty(Class.prototype, name, {
+        get: descriptor.get,
+        set(){ throw new TypeError('Cannot assign to read-only property "' + name + '"') },
+        configurable: true,
+    })
+    if(!Object.prototype.hasOwnProperty.call(Class, '$readonlyNames')) Class.$readonlyNames = new Set(Class.$readonlyNames || [])
+    Class.$readonlyNames.add(name)
+}
+
+// A property that a derived QML type declares again overrides the property of its base, and the code of the base keeps
+// its own (QQmlPropertyCache: the name is resolved in the context of the file the code is written in). The compiler
+// gives that code the object as its file sees it: scopedView(obj, Class) reads and writes the properties and aliases of
+// the names Class knows with the accessors of Class; every other name, the change signals too, is the object's own (Qt
+// connects root.nameChanged and a Connections of the base to the property of the derived type).
+const scopedDescriptors = new WeakMap()     // Class -> name -> accessor descriptor of Class, or null
+
+function scopedDescriptor(Class, name){
+    let byName = scopedDescriptors.get(Class)
+    if(!byName) scopedDescriptors.set(Class, byName = new Map())
+    let descriptor = byName.get(name)
+    if(descriptor !== undefined) return descriptor
+    descriptor = null
+    let type = Class.$type
+    if(type && typeof name === 'string' && (type.propByName.has(name) || (Class.$qmlAliases && Class.$qmlAliases.includes(name)))){
+        for(let proto = Class.prototype; proto; proto = Object.getPrototypeOf(proto)){
+            let own = Object.getOwnPropertyDescriptor(proto, name)
+            if(!own) continue
+            if(own.get) descriptor = own
+            break
+        }
+    }
+    byName.set(name, descriptor)
+    return descriptor
+}
+
+const scopedHandlers = new WeakMap()        // Class -> Proxy handler
+
+function scopedHandler(Class){
+    let handler = scopedHandlers.get(Class)
+    if(handler) return handler
+    handler = {
+        get(target, name){
+            let descriptor = scopedDescriptor(Class, name)
+            return descriptor ? descriptor.get.call(target) : target[name]
+        },
+        set(target, name, value){
+            let descriptor = scopedDescriptor(Class, name)
+            if(!descriptor) target[name] = value
+            else if(descriptor.set) descriptor.set.call(target, value)
+            else throw new TypeError('Cannot assign to read-only property "' + name + '"')
+            return true
+        },
+    }
+    scopedHandlers.set(Class, handler)
+    return handler
+}
+
+// an object of Class itself has no property of a derived type: it is its own view
+function scopedView(obj, Class){
+    if(!obj || typeof obj !== 'object' || !Class || obj.constructor === Class || !(obj instanceof Class)) return obj
+    let views = obj.$scopedViews || (obj.$scopedViews = new Map())
+    let view = views.get(Class)
+    if(!view) views.set(Class, view = new Proxy(obj, scopedHandler(Class)))
+    return view
+}
+
+// the type a Binding of a file resolves the property of target in: the type of the file for the root of its component
+// (the compiler sets $ctxRoot and $ctxType), the type of target otherwise
+function contextType(owner, target){
+    return (owner.$ctxType && owner.$ctxRoot === target ? owner.$ctxType : target.constructor).$type
+}
+
+module.exports = { defineType, TypeInfo, isDefined, makeReadonly, scopedView, contextType }

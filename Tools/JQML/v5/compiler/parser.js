@@ -185,6 +185,9 @@ var OPERATORS = array_to_hash([
     "!==",
     "?",
     "?.",
+    "??",
+    "**",
+    "**=",
     "=",
     "+=",
     "-=",
@@ -317,7 +320,7 @@ var ASSIGNMENT = (function(a, ret, i){
     }
     return ret;
 })(
-    ["+=", "-=", "/=", "*=", "%=", ">>=", "<<=", ">>>=", "|=", "^=", "&="],
+    ["+=", "-=", "/=", "*=", "%=", ">>=", "<<=", ">>>=", "|=", "^=", "&=", "**="],
     { "=": true },
     0
 );
@@ -332,6 +335,7 @@ var PRECEDENCE = (function(a, ret){
     return ret;
 })(
     [
+        ["??"],
         ["||"],
         ["&&"],
         ["|"],
@@ -341,7 +345,8 @@ var PRECEDENCE = (function(a, ret){
         ["<", ">", "<=", ">=", "in", "instanceof"],
         [">>", "<<", ">>>"],
         ["+", "-"],
-        ["*", "/", "%"]
+        ["*", "/", "%"],
+        ["**"]
     ],
     {}
 );
@@ -833,6 +838,12 @@ function qmlweb_tokenizer($TEXT, document_type) {
 
     function handle_dot() {
         next();
+        // `...`: spread and rest (ES2015)
+        if (peek() == "." && S.text.charAt(S.pos + 1) == ".") {
+            next();
+            next();
+            return token("punc", "...");
+        }
         return is_digit(peek())
             ? read_num(".")
             : token("punc", ".");
@@ -885,9 +896,28 @@ function qmlweb_tokenizer($TEXT, document_type) {
 
 }
 
+// Type annotations of QML functions (Qt 6): `function f(a: int, b: list<Item>): string {`, `(a: real) => ...`. JavaScript
+// has none: they become spaces, so lines and columns stay where they are
+function stripTypeAnnotations(text) {
+  if (text.indexOf(":") < 0) return text;
+  var TYPE = "[A-Za-z_$][\\w$]*(?:\\.[A-Za-z_$][\\w$]*)*(?:\\s*<[^<>()]*>)?";
+  var blank = function(str) { return str.replace(/[^\n]/g, " "); };
+  var params = function(list) {
+    return list.replace(new RegExp("([A-Za-z_$][\\w$]*\\s*)(:\\s*" + TYPE + ")", "g"), function(m, name, type) { return name + blank(type); });
+  };
+  // a function declaration or expression: its parameters and its return type
+  text = text.replace(new RegExp("(\\bfunction\\b\\s*[A-Za-z_$]?[\\w$]*\\s*\\()([^()]*)(\\))(\\s*:\\s*" + TYPE + ")?", "g"),
+    function(m, open, list, close, ret) { return open + params(list) + close + (ret ? blank(ret) : ""); });
+  // an arrow function with typed parameters
+  text = text.replace(new RegExp("\\(([^()]*:[^()]*)\\)(\\s*:\\s*" + TYPE + ")?(\\s*=>)", "g"),
+    function(m, list, ret, arrow) { return "(" + params(list) + ")" + (ret ? blank(ret) : "") + arrow; });
+  return text;
+}
+
 function qmlweb_parse($TEXT, document_type, exigent_mode) {
   var embed_tokens = false; // embed_tokens option is not supported
   document_type = document_type || qmlweb_parse.QMLDocument;
+  $TEXT = stripTypeAnnotations(String($TEXT));
 
   var TEXT = $TEXT.replace(/\r\n?|[\n\u2028\u2029]/g, "\n").replace(/^\uFEFF/, '');
   $TEXT = qmlweb_tokenizer($TEXT, document_type);
@@ -960,8 +990,9 @@ function qmlweb_parse($TEXT, document_type, exigent_mode) {
     function expect(punc) { return expect_token("punc", punc); };
 
     function can_insert_semicolon() {
+        // an object binding (`prop: Item { }`) needs no separator before the next member, as in the QML grammar
         return !exigent_mode && (
-            S.token.nlb || is("eof") || is("punc", "}")
+            S.token.nlb || is("eof") || is("punc", "}") || S.token === S.qmlblock_end
         );
     };
 
@@ -1193,12 +1224,32 @@ function qmlweb_parse($TEXT, document_type, exigent_mode) {
         return as_(info, in_statement ? "defun" : "function",
                   name,
                   // arguments
+                  // ES2015+: `name = default`, `...rest` and destructuring patterns `{a, b}`, `[a, b]`
                   (function(first, a){
                       while (!is("punc", ")")) {
                           if (first) first = false; else expect(",");
-                          if (!is("name")) unexpected();
-                          a.push(S.token.value);
-                          next();
+                          if (!exigent_mode && is("punc", ")")) break;
+                          var rest = is("punc", "...");
+                          if (rest) next();
+                          if (is("punc", "{") || is("punc", "[")) {
+                              // a destructuring pattern, defaults inside: its tokens up to the closing bracket
+                              var depth = 0;
+                              do {
+                                  if (is("punc", "{") || is("punc", "[") || is("punc", "(")) depth++;
+                                  else if (is("punc", "}") || is("punc", "]") || is("punc", ")")) depth--;
+                                  if (is("eof")) unexpected();
+                                  next();
+                              } while (depth > 0);
+                              a.push("$pattern");
+                          } else {
+                              if (!is("name")) unexpected();
+                              a.push((rest ? "..." : "") + S.token.value);
+                              next();
+                          }
+                          if (!rest && is("operator", "=")) {
+                              next();
+                              expression(false);
+                          }
                       }
                       next();
                       return a;
@@ -1331,6 +1382,11 @@ function qmlweb_parse($TEXT, document_type, exigent_mode) {
             next();
             return new_();
         }
+        // spread in arrays, calls and objects, rest of arrow parameters: `...x` (the code generator checks where)
+        if (is("punc", "...")) {
+            next();
+            return as_(undefined, "spread", expression(false));
+        }
         if (is("punc")) {
             switch (S.token.value) {
               case "(":
@@ -1400,10 +1456,27 @@ function qmlweb_parse($TEXT, document_type, exigent_mode) {
             if (!exigent_mode && is("punc", "}"))
                 // allow trailing comma
                 break;
+            // ES2015+: `[computed]: value`, shorthand `name`, method `name() {}`; no object spread, as in QV4 of Qt 6.8
+            if (is("punc", "[")) {
+                next();
+                var key = expression(false);
+                expect("]");
+                if (is("punc", "(")) {
+                    a.push([ "[]", function_(false) ]);
+                } else {
+                    expect(":");
+                    a.push([ "[]", expression(false), key ]);
+                }
+                continue;
+            }
             var type = S.token.type;
             var name = as_property_name();
-            if (type == "name" && (name == "get" || name == "set") && !is("punc", ":")) {
+            if (type == "name" && (name == "get" || name == "set") && !is("punc", ":") && !is("punc", ",") && !is("punc", "}") && !is("punc", "(")) {
                 a.push([ as_name(), function_(false), name ]);
+            } else if (is("punc", "(")) {
+                a.push([ name, function_(false) ]);
+            } else if (type == "name" && (is("punc", ",") || is("punc", "}"))) {
+                a.push([ name, as_(undefined, "name", name) ]);
             } else {
                 expect(":");
                 a.push([ name, expression(false) ]);
@@ -1491,6 +1564,15 @@ function qmlweb_parse($TEXT, document_type, exigent_mode) {
     };
 
     function expr_op(left, min_prec, no_in) {
+        // `value as Type` (QML type assertion): a relational operator like instanceof; the type is a name or Ns.Name
+        // (compiler/expr.js makes it JQ.as(value, Type))
+        if (is("name", "as") && PRECEDENCE["instanceof"] > min_prec) {
+            next();
+            var typeName = S.token.value;
+            expect_token("name");
+            while (is("punc", ".")) { next(); typeName += "." + S.token.value; expect_token("name"); }
+            return expr_op(as_(undefined, "binary", "instanceof", left, as_(undefined, "name", typeName)), min_prec, no_in);
+        }
         var op = is("operator") ? S.token.value : null;
         if (op && op == "in" && no_in) op = null;
         var prec = op != null ? PRECEDENCE[op] : null;
@@ -1569,17 +1651,17 @@ function qmlweb_parse($TEXT, document_type, exigent_mode) {
         }
     };
 
+    // the parameters of `(params) => ...` parsed as an expression: names, `name = default`, `...rest` and patterns
     function extract_arrow_params(expr) {
-        if (expr[0] === "name") return [expr[1]];
-        if (expr[0] === "seq") {
-            function flattenSeq(node) {
-                if (node[0] === "name") return [node[1]];
-                if (node[0] === "seq") return flattenSeq(node[1]).concat(flattenSeq(node[2]));
-                return [];
-            }
-            return flattenSeq(expr);
+        function param(node) {
+            if (node[0] === "name") return [node[1]];
+            if (node[0] === "seq") return param(node[1]).concat(param(node[2]));
+            if (node[0] === "assign" && node[2] && node[2][0] === "name") return [node[2][1]];
+            if (node[0] === "spread") return param(node[1]).map(function(name) { return "..." + name; });
+            if (node[0] === "object" || node[0] === "array") return ["$pattern"];
+            return [];
         }
-        return [];
+        return param(expr);
     };
 
     function arrow_function_(params) {
@@ -1662,7 +1744,18 @@ function qmlweb_parse($TEXT, document_type, exigent_mode) {
     var res = slice(args);
     S.in_function++;
     var start = S.token.pos;
-    res.push(statement());
+    if (is("punc", "{")) {
+      // `map: { "a": x }`: not a block of statements but an object literal (QQmlJS takes the expression then)
+      var saved = { input: Object.assign({}, S.input.context()), token: S.token, prev: S.prev, peeked: S.peeked };
+      try {
+        res.push(statement());
+      } catch (error) {
+        if (!error || error.line === undefined) throw error;
+        S.input.context(saved.input);
+        S.token = saved.token; S.prev = saved.prev; S.peeked = saved.peeked;
+        res.push(simple_statement());
+      }
+    } else res.push(statement());
     var end = S.token.pos;
     S.in_function--;
     res.push(TEXT.substr(start, end - start));
@@ -1702,6 +1795,7 @@ function qmlweb_parse($TEXT, document_type, exigent_mode) {
       a.push(qmlstatement());
     }
     expect("}");
+    S.qmlblock_end = S.token;
     LE_FLAG = false
     return a;
   }
@@ -1711,20 +1805,21 @@ function qmlweb_parse($TEXT, document_type, exigent_mode) {
     next();
     if (is("punc", "{")){
       next();
+      // Name [= integer], ...: a value without one follows the one before (QML enums count from 0)
       var res = {}
+      var value = 0
       while(!is("punc", "}")){
         var key = S.token.value
-        var val = undefined
         next();
         if(is("operator", "=")){
           next();
-          if(!is("punc", "}")){
-            val = S.token.value
-            res[key] = val
-            next();
-            if(is("punc", ",")) next();
-          }
+          var negative = is("operator", "-")
+          if(negative) next();
+          value = negative ? -S.token.value : S.token.value
+          next();
         }
+        res[key] = value++
+        if(is("punc", ",")) next();
       }
       next();
       return as_(undefined, "qmlenumdef", name, res);
@@ -1736,6 +1831,12 @@ function qmlweb_parse($TEXT, document_type, exigent_mode) {
     var info = S.token
     var type = S.token.value;
     next();
+    // a qualified type: `property Module.Type x`, `property File.InlineComponent x`
+    while (is("punc", ".") && is_token(peek(), "name")) {
+      next();
+      type += "." + S.token.value;
+      next();
+    }
 
     var subtype;
     if (is("operator", "<")) {
@@ -1743,10 +1844,21 @@ function qmlweb_parse($TEXT, document_type, exigent_mode) {
       subtype = S.token.value;
       next();
       expect_token("operator", ">");
+      // `list<QtObject>`: the type with its element type
+      type += "<" + subtype + ">";
     }
 
+    // `property int : 1` has no name (QQmlJS: "Expected token `identifier'")
+    if (!is("name"))
+      token_error(S.token, "Expected token `identifier'");
+    var nameToken = S.token;
     var name = S.token.value;
     next();
+    // the position of the name, for the errors the compiler reports on a declaration
+    function named(node) {
+      node.nameInfo = nameToken;
+      return node;
+    }
     if (type == "alias") {
       
       expect(":");
@@ -1764,24 +1876,28 @@ function qmlweb_parse($TEXT, document_type, exigent_mode) {
         propName.push(S.token.value);
         next();
       }
-      return as_(info, "qmlaliasdef", name, objName, propName.join('.'));
+      return named(as_(info, "qmlaliasdef", name, objName, propName.join('.')));
     }
     if (is("punc", ":")) {
       next();
       statement.in_qmlprop = true;
-      return as_statement(info, "qmlpropdef", attrs, name, type);
+      return named(as_statement(info, "qmlpropdef", attrs, name, type));
     } else if (is("punc", ";"))
       next();
-    return as_(info, "qmlpropdef", attrs, name, type);
+    return named(as_(info, "qmlpropdef", attrs, name, type));
   }
 
   function qmldefaultprop() {
+    var info = S.token;
     next();
     expect_token("name", "property");
-    return as_(undefined, "qmldefaultprop", qmlpropdef());
+    var propdef = qmlpropdef();
+    propdef.declInfo = info;
+    return as_(undefined, "qmldefaultprop", propdef);
   }
 
   function qmlsignaldef() {
+    var info = S.token;
     var name = S.token.value;
     next();
     var args = [];
@@ -1817,7 +1933,7 @@ function qmlweb_parse($TEXT, document_type, exigent_mode) {
     }
     if (is("punc", ";"))
       next();
-    return as_(undefined, "qmlsignaldef", name, args);
+    return as_(info, "qmlsignaldef", name, args);
   }
 
   function qmlstatement() {
@@ -1825,10 +1941,11 @@ function qmlweb_parse($TEXT, document_type, exigent_mode) {
     if (is("keyword", "function")) {
       var from = S.token.pos;
       next();
+      var nameToken = S.token;
       var stat = function_(true);
       var to = S.token.pos;
       var name = stat[1];
-      return as_(undefined, "qmlmethod", name, stat, TEXT.substr(from, to - from));
+      return as_(nameToken, "qmlmethod", name, stat, TEXT.substr(from, to - from));
     } else if (is("name", "signal")) {
       next();
       if (is("punc", ":")) {
@@ -1842,6 +1959,15 @@ function qmlweb_parse($TEXT, document_type, exigent_mode) {
         next();
         return qmlenumdef();
       }
+      // inline component: `component Name: Type { ... }`
+      if (S.token.value == "component" && is_token(peek(), "name")) {
+        next();
+        var componentName = S.token.value;
+        next();
+        expect(":");
+        var componentBody = qmlstatement();
+        return as_(info, "qmlinlinecomponent", componentName, componentBody);
+      }
       var attrs = [false, false, false] // default, required, readonly
 
       while ((S.token.value == "default" || S.token.value == "required" || S.token.value == "readonly")
@@ -1853,9 +1979,19 @@ function qmlweb_parse($TEXT, document_type, exigent_mode) {
         }
       }
 
+      // `required name`: a property the type has already becomes required (Qt 6)
+      if (attrs[1] && !attrs[0] && !attrs[2] && is("name") && S.token.value != "property") {
+        var requiredName = S.token.value;
+        next();
+        if (is("punc", ";")) next();
+        return as_(info, "qmlrequired", requiredName);
+      }
       if (S.token.value == "property" && !is_token(peek(), "punc", ":")) {
         next();
-        return qmlpropdef(attrs);
+        var propdef = qmlpropdef(attrs);
+        // the declaration starts with its first modifier
+        propdef.declInfo = info;
+        return propdef;
       }
 
       var propname = subscripts(as_name(), false);
@@ -1874,6 +2010,12 @@ function qmlweb_parse($TEXT, document_type, exigent_mode) {
           next();
           onProp = S.token.value;
           next();
+          // a property of a group: `Behavior on anchors.rightMargin`, `NumberAnimation on border.width`
+          while (is("punc", ".")) {
+            next();
+            onProp += "." + S.token.value;
+            next();
+          }
         }
         
         return as_(info, "qmlelem", propname, onProp, qmlblock());
