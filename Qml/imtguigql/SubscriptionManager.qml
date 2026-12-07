@@ -286,6 +286,7 @@ WebSocket {
 			if (status === "registered" || status === "waiting"){
 				container.unregisterSubscriptionOnServer(index)
 			}
+			container.__setSubscriptionStatus(index, "unregistered")
 		}
 
 		container.subscriptionModel = []

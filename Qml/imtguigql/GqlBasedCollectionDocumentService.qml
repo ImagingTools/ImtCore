@@ -63,7 +63,7 @@ DocumentServiceBase {
 
 		onIsRegisteredChanged: {
 			if (root.documentManagerSubscription.isRegistered && root.__hasLoadingDocument()){
-				root.getOpenedDocumentList()
+				root.__requestOpenedDocumentList()
 			}
 		}
 	}
@@ -145,7 +145,20 @@ DocumentServiceBase {
 			getUndoInfo(documentIds[i])
 		}
 
-		getOpenedDocumentList()
+		root.__requestOpenedDocumentList()
+	}
+
+	// The acknowledgements of the document subscription counted when the pending opened document list was asked for,
+	// -1 while none is pending.
+	property int __openedDocumentListRegistrationCount: -1
+
+	// One acknowledgement both resumes the subscription and marks it stale: a list asked for since then is not asked again.
+	function __requestOpenedDocumentList(){
+		if (root.__openedDocumentListRegistrationCount === root.documentManagerSubscription.registrationCount){
+			return
+		}
+
+		root.getOpenedDocumentList()
 	}
 
 	function getOpenedDocumentList(){
@@ -156,6 +169,7 @@ DocumentServiceBase {
 			return
 		}
 
+		root.__openedDocumentListRegistrationCount = root.documentManagerSubscription.registrationCount
 		collectionIdInput.m_collectionId = collectionId
 		getOpenedDocumentListRequest.send(collectionIdInput)
 	}
@@ -379,6 +393,7 @@ DocumentServiceBase {
 		sdlObjectComp: Component {
 			DocumentList {
 				onFinished: {
+					root.__openedDocumentListRegistrationCount = -1
 					root.__applyLoadingStates(m_documentList)
 					root.openedDocumentListReceived(m_documentList)
 					root.__continueLoadingResync()
@@ -392,6 +407,7 @@ DocumentServiceBase {
 
 		// The workspace covers itself while the list loads; without this a failed request left it covered.
 		function onError(message, type){
+			root.__openedDocumentListRegistrationCount = -1
 			root.openedDocumentListReceiveFailed(message)
 			root.__continueLoadingResync()
 		}

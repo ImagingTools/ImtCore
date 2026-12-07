@@ -238,6 +238,25 @@ TestCase {
 		tryVerify(function(){ return listRequestCount() - listsBefore === 1 }, 1000, "The list is asked at the answer to the first opening")
 		compare(listRequestCount() - listsBefore, 1, "One request")
 	}
+
+	// A resumed subscription is acknowledged and marked stale by one start_ack: the list is asked once
+	function test_resumedSubscriptionAsksForTheListOnce(){
+		let context = createWorkspace()
+		let subscription = context.service.documentManagerSubscription
+		subscription.isRegistered = false
+		openFromServer(context, true)
+		let listsBefore = listRequestCount()
+
+		GqlTestTransport.queueResponse("GetOpenedDocumentList", listAnswer(false))
+		subscription.registrationCount = subscription.registrationCount + 1
+		subscription.isRegistered = true
+		subscription.markStale()
+
+		tryVerify(function(){ return !context.service.documentIsLoading("doc") }, 1000, "The list ends the loading")
+		wait(300)
+		compare(listRequestCount() - listsBefore, 1, "One request")
+	}
+
 	// A subscription acknowledged before the opening delivers the message: nothing is asked
 	function test_registeredSubscriptionWaitsForTheMessage(){
 		let context = createWorkspace()
