@@ -1842,25 +1842,6 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreatePaginationQuery(int offset, int
 }
 
 
-bool CSqlDatabaseDocumentDelegateCompBase::CreateObjectFilterQuery(const iprm::IParamsSet& filterParams, QString& filterQuery) const
-{
-	filterQuery.clear();
-
-	iprm::IParamsSet::Ids paramIds = filterParams.GetParamIds();
-	if (paramIds.contains("Filter")){
-		iprm::TParamsPtr<imtbase::ICollectionFilter> collectionFilterParamPtr(&filterParams, "Filter");
-		if (collectionFilterParamPtr.IsValid()){
-			QByteArray typeId = collectionFilterParamPtr->GetObjectTypeId();
-			if (!typeId.isEmpty()){
-				filterQuery = QStringLiteral(R"("%1" = '%2')").arg(s_typeIdColumn, SqlEncode(typeId)).toUtf8();
-			}
-		}
-	}
-
-	return true;
-}
-
-
 bool CSqlDatabaseDocumentDelegateCompBase::CreateSortQuery(const imtbase::ICollectionFilter& collectionFilter, QString& sortQuery) const
 {
 	QByteArray columnId;
@@ -1908,24 +1889,6 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreateSortQuery(const imtbase::ICompl
 
 bool CSqlDatabaseDocumentDelegateCompBase::CreateTableFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
 {
-	// The "ObjectFilter" names the columns of a plain table, which a document table does not have
-	iprm::TParamsPtr<iprm::IParamsSet> objectFilterParamPtr(&filterParams, QByteArrayLiteral("ObjectFilter"), false);
-	if (objectFilterParamPtr.IsValid() && !objectFilterParamPtr->GetParamIds().isEmpty()){
-		SendErrorMessage(0, QStringLiteral("The selection of table '%1' failed: a document table does not support the \"ObjectFilter\", use the \"ComplexFilter\"").arg(*m_tableNameAttrPtr));
-
-		return false;
-	}
-
-	iprm::TParamsPtr<imtbase::ICollectionFilter> collectionFilterParamPtr(&filterParams, QByteArrayLiteral("Filter"), false);
-	if (collectionFilterParamPtr.IsValid()){
-		QString textFilterQuery;
-		if (!CreateTextFilterQuery(*collectionFilterParamPtr, textFilterQuery)){
-			return false;
-		}
-
-		conditions << textFilterQuery;
-	}
-
 	iprm::TParamsPtr<imtcol::IObjectTypeIdFilter> objectTypeIdFilterPtr(&filterParams, QByteArrayLiteral("ObjectTypeIdFilter"), false);
 	if (objectTypeIdFilterPtr.IsValid() && !objectTypeIdFilterPtr->GetObjectTypeId().isEmpty()){
 		conditions << QStringLiteral(R"("%1" = '%2')").arg(s_typeIdColumn, SqlEncode(objectTypeIdFilterPtr->GetObjectTypeId()));
@@ -1967,69 +1930,6 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreateTableFilterConditions(const ipr
 QString CSqlDatabaseDocumentDelegateCompBase::CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const
 {
 	return QString();
-}
-
-
-bool CSqlDatabaseDocumentDelegateCompBase::CreateTextFilterQuery(
-		const imtbase::ICollectionFilter& collectionFilter,
-		QString& textFilterQuery) const
-{
-	QByteArrayList filteringColumnIds = collectionFilter.GetFilteringInfoIds();
-	if (filteringColumnIds.isEmpty()){
-		return true;
-	}
-
-	const QString textFilter = collectionFilter.GetTextFilter();
-	if (textFilter.isEmpty()){
-		return true;
-	}
-
-	const QByteArray driverId = m_databaseEngineCompPtr->GetDatabaseDriverId().toUpper();
-	const bool isSQLite = (driverId == "QSQLITE");
-
-	QString escapedTextFilter = SqlEncode(textFilter);
-
-	const QString likePattern = QStringLiteral("%%1%").arg(escapedTextFilter);
-
-	auto appendTextCondition = [&](const QString& expression)
-	{
-		if (!textFilterQuery.isEmpty()){
-			textFilterQuery += " OR ";
-		}
-
-		if (isSQLite){
-			textFilterQuery += QStringLiteral("LOWER(%1) LIKE LOWER('%2')")
-				.arg(expression, likePattern);
-		}
-		else{
-			textFilterQuery += QStringLiteral("%1 ILIKE '%2'")
-				.arg(expression, likePattern);
-		}
-	};
-
-	if (filteringColumnIds.contains(s_typeIdColumn)){
-		appendTextCondition(QStringLiteral(R"("%1")").arg(s_typeIdColumn));
-		filteringColumnIds.removeOne(s_typeIdColumn);
-	}
-
-	if (filteringColumnIds.contains(s_nameColumn)){
-		appendTextCondition(QStringLiteral(R"("%1")").arg(s_nameColumn));
-		filteringColumnIds.removeOne(s_nameColumn);
-	}
-
-	if (filteringColumnIds.contains(s_descriptionColumn)){
-		appendTextCondition(QStringLiteral(R"("%1")").arg(s_descriptionColumn));
-		filteringColumnIds.removeOne(s_descriptionColumn);
-	}
-
-	for (int i = 0; i < filteringColumnIds.count(); ++i){
-		appendTextCondition(
-			CreateJsonExtractSql(
-				QStringLiteral(R"(root."%1")").arg(s_dataMetaInfoColumn),
-				filteringColumnIds[i]));
-	}
-
-	return true;
 }
 
 

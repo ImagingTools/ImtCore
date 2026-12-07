@@ -14,7 +14,6 @@
 #include <iprm/CParamsSet.h>
 #include <imod/TModelWrap.h>
 #include <iprm/TParamsPtr.h>
-#include <iprm/ITextParam.h>
 #include <idoc/CStandardDocumentMetaInfo.h>
 
 // ImtCore includes
@@ -533,13 +532,6 @@ bool CSqlDatabaseObjectDelegateCompBase::CreateFilterQuery(const iprm::IParamsSe
 
 bool CSqlDatabaseObjectDelegateCompBase::CreateTableFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
 {
-	QString objectFilterQuery;
-	if (!CreateObjectFilterQuery(filterParams, objectFilterQuery)){
-		return false;
-	}
-
-	conditions << objectFilterQuery;
-
 	iprm::TParamsPtr<imtbase::ICollectionFilter> collectionFilterParamPtr(&filterParams, QByteArrayLiteral("Filter"), false);
 	if (!collectionFilterParamPtr.IsValid()){
 		return true;
@@ -551,40 +543,6 @@ bool CSqlDatabaseObjectDelegateCompBase::CreateTableFilterConditions(const iprm:
 	}
 
 	conditions << textFilterQuery;
-
-	return true;
-}
-
-
-bool CSqlDatabaseObjectDelegateCompBase::CreateObjectFilterQuery(
-			const iprm::IParamsSet& filterParams,
-			QString& filterQuery) const
-{
-	QString objectFilterQuery;
-	iprm::TParamsPtr<iprm::IParamsSet> objectFilterParamPtr(&filterParams, QByteArrayLiteral("ObjectFilter"), false);
-	if (!objectFilterParamPtr.IsValid()){
-		return true;
-	}
-
-	iprm::IParamsSet::Ids paramIds = objectFilterParamPtr->GetParamIds();
-	if (paramIds.isEmpty()){
-		return true;
-	}
-
-#if QT_VERSION < 0x060000
-	QByteArrayList idsList(paramIds.toList());
-#else
-	QByteArrayList idsList(paramIds.cbegin(), paramIds.cend());
-#endif
-	QByteArray key = idsList[0];
-
-	iprm::TParamsPtr<iprm::ITextParam> textParamPtr(objectFilterParamPtr.GetPtr(), key);
-	if (!textParamPtr.IsValid()){
-		return false;
-	}
-
-	QString value = textParamPtr->GetText();
-	filterQuery = QStringLiteral(R"("%1" = '%2')").arg(key, SqlEncode(value));
 
 	return true;
 }

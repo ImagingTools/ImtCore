@@ -238,13 +238,6 @@ QByteArray CNotificationDbDelegateComp::GetCountQuery(const iprm::IParamsSet* pa
 }
 
 
-bool CNotificationDbDelegateComp::CreateObjectFilterQuery(const iprm::IParamsSet& /*filterParams*/, QString& /*filterQuery*/) const
-{
-	// The "ObjectFilter" of the base names the columns directly; the fields are filtered by the complex filter only
-	return true;
-}
-
-
 bool CNotificationDbDelegateComp::CreateObjectFilterQuery(const imtbase::IComplexCollectionFilter& collectionFilter, QString& filterQuery) const
 {
 	filterQuery = CreateExpressionQuery(collectionFilter.GetFilterExpression(), 0);
