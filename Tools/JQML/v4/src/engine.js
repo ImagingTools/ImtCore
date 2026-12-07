@@ -6,7 +6,7 @@
 // and root of the enclosing components (delegates have a parent scope), and finally the globals
 // (Math, JSON, Date, console, Qt, Item, time).
 
-import { readUnlaid, customDescriptor, signalDescriptor, Animation, ANIMATION_TYPES, AnchorLine, BindingValue, BUILTIN_TYPES, COMPONENT_ENUM_VALUE, ComponentItem, Coordinate, createSdlObject, duringChange, FILE_DIALOG_MODES, flushDeclarativeFocus, getFocusItem, hooks, Item, ListModel, ListView, linkToOwner, Loader, MapItemView, modelCount, modelScopeData, modelVersion, Placeholder, POINTER_DEVICE, queueDeclarativeFocus, readRows, readUntracked, Repeater, Instantiator, resetDrags, resetFocus, updateDrags, setSceneActive, Stack, TestCase, TEXT_FORMAT, Timer, TRANSFORM_ORIGIN, TreeItemModel } from './items.js';
+import { readUnlaid, customDescriptor, signalDescriptor, Animation, ANIMATION_TYPES, FLEXBOX_ENUMS, GridPositioner, AnchorLine, BindingValue, BUILTIN_TYPES, COMPONENT_ENUM_VALUE, ComponentItem, Coordinate, createSdlObject, duringChange, FILE_DIALOG_MODES, flushDeclarativeFocus, getFocusItem, hooks, Item, ListModel, ListView, linkToOwner, Loader, MapItemView, modelCount, modelScopeData, modelVersion, Placeholder, POINTER_DEVICE, queueDeclarativeFocus, readRows, readUntracked, Repeater, Instantiator, resetDrags, resetFocus, updateDrags, setSceneActive, Stack, TestCase, TEXT_FORMAT, Timer, TRANSFORM_ORIGIN, TreeItemModel } from './items.js';
 import { fonts } from './fonts.js';
 import { md5 } from './md5.js';
 import { KEY, MODIFIERS, NAMED_KEY_HANDLERS, qtKeyEvent, STANDARD_KEYS } from './keys.js';
@@ -15,7 +15,7 @@ import { callableHandler, parseQmlDocument } from './parser.js';
 import { scriptTail } from './debugmap.js';
 import { resolveExpressionText } from './resolve.js';
 import { scanOf } from './project.js';
-import { basename, dirname, hslaString, joinPath, normalizePath, parseColor, resolvePath, rgbaString, SCRIPT_IMPORT_RE } from './util.js';
+import { basename, dirname, hslaString, joinPath, normalizePath, parseColor, resolvePath, rgbaString, scaleColorValue, SCRIPT_IMPORT_RE, tintColor } from './util.js';
 
 const MAX_COMPONENT_DEPTH = 50;
 const MAX_ERRORS = 20;
@@ -82,6 +82,11 @@ function snapshot(value, depth = 0) {
 	return copy;
 }
 const EMPTY = Object.freeze(Object.create(null));
+// The view and the scope of the context of a delegate of a view (Engine.viewContextProto).
+const VIEW_OF_CONTEXT = Symbol('view');
+const SCOPE_OF_CONTEXT = Symbol('scope');
+// `parent` of a Window: Qt's item tree ends at it.
+const WINDOW_PARENT = { get: () => null, set: Object.getOwnPropertyDescriptor(Item.prototype, 'parent').set, enumerable: true, configurable: true };
 const NOT_CONSTANT = Symbol('not constant');
 // Qt's `QString::arg`: replaces every exact occurrence of the lowest `%N` marker. `%10` is marker 10, not marker 1.
 function replaceArgMarker(text, n, value) {
@@ -501,7 +506,7 @@ function enumObject(names) {
 	return Object.freeze(result);
 }
 
-const STACK_TYPES = new Set(['Column', 'Row', 'Flow', 'ColumnLayout', 'RowLayout']);
+const STACK_TYPES = new Set(['Column', 'Row', 'Flow', 'Grid', 'ColumnLayout', 'RowLayout']);
 // Types that are known but not drawn or implemented: they are placeholders that keep their properties.
 // Numeric `property` types start at 0, like in Qt.
 const INT_TYPES = new Set(['int', 'uint', 'long', 'short']);
@@ -682,6 +687,7 @@ export class Engine {
 		this.lenient = false;
 		this.maxErrors = MAX_ERRORS;
 		this.unknownTypes = new Map(); // type -> count
+		this.viewContextProtos = new Map(); // 'ListView' / 'GridView' -> the prototype of the context of a delegate (viewContextProto)
 		this.ignoredProperties = new Map(); // 'Type.property' -> count
 		this.fontStamp = -1; // the main font family and when it was read (see mainFontFamily)
 		this.fontFamily = '';
@@ -836,6 +842,9 @@ export class Engine {
 			},
 			rgba: (r, g, b, a = 1) => rgbaString(r, g, b, a),
 			hsla: (h, s, l, a = 1) => hslaString(h, s, l, a),
+			lighter: (color, factor = 1.5) => scaleColorValue(color, factor, true),
+			darker: (color, factor = 2) => scaleColorValue(color, factor, false),
+			tint: (base, tint) => tintColor(base, tint),
 			colorEqual: (a, b) => {
 				const first = parseColor(String(a));
 				const second = parseColor(String(b));
@@ -871,9 +880,15 @@ export class Engine {
 				Horizontal: 1, Vertical: 2,
 				...enumObject(['Beginning', 'Center', 'End', 'Visible', 'Contain', 'SnapToItem', 'NoSnap', 'SnapOneItem']),
 			}),
+			GridView: Object.freeze({
+				FlowLeftToRight: 0, FlowTopToBottom: 2,
+				...enumObject(['Beginning', 'Center', 'End', 'Visible', 'Contain', 'SnapToRow', 'NoSnap', 'SnapOneRow']),
+			}),
+			// `flow: Grid.TopToBottom`, as Qt numbers them (Flow has the same).
+			Grid: Object.freeze({ LeftToRight: 0, TopToBottom: 1 }),
 			// `policy: ScrollBar.AlwaysOn` (outside an item; inside one, the attached ScrollBar has them too).
 			ScrollBar: Object.freeze({ AsNeeded: 0, AlwaysOff: 1, AlwaysOn: 2, NoSnap: 0, SnapAlways: 1, SnapOnRelease: 2 }),
-			FlexboxLayout: enumObject(['Row', 'RowReverse', 'Column', 'ColumnReverse', 'NoWrap', 'Wrap', 'WrapReverse', 'JustifyFlexStart', 'JustifyCenter', 'JustifyFlexEnd', 'JustifySpaceBetween', 'JustifySpaceAround', 'JustifySpaceEvenly', 'AlignFlexStart', 'AlignCenter', 'AlignFlexEnd', 'AlignStretch', 'AlignStart', 'AlignEnd']),
+			FlexboxLayout: FLEXBOX_ENUMS,
 			// Qt prints these as numbers: Null 0, Ready 1, Loading 2, Error 3.
 			Loader: Object.freeze({ Null: 0, Ready: 1, Loading: 2, Error: 3 }),
 			WebSocket: Object.freeze({ Connecting: 0, Open: 1, Closing: 2, Closed: 3, Error: 4 }),
@@ -2310,6 +2325,35 @@ ${js}
 		Object.defineProperty(scope.context, 'modelData', { get: () => (readRow(scope.data.source), scope.data.modelData), set: (v) => (scope.data.modelData = v), enumerable: true, configurable: true });
 	}
 
+	// The prototype of the context of a delegate of a ListView / GridView: `ListView` (`GridView`) there is the attached object of
+	// the delegate, over the enums of the type, with `view` and `isCurrentItem`. Made when a script reads it.
+	viewContextProto(name) {
+		let proto = this.viewContextProtos.get(name);
+		if (proto === undefined) {
+			const attachedProto = Object.create(this.globals[name] || null);
+			Object.defineProperty(attachedProto, 'isCurrentItem', {
+				get() {
+					const data = this[SCOPE_OF_CONTEXT].data;
+					readRow(data.source);
+					return this.view.currentIndex === data.index;
+				},
+				enumerable: true,
+			});
+			proto = Object.create(null);
+			Object.defineProperty(proto, name, {
+				get() {
+					const attached = Object.create(attachedProto);
+					attached.view = this[VIEW_OF_CONTEXT];
+					attached[SCOPE_OF_CONTEXT] = this[SCOPE_OF_CONTEXT];
+					return attached;
+				},
+				enumerable: true,
+			});
+			this.viewContextProtos.set(name, proto);
+		}
+		return proto;
+	}
+
 	defineRole(scope, key) {
 		Object.defineProperty(scope.context, key, { get: () => (readRow(scope.data.source), scope.data.roles[key]), enumerable: true, configurable: true });
 	}
@@ -3003,8 +3047,8 @@ ${js}
 		let templatable = true;
 		const builtin = BUILTIN_TYPES.get(type);
 		if (this.lenient && STACK_TYPES.has(type)) {
-			cls = Stack;
-			args = [type];
+			cls = type === 'Grid' ? GridPositioner : Stack;
+			args = type === 'Grid' ? NO_ARGS : [type];
 		} else if (this.lenient && type === 'Loader') {
 			cls = Loader;
 		} else if (this.lenient && type === 'TreeItemModel') {
@@ -3092,6 +3136,7 @@ ${js}
 		}
 		if (parent !== null) parent.$adopt(item, fromScript);
 		if (parent === null || type === 'FocusScope' || type === 'Window') item.$isFocusScope = true;
+		if (type === 'Window') Object.defineProperty(item, 'parent', WINDOW_PARENT);
 		if (index !== undefined) {
 			if (item.$tIndexed === true && !Object.prototype.hasOwnProperty.call(item, 'index')) item.$custom.index = index;
 			else item.$defineCustom('index', index);
@@ -3381,6 +3426,10 @@ ${js}
 				return pooled;
 			}
 			const delegateScope = new Scope(scope, scope.file);
+			// The attached `ListView` / `GridView` of the delegate (isCurrentItem, view): a getter of the prototype of its context.
+			delegateScope.context = Object.create(this.viewContextProto(view.$typeName === 'GridView' ? 'GridView' : 'ListView'));
+			delegateScope.context[VIEW_OF_CONTEXT] = view;
+			delegateScope.context[SCOPE_OF_CONTEXT] = delegateScope;
 			this.applyModelData(delegateScope, view.$model, i);
 			const outer = this.indexTrack;
 			const indexed = [];
@@ -3466,6 +3515,7 @@ ${js}
 				// `Layout.preferredWidth` and the rest of the attached layout spec. Other attached
 				// properties (Keys.enabled, ...) stay unsupported.
 				if (prop.name.startsWith('Layout.') || prop.name.startsWith('KeyNavigation.') || prop.name.startsWith('Drag.')) this.setValue(item, prop.name.split('.'), prop.text, scope, prop);
+				else if (prop.name.startsWith('FlexboxLayout.')) this.setValue(item, ['Layout', prop.name.slice(14)], prop.text, scope, prop);
 				else this.noteIgnored(item, prop.name.split('.'));
 			} else {
 				this.setValue(item, propFact(prop, 'path', () => prop.name.split('.')), prop.text, scope, prop, capture);
