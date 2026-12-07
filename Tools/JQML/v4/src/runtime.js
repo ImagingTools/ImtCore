@@ -100,9 +100,10 @@ export function createApplication(spec, canvas, location = null) {
 	const wantsSources = spec.debug === true || (location && typeof location.search === 'string' && /[?&]qmlsource=1/.test(location.search));
 	if (typeof spec.sourceBase === 'string' && wantsSources) engine.sourceBase = spec.sourceBase;
 	engine.incremental = spec.incremental !== false;
-	// A debug build: `?noresolve=1` runs the expressions through `with` as before, `?verify=1` runs both forms and compares them.
+	// A debug build: `?noresolve=1` runs the expressions through `with` as before, `?nobind=1` binds no name once, `?verify=1` runs both forms and compares them.
 	if (spec.debug === true && location && typeof location.search === 'string') {
 		if (/[?&]noresolve=1/.test(location.search)) engine.resolveNames = false;
+		if (/[?&]nobind=1/.test(location.search)) engine.bindNames = false;
 		if (/[?&]verify=1/.test(location.search)) engine.verifyResolution = true;
 	}
 	if (spec.maxErrors) engine.maxErrors = spec.maxErrors;

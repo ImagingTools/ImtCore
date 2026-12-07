@@ -16,14 +16,20 @@ if (!location.pathname.endsWith('/') && !/\.\w+$/.test(location.pathname)) {
 const projectOptions = { importPaths: config.importPaths || [] };
 const SAMPLES = config.samples || [
 	'basic.qml', 'layout.qml', 'anchors_chain.qml', 'transforms.qml', 'fonts.qml', 'imports.qml',
-	'js_functions.qml', 'js_advanced.qml', 'stars_1000.qml', 'many_items.qml', 'list_100k.qml', 'list_reuse.qml', 'text_100k.qml',
+	'js_functions.qml', 'js_advanced.qml', 'js_modern.qml', 'components.qml', 'modules.qml', 'positioners.qml', 'flexbox.qml',
+	'animations.qml', 'handlers.qml', 'dragdrop.qml', 'input.qml', 'text.qml', 'textedit.qml', 'richtext.qml', 'image.qml',
+	'canvas.qml', 'models.qml', 'gridview.qml', 'pages.qml',
+	'stars_1000.qml', 'many_items.qml', 'list_100k.qml', 'list_reuse.qml', 'text_100k.qml',
 	'error.qml', 'import_error.qml',
 ].map((name) => `qml/${name}`);
 
 const canvas = document.getElementById('view');
 const renderer = new Renderer(canvas);
 const engine = new Engine();
-engine.lenient = Boolean(config.lenient);
+// The samples use the full set of types, which only the lenient engine has.
+engine.lenient = window.qmlWebConfig === undefined || Boolean(config.lenient);
+// The samples look like desktop Qt with its fonts, not like Qt without fonts (the box font the comparison tests use).
+if (window.qmlWebConfig === undefined) engine.defaultFontFamily = 'sans-serif';
 engine.incremental = config.incremental !== false;
 if (config.maxErrors) engine.maxErrors = config.maxErrors;
 const scene = new Scene(renderer, engine);
@@ -49,6 +55,7 @@ async function openProject(fs, mainPath) {
 }
 
 const viewer = new Viewer(scene, engine, () => fileInput.click());
+viewer.reportUnknownTypes = window.qmlWebConfig === undefined;
 
 // ----- error log: a selectable text panel (the canvas text cannot be copied) -----
 

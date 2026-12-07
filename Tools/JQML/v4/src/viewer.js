@@ -33,6 +33,8 @@ export class Viewer {
 		this.engine = engine;
 		this.onOpen = onOpen;
 		this.shownErrors = 0;
+		// A lenient engine makes placeholders of unknown types; with this set the viewer still reports them as errors.
+		this.reportUnknownTypes = false;
 		this.statsStart = 0;
 		this.statsFrames = 0;
 		this.buttonColor = '';
@@ -147,7 +149,9 @@ export class Viewer {
 		this.pathLabel.text = elide(project.mainPath);
 		try {
 			const root = this.engine.load(project, this.content);
-			this.setStatus(`OK: ${countItems(root)} items, ${this.engine.bindingCount} bindings`, false);
+			const unknown = this.reportUnknownTypes ? [...this.engine.unknownTypes.keys()] : [];
+			if (unknown.length > 0) this.setStatus(`Error: Unknown type '${unknown.join("', '")}'`, true);
+			else this.setStatus(`OK: ${countItems(root)} items, ${this.engine.bindingCount} bindings`, false);
 		} catch (error) {
 			this.engine.reset();
 			this.content.$clearChildren();

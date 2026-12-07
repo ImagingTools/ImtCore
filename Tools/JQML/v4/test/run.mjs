@@ -41,8 +41,10 @@ function walk(item, visit, depth = 0) {
 
 async function check(path) {
 	const engine = new Engine();
+	engine.lenient = true;
 	const scene = new Scene(new Renderer(null), engine);
 	const viewer = new Viewer(scene, engine, () => {});
+	viewer.reportUnknownTypes = true;
 	scene.resize(1000, 700, 1);
 
 	const project = new Project(new DiskFS());

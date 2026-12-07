@@ -6,16 +6,16 @@
 // and root of the enclosing components (delegates have a parent scope), and finally the globals
 // (Math, JSON, Date, console, Qt, Item, time).
 
-import { readUnlaid, customDescriptor, signalDescriptor, Animation, ANIMATION_TYPES, AnchorLine, BindingValue, BUILTIN_TYPES, COMPONENT_ENUM_VALUE, ComponentItem, Coordinate, createSdlObject, duringChange, FILE_DIALOG_MODES, flushDeclarativeFocus, getFocusItem, hooks, Item, ListModel, ListView, linkToOwner, Loader, MapItemView, modelCount, modelScopeData, modelVersion, Placeholder, POINTER_DEVICE, queueDeclarativeFocus, readRows, readUntracked, Repeater, Instantiator, resetDrags, resetFocus, updateDrags, setSceneActive, Stack, TestCase, TEXT_FORMAT, Timer, TRANSFORM_ORIGIN, TreeItemModel } from './items.js';
+import { readUnlaid, customDescriptor, signalDescriptor, Animation, ANIMATION_TYPES, FLEXBOX_ENUMS, GridPositioner, AnchorLine, BindingValue, BUILTIN_TYPES, COMPONENT_ENUM_VALUE, ComponentItem, Coordinate, createSdlObject, duringChange, FILE_DIALOG_MODES, flushDeclarativeFocus, getFocusItem, hooks, Item, ListModel, ListView, linkToOwner, Loader, MapItemView, modelCount, modelScopeData, modelVersion, Placeholder, POINTER_DEVICE, queueDeclarativeFocus, readRows, readUntracked, Repeater, Instantiator, resetDrags, resetFocus, updateDrags, setSceneActive, Stack, TestCase, TEXT_FORMAT, Timer, TRANSFORM_ORIGIN, TreeItemModel } from './items.js';
 import { fonts } from './fonts.js';
 import { md5 } from './md5.js';
 import { KEY, MODIFIERS, NAMED_KEY_HANDLERS, qtKeyEvent, STANDARD_KEYS } from './keys.js';
 import { QmlError, escapeSourceBreaks, tokenize, topLevelNames } from './lexer.js';
 import { callableHandler, parseQmlDocument } from './parser.js';
 import { scriptTail } from './debugmap.js';
-import { resolveExpression } from './resolve.js';
+import { moduleNameUses, resolveExpression, STATIC_GLOBALS, staticCandidates } from './resolve.js';
 import { scanOf } from './project.js';
-import { basename, dirname, hslaString, joinPath, normalizePath, parseColor, resolvePath, rgbaString, SCRIPT_IMPORT_RE } from './util.js';
+import { basename, dirname, hslaString, joinPath, normalizePath, parseColor, resolvePath, rgbaString, scaleColorValue, SCRIPT_IMPORT_RE, tintColor } from './util.js';
 
 const MAX_COMPONENT_DEPTH = 50;
 const MAX_ERRORS = 20;
@@ -82,6 +82,19 @@ function snapshot(value, depth = 0) {
 	return copy;
 }
 const EMPTY = Object.freeze(Object.create(null));
+// Engine.staticValue: the name is not a constant of the chain; dataValue: the object does not have the name.
+const NOT_STATIC = Symbol('not static');
+const ABSENT = Symbol('absent');
+
+// The value of a data property of `object` or of its prototypes, NOT_STATIC for a getter, ABSENT when it has none.
+function dataValue(object, name) {
+	if (object === null || typeof object !== 'object') return ABSENT;
+	for (let o = object; o !== null; o = Object.getPrototypeOf(o)) {
+		const descriptor = Object.getOwnPropertyDescriptor(o, name);
+		if (descriptor !== undefined) return 'value' in descriptor ? descriptor.value : NOT_STATIC;
+	}
+	return ABSENT;
+}
 const NOT_CONSTANT = Symbol('not constant');
 // Qt's `QString::arg`: replaces every exact occurrence of the lowest `%N` marker. `%10` is marker 10, not marker 1.
 function replaceArgMarker(text, n, value) {
@@ -501,7 +514,7 @@ function enumObject(names) {
 	return Object.freeze(result);
 }
 
-const STACK_TYPES = new Set(['Column', 'Row', 'Flow', 'ColumnLayout', 'RowLayout']);
+const STACK_TYPES = new Set(['Column', 'Row', 'Flow', 'Grid', 'ColumnLayout', 'RowLayout']);
 // Types that are known but not drawn or implemented: they are placeholders that keep their properties.
 // Numeric `property` types start at 0, like in Qt.
 const INT_TYPES = new Set(['int', 'uint', 'long', 'short']);
@@ -612,14 +625,19 @@ export class Engine {
 		// An expression is run through names that were looked up before (src/resolve.js) instead of through a `with` chain.
 		// `verifyResolution` runs both and compares what they give (side effects of the expression happen twice): a debugging aid.
 		this.resolveNames = true;
+		// The constant names of a script (`Math`, `undefined`, the alias of a JavaScript file, the globals that a module reads) are
+		// bound once instead of looked up through `with` at each use (staticCandidates in src/resolve.js, moduleGlobals).
+		this.bindNames = true;
 		// The URL of the folder that the QML files of a debug build lie in (file:///...), or null: the scripts get a name and a source map.
 		this.sourceBase = null;
 		this.verifyResolution = false;
 		this.resolveStats = { resolved: 0, withChain: 0 };
 		this.resolveMismatches = [];
-		// In Node (the tests): JQML_VERIFY=1 compares the two forms and tells what differed when the process ends, JQML_NORESOLVE=1 keeps `with`.
+		// In Node (the tests): JQML_VERIFY=1 compares the two forms and tells what differed when the process ends, JQML_NORESOLVE=1 keeps `with`,
+		// JQML_NOBIND=1 binds no name once.
 		if (typeof process !== 'undefined' && process.env) {
 			if (process.env.JQML_NORESOLVE === '1') this.resolveNames = false;
+			if (process.env.JQML_NOBIND === '1') this.bindNames = false;
 			if (process.env.JQML_VERIFY === '1') {
 				this.verifyResolution = true;
 				process.on('exit', () => {
@@ -658,6 +676,8 @@ export class Engine {
 		// Lenient mode (for large real-world projects): unknown types become placeholders, unknown
 		// properties and handlers are ignored, and a failing property does not stop the load.
 		this.lenient = false;
+		// The family of text that names none when no `Style` gives one; '' is the built-in look of Qt without fonts.
+		this.defaultFontFamily = '';
 		this.maxErrors = MAX_ERRORS;
 		this.unknownTypes = new Map(); // type -> count
 		this.ignoredProperties = new Map(); // 'Type.property' -> count
@@ -808,6 +828,9 @@ export class Engine {
 			},
 			rgba: (r, g, b, a = 1) => rgbaString(r, g, b, a),
 			hsla: (h, s, l, a = 1) => hslaString(h, s, l, a),
+			lighter: (color, factor = 1.5) => scaleColorValue(color, factor),
+			darker: (color, factor = 2) => scaleColorValue(color, 1 / factor),
+			tint: (base, tint) => tintColor(base, tint),
 			colorEqual: (a, b) => {
 				const first = parseColor(String(a));
 				const second = parseColor(String(b));
@@ -843,9 +866,13 @@ export class Engine {
 				Horizontal: 1, Vertical: 2,
 				...enumObject(['Beginning', 'Center', 'End', 'Visible', 'Contain', 'SnapToItem', 'NoSnap', 'SnapOneItem']),
 			}),
+			GridView: Object.freeze({
+				FlowLeftToRight: 0, FlowTopToBottom: 1,
+				...enumObject(['Beginning', 'Center', 'End', 'Visible', 'Contain', 'SnapToRow', 'NoSnap', 'SnapOneRow']),
+			}),
 			// `policy: ScrollBar.AlwaysOn` (outside an item; inside one, the attached ScrollBar has them too).
 			ScrollBar: Object.freeze({ AsNeeded: 0, AlwaysOff: 1, AlwaysOn: 2, NoSnap: 0, SnapAlways: 1, SnapOnRelease: 2 }),
-			FlexboxLayout: enumObject(['Row', 'RowReverse', 'Column', 'ColumnReverse', 'NoWrap', 'Wrap', 'WrapReverse', 'JustifyFlexStart', 'JustifyCenter', 'JustifyFlexEnd', 'JustifySpaceBetween', 'JustifySpaceAround', 'JustifySpaceEvenly', 'AlignFlexStart', 'AlignCenter', 'AlignFlexEnd', 'AlignStretch', 'AlignStart', 'AlignEnd']),
+			FlexboxLayout: FLEXBOX_ENUMS,
 			// Qt prints these as numbers: Null 0, Ready 1, Loading 2, Error 3.
 			Loader: Object.freeze({ Null: 0, Ready: 1, Loading: 2, Error: 3 }),
 			WebSocket: Object.freeze({ Connecting: 0, Open: 1, Closing: 2, Closed: 3, Error: 4 }),
@@ -951,7 +978,7 @@ export class Engine {
 	mainFontFamily() {
 		if (this.project === null) return '';
 		const style = this.globals.Style;
-		if (style === undefined || style === null) return '';
+		if (style === undefined || style === null) return this.defaultFontFamily;
 		const loader = style.mainFontLoader;
 		if (loader && loader.status === 'Ready' && loader.name) return loader.name;
 		const family = style.fontFamily;
@@ -1279,9 +1306,20 @@ export class Engine {
 		}
 		let factory;
 		try {
-			const names = topLevelNames(tokenize(text));
+			const tokens = tokenize(text);
+			const names = topLevelNames(tokens);
 			const accessors = names.map((n) => `get ${n}() { return ${n}; }, set ${n}(v) { ${n} = v; }`).join(',\n');
-			factory = new Function('__g', '__a', `with (__g) { with (__a) {\n${text}\n;return {\n${accessors}\n};\n} }`);
+			const bound = this.moduleGlobals(tokens, names, aliases);
+			if (bound !== null) {
+				// Without `with`: the globals it reads are variables of its own (`;` keeps a "use strict" of the file from being a directive)
+				const prologue = bound.length > 0 ? `var ${bound.map((n) => `${n} = __g.${n}`).join(', ')};` : ';';
+				try {
+					factory = new Function('__g', '__a', `${prologue}\n${text}\n;return {\n${accessors}\n};\n`);
+				} catch {
+					factory = undefined;
+				}
+			}
+			if (factory === undefined) factory = new Function('__g', '__a', `with (__g) { with (__a) {\n${text}\n;return {\n${accessors}\n};\n} }`);
 		} catch (error) {
 			throw new QmlError(`${path}: ${describe(error)}`, error.line || 0, error.column || 0);
 		}
@@ -1293,6 +1331,27 @@ export class Engine {
 		}
 		this.modules.set(path, module);
 		return module;
+	}
+
+	// The globals that a module reads, when it can run without `with`: inside `with (globals) { with (aliases) {...} }` every name that
+	// its functions use is looked up in both objects at each use, even its own top-level names. Without `with` a module sees the same
+	// values when it declares no name of the globals nor of its imports, reads no import (they are loaded lazily, as modules may import
+	// each other) nor a global that is a getter (singletons, `time`), and assigns no global. Null when it needs `with`.
+	moduleGlobals(tokens, names, aliases) {
+		if (!this.bindNames) return null;
+		const uses = moduleNameUses(tokens);
+		if (uses === null) return null;
+		for (const name of names) if (name in this.globals || name in aliases || name === '__g' || name === '__a') return null;
+		const bound = [];
+		for (const name of uses.writes) if (name in this.globals || name in aliases) return null;
+		for (const name of uses.reads) {
+			if (name in aliases || name === '__g' || name === '__a') return null;
+			if (!(name in this.globals)) continue;
+			const descriptor = Object.getOwnPropertyDescriptor(this.globals, name);
+			if (descriptor === undefined || !('value' in descriptor)) return null;
+			bound.push(name);
+		}
+		return bound;
 	}
 
 	// Compiles script text into a function. kind: 'expr' (the function returns the expression) or
@@ -1315,6 +1374,12 @@ export class Engine {
 			shapes = new Map();
 			this.factories.set(code, shapes);
 		}
+		const args = [this.globals];
+		for (const scopeLevel of levels) {
+			if (scopeLevel.data !== null) args.push(scopeLevel.context);
+			args.push(scopeLevel.root === null ? EMPTY : scopeLevel.root, scopeLevel.ids);
+		}
+		args.push(self);
 		let factory = shapes.get(shape);
 		if (factory === undefined) {
 			const names = ['__g'];
@@ -1340,27 +1405,83 @@ export class Engine {
 			names.push('__self');
 			const js = escapeSourceBreaks(code);
 			const body = kind === 'expr' ? `return (${js}\n);` : js;
-			let source = `${open} return function (${params}) {\n${body}\n}; ${'}'.repeat(closing)}`;
-			// A debug build runs the text of the script as it is (the resolved form is another text), tagged with the QML file.
-			let resolved = !debugging && kind === 'expr' && this.resolveNames ? resolveExpression(code, params, depth, contexts) : null;
 			// The file the script is written in, in the name that a stack shows for its functions (fileOfScript)
 			const tag = `\n//# sourceURL=jqml-file/${file}`;
-			if (resolved !== null) resolved += tag;
-			if (debugging) source += scriptTail(`${this.sourceBase}/${encodeURI(scope.file)}`, scope.file, line, source.split('\n').length);
-			else source += tag;
-			if (kind === 'expr') this.resolveStats[resolved !== null ? 'resolved' : 'withChain']++;
-			factory = new Function(...names, resolved !== null ? resolved : source);
-			if (resolved !== null && this.verifyResolution) factory.plain = new Function(...names, source);
+			// The constant names that the chain of this instance gives (see staticCandidates): `const` inside the innermost `with`.
+			let bound = null;
+			if (this.bindNames && !debugging) {
+				const candidates = staticCandidates(code);
+				if (candidates !== null) {
+					bound = candidates.filter((name) => this.staticValue(name, args, depth, contexts) !== NOT_STATIC);
+					if (bound.length === 0) bound = null;
+				}
+			}
+			const make = (bind) => {
+				const declare = bind === null ? '' : `const ${bind.map((name, n) => `${name} = __b[${n}]`).join(', ')}; `;
+				const all = bind === null ? names : [...names, '__b'];
+				let source = `${open} ${declare}return function (${params}) {\n${body}\n}; ${'}'.repeat(closing)}`;
+				// A debug build runs the text of the script as it is (the resolved form is another text), tagged with the QML file.
+				let resolved = !debugging && kind === 'expr' && this.resolveNames ? resolveExpression(code, params, depth, contexts, bind) : null;
+				if (resolved !== null) resolved = declare + resolved + tag;
+				if (debugging) source += scriptTail(`${this.sourceBase}/${encodeURI(scope.file)}`, scope.file, line, source.split('\n').length);
+				else source += tag;
+				const made = new Function(...all, resolved !== null ? resolved : source);
+				if (resolved !== null && this.verifyResolution) made.plain = new Function(...all, source);
+				made.resolved = resolved !== null;
+				return made;
+			};
+			factory = make(bound);
+			if (kind === 'expr') this.resolveStats[factory.resolved ? 'resolved' : 'withChain']++;
+			if (bound !== null) {
+				factory.bound = bound;
+				// For an instance whose chain gives other values (an item that has a property of the name, another value of an id)
+				let unbound;
+				factory.unbound = () => (unbound ??= make(null));
+			}
 			shapes.set(shape, factory);
 		}
-		const args = [this.globals];
-		for (const scopeLevel of levels) {
-			if (scopeLevel.data !== null) args.push(scopeLevel.context);
-			args.push(scopeLevel.root === null ? EMPTY : scopeLevel.root, scopeLevel.ids);
+		if (factory.bound !== undefined) {
+			const values = this.staticValues(factory.bound, args, depth, contexts);
+			if (values === null) factory = factory.unbound();
+			else args.push(values);
 		}
-		args.push(self);
 		if (factory.plain !== undefined) return this.verified(factory(...args), factory.plain(...args), code);
 		return factory(...args);
+	}
+
+	// What a name that the `with` chain of `args` (Engine.compile) would find gives, when that is a constant: a value of an ids object
+	// (the alias of a JavaScript file) or of the globals, or a built-in of JavaScript. NOT_STATIC when an item, a context or a getter has it.
+	staticValue(name, args, depth, contexts) {
+		const self = args[args.length - 1];
+		if (depth === 0) {
+			if (name in self) return NOT_STATIC;
+		} else {
+			let k = 1;
+			for (let l = 0; l < depth; l++) {
+				const context = contexts[l] === '1' ? args[k++] : null;
+				const root = args[k++];
+				const found = dataValue(args[k++], name);
+				if (found !== ABSENT) return found;
+				if (l === 0 && name in self) return NOT_STATIC;
+				if (name in root) return NOT_STATIC;
+				if (context !== null && typeof context === 'object' && name in context) return NOT_STATIC;
+			}
+		}
+		const found = dataValue(this.globals, name);
+		if (found !== ABSENT) return found;
+		if (STATIC_GLOBALS.has(name) && name in globalThis) return globalThis[name];
+		return NOT_STATIC;
+	}
+
+	// The values of `names` for an instance, or null when one of them is not a constant there.
+	staticValues(names, args, depth, contexts) {
+		const values = new Array(names.length);
+		for (let n = 0; n < names.length; n++) {
+			const value = this.staticValue(names[n], args, depth, contexts);
+			if (value === NOT_STATIC) return null;
+			values[n] = value;
+		}
+		return values;
 	}
 
 	scriptFileId(file) {
@@ -2780,7 +2901,7 @@ export class Engine {
 		let templatable = true;
 		const builtin = BUILTIN_TYPES.get(type);
 		if (this.lenient && STACK_TYPES.has(type)) {
-			item = new Stack(type);
+			item = type === 'Grid' ? new GridPositioner() : new Stack(type);
 		} else if (this.lenient && type === 'Loader') {
 			item = new Loader();
 			this.loaders.add(item);
@@ -3131,6 +3252,13 @@ export class Engine {
 			}
 			const delegateScope = new Scope(scope, scope.file);
 			this.applyModelData(delegateScope, view.$model, i);
+			// The attached `ListView.isCurrentItem` / `GridView.isCurrentItem` and `.view` of the delegate, over the enums of the type.
+			const attachedName = view.$typeName === 'GridView' ? 'GridView' : 'ListView';
+			const attached = Object.create(this.globals[attachedName] || null, {
+				isCurrentItem: { get: () => (readRow(delegateScope.data.source), view.currentIndex === delegateScope.data.index), enumerable: true },
+				view: { value: view, enumerable: true },
+			});
+			Object.defineProperty(delegateScope.context, attachedName, { value: attached, enumerable: true, configurable: true });
 			const outer = this.indexTrack;
 			const indexed = [];
 			this.indexTrack = indexed;
@@ -3215,6 +3343,7 @@ export class Engine {
 				// `Layout.preferredWidth` and the rest of the attached layout spec. Other attached
 				// properties (Keys.enabled, ...) stay unsupported.
 				if (prop.name.startsWith('Layout.') || prop.name.startsWith('KeyNavigation.') || prop.name.startsWith('Drag.')) this.setValue(item, prop.name.split('.'), prop.text, scope, prop);
+				else if (prop.name.startsWith('FlexboxLayout.')) this.setValue(item, ['Layout', prop.name.slice(14)], prop.text, scope, prop);
 				else this.noteIgnored(item, prop.name.split('.'));
 			} else {
 				this.setValue(item, prop.name.split('.'), prop.text, scope, prop, capture);

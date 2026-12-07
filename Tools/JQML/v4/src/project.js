@@ -311,7 +311,8 @@ export class Project {
 			this.moduleSingletons.set(name, singletons);
 			return;
 		}
-		for (const base of this.importPaths) {
+		// The folder of the main document is searched last, like qml/qmlscene do.
+		for (const base of [...this.importPaths, dirname(this.mainPath)]) {
 			const dir = joinPath(base, name.replace(/\./g, '/'));
 			const source = await this.fs.readText(joinPath(dir, 'qmldir'));
 			if (source === null) continue;

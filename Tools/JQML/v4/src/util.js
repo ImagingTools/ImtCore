@@ -249,6 +249,42 @@ export function hslaString(h, s, l, a = 1) {
 	return rgbaString(hueToChannel(p, q, h + 1 / 3), hueToChannel(p, q, h), hueToChannel(p, q, h - 1 / 3), a);
 }
 
+// `Qt.lighter(color, factor)` / `Qt.darker`: QColor::lighter, the HSV value scaled (saturation gives way above the top).
+export function scaleColorValue(value, factor) {
+	const c = parseColor(String(value));
+	const max = Math.max(c.R, c.G, c.B);
+	const min = Math.min(c.R, c.G, c.B);
+	let h = 0;
+	if (max !== min) {
+		const d = max - min;
+		if (max === c.R) h = ((c.G - c.B) / d + 6) % 6;
+		else if (max === c.G) h = (c.B - c.R) / d + 2;
+		else h = (c.R - c.G) / d + 4;
+		h /= 6;
+	}
+	let s = max === 0 ? 0 : (max - min) / max;
+	let v = (max / 255) * factor;
+	if (v > 1) {
+		s = Math.max(0, s - (v - 1));
+		v = 1;
+	}
+	const i = Math.floor(h * 6);
+	const f = h * 6 - i;
+	const p = v * (1 - s);
+	const q = v * (1 - f * s);
+	const t = v * (1 - (1 - f) * s);
+	const [r, g, b] = [[v, t, p], [q, v, p], [p, v, t], [p, q, v], [t, p, v], [v, p, q]][i % 6];
+	return rgbaString(r, g, b, c.a);
+}
+
+// `Qt.tint(base, tint)`: the tint drawn over the base with its alpha.
+export function tintColor(base, tint) {
+	const b = parseColor(String(base));
+	const t = parseColor(String(tint));
+	const mix = (x, y) => (x * (1 - t.a) + y * t.a) / 255;
+	return rgbaString(mix(b.R, t.R), mix(b.G, t.G), mix(b.B, t.B), b.a);
+}
+
 // ----- Numbers -----
 
 export function toFloat(v) {

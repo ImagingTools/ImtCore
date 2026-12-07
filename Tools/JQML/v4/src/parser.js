@@ -45,6 +45,25 @@ function checkSyntax(kind, text, line, col, params = '') {
 	}
 }
 
+// `a: int, b: string = "x"` -> `a, b = "x"`: the type annotations of QML function parameters are not JavaScript.
+function stripParamTypes(params) {
+	if (!params.includes(':')) return params;
+	const parts = [];
+	let depth = 0;
+	let start = 0;
+	for (let i = 0; i < params.length; i++) {
+		const c = params[i];
+		if ('([{'.includes(c)) depth++;
+		else if (')]}'.includes(c)) depth--;
+		else if (c === ',' && depth === 0) {
+			parts.push(params.slice(start, i));
+			start = i + 1;
+		}
+	}
+	parts.push(params.slice(start));
+	return parts.map((part) => part.replace(/^(\s*(?:\.\.\.)?\s*[A-Za-z_$][\w$]*)\s*:\s*[\w$.]+(?:<[^>]*>)?/, '$1')).join(',');
+}
+
 class Parser {
 	constructor(source) {
 		this.source = source;
@@ -296,7 +315,12 @@ class Parser {
 				if (close.t === 'p' && close.v === '(') depth++;
 				else if (close.t === 'p' && close.v === ')') depth--;
 			}
-			fn.params = this.source.slice(open.e, close.s);
+			fn.params = stripParamTypes(this.source.slice(open.e, close.s));
+			// `function f(a: int): string { }`: the return type is skipped.
+			if (this.isP(':')) {
+				this.next();
+				while (this.peek().t !== 'eof' && !this.isP('{')) this.next();
+			}
 			const block = this.captureBlock();
 			fn.body = block.text;
 			checkSyntax('body', fn.body, block.line, block.col, fn.params);

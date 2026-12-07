@@ -109,7 +109,8 @@ function lookup(name, order, holder) {
 
 // The source of the factory body for `kind: 'expr'` code in a scope of `depth` levels with `contexts` (a string of 0 and 1 per level),
 // or null when the expression is left to `with`. The factory takes the same arguments as the `with` one (Engine.compile).
-export function resolveExpression(code, params, depth, contexts) {
+// `bound`: the names that the factory has as constants already (Engine.compile), written as they are.
+export function resolveExpression(code, params, depth, contexts, bound = null) {
 	const analysis = analyze(code);
 	if (analysis === null) return null;
 	const order = lookupOrder(depth, contexts);
@@ -117,11 +118,92 @@ export function resolveExpression(code, params, depth, contexts) {
 	let at = 0;
 	for (const site of analysis.sites) {
 		out += analysis.source.slice(at, site.s);
-		if (site.kind === 'call') out += `(__h = ${lookup(site.name, order, true)}).${site.name}`;
+		if (bound !== null && bound.includes(site.name)) out += site.name;
+		else if (site.kind === 'call') out += `(__h = ${lookup(site.name, order, true)}).${site.name}`;
 		else if (site.kind === 'shorthand') out += `${site.name}: ${lookup(site.name, order, false)}`;
 		else out += lookup(site.name, order, false);
 		at = site.e;
 	}
 	out += analysis.source.slice(at);
 	return `return function (${params}) {\nvar __h;\nreturn (${out}\n);\n};`;
+}
+
+// ----- names bound once (Engine.compile, Engine.moduleFor) -----
+//
+// Inside `with` even `undefined`, `Math` or the alias of a script (`EJ`) is looked up in every object of the chain at every use, which
+// costs most of the time of a function that draws text glyph by glyph. A name that cannot be a property of an item nor an id (QML
+// names of both start with a lowercase letter) and that names a constant (a value of the globals, a script imported under an alias,
+// a built-in of JavaScript) is put into a `const` inside the innermost `with`: V8 then resolves it statically. The engine checks at
+// each instantiation that the chain gives these very values, and falls back to the plain `with` form when it does not.
+
+// The built-ins of JavaScript that may be bound when the globals of the engine do not have them.
+export const STATIC_GLOBALS = new Set(['undefined', 'NaN', 'Infinity', 'Math', 'JSON', 'Object', 'Array', 'String', 'Number', 'Boolean', 'Date', 'RegExp', 'Error', 'TypeError', 'RangeError', 'SyntaxError', 'ReferenceError', 'Symbol', 'Map', 'Set', 'WeakMap', 'WeakSet', 'Promise', 'Reflect', 'BigInt', 'Intl', 'ArrayBuffer', 'DataView', 'Uint8Array', 'Uint8ClampedArray', 'Int8Array', 'Uint16Array', 'Int16Array', 'Uint32Array', 'Int32Array', 'Float32Array', 'Float64Array', 'parseInt', 'parseFloat', 'isNaN', 'isFinite', 'encodeURIComponent', 'decodeURIComponent', 'encodeURI', 'decodeURI', 'TextDecoder', 'TextEncoder']);
+const LOWER_STATIC = new Set([...STATIC_GLOBALS].filter((name) => !/^[A-Z]/.test(name)));
+const TEMPLATE_WRITE_RE = /([A-Za-z_$][\w$]*)\s*(?:[-+*/%&|^]|\*\*|<<|>>>?|&&|\|\||\?\?)?=(?!=)|(?:\+\+|--)\s*([A-Za-z_$][\w$]*)|([A-Za-z_$][\w$]*)\s*(?:\+\+|--)/g;
+const DECLARING = new Set(['var', 'let', 'const', 'function', 'class']);
+const KEYWORDS = new Set(['break', 'case', 'catch', 'continue', 'debugger', 'default', 'do', 'else', 'finally', 'for', 'if', 'in', 'instanceof', 'new', 'return', 'switch', 'this', 'throw', 'try', 'while', 'with', 'true', 'false', 'null', 'typeof', 'void', 'delete', 'of', 'get', 'set', 'static', 'async', 'await', 'yield', 'super', 'import', 'export', 'extends', 'arguments', 'eval']);
+
+// The names that a script reads without a `.` before them, and the ones it assigns or declares, from its tokens (templates included).
+function nameUses(tokens, reads, writes) {
+	// For each open `[`: whether it begins an array (literal or pattern) rather than an index (`list[i]`)
+	const brackets = [];
+	for (let k = 0; k < tokens.length; k++) {
+		const token = tokens[k];
+		if (token.t === 'tpl') {
+			// One token: the names its `${}` reads stay with `with`; any that it may assign is not bound.
+			if (token.v.includes('${')) for (const match of token.v.matchAll(TEMPLATE_WRITE_RE)) writes.add(match[1] || match[2] || match[3]);
+			continue;
+		}
+		if (token.t === 'p') {
+			if (token.v === '[') {
+				const before = tokens[k - 1];
+				const index = before !== undefined && ((before.t === 'id' && !KEYWORDS.has(before.v)) || before.t === 'num' || before.t === 'str' || before.t === 'tpl' || (before.t === 'p' && (before.v === ')' || before.v === ']' || before.v === '?.')));
+				brackets.push(!index);
+			} else if (token.v === ']' || token.v === '}') {
+				// `[a, B] = list`, `({ B } = object)`: what the pattern assigns is not worked out, so nothing is bound
+				const array = token.v === ']' ? brackets.pop() !== false : true;
+				const after = tokens[k + 1];
+				if (array && after !== undefined && after.t === 'p' && after.v === '=') return false;
+			}
+			continue;
+		}
+		if (token.t !== 'id' || KEYWORDS.has(token.v)) continue;
+		const before = tokens[k - 1];
+		if (before !== undefined && before.t === 'p' && (before.v === '.' || before.v === '?.')) continue;
+		const after = tokens[k + 1];
+		if ((after !== undefined && after.t === 'p' && ASSIGNMENT.has(after.v)) || (after !== undefined && after.t === 'id' && (after.v === 'in' || after.v === 'of')) || (before !== undefined && before.t === 'p' && (before.v === '++' || before.v === '--')) || (before !== undefined && before.t === 'id' && DECLARING.has(before.v))) {
+			writes.add(token.v);
+		} else {
+			reads.add(token.v);
+		}
+	}
+	return true;
+}
+
+const candidates = new Map();
+
+// The names of `code` (a script of a QML file) that may be bound once: they start with an uppercase letter or are built-ins, and the
+// script neither assigns nor declares them. Null when the script cannot be read or has none.
+export function staticCandidates(code) {
+	if (candidates.has(code)) return candidates.get(code);
+	let result = null;
+	try {
+		const reads = new Set();
+		const writes = new Set();
+		const understood = nameUses(tokenize(escapeSourceBreaks(code)), reads, writes);
+		const names = !understood ? [] : [...reads].filter((name) => !writes.has(name) && (/^[A-Z]/.test(name) || LOWER_STATIC.has(name)));
+		if (names.length > 0) result = names;
+	} catch {
+		result = null;
+	}
+	candidates.set(code, result);
+	return result;
+}
+
+// The names that a JavaScript module reads and assigns, from its tokens (see Engine.moduleFor); null when it assigns through a pattern.
+export function moduleNameUses(tokens) {
+	const reads = new Set();
+	const writes = new Set();
+	if (!nameUses(tokens, reads, writes)) return null;
+	return { reads, writes };
 }
