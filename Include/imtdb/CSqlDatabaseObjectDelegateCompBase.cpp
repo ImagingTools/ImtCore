@@ -495,60 +495,62 @@ bool CSqlDatabaseObjectDelegateCompBase::CreatePaginationQuery(int offset, int c
 
 bool CSqlDatabaseObjectDelegateCompBase::CreateFilterQuery(const iprm::IParamsSet& filterParams, QString& filterQuery) const
 {
-	bool retVal = true;
+	QStringList conditions;
+	if (!CreateTableFilterConditions(filterParams, conditions)){
+		return false;
+	}
 
-	QString objectFilterQuery;
-	QString timeFilterQuery;
-	QString textFilterQuery;
-
-	iprm::IParamsSet::Ids paramIds = filterParams.GetParamIds();
-	if (!paramIds.contains(QByteArrayLiteral("ComplexFilter"))){
-		retVal = CreateObjectFilterQuery(filterParams, objectFilterQuery);
-		if (!retVal){
+	iprm::TParamsPtr<imtbase::IComplexCollectionFilter> complexFilterParamPtr(&filterParams, QByteArrayLiteral("ComplexFilter"), false);
+	if (complexFilterParamPtr.IsValid()){
+		QString textFilterQuery;
+		if (!CreateTextFilterQuery(*complexFilterParamPtr, textFilterQuery)){
 			return false;
 		}
-	}
 
-	if (paramIds.contains(QByteArrayLiteral("Filter"))){
-		iprm::TParamsPtr<imtbase::ICollectionFilter> collectionFilterParamPtr(&filterParams, QByteArrayLiteral("Filter"), false);
-		if (collectionFilterParamPtr.IsValid()){
-			retVal = CreateTextFilterQuery(*collectionFilterParamPtr, textFilterQuery);
-			if (!retVal){
-				return false;
-			}
+		QString objectFilterQuery;
+		if (!CreateObjectFilterQuery(*complexFilterParamPtr, objectFilterQuery)){
+			return false;
 		}
-	}
-	else if (paramIds.contains(QByteArrayLiteral("ComplexFilter"))){
-		iprm::TParamsPtr<imtbase::IComplexCollectionFilter> complexFilterParamPtr(&filterParams, QByteArrayLiteral("ComplexFilter"), false);
-		if(complexFilterParamPtr.IsValid()){
-			CreateTextFilterQuery(*complexFilterParamPtr, textFilterQuery);
-			CreateObjectFilterQuery(*complexFilterParamPtr, objectFilterQuery);
-			CreateTimeFilterQuery(complexFilterParamPtr->GetTimeFilter(), timeFilterQuery);
+
+		QString timeFilterQuery;
+		if (!CreateTimeFilterQuery(complexFilterParamPtr->GetTimeFilter(), timeFilterQuery)){
+			return false;
 		}
+
+		conditions << textFilterQuery << objectFilterQuery << timeFilterQuery;
 	}
 
-	const QString additionalFilters = CreateAdditionalFiltersQuery(filterParams);
-
-	QStringList conditions;
-	if (!objectFilterQuery.isEmpty()){
-		conditions << objectFilterQuery;
-	}
-
-	if (!textFilterQuery.isEmpty()){
-		conditions << '(' + textFilterQuery + ')';
-	}
-
-	if (!timeFilterQuery.isEmpty()){
-		conditions << '(' + timeFilterQuery + ')';
-	}
-
-	if (!additionalFilters.isEmpty()){
-		conditions << '(' + additionalFilters + ')';
-	}
+	conditions << CreateAdditionalFiltersQuery(filterParams);
+	conditions.removeAll(QString());
 
 	if (!conditions.isEmpty()){
-		filterQuery = QStringLiteral(" WHERE ") + conditions.join(QStringLiteral(" AND "));
+		filterQuery = QStringLiteral(" WHERE (") + conditions.join(QStringLiteral(") AND (")) + ')';
 	}
+
+	return true;
+}
+
+
+bool CSqlDatabaseObjectDelegateCompBase::CreateTableFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
+{
+	QString objectFilterQuery;
+	if (!CreateObjectFilterQuery(filterParams, objectFilterQuery)){
+		return false;
+	}
+
+	conditions << objectFilterQuery;
+
+	iprm::TParamsPtr<imtbase::ICollectionFilter> collectionFilterParamPtr(&filterParams, QByteArrayLiteral("Filter"), false);
+	if (!collectionFilterParamPtr.IsValid()){
+		return true;
+	}
+
+	QString textFilterQuery;
+	if (!CreateTextFilterQuery(*collectionFilterParamPtr, textFilterQuery)){
+		return false;
+	}
+
+	conditions << textFilterQuery;
 
 	return true;
 }

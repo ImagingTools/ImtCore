@@ -5,6 +5,9 @@
 // STL includes
 #include <functional>
 
+// Qt includes
+#include <QtCore/QStringList>
+
 // ACF includes
 #include <ilog/TLoggerCompWrap.h>
 #include <iprm/IOptionsList.h>
@@ -117,7 +120,19 @@ protected:
 	virtual idoc::MetaInfoPtr CreateObjectMetaInfo(const QByteArray& typeId) const;
 	virtual bool SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const;
 	virtual bool CreatePaginationQuery(int offset, int count, QByteArray& paginationQuery) const;
+	/**
+		The WHERE clause of a selection: the conditions of CreateTableFilterConditions(), of the complex filter and of
+		CreateAdditionalFiltersQuery(), joined with AND. Fails when one of them cannot be made, so that a selection is
+		never wider than asked for. A delegate adds its conditions in CreateAdditionalFiltersQuery() instead of
+		overriding this method.
+	*/
 	virtual bool CreateFilterQuery(const iprm::IParamsSet& filterParams, QString& filterQuery) const;
+	/**
+		The conditions that the kind of table defines. A plain table applies the "ObjectFilter" and "Filter" parameters
+		to its columns; the document table replaces them by the conditions of the documents (state, organization, ...).
+		Only a delegate of another kind of table overrides it: a delegate of a single table uses CreateAdditionalFiltersQuery().
+	*/
+	virtual bool CreateTableFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const;
 	virtual bool CreateObjectFilterQuery(const iprm::IParamsSet& filterParams, QString& filterQuery) const;
 	virtual bool CreateObjectFilterQuery(const imtbase::IComplexCollectionFilter& collectionFilter, QString& filterQuery) const;
 	virtual bool CreateTextFilterQuery(const imtbase::ICollectionFilter& collectionFilter, QString& textFilterQuery) const;

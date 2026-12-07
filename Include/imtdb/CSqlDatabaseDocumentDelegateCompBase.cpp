@@ -1906,140 +1906,59 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreateSortQuery(const imtbase::ICompl
 }
 
 
-bool CSqlDatabaseDocumentDelegateCompBase::CreateFilterQuery(const iprm::IParamsSet& filterParams, QString& filterQuery) const
+bool CSqlDatabaseDocumentDelegateCompBase::CreateTableFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
 {
-	iprm::IParamsSet::Ids paramIds = filterParams.GetParamIds();
+	// The "ObjectFilter" names the columns of a plain table, which a document table does not have
+	iprm::TParamsPtr<iprm::IParamsSet> objectFilterParamPtr(&filterParams, QByteArrayLiteral("ObjectFilter"), false);
+	if (objectFilterParamPtr.IsValid() && !objectFilterParamPtr->GetParamIds().isEmpty()){
+		SendErrorMessage(0, QStringLiteral("The selection of table '%1' failed: a document table does not support the \"ObjectFilter\", use the \"ComplexFilter\"").arg(*m_tableNameAttrPtr));
 
-	QString objectTypeIdQuery;
-	QString textFilterQuery;
-	QString objectFilterQuery;
-	QString timeFilterQuery;
-
-	if (paramIds.contains("ObjectTypeIdFilter")){
-		iprm::TParamsPtr<imtcol::IObjectTypeIdFilter> objectTypeIdFilterPtr(&filterParams, "ObjectTypeIdFilter");
-		if (objectTypeIdFilterPtr.IsValid()){
-			QByteArray objectTypeId = objectTypeIdFilterPtr->GetObjectTypeId();
-			if (!objectTypeId.isEmpty()){
-				objectTypeIdQuery = QStringLiteral(R"("%1" = '%2')").arg(s_typeIdColumn, SqlEncode(objectTypeId)).toUtf8();
-			}
-		}
+		return false;
 	}
 
-	if (paramIds.contains("ComplexFilter")){
-		iprm::TParamsPtr<imtbase::IComplexCollectionFilter> complexFilterParamPtr(&filterParams, "ComplexFilter");
-		if (complexFilterParamPtr.IsValid()){
-			CreateTextFilterQuery(*complexFilterParamPtr, textFilterQuery);
-			CreateObjectFilterQuery(*complexFilterParamPtr, objectFilterQuery);
-			CreateTimeFilterQuery(complexFilterParamPtr->GetTimeFilter(), timeFilterQuery);
+	iprm::TParamsPtr<imtbase::ICollectionFilter> collectionFilterParamPtr(&filterParams, QByteArrayLiteral("Filter"), false);
+	if (collectionFilterParamPtr.IsValid()){
+		QString textFilterQuery;
+		if (!CreateTextFilterQuery(*collectionFilterParamPtr, textFilterQuery)){
+			return false;
 		}
+
+		conditions << textFilterQuery;
 	}
 
-	QString documentIdFilterQuery;
-	if (paramIds.contains("DocumentIdFilter")){
-		iprm::TParamsPtr<imtcol::IDocumentIdFilter> documentFilterParamPtr(&filterParams, "DocumentIdFilter");
-		if (documentFilterParamPtr.IsValid()){
-			CreateDocumentIdFilterQuery(*documentFilterParamPtr.GetPtr(), documentIdFilterQuery);
-		}
+	iprm::TParamsPtr<imtcol::IObjectTypeIdFilter> objectTypeIdFilterPtr(&filterParams, QByteArrayLiteral("ObjectTypeIdFilter"), false);
+	if (objectTypeIdFilterPtr.IsValid() && !objectTypeIdFilterPtr->GetObjectTypeId().isEmpty()){
+		conditions << QStringLiteral(R"("%1" = '%2')").arg(s_typeIdColumn, SqlEncode(objectTypeIdFilterPtr->GetObjectTypeId()));
 	}
 
+	iprm::TParamsPtr<imtcol::IDocumentIdFilter> documentIdFilterPtr(&filterParams, QByteArrayLiteral("DocumentIdFilter"), false);
+	if (documentIdFilterPtr.IsValid()){
+		QString documentIdFilterQuery;
+		if (!CreateDocumentIdFilterQuery(*documentIdFilterPtr, documentIdFilterQuery)){
+			return false;
+		}
+
+		conditions << documentIdFilterQuery;
+	}
+
+	// Without a document filter only the active documents are selected
 	QString documentFilterQuery;
-	if (paramIds.contains("DocumentFilter")){
-		iprm::TParamsPtr<imtcol::IDocumentCollectionFilter> documentFilterParamPtr(&filterParams, "DocumentFilter");
-		if (documentFilterParamPtr.IsValid()){
-			CreateDocumentCollectionFilterQuery(*documentFilterParamPtr.GetPtr(), documentFilterQuery);
-		}
-	}
-
-	if (documentFilterQuery.isEmpty()){
+	iprm::TParamsPtr<imtcol::IDocumentCollectionFilter> documentFilterParamPtr(&filterParams, QByteArrayLiteral("DocumentFilter"), false);
+	if (!documentFilterParamPtr.IsValid() || !CreateDocumentCollectionFilterQuery(*documentFilterParamPtr, documentFilterQuery)){
 		documentFilterQuery = QStringLiteral(R"(root."%1" = 'Active')").arg(s_stateColumn);
 	}
 
-	QString tenantFilterQuery;
-	if (paramIds.contains("TenantFilter")){
-		iprm::TParamsPtr<imtauth::ITenantFilterParam> tenantFilterPtr(&filterParams, "TenantFilter");
-		if (tenantFilterPtr.IsValid()){
-			tenantFilterQuery = CreateTenantFilterQuery(*tenantFilterPtr);
-		}
+	conditions << documentFilterQuery;
+
+	iprm::TParamsPtr<imtauth::ITenantFilterParam> tenantFilterPtr(&filterParams, QByteArrayLiteral("TenantFilter"), false);
+	if (tenantFilterPtr.IsValid()){
+		conditions << CreateTenantFilterQuery(*tenantFilterPtr);
 	}
 
-	QString additionalFilters = CreateAdditionalFiltersQuery(filterParams);
-
-	if (paramIds.contains("ContractFilter")){
-		iprm::TParamsPtr<imtauth::IContractDocumentFilter> contractFilterPtr(&filterParams, "ContractFilter");
-		iprm::TParamsPtr<imtauth::ITenantFilterParam> tenantFilterPtr(&filterParams, "TenantFilter");
-		if (contractFilterPtr.IsValid()){
-			const QString contractFilterQuery = CreateContractFilterQuery(*contractFilterPtr, tenantFilterPtr.IsValid() ? tenantFilterPtr.GetPtr() : nullptr);
-			if (!contractFilterQuery.isEmpty()){
-				additionalFilters = additionalFilters.isEmpty() ? contractFilterQuery : QStringLiteral("(%1) AND (%2)").arg(additionalFilters, contractFilterQuery);
-			}
-		}
+	iprm::TParamsPtr<imtauth::IContractDocumentFilter> contractFilterPtr(&filterParams, QByteArrayLiteral("ContractFilter"), false);
+	if (contractFilterPtr.IsValid()){
+		conditions << CreateContractFilterQuery(*contractFilterPtr, tenantFilterPtr.IsValid() ? tenantFilterPtr.GetPtr() : nullptr);
 	}
-
-	if (!tenantFilterQuery.isEmpty()){
-		if (!filterQuery.isEmpty()){
-			filterQuery += " AND ";
-		}
-
-		filterQuery += "(" + tenantFilterQuery + ")";
-	}
-
-	if (!objectTypeIdQuery.isEmpty()){
-		if (!filterQuery.isEmpty()){
-			filterQuery += " AND ";
-		}
-
-		filterQuery += "(" + objectTypeIdQuery + ")";
-	}
-
-	if (!textFilterQuery.isEmpty()){
-		if (!filterQuery.isEmpty()){
-			filterQuery += " AND ";
-		}
-
-		filterQuery += "(" + textFilterQuery + ")";
-	}
-
-	if (!objectFilterQuery.isEmpty()){
-		if (!filterQuery.isEmpty()){
-			filterQuery += " AND ";
-		}
-
-		filterQuery += "(" + objectFilterQuery + ")";
-	}
-
-	if (!timeFilterQuery.isEmpty()){
-		if (!filterQuery.isEmpty()){
-			filterQuery += " AND ";
-		}
-
-		filterQuery += "(" + timeFilterQuery + ")";
-	}
-
-	if (!documentFilterQuery.isEmpty()){
-		if (!filterQuery.isEmpty()){
-			filterQuery += " AND ";
-		}
-
-		filterQuery += "(" + documentFilterQuery + ")";
-	}
-
-	if (!documentIdFilterQuery.isEmpty()){
-		if (!filterQuery.isEmpty()){
-			filterQuery += " AND ";
-		}
-
-		filterQuery += "(" + documentIdFilterQuery + ")";
-	}
-
-	if (!additionalFilters.isEmpty()){
-		if (!filterQuery.isEmpty()){
-			filterQuery += " AND ";
-		}
-
-		filterQuery += "(" + additionalFilters + ")";
-	}
-
-	filterQuery = " WHERE " + filterQuery;
 
 	return true;
 }
