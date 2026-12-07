@@ -38,6 +38,9 @@ QtObject {
 	property var lastProfile: null
 	signal profileReceived(var profile)
 	signal profileSaved()
+	// A new e-mail is set only after the code sent to it is confirmed
+	signal emailConfirmationRequired()
+	signal emailChangeConfirmed()
 
 	// --- Invitations ---
 	signal invitationAccepted()
@@ -67,6 +70,7 @@ QtObject {
 	// --- Stub methods (overridden by concrete implementations) ---
 	function getProfile() {}
 	function setProfile(id, name, email) {}
+	function confirmEmailChange(id, code) {}
 
 	function acceptInvitation(invitationId) {}
 	function rejectInvitation(invitationId) {}

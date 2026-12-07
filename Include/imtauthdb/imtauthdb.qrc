@@ -22,6 +22,7 @@
 	<file alias="CreateContractTypesTable.sql">Resources/SQL/Postgres/CreateContractTypesTable.sql</file>
 	<file alias="CreateTenantDirectoryProfilesTable.sql">Resources/SQL/Postgres/CreateTenantDirectoryProfilesTable.sql</file>
 	<file alias="CreateMfaCredentialsTable.sql">Resources/SQL/Postgres/CreateMfaCredentialsTable.sql</file>
+	<file alias="CreateServerInstancesTable.sql">Resources/SQL/Postgres/CreateServerInstancesTable.sql</file>
 	<file alias="CreateContractAttachmentsTable.sql">Resources/SQL/Postgres/CreateContractAttachmentsTable.sql</file>
     </qresource>
     <qresource prefix="/SQL/Duck">
@@ -47,6 +48,7 @@
 	<file alias="CreateContractTypesTable.sql">Resources/SQL/Postgres/CreateContractTypesTable.sql</file>
 	<file alias="CreateTenantDirectoryProfilesTable.sql">Resources/SQL/Postgres/CreateTenantDirectoryProfilesTable.sql</file>
 	<file alias="CreateMfaCredentialsTable.sql">Resources/SQL/Postgres/CreateMfaCredentialsTable.sql</file>
+	<file alias="CreateServerInstancesTable.sql">Resources/SQL/Postgres/CreateServerInstancesTable.sql</file>
 	<file alias="CreateContractAttachmentsTable.sql">Resources/SQL/Postgres/CreateContractAttachmentsTable.sql</file>
     </qresource>
     <qresource prefix="/SQL/SQLite">
@@ -72,6 +74,7 @@
 	<file alias="CreateContractTypesTable.sql">Resources/SQL/SQLite/CreateContractTypesTable.sql</file>
 	<file alias="CreateTenantDirectoryProfilesTable.sql">Resources/SQL/SQLite/CreateTenantDirectoryProfilesTable.sql</file>
 	<file alias="CreateMfaCredentialsTable.sql">Resources/SQL/SQLite/CreateMfaCredentialsTable.sql</file>
+	<file alias="CreateServerInstancesTable.sql">Resources/SQL/SQLite/CreateServerInstancesTable.sql</file>
 	<file alias="CreateContractAttachmentsTable.sql">Resources/SQL/SQLite/CreateContractAttachmentsTable.sql</file>
     </qresource>
 </RCC>

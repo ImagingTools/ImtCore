@@ -14,8 +14,9 @@ function scenePos(item){
     return { x, y }
 }
 
+// QQuickItem::contains (Qt 6): the right and the bottom edge are outside
 function contains(item, x, y){
-    return x >= 0 && y >= 0 && x <= item.$v[Item.WIDTH] && y <= item.$v[Item.HEIGHT]
+    return x >= 0 && y >= 0 && x < item.$v[Item.WIDTH] && y < item.$v[Item.HEIGHT]
 }
 
 // children in paint order: z, then declaration order. Hit testing runs on every mouse move over the whole tree,
@@ -314,13 +315,15 @@ function hoverItem(item, x, y, pass){
 }
 
 // QQuickDeliveryAgentPrivate::deliverHoverEventRecursive: children topmost first, then the item. Once the hovered
-// leaf is found the pass goes on to its ancestors only, not to the siblings below it.
+// leaf is found the pass goes on to its ancestors only, not to the siblings below it. Disabled items are visited too
+// (Qt 6.12): their HoverHandlers are hovered, a Control in them is hovered, a MouseArea in them has containsMouse (a
+// MouseArea's own enabled is not Item.enabled: false, it takes no hover).
 function hoverRecursive(item, x, y, pass){
     let lx = x - item.$v[Item.X], ly = y - item.$v[Item.Y]
     let children = paintOrder(item)
     for(let i = children.length - 1; i >= 0; i--){
         let child = children[i]
-        if(!child.$v[Item.VISIBLE] || !child.$v[Item.ENABLED]) continue
+        if(!child.$v[Item.VISIBLE]) continue
         if(child.$v[Item.CLIP] && !contains(child, lx - child.$v[Item.X], ly - child.$v[Item.Y])) continue
         if(hoverRecursive(child, lx, ly, pass)) return true
         if(pass.leafFound) break
@@ -347,20 +350,46 @@ function hover(x, y, modifiers){
     try {
         for(let i = scene.roots.length - 1; i >= 0 && !pass.leafFound; i--){
             let root = scene.roots[i]
-            if(root.$f & engine.DESTROYED || !root.$v[Item.VISIBLE] || !root.$v[Item.ENABLED]) continue
+            if(root.$f & engine.DESTROYED || !root.$v[Item.VISIBLE]) continue
             if(root.$v[Item.CLIP] && !contains(root, x - root.$v[Item.X], y - root.$v[Item.Y])) continue
             if(hoverRecursive(root, x, y, pass)) break
         }
-        for(let item of scene.hovered.slice()){
-            if(pass.hovered.has(item)) continue
-            scene.hovered.splice(scene.hovered.indexOf(item), 1)
-            if(!(item.$f & engine.DESTROYED)) item.$hoverLeave()
-        }
-        leaveHandlers(pass.handlers)
+        leaveAfterPass(pass)
     } finally {
         hoverPass = null
     }
     setCursor(pass.cursor !== undefined ? pass.cursor : cursor)
+}
+
+const depth = (item) => {
+    let n = 0
+    for(let p = item; p; p = p.$parent) n++
+    return n
+}
+
+// the items and the HoverHandlers hovered before and not in this pass are left after it, the ancestors first, the
+// handlers of an item before the item (Qt 6.12)
+function leaveAfterPass(pass){
+    let leaving = []
+    for(let item of scene.hovered){
+        if(!pass.hovered.has(item)) leaving.push({ item, handler: null, depth: item.$f & engine.DESTROYED ? 0 : depth(item) })
+    }
+    for(let handler of scene.hoverHandlers){
+        if(pass.handlers.has(handler)) continue
+        let item = handler.$parent
+        leaving.push({ item, handler, depth: !item || item.$f & engine.DESTROYED ? 0 : depth(item) - 0.5 })
+    }
+    leaving.sort((a, b) => a.depth - b.depth)
+    for(let { item, handler } of leaving){
+        if(handler){
+            scene.hoverHandlers.delete(handler)
+            if(!(handler.$f & engine.DESTROYED)) handler.$leave()
+        } else {
+            let index = scene.hovered.indexOf(item)
+            if(index >= 0) scene.hovered.splice(index, 1)
+            if(!(item.$f & engine.DESTROYED)) item.$hoverLeave()
+        }
+    }
 }
 
 // the HoverHandlers hovered before and not in this pass are left
@@ -440,9 +469,18 @@ const frameHover = {
     },
 }
 
-engine.onSceneChanged(() => {
+// the hover of a still pointer again with the next frame
+function queueHover(){
     if(!scene.grabber && scene.x >= 0 && scene.y >= 0 && scene.roots.length) engine.queueFrame(frameHover)
-})
+}
+
+engine.onSceneChanged(queueHover)
+
+// a HoverHandler disabled is left at once (QQuickHoverHandler::setEnabled -> setHovered(false))
+function leaveHandler(handler){
+    scene.hoverHandlers.delete(handler)
+    handler.$leave()
+}
 
 // Qt::CursorShape -> the CSS cursor that looks like it (QCursor shapes by number; BitmapCursor / CustomCursor have none)
 const CSS_CURSORS = ['default', 'default', 'crosshair', 'wait', 'text', 'ns-resize', 'ew-resize', 'nesw-resize', 'nwse-resize',
@@ -658,4 +696,4 @@ Object.assign(Item.prototype, {
     }
 }
 
-module.exports = { setContextMenuHandler, setOverrideCursor, modifiersOf, NoButton, LeftButton, scenePos, contains, scene, targetsAt, press, move, release, leaveWindow, wheel, ungrab, pointerOver, deliverHover, isHovered }
+module.exports = { setContextMenuHandler, setOverrideCursor, modifiersOf, NoButton, LeftButton, scenePos, contains, scene, targetsAt, press, move, release, leaveWindow, wheel, ungrab, pointerOver, deliverHover, isHovered, queueHover, leaveHandler }

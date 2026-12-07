@@ -281,11 +281,11 @@ Item {
 				Style.logoIconName = serverApplicationInfo.m_logoIconName;
 
 				// make the application version kind (e.g. "Beta Version") and the build time visible in the UI
-				pageAboutProvider.serverVersion = pageAboutProvider.formatVersion(serverApplicationInfo.m_version, serverApplicationInfo.m_versionKind, serverApplicationInfo.m_buildTime)
-
 				// services the server depends on (e.g. the authorization server) with their runtime status
-				pageAboutProvider.serverName = serverApplicationInfo.m_applicationName
-				pageAboutProvider.dependencies = serverApplicationInfo.m_dependencies ? serverApplicationInfo.m_dependencies : null
+				pageAboutProvider.setServerInfo(
+					serverApplicationInfo.m_applicationName,
+					pageAboutProvider.formatVersion(serverApplicationInfo.m_version, serverApplicationInfo.m_versionKind, serverApplicationInfo.m_buildTime),
+					serverApplicationInfo.m_dependencies ? serverApplicationInfo.m_dependencies : null)
 
 				AuthorizationController.productId = serverApplicationInfo.m_applicationId
 			}
@@ -528,12 +528,17 @@ Item {
 		let status = ApplicationInfoProvider.superuserStatus;
 		let message = ApplicationInfoProvider.superuserMessage;
 
+		// Stays until closed or until the check succeeds: the reason, such as a missing connection, is long to read
+		if (status === "EXISTS" || status === "NOT_EXISTS"){
+			PopupManager.closeMessage("SuperuserCheckFailed")
+		}
+
 		if (AuthorizationController.getLoggedUserId() !== ""){
 			// Already logged in - a background refresh (e.g. on WebSocket reconnect)
 			// must not disturb the current session/page.
 			if (status === "UNKNOWN" && message){
 				console.warn("Superuser check failed:", message)
-				PopupManager.addWarningMessage(message, true)
+				PopupManager.addWarningMessage(message, false, "SuperuserCheckFailed")
 			}
 			return;
 		}
@@ -554,7 +559,7 @@ Item {
 			thumbnailDecorator.showPage(thumbnailDecorator.authorizationPageComp)
 			if (message){
 				console.warn("Superuser check failed:", message)
-				PopupManager.addErrorMessage(message, true)
+				PopupManager.addErrorMessage(message, false, "SuperuserCheckFailed")
 			}
 		}
 	}

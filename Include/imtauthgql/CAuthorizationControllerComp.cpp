@@ -12,6 +12,7 @@
 #include <imtauth/SecurityAudit.h>
 #include <imtauth/CUserConnectionInfo.h>
 #include <imtauth/ITenantInfo.h>
+#include <imtauth/UserIdentifiers.h>
 #include <imtauthgql/imtauthgql.h>
 #include <imtgql/CGqlRequestContextManager.h>
 #include <imtgql/imtgql.h>
@@ -246,7 +247,8 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateFa
 			const QByteArray& login,
 			QString& errorMessage,
 			const QByteArray& languageId,
-			bool isSecondFactor) const
+			bool isSecondFactor,
+			const QByteArray& enteredName) const
 {
 	imtauth::ReportSecurityEvent(
 				m_securityAuditLogCompPtr.GetPtr(),
@@ -269,7 +271,7 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateFa
 		remainingAttempts = m_accountLockoutControllerCompPtr->GetRemainingAttempts(login, &lockoutDurationSecs);
 	}
 
-	return CreateInvalidLoginOrPasswordResponse(login, errorMessage, languageId, remainingAttempts, lockoutDurationSecs);
+	return CreateInvalidLoginOrPasswordResponse(enteredName.isEmpty() ? login : enteredName, errorMessage, languageId, remainingAttempts, lockoutDurationSecs);
 }
 
 
@@ -319,6 +321,18 @@ void CAuthorizationControllerComp::SpendCredentialCheck(const QByteArray& login,
 	if (internalIndex >= 0 && internalIndex < m_credentialControllersCompPtr.GetCount()){
 		CheckCredential(QByteArray(), login, password);
 	}
+}
+
+
+QByteArray CAuthorizationControllerComp::FindSignInUser(const QByteArray& name) const
+{
+	bool isRead = true;
+	const QByteArray retVal = imtauth::UserIdentifiers::FindUserBySignInName(*m_userCollectionCompPtr, name, &isRead);
+	if (!isRead){
+		SendErrorMessage(0, QStringLiteral("The users cannot be read to find the account of a sign-in"), "CAuthorizationControllerComp");
+	}
+
+	return retVal;
 }
 
 
@@ -642,28 +656,37 @@ bool CAuthorizationControllerComp::AuthenticateForMfa(
 		return false;
 	}
 
-	login = inputArgument->login->toUtf8();
+	// The login, or the e-mail of the account
+	const QByteArray enteredName = inputArgument->login->toUtf8();
 	const QByteArray password = inputArgument->password->toUtf8();
 	code = inputArgument->code ? inputArgument->code->toUtf8() : QByteArray();
 
 	const QString invalidMessage = QStringLiteral("Invalid login or password");
-	if (IsAccountLocked(login)){
-		message = QStringLiteral("Too many invalid sign-in attempts. The account is locked.");
-		return false;
-	}
+	const QString lockedMessage = QStringLiteral("Too many invalid sign-in attempts. The account is locked.");
 
-	userObjectId = GetUserObjectId(login);
+	userObjectId = FindSignInUser(enteredName);
 	const imtauth::IUserInfo* userInfoPtr = nullptr;
 	if (!userObjectId.isEmpty() && m_userCollectionCompPtr->GetObjectData(userObjectId, userDataPtr)){
 		userInfoPtr = dynamic_cast<const imtauth::IUserInfo*>(userDataPtr.GetPtr());
 	}
 
-	// A collection that ignores the filter must not lead to another user
-	if (userInfoPtr == nullptr || userInfoPtr->GetId() != login){
+	if (userInfoPtr == nullptr){
+		if (IsAccountLocked(enteredName)){
+			message = lockedMessage;
+			return false;
+		}
+
 		// As long as a wrong password, so the answer does not tell whether the login exists
-		SpendCredentialCheck(login, password);
-		RegisterAccessAttempt(login, false);
+		SpendCredentialCheck(enteredName, password);
+		RegisterAccessAttempt(enteredName, false);
 		message = invalidMessage;
+		return false;
+	}
+
+	// The lockout and the credentials count for the account, however it was named
+	login = userInfoPtr->GetId();
+	if (IsAccountLocked(login)){
+		message = lockedMessage;
 		return false;
 	}
 
@@ -718,31 +741,37 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::Authoriz
 		password = inputArgument->password->toUtf8();
 	}
 
-	qint64 remainingLockoutSecs = 0;
-	if (IsAccountLocked(login, &remainingLockoutSecs)){
-		return CreateAccountLockedResponse(login, remainingLockoutSecs, errorMessage, languageId);
-	}
+	// The login, or the e-mail of the account
+	const QByteArray enteredName = login;
 
-	QByteArray userObjectId = GetUserObjectId(login);
-	if (userObjectId.isEmpty()){
-		return CreateUnknownUserResponse(login, password, errorMessage, languageId);
-	}
-
+	const QByteArray userObjectId = FindSignInUser(enteredName);
 	imtauth::CUserInfo* userInfoPtr = nullptr;
 	imtbase::IObjectCollection::DataPtr dataPtr;
-	if (m_userCollectionCompPtr->GetObjectData(userObjectId, dataPtr)){
+	if (!userObjectId.isEmpty() && m_userCollectionCompPtr->GetObjectData(userObjectId, dataPtr)){
 		userInfoPtr = dynamic_cast<imtauth::CUserInfo*>(dataPtr.GetPtr());
 	}
 
+	qint64 remainingLockoutSecs = 0;
 	if (userInfoPtr == nullptr){
-		return CreateUnknownUserResponse(login, password, errorMessage, languageId);
+		if (IsAccountLocked(enteredName, &remainingLockoutSecs)){
+			return CreateAccountLockedResponse(enteredName, remainingLockoutSecs, errorMessage, languageId);
+		}
+
+		return CreateUnknownUserResponse(enteredName, password, errorMessage, languageId);
+	}
+
+	// The lockout and the credentials count for the account, however it was named
+	login = userInfoPtr->GetId();
+
+	if (IsAccountLocked(login, &remainingLockoutSecs)){
+		return CreateAccountLockedResponse(login, remainingLockoutSecs, errorMessage, languageId);
 	}
 
 	QByteArray activeSystemId;
 	const bool ok = CheckUserCredential(*userInfoPtr, login, password, activeSystemId);
 
 	if (!ok){
-		return CreateFailedAttemptResponse(login, errorMessage, languageId);
+		return CreateFailedAttemptResponse(login, errorMessage, languageId, false, enteredName);
 	}
 
 	// Checked after the credentials, so a wrong password cannot be used to probe account states.

@@ -591,6 +591,42 @@ void CWebSocketCredentialsTest::RegistrationWithoutChange()
 }
 
 
+void CWebSocketCredentialsTest::AcknowledgementFollowsTheDialect_data()
+{
+	QTest::addColumn<QString>("type");
+	QTest::addColumn<QString>("subprotocol");
+	QTest::addColumn<bool>("isAcknowledged");
+
+	QTest::newRow("imtcore-start") << "start" << "" << true;
+	QTest::newRow("graphql-ws-start") << "start" << "graphql-ws" << false;
+	QTest::newRow("graphql-transport-ws-subscribe") << "subscribe" << "graphql-transport-ws" << false;
+	QTest::newRow("subscribe-without-subprotocol") << "subscribe" << "" << false;
+}
+
+
+// The ImtCore clients get start_ack; graphql-ws and graphql-transport-ws clients only a refusal, an accepted start is silent
+void CWebSocketCredentialsTest::AcknowledgementFollowsTheDialect()
+{
+	QFETCH(QString, type);
+	QFETCH(QString, subprotocol);
+	QFETCH(bool, isAcknowledged);
+
+	CSubscriptionFixture fixture;
+	QJsonObject message = QJsonDocument::fromJson(fixture.request.GetBody()).object();
+	message.insert("type", type);
+	fixture.request.SetBody(QJsonDocument(message).toJson());
+	fixture.request.SetSubprotocol(subprotocol);
+
+	fixture.servlet->RegisterSubscription(fixture.request);
+
+	QVERIFY2(fixture.servlet->error.isEmpty(), fixture.servlet->error.constData());
+	QCOMPARE(fixture.controller->registrations.load(), 1);
+	QCOMPARE(fixture.controller->removals.load(), 0);
+	QCOMPARE(fixture.servlet->response.contains("start_ack"), isAcknowledged);
+	QCOMPARE(fixture.servlet->response.isEmpty(), !isAcknowledged);
+}
+
+
 void CWebSocketCredentialsTest::RefusedCredentialsAreNotRegistered_data()
 {
 	QTest::addColumn<int>("state");
@@ -1809,6 +1845,68 @@ void CWebSocketCredentialsTest::SharedBridgeSubscriptionsDeliverOnceAndStopAtLas
 	QCOMPARE(transport->frames.size(), 4);
 	QCOMPARE(transport->frames.last().value("type").toString(), QString("stop"));
 	QCOMPARE(transport->frames.last().value("id").toString(), restartedUpstreamId);
+}
+
+
+void CWebSocketCredentialsTest::EndedForChangedAccessStartsAgainAtOnce_data()
+{
+	QTest::addColumn<QByteArray>("code");
+	QTest::addColumn<bool>("isStartedAgain");
+	QTest::newRow("permissions changed") << imtservergql::s_subscriptionPermissionsChangedCode << true;
+	QTest::newRow("forbidden") << imtservergql::s_subscriptionForbiddenCode << false;
+	QTest::newRow("unauthorized") << imtservergql::s_subscriptionUnauthorizedCode << false;
+}
+
+
+void CWebSocketCredentialsTest::EndedForChangedAccessStartsAgainAtOnce()
+{
+	QFETCH(QByteArray, code);
+	QFETCH(bool, isStartedAgain);
+
+	icomp::TSimSharedComponentPtr<CUpstreamTransportComp> transport;
+	transport->InitComponent();
+	icomp::TSimSharedComponentPtr<imtrest::CWebSocketProtocolEngineComp> engine;
+	engine->InitComponent();
+	icomp::TSimSharedComponentPtr<imtclientgql::CSubscriptionManagerComp> manager;
+	manager->SetRef("SubscriptionSender", transport);
+	manager->SetRef("WebLoginStatus", transport);
+	manager->SetRef("ProtocolEngine", engine);
+	manager->InitComponent();
+
+	icomp::TSimSharedComponentPtr<CResponseDispatcherComp> dispatcher;
+	dispatcher->InitComponent();
+	icomp::TSimSharedComponentPtr<imtservergql::CPublisherSubscriberBridgeComp> bridge;
+	bridge->InsertMultiAttr("CommandIds", QByteArray("OnChanged"));
+	bridge->SetRef("SubscriptionManager", manager);
+	bridge->SetRef("RequestManager", dispatcher);
+	bridge->InitComponent();
+
+	imtrest::CWebSocketRequest start(*engine);
+	start.SetConnectionId("connection");
+	start.SetBody(R"({"id":"client","type":"start"})");
+	imtgql::CGqlRequest gqlRequest(imtgql::IGqlRequest::RT_SUBSCRIPTION, "OnChanged");
+	imtgql::CGqlFieldObject field;
+	field.InsertField("id");
+	gqlRequest.AddField("data", field);
+	QString errorMessage;
+	QVERIFY2(bridge->RegisterSubscription("client", gqlRequest, start, errorMessage), qPrintable(errorMessage));
+	QCOMPARE(transport->frames.size(), 1);
+	const QString upstreamId = transport->frames.first().value("id").toString();
+
+	// The server ends the subscription with the code of its reason
+	imtrest::CWebSocketRequest ended(*engine);
+	const QJsonObject frame{{"id", upstreamId}, {"type", "error"},
+		{"payload", QJsonArray{QJsonObject{{"message", "Ended"}, {"extensions", QJsonObject{{"type", "Warning"}, {"code", QString::fromUtf8(code)}}}}}}};
+	ended.SetBody(QJsonDocument(frame).toJson(QJsonDocument::Compact));
+	manager->ProcessRequest(ended);
+
+	QCOMPARE(transport->frames.size(), isStartedAgain ? 2 : 1);
+	if (isStartedAgain){
+		QCOMPARE(transport->frames.last().value("type").toString(), QString("start"));
+		QCOMPARE(transport->frames.last().value("id").toString(), upstreamId);
+	}
+
+	QVERIFY(bridge->UnregisterSubscription("connection", "client"));
 }
 
 

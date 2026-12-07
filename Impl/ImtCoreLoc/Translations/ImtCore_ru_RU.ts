@@ -4480,7 +4480,7 @@
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-208"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+82"/>
         <source>Version</source>
-        <translation type="unfinished"></translation>
+        <translation>Версия</translation>
     </message>
     <message>
         <location line="+2"/>
@@ -7579,6 +7579,38 @@
         <source>Contract renewal deadline</source>
         <translation>Срок отказа от продления контракта</translation>
     </message>
+    <message>
+        <source>Host</source>
+        <translation>Хост</translation>
+    </message>
+    <message>
+        <source>Last request</source>
+        <translation>Последний запрос</translation>
+    </message>
+    <message>
+        <source>Token last used</source>
+        <translation>Токен использован</translation>
+    </message>
+    <message>
+        <source>Registered</source>
+        <translation>Зарегистрирован</translation>
+    </message>
+    <message>
+        <source>Verification code</source>
+        <translation>Код подтверждения</translation>
+    </message>
+    <message>
+        <source>Authorize</source>
+        <translation>Авторизовать</translation>
+    </message>
+    <message>
+        <source>Permissions</source>
+        <translation>Права</translation>
+    </message>
+    <message>
+        <source>Reject</source>
+        <translation>Отклонить</translation>
+    </message>
 </context>
 <context>
     <name>AuthorizationController</name>
@@ -7722,8 +7754,8 @@
     <message>
         <location line="-158"/>
         <location line="+199"/>
-        <source>Username</source>
-        <translation>Логин</translation>
+        <source>Username or e-mail</source>
+        <translation>Логин или e-mail</translation>
     </message>
     <message>
         <location line="-183"/>
@@ -7737,8 +7769,8 @@
     </message>
     <message>
         <location line="+166"/>
-        <source>Enter your username</source>
-        <translation>Введите логин</translation>
+        <source>Enter your username or e-mail</source>
+        <translation>Введите логин или e-mail</translation>
     </message>
     <message>
         <location line="+48"/>
@@ -7786,6 +7818,38 @@
         <location line="+48"/>
         <source>Unable to register the user</source>
         <translation>Не удалось зарегистрировать пользователя</translation>
+    </message>
+    <message>
+        <source>Confirm your e-mail</source>
+        <translation>Подтвердите e-mail</translation>
+    </message>
+    <message>
+        <source>Unable to confirm the e-mail</source>
+        <translation>Не удалось подтвердить e-mail</translation>
+    </message>
+    <message>
+        <source>Confirm</source>
+        <translation>Подтвердить</translation>
+    </message>
+    <message>
+        <source>Code</source>
+        <translation>Код</translation>
+    </message>
+    <message>
+        <source>Enter the code</source>
+        <translation>Введите код</translation>
+    </message>
+    <message>
+        <source>A code was sent to the e-mail of the new account. The account is created when you enter it.</source>
+        <translation>На e-mail новой учётной записи отправлен код. Учётная запись будет создана после его ввода.</translation>
+    </message>
+    <message>
+        <source>Send the code again</source>
+        <translation>Отправить код повторно</translation>
+    </message>
+    <message>
+        <source>Send</source>
+        <translation>Отправить</translation>
     </message>
 </context>
 <context>
@@ -10248,6 +10312,11 @@
         <translation>Здесь пока ничего нет</translation>
     </message>
     <message>
+        <location line="+0"/>
+        <source>Unable to load the list</source>
+        <translation>Не удалось загрузить список</translation>
+    </message>
+    <message>
         <location line="+12"/>
         <source>%1 filters are narrowing this list down.</source>
         <translation>Список ограничен активными фильтрами: %1.</translation>
@@ -10520,155 +10589,6 @@
     </message>
 </context>
 <context>
-    <name>ConnectedProductTokensPage</name>
-    <message>
-        <location filename="../../../Qml/imtauthgui/ConnectedProductTokensPage.qml" line="+60"/>
-        <source>A token identifies a server of this product at another server. Set it in the environment variable of the service.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>New Token</source>
-        <translation type="unfinished">Новый токен</translation>
-    </message>
-    <message>
-        <location line="+16"/>
-        <location line="+332"/>
-        <source>Name</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="-331"/>
-        <source>Created</source>
-        <translation type="unfinished">Создано</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Last used</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Status</source>
-        <translation type="unfinished">Статус</translation>
-    </message>
-    <message>
-        <location line="+45"/>
-        <source>Revoked</source>
-        <translation type="unfinished">Отозван</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Active</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+28"/>
-        <source>Change the permissions of the token</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+13"/>
-        <source>Revoke the token</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+13"/>
-        <source>Delete the token</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+14"/>
-        <source>This product has no tokens yet.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <source>Revoke the token?</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>A server using this token stops working with the receiving server.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+15"/>
-        <source>Delete the token?</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>The revoked token is removed from the list. You cannot undo this action.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+16"/>
-        <source>Token issued</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+9"/>
-        <source>OK</source>
-        <translation type="unfinished">ОК</translation>
-    </message>
-    <message>
-        <location line="+17"/>
-        <source>Copy the token now, it is not shown again:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+26"/>
-        <source>The token is copied</source>
-        <translation type="unfinished">Токен скопирован</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Copy the token</source>
-        <translation type="unfinished">Скопировать токен</translation>
-    </message>
-    <message>
-        <location line="+21"/>
-        <source>New server token</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Permissions of the token</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+65"/>
-        <source>Apply</source>
-        <translation type="unfinished">Применить</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Cancel</source>
-        <translation type="unfinished">Отмена</translation>
-    </message>
-    <message>
-        <location line="+44"/>
-        <source>e.g. ProLife production</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+13"/>
-        <source>Description</source>
-        <translation type="unfinished">Описание</translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <source>Optional: where the server runs</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+9"/>
-        <source>Permissions</source>
-        <translation type="unfinished">Права</translation>
-    </message>
-</context>
-<context>
     <name>ConnectedProductView</name>
     <message>
         <location filename="../../../Qml/imtauthgui/ConnectedProductView.qml" line="+86"/>
@@ -10678,8 +10598,8 @@
     </message>
     <message>
         <location line="-68"/>
-        <source>Tokens</source>
-        <translation type="unfinished"></translation>
+        <source>Servers</source>
+        <translation>Серверы</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -10730,9 +10650,15 @@
 <context>
     <name>ConnectedProductsPage</name>
     <message>
-        <location filename="../../../Qml/imtguigql/ConnectedProductsPage.qml" line="+29"/>
         <source>Products</source>
-        <translation type="unfinished"></translation>
+        <translation>Продукты</translation>
+    </message>
+</context>
+<context>
+    <name>ServerInstancesPage</name>
+    <message>
+        <source>Servers waiting for the authorization: %1. Compare the verification code with the log of the server before authorizing it.</source>
+        <translation>Серверов ожидают авторизации: %1. Перед авторизацией сравните код подтверждения с журналом сервера.</translation>
     </message>
 </context>
 <context>
@@ -14487,6 +14413,44 @@
     </message>
 </context>
 <context>
+    <name>EntityTagsDialog</name>
+    <message>
+        <location filename="../../../Qml/imttaggui/EntityTagsDialog.qml" line="+33"/>
+        <source>Tags of %1 objects</source>
+        <translation>Теги объектов: %1</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Tags</source>
+        <translation>Теги</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Apply</source>
+        <translation>Применить</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <location line="+29"/>
+        <source>%1 documents selected</source>
+        <translation>Выбрано документов: %1</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Documents:</source>
+        <translation>Документы:</translation>
+    </message>
+    <message>
+        <location line="+181"/>
+        <source>Space toggles a tag, Ctrl+Enter applies, Esc cancels</source>
+        <translation>Пробел переключает тег, Ctrl+Enter применяет, Esc отменяет</translation>
+    </message>
+</context>
+<context>
     <name>ErrorDialog</name>
     <message>
         <location filename="../../../Qml/imtcontrols/Dialogs/ErrorDialog.qml" line="+11"/>
@@ -16514,6 +16478,14 @@
     </message>
 </context>
 <context>
+    <name>MetaInfo</name>
+    <message>
+        <location filename="../../../Qml/imtcolgui/MetaInfo.qml" line="+152"/>
+        <source>Tags</source>
+        <translation>Теги</translation>
+    </message>
+</context>
+<context>
     <name>MetaInfoListDelegate</name>
     <message>
         <location filename="../../../Qml/imtcolgui/MetaInfoListDelegate.qml" line="+157"/>
@@ -18413,6 +18385,26 @@ Choose a file and import?</source>
         <source>Cancel</source>
         <translation>Отмена</translation>
     </message>
+    <message>
+        <source>The e-mail changes when you enter the code sent to it</source>
+        <translation>E-mail изменится после ввода кода, отправленного на него</translation>
+    </message>
+    <message>
+        <source>The new e-mail is confirmed</source>
+        <translation>Новый e-mail подтверждён</translation>
+    </message>
+    <message>
+        <source>Confirm your new e-mail</source>
+        <translation>Подтвердите новый e-mail</translation>
+    </message>
+    <message>
+        <source>Enter the code sent to the new e-mail</source>
+        <translation>Введите код, отправленный на новый e-mail</translation>
+    </message>
+    <message>
+        <source>Enter the code</source>
+        <translation>Введите код</translation>
+    </message>
 </context>
 <context>
     <name>ProfileLinkedAccountsPage</name>
@@ -20189,6 +20181,116 @@ Errors: 0</source>
         <location line="+1"/>
         <source>Uses encrypted HTTPS and secure WebSocket connections</source>
         <translation>Использует зашифрованные соединения HTTPS и защищённый WebSocket</translation>
+    </message>
+</context>
+<context>
+    <name>ServerInstanceCollectionView</name>
+    <message>
+        <source>Authorized</source>
+        <translation>Авторизован</translation>
+    </message>
+    <message>
+        <source>Rejected</source>
+        <translation>Отклонён</translation>
+    </message>
+    <message>
+        <source>Waiting</source>
+        <translation>Ожидает</translation>
+    </message>
+    <message>
+        <source>Just now</source>
+        <translation>Только что</translation>
+    </message>
+    <message>
+        <source>%1 min ago</source>
+        <translation>%1 мин назад</translation>
+    </message>
+    <message>
+        <source>%1 h ago</source>
+        <translation>%1 ч назад</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Статус</translation>
+    </message>
+    <message>
+        <source>Product</source>
+        <translation>Продукт</translation>
+    </message>
+    <message>
+        <source>%1, now %2</source>
+        <translation>%1, сейчас %2</translation>
+    </message>
+    <message>
+        <source>Never</source>
+        <translation>Никогда</translation>
+    </message>
+    <message>
+        <source>No token</source>
+        <translation>Нет токена</translation>
+    </message>
+    <message>
+        <source>Never used</source>
+        <translation>Не использовался</translation>
+    </message>
+</context>
+<context>
+    <name>ServerInstanceDialogs</name>
+    <message>
+        <source>The server is not registered anymore</source>
+        <translation>Сервер больше не зарегистрирован</translation>
+    </message>
+    <message>
+        <source>Remove %1 servers?</source>
+        <translation>Удалить серверы (%1)?</translation>
+    </message>
+    <message>
+        <source>Reject the server?</source>
+        <translation>Отклонить сервер?</translation>
+    </message>
+    <message>
+        <source>Its token is revoked at once and the server stops working with this server.</source>
+        <translation>Его токен сразу отзывается, и сервер перестаёт работать с этим сервером.</translation>
+    </message>
+    <message>
+        <source>Its token is revoked at once. A running server registers again and waits for the authorization.</source>
+        <translation>Его токен сразу отзывается. Работающий сервер зарегистрируется снова и будет ждать авторизации.</translation>
+    </message>
+    <message>
+        <source>Remove the server?</source>
+        <translation>Удалить сервер?</translation>
+    </message>
+    <message>
+        <source>Permissions of the server</source>
+        <translation>Права сервера</translation>
+    </message>
+    <message>
+        <source>Authorize the server</source>
+        <translation>Авторизовать сервер</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Применить</translation>
+    </message>
+    <message>
+        <source>Authorize</source>
+        <translation>Авторизовать</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>%1 on %2</source>
+        <translation>%1 на %2</translation>
+    </message>
+    <message>
+        <source>Verification code: %1. Authorize the server only if its log shows the same code.</source>
+        <translation>Код подтверждения: %1. Авторизуйте сервер, только если в его журнале тот же код.</translation>
+    </message>
+    <message>
+        <source>Permissions</source>
+        <translation>Права</translation>
     </message>
 </context>
 <context>

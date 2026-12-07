@@ -55,6 +55,12 @@ void CopyServerFeature(const sdl::V1_0::imtauth::CServerFeature& serverFeature, 
 
 // public methods
 
+CAuthorizationServerProductInfoComp::CAuthorizationServerProductInfoComp()
+	:m_serverCredentialObserver(*this)
+{
+}
+
+
 // reimplemented (imtlic::IProductInfo)
 
 const imtlic::IProductInfo* CAuthorizationServerProductInfoComp::GetProductFamilyInfo() const
@@ -204,6 +210,10 @@ void CAuthorizationServerProductInfoComp::OnComponentCreated()
 		if (m_connectionStatusModelCompPtr.IsValid()){
 			m_connectionStatusModelCompPtr->AttachObserver(this);
 		}
+
+		if (m_serverCredentialModelCompPtr.IsValid()){
+			m_serverCredentialModelCompPtr->AttachObserver(&m_serverCredentialObserver);
+		}
 	}, Qt::QueuedConnection);
 }
 
@@ -211,6 +221,7 @@ void CAuthorizationServerProductInfoComp::OnComponentCreated()
 void CAuthorizationServerProductInfoComp::OnComponentDestroyed()
 {
 	EnsureModelDetached();
+	m_serverCredentialObserver.EnsureModelDetached();
 
 	{
 		QMutexLocker locker(&m_runMutex);
@@ -449,7 +460,7 @@ void CAuthorizationServerProductInfoComp::Run()
 		}
 
 		// A failed step is repeated later, or at once when the connection comes back
-		m_isPublishNeeded = m_isPublishNeeded || !isPublished;
+		m_isPublishNeeded = (m_isPublishNeeded || !isPublished) && m_isPublishEnabled;
 		m_isFetchNeeded = m_isFetchNeeded || !isFetched;
 
 		const QDeadlineTimer deadline(s_retryDelay);
@@ -457,6 +468,42 @@ void CAuthorizationServerProductInfoComp::Run()
 			m_runCondition.wait(&m_runMutex, deadline);
 		}
 	}
+}
+
+
+void CAuthorizationServerProductInfoComp::OnServerCredentialChanged()
+{
+	const bool hasToken = !m_serverCredentialCompPtr->GetServerToken().isEmpty();
+
+	QMutexLocker locker(&m_runMutex);
+	m_isPublishEnabled = hasToken;
+	m_isPublishNeeded = hasToken;
+	m_isFetchNeeded = true;
+	m_isReconnected = true;
+	m_runCondition.wakeAll();
+}
+
+
+// public methods of the embedded class ServerCredentialObserver
+
+CAuthorizationServerProductInfoComp::ServerCredentialObserver::ServerCredentialObserver(CAuthorizationServerProductInfoComp& parent)
+	:m_parent(parent)
+{
+}
+
+
+// protected methods of the embedded class ServerCredentialObserver
+
+// reimplemented (imod::CSingleModelObserverBase)
+
+void CAuthorizationServerProductInfoComp::ServerCredentialObserver::OnUpdate(const istd::IChangeable::ChangeSet& changeSet)
+{
+	// Attaching notifies with CF_NO_UNDO only: the start already read the token
+	if (changeSet.ContainsExplicit(istd::IChangeable::CF_NO_UNDO, true)){
+		return;
+	}
+
+	m_parent.OnServerCredentialChanged();
 }
 
 

@@ -3033,7 +3033,7 @@
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-978"/>
         <location line="+888"/>
         <source>Status</source>
-        <translation type="unfinished">Status</translation>
+        <translation>Status</translation>
     </message>
     <message>
         <location line="-804"/>
@@ -3045,7 +3045,7 @@
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-736"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
         <source>Version</source>
-        <translation type="unfinished"></translation>
+        <translation>Version</translation>
     </message>
     <message>
         <location line="+2"/>
@@ -3241,7 +3241,7 @@
         <location line="+158"/>
         <location line="+702"/>
         <source>Remove</source>
-        <translation type="unfinished">Entfernen</translation>
+        <translation>Entfernen</translation>
     </message>
     <message>
         <location line="-746"/>
@@ -6241,7 +6241,7 @@
         <location line="+12"/>
         <location line="+92"/>
         <source>Server</source>
-        <translation type="unfinished"></translation>
+        <translation>Server</translation>
     </message>
     <message>
         <location line="-194"/>
@@ -7408,6 +7408,38 @@
         <source>Contract renewal deadline</source>
         <translation>Frist für die Ablehnung der Verlängerung</translation>
     </message>
+    <message>
+        <source>Host</source>
+        <translation>Host</translation>
+    </message>
+    <message>
+        <source>Last request</source>
+        <translation>Letzte Anfrage</translation>
+    </message>
+    <message>
+        <source>Token last used</source>
+        <translation>Token zuletzt verwendet</translation>
+    </message>
+    <message>
+        <source>Registered</source>
+        <translation>Registriert</translation>
+    </message>
+    <message>
+        <source>Verification code</source>
+        <translation>Bestätigungscode</translation>
+    </message>
+    <message>
+        <source>Authorize</source>
+        <translation>Autorisieren</translation>
+    </message>
+    <message>
+        <source>Permissions</source>
+        <translation>Berechtigungen</translation>
+    </message>
+    <message>
+        <source>Reject</source>
+        <translation>Ablehnen</translation>
+    </message>
 </context>
 <context>
     <name>AuthorizationController</name>
@@ -7532,8 +7564,8 @@
     <message>
         <location line="-52"/>
         <location line="+199"/>
-        <source>Username</source>
-        <translation>Benutzername</translation>
+        <source>Username or e-mail</source>
+        <translation>Benutzername oder E-Mail</translation>
     </message>
     <message>
         <location line="-183"/>
@@ -7542,8 +7574,8 @@
     </message>
     <message>
         <location line="+202"/>
-        <source>Enter your username</source>
-        <translation>Geben Sie Ihren Benutzernamen ein</translation>
+        <source>Enter your username or e-mail</source>
+        <translation>Geben Sie Ihren Benutzernamen oder Ihre E-Mail-Adresse ein</translation>
     </message>
     <message>
         <location line="+48"/>
@@ -7591,6 +7623,38 @@
         <location line="+48"/>
         <source>Unable to register the user</source>
         <translation>Der Benutzer konnte nicht registriert werden</translation>
+    </message>
+    <message>
+        <source>Confirm your e-mail</source>
+        <translation>Bestätigen Sie Ihre E-Mail-Adresse</translation>
+    </message>
+    <message>
+        <source>Unable to confirm the e-mail</source>
+        <translation>Die E-Mail-Adresse konnte nicht bestätigt werden</translation>
+    </message>
+    <message>
+        <source>Confirm</source>
+        <translation>Bestätigen</translation>
+    </message>
+    <message>
+        <source>Code</source>
+        <translation>Code</translation>
+    </message>
+    <message>
+        <source>Enter the code</source>
+        <translation>Code eingeben</translation>
+    </message>
+    <message>
+        <source>A code was sent to the e-mail of the new account. The account is created when you enter it.</source>
+        <translation>An die E-Mail-Adresse des neuen Kontos wurde ein Code gesendet. Das Konto wird angelegt, sobald Sie ihn eingeben.</translation>
+    </message>
+    <message>
+        <source>Send the code again</source>
+        <translation>Code erneut senden</translation>
+    </message>
+    <message>
+        <source>Send</source>
+        <translation>Senden</translation>
     </message>
 </context>
 <context>
@@ -10045,6 +10109,11 @@
         <translation>Noch keine Einträge vorhanden</translation>
     </message>
     <message>
+        <location line="+0"/>
+        <source>Unable to load the list</source>
+        <translation>Die Liste konnte nicht geladen werden</translation>
+    </message>
+    <message>
         <location line="+12"/>
         <source>%1 filters are narrowing this list down.</source>
         <translation>%1 Filter schränken diese Liste ein.</translation>
@@ -10317,155 +10386,6 @@
     </message>
 </context>
 <context>
-    <name>ConnectedProductTokensPage</name>
-    <message>
-        <location filename="../../../Qml/imtauthgui/ConnectedProductTokensPage.qml" line="+60"/>
-        <source>A token identifies a server of this product at another server. Set it in the environment variable of the service.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>New Token</source>
-        <translation type="unfinished">Neuer Token</translation>
-    </message>
-    <message>
-        <location line="+16"/>
-        <location line="+332"/>
-        <source>Name</source>
-        <translation type="unfinished">Name</translation>
-    </message>
-    <message>
-        <location line="-331"/>
-        <source>Created</source>
-        <translation type="unfinished">Erstellt</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Last used</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Status</source>
-        <translation type="unfinished">Status</translation>
-    </message>
-    <message>
-        <location line="+45"/>
-        <source>Revoked</source>
-        <translation type="unfinished">Widerrufen</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Active</source>
-        <translation type="unfinished">Aktiv</translation>
-    </message>
-    <message>
-        <location line="+28"/>
-        <source>Change the permissions of the token</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+13"/>
-        <source>Revoke the token</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+13"/>
-        <source>Delete the token</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+14"/>
-        <source>This product has no tokens yet.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <source>Revoke the token?</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>A server using this token stops working with the receiving server.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+15"/>
-        <source>Delete the token?</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>The revoked token is removed from the list. You cannot undo this action.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+16"/>
-        <source>Token issued</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+9"/>
-        <source>OK</source>
-        <translation type="unfinished">OK</translation>
-    </message>
-    <message>
-        <location line="+17"/>
-        <source>Copy the token now, it is not shown again:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+26"/>
-        <source>The token is copied</source>
-        <translation type="unfinished">Token wurde kopiert</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Copy the token</source>
-        <translation type="unfinished">Token kopieren</translation>
-    </message>
-    <message>
-        <location line="+21"/>
-        <source>New server token</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Permissions of the token</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+65"/>
-        <source>Apply</source>
-        <translation type="unfinished">Anwenden</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Cancel</source>
-        <translation type="unfinished">Abbrechen</translation>
-    </message>
-    <message>
-        <location line="+44"/>
-        <source>e.g. ProLife production</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+13"/>
-        <source>Description</source>
-        <translation type="unfinished">Beschreibung</translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <source>Optional: where the server runs</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+9"/>
-        <source>Permissions</source>
-        <translation type="unfinished">Berechtigungen</translation>
-    </message>
-</context>
-<context>
     <name>ConnectedProductView</name>
     <message>
         <location filename="../../../Qml/imtauthgui/ConnectedProductView.qml" line="+86"/>
@@ -10475,8 +10395,8 @@
     </message>
     <message>
         <location line="-68"/>
-        <source>Tokens</source>
-        <translation type="unfinished"></translation>
+        <source>Servers</source>
+        <translation>Server</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -10527,9 +10447,15 @@
 <context>
     <name>ConnectedProductsPage</name>
     <message>
-        <location filename="../../../Qml/imtguigql/ConnectedProductsPage.qml" line="+29"/>
         <source>Products</source>
-        <translation type="unfinished"></translation>
+        <translation>Produkte</translation>
+    </message>
+</context>
+<context>
+    <name>ServerInstancesPage</name>
+    <message>
+        <source>Servers waiting for the authorization: %1. Compare the verification code with the log of the server before authorizing it.</source>
+        <translation>Auf Autorisierung wartende Server: %1. Vergleichen Sie vor der Autorisierung den Bestätigungscode mit dem Protokoll des Servers.</translation>
     </message>
 </context>
 <context>
@@ -16071,6 +15997,14 @@
     </message>
 </context>
 <context>
+    <name>MetaInfo</name>
+    <message>
+        <location filename="../../../Qml/imtcolgui/MetaInfo.qml" line="+152"/>
+        <source>Tags</source>
+        <translation>Tags</translation>
+    </message>
+</context>
+<context>
     <name>MetaInfoListDelegate</name>
     <message>
         <location filename="../../../Qml/imtcolgui/MetaInfoListDelegate.qml" line="+157"/>
@@ -17732,6 +17666,26 @@ Datei auswählen und importieren?</translation>
         <location line="+14"/>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <source>The e-mail changes when you enter the code sent to it</source>
+        <translation>Die E-Mail-Adresse wird geändert, sobald Sie den an sie gesendeten Code eingeben</translation>
+    </message>
+    <message>
+        <source>The new e-mail is confirmed</source>
+        <translation>Die neue E-Mail-Adresse ist bestätigt</translation>
+    </message>
+    <message>
+        <source>Confirm your new e-mail</source>
+        <translation>Bestätigen Sie Ihre neue E-Mail-Adresse</translation>
+    </message>
+    <message>
+        <source>Enter the code sent to the new e-mail</source>
+        <translation>Geben Sie den an die neue E-Mail-Adresse gesendeten Code ein</translation>
+    </message>
+    <message>
+        <source>Enter the code</source>
+        <translation>Code eingeben</translation>
     </message>
 </context>
 <context>
@@ -19484,6 +19438,116 @@ Fehler: 0</translation>
         <location line="+1"/>
         <source>Uses encrypted HTTPS and secure WebSocket connections</source>
         <translation>Verwendet verschlüsselte HTTPS- und sichere WebSocket-Verbindungen</translation>
+    </message>
+</context>
+<context>
+    <name>ServerInstanceCollectionView</name>
+    <message>
+        <source>Waiting</source>
+        <translation>Wartet</translation>
+    </message>
+    <message>
+        <source>Just now</source>
+        <translation>Gerade eben</translation>
+    </message>
+    <message>
+        <source>%1 min ago</source>
+        <translation>vor %1 Min.</translation>
+    </message>
+    <message>
+        <source>%1 h ago</source>
+        <translation>vor %1 Std.</translation>
+    </message>
+    <message>
+        <source>Product</source>
+        <translation>Produkt</translation>
+    </message>
+    <message>
+        <source>Never</source>
+        <translation>Nie</translation>
+    </message>
+    <message>
+        <source>No token</source>
+        <translation>Kein Token</translation>
+    </message>
+    <message>
+        <source>Never used</source>
+        <translation>Nie verwendet</translation>
+    </message>
+    <message>
+        <source>Authorized</source>
+        <translation>Autorisiert</translation>
+    </message>
+    <message>
+        <source>Rejected</source>
+        <translation>Abgelehnt</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>%1, now %2</source>
+        <translation>%1, jetzt %2</translation>
+    </message>
+</context>
+<context>
+    <name>ServerInstanceDialogs</name>
+    <message>
+        <source>The server is not registered anymore</source>
+        <translation>Der Server ist nicht mehr registriert</translation>
+    </message>
+    <message>
+        <source>Remove %1 servers?</source>
+        <translation>%1 Server entfernen?</translation>
+    </message>
+    <message>
+        <source>Reject the server?</source>
+        <translation>Server ablehnen?</translation>
+    </message>
+    <message>
+        <source>Its token is revoked at once and the server stops working with this server.</source>
+        <translation>Sein Token wird sofort widerrufen, und der Server arbeitet nicht mehr mit diesem Server.</translation>
+    </message>
+    <message>
+        <source>Its token is revoked at once. A running server registers again and waits for the authorization.</source>
+        <translation>Sein Token wird sofort widerrufen. Ein laufender Server registriert sich erneut und wartet auf die Autorisierung.</translation>
+    </message>
+    <message>
+        <source>Remove the server?</source>
+        <translation>Server entfernen?</translation>
+    </message>
+    <message>
+        <source>Permissions of the server</source>
+        <translation>Berechtigungen des Servers</translation>
+    </message>
+    <message>
+        <source>Authorize the server</source>
+        <translation>Server autorisieren</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Übernehmen</translation>
+    </message>
+    <message>
+        <source>Authorize</source>
+        <translation>Autorisieren</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <source>%1 on %2</source>
+        <translation>%1 auf %2</translation>
+    </message>
+    <message>
+        <source>Verification code: %1. Authorize the server only if its log shows the same code.</source>
+        <translation>Bestätigungscode: %1. Autorisieren Sie den Server nur, wenn sein Protokoll denselben Code zeigt.</translation>
+    </message>
+    <message>
+        <source>Permissions</source>
+        <translation>Berechtigungen</translation>
     </message>
 </context>
 <context>

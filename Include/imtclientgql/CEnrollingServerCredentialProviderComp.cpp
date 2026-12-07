@@ -3,15 +3,14 @@
 
 
 // Qt includes
-#include <QtCore/QDir>
-#include <QtCore/QFile>
-#include <QtCore/QFileInfo>
-#include <QtCore/QJsonDocument>
-#include <QtCore/QJsonObject>
+#include <QtCore/QCryptographicHash>
 #include <QtCore/QMutexLocker>
 #include <QtCore/QRandomGenerator>
-#include <QtCore/QSaveFile>
-#include <QtCore/QStandardPaths>
+#include <QtCore/QSysInfo>
+#include <QtCore/QUuid>
+
+// ACF includes
+#include <istd/CChangeNotifier.h>
 
 // ImtCore includes
 #include <imtclientgql/imtclientgql.h>
@@ -21,10 +20,6 @@
 
 namespace imtclientgql
 {
-
-
-// A server with a token asks now and then: it learns so that it was rejected
-static const int s_approvedCheckInterval = 5 * 60 * 1000;
 
 
 // public methods
@@ -47,32 +42,11 @@ void CEnrollingServerCredentialProviderComp::OnComponentCreated()
 {
 	BaseClass::OnComponentCreated();
 
-	// Read once and removed: the processes this server starts must not inherit the token
-	const QByteArray variableName = GetServerCredentialVariableName(*m_serverProductIdAttrPtr);
-	const QByteArray environmentToken = qgetenv(variableName.constData());
-	qunsetenv(variableName.constData());
-	if (!environmentToken.isEmpty()){
-		QMutexLocker locker(&m_mutex);
-		m_token = environmentToken;
-		m_isEnvironmentToken = true;
+	m_requestTimer.setSingleShot(true);
+	connect(&m_requestTimer, &QTimer::timeout, this, &CEnrollingServerCredentialProviderComp::SendRequest);
 
-		return;
-	}
-
-	// An auto instance is created before QCoreApplication, the request must not be sent that early
-	QMetaObject::invokeMethod(this, [this](){
-		// The data directory is known only with the application name
-		Load();
-
-		SendInfoMessage(0, QStringLiteral("This server asks %1 to connect it as '%2-%3'")
-					.arg(QString::fromUtf8(*m_serverProductIdAttrPtr), QString::fromUtf8(*m_productIdAttrPtr), QString::fromUtf8(GetClientId())),
-					"CEnrollingServerCredentialProviderComp");
-
-		m_requestTimer.setSingleShot(true);
-		connect(&m_requestTimer, &QTimer::timeout, this, &CEnrollingServerCredentialProviderComp::SendRequest);
-
-		SendRequest();
-	}, Qt::QueuedConnection);
+	// An auto instance is created before QCoreApplication: the store and the request wait for the event loop
+	QMetaObject::invokeMethod(this, &CEnrollingServerCredentialProviderComp::SendRequest, Qt::QueuedConnection);
 }
 
 
@@ -86,71 +60,90 @@ void CEnrollingServerCredentialProviderComp::OnComponentDestroyed()
 
 // private methods
 
-QString CEnrollingServerCredentialProviderComp::GetFilePath() const
+QByteArray CEnrollingServerCredentialProviderComp::GetSecretName(const char* key) const
 {
-	const QString fileName = QString::fromUtf8(*m_serverProductIdAttrPtr) + QStringLiteral("ServerCredential.json");
-
-	return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath(fileName);
+	return QByteArrayLiteral("server-link/") + (*m_serverProductIdAttrPtr).toLower() + '/' + key;
 }
 
 
-void CEnrollingServerCredentialProviderComp::Load()
+bool CEnrollingServerCredentialProviderComp::LoadIdentity()
 {
-	QMutexLocker locker(&m_mutex);
-
-	QFile file(GetFilePath());
-	if (file.open(QIODevice::ReadOnly)){
-		const QJsonObject object = QJsonDocument::fromJson(file.readAll()).object();
-		m_secret = object.value("Secret").toString().toUtf8();
-		m_token = object.value("Token").toString().toUtf8();
-		m_clientId = object.value("ClientId").toString().toUtf8();
+	if (m_isIdentityLoaded){
+		return true;
 	}
 
-	if (m_secret.isEmpty()){
+	QByteArray instanceId;
+	QByteArray secret;
+	QByteArray token;
+	imtcrypt::ISecretStore::ReadResult instanceResult = m_secretStoreCompPtr->GetSecret(GetSecretName("instance-id"), instanceId);
+	imtcrypt::ISecretStore::ReadResult secretResult = m_secretStoreCompPtr->GetSecret(GetSecretName("secret"), secret);
+	const imtcrypt::ISecretStore::ReadResult tokenResult = m_secretStoreCompPtr->GetSecret(GetSecretName("token"), token);
+	if (instanceResult == imtcrypt::ISecretStore::RR_UNAVAILABLE
+				|| secretResult == imtcrypt::ISecretStore::RR_UNAVAILABLE
+				|| tokenResult == imtcrypt::ISecretStore::RR_UNAVAILABLE){
+		return false;
+	}
+
+	// The first start: the identity is created once, a parallel start of the same installation keeps the first one
+	if (instanceResult == imtcrypt::ISecretStore::RR_NOT_FOUND || secretResult == imtcrypt::ISecretStore::RR_NOT_FOUND){
 		QByteArray randomBytes(32, Qt::Uninitialized);
 		QRandomGenerator::system()->fillRange(reinterpret_cast<quint32*>(randomBytes.data()), randomBytes.size() / int(sizeof(quint32)));
-		m_secret = randomBytes.toHex();
-		m_token.clear();
 
-		Save();
+		m_secretStoreCompPtr->AddSecret(GetSecretName("instance-id"), QUuid::createUuid().toByteArray(QUuid::WithoutBraces));
+		m_secretStoreCompPtr->AddSecret(GetSecretName("secret"), randomBytes.toHex());
+
+		instanceResult = m_secretStoreCompPtr->GetSecret(GetSecretName("instance-id"), instanceId);
+		secretResult = m_secretStoreCompPtr->GetSecret(GetSecretName("secret"), secret);
+		if (instanceResult != imtcrypt::ISecretStore::RR_FOUND || secretResult != imtcrypt::ISecretStore::RR_FOUND){
+			return false;
+		}
+
+		// A token without its identity belongs to nobody
+		token.clear();
+		m_secretStoreCompPtr->RemoveSecret(GetSecretName("token"));
 	}
+
+	{
+		QMutexLocker locker(&m_mutex);
+
+		m_instanceId = instanceId;
+		m_secret = secret;
+		m_isIdentityLoaded = true;
+		if (m_token == token){
+			return true;
+		}
+
+		m_token = token;
+	}
+
+	// The stored token is known only now: its users may have started without it
+	istd::CChangeNotifier notifier(this);
+
+	return true;
 }
 
 
-void CEnrollingServerCredentialProviderComp::Save() const
+QString CEnrollingServerCredentialProviderComp::GetInstanceName() const
 {
-	QJsonObject object;
-	object.insert("Secret", QString::fromUtf8(m_secret));
-	object.insert("Token", QString::fromUtf8(m_token));
-	object.insert("ClientId", QString::fromUtf8(m_clientId));
-
-	const QString filePath = GetFilePath();
-	QDir().mkpath(QFileInfo(filePath).absolutePath());
-
-	QSaveFile file(filePath);
-	if (!file.open(QIODevice::WriteOnly) || file.write(QJsonDocument(object).toJson()) < 0 || !file.commit()){
-		SendErrorMessage(0, QStringLiteral("Unable to write the credential for %1 to '%2'").arg(QString::fromUtf8(*m_serverProductIdAttrPtr), filePath), "CEnrollingServerCredentialProviderComp");
-
-		return;
-	}
-
-	QFile::setPermissions(filePath, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
-}
-
-
-QByteArray CEnrollingServerCredentialProviderComp::GetClientId() const
-{
-	return GetInstallationClientId(m_clientIdCompPtr.IsValid() ? m_clientIdCompPtr->GetText() : QString());
+	return QString::fromUtf8(GetInstallationClientId(m_instanceNameCompPtr.IsValid() ? m_instanceNameCompPtr->GetText() : QString()));
 }
 
 
 void CEnrollingServerCredentialProviderComp::SendRequest()
 {
-	const QByteArray clientId = GetClientId();
-	if (clientId.isEmpty()){
+	const QString serverProductId = QString::fromUtf8(*m_serverProductIdAttrPtr);
+
+	// A product that keeps no secrets works without a token, with a receiver that takes servers without tokens
+	if (!m_secretStoreCompPtr.IsValid()){
+		SendWarningMessage(0, QStringLiteral("This server has no secret store: it does not register at %1 and sends no server token").arg(serverProductId), "CEnrollingServerCredentialProviderComp");
+
+		return;
+	}
+
+	if (!LoadIdentity()){
 		if (m_lastError.isEmpty()){
-			m_lastError = QStringLiteral("No client ID is set");
-			SendErrorMessage(0, QStringLiteral("No client ID is set: this server does not ask %1 to connect it").arg(QString::fromUtf8(*m_serverProductIdAttrPtr)), "CEnrollingServerCredentialProviderComp");
+			m_lastError = QStringLiteral("The secret store cannot be read");
+			SendErrorMessage(0, QStringLiteral("The secret store of this server cannot be read: this server does not register at %1").arg(serverProductId), "CEnrollingServerCredentialProviderComp");
 		}
 
 		ScheduleRequest();
@@ -158,25 +151,31 @@ void CEnrollingServerCredentialProviderComp::SendRequest()
 		return;
 	}
 
+	// Another server sharing the store may have stored a newer token: both go on with it
+	QByteArray storedToken;
+	if (m_secretStoreCompPtr->GetSecret(GetSecretName("token"), storedToken) == imtcrypt::ISecretStore::RR_FOUND && !storedToken.isEmpty()){
+		QMutexLocker locker(&m_mutex);
+
+		m_token = storedToken;
+	}
+
 	sdl::V1_0::imtauth::RequestServerEnrollmentRequestArguments arguments;
 	arguments.input.emplace();
 	{
 		QMutexLocker locker(&m_mutex);
 
-		// A new client ID is a new server there: it is approved anew
-		if (!m_token.isEmpty() && m_clientId != clientId){
-			m_token.clear();
-			m_clientId = clientId;
-			Save();
-		}
-
+		arguments.input->instanceId = m_instanceId;
 		arguments.input->secret = QString::fromUtf8(m_secret);
-		arguments.input->hasToken = !m_token.isEmpty();
+		arguments.input->tokenHash = m_token.isEmpty()
+					? QString()
+					: QString::fromLatin1(QCryptographicHash::hash(m_token, QCryptographicHash::Sha256).toHex());
 	}
 	arguments.input->productId = *m_productIdAttrPtr;
-	arguments.input->clientId = clientId;
-	if (m_productNameAttrPtr.IsValid()){
-		arguments.input->productName = *m_productNameAttrPtr;
+	arguments.input->instanceName = GetInstanceName();
+	arguments.input->hostName = QSysInfo::machineHostName();
+	if (m_applicationInfoCompPtr.IsValid()){
+		arguments.input->productName = m_applicationInfoCompPtr->GetApplicationAttribute(ibase::IApplicationInfo::AA_PRODUCT_NAME);
+		arguments.input->productVersion = m_applicationInfoCompPtr->GetApplicationAttribute(ibase::IApplicationInfo::AA_MAIN_VERSION);
 	}
 
 	imtgql::CGqlRequest request;
@@ -196,11 +195,12 @@ void CEnrollingServerCredentialProviderComp::OnRequestFinished(const GqlModelRes
 {
 	const QString serverProductId = QString::fromUtf8(*m_serverProductIdAttrPtr);
 
+	// Not answered: the token is kept, the remote server tells whether it still works
 	if (result.errorCategory != IAsyncGqlClient::EC_NONE){
 		// Told once: the server asks again and again while it is not reachable
 		if (result.errorMessage != m_lastError){
 			m_lastError = result.errorMessage;
-			SendErrorMessage(0, QStringLiteral("%1 did not answer the request to connect this server: %2").arg(serverProductId, result.errorMessage), "CEnrollingServerCredentialProviderComp");
+			SendErrorMessage(0, QStringLiteral("%1 did not answer the registration of this server: %2").arg(serverProductId, result.errorMessage), "CEnrollingServerCredentialProviderComp");
 		}
 
 		ScheduleRequest();
@@ -213,31 +213,41 @@ void CEnrollingServerCredentialProviderComp::OnRequestFinished(const GqlModelRes
 	const QString status = result.model.status.HasValue() ? QString(*result.model.status) : QString();
 	const QByteArray token = result.model.token.HasValue() ? QByteArray(*result.model.token) : QByteArray();
 	const QString clientProductId = result.model.clientProductId.HasValue() ? QString::fromUtf8(*result.model.clientProductId) : QString();
+	const QString verificationCode = result.model.verificationCode.HasValue() ? QString(*result.model.verificationCode) : QString();
+	const bool areTokensEnabled = !result.model.serverTokensEnabled.HasValue() || *result.model.serverTokensEnabled;
+	const QByteArrayList scopes = result.model.scopes.HasValue() ? result.model.scopes->ToList() : QByteArrayList();
 
-	{
-		QMutexLocker locker(&m_mutex);
+	// A token is sent only where it is taken: a receiver that takes servers without tokens refuses their sessions with one
+	bool isTokenChanged = false;
+	if (status == QStringLiteral("Authorized") && areTokensEnabled){
+		if (!token.isEmpty()){
+			isTokenChanged = SetToken(token);
+		}
+	}
+	else{
+		isTokenChanged = SetToken(QByteArray());
+	}
 
-		if (status == QStringLiteral("Approved") && !token.isEmpty()){
-			m_token = token;
-			m_clientId = GetClientId();
-			Save();
-		}
-		else if (status != QStringLiteral("Approved") && !m_token.isEmpty()){
-			m_token.clear();
-			Save();
-		}
+	// The subscriptions the receiver ended for the former permissions of the same token are registered again
+	const bool areScopesChanged = m_areScopesKnown && scopes != m_scopes;
+	m_scopes = scopes;
+	m_areScopesKnown = true;
+	if (areScopesChanged && !isTokenChanged){
+		istd::CChangeNotifier notifier(this);
 	}
 
 	if (status != m_lastStatus){
 		m_lastStatus = status;
-		if (status == QStringLiteral("Approved")){
-			SendInfoMessage(0, QStringLiteral("%1 approved this server as '%2'").arg(serverProductId, clientProductId), "CEnrollingServerCredentialProviderComp");
+		if (status == QStringLiteral("Authorized")){
+			SendInfoMessage(0, QStringLiteral("%1 authorized this server as '%2'").arg(serverProductId, clientProductId), "CEnrollingServerCredentialProviderComp");
 		}
 		else if (status == QStringLiteral("Rejected")){
 			SendErrorMessage(0, QStringLiteral("%1 rejected this server as '%2'").arg(serverProductId, clientProductId), "CEnrollingServerCredentialProviderComp");
 		}
 		else{
-			SendInfoMessage(0, QStringLiteral("This server waits for an administrator of %1 to approve it as '%2'").arg(serverProductId, clientProductId), "CEnrollingServerCredentialProviderComp");
+			SendWarningMessage(0, QStringLiteral("This server waits for an administrator of %1 to authorize it as '%2' (%3). Verification code: %4")
+						.arg(serverProductId, clientProductId, GetInstanceName(), verificationCode),
+						"CEnrollingServerCredentialProviderComp");
 		}
 	}
 
@@ -245,12 +255,34 @@ void CEnrollingServerCredentialProviderComp::OnRequestFinished(const GqlModelRes
 }
 
 
+bool CEnrollingServerCredentialProviderComp::SetToken(const QByteArray& token)
+{
+	{
+		QMutexLocker locker(&m_mutex);
+		if (m_token == token){
+			return false;
+		}
+
+		m_token = token;
+	}
+
+	istd::CChangeNotifier notifier(this);
+
+	const bool isStored = token.isEmpty()
+				? m_secretStoreCompPtr->RemoveSecret(GetSecretName("token"))
+				: m_secretStoreCompPtr->SetSecret(GetSecretName("token"), token);
+	if (!isStored){
+		SendErrorMessage(0, QStringLiteral("The token for %1 could not be stored: after a restart this server gets a new one").arg(QString::fromUtf8(*m_serverProductIdAttrPtr)), "CEnrollingServerCredentialProviderComp");
+	}
+
+	return true;
+}
+
+
 void CEnrollingServerCredentialProviderComp::ScheduleRequest()
 {
-	const bool hasToken = !GetServerToken().isEmpty();
-	const int pollInterval = m_pollIntervalAttrPtr.IsValid() ? qMax(1000, *m_pollIntervalAttrPtr) : 30000;
-
-	m_requestTimer.start(hasToken ? s_approvedCheckInterval : pollInterval);
+	// In every state: a waiting or rejected server gets its token, an authorized one learns that it was rejected or removed
+	m_requestTimer.start(qMax(1000, *m_pollIntervalAttrPtr));
 }
 
 

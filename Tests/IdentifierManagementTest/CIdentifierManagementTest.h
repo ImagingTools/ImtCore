@@ -20,6 +20,10 @@ private slots:
 	void testLogin_CollectionWithoutKeyColumn();
 	void testLogin_CollectionIgnoringTheFilter();
 	void testLogin_FailedReadsRefuse();
+	void testMail_CaseIsIgnoredAndUnique();
+	void testMail_CollectionIgnoringTheFilter();
+	void testSignInName_LoginBeforeMail();
+	void testSignInName_FailedReadsFindNobody();
 	void testRoleId_UniqueInProduct();
 	void testKeyColumn_data();
 	void testKeyColumn();

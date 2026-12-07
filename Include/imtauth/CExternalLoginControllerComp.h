@@ -109,7 +109,6 @@ private:
 	LoginResult RegisterUser(const IExternalOidcProvider& provider, const PendingLogin& login, const ExternalAccount& account) const;
 	IUserInfoSharedPtr GetUser(const QByteArray& userId) const;
 	bool IsLoginUsed(const QByteArray& login) const;
-	QByteArrayList FindUsersByEmail(const QString& email) const;
 	void RemoveExpiredLogins() const;
 
 	static QByteArray CreateRandomString();

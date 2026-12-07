@@ -58,6 +58,8 @@ QtObject {
 	property var lastProfile: null
 	signal profileReceived(var profile)
 	signal profileSaved()
+	signal emailConfirmationRequired()
+	signal emailChangeConfirmed()
 
 	signal invitationAccepted()
 	signal invitationRejected()
@@ -112,6 +114,9 @@ QtObject {
 				onFinished: {
 					root.loading = false
 					root.profileSaved()
+					if (m_emailConfirmationRequired) {
+						root.emailConfirmationRequired()
+					}
 				}
 			}
 		}
@@ -119,6 +124,37 @@ QtObject {
 			root.loading = false
 			root.profileOperationFailed(message)
 		}
+	}
+
+	property ConfirmEmailChangeInput __confirmEmailChangeInput: ConfirmEmailChangeInput {}
+	property GqlSdlRequestSender __confirmEmailChangeRequest: GqlSdlRequestSender {
+		permissionPath: root.permissionPath
+		requestType: 1
+		gqlCommandId: ImtauthProfileSdlCommandIds.s_confirmEmailChange
+		sdlObjectComp: Component {
+			ConfirmEmailChangePayload {
+				onFinished: {
+					root.loading = false
+					if (m_success) {
+						root.emailChangeConfirmed()
+						root.getProfile()
+					} else {
+						root.profileOperationFailed(m_message)
+					}
+				}
+			}
+		}
+		function onError(message, type) {
+			root.loading = false
+			root.profileOperationFailed(message)
+		}
+	}
+
+	function confirmEmailChange(id, code) {
+		root.__confirmEmailChangeInput.m_id = id || ""
+		root.__confirmEmailChangeInput.m_code = code || ""
+		root.loading = true
+		root.__confirmEmailChangeRequest.send(root.__confirmEmailChangeInput)
 	}
 
 	function getProfile() {
