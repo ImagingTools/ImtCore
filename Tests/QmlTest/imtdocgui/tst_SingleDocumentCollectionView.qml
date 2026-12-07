@@ -181,6 +181,95 @@ TestCase {
 		compare(listRequestCount() - listsBefore, 1, "One request")
 	}
 
+	// Opening an organization switches to it and every subscription starts again: a DocumentDataLoaded sent before the
+	// server acknowledged the subscription is lost, the list is asked as soon as it is acknowledged (ImagingTools/ProLife#170)
+	function test_lostDataLoadedIsSyncedOnRegistration(){
+		let context = createWorkspace()
+		let subscription = context.service.documentManagerSubscription
+		subscription.isRegistered = false
+		let listsBefore = listRequestCount()
+
+		openFromServer(context, true)
+		wait(300)
+		compare(listRequestCount() - listsBefore, 0, "Nothing to ask before the subscription is acknowledged")
+
+		GqlTestTransport.queueResponse("GetOpenedDocumentList", listAnswer(false))
+		subscription.registrationCount = subscription.registrationCount + 1
+		subscription.isRegistered = true
+
+		tryVerify(function(){ return !context.service.documentIsLoading("doc") }, 1000, "Asked at the acknowledgement, not after the interval")
+		compare(listRequestCount() - listsBefore, 1, "One request")
+	}
+
+	// Acknowledged while the document was opened: the message may have been sent before, the list is asked at once
+	function test_registrationDuringOpenSyncsAtOnce(){
+		let context = createWorkspace()
+		let subscription = context.service.documentManagerSubscription
+		subscription.isRegistered = true
+		let listsBefore = listRequestCount()
+
+		GqlTestTransport.queueResponse("OpenDocument", openAnswer(true))
+		GqlTestTransport.queueResponse("GetOpenedDocumentList", listAnswer(false))
+		context.service.openDocument(typeId, "obj-doc")
+		subscription.registrationCount = subscription.registrationCount + 1
+
+		tryVerify(function(){ return context.service.documentIsOpened("doc") && !context.service.documentIsLoading("doc") }, 1000, "Asked at once")
+		compare(listRequestCount() - listsBefore, 1, "One request")
+	}
+
+	// Two documents opened one after the other with an acknowledgement in between: the first one was asked for before
+	// it, its message may be lost, so its answer asks for the list although the second one was sent after it
+	function test_acknowledgementBetweenTwoOpeningsSyncsTheFirst(){
+		let context = createWorkspace()
+		let subscription = context.service.documentManagerSubscription
+		subscription.isRegistered = true
+		let listsBefore = listRequestCount()
+
+		GqlTestTransport.queueResponse("OpenDocument", JSON.stringify({"data": {"OpenDocument": {"documentId": "a", "documentName": "a", "hasNameProvider": false,
+			"isDirty": false, "isLoading": true, "objectId": "obj-a", "objectTypeId": typeId}}}))
+		GqlTestTransport.queueResponse("OpenDocument", JSON.stringify({"data": {"OpenDocument": {"documentId": "b", "documentName": "b", "hasNameProvider": false,
+			"isDirty": false, "isLoading": true, "objectId": "obj-b", "objectTypeId": typeId}}}))
+		GqlTestTransport.queueResponse("GetOpenedDocumentList", JSON.stringify({"data": {"GetOpenedDocumentList": {"documentList": [documentInfo("a", false), documentInfo("b", true)]}}}))
+
+		context.service.openDocument(typeId, "obj-a")
+		subscription.registrationCount = subscription.registrationCount + 1
+		context.service.openDocument(typeId, "obj-b")
+
+		tryVerify(function(){ return listRequestCount() - listsBefore === 1 }, 1000, "The list is asked at the answer to the first opening")
+		compare(listRequestCount() - listsBefore, 1, "One request")
+	}
+
+	// A resumed subscription is acknowledged and marked stale by one start_ack: the list is asked once
+	function test_resumedSubscriptionAsksForTheListOnce(){
+		let context = createWorkspace()
+		let subscription = context.service.documentManagerSubscription
+		subscription.isRegistered = false
+		openFromServer(context, true)
+		let listsBefore = listRequestCount()
+
+		GqlTestTransport.queueResponse("GetOpenedDocumentList", listAnswer(false))
+		subscription.registrationCount = subscription.registrationCount + 1
+		subscription.isRegistered = true
+		subscription.markStale()
+
+		tryVerify(function(){ return !context.service.documentIsLoading("doc") }, 1000, "The list ends the loading")
+		wait(300)
+		compare(listRequestCount() - listsBefore, 1, "One request")
+	}
+
+	// A subscription acknowledged before the opening delivers the message: nothing is asked
+	function test_registeredSubscriptionWaitsForTheMessage(){
+		let context = createWorkspace()
+		context.service.documentManagerSubscription.isRegistered = true
+		let listsBefore = listRequestCount()
+
+		openFromServer(context, true)
+		wait(500)
+
+		compare(listRequestCount() - listsBefore, 0)
+		verify(context.service.documentIsLoading("doc"))
+	}
+
 	function test_dataLoadedInTimeSendsNoResync(){
 		let context = createWorkspace()
 		context.service.loadingResyncTimer.interval = 200

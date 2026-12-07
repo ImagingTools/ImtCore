@@ -371,6 +371,16 @@ TestCase {
 		compare(context.manager.subscriptionModel.length, 0)
 	}
 
+	// A manual client is not registered again by the manager, it must not report a subscription the manager dropped
+	function test_clearEndsTheRegistrationOfTheClient(){
+		let context = connect()
+		verify(context.client.isRegistered)
+
+		context.manager.clear()
+
+		verify(!context.client.isRegistered)
+	}
+
 	function test_clearDoesNotStopARefusedSubscription(){
 		let context = connect()
 		server.sendError(context.client.subscriptionId, "Forbidden")
