@@ -528,12 +528,17 @@ Item {
 		let status = ApplicationInfoProvider.superuserStatus;
 		let message = ApplicationInfoProvider.superuserMessage;
 
+		// Stays until closed or until the check succeeds: the reason, such as a missing connection, is long to read
+		if (status === "EXISTS" || status === "NOT_EXISTS"){
+			PopupManager.closeMessage("SuperuserCheckFailed")
+		}
+
 		if (AuthorizationController.getLoggedUserId() !== ""){
 			// Already logged in - a background refresh (e.g. on WebSocket reconnect)
 			// must not disturb the current session/page.
 			if (status === "UNKNOWN" && message){
 				console.warn("Superuser check failed:", message)
-				PopupManager.addWarningMessage(message, true)
+				PopupManager.addWarningMessage(message, false, "SuperuserCheckFailed")
 			}
 			return;
 		}
@@ -554,7 +559,7 @@ Item {
 			thumbnailDecorator.showPage(thumbnailDecorator.authorizationPageComp)
 			if (message){
 				console.warn("Superuser check failed:", message)
-				PopupManager.addErrorMessage(message, true)
+				PopupManager.addErrorMessage(message, false, "SuperuserCheckFailed")
 			}
 		}
 	}

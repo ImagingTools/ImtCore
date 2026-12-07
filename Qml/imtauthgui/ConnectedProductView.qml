@@ -7,7 +7,7 @@ import imtcontrols 1.0
 import imtauthgui 1.0
 
 /**
- * The card of a connected product: its catalog entry, the tokens of its servers,
+ * The card of a connected product: its catalog entry, its servers and their tokens,
  * the permission tree it published and its administration.
  */
 ViewBase {
@@ -16,7 +16,8 @@ ViewBase {
 	anchors.fill: parent
 	contentColor: Style.baseColor
 
-	property var tokenApiClient: null
+	// The servers of the product, given the ID of the product as clientProductId
+	property Component serversViewComp: null
 
 	// The ID of the saved product. Tokens, roles and the tree refer to it, so it stays once stored.
 	property string storedProductId: ""
@@ -85,7 +86,7 @@ ViewBase {
 		function updatePages(){
 			multiPageView.addPageOnce("General", qsTr("General"), generalPageComp, "Icons/Settings")
 			if (container.storedProductId !== ""){
-				multiPageView.addPageOnce("Tokens", qsTr("Tokens"), tokensPageComp, "Icons/Key")
+				multiPageView.addPageOnce("Servers", qsTr("Servers"), serversPageComp, "Icons/Key")
 				multiPageView.addPageOnce("Administration", qsTr("Administration"), administrationPageComp, "Icons/Account")
 			}
 		}
@@ -97,11 +98,11 @@ ViewBase {
 	}
 
 	Component {
-		id: tokensPageComp
+		id: serversPageComp
 
-		ConnectedProductTokensPage {
-			productId: container.storedProductId
-			apiClient: container.tokenApiClient
+		Loader {
+			anchors.fill: parent
+			sourceComponent: container.serversViewComp
 		}
 	}
 

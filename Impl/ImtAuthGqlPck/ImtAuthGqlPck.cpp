@@ -196,6 +196,11 @@ I_EXPORT_COMPONENT(
 			"Tenant Directory Collection Controller");
 
 I_EXPORT_COMPONENT(
+			ServerInstanceCollectionController,
+			"Collection controller of the servers of products that registered themselves",
+			"Server Instance Collection Controller");
+
+I_EXPORT_COMPONENT(
 			ConnectedProductCollectionDocumentService,
 			"Document service of the catalog of connected products",
 			"Connected Product Collection Document Service");
@@ -209,11 +214,6 @@ I_EXPORT_COMPONENT(
 			AuthorizationServerProductInfo,
 			"Publishes the permission tree of this product to the authorization server and adds the permissions the authorization server gives",
 			"Authorization Server Product Info");
-
-I_EXPORT_COMPONENT(
-			RemoteServerTokenIssuer,
-			"The server tokens a remote server issues for itself, managed with a superuser session there",
-			"Remote Server Token Issuer");
 
 I_EXPORT_COMPONENT(
 			RemoteSession,

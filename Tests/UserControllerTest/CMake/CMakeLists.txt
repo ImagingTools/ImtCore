@@ -6,7 +6,7 @@ include(${ACFDIR}/Config/CMake/DeployQt.cmake)
 include(${IMTCOREDIR}/Config/CMake/ImtCore.cmake)
 
 target_link_libraries(${PROJECT_NAME} PRIVATE
-	imtauthgql imtauthsdl imtservergql imtgql imtsdl imtauth imtcrypt imtbase imtaccount
+	imtauthgql imtauthsdl imtservergql imtgql imtsdl imtauth imtcrypt imtlic imtbase imtaccount
 	Acf::itest
 	Qt${QT_VERSION_MAJOR}::Test
 )
