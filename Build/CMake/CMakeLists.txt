@@ -182,12 +182,12 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 	add_subdirectory("${SDL_DIR}/imtchat/CMake" "${AUX_INCLUDE_DIR}/imtchatsdl")
 	add_dependencies(imtchatsdl imtbasesdl)
 
+	add_subdirectory("${SDL_DIR}/imttag/CMake" "${AUX_INCLUDE_DIR}/imttagsdl")
+	add_dependencies(imttagsdl imtbasesdl)
+
 	if(USE_QTDB)
 		add_subdirectory("${SDL_DIR}/imtdesk/CMake" "${AUX_INCLUDE_DIR}/imtdesksdl")
 		add_dependencies(imtdesksdl imtbasesdl)
-
-		add_subdirectory("${SDL_DIR}/imttag/CMake" "${AUX_INCLUDE_DIR}/imttagsdl")
-		add_dependencies(imttagsdl imtbasesdl)
 
 		add_subdirectory("${SDL_DIR}/imtnotify/CMake" "${AUX_INCLUDE_DIR}/imtnotifysdl")
 		add_dependencies(imtnotifysdl imtbasesdl)
@@ -534,7 +534,7 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 			if(WIN32 AND USE_JQML_HOST)
 				add_subdirectory("${IMPL_DIR}/JQMLHost/CMake" "${AUX_INCLUDE_DIR}/JQMLHost")
 				add_dependencies(JQMLHost
-					imtbasesdl imtappsdl imtauthsdl imtlicsdl imtcolorsdl imt2dsdl imtchatsdl imtdesksdl imtnotifysdl imtpaysdl
+					imtbasesdl imtappsdl imtauthsdl imtlicsdl imtcolorsdl imt2dsdl imtchatsdl imtdesksdl imttagsdl imtnotifysdl imtpaysdl
 					imtcontrolsqml imtstylecontrolsqml imtguiqml imtguigqlqml imtcolguiqml imtdocguiqml imtauthguiqml imtlicguiqml imtchatguiqml imtdeskguiqml imtnotifyguiqml
 					imtqml imtgui imtguigql imtauth imtauthgui imtstyle imtbase
 				)
@@ -586,7 +586,7 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 
 			if (IMT_BUILD_CONTROLS_GALLERY)
 				add_subdirectory("${IMPL_DIR}/ImtControlsGallery/Build/CMake" "${AUX_INCLUDE_DIR}/ImtControlsGallery")
-				add_dependencies(ControlsGallery imtgui imtauthsdl imtlicsdl)
+				add_dependencies(ControlsGallery imtgui imtauthsdl imtlicsdl imttagsdl)
 			endif() # IMT_BUILD_CONTROLS_GALLERY
 		endif()
 	endif()
@@ -682,11 +682,14 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_subdirectory("${TESTS_DIR}/ContractTest/CMake" "${AUX_INCLUDE_DIR}/ContractTest")
 		add_dependencies(ContractTest imtbase imtauth)
 
+		add_subdirectory("${TESTS_DIR}/TenantManagerTest/CMake" "${AUX_INCLUDE_DIR}/TenantManagerTest")
+		add_dependencies(TenantManagerTest imtbase imtauth imtaccount)
+
 		add_subdirectory("${TESTS_DIR}/ContractNotificationTest/CMake" "${AUX_INCLUDE_DIR}/ContractNotificationTest")
 		add_dependencies(ContractNotificationTest imtbase imtauth imtauthgql)
 
 		add_subdirectory("${TESTS_DIR}/UserControllerTest/CMake" "${AUX_INCLUDE_DIR}/UserControllerTest")
-		add_dependencies(UserControllerTest imtbase imtauth imtaccount imtcrypt imtgql imtservergql imtauthsdl imtauthgql)
+		add_dependencies(UserControllerTest imtbase imtauth imtaccount imtcrypt imtlic imtgql imtservergql imtauthsdl imtauthgql)
 
 		add_subdirectory("${TESTS_DIR}/PasswordPolicyTest/CMake" "${AUX_INCLUDE_DIR}/PasswordPolicyTest")
 		add_dependencies(PasswordPolicyTest imtbase imtauth imtcrypt)
@@ -736,7 +739,7 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		if(USE_QTQML)
 			add_subdirectory("${TESTS_DIR}/QmlTest/CMake" "${AUX_INCLUDE_DIR}/QmlTest")
 			add_dependencies(ImtCoreQmlTest
-				imtbasesdl imtappsdl imtauthsdl imtcolorsdl imt2dsdl imtnotifysdl
+				imtbasesdl imtappsdl imtauthsdl imtcolorsdl imt2dsdl imttagsdl imtnotifysdl
 				imtstylecontrolsqml imtcontrolsqml imtguiqml imtguigqlqml imtcolguiqml imtdocguiqml imtauthguiqml imtlicguiqml imtnotifyguiqml
 				imtstyle imtqml imtgql
 			)

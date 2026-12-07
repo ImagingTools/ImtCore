@@ -469,4 +469,27 @@ inline bool AreTenantsConnected(const ITenantConnectionRequestManager& connectio
 }
 
 
+/**
+	Tell whether the user may choose the permission scope of a stored organization: its creator, the superuser and,
+	in a sub-organization, whose scope the parent bounds, its owner.
+*/
+inline bool IsTenantPermissionScopeEditor(
+			const QByteArray& creatorId,
+			const QByteArray& ownerId,
+			const QByteArray& parentTenantId,
+			const QByteArray& userId,
+			bool isSuperuser)
+{
+	if (isSuperuser){
+		return true;
+	}
+
+	if (userId.isEmpty()){
+		return false;
+	}
+
+	return (userId == creatorId) || (!parentTenantId.isEmpty() && userId == ownerId);
+}
+
+
 } // namespace imtauth

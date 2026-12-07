@@ -232,30 +232,6 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
-        <Element Id="EnrollmentClient" PackageId="ImtClientGqlPck" ComponentId="AsyncApiClient">
-            <Data IsEnabled="true" Flags="0">
-                <AttributeInfoMap>
-                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
-                        <Data IsEnabled="false"/>
-                    </AttributeInfo>
-                    <AttributeInfo Id="ProtocolEngine" Type="Reference" ExportId="">
-                        <Data IsEnabled="true" Value="EnrollmentClientEngine"/>
-                    </AttributeInfo>
-                </AttributeInfoMap>
-            </Data>
-        </Element>
-        <Element Id="EnrollmentClientEngine" PackageId="ImtClientGqlPck" ComponentId="GraphQLClientEngine">
-            <Data IsEnabled="true" Flags="0">
-                <AttributeInfoMap>
-                    <AttributeInfo Id="ServerConnectionInterface" Type="Reference" ExportId="ServerConnectionInterface">
-                        <Data IsEnabled="false"/>
-                    </AttributeInfo>
-                    <AttributeInfo Id="ServerPrefix" Type="Id" ExportId="ServerPrefix">
-                        <Data IsEnabled="true" Value="/Claire"/>
-                    </AttributeInfo>
-                </AttributeInfoMap>
-            </Data>
-        </Element>
         <Element Id="GraphQLClientEngine" PackageId="ImtClientGqlPck" ComponentId="GraphQLClientEngine">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
@@ -347,13 +323,13 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
-        <Element Id="ServerCredential" PackageId="ImtClientGqlPck" ComponentId="EnrollingServerCredentialProvider">
-            <Data IsEnabled="true" Flags="1">
+        <Element Id="ServerCredential" PackageId="ImtClientVoce" ComponentId="ServerEnrollment">
+            <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
-                    <AttributeInfo Id="AsyncClient" Type="Reference" ExportId="">
-                        <Data IsEnabled="true" Value="EnrollmentClient"/>
+                    <AttributeInfo Id="ApplicationInfo" Type="Reference" ExportId="ApplicationInfo">
+                        <Data IsEnabled="false"/>
                     </AttributeInfo>
-                    <AttributeInfo Id="ClientId" Type="Reference" ExportId="ClientId">
+                    <AttributeInfo Id="InstanceNameParam" Type="Reference" ExportId="ClientId">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
@@ -362,8 +338,14 @@
                     <AttributeInfo Id="ProductId" Type="Id" ExportId="ProductId">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
-                    <AttributeInfo Id="ProductName" Type="String" ExportId="ProductName">
+                    <AttributeInfo Id="SecretStore" Type="Reference" ExportId="SecretStore">
                         <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ServerConnectionInterface" Type="Reference" ExportId="ServerConnectionInterface">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ServerPrefix" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="/Claire"/>
                     </AttributeInfo>
                     <AttributeInfo Id="ServerProductId" Type="Id" ExportId="ServerProductId">
                         <Data IsEnabled="true" Value="Claire"/>

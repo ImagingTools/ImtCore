@@ -14,4 +14,5 @@ private slots:
 	void FailureDuringTheRefusalKeepsCheckingSoon();
 	void SlowCredentialCheckIsNotSuperseded();
 	void AcceptedTokenIsCheckedPeriodically();
+	void TokenThatComesIsCheckedAtOnce();
 };

@@ -88,8 +88,10 @@ class PointerHandler extends QtObject {
         if(accepted !== KeyboardModifierMask && (modifiers || 0) !== accepted) return false
         let item = this.$item()
         if(!item) return false
+        // QQuickPointerHandler::parentContains: with a margin the edges are inside, without it QQuickItem::contains
         let m = v[PointerHandler.MARGIN]
-        return x >= -m && y >= -m && x <= item.$v[Item.WIDTH] + m && y <= item.$v[Item.HEIGHT] + m
+        if(m > 0) return x >= -m && y >= -m && x <= item.$v[Item.WIDTH] + m && y <= item.$v[Item.HEIGHT] + m
+        return x >= 0 && y >= 0 && x < item.$v[Item.WIDTH] && y < item.$v[Item.HEIGHT]
     }
 
     $setActive(active){
@@ -134,25 +136,31 @@ PointerHandler.prototype.$isHandler = true
 
 // ---- HoverHandler ----------------------------------------------------------------------------
 
+// QQuickHoverHandler: hovered, never active (it takes no grab); disabled, it is left at once and hovered again with the
+// next move; one put into an item under a still pointer is hovered with the next frame
 class HoverHandler extends PointerHandler {
-    // a hover pass over its parent at (x, y) of the parent: true when it is hovered now
+    // a hover pass over its parent at (x, y) of the parent: true when it is hovered now (one that is not is left after
+    // the pass, PointerDelivery leaveAfterPass)
     $hover(x, y, sx, sy, modifiers){
-        if(!this.$wants(x, y, modifiers)){
-            this.$leave()
-            return false
-        }
+        if(!this.$wants(x, y, modifiers)) return false
         this.$write(HoverHandler.POINT, handlerPoint(x, y, sx, sy, null, 0, modifiers || 0))
-        if(!this.$v[HoverHandler.HOVERED]){
-            this.$write(HoverHandler.HOVERED, true)
-            this.$setActive(true)
-        }
+        if(!this.$v[HoverHandler.HOVERED]) this.$write(HoverHandler.HOVERED, true)
         return true
     }
 
     $leave(){
         if(!this.$v[HoverHandler.HOVERED]) return
         this.$write(HoverHandler.HOVERED, false)
-        this.$setActive(false)
+    }
+
+    $write(id, value){
+        super.$write(id, value)
+        if(id === PointerHandler.ENABLED && !this.$v[id] && this.$v[HoverHandler.HOVERED]) require('./PointerDelivery').leaveHandler(this)
+    }
+
+    $parentChanged(old, parent){
+        super.$parentChanged(old, parent)
+        if(parent instanceof Item) require('./PointerDelivery').queueHover()
     }
 }
 defineType(HoverHandler, {

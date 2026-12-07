@@ -337,6 +337,7 @@ imtdocguiqml.file = ../../Qml/imtdocgui/QMake/imtdocguiqml.pro
 
 SUBDIRS += imtcolguiqml
 imtcolguiqml.file = ../../Qml/imtcolgui/QMake/imtcolguiqml.pro
+imtcolguiqml.depends = imttagsdl
 
 SUBDIRS += imtauthguiqml
 imtauthguiqml.file = ../../Qml/imtauthgui/QMake/imtauthguiqml.pro

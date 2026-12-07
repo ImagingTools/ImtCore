@@ -37,6 +37,7 @@
                                 <Value>SendEmailCode</Value>
                                 <Value>CheckEmailCode</Value>
                                 <Value>CheckEmail</Value>
+                                <Value>RequestServerEnrollment</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>

@@ -430,7 +430,7 @@ TagManagement
 
 | Компонент | Назначение |
 |---|---|
-| `TagChip` (`imtcolgui`), `TagChipRow` | Тег как цветная «пилюля»: фон `"#" + color`, чёрный или белый текст по яркости фона, у системного тега — точка. `TagChipRow` переносит чипы по ширине |
+| `TagChip` (`imtcolgui`), `TagChipRow` | Тег как цветная «пилюля»: фон `"#" + color`, чёрный или белый текст по яркости фона, у системного тега — точка. `TagChipRow` переносит чипы по ширине; с `removable: true` у чипов есть крестик и сигнал `tagRemoveRequested(tagId)` |
 | `TagSelectDataProvider` | Единый источник списков тегов; `isSystemTag()`, `getUsageCount()`, `getColor()` читают элемент |
 | `TagSelectPopup` | `FilterableSelectPopup` с чекбоксами, где строка показывает цвет, имя и описание тега |
 | `TagCatalogPanel` | Страница «Теги» в стиле панелей Support и History: `SimpleCollectionTable` + `SimpleCollectionItemDelegateBase` на `TagSelectDataProvider` (поиск, подгрузка); колонки «Tag», «Description», «Type», «Objects», меню строки Edit/Delete (панель — `actionHandler` строк), кнопки «Reload» и «New tag» (Alt+N) |

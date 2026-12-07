@@ -141,6 +141,13 @@ async function main(){
             : execFileSync('/bin/sh', ['-c', `"${qmlTool()}" -platform offscreen "${file}" 2>&1 || true`], { encoding: 'utf8', timeout: 30000, env: QT_ENV })
                 .split('\n').filter(l => l.startsWith('qml: ')).map(l => l.slice(5))
         let v5 = await v5Lines(file)
+        // DIFF_DUMP=<dir>: the lines of both, <case>.qt.txt and <case>.v5.txt, for a diff tool
+        if(process.env.DIFF_DUMP){
+            let base = path.join(process.env.DIFF_DUMP, path.basename(file, '.qml'))
+            fs.mkdirSync(process.env.DIFF_DUMP, { recursive: true })
+            fs.writeFileSync(base + '.qt.txt', qtOut.join('\n') + '\n')
+            fs.writeFileSync(base + '.v5.txt', v5.join('\n') + '\n')
+        }
         let same = qtOut.length === v5.length && qtOut.every((l, i) => l === v5[i])
         let name = path.basename(file) === 'Main.qml' && path.basename(path.dirname(file)) !== 'cases' ? path.basename(path.dirname(file)) + '/' : path.basename(file)
         console.log((same ? 'same    ' : 'DIFFERS ') + name + ' (' + qtOut.length + ' lines)')

@@ -271,6 +271,11 @@ protected:
 	virtual QJsonObject ExportObject(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const;
 
 	virtual bool ConvertObject(const istd::IChangeable& source, istd::IChangeable& target, QString& errorMessage) const;
+	/**
+		Prepare an imported object for the collection of the tenant of the request, after it is converted and before it is checked and inserted.
+		The default implementation accepts the object unchanged.
+	*/
+	virtual bool PrepareImportedObject(const imtgql::CGqlRequest& gqlRequest, istd::IChangeable& object, QString& errorMessage) const;
 	virtual int GetObjectTypeIdIndex(const QByteArray& typeId) const;
 	virtual int GetMimeTypeIndex(const QString& mimeType) const;
 	virtual QString GetExtensionFromMimeType(const imtbase::CMimeType& mimeType) const;
@@ -473,6 +478,11 @@ protected:
 
 	QByteArray ExtractObjectIdFromGetObjectTypeIdGqlRequest(const imtgql::CGqlRequest& gqlRequest) const;
 	QByteArray ExtractObjectIdFromGetObjectDataGqlRequest(const imtgql::CGqlRequest& gqlRequest) const;
+	/**
+		Create the context of inserting a new object: by the operation context controller if it is set, otherwise from the request.
+		The context names the tenant the new object belongs to. The returned pointer is owned by the caller.
+	*/
+	imtbase::IOperationContext* CreateInsertOperationContext(const imtgql::CGqlRequest& gqlRequest, const QByteArray& objectId, const istd::IChangeable* objectPtr) const;
 
 	// reimplemented (icomp::CComponentBase)
 	virtual void OnComponentCreated() override;

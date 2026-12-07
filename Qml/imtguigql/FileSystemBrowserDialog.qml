@@ -648,9 +648,7 @@ Dialog {
 		getEntriesInput.m_extensionFilter = root.extensionFilter
 		getEntriesInput.m_sortBy = root.sortByToSdl()
 		getEntriesInput.m_sortAscending = root.sortAscending
-		// Sent only when asked for: a server of an older version does not know the field
-		if (root.showFolderSizes)
-			getEntriesInput.m_folderSizes = true
+		getEntriesInput.m_folderSizes = root.showFolderSizes
 	}
 
 	// ─── Loading ────────────────────────────────────────────────────────────
