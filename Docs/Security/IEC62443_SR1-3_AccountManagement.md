@@ -44,6 +44,8 @@ its current state and the rest of the request is applied.
   enabled one.
 - `imtauthgql::CUserControllerComp::OnRegisterUser` — self-registration always creates an enabled
   account, regardless of what the (unauthenticated) request sends.
+  The account is stored only after `ConfirmRegistration` with the code sent to its e-mail
+  (see [EmailVerification.md](EmailVerification.md)).
 
 Ignoring the field rather than refusing the request matters: the administration UI does not fill it
 for a non-superuser, so it arrives as `enabled: false`, and refusing it left non-superusers unable to

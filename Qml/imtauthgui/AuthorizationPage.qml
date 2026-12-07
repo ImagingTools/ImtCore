@@ -31,6 +31,8 @@ Rectangle {
 
 	// The password was right and the server asks for the code of the second factor
 	property bool isMfaStep: false;
+	// The code of a new account is asked in its own dialog, one at a time
+	property bool isRegistrationConfirmationOpen: false;
 
 	signal login(string login, string password)
 	signal registerUser(var userData)
@@ -77,7 +79,7 @@ Rectangle {
 	}
 
 	function onLocalizationChanged(language){
-		titleLogin.text = qsTr("Username")
+		titleLogin.text = qsTr("Username or e-mail")
 	}
 
 	onVisibleChanged: {
@@ -369,7 +371,7 @@ Rectangle {
 				font.family: Style.fontFamilyBold;
 				font.pixelSize: Style.fontSizeM;
 
-				text: qsTr("Username");
+				text: qsTr("Username or e-mail");
 
 				Loader{
 					id: titleDecoratorLoader1;
@@ -388,7 +390,7 @@ Rectangle {
 				height: Style.controlHeightM;
 
 				readOnly: authPageContainer.isAuthenticating;
-				placeHolderText: qsTr("Enter your username");
+				placeHolderText: qsTr("Enter your username or e-mail");
 				KeyNavigation.tab: passwordTextInput;
 				KeyNavigation.backtab: passwordTextInput;
 
@@ -885,6 +887,14 @@ Rectangle {
 					registerDialog.finished(Enums.close);
 				}
 
+				function onRegistrationConfirmationRequired(registrationId){
+					registerDialog.buttons.setButtonState(Enums.save, true);
+					if (!authPageContainer.isRegistrationConfirmationOpen){
+						authPageContainer.isRegistrationConfirmationOpen = true;
+						ModalDialogManager.openDialog(confirmRegistrationDialogComp, {"registrationId": registrationId, "userData": userDataModel});
+					}
+				}
+
 				function onRegisterFailed(message, violatedRules){
 					registerDialog.buttons.setButtonState(Enums.save, true);
 					let fallback = message !== "" ? message : qsTr("Unable to register the user");
@@ -964,6 +974,99 @@ Rectangle {
 
 					registerDialog.buttons.setButtonState(Enums.save, false);
 					authPageContainer.registerUser(userDataModel)
+				}
+			}
+		}
+	}
+
+	// The account is created only when the code sent to its e-mail is entered
+	Component {
+		id: confirmRegistrationDialogComp;
+		Dialog {
+			id: confirmRegistrationDialog;
+			width: Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXL, Style.sizeHintXL);
+			title: qsTr("Confirm your e-mail");
+			canMove: false;
+			notClosingButtons: Enums.save;
+
+			property string registrationId: "";
+			property var userData: null;
+			property string code: "";
+
+			Connections {
+				target: AuthorizationController;
+
+				function onRegistrationConfirmationRequired(registrationId){
+					confirmRegistrationDialog.registrationId = registrationId;
+				}
+
+				function onRegistrationConfirmationFailed(message){
+					confirmRegistrationDialog.buttons.setButtonState(Enums.save, true);
+					PopupManager.addErrorMessage(message !== "" ? message : qsTr("Unable to confirm the e-mail"), true, "ConfirmRegistrationError");
+				}
+
+				function onRegisterSuccessfully(){
+					confirmRegistrationDialog.finished(Enums.close);
+				}
+			}
+
+			Component.onCompleted: {
+				addButton(Enums.save, qsTr("Confirm"), false);
+				addButton(Enums.close, qsTr("Close"), true);
+			}
+
+			contentComp: Component {
+				Item {
+					width: confirmRegistrationDialog.width;
+					height: codeGroup.height + 2 * Style.marginL;
+
+					GroupElementView {
+						id: codeGroup;
+
+						anchors.top: parent.top;
+						anchors.topMargin: Style.marginL;
+						anchors.left: parent.left;
+						anchors.leftMargin: Style.marginXL;
+						anchors.right: parent.right;
+						anchors.rightMargin: Style.marginXL;
+
+						TextInputElementView {
+							id: codeInput;
+							objectName: "RegistrationCodeInput";
+							name: qsTr("Code");
+							placeHolderText: qsTr("Enter the code");
+							description: qsTr("A code was sent to the e-mail of the new account. The account is created when you enter it.");
+
+							Component.onCompleted: {
+								codeInput.forceActiveFocus();
+							}
+
+							onTextChanged: {
+								confirmRegistrationDialog.code = codeInput.text;
+								confirmRegistrationDialog.setButtonEnabled(Enums.save, codeInput.text !== "");
+							}
+						}
+
+						ButtonElementView {
+							id: resendButton;
+							name: qsTr("Send the code again");
+							text: qsTr("Send");
+
+							onClicked: {
+								AuthorizationController.registerUser(confirmRegistrationDialog.userData);
+							}
+						}
+					}
+				}
+			}
+
+			onFinished: {
+				if (buttonId === Enums.save){
+					confirmRegistrationDialog.buttons.setButtonState(Enums.save, false);
+					AuthorizationController.confirmRegistration(confirmRegistrationDialog.registrationId, confirmRegistrationDialog.code);
+				}
+				else{
+					authPageContainer.isRegistrationConfirmationOpen = false;
 				}
 			}
 		}
