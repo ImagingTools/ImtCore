@@ -271,11 +271,10 @@ The imtlicgql module provides GraphQL API access to imtlic functionality:
 - Converts between GraphQL representations and imtlic objects
 - Provides web-based license management interface
 
-### With imtlicdb Module
-The imtlicdb module provides database persistence for imtlic objects:
-- Stores Products, Features, Licenses in PostgreSQL
-- JSON document-based storage with SQL queries
-- Implements provider interfaces for data access
+### Persistence
+imtlic objects are stored by the document delegates of imtdb:
+- Products, Features and Licenses are JSON documents of document tables
+- The product catalog is stored by `imtauthdb::CProductCatalogDatabaseDelegateComp`
 
 ### With Client Applications
 Applications integrate imtlic for license enforcement:
@@ -351,7 +350,6 @@ make
 ## Related Modules
 
 - **imtlicgql**: GraphQL API layer for web-based licensing
-- **imtlicdb**: Database persistence layer for PostgreSQL
 - **imtbase**: Base collection and object infrastructure
 - **imtdb**: Database framework with SQL/JSON support
 

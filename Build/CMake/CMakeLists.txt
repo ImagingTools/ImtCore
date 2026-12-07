@@ -267,7 +267,6 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_subdirectory("${INCLUDE_DIR}/imthttp/CMake"		"${AUX_INCLUDE_DIR}/imthttp")
 		add_subdirectory("${INCLUDE_DIR}/imtgql/CMake"		"${AUX_INCLUDE_DIR}/imtgql")
 		add_subdirectory("${INCLUDE_DIR}/imthypedb/CMake"	"${AUX_INCLUDE_DIR}/imthypedb")
-		add_subdirectory("${INCLUDE_DIR}/imtlicdb/CMake"	"${AUX_INCLUDE_DIR}/imtlicdb")
 		add_subdirectory("${INCLUDE_DIR}/imtrest/CMake"		"${AUX_INCLUDE_DIR}/imtrest")
 
 		add_subdirectory("${INCLUDE_DIR}/imtauthgql/CMake" "${AUX_INCLUDE_DIR}/imtauthgql")
@@ -485,9 +484,6 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 			add_subdirectory("${IMPL_DIR}/ImtGqlPck/CMake" "${AUX_INCLUDE_DIR}/ImtGqlPck")
 			add_dependencies(ImtGqlPck imtbase imtrest imtgql)
 
-			add_subdirectory("${IMPL_DIR}/ImtLicenseDbPck/CMake" "${AUX_INCLUDE_DIR}/ImtLicenseDbPck")
-			add_dependencies(ImtLicenseDbPck imtbase imtdb imtlicdb)
-
 			add_subdirectory("${IMPL_DIR}/ImtLicenseGqlPck/CMake" "${AUX_INCLUDE_DIR}/ImtLicenseGqlPck")
 			add_dependencies(ImtLicenseGqlPck imtbase imtlic imtdb imtlicgql)
 
@@ -608,9 +604,6 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 
 			add_subdirectory("${TESTS_DIR}/ObjectCollectionTest/CMake" "${AUX_INCLUDE_DIR}/ObjectCollectionTest")
 			add_dependencies(ImtCoreObjectCollectionTest imtbase imtaccount imtauth imtdb imttest)
-
-			add_subdirectory("${TESTS_DIR}/StructureTest/CMake" "${AUX_INCLUDE_DIR}/StructureTest")
-			add_dependencies(StructureTest imtbase imtaccount imtauth imtdb imttest)
 
 			add_subdirectory("${INCLUDE_DIR}/imtrest/Test/CMake" "${AUX_INCLUDE_DIR}/imtrest/Test")
 			add_dependencies(imtrestTest imtrest)

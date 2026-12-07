@@ -72,6 +72,6 @@ private:
 };
 
 
-} // namespace imtlicdb
+} // namespace imttest
 
 

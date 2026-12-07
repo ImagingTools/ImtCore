@@ -350,7 +350,7 @@
 	           ├─> Create IFeatureInfo objects via factory
 	           ├─> Validate product structure
 	           └─> imtlic: CProductControllerComp
-	               └─> imtlicdb: CProductsDatabaseDelegateComp
+	               └─> imtdb: document delegate of the product collection
 	                   └─> PostgreSQL: INSERT product JSON document
 	                   <── Product ID
 	               <── IProductInfo object
@@ -367,7 +367,7 @@
 	       └─> imtlicgql: CFeatureCollectionControllerComp
 	           ├─> Parse query parameters (filters, pagination)
 	           └─> imtlic: CFeatureInfoProviderComp
-	               └─> imtlicdb: CFeatureDatabaseDelegateComp
+	               └─> imtdb: document delegate of the feature collection
 	                   └─> PostgreSQL: SELECT features WHERE ...
 	                   <── Feature JSON documents
 	               <── IFeatureInfo objects
@@ -437,16 +437,16 @@
 	- File upload/download handling
 	- WebSocket connections (for subscriptions)
 	
-	\subsection integration_imtlicdb Integration with imtlicdb (Database Layer)
+	\subsection integration_imtdb Integration with imtdb (Database Layer)
 	
 	**Indirect Integration:**
 	- imtlicgql calls imtlic components
-	- imtlic components delegate to imtlicdb
-	- No direct imtlicdb references in imtlicgql
+	- The collections of imtlic objects are stored by the document delegates of imtdb
+	- No direct database references in imtlicgql
 	
 	**Data Flow:**
 	```
-	imtlicgql (GraphQL) → imtlic (Domain) → imtlicdb (Persistence) → PostgreSQL
+	imtlicgql (GraphQL) → imtlic (Domain) → imtdb (Persistence) → PostgreSQL
 	```
 	
 	\subsection integration_clients Integration with Client Applications
@@ -509,7 +509,6 @@
 	- **API Examples**: Sample queries and mutations
 	
 	\see imtlic For core licensing domain model
-	\see imtlicdb For database persistence layer
 	\see imtservergql For GraphQL framework infrastructure
 	\ingroup LicenseManagement
 */

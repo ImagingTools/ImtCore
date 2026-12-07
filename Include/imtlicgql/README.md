@@ -251,7 +251,7 @@ subscription {
            ├─> Create IFeatureInfo objects
            ├─> Validate product structure
            └─> imtlic: CProductControllerComp
-               └─> imtlicdb: Save to database
+               └─> imtdb: Save to database
                <── Product ID
            <── IProductInfo object
        <── GraphQL response
@@ -265,7 +265,7 @@ subscription {
        └─> imtlicgql: CFeatureCollectionControllerComp
            ├─> Parse filters and pagination
            └─> imtlic: CFeatureInfoProviderComp
-               └─> imtlicdb: Query features
+               └─> imtdb: Query features
                <── IFeatureInfo objects
            ├─> Convert to GraphQL representation
            └─> Apply pagination
@@ -474,7 +474,7 @@ make
 ## Related Modules
 
 - **imtlic**: Core licensing domain model
-- **imtlicdb**: Database persistence layer
+- **imtdb**: Database persistence (document delegates)
 - **imtservergql**: GraphQL server framework
 - **imtgql**: GraphQL request handling
 

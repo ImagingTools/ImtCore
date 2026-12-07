@@ -309,7 +309,6 @@ The ImtCore framework consists of multiple libraries. Include relevant ones in y
 
 **Licensing:**
 - `imtlic` - Licensing framework
-- `imtlicdb` - Licensing database
 - `imtlicgui` - Licensing GUI
 - `imtlicgql` - Licensing GraphQL
 

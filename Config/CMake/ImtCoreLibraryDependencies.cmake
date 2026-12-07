@@ -122,7 +122,6 @@ declare_target_dependencies(imthypedb				imtdb imthype Qt${QT_VERSION_MAJOR}::Sq
 declare_target_dependencies(imthypegui				imtgui imthype Qt${QT_VERSION_MAJOR}::Widgets Qt${QT_VERSION_MAJOR}::Gui Qt${QT_VERSION_MAJOR}::Svg)
 declare_target_dependencies(imtimg					imtbase)
 declare_target_dependencies(imtlic					imtbase imtcrypt imtrest)
-declare_target_dependencies(imtlicdb				imtdb Qt${QT_VERSION_MAJOR}::Sql)
 declare_target_dependencies(imtlicgql				imtaccount imtguigql imtlicsdl imtwidgets)
 declare_target_dependencies(imtlicgui				imtaccount imtauth imtgui imtlic)
 declare_target_dependencies(imtlog					imtbase)

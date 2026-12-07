@@ -8,7 +8,7 @@
 4. [Module Details](#module-details)
    - [imtlic - Licensing Core](#imtlic---licensing-core)
    - [imtlicgql - GraphQL Interface](#imtlicgql---graphql-interface)
-   - [imtlicdb - Database Layer](#imtlicdb---database-layer)
+   - [Persistence (imtdb)](#persistence-imtdb)
 5. [Design Patterns](#design-patterns)
 6. [Data Flow](#data-flow)
 7. [Key Concepts](#key-concepts)
@@ -58,12 +58,8 @@ The ImtCore licensing system is a comprehensive, three-layer architecture for ma
                          │ Data Access
                          ▼
 ┌─────────────────────────────────────────────────────────────┐
-│                   imtlicdb Module                            │
+│                 imtdb Document Delegates                     │
 │              Database Persistence Layer                      │
-│  ┌──────────────┐  ┌─────────────┐  ┌──────────────┐       │
-│  │   License    │  │   Product   │  │   Feature    │       │
-│  │   Delegate   │  │   Delegate  │  │   Delegate   │       │
-│  └──────────────┘  └─────────────┘  └──────────────┘       │
 └────────────────────────┬────────────────────────────────────┘
                          │ SQL/JSON
                          ▼
@@ -106,7 +102,7 @@ The ImtCore licensing system is a comprehensive, three-layer architecture for ma
 
 ---
 
-### Layer 3: Database Persistence (imtlicdb)
+### Layer 3: Database Persistence (imtdb)
 
 **Responsibility:** Persist and retrieve licensing data from database
 
@@ -288,82 +284,12 @@ Handle individual object CRUD operations.
 
 ---
 
-### imtlicdb - Database Layer
+### Persistence (imtdb)
 
 #### Purpose
-Database persistence layer for licensing data using PostgreSQL with JSON documents.
-
-#### Key Abstractions
-
-**Database Delegates (3 Components):**
-
-1. **CLicenseDatabaseDelegateComp**
-   - SQL queries for license retrieval
-   - License filtering by ID and text search
-   - Metadata extraction from JSON documents
-   - Product reference validation
-
-2. **CProductsDatabaseDelegateComp**
-   - SQL queries for product retrieval
-   - Product filtering by ID, category, text search
-   - Metadata extraction from JSON documents
-   - Creation date tracking via revision history
-
-3. **CFeatureDatabaseDelegateComp**
-   - SQL queries for feature retrieval
-   - Feature metadata extraction
-   - Feature name and ID indexing
-
-#### Database Schema (JSON Documents)
-
-**Licenses Table:**
-```json
-{
-  "LicenseId": "string",
-  "LicenseName": "string",
-  "LicenseDescription": "string",
-  "ProductId": "string",
-  "Features": [...],
-  "Metadata": {...}
-}
-```
-
-**Products Table:**
-```json
-{
-  "ProductId": "string",
-  "ProductName": "string",
-  "ProductDescription": "string",
-  "CategoryId": "string",
-  "Features": [...],
-  "Metadata": {...}
-}
-```
-
-**Features:**
-```json
-{
-  "FeatureId": "string",
-  "FeatureName": "string",
-  "FeatureDescription": "string",
-  "Optional": boolean,
-  "Permission": boolean,
-  "Dependencies": [...]
-}
-```
-
-#### SQL Capabilities
-- **Base Selection Query**: Active records with JSON document retrieval
-- **ID Filtering**: Exact match on primary keys
-- **Text Search**: ILIKE-based full-text search on names/descriptions
-- **Join Queries**: Product references in licenses
-- **Historical Data**: Revision-based time travel (RevisionNumber=1 for creation date)
-
-#### Integration with imtdb
-- Inherits from `CSqlJsonDatabaseDelegateComp`
-- Uses PostgreSQL JSON operators (`->`, `->>`)
-- Leverages imtdb transaction management
-- Uses imtdb metadata infrastructure
+The licensing objects are stored by the document delegates of imtdb, which keep every object as a JSON document with revisions.
+The product catalog is stored by `imtauthdb::CProductCatalogDatabaseDelegateComp`.
+No licensing-specific database module exists.
 
 ---
 
@@ -424,7 +350,7 @@ Database delegates override base class methods:
 1. Client Request (GraphQL)
    └─> imtlicgql: CLicenseCollectionControllerComp
        └─> imtlic: CLicenseControllerComp (validation)
-           └─> imtlicdb: CLicenseDatabaseDelegateComp
+           └─> imtdb: document delegate of the license collection
                └─> PostgreSQL: INSERT license instance
                <── License record
            <── ILicenseInstance object
@@ -438,7 +364,7 @@ Database delegates override base class methods:
 1. Client Request (GraphQL)
    └─> imtlicgql: CFeatureCollectionControllerComp
        └─> imtlic: CFeatureInfoProviderComp
-           └─> imtlicdb: CFeatureDatabaseDelegateComp
+           └─> imtdb: document delegate of the feature collection
                └─> PostgreSQL: SELECT features WHERE...
                <── Feature records (JSON)
            <── IFeatureInfo objects
@@ -454,7 +380,7 @@ Database delegates override base class methods:
        └─> imtlic: CProductControllerComp
            ├─> Validate product definition
            ├─> Create feature objects
-           └─> imtlicdb: CProductsDatabaseDelegateComp
+           └─> imtauthdb: CProductCatalogDatabaseDelegateComp
                └─> PostgreSQL: INSERT product + features
                <── Product ID
            <── IProductInfo object
@@ -543,7 +469,7 @@ The ImtCore licensing system is a well-architected, three-layer solution:
 
 1. **imtlic** - Domain model with rich business logic
 2. **imtlicgql** - GraphQL API with modern web integration
-3. **imtlicdb** - PostgreSQL persistence with JSON flexibility
+3. **imtdb** - persistence through the document delegates
 
 The architecture supports:
 - Flexible feature-based licensing
