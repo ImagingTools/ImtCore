@@ -18,13 +18,20 @@ TestCase {
 		property var stoppedIds: []
 		// The codes the next starts are refused with, one each
 		property var refusalCodes: []
+		// Raised by every test; a connection of an earlier test still delivering its frames is ignored
+		property int generation: 0
 
 		listen: true
 		port: 0
 
 		onClientConnected: {
 			server.connection = webSocket
+			let generation = server.generation
 			webSocket.onTextMessageReceived.connect(function(message){
+				if (generation !== server.generation){
+					return
+				}
+
 				let request = JSON.parse(message)
 				let types = server.receivedTypes
 				types.push(request.type)
@@ -111,6 +118,7 @@ TestCase {
 	}
 
 	function init(){
+		server.generation++
 		server.connection = null
 		server.receivedTypes = []
 		server.stoppedIds = []

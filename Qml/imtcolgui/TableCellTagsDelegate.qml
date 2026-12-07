@@ -2,7 +2,6 @@ import QtQuick 2.12
 import Acf 1.0
 import com.imtcore.imtqml 1.0
 import imtcontrols 1.0
-import imttagTagsSdl 1.0
 
 /*!
 	\qmltype TableCellTagsDelegate
@@ -12,7 +11,8 @@ import imttagTagsSdl 1.0
 
 	Reads the \c tags list ({ id, name, color, isSystem }) that a collection controller with a
 	\c TagInfoProvider adds to every list item. A row without tags looks exactly like
-	TableCellTextDelegate. CollectionView puts it into its first column.
+	TableCellTextDelegate. CollectionView puts it into the "tags" column, or into its first
+	text column when there is none.
 */
 TableCellDelegateBase {
 	id: tagsCell
@@ -21,6 +21,10 @@ TableCellDelegateBase {
 
 	//! Emitted when the cross of a chip is clicked.
 	signal tagRemoveRequested(string entityId, string tagId)
+
+	ItemTagsReader {
+		id: itemTagsReader
+	}
 
 	property var cellTags: []
 	property bool tagsRemovable: true
@@ -179,30 +183,7 @@ TableCellDelegateBase {
 			moreTooltip.closeTooltip()
 		}
 
-		var tags = []
-		if (tagsCell.table && tagsCell.table.elements && tagsCell.rowIndex >= 0){
-			// The native client returns a nested list only through getTreeItemModel(), getData() gives
-			// no model there. JQML returns the nested model from getData(), so it is the fallback.
-			var elements = tagsCell.table.elements
-			var tagsModel = null
-			if (elements.getTreeItemModel){
-				tagsModel = elements.getTreeItemModel("tags", tagsCell.rowIndex)
-			}
-			if (!tagsModel){
-				tagsModel = elements.getData("tags", tagsCell.rowIndex)
-			}
-			var count = tagsModel && tagsModel.getItemsCount ? tagsModel.getItemsCount() : 0
-			for (var i = 0; i < count; i++){
-				tags.push({
-					id: String(tagsModel.getData(TagDataTypeMetaInfo.s_id, i) || ""),
-					name: String(tagsModel.getData(TagDataTypeMetaInfo.s_name, i) || ""),
-					color: String(tagsModel.getData(TagDataTypeMetaInfo.s_color, i) || "ededed"),
-					isSystem: tagsModel.getData(TagDataTypeMetaInfo.s_isSystem, i) === true
-				})
-			}
-		}
-
-		tagsCell.cellTags = tags
+		tagsCell.cellTags = tagsCell.table ? itemTagsReader.readTags(tagsCell.table.elements, tagsCell.rowIndex) : []
 	}
 
 	// The base delegate emits reused() only when "ok" changes. The native client can create the cell

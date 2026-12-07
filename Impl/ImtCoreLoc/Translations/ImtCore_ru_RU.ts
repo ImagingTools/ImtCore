@@ -16478,6 +16478,14 @@
     </message>
 </context>
 <context>
+    <name>MetaInfo</name>
+    <message>
+        <location filename="../../../Qml/imtcolgui/MetaInfo.qml" line="+152"/>
+        <source>Tags</source>
+        <translation>Теги</translation>
+    </message>
+</context>
+<context>
     <name>MetaInfoListDelegate</name>
     <message>
         <location filename="../../../Qml/imtcolgui/MetaInfoListDelegate.qml" line="+157"/>
