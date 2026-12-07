@@ -16,6 +16,10 @@ Rectangle {
 	property bool contentVisible: true;
 	
 	property var registeredViewDelegates: ({})
+	property bool tagsRemovable: true
+
+	//! A cross of a tag chip in the panel was clicked.
+	signal tagRemoveRequested(string tagId)
 
 	Component.onCompleted: {
 		registerViewDelegate("Date", metaInfoViewDateDelegateComp)
@@ -24,6 +28,7 @@ Rectangle {
 		registerViewDelegate("StringList", metaInfoViewStringListDelegateComp)
 		registerViewDelegate("ByteArrayList", metaInfoViewStringListDelegateComp)
 		registerViewDelegate("TextList", metaInfoViewListDelegateComp)
+		registerViewDelegate("Tags", metaInfoViewTagsDelegateComp)
 	}
 	
 	function startLoading(){
@@ -55,6 +60,12 @@ Rectangle {
 	Component {
 		id: metaInfoViewStringListDelegateComp
 		MetaInfoStringListDelegate {
+		}
+	}
+
+	Component {
+		id: metaInfoViewTagsDelegateComp
+		MetaInfoTagsDelegate {
 		}
 	}
 
