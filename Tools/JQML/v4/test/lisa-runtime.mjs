@@ -526,6 +526,17 @@ const checks = {
 		assert.equal(engine.changeHandlers.some((h) => h.item === root.view), false);
 	},
 
+	'TreeItemModel reads a missing key or row as undefined, as the C++ model'() {
+		new Engine();
+		const model = new TreeItemModel();
+		model.createFromJson([{ name: 'a', empty: '' }]);
+		assert.equal(model.getData('name'), 'a');
+		assert.equal(model.getData('empty'), '');
+		assert.strictEqual(model.getData('classDeltaE'), undefined);
+		assert.strictEqual(model.getData('name', 5), undefined);
+		assert.strictEqual(model.getTreeItemModel('classDeltaE'), null);
+	},
+
 	'nested TreeItemModel roles expose getData through every delegate access path'() {
 		new Engine();
 		const model = new TreeItemModel();

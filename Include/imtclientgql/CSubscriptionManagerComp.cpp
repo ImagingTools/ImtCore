@@ -98,7 +98,8 @@ void InsertContextHeaders(const imtgql::IGqlContext& context, QJsonObject& heade
 // public methods
 
 CSubscriptionManagerComp::CSubscriptionManagerComp()
-	:m_accessTokenObserver(*this)
+	:m_accessTokenObserver(*this),
+	m_serverCredentialObserver(*this)
 {
 }
 
@@ -211,7 +212,17 @@ bool CSubscriptionManagerComp::UnregisterSubscription(
 		}
 
 		if (foundIt->m_clients.isEmpty()){
-			SubscriptionUnregister(foundIt->m_request, subscriptionId);
+			// The server knows the subscription once it is sent over the connection, unless it refused it.
+			// Not for the subscriptions routed to the clients of this server (RequestManager): their WebSocket client
+			// does not handle a stop, and one sent to a client gone offline would only be reported as an error.
+			// Sent under the lock, like every frame of a subscription: it cannot overtake a "start" of ReregisterSubscriptions().
+			const bool isKnownToServer = m_subscriptionSenderCompPtr.IsValid()
+						&& foundIt->m_isRegistrationSent
+						&& foundIt->m_status != IGqlSubscriptionClient::SS_REFUSED;
+			if (isKnownToServer){
+				SubscriptionUnregister(foundIt->m_request, subscriptionId);
+			}
+
 			m_registeredClients.erase(foundIt);
 		}
 	}
@@ -404,7 +415,14 @@ imtrest::ConstResponsePtr CSubscriptionManagerComp::ProcessRequest(const imtrest
 					SendErrorMessage(0, QStringLiteral("The server refused the subscription '%1': %2").arg(QString::fromUtf8(commandId), QString::fromUtf8(body)), QStringLiteral("CSubscriptionManagerComp"));
 				}
 				UpdateCustomerSubscriptionStatuses(subscriptionId, QString::fromUtf8(body));
-				ScheduleRefusedRetry();
+
+				// Ended for a change of the access, as the web client does: started again at once, a refusal then waits for the retry
+				if (code == imtservergql::s_subscriptionPermissionsChangedCode){
+					RetryRefusedSubscriptions(subscriptionId);
+				}
+				else{
+					ScheduleRefusedRetry();
+				}
 
 				return imtrest::ConstResponsePtr();
 			}
@@ -733,6 +751,10 @@ void CSubscriptionManagerComp::OnComponentCreated()
 	if (m_accessTokenProviderModelCompPtr.IsValid()){
 		m_accessTokenProviderModelCompPtr->AttachObserver(&m_accessTokenObserver);
 	}
+
+	if (m_serverCredentialModelCompPtr.IsValid()){
+		m_serverCredentialModelCompPtr->AttachObserver(&m_serverCredentialObserver);
+	}
 }
 
 
@@ -768,10 +790,14 @@ void CSubscriptionManagerComp::ScheduleRefusedRetry() const
 }
 
 
-void CSubscriptionManagerComp::RetryRefusedSubscriptions() const
+void CSubscriptionManagerComp::RetryRefusedSubscriptions(const QByteArray& subscriptionId) const
 {
 	QMutexLocker locker(&m_registeredClientsMutex);
 	for (auto it = m_registeredClients.begin(); it != m_registeredClients.end(); ++it){
+		if (!subscriptionId.isEmpty() && it.key() != subscriptionId){
+			continue;
+		}
+
 		if (it->m_status == IGqlSubscriptionClient::SS_REFUSED && !it->m_isRefusedForCredentials){
 			it->m_status = IGqlSubscriptionClient::SS_IN_REGISTRATION;
 			it->m_isRegistrationSent = SubscriptionRegister(it->m_request, it.key());
@@ -787,6 +813,9 @@ void CSubscriptionManagerComp::ReregisterSubscriptions() const
 		// Queue both frames while holding the registry lock so a final stop cannot
 		// overtake the new start and leave an untracked subscription on the server.
 		SubscriptionUnregister(it->m_request, it.key());
+		// The new "start" is under way, as in RetryRefusedSubscriptions(): a subscription refused before is known to
+		// the server again, and the last client that leaves before the answer stops it (UnregisterSubscription)
+		it->m_status = IGqlSubscriptionClient::SS_IN_REGISTRATION;
 		it->m_isRegistrationSent = SubscriptionRegister(it->m_request, it.key());
 	}
 }

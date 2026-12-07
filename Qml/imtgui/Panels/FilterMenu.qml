@@ -66,6 +66,18 @@ ControlBase {
         filtersModel.append({id: filterId, comp:filterDelegateComp})
     }
 
+    // Registers the delegate right after the one with afterFilterId; at the end if there is no such one
+    function registerFieldFilterDelegateAfter(filterId, filterDelegateComp, afterFilterId){
+        for (let i = 0; i < filtersModel.count; i++){
+            if (filtersModel.get(i).id === afterFilterId){
+                filtersModel.insert(i + 1, {id: filterId, comp:filterDelegateComp})
+                return
+            }
+        }
+
+        filtersModel.append({id: filterId, comp:filterDelegateComp})
+    }
+
     function removeFieldFilterDelegate(filterId){
         for (let i = 0; i < filtersModel.count; i++){
             if (filtersModel.get(i).id === filterId){

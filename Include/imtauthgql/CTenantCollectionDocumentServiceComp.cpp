@@ -268,8 +268,9 @@ sdl::V1_0::imtauth::CTenantData CTenantCollectionDocumentServiceComp::OnGetTenan
 	}
 	response.isSystemTenant = (tenantPtr->GetTenantId() == imtauth::GetSystemTenantId());
 
-	// Only the creator edits the scope; the owner and the members read it.
-	response.canEditTenantPermissions = tenantId.isEmpty() || isCreator;
+	// The creator, the superuser and the owner of a sub-organization edit the scope; the others read it.
+	response.canEditTenantPermissions = tenantId.isEmpty()
+				|| imtauth::IsTenantPermissionScopeEditor(tenantPtr->GetCreatorId(), tenantPtr->GetOwnerId(), tenantPtr->GetParentTenantId(), userObjectId, isSystemAdmin);
 	if (*response.canEditTenantPermissions && !parentTenantId.isEmpty() && m_tenantManagerCompPtr.IsValid()){
 		response.parentTenantPermissions.Emplace().FromList(m_tenantManagerCompPtr->GetTenantPermissions(parentTenantId));
 	}
@@ -427,10 +428,12 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 			if (!CheckTenantPermissionsChange(
 						*m_tenantManagerCompPtr,
 						tenantPtr->GetCreatorId(),
+						tenantPtr->GetOwnerId(),
 						tenantPtr->GetParentTenantId(),
 						currentPermissions,
 						newPermissions,
 						contextUserId,
+						access.isSystemAdmin,
 						errorMessage)){
 				return response;
 			}

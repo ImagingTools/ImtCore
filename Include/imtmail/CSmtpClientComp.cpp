@@ -244,12 +244,9 @@ QString CSmtpClientComp::GetHost() const
 int CSmtpClientComp::GetPort() const
 {
 	if (m_portParamCompPtr.IsValid()){
-		QString portStr = m_portParamCompPtr->GetText();
-
-		bool ok = false;
-		int port = portStr.toInt(&ok);
-		if (ok){
-			return port;
+		const imath::CVarVector values = m_portParamCompPtr->GetValues();
+		if (values.GetElementsCount() > 0){
+			return qRound(values[0]);
 		}
 	}
 

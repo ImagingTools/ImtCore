@@ -45,10 +45,11 @@
 #include <imtauthgql/CServerTokenControllerComp.h>
 #include <imtauthgql/CProductPermissionCatalogComp.h>
 #include <imtauthgql/CAuthorizationServerProductInfoComp.h>
-#include <imtauthgql/CRemoteServerTokenIssuerComp.h>
+#include <imtauthgql/CRemoteSessionComp.h>
 #include <imtauthgql/CPublishedPermissionsProviderComp.h>
 #include <imtauthgql/CConnectedProductCollectionControllerComp.h>
 #include <imtauthgql/CTenantDirectoryCollectionControllerComp.h>
+#include <imtauthgql/CServerInstanceCollectionControllerComp.h>
 #include <imtauthgql/CConnectedProductCollectionDocumentServiceComp.h>
 #include <imtauthgql/CClientRequestPersonalAccessTokenManagerComp.h>
 #include <imtauthgql/CExternalLoginCallbackServletComp.h>
@@ -127,10 +128,11 @@ typedef imtauthgql::CPersonalAccessTokenControllerComp PersonalAccessTokenContro
 typedef imtauthgql::CServerTokenControllerComp ServerTokenController;
 typedef imtauthgql::CProductPermissionCatalogComp ProductPermissionCatalog;
 typedef imtauthgql::CAuthorizationServerProductInfoComp AuthorizationServerProductInfo;
-typedef imtauthgql::CRemoteServerTokenIssuerComp RemoteServerTokenIssuer;
+typedef icomp::TModelCompWrap<imtauthgql::CRemoteSessionComp> RemoteSession;
 typedef imtauthgql::CPublishedPermissionsProviderComp PublishedPermissionsProvider;
 typedef imtauthgql::CConnectedProductCollectionControllerComp ConnectedProductCollectionController;
 typedef imtauthgql::CTenantDirectoryCollectionControllerComp TenantDirectoryCollectionController;
+typedef imtauthgql::CServerInstanceCollectionControllerComp ServerInstanceCollectionController;
 typedef imtauthgql::CConnectedProductCollectionDocumentServiceComp ConnectedProductCollectionDocumentService;
 typedef icomp::TModelCompWrap<imtauthgql::CClientRequestPersonalAccessTokenManagerComp> ClientRequestPersonalAccessTokenManager;
 typedef imtauthgql::CExternalLoginCallbackServletComp ExternalLoginCallbackServlet;

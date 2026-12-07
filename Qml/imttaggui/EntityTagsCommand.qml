@@ -12,7 +12,8 @@ import imtgui 1.0
 
 	The server side of the command is ImtTagVoce/AssignTagsCommand in the view's command list.
 	In a collection view the command works on the selected objects; an editor sets \c entityIds
-	to its saved document. The command is enabled while there is something to tag.
+	to its saved document. A cross on a tag chip in the collection table is handled here too:
+	the tag is removed from that row through \c itemTagRemoveRequested of the view. The command is enabled while there is something to tag.
 
 	\code
 	EntityTagsCommand {
@@ -59,14 +60,64 @@ Item {
 		}
 	}
 
+	//! The native client passes the selection as a list object that is not a JS array, which GraphQL rejects.
+	function toIdList(ids){
+		var result = []
+		if (ids){
+			for (var i = 0; i < ids.length; i++){
+				result.push(String(ids[i]))
+			}
+		}
+
+		return result
+	}
+
+	//! A document editor knows its document name, a collection view keeps it in the row of the table.
+	function getEntityName(entityId){
+		var view = entityTagsCommandRoot.view
+		if (!view){
+			return ""
+		}
+
+		if (view.documentName !== undefined){
+			return String(view.documentName)
+		}
+
+		var elements = view.table ? view.table.elements : null
+		if (!elements){
+			return ""
+		}
+
+		for (var i = 0; i < elements.getItemsCount(); i++){
+			if (String(elements.getData("id", i)) === entityId){
+				var name = elements.getData("name", i)
+				if (name === undefined || name === null || name === ""){
+					name = elements.getData("mainText", i)
+				}
+
+				return name ? String(name) : ""
+			}
+		}
+
+		return ""
+	}
+
 	function openDialog(){
 		if (entityTagsCommandRoot.entityType === "" || entityTagsCommandRoot.entityIds.length === 0){
 			return
 		}
 
+		var ids = entityTagsCommandRoot.toIdList(entityTagsCommandRoot.entityIds)
+		var names = []
+		for (var i = 0; i < ids.length; i++){
+			var name = entityTagsCommandRoot.getEntityName(ids[i])
+			names.push(name !== "" ? name : ids[i])
+		}
+
 		ModalDialogManager.openDialog(entityTagsDialogComp, {
 			entityType: entityTagsCommandRoot.entityType,
-			entityIds: entityTagsCommandRoot.entityIds
+			entityIds: ids,
+			entityNames: names
 		})
 	}
 
@@ -91,8 +142,14 @@ Item {
 			}
 		}
 
+		function onItemTagRemoveRequested(entityId, tagId){
+			if (entityTagsCommandRoot.entityType !== ""){
+				removeTagEditor.removeTags(entityTagsCommandRoot.entityType, [entityId], [tagId])
+			}
+		}
+
 		function onSelectionChanged(selectedIds, selectedIndexes){
-			entityTagsCommandRoot.entityIds = selectedIds
+			entityTagsCommandRoot.entityIds = entityTagsCommandRoot.toIdList(selectedIds)
 		}
 	}
 
@@ -104,6 +161,22 @@ Item {
 		}
 	}
 
+	EntityTagsEditor {
+		id: removeTagEditor
+		context: entityTagsCommandRoot.context
+
+		onChanged: {
+			if (entityTagsCommandRoot.view && entityTagsCommandRoot.view.refreshMetaInfo){
+				entityTagsCommandRoot.view.refreshMetaInfo()
+			}
+			entityTagsCommandRoot.tagsChanged([])
+		}
+
+		onFailed: {
+			PopupManager.addErrorMessage(message)
+		}
+	}
+
 	Component {
 		id: entityTagsDialogComp
 
@@ -112,6 +185,9 @@ Item {
 			context: entityTagsCommandRoot.context
 
 			onTagsChanged: {
+				if (entityTagsCommandRoot.view && entityTagsCommandRoot.view.refreshMetaInfo){
+					entityTagsCommandRoot.view.refreshMetaInfo()
+				}
 				entityTagsCommandRoot.tagsChanged(entityTagsDialogItem.entityIds)
 			}
 		}

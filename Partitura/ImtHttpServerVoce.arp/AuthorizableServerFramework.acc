@@ -162,6 +162,9 @@
                     <AttributeInfo Id="RequestRateLimitExemptClients" Type="String[]" ExportId="RequestRateLimitExemptClients">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="RequestRateLimitExemptClientsParam" Type="Reference" ExportId="RequestRateLimitExemptClientsParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="RuntimeStatus" Type="Reference" ExportId="RuntimeStatus">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -178,6 +181,9 @@
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="TrustedProxies" Type="String[]" ExportId="TrustedProxies">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TrustedProxiesParam" Type="Reference" ExportId="TrustedProxiesParam">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                 </AttributeInfoMap>
@@ -248,6 +254,12 @@
                     <AttributeInfo Id="AuthenticationManager" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="AuthenticationManager"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="EnrollmentPollInterval" Type="Integer" ExportId="PumaEnrollmentPollInterval">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="InstanceNameParam" Type="Reference" ExportId="InstanceNameParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -264,6 +276,9 @@
                         <Data IsEnabled="true" Value="WebSocketServerFramework"/>
                     </AttributeInfo>
                     <AttributeInfo Id="RuntimeStatus" Type="Reference" ExportId="RuntimeStatus">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SecretStore" Type="Reference" ExportId="SecretStore">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="ServerConnectionInterface" Type="Reference" ExportId="PumaServerConnectionInterface">
@@ -386,6 +401,9 @@
                     <AttributeInfo Id="RequestRateLimitExemptClients" Type="String[]" ExportId="RequestRateLimitExemptClients">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="RequestRateLimitExemptClientsParam" Type="Reference" ExportId="RequestRateLimitExemptClientsParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="ServerTokenReceiver" Type="Reference" ExportId="ServerTokenReceiver">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -431,6 +449,9 @@
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="TrustedProxies" Type="String[]" ExportId="TrustedProxies">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TrustedProxiesParam" Type="Reference" ExportId="TrustedProxiesParam">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="WebServerConnectionInterface" Type="Reference" ExportId="ServerInterface">

@@ -561,12 +561,12 @@ int CJwtSessionControllerComp::GetRefreshTokenLifetime() const
 }
 
 
-int CJwtSessionControllerComp::GetLifetime(const iprm::ITextParam* paramPtr, int attributeValue)
+int CJwtSessionControllerComp::GetLifetime(const imeas::INumericValue* paramPtr, int attributeValue)
 {
 	if (paramPtr != nullptr){
-		bool isNumber = false;
-		const int value = paramPtr->GetText().trimmed().toInt(&isNumber);
-		if (isNumber && value >= 1){
+		const imath::CVarVector values = paramPtr->GetValues();
+		const int value = (values.GetElementsCount() > 0) ? qRound(values[0]) : 0;
+		if (value >= 1){
 			return value;
 		}
 	}

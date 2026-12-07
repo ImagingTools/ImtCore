@@ -59,7 +59,7 @@ QtObject {
 		? stateManager.tenantData.m_currentUserId === stateManager.tenantData.m_ownerId
 		: false
 
-	// The server decides who edits the permission scope: only the creator, the owner reads it
+	// The server decides who edits the permission scope: the creator, the superuser and the owner of a sub-organization
 	readonly property bool canEditTenantPermissions: stateManager.isNewTenant
 		|| (stateManager.tenantData ? stateManager.tenantData.m_canEditTenantPermissions === true : false)
 
@@ -84,6 +84,7 @@ QtObject {
 
 	readonly property bool canViewOrganizationRoles: stateManager.hasPermission("/OrganizationManagement/Roles/View")
 	readonly property bool canManageOrganizationRoles: stateManager.hasAnyPermission(["/OrganizationManagement/Roles/Edit/Change", "/OrganizationManagement/Roles/Edit/Remove", "/OrganizationManagement/Roles/Edit/Add"])
+	readonly property bool canCreateOrganizationRoles: stateManager.canViewOrganizationRoles && stateManager.hasPermission("/OrganizationManagement/Roles/Edit/Add")
 
 	readonly property bool canViewOrganizationGroups: stateManager.hasPermission("/OrganizationManagement/Groups/View")
 	readonly property bool canManageOrganizationGroups: stateManager.hasAnyPermission(["/OrganizationManagement/Groups/Edit/Change", "/OrganizationManagement/Groups/Edit/Remove", "/OrganizationManagement/Groups/Edit/Add"])
@@ -121,6 +122,7 @@ QtObject {
 		(canViewOrganizationConnectionCode ? "VCC" : "") +
 		(canConnectOrganization ? "CO" : "") +
 		(canViewContracts ? "VK" : "") +
+		(canDistributeContractPermissions ? "DK" : "") +
 		(canEditPartyRoles || canEditContractTypes ? "EK" : "") +
 		(canEditDirectoryProfile ? "ED" : "")
 

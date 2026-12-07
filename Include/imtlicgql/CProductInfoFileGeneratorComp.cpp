@@ -12,6 +12,7 @@
 #include <QtCore/QUuid>
 
 // ImtCore includes
+#include <imtbase/IIdentifiable.h>
 #include <imtlic/CFeatureInfo.h>
 
 
@@ -433,14 +434,18 @@ void CProductInfoFileGeneratorComp::WriteFunction(QTextStream& textStream, imtli
 			if (featureCollectionPtr->GetObjectData(featureElementId, dataPtr)) {
 				const imtlic::IFeatureInfo* featureInfoPtr = dynamic_cast<const imtlic::IFeatureInfo*>(dataPtr.GetPtr());
 				if (featureInfoPtr != nullptr) {
-					WriteFeatureInfo(textStream, *featureInfoPtr, productInfo, featureElementId);
+					// The file names a feature by its public uuid, not by the key of the catalog of an organization
+					const imtbase::IIdentifiable* identifiablePtr = dynamic_cast<const imtbase::IIdentifiable*>(featureInfoPtr);
+					const QByteArray featureUuid = (identifiablePtr != nullptr && !identifiablePtr->GetObjectUuid().isEmpty()) ? identifiablePtr->GetObjectUuid() : featureElementId;
+
+					WriteFeatureInfo(textStream, *featureInfoPtr, productInfo, featureUuid);
 					WriteNewLine(textStream, 1);
 
 					const QByteArray featurePath = imtlic::CalculateFeaturePath(*featureInfoPtr);
 					const QString featureVarName = CreateFeatureVarName(featurePath);
 
 					WriteTab(textStream, 1);
-					textStream << QStringLiteral("productInfo.AddFeature(\"%1\", *%2.GetPtr());").arg(QString::fromUtf8(featureElementId), featureVarName);
+					textStream << QStringLiteral("productInfo.AddFeature(\"%1\", *%2.GetPtr());").arg(QString::fromUtf8(featureUuid), featureVarName);
 					WriteNewLine(textStream, 2);
 				}
 			}

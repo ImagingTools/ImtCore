@@ -258,8 +258,10 @@ class TestCase extends Item {
         if(!(item instanceof Item)) return this.$failed('mouse event target should be an Item')
         if(x === undefined) x = item.width / 2
         if(y === undefined) y = item.height / 2
+        // QuickTestEvent: mapToScene(pos).toPoint(), rounded as qRound (a half away from zero)
         let pos = mouse.scenePos(item)
-        return { x: pos.x + x, y: pos.y + y }
+        let round = (v) => v < 0 ? -Math.round(-v) : Math.round(v)
+        return { x: round(pos.x + x), y: round(pos.y + y) }
     }
 
     // QtQuickTest::mouseEvent: a delay (-1: QTest::defaultMouseDelay, 0) passes first (qWait) and goes into the

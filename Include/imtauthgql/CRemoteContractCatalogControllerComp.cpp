@@ -23,6 +23,15 @@ sdl::V1_0::imtauth::CGetPartyRolesPayload CRemoteContractCatalogControllerComp::
 }
 
 
+sdl::V1_0::imtauth::CGetPartyRoleGrantableRolesPayload CRemoteContractCatalogControllerComp::OnGetPartyRoleGrantableRoles(
+			const sdl::V1_0::imtauth::CGetPartyRoleGrantableRolesGqlRequest& /*getPartyRoleGrantableRolesRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CGetPartyRoleGrantableRolesPayload>(gqlRequest, errorMessage);
+}
+
+
 sdl::V1_0::imtauth::CGetContractTypesPayload CRemoteContractCatalogControllerComp::OnGetContractTypes(
 			const sdl::V1_0::imtauth::CGetContractTypesGqlRequest& /*getContractTypesRequest*/,
 			const ::imtgql::CGqlRequest& gqlRequest,

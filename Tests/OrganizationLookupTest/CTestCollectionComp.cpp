@@ -13,9 +13,12 @@
 #include <imtauth/CDocumentShareInfo.h>
 #include <imtauth/CContractInfo.h>
 #include <imtauth/CContractEventInfo.h>
+#include <imtauth/CContractTypeInfo.h>
 #include <imtauth/CContractPartyPrivateInfo.h>
 #include <imtauth/CProductPermissionSnapshot.h>
+#include <imtauth/CPartyRoleInfo.h>
 #include <imtauth/CPersonalAccessToken.h>
+#include <imtauth/CRole.h>
 #include <imtauth/CTenantConnection.h>
 #include <imtauth/CTenantInfo.h>
 #include <imtauth/CTenantInvitation.h>
@@ -217,6 +220,7 @@ istd::IChangeableUniquePtr CTestCollectionComp::CreateObjectInstance(const QByte
 {
 	if (typeId == "Contract"){ return new imtauth::CIdentifiableContractInfo; }
 	if (typeId == "ContractEvent"){ return new imtauth::CIdentifiableContractEventInfo; }
+	if (typeId == "ContractType"){ return new imtauth::CIdentifiableContractTypeInfo; }
 	if (typeId == "ContractPartyPrivateInfo"){ return new imtauth::CIdentifiableContractPartyPrivateInfo; }
 	if (typeId == "ProductPermissionSnapshot"){ return new imtauth::CIdentifiableProductPermissionSnapshot; }
 	if (typeId == "TenantMembership"){
@@ -239,6 +243,12 @@ istd::IChangeableUniquePtr CTestCollectionComp::CreateObjectInstance(const QByte
 	}
 	if (typeId == "UserVerification"){
 		return new imtauth::CIdentifiableUserVerificationInfo;
+	}
+	if (typeId == "Role"){
+		return new imtauth::CRole;
+	}
+	if (typeId == "PartyRole"){
+		return new imtauth::CIdentifiablePartyRoleInfo;
 	}
 
 	return nullptr;
@@ -386,6 +396,14 @@ bool CTestCollectionComp::GetFieldValue(const istd::IChangeable& object, const Q
 		rawValue = fieldId == "TenantAId" ? connectionPtr->GetTenantAId()
 					: fieldId == "TenantBId" ? connectionPtr->GetTenantBId()
 					: connectionPtr->GetConnectionId();
+	}
+	else if (const imtauth::IPartyRoleInfo* partyRolePtr = dynamic_cast<const imtauth::IPartyRoleInfo*>(&object)){
+		isKnown = fieldId == "OwnerTenantId";
+		rawValue = partyRolePtr->GetOwnerTenantId();
+	}
+	else if (const imtauth::IContractTypeInfo* contractTypePtr = dynamic_cast<const imtauth::IContractTypeInfo*>(&object)){
+		isKnown = fieldId == "OwnerTenantId";
+		rawValue = contractTypePtr->GetOwnerTenantId();
 	}
 	else if (const imtauth::IPersonalAccessToken* tokenPtr = dynamic_cast<const imtauth::IPersonalAccessToken*>(&object)){
 		isKnown = fieldId == "UserId" || fieldId == "TokenHash";

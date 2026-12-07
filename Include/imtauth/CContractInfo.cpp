@@ -248,6 +248,17 @@ bool SerializeAllocation(iser::IArchive& archive, IContractInfo::Allocation& ite
 	retVal = retVal && archive.Process(item.comment);
 	retVal = retVal && archive.EndTag(commentTag);
 
+	// Added after allocations were stored: an allocation without it follows no template
+	iser::CArchiveTag templateRoleIdTag("TemplateRoleId", "Template role ID", iser::CArchiveTag::TT_LEAF);
+	if (archive.IsStoring() || archive.BeginTag(templateRoleIdTag)){
+		retVal = retVal && (!archive.IsStoring() || archive.BeginTag(templateRoleIdTag));
+		retVal = retVal && archive.Process(item.templateRoleId);
+		retVal = retVal && archive.EndTag(templateRoleIdTag);
+	}
+	else{
+		item.templateRoleId.clear();
+	}
+
 	return retVal;
 }
 
@@ -440,6 +451,7 @@ bool IContractInfo::Allocation::operator==(const Allocation& other) const
 				&& linkId == other.linkId
 				&& grantorTenantId == other.grantorTenantId
 				&& granteeTenantId == other.granteeTenantId
+				&& templateRoleId == other.templateRoleId
 				&& permissionIds == other.permissionIds
 				&& validFrom == other.validFrom
 				&& validUntil == other.validUntil

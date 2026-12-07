@@ -8,6 +8,7 @@
 #include <QtCore/QPromise>
 #include <icomp/TSimComponentWrap.h>
 #include <imod/TModelWrap.h>
+#include <istd/CChangeNotifier.h>
 #include <itest/CStandardTestExecutor.h>
 #include <imtclientgql/CRemoteServiceInfoComp.h>
 #include <imtgql/CGqlRequest.h>
@@ -78,15 +79,30 @@ public:
 };
 
 
-class CCredentialComp: public icomp::CComponentBase, virtual public imtclientgql::IServerCredentialProvider
+class CCredential: virtual public imtclientgql::IServerCredentialProvider
+{
+public:
+	QByteArray token = "imt_srv_token";
+
+	QByteArray GetServerToken() const override { return token; }
+};
+
+
+// The token comes and goes while the server runs, as from the registration
+class CCredentialComp: public icomp::CComponentBase, public imod::TModelWrap<CCredential>
 {
 public:
 	typedef icomp::CComponentBase BaseClass;
 	I_BEGIN_COMPONENT(CCredentialComp)
 		I_REGISTER_INTERFACE(imtclientgql::IServerCredentialProvider);
+		I_REGISTER_INTERFACE(imod::IModel);
 	I_END_COMPONENT
 
-	QByteArray GetServerToken() const override { return "imt_srv_token"; }
+	void SetToken(const QByteArray& value)
+	{
+		istd::CChangeNotifier notifier(this);
+		token = value;
+	}
 };
 
 
@@ -97,12 +113,13 @@ struct CServiceInfoFixture
 	icomp::TSimSharedComponentPtr<CCredentialComp> credential;
 	icomp::TSimSharedComponentPtr<imtclientgql::CRemoteServiceInfoComp> info;
 
-	explicit CServiceInfoFixture(const QList<imtclientgql::IAsyncGqlClient::ErrorCategory>& script)
+	explicit CServiceInfoFixture(const QList<imtclientgql::IAsyncGqlClient::ErrorCategory>& script, const QByteArray& token = "imt_srv_token")
 	{
 		client->script = script;
 		client->clock.start();
 		client->InitComponent();
 		connection->InitComponent();
+		credential->token = token;
 		credential->InitComponent();
 		info->SetIdAttr("ServiceId", "AuthServer");
 		info->SetIntAttr("RejectionRecheckInterval", 100);
@@ -178,6 +195,24 @@ void CRemoteServiceInfoTest::AcceptedTokenIsCheckedPeriodically()
 	QTRY_COMPARE(fixture.GetCredentialStatus(), imtcom::IServiceInfoProvider::CRS_VALID);
 	QTest::qWait(500);
 	QCOMPARE(fixture.client->requestTimes.size(), 1);
+}
+
+
+// The token comes when the remote server authorizes this one: it is checked at once, not at the next periodic check
+void CRemoteServiceInfoTest::TokenThatComesIsCheckedAtOnce()
+{
+	CServiceInfoFixture fixture({}, QByteArray());
+
+	QTRY_COMPARE(fixture.client->requestTimes.size(), 1);
+	QCOMPARE(fixture.GetCredentialStatus(), imtcom::IServiceInfoProvider::CRS_MISSING);
+
+	fixture.credential->SetToken("imt_srv_token");
+	QTRY_COMPARE(fixture.GetCredentialStatus(), imtcom::IServiceInfoProvider::CRS_VALID);
+	QCOMPARE(fixture.client->requestTimes.size(), 2);
+
+	// A rejected server drops its token
+	fixture.credential->SetToken(QByteArray());
+	QTRY_COMPARE(fixture.GetCredentialStatus(), imtcom::IServiceInfoProvider::CRS_MISSING);
 }
 
 

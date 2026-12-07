@@ -22,15 +22,18 @@ namespace imtauth
 
 bool IsTenantPermissionScopeChangeAllowed(
 			const QByteArray& creatorId,
+			const QByteArray& ownerId,
+			const QByteArray& parentTenantId,
 			const QByteArrayList& currentPermissions,
 			const QByteArrayList& newPermissions,
-			const QByteArray& userId)
+			const QByteArray& userId,
+			bool isSuperuser)
 {
 	if (QSet<QByteArray>(currentPermissions.begin(), currentPermissions.end()) == QSet<QByteArray>(newPermissions.begin(), newPermissions.end())){
 		return true;
 	}
 
-	return !creatorId.isEmpty() && creatorId == userId;
+	return IsTenantPermissionScopeEditor(creatorId, ownerId, parentTenantId, userId, isSuperuser);
 }
 
 
@@ -76,8 +79,15 @@ bool CTenantDocumentValidatorComp::ValidateDocumentData(
 		const QByteArrayList storedPermissionList = storedTenantInfoPtr->GetTenantPermissions();
 		const QByteArrayList documentPermissions = tenantInfo->GetTenantPermissions();
 		const QByteArray userId = operationContextPtr != nullptr ? operationContextPtr->GetOperationOwnerId().id : QByteArray();
-		if (!IsTenantPermissionScopeChangeAllowed(storedTenantInfoPtr->GetCreatorId(), storedPermissionList, documentPermissions, userId)){
-			errorMessage = QStringLiteral("Only the creator of the organization can change its permissions");
+		if (!IsTenantPermissionScopeChangeAllowed(
+					storedTenantInfoPtr->GetCreatorId(),
+					storedTenantInfoPtr->GetOwnerId(),
+					storedTenantInfoPtr->GetParentTenantId(),
+					storedPermissionList,
+					documentPermissions,
+					userId,
+					IsSuperuser(userId))){
+			errorMessage = QStringLiteral("Only the creator of the organization, the owner of a sub-organization or the superuser can change its permissions");
 			return false;
 		}
 	}
@@ -124,6 +134,25 @@ bool CTenantDocumentValidatorComp::ValidateDocumentData(
 	}
 
 	return true;
+}
+
+
+// private methods
+
+bool CTenantDocumentValidatorComp::IsSuperuser(const QByteArray& userId) const
+{
+	if (userId.isEmpty() || !m_userCollectionCompPtr.IsValid()){
+		return false;
+	}
+
+	imtbase::IObjectCollection::DataPtr userDataPtr;
+	if (!m_userCollectionCompPtr->GetObjectData(userId, userDataPtr)){
+		return false;
+	}
+
+	const IUserInfo* userInfoPtr = dynamic_cast<const IUserInfo*>(userDataPtr.GetPtr());
+
+	return (userInfoPtr != nullptr) && userInfoPtr->IsAdmin();
 }
 
 

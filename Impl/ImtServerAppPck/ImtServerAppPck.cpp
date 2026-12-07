@@ -76,6 +76,11 @@ I_EXPORT_COMPONENT(
 			"Password Param Representation Controller");
 
 I_EXPORT_COMPONENT(
+			ConstrainedIntegerParamRepresentationController,
+			"Whole number in the limits of its constraints, representation controller",
+			"Constrained Integer Param Representation Controller");
+
+I_EXPORT_COMPONENT(
 			ParamSetRepresentationController,
 			"ParamSet representation controller",
 			"ParamsSet Controller Parameter");
@@ -164,6 +169,11 @@ I_EXPORT_COMPONENT(
 			ObserverQml,
 			"Observer QuickObject",
 			"Observer qml quickobject");
+
+I_EXPORT_COMPONENT(
+			SecretStoreQmlController,
+			"Secret store maintenance for the QML of a configurator",
+			"Secret Store QML Controller");
 
 I_EXPORT_COMPONENT(
 			FeaturePackageRepresentationController,

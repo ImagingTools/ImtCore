@@ -12,7 +12,8 @@
 #include <imtauth/IClientProductCatalog.h>
 #include <imtauth/IPersonalAccessToken.h>
 #include <imtauth/IPersonalAccessTokenManager.h>
-#include <imtauth/IServerEnrollmentStore.h>
+#include <imtauth/IServerInstance.h>
+#include <imtbase/IObjectCollection.h>
 #include <imtlic/CProductInfo.h>
 #include <imtlic/IProductInfo.h>
 #include <imtsdl/TElementList.h>
@@ -28,10 +29,10 @@ namespace imtauthgql
 
 
 /**
-	Tokens of the servers of products. Available on the authorization server only, to a superuser signed in with a session.
+	Servers of products and their tokens. The server of a product registers itself (RequestServerEnrollment, anonymous, proven
+	by the secret it generated) and is pending until a superuser of this server authorizes it; at its next request it gets
+	its token. One token per server, issued by this server for itself.
 	It is a handler of its own so that product servers, which forward the personal access token commands, do not forward these.
-	The server issues tokens for itself only. A token holds the permissions of the tree given for the servers of products,
-	or of the permission tree of this server when no such tree is given.
 */
 class CServerTokenControllerComp: public sdl::V1_0::imtauth::CServerTokensGqlHandlerCompBase
 {
@@ -43,33 +44,18 @@ public:
 		I_ASSIGN(m_clientProductCatalogCompPtr, "ClientProductCatalog", "Products whose servers may be given a token of this server", true, "ClientProductCatalog");
 		I_ASSIGN(m_permissionTreeCompPtr, "PermissionTree", "Permissions of this server, given to the roles of the products", true, "PermissionTree");
 		I_ASSIGN(m_receiverCompPtr, "ServerTokenReceiver", "While it takes the servers of products without tokens, the permissions of this server are given without a token too", false, "ServerTokenReceiver");
-		I_ASSIGN(m_enrollmentStoreCompPtr, "EnrollmentStore", "Servers of products that ask to be connected; without it no server can ask", false, "EnrollmentStore");
+		I_ASSIGN(m_instanceCollectionCompPtr, "ServerInstanceCollection", "Servers of products that registered themselves; without it no server can register", false, "ServerInstanceCollection");
+		I_ASSIGN(m_instanceFactoryCompPtr, "ServerInstanceFactory", "Factory of the registered servers", false, "ServerInstanceFactory");
+		I_ASSIGN(m_instanceTypeIdAttrPtr, "ServerInstanceTypeId", "Type ID of the registered servers in their collection", true, "ServerInstance");
+		I_ASSIGN(m_clientProductPerInstanceAttrPtr, "ClientProductPerInstance", "Every server is a client product of its own, <ProductId>-<InstanceName> (a catalog of installations); otherwise the servers of a product share it", true, false);
+		I_ASSIGN(m_maxPendingInstancesAttrPtr, "MaxPendingInstances", "Most servers waiting for the authorization at a time", true, 50);
+		I_ASSIGN(m_pendingLifetimeAttrPtr, "PendingLifetime", "Seconds a pending server that stopped asking is kept", true, 7 * 24 * 3600);
 	I_END_COMPONENT;
 
 protected:
 	// reimplemented (sdl::V1_0::imtauth::CServerTokensGqlHandlerCompBase)
-	virtual sdl::V1_0::imtauth::CServerTokenList OnGetServerTokenList(
-				const sdl::V1_0::imtauth::CGetServerTokenListGqlRequest& getServerTokenListRequest,
-				const ::imtgql::CGqlRequest& gqlRequest,
-				QString& errorMessage) const override;
-	virtual sdl::V1_0::imtauth::CCreateServerTokenPayload OnCreateServerToken(
-				const sdl::V1_0::imtauth::CCreateServerTokenGqlRequest& createServerTokenRequest,
-				const ::imtgql::CGqlRequest& gqlRequest,
-				QString& errorMessage) const override;
-	virtual sdl::V1_0::imtauth::CRevokeServerTokenPayload OnRevokeServerToken(
-				const sdl::V1_0::imtauth::CRevokeServerTokenGqlRequest& revokeServerTokenRequest,
-				const ::imtgql::CGqlRequest& gqlRequest,
-				QString& errorMessage) const override;
-	virtual sdl::V1_0::imtauth::CDeleteServerTokenPayload OnDeleteServerToken(
-				const sdl::V1_0::imtauth::CDeleteServerTokenGqlRequest& deleteServerTokenRequest,
-				const ::imtgql::CGqlRequest& gqlRequest,
-				QString& errorMessage) const override;
-	virtual sdl::V1_0::imtauth::CUpdateServerTokenScopesPayload OnUpdateServerTokenScopes(
-				const sdl::V1_0::imtauth::CUpdateServerTokenScopesGqlRequest& updateServerTokenScopesRequest,
-				const ::imtgql::CGqlRequest& gqlRequest,
-				QString& errorMessage) const override;
-	virtual sdl::V1_0::imtauth::CAddServerTokenClientPayload OnAddServerTokenClient(
-				const sdl::V1_0::imtauth::CAddServerTokenClientGqlRequest& addServerTokenClientRequest,
+	virtual sdl::V1_0::imtauth::CServerInstanceList OnGetServerInstanceList(
+				const sdl::V1_0::imtauth::CGetServerInstanceListGqlRequest& getServerInstanceListRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CServerTokenReceiver OnGetServerTokenReceiver(
@@ -84,33 +70,65 @@ protected:
 				const sdl::V1_0::imtauth::CRequestServerEnrollmentGqlRequest& requestServerEnrollmentRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
-	virtual sdl::V1_0::imtauth::CSetServerEnrollmentStatusPayload OnSetServerEnrollmentStatus(
-				const sdl::V1_0::imtauth::CSetServerEnrollmentStatusGqlRequest& setServerEnrollmentStatusRequest,
+	virtual sdl::V1_0::imtauth::CServerInstanceScopesPayload OnAuthorizeServerInstance(
+				const sdl::V1_0::imtauth::CAuthorizeServerInstanceGqlRequest& authorizeServerInstanceRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CServerInstanceScopesPayload OnUpdateServerInstanceScopes(
+				const sdl::V1_0::imtauth::CUpdateServerInstanceScopesGqlRequest& updateServerInstanceScopesRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CServerInstanceChangePayload OnRejectServerInstance(
+				const sdl::V1_0::imtauth::CRejectServerInstanceGqlRequest& rejectServerInstanceRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CServerInstanceChangePayload OnRemoveServerInstance(
+				const sdl::V1_0::imtauth::CRemoveServerInstanceGqlRequest& removeServerInstanceRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
 
 private:
+	typedef istd::TUniqueInterfacePtr<imtauth::IServerInstance> InstancePtr;
+
+	enum TokenState
+	{
+		TS_NONE,
+		TS_WORKING,
+		TS_REVOKED,
+		TS_UNKNOWN
+	};
+
 	bool CheckSuperuserSession(const ::imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const;
+	bool CheckInstanceCollection(QString& errorMessage) const;
 	QByteArray GetOwnProductId() const;
 
 	/**
-		Check that the product is another product than this server.
+		The stored server; null when it is not stored or could not be read (\c isReadPtr tells which).
 	*/
-	bool CheckAnotherProduct(const QByteArray& clientProductId, QString& errorMessage) const;
+	InstancePtr GetInstance(const QByteArray& instanceId, bool* isReadPtr = nullptr) const;
+	bool StoreInstance(const QByteArray& instanceId, const imtauth::IServerInstance& instance, bool isNew) const;
 
 	/**
-		Check that this server issues tokens to the product: one of its clients, not this server itself.
+		Remove the pending servers that stopped asking.
+		\return The number of pending servers left, -1 if they could not be read.
 	*/
-	bool CheckClientProduct(const QByteArray& clientProductId, QString& errorMessage) const;
+	int PurgePendingInstances() const;
 
 	/**
-		The permissions every token for this server holds.
+		The state of the token of the server: a token not in the list of its client product is gone.
 	*/
+	TokenState GetTokenState(const imtauth::IServerInstance& instance) const;
 
 	/**
-		The server token of the id. Personal tokens of users are not server tokens.
+		Revoke the token of the server, if it has a working one; the server keeps the token ID.
 	*/
-	imtauth::IPersonalAccessTokenSharedPtr GetServerToken(const QByteArray& tokenId, QString& errorMessage) const;
+	bool RevokeInstanceToken(const imtauth::IServerInstance& instance) const;
+
+	/**
+		Issue a new token to the server and store its ID in the server.
+		\return The value of the token, empty on failure.
+	*/
+	QByteArray IssueInstanceToken(imtauth::IServerInstance& instance, QString& errorMessage) const;
 
 	/**
 		Check the permissions of a token and complete them: a group stands for its permissions,
@@ -129,21 +147,20 @@ private:
 	*/
 	bool VisitTreeFeatures(const std::function<void(const QByteArray&, const imtlic::IFeatureInfo&)>& visitor) const;
 
-	/**
-		Revoke the working tokens of the product.
-	*/
-	bool RevokeServerTokens(const QByteArray& clientProductId) const;
-	bool HasWorkingServerToken(const QByteArray& clientProductId) const;
-
 private:
 	I_REF(imtauth::IPersonalAccessTokenManager, m_tokenManagerCompPtr);
 	I_REF(imtauth::IClientProductCatalog, m_clientProductCatalogCompPtr);
 	I_REF(imtlic::IProductInfo, m_permissionTreeCompPtr);
 	I_REF(imtservergql::IServerTokenReceiver, m_receiverCompPtr);
-	I_REF(imtauth::IServerEnrollmentStore, m_enrollmentStoreCompPtr);
+	I_REF(imtbase::IObjectCollection, m_instanceCollectionCompPtr);
+	I_FACT(imtauth::IServerInstance, m_instanceFactoryCompPtr);
+	I_ATTR(QByteArray, m_instanceTypeIdAttrPtr);
+	I_ATTR(bool, m_clientProductPerInstanceAttrPtr);
+	I_ATTR(int, m_maxPendingInstancesAttrPtr);
+	I_ATTR(int, m_pendingLifetimeAttrPtr);
 
-	// One answer at a time: two requests of the same server must not both create its entry or its token
-	mutable QMutex m_enrollmentMutex;
+	// One change at a time: two requests of the same server must not both register it or both issue its token
+	mutable QMutex m_instanceMutex;
 };
 
 

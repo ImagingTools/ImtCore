@@ -1,6 +1,6 @@
 // The web counterpart of CClientUserContextComp, the root context property "context" (core/JQApplication.js):
-// appName, language, application, location; translations come from ../Translations/<application>_<language>.ts,
-// loaded in the background
+// appName, language, application, location; the translations are the catalogs <application>_<language> that the bundle
+// embeds (the translation_dir of the config)
 const engine = require('../Core/engine')
 const { QtObject } = require('../Core/QtObject')
 const { defineType } = require('../Core/type')
@@ -29,7 +29,10 @@ class WebContext extends QtObject {
         return Translations.translateId(this.$dict, id, n)
     }
 
-    // The .ts files load in the background; until they are there the texts keep the previous language
+    // The catalogs of the language for every prefix of application (<prefix>_<language>), merged in that order. They are
+    // in the bundle (the translation_dir of the config, compiler/translations.js): the language is there at once. A prefix
+    // that the bundle has no catalog of in any language (a product whose config has no translation_dir yet) is loaded
+    // from ../Translations/ in the background, and its texts follow when it is there.
     $loadLanguage(){
         let language = this.$v[WebContext.LANGUAGE]
         if(!language) return
@@ -37,18 +40,30 @@ class WebContext extends QtObject {
             this.$useLanguage(language)
             return
         }
-        if(typeof fetch === 'undefined') return
         let application = this.$v[WebContext.APPLICATION]
         let prefixes = typeof application === 'string' ? [application] : Array.isArray(application) ? application : []
-        let load = (prefix) => fetch(prefix ? '../Translations/' + prefix + '_' + language + '.ts' : '../Translations/' + language + '.ts')
+        let fileName = (prefix) => prefix ? prefix + '_' + language : language
+        let catalog = Translations.emptyCatalog()
+        let missing = []
+        for(let prefix of prefixes){
+            if(!Translations.mergeEmbedded(catalog, fileName(prefix)) && !Translations.embedsPrefix(prefix)) missing.push(prefix)
+        }
+        if(!catalog.language) catalog.language = language
+        this.$languages[language] = catalog
+        this.$useLanguage(language)
+        if(!missing.length || typeof fetch === 'undefined') return
+        let load = (prefix) => fetch('../Translations/' + fileName(prefix) + '.ts')
             .then(response => response.ok ? response.text() : '')
             .catch(() => '')
-        Promise.all(prefixes.map(load)).then(texts => {
-            let catalog = Translations.emptyCatalog()
-            for(let text of texts) if(text) Translations.parseTs(text, catalog)
-            if(!catalog.language) catalog.language = language
-            this.$languages[language] = catalog
-            if(this.$v[WebContext.LANGUAGE] === language) this.$useLanguage(language)
+        Promise.all(missing.map(load)).then(texts => {
+            if(this.$languages[language] !== catalog) return
+            let loaded = false
+            for(let text of texts){
+                if(!text) continue
+                Translations.parseTs(text, catalog)
+                loaded = true
+            }
+            if(loaded && this.$dict === catalog) engine.batch(() => engine.emit(this, WebContext.SIGNAL_translationsChanged))
         })
     }
 
@@ -68,6 +83,11 @@ class WebContext extends QtObject {
             return
         }
         super.$write(id, value)
+        // other prefixes: the catalogs of the language are made again
+        if(id === WebContext.APPLICATION){
+            this.$languages = {}
+            this.$loadLanguage()
+        }
     }
 }
 

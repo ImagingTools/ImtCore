@@ -2,8 +2,13 @@
 #include <imttaggql/CTagAssignmentControllerComp.h>
 
 
+// ACF includes
+#include <istd/TDelPtr.h>
+
 // ImtCore includes
-#include <imtbase/COperationContext.h>
+#include <imtauthgql/imtauthgql.h>
+#include <imtservergql/DocumentSharing.h>
+#include <imttag/CTagOperationContext.h>
 #include <imttag/ITag.h>
 #include <imttaggql/imttaggql.h>
 #include <GeneratedFiles/imttagsdl/SDL/1.0/CPP/Tags.h>
@@ -40,8 +45,8 @@ sdl::V1_0::imttag::CEntityTagsPayload CTagAssignmentControllerComp::OnEntityTags
 		return response;
 	}
 
-	imtbase::COperationContext operationContext;
-	InitOperationContext(gqlRequest, QString(), operationContext);
+	imttag::CTagOperationContext operationContext;
+	InitTagOperationContext(gqlRequest, QString(), operationContext);
 
 	const imttag::ITagAssignmentManager::EntityTagIds entityTagIds = m_assignmentManagerCompPtr->GetTagIds(entityType.toUtf8(), entityIds, &operationContext);
 
@@ -138,8 +143,8 @@ sdl::V1_0::imttag::CEntityTagsChangedPayload CTagAssignmentControllerComp::Chang
 	const QByteArrayList entityIds = input.entityIds ? input.entityIds->ToList() : QByteArrayList();
 	const QByteArrayList tagIds = input.tagIds ? input.tagIds->ToList() : QByteArrayList();
 
-	imtbase::COperationContext operationContext;
-	InitOperationContext(gqlRequest, QStringLiteral("ChangeTags"), operationContext);
+	imttag::CTagOperationContext operationContext;
+	InitTagOperationContext(gqlRequest, QStringLiteral("ChangeTags"), operationContext);
 
 	imttag::ITagAssignmentManager::EntityTagChanges changes;
 	bool isDone = false;
@@ -158,6 +163,25 @@ sdl::V1_0::imttag::CEntityTagsChangedPayload CTagAssignmentControllerComp::Chang
 	}
 
 	return CreateChangedPayload(entityType, changes);
+}
+
+
+void CTagAssignmentControllerComp::InitTagOperationContext(
+			const ::imtgql::CGqlRequest& gqlRequest,
+			const QString& description,
+			imttag::CTagOperationContext& operationContext) const
+{
+	InitOperationContext(gqlRequest, description, operationContext);
+
+	istd::TDelPtr<imtauth::CTenantFilterParam> tenantFilterPtr(imtauthgql::CreateTenantFilterParam(gqlRequest));
+	if (!tenantFilterPtr.IsValid()){
+		return;
+	}
+
+	// The documents shared with the tenant are seen as in the collection lists: for the groups of the user and under the shares in force
+	imtservergql::SetEffectiveShares(*tenantFilterPtr, m_documentShareManagerCompPtr.IsValid() ? m_documentShareManagerCompPtr.GetPtr() : nullptr);
+
+	operationContext.SetTenantFilter(tenantFilterPtr.GetPtr());
 }
 
 

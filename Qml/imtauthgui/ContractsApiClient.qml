@@ -19,6 +19,8 @@ QtObject {
 
 	// --- Contracts ---
 	property var contracts: []
+	// The groups of the organization getting what the parties give it under all its contracts, read with the contracts
+	property var receivedGroupIds: []
 	// The contract last read, its private part of the organization and its journal
 	property var contract: null
 	property var privateInfo: null
@@ -38,11 +40,29 @@ QtObject {
 	// A contract changed; the user who changed it, empty when unknown
 	signal contractNotified(string contractId, string tenantId, string sourceUserId, string sourceUserName)
 
+	// --- The permissions given to many parties ---
+	property var allocationTargets: []
+	// The parties that match the filter, and the ones of them without the template
+	property int allocationTargetsTotalCount: 0
+	property int allocationTargetsNotGivenCount: 0
+
+	signal allocationTargetsReceived()
+	signal permissionsGivenToMany(var results)
+
 	// --- Catalogs ---
 	property var partyRoles: []
 	property var contractTypes: []
+	// The last saved role: the permissions given by its template that followed it, {changedAllocationCount, failedAllocationMessages}
+	property var templateSyncResult: null
+
+	// The roles of the organization the template of a role of the parties may give:
+	// [{roleId, name, description, permissionIds, excludedPermissionIds}], excludedPermissionIds the ones it may not give
+	property var grantableRoles: []
 
 	signal partyRolesReceived()
+	signal grantableRolesReceived()
+	// The roles of the organization could not be read; the message may be empty
+	signal grantableRolesFailed(string message)
 	signal contractTypesReceived()
 	signal catalogItemSaved(string catalog, string itemId)
 
@@ -80,9 +100,20 @@ QtObject {
 	function runCommand(command, tenantId, contractId, revision, comment) {}
 	function signContract(tenantId, contractId, revision, position) {}
 	function giveNotice(tenantId, contractId, reason, isImmediate) {}
-	// The organization gives its own permissions to a party it is linked with, and takes them back
-	function givePermissions(tenantId, contractId, granteeTenantId, permissionIds, validUntil, comment) {}
+	// The organization gives its own permissions to a party it is linked with, and takes them back.
+	// A template role gives the template of the role: the permissions then follow it, permissionIds is not used
+	function givePermissions(tenantId, contractId, granteeTenantId, permissionIds, validUntil, comment, templateRoleId) {}
 	function withdrawPermissions(tenantId, contractId, allocationId) {}
+
+	// The parties of the contracts the organization may give permissions to now, a page of them, the receivers of the template marked:
+	// allocationTargets has contractId, number, name, state, granteeTenantId, granteeName, granteeRoleId, granteeRoleName, isGiven.
+	// The parties in the role of the template only. The filter has text and onlyNotGiven; a count of 0 reads all of them
+	function fetchAllocationTargets(tenantId, templateRoleId, filter, offset, count) {}
+	// The template of a role to many parties at once; the targets are [{contractId, granteeTenantId}].
+	// Answered by permissionsGivenToMany with a result for each target: contractId, granteeTenantId, status (Done, Unchanged, Failed), errorMessage
+	function givePermissionsToMany(tenantId, templateRoleId, targets) {}
+	// The template of a role to every party that matches the filter and has not it yet; answered as givePermissionsToMany
+	function givePermissionsToAllMatching(tenantId, templateRoleId, filter) {}
 
 	// The data is the Base64 of the file
 	function addAttachment(tenantId, contractId, fileName, mimeType, data, replacesAttachmentId, isInternal) {}
@@ -91,11 +122,16 @@ QtObject {
 	// Supply only the fields to change: internalNumber, responsibleUserId, notes, reminderDays.
 	function setPrivateInfo(tenantId, contractId, info) {}
 	function setAllocationGroups(tenantId, contractId, allocationId, groupIds) {}
+	// The groups getting what the parties give the organization: for an allocation, for a contract (no allocationId)
+	// or for all contracts (no contractId). inherit drops the choice, so the level above decides; answered as SetContractAllocationGroups
+	function setReceivedGroups(tenantId, contractId, allocationId, inherit, groupIds) {}
 
 	// --- Catalogs ---
 	function fetchPartyRoles(tenantId, includeArchived) {}
-	// The role has the fields of PartyRoleInput, an empty roleId for a new one
+	// The role has the fields of PartyRoleInput, an empty roleId for a new one; the template gives the roles grantedRoleIds
 	function savePartyRole(tenantId, role) {}
+	// The roles of the organization in the product the template of a role of the parties may give, into grantableRoles
+	function fetchGrantableRoles(tenantId) {}
 	function setPartyRoleArchived(tenantId, roleId, isArchived) {}
 
 	function fetchContractTypes(tenantId, includeArchived) {}

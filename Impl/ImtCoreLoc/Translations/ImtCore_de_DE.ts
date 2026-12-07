@@ -3033,7 +3033,7 @@
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-978"/>
         <location line="+888"/>
         <source>Status</source>
-        <translation type="unfinished">Status</translation>
+        <translation>Status</translation>
     </message>
     <message>
         <location line="-804"/>
@@ -3045,7 +3045,7 @@
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-736"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
         <source>Version</source>
-        <translation type="unfinished"></translation>
+        <translation>Version</translation>
     </message>
     <message>
         <location line="+2"/>
@@ -3241,7 +3241,7 @@
         <location line="+158"/>
         <location line="+702"/>
         <source>Remove</source>
-        <translation type="unfinished">Entfernen</translation>
+        <translation>Entfernen</translation>
     </message>
     <message>
         <location line="-746"/>
@@ -6241,7 +6241,7 @@
         <location line="+12"/>
         <location line="+92"/>
         <source>Server</source>
-        <translation type="unfinished"></translation>
+        <translation>Server</translation>
     </message>
     <message>
         <location line="-194"/>
@@ -7407,6 +7407,38 @@
     <message>
         <source>Contract renewal deadline</source>
         <translation>Frist für die Ablehnung der Verlängerung</translation>
+    </message>
+    <message>
+        <source>Host</source>
+        <translation>Host</translation>
+    </message>
+    <message>
+        <source>Last request</source>
+        <translation>Letzte Anfrage</translation>
+    </message>
+    <message>
+        <source>Token last used</source>
+        <translation>Token zuletzt verwendet</translation>
+    </message>
+    <message>
+        <source>Registered</source>
+        <translation>Registriert</translation>
+    </message>
+    <message>
+        <source>Verification code</source>
+        <translation>Bestätigungscode</translation>
+    </message>
+    <message>
+        <source>Authorize</source>
+        <translation>Autorisieren</translation>
+    </message>
+    <message>
+        <source>Permissions</source>
+        <translation>Berechtigungen</translation>
+    </message>
+    <message>
+        <source>Reject</source>
+        <translation>Ablehnen</translation>
     </message>
 </context>
 <context>
@@ -10045,6 +10077,11 @@
         <translation>Noch keine Einträge vorhanden</translation>
     </message>
     <message>
+        <location line="+0"/>
+        <source>Unable to load the list</source>
+        <translation>Die Liste konnte nicht geladen werden</translation>
+    </message>
+    <message>
         <location line="+12"/>
         <source>%1 filters are narrowing this list down.</source>
         <translation>%1 Filter schränken diese Liste ein.</translation>
@@ -10317,155 +10354,6 @@
     </message>
 </context>
 <context>
-    <name>ConnectedProductTokensPage</name>
-    <message>
-        <location filename="../../../Qml/imtauthgui/ConnectedProductTokensPage.qml" line="+60"/>
-        <source>A token identifies a server of this product at another server. Set it in the environment variable of the service.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>New Token</source>
-        <translation type="unfinished">Neuer Token</translation>
-    </message>
-    <message>
-        <location line="+16"/>
-        <location line="+332"/>
-        <source>Name</source>
-        <translation type="unfinished">Name</translation>
-    </message>
-    <message>
-        <location line="-331"/>
-        <source>Created</source>
-        <translation type="unfinished">Erstellt</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Last used</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Status</source>
-        <translation type="unfinished">Status</translation>
-    </message>
-    <message>
-        <location line="+45"/>
-        <source>Revoked</source>
-        <translation type="unfinished">Widerrufen</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Active</source>
-        <translation type="unfinished">Aktiv</translation>
-    </message>
-    <message>
-        <location line="+28"/>
-        <source>Change the permissions of the token</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+13"/>
-        <source>Revoke the token</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+13"/>
-        <source>Delete the token</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+14"/>
-        <source>This product has no tokens yet.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <source>Revoke the token?</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>A server using this token stops working with the receiving server.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+15"/>
-        <source>Delete the token?</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>The revoked token is removed from the list. You cannot undo this action.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+16"/>
-        <source>Token issued</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+9"/>
-        <source>OK</source>
-        <translation type="unfinished">OK</translation>
-    </message>
-    <message>
-        <location line="+17"/>
-        <source>Copy the token now, it is not shown again:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+26"/>
-        <source>The token is copied</source>
-        <translation type="unfinished">Token wurde kopiert</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Copy the token</source>
-        <translation type="unfinished">Token kopieren</translation>
-    </message>
-    <message>
-        <location line="+21"/>
-        <source>New server token</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Permissions of the token</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+65"/>
-        <source>Apply</source>
-        <translation type="unfinished">Anwenden</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Cancel</source>
-        <translation type="unfinished">Abbrechen</translation>
-    </message>
-    <message>
-        <location line="+44"/>
-        <source>e.g. ProLife production</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+13"/>
-        <source>Description</source>
-        <translation type="unfinished">Beschreibung</translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <source>Optional: where the server runs</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+9"/>
-        <source>Permissions</source>
-        <translation type="unfinished">Berechtigungen</translation>
-    </message>
-</context>
-<context>
     <name>ConnectedProductView</name>
     <message>
         <location filename="../../../Qml/imtauthgui/ConnectedProductView.qml" line="+86"/>
@@ -10475,8 +10363,8 @@
     </message>
     <message>
         <location line="-68"/>
-        <source>Tokens</source>
-        <translation type="unfinished"></translation>
+        <source>Servers</source>
+        <translation>Server</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -10527,9 +10415,22 @@
 <context>
     <name>ConnectedProductsPage</name>
     <message>
-        <location filename="../../../Qml/imtguigql/ConnectedProductsPage.qml" line="+29"/>
         <source>Products</source>
-        <translation type="unfinished"></translation>
+        <translation>Produkte</translation>
+    </message>
+</context>
+<context>
+    <name>ServerInstancesPage</name>
+    <message>
+        <source>Servers waiting for the authorization: %1. Compare the verification code with the log of the server before authorizing it.</source>
+        <translation>Auf Autorisierung wartende Server: %1. Vergleichen Sie vor der Autorisierung den Bestätigungscode mit dem Protokoll des Servers.</translation>
+    </message>
+</context>
+<context>
+    <name>ConstrainedIntegerParamEditor</name>
+    <message>
+        <source>Enter a whole number from %1 to %2</source>
+        <translation>Geben Sie eine ganze Zahl von %1 bis %2 ein</translation>
     </message>
 </context>
 <context>
@@ -10632,6 +10533,26 @@
     <message>
         <source>Permissions of your organization</source>
         <translation type="vanished">Berechtigungen Ihrer Organisation</translation>
+    </message>
+    <message>
+        <source>Template of the role %1</source>
+        <translation>Vorlage der Rolle %1</translation>
+    </message>
+    <message>
+        <source>Permissions chosen one by one</source>
+        <translation>Einzeln gewählte Berechtigungen</translation>
+    </message>
+    <message>
+        <source>The permissions follow the template: a change of the role changes them in every contract it was given in</source>
+        <translation>Die Berechtigungen folgen der Vorlage: eine Änderung der Rolle ändert sie in jedem Vertrag, in dem sie vergeben wurde</translation>
+    </message>
+    <message>
+        <source>Given once: a change of a template does not change them</source>
+        <translation>Einmal vergeben: eine Änderung einer Vorlage ändert sie nicht</translation>
+    </message>
+    <message>
+        <source>The template is edited in the role, on the page Roles of the parties. %1 gives the permissions to its groups; while the contract is in force, their members work in your organization with them.</source>
+        <translation>Die Vorlage wird in der Rolle auf der Seite Rollen der Parteien bearbeitet. %1 gibt die Berechtigungen an ihre Gruppen weiter; solange der Vertrag gilt, arbeiten deren Mitglieder damit in Ihrer Organisation.</translation>
     </message>
 </context>
 <context>
@@ -11153,6 +11074,10 @@
 <context>
     <name>ContractPermissionsPage</name>
     <message>
+        <source>1 permission (role %1)</source>
+        <translation>1 Berechtigung (Rolle %1)</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+62"/>
         <source>In force</source>
         <translation>In Kraft</translation>
@@ -11204,8 +11129,8 @@
     </message>
     <message>
         <location line="+1"/>
-        <source>Each party gives its own permissions to the parties it is linked with, and may take them back at any time. The receiver gives them to its groups (button Groups) once the contract is sent; while the contract is in force, the members of these groups work in the organization of the giver. Only the receiver sees and chooses its groups.</source>
-        <translation>Jede Partei erteilt ihre eigenen Berechtigungen den Parteien, mit denen sie verbunden ist, und kann sie jederzeit zurücknehmen. Der Empfänger gibt sie an seine Gruppen weiter (Schaltfläche „Gruppen“), sobald der Vertrag gesendet ist; solange der Vertrag gilt, arbeiten die Mitglieder dieser Gruppen in der Organisation des Gebers. Nur der Empfänger sieht und wählt seine Gruppen.</translation>
+        <source>Each party gives its own permissions to the parties it is linked with, and may take them back at any time. The receiver chooses which of its groups get them: for all its contracts, for this contract, or for one allocation (button Groups). While the contract is in force, the members of these groups work in the organization of the giver. Only the receiver sees and chooses its groups.</source>
+        <translation>Jede Partei erteilt ihre eigenen Berechtigungen den Parteien, mit denen sie verbunden ist, und kann sie jederzeit zurücknehmen. Der Empfänger wählt, welche seiner Gruppen sie erhalten: für alle seine Verträge, für diesen Vertrag oder für eine Zuteilung (Schaltfläche „Gruppen“). Solange der Vertrag gilt, arbeiten die Mitglieder dieser Gruppen in der Organisation des Gebers. Nur der Empfänger sieht und wählt seine Gruppen.</translation>
     </message>
     <message>
         <location line="+11"/>
@@ -11267,6 +11192,66 @@
         <location line="+11"/>
         <source>Save</source>
         <translation>Speichern</translation>
+    </message>
+    <message>
+        <source>%1 permissions (role %2)</source>
+        <translation>%1 Berechtigungen (Rolle %2)</translation>
+    </message>
+    <message>
+        <source>Nothing for now (role %1)</source>
+        <translation>Derzeit nichts (Rolle %1)</translation>
+    </message>
+    <message>
+        <source>own</source>
+        <translation>eigene</translation>
+    </message>
+    <message>
+        <source>as in the contract</source>
+        <translation>wie im Vertrag</translation>
+    </message>
+    <message>
+        <source>as in the organization</source>
+        <translation>wie in der Organisation</translation>
+    </message>
+    <message>
+        <source>Who of us gets what the partners give: %1 (%2)</source>
+        <translation>Wer bei uns erhält, was die Partner erteilen: %1 (%2)</translation>
+    </message>
+    <message>
+        <source>chosen for this contract</source>
+        <translation>für diesen Vertrag gewählt</translation>
+    </message>
+    <message>
+        <source>Change</source>
+        <translation>Ändern</translation>
+    </message>
+    <message>
+        <source>As in the organization</source>
+        <translation>Wie in der Organisation</translation>
+    </message>
+    <message>
+        <source>As in the contract</source>
+        <translation>Wie im Vertrag</translation>
+    </message>
+    <message>
+        <source>The partners gave 1 permission, but nobody here gets it yet.</source>
+        <translation>Die Partner haben 1 Berechtigung erteilt, aber bei uns erhält sie noch niemand.</translation>
+    </message>
+    <message>
+        <source>The partners gave %1 permissions, but nobody here gets them yet.</source>
+        <translation>Die Partner haben %1 Berechtigungen erteilt, aber bei uns erhält sie noch niemand.</translation>
+    </message>
+    <message>
+        <source>A member allowed to distribute the permissions of contracts chooses the groups.</source>
+        <translation>Die Gruppen wählt ein Mitglied, das die Berechtigungen aus Verträgen verteilen darf.</translation>
+    </message>
+    <message>
+        <source>Choose groups for this contract</source>
+        <translation>Gruppen für diesen Vertrag wählen</translation>
+    </message>
+    <message>
+        <source>Set for the whole organization</source>
+        <translation>Für die ganze Organisation festlegen</translation>
     </message>
 </context>
 <context>
@@ -11866,6 +11851,22 @@
         <source>open-ended</source>
         <translation>unbefristet</translation>
     </message>
+    <message>
+        <source>Permissions changed by the template</source>
+        <translation>Berechtigungen durch die Vorlage geändert</translation>
+    </message>
+    <message>
+        <source>Nobody</source>
+        <translation>Niemand</translation>
+    </message>
+    <message>
+        <source>1 group</source>
+        <translation>1 Gruppe</translation>
+    </message>
+    <message>
+        <source>%1 groups</source>
+        <translation>%1 Gruppen</translation>
+    </message>
 </context>
 <context>
     <name>ContractTypeDialog</name>
@@ -12178,6 +12179,22 @@
         <location line="+16"/>
         <source>Parties of the role</source>
         <translation>Parteien der Rolle</translation>
+    </message>
+    <message>
+        <source>A system type is the same for every organization: only the roles of the parties are of your organization. Create your own type if you need other terms.</source>
+        <translation>Ein Systemtyp ist für alle Organisationen gleich: nur die Rollen der Parteien sind die Ihrer Organisation. Legen Sie einen eigenen Typ an, wenn Sie andere Bedingungen brauchen.</translation>
+    </message>
+    <message>
+        <source>Your organization set its own roles for this system type. How many parties of a role a contract of this type takes; a role without a slot is free.</source>
+        <translation>Ihre Organisation hat eigene Rollen für diesen Systemtyp festgelegt. Wie viele Parteien einer Rolle ein Vertrag dieses Typs aufnimmt; eine Rolle ohne Platz ist frei.</translation>
+    </message>
+    <message>
+        <source>Roles of the system</source>
+        <translation>Rollen des Systems</translation>
+    </message>
+    <message>
+        <source>The roles of the system type again, for new contracts of your organization</source>
+        <translation>Wieder die Rollen des Systemtyps, für neue Verträge Ihrer Organisation</translation>
     </message>
 </context>
 <context>
@@ -16305,6 +16322,208 @@
     </message>
 </context>
 <context>
+    <name>PartyRoleContractsPage</name>
+    <message>
+        <source>The roles give nothing your organization may give in contracts</source>
+        <translation>Die Rollen vergeben nichts, was Ihre Organisation in Verträgen vergeben darf</translation>
+    </message>
+    <message>
+        <source>The role gives its roles in the contracts of %1</source>
+        <translation>Die Rolle vergibt ihre Rollen in den Verträgen von %1</translation>
+    </message>
+    <message>
+        <source>Refused: %1</source>
+        <translation>Abgelehnt: %1</translation>
+    </message>
+    <message>
+        <source>Given now</source>
+        <translation>Jetzt vergeben</translation>
+    </message>
+    <message>
+        <source>Given</source>
+        <translation>Vergeben</translation>
+    </message>
+    <message>
+        <source>Draft</source>
+        <translation>Entwurf</translation>
+    </message>
+    <message>
+        <source>Give the roles</source>
+        <translation>Rollen vergeben</translation>
+    </message>
+    <message>
+        <source>Given: %1, had it already: %2, refused: %3</source>
+        <translation>Vergeben: %1, bereits vorhanden: %2, abgelehnt: %3</translation>
+    </message>
+    <message>
+        <source>Not given yet</source>
+        <translation>Noch nicht vergeben</translation>
+    </message>
+    <message>
+        <source>Giving...</source>
+        <translation>Wird vergeben...</translation>
+    </message>
+    <message>
+        <source>Contract</source>
+        <translation>Vertrag</translation>
+    </message>
+    <message>
+        <source>Party</source>
+        <translation>Partei</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>Roles</source>
+        <translation>Rollen</translation>
+    </message>
+    <message>
+        <source>No roles are given yet</source>
+        <translation>Noch keine Rollen gewählt</translation>
+    </message>
+    <message>
+        <source>Save the role to give the changed roles</source>
+        <translation>Speichern Sie die Rolle, um die geänderten Rollen zu vergeben</translation>
+    </message>
+    <message>
+        <source>Give the roles to %1 parties?</source>
+        <translation>Die Rollen an %1 Parteien vergeben?</translation>
+    </message>
+    <message>
+        <source>Give to ticked (%1)</source>
+        <translation>An Markierte vergeben (%1)</translation>
+    </message>
+    <message>
+        <source>Give to all found (%1)</source>
+        <translation>An alle Gefundenen vergeben (%1)</translation>
+    </message>
+    <message>
+        <source>Nothing found</source>
+        <translation>Nichts gefunden</translation>
+    </message>
+    <message>
+        <source>Choose roles</source>
+        <translation>Rollen wählen</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Zurücksetzen</translation>
+    </message>
+    <message>
+        <source>Contract or party</source>
+        <translation>Vertrag oder Partei</translation>
+    </message>
+</context>
+<context>
+    <name>PartyRoleTemplatePage</name>
+    <message>
+        <source>Gives 1 permission</source>
+        <translation>Vergibt 1 Berechtigung</translation>
+    </message>
+    <message>
+        <source>Gives 1 permission, %1 stay out</source>
+        <translation>Vergibt 1 Berechtigung, %1 bleiben außen vor</translation>
+    </message>
+    <message>
+        <source>These roles give nothing in contracts: your organization may not give any of their permissions (page Available permissions).</source>
+        <translation>Diese Rollen vergeben in Verträgen nichts: Ihre Organisation darf keine ihrer Berechtigungen vergeben (Seite Verfügbare Berechtigungen).</translation>
+    </message>
+    <message>
+        <source>Only the members who give permissions in contracts choose the roles to give.</source>
+        <translation>Nur Mitglieder, die in Verträgen Berechtigungen vergeben, wählen die zu vergebenden Rollen.</translation>
+    </message>
+    <message>
+        <source>A role in %1</source>
+        <translation>Eine Rolle in %1</translation>
+    </message>
+    <message>
+        <source>Given in %1</source>
+        <translation>Vergeben in %1</translation>
+    </message>
+    <message>
+        <source>Given in the contracts of %1</source>
+        <translation>Vergeben in den Verträgen von %1</translation>
+    </message>
+    <message>
+        <source>This role gives roles of your organization in %1. Roles chosen here are given in this product instead, and what the role gave in %1 is taken back.</source>
+        <translation>Diese Rolle vergibt Rollen Ihrer Organisation in %1. Hier gewählte Rollen werden stattdessen in diesem Produkt vergeben, und was die Rolle in %1 vergeben hat, wird zurückgenommen.</translation>
+    </message>
+    <message>
+        <source>Not available</source>
+        <translation>Nicht verfügbar</translation>
+    </message>
+    <message>
+        <source>Give automatically when a contract is signed</source>
+        <translation>Automatisch vergeben, wenn ein Vertrag unterzeichnet wird</translation>
+    </message>
+    <message>
+        <source>A party in this role receives these roles when your organization signs a contract. Changes of the roles reach every contract they were given in.</source>
+        <translation>Eine Partei in dieser Rolle erhält diese Rollen, wenn Ihre Organisation einen Vertrag unterzeichnet. Änderungen der Rollen erreichen jeden Vertrag, in dem sie vergeben wurden.</translation>
+    </message>
+    <message>
+        <source>Gives %1 permissions, %2 stay out</source>
+        <translation>Vergibt %1 Berechtigungen, %2 bleiben außen vor</translation>
+    </message>
+    <message>
+        <source>Gives %1 permissions</source>
+        <translation>Vergibt %1 Berechtigungen</translation>
+    </message>
+    <message>
+        <source>Filter the roles...</source>
+        <translation>Rollen filtern...</translation>
+    </message>
+    <message>
+        <source>Role</source>
+        <translation>Rolle</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Beschreibung</translation>
+    </message>
+    <message>
+        <source>Permissions</source>
+        <translation>Berechtigungen</translation>
+    </message>
+    <message>
+        <source>Not given in contracts</source>
+        <translation>In Verträgen nicht vergeben</translation>
+    </message>
+    <message>
+        <source>No roles are given yet. Add roles of your organization.</source>
+        <translation>Noch keine Rollen gewählt. Fügen Sie Rollen Ihrer Organisation hinzu.</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Entfernen</translation>
+    </message>
+    <message>
+        <source>+ Add roles</source>
+        <translation>+ Rollen hinzufügen</translation>
+    </message>
+    <message>
+        <source>Type or choose a role</source>
+        <translation>Rolle eingeben oder wählen</translation>
+    </message>
+    <message>
+        <source>No other roles of your organization in this product</source>
+        <translation>Keine weiteren Rollen Ihrer Organisation in diesem Produkt</translation>
+    </message>
+    <message>
+        <source>Create a role</source>
+        <translation>Rolle anlegen</translation>
+    </message>
+    <message>
+        <source>Add (%1)</source>
+        <translation>Hinzufügen (%1)</translation>
+    </message>
+    <message>
+        <source>The roles of your organization could not be read</source>
+        <translation>Die Rollen Ihrer Organisation konnten nicht gelesen werden</translation>
+    </message>
+</context>
+<context>
     <name>PartyRoleDialog</name>
     <message>
         <location filename="../../../Qml/imtauthgui/PartyRoleDialog.qml" line="+20"/>
@@ -16380,24 +16599,16 @@
 <context>
     <name>PartyRoleView</name>
     <message>
-        <location filename="../../../Qml/imtauthgui/PartyRoleView.qml" line="+133"/>
-        <source>A system role is the same for every organization and is read only. Create your own role if you need another one.</source>
-        <translation>Eine Systemrolle ist für alle Organisationen gleich und schreibgeschützt. Legen Sie eine eigene Rolle an, wenn Sie eine andere brauchen.</translation>
+        <source>Take back roles</source>
+        <translation>Rollen zurücknehmen</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <source>You can read the role but not change it.</source>
-        <translation>Sie können die Rolle lesen, aber nicht ändern.</translation>
+        <source>The role gives roles in %1. Saving gives the chosen roles in this product instead and takes back at once what it gave in %1. Save?</source>
+        <translation>Die Rolle vergibt Rollen in %1. Beim Speichern werden die gewählten Rollen stattdessen in diesem Produkt vergeben, und was sie in %1 vergeben hat, wird sofort zurückgenommen. Speichern?</translation>
     </message>
     <message>
-        <location line="+2"/>
-        <source>The role is archived: the contracts keep it, new contracts are not offered it. Restore it to use it again.</source>
-        <translation>Die Rolle ist archiviert: Die Verträge behalten sie, neuen Verträgen wird sie nicht angeboten. Stellen Sie sie wieder her, um sie erneut zu verwenden.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>A role names what an organization is in a contract, e.g. Supplier, or towards the other side of a link, e.g. Customer of a supplier.</source>
-        <translation>Eine Rolle benennt, was eine Organisation in einem Vertrag ist, z. B. Lieferant, oder gegenüber der anderen Seite einer Verbindung, z. B. Kunde eines Lieferanten.</translation>
+        <source>The roles taken out are taken back at once in every contract the role gave them in. Save?</source>
+        <translation>Die entfernten Rollen werden sofort in jedem Vertrag zurückgenommen, in dem die Rolle sie vergeben hat. Speichern?</translation>
     </message>
     <message>
         <location line="+13"/>
@@ -16408,11 +16619,6 @@
         <location line="+2"/>
         <source>Name</source>
         <translation>Name</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>e.g. Distributor</source>
-        <translation>z. B. Distributor</translation>
     </message>
     <message>
         <location line="+5"/>
@@ -16455,9 +16661,52 @@
         <translation>Gegenrolle</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <source>The role of the other side of a link, e.g. Customer for Supplier; the role itself for a symmetric one, e.g. Partner</source>
-        <translation>Die Rolle der anderen Seite einer Verbindung, z. B. Kunde zu Lieferant; bei einer symmetrischen Rolle sie selbst, z. B. Partner</translation>
+        <source>Roles to give</source>
+        <translation>Zu vergebende Rollen</translation>
+    </message>
+    <message>
+        <source>Create a role</source>
+        <translation>Rolle anlegen</translation>
+    </message>
+    <message>
+        <source>The roles to give are not saved. Leave this role and lose them?</source>
+        <translation>Die zu vergebenden Rollen sind nicht gespeichert. Diese Rolle verlassen und sie verwerfen?</translation>
+    </message>
+    <message>
+        <source>Contracts</source>
+        <translation>Verträge</translation>
+    </message>
+    <message>
+        <source>General</source>
+        <translation>Allgemein</translation>
+    </message>
+    <message>
+        <source>e.g. Subscriber</source>
+        <translation>z. B. Abonnent</translation>
+    </message>
+    <message>
+        <source>System role, read only</source>
+        <translation>Systemrolle, schreibgeschützt</translation>
+    </message>
+    <message>
+        <source>Read only</source>
+        <translation>Schreibgeschützt</translation>
+    </message>
+    <message>
+        <source>Archived. Restore the role to change it</source>
+        <translation>Archiviert. Stellen Sie die Rolle wieder her, um sie zu ändern</translation>
+    </message>
+    <message>
+        <source>Turn on at least one of them</source>
+        <translation>Schalten Sie mindestens eine davon ein</translation>
+    </message>
+    <message>
+        <source>The other side of a link, e.g. Customer for Supplier</source>
+        <translation>Die andere Seite einer Verbindung, z. B. Kunde für Lieferant</translation>
+    </message>
+    <message>
+        <source>System role: only the roles to give are of your organization</source>
+        <translation>Systemrolle: nur die zu vergebenden Rollen gehören Ihrer Organisation</translation>
     </message>
 </context>
 <context>
@@ -19132,6 +19381,116 @@ Fehler: 0</translation>
     </message>
 </context>
 <context>
+    <name>ServerInstanceCollectionView</name>
+    <message>
+        <source>Waiting</source>
+        <translation>Wartet</translation>
+    </message>
+    <message>
+        <source>Just now</source>
+        <translation>Gerade eben</translation>
+    </message>
+    <message>
+        <source>%1 min ago</source>
+        <translation>vor %1 Min.</translation>
+    </message>
+    <message>
+        <source>%1 h ago</source>
+        <translation>vor %1 Std.</translation>
+    </message>
+    <message>
+        <source>Product</source>
+        <translation>Produkt</translation>
+    </message>
+    <message>
+        <source>Never</source>
+        <translation>Nie</translation>
+    </message>
+    <message>
+        <source>No token</source>
+        <translation>Kein Token</translation>
+    </message>
+    <message>
+        <source>Never used</source>
+        <translation>Nie verwendet</translation>
+    </message>
+    <message>
+        <source>Authorized</source>
+        <translation>Autorisiert</translation>
+    </message>
+    <message>
+        <source>Rejected</source>
+        <translation>Abgelehnt</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>%1, now %2</source>
+        <translation>%1, jetzt %2</translation>
+    </message>
+</context>
+<context>
+    <name>ServerInstanceDialogs</name>
+    <message>
+        <source>The server is not registered anymore</source>
+        <translation>Der Server ist nicht mehr registriert</translation>
+    </message>
+    <message>
+        <source>Remove %1 servers?</source>
+        <translation>%1 Server entfernen?</translation>
+    </message>
+    <message>
+        <source>Reject the server?</source>
+        <translation>Server ablehnen?</translation>
+    </message>
+    <message>
+        <source>Its token is revoked at once and the server stops working with this server.</source>
+        <translation>Sein Token wird sofort widerrufen, und der Server arbeitet nicht mehr mit diesem Server.</translation>
+    </message>
+    <message>
+        <source>Its token is revoked at once. A running server registers again and waits for the authorization.</source>
+        <translation>Sein Token wird sofort widerrufen. Ein laufender Server registriert sich erneut und wartet auf die Autorisierung.</translation>
+    </message>
+    <message>
+        <source>Remove the server?</source>
+        <translation>Server entfernen?</translation>
+    </message>
+    <message>
+        <source>Permissions of the server</source>
+        <translation>Berechtigungen des Servers</translation>
+    </message>
+    <message>
+        <source>Authorize the server</source>
+        <translation>Server autorisieren</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Übernehmen</translation>
+    </message>
+    <message>
+        <source>Authorize</source>
+        <translation>Autorisieren</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <source>%1 on %2</source>
+        <translation>%1 auf %2</translation>
+    </message>
+    <message>
+        <source>Verification code: %1. Authorize the server only if its log shows the same code.</source>
+        <translation>Bestätigungscode: %1. Autorisieren Sie den Server nur, wenn sein Protokoll denselben Code zeigt.</translation>
+    </message>
+    <message>
+        <source>Permissions</source>
+        <translation>Berechtigungen</translation>
+    </message>
+</context>
+<context>
     <name>ServerLogProvider</name>
     <message>
         <location filename="../../../Qml/imtgui/Settings/ServerLogProvider.qml" line="+17"/>
@@ -20561,6 +20920,10 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <source>The type was saved</source>
         <translation>Der Typ wurde gespeichert</translation>
     </message>
+    <message>
+        <source>System, own roles</source>
+        <translation>System, eigene Rollen</translation>
+    </message>
 </context>
 <context>
     <name>TenantContractsPage</name>
@@ -21344,6 +21707,10 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <source>You have been removed from this organization. Closing editor.</source>
         <translation>Sie wurden aus dieser Organisation entfernt. Der Editor wird geschlossen.</translation>
     </message>
+    <message>
+        <source>Received permissions</source>
+        <translation>Erhaltene Berechtigungen</translation>
+    </message>
 </context>
 <context>
     <name>TenantEditorStateManager</name>
@@ -21931,6 +22298,18 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
 <context>
     <name>TenantPartyRolesPage</name>
     <message>
+        <source>1 role</source>
+        <translation>1 Rolle</translation>
+    </message>
+    <message>
+        <source>%1 roles</source>
+        <translation>%1 Rollen</translation>
+    </message>
+    <message>
+        <source>%1 in %2</source>
+        <translation>%1 in %2</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+20"/>
         <source>Role</source>
         <translation>Rolle</translation>
@@ -22044,6 +22423,22 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <location line="+24"/>
         <source>The role was saved</source>
         <translation>Die Rolle wurde gespeichert</translation>
+    </message>
+    <message>
+        <source>The permissions given by the template changed in %1 contract(s)</source>
+        <translation>Die nach der Vorlage vergebenen Berechtigungen wurden in %1 Vertrag/Verträgen geändert</translation>
+    </message>
+    <message>
+        <source>The permissions given by the template stayed as they were in:</source>
+        <translation>Die nach der Vorlage vergebenen Berechtigungen blieben unverändert in:</translation>
+    </message>
+    <message>
+        <source>Roles to give</source>
+        <translation>Zu vergebende Rollen</translation>
+    </message>
+    <message>
+        <source>%1, on signing</source>
+        <translation>%1, bei Unterzeichnung</translation>
     </message>
 </context>
 <context>
@@ -25952,6 +26347,44 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <location filename="../../../Include/imtservergql/CStructureControllerCompBase.cpp" line="+300"/>
         <source>Internal error</source>
         <translation>Interner Fehler</translation>
+    </message>
+</context>
+<context>
+    <name>ReceivedGroupsPopup</name>
+    <message>
+        <source>Groups receiving the permissions</source>
+        <translation>Gruppen, die die Berechtigungen erhalten</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Speichern</translation>
+    </message>
+</context>
+<context>
+    <name>TenantReceivedPermissionsPage</name>
+    <message>
+        <source>The groups were saved</source>
+        <translation>Die Gruppen wurden gespeichert</translation>
+    </message>
+    <message>
+        <source>Received permissions</source>
+        <translation>Erhaltene Berechtigungen</translation>
+    </message>
+    <message>
+        <source>Who of our members gets the permissions the partners give under contracts. A contract or a single allocation may choose its own groups on the card of the contract, tab Permissions. While no groups are chosen, nobody gets them.</source>
+        <translation>Wer von unseren Mitgliedern die Berechtigungen erhält, die die Partner unter Verträgen erteilen. Ein Vertrag oder eine einzelne Zuteilung kann auf der Karte des Vertrags, Registerkarte Berechtigungen, eigene Gruppen wählen. Solange keine Gruppen gewählt sind, erhält sie niemand.</translation>
+    </message>
+    <message>
+        <source>Groups</source>
+        <translation>Gruppen</translation>
+    </message>
+    <message>
+        <source>Loading...</source>
+        <translation>Wird geladen...</translation>
+    </message>
+    <message>
+        <source>Change</source>
+        <translation>Ändern</translation>
     </message>
 </context>
 </TS>

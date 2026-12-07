@@ -6,6 +6,7 @@
 #include <imtauth/IUserInfo.h>
 #include <imtbase/COperationContext.h>
 #include <imtgql/CGqlRequest.h>
+#include <imtgql/imtgql.h>
 #include <imtgql/IGqlContext.h>
 
 
@@ -24,18 +25,20 @@ namespace imttaggql
 
 /**
 	Permission to see the tag catalog and the tags of entities.
+	The permission ids are slash-prefixed paths (as declared in the product features), because
+	imtauth::HasPermission does not match ids without the leading '/'.
 */
-static const QByteArray s_viewTagsPermission = QByteArrayLiteral("ViewTags");
+static const QByteArray s_viewTagsPermission = QByteArrayLiteral("/Tags/View");
 
 /**
 	Permission to assign and unassign tags.
 */
-static const QByteArray s_assignTagsPermission = QByteArrayLiteral("AssignTags");
+static const QByteArray s_assignTagsPermission = QByteArrayLiteral("/Tags/Assign");
 
 /**
 	Permission to manage the tags of the own tenant. System tags require the superuser.
 */
-static const QByteArray s_manageTagsPermission = QByteArrayLiteral("ManageTags");
+static const QByteArray s_manageTagsPermission = QByteArrayLiteral("/Tags/Manage");
 
 
 inline bool IsSuperuserRequest(const imtgql::CGqlRequest& gqlRequest)
@@ -73,7 +76,16 @@ inline void InitOperationContext(const imtgql::CGqlRequest& gqlRequest, const QS
 		}
 
 		operationContext.SetOperationOwnerId(imtbase::IOperationContext::IdentifableObjectInfo(contextPtr->GetUserId(), userName));
-		operationContext.SetTenantId(contextPtr->GetTenantId());
+		// The operation runs in the tenant selected for the data (an organization or a personal space),
+		// not in the tenant the user logged in with
+		imtbase::TenantType tenantType = imtbase::TT_ORGANIZATION;
+		QByteArray tenantId = imtgql::GetDataTenantId(*contextPtr, tenantType);
+		if (tenantType == imtbase::TT_USER && userInfoPtr != nullptr && userInfoPtr->IsAdmin()){
+			// The superuser outside of organizations sees every personal space, as the collection lists do
+			tenantId.clear();
+		}
+
+		operationContext.SetTenantId(tenantId, tenantType);
 	}
 
 	operationContext.SetOperationDescription(description);

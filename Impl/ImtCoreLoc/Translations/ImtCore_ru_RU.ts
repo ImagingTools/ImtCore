@@ -4480,7 +4480,7 @@
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-208"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+82"/>
         <source>Version</source>
-        <translation type="unfinished"></translation>
+        <translation>Версия</translation>
     </message>
     <message>
         <location line="+2"/>
@@ -7579,6 +7579,38 @@
         <source>Contract renewal deadline</source>
         <translation>Срок отказа от продления контракта</translation>
     </message>
+    <message>
+        <source>Host</source>
+        <translation>Хост</translation>
+    </message>
+    <message>
+        <source>Last request</source>
+        <translation>Последний запрос</translation>
+    </message>
+    <message>
+        <source>Token last used</source>
+        <translation>Токен использован</translation>
+    </message>
+    <message>
+        <source>Registered</source>
+        <translation>Зарегистрирован</translation>
+    </message>
+    <message>
+        <source>Verification code</source>
+        <translation>Код подтверждения</translation>
+    </message>
+    <message>
+        <source>Authorize</source>
+        <translation>Авторизовать</translation>
+    </message>
+    <message>
+        <source>Permissions</source>
+        <translation>Права</translation>
+    </message>
+    <message>
+        <source>Reject</source>
+        <translation>Отклонить</translation>
+    </message>
 </context>
 <context>
     <name>AuthorizationController</name>
@@ -10248,6 +10280,11 @@
         <translation>Здесь пока ничего нет</translation>
     </message>
     <message>
+        <location line="+0"/>
+        <source>Unable to load the list</source>
+        <translation>Не удалось загрузить список</translation>
+    </message>
+    <message>
         <location line="+12"/>
         <source>%1 filters are narrowing this list down.</source>
         <translation>Список ограничен активными фильтрами: %1.</translation>
@@ -10520,155 +10557,6 @@
     </message>
 </context>
 <context>
-    <name>ConnectedProductTokensPage</name>
-    <message>
-        <location filename="../../../Qml/imtauthgui/ConnectedProductTokensPage.qml" line="+60"/>
-        <source>A token identifies a server of this product at another server. Set it in the environment variable of the service.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>New Token</source>
-        <translation type="unfinished">Новый токен</translation>
-    </message>
-    <message>
-        <location line="+16"/>
-        <location line="+332"/>
-        <source>Name</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="-331"/>
-        <source>Created</source>
-        <translation type="unfinished">Создано</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Last used</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Status</source>
-        <translation type="unfinished">Статус</translation>
-    </message>
-    <message>
-        <location line="+45"/>
-        <source>Revoked</source>
-        <translation type="unfinished">Отозван</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Active</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+28"/>
-        <source>Change the permissions of the token</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+13"/>
-        <source>Revoke the token</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+13"/>
-        <source>Delete the token</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+14"/>
-        <source>This product has no tokens yet.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <source>Revoke the token?</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>A server using this token stops working with the receiving server.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+15"/>
-        <source>Delete the token?</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>The revoked token is removed from the list. You cannot undo this action.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+16"/>
-        <source>Token issued</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+9"/>
-        <source>OK</source>
-        <translation type="unfinished">ОК</translation>
-    </message>
-    <message>
-        <location line="+17"/>
-        <source>Copy the token now, it is not shown again:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+26"/>
-        <source>The token is copied</source>
-        <translation type="unfinished">Токен скопирован</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Copy the token</source>
-        <translation type="unfinished">Скопировать токен</translation>
-    </message>
-    <message>
-        <location line="+21"/>
-        <source>New server token</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Permissions of the token</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+65"/>
-        <source>Apply</source>
-        <translation type="unfinished">Применить</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Cancel</source>
-        <translation type="unfinished">Отмена</translation>
-    </message>
-    <message>
-        <location line="+44"/>
-        <source>e.g. ProLife production</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+13"/>
-        <source>Description</source>
-        <translation type="unfinished">Описание</translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <source>Optional: where the server runs</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+9"/>
-        <source>Permissions</source>
-        <translation type="unfinished">Права</translation>
-    </message>
-</context>
-<context>
     <name>ConnectedProductView</name>
     <message>
         <location filename="../../../Qml/imtauthgui/ConnectedProductView.qml" line="+86"/>
@@ -10678,8 +10566,8 @@
     </message>
     <message>
         <location line="-68"/>
-        <source>Tokens</source>
-        <translation type="unfinished"></translation>
+        <source>Servers</source>
+        <translation>Серверы</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -10730,9 +10618,22 @@
 <context>
     <name>ConnectedProductsPage</name>
     <message>
-        <location filename="../../../Qml/imtguigql/ConnectedProductsPage.qml" line="+29"/>
         <source>Products</source>
-        <translation type="unfinished"></translation>
+        <translation>Продукты</translation>
+    </message>
+</context>
+<context>
+    <name>ServerInstancesPage</name>
+    <message>
+        <source>Servers waiting for the authorization: %1. Compare the verification code with the log of the server before authorizing it.</source>
+        <translation>Серверов ожидают авторизации: %1. Перед авторизацией сравните код подтверждения с журналом сервера.</translation>
+    </message>
+</context>
+<context>
+    <name>ConstrainedIntegerParamEditor</name>
+    <message>
+        <source>Enter a whole number from %1 to %2</source>
+        <translation>Введите целое число от %1 до %2</translation>
     </message>
 </context>
 <context>
@@ -10835,6 +10736,26 @@
     <message>
         <source>Permissions of your organization</source>
         <translation type="vanished">Права вашей организации</translation>
+    </message>
+    <message>
+        <source>Template of the role %1</source>
+        <translation>Шаблон роли %1</translation>
+    </message>
+    <message>
+        <source>Permissions chosen one by one</source>
+        <translation>Права, выбранные по одному</translation>
+    </message>
+    <message>
+        <source>The permissions follow the template: a change of the role changes them in every contract it was given in</source>
+        <translation>Права следуют шаблону: изменение роли меняет их во всех контрактах, где она выдана</translation>
+    </message>
+    <message>
+        <source>Given once: a change of a template does not change them</source>
+        <translation>Выданы один раз: изменение шаблона их не меняет</translation>
+    </message>
+    <message>
+        <source>The template is edited in the role, on the page Roles of the parties. %1 gives the permissions to its groups; while the contract is in force, their members work in your organization with them.</source>
+        <translation>Шаблон правится в роли, на странице «Роли сторон». %1 выдаёт права своим группам; пока контракт действует, их участники работают с ними в вашей организации.</translation>
     </message>
 </context>
 <context>
@@ -11356,6 +11277,10 @@
 <context>
     <name>ContractPermissionsPage</name>
     <message>
+        <source>1 permission (role %1)</source>
+        <translation>Прав: 1 (роль %1)</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+62"/>
         <source>In force</source>
         <translation>Действует</translation>
@@ -11407,8 +11332,8 @@
     </message>
     <message>
         <location line="+1"/>
-        <source>Each party gives its own permissions to the parties it is linked with, and may take them back at any time. The receiver gives them to its groups (button Groups) once the contract is sent; while the contract is in force, the members of these groups work in the organization of the giver. Only the receiver sees and chooses its groups.</source>
-        <translation>Каждая сторона сама выдаёт свои права сторонам, с которыми у неё есть связь, и может в любой момент их забрать. Получатель передаёт их своим группам (кнопка «Группы»), как только контракт отправлен; пока контракт действует, участники этих групп работают в организации, выдавшей права. Группы видит и выбирает только получатель.</translation>
+        <source>Each party gives its own permissions to the parties it is linked with, and may take them back at any time. The receiver chooses which of its groups get them: for all its contracts, for this contract, or for one allocation (button Groups). While the contract is in force, the members of these groups work in the organization of the giver. Only the receiver sees and chooses its groups.</source>
+        <translation>Каждая сторона сама выдаёт свои права сторонам, с которыми у неё есть связь, и может в любой момент их забрать. Получатель выбирает, какие его группы их получают: для всех своих контрактов, для этого контракта или для одной выдачи (кнопка «Группы»). Пока контракт действует, участники этих групп работают в организации, выдавшей права. Группы видит и выбирает только получатель.</translation>
     </message>
     <message>
         <location line="+11"/>
@@ -11470,6 +11395,66 @@
         <location line="+11"/>
         <source>Save</source>
         <translation>Сохранить</translation>
+    </message>
+    <message>
+        <source>%1 permissions (role %2)</source>
+        <translation>Прав: %1 (роль %2)</translation>
+    </message>
+    <message>
+        <source>Nothing for now (role %1)</source>
+        <translation>Пока ничего (роль %1)</translation>
+    </message>
+    <message>
+        <source>own</source>
+        <translation>свои</translation>
+    </message>
+    <message>
+        <source>as in the contract</source>
+        <translation>как в контракте</translation>
+    </message>
+    <message>
+        <source>as in the organization</source>
+        <translation>как в организации</translation>
+    </message>
+    <message>
+        <source>Who of us gets what the partners give: %1 (%2)</source>
+        <translation>Кто у нас получает то, что выдают партнёры: %1 (%2)</translation>
+    </message>
+    <message>
+        <source>chosen for this contract</source>
+        <translation>выбрано для этого контракта</translation>
+    </message>
+    <message>
+        <source>Change</source>
+        <translation>Изменить</translation>
+    </message>
+    <message>
+        <source>As in the organization</source>
+        <translation>Как в организации</translation>
+    </message>
+    <message>
+        <source>As in the contract</source>
+        <translation>Как в контракте</translation>
+    </message>
+    <message>
+        <source>The partners gave 1 permission, but nobody here gets it yet.</source>
+        <translation>Партнёры выдали 1 право, но у нас его пока никто не получает.</translation>
+    </message>
+    <message>
+        <source>The partners gave %1 permissions, but nobody here gets them yet.</source>
+        <translation>Партнёры выдали прав: %1, но у нас их пока никто не получает.</translation>
+    </message>
+    <message>
+        <source>A member allowed to distribute the permissions of contracts chooses the groups.</source>
+        <translation>Группы выбирает участник, которому разрешено распределять права по контрактам.</translation>
+    </message>
+    <message>
+        <source>Choose groups for this contract</source>
+        <translation>Выбрать группы для этого контракта</translation>
+    </message>
+    <message>
+        <source>Set for the whole organization</source>
+        <translation>Задать для всей организации</translation>
     </message>
 </context>
 <context>
@@ -12069,6 +12054,22 @@
         <source>open-ended</source>
         <translation>бессрочно</translation>
     </message>
+    <message>
+        <source>Permissions changed by the template</source>
+        <translation>Права изменены шаблоном</translation>
+    </message>
+    <message>
+        <source>Nobody</source>
+        <translation>Никто</translation>
+    </message>
+    <message>
+        <source>1 group</source>
+        <translation>1 группа</translation>
+    </message>
+    <message>
+        <source>%1 groups</source>
+        <translation>Групп: %1</translation>
+    </message>
 </context>
 <context>
     <name>ContractTypeDialog</name>
@@ -12381,6 +12382,22 @@
         <location line="+16"/>
         <source>Parties of the role</source>
         <translation>Стороны с этой ролью</translation>
+    </message>
+    <message>
+        <source>A system type is the same for every organization: only the roles of the parties are of your organization. Create your own type if you need other terms.</source>
+        <translation>Системный тип общий для всех организаций: роли сторон в нём — роли вашей организации. Создайте свой тип, если нужны другие условия.</translation>
+    </message>
+    <message>
+        <source>Your organization set its own roles for this system type. How many parties of a role a contract of this type takes; a role without a slot is free.</source>
+        <translation>Ваша организация задала свои роли для этого системного типа. Сколько сторон каждой роли принимает контракт этого типа; роль без слота не ограничена.</translation>
+    </message>
+    <message>
+        <source>Roles of the system</source>
+        <translation>Роли системы</translation>
+    </message>
+    <message>
+        <source>The roles of the system type again, for new contracts of your organization</source>
+        <translation>Снова роли системного типа — для новых контрактов вашей организации</translation>
     </message>
 </context>
 <context>
@@ -14361,6 +14378,44 @@
         <location filename="../../../Qml/imtchatgui/EntitySearchPopup.qml" line="+113"/>
         <source>No results for &quot;%1&quot;</source>
         <translation>Нет результатов для &quot;%1&quot;</translation>
+    </message>
+</context>
+<context>
+    <name>EntityTagsDialog</name>
+    <message>
+        <location filename="../../../Qml/imttaggui/EntityTagsDialog.qml" line="+33"/>
+        <source>Tags of %1 objects</source>
+        <translation>Теги объектов: %1</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Tags</source>
+        <translation>Теги</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Apply</source>
+        <translation>Применить</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <location line="+29"/>
+        <source>%1 documents selected</source>
+        <translation>Выбрано документов: %1</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Documents:</source>
+        <translation>Документы:</translation>
+    </message>
+    <message>
+        <location line="+181"/>
+        <source>Space toggles a tag, Ctrl+Enter applies, Esc cancels</source>
+        <translation>Пробел переключает тег, Ctrl+Enter применяет, Esc отменяет</translation>
     </message>
 </context>
 <context>
@@ -16847,6 +16902,208 @@
     </message>
 </context>
 <context>
+    <name>PartyRoleContractsPage</name>
+    <message>
+        <source>The roles give nothing your organization may give in contracts</source>
+        <translation>Роли не дают ничего, что ваша организация может выдать в контрактах</translation>
+    </message>
+    <message>
+        <source>The role gives its roles in the contracts of %1</source>
+        <translation>Роль выдаёт свои роли в контрактах %1</translation>
+    </message>
+    <message>
+        <source>Refused: %1</source>
+        <translation>Отказано: %1</translation>
+    </message>
+    <message>
+        <source>Given now</source>
+        <translation>Выдано сейчас</translation>
+    </message>
+    <message>
+        <source>Given</source>
+        <translation>Выдано</translation>
+    </message>
+    <message>
+        <source>Draft</source>
+        <translation>Черновик</translation>
+    </message>
+    <message>
+        <source>Give the roles</source>
+        <translation>Выдать роли</translation>
+    </message>
+    <message>
+        <source>Given: %1, had it already: %2, refused: %3</source>
+        <translation>Выдано: %1, уже было: %2, отказано: %3</translation>
+    </message>
+    <message>
+        <source>Not given yet</source>
+        <translation>Ещё не выданы</translation>
+    </message>
+    <message>
+        <source>Giving...</source>
+        <translation>Выдача...</translation>
+    </message>
+    <message>
+        <source>Contract</source>
+        <translation>Контракт</translation>
+    </message>
+    <message>
+        <source>Party</source>
+        <translation>Сторона</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Состояние</translation>
+    </message>
+    <message>
+        <source>Roles</source>
+        <translation>Роли</translation>
+    </message>
+    <message>
+        <source>No roles are given yet</source>
+        <translation>Роли ещё не выбраны</translation>
+    </message>
+    <message>
+        <source>Save the role to give the changed roles</source>
+        <translation>Сохраните роль, чтобы выдать изменённые роли</translation>
+    </message>
+    <message>
+        <source>Give the roles to %1 parties?</source>
+        <translation>Выдать роли сторонам: %1?</translation>
+    </message>
+    <message>
+        <source>Give to ticked (%1)</source>
+        <translation>Выдать отмеченным (%1)</translation>
+    </message>
+    <message>
+        <source>Give to all found (%1)</source>
+        <translation>Выдать всем найденным (%1)</translation>
+    </message>
+    <message>
+        <source>Nothing found</source>
+        <translation>Ничего не найдено</translation>
+    </message>
+    <message>
+        <source>Choose roles</source>
+        <translation>Выбрать роли</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Сбросить</translation>
+    </message>
+    <message>
+        <source>Contract or party</source>
+        <translation>Контракт или сторона</translation>
+    </message>
+</context>
+<context>
+    <name>PartyRoleTemplatePage</name>
+    <message>
+        <source>Gives 1 permission</source>
+        <translation>Выдаёт прав: 1</translation>
+    </message>
+    <message>
+        <source>Gives 1 permission, %1 stay out</source>
+        <translation>Выдаёт прав: 1, не выдаётся: %1</translation>
+    </message>
+    <message>
+        <source>These roles give nothing in contracts: your organization may not give any of their permissions (page Available permissions).</source>
+        <translation>Эти роли ничего не дают в контрактах: ваша организация не может выдавать ни одно из их прав (страница «Доступные права»).</translation>
+    </message>
+    <message>
+        <source>Only the members who give permissions in contracts choose the roles to give.</source>
+        <translation>Роли для выдачи выбирают только участники, которые выдают права в контрактах.</translation>
+    </message>
+    <message>
+        <source>A role in %1</source>
+        <translation>Роль в %1</translation>
+    </message>
+    <message>
+        <source>Given in %1</source>
+        <translation>Выдаётся в %1</translation>
+    </message>
+    <message>
+        <source>Given in the contracts of %1</source>
+        <translation>Выдаётся в контрактах %1</translation>
+    </message>
+    <message>
+        <source>This role gives roles of your organization in %1. Roles chosen here are given in this product instead, and what the role gave in %1 is taken back.</source>
+        <translation>Эта роль выдаёт роли вашей организации в %1. Роли, выбранные здесь, будут выдаваться в этом продукте, а выданное ролью в %1 будет отозвано.</translation>
+    </message>
+    <message>
+        <source>Not available</source>
+        <translation>Недоступна</translation>
+    </message>
+    <message>
+        <source>Give automatically when a contract is signed</source>
+        <translation>Выдавать автоматически при подписании контракта</translation>
+    </message>
+    <message>
+        <source>A party in this role receives these roles when your organization signs a contract. Changes of the roles reach every contract they were given in.</source>
+        <translation>Сторона в этой роли получает эти роли, когда ваша организация подписывает контракт. Изменения ролей доходят до всех контрактов, где они выданы.</translation>
+    </message>
+    <message>
+        <source>Gives %1 permissions, %2 stay out</source>
+        <translation>Выдаёт прав: %1, не выдаётся: %2</translation>
+    </message>
+    <message>
+        <source>Gives %1 permissions</source>
+        <translation>Выдаёт прав: %1</translation>
+    </message>
+    <message>
+        <source>Filter the roles...</source>
+        <translation>Поиск ролей...</translation>
+    </message>
+    <message>
+        <source>Role</source>
+        <translation>Роль</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Описание</translation>
+    </message>
+    <message>
+        <source>Permissions</source>
+        <translation>Права</translation>
+    </message>
+    <message>
+        <source>Not given in contracts</source>
+        <translation>Не выдаются в контрактах</translation>
+    </message>
+    <message>
+        <source>No roles are given yet. Add roles of your organization.</source>
+        <translation>Роли ещё не выбраны. Добавьте роли вашей организации.</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>+ Add roles</source>
+        <translation>+ Добавить роли</translation>
+    </message>
+    <message>
+        <source>Type or choose a role</source>
+        <translation>Введите или выберите роль</translation>
+    </message>
+    <message>
+        <source>No other roles of your organization in this product</source>
+        <translation>Других ролей вашей организации в этом продукте нет</translation>
+    </message>
+    <message>
+        <source>Create a role</source>
+        <translation>Создать роль</translation>
+    </message>
+    <message>
+        <source>Add (%1)</source>
+        <translation>Добавить (%1)</translation>
+    </message>
+    <message>
+        <source>The roles of your organization could not be read</source>
+        <translation>Не удалось прочитать роли вашей организации</translation>
+    </message>
+</context>
+<context>
     <name>PartyRoleDialog</name>
     <message>
         <location filename="../../../Qml/imtauthgui/PartyRoleDialog.qml" line="+20"/>
@@ -16922,24 +17179,16 @@
 <context>
     <name>PartyRoleView</name>
     <message>
-        <location filename="../../../Qml/imtauthgui/PartyRoleView.qml" line="+133"/>
-        <source>A system role is the same for every organization and is read only. Create your own role if you need another one.</source>
-        <translation>Системная роль общая для всех организаций и доступна только для чтения. Создайте свою роль, если нужна другая.</translation>
+        <source>Take back roles</source>
+        <translation>Отозвать роли</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <source>You can read the role but not change it.</source>
-        <translation>Вы можете просматривать роль, но не изменять её.</translation>
+        <source>The role gives roles in %1. Saving gives the chosen roles in this product instead and takes back at once what it gave in %1. Save?</source>
+        <translation>Роль выдаёт роли в %1. После сохранения выбранные роли будут выдаваться в этом продукте, а выданное в %1 будет сразу отозвано. Сохранить?</translation>
     </message>
     <message>
-        <location line="+2"/>
-        <source>The role is archived: the contracts keep it, new contracts are not offered it. Restore it to use it again.</source>
-        <translation>Роль в архиве: контракты сохраняют её, новым контрактам она не предлагается. Восстановите её, чтобы снова использовать.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>A role names what an organization is in a contract, e.g. Supplier, or towards the other side of a link, e.g. Customer of a supplier.</source>
-        <translation>Роль определяет, кем организация является в контракте, например «Поставщик», или по отношению к другой стороне связи, например «Заказчик поставщика».</translation>
+        <source>The roles taken out are taken back at once in every contract the role gave them in. Save?</source>
+        <translation>Убранные роли будут сразу отозваны во всех контрактах, где роль их выдала. Сохранить?</translation>
     </message>
     <message>
         <location line="+13"/>
@@ -16950,11 +17199,6 @@
         <location line="+2"/>
         <source>Name</source>
         <translation>Название</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>e.g. Distributor</source>
-        <translation>например, Дистрибьютор</translation>
     </message>
     <message>
         <location line="+5"/>
@@ -16997,9 +17241,52 @@
         <translation>Парная роль</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <source>The role of the other side of a link, e.g. Customer for Supplier; the role itself for a symmetric one, e.g. Partner</source>
-        <translation>Роль другой стороны связи, например «Заказчик» для «Поставщика»; для симметричной роли — она сама, например «Партнёр»</translation>
+        <source>Roles to give</source>
+        <translation>Выдаваемые роли</translation>
+    </message>
+    <message>
+        <source>Create a role</source>
+        <translation>Создать роль</translation>
+    </message>
+    <message>
+        <source>The roles to give are not saved. Leave this role and lose them?</source>
+        <translation>Выдаваемые роли не сохранены. Уйти из этой роли и потерять их?</translation>
+    </message>
+    <message>
+        <source>Contracts</source>
+        <translation>Контракты</translation>
+    </message>
+    <message>
+        <source>General</source>
+        <translation>Общее</translation>
+    </message>
+    <message>
+        <source>e.g. Subscriber</source>
+        <translation>например, Подписчик</translation>
+    </message>
+    <message>
+        <source>System role, read only</source>
+        <translation>Системная роль, только просмотр</translation>
+    </message>
+    <message>
+        <source>Read only</source>
+        <translation>Только просмотр</translation>
+    </message>
+    <message>
+        <source>Archived. Restore the role to change it</source>
+        <translation>В архиве. Восстановите роль, чтобы изменить её</translation>
+    </message>
+    <message>
+        <source>Turn on at least one of them</source>
+        <translation>Включите хотя бы один вариант</translation>
+    </message>
+    <message>
+        <source>The other side of a link, e.g. Customer for Supplier</source>
+        <translation>Другая сторона связи, например «Заказчик» для «Поставщика»</translation>
+    </message>
+    <message>
+        <source>System role: only the roles to give are of your organization</source>
+        <translation>Системная роль: выдаваемые роли — роли вашей организации</translation>
     </message>
 </context>
 <context>
@@ -19837,6 +20124,116 @@ Errors: 0</source>
     </message>
 </context>
 <context>
+    <name>ServerInstanceCollectionView</name>
+    <message>
+        <source>Authorized</source>
+        <translation>Авторизован</translation>
+    </message>
+    <message>
+        <source>Rejected</source>
+        <translation>Отклонён</translation>
+    </message>
+    <message>
+        <source>Waiting</source>
+        <translation>Ожидает</translation>
+    </message>
+    <message>
+        <source>Just now</source>
+        <translation>Только что</translation>
+    </message>
+    <message>
+        <source>%1 min ago</source>
+        <translation>%1 мин назад</translation>
+    </message>
+    <message>
+        <source>%1 h ago</source>
+        <translation>%1 ч назад</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Статус</translation>
+    </message>
+    <message>
+        <source>Product</source>
+        <translation>Продукт</translation>
+    </message>
+    <message>
+        <source>%1, now %2</source>
+        <translation>%1, сейчас %2</translation>
+    </message>
+    <message>
+        <source>Never</source>
+        <translation>Никогда</translation>
+    </message>
+    <message>
+        <source>No token</source>
+        <translation>Нет токена</translation>
+    </message>
+    <message>
+        <source>Never used</source>
+        <translation>Не использовался</translation>
+    </message>
+</context>
+<context>
+    <name>ServerInstanceDialogs</name>
+    <message>
+        <source>The server is not registered anymore</source>
+        <translation>Сервер больше не зарегистрирован</translation>
+    </message>
+    <message>
+        <source>Remove %1 servers?</source>
+        <translation>Удалить серверы (%1)?</translation>
+    </message>
+    <message>
+        <source>Reject the server?</source>
+        <translation>Отклонить сервер?</translation>
+    </message>
+    <message>
+        <source>Its token is revoked at once and the server stops working with this server.</source>
+        <translation>Его токен сразу отзывается, и сервер перестаёт работать с этим сервером.</translation>
+    </message>
+    <message>
+        <source>Its token is revoked at once. A running server registers again and waits for the authorization.</source>
+        <translation>Его токен сразу отзывается. Работающий сервер зарегистрируется снова и будет ждать авторизации.</translation>
+    </message>
+    <message>
+        <source>Remove the server?</source>
+        <translation>Удалить сервер?</translation>
+    </message>
+    <message>
+        <source>Permissions of the server</source>
+        <translation>Права сервера</translation>
+    </message>
+    <message>
+        <source>Authorize the server</source>
+        <translation>Авторизовать сервер</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Применить</translation>
+    </message>
+    <message>
+        <source>Authorize</source>
+        <translation>Авторизовать</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>%1 on %2</source>
+        <translation>%1 на %2</translation>
+    </message>
+    <message>
+        <source>Verification code: %1. Authorize the server only if its log shows the same code.</source>
+        <translation>Код подтверждения: %1. Авторизуйте сервер, только если в его журнале тот же код.</translation>
+    </message>
+    <message>
+        <source>Permissions</source>
+        <translation>Права</translation>
+    </message>
+</context>
+<context>
     <name>ServerLogProvider</name>
     <message>
         <location filename="../../../Qml/imtgui/Settings/ServerLogProvider.qml" line="+17"/>
@@ -21083,6 +21480,10 @@ ID входных данных: </translation>
         <source>The type was saved</source>
         <translation>Тип сохранён</translation>
     </message>
+    <message>
+        <source>System, own roles</source>
+        <translation>Системный, свои роли</translation>
+    </message>
 </context>
 <context>
     <name>TenantContractsPage</name>
@@ -21870,6 +22271,10 @@ ID входных данных: </translation>
         <source>Permissions</source>
         <translation type="vanished">Права</translation>
     </message>
+    <message>
+        <source>Received permissions</source>
+        <translation>Полученные права</translation>
+    </message>
 </context>
 <context>
     <name>TenantEditorStateManager</name>
@@ -22649,6 +23054,18 @@ ID входных данных: </translation>
 <context>
     <name>TenantPartyRolesPage</name>
     <message>
+        <source>1 role</source>
+        <translation>1 роль</translation>
+    </message>
+    <message>
+        <source>%1 roles</source>
+        <translation>Ролей: %1</translation>
+    </message>
+    <message>
+        <source>%1 in %2</source>
+        <translation>%1 в %2</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+20"/>
         <source>Role</source>
         <translation>Роль</translation>
@@ -22762,6 +23179,22 @@ ID входных данных: </translation>
         <location line="+24"/>
         <source>The role was saved</source>
         <translation>Роль сохранена</translation>
+    </message>
+    <message>
+        <source>The permissions given by the template changed in %1 contract(s)</source>
+        <translation>Права, выданные по шаблону, изменены в контрактах: %1</translation>
+    </message>
+    <message>
+        <source>The permissions given by the template stayed as they were in:</source>
+        <translation>Права, выданные по шаблону, остались прежними в:</translation>
+    </message>
+    <message>
+        <source>Roles to give</source>
+        <translation>Выдаваемые роли</translation>
+    </message>
+    <message>
+        <source>%1, on signing</source>
+        <translation>%1, при подписании</translation>
     </message>
 </context>
 <context>
@@ -27065,6 +27498,44 @@ ID входных данных: </translation>
     <message>
         <source>None</source>
         <translation>Нет</translation>
+    </message>
+</context>
+<context>
+    <name>ReceivedGroupsPopup</name>
+    <message>
+        <source>Groups receiving the permissions</source>
+        <translation>Группы, получающие права</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Сохранить</translation>
+    </message>
+</context>
+<context>
+    <name>TenantReceivedPermissionsPage</name>
+    <message>
+        <source>The groups were saved</source>
+        <translation>Группы сохранены</translation>
+    </message>
+    <message>
+        <source>Received permissions</source>
+        <translation>Полученные права</translation>
+    </message>
+    <message>
+        <source>Who of our members gets the permissions the partners give under contracts. A contract or a single allocation may choose its own groups on the card of the contract, tab Permissions. While no groups are chosen, nobody gets them.</source>
+        <translation>Кто из наших участников получает права, которые партнёры выдают по контрактам. Контракт или отдельная выдача могут выбрать свои группы в карточке контракта, вкладка «Права». Пока группы не выбраны, права никто не получает.</translation>
+    </message>
+    <message>
+        <source>Groups</source>
+        <translation>Группы</translation>
+    </message>
+    <message>
+        <source>Loading...</source>
+        <translation>Загрузка...</translation>
+    </message>
+    <message>
+        <source>Change</source>
+        <translation>Изменить</translation>
     </message>
 </context>
 </TS>
