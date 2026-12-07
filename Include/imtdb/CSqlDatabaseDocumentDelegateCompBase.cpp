@@ -676,9 +676,16 @@ imtbase::IRevisionController::RevisionInfoList CSqlDatabaseDocumentDelegateCompB
 				QJsonObject operationObj = operationDescriptionValue.toObject();
 
 				revisionInfo.comment = QJsonDocument(operationObj).toJson();
+				revisionInfo.changes = QJsonDocument(operationObj).toJson(QJsonDocument::Compact);
 			}
 			else{
 				revisionInfo.comment = infoData.value(s_operationDescriptionKey).toString();
+
+				// The changelog is stored as JSON text; a plain description is not a changelog.
+				const QByteArray description = revisionInfo.comment.toUtf8().trimmed();
+				if (description.startsWith('{') && QJsonDocument::fromJson(description).isObject()){
+					revisionInfo.changes = description;
+				}
 			}
 		}
 

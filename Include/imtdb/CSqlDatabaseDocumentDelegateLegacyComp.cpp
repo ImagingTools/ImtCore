@@ -17,6 +17,7 @@
 // ImtCore includes
 #include <imtbase/imtbase.h>
 #include <imtbase/ICollectionFilter.h>
+#include <imtbase/COperationChanges.h>
 #include <imtdb/imtdb.h>
 
 namespace imtdb
@@ -82,6 +83,26 @@ QString CSqlDatabaseDocumentDelegateLegacyComp::GetRevisionSoftwareVersion() con
 	}
 
 	return QString();
+}
+
+
+void CSqlDatabaseDocumentDelegateLegacyComp::AddRevisionChanges(
+			const imtbase::IOperationContext* operationContextPtr,
+			QString& revisionColumns,
+			QString& revisionValues) const
+{
+	const QByteArray& columnId = *m_revisionChangesColumnIdAttrPtr;
+	if (columnId.isEmpty()){
+		return;
+	}
+
+	const QByteArray changes = imtbase::COperationChanges::ToJson(operationContextPtr, m_versionInfoCompPtr.GetPtr());
+	if (changes.isEmpty()){
+		return;
+	}
+
+	revisionColumns += QStringLiteral(R"(, "%1")").arg(QString::fromUtf8(columnId));
+	revisionValues += QStringLiteral(", '%1'").arg(SqlEncode(QString::fromUtf8(changes)));
 }
 
 
@@ -200,6 +221,7 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CSqlDatabaseDocumentDelegateLegac
 	revisionValues += QStringLiteral(", '%1'").arg(SqlEncode(GetRevisionUserName(operationContextPtr)));
 	revisionColumns += QStringLiteral(R"(, "%1")").arg(s_softwareVersionColumn);
 	revisionValues += QStringLiteral(", '%1'").arg(SqlEncode(GetRevisionSoftwareVersion()));
+	AddRevisionChanges(operationContextPtr, revisionColumns, revisionValues);
 	retVal.query += QStringLiteral(R"(INSERT INTO "%1"(%2) VALUES(%3);)")
 				.arg(*m_revisionsTableNameAttrPtr)
 				.arg(revisionColumns)
@@ -342,6 +364,7 @@ QByteArray CSqlDatabaseDocumentDelegateLegacyComp::CreateUpdateObjectQuery(
 		revisionValues += QStringLiteral(", '%1'").arg(SqlEncode(GetRevisionUserName(operationContextPtr)));
 		revisionColumns += QStringLiteral(R"(, "%1")").arg(s_softwareVersionColumn);
 		revisionValues += QStringLiteral(", '%1'").arg(SqlEncode(GetRevisionSoftwareVersion()));
+		AddRevisionChanges(operationContextPtr, revisionColumns, revisionValues);
 		retVal += QStringLiteral(R"(INSERT INTO "%1"(%2) VALUES(%3);)")
 					.arg(*m_revisionsTableNameAttrPtr)
 					.arg(revisionColumns)
@@ -424,12 +447,16 @@ imtbase::IRevisionController::RevisionInfoList CSqlDatabaseDocumentDelegateLegac
 		return imtbase::IRevisionController::RevisionInfoList();
 	}
 
-	QString revisionListQuery = QStringLiteral(R"(SELECT "RevisionNumber", "LastModified", "Comment", "%1", "%2" from "%3" WHERE "%4" = '%5' ORDER BY "RevisionNumber" DESC)")
-			.arg(s_ownerNameColumn)
-				.arg(s_softwareVersionColumn)
-				.arg(*m_revisionsTableNameAttrPtr)
-				.arg(s_documentIdColumn)
-				.arg(objectId);
+	const QString changesColumnId = QString::fromUtf8(*m_revisionChangesColumnIdAttrPtr);
+	const QString changesColumn = changesColumnId.isEmpty() ? QString() : QStringLiteral(R"(, "%1")").arg(changesColumnId);
+
+	QString revisionListQuery = QStringLiteral(R"(SELECT "RevisionNumber", "LastModified", "Comment", "%1", "%2"%3 from "%4" WHERE "%5" = '%6' ORDER BY "RevisionNumber" DESC)")
+				.arg(QString::fromUtf8(s_ownerNameColumn))
+				.arg(QString::fromUtf8(s_softwareVersionColumn))
+				.arg(changesColumn)
+				.arg(QString::fromUtf8(*m_revisionsTableNameAttrPtr))
+				.arg(QString::fromUtf8(s_documentIdColumn))
+				.arg(QString::fromUtf8(objectId));
 
 	QSqlError sqlError;
 	QSqlQuery sqlQuery = m_databaseEngineCompPtr->ExecSqlQuery(revisionListQuery.toUtf8(), &sqlError);
@@ -459,6 +486,10 @@ imtbase::IRevisionController::RevisionInfoList CSqlDatabaseDocumentDelegateLegac
 
 		revisionInfo.user = revisionRecord.value(QString::fromUtf8(s_ownerNameColumn)).toString();
 		revisionInfo.softwareVersion = revisionRecord.value(QString::fromUtf8(s_softwareVersionColumn)).toString();
+
+		if (!changesColumnId.isEmpty()){
+			revisionInfo.changes = revisionRecord.value(changesColumnId).toString().toUtf8();
+		}
 
 		revisionInfo.isRevisionAvailable = true;
 
