@@ -16,11 +16,6 @@ I_EXPORT_PACKAGE(
 			IM_PROJECT("\"ImagingTools Core Framework\"") IM_COMPANY("ImagingTools"));
 
 I_EXPORT_COMPONENT(
-			ServerCredentialProvider,
-			"Token of this server from an environment variable",
-			"Server Credential Provider");
-
-I_EXPORT_COMPONENT(
 			EnrollingServerCredentialProvider,
 			"Token of this server obtained by asking the remote server to connect it, approved there",
 			"Enrolling Server Credential Provider");

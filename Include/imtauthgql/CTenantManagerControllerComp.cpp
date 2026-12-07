@@ -505,10 +505,12 @@ sdl::V1_0::imtauth::CUpdateTenantPayload CTenantManagerControllerComp::OnUpdateT
 		if (!CheckTenantPermissionsChange(
 					*m_tenantManagerCompPtr.GetPtr(),
 					currentTenantPtr->GetCreatorId(),
+					currentTenantPtr->GetOwnerId(),
 					currentTenantPtr->GetParentTenantId(),
 					currentTenantPtr->GetTenantPermissions(),
 					newPermissions,
 					gqlContextPtr != nullptr ? gqlContextPtr->GetUserId() : QByteArray(),
+					IsSuperuserRequest(gqlRequest),
 					permissionsError)){
 			response.errorMessage = permissionsError;
 			response.success = false;

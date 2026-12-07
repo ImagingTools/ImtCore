@@ -413,6 +413,7 @@ Item {
 			
 			function onBeginUpdate(){
 				container.updating = true;
+				container.loadErrorMessage = "";
 
 				loadingIndicatorDelayTimer.restart()
 			}
@@ -433,6 +434,10 @@ Item {
 					collectionMetaInfo.contentVisible = ids.length === 1;
 					additionalInformation.visible = root.visibleMetaInfo && ids.length === 0;
 				}
+			}
+
+			function onLoadFailed(message){
+				container.loadErrorMessage = message;
 			}
 
 			function onElementsRemoved(elementIds){

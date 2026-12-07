@@ -16,23 +16,17 @@ ParamsSetController {
 	
 	property string serverName
 	property string serverVersion
-	// Services the server depends on, with their own dependencies (ServiceInfo list of GetApplicationInfo)
-	property var dependencies: null
 
 	Component.onCompleted: {
-		createRepresentation()
+		createRepresentation(null)
 	}
 
-	onServerNameChanged: {
-		createRepresentation()
-	}
-
-	onServerVersionChanged: {
-		createRepresentation()
-	}
-
-	onDependenciesChanged: {
-		createRepresentation()
+	// dependencyList (ServiceInfo list of GetApplicationInfo) is deliberately not stored in a property:
+	// it belongs to a singleton, and a property holding it would emit a change when that singleton dies
+	function setServerInfo(name, version, dependencyList){
+		root.serverName = name
+		root.serverVersion = version
+		createRepresentation(dependencyList)
 	}
 
 	// Tree of the server and its dependencies, m_version holds the formatted version, see ServiceDependencyView
@@ -78,7 +72,7 @@ ParamsSetController {
 		}
 	}
 
-	function createRepresentation(){
+	function createRepresentation(dependencyList){
 		clearParamsSet()
 
 		// The server is the root of the tree, so its version is shown once, a server without dependencies is a single row
@@ -86,8 +80,8 @@ ParamsSetController {
 			root.serviceTree.m_applicationName = root.serverName
 			root.serviceTree.m_status = ServiceStatusEnum.s_cONNECTED
 			root.serviceTree.m_version = root.serverVersion
-			if (root.dependencies && root.dependencies.getItemsCount() > 0){
-				addDependencies(root.serviceTree, root.dependencies)
+			if (dependencyList && dependencyList.getItemsCount() > 0){
+				addDependencies(root.serviceTree, dependencyList)
 			}
 			else{
 				root.serviceTree.emplaceDependencies()

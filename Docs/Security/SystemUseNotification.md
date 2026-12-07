@@ -68,9 +68,8 @@ changes of settings are recorded by the security audit log where the product has
 ## Not covered
 
 - The text is one text for all languages.
-- Sign-in without the page (personal access tokens, server tokens) shows no notification; these are created by a
-  signed-in user. `imtauthgql::CRemoteServerTokenIssuerComp`, the sign-in of a server at another server, sends
-  `systemUseNotificationAccepted: true`: no person signs in there.
+- Sign-in without the page (personal access tokens, server tokens) shows no notification: a personal token is created by a
+  signed-in user, a server token is issued to a server that an administrator authorized; no person signs in there.
 - Desktop clients that sign in through `iauth::ILogin` (`imtauthgql::CSimpleLoginWrapComp`, for example the login
   dialogs of the client SDK) show no notification and send no acceptance. While a product requires the acknowledgment,
   their sign-in is refused; enable the acknowledgment only for products whose users sign in through the web sign-in
