@@ -269,6 +269,7 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_subdirectory("${INCLUDE_DIR}/imthypedb/CMake"	"${AUX_INCLUDE_DIR}/imthypedb")
 		add_subdirectory("${INCLUDE_DIR}/imtlicdb/CMake"	"${AUX_INCLUDE_DIR}/imtlicdb")
 		add_subdirectory("${INCLUDE_DIR}/imtrest/CMake"		"${AUX_INCLUDE_DIR}/imtrest")
+		add_subdirectory("${INCLUDE_DIR}/imtmqtt/CMake"		"${AUX_INCLUDE_DIR}/imtmqtt")
 
 		add_subdirectory("${INCLUDE_DIR}/imtauthgql/CMake" "${AUX_INCLUDE_DIR}/imtauthgql")
 		add_dependencies(imtauthgql imtauthsdl)
@@ -620,6 +621,10 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 				add_subdirectory("${INCLUDE_DIR}/imtduckdb/Test/CMake" "${AUX_INCLUDE_DIR}/imtduckdb/Test")
 				imt_chain_windeploy_target(imtduckdbTest)
 			endif()
+
+			add_subdirectory("${INCLUDE_DIR}/imtmqtt/Test/CMake" "${AUX_INCLUDE_DIR}/imtmqtt/Test")
+			add_dependencies(imtmqttTest imtmqtt)
+			imt_chain_windeploy_target(imtmqttTest)
 
 			# The composition of the test is compiled by ARXC from Include/imtdb/Test/Partitura/DatabaseEnginesTest.acc,
 			# so the packages of the composition must be built before. ImtDatabasePck is not created on Android.
