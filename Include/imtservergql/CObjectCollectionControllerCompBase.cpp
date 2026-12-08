@@ -2400,7 +2400,7 @@ QJsonObject CObjectCollectionControllerCompBase::InsertObject(
 
 		// Not GetElementsCount(): a database collection answers a failed query with zero.
 		ilog::CMessageContainer log;
-		const imtbase::ICollectionInfo::Ids existingIds = m_objectCollectionCompPtr->GetElementIds(0, 1, &filterParams, &log);
+		imtbase::ICollectionInfo::Ids existingIds = m_objectCollectionCompPtr->GetElementIds(0, 1, &filterParams, &log);
 		if (log.GetWorstCategory() >= istd::IInformationProvider::IC_ERROR){
 			errorMessage = QStringLiteral("Unable to check whether an object with ID: '%1' exists").arg(objectId);
 			SendErrorMessage(0, errorMessage, "Object collection controller");
@@ -2408,7 +2408,14 @@ QJsonObject CObjectCollectionControllerCompBase::InsertObject(
 			return QJsonObject();
 		}
 
-		// A collection that does not apply the filter returns some other object, which is no conflict.
+		/**
+			A collection that returns another object does not apply the filter, so the proposed ID may come later in it:
+			all its IDs are read.
+		*/
+		if (!existingIds.isEmpty() && !existingIds.contains(objectId)){
+			existingIds = m_objectCollectionCompPtr->GetElementIds();
+		}
+
 		if (existingIds.contains(objectId)){
 			errorMessage = QStringLiteral("Object with ID: '%1' already exists").arg(objectId);
 			SendErrorMessage(0, errorMessage, "Object collection controller");
