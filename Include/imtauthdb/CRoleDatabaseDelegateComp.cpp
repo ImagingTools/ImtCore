@@ -133,14 +133,14 @@ QString CRoleDatabaseDelegateComp::CreateAdditionalFiltersQuery(const iprm::IPar
 		conditions << CreateArrayContainsAnyQuery(IsSQLite(), QStringLiteral("ParentsRoles"), parentRoleIds);
 	}
 
-	iprm::TParamsPtr<iprm::IIdParam> productParamPtr(&filterParams, imtauth::s_roleProductFilterId);
+	iprm::TParamsPtr<iprm::IIdParam> productParamPtr(&filterParams, imtauth::s_roleProductFilterId, false);
 	if (productParamPtr.IsValid()){
 		conditions << QStringLiteral("%1 = '%2'").arg(
 					CreateJsonExtractSql(QStringLiteral("Document"), QStringLiteral("ProductId"), QMetaType::QString, QStringLiteral("root")),
 					imtdb::EscapeSql(QString::fromUtf8(productParamPtr->GetId())));
 	}
 
-	iprm::TParamsPtr<iprm::IIdParam> idParamPtr(&filterParams, "ParentListFilter");
+	iprm::TParamsPtr<iprm::IIdParam> idParamPtr(&filterParams, "ParentListFilter", false);
 	if (idParamPtr.IsValid()){
 		QByteArray targetId = idParamPtr->GetId();
 		conditions << QStringLiteral(R"(

@@ -251,7 +251,7 @@ QByteArray CSupportTicketDbDelegateComp::GetSelectionQuery(
 	}
 
 	// The server of a product sees the tickets that came through it
-	iprm::TParamsPtr<iprm::IIdParam> connectorFilterParamPtr(paramsPtr, "ConnectorFilter");
+	iprm::TParamsPtr<iprm::IIdParam> connectorFilterParamPtr(paramsPtr, "ConnectorFilter", false);
 	if (connectorFilterParamPtr.IsValid()){
 		const QString connectorId = QString::fromUtf8(connectorFilterParamPtr->GetId());
 		if (connectorId.isEmpty()){
@@ -263,7 +263,7 @@ QByteArray CSupportTicketDbDelegateComp::GetSelectionQuery(
 				.arg(QString::fromUtf8(baseQuery), imtdb::EscapeSql(connectorId)).toUtf8();
 	}
 
-	iprm::TParamsPtr<imtauth::IUserGroupFilter> groupFilterParamPtr(paramsPtr, "GroupFilter");
+	iprm::TParamsPtr<imtauth::IUserGroupFilter> groupFilterParamPtr(paramsPtr, "GroupFilter", false);
 	if (!groupFilterParamPtr.IsValid()){
 		return baseQuery;
 	}

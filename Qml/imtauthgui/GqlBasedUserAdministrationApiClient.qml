@@ -38,6 +38,8 @@ QtObject {
 	property string productId: AuthorizationController.productId
 	property string tenantId: AuthorizationController.currentTenantId
 	property string rolePermissionsTenantId: ""
+	// Path a link to a role opens, the role ID appended; empty shows no link
+	property string roleNavigationPath: "Administration/Roles/Role/"
 
 	property string roleObjectTypeId: "Role"
 	property string groupObjectTypeId: "Group"
@@ -304,6 +306,7 @@ QtObject {
 	property Component __roleEditorComp: Component {
 		RoleView {
 			productId: root.productId
+			roleNavigationPath: root.roleNavigationPath
 			tenantId: root.rolePermissionsTenantId
 			permissionsProvider: root.__permissionsProvider
 			commandsControllerComp: Component {
@@ -440,6 +443,7 @@ QtObject {
 	property Component __groupEditorComp: Component {
 		UserGroupView {
 			productId: root.productId
+			roleNavigationPath: root.roleNavigationPath
 			// Inside an organization only its permission scope can be given
 			permissionGroups: root.rolePermissionsTenantId !== "" ? root.tenantPermissions : root.allPermissions
 
@@ -587,6 +591,7 @@ QtObject {
 		UserView {
 			id: userEditor
 			productId: root.productId
+			roleNavigationPath: root.roleNavigationPath
 			passwordPolicy: root.passwordPolicy
 			// Inside an organization only its permission scope can be given
 			permissionGroups: root.rolePermissionsTenantId !== "" ? root.tenantPermissions : root.allPermissions

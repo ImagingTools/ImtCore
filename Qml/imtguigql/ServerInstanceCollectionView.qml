@@ -103,7 +103,7 @@ RemoteCollectionView {
 			return qsTr("%1 h ago").arg(Math.floor(seconds / 3600))
 		}
 
-		return time.toLocaleString()
+		return Qt.formatDateTime(time, "dd.MM.yyyy hh:mm:ss")
 	}
 
 	function isOnline(value){

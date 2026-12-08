@@ -228,7 +228,7 @@ QString CUserGroupDatabaseDelegateComp::CreateAdditionalFiltersQuery(const iprm:
 		conditions << CreateArrayContainsAnyQuery(isSqlite, QStringLiteral("ParentGroups"), parentGroupIds);
 	}
 
-	iprm::TParamsPtr<iprm::IIdParam> idParamPtr(&filterParams, "ParentListFilter");
+	iprm::TParamsPtr<iprm::IIdParam> idParamPtr(&filterParams, "ParentListFilter", false);
 	if (idParamPtr.IsValid()){
 		QByteArray targetId = idParamPtr->GetId();
 		conditions << QStringLiteral(R"(

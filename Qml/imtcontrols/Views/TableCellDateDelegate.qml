@@ -9,7 +9,7 @@ TableCellDelegateBase {
 
 	onReused: {
 		let value = delegateContainer.getValue()
-		delegateContainer.cellText.text = value ? new Date(String(value)).toLocaleString() : ""
+		delegateContainer.cellText.text = value ? Qt.formatDateTime(new Date(String(value)), "dd.MM.yyyy hh:mm:ss") : ""
 	}
 
 	TableCellText {

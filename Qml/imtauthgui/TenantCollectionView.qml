@@ -74,14 +74,17 @@ RemoteCollectionView {
 	}
 
 	// --- Notifications that change the organizations of the user (handled by tenantManagementApiClient) ---
-	property GqlBasedTenantManagementApiClient tenantManagementApiClient: GqlBasedTenantManagementApiClient {}
+	property GqlBasedTenantManagementApiClient tenantManagementApiClient: GqlBasedTenantManagementApiClient {
+		roleNavigationPath: container.collectionId + "/Role/"
+	}
 	property GqlBasedContractsApiClient contractsApiClient: GqlBasedContractsApiClient {}
 	property string __notificationContractId: ""
 	property string __notificationTenantId: ""
+	property string __roleToOpenId: ""
 
 	NavigableItem {
 		parentSegment: container.collectionId
-		paths: ["Contract"]
+		paths: ["Contract", "Role"]
 		forwardRest: false
 
 		onActivated: {
@@ -89,7 +92,10 @@ RemoteCollectionView {
 			if (restPath.length !== 1 || tenantId === "" || !container.commandsDelegate || !container.commandsDelegate.documentManager)
 				return
 			container.__notificationTenantId = tenantId
-			container.__notificationContractId = restPath[0]
+			if (matchedPath === "Role")
+				container.__roleToOpenId = restPath[0]
+			else
+				container.__notificationContractId = restPath[0]
 			container.commandsDelegate.documentManager.openDocument("Tenant", tenantId)
 		}
 	}
@@ -673,6 +679,12 @@ RemoteCollectionView {
 
 					onContractOpenHandled: {
 						container.__notificationContractId = ""
+					}
+					roleToOpenId: tenantEditor.tenantData && tenantEditor.tenantData.m_id === container.__notificationTenantId
+						&& AuthorizationController.getTenantId() === container.__notificationTenantId ? container.__roleToOpenId : ""
+
+					onRoleOpenHandled: {
+						container.__roleToOpenId = ""
 					}
 					commandsControllerComp: Component {
 						GqlBasedCommandsController {
