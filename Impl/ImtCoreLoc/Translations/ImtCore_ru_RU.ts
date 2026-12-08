@@ -27344,6 +27344,21 @@ ID входных данных: </translation>
         <source>Enter object description</source>
         <translation>Введите описание объекта</translation>
     </message>
+    <message>
+        <location filename="../../../Include/imtgui/CObjectCollectionViewDelegate.cpp"/>
+        <source>Revisions...</source>
+        <translation>Ревизии...</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtgui/CObjectCollectionViewDelegate.cpp"/>
+        <source>Revision</source>
+        <translation>Ревизия</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtgui/CObjectCollectionViewDelegate.cpp"/>
+        <source>Show the revisions of the selected object: changes, comparison and restore</source>
+        <translation>Показать ревизии выбранного объекта: изменения, сравнение и восстановление</translation>
+    </message>
 </context>
 <context>
     <name>imtgui::CPluginStatusMonitorViewDelegateComp</name>
