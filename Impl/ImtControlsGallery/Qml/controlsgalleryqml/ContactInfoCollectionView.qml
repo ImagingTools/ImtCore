@@ -6,6 +6,7 @@ import imtcolgui 1.0
 import imtcontrols 1.0
 import imtguigql 1.0
 import imtdocgui 1.0
+import imttaggui 1.0
 import controlsgalleryContactInfosSdl 1.0
 import controlsgalleryContactInfoCollectionDocumentServiceSdl 1.0
 import imtbaseCollectionDocumentServiceSdl 1.0
@@ -16,6 +17,15 @@ RemoteCollectionView {
 
 	collectionId: "ContactInfos"
 	gqlGetListCommandId: ControlsgalleryContactInfosSdlCommandIds.s_contactInfoList
+	showTagsFilter: true
+	visibleMetaInfo: true
+
+	EntityTagsCommand {
+		id: contactTagsCommand
+
+		view: container
+		entityType: "ContactInfos"
+	}
 
 	Component.onCompleted: {
 		table.setSortingInfo(ContactInfoItemDataTypeMetaInfo.s_timeStamp, "ASC") // Sort by default
