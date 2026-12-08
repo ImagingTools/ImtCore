@@ -17,6 +17,12 @@ I_EXPORT_PACKAGE(
 
 
 I_EXPORT_COMPONENT(
+			CacheBackedCollection,
+			"Collection that is read from a cache and changed in its source",
+			"Cache Backed Collection");
+
+
+I_EXPORT_COMPONENT(
 			CacheBuilder,
 			"Runs the registered cache table builders in dependency order",
 			"Cache Builder");
