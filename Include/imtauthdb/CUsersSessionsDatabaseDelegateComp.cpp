@@ -11,9 +11,7 @@
 #include <QtSql/QSqlError>
 
 // ImtCore includes
-#include <imtbase/IComplexCollectionFilter.h>
 #include <imtlic/CFeatureInfo.h>
-#include <imtauth/CSessionInfo.h>
 #include <imtauth/CUserInfo.h>
 #include <imtdb/imtdb.h>
 
@@ -69,40 +67,14 @@ void CUsersSessionsDatabaseDelegateComp::OnComponentCreated()
 
 // reimplemented (imtdb::ISqlDatabaseObjectDelegate)
 
-QByteArray CUsersSessionsDatabaseDelegateComp::GetSelectionQuery(
-			const QByteArray& objectId,
-			int /*offset*/,
-			int /*count*/,
-			const iprm::IParamsSet* paramsPtr) const
-{
-	if (!objectId.isEmpty()){
-		return QStringLiteral(R"(SELECT * FROM "%1" WHERE "%2" = '%3')")
-			.arg(*m_tableNameAttrPtr, *m_objectIdColumnAttrPtr, SqlEncode(QString::fromUtf8(objectId))).toUtf8();
-	}
-
-	QString filterQuery;
-	if (paramsPtr != nullptr){
-		CreateFilterQuery(*paramsPtr, filterQuery);
-	}
-
-	return QStringLiteral(R"(SELECT * FROM "%1" %2;)")
-		.arg(*m_tableNameAttrPtr, filterQuery).toUtf8();
-}
-
-
 istd::IChangeableUniquePtr CUsersSessionsDatabaseDelegateComp::CreateObjectFromRecord(const QSqlRecord& record, const iprm::IParamsSet* /*dataConfigurationPtr*/) const
 {
 	if (!m_databaseEngineCompPtr.IsValid()){
 		return nullptr;
 	}
 
-	istd::IChangeableUniquePtr sessionDataPtr = CreateObject("Session");
-	if (!sessionDataPtr.IsValid()){
-		return nullptr;
-	}
-
-	auto sessionInfoPtr = dynamic_cast<imtauth::CSessionInfo*>(sessionDataPtr.GetPtr());
-	if (sessionInfoPtr == nullptr){
+	imtauth::ISessionUniquePtr sessionInfoPtr = m_sessionFactCompPtr.CreateInstance();
+	if (!sessionInfoPtr.IsValid()){
 		return nullptr;
 	}
 
@@ -135,7 +107,7 @@ istd::IChangeableUniquePtr CUsersSessionsDatabaseDelegateComp::CreateObjectFromR
 		sessionInfoPtr->SetExpirationDate(expirationDate);
 	}
 
-	return sessionDataPtr;
+	return sessionInfoPtr;
 }
 
 
@@ -241,35 +213,53 @@ QByteArray CUsersSessionsDatabaseDelegateComp::CreateDeleteObjectsQuery(
 }
 
 
-bool CUsersSessionsDatabaseDelegateComp::CreateFilterQuery(const iprm::IParamsSet& filterParams, QString& filterQuery) const
+QByteArray CUsersSessionsDatabaseDelegateComp::CreateDeleteObjectSetQuery(
+			const imtbase::IObjectCollection& /*collection*/,
+			const iprm::IParamsSet* /*paramsPtr*/,
+			const imtbase::IOperationContext* /*operationContextPtr*/) const
 {
-	iprm::IParamsSet::Ids paramIds = filterParams.GetParamIds();
-	if (paramIds.contains("RefreshToken")){
-		auto textParamPtr = dynamic_cast<const iprm::ITextParam*>(filterParams.GetParameter("RefreshToken"));
-		if (textParamPtr == nullptr){
-			return false;
-		}
+	return QByteArray();
+}
 
-		filterQuery += QStringLiteral(R"( WHERE "RefreshToken" = '%1')").arg(SqlEncode(textParamPtr->GetText()));
 
-		return true;
+QByteArray CUsersSessionsDatabaseDelegateComp::CreateRenameObjectQuery(
+			const imtbase::IObjectCollection& /*collection*/,
+			const QByteArray& /*objectId*/,
+			const QString& /*newObjectName*/,
+			const imtbase::IOperationContext* /*operationContextPtr*/) const
+{
+	return QByteArray();
+}
+
+
+QByteArray CUsersSessionsDatabaseDelegateComp::CreateDescriptionObjectQuery(
+			const imtbase::IObjectCollection& /*collection*/,
+			const QByteArray& /*objectId*/,
+			const QString& /*description*/,
+			const imtbase::IOperationContext* /*operationContextPtr*/) const
+{
+	return QByteArray();
+}
+
+
+// protected methods
+
+// reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)
+
+QString CUsersSessionsDatabaseDelegateComp::CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const
+{
+	iprm::TParamsPtr<iprm::ITextParam> refreshTokenPtr(&filterParams, QByteArrayLiteral("RefreshToken"), false);
+	if (!refreshTokenPtr.IsValid()){
+		return QString();
 	}
 
-	// A selection by the id of a session reads that row only
-	iprm::TParamsPtr<imtbase::IComplexCollectionFilter> complexFilterPtr(&filterParams, "ComplexFilter", false);
-	if (complexFilterPtr.IsValid()){
-		const imtbase::IComplexCollectionFilter::FilterExpression& expression = complexFilterPtr->GetFilterExpression();
-		if (expression.filterExpressions.isEmpty() && expression.fieldFilters.size() == 1){
-			const imtbase::IComplexCollectionFilter::FieldFilter& fieldFilter = expression.fieldFilters.first();
-			if (fieldFilter.fieldId == "DocumentId" && fieldFilter.filterOperation == imtbase::IComplexCollectionFilter::FO_EQUAL){
-				filterQuery += QStringLiteral(R"( WHERE "%1" = '%2')").arg(QString::fromUtf8(*m_objectIdColumnAttrPtr), SqlEncode(fieldFilter.filterValue.toString()));
+	return QStringLiteral(R"("RefreshToken" = '%1')").arg(SqlEncode(refreshTokenPtr->GetText()));
+}
 
-				return true;
-			}
-		}
-	}
 
-	return false;
+QString CUsersSessionsDatabaseDelegateComp::GetCreationTimeColumn() const
+{
+	return QStringLiteral("CreationDate");
 }
 
 

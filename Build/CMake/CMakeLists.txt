@@ -609,6 +609,10 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 			add_dependencies(imtrestTest imtrest)
 			imt_chain_windeploy_target(imtrestTest)
 
+			add_subdirectory("${INCLUDE_DIR}/imtauthdb/Test/CMake" "${AUX_INCLUDE_DIR}/imtauthdb/Test")
+			add_dependencies(imtauthdbTest imtbase imtcol imtauth imtlic imtaccount imtdb imtauthdb)
+			imt_chain_windeploy_target(imtauthdbTest)
+
 			if(USE_DUCK_DB)
 				add_subdirectory("${INCLUDE_DIR}/imtduckdb/Test/CMake" "${AUX_INCLUDE_DIR}/imtduckdb/Test")
 				imt_chain_windeploy_target(imtduckdbTest)
