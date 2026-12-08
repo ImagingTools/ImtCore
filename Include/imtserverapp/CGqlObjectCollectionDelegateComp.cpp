@@ -13,6 +13,7 @@
 // ACF includes
 #include <idoc/CStandardDocumentMetaInfo.h>
 #include <imod/TModelWrap.h>
+#include <iprm/CParamsSet.h>
 #include <iprm/IIdParam.h>
 #include <iprm/TParamsPtr.h>
 #include <iser/CJsonMemWriteArchive.h>
@@ -23,6 +24,9 @@
 #include <imtbase/IObjectCollection.h>
 #include <imtbase/CFilterCollectionProxy.h>
 #include <imtbase/COperationContext.h>
+#include <imtbase/CParamsSetJoiner.h>
+#include <imtcol/CDocumentIdFilter.h>
+#include <imtcol/IObjectIdFilter.h>
 #include <imtgql/CGqlRequest.h>
 #include <imtgql/CGqlContext.h>
 #include <imtgql/CGqlRequestContextManager.h>
@@ -254,13 +258,17 @@ imtgql::IGqlRequest* CGqlObjectCollectionDelegateComp::CreateRemoveObjectSetRequ
 	}
 
 	sdl::V1_0::imtbase::RemoveElementSetRequestArguments arguments;
+	arguments.input.emplace();
 	arguments.input->collectionId = *m_collectionIdAttrPtr;
 
 	if (selectionParamsPtr != nullptr){
+		// Without its parameters the request would remove all objects.
 		sdl::V1_0::imtbase::CParamsSet paramsSet;
-		if (GetParamsSetRepresentation(*selectionParamsPtr, paramsSet)){
-			arguments.input->selectionParams = paramsSet;
+		if (!GetParamsSetRepresentation(*selectionParamsPtr, paramsSet)){
+			return nullptr;
 		}
+
+		arguments.input->selectionParams = paramsSet;
 	}
 
 	return CreateGqlRequest<
@@ -281,12 +289,13 @@ imtgql::IGqlRequest* CGqlObjectCollectionDelegateComp::CreateGetElementCountRequ
 	arguments.input->collectionId = *m_collectionIdAttrPtr;
 
 	if (selectionParamsPtr != nullptr){
-		if (selectionParamsPtr != nullptr){
-			sdl::V1_0::imtbase::CParamsSet paramsSet;
-			if (GetParamsSetRepresentation(*selectionParamsPtr, paramsSet)){
-				arguments.input->selectionParams = paramsSet;
-			}
+		// Without its parameters the request would select all objects.
+		sdl::V1_0::imtbase::CParamsSet paramsSet;
+		if (!GetParamsSetRepresentation(*selectionParamsPtr, paramsSet)){
+			return nullptr;
 		}
+
+		arguments.input->selectionParams = paramsSet;
 	}
 
 	return CreateGqlRequest<
@@ -311,12 +320,13 @@ imtgql::IGqlRequest* CGqlObjectCollectionDelegateComp::CreateGetElementListReque
 	arguments.input->offset = offset;
 
 	if (selectionParamsPtr != nullptr){
-		if (selectionParamsPtr != nullptr){
-			sdl::V1_0::imtbase::CParamsSet paramsSet;
-			if (GetParamsSetRepresentation(*selectionParamsPtr, paramsSet)){
-				arguments.input->selectionParams = paramsSet;
-			}
+		// Without its parameters the request would select all objects.
+		sdl::V1_0::imtbase::CParamsSet paramsSet;
+		if (!GetParamsSetRepresentation(*selectionParamsPtr, paramsSet)){
+			return nullptr;
 		}
+
+		arguments.input->selectionParams = paramsSet;
 	}
 
 	return CreateGqlRequest<
@@ -341,12 +351,13 @@ imtgql::IGqlRequest* CGqlObjectCollectionDelegateComp::CreateGetSubCollectionReq
 	arguments.input->count = count;
 
 	if (selectionParamsPtr != nullptr){
-		if (selectionParamsPtr != nullptr){
-			sdl::V1_0::imtbase::CParamsSet paramsSet;
-			if (GetParamsSetRepresentation(*selectionParamsPtr, paramsSet)){
-				arguments.input->selectionParams = paramsSet;
-			}
+		// Without its parameters the request would select all objects.
+		sdl::V1_0::imtbase::CParamsSet paramsSet;
+		if (!GetParamsSetRepresentation(*selectionParamsPtr, paramsSet)){
+			return nullptr;
 		}
+
+		arguments.input->selectionParams = paramsSet;
 	}
 
 	return CreateGqlRequest<
@@ -755,8 +766,71 @@ bool CGqlObjectCollectionDelegateComp::GetParamsSetRepresentation(
 			const iprm::IParamsSet& paramsSet,
 			sdl::V1_0::imtbase::CParamsSet& representation) const
 {
+	/**
+		A server older than the "ObjectIdFilter" skips it, so its IDs are sent once more as the old "DocumentIdFilter",
+		which such a server applies. A given "DocumentIdFilter" is replaced by the IDs that both filters select, so the
+		old server selects the same as a newer one, which applies both with AND. The old server reads a
+		"DocumentIdFilter" without IDs as no filter, so a selection that keeps no IDs cannot be sent: it would select all.
+	*/
+	imtcol::CDocumentIdFilter documentIdFilter;
+	iprm::CParamsSet documentIdFilterParams;
+	iprm::TParamsPtr<imtcol::IObjectIdFilter> objectIdFilterPtr(&paramsSet, imtcol::IObjectIdFilter::PARAM_ID, false);
+	if (objectIdFilterPtr.IsValid()){
+		QByteArrayList ids = objectIdFilterPtr->GetObjectIds();
+		bool isIn = objectIdFilterPtr->GetConditionType() == imtcol::IObjectIdFilter::CT_IN;
+
+		// A given filter without condition selects all, like no filter.
+		iprm::TParamsPtr<imtcol::IDocumentIdFilter> givenFilterPtr(&paramsSet, QByteArrayLiteral("DocumentIdFilter"), false);
+		const bool isGivenFilterSet = givenFilterPtr.IsValid() && givenFilterPtr->GetConditionType() != imtcol::IDocumentIdFilter::CT_NONE;
+		const QByteArrayList givenIds = isGivenFilterSet ? givenFilterPtr->GetDocumentIds() : QByteArrayList();
+		if (!givenIds.isEmpty()){
+			const bool isGivenIn = givenFilterPtr->GetConditionType() == imtcol::IDocumentIdFilter::CT_IN;
+			const QSet<QByteArray> idSet(ids.cbegin(), ids.cend());
+			const QSet<QByteArray> givenIdSet(givenIds.cbegin(), givenIds.cend());
+
+			QByteArrayList joinedIds;
+			if (isIn){
+				// The listed IDs that the given filter selects too.
+				for (const QByteArray& id : std::as_const(ids)){
+					if (givenIdSet.contains(id) == isGivenIn){
+						joinedIds.append(id);
+					}
+				}
+			}
+			else{
+				// The given IDs that are not excluded, or the IDs that either filter excludes.
+				if (!isGivenIn){
+					joinedIds = ids;
+				}
+
+				for (const QByteArray& id : givenIds){
+					if (!idSet.contains(id)){
+						joinedIds.append(id);
+					}
+				}
+
+				isIn = isGivenIn;
+			}
+
+			ids = joinedIds;
+		}
+
+		if (isIn && ids.isEmpty()){
+			return false;
+		}
+
+		if (!ids.isEmpty()){
+			documentIdFilter.SetDocumentIds(ids);
+			documentIdFilter.SetConditionType(isIn ? imtcol::IDocumentIdFilter::CT_IN : imtcol::IDocumentIdFilter::CT_NOT_IN);
+			documentIdFilterParams.SetEditableParameter(QByteArrayLiteral("DocumentIdFilter"), &documentIdFilter);
+		}
+	}
+
+	// The joined "DocumentIdFilter" comes first, so it replaces a given one.
+	const imtbase::CParamsSetJoiner joinedParams(&documentIdFilterParams, &paramsSet);
+
 	QJsonObject jsonObject;
-	if (m_paramSetRepresentationControllerCompPtr.IsValid() && m_paramSetRepresentationControllerCompPtr->GetRepresentationFromDataModel(paramsSet, jsonObject)){
+	if (m_paramSetRepresentationControllerCompPtr.IsValid() && m_paramSetRepresentationControllerCompPtr->GetRepresentationFromDataModel(joinedParams, jsonObject)){
 		if (representation.ReadFromJsonObject(jsonObject)){
 			return true;
 		}

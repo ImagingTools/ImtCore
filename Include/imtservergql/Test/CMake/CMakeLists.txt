@@ -11,6 +11,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 	imtclientgql
 	imtserverapp
 	imtservergql
+	imtcol
 	imtauth
 	imtsdl
 	imtcrypt
