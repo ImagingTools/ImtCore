@@ -178,24 +178,16 @@ QByteArray CSqlDatabaseObjectDelegateCompBase::GetSelectionQuery(
 		return QByteArray();
 	}
 
-	// SQLite does not support a top-level parenthesized SELECT statement, so skip the
-	// Qt '%<NUMBER>%' bug workaround wrapping on SQLite — it only affects Postgres drivers.
-	// DuckDB takes the same form for another reason: the wrapping cuts the page before the sort, so the rows
-	// of a page would be whichever the scan produced first, which the planner does not keep stable between runs.
-	QString retVal;
-	if (IsSqliteDriver() || IsDuckDbDriver()){
-		retVal = baseSelelectionQuery;
-		retVal += QStringLiteral(" ") + filterQuery;
-		retVal += QStringLiteral(" ") + sortQuery;
-		retVal += QStringLiteral(" ") + paginationQuery;
-	}
-	else{
-		// Due to a bug in qt in the context of resolving of an expression like this: '%<SOME_NUMBER>%'
-		retVal = '(' + baseSelelectionQuery;
-		retVal += QStringLiteral(" ") + filterQuery;
-		retVal += QStringLiteral(" ") + paginationQuery + ')';
-		retVal += QStringLiteral(" ") + sortQuery;
-	}
+	/**
+		The page is cut from the sorted selection. The parts are given to one arg() call: chained calls would take a
+		place marker in a part given before, such as '%1%' of a text filter, for their own.
+	*/
+	const QString retVal = QStringLiteral("%1 %2 %3 %4")
+				.arg(
+							/*1*/ baseSelelectionQuery,
+							/*2*/ filterQuery,
+							/*3*/ sortQuery,
+							/*4*/ paginationQuery);
 
 	return retVal.toUtf8();
 }
