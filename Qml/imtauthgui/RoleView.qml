@@ -329,6 +329,21 @@ ViewBase {
 		}
 	}
 
+	// The required fields are marked on their pages, also on a page not opened yet
+	PageRequirement {
+		pageView: multiPageView
+		pageId: "General"
+		name: qsTr("Role Name")
+		isMissing: !container.roleData || container.roleData.m_name === ""
+	}
+
+	PageRequirement {
+		pageView: multiPageView
+		pageId: "General"
+		name: qsTr("Role-ID")
+		isMissing: !container.roleData || container.roleData.m_roleId === ""
+	}
+
 	Component {
 		id: generalPageComp
 

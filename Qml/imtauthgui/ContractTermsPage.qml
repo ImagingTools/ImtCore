@@ -23,6 +23,11 @@ Item {
 	readonly property bool __isEditable: termsPage.editor ? termsPage.editor.isEditable : false
 
 	property bool __filling: false
+	// The working copy is shown in the fields
+	property bool __shown: false
+
+	// The required name is empty in the form
+	readonly property bool nameMissing: termsPage.__shown && termsPage.__isEditable && nameInput.text.trim() === ""
 
 	function updateGui() {
 		if (!termsPage.editor)
@@ -34,6 +39,7 @@ Item {
 		descriptionInput.text = draft.description || ""
 		termsInput.text = draft.terms || ""
 		termsPage.__filling = false
+		termsPage.__shown = true
 	}
 
 	// The required and checked fields hold valid texts

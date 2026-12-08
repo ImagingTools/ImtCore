@@ -132,6 +132,14 @@ ViewBase {
 		}
 	}
 
+	// The required fields are marked on their pages, also on a page not opened yet
+	PageRequirement {
+		pageView: multiPageView
+		pageId: "General"
+		name: qsTr("Group Name")
+		isMissing: !container.groupData || container.groupData.m_name.trim() === ""
+	}
+
 	Component {
 		id: generalPageComp
 
@@ -208,6 +216,7 @@ ViewBase {
 							objectName: "GroupNameInput";
 
 							name: qsTr("Group Name");
+							isRequired: true;
 							placeHolderText: qsTr("Enter the name");
 
 							onEditingFinished: {

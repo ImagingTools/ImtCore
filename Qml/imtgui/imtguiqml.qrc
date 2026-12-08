@@ -53,6 +53,7 @@
         <file alias="imtgui/Settings/SettingsProvider.qml">Settings/SettingsProvider.qml</file>
         <file alias="imtgui/Settings/SettingsController.qml">Settings/SettingsController.qml</file>
         <file alias="imtgui/View/MultiPageView.qml">View/MultiPageView.qml</file>
+        <file alias="imtgui/View/PageRequirement.qml">View/PageRequirement.qml</file>
         <file alias="imtgui/View/TabView.qml">View/TabView.qml</file>
         <file alias="imtgui/View/Pagination.qml">View/Pagination.qml</file>
         <file alias="imtgui/View/SimpleCollectionTable.qml">View/SimpleCollectionTable.qml</file>
