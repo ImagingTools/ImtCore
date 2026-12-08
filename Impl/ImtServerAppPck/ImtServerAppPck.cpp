@@ -136,6 +136,11 @@ I_EXPORT_COMPONENT(
 			"Server Log Provider");
 
 I_EXPORT_COMPONENT(
+			RemoteBinaryDataProvider,
+			"File of another server taken from its files endpoint",
+			"Remote Binary Data Provider File Log");
+
+I_EXPORT_COMPONENT(
 			EnableableParamRepresentationController,
 			"Enableable param representation controller",
 			"Enableable Param Representation Controller");

@@ -291,7 +291,7 @@ RemoteCollectionView {
 			defaultFieldFilter.m_fieldId: "IsActive"
 			defaultFieldFilter.m_filterValueType: "Bool"
 
-			Component.onCompleted: {
+			function createOptions(){
 				createAndAddOption("true", qsTr("Active"), "", true)
 				createAndAddOption("false", qsTr("Inactive"), "", true)
 			}
@@ -303,9 +303,12 @@ RemoteCollectionView {
 		FieldFilterDelegate {
 			name: qsTr("My organizations")
 
-			Component.onCompleted: {
+			function createOptions(){
 				createAndAddOption("owner", qsTr("I am owner"), "", true)
 				createAndAddOption("member", qsTr("I am member"), "", true)
+			}
+
+			Component.onCompleted: {
 				setFieldFilterForOption("owner", ownerFieldFilterComp.createObject(this))
 				setFieldFilterForOption("member", memberFieldFilterComp.createObject(this))
 			}

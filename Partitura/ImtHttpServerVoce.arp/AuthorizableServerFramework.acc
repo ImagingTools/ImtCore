@@ -68,6 +68,30 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
+        <Element Id="AuthServerLogDataProvider" PackageId="ImtServerAppPck" ComponentId="RemoteBinaryDataProvider">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="Command-ID" Type="Id" ExportId="AuthServerLogId">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RemoteDataId" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="GetServerLog"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ServerConnectionInterface" Type="Reference" ExportId="PumaServerConnectionInterface">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ServerPrefix" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="Puma"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Timeout" Type="Integer" ExportId="">
+                        <Data IsEnabled="true" Value="30"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
         <Element Id="Demultiplexer" PackageId="ImtServerGqlPck" ComponentId="GraphQLDemultiplexer">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
@@ -474,6 +498,7 @@
         <Component ExportedId="TicketActionCollection" ComponentId="DeskController/TicketActionCollection"/>
         <Component ExportedId="TicketEntityReferenceStorage" ComponentId="DeskController/EntityReferenceStorage"/>
         <Component ExportedId="AuthenticationManager" ComponentId="AuthenticationManager"/>
+        <Component ExportedId="AuthServerLogDataProvider" ComponentId="AuthServerLogDataProvider"/>
         <Component ExportedId="AuthServerVersionInfo" ComponentId="PumaClientEngine/AuthServerVersionInfo"/>
         <Component ExportedId="CachedGroupCollection" ComponentId="PumaClientEngine/CachedGroupCollection"/>
         <Component ExportedId="CachedRoleCollection" ComponentId="PumaClientEngine/CachedRoleCollection"/>

@@ -186,7 +186,7 @@ RemoteCollectionView {
 			defaultFieldFilter.m_fieldId: "Status"
 			defaultFieldFilter.m_filterValueType: "String"
 
-			Component.onCompleted: {
+			function createOptions(){
 				createAndAddOption("Pending", qsTr("Waiting"), "", true)
 				createAndAddOption("Authorized", qsTr("Authorized"), "", true)
 				createAndAddOption("Rejected", qsTr("Rejected"), "", true)

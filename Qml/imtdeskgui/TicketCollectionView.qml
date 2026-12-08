@@ -351,7 +351,7 @@ RemoteCollectionView {
 			defaultFieldFilter.m_fieldId: "Status"
 			defaultFieldFilter.m_filterValueType: "Integer"
 
-			Component.onCompleted: {
+			function createOptions(){
 				createAndAddOption("0", qsTr("Open"), "", true)
 				createAndAddOption("1", qsTr("Closed"), "", true)
 			}
@@ -365,7 +365,7 @@ RemoteCollectionView {
 			defaultFieldFilter.m_fieldId: "Priority"
 			defaultFieldFilter.m_filterValueType: "Integer"
 
-			Component.onCompleted: {
+			function createOptions(){
 				createAndAddOption("0", qsTr("Low"), "", true)
 				createAndAddOption("1", qsTr("Medium"), "", true)
 				createAndAddOption("2", qsTr("High"), "", true)
