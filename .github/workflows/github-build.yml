@@ -1,0 +1,204 @@
+name: GitHub Build (prototype)
+
+# Self-contained Windows build of Acf, AcfSln, IAcf and ImtCore on a GitHub-hosted runner, then the ImtCore tests.
+# A branch of the same name in Acf, AcfSln or IAcf is built instead of their main.
+on:
+  push:
+    branches:
+      - ci/github-actions-build
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows (MSVC 2022, Qt 6.8.1)
+    runs-on: windows-2022
+    timeout-minutes: 300
+    env:
+      SCCACHE_GHA_ENABLED: 'true'
+      QT_VERSION: '6.8.1'
+      ZLIB_VERSION: '1.2.13'
+      # LFS files are fetched later, only the Windows Release ones and through a cache: LFS bandwidth is billed.
+      GIT_LFS_SKIP_SMUDGE: '1'
+      LFS_EXCLUDE: '**/*Debug*/**,**/*OSX*/**,**/macOS*/**,**/*Linux*/**,**/linux/**,**/android/**,**/x86/**,**/*VC15*/**,**/*VC16*/**,**/*Qt5*/**,**/*VC16_64/**,1.1/**'
+
+    steps:
+      - name: Report the runner
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_Processor | Select-Object Name, NumberOfLogicalProcessors | Format-List
+          Get-PSDrive -PSProvider FileSystem | Format-Table Name, @{n='FreeGB';e={[math]::Round($_.Free/1GB)}}
+
+      - name: Checkout ImtCore
+        uses: actions/checkout@v7
+        with:
+          path: ImtCore
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Key the LFS cache by the submodule commits
+        id: lfs-key
+        shell: pwsh
+        run: |
+          $list = git -C ImtCore submodule foreach --quiet --recursive 'echo $sm_path $sha1' | Out-String
+          $hash = [BitConverter]::ToString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($list))).Replace('-', '')
+          "hash=$hash" >> $env:GITHUB_OUTPUT
+
+      - name: Restore the LFS objects
+        uses: actions/cache@v4
+        with:
+          path: ImtCore/.git/modules/3rdParty/*/lfs/objects
+          key: lfs-win-release-${{ steps.lfs-key.outputs.hash }}
+          restore-keys: lfs-win-release-
+
+      - name: Fetch the LFS files for Windows Release
+        shell: bash
+        env:
+          GIT_LFS_SKIP_SMUDGE: '0'
+        run: git -C ImtCore submodule foreach --quiet 'git lfs pull --exclude "$LFS_EXCLUDE"'
+
+      - name: Resolve upstream branches
+        id: refs
+        shell: pwsh
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          foreach ($repo in 'Acf', 'AcfSln', 'IAcf') {
+              $ref = 'main'
+              git ls-remote --exit-code --heads "https://github.com/ImagingTools/$repo.git" "refs/heads/$env:BRANCH" | Out-Null
+              if ($LASTEXITCODE -eq 0 -and $env:BRANCH -ne 'main') { $ref = $env:BRANCH }
+              Write-Host "$repo <- $ref"
+              "$($repo.ToLower())=$ref" >> $env:GITHUB_OUTPUT
+          }
+          exit 0
+
+      - name: Checkout Acf
+        uses: actions/checkout@v7
+        with:
+          repository: ImagingTools/Acf
+          ref: ${{ steps.refs.outputs.acf }}
+          path: Acf
+          fetch-depth: 0
+
+      - name: Checkout AcfSln
+        uses: actions/checkout@v7
+        with:
+          repository: ImagingTools/AcfSln
+          ref: ${{ steps.refs.outputs.acfsln }}
+          path: AcfSln
+          fetch-depth: 0
+
+      - name: Checkout IAcf
+        uses: actions/checkout@v7
+        with:
+          repository: ImagingTools/IAcf
+          ref: ${{ steps.refs.outputs.iacf }}
+          path: IAcf
+          fetch-depth: 0
+
+      - name: Install Python 3.8
+        id: python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.8'
+          architecture: x64
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
+          modules: qt5compat qtwebsockets qtpositioning qtlocation qtshadertools
+          cache: true
+
+      - name: Set up sccache
+        uses: mozilla-actions/sccache-action@v0.0.9
+
+      - name: Load the MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Restore zlib
+        id: zlib-cache
+        uses: actions/cache@v4
+        with:
+          path: zlib
+          key: zlib-${{ env.ZLIB_VERSION }}-vc17-x64-release
+
+      - name: Build zlib
+        if: steps.zlib-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          git clone --depth 1 --branch "v$env:ZLIB_VERSION" https://github.com/madler/zlib.git zlib-src
+          cmake -S zlib-src -B zlib-build -GNinja -DCMAKE_BUILD_TYPE=Release
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          cmake --build zlib-build --target zlibstatic
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          New-Item -ItemType Directory -Force zlib/include, zlib/lib/Release_VC17_x64 | Out-Null
+          Copy-Item zlib-src/zlib.h, zlib-build/zconf.h zlib/include/
+          Copy-Item zlib-build/zlibstatic.lib zlib/lib/Release_VC17_x64/zlib.lib
+
+      - name: Set the build environment
+        shell: pwsh
+        env:
+          PYTHON_EXE: ${{ steps.python.outputs.python-path }}
+        run: |
+          $ws = $env:GITHUB_WORKSPACE -replace '\\', '/'
+          @(
+              "ACFDIR=$ws/Acf"
+              "ACFCONFIGDIR=$ws/Acf/Config"
+              "ACFSLNDIR=$ws/AcfSln"
+              "ACFSLNDIR_BUILD=$ws/AcfSln"
+              "IACFDIR=$ws/IAcf"
+              "IACFDIR_BUILD=$ws/IAcf"
+              "IMTCOREDIR=$ws/ImtCore"
+              "IMTCOREDIR_BUILD=$ws/ImtCore"
+              "QUAZIP=$ws/ImtCore/3rdParty/quazip"
+              "ZLIBDIR=$ws/zlib"
+              "QTDIR=$env:QT_ROOT_DIR"
+              "PYTHON38DIR=$(Split-Path $env:PYTHON_EXE)"
+              "PYTHONEXE=$env:PYTHON_EXE"
+          ) | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+
+      - name: Build Acf
+        shell: pwsh
+        run: ImtCore/Build/CI/Invoke-CMakeBuild.ps1 -RepoDir "$env:ACFDIR" -VersionScript 'Build\Git\GenerateVersion.bat'
+
+      - name: Build AcfSln
+        shell: pwsh
+        run: ImtCore/Build/CI/Invoke-CMakeBuild.ps1 -RepoDir "$env:ACFSLNDIR"
+
+      - name: Build IAcf
+        shell: pwsh
+        run: ImtCore/Build/CI/Invoke-CMakeBuild.ps1 -RepoDir "$env:IACFDIR"
+
+      - name: Build ImtCore
+        shell: pwsh
+        run: ImtCore/Build/CI/Invoke-CMakeBuild.ps1 -RepoDir "$env:IMTCOREDIR" -CMakeArgs '-DIMT_BUILD_TOOLS_ONLY=OFF', '-DUSE_DUCK_DB=ON', '-DBUILD_TESTING=ON'
+
+      - name: sccache statistics
+        if: always()
+        shell: pwsh
+        run: sccache --show-stats
+
+      - name: Run ImtCore tests
+        timeout-minutes: 60
+        shell: pwsh
+        run: ImtCore/Build/CI/Invoke-Tests.ps1 -BinDir "$env:IMTCOREDIR/Bin/Release_Qt6_VC17_x64" -LogDir "$env:GITHUB_WORKSPACE/TestLogs"
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: imtcore-test-reports-windows
+          path: TestLogs
+          if-no-files-found: ignore
