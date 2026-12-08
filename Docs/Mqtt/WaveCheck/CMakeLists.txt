@@ -7,6 +7,14 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
+function(mqtt_check_warnings target)
+	if(MSVC)
+		target_compile_options(${target} PRIVATE /W4 /permissive- /Zc:__cplusplus)
+	else()
+		target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
+	endif()
+endfunction()
+
 # ImtCore of this check: the repository (or worktree) that contains this folder.
 get_filename_component(IMTCORE_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE)
 
@@ -21,7 +29,7 @@ set(ACF_LIB_CONFIG "Debug_Qt6_VC17_x64" CACHE STRING "Folder of the ACF librarie
 # IotPlatform headers of the MQTT integration are checked if the folder exists.
 set(IOTPLATFORM_ROOT "${IMTCORE_ROOT}/../IotPlatform" CACHE PATH "IotPlatform folder, optional")
 
-find_package(Qt6 REQUIRED COMPONENTS Core Network Test)
+find_package(Qt6 REQUIRED COMPONENTS Core Network Sql Test)
 find_package(Acf CONFIG REQUIRED PATHS "${ACF_FOLDER}/Lib/${ACF_LIB_CONFIG}/cmake" NO_DEFAULT_PATH)
 
 file(GLOB MQTT_SOURCES "${IMTCORE_ROOT}/Include/imtmqtt/*.cpp")
@@ -37,13 +45,16 @@ file(WRITE "${CMAKE_BINARY_DIR}/HeaderCheck.cpp" "${HEADER_CHECK_TEXT}")
 
 add_library(imtmqtt STATIC ${MQTT_SOURCES} ${MQTT_HEADERS} "${CMAKE_BINARY_DIR}/HeaderCheck.cpp")
 target_include_directories(imtmqtt PUBLIC "${IMTCORE_ROOT}/Include")
-target_link_libraries(imtmqtt PUBLIC Qt6::Core Qt6::Network Acf::istd Acf::ilog Acf::icomp Acf::iprm Acf::ibase)
-target_compile_options(imtmqtt PRIVATE /W4 /permissive- /Zc:__cplusplus)
+target_link_libraries(imtmqtt PUBLIC Qt6::Core Qt6::Network Qt6::Sql Acf::istd Acf::ilog Acf::icomp Acf::iprm Acf::ibase)
+mqtt_check_warnings(imtmqtt)
 
 file(GLOB TEST_SOURCES "${IMTCORE_ROOT}/Include/imtmqtt/Test/*.cpp" "${IMTCORE_ROOT}/Include/imtmqtt/Test/*.h")
 add_executable(imtmqttTest ${TEST_SOURCES})
 target_link_libraries(imtmqttTest PRIVATE imtmqtt Acf::itest Qt6::Test)
-target_compile_options(imtmqttTest PRIVATE /W4 /permissive- /Zc:__cplusplus)
+mqtt_check_warnings(imtmqttTest)
+
+enable_testing()
+add_test(NAME imtmqttTest COMMAND imtmqttTest)
 
 if(EXISTS "${IOTPLATFORM_ROOT}/Include/iotmqtt")
 	file(GLOB IOT_MQTT_HEADERS "${IOTPLATFORM_ROOT}/Include/iotmqtt/*.h")
@@ -57,6 +68,6 @@ if(EXISTS "${IOTPLATFORM_ROOT}/Include/iotmqtt")
 	add_library(iotmqttHeaderCheck STATIC "${CMAKE_BINARY_DIR}/IotHeaderCheck.cpp")
 	target_include_directories(iotmqttHeaderCheck PRIVATE "${IOTPLATFORM_ROOT}/Include")
 	target_link_libraries(iotmqttHeaderCheck PRIVATE imtmqtt)
-	target_compile_options(iotmqttHeaderCheck PRIVATE /W4 /permissive- /Zc:__cplusplus)
+	mqtt_check_warnings(iotmqttHeaderCheck)
 endif()
 

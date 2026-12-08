@@ -1,0 +1,21 @@
+cmake_minimum_required(VERSION 3.21)
+project(ImtMqttCrashCheck LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+enable_testing()
+add_subdirectory(../WaveCheck wavecheck)
+add_executable(imtmqttCrashBroker CrashBroker.cpp)
+target_link_libraries(imtmqttCrashBroker PRIVATE imtmqtt)
+if(MSVC)
+    target_compile_options(imtmqttCrashBroker PRIVATE /W4 /permissive- /Zc:__cplusplus)
+else()
+    target_compile_options(imtmqttCrashBroker PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+find_package(Python3 QUIET COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME mqttCrashDriverUnitTests
+        COMMAND "${Python3_EXECUTABLE}" -m unittest -v test_crash_check.py test_network_fault_check.py test_load_check.py test_pg_restart_check.py)
+    set_tests_properties(mqttCrashDriverUnitTests PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+endif()

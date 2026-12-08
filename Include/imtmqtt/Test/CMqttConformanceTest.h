@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
+#pragma once
+#include <QtCore/QObject>
+#include <QtTest/QtTest>
+#include <itest/CStandardTestExecutor.h>
+class CMqttConformanceTest: public QObject
+{
+	Q_OBJECT
+private slots:
+	void InvalidConnect_data();
+	void InvalidConnect();
+	void ConnectAndPing();
+	void DuplicateConnect();
+	void KeepAlive();
+	void ConnectTimeout();
+	void SubscriptionAndQos();
+	void IncomingQos2();
+	void SinkFailure_data();
+	void SinkFailure();
+	void RetainedAndWill();
+	void CleanSessionReset();
+	void ServerOnlyPackets_data();
+	void ServerOnlyPackets();
+	void PacketSizeLimit();
+	void TakeoverWill();
+	void MalformedConnectedPacket_data();
+	void MalformedConnectedPacket();
+	void Authorization();
+	void ReconnectOutgoingQos2();
+	void IncomingQos2Reconnect();
+	void MultiByteRemainingLength();
+	void WriteBufferLimit();
+	void ConnectReturnCodes_data();
+	void ConnectReturnCodes();
+	void OrderedOverlappingSubscriptions();
+	void TransientRetainedReadFailure();
+	void ReliableQueueBackpressure_data();
+	void ReliableQueueBackpressure();
+	void RetainedReplayBackpressure();
+	void TakeoverDuringSink_data();
+	void TakeoverDuringSink();
+	void KeepAliveDeadline();
+	void TopicByteIdentity();
+	void RetainAndResubscribe();
+	void UnsubscribeWithInflight();
+	void Qos1IdentifierReuse();
+	void RejectedConnectPipeline();
+	void ClientIdBoundaries();
+	void GracefulWillDiscard();
+	void ConnectFlagMatrix_data();
+	void ConnectFlagMatrix();
+	void ConnectFieldTruncation_data();
+	void ConnectFieldTruncation();
+	void InvalidUtf8Fields_data();
+	void InvalidUtf8Fields();
+	void MaximumTopicLength();
+	void VolatileWillRetry_data();
+	void VolatileWillRetry();
+	void WillAdmissionLimit();
+	void WillRetrySurvivesRestart();
+	void MixedQosReconnectOrder();
+	void ConcurrentRetainedResubscribe();
+};

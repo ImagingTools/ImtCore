@@ -480,6 +480,10 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 			add_dependencies(ImtComPck imtbase imtcom)
 			imt_chain_windeploy_target(ImtComPck)
 
+			add_subdirectory("${IMPL_DIR}/ImtMqttPck/CMake" "${AUX_INCLUDE_DIR}/ImtMqttPck")
+			add_dependencies(ImtMqttPck imtmqtt)
+			imt_chain_windeploy_target(ImtMqttPck)
+
 			add_subdirectory("${IMPL_DIR}/ImtHttpPck/CMake" "${AUX_INCLUDE_DIR}/ImtHttpPck")
 			add_dependencies(ImtHttpPck imthttp)
 

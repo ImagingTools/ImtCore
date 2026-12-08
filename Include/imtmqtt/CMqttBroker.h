@@ -35,6 +35,7 @@ class IMqttAuthenticator;
 class IMqttAuthorizer;
 class IMqttPacketCodec;
 class IMqttRetainedStore;
+class IMqttSessionStore;
 
 
 /**
@@ -85,6 +86,9 @@ public:
 	*/
 	void SetRetainedStore(IMqttRetainedStore* retainedStorePtr);
 
+	// Set before Start(); the optional store must outlive the broker.
+	void SetSessionStore(IMqttSessionStore* store);
+
 	/**
 		Start listening.
 		\param sslConfiguration	TLS configuration of the server side; a null configuration means plain TCP.
@@ -100,6 +104,7 @@ public:
 	void Stop();
 
 	bool IsRunning() const;
+	quint16 GetListeningPort() const;
 
 	const CMqttBrokerConfig& GetConfig() const;
 
@@ -170,7 +175,16 @@ public:
 	virtual bool IsClientConnected(const QByteArray& clientId) const override;
 	virtual int GetSessionCount() const override;
 
+	// Used by the worker connection before acknowledging a durable change.
+	bool IsCurrentConnection(const CMqttConnection& connection) const;
+	bool CheckpointSession(const CMqttConnection& connection);
+	IMqttMessageSink::SinkResult ProcessConnectionMessage(const CMqttConnection& connection, const CMqttMessage& message);
+	IMqttMessageSink::SinkResult ProcessQos2Message(const CMqttConnection& connection, quint16 packetId, const CMqttMessage& message);
+
 private:
+	bool ProcessPendingWill(const CMqttClientInfo& info, const CMqttMessage& message, const QByteArray& willId);
+	bool PublishWithCheckpoint(const CMqttMessage& message, const CMqttConnection* source, quint16 packetId,
+			const QByteArray& willId, const QByteArray& deliveryId);
 	/**
 		Implementation data: the configuration, the codecs, the listener, the registry, the subscription index, the timer.
 		The implementation may change the private part freely, also add private slots.

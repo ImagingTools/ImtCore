@@ -182,6 +182,11 @@ public:
 	*/
 	void ClearMessages();
 
+	// Durable state only. Restore validates the version and client id and is atomic.
+	QByteArray SaveSnapshot() const;
+	bool RestoreSnapshot(const QByteArray& snapshot, qint64 interruptedAtMs = 0);
+	bool HasIncomingQos2(quint16 packetId) const;
+
 private:
 	/**
 		Implementation data. The implementation may change the private part freely.

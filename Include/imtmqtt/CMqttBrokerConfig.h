@@ -75,6 +75,13 @@ struct CMqttBrokerConfig
 		If not set, a CONNECT without a user name gets the CONNACK return code 5.
 	*/
 	bool isAnonymousAllowed = false;
+
+	/**
+		Reject unsafe startup configurations. Requires ACK-after-sink, no session expiry,
+		a common atomic recovery-capable session/retained store and an idempotent sink if used.
+		Not a guarantee of application-level exactly-once for QoS 1 or clean sessions.
+	*/
+	bool isDurableStorageRequired = false;
 };
 
 

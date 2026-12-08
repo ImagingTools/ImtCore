@@ -9,7 +9,7 @@
 #include <ilog/TLoggerCompWrap.h>
 
 // ImtCore includes
-#include <imtmqtt/IMqttMessageSink.h>
+#include <imtmqtt/IMqttIdempotentMessageSink.h>
 
 
 namespace imtmqtt
@@ -31,13 +31,14 @@ namespace imtmqtt
 */
 class CMqttTopicRouterComp:
 			public ilog::CLoggerComponentBase,
-			virtual public IMqttMessageSink
+			virtual public IMqttIdempotentMessageSink
 {
 public:
 	using BaseClass = ilog::CLoggerComponentBase;
 
 	I_BEGIN_COMPONENT(CMqttTopicRouterComp);
 		I_REGISTER_INTERFACE(IMqttMessageSink);
+		I_REGISTER_INTERFACE(IMqttIdempotentMessageSink);
 		I_ASSIGN_MULTI_0(m_topicFiltersAttrPtr, "TopicFilters", "Topic filters of the sinks, the sink with the same index gets the messages of the filter", true);
 		I_ASSIGN_MULTI_0(m_sinksCompPtr, "Sinks", "Sinks of the topic filters, in the order of the filters", true);
 		I_ASSIGN(m_isFirstMatchOnlyAttrPtr, "FirstMatchOnly", "If set, only the first sink whose filter matches gets the message", true, false);
@@ -45,12 +46,16 @@ public:
 
 	// reimplemented (imtmqtt::IMqttMessageSink)
 	virtual SinkResult ProcessMessage(const CMqttClientInfo& clientInfo, const CMqttMessage& message) const override;
+	virtual SinkResult ProcessMessageOnce(const QByteArray& eventId, const CMqttClientInfo& clientInfo, const CMqttMessage& message) const override;
+	virtual bool SupportsIdempotentDelivery() const override;
 
 protected:
 	// reimplemented (icomp::CComponentBase)
 	virtual void OnComponentCreated() override;
 
 private:
+	SinkResult Route(const QByteArray& eventId, const CMqttClientInfo& clientInfo, const CMqttMessage& message) const;
+
 	I_MULTIATTR(QByteArray, m_topicFiltersAttrPtr);
 	I_MULTIREF(IMqttMessageSink, m_sinksCompPtr);
 	I_ATTR(bool, m_isFirstMatchOnlyAttrPtr);

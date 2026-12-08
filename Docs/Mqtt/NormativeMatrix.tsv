@@ -1,0 +1,142 @@
+rule_id	status	test_evidence	open_issue
+MQTT-1.5.3-1	test-source	InvalidConnect; MalformedConnectedPacket; IsValidUtf8StringTest; InvalidUtf8Fields	New targeted source tests; execution and independent review pending.
+MQTT-1.5.3-2	test-source	InvalidConnect; MalformedConnectedPacket; IsValidUtf8StringTest; InvalidUtf8Fields	New targeted source tests; execution and independent review pending.
+MQTT-1.5.3-3	test-source	TopicByteIdentity	-
+MQTT-2.2.2-1	test-source	InvalidConnect; MalformedConnectedPacket; MalformedTest; KnownPacketsTest	Connected-state inbound fixed-header flag matrix; PUBLISH special flags covered separately.
+MQTT-2.2.2-2	test-source	InvalidConnect; MalformedConnectedPacket; MalformedTest; KnownPacketsTest	Connected-state inbound fixed-header flag matrix; PUBLISH special flags covered separately.
+MQTT-2.3.1-1	test-source	MalformedConnectedPacket; MalformedTest; MalformedConnectedPacket (zero ID including UNSUBSCRIBE)	New targeted source tests; execution and independent review pending.
+MQTT-2.3.1-2	client-only	-	Client packet allocation/retransmission; server behavior separately mapped.
+MQTT-2.3.1-3	client-only	-	Client packet allocation/retransmission; server behavior separately mapped.
+MQTT-2.3.1-4	test-source	PacketIdentifierTest; ReconnectOutgoingQos2; OrderedOverlappingSubscriptions	-
+MQTT-2.3.1-5	test-source	PublishTest; TopicByteIdentity; Qos1IdentifierReuse	-
+MQTT-2.3.1-6	test-source	SubscriptionAndQos; IncomingQos2; ReconnectOutgoingQos2; Qos1IdentifierReuse	-
+MQTT-2.3.1-7	test-source	SubscriptionAndQos; UnsubscribeWithInflight	-
+MQTT-3.1.0-1	test-source	InvalidConnect; DuplicateConnect	-
+MQTT-3.1.0-2	test-source	InvalidConnect; DuplicateConnect	-
+MQTT-3.1.2-1	test-source	InvalidConnect; UnsupportedLevelTest	-
+MQTT-3.1.2-2	test-source	InvalidConnect; UnsupportedLevelTest	-
+MQTT-3.1.2-3	test-source	InvalidConnect; UnsupportedLevelTest	-
+MQTT-3.1.2-4	deviation	RestartWithStoredSession; ReliableQueueBackpressure; CleanSessionReset; DurableStartupPolicy	RequireDurableStorage disallows finite expiry, early ACK and optional/non-atomic storage. Bounded queues/backpressure and compatibility mode remain documented limitations.
+MQTT-3.1.2-5	deviation	RestartWithStoredSession; ReliableQueueBackpressure; CleanSessionReset; DurableStartupPolicy	RequireDurableStorage disallows finite expiry, early ACK and optional/non-atomic storage. Bounded queues/backpressure and compatibility mode remain documented limitations.
+MQTT-3.1.2-6	test-source	CleanSessionReset	-
+MQTT-3.1.2.7	test-source	RetainAndResubscribe	Appendix B prints a dot before 7.
+MQTT-3.1.2-8	deviation	RetainedAndWill; TakeoverWill; RecoverWillAndExpiry; GracefulShutdownDropsWill; crash_check.py; VolatileWillRetry; WillAdmissionLimit; WillRetrySurvivesRestart; DurableShutdownDefersWill	RequireDurableStorage defers administrative-shutdown Will until restart; compatibility mode still suppresses it. Will admission is bounded; durable storage/sink behavior remains unverified.
+MQTT-3.1.2-10	deviation	RetainedAndWill; TakeoverWill; RecoverWillAndExpiry; GracefulShutdownDropsWill; crash_check.py; VolatileWillRetry; WillAdmissionLimit; WillRetrySurvivesRestart; DurableShutdownDefersWill	RequireDurableStorage defers administrative-shutdown Will until restart; compatibility mode still suppresses it. Will admission is bounded; durable storage/sink behavior remains unverified.
+MQTT-3.1.2-9	test-source	ConnectTest; InvalidConnect; MalformedTest; ConnectFlagMatrix; ConnectFieldTruncation	New targeted source tests; execution and independent review pending.
+MQTT-3.1.2-11	test-source	ConnectTest; InvalidConnect; MalformedTest; ConnectFlagMatrix; ConnectFieldTruncation	New targeted source tests; execution and independent review pending.
+MQTT-3.1.2-13	test-source	ConnectTest; InvalidConnect; MalformedTest; ConnectFlagMatrix; ConnectFieldTruncation	New targeted source tests; execution and independent review pending.
+MQTT-3.1.2-14	test-source	ConnectTest; InvalidConnect; MalformedTest; ConnectFlagMatrix; ConnectFieldTruncation	New targeted source tests; execution and independent review pending.
+MQTT-3.1.2-15	test-source	ConnectTest; InvalidConnect; MalformedTest; ConnectFlagMatrix; ConnectFieldTruncation	New targeted source tests; execution and independent review pending.
+MQTT-3.1.2-12	test-source	GracefulWillDiscard	-
+MQTT-3.1.2-16	test-source	RetainedAndWill; TakeoverWill	-
+MQTT-3.1.2-17	test-source	RetainedAndWill; TakeoverWill	-
+MQTT-3.1.2-18	test-source	ConnectTest; InvalidConnect; MalformedTest; ConnectFlagMatrix; ConnectFieldTruncation	New targeted source tests; execution and independent review pending.
+MQTT-3.1.2-19	test-source	ConnectTest; InvalidConnect; MalformedTest; ConnectFlagMatrix; ConnectFieldTruncation	New targeted source tests; execution and independent review pending.
+MQTT-3.1.2-20	test-source	ConnectTest; InvalidConnect; MalformedTest; ConnectFlagMatrix; ConnectFieldTruncation	New targeted source tests; execution and independent review pending.
+MQTT-3.1.2-21	test-source	ConnectTest; InvalidConnect; MalformedTest; ConnectFlagMatrix; ConnectFieldTruncation	New targeted source tests; execution and independent review pending.
+MQTT-3.1.2-22	test-source	ConnectTest; InvalidConnect; MalformedTest; ConnectFlagMatrix; ConnectFieldTruncation	New targeted source tests; execution and independent review pending.
+MQTT-3.1.2-23	client-only	-	-
+MQTT-3.1.2-24	test-source	KeepAlive; KeepAliveDeadline	-
+MQTT-3.1.3-1	partial	ConnectTest; InvalidConnect; ConnectFieldTruncation	Every byte truncation of full payload covered; reordered but syntactically valid fields cannot always be distinguished.
+MQTT-3.1.3-3	partial	ConnectTest; InvalidConnect; ConnectFieldTruncation	Every byte truncation of full payload covered; reordered but syntactically valid fields cannot always be distinguished.
+MQTT-3.1.3-4	partial	ConnectTest; InvalidConnect; ConnectFieldTruncation	Every byte truncation of full payload covered; reordered but syntactically valid fields cannot always be distinguished.
+MQTT-3.1.3-2	test-source	CleanSessionReset; TakeoverWill; TakeoverDuringSink	-
+MQTT-3.1.3-5	test-source	ClientIdBoundaries; InvalidConnect; ConnectReturnCodes	-
+MQTT-3.1.3-6	test-source	ClientIdBoundaries; InvalidConnect; ConnectReturnCodes	-
+MQTT-3.1.3-8	test-source	ClientIdBoundaries; InvalidConnect; ConnectReturnCodes	-
+MQTT-3.1.3-9	test-source	ClientIdBoundaries; InvalidConnect; ConnectReturnCodes	-
+MQTT-3.1.3-7	client-only	-	Server rejection covered by MQTT-3.1.3-8.
+MQTT-3.1.3-10	test-source	ConnectTest; MalformedTest; InvalidUtf8Fields	New targeted source tests; execution and independent review pending.
+MQTT-3.1.3-11	test-source	ConnectTest; MalformedTest; InvalidUtf8Fields	New targeted source tests; execution and independent review pending.
+MQTT-3.1.4-1	partial	InvalidConnect; MalformedTest	Not exhaustive CONNECT validation.
+MQTT-3.1.4-2	test-source	TakeoverWill; TakeoverDuringSink	-
+MQTT-3.1.4-3	test-source	CleanSessionReset; ConnectAndPing; RestartWithStoredSession	-
+MQTT-3.1.4-4	test-source	CleanSessionReset; ConnectAndPing; RestartWithStoredSession	-
+MQTT-3.1.4-5	test-source	RejectedConnectPipeline	-
+MQTT-3.2.0-1	test-source	ReconnectOutgoingQos2; ConnectAndPing	-
+MQTT-3.2.2-1	test-source	CleanSessionReset; RestartWithStoredSession; ConnectReturnCodes; InvalidConnect	-
+MQTT-3.2.2-2	test-source	CleanSessionReset; RestartWithStoredSession; ConnectReturnCodes; InvalidConnect	-
+MQTT-3.2.2-3	test-source	CleanSessionReset; RestartWithStoredSession; ConnectReturnCodes; InvalidConnect	-
+MQTT-3.2.2-4	test-source	CleanSessionReset; RestartWithStoredSession; ConnectReturnCodes; InvalidConnect	-
+MQTT-3.2.2-5	test-source	CleanSessionReset; RestartWithStoredSession; ConnectReturnCodes; InvalidConnect	-
+MQTT-3.2.2-6	test-source	ConnectReturnCodes (unknown-result); WillAdmissionLimit	Unknown authenticator result and exhausted Will capacity map to CONNACK 3; execution pending.
+MQTT-3.3.1-1	test-source	ReconnectOutgoingQos2; OrderedOverlappingSubscriptions; UnsubscribeWithInflight	-
+MQTT-3.3.1-2	test-source	MalformedConnectedPacket; Qos1IdentifierReuse; TopicByteIdentity	-
+MQTT-3.3.1-3	test-source	MalformedConnectedPacket; Qos1IdentifierReuse; TopicByteIdentity	-
+MQTT-3.3.1-4	test-source	ServerOnlyPackets; MalformedConnectedPacket	-
+MQTT-3.3.1-5	deviation	RetainedAndWill; RetainAndResubscribe; RetainedReplayBackpressure; RetainedStore; DurableStartupPolicy; ConcurrentRetainedResubscribe	Durable mode requires common atomic retained/session store; legacy optional storage and resource-exhaustion policies remain.
+MQTT-3.3.1-6	deviation	RetainedAndWill; RetainAndResubscribe; RetainedReplayBackpressure; RetainedStore; DurableStartupPolicy; ConcurrentRetainedResubscribe	Durable mode requires common atomic retained/session store; legacy optional storage and resource-exhaustion policies remain.
+MQTT-3.3.1-7	test-source	RetainedAndWill; RetainAndResubscribe; RetainedStore	Conditional on configured retained storage.
+MQTT-3.3.1-8	test-source	RetainedAndWill; RetainAndResubscribe; RetainedStore	Conditional on configured retained storage.
+MQTT-3.3.1-9	test-source	RetainedAndWill; RetainAndResubscribe; RetainedStore	Conditional on configured retained storage.
+MQTT-3.3.1-10	test-source	RetainedAndWill; RetainAndResubscribe; RetainedStore	Conditional on configured retained storage.
+MQTT-3.3.1-11	test-source	RetainedAndWill; RetainAndResubscribe; RetainedStore	Conditional on configured retained storage.
+MQTT-3.3.1-12	test-source	RetainedAndWill; RetainAndResubscribe; RetainedStore	Conditional on configured retained storage.
+MQTT-3.3.2-1	test-source	MalformedConnectedPacket; PublishTest	-
+MQTT-3.3.2-2	test-source	MalformedConnectedPacket; PublishTest	-
+MQTT-3.3.2-3	test-source	MatchTest; OrderedOverlappingSubscriptions; TopicByteIdentity	-
+MQTT-3.3.4-1	test-source	SubscriptionAndQos; IncomingQos2; Qos1IdentifierReuse	-
+MQTT-3.3.5-1	test-source	OrderedOverlappingSubscriptions; Authorization	-
+MQTT-3.3.5-2	test-source	OrderedOverlappingSubscriptions; Authorization	-
+MQTT-3.6.1-1	test-source	MalformedConnectedPacket; MalformedTest	-
+MQTT-3.8.1-1	test-source	InvalidConnect; MalformedConnectedPacket; MalformedTest; KnownPacketsTest	Connected-state inbound fixed-header flag matrix; PUBLISH special flags covered separately.
+MQTT-3.8.3-1	test-source	MalformedConnectedPacket; MalformedTest; InvalidUtf8Fields	New targeted source tests; execution and independent review pending.
+MQTT-3.8.3-2	conditional-na	MatchTest; OrderedOverlappingSubscriptions	Broker supports wildcard filters.
+MQTT-3.8.3-3	test-source	MalformedConnectedPacket	-
+MQTT-3-8.3-4	test-source	MalformedConnectedPacket	Hyphen before 8 preserved as printed in Appendix B.
+MQTT-3.8.4-1	test-source	SubscriptionAndQos; RetainAndResubscribe	-
+MQTT-3.8.4-2	test-source	SubscriptionAndQos; RetainAndResubscribe	-
+MQTT-3.8.4-3	partial	RetainAndResubscribe; ConcurrentRetainedResubscribe	Concurrent retained update/resubscribe test added; bounded replay capacity may still refuse a subscription.
+MQTT-3.8.4-4	test-source	Authorization; OrderedOverlappingSubscriptions; SubscriptionAndQos; RetainedReplayBackpressure	-
+MQTT-3.8.4-5	test-source	Authorization; OrderedOverlappingSubscriptions; SubscriptionAndQos; RetainedReplayBackpressure	-
+MQTT-3.8.4-6	test-source	Authorization; OrderedOverlappingSubscriptions; SubscriptionAndQos; RetainedReplayBackpressure	-
+MQTT-3.9.3-1	test-source	Authorization; SubscriptionPacketsTest; MalformedTest	-
+MQTT-3.9.3-2	test-source	Authorization; SubscriptionPacketsTest; MalformedTest	-
+MQTT-3.10.1-1	test-source	InvalidConnect; MalformedConnectedPacket; MalformedTest; KnownPacketsTest	Connected-state inbound fixed-header flag matrix; PUBLISH special flags covered separately.
+MQTT-3.10.3-1	test-source	MalformedConnectedPacket; SubscriptionPacketsTest; InvalidUtf8Fields	New targeted source tests; execution and independent review pending.
+MQTT-3.10.3-2	test-source	MalformedConnectedPacket; SubscriptionPacketsTest; InvalidUtf8Fields	New targeted source tests; execution and independent review pending.
+MQTT-3.10.4-1	test-source	UnsubscribeWithInflight; SubscriptionAndQos	-
+MQTT-3.10.4-2	test-source	UnsubscribeWithInflight; SubscriptionAndQos	-
+MQTT-3.10.4-3	test-source	UnsubscribeWithInflight; SubscriptionAndQos	-
+MQTT-3.10.4-4	test-source	UnsubscribeWithInflight; SubscriptionAndQos	-
+MQTT-3.10.4-5	test-source	UnsubscribeWithInflight; SubscriptionAndQos	-
+MQTT-3.10.4-6	test-source	UnsubscribeWithInflight; SubscriptionAndQos	-
+MQTT-3.12.4-1	test-source	ConnectAndPing; KeepAlive	-
+MQTT-3.14.1-1	test-source	InvalidConnect; MalformedConnectedPacket; MalformedTest; KnownPacketsTest	Connected-state inbound fixed-header flag matrix; PUBLISH special flags covered separately.
+MQTT-3.14.4-1	client-only	-	-
+MQTT-3.14.4-2	client-only	-	-
+MQTT-3.14.4-3	test-source	GracefulWillDiscard	-
+MQTT-4.1.0-1	deviation	RestartWithStoredSession; CleanSessionReset; RecoverWillAndExpiry; DurableStartupPolicy	RequireDurableStorage disallows finite expiry, early ACK and optional/non-atomic storage. Bounded queues/backpressure and compatibility mode remain documented limitations.
+MQTT-4.1.0-2	test-source	KeepAlive; RestartWithStoredSession	-
+MQTT-4.3.1-1	test-source	Qos1IdentifierReuse; TopicByteIdentity	-
+MQTT-4.3.2-1	test-source	PacketIdentifierTest; QosFlowTest; UnsubscribeWithInflight	-
+MQTT-4.3.2-2	deviation	Qos1IdentifierReuse; SinkFailure; ReliableQueueBackpressure; TakeoverDuringSink; DurableStartupPolicy; RouterDurabilityCapability	Early ACK mode deliberately accepts before durable ownership. Durable mode rejects early ACK, non-atomic storage and non-idempotent sink capabilities; external business transaction and end-to-end runs still required.
+MQTT-4.3.3-1	test-source	QosFlowTest; ReconnectOutgoingQos2; IncomingQos2	-
+MQTT-4.3.3-2	deviation	IncomingQos2; IncomingQos2Reconnect; ReliableQueueBackpressure; crash_check.py; DurableStartupPolicy; RouterDurabilityCapability; pg_restart_check.py	Early ACK and external non-idempotent sink; durable crash scenario not executed. Durable mode rejects early ACK, non-atomic storage and non-idempotent sink capabilities; external business transaction and end-to-end runs still required. Actual dedicated PostgreSQL immediate-stop/restart scenario added, not executed.
+MQTT-4.4.0-1	test-source	ReconnectOutgoingQos2; OrderedOverlappingSubscriptions; UnsubscribeWithInflight	-
+MQTT-4.5.0-1	deviation	OrderedOverlappingSubscriptions; ReliableQueueBackpressure; TakeoverDuringSink; DurableStartupPolicy; RouterDurabilityCapability; pg_restart_check.py	Early ACK, legacy storage and non-atomic sinks limit ownership guarantees. Durable mode rejects early ACK, non-atomic storage and non-idempotent sink capabilities; external business transaction and end-to-end runs still required. Actual dedicated PostgreSQL immediate-stop/restart scenario added, not executed.
+MQTT-4.5.0-2	client-only	-	-
+MQTT-4.6.0-1	test-source	OrderedOverlappingSubscriptions	-
+MQTT-4.6.0-2	client-only	-	Client-specific order statements; server rule separately mapped.
+MQTT-4.6.0-3	client-only	-	Client-specific order statements; server rule separately mapped.
+MQTT-4.6.0-4	client-only	-	Client-specific order statements; server rule separately mapped.
+MQTT-4.6.0-5	partial	OrderedOverlappingSubscriptions; ConcurrentQueueTest; TakeoverDuringSink; MixedQosReconnectOrder	Mixed QoS 1/2 retransmission and PUBREL ordering covered by a new scenario; exhaustive ACK/reconnect permutations not executed.
+MQTT-4.6.0-6	partial	OrderedOverlappingSubscriptions; ConcurrentQueueTest; TakeoverDuringSink; MixedQosReconnectOrder	Mixed QoS 1/2 retransmission and PUBREL ordering covered by a new scenario; exhaustive ACK/reconnect permutations not executed.
+MQTT-4.7.1-1	test-source	MatchTest; MalformedConnectedPacket	-
+MQTT-4.7.1-2	test-source	MatchTest; MalformedConnectedPacket	-
+MQTT-4.7.1-3	test-source	MatchTest; MalformedConnectedPacket	-
+MQTT-4.7.2-1	test-source	MatchTest; OrderedOverlappingSubscriptions	-
+MQTT-4.7.3-1	test-source	MalformedConnectedPacket; IsValidUtf8StringTest	-
+MQTT-4.7.3-2	test-source	MalformedConnectedPacket; IsValidUtf8StringTest	-
+MQTT-4.7.3-3	test-source	EncodeInvalidTest; IsValidTopicFilterTest; MaximumTopicLength	New targeted source tests; execution and independent review pending.
+MQTT-4.7.3-4	test-source	TopicByteIdentity	-
+MQTT-4.8.0-1	partial	MalformedConnectedPacket; InvalidConnect; ServerOnlyPackets; ConnectFlagMatrix; ConnectFieldTruncation; InvalidUtf8Fields	Exhaustive malformed packet coverage not proven.
+MQTT-4.8.0-2	deviation	TransientRetainedReadFailure; SinkFailure; network_fault_check.py; DurableQos0TransientFailure; pg_restart_check.py	Durable mode closes on QoS0 processing failure and disables early ACK. Compatibility mode may log only; actual SQL failure runs pending. Actual dedicated PostgreSQL immediate-stop/restart scenario added, not executed.
+MQTT-6.0.0-1	conditional-na	-	WebSocket not offered; 6.0.0-3 is client-only as well.
+MQTT-6.0.0-2	conditional-na	-	WebSocket not offered; 6.0.0-3 is client-only as well.
+MQTT-6.0.0-3	conditional-na	-	WebSocket not offered; 6.0.0-3 is client-only as well.
+MQTT-6.0.0-4	conditional-na	-	WebSocket not offered; 6.0.0-3 is client-only as well.
+MQTT-7.0.0-1	conditional-na	-	Server-only broker, no outbound MQTT bridge.
+MQTT-7.0.0-2	partial	ConnectAndPing; SubscriptionAndQos; ReconnectOutgoingQos2; paho_interop_check.py	Independent Eclipse Paho scenario implemented; execution against compiled broker and PostgreSQL still required.
+MQTT-7.1.1-1	test-source	DistributionAndRestart; TlsHandshake	-
+MQTT-7.1.2-1	client-only	-	-

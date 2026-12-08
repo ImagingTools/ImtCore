@@ -36,6 +36,13 @@ public:
 	*/
 	virtual QList<CMqttMessage> GetRetainedMessages(const QByteArray& topicFilter) const = 0;
 
+	// Unlike an empty result, false reports a storage read error.
+	virtual bool TryGetRetainedMessages(const QByteArray& topicFilter, QList<CMqttMessage>& messages) const
+	{
+		messages = GetRetainedMessages(topicFilter);
+		return true;
+	}
+
 	/**
 		Get the number of the kept messages.
 	*/
