@@ -162,6 +162,43 @@ QtObject {
 	}
 
 	/*!
+		Returns whether the item is selected only partially: it is in the selection, but stands for
+		a state that holds for some of the objects the selection is made for, not for all of them.
+		\param id Item ID.
+	*/
+	function isItemPartial(id){
+		var sid = String(id || "")
+		return sid !== "" && __internal.selectedIds[sid] === true && __internal.partialIds[sid] === true
+	}
+
+	/*!
+		Returns an array of the IDs of the partially selected items (they are in \c getSelectedIds() too).
+	*/
+	function getPartialIds(){
+		var result = []
+		for (var k in __internal.partialIds){
+			if (__internal.partialIds[k] && __internal.selectedIds[k]){
+				result.push(k)
+			}
+		}
+		return result
+	}
+
+	/*!
+		Makes a partially selected item fully selected.
+		\param id Item ID.
+	*/
+	function makeItemFull(id){
+		var sid = String(id || "")
+		if (!root.isItemPartial(sid)){
+			return
+		}
+
+		__removeFromPartial(sid)
+		root.selectionChanged()
+	}
+
+	/*!
 		Returns an array of resolved item objects for currently selected IDs.
 		May be partial — not all selected IDs are guaranteed to have resolved data.
 		Only returns items whose ID is in \c selectedIds (source of truth).
@@ -244,7 +281,10 @@ QtObject {
 		}
 
 		if (root.multiSelect){
-			if (__internal.selectedIds[sid]){
+			if (root.isItemPartial(sid)){
+				root.makeItemFull(sid)
+			}
+			else if (__internal.selectedIds[sid]){
 				__removeFromSelection(sid)
 			}
 			else {
@@ -270,6 +310,7 @@ QtObject {
 		var newIds = ({})
 		newIds[sid] = true
 		__internal.selectedIds = newIds
+		__internal.partialIds = ({})
 
 		var newItems = ({})
 		if (item){
@@ -284,6 +325,7 @@ QtObject {
 	*/
 	function clearSelection(){
 		__internal.selectedIds = ({})
+		__internal.partialIds = ({})
 		__internal.selectedItems = ({})
 		root.selectionChanged()
 	}
@@ -294,10 +336,19 @@ QtObject {
 		keeping only items that match the new selection. For missing items,
 		calls \c fetchByIds() to resolve from server.
 		\param ids Array of item IDs to preselect.
+		\param partialIds Optional array of IDs preselected partially (multiSelect only): they are
+		in the selection too, and \c isItemPartial() tells them from the fully selected ones.
 	*/
-	function setPreselectedIds(ids){
+	function setPreselectedIds(ids, partialIds){
 		var selected = ({})
-		var list = ids || []
+		var partial = ({})
+		var list = (ids || []).concat(partialIds || [])
+		var partialList = partialIds || []
+		for (var p = 0; p < partialList.length; p++){
+			if (partialList[p] !== null && partialList[p] !== undefined && String(partialList[p]) !== ""){
+				partial[String(partialList[p])] = true
+			}
+		}
 		for (var i = 0; i < list.length; i++){
 			// String(null) === "null" and String(undefined) === "undefined" — skip these
 			// explicitly so a missing/null entry in the source list can't masquerade as a
@@ -311,6 +362,7 @@ QtObject {
 			}
 		}
 		__internal.selectedIds = selected
+		__internal.partialIds = partial
 
 		// Clean stale entries from selectedItems — keep only items in new selection
 		var cleanedItems = ({})
@@ -545,6 +597,7 @@ QtObject {
 			}
 		}
 		__internal.selectedIds = updatedIds
+		__removeFromPartial(sid)
 
 		var updatedItems = ({})
 		for (var j in __internal.selectedItems){
@@ -554,6 +607,16 @@ QtObject {
 		}
 		__internal.selectedItems = updatedItems
 		root.selectionChanged()
+	}
+
+	function __removeFromPartial(sid){
+		var updatedPartial = ({})
+		for (var k in __internal.partialIds){
+			if (k !== sid){
+				updatedPartial[k] = __internal.partialIds[k]
+			}
+		}
+		__internal.partialIds = updatedPartial
 	}
 
 	// --- Private state ---
@@ -576,5 +639,7 @@ QtObject {
 		// Selection state
 		property var selectedIds: ({})
 		property var selectedItems: ({})
+		// Subset of selectedIds that is selected partially
+		property var partialIds: ({})
 	}
 }

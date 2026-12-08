@@ -520,6 +520,16 @@ PopupView {
 		root.dataProvider.toggleItem(String(itemId), null)
 	}
 
+	// A partially selected item becomes fully selected, any other one is removed from the selection.
+	function __handleToggleSelectedItem(itemId){
+		if (root.dataProvider && root.dataProvider.isItemPartial(String(itemId))){
+			root.dataProvider.makeItemFull(String(itemId))
+			return
+		}
+
+		root.__handleRemoveSelectedItem(itemId)
+	}
+
 	function __focusFilter(){
 		root.__internal.selectedFocusedIndex = -1
 		root.__internal.clearAllFocused = false
@@ -828,11 +838,11 @@ PopupView {
 									borderColor: Style.grayColor
 									anchors.verticalCenter: parent.verticalCenter
 									visible: root.showCheckBox
-									checkState: Qt.Checked
+									checkState: parent.parent.__selItem && root.dataProvider && root.dataProvider.isItemPartial(parent.parent.__selItem[root.idRole]) ? Qt.PartiallyChecked : Qt.Checked
 									function nextCheckState() {
 										var si = parent.parent.__selItem
 										if (si){
-											root.__handleRemoveSelectedItem(si[root.idRole])
+											root.__handleToggleSelectedItem(si[root.idRole])
 										}
 										root.__focusFilter()
 									}
@@ -1214,7 +1224,7 @@ PopupView {
 		var si = idx >= 0 && idx < root.__internal.selectedItemsList.length
 			? root.__internal.selectedItemsList[idx] : null
 		if (si){
-			root.__handleRemoveSelectedItem(si[root.idRole])
+			root.__handleToggleSelectedItem(si[root.idRole])
 		}
 		// Adjust index after removal
 		if (root.__internal.selectedFocusedIndex >= root.__internal.selectedItemsCount){
