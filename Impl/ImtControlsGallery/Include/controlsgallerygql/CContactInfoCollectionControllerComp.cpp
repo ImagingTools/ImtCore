@@ -3,6 +3,7 @@
 
 // ImtCore includes
 #include <imtaccount/CContactInfo.h>
+#include <imtservergql/CTagInfoRepresentation.h>
 
 // ControlsGallery includes
 #include <GeneratedFiles/controlsgallerysdl/SDL/1.0/CPP/ContactInfos.h>
@@ -116,6 +117,10 @@ bool CContactInfoCollectionControllerComp::CreateRepresentationFromObject(
 
 		QString lastModified = lastModifiedTime.toLocalTime().toString("dd.MM.yyyy hh:mm:ss");
 		representationObject.timeStamp = (lastModified);
+	}
+
+	if (requestInfo.items.isTagsRequested){
+		imtservergql::CTagInfoRepresentation::FillTags(objectCollectionIterator, representationObject.tags);
 	}
 
 	return true;
