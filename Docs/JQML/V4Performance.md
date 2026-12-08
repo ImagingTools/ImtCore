@@ -59,11 +59,12 @@ step 10.2 → 4.9, jump 16.9 → 15.0, redraw 3.3 → 1.7.
 
 ## Another model
 
-A view with `reuseItems` makes its delegates anew when it gets another model, as Qt does (`ListView_035_reuse_model_replaced`): a
-delegate handed to a row of the new model would keep what it remembered of its old row. It costs: the meters page of IotPlatform
-puts a new model into its table at every page of 500 rows and at every address chosen in the tree, and the browser works 1.3 to
-1.5 s for it, against 0.1 to 0.2 s when the delegates were handed on (debug server, 1500 x 900). A page that puts new rows into the
-same model (`clear()` and `createFromJson()`) keeps its delegates: 43 ms against 461 ms on the table of `test/bench-iot.mjs`.
+A view with `reuseItems` that gets another model keeps its delegates and hands them to the rows of the new model, the first to the
+first. Qt makes them anew (`ListView_035_reuse_model_replaced` fails on purpose): a delegate keeps what it remembered of its old row.
+Making them anew (c6c1c0742f) cost the meters page of IotPlatform, which puts a new model into its table at every page of 500 rows
+and at every address chosen in the tree, 1.3 to 1.5 s of browser work against 0.1 to 0.2 s (debug server, 1500 x 900). Handing them
+on in reverse order, as the pool did before c8c8ca6b24, made the Print Process dialog of Rosa send requests without end; in order it
+sends 3. A page that puts new rows into the same model (`clear()` and `createFromJson()`) keeps its delegates either way.
 
 ## What is left
 

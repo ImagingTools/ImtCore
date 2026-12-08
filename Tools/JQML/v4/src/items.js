@@ -5282,11 +5282,13 @@ export class ListView extends Flickable {
 		return model instanceof ListModel || (model instanceof TreeItemModel && model.$wrapped !== true) ? model.$rows.slice() : null;
 	}
 
-	// Another model: as in Qt the delegates and the pool are destroyed, also with `reuseItems`. A delegate handed to a row of the new
-	// model would keep the state of the row it showed before (the pool gave them out in reverse order).
+	// Another model: as in Qt the delegates and the pool are destroyed, but with `reuseItems` the delegates are handed on in order (a
+	// table that gets a new page of rows stays fast). A delegate keeps the state of the row it showed before: ListView_035 differs from Qt.
 	$dropForReplacedModel() {
 		if (!this.$modelReplaced) return;
 		this.$modelReplaced = false;
+		// With reuseItems the delegates stay and go to the rows of the new model, the first to the first (Qt makes them anew)
+		if (this.$reuseItems && this.rebindDelegate !== null) return;
 		this.$builtModel = undefined;
 		for (const [index, item] of [...this.$delegates]) {
 			this.$delegates.delete(index);
