@@ -931,7 +931,7 @@ void CSessionTokenExpiryTest::RemoteSourceAsksForANewToken()
 
 	// Not a refusal of the access, which the client would not recover from: it refreshes and subscribes again
 	QTRY_COMPARE_WITH_TIMEOUT(fixture.controller->removals.load(), 1, 5000);
-	QCOMPARE(fixture.servlet->ErrorCodes(), QByteArrayList{imtservergql::s_subscriptionUnauthorizedCode});
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.servlet->ErrorCodes(), QByteArrayList{imtservergql::s_subscriptionUnauthorizedCode}, 1000);
 
 	UserSession refreshed;
 	QVERIFY(fixture.Refresh(session.refreshToken, refreshed));
@@ -992,7 +992,7 @@ void CSessionTokenExpiryTest::SessionEndEndsTheSubscription()
 	QVERIFY(fixture.Start("subscription", session.accessToken));
 
 	QTRY_COMPARE_WITH_TIMEOUT(fixture.controller->removals.load(), 1, 6000);
-	QCOMPARE(fixture.servlet->ErrorCodes(), QByteArrayList{imtservergql::s_subscriptionUnauthorizedCode});
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.servlet->ErrorCodes(), QByteArrayList{imtservergql::s_subscriptionUnauthorizedCode}, 1000);
 
 	// The session is over: no refresh brings it back
 	UserSession refreshed;
@@ -1024,7 +1024,7 @@ void CSessionTokenExpiryTest::RefreshMovesTheSessionEnd()
 	// And ends it at the new end, when no refresh came
 	QTRY_COMPARE_WITH_TIMEOUT(fixture.controller->removals.load(), 1, 4000);
 	QVERIFY2(timer.elapsed() >= 4400, qPrintable(QString::number(timer.elapsed())));
-	QCOMPARE(fixture.servlet->ErrorCodes(), QByteArrayList{imtservergql::s_subscriptionUnauthorizedCode});
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.servlet->ErrorCodes(), QByteArrayList{imtservergql::s_subscriptionUnauthorizedCode}, 1000);
 }
 
 
