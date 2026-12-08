@@ -39,6 +39,10 @@ private slots:
 	void DocumentFilterSelectsTheGivenStatesTest();
 	void TextFilterSelectsMatchingActiveDocumentsTest();
 	void FailingConditionFailsTheSelectionTest();
+	void ObjectIdFilterInSelectsTheListedDocumentsTest();
+	void ObjectIdFilterNotInExcludesTheListedDocumentsTest();
+	void ObjectIdFilterWithoutIdsTest();
+	void ObjectIdAndDocumentIdFiltersApplyTogetherTest();
 
 private:
 	/**

@@ -15,6 +15,8 @@
 // ImtCore includes
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtcol/CDocumentCollectionFilter.h>
+#include <imtcol/CDocumentIdFilter.h>
+#include <imtcol/CObjectIdFilter.h>
 
 
 // private slots
@@ -132,6 +134,106 @@ void CDocumentSelectionSqliteTest::FailingConditionFailsTheSelectionTest()
 	QCOMPARE(log.GetWorstCategory(), istd::IInformationProvider::IC_ERROR);
 
 	QCOMPARE(m_documentsPtr->GetElementsCount(&params), 0);
+}
+
+
+// The listed documents are selected, and the listed documents that are not active stay out like without the filter.
+void CDocumentSelectionSqliteTest::ObjectIdFilterInSelectsTheListedDocumentsTest()
+{
+	const QByteArray alphaId = InsertDocument(QStringLiteral("Alpha"), QStringLiteral("Active"));
+	const QByteArray betaId = InsertDocument(QStringLiteral("Beta"), QStringLiteral("Active"));
+	const QByteArray disabledId = InsertDocument(QStringLiteral("Alpha old"), QStringLiteral("Disabled"));
+	QVERIFY(!alphaId.isEmpty());
+	QVERIFY(!betaId.isEmpty());
+	QVERIFY(!disabledId.isEmpty());
+	QVERIFY(!InsertDocument(QStringLiteral("Gamma"), QStringLiteral("Active")).isEmpty());
+
+	imtcol::CObjectIdFilter objectIdFilter;
+	objectIdFilter.SetObjectIds({alphaId, betaId, disabledId});
+	objectIdFilter.SetConditionType(imtcol::IObjectIdFilter::CT_IN);
+
+	iprm::CParamsSet params;
+	params.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, &objectIdFilter);
+
+	QCOMPARE(SelectIds(&params), QSet<QByteArray>({alphaId, betaId}));
+	QCOMPARE(m_documentsPtr->GetElementsCount(&params), 2);
+}
+
+
+void CDocumentSelectionSqliteTest::ObjectIdFilterNotInExcludesTheListedDocumentsTest()
+{
+	const QByteArray alphaId = InsertDocument(QStringLiteral("Alpha"), QStringLiteral("Active"));
+	const QByteArray betaId = InsertDocument(QStringLiteral("Beta"), QStringLiteral("Active"));
+	const QByteArray gammaId = InsertDocument(QStringLiteral("Gamma"), QStringLiteral("Active"));
+	QVERIFY(!alphaId.isEmpty());
+	QVERIFY(!betaId.isEmpty());
+	QVERIFY(!gammaId.isEmpty());
+
+	imtcol::CObjectIdFilter objectIdFilter;
+	objectIdFilter.SetObjectIds({alphaId});
+	objectIdFilter.SetConditionType(imtcol::IObjectIdFilter::CT_NOT_IN);
+
+	iprm::CParamsSet params;
+	params.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, &objectIdFilter);
+
+	QCOMPARE(SelectIds(&params), QSet<QByteArray>({betaId, gammaId}));
+	QCOMPARE(m_documentsPtr->GetElementsCount(&params), 2);
+}
+
+
+// With an empty list CT_IN makes no selection at all, and CT_NOT_IN does not restrict the selection.
+void CDocumentSelectionSqliteTest::ObjectIdFilterWithoutIdsTest()
+{
+	const QByteArray alphaId = InsertDocument(QStringLiteral("Alpha"), QStringLiteral("Active"));
+	const QByteArray betaId = InsertDocument(QStringLiteral("Beta"), QStringLiteral("Active"));
+	QVERIFY(!alphaId.isEmpty());
+	QVERIFY(!betaId.isEmpty());
+
+	const QSet<QByteArray> allIds({alphaId, betaId});
+
+	imtcol::CObjectIdFilter objectIdFilter;
+	objectIdFilter.SetConditionType(imtcol::IObjectIdFilter::CT_IN);
+
+	iprm::CParamsSet params;
+	params.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, &objectIdFilter);
+
+	ilog::CMessageContainer log;
+	QVERIFY(m_documentsPtr->GetElementIds(0, -1, &params, &log).isEmpty());
+	QCOMPARE(log.GetWorstCategory(), istd::IInformationProvider::IC_ERROR);
+
+	QCOMPARE(m_documentsPtr->GetElementsCount(&params), 0);
+
+	objectIdFilter.SetConditionType(imtcol::IObjectIdFilter::CT_NOT_IN);
+
+	QCOMPARE(SelectIds(&params), allIds);
+	QCOMPARE(m_documentsPtr->GetElementsCount(&params), 2);
+}
+
+
+// The old "DocumentIdFilter" and the "ObjectIdFilter" both apply: only the documents that both of them list are selected.
+void CDocumentSelectionSqliteTest::ObjectIdAndDocumentIdFiltersApplyTogetherTest()
+{
+	const QByteArray alphaId = InsertDocument(QStringLiteral("Alpha"), QStringLiteral("Active"));
+	const QByteArray betaId = InsertDocument(QStringLiteral("Beta"), QStringLiteral("Active"));
+	const QByteArray gammaId = InsertDocument(QStringLiteral("Gamma"), QStringLiteral("Active"));
+	QVERIFY(!alphaId.isEmpty());
+	QVERIFY(!betaId.isEmpty());
+	QVERIFY(!gammaId.isEmpty());
+
+	imtcol::CObjectIdFilter objectIdFilter;
+	objectIdFilter.SetObjectIds({alphaId, betaId});
+	objectIdFilter.SetConditionType(imtcol::IObjectIdFilter::CT_IN);
+
+	imtcol::CDocumentIdFilter documentIdFilter;
+	documentIdFilter.SetDocumentIds({betaId, gammaId});
+	documentIdFilter.SetConditionType(imtcol::IDocumentIdFilter::CT_IN);
+
+	iprm::CParamsSet params;
+	params.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, &objectIdFilter);
+	params.SetEditableParameter(QByteArrayLiteral("DocumentIdFilter"), &documentIdFilter);
+
+	QCOMPARE(SelectIds(&params), QSet<QByteArray>({betaId}));
+	QCOMPARE(m_documentsPtr->GetElementsCount(&params), 1);
 }
 
 

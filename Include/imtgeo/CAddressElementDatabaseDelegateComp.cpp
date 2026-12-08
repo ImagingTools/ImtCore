@@ -322,6 +322,24 @@ QString CAddressElementDatabaseDelegateComp::GetBaseSelectionQuery() const
 }
 
 
+bool CAddressElementDatabaseDelegateComp::CreateObjectIdFilterQuery(
+			const imtcol::IObjectIdFilter& objectIdFilter,
+			QString& objectIdFilterQuery,
+			const QString& objectIdExpression) const
+{
+	// The selection names the table with an alias, the count does not, so the column is not qualified by the table name.
+	const QString columnExpression = objectIdExpression.isEmpty() ?
+				QStringLiteral(R"("%1")").arg(*m_objectIdColumnAttrPtr) :
+				objectIdExpression;
+
+	return BaseClass::CreateObjectIdFilterQuery(
+				objectIdFilter,
+				objectIdFilterQuery,
+				columnExpression
+	);
+}
+
+
 QString CAddressElementDatabaseDelegateComp::CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const
 {
 	QString additionalFilterQuery;

@@ -9,6 +9,7 @@
 // ImtCore includes
 #include <imtbase/IComplexCollectionFilter.h>
 #include <imtbase/IObjectCollectionIterator.h>
+#include <imtcol/IObjectIdFilter.h>
 #include <imtcol/IObjectTypeIdFilter.h>
 
 
@@ -334,6 +335,19 @@ ICollectionInfo::Ids TFilterableCollectionWrap<Base>::GetSortedElementIds(
 template <class Base>
 bool TFilterableCollectionWrap<Base>::IsAcceptedByFilter(const QByteArray& objectId, const iprm::IParamsSet& filterParams) const
 {
+	iprm::TParamsPtr<imtcol::IObjectIdFilter> objectIdFilterPtr(&filterParams, imtcol::IObjectIdFilter::PARAM_ID, false);
+	if (objectIdFilterPtr.IsValid()){
+		const imtcol::IObjectIdFilter::ConditionType conditionType = objectIdFilterPtr->GetConditionType();
+		const bool isListed = objectIdFilterPtr->GetObjectIds().contains(objectId);
+		if (conditionType == imtcol::IObjectIdFilter::CT_IN && !isListed){
+			return false;
+		}
+
+		if (conditionType == imtcol::IObjectIdFilter::CT_NOT_IN && isListed){
+			return false;
+		}
+	}
+
 	iprm::TParamsPtr<imtcol::IObjectTypeIdFilter> objectTypeIdFilterPtr(&filterParams, QByteArrayLiteral("ObjectTypeIdFilter"), false);
 	if (objectTypeIdFilterPtr.IsValid()){
 		QByteArray allowedTypeId = objectTypeIdFilterPtr->GetObjectTypeId();

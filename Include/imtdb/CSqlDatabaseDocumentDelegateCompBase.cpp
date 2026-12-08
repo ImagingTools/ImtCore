@@ -1866,6 +1866,24 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreateTableFilterConditions(const ipr
 }
 
 
+bool CSqlDatabaseDocumentDelegateCompBase::CreateObjectIdFilterQuery(
+			const imtcol::IObjectIdFilter& objectIdFilter,
+			QString& objectIdFilterQuery,
+			const QString& objectIdExpression) const
+{
+	// The ID of a document is in the column DocumentId, the column Id holds the ID of a revision.
+	const QString documentIdExpression = objectIdExpression.isEmpty() ?
+				QStringLiteral(R"(root."%1")").arg(s_documentIdColumn) :
+				objectIdExpression;
+
+	return BaseClass::CreateObjectIdFilterQuery(
+				objectIdFilter,
+				objectIdFilterQuery,
+				documentIdExpression
+	);
+}
+
+
 QString CSqlDatabaseDocumentDelegateCompBase::CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const
 {
 	return QString();

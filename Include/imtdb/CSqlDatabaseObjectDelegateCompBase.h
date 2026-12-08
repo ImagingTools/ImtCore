@@ -16,6 +16,7 @@
 #include <imtbase/ICollectionFilter.h>
 #include <imtbase/IComplexCollectionFilter.h>
 #include <imtbase/ITimeFilterParam.h>
+#include <imtcol/IObjectIdFilter.h>
 #include <imtdb/ISqlDatabaseObjectDelegate.h>
 #include <imtdb/IDatabaseEngine.h>
 
@@ -121,10 +122,10 @@ protected:
 	virtual bool SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const;
 	virtual bool CreatePaginationQuery(int offset, int count, QByteArray& paginationQuery) const;
 	/**
-		The WHERE clause of a selection: the conditions of CreateTableFilterConditions(), of the complex filter and of
-		CreateAdditionalFiltersQuery(), joined with AND. Fails when one of them cannot be made, so that a selection is
-		never wider than asked for. A delegate adds its conditions in CreateAdditionalFiltersQuery() instead of
-		overriding this method.
+		The WHERE clause of a selection: the conditions of CreateTableFilterConditions(), of the object ID filter, of the
+		complex filter and of CreateAdditionalFiltersQuery(), joined with AND. Fails when one of them cannot be made, so
+		that a selection is never wider than asked for. A delegate adds its conditions in CreateAdditionalFiltersQuery()
+		instead of overriding this method.
 	*/
 	virtual bool CreateFilterQuery(const iprm::IParamsSet& filterParams, QString& filterQuery) const;
 	/**
@@ -133,6 +134,15 @@ protected:
 		Only a delegate of another kind of table overrides it: a delegate of a single table uses CreateAdditionalFiltersQuery().
 	*/
 	virtual bool CreateTableFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const;
+	/**
+		The condition of \a objectIdFilter on \a objectIdExpression, the SQL expression of the object ID, or on the
+		column ObjectIdColumn of the table when it is empty. The condition is empty when the filter does not restrict the
+		selection. Fails for an empty list with CT_IN: there is nothing to select, so the selection is not made.
+	*/
+	virtual bool CreateObjectIdFilterQuery(
+				const imtcol::IObjectIdFilter& objectIdFilter,
+				QString& objectIdFilterQuery,
+				const QString& objectIdExpression = QString()) const;
 	virtual bool CreateObjectFilterQuery(const imtbase::IComplexCollectionFilter& collectionFilter, QString& filterQuery) const;
 	virtual bool CreateTextFilterQuery(const imtbase::IComplexCollectionFilter& collectionFilter, QString& textFilterQuery) const;
 	virtual bool CreateTimeFilterQuery(const imtbase::ITimeFilterParam& timeFilter, QString& timeFilterQuery, const QString& timeFieldId = QStringLiteral(R"(root1."TimeStamp")")) const;

@@ -129,7 +129,7 @@ QByteArray CSqlDatabaseObjectDelegateCompBase::GetSelectionQuery(
 							/*1*/ *m_tableSchemaAttrPtr,
 							/*2*/ *m_tableNameAttrPtr,
 							/*3*/ *m_objectIdColumnAttrPtr,
-							/*4*/ objectId
+							/*4*/ SqlEncode(objectId)
 						).toUtf8();
 		}
 
@@ -137,7 +137,7 @@ QByteArray CSqlDatabaseObjectDelegateCompBase::GetSelectionQuery(
 						.arg(
 							*m_tableNameAttrPtr,
 							*m_objectIdColumnAttrPtr,
-							objectId
+							SqlEncode(objectId)
 						).toUtf8();
 	}
 
@@ -490,6 +490,16 @@ bool CSqlDatabaseObjectDelegateCompBase::CreateFilterQuery(const iprm::IParamsSe
 		return false;
 	}
 
+	iprm::TParamsPtr<imtcol::IObjectIdFilter> objectIdFilterPtr(&filterParams, imtcol::IObjectIdFilter::PARAM_ID, false);
+	if (objectIdFilterPtr.IsValid()){
+		QString objectIdFilterQuery;
+		if (!CreateObjectIdFilterQuery(*objectIdFilterPtr, objectIdFilterQuery)){
+			return false;
+		}
+
+		conditions << objectIdFilterQuery;
+	}
+
 	iprm::TParamsPtr<imtbase::IComplexCollectionFilter> complexFilterParamPtr(&filterParams, QByteArrayLiteral("ComplexFilter"), false);
 	if (complexFilterParamPtr.IsValid()){
 		QString textFilterQuery;
@@ -523,6 +533,40 @@ bool CSqlDatabaseObjectDelegateCompBase::CreateFilterQuery(const iprm::IParamsSe
 
 bool CSqlDatabaseObjectDelegateCompBase::CreateTableFilterConditions(const iprm::IParamsSet& /*filterParams*/, QStringList& /*conditions*/) const
 {
+	return true;
+}
+
+
+bool CSqlDatabaseObjectDelegateCompBase::CreateObjectIdFilterQuery(
+			const imtcol::IObjectIdFilter& objectIdFilter,
+			QString& objectIdFilterQuery,
+			const QString& objectIdExpression) const
+{
+	objectIdFilterQuery.clear();
+
+	const imtcol::IObjectIdFilter::ConditionType conditionType = objectIdFilter.GetConditionType();
+	const QByteArrayList objectIds = objectIdFilter.GetObjectIds();
+	if (objectIds.isEmpty()){
+		// An empty list with CT_NOT_IN excludes nothing; with CT_IN there is nothing to select, so the selection is not made.
+		return conditionType == imtcol::IObjectIdFilter::CT_NOT_IN;
+	}
+
+	QStringList quotedIds;
+	quotedIds.reserve(objectIds.size());
+	for (const QByteArray& objectId : objectIds){
+		quotedIds << QStringLiteral("'%1'").arg(SqlEncode(objectId));
+	}
+
+	const QString objectIdColumn = objectIdExpression.isEmpty() ?
+				QStringLiteral(R"("%1"."%2")").arg(*m_tableNameAttrPtr, *m_objectIdColumnAttrPtr) :
+				objectIdExpression;
+
+	objectIdFilterQuery = QStringLiteral("%1 %2 (%3)").arg(
+				objectIdColumn,
+				conditionType == imtcol::IObjectIdFilter::CT_IN ? QStringLiteral("IN") : QStringLiteral("NOT IN"),
+				quotedIds.join(QStringLiteral(", "))
+	);
+
 	return true;
 }
 

@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
+#include "CFilterableCollectionWrapTest.h"
+
+
+// ACF includes
+#include <istd/TSingleFactory.h>
+#include <iprm/CParamsSet.h>
+#include <itest/CStandardTestExecutor.h>
+
+// ImtCore includes
+#include <imtcol/CObjectIdFilter.h>
+
+// Test includes
+#include "CTestData.h"
+
+
+// private slots
+
+void CFilterableCollectionWrapTest::init()
+{
+	m_collectionPtr = std::make_unique<FilterableCollection>();
+	m_collectionPtr->SetOperationFlags(imtbase::IObjectCollection::OF_ALL);
+	m_collectionPtr->RegisterFactory<istd::TSingleFactory<istd::IChangeable, CTestData>>(QByteArrayLiteral("TestType"));
+
+	m_alphaId = m_collectionPtr->InsertNewObject(
+				QByteArrayLiteral("TestType"),
+				QStringLiteral("Alpha"),
+				QString()
+	);
+
+	m_betaId = m_collectionPtr->InsertNewObject(
+				QByteArrayLiteral("TestType"),
+				QStringLiteral("Beta"),
+				QString()
+	);
+
+	m_gammaId = m_collectionPtr->InsertNewObject(
+				QByteArrayLiteral("TestType"),
+				QStringLiteral("Gamma"),
+				QString()
+	);
+
+	QVERIFY(!m_alphaId.isEmpty());
+	QVERIFY(!m_betaId.isEmpty());
+	QVERIFY(!m_gammaId.isEmpty());
+}
+
+
+void CFilterableCollectionWrapTest::cleanup()
+{
+	m_collectionPtr.reset();
+}
+
+
+void CFilterableCollectionWrapTest::ObjectIdFilterInSelectsTheListedObjectsTest()
+{
+	imtcol::CObjectIdFilter objectIdFilter;
+	objectIdFilter.SetObjectIds({m_alphaId, m_gammaId});
+	objectIdFilter.SetConditionType(imtcol::IObjectIdFilter::CT_IN);
+
+	iprm::CParamsSet params;
+	params.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, &objectIdFilter);
+
+	QCOMPARE(SelectIds(params), QSet<QByteArray>({m_alphaId, m_gammaId}));
+	QCOMPARE(m_collectionPtr->GetElementsCount(&params), 2);
+
+	// The check of an ID before an insert counts the objects with this ID only.
+	objectIdFilter.SetObjectIds({QByteArrayLiteral("unknown")});
+
+	QCOMPARE(m_collectionPtr->GetElementsCount(&params), 0);
+}
+
+
+void CFilterableCollectionWrapTest::ObjectIdFilterNotInExcludesTheListedObjectsTest()
+{
+	imtcol::CObjectIdFilter objectIdFilter;
+	objectIdFilter.SetObjectIds({m_alphaId});
+	objectIdFilter.SetConditionType(imtcol::IObjectIdFilter::CT_NOT_IN);
+
+	iprm::CParamsSet params;
+	params.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, &objectIdFilter);
+
+	QCOMPARE(SelectIds(params), QSet<QByteArray>({m_betaId, m_gammaId}));
+	QCOMPARE(m_collectionPtr->GetElementsCount(&params), 2);
+}
+
+
+// An empty list selects nothing with CT_IN and does not restrict the selection with CT_NOT_IN.
+void CFilterableCollectionWrapTest::ObjectIdFilterWithoutIdsTest()
+{
+	const QSet<QByteArray> allIds({m_alphaId, m_betaId, m_gammaId});
+
+	imtcol::CObjectIdFilter objectIdFilter;
+	objectIdFilter.SetConditionType(imtcol::IObjectIdFilter::CT_IN);
+
+	iprm::CParamsSet params;
+	params.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, &objectIdFilter);
+
+	QVERIFY(SelectIds(params).isEmpty());
+	QCOMPARE(m_collectionPtr->GetElementsCount(&params), 0);
+
+	objectIdFilter.SetConditionType(imtcol::IObjectIdFilter::CT_NOT_IN);
+
+	QCOMPARE(SelectIds(params), allIds);
+	QCOMPARE(m_collectionPtr->GetElementsCount(&params), 3);
+}
+
+
+// private methods
+
+QSet<QByteArray> CFilterableCollectionWrapTest::SelectIds(const iprm::IParamsSet& selectionParams) const
+{
+	const imtbase::ICollectionInfo::Ids ids = m_collectionPtr->GetElementIds(0, -1, &selectionParams);
+
+	return QSet<QByteArray>(ids.cbegin(), ids.cend());
+}
+
+
+I_ADD_TEST(CFilterableCollectionWrapTest);
+
