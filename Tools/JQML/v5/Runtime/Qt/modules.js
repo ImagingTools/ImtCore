@@ -35,7 +35,7 @@ const CALENDAR = ['CalendarModel', 'Calendar']
 const CALENDAR_CONTROLS = ['MonthGrid', 'DayOfWeekRow', 'WeekNumberColumn']
 const CONTROLS = [...TABLE_CONTROLS, ...HEADER_DELEGATES, 'SplitHandle', ...BASIC_CONTROLS, ...CALENDAR_CONTROLS, ...CALENDAR]
 const TEMPLATES = ['HeaderViewDelegate', ...TABLE_CONTROLS, 'SplitHandle', ...BASIC_CONTROLS, 'AbstractMonthGrid', 'AbstractDayOfWeekRow', 'AbstractWeekNumberColumn', ...CALENDAR]
-const LAYOUTS = ['RowLayout', 'ColumnLayout', 'GridLayout', 'StackLayout', 'LayoutItemProxy']
+const LAYOUTS = ['RowLayout', 'ColumnLayout', 'GridLayout', 'StackLayout', 'LayoutItemProxy', 'FlexboxLayout']
 
 // transitive: the modules its qmldir imports (`import X auto`, `default import X auto`). QQmlImports looks up a name in
 // the modules a document imports, the last one first, then in the modules they import, then in the document's directory

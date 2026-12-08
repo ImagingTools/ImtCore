@@ -13,7 +13,7 @@ const ownerText = (group) => {
 const POINTS_PER_PIXEL = 72 / 96
 const notifyAlias = (font) => engine.emit(font, Font.SIGNAL_valueChanged)
 
-// QQuickFontValueType: pixelSize and pointSize both read as a size, from whichever was set last
+// QQuickFontValueType: pixelSize and pointSize both read as a size, with pixel size taking precedence
 class Font extends GroupObject {
     $info(){
         let v = this.$v
@@ -29,7 +29,7 @@ class Font extends GroupObject {
             capitalization: v[Font.CAPITALIZATION],
             letterSpacing: v[Font.LETTERSPACING],
             wordSpacing: v[Font.WORDSPACING],
-            // the size the font was given in (QFont keeps a point size or a pixel size, the one set last)
+            // the unit in which this font's size was set
             pointSize: v[Font.POINTSIZE],
             sizeUnit: this.$sizeUnit || 'pt',
         }
@@ -55,6 +55,7 @@ class Font extends GroupObject {
     }
 
     $writeFontField(id, value){
+        if(id === Font.POINTSIZE && value > 0 && this.$sizeUnit === 'px') return
         if(id === Font.PIXELSIZE && value > 0) this.$sizeUnit = 'px'
         else if(id === Font.POINTSIZE && value > 0) this.$sizeUnit = 'pt'
         if(value > 0){
