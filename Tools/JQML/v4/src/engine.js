@@ -3701,6 +3701,29 @@ ${js}
 		}
 	}
 
+	// `item.nameChanged()` called by a script: as in Qt the handlers of the change run and the bindings that read the property are
+	// worked out again, though the value is the same (a table told that the rows of its model are new).
+	emitChange(item, name) {
+		this.notify(item, name);
+		if (item.$chg === undefined || item.$chg.get(name) === undefined) return;
+		if (this.overriddenNames.size === 0) return this.emitChangeNow(item, name);
+		return this.outsideFiles(() => this.emitChangeNow(item, name));
+	}
+
+	emitChangeNow(item, name) {
+		let value;
+		try {
+			value = item[name];
+		} catch {
+			value = undefined;
+		}
+		for (const handler of item.$chg.get(name).slice()) {
+			if (handler.failed || !handler.hasLast) continue;
+			handler.last = value;
+			this.runNotified(handler);
+		}
+	}
+
 	// The handler runs as a script, so an assignment inside it replaces bindings of other properties.
 	// Writing the property that is being reported does not: Qt emits the change while that binding is still updating.
 	runNotified(handler) {
@@ -3748,7 +3771,7 @@ ${js}
 	makeChangeSignal(item, name) {
 		const signalName = name + 'Changed';
 		const connected = [];
-		const signal = () => {};
+		const signal = () => this.emitChange(item, name);
 		signal.connect = (fn) => {
 			if (typeof fn !== 'function') return;
 			const handler = { item, property: name, name: signalName, fn: () => fn(), line: 0, file: '', last: item[name], hasLast: true, failed: false, source: fn };
