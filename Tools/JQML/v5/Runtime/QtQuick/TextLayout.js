@@ -28,7 +28,7 @@ function fontCss(f){
 function measure(text, pixelSize, family, bold, italic, letterSpacing){
     let f = typeof pixelSize === 'object' ? pixelSize : { pixelSize, family, weight: bold ? 700 : 400, italic: !!italic, letterSpacing: letterSpacing || 0 }
     let font = fontCss(f)
-    let key = font + '\n' + text
+    let key = font + '\n' + (f.letterSpacing || 0) + '\n' + text
     let size = measureCache.get(key)
     if(size) return size
     if(typeof document === 'undefined') return { width: text.length * f.pixelSize * 0.5, advance: text.length * f.pixelSize * 0.5, height: Math.ceil(f.pixelSize * 1.33), line: f.pixelSize * 1.33, ascent: f.pixelSize * 1.06 }

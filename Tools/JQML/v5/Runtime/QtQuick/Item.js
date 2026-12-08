@@ -414,6 +414,8 @@ defineType(Item, {
         Keys: { group: null },      // set by KeyDelivery.js
         KeyNavigation: { group: null },
         Drag: { group: null },      // set by Drag.js
+        FlexboxLayout: { group: null },  // set by FlexboxLayout.js
+        GridView: { group: null },  // set by GridView.js
         ListView: { group: null },  // set by ListView.js
         PathView: { group: null },  // set by PathView.js
         LayoutMirroring: { group: null },   // set by LayoutMirroring.js

@@ -1,6 +1,6 @@
 const { defineType } = require('../../Core/type')
 const { Item } = require('../Item')
-const { Layout, LayoutAttached, align, hints, solve } = require('./Layout')
+const { Layout, LayoutAttached, align, hints, solve, snapCells } = require('./Layout')
 
 // ---- GridLayout ----------------------------------------------------------------------------------
 
@@ -93,12 +93,11 @@ class GridLayout extends Layout {
         this.$write(Item.IMPLICITHEIGHT, sum(rows, rowSpacing))
         let widths = solve(columns, this.$v[Item.WIDTH] - columnSpacing * Math.max(0, columns.length - 1))
         let heights = solve(rows, this.$v[Item.HEIGHT] - rowSpacing * Math.max(0, rows.length - 1))
-        let starts = (sizes, spacing) => {
-            let result = [], pos = 0
-            for(let size of sizes){ result.push(pos); pos += size + spacing }
-            return result
-        }
-        let xs = starts(widths, columnSpacing), ys = starts(heights, rowSpacing)
+        let horizontal = snapCells(widths, columnSpacing, this.$v[Item.WIDTH], columns.map(line => line.min))
+        let vertical = snapCells(heights, rowSpacing, this.$v[Item.HEIGHT], rows.map(line => line.min))
+        widths = horizontal.sizes
+        heights = vertical.sizes
+        let xs = horizontal.positions, ys = vertical.positions
         let geometry = []
         for(let cell of cells){
             let attached = cell.item.$v[Item.LAYOUT]

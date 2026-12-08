@@ -5,6 +5,8 @@ const { Item } = require('../Item')
 // ---- Window: the page is the only window; a Window is an item filling it -----------------------
 
 class Window extends Item {
+    get parent(){ return null }
+
     constructor(parent = null){
         super(parent)
         // the items of a Window belong to it from the start, also while it is being created
