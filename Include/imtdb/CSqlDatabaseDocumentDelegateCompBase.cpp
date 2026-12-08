@@ -82,7 +82,10 @@ void CSqlDatabaseDocumentDelegateCompBase::OnComponentCreated()
 
 QByteArray CSqlDatabaseDocumentDelegateCompBase::GetCountQuery(const iprm::IParamsSet* paramsPtr) const
 {
-	QString baseQuery = GetSelectionQuery(QByteArray(), 0, -1, paramsPtr);
+	const QString baseQuery = GetSelectionQuery(QByteArray(), 0, -1, paramsPtr);
+	if (baseQuery.isEmpty()){
+		return QByteArray();
+	}
 
 	return QStringLiteral("SELECT COUNT(*) FROM (%1) as t").arg(baseQuery).toUtf8();
 }
@@ -114,45 +117,15 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::GetSelectionQuery(
 		return GetObjectSelectionQuery(objectId, paramsPtr);
 	}
 
-	if (IsSqliteDriver()){
-		QString sortQuery;
-		QString filterQuery;
-		if (count == 0){
-			return QByteArray();
-		}
-		if (paramsPtr != nullptr){
-			if (!CreateFilterQuery(*paramsPtr, filterQuery)){
-				return QByteArray();
-			}
-
-			iprm::TParamsPtr<imtbase::IComplexCollectionFilter> complexFilterParamPtr(paramsPtr, QByteArrayLiteral("ComplexFilter"));
-			if (complexFilterParamPtr.IsValid()){
-				if (!CreateSortQuery(*complexFilterParamPtr, sortQuery)){
-					return QByteArray();
-				}
-			}
-		}
-
-		QByteArray paginationQuery;
-		if (!CreatePaginationQuery(offset, count, paginationQuery)){
-			return QByteArray();
-		}
-
-		QString baseSelectionQuery = GetBaseSelectionQuery();
-
-		// Due to a bug in qt in the context of resolving of an expression like this: '%<SOME_NUMBER>%'
-		QString retVal = baseSelectionQuery;
-		retVal += ' ';
-		retVal += filterQuery;
-		retVal += ' ';
-		retVal += sortQuery;
-		retVal += ' ';
-		retVal += paginationQuery;
-
-		return retVal.toUtf8();
-	}
-
 	QByteArray selectionQuery = BaseClass::GetSelectionQuery(objectId, offset, count, paramsPtr);
+
+	/**
+		The base class builds the whole selection: the WHERE, the ORDER BY and the paging. What follows only wraps it in
+		DISTINCT ON, which SQLite does not have. A selection that failed stays empty and is not wrapped.
+	*/
+	if (selectionQuery.isEmpty() || IsSqliteDriver()){
+		return selectionQuery;
+	}
 
 	if (paramsPtr != nullptr){
 		const iprm::IParamsSet::Ids paramIds = paramsPtr->GetParamIds();
