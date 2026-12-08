@@ -34,6 +34,11 @@ I_EXPORT_COMPONENT(
 		"Params set test controller",
 		"ParamsSet Test Controller");
 
+I_EXPORT_COMPONENT(
+		GalleryGqlContextCreator,
+		"GraphQL context creator of the gallery, every request is made by the built-in administrator",
+		"Gallery GraphQL Context Creator");
+
 
 } // namespace ControlsGalleryGqlPck
 

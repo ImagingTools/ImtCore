@@ -5,7 +5,7 @@
 //
 // Without a canvas (tests under Node) the renderer builds the same batches and drops them.
 
-import { fonts } from './fonts.js';
+import { fonts, GLYPH_PHASES, MAX_RASTER_PX, rasterPixels } from './fonts.js';
 
 const MAX_VERTICES = 1 << 16;
 const WORDS = 5; // x, y, u, v, color
@@ -659,11 +659,45 @@ export class Renderer {
 	}
 
 	// A glyph of the atlas; (penX, baseY) is the pen position on the baseline in the local space.
+	// Without a rotation and under a uniform scale, the glyph of a font with a family is the raster of the size it has on the screen
+	// (the font size times the scale and the pixel ratio), with the subpixel phase of the pen; it is mapped 1:1 onto the device
+	// pixels: the pen is on a whole pixel plus the phase, the baseline on a whole pixel. Other glyphs are the nominal raster, scaled.
 	glyph(g, penX, baseY, color) {
 		if (color >>> 24 === 0) return;
+		const { ma, mb, mc, md, me, mf } = this;
+		if (mb === 0 && mc === 0 && g.info !== undefined) {
+			const dpr = this.dpr;
+			const sx = ma * dpr;
+			const devicePx = g.info.size * sx;
+			if (sx > 0 && Math.abs(md * dpr - sx) <= sx * 1e-3 && devicePx <= MAX_RASTER_PX) {
+				const px = rasterPixels(devicePx);
+				const dx = (ma * penX + me) * dpr;
+				let ix = Math.floor(dx);
+				let phase = Math.round((dx - ix) * GLYPH_PHASES);
+				if (phase === GLYPH_PHASES) {
+					ix++;
+					phase = 0;
+				}
+				const v = px === g.px && phase === g.phase ? g : g.info.variant(g.ch, px, phase);
+				if (v === null) return;
+				if (v.page !== this.page) this.bindPage(v.page);
+				if (!this.reserve(4, 6)) return;
+				const by = Math.round((md * baseY + mf) * dpr);
+				const x0 = (ix - v.ox) / dpr;
+				const y0 = (by - v.oy) / dpr;
+				const x1 = x0 + v.bw / dpr;
+				const y1 = y0 + v.bh / dpr;
+				const base = this.nv;
+				this.vertex(x0, y0, v.u0, v.v0, color);
+				this.vertex(x1, y0, v.u1, v.v0, color);
+				this.vertex(x1, y1, v.u1, v.v1, color);
+				this.vertex(x0, y1, v.u0, v.v1, color);
+				this.glyphIndices(base);
+				return;
+			}
+		}
 		if (g.page !== this.page) this.bindPage(g.page);
 		if (!this.reserve(4, 6)) return;
-		const { ma, mb, mc, md, me, mf } = this;
 		const base = this.nv;
 		if (mb === 0 && mc === 0) {
 			const dpr = this.dpr;
@@ -685,6 +719,10 @@ export class Renderer {
 			this.vertex(ma * lx1 + mc * ly1 + me, mb * lx1 + md * ly1 + mf, g.u1, g.v1, color);
 			this.vertex(ma * lx0 + mc * ly1 + me, mb * lx0 + md * ly1 + mf, g.u0, g.v1, color);
 		}
+		this.glyphIndices(base);
+	}
+
+	glyphIndices(base) {
 		const idx = this.indices;
 		let i = this.ni;
 		idx[i++] = base;

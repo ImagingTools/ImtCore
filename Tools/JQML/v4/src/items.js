@@ -547,6 +547,11 @@ export function customDescriptor(name, coerce, readonly) {
 	return descriptor;
 }
 
+// The values of the declared properties of an item that has no layer for them: not made by Object.create(null), which V8 keeps as a
+// dictionary (see storeFor of the engine).
+function CustomStore() {}
+CustomStore.prototype = Object.freeze(Object.create(null));
+
 // A signal object is made when something first reads it: most signals of a delegate are never connected by name.
 const signalDescriptors = new Map();
 export function signalDescriptor(name) {
@@ -555,6 +560,7 @@ export function signalDescriptor(name) {
 	descriptor = {
 		get() {
 			const signal = this.$signal(name);
+			if (signal !== undefined && signal.emit !== undefined) return signal.emit;
 			const emit = (...args) => this.$emit(name, args);
 			// signal.connect(fn) / signal.disconnect(fn)
 			emit.connect = (fn) => {
@@ -566,11 +572,14 @@ export function signalDescriptor(name) {
 				const at = signal.handlers.indexOf(fn);
 				if (at >= 0) signal.handlers.splice(at, 1);
 			};
-			Object.defineProperty(this, name, { value: emit, enumerable: true, configurable: true, writable: true });
+			// kept with the signal, not as a property of the item: an item that got a property of its own after it was made is slower
+			if (signal !== undefined) signal.emit = emit;
 			return emit;
 		},
 		set(value) {
-			Object.defineProperty(this, name, { value, enumerable: true, configurable: true, writable: true });
+			const signal = this.$signal(name);
+			if (signal !== undefined) signal.emit = value;
+			else Object.defineProperty(this, name, { value, enumerable: true, configurable: true, writable: true });
 		},
 		enumerable: true,
 		configurable: true,
@@ -596,7 +605,10 @@ function notifyViews(model) {
 	if (model.$views === undefined) return;
 	for (const view of model.$views) {
 		if (view.$destroyed || view.$model !== model) model.$views.delete(view);
-		else view.$update();
+		else {
+			view.$update();
+			view.$announceCount();
+		}
 	}
 }
 
@@ -669,6 +681,17 @@ function defineReadOnly(proto, name, get, message = `Cannot assign to read-only 
 }
 
 // A property backed by `field`; `coerce` converts the assigned value. Only its setter changes the field.
+// Moves on every change of a list of children or of a z: the order of the children by z that an item keeps is checked against it.
+let zEpoch = 0;
+// The number of the culling of a view: a delegate culled by it has it in $culledAt (see ListView.$renderContent).
+let cullStamp = 0;
+
+function sortByZ(children) {
+	const ordered = children.map((child, index) => ({ child, index }));
+	ordered.sort((l, rr) => l.child.$z - rr.child.$z || l.index - rr.index);
+	return ordered.map((entry) => entry.child);
+}
+
 function defineField(proto, name, field, coerce) {
 	defineProp(
 		proto,
@@ -889,6 +912,10 @@ export class Item {
 		this.$h = 0;
 		this.$fromLayout = false; // its size was written by a layout, so a read has to wait for it
 		this.$z = 0;
+		this.$zEpoch = -1; // the order of the children by z, and when it was made (see $hasZOrder)
+		this.$zOf = null;
+		this.$zSorted = null;
+		this.$culledAt = 0;
 		this.$opacity = 1;
 		this.$rotation = 0;
 		this.$scale = 1;
@@ -912,9 +939,7 @@ export class Item {
 		this.$gy = NaN;
 		this.$gw = NaN;
 		this.$gh = NaN;
-		this.$sx = 0;
-		this.$sy = 0;
-		this.$state = 0; // 0 pending, 1 resolving, 2 resolved
+		this.$state = 0; // 0 pending, 1 resolving x, 4 x resolved, 3 resolving y, 2 resolved (see $resolve)
 		this.$updateRequested = true;
 		this.$layoutNeeded = true;
 		this.$cleanEpoch = -1;
@@ -926,7 +951,6 @@ export class Item {
 		this.$lw = NaN;
 		this.$lh = NaN;
 		this.$lsx = NaN;
-		this.$lsy = NaN;
 		this.$nonVisual = false;
 		this.$open = false; // lenient mode: unknown properties become plain custom properties
 
@@ -936,6 +960,7 @@ export class Item {
 		this.$directory = '';
 		this.$sigs = null;
 		this.$bindings = null;
+		this.$bindingByKey = null; // the bindings by key, for an item that has many (see Engine.bindingOf)
 		this.$unrun = false; // some binding of the item has not run yet: a read of a property may have to run it first
 		this.$ownerIndex = -1;
 		this.$constructing = false;
@@ -943,6 +968,9 @@ export class Item {
 		this.$functions = null;
 		this.$pendingAliasWrites = null;
 		this.$completed = null;
+		this.$chgSigs = null; // the `nameChanged` signals of declared properties that were asked for (Engine.makeChangeSignal)
+		this.$fns = null; // the functions of QML that the item was asked for (see methodDescriptor of the engine)
+		this.$scopes = null; // the scopes of the levels of the chain of definitions, when there are several
 	}
 
 	// ----- tree -----
@@ -951,6 +979,7 @@ export class Item {
 		child.$parent = this;
 		markReparented(child);
 		if (this.$children.indexOf(child) < 0) this.$children.push(child);
+		zEpoch++;
 		this.$update();
 	}
 
@@ -968,6 +997,7 @@ export class Item {
 		if (index >= 0) {
 			if (index === last) children.pop();
 			else children.splice(index, 1);
+			zEpoch++;
 			child.$destroy();
 			this.$update();
 		}
@@ -1003,9 +1033,14 @@ export class Item {
 			this.$parent = null;
 		}
 		this.$children = [];
+		this.$zOf = null;
+		this.$zSorted = null;
 		this.$dirtyKids = null;
 		this.$scope = null;
+		this.$scopes = null;
+		this.$chgSigs = null;
 		this.$anchors = null;
+		if (this.$tFns !== undefined) for (const name of this.$tFns) this[name] = undefined;
 		if (this.$fnNames !== undefined) for (const name of this.$fnNames) this[name] = undefined; // the functions of the item hold its scope; a script that still has the item tests `item.fn !== undefined` (CustomTooltip.hide), and null would pass that test and then fail to be called
 		if (this.$sigs !== null) for (const signal of this.$sigs.values()) signal.handlers = [];
 		this.$owned = undefined;
@@ -1045,12 +1080,17 @@ export class Item {
 	// A script that changes geometry and then reads it must see the new anchors. One layout at a time.
 	$ensureGeometry() {
 		if (layingOut || this.$cleanEpoch === layoutEpoch) return;
+		// The layout of an item, of its children and of the items above it place this item; work queued anywhere else (a cell of
+		// another row that was just made) does not move it. `$pass` is set on the parent of every item that changed, and up through
+		// the items that take their size from their children (see $update).
+		let stale = this.$pass;
 		let root = this;
 		while (root.$parent !== null) {
 			// Rebinding a pooled ListView delegate must not nest a full layout mid-$arrange
 			// (that duplicated children and stacked rows on scroll).
 			if (root.$arranging === true) return;
 			root = root.$parent;
+			if (root.$pass) stale = true;
 		}
 		if (root.$arranging === true) return;
 		if (root.$constructing || unlaidReads > 0) return;
@@ -1058,6 +1098,7 @@ export class Item {
 			this.$cleanEpoch = layoutEpoch;
 			return;
 		}
+		if (!stale) return;
 		// A read in a script must not swallow the frame that still has to evaluate the bindings.
 		if (frameLoop) root.$updateRequested = false;
 		const epoch = layoutEpoch;
@@ -1092,7 +1133,7 @@ export class Item {
 		if (this.$sigs === null) this.$sigs = new Map();
 		let signal = this.$sigs.get(name);
 		if (signal === undefined) {
-			signal = { params, handlers: [] };
+			signal = { params, handlers: [], emit: undefined };
 			this.$sigs.set(name, signal);
 		} else {
 			signal.params = params;
@@ -1129,7 +1170,17 @@ export class Item {
 		const engineWrite = hooks.engineWrite;
 		hooks.engineWrite = 0;
 		try {
-			for (const handler of signal.handlers.slice()) handler(...args);
+			const handlers = signal.handlers;
+			if (handlers.length === 1) {
+				const handler = handlers[0];
+				if (handler.$run !== undefined) handler.$run(args);
+				else handler(...args);
+			} else {
+				for (const handler of handlers.slice()) {
+					if (handler.$run !== undefined) handler.$run(args);
+					else handler(...args);
+				}
+			}
 		} finally {
 			hooks.engineWrite = engineWrite;
 		}
@@ -1149,7 +1200,7 @@ export class Item {
 	// ----- custom properties -----
 
 	$defineCustom(name, initial, coerce = null, readonly = false) {
-		const store = this.$custom === null ? (this.$custom = Object.create(null)) : this.$custom;
+		const store = this.$custom === null ? (this.$custom = new CustomStore()) : this.$custom;
 		store[name] = initial;
 		Object.defineProperty(this, name, customDescriptor(name, coerce, readonly));
 	}
@@ -1192,8 +1243,6 @@ export class Item {
 			this.$ay = this.$y;
 			this.$aw = this.$w;
 			this.$ah = this.$h;
-			this.$sx = this.$ax;
-			this.$sy = this.$ay;
 			this.$state = 2;
 			this.$commitGeometry();
 			this.$visit();
@@ -1235,7 +1284,6 @@ export class Item {
 			this.$layoutChildren();
 			return;
 		}
-		if (this.$sx !== this.$lsx || this.$sy !== this.$lsy) this.$shift();
 		const kids = this.$dirtyKids;
 		if (kids === null || kids.length === 0) return;
 		// Kids queued while these are visited wait for the next layout.
@@ -1248,28 +1296,25 @@ export class Item {
 		kids.splice(0, count);
 	}
 
-	// The item has only moved (a row that is scrolled): what is inside keeps its places, so nothing is resolved or arranged again;
-	// the coordinates on the screen follow, which hit testing and mapToItem read.
-	$shift() {
-		this.$lsx = this.$sx;
-		this.$lsy = this.$sy;
-		const children = this.$children;
-		const x = this.$sx - this.$ox;
-		const y = this.$sy - this.$oy;
-		for (let i = 0; i < children.length; i++) {
-			const child = children[i];
-			child.$sx = x + child.$ax;
-			child.$sy = y + child.$ay;
-			child.$visit();
-		}
+	// The position of the item in the scene: worked out from the laid-out positions of the item and of the items above it when it is
+	// asked for (hit testing passes it down instead). An item that only moved (a row that is scrolled) costs nothing in the layout.
+	get $sx() {
+		let x = this.$ax;
+		for (let item = this.$parent; item !== null; item = item.$parent) x += item.$ax - item.$ox;
+		return x;
+	}
+
+	get $sy() {
+		let y = this.$ay;
+		for (let item = this.$parent; item !== null; item = item.$parent) y += item.$ay - item.$oy;
+		return y;
 	}
 
 	$layoutChildren() {
 		this.$pass = false;
 		this.$lw = this.$aw;
 		this.$lh = this.$ah;
-		this.$lsx = this.$sx;
-		this.$lsy = this.$sy;
+		this.$lsx = 0; // laid out once
 		const kids = this.$dirtyKids;
 		if (kids !== null && kids.length > 0) {
 			for (let i = 0; i < kids.length; i++) kids[i].$queued = false;
@@ -1284,12 +1329,8 @@ export class Item {
 		for (let i = 0; i < children.length; i++) children[i].$resolve();
 		this.$arrange();
 		const list = this.$children;
-		const ox = this.$ox;
-		const oy = this.$oy;
 		for (let i = 0; i < list.length; i++) {
 			const child = list[i];
-			child.$sx = this.$sx + child.$ax - ox;
-			child.$sy = this.$sy + child.$ay - oy;
 			child.$commitGeometry();
 			child.$visit();
 		}
@@ -1307,60 +1348,33 @@ export class Item {
 
 	$arrange() {}
 
-	// Applies anchors to the position and size of this item, in the coordinates of its parent.
+	// Applies anchors to the position and size of this item, in the coordinates of its parent. As in Qt the two axes are resolved
+	// apart: an anchor line across reads only that axis of its target, so a sibling that anchors this item's y to its own and its own x
+	// to this item (a battery beside an icon) is not a loop. $state: 0 pending, 1 resolving x, 4 x resolved, 3 resolving y, 2 resolved.
 	$resolve() {
-		if (this.$state !== 0) return;
-		this.$state = 1;
+		if (this.$state === 0) this.$resolveH();
+		if (this.$state !== 4) return;
+		this.$state = 3;
 
 		const an = this.$anchors;
-		let w = this.$w > 0 ? this.$w : this.$w === 0 && this.$wSet === true ? 0 : this.$effW;
 		// `height: 0` (and `width: 0`) that a script or a binding wrote is a size of 0 (a hidden header that is `visible ? implicitHeight : 0`), not "no size".
+		// The height of a text that wraps is the height at the width just resolved.
 		let h = this.$h > 0 ? this.$h : this.$h === 0 && this.$hSet === true ? 0 : this.$effH;
-		let x = this.$x;
 		let y = this.$y;
 
 		if (an !== null && an.$active) {
-			let hs = NaN;
-			let he = NaN;
-			let hc = NaN;
 			let vs = NaN;
 			let ve = NaN;
 			let vc = NaN;
 			if (an.$fill !== null) {
-				hs = this.$lineValue(an.$fill, 0);
-				he = this.$lineValue(an.$fill, 1);
 				vs = this.$lineValue(an.$fill, 2);
 				ve = this.$lineValue(an.$fill, 3);
 			} else {
-				if (an.$left !== null) hs = this.$lineValue(an.$left.item, an.$left.edge);
-				if (an.$right !== null) he = this.$lineValue(an.$right.item, an.$right.edge);
 				if (an.$top !== null) vs = this.$lineValue(an.$top.item, an.$top.edge);
 				if (an.$bottom !== null) ve = this.$lineValue(an.$bottom.item, an.$bottom.edge);
 			}
-			if (an.$centerIn !== null) {
-				hc = this.$lineValue(an.$centerIn, 4);
-				vc = this.$lineValue(an.$centerIn, 5);
-			} else {
-				if (an.$hcenter !== null) hc = this.$lineValue(an.$hcenter.item, an.$hcenter.edge);
-				if (an.$vcenter !== null) vc = this.$lineValue(an.$vcenter.item, an.$vcenter.edge);
-			}
-
-			if (hs === hs && he === he) {
-				x = hs + an.$lm;
-				w = Math.max(0, he - an.$rm - x);
-			} else if (hs === hs) {
-				x = hs + an.$lm;
-			} else if (he === he) {
-				x = he - an.$rm - w;
-			} else if (hc === hc) {
-				x = hc - w / 2 + an.$hco;
-			}
-
-			// The height of a text that wraps is the height at the width that the anchors have just given.
-			if (this.$h <= 0 && w !== this.$aw) {
-				this.$aw = w;
-				h = this.$effH;
-			}
+			if (an.$centerIn !== null) vc = this.$lineValue(an.$centerIn, 5);
+			else if (an.$vcenter !== null) vc = this.$lineValue(an.$vcenter.item, an.$vcenter.edge);
 
 			if (vs === vs && ve === ve) {
 				y = vs + an.$tm;
@@ -1374,11 +1388,49 @@ export class Item {
 			}
 		}
 
-		this.$ax = x;
 		this.$ay = y;
-		this.$aw = w;
 		this.$ah = h;
 		this.$state = 2;
+	}
+
+	// The x and the width of this item (see $resolve).
+	$resolveH() {
+		if (this.$state !== 0) return;
+		this.$state = 1;
+
+		const an = this.$anchors;
+		let w = this.$w > 0 ? this.$w : this.$w === 0 && this.$wSet === true ? 0 : this.$effW;
+		let x = this.$x;
+
+		if (an !== null && an.$active) {
+			let hs = NaN;
+			let he = NaN;
+			let hc = NaN;
+			if (an.$fill !== null) {
+				hs = this.$lineValue(an.$fill, 0);
+				he = this.$lineValue(an.$fill, 1);
+			} else {
+				if (an.$left !== null) hs = this.$lineValue(an.$left.item, an.$left.edge);
+				if (an.$right !== null) he = this.$lineValue(an.$right.item, an.$right.edge);
+			}
+			if (an.$centerIn !== null) hc = this.$lineValue(an.$centerIn, 4);
+			else if (an.$hcenter !== null) hc = this.$lineValue(an.$hcenter.item, an.$hcenter.edge);
+
+			if (hs === hs && he === he) {
+				x = hs + an.$lm;
+				w = Math.max(0, he - an.$rm - x);
+			} else if (hs === hs) {
+				x = hs + an.$lm;
+			} else if (he === he) {
+				x = he - an.$rm - w;
+			} else if (hc === hc) {
+				x = hc - w / 2 + an.$hco;
+			}
+		}
+
+		this.$ax = x;
+		this.$aw = w;
+		this.$state = 4;
 	}
 
 	// An anchor line of the parent or of a sibling in the coordinates of the parent; NaN if invalid.
@@ -1394,7 +1446,8 @@ export class Item {
 			tw = target.$aw;
 			th = target.$ah;
 		} else if (target.$parent === parent && target !== this) {
-			target.$resolve();
+			if (edge === 0 || edge === 1 || edge === 4) target.$resolveH();
+			else target.$resolve();
 			tx = target.$ax;
 			ty = target.$ay;
 			tw = target.$aw;
@@ -1441,12 +1494,8 @@ export class Item {
 			if (clipToken === null) return; // nothing of the subtree can be visible
 		}
 
-		const children = this.$children;
-		if (!this.$hasZOrder()) {
-			for (let i = 0; i < children.length; i++) children[i].$render(r, opacity);
-		} else {
-			for (const child of this.$childrenByZ()) child.$render(r, opacity);
-		}
+		const children = this.$childrenByZ();
+		for (let i = 0; i < children.length; i++) children[i].$render(r, opacity);
 		this.$paintOverlay(r, opacity);
 
 		if (clipToken !== null) r.endClip(clipToken);
@@ -1456,33 +1505,41 @@ export class Item {
 
 	$paintOverlay(r, opacity) {}
 
-	// Sorting is only needed when some child has a non-default z.
+	// Sorting is only needed when some child has a non-default z. The answer and the order are kept until a child or a z changes
+	// anywhere (zEpoch) or the list of children is another one.
 	$hasZOrder() {
 		const children = this.$children;
+		if (this.$zEpoch === zEpoch && this.$zOf === children) return this.$zSorted !== null;
+		let found = false;
 		for (let i = 0; i < children.length; i++) {
-			if (children[i].$z !== 0) return true;
+			if (children[i].$z !== 0) {
+				found = true;
+				break;
+			}
 		}
-		return false;
+		this.$zEpoch = zEpoch;
+		this.$zOf = children;
+		this.$zSorted = found ? sortByZ(children) : null;
+		return found;
 	}
 
 	$childrenByZ() {
-		const ordered = this.$children.map((child, index) => ({ child, index }));
-		ordered.sort((l, rr) => l.child.$z - rr.child.$z || l.index - rr.index);
-		return ordered.map((entry) => entry.child);
+		return this.$hasZOrder() ? this.$zSorted : this.$children;
 	}
 
 	// ----- input -----
 
 	// The topmost visible item that accepts mouse (or wheel) input at a scene position. `button` is the pressed one
 	// (0 left, 2 right); -1 is a pointer that only moves.
-	$itemAt(px, py, wheel = false, button = -1) {
+	// `sx`, `sy`: the position of the item in the scene, when the caller knows it.
+	$itemAt(px, py, wheel = false, button = -1, sx = this.$sx, sy = this.$sy) {
 		if (!this.$visible) return null;
 
 		if (this.$rotation !== 0 || this.$scale !== 1) {
 			if (this.$scale === 0) return null;
 			const fraction = ORIGIN_FRACTIONS[this.$origin];
-			const ox = this.$sx + fraction[0] * this.$aw;
-			const oy = this.$sy + fraction[1] * this.$ah;
+			const ox = sx + fraction[0] * this.$aw;
+			const oy = sy + fraction[1] * this.$ah;
 			const radians = (this.$rotation * Math.PI) / 180;
 			const cos = Math.cos(radians);
 			const sin = Math.sin(radians);
@@ -1492,21 +1549,16 @@ export class Item {
 			py = oy + (-dx * sin + dy * cos) / this.$scale;
 		}
 
-		const inside = px >= this.$sx && py >= this.$sy && px < this.$sx + this.$aw && py < this.$sy + this.$ah;
+		const inside = px >= sx && py >= sy && px < sx + this.$aw && py < sy + this.$ah;
 		if (this.$clip && !inside) return null;
 
-		const children = this.$children;
-		if (!this.$hasZOrder()) {
-			for (let i = children.length - 1; i >= 0; i--) {
-				const hit = children[i].$itemAt(px, py, wheel, button);
-				if (hit !== null) return hit;
-			}
-		} else {
-			const ordered = this.$childrenByZ();
-			for (let i = ordered.length - 1; i >= 0; i--) {
-				const hit = ordered[i].$itemAt(px, py, wheel, button);
-				if (hit !== null) return hit;
-			}
+		const children = this.$childrenByZ();
+		const cx = sx - this.$ox;
+		const cy = sy - this.$oy;
+		for (let i = children.length - 1; i >= 0; i--) {
+			const child = children[i];
+			const hit = child.$itemAt(px, py, wheel, button, cx + child.$ax, cy + child.$ay);
+			if (hit !== null) return hit;
 		}
 		return (wheel ? this.$acceptsWheel : this.$acceptsButton(button)) && inside ? this : null;
 	}
@@ -1575,6 +1627,14 @@ export class Item {
 	// The JQML runtime hook of a finished item: nothing to do here.
 	$complete() {}
 
+	// As in Qt an object has its properties, methods and signals as its own, though the engine keeps them on the prototype of its
+	// type: a Loader sets those of its item after `item.hasOwnProperty(name)`. The fields of the engine ($...) are not among them.
+	hasOwnProperty(name) {
+		if (typeof name !== 'string') return Object.prototype.hasOwnProperty.call(this, name);
+		if (name.charCodeAt(0) === 36 || OBJECT_NAMES_UNSCOPABLE.includes(name)) return false;
+		return name in this;
+	}
+
 	mapToItem(item, x, y) {
 		readUntracked('mapToItem()');
 		const target = item || null;
@@ -1642,13 +1702,13 @@ export class Item {
 	}
 
 	// The items under a scene position that have an enabled handler of the kind, deepest first.
-	$handlerItems(px, py, kind, found) {
+	$handlerItems(px, py, kind, found, sx = this.$sx, sy = this.$sy) {
 		if (!this.$visible) return;
 		if (this.$rotation !== 0 || this.$scale !== 1) {
 			if (this.$scale === 0) return;
 			const fraction = ORIGIN_FRACTIONS[this.$origin];
-			const ox = this.$sx + fraction[0] * this.$aw;
-			const oy = this.$sy + fraction[1] * this.$ah;
+			const ox = sx + fraction[0] * this.$aw;
+			const oy = sy + fraction[1] * this.$ah;
 			const radians = (this.$rotation * Math.PI) / 180;
 			const cos = Math.cos(radians);
 			const sin = Math.sin(radians);
@@ -1657,10 +1717,15 @@ export class Item {
 			px = ox + (dx * cos + dy * sin) / this.$scale;
 			py = oy + (-dx * sin + dy * cos) / this.$scale;
 		}
-		const inside = px >= this.$sx && py >= this.$sy && px < this.$sx + this.$aw && py < this.$sy + this.$ah;
+		const inside = px >= sx && py >= sy && px < sx + this.$aw && py < sy + this.$ah;
 		if (this.$clip && !inside) return;
-		const children = this.$hasZOrder() ? this.$childrenByZ() : this.$children;
-		for (let i = children.length - 1; i >= 0; i--) children[i].$handlerItems(px, py, kind, found);
+		const children = this.$childrenByZ();
+		const cx = sx - this.$ox;
+		const cy = sy - this.$oy;
+		for (let i = children.length - 1; i >= 0; i--) {
+			const child = children[i];
+			child.$handlerItems(px, py, kind, found, cx + child.$ax, cy + child.$ay);
+		}
 		if (inside && this.$handlers(kind).length > 0) found.push(this);
 	}
 }
@@ -1777,7 +1842,22 @@ defineProp(
 	},
 	true,
 );
-defineField(Item.prototype, 'z', '$z', toFloat);
+defineProp(
+	Item.prototype,
+	'z',
+	function () {
+		return this.$z;
+	},
+	function (value) {
+		const v = toFloat(value);
+		if (!same(this.$z, v)) {
+			this.$z = v;
+			zEpoch++;
+			this.$update();
+		}
+	},
+	true,
+);
 defineField(Item.prototype, 'opacity', '$opacity', toFloat);
 defineField(Item.prototype, 'rotation', '$rotation', toFloat);
 defineField(Item.prototype, 'scale', '$scale', toFloat);
@@ -1914,15 +1994,21 @@ Object.defineProperty(Item.prototype, 'KeyNavigation', {
 	enumerable: true,
 	configurable: true,
 });
+// A child that `children` leaves out: a non-visual one (a Timer). A Repeater is a visual item in Qt, one of the children, though it
+// is not drawn, positioned or laid out here.
+function unlistedChild(child) {
+	return child.$nonVisual && !(child instanceof Repeater);
+}
+
 // Assigning a list reparents the items: the listed items become the children, the others are detached.
 defineProp(
 	Item.prototype,
 	'children',
 	function () {
-		if (!this.$children.some((child) => child.$nonVisual)) return this.$children;
+		if (!this.$children.some(unlistedChild)) return this.$children;
 		// The list without the non-visual children (a Timer) is the same list while the children are the same: `onChildrenChanged` is
 		// polled by comparing what `children` gives, and a new list on every read made it run on every pass.
-		const list = this.$children.filter((child) => !child.$nonVisual);
+		const list = this.$children.filter((child) => !unlistedChild(child));
 		const last = this.$visibleChildren;
 		if (last !== undefined && last.length === list.length && last.every((child, i) => child === list[i])) return last;
 		this.$visibleChildren = list;
@@ -1931,7 +2017,7 @@ defineProp(
 	function (list) {
 		const items = Array.from(list || []).filter((item) => item instanceof Item && item !== this);
 		for (const child of this.$children) {
-			if (!child.$nonVisual && !items.includes(child)) {
+			if (!unlistedChild(child) && !items.includes(child)) {
 				child.$parent = null;
 				markReparented(child);
 			}
@@ -1946,7 +2032,7 @@ defineProp(
 			item.$parent = this;
 			markReparented(item);
 		}
-		this.$children = items.concat(this.$children.filter((child) => child.$nonVisual && !items.includes(child)));
+		this.$children = items.concat(this.$children.filter((child) => unlistedChild(child) && !items.includes(child)));
 		this.$update();
 	},
 );
@@ -1980,6 +2066,7 @@ defineProp(
 		if (old !== null) {
 			const at = old.$children.indexOf(this);
 			if (at >= 0) old.$children.splice(at, 1);
+			zEpoch++;
 			old.$update();
 		}
 		this.$parent = null;
@@ -2044,19 +2131,53 @@ const CORNER_ANGLES = Array.from({ length: 4 * (ROUND_SEGMENTS + 1) }, (_, at) =
 const CORNER_COS = CORNER_ANGLES.map((angle) => Math.cos(angle));
 const CORNER_SIN = CORNER_ANGLES.map((angle) => Math.sin(angle));
 
+// The radius of a rectangle: one number for every corner, or [topLeft, topRight, bottomRight, bottomLeft]
+// (Rectangle.topLeftRadius and the others). These helpers take either.
+function radiusAt(radius, corner) {
+	return typeof radius === 'number' ? radius : radius[corner];
+}
+
+function hasRadius(radius) {
+	if (typeof radius === 'number') return radius > 0;
+	return radius[0] > 0 || radius[1] > 0 || radius[2] > 0 || radius[3] > 0;
+}
+
+// Each corner limited to [0, limit] (Qt keeps every corner within half of the shorter side).
+function clampRadius(radius, limit) {
+	if (typeof radius === 'number') return Math.min(Math.max(radius, 0), limit);
+	return radius.map((value) => Math.min(Math.max(value, 0), limit));
+}
+
+// The radius of the outline `inset` inside: each corner smaller by it.
+function insetRadius(radius, inset) {
+	if (typeof radius === 'number') return Math.max(radius - inset, 0);
+	return radius.map((value) => Math.max(value - inset, 0));
+}
+
+// The corners of an outline in drawing order (top right, bottom right, bottom left, top left) and their centers.
+const OUTLINE_CORNERS = [1, 2, 3, 0];
+function cornerCenters(x, y, w, h, radius) {
+	const tr = radiusAt(radius, 1);
+	const br = radiusAt(radius, 2);
+	const bl = radiusAt(radius, 3);
+	const tl = radiusAt(radius, 0);
+	return [
+		[x + w - tr, y + tr],
+		[x + w - br, y + h - br],
+		[x + bl, y + h - bl],
+		[x + tl, y + tl],
+	];
+}
+
 function roundedOutline(x, y, w, h, radius) {
 	const points = [];
-	const centers = [
-		[x + w - radius, y + radius],
-		[x + w - radius, y + h - radius],
-		[x + radius, y + h - radius],
-		[x + radius, y + radius],
-	];
+	const centers = cornerCenters(x, y, w, h, radius);
 	for (let corner = 0; corner < 4; corner++) {
+		const cr = radiusAt(radius, OUTLINE_CORNERS[corner]);
 		for (let s = 0; s <= ROUND_SEGMENTS; s++) {
 			const at = corner * (ROUND_SEGMENTS + 1) + s;
-			const px = centers[corner][0] + radius * CORNER_COS[at];
-			const py = centers[corner][1] + radius * CORNER_SIN[at];
+			const px = centers[corner][0] + cr * CORNER_COS[at];
+			const py = centers[corner][1] + cr * CORNER_SIN[at];
 			const n = points.length;
 			if (n === 0 || (px - points[n - 2]) ** 2 + (py - points[n - 1]) ** 2 > 1e-8) {
 				points.push(px, py);
@@ -2072,8 +2193,8 @@ function roundedOutline(x, y, w, h, radius) {
 
 function fillRounded(r, color, x, y, w, h, radius, aa) {
 	if (w <= 0 || h <= 0) return;
-	radius = Math.min(Math.max(radius, 0), Math.min(w, h) / 2);
-	if (radius <= 0) {
+	radius = clampRadius(radius, Math.min(w, h) / 2);
+	if (!hasRadius(radius)) {
 		r.fillQuad(x, y, w, h, color);
 		return;
 	}
@@ -2110,7 +2231,7 @@ function mixColors(a, b, f) {
 
 // The border of a rectangle as a ring (the fill is drawn separately, so a see-through fill shows what is behind).
 function fillRing(r, color, x, y, w, h, radius, border, aa) {
-	if (radius <= 0) {
+	if (!hasRadius(radius)) {
 		const quad = aa ? (qx, qy, qw, qh) => r.fillQuadAA(qx, qy, qw, qh, color) : (qx, qy, qw, qh) => r.fillQuad(qx, qy, qw, qh, color);
 		quad(x, y, w, border);
 		quad(x, y + h - border, w, border);
@@ -2118,23 +2239,24 @@ function fillRing(r, color, x, y, w, h, radius, border, aa) {
 		quad(x + w - border, y + border, border, h - 2 * border);
 		return;
 	}
-	const inner = Math.max(radius - border, 0);
-	const centers = [
-		[x + w - radius, y + radius],
-		[x + w - radius, y + h - radius],
-		[x + radius, y + h - radius],
-		[x + radius, y + radius],
-	];
+	const centers = cornerCenters(x, y, w, h, radius);
 	const outerPoints = [];
 	const innerPoints = [];
 	for (let corner = 0; corner < 4; corner++) {
+		const cr = radiusAt(radius, OUTLINE_CORNERS[corner]);
+		// A square corner of the ring: its inner edge is the corner of the inner rectangle.
+		const sx = corner === 0 || corner === 1 ? -1 : 1;
+		const sy = corner === 1 || corner === 2 ? -1 : 1;
+		const inner = Math.max(cr - border, 0);
+		const icx = cr - border >= 0 ? centers[corner][0] : centers[corner][0] + sx * (border - cr);
+		const icy = cr - border >= 0 ? centers[corner][1] : centers[corner][1] + sy * (border - cr);
 		const start = ((-90 + corner * 90) * Math.PI) / 180;
 		for (let s = 0; s <= ROUND_SEGMENTS; s++) {
 			const angle = start + ((Math.PI / 2) * s) / ROUND_SEGMENTS;
 			const cos = Math.cos(angle);
 			const sin = Math.sin(angle);
-			outerPoints.push([centers[corner][0] + radius * cos, centers[corner][1] + radius * sin]);
-			innerPoints.push([centers[corner][0] + inner * cos, centers[corner][1] + inner * sin]);
+			outerPoints.push([centers[corner][0] + cr * cos, centers[corner][1] + cr * sin]);
+			innerPoints.push([icx + inner * cos, icy + inner * sin]);
 		}
 	}
 	const n = outerPoints.length;
@@ -2147,22 +2269,22 @@ function fillRing(r, color, x, y, w, h, radius, border, aa) {
 export function drawRectangle(r, colorRgba, borderRgba, borderWidth, radius, aa, x, y, w, h) {
 	const border = Math.min(borderWidth, w / 2, h / 2);
 	if (border > 0 && colorRgba >>> 24 < 255) {
-		fillRing(r, borderRgba, x, y, w, h, Math.min(radius, w / 2, h / 2), border, aa);
+		fillRing(r, borderRgba, x, y, w, h, clampRadius(radius, Math.min(w, h) / 2), border, aa);
 		if (colorRgba >>> 24 !== 0) {
 			const ix = x + border;
 			const iy = y + border;
 			const iw = w - 2 * border;
 			const ih = h - 2 * border;
-			if (radius > 0) fillRounded(r, colorRgba, ix, iy, iw, ih, Math.max(radius - border, 0), aa);
+			if (hasRadius(radius)) fillRounded(r, colorRgba, ix, iy, iw, ih, insetRadius(radius, border), aa);
 			else if (aa) r.fillQuadAA(ix, iy, iw, ih, colorRgba);
 			else r.fillQuad(ix, iy, iw, ih, colorRgba);
 		}
 		return;
 	}
-	if (radius > 0) {
+	if (hasRadius(radius)) {
 		fillRounded(r, border > 0 ? borderRgba : colorRgba, x, y, w, h, radius, aa);
 		if (border > 0) {
-			fillRounded(r, colorRgba, x + border, y + border, w - 2 * border, h - 2 * border, Math.max(radius - border, 0), aa);
+			fillRounded(r, colorRgba, x + border, y + border, w - 2 * border, h - 2 * border, insetRadius(radius, border), aa);
 		}
 		return;
 	}
@@ -2193,6 +2315,7 @@ export class Rectangle extends Item {
 		this.$borderWidth = 1;
 		this.$penValid = false; // the border is drawn once a visible color or a width of 1 or more has been set, as in Qt
 		this.$radius = 0;
+		this.$corners = null; // [topLeft, topRight, bottomRight, bottomLeft]; NaN: the corner follows `radius`
 		this.$aaSpecified = false;
 		this.$aaValue = false;
 		this.$border = null;
@@ -2207,22 +2330,31 @@ export class Rectangle extends Item {
 		return this.$penValid ? this.$borderWidth : 0;
 	}
 
+	// The radius to draw with: `radius`, or one per corner once a corner radius is set.
+	get $radii() {
+		const corners = this.$corners;
+		if (corners === null) return this.$radius;
+		const radius = this.$radius;
+		return corners.map((value) => (Number.isNaN(value) ? radius : value));
+	}
+
 	get $antialiasing() {
-		return this.$aaSpecified ? this.$aaValue : this.$radius > 0;
+		return this.$aaSpecified ? this.$aaValue : hasRadius(this.$radii);
 	}
 
 	// A gradient fills the rectangle slice by slice (one slice between two stops, clipped to the outline).
 	$paintGradient(r, opacity, stops) {
 		const horizontal = this.$gradient.$orientation === 'Horizontal';
 		const bw = Math.min(this.$drawnBorder, this.$aw / 2, this.$ah / 2);
-		if (bw > 0) fillRounded(r, r.pack(this.$borderColor, opacity), 0, 0, this.$aw, this.$ah, this.$radius, this.$antialiasing);
+		const radii = this.$radii;
+		if (bw > 0) fillRounded(r, r.pack(this.$borderColor, opacity), 0, 0, this.$aw, this.$ah, radii, this.$antialiasing);
 		const x = bw;
 		const y = bw;
 		const w = this.$aw - 2 * bw;
 		const h = this.$ah - 2 * bw;
 		if (w <= 0 || h <= 0) return;
-		const radius = Math.min(Math.max(this.$radius - bw, 0), Math.min(w, h) / 2);
-		const outline = radius > 0 ? roundedOutline(x, y, w, h, radius) : [x, y, x + w, y, x + w, y + h, x, y + h];
+		const radius = clampRadius(insetRadius(radii, bw), Math.min(w, h) / 2);
+		const outline = hasRadius(radius) ? roundedOutline(x, y, w, h, radius) : [x, y, x + w, y, x + w, y + h, x, y + h];
 		const origin = horizontal ? x : y;
 		const inv = 1 / (horizontal ? w : h);
 
@@ -2258,7 +2390,7 @@ export class Rectangle extends Item {
 				return;
 			}
 			if (stops.length === 1) {
-				drawRectangle(r, r.pack(stops[0].color, opacity), r.pack(this.$borderColor, opacity), this.$drawnBorder, this.$radius, this.$antialiasing, 0, 0, this.$aw, this.$ah);
+				drawRectangle(r, r.pack(stops[0].color, opacity), r.pack(this.$borderColor, opacity), this.$drawnBorder, this.$radii, this.$antialiasing, 0, 0, this.$aw, this.$ah);
 				return;
 			}
 		}
@@ -2267,7 +2399,7 @@ export class Rectangle extends Item {
 			r.pack(this.$color, opacity),
 			r.pack(this.$borderColor, opacity),
 			this.$drawnBorder,
-			this.$radius,
+			this.$radii,
 			this.$antialiasing,
 			0,
 			0,
@@ -2290,6 +2422,24 @@ defineProp(
 	true,
 );
 defineField(Rectangle.prototype, 'radius', '$radius', (v) => Math.max(0, toFloat(v)));
+// topLeftRadius, topRightRadius, bottomRightRadius, bottomLeftRadius (Qt 6.7): a corner that is not set follows `radius`.
+for (const [index, name] of ['topLeftRadius', 'topRightRadius', 'bottomRightRadius', 'bottomLeftRadius'].entries()) {
+	defineProp(
+		Rectangle.prototype,
+		name,
+		function () {
+			const corners = this.$corners;
+			return corners === null || Number.isNaN(corners[index]) ? this.$radius : corners[index];
+		},
+		function (v) {
+			const value = Math.max(0, toFloat(v));
+			if (this.$corners === null) this.$corners = [NaN, NaN, NaN, NaN];
+			if (this.$corners[index] === value) return;
+			this.$corners[index] = value;
+			this.$update();
+		},
+	);
+}
 defineProp(
 	Rectangle.prototype,
 	'gradient',
@@ -2467,6 +2617,7 @@ function wrapKind(mode) {
 class FontGroup {
 	constructor(owner) {
 		this.$owner = owner;
+		this.$pixelSet = false; // pixelSize was written: as in Qt, a pointSize written after it is ignored (see defineFontField)
 	}
 }
 FontGroup.prototype.$group = 'font';
@@ -2481,6 +2632,7 @@ function defineFontField(name, field, coerce) {
 		},
 		function (value) {
 			const v = coerce(value);
+			if (field === '$pixelSize') this.$pixelSet = true;
 			if (!same(this.$owner[field], v)) {
 				this.$owner[field] = v;
 				if (this.$owner.$fontChanged !== undefined) this.$owner.$fontChanged();
@@ -2492,6 +2644,20 @@ function defineFontField(name, field, coerce) {
 }
 
 defineFontField('pixelSize', '$pixelSize', toFloat);
+// `font.pointSize` at 96 dpi: a point is 4/3 of a pixel.
+defineGroupProp(
+	FontGroup.prototype,
+	'font',
+	'pointSize',
+	function () {
+		return (this.$owner.$pixelSize * 3) / 4;
+	},
+	function (value) {
+		if (this.$pixelSet) return;
+		this.pixelSize = (toFloat(value) * 4) / 3;
+		this.$pixelSet = false;
+	},
+);
 defineFontField('family', '$family', toStr);
 defineFontField('bold', '$bold', toBool);
 defineFontField('italic', '$italic', toBool);
@@ -2616,6 +2782,7 @@ export class Text extends Item {
 		this.$padR = null;
 		this.$padT = null;
 		this.$padB = null;
+		this.$mc = null; // the sizes of plain text and what they were measured for (see $metrics)
 		this.$declareSignal('linkActivated', ['link']);
 		this.$declareSignal('linkHovered', ['link']);
 	}
@@ -2789,8 +2956,8 @@ export class Text extends Item {
 	}
 
 	// A text with links takes the pointer over a link only: the hand, the hovered link, and `linkActivated` for a click on it.
-	$itemAt(px, py, wheel = false, button = -1) {
-		if (wheel || !this.$visible || this.$text === '' || this.$kind() === 'plain' || !this.$text.includes('href')) return super.$itemAt(px, py, wheel, button);
+	$itemAt(px, py, wheel = false, button = -1, sx = this.$sx, sy = this.$sy) {
+		if (wheel || !this.$visible || this.$text === '' || this.$kind() === 'plain' || !this.$text.includes('href')) return super.$itemAt(px, py, wheel, button, sx, sy);
 		if (button > 0 || this.$rotation !== 0 || this.$scale !== 1) return null;
 		const layout = this.$richLayout(this.$layoutWidth());
 		if (layout.links.length === 0) return null;
@@ -2837,10 +3004,66 @@ export class Text extends Item {
 
 	// Laid-out size: the implicit size has the padding, the content size does not. Plain text uses the font height; rich text uses the
 	// wider line spacing.
+	// The sizes of plain text are kept while nothing they are made of changes: a frame paints every text, and its vertical alignment
+	// and the bindings to its implicit size read them again and again. The object is shared: callers only read it.
 	$metrics() {
-		const metrics = this.$text !== '' && this.$kind() !== 'plain' ? this.$richMetrics() : this.$plainMetrics();
-		metrics.implicitWidth += this.$padding('$padL') + this.$padding('$padR');
-		metrics.implicitHeight += this.$padding('$padT') + this.$padding('$padB');
+		if (this.$text !== '' && this.$kind() !== 'plain') {
+			const metrics = this.$richMetrics();
+			metrics.implicitWidth += this.$padding('$padL') + this.$padding('$padR');
+			metrics.implicitHeight += this.$padding('$padT') + this.$padding('$padB');
+			return metrics;
+		}
+		const family = this.$family !== '' ? this.$family : fonts.defaultFamily();
+		const explicit = this.$layoutWidth();
+		const heightLimit = this.$heightLimit();
+		const pl = this.$padding('$padL');
+		const pr = this.$padding('$padR');
+		const pt = this.$padding('$padT');
+		const pb = this.$padding('$padB');
+		const c = this.$mc;
+		if (
+			c !== null &&
+			c.version === fonts.version &&
+			c.text === this.$text &&
+			c.family === family &&
+			c.size === this.$pixelSize &&
+			c.bold === this.$bold &&
+			c.italic === this.$italic &&
+			c.explicit === explicit &&
+			c.heightLimit === heightLimit &&
+			c.wrap === this.$wrap &&
+			c.maxLines === this.$maxLines &&
+			c.elide === this.$elide &&
+			c.lineHeight === this.$lineHeight &&
+			c.pl === pl &&
+			c.pr === pr &&
+			c.pt === pt &&
+			c.pb === pb
+		) {
+			return c.metrics;
+		}
+		const metrics = this.$plainMetrics();
+		metrics.implicitWidth += pl + pr;
+		metrics.implicitHeight += pt + pb;
+		this.$mc = {
+			version: fonts.version,
+			text: this.$text,
+			family,
+			size: this.$pixelSize,
+			bold: this.$bold,
+			italic: this.$italic,
+			explicit,
+			heightLimit,
+			wrap: this.$wrap,
+			maxLines: this.$maxLines,
+			elide: this.$elide,
+			lineHeight: this.$lineHeight,
+			pl,
+			pr,
+			pt,
+			pb,
+			metrics,
+		};
 		return metrics;
 	}
 
@@ -3235,6 +3458,8 @@ export class MouseArea extends Item {
 		this.$holdDeadline = 0; // seconds of the engine time at which pressAndHold is sent; 0 when it is not awaited
 		this.$held = false;
 		this.$wheelPassed = false; // true while a wheel event it did not accept looks for the item below it
+		this.$pressRejected = false; // set by $mousePressAt when onPressed left `mouse.accepted` false
+		this.$pressPassed = false; // true while a press it rejected looks for the item below it
 		this.$declareSignal('clicked', ['mouse']);
 		this.$declareSignal('pressed', ['mouse']);
 		this.$declareSignal('released', ['mouse']);
@@ -3257,7 +3482,24 @@ export class MouseArea extends Item {
 	}
 
 	$acceptsButton(button) {
+		if (this.$pressPassed && button >= 0) return false;
 		return button < 0 || (this.$buttons & (button === 2 ? 2 : button === 1 ? 4 : 1)) !== 0;
+	}
+
+	// The press was rejected in onPressed: the area is no longer pressed, without `released` or `canceled`.
+	$rejectPress() {
+		this.$pressRejected = false;
+		this.$dragFrom = null;
+		if (!this.$pressed) return;
+		this.$pressed = false;
+		markReaders(this, 'pressed');
+		markReaders(this, 'containsPress');
+		if (!this.$hoverEnabled && this.$containsMouse) {
+			this.$containsMouse = false;
+			markReaders(this, 'containsMouse');
+			this.$emit('exited', []);
+		}
+		this.$update();
 	}
 
 	// As in Qt the area takes the wheel only when something listens to `wheel`.
@@ -3283,7 +3525,13 @@ export class MouseArea extends Item {
 		this.$dragged = false;
 		this.$held = false;
 		this.$holdDeadline = 0;
-		this.$emit('pressed', [this.$mouseEvent()]);
+		const event = this.$mouseEvent();
+		this.$emit('pressed', [event]);
+		// Qt: `mouse.accepted = false` in onPressed hands the press to the item below (see Scene.pointerDown).
+		if (event.accepted === false) {
+			this.$pressRejected = true;
+			return;
+		}
 		// As in Qt the wait for a hold starts only when something listens to pressAndHold (and then a hold is no click).
 		const hold = this.$sigs === null ? undefined : this.$sigs.get('pressAndHold');
 		if (hold !== undefined && hold.handlers.length > 0 && this.$pressed && hooks.watchHold !== null) {
@@ -3885,14 +4133,15 @@ function alignmentBits(value) {
 // centers in the cell: that is what ColumnLayout does when only AlignRight is set.
 function axisPos(start, cell, size, bits, vertical) {
 	const flag = vertical ? bits & (V_TOP | V_BOTTOM | V_CENTER) : bits & (H_LEFT | H_RIGHT | H_CENTER | 8);
+	// Qt puts the items of a layout on whole pixels: a centred one at the rounded place.
 	if (vertical) {
 		if (flag & V_BOTTOM) return start + cell - size;
-		if (flag & V_CENTER) return start + (cell - size) / 2;
+		if (flag & V_CENTER) return Math.round(start + (cell - size) / 2);
 		if (flag & V_TOP) return start;
-		return start + (cell - size) / 2;
+		return Math.round(start + (cell - size) / 2);
 	}
 	if (flag & H_RIGHT) return start + cell - size;
-	if (flag & H_CENTER) return start + (cell - size) / 2;
+	if (flag & H_CENTER) return Math.round(start + (cell - size) / 2);
 	return start;
 }
 
@@ -3906,7 +4155,28 @@ function preferred(item, vertical) {
 		const spec = vertical ? lay.$ph : lay.$pw;
 		if (spec === spec) return Math.max(0, spec);
 	}
+	// A nested RowLayout/ColumnLayout publishes its size only when it is arranged, after its parent layout: work it out here.
+	if ((item.$typeName === 'RowLayout' || item.$typeName === 'ColumnLayout') && item instanceof Stack && (vertical ? item.$hSet !== true : item.$wSet !== true)) {
+		return linearContent(item, vertical);
+	}
+	// A size that a layout gave is not what the item asks for: the implicit size is.
+	if (item.$fromLayout === true && (vertical ? item.$hSet !== true : item.$wSet !== true)) return Math.max(0, vertical ? item.$effH : item.$effW);
 	return Math.max(0, Stack.$size(item, vertical));
+}
+
+// The preferred size of a RowLayout/ColumnLayout along an axis: its children one after another, or the largest across.
+function linearContent(layout, vertical) {
+	const along = layout.$vertical === vertical;
+	let size = 0;
+	let count = 0;
+	for (const child of layout.$children) {
+		if (child.$nonVisual || !child.$visible) continue;
+		const own = preferred(child, vertical);
+		size = along ? size + own : Math.max(size, own);
+		count++;
+	}
+	if (along && count > 1) size += Math.max(0, layout.$spacing) * (count - 1);
+	return size;
 }
 
 function wantsFill(item, vertical) {
@@ -4001,13 +4271,45 @@ function arrangeLinear(layout, vertical) {
 	const crossSize = crossExplicit > 0 ? crossExplicit : cross;
 	const sizes = prefs.slice();
 	const cells = prefs.slice();
-	const extra = Math.max(0, mainSize - prefSum - gaps);
 	if (fillCount > 0) {
-		const share = extra / fillCount;
+		// The fill items share the room that the others leave, as Qt does: in proportion to their preferred sizes (bounded by
+		// Layout.minimum... / maximum...), equally when these are all 0. One that its bounds stop drops out of the sharing.
+		const open = fills.slice();
+		const low = new Array(n).fill(0);
+		const high = new Array(n).fill(Infinity);
+		const want = new Array(n).fill(0);
+		let room = mainSize - gaps;
 		for (let i = 0; i < n; i++) {
-			if (fills[i]) sizes[i] = prefs[i] + share;
-			cells[i] = sizes[i];
+			if (!fills[i]) {
+				room -= prefs[i];
+				continue;
+			}
+			const lay = layoutOf(items[i]);
+			low[i] = lay === null ? 0 : numberOr(vertical ? lay.$minh : lay.$minw, 0);
+			high[i] = lay === null ? Infinity : Math.max(low[i], numberOr(vertical ? lay.$maxh : lay.$maxw, Infinity));
+			want[i] = Math.min(Math.max(prefs[i], low[i]), high[i]);
 		}
+		let filling = fillCount;
+		for (let round = 0; round < n && filling > 0; round++) {
+			let wanted = 0;
+			for (let i = 0; i < n; i++) if (open[i]) wanted += want[i];
+			const free = Math.max(0, room);
+			let clamped = false;
+			for (let i = 0; i < n; i++) {
+				if (!open[i]) continue;
+				const share = wanted > 0 ? (free * want[i]) / wanted : free / filling;
+				const size = Math.min(Math.max(share, low[i]), high[i]);
+				sizes[i] = size;
+				if (size !== share) {
+					open[i] = false;
+					room -= size;
+					filling--;
+					clamped = true;
+				}
+			}
+			if (!clamped) break;
+		}
+		for (let i = 0; i < n; i++) cells[i] = sizes[i];
 	} else if (prefSum > 0) {
 		const avail = mainSize - gaps;
 		for (let i = 0; i < n; i++) cells[i] = (avail * prefs[i]) / prefSum;
@@ -4031,6 +4333,16 @@ function arrangeLinear(layout, vertical) {
 	}
 	if (vertical) commitOwnSize(layout, crossSize, mainSize);
 	else commitOwnSize(layout, mainSize, crossSize);
+	const contentW = vertical ? cross : prefSum + gaps;
+	const contentH = vertical ? prefSum + gaps : cross;
+	if (layout.$contentW !== contentW) {
+		layout.$contentW = contentW;
+		notifyGeometry(layout, 'implicitWidth');
+	}
+	if (layout.$contentH !== contentH) {
+		layout.$contentH = contentH;
+		notifyGeometry(layout, 'implicitHeight');
+	}
 	commitMany(placed);
 	for (const p of placed) {
 		if (typeof p.item.$syncTarget === 'function') p.item.$syncTarget();
@@ -4057,6 +4369,7 @@ class LayoutAttached {
 		this.$right = 0;
 		this.$top = 0;
 		this.$bottom = 0;
+		this.$flexAlignSelf = 0;
 	}
 }
 
@@ -4098,45 +4411,43 @@ defineLay('leftMargin', '$left', toFloat);
 defineLay('rightMargin', '$right', toFloat);
 defineLay('topMargin', '$top', toFloat);
 defineLay('bottomMargin', '$bottom', toFloat);
+// `FlexboxLayout.grow` and the rest: the engine writes them as `Layout.grow`.
+defineLay('alignSelf', '$flexAlignSelf', (value) => flexEnum(0)(value));
 
 // ----- GridLayout -----
+
+// Gives the room `extra` (when positive) to the lines (columns or rows) of a GridLayout: to those that fill, else to all in
+// proportion to their sizes.
+function growLines(sizes, fills, extra) {
+	if (!(extra > 0)) return;
+	const growing = fills.filter(Boolean).length;
+	if (growing > 0) {
+		for (let i = 0; i < sizes.length; i++) if (fills[i]) sizes[i] += extra / growing;
+		return;
+	}
+	const total = sizes.reduce((sum, value) => sum + value, 0);
+	if (total > 0) for (let i = 0; i < sizes.length; i++) sizes[i] += (extra * sizes[i]) / total;
+}
 
 export class GridLayout extends Item {
 	constructor() {
 		super();
 		this.$typeName = 'GridLayout';
 		this.$columns = 1;
-		this.$columnSpacing = 0;
-		this.$rowSpacing = 0;
+		// As in Qt: 5 between the columns and between the rows
+		this.$columnSpacing = 5;
+		this.$rowSpacing = 5;
 	}
 
 	$arrange() {
-		const all = [];
 		const items = [];
+		let count = 0;
 		for (const child of this.$children) {
 			if (child.$nonVisual) continue;
-			all.push(child);
+			count++;
 			if (child.$visible) items.push(child);
 		}
-		const count = all.length;
 		if (count === 0) return;
-		// A grid with no Layout.* spec keeps equal cells, so a filled grid of plain items still divides the parent.
-		if (!all.some((item) => item.$lay !== undefined)) {
-			const cols = Math.max(1, Math.floor(this.$columns));
-			const rows = Math.ceil(count / cols);
-			const columnGap = Math.max(0, this.$columnSpacing);
-			const rowGap = Math.max(0, this.$rowSpacing);
-			const cellWidth = Math.max(0, (this.$aw - columnGap * (cols - 1)) / cols);
-			const cellHeight = Math.max(0, (this.$ah - rowGap * (rows - 1)) / rows);
-			for (let i = 0; i < count; i++) {
-				const item = all[i];
-				item.$ax = (i % cols) * (cellWidth + columnGap);
-				item.$ay = Math.floor(i / cols) * (cellHeight + rowGap);
-				item.$aw = cellWidth;
-				item.$ah = cellHeight;
-			}
-			return;
-		}
 		const cols = Math.max(1, Math.floor(this.$columns) || 1);
 		const colGap = Math.max(0, this.$columnSpacing);
 		const rowGap = Math.max(0, this.$rowSpacing);
@@ -4177,20 +4488,10 @@ export class GridLayout extends Item {
 		const baseH = rowH.reduce((sum, value) => sum + value, 0) + rowGap * Math.max(0, rowCount - 1);
 		const gridW = explicitSpan(this, false);
 		const gridH = explicitSpan(this, true);
-		if (gridW > baseW) {
-			const growing = colFill.filter(Boolean).length;
-			if (growing > 0) {
-				const share = (gridW - baseW) / growing;
-				for (let i = 0; i < colCount; i++) if (colFill[i]) colW[i] += share;
-			}
-		}
-		if (gridH > baseH) {
-			const growing = rowFill.filter(Boolean).length;
-			if (growing > 0) {
-				const share = (gridH - baseH) / growing;
-				for (let i = 0; i < rowCount; i++) if (rowFill[i]) rowH[i] += share;
-			}
-		}
+		// The room beyond the preferred sizes goes to the columns (rows) that fill; with none, as in Qt, to all of them in
+		// proportion to their preferred sizes (the items keep theirs and are aligned in the larger cells).
+		growLines(colW, colFill, gridW - baseW);
+		growLines(rowH, rowFill, gridH - baseH);
 		const placed = [];
 		for (const cell of cells) {
 			let x = 0;
@@ -4203,7 +4504,8 @@ export class GridLayout extends Item {
 			const ph = preferred(cell.item, true);
 			const w = wantsFill(cell.item, false) ? colW[cell.c] : pw;
 			const h = wantsFill(cell.item, true) ? rowH[cell.r] : ph;
-			placed.push({ item: cell.item, x: axisPos(x, colW[cell.c], w, bits, false), y: axisPos(y, rowH[cell.r], h, bits, true), w, h });
+			// Qt puts the items of a layout on whole pixels.
+			placed.push({ item: cell.item, x: Math.round(axisPos(x, colW[cell.c], w, bits, false)), y: Math.round(axisPos(y, rowH[cell.r], h, bits, true)), w, h });
 		}
 		commitOwnSize(this, gridW > 0 ? gridW : baseW, gridH > 0 ? gridH : baseH);
 		commitMany(placed);
@@ -4447,7 +4749,7 @@ export class Flickable extends Item {
 		}
 		const a = r.ma, b = r.mb, c = r.mc, d = r.md, e = r.me, f = r.mf;
 		r.translate(-this.$contentX, -this.$contentY);
-		const children = this.$hasZOrder() ? this.$childrenByZ() : this.$children;
+		const children = this.$childrenByZ();
 		for (let i = 0; i < children.length; i++) children[i].$render(r, opacity);
 		r.setMatrix(a, b, c, d, e, f);
 		this.$paintOverlay(r, opacity);
@@ -4641,6 +4943,15 @@ const POSITION_MODES = ['Beginning', 'Center', 'End', 'Visible', 'Contain'];
 // Qt: ListView and GridView are Flickables (QQuickItemView is a QQuickFlickable): the drag, the flick, their signals and properties are
 // those of Flickable. The view keeps its delegates in itself and scrolls them by its own layout (contentX, contentY, $arrange).
 export class ListView extends Flickable {
+	// The readers of `count` run again when the number of rows is not the one they last read.
+	$announceCount() {
+		if (this.$seenCount === undefined) return;
+		const count = this.$rowCount;
+		if (count === this.$seenCount) return;
+		this.$seenCount = count;
+		markReaders(this, 'count');
+	}
+
 	// The delegates are the children of the view itself.
 	get contentItem() {
 		return this.$viewContent !== undefined ? this.$viewContent : (this.$viewContent = new ViewContent(this));
@@ -4658,6 +4969,10 @@ export class ListView extends Flickable {
 		this.$orientation = 2; // Qt.Vertical
 		this.$contentX = 0;
 		this.$contentY = 0;
+		// The scroll offset of the last layout: the delegates are placed in the content, as in Qt, and the view shifts them by it
+		// when drawing and finding the item under a point ($ox / $oy).
+		this.$bakedX = 0;
+		this.$bakedY = 0;
 		this.$rowHeight = 0;
 		this.$builtModel = undefined;
 		this.$modelReplaced = false;
@@ -4707,6 +5022,7 @@ export class ListView extends Flickable {
 		item.$visible = true;
 		markReaders(item, 'visible');
 		if (this.$children.indexOf(item) < 0) this.$children.push(item);
+		zEpoch++;
 		this.$update();
 		return item;
 	}
@@ -4847,17 +5163,41 @@ export class ListView extends Flickable {
 		Item.prototype.$adopt.call(this, child, fromScript);
 	}
 
-	// The layout of the view moves the delegates; nothing is shifted when drawing.
+	// The scroll offset of the last layout, not the contentX / contentY of now: a scroll moves the delegates at the next layout.
 	get $ox() {
-		return 0;
+		return this.$bakedX;
 	}
 
 	get $oy() {
-		return 0;
+		return this.$bakedY;
 	}
 
+	// Like Qt (FxViewItem::setVisible culls a delegate), a delegate that is wholly outside of the view, one of the cache buffer, is not drawn.
 	$renderContent(r, opacity) {
-		Item.prototype.$renderContent.call(this, r, opacity);
+		this.$paint(r, opacity);
+		let clipToken = null;
+		if (this.$clip) {
+			clipToken = r.beginClip(this.$aw, this.$ah);
+			if (clipToken === null) return;
+		}
+		const ox = this.$bakedX;
+		const oy = this.$bakedY;
+		const w = this.$aw + ox;
+		const h = this.$ah + oy;
+		const stamp = ++cullStamp;
+		for (const delegate of this.$delegates.values()) {
+			if (delegate.$ax >= w || delegate.$ay >= h || delegate.$ax + delegate.$aw <= ox || delegate.$ay + delegate.$ah <= oy) delegate.$culledAt = stamp;
+		}
+		const a = r.ma, b = r.mb, c = r.mc, d = r.md, e = r.me, f = r.mf;
+		r.translate(-ox, -oy);
+		const children = this.$childrenByZ();
+		for (let i = 0; i < children.length; i++) {
+			const child = children[i];
+			if (child.$culledAt !== stamp) child.$render(r, opacity);
+		}
+		r.setMatrix(a, b, c, d, e, f);
+		this.$paintOverlay(r, opacity);
+		if (clipToken !== null) r.endClip(clipToken);
 	}
 
 	// A list is dragged along its own axis only.
@@ -4942,8 +5282,8 @@ export class ListView extends Flickable {
 		return model instanceof ListModel || (model instanceof TreeItemModel && model.$wrapped !== true) ? model.$rows.slice() : null;
 	}
 
-	// Another model: as in Qt the delegates and the pool are destroyed, also with `reuseItems`. A delegate handed to a row of the new
-	// model would keep the state of the row it showed before (the pool gave them out in reverse order).
+	// Another model: as in Qt the delegates and the pool are destroyed, but with `reuseItems` the delegates are handed on in order (a
+	// table that gets a new page of rows stays fast). A delegate keeps the state of the row it showed before: ListView_035 differs from Qt.
 	$dropForReplacedModel() {
 		if (!this.$modelReplaced) return;
 		this.$modelReplaced = false;
@@ -4988,6 +5328,7 @@ export class ListView extends Flickable {
 			if (this.$reuseItems && this.rebindDelegate !== null && this.$pool.length < capacity) {
 				const at = this.$children.indexOf(item);
 				if (at >= 0) this.$children.splice(at, 1);
+				zEpoch++;
 				item.$parent = this;
 				item.$visible = false;
 				markReaders(item, 'visible');
@@ -5020,15 +5361,6 @@ export class ListView extends Flickable {
 			this.$arrangeBody();
 			this.$trimPool();
 			this.$syncDelegateChildren();
-			// contentY/X can call $arrange outside a layout pass — keep screen coords in sync for hit-testing.
-			if (!layingOut) {
-				const sx = this.$sx;
-				const sy = this.$sy;
-				for (const child of this.$children) {
-					child.$sx = sx + child.$ax;
-					child.$sy = sy + child.$ay;
-				}
-			}
 		} finally {
 			this.$arranging = false;
 		}
@@ -5042,6 +5374,7 @@ export class ListView extends Flickable {
 		for (let i = children.length - 1; i >= 0; i--) {
 			const child = children[i];
 			if (!live.has(child) && !(child instanceof ScrollBar && child.$attachedTo === this)) children.splice(i, 1);
+			zEpoch++;
 		}
 	}
 
@@ -5057,6 +5390,7 @@ export class ListView extends Flickable {
 		const count = this.$rowCount;
 		const version = modelVersion(this.$model);
 		watchModel(this);
+		this.$announceCount();
 		if (this.$builtModel !== this.$model || this.$builtVersion !== version || this.$builtCount !== count) {
 			// The model changed: the delegates are created again. The old current item does not log a focus loss.
 			this.$scopeFocus = null;
@@ -5248,12 +5582,14 @@ export class ListView extends Flickable {
 		}
 
 		let cursor = pos;
+		this.$bakedX = horizontal ? offset : this.$contentX;
+		this.$bakedY = horizontal ? 0 : offset;
 		for (let i = first; i <= last; i++) {
 			const item = this.$delegates.get(i);
 			if (item === undefined) continue;
 			const ext = this.$extentAt(i);
 			if (horizontal) {
-				item.$x = cursor - offset;
+				item.$x = cursor;
 				item.$y = 0;
 				item.$ax = item.$x;
 				item.$ay = item.$y;
@@ -5262,8 +5598,8 @@ export class ListView extends Flickable {
 			} else {
 				// A list that is wider than its view (a table with `contentWidth`) moves its rows with `contentX`; a row is as wide
 				// as it says, the view's width if it does not say.
-				item.$x = -this.$contentX;
-				item.$y = cursor - offset;
+				item.$x = 0;
+				item.$y = cursor;
 				item.$ax = item.$x;
 				item.$ay = item.$y;
 				item.$aw = item.$w > 0 ? item.$w : this.$aw;
@@ -5279,6 +5615,28 @@ export class ListView extends Flickable {
 		if (!Number.isFinite(i) || i < 0) return null;
 		const item = this.$delegates.get(i);
 		return item === undefined ? null : item;
+	}
+
+	// The index of the delegate at the point (x, y) of the content, -1 when none of the delegates that are made is there (as in Qt,
+	// a row that is not made is not found).
+	indexAt(x, y) {
+		const px = Number(x);
+		const py = Number(y);
+		for (const [index, item] of this.$delegates) {
+			if (!item.$visible) continue;
+			if (this.$holdsPoint(index, item, px, py)) return index;
+		}
+		return -1;
+	}
+
+	itemAt(x, y) {
+		const index = this.indexAt(x, y);
+		return index < 0 ? null : this.itemAtIndex(index);
+	}
+
+	// Is the point of the content inside the delegate? A list looks at the delegate itself.
+	$holdsPoint(index, item, x, y) {
+		return x >= item.$ax && x < item.$ax + item.$aw && y >= item.$ay && y < item.$ay + item.$ah;
 	}
 
 	// Qt: a non-empty model with no current selects 0; an explicit currentIndex (e.g. `currentIndex: 1`
@@ -5371,9 +5729,19 @@ defineProp(
 		if (!this.$constructing && !layingOut) this.$arrange();
 	},
 );
-defineReadOnly(ListView.prototype, 'count', function () {
-	return this.$rowCount;
-});
+// `count` follows the rows of the model: a change is announced when the model tells the view of it (notifyViews), when another model is
+// given, and when the view arranges its rows; the bindings that read it are not run again on every change of any model.
+defineReadOnly(
+	ListView.prototype,
+	'count',
+	function () {
+		const count = this.$rowCount;
+		this.$seenCount = count;
+		return count;
+	},
+	"Cannot assign to read-only property 'count'",
+	true,
+);
 defineProp(
 	ListView.prototype,
 	'contentHeight',
@@ -5432,25 +5800,50 @@ export class GridView extends ListView {
 		this.$cellWidth = 100;
 		this.$cellHeight = 100;
 		this.$currentIndex = 0;
+		this.$gridFlow = 0; // GridView.FlowLeftToRight; 2: FlowTopToBottom, the grid scrolls sideways
 	}
 
-	// The scroll range counts the rows of the grid (the cells in a row share one), not one row of a list for each cell.
+	get $horizontal() {
+		return this.$gridFlow === 2;
+	}
+
+	// The grid scrolls along its flow only, unless a content size was assigned.
+	get $maxContentX() {
+		const set = this.$contentWidthSet;
+		if (set !== undefined && set >= 0) return Math.max(0, set - this.$aw);
+		return this.$horizontal ? Math.max(0, this.$contentLength - this.$aw) : 0;
+	}
+
+	get $maxContentY() {
+		const set = this.$contentHeightSet;
+		if (set !== undefined && set >= 0) return Math.max(0, set - this.$ah);
+		return this.$horizontal ? 0 : Math.max(0, this.$contentLength - this.$ah);
+	}
+
+	// The size of a line of cells along the scrolling axis: a row, or a column of a grid that flows top to bottom.
+	get $lineSize() {
+		return this.$horizontal ? this.$cellWidth : this.$cellHeight;
+	}
+
+	// The scroll range counts the lines of the grid (the cells in a line share one), not one row of a list for each cell.
 	get $contentLength() {
 		const cols = this.$columns();
-		return cols > 0 ? Math.ceil(this.$rowCount / cols) * this.$cellHeight : 0;
+		return cols > 0 ? Math.ceil(this.$rowCount / cols) * this.$lineSize : 0;
 	}
 
 	$poolLimit() {
-		const span = this.$ah;
-		if (!(span > 0) || !(this.$cellHeight > 0)) return Infinity;
-		const rows = Math.ceil((span + 2 * Math.max(0, this.$cacheBuffer)) / this.$cellHeight) + 2;
+		const span = this.$horizontal ? this.$aw : this.$ah;
+		if (!(span > 0) || !(this.$lineSize > 0)) return Infinity;
+		const rows = Math.ceil((span + 2 * Math.max(0, this.$cacheBuffer)) / this.$lineSize) + 2;
 		return rows * this.$columns();
 	}
 
+	// The cells in a line: the columns of a row, or the rows of a column of a grid that flows top to bottom.
 	$columns() {
-		const cell = this.$cellWidth > 0 ? this.$cellWidth : 1;
-		const width = this.$aw > 0 ? this.$aw : this.$w;
-		return Math.max(1, Math.floor(width / cell));
+		const horizontal = this.$horizontal;
+		const cell = (horizontal ? this.$cellHeight : this.$cellWidth) > 0 ? (horizontal ? this.$cellHeight : this.$cellWidth) : 1;
+		const span = horizontal ? (this.$ah > 0 ? this.$ah : this.$h) : this.$aw > 0 ? this.$aw : this.$w;
+		return Math.max(1, Math.floor(span / cell));
 	}
 
 	// Only the rows of the grid that are in the view and in the cache buffer have delegates; the others are pooled (`reuseItems`) or
@@ -5463,14 +5856,6 @@ export class GridView extends ListView {
 			this.$arrangeGrid();
 			this.$trimPool();
 			this.$syncDelegateChildren();
-			if (!layingOut) {
-				const sx = this.$sx;
-				const sy = this.$sy;
-				for (const child of this.$children) {
-					child.$sx = sx + child.$ax;
-					child.$sy = sy + child.$ay;
-				}
-			}
 		} finally {
 			this.$arranging = false;
 		}
@@ -5487,6 +5872,7 @@ export class GridView extends ListView {
 		const count = this.$rowCount;
 		const version = modelVersion(this.$model);
 		watchModel(this);
+		this.$announceCount();
 		if (this.$builtModel !== this.$model || this.$builtVersion !== version || this.$builtCount !== count) {
 			this.$releaseWhere(() => false);
 			this.$builtModel = this.$model;
@@ -5510,20 +5896,27 @@ export class GridView extends ListView {
 		const cols = this.$columns();
 		const cw = this.$cellWidth;
 		const ch = this.$cellHeight;
+		const horizontal = this.$horizontal;
+		const line = this.$lineSize;
 		const rows = Math.ceil(count / cols);
-		const offset = ch > 0 ? clamp(this.$contentY, 0, this.$maxContentY) : 0;
-		if (offset !== this.$contentY) this.contentY = offset;
-		const viewSpan = this.$ah;
+		const offset = line > 0 ? clamp(horizontal ? this.$contentX : this.$contentY, 0, horizontal ? this.$maxContentX : this.$maxContentY) : 0;
+		if (horizontal ? offset !== this.$contentX : offset !== this.$contentY) {
+			if (horizontal) this.contentX = offset;
+			else this.contentY = offset;
+		}
+		this.$bakedX = horizontal ? offset : 0;
+		this.$bakedY = horizontal ? 0 : offset;
+		const viewSpan = horizontal ? this.$aw : this.$ah;
 		const buffer = Math.max(0, this.$cacheBuffer);
-		// The rows of the grid that the view and the cache buffer reach, as the indexes of their first and last cell.
+		// The lines of the grid that the view and the cache buffer reach, as the indexes of their first and last cell.
 		let first = 0;
 		let last = count - 1;
 		let viewFirst = 0;
 		let viewLast = count - 1;
-		if (ch > 0) {
-			// As in Qt a row that only touches the range with its edge is built too.
-			const rowFrom = (y) => clamp(Math.ceil(y / ch) - 1, 0, rows - 1);
-			const rowTo = (y) => clamp(Math.floor(y / ch), 0, rows - 1);
+		if (line > 0) {
+			// As in Qt a line that only touches the range with its edge is built too.
+			const rowFrom = (y) => clamp(Math.ceil(y / line) - 1, 0, rows - 1);
+			const rowTo = (y) => clamp(Math.floor(y / line), 0, rows - 1);
 			first = rowFrom(offset - buffer) * cols;
 			last = Math.min(count - 1, (rowTo(offset + viewSpan + buffer) + 1) * cols - 1);
 			viewFirst = rowFrom(offset) * cols;
@@ -5571,14 +5964,13 @@ export class GridView extends ListView {
 			lazyViews.add(this);
 		}
 		for (const [index, item] of this.$delegates) {
-			const col = index % cols;
-			const row = Math.floor(index / cols);
-			const x = col * cw;
-			const y = row * ch - offset;
+			const lane = index % cols;
+			const along = Math.floor(index / cols);
+			const x = horizontal ? along * cw : lane * cw;
+			const y = horizontal ? lane * ch : along * ch;
 			const an = item.$anchors;
 			// Delegates may pin themselves with anchors (GridExtendingBaseDelegate shifts rows
-			// below an open panel via topMargin). Anchors win over the grid slot, as in Qt; the
-			// baked content offset is still applied because our contentItem does not move.
+			// below an open panel via topMargin). Anchors win over the grid slot, as in Qt.
 			if (an !== null && (an.$affectsX || an.$affectsY)) {
 				item.$state = 0;
 				item.$resolve();
@@ -5589,7 +5981,6 @@ export class GridView extends ListView {
 					item.$ax = x;
 				}
 				if (an.$affectsY) {
-					item.$ay -= offset;
 					item.$y = item.$ay;
 				} else {
 					item.$y = y;
@@ -5604,14 +5995,25 @@ export class GridView extends ListView {
 		}
 	}
 
-	// A grid places a cell by the row that holds it.
+	// A grid looks at the cell of the delegate, as Qt does.
+	$holdsPoint(index, item, x, y) {
+		const cols = this.$columns();
+		const lane = index % cols;
+		const along = Math.floor(index / cols);
+		const left = (this.$horizontal ? along : lane) * this.$cellWidth;
+		const top = (this.$horizontal ? lane : along) * this.$cellHeight;
+		return x >= left && x < left + this.$cellWidth && y >= top && y < top + this.$cellHeight;
+	}
+
+	// A grid places a cell by the line that holds it.
 	$indexSpan(index) {
-		return { pos: Math.floor(index / this.$columns()) * this.$cellHeight, size: this.$cellHeight };
+		return { pos: Math.floor(index / this.$columns()) * this.$lineSize, size: this.$lineSize };
 	}
 }
 
 defineField(GridView.prototype, 'cellWidth', '$cellWidth', toFloat);
 defineField(GridView.prototype, 'cellHeight', '$cellHeight', toFloat);
+defineField(GridView.prototype, 'flow', '$gridFlow', (value) => (value === 2 || value === 'FlowTopToBottom' ? 2 : 0));
 defineProp(
 	GridView.prototype,
 	'currentIndex',
@@ -5629,7 +6031,7 @@ defineProp(
 	function () {
 		if (this.$contentWidthSet !== undefined) return this.$contentWidthSet;
 		// Qt keeps the cross-axis content size at -1 for a vertical GridView.
-		return -1;
+		return this.$horizontal ? this.$contentLength : -1;
 	},
 	function (v) {
 		this.$contentWidthSet = toFloat(v);
@@ -5640,9 +6042,7 @@ defineProp(
 	'contentHeight',
 	function () {
 		if (this.$contentHeightSet !== undefined) return this.$contentHeightSet;
-		const cols = this.$columns();
-		const rows = cols > 0 ? Math.ceil(this.$rowCount / cols) : 0;
-		return rows * this.$cellHeight;
+		return this.$horizontal ? -1 : this.$contentLength;
 	},
 	function (v) {
 		this.$contentHeightSet = toFloat(v);
@@ -5733,14 +6133,18 @@ export class ScrollBar extends Item {
 	}
 
 	// An attached bar keeps its place while the Flickable scrolls its children: the content offset is added back.
-	$resolve() {
+	$resolveH() {
 		const resolving = this.$state === 0;
+		super.$resolveH();
+		const owner = this.$attachedTo;
+		if (resolving && owner !== null && owner === this.$parent) this.$ax += owner.$ox;
+	}
+
+	$resolve() {
+		const resolving = this.$state === 0 || this.$state === 4;
 		super.$resolve();
 		const owner = this.$attachedTo;
-		if (resolving && owner !== null && owner === this.$parent) {
-			this.$ax += owner.$ox;
-			this.$ay += owner.$oy;
-		}
+		if (resolving && owner !== null && owner === this.$parent) this.$ay += owner.$oy;
 	}
 
 	$mousePressAt(sceneX, sceneY) {
@@ -5871,6 +6275,7 @@ class ScrollBarAttached {
 			if (old !== null) {
 				const at = old.$children.indexOf(bar);
 				if (at >= 0) old.$children.splice(at, 1);
+				zEpoch++;
 				old.$update();
 			}
 			Item.prototype.$adopt.call(owner, bar); // the Flickable, not its content item
@@ -7255,7 +7660,7 @@ class TextEditor extends Item {
 			if (clipToken === null) return;
 		}
 		this.$paint(r, opacity);
-		const children = this.$hasZOrder() ? this.$childrenByZ() : this.$children;
+		const children = this.$childrenByZ();
 		for (let i = 0; i < children.length; i++) children[i].$render(r, opacity);
 		this.$paintOverlay(r, opacity);
 		if (clipToken !== null) r.endClip(clipToken);
@@ -8426,6 +8831,9 @@ defineProp(
 			this.$model = v;
 			noteListModelWatcher(v, 1);
 			this.$update();
+			// As in Qt the delegates of the new model are there before the next line of the script. The first delegates are made as
+			// before, when the engine goes over its repeaters ($lastCount is -1 until then).
+			if (this.$lastCount >= 0 && hooks.syncRepeater !== null) hooks.syncRepeater(this);
 		}
 	},
 	true,
@@ -8519,6 +8927,7 @@ export class QtObject extends Item {
 		if (this.$custom !== null) {
 			for (const name of Object.keys(this.$custom)) result[name] = true;
 		}
+		if (this.$tAliases !== undefined) for (const name of this.$tAliases) result[name] = true;
 		if (this.$aliases !== undefined) {
 			for (const name of this.$aliases) result[name] = true;
 		}
@@ -8841,8 +9250,12 @@ export class Stack extends Item {
 		this.$typeName = kind;
 		this.$vertical = kind === 'Column' || kind === 'ColumnLayout';
 		this.$flow = kind === 'Flow';
-		this.$spacing = 0;
+		// Qt: a RowLayout / ColumnLayout has 5 between its items unless it says otherwise, a positioner 0.
+		this.$spacing = kind === 'ColumnLayout' || kind === 'RowLayout' ? 5 : 0;
 		this.$padding = 0;
+		// The implicit size a RowLayout / ColumnLayout last published (arrangeLinear); 0 until it is arranged, as in Qt.
+		this.$contentW = 0;
+		this.$contentH = 0;
 	}
 
 	static $size(child, vertical) {
@@ -8987,6 +9400,92 @@ export class Stack extends Item {
 defineField(Stack.prototype, 'spacing', '$spacing', toFloat);
 defineField(Stack.prototype, 'padding', '$padding', toFloat);
 Stack.prototype.$contentSized = true;
+// The implicit size of a RowLayout / ColumnLayout that a script reads: what its children ask for (as in Qt). Inside the engine
+// the layout keeps 0 ($implicitWidth) and publishes its size as it arranges (arrangeLinear tells the readers of these).
+for (const [name, field, vertical] of [['implicitWidth', '$iw', false], ['implicitHeight', '$ih', true]]) {
+	const { get, set } = Object.getOwnPropertyDescriptor(Item.prototype, name);
+	Object.defineProperty(Stack.prototype, name, {
+		get() {
+			if (this[field] === this[field] || (this.$typeName !== 'ColumnLayout' && this.$typeName !== 'RowLayout')) return get.call(this);
+			noteRead(this, name, false);
+			return linearContent(this, vertical);
+		},
+		set,
+		enumerable: true,
+		configurable: true,
+	});
+}
+
+// `Grid`: the children in cells of `columns` columns (or `rows` rows); a column is as wide as its widest child, a row as
+// tall as its tallest. `flow`: 0 left to right, 1 top to bottom.
+export class GridPositioner extends Stack {
+	constructor() {
+		super('Grid');
+		// -1: not set, as Qt reads them (and the spacings: `spacing` is used)
+		this.$columns = -1;
+		this.$rows = -1;
+		this.$rowSpacing = -1;
+		this.$columnSpacing = -1;
+		this.$gridFlow = 0;
+	}
+
+	// The positioned children, their cells and the offsets of the columns and rows.
+	$cells() {
+		const items = [];
+		for (const child of this.$children) {
+			if (!child.$visible || child.$nonVisual) continue;
+			if (Stack.$size(child, false) <= 0 || Stack.$size(child, true) <= 0) continue;
+			items.push(child);
+		}
+		let columns = Math.trunc(this.$columns);
+		let rows = Math.trunc(this.$rows);
+		if (columns <= 0 && rows <= 0) columns = 4;
+		if (columns <= 0) columns = Math.ceil(items.length / rows);
+		if (rows <= 0) rows = Math.ceil(items.length / columns);
+		columns = Math.max(columns, 1);
+		rows = Math.max(rows, 1);
+		const byColumn = this.$gridFlow === 1;
+		const widths = new Array(columns).fill(0);
+		const heights = new Array(rows).fill(0);
+		const cells = items.map((item, i) => {
+			const column = byColumn ? Math.floor(i / rows) : i % columns;
+			const row = byColumn ? i % rows : Math.floor(i / columns);
+			if (column < columns) widths[column] = Math.max(widths[column], Stack.$size(item, false));
+			if (row < rows) heights[row] = Math.max(heights[row], Stack.$size(item, true));
+			return { item, column, row };
+		});
+		const columnGap = this.$columnSpacing >= 0 ? this.$columnSpacing : this.$spacing;
+		const rowGap = this.$rowSpacing >= 0 ? this.$rowSpacing : this.$spacing;
+		const pad = Math.max(0, this.$padding);
+		const xs = [pad];
+		const ys = [pad];
+		for (let c = 1; c < columns; c++) xs.push(xs[c - 1] + widths[c - 1] + columnGap);
+		for (let r = 1; r < rows; r++) ys.push(ys[r - 1] + heights[r - 1] + rowGap);
+		const width = items.length === 0 ? 2 * pad : xs[columns - 1] + widths[columns - 1] + pad;
+		const height = items.length === 0 ? 2 * pad : ys[rows - 1] + heights[rows - 1] + pad;
+		return { cells, xs, ys, width, height };
+	}
+
+	$content() {
+		const { width, height } = this.$cells();
+		return [width, height];
+	}
+
+	$arrange() {
+		const { cells, xs, ys } = this.$cells();
+		for (const { item, column, row } of cells) {
+			if (column >= xs.length || row >= ys.length) continue;
+			item.$ax = item.$x = xs[column];
+			item.$ay = item.$y = ys[row];
+		}
+	}
+}
+
+defineField(GridPositioner.prototype, 'columns', '$columns', toFloat);
+defineField(GridPositioner.prototype, 'rows', '$rows', toFloat);
+defineField(GridPositioner.prototype, 'rowSpacing', '$rowSpacing', toFloat);
+defineField(GridPositioner.prototype, 'columnSpacing', '$columnSpacing', toFloat);
+defineField(GridPositioner.prototype, 'flow', '$gridFlow', toFloat);
 
 // `Loader`: the engine creates the loaded item as the only child.
 // Status matches the Qt enum: Null 0, Ready 1, Loading 2, Error 3.
@@ -9536,6 +10035,7 @@ export class BaseClass extends QtObject {
 		const list = [];
 		const names = [];
 		if (this.$custom !== null) for (const name in this.$custom) names.push(name);
+		if (this.$tAliases !== undefined) for (const name of this.$tAliases) names.push(name);
 		if (this.$aliases !== undefined) for (const name of this.$aliases) names.push(name);
 		for (const key of names) {
 			if ((key.indexOf('m_') >= 0 && key !== 'owner' && key !== 's_keys' && key !== 'objectName' && key !== 'enableNotifications' && typeof this[key] !== 'function') || key === '__typename') {
@@ -10351,114 +10851,292 @@ defineReadOnly(StackLayout.prototype, 'count', function () {
 	return this.$kids().length;
 });
 
-// `FlexboxLayout`: one row in the covered tests. fillWidth takes the free main-axis space;
-// alignItems centers on the cross axis of the line (the container, when there is a single line).
+// The values of the enums of `FlexboxLayout` (those of Qt); the names of JQML (`JustifyFlexStart`) are taken too.
+export const FLEXBOX_ENUMS = Object.freeze({
+	Column: 0, ColumnReverse: 1, Row: 2, RowReverse: 3,
+	NoWrap: 0, Wrap: 1, WrapReverse: 2,
+	AlignAuto: 0, AlignStart: 1, AlignCenter: 2, AlignEnd: 3, AlignStretch: 4, AlignBaseline: 5,
+	AlignSpaceBetween: 6, AlignSpaceAround: 7, AlignSpaceEvenly: 8,
+	JustifyStart: 0, JustifyCenter: 1, JustifyEnd: 2, JustifySpaceBetween: 3, JustifySpaceAround: 4, JustifySpaceEvenly: 5,
+	JustifyFlexStart: 0, JustifyFlexEnd: 2, AlignFlexStart: 1, AlignFlexEnd: 3,
+});
+const FLEX = FLEXBOX_ENUMS;
+
+function flexEnum(fallback) {
+	return (value) => {
+		if (typeof value === 'string' && value in FLEX) return FLEX[value];
+		const n = Math.trunc(toFloat(value));
+		return Number.isFinite(n) ? n : fallback;
+	};
+}
+
+// The size of a child along an axis before flexing: Layout.preferred..., the explicit size or the implicit one.
+function flexPreferred(item, vertical) {
+	const lay = layoutOf(item);
+	if (lay !== null) {
+		const spec = vertical ? lay.$ph : lay.$pw;
+		if (spec === spec) return Math.max(0, spec);
+	}
+	if (vertical ? item.$hSet === true : item.$wSet === true) return Math.max(0, vertical ? item.$h : item.$w);
+	return Math.max(0, vertical ? item.$effH : item.$effW);
+}
+
+function numberOr(value, fallback) {
+	return value === value ? value : fallback;
+}
+
+// The main sizes of the items of a line in `available` (CSS Flexbox 9.7, "Resolving Flexible Lengths").
+function resolveFlexibleLengths(line, available, gaps) {
+	let margins = 0;
+	let hypothetical = 0;
+	for (const f of line) {
+		margins += f.marginStart + f.marginEnd;
+		hypothetical += f.hypo;
+	}
+	const inner = available - gaps - margins;
+	const growing = hypothetical < inner;
+	for (const f of line) {
+		const factor = growing ? f.grow : f.shrink;
+		f.frozen = factor <= 0 || (growing && f.base > f.hypo) || (!growing && f.base < f.hypo);
+		f.size = f.frozen ? f.hypo : f.base;
+	}
+	const freeSpace = () => {
+		let taken = 0;
+		for (const f of line) taken += f.frozen ? f.size : f.base;
+		return inner - taken;
+	};
+	const initialFree = freeSpace();
+	for (let round = 0; round <= line.length; round++) {
+		let factors = 0;
+		let scaled = 0;
+		let open = false;
+		for (const f of line) {
+			if (f.frozen) continue;
+			open = true;
+			factors += growing ? f.grow : f.shrink;
+			scaled += f.shrink * f.base;
+		}
+		if (!open) break;
+		let free = freeSpace();
+		// Factors that add up to less than 1 take only that part of the room.
+		if (factors < 1 && Math.abs(initialFree * factors) < Math.abs(free)) free = initialFree * factors;
+		const target = (f) => (growing && factors > 0 ? f.base + (free * f.grow) / factors : !growing && scaled > 0 ? f.base + (free * f.shrink * f.base) / scaled : f.base);
+		let violation = 0;
+		const targets = [];
+		for (const f of line) {
+			if (f.frozen) {
+				targets.push(0);
+				continue;
+			}
+			const t = target(f);
+			const clamped = Math.min(Math.max(Math.max(0, t), f.low), f.high);
+			violation += clamped - t;
+			targets.push(clamped);
+			f.size = clamped;
+		}
+		// No violation: all are done; else the items that hit the limit in the direction of the total are.
+		for (let i = 0; i < line.length; i++) {
+			const f = line[i];
+			if (f.frozen) continue;
+			const diff = targets[i] - target(f);
+			if (Math.abs(violation) < 0.001 || (violation > 0 && diff > 0) || (violation < 0 && diff < 0)) f.frozen = true;
+		}
+	}
+}
+
+// The offset of the first of `count` things and the extra room between them, for the free room `free`.
+function distribute(mode, free, count) {
+	let lead = 0;
+	let between = 0;
+	if (mode === FLEX.JustifyCenter) lead = free / 2;
+	else if (mode === FLEX.JustifyEnd) lead = free;
+	else if (mode === FLEX.JustifySpaceBetween) {
+		if (free > 0 && count > 1) between = free / (count - 1);
+	} else if (mode === FLEX.JustifySpaceAround) {
+		if (free > 0 && count > 0) {
+			between = free / count;
+			lead = between / 2;
+		} else lead = free / 2;
+	} else if (mode === FLEX.JustifySpaceEvenly) {
+		if (free > 0 && count > 0) {
+			between = free / (count + 1);
+			lead = between;
+		} else lead = free / 2;
+	}
+	return { lead, between };
+}
+
+// alignContent in the terms of justifyContent; Stretch is handled by the caller.
+function contentMode(align) {
+	switch (align) {
+		case FLEX.AlignCenter: return FLEX.JustifyCenter;
+		case FLEX.AlignEnd: return FLEX.JustifyEnd;
+		case FLEX.AlignSpaceBetween: return FLEX.JustifySpaceBetween;
+		case FLEX.AlignSpaceAround: return FLEX.JustifySpaceAround;
+		case FLEX.AlignSpaceEvenly: return FLEX.JustifySpaceEvenly;
+		default: return FLEX.JustifyStart;
+	}
+}
+
+// `FlexboxLayout` (CSS flexbox): the children are laid out along `direction`, in one line or, with `wrap`, in as many as
+// the size needs. An item starts at its basis (FlexboxLayout.basis, else its preferred size); the free room of a line is
+// shared by FlexboxLayout.grow (Layout.fillWidth counts as grow 1) or taken by FlexboxLayout.shrink, bounded by
+// Layout.minimum.../maximum...; `justifyContent` places what is left. Across, `alignItems` (FlexboxLayout.alignSelf)
+// aligns the items of a line and `alignContent` shares the room among the lines.
 export class FlexboxLayout extends Item {
 	constructor() {
 		super();
 		this.$typeName = 'FlexboxLayout';
-		this.$direction = 'Row';
-		this.$wrap = 'NoWrap';
-		this.$justify = 'JustifyFlexStart';
-		this.$alignItems = 'AlignStretch';
-		this.$columnGap = 0;
-		this.$rowGap = 0;
+		this.$direction = FLEX.Row;
+		this.$wrap = FLEX.NoWrap;
+		this.$justify = FLEX.JustifyStart;
+		this.$alignItems = FLEX.AlignStart;
+		this.$alignContent = FLEX.AlignStretch; // as in Qt: the lines share the free room across
+		this.$gap = 0;
+		this.$columnGap = -1;
+		this.$rowGap = -1;
 	}
 
 	$arrange() {
-		const horizontal = this.$direction !== 'Column' && this.$direction !== 'ColumnReverse';
-		const gap = horizontal ? this.$columnGap : this.$rowGap;
-		const crossGap = horizontal ? this.$rowGap : this.$columnGap;
-		const wrap = this.$wrap === 'Wrap' || this.$wrap === 'WrapReverse';
-		const mainLimit = explicitSpan(this, !horizontal);
-		const crossExplicit = explicitSpan(this, horizontal);
-		const kids = [];
-		for (const child of this.$children) if (!child.$nonVisual && child.$visible) kids.push(child);
+		const horizontal = this.$direction === FLEX.Row || this.$direction === FLEX.RowReverse;
+		const mainVertical = !horizontal;
+		const columnSpace = this.$columnGap >= 0 ? this.$columnGap : this.$gap;
+		const rowSpace = this.$rowGap >= 0 ? this.$rowGap : this.$gap;
+		const mainGap = horizontal ? columnSpace : rowSpace;
+		const crossGap = horizontal ? rowSpace : columnSpace;
+		const mainExplicit = explicitSpan(this, mainVertical);
+		const crossExplicit = explicitSpan(this, !mainVertical);
+		const mainLimit = mainExplicit > 0 ? mainExplicit : -1;
+		const crossLimit = crossExplicit > 0 ? crossExplicit : -1;
+
+		const items = [];
+		for (const child of this.$children) {
+			if (child.$nonVisual || !child.$visible) continue;
+			const lay = layoutOf(child);
+			const f = {
+				item: child, base: 0, hypo: 0, low: 0, high: Infinity, grow: 0, shrink: 1, size: 0,
+				marginStart: 0, marginEnd: 0, crossStart: 0, crossEnd: 0, cross: 0, crossLow: 0, crossHigh: Infinity,
+				align: this.$alignItems, stretch: false, frozen: false,
+			};
+			let fillMain = false;
+			let fillCross = false;
+			if (lay !== null) {
+				f.marginStart = mainVertical ? lay.$top : lay.$left;
+				f.marginEnd = mainVertical ? lay.$bottom : lay.$right;
+				f.crossStart = mainVertical ? lay.$left : lay.$top;
+				f.crossEnd = mainVertical ? lay.$right : lay.$bottom;
+				f.low = numberOr(mainVertical ? lay.$minh : lay.$minw, 0);
+				f.high = Math.max(f.low, numberOr(mainVertical ? lay.$maxh : lay.$maxw, Infinity));
+				f.crossLow = numberOr(mainVertical ? lay.$minw : lay.$minh, 0);
+				f.crossHigh = Math.max(f.crossLow, numberOr(mainVertical ? lay.$maxw : lay.$maxh, Infinity));
+				fillMain = mainVertical ? lay.$fh : lay.$fw;
+				fillCross = mainVertical ? lay.$fw : lay.$fh;
+				if (lay.$flexAlignSelf !== FLEX.AlignAuto) f.align = lay.$flexAlignSelf;
+			}
+			f.base = flexPreferred(child, mainVertical);
+			f.hypo = Math.min(Math.max(f.base, f.low), f.high);
+			// Qt (measured): an item grows with Layout.fillWidth / fillHeight and never shrinks below its size.
+			f.grow = fillMain ? 1 : 0;
+			f.shrink = 0;
+			f.cross = Math.min(Math.max(flexPreferred(child, !mainVertical), f.crossLow), f.crossHigh);
+			// Qt (measured): only Layout.fillWidth / fillHeight stretch an item across its line, AlignStretch alone does not.
+			f.stretch = fillCross;
+			items.push(f);
+		}
+
+		// The lines: a new one where the next item would not fit any more.
+		const wraps = this.$wrap !== FLEX.NoWrap;
 		const lines = [];
 		let line = [];
 		let used = 0;
-		for (const item of kids) {
-			const main = preferred(item, !horizontal);
-			const add = line.length === 0 ? main : gap + main;
-			if (wrap && line.length > 0 && !wantsFill(item, !horizontal) && mainLimit > 0 && used + add > mainLimit) {
+		for (const f of items) {
+			const outer = f.hypo + f.marginStart + f.marginEnd;
+			if (wraps && mainLimit >= 0 && line.length > 0 && used + mainGap + outer > mainLimit + 0.01) {
 				lines.push(line);
 				line = [];
 				used = 0;
 			}
-			const next = line.length === 0 ? main : gap + main;
-			line.push(item);
-			used += next;
+			used = line.length === 0 ? outer : used + mainGap + outer;
+			line.push(f);
 		}
 		if (line.length > 0) lines.push(line);
-		const lineCross = lines.map((row) => {
-			let size = 0;
-			for (const item of row) size = Math.max(size, preferred(item, horizontal));
-			return size;
-		});
-		const contentCross = lineCross.reduce((sum, size) => sum + size, 0) + crossGap * Math.max(0, lines.length - 1);
-		const crossSize = crossExplicit > 0 ? crossExplicit : contentCross;
-		if (lines.length === 1) lineCross[0] = crossSize;
-		let crossPos = 0;
-		let mainContent = 0;
-		const placed = [];
-		for (let li = 0; li < lines.length; li++) {
-			const row = lines[li];
-			const prefs = row.map((item) => preferred(item, !horizontal));
-			const prefSum = prefs.reduce((sum, size) => sum + size, 0);
-			const gaps = gap * Math.max(0, row.length - 1);
-			const limit = mainLimit > 0 ? mainLimit : prefSum + gaps;
-			let extra = Math.max(0, limit - prefSum - gaps);
-			const sizes = prefs.slice();
-			const fillCount = row.reduce((sum, item) => sum + (wantsFill(item, !horizontal) ? 1 : 0), 0);
-			if (fillCount > 0) {
-				const share = extra / fillCount;
-				for (let i = 0; i < row.length; i++) if (wantsFill(row[i], !horizontal)) sizes[i] = prefs[i] + share;
-				extra = 0;
-			}
-			let lead = 0;
-			let between = gap;
-			if (extra > 0 && this.$justify === 'JustifySpaceAround' && row.length > 0) {
-				const slot = extra / row.length;
-				lead = slot / 2;
-				between = gap + slot;
-			} else if (extra > 0 && this.$justify === 'JustifySpaceBetween' && row.length > 1) {
-				between = gap + extra / (row.length - 1);
-			} else if (extra > 0 && (this.$justify === 'JustifyCenter' || this.$justify === 'AlignCenter')) {
-				lead = extra / 2;
-			} else if (extra > 0 && (this.$justify === 'JustifyFlexEnd' || this.$justify === 'JustifyEnd' || this.$justify === 'AlignRight')) {
-				lead = extra;
-			}
-			let pos = lead;
-			for (let i = 0; i < row.length; i++) {
-				const item = row[i];
-				const crossItem = preferred(item, horizontal);
-				const cell = lineCross[li];
-				let crossOff = 0;
-				const align = this.$alignItems;
-				if (align === 'AlignCenter' || align === 'AlignVCenter' || align === 'AlignHCenter') crossOff = (cell - crossItem) / 2;
-				else if (align === 'AlignEnd' || align === 'AlignFlexEnd' || align === 'AlignBottom' || align === 'AlignRight') crossOff = cell - crossItem;
-				else if (align === 'AlignStretch' && crossItem <= 0) crossOff = 0;
-				const x = horizontal ? pos : crossPos + crossOff;
-				const y = horizontal ? crossPos + crossOff : pos;
-				const w = horizontal ? sizes[i] : align === 'AlignStretch' && crossItem <= 0 ? cell : crossItem;
-				const h = horizontal ? (align === 'AlignStretch' && crossItem <= 0 ? cell : crossItem) : sizes[i];
-				placed.push({ item, x, y, w, h });
-				pos += sizes[i] + between;
-			}
-			mainContent = Math.max(mainContent, pos - between);
-			crossPos += lineCross[li] + crossGap;
+
+		// The main sizes and the room each line takes.
+		const lineUsed = [];
+		let contentMain = 0;
+		for (const row of lines) {
+			const gaps = mainGap * (row.length - 1);
+			let natural = gaps;
+			for (const f of row) natural += f.hypo + f.marginStart + f.marginEnd;
+			resolveFlexibleLengths(row, mainLimit >= 0 ? mainLimit : natural, gaps);
+			let taken = gaps;
+			for (const f of row) taken += f.size + f.marginStart + f.marginEnd;
+			lineUsed.push(taken);
+			contentMain = Math.max(contentMain, taken);
 		}
-		const mainSize = mainLimit > 0 ? mainLimit : mainContent;
+		const mainSize = mainLimit >= 0 ? mainLimit : contentMain;
+
+		// The cross sizes of the lines; a single line without wrapping is as large as the layout.
+		const lineCross = lines.map((row) => row.reduce((size, f) => Math.max(size, f.cross + f.crossStart + f.crossEnd), 0));
+		let crossContent = crossGap * Math.max(0, lines.length - 1) + lineCross.reduce((sum, size) => sum + size, 0);
+		if (!wraps && lines.length === 1 && crossLimit >= 0) crossContent = lineCross[0] = crossLimit;
+		const crossSize = crossLimit >= 0 ? crossLimit : crossContent;
+
+		// alignContent shares the free cross room among the lines (of a layout that wraps).
+		let crossLead = 0;
+		let crossBetween = 0;
+		if (wraps && lines.length > 0) {
+			const free = crossSize - crossContent;
+			if (this.$alignContent === FLEX.AlignStretch) {
+				if (free > 0) for (let i = 0; i < lineCross.length; i++) lineCross[i] += free / lines.length;
+			} else {
+				({ lead: crossLead, between: crossBetween } = distribute(contentMode(this.$alignContent), free, lines.length));
+			}
+		}
+
+		const mainReverse = this.$direction === FLEX.RowReverse || this.$direction === FLEX.ColumnReverse;
+		const crossReverse = this.$wrap === FLEX.WrapReverse;
+		const placed = [];
+		let linePosition = crossLead;
+		for (let li = 0; li < lines.length; li++) {
+			const { lead, between } = distribute(this.$justify, mainSize - lineUsed[li], lines[li].length);
+			let position = lead;
+			for (const f of lines[li]) {
+				const cell = lineCross[li] - f.crossStart - f.crossEnd;
+				const crossExtent = f.stretch ? Math.min(Math.max(Math.max(0, cell), f.crossLow), f.crossHigh) : f.cross;
+				let offset = f.crossStart;
+				if (!f.stretch && f.align === FLEX.AlignCenter) offset += (cell - crossExtent) / 2;
+				else if (!f.stretch && f.align === FLEX.AlignEnd) offset += cell - crossExtent;
+				let mainPosition = position + f.marginStart;
+				let crossPosition = linePosition + offset;
+				if (mainReverse) mainPosition = mainSize - mainPosition - f.size;
+				if (crossReverse) crossPosition = crossSize - crossPosition - crossExtent;
+				// Qt rounds the edges of the items to whole pixels.
+				const main0 = Math.round(mainPosition);
+				const cross0 = Math.round(crossPosition);
+				const mainExtent = Math.round(mainPosition + f.size) - main0;
+				const crossRounded = Math.round(crossPosition + crossExtent) - cross0;
+				if (mainVertical) placed.push({ item: f.item, x: cross0, y: main0, w: crossRounded, h: mainExtent });
+				else placed.push({ item: f.item, x: main0, y: cross0, w: mainExtent, h: crossRounded });
+				position += f.marginStart + f.size + f.marginEnd + mainGap + between;
+			}
+			linePosition += lineCross[li] + crossGap + crossBetween;
+		}
 		if (horizontal) commitOwnSize(this, mainSize, crossSize);
 		else commitOwnSize(this, crossSize, mainSize);
 		commitMany(placed);
+		for (const p of placed) {
+			if (typeof p.item.$syncTarget === 'function') p.item.$syncTarget();
+		}
 	}
 }
 
-defineField(FlexboxLayout.prototype, 'direction', '$direction', (value) => (value === undefined || value === null ? 'Row' : String(value)));
-defineField(FlexboxLayout.prototype, 'wrap', '$wrap', (value) => (value === undefined || value === null ? 'NoWrap' : String(value)));
-defineField(FlexboxLayout.prototype, 'justifyContent', '$justify', (value) => (value === undefined || value === null ? 'JustifyFlexStart' : String(value)));
-defineField(FlexboxLayout.prototype, 'alignItems', '$alignItems', (value) => (value === undefined || value === null ? 'AlignStretch' : String(value)));
+defineField(FlexboxLayout.prototype, 'direction', '$direction', flexEnum(FLEX.Row));
+defineField(FlexboxLayout.prototype, 'wrap', '$wrap', flexEnum(FLEX.NoWrap));
+defineField(FlexboxLayout.prototype, 'justifyContent', '$justify', flexEnum(FLEX.JustifyStart));
+defineField(FlexboxLayout.prototype, 'alignItems', '$alignItems', flexEnum(FLEX.AlignStart));
+defineField(FlexboxLayout.prototype, 'alignContent', '$alignContent', flexEnum(FLEX.AlignStretch));
+defineField(FlexboxLayout.prototype, 'gap', '$gap', toFloat);
 defineField(FlexboxLayout.prototype, 'columnGap', '$columnGap', toFloat);
 defineField(FlexboxLayout.prototype, 'rowGap', '$rowGap', toFloat);
 
@@ -10470,17 +11148,54 @@ export class LayoutItemProxy extends Item {
 		this.$target = null;
 	}
 
+	// The layout asks the proxy for the size of its target, as in Qt.
+	get $implicitWidth() {
+		return this.$target === null ? 0 : this.$target.$effW;
+	}
+
+	get $implicitHeight() {
+		return this.$target === null ? 0 : this.$target.$effH;
+	}
+
+	// Shown when it and all its ancestors are visible: the proxies of a hidden layout give up their targets.
+	$shown() {
+		for (let item = this; item !== null; item = item.$parent) {
+			if (!item.$visible) return false;
+		}
+		return true;
+	}
+
+	// A target may be named by several proxies (one per alternative layout): the shown one controls it, and a hidden one
+	// hides it only while it controls it or nobody does (as SdlLayoutItemProxy).
 	$syncTarget() {
 		const target = this.$target;
 		if (target === null) return;
-		if (target.$visible !== this.$visible) {
-			target.$visible = this.$visible;
-			markReaders(target, 'visible');
+		const owner = proxyOwners.get(target);
+		if (!this.$shown()) {
+			if (owner === this || owner === undefined) {
+				proxyOwners.delete(target);
+				setProxyTargetVisible(target, false);
+			}
+			return;
 		}
-		const w = this.$w > 0 ? this.$w : this.$aw;
-		const h = this.$h > 0 ? this.$h : this.$ah;
-		commitGeometry(target, this.$x, this.$y, w, h);
+		proxyOwners.set(target, this);
+		setProxyTargetVisible(target, true);
+		// As in Qt the proxy that places the target is its parent, and the target fills it.
+		if (target.$parent !== this) target.parent = this;
+		const w = this.$aw > 0 ? this.$aw : this.$w;
+		const h = this.$ah > 0 ? this.$ah : this.$h;
+		commitGeometry(target, 0, 0, w, h);
 	}
+}
+
+// target item -> the LayoutItemProxy that places it now.
+const proxyOwners = new WeakMap();
+
+function setProxyTargetVisible(target, shown) {
+	if (target.$visible === shown) return;
+	target.$visible = shown;
+	target.$update();
+	markReaders(target, 'visible');
 }
 
 defineProp(
@@ -11024,8 +11739,8 @@ class MapObject extends Item {
 		if (this.$placed) super.$render(r, opacity);
 	}
 
-	$itemAt(px, py, wheel = false, button = -1) {
-		return this.$placed ? super.$itemAt(px, py, wheel, button) : null;
+	$itemAt(px, py, wheel = false, button = -1, sx = this.$sx, sy = this.$sy) {
+		return this.$placed ? super.$itemAt(px, py, wheel, button, sx, sy) : null;
 	}
 }
 
@@ -11136,6 +11851,7 @@ defineProp(
 		if (old !== null) {
 			const at = this.$children.indexOf(old);
 			if (at >= 0) this.$children.splice(at, 1);
+			zEpoch++;
 			old.$parent = null;
 		}
 		this.$source = next;
@@ -11819,7 +12535,7 @@ export class MapItem extends Item {
 		const clipToken = r.beginClip(this.$aw, this.$ah);
 		if (clipToken === null) return;
 		this.$paint(r, opacity);
-		const children = this.$hasZOrder() ? this.$childrenByZ() : this.$children;
+		const children = this.$childrenByZ();
 		for (let i = 0; i < children.length; i++) children[i].$render(r, opacity);
 		this.$paintOverlay(r, opacity);
 		r.endClip(clipToken);
