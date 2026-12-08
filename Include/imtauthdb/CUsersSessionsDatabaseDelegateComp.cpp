@@ -246,14 +246,21 @@ QByteArray CUsersSessionsDatabaseDelegateComp::CreateDescriptionObjectQuery(
 
 // reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)
 
-QString CUsersSessionsDatabaseDelegateComp::CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const
+bool CUsersSessionsDatabaseDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
 {
-	iprm::TParamsPtr<iprm::ITextParam> refreshTokenPtr(&filterParams, QByteArrayLiteral("RefreshToken"), false);
-	if (!refreshTokenPtr.IsValid()){
-		return QString();
+	if (filterParams.GetParameter(QByteArrayLiteral("RefreshToken")) == nullptr){
+		return true;
 	}
 
-	return QStringLiteral(R"("RefreshToken" = '%1')").arg(SqlEncode(refreshTokenPtr->GetText()));
+	// A refresh token of another type is refused: without its condition the selection would take all sessions.
+	iprm::TParamsPtr<iprm::ITextParam> refreshTokenPtr(&filterParams, QByteArrayLiteral("RefreshToken"), false);
+	if (!refreshTokenPtr.IsValid()){
+		return false;
+	}
+
+	conditions << QStringLiteral(R"("RefreshToken" = '%1')").arg(SqlEncode(refreshTokenPtr->GetText()));
+
+	return true;
 }
 
 

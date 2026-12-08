@@ -3,6 +3,7 @@
 
 
 // ACF includes
+#include <iprm/CIdParam.h>
 #include <iprm/CParamsSet.h>
 #include <iprm/CTextParam.h>
 #include <itest/CStandardTestExecutor.h>
@@ -140,6 +141,18 @@ void CUsersSessionsDatabaseDelegateTest::ConditionsApplyTogetherTest()
 				SelectionQuery(&params),
 				QStringLiteral(R"(SELECT * FROM "UserSessions"  WHERE ("UserSessions"."Id" IN ('Alpha', 'Beta')) AND (("UserId") = 'User') AND ("RefreshToken" = 'Token')  )")
 	);
+}
+
+
+void CUsersSessionsDatabaseDelegateTest::RefreshTokenOfAnotherTypeMakesNoSelectionTest()
+{
+	iprm::CIdParam refreshToken;
+	refreshToken.SetId(QByteArrayLiteral("Token"));
+
+	iprm::CParamsSet params;
+	params.SetEditableParameter(QByteArrayLiteral("RefreshToken"), &refreshToken);
+
+	QVERIFY(SelectionQuery(&params).isEmpty());
 }
 
 

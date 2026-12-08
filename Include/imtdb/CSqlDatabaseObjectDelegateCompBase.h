@@ -123,8 +123,8 @@ protected:
 	virtual bool CreatePaginationQuery(int offset, int count, QByteArray& paginationQuery) const;
 	/**
 		The WHERE clause of a selection: the conditions of CreateTableFilterConditions(), of the object ID filter, of the
-		complex filter and of CreateAdditionalFiltersQuery(), joined with AND. Fails when one of them cannot be made, so
-		that a selection is never wider than asked for. A delegate adds its conditions in CreateAdditionalFiltersQuery()
+		complex filter and of CreateCustomFilterConditions(), joined with AND. Fails when one of them cannot be made, so
+		that a selection is never wider than asked for. A delegate adds its conditions in CreateCustomFilterConditions()
 		instead of overriding this method; only a delegate of another kind of table overrides it.
 	*/
 	virtual bool CreateFilterQuery(const iprm::IParamsSet& filterParams, QString& filterQuery) const;
@@ -141,7 +141,7 @@ protected:
 		The conditions that the kind of table defines. A plain table has none, and fails the parameter of a set operation
 		IDocumentCollectionFilter::SET_OPERATION_PARAM_ID; the document table adds the conditions of the documents (state,
 		organization, ...).
-		Only a delegate of another kind of table overrides it: a delegate of a single table uses CreateAdditionalFiltersQuery().
+		Only a delegate of another kind of table overrides it: a delegate of a single table uses CreateCustomFilterConditions().
 	*/
 	virtual bool CreateTableFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const;
 	/**
@@ -156,6 +156,16 @@ protected:
 	virtual bool CreateObjectFilterQuery(const imtbase::IComplexCollectionFilter& collectionFilter, QString& filterQuery) const;
 	virtual bool CreateTextFilterQuery(const imtbase::IComplexCollectionFilter& collectionFilter, QString& textFilterQuery) const;
 	virtual bool CreateTimeFilterQuery(const imtbase::ITimeFilterParam& timeFilter, QString& timeFilterQuery, const QString& timeFieldId = QStringLiteral(R"(root1."TimeStamp")")) const;
+	/**
+		The conditions that a delegate adds for the parameters it reads. Fails when one of them cannot be made, such as for
+		a parameter of another type, so that the selection is not made. By default the condition of
+		CreateAdditionalFiltersQuery().
+	*/
+	virtual bool CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const;
+	/**
+		The condition that a delegate adds for the parameters it reads. It cannot refuse a parameter.
+	*/
+	[[deprecated("Use CreateCustomFilterConditions(), which can refuse a parameter")]]
 	virtual QString CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const;
 
 	/**

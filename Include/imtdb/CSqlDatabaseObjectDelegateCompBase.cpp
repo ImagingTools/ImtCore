@@ -513,7 +513,10 @@ bool CSqlDatabaseObjectDelegateCompBase::CreateFilterQuery(const iprm::IParamsSe
 		conditions << textFilterQuery << objectFilterQuery << timeFilterQuery;
 	}
 
-	conditions << CreateAdditionalFiltersQuery(filterParams);
+	if (!CreateCustomFilterConditions(filterParams, conditions)){
+		return false;
+	}
+
 	conditions.removeAll(QString());
 
 	if (!conditions.isEmpty()){
@@ -743,6 +746,14 @@ bool CSqlDatabaseObjectDelegateCompBase::TableExists(const QString& tableName) c
 	}
 
 	return sqlQuery.value(0).toBool();
+}
+
+
+bool CSqlDatabaseObjectDelegateCompBase::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
+{
+	conditions << CreateAdditionalFiltersQuery(filterParams);
+
+	return true;
 }
 
 

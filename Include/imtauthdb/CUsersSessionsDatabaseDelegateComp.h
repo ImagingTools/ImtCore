@@ -67,7 +67,7 @@ public:
 
 protected:
 	// reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)
-	virtual QString CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const override;
+	virtual bool CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const override;
 	virtual QString GetCreationTimeColumn() const override;
 
 private:

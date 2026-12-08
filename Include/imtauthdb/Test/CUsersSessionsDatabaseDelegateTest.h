@@ -34,6 +34,7 @@ private slots:
 	void FieldFilterSelectsByItsColumnTest();
 	void TimeFilterSelectsByCreationDateTest();
 	void ConditionsApplyTogetherTest();
+	void RefreshTokenOfAnotherTypeMakesNoSelectionTest();
 	void ComplexFilterWithoutConditionsSelectsAllTest();
 	void SetOperationMakesNoSelectionTest();
 
