@@ -2,6 +2,9 @@
 #pragma once
 
 
+// Qt includes
+#include <QtCore/QSet>
+
 // ACF includes
 #include <iprm/TParamsPtr.h>
 #include <idoc/CStandardDocumentMetaInfo.h>
@@ -208,9 +211,22 @@ ICollectionInfo::Ids TFilterableCollectionWrap<Base>::GetFilteredElementIds(cons
 {
 	ICollectionInfo::Ids retVal;
 
-	ICollectionInfo::Ids elementIds = GetElementIds();
+	// The IDs of the filter are looked up in a set made once, not in its list for every object.
+	iprm::TParamsPtr<imtcol::IObjectIdFilter> objectIdFilterPtr(&filterParams, imtcol::IObjectIdFilter::PARAM_ID, false);
+	const bool isIdFiltered = objectIdFilterPtr.IsValid();
+	const bool isIn = isIdFiltered && objectIdFilterPtr->GetConditionType() == imtcol::IObjectIdFilter::CT_IN;
+	QSet<QByteArray> listedIds;
+	if (isIdFiltered){
+		const QByteArrayList objectIds = objectIdFilterPtr->GetObjectIds();
+		listedIds = QSet<QByteArray>(objectIds.cbegin(), objectIds.cend());
+	}
 
+	const ICollectionInfo::Ids elementIds = GetElementIds();
 	for (const QByteArray& id : elementIds){
+		if (isIdFiltered && listedIds.contains(id) != isIn){
+			continue;
+		}
+
 		if (IsAcceptedByFilter(id, filterParams)){
 			retVal.push_back(id);
 		}
@@ -335,19 +351,6 @@ ICollectionInfo::Ids TFilterableCollectionWrap<Base>::GetSortedElementIds(
 template <class Base>
 bool TFilterableCollectionWrap<Base>::IsAcceptedByFilter(const QByteArray& objectId, const iprm::IParamsSet& filterParams) const
 {
-	iprm::TParamsPtr<imtcol::IObjectIdFilter> objectIdFilterPtr(&filterParams, imtcol::IObjectIdFilter::PARAM_ID, false);
-	if (objectIdFilterPtr.IsValid()){
-		const imtcol::IObjectIdFilter::ConditionType conditionType = objectIdFilterPtr->GetConditionType();
-		const bool isListed = objectIdFilterPtr->GetObjectIds().contains(objectId);
-		if (conditionType == imtcol::IObjectIdFilter::CT_IN && !isListed){
-			return false;
-		}
-
-		if (conditionType == imtcol::IObjectIdFilter::CT_NOT_IN && isListed){
-			return false;
-		}
-	}
-
 	iprm::TParamsPtr<imtcol::IObjectTypeIdFilter> objectTypeIdFilterPtr(&filterParams, QByteArrayLiteral("ObjectTypeIdFilter"), false);
 	if (objectTypeIdFilterPtr.IsValid()){
 		QByteArray allowedTypeId = objectTypeIdFilterPtr->GetObjectTypeId();
