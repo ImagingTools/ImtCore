@@ -598,20 +598,43 @@ sdl::V1_0::imtbase::CRemoveElementSetPayload CObjectCollectionControllerCompBase
 			errorMessage = QStringLiteral("Unable to remove element set for collection '%1'. Error: Selection Params parsing failed").arg(*m_collectionIdAttrPtr);
 			return sdl::V1_0::imtbase::CRemoveElementSetPayload();
 		}
+
+		// Selection parameters that give no filter do not stand for all objects, also for an organization.
+		if (filterParams.GetParamIds().isEmpty()){
+			errorMessage = QStringLiteral("Unable to remove element set for collection '%1'. Error: The selection parameters give no filter").arg(*m_collectionIdAttrPtr);
+
+			return sdl::V1_0::imtbase::CRemoveElementSetPayload();
+		}
 	}
 
+	/**
+		The set is selected within what the list of the request shows: the access filters of a list, those of a subclass,
+		the tenant and the contract filter included. An organization removes the objects of it that it owns.
+	*/
+	AddAccessFilters(gqlRequest, imtgql::CGqlParamObject(), filterParams);
 	ApplyHeaderFilters(gqlRequest, filterParams);
 
-	// The storage removes a set without regard to the tenant, so the selected objects are removed by their IDs
-	istd::TDelPtr<imtauth::CTenantFilterParam> tenantFilterPtr(CreateTenantFilterParam(gqlRequest));
-	const bool isTenantRestricted = tenantFilterPtr.IsValid() && !IsAccessCheckBypassed(gqlRequest);
-	if (isTenantRestricted){
-		tenantFilterPtr->SetSharingScope(imtauth::SS_ACCESSIBLE);
+	iprm::TEditableParamsPtr<imtauth::ITenantFilterParam> tenantFilterPtr(&filterParams, QByteArrayLiteral("TenantFilter"), false);
+	if (tenantFilterPtr.IsValid() && !IsAccessCheckBypassed(gqlRequest)){
 		tenantFilterPtr->SetMinimumAccessLevel(imtauth::IDocumentShareInfo::DAL_OWNER);
-		filterParams.SetEditableParameter("TenantFilter", tenantFilterPtr.PopPtr(), true);
 	}
 
-	imtbase::ICollectionInfo::Ids elementIds = m_objectCollectionCompPtr->GetElementIds(0, -1, &filterParams);
+	/**
+		The objects are checked as the removal takes them: the active documents of the selection, none for a selection that
+		the removal refuses. The selection is refused before the checks, which may already change data.
+	*/
+	imtcol::CDocumentCollectionFilter setOperationFilter;
+	setOperationFilter.AddDocumentState(imtcol::IDocumentCollectionFilter::DS_ACTIVE);
+	filterParams.SetEditableParameter(imtcol::IDocumentCollectionFilter::SET_OPERATION_PARAM_ID, &setOperationFilter);
+
+	ilog::CMessageContainer selectionLog;
+	const imtbase::ICollectionInfo::Ids elementIds = m_objectCollectionCompPtr->GetElementIds(0, -1, &filterParams, &selectionLog);
+	if (selectionLog.GetWorstCategory() >= istd::IInformationProvider::IC_ERROR){
+		errorMessage = QStringLiteral("Unable to remove element set for collection '%1'. Error: The objects of the set could not be selected").arg(*m_collectionIdAttrPtr);
+
+		return sdl::V1_0::imtbase::CRemoveElementSetPayload();
+	}
+
 	if (!OnBeforeRemoveElements(elementIds, gqlRequest, errorMessage)){
 		return sdl::V1_0::imtbase::CRemoveElementSetPayload();
 	}
@@ -626,9 +649,15 @@ sdl::V1_0::imtbase::CRemoveElementSetPayload CObjectCollectionControllerCompBase
 		operationContextPtr = m_operationContextControllerCompPtr->CreateOperationContext("Remove", elementIds.toList().join(';'));
 	}
 
-	bool ok = isTenantRestricted
-				? elementIds.isEmpty() || m_objectCollectionCompPtr->RemoveElements(elementIds, operationContextPtr.GetPtr())
-				: m_objectCollectionCompPtr->RemoveElementSet(&filterParams, operationContextPtr.GetPtr());
+	// The removal takes the checked objects only, also when the objects of the selection changed after the checks.
+	imtcol::CObjectIdFilter checkedIdFilter;
+	checkedIdFilter.SetObjectIds(elementIds);
+
+	iprm::CParamsSet removalParams;
+	removalParams.SetSlaveSet(&filterParams);
+	removalParams.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, &checkedIdFilter);
+
+	const bool ok = elementIds.isEmpty() || m_objectCollectionCompPtr->RemoveElementSet(&removalParams, operationContextPtr.GetPtr());
 	if (ok){
 		if (!elementIds.isEmpty()){
 			CreateUserActionLog(elementIds[0], typeId, imtauth::IUserRecentAction::s_deleteActionTypeId, gqlRequest);
@@ -677,12 +706,30 @@ sdl::V1_0::imtbase::CRestoreObjectSetPayload CObjectCollectionControllerCompBase
 {
 	sdl::V1_0::imtbase::CRestoreObjectSetPayload response;
 
+	/**
+		The storage restores a set without regard to the organization, and a disabled object keeps no binding to its
+		organization, so the objects of an organization cannot be told from the others.
+	*/
+	const std::unique_ptr<imtauth::CTenantFilterParam> tenantFilterPtr(CreateTenantFilterParam(gqlRequest));
+	if (tenantFilterPtr != nullptr && !IsAccessCheckBypassed(gqlRequest)){
+		errorMessage = QStringLiteral("Unable to restore object set for collection '%1'. Error: An organization may not restore a set of objects").arg(*m_collectionIdAttrPtr);
+
+		return sdl::V1_0::imtbase::CRestoreObjectSetPayload();
+	}
+
 	sdl::V1_0::imtbase::RestoreObjectSetRequestArguments arguments = restoreObjectSetRequest.GetRequestedArguments();
 	iprm::CParamsSet filterParams;
 	if (arguments.input->selectionParams){
 		sdl::V1_0::imtbase::CParamsSet paramsSet = *arguments.input->selectionParams;
 		if (!GetParamsSetFromRepresentation(paramsSet, filterParams)){
 			errorMessage = QStringLiteral("Unable to restore object set for collection '%1'. Error: Selection Params parsing failed").arg(*m_collectionIdAttrPtr);
+			return sdl::V1_0::imtbase::CRestoreObjectSetPayload();
+		}
+
+		// Selection parameters that give no filter do not stand for all objects.
+		if (filterParams.GetParamIds().isEmpty()){
+			errorMessage = QStringLiteral("Unable to restore object set for collection '%1'. Error: The selection parameters give no filter").arg(*m_collectionIdAttrPtr);
+
 			return sdl::V1_0::imtbase::CRestoreObjectSetPayload();
 		}
 	}
@@ -697,7 +744,10 @@ sdl::V1_0::imtbase::CRestoreObjectSetPayload CObjectCollectionControllerCompBase
 		operationContextPtr = m_operationContextControllerCompPtr->CreateOperationContext("Restore", elementIds.toList().join(';'));
 	}
 
-	response.success = m_objectCollectionCompPtr->RestoreObjectSet(&filterParams, operationContextPtr.GetPtr());
+	// Only a request without selection parameters and without filters of the server asks for all objects.
+	const bool isWholeCollection = !arguments.input->selectionParams && filterParams.GetParamIds().isEmpty();
+
+	response.success = m_objectCollectionCompPtr->RestoreObjectSet(isWholeCollection ? nullptr : &filterParams, operationContextPtr.GetPtr());
 
 	return response;
 }
