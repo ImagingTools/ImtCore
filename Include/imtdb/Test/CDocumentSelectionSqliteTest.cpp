@@ -46,10 +46,10 @@ void CDocumentSelectionSqliteTest::cleanup()
 // Without parameters, and with parameters that have no document filter, only the active documents are selected
 void CDocumentSelectionSqliteTest::ActiveDocumentsAreSelectedByDefaultTest()
 {
-	const QByteArray activeId = InsertDocument(QStringLiteral("Water pump"), QStringLiteral("Active"));
+	const QByteArray activeId = InsertDocument(QStringLiteral("Alpha"), QStringLiteral("Active"));
 	QVERIFY(!activeId.isEmpty());
-	QVERIFY(!InsertDocument(QStringLiteral("Old pump"), QStringLiteral("Disabled")).isEmpty());
-	QVERIFY(!InsertDocument(QStringLiteral("Spare pump"), QStringLiteral("InActive")).isEmpty());
+	QVERIFY(!InsertDocument(QStringLiteral("Alpha old"), QStringLiteral("Disabled")).isEmpty());
+	QVERIFY(!InsertDocument(QStringLiteral("Alpha spare"), QStringLiteral("InActive")).isEmpty());
 
 	const QSet<QByteArray> expectedIds({activeId});
 
@@ -64,11 +64,11 @@ void CDocumentSelectionSqliteTest::ActiveDocumentsAreSelectedByDefaultTest()
 
 void CDocumentSelectionSqliteTest::DocumentFilterSelectsTheGivenStatesTest()
 {
-	const QByteArray activeId = InsertDocument(QStringLiteral("Water pump"), QStringLiteral("Active"));
-	const QByteArray disabledId = InsertDocument(QStringLiteral("Old pump"), QStringLiteral("Disabled"));
+	const QByteArray activeId = InsertDocument(QStringLiteral("Alpha"), QStringLiteral("Active"));
+	const QByteArray disabledId = InsertDocument(QStringLiteral("Alpha old"), QStringLiteral("Disabled"));
 	QVERIFY(!activeId.isEmpty());
 	QVERIFY(!disabledId.isEmpty());
-	QVERIFY(!InsertDocument(QStringLiteral("Spare pump"), QStringLiteral("InActive")).isEmpty());
+	QVERIFY(!InsertDocument(QStringLiteral("Alpha spare"), QStringLiteral("InActive")).isEmpty());
 
 	imtcol::CDocumentCollectionFilter documentFilter;
 	documentFilter.AddDocumentState(imtcol::IDocumentCollectionFilter::DS_DISABLED);
@@ -89,22 +89,22 @@ void CDocumentSelectionSqliteTest::DocumentFilterSelectsTheGivenStatesTest()
 // The text of the complex filter is searched in the fields marked for it, in any case, and among the active documents only
 void CDocumentSelectionSqliteTest::TextFilterSelectsMatchingActiveDocumentsTest()
 {
-	const QByteArray pumpId = InsertDocument(QStringLiteral("Water pump"), QStringLiteral("Active"));
-	QVERIFY(!pumpId.isEmpty());
-	QVERIFY(!InsertDocument(QStringLiteral("Gas meter"), QStringLiteral("Active")).isEmpty());
-	QVERIFY(!InsertDocument(QStringLiteral("Old pump"), QStringLiteral("Disabled")).isEmpty());
+	const QByteArray alphaId = InsertDocument(QStringLiteral("Alpha"), QStringLiteral("Active"));
+	QVERIFY(!alphaId.isEmpty());
+	QVERIFY(!InsertDocument(QStringLiteral("Beta"), QStringLiteral("Active")).isEmpty());
+	QVERIFY(!InsertDocument(QStringLiteral("Alpha old"), QStringLiteral("Disabled")).isEmpty());
 
 	imtbase::IComplexCollectionFilter::FieldInfo nameField(QByteArrayLiteral("Name"));
 	nameField.metaInfo.flags = imtbase::IComplexCollectionFilter::SO_TEXT_FILTER;
 
 	imtbase::CComplexCollectionFilter complexFilter;
 	complexFilter.SetFields({nameField});
-	complexFilter.SetTextFilter(QStringLiteral("PUMP"));
+	complexFilter.SetTextFilter(QStringLiteral("ALPHA"));
 
 	iprm::CParamsSet params;
 	params.SetEditableParameter(QByteArrayLiteral("ComplexFilter"), &complexFilter);
 
-	QCOMPARE(SelectIds(&params), QSet<QByteArray>({pumpId}));
+	QCOMPARE(SelectIds(&params), QSet<QByteArray>({alphaId}));
 	QCOMPARE(m_documentsPtr->GetElementsCount(&params), 1);
 }
 
@@ -112,8 +112,8 @@ void CDocumentSelectionSqliteTest::TextFilterSelectsMatchingActiveDocumentsTest(
 // A condition that cannot be made fails the whole selection: nothing is selected instead of all documents
 void CDocumentSelectionSqliteTest::FailingConditionFailsTheSelectionTest()
 {
-	QVERIFY(!InsertDocument(QStringLiteral("Water pump"), QStringLiteral("Active")).isEmpty());
-	QVERIFY(!InsertDocument(QStringLiteral("Gas meter"), QStringLiteral("Active")).isEmpty());
+	QVERIFY(!InsertDocument(QStringLiteral("Alpha"), QStringLiteral("Active")).isEmpty());
+	QVERIFY(!InsertDocument(QStringLiteral("Beta"), QStringLiteral("Active")).isEmpty());
 
 	// The text filter knows the scalar and the array fields only
 	imtbase::IComplexCollectionFilter::FieldInfo nameField(QByteArrayLiteral("Name"));
@@ -122,7 +122,7 @@ void CDocumentSelectionSqliteTest::FailingConditionFailsTheSelectionTest()
 
 	imtbase::CComplexCollectionFilter complexFilter;
 	complexFilter.SetFields({nameField});
-	complexFilter.SetTextFilter(QStringLiteral("pump"));
+	complexFilter.SetTextFilter(QStringLiteral("alpha"));
 
 	iprm::CParamsSet params;
 	params.SetEditableParameter(QByteArrayLiteral("ComplexFilter"), &complexFilter);
