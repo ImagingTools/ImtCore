@@ -211,6 +211,7 @@ protected:
 	virtual bool CreatePaginationQuery(int offset, int count, QByteArray& paginationQuery) const override;
 	virtual bool CreateSortQuery(const imtbase::IComplexCollectionFilter& collectionFilter, QString& sortQuery) const override;
 	virtual bool CreateTableFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const override;
+	virtual bool CreateFilterQuery(const iprm::IParamsSet& filterParams, QString& filterQuery) const override;
 	virtual bool CreateObjectIdFilterQuery(
 				const imtcol::IObjectIdFilter& objectIdFilter,
 				QString& objectIdFilterQuery,
@@ -227,6 +228,17 @@ protected:
 	virtual QByteArray GetCustomColumnsQuery() const;
 	virtual bool CreateDocumentCollectionFilterQuery(const imtcol::IDocumentCollectionFilter& documentCollectionFilter, QString& documentFilterQuery) const;
 	virtual bool CreateDocumentIdFilterQuery(const imtcol::IDocumentIdFilter& documentIdFilter, QString& documentIdFilterQuery) const;
+	/**
+		Creates the selection of the IDs of the documents of \a documentState that the removal or the restore of a set
+		takes with \a selectionParams, see CreateObjectSetSelection(): the selection of a list with the parameter of the
+		set operation IDocumentCollectionFilter::SET_OPERATION_PARAM_ID, which gives the state and refuses parameters
+		without conditions. Empty parameters make no selection.
+		\return False if no selection is made.
+	*/
+	bool CreateDocumentSetSelection(
+				const iprm::IParamsSet& selectionParams,
+				imtcol::IDocumentCollectionFilter::DocumentState documentState,
+				QString& idSelectionQuery) const;
 	bool IsArrayOperation(const QString& query, const QString& field) const;
 	bool IsSQLite() const;
 	QString GetDocumentIdTextExpression() const;

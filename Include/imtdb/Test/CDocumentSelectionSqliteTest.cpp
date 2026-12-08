@@ -237,6 +237,92 @@ void CDocumentSelectionSqliteTest::ObjectIdAndDocumentIdFiltersApplyTogetherTest
 }
 
 
+void CDocumentSelectionSqliteTest::RemovalOfASetTakesTheListedDocumentsOnlyTest()
+{
+	const QByteArray alphaId = InsertDocument(QStringLiteral("Alpha"), QStringLiteral("Active"));
+	const QByteArray betaId = InsertDocument(QStringLiteral("Beta"), QStringLiteral("Active"));
+	QVERIFY(!alphaId.isEmpty());
+	QVERIFY(!betaId.isEmpty());
+
+	imtcol::CObjectIdFilter objectIdFilter;
+	objectIdFilter.SetObjectIds({alphaId});
+	objectIdFilter.SetConditionType(imtcol::IObjectIdFilter::CT_IN);
+
+	iprm::CParamsSet params;
+	params.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, &objectIdFilter);
+
+	QVERIFY(m_documentsPtr->RemoveElementSet(&params));
+	QCOMPARE(SelectIds(nullptr), QSet<QByteArray>({betaId}));
+}
+
+
+/**
+	Parameters that select nothing beyond the active documents, an empty set or a complex filter without conditions
+	beside a document filter of the active state, do not stand for all documents: only no parameters do.
+*/
+void CDocumentSelectionSqliteTest::RemovalOfASetWithoutConditionsIsRefusedTest()
+{
+	QVERIFY(!InsertDocument(QStringLiteral("Alpha"), QStringLiteral("Active")).isEmpty());
+	QVERIFY(!InsertDocument(QStringLiteral("Beta"), QStringLiteral("Active")).isEmpty());
+
+	const iprm::CParamsSet emptyParams;
+	QVERIFY(!m_documentsPtr->RemoveElementSet(&emptyParams));
+	QCOMPARE(m_documentsPtr->GetElementsCount(), 2);
+
+	imtbase::CComplexCollectionFilter complexFilter;
+	imtcol::CDocumentCollectionFilter documentFilter;
+	documentFilter.AddDocumentState(imtcol::IDocumentCollectionFilter::DS_ACTIVE);
+
+	iprm::CParamsSet params;
+	params.SetEditableParameter(QByteArrayLiteral("ComplexFilter"), &complexFilter);
+	params.SetEditableParameter(QByteArrayLiteral("DocumentFilter"), &documentFilter);
+
+	QVERIFY(!m_documentsPtr->RemoveElementSet(&params));
+	QCOMPARE(m_documentsPtr->GetElementsCount(), 2);
+}
+
+
+// The restore takes the removed documents that the filter of the list selects, without a document filter of the client
+void CDocumentSelectionSqliteTest::RestoreOfASetTakesTheSelectedDocumentsOnlyTest()
+{
+	const QByteArray alphaId = InsertDocument(QStringLiteral("Alpha"), QStringLiteral("Disabled"));
+	const QByteArray betaId = InsertDocument(QStringLiteral("Beta"), QStringLiteral("Disabled"));
+	QVERIFY(!alphaId.isEmpty());
+	QVERIFY(!betaId.isEmpty());
+
+	imtbase::IComplexCollectionFilter::FieldInfo nameField(QByteArrayLiteral("Name"));
+	nameField.metaInfo.flags = imtbase::IComplexCollectionFilter::SO_TEXT_FILTER;
+
+	imtbase::CComplexCollectionFilter complexFilter;
+	complexFilter.SetFields({nameField});
+	complexFilter.SetTextFilter(QStringLiteral("alpha"));
+
+	iprm::CParamsSet params;
+	params.SetEditableParameter(QByteArrayLiteral("ComplexFilter"), &complexFilter);
+
+	QVERIFY(m_documentsPtr->RestoreObjectSet(&params));
+	QCOMPARE(SelectIds(nullptr), QSet<QByteArray>({alphaId}));
+}
+
+
+// A filter without conditions does not stand for all removed documents, also not with a document filter of the client
+void CDocumentSelectionSqliteTest::RestoreOfASetWithoutConditionsIsRefusedTest()
+{
+	QVERIFY(!InsertDocument(QStringLiteral("Alpha"), QStringLiteral("Disabled")).isEmpty());
+
+	imtbase::CComplexCollectionFilter complexFilter;
+	imtcol::CDocumentCollectionFilter documentFilter;
+	documentFilter.AddDocumentState(imtcol::IDocumentCollectionFilter::DS_DISABLED);
+
+	iprm::CParamsSet params;
+	params.SetEditableParameter(QByteArrayLiteral("ComplexFilter"), &complexFilter);
+	params.SetEditableParameter(QByteArrayLiteral("DocumentFilter"), &documentFilter);
+
+	QVERIFY(!m_documentsPtr->RestoreObjectSet(&params));
+	QCOMPARE(m_documentsPtr->GetElementsCount(), 0);
+}
+
+
 // private methods
 
 QByteArray CDocumentSelectionSqliteTest::InsertDocument(const QString& name, const QString& state) const

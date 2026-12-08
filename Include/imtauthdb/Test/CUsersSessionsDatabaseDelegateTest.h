@@ -35,6 +35,7 @@ private slots:
 	void TimeFilterSelectsByCreationDateTest();
 	void ConditionsApplyTogetherTest();
 	void ComplexFilterWithoutConditionsSelectsAllTest();
+	void SetOperationMakesNoSelectionTest();
 
 private:
 	QString SelectionQuery(const iprm::IParamsSet* paramsPtr) const;

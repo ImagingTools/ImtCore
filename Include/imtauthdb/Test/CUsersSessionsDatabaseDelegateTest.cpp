@@ -10,6 +10,7 @@
 // ImtCore includes
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtbase/CTimeFilterParam.h>
+#include <imtcol/CDocumentCollectionFilter.h>
 #include <imtcol/CObjectIdFilter.h>
 
 
@@ -151,6 +152,22 @@ void CUsersSessionsDatabaseDelegateTest::ComplexFilterWithoutConditionsSelectsAl
 	params.SetEditableParameter(QByteArrayLiteral("ComplexFilter"), &complexFilter);
 
 	QCOMPARE(SelectionQuery(&params), QStringLiteral(R"(SELECT * FROM "UserSessions"   )"));
+}
+
+
+/**
+	The sessions are no documents and are not removed as a set: the objects of a set operation are not selected, so the
+	collection controller refuses the removal before its checks.
+*/
+void CUsersSessionsDatabaseDelegateTest::SetOperationMakesNoSelectionTest()
+{
+	imtcol::CDocumentCollectionFilter setOperationFilter;
+	setOperationFilter.AddDocumentState(imtcol::IDocumentCollectionFilter::DS_ACTIVE);
+
+	iprm::CParamsSet params;
+	params.SetEditableParameter(imtcol::IDocumentCollectionFilter::SET_OPERATION_PARAM_ID, &setOperationFilter);
+
+	QVERIFY(SelectionQuery(&params).isEmpty());
 }
 
 

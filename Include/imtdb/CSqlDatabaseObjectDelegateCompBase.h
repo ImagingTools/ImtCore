@@ -125,12 +125,22 @@ protected:
 		The WHERE clause of a selection: the conditions of CreateTableFilterConditions(), of the object ID filter, of the
 		complex filter and of CreateAdditionalFiltersQuery(), joined with AND. Fails when one of them cannot be made, so
 		that a selection is never wider than asked for. A delegate adds its conditions in CreateAdditionalFiltersQuery()
-		instead of overriding this method.
+		instead of overriding this method; only a delegate of another kind of table overrides it.
 	*/
 	virtual bool CreateFilterQuery(const iprm::IParamsSet& filterParams, QString& filterQuery) const;
 	/**
-		The conditions that the kind of table defines. A plain table has none; the document table adds the conditions of the
-		documents (state, organization, ...).
+		Creates the selection of \a idColumn of the objects that the collection selects for a list with
+		\a selectionParams, for the removal or the restore of a set.
+		\return False if no selection is made.
+	*/
+	bool CreateObjectSetSelection(
+				const iprm::IParamsSet& selectionParams,
+				const QString& idColumn,
+				QString& idSelectionQuery) const;
+	/**
+		The conditions that the kind of table defines. A plain table has none, and fails the parameter of a set operation
+		IDocumentCollectionFilter::SET_OPERATION_PARAM_ID; the document table adds the conditions of the documents (state,
+		organization, ...).
 		Only a delegate of another kind of table overrides it: a delegate of a single table uses CreateAdditionalFiltersQuery().
 	*/
 	virtual bool CreateTableFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const;

@@ -18,6 +18,7 @@
 
 // ImtCore includes
 #include <imtbase/imtbase.h>
+#include <imtcol/IDocumentCollectionFilter.h>
 #include <imtdb/CComplexCollectionFilterConverter.h>
 #include <imtdb/CTagFilterSqlBuilder.h>
 #include <imtdb/imtdb.h>
@@ -523,9 +524,37 @@ bool CSqlDatabaseObjectDelegateCompBase::CreateFilterQuery(const iprm::IParamsSe
 }
 
 
-bool CSqlDatabaseObjectDelegateCompBase::CreateTableFilterConditions(const iprm::IParamsSet& /*filterParams*/, QStringList& /*conditions*/) const
+bool CSqlDatabaseObjectDelegateCompBase::CreateObjectSetSelection(
+			const iprm::IParamsSet& selectionParams,
+			const QString& idColumn,
+			QString& idSelectionQuery) const
 {
+	idSelectionQuery.clear();
+
+	QString filterQuery;
+	if (!CreateFilterQuery(selectionParams, filterQuery)){
+		return false;
+	}
+
+	const QString baseSelectionQuery = CreateBaseSelectionQuery(selectionParams);
+	if (baseSelectionQuery.isEmpty()){
+		return false;
+	}
+
+	idSelectionQuery = QStringLiteral(R"(SELECT selection."%1" FROM (%2 %3) AS selection)")
+				.arg(
+							/*1*/ idColumn,
+							/*2*/ baseSelectionQuery,
+							/*3*/ filterQuery);
+
 	return true;
+}
+
+
+bool CSqlDatabaseObjectDelegateCompBase::CreateTableFilterConditions(const iprm::IParamsSet& filterParams, QStringList& /*conditions*/) const
+{
+	// A plain table has no documents that a set operation takes.
+	return !filterParams.GetParamIds().contains(imtcol::IDocumentCollectionFilter::SET_OPERATION_PARAM_ID);
 }
 
 
