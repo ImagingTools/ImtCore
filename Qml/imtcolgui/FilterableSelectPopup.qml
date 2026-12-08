@@ -515,9 +515,7 @@ PopupView {
 			root.dataProvider.clearSelection()
 			return
 		}
-		// When removing, toggleItem only needs the ID (item is already selected,
-		// so __removeFromSelection uses only the ID, not the item object)
-		root.dataProvider.toggleItem(String(itemId), null)
+		root.dataProvider.deselectItem(String(itemId))
 	}
 
 	// A partially selected item becomes fully selected, any other one is removed from the selection.

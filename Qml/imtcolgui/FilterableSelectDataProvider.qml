@@ -269,7 +269,7 @@ QtObject {
 
 	/*!
 		Toggles the selection state of an item.
-		In multiSelect mode: adds if not selected, removes if selected.
+		In multiSelect mode: adds if not selected, makes partial selections full, otherwise removes.
 		In single-select mode: replaces the selection.
 		\param id Item ID.
 		\param item Full normalized item object { id, title, ... } for the data cache.
@@ -294,6 +294,19 @@ QtObject {
 		else {
 			root.setSingleSelection(sid, item)
 		}
+	}
+
+	/*!
+		Removes an item from the selection, including a partial selection.
+		\param id Item ID.
+	*/
+	function deselectItem(id){
+		var sid = String(id || "")
+		if (!root.isItemSelected(sid)){
+			return
+		}
+
+		__removeFromSelection(sid)
 	}
 
 	/*!
