@@ -110,7 +110,7 @@ def ping(sock):
 def closed_without_data(sock):
     try:
         data = sock.recv(1)
-    except ConnectionResetError:
+    except ConnectionError:  # Windows may report an abort instead of a reset
         return
     require(data == b'', f'expected close without acknowledgement, got {data!r}')
 

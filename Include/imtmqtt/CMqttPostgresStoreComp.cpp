@@ -2,6 +2,7 @@
 #include <imtmqtt/CMqttPostgresStoreComp.h>
 #include <imtmqtt/CMqttTopicFilter.h>
 #include <QtCore/QHash>
+#include <QtCore/QSet>
 #include <QtCore/QMutex>
 #include <QtCore/QThread>
 #include <QtCore/QUuid>
@@ -217,6 +218,158 @@ static bool WriteRetained(QSqlQuery& query, const CMqttMessage& message)
 	return statement->exec() && (remove || statement->numRowsAffected() == 1);
 }
 
+static bool CompleteIncoming(QSqlQuery& query, const QByteArray& eventId)
+{
+	QSqlQuery* const statement = Statement(query, QStringLiteral("DELETE FROM mqtt.incoming_events WHERE event_id=?"));
+	if(statement == nullptr) return false;
+	statement->addBindValue(eventId);
+	return statement->exec() && statement->numRowsAffected() == 1;
+}
+
+static bool ResetIncoming(QSqlQuery& query, const QByteArray& clientId)
+{
+	QSqlQuery* const statement = Statement(query, QStringLiteral("DELETE FROM mqtt.incoming_events WHERE client_id_hash=sha256(CAST(? AS bytea)) AND client_id=?"));
+	if(statement == nullptr) return false;
+	statement->addBindValue(clientId);
+	statement->addBindValue(clientId);
+	return statement->exec();
+}
+
+static bool InsertWill(QSqlQuery& query, const QByteArray& willId, const QByteArray& record)
+{
+	QSqlQuery* const statement = Statement(query, QStringLiteral("INSERT INTO mqtt.pending_wills(event_id,record) VALUES (?,?)"));
+	if(statement == nullptr) return false;
+	statement->addBindValue(willId);
+	statement->addBindValue(record);
+	return statement->exec();
+}
+
+static bool WriteHeartbeat(QSqlQuery& query, qint64 heartbeat)
+{
+	QSqlQuery* const statement = Statement(query, QStringLiteral("INSERT INTO mqtt.broker_state(singleton,heartbeat_ms) VALUES (true,?) ON CONFLICT(singleton) DO UPDATE SET heartbeat_ms=EXCLUDED.heartbeat_ms"));
+	if(statement == nullptr) return false;
+	statement->addBindValue(heartbeat);
+	return statement->exec();
+}
+
+// False only on an SQL error. A refused reservation (another fingerprint or client ID for the key) leaves eventId empty.
+static bool ReserveIncoming(QSqlQuery& query, const QByteArray& clientId, quint16 packetId, const QByteArray& fingerprint, QByteArray& eventId)
+{
+	eventId.clear();
+	QSqlQuery* const statement = Statement(query, QStringLiteral("INSERT INTO mqtt.incoming_events(client_id,packet_id,fingerprint,event_id) VALUES (?,?,?,?) "
+		"ON CONFLICT(client_id_hash,packet_id) DO UPDATE SET fingerprint=mqtt.incoming_events.fingerprint "
+		"WHERE mqtt.incoming_events.client_id=EXCLUDED.client_id AND mqtt.incoming_events.fingerprint=EXCLUDED.fingerprint RETURNING event_id"));
+	if(statement == nullptr) return false;
+	statement->addBindValue(clientId);
+	statement->addBindValue(int(packetId));
+	statement->addBindValue(fingerprint);
+	statement->addBindValue(QUuid::createUuid().toRfc4122());
+	if(!statement->exec()) return false;
+	if(statement->next()){
+		const QByteArray reserved = statement->value(0).toByteArray();
+		if(reserved.size() == 16) eventId = reserved;
+	}
+	return true;
+}
+
+static bool HasWork(const IMqttSessionStore::Change& change)
+{
+	using Change = IMqttSessionStore::Change;
+	if(change.kind == Change::CK_SESSIONS || change.kind == Change::CK_PUBLICATION){
+		return !change.sessions.isEmpty() || change.hasRetained || !change.removeWillId.isEmpty() || !change.completeIncomingId.isEmpty();
+	}
+	return true;
+}
+
+// Applies the changes in their order in one transaction, skipping writes that a later write of the same batch replaces:
+// - a retained topic and the heartbeat are written only by their last change;
+// - a session snapshot is skipped if a later change writes the snapshot of the same session and no change in between
+//   deletes the session or reserves an incoming event of it: mqtt.incoming_events references mqtt.sessions, and its
+//   rows are deleted with the session.
+static bool ApplyChanges(QSqlDatabase& db, QList<IMqttSessionStore::Change>& changes)
+{
+	using Change = IMqttSessionStore::Change;
+	QHash<QByteArray, int> lastRetained;
+	int lastHeartbeat = -1;
+	std::vector<QSet<QByteArray>> skippedSessions(changes.size());
+	{
+		// Sessions whose snapshot a later change writes, with nothing in between that depends on the row.
+		QSet<QByteArray> superseded;
+		auto write = [&](int i, const QByteArray& clientId){
+			if(superseded.contains(clientId)) skippedSessions[i].insert(clientId);
+			else superseded.insert(clientId);
+		};
+		for(int i = int(changes.size()) - 1; i >= 0; --i){
+			const Change& change = changes[i];
+			switch(change.kind){
+			case Change::CK_SESSIONS:
+			case Change::CK_PUBLICATION:
+				for(auto it = change.sessions.cbegin(); it != change.sessions.cend(); ++it) write(i, it.key());
+				if(change.hasRetained && !lastRetained.contains(change.retained.GetTopic())) lastRetained.insert(change.retained.GetTopic(), i);
+				break;
+			case Change::CK_CONNECTION:
+				if(change.connection.snapshot.isEmpty()) superseded.remove(change.connection.clientId);
+				else write(i, change.connection.clientId);
+				break;
+			case Change::CK_REMOVE_SESSION:
+			case Change::CK_INCOMING_EVENT:
+				superseded.remove(change.clientId);
+				break;
+			case Change::CK_HEARTBEAT:
+				if(lastHeartbeat < 0) lastHeartbeat = i;
+				break;
+			}
+		}
+	}
+	if(!db.transaction()) return false;
+	bool ok = true;
+	{
+		QSqlQuery query(db);
+		for(int i = 0; ok && i < changes.size(); ++i){
+			Change& change = changes[i];
+			switch(change.kind){
+			case Change::CK_SESSIONS:
+			case Change::CK_PUBLICATION:
+				if(change.hasRetained && lastRetained.value(change.retained.GetTopic()) == i) ok = WriteRetained(query, change.retained);
+				for(auto it = change.sessions.cbegin(); ok && it != change.sessions.cend(); ++it){
+					if(!skippedSessions[i].contains(it.key())) ok = WriteSession(query, it.key(), it.value());
+				}
+				if(ok && !change.removeWillId.isEmpty()) ok = DeleteWill(query, change.removeWillId);
+				if(ok && !change.completeIncomingId.isEmpty()) ok = CompleteIncoming(query, change.completeIncomingId);
+				break;
+			case Change::CK_CONNECTION: {
+				const auto& connection = change.connection;
+				if(connection.snapshot.isEmpty()) ok = DeleteSession(query, connection.clientId);
+				else if(!skippedSessions[i].contains(connection.clientId)) ok = WriteSession(query, connection.clientId, connection.snapshot);
+				if(ok && connection.resetIncoming && !connection.snapshot.isEmpty()) ok = ResetIncoming(query, connection.clientId);
+				if(ok && !connection.removeWillId.isEmpty()) ok = DeleteWill(query, connection.removeWillId);
+				if(ok && !connection.willId.isEmpty()) ok = InsertWill(query, connection.willId, connection.willRecord);
+				break;
+			}
+			case Change::CK_REMOVE_SESSION:
+				ok = DeleteSession(query, change.clientId);
+				break;
+			case Change::CK_HEARTBEAT:
+				if(i == lastHeartbeat) ok = WriteHeartbeat(query, change.heartbeatMs);
+				break;
+			case Change::CK_INCOMING_EVENT:
+				if(change.clientId.isEmpty() || change.packetId == 0 || change.fingerprint.size() != 32){
+					change.eventId.clear();
+				}
+				else{
+					ok = ReserveIncoming(query, change.clientId, change.packetId, change.fingerprint, change.eventId);
+				}
+				break;
+			}
+		}
+	}
+	if(ok && db.commit()) return true;
+	db.rollback();
+	// Nothing of the batch is reserved.
+	for(auto& change : changes) change.eventId.clear();
+	return false;
+}
+
 bool CMqttPostgresStoreComp::LoadSessions(QHash<QByteArray, QByteArray>& sessions)
 {
 	QHash<QByteArray, QByteArray> loaded;
@@ -245,28 +398,29 @@ bool CMqttPostgresStoreComp::SupportsAtomicPublication() const { return true; }
 
 bool CMqttPostgresStoreComp::CommitPublication(const QHash<QByteArray, QByteArray>& sessions, const CMqttMessage* retained, const QByteArray& removeWillId, const QByteArray& completeIncomingId)
 {
-	if(sessions.isEmpty() && !retained && removeWillId.isEmpty() && completeIncomingId.isEmpty()) return true;
-	return m_dataPtr->Run([&](QSqlDatabase& db){
-		if(!db.transaction()) return false;
-		bool ok = true;
-		{
-			QSqlQuery query(db);
-			if(retained) ok = WriteRetained(query, *retained);
-			for(auto it = sessions.cbegin(); ok && it != sessions.cend(); ++it) ok = WriteSession(query, it.key(), it.value());
-			if(ok && !removeWillId.isEmpty()) ok = DeleteWill(query, removeWillId);
-			if(ok && !completeIncomingId.isEmpty()){
-				QSqlQuery* const statement = Statement(query, QStringLiteral("DELETE FROM mqtt.incoming_events WHERE event_id=?"));
-				ok = statement != nullptr;
-				if(ok){
-					statement->addBindValue(completeIncomingId);
-					ok = statement->exec() && statement->numRowsAffected() == 1;
-				}
-			}
+	QList<Change> changes(1);
+	Change& change = changes.first();
+	change.kind = Change::CK_PUBLICATION;
+	change.sessions = sessions;
+	change.hasRetained = retained != nullptr;
+	if(retained) change.retained = *retained;
+	change.removeWillId = removeWillId;
+	change.completeIncomingId = completeIncomingId;
+	return CommitChanges(changes);
+}
+
+bool CMqttPostgresStoreComp::CommitChanges(QList<Change>& changes)
+{
+	bool hasWork = false;
+	for(const auto& change : changes){
+		if(change.kind == Change::CK_CONNECTION &&
+					(change.connection.clientId.isEmpty() || change.connection.willId.isEmpty() != change.connection.willRecord.isEmpty())){
+			return false;
 		}
-		if(ok && db.commit()) return true;
-		db.rollback();
-		return false;
-	});
+		hasWork = hasWork || HasWork(change);
+	}
+	if(!hasWork) return true;
+	return m_dataPtr->Run([&](QSqlDatabase& db){ return ApplyChanges(db, changes); });
 }
 
 bool CMqttPostgresStoreComp::RemoveSession(const QByteArray& clientId)
@@ -299,47 +453,17 @@ bool CMqttPostgresStoreComp::LoadRecovery(QHash<QByteArray, QByteArray>& wills, 
 
 bool CMqttPostgresStoreComp::CommitConnection(const ConnectionChange& change)
 {
-	if(change.clientId.isEmpty() || change.willId.isEmpty() != change.willRecord.isEmpty()) return false;
-	return m_dataPtr->Run([&](QSqlDatabase& db){
-		if(!db.transaction()) return false;
-		bool ok;
-		{
-			QSqlQuery query(db);
-			ok = change.snapshot.isEmpty() ? DeleteSession(query, change.clientId) : WriteSession(query, change.clientId, change.snapshot);
-			if(ok && change.resetIncoming && !change.snapshot.isEmpty()){
-				QSqlQuery* const statement = Statement(query, QStringLiteral("DELETE FROM mqtt.incoming_events WHERE client_id_hash=sha256(CAST(? AS bytea)) AND client_id=?"));
-				ok = statement != nullptr;
-				if(ok){
-					statement->addBindValue(change.clientId);
-					statement->addBindValue(change.clientId);
-					ok = statement->exec();
-				}
-			}
-			if(ok && !change.removeWillId.isEmpty()) ok = DeleteWill(query, change.removeWillId);
-			if(ok && !change.willId.isEmpty()){
-				QSqlQuery* const statement = Statement(query, QStringLiteral("INSERT INTO mqtt.pending_wills(event_id,record) VALUES (?,?)"));
-				ok = statement != nullptr;
-				if(ok){
-					statement->addBindValue(change.willId);
-					statement->addBindValue(change.willRecord);
-					ok = statement->exec();
-				}
-			}
-		}
-		if(ok && db.commit()) return true;
-		db.rollback();
-		return false;
-	});
+	QList<Change> changes(1);
+	changes.first().kind = Change::CK_CONNECTION;
+	changes.first().connection = change;
+	return CommitChanges(changes);
 }
 
 bool CMqttPostgresStoreComp::SaveHeartbeat(qint64 heartbeat)
 {
 	return m_dataPtr->Run([&](QSqlDatabase& db){
 		QSqlQuery query(db);
-		QSqlQuery* const statement = Statement(query, QStringLiteral("INSERT INTO mqtt.broker_state(singleton,heartbeat_ms) VALUES (true,?) ON CONFLICT(singleton) DO UPDATE SET heartbeat_ms=EXCLUDED.heartbeat_ms"));
-		if(statement == nullptr) return false;
-		statement->addBindValue(heartbeat);
-		return statement->exec();
+		return WriteHeartbeat(query, heartbeat);
 	});
 }
 
@@ -357,17 +481,7 @@ bool CMqttPostgresStoreComp::BeginIncomingEvent(const QByteArray& clientId, quin
 	QByteArray reserved;
 	if(!m_dataPtr->Run([&](QSqlDatabase& db){
 		QSqlQuery query(db);
-		QSqlQuery* const statement = Statement(query, QStringLiteral("INSERT INTO mqtt.incoming_events(client_id,packet_id,fingerprint,event_id) VALUES (?,?,?,?) "
-			"ON CONFLICT(client_id_hash,packet_id) DO UPDATE SET fingerprint=mqtt.incoming_events.fingerprint "
-			"WHERE mqtt.incoming_events.client_id=EXCLUDED.client_id AND mqtt.incoming_events.fingerprint=EXCLUDED.fingerprint RETURNING event_id"));
-		if(statement == nullptr) return false;
-		statement->addBindValue(clientId);
-		statement->addBindValue(int(packetId));
-		statement->addBindValue(fingerprint);
-		statement->addBindValue(QUuid::createUuid().toRfc4122());
-		if(!statement->exec() || !statement->next()) return false;
-		reserved = statement->value(0).toByteArray();
-		return reserved.size() == 16;
+		return ReserveIncoming(query, clientId, packetId, fingerprint, reserved) && reserved.size() == 16;
 	})) return false;
 	eventId = reserved;
 	return true;

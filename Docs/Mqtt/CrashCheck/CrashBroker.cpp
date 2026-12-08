@@ -6,6 +6,7 @@
 #include <QtCore/QThread>
 #include <QtCore/QUuid>
 #include <QtCore/QVariant>
+#include <memory>
 #include <QtSql/QSqlDatabase>
 #include <QtSql/QSqlQuery>
 #include <icomp/TSimComponentWrap.h>
@@ -78,6 +79,22 @@ public:
         if(retained && retained->GetTopic() == qgetenv("MQTT_CRASHCHECK_FAIL_AFTER_PUBLICATION")) return false;
         return true;
     }
+    // The broker commits through this group commit; the barriers above apply to the changes of the batch.
+    bool CommitChanges(QList<Change>& changes) override
+    {
+        if(!m_store.CommitChanges(changes)) return false;
+        bool failAfterCommit = false;
+        for(const auto& change : changes){
+            if(change.kind == Change::CK_CONNECTION && !change.connection.snapshot.isEmpty() &&
+               change.connection.clientId == qgetenv("MQTT_CRASHCHECK_PAUSE_CONNECT_ID")) Pause("CONNECT_COMMITTED");
+            if(change.kind == Change::CK_PUBLICATION && change.hasRetained){
+                const auto topic = change.retained.GetTopic();
+                if(topic == qgetenv("MQTT_CRASHCHECK_PAUSE_PUBLICATION_TOPIC")) Pause("PUBLICATION_COMMITTED");
+                if(topic == qgetenv("MQTT_CRASHCHECK_FAIL_AFTER_PUBLICATION")) failAfterCommit = true;
+            }
+        }
+        return !failAfterCommit;
+    }
 private:
     static void Pause(const char* marker)
     {
@@ -98,8 +115,23 @@ public:
     }
     SinkResult ProcessMessageOnce(const QByteArray& id, const CMqttClientInfo&, const CMqttMessage& message) const override
     {
-        CCrashCheckDatabase conn;
-        if(id.size() != 16 || !conn.Open() || !conn.db.transaction()) return SR_FAILED;
+        // Load measurement only: keep one connection per worker thread, so that the measurement is not dominated
+        // by a new database connection per message (a new server process on Windows).
+        static const bool reuse = qgetenv("MQTT_CRASHCHECK_REUSE_SINK") == "YES";
+        if(!reuse){
+            CCrashCheckDatabase conn;
+            return Process(conn, id, message);
+        }
+        thread_local std::unique_ptr<CCrashCheckDatabase> cached;
+        if(!cached) cached = std::make_unique<CCrashCheckDatabase>();
+        const SinkResult result = Process(*cached, id, message);
+        if(result == SR_FAILED) cached.reset();
+        return result;
+    }
+private:
+    static SinkResult Process(CCrashCheckDatabase& conn, const QByteArray& id, const CMqttMessage& message)
+    {
+        if(id.size() != 16 || (!conn.db.isOpen() && !conn.Open()) || !conn.db.transaction()) return SR_FAILED;
         QSqlQuery query(conn.db);
         if(!query.prepare("INSERT INTO mqtt_crashcheck.receipts(event_id, topic, payload) VALUES (?,?,?) ON CONFLICT(event_id) DO NOTHING RETURNING event_id")) return SR_FAILED;
         query.addBindValue(id);

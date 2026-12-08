@@ -35,13 +35,13 @@ class ProxyTests(unittest.TestCase):
                         proxy.cut()
                         try:
                             self.assertEqual(first.recv(1), b'')
-                        except ConnectionResetError:
+                        except ConnectionError:  # Windows reports a cut stream as reset or aborted
                             pass
                     with socket.create_connection(('127.0.0.1', proxy.port), timeout=3) as blocked:
                         try:
                             blocked.sendall(b'blocked')
                             self.assertEqual(blocked.recv(1), b'')
-                        except (ConnectionResetError, BrokenPipeError):
+                        except ConnectionError:
                             pass
                     proxy.heal()
                     with socket.create_connection(('127.0.0.1', proxy.port), timeout=3) as recovered:

@@ -21,6 +21,12 @@ struct CMqttSession::Data
 		bool released = false;
 		std::list<quint16>::iterator order;
 	};
+	struct Queued
+	{
+		CMqttMessage message;
+		// Commit ticket of the change that queued the message; 0 if it does not wait for a commit.
+		quint64 ticket = 0;
+	};
 	bool online = false;
 	qint64 offlineSince = QDateTime::currentMSecsSinceEpoch();
 	QHash<QByteArray, int> subscriptions;
@@ -29,7 +35,7 @@ struct CMqttSession::Data
 	int maxInflight = 1;
 	int maxQueued = 1;
 	quint16 nextId = 1;
-	QQueue<CMqttMessage> queue;
+	QQueue<Queued> queue;
 	QHash<quint16, Inflight> inflight;
 	std::list<quint16> sendingOrder;
 	std::list<quint16> releaseOrder;
@@ -76,11 +82,11 @@ void CMqttSession::SetOnline(bool isOnline)
 	m_dataPtr->offlineSince = isOnline ? 0 : QDateTime::currentMSecsSinceEpoch();
 	if(!isOnline){
 		// Pending QoS 0 deliveries are not stored for an offline client.
-		QQueue<CMqttMessage> stored;
+		QQueue<Data::Queued> stored;
 		while(!m_dataPtr->queue.isEmpty()){
-			const auto message = m_dataPtr->queue.dequeue();
-			if(message.GetQos() != 0){
-				stored.enqueue(message);
+			auto queued = m_dataPtr->queue.dequeue();
+			if(queued.message.GetQos() != 0){
+				stored.enqueue(std::move(queued));
 			}
 		}
 		m_dataPtr->queue.swap(stored);
@@ -137,7 +143,7 @@ void CMqttSession::ClearWill()
 	m_dataPtr->hasWill = false;
 }
 
-CMqttSession::EnqueueResult CMqttSession::EnqueueMessage(const CMqttMessage& message)
+CMqttSession::EnqueueResult CMqttSession::EnqueueMessage(const CMqttMessage& message, quint64 commitTicket)
 {
 	QMutexLocker locker(&m_mutex);
 	if(!m_dataPtr->online && message.GetQos() == 0){
@@ -146,11 +152,11 @@ CMqttSession::EnqueueResult CMqttSession::EnqueueMessage(const CMqttMessage& mes
 	if(m_dataPtr->queue.size() >= m_dataPtr->maxQueued){
 		return ER_DROPPED_QUEUE_FULL;
 	}
-	m_dataPtr->queue.enqueue(message);
+	m_dataPtr->queue.enqueue(Data::Queued{message, commitTicket});
 	return ER_QUEUED;
 }
 
-QList<CMqttSession::OutgoingMessage> CMqttSession::TakeMessagesToSend()
+QList<CMqttSession::OutgoingMessage> CMqttSession::TakeMessagesToSend(quint64 committedTicket)
 {
 	QMutexLocker locker(&m_mutex);
 	QList<OutgoingMessage> result;
@@ -158,7 +164,12 @@ QList<CMqttSession::OutgoingMessage> CMqttSession::TakeMessagesToSend()
 		return result;
 	}
 	while(!m_dataPtr->queue.isEmpty()){
-		const CMqttMessage& message = m_dataPtr->queue.head();
+		const Data::Queued& queued = m_dataPtr->queue.head();
+		if(queued.ticket > committedTicket){
+			// Not durable yet; the broker wakes the connection after the commit.
+			break;
+		}
+		const CMqttMessage& message = queued.message;
 		OutgoingMessage outgoing;
 		if(message.GetQos() != 0){
 			if(m_dataPtr->inflight.size() >= m_dataPtr->maxInflight){
@@ -169,7 +180,7 @@ QList<CMqttSession::OutgoingMessage> CMqttSession::TakeMessagesToSend()
 				break;
 			}
 		}
-		outgoing.message = m_dataPtr->queue.dequeue();
+		outgoing.message = m_dataPtr->queue.dequeue().message;
 		if(outgoing.packetId){
 			m_dataPtr->sendingOrder.push_back(outgoing.packetId);
 			auto pos = m_dataPtr->sendingOrder.end();
@@ -302,9 +313,9 @@ QByteArray CMqttSession::SaveSnapshot() const
 		out << it.key() << qint32(it.value());
 	}
 	quint32 queued = 0;
-	for(const auto& message : m_dataPtr->queue) if(message.GetQos() != 0) ++queued;
+	for(const auto& item : m_dataPtr->queue) if(item.message.GetQos() != 0) ++queued;
 	out << queued;
-	for(const auto& message : m_dataPtr->queue) if(message.GetQos() != 0) writeMessage(message);
+	for(const auto& item : m_dataPtr->queue) if(item.message.GetQos() != 0) writeMessage(item.message);
 	auto writeInflight = [&](const std::list<quint16>& order){
 		out << quint32(order.size());
 		for(auto id : order){
@@ -367,7 +378,8 @@ bool CMqttSession::RestoreSnapshot(const QByteArray& snapshot, qint64 interrupte
 	for(quint32 i = 0; i < count; ++i){
 		CMqttMessage message;
 		if(!readMessage(message)) return false;
-		data->queue.enqueue(message);
+		// A stored message is durable already.
+		data->queue.enqueue(Data::Queued{message, 0});
 	}
 	auto readInflight = [&](std::list<quint16>& order, bool released){
 		quint32 size = 0;

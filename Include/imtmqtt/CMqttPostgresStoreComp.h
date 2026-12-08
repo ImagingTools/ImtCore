@@ -36,6 +36,8 @@ public:
 	bool SupportsCrashRecovery() const override;
 	bool LoadRecovery(QHash<QByteArray, QByteArray>& wills, qint64& heartbeat) override;
 	bool CommitConnection(const ConnectionChange& change) override;
+	// The whole batch in one transaction (group commit of the broker).
+	bool CommitChanges(QList<Change>& changes) override;
 	bool SaveHeartbeat(qint64 heartbeat) override;
 	bool RemoveWill(const QByteArray& willId) override;
 	bool SupportsDurableIncomingEvents() const override;

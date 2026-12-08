@@ -11,6 +11,7 @@
 #include <QtCore/QUuid>
 #include <QtNetwork/QTcpSocket>
 
+#include <imtmqtt/CMqttCommitSequencer.h>
 #include <imtmqtt/CMqttConnectPacket.h>
 #include <imtmqtt/CMqttConnection.h>
 #include <imtmqtt/CMqttListener.h>
@@ -82,39 +83,83 @@ struct CMqttBroker::Data
 
 	bool HasRecoveryStore() const { return store && store->SupportsCrashRecovery(); }
 
-	bool CommitConnection(const CMqttSession& session, const QByteArray& willId = {},
+	// Durable changes. The Submit*() methods are called with the registry locked: they take the snapshots and
+	// append the change to the sequencer, so the ticket order is the order of the in-memory state. They set the
+	// ticket only if there is something to commit and return false on an immediate failure. The caller waits for
+	// the ticket with Await() after unlocking the registry, and acknowledges nothing before that.
+	CMqttCommitSequencer sequencer;
+	// Retained publications that are submitted and maybe not committed yet: a subscription must see them although
+	// the retained store does not have them yet. Topic -> message and ticket.
+	QHash<QByteArray, QPair<CMqttMessage, quint64>> uncommittedRetained;
+
+	bool SubmitConnection(const CMqttSession& session, quint64& ticket, const QByteArray& willId = {},
 			const QByteArray& willRecord = {}, const QByteArray& removeWillId = {}, bool resetIncoming = false)
 	{
-		if(!HasRecoveryStore()) return Save(session);
+		if(!HasRecoveryStore()) return SubmitSave(session, ticket);
 		if(persistenceFailed) return false;
-		IMqttSessionStore::ConnectionChange change;
-		change.clientId = session.GetClientId();
+		IMqttSessionStore::Change change;
+		change.kind = IMqttSessionStore::Change::CK_CONNECTION;
+		change.connection.clientId = session.GetClientId();
 		if(!session.IsCleanSession()){
-			change.snapshot = session.SaveSnapshot();
-			if(change.snapshot.isEmpty()){ persistenceFailed = true; return false; }
+			change.connection.snapshot = session.SaveSnapshot();
+			if(change.connection.snapshot.isEmpty()){ persistenceFailed = true; return false; }
 		}
-		change.willId = willId;
-		change.willRecord = willRecord;
-		change.removeWillId = removeWillId;
-		change.resetIncoming = resetIncoming;
-		if(!store->CommitConnection(change)){ persistenceFailed = true; return false; }
+		change.connection.willId = willId;
+		change.connection.willRecord = willRecord;
+		change.connection.removeWillId = removeWillId;
+		change.connection.resetIncoming = resetIncoming;
+		ticket = sequencer.Submit(change);
 		return true;
 	}
 
-	// All calls serialized by the registry mutex. Never acknowledge a failed checkpoint.
-	bool Save(const CMqttSession& session)
+	bool SubmitSave(const CMqttSession& session, quint64& ticket)
 	{
 		if(!store || session.IsCleanSession()) return true;
 		if(persistenceFailed) return false;
+		IMqttSessionStore::Change change;
+		change.kind = IMqttSessionStore::Change::CK_SESSIONS;
 		const auto snapshot = session.SaveSnapshot();
-		if(snapshot.isEmpty() || !store->SaveSession(session.GetClientId(), snapshot)){
+		if(snapshot.isEmpty()){
 			persistenceFailed = true;
 			return false;
 		}
+		change.sessions.insert(session.GetClientId(), snapshot);
+		ticket = sequencer.Submit(change);
 		return true;
 	}
 
-	bool Remove(const QByteArray& id)
+	bool SubmitRemove(const QByteArray& id, quint64& ticket)
+	{
+		if(!store) return true;
+		if(persistenceFailed) return false;
+		IMqttSessionStore::Change change;
+		change.kind = IMqttSessionStore::Change::CK_REMOVE_SESSION;
+		change.clientId = id;
+		ticket = sequencer.Submit(change);
+		return true;
+	}
+
+	// Called without the registry lock. A failed commit fails the broker closed.
+	bool Await(quint64 ticket, QByteArray* eventIdPtr = nullptr)
+	{
+		if(ticket == 0 || sequencer.Wait(ticket, eventIdPtr)) return true;
+		QMutexLocker lock(&mutex);
+		persistenceFailed = true;
+		CloseOnPersistenceFailure();
+		return false;
+	}
+
+	// The same for a caller that holds the registry lock; the sequencer never takes it.
+	bool AwaitLocked(quint64 ticket)
+	{
+		if(ticket == 0 || sequencer.Wait(ticket)) return true;
+		persistenceFailed = true;
+		CloseOnPersistenceFailure();
+		return false;
+	}
+
+	// Direct store call, only in Start() before any change is submitted.
+	bool RemoveNow(const QByteArray& id)
 	{
 		if(!store) return true;
 		if(persistenceFailed || !store->RemoveSession(id)){
@@ -151,22 +196,24 @@ CMqttBroker::CMqttBroker(const CMqttBrokerConfig& config, QObject* parentPtr)
 	: QObject(parentPtr), m_dataPtr(std::make_unique<Data>(config))
 {
 	connect(&m_dataPtr->expiry, &QTimer::timeout, this, [this](){
+		quint64 ticket = 0;
 		{
 			QMutexLocker lock(&m_dataPtr->mutex);
 			if(m_dataPtr->stopping || m_dataPtr->persistenceFailed) return;
 			const qint64 now = QDateTime::currentMSecsSinceEpoch();
-			if(m_dataPtr->HasRecoveryStore() && !m_dataPtr->store->SaveHeartbeat(now)){
-				m_dataPtr->persistenceFailed = true;
-				m_dataPtr->CloseOnPersistenceFailure();
-				return;
+			if(m_dataPtr->HasRecoveryStore()){
+				IMqttSessionStore::Change heartbeat;
+				heartbeat.kind = IMqttSessionStore::Change::CK_HEARTBEAT;
+				heartbeat.heartbeatMs = now;
+				ticket = m_dataPtr->sequencer.Submit(heartbeat);
 			}
 			if(m_dataPtr->config.sessionExpirySec > 0){
 				const qint64 cutoff = now - qint64(m_dataPtr->config.sessionExpirySec) * 1000;
 				for(auto it = m_dataPtr->clients.begin(); it != m_dataPtr->clients.end();){
 					if(!it->connection && it->session->GetOfflineSinceMs() <= cutoff){
-						if(!m_dataPtr->Remove(it.key())){
+						if(!m_dataPtr->SubmitRemove(it.key(), ticket)){
 							m_dataPtr->CloseOnPersistenceFailure();
-							return;
+							break;
 						}
 						m_dataPtr->subscriptions.RemoveClient(it.key());
 						it = m_dataPtr->clients.erase(it);
@@ -175,6 +222,8 @@ CMqttBroker::CMqttBroker(const CMqttBrokerConfig& config, QObject* parentPtr)
 				}
 			}
 		}
+		// The database write runs without the registry lock.
+		m_dataPtr->Await(ticket);
 	});
 	m_dataPtr->willRetry.setTimerType(Qt::CoarseTimer);
 	connect(&m_dataPtr->willRetry, &QTimer::timeout, this, [this](){
@@ -254,6 +303,9 @@ bool CMqttBroker::Start(const QHostAddress& address, quint16 port, const QSslCon
 	{
 		QMutexLocker lock(&m_dataPtr->mutex);
 		m_dataPtr->persistenceFailed = false;
+		// No worker runs yet: the store calls of the start are direct, the sequencer starts empty.
+		m_dataPtr->sequencer.Reset(m_dataPtr->store);
+		m_dataPtr->uncommittedRetained.clear();
 		// Volatile pending Wills from earlier abnormal disconnects survive a
 		// Stop/Start of this object. Durable stores reload their journal.
 		if(m_dataPtr->HasRecoveryStore()) m_dataPtr->pendingRetries.clear();
@@ -281,7 +333,7 @@ bool CMqttBroker::Start(const QHostAddress& address, quint16 port, const QSslCon
 				auto session = std::make_shared<CMqttSession>(it.key(), false, config.maxInflightMessages, config.maxQueuedMessages);
 				if(!session->RestoreSnapshot(it.value(), heartbeat)) return false;
 				if(config.sessionExpirySec > 0 && QDateTime::currentMSecsSinceEpoch() - session->GetOfflineSinceMs() >= qint64(config.sessionExpirySec) * 1000){
-					if(!m_dataPtr->Remove(it.key())) return false;
+					if(!m_dataPtr->RemoveNow(it.key())) return false;
 					continue;
 				}
 				CMqttClientInfo info;
@@ -364,6 +416,8 @@ void CMqttBroker::Stop()
 		m_dataPtr->listener.reset();
 	}
 	QMutexLocker lock(&m_dataPtr->mutex);
+	quint64 ticket = 0;
+	QList<QByteArray> discardedWills;
 	for(auto it = m_dataPtr->clients.begin(); it != m_dataPtr->clients.end();){
 		const bool wasOnline = it->session->IsOnline();
 		it->connection = nullptr;
@@ -376,8 +430,8 @@ void CMqttBroker::Stop()
 		it->session->ClearWill();
 		if(wasOnline){
 			it->session->SetOnline(false);
-			if(m_dataPtr->CommitConnection(*it->session, {}, {}, deferWill ? QByteArray() : it->willId) && !deferWill){
-				m_dataPtr->DiscardWill(it->willId);
+			if(m_dataPtr->SubmitConnection(*it->session, ticket, {}, {}, deferWill ? QByteArray() : it->willId) && !deferWill){
+				discardedWills.append(it->willId);
 			}
 		}
 		it->willId.clear();
@@ -388,6 +442,10 @@ void CMqttBroker::Stop()
 		else{
 			++it;
 		}
+	}
+	// The workers are stopped: waiting with the registry locked blocks nobody.
+	if(m_dataPtr->AwaitLocked(ticket)){
+		for(const auto& id : discardedWills) m_dataPtr->DiscardWill(id);
 	}
 }
 
@@ -450,13 +508,15 @@ CMqttBroker::ConnectResult CMqttBroker::ConnectClient(CMqttConnection& connectio
 	CMqttMessage oldWill;
 	QByteArray oldWillId;
 	bool publishWill = false;
+	const auto id = clientInfo.GetClientId();
+	QByteArray willId;
+	quint64 ticket = 0;
 	{
 		QMutexLocker lock(&m_dataPtr->mutex);
 		if(m_dataPtr->stopping || m_dataPtr->persistenceFailed){
 			return result;
 		}
-		const auto id = clientInfo.GetClientId();
-		QByteArray willId, willRecord;
+		QByteArray willRecord;
 		if(packet.HasWill()){
 			if(m_dataPtr->willSlots.size() >= m_dataPtr->WillSlotLimit()){
 				// A replacement CONNECT can publish the old Will as well as install
@@ -470,7 +530,7 @@ CMqttBroker::ConnectResult CMqttBroker::ConnectClient(CMqttConnection& connectio
 				if(willRecord.isEmpty()) return result;
 			}
 		}
-		if(packet.IsCleanSession() && !m_dataPtr->HasRecoveryStore() && !m_dataPtr->Remove(id)){
+		if(packet.IsCleanSession() && !m_dataPtr->HasRecoveryStore() && !m_dataPtr->SubmitRemove(id, ticket)){
 			m_dataPtr->CloseOnPersistenceFailure();
 			return result;
 		}
@@ -494,7 +554,9 @@ CMqttBroker::ConnectResult CMqttBroker::ConnectClient(CMqttConnection& connectio
 			if(!packet.IsCleanSession() && !it->session->IsCleanSession() && !expired){
 				// An old connection may still be executing in another worker. Give
 				// the replacement its own session object so late acknowledgements
-				// cannot mutate the replacement's durable state.
+				// cannot mutate the replacement's durable state. The copy loses the
+				// commit tickets of its queue; that is safe because the connection
+				// sends nothing before its CONNECT ticket, which is larger, commits.
 				if(it->connection){
 					result.sessionPtr = std::make_shared<CMqttSession>(id, false,
 						m_dataPtr->config.maxInflightMessages, m_dataPtr->config.maxQueuedMessages);
@@ -522,7 +584,7 @@ CMqttBroker::ConnectResult CMqttBroker::ConnectClient(CMqttConnection& connectio
 		result.sessionPtr->SetOnline(true);
 		if(!willId.isEmpty()) m_dataPtr->willSlots.insert(willId);
 		m_dataPtr->clients.insert(id, Data::Entry{result.sessionPtr, &connection, clientInfo, willId});
-		if(!m_dataPtr->CommitConnection(*result.sessionPtr, willId, willRecord, {}, !result.isSessionPresent)){
+		if(!m_dataPtr->SubmitConnection(*result.sessionPtr, ticket, willId, willRecord, {}, !result.isSessionPresent)){
 			if(!m_dataPtr->HasRecoveryStore()) m_dataPtr->DiscardWill(willId);
 			m_dataPtr->clients[id].connection = nullptr;
 			result.sessionPtr->SetOnline(false);
@@ -531,8 +593,19 @@ CMqttBroker::ConnectResult CMqttBroker::ConnectClient(CMqttConnection& connectio
 			result.isSessionPresent = false;
 			return result;
 		}
-		result.returnCode = Code::RC_ACCEPTED;
 	}
+	// CONNACK only after the connection change is durable; the database write runs without the registry lock.
+	if(!m_dataPtr->Await(ticket)){
+		QMutexLocker lock(&m_dataPtr->mutex);
+		if(!m_dataPtr->HasRecoveryStore()) m_dataPtr->DiscardWill(willId);
+		const auto it = m_dataPtr->clients.find(id);
+		if(it != m_dataPtr->clients.end() && it->connection == &connection) it->connection = nullptr;
+		result.sessionPtr->SetOnline(false);
+		result.sessionPtr.reset();
+		result.isSessionPresent = false;
+		return result;
+	}
+	result.returnCode = Code::RC_ACCEPTED;
 	// Application callbacks must not run under the registry lock.
 	if(publishWill){
 		if(!ProcessPendingWill(oldInfo, oldWill, oldWillId)) SendWarningMessage(0, QStringLiteral("MQTT takeover Will remains pending"));
@@ -587,6 +660,7 @@ IMqttMessageSink::SinkResult CMqttBroker::ProcessQos2Message(const CMqttConnecti
 {
 	if(packetId == 0 || message.GetQos() != 2) return IMqttMessageSink::SR_FAILED;
 	QByteArray deliveryId;
+	quint64 ticket = 0;
 	{
 		QMutexLocker lock(&m_dataPtr->mutex);
 		const auto it = m_dataPtr->clients.constFind(connection.GetClientInfo().GetClientId());
@@ -603,11 +677,20 @@ IMqttMessageSink::SinkResult CMqttBroker::ProcessQos2Message(const CMqttConnecti
 			QDataStream out(&wire, QIODevice::WriteOnly);
 			out.setVersion(QDataStream::Qt_6_0);
 			out << message.GetTopic() << message.GetPayload() << qint32(message.GetQos()) << message.IsRetain();
-			const auto fingerprint = QCryptographicHash::hash(wire, QCryptographicHash::Sha256);
-			if(out.status() != QDataStream::Ok || !m_dataPtr->store->BeginIncomingEvent(it.key(), packetId, fingerprint, deliveryId) || deliveryId.size() != 16){
-				return IMqttMessageSink::SR_FAILED;
-			}
+			if(out.status() != QDataStream::Ok) return IMqttMessageSink::SR_FAILED;
+			// The reservation is ordered with the connection changes of the client: a reset by a later
+			// CONNECT has a larger ticket and removes it.
+			IMqttSessionStore::Change reservation;
+			reservation.kind = IMqttSessionStore::Change::CK_INCOMING_EVENT;
+			reservation.clientId = it.key();
+			reservation.packetId = packetId;
+			reservation.fingerprint = QCryptographicHash::hash(wire, QCryptographicHash::Sha256);
+			ticket = m_dataPtr->sequencer.Submit(reservation);
 		}
+	}
+	if(ticket != 0){
+		// A refused reservation (conflicting fingerprint) fails only this delivery.
+		if(!m_dataPtr->Await(ticket, &deliveryId) || deliveryId.size() != 16) return IMqttMessageSink::SR_FAILED;
 	}
 	const auto* idempotent = dynamic_cast<const IMqttIdempotentMessageSink*>(m_dataPtr->sink);
 	const auto result = idempotent && !deliveryId.isEmpty() ? idempotent->ProcessMessageOnce(deliveryId, connection.GetClientInfo(), message) :
@@ -656,11 +739,13 @@ bool CMqttBroker::PublishWithCheckpoint(const CMqttMessage& message, const CMqtt
 		return false;
 	}
 	QList<QByteArray> dropped;
+	QList<QByteArray> wake;
+	quint64 ticket = 0;
+	bool hasUncommittedRetained = false;
 	{
 		QMutexLocker lock(&m_dataPtr->mutex);
 		if(m_dataPtr->stopping || m_dataPtr->persistenceFailed) return false;
 		QHash<QByteArray, CMqttSessionSharedPtr> changed;
-		QList<CMqttConnection*> wake;
 		const bool retain = message.IsRetain() && m_dataPtr->retained;
 		// The retained and session interfaces must belong to the same store for
 		// the retained row and all durable subscriber snapshots to share a commit.
@@ -685,6 +770,21 @@ bool CMqttBroker::PublishWithCheckpoint(const CMqttMessage& message, const CMqtt
 			SendWarningMessage(0, QStringLiteral("MQTT reliable publication deferred: subscriber queue full"));
 			return false;
 		}
+		// Whether the publication changes durable state. Then its queued deliveries carry the ticket of its
+		// change and are not sent before the change commits: a delivery sent before a commit that a crash loses
+		// would be delivered a second time when the publisher retransmits after the restart.
+		bool isDurable = false;
+		if(m_dataPtr->store){
+			isDurable = (incomingSession && !incomingSession->IsCleanSession()) || (retain && atomic) ||
+						!willId.isEmpty() || (atomic && !deliveryId.isEmpty());
+			for(auto it = subscribers.cbegin(); !isDurable && it != subscribers.cend(); ++it){
+				const auto client = m_dataPtr->clients.constFind(it.key());
+				isDurable = client != m_dataPtr->clients.cend() && !client->session->IsCleanSession() &&
+							qMin(message.GetQos(), it.value()) > 0;
+			}
+		}
+		// All submissions happen under the registry lock, so the next ticket is the ticket of this change.
+		const quint64 tag = isDurable ? m_dataPtr->sequencer.GetNextTicket() : 0;
 		if(incomingSession){
 			if(!incomingSession->RegisterIncomingQos2(packetId)) return false;
 			changed.insert(incomingSession->GetClientId(), incomingSession);
@@ -702,7 +802,7 @@ bool CMqttBroker::PublishWithCheckpoint(const CMqttMessage& message, const CMqtt
 			CMqttMessage delivery = message;
 			delivery.SetQos(qMin(message.GetQos(), it.value()));
 			delivery.SetRetain(false);
-			if(client->session->EnqueueMessage(delivery) != CMqttSession::ER_QUEUED){
+			if(client->session->EnqueueMessage(delivery, tag) != CMqttSession::ER_QUEUED){
 				// With the registry locked, the capacity check cannot be invalidated
 				// by another enqueue. Only best-effort QoS 0 may be dropped here.
 				if(delivery.GetQos() > 0){
@@ -714,31 +814,63 @@ bool CMqttBroker::PublishWithCheckpoint(const CMqttMessage& message, const CMqtt
 				dropped.append(it.key());
 				continue;
 			}
-			changed.insert(it.key(), client->session);
-			if(client->connection) wake.append(client->connection);
+			// A snapshot keeps no QoS 0 message: such a delivery does not change the durable session.
+			if(delivery.GetQos() > 0) changed.insert(it.key(), client->session);
+			if(client->connection) wake.append(it.key());
 		}
-		if(m_dataPtr->store){
-			QHash<QByteArray, QByteArray> snapshots;
-			bool ok = true;
+		if(isDurable){
+			IMqttSessionStore::Change change;
+			change.kind = atomic ? IMqttSessionStore::Change::CK_PUBLICATION : IMqttSessionStore::Change::CK_SESSIONS;
 			for(auto it = changed.cbegin(); it != changed.cend(); ++it){
 				if(it.value()->IsCleanSession()) continue;
 				const auto snapshot = it.value()->SaveSnapshot();
-				if(snapshot.isEmpty()){ ok = false; break; }
-				snapshots.insert(it.key(), snapshot);
+				if(snapshot.isEmpty()){
+					m_dataPtr->persistenceFailed = true;
+					m_dataPtr->CloseOnPersistenceFailure();
+					// Keep the predicted ticket so that the sequencer stays consistent; it is never acknowledged.
+					m_dataPtr->sequencer.SubmitEmpty();
+					return false;
+				}
+				change.sessions.insert(it.key(), snapshot);
 			}
-			if(ok){
-				ok = atomic ? m_dataPtr->store->CommitPublication(snapshots, retain ? &message : nullptr, willId, deliveryId)
-					: m_dataPtr->store->SaveSessions(snapshots);
-				if(ok && !atomic && !willId.isEmpty()) ok = m_dataPtr->store->RemoveWill(willId);
+			if(retain && atomic){
+				change.hasRetained = true;
+				change.retained = message;
 			}
-			if(!ok){
-				m_dataPtr->persistenceFailed = true;
-				m_dataPtr->CloseOnPersistenceFailure();
-				return false;
+			change.removeWillId = willId;
+			if(atomic) change.completeIncomingId = deliveryId;
+			const bool isEmpty = change.sessions.isEmpty() && !change.hasRetained && change.removeWillId.isEmpty() &&
+						change.completeIncomingId.isEmpty();
+			ticket = isEmpty ? m_dataPtr->sequencer.SubmitEmpty() : m_dataPtr->sequencer.Submit(change);
+			Q_ASSERT(ticket == tag);
+			if(change.hasRetained){
+				m_dataPtr->uncommittedRetained.insert(message.GetTopic(), qMakePair(message, ticket));
+				hasUncommittedRetained = true;
 			}
 		}
-		// Do not wake subscribers before their durable state is committed.
-		for(auto* connection : wake) QMetaObject::invokeMethod(connection, "FlushOutgoing", Qt::QueuedConnection);
+		else{
+			for(const auto& id : wake){
+				const auto client = m_dataPtr->clients.constFind(id);
+				QMetaObject::invokeMethod(client->connection, "FlushOutgoing", Qt::QueuedConnection);
+			}
+			wake.clear();
+		}
+	}
+	if(ticket != 0){
+		// The database write runs without the registry lock; nothing is acknowledged or sent before it commits.
+		if(!m_dataPtr->Await(ticket)) return false;
+		QMutexLocker lock(&m_dataPtr->mutex);
+		if(hasUncommittedRetained){
+			const auto it = m_dataPtr->uncommittedRetained.constFind(message.GetTopic());
+			if(it != m_dataPtr->uncommittedRetained.cend() && it->second == ticket) m_dataPtr->uncommittedRetained.erase(it);
+		}
+		// A connection is removed from the registry before it is destroyed, so look it up again.
+		for(const auto& id : wake){
+			const auto client = m_dataPtr->clients.constFind(id);
+			if(client != m_dataPtr->clients.cend() && client->connection){
+				QMetaObject::invokeMethod(client->connection, "FlushOutgoing", Qt::QueuedConnection);
+			}
+		}
 	}
 	for(const auto& id : dropped){
 		SendWarningMessage(0, QStringLiteral("MQTT delivery dropped for client %1").arg(QString::fromUtf8(id)));
@@ -763,6 +895,7 @@ QList<int> CMqttBroker::SubscribeClient(const CMqttClientInfo& info, CMqttSessio
 			continue;
 		}
 		QList<CMqttMessage> retained;
+		QList<quint64> retainedTickets;
 		if(m_dataPtr->retained && !m_dataPtr->retained->TryGetRetainedMessages(sub.topicFilter, retained)){
 			// A failed storage read is not an authorization rejection. We cannot
 			// promise retained delivery or a consistent checkpoint, so fail closed
@@ -772,6 +905,23 @@ QList<int> CMqttBroker::SubscribeClient(const CMqttClientInfo& info, CMqttSessio
 			m_dataPtr->CloseOnPersistenceFailure();
 			SendErrorMessage(0, QStringLiteral("MQTT retained storage read failed; restart required"));
 			return codes;
+		}
+		retainedTickets.fill(0, retained.size());
+		// A retained publication that is submitted but not committed yet is newer than the store: it replaces the
+		// stored message of its topic, and its replay waits for its commit like its routed deliveries.
+		for(auto pending = m_dataPtr->uncommittedRetained.cbegin(); pending != m_dataPtr->uncommittedRetained.cend(); ++pending){
+			if(!CMqttTopicFilter::IsMatch(sub.topicFilter, pending.key())) continue;
+			for(int i = 0; i < retained.size(); ++i){
+				if(retained[i].GetTopic() == pending.key()){
+					retained.removeAt(i);
+					retainedTickets.removeAt(i);
+					break;
+				}
+			}
+			if(!pending->first.GetPayload().isEmpty()){
+				retained.append(pending->first);
+				retainedTickets.append(pending->second);
+			}
 		}
 		// Do not grant a filter whose retained replay cannot fit. In particular,
 		// leave a previous subscription unchanged on a failed resubscribe.
@@ -786,10 +936,11 @@ QList<int> CMqttBroker::SubscribeClient(const CMqttClientInfo& info, CMqttSessio
 		codes.append(sub.qos);
 		if(m_dataPtr->retained){
 			// Store implementations must not call back into the broker while reading.
-			for(auto message : retained){
+			for(int i = 0; i < retained.size(); ++i){
+				CMqttMessage message = retained[i];
 				message.SetRetain(true);
 				message.SetQos(qMin(message.GetQos(), sub.qos));
-				session.EnqueueMessage(message);
+				session.EnqueueMessage(message, retainedTickets[i]);
 			}
 		}
 	}
@@ -815,6 +966,8 @@ void CMqttBroker::DisconnectClient(CMqttConnection& connection, bool isGraceful)
 	CMqttClientInfo info;
 	QByteArray willId;
 	bool publishWill = false;
+	bool isSubmitted = false;
+	quint64 ticket = 0;
 	{
 		QMutexLocker lock(&m_dataPtr->mutex);
 		const auto id = connection.GetClientInfo().GetClientId();
@@ -834,12 +987,10 @@ void CMqttBroker::DisconnectClient(CMqttConnection& connection, bool isGraceful)
 		}
 		it->session->ClearWill();
 		it->session->SetOnline(false);
-		if(!m_dataPtr->CommitConnection(*it->session, {}, {}, publishWill ? QByteArray() : willId)){
+		isSubmitted = m_dataPtr->SubmitConnection(*it->session, ticket, {}, {}, publishWill ? QByteArray() : willId);
+		if(!isSubmitted){
 			m_dataPtr->CloseOnPersistenceFailure();
 			publishWill = false;
-		}
-		else if(!publishWill){
-			m_dataPtr->DiscardWill(willId);
 		}
 		it->willId.clear();
 		if(it->session->IsCleanSession()){
@@ -850,7 +1001,19 @@ void CMqttBroker::DisconnectClient(CMqttConnection& connection, bool isGraceful)
 			it->connection = nullptr;
 		}
 	}
-	if(publishWill && !ProcessPendingWill(info, will, willId)){
+	if(!isSubmitted){
+		return;
+	}
+	// The database write runs without the registry lock.
+	if(!m_dataPtr->Await(ticket)){
+		return;
+	}
+	if(!publishWill){
+		QMutexLocker lock(&m_dataPtr->mutex);
+		m_dataPtr->DiscardWill(willId);
+		return;
+	}
+	if(!ProcessPendingWill(info, will, willId)){
 		SendWarningMessage(0, QStringLiteral("MQTT disconnect Will delivery failed"));
 	}
 }
@@ -907,14 +1070,24 @@ bool CMqttBroker::IsCurrentConnection(const CMqttConnection& connection) const
 
 bool CMqttBroker::CheckpointSession(const CMqttConnection& connection)
 {
-	QMutexLocker lock(&m_dataPtr->mutex);
-	const auto it = m_dataPtr->clients.constFind(connection.GetClientInfo().GetClientId());
-	if(m_dataPtr->persistenceFailed || it == m_dataPtr->clients.cend() || it->connection != &connection) return false;
-	if(!m_dataPtr->Save(*it->session)){
-		m_dataPtr->CloseOnPersistenceFailure();
-		return false;
+	quint64 ticket = 0;
+	{
+		QMutexLocker lock(&m_dataPtr->mutex);
+		const auto it = m_dataPtr->clients.constFind(connection.GetClientInfo().GetClientId());
+		if(m_dataPtr->persistenceFailed || it == m_dataPtr->clients.cend() || it->connection != &connection) return false;
+		if(!m_dataPtr->SubmitSave(*it->session, ticket)){
+			m_dataPtr->CloseOnPersistenceFailure();
+			return false;
+		}
 	}
-	return true;
+	// The database write runs without the registry lock.
+	return m_dataPtr->Await(ticket);
+}
+
+
+quint64 CMqttBroker::GetCommittedTicket() const
+{
+	return m_dataPtr->sequencer.GetCommittedTicket();
 }
 
 } // namespace imtmqtt

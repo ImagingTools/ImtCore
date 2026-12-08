@@ -402,7 +402,8 @@ void CMqttConnection::FlushOutgoing()
 		m_dataPtr->Finish(CR_TAKEN_OVER);
 		return;
 	}
-	const auto messages = m_dataPtr->session->TakeMessagesToSend();
+	// Messages whose durable change is not committed yet stay queued; the broker wakes this connection after the commit.
+	const auto messages = m_dataPtr->session->TakeMessagesToSend(m_dataPtr->broker.GetCommittedTicket());
 	if(!messages.isEmpty() && !m_dataPtr->Checkpoint()) return;
 	for(const auto& outgoing : messages){
 		if(!m_dataPtr->Write(CMqttPublishPacket(outgoing.message, outgoing.packetId, outgoing.isDuplicate))){

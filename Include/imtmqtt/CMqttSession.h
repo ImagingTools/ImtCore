@@ -122,13 +122,18 @@ public:
 	/**
 		Put a message for the client into the queue. The QoS of the message is the QoS of the delivery: the broker has
 		already lowered it to the QoS of the subscription.
+		\param commitTicket	Commit ticket of the durable change that created the message (CMqttCommitSequencer);
+							0 if the message does not wait for a commit. The queue keeps its order: a message waits
+							behind an uncommitted one.
 	*/
-	EnqueueResult EnqueueMessage(const CMqttMessage& message);
+	EnqueueResult EnqueueMessage(const CMqttMessage& message, quint64 commitTicket = 0);
 
 	/**
 		Take the messages that can be sent now, see the class description. Returns nothing while the session is offline.
+		\param committedTicket	Largest committed ticket: the queue stops at a message with a larger ticket, so that a
+								message is never sent before the change that created it is durable.
 	*/
-	QList<OutgoingMessage> TakeMessagesToSend();
+	QList<OutgoingMessage> TakeMessagesToSend(quint64 committedTicket = ~quint64(0));
 
 	/**
 		Report PUBACK of a message of QoS 1.

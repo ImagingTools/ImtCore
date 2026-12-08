@@ -12,6 +12,7 @@ import re
 from pathlib import Path
 import socket
 import subprocess
+import tempfile
 
 from crash_check import (closed_without_data, connect, counts, disconnect,
                          expect, field, packet, publish, require, running,
@@ -81,7 +82,7 @@ class LocalPostgres:
 
     def command(self, *args, check=True):
         return subprocess.run([self.pg_ctl, '-D', str(self.data), *args],
-                              check=check, timeout=65)
+                              check=check, timeout=150)
 
     def stop_immediate(self):
         # Mark intent first. Even a failed or timed-out pg_ctl can have stopped
@@ -96,7 +97,11 @@ class LocalPostgres:
             return
         status = self.command('status', check=False).returncode
         if status == 3:
-            self.command('start', '-w', '-t', '45', '-l', str(self.data / 'mqtt-crashcheck-restart.log'))
+            # The log stays outside pgdata: crash recovery fsyncs every file in
+            # pgdata, and on Windows the postmaster's own open log file there
+            # is a sharing violation that stalls startup for 30 seconds.
+            log = Path(tempfile.gettempdir()) / 'mqtt-crashcheck-restart.log'
+            self.command('start', '-w', '-t', '120', '-l', str(log))
         else:
             require(status == 0, 'unknown pg_ctl status; investigate cluster manually')
         require(self.command('status', check=False).returncode == 0,

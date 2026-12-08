@@ -48,6 +48,12 @@ class IMqttSessionStore;
 	connection is woken by a queued call of CMqttConnection::FlushOutgoing(). A connection is removed from the registry
 	under the same mutex before it is destroyed, so a queued call never reaches a destroyed connection.
 
+	Persistence. Under the registry mutex the broker changes only memory and submits each durable change with its session
+	snapshots to a CMqttCommitSequencer, which numbers the changes (tickets) in that order. The database write runs after
+	the mutex is released, as a group commit of all pending changes in ticket order. A caller acknowledges nothing before
+	its ticket commits, and a queued delivery carries the ticket of its publication and is not sent before it commits.
+	A failed commit fails the broker closed.
+
 	The rules of connecting, publishing, subscribing and disconnecting are in Docs/Mqtt/Design.md.
 */
 class CMqttBroker:
@@ -178,6 +184,12 @@ public:
 	// Used by the worker connection before acknowledging a durable change.
 	bool IsCurrentConnection(const CMqttConnection& connection) const;
 	bool CheckpointSession(const CMqttConnection& connection);
+
+	/**
+		Largest committed ticket of the durable changes. A connection sends a queued message only if its ticket is not
+		larger (CMqttSession::TakeMessagesToSend()); the broker wakes the connection after the commit.
+	*/
+	quint64 GetCommittedTicket() const;
 	IMqttMessageSink::SinkResult ProcessConnectionMessage(const CMqttConnection& connection, const CMqttMessage& message);
 	IMqttMessageSink::SinkResult ProcessQos2Message(const CMqttConnection& connection, quint16 packetId, const CMqttMessage& message);
 
