@@ -19,7 +19,8 @@ $failed = @()
 Get-ChildItem -Path $BinDir -Recurse -Filter '*Test.exe' | Sort-Object FullName | ForEach-Object {
     $name = $_.BaseName
     Write-Host "::group::$name"
-    & $_.FullName -o "$(Join-Path $LogDir "$name.xml"),junitxml" -o '-,txt' -maxwarnings 0
+    # Without the pipe the text output of a QtTest executable does not reach the log.
+    & $_.FullName -o "$(Join-Path $LogDir "$name.xml"),junitxml" -o '-,txt' -maxwarnings 0 | Out-Host
     $code = $LASTEXITCODE
     Write-Host '::endgroup::'
     if ($code -ne 0) {

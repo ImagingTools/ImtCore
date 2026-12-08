@@ -19,4 +19,7 @@ permissions:
 jobs:
   teamcity:
     uses: ImagingTools/Acf/.github/workflows/teamcity-ci.yml@v1
+    with:
+      # Pull requests are built for Windows by github-build.yml. Main still builds both, the deployment chain starts there.
+      platforms: ${{ github.event_name == 'pull_request' && '["linux"]' || '["windows","linux"]' }}
     secrets: inherit

@@ -1,11 +1,13 @@
-name: GitHub Build (prototype)
+name: GitHub Build
 
 # Self-contained Windows build of Acf, AcfSln, IAcf and ImtCore on a GitHub-hosted runner, then the ImtCore tests.
 # A branch of the same name in Acf, AcfSln or IAcf is built instead of their main.
+# Builds of main fill the compiler cache that pull requests start from.
 on:
+  pull_request:
   push:
     branches:
-      - ci/github-actions-build
+      - main
   workflow_dispatch:
 
 permissions:
