@@ -25,8 +25,10 @@ public:
 	/**
 		ID of the parameter of a selection of the documents that the removal or the restore of a set takes: a document filter
 		with the state of the documents of the operation. A database collection of documents selects them as the operation
-		takes them, and makes no selection for parameters that the operation refuses. The parameter alone stands for all
-		documents of the state. A delegate that takes no sets makes no selection with it.
+		takes them, and makes no selection for parameters that the operation refuses. In a selection the parameter alone
+		stands for all documents of the state. The removal and the restore of a set take it alone as empty parameters and
+		refuse it: only no parameters stand for all documents there. A delegate that takes no sets makes no selection with
+		it.
 	*/
 	static inline const QByteArray SET_OPERATION_PARAM_ID = QByteArrayLiteral("DocumentSetOperation");
 
