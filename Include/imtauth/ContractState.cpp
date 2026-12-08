@@ -225,10 +225,46 @@ int FindContractLinkOfPair(const IContractInfo::Links& links, const QByteArray& 
 }
 
 
+QByteArrayList GetLinkedPartyRoleIds(const IContractInfo::Parties& parties, const IContractInfo::Link& link, const QByteArray& tenantId)
+{
+	QByteArrayList retVal;
+
+	const bool isA = link.tenantAId == tenantId;
+	if (!isA && link.tenantBId != tenantId){
+		return retVal;
+	}
+
+	const QByteArray linkRoleId = isA ? link.roleBId : link.roleAId;
+	if (!linkRoleId.isEmpty()){
+		retVal.append(linkRoleId);
+	}
+
+	const int partyIndex = FindContractParty(parties, isA ? link.tenantBId : link.tenantAId);
+	if (partyIndex >= 0 && !parties[partyIndex].roleId.isEmpty() && !retVal.contains(parties[partyIndex].roleId)){
+		retVal.append(parties[partyIndex].roleId);
+	}
+
+	return retVal;
+}
+
+
 int FindContractAllocation(const IContractInfo::Allocations& allocations, const QByteArray& allocationId)
 {
 	for (int i = 0; i < allocations.size(); ++i){
 		if (allocations[i].allocationId == allocationId){
+			return i;
+		}
+	}
+
+	return -1;
+}
+
+
+int FindTemplateAllocation(const IContractInfo::Allocations& allocations, const QByteArray& grantorTenantId, const QByteArray& granteeTenantId, const QByteArray& templateRoleId)
+{
+	for (int i = 0; i < allocations.size(); ++i){
+		const IContractInfo::Allocation& allocation = allocations[i];
+		if (allocation.grantorTenantId == grantorTenantId && allocation.granteeTenantId == granteeTenantId && allocation.templateRoleId == templateRoleId){
 			return i;
 		}
 	}
@@ -268,15 +304,17 @@ bool IsTermsAttachment(const IContractInfo& contract, const IContractInfo::Attac
 }
 
 
-QByteArrayList GetAllocationGroupIds(const IContractPartyPrivateInfo& privateInfo, const QByteArray& allocationId)
+bool FindAllocationGroupIds(const IContractPartyPrivateInfo& privateInfo, const QByteArray& allocationId, QByteArrayList& groupIds)
 {
 	for (const IContractPartyPrivateInfo::AllocationGroups& entry : privateInfo.GetAllocationGroups()){
 		if (entry.allocationId == allocationId){
-			return entry.groupIds;
+			groupIds = entry.groupIds;
+
+			return true;
 		}
 	}
 
-	return QByteArrayList();
+	return false;
 }
 
 
@@ -284,25 +322,58 @@ void SetAllocationGroupIds(IContractPartyPrivateInfo& privateInfo, const QByteAr
 {
 	IContractPartyPrivateInfo::AllocationGroupsList entries = privateInfo.GetAllocationGroups();
 	bool isFound = false;
-	for (int i = 0; i < entries.size(); ++i){
-		if (entries[i].allocationId == allocationId){
+	for (IContractPartyPrivateInfo::AllocationGroups& entry : entries){
+		if (entry.allocationId == allocationId){
+			entry.groupIds = groupIds;
 			isFound = true;
-			if (groupIds.isEmpty()){
-				entries.removeAt(i);
-			}
-			else{
-				entries[i].groupIds = groupIds;
-			}
 
 			break;
 		}
 	}
 
-	if (!isFound && !groupIds.isEmpty()){
+	if (!isFound){
 		entries.append({allocationId, groupIds});
 	}
 
 	privateInfo.SetAllocationGroups(entries);
+}
+
+
+void RemoveAllocationGroupIds(IContractPartyPrivateInfo& privateInfo, const QByteArray& allocationId)
+{
+	IContractPartyPrivateInfo::AllocationGroupsList entries = privateInfo.GetAllocationGroups();
+	for (int i = 0; i < entries.size(); ++i){
+		if (entries[i].allocationId == allocationId){
+			entries.removeAt(i);
+			privateInfo.SetAllocationGroups(entries);
+
+			return;
+		}
+	}
+}
+
+
+QByteArray GetOrganizationRecordId(const QByteArray& productId)
+{
+	return QByteArrayLiteral("@") + productId;
+}
+
+
+QByteArrayList GetReceivedGroupIds(
+			const IContractPartyPrivateInfo& privateInfo,
+			const IContractPartyPrivateInfo* organizationRecordPtr,
+			const QByteArray& allocationId)
+{
+	QByteArrayList retVal;
+	if (FindAllocationGroupIds(privateInfo, allocationId, retVal)){
+		return retVal;
+	}
+
+	if (privateInfo.IsReceivedGroupsChosen()){
+		return privateInfo.GetReceivedGroupIds();
+	}
+
+	return (organizationRecordPtr != nullptr) ? organizationRecordPtr->GetReceivedGroupIds() : QByteArrayList();
 }
 
 
@@ -485,6 +556,20 @@ bool IsAllocationInForce(const IContractInfo& contract, const IContractInfo::All
 	}
 
 	return !(allocation.validFrom.isValid() && now < allocation.validFrom) && !(allocation.validUntil.isValid() && now >= allocation.validUntil);
+}
+
+
+bool CanPartyGiveAllocations(const IContractInfo& contract, const QByteArray& tenantId, const QDateTime& now)
+{
+	const ContractState state = ComputeContractState(contract, now).state;
+	if (state == CS_CANCELLED || state == CS_EXPIRED || state == CS_TERMINATED || state == CS_SUPERSEDED){
+		return false;
+	}
+
+	const IContractInfo::Parties parties = contract.GetParties();
+	const int partyIndex = FindContractParty(parties, tenantId);
+
+	return partyIndex >= 0 && parties[partyIndex].state != IContractInfo::PS_DECLINED && parties[partyIndex].state != IContractInfo::PS_WITHDRAWN;
 }
 
 

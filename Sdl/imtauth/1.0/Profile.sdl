@@ -40,6 +40,18 @@ type GetUserOrganizationsPayload {
 
 type SetProfileResponse {
 	status: Boolean
+	# The new e-mail is set only after the code sent to it is confirmed
+	emailConfirmationRequired: Boolean
+}
+
+input ConfirmEmailChangeInput {
+	id: ID!
+	code: String!
+}
+
+type ConfirmEmailChangePayload {
+	success: Boolean!
+	message: String
 }
 
 type GetProfileInput {
@@ -60,6 +72,7 @@ type Query {
 
 type Mutation {
 	SetProfile (input: SetProfileInput): SetProfileResponse!
+	ConfirmEmailChange (input: ConfirmEmailChangeInput): ConfirmEmailChangePayload!
 }
 
 

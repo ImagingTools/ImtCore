@@ -353,7 +353,10 @@ imtrest::ConstResponsePtr CWebSocketServletComp::RegisterSubscription(const imtr
 				webSocketRequestPtr->RegisterRequestEventHandler(const_cast<CWebSocketServletComp*>(this));
 			}
 
-			if (webSocketRequest->GetMethodType() == imtrest::CWebSocketRequest::MT_START){
+			// Only the dialect of the ImtCore clients (no subprotocol) confirms a start: graphql-ws and graphql-transport-ws answer only a refusal
+			const QString subprotocol = webSocketRequest->GetSubprotocol();
+			const bool isStandardDialect = subprotocol == QStringLiteral("graphql-ws") || subprotocol == QStringLiteral("graphql-transport-ws");
+			if (webSocketRequest->GetMethodType() == imtrest::CWebSocketRequest::MT_START && !isStandardDialect){
 				return CreateDataResponse(QStringLiteral(R"({"type": "start_ack","id": "%1"})").arg(QString::fromUtf8(subscriptionId)).toUtf8(), request);
 			}
 

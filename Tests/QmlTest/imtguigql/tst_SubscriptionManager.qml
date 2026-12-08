@@ -18,13 +18,20 @@ TestCase {
 		property var stoppedIds: []
 		// The codes the next starts are refused with, one each
 		property var refusalCodes: []
+		// Raised by every test; a connection of an earlier test still delivering its frames is ignored
+		property int generation: 0
 
 		listen: true
 		port: 0
 
 		onClientConnected: {
 			server.connection = webSocket
+			let generation = server.generation
 			webSocket.onTextMessageReceived.connect(function(message){
+				if (generation !== server.generation){
+					return
+				}
+
 				let request = JSON.parse(message)
 				let types = server.receivedTypes
 				types.push(request.type)
@@ -111,6 +118,7 @@ TestCase {
 	}
 
 	function init(){
+		server.generation++
 		server.connection = null
 		server.receivedTypes = []
 		server.stoppedIds = []
@@ -369,6 +377,16 @@ TestCase {
 
 		tryCompare(server, "stoppedIds", [subscriptionId], 5000)
 		compare(context.manager.subscriptionModel.length, 0)
+	}
+
+	// A manual client is not registered again by the manager, it must not report a subscription the manager dropped
+	function test_clearEndsTheRegistrationOfTheClient(){
+		let context = connect()
+		verify(context.client.isRegistered)
+
+		context.manager.clear()
+
+		verify(!context.client.isRegistered)
 	}
 
 	function test_clearDoesNotStopARefusedSubscription(){

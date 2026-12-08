@@ -57,6 +57,20 @@ private slots:
 	void testGetUserObjectId_OtherUserGetsNothing();
 	void testGetUserObjectId_AnonymousGetsNothing();
 
+	// Limits of the codes of an account
+	void testVerification_CodesPerWindowAreLimited();
+	void testRecovery_WrongCodesAreNotResetByANewCode();
+
+	// Sessions after a password change
+	void testPasswordReset_RemovesTheSessionsOfTheUser();
+	void testRecovery_RemovesTheSessionsOfTheUser();
+	void testFailedPasswordChange_KeepsTheSessions();
+
+	// Self-registration with a confirmed e-mail
+	void testRegistration_CreatesTheUserOnlyWithTheCode();
+	void testRegistration_EmailInUseAnswersLikeAFreeOne();
+	void testRegistration_UnknownRegistrationIsRefused();
+
 	// Removal of users
 	void testRemoveUsers_RemovesTheInvitationsTheySent();
 	void testRemoveUsers_FailedReadRemovesNoInvitation();

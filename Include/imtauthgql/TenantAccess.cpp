@@ -218,18 +218,20 @@ bool CanCreateOrganization(const imtgql::IGqlContext& context)
 bool CheckTenantPermissionsChange(
 			const imtauth::ITenantManager& tenantManager,
 			const QByteArray& creatorId,
+			const QByteArray& ownerId,
 			const QByteArray& parentTenantId,
 			const QByteArrayList& currentPermissions,
 			const QByteArrayList& newPermissions,
 			const QByteArray& contextUserId,
+			bool isSuperuser,
 			QString& errorMessage)
 {
 	if (QSet<QByteArray>(newPermissions.begin(), newPermissions.end()) == QSet<QByteArray>(currentPermissions.begin(), currentPermissions.end())){
 		return true;
 	}
 
-	if (!creatorId.isEmpty() && creatorId != contextUserId){
-		errorMessage = QStringLiteral("Only the creator of the organization can change its permissions");
+	if (!creatorId.isEmpty() && !imtauth::IsTenantPermissionScopeEditor(creatorId, ownerId, parentTenantId, contextUserId, isSuperuser)){
+		errorMessage = QStringLiteral("Only the creator of the organization, the owner of a sub-organization or the superuser can change its permissions");
 		return false;
 	}
 

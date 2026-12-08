@@ -56,7 +56,7 @@
 
 ### Типы Qt Quick, которых нет, но приложения их не используют
 
-`Grid`, `PathView` и все `Path*`, `Shape`, `TableView`, `TreeView`, `TapHandler`, `HoverHandler`, `PinchHandler`, `SwipeView`,
+`PathView` и все `Path*`, `Shape`, `TableView`, `TreeView`, `TapHandler`, `HoverHandler`, `PinchHandler`, `SwipeView`,
 `Popup`, `ToolTip` и остальные Quick Controls. Правило проекта: свои контролы, не Quick Controls, поэтому это не пробел.
 
 ## Качество и скорость

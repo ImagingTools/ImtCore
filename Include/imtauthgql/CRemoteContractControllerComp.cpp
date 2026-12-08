@@ -167,6 +167,24 @@ sdl::V1_0::imtauth::CGetContractPartyCandidatesPayload CRemoteContractController
 }
 
 
+sdl::V1_0::imtauth::CGetContractAllocationTargetsPayload CRemoteContractControllerComp::OnGetContractAllocationTargets(
+			const sdl::V1_0::imtauth::CGetContractAllocationTargetsGqlRequest& /*getContractAllocationTargetsRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CGetContractAllocationTargetsPayload>(gqlRequest, errorMessage);
+}
+
+
+sdl::V1_0::imtauth::CGiveContractPermissionsToManyPayload CRemoteContractControllerComp::OnGiveContractPermissionsToMany(
+			const sdl::V1_0::imtauth::CGiveContractPermissionsToManyGqlRequest& /*giveContractPermissionsToManyRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CGiveContractPermissionsToManyPayload>(gqlRequest, errorMessage);
+}
+
+
 sdl::V1_0::imtauth::CContractCommandPayload CRemoteContractControllerComp::OnCreateContract(
 			const sdl::V1_0::imtauth::CCreateContractGqlRequest& /*createContractRequest*/,
 			const ::imtgql::CGqlRequest& gqlRequest,

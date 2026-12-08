@@ -9,10 +9,11 @@ import imtauthgui 1.0
 /**
  * ContractAllocationDialog
  *
- * The permissions this organization gives a party it is linked with by the contract: chosen among the permissions
- * it holds itself. The party receiving them gives them to its groups; their members then work in this organization.
+ * The permissions this organization gives a party it is linked with by the contract: the template of one of its roles,
+ * which the permissions then follow, or permissions chosen among the ones it holds itself. The party receiving them
+ * gives them to its groups; their members then work in this organization.
  *
- * The result is read in onFinished from contentItem: granteeTenantId, permissionIds, validUntil(), comment.
+ * The result is read in onFinished from contentItem: granteeTenantId, templateRoleId, permissionIds, validUntil(), comment.
  */
 Dialog {
 	id: allocationDialog
@@ -20,12 +21,14 @@ Dialog {
 	// Up to 1000 px, narrower windows get the dialog at their width less the margins
 	width: Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXL, Style.sizeHintXXXL)
 
-	// The parties this organization is linked with: [{tenantId, tenantName}]
+	// The parties this organization is linked with: [{tenantId, tenantName, roleIds}], roleIds their roles towards it
 	property var partners: []
 	// TenantManagementApiClient: the permissions of the product arrive after the dialog opens
 	property var tenantApiClient: null
 	// The permission scope of this organization: the ids of its Available permissions
 	property var scopeIds: []
+	// The own roles of the organization with a template: [{roleId, name, templatePermissionIds}]
+	property var templateRoles: []
 
 	Connections {
 		target: allocationDialog.tenantApiClient
@@ -38,22 +41,8 @@ Dialog {
 
 	// The permissions of the product the organization holds, as PermissionsTableView.rebuildFromFlatArray takes them
 	function ownGroups() {
-		var allowed = {}
-		for (var i = 0; i < allocationDialog.scopeIds.length; i++)
-			allowed[String(allocationDialog.scopeIds[i])] = true
-		var groups = allocationDialog.tenantApiClient ? (allocationDialog.tenantApiClient.allPermissions || []) : []
-		var result = []
-		for (var g = 0; g < groups.length; g++) {
-			var entries = groups[g].entries || []
-			var allowedEntries = []
-			for (var e = 0; e < entries.length; e++) {
-				if (allowed[String(entries[e].permissionId)])
-					allowedEntries.push(entries[e])
-			}
-			if (allowedEntries.length > 0)
-				result.push({"groupId": groups[g].groupId, "groupName": groups[g].groupName, "entries": allowedEntries})
-		}
-		return result
+		return ContractTexts.scopedPermissionGroups(allocationDialog.tenantApiClient ? (allocationDialog.tenantApiClient.allPermissions || []) : [],
+													allocationDialog.scopeIds)
 	}
 
 	// The parameters of openDialog are set after the dialog is created: it is set up when it starts
@@ -68,7 +57,7 @@ Dialog {
 
 	function __updateOk(content) {
 		if (allocationDialog.buttons)
-			allocationDialog.buttons.setButtonState(Enums.ok, content.granteeTenantId !== "" && content.permissionIds.length > 0)
+			allocationDialog.buttons.setButtonState(Enums.ok, content.granteeTenantId !== "" && (content.templateRoleId !== "" || content.permissionIds.length > 0))
 	}
 
 	contentComp: Component {
@@ -80,6 +69,8 @@ Dialog {
 
 			readonly property string granteeTenantId: partnerModel.idAt(partnerCB.currentIndex)
 			readonly property string granteeName: partnerModel.nameAt(partnerCB.currentIndex)
+			// Empty for the permissions chosen one by one
+			readonly property string templateRoleId: sourceModel.idAt(sourceCB.currentIndex)
 			property var permissionIds: []
 			readonly property string comment: commentInput.text.trim()
 
@@ -88,14 +79,59 @@ Dialog {
 				return ContractTexts.pickerIso(untilInput)
 			}
 
+			function templateOf(roleId) {
+				for (var i = 0; i < allocationDialog.templateRoles.length; i++) {
+					if (allocationDialog.templateRoles[i].roleId === roleId)
+						return allocationDialog.templateRoles[i]
+				}
+				return null
+			}
+
+			// A template shows its permissions read only, the own choice starts empty
 			function rebuildPermissions() {
-				allocationContent.permissionIds = []
 				permissionsView.rebuildFromFlatArray(allocationDialog.ownGroups())
+				var role = allocationContent.templateOf(allocationContent.templateRoleId)
+				permissionsView.applySelection(role !== null ? role.templatePermissionIds : [])
+				allocationContent.permissionIds = role !== null ? role.templatePermissionIds : []
+			}
+
+			function sourceItems() {
+				var items = []
+				var partner = allocationContent.partnerOf(allocationContent.granteeTenantId)
+				var roleIds = partner && partner.roleIds ? partner.roleIds : []
+				for (var i = 0; i < allocationDialog.templateRoles.length; i++) {
+					// The template of a role is given to a party in this role only
+					if (roleIds.indexOf(allocationDialog.templateRoles[i].roleId) >= 0)
+						items.push({"id": allocationDialog.templateRoles[i].roleId, "name": qsTr("Template of the role %1").arg(allocationDialog.templateRoles[i].name)})
+				}
+				items.push({"id": "", "name": qsTr("Permissions chosen one by one")})
+				return items
+			}
+
+			function partnerOf(tenantId) {
+				for (var i = 0; i < allocationDialog.partners.length; i++) {
+					if (allocationDialog.partners[i].tenantId === tenantId)
+						return allocationDialog.partners[i]
+				}
+				return null
+			}
+
+			// The templates follow the party receiving them: the one chosen stays while the party is in its role
+			function updateSources() {
+				var items = allocationContent.sourceItems()
+				var currentId = allocationContent.templateRoleId
+				var keptId = items[0].id
+				for (var i = 0; i < items.length; i++) {
+					if (items[i].id === currentId)
+						keptId = currentId
+				}
+				sourceCB.currentIndex = sourceModel.fill(items, "id", "name", keptId)
 			}
 
 			function init() {
 				var partners = allocationDialog.partners
 				partnerCB.currentIndex = partnerModel.fill(partners, "tenantId", "tenantName", partners.length > 0 ? partners[0].tenantId : "")
+				allocationContent.updateSources()
 				allocationContent.rebuildPermissions()
 			}
 
@@ -104,11 +140,21 @@ Dialog {
 			}
 
 			onGranteeTenantIdChanged: {
+				allocationContent.updateSources()
+				allocationDialog.__updateOk(allocationContent)
+			}
+
+			onTemplateRoleIdChanged: {
+				allocationContent.rebuildPermissions()
 				allocationDialog.__updateOk(allocationContent)
 			}
 
 			ChoiceModel {
 				id: partnerModel
+			}
+
+			ChoiceModel {
+				id: sourceModel
 			}
 
 			Column {
@@ -134,6 +180,15 @@ Dialog {
 						name: qsTr("To")
 						model: partnerModel
 					}
+
+					ComboBoxElementView {
+						id: sourceCB
+						name: qsTr("Permissions")
+						description: allocationContent.templateRoleId !== ""
+									 ? qsTr("The permissions follow the template: a change of the role changes them in every contract it was given in")
+									 : qsTr("Given once: a change of a template does not change them")
+						model: sourceModel
+					}
 				}
 
 				BaseText {
@@ -141,7 +196,9 @@ Dialog {
 					wrapMode: Text.WordWrap
 					font.pixelSize: Style.fontSizeS
 					color: Style.inactiveTextColor
-					text: qsTr("Choose among the permissions your organization holds. %1 gives them to its groups; while the contract is in force, their members work in your organization with them.")
+					text: (allocationContent.templateRoleId !== ""
+						   ? qsTr("The template is edited in the role, on the page Roles of the parties. %1 gives the permissions to its groups; while the contract is in force, their members work in your organization with them.")
+						   : qsTr("Choose among the permissions your organization holds. %1 gives them to its groups; while the contract is in force, their members work in your organization with them."))
 						.arg(allocationContent.granteeName !== "" ? allocationContent.granteeName : qsTr("the party"))
 				}
 
@@ -151,10 +208,12 @@ Dialog {
 					width: parent.width
 					height: Math.max(Style.sizeHintS, ModalDialogManager.activeView.height - 560)
 					showDetails: false
+					readOnly: allocationContent.templateRoleId !== ""
 					emptyText: qsTr("Your organization holds no permissions to give. They are chosen on the page Available permissions.")
 
 					onSelectionChanged: {
-						allocationContent.permissionIds = permissionsView.getCheckedIds(false)
+						if (!permissionsView.readOnly)
+							allocationContent.permissionIds = permissionsView.getCheckedIds(false)
 					}
 				}
 

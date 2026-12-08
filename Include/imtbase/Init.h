@@ -83,6 +83,7 @@ public:
 		Q_INIT_RESOURCE(imtauthContractsSdl);
 		Q_INIT_RESOURCE(imtauthContractCatalogsSdl);
 		Q_INIT_RESOURCE(imtauthTenantDirectorySdl);
+		Q_INIT_RESOURCE(imttagTagsSdl);
 	}
 
 	static void InitQml()

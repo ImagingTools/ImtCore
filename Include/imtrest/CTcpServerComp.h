@@ -69,6 +69,7 @@ public:
 		I_ASSIGN(m_sslConfigurationCompPtr, "SslConfiguration", "SSL Configuration is used by networking classes to relay information about an open SSL connection and to allow the server to control certain features of that connection.", false, "SslConfiguration")
 		I_ASSIGN_TO(m_sslConfigurationModelCompPtr, m_sslConfigurationCompPtr, false)
 		I_ASSIGN(m_sslConfigurationManagerCompPtr, "SslConfigurationManager", "SSL configuration manager, used to create an SSL configuration for server", false, "SslConfigurationManager")
+		I_ASSIGN(m_allowUnencryptedRemoteConnectionsAttrPtr, "AllowUnencryptedRemoteConnections", "Accept unencrypted connections from other hosts. Off: without SSL the server listens on the local host (127.0.0.1) only, for a reverse proxy on the same host that terminates TLS", false, true);
 	I_END_COMPONENT
 
 	CTcpServerComp();
@@ -120,6 +121,12 @@ private:
 	bool EnsureServerStarted();
 
 	/**
+		Get the address to listen on. Without the encryption and with \c AllowUnencryptedRemoteConnections off, an address of all
+		interfaces is narrowed to the local host: the data would cross the network as plain text otherwise.
+	*/
+	QHostAddress GetListenAddress(const QHostAddress& address, bool isSecure) const;
+
+	/**
 		Get the encryption that the SSL configuration asks for.
 		\return \c false if it is asked for, but cannot be made.
 	*/
@@ -157,6 +164,7 @@ private:
 	I_REF(imtcom::ISslConfigurationManager, m_sslConfigurationManagerCompPtr);
 
 	I_ATTR(int, m_threadsLimitAttrPtr);
+	I_ATTR(bool, m_allowUnencryptedRemoteConnectionsAttrPtr);
 	I_ATTR(int, m_requestInactivityTimeoutAttrPtr);
 	I_ATTR(int, m_keepAliveTimeoutAttrPtr);
 	I_ATTR(int, m_requestProcessingTimeoutAttrPtr);

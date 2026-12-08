@@ -25,7 +25,7 @@ void CComplexCollectionFilterHelper::SetSortingOrder(IComplexCollectionFilter& f
 		IComplexCollectionFilter::FieldInfo* infoPtr = filter.GetEditableFieldInfo(id);
 		if (infoPtr != nullptr){
 			if (!(infoPtr->metaInfo.flags & IComplexCollectionFilter::SO_SORT)){
-				infoPtr->metaInfo.flags &= IComplexCollectionFilter::SO_SORT;
+				infoPtr->metaInfo.flags |= IComplexCollectionFilter::SO_SORT;
 			}
 
 			infoPtr->metaInfo.sortingOrder = order;
@@ -84,7 +84,7 @@ void CComplexCollectionFilterHelper::SetTextFilter(imtbase::IComplexCollectionFi
 		IComplexCollectionFilter::FieldInfo* infoPtr = filter.GetEditableFieldInfo(id);
 		if (infoPtr != nullptr){
 			if (!(infoPtr->metaInfo.flags & IComplexCollectionFilter::SO_TEXT_FILTER)){
-				infoPtr->metaInfo.flags &= IComplexCollectionFilter::SO_TEXT_FILTER;
+				infoPtr->metaInfo.flags |= IComplexCollectionFilter::SO_TEXT_FILTER;
 			}
 		}
 	}

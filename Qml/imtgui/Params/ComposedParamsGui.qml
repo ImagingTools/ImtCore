@@ -1,17 +1,19 @@
-import QtQuick 2.0
+import QtQuick 2.12
 import Acf 1.0
 import com.imtcore.imtqml 1.0
 import imtgui 1.0
 import imtbaseImtBaseTypesSdl 1.0
 
+// The single params of a set share one card of compact rows; the editors with their own frames and the nested sets
+// (each under its own header) follow in the order of the set
 ParamEditorBase {
 	id: composedParamsGui
-	
+
 	typeId: ParamTypeIdsTypeMetaInfo.s_paramsSet
 	property ParamsSet paramsSet: editorModel
-	
+
 	paramController: ParamsSetController {}
-	
+
 	editorModelComp: Component {
 		ParamsSet {}
 	}
@@ -20,168 +22,303 @@ ParamEditorBase {
 	// Set by the parent when this set is shown inside a group frame
 	property bool grouped: false
 	property int spacing: grouped ? 0 : Style.marginXL
+	property int singleParamCount: 0
+
+	// The nested sets and the framed editors in the order of the set, for a navigation over them
+	property var sectionTitles: []
+	property var sectionItems: []
+
+	function addSection(title, item){
+		let titles = composedParamsGui.sectionTitles.slice()
+		let items = composedParamsGui.sectionItems.slice()
+		titles.push(title)
+		items.push(item)
+
+		composedParamsGui.sectionItems = items
+		composedParamsGui.sectionTitles = titles
+	}
+
+	function removeSection(item){
+		let index = composedParamsGui.sectionItems.indexOf(item)
+		if (index < 0){
+			return
+		}
+
+		let titles = composedParamsGui.sectionTitles.slice()
+		let items = composedParamsGui.sectionItems.slice()
+		titles.splice(index, 1)
+		items.splice(index, 1)
+
+		composedParamsGui.sectionItems = items
+		composedParamsGui.sectionTitles = titles
+	}
+
+	function isParamsSet(paramTypeId){
+		return paramTypeId == ParamTypeIdsTypeMetaInfo.s_paramsSet
+	}
+
+	function getEditorComp(paramTypeId){
+		if (composedParamsGui.settingsController && paramTypeId in composedParamsGui.settingsController.supportedParamEditors){
+			return composedParamsGui.settingsController.supportedParamEditors[paramTypeId]
+		}
+
+		console.error("Param editor with type-ID '", paramTypeId, "' unregistered")
+
+		return null
+	}
+
+	// A row of the card: neither a nested set nor an editor with its own frame
+	function isRow(paramTypeId){
+		if (composedParamsGui.isParamsSet(paramTypeId)){
+			return false
+		}
+
+		if (composedParamsGui.settingsController && composedParamsGui.settingsController.isFramedParamEditor(paramTypeId)){
+			return false
+		}
+
+		return true
+	}
+
+	// A row is separated from the row shown above it
+	function hasRowBefore(index){
+		for (let i = 0; i < index; i++){
+			if (composedParamsGui.isRow(composedParamsGui.paramsSet.m_parameters.get(i).item.m_typeId)){
+				return true
+			}
+		}
+
+		return false
+	}
+
+	function initEditor(editor, parameter){
+		if (editor.paramId != undefined){
+			editor.paramId = parameter.m_id
+		}
+
+		if (editor.name != undefined){
+			editor.name = parameter.m_name
+		}
+
+		if (editor.description != undefined){
+			editor.description = parameter.m_description
+		}
+
+		if (editor.paramController){
+			if (!editor.paramController.createParamFromJson(parameter.m_data)){
+				console.error("Unable to create param from json. Param: ", parameter.m_id, parameter.m_name)
+			}
+		}
+	}
+
+	function storeParam(index, editor, paramId, key){
+		composedParamsGui.paramsSet.m_parameters.get(index).item.m_data = editor.editorModel.toJson()
+		composedParamsGui.editorModelDataChanged(composedParamsGui.paramId + "/" + paramId, key)
+	}
 
 	sourceComp: Component {
 		Column {
 			id: column
 			width: contentWidth;
 			spacing: composedParamsGui.spacing
-			
+
 			property int contentWidth: Style.sizeHintXXL
-			
+
 			property int rootWidth: composedParamsGui.width
 			onRootWidthChanged: {
 				checkWidth()
 			}
-			
+
 			function checkWidth(){
 				let newWidth = Math.min(rootWidth, contentWidth)
 				if (width !== newWidth){
 					width = newWidth
 				}
 			}
-			
-			Repeater {
-				id: bodyPanelRepeater
-				model: composedParamsGui.paramsSet ? composedParamsGui.paramsSet.m_parameters : 0
-				
-				delegate: Column {
-					id: paramItem
-					
-					width: column.width;
-					
-					property var parameter: model.item
-					property string paramId: parameter.m_id
-					property string paramTypeId: parameter.m_typeId
-					property string paramName: parameter.m_name
-					property string paramDescription: parameter.m_description
-					property string parameterJson: parameter.m_data
-					
-					Component.onCompleted: {
-						if (composedParamsGui.settingsController && paramTypeId in composedParamsGui.settingsController.supportedParamEditors){
-							let paramEditorComp = composedParamsGui.settingsController.supportedParamEditors[paramTypeId]
-							
-							if (paramTypeId == ParamTypeIdsTypeMetaInfo.s_paramsSet){
-								groupLoader.sourceComponent = paramEditorComp
-							}
-							else{
-								elementLoader.sourceComponent = paramEditorComp
-							}
-						}
-						else{
-							console.error("Param editor with type-ID '", paramTypeId, "' unregistered")
-						}
-					}
-					
-					Rectangle {
-						width: paramItem.width
-						height: 1
-						visible: composedParamsGui.grouped && model.index > 0
-						opacity: 0.5
-						color: Style.borderColor
-					}
-					
-					Loader {
-						id: elementLoader
-						onLoaded: {
-							paramItem.itemOnLoaded(item)
-						}
-					}
-					
-					Column {
-						id: groupColumn
-						width: parent.width
-						visible: false
-						spacing: composedParamsGui.spacing
-						clip: true
-						
-						GroupHeaderView {
-							id: headerView
-							width: parent.width
-							groupView: groupElementView
-							title: paramItem.paramName
-						}
-						
-						GroupElementView {
-							id: groupElementView
-							width: parent.width
-							Column {
-								Loader {
-									id: groupLoader
-									onLoaded: {
-										item.grouped = true
-										item.settingsController = composedParamsGui.settingsController
-										
-										paramItem.itemOnLoaded(item)
 
-										groupColumn.visible = true
+			Rectangle {
+				id: singleParamsCard
+
+				width: column.width
+				height: singleParamsColumn.height + 2 * border.width
+				visible: composedParamsGui.singleParamCount > 0
+				// inside a group the frame belongs to the group
+				border.width: composedParamsGui.grouped ? 0 : 1
+				border.color: Style.borderColor
+				radius: composedParamsGui.grouped ? 0 : Style.radiusM
+				color: composedParamsGui.grouped ? "transparent" : Style.baseColor
+
+				Column {
+					id: singleParamsColumn
+
+					x: singleParamsCard.border.width
+					y: singleParamsCard.border.width
+					width: singleParamsCard.width - 2 * singleParamsCard.border.width
+
+					Repeater {
+						model: composedParamsGui.paramsSet ? composedParamsGui.paramsSet.m_parameters : 0
+
+						delegate: Column {
+							id: singleParamItem
+
+							width: singleParamsColumn.width
+							visible: singleParamItem.isSingleParam
+
+							// not visible: that is false while the card is hidden, before any row is counted
+							property bool isSingleParam: composedParamsGui.isRow(model.item.m_typeId)
+
+							Component.onCompleted: {
+								if (singleParamItem.isSingleParam){
+									composedParamsGui.singleParamCount++
+									separator.visible = composedParamsGui.hasRowBefore(model.index)
+									editorLoader.sourceComponent = composedParamsGui.getEditorComp(model.item.m_typeId)
+								}
+							}
+
+							Component.onDestruction: {
+								if (singleParamItem.isSingleParam){
+									composedParamsGui.singleParamCount--
+								}
+							}
+
+							onWidthChanged: {
+								if (editorLoader.item){
+									editorLoader.item.width = singleParamItem.width
+								}
+							}
+
+							Rectangle {
+								id: separator
+
+								width: singleParamItem.width
+								height: 1
+								visible: false
+								opacity: 0.5
+								color: Style.borderColor
+							}
+
+							Loader {
+								id: editorLoader
+
+								onLoaded: {
+									composedParamsGui.initEditor(editorLoader.item, model.item)
+
+									// a compact form row: name and description on the left, the control on the right
+									if (editorLoader.item.sourceItem && editorLoader.item.sourceItem.flat !== undefined){
+										editorLoader.item.sourceItem.flat = true
 									}
+
+									editorLoader.item.width = singleParamItem.width
+								}
+							}
+
+							Connections {
+								target: editorLoader.item
+
+								function onEditorModelDataChanged(paramId, key){
+									composedParamsGui.storeParam(model.index, editorLoader.item, paramId, key)
 								}
 							}
 						}
 					}
-					
-					// Width from paramSet to params
-					Connections {
-						target: paramItem
-						
-						function onWidthChanged(){
-							paramItem.updateItemWidth()
+				}
+			}
+
+			Repeater {
+				model: composedParamsGui.paramsSet ? composedParamsGui.paramsSet.m_parameters : 0
+
+				delegate: Column {
+					id: groupItem
+
+					width: column.width
+					visible: false
+					spacing: composedParamsGui.spacing
+					clip: true
+
+					Component.onCompleted: {
+						if (composedParamsGui.isParamsSet(model.item.m_typeId)){
+							groupLoader.sourceComponent = composedParamsGui.getEditorComp(model.item.m_typeId)
+						}
+						else if (!composedParamsGui.isRow(model.item.m_typeId)){
+							framedLoader.sourceComponent = composedParamsGui.getEditorComp(model.item.m_typeId)
 						}
 					}
-					
-					function updateItemWidth(){
-						if (elementLoader.item){
-							elementLoader.item.width = paramItem.width
-						}
-						
+
+					Component.onDestruction: {
+						composedParamsGui.removeSection(groupItem)
+					}
+
+					onWidthChanged: {
 						// stay inside the group frame so its border is not painted over
 						if (groupLoader.item){
-							groupLoader.item.width = paramItem.width - 2 * groupElementView.border.width
+							groupLoader.item.width = groupItem.width - 2 * groupElementView.border.width
 						}
-					}
-					
-					Connections {
-						id: itemConnections
-						target: paramItem.paramTypeId == ParamTypeIdsTypeMetaInfo.s_paramsSet ? groupLoader.item : elementLoader.item
 
-						function onEditorModelDataChanged(paramId, key){
-							let json = target.editorModel.toJson();
-							composedParamsGui.paramsSet.m_parameters.get(model.index).item.m_data = json
-							composedParamsGui.editorModelDataChanged(composedParamsGui.paramId + "/" + paramId, key)
+						if (framedLoader.item){
+							framedLoader.item.width = groupItem.width
 						}
 					}
-					
-					function itemOnLoaded(item){
-						if (item.paramId != undefined){
-							item.paramId = paramId
+
+					Loader {
+						id: framedLoader
+
+						onLoaded: {
+							composedParamsGui.initEditor(framedLoader.item, model.item)
+							framedLoader.item.width = groupItem.width
+
+							groupItem.visible = true
+							composedParamsGui.addSection(model.item.m_name, groupItem)
 						}
-						
-						if (item.name != undefined){
-							item.name = paramName
-						}
-						
-						if (item.description != undefined){
-							item.description = paramDescription
-						}
-						
-						if (item.paramController){
-							if (!item.paramController.createParamFromJson(parameterJson)){
-								console.error("Unable to create param from json. Param: ", paramId, paramName)
+					}
+
+					GroupHeaderView {
+						width: groupItem.width
+						visible: groupLoader.item != null
+						groupView: groupElementView
+						title: model.item.m_name
+					}
+
+					GroupElementView {
+						id: groupElementView
+
+						width: groupItem.width
+						visible: groupLoader.item != null
+
+						Column {
+							Loader {
+								id: groupLoader
+
+								onLoaded: {
+									groupLoader.item.grouped = true
+									groupLoader.item.settingsController = composedParamsGui.settingsController
+									groupLoader.item.width = groupItem.width - 2 * groupElementView.border.width
+
+									composedParamsGui.initEditor(groupLoader.item, model.item)
+
+									groupItem.visible = true
+									composedParamsGui.addSection(model.item.m_name, groupItem)
+								}
 							}
 						}
+					}
 
-						// inside a group the frame belongs to the group, not to each row
-						if (composedParamsGui.grouped && item.sourceItem && item.sourceItem.border){
-							item.sourceItem.border.width = 0
-							item.sourceItem.radius = 0
+					Connections {
+						target: groupLoader.item
+
+						function onEditorModelDataChanged(paramId, key){
+							composedParamsGui.storeParam(model.index, groupLoader.item, paramId, key)
 						}
+					}
 
-						updateItemWidth()
+					Connections {
+						target: framedLoader.item
+
+						function onEditorModelDataChanged(paramId, key){
+							composedParamsGui.storeParam(model.index, framedLoader.item, paramId, key)
+						}
 					}
 				}
 			}
 		}//Column
 	}
 }
-

@@ -20,6 +20,7 @@
 #include <iprm/CTextParam.h>
 #include <iprm/ITextParam.h>
 #include <itest/CStandardTestExecutor.h>
+#include <imeas/CNumericParamsComp.h>
 #include <imtauth/CJwtSessionControllerComp.h>
 #include <imtauth/CSessionInfo.h>
 #include <imtauth/CUserInfo.h>
@@ -77,17 +78,6 @@ public:
 	typedef icomp::CComponentBase BaseClass;
 	I_BEGIN_COMPONENT(CSecretComp)
 		I_REGISTER_INTERFACE(iprm::INameParam);
-	I_END_COMPONENT
-};
-
-
-// A setting of the server, as the settings file holds it
-class CSettingComp: public icomp::CComponentBase, public iprm::CTextParam
-{
-public:
-	typedef icomp::CComponentBase BaseClass;
-	I_BEGIN_COMPONENT(CSettingComp)
-		I_REGISTER_INTERFACE(iprm::ITextParam);
 	I_END_COMPONENT
 };
 
@@ -573,45 +563,54 @@ struct CExpiryFixture
 
 void CSessionTokenExpiryTest::LifetimesComeFromSettings_data()
 {
-	QTest::addColumn<QString>("jwtSetting");
-	QTest::addColumn<QString>("sessionSetting");
+	QTest::addColumn<double>("jwtSetting");
+	QTest::addColumn<double>("sessionSetting");
+	QTest::addColumn<bool>("hasValues");
+	QTest::addColumn<bool>("hasParams");
 	QTest::addColumn<int>("jwtLifetime");
 	QTest::addColumn<int>("sessionLifetime");
-	QTest::newRow("settings") << "20" << "75" << 20 << 75;
-	QTest::newRow("padded") << " 30 " << "90" << 30 << 90;
-	QTest::newRow("empty: the attributes") << "" << "" << 600 << 1200;
-	QTest::newRow("not a number: the attributes") << "soon" << "-5" << 600 << 1200;
-	QTest::newRow("zero: the attributes") << "0" << "0" << 600 << 1200;
+	QTest::newRow("settings") << 20.0 << 75.0 << true << true << 20 << 75;
+	QTest::newRow("rounded") << 30.4 << 89.6 << true << true << 30 << 90;
+	QTest::newRow("missing parameters: the attributes") << 0.0 << 0.0 << false << false << 600 << 1200;
+	QTest::newRow("empty values: the attributes") << 0.0 << 0.0 << false << true << 600 << 1200;
+	QTest::newRow("negative: the attributes") << -1.0 << -5.0 << true << true << 600 << 1200;
+	QTest::newRow("zero: the attributes") << 0.0 << 0.0 << true << true << 600 << 1200;
 }
 
 
 void CSessionTokenExpiryTest::LifetimesComeFromSettings()
 {
-	QFETCH(QString, jwtSetting);
-	QFETCH(QString, sessionSetting);
+	QFETCH(double, jwtSetting);
+	QFETCH(double, sessionSetting);
+	QFETCH(bool, hasValues);
+	QFETCH(bool, hasParams);
 	QFETCH(int, jwtLifetime);
 	QFETCH(int, sessionLifetime);
 
 	TComponentFactory<CSessionComp> sessionFactory;
 	icomp::TSimSharedComponentPtr<CSessionStoreComp> store;
 	icomp::TSimSharedComponentPtr<CSecretComp> secret;
-	icomp::TSimSharedComponentPtr<CSettingComp> jwtParam;
-	icomp::TSimSharedComponentPtr<CSettingComp> sessionParam;
+	icomp::TSimSharedComponentPtr<imeas::CNumericParamsComp> jwtParam;
+	icomp::TSimSharedComponentPtr<imeas::CNumericParamsComp> sessionParam;
 	icomp::TSimSharedComponentPtr<imtauth::CJwtSessionControllerComp> sessions;
 	store->InitComponent();
 	secret->InitComponent();
 	secret->SetName(QStringLiteral("test-secret"));
 	jwtParam->InitComponent();
-	jwtParam->SetText(jwtSetting);
 	sessionParam->InitComponent();
-	sessionParam->SetText(sessionSetting);
+	if (hasValues){
+		QVERIFY(jwtParam->SetValues(imath::CVarVector(1, jwtSetting)));
+		QVERIFY(sessionParam->SetValues(imath::CVarVector(1, sessionSetting)));
+	}
 	sessions->SetRef("SessionCollection", store);
 	sessions->SetRef("SecretKeyParam", secret);
 	sessions->SetFactory("SessionFactory", &sessionFactory);
 	sessions->SetIntAttr("JwtLifetime", 600);
 	sessions->SetIntAttr("RefreshTokenLifetime", 1200);
-	sessions->SetRef("JwtLifetimeParam", jwtParam);
-	sessions->SetRef("RefreshTokenLifetimeParam", sessionParam);
+	if (hasParams){
+		sessions->SetRef("JwtLifetimeParam", jwtParam);
+		sessions->SetRef("RefreshTokenLifetimeParam", sessionParam);
+	}
 	sessions->InitComponent();
 	const imtauth::IJwtSessionController& controller = *sessions;
 
@@ -630,8 +629,12 @@ void CSessionTokenExpiryTest::LifetimesComeFromSettings()
 	};
 	CheckSession();
 
+	if (!hasParams){
+		return;
+	}
+
 	// A refresh takes them too, read anew: a changed setting holds for the next token
-	jwtParam->SetText(QStringLiteral("45"));
+	QVERIFY(jwtParam->SetValues(imath::CVarVector(1, 45)));
 	UserSession refreshed;
 	refreshed.productId = s_productId;
 	QVERIFY(controller.RefreshToken(session.refreshToken, refreshed));

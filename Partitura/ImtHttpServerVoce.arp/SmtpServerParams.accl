@@ -8,11 +8,12 @@
         </VersionInfos>
     </AcfHeader>
     <PositionMap>
-        <Element ComponentName="PasswordParam" X="1050" Y="325" Note=""/>
-        <Element ComponentName="PortParam" X="560" Y="320" Note=""/>
-        <Element ComponentName="ServerAddressParam" X="240" Y="320" Note=""/>
-        <Element ComponentName="SmtpParams" X="680" Y="120" Note=""/>
-        <Element ComponentName="UsernameParam" X="760" Y="320" Note=""/>
+        <Element ComponentName="PasswordParam" X="1000" Y="325" Note=""/>
+        <Element ComponentName="PortConstraints" X="500" Y="450" Note=""/>
+        <Element ComponentName="PortParam" X="500" Y="325" Note=""/>
+        <Element ComponentName="ServerAddressParam" X="250" Y="325" Note=""/>
+        <Element ComponentName="SmtpParams" X="625" Y="125" Note=""/>
+        <Element ComponentName="UsernameParam" X="750" Y="325" Note=""/>
     </PositionMap>
     <EmbeddedRegistries/>
 </Acf>

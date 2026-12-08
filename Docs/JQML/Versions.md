@@ -55,6 +55,24 @@ off unless the product or the build turns it on.
 Each extra version is compiled into `<buildwebdir>/Resources/vN` with its own compiler. Its resource file
 is the version's `dist/qmlJsWeb.qrc` with the prefix `/html` replaced by `/htmlN`.
 
+## Translations of v5
+
+The v5 compiler embeds the translations into `index.js`, as v4 does. It reads `translation_dir` of the config
+(`-c`) and of every config in its `includes`: `${ENV}` is substituted, a relative path is taken from the folder
+of its own config, the folders of the includes come first. Every `.ts` file there is parsed by the runtime's
+`Runtime/Core/Translations.js` (contexts, disambiguation, numerus forms, ids; untranslated, obsolete and
+vanished messages are left out, as lrelease does) and embedded by the name of the file without `.ts`
+(`ImtCore_ru_RU`). A folder that is not there is a warning of the build.
+
+`context.language` takes the catalogs `<prefix>_<language>` of every prefix of `context.application`
+(`["ImtCore", "ProLife"]`) from the bundle at once, so the texts are translated in the same update and nothing
+is loaded. A prefix that the bundle has no catalog of in any language (a product whose config has no
+`translation_dir` yet) is still loaded from `../Translations/<prefix>_<language>.ts` in the background; this
+goes away with the resource `qmlTranslationsWeb.qrc` once the products name their folders in their configs.
+
+All languages of all folders are in the bundle: the catalogs of ImtCore (12 languages) add about 320 KB
+compressed (gzip) to it.
+
 ## Changing v5
 
 v5 is developed in `Tools/JQML/v5` (it was a copy of JQMLNext; that repository is no longer its source):

@@ -29,9 +29,12 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 	controlsgallerygql
 	controlsgalleryqml
 	imt2dsdl
+	imttagsdl
 	imtauthdb
 	imtchatdb
 	imtdeskdb
+	imttagdb
+	imttaggql
 	imtcontrolsqml
 	imtstylecontrolsqml
 	imtguiqml

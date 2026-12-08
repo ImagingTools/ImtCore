@@ -16,6 +16,7 @@
         <Element ComponentName="PasswordHasher" X="1075" Y="550" Note=""/>
         <Element ComponentName="OperationContextController" X="1050" Y="200" Note=""/>
         <Element ComponentName="PasswordPolicy" X="325" Y="450" Note=""/>
+        <Element ComponentName="RegistrationMail" X="500" Y="825" Note=""/>
         <Element ComponentName="SmtpMessageCreator" X="325" Y="200" Note=""/>
         <Element ComponentName="UserChangeGenerator" X="750" Y="200" Note=""/>
         <Element ComponentName="UserCommands" X="425" Y="300" Note=""/>

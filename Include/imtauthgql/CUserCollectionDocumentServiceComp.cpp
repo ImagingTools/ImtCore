@@ -13,6 +13,8 @@
 #include <imtauth/PasswordHashUtils.h>
 #include <imtauth/PasswordPolicyUtils.h>
 #include <imtauth/SecurityAudit.h>
+#include <imtauth/UserSessions.h>
+#include <imtauth/imtauth.h>
 #include <imtdoc/CDocumentClosedEvent.h>
 #include <imtdoc/CDocumentCreatedEvent.h>
 #include <imtdoc/CDocumentOpenedEvent.h>
@@ -354,6 +356,17 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 					}
 					else{
 						imtauth::StoreNewPasswordHash(*userPtr, passwordHash, m_passwordPolicyCompPtr.GetPtr());
+
+						// The sessions are closed when the document is saved; an administrator editing himself stays signed in
+						QByteArray keptSessionId;
+						imtauth::SessionTokenClaims claims;
+						const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
+						if (userLogin == previousUsername && gqlContextPtr != nullptr && imtauth::ParseSessionTokenClaims(gqlContextPtr->GetToken(), claims)){
+							keptSessionId = claims.sessionId;
+						}
+
+						QMutexLocker locker(&m_pendingTenantIdsMutex);
+						m_pendingSessionRevocations.insert(documentId, keptSessionId);
 					}
 
 					break;
@@ -497,6 +510,7 @@ bool CUserCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* eventP
 		}
 
 		m_auditBaselines.remove(documentId);
+		m_pendingSessionRevocations.remove(documentId);
 
 		return true;
 	}
@@ -519,6 +533,20 @@ bool CUserCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* eventP
 	const QByteArray objectId = imtdoc::SourceRefToObjectId(savedEventPtr->GetDocumentSourceRef());
 	if (objectId.isEmpty()){
 		return true;
+	}
+
+	bool isPasswordChanged = false;
+	QByteArray keptSessionId;
+	{
+		QMutexLocker locker(&m_pendingTenantIdsMutex);
+		isPasswordChanged = m_pendingSessionRevocations.contains(documentId);
+		keptSessionId = m_pendingSessionRevocations.take(documentId);
+	}
+
+	// The sessions opened with the old password are closed once the new one is stored
+	if (isPasswordChanged && m_sessionCollectionCompPtr.IsValid()
+				&& !imtauth::UserSessions::RemoveUserSessions(*m_sessionCollectionCompPtr, objectId, keptSessionId)){
+		SendErrorMessage(0, QStringLiteral("The sessions of user '%1' could not be closed after the password change").arg(QString::fromUtf8(objectId)), "CUserCollectionDocumentServiceComp");
 	}
 
 	istd::IChangeableSharedPtr documentPtr;

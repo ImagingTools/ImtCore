@@ -71,7 +71,7 @@ QByteArray CTaskDbDelegateComp::GetSelectionQuery(
 		return baseQuery;
 	}
 
-	iprm::TParamsPtr<imtauth::IUserGroupFilter> groupFilterParamPtr(paramsPtr, "GroupFilter");
+	iprm::TParamsPtr<imtauth::IUserGroupFilter> groupFilterParamPtr(paramsPtr, "GroupFilter", false);
 	if (!groupFilterParamPtr.IsValid()){
 		return baseQuery;
 	}

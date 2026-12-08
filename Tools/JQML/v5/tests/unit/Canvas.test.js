@@ -579,6 +579,23 @@ function cases(name, runtime){
             globalThis.Image = previous
         }
     })
+
+    // the canvas is an item: its position, size and rotation go to its DOM as any item's (the flush of the context is
+    // another method, it does not hide Item.$flush)
+    test(name + ': the position, the size and the rotation of the canvas go to its DOM', async () => {
+        let canvas = await ready()
+        canvas.$dom = { style: {} }
+        engine.batch(() => {
+            canvas.x = 18
+            canvas.y = 4
+            canvas.rotation = 45
+        })
+        engine.flushFrame()
+        let style = canvas.$dom.style
+        assert.equal(style.transform, 'translate(18px,4px) rotate(45deg)')
+        assert.equal(style.transformOrigin, '50% 50%')
+        assert.deepEqual([style.width, style.height], ['100px', '50px'])
+    })
 }
 
 for(let [name, load] of runtimes) cases(name, load())

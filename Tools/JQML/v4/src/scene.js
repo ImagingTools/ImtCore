@@ -70,6 +70,7 @@ export class Scene {
 		// The DragHandlers that a press went to: the first one that moves far enough takes the drag.
 		this.dragging = [];
 		this.flickViews = [];
+		this.passedAreas = [];
 		this.$cursorCss = '';
 
 		this.frameHandler = null; // (seconds) => void, called before every frame
@@ -98,6 +99,8 @@ export class Scene {
 
 	// Runs one frame; returns true if something was painted.
 	drawFrame(seconds) {
+		// The main font of the Style is read again once in every frame (see Engine.mainFontFamily)
+		if (this.engine !== null && this.engine !== undefined) this.engine.fontStamp = -1;
 		if (this.frameHandler !== null) this.frameHandler(seconds);
 		// An area that was hidden or disabled while its button is down loses the press.
 		const pressed = this.pressed;
@@ -211,7 +214,7 @@ export class Scene {
 	}
 
 	pointerDown(x, y, button = 0) {
-		const target = this.root.$itemAt(x, y, false, button);
+		let target = this.root.$itemAt(x, y, false, button);
 		this.setHovered(button === 0 ? target : this.root.$itemAt(x, y));
 		this.pressed = target;
 		this.pressedButton = button;
@@ -248,6 +251,21 @@ export class Scene {
 			target.$pressChanged(true);
 			userGestureScope(() => target.$mousePressAt(x, y));
 		}
+		// A MouseArea whose onPressed rejected the press (`mouse.accepted = false`) hands it to the item below (Qt).
+		this.passedAreas = [];
+		while (target !== null && target.$pressRejected === true) {
+			target.$rejectPress();
+			target.$pressPassed = true;
+			this.passedAreas.push(target);
+			target = this.root.$itemAt(x, y, false, button);
+			this.pressed = target;
+			if (target !== null) {
+				target.$pressButton = button;
+				target.$pressChanged(true);
+				userGestureScope(() => target.$mousePressAt(x, y));
+			}
+		}
+		for (const area of this.passedAreas) area.$pressPassed = false;
 		this.syncCursor();
 	}
 
@@ -260,7 +278,12 @@ export class Scene {
 		this.flickViews = [];
 		if (target !== null) {
 			target.$pressChanged(false);
-			if (this.root.$itemAt(x, y, false, this.pressedButton) === target) userGestureScope(() => target.$mouseClicked());
+			const passed = this.passedAreas;
+			this.passedAreas = [];
+			for (const area of passed) area.$pressPassed = true;
+			const over = this.root.$itemAt(x, y, false, this.pressedButton);
+			for (const area of passed) area.$pressPassed = false;
+			if (over === target) userGestureScope(() => target.$mouseClicked());
 		}
 		this.syncCursor();
 	}

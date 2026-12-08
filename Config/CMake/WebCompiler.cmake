@@ -123,7 +123,7 @@ function(jqml_runtime_files out_var version)
 endfunction()
 
 # Compiles the web client of a product into the Qt resource ${resname}Web, served at ${dataroot}.
-# Reads the variables of the caller: buildwebdir, resname, inputjs, startqml, dataroot, appicon, envvar, sdldependency,
+# Reads the variables of the caller: buildwebdir, resname, inputjs, startqml, dataroot, appicon, apptitle, envvar, sdldependency,
 # TARGETNAME, the product defaults jqmlversion and jqmlallversions, and jqmltranslationdirs, the folders of the
 # product's own .ts files. The QML comes from the config inputjs (its dirs and includes), not from CMake.
 function(jq_compile_web)
@@ -177,6 +177,16 @@ function(jq_compile_web)
 	set(_jqml_qrc_cpp ${_jqml_resources}/qrc_${resname}Web.cpp)
 	jqml_runtime_files(_jqml_runtime ${_jqml_version})
 
+	# Page title for v5: the product's apptitle, else the product folder of dataroot ("/ProLife/Views/")
+	set(_jqml_title "${apptitle}")
+	if("${_jqml_title}" STREQUAL "" AND "${dataroot}" MATCHES "^/?([^/]+)")
+		set(_jqml_title "${CMAKE_MATCH_1}")
+	endif()
+	set(_jqml_title_args)
+	if(NOT "${_jqml_title}" STREQUAL "" AND _jqml_version STREQUAL "v5")
+		set(_jqml_title_args -t "${_jqml_title}")
+	endif()
+
 	# HTML page, runtime files and translations
 	add_custom_command(
 		OUTPUT
@@ -188,6 +198,7 @@ function(jq_compile_web)
 		COMMAND ${CMAKE_COMMAND} -E env ${envvar} TARGETNAME=${TARGETNAME}
 			${NODE_EXE} ${_jqml_compiler}
 			-n index
+			${_jqml_title_args}
 			-i ${appicon}
 			-o ${_jqml_resources}/
 			-m html
@@ -241,6 +252,10 @@ function(jq_compile_web)
 			set(_jqml_extra_out ${_jqml_resources}/${_jqml_extra})
 			set(_jqml_extra_qrc ${_jqml_extra_out}/qmlJsWeb${_jqml_number}.qrc)
 			jqml_runtime_files(_jqml_extra_runtime ${_jqml_extra})
+			set(_jqml_extra_title_args)
+			if(NOT "${_jqml_title}" STREQUAL "" AND _jqml_extra STREQUAL "v5")
+				set(_jqml_extra_title_args -t "${_jqml_title}")
+			endif()
 
 			# the version's own file list under its own prefix
 			file(READ ${_jqml_extra_dir}/dist/qmlJsWeb.qrc _jqml_extra_qrc_content)
@@ -254,6 +269,7 @@ function(jq_compile_web)
 				COMMAND ${CMAKE_COMMAND} -E env ${envvar} TARGETNAME=${TARGETNAME}
 					${NODE_EXE} ${_jqml_extra_dir}/compiler/compiler.js
 					-n index
+					${_jqml_extra_title_args}
 					-i ${appicon}
 					-o ${_jqml_extra_out}/
 					-m html

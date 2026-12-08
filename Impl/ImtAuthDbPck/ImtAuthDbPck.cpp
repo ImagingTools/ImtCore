@@ -153,6 +153,11 @@ I_EXPORT_COMPONENT(
 			"MFA TOTP Second Factor Database Delegate");
 
 I_EXPORT_COMPONENT(
+			ServerInstanceDatabaseDelegate,
+			"SQL delegate of the servers of products that registered themselves",
+			"Server Instance Enrollment Database Delegate");
+
+I_EXPORT_COMPONENT(
 			TenantConnectionRequestDatabaseDelegate,
 			"SQL delegate for tenant connection requests (hydration, INSERT/UPDATE/DELETE)",
 			"Tenant Connection Request Database Delegate");
