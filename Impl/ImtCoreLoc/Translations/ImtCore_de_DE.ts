@@ -26559,6 +26559,21 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <source>Collection</source>
         <translation>Datenbank</translation>
     </message>
+    <message>
+        <location filename="../../../Include/imtgui/CObjectCollectionViewDelegate.cpp"/>
+        <source>Revisions...</source>
+        <translation>Revisionen...</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtgui/CObjectCollectionViewDelegate.cpp"/>
+        <source>Revision</source>
+        <translation>Revision</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtgui/CObjectCollectionViewDelegate.cpp"/>
+        <source>Show the revisions of the selected object: changes, comparison and restore</source>
+        <translation>Revisionen des ausgewählten Objekts anzeigen: Änderungen, Vergleich und Wiederherstellung</translation>
+    </message>
 </context>
 <context>
     <name>imtgui::CPluginStatusMonitorViewDelegateComp</name>
