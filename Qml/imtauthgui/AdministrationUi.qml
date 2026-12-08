@@ -79,12 +79,10 @@ SingleDocumentWorkspacePageView {
     }
 
     function setLoginData(accessToken, username, permissions){
-        console.log("setLoginData", accessToken, username, permissions)
 		AuthorizationController.setLoginData("", accessToken, "", username, "", permissions)
 	}
 
     function login(login, password){
-        console.log("login", login, password)
         AuthorizationController.login(login, password)
     }
 

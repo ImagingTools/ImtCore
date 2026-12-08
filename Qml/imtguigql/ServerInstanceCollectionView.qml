@@ -103,7 +103,7 @@ RemoteCollectionView {
 			return qsTr("%1 h ago").arg(Math.floor(seconds / 3600))
 		}
 
-		return time.toLocaleString()
+		return Qt.formatDateTime(time, "dd.MM.yyyy hh:mm:ss")
 	}
 
 	function isOnline(value){
@@ -186,7 +186,7 @@ RemoteCollectionView {
 			defaultFieldFilter.m_fieldId: "Status"
 			defaultFieldFilter.m_filterValueType: "String"
 
-			Component.onCompleted: {
+			function createOptions(){
 				createAndAddOption("Pending", qsTr("Waiting"), "", true)
 				createAndAddOption("Authorized", qsTr("Authorized"), "", true)
 				createAndAddOption("Rejected", qsTr("Rejected"), "", true)

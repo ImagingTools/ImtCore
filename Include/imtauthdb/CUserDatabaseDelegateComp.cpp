@@ -195,7 +195,7 @@ QByteArray CUserDatabaseDelegateComp::CreateDeleteObjectsQuery(
 
 bool CUserDatabaseDelegateComp::CreateObjectFilterQuery(const iprm::IParamsSet& filterParams, QString& filterQuery) const
 {
-	iprm::TParamsPtr<iprm::ITextParam> systemIdParamPtr(&filterParams, "SystemId");
+	iprm::TParamsPtr<iprm::ITextParam> systemIdParamPtr(&filterParams, "SystemId", false);
 	if (systemIdParamPtr.IsValid()){
 		QString systemId = systemIdParamPtr->GetText();
 
@@ -219,7 +219,7 @@ QString CUserDatabaseDelegateComp::CreateAdditionalFiltersQuery(const iprm::IPar
 
 	QStringList conditions;
 
-	iprm::TParamsPtr<imtauth::IUserGroupFilter> groupFilterParamPtr(&filterParams, QByteArrayLiteral("GroupFilter"));
+	iprm::TParamsPtr<imtauth::IUserGroupFilter> groupFilterParamPtr(&filterParams, QByteArrayLiteral("GroupFilter"), false);
 	if (groupFilterParamPtr.IsValid()){
 		QByteArrayList groupIds = groupFilterParamPtr->GetGroupIds();
 		if (groupIds.isEmpty()){

@@ -19,6 +19,8 @@ DocumentViewBase {
 
 	property UserData userData: model;
 	property string productId;
+	// Path a link to a role opens, the role ID appended; empty shows no link
+	property string roleNavigationPath: ""
 
 	// Permission tree of the product [{groupId, groupName, entries: [{permissionId, displayName}]}], for display names.
 	property var permissionGroups: []
@@ -594,7 +596,7 @@ DocumentViewBase {
 				x: rolesHeader.x
 				width: rolesHeader.width
 				editable: true
-				navigationPath: "Administration/Roles/Role/"
+				navigationPath: container.roleNavigationPath
 				nameTitle: qsTr("Role")
 				emptyText: qsTr("No roles are assigned.")
 				filterPlaceholder: qsTr("Filter roles...")

@@ -21,10 +21,12 @@ OptionsFilterDelegate {
 	// WithContract, WithoutContract or the id of a contract; empty for all documents
 	property string contractFilter: ""
 
-	Component.onCompleted: {
+	function createOptions(){
 		createAndAddOption("WithContract", qsTr("Shared under a contract"), "", true)
 		createAndAddOption("WithoutContract", qsTr("Not shared under a contract"), "", true)
+	}
 
+	Component.onCompleted: {
 		getContractsInput.m_tenantId = AuthorizationController.getTenantId()
 		getContractsSender.send(getContractsInput)
 	}

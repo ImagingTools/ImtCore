@@ -29,6 +29,7 @@
 #include <imtserverapp/CPasswordParamRepresentationControllerComp.h>
 #include <imtserverapp/CConstrainedIntegerParamRepresentationControllerComp.h>
 #include <imtserverapp/CServerLogDataProviderComp.h>
+#include <imtserverapp/CRemoteBinaryDataProviderComp.h>
 #include <imtserverapp/CGuiElementModelComp.h>
 #include <imtserverapp/CGuiElementContainerComp.h>
 #include <imtserverapp/CEnableableParamRepresentationControllerComp.h>
@@ -78,6 +79,7 @@ typedef imtserverapp::CDoubleParamRepresentationControllerComp DoubleParamRepres
 typedef imtserverapp::CPasswordParamRepresentationControllerComp PasswordParamRepresentationController;
 typedef imtserverapp::CConstrainedIntegerParamRepresentationControllerComp ConstrainedIntegerParamRepresentationController;
 typedef imtserverapp::CServerLogDataProviderComp ServerLogDataProvider;
+typedef imtserverapp::CRemoteBinaryDataProviderComp RemoteBinaryDataProvider;
 typedef imtserverapp::CEnableableParamRepresentationControllerComp EnableableParamRepresentationController;
 typedef imtserverapp::CServerConnectionParamRepresentationControllerComp ServerConnectionParamRepresentationController;
 typedef imtserverapp::CCollectionImportParamRepresentationControllerComp CollectionImportParamRepresentationController;

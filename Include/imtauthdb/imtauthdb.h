@@ -746,7 +746,7 @@ inline QString CreateProductRolesContainAnyQuery(bool isSqlite, const QByteArray
 */
 inline QByteArrayList GetFilterIds(const iprm::IParamsSet& filterParams, const QByteArray& filterId)
 {
-	iprm::TParamsPtr<imtcol::IDocumentIdFilter> filterPtr(&filterParams, filterId);
+	iprm::TParamsPtr<imtcol::IDocumentIdFilter> filterPtr(&filterParams, filterId, false);
 
 	return filterPtr.IsValid() ? filterPtr->GetDocumentIds() : QByteArrayList();
 }

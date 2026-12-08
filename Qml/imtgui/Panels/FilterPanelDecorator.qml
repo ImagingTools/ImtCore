@@ -646,7 +646,7 @@ DecoratorBase {
 
 			property DocCollectionFilter documentFilter: null
 
-			Component.onCompleted: {
+			function createOptions(){
 				createAndAddOption("Active", qsTr("Active"), "", true)
 				createAndAddOption("Disabled", qsTr("Disabled"), "", true)
 			}

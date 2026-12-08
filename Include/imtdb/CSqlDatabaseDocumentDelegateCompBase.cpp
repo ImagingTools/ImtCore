@@ -1615,7 +1615,7 @@ QString CSqlDatabaseDocumentDelegateCompBase::CreateIncomingShareConditions(cons
 
 QString CSqlDatabaseDocumentDelegateCompBase::CreateReceivedDocumentFilterQuery(const iprm::IParamsSet& filterParams) const
 {
-	iprm::TParamsPtr<imtauth::ITenantFilterParam> tenantFilterPtr(&filterParams, "TenantFilter");
+	iprm::TParamsPtr<imtauth::ITenantFilterParam> tenantFilterPtr(&filterParams, "TenantFilter", false);
 	if (!tenantFilterPtr.IsValid()){
 		return QString();
 	}
