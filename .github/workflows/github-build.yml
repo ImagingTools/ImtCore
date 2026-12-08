@@ -51,7 +51,8 @@ jobs:
           "hash=$hash" >> $env:GITHUB_OUTPUT
 
       - name: Restore the LFS objects
-        uses: actions/cache@v4
+        id: lfs-cache
+        uses: actions/cache/restore@v4
         with:
           path: ImtCore/.git/modules/3rdParty/*/lfs/objects
           key: lfs-win-release-${{ steps.lfs-key.outputs.hash }}
@@ -62,6 +63,13 @@ jobs:
         env:
           GIT_LFS_SKIP_SMUDGE: '0'
         run: git -C ImtCore submodule foreach --quiet 'git lfs pull --exclude "$LFS_EXCLUDE"'
+
+      - name: Save the LFS objects
+        if: steps.lfs-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ImtCore/.git/modules/3rdParty/*/lfs/objects
+          key: lfs-win-release-${{ steps.lfs-key.outputs.hash }}
 
       - name: Resolve upstream branches
         id: refs
@@ -129,7 +137,7 @@ jobs:
 
       - name: Restore zlib
         id: zlib-cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: zlib
           key: zlib-${{ env.ZLIB_VERSION }}-vc17-x64-release
@@ -146,6 +154,13 @@ jobs:
           New-Item -ItemType Directory -Force zlib/include, zlib/lib/Release_VC17_x64 | Out-Null
           Copy-Item zlib-src/zlib.h, zlib-build/zconf.h zlib/include/
           Copy-Item zlib-build/zlibstatic.lib zlib/lib/Release_VC17_x64/zlib.lib
+
+      - name: Save zlib
+        if: steps.zlib-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: zlib
+          key: zlib-${{ env.ZLIB_VERSION }}-vc17-x64-release
 
       - name: Set the build environment
         shell: pwsh
