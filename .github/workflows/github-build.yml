@@ -193,8 +193,9 @@ jobs:
         run: ImtCore/Build/CI/Invoke-CMakeBuild.ps1 -RepoDir "$env:ACFSLNDIR"
 
       - name: Build IAcf
+        # OpenCvPck and QwtPck need binaries from the AcfPublic SVN; ImtCore uses neither.
         shell: pwsh
-        run: ImtCore/Build/CI/Invoke-CMakeBuild.ps1 -RepoDir "$env:IACFDIR"
+        run: ImtCore/Build/CI/Invoke-CMakeBuild.ps1 -RepoDir "$env:IACFDIR" -Targets IacfLoc, WinPck
 
       - name: Build ImtCore
         shell: pwsh
