@@ -13,6 +13,7 @@
 #include <iprm/IIdParam.h>
 
 // ImtCore includes
+#include <imtbase/imtbase.h>
 #include <imtchat/IChatMessage.h>
 #include <imtdb/CDatabaseEngineComp.h>
 #include <imtdb/imtdb.h>
@@ -288,8 +289,12 @@ void CMessageDbDelegateComp::OnComponentCreated()
 }
 
 
-QString CMessageDbDelegateComp::CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const
+bool CMessageDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
 {
+	if (imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, QByteArrayLiteral("ConversationId"))){
+		return false;
+	}
+
 	iprm::IParamsSet::Ids paramIds = filterParams.GetParamIds();
 
 	if (paramIds.contains("ConversationId")){
@@ -299,12 +304,12 @@ QString CMessageDbDelegateComp::CreateAdditionalFiltersQuery(const iprm::IParams
 			if (!conversationId.isEmpty()){
 				QString escaped = QString::fromUtf8(conversationId);
 				escaped.replace('\'', "''");
-				return QStringLiteral(R"("ConversationId"='%1')").arg(escaped);
+				conditions << QStringLiteral(R"("ConversationId"='%1')").arg(escaped);
 			}
 		}
 	}
 
-	return QString();
+	return true;
 }
 
 
@@ -328,3 +333,4 @@ bool CMessageDbDelegateComp::SetObjectMetaInfoFromRecord(
 
 
 } // namespace imtchatdb
+

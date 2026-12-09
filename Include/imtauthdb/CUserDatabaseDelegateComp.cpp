@@ -6,6 +6,7 @@
 #include <iprm/TParamsPtr.h>
 
 // ImtCore includes
+#include <imtbase/imtbase.h>
 #include <imtbase/CComplexCollectionFilterHelper.h>
 #include <imtauth/IUserInfo.h>
 #include <imtauth/IUserGroupFilter.h>
@@ -192,11 +193,13 @@ QByteArray CUserDatabaseDelegateComp::CreateDeleteObjectsQuery(
 }
 
 
-QString CUserDatabaseDelegateComp::CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const
+bool CUserDatabaseDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
 {
-	const bool isSqlite = IsSQLite();
+	if (imtbase::HasParameterOfAnotherType<imtauth::IUserGroupFilter>(filterParams, QByteArrayLiteral("GroupFilter"))){
+		return false;
+	}
 
-	QStringList conditions;
+	const bool isSqlite = IsSQLite();
 
 	iprm::TParamsPtr<imtauth::IUserGroupFilter> groupFilterParamPtr(&filterParams, QByteArrayLiteral("GroupFilter"), false);
 	if (groupFilterParamPtr.IsValid()){
@@ -221,7 +224,7 @@ QString CUserDatabaseDelegateComp::CreateAdditionalFiltersQuery(const iprm::IPar
 		conditions << CreateProductRolesContainAnyQuery(isSqlite, roleIds);
 	}
 
-	return conditions.join(QStringLiteral(" AND "));
+	return true;
 }
 
 
@@ -422,5 +425,4 @@ QString CUserDatabaseDelegateComp::CreateJsonExtractSql(
 
 
 } // namespace imtauthdb
-
 

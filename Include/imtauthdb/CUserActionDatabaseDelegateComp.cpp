@@ -7,6 +7,7 @@
 
 // ImtCore includes
 #include <imtauth/IUserGroupFilter.h>
+#include <imtbase/imtbase.h>
 
 
 namespace imtauthdb
@@ -30,13 +31,15 @@ QString GetSqlResourcePath(const imtdb::IDatabaseEngine& databaseEngine, const Q
 
 // reimplemented (imtdb::CSqlDatabaseDocumentDelegateComp)
 
-QString CUserActionDatabaseDelegateComp::CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const
+bool CUserActionDatabaseDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
 {
-	if (!TableExists(QByteArrayLiteral("Users"))){
-		return QString();
+	if (imtbase::HasParameterOfAnotherType<imtauth::IUserGroupFilter>(filterParams, QByteArrayLiteral("GroupFilter"))){
+		return false;
 	}
 
-	QString filterQuery;
+	if (!TableExists(QByteArrayLiteral("Users"))){
+		return true;
+	}
 
 	iprm::IParamsSet::Ids paramIds = filterParams.GetParamIds();
 	if (paramIds.contains("GroupFilter")){
@@ -58,15 +61,15 @@ QString CUserActionDatabaseDelegateComp::CreateAdditionalFiltersQuery(const iprm
 
 				array += "]";
 
-				filterQuery += QStringLiteral(R"((users."Document"->'Groups' ?| %1))").arg(array);
+				conditions << QStringLiteral(R"((users."Document"->'Groups' ?| %1))").arg(array);
 			}
 			else{
-				filterQuery += QStringLiteral(R"(users."Document"->>'Id' = '%1')").arg(SqlEncode(QString::fromUtf8(userId)));
+				conditions << QStringLiteral(R"(users."Document"->>'Id' = '%1')").arg(SqlEncode(QString::fromUtf8(userId)));
 			}
 		}
 	}
 
-	return filterQuery;
+	return true;
 }
 
 

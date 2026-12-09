@@ -7,6 +7,7 @@
 #include <iprm/TParamsPtr.h>
 
 // ImtCore includes
+#include <imtbase/imtbase.h>
 #include <imtauth/CRole.h>
 #include <imtauth/IPrincipal.h>
 #include <imtauth/imtauth.h>
@@ -124,9 +125,13 @@ bool CRoleDatabaseDelegateComp::SetCollectionItemMetaInfoFromRecord(const QSqlRe
 }
 
 
-QString CRoleDatabaseDelegateComp::CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const
+bool CRoleDatabaseDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
 {
-	QStringList conditions;
+	if (imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, imtauth::s_roleProductFilterId)
+				|| imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, QByteArrayLiteral("ParentListFilter")))
+	{
+		return false;
+	}
 
 	const QByteArrayList parentRoleIds = GetFilterIds(filterParams, s_parentFilterId);
 	if (!parentRoleIds.isEmpty()){
@@ -166,7 +171,7 @@ QString CRoleDatabaseDelegateComp::CreateAdditionalFiltersQuery(const iprm::IPar
 					)").arg(targetId);
 	}
 
-	return conditions.join(QStringLiteral(" AND "));
+	return true;
 }
 
 
@@ -251,5 +256,4 @@ QString CRoleDatabaseDelegateComp::CreateJsonExtractSql(
 
 
 } // namespace imtauthdb
-
 

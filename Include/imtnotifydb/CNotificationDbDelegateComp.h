@@ -66,7 +66,7 @@ protected:
 				const imtbase::ITimeFilterParam& timeFilter,
 				QString& timeFilterQuery,
 				const QString& timeFieldId = QStringLiteral(R"("CreatedAt")")) const override;
-	virtual QString CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const override;
+	virtual bool CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const override;
 	virtual bool CreateSortQuery(const imtbase::IComplexCollectionFilter& collectionFilter, QString& sortQuery) const override;
 
 private:
@@ -78,5 +78,4 @@ private:
 
 
 } // namespace imtnotifydb
-
 

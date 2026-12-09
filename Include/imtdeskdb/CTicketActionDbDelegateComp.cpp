@@ -10,6 +10,7 @@
 #include <iprm/IIdParam.h>
 
 // ImtCore includes
+#include <imtbase/imtbase.h>
 #include <imtdesk/ITicketAction.h>
 #include <imtauth/IUserRecentAction.h>
 #include <imtdb/CDatabaseEngineComp.h>
@@ -183,8 +184,12 @@ QByteArray CTicketActionDbDelegateComp::CreateUpdateObjectQuery(
 }
 
 
-QString CTicketActionDbDelegateComp::CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const
+bool CTicketActionDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
 {
+	if (imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, QByteArrayLiteral("TicketId"))){
+		return false;
+	}
+
 	iprm::IParamsSet::Ids paramIds = filterParams.GetParamIds();
 
 	if (paramIds.contains("TicketId")){
@@ -192,12 +197,12 @@ QString CTicketActionDbDelegateComp::CreateAdditionalFiltersQuery(const iprm::IP
 		if (idParamPtr.IsValid()){
 			QByteArray ticketId = idParamPtr->GetId();
 			if (!ticketId.isEmpty()){
-				return QStringLiteral(R"("TicketId"='%1')").arg(sqlEscape(QString::fromUtf8(ticketId)));
+				conditions << QStringLiteral(R"("TicketId"='%1')").arg(sqlEscape(QString::fromUtf8(ticketId)));
 			}
 		}
 	}
 
-	return QString();
+	return true;
 }
 
 
@@ -221,3 +226,4 @@ bool CTicketActionDbDelegateComp::SetObjectMetaInfoFromRecord(
 
 
 } // namespace imtdeskdb
+

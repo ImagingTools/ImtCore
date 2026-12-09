@@ -7,6 +7,7 @@
 #include <iprm/TParamsPtr.h>
 
 // ImtCore includes
+#include <imtbase/imtbase.h>
 #include <imtauth/IUserInfo.h>
 #include <imtauth/IUserGroupInfo.h>
 #include <imtauth/CUserGroupInfo.h>
@@ -212,11 +213,13 @@ QByteArray CUserGroupDatabaseDelegateComp::CreateDeleteObjectsQuery(
 }
 
 
-QString CUserGroupDatabaseDelegateComp::CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const
+bool CUserGroupDatabaseDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
 {
-	const bool isSqlite = IsSQLite();
+	if (imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, QByteArrayLiteral("ParentListFilter"))){
+		return false;
+	}
 
-	QStringList conditions;
+	const bool isSqlite = IsSQLite();
 
 	const QByteArrayList roleIds = GetFilterIds(filterParams, s_roleFilterId);
 	if (!roleIds.isEmpty()){
@@ -254,11 +257,10 @@ QString CUserGroupDatabaseDelegateComp::CreateAdditionalFiltersQuery(const iprm:
 					)").arg(targetId);
 	}
 
-	return conditions.join(QStringLiteral(" AND "));
+	return true;
 }
 
 
 
 } // namespace imtauthdb
-
 
