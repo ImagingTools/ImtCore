@@ -641,6 +641,12 @@ sdl::V1_0::imtauth::CCheckSuperuserPayload CUserControllerComp::OnCheckSuperuser
 	if (!userInfoPtr.IsValid()){
 		response.status = sdl::V1_0::imtauth::ExistsStatus::NOT_EXISTS;
 
+		// The client asks for the token only where the server requires one; it is issued now if there is none yet
+		if (m_setupTokenCompPtr.IsValid()){
+			m_setupTokenCompPtr->EnsureSetupToken();
+			response.setupTokenRequired = true;
+		}
+
 		// Until the superuser exists, whoever reaches the server first can create it: reported once, not at every check
 		if (m_isSetupRequiredReported.testAndSetOrdered(0, 1)){
 			imtauth::ReportSecurityEvent(
@@ -709,6 +715,30 @@ sdl::V1_0::imtauth::CCreateSuperuserPayload CUserControllerComp::OnCreateSuperus
 	}
 
 	sdl::V1_0::imtauth::CreateSuperuserRequestArguments arguments = createSuperuserRequest.GetRequestedArguments();
+	if (!arguments.input.has_value()){
+		response.message = QStringLiteral("The input is required");
+		reportFailure(response.message);
+
+		return retVal;
+	}
+
+	// Checked before the input, so that nobody without the token learns anything about the password policy
+	if (m_setupTokenCompPtr.IsValid()){
+		const QByteArray setupToken = arguments.input->setupToken.has_value() ? arguments.input->setupToken->toUtf8() : QByteArray();
+		if (!m_setupTokenCompPtr->EnsureSetupToken()){
+			response.message = QStringLiteral("The setup token cannot be issued. See the log of the server");
+			reportFailure(QStringLiteral("No setup token could be issued"));
+
+			return retVal;
+		}
+
+		if (!m_setupTokenCompPtr->CheckSetupToken(setupToken)){
+			response.message = QStringLiteral("The setup token is missing or wrong. It is in the file named in the log of the server");
+			reportFailure(setupToken.isEmpty() ? QStringLiteral("Missing setup token") : QStringLiteral("Wrong setup token"));
+
+			return retVal;
+		}
+	}
 
 	QString name;
 	if (arguments.input->name){
@@ -807,6 +837,11 @@ sdl::V1_0::imtauth::CCreateSuperuserPayload CUserControllerComp::OnCreateSuperus
 				QByteArray(),
 				login,
 				QStringLiteral("Superuser created at setup"));
+
+	// Used once: a superuser that is removed later needs a new token
+	if (m_setupTokenCompPtr.IsValid()){
+		m_setupTokenCompPtr->RemoveSetupToken();
+	}
 
 	response.success = true;
 

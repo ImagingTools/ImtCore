@@ -149,7 +149,7 @@ QByteArray CSecurityAuditLogComp::CreateEventLine(const Event& event, const QDat
 
 QString CSecurityAuditLogComp::SanitizeText(const QString& text, int maxLength)
 {
-	static const QRegularExpression s_tokenExpression(QStringLiteral("imt_(pat|ort|srv)_[A-Za-z0-9._~+/=-]+"));
+	static const QRegularExpression s_tokenExpression(QStringLiteral("imt_(pat|ort|srv|stp)_[A-Za-z0-9._~+/=-]+"));
 	static const QRegularExpression s_jwtExpression(QStringLiteral("eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]*"));
 	static const QRegularExpression s_bearerExpression(QStringLiteral("(?i)bearer\\s+\\S+"));
 	static const QRegularExpression s_kdfHashExpression(QStringLiteral("\\$pbkdf2-[A-Za-z0-9]+\\$[^\\s\"]*"));

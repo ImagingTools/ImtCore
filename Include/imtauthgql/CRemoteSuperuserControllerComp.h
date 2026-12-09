@@ -6,6 +6,7 @@
 #include <ibase/IApplicationInfo.h>
 
 // ImtCore includes
+#include <imtauth/ISetupTokenController.h>
 #include <imtauth/ISuperuserController.h>
 #include <imtclientgql/TClientRequestManagerCompWrap.h>
 
@@ -26,6 +27,7 @@ public:
 		I_ASSIGN(m_applicationInfoCompPtr, "ApplicationInfo", "Application Info", true, "");
 		I_ASSIGN(m_superuserNameAttrPtr, "SuperuserName", "Superuser name", false, "superuser");
 		I_ASSIGN(m_superuserMailAttrPtr, "SuperuserMail", "Superuser mail", false, "superuser");
+		I_ASSIGN(m_setupTokenCompPtr, "SetupToken", "Setup token of a server on the same machine, read from its file and sent with the request", false, "SetupToken");
 	I_END_COMPONENT;
 
 	// reimplemented (ISuperuserController)
@@ -35,6 +37,7 @@ private:
 	I_REF(ibase::IApplicationInfo, m_applicationInfoCompPtr);
 	I_ATTR(QString, m_superuserNameAttrPtr);
 	I_ATTR(QString, m_superuserMailAttrPtr);
+	I_REF(imtauth::ISetupTokenController, m_setupTokenCompPtr);
 };
 
 

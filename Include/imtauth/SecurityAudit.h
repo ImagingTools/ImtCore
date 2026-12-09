@@ -52,6 +52,8 @@ static const inline QByteArray s_sessionEnded = QByteArrayLiteral("SessionEnded"
 static const inline QByteArray s_setupRequired = QByteArrayLiteral("SetupRequired");
 /// The superuser was to be created at setup: a refused attempt is a failure (success is UserCreated)
 static const inline QByteArray s_superuserSetup = QByteArrayLiteral("SuperuserSetup");
+/// A setup token was written for the creation of the superuser; the details name the file, never the token
+static const inline QByteArray s_setupTokenIssued = QByteArrayLiteral("SetupTokenIssued");
 
 } // namespace SecurityAuditEvents
 

@@ -1,6 +1,7 @@
 import QtQuick 2.12
 import Acf 1.0
 import com.imtcore.imtqml 1.0
+import imtgui 1.0
 import imtguigql 1.0
 import imtauthgui 1.0
 import imtcontrols 1.0
@@ -16,6 +17,8 @@ Rectangle {
 
 	property bool isSubmitting: false;
 	property string errorMessage: "";
+	// The server accepts the account only with the token it wrote to a file on its machine
+	property bool setupTokenRequired: ApplicationInfoProvider.setupTokenRequired;
 
 	signal passwordSetted();
 
@@ -52,6 +55,7 @@ Rectangle {
 				m_password: userGeneralEditor.passwordInput.text;
 				m_mail: userGeneralEditor.mailInput.text;
 				m_name: userGeneralEditor.nameInput.text;
+				m_setupToken: setupTokenInput.text;
 			}
 		}
 
@@ -204,6 +208,22 @@ Rectangle {
 			spacing: Style.marginL;
 			width: setupContainer.width - 2 * Style.marginXL;
 
+			TextInputElementView {
+				id: setupTokenInput;
+
+				objectName: "SetupTokenInput";
+
+				visible: root.setupTokenRequired;
+				width: parent.width;
+
+				name: qsTr("Setup token");
+				description: qsTr("The server wrote the setup token to a file on its machine. The log of the server names the file.");
+				isRequired: true;
+				placeHolderText: qsTr("Enter the setup token");
+				readOnly: root.isSubmitting;
+				showErrorWhenInvalid: false;
+			}
+
 			UserGeneralEditor {
 				id: userGeneralEditor;
 				width: parent.width;
@@ -310,6 +330,7 @@ Rectangle {
 						anchors.horizontalCenter: parent.horizontalCenter;
 
 						enabled: !root.isSubmitting &&
+								 (!root.setupTokenRequired || setupTokenInput.text !== "") &&
 								 userGeneralEditor.mailInput.acceptableInput &&
 								 userGeneralEditor.confirmPasswordInput.acceptableInput &&
 								 userGeneralEditor.passwordInput.text === userGeneralEditor.confirmPasswordInput.text;
