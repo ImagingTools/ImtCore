@@ -103,6 +103,11 @@ function listOf(owner, array, signal){
             if(!inMethod) changed()
             return true
         },
+        deleteProperty(target, key){
+            // QQmlListProperty does not expose array slots as deletable properties.
+            if(typeof key === 'string' && /^(0|[1-9]\d*)$/.test(key)) return true
+            return Reflect.deleteProperty(target, key)
+        },
     })
     listViews.set(array, view)
     return view

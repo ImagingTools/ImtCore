@@ -1,26 +1,57 @@
 const engine = require('../Core/engine')
 const { defineType, makeReadonly } = require('../Core/type')
 const { findFile } = require('../QtQml/files')
+const { setInitialProperties } = require('../QtQml/Component')
 const { Item } = require('./Item')
 
 function componentForSource(source, base){
     let Class = findFile(source, base)
     if(!Class) return null
-    return { createObject: (parent) => new Class(parent) }
+    return { createObject: (parent, properties) => {
+        let item = new Class(parent)
+        setInitialProperties(item, properties)
+        return item
+    } }
 }
 
 class Loader extends Item {
     constructor(parent = null){
         super(parent)
         this.$sourceComponent = null
+        this.$sourceMode = null
         this.$properties = null
         this.$base = ''         // url of the file declaring the Loader
+        this.$loadTimer = null
+        this.$loadPending = false
+        this.$loadGeneration = 0
         engine.scheduleComponentComplete(this)
+    }
+
+    $assign(id, value){
+        if(id === Loader.SOURCE) this.$sourceMode = 'source'
+        else if(id === Loader.SOURCECOMPONENT) this.$sourceMode = 'component'
+        super.$assign(id, value)
+    }
+
+    $bind(id, fn, scope, self){
+        if(id === Loader.SOURCE) this.$sourceMode = 'source'
+        else if(id === Loader.SOURCECOMPONENT) this.$sourceMode = 'component'
+        return super.$bind(id, fn, scope, self)
+    }
+
+    $cancelPendingLoad(){
+        if(this.$loadTimer){
+            clearTimeout(this.$loadTimer)
+            this.$loadTimer = null
+        }
+        this.$loadPending = false
+        this.$loadGeneration++
     }
 
     // "If source or sourceComponent changes after this function is called but prior to the Loader
     // becoming active, the cached properties will be cleared." (Qt docs)
     setSource(source, properties){
+        this.$sourceMode = 'source'
         this.$settingSource = true
         try {
             this.source = source
@@ -59,6 +90,7 @@ class Loader extends Item {
     }
 
     $load(){
+        this.$cancelPendingLoad()
         let old = this.$v[Loader.ITEM]
         if(old){
             // QQuickLoaderPrivate::clear: the item's change listener goes with it
@@ -68,29 +100,64 @@ class Loader extends Item {
         }
         if(!this.$v[Loader.ACTIVE]){
             this.$write(Loader.STATUS, 0)
+            this.$write(Loader.PROGRESS, 1)
             return
         }
-        let component = this.$v[Loader.SOURCECOMPONENT]
+        let component = this.$sourceMode === 'component' ? this.$v[Loader.SOURCECOMPONENT] : null
         let source = this.$v[Loader.SOURCE]
-        if(!component && source){
+        if(this.$sourceMode !== 'component' && source){
             component = componentForSource(source, this.$base)
             if(!component){
-                engine.reportError('cannot load ' + source, 'Loader')
-                this.$write(Loader.STATUS, 3)
+                if(this.$v[Loader.ASYNCHRONOUS]){
+                    let generation = this.$loadGeneration
+                    this.$loadPending = true
+                    this.$write(Loader.PROGRESS, 0)
+                    this.$write(Loader.STATUS, 2)
+                    let finish = () => {
+                        if(generation !== this.$loadGeneration || this.$f & engine.DESTROYED) return
+                        this.$loadPending = false
+                        this.$loadTimer = null
+                        this.$write(Loader.PROGRESS, 1)
+                        this.$write(Loader.STATUS, 3)
+                    }
+                    if(engine.inUpdate()) engine.queueCall(finish)
+                    else this.$loadTimer = setTimeout(() => engine.queueCall(finish), 0)
+                } else {
+                    console.warn('Loader: cannot load ' + source)
+                    this.$write(Loader.PROGRESS, 1)
+                    this.$write(Loader.STATUS, 3)
+                }
                 return
             }
         }
         if(!component){
             this.$write(Loader.STATUS, 0)
+            this.$write(Loader.PROGRESS, 1)
             return
         }
+        if(this.$v[Loader.ASYNCHRONOUS] && !this.$v[Loader.SOURCECOMPONENT] && source){
+            let generation = this.$loadGeneration
+            this.$loadPending = true
+            this.$write(Loader.PROGRESS, 0)
+            this.$write(Loader.STATUS, 2)
+            let finish = () => {
+                if(generation !== this.$loadGeneration || this.$f & engine.DESTROYED) return
+                this.$loadPending = false
+                this.$loadTimer = null
+                this.$createItem(component)
+            }
+            if(engine.inUpdate()) engine.queueCall(finish)
+            else this.$loadTimer = setTimeout(() => engine.queueCall(finish), 0)
+            return
+        }
+        this.$createItem(component)
+    }
+
+    $createItem(component){
         let item = null
         let previous = engine.beginCreate()
         try {
-            item = component.createObject(this)
-            if(item && this.$properties){
-                for(let key in this.$properties) item[key] = this.$properties[key]
-            }
+            item = component.createObject(this, this.$properties)
             engine.creatingRoot(item)
         } finally {
             engine.endCreate(previous)
@@ -98,8 +165,31 @@ class Loader extends Item {
         this.$properties = null
         this.$followItem(item)
         this.$write(Loader.ITEM, item)
+        this.$write(Loader.PROGRESS, 1)
         this.$write(Loader.STATUS, 1)
         engine.emitArgs(this, Loader.SIGNAL_loaded, [])
+    }
+
+    $asynchronousChanged(){
+        if(!this.$v[Loader.ASYNCHRONOUS] && this.$loadPending){
+            if(this.$loadTimer) clearTimeout(this.$loadTimer)
+            this.$loadTimer = null
+            this.$loadPending = false
+            this.$loadGeneration++
+            let component = this.$sourceMode === 'component' ? this.$v[Loader.SOURCECOMPONENT] : null
+            if(this.$sourceMode !== 'component' && this.$v[Loader.SOURCE]) component = componentForSource(this.$v[Loader.SOURCE], this.$base)
+            if(component) this.$createItem(component)
+            else if(this.$v[Loader.SOURCE]){
+                console.warn('Loader: cannot load ' + this.$v[Loader.SOURCE])
+                this.$write(Loader.PROGRESS, 1)
+                this.$write(Loader.STATUS, 3)
+            }
+        }
+    }
+
+    $disposeNative(){
+        this.$cancelPendingLoad()
+        super.$disposeNative()
     }
 
     $componentComplete(){
@@ -109,17 +199,26 @@ class Loader extends Item {
 }
 
 const reload = (loader) => { if(loader.$f & engine.COMPLETED) loader.$load() }
-const sourceChanged = (loader) => loader.$sourceChanged()
+const sourceChanged = (loader) => { loader.$sourceMode = 'source'; loader.$sourceChanged() }
+const sourceComponentChanged = (loader) => { loader.$sourceMode = 'component'; loader.$sourceChanged() }
 
 defineType(Loader, {
     props: {
-        source: { kind: 'string', effect: sourceChanged },
-        sourceComponent: { kind: 'component', effect: sourceChanged },
+        source: { kind: 'string', effect: sourceChanged, set(value){
+            if(this.$v[Loader.SOURCE] === value){
+                if(this.$sourceMode !== 'source') sourceChanged(this)
+            } else this.$assign(Loader.SOURCE, value)
+        } },
+        sourceComponent: { kind: 'component', effect: sourceComponentChanged, set(value){
+            if(this.$v[Loader.SOURCECOMPONENT] === value){
+                if(this.$sourceMode !== 'component') sourceComponentChanged(this)
+            } else this.$assign(Loader.SOURCECOMPONENT, value)
+        } },
         active: { kind: 'bool', initial: true, effect: reload },
         item: { kind: 'var', initial: null, readonly: true },
         status: { kind: 'int', readonly: true },
         progress: { kind: 'real', initial: 1, readonly: true },
-        asynchronous: 'bool',
+        asynchronous: { kind: 'bool', effect: (loader) => loader.$asynchronousChanged() },
     },
     signals: ['loaded'],
 })

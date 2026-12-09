@@ -697,8 +697,18 @@ class Flickable extends Item {
     }
 
     resizeContent(width, height, center){
+        let oldWidth = this.$v[Flickable.CONTENTWIDTH]
+        let oldHeight = this.$v[Flickable.CONTENTHEIGHT]
         this.contentWidth = width
         this.contentHeight = height
+        if(center.x !== 0){
+            let x = center.x * width / oldWidth
+            this.contentX = this.contentX + x - center.x
+        }
+        if(center.y !== 0){
+            let y = center.y * height / oldHeight
+            this.contentY = this.contentY + y - center.y
+        }
     }
 
     $wheel(x, y, angleDelta, pixelDelta){
