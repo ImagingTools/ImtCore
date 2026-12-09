@@ -66,3 +66,32 @@ ALTER TABLE "ProductRevisions" ADD COLUMN "Changes" TEXT;
 - Only revisions written after the change have a changelog.
 - Operations that do not write a revision have no changelog: renaming an object or changing its description, and
   restoring a revision with the legacy delegate, which only switches the current revision.
+
+## Comparing revisions
+
+`IDocumentChangeGenerator::CompareDocumentVersions(oldDocument, newDocument, changes, errorMessage)` generates the
+changes between any two versions of a document, for example two revisions loaded with
+`IRevisionController::GetRevisionData`. The result has the same format as the changelog. If the documents do not
+differ, it contains a `NoChanges` entry. `CDocumentChangeGeneratorCompBase` implements it with `CompareDocuments`, so
+derived generators support it without changes.
+
+The comparison does not add up the changelogs of the revisions in between: it compares the two versions directly.
+So it also works for revisions without a changelog, it shows the result of changes that cancel each other out
+correctly, and it uses the fields that the generator logs today.
+
+### Revision dialog (widgets)
+
+`imtgui::CObjectCollectionRevisionDialog` uses the generator if the view delegate has one
+(`CObjectCollectionViewDelegate::SetDocumentChangeGenerator`; reference `DocumentChangeGenerator` of
+`CStandardCollectionViewDelegateComp`). `CDocumentCollectionViewDelegateComp` has no such reference: one more
+attribute exceeds the limit of MSVC for static objects in `InitStaticInfo` (error C2603), so a derived component
+sets the generator in `OnComponentCreated`.
+
+- Several revisions can be selected. **Compare** (button and context menu) shows the changes between the two selected
+  revisions, from the lower to the higher revision number.
+- Context menu of one revision: **Changes of this revision** shows its stored changelog, **Compare with current
+  revision** compares it with the current revision.
+- The changes are shown in a separate, resizable window (`imtgui::CRevisionChangesDialog`).
+- **Restore** is enabled when exactly one revision is selected.
+
+Without a generator the dialog works as before.
