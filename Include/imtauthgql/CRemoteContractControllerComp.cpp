@@ -7,6 +7,7 @@
 #include <imtsdl/imtsdl.h>
 #include <imtsdl/TElementList.h>
 #include <imtgql/CGqlRequest.h>
+#include <imtgql/CGqlRequestContextManager.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Contracts.h>
 
 
@@ -106,6 +107,93 @@ imtauth::RelatedTenantInfos CRemoteContractControllerComp::GetRelatedTenants(con
 	}
 
 	return retVal;
+}
+
+
+// reimplemented (imtauth::IContractSummaryProvider)
+
+bool CRemoteContractControllerComp::GetContractSummary(const QByteArray& contractId, imtauth::ContractSummary& summary) const
+{
+	namespace sdlauth = sdl::V1_0::imtauth;
+
+	static const qint64 s_cacheLifetimeMs = 10000;
+
+	const imtgql::IGqlContext* contextPtr = imtgql::CGqlRequestContextManager::GetContext();
+	const QByteArray tenantId = (contextPtr != nullptr) ? contextPtr->GetTenantId() : QByteArray();
+	if (contractId.isEmpty() || tenantId.isEmpty()){
+		return false;
+	}
+
+	const QByteArray cacheKey = tenantId + '/' + contractId;
+	const qint64 now = QDateTime::currentMSecsSinceEpoch();
+	{
+		QMutexLocker locker(&m_summaryCacheMutex);
+		const auto cachedIter = m_summaryCache.constFind(cacheKey);
+		if (cachedIter != m_summaryCache.constEnd() && (now - cachedIter->readAt) < s_cacheLifetimeMs){
+			summary = cachedIter->summary;
+
+			return cachedIter->isKnown;
+		}
+	}
+
+	sdlauth::GetContractRequestArguments arguments;
+	arguments.input.emplace();
+	arguments.input->tenantId = tenantId;
+	arguments.input->contractId = contractId;
+
+	imtgql::CGqlRequest gqlRequest;
+	if (!sdlauth::CGetContractGqlRequest::SetupGqlRequest(gqlRequest, arguments)){
+		return false;
+	}
+
+	QString errorMessage;
+	const sdlauth::CGetContractPayload payload = SendModelRequest<sdlauth::CGetContractPayload>(gqlRequest, errorMessage);
+	if (!errorMessage.isEmpty()){
+		// Not read: the next request asks again
+		return false;
+	}
+
+	CachedSummary cached;
+	cached.readAt = now;
+	if (payload.contract && payload.errorMessage.value_or(QString()).isEmpty()){
+		const sdlauth::CContract& contract = *payload.contract;
+
+		cached.isKnown = true;
+		cached.summary.contractId = contract.id.value_or(contractId);
+		cached.summary.number = contract.number.value_or(QString());
+		cached.summary.name = contract.name.value_or(QString());
+		cached.summary.typeName = contract.typeName.value_or(QString());
+		cached.summary.state = contract.state
+					? imtsdl::ConvertEnum<imtauth::ContractState>(*contract.state)
+					: imtauth::CS_DRAFT;
+
+		if (contract.parties){
+			for (const istd::TNullableValue<sdlauth::CContractParty>& partyItem : *contract.parties){
+				if (!partyItem || partyItem->tenantId.value_or(QByteArray()).isEmpty()){
+					continue;
+				}
+
+				imtauth::IContractInfo::Party party;
+				party.tenantId = *partyItem->tenantId;
+				party.tenantName = partyItem->tenantName.value_or(QString());
+				party.roleId = partyItem->roleId.value_or(QByteArray());
+				party.roleName = partyItem->roleName.value_or(QString());
+				if (partyItem->state){
+					party.state = imtsdl::ConvertEnum<imtauth::IContractInfo::PartyState>(*partyItem->state);
+				}
+				cached.summary.parties.append(party);
+			}
+		}
+	}
+
+	{
+		QMutexLocker locker(&m_summaryCacheMutex);
+		m_summaryCache.insert(cacheKey, cached);
+	}
+
+	summary = cached.summary;
+
+	return cached.isKnown;
 }
 
 

@@ -113,6 +113,16 @@ istd::IChangeableUniquePtr CTenantDbDelegateComp::CreateObjectFromRecord(
 		tenantPtr->SetParentTenantId(imtdb::VariantToByteArray(record.value("ParentTenantId")));
 	}
 
+	// The contact columns are missing in a database the migration of the address has not run in yet
+	imtauth::ITenantInfo::ContactInfo contactInfo;
+	contactInfo.country = record.contains("Country") ? record.value("Country").toString() : QString();
+	contactInfo.postalCode = record.contains("PostalCode") ? record.value("PostalCode").toString() : QString();
+	contactInfo.city = record.contains("City") ? record.value("City").toString() : QString();
+	contactInfo.street = record.contains("Street") ? record.value("Street").toString() : QString();
+	contactInfo.email = record.contains("Email") ? record.value("Email").toString() : QString();
+	contactInfo.website = record.contains("Website") ? record.value("Website").toString() : QString();
+	tenantPtr->SetContactInfo(contactInfo);
+
 	return tenantPtr;
 }
 
@@ -146,10 +156,12 @@ CTenantDbDelegateComp::NewObjectQuery CTenantDbDelegateComp::CreateNewObjectQuer
 	QString parentTenantId = imtdb::EscapeSql(tenantPtr != nullptr ? QString::fromUtf8(tenantPtr->GetParentTenantId()) : QString());
 	QString now = imtdb::UtcNow();
 
+	const imtauth::ITenantInfo::ContactInfo contactInfo = tenantPtr != nullptr ? tenantPtr->GetContactInfo() : imtauth::ITenantInfo::ContactInfo();
+
 	result.query = QString(
 		"INSERT INTO \"%1\" (\"Id\", \"Name\", \"Description\", \"OwnerId\", \"CreatorId\", \"IsActive\", \"CreatedAt\", \"UpdatedAt\", "
-		"\"ParentTenantId\") "
-		"VALUES ('%2', '%3', '%4', '%5', '%6', %7, '%8', '%9', '%10');")
+		"\"ParentTenantId\"%11) "
+		"VALUES ('%2', '%3', '%4', '%5', '%6', %7, '%8', '%9', '%10'%12);")
 		.arg(*m_tableNameAttrPtr)
 		.arg(id)
 		.arg(name)
@@ -159,7 +171,9 @@ CTenantDbDelegateComp::NewObjectQuery CTenantDbDelegateComp::CreateNewObjectQuer
 		.arg(isActive ? "true" : "false")
 		.arg(now)
 		.arg(now)
-		.arg(parentTenantId).toUtf8();
+		.arg(parentTenantId)
+		.arg(contactInfo == imtauth::ITenantInfo::ContactInfo() ? QString() : QStringLiteral(", ") + GetContactColumns())
+		.arg(contactInfo == imtauth::ITenantInfo::ContactInfo() ? QString() : QStringLiteral(", ") + GetContactValues(contactInfo)).toUtf8();
 
 	// Append permissions insert if tenant has permissions
 	if (tenantPtr != nullptr){
@@ -207,6 +221,7 @@ QByteArray CTenantDbDelegateComp::CreateUpdateObjectQuery(
 		.arg(now)
 		.arg(imtdb::EscapeSql(QString::fromUtf8(tenantPtr->GetParentTenantId())))
 		.arg(escapedId).toUtf8()
+		+ CreateContactUpdateQuery(objectId, tenantPtr->GetContactInfo())
 		+ CreatePermissionsDeleteQuery(objectId)
 		+ CreatePermissionsInsertQuery(objectId, tenantPtr->GetTenantPermissions());
 }
@@ -655,6 +670,39 @@ QByteArrayList CTenantDbDelegateComp::LoadTenantPermissions(const QByteArray& te
 	}
 
 	return result;
+}
+
+
+QString CTenantDbDelegateComp::GetContactColumns()
+{
+	return QStringLiteral(R"("Country", "PostalCode", "City", "Street", "Email", "Website")");
+}
+
+
+QString CTenantDbDelegateComp::GetContactValues(const imtauth::ITenantInfo::ContactInfo& contactInfo)
+{
+	// The text goes through the statement split at ';', so it is encoded for it
+	return QStringLiteral("'%1', '%2', '%3', '%4', '%5', '%6'")
+				.arg(imtdb::SqlEncode(contactInfo.country),
+					imtdb::SqlEncode(contactInfo.postalCode),
+					imtdb::SqlEncode(contactInfo.city),
+					imtdb::SqlEncode(contactInfo.street),
+					imtdb::SqlEncode(contactInfo.email),
+					imtdb::SqlEncode(contactInfo.website));
+}
+
+
+QByteArray CTenantDbDelegateComp::CreateContactUpdateQuery(const QByteArray& tenantId, const imtauth::ITenantInfo::ContactInfo& contactInfo) const
+{
+	return QStringLiteral(R"(UPDATE "%1" SET "Country"='%2', "PostalCode"='%3', "City"='%4', "Street"='%5', "Email"='%6', "Website"='%7' WHERE "Id"='%8';)")
+				.arg(*m_tableNameAttrPtr,
+					imtdb::SqlEncode(contactInfo.country),
+					imtdb::SqlEncode(contactInfo.postalCode),
+					imtdb::SqlEncode(contactInfo.city),
+					imtdb::SqlEncode(contactInfo.street),
+					imtdb::SqlEncode(contactInfo.email),
+					imtdb::SqlEncode(contactInfo.website),
+					imtdb::EscapeSql(QString::fromUtf8(tenantId))).toUtf8();
 }
 
 

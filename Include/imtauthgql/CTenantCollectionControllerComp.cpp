@@ -85,6 +85,14 @@ bool CTenantCollectionControllerComp::CreateRepresentationFromObject(
 		representationObject.isActive = tenantInfoPtr->IsActive();
 	}
 
+	if (requestInfo.items.isCountryRequested){
+		representationObject.country = tenantInfoPtr->GetContactInfo().country;
+	}
+
+	if (requestInfo.items.isCityRequested){
+		representationObject.city = tenantInfoPtr->GetContactInfo().city;
+	}
+
 	if (requestInfo.items.isCreatedAtRequested){
 		representationObject.createdAt = tenantInfoPtr->GetCreatedAt();
 	}

@@ -27,6 +27,8 @@ type TenantItemData {
 	parentTenantId: ID
 	parentTenantName: String
 	isSystemTenant: Boolean
+	country: String
+	city: String
 }
 
 type TenantMemberEntry {
@@ -73,6 +75,13 @@ type TenantData {
 	parentTenantPermissions: [ID]
 	ownerName: String
 	creatorName: String
+	# The address and the contacts of the organization
+	country: String
+	postalCode: String
+	city: String
+	street: String
+	email: String
+	website: String
 }
 
 input GetTenantListInput {

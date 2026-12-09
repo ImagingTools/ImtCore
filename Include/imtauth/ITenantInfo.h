@@ -146,6 +146,44 @@ public:
 		Set parent tenant ID.
 	*/
 	virtual void SetParentTenantId(const QByteArray& parentTenantId) = 0;
+
+	/**
+		How to reach the organization: its postal address and contacts.
+	*/
+	struct ContactInfo
+	{
+		QString country;
+		QString postalCode;
+		QString city;
+		QString street;
+		QString email;
+		QString website;
+
+		bool operator==(const ContactInfo& other) const
+		{
+			return	country == other.country &&
+					postalCode == other.postalCode &&
+					city == other.city &&
+					street == other.street &&
+					email == other.email &&
+					website == other.website;
+		}
+
+		bool operator!=(const ContactInfo& other) const
+		{
+			return !operator==(other);
+		}
+	};
+
+	/**
+		Get the address and the contacts of the organization.
+	*/
+	virtual ContactInfo GetContactInfo() const = 0;
+
+	/**
+		Set the address and the contacts of the organization.
+	*/
+	virtual void SetContactInfo(const ContactInfo& contactInfo) = 0;
 };
 
 
