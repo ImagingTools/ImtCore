@@ -1,6 +1,6 @@
 name: GitHub Build
 
-# Self-contained Windows build of Acf, AcfSln, IAcf and ImtCore on a GitHub-hosted runner, then the ImtCore tests.
+# Self-contained Windows and Linux builds of Acf, AcfSln, IAcf and ImtCore on GitHub-hosted runners, then the ImtCore tests.
 # A branch of the same name in Acf, AcfSln or IAcf is built instead of their main.
 # Builds of main fill the compiler cache that pull requests start from.
 on:
@@ -218,5 +218,156 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: imtcore-test-reports-windows
+          path: TestLogs
+          if-no-files-found: ignore
+
+  linux:
+    name: Linux (GCC, Qt 6.11.1)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    env:
+      SCCACHE_GHA_ENABLED: 'true'
+      # The Qt of the TeamCity Linux agent
+      QT_VERSION: '6.11.1'
+      # LFS files are fetched later, only the Linux Release ones and through a cache: LFS bandwidth is billed.
+      GIT_LFS_SKIP_SMUDGE: '1'
+      LFS_EXCLUDE: '**/*Debug*/**,**/*OSX*/**,**/macOS*/**,**/android/**,**/x86/**,**/*VC1*/**,**/*Qt5*/**,**/*.dll,**/*.lib,**/*.pdb,**/*.exe,1.1/**'
+
+    steps:
+      - name: Report the runner
+        run: |
+          nproc
+          df -h /
+          gcc --version | head -1
+
+      - name: Install the build packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build zlib1g-dev libgl1-mesa-dev libglu1-mesa-dev             libegl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-0 libxcb-cursor0 libfontconfig1-dev libfreetype-dev libvulkan-dev libpq5
+
+      - name: Checkout ImtCore
+        uses: actions/checkout@v7
+        with:
+          path: ImtCore
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Key the LFS cache by the submodule commits
+        id: lfs-key
+        run: echo "hash=$(git -C ImtCore submodule foreach --quiet --recursive 'echo $sm_path $sha1' | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the LFS objects
+        id: lfs-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ImtCore/.git/modules/3rdParty/*/lfs/objects
+          key: lfs-linux-release-${{ steps.lfs-key.outputs.hash }}
+          restore-keys: lfs-linux-release-
+
+      - name: Fetch the LFS files for Linux Release
+        env:
+          GIT_LFS_SKIP_SMUDGE: '0'
+        run: git -C ImtCore submodule foreach --quiet 'git lfs pull --exclude "$LFS_EXCLUDE"'
+
+      - name: Save the LFS objects
+        if: steps.lfs-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ImtCore/.git/modules/3rdParty/*/lfs/objects
+          key: lfs-linux-release-${{ steps.lfs-key.outputs.hash }}
+
+      - name: Resolve upstream branches
+        id: refs
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          for repo in Acf AcfSln IAcf; do
+            ref=main
+            if [ "$BRANCH" != main ] && git ls-remote --exit-code --heads "https://github.com/ImagingTools/$repo.git" "refs/heads/$BRANCH" > /dev/null; then
+              ref=$BRANCH
+            fi
+            echo "$repo <- $ref"
+            echo "${repo,,}=$ref" >> "$GITHUB_OUTPUT"
+          done
+
+      - name: Checkout Acf
+        uses: actions/checkout@v7
+        with:
+          repository: ImagingTools/Acf
+          ref: ${{ steps.refs.outputs.acf }}
+          path: Acf
+          fetch-depth: 0
+
+      - name: Checkout AcfSln
+        uses: actions/checkout@v7
+        with:
+          repository: ImagingTools/AcfSln
+          ref: ${{ steps.refs.outputs.acfsln }}
+          path: AcfSln
+          fetch-depth: 0
+
+      - name: Checkout IAcf
+        uses: actions/checkout@v7
+        with:
+          repository: ImagingTools/IAcf
+          ref: ${{ steps.refs.outputs.iacf }}
+          path: IAcf
+          fetch-depth: 0
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          modules: qt5compat qtwebsockets qtpositioning qtlocation qtshadertools
+          cache: true
+
+      - name: Set up sccache
+        uses: mozilla-actions/sccache-action@v0.0.9
+
+      - name: Set the build environment
+        run: |
+          ws=$GITHUB_WORKSPACE
+          {
+            echo "ACFDIR=$ws/Acf"
+            echo "ACFCONFIGDIR=$ws/Acf/Config"
+            echo "ACFSLNDIR=$ws/AcfSln"
+            echo "ACFSLNDIR_BUILD=$ws/AcfSln"
+            echo "IACFDIR=$ws/IAcf"
+            echo "IACFDIR_BUILD=$ws/IAcf"
+            echo "IMTCOREDIR=$ws/ImtCore"
+            echo "IMTCOREDIR_BUILD=$ws/ImtCore"
+            echo "QUAZIP=$ws/ImtCore/3rdParty/quazip"
+            echo "QTDIR=$QT_ROOT_DIR"
+            echo "PYTHONEXE=python3"
+          } >> "$GITHUB_ENV"
+
+      - name: Build Acf
+        run: ImtCore/Build/CI/build-cmake.sh "$ACFDIR" --version-script Build/Git/GenerateVersion.sh
+
+      - name: Build AcfSln
+        run: ImtCore/Build/CI/build-cmake.sh "$ACFSLNDIR"
+
+      - name: Build IAcf
+        run: ImtCore/Build/CI/build-cmake.sh "$IACFDIR"
+
+      - name: Build ImtCore
+        run: ImtCore/Build/CI/build-cmake.sh "$IMTCOREDIR" -- -DIMT_BUILD_TOOLS_ONLY=OFF -DUSE_DUCK_DB=ON -DBUILD_TESTING=ON
+
+      - name: sccache statistics
+        if: always()
+        run: sccache --show-stats
+
+      - name: Run ImtCore tests
+        timeout-minutes: 60
+        run: ImtCore/Build/CI/run-tests.sh "$IMTCOREDIR/Bin" "$GITHUB_WORKSPACE/TestLogs"
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: imtcore-test-reports-linux
           path: TestLogs
           if-no-files-found: ignore
