@@ -242,6 +242,10 @@
         <source>Authorization server connection error</source>
         <translation type="vanished">Сервер авторизации недоступен</translation>
     </message>
+    <message>
+        <source>Server</source>
+        <translation>Сервер</translation>
+    </message>
 </context>
 <context>
     <name>AssignmentsTable</name>
@@ -8940,6 +8944,69 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
 </context>
 <context>
+    <name>CServerSettingsControllerComp</name>
+    <message>
+        <source>Only the superuser may read the settings of the server</source>
+        <translation>Читать настройки сервера может только суперпользователь</translation>
+    </message>
+    <message>
+        <source>The settings of the server are not available</source>
+        <translation>Настройки сервера недоступны</translation>
+    </message>
+    <message>
+        <source>The settings of the server cannot be read</source>
+        <translation>Не удалось прочитать настройки сервера</translation>
+    </message>
+    <message>
+        <source>Only the superuser may change the settings of the server</source>
+        <translation>Изменять настройки сервера может только суперпользователь</translation>
+    </message>
+    <message>
+        <source>The section and its data are required</source>
+        <translation>Необходимо указать раздел и его данные</translation>
+    </message>
+    <message>
+        <source>The data of the section are invalid</source>
+        <translation>Данные раздела неверны</translation>
+    </message>
+    <message>
+        <source>Only the superuser may send a test mail</source>
+        <translation>Отправлять тестовое письмо может только суперпользователь</translation>
+    </message>
+    <message>
+        <source>This server sends no mails</source>
+        <translation>Этот сервер не отправляет письма</translation>
+    </message>
+    <message>
+        <source>A valid e-mail address of the recipient is required</source>
+        <translation>Укажите действительный адрес электронной почты получателя</translation>
+    </message>
+    <message>
+        <source>Test mail</source>
+        <translation>Тестовое письмо</translation>
+    </message>
+    <message>
+        <source>This is a test mail of the server. The settings of the mail server work.</source>
+        <translation>Это тестовое письмо сервера. Настройки почтового сервера работают.</translation>
+    </message>
+    <message>
+        <source>The test mail could not be sent. Check the settings of the mail server</source>
+        <translation>Не удалось отправить тестовое письмо. Проверьте настройки почтового сервера</translation>
+    </message>
+    <message>
+        <source>Unknown section '%1'</source>
+        <translation>Неизвестный раздел '%1'</translation>
+    </message>
+    <message>
+        <source>The settings could not be changed</source>
+        <translation>Не удалось изменить настройки</translation>
+    </message>
+    <message>
+        <source>The server is busy, the settings were not read or changed. Try again later</source>
+        <translation>Сервер занят, настройки не прочитаны и не изменены. Повторите попытку позже</translation>
+    </message>
+</context>
+<context>
     <name>CSimpleAttributeManagerViewComp</name>
     <message>
         <location filename="../../../Include/imtgui/CSimpleAttributeManagerViewComp.ui" line="+20"/>
@@ -15700,6 +15767,29 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
 </context>
 <context>
+    <name>GqlBasedServerSettingsController</name>
+    <message>
+        <source>Server tokens</source>
+        <translation>Токены серверов</translation>
+    </message>
+    <message>
+        <source>Servers that connect without a valid server token will be refused. Enable server tokens?</source>
+        <translation>Серверы, подключающиеся без действующего токена сервера, получат отказ. Включить токены серверов?</translation>
+    </message>
+    <message>
+        <source>Unable to save the server settings</source>
+        <translation>Не удалось сохранить настройки сервера</translation>
+    </message>
+    <message>
+        <source>Unable to send the test mail</source>
+        <translation>Не удалось отправить тестовое письмо</translation>
+    </message>
+    <message>
+        <source>The server settings are still being saved. Try again when it is finished</source>
+        <translation>Настройки сервера ещё сохраняются. Повторите попытку, когда сохранение завершится</translation>
+    </message>
+</context>
+<context>
     <name>GqlBasedTenantManagementApiClient</name>
     <message>
         <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+289"/>
@@ -17863,6 +17953,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+23"/>
         <source>Cancel</source>
         <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>Unable to save the settings</source>
+        <translation>Не удалось сохранить настройки</translation>
     </message>
 </context>
 <context>
@@ -20121,6 +20215,17 @@ Errors: 0</source>
     </message>
 </context>
 <context>
+    <name>SecretParamEditor</name>
+    <message>
+        <source>The password is set. Leave empty to keep it.</source>
+        <translation>Пароль задан. Оставьте поле пустым, чтобы не менять его.</translation>
+    </message>
+    <message>
+        <source>Not set</source>
+        <translation>Не задан</translation>
+    </message>
+</context>
+<context>
     <name>SelectableCollectionEditor</name>
     <message>
         <location filename="../../../Qml/imtguigql/SelectableCollectionEditor.qml" line="+70"/>
@@ -20443,6 +20548,85 @@ Errors: 0</source>
         <location line="+125"/>
         <source>Download Log</source>
         <translation>Скачать журнал</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsValidation</name>
+    <message>
+        <source>The parameter cannot be changed</source>
+        <translation>Параметр нельзя изменить</translation>
+    </message>
+    <message>
+        <source>The data are invalid or incomplete</source>
+        <translation>Данные неверны или неполны</translation>
+    </message>
+    <message>
+        <source>The value is missing</source>
+        <translation>Значение не задано</translation>
+    </message>
+    <message>
+        <source>%1 is out of the allowed limits %2...%3</source>
+        <translation>%1 вне допустимых пределов %2...%3</translation>
+    </message>
+    <message>
+        <source>No option is selected</source>
+        <translation>Не выбран ни один вариант</translation>
+    </message>
+    <message>
+        <source>The selected option %1 does not exist</source>
+        <translation>Выбранный вариант %1 не существует</translation>
+    </message>
+    <message>
+        <source>The interval or the start time is missing</source>
+        <translation>Не задан интервал или время начала</translation>
+    </message>
+    <message>
+        <source>The interval must not be negative</source>
+        <translation>Интервал не может быть отрицательным</translation>
+    </message>
+    <message>
+        <source>The start time '%1' does not match the format %2</source>
+        <translation>Время начала '%1' не соответствует формату %2</translation>
+    </message>
+    <message>
+        <source>The HTTP port %1 is out of the allowed limits 1...65535</source>
+        <translation>HTTP-порт %1 вне допустимых пределов 1...65535</translation>
+    </message>
+    <message>
+        <source>The WebSocket port %1 is out of the allowed limits 1...65535</source>
+        <translation>WebSocket-порт %1 вне допустимых пределов 1...65535</translation>
+    </message>
+    <message>
+        <source>The parameters cannot be changed</source>
+        <translation>Параметры нельзя изменить</translation>
+    </message>
+    <message>
+        <source>The list of parameters is missing</source>
+        <translation>Отсутствует список параметров</translation>
+    </message>
+    <message>
+        <source>A parameter has no ID</source>
+        <translation>У параметра нет идентификатора</translation>
+    </message>
+    <message>
+        <source>%1: the parameter is given twice</source>
+        <translation>%1: параметр указан дважды</translation>
+    </message>
+    <message>
+        <source>%1: unknown parameter</source>
+        <translation>%1: неизвестный параметр</translation>
+    </message>
+    <message>
+        <source>%1: the data are invalid</source>
+        <translation>%1: данные неверны</translation>
+    </message>
+    <message>
+        <source>%1: the parameter cannot be changed</source>
+        <translation>%1: параметр нельзя изменить</translation>
+    </message>
+    <message>
+        <source>%1: the data are invalid or incomplete</source>
+        <translation>%1: данные неверны или неполны</translation>
     </message>
 </context>
 <context>
@@ -21024,6 +21208,29 @@ Errors: 0</source>
         <location filename="../../../Include/imtgui/TDocumentWorkspaceGuiCompBase.h" line="+125"/>
         <source>Document could not be opened</source>
         <translation>Не удалось открыть документ</translation>
+    </message>
+</context>
+<context>
+    <name>TestMailPanel</name>
+    <message>
+        <source>Test mail recipient</source>
+        <translation>Получатель тестового письма</translation>
+    </message>
+    <message>
+        <source>E-mail address</source>
+        <translation>Адрес электронной почты</translation>
+    </message>
+    <message>
+        <source>Send test mail</source>
+        <translation>Отправить тестовое письмо</translation>
+    </message>
+    <message>
+        <source>The mail is sent with the saved settings</source>
+        <translation>Письмо отправляется с сохранёнными настройками</translation>
+    </message>
+    <message>
+        <source>The server took the test mail and sends it now. Whether it was delivered is written in the log of the server</source>
+        <translation>Сервер принял тестовое письмо и отправляет его. Доставлено ли оно, записано в журнале сервера</translation>
     </message>
 </context>
 <context>
@@ -25878,6 +26085,13 @@ ID входных данных: </translation>
         <location line="+295"/>
         <source>Logout</source>
         <translation>Выход из системы</translation>
+    </message>
+</context>
+<context>
+    <name>UserSettingsController</name>
+    <message>
+        <source>Unable to save the settings</source>
+        <translation>Не удалось сохранить настройки</translation>
     </message>
 </context>
 <context>

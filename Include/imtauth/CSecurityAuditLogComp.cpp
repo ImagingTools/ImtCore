@@ -188,7 +188,8 @@ QString CSecurityAuditLogComp::GetFilePath() const
 		}
 	}
 
-	return *m_filePathAttrPtr;
+	// Without a path set in the composition there is no file
+	return m_filePathAttrPtr.IsValid() ? *m_filePathAttrPtr : QString();
 }
 
 

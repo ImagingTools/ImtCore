@@ -99,7 +99,8 @@ private:
 	AuthorizationState CheckAuthorizationServer(const ::imtgql::CGqlRequest& gqlRequest, QByteArray& productId, QString& message) const;
 	QByteArray GetAuthenticatedUserId(const ::imtgql::CGqlRequest& gqlRequest) const;
 	bool CanUseTenant(const QByteArray& userId, const QByteArray& tenantId, const QByteArray& productId, QString& errorMessage) const;
-	bool IsPasswordChangeRequired(const QByteArray& userId) const;
+	/// The user that cannot be read (null) needs a change: a refresh fails closed
+	bool IsPasswordChangeRequired(const imtauth::IUserInfo* userInfoPtr) const;
 	sdl::V1_0::imtauth::CUserSession CreateUserSessionData(
 			const imtauth::IJwtSessionController::UserSession& userSession) const;
 

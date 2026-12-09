@@ -265,6 +265,21 @@ void CSecurityAuditTest::testOptOut_WritesNothing()
 }
 
 
+void CSecurityAuditTest::testWithoutFile_ReportsToLogOnly()
+{
+	// A composition that sets no path (e.g. a server that only forwards the events to its log)
+	icomp::TSimSharedComponentPtr<imtauth::CSecurityAuditLogComp> auditLog;
+	auditLog->SetIntAttr("MaxFileSize", 10 * 1024 * 1024);
+	auditLog->SetIntAttr("MaxFileCount", 3);
+	auditLog->SetBoolAttr("ForwardToLog", false);
+	auditLog->SetBoolAttr("UseSyslog", false);
+	auditLog->InitComponent();
+
+	const Audit& audit = static_cast<const Audit&>(auditLog.GetImpl());
+	audit.ReportSecurityEvent(MakeEvent("ConfigurationChanged"));
+}
+
+
 void CSecurityAuditTest::testUserChange_CreatedPasswordAndRights()
 {
 	imtauth::CUserInfo previous;

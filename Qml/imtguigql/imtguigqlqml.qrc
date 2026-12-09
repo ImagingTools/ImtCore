@@ -43,6 +43,7 @@
 	<file alias="imtguigql/GqlBasedPasswordPolicyProvider.qml">GqlBasedPasswordPolicyProvider.qml</file>
 	<file alias="imtguigql/GqlBasedPermissionsProvider.qml">GqlBasedPermissionsProvider.qml</file>
 	<file alias="imtguigql/GqlBasedServerInstanceApiClient.qml">GqlBasedServerInstanceApiClient.qml</file>
+	<file alias="imtguigql/GqlBasedServerSettingsController.qml">GqlBasedServerSettingsController.qml</file>
 	<file alias="imtguigql/ServerInstanceCollectionView.qml">ServerInstanceCollectionView.qml</file>
 	<file alias="imtguigql/GqlBasedMfaApiClient.qml">GqlBasedMfaApiClient.qml</file>
 	<file alias="imtguigql/GqlBasedContractsApiClient.qml">GqlBasedContractsApiClient.qml</file>

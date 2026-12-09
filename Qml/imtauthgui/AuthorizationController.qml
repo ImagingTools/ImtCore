@@ -1022,6 +1022,7 @@ QtObject {
 		userTokenProvider.systemId = storage.value("systemId", "");
 		userTokenProvider.productId = storage.value("productId", "");
 		userTokenProvider.permissions = normalizePermissions(storage.value("permissions", ""));
+		userTokenProvider.isSuperuser = storage.value("isSuperuser", "") === "true";
 		root.currentTenantId = storage.value("tenantId", "");
 		root.currentTenantName = storage.value("tenantName", "");
 	}
@@ -1050,6 +1051,7 @@ QtObject {
 		storage.setValue("systemId", userTokenProvider.systemId);
 		storage.setValue("productId", userTokenProvider.productId);
 		storage.setValue("permissions", normalizePermissions(userTokenProvider.permissions).join(';'));
+		storage.setValue("isSuperuser", userTokenProvider.isSuperuser ? "true" : "false");
 		storage.setValue("tenantId", root.currentTenantId);
 		storage.setValue("tenantName", root.currentTenantName);
 	}
@@ -1062,6 +1064,7 @@ QtObject {
 		storage.remove("systemId");
 		storage.remove("productId");
 		storage.remove("permissions");
+		storage.remove("isSuperuser");
 		storage.remove("tenantId");
 		storage.remove("tenantName");
 	}
@@ -1118,7 +1121,7 @@ QtObject {
 	}
 	
 	function loggedUserIsSuperuser(){
-		return userTokenProvider.login === "su";
+		return userTokenProvider.isSuperuser;
 	}
 	
 	function getLoggedUserId(){
@@ -1193,6 +1196,7 @@ QtObject {
 		userTokenProvider.refreshToken = ""
 		userTokenProvider.systemId = ""
 		userTokenProvider.permissions = []
+		userTokenProvider.isSuperuser = false
 		currentTenantId = ""
 		currentTenantName = ""
 		// The next user reads and accepts the system use notification again
@@ -1385,8 +1389,8 @@ QtObject {
 		registerUserRequestSender.send(registerUserInput)
 	}
 
-	function setLoginData(refreshToken, accessToken, userId, login, systemId, permissions){
-		userTokenProvider.setLoginData(refreshToken, accessToken, userId, login, systemId, permissions)
+	function setLoginData(refreshToken, accessToken, userId, login, systemId, permissions, isSuperuser){
+		userTokenProvider.setLoginData(refreshToken, accessToken, userId, login, systemId, permissions, isSuperuser)
 	}
 
 	property RegisterUserInput registerUserInput: RegisterUserInput {
@@ -1657,6 +1661,7 @@ QtObject {
 						root.userTokenProvider.refreshToken = m_userSession.m_refreshToken;
 						root.userTokenProvider.userId = m_userSession.m_userId;
 						root.userTokenProvider.login = root.refreshTokenForLoginGqlSender.userName;
+						root.userTokenProvider.isSuperuser = m_userSession.m_isSuperuser === true;
 						root.currentTenantId = m_userSession.m_tenantId || "";
 						root.currentTenantName = m_userSession.m_tenantName || "";
 						
@@ -2020,7 +2025,8 @@ QtObject {
 						authorization.m_userId,
 						authorization.m_username,
 						authorization.m_systemId,
-						root.normalizePermissions(authorization.m_permissions))
+						root.normalizePermissions(authorization.m_permissions),
+						authorization.m_isSuperuser)
 			return
 		}
 

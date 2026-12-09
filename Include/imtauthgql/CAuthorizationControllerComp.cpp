@@ -413,6 +413,7 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateAu
 	payload.username = login;
 	payload.userId = objectId;
 	payload.systemId = systemId;
+	payload.isSuperuser = userInfo.IsAdmin();
 
 	// During initial Authorization/UserToken flow tenant is not selected yet.
 	// Return only non-tenant (global) permissions here; tenant-scoped permissions

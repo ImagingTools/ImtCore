@@ -2,6 +2,9 @@
 #include <imtbase/CTextStoredNumericParamComp.h>
 
 
+// Qt includes
+#include <QtCore/QMutexLocker>
+
 // ACF includes
 #include <istd/CChangeNotifier.h>
 #include <iser/IArchive.h>
@@ -18,10 +21,38 @@ namespace imtbase
 
 // public methods
 
+// reimplemented (imeas::INumericValue)
+
+imath::CVarVector CTextStoredNumericParamComp::GetComponentValue(ValueTypeId valueTypeId) const
+{
+	QMutexLocker locker(&m_mutex);
+
+	return BaseClass::GetComponentValue(valueTypeId);
+}
+
+
+imath::CVarVector CTextStoredNumericParamComp::GetValues() const
+{
+	QMutexLocker locker(&m_mutex);
+
+	return BaseClass::GetValues();
+}
+
+
+bool CTextStoredNumericParamComp::SetValues(const imath::CVarVector& values)
+{
+	QMutexLocker locker(&m_mutex);
+
+	return BaseClass::SetValues(values);
+}
+
+
 // reimplemented (iser::ISerializable)
 
 bool CTextStoredNumericParamComp::Serialize(iser::IArchive& archive)
 {
+	QMutexLocker locker(&m_mutex);
+
 	static iser::CArchiveTag textTag("Text", "Text", iser::CArchiveTag::TT_LEAF);
 
 	QString text;
@@ -60,6 +91,28 @@ bool CTextStoredNumericParamComp::Serialize(iser::IArchive& archive)
 	m_values[0] = value;
 
 	return true;
+}
+
+
+// reimplemented (istd::IChangeable)
+
+bool CTextStoredNumericParamComp::CopyFrom(const istd::IChangeable& object, CompatibilityMode mode)
+{
+	QMutexLocker locker(&m_mutex);
+
+	return BaseClass::CopyFrom(object, mode);
+}
+
+
+// protected methods
+
+// reimplemented (imod::CSingleModelObserverBase)
+
+void CTextStoredNumericParamComp::OnUpdate(const istd::IChangeable::ChangeSet& changeSet)
+{
+	QMutexLocker locker(&m_mutex);
+
+	BaseClass::OnUpdate(changeSet);
 }
 
 
