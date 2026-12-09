@@ -459,6 +459,26 @@ For audit trail functionality:
 - **OperationDescription**: Change description
 - **RevisionTimestamp**: When revision was created
 
+@subsection imtdb_schema_document_indexes Unique Indexes of Document Tables
+
+A document table (CSqlDatabaseDocumentDelegateCompBase) keeps one row per revision of a document; the current one
+is \c Active. A new revision deactivates the rows of the document and inserts the new \c Active row. On PostgreSQL
+with READ COMMITTED two concurrent writers of one document would both succeed and leave two \c Active rows, so every
+document table has two unique indexes (imtdb::DocumentTableIndexes):
+
+- \c <Table>DocumentRevisionUniqueIndex on \c DocumentId and the revision number of \c RevisionInfo;
+- \c <Table>ActiveDocumentUniqueIndex on \c DocumentId where \c State is \c Active.
+
+The delegate creates the missing ones when its component is created, also for tables created before. Before an index
+is created, the rows that would violate it are repaired and their number is logged: surplus current rows (\c Active or
+\c Disabled) become \c InActive (the highest revision stays), rows that repeat a revision number of their document are removed (the
+current row, otherwise the newest, stays).
+
+The second of two concurrent writers is refused by an index and its write fails. CSqlDatabaseObjectCollectionComp
+recognizes the refusal by the index name and reports it through imtbase::IObjectCollection::GetLastOperationStatus()
+as \c OS_CONFLICT; callers answer with imtbase::GetWriteFailureMessage(), so the user reloads the document instead
+of having the first change overwritten silently.
+
 @subsection imtdb_schema_hierarchy Hierarchical Tables
 
 For tree structures:

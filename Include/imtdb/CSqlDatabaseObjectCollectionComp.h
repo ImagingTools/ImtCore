@@ -62,6 +62,7 @@ public:
 	// reimplemented (imtbase::IObjectCollection)
 	virtual const imtbase::IRevisionController* GetRevisionController() const override;
 	virtual const imtbase::ICollectionDataController* GetDataController() const override;
+	virtual OperationStatus GetLastOperationStatus() const override;
 	virtual int GetOperationFlags(const QByteArray& objectId = QByteArray()) const override;
 	virtual QByteArray InsertNewObject(
 				const QByteArray& typeId,
@@ -143,6 +144,11 @@ protected:
 	
 private:
 	void AddOperationContextToChangeSet(const imtbase::IOperationContext& operationContext, istd::IChangeable::ChangeSet& changeSet) const;
+	void SetLastOperationStatus(OperationStatus status) const;
+	/**
+		Logs a failed statement; a refusal by a unique index of the document revisions is a conflict, see GetLastOperationStatus().
+	*/
+	void ReportExecutionError(const QSqlError& error) const;
 	/**
 		Tells whether a selection with \a selectionParamsPtr is made. A selection with the parameter of a set operation
 		IDocumentCollectionFilter::SET_OPERATION_PARAM_ID takes the objects that the operation takes, so it is made only if the
@@ -168,6 +174,10 @@ private:
 
 	mutable QRecursiveMutex m_transactionDisableCountersMutex;
 	QMap<Qt::HANDLE, int> m_transactionDisableCounters;
+
+	// The collection is shared by the request threads, each one gets the result of its own operation
+	mutable QMutex m_operationStatusesMutex;
+	mutable QMap<Qt::HANDLE, OperationStatus> m_operationStatuses;
 };
 
 

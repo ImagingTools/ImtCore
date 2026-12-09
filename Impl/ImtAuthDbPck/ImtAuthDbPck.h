@@ -8,6 +8,7 @@
 #include <imtauthdb/CUserGroupDatabaseDelegateComp.h>
 #include <imtauthdb/CUsersSessionsDatabaseDelegateComp.h>
 #include <imtauthdb/CUsersSettingsDatabaseDelegateComp.h>
+#include <imtauthdb/CUserConnectionDatabaseDelegateComp.h>
 #include <imtauthdb/CSuperuserProviderComp.h>
 #include <imtauthdb/CUsersSqlPathExtractorComp.h>
 #include <imtauthdb/CUserActionDatabaseDelegateComp.h>
@@ -49,6 +50,7 @@ typedef imtauthdb::CUserGroupDatabaseDelegateComp UserGroupDatabaseDelegate;
 typedef imtauthdb::CUserGroupDatabaseDelegateComp SqliteUserGroupDatabaseDelegate;
 typedef imtauthdb::CUsersSessionsDatabaseDelegateComp UsersSessionsDatabaseDelegate;
 typedef imtauthdb::CUsersSettingsDatabaseDelegateComp UsersSettingsDatabaseDelegate;
+typedef imtauthdb::CUserConnectionDatabaseDelegateComp UserConnectionDatabaseDelegate;
 typedef imtauthdb::CSuperuserProviderComp SuperuserProvider;
 typedef imtauthdb::CRoleDatabaseDelegateComp SqlJsonRoleDatabaseDelegate;
 typedef imtauthdb::CRoleDatabaseDelegateComp SqliteJsonRoleDatabaseDelegate;

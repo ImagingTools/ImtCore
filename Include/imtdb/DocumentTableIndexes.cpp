@@ -1,0 +1,252 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
+#include <imtdb/DocumentTableIndexes.h>
+
+
+// Qt includes
+#include <QtSql/QSqlQuery>
+
+// ImtCore includes
+#include <imtdb/imtdb.h>
+
+
+namespace imtdb
+{
+
+
+namespace DocumentTableIndexes
+{
+
+
+// PostgreSQL keeps identifiers up to NAMEDATALEN - 1 bytes and cuts longer ones
+static const int s_maxPostgresIdentifierLength = 63;
+
+
+static QString GetStoredIndexName(const QString& indexName, bool isSqlite)
+{
+	if (isSqlite){
+		return indexName;
+	}
+
+	return QString::fromUtf8(indexName.toUtf8().left(s_maxPostgresIdentifierLength));
+}
+
+
+static QString GetRevisionExpression(bool isSqlite)
+{
+	return isSqlite
+				? QStringLiteral(R"(CAST(json_extract("RevisionInfo", '$.RevisionNumber') AS INTEGER))")
+				: QStringLiteral(R"((("RevisionInfo"->>'RevisionNumber')::int))");
+}
+
+
+static bool Execute(const IDatabaseEngine& databaseEngine, const QString& query, QString& errorMessage, int* affectedRowsPtr = nullptr)
+{
+	QSqlError error;
+	QSqlQuery sqlQuery = databaseEngine.ExecSqlQuery(query.toUtf8(), &error);
+	if (error.type() != QSqlError::NoError){
+		errorMessage = error.text();
+
+		return false;
+	}
+
+	if (affectedRowsPtr != nullptr){
+		*affectedRowsPtr = qMax(0, sqlQuery.numRowsAffected());
+	}
+
+	return true;
+}
+
+
+static bool IndexExists(
+			const IDatabaseEngine& databaseEngine,
+			const QString& schemaName,
+			const QString& indexName,
+			bool isSqlite,
+			bool& exists,
+			QString& errorMessage)
+{
+	const QString query = isSqlite
+				? QStringLiteral("SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = '%1'")
+							.arg(SqlEncode(indexName))
+				: QStringLiteral("SELECT 1 FROM pg_indexes WHERE schemaname = '%1' AND indexname = '%2'")
+							.arg(SqlEncode(schemaName), SqlEncode(GetStoredIndexName(indexName, false)));
+
+	QSqlError error;
+	QSqlQuery sqlQuery = databaseEngine.ExecSqlQuery(query.toUtf8(), &error);
+	if (error.type() != QSqlError::NoError){
+		errorMessage = error.text();
+
+		return false;
+	}
+
+	exists = sqlQuery.next();
+
+	return true;
+}
+
+
+/**
+	Repairs the rows with \a repairQuery and creates the index with \a createQuery in one transaction. On PostgreSQL the
+	table is locked against writes meanwhile, so no new violating row comes between the two.
+*/
+static bool CreateIndex(
+			const IDatabaseEngine& databaseEngine,
+			const QString& qualifiedTable,
+			bool isSqlite,
+			const QString& repairQuery,
+			const QString& createQuery,
+			int& repairedRows,
+			QString& errorMessage)
+{
+	if (!databaseEngine.BeginTransaction()){
+		errorMessage = QStringLiteral("The transaction could not be started");
+
+		return false;
+	}
+
+	const bool isDone =
+				(isSqlite || Execute(databaseEngine, QStringLiteral("LOCK TABLE %1 IN SHARE ROW EXCLUSIVE MODE").arg(qualifiedTable), errorMessage))
+				&& Execute(databaseEngine, repairQuery, errorMessage, &repairedRows)
+				&& Execute(databaseEngine, createQuery, errorMessage);
+	if (!isDone){
+		databaseEngine.CancelTransaction();
+		repairedRows = 0;
+
+		return false;
+	}
+
+	if (!databaseEngine.FinishTransaction()){
+		databaseEngine.CancelTransaction();
+		repairedRows = 0;
+		errorMessage = QStringLiteral("The transaction could not be committed");
+
+		return false;
+	}
+
+	return true;
+}
+
+
+// public functions
+
+QString GetRevisionIndexName(const QString& tableName)
+{
+	return tableName + QStringLiteral("DocumentRevisionUniqueIndex");
+}
+
+
+QString GetActiveIndexName(const QString& tableName)
+{
+	return tableName + QStringLiteral("ActiveDocumentUniqueIndex");
+}
+
+
+bool EnsureIndexes(
+			const IDatabaseEngine& databaseEngine,
+			const QByteArray& tableSchema,
+			const QString& tableName,
+			bool isSqlite,
+			EnsureResult& result,
+			QString& errorMessage)
+{
+	const QString schemaName = tableSchema.isEmpty() ? QStringLiteral("public") : QString::fromUtf8(tableSchema);
+	const QString qualifiedTable = isSqlite
+				? QuoteIdentifier(tableName)
+				: QStringLiteral("%1.%2").arg(QuoteIdentifier(schemaName), QuoteIdentifier(tableName));
+	const QString revisionExpression = GetRevisionExpression(isSqlite);
+
+	// Several current rows of a document go first: the revision index keeps the current one of equal revisions.
+	// Active and Disabled rows are current; a deleted document with two of them could not be restored.
+	const QString activeIndexName = GetActiveIndexName(tableName);
+	bool exists = false;
+	if (!IndexExists(databaseEngine, schemaName, activeIndexName, isSqlite, exists, errorMessage)){
+		return false;
+	}
+
+	if (!exists){
+		const QString repairQuery = QStringLiteral(R"(
+					UPDATE %1 SET "State" = 'InActive' WHERE "Id" IN (
+						SELECT "Id" FROM (
+							SELECT "Id", ROW_NUMBER() OVER (
+								PARTITION BY "DocumentId"
+								ORDER BY %2 DESC NULLS LAST, "TimeStamp" DESC, "Id" DESC) AS "RowNumber"
+							FROM %1
+							WHERE "State" IN ('Active', 'Disabled')) AS ranked
+						WHERE "RowNumber" > 1))")
+					.arg(qualifiedTable, revisionExpression);
+		const QString createQuery = QStringLiteral(R"(CREATE UNIQUE INDEX IF NOT EXISTS %1 ON %2 ("DocumentId") WHERE "State" = 'Active')")
+					.arg(QuoteIdentifier(activeIndexName), qualifiedTable);
+
+		int repairedRows = 0;
+		if (!CreateIndex(databaseEngine, qualifiedTable, isSqlite, repairQuery, createQuery, repairedRows, errorMessage)){
+			return false;
+		}
+
+		result.createdIndexes << activeIndexName;
+		result.deactivatedRows += repairedRows;
+	}
+
+	const QString revisionIndexName = GetRevisionIndexName(tableName);
+	if (!IndexExists(databaseEngine, schemaName, revisionIndexName, isSqlite, exists, errorMessage)){
+		return false;
+	}
+
+	if (!exists){
+		// The current row (Active or Disabled) stays, otherwise the newest
+		const QString repairQuery = QStringLiteral(R"(
+					DELETE FROM %1 WHERE "Id" IN (
+						SELECT "Id" FROM (
+							SELECT "Id", ROW_NUMBER() OVER (
+								PARTITION BY "DocumentId", %2
+								ORDER BY ("State" <> 'InActive') DESC, "TimeStamp" DESC, "Id" DESC) AS "RowNumber"
+							FROM %1
+							WHERE %2 IS NOT NULL) AS ranked
+						WHERE "RowNumber" > 1))")
+					.arg(qualifiedTable, revisionExpression);
+		const QString createQuery = QStringLiteral(R"(CREATE UNIQUE INDEX IF NOT EXISTS %1 ON %2 ("DocumentId", %3))")
+					.arg(QuoteIdentifier(revisionIndexName), qualifiedTable, revisionExpression);
+
+		int repairedRows = 0;
+		if (!CreateIndex(databaseEngine, qualifiedTable, isSqlite, repairQuery, createQuery, repairedRows, errorMessage)){
+			return false;
+		}
+
+		result.createdIndexes << revisionIndexName;
+		result.removedRows += repairedRows;
+	}
+
+	return true;
+}
+
+
+bool IsWriteConflict(const QSqlError& error, const QString& tableName)
+{
+	if (error.type() == QSqlError::NoError){
+		return false;
+	}
+
+	// The constraint is named in quotes in the message whatever its language
+	const QString text = error.databaseText();
+	const bool isSqlite = text.contains(QStringLiteral("UNIQUE constraint failed"));
+	if (!isSqlite && error.nativeErrorCode() != QStringLiteral("23505")){
+		return false;
+	}
+
+	const QChar quote = isSqlite ? QChar('\'') : QChar('"');
+	for (const QString& indexName : {GetActiveIndexName(tableName), GetRevisionIndexName(tableName)}){
+		if (text.contains(quote + GetStoredIndexName(indexName, isSqlite) + quote)){
+			return true;
+		}
+	}
+
+	// SQLite names the columns of an index without expressions instead of the index
+	return isSqlite && text.endsWith(QStringLiteral(": %1.DocumentId").arg(tableName));
+}
+
+
+} // namespace DocumentTableIndexes
+
+
+} // namespace imtdb
+
+
