@@ -46,6 +46,7 @@ public:
 		Q_INIT_RESOURCE(imtbaseSearchSdl);
 		Q_INIT_RESOURCE(imtbaseCommandsSdl);
 		Q_INIT_RESOURCE(imtbaseSettingsSdl);
+		Q_INIT_RESOURCE(imtbaseServerSettingsSdl);
 		Q_INIT_RESOURCE(imtbaseImtBaseTypesSdl);
 		Q_INIT_RESOURCE(imtbaseImtCollectionSdl);
 		Q_INIT_RESOURCE(imtbaseDocumentSharesSdl);

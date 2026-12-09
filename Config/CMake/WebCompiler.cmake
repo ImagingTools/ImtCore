@@ -678,6 +678,9 @@ macro(getImtBaseQmlWebDirs webdirs buildwebdir useImtControlsStyle)
 	list(APPEND ${webdirs} ${IMTCOREDIR_BUILD}/AuxInclude/${TARGETNAME}/GeneratedFiles/imtbasesdl/SDL/1.0/QML/imtbaseSettingsSdl)
 	list(APPEND ${webdirs} ${buildwebdir}/src/imtbaseSettingsSdl)
 
+	list(APPEND ${webdirs} ${IMTCOREDIR_BUILD}/AuxInclude/${TARGETNAME}/GeneratedFiles/imtbasesdl/SDL/1.0/QML/imtbaseServerSettingsSdl)
+	list(APPEND ${webdirs} ${buildwebdir}/src/imtbaseServerSettingsSdl)
+
 	list(APPEND ${webdirs} ${IMTCOREDIR_BUILD}/AuxInclude/${TARGETNAME}/GeneratedFiles/imtbasesdl/SDL/1.0/QML/imtbaseCollectionDocumentServiceSdl)
 	list(APPEND ${webdirs} ${buildwebdir}/src/imtbaseCollectionDocumentServiceSdl)
 

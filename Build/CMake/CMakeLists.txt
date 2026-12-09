@@ -709,6 +709,9 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_subdirectory("${TESTS_DIR}/SecurityAuditTest/CMake" "${AUX_INCLUDE_DIR}/SecurityAuditTest")
 		add_dependencies(SecurityAuditTest imtbase imtauth)
 
+		add_subdirectory("${TESTS_DIR}/ServerSettingsTest/CMake" "${AUX_INCLUDE_DIR}/ServerSettingsTest")
+		add_dependencies(ServerSettingsTest imtbase imtauth imtcrypt imtserverapp imtservergql)
+
 		add_subdirectory("${TESTS_DIR}/IdentifierManagementTest/CMake" "${AUX_INCLUDE_DIR}/IdentifierManagementTest")
 		add_dependencies(IdentifierManagementTest imtbase imtauth)
 
