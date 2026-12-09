@@ -75,6 +75,7 @@ public:
 		I_ASSIGN(m_requestTimeoutMsAttrPtr, "RequestTimeoutMs", "Async request timeout (ms)", false, 100000);
 		I_ASSIGN(m_serverCredentialCompPtr, "ServerCredentialProvider", "Token of this server, sent with every message to prove the product it comes through", false, "ServerCredentialProvider");
 		I_ASSIGN_TO(m_serverCredentialModelCompPtr, m_serverCredentialCompPtr, false);
+		I_ASSIGN(m_refusedRetryIntervalSecAttrPtr, "RefusedRetryIntervalSec", "Seconds after which a refused subscription is sent again, such as one made before this server was authorized at the server of the subscription", true, 10);
 		I_ASSIGN(m_forwardUserTokenAttrPtr, "ForwardUserToken", "Send the token of the user of a request on. Disabled, this server acts with its own token: the server behind it does not know the users of this one", true, true);
 	I_END_COMPONENT;
 
@@ -200,6 +201,7 @@ private:
 	I_REF(imod::IModel, m_accessTokenProviderModelCompPtr);
 	I_REF(imtrest::IProtocolEngine, m_engineCompPtr);
 	I_ATTR(int, m_requestTimeoutMsAttrPtr);
+	I_ATTR(int, m_refusedRetryIntervalSecAttrPtr);
 	I_ATTR(bool, m_forwardUserTokenAttrPtr);
 	I_REF(IServerCredentialProvider, m_serverCredentialCompPtr);
 	I_REF(imod::IModel, m_serverCredentialModelCompPtr);
