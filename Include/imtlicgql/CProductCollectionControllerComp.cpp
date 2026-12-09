@@ -24,6 +24,8 @@
 #include <imtgql/imtgql.h>
 #include <imtlicgql/ProductRepresentation.h>
 #include <imtservergql/DocumentSharing.h>
+#include <imtservergql/CTagInfoRepresentation.h>
+#include <imttaggql/imttaggql.h>
 
 
 namespace imtlicgql
@@ -446,6 +448,10 @@ bool CProductCollectionControllerComp::CreateRepresentationFromObject(
 
 		QString lastModified = lastModifiedTime.toLocalTime().toString("dd.MM.yyyy hh:mm:ss");
 		representationObject.timeStamp = QString(lastModified);
+	}
+
+	if (requestInfo.items.isTagsRequested && imttaggql::CanViewTags(productsListRequest.GetRequestContext())){
+		imtservergql::CTagInfoRepresentation::FillTags(objectCollectionIterator, representationObject.tags);
 	}
 
 	return true;
