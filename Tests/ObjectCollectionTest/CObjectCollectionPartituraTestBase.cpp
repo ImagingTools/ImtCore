@@ -755,9 +755,9 @@ void CObjectCollectionPartituraTestBase::PaginationTest_data()
 	QTest::addColumn<bool>("result");
 
 	// set values and description of test
-	QTest::newRow("offset is NULL") << NULL << 5 << false;
+	QTest::newRow("offset is NULL") << 0 << 5 << false;
 	QTest::newRow("offset out of size") << 100 << 5 << true;
-	QTest::newRow("count is NULL")<< 1 << NULL << true;
+	QTest::newRow("count is NULL")<< 1 << 0 << true;
 	QTest::newRow("count out of size") << 1 << 100 << false;
 	QTest::newRow("all params correct") << 1 << 100 << false;
 	//	QTest::newRow("count is negative") << 1 << -5 << true; for sql
@@ -1070,11 +1070,11 @@ void CObjectCollectionPartituraTestBase::GetElementIdsTest_data()
 	QTest::addColumn<bool>("result");
 
 	// set values and description of test
-	QTest::newRow("all params is empty") << NULL << NULL << "" << "NO ORDER" << QByteArray("Name") << true;
-	QTest::newRow("offset is empty") << NULL << 15 << "TestFilterName1" << "ASC" << QByteArray("Name") << false;
+	QTest::newRow("all params is empty") << 0 << 0 << "" << "NO ORDER" << QByteArray("Name") << true;
+	QTest::newRow("offset is empty") << 0 << 15 << "TestFilterName1" << "ASC" << QByteArray("Name") << false;
 	QTest::newRow("offset is out of size") << 100 << 15 << "TestFilterName1" << "ASC" << QByteArray("Name") << true;
 	//	QTest::newRow("offset is negative") << -10 << 15 << "TestFilterName1" << "ASC" << QByteArray("Name") << true;
-	QTest::newRow("count is empty") << 3 << NULL << "TestFilterName1" << "ASC" << QByteArray("Name") << true;
+	QTest::newRow("count is empty") << 3 << 0 << "TestFilterName1" << "ASC" << QByteArray("Name") << true;
 	QTest::newRow("count is out of size") << 3 << 100 << "TestFilterName1" << "ASC" << QByteArray("Name") << false;
 	//	QTest::newRow("count is negative") << 3 << -10 << "TestFilterName1" << "ASC" << QByteArray("Name") << false; for sql
 	QTest::newRow("testFilter is empty") << 3 << 15 << "" << "ASC" << QByteArray("Name") << false;
