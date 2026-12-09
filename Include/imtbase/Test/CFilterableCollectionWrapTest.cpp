@@ -4,10 +4,12 @@
 
 // ACF includes
 #include <istd/TSingleFactory.h>
+#include <ilog/CMessageContainer.h>
 #include <iprm/CParamsSet.h>
 #include <itest/CStandardTestExecutor.h>
 
 // ImtCore includes
+#include <imtcol/CDocumentCollectionFilter.h>
 #include <imtcol/CObjectIdFilter.h>
 
 // Test includes
@@ -103,6 +105,25 @@ void CFilterableCollectionWrapTest::ObjectIdFilterWithoutIdsTest()
 
 	QCOMPARE(SelectIds(params), allIds);
 	QCOMPARE(m_collectionPtr->GetElementsCount(&params), 3);
+}
+
+
+// A collection in memory takes no set operations, so it makes no selection for one instead of selecting all objects
+void CFilterableCollectionWrapTest::SetOperationMakesNoSelectionTest()
+{
+	imtcol::CDocumentCollectionFilter setOperationFilter;
+	setOperationFilter.AddDocumentState(imtcol::IDocumentCollectionFilter::DS_ACTIVE);
+
+	iprm::CParamsSet params;
+	params.SetEditableParameter(imtcol::IDocumentCollectionFilter::SET_OPERATION_PARAM_ID, &setOperationFilter);
+
+	ilog::CMessageContainer selectionLog;
+	QVERIFY(m_collectionPtr->GetElementIds(0, -1, &params, &selectionLog).isEmpty());
+	QCOMPARE(selectionLog.GetWorstCategory(), istd::IInformationProvider::IC_ERROR);
+
+	ilog::CMessageContainer countLog;
+	QCOMPARE(m_collectionPtr->GetElementsCount(&params, &countLog), 0);
+	QCOMPARE(countLog.GetWorstCategory(), istd::IInformationProvider::IC_ERROR);
 }
 
 

@@ -6,12 +6,14 @@
 #include <QtCore/QSet>
 
 // ACF includes
+#include <ilog/CMessage.h>
 #include <iprm/TParamsPtr.h>
 #include <idoc/CStandardDocumentMetaInfo.h>
 
 // ImtCore includes
 #include <imtbase/IComplexCollectionFilter.h>
 #include <imtbase/IObjectCollectionIterator.h>
+#include <imtcol/IDocumentCollectionFilter.h>
 #include <imtcol/IObjectIdFilter.h>
 #include <imtcol/IObjectTypeIdFilter.h>
 
@@ -44,6 +46,12 @@ public:
 				const iprm::IParamsSet* selectionParamsPtr = nullptr) const override;
 
 protected:
+	/**
+		Tells whether a selection with \a selectionParams is made, and logs to \a logPtr why it is not. A selection with the
+		parameter of a set operation IDocumentCollectionFilter::SET_OPERATION_PARAM_ID is not made: the collection in memory
+		takes no set operations.
+	*/
+	bool IsSelectionMade(const iprm::IParamsSet& selectionParams, ilog::IMessageConsumer* logPtr) const;
 	virtual ICollectionInfo::Ids GetFilteredElementIds(const iprm::IParamsSet& filterParams) const;
 	virtual ICollectionInfo::Ids GetSortedElementIds(
 				const ICollectionInfo::Ids filteredIds,
@@ -145,7 +153,7 @@ template <class Base>
 int TFilterableCollectionWrap<Base>::GetElementsCount(const iprm::IParamsSet* selectionParamPtr, ilog::IMessageConsumer* logPtr) const
 {
 	if (selectionParamPtr != nullptr){
-		return GetFilteredElementIds(*selectionParamPtr).count();
+		return IsSelectionMade(*selectionParamPtr, logPtr) ? GetFilteredElementIds(*selectionParamPtr).count() : 0;
 	}
 
 	return BaseClass::GetElementsCount(selectionParamPtr, logPtr);
@@ -164,6 +172,10 @@ ICollectionInfo::Ids TFilterableCollectionWrap<Base>::GetElementIds(
 	Q_ASSERT(offset >= 0);
 
 	if (selectionParamPtr != nullptr){
+		if (!IsSelectionMade(*selectionParamPtr, logPtr)){
+			return retVal;
+		}
+
 		ICollectionInfo::Ids filteredIds = GetFilteredElementIds(*selectionParamPtr);
 		ICollectionInfo::Ids sortedIds = GetSortedElementIds(filteredIds, *selectionParamPtr);
 		int objectsCount = count >= 0 ? qMin(count, sortedIds.count()) : sortedIds.count();
@@ -205,6 +217,25 @@ imtbase::IObjectCollectionIterator* TFilterableCollectionWrap<Base>::CreateObjec
 
 
 // protected methods
+
+template <class Base>
+bool TFilterableCollectionWrap<Base>::IsSelectionMade(const iprm::IParamsSet& selectionParams, ilog::IMessageConsumer* logPtr) const
+{
+	if (selectionParams.GetParameter(imtcol::IDocumentCollectionFilter::SET_OPERATION_PARAM_ID) == nullptr){
+		return true;
+	}
+
+	if (logPtr != nullptr){
+		logPtr->AddMessage(ilog::IMessageConsumer::MessagePtr(new ilog::CMessage(
+					istd::IInformationProvider::IC_ERROR,
+					0,
+					QStringLiteral("The collection makes no set operation of the selection."),
+					QStringLiteral("TFilterableCollectionWrap"))));
+	}
+
+	return false;
+}
+
 
 template <class Base>
 ICollectionInfo::Ids TFilterableCollectionWrap<Base>::GetFilteredElementIds(const iprm::IParamsSet& filterParams) const

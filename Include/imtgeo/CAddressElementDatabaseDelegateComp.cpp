@@ -200,8 +200,7 @@ QByteArray CAddressElementDatabaseDelegateComp::CreateDeleteObjectSetQuery(
 			const iprm::IParamsSet* /*paramsPtr*/,
 			const imtbase::IOperationContext* /*operationContextPtr*/) const
 {
-	Q_ASSERT_X(false, __func__, "Delete object set operation is not supported for AddressElements collection");
-
+	// The address elements are not removed as a set; the collection asks for the query to learn that.
 	return QByteArray();
 }
 

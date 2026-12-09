@@ -32,6 +32,7 @@ private slots:
 	void ObjectIdFilterInSelectsTheListedObjectsTest();
 	void ObjectIdFilterNotInExcludesTheListedObjectsTest();
 	void ObjectIdFilterWithoutIdsTest();
+	void SetOperationMakesNoSelectionTest();
 
 private:
 	using FilterableCollection = imtbase::TFilterableCollectionWrap<imtbase::CObjectCollection>;
