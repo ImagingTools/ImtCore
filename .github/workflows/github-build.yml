@@ -5,9 +5,13 @@ name: GitHub Build
 # Builds of main fill the compiler cache that pull requests start from.
 # Draft pull requests are not built: the build starts when the pull request is marked ready for review,
 # or by hand with "Run workflow" on the branch of a draft.
+# In the merge queue the upstream repositories are always taken from their main: the queue merges into main,
+# so a pull request that needs an unmerged branch of Acf, AcfSln or IAcf waits until that branch is merged.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  merge_group:
+    types: [checks_requested]
   push:
     branches:
       - main
@@ -81,7 +85,7 @@ jobs:
         id: refs
         shell: pwsh
         env:
-          BRANCH: ${{ github.head_ref || github.ref_name }}
+          BRANCH: ${{ github.event_name == 'merge_group' && 'main' || github.head_ref || github.ref_name }}
         run: |
           foreach ($repo in 'Acf', 'AcfSln', 'IAcf') {
               $ref = 'main'
@@ -284,7 +288,7 @@ jobs:
       - name: Resolve upstream branches
         id: refs
         env:
-          BRANCH: ${{ github.head_ref || github.ref_name }}
+          BRANCH: ${{ github.event_name == 'merge_group' && 'main' || github.head_ref || github.ref_name }}
         run: |
           for repo in Acf AcfSln IAcf; do
             ref=main
