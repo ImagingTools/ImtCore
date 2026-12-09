@@ -240,15 +240,6 @@ QByteArray CTenantDbDelegateComp::CreateDeleteObjectsQuery(
 }
 
 
-QByteArray CTenantDbDelegateComp::CreateDeleteObjectSetQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const iprm::IParamsSet* /*paramsPtr*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
 QByteArray CTenantDbDelegateComp::CreateRenameObjectQuery(
 		const imtbase::IObjectCollection& /*collection*/,
 		const QByteArray& objectId,

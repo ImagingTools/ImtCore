@@ -147,17 +147,6 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CNotificationDbDelegateComp::Crea
 }
 
 
-QByteArray CNotificationDbDelegateComp::CreateUpdateObjectQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const QByteArray& /*objectId*/,
-			const istd::IChangeable& /*object*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/,
-			bool /*useExternDelegate*/) const
-{
-	return QByteArray();
-}
-
-
 imtdb::IDatabaseObjectDelegate::NewObjectQuery CNotificationDbDelegateComp::CreateUpdateObjectQueryWithParameters(
 			const imtbase::IObjectCollection& /*collection*/,
 			const QByteArray& /*objectId*/,
@@ -176,35 +165,6 @@ QByteArray CNotificationDbDelegateComp::CreateDeleteObjectsQuery(
 			const imtbase::IOperationContext* /*operationContextPtr*/) const
 {
 	// Notifications are removed by the inbox controller, which tells the sessions
-	return QByteArray();
-}
-
-
-QByteArray CNotificationDbDelegateComp::CreateDeleteObjectSetQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const iprm::IParamsSet* /*paramsPtr*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
-QByteArray CNotificationDbDelegateComp::CreateRenameObjectQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const QByteArray& /*objectId*/,
-			const QString& /*newObjectName*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
-QByteArray CNotificationDbDelegateComp::CreateDescriptionObjectQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const QByteArray& /*objectId*/,
-			const QString& /*description*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
 	return QByteArray();
 }
 
