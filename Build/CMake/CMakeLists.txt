@@ -590,11 +590,12 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 	#-------- Tests --------
 	if (BUILD_TESTING)
 		add_subdirectory("${INCLUDE_DIR}/imtbase/Test/CMake" "${AUX_INCLUDE_DIR}/imtbase/Test")
+		add_dependencies(imtbaseTest imtbase imtcol)
 		imt_chain_windeploy_target(imtbaseTest)
 		add_subdirectory("${INCLUDE_DIR}/imtfile/Test/CMake" "${AUX_INCLUDE_DIR}/imtfile/Test")
 		imt_chain_windeploy_target(imtfileTest)
 		add_subdirectory("${INCLUDE_DIR}/imtservergql/Test/CMake" "${AUX_INCLUDE_DIR}/imtservergql/Test")
-		add_dependencies(imtservergqlTest imtservergql imtfile imtdoc imtrest imtbase imtbasesdl)
+		add_dependencies(imtservergqlTest imtservergql imtfile imtdoc imtrest imtbase imtbasesdl imtcol)
 		imt_chain_windeploy_target(imtservergqlTest)
 		add_subdirectory("${INCLUDE_DIR}/imttest/CMake" "${AUX_INCLUDE_DIR}/imttest")
 
