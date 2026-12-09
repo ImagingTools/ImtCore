@@ -10,7 +10,7 @@ namespace imtcol
 {
 
 
-class CDocumentIdFilter : virtual public IDocumentIdFilter
+class [[deprecated("Use imtcol::CObjectIdFilter, the parameter IObjectIdFilter::PARAM_ID")]] CDocumentIdFilter : virtual public IDocumentIdFilter
 {
 public:
 	CDocumentIdFilter();

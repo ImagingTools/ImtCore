@@ -14,11 +14,11 @@
 #include <iprm/CParamsSet.h>
 #include <imod/TModelWrap.h>
 #include <iprm/TParamsPtr.h>
-#include <iprm/ITextParam.h>
 #include <idoc/CStandardDocumentMetaInfo.h>
 
 // ImtCore includes
 #include <imtbase/imtbase.h>
+#include <imtcol/IDocumentCollectionFilter.h>
 #include <imtdb/CComplexCollectionFilterConverter.h>
 #include <imtdb/CTagFilterSqlBuilder.h>
 #include <imtdb/imtdb.h>
@@ -130,7 +130,7 @@ QByteArray CSqlDatabaseObjectDelegateCompBase::GetSelectionQuery(
 							/*1*/ *m_tableSchemaAttrPtr,
 							/*2*/ *m_tableNameAttrPtr,
 							/*3*/ *m_objectIdColumnAttrPtr,
-							/*4*/ objectId
+							/*4*/ SqlEncode(objectId)
 						).toUtf8();
 		}
 
@@ -138,7 +138,7 @@ QByteArray CSqlDatabaseObjectDelegateCompBase::GetSelectionQuery(
 						.arg(
 							*m_tableNameAttrPtr,
 							*m_objectIdColumnAttrPtr,
-							objectId
+							SqlEncode(objectId)
 						).toUtf8();
 	}
 
@@ -161,18 +161,9 @@ QByteArray CSqlDatabaseObjectDelegateCompBase::GetSelectionQuery(
 			return QByteArray();
 		}
 
-		iprm::IParamsSet::Ids paramIds = selectionParamsPtr->GetParamIds();
-		if (paramIds.contains(QByteArrayLiteral("ComplexFilter"))){
-			iprm::TParamsPtr<imtbase::IComplexCollectionFilter> complexFilterParamPtr(selectionParamsPtr.GetPtr(), QByteArrayLiteral("ComplexFilter"));
-			if (!CreateSortQuery(*complexFilterParamPtr, sortQuery)){
-				return QByteArray();
-			}
-		}
-		else if (paramIds.contains(QByteArrayLiteral("Filter"))){
-			iprm::TParamsPtr<imtbase::ICollectionFilter> collectionFilterParamPtr(selectionParamsPtr.GetPtr(), QByteArrayLiteral("Filter"));
-			if (!CreateSortQuery(*collectionFilterParamPtr, sortQuery)){
-				return QByteArray();
-			}
+		iprm::TParamsPtr<imtbase::IComplexCollectionFilter> complexFilterParamPtr(selectionParamsPtr.GetPtr(), QByteArrayLiteral("ComplexFilter"), false);
+		if (complexFilterParamPtr.IsValid() && !CreateSortQuery(*complexFilterParamPtr, sortQuery)){
+			return QByteArray();
 		}
 	}
 
@@ -188,24 +179,16 @@ QByteArray CSqlDatabaseObjectDelegateCompBase::GetSelectionQuery(
 		return QByteArray();
 	}
 
-	// SQLite does not support a top-level parenthesized SELECT statement, so skip the
-	// Qt '%<NUMBER>%' bug workaround wrapping on SQLite — it only affects Postgres drivers.
-	// DuckDB takes the same form for another reason: the wrapping cuts the page before the sort, so the rows
-	// of a page would be whichever the scan produced first, which the planner does not keep stable between runs.
-	QString retVal;
-	if (IsSqliteDriver() || IsDuckDbDriver()){
-		retVal = baseSelelectionQuery;
-		retVal += QStringLiteral(" ") + filterQuery;
-		retVal += QStringLiteral(" ") + sortQuery;
-		retVal += QStringLiteral(" ") + paginationQuery;
-	}
-	else{
-		// Due to a bug in qt in the context of resolving of an expression like this: '%<SOME_NUMBER>%'
-		retVal = '(' + baseSelelectionQuery;
-		retVal += QStringLiteral(" ") + filterQuery;
-		retVal += QStringLiteral(" ") + paginationQuery + ')';
-		retVal += QStringLiteral(" ") + sortQuery;
-	}
+	/**
+		The page is cut from the sorted selection. The parts are given to one arg() call: chained calls would take a
+		place marker in a part given before, such as '%1%' of a text filter, for their own.
+	*/
+	const QString retVal = QStringLiteral("%1 %2 %3 %4")
+				.arg(
+							/*1*/ baseSelelectionQuery,
+							/*2*/ filterQuery,
+							/*3*/ sortQuery,
+							/*4*/ paginationQuery);
 
 	return retVal.toUtf8();
 }
@@ -495,94 +478,124 @@ bool CSqlDatabaseObjectDelegateCompBase::CreatePaginationQuery(int offset, int c
 
 bool CSqlDatabaseObjectDelegateCompBase::CreateFilterQuery(const iprm::IParamsSet& filterParams, QString& filterQuery) const
 {
-	bool retVal = true;
-
-	QString objectFilterQuery;
-	QString timeFilterQuery;
-	QString textFilterQuery;
-
-	iprm::IParamsSet::Ids paramIds = filterParams.GetParamIds();
-	if (!paramIds.contains(QByteArrayLiteral("ComplexFilter"))){
-		retVal = CreateObjectFilterQuery(filterParams, objectFilterQuery);
-		if (!retVal){
-			return false;
-		}
+	if (imtbase::HasParameterOfAnotherType<imtcol::IObjectIdFilter>(filterParams, imtcol::IObjectIdFilter::PARAM_ID)
+				|| imtbase::HasParameterOfAnotherType<imtbase::IComplexCollectionFilter>(filterParams, QByteArrayLiteral("ComplexFilter")))
+	{
+		return false;
 	}
-
-	if (paramIds.contains(QByteArrayLiteral("Filter"))){
-		iprm::TParamsPtr<imtbase::ICollectionFilter> collectionFilterParamPtr(&filterParams, QByteArrayLiteral("Filter"), false);
-		if (collectionFilterParamPtr.IsValid()){
-			retVal = CreateTextFilterQuery(*collectionFilterParamPtr, textFilterQuery);
-			if (!retVal){
-				return false;
-			}
-		}
-	}
-	else if (paramIds.contains(QByteArrayLiteral("ComplexFilter"))){
-		iprm::TParamsPtr<imtbase::IComplexCollectionFilter> complexFilterParamPtr(&filterParams, QByteArrayLiteral("ComplexFilter"), false);
-		if(complexFilterParamPtr.IsValid()){
-			CreateTextFilterQuery(*complexFilterParamPtr, textFilterQuery);
-			CreateObjectFilterQuery(*complexFilterParamPtr, objectFilterQuery);
-			CreateTimeFilterQuery(complexFilterParamPtr->GetTimeFilter(), timeFilterQuery);
-		}
-	}
-
-	const QString additionalFilters = CreateAdditionalFiltersQuery(filterParams);
 
 	QStringList conditions;
-	if (!objectFilterQuery.isEmpty()){
-		conditions << objectFilterQuery;
+	if (!CreateTableFilterConditions(filterParams, conditions)){
+		return false;
 	}
 
-	if (!textFilterQuery.isEmpty()){
-		conditions << '(' + textFilterQuery + ')';
+	iprm::TParamsPtr<imtcol::IObjectIdFilter> objectIdFilterPtr(&filterParams, imtcol::IObjectIdFilter::PARAM_ID, false);
+	if (objectIdFilterPtr.IsValid()){
+		QString objectIdFilterQuery;
+		if (!CreateObjectIdFilterQuery(*objectIdFilterPtr, objectIdFilterQuery)){
+			return false;
+		}
+
+		conditions << objectIdFilterQuery;
 	}
 
-	if (!timeFilterQuery.isEmpty()){
-		conditions << '(' + timeFilterQuery + ')';
+	iprm::TParamsPtr<imtbase::IComplexCollectionFilter> complexFilterParamPtr(&filterParams, QByteArrayLiteral("ComplexFilter"), false);
+	if (complexFilterParamPtr.IsValid()){
+		QString textFilterQuery;
+		if (!CreateTextFilterQuery(*complexFilterParamPtr, textFilterQuery)){
+			return false;
+		}
+
+		QString objectFilterQuery;
+		if (!CreateObjectFilterQuery(*complexFilterParamPtr, objectFilterQuery)){
+			return false;
+		}
+
+		QString timeFilterQuery;
+		if (!CreateTimeFilterQuery(complexFilterParamPtr->GetTimeFilter(), timeFilterQuery)){
+			return false;
+		}
+
+		conditions << textFilterQuery << objectFilterQuery << timeFilterQuery;
 	}
 
-	if (!additionalFilters.isEmpty()){
-		conditions << '(' + additionalFilters + ')';
+	if (!CreateCustomFilterConditions(filterParams, conditions)){
+		return false;
 	}
+
+	conditions.removeAll(QString());
 
 	if (!conditions.isEmpty()){
-		filterQuery = QStringLiteral(" WHERE ") + conditions.join(QStringLiteral(" AND "));
+		filterQuery = QStringLiteral(" WHERE (") + conditions.join(QStringLiteral(") AND (")) + ')';
 	}
 
 	return true;
 }
 
 
-bool CSqlDatabaseObjectDelegateCompBase::CreateObjectFilterQuery(
-			const iprm::IParamsSet& filterParams,
-			QString& filterQuery) const
+bool CSqlDatabaseObjectDelegateCompBase::CreateObjectSetSelection(
+			const iprm::IParamsSet& selectionParams,
+			const QString& idColumn,
+			QString& idSelectionQuery) const
 {
-	QString objectFilterQuery;
-	iprm::TParamsPtr<iprm::IParamsSet> objectFilterParamPtr(&filterParams, QByteArrayLiteral("ObjectFilter"), false);
-	if (!objectFilterParamPtr.IsValid()){
-		return true;
-	}
+	idSelectionQuery.clear();
 
-	iprm::IParamsSet::Ids paramIds = objectFilterParamPtr->GetParamIds();
-	if (paramIds.isEmpty()){
-		return true;
-	}
-
-#if QT_VERSION < 0x060000
-	QByteArrayList idsList(paramIds.toList());
-#else
-	QByteArrayList idsList(paramIds.cbegin(), paramIds.cend());
-#endif
-	QByteArray key = idsList[0];
-
-	iprm::TParamsPtr<iprm::ITextParam> textParamPtr(objectFilterParamPtr.GetPtr(), key);
-	if (!textParamPtr.IsValid()){
+	QString filterQuery;
+	if (!CreateFilterQuery(selectionParams, filterQuery)){
 		return false;
 	}
 
-	QString value = textParamPtr->GetText();
-	filterQuery = QStringLiteral(R"("%1" = '%2')").arg(key, SqlEncode(value));
+	const QString baseSelectionQuery = CreateBaseSelectionQuery(selectionParams);
+	if (baseSelectionQuery.isEmpty()){
+		return false;
+	}
+
+	idSelectionQuery = QStringLiteral(R"(SELECT selection."%1" FROM (%2 %3) AS selection)")
+				.arg(
+							/*1*/ idColumn,
+							/*2*/ baseSelectionQuery,
+							/*3*/ filterQuery);
+
+	return true;
+}
+
+
+bool CSqlDatabaseObjectDelegateCompBase::CreateTableFilterConditions(const iprm::IParamsSet& filterParams, QStringList& /*conditions*/) const
+{
+	// A plain table has no documents that a set operation takes.
+	return !filterParams.GetParamIds().contains(imtcol::IDocumentCollectionFilter::SET_OPERATION_PARAM_ID);
+}
+
+
+bool CSqlDatabaseObjectDelegateCompBase::CreateObjectIdFilterQuery(
+			const imtcol::IObjectIdFilter& objectIdFilter,
+			QString& objectIdFilterQuery,
+			const QString& objectIdExpression) const
+{
+	objectIdFilterQuery.clear();
+
+	const imtcol::IObjectIdFilter::ConditionType conditionType = objectIdFilter.GetConditionType();
+	const QByteArrayList objectIds = objectIdFilter.GetObjectIds();
+	if (objectIds.isEmpty()){
+		// An empty list with CT_NOT_IN excludes nothing; with CT_IN there is nothing to select, so the selection is not made.
+		return conditionType == imtcol::IObjectIdFilter::CT_NOT_IN;
+	}
+
+	QStringList quotedIds;
+	quotedIds.reserve(objectIds.size());
+	for (const QByteArray& objectId : objectIds){
+		quotedIds << QStringLiteral("'%1'").arg(SqlEncode(objectId));
+	}
+
+	const QString objectIdColumn = objectIdExpression.isEmpty() ?
+				QStringLiteral(R"("%1"."%2")").arg(*m_tableNameAttrPtr, *m_objectIdColumnAttrPtr) :
+				objectIdExpression;
+
+	objectIdFilterQuery = QStringLiteral("%1 %2 (%3)").arg(
+				objectIdColumn,
+				conditionType == imtcol::IObjectIdFilter::CT_IN ? QStringLiteral("IN") : QStringLiteral("NOT IN"),
+				quotedIds.join(QStringLiteral(", "))
+	);
 
 	return true;
 }
@@ -594,32 +607,6 @@ bool CSqlDatabaseObjectDelegateCompBase::CreateObjectFilterQuery(const imtbase::
 	const QString entityIdExpression = IsSqliteDriver() ? idColumn : idColumn + QStringLiteral("::text");
 
 	filterQuery = CreateComplexFilterQuery(collectionFilter, entityIdExpression);
-
-	return true;
-}
-
-
-bool CSqlDatabaseObjectDelegateCompBase::CreateTextFilterQuery(
-			const imtbase::ICollectionFilter& collectionFilter,
-			QString& textFilterQuery) const
-{
-	QByteArrayList filteringColumnIds = collectionFilter.GetFilteringInfoIds();
-	if (filteringColumnIds.isEmpty()){
-		return true;
-	}
-
-	QString textFilter = collectionFilter.GetTextFilter();
-	if (textFilter.isEmpty()){
-		return true;
-	}
-
-	QString encodedFilter = SqlEncode(textFilter);
-	textFilterQuery = QStringLiteral(R"("%1" ILIKE '%%2%')").arg(filteringColumnIds.first(), encodedFilter);
-
-	for (int i = 1; i < filteringColumnIds.count(); ++i){
-		textFilterQuery += QStringLiteral(" OR ");
-		textFilterQuery += QStringLiteral(R"("%1" ILIKE '%%2%')").arg(filteringColumnIds[i], encodedFilter);
-	}
 
 	return true;
 }
@@ -696,37 +683,6 @@ QString CSqlDatabaseObjectDelegateCompBase::GetCreationTimeColumn() const
 }
 
 
-bool CSqlDatabaseObjectDelegateCompBase::CreateSortQuery(
-			const imtbase::ICollectionFilter& collectionFilter,
-			QString& sortQuery) const
-{
-	QByteArray columnId;
-	QByteArray sortOrder;
-
-	const QByteArrayList sortingInfoIds = collectionFilter.GetSortingInfoIds();
-	if (!sortingInfoIds.isEmpty()){
-		columnId = sortingInfoIds.first();
-	}
-
-	switch (collectionFilter.GetSortingOrder()){
-	case imtbase::ICollectionFilter::SO_ASC:
-		sortOrder = QByteArrayLiteral("ASC");
-		break;
-	case imtbase::ICollectionFilter::SO_DESC:
-		sortOrder = QByteArrayLiteral("DESC");
-		break;
-	default:
-		break;
-	}
-
-	if (!columnId.isEmpty() && !sortOrder.isEmpty()){
-		sortQuery = QStringLiteral(R"(ORDER BY "%1" %2)").arg(columnId, sortOrder);
-	}
-
-	return true;
-}
-
-
 bool CSqlDatabaseObjectDelegateCompBase::CreateSortQuery(const imtbase::IComplexCollectionFilter& collectionFilter, QString& sortQuery) const
 {
 	sortQuery = CComplexCollectionFilterConverter::CreateSqlSortQuery(collectionFilter);
@@ -796,6 +752,14 @@ bool CSqlDatabaseObjectDelegateCompBase::TableExists(const QString& tableName) c
 	}
 
 	return sqlQuery.value(0).toBool();
+}
+
+
+bool CSqlDatabaseObjectDelegateCompBase::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
+{
+	conditions << CreateAdditionalFiltersQuery(filterParams);
+
+	return true;
 }
 
 

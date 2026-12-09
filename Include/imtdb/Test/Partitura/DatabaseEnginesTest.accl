@@ -13,6 +13,8 @@
         <Element ComponentName="ConfiguredDatabasePath" X="100" Y="125" Note=""/>
         <Element ComponentName="ConfiguredEngine" X="400" Y="125" Note=""/>
         <Element ComponentName="ConnectionConfigurator" X="725" Y="125" Note=""/>
+        <Element ComponentName="Document" X="1050" Y="425" Note=""/>
+        <Element ComponentName="Documents" X="725" Y="425" Note=""/>
         <Element ComponentName="FailingDatabasePath" X="100" Y="725" Note=""/>
         <Element ComponentName="FailingEngine" X="400" Y="725" Note=""/>
     </PositionMap>

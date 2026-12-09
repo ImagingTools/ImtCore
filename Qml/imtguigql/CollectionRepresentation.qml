@@ -273,9 +273,9 @@ Item {
 		removeGqlSender.send(removeElementsInput)
 	}
 
+	// Without a filter no selection parameters are sent: the server takes only their absence for all objects
 	function removeElementSet(collectionFilter){
-		let selectionParams = createSelectionParams(collectionFilter, null)
-		removeElementSetInput.m_selectionParams = selectionParams
+		removeElementSetInput.m_selectionParams = collectionFilter ? createSelectionParams(collectionFilter, null) : null
 		removeElementSetSender.send(removeElementSetInput)
 	}
 	
@@ -292,8 +292,7 @@ Item {
 	}
 
 	function restoreObjectSet(collectionFilter){
-		let selectionParams = createSelectionParams(collectionFilter, null)
-		restoreObjectSetInput.m_selectionParams = selectionParams
+		restoreObjectSetInput.m_selectionParams = collectionFilter ? createSelectionParams(collectionFilter, null) : null
 		restoreObjectSetRequest.send(restoreObjectSetInput)
 	}
 	

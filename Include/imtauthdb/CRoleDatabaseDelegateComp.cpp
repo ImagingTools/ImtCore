@@ -22,7 +22,7 @@ namespace imtauthdb
 
 // public methods
 
-// reimplemented (imtdb::CSqlJsonDatabaseDelegateComp)
+// reimplemented (imtdb::IDatabaseObjectDelegate)
 
 QByteArray CRoleDatabaseDelegateComp::CreateDeleteObjectsQuery(
 			const imtbase::IObjectCollection& collection,

@@ -26,11 +26,6 @@ I_EXPORT_COMPONENT(
 			"Product Controller");
 
 I_EXPORT_COMPONENT(
-			LicenseController,
-			"LicenseController",
-			"Product License Controller");
-
-I_EXPORT_COMPONENT(
 			LicenseCollectionController,
 			"LicenseCollectionController",
 			"Product License Collection Controller");
@@ -44,11 +39,6 @@ I_EXPORT_COMPONENT(
 			ProductPermissionController,
 			"ProductPermissionController",
 			"Product Permission Controller");
-
-I_EXPORT_COMPONENT(
-			FeatureController,
-			"FeatureController",
-			"Feature Controller");
 
 I_EXPORT_COMPONENT(
 			FeatureCollectionController,

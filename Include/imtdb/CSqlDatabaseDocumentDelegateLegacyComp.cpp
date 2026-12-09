@@ -11,12 +11,10 @@
 #include <istd/CSystem.h>
 #include <istd/CCrcCalculator.h>
 #include <iser/IVersionInfo.h>
-#include <iprm/TParamsPtr.h>
 #include <iser/CJsonMemWriteArchive.h>
 
 // ImtCore includes
 #include <imtbase/imtbase.h>
-#include <imtbase/ICollectionFilter.h>
 #include <imtdb/imtdb.h>
 
 namespace imtdb
@@ -757,21 +755,6 @@ QString CSqlDatabaseDocumentDelegateLegacyComp::GetBaseSelectionQuery() const
 		.arg(joinMetaInfoQuery);
 }
 
-
-
-bool CSqlDatabaseDocumentDelegateLegacyComp::CreateObjectFilterQuery(const iprm::IParamsSet& filterParams, QString& filterQuery) const
-{
-	filterQuery.clear();
-
-	iprm::TParamsPtr<imtbase::ICollectionFilter> collectionFilterParamPtr(&filterParams, "Filter");
-	if (collectionFilterParamPtr.IsValid()){
-		QByteArray typeId = collectionFilterParamPtr->GetObjectTypeId();
-
-		filterQuery = QStringLiteral(R"("TypeId" = '%1')").arg(typeId).toUtf8();
-	}
-
-	return true;
-}
 
 
 bool CSqlDatabaseDocumentDelegateLegacyComp::CreateObjectInfoFromRecord(

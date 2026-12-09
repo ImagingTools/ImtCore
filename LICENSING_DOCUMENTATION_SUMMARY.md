@@ -2,7 +2,7 @@
 
 ## Overview
 
-This document provides a comprehensive summary of the documentation created for the ImtCore licensing system modules: **imtlic**, **imtlicgql**, and **imtlicdb**.
+This document provides a comprehensive summary of the documentation created for the ImtCore licensing system modules: **imtlic** and **imtlicgql**. The licensing database module `imtlicdb` was removed: the licensing objects are stored by the document delegates of imtdb, see the section Persistence of `LICENSING_ARCHITECTURE.md`.
 
 ## Documentation Structure
 
@@ -80,31 +80,6 @@ Comprehensive architectural overview covering:
 
 ---
 
-#### 2.3 imtlicdb Module (Database Persistence Layer)
-
-**Main Documentation Files:**
-
-| File | Purpose | Size |
-|------|---------|------|
-| `Include/imtlicdb/imtlicdb.h` | Namespace-level Doxygen documentation | ~550 lines |
-| `Include/imtlicdb/README.md` | Module README with SQL examples | ~14,800 chars |
-
-**Content Highlights:**
-- Complete database schema documentation
-- PostgreSQL JSON operator usage
-- SQL query examples
-- Indexing strategies
-- Performance optimization guidelines
-- Data flow examples
-
-**Coverage:**
-- 3 Database Delegate components documented
-- Complete SQL/JSON examples
-- Performance optimization strategies
-- Security best practices
-
----
-
 ## Documentation Quality Metrics
 
 ### Doxygen Coverage
@@ -113,7 +88,6 @@ Comprehensive architectural overview covering:
 |--------|-------------|-------------------|-------------------|---------|
 | imtlic | ✅ Enhanced | ✅ 3 Enhanced | ⚠️ Partial | ✅ New |
 | imtlicgql | ✅ New File | ⚠️ Basic | ⚠️ Basic | ✅ New |
-| imtlicdb | ✅ Enhanced | N/A | ⚠️ Basic | ✅ New |
 
 **Legend:**
 - ✅ Enhanced/New: Comprehensive documentation added
@@ -157,7 +131,7 @@ The `LICENSING_ARCHITECTURE.md` file provides:
 
 ### 2. Detailed Namespace Documentation
 
-Each module's main header (`imtlic.h`, `imtlicgql.h`, `imtlicdb.h`) includes:
+Each module's main header (`imtlic.h`, `imtlicgql.h`) includes:
 - Module overview and purpose
 - Architecture explanation
 - Key concepts and abstractions
@@ -229,10 +203,6 @@ Documentation includes practical examples:
 - 1 new namespace header
 - 1 new README
 
-**imtlicdb:**
-- 1 enhanced namespace header
-- 1 new README
-
 **Cross-module:**
 - 1 architecture document
 
@@ -261,12 +231,6 @@ Documentation includes practical examples:
 2. Review GraphQL examples
 3. Check JavaScript/TypeScript client examples
 4. Use schema documentation for available operations
-
-**Database Developers:**
-1. Start with `Include/imtlicdb/README.md`
-2. Review schema documentation
-3. Check SQL query examples
-4. Follow indexing recommendations
 
 ### For Documentation Maintenance
 
@@ -304,7 +268,6 @@ doxygen Doxyfile
 Doxygen will generate dedicated pages for:
 - `imtlic` namespace - Core licensing concepts
 - `imtlicgql` namespace - GraphQL API
-- `imtlicdb` namespace - Database persistence
 
 ### Class Documentation
 
@@ -359,6 +322,7 @@ Enhanced interface documentation will appear in class pages:
 |  |  | - Enhanced IFeatureInfo.h |
 |  |  | - Enhanced ILicenseDefinition.h |
 |  |  | - Created all module README files |
+| 2026-12-09 |  | The module imtlicdb and its documentation removed |
 
 ---
 

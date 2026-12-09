@@ -7,7 +7,7 @@
             <Version Id="1023" Number="395267" Description="Qt Framework"/>
         </VersionInfos>
     </AcfHeader>
-    <Description>Test of the engines of a SQLite database: the common engine (the settings of the driver are not changed) and the engine with the configurator of the connections. The paths of the database files and the settings of the configurator are the exported attributes, the test sets them before it gets the components. The engine FailingEngine works with a memory database, where the WAL mode of the configurator cannot be set</Description>
+    <Description>Test of the engines of a SQLite database: the common engine (the settings of the driver are not changed) and the engine with the configurator of the connections. The paths of the database files and the settings of the configurator are the exported attributes, the test sets them before it gets the components. The engine FailingEngine works with a memory database, where the WAL mode of the configurator cannot be set. The document collection Documents works on the database of the common engine and selects the documents for the tests of the selection queries</Description>
     <Keywords>Database SQLite Test Company='ImagingTools' Project='&quot;Core Framework&quot;'</Keywords>
     <ElementsList>
         <Element Id="ConfiguredDatabasePath" PackageId="FilePck" ComponentId="FileNameParam">
@@ -106,6 +106,56 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
+        <Element Id="Documents" PackageId="ImtDatabaseVoce" ComponentId="SqliteDatabaseObjectCollection">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="AutoCreateTable" Type="Boolean" ExportId="">
+                        <Data IsEnabled="true" Value="true"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="CreateTableScriptPath" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value=":/SQL/SQLite/CreateCollectionTable.sql"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="DatabaseEngine" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="CommonEngine"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="DocumentFactories" Type="Factory[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>Document</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TableName" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="Documents"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TypeIds" Type="Id[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>Document</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TypeNames" Type="Text[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>Document</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="UseDataMetaInfo" Type="Boolean" ExportId="">
+                        <Data IsEnabled="true" Value="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="UseTenantEntityBindings" Type="Boolean" ExportId="">
+                        <Data IsEnabled="true" Value="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="Document" PackageId="BasePck" ComponentId="TextParam">
+            <Data IsEnabled="true" Flags="2">
+                <AttributeInfoMap/>
+            </Data>
+        </Element>
     </ElementsList>
     <EmbeddedRegistriesList/>
     <ExportedInterfaces/>
@@ -113,6 +163,7 @@
         <Component ExportedId="CommonEngine" ComponentId="CommonEngine"/>
         <Component ExportedId="ConfiguredEngine" ComponentId="ConfiguredEngine"/>
         <Component ExportedId="ConnectionConfigurator" ComponentId="ConnectionConfigurator"/>
+        <Component ExportedId="Documents" ComponentId="Documents"/>
         <Component ExportedId="FailingEngine" ComponentId="FailingEngine"/>
     </ExportedComponents>
 </Acf>

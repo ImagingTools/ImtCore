@@ -67,6 +67,7 @@ public:
 		Q_INIT_RESOURCE(imtbaseCollectionDocumentServiceSdl);
 		Q_INIT_RESOURCE(imtbaseUndoManagerSdl);
 		Q_INIT_RESOURCE(imtbaseDocumentIdFilterSdl);
+		Q_INIT_RESOURCE(imtbaseObjectIdFilterSdl);
 		Q_INIT_RESOURCE(imtbaseProgressManagerSdl);
 		Q_INIT_RESOURCE(imtbaseCollectionImportSdl);
 		Q_INIT_RESOURCE(imt2dGeometrySdl);
