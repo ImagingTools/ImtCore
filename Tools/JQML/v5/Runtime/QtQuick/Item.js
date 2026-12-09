@@ -84,6 +84,16 @@ function liveChildList(owner, cacheKey, filter, accepts){
             if(typeof key === 'string' && /^(0|[1-9]\d*)$/.test(key)) return children[Number(key)]
             return Reflect.get(children, key, children)
         },
+        ownKeys(){
+            return Object.keys(current()).concat('length')
+        },
+        getOwnPropertyDescriptor(target, key){
+            if(key === 'length') return Reflect.getOwnPropertyDescriptor(target, key)
+            let children = current()
+            if(Object.prototype.hasOwnProperty.call(children, key)){
+                return { value: children[key], enumerable: true, configurable: true, writable: true }
+            }
+        },
         has(target, key){
             let children = current()
             if(key === 'length') return true
@@ -268,6 +278,7 @@ class Item extends QtObject {
     }
     // a list assignment: QQuickItemPrivate::children_clear, then children_append for each item
     set children(list){
+        list = Array.from(list || [])
         for(let child of this.children) child.$setParent(null)
         for(let child of list || []){
             if(child instanceof Item) child.$setParent(this)
@@ -276,6 +287,7 @@ class Item extends QtObject {
     get resources(){ return liveChildList(this, '$resourcesList', child => !(child instanceof Item), child => child && child.$setParent) }
     // resources_clear / resources_append
     set resources(list){
+        list = Array.from(list || [])
         for(let child of this.resources) child.$setParent(null)
         for(let child of list || []){
             if(child && child.$setParent) child.$setParent(this)
@@ -285,6 +297,7 @@ class Item extends QtObject {
     get data(){ return liveChildList(this, '$dataList', () => true, child => child && child.$setParent) }
     // data_clear (the resources and the children), then data_append of each object
     set data(list){
+        list = Array.from(list || [])
         for(let child of this.data) child.$setParent(null)
         for(let child of list || []){
             if(child && child.$setParent) child.$setParent(this)

@@ -12,7 +12,13 @@ function setInitialProperties(obj, properties){
         let type = target && target.constructor && target.constructor.$type
         let aliases = target && target.constructor && target.constructor.$aliases
         let listAliases = target && target.constructor && target.constructor.$listAliases
-        if(target && (type ? type.propByName.has(name) || aliases && aliases[name] || listAliases && listAliases[name] : name in target)) target[name] = properties[key]
+        let prototype = target && Object.getPrototypeOf(target)
+        let setter = false
+        while(prototype && !setter){
+            setter = !!Object.getOwnPropertyDescriptor(prototype, name)?.set
+            prototype = Object.getPrototypeOf(prototype)
+        }
+        if(target && (type ? setter || type.propByName.has(name) || aliases && aliases[name] || listAliases && listAliases[name] : name in target)) target[name] = properties[key]
         else console.warn('Cannot assign to non-existent property "' + key + '"')
     }
 }

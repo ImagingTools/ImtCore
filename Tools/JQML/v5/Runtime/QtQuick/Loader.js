@@ -135,7 +135,7 @@ class Loader extends Item {
             this.$write(Loader.PROGRESS, 1)
             return
         }
-        if(this.$v[Loader.ASYNCHRONOUS] && !this.$v[Loader.SOURCECOMPONENT] && source){
+        if(this.$v[Loader.ASYNCHRONOUS] && this.$sourceMode === 'source' && source){
             let generation = this.$loadGeneration
             this.$loadPending = true
             this.$write(Loader.PROGRESS, 0)
@@ -199,8 +199,20 @@ class Loader extends Item {
 }
 
 const reload = (loader) => { if(loader.$f & engine.COMPLETED) loader.$load() }
-const sourceChanged = (loader) => { loader.$sourceMode = 'source'; loader.$sourceChanged() }
-const sourceComponentChanged = (loader) => { loader.$sourceMode = 'component'; loader.$sourceChanged() }
+function selectSource(loader, mode){
+    if(loader.$selectingSource) return
+    loader.$sourceMode = mode
+    loader.$selectingSource = true
+    try {
+        if(mode === 'source') loader.$write(Loader.SOURCECOMPONENT, undefined)
+        else loader.$write(Loader.SOURCE, '')
+    } finally {
+        loader.$selectingSource = false
+    }
+    loader.$sourceChanged()
+}
+const sourceChanged = (loader) => selectSource(loader, 'source')
+const sourceComponentChanged = (loader) => selectSource(loader, 'component')
 
 defineType(Loader, {
     props: {
