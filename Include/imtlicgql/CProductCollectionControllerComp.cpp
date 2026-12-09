@@ -473,7 +473,7 @@ istd::IChangeableUniquePtr CProductCollectionControllerComp::CreateObjectFromRep
 	}
 
 	if (!FillObjectFromRepresentation(productDataRepresentation, *productInstancePtr, newObjectId, errorMessage)){
-		errorMessage = QStringLiteral("Unable to create product instance from representation. Error: '%1'");
+		errorMessage = QStringLiteral("Unable to create product instance from representation. Error: '%1'").arg(errorMessage);
 		SendErrorMessage(0, errorMessage, "CProductCollectionControllerComp");
 
 		return nullptr;

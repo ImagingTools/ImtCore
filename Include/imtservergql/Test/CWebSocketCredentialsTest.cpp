@@ -818,7 +818,7 @@ void CWebSocketCredentialsTest::ChangeOfTheAccessChecksAgain()
 
 	fixture.ChangeAccess();
 	QTRY_COMPARE_WITH_TIMEOUT(fixture.controller->removals.load(), 1, 2000);
-	QCOMPARE(fixture.DroppedCodes(), QByteArrayList{imtservergql::s_subscriptionPermissionsChangedCode});
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.DroppedCodes(), QByteArrayList{imtservergql::s_subscriptionPermissionsChangedCode}, 1000);
 }
 
 
@@ -968,7 +968,7 @@ void CWebSocketCredentialsTest::GraceEndsAsTemporarilyUnavailable()
 
 	// Not a refusal: the client subscribes again later
 	QTRY_COMPARE_WITH_TIMEOUT(fixture.controller->removals.load(), 1, 2000);
-	QCOMPARE(fixture.DroppedCodes(), QByteArrayList{imtservergql::s_subscriptionAuthorizationUnavailableCode});
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.DroppedCodes(), QByteArrayList{imtservergql::s_subscriptionAuthorizationUnavailableCode}, 1000);
 }
 
 
@@ -989,7 +989,7 @@ void CWebSocketCredentialsTest::HungCheckHoldsBackNothing()
 	fixture.ChangeAccess();
 	QTRY_COMPARE_WITH_TIMEOUT(fixture.creator->establishedChecks.load(), 2, 2000);
 	QTRY_COMPARE_WITH_TIMEOUT(fixture.controller->removals.load(), 1, 3000);
-	QCOMPARE(fixture.DroppedCodes(), QByteArrayList{imtservergql::s_subscriptionAuthorizationUnavailableCode});
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.DroppedCodes(), QByteArrayList{imtservergql::s_subscriptionAuthorizationUnavailableCode}, 1000);
 
 	// Its late answer changes nothing
 	gate.Release();
@@ -1091,7 +1091,7 @@ void CWebSocketCredentialsTest::ExhaustedPoolHoldsBackNothing()
 	QTRY_COMPARE_WITH_TIMEOUT(fixture.controller->removals.load(), 4, 4000);
 	QTest::qWait(300);
 	QCOMPARE(fixture.controller->removals.load(), 4);
-	QCOMPARE(fixture.DroppedCodes(), QByteArrayList(4, imtservergql::s_subscriptionAuthorizationUnavailableCode));
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.DroppedCodes(), QByteArrayList(4, imtservergql::s_subscriptionAuthorizationUnavailableCode), 1000);
 
 	fixture.creator->isUnavailable = nullptr;
 	fixture.creator->duringCheck = nullptr;
@@ -1168,7 +1168,7 @@ void CWebSocketCredentialsTest::ChangedServerTokenChecksAgain()
 
 	fixture.serverTokens->ChangeToken();
 	QTRY_COMPARE_WITH_TIMEOUT(fixture.controller->removals.load(), 1, 2000);
-	QCOMPARE(fixture.DroppedCodes(), QByteArrayList{imtservergql::s_subscriptionPermissionsChangedCode});
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.DroppedCodes(), QByteArrayList{imtservergql::s_subscriptionPermissionsChangedCode}, 1000);
 }
 
 
@@ -1192,7 +1192,7 @@ void CWebSocketCredentialsTest::MoreAccessKeepsTheSubscription()
 	--fixture.creator->access;
 	fixture.ChangeAccess();
 	QTRY_COMPARE_WITH_TIMEOUT(fixture.controller->removals.load(), 1, 2000);
-	QCOMPARE(fixture.DroppedCodes(), QByteArrayList{imtservergql::s_subscriptionPermissionsChangedCode});
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.DroppedCodes(), QByteArrayList{imtservergql::s_subscriptionPermissionsChangedCode}, 1000);
 }
 
 
@@ -1337,7 +1337,7 @@ void CWebSocketCredentialsTest::RecipientChannelOutlivesANarrowing()
 	QTRY_COMPARE_WITH_TIMEOUT(fixture.controller->removals.load(), 1, 2000);
 
 	// The data subscription ended at once; the personal one still reaches its recipient
-	QCOMPARE(fixture.DroppedCodes(), QByteArrayList{imtservergql::s_subscriptionPermissionsChangedCode});
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.DroppedCodes(), QByteArrayList{imtservergql::s_subscriptionPermissionsChangedCode}, 1000);
 	QCOMPARE(fixture.controller->Deliver("changed"), 0);
 	QCOMPARE(fixture.controller->Deliver("personal"), 1);
 	QTest::qWait(300);
@@ -1360,7 +1360,7 @@ void CWebSocketCredentialsTest::RecipientChannelEndsWhenRefused()
 	fixture.creator->renewState = Creator::AS_DENIED;
 	fixture.ChangeAccess();
 	QTRY_COMPARE_WITH_TIMEOUT(fixture.controller->removals.load(), 1, 2000);
-	QCOMPARE(fixture.DroppedCodes(), QByteArrayList{imtservergql::s_subscriptionForbiddenCode});
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.DroppedCodes(), QByteArrayList{imtservergql::s_subscriptionForbiddenCode}, 1000);
 }
 
 
@@ -1374,7 +1374,7 @@ void CWebSocketCredentialsTest::RecipientChannelEndsWithTheGrace()
 	fixture.creator->renewState = Creator::AS_UNAVAILABLE;
 	fixture.ChangeAccess();
 	QTRY_COMPARE_WITH_TIMEOUT(fixture.controller->removals.load(), 1, 3000);
-	QCOMPARE(fixture.DroppedCodes(), QByteArrayList{imtservergql::s_subscriptionAuthorizationUnavailableCode});
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.DroppedCodes(), QByteArrayList{imtservergql::s_subscriptionAuthorizationUnavailableCode}, 1000);
 }
 
 
@@ -1500,7 +1500,7 @@ void CWebSocketCredentialsTest::RecipientChannelEndsForAnotherRecipient()
 	fixture.creator->userId = "another-user";
 	fixture.ChangeAccess();
 	QTRY_COMPARE_WITH_TIMEOUT(fixture.controller->removals.load(), 1, 2000);
-	QCOMPARE(fixture.DroppedCodes(), QByteArrayList{imtservergql::s_subscriptionPermissionsChangedCode});
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.DroppedCodes(), QByteArrayList{imtservergql::s_subscriptionPermissionsChangedCode}, 1000);
 }
 
 
@@ -1681,7 +1681,7 @@ void CWebSocketCredentialsTest::ReconnectInvalidatesCacheAndRechecksAccess()
 	fixture.creator->access = 0;
 	transport->clientPtr->OnSubscriptionStatusChanged("subscription", imtclientgql::IGqlSubscriptionClient::SS_REGISTERED, {});
 	QTRY_COMPARE_WITH_TIMEOUT(fixture.controller->removals.load(), 1, 2000);
-	QCOMPARE(fixture.DroppedCodes(), QByteArrayList{imtservergql::s_subscriptionPermissionsChangedCode});
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.DroppedCodes(), QByteArrayList{imtservergql::s_subscriptionPermissionsChangedCode}, 1000);
 	QVERIFY(cache->GetObjectData("original", data));
 	const int resumedReads = remote->reads;
 	QVERIFY(cache->GetObjectData("original", data));

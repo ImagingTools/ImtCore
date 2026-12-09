@@ -187,6 +187,35 @@ DocumentViewBase {
 		}
 	}
 
+	// The required fields are marked on their pages, also on a page not opened yet
+	PageRequirement {
+		pageView: multiPageView
+		pageId: "General"
+		name: qsTr("Username")
+		isMissing: !container.userData || container.userData.m_username.trim() === ""
+	}
+
+	PageRequirement {
+		pageView: multiPageView
+		pageId: "General"
+		name: qsTr("Name")
+		isMissing: !container.userData || container.userData.m_name.trim() === ""
+	}
+
+	PageRequirement {
+		pageView: multiPageView
+		pageId: "General"
+		name: qsTr("Email Address")
+		isMissing: !container.userData || container.userData.m_email.trim() === ""
+	}
+
+	PageRequirement {
+		pageView: multiPageView
+		pageId: "General"
+		name: qsTr("Password")
+		isMissing: container.isNew && (!container.userData || container.userData.m_password === "")
+	}
+
 	Component {
 		id: generalPageComp
 

@@ -376,8 +376,8 @@ RemoteCollectionView {
 			return
 		}
 
-		// Opening an organization is working in it: the switch needs no question
-		container.switchToTenantAndNavigate(tenantId, ["Tenant", tenantId], {})
+		// An organization is edited from inside it: the switch is asked about, it changes the menu, the data and the permissions
+		ModalDialogManager.openDialog(switchDialogComp, {"tenantId": tenantId, "tenantName": tenantName || tenantId})
 	}
 
 	function tenantIsActive(index) {
@@ -408,6 +408,24 @@ RemoteCollectionView {
 	}
 
 	Component {
+		id: switchDialogComp
+		MessageDialog {
+			property string tenantId: ""
+			property string tenantName: ""
+			width: Style.sizeHintM
+			title: qsTr("Switch organization")
+			message: AuthorizationController.currentTenantName !== ""
+				? qsTr("An organization is edited from inside it. To open \"%1\" you leave \"%2\" and work in the opened one: the menu, the data and the permissions become its own. Switch to it?").arg(tenantName).arg(AuthorizationController.currentTenantName)
+				: qsTr("An organization is edited from inside it. To open \"%1\" you work in it: the menu, the data and the permissions become its own. Switch to it?").arg(tenantName)
+			onFinished: {
+				if (buttonId == Enums.yes) {
+					container.switchToTenantAndNavigate(tenantId, ["Tenant", tenantId], {}, tenantName)
+				}
+			}
+		}
+	}
+
+	Component {
 		id: activateDialogComp
 		MessageDialog {
 			property string tenantId: ""
@@ -426,10 +444,16 @@ RemoteCollectionView {
 
 	// An organization is edited from inside it.
 	// Switching rebuilds this view; the document navigation of the rebuilt one picks up the pending path when it registers.
-	function switchToTenantAndNavigate(tenantId, rest, params) {
+	function switchToTenantAndNavigate(tenantId, rest, params, tenantName) {
 		NavigationController.setPending(container.collectionId, rest, params)
+		container.__switchingTenantId = tenantId
+		container.__switchingTenantName = tenantName || ""
 		container.switchToTenant(tenantId)
 	}
+
+	// The switch made by this view is told when it is done: the user sees where they work now
+	property string __switchingTenantId: ""
+	property string __switchingTenantName: ""
 
 	function closeTenantEditorsForSwitch(activeTenantId) {
 		if (!commandsDelegate){
@@ -474,10 +498,16 @@ RemoteCollectionView {
 
 		function onTenantSelected(tenantId){
 			container.closeTenantEditorsForSwitch(tenantId || "")
+			if (container.__switchingTenantId !== "" && container.__switchingTenantId === tenantId && container.__switchingTenantName !== "")
+				PopupManager.addInfoMessage(qsTr("You are now working in the organization \"%1\".").arg(container.__switchingTenantName), true)
+			container.__switchingTenantId = ""
+			container.__switchingTenantName = ""
 		}
 
 		function onTenantSelectionFailed(message){
 			delete NavigationController.pending[container.collectionId]
+			container.__switchingTenantId = ""
+			container.__switchingTenantName = ""
 		}
 	}
 
@@ -718,7 +748,7 @@ RemoteCollectionView {
 							PopupManager.addInfoMessage(qsTr("The organization \"%1\" was created inactive. Activate it to work in it.").arg(tenantName), true)
 							return
 						}
-						container.switchToTenantAndNavigate(tenantId, ["Tenant", tenantId], {})
+						container.switchToTenantAndNavigate(tenantId, ["Tenant", tenantId], {}, tenantName)
 					}
 				}
 			}
