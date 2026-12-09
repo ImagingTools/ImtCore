@@ -97,11 +97,12 @@ bool CServerConnectionParamRepresentationControllerComp::GetDataModelFromSdlRepr
 bool CServerConnectionParamRepresentationControllerComp::CheckSdlRepresentation(
 			const sdl::V1_0::imtbase::CServerConnectionParam& sdlRepresentation,
 			const istd::IChangeable& dataModel,
-			QString& errorMessage) const
+			QString& errorMessage,
+			const iprm::IParamsSet* paramsPtr) const
 {
 	const imtcom::IServerConnectionInterface* serverConnectionParamPtr = dynamic_cast<const imtcom::IServerConnectionInterface*>(&dataModel);
 	if (serverConnectionParamPtr == nullptr){
-		errorMessage = QStringLiteral("The parameter cannot be changed");
+		errorMessage = TranslateMessage(QT_TRANSLATE_NOOP("SettingsValidation", "The parameter cannot be changed"), paramsPtr);
 
 		return false;
 	}
@@ -116,18 +117,24 @@ bool CServerConnectionParamRepresentationControllerComp::CheckSdlRepresentation(
 	};
 
 	if (isPortRefused(imtcom::IServerConnectionInterface::PT_HTTP, sdlRepresentation.httpPort)){
-		errorMessage = QStringLiteral("The HTTP port %1 is out of the allowed limits 1...65535").arg(*sdlRepresentation.httpPort);
+		errorMessage = TranslateMessage(QT_TRANSLATE_NOOP("SettingsValidation", "The HTTP port %1 is out of the allowed limits 1...65535"), paramsPtr).arg(*sdlRepresentation.httpPort);
 
 		return false;
 	}
 
 	if (isPortRefused(imtcom::IServerConnectionInterface::PT_WEBSOCKET, sdlRepresentation.wsPort)){
-		errorMessage = QStringLiteral("The WebSocket port %1 is out of the allowed limits 1...65535").arg(*sdlRepresentation.wsPort);
+		errorMessage = TranslateMessage(QT_TRANSLATE_NOOP("SettingsValidation", "The WebSocket port %1 is out of the allowed limits 1...65535"), paramsPtr).arg(*sdlRepresentation.wsPort);
 
 		return false;
 	}
 
 	return true;
+}
+
+
+const iqt::ITranslationManager* CServerConnectionParamRepresentationControllerComp::GetTranslationManager() const
+{
+	return m_translationManagerCompPtr.GetPtr();
 }
 
 

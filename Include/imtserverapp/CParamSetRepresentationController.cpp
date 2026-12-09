@@ -208,14 +208,14 @@ bool CParamSetRepresentationController::CheckRepresentation(
 {
 	const iprm::IParamsSet* paramsSetPtr = dynamic_cast<const iprm::IParamsSet*>(&dataModel);
 	if (paramsSetPtr == nullptr){
-		errorMessage = QStringLiteral("The parameters cannot be changed");
+		errorMessage = TranslateMessage(QT_TRANSLATE_NOOP("SettingsValidation", "The parameters cannot be changed"), paramsPtr);
 
 		return false;
 	}
 
 	sdl::V1_0::imtbase::CParamsSet sdlRepresentation;
 	if (!sdlRepresentation.ReadFromJsonObject(representation)){
-		errorMessage = QStringLiteral("The data are invalid or incomplete");
+		errorMessage = TranslateMessage(QT_TRANSLATE_NOOP("SettingsValidation", "The data are invalid or incomplete"), paramsPtr);
 
 		return false;
 	}
@@ -255,7 +255,8 @@ void CParamSetRepresentationController::GetParameterTexts(
 		}
 	}
 
-	if (m_translationManagerPtr != nullptr){
+	// Without a language of the request the texts stay English, not the language of the server
+	if ((m_translationManagerPtr != nullptr) && !languageId.isEmpty()){
 		name = iqt::GetTranslation(m_translationManagerPtr, name.toUtf8(), languageId, "Attribute");
 		description = iqt::GetTranslation(m_translationManagerPtr, description.toUtf8(), languageId, "Attribute");
 	}
@@ -269,7 +270,7 @@ bool CParamSetRepresentationController::CheckParamsSet(
 			const iprm::IParamsSet* paramsPtr) const
 {
 	if (!sdlRepresentation.parameters){
-		errorMessage = QStringLiteral("The list of parameters is missing");
+		errorMessage = TranslateMessage(QT_TRANSLATE_NOOP("SettingsValidation", "The list of parameters is missing"), paramsPtr);
 
 		return false;
 	}
@@ -285,7 +286,7 @@ bool CParamSetRepresentationController::CheckParamsSet(
 				continue;
 			}
 
-			errorMessage = QStringLiteral("A parameter has no ID");
+			errorMessage = TranslateMessage(QT_TRANSLATE_NOOP("SettingsValidation", "A parameter has no ID"), paramsPtr);
 
 			return false;
 		}
@@ -300,7 +301,7 @@ bool CParamSetRepresentationController::CheckParamsSet(
 		}
 
 		if (m_areUnknownParamsRefused && checkedIds.contains(parameterId)){
-			errorMessage = QStringLiteral("%1: the parameter is given twice").arg(name);
+			errorMessage = TranslateMessage(QT_TRANSLATE_NOOP("SettingsValidation", "%1: the parameter is given twice"), paramsPtr).arg(name);
 
 			return false;
 		}
@@ -313,7 +314,7 @@ bool CParamSetRepresentationController::CheckParamsSet(
 				continue;
 			}
 
-			errorMessage = QStringLiteral("%1: unknown parameter").arg(name);
+			errorMessage = TranslateMessage(QT_TRANSLATE_NOOP("SettingsValidation", "%1: unknown parameter"), paramsPtr).arg(name);
 
 			return false;
 		}
@@ -325,7 +326,7 @@ bool CParamSetRepresentationController::CheckParamsSet(
 
 		const QJsonDocument document = QJsonDocument::fromJson(parameter->data ? parameter->data->toUtf8() : QByteArray());
 		if (!document.isObject()){
-			errorMessage = QStringLiteral("%1: the data are invalid").arg(name);
+			errorMessage = TranslateMessage(QT_TRANSLATE_NOOP("SettingsValidation", "%1: the data are invalid"), paramsPtr).arg(name);
 
 			return false;
 		}
@@ -347,14 +348,14 @@ bool CParamSetRepresentationController::CheckParamsSet(
 
 		const iprm::IParamsSet* subParamsSetPtr = dynamic_cast<const iprm::IParamsSet*>(parameterPtr);
 		if (subParamsSetPtr == nullptr){
-			errorMessage = QStringLiteral("%1: the parameter cannot be changed").arg(name);
+			errorMessage = TranslateMessage(QT_TRANSLATE_NOOP("SettingsValidation", "%1: the parameter cannot be changed"), paramsPtr).arg(name);
 
 			return false;
 		}
 
 		sdl::V1_0::imtbase::CParamsSet subRepresentation;
 		if (!subRepresentation.ReadFromJsonObject(document.object())){
-			errorMessage = QStringLiteral("%1: the data are invalid or incomplete").arg(name);
+			errorMessage = TranslateMessage(QT_TRANSLATE_NOOP("SettingsValidation", "%1: the data are invalid or incomplete"), paramsPtr).arg(name);
 
 			return false;
 		}

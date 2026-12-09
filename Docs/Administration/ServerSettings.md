@@ -28,7 +28,7 @@ file and is seen by the components that read the settings, without a restart.
 | --- | --- |
 | `GetServerSettings: ParamsSet!` | The sections; each parameter is a section, its `data` the section as `ParamsSet` JSON. |
 | `SetServerSettings(input: { sectionId, data })` | Changes one section; `data` is the section as given by `GetServerSettings`. |
-| `SendTestMail(input: { recipient })` | Sends a test mail with the saved SMTP settings. |
+| `SendTestMail(input: { recipient })` | Hands a test mail with the saved SMTP settings to the mail client. `ok` means it was taken, not delivered: the delivery is written to the log. |
 
 Only the superuser (`IUserInfo::IsAdmin`) may use them; any other caller, also an administrator of an organization or a
 request without a user, is refused.
@@ -78,8 +78,8 @@ order of the controllers in a composition cannot give a password as plain text.
 
 The request threads read some settings while the main thread changes them (SMTP when a mail is sent, the session
 lifetimes on each sign-in). The text parameters of these sections are `ThreadSafeTextParam` (`ImtCorePck`, stored like
-`TextParam`), the numbers `TextStoredNumericParam`, which locks its value. `EnableableParam` (one `bool`) is left as it
-is. The schedule of the backup is read by the timer of the main thread.
+`TextParam`), the numbers `TextStoredNumericParam`, which locks its value, the switches `ThreadSafeEnableableParam`
+(`ImtCorePck`, stored like `EnableableParam`). The schedule of the backup is read by the timer of the main thread.
 
 ## Audit
 
@@ -109,7 +109,8 @@ The settings file is reloaded when it is changed while the server runs (`AutoRel
   more once the server has saved it.
 - A file saved by a process that read a settings file of ACF before version 6447 cannot be read again
   (`ilog::CTracingConfigurationComp`, fixed in the same ACF change).
-- Other open Settings windows are not told about a change; they read the settings when they are opened.
+- Other open Settings windows are not told about a change; the Settings window reads the settings each time it is
+  opened, and again when the language changes while it is open (pages with unsaved changes keep them).
 - The administration widget of `AuthClientSdk` gets no superuser flag (its login data are binary-stable), so
   `AdministrationUi` still takes the login `su` as the superuser.
 

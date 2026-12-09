@@ -3,7 +3,10 @@
 
 
 // ACF includes
+#include <iprm/IIdParam.h>
+#include <iprm/TParamsPtr.h>
 #include <iqt/ITranslationManager.h>
+#include <iqt/iqt.h>
 
 // ImtCore includes
 #include <imtserverapp/IJsonRepresentationController.h>
@@ -41,11 +44,22 @@ protected:
 		Check of the values of a representation that could be read, without a change of the data model.
 		The default accepts every value; a controller with limits refuses the values out of them.
 		\param errorMessage	Reason of a refusal, readable by the user, without the name of the parameter
+		\param paramsPtr		Parameters of the request, e.g. its language for the text of a refusal
 	*/
 	virtual bool CheckSdlRepresentation(
 				const SdlClass& sdlRepresentation,
 				const istd::IChangeable& dataModel,
-				QString& errorMessage) const;
+				QString& errorMessage,
+				const iprm::IParamsSet* paramsPtr) const;
+
+	/// Translation of the texts of a refusal; a component with a translation manager of its own gives it here
+	virtual const iqt::ITranslationManager* GetTranslationManager() const;
+
+	/**
+		Text of a refusal in the language of the request (LanguageParam of \c paramsPtr), English without it.
+		The texts are marked with QT_TRANSLATE_NOOP("SettingsValidation", ...).
+	*/
+	QString TranslateMessage(const char* text, const iprm::IParamsSet* paramsPtr) const;
 
 	virtual bool GetSdlRepresentationFromDataModel(SdlClass& sdlRepresentation, const istd::IChangeable& dataModel, const iprm::IParamsSet* paramsPtr = nullptr) const = 0;
 	virtual bool GetDataModelFromSdlRepresentation(istd::IChangeable& dataModel, const SdlClass& sdlRepresentation) const = 0;
@@ -104,7 +118,7 @@ bool TJsonRepresentationControllerWrap<SdlClass>::GetDataModelFromRepresentation
 	}
 
 	QString errorMessage;
-	if (!CheckSdlRepresentation(sdlClass, dataModel, errorMessage)){
+	if (!CheckSdlRepresentation(sdlClass, dataModel, errorMessage, nullptr)){
 		return false;
 	}
 
@@ -117,22 +131,22 @@ bool TJsonRepresentationControllerWrap<SdlClass>::CheckRepresentation(
 			const QJsonObject& representation,
 			const istd::IChangeable& dataModel,
 			QString& errorMessage,
-			const iprm::IParamsSet* /*paramsPtr*/) const
+			const iprm::IParamsSet* paramsPtr) const
 {
 	if (!IsModelSupported(dataModel)){
-		errorMessage = QStringLiteral("The parameter cannot be changed");
+		errorMessage = TranslateMessage(QT_TRANSLATE_NOOP("SettingsValidation", "The parameter cannot be changed"), paramsPtr);
 
 		return false;
 	}
 
 	SdlClass sdlClass;
 	if (!sdlClass.ReadFromJsonObject(representation)){
-		errorMessage = QStringLiteral("The data are invalid or incomplete");
+		errorMessage = TranslateMessage(QT_TRANSLATE_NOOP("SettingsValidation", "The data are invalid or incomplete"), paramsPtr);
 
 		return false;
 	}
 
-	return CheckSdlRepresentation(sdlClass, dataModel, errorMessage);
+	return CheckSdlRepresentation(sdlClass, dataModel, errorMessage, paramsPtr);
 }
 
 
@@ -140,9 +154,35 @@ template<class SdlClass>
 bool TJsonRepresentationControllerWrap<SdlClass>::CheckSdlRepresentation(
 			const SdlClass& /*sdlRepresentation*/,
 			const istd::IChangeable& /*dataModel*/,
-			QString& /*errorMessage*/) const
+			QString& /*errorMessage*/,
+			const iprm::IParamsSet* /*paramsPtr*/) const
 {
 	return true;
+}
+
+
+template<class SdlClass>
+const iqt::ITranslationManager* TJsonRepresentationControllerWrap<SdlClass>::GetTranslationManager() const
+{
+	return m_translationManagerPtr;
+}
+
+
+template<class SdlClass>
+QString TJsonRepresentationControllerWrap<SdlClass>::TranslateMessage(const char* text, const iprm::IParamsSet* paramsPtr) const
+{
+	const iqt::ITranslationManager* translationManagerPtr = GetTranslationManager();
+	if ((translationManagerPtr == nullptr) || (paramsPtr == nullptr)){
+		return QString::fromUtf8(text);
+	}
+
+	// Without a language of the request the text stays English, not the language of the server
+	iprm::TParamsPtr<iprm::IIdParam> languageParamPtr(paramsPtr, "LanguageParam", false);
+	if (!languageParamPtr.IsValid() || languageParamPtr->GetId().isEmpty()){
+		return QString::fromUtf8(text);
+	}
+
+	return QString::fromUtf8(iqt::GetTranslation(translationManagerPtr, text, languageParamPtr->GetId(), QByteArrayLiteral("SettingsValidation")));
 }
 
 

@@ -19,6 +19,7 @@ class CServerSettingsTest: public QObject
 
 private slots:
 	void testSet_OutOfLimitsRefusedWithPath();
+	void testSet_RefusalInLanguageOfRequest();
 	void testSet_RefusedChangeKeepsOtherParameters();
 	void testSet_ApplyFailureRestoresChangedParameters();
 	void testRepresentation_RefusedChangeNotifiesNothing();

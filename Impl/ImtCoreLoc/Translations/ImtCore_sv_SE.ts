@@ -8819,6 +8819,69 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
 </context>
 <context>
+    <name>CServerSettingsControllerComp</name>
+    <message>
+        <source>Only the superuser may read the settings of the server</source>
+        <translation>Endast superanvändaren får läsa serverns inställningar</translation>
+    </message>
+    <message>
+        <source>The settings of the server are not available</source>
+        <translation>Serverns inställningar är inte tillgängliga</translation>
+    </message>
+    <message>
+        <source>The settings of the server cannot be read</source>
+        <translation>Serverns inställningar kan inte läsas</translation>
+    </message>
+    <message>
+        <source>Only the superuser may change the settings of the server</source>
+        <translation>Endast superanvändaren får ändra serverns inställningar</translation>
+    </message>
+    <message>
+        <source>The section and its data are required</source>
+        <translation>Avsnittet och dess data krävs</translation>
+    </message>
+    <message>
+        <source>The data of the section are invalid</source>
+        <translation>Avsnittets data är ogiltiga</translation>
+    </message>
+    <message>
+        <source>Only the superuser may send a test mail</source>
+        <translation>Endast superanvändaren får skicka ett testmejl</translation>
+    </message>
+    <message>
+        <source>This server sends no mails</source>
+        <translation>Den här servern skickar inga mejl</translation>
+    </message>
+    <message>
+        <source>A valid e-mail address of the recipient is required</source>
+        <translation>En giltig e-postadress till mottagaren krävs</translation>
+    </message>
+    <message>
+        <source>Test mail</source>
+        <translation>Testmejl</translation>
+    </message>
+    <message>
+        <source>This is a test mail of the server. The settings of the mail server work.</source>
+        <translation>Detta är ett testmejl från servern. Inställningarna för e-postservern fungerar.</translation>
+    </message>
+    <message>
+        <source>The test mail could not be sent. Check the settings of the mail server</source>
+        <translation>Testmejlet kunde inte skickas. Kontrollera inställningarna för e-postservern</translation>
+    </message>
+    <message>
+        <source>Unknown section '%1'</source>
+        <translation>Okänt avsnitt '%1'</translation>
+    </message>
+    <message>
+        <source>The settings could not be changed</source>
+        <translation>Inställningarna kunde inte ändras</translation>
+    </message>
+    <message>
+        <source>The server is busy, the settings were not read or changed. Try again later</source>
+        <translation>Servern är upptagen, inställningarna lästes eller ändrades inte. Försök igen senare</translation>
+    </message>
+</context>
+<context>
     <name>CSimpleAttributeManagerViewComp</name>
     <message>
         <location filename="../../../Include/imtgui/CSimpleAttributeManagerViewComp.ui" line="+20"/>
@@ -14849,6 +14912,10 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>Unable to send the test mail</source>
         <translation>Det gick inte att skicka testmejlet</translation>
     </message>
+    <message>
+        <source>The server settings are still being saved. Try again when it is finished</source>
+        <translation>Serverinställningarna sparas fortfarande. Försök igen när det är klart</translation>
+    </message>
 </context>
 <context>
     <name>GqlBasedTenantManagementApiClient</name>
@@ -19404,6 +19471,85 @@ Fel: 0</translation>
     </message>
 </context>
 <context>
+    <name>SettingsValidation</name>
+    <message>
+        <source>The parameter cannot be changed</source>
+        <translation>Parametern kan inte ändras</translation>
+    </message>
+    <message>
+        <source>The data are invalid or incomplete</source>
+        <translation>Data är ogiltiga eller ofullständiga</translation>
+    </message>
+    <message>
+        <source>The value is missing</source>
+        <translation>Värdet saknas</translation>
+    </message>
+    <message>
+        <source>%1 is out of the allowed limits %2...%3</source>
+        <translation>%1 ligger utanför de tillåtna gränserna %2...%3</translation>
+    </message>
+    <message>
+        <source>No option is selected</source>
+        <translation>Inget alternativ är valt</translation>
+    </message>
+    <message>
+        <source>The selected option %1 does not exist</source>
+        <translation>Det valda alternativet %1 finns inte</translation>
+    </message>
+    <message>
+        <source>The interval or the start time is missing</source>
+        <translation>Intervallet eller starttiden saknas</translation>
+    </message>
+    <message>
+        <source>The interval must not be negative</source>
+        <translation>Intervallet får inte vara negativt</translation>
+    </message>
+    <message>
+        <source>The start time '%1' does not match the format %2</source>
+        <translation>Starttiden '%1' matchar inte formatet %2</translation>
+    </message>
+    <message>
+        <source>The HTTP port %1 is out of the allowed limits 1...65535</source>
+        <translation>HTTP-porten %1 ligger utanför de tillåtna gränserna 1...65535</translation>
+    </message>
+    <message>
+        <source>The WebSocket port %1 is out of the allowed limits 1...65535</source>
+        <translation>WebSocket-porten %1 ligger utanför de tillåtna gränserna 1...65535</translation>
+    </message>
+    <message>
+        <source>The parameters cannot be changed</source>
+        <translation>Parametrarna kan inte ändras</translation>
+    </message>
+    <message>
+        <source>The list of parameters is missing</source>
+        <translation>Listan med parametrar saknas</translation>
+    </message>
+    <message>
+        <source>A parameter has no ID</source>
+        <translation>En parameter saknar ID</translation>
+    </message>
+    <message>
+        <source>%1: the parameter is given twice</source>
+        <translation>%1: parametern anges två gånger</translation>
+    </message>
+    <message>
+        <source>%1: unknown parameter</source>
+        <translation>%1: okänd parameter</translation>
+    </message>
+    <message>
+        <source>%1: the data are invalid</source>
+        <translation>%1: data är ogiltiga</translation>
+    </message>
+    <message>
+        <source>%1: the parameter cannot be changed</source>
+        <translation>%1: parametern kan inte ändras</translation>
+    </message>
+    <message>
+        <source>%1: the data are invalid or incomplete</source>
+        <translation>%1: data är ogiltiga eller ofullständiga</translation>
+    </message>
+</context>
+<context>
     <name>ShareDocumentDialog</name>
     <message>
         <location filename="../../../Qml/imtauthgui/ShareDocumentDialog.qml" line="+27"/>
@@ -19955,10 +20101,6 @@ Fel: 0</translation>
 <context>
     <name>TestMailPanel</name>
     <message>
-        <source>The test mail was sent</source>
-        <translation>Testmejlet har skickats</translation>
-    </message>
-    <message>
         <source>Test mail recipient</source>
         <translation>Mottagare av testmejl</translation>
     </message>
@@ -19973,6 +20115,10 @@ Fel: 0</translation>
     <message>
         <source>The mail is sent with the saved settings</source>
         <translation>Mejlet skickas med de sparade inställningarna</translation>
+    </message>
+    <message>
+        <source>The server took the test mail and sends it now. Whether it was delivered is written in the log of the server</source>
+        <translation>Servern har tagit emot testmejlet och skickar det nu. Om det levererades står i serverns logg</translation>
     </message>
 </context>
 <context>

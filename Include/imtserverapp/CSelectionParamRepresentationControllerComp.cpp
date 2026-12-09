@@ -106,17 +106,18 @@ bool CSelectionParamRepresentationControllerComp::GetDataModelFromSdlRepresentat
 bool CSelectionParamRepresentationControllerComp::CheckSdlRepresentation(
 			const sdl::V1_0::imtbase::CSelectionParam& sdlRepresentation,
 			const istd::IChangeable& dataModel,
-			QString& errorMessage) const
+			QString& errorMessage,
+			const iprm::IParamsSet* paramsPtr) const
 {
 	const iprm::ISelectionParam* selectionParamPtr = dynamic_cast<const iprm::ISelectionParam*>(&dataModel);
 	if (selectionParamPtr == nullptr){
-		errorMessage = QStringLiteral("The parameter cannot be changed");
+		errorMessage = TranslateMessage(QT_TRANSLATE_NOOP("SettingsValidation", "The parameter cannot be changed"), paramsPtr);
 
 		return false;
 	}
 
 	if (!sdlRepresentation.selectedIndex){
-		errorMessage = QStringLiteral("No option is selected");
+		errorMessage = TranslateMessage(QT_TRANSLATE_NOOP("SettingsValidation", "No option is selected"), paramsPtr);
 
 		return false;
 	}
@@ -125,12 +126,18 @@ bool CSelectionParamRepresentationControllerComp::CheckSdlRepresentation(
 	const iprm::IOptionsList* optionListPtr = selectionParamPtr->GetSelectionConstraints();
 	const bool isOutOfOptions = (optionListPtr != nullptr) && (selectedIndex >= optionListPtr->GetOptionsCount());
 	if ((selectedIndex < iprm::ISelectionParam::NO_SELECTION) || isOutOfOptions){
-		errorMessage = QStringLiteral("The selected option %1 does not exist").arg(selectedIndex);
+		errorMessage = TranslateMessage(QT_TRANSLATE_NOOP("SettingsValidation", "The selected option %1 does not exist"), paramsPtr).arg(selectedIndex);
 
 		return false;
 	}
 
 	return true;
+}
+
+
+const iqt::ITranslationManager* CSelectionParamRepresentationControllerComp::GetTranslationManager() const
+{
+	return m_translationManagerCompPtr.GetPtr();
 }
 
 

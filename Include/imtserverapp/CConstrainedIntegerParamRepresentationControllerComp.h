@@ -34,6 +34,7 @@ public:
 
 	I_BEGIN_COMPONENT(CConstrainedIntegerParamRepresentationControllerComp)
 		I_REGISTER_INTERFACE(IJsonRepresentationController);
+		I_ASSIGN(m_translationManagerCompPtr, "TranslationManager", "Translation manager of the texts of a refusal", false, "TranslationManager");
 	I_END_COMPONENT;
 
 protected:
@@ -50,9 +51,12 @@ protected:
 	virtual bool CheckSdlRepresentation(
 				const sdl::V1_0::imtbase::CConstrainedIntegerParam& sdlRepresentation,
 				const istd::IChangeable& dataModel,
-				QString& errorMessage) const override;
+				QString& errorMessage,
+				const iprm::IParamsSet* paramsPtr) const override;
+	virtual const iqt::ITranslationManager* GetTranslationManager() const override;
 
 private:
+	I_REF(iqt::ITranslationManager, m_translationManagerCompPtr);
 	/// Limits of a whole number; false if the value is no such number
 	static bool GetIntegerRange(const imeas::INumericValue& numericValue, istd::CRange& range);
 };

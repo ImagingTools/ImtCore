@@ -96,25 +96,26 @@ bool CConstrainedIntegerParamRepresentationControllerComp::GetDataModelFromSdlRe
 bool CConstrainedIntegerParamRepresentationControllerComp::CheckSdlRepresentation(
 			const sdl::V1_0::imtbase::CConstrainedIntegerParam& sdlRepresentation,
 			const istd::IChangeable& dataModel,
-			QString& errorMessage) const
+			QString& errorMessage,
+			const iprm::IParamsSet* paramsPtr) const
 {
 	const imeas::INumericValue* numericValuePtr = dynamic_cast<const imeas::INumericValue*>(&dataModel);
 	istd::CRange range;
 	if ((numericValuePtr == nullptr) || !GetIntegerRange(*numericValuePtr, range)){
-		errorMessage = QStringLiteral("The parameter cannot be changed");
+		errorMessage = TranslateMessage(QT_TRANSLATE_NOOP("SettingsValidation", "The parameter cannot be changed"), paramsPtr);
 
 		return false;
 	}
 
 	if (!sdlRepresentation.value){
-		errorMessage = QStringLiteral("The value is missing");
+		errorMessage = TranslateMessage(QT_TRANSLATE_NOOP("SettingsValidation", "The value is missing"), paramsPtr);
 
 		return false;
 	}
 
 	const int value = *sdlRepresentation.value;
 	if (!range.Contains(value)){
-		errorMessage = QStringLiteral("%1 is out of the allowed limits %2...%3")
+		errorMessage = TranslateMessage(QT_TRANSLATE_NOOP("SettingsValidation", "%1 is out of the allowed limits %2...%3"), paramsPtr)
 					.arg(value)
 					.arg(qRound(range.GetMinValue()))
 					.arg(qRound(range.GetMaxValue()));
@@ -123,6 +124,12 @@ bool CConstrainedIntegerParamRepresentationControllerComp::CheckSdlRepresentatio
 	}
 
 	return true;
+}
+
+
+const iqt::ITranslationManager* CConstrainedIntegerParamRepresentationControllerComp::GetTranslationManager() const
+{
+	return m_translationManagerCompPtr.GetPtr();
 }
 
 

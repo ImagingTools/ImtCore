@@ -8780,6 +8780,69 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     </message>
 </context>
 <context>
+    <name>CServerSettingsControllerComp</name>
+    <message>
+        <source>Only the superuser may read the settings of the server</source>
+        <translation>Nur der Superuser darf die Servereinstellungen lesen</translation>
+    </message>
+    <message>
+        <source>The settings of the server are not available</source>
+        <translation>Die Servereinstellungen sind nicht verfügbar</translation>
+    </message>
+    <message>
+        <source>The settings of the server cannot be read</source>
+        <translation>Die Servereinstellungen können nicht gelesen werden</translation>
+    </message>
+    <message>
+        <source>Only the superuser may change the settings of the server</source>
+        <translation>Nur der Superuser darf die Servereinstellungen ändern</translation>
+    </message>
+    <message>
+        <source>The section and its data are required</source>
+        <translation>Der Abschnitt und seine Daten sind erforderlich</translation>
+    </message>
+    <message>
+        <source>The data of the section are invalid</source>
+        <translation>Die Daten des Abschnitts sind ungültig</translation>
+    </message>
+    <message>
+        <source>Only the superuser may send a test mail</source>
+        <translation>Nur der Superuser darf eine Test-E-Mail senden</translation>
+    </message>
+    <message>
+        <source>This server sends no mails</source>
+        <translation>Dieser Server sendet keine E-Mails</translation>
+    </message>
+    <message>
+        <source>A valid e-mail address of the recipient is required</source>
+        <translation>Eine gültige E-Mail-Adresse des Empfängers ist erforderlich</translation>
+    </message>
+    <message>
+        <source>Test mail</source>
+        <translation>Test-E-Mail</translation>
+    </message>
+    <message>
+        <source>This is a test mail of the server. The settings of the mail server work.</source>
+        <translation>Dies ist eine Test-E-Mail des Servers. Die Einstellungen des Mailservers funktionieren.</translation>
+    </message>
+    <message>
+        <source>The test mail could not be sent. Check the settings of the mail server</source>
+        <translation>Die Test-E-Mail konnte nicht gesendet werden. Prüfen Sie die Einstellungen des Mailservers</translation>
+    </message>
+    <message>
+        <source>Unknown section '%1'</source>
+        <translation>Unbekannter Abschnitt '%1'</translation>
+    </message>
+    <message>
+        <source>The settings could not be changed</source>
+        <translation>Die Einstellungen konnten nicht geändert werden</translation>
+    </message>
+    <message>
+        <source>The server is busy, the settings were not read or changed. Try again later</source>
+        <translation>Der Server ist ausgelastet, die Einstellungen wurden weder gelesen noch geändert. Versuchen Sie es später erneut</translation>
+    </message>
+</context>
+<context>
     <name>CSimpleAttributeManagerViewComp</name>
     <message>
         <location filename="../../../Include/imtgui/CSimpleAttributeManagerViewComp.ui" line="+20"/>
@@ -15339,6 +15402,10 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>Unable to send the test mail</source>
         <translation>Die Test-E-Mail konnte nicht gesendet werden</translation>
     </message>
+    <message>
+        <source>The server settings are still being saved. Try again when it is finished</source>
+        <translation>Die Servereinstellungen werden noch gespeichert. Versuchen Sie es erneut, wenn das abgeschlossen ist</translation>
+    </message>
 </context>
 <context>
     <name>GqlBasedTenantManagementApiClient</name>
@@ -19820,6 +19887,85 @@ Fehler: 0</translation>
     </message>
 </context>
 <context>
+    <name>SettingsValidation</name>
+    <message>
+        <source>The parameter cannot be changed</source>
+        <translation>Der Parameter kann nicht geändert werden</translation>
+    </message>
+    <message>
+        <source>The data are invalid or incomplete</source>
+        <translation>Die Daten sind ungültig oder unvollständig</translation>
+    </message>
+    <message>
+        <source>The value is missing</source>
+        <translation>Der Wert fehlt</translation>
+    </message>
+    <message>
+        <source>%1 is out of the allowed limits %2...%3</source>
+        <translation>%1 liegt außerhalb der zulässigen Grenzen %2...%3</translation>
+    </message>
+    <message>
+        <source>No option is selected</source>
+        <translation>Keine Option ausgewählt</translation>
+    </message>
+    <message>
+        <source>The selected option %1 does not exist</source>
+        <translation>Die ausgewählte Option %1 existiert nicht</translation>
+    </message>
+    <message>
+        <source>The interval or the start time is missing</source>
+        <translation>Das Intervall oder die Startzeit fehlt</translation>
+    </message>
+    <message>
+        <source>The interval must not be negative</source>
+        <translation>Das Intervall darf nicht negativ sein</translation>
+    </message>
+    <message>
+        <source>The start time '%1' does not match the format %2</source>
+        <translation>Die Startzeit '%1' entspricht nicht dem Format %2</translation>
+    </message>
+    <message>
+        <source>The HTTP port %1 is out of the allowed limits 1...65535</source>
+        <translation>Der HTTP-Port %1 liegt außerhalb der zulässigen Grenzen 1...65535</translation>
+    </message>
+    <message>
+        <source>The WebSocket port %1 is out of the allowed limits 1...65535</source>
+        <translation>Der WebSocket-Port %1 liegt außerhalb der zulässigen Grenzen 1...65535</translation>
+    </message>
+    <message>
+        <source>The parameters cannot be changed</source>
+        <translation>Die Parameter können nicht geändert werden</translation>
+    </message>
+    <message>
+        <source>The list of parameters is missing</source>
+        <translation>Die Liste der Parameter fehlt</translation>
+    </message>
+    <message>
+        <source>A parameter has no ID</source>
+        <translation>Ein Parameter hat keine ID</translation>
+    </message>
+    <message>
+        <source>%1: the parameter is given twice</source>
+        <translation>%1: der Parameter ist doppelt angegeben</translation>
+    </message>
+    <message>
+        <source>%1: unknown parameter</source>
+        <translation>%1: unbekannter Parameter</translation>
+    </message>
+    <message>
+        <source>%1: the data are invalid</source>
+        <translation>%1: die Daten sind ungültig</translation>
+    </message>
+    <message>
+        <source>%1: the parameter cannot be changed</source>
+        <translation>%1: der Parameter kann nicht geändert werden</translation>
+    </message>
+    <message>
+        <source>%1: the data are invalid or incomplete</source>
+        <translation>%1: die Daten sind ungültig oder unvollständig</translation>
+    </message>
+</context>
+<context>
     <name>ShareDocumentDialog</name>
     <message>
         <location filename="../../../Qml/imtauthgui/ShareDocumentDialog.qml" line="+27"/>
@@ -20385,12 +20531,8 @@ Fehler: 0</translation>
 <context>
     <name>TestMailPanel</name>
     <message>
-        <source>The test mail was sent</source>
-        <translation>Die Test-E-Mail wurde gesendet</translation>
-    </message>
-    <message>
         <source>Test mail recipient</source>
-        <translation>Empf?nger der Test-E-Mail</translation>
+        <translation>Empfänger der Test-E-Mail</translation>
     </message>
     <message>
         <source>E-mail address</source>
@@ -20403,6 +20545,10 @@ Fehler: 0</translation>
     <message>
         <source>The mail is sent with the saved settings</source>
         <translation>Die E-Mail wird mit den gespeicherten Einstellungen gesendet</translation>
+    </message>
+    <message>
+        <source>The server took the test mail and sends it now. Whether it was delivered is written in the log of the server</source>
+        <translation>Der Server hat die Test-E-Mail übernommen und sendet sie jetzt. Ob sie zugestellt wurde, steht im Protokoll des Servers</translation>
     </message>
 </context>
 <context>

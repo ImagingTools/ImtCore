@@ -15,6 +15,7 @@
 #include <QtCore/QThread>
 
 // ACF includes
+#include <iqt/iqt.h>
 #include <istd/CChangeGroup.h>
 #include <iser/CMemoryWriteArchive.h>
 
@@ -34,6 +35,9 @@ namespace imtservergql
 
 namespace
 {
+
+
+const char* const s_busyMessage = QT_TRANSLATE_NOOP("CServerSettingsControllerComp", "The server is busy, the settings were not read or changed. Try again later");
 
 
 /// State of a parameter before a change, to tell afterwards whether it was changed
@@ -139,16 +143,17 @@ sdl::V1_0::imtbase::CParamsSet CServerSettingsControllerComp::OnGetServerSetting
 			QString& errorMessage) const
 {
 	sdl::V1_0::imtbase::CParamsSet response;
+	const QByteArray languageId = GetLanguageId(gqlRequest);
 
 	if (GetSuperuserLogin(gqlRequest).isEmpty()){
-		errorMessage = QStringLiteral("Only the superuser may read the settings of the server");
+		errorMessage = Translate(QT_TRANSLATE_NOOP("CServerSettingsControllerComp", "Only the superuser may read the settings of the server"), languageId);
 
 		return response;
 	}
 
 	if (!m_settingsCompPtr.IsValid() || !m_representationControllerCompPtr.IsValid()){
 		Q_ASSERT_X(false, "Attribute 'Settings' or 'RepresentationController' was not set", "CServerSettingsControllerComp");
-		errorMessage = QStringLiteral("The settings of the server are not available");
+		errorMessage = Translate(QT_TRANSLATE_NOOP("CServerSettingsControllerComp", "The settings of the server are not available"), languageId);
 
 		return response;
 	}
@@ -159,12 +164,14 @@ sdl::V1_0::imtbase::CParamsSet CServerSettingsControllerComp::OnGetServerSetting
 	bool isRead = false;
 	if (!ExecuteInMainThread([this, &representation, &isRead, &languageParamsPtr](){
 				isRead = m_representationControllerCompPtr->GetRepresentationFromDataModel(*m_settingsCompPtr, representation, languageParamsPtr.get());
-			}, errorMessage)){
+			})){
+		errorMessage = Translate(s_busyMessage, languageId);
+
 		return response;
 	}
 
 	if (!isRead || !response.ReadFromJsonObject(representation)){
-		errorMessage = QStringLiteral("The settings of the server cannot be read");
+		errorMessage = Translate(QT_TRANSLATE_NOOP("CServerSettingsControllerComp", "The settings of the server cannot be read"), languageId);
 		SendErrorMessage(0, errorMessage, "CServerSettingsControllerComp");
 
 		return sdl::V1_0::imtbase::CParamsSet();
@@ -180,24 +187,25 @@ sdl::V1_0::imtbase::CSetServerSettingsPayload CServerSettingsControllerComp::OnS
 			QString& errorMessage) const
 {
 	sdl::V1_0::imtbase::CSetServerSettingsPayload response;
+	const QByteArray languageId = GetLanguageId(gqlRequest);
 
 	const QByteArray login = GetSuperuserLogin(gqlRequest);
 	if (login.isEmpty()){
-		errorMessage = QStringLiteral("Only the superuser may change the settings of the server");
+		errorMessage = Translate(QT_TRANSLATE_NOOP("CServerSettingsControllerComp", "Only the superuser may change the settings of the server"), languageId);
 
 		return response;
 	}
 
 	if (!m_settingsCompPtr.IsValid() || !m_representationControllerCompPtr.IsValid()){
 		Q_ASSERT_X(false, "Attribute 'Settings' or 'RepresentationController' was not set", "CServerSettingsControllerComp");
-		errorMessage = QStringLiteral("The settings of the server are not available");
+		errorMessage = Translate(QT_TRANSLATE_NOOP("CServerSettingsControllerComp", "The settings of the server are not available"), languageId);
 
 		return response;
 	}
 
 	const sdl::V1_0::imtbase::SetServerSettingsRequestArguments arguments = setServerSettingsRequest.GetRequestedArguments();
 	if (!arguments.input || !arguments.input->sectionId || !arguments.input->data || arguments.input->sectionId->isEmpty()){
-		errorMessage = QStringLiteral("The section and its data are required");
+		errorMessage = Translate(QT_TRANSLATE_NOOP("CServerSettingsControllerComp", "The section and its data are required"), languageId);
 
 		return response;
 	}
@@ -205,7 +213,7 @@ sdl::V1_0::imtbase::CSetServerSettingsPayload CServerSettingsControllerComp::OnS
 	const QByteArray sectionId = *arguments.input->sectionId;
 	const QJsonDocument document = QJsonDocument::fromJson(arguments.input->data->toUtf8());
 	if (!document.isObject()){
-		errorMessage = QStringLiteral("The data of the section are invalid");
+		errorMessage = Translate(QT_TRANSLATE_NOOP("CServerSettingsControllerComp", "The data of the section are invalid"), languageId);
 
 		return response;
 	}
@@ -217,8 +225,9 @@ sdl::V1_0::imtbase::CSetServerSettingsPayload CServerSettingsControllerComp::OnS
 	QByteArrayList changedParamIds;
 	QString applyErrorMessage;
 	if (!ExecuteInMainThread([&](){
-				isApplied = ApplySection(sectionId, sectionRepresentation, languageParamsPtr.get(), changedParamIds, applyErrorMessage);
-			}, errorMessage)){
+				isApplied = ApplySection(sectionId, sectionRepresentation, languageParamsPtr.get(), languageId, changedParamIds, applyErrorMessage);
+			})){
+		errorMessage = Translate(s_busyMessage, languageId);
 		SendWarningMessage(0, QStringLiteral("The settings section '%1' was not changed: %2").arg(QString::fromUtf8(sectionId), errorMessage), "CServerSettingsControllerComp");
 
 		return response;
@@ -255,15 +264,16 @@ sdl::V1_0::imtbase::CSendTestMailPayload CServerSettingsControllerComp::OnSendTe
 			QString& errorMessage) const
 {
 	sdl::V1_0::imtbase::CSendTestMailPayload response;
+	const QByteArray languageId = GetLanguageId(gqlRequest);
 
 	if (GetSuperuserLogin(gqlRequest).isEmpty()){
-		errorMessage = QStringLiteral("Only the superuser may send a test mail");
+		errorMessage = Translate(QT_TRANSLATE_NOOP("CServerSettingsControllerComp", "Only the superuser may send a test mail"), languageId);
 
 		return response;
 	}
 
 	if (!m_smtpClientCompPtr.IsValid()){
-		errorMessage = QStringLiteral("This server sends no mails");
+		errorMessage = Translate(QT_TRANSLATE_NOOP("CServerSettingsControllerComp", "This server sends no mails"), languageId);
 
 		return response;
 	}
@@ -271,19 +281,19 @@ sdl::V1_0::imtbase::CSendTestMailPayload CServerSettingsControllerComp::OnSendTe
 	const sdl::V1_0::imtbase::SendTestMailRequestArguments arguments = sendTestMailRequest.GetRequestedArguments();
 	const QString recipient = (arguments.input && arguments.input->recipient) ? arguments.input->recipient->trimmed() : QString();
 	if (recipient.isEmpty() || !recipient.contains('@')){
-		errorMessage = QStringLiteral("A valid e-mail address of the recipient is required");
+		errorMessage = Translate(QT_TRANSLATE_NOOP("CServerSettingsControllerComp", "A valid e-mail address of the recipient is required"), languageId);
 
 		return response;
 	}
 
 	imtmail::CSmtpMessage message;
 	message.SetTo(recipient);
-	message.SetSubject(QStringLiteral("Test mail"));
-	message.SetBody(QStringLiteral("This is a test mail of the server. The settings of the mail server work."));
+	message.SetSubject(Translate(QT_TRANSLATE_NOOP("CServerSettingsControllerComp", "Test mail"), languageId));
+	message.SetBody(Translate(QT_TRANSLATE_NOOP("CServerSettingsControllerComp", "This is a test mail of the server. The settings of the mail server work."), languageId));
 
 	// The client sends in the background; whether the mail was delivered is in its log
 	if (!m_smtpClientCompPtr->SendEmail(message)){
-		errorMessage = QStringLiteral("The test mail could not be sent. Check the settings of the mail server");
+		errorMessage = Translate(QT_TRANSLATE_NOOP("CServerSettingsControllerComp", "The test mail could not be sent. Check the settings of the mail server"), languageId);
 
 		return response;
 	}
@@ -295,6 +305,25 @@ sdl::V1_0::imtbase::CSendTestMailPayload CServerSettingsControllerComp::OnSendTe
 
 
 // private methods
+
+QByteArray CServerSettingsControllerComp::GetLanguageId(const ::imtgql::CGqlRequest& gqlRequest)
+{
+	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
+
+	return (gqlContextPtr != nullptr) ? gqlContextPtr->GetLanguageId() : QByteArray();
+}
+
+
+QString CServerSettingsControllerComp::Translate(const char* text, const QByteArray& languageId) const
+{
+	// Without a language of the request the text stays English, not the language of the server
+	if (languageId.isEmpty() || !m_translationManagerCompPtr.IsValid()){
+		return QString::fromUtf8(text);
+	}
+
+	return QString::fromUtf8(iqt::GetTranslation(m_translationManagerCompPtr.GetPtr(), text, languageId, QByteArrayLiteral("CServerSettingsControllerComp")));
+}
+
 
 QByteArray CServerSettingsControllerComp::GetSuperuserLogin(const ::imtgql::CGqlRequest& gqlRequest)
 {
@@ -312,7 +341,7 @@ QByteArray CServerSettingsControllerComp::GetSuperuserLogin(const ::imtgql::CGql
 }
 
 
-bool CServerSettingsControllerComp::ExecuteInMainThread(const std::function<void()>& task, QString& errorMessage) const
+bool CServerSettingsControllerComp::ExecuteInMainThread(const std::function<void()>& task) const
 {
 	QCoreApplication* applicationPtr = QCoreApplication::instance();
 	if ((applicationPtr == nullptr) || (QThread::currentThread() == applicationPtr->thread())){
@@ -340,8 +369,6 @@ bool CServerSettingsControllerComp::ExecuteInMainThread(const std::function<void
 
 	int expectedStage = TS_WAITING;
 	if (statePtr->stage.compare_exchange_strong(expectedStage, TS_ABANDONED)){
-		errorMessage = QStringLiteral("The server is busy, the settings were not read or changed. Try again later");
-
 		return false;
 	}
 
@@ -356,18 +383,19 @@ bool CServerSettingsControllerComp::ApplySection(
 			const QByteArray& sectionId,
 			const QJsonObject& sectionRepresentation,
 			const iprm::IParamsSet* languageParamsPtr,
+			const QByteArray& languageId,
 			QByteArrayList& changedParamIds,
 			QString& errorMessage) const
 {
 	if (!m_settingsCompPtr->GetParamIds(true).contains(sectionId) || sectionId.contains('/')){
-		errorMessage = QStringLiteral("Unknown section '%1'").arg(QString::fromUtf8(sectionId));
+		errorMessage = Translate(QT_TRANSLATE_NOOP("CServerSettingsControllerComp", "Unknown section '%1'"), languageId).arg(QString::fromUtf8(sectionId));
 
 		return false;
 	}
 
 	iprm::IParamsSet* sectionPtr = dynamic_cast<iprm::IParamsSet*>(m_settingsCompPtr->GetEditableParameter(sectionId));
 	if (sectionPtr == nullptr){
-		errorMessage = QStringLiteral("Unknown section '%1'").arg(QString::fromUtf8(sectionId));
+		errorMessage = Translate(QT_TRANSLATE_NOOP("CServerSettingsControllerComp", "Unknown section '%1'"), languageId).arg(QString::fromUtf8(sectionId));
 
 		return false;
 	}
@@ -386,7 +414,7 @@ bool CServerSettingsControllerComp::ApplySection(
 
 	QJsonObject representation;
 	if (!settingsRepresentation.WriteToJsonObject(representation)){
-		errorMessage = QStringLiteral("The data of the section are invalid");
+		errorMessage = Translate(QT_TRANSLATE_NOOP("CServerSettingsControllerComp", "The data of the section are invalid"), languageId);
 
 		return false;
 	}
@@ -417,7 +445,7 @@ bool CServerSettingsControllerComp::ApplySection(
 	}
 
 	if (!isApplied){
-		errorMessage = QStringLiteral("The settings could not be changed");
+		errorMessage = Translate(QT_TRANSLATE_NOOP("CServerSettingsControllerComp", "The settings could not be changed"), languageId);
 
 		return false;
 	}

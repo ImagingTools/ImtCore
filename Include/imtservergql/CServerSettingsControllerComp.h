@@ -61,16 +61,24 @@ private:
 	/// Login of the superuser who sent the request, empty for anybody else
 	static QByteArray GetSuperuserLogin(const ::imtgql::CGqlRequest& gqlRequest);
 
+	/// Language of the request, empty without it
+	static QByteArray GetLanguageId(const ::imtgql::CGqlRequest& gqlRequest);
+
+	/// Text in the language of the request, English without it; the texts are marked with QT_TRANSLATE_NOOP("CServerSettingsControllerComp", ...)
+	QString Translate(const char* text, const QByteArray& languageId) const;
+
 	/**
-		Run the task in the main thread and wait for it up to ApplyTimeout. A task that has not started by then is not run.
+		Run the task in the main thread and wait for it up to ApplyTimeout. A task that has not started by then is not run
+		and false is returned.
 	*/
-	bool ExecuteInMainThread(const std::function<void()>& task, QString& errorMessage) const;
+	bool ExecuteInMainThread(const std::function<void()>& task) const;
 
 	/// Change of a section, in the main thread; the IDs of the changed parameters are set if it succeeded
 	bool ApplySection(
 				const QByteArray& sectionId,
 				const QJsonObject& sectionRepresentation,
 				const iprm::IParamsSet* languageParamsPtr,
+				const QByteArray& languageId,
 				QByteArrayList& changedParamIds,
 				QString& errorMessage) const;
 

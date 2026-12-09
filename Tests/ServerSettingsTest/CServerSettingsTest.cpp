@@ -11,12 +11,15 @@
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QThread>
+#include <QtCore/QTranslator>
 
 // ACF includes
 #include <icomp/TSimComponentWrap.h>
 #include <imod/CSingleModelObserverBase.h>
 #include <iprm/CComposedParamsSetComp.h>
+#include <iprm/COptionsManager.h>
 #include <iprm/ITextParam.h>
+#include <iqt/ITranslationManager.h>
 #include <itest/CStandardTestExecutor.h>
 
 // ACF-Solutions includes
@@ -140,6 +143,77 @@ public:
 };
 
 
+/// Translates the texts of the server settings to "de_DE" by a prefix "de: ", the names of the parameters stay
+class CPrefixTranslator: public QTranslator
+{
+public:
+	virtual QString translate(const char* context, const char* sourceText, const char* /*disambiguation*/ = nullptr, int /*n*/ = -1) const override
+	{
+		const QByteArray contextId(context);
+		if ((contextId == "SettingsValidation") || (contextId == "CServerSettingsControllerComp")){
+			return QStringLiteral("de: ") + QString::fromUtf8(sourceText);
+		}
+
+		return QString();
+	}
+
+	virtual bool isEmpty() const override
+	{
+		return false;
+	}
+};
+
+
+class CTestTranslationManagerComp:
+			public icomp::CComponentBase,
+			virtual public iqt::ITranslationManager
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTestTranslationManagerComp);
+		I_REGISTER_INTERFACE(iqt::ITranslationManager);
+	I_END_COMPONENT;
+
+	CTestTranslationManagerComp()
+	{
+		m_languages.InsertOption(QStringLiteral("Deutsch"), "de_DE");
+	}
+
+	virtual const iprm::IOptionsList& GetLanguagesInfo() const override
+	{
+		return m_languages;
+	}
+
+	virtual int GetCurrentLanguageIndex() const override
+	{
+		return 0;
+	}
+
+	virtual const QTranslator* GetLanguageTranslator(int languageIndex) const override
+	{
+		return (languageIndex == 0) ? &m_translator : nullptr;
+	}
+
+	virtual const ITranslationManager* GetSlaveTranslationManager() const override
+	{
+		return nullptr;
+	}
+
+	virtual void SwitchLanguage(int /*languageIndex*/) override
+	{
+	}
+
+	virtual void SetSystemLanguage() override
+	{
+	}
+
+private:
+	iprm::COptionsManager m_languages;
+	CPrefixTranslator m_translator;
+};
+
+
 /// Counts the notifications of a model and remembers the thread of the last one
 class CUpdateCounter: public imod::CSingleModelObserverBase
 {
@@ -189,6 +263,7 @@ struct CFixture
 	icomp::TSimSharedComponentPtr<imtserverapp::CSecretParamRepresentationControllerComp> secretController;
 	icomp::TSimSharedComponentPtr<imtserverapp::CConstrainedIntegerParamRepresentationControllerComp> integerController;
 	icomp::TSimSharedComponentPtr<imtserverapp::CParamSetRepresentationControllerComp> representation;
+	icomp::TSimSharedComponentPtr<CTestTranslationManagerComp> translationManager;
 
 	icomp::TSimSharedComponentPtr<CRecordingAuditLogComp> auditLog;
 	icomp::TSimSharedComponentPtr<imtauth::CSettingsAuditComp> settingsAudit;
@@ -196,6 +271,9 @@ struct CFixture
 
 	CUser superuser{true};
 	CUser user{false};
+
+	/// Language of the requests; without it the texts stay English
+	QByteArray languageId;
 
 	/**
 		\param isTextControllerFirst	Order of the sub-controllers; the text controller first must not take the secret
@@ -244,8 +322,11 @@ struct CFixture
 		settings->SetIdAttr("TypeId", "Default");
 		settings->InitComponent();
 
+		translationManager->InitComponent();
+
 		textController->InitComponent();
 		secretController->InitComponent();
+		integerController->SetRef("TranslationManager", translationManager);
 		integerController->InitComponent();
 
 		if (isTextControllerFirst){
@@ -258,6 +339,7 @@ struct CFixture
 		}
 		representation->InsertMultiRef("ParamRepresentationControllers", integerController);
 		representation->SetBoolAttr("RefuseUnknownParams", areUnknownParamsRefused);
+		representation->SetRef("TranslationManager", translationManager);
 		representation->InitComponent();
 
 		auditLog->InitComponent();
@@ -275,6 +357,7 @@ struct CFixture
 		controller->SetRef("SecurityAuditLog", auditLog);
 		controller->SetRef("SettingsChangeAudit", settingsAudit);
 		controller->SetIntAttr("ApplyTimeout", applyTimeout);
+		controller->SetRef("TranslationManager", translationManager);
 		controller->InitComponent();
 
 		superuser.SetId("su");
@@ -326,7 +409,7 @@ struct CFixture
 		return errorMessage.isEmpty() && result.value("data").toObject().value("ok").toBool();
 	}
 
-	static void SetUser(imtgql::CGqlRequest& request, const imtauth::IUserInfo* userPtr)
+	void SetUser(imtgql::CGqlRequest& request, const imtauth::IUserInfo* userPtr) const
 	{
 		if (userPtr == nullptr){
 			return;
@@ -335,6 +418,7 @@ struct CFixture
 		imtgql::IGqlContextUniquePtr contextPtr(new imtgql::CGqlContext);
 		contextPtr->SetUserId(userPtr->GetId());
 		contextPtr->SetUserInfo(userPtr);
+		contextPtr->SetLanguageId(languageId);
 		request.SetGqlContext(std::move(contextPtr));
 	}
 };
@@ -401,6 +485,28 @@ void CServerSettingsTest::testSet_OutOfLimitsRefusedWithPath()
 
 	QVERIFY2(fixture.Set("Sessions", QJsonArray{Parameter("SessionLifetime", IntegerData(7200))}, &fixture.superuser, errorMessage), qPrintable(errorMessage));
 	QCOMPARE(fixture.Lifetime(), 7200);
+}
+
+
+void CServerSettingsTest::testSet_RefusalInLanguageOfRequest()
+{
+	CFixture fixture;
+	fixture.languageId = "de_DE";
+
+	// The reason is translated before its values are set; the names of the path come from the settings
+	QString errorMessage;
+	QVERIFY(!fixture.Set("Sessions", QJsonArray{Parameter("SessionLifetime", IntegerData(5))}, &fixture.superuser, errorMessage));
+	QCOMPARE(errorMessage, QStringLiteral("Sessions / Session lifetime: de: 5 is out of the allowed limits 60...86400"));
+
+	QVERIFY(!fixture.Set("Sessions", QJsonArray{Parameter("Unknown", TextData("x"))}, &fixture.superuser, errorMessage));
+	QCOMPARE(errorMessage, QStringLiteral("Sessions / de: Unknown: unknown parameter"));
+
+	QVERIFY(!fixture.Set("Database", QJsonArray{Parameter("Note", TextData("x"))}, &fixture.superuser, errorMessage));
+	QCOMPARE(errorMessage, QStringLiteral("de: Unknown section 'Database'"));
+
+	errorMessage.clear();
+	fixture.Get(&fixture.user, errorMessage);
+	QCOMPARE(errorMessage, QStringLiteral("de: Only the superuser may read the settings of the server"));
 }
 
 
