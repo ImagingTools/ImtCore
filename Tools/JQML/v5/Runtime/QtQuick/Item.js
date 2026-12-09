@@ -65,6 +65,35 @@ function sizeChanged(item){
     if(item.$parent && item.$parent.$childGeometryChanged) item.$parent.$childGeometryChanged(item)
 }
 
+function liveChildList(owner, cacheKey, filter, accepts){
+    let current = () => {
+        let children = (owner.$children || []).filter(filter)
+        // QQuickItem::data lists QObject resources before visual child items.
+        if(cacheKey === '$dataList') children.sort((a, b) => Number(a instanceof Item) - Number(b instanceof Item))
+        return children
+    }
+    if(!owner[cacheKey]) owner[cacheKey] = new Proxy([], {
+        get(target, key){
+            let children = current()
+            if(key === 'length') return children.length
+            if(key === Symbol.iterator) return children[Symbol.iterator].bind(children)
+            if(key === 'push') return (...items) => {
+                for(let item of items) if(accepts(item)) item.$setParent(owner)
+                return current().length
+            }
+            if(typeof key === 'string' && /^(0|[1-9]\d*)$/.test(key)) return children[Number(key)]
+            return Reflect.get(children, key, children)
+        },
+        has(target, key){
+            let children = current()
+            if(key === 'length') return true
+            if(typeof key === 'string' && /^(0|[1-9]\d*)$/.test(key)) return Number(key) < children.length
+            return Reflect.has(children, key)
+        }
+    })
+    return owner[cacheKey]
+}
+
 class Item extends QtObject {
     constructor(parent = null){
         super(null)
@@ -235,7 +264,7 @@ class Item extends QtObject {
     // Item.children holds the visual children; resources the other objects; data both
     get children(){
         engine.track(this, Item.SIGNAL_childrenChanged)
-        return this.$children ? this.$children.filter(child => child instanceof Item) : []
+        return liveChildList(this, '$visualChildrenList', child => child instanceof Item, child => child instanceof Item)
     }
     // a list assignment: QQuickItemPrivate::children_clear, then children_append for each item
     set children(list){
@@ -244,7 +273,7 @@ class Item extends QtObject {
             if(child instanceof Item) child.$setParent(this)
         }
     }
-    get resources(){ return this.$children ? this.$children.filter(child => !(child instanceof Item)) : [] }
+    get resources(){ return liveChildList(this, '$resourcesList', child => !(child instanceof Item), child => child && child.$setParent) }
     // resources_clear / resources_append
     set resources(list){
         for(let child of this.resources) child.$setParent(null)
@@ -252,7 +281,8 @@ class Item extends QtObject {
             if(child && child.$setParent) child.$setParent(this)
         }
     }
-    get data(){ return this.$children ? this.$children.slice() : [] }
+    // QQmlListProperty is live: appending through aliases reparents objects into the Item.
+    get data(){ return liveChildList(this, '$dataList', () => true, child => child && child.$setParent) }
     // data_clear (the resources and the children), then data_append of each object
     set data(list){
         for(let child of this.data) child.$setParent(null)
@@ -478,7 +508,7 @@ function linePos(item, anchorLine){
         case BOTTOM: return base + target.height
         case HCENTER: return base + half(target, target.width)
         case VCENTER: return base + half(target, target.height)
-        case BASELINE: return base + target.baselineOffset
+        case BASELINE: return base + target.$v[Item.BASELINEOFFSET]
     }
     return 0
 }
