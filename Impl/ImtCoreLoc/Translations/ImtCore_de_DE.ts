@@ -214,6 +214,10 @@
         <source>About</source>
         <translation>Über</translation>
     </message>
+    <message>
+        <source>Server (all users)</source>
+        <translation>Server (alle Benutzer)</translation>
+    </message>
 </context>
 <context>
     <name>AssignmentsTable</name>
@@ -15318,6 +15322,25 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     </message>
 </context>
 <context>
+    <name>GqlBasedServerSettingsController</name>
+    <message>
+        <source>Server tokens</source>
+        <translation>Server-Token</translation>
+    </message>
+    <message>
+        <source>Servers that connect without a valid server token will be refused. Enable server tokens?</source>
+        <translation>Server, die sich ohne gültiges Server-Token verbinden, werden abgewiesen. Server-Token aktivieren?</translation>
+    </message>
+    <message>
+        <source>Unable to save the server settings</source>
+        <translation>Die Servereinstellungen konnten nicht gespeichert werden</translation>
+    </message>
+    <message>
+        <source>Unable to send the test mail</source>
+        <translation>Die Test-E-Mail konnte nicht gesendet werden</translation>
+    </message>
+</context>
+<context>
     <name>GqlBasedTenantManagementApiClient</name>
     <message>
         <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+289"/>
@@ -17248,6 +17271,10 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+23"/>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <source>Unable to save the settings</source>
+        <translation>Die Einstellungen konnten nicht gespeichert werden</translation>
     </message>
 </context>
 <context>
@@ -19457,6 +19484,17 @@ Fehler: 0</translation>
     </message>
 </context>
 <context>
+    <name>SecretParamEditor</name>
+    <message>
+        <source>The password is set. Leave empty to keep it.</source>
+        <translation>Das Passwort ist gesetzt. Leer lassen, um es beizubehalten.</translation>
+    </message>
+    <message>
+        <source>Not set</source>
+        <translation>Nicht gesetzt</translation>
+    </message>
+</context>
+<context>
     <name>SelectableCollectionEditor</name>
     <message>
         <location filename="../../../Qml/imtguigql/SelectableCollectionEditor.qml" line="+70"/>
@@ -20342,6 +20380,33 @@ Fehler: 0</translation>
         <location filename="../../../Include/imtgui/TDocumentWorkspaceGuiCompBase.h" line="+125"/>
         <source>Document could not be opened</source>
         <translation>Einstellung konnte nicht geöffnet werden</translation>
+    </message>
+</context>
+<context>
+    <name>TestMailPanel</name>
+    <message>
+        <source>Test mail</source>
+        <translation>Test-E-Mail</translation>
+    </message>
+    <message>
+        <source>The test mail was sent</source>
+        <translation>Die Test-E-Mail wurde gesendet</translation>
+    </message>
+    <message>
+        <source>Recipient</source>
+        <translation>Empfänger</translation>
+    </message>
+    <message>
+        <source>E-mail address</source>
+        <translation>E-Mail-Adresse</translation>
+    </message>
+    <message>
+        <source>Send test mail</source>
+        <translation>Test-E-Mail senden</translation>
+    </message>
+    <message>
+        <source>The mail is sent with the saved settings</source>
+        <translation>Die E-Mail wird mit den gespeicherten Einstellungen gesendet</translation>
     </message>
 </context>
 <context>
@@ -25116,6 +25181,13 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <location line="-167"/>
         <source>Logout</source>
         <translation>Ausloggen</translation>
+    </message>
+</context>
+<context>
+    <name>UserSettingsController</name>
+    <message>
+        <source>Unable to save the settings</source>
+        <translation>Die Einstellungen konnten nicht gespeichert werden</translation>
     </message>
 </context>
 <context>

@@ -241,6 +241,10 @@
         <source>Authorization server connection error</source>
         <translation type="vanished">Anslutningsfel till auktoriseringsservern</translation>
     </message>
+    <message>
+        <source>Server (all users)</source>
+        <translation>Server (alla användare)</translation>
+    </message>
 </context>
 <context>
     <name>AssignmentsTable</name>
@@ -14828,6 +14832,25 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
 </context>
 <context>
+    <name>GqlBasedServerSettingsController</name>
+    <message>
+        <source>Server tokens</source>
+        <translation>Servertoken</translation>
+    </message>
+    <message>
+        <source>Servers that connect without a valid server token will be refused. Enable server tokens?</source>
+        <translation>Servrar som ansluter utan giltig servertoken nekas. Aktivera servertoken?</translation>
+    </message>
+    <message>
+        <source>Unable to save the server settings</source>
+        <translation>Det gick inte att spara serverinställningarna</translation>
+    </message>
+    <message>
+        <source>Unable to send the test mail</source>
+        <translation>Det gick inte att skicka testmejlet</translation>
+    </message>
+</context>
+<context>
     <name>GqlBasedTenantManagementApiClient</name>
     <message>
         <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+289"/>
@@ -16862,6 +16885,10 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+23"/>
         <source>Cancel</source>
         <translation>Avbryt</translation>
+    </message>
+    <message>
+        <source>Unable to save the settings</source>
+        <translation>Det gick inte att spara inställningarna</translation>
     </message>
 </context>
 <context>
@@ -19045,6 +19072,17 @@ Fel: 0</translation>
     </message>
 </context>
 <context>
+    <name>SecretParamEditor</name>
+    <message>
+        <source>The password is set. Leave empty to keep it.</source>
+        <translation>Lösenordet är angivet. Lämna tomt för att behålla det.</translation>
+    </message>
+    <message>
+        <source>Not set</source>
+        <translation>Inte angivet</translation>
+    </message>
+</context>
+<context>
     <name>SelectableCollectionEditor</name>
     <message>
         <location filename="../../../Qml/imtguigql/SelectableCollectionEditor.qml" line="+70"/>
@@ -19912,6 +19950,33 @@ Fel: 0</translation>
         <location filename="../../../Include/imtgui/TDocumentWorkspaceGuiCompBase.h" line="+125"/>
         <source>Document could not be opened</source>
         <translation>Dokumentet kunde inte öppnas</translation>
+    </message>
+</context>
+<context>
+    <name>TestMailPanel</name>
+    <message>
+        <source>Test mail</source>
+        <translation>Testmejl</translation>
+    </message>
+    <message>
+        <source>The test mail was sent</source>
+        <translation>Testmejlet har skickats</translation>
+    </message>
+    <message>
+        <source>Recipient</source>
+        <translation>Mottagare</translation>
+    </message>
+    <message>
+        <source>E-mail address</source>
+        <translation>E-postadress</translation>
+    </message>
+    <message>
+        <source>Send test mail</source>
+        <translation>Skicka testmejl</translation>
+    </message>
+    <message>
+        <source>The mail is sent with the saved settings</source>
+        <translation>Mejlet skickas med de sparade inställningarna</translation>
     </message>
 </context>
 <context>
@@ -24005,6 +24070,13 @@ Indata-ID: </translation>
         <location line="+33"/>
         <source>Reject</source>
         <translation>Avvisa</translation>
+    </message>
+</context>
+<context>
+    <name>UserSettingsController</name>
+    <message>
+        <source>Unable to save the settings</source>
+        <translation>Det gick inte att spara inställningarna</translation>
     </message>
 </context>
 <context>

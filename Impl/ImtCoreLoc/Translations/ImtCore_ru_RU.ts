@@ -242,6 +242,10 @@
         <source>Authorization server connection error</source>
         <translation type="vanished">Сервер авторизации недоступен</translation>
     </message>
+    <message>
+        <source>Server (all users)</source>
+        <translation>Сервер (все пользователи)</translation>
+    </message>
 </context>
 <context>
     <name>AssignmentsTable</name>
@@ -15700,6 +15704,25 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
 </context>
 <context>
+    <name>GqlBasedServerSettingsController</name>
+    <message>
+        <source>Server tokens</source>
+        <translation>Токены серверов</translation>
+    </message>
+    <message>
+        <source>Servers that connect without a valid server token will be refused. Enable server tokens?</source>
+        <translation>Серверы, подключающиеся без действующего токена сервера, получат отказ. Включить токены серверов?</translation>
+    </message>
+    <message>
+        <source>Unable to save the server settings</source>
+        <translation>Не удалось сохранить настройки сервера</translation>
+    </message>
+    <message>
+        <source>Unable to send the test mail</source>
+        <translation>Не удалось отправить тестовое письмо</translation>
+    </message>
+</context>
+<context>
     <name>GqlBasedTenantManagementApiClient</name>
     <message>
         <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+289"/>
@@ -17863,6 +17886,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+23"/>
         <source>Cancel</source>
         <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>Unable to save the settings</source>
+        <translation>Не удалось сохранить настройки</translation>
     </message>
 </context>
 <context>
@@ -20121,6 +20148,17 @@ Errors: 0</source>
     </message>
 </context>
 <context>
+    <name>SecretParamEditor</name>
+    <message>
+        <source>The password is set. Leave empty to keep it.</source>
+        <translation>Пароль задан. Оставьте поле пустым, чтобы не менять его.</translation>
+    </message>
+    <message>
+        <source>Not set</source>
+        <translation>Не задан</translation>
+    </message>
+</context>
+<context>
     <name>SelectableCollectionEditor</name>
     <message>
         <location filename="../../../Qml/imtguigql/SelectableCollectionEditor.qml" line="+70"/>
@@ -21024,6 +21062,33 @@ Errors: 0</source>
         <location filename="../../../Include/imtgui/TDocumentWorkspaceGuiCompBase.h" line="+125"/>
         <source>Document could not be opened</source>
         <translation>Не удалось открыть документ</translation>
+    </message>
+</context>
+<context>
+    <name>TestMailPanel</name>
+    <message>
+        <source>Test mail</source>
+        <translation>Тестовое письмо</translation>
+    </message>
+    <message>
+        <source>The test mail was sent</source>
+        <translation>Тестовое письмо отправлено</translation>
+    </message>
+    <message>
+        <source>Recipient</source>
+        <translation>Получатель</translation>
+    </message>
+    <message>
+        <source>E-mail address</source>
+        <translation>Адрес электронной почты</translation>
+    </message>
+    <message>
+        <source>Send test mail</source>
+        <translation>Отправить тестовое письмо</translation>
+    </message>
+    <message>
+        <source>The mail is sent with the saved settings</source>
+        <translation>Письмо отправляется с сохранёнными настройками</translation>
     </message>
 </context>
 <context>
@@ -25878,6 +25943,13 @@ ID входных данных: </translation>
         <location line="+295"/>
         <source>Logout</source>
         <translation>Выход из системы</translation>
+    </message>
+</context>
+<context>
+    <name>UserSettingsController</name>
+    <message>
+        <source>Unable to save the settings</source>
+        <translation>Не удалось сохранить настройки</translation>
     </message>
 </context>
 <context>
