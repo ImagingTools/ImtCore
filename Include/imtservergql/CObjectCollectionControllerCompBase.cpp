@@ -737,7 +737,21 @@ sdl::V1_0::imtbase::CRestoreObjectSetPayload CObjectCollectionControllerCompBase
 	AddAccessFilters(gqlRequest, imtgql::CGqlParamObject(), filterParams);
 	ApplyHeaderFilters(gqlRequest, filterParams);
 
-	imtbase::ICollectionInfo::Ids elementIds = m_objectCollectionCompPtr->GetElementIds(0, -1, &filterParams);
+	// The context names the disabled documents the restore takes, none for a selection that the restore refuses.
+	imtcol::CDocumentCollectionFilter setOperationFilter;
+	setOperationFilter.AddDocumentState(imtcol::IDocumentCollectionFilter::DS_DISABLED);
+
+	iprm::CParamsSet selectionParams;
+	selectionParams.SetSlaveSet(&filterParams);
+	selectionParams.SetEditableParameter(imtcol::IDocumentCollectionFilter::SET_OPERATION_PARAM_ID, &setOperationFilter);
+
+	ilog::CMessageContainer selectionLog;
+	const imtbase::ICollectionInfo::Ids elementIds = m_objectCollectionCompPtr->GetElementIds(0, -1, &selectionParams, &selectionLog);
+	if (selectionLog.GetWorstCategory() >= istd::IInformationProvider::IC_ERROR){
+		errorMessage = QStringLiteral("Unable to restore object set for collection '%1'. Error: The objects of the set could not be selected").arg(*m_collectionIdAttrPtr);
+
+		return sdl::V1_0::imtbase::CRestoreObjectSetPayload();
+	}
 
 	istd::TDelPtr<imtbase::IOperationContext> operationContextPtr = nullptr;
 	if (m_operationContextControllerCompPtr.IsValid()){
