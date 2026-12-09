@@ -215,8 +215,8 @@
         <translation>Über</translation>
     </message>
     <message>
-        <source>Server (all users)</source>
-        <translation>Server (alle Benutzer)</translation>
+        <source>Server settings</source>
+        <translation>Servereinstellungen</translation>
     </message>
 </context>
 <context>
@@ -20385,16 +20385,12 @@ Fehler: 0</translation>
 <context>
     <name>TestMailPanel</name>
     <message>
-        <source>Test mail</source>
-        <translation>Test-E-Mail</translation>
-    </message>
-    <message>
         <source>The test mail was sent</source>
         <translation>Die Test-E-Mail wurde gesendet</translation>
     </message>
     <message>
-        <source>Recipient</source>
-        <translation>Empfänger</translation>
+        <source>Test mail recipient</source>
+        <translation>Empf?nger der Test-E-Mail</translation>
     </message>
     <message>
         <source>E-mail address</source>

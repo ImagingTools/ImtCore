@@ -92,8 +92,9 @@ QtObject {
 		return supportedParamEditors[typeId]
 	}
 	
-	// Register a component shown below the parameters of the settings page with the given ID.
-	// The loaded item gets the JSON data of the page parameters in the property 'pageData' (if declared).
+	// Register a component shown below the parameters of the settings page with the given ID,
+	// or, with the ID "<page>/<group>", as the last rows of a group of that page.
+	// The loaded page extension gets the JSON data of the page parameters in the property 'pageData' (if declared).
 	function registerPageExtension(pageId, pageExtensionComp){
 		let pageExtensions = {}
 		for (let id in pageExtensionComps){

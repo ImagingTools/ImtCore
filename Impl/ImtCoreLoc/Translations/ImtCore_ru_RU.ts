@@ -243,8 +243,8 @@
         <translation type="vanished">Сервер авторизации недоступен</translation>
     </message>
     <message>
-        <source>Server (all users)</source>
-        <translation>Сервер (все пользователи)</translation>
+        <source>Server settings</source>
+        <translation>????????? ???????</translation>
     </message>
 </context>
 <context>
@@ -21067,16 +21067,12 @@ Errors: 0</source>
 <context>
     <name>TestMailPanel</name>
     <message>
-        <source>Test mail</source>
-        <translation>Тестовое письмо</translation>
-    </message>
-    <message>
         <source>The test mail was sent</source>
         <translation>Тестовое письмо отправлено</translation>
     </message>
     <message>
-        <source>Recipient</source>
-        <translation>Получатель</translation>
+        <source>Test mail recipient</source>
+        <translation>?????????? ????????? ??????</translation>
     </message>
     <message>
         <source>E-mail address</source>

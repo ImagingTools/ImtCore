@@ -242,8 +242,8 @@
         <translation type="vanished">Anslutningsfel till auktoriseringsservern</translation>
     </message>
     <message>
-        <source>Server (all users)</source>
-        <translation>Server (alla användare)</translation>
+        <source>Server settings</source>
+        <translation>Serverinst?llningar</translation>
     </message>
 </context>
 <context>
@@ -19955,16 +19955,12 @@ Fel: 0</translation>
 <context>
     <name>TestMailPanel</name>
     <message>
-        <source>Test mail</source>
-        <translation>Testmejl</translation>
-    </message>
-    <message>
         <source>The test mail was sent</source>
         <translation>Testmejlet har skickats</translation>
     </message>
     <message>
-        <source>Recipient</source>
-        <translation>Mottagare</translation>
+        <source>Test mail recipient</source>
+        <translation>Mottagare av testmejl</translation>
     </message>
     <message>
         <source>E-mail address</source>

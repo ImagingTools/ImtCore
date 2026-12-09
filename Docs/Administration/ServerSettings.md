@@ -1,7 +1,7 @@
 # Settings of a server in the Settings window
 
 The superuser of a server changes the settings that apply to all users of the server in the Settings window of the
-client, page `Server (all users)`. Each server changes only its own settings. The other settings of the server
+client, page `Server settings`. Each server changes only its own settings. The other settings of the server
 (database, ports, SSL, log, password policy, the folder of the backups) are left to the configurator of the server.
 
 ## What a product offers
@@ -91,9 +91,9 @@ The settings file is reloaded when it is changed while the server runs (`AutoRel
 
 - `GqlBasedServerSettingsController` (`imtguigql`) reads the sections after the sign-in of the superuser and sends only
   the changed sections. Before it turns `Server Tokens` on, it asks for a confirmation.
-- `ApplicationMain` shows the page `Server (all users)` only when the server answered `GetServerSettings`, and removes
+- `ApplicationMain` shows the page `Server settings` only when the server answered `GetServerSettings`, and removes
   it after the sign-out. The page `General` is removed while the server is not connected.
-- `SecretParamEditor` edits a `SecretParam`; `TestMailPanel` sends the test mail.
+- `SecretParamEditor` edits a `SecretParam`; `TestMailPanel` adds the sending of a test mail as the last rows of the SMTP group (`registerPageExtension("Server/SmtpServer", ...)`).
 - A page controller may implement `saveParamData(json, changedIds, callback)`: it changes its model only after the
   server accepted the change, and calls `callback(ok, errorMessage)`. The Settings window keeps a refused page changed,
   shows the reason and keeps `Apply` enabled. Controllers with only `saveParam()` work as before.

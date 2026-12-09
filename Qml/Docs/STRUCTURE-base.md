@@ -9917,12 +9917,12 @@ Apply не закрывает окно сразу: страницы сохран
 - `createRepresentation()`
 - `saveParam(paramId, changedIds, callback)`
 
-`registerParamsSetController` с уже зарегистрированным ID заменяет запись на её месте. `saveParam` возвращает false, если страницу сохранить нельзя; иначе необязательный `callback(ok, errorMessage)` вызывается с результатом. Контроллер страницы с функцией `saveParamData(json, changedIds, callback)` получает JSON страницы и меняет свою модель только после подтверждения сервера; `callback(false, "")` означает отмену пользователем. Контроллер без `saveParamData` сохраняется прежним путём (`createParamFromJson` и `saveParam()`), callback вызывается с `true`.
+`registerParamsSetController` с уже зарегистрированным ID заменяет запись на её месте. `registerPageExtension(id, comp)` с ID страницы добавляет содержимое под параметрами страницы, с ID `"<страница>/<группа>"` — последние строки в карточку этой группы. `saveParam` возвращает false, если страницу сохранить нельзя; иначе необязательный `callback(ok, errorMessage)` вызывается с результатом. Контроллер страницы с функцией `saveParamData(json, changedIds, callback)` получает JSON страницы и меняет свою модель только после подтверждения сервера; `callback(false, "")` означает отмену пользователем. Контроллер без `saveParamData` сохраняется прежним путём (`createParamFromJson` и `saveParam()`), callback вызывается с `true`.
 
 <a id="b-imtgui-TestMailPanel"></a>
 #### `TestMailPanel`
 
-Отправка тестового письма с сохранёнными настройками почты сервера (расширение страницы настроек).
+Отправка тестового письма с сохранёнными настройками почты сервера: строки в конце группы SMTP (расширение группы `"<страница>/<группа>"`, см. `registerPageExtension`).
 
 - **Файл:** [Settings/TestMailPanel.qml](imtgui/Settings/TestMailPanel.qml)
 - **Базовый тип:** [`Item`](https://doc.qt.io/qt-6/qml-qtquick-item.html)
@@ -9930,7 +9930,6 @@ Apply не закрывает окно сразу: страницы сохран
 **Свойства**
 
 - `mailSender: var` — объект с функцией `sendTestMail(recipient, callback)`
-- `sectionTitle: string`
 - `sending: bool`
 - `failed: bool`
 - `resultText: string`

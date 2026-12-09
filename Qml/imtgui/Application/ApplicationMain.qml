@@ -440,8 +440,8 @@ Item {
 			}
 
 			if (serverSettingsController.available){
-				settingsController.registerParamsSetController("Server", qsTr("Server (all users)"), serverSettingsController)
-				settingsController.registerPageExtension("Server", testMailPanelComp)
+				settingsController.registerParamsSetController("Server", qsTr("Server settings"), serverSettingsController)
+				settingsController.registerPageExtension("Server/SmtpServer", testMailPanelComp)
 			}
 			else{
 				settingsController.unregisterParamsSetController("Server")
