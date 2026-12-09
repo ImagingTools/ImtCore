@@ -195,7 +195,9 @@ QByteArray CUserDatabaseDelegateComp::CreateDeleteObjectsQuery(
 
 bool CUserDatabaseDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
 {
-	if (imtbase::HasParameterOfAnotherType<imtauth::IUserGroupFilter>(filterParams, QByteArrayLiteral("GroupFilter"))){
+	if (imtbase::HasParameterOfAnotherType<imtauth::IUserGroupFilter>(filterParams, QByteArrayLiteral("GroupFilter"))
+				|| imtbase::HasParameterOfAnotherType<imtcol::IDocumentIdFilter>(filterParams, s_roleFilterId))
+	{
 		return false;
 	}
 

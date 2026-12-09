@@ -128,7 +128,8 @@ bool CRoleDatabaseDelegateComp::SetCollectionItemMetaInfoFromRecord(const QSqlRe
 bool CRoleDatabaseDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
 {
 	if (imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, imtauth::s_roleProductFilterId)
-				|| imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, QByteArrayLiteral("ParentListFilter")))
+				|| imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, QByteArrayLiteral("ParentListFilter"))
+				|| imtbase::HasParameterOfAnotherType<imtcol::IDocumentIdFilter>(filterParams, s_parentFilterId))
 	{
 		return false;
 	}

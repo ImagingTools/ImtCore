@@ -11,6 +11,7 @@
 #include <iprm/TParamsPtr.h>
 
 // ImtCore includes
+#include <imtbase/imtbase.h>
 #include <imtdb/imtdb.h>
 #include <imtnotify/CNotification.h>
 #include <imtnotify/NotificationSelection.h>
@@ -239,6 +240,13 @@ bool CNotificationDbDelegateComp::CreateTimeFilterQuery(
 
 bool CNotificationDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
 {
+	if (imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, imtnotify::s_inboxUserIdParamId)
+				|| imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, imtnotify::s_inboxProductIdParamId)
+				|| imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, imtnotify::s_inboxTenantIdParamId))
+	{
+		return false;
+	}
+
 	const QByteArray userId = GetIdParam(filterParams, imtnotify::s_inboxUserIdParamId);
 	if (userId.isEmpty()){
 		conditions << s_nothing;

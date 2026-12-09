@@ -51,7 +51,7 @@ void CContractDbDelegateTest::ProductAndStatesAreConditionsTest()
 	const QString query = SelectionQuery(&params);
 
 	QVERIFY(query.contains(QStringLiteral(R"("ProductId" = )")));
-	QVERIFY(query.contains(QStringLiteral(R"("State" IN ()")));
+	QVERIFY(query.contains(QStringLiteral(R"("State" IN (1,2))")));
 }
 
 
