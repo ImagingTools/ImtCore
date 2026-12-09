@@ -502,7 +502,9 @@ bool CTenantDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet&
 	if (imtbase::HasParameterOfAnotherType<iprm::IEnableableParam>(filterParams, QByteArrayLiteral("RelatedTenantsOnly"))
 				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("TenantName"))
 				|| imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, QByteArrayLiteral("ExcludedTenantId"))
-				|| imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, QByteArrayLiteral("ParentTenantId")))
+				|| imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, QByteArrayLiteral("ParentTenantId"))
+				|| imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, QByteArrayLiteral("UserId"))
+				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("DelegatingTenantIds")))
 	{
 		return false;
 	}
