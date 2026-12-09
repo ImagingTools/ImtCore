@@ -622,7 +622,7 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 			# so the packages of the composition must be built before. ImtDatabasePck is not created on Android.
 			if(NOT ANDROID)
 				add_subdirectory("${INCLUDE_DIR}/imtdb/Test/CMake" "${AUX_INCLUDE_DIR}/imtdb/Test")
-				add_dependencies(imtdbTest imtdb imttagdb ImtDatabasePck)
+				add_dependencies(imtdbTest imtdb imttagdb imtcol ImtDatabasePck)
 				imt_chain_windeploy_target(imtdbTest)
 
 				# The composition of the test (Include/imtdeskdb/Test/Partitura/TaskRepositoryTest.acc) uses the task repository of ImtDeskVoce
@@ -674,7 +674,7 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_dependencies(OrganizationLookupTest imtbase imtauth imtaccount)
 
 		add_subdirectory("${TESTS_DIR}/DocumentShareSqlTest/CMake" "${AUX_INCLUDE_DIR}/DocumentShareSqlTest")
-		add_dependencies(DocumentShareSqlTest imtbase imtauth imtaccount imtdb imtauthdb)
+		add_dependencies(DocumentShareSqlTest imtbase imtauth imtaccount imtcol imtdb imtauthdb)
 
 		add_subdirectory("${TESTS_DIR}/ContractTest/CMake" "${AUX_INCLUDE_DIR}/ContractTest")
 		add_dependencies(ContractTest imtbase imtauth)
