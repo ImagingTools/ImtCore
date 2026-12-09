@@ -53,6 +53,7 @@ SettingsProvider 1.0 Settings/SettingsProvider.qml
 SettingsController 1.0 Settings/SettingsController.qml
 
 MultiPageView 1.0 View/MultiPageView.qml
+PageRequirement 1.0 View/PageRequirement.qml
 TabView 1.0 View/TabView.qml
 Pagination 1.0 View/Pagination.qml
 SimpleCollectionTable 1.0 View/SimpleCollectionTable.qml

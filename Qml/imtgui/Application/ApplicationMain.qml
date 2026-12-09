@@ -118,6 +118,7 @@ Item {
 				connectionState.wasConnected = true
 				statusTimer.stop()
 				thumbnailDecorator.stackView.clear();
+				ModalDialogManager.suspended = false;
 				Events.sendEvent("SearchVisible", true);
 				Events.sendEvent("SetUserPanelEnabled", true);
 				application.firstModelsInit()
@@ -134,9 +135,11 @@ Item {
 		repeat: false
 		onTriggered: {
 			if (connectionState.totalStatus == connectionState.status.APP_SERVER_CONNECTION_ERROR){
-				ModalDialogManager.onServerConnectionError();
 				Events.sendEvent("ServerConnectionError");
 			}
+
+			// Every state of the message page pauses the dialogs: they would cover the message
+			ModalDialogManager.suspended = true;
 
 			thumbnailDecorator.stackView.clear();
 
@@ -590,6 +593,9 @@ Item {
 
 		function onLoggedOut(){
 			thumbnailDecorator.stopLoading();
+			// The dialogs of the session do not come back over the login page
+			ModalDialogManager.closeAllDialogs();
+			ModalDialogManager.suspended = false;
 			NavigationController.clear();
 			subscriptionManager_.clear();
 			// Force login UI after session/refresh death (do not wait on connection state).

@@ -603,9 +603,19 @@ DocumentViewBase {
 
 		// A new organization is the model itself; a stored one gets its representation when the page is connected to the document
 		TenantGeneralPage {
+			id: tenantGeneralPage
+
 			model: stateManager_.isNewTenant ? container.tenantData : null
 			tenantData: container.tenantData
 			stateManager: stateManager_
+
+			// The form holds the name, so the requirement lives with the page
+			PageRequirement {
+				pageView: multiPageView
+				pageId: "General"
+				name: qsTr("Name")
+				isMissing: tenantGeneralPage.nameMissing
+			}
 		}
 	}
 

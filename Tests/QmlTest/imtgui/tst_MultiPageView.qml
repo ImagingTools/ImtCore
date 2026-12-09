@@ -24,6 +24,18 @@ TestCase {
 		}
 	}
 
+	Component {
+		id: requirementComp
+
+		PageRequirement {
+		}
+	}
+
+	function requiredMarkOf(view, pageId){
+		let row = findItem(view, function(item){ return item.objectName === "Page_" + pageId })
+		return findItem(row, function(item){ return item.objectName === "RequiredMark" && item.visible })
+	}
+
 	function findItem(item, check){
 		if (check(item)){
 			return item
@@ -97,6 +109,51 @@ TestCase {
 		view.width = 600
 		verify(!view.compact)
 		compare(flickable.width, wideWidth)
+	}
+
+	function test_aPageWithAnEmptyRequiredFieldIsMarkedBeforeItIsOpened(){
+		let view = createView(3)
+		let requirement = createTemporaryObject(requirementComp, testCase, {"pageView": view, "pageId": "Page2", "name": "Name", "isMissing": true})
+		compare(view.pagesModel.get(2).loaded, false, "the page is not loaded")
+		compare(view.pagesModel.get(2).missingFields, "Name")
+		verify(requiredMarkOf(view, "Page2"), "the page is marked")
+		verify(!requiredMarkOf(view, "Page1"), "other pages are not")
+
+		let other = createTemporaryObject(requirementComp, testCase, {"pageView": view, "pageId": "Page2", "name": "E-mail", "isMissing": true})
+		compare(view.pagesModel.get(2).missingFields, "Name, E-mail")
+
+		requirement.isMissing = false
+		compare(view.pagesModel.get(2).missingFields, "E-mail")
+		other.destroy()
+		tryCompare(view.pagesModel.get(2), "missingFields", "")
+		verify(!requiredMarkOf(view, "Page2"), "a filled page loses the mark")
+	}
+
+	function test_aRequirementDeclaredBeforeItsPageMarksItWhenItIsAdded(){
+		let view = createTemporaryObject(viewComp, testCase.parent)
+		createTemporaryObject(requirementComp, testCase, {"pageView": view, "pageId": "Late", "name": "Name", "isMissing": true})
+		view.addPage("Late", "Late", pageComp, "")
+		compare(view.pagesModel.get(0).missingFields, "Name")
+
+		view.clear()
+		view.addPage("Late", "Late", pageComp, "")
+		compare(view.pagesModel.get(0).missingFields, "Name", "the pages built again are marked again")
+	}
+
+	function test_aCollapsedParentShowsTheMarksOfItsSubpages(){
+		let view = createView(2)
+		view.addSubPage("Page1", "Sub1", "Sub 1", pageComp)
+		createTemporaryObject(requirementComp, testCase, {"pageView": view, "pageId": "Sub1", "name": "Name", "isMissing": true})
+		compare(view.pagesModel.get(view.getIndexById("Page1")).missingFields, "Name")
+		verify(requiredMarkOf(view, "Page1"), "the collapsed parent is marked")
+
+		view.toggleExpanded("Page1")
+		verify(!requiredMarkOf(view, "Page1"), "the expanded parent leaves the mark to its subpage")
+		verify(requiredMarkOf(view, "Sub1"))
+
+		view.width = view.panelWidth + 200
+		verify(view.compact)
+		verify(requiredMarkOf(view, "Sub1"), "the compact mode keeps the mark")
 	}
 
 	function test_pagesThatDoNotFitScrollToTheLast(){

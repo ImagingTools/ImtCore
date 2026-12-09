@@ -137,6 +137,7 @@ Column {
 			objectName: "UsernameInput";
 
 			name: qsTr("Username");
+			isRequired: true;
 			placeHolderText: qsTr("Enter the username");
 			readOnly: container.readOnly;
 			showErrorWhenInvalid: true;
@@ -166,6 +167,7 @@ Column {
 			objectName: "UserNameInput";
 
 			name: qsTr("Name");
+			isRequired: true;
 			placeHolderText: qsTr("Enter the name");
 			readOnly: container.readOnly;
 			showErrorWhenInvalid: true;
@@ -195,6 +197,7 @@ Column {
 			objectName: "MailInput";
 
 			name: qsTr("Email Address");
+			isRequired: true;
 			textInputValidator: mailValid;
 
 			placeHolderText: qsTr("Enter the email");
@@ -322,6 +325,7 @@ Column {
 			// Test instrumentation - see usernameInput_'s comment above. Inert.
 			objectName: "PasswordInput";
 			name: qsTr("Password");
+			isRequired: true;
 			placeHolderText: qsTr("Enter the password");
 			description: container.passwordPolicy ? container.passwordPolicy.requirementsText(false) : "";
 			echoMode: TextInput.Password;
