@@ -3,7 +3,6 @@
 
 
 // ACF includes
-#include <iprm/ITextParam.h>
 #include <iprm/TParamsPtr.h>
 
 // ImtCore includes
@@ -193,33 +192,13 @@ QByteArray CUserDatabaseDelegateComp::CreateDeleteObjectsQuery(
 }
 
 
-bool CUserDatabaseDelegateComp::CreateObjectFilterQuery(const iprm::IParamsSet& filterParams, QString& filterQuery) const
-{
-	iprm::TParamsPtr<iprm::ITextParam> systemIdParamPtr(&filterParams, "SystemId");
-	if (systemIdParamPtr.IsValid()){
-		QString systemId = systemIdParamPtr->GetText();
-
-		if (!filterQuery.isEmpty()){
-			filterQuery += " AND ";
-		}
-
-		filterQuery += QStringLiteral(R"((('%1' = '' AND NOT root."Document" ? 'SystemInfos') OR EXISTS (SELECT 1 FROM jsonb_array_elements(root."Document"->'SystemInfos') as s WHERE s->>'SystemId' = '%1')))").arg(SqlEncode(systemId));
-	}
-	else{
-		return BaseClass::CreateObjectFilterQuery(filterParams, filterQuery);
-	}
-
-	return true;
-}
-
-
 QString CUserDatabaseDelegateComp::CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const
 {
 	const bool isSqlite = IsSQLite();
 
 	QStringList conditions;
 
-	iprm::TParamsPtr<imtauth::IUserGroupFilter> groupFilterParamPtr(&filterParams, QByteArrayLiteral("GroupFilter"));
+	iprm::TParamsPtr<imtauth::IUserGroupFilter> groupFilterParamPtr(&filterParams, QByteArrayLiteral("GroupFilter"), false);
 	if (groupFilterParamPtr.IsValid()){
 		QByteArrayList groupIds = groupFilterParamPtr->GetGroupIds();
 		if (groupIds.isEmpty()){

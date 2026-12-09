@@ -146,6 +146,13 @@ protected:
 	
 private:
 	void AddOperationContextToChangeSet(const imtbase::IOperationContext& operationContext, istd::IChangeable::ChangeSet& changeSet) const;
+	/**
+		Tells whether a selection with \a selectionParamsPtr is made. A selection with the parameter of a set operation
+		IDocumentCollectionFilter::SET_OPERATION_PARAM_ID takes the objects that the operation takes, so it is made only if the
+		delegate makes the operation of the state that the parameter gives. A delegate that selects without the parameter
+		would otherwise give objects that the operation does not take.
+	*/
+	bool IsSelectionMade(const iprm::IParamsSet* selectionParamsPtr) const;
 
 	/**
 		Operation context with the changes of an object, used when the object is written.

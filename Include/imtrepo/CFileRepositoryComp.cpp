@@ -257,7 +257,7 @@ bool CFileRepositoryComp::UpdateFile(
 	QString targetFilePath = fileItemInfo.GetFilePath();
 
 	if (istd::CSystem::FileCopy(localFilePath, targetFilePath, true)){
-		if (!QFile::setPermissions(targetFilePath, QFile::WriteGroup)){
+		if (!QFile::setPermissions(targetFilePath, QFile::permissions(targetFilePath) | QFile::WriteGroup)){
 			SendErrorMessage(0, QT_TR_NOOP(QStringLiteral("Permissions for the file '%1' could not be set").arg(targetFilePath)));
 		}
 

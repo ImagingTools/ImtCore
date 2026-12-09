@@ -54,6 +54,8 @@ ViewBase {
 		&& (nameInput.text !== generalPage.__shownName
 			|| descriptionInput.text !== generalPage.__shownDescription
 			|| isActiveSwitch.checked !== generalPage.__shownIsActive)
+	// The required name is empty in the form, once the form shows the organization
+	readonly property bool nameMissing: generalPage.model !== null && generalPage.model !== undefined && nameInput.text.trim() === ""
 
 	// Called by the representation controller of a stored organization
 	function setCommandInProgress(value) {
@@ -160,6 +162,7 @@ ViewBase {
 					id: nameInput
 
 					name: qsTr("Name")
+					isRequired: true
 					placeHolderText: qsTr("Enter the organization name")
 					readOnly: !generalPage.__canEditName || generalPage.__commandInProgress
 

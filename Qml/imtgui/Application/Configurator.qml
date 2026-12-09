@@ -20,8 +20,6 @@ Rectangle {
 	property alias settingsController: preferenceDialog.settingsController
 	
 	onLocalSettingsChanged: {
-		console.log("onLocalSettingsChanged", localSettings)
-		
 		paramsSet.createFromJson(localSettings)
 
 		preferenceDialog.paramsSet = paramsSet;

@@ -141,11 +141,6 @@ I_EXPORT_COMPONENT(
 			"Security Audit Settings Configuration Change");
 
 I_EXPORT_COMPONENT(
-			LdapUserCollectionJoiner,
-			"Ldap user collection joiner",
-			"Ldap User Collection Joiner");
-
-I_EXPORT_COMPONENT(
 			LdapUserGroupSynchronizer,
 			"Ldap user group synchronizer",
 			"Ldap User Group Hierarchy Synchronizer");

@@ -32,6 +32,44 @@ Item {
 
     signal pageLoaded(int index, var pageItem, string pageId);
 
+    // Required fields of the pages (PageRequirement): a page with an empty one is marked in the navigation
+    property var __requirements: []
+
+    function registerRequirement(requirement){
+        if (root.__requirements.indexOf(requirement) < 0)
+            root.__requirements.push(requirement)
+        root.updateRequirementMarks()
+    }
+
+    function unregisterRequirement(requirement){
+        let index = root.__requirements.indexOf(requirement)
+        if (index >= 0)
+            root.__requirements.splice(index, 1)
+        root.updateRequirementMarks()
+    }
+
+    // The names of the empty required fields of a page; a parent page also gets those of its subpages
+    function updateRequirementMarks(){
+        for (let i = 0; i < pagesModel.count; i++){
+            let page = pagesModel.get(i)
+            let names = []
+            for (let j = 0; j < root.__requirements.length; j++){
+                let requirement = root.__requirements[j]
+                if (!requirement.isMissing)
+                    continue
+                let ownerIndex = root.getIndexById(requirement.pageId)
+                if (ownerIndex < 0)
+                    continue
+                let owner = pagesModel.get(ownerIndex)
+                if (owner.id === page.id || owner.parentId === page.id)
+                    names.push(requirement.name)
+            }
+            let text = names.join(", ")
+            if (page.missingFields !== text)
+                pagesModel.setProperty(i, "missingFields", text)
+        }
+    }
+
     function clear(){
         pagesModel.clear();
         root.currentIndex = -1;
@@ -49,8 +87,10 @@ Item {
             loaded: false,
             submenuVisited: false,
             lastSubpageId: "",
-            badge: ""
+            badge: "",
+            missingFields: ""
         })
+        root.updateRequirementMarks()
     }
 
     function addSubPage(parentId, pageId, pageName, pageComp){
@@ -79,8 +119,10 @@ Item {
             loaded: false,
             submenuVisited: false,
             lastSubpageId: "",
-            badge: ""
+            badge: "",
+            missingFields: ""
         })
+        root.updateRequirementMarks()
     }
 
     function setPageBadge(pageId, badgeText){
@@ -294,6 +336,10 @@ Item {
                             || (root.compact && __isParentWithSubs && !root.isExpanded(model.id) && root.currentIndex >= 0 && root.currentIndex < root.pagesModel.count
                                 && root.pagesModel.get(root.currentIndex).parentId === model.id)
                         readonly property bool __hasIcon: !__isSubpage && (model.icon ? true : false)
+                        // An expanded parent leaves the marks to its subpages
+                        readonly property bool __hasMissingFields: model.missingFields !== undefined && model.missingFields !== ""
+                            && (!__isParentWithSubs || !model.expanded)
+                        readonly property string __missingFieldsText: __hasMissingFields ? qsTr("Required fields are not filled in: %1").arg(model.missingFields) : ""
 
                         visible: !__isSubpage || __parentExpanded
                         width: sidebarColumn.width
@@ -341,6 +387,18 @@ Item {
                                     width: root.compact ? Style.iconSizeS
                                         : parent.width - (navDelegate.__hasIcon ? Style.iconSizeS + parent.spacing : 0)
                                             - (navBadge.visible ? navBadge.width + parent.spacing : 0)
+                                            - (requiredMark.visible ? requiredMark.width + parent.spacing : 0)
+                                }
+
+                                Rectangle {
+                                    id: requiredMark
+                                    objectName: "RequiredMark"
+                                    visible: !root.compact && navDelegate.__hasMissingFields
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Style.marginS
+                                    height: width
+                                    radius: width / 2
+                                    color: Style.errorTextColor
                                 }
 
                                 Text {
@@ -368,6 +426,20 @@ Item {
                                 sourceSize.height: height
                             }
 
+                            // In the compact mode the mark sits on the corner of the icon
+                            Rectangle {
+                                objectName: "RequiredMark"
+                                visible: root.compact && navDelegate.__hasMissingFields
+                                anchors.top: navItem.top
+                                anchors.topMargin: Style.marginXS
+                                anchors.right: navItem.right
+                                anchors.rightMargin: Style.marginXS
+                                width: Style.marginS
+                                height: width
+                                radius: width / 2
+                                color: Style.errorTextColor
+                            }
+
                             MouseArea {
                                 id: navMouseArea
                                 objectName: "MouseArea";
@@ -378,7 +450,10 @@ Item {
 
                                 onContainsMouseChanged: {
                                     if (navMouseArea.containsMouse && root.compact) {
-                                        root.showNavTooltip(navMouseArea, model.name)
+                                        root.showNavTooltip(navMouseArea, navDelegate.__hasMissingFields ? model.name + ". " + navDelegate.__missingFieldsText : model.name)
+                                    }
+                                    else if (navMouseArea.containsMouse && navDelegate.__hasMissingFields) {
+                                        root.showNavTooltip(navMouseArea, navDelegate.__missingFieldsText)
                                     }
                                     else {
                                         navTooltip.hide()

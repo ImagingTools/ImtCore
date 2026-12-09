@@ -413,6 +413,7 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateAu
 	payload.username = login;
 	payload.userId = objectId;
 	payload.systemId = systemId;
+	payload.isSuperuser = userInfo.IsAdmin();
 
 	// During initial Authorization/UserToken flow tenant is not selected yet.
 	// Return only non-tenant (global) permissions here; tenant-scoped permissions
@@ -806,7 +807,7 @@ sdl::V1_0::imtauth::CLogoutPayload CAuthorizationControllerComp::OnLogout(
 	sdl::V1_0::imtauth::CLogoutPayload response;
 	const imtgql::IGqlContext* gqlContextPtr = logoutRequest.GetRequestContext();
 	if (gqlContextPtr == nullptr){
-		errorMessage = QStringLiteral("Unable to logout user with token '%1'. Error: GraphQL context is invalid");
+		errorMessage = QStringLiteral("Unable to logout user. Error: GraphQL context is invalid");
 		SendErrorMessage(0, errorMessage, "CAuthorizationControllerComp");
 		return response;
 	}

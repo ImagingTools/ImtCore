@@ -28,6 +28,7 @@ QtObject {
 	property Component selectionParamEditorComp: Component { SelectionParamEditor {}}
 	property Component paramsSetEditorComp: Component {ComposedParamsGui {}}
 	property Component passwordParamEditorComp: Component {PasswordParamEditor {}}
+	property Component secretParamEditorComp: Component { SecretParamEditor {}}
 	property Component integerParamEditorComp: Component { IntegerParamEditor {}}
 	property Component doubleParamEditorComp: Component { DoubleParamEditor {}}
 	property Component constrainedDoubleParamEditorComp: Component { ConstrainedDoubleParamEditor{}}
@@ -46,6 +47,7 @@ QtObject {
 		registerParamEditor(ParamTypeIdsTypeMetaInfo.s_selectionParam, selectionParamEditorComp)
 		registerParamEditor(ParamTypeIdsTypeMetaInfo.s_textView, textViewParamEditorComp)
 		registerParamEditor(ParamTypeIdsTypeMetaInfo.s_passwordParam, passwordParamEditorComp)
+		registerParamEditor(ParamTypeIdsTypeMetaInfo.s_secretParam, secretParamEditorComp)
 		registerParamEditor(ParamTypeIdsTypeMetaInfo.s_integerParam, integerParamEditorComp)
 		registerParamEditor(ParamTypeIdsTypeMetaInfo.s_doubleParam, doubleParamEditorComp)
 		registerParamEditor(ParamTypeIdsTypeMetaInfo.s_constrainedDoubleParam, constrainedDoubleParamEditorComp)
@@ -90,8 +92,9 @@ QtObject {
 		return supportedParamEditors[typeId]
 	}
 	
-	// Register a component shown below the parameters of the settings page with the given ID.
-	// The loaded item gets the JSON data of the page parameters in the property 'pageData' (if declared).
+	// Register a component shown below the parameters of the settings page with the given ID,
+	// or, with the ID "<page>/<group>", as the last rows of a group of that page.
+	// The loaded page extension gets the JSON data of the page parameters in the property 'pageData' (if declared).
 	function registerPageExtension(pageId, pageExtensionComp){
 		let pageExtensions = {}
 		for (let id in pageExtensionComps){
@@ -107,6 +110,7 @@ QtObject {
 		return pageExtensionComps[pageId] || null
 	}
 	
+	// A registered ID is replaced in its place
 	function registerParamsSetController(id, name, controller){
 		let paramsSetInfo = paramsSetInfoComp.createObject(root)
 		
@@ -114,7 +118,20 @@ QtObject {
 		paramsSetInfo.m_paramName = name
 		paramsSetInfo.m_controller = controller
 		
+		if (registeredControllers[id]){
+			registeredControllers[id].destroy()
+		}
+		
 		registeredControllers[id] = paramsSetInfo
+	}
+	
+	function unregisterParamsSetController(id){
+		if (!registeredControllers[id]){
+			return
+		}
+		
+		registeredControllers[id].destroy()
+		delete registeredControllers[id]
 	}
 	
 	property Component paramsSetInfoComp: Component {
@@ -125,25 +142,38 @@ QtObject {
 		}
 	}
 	
-	function createRepresentation(){
+	// keptData is optional: the JSON data of pages that keep their unsaved changes, key is the ID of the page
+	function createRepresentation(keptData){
 		paramsSetController.clearParamsSet()
 		
 		for (let key in registeredControllers){
 			let paramsSetInfo = registeredControllers[key]
-			if (paramsSetInfo){
-				if (!addParamsSet(paramsSetInfo.m_paramId, paramsSetInfo.m_paramName, paramsSetInfo.m_controller.getParam())){
-					console.error("Unable to add params set to settings: ", paramsSetInfo.m_paramId, paramsSetInfo.m_paramName)
-				}
+			if (!paramsSetInfo){
+				continue
+			}
+			
+			if (keptData && (key in keptData)){
+				paramsSetController.addParam(ParamTypeIdsTypeMetaInfo.s_paramsSet, paramsSetInfo.m_paramId, paramsSetInfo.m_paramName, "", keptData[key])
+			}
+			else if (!addParamsSet(paramsSetInfo.m_paramId, paramsSetInfo.m_paramName, paramsSetInfo.m_controller.getParam())){
+				console.error("Unable to add params set to settings: ", paramsSetInfo.m_paramId, paramsSetInfo.m_paramName)
 			}
 		}
 		
 		return paramsSet
 	}
 	
-	function saveParam(paramId){
+	// callback(ok, errorMessage) is optional and called only if true is returned. A controller with saveParamData() applies the data when the server confirmed it
+	function saveParam(paramId, changedIds, callback){
 		if (registeredControllers[paramId]){
 			let controller = registeredControllers[paramId].m_controller
 			let parameter = paramsSetController.getParameterById(paramId)
+			
+			if (typeof controller.saveParamData === "function"){
+				controller.saveParamData(parameter.m_data, changedIds, callback)
+				
+				return true
+			}
 			
 			if (controller.createParamFromJson(parameter.m_data, true)){
 				controller.saveParam()
@@ -151,6 +181,10 @@ QtObject {
 			else{
 				console.error("Unable to create param from json. Param-ID: ", paramId)
 				return false
+			}
+			
+			if (callback){
+				callback(true, "")
 			}
 			
 			return true

@@ -19,7 +19,7 @@
 #include <imtchat/IAttachmentStorage.h>
 #include <imtchat/IConversation.h>
 #include <imtbase/IObjectCollectionIterator.h>
-#include <imtbase/CCollectionFilter.h>
+#include <imtbase/CComplexCollectionFilter.h>
 #include <imtdeskgql/imtdeskgql.h>
 #include <imtdeskgql/TicketPermissions.h>
 #include <imtdeskgql/TaskHelpers.h>
@@ -225,13 +225,16 @@ sdl::V1_0::imtdesk::CTicketData CTicketCollectionDocumentServiceComp::OnGetTicke
 	if (!conversationId.isEmpty() && m_messageCollectionCompPtr.IsValid()){
 		CIdParam conversationIdParam(conversationId);
 
-		imtbase::CCollectionFilter sortFilter;
-		sortFilter.SetSortingOrder(imtbase::ICollectionFilter::SO_ASC);
-		sortFilter.SetSortingInfoIds(QByteArrayList() << "CreatedAt");
+		imtbase::IComplexCollectionFilter::FieldMetaInfo sortInfo;
+		sortInfo.flags = imtbase::IComplexCollectionFilter::SO_SORT;
+		sortInfo.sortingOrder = imtbase::IComplexCollectionFilter::SO_ASC;
+
+		imtbase::CComplexCollectionFilter sortFilter;
+		sortFilter.SetFields({imtbase::IComplexCollectionFilter::FieldInfo(QByteArrayLiteral("CreatedAt"), sortInfo)});
 
 		iprm::CParamsSet paramsSet;
 		paramsSet.SetEditableParameter("ConversationId", &conversationIdParam);
-		paramsSet.SetEditableParameter("Filter", &sortFilter);
+		paramsSet.SetEditableParameter(QByteArrayLiteral("ComplexFilter"), &sortFilter);
 
 		istd::TDelPtr<imtbase::IObjectCollectionIterator> iteratorPtr(
 					m_messageCollectionCompPtr->CreateObjectCollectionIterator(QByteArray(), 0, -1, &paramsSet));
@@ -768,13 +771,16 @@ sdl::V1_0::imtdesk::CTicketHistoryPayload CTicketCollectionDocumentServiceComp::
 
 	CIdParam ticketIdParam(ticketId);
 
-	imtbase::CCollectionFilter sortFilter;
-	sortFilter.SetSortingOrder(imtbase::ICollectionFilter::SO_ASC);
-	sortFilter.SetSortingInfoIds(QByteArrayList() << "Timestamp");
+	imtbase::IComplexCollectionFilter::FieldMetaInfo sortInfo;
+	sortInfo.flags = imtbase::IComplexCollectionFilter::SO_SORT;
+	sortInfo.sortingOrder = imtbase::IComplexCollectionFilter::SO_ASC;
+
+	imtbase::CComplexCollectionFilter sortFilter;
+	sortFilter.SetFields({imtbase::IComplexCollectionFilter::FieldInfo(QByteArrayLiteral("Timestamp"), sortInfo)});
 
 	iprm::CParamsSet paramsSet;
 	paramsSet.SetEditableParameter("TicketId", &ticketIdParam);
-	paramsSet.SetEditableParameter("Filter", &sortFilter);
+	paramsSet.SetEditableParameter(QByteArrayLiteral("ComplexFilter"), &sortFilter);
 
 	istd::TDelPtr<imtbase::IObjectCollectionIterator> iteratorPtr(
 				m_ticketActionCollectionCompPtr->CreateObjectCollectionIterator(QByteArray(), 0, -1, &paramsSet));

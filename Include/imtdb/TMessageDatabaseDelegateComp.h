@@ -10,7 +10,6 @@
 #include <istd/TDelPtr.h>
 #include <ilog/CMessage.h>
 #include <iprm/IParamsSet.h>
-#include <iprm/ITextParam.h>
 
 
 namespace imtdb
@@ -30,7 +29,6 @@ public:
 	virtual istd::IChangeableUniquePtr CreateObjectFromRecord(
 				const QSqlRecord& record,
 				const iprm::IParamsSet* paramsPtr = nullptr) const override;
-	virtual bool CreateObjectFilterQuery(const iprm::IParamsSet& filterParams, QString& filterQuery) const override;
 };
 
 
@@ -66,95 +64,6 @@ istd::IChangeableUniquePtr TMessageDatabaseDelegateComp<BaseDelegate>::CreateObj
 	}
 
 	return nullptr;
-}
-
-
-template <class BaseDelegate>
-bool TMessageDatabaseDelegateComp<BaseDelegate>::CreateObjectFilterQuery(const iprm::IParamsSet& filterParams, QString& filterQuery) const
-{
-	const iprm::IParamsSet* categoryParamsSetPtr = dynamic_cast<const iprm::IParamsSet*>(filterParams.GetParameter("Category"));
-	if (categoryParamsSetPtr != nullptr){
-		iprm::IParamsSet::Ids paramIds = categoryParamsSetPtr->GetParamIds();
-
-		if (!paramIds.isEmpty()){
-#if QT_VERSION < 0x060000
-			QByteArrayList idsList(paramIds.toList());
-#else
-			QByteArrayList idsList(paramIds.cbegin(), paramIds.cend());
-#endif
-			for (int i = 0; i < idsList.size(); i++){
-				const QByteArray& key = idsList[i];
-
-				const iprm::ITextParam* textParamPtr = dynamic_cast<const iprm::ITextParam*>(categoryParamsSetPtr->GetParameter(key));
-				if (textParamPtr == nullptr){
-					return false;
-				}
-
-				QString value = textParamPtr->GetText();
-				if (key == "VerboseFilter" && value == "false"){
-					if (!filterQuery.isEmpty()){
-						filterQuery += " AND ";
-					}
-					filterQuery += QStringLiteral(R"(json_extract("Document",'$.Category') != 0)");
-				}
-				else if (key == "InfoFilter" && value == "false"){
-					if (!filterQuery.isEmpty()){
-						filterQuery += " AND ";
-					}
-					filterQuery += QStringLiteral(R"(json_extract("Document",'$.Category') != 1)");
-				}
-				else if (key == "WarningFilter" && value == "false"){
-					if (!filterQuery.isEmpty()){
-						filterQuery += " AND ";
-					}
-					filterQuery += QStringLiteral(R"(json_extract("Document",'$.Category') != 2)");
-				}
-				else if (key == "ErrorFilter" && value == "false"){
-					if (!filterQuery.isEmpty()){
-						filterQuery += " AND ";
-					}
-					filterQuery += QStringLiteral(R"(json_extract("Document",'$.Category') != 3)");
-				}
-				else if (key == "CriticalFilter" && value == "false"){
-					if (!filterQuery.isEmpty()){
-						filterQuery += " AND ";
-					}
-					filterQuery += QStringLiteral(R"(json_extract("Document",'$.Category') != 4)");
-				}
-			}
-		}
-	}
-
-	const iprm::IParamsSet* sourceParamsSetPtr = dynamic_cast<const iprm::IParamsSet*>(filterParams.GetParameter("Source"));
-	if (sourceParamsSetPtr != nullptr){
-		iprm::IParamsSet::Ids paramIds = sourceParamsSetPtr->GetParamIds();
-
-		if (!paramIds.isEmpty()){
-#if QT_VERSION < 0x060000
-			QByteArrayList idsList(paramIds.toList());
-#else
-			QByteArrayList idsList(paramIds.cbegin(), paramIds.cend());
-#endif
-			for (int i = 0; i < idsList.size(); i++){
-				const QByteArray& key = idsList[i];
-
-				const iprm::ITextParam* textParamPtr = dynamic_cast<const iprm::ITextParam*>(sourceParamsSetPtr->GetParameter(key));
-				if (textParamPtr == nullptr){
-					return false;
-				}
-
-				QString value = textParamPtr->GetText();
-				if (value == "false"){
-					if (!filterQuery.isEmpty()){
-						filterQuery += " AND ";
-					}
-					filterQuery += QStringLiteral(R"(json_extract("Document",'$.Source') != '%1')").arg(key);
-				}
-			}
-		}
-	}
-
-	return true;
 }
 
 

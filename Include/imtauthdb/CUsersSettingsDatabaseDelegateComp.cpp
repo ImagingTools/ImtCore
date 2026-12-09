@@ -23,26 +23,6 @@ namespace imtauthdb
 
 // reimplemented (imtdb::ISqlDatabaseObjectDelegate)
 
-QByteArray CUsersSettingsDatabaseDelegateComp::GetSelectionQuery(
-			const QByteArray& objectId,
-			int /*offset*/,
-			int /*count*/,
-			const iprm::IParamsSet* /*paramsPtr*/) const
-{
-	if (!objectId.isEmpty()){
-		return QStringLiteral(R"(SELECT * FROM "%1" WHERE "%2" = '%3')")
-					.arg(*m_tableNameAttrPtr)
-					.arg(*m_objectIdColumnAttrPtr)
-					.arg(SqlEncode(QString::fromUtf8(objectId)))
-					.toUtf8();
-	}
-
-	QString retVal = GetBaseSelectionQuery();
-
-	return retVal.toUtf8();
-}
-
-
 istd::IChangeableUniquePtr CUsersSettingsDatabaseDelegateComp::CreateObjectFromRecord(const QSqlRecord& record, const iprm::IParamsSet* /*dataConfigurationPtr*/) const
 {
 	if (!m_databaseEngineCompPtr.IsValid() || !m_userSettingsInfoFactCompPtr.IsValid()){

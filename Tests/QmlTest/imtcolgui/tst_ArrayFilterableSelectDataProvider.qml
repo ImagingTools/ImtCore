@@ -20,6 +20,13 @@ TestCase {
 		}
 	}
 
+	Component {
+		id: popupComp
+
+		FilterableSelectPopup {
+		}
+	}
+
 	function __ids(items) {
 		var ids = []
 		for (var i = 0; i < items.length; i++)
@@ -48,5 +55,46 @@ TestCase {
 		let provider = createTemporaryObject(providerComp, testCase)
 		provider.setPreselectedIds(["auditor", "unknown"])
 		compare(provider.getSelectedItemText("auditor"), "Auditor")
+	}
+
+	function test_removePartialSelection(){
+		let provider = createTemporaryObject(providerComp, testCase, {"multiSelect": true})
+		let popup = createTemporaryObject(popupComp, testCase.parent, {"dataProvider": provider})
+		provider.setPreselectedIds(["viewer"], ["auditor"])
+
+		popup.__handleRemoveSelectedItem("auditor")
+		compare(provider.getSelectedIds(), ["viewer"])
+		compare(provider.getPartialIds(), [])
+		compare(provider.getSelectedItemText("auditor"), "")
+		compare(provider.getSelectedItemText("viewer"), "Viewer")
+
+		popup.__handleRemoveSelectedItem("viewer")
+		compare(provider.getSelectedIds(), [])
+	}
+
+	function test_partialSelectionToggles(){
+		let provider = createTemporaryObject(providerComp, testCase, {"multiSelect": true})
+		let popup = createTemporaryObject(popupComp, testCase.parent, {"dataProvider": provider})
+		provider.fetch("")
+		provider.setPreselectedIds([], ["operator"])
+
+		popup.handleItemClick("operator", 0)
+		verify(provider.isItemSelected("operator"))
+		verify(!provider.isItemPartial("operator"))
+
+		provider.setPreselectedIds([], ["operator"])
+		popup.__handleToggleSelectedItem("operator")
+		verify(provider.isItemSelected("operator"))
+		verify(!provider.isItemPartial("operator"))
+		popup.__handleToggleSelectedItem("operator")
+		verify(!provider.isItemSelected("operator"))
+	}
+
+	function test_removeSingleSelection(){
+		let provider = createTemporaryObject(providerComp, testCase)
+		let popup = createTemporaryObject(popupComp, testCase.parent, {"dataProvider": provider})
+		provider.setPreselectedIds(["auditor"])
+		popup.__handleRemoveSelectedItem("auditor")
+		compare(provider.getSelectedIds(), [])
 	}
 }

@@ -789,21 +789,6 @@ QString CSqlDatabaseDocumentDelegateLegacyComp::GetBaseSelectionQuery() const
 
 
 
-bool CSqlDatabaseDocumentDelegateLegacyComp::CreateObjectFilterQuery(const iprm::IParamsSet& filterParams, QString& filterQuery) const
-{
-	filterQuery.clear();
-
-	iprm::TParamsPtr<imtbase::ICollectionFilter> collectionFilterParamPtr(&filterParams, "Filter");
-	if (collectionFilterParamPtr.IsValid()){
-		QByteArray typeId = collectionFilterParamPtr->GetObjectTypeId();
-
-		filterQuery = QStringLiteral(R"("TypeId" = '%1')").arg(typeId).toUtf8();
-	}
-
-	return true;
-}
-
-
 bool CSqlDatabaseDocumentDelegateLegacyComp::CreateObjectInfoFromRecord(
 			const QByteArray& typeId,
 			const QSqlRecord& record,

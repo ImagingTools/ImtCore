@@ -18,8 +18,10 @@
 #include <utility>
 
 // Qt includes
+#include <QtCore/QElapsedTimer>
 #include <QtCore/QMap>
 #include <QtCore/QMutexLocker>
+#include <QtCore/QPair>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QSet>
 #include <QtCore/QUuid>
@@ -151,9 +153,50 @@ static HRESULT ReadIntegerColumn(
 
 
 /**
-	Open the directory search of the given ADSI path, an empty path is the default naming context.
+	Get the text of an HRESULT for the diagnostic messages: the code, the system message and the extended ADSI (LDAP) error if available.
 */
-static IDirectorySearch* OpenDirectorySearch(const QString& path)
+static QString GetResultText(HRESULT result)
+{
+	QString text = QStringLiteral("0x%1").arg(quint32(result), 8, 16, QLatin1Char('0'));
+
+	const DWORD messageCode = (HRESULT_FACILITY(result) == FACILITY_WIN32) ? DWORD(HRESULT_CODE(result)) : DWORD(result);
+
+	LPWSTR messagePtr = nullptr;
+	const DWORD messageLength = FormatMessageW(
+				FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
+				NULL,
+				messageCode,
+				0,
+				reinterpret_cast<LPWSTR>(&messagePtr),
+				0,
+				NULL);
+	if (messageLength > 0 && messagePtr != nullptr){
+		text += QStringLiteral(" ") + QString::fromWCharArray(messagePtr, int(messageLength)).trimmed();
+	}
+
+	if (messagePtr != nullptr){
+		LocalFree(messagePtr);
+	}
+
+	// The LDAP provider reports the server error (e.g. invalid credentials, referral) only through ADsGetLastError.
+	if (result == HRESULT_FROM_WIN32(ERROR_EXTENDED_ERROR)){
+		DWORD lastError = 0;
+		WCHAR errorText[512] = {0};
+		WCHAR providerName[64] = {0};
+		if (SUCCEEDED(ADsGetLastError(&lastError, errorText, 512, providerName, 64)) && errorText[0] != 0){
+			text += QStringLiteral(" [%1: %2]").arg(QString::fromWCharArray(providerName), QString::fromWCharArray(errorText).trimmed());
+		}
+	}
+
+	return text;
+}
+
+
+/**
+	Open the directory search of the given ADSI path, an empty path is the default naming context.
+	The opened path is returned in \c openedPath, the reason of a failure in \c errorText.
+*/
+static IDirectorySearch* OpenDirectorySearch(const QString& path, QString& openedPath, QString& errorText)
 {
 	QString searchPath = path;
 
@@ -175,21 +218,47 @@ static IDirectorySearch* OpenDirectorySearch(const QString& path)
 			VariantClear(&var);
 			rootDsePtr->Release();
 		}
+
+		if (searchPath.isEmpty()){
+			// Typical cause: the server account is not a domain account or no domain controller is reachable.
+			errorText = QStringLiteral("Unable to determine the domain of the computer (LDAP://rootDSE, defaultNamingContext): %1. Configure the base DN or check the domain membership of the server account")
+						.arg(FAILED(hr) ? GetResultText(hr) : QStringLiteral("no naming context"));
+
+			return nullptr;
+		}
 	}
 
-	if (searchPath.isEmpty()){
-		return nullptr;
-	}
+	openedPath = searchPath;
 
 	IDirectorySearch* searchPtr = nullptr;
 	hr = ADsGetObject(reinterpret_cast<LPCWSTR>(searchPath.utf16()), IID_IDirectorySearch, (void**)&searchPtr);
-	if (FAILED(hr)){
+	if (FAILED(hr) || searchPtr == nullptr){
+		errorText = QStringLiteral("Unable to open the directory '%1': %2").arg(searchPath, GetResultText(hr));
+
 		return nullptr;
 	}
 
 	return searchPtr;
 }
 #endif
+
+
+static void SetErrorText(QString* errorTextPtr, const QString& errorText)
+{
+	if (errorTextPtr != nullptr){
+		*errorTextPtr = errorText;
+	}
+}
+
+
+static QString JoinNames(const QStringList& names, int maxCount = 20)
+{
+	if (names.count() <= maxCount){
+		return names.join(QStringLiteral(", "));
+	}
+
+	return names.mid(0, maxCount).join(QStringLiteral(", ")) + QStringLiteral(" ... (%1 more)").arg(names.count() - maxCount);
+}
 
 
 typedef CLdapUserGroupSynchronizerComp::LdapUser LdapUser;
@@ -634,25 +703,31 @@ bool CLdapUserGroupSynchronizerComp::ReadLdapGroups(
 			const QString& baseDn,
 			LdapGroups& groups,
 			const ReadingProgressFunction& progressFunction,
-			const QByteArrayList& additionalSids)
+			const QByteArrayList& additionalSids,
+			QString* errorTextPtr)
 {
 	groups.clear();
+	SetErrorText(errorTextPtr, QString());
 
 #ifdef Q_OS_WIN
 	HRESULT hrCom = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
 	bool shouldUninit = SUCCEEDED(hrCom);
 	if (!shouldUninit && hrCom != RPC_E_CHANGED_MODE){
+		SetErrorText(errorTextPtr, QStringLiteral("Unable to initialize COM: %1").arg(GetResultText(hrCom)));
+
 		return false;
 	}
 
 	bool retVal = false;
+	QString errorText;
 
 	// Distinguished names are needed to resolve the nesting (memberOf) to SIDs.
 	QMap<QString, QByteArray> sidsByDn;
 	QMap<QByteArray, QStringList> parentDnsBySid;
 	LdapGroups foundGroups;
 
-	IDirectorySearch* searchPtr = OpenDirectorySearch(GetSearchPath(baseDn));
+	QString searchPath;
+	IDirectorySearch* searchPtr = OpenDirectorySearch(GetSearchPath(baseDn), searchPath, errorText);
 	if (searchPtr != nullptr){
 		ADS_SEARCHPREF_INFO searchPreferences[2];
 		searchPreferences[0].dwSearchPref = ADS_SEARCHPREF_SEARCH_SCOPE;
@@ -667,7 +742,8 @@ bool CLdapUserGroupSynchronizerComp::ReadLdapGroups(
 
 		// Only the groups of the name filter are read, not the whole directory. The additional groups (e.g. existing mirrors of groups
 		// no longer matching the filter after a rename or a changed filter) are read by SID, they are marked as not matching below.
-		std::wstring filter = GetSearchFilter(nameFilter, additionalSids).toStdWString();
+		const QString filterText = GetSearchFilter(nameFilter, additionalSids);
+		std::wstring filter = filterText.toStdWString();
 
 		WCHAR nameAttrName[] = L"name";
 		WCHAR descriptionAttrName[] = L"description";
@@ -677,15 +753,21 @@ bool CLdapUserGroupSynchronizerComp::ReadLdapGroups(
 		LPWSTR searchAttrs[] = {nameAttrName, descriptionAttrName, sidAttrName, dnAttrName, memberOfAttrName};
 
 		ADS_SEARCH_HANDLE searchHandle = nullptr;
-		if (hr == S_OK && progressFunction && !progressFunction(0)){
+		if (hr != S_OK){
+			errorText = QStringLiteral("The directory '%1' does not accept the search preferences (subtree scope, paging): %2").arg(searchPath, GetResultText(hr));
+		}
+		else if (progressFunction && !progressFunction(0)){
 			hr = E_ABORT;
+			errorText = QStringLiteral("The reading of the groups was cancelled");
 		}
-
-		if (hr == S_OK){
+		else{
 			hr = searchPtr->ExecuteSearch(&filter[0], searchAttrs, 5, &searchHandle);
+			if (FAILED(hr)){
+				errorText = QStringLiteral("Unable to search the groups in '%1' with the filter '%2': %3").arg(searchPath, filterText, GetResultText(hr));
+			}
 		}
 
-		if (SUCCEEDED(hr)){
+		if (errorText.isEmpty() && SUCCEEDED(hr)){
 			bool areRowsComplete = true;
 
 			HRESULT rowResult = S_OK;
@@ -722,6 +804,26 @@ bool CLdapUserGroupSynchronizerComp::ReadLdapGroups(
 				const bool isDescriptionRead = (descriptionResult == S_OK) || (descriptionResult == E_ADS_COLUMN_NOT_SET);
 				const bool isMemberOfRead = (memberOfResult == S_OK) || (memberOfResult == E_ADS_COLUMN_NOT_SET);
 				if (group.sid.isEmpty() || group.name.isEmpty() || dn.isEmpty() || !isDescriptionRead || !isMemberOfRead){
+					QStringList missingAttributes;
+					if (group.sid.isEmpty()){
+						missingAttributes << QStringLiteral("objectSid");
+					}
+					if (group.name.isEmpty()){
+						missingAttributes << QStringLiteral("name");
+					}
+					if (dn.isEmpty()){
+						missingAttributes << QStringLiteral("distinguishedName");
+					}
+					if (!isDescriptionRead){
+						missingAttributes << QStringLiteral("description (%1)").arg(GetResultText(descriptionResult));
+					}
+					if (!isMemberOfRead){
+						missingAttributes << QStringLiteral("memberOf (%1)").arg(GetResultText(memberOfResult));
+					}
+
+					errorText = QStringLiteral("The group '%1' in '%2' cannot be read completely, unreadable attributes: %3")
+								.arg(dn.isEmpty() ? (group.name.isEmpty() ? QString::fromUtf8(group.sid) : group.name) : dn, searchPath, missingAttributes.join(QStringLiteral(", ")));
+
 					areRowsComplete = false;
 
 					break;
@@ -736,6 +838,8 @@ bool CLdapUserGroupSynchronizerComp::ReadLdapGroups(
 				foundGroups << group;
 
 				if (progressFunction && !progressFunction(foundGroups.count())){
+					errorText = QStringLiteral("The reading of the groups was cancelled");
+
 					areRowsComplete = false;
 
 					break;
@@ -743,6 +847,11 @@ bool CLdapUserGroupSynchronizerComp::ReadLdapGroups(
 			}
 
 			retVal = areRowsComplete && (rowResult == S_ADS_NOMORE_ROWS);
+			if (areRowsComplete && !retVal){
+				// E.g. a lost connection or an exceeded size limit of the server: the snapshot is incomplete.
+				errorText = QStringLiteral("The search of the groups in '%1' was interrupted after %2 groups: %3")
+							.arg(searchPath).arg(foundGroups.count()).arg(GetResultText(rowResult));
+			}
 
 			searchPtr->CloseSearchHandle(searchHandle);
 		}
@@ -755,6 +864,8 @@ bool CLdapUserGroupSynchronizerComp::ReadLdapGroups(
 	}
 
 	if (!retVal){
+		SetErrorText(errorTextPtr, errorText.isEmpty() ? QStringLiteral("Unknown error while reading the groups") : errorText);
+
 		return false;
 	}
 
@@ -777,14 +888,17 @@ bool CLdapUserGroupSynchronizerComp::ReadLdapGroups(
 	Q_UNUSED(progressFunction)
 	Q_UNUSED(additionalSids)
 
+	SetErrorText(errorTextPtr, QStringLiteral("Reading the directory is only supported on Windows"));
+
 	return false;
 #endif
 }
 
 
-bool CLdapUserGroupSynchronizerComp::ReadLdapUsers(const QString& baseDn, const LdapGroups& groups, LdapUsers& users)
+bool CLdapUserGroupSynchronizerComp::ReadLdapUsers(const QString& baseDn, const LdapGroups& groups, LdapUsers& users, QString* errorTextPtr)
 {
 	users.clear();
+	SetErrorText(errorTextPtr, QString());
 
 	QMap<QString, QByteArray> groupSidsByDn;
 	QStringList groupDns;
@@ -803,14 +917,18 @@ bool CLdapUserGroupSynchronizerComp::ReadLdapUsers(const QString& baseDn, const 
 	HRESULT hrCom = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
 	bool shouldUninit = SUCCEEDED(hrCom);
 	if (!shouldUninit && hrCom != RPC_E_CHANGED_MODE){
+		SetErrorText(errorTextPtr, QStringLiteral("Unable to initialize COM: %1").arg(GetResultText(hrCom)));
+
 		return false;
 	}
 
 	bool retVal = false;
+	QString errorText;
 	LdapUsers foundUsers;
 
 	// The members of the groups can be located anywhere in the domain, not only below the base DN.
-	IDirectorySearch* searchPtr = OpenDirectorySearch(GetDomainSearchPath(baseDn));
+	QString searchPath;
+	IDirectorySearch* searchPtr = OpenDirectorySearch(GetDomainSearchPath(baseDn), searchPath, errorText);
 	if (searchPtr != nullptr){
 		ADS_SEARCHPREF_INFO searchPreferences[2];
 		searchPreferences[0].dwSearchPref = ADS_SEARCHPREF_SEARCH_SCOPE;
@@ -846,6 +964,10 @@ bool CLdapUserGroupSynchronizerComp::ReadLdapUsers(const QString& baseDn, const 
 
 		// All filters must be read completely, a partial result would remove the members of the other groups.
 		const bool arePreferencesSet = (hr == S_OK);
+		if (!arePreferencesSet){
+			errorText = QStringLiteral("The directory '%1' does not accept the search preferences (subtree scope, paging): %2").arg(searchPath, GetResultText(hr));
+		}
+
 		QSet<QByteArray> foundUserSids;
 		QMap<QByteArray, QString> domainNamesBySid;
 		int readFilterCount = 0;
@@ -859,6 +981,9 @@ bool CLdapUserGroupSynchronizerComp::ReadLdapUsers(const QString& baseDn, const 
 			ADS_SEARCH_HANDLE searchHandle = nullptr;
 			hr = searchPtr->ExecuteSearch(&filter[0], searchAttrs, 8, &searchHandle);
 			if (FAILED(hr)){
+				errorText = QStringLiteral("Unable to search the members of the groups in '%1' (filter %2 of %3): %4")
+							.arg(searchPath).arg(readFilterCount + 1).arg(filters.count()).arg(GetResultText(hr));
+
 				break;
 			}
 
@@ -938,6 +1063,31 @@ bool CLdapUserGroupSynchronizerComp::ReadLdapUsers(const QString& baseDn, const 
 							!isRead(mailResult) ||
 							!isRead(memberOfResult) ||
 							!isRead(accountControlResult)){
+					QStringList missingAttributes;
+					if (user.sid.isEmpty()){
+						missingAttributes << QStringLiteral("objectSid");
+					}
+					if (user.accountName.isEmpty()){
+						missingAttributes << QStringLiteral("sAMAccountName");
+					}
+
+					const QList<QPair<QString, HRESULT>> optionalResults = {
+								{QStringLiteral("userPrincipalName"), principalNameResult},
+								{QStringLiteral("displayName"), displayNameResult},
+								{QStringLiteral("description"), descriptionResult},
+								{QStringLiteral("mail"), mailResult},
+								{QStringLiteral("memberOf"), memberOfResult},
+								{QStringLiteral("userAccountControl"), accountControlResult}};
+					for (const QPair<QString, HRESULT>& optionalResult : optionalResults){
+						if (!isRead(optionalResult.second)){
+							missingAttributes << QStringLiteral("%1 (%2)").arg(optionalResult.first, GetResultText(optionalResult.second));
+						}
+					}
+
+					// The user is identified by the SID only, the log must not contain personal data.
+					errorText = QStringLiteral("The user '%1' in '%2' cannot be read completely, unreadable attributes: %3")
+								.arg(user.sid.isEmpty() ? QStringLiteral("<without SID>") : QString::fromUtf8(user.sid), searchPath, missingAttributes.join(QStringLiteral(", ")));
+
 					areRowsComplete = false;
 
 					break;
@@ -969,6 +1119,10 @@ bool CLdapUserGroupSynchronizerComp::ReadLdapUsers(const QString& baseDn, const 
 			}
 
 			const bool isFilterRead = areRowsComplete && (rowResult == S_ADS_NOMORE_ROWS);
+			if (areRowsComplete && !isFilterRead){
+				errorText = QStringLiteral("The search of the group members in '%1' (filter %2 of %3) was interrupted: %4")
+							.arg(searchPath).arg(readFilterCount + 1).arg(filters.count()).arg(GetResultText(rowResult));
+			}
 
 			searchPtr->CloseSearchHandle(searchHandle);
 
@@ -989,6 +1143,8 @@ bool CLdapUserGroupSynchronizerComp::ReadLdapUsers(const QString& baseDn, const 
 	}
 
 	if (!retVal){
+		SetErrorText(errorTextPtr, errorText.isEmpty() ? QStringLiteral("Unknown error while reading the users") : errorText);
+
 		return false;
 	}
 
@@ -997,6 +1153,8 @@ bool CLdapUserGroupSynchronizerComp::ReadLdapUsers(const QString& baseDn, const 
 	return true;
 #else
 	Q_UNUSED(baseDn)
+
+	SetErrorText(errorTextPtr, QStringLiteral("Reading the directory is only supported on Windows"));
 
 	return false;
 #endif
@@ -1076,18 +1234,31 @@ bool CLdapUserGroupSynchronizerComp::GetStoredLdapGroupSids(QByteArrayList& sids
 }
 
 
-bool CLdapUserGroupSynchronizerComp::ReadSynchronizedLdapGroups(LdapGroups& groups) const
+bool CLdapUserGroupSynchronizerComp::ReadSynchronizedLdapGroups(LdapGroups& groups, QString* errorTextPtr) const
 {
+	static const QString s_messageSource = QStringLiteral("LDAP group synchronization");
+
 	const QString nameFilter = GetGroupNameFilter();
 	const QString baseDn = GetBaseDn();
 
 	QByteArrayList storedSids;
 	if (GetStoredLdapGroupSids(storedSids)){
-		return ReadLdapGroups(nameFilter, baseDn, groups, ReadingProgressFunction(), storedSids);
+		SendVerboseMessage(
+					QStringLiteral("Reading the LDAP groups below '%1' matching '%2' and %3 existing mirrors")
+								.arg(baseDn.isEmpty() ? QStringLiteral("<domain of the computer>") : baseDn, nameFilter)
+								.arg(storedSids.count()),
+					s_messageSource);
+
+		return ReadLdapGroups(nameFilter, baseDn, groups, ReadingProgressFunction(), storedSids, errorTextPtr);
 	}
 
 	// Mirrors without SID (stored by an older version) are only found in a snapshot of all groups.
-	if (!ReadLdapGroups(QStringLiteral("*"), baseDn, groups)){
+	SendVerboseMessage(
+				QStringLiteral("The stored LDAP groups cannot be read or a mirror has no SID yet, all groups below '%1' are read")
+							.arg(baseDn.isEmpty() ? QStringLiteral("<domain of the computer>") : baseDn),
+				s_messageSource);
+
+	if (!ReadLdapGroups(QStringLiteral("*"), baseDn, groups, ReadingProgressFunction(), QByteArrayList(), errorTextPtr)){
 		return false;
 	}
 
@@ -1595,7 +1766,43 @@ bool CLdapUserGroupSynchronizerComp::SynchronizeGroups(const LdapGroups& ldapGro
 	}
 
 	if (groupChanges.isEmpty() && removedGroupIds.isEmpty() && userChanges.isEmpty()){
+		SendVerboseMessage(
+					QStringLiteral("The user groups are up to date: %1 mirrored LDAP groups, %2 LDAP users%3")
+								.arg(mirroredLdapGroups.count())
+								.arg(ldapUsersPtr != nullptr ? QString::number(ldapUsersPtr->count()) : QStringLiteral("not synchronized"))
+								.arg(ldapUsersPtr != nullptr ? QString() : QStringLiteral(" (members unchanged)")),
+					s_messageSource);
+
 		return true;
+	}
+
+	// Summary of the prepared changes, written to the log after the changes are stored.
+	QStringList createdGroupNames;
+	QStringList updatedGroupNames;
+	for (const GroupChange& groupChange : groupChanges){
+		(groupChange.isNew ? createdGroupNames : updatedGroupNames) << groupChange.name;
+	}
+
+	QStringList removedGroupNames;
+	for (const QByteArray& groupId : removedGroupIds){
+		const IUserGroupInfo* groupInfoPtr = dynamic_cast<const IUserGroupInfo*>(storedDataPtrs.value(groupId).GetPtr());
+		removedGroupNames << ((groupInfoPtr != nullptr) ? groupInfoPtr->GetName() : QString::fromUtf8(groupId));
+	}
+
+	// The users are identified by their internal ID, the log must not contain personal data.
+	QStringList createdUserNames;
+	QStringList updatedUserNames;
+	for (const UserChange& userChange : userChanges){
+		if (userChange.isNew){
+			createdUserNames << QString::fromUtf8(userChange.userId);
+		}
+		else{
+			updatedUserNames << QStringLiteral("%1 (+%2/-%3 groups%4)")
+						.arg(QString::fromUtf8(userChange.userId))
+						.arg(userChange.addedGroupIds.count())
+						.arg(userChange.removedGroupIds.count())
+						.arg(userChange.sid.isEmpty() ? QString() : QStringLiteral(", linked to the directory account"));
+		}
 	}
 
 	const bool isTransactionUsed = m_transactionManagerCompPtr.IsValid();
@@ -1686,9 +1893,41 @@ bool CLdapUserGroupSynchronizerComp::SynchronizeGroups(const LdapGroups& ldapGro
 	if (isTransactionUsed){
 		if (retVal){
 			retVal = m_transactionManagerCompPtr->EndTransaction();
+			if (!retVal){
+				SendErrorMessage(0, QStringLiteral("Unable to commit the transaction, the changes of the LDAP groups are not stored"), s_messageSource);
+			}
 		}
 		else{
 			m_transactionManagerCompPtr->CancelTransaction();
+
+			SendWarningMessage(0, QStringLiteral("The synchronization failed, all changes of this cycle were rolled back"), s_messageSource);
+		}
+	}
+	else if (!retVal){
+		SendWarningMessage(0, QStringLiteral("The synchronization failed, the changes written before the error are kept (no transaction manager connected)"), s_messageSource);
+	}
+
+	if (retVal){
+		SendInfoMessage(
+					0,
+					QStringLiteral("LDAP groups synchronized: %1 groups created, %2 updated, %3 removed; %4 users created, %5 updated")
+								.arg(createdGroupNames.count())
+								.arg(updatedGroupNames.count())
+								.arg(removedGroupNames.count())
+								.arg(createdUserNames.count())
+								.arg(updatedUserNames.count()),
+					s_messageSource);
+
+		const QList<QPair<QString, QStringList>> details = {
+					{QStringLiteral("Created groups"), createdGroupNames},
+					{QStringLiteral("Updated groups"), updatedGroupNames},
+					{QStringLiteral("Removed groups"), removedGroupNames},
+					{QStringLiteral("Created users"), createdUserNames},
+					{QStringLiteral("Updated users"), updatedUserNames}};
+		for (const QPair<QString, QStringList>& detail : details){
+			if (!detail.second.isEmpty()){
+				SendVerboseMessage(QStringLiteral("%1: %2").arg(detail.first, JoinNames(detail.second)), s_messageSource);
+			}
 		}
 	}
 
@@ -1860,36 +2099,105 @@ CLdapUserGroupSynchronizerComp::SynchronizationThread::SynchronizationThread(CLd
 
 void CLdapUserGroupSynchronizerComp::SynchronizationThread::run()
 {
+	static const QString s_messageSource = QStringLiteral("LDAP group synchronization");
+
 	const int interval = m_parent.m_checkIntervalAttrPtr.IsValid() ? *m_parent.m_checkIntervalAttrPtr : 60;
+
+	m_parent.SendInfoMessage(
+				0,
+				QStringLiteral("LDAP group synchronization started: interval %1 s, system '%2', members %3, transaction %4, %5 enable parameters")
+							.arg(interval)
+							.arg(QString::fromUtf8(m_parent.m_ldapSystemIdAttrPtr.IsValid() ? *m_parent.m_ldapSystemIdAttrPtr : QByteArrayLiteral("Ldap")))
+							.arg(m_parent.m_userCollectionCompPtr.IsValid() ? QStringLiteral("synchronized") : QStringLiteral("not synchronized (no user collection)"))
+							.arg(m_parent.m_transactionManagerCompPtr.IsValid() ? QStringLiteral("used") : QStringLiteral("not used"))
+							.arg(m_parent.m_enableableParamsCompPtr.GetCount()),
+				s_messageSource);
+
 	bool isVersionErrorReported = false;
-	bool isReadErrorReported = false;
-	bool isUserReadErrorReported = false;
+
+	// Read errors are reported once per failure period and again when the reason changes.
+	QString reportedReadError;
+	QString reportedUserReadError;
+
+	// The enabled state is reported when it changes, also the initial state.
+	int reportedEnabledState = -1;
 
 	while (!isInterruptionRequested()){
-		if (m_parent.IsSynchronizationEnabled()){
+		const bool isEnabled = m_parent.IsSynchronizationEnabled();
+		if (int(isEnabled) != reportedEnabledState){
+			if (isEnabled){
+				m_parent.SendInfoMessage(0, QStringLiteral("LDAP group synchronization is enabled"), s_messageSource);
+			}
+			else{
+				QStringList disabledParams;
+				for (int index = 0; index < m_parent.m_enableableParamsCompPtr.GetCount(); ++index){
+					const iprm::IEnableableParam* paramPtr = m_parent.m_enableableParamsCompPtr[index];
+					if (paramPtr != nullptr && !paramPtr->IsEnabled()){
+						disabledParams << QString::number(index + 1);
+					}
+				}
+
+				m_parent.SendInfoMessage(
+							0,
+							QStringLiteral("LDAP group synchronization is disabled by the settings (EnableableParams %1 of %2 disabled), the groups are not synchronized")
+										.arg(disabledParams.join(QStringLiteral(", ")))
+										.arg(m_parent.m_enableableParamsCompPtr.GetCount()),
+							s_messageSource);
+			}
+
+			reportedEnabledState = int(isEnabled);
+		}
+
+		if (isEnabled){
 			if (!m_parent.IsSystemFlagStored()){
 				// The mirrored groups would be stored without the LDAP flag and could not be recognized again.
 				if (!isVersionErrorReported){
 					m_parent.SendErrorMessage(
 								0,
 								QStringLiteral("The user group storage does not support the system flag (ImtCore version %1 or later required), the LDAP groups are not synchronized").arg(s_minSystemInfoImtCoreVersion),
-								QStringLiteral("LDAP group synchronization"));
+								s_messageSource);
 
 					isVersionErrorReported = true;
 				}
 			}
 			else{
+				QElapsedTimer cycleTimer;
+				cycleTimer.start();
+
 				// Groups are only synchronized after a complete read, an unreachable directory must not remove them.
 				// The base DN is read for every synchronization: a changed setting is used without restart.
 				LdapGroups ldapGroups;
-				if (m_parent.ReadSynchronizedLdapGroups(ldapGroups)){
-					if (isReadErrorReported){
+				QString readError;
+				if (m_parent.ReadSynchronizedLdapGroups(ldapGroups, &readError)){
+					if (!reportedReadError.isEmpty()){
 						m_parent.SendInfoMessage(
 									0,
 									QStringLiteral("The LDAP groups can be read again, the groups are synchronized"),
-									QStringLiteral("LDAP group synchronization"));
+									s_messageSource);
 
-						isReadErrorReported = false;
+						reportedReadError.clear();
+					}
+
+					int matchingGroupCount = 0;
+					for (const LdapGroup& ldapGroup : std::as_const(ldapGroups)){
+						if (ldapGroup.isMatching){
+							++matchingGroupCount;
+						}
+					}
+
+					m_parent.SendVerboseMessage(
+								QStringLiteral("Read %1 LDAP groups (%2 matching the name filter '%3') in %4 ms")
+											.arg(ldapGroups.count())
+											.arg(matchingGroupCount)
+											.arg(m_parent.GetGroupNameFilter())
+											.arg(cycleTimer.elapsed()),
+								s_messageSource);
+
+					if (matchingGroupCount == 0){
+						m_parent.SendVerboseMessage(
+									QStringLiteral("No LDAP group matches the name filter '%1' below '%2'. Check the name filter and the base DN")
+												.arg(m_parent.GetGroupNameFilter(), m_parent.GetBaseDn()),
+									s_messageSource);
 					}
 
 					// Without a complete user snapshot the members of the groups are kept unchanged.
@@ -1897,22 +2205,46 @@ void CLdapUserGroupSynchronizerComp::SynchronizationThread::run()
 						// Only the members of the mirrored groups are queried, not of all groups read for the snapshot.
 						LdapGroups mirroredGroups;
 						LdapUsers ldapUsers;
-						const bool areUsersRead =
-									m_parent.GetMirroredLdapGroups(ldapGroups, mirroredGroups) &&
-									ReadLdapUsers(m_parent.GetBaseDn(), mirroredGroups, ldapUsers);
+						QString userReadError;
+						bool areUsersRead = m_parent.GetMirroredLdapGroups(ldapGroups, mirroredGroups);
+						if (!areUsersRead){
+							userReadError = QStringLiteral("the stored user groups cannot be read");
+						}
+						else{
+							QElapsedTimer userTimer;
+							userTimer.start();
+
+							areUsersRead = ReadLdapUsers(m_parent.GetBaseDn(), mirroredGroups, ldapUsers, &userReadError);
+							if (areUsersRead){
+								m_parent.SendVerboseMessage(
+											QStringLiteral("Read %1 LDAP users being members of %2 mirrored groups in %3 ms")
+														.arg(ldapUsers.count())
+														.arg(mirroredGroups.count())
+														.arg(userTimer.elapsed()),
+											s_messageSource);
+							}
+						}
+
 						if (areUsersRead){
-							isUserReadErrorReported = false;
+							if (!reportedUserReadError.isEmpty()){
+								m_parent.SendInfoMessage(
+											0,
+											QStringLiteral("The LDAP users can be read again, the members of the groups are synchronized"),
+											s_messageSource);
+
+								reportedUserReadError.clear();
+							}
 
 							m_parent.SynchronizeGroups(ldapGroups, &ldapUsers);
 						}
 						else{
-							if (!isUserReadErrorReported){
+							if (userReadError != reportedUserReadError){
 								m_parent.SendErrorMessage(
 											0,
-											QStringLiteral("Unable to read the LDAP users, the members of the user groups are not synchronized until the directory is available"),
-											QStringLiteral("LDAP group synchronization"));
+											QStringLiteral("Unable to read the LDAP users, the members of the user groups are not synchronized until the directory is available. Reason: %1").arg(userReadError),
+											s_messageSource);
 
-								isUserReadErrorReported = true;
+								reportedUserReadError = userReadError;
 							}
 
 							m_parent.SynchronizeGroups(ldapGroups);
@@ -1921,15 +2253,26 @@ void CLdapUserGroupSynchronizerComp::SynchronizationThread::run()
 					else{
 						m_parent.SynchronizeGroups(ldapGroups);
 					}
-				}
-				else if (!isReadErrorReported){
-					// Reported once per failure period: the stored groups are kept and may become outdated.
-					m_parent.SendErrorMessage(
-								0,
-								QStringLiteral("Unable to read the LDAP groups, the user groups are not synchronized until the directory is available"),
-								QStringLiteral("LDAP group synchronization"));
 
-					isReadErrorReported = true;
+					m_parent.SendVerboseMessage(QStringLiteral("Synchronization cycle finished in %1 ms").arg(cycleTimer.elapsed()), s_messageSource);
+				}
+				else{
+					if (readError.isEmpty()){
+						readError = QStringLiteral("unknown error");
+					}
+
+					// Reported once per failure period and reason: the stored groups are kept and may become outdated.
+					if (readError != reportedReadError){
+						m_parent.SendErrorMessage(
+									0,
+									QStringLiteral("Unable to read the LDAP groups, the user groups are not synchronized until the directory is available. Reason: %1").arg(readError),
+									s_messageSource);
+
+						reportedReadError = readError;
+					}
+					else{
+						m_parent.SendVerboseMessage(QStringLiteral("The LDAP groups still cannot be read: %1").arg(readError), s_messageSource);
+					}
 				}
 			}
 		}

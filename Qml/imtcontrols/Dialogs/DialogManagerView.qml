@@ -8,6 +8,9 @@ Item {
 	id: container;
 
 	property bool isMainView: true
+
+	// The main view hides the dialogs while the application is paused, so the message of the lost connection is not under them
+	visible: !container.isMainView || !ModalDialogManager.suspended
 	
 	property ListModel dialogsModel: isMainView ? ModalDialogManager.modalDialogModels : localViewModel
 	// A local view (one per ViewBase) must never render the global list: a dialog holding a ViewBase recreated itself endlessly.

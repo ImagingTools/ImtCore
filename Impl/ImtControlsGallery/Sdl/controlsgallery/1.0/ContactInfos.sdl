@@ -22,6 +22,7 @@ type ContactInfoItemData {
 	email: String
 	added: String
 	timeStamp: String
+	tags: [TagInfo]
 }
 
 type ContactInfoListPayload {

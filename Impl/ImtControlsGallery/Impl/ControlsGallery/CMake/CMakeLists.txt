@@ -33,6 +33,8 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 	imtauthdb
 	imtchatdb
 	imtdeskdb
+	imttagdb
+	imttaggql
 	imtcontrolsqml
 	imtstylecontrolsqml
 	imtguiqml
