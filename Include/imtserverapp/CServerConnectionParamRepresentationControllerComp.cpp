@@ -94,6 +94,43 @@ bool CServerConnectionParamRepresentationControllerComp::GetDataModelFromSdlRepr
 }
 
 
+bool CServerConnectionParamRepresentationControllerComp::CheckSdlRepresentation(
+			const sdl::V1_0::imtbase::CServerConnectionParam& sdlRepresentation,
+			const istd::IChangeable& dataModel,
+			QString& errorMessage) const
+{
+	const imtcom::IServerConnectionInterface* serverConnectionParamPtr = dynamic_cast<const imtcom::IServerConnectionInterface*>(&dataModel);
+	if (serverConnectionParamPtr == nullptr){
+		errorMessage = QStringLiteral("The parameter cannot be changed");
+
+		return false;
+	}
+
+	const imtcom::IServerConnectionInterface::ProtocolTypes supportedProtocols = serverConnectionParamPtr->GetSupportedProtocols();
+
+	// Only a changed port is checked, so a page with an unset port can be saved again
+	const auto isPortRefused = [serverConnectionParamPtr, &supportedProtocols](imtcom::IServerConnectionInterface::ProtocolType protocol, const istd::TNullableValue<int>& port){
+		return port && supportedProtocols.contains(protocol) &&
+					(*port != serverConnectionParamPtr->GetPort(protocol)) &&
+					((*port < 1) || (*port > 65535));
+	};
+
+	if (isPortRefused(imtcom::IServerConnectionInterface::PT_HTTP, sdlRepresentation.httpPort)){
+		errorMessage = QStringLiteral("The HTTP port %1 is out of the allowed limits 1...65535").arg(*sdlRepresentation.httpPort);
+
+		return false;
+	}
+
+	if (isPortRefused(imtcom::IServerConnectionInterface::PT_WEBSOCKET, sdlRepresentation.wsPort)){
+		errorMessage = QStringLiteral("The WebSocket port %1 is out of the allowed limits 1...65535").arg(*sdlRepresentation.wsPort);
+
+		return false;
+	}
+
+	return true;
+}
+
+
 } // namespace imtserverapp
 
 

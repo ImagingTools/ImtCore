@@ -36,6 +36,10 @@ protected:
 	virtual bool GetDataModelFromSdlRepresentation(
 				istd::IChangeable& dataModel,
 				const sdl::V1_0::imtbase::CSchedulerParam& sdlRepresentation) const override;
+	virtual bool CheckSdlRepresentation(
+				const sdl::V1_0::imtbase::CSchedulerParam& sdlRepresentation,
+				const istd::IChangeable& dataModel,
+				QString& errorMessage) const override;
 
 private:
 	I_ATTR(QString, m_dateFormatAttrPtr);

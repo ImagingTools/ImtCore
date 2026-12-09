@@ -103,6 +103,37 @@ bool CSelectionParamRepresentationControllerComp::GetDataModelFromSdlRepresentat
 }
 
 
+bool CSelectionParamRepresentationControllerComp::CheckSdlRepresentation(
+			const sdl::V1_0::imtbase::CSelectionParam& sdlRepresentation,
+			const istd::IChangeable& dataModel,
+			QString& errorMessage) const
+{
+	const iprm::ISelectionParam* selectionParamPtr = dynamic_cast<const iprm::ISelectionParam*>(&dataModel);
+	if (selectionParamPtr == nullptr){
+		errorMessage = QStringLiteral("The parameter cannot be changed");
+
+		return false;
+	}
+
+	if (!sdlRepresentation.selectedIndex){
+		errorMessage = QStringLiteral("No option is selected");
+
+		return false;
+	}
+
+	const int selectedIndex = *sdlRepresentation.selectedIndex;
+	const iprm::IOptionsList* optionListPtr = selectionParamPtr->GetSelectionConstraints();
+	const bool isOutOfOptions = (optionListPtr != nullptr) && (selectedIndex >= optionListPtr->GetOptionsCount());
+	if ((selectedIndex < iprm::ISelectionParam::NO_SELECTION) || isOutOfOptions){
+		errorMessage = QStringLiteral("The selected option %1 does not exist").arg(selectedIndex);
+
+		return false;
+	}
+
+	return true;
+}
+
+
 } // namespace imtserverapp
 
 

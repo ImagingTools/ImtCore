@@ -47,6 +47,10 @@ protected:
 	virtual bool GetDataModelFromSdlRepresentation(
 				istd::IChangeable& dataModel,
 				const sdl::V1_0::imtbase::CConstrainedIntegerParam& sdlRepresentation) const override;
+	virtual bool CheckSdlRepresentation(
+				const sdl::V1_0::imtbase::CConstrainedIntegerParam& sdlRepresentation,
+				const istd::IChangeable& dataModel,
+				QString& errorMessage) const override;
 
 private:
 	/// Limits of a whole number; false if the value is no such number
