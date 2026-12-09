@@ -432,11 +432,9 @@ Item {
 
 			if (application.serverConnected){
 				settingsController.registerParamsSetController("General", qsTr("General"), userSettingsController)
-				settingsController.registerParamsSetController("About", qsTr("About"), pageAboutProvider)
 			}
 			else{
 				settingsController.unregisterParamsSetController("General")
-				settingsController.unregisterParamsSetController("About")
 			}
 
 			if (serverSettingsController.available){
@@ -445,6 +443,37 @@ Item {
 			}
 			else{
 				settingsController.unregisterParamsSetController("Server")
+			}
+
+			// About is the last page: registered again after the pages that may come later
+			settingsController.unregisterParamsSetController("About")
+			if (application.serverConnected){
+				settingsController.registerParamsSetController("About", qsTr("About"), pageAboutProvider)
+			}
+		}
+
+		// The settings of the user and of the server are read again, in the current language
+		function loadPreferenceData(callback){
+			let state = {"pendingCount": 2}
+			let finishOne = function(){
+				state.pendingCount--
+				if (state.pendingCount === 0){
+					callback()
+				}
+			}
+
+			if (application.serverConnected){
+				userSettingsController.getSettings(finishOne)
+			}
+			else{
+				finishOne()
+			}
+
+			if (serverSettingsController.available){
+				serverSettingsController.load(finishOne)
+			}
+			else{
+				finishOne()
 			}
 		}
 	}

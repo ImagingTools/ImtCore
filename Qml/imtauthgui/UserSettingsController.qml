@@ -27,7 +27,7 @@ ParamsSetController {
 	
 	// The model is changed when the server saved the settings; callback(ok, errorMessage) is optional
 	function saveParamData(json, changedIds, callback){
-		root.saveSettingsDataQuery.json = json
+		root.saveSettingsDataQuery.settingsJson = json
 		root.saveSettingsDataQuery.callback = callback ? callback : null
 		root.saveSettingsDataQuery.errorMessage = ""
 		
@@ -41,7 +41,7 @@ ParamsSetController {
 		root.saveSettingsDataQuery.callback = null
 		
 		if (ok){
-			root.createParamFromJson(root.saveSettingsDataQuery.json, true)
+			root.createParamFromJson(root.saveSettingsDataQuery.settingsJson, true)
 			root.settingsSaved()
 			root.paramModelCreated()
 		}
@@ -115,7 +115,8 @@ ParamsSetController {
 	
 	property GqlSdlRequestSender saveSettingsDataQuery: GqlSdlRequestSender {
 		property var callback: null
-		property string json: ""
+		// not 'json': that is the answer of the request
+		property string settingsJson: ""
 		property string errorMessage: ""
 		
 		permissionPath: root.permissionPath

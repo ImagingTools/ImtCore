@@ -20,6 +20,8 @@ Dialog {
 	
 	// State of the Apply waiting for the answers; shared with the callbacks, which are ignored after the dialog is closed
 	property var applyState: null
+	// The language was changed: the pages are read again in it when no Apply is waiting
+	property bool pagesUpdateRequired: false
 	
 	Component.onCompleted: {
 		updateButtons()
@@ -33,6 +35,26 @@ Dialog {
 	
 	onLocalizationChanged: {
 		updateButtons()
+		
+		messageDialog.pagesUpdateRequired = true
+		if (messageDialog.applyState === null){
+			messageDialog.updatePages()
+		}
+	}
+	
+	// The names and descriptions come from the server in the language of the user; the pages with unsaved changes keep them
+	function updatePages(){
+		messageDialog.pagesUpdateRequired = false
+		
+		let keptData = {}
+		for (let key in messageDialog.paramIdsChanges){
+			let parameter = messageDialog.settingsController.paramsSetController.getParameterById(key)
+			if (parameter){
+				keptData[key] = parameter.m_data
+			}
+		}
+		
+		Events.sendEvent("UpdatePreferencePage", keptData)
 	}
 	
 	property int rootWidth: ModalDialogManager.activeView.width
@@ -124,6 +146,10 @@ Dialog {
 		}
 		
 		messageDialog.setButtonEnabled(Enums.apply, true)
+		
+		if (messageDialog.pagesUpdateRequired){
+			messageDialog.updatePages()
+		}
 		
 		if (state.errors.length > 0){
 			ModalDialogManager.showErrorDialog(state.errors.join("\n"))

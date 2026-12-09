@@ -142,15 +142,21 @@ QtObject {
 		}
 	}
 	
-	function createRepresentation(){
+	// keptData is optional: the JSON data of pages that keep their unsaved changes, key is the ID of the page
+	function createRepresentation(keptData){
 		paramsSetController.clearParamsSet()
 		
 		for (let key in registeredControllers){
 			let paramsSetInfo = registeredControllers[key]
-			if (paramsSetInfo){
-				if (!addParamsSet(paramsSetInfo.m_paramId, paramsSetInfo.m_paramName, paramsSetInfo.m_controller.getParam())){
-					console.error("Unable to add params set to settings: ", paramsSetInfo.m_paramId, paramsSetInfo.m_paramName)
-				}
+			if (!paramsSetInfo){
+				continue
+			}
+			
+			if (keptData && (key in keptData)){
+				paramsSetController.addParam(ParamTypeIdsTypeMetaInfo.s_paramsSet, paramsSetInfo.m_paramId, paramsSetInfo.m_paramName, "", keptData[key])
+			}
+			else if (!addParamsSet(paramsSetInfo.m_paramId, paramsSetInfo.m_paramName, paramsSetInfo.m_controller.getParam())){
+				console.error("Unable to add params set to settings: ", paramsSetInfo.m_paramId, paramsSetInfo.m_paramName)
 			}
 		}
 		
