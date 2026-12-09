@@ -37,11 +37,13 @@ bool CUserActionDatabaseDelegateComp::CreateCustomFilterConditions(const iprm::I
 		return false;
 	}
 
+	iprm::IParamsSet::Ids paramIds = filterParams.GetParamIds();
+
 	if (!TableExists(QByteArrayLiteral("Users"))){
-		return true;
+		// A group filter cannot be applied without the users, so it must not select every action.
+		return !paramIds.contains("GroupFilter");
 	}
 
-	iprm::IParamsSet::Ids paramIds = filterParams.GetParamIds();
 	if (paramIds.contains("GroupFilter")){
 		iprm::TParamsPtr<imtauth::IUserGroupFilter> filterParamPtr(&filterParams, "GroupFilter");
 		if (filterParamPtr.IsValid()){
