@@ -16,11 +16,10 @@ ParamsSetController {
 
 	// The data of the sections as they were loaded, key is the ID of the section
 	property var loadedSectionData: ({})
-	// The sections still to be sent: [{"id": <section ID>, "data": <section JSON>}]
-	property var pendingSections: []
-	property var saveCallback: null
-	// Increased by reset(): an answer to a request sent before it belongs to another session and is dropped
-	property int loadGeneration: 0
+	// Increased by reset(): an answer to a request of an earlier session is dropped
+	property int sessionId: 0
+	// The save in progress: {"sections": [{"id", "data"}], "callback"}; one save at a time
+	property var saveState: null
 
 	property Component enableableParamComp: Component {
 		EnableableParam {}
@@ -28,17 +27,20 @@ ParamsSetController {
 
 	// The callback is optional, it is called when the request is finished
 	function load(callback){
-		root.getServerSettingsQuery.callback = callback ? callback : null
-		root.getServerSettingsQuery.generation = root.loadGeneration
-		root.getServerSettingsQuery.send()
+		let sender = getServerSettingsSenderComp.createObject(root)
+		sender.sessionId = root.sessionId
+		sender.callback = callback ? callback : null
+
+		if (sender.send() === ""){
+			sender.destroy()
+		}
 	}
 
 	function reset(){
-		root.loadGeneration++
+		root.sessionId++
 		root.available = false
 		root.loadedSectionData = {}
-		root.pendingSections = []
-		root.saveCallback = null
+		root.saveState = null
 		root.clearParamsSet()
 	}
 
@@ -62,6 +64,14 @@ ParamsSetController {
 
 	// Only the changed sections are sent, one after another; then the model is read again from the server
 	function saveParamData(json, changedIds, callback){
+		if (root.saveState !== null){
+			if (callback){
+				callback(false, qsTr("The server settings are still being saved. Try again when it is finished"))
+			}
+
+			return
+		}
+
 		let settings = root.paramFactoryComp.createObject(root)
 		settings.createFromJson(json)
 
@@ -85,23 +95,27 @@ ParamsSetController {
 			return
 		}
 
-		root.pendingSections = sections
-		root.saveCallback = callback ? callback : null
+		let state = {"sections": sections, "callback": callback ? callback : null}
+		root.saveState = state
 
 		if (root.isServerTokensEnabling(sections)){
 			ModalDialogManager.showConfirmationDialog(qsTr("Server tokens"), qsTr("Servers that connect without a valid server token will be refused. Enable server tokens?"), function(result){
+				if (state !== root.saveState){
+					return
+				}
+
 				if (result === Enums.yes){
-					root.sendNextSection()
+					root.sendNextSection(state)
 				}
 				else{
-					root.cancelSave()
+					root.cancelSave(state)
 				}
 			})
 
 			return
 		}
 
-		root.sendNextSection()
+		root.sendNextSection(state)
 	}
 
 	function isServerTokensEnabling(sections){
@@ -152,179 +166,206 @@ ParamsSetController {
 		return data
 	}
 
-	function sendNextSection(){
-		if (root.pendingSections.length === 0){
-			root.finishSave(true, "")
+	function sendNextSection(state){
+		if (state.sections.length === 0){
+			root.finishSave(state, true, "")
 			return
 		}
 
-		let section = root.pendingSections[0]
-		root.setServerSettingsInput.m_sectionId = section.id
-		root.setServerSettingsInput.m_data = section.data
-		root.setServerSettingsQuery.errorMessage = ""
-		root.setServerSettingsQuery.send(root.setServerSettingsInput)
+		let section = state.sections[0]
+		let sender = setServerSettingsSenderComp.createObject(root)
+		sender.saveState = state
+		sender.input.m_sectionId = section.id
+		sender.input.m_data = section.data
+
+		if (sender.send(sender.input) === ""){
+			sender.destroy()
+		}
 	}
 
-	function continueSave(){
-		root.pendingSections = root.pendingSections.slice(1)
-		root.sendNextSection()
+	// The answer to a section; an answer to a save that is no longer in progress (logout, another session) is dropped
+	function finishSection(state, ok, errorMessage){
+		if (state !== root.saveState){
+			return
+		}
+
+		if (!ok){
+			root.finishSave(state, false, errorMessage)
+			return
+		}
+
+		state.sections = state.sections.slice(1)
+		root.sendNextSection(state)
 	}
 
 	// Declined by the user: nothing is sent, the empty message tells it
-	function cancelSave(){
-		let callback = root.saveCallback
-		root.saveCallback = null
-		root.pendingSections = []
+	function cancelSave(state){
+		root.saveState = null
 
-		if (callback){
-			callback(false, "")
+		if (state.callback){
+			state.callback(false, "")
 		}
 	}
 
 	// The settings are read again in both cases: the secrets do not stay here, and after a failure the sections saved before it are shown
-	function finishSave(ok, errorMessage){
-		let callback = root.saveCallback
-		root.saveCallback = null
-		root.pendingSections = []
+	function finishSave(state, ok, errorMessage){
+		root.saveState = null
 
 		if (ok){
 			root.load(function(){
-				if (callback){
-					callback(true, "")
+				if (state.callback){
+					state.callback(true, "")
 				}
 			})
 
 			return
 		}
 
-		if (callback){
-			callback(false, errorMessage !== "" ? errorMessage : qsTr("Unable to save the server settings"))
+		if (state.callback){
+			state.callback(false, errorMessage !== "" ? errorMessage : qsTr("Unable to save the server settings"))
 		}
 
 		root.load()
 	}
 
 	function sendTestMail(recipient, callback){
-		root.sendTestMailQuery.callback = callback ? callback : null
-		root.sendTestMailQuery.errorMessage = ""
-		root.sendTestMailInput.m_recipient = recipient
-		root.sendTestMailQuery.send(root.sendTestMailInput)
-	}
+		let sender = sendTestMailSenderComp.createObject(root)
+		sender.sessionId = root.sessionId
+		sender.callback = callback ? callback : null
+		sender.input.m_recipient = recipient
 
-	function finishTestMail(ok, errorMessage){
-		let callback = root.sendTestMailQuery.callback
-		root.sendTestMailQuery.callback = null
-
-		if (callback){
-			callback(ok, ok ? "" : (errorMessage !== "" ? errorMessage : qsTr("Unable to send the test mail")))
+		if (sender.send(sender.input) === ""){
+			sender.destroy()
 		}
 	}
 
-	property GqlSdlRequestSender getServerSettingsQuery: GqlSdlRequestSender {
-		property var callback: null
-		property int generation: 0
+	// Called once per request; an answer of an earlier session is dropped
+	function finishTestMail(sender, ok, errorMessage){
+		let callback = sender.callback
+		sender.callback = null
 
-		permissionPath: root.permissionPath
-		gqlCommandId: ImtbaseServerSettingsSdlCommandIds.s_getServerSettings
-
-		sdlObjectComp: Component {
-			ParamsSet {
-				onFinished: {
-					if (root.getServerSettingsQuery.generation !== root.loadGeneration){
-						return
-					}
-
-					root.applyLoadedSettings(this.toJson())
-				}
-			}
+		if (sender.sessionId !== root.sessionId || !callback){
+			return
 		}
 
-		// Not shown: without the settings the server page is not offered
-		function onError(message, type){
-			console.warn("Unable to get the server settings:", message)
-			root.getServerSettingsQuery.finished(-1)
-		}
-
-		onFinished: {
-			if (root.getServerSettingsQuery.generation !== root.loadGeneration){
-				root.getServerSettingsQuery.callback = null
-				return
-			}
-
-			if (status < 0){
-				root.reset()
-			}
-
-			let callback = root.getServerSettingsQuery.callback
-			root.getServerSettingsQuery.callback = null
-			if (callback){
-				callback()
-			}
-		}
+		callback(ok, ok ? "" : (errorMessage !== "" ? errorMessage : qsTr("Unable to send the test mail")))
 	}
 
-	property SetServerSettingsInput setServerSettingsInput: SetServerSettingsInput {}
+	// Each request has its own sender, so a late answer is told from the answer of the next request
+	property Component getServerSettingsSenderComp: Component {
+		GqlSdlRequestSender {
+			id: getServerSettingsSender
 
-	property GqlSdlRequestSender setServerSettingsQuery: GqlSdlRequestSender {
-		property string errorMessage: ""
+			property int sessionId: 0
+			property var callback: null
 
-		permissionPath: root.permissionPath
-		requestType: 1
-		gqlCommandId: ImtbaseServerSettingsSdlCommandIds.s_setServerSettings
+			permissionPath: root.permissionPath
+			gqlCommandId: ImtbaseServerSettingsSdlCommandIds.s_getServerSettings
 
-		sdlObjectComp: Component {
-			SetServerSettingsPayload {
-				onFinished: {
-					if (m_ok){
-						root.continueSave()
-					}
-					else{
-						root.finishSave(false, "")
+			sdlObjectComp: Component {
+				ParamsSet {
+					onFinished: {
+						if (getServerSettingsSender.sessionId === root.sessionId){
+							root.applyLoadedSettings(this.toJson())
+						}
 					}
 				}
 			}
-		}
 
-		// The message goes to the callback, it is not shown here
-		function onError(message, type){
-			root.setServerSettingsQuery.errorMessage = message
-			root.setServerSettingsQuery.finished(-1)
-		}
+			// Not shown: without the settings the server page is not offered
+			function onError(message, type){
+				console.warn("Unable to get the server settings:", message)
+				getServerSettingsSender.finished(-1)
+			}
 
-		onFinished: {
-			if (status < 0){
-				root.finishSave(false, root.setServerSettingsQuery.errorMessage)
+			onFinished: {
+				let callback = getServerSettingsSender.callback
+				getServerSettingsSender.callback = null
+
+				if (getServerSettingsSender.sessionId === root.sessionId){
+					if (status < 0){
+						root.reset()
+					}
+
+					if (callback){
+						callback()
+					}
+				}
+
+				getServerSettingsSender.destroy()
 			}
 		}
 	}
 
-	property SendTestMailInput sendTestMailInput: SendTestMailInput {}
+	property Component setServerSettingsSenderComp: Component {
+		GqlSdlRequestSender {
+			id: setServerSettingsSender
 
-	property GqlSdlRequestSender sendTestMailQuery: GqlSdlRequestSender {
-		property var callback: null
-		property string errorMessage: ""
+			property var saveState: null
+			property string errorMessage: ""
+			property SetServerSettingsInput input: SetServerSettingsInput {}
 
-		permissionPath: root.permissionPath
-		requestType: 1
-		gqlCommandId: ImtbaseServerSettingsSdlCommandIds.s_sendTestMail
+			permissionPath: root.permissionPath
+			requestType: 1
+			gqlCommandId: ImtbaseServerSettingsSdlCommandIds.s_setServerSettings
 
-		sdlObjectComp: Component {
-			SendTestMailPayload {
-				onFinished: {
-					root.finishTestMail(m_ok, "")
+			sdlObjectComp: Component {
+				SetServerSettingsPayload {
+					onFinished: {
+						root.finishSection(setServerSettingsSender.saveState, m_ok, "")
+					}
 				}
 			}
-		}
 
-		// The message goes to the callback, it is not shown here
-		function onError(message, type){
-			root.sendTestMailQuery.errorMessage = message
-			root.sendTestMailQuery.finished(-1)
-		}
+			// The message goes to the callback, it is not shown here
+			function onError(message, type){
+				setServerSettingsSender.errorMessage = message
+				setServerSettingsSender.finished(-1)
+			}
 
-		onFinished: {
-			if (status < 0){
-				root.finishTestMail(false, root.sendTestMailQuery.errorMessage)
+			onFinished: {
+				if (status < 0){
+					root.finishSection(setServerSettingsSender.saveState, false, setServerSettingsSender.errorMessage)
+				}
+
+				setServerSettingsSender.destroy()
+			}
+		}
+	}
+
+	property Component sendTestMailSenderComp: Component {
+		GqlSdlRequestSender {
+			id: sendTestMailSender
+
+			property int sessionId: 0
+			property var callback: null
+			property string errorMessage: ""
+			property SendTestMailInput input: SendTestMailInput {}
+
+			permissionPath: root.permissionPath
+			requestType: 1
+			gqlCommandId: ImtbaseServerSettingsSdlCommandIds.s_sendTestMail
+
+			sdlObjectComp: Component {
+				SendTestMailPayload {
+					onFinished: {
+						root.finishTestMail(sendTestMailSender, m_ok, "")
+					}
+				}
+			}
+
+			// The message goes to the callback, it is not shown here
+			function onError(message, type){
+				sendTestMailSender.errorMessage = message
+				sendTestMailSender.finished(-1)
+			}
+
+			onFinished: {
+				if (status < 0){
+					root.finishTestMail(sendTestMailSender, false, sendTestMailSender.errorMessage)
+				}
+
+				sendTestMailSender.destroy()
 			}
 		}
 	}

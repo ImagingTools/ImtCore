@@ -12,19 +12,21 @@ Item {
 
 	property var mailSender: null
 	property bool sending: false
-	property bool failed: false
-	property string resultText: ""
+	// 0 - nothing sent yet, 1 - the server took the mail, 2 - refused (errorMessage)
+	property int resultState: 0
+	property string errorMessage: ""
 
 	function send(){
 		testMailPanel.sending = true
-		testMailPanel.resultText = ""
+		testMailPanel.resultState = 0
+		testMailPanel.errorMessage = ""
 		testMailPanel.mailSender.sendTestMail(recipientInput.text, testMailPanel.finishSending)
 	}
 
 	function finishSending(ok, errorMessage){
 		testMailPanel.sending = false
-		testMailPanel.failed = !ok
-		testMailPanel.resultText = ok ? qsTr("The test mail was sent") : errorMessage
+		testMailPanel.errorMessage = ok ? "" : errorMessage
+		testMailPanel.resultState = ok ? 1 : 2
 	}
 
 	Column {
@@ -63,15 +65,16 @@ Item {
 		Item {
 			width: content.width
 			height: resultTextItem.height + Style.marginL
-			visible: testMailPanel.resultText !== ""
+			visible: testMailPanel.resultState !== 0
 
 			Text {
 				id: resultTextItem
 				x: Style.marginL
 				width: content.width - 2 * Style.marginL
-				text: testMailPanel.resultText
+				// The server sends in the background: it says only that it took the mail, the delivery is in its log
+				text: testMailPanel.resultState === 1 ? qsTr("The server took the test mail and sends it now. Whether it was delivered is written in the log of the server") : testMailPanel.errorMessage
 				wrapMode: Text.WordWrap
-				color: testMailPanel.failed ? Style.errorTextColor : Style.textColor
+				color: testMailPanel.resultState === 2 ? Style.errorTextColor : Style.textColor
 				font.family: Style.fontFamily
 				font.pixelSize: Style.fontSizeM
 			}
