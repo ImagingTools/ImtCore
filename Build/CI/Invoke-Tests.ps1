@@ -19,44 +19,58 @@ New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
 
 $stopMessage = '<stop-collector>'
 
-# Writes what each connection to the pipe sends to its own file, until the stop message arrives
+# Writes what each connection to the pipe sends to its own file, until the stop message arrives.
+# The next instance waits before the current one is read: a class of a millisecond opens, writes and closes
+# the pipe before a wait started after the read would begin, and that wait then fails.
 $collectorScript = {
-    param($pipeName, $filePattern, $stopMessage)
-    $unlimited = [System.IO.Pipes.NamedPipeServerStream]::MaxAllowedServerInstances
-    $server = New-Object System.IO.Pipes.NamedPipeServerStream($pipeName, 'In', $unlimited)
+    param($pipeName, $filePattern, $stopMessage, $ready)
+    function New-Instance {
+        $server = New-Object System.IO.Pipes.NamedPipeServerStream($pipeName, 'In', -1, 'Byte', 'Asynchronous')
+        return [pscustomobject]@{ Server = $server; Connection = $server.WaitForConnectionAsync() }
+    }
+    $instance = New-Instance
+    $ready.Set()
     $index = 0
     while ($true) {
-        $server.WaitForConnection()
-        # The next class may open the pipe while this one is read
-        $next = New-Object System.IO.Pipes.NamedPipeServerStream($pipeName, 'In', $unlimited)
-        $text = (New-Object System.IO.StreamReader($server)).ReadToEnd()
-        $server.Dispose()
-        $server = $next
+        $current = $instance
+        $connected = $true
+        try {
+            $current.Connection.GetAwaiter().GetResult()
+        }
+        catch [System.IO.IOException] {
+            $connected = $false
+        }
+        $instance = New-Instance
+        $text = ''
+        if ($connected) {
+            $text = (New-Object System.IO.StreamReader($current.Server)).ReadToEnd()
+        }
+        else {
+            $text = '<the output of this class was lost: the pipe closed before it was accepted>'
+        }
+        $current.Server.Dispose()
         if ($text -eq $stopMessage) {
             break
         }
-        # Test-Path probes the pipe with an empty connection
         if ($text.Length -eq 0) {
             continue
         }
         $index++
         [System.IO.File]::WriteAllText(($filePattern -f $index), $text)
     }
-    $server.Dispose()
+    $instance.Server.Dispose()
 }
 
 function Start-PipeCollector([string] $PipeName, [string] $FilePattern) {
-    $shell = [powershell]::Create().AddScript($collectorScript).AddArgument($PipeName).AddArgument($FilePattern).AddArgument($stopMessage)
+    $ready = New-Object System.Threading.ManualResetEvent($false)
+    $shell = [powershell]::Create().AddScript($collectorScript).AddArgument($PipeName).AddArgument($FilePattern).AddArgument($stopMessage).AddArgument($ready)
     $collector = [pscustomobject]@{ Pipe = $PipeName; Shell = $shell; Handle = $shell.BeginInvoke() }
 
-    # The test executable must not open the pipe before it exists
-    $deadline = (Get-Date).AddSeconds(10)
-    while (-not (Test-Path "\\.\pipe\$PipeName")) {
-        if ((Get-Date) -gt $deadline) {
-            throw "Pipe $PipeName was not created: $($shell.Streams.Error)"
-        }
-        Start-Sleep -Milliseconds 50
+    # The test executable must not open the pipe before it waits for a connection
+    if (-not $ready.WaitOne(10000)) {
+        throw "Pipe $PipeName was not created: $($shell.Streams.Error)"
     }
+    $ready.Dispose()
     return $collector
 }
 
