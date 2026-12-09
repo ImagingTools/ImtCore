@@ -6,6 +6,7 @@
 #include <istd/TSingleFactory.h>
 #include <ilog/CMessageContainer.h>
 #include <iprm/CParamsSet.h>
+#include <iprm/CTextParam.h>
 #include <itest/CStandardTestExecutor.h>
 
 // ImtCore includes
@@ -124,6 +125,26 @@ void CFilterableCollectionWrapTest::SetOperationMakesNoSelectionTest()
 	ilog::CMessageContainer countLog;
 	QCOMPARE(m_collectionPtr->GetElementsCount(&params, &countLog), 0);
 	QCOMPARE(countLog.GetWorstCategory(), istd::IInformationProvider::IC_ERROR);
+}
+
+
+// A parameter of another type makes no selection: without its condition the selection would take all objects
+void CFilterableCollectionWrapTest::ParameterOfAnotherTypeMakesNoSelectionTest()
+{
+	const QByteArrayList paramIds = {
+				imtcol::IObjectIdFilter::PARAM_ID,
+				QByteArrayLiteral("ObjectTypeIdFilter"),
+				QByteArrayLiteral("ComplexFilter")};
+	for (const QByteArray& paramId : paramIds){
+		iprm::CTextParam textParam;
+		iprm::CParamsSet params;
+		params.SetEditableParameter(paramId, &textParam);
+
+		ilog::CMessageContainer log;
+		QVERIFY2(m_collectionPtr->GetElementIds(0, -1, &params, &log).isEmpty(), paramId.constData());
+		QVERIFY2(log.GetWorstCategory() == istd::IInformationProvider::IC_ERROR, paramId.constData());
+		QVERIFY2(m_collectionPtr->GetElementsCount(&params) == 0, paramId.constData());
+	}
 }
 
 

@@ -13,6 +13,7 @@
 // ImtCore includes
 #include <imtbase/IComplexCollectionFilter.h>
 #include <imtbase/IObjectCollectionIterator.h>
+#include <imtbase/imtbase.h>
 #include <imtcol/IDocumentCollectionFilter.h>
 #include <imtcol/IObjectIdFilter.h>
 #include <imtcol/IObjectTypeIdFilter.h>
@@ -49,7 +50,8 @@ protected:
 	/**
 		Tells whether a selection with \a selectionParams is made, and logs to \a logPtr why it is not. A selection with the
 		parameter of a set operation IDocumentCollectionFilter::SET_OPERATION_PARAM_ID is not made: the collection in memory
-		takes no set operations.
+		takes no set operations. A selection with a parameter of another type than the collection reads under its ID is not
+		made either: without its condition it would take more objects.
 	*/
 	bool IsSelectionMade(const iprm::IParamsSet& selectionParams, ilog::IMessageConsumer* logPtr) const;
 	virtual ICollectionInfo::Ids GetFilteredElementIds(const iprm::IParamsSet& filterParams) const;
@@ -221,7 +223,18 @@ imtbase::IObjectCollectionIterator* TFilterableCollectionWrap<Base>::CreateObjec
 template <class Base>
 bool TFilterableCollectionWrap<Base>::IsSelectionMade(const iprm::IParamsSet& selectionParams, ilog::IMessageConsumer* logPtr) const
 {
-	if (selectionParams.GetParameter(imtcol::IDocumentCollectionFilter::SET_OPERATION_PARAM_ID) == nullptr){
+	QString errorText;
+	if (selectionParams.GetParameter(imtcol::IDocumentCollectionFilter::SET_OPERATION_PARAM_ID) != nullptr){
+		errorText = QStringLiteral("The collection makes no set operation of the selection.");
+	}
+	else if (HasParameterOfAnotherType<imtcol::IObjectIdFilter>(selectionParams, imtcol::IObjectIdFilter::PARAM_ID)
+				|| HasParameterOfAnotherType<imtcol::IObjectTypeIdFilter>(selectionParams, QByteArrayLiteral("ObjectTypeIdFilter"))
+				|| HasParameterOfAnotherType<IComplexCollectionFilter>(selectionParams, QByteArrayLiteral("ComplexFilter")))
+	{
+		errorText = QStringLiteral("A selection parameter is of another type than the collection reads.");
+	}
+
+	if (errorText.isEmpty()){
 		return true;
 	}
 
@@ -229,7 +242,7 @@ bool TFilterableCollectionWrap<Base>::IsSelectionMade(const iprm::IParamsSet& se
 		logPtr->AddMessage(ilog::IMessageConsumer::MessagePtr(new ilog::CMessage(
 					istd::IInformationProvider::IC_ERROR,
 					0,
-					QStringLiteral("The collection makes no set operation of the selection."),
+					errorText,
 					QStringLiteral("TFilterableCollectionWrap"))));
 	}
 
