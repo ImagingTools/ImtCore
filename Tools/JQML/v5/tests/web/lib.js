@@ -31,9 +31,15 @@ function compilePage(documents){
         fs.writeFileSync(file, text)
     }
     let output = path.join(root, 'out')
-    let result = compile({ mode: 'js', entry: path.join(root, 'app', 'Main.qml'), output, name: 'index' })
+    let result = compile({ mode: 'js', entry: path.join(root, 'app', 'Main.qml'), output, name: 'index', config: documents['test.json'] ? path.join(root, 'app', 'test.json') : undefined })
     if(result.warnings.length) throw new Error(result.warnings.join('\n'))
     compile({ mode: 'html', output, name: 'index' })
+    for(let [name, data] of Object.entries(documents)){
+        if(!/\.(svg|png|jpe?g|gif|webp|ico|bmp|ttf|otf|woff2?)$/i.test(name)) continue
+        let destination = path.join(output, name)
+        fs.mkdirSync(path.dirname(destination), { recursive: true })
+        fs.writeFileSync(destination, data)
+    }
     return { dir: output, url: 'file://' + path.join(output, 'index.html'), dispose: () => fs.rmSync(root, { recursive: true, force: true }) }
 }
 

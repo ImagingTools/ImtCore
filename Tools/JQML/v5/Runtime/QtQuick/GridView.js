@@ -34,6 +34,7 @@ class GridView extends Item {
         this.$highlightAnimations = null
         this.$moveReason = MOVE_OTHER
         this.$internalMove = 0
+        this.$zeroArea = false
         this.$v[Item.CLIP] = false
         engine.scheduleComponentComplete(this)
     }
@@ -420,6 +421,14 @@ class GridView extends Item {
         const { vertical, cw, ch, perLine, along } = geometry
         const count = this.$v[GridView.COUNT]
         const current = this.$v[GridView.CURRENTINDEX]
+        const zeroArea = this.$v[Item.WIDTH] === 0 && this.$v[Item.HEIGHT] === 0
+        // Qt keeps the initial current delegate outside the visible range of a zero-area
+        // view, then creates the visible range separately when the view gets a size.
+        if(this.$zeroArea && !zeroArea){
+            const entry = this.$entries.get(current)
+            if(entry){ this.$entries.delete(current); this.$release(entry) }
+        }
+        this.$zeroArea = zeroArea
         const start = this.$contentPos(vertical ? 'y' : 'x')
         const end = start + this.$v[vertical ? Item.HEIGHT : Item.WIDTH]
         const buffer = Math.max(0, this.$v[GridView.CACHEBUFFER])
@@ -438,6 +447,9 @@ class GridView extends Item {
             this.$first = Math.min(count, Math.max(0, firstLine * perLine - leading))
             this.$end = Math.max(this.$first, Math.min(count, (lastLine + 1) * perLine + trailing))
         }
+        // A zero-area GridView can still keep its current item alive, but it has no
+        // items in its visible range (itemAtIndex must return null for that item).
+        if(zeroArea) this.$first = this.$end = 0
         for(const [index, entry] of this.$entries){
             if(index < count && (index === current || (index >= this.$first && index < this.$end))) continue
             this.$entries.delete(index)

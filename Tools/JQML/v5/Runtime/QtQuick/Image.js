@@ -32,12 +32,42 @@ function ownUrl(url){
     }
 }
 
+function svgSize(text){
+    let tag = /<svg\b([^>]*)>/i.exec(text)
+    if(!tag) return null
+    let attrs = tag[1]
+    // Keep browser intrinsic sizing whenever either explicit dimension is present; only viewBox-only SVGs
+    // use Qt's viewBox dimensions instead of the browser's default 300x150 intrinsic size.
+    if(/(?:^|\s)width\s*=/i.test(attrs) || /(?:^|\s)height\s*=/i.test(attrs)) return null
+    let viewBox = /(?:^|\s)viewBox\s*=\s*["']\s*[-+\d.eE]+[\s,]+[-+\d.eE]+[\s,]+([-+\d.eE]+)[\s,]+([-+\d.eE]+)\s*["']/i.exec(attrs)
+    if(!viewBox) return null
+    let width = Number(viewBox[1]), height = Number(viewBox[2])
+    return Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0 ? { width, height } : null
+}
+
+function svgDataSize(url){
+    let data = /^data:image\/svg\+xml([^,]*),(.*)$/is.exec(String(url))
+    if(!data) return null
+    try {
+        let text
+        if(/;base64/i.test(data[1])){
+            let binary = globalThis.atob(decodeURIComponent(data[2]))
+            let bytes = new Uint8Array(binary.length)
+            for(let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+            text = new TextDecoder().decode(bytes)
+        } else text = decodeURIComponent(data[2])
+        return svgSize(text)
+    } catch(error) {
+        return null
+    }
+}
+
 // loads url into an image element and reads its size; the blob of an own url is read first and the element shows it
 function readImage(url, done){
     let Native = nativeImage()
-    let decode = (src, paint) => {
+    let decode = (src, paint, intrinsic = null) => {
         let loader = new Native()
-        loader.onload = () => done({ width: loader.naturalWidth, height: loader.naturalHeight }, paint)
+        loader.onload = () => done(intrinsic || { width: loader.naturalWidth, height: loader.naturalHeight }, paint)
         loader.onerror = () => {
             if(paint !== url) globalThis.URL.revokeObjectURL(paint)
             done(null, url)
@@ -45,13 +75,15 @@ function readImage(url, done){
         loader.src = src
     }
     let own = ownUrl(url)
-    if(!own) return decode(url, url)
+    if(!own) return decode(url, url, svgDataSize(url))
     globalThis.fetch(own).then((response) => {
         if(!response.ok) throw new Error(String(response.status))
         return response.blob()
     }).then((blob) => {
         let paint = globalThis.URL.createObjectURL(blob)
-        decode(paint, paint)
+        if(typeof blob.text === 'function' && (/\.svgz?($|[?#])/i.test(url) || /image\/svg\+xml/i.test(blob.type))){
+            blob.text().then(text => decode(paint, paint, svgSize(text)), () => decode(paint, paint))
+        } else decode(paint, paint)
     }, () => done(null, url))
 }
 

@@ -4,6 +4,9 @@
 // A case that imports QtTest is a TestCase run by qmltestrunner in Qt (its pointer and key events are real): its
 // console.log lines (QDEBUG) and its failures ("FAIL <test>") are compared; v5 runs it with the root in the pointer scene.
 // QtQuick.Controls is the Basic style in v5: Qt runs with QT_QUICK_CONTROLS_STYLE=Basic (not the style of the platform).
+// test.json may declare dirs (QML module import roots) and browser:true (Canvas/images/font metrics require
+// Playwright, selected by JQML_PLAYWRIGHT). Browser cases are explicitly skipped when Playwright is unavailable.
+// DIFF_DIAGNOSTICS=stderr compares console traces while leaving intentional runtime diagnostics on stderr.
 // Exit code 1 when a case differs.
 const fs = require('fs')
 const os = require('os')
@@ -52,10 +55,23 @@ function caseDocuments(file){
         for(let name of fs.readdirSync(dir)){
             let full = path.join(dir, name)
             if(fs.statSync(full).isDirectory()) add(full, prefix + name + '/')
-            else documents[prefix + name] = fs.readFileSync(full, 'utf8')
+            else documents[prefix + name] = fs.readFileSync(full, /\.(png|jpe?g|gif|webp|ico|bmp|ttf|otf|woff2?)$/i.test(name) ? undefined : 'utf8')
         }
     }
     add(path.dirname(file), '')
+    return documents
+}
+
+function compilerDocuments(file){
+    let documents = caseDocuments(file)
+    if(documents['test.json']){
+        let config = JSON.parse(documents['test.json'])
+        config.dirs = (config.dirs || []).flatMap(dir => {
+            let prefix = dir === '.' ? '' : dir.replace(/^\.\//, '').replace(/\/$/, '') + '/'
+            return [dir].concat(Object.keys(documents).filter(name => name.startsWith(prefix) && name.endsWith('/qmldir')).map(name => name.slice(0, -7)))
+        })
+        documents['test.json'] = JSON.stringify(config)
+    }
     return documents
 }
 
@@ -78,14 +94,18 @@ async function v5Lines(file){
     let testCase = isTestCase(file)
     // a failure of a TestCase: "FAIL!  : <test> message"
     let error = (...a) => {
+        if(process.env.DIFF_DIAGNOSTICS === 'stderr' && text(a).startsWith('JQML:')){
+            process.stderr.write(text(a) + '\n')
+            return
+        }
         let fail = testCase && /^FAIL!  : (\w+)/.exec(text(a))
         lines.push(fail ? 'FAIL ' + fail[1] : 'ERROR ' + text(a))
         // DIFF_VERBOSE=1: the message of a failure too
         if(fail && process.env.DIFF_VERBOSE) lines.push('  ' + text(a))
     }
     let consoleOf = { log: (...a) => lines.push(text(a)), info(){}, debug(){}, warn(){}, error }
-    let documents = caseDocuments(file)
-    let app = compileQml(documents, { allowWarnings: true })
+    let documents = compilerDocuments(file)
+    let app = compileQml(documents, { allowWarnings: true, config: documents['test.json'] ? 'test.json' : undefined })
     // the platform Qt runs on (offscreen): its navigator for the focus policies of macOS, no hover effects (no mouse)
     let globals = { navigator: { platform: process.platform === 'darwin' ? 'MacIntel' : process.platform === 'win32' ? 'Win32' : 'Linux x86_64', language: 'en-US' } }
     let beforeMount = (JQ, context) => {
@@ -105,13 +125,13 @@ async function v5Lines(file){
         top.height = root.height
     })
     // the qml tool shows the root in a window and activates it (a TestCase does it itself, as qmltestrunner)
-    if(!testCase && JQ.keys && !JQ.keys.agent.root){
+    if(!testCase && !context.__jqmlQuit && JQ.keys && !JQ.keys.agent.root){
         JQ.keys.agent.root = top
         top.$isFocusScope = true
         JQ.batch(() => JQ.keys.activateWindow())
     }
+    JQ.mouse.scene.roots = [top]
     if(testCase){
-        JQ.mouse.scene.roots = [top]
         let visit = (obj) => {
             if(obj instanceof JQ.types.TestCase) tests.push(obj)
             for(let child of obj.$children || []) visit(child)
@@ -121,9 +141,16 @@ async function v5Lines(file){
     let done = () => context.__jqmlQuit || (testCase && tests.every(t => t.completed))
     let start = Date.now()
     while(!done() && Date.now() - start < 30000) await new Promise((resolve) => setTimeout(resolve, 5))
-    if(testCase) JQ.mouse.scene.roots = []
+    JQ.mouse.scene.roots = []
     dispose()
     return lines
+}
+
+function importArguments(file){
+    let config = path.join(path.dirname(file), 'test.json')
+    if(!fs.existsSync(config)) return ''
+    let dirs = JSON.parse(fs.readFileSync(config, 'utf8')).dirs || []
+    return dirs.map(dir => '-I "' + path.resolve(path.dirname(file), dir) + '"').join(' ')
 }
 
 async function main(){
@@ -137,10 +164,16 @@ async function main(){
     files = files.map(caseFile)
     let failed = 0
     for(let file of files){
+        let configFile = path.join(path.dirname(file), 'test.json')
+        let browserCase = fs.existsSync(configFile) && JSON.parse(fs.readFileSync(configFile, 'utf8')).browser
+        if(browserCase && !require('../web/lib').playwright()){
+            console.log('SKIP    ' + path.basename(path.dirname(file)) + ' (Playwright required)')
+            continue
+        }
         let qtOut = isTestCase(file) ? qtTestLines(file)
-            : execFileSync('/bin/sh', ['-c', `"${qmlTool()}" -platform offscreen "${file}" 2>&1 || true`], { encoding: 'utf8', timeout: 30000, env: QT_ENV })
+            : execFileSync('/bin/sh', ['-c', `"${qmlTool()}" -platform offscreen ${importArguments(file)} "${file}" 2>&1 || true`], { encoding: 'utf8', timeout: 30000, env: QT_ENV })
                 .split('\n').filter(l => l.startsWith('qml: ')).map(l => l.slice(5))
-        let v5 = await v5Lines(file)
+        let v5 = (process.env.DIFF_BROWSER || browserCase) ? await require('./browser')(compilerDocuments(file)) : await v5Lines(file)
         // DIFF_DUMP=<dir>: the lines of both, <case>.qt.txt and <case>.v5.txt, for a diff tool
         if(process.env.DIFF_DUMP){
             let base = path.join(process.env.DIFF_DUMP, path.basename(file, '.qml'))

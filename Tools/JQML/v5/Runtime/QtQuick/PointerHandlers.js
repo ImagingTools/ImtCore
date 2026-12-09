@@ -360,6 +360,7 @@ class WheelHandler extends PointerHandler {
 const HORIZONTAL = 0x1     // Qt.Horizontal
 defineType(WheelHandler, {
     props: {
+        acceptedButtons: { kind: 'int', initial: 1 },
         orientation: { kind: 'int', initial: 0x2 },
         invertible: { kind: 'bool', initial: true },
         activeTimeout: { kind: 'real', initial: 0.1 },

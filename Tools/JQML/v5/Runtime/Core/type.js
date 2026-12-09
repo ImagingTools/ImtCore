@@ -12,6 +12,7 @@ class TypeInfo {
         this.handlers = base ? base.handlers.slice() : []
         this.signalArgs = base ? base.signalArgs.slice() : []
         this.initial = base ? base.initial.slice() : []
+        this.initialFactories = base ? base.initialFactories.slice() : []
         this.groups = base ? base.groups.slice() : []   // ids of the grouped properties
         this.varIds = base ? base.varIds.slice() : []   // ids of the guarded properties (QtObject guards)
     }
@@ -144,6 +145,7 @@ function defineType(Class, spec = {}){
         type.props.push(prop)
         type.propByName.set(name, prop)
         type.initial.push(isGroup ? null : ('initial' in def ? def.initial : kind.initial))
+        if(kind && kind.create) type.initialFactories.push([id, kind.create])
         if(isGroup) type.groups.push(id)
         if(prop.guarded) type.varIds.push(id)
 

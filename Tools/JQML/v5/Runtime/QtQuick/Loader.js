@@ -75,18 +75,29 @@ class Loader extends Item {
         for(let link of this.$sizeLinks || []) engine.unsubscribe(link)
         this.$sizeLinks = []
         if(!(item instanceof Item)) return
-        let explicitWidth = this.$explicit & 1, explicitHeight = this.$explicit & 2
-        if(explicitWidth) item.width = this.width
-        else this.$write(Item.IMPLICITWIDTH, item.width)
-        if(explicitHeight) item.height = this.height
-        else this.$write(Item.IMPLICITHEIGHT, item.height)
+        const explicitWidth = () => {
+            if(this.$explicit & 1){
+                item.width = this.width
+                this.$write(Item.IMPLICITWIDTH, 0)
+            } else this.$write(Item.IMPLICITWIDTH, item.width)
+        }
+        const explicitHeight = () => {
+            if(this.$explicit & 2){
+                item.height = this.height
+                this.$write(Item.IMPLICITHEIGHT, 0)
+            } else this.$write(Item.IMPLICITHEIGHT, item.height)
+        }
+        const implicitWidth = () => { if(!(this.$explicit & 1)) this.$write(Item.IMPLICITWIDTH, item.width) }
+        const implicitHeight = () => { if(!(this.$explicit & 2)) this.$write(Item.IMPLICITHEIGHT, item.height) }
+        if(this.$explicit & 1) explicitWidth()
+        else implicitWidth()
+        if(this.$explicit & 2) explicitHeight()
+        else implicitHeight()
         let geometry = engine.PRIORITY_GEOMETRY
-        this.$sizeLinks.push(explicitWidth
-            ? engine.connect(this, Item.$type.props[Item.WIDTH].signal, () => { item.width = this.width }, null, geometry)
-            : engine.connect(item, Item.$type.props[Item.WIDTH].signal, () => this.$write(Item.IMPLICITWIDTH, item.width), null, geometry))
-        this.$sizeLinks.push(explicitHeight
-            ? engine.connect(this, Item.$type.props[Item.HEIGHT].signal, () => { item.height = this.height }, null, geometry)
-            : engine.connect(item, Item.$type.props[Item.HEIGHT].signal, () => this.$write(Item.IMPLICITHEIGHT, item.height), null, geometry))
+        this.$sizeLinks.push(engine.connect(this, Item.$type.props[Item.WIDTH].signal, explicitWidth, null, geometry))
+        this.$sizeLinks.push(engine.connect(item, Item.$type.props[Item.WIDTH].signal, implicitWidth, null, geometry))
+        this.$sizeLinks.push(engine.connect(this, Item.$type.props[Item.HEIGHT].signal, explicitHeight, null, geometry))
+        this.$sizeLinks.push(engine.connect(item, Item.$type.props[Item.HEIGHT].signal, implicitHeight, null, geometry))
     }
 
     $load(){

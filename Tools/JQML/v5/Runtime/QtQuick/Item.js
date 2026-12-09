@@ -158,11 +158,11 @@ class Item extends QtObject {
         // QQuickItemPrivate::addChild / removeChild
         if(old instanceof Item){
             old.$paintOrder = null
-            engine.emit(old, Item.SIGNAL_childrenChanged)
+            if(!this.$initialParentChange) engine.emit(old, Item.SIGNAL_childrenChanged)
         }
         if(parent instanceof Item){
             parent.$paintOrder = null
-            engine.emit(parent, Item.SIGNAL_childrenChanged)
+            if(!this.$initialParentChange) engine.emit(parent, Item.SIGNAL_childrenChanged)
             // a parent that takes its children elsewhere (Pane: its contentItem, Container: its contentModel)
             if(parent.$childAdded) parent.$childAdded(this)
         } else if(parent && parent.$childAdded){
@@ -665,6 +665,14 @@ class Anchors extends GroupObject {
     // QQuickAnchors::setLeftMargin.
     $write(id, value){
         let prop = Anchors.$type.props[id]
+        if(LINE_AXES[prop.name] && value){
+            let owner = this.$owner
+            let target = value instanceof AnchorLine ? value.item : value
+            if(!(target instanceof Item) || target === owner || (target !== owner.$parent && target.$parent !== owner.$parent)){
+                console.warn('Cannot anchor to an item that is not a parent or sibling')
+                return
+            }
+        }
         let bit = EXPLICIT_BITS[prop.name]
         // undefined resets a margin (QQuickAnchors::resetLeftMargin): it follows margins again
         if(bit && value === undefined){

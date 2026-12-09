@@ -22,6 +22,16 @@ function capitalize(text, mode){
 
 const ELIDE_LEFT = 0, ELIDE_RIGHT = 1, ELIDE_MIDDLE = 2, ELIDE_NONE = 3
 const ELLIPSIS = '…'
+// Qt's QTextDocument font-size levels for <font size="1"> through <font size="7">.
+const RICH_HEADINGS = {
+    H1: { level: 6, top: 18, bottom: 12 }, H2: { level: 5, top: 16, bottom: 12 },
+    H3: { level: 4, top: 14, bottom: 12 }, H4: { level: 3, top: 12, bottom: 12 },
+    H5: { level: 2, top: 12, bottom: 12 }, H6: { level: 3, top: 0, bottom: 0 },
+}
+const RICH_FLOW_BLOCKS = new Set(['DIV', 'CENTER', 'P', 'PRE', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'TABLE', 'HR', 'DL', 'DT', 'DD', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6'])
+const RICH_FLOW_SELECTOR = Array.from(RICH_FLOW_BLOCKS).join(',')
+const RICH_BLOCKS = new Set(['P', 'PRE', 'UL', 'OL', 'BLOCKQUOTE'])
+const RICH_SIZE_FACTORS = [0, 0.7, 0.8, 1, 1.2, 1.5, 2, 2.4]
 
 // the longest form of line with an ellipsis that fits width
 function elide(line, mode, width, font){
@@ -112,16 +122,16 @@ function safeStyle(value){
 }
 
 // the subset of HTML Qt renders, without scripts, handlers, unsafe urls or css that loads or covers the page
-function sanitize(html){
+function sanitize(html, baseSize = 12, richBlocks = false){
     let template = document.createElement('template')
     template.innerHTML = html
-    let walk = (node) => {
+    let walk = (node, parentLevel = 3) => {
         for(let child of Array.from(node.childNodes)){
             if(child.nodeType === 1){
                 if(!RICH_TAGS.has(child.tagName)){
                     if(child.tagName === 'SCRIPT' || child.tagName === 'STYLE') child.remove()
                     else {
-                        walk(child)
+                        walk(child, parentLevel)
                         child.replaceWith(...child.childNodes)
                     }
                     continue
@@ -131,14 +141,54 @@ function sanitize(html){
                     if(!RICH_ATTRIBUTES.has(name) || ((name === 'href' || name === 'src') && !safeUrl(attr.value, name === 'src'))) child.removeAttribute(attr.name)
                     else if(name === 'style') child.setAttribute(attr.name, safeStyle(attr.value))
                 }
+                let heading = RICH_HEADINGS[child.tagName]
+                let level = heading ? heading.level : parentLevel
+                if(heading && !child.style.fontSize) child.style.fontSize = baseSize * RICH_SIZE_FACTORS[level] + 'px'
+                if(richBlocks && (heading || RICH_BLOCKS.has(child.tagName))){
+                    if(!child.style.marginTop) child.style.marginTop = (heading ? heading.top : 12) + 'px'
+                    if(!child.style.marginBottom) child.style.marginBottom = (heading ? heading.bottom : 12) + 'px'
+                }
+                if(child.tagName === 'FONT' && child.hasAttribute('size')){
+                    let size = child.getAttribute('size').trim()
+                    let offset = parseInt(size, 10)
+                    if(Number.isFinite(offset)){
+                        level = Math.max(1, Math.min(7, /^[+-]/.test(size) ? parentLevel + offset : offset))
+                        child.style.fontSize = baseSize * RICH_SIZE_FACTORS[level] + 'px'
+                    }
+                    child.removeAttribute('size')
+                }
                 if(child.tagName === 'A') child.style.pointerEvents = 'auto'
-                walk(child)
+                if(richBlocks && child.tagName === 'DIV' && !child.style.cssText && !child.querySelector(RICH_FLOW_SELECTOR)){
+                    // QTextDocument starts a block at <div>, while text after </div> continues that block.
+                    let following = child.nextSibling
+                    while(following && !(following.nodeType === 1 && RICH_FLOW_BLOCKS.has(following.tagName))){
+                        let next = following.nextSibling
+                        child.appendChild(following)
+                        following = next
+                    }
+                }
+                walk(child, level)
             } else if(child.nodeType !== 3){
                 child.remove()
             }
         }
     }
     walk(template.content)
+    if(richBlocks){
+        // QTextDocument omits the outer block margins and collapses adjacent block margins.
+        for(let edge of ['first', 'last']){
+            let node = template.content
+            while(node){
+                let children = Array.from(node.childNodes).filter(child => child.nodeType !== 3 || child.textContent.trim())
+                node = edge === 'first' ? children[0] : children[children.length - 1]
+                if(!node || node.nodeType !== 1) break
+                if(RICH_HEADINGS[node.tagName] || RICH_BLOCKS.has(node.tagName)){
+                    node.style[edge === 'first' ? 'marginTop' : 'marginBottom'] = '0px'
+                }
+                if(!['DIV', 'CENTER', 'BLOCKQUOTE', 'UL', 'OL', 'LI'].includes(node.tagName)) break
+            }
+        }
+    }
     return template.content
 }
 
@@ -270,7 +320,7 @@ class Text extends Item {
         let height = (layout.rich ? layout.implicitHeight : textHeight) + layout.top + layout.bottom
         this.$write(Item.IMPLICITWIDTH, Math.ceil(width))
         this.$write(Item.IMPLICITHEIGHT, layout.rich ? height : Math.ceil(height))
-        let contentWidth = layout.rich ? layout.naturalWidth : layout.contentWidth
+        let contentWidth = layout.contentWidth
         let contentHeight = layout.rich ? layout.naturalHeight : layout.contentHeight
         this.$write(Text.CONTENTWIDTH, contentWidth)
         this.$write(Text.CONTENTHEIGHT, contentHeight)
@@ -278,7 +328,7 @@ class Text extends Item {
         this.$write(Text.PAINTEDHEIGHT, contentHeight)
         // QQuickTextPrivate::updateBaselineOffset: the first line's ascent below the top padding
         this.$write(Item.BASELINEOFFSET, layout.top + measure('M', this.$font()).ascent)
-        this.$write(Text.LINECOUNT, layout.rich ? 1 : layout.lines.length)
+        this.$write(Text.LINECOUNT, layout.rich ? (v[Text.TEXTFORMAT] === Text.RichText ? 1 : layout.lineCount) : layout.lines.length)
         this.$write(Text.TRUNCATED, !!layout.truncated)
     }
 
@@ -286,24 +336,57 @@ class Text extends Item {
         if(typeof document === 'undefined'){
             layout.naturalWidth = layout.text.length * 7
             layout.naturalHeight = layout.implicitHeight = layout.lh
+            layout.contentWidth = (this.$explicit & 1) && this.$v[Text.TEXTFORMAT] === Text.RichText
+                ? Math.max(0, this.$v[Item.WIDTH] - layout.left - layout.right, layout.naturalWidth)
+                : layout.naturalWidth
+            layout.lineCount = 1
             return
         }
-        let probe = document.createElement('div')
-        probe.className = 'jq2-text-inner'
-        probe.style.cssText = 'position:absolute;visibility:hidden;left:-10000px;top:0;white-space:' + (this.$v[Text.WRAPMODE] !== NOWRAP && (this.$explicit & 1) ? 'normal' : 'nowrap') + ';'
-        this.$styleFont(probe.style, this.$font(), layout.lh)
-        if((this.$explicit & 1) && this.$v[Text.WRAPMODE] !== NOWRAP) probe.style.width = Math.max(0, this.$v[Item.WIDTH] - layout.left - layout.right) + 'px'
-        probe.appendChild(sanitize(layout.text))
-        document.body.appendChild(probe)
-        layout.naturalWidth = Math.ceil(probe.scrollWidth)
+        const wrapping = this.$v[Text.WRAPMODE] !== NOWRAP && (this.$explicit & 1)
+        const width = Math.max(0, this.$v[Item.WIDTH] - layout.left - layout.right)
+        const makeProbe = (wrap) => {
+            let probe = document.createElement('div')
+            probe.className = 'jq2-text-inner'
+            probe.style.cssText = 'position:absolute;display:inline-block;box-sizing:content-box;visibility:hidden;left:-10000px;top:0;white-space:' + (wrap ? 'normal' : 'nowrap') + ';'
+            this.$styleFont(probe.style, this.$font(), layout.lh)
+            probe.style.width = wrap ? width + 'px' : 'max-content'
+            probe.appendChild(sanitize(layout.text, this.$font().pixelSize || 12, this.$v[Text.TEXTFORMAT] === Text.RichText))
+            document.body.appendChild(probe)
+            return probe
+        }
+        let natural = makeProbe(false)
+        let probe = wrapping ? makeProbe(true) : natural
+        layout.naturalWidth = Math.ceil(natural.scrollWidth)
+        layout.contentWidth = layout.naturalWidth
+        if(this.$explicit & 1){
+            if(this.$v[Text.TEXTFORMAT] === Text.RichText) layout.contentWidth = Math.max(width, Math.ceil(probe.scrollWidth))
+            else if(wrapping){
+                let walker = document.createTreeWalker(probe, NodeFilter.SHOW_TEXT)
+                let left = Infinity, right = -Infinity, node
+                let textRange = document.createRange()
+                while((node = walker.nextNode())){
+                    textRange.selectNodeContents(node)
+                    for(let rect of textRange.getClientRects()){
+                        left = Math.min(left, rect.left)
+                        right = Math.max(right, rect.right)
+                    }
+                }
+                layout.contentWidth = right >= left ? Math.ceil(right - left) : 0
+            }
+        }
         layout.naturalHeight = layout.implicitHeight = Math.ceil(probe.scrollHeight)
+        let range = document.createRange()
+        range.selectNodeContents(probe)
+        let lines = new Set(Array.from(range.getClientRects(), rect => Math.round(rect.top * 10) / 10))
+        layout.lineCount = Math.max(1, lines.size)
         // a QTextDocument with a line height: each line is the height in QFixed (1/64), and the last one does not count its extra space
         if(this.$v[Text.LINEHEIGHTMODE] !== 0 || this.$v[Text.LINEHEIGHT] !== 1){
             let span = Math.floor(layout.lh * 64) / 64
             layout.naturalHeight = Math.max(1, Math.round(probe.scrollHeight / layout.lh)) * span
             layout.implicitHeight = layout.naturalHeight - Math.floor(span - measure('M', this.$font()).height)
         }
-        probe.remove()
+        if(probe !== natural) probe.remove()
+        natural.remove()
     }
 
     $styleFont(s, font, lh){
@@ -350,7 +433,7 @@ class Text extends Item {
                 let inner = this.$text
                 if(layout.rich){
                     inner.style.whiteSpace = v[Text.WRAPMODE] !== NOWRAP && (this.$explicit & 1) ? 'normal' : 'nowrap'
-                    inner.replaceChildren(sanitize(layout.text))
+                    inner.replaceChildren(sanitize(layout.text, this.$font().pixelSize || 12, this.$v[Text.TEXTFORMAT] === Text.RichText))
                     // a link is drawn in linkColor, unless its HTML gives it a color (QQuickTextDocumentWithImageResources)
                     for(let link of inner.querySelectorAll('a[href]')){
                         if(!link.style.color) link.style.color = toCss(v[Text.LINKCOLOR])
