@@ -32,6 +32,8 @@
 #include <imtauth/CUserVerification.h>
 #include <imtauth/CUserVerificationControllerComp.h>
 #include <imtauth/IPasswordHashStore.h>
+#include <imtauth/ISecurityAuditLog.h>
+#include <imtauth/SecurityAudit.h>
 #include <imtauth/IUserVerificationCodeSender.h>
 #include <imtauth/UserIdentifiers.h>
 #include <imtauthgql/CUserCollectionControllerComp.h>
@@ -229,6 +231,39 @@ public:
 /**
 	The controller with its request handlers callable from the test.
 */
+// Keeps the reported security events
+class CRecordingAuditLogComp:
+			public icomp::CComponentBase,
+			virtual public imtauth::ISecurityAuditLog
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CRecordingAuditLogComp);
+		I_REGISTER_INTERFACE(imtauth::ISecurityAuditLog);
+	I_END_COMPONENT;
+
+	virtual void ReportSecurityEvent(const Event& event) const override
+	{
+		m_events.append(event);
+	}
+
+	QList<Event> EventsOf(const QByteArray& eventId) const
+	{
+		QList<Event> retVal;
+		for (const Event& event : m_events){
+			if (event.eventId == eventId){
+				retVal.append(event);
+			}
+		}
+
+		return retVal;
+	}
+
+	mutable QList<Event> m_events;
+};
+
+
 class CTestUserControllerComp: public imtauthgql::CUserControllerComp
 {
 public:
@@ -244,6 +279,8 @@ public:
 	using BaseClass::OnGetUserObjectId;
 	using BaseClass::OnRegisterUser;
 	using BaseClass::OnConfirmRegistration;
+	using BaseClass::OnCheckSuperuserExists;
+	using BaseClass::OnCreateSuperuser;
 };
 
 
@@ -583,6 +620,8 @@ public:
 		controller->SetRef("SessionCollection", sessions);
 		controller->SetRef("RegistrationCodeSender", registrationCodeSender);
 		controller->SetRef("RegistrationNoticeSender", noticeSender);
+		audit->InitComponent();
+		controller->SetRef("SecurityAuditLog", audit);
 
 		controller->InitComponent();
 	}
@@ -833,6 +872,34 @@ public:
 	icomp::TSimSharedComponentPtr<CTestCodeSenderComp> registrationCodeSender;
 	icomp::TSimSharedComponentPtr<CTestCodeSenderComp> noticeSender;
 	icomp::TSimSharedComponentPtr<CTestUserControllerComp> controller;
+	icomp::TSimSharedComponentPtr<CRecordingAuditLogComp> audit;
+
+	sdl::V1_0::imtauth::ExistsStatus CheckSuperuserExists()
+	{
+		imtgql::CGqlParamObject input;
+		imtgql::CGqlRequest request;
+		SetupRequest(request, "CheckSuperuserExists", input);
+		QString errorMessage;
+		const sdl::V1_0::imtauth::CCheckSuperuserExistsGqlRequest checkRequest(request, false);
+		const sdl::V1_0::imtauth::CCheckSuperuserPayload payload = controller->OnCheckSuperuserExists(checkRequest, request, errorMessage);
+
+		return payload.status.has_value() ? *payload.status : sdl::V1_0::imtauth::ExistsStatus::UNKNOWN;
+	}
+
+	bool CreateSuperuser(const QString& mail, const QString& password)
+	{
+		imtgql::CGqlParamObject input;
+		input.InsertParam("name", QVariant(QStringLiteral("Administrator")));
+		input.InsertParam("mail", QVariant(mail));
+		input.InsertParam("password", QVariant(password));
+		imtgql::CGqlRequest request;
+		SetupRequest(request, "CreateSuperuser", input);
+		QString errorMessage;
+		const sdl::V1_0::imtauth::CCreateSuperuserGqlRequest createRequest(request, false);
+		const sdl::V1_0::imtauth::CCreateSuperuserPayload payload = controller->OnCreateSuperuser(createRequest, request, errorMessage);
+
+		return payload.success.has_value() && *payload.success;
+	}
 
 private:
 	void SetupRequest(
@@ -1568,6 +1635,52 @@ void CUserControllerTest::testRemoveUsers_RefusedWhenTheirOrganizationsCannotBeR
 
 	// The creator who does not own the organization is removed
 	QVERIFY2(fixture.RemoveUsers({userId}, errorMessage), qPrintable(errorMessage));
+}
+
+
+void CUserControllerTest::testSetup_MissingSuperuserIsReportedOnce()
+{
+	CFixture fixture;
+	namespace Events = imtauth::SecurityAuditEvents;
+
+	// Every client asks at its start; the missing superuser is one event, a warning
+	QCOMPARE(fixture.CheckSuperuserExists(), sdl::V1_0::imtauth::ExistsStatus::NOT_EXISTS);
+	QCOMPARE(fixture.CheckSuperuserExists(), sdl::V1_0::imtauth::ExistsStatus::NOT_EXISTS);
+	const QList<imtauth::ISecurityAuditLog::Event> required = fixture.audit->EventsOf(Events::s_setupRequired);
+	QCOMPARE(required.size(), 1);
+	QCOMPARE(required[0].subjectId, imtauth::s_superuserLogin);
+	QCOMPARE(imtauth::GetSecurityEventSeverity(required[0]), imtauth::ISecurityAuditLog::S_WARNING);
+
+	QVERIFY(fixture.CreateSuperuser(QStringLiteral("admin@test.local"), QStringLiteral("Super_Pass_1")));
+	QCOMPARE(fixture.CheckSuperuserExists(), sdl::V1_0::imtauth::ExistsStatus::EXISTS);
+	QCOMPARE(fixture.audit->EventsOf(Events::s_setupRequired).size(), 1);
+}
+
+
+void CUserControllerTest::testSetup_RefusedSuperuserCreationIsReported()
+{
+	CFixture fixture;
+	namespace Events = imtauth::SecurityAuditEvents;
+
+	// Refused input: a failure that names the reason, never the password or the e-mail
+	QVERIFY(!fixture.CreateSuperuser(QStringLiteral("admin@test.local"), QString()));
+	QList<imtauth::ISecurityAuditLog::Event> refused = fixture.audit->EventsOf(Events::s_superuserSetup);
+	QCOMPARE(refused.size(), 1);
+	QCOMPARE(refused[0].outcome, imtauth::ISecurityAuditLog::O_FAILURE);
+	QVERIFY(refused[0].actorId.isEmpty());
+	QVERIFY(!refused[0].details.contains(QStringLiteral("admin@test.local")));
+
+	// The superuser itself is a created user, as before
+	QVERIFY(fixture.CreateSuperuser(QStringLiteral("admin@test.local"), QStringLiteral("Super_Pass_1")));
+	QCOMPARE(fixture.audit->EventsOf(Events::s_userCreated).size(), 1);
+	QCOMPARE(fixture.audit->EventsOf(Events::s_superuserSetup).size(), 1);
+
+	// A second attempt on a server that is set up is refused and recorded
+	QVERIFY(!fixture.CreateSuperuser(QStringLiteral("other@test.local"), QStringLiteral("Other_Pass_1")));
+	refused = fixture.audit->EventsOf(Events::s_superuserSetup);
+	QCOMPARE(refused.size(), 2);
+	QCOMPARE(refused[1].details, QStringLiteral("Superuser already exists"));
+	QCOMPARE(fixture.CountUsers(imtauth::s_superuserLogin), 1);
 }
 
 

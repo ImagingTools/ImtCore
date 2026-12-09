@@ -640,8 +640,24 @@ sdl::V1_0::imtauth::CCheckSuperuserPayload CUserControllerComp::OnCheckSuperuser
 	imtauth::IUserInfoSharedPtr userInfoPtr = GetUserInfoByLogin(imtauth::s_superuserLogin);
 	if (!userInfoPtr.IsValid()){
 		response.status = sdl::V1_0::imtauth::ExistsStatus::NOT_EXISTS;
+
+		// Until the superuser exists, whoever reaches the server first can create it: reported once, not at every check
+		if (m_isSetupRequiredReported.testAndSetOrdered(0, 1)){
+			imtauth::ReportSecurityEvent(
+						m_securityAuditLogCompPtr.GetPtr(),
+						imtauth::SecurityAuditEvents::s_setupRequired,
+						imtauth::ISecurityAuditLog::O_SUCCESS,
+						QByteArray(),
+						imtauth::s_superuserLogin,
+						QStringLiteral("No superuser exists"),
+						QByteArray(),
+						imtauth::ISecurityAuditLog::S_WARNING);
+		}
+
 		return retVal;
 	}
+
+	m_isSetupRequiredReported.storeRelease(0);
 
 	response.status = sdl::V1_0::imtauth::ExistsStatus::EXISTS;
 
@@ -672,10 +688,22 @@ sdl::V1_0::imtauth::CCreateSuperuserPayload CUserControllerComp::OnCreateSuperus
 	response.success = false;
 	response.message = "";
 
+	// A refused attempt names the reason, never the password or the e-mail; nobody is signed in at setup
+	auto reportFailure = [this](const QString& reason){
+		imtauth::ReportSecurityEvent(
+					m_securityAuditLogCompPtr.GetPtr(),
+					imtauth::SecurityAuditEvents::s_superuserSetup,
+					imtauth::ISecurityAuditLog::O_FAILURE,
+					QByteArray(),
+					imtauth::s_superuserLogin,
+					reason);
+	};
+
 	bool isRead = true;
 	const QByteArrayList userIds = imtauth::UserIdentifiers::FindUsersByLogin(*m_userCollectionCompPtr, imtauth::s_superuserLogin, &isRead);
 	if (!isRead || !userIds.isEmpty()){
 		response.message = isRead ? QStringLiteral("Superuser already exists") : QStringLiteral("The users cannot be read to check the login");
+		reportFailure(response.message);
 
 		return retVal;
 	}
@@ -698,6 +726,7 @@ sdl::V1_0::imtauth::CCreateSuperuserPayload CUserControllerComp::OnCreateSuperus
 
 	if (mail.isEmpty()){
 		response.message = QStringLiteral("Unable to create superuser with empty email");
+		reportFailure(QStringLiteral("Empty e-mail"));
 		return retVal;
 	}
 
@@ -708,6 +737,7 @@ sdl::V1_0::imtauth::CCreateSuperuserPayload CUserControllerComp::OnCreateSuperus
 
 	if (password.isEmpty()){
 		response.message = QStringLiteral("Unable to create superuser with empty password");
+		reportFailure(QStringLiteral("Empty password"));
 		return retVal;
 	}
 
@@ -735,12 +765,14 @@ sdl::V1_0::imtauth::CCreateSuperuserPayload CUserControllerComp::OnCreateSuperus
 	QStringList violatedRuleIds;
 	if (!imtauth::CheckNewPassword(m_passwordPolicyCompPtr.GetPtr(), *superuserInfoPtr, login, password, violatedRuleIds)){
 		response.message = QStringLiteral("Unable to create superuser. Error: The password does not fulfill the password policy (%1)").arg(violatedRuleIds.join(", "));
+		reportFailure(QStringLiteral("Password policy not fulfilled (%1)").arg(violatedRuleIds.join(", ")));
 		return retVal;
 	}
 
 	const QByteArray passwordHash = imtauth::CreatePasswordHash(m_passwordHasherCompPtr.GetPtr(), m_hashCalculatorCompPtr.GetPtr(), login, password.toUtf8());
 	if (passwordHash.isEmpty()){
 		response.message = QStringLiteral("Unable to create superuser. Error: The password could not be hashed");
+		reportFailure(QStringLiteral("The password could not be hashed"));
 		return retVal;
 	}
 
@@ -748,6 +780,7 @@ sdl::V1_0::imtauth::CCreateSuperuserPayload CUserControllerComp::OnCreateSuperus
 	QString mailError;
 	if (!imtauth::UserIdentifiers::IsMailAvailable(*m_userCollectionCompPtr, mail, objectId, mailError)){
 		response.message = QStringLiteral("Unable to create superuser. Error: %1").arg(mailError);
+		reportFailure(QStringLiteral("E-mail not available"));
 		return retVal;
 	}
 
@@ -763,6 +796,7 @@ sdl::V1_0::imtauth::CCreateSuperuserPayload CUserControllerComp::OnCreateSuperus
 	QByteArray result = m_userCollectionCompPtr->InsertNewObject("User", "superuser", "System administrator", superuserInfoPtr.GetPtr(), objectId);
 	if (result.isEmpty()){
 		response.message = QStringLiteral("Unable to insert superuser to user collection");
+		reportFailure(response.message);
 		return retVal;
 	}
 
