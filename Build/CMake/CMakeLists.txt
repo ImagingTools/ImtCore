@@ -270,7 +270,7 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_subdirectory("${INCLUDE_DIR}/imtrest/CMake"		"${AUX_INCLUDE_DIR}/imtrest")
 
 		add_subdirectory("${INCLUDE_DIR}/imtauthgql/CMake" "${AUX_INCLUDE_DIR}/imtauthgql")
-		add_dependencies(imtauthgql imtauthsdl)
+		add_dependencies(imtauthgql imtauthsdl imtlicsdl)
 
 		add_subdirectory("${INCLUDE_DIR}/imtdbgui/CMake" "${AUX_INCLUDE_DIR}/imtdbgui")
 		add_dependencies(imtdbgui DesignTokenCreator)
