@@ -53,6 +53,7 @@ type ParamTypeIds
 	EnableableParam: ID
 	ServerConnectionParam: ID
 	CollectionImportParam: ID
+	SecretParam: ID
 }
 
 type UrlParam
@@ -87,6 +88,14 @@ type IdParam
 
 type TextParam
 {
+	text: String
+}
+
+# A secret, e.g. a password. Its value is never sent to a client: isSet tells whether it has one.
+# An empty text in a change keeps the secret.
+type SecretParam
+{
+	isSet: Boolean
 	text: String
 }
 
