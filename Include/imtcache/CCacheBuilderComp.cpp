@@ -267,10 +267,15 @@ void CCacheBuilderComp::OnUpdateFinished()
 		m_pendingMode = UM_INCREMENTAL;
 	}
 
+	const bool isRetryNeeded = m_isLastUpdateFailed && *m_retryIntervalSecAttrPtr > 0;
+
 	locker.unlock();
 
 	if (runPending){
 		RequestUpdate(pendingMode);
+	}
+	else if (isRetryNeeded){
+		QTimer::singleShot(std::chrono::seconds{*m_retryIntervalSecAttrPtr}, this, [this](){ RequestUpdate(UM_INCREMENTAL); });
 	}
 }
 
@@ -299,6 +304,10 @@ void CCacheBuilderComp::RunUpdate(UpdateMode mode)
 	else{
 		SendErrorMessage(0, QStringLiteral("Cache update failed after %1. Error: %2").arg(duration, result.errorMessage), __func__);
 	}
+
+	QMutexLocker stateLocker(&m_stateMutex);
+	m_isLastUpdateFailed = !result.isOk;
+	stateLocker.unlock();
 
 	emit updateFinished(result.isOk);
 
