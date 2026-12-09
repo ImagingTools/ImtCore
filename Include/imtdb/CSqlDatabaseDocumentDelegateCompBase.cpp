@@ -1794,6 +1794,17 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreateSortQuery(const imtbase::ICompl
 
 bool CSqlDatabaseDocumentDelegateCompBase::CreateTableFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
 {
+	// A parameter of another type is refused: without its condition the selection would take more documents.
+	if (HasParameterOfAnotherType<imtcol::IObjectTypeIdFilter>(filterParams, QByteArrayLiteral("ObjectTypeIdFilter"))
+				|| HasParameterOfAnotherType<imtcol::IDocumentIdFilter>(filterParams, QByteArrayLiteral("DocumentIdFilter"))
+				|| HasParameterOfAnotherType<imtcol::IDocumentCollectionFilter>(filterParams, QByteArrayLiteral("DocumentFilter"))
+				|| HasParameterOfAnotherType<imtcol::IDocumentCollectionFilter>(filterParams, imtcol::IDocumentCollectionFilter::SET_OPERATION_PARAM_ID)
+				|| HasParameterOfAnotherType<imtauth::ITenantFilterParam>(filterParams, QByteArrayLiteral("TenantFilter"))
+				|| HasParameterOfAnotherType<imtauth::IContractDocumentFilter>(filterParams, QByteArrayLiteral("ContractFilter")))
+	{
+		return false;
+	}
+
 	iprm::TParamsPtr<imtcol::IObjectTypeIdFilter> objectTypeIdFilterPtr(&filterParams, QByteArrayLiteral("ObjectTypeIdFilter"), false);
 	if (objectTypeIdFilterPtr.IsValid() && !objectTypeIdFilterPtr->GetObjectTypeId().isEmpty()){
 		conditions << QStringLiteral(R"("%1" = '%2')").arg(s_typeIdColumn, SqlEncode(objectTypeIdFilterPtr->GetObjectTypeId()));

@@ -11,6 +11,7 @@
 // ACF includes
 #include <ilog/CMessageContainer.h>
 #include <iprm/CParamsSet.h>
+#include <iprm/CTextParam.h>
 
 // ImtCore includes
 #include <imtbase/CComplexCollectionFilter.h>
@@ -134,6 +135,32 @@ void CDocumentSelectionSqliteTest::FailingConditionFailsTheSelectionTest()
 	QCOMPARE(log.GetWorstCategory(), istd::IInformationProvider::IC_ERROR);
 
 	QCOMPARE(m_documentsPtr->GetElementsCount(&params), 0);
+}
+
+
+// A parameter of another type fails the selection: without its condition the selection would take more documents
+void CDocumentSelectionSqliteTest::ParameterOfAnotherTypeFailsTheSelectionTest()
+{
+	QVERIFY(!InsertDocument(QStringLiteral("Alpha"), QStringLiteral("Active")).isEmpty());
+
+	const QByteArrayList paramIds = {
+				imtcol::IObjectIdFilter::PARAM_ID,
+				QByteArrayLiteral("ComplexFilter"),
+				QByteArrayLiteral("DocumentFilter"),
+				QByteArrayLiteral("DocumentIdFilter"),
+				QByteArrayLiteral("ObjectTypeIdFilter"),
+				QByteArrayLiteral("TenantFilter"),
+				QByteArrayLiteral("ContractFilter"),
+				imtcol::IDocumentCollectionFilter::SET_OPERATION_PARAM_ID};
+	for (const QByteArray& paramId : paramIds){
+		iprm::CTextParam textParam;
+		iprm::CParamsSet params;
+		params.SetEditableParameter(paramId, &textParam);
+
+		ilog::CMessageContainer log;
+		QVERIFY2(m_documentsPtr->GetElementIds(0, -1, &params, &log).isEmpty(), paramId.constData());
+		QVERIFY2(log.GetWorstCategory() == istd::IInformationProvider::IC_ERROR, paramId.constData());
+	}
 }
 
 

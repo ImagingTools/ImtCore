@@ -11,6 +11,7 @@
 // ACF includes
 #include <ilog/TLoggerCompWrap.h>
 #include <iprm/IOptionsList.h>
+#include <iprm/TParamsPtr.h>
 
 // ImtCore includes
 #include <imtbase/ICollectionFilter.h>
@@ -173,6 +174,12 @@ protected:
 		the time filter selects every object.
 	*/
 	virtual QString GetCreationTimeColumn() const;
+	/**
+		Tells whether \a filterParams holds the parameter \a paramId of another type than \a Interface. A selection that
+		cannot apply such a parameter is not made, instead of being made without it.
+	*/
+	template<class Interface>
+	static bool HasParameterOfAnotherType(const iprm::IParamsSet& filterParams, const QByteArray& paramId);
 	virtual bool CreateSortQuery(const imtbase::IComplexCollectionFilter& collectionFilter, QString& sortQuery) const;
 	virtual QString EncodeTextArgument(const QString& argument) const;
 	virtual bool CreateTableIfNeeded();
@@ -224,6 +231,21 @@ protected:
 	I_ATTR(QByteArray, m_tagAssignmentsTableNameAttrPtr);
 	I_ATTR(QByteArray, m_tagsTableNameAttrPtr);
 };
+
+
+// protected static methods
+
+template<class Interface>
+bool CSqlDatabaseObjectDelegateCompBase::HasParameterOfAnotherType(const iprm::IParamsSet& filterParams, const QByteArray& paramId)
+{
+	if (filterParams.GetParameter(paramId) == nullptr){
+		return false;
+	}
+
+	iprm::TParamsPtr<Interface> parameterPtr(&filterParams, paramId, false);
+
+	return !parameterPtr.IsValid();
+}
 
 
 } // namespace imtdb

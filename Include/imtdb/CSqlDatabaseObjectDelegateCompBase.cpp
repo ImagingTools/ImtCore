@@ -478,6 +478,12 @@ bool CSqlDatabaseObjectDelegateCompBase::CreatePaginationQuery(int offset, int c
 
 bool CSqlDatabaseObjectDelegateCompBase::CreateFilterQuery(const iprm::IParamsSet& filterParams, QString& filterQuery) const
 {
+	if (HasParameterOfAnotherType<imtcol::IObjectIdFilter>(filterParams, imtcol::IObjectIdFilter::PARAM_ID)
+				|| HasParameterOfAnotherType<imtbase::IComplexCollectionFilter>(filterParams, QByteArrayLiteral("ComplexFilter")))
+	{
+		return false;
+	}
+
 	QStringList conditions;
 	if (!CreateTableFilterConditions(filterParams, conditions)){
 		return false;
