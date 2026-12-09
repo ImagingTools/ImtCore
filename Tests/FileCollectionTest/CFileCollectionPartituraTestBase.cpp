@@ -20,7 +20,7 @@ void CFileCollectionPartituraTestBase::InsertFileTest_data()
 
 	// set values and description of test
 	QString pathToFile = qEnvironmentVariable("IMTCOREDIR")+"/Tests/FileCollectionTest/TestData/FileForTestInsert.xml";
-	QString incorrectPathToFile = qEnvironmentVariable("IMTCOREDIR")+"/Tests/FileCollectionTest/|\?'eTestData/FileForTestInsert.txt";
+	QString incorrectPathToFile = qEnvironmentVariable("IMTCOREDIR")+"/Tests/FileCollectionTest/TestData/FileForTestInsert.xml/FileForTestInsert.txt";
 	QTest::newRow("all param is empty") << "" << QByteArray("") << "" << "" << QByteArray("") << true;
 	QTest::newRow("filePath is empty") << "" << m_typeIdObjectCollection << "TestFileName" << "TestFileDescription" << QByteArray("testIdObject") << true;
 	QTest::newRow("objectTypeId is empty") << pathToFile << QByteArray("") << "TestFileName" << "TestFileDescription" << QByteArray("testIdObject") << false;
@@ -169,7 +169,7 @@ void CFileCollectionPartituraTestBase::GetFileWithIncorrectParamsTest_data()
 
 	// set values and description of test
 	QString pathToFile = qEnvironmentVariable("IMTCOREDIR")+"/Tests/FileCollectionTest/TestData/FileForTestInsert.xml";
-	QString incorrectPathToFile = qEnvironmentVariable("IMTCOREDIR")+"/Tests/FileCollectionTest/|\?'eTestData/FileForTestInsert.txt";
+	QString incorrectPathToFile = qEnvironmentVariable("IMTCOREDIR")+"/Tests/FileCollectionTest/TestData/FileForTestInsert.xml/FileForTestInsert.txt";
 	QTest::newRow("all param is empty") << QByteArray("") << "" << true;
 	QTest::newRow("empty id object") << QByteArray("") << pathToFile << true;
 	QTest::newRow("non exist id object") << QByteArray("anotherTestObject") << pathToFile << true;
@@ -336,7 +336,7 @@ void CFileCollectionPartituraTestBase::UpdateFileWithIncorrectParamsTest_data()
 
 	// set values and description of test
 	QString pathToFile = qEnvironmentVariable("IMTCOREDIR")+"/Tests/FileCollectionTest/TestData/FileForTestUpdateFile.xml";
-	QString incorrectPathToFile = qEnvironmentVariable("IMTCOREDIR")+"/Tests/FileCollectionTest/|\?'eTestData/FileForTestInsert.txt";
+	QString incorrectPathToFile = qEnvironmentVariable("IMTCOREDIR")+"/Tests/FileCollectionTest/TestData/FileForTestInsert.xml/FileForTestInsert.txt";
 	QTest::newRow("all param is empty") << "" << QByteArray("") << false;
 	QTest::newRow("empty path") << "" << QByteArray("TestObject") << false;
 	QTest::newRow("empty id object") << pathToFile  << QByteArray("") << false;
