@@ -86,6 +86,38 @@ static bool IndexExists(
 
 
 /**
+	Only a plain table can carry an index: a view or a foreign table (postgres_fdw) is indexed where its rows are stored.
+*/
+static bool IsPlainTable(
+			const IDatabaseEngine& databaseEngine,
+			const QString& schemaName,
+			const QString& tableName,
+			bool isSqlite,
+			bool& isPlainTable,
+			QString& errorMessage)
+{
+	const QString query = isSqlite
+				? QStringLiteral("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '%1'")
+							.arg(SqlEncode(tableName))
+				: QStringLiteral(R"(SELECT 1 FROM pg_class AS c JOIN pg_namespace AS n ON n.oid = c.relnamespace
+							WHERE n.nspname = '%1' AND c.relname = '%2' AND c.relkind IN ('r', 'p'))")
+							.arg(SqlEncode(schemaName), SqlEncode(tableName));
+
+	QSqlError error;
+	QSqlQuery sqlQuery = databaseEngine.ExecSqlQuery(query.toUtf8(), &error);
+	if (error.type() != QSqlError::NoError){
+		errorMessage = error.text();
+
+		return false;
+	}
+
+	isPlainTable = sqlQuery.next();
+
+	return true;
+}
+
+
+/**
 	Repairs the rows with \a repairQuery and creates the index with \a createQuery in one transaction. On PostgreSQL the
 	table is locked against writes meanwhile, so no new violating row comes between the two.
 */
@@ -154,6 +186,15 @@ bool EnsureIndexes(
 				? QuoteIdentifier(tableName)
 				: QStringLiteral("%1.%2").arg(QuoteIdentifier(schemaName), QuoteIdentifier(tableName));
 	const QString revisionExpression = GetRevisionExpression(isSqlite);
+
+	bool isPlainTable = false;
+	if (!IsPlainTable(databaseEngine, schemaName, tableName, isSqlite, isPlainTable, errorMessage)){
+		return false;
+	}
+
+	if (!isPlainTable){
+		return true;
+	}
 
 	// Several current rows of a document go first: the revision index keeps the current one of equal revisions.
 	// Active and Disabled rows are current; a deleted document with two of them could not be restored.

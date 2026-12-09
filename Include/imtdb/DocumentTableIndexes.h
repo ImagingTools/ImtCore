@@ -50,7 +50,8 @@ QString GetActiveIndexName(const QString& tableName);
 
 /**
 	Creates the indexes that the table does not have yet, each in its own transaction. Before an index is created, the
-	rows that would violate it are repaired (see EnsureResult); nothing is done for an index that exists.
+	rows that would violate it are repaired (see EnsureResult); nothing is done for an index that exists, nor for a view
+	or a foreign table, which is indexed where its rows are stored.
 	\param tableSchema	Schema of the table, may be empty
 	\param tableName	The table, not quoted
 	\param isSqlite		The database is SQLite, otherwise PostgreSQL
