@@ -16,14 +16,15 @@
 #include <imtgql/CGqlResponse.h>
 
 #include "CFileSystemControllerTest.h"
+#include "CFileSystemUploadControllerTest.h"
 
 
 namespace
 {
 
 
-// Sends each request as query text to a handler in this process and wraps the answer like the HTTP GraphQL servlet.
-// The tokens of deniedTokens are refused like a server refuses them (HTTP 401); with networkError nothing is answered.
+// Sends each request as query text to the first handler in this process that supports it and wraps the answer like the HTTP
+// GraphQL servlet. The tokens of deniedTokens are refused like a server refuses them (HTTP 401); with networkError nothing is answered.
 class CLoopbackGqlClientComp: public icomp::CComponentBase, virtual public imtclientgql::IGqlClient
 {
 public:
@@ -32,7 +33,7 @@ public:
 		I_REGISTER_INTERFACE(imtclientgql::IGqlClient);
 	I_END_COMPONENT
 
-	const imtgql::IGqlRequestHandler* handlerPtr = nullptr;
+	QList<const imtgql::IGqlRequestHandler*> handlers;
 	QByteArrayList deniedTokens;
 	QString networkError;
 	mutable QByteArray lastQuery;
@@ -64,8 +65,16 @@ public:
 		}
 
 		const QString commandId = QString::fromUtf8(serverRequest.GetCommandId());
-		QString errorMessage;
-		const QJsonObject handlerResponse = handlerPtr->CreateResponse(serverRequest, errorMessage);
+		QString errorMessage = QStringLiteral("The command '%1' is not supported").arg(commandId);
+		QJsonObject handlerResponse;
+		for (const imtgql::IGqlRequestHandler* handlerPtr : handlers){
+			if (handlerPtr->IsRequestSupported(serverRequest)){
+				errorMessage.clear();
+				handlerResponse = handlerPtr->CreateResponse(serverRequest, errorMessage);
+
+				break;
+			}
+		}
 		QJsonObject root;
 		if (handlerResponse.isEmpty()){
 			const QJsonObject errorObject{{QStringLiteral("message"), errorMessage}, {QStringLiteral("path"), QJsonArray{commandId}}};
@@ -125,12 +134,15 @@ public:
 };
 
 
-// The remote provider, connected through the loopback client to a file system controller with fake providers
+// The remote provider, connected through the loopback client to the file system controllers with fake providers
 struct CLoopbackFixture
 {
 	CMockFileSystemProvider provider;
 	CMockDownloadLinkProvider linkProvider;
 	CTestableFileSystemController controller;
+	CMockFolderCreator folderCreator;
+	CMockUploadProvider uploadProvider;
+	CTestableFileSystemUploadController uploadController;
 	icomp::TSimSharedComponentPtr<CLoopbackGqlClientComp> client;
 	icomp::TSimSharedComponentPtr<CScriptedSessionComp> session;
 	icomp::TSimSharedComponentPtr<imtclientgql::CRemoteFileSystemStructureProviderComp> remoteProvider;
@@ -139,7 +151,9 @@ struct CLoopbackFixture
 	{
 		controller.SetProvider(&provider);
 		controller.SetDownloadLinkProvider(&linkProvider);
-		client->handlerPtr = &controller;
+		uploadController.SetFolderCreator(&folderCreator);
+		uploadController.SetUploadProvider(&uploadProvider);
+		client->handlers = {&controller, &uploadController};
 		client->InitComponent();
 		session->InitComponent();
 		remoteProvider->SetRef("ApiClient", client);
@@ -660,6 +674,257 @@ void CRemoteFileSystemStructureProviderTest::MissingApiClientGivesAGeneralErrorT
 	QString error;
 	QVERIFY(!remoteProvider->GetDownloadLink(QStringLiteral("/root/setup.exe"), link, error));
 	QCOMPARE(error, QStringLiteral("Unable to get a download link for '/root/setup.exe'"));
+}
+
+
+// The path of a new folder reaches the remote creator, and the path of the folder comes back
+void CRemoteFileSystemStructureProviderTest::FolderSurvivesTheWireTest()
+{
+	CLoopbackFixture fixture;
+	fixture.folderCreator.nextFolderPath = QStringLiteral("/Releases/1.1");
+
+	QString folderPath;
+	QString error;
+	QVERIFY2(fixture.remoteProvider->CreateFolder(QStringLiteral("/Releases/1.1/"), folderPath, error), qPrintable(error));
+	QCOMPARE(fixture.folderCreator.lastPath, QStringLiteral("/Releases/1.1/"));
+	QCOMPARE(folderPath, QStringLiteral("/Releases/1.1"));
+}
+
+
+void CRemoteFileSystemStructureProviderTest::FolderErrorReachesTheCallerTest()
+{
+	CLoopbackFixture fixture;
+	fixture.folderCreator.failNext = true;
+	fixture.folderCreator.failMessage = QStringLiteral("NameConflict: the name '1.1' is taken in the folder");
+
+	QString folderPath;
+	QString error;
+	QVERIFY(!fixture.remoteProvider->CreateFolder(QStringLiteral("/Releases/1.1"), folderPath, error));
+	QCOMPARE(error, fixture.folderCreator.failMessage);
+	QVERIFY(folderPath.isEmpty());
+}
+
+
+// Every field of the request of an upload reaches the remote provider of the uploads unchanged
+void CRemoteFileSystemStructureProviderTest::UploadRequestSurvivesTheWireTest()
+{
+	CLoopbackFixture fixture;
+	fixture.uploadProvider.nextUpload.uploadId = QByteArrayLiteral("upload-1");
+	fixture.uploadProvider.nextUpload.target.ticket = QByteArrayLiteral("ticket-1");
+	fixture.uploadProvider.nextUpload.target.url = QStringLiteral("http://storage-1:7391/storage/v1/uploads/upload-1");
+
+	imtfile::IFileUploadProvider::UploadRequest request;
+	request.path = QStringLiteral("/Releases/1.1/setup.exe");
+	request.isNewVersion = true;
+	request.size = Q_INT64_C(5) * 1024 * 1024 * 1024;
+	request.sha256 = QStringLiteral("9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08");
+	request.mimeType = QStringLiteral("application/zip");
+	request.description = QStringLiteral("The setup");
+	request.versionComment = QStringLiteral("Build 42");
+	request.isSameContentAllowed = true;
+
+	imtfile::IFileUploadProvider::UploadDescriptor upload;
+	QString message;
+	QCOMPARE(fixture.remoteProvider->BeginUpload(request, upload, message), imtfile::IFileUploadProvider::Status::Ok);
+
+	const imtfile::IFileUploadProvider::UploadRequest& received = fixture.uploadProvider.lastRequest;
+	QCOMPARE(received.path, request.path);
+	QVERIFY(received.isNewVersion);
+	QCOMPARE(received.size, request.size);
+	QCOMPARE(received.sha256, request.sha256);
+	QCOMPARE(received.mimeType, request.mimeType);
+	QCOMPARE(received.description, request.description);
+	QCOMPARE(received.versionComment, request.versionComment);
+	QVERIFY(received.isSameContentAllowed);
+}
+
+
+// Every field of the descriptor of an upload reaches the caller unchanged
+void CRemoteFileSystemStructureProviderTest::UploadDescriptorSurvivesTheWireTest()
+{
+	CLoopbackFixture fixture;
+	imtfile::IFileUploadProvider::UploadDescriptor& sent = fixture.uploadProvider.nextUpload;
+	sent.uploadId = QByteArrayLiteral("c90e8ac8-48de-4977-aa4d-ed1088f1c48f");
+	sent.versionNumber = 4;
+	sent.target.ticket = QByteArrayLiteral("dgt0.eyJ2IjoxfQ");
+	sent.target.url = QStringLiteral("http://storage-1:7391/storage/v1/uploads/c90e8ac8");
+	sent.target.alternativeUrls = QStringList{QStringLiteral("http://10.0.0.5:7391/storage/v1/uploads/c90e8ac8")};
+	sent.target.ticketExpiresAt = QDateTime(QDate(2026, 12, 9), QTime(13, 0), QTimeZone::utc());
+	sent.chunkSize = Q_INT64_C(8) * 1024 * 1024;
+	sent.maxChunkSize = Q_INT64_C(5) * 1024 * 1024 * 1024;
+	sent.expiresAt = QDateTime(QDate(2026, 12, 10), QTime(12, 0), QTimeZone::utc());
+
+	imtfile::IFileUploadProvider::UploadRequest request;
+	request.path = QStringLiteral("/Releases/1.1/setup.exe");
+	request.size = 1;
+
+	imtfile::IFileUploadProvider::UploadDescriptor upload;
+	QString message;
+	QCOMPARE(fixture.remoteProvider->BeginUpload(request, upload, message), imtfile::IFileUploadProvider::Status::Ok);
+	QVERIFY(message.isEmpty());
+	QCOMPARE(upload.uploadId, sent.uploadId);
+	QCOMPARE(upload.versionNumber, sent.versionNumber);
+	QCOMPARE(upload.target.ticket, sent.target.ticket);
+	QCOMPARE(upload.target.url, sent.target.url);
+	QCOMPARE(upload.target.alternativeUrls, sent.target.alternativeUrls);
+	QCOMPARE(upload.target.ticketExpiresAt, sent.target.ticketExpiresAt);
+	QCOMPARE(upload.chunkSize, sent.chunkSize);
+	QCOMPARE(upload.maxChunkSize, sent.maxChunkSize);
+	QCOMPARE(upload.expiresAt, sent.expiresAt);
+}
+
+
+// The server sees every field of the descriptor among the requested ones
+void CRemoteFileSystemStructureProviderTest::RequestsEveryFieldOfTheDescriptorTest()
+{
+	CLoopbackFixture fixture;
+	fixture.uploadProvider.nextUpload.uploadId = QByteArrayLiteral("upload-1");
+	fixture.uploadProvider.nextUpload.target.ticket = QByteArrayLiteral("ticket-1");
+	fixture.uploadProvider.nextUpload.target.url = QStringLiteral("http://storage-1/uploads/upload-1");
+
+	imtfile::IFileUploadProvider::UploadRequest request;
+	request.path = QStringLiteral("/Releases/1.1/setup.exe");
+	request.size = 1;
+	imtfile::IFileUploadProvider::UploadDescriptor upload;
+	QString message;
+	QCOMPARE(fixture.remoteProvider->BeginUpload(request, upload, message), imtfile::IFileUploadProvider::Status::Ok);
+
+	imtgql::CGqlRequest receivedRequest;
+	qsizetype errorPosition = -1;
+	QVERIFY(receivedRequest.ParseQuery(fixture.client->lastQuery, errorPosition));
+	const sdl::V1_0::imtbase::CBeginFileUploadGqlRequest typedRequest(receivedRequest, false);
+	QVERIFY(typedRequest.IsValid());
+
+	const sdl::V1_0::imtbase::BeginFileUploadRequestInfo requestInfo = typedRequest.GetRequestInfo();
+	QVERIFY(requestInfo.isStatusRequested);
+	QVERIFY(requestInfo.isMessageRequested);
+	QVERIFY(requestInfo.isUploadRequested);
+	QVERIFY(requestInfo.upload.isUploadIdRequested);
+	QVERIFY(requestInfo.upload.isVersionNumberRequested);
+	QVERIFY(requestInfo.upload.isTicketRequested);
+	QVERIFY(requestInfo.upload.isUrlRequested);
+	QVERIFY(requestInfo.upload.isAlternativeUrlsRequested);
+	QVERIFY(requestInfo.upload.isChunkSizeRequested);
+	QVERIFY(requestInfo.upload.isMaxChunkSizeRequested);
+	QVERIFY(requestInfo.upload.isExpiresAtRequested);
+	QVERIFY(requestInfo.upload.isTicketExpiresAtRequested);
+}
+
+
+// A refusal of the remote service reaches the caller as its status and its message
+void CRemoteFileSystemStructureProviderTest::UploadRefusalReachesTheCallerTest()
+{
+	CLoopbackFixture fixture;
+	fixture.uploadProvider.nextStatus = imtfile::IFileUploadProvider::Status::SameContent;
+	fixture.uploadProvider.nextMessage = QStringLiteral("SameContent: the content is the same as in the version 1");
+
+	imtfile::IFileUploadProvider::UploadRequest request;
+	request.path = QStringLiteral("/Releases/1.1/setup.exe");
+	request.isNewVersion = true;
+	request.size = 1;
+	imtfile::IFileUploadProvider::UploadDescriptor upload;
+	QString message;
+	QCOMPARE(fixture.remoteProvider->BeginUpload(request, upload, message), imtfile::IFileUploadProvider::Status::SameContent);
+	QCOMPARE(message, fixture.uploadProvider.nextMessage);
+	QVERIFY(upload.uploadId.isEmpty());
+}
+
+
+void CRemoteFileSystemStructureProviderTest::RenewedTicketSurvivesTheWireTest()
+{
+	CLoopbackFixture fixture;
+	imtfile::IFileUploadProvider::UploadTarget& sent = fixture.uploadProvider.nextTarget;
+	sent.ticket = QByteArrayLiteral("ticket-2");
+	sent.url = QStringLiteral("http://storage-1:7391/storage/v1/uploads/upload-1");
+	sent.alternativeUrls = QStringList{QStringLiteral("http://10.0.0.5:7391/storage/v1/uploads/upload-1")};
+	sent.ticketExpiresAt = QDateTime(QDate(2026, 12, 9), QTime(14, 0), QTimeZone::utc());
+
+	imtfile::IFileUploadProvider::UploadTarget target;
+	QString message;
+	QCOMPARE(fixture.remoteProvider->RenewUploadTicket(QByteArrayLiteral("upload-1"), target, message), imtfile::IFileUploadProvider::Status::Ok);
+	QCOMPARE(fixture.uploadProvider.lastUploadId, QByteArrayLiteral("upload-1"));
+	QCOMPARE(target.ticket, sent.ticket);
+	QCOMPARE(target.url, sent.url);
+	QCOMPARE(target.alternativeUrls, sent.alternativeUrls);
+	QCOMPARE(target.ticketExpiresAt, sent.ticketExpiresAt);
+}
+
+
+void CRemoteFileSystemStructureProviderTest::CancelSurvivesTheWireTest()
+{
+	CLoopbackFixture fixture;
+	fixture.uploadProvider.nextStatus = imtfile::IFileUploadProvider::Status::InvalidRequest;
+	fixture.uploadProvider.nextMessage = QStringLiteral("The upload is committed");
+
+	QString message;
+	QCOMPARE(fixture.remoteProvider->CancelUpload(QByteArrayLiteral("upload-1"), message), imtfile::IFileUploadProvider::Status::InvalidRequest);
+	QCOMPARE(fixture.uploadProvider.lastUploadId, QByteArrayLiteral("upload-1"));
+	QCOMPARE(message, fixture.uploadProvider.nextMessage);
+}
+
+
+void CRemoteFileSystemStructureProviderTest::UploadStateSurvivesTheWireTest()
+{
+	CLoopbackFixture fixture;
+	fixture.uploadProvider.nextUploadStatus.state = imtfile::IFileUploadProvider::UploadState::Expired;
+	fixture.uploadProvider.nextUploadStatus.expiresAt = QDateTime(QDate(2026, 12, 10), QTime(12, 0), QTimeZone::utc());
+
+	imtfile::IFileUploadProvider::UploadStatus status;
+	QString message;
+	QCOMPARE(fixture.remoteProvider->GetUploadStatus(QByteArrayLiteral("upload-1"), status, message), imtfile::IFileUploadProvider::Status::Ok);
+	QCOMPARE(fixture.uploadProvider.lastUploadId, QByteArrayLiteral("upload-1"));
+	QCOMPARE(status.state, imtfile::IFileUploadProvider::UploadState::Expired);
+	QCOMPARE(status.expiresAt, fixture.uploadProvider.nextUploadStatus.expiresAt);
+}
+
+
+// An error of GraphQL (here: no provider of the uploads on the remote side) is an internal error with its message
+void CRemoteFileSystemStructureProviderTest::UploadErrorOfTheServiceIsAnInternalErrorTest()
+{
+	CLoopbackFixture fixture;
+	fixture.uploadController.SetUploadProvider(nullptr);
+
+	imtfile::IFileUploadProvider::UploadStatus status;
+	QString message;
+	QCOMPARE(fixture.remoteProvider->GetUploadStatus(QByteArrayLiteral("upload-1"), status, message), imtfile::IFileUploadProvider::Status::InternalError);
+	QCOMPARE(message, QStringLiteral("Uploads are not supported"));
+}
+
+
+// A service that cannot be asked gives an internal error with the general message: the reason stays in the log
+void CRemoteFileSystemStructureProviderTest::UnreachableServiceGivesAnInternalErrorTest()
+{
+	CLoopbackFixture fixture;
+	fixture.client->networkError = QStringLiteral("Connection to storage-1:7390 refused");
+
+	imtfile::IFileUploadProvider::UploadRequest request;
+	request.path = QStringLiteral("/Releases/1.1/setup.exe");
+	request.size = 1;
+	imtfile::IFileUploadProvider::UploadDescriptor upload;
+	QString message;
+	QCOMPARE(fixture.remoteProvider->BeginUpload(request, upload, message), imtfile::IFileUploadProvider::Status::InternalError);
+	QCOMPARE(message, QStringLiteral("Unable to begin the upload of '/Releases/1.1/setup.exe'"));
+	QVERIFY(!message.contains(QStringLiteral("storage-1")));
+
+	QString folderPath;
+	QString error;
+	QVERIFY(!fixture.remoteProvider->CreateFolder(QStringLiteral("/Releases/1.1"), folderPath, error));
+	QCOMPARE(error, QStringLiteral("Unable to create the folder '/Releases/1.1'"));
+}
+
+
+// The operations of writing go with the context of the session, as the listings do
+void CRemoteFileSystemStructureProviderTest::UploadsGoWithTheSessionTest()
+{
+	CLoopbackFixture fixture(true);
+	fixture.session->tokens = QByteArrayList{QByteArrayLiteral("session-token")};
+	fixture.folderCreator.nextFolderPath = QStringLiteral("/Releases/1.1");
+
+	QString folderPath;
+	QString error;
+	QVERIFY2(fixture.remoteProvider->CreateFolder(QStringLiteral("/Releases/1.1"), folderPath, error), qPrintable(error));
+	QCOMPARE(fixture.client->sentTokens, QByteArrayList{QByteArrayLiteral("session-token")});
+	QCOMPARE(fixture.client->sentProductIds, QByteArrayList{QByteArrayLiteral("RemoteProduct")});
 }
 
 

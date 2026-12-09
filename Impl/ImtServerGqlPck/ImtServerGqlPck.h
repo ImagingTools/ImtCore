@@ -50,6 +50,8 @@
 #include <imtservergql/CFilterableSelectControllerComp.h>
 #include <imtservergql/CFileSystemControllerComp.h>
 #include <imtservergql/CFileSystemPublisherComp.h>
+#include <imtservergql/CFileSystemUploadControllerComp.h>
+#include <imtservergql/CFileSystemUploadPublisherComp.h>
 #include <imtservergql/CUserGroupParamsSetJoinerComp.h>
 
 
@@ -103,6 +105,8 @@ typedef imtservergql::CFilterableSelectControllerComp FilterableSelectController
 typedef imtservergql::CUserGroupParamsSetJoinerComp UserGroupParamsSetJoiner;
 typedef imtservergql::CFileSystemControllerComp FileSystemController;
 typedef imtservergql::CFileSystemPublisherComp FileSystemPublisher;
+typedef imtservergql::CFileSystemUploadControllerComp FileSystemUploadController;
+typedef imtservergql::CFileSystemUploadPublisherComp FileSystemUploadPublisher;
 
 
 } // namespace ImtServerGqlPck
