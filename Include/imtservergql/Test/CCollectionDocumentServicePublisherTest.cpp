@@ -11,6 +11,7 @@
 #include <itest/CStandardTestExecutor.h>
 
 // ImtCore includes
+#include <imtauth/CUserInfo.h>
 #include <imtbase/imtbase.h>
 #include <imtdoc/CDocumentChangedEvent.h>
 #include <imtgql/CGqlContext.h>
@@ -118,6 +119,48 @@ QJsonObject PublishDocumentChanged(const imtgql::IGqlContext::Headers* headersPt
 }
 
 
+// Counts the DocumentChanged notifications a session of 'user' in organization 'A' gets for a document of this workspace
+int CountWorkspaceNotifications(const QByteArray& workspaceId)
+{
+	CProtocolEngineStub engine;
+	imtrest::CWebSocketRequest networkRequest(engine);
+	networkRequest.SetConnectionId("connection");
+
+	icomp::TSimSharedComponentPtr<CTestableCollectionDocumentServicePublisher> publisherPtr;
+	publisherPtr->SetIdAttr("CollectionId", QByteArrayLiteral("Documents"));
+	publisherPtr->InsertMultiAttr("CommandIds", QString(sdl::V1_0::imtbase::COnDocumentManagerChangedGqlRequest::GetCommandId()));
+	publisherPtr->SetIntAttr("CloseDocumentTimeout", 0);
+	publisherPtr->InitComponent();
+
+	imtauth::CIdentifiableUserInfo user;
+	user.SetId(QByteArrayLiteral("user"));
+	imtgql::IGqlContextSharedPtr contextPtr(new imtgql::CGqlContext);
+	contextPtr->SetUserInfo(&user);
+	contextPtr->SetTenantId(QByteArrayLiteral("A"));
+
+	publisherPtr->AddSubscriber(
+				QByteArrayLiteral("subscription"),
+				sdl::V1_0::imtbase::COnDocumentManagerChangedGqlRequest::GetCommandId(),
+				networkRequest,
+				contextPtr);
+
+	istd::IChangeable document;
+	imtdoc::CDocumentChangedEvent event(
+				workspaceId,
+				QByteArrayLiteral("document"),
+				QByteArrayLiteral("type"),
+				QStringLiteral("Name"),
+				QByteArray(),
+				true,
+				document,
+				istd::IChangeable::GetAnyChange());
+	imtdoc::IDocumentServiceEventHandler& eventHandler = *publisherPtr;
+	eventHandler.ProcessEvent(&event);
+
+	return publisherPtr->m_pushedData.count();
+}
+
+
 } // namespace
 
 
@@ -126,10 +169,14 @@ QJsonObject PublishDocumentChanged(const imtgql::IGqlContext::Headers* headersPt
 void CTestableCollectionDocumentServicePublisher::AddSubscriber(
 			const QByteArray& subscriptionId,
 			const QByteArray& commandId,
-			const imtrest::IRequest& networkRequest)
+			const imtrest::IRequest& networkRequest,
+			imtgql::IGqlContextSharedPtr contextPtr)
 {
 	RequestNetworks subscriber;
 	subscriber.gqlRequest.CopyFrom(imtgql::CGqlRequest(imtgql::IGqlRequest::RT_SUBSCRIPTION, commandId));
+	if (contextPtr.IsValid()){
+		subscriber.gqlRequest.SetGqlContext(contextPtr);
+	}
 	subscriber.networkRequests[subscriptionId].append(&networkRequest);
 
 	m_registeredSubscribers.append(subscriber);
@@ -201,6 +248,14 @@ void CCollectionDocumentServicePublisherTest::InvalidRequestIdTest()
 
 	QCOMPARE(notification.value(QStringLiteral("documentOperation")).toString(), QStringLiteral("DocumentChanged"));
 	QVERIFY2(!notification.contains(QStringLiteral("requestId")), "The notification reaches other sessions: only a UUID is passed on");
+}
+
+
+void CCollectionDocumentServicePublisherTest::OrganizationWorkspaceTest()
+{
+	QCOMPARE(CountWorkspaceNotifications(QByteArrayLiteral("user/A")), 1);
+	QCOMPARE(CountWorkspaceNotifications(QByteArrayLiteral("user/B")), 0);
+	QCOMPARE(CountWorkspaceNotifications(QByteArrayLiteral("user")), 0);
 }
 
 

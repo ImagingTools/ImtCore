@@ -27,7 +27,11 @@ public:
 		QByteArray data;
 	};
 
-	void AddSubscriber(const QByteArray& subscriptionId, const QByteArray& commandId, const imtrest::IRequest& networkRequest);
+	void AddSubscriber(
+				const QByteArray& subscriptionId,
+				const QByteArray& commandId,
+				const imtrest::IRequest& networkRequest,
+				imtgql::IGqlContextSharedPtr contextPtr = imtgql::IGqlContextSharedPtr());
 
 	QList<PushedData> m_pushedData;
 
@@ -57,4 +61,5 @@ private slots:
 	void NoRequestContextTest();
 	void RequestContextWithoutRequestIdTest();
 	void InvalidRequestIdTest();
+	void OrganizationWorkspaceTest();
 };

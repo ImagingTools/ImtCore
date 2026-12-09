@@ -53,6 +53,33 @@ inline QByteArray GetPermissionPath(const imtgql::CGqlRequest& gqlRequest)
 
 
 /**
+	Get the key of the documents the session of this request has opened: its user in its organization.
+	A document opened in one organization is not seen, nor reached, from another one.
+*/
+inline QByteArray GetDocumentWorkspaceId(const imtgql::CGqlRequest& gqlRequest)
+{
+	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+	if (contextPtr == nullptr){
+		return QByteArray();
+	}
+
+	const imtauth::IUserInfo* userInfoPtr = contextPtr->GetUserInfo();
+	if (userInfoPtr == nullptr){
+		return QByteArray();
+	}
+
+	QByteArray retVal = userInfoPtr->GetId();
+	const QByteArray tenantId = contextPtr->GetTenantId();
+	if (!retVal.isEmpty() && !tenantId.isEmpty()){
+		retVal += '/';
+		retVal += tenantId;
+	}
+
+	return retVal;
+}
+
+
+/**
 	Get every permission the user of this request holds.
 
 	A permission grants what it requires: a user holding 'A' whose requirements

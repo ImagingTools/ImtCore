@@ -13,6 +13,7 @@
 #include <imtauthgql/imtauthgql.h>
 #include <imtdoc/imtdoc.h>
 #include <imtservergql/DocumentSharing.h>
+#include <imtservergql/imtservergql.h>
 
 
 namespace imtservergql
@@ -923,15 +924,7 @@ void CCollectionDocumentServiceControllerComp::CreateUserActionLog(
 
 QByteArray CCollectionDocumentServiceControllerComp::GetUserId(const ::imtgql::CGqlRequest& gqlRequest) const
 {
-	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
-	if (contextPtr != nullptr){
-		const imtauth::IUserInfo* userInfoPtr = contextPtr->GetUserInfo();
-		if (userInfoPtr != nullptr){
-			return userInfoPtr->GetId();
-		}
-	}
-
-	return QByteArray();
+	return GetDocumentWorkspaceId(gqlRequest);
 }
 
 

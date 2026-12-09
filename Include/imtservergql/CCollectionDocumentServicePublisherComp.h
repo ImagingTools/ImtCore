@@ -204,14 +204,9 @@ void CCollectionDocumentServicePublisherComp::PublishRepresentation(
 	QMutexLocker locker(&m_mutex);
 	for (const RequestNetworks& networkRequest : m_registeredSubscribers){
 		if (!userId.isEmpty()){
-			const imtgql::IGqlContext* contextPtr = networkRequest.gqlRequest.GetRequestContext();
-			if (contextPtr != nullptr){
-				const imtauth::IUserInfo* userInfoPtr = contextPtr->GetUserInfo();
-				if (userInfoPtr != nullptr){
-					if (userInfoPtr->GetId() != userId){
-						continue;
-					}
-				}
+			const QByteArray subscriberUserId = GetSubscriberUserId(networkRequest.gqlRequest);
+			if (!subscriberUserId.isEmpty() && subscriberUserId != userId){
+				continue;
 			}
 		}
 

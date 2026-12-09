@@ -28,6 +28,7 @@
 #include <imtdoc/CDocumentSavedEvent.h>
 #include <imtdoc/CDocumentUndoRedoChangedEvent.h>
 #include <imtdoc/imtdoc.h>
+#include <imtservergql/imtservergql.h>
 
 
 namespace imtservergql
@@ -531,15 +532,7 @@ QByteArray CCollectionDocumentServicePublisherComp::GetSubscribedDocumentId(cons
 
 QByteArray CCollectionDocumentServicePublisherComp::GetSubscriberUserId(const imtgql::CGqlRequest& gqlRequest) const
 {
-	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
-	if (contextPtr != nullptr){
-		const imtauth::IUserInfo* userInfoPtr = contextPtr->GetUserInfo();
-		if (userInfoPtr != nullptr){
-			return userInfoPtr->GetId();
-		}
-	}
-
-	return QByteArray();
+	return GetDocumentWorkspaceId(gqlRequest);
 }
 
 
