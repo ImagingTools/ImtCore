@@ -7,6 +7,7 @@
 #include <GeneratedFiles/imtlicsdl/SDL/1.0/CPP/ProductCollectionDocumentService.h>
 #include <imtdoc/imtdoc.h>
 #include <imtlicgql/ProductRepresentation.h>
+#include <imtservergql/imtservergql.h>
 
 
 namespace imtlicgql
@@ -46,7 +47,7 @@ sdl::V1_0::imtlic::CProductData CProductCollectionDocumentServiceComp::OnGetProd
 		return sdl::V1_0::imtlic::CProductData();
 	}
 
-	const QByteArray userId = GetUserId(gqlRequest);
+	const QByteArray userId = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 	const QByteArray documentId = *arguments.input->id;
 
 	istd::IChangeableSharedPtr documentPtr;
@@ -82,7 +83,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CProductCollectionDocumentServiceCo
 		return response;
 	}
 
-	const QByteArray userId = GetUserId(gqlRequest);
+	const QByteArray userId = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 	const QByteArray documentId = *arguments.input->documentId;
 
 	istd::IChangeableSharedPtr documentPtr;

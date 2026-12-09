@@ -11,6 +11,7 @@
 #include <imtauth/imtauth.h>
 #include <imtauthgql/CAssignmentCollector.h>
 #include <imtauthgql/imtauthgql.h>
+#include <imtservergql/imtservergql.h>
 
 // Generated includes
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/GroupCollectionDocumentService.h>
@@ -30,7 +31,7 @@ sdl::V1_0::imtauth::CGroupData CGroupCollectionDocumentServiceComp::OnGetGroupRe
 		QString& errorMessage) const
 {
 	sdl::V1_0::imtauth::GetGroupRepresentationRequestArguments arguments = getGroupRepresentationRequest.GetRequestedArguments();
-	QByteArray userId = GetUserId(gqlRequest);
+	QByteArray userId = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 
 	QByteArray objectId;
 	if (arguments.input->id){
@@ -117,7 +118,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CGroupCollectionDocumentServiceComp
 		return response;
 	}
 
-	QByteArray userLogin = GetUserId(gqlRequest);
+	QByteArray userLogin = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 
 	istd::IChangeableSharedPtr documentPtr;
 	m_documentManagerCompPtr->GetDocumentData(userLogin, documentId, documentPtr);

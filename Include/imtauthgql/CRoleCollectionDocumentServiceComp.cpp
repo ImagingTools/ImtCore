@@ -11,6 +11,7 @@
 #include <imtauthgql/CAssignmentCollector.h>
 #include <imtauthgql/imtauthgql.h>
 #include <imtdoc/imtdoc.h>
+#include <imtservergql/imtservergql.h>
 
 // Generated includes
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/RoleCollectionDocumentService.h>
@@ -30,7 +31,7 @@ sdl::V1_0::imtauth::CRoleData CRoleCollectionDocumentServiceComp::OnGetRoleRepre
 		QString& errorMessage) const
 {
 	sdl::V1_0::imtauth::GetRoleRepresentationRequestArguments arguments = getRoleRepresentationRequest.GetRequestedArguments();
-	QByteArray userId = GetUserId(gqlRequest);
+	QByteArray userId = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 
 	QByteArray objectId;
 	if (arguments.input && arguments.input->id){
@@ -96,7 +97,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CRoleCollectionDocumentServiceComp:
 		return response;
 	}
 
-	QByteArray userLogin = GetUserId(gqlRequest);
+	QByteArray userLogin = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 
 	istd::IChangeableSharedPtr documentPtr;
 	m_documentManagerCompPtr->GetDocumentData(userLogin, documentId, documentPtr);

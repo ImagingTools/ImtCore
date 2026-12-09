@@ -28,6 +28,7 @@
 #include <imtauth/IUserGroupInfoProvider.h>
 #include <imtauth/imtauth.h>
 #include <imtgql/IGqlContext.h>
+#include <imtservergql/imtservergql.h>
 
 
 namespace imtdeskgql
@@ -81,7 +82,7 @@ sdl::V1_0::imtdesk::CTicketData CTicketCollectionDocumentServiceComp::OnGetTicke
 			QString& errorMessage) const
 {
 	sdl::V1_0::imtdesk::GetTicketRepresentationRequestArguments arguments = getTicketRepresentationRequest.GetRequestedArguments();
-	QByteArray userId = GetUserId(gqlRequest);
+	QByteArray userId = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 
 	QByteArray objectId;
 	istd::IChangeableSharedPtr documentPtr;
@@ -377,7 +378,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTicketCollectionDocumentServiceCom
 		userId = gqlContextPtr->GetUserId();
 	}
 
-	QByteArray userLogin = GetUserId(gqlRequest);
+	QByteArray userLogin = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 
 	istd::IChangeableSharedPtr documentPtr;
 	m_documentManagerCompPtr->GetDocumentData(userLogin, documentId, documentPtr);

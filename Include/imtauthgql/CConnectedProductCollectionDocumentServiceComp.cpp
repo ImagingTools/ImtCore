@@ -6,6 +6,7 @@
 #include <imtauth/CConnectedProduct.h>
 #include <imtauthgql/imtauthgql.h>
 #include <imtdoc/imtdoc.h>
+#include <imtservergql/imtservergql.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/ConnectedProductCollectionDocumentService.h>
 
 
@@ -32,7 +33,7 @@ sdl::V1_0::imtauth::CConnectedProductData CConnectedProductCollectionDocumentSer
 	const QByteArray documentId = arguments.input && arguments.input->id ? QByteArray(*arguments.input->id) : QByteArray();
 
 	istd::IChangeableSharedPtr documentPtr;
-	m_documentManagerCompPtr->GetDocumentData(GetUserId(gqlRequest), documentId, documentPtr);
+	m_documentManagerCompPtr->GetDocumentData(imtservergql::GetDocumentWorkspaceId(gqlRequest), documentId, documentPtr);
 	const imtauth::CIdentifiableConnectedProduct* productPtr = dynamic_cast<const imtauth::CIdentifiableConnectedProduct*>(documentPtr.GetPtr());
 	if (productPtr == nullptr){
 		errorMessage = QStringLiteral("Document not found");
@@ -71,7 +72,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CConnectedProductCollectionDocument
 	}
 
 	const QByteArray documentId = *arguments.input->documentId;
-	const QByteArray userLogin = GetUserId(gqlRequest);
+	const QByteArray userLogin = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 
 	istd::IChangeableSharedPtr documentPtr;
 	m_documentManagerCompPtr->GetDocumentData(userLogin, documentId, documentPtr);

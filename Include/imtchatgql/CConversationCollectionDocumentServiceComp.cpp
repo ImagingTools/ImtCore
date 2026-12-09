@@ -9,6 +9,7 @@
 
 // ImtCore includes
 #include <imtchat/IConversation.h>
+#include <imtservergql/imtservergql.h>
 
 
 namespace imtchatgql
@@ -25,7 +26,7 @@ sdl::V1_0::imtchat::CConversationData CConversationCollectionDocumentServiceComp
 			QString& errorMessage) const
 {
 	sdl::V1_0::imtchat::GetConversationRepresentationRequestArguments arguments = getConversationRepresentationRequest.GetRequestedArguments();
-	QByteArray userId = GetUserId(gqlRequest);
+	QByteArray userId = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 
 	QByteArray objectId;
 	istd::IChangeableSharedPtr documentPtr;
@@ -74,7 +75,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CConversationCollectionDocumentServ
 		convInfo = *arguments.input->conversation;
 	}
 
-	QByteArray userId = GetUserId(gqlRequest);
+	QByteArray userId = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 
 	istd::IChangeableSharedPtr documentPtr;
 	m_documentManagerCompPtr->GetDocumentData(userId, documentId, documentPtr);

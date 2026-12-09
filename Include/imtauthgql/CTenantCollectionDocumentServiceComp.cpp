@@ -20,6 +20,7 @@
 #include <imtdoc/imtdoc.h>
 #include <imtauth/imtauth.h>
 #include <imtauthgql/TenantAccess.h>
+#include <imtservergql/imtservergql.h>
 
 
 namespace
@@ -306,7 +307,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 		contextTenantId = gqlContextPtr->GetTenantId();
 	}
 
-	QByteArray userLogin = GetUserId(gqlRequest);
+	QByteArray userLogin = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 
 	if (!IsOrganizationContextValid(*m_documentManagerCompPtr, userLogin, documentId, contextTenantId)){
 		errorMessage = QStringLiteral("An organization can be edited only while you work in it. Switch to the organization first.");
@@ -615,7 +616,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 
 	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
 	const QByteArray contextTenantId = gqlContextPtr != nullptr ? gqlContextPtr->GetTenantId() : QByteArray();
-	const QByteArray userLogin = GetUserId(gqlRequest);
+	const QByteArray userLogin = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 
 	if (!IsOrganizationContextValid(*m_documentManagerCompPtr, userLogin, documentId, contextTenantId)){
 		errorMessage = QStringLiteral("An organization can be edited only while you work in it. Switch to the organization first.");
@@ -750,7 +751,7 @@ istd::IChangeableSharedPtr CTenantCollectionDocumentServiceComp::GetReadableTena
 		return istd::IChangeableSharedPtr();
 	}
 
-	const QByteArray userLogin = GetUserId(gqlRequest);
+	const QByteArray userLogin = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
 	const QByteArray contextTenantId = gqlContextPtr != nullptr ? gqlContextPtr->GetTenantId() : QByteArray();
 

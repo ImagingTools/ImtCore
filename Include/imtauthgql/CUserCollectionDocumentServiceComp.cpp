@@ -23,6 +23,7 @@
 #include <imtgql/IGqlContext.h>
 #include <imtauthgql/imtauthgql.h>
 #include <imtauthgql/CAssignmentCollector.h>
+#include <imtservergql/imtservergql.h>
 #include <istd/IChangeable.h>
 
 // Generated includes
@@ -43,7 +44,7 @@ sdl::V1_0::imtauth::CUserData CUserCollectionDocumentServiceComp::OnGetUserRepre
 		QString& errorMessage) const
 {
 	sdl::V1_0::imtauth::GetUserRepresentationRequestArguments arguments = getUserRepresentationRequest.GetRequestedArguments();
-	QByteArray userId = GetUserId(gqlRequest);
+	QByteArray userId = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 
 	QByteArray objectId;
 	if (arguments.input->id){
@@ -178,7 +179,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 		m_pendingTenantIds.insert(documentId, tenantId);
 	}
 
-	QByteArray userLogin = GetUserId(gqlRequest);
+	QByteArray userLogin = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 
 	// For tenant-aware delta updates of roles/groups/perms we need the binding manager
 	// (prevents stripping assignments from other tenants and rejects cross-tenant IDs).
