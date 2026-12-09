@@ -78,4 +78,4 @@ A product derives from the class, adds `Q_OBJECT` and `I_ADD_TEST`, and implemen
 
 A test that recreates its database on every run drops it first, lets the production migration logic create and migrate it, and drops it again at the end.
 
-The database tests of ImtCore itself (`Tests/ObjectCollectionTest`) still holds their database and credentials in their compositions; they are not switched to these components yet.
+The database tests of ImtCore itself (`Tests/ObjectCollectionTest`) still hold their database and credentials in their compositions; they are not switched to these components yet.
