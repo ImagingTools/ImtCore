@@ -26086,6 +26086,14 @@ ID входных данных: </translation>
         <source>Logout</source>
         <translation>Выход из системы</translation>
     </message>
+    <message>
+        <source>Find an organization</source>
+        <translation>Найти организацию</translation>
+    </message>
+    <message>
+        <source>No organizations found</source>
+        <translation>Организации не найдены</translation>
+    </message>
 </context>
 <context>
     <name>UserSettingsController</name>

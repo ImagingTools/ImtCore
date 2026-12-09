@@ -122,6 +122,7 @@ Item {
 			return;
 		}
 
+		userPanel.organizationFilter = "";
 		contextMenuModel.fillModel();
 		// A missed notification must not hide an invitation: the open menu takes the answer at once
 		AuthorizationController.refreshPendingInvitations();
@@ -157,6 +158,46 @@ Item {
 
 	// --- Organizations list for context menu ---
 	property var __organizationsList: []
+
+	// Only the organizations scroll in the menu; a longer list comes with a filter
+	readonly property int organizationsShownCount: 8
+	readonly property bool __hasOrganizationFilter: userPanel.__organizationsList.length > userPanel.organizationsShownCount
+	property string organizationFilter: ""
+
+	// The organizations of the menu whose name contains the filter
+	function fillOrganizationsModel(){
+		var currentTenantId = AuthorizationController.currentTenantId || "";
+		var filter = userPanel.organizationFilter.toLowerCase();
+
+		organizationsModel.clear();
+
+		for (var i = 0; i < userPanel.__organizationsList.length; i++) {
+			var orgData = userPanel.__organizationsList[i];
+			if (!orgData || !orgData.id)
+				continue;
+
+			var name = String(orgData.name || "");
+			if (filter !== "" && name.toLowerCase().indexOf(filter) < 0)
+				continue;
+
+			var isCurrent = orgData.id === currentTenantId;
+
+			organizationsModel.append({
+				"itemType": "action",
+				"id": "Organization:" + orgData.id,
+				"name": name,
+				"icon": "Icons/Organization",
+				"isEnabled": !isCurrent,
+				"checked": isCurrent,
+				"badge": false,
+				"detail": orgData.role
+			});
+		}
+	}
+
+	ListModel {
+		id: organizationsModel;
+	}
 
 	// The server names the relation in English: Owner, Creator, Member, Delegated Member
 	function __roleText(role, isDelegated){
@@ -439,16 +480,11 @@ Item {
 				contextMenuModel.appendRow("action", "NoOrganization", qsTr("Personal space"), "Icons/Account",
 					currentTenantId !== "", currentTenantId === "", false, "");
 
-				for (var i = 0; i < userPanel.__organizationsList.length; i++) {
-					var orgData = userPanel.__organizationsList[i];
-					if (!orgData || !orgData.id)
-						continue;
-
-					var isCurrent = orgData.id === currentTenantId;
-
-					contextMenuModel.appendRow("action", "Organization:" + orgData.id, orgData.name || "",
-						"Icons/Organization", !isCurrent, isCurrent, false, orgData.role);
-				}
+				userPanel.fillOrganizationsModel();
+				if (userPanel.__hasOrganizationFilter)
+					contextMenuModel.appendRow("filter", "", "", "", false, false, false, "");
+				if (userPanel.__organizationsList.length > 0)
+					contextMenuModel.appendRow("organizations", "", "", "", false, false, false, "");
 
 				if (userPanel.__hasPage("Tenants"))
 					contextMenuModel.appendRow("action", "AllOrganizations", qsTr("All organizations"), "", true, false, false, "");
@@ -468,9 +504,14 @@ Item {
 
 			itemWidth: AuthorizationController.tenantsEnabled ? Style.sizeHintS : Style.sizeHintXS;
 			itemHeight: Style.controlHeightS + Style.spacingXS;
-			shownItemsCount: 14;
+			// The menu itself does not scroll: only its organizations do
+			shownItemsCount: 40;
 			radius: Style.radiusM;
 			opacity: 0;
+
+			// The row under the pointer or keyboard, by its command
+			property string selectedId: "";
+			readonly property int organizationsHeight: (userPanel.__hasOrganizationFilter ? userPanel.organizationsShownCount : organizationsModel.count) * popupMenuDialog.itemHeight;
 
 			// The row sits at the foot of the rail, so the list has to be placed
 			// once its own height is known - otherwise it opens off the bottom.
@@ -478,42 +519,158 @@ Item {
 				popupMenuDialog.placeNextToPanel();
 			}
 
-			// Only enabled actions can be reached with the keyboard - headers,
-			// separators and captions are passed over.
-			function isSelectableIndex(index){
-				if (index < 0 || index >= popupMenuDialog.model.count){
-					return false;
-				}
+			// Only enabled actions can be reached with the keyboard, the shown organizations among them -
+			// headers, separators and captions are passed over.
+			function selectableIds(){
+				var ids = [];
+				for (var i = 0; i < popupMenuDialog.model.count; i++){
+					var row = popupMenuDialog.model.get(i);
+					if (row.itemType === "action" && row.isEnabled){
+						ids.push(String(row.id));
+					}
 
-				return popupMenuDialog.model.get(index).itemType === "action" && popupMenuDialog.model.get(index).isEnabled;
-			}
-
-			function onKeyboardUp(){
-				for (var i = popupMenuDialog.selectedIndex - 1; i >= 0; i--){
-					if (popupMenuDialog.isSelectableIndex(i)){
-						popupMenuDialog.selectedIndex = i;
-						popupMenuDialog.decorator_.contentYCorrection(false);
-						return;
+					if (row.itemType === "organizations"){
+						for (var j = 0; j < organizationsModel.count; j++){
+							if (organizationsModel.get(j).isEnabled){
+								ids.push(String(organizationsModel.get(j).id));
+							}
+						}
 					}
 				}
+
+				return ids;
 			}
 
-			function onKeyboardDown(){
-				for (var i = popupMenuDialog.selectedIndex + 1; i < popupMenuDialog.model.count; i++){
-					if (popupMenuDialog.isSelectableIndex(i)){
-						popupMenuDialog.selectedIndex = i;
-						popupMenuDialog.decorator_.contentYCorrection(true);
-						return;
-					}
-				}
-			}
-
-			function onReturn(){
-				if (!popupMenuDialog.isSelectableIndex(popupMenuDialog.selectedIndex)){
+			function moveSelection(step){
+				var ids = popupMenuDialog.selectableIds();
+				if (ids.length === 0){
 					return;
 				}
 
-				popupMenuDialog.finished(popupMenuDialog.model.get(popupMenuDialog.selectedIndex).id, popupMenuDialog.selectedIndex);
+				var index = ids.indexOf(popupMenuDialog.selectedId);
+				if (index < 0){
+					index = step > 0 ? 0 : ids.length - 1;
+				}
+				else {
+					index = Math.max(0, Math.min(ids.length - 1, index + step));
+				}
+
+				popupMenuDialog.selectedId = ids[index];
+			}
+
+			function onKeyboardUp(){
+				popupMenuDialog.moveSelection(-1);
+			}
+
+			function onKeyboardDown(){
+				popupMenuDialog.moveSelection(1);
+			}
+
+			function onReturn(){
+				if (popupMenuDialog.selectableIds().indexOf(popupMenuDialog.selectedId) < 0){
+					return;
+				}
+
+				popupMenuDialog.finished(popupMenuDialog.selectedId, -1);
+			}
+
+			Component {
+				id: organizationFilterComp;
+
+				Item {
+					width: popupMenuDialog.width;
+					height: Style.controlHeightM + Style.marginS;
+
+					SearchTextInput {
+						id: organizationFilterInput;
+
+						anchors.left: parent.left;
+						anchors.leftMargin: Style.marginM;
+						anchors.right: parent.right;
+						anchors.rightMargin: Style.marginM;
+						anchors.verticalCenter: parent.verticalCenter;
+
+						placeHolderText: qsTr("Find an organization");
+
+						Component.onCompleted: {
+							organizationFilterInput.text = userPanel.organizationFilter;
+							organizationFilterInput.forceInputFocus();
+						}
+					}
+
+					Connections {
+						target: organizationFilterInput;
+
+						function onTextChanged(){
+							if (userPanel.organizationFilter === organizationFilterInput.text){
+								return;
+							}
+
+							userPanel.organizationFilter = organizationFilterInput.text;
+							userPanel.fillOrganizationsModel();
+						}
+					}
+				}
+			}
+
+			Component {
+				id: organizationsListComp;
+
+				Item {
+					width: popupMenuDialog.width;
+					height: popupMenuDialog.organizationsHeight;
+
+					ListView {
+						id: organizationsView;
+
+						anchors.fill: parent;
+
+						clip: true;
+						boundsBehavior: Flickable.StopAtBounds;
+
+						model: organizationsModel;
+						delegate: popupMenuDialog.delegate;
+					}
+
+					CustomScrollbar {
+						id: organizationsScrollbar;
+
+						z: organizationsView.z + 1;
+
+						anchors.right: organizationsView.right;
+						anchors.rightMargin: Style.marginXXS;
+						anchors.top: organizationsView.top;
+						anchors.bottom: organizationsView.bottom;
+
+						secondSize: 8;
+						targetItem: organizationsView;
+					}
+
+					Text {
+						anchors.centerIn: parent;
+
+						visible: organizationsModel.count === 0;
+
+						text: qsTr("No organizations found");
+						color: Style.inactiveTextColor;
+						font.family: Style.fontFamily;
+						font.pixelSize: Style.fontSizeS;
+					}
+
+					// The organization picked with the keyboard is scrolled into view
+					Connections {
+						target: popupMenuDialog;
+
+						function onSelectedIdChanged(){
+							for (var i = 0; i < organizationsModel.count; i++){
+								if (String(organizationsModel.get(i).id) === popupMenuDialog.selectedId){
+									organizationsView.positionViewAtIndex(i, ListView.Contain);
+									return;
+								}
+							}
+						}
+					}
+				}
 			}
 
 			function placeNextToPanel(){
@@ -545,7 +702,17 @@ Item {
 						: model.itemType === "separator" ? Style.marginM
 						: model.itemType === "caption" ? Style.controlHeightS + Style.marginXS
 						: model.itemType === "invitation" ? Style.controlHeightM + Style.marginXS
+						: model.itemType === "filter" ? Style.controlHeightM + Style.marginS
+						: model.itemType === "organizations" ? popupMenuDialog.organizationsHeight
 						: Style.controlHeightS + Style.spacingXS;
+
+					Loader {
+						anchors.fill: parent;
+
+						sourceComponent: model.itemType === "organizations" ? organizationsListComp
+							: model.itemType === "filter" ? organizationFilterComp
+							: null;
+					}
 
 					Item {
 						id: invitationRow;
@@ -744,7 +911,7 @@ Item {
 						visible: model.itemType === "action";
 
 						// The row under the pointer or keyboard takes the accent, as in VS Code menus.
-						property bool active: model.isEnabled && (actionArea.containsMouse || popupMenuDialog.selectedIndex === model.index);
+						property bool active: model.isEnabled && (actionArea.containsMouse || popupMenuDialog.selectedId === String(model.id));
 
 						Rectangle {
 							anchors.fill: parent;
@@ -851,7 +1018,7 @@ Item {
 							}
 
 							onEntered: {
-								popupMenuDialog.selectedIndex = model.index;
+								popupMenuDialog.selectedId = String(model.id);
 							}
 						}
 					}
