@@ -18,6 +18,7 @@
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtbase/IRevisionController.h>
 #include <imtbase/CParamsSetJoiner.h>
+#include <imtcol/IDocumentCollectionFilter.h>
 #include <imtdb/CSqlDatabaseObjectCollectionIterator.h>
 #include <imtdb/imtdb.h>
 
@@ -539,6 +540,12 @@ int CSqlDatabaseObjectCollectionComp::GetElementsCount(const iprm::IParamsSet* s
 		return 0;
 	}
 
+	if (!IsSelectionMade(selectionParamPtr)){
+		SendErrorMessage(0, "The collection makes no set operation of the selection", "Database collection");
+
+		return 0;
+	}
+
 	QByteArray countQuery = m_objectDelegateCompPtr->GetCountQuery(selectionParamPtr);
 	if (!countQuery.isEmpty()){
 		QSqlError sqlError;
@@ -570,6 +577,14 @@ imtbase::ICollectionInfo::Ids CSqlDatabaseObjectCollectionComp::GetElementIds(
 	Ids retVal;
 
 	if (m_objectDelegateCompPtr.IsValid() && m_dbEngineCompPtr.IsValid()){
+		if (!IsSelectionMade(selectionParamsPtr)){
+			if (logPtr != nullptr){
+				logPtr->AddMessage(ilog::IMessageConsumer::MessagePtr(new ilog::CMessage(istd::IInformationProvider::IC_ERROR, 0, QStringLiteral("The collection makes no set operation of the selection."), "CSqlDatabaseObjectCollectionComp")));
+			}
+
+			return Ids();
+		}
+
 		QByteArray objectSelectionQuery = m_objectDelegateCompPtr->GetSelectionQuery(QByteArray(), offset, count, selectionParamsPtr);
 		if (objectSelectionQuery.isEmpty()){
 			// No rows asked for, or a delegate that lists nothing unfiltered, is an empty selection; a filter it cannot express is a failed read
@@ -621,7 +636,7 @@ imtbase::IObjectCollectionIterator* CSqlDatabaseObjectCollectionComp::CreateObje
 			int count,
 			const iprm::IParamsSet* selectionParamsPtr) const
 {
-	if (!m_objectDelegateCompPtr.IsValid() || !m_dbEngineCompPtr.IsValid()){
+	if (!m_objectDelegateCompPtr.IsValid() || !m_dbEngineCompPtr.IsValid() || !IsSelectionMade(selectionParamsPtr)){
 		return nullptr;
 	}
 
@@ -1094,6 +1109,38 @@ void CSqlDatabaseObjectCollectionComp::AddOperationContextToChangeSet(const imtb
 	changeSet.SetChangeInfo(
 				imtbase::IOperationContext::OPERATION_CONTEXT_INFO,
 				QVariant::fromValue<imtbase::IOperationContext::OperationContextInfo>(info));
+}
+
+
+bool CSqlDatabaseObjectCollectionComp::IsSelectionMade(const iprm::IParamsSet* selectionParamsPtr) const
+{
+	if (selectionParamsPtr == nullptr || selectionParamsPtr->GetParameter(imtcol::IDocumentCollectionFilter::SET_OPERATION_PARAM_ID) == nullptr){
+		return true;
+	}
+
+	iprm::TParamsPtr<imtcol::IDocumentCollectionFilter> setOperationFilterPtr(
+				selectionParamsPtr,
+				imtcol::IDocumentCollectionFilter::SET_OPERATION_PARAM_ID,
+				false);
+	if (!setOperationFilterPtr.IsValid()){
+		return false;
+	}
+
+	const imtcol::IDocumentCollectionFilter::DocumentStates operationStates = setOperationFilterPtr->GetDocumentStates();
+	if (operationStates.count() != 1){
+		return false;
+	}
+
+	// The query of the operation on all objects tells whether the delegate makes the operation.
+	if (operationStates.first() == imtcol::IDocumentCollectionFilter::DS_ACTIVE){
+		return !m_objectDelegateCompPtr->CreateDeleteObjectSetQuery(*this).isEmpty();
+	}
+
+	if (operationStates.first() == imtcol::IDocumentCollectionFilter::DS_DISABLED){
+		return !m_objectDelegateCompPtr->CreateRestoreObjectSetQuery(*this).isEmpty();
+	}
+
+	return false;
 }
 
 

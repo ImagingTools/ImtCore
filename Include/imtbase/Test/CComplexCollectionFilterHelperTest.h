@@ -15,6 +15,9 @@ private slots:
 	void SetSortingOrderKeepsTextFilterTest();
 	void SetTextFilterKeepsSortingTest();
 	void SetSortingOrderOfUnknownFieldTest();
+	void AddCollectionFilterTest();
+	void AddCollectionFilterKeepsFieldsTest();
+	void AddCollectionFilterWithoutTextFieldsTest();
 };
 
 

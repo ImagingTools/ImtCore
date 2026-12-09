@@ -26,7 +26,7 @@ public:
 		I_ASSIGN(m_userGroupCollectionCompPtr, "UserGroupCollection", "Groups collection", false, "UserGroupCollection");
 	I_END_COMPONENT
 
-	// reimplemented (imtdb::CSqlJsonDatabaseDelegateComp)
+	// reimplemented (imtdb::IDatabaseObjectDelegate)
 	virtual QByteArray CreateDeleteObjectsQuery(
 				const imtbase::IObjectCollection& collection,
 				const imtbase::ICollectionInfo::Ids& objectIds,

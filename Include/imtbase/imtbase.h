@@ -11,6 +11,9 @@
 #include <QtCore/QString>
 #include <QtCore/QUuid>
 
+// ACF includes
+#include <iprm/IParamsSet.h>
+
 
 namespace iqt
 {
@@ -87,6 +90,19 @@ inline bool isValidUuid(const QByteArray& value)
 
 	const QUuid uuid(idText);
 	return !uuid.isNull();
+}
+
+
+/**
+	Tells whether \a paramsSet holds the parameter \a paramId of another type than \a Interface. A selection that cannot apply
+	such a parameter is not made, instead of being made without it.
+*/
+template<class Interface>
+bool HasParameterOfAnotherType(const iprm::IParamsSet& paramsSet, const QByteArray& paramId)
+{
+	const iser::ISerializable* parameterPtr = paramsSet.GetParameter(paramId);
+
+	return parameterPtr != nullptr && dynamic_cast<const Interface*>(parameterPtr) == nullptr;
 }
 
 

@@ -263,10 +263,9 @@
 	- Collection controllers for CRUD operations
 	- Metadata delegates for JSON serialization
 	
-	**With imtlicdb Module:**
-	- Database persistence layer
-	- SQL/JSON storage in PostgreSQL
-	- Query and filtering capabilities
+	**Persistence:**
+	- Document delegates of imtdb
+	- Product catalog: imtauthdb::CProductCatalogDatabaseDelegateComp
 	
 	**With Client Applications:**
 	- License file import and validation
@@ -281,7 +280,6 @@
 	- **LICENSING_ARCHITECTURE.md**: Complete three-module architecture
 	
 	\see imtlicgql For GraphQL API layer
-	\see imtlicdb For database persistence layer
 	\ingroup LicenseManagement
 */
 namespace imtlic

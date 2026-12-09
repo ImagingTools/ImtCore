@@ -4,7 +4,7 @@ include($(ACFCONFIGDIR)/QMake/ApplicationConfig.pri)
 include($$PWD/../../../../Config/QMake/ImtCore.pri)
 
 LIBS += -L../../../../Lib/$$COMPILER_DIR
-LIBS += -limtbase -litest
+LIBS += -limtcol -limtbase -litest
 
 QT += core testlib widgets
 

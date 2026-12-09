@@ -22,7 +22,7 @@ The `Include/` folder contains 61 libraries organized in a flat structure:
 #### 1. **Suffix-Based Technical Layers**
 - `*gui` - Qt-based user interface components (9 libraries: imt3dgui, imtauthgui, imtdbgui, imtdevgui, imtgui, imthypegui, imtlicgui, imtloggui, imtreportgui)
 - `*gql` - GraphQL API endpoints (8 libraries: imtgql, imtclientgql, imtservergql, imtguigql, imtgqltest, imtauthgql, imtlicgql, imtdbgql)
-- `*db` - Database persistence layers (2 libraries: imtauthdb, imtlicdb)
+- `*db` - Database persistence layers (1 library: imtauthdb)
 - `*qml` - QML/JavaScript UI components (3 libraries: imtqml, imtqml2d, imtstylecontrolsqml)
 - `gen*` - Code generators (3 libraries: imtsdlgencpp, imtsdlgenqml, imtddl)
 
@@ -88,7 +88,6 @@ Include/
 │
 ├── licensing/                     # License management
 │   ├── core/                      # imtlic → licensing/core
-│   ├── db/                        # imtlicdb → licensing/db
 │   ├── gql/                       # imtlicgql → licensing/gql
 │   └── gui/                       # imtlicgui → licensing/gui
 │
@@ -462,7 +461,6 @@ The current flat structure of 61 libraries has served its purpose but has reache
 | imthypegui | visualization/hypermedia/gui | Hypermedia UI |
 | imtimg | content/images | Image processing |
 | imtlic | licensing/core | License management |
-| imtlicdb | licensing/db | License persistence |
 | imtlicgql | licensing/gql | License GraphQL API |
 | imtlicgui | licensing/gui | License UI |
 | imtlog | reporting/logging/core | Logging framework |

@@ -1,8 +1,7 @@
 # JQML 4 VS Code extension
 
 The JQML 4 language extension lives in `Tools/JQML/v4/plugins/jqml-vscode`. `Tools/JQML/v4/plugins` is the
-folder for the tools that are built around JQML 4 (the next plugins go next to it). The extension for JQML 3 is
-described in [VSCodeExtension.md](VSCodeExtension.md).
+folder for the tools that are built around JQML 4 (the next plugins go next to it).
 The visual composer of schemas that generates an application is a separate extension, `Tools/JQML/v4/plugins/jqml-composer`,
 described in [VSCodeComposerV4.md](VSCodeComposerV4.md).
 
