@@ -242,8 +242,8 @@
         <translation type="vanished">Anslutningsfel till auktoriseringsservern</translation>
     </message>
     <message>
-        <source>Server settings</source>
-        <translation>Serverinst?llningar</translation>
+        <source>Server</source>
+        <translation>Server</translation>
     </message>
 </context>
 <context>

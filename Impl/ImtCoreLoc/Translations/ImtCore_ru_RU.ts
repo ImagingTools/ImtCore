@@ -243,8 +243,8 @@
         <translation type="vanished">Сервер авторизации недоступен</translation>
     </message>
     <message>
-        <source>Server settings</source>
-        <translation>????????? ???????</translation>
+        <source>Server</source>
+        <translation>??????</translation>
     </message>
 </context>
 <context>

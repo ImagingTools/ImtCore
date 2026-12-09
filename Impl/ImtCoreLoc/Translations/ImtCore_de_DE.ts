@@ -215,8 +215,8 @@
         <translation>Über</translation>
     </message>
     <message>
-        <source>Server settings</source>
-        <translation>Servereinstellungen</translation>
+        <source>Server</source>
+        <translation>Server</translation>
     </message>
 </context>
 <context>
