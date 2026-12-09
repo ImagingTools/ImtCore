@@ -104,7 +104,8 @@ QByteArrayList CFeatureDependenciesProviderComp::GetDirectFeatureDependencies(co
 		A requirement is the full path of a feature. Only a root feature is an object of the collection: the first
 		segment of the path names it, and the last one the required feature, the root itself or one of its sub-features.
 	*/
-	const QByteArray rootFeatureId = featureId.left(featureId.indexOf('/'));
+	const qsizetype separatorIndex = featureId.indexOf('/');
+	const QByteArray rootFeatureId = separatorIndex < 0 ? featureId : featureId.left(separatorIndex);
 	const QByteArray featureLeafId = featureId.mid(featureId.lastIndexOf('/') + 1);
 
 	imtbase::IComplexCollectionFilter::FieldFilter fieldFilter;
