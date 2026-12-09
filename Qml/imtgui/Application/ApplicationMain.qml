@@ -342,6 +342,11 @@ Item {
 		id: pageAboutProvider
 	}
 
+	// Settings of the server for all users, only for the superuser
+	GqlBasedServerSettingsController {
+		id: serverSettingsController
+	}
+
 	SubscriptionManager {
 		id: subscriptionManager_;
 		active: application.useWebSocketSubscription;
@@ -404,6 +409,13 @@ Item {
 		ServiceDependencyView {}
 	}
 
+	Component {
+		id: testMailPanelComp
+		TestMailPanel {
+			mailSender: serverSettingsController
+		}
+	}
+
 	ThumbnailDecorator {
 		id: thumbnailDecorator;
 
@@ -421,6 +433,18 @@ Item {
 			if (application.serverConnected){
 				settingsController.registerParamsSetController("General", qsTr("General"), userSettingsController)
 				settingsController.registerParamsSetController("About", qsTr("About"), pageAboutProvider)
+			}
+			else{
+				settingsController.unregisterParamsSetController("General")
+				settingsController.unregisterParamsSetController("About")
+			}
+
+			if (serverSettingsController.available){
+				settingsController.registerParamsSetController("Server", qsTr("Server (all users)"), serverSettingsController)
+				settingsController.registerPageExtension("Server", testMailPanelComp)
+			}
+			else{
+				settingsController.unregisterParamsSetController("Server")
 			}
 		}
 	}
@@ -580,6 +604,10 @@ Item {
 
 		function onLoggedIn(){
 			userSettingsController.getSettings(application.showApplication)
+
+			if (AuthorizationController.loggedUserIsSuperuser()){
+				serverSettingsController.load()
+			}
 		}
 
 		function onTenantSelected(tenantId){
@@ -592,6 +620,7 @@ Item {
 		}
 
 		function onLoggedOut(){
+			serverSettingsController.reset();
 			thumbnailDecorator.stopLoading();
 			// The dialogs of the session do not come back over the login page
 			ModalDialogManager.closeAllDialogs();

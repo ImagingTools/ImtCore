@@ -13,13 +13,22 @@ Dialog {
 
 	width: Style.sizeHintXXXL;
 	
-	// notClosingButtons: Enums.apply;
+	notClosingButtons: Enums.apply;
 	
 	property ParamsSet paramsSet: ParamsSet {}
 	property SettingsController settingsController: SettingsController {}
 	
+	// State of the Apply waiting for the answers; shared with the callbacks, which are ignored after the dialog is closed
+	property var applyState: null
+	
 	Component.onCompleted: {
 		updateButtons()
+	}
+	
+	Component.onDestruction: {
+		if (applyState){
+			applyState.closed = true
+		}
 	}
 	
 	onLocalizationChanged: {
@@ -44,16 +53,80 @@ Dialog {
 	
 	onFinished: {
 		if (buttonId == Enums.apply){
-			setButtonEnabled(Enums.apply, false)
-			setButtonName(Enums.cancel, qsTr("Close"))
-
-			for (let key in paramIdsChanges){
-				let changes = paramIdsChanges[key]
-				
-				settingsController.saveParam(key)
+			messageDialog.apply()
+		}
+	}
+	
+	// Closed when every changed page is saved; the failed ones stay changed
+	function apply(){
+		let changes = messageDialog.paramIdsChanges
+		let keys = Object.keys(changes)
+		if (keys.length === 0){
+			return
+		}
+		
+		messageDialog.paramIdsChanges = {}
+		messageDialog.setButtonEnabled(Enums.apply, false)
+		
+		let state = {"closed": false, "pendingCount": keys.length, "errors": [], "failedChanges": {}}
+		messageDialog.applyState = state
+		
+		for (let i = 0; i < keys.length; i++){
+			let key = keys[i]
+			let callback = messageDialog.createSaveCallback(state, key, changes[key])
+			if (!settingsController.saveParam(key, changes[key], callback)){
+				callback(false, qsTr("Unable to save the settings"))
+			}
+		}
+	}
+	
+	// An answer with an empty message is a cancel by the user: nothing is shown
+	function createSaveCallback(state, key, changedIds){
+		return function(ok, errorMessage){
+			if (state.closed){
+				return
 			}
 			
-			paramIdsChanges = {}
+			if (!ok){
+				state.failedChanges[key] = changedIds
+				if (errorMessage !== ""){
+					state.errors.push(errorMessage)
+				}
+			}
+			
+			state.pendingCount--
+			if (state.pendingCount === 0){
+				messageDialog.finishApply(state)
+			}
+		}
+	}
+	
+	function finishApply(state){
+		messageDialog.applyState = null
+		
+		// The changes made while waiting are kept with the failed ones
+		for (let key in state.failedChanges){
+			if (!(key in messageDialog.paramIdsChanges)){
+				messageDialog.paramIdsChanges[key] = []
+			}
+			
+			let changedIds = state.failedChanges[key]
+			for (let i = 0; i < changedIds.length; i++){
+				if (!messageDialog.paramIdsChanges[key].includes(changedIds[i])){
+					messageDialog.paramIdsChanges[key].push(changedIds[i])
+				}
+			}
+		}
+		
+		if (Object.keys(messageDialog.paramIdsChanges).length === 0){
+			messageDialog.finished(Enums.close)
+			return
+		}
+		
+		messageDialog.setButtonEnabled(Enums.apply, true)
+		
+		if (state.errors.length > 0){
+			ModalDialogManager.showErrorDialog(state.errors.join("\n"))
 		}
 	}
 	
@@ -67,7 +140,8 @@ Dialog {
 			settingsController: messageDialog.settingsController
 			
 			onEditorModelDataChanged: {
-				messageDialog.buttons.setButtonState(Enums.apply, true);
+				// Not applied again while the answers of the Apply are awaited
+				messageDialog.buttons.setButtonState(Enums.apply, messageDialog.applyState === null);
 				messageDialog.buttonsModel.setProperty(1, "name", qsTr("Cancel"));
 				
 				let changeObj = {}

@@ -24,6 +24,39 @@ ParamsSetController {
 	function saveParam(){
 		setSettingsQuery.send()
 	}
+	
+	// The model is changed when the server saved the settings; callback(ok, errorMessage) is optional
+	function saveParamData(json, changedIds, callback){
+		root.saveSettingsDataQuery.json = json
+		root.saveSettingsDataQuery.callback = callback ? callback : null
+		root.saveSettingsDataQuery.errorMessage = ""
+		
+		root.saveSettingsDataInput.m_userId = AuthorizationController.getUserId()
+		root.saveSettingsDataInput.m_settings = json
+		root.saveSettingsDataQuery.send(root.saveSettingsDataInput)
+	}
+	
+	function finishSaveParamData(ok, errorMessage){
+		let callback = root.saveSettingsDataQuery.callback
+		root.saveSettingsDataQuery.callback = null
+		
+		if (ok){
+			root.createParamFromJson(root.saveSettingsDataQuery.json, true)
+			root.settingsSaved()
+			root.paramModelCreated()
+		}
+		else{
+			root.settingsSaveFailed()
+		}
+		
+		if (callback){
+			callback(ok, ok ? "" : (errorMessage !== "" ? errorMessage : qsTr("Unable to save the settings")))
+		}
+		
+		if (!ok){
+			root.getSettings()
+		}
+	}
 
 	property GqlSdlRequestSender getSettingsQuery: GqlSdlRequestSender {
 		property var callback: null
@@ -74,6 +107,38 @@ ParamsSetController {
 						root.settingsSaveFailed()
 					}
 				}
+			}
+		}
+	}
+	
+	property SetSettingsInput saveSettingsDataInput: SetSettingsInput {}
+	
+	property GqlSdlRequestSender saveSettingsDataQuery: GqlSdlRequestSender {
+		property var callback: null
+		property string json: ""
+		property string errorMessage: ""
+		
+		permissionPath: root.permissionPath
+		requestType: 1
+		gqlCommandId: ImtbaseSettingsSdlCommandIds.s_setSettings
+		
+		sdlObjectComp: Component {
+			SetSettingsPayload {
+				onFinished: {
+					root.finishSaveParamData(m_ok, "")
+				}
+			}
+		}
+		
+		// The message goes to the callback, it is not shown here
+		function onError(message, type){
+			root.saveSettingsDataQuery.errorMessage = message
+			root.saveSettingsDataQuery.finished(-1)
+		}
+		
+		onFinished: {
+			if (status < 0){
+				root.finishSaveParamData(false, root.saveSettingsDataQuery.errorMessage)
 			}
 		}
 	}
