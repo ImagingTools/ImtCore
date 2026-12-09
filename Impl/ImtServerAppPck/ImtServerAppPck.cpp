@@ -211,6 +211,11 @@ I_EXPORT_COMPONENT(
 			"Document ID Filter Representation Controller");
 
 I_EXPORT_COMPONENT(
+			ObjectIdFilterRepresentationController,
+			"Object ID filter representation controller",
+			"Object ID Filter Representation Controller");
+
+I_EXPORT_COMPONENT(
 			TimeFilterParamRepresentationController,
 			"Time filter param representation controller",
 			"Time Filter Param Representation Controller");

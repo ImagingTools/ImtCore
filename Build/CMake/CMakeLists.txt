@@ -590,11 +590,12 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 	#-------- Tests --------
 	if (BUILD_TESTING)
 		add_subdirectory("${INCLUDE_DIR}/imtbase/Test/CMake" "${AUX_INCLUDE_DIR}/imtbase/Test")
+		add_dependencies(imtbaseTest imtbase imtcol)
 		imt_chain_windeploy_target(imtbaseTest)
 		add_subdirectory("${INCLUDE_DIR}/imtfile/Test/CMake" "${AUX_INCLUDE_DIR}/imtfile/Test")
 		imt_chain_windeploy_target(imtfileTest)
 		add_subdirectory("${INCLUDE_DIR}/imtservergql/Test/CMake" "${AUX_INCLUDE_DIR}/imtservergql/Test")
-		add_dependencies(imtservergqlTest imtservergql imtfile imtdoc imtrest imtbase imtbasesdl)
+		add_dependencies(imtservergqlTest imtservergql imtfile imtdoc imtrest imtbase imtbasesdl imtcol)
 		imt_chain_windeploy_target(imtservergqlTest)
 		add_subdirectory("${INCLUDE_DIR}/imttest/CMake" "${AUX_INCLUDE_DIR}/imttest")
 
@@ -609,6 +610,10 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 			add_dependencies(imtrestTest imtrest)
 			imt_chain_windeploy_target(imtrestTest)
 
+			add_subdirectory("${INCLUDE_DIR}/imtauthdb/Test/CMake" "${AUX_INCLUDE_DIR}/imtauthdb/Test")
+			add_dependencies(imtauthdbTest imtbase imtcol imtauth imtlic imtaccount imtdb imtauthdb)
+			imt_chain_windeploy_target(imtauthdbTest)
+
 			if(USE_DUCK_DB)
 				add_subdirectory("${INCLUDE_DIR}/imtduckdb/Test/CMake" "${AUX_INCLUDE_DIR}/imtduckdb/Test")
 				imt_chain_windeploy_target(imtduckdbTest)
@@ -618,7 +623,7 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 			# so the packages of the composition must be built before. ImtDatabasePck is not created on Android.
 			if(NOT ANDROID)
 				add_subdirectory("${INCLUDE_DIR}/imtdb/Test/CMake" "${AUX_INCLUDE_DIR}/imtdb/Test")
-				add_dependencies(imtdbTest imtdb imttagdb ImtDatabasePck)
+				add_dependencies(imtdbTest imtdb imttagdb imtcol ImtDatabasePck)
 				imt_chain_windeploy_target(imtdbTest)
 
 				# The composition of the test (Include/imtdeskdb/Test/Partitura/TaskRepositoryTest.acc) uses the task repository of ImtDeskVoce
@@ -670,7 +675,7 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_dependencies(OrganizationLookupTest imtbase imtauth imtaccount)
 
 		add_subdirectory("${TESTS_DIR}/DocumentShareSqlTest/CMake" "${AUX_INCLUDE_DIR}/DocumentShareSqlTest")
-		add_dependencies(DocumentShareSqlTest imtbase imtauth imtaccount imtdb imtauthdb)
+		add_dependencies(DocumentShareSqlTest imtbase imtauth imtaccount imtcol imtdb imtauthdb)
 
 		add_subdirectory("${TESTS_DIR}/ContractTest/CMake" "${AUX_INCLUDE_DIR}/ContractTest")
 		add_dependencies(ContractTest imtbase imtauth)

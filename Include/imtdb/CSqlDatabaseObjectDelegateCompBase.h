@@ -16,6 +16,7 @@
 #include <imtbase/ICollectionFilter.h>
 #include <imtbase/IComplexCollectionFilter.h>
 #include <imtbase/ITimeFilterParam.h>
+#include <imtcol/IObjectIdFilter.h>
 #include <imtdb/ISqlDatabaseObjectDelegate.h>
 #include <imtdb/IDatabaseEngine.h>
 
@@ -121,21 +122,50 @@ protected:
 	virtual bool SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const;
 	virtual bool CreatePaginationQuery(int offset, int count, QByteArray& paginationQuery) const;
 	/**
-		The WHERE clause of a selection: the conditions of CreateTableFilterConditions(), of the complex filter and of
-		CreateAdditionalFiltersQuery(), joined with AND. Fails when one of them cannot be made, so that a selection is
-		never wider than asked for. A delegate adds its conditions in CreateAdditionalFiltersQuery() instead of
-		overriding this method.
+		The WHERE clause of a selection: the conditions of CreateTableFilterConditions(), of the object ID filter, of the
+		complex filter and of CreateCustomFilterConditions(), joined with AND. Fails when one of them cannot be made, so
+		that a selection is never wider than asked for. A delegate adds its conditions in CreateCustomFilterConditions()
+		instead of overriding this method; only a delegate of another kind of table overrides it.
 	*/
 	virtual bool CreateFilterQuery(const iprm::IParamsSet& filterParams, QString& filterQuery) const;
 	/**
-		The conditions that the kind of table defines. A plain table has none; the document table adds the conditions of the
-		documents (state, organization, ...).
-		Only a delegate of another kind of table overrides it: a delegate of a single table uses CreateAdditionalFiltersQuery().
+		Creates the selection of \a idColumn of the objects that the collection selects for a list with
+		\a selectionParams, for the removal or the restore of a set.
+		\return False if no selection is made.
+	*/
+	bool CreateObjectSetSelection(
+				const iprm::IParamsSet& selectionParams,
+				const QString& idColumn,
+				QString& idSelectionQuery) const;
+	/**
+		The conditions that the kind of table defines. A plain table has none, and fails the parameter of a set operation
+		IDocumentCollectionFilter::SET_OPERATION_PARAM_ID; the document table adds the conditions of the documents (state,
+		organization, ...).
+		Only a delegate of another kind of table overrides it: a delegate of a single table uses CreateCustomFilterConditions().
 	*/
 	virtual bool CreateTableFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const;
+	/**
+		The condition of \a objectIdFilter on \a objectIdExpression, the SQL expression of the object ID, or on the
+		column ObjectIdColumn of the table when it is empty. The condition is empty when the filter does not restrict the
+		selection. Fails for an empty list with CT_IN: there is nothing to select, so the selection is not made.
+	*/
+	virtual bool CreateObjectIdFilterQuery(
+				const imtcol::IObjectIdFilter& objectIdFilter,
+				QString& objectIdFilterQuery,
+				const QString& objectIdExpression = QString()) const;
 	virtual bool CreateObjectFilterQuery(const imtbase::IComplexCollectionFilter& collectionFilter, QString& filterQuery) const;
 	virtual bool CreateTextFilterQuery(const imtbase::IComplexCollectionFilter& collectionFilter, QString& textFilterQuery) const;
 	virtual bool CreateTimeFilterQuery(const imtbase::ITimeFilterParam& timeFilter, QString& timeFilterQuery, const QString& timeFieldId = QStringLiteral(R"(root1."TimeStamp")")) const;
+	/**
+		The conditions that a delegate adds for the parameters it reads. Fails when one of them cannot be made, such as for
+		a parameter of another type, so that the selection is not made. By default the condition of
+		CreateAdditionalFiltersQuery().
+	*/
+	virtual bool CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const;
+	/**
+		The condition that a delegate adds for the parameters it reads. It cannot refuse a parameter.
+	*/
+	[[deprecated("Use CreateCustomFilterConditions(), which can refuse a parameter")]]
 	virtual QString CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const;
 
 	/**

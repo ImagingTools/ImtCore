@@ -49,6 +49,7 @@ Q_ALWAYS_INLINE static void ImtCoreInitQmlDocumentManagementResources()
 
 	Q_INIT_RESOURCE(imtbaseDocumentRevisionSdl);
 	Q_INIT_RESOURCE(imtbaseDocumentIdFilterSdl);
+	Q_INIT_RESOURCE(imtbaseObjectIdFilterSdl);
 	Q_INIT_RESOURCE(imtbaseDocumentCollectionFilterSdl);
 	Q_INIT_RESOURCE(imtbaseUndoManagerSdl);
 }
