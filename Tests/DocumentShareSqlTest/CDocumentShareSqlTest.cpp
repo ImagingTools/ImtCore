@@ -624,12 +624,12 @@ void CDocumentShareSqlTest::testCrossTableTransactionConflicts()
 		QVERIFY(Exec(QStringLiteral(R"(INSERT INTO "%1" VALUES ('one', 'Active'))").arg(tableName)));
 	}
 
-	icomp::TSimSharedComponentPtr<CTestSqlCollectionComp> collection;
-	collection->SetRef("DatabaseEngine", s_fixturePtr->engine);
-	collection->SetRef("ObjectDelegate", s_fixturePtr->delegate);
-	collection->InitComponent();
-
 	for (const QString& tableName : {QStringLiteral("Users"), QStringLiteral("UserGroups")}){
+		icomp::TSimSharedComponentPtr<CTestSqlCollectionComp> collection;
+		collection->SetRef("DatabaseEngine", s_fixturePtr->engine);
+		collection->SetRef("ObjectDelegate", s_fixturePtr->delegate);
+		collection->InitComponent();
+
 		const QString otherTable = tableName == QStringLiteral("Users") ? QStringLiteral("UserGroups") : QStringLiteral("Users");
 		const QByteArray transaction = QStringLiteral(
 					R"(UPDATE "%1" SET "State" = 'InActive'; INSERT INTO "%2" VALUES ('one', 'Active');)")
@@ -639,6 +639,10 @@ void CDocumentShareSqlTest::testCrossTableTransactionConflicts()
 		QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "State" FROM "%1")").arg(otherTable)), QStringList({QStringLiteral("Active")}));
 	}
 
+	icomp::TSimSharedComponentPtr<CTestSqlCollectionComp> collection;
+	collection->SetRef("DatabaseEngine", s_fixturePtr->engine);
+	collection->SetRef("ObjectDelegate", s_fixturePtr->delegate);
+	collection->InitComponent();
 	QVariantMap values;
 	values.insert(QStringLiteral(":id"), QStringLiteral("one"));
 	QVERIFY(!collection.GetImpl().ExecuteTransaction(QByteArrayLiteral(R"(INSERT INTO "UserGroups" VALUES (:id, 'Active'))"), values));
