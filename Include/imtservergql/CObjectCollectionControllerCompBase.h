@@ -417,6 +417,11 @@ protected:
 				QString& reason) const;
 
 	/**
+		Translate a message of the document transfer to the language of the request.
+	*/
+	QString TranslateTransferText(const imtgql::CGqlRequest& gqlRequest, const QByteArray& text) const;
+
+	/**
 		Tell whether the access to a space holds one of the declared permissions; nothing declared needs nothing.
 	*/
 	bool HoldsSpacePermissions(

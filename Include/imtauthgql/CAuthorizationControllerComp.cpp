@@ -67,8 +67,16 @@ bool CAuthorizationControllerComp::GetSpaceAccess(
 			}
 		}
 
+		// What a request in the personal space is checked against: the roles bound to no organization
 		access.hasAccess = true;
-		access.permissions = CalculateGlobalPermissions(*userInfoPtr, userId, productId);
+		access.permissions = GetEffectiveUserPermissions(
+					userId,
+					*userInfoPtr,
+					QByteArray(),
+					productId,
+					m_bindingManagerCompPtr.IsValid() ? m_bindingManagerCompPtr.GetPtr() : nullptr,
+					nullptr,
+					m_roleInfoProviderCompPtr.IsValid() ? m_roleInfoProviderCompPtr.GetPtr() : nullptr);
 
 		return true;
 	}

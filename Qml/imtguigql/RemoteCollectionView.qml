@@ -69,7 +69,8 @@ CollectionView {
 		else if (commandId === "Transfer" && root.commandsController && root.commandsController.commandIsEnabled("Transfer")){
 			let transferIndexes = root.table.getSelectedIndexes()
 			let transferName = transferIndexes.length === 1 ? root.getElementDisplayName(transferIndexes[0]) : ""
-			ModalDialogManager.openDialog(transferDocumentsDialogComp, {"collectionId": root.collectionId, "objectIds": root.getSelectedIds(), "documentName": transferName, "permissionPaths": root.permissionPaths})
+			let transferIds = root.getSelectedIds()
+			ModalDialogManager.openDialog(transferDocumentsDialogComp, {"collectionId": root.collectionId, "objectIds": transferIds, "objectNames": root.getObjectNames(transferIds), "documentName": transferName, "permissionPaths": root.permissionPaths})
 		}
 	}
 
@@ -93,10 +94,10 @@ CollectionView {
 
 	function updateTagsFilter(){
 		// Registering the same id twice adds a second delegate, so the previous one is removed first
-		let tagsDelegate = root.filterMenu.getFilterDelegate("Tags")
-		if (tagsDelegate && tagsDelegate.isActive){
-			tagsDelegate.clearFilter(false)
-		}
+		let tagsDelegate = root.filterMenu.getFilterDelegate("Tags")
+		if (tagsDelegate && tagsDelegate.isActive){
+			tagsDelegate.clearFilter(false)
+		}
 		root.unregisterFieldFilterDelegate("Tags")
 
 		if (root.showTagsFilter){
@@ -133,8 +134,8 @@ CollectionView {
 		return headerId !== "" && elements.containsKey(headerId, index) ? String(elements.getData(headerId, index)) : ""
 	}
 
-	// targetContractIds: the contract of each organization of targetTenantIds, in its order
-	function shareDocuments(objectIds, targetTenantIds, targetContractIds, accessLevel, validUntil, message){
+	// The names the list shows for the documents, in their order; empty for a document not on the page
+	function getObjectNames(objectIds){
 		let objectNames = []
 		for (let i = 0; i < objectIds.length; i++){
 			let name = ""
@@ -147,6 +148,13 @@ CollectionView {
 
 			objectNames.push(name)
 		}
+
+		return objectNames
+	}
+
+	// targetContractIds: the contract of each organization of targetTenantIds, in its order
+	function shareDocuments(objectIds, targetTenantIds, targetContractIds, accessLevel, validUntil, message){
+		let objectNames = root.getObjectNames(objectIds)
 
 		shareDocumentsInput.m_collectionId = root.collectionId
 		shareDocumentsInput.m_objectIds = objectIds
@@ -228,11 +236,11 @@ CollectionView {
 			}
 
 			if (doneCount > 0){
-				PopupManager.addSuccessMessage(qsTr("%1 documents have been moved").arg(doneCount), true)
+				PopupManager.addSuccessMessage(qsTr("Documents moved: %1").arg(doneCount), true)
 			}
 
 			if (failedCount > 0 || doneCount === 0){
-				PopupManager.addWarningMessage(qsTr("%1 of %2 documents could not be moved").arg(items.length - doneCount).arg(items.length), true)
+				PopupManager.addWarningMessage(qsTr("Documents not moved: %1 of %2").arg(items.length - doneCount).arg(items.length), true)
 			}
 
 			root.doUpdateGui()

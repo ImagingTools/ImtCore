@@ -28,6 +28,8 @@ Dialog {
 
 	property string collectionId: ""
 	property var objectIds: []
+	// The names the list shows for objectIds, in their order
+	property var objectNames: []
 	property string documentName: ""
 	property var permissionPaths: ({})
 
@@ -94,7 +96,7 @@ Dialog {
 				continue
 			}
 
-			targets.push({"id": id, "name": organization.name ? String(organization.name) : id, "tenantType": "Organization", "detail": organization.role ? String(organization.role) : ""})
+			targets.push({"id": id, "name": organization.name ? String(organization.name) : id, "tenantType": "Organization", "detail": transferDialog.getRoleName(organization.role ? String(organization.role) : "")})
 		}
 
 		return targets
@@ -122,6 +124,38 @@ Dialog {
 		transferDialog.setButtonName(Enums.ok, readyCount > 0 ? qsTr("Move (%1)").arg(readyCount) : qsTr("Move"))
 	}
 
+	// The role of the user in the organization, as the organization list shows it
+	function getRoleName(role){
+		if (role === "Owner"){
+			return qsTr("Owner")
+		}
+
+		if (role === "Creator"){
+			return qsTr("Creator")
+		}
+
+		if (role === "Member"){
+			return qsTr("Member")
+		}
+
+		return role
+	}
+
+	// The name of the document from the server, else the one the list shows
+	function getDocumentName(item){
+		if (item.name){
+			return String(item.name)
+		}
+
+		for (let i = 0; i < transferDialog.objectIds.length && i < transferDialog.objectNames.length; i++){
+			if (String(transferDialog.objectIds[i]) === String(item.objectId) && String(transferDialog.objectNames[i]) !== ""){
+				return String(transferDialog.objectNames[i])
+			}
+		}
+
+		return qsTr("Unnamed document")
+	}
+
 	function readResult(data){
 		let readyCount = 0
 		let sharesCount = 0
@@ -134,7 +168,7 @@ Dialog {
 				sharesCount += item.sharesCount ? Number(item.sharesCount) : 0
 			}
 			else{
-				skippedItems.push({"name": item.name ? String(item.name) : String(item.objectId), "reason": item.reason ? String(item.reason) : ""})
+				skippedItems.push({"name": transferDialog.getDocumentName(item), "reason": item.reason ? String(item.reason) : ""})
 			}
 		}
 
@@ -203,7 +237,9 @@ Dialog {
 
 					BaseText {
 						width: parent.width
-						text: qsTr("Only the documents you created can be moved. They keep their IDs and leave this space.")
+						text: AuthorizationController.loggedUserIsSuperuser()
+							? qsTr("The documents keep their IDs and leave this space.")
+							: qsTr("Only the documents you created can be moved. They keep their IDs and leave this space.")
 						color: Style.inactiveTextColor
 						font.pixelSize: Style.fontSizeS
 						wrapMode: Text.WordWrap
@@ -300,13 +336,13 @@ Dialog {
 				Column {
 					width: parent.width
 					spacing: Style.marginS
-					visible: transferDialog.selectedTargetId !== ""
+					visible: transferDialog.selectedTargetId !== "" && transferDialog.errorText === ""
 
 					BaseText {
 						width: parent.width
 						text: transferDialog.isChecking
 							? qsTr("Checking the documents...")
-							: qsTr("%1 of %2 documents will be moved").arg(transferDialog.readyCount).arg(transferDialog.objectIds.length)
+							: qsTr("Documents to move: %1 of %2").arg(transferDialog.readyCount).arg(transferDialog.objectIds.length)
 						font.bold: true
 						wrapMode: Text.WordWrap
 					}
@@ -314,7 +350,7 @@ Dialog {
 					BaseText {
 						width: parent.width
 						visible: !transferDialog.isChecking && transferDialog.sharesCount > 0
-						text: qsTr("%1 shares of the documents will be revoked: the organizations they are shared with lose access.").arg(transferDialog.sharesCount)
+						text: qsTr("Shares to revoke: %1. The organizations they are shared with lose access.").arg(transferDialog.sharesCount)
 						color: Style.errorTextColor
 						wrapMode: Text.WordWrap
 					}

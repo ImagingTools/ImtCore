@@ -19213,13 +19213,13 @@ Fehler: 0</translation>
     </message>
     <message>
         <location filename="../../../Qml/imtguigql/RemoteCollectionView.qml"/>
-        <source>%1 documents have been moved</source>
-        <translation>%1 Dokumente wurden verschoben</translation>
+        <source>Documents moved: %1</source>
+        <translation>Verschobene Dokumente: %1</translation>
     </message>
     <message>
         <location filename="../../../Qml/imtguigql/RemoteCollectionView.qml"/>
-        <source>%1 of %2 documents could not be moved</source>
-        <translation>%1 von %2 Dokumenten konnten nicht verschoben werden</translation>
+        <source>Documents not moved: %1 of %2</source>
+        <translation>Nicht verschobene Dokumente: %1 von %2</translation>
     </message>
 </context>
 <context>
@@ -24720,7 +24720,135 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
     </message>
 </context>
 <context>
+    <name>CObjectCollectionControllerCompBase</name>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>Documents of the collection &apos;%1&apos; cannot be transferred</source>
+        <translation>Dokumente der Sammlung &apos;%1&apos; können nicht verschoben werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>Only a user can transfer documents</source>
+        <translation>Nur ein Benutzer kann Dokumente verschieben</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>Documents and the target space are required</source>
+        <translation>Dokumente und Zielbereich sind erforderlich</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The access to the organization could not be read. Try again.</source>
+        <translation>Der Zugriff auf die Organisation konnte nicht gelesen werden. Versuchen Sie es erneut.</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The user may not transfer documents of the organization</source>
+        <translation>Sie dürfen keine Dokumente dieser Organisation verschieben</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The access to the target space could not be read. Try again.</source>
+        <translation>Der Zugriff auf den Zielbereich konnte nicht gelesen werden. Versuchen Sie es erneut.</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The user has no access to the target space</source>
+        <translation>Sie haben keinen Zugriff auf den Zielbereich</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>You are not an active member of this organization</source>
+        <translation>Sie sind kein aktives Mitglied dieser Organisation</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The personal space is not available</source>
+        <translation>Der persönliche Bereich ist nicht verfügbar</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>Organization not found</source>
+        <translation>Organisation nicht gefunden</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The organization is not active</source>
+        <translation>Die Organisation ist nicht aktiv</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The user may not create documents of this kind in the target space</source>
+        <translation>Sie dürfen im Zielbereich keine Dokumente dieser Art erstellen</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The owners of the documents could not be read. Try again.</source>
+        <translation>Die Eigentümer der Dokumente konnten nicht gelesen werden. Versuchen Sie es erneut.</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>Object does not exist</source>
+        <translation>Das Dokument existiert nicht</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>Only the author can transfer the document</source>
+        <translation>Nur der Autor kann das Dokument verschieben</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The document is already in the target space</source>
+        <translation>Das Dokument befindet sich bereits im Zielbereich</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The shares of the document could not be revoked</source>
+        <translation>Die Freigaben des Dokuments konnten nicht widerrufen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The document could not be moved, e.g. the target space has one with the same key</source>
+        <translation>Das Dokument konnte nicht verschoben werden, z. B. weil der Zielbereich eines mit demselben Schlüssel hat</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The document was changed meanwhile</source>
+        <translation>Das Dokument wurde inzwischen geändert</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The result of the transfer could not be read</source>
+        <translation>Das Ergebnis der Verschiebung konnte nicht gelesen werden</translation>
+    </message>
+</context>
+<context>
     <name>TransferDocumentsDialog</name>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Owner</source>
+        <translation>Eigentümer</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Creator</source>
+        <translation>Ersteller</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Member</source>
+        <translation>Mitglied</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>The documents keep their IDs and leave this space.</source>
+        <translation>Die Dokumente behalten ihre IDs und verlassen diesen Bereich.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Unnamed document</source>
+        <translation>Unbenanntes Dokument</translation>
+    </message>
     <message>
         <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
         <source>Move &quot;%1&quot;</source>
@@ -24778,13 +24906,13 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
     </message>
     <message>
         <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
-        <source>%1 of %2 documents will be moved</source>
-        <translation>%1 von %2 Dokumenten werden verschoben</translation>
+        <source>Documents to move: %1 of %2</source>
+        <translation>Zu verschiebende Dokumente: %1 von %2</translation>
     </message>
     <message>
         <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
-        <source>%1 shares of the documents will be revoked: the organizations they are shared with lose access.</source>
-        <translation>%1 Freigaben der Dokumente werden widerrufen: Die Organisationen, für die sie freigegeben sind, verlieren den Zugriff.</translation>
+        <source>Shares to revoke: %1. The organizations they are shared with lose access.</source>
+        <translation>Zu widerrufende Freigaben: %1. Die Organisationen, für die sie freigegeben sind, verlieren den Zugriff.</translation>
     </message>
     <message>
         <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
