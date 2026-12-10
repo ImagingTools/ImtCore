@@ -360,7 +360,12 @@ imtgql::IGqlContextUniquePtr CAuthenticationManagerComp::CreateContext(
 		gqlContextPtr->SetScopes(scopes);
 	}
 
-	// Set before the tenant and the user are read: remote collections authenticate their requests with this context.
+	/**
+		An interim copy for the context of the thread. The tenant and the user are read through remote collections, which
+		authenticate their requests with the context of the thread, so it must be there before they are read. The context is
+		still incomplete (the language, the foreign product and the bounds of a server token are set below), and the copy
+		does not follow it: the finished context is stored again before it is returned.
+	*/
 	imtgql::CGqlRequestContextManager::SetContext(dynamic_cast<imtgql::IGqlContext*>(gqlContextPtr.GetPtr()));
 
 	// Resolve the scope, the ownership and the organization access of the token, cached for TenantDataCacheLifetime alongside the rest of this token's
@@ -648,6 +653,14 @@ imtgql::IGqlContextUniquePtr CAuthenticationManagerComp::CreateContext(
 			}
 		}
 	}
+
+	/**
+		The context of the thread is a copy (see CGqlRequestContextManager::SetContext), so it is stored again here, finished.
+		The creator of a context leaves the finished one in the thread, as CSimpleGqlContextCreatorComp does: the handlers
+		that get no request, such as the overrides of a collection controller, read the language and the server product from
+		it, and the servlet clears it at the end of the request.
+	*/
+	imtgql::CGqlRequestContextManager::SetContext(dynamic_cast<imtgql::IGqlContext*>(gqlContextPtr.GetPtr()));
 
 	return gqlContextPtr;
 }
