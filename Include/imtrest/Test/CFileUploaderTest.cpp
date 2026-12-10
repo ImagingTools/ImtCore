@@ -14,6 +14,7 @@
 #include <QtCore/QFile>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+#include <QtCore/QMap>
 #include <QtCore/QMutex>
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QThread>
@@ -480,6 +481,8 @@ public:
 	Status statusRefusal = Status::Ok;
 	// The states that GetUploadStatus gives, one per call, the last one again and again; empty - the state of the resource
 	QList<UploadState> states;
+	// The next BeginUpload opens the upload, but its answer is lost on the way: InternalError, as a remote provider gives it
+	bool isBeginAnswerLost = false;
 
 	QList<UploadRequest> GetBeginRequests() const
 	{
@@ -528,6 +531,14 @@ public:
 			return refusal;
 		}
 
+		// A repeated request with the key of an upload gets that upload, as from a source
+		const auto keyedIter = m_keyedUploads.constFind(request.idempotencyKey);
+		if (!request.idempotencyKey.isEmpty() && keyedIter != m_keyedUploads.constEnd()){
+			upload = keyedIter.value();
+
+			return Status::Ok;
+		}
+
 		const QByteArray uploadId = QByteArrayLiteral("upload-") + QByteArray::number(m_beginRequests.size());
 		const QByteArray ticket = uploadId + QByteArrayLiteral("-ticket-0");
 		m_resource.AddUpload(uploadId, request.size, request.sha256, ticket);
@@ -542,6 +553,17 @@ public:
 		upload.chunkSize = s_chunkSize;
 		upload.maxChunkSize = 4 * s_chunkSize;
 		upload.expiresAt = QDateTime::currentDateTimeUtc().addDays(1);
+		if (!request.idempotencyKey.isEmpty()){
+			m_keyedUploads.insert(request.idempotencyKey, upload);
+		}
+
+		if (isBeginAnswerLost){
+			isBeginAnswerLost = false;
+			upload = UploadDescriptor();
+			message = QStringLiteral("Unable to begin the upload of '%1'").arg(request.path);
+
+			return Status::InternalError;
+		}
 
 		return Status::Ok;
 	}
@@ -624,6 +646,8 @@ private:
 	mutable QList<qint64> m_statusTimes;
 	QByteArrayList m_cancelledUploads;
 	QElapsedTimer m_timer;
+	// The uploads by their idempotency keys
+	QMap<QByteArray, UploadDescriptor> m_keyedUploads;
 };
 
 
@@ -751,6 +775,8 @@ void CFileUploaderTest::UploadsTheFileInChunksTest()
 	QCOMPARE(beginRequests[0].sha256, GetSha256(fixture.content));
 	QCOMPARE(beginRequests[0].mimeType, QStringLiteral("application/octet-stream"));
 	QCOMPARE(beginRequests[0].versionComment, QStringLiteral("Build 42"));
+	// The request has no idempotency key: the uploader makes one
+	QVERIFY(!beginRequests[0].idempotencyKey.isEmpty());
 
 	QVERIFY(fixture.server.resource->GetContent("upload-1") == fixture.content);
 	QCOMPARE(fixture.server.resource->GetState("upload-1"), UploadState::Committed);
@@ -1144,7 +1170,56 @@ void CFileUploaderTest::RefusedUploadFailsWithItsMessageTest()
 	QCOMPARE(fixture.Upload(error), Result::Failed);
 	QCOMPARE(error, fixture.provider.refusalMessage);
 	QVERIFY(fixture.upload.uploadId.isEmpty());
+	// The refusal opens no upload: its key is not kept
+	QVERIFY(fixture.upload.idempotencyKey.isEmpty());
 	QVERIFY(fixture.server.resource->GetRequests().isEmpty());
+}
+
+
+// The answer of the source to the opening is lost on the way: the call fails with the idempotency key in the descriptor, and a next
+// call gets the upload that the lost answer has opened instead of opening another one (NameConflict for a new file)
+void CFileUploaderTest::LostOpeningAnswerIsRecoveredTest()
+{
+	CUploadFixture fixture;
+	fixture.provider.isBeginAnswerLost = true;
+
+	QString error;
+	QCOMPARE(fixture.Upload(error), Result::Failed);
+	QVERIFY(fixture.upload.uploadId.isEmpty());
+	QVERIFY(!fixture.upload.idempotencyKey.isEmpty());
+	QVERIFY(fixture.server.resource->GetRequests().isEmpty());
+
+	QCOMPARE(fixture.Upload(error), Result::Completed);
+	QVERIFY2(error.isEmpty(), qPrintable(error));
+	const QList<UploadRequest> beginRequests = fixture.provider.GetBeginRequests();
+	QCOMPARE(beginRequests.size(), 2);
+	QCOMPARE(beginRequests[1].idempotencyKey, beginRequests[0].idempotencyKey);
+	QVERIFY(fixture.server.resource->GetContent("upload-1") == fixture.content);
+	QVERIFY(fixture.upload.uploadId.isEmpty());
+	QVERIFY(fixture.upload.idempotencyKey.isEmpty());
+}
+
+
+// A caller that keeps its own idempotency key gets the upload opened by a lost answer also without the descriptor, e.g. after a crash
+void CFileUploaderTest::KeyOfTheCallerRecoversTheUploadTest()
+{
+	CUploadFixture fixture;
+	fixture.request.idempotencyKey = QByteArrayLiteral("release-1.0-setup");
+	fixture.provider.isBeginAnswerLost = true;
+
+	QString error;
+	QCOMPARE(fixture.Upload(error), Result::Failed);
+	QCOMPARE(fixture.upload.idempotencyKey, fixture.request.idempotencyKey);
+
+	// The descriptor was not saved
+	fixture.upload = UploadDescriptor();
+	QCOMPARE(fixture.Upload(error), Result::Completed);
+	QVERIFY2(error.isEmpty(), qPrintable(error));
+	const QList<UploadRequest> beginRequests = fixture.provider.GetBeginRequests();
+	QCOMPARE(beginRequests.size(), 2);
+	QCOMPARE(beginRequests[0].idempotencyKey, QByteArrayLiteral("release-1.0-setup"));
+	QCOMPARE(beginRequests[1].idempotencyKey, QByteArrayLiteral("release-1.0-setup"));
+	QVERIFY(fixture.server.resource->GetContent("upload-1") == fixture.content);
 }
 
 

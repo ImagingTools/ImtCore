@@ -32,6 +32,13 @@ namespace imtcom
 	to the last chunk is 201 when the source has confirmed the file, and 202 when it confirms it later: then the state of the upload is
 	asked (GetUploadStatus) until it is Committed or has ended, for not longer than the commit timeout.
 
+	A new upload is opened with an idempotency key: the key of the request, or a new one when the request has none. Until the upload has
+	its ID the key stays in the descriptor (UploadDescriptor::idempotencyKey). When the answer of the source is lost on the way
+	(BeginUpload gives InternalError), the call fails, and a next call with that descriptor gets the upload that the lost answer has
+	opened, instead of NameConflict for its own file. A caller that saves its own key with its task before the first call gets the
+	upload also when the descriptor was not saved, e.g. after a crash of the application. Another refusal of the source opens no upload,
+	and the key is dropped from the descriptor.
+
 	A ticket the upload resource refuses (401, 403) is renewed (RenewUploadTicket), not more than 'maxTicketRenewals' times per call.
 	When the source gives no new ticket because the upload is closed, the state of the upload tells whether it was committed (the
 	answer to its last chunk may have been lost).
@@ -101,9 +108,10 @@ public:
 	/**
 		\param filePath [INPUT] - the local file
 		\param request [INPUT] - the remote path and the properties of the file, for a new upload. The size is the one of the local file;
-			an empty SHA-256 is computed from the local file.
-		\param upload [INPUT, OUTPUT] - the upload to go on with; without an upload ID a new upload is opened. After the call: the open
-			upload that a next call goes on with, or a descriptor without an upload ID when there is none.
+			an empty SHA-256 is computed from the local file; an empty idempotency key is made anew.
+		\param upload [INPUT, OUTPUT] - the upload to go on with; without an upload ID a new upload is opened, with the idempotency key of
+			the descriptor if it has one. After the call: the open upload that a next call goes on with, or a descriptor without an
+			upload ID when there is none; then it may keep the key of an upload that a lost answer has opened.
 		\param isCanceled [INPUT] - set by another thread to stop the upload; the upload stays open for a next call
 		\param progress [INPUT] - optional
 		\param error [OUTPUT] - why the upload failed; empty when it is completed

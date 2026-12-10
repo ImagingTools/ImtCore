@@ -725,6 +725,7 @@ void CRemoteFileSystemStructureProviderTest::UploadRequestSurvivesTheWireTest()
 	request.description = QStringLiteral("The setup");
 	request.versionComment = QStringLiteral("Build 42");
 	request.isSameContentAllowed = true;
+	request.idempotencyKey = QByteArrayLiteral("3f2c8d0e-6a1b-4c5d-9e8f-7a6b5c4d3e2f");
 
 	imtfile::IFileUploadProvider::UploadDescriptor upload;
 	QString message;
@@ -739,6 +740,7 @@ void CRemoteFileSystemStructureProviderTest::UploadRequestSurvivesTheWireTest()
 	QCOMPARE(received.description, request.description);
 	QCOMPARE(received.versionComment, request.versionComment);
 	QVERIFY(received.isSameContentAllowed);
+	QCOMPARE(received.idempotencyKey, request.idempotencyKey);
 }
 
 

@@ -87,6 +87,12 @@ public:
 		QString versionComment;
 		// A new version may have the content of a kept version of the file
 		bool isSameContentAllowed = false;
+		/**
+			A key of the client for repeating BeginUpload when its answer is lost, up to 128 characters; empty - none. With the key of an
+			upload of the user that has not ended (also a committed one), BeginUpload gives that upload again, with a new ticket, if the
+			path, isNewVersion, size and sha256 are the same, and InvalidRequest otherwise. An upload that has ended does not hold its key.
+		*/
+		QByteArray idempotencyKey;
 	};
 
 	/**
@@ -116,6 +122,12 @@ public:
 		qint64 maxChunkSize = 0;
 		// Until when the upload stays open; invalid if unknown
 		QDateTime expiresAt;
+		/**
+			The key with which the upload is opened (UploadRequest::idempotencyKey). The provider does not set it: imtcom::CFileUploader
+			keeps it here while the upload has no ID, so that a next call opens the upload with the same key and gets the upload that
+			an answer lost on the way has opened.
+		*/
+		QByteArray idempotencyKey;
 	};
 
 	struct UploadStatus
@@ -126,7 +138,8 @@ public:
 	};
 
 	/**
-		\brief Opens an upload: a new file or a new version of a file.
+		\brief Opens an upload: a new file or a new version of a file. With the idempotency key of the request a repeated call gives the
+			upload that the first one opened.
 		\param request [INPUT] - the file and its content
 		\param upload [OUTPUT] - the descriptor of the upload, with the status Ok
 		\param message [OUTPUT] - why the upload is refused

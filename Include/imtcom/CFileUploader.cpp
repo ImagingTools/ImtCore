@@ -10,6 +10,7 @@
 #include <QtCore/QPair>
 #include <QtCore/QThread>
 #include <QtCore/QTimer>
+#include <QtCore/QUuid>
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkReply>
 #include <QtNetwork/QNetworkRequest>
@@ -351,10 +352,21 @@ private:
 			}
 		}
 
+		// The key stays in the descriptor until the upload has its ID: a next call asks for the upload that a lost answer has opened
+		if (m_upload.idempotencyKey.isEmpty()){
+			m_upload.idempotencyKey = request.idempotencyKey.isEmpty() ? QUuid::createUuid().toByteArray(QUuid::WithoutBraces) : request.idempotencyKey;
+		}
+		fileRequest.idempotencyKey = m_upload.idempotencyKey;
+
 		UploadDescriptor upload;
 		QString message;
 		const Status status = m_provider.BeginUpload(fileRequest, upload, message);
 		if (status != Status::Ok){
+			// Only an internal error, e.g. an answer lost on the way, may hide an opened upload; another refusal opens none
+			if (status != Status::InternalError){
+				m_upload.idempotencyKey.clear();
+			}
+
 			m_error = message.isEmpty() ? QStringLiteral("The upload of '%1' is refused").arg(request.path) : message;
 
 			return Step::Failed;

@@ -32,6 +32,8 @@ private slots:
 	void DamagedChunkIsSentAgainTest();
 	void WrongContentEndsTheUploadTest();
 	void RefusedUploadFailsWithItsMessageTest();
+	void LostOpeningAnswerIsRecoveredTest();
+	void KeyOfTheCallerRecoversTheUploadTest();
 	void CommittedUploadUnknownToTheResourceIsCompletedTest();
 	void OpenUploadLostByTheResourceIsCancelledTest();
 	void EndedUploadIsNotContinuedTest();

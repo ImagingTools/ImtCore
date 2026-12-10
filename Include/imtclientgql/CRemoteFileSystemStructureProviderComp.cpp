@@ -373,6 +373,9 @@ imtfile::IFileUploadProvider::Status CRemoteFileSystemStructureProviderComp::Beg
 	if (request.isSameContentAllowed){
 		arguments.input->allowSameContent = true;
 	}
+	if (!request.idempotencyKey.isEmpty()){
+		arguments.input->idempotencyKey = request.idempotencyKey;
+	}
 
 	imtgql::CGqlRequest gqlRequest(imtgql::IGqlRequest::RT_MUTATION);
 	if (!sdl::V1_0::imtbase::CBeginFileUploadGqlRequest::SetupGqlRequest(gqlRequest, arguments)){

@@ -188,6 +188,9 @@ sdl::V1_0::imtbase::CBeginFileUploadPayload CFileSystemUploadControllerComp::OnB
 		if (input.allowSameContent.has_value()){
 			request.isSameContentAllowed = *input.allowSameContent;
 		}
+		if (input.idempotencyKey.has_value()){
+			request.idempotencyKey = *input.idempotencyKey;
+		}
 	}
 
 	imtfile::IFileUploadProvider::UploadDescriptor upload;

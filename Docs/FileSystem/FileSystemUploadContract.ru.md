@@ -209,6 +209,7 @@ sequenceDiagram
 | `sha256` | SHA-256 содержимого, hex; необязательно. Если задан, ресурс загрузки отклонит другое содержимое |
 | `mimeType`, `description`, `versionComment` | Тип содержимого, описание файла, комментарий к версии |
 | `allowSameContent` | Новая версия: разрешить содержимое, совпадающее по SHA-256 с хранимой версией |
+| `idempotencyKey` | Ключ клиента для повтора запроса, ответ на который потерян, например UUID; до 128 символов. Ключи разных пользователей не пересекаются |
 
 Выход — `status`, `message` (причина отказа) и `upload` (дескриптор, только при `status: Ok`). Отказ приходит в
 `status`, а не в `errors`: HTTP 200, `data` заполнено. Ошибка GraphQL значит, что запрос не исполнен вовсе: например,
@@ -242,6 +243,21 @@ sequenceDiagram
 
 После открытия новый файл уже занимает имя, но в контракте чтения его нет, пока загрузка не станет `Committed`.
 Новая версия меняет содержимое файла только после подтверждения: до него контракт чтения отдаёт прежнюю версию.
+
+Если ответ на `BeginFileUpload` потерян (обрыв соединения, тайм-аут), загрузка могла открыться, но её `uploadId`
+клиенту не узнать: незавершённого файла нет в контракте чтения, а остальные операции принимают только `uploadId`.
+Повтор без ключа для нового файла получил бы `NameConflict`, и имя оставалось бы занятым до срока загрузки. Поэтому
+запрос повторяют с тем же `idempotencyKey`:
+
+| Загрузка ключа у этого пользователя | Ответ на повтор |
+|---|---|
+| Открыта, подтверждается или подтверждена | `Ok` и дескриптор той же загрузки с новым билетом. Ресурс продолжает с принятого смещения; для подтверждённой загрузки `HEAD` показывает полный размер, а `GetFileUploadStatus` — `Committed` |
+| Та же, но другой путь, `newVersion`, `size` или `sha256` | `InvalidRequest`: ключ принадлежит другой загрузке |
+| Первый запрос с этим ключом ещё исполняется | `InternalError`: запрос повторяют позже |
+| Закончилась (`Cancelled`, `Expired`, `Failed`) или ключа нет | Открывается новая загрузка, как без повтора |
+
+Ключ задаёт клиент. Чтобы пережить и падение самого клиента, он хранит ключ вместе со своей задачей до первого
+запроса. Ключ без потерянного ответа ничего не меняет: первый запрос с ним открывает загрузку как обычно.
 
 ### 4.3 Ресурс загрузки: передача содержимого
 
@@ -329,6 +345,7 @@ sequenceDiagram
 | `404` или `410` | Узнать итог в `GetFileUploadStatus`: подтверждённая загрузка закончена, отменённая, истёкшая или неудавшаяся — нет, загружать заново через `BeginFileUpload` |
 | Все байты переданы, ответа на последний кусок нет | `HEAD` показывает полный размер; итог — в `GetFileUploadStatus` |
 | Соединение не устанавливается | Следующий адрес из `alternativeUrls` |
+| Нет ответа на `BeginFileUpload` | Повторить `BeginFileUpload` с тем же `idempotencyKey` (раздел 4.2) |
 
 ### 4.5 `RenewFileUploadTicket`, `CancelFileUpload`, `GetFileUploadStatus`
 
@@ -401,6 +418,9 @@ stateDiagram-v2
 - `UploadRequest` соответствует входу `BeginFileUpload`, `UploadDescriptor` — дескриптору. Билет и адреса —
   `UploadTarget`: его же даёт `RenewUploadTicket`. Неизвестные сроки — невалидный `QDateTime`, отсутствие версий —
   `versionNumber` 0.
+- `UploadRequest::idempotencyKey` источник обрабатывает по правилам раздела 4.2 и сам проверяет его длину.
+  `UploadDescriptor::idempotencyKey` источник не заполняет: там ключ хранит `CFileUploader`, пока у загрузки нет
+  `uploadId`.
 - `message` — причина отказа для клиента, правило то же, что для `error` в 5.1.
 
 ### 5.3 `IFileUploadStateNotifier` и `IFileUploadStateListener`
@@ -430,6 +450,12 @@ stateDiagram-v2
     Дескриптор после вызова говорит, что дальше. Если в нём есть `uploadId`, следующий вызов продолжит с того места, где
     остановился ресурс, в том числе после перезапуска приложения. Если `uploadId` нет, следующий вызов откроет новую
     загрузку.
+  - Загрузку загрузчик открывает с `idempotencyKey`: ключом запроса или новым UUID. Пока у загрузки нет `uploadId`,
+    ключ остаётся в дескрипторе. Если `BeginUpload` вернул `InternalError` (так удалённый источник сообщает и о
+    потерянном ответе), вызов возвращает `Failed`, и следующий вызов с этим дескриптором получает загрузку, которую
+    открыл потерянный ответ, а не `NameConflict`. Другой отказ загрузку не открывает, и ключ из дескриптора убирается.
+    Вызывающий, который хранит свой ключ вместе с задачей, восстановит загрузку и без дескриптора, например после
+    падения приложения.
   - Загрузку, которая не может закончиться (ресурс её потерял, нет места, файл не тот), загрузчик отменяет сам. Если до
     источника не дойти и отменить не удалось, загрузка остаётся в дескрипторе, и следующий вызов отменяет её снова.
     Если вызывающий отказался от открытой загрузки, он отменяет её через `CancelUpload`; иначе она занимает имя до
@@ -535,10 +561,11 @@ curl -sS "$GQL_URL" \
 FILE=tool.zip
 SIZE=$(wc -c < "$FILE" | tr -d ' ')
 SHA256=$(shasum -a 256 "$FILE" | cut -d' ' -f1)
+KEY=$(uuidgen | tr 'A-Z' 'a-z')   # ключ повтора: тот же запрос с ним отдаёт ту же загрузку
 
-UPLOAD=$(jq -n --arg sha "$SHA256" --argjson size "$SIZE" '{
+UPLOAD=$(jq -n --arg sha "$SHA256" --argjson size "$SIZE" --arg key "$KEY" '{
     query: "mutation($input: BeginFileUploadInput) { BeginFileUpload(input: $input) { status message upload { uploadId versionNumber ticket url alternativeUrls chunkSize maxChunkSize expiresAt ticketExpiresAt } } }",
-    variables: {input: {path: "/Builds/1.0/tool.zip", size: $size, sha256: $sha, mimeType: "application/zip"}}
+    variables: {input: {path: "/Builds/1.0/tool.zip", size: $size, sha256: $sha, mimeType: "application/zip", idempotencyKey: $key}}
   }' | curl -sS "$GQL_URL" -H 'Content-Type: application/json' -H "x-authentication-token: $TOKEN" --data @-)
 
 URL=$(jq -r '.data.BeginFileUpload.upload.url' <<<"$UPLOAD")
@@ -567,6 +594,14 @@ UPLOAD_ID=$(jq -r '.data.BeginFileUpload.upload.uploadId' <<<"$UPLOAD")
     }
   }
 }
+```
+
+Если ответа нет, тот же запрос с тем же `KEY` (блок выше без строки `KEY=…`) отдаёт ту же загрузку: тот же
+`uploadId`, новый `ticket`. Тот же ключ с другим `size` — отказ ниже; без ключа или с новым ключом — `NameConflict`:
+имя уже занято этой загрузкой.
+
+```json
+{"data":{"BeginFileUpload":{"__typename":"BeginFileUploadPayload","message":"The idempotency key is of another upload of the user","status":"InvalidRequest"}}}
 ```
 
 Отказ — в `status`: имя занято, папки нет, новая версия с тем же содержимым (`newVersion: true` без

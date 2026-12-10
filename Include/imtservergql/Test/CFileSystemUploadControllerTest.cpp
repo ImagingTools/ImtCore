@@ -210,6 +210,7 @@ void CFileSystemUploadControllerTest::BeginUploadPassesTheRequestTest()
 	input.description = QStringLiteral("The setup");
 	input.versionComment = QStringLiteral("Build 42");
 	input.allowSameContent = true;
+	input.idempotencyKey = QByteArrayLiteral("3f2c8d0e-6a1b-4c5d-9e8f-7a6b5c4d3e2f");
 
 	const imtgql::CGqlRequest request = MakeBeginUploadRequest(input);
 	isdl::CBeginFileUploadGqlRequest typedRequest(request, true);
@@ -225,6 +226,7 @@ void CFileSystemUploadControllerTest::BeginUploadPassesTheRequestTest()
 	QCOMPARE(provider.lastRequest.description, QStringLiteral("The setup"));
 	QCOMPARE(provider.lastRequest.versionComment, QStringLiteral("Build 42"));
 	QVERIFY(provider.lastRequest.isSameContentAllowed);
+	QCOMPARE(provider.lastRequest.idempotencyKey, *input.idempotencyKey);
 }
 
 

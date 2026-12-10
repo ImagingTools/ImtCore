@@ -79,6 +79,11 @@ input BeginFileUploadInput
 	versionComment: String
 	# A new version only: true - it may have the content (SHA-256) of a kept version of the file. Default: false.
 	allowSameContent: Boolean
+	# A key of the client for repeating the request when its answer is lost, e.g. a UUID; up to 128 characters, the keys of
+	# different users are apart. With the key of an upload of the user that has not ended (also a committed one), the request
+	# gets that upload again, with a new ticket, if path, newVersion, size and sha256 are the same, and InvalidRequest otherwise.
+	# An upload that has ended (Cancelled, Expired, Failed) does not hold its key: the request opens a new upload.
+	idempotencyKey: ID
 }
 
 type FileUploadDescriptor
