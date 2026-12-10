@@ -394,6 +394,17 @@ protected:
 				const QByteArray& objectId,
 				const istd::IChangeable& object,
 				QString& errorMessage) const;
+	/**
+		Adapt an object received as raw data by \c SetObjectData to the stored object it overwrites, after \ref CheckObjectData
+		and before it is stored. A controller whose \ref CreateAdaptedObjectData hands out a part of the object keeps the rest of
+		the stored object here. The default implementation changes nothing.
+		\param objectId ID of the object to overwrite.
+	*/
+	virtual bool AdaptObjectToStore(
+				const imtgql::CGqlRequest& gqlRequest,
+				const QByteArray& objectId,
+				istd::IChangeable& object,
+				QString& errorMessage) const;
 	virtual bool CheckObjectAccess(
 				const imtgql::CGqlRequest& gqlRequest,
 				const QByteArrayList& objectIds,
