@@ -597,6 +597,30 @@ Item {
 				}
 
 				popupMenuDialog.selectedId = ids[index];
+				popupMenuDialog.showSelectedRow();
+			}
+
+			// When the menu itself scrolls, the row of the selection is scrolled into view; an organization also in its own list
+			function showSelectedRow(){
+				if (!popupMenuDialog.decorator_){
+					return;
+				}
+
+				var isOrganization = false;
+				for (var j = 0; j < organizationsModel.count; j++){
+					if (String(organizationsModel.get(j).id) === popupMenuDialog.selectedId){
+						isOrganization = true;
+					}
+				}
+
+				for (var i = 0; i < popupMenuDialog.model.count; i++){
+					var row = popupMenuDialog.model.get(i);
+					var isSelectedRow = isOrganization ? row.itemType === "organizations" : String(row.id) === popupMenuDialog.selectedId;
+					if (isSelectedRow){
+						popupMenuDialog.decorator_.repeater.positionViewAtIndex(i, ListView.Contain);
+						return;
+					}
+				}
 			}
 
 			function onKeyboardUp(){

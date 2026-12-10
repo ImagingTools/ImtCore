@@ -119,6 +119,8 @@ private:
 	const imtdoc::IDocumentValidator* GetDocumentValidator(const QByteArray& typeId) const;
 	imtdoc::IDocumentInitDelegate* GetDocumentInitDelegate(const QByteArray& typeId) const;
 
+protected:
+	// The content of the state file
 	struct DocumentInfo
 	{
 		QByteArray documentId;
@@ -136,11 +138,13 @@ private:
 		WorkspaceDocumentIdsMap workspaceDocumentIds; ///< workspaceId → IDs of the documents opened in the workspace.
 	};
 
+	static QJsonObject ServiceStateToJson(const ServiceState& state);
+	static bool ServiceStateFromJson(const QJsonObject& rootObject, ServiceState& state);
+
+private:
 	bool LoadFromFile(const QString& filePath);
 	bool SaveToFile(const QString& filePath) const;
 	void PrepareServiceState(ServiceState& state) const;
-	static QJsonObject ServiceStateToJson(const ServiceState& state);
-	static bool ServiceStateFromJson(const QJsonObject& rootObject, ServiceState& state);
 	bool IsStatePersistenceEnabled() const;
 	QString GetStateFilePath() const;
 	/**

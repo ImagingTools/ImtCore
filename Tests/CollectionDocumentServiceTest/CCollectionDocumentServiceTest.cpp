@@ -5,6 +5,8 @@
 // Qt includes
 #include <QtCore/QCoreApplication>
 #include <QtCore/QElapsedTimer>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
 #include <QtCore/QUuid>
 
 // ImtCore includes
@@ -1980,6 +1982,53 @@ void CCollectionDocumentServiceTest::SingleCopyOneDocumentForAllUsersTest()
 	QMutexLocker locker(&m_managerPtr->m_mutex);
 	QCOMPARE(m_managerPtr->m_documents.size(), 1);
 	QCOMPARE(m_managerPtr->GetDocumentWorkspaceIds(docId).size(), 2);
+}
+
+
+// State file tests
+
+void CCollectionDocumentServiceTest::StateFileWorkspacesRoundTripTest()
+{
+	CDocumentServiceStateFormat::DocumentInfo documentInfo;
+	documentInfo.documentId = "doc-1";
+	documentInfo.typeId = TEST_TYPE_ID;
+	documentInfo.documentSourceRef = TEST_OBJECT_ID;
+	documentInfo.name = TEST_DOC_NAME;
+
+	CDocumentServiceStateFormat::ServiceState state;
+	state.documents.insert(documentInfo.documentId, documentInfo);
+	state.workspaceDocumentIds.insert("alice", {"doc-1"});
+	state.workspaceDocumentIds.insert("alice/T", {"doc-1"});
+	state.workspaceDocumentIds.insert("alice%2FT", {"doc-1"});
+
+	CDocumentServiceStateFormat::ServiceState restored;
+	QVERIFY(CDocumentServiceStateFormat::ServiceStateFromJson(CDocumentServiceStateFormat::ServiceStateToJson(state), restored));
+	QCOMPARE(restored.workspaceDocumentIds, state.workspaceDocumentIds);
+	QCOMPARE(restored.documents.keys(), state.documents.keys());
+	QCOMPARE(restored.documents.value("doc-1").documentSourceRef, documentInfo.documentSourceRef);
+}
+
+
+void CCollectionDocumentServiceTest::StateFileOfOlderFormatIsNotRestoredTest()
+{
+	// Version 1 kept bare logins: the documents of the user "alice/T" would go to "alice" in the organization "T"
+	const QByteArray legacyState = R"({
+		"Documents": [{ "DocumentId": "doc-1", "TypeId": "TestType", "DocumentSourceRef": "obj-1",
+			"Name": "Doc", "IsReadOnly": false, "SingleDocumentInstance": false }],
+		"Users": [{ "UserId": "alice/T", "DocumentIds": ["doc-1"] }]
+	})";
+
+	CDocumentServiceStateFormat::ServiceState restored;
+	QVERIFY(!CDocumentServiceStateFormat::ServiceStateFromJson(QJsonDocument::fromJson(legacyState).object(), restored));
+	QVERIFY(restored.workspaceDocumentIds.isEmpty());
+
+	// A file of another version is refused even with the keys of the current one
+	CDocumentServiceStateFormat::ServiceState state;
+	state.workspaceDocumentIds.insert("alice", {});
+	QJsonObject otherVersion = CDocumentServiceStateFormat::ServiceStateToJson(state);
+	QVERIFY(CDocumentServiceStateFormat::ServiceStateFromJson(otherVersion, restored));
+	otherVersion.insert(QStringLiteral("FormatVersion"), 1);
+	QVERIFY(!CDocumentServiceStateFormat::ServiceStateFromJson(otherVersion, restored));
 }
 
 

@@ -34,8 +34,11 @@ static const QString s_typeIdKey = QStringLiteral("TypeId");
 static const QString s_documentSourceRefKey = QStringLiteral("DocumentSourceRef");
 static const QString s_nameKey = QStringLiteral("Name");
 static const QString s_isReadOnlyKey = QStringLiteral("IsReadOnly");
-static const QString s_usersKey = QStringLiteral("Users");
-static const QString s_userIdKey = QStringLiteral("UserId");
+// Version 1 had no version key and kept the bare login of a user as the key of its documents
+static const QString s_formatVersionKey = QStringLiteral("FormatVersion");
+static const int s_formatVersion = 2;
+static const QString s_workspacesKey = QStringLiteral("Workspaces");
+static const QString s_workspaceIdKey = QStringLiteral("WorkspaceId");
 static const QString s_documentIdsKey = QStringLiteral("DocumentIds");
 static const QString s_singleDocumentInstanceKey = QStringLiteral("SingleDocumentInstance");
 
@@ -327,7 +330,7 @@ bool CDocumentServiceCompBase::LoadFromFile(const QString& filePath)
 
 	ServiceState state;
 	if (!ServiceStateFromJson(jsonDocument.object(), state)){
-		SendErrorMessage(0, QStringLiteral("Invalid content of document service state file '%1'").arg(filePath));
+		SendErrorMessage(0, QStringLiteral("Invalid content or format version of document service state file '%1'").arg(filePath));
 		RemovePersistedDocumentData();
 
 		return false;
@@ -426,23 +429,24 @@ QJsonObject CDocumentServiceCompBase::ServiceStateToJson(const ServiceState& sta
 		documentsArray.append(documentObject);
 	}
 
-	QJsonArray usersArray;
+	QJsonArray workspacesArray;
 	for (auto workspaceIt = state.workspaceDocumentIds.constBegin(); workspaceIt != state.workspaceDocumentIds.constEnd(); ++workspaceIt){
 		QJsonArray documentIdsArray;
 		for (const QByteArray& documentId : workspaceIt.value()){
 			documentIdsArray.append(QString(documentId));
 		}
 
-		QJsonObject userObject;
-		userObject.insert(s_userIdKey, QString(workspaceIt.key()));
-		userObject.insert(s_documentIdsKey, documentIdsArray);
+		QJsonObject workspaceObject;
+		workspaceObject.insert(s_workspaceIdKey, QString(workspaceIt.key()));
+		workspaceObject.insert(s_documentIdsKey, documentIdsArray);
 
-		usersArray.append(userObject);
+		workspacesArray.append(workspaceObject);
 	}
 
 	QJsonObject rootObject;
+	rootObject.insert(s_formatVersionKey, s_formatVersion);
 	rootObject.insert(s_documentsKey, documentsArray);
-	rootObject.insert(s_usersKey, usersArray);
+	rootObject.insert(s_workspacesKey, workspacesArray);
 
 	return rootObject;
 }
@@ -453,9 +457,14 @@ bool CDocumentServiceCompBase::ServiceStateFromJson(const QJsonObject& rootObjec
 	state.documents.clear();
 	state.workspaceDocumentIds.clear();
 
+	// The keys of an older format are not workspace keys: restored, they could hand the documents to another user
+	if (rootObject.value(s_formatVersionKey).toInt() != s_formatVersion){
+		return false;
+	}
+
 	const QJsonValue documentsValue = rootObject.value(s_documentsKey);
-	const QJsonValue usersValue = rootObject.value(s_usersKey);
-	if (!documentsValue.isArray() || !usersValue.isArray()){
+	const QJsonValue workspacesValue = rootObject.value(s_workspacesKey);
+	if (!documentsValue.isArray() || !workspacesValue.isArray()){
 		return false;
 	}
 
@@ -491,16 +500,16 @@ bool CDocumentServiceCompBase::ServiceStateFromJson(const QJsonObject& rootObjec
 		state.documents.insert(documentInfo.documentId, documentInfo);
 	}
 
-	const QJsonArray usersArray = usersValue.toArray();
-	for (const QJsonValue& userValue : usersArray){
-		if (!userValue.isObject()){
+	const QJsonArray workspacesArray = workspacesValue.toArray();
+	for (const QJsonValue& workspaceValue : workspacesArray){
+		if (!workspaceValue.isObject()){
 			return false;
 		}
 
-		const QJsonObject userObject = userValue.toObject();
-		const QJsonValue userIdValue = userObject.value(s_userIdKey);
-		const QJsonValue documentIdsValue = userObject.value(s_documentIdsKey);
-		if (!userIdValue.isString() || !documentIdsValue.isArray()){
+		const QJsonObject workspaceObject = workspaceValue.toObject();
+		const QJsonValue workspaceIdValue = workspaceObject.value(s_workspaceIdKey);
+		const QJsonValue documentIdsValue = workspaceObject.value(s_documentIdsKey);
+		if (!workspaceIdValue.isString() || !documentIdsValue.isArray()){
 			return false;
 		}
 
@@ -520,7 +529,7 @@ bool CDocumentServiceCompBase::ServiceStateFromJson(const QJsonObject& rootObjec
 			documentIds.append(documentId);
 		}
 
-		state.workspaceDocumentIds.insert(userIdValue.toString().toUtf8(), documentIds);
+		state.workspaceDocumentIds.insert(workspaceIdValue.toString().toUtf8(), documentIds);
 	}
 
 	return true;

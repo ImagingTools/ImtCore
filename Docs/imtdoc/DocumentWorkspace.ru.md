@@ -62,9 +62,9 @@ m_documentServiceCompPtr->GetDocumentData(workspaceId, documentId, documentPtr);
 
 Параметры методов `IDocumentService` (`GetDocumentData`, `SetDocumentData`, `GetOpenedDocumentList` и т.д.) тоже называются `workspaceId`. Сигнатуры не изменились, вызовы с позиционными аргументами переписывать не нужно.
 
-Не переименованы:
-- статус `InvalidUserId` в SDL `CollectionDocumentService` и сообщение «Invalid user-ID» в ответе: это контракт с клиентами;
-- ключи `Users` и `UserId` в файле состояния document service: это формат уже сохранённых файлов.
+Не переименованы статус `InvalidUserId` в SDL `CollectionDocumentService` и сообщение «Invalid user-ID» в ответе: это контракт с клиентами.
+
+Файл состояния document service получил версию формата 2 с ключами `Workspaces` и `WorkspaceId`. Файл старого формата не восстанавливается: в нём лежат логины, а не ключи пространств. После обновления открытые документы закрываются один раз, см. [DocumentServiceStatePersistence.md](DocumentServiceStatePersistence.md).
 
 В подклассе `CCollectionDocumentServiceControllerComp` вызывайте `GetWorkspaceId(gqlRequest)`. Оставшийся вызов `GetUserId(gqlRequest)` соберётся без ошибки, но уйдёт в `CPermissibleGqlRequestHandlerComp` и вернёт id пользователя без организации.
 

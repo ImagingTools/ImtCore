@@ -18,6 +18,7 @@
 // ImtCore includes
 #include <imtbase/IObjectCollection.h>
 #include <imtdoc/CCollectionDocumentServiceBase.h>
+#include <imtdoc/CDocumentServiceCompBase.h>
 #include <imtdoc/IDocumentServiceEventHandler.h>
 #include <imtdoc/IPersistentUndoManager.h>
 
@@ -659,6 +660,19 @@ public:
 
 
 /**
+	Opens the state file format of the document service component to the tests; never instantiated.
+*/
+class CDocumentServiceStateFormat: public imtdoc::CDocumentServiceCompBase
+{
+public:
+	using imtdoc::CDocumentServiceCompBase::DocumentInfo;
+	using imtdoc::CDocumentServiceCompBase::ServiceState;
+	using imtdoc::CDocumentServiceCompBase::ServiceStateToJson;
+	using imtdoc::CDocumentServiceCompBase::ServiceStateFromJson;
+};
+
+
+/**
 	Test class for CCollectionDocumentService.
 	Tests all synchronous operations and validates edge cases.
 */
@@ -809,6 +823,10 @@ private slots:
 	void SingleCopySaveAsUpdatesAllTest();
 	void SingleCopyReopenBySameUserTest();
 	void SingleCopyOneDocumentForAllUsersTest();
+
+	// State file tests
+	void StateFileWorkspacesRoundTripTest();
+	void StateFileOfOlderFormatIsNotRestoredTest();
 
 private:
 	/**
