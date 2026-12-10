@@ -156,6 +156,11 @@ I_EXPORT_COMPONENT(
 			"Settings Controller");
 
 I_EXPORT_COMPONENT(
+			ServerSettingsController,
+			"Settings of the server for all users, changed by the superuser over GraphQL",
+			"Server Settings Controller Superuser Administration");
+
+I_EXPORT_COMPONENT(
 			ProgressManagerPublisher,
 			"GraphQL Progress manager publisher",
 			"GraphQL Progress Publisher");

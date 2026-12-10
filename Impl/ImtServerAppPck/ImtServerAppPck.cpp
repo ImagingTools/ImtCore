@@ -76,6 +76,11 @@ I_EXPORT_COMPONENT(
 			"Password Param Representation Controller");
 
 I_EXPORT_COMPONENT(
+			SecretParamRepresentationController,
+			"Secret (e.g. password) representation controller that never gives the value, only whether it is set",
+			"Secret Param Representation Controller Password Write-only");
+
+I_EXPORT_COMPONENT(
 			ConstrainedIntegerParamRepresentationController,
 			"Whole number in the limits of its constraints, representation controller",
 			"Constrained Integer Param Representation Controller");
@@ -209,6 +214,11 @@ I_EXPORT_COMPONENT(
 			DocumentIdFilterRepresentationController,
 			"Document ID filter representation controller",
 			"Document ID Filter Representation Controller");
+
+I_EXPORT_COMPONENT(
+			ObjectIdFilterRepresentationController,
+			"Object ID filter representation controller",
+			"Object ID Filter Representation Controller");
 
 I_EXPORT_COMPONENT(
 			TimeFilterParamRepresentationController,

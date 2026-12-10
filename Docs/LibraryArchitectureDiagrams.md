@@ -40,7 +40,6 @@ Include/
 ├── imthypegui
 ├── imtimg
 ├── imtlic
-├── imtlicdb
 ├── imtlicgql
 ├── imtlicgui
 ├── imtlog
@@ -93,8 +92,8 @@ Total: 61 libraries in flat structure
                             ↑ Used by ↑
 ┌─────────────────────────────────────────────────────────────┐
 │              DATABASE LAYER (*db suffix)                    │
-│       imtauthdb, imtlicdb                                   │
-│                          (2 libraries)                      │
+│       imtauthdb                                             │
+│                          (1 library)                        │
 └─────────────────────────────────────────────────────────────┘
                             ↑ Used by ↑
 ┌─────────────────────────────────────────────────────────────┐
@@ -305,7 +304,7 @@ Shows how one domain (auth) spans multiple technical layers:
 │  │  ┌──────────────┐ ┌──────────────┐ ┌────────────┐ │     │
 │  │  │   imtauth    │ │    imtlic    │ │   imtdb    │ │     │
 │  │  │ └─────┬──────┘ │ └─────┬──────┘ │ └────┬─────┘ │     │
-│  │  │   imtauthdb  │ │   imtlicdb   │ │      │       │     │
+│  │  │   imtauthdb  │ │              │ │      │       │     │
 │  │  └──────────────┘ └──────────────┘ └──────────────┘     │
 │  └────────────────────────────────────────────────────┘     │
 └──────────────────────────────────────────────────────────────┘

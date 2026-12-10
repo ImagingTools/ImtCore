@@ -25,6 +25,11 @@
                 <AttributeInfoMap/>
             </Data>
         </Element>
+        <Element Id="ObjectIdFilterRepresentation" PackageId="ImtServerAppPck" ComponentId="ObjectIdFilterRepresentationController">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap/>
+            </Data>
+        </Element>
         <Element Id="DoubleParamRepresentationController" PackageId="ImtServerAppPck" ComponentId="DoubleParamRepresentationController">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
@@ -88,6 +93,7 @@
                                 <Value>ComplexFilterRepresentation</Value>
                                 <Value>DocumentFilterRepresentation</Value>
                                 <Value>DocumentIdFilterRepresentation</Value>
+                                <Value>ObjectIdFilterRepresentation</Value>
                                 <Value>TimeFilterRepresentation</Value>
                                 <Value>DoubleParamRepresentationController</Value>
                                 <Value>IntegerParamRepresentationController</Value>

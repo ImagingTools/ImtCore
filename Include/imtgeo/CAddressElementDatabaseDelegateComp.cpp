@@ -200,8 +200,7 @@ QByteArray CAddressElementDatabaseDelegateComp::CreateDeleteObjectSetQuery(
 			const iprm::IParamsSet* /*paramsPtr*/,
 			const imtbase::IOperationContext* /*operationContextPtr*/) const
 {
-	Q_ASSERT_X(false, __func__, "Delete object set operation is not supported for AddressElements collection");
-
+	// The address elements are not removed as a set; the collection asks for the query to learn that.
 	return QByteArray();
 }
 
@@ -319,6 +318,24 @@ QString CAddressElementDatabaseDelegateComp::GetBaseSelectionQuery() const
 
 	return QStringLiteral(R"sql(SELECT *, (SELECT get_full_address(ae."ParentIds", ae."Name", ae."Type")) AS "FullAddress" FROM "%1" AS ae )sql")
 				.arg(*m_tableNameAttrPtr);
+}
+
+
+bool CAddressElementDatabaseDelegateComp::CreateObjectIdFilterQuery(
+			const imtcol::IObjectIdFilter& objectIdFilter,
+			QString& objectIdFilterQuery,
+			const QString& objectIdExpression) const
+{
+	// The selection names the table with an alias, the count does not, so the column is not qualified by the table name.
+	const QString columnExpression = objectIdExpression.isEmpty() ?
+				QStringLiteral(R"("%1")").arg(*m_objectIdColumnAttrPtr) :
+				objectIdExpression;
+
+	return BaseClass::CreateObjectIdFilterQuery(
+				objectIdFilter,
+				objectIdFilterQuery,
+				columnExpression
+	);
 }
 
 

@@ -48,9 +48,8 @@ PreferenceDialog 1.0 Settings/PreferenceDialog.qml
 PreferenceButton 1.0 Settings/PreferenceButton.qml
 ServerLogProvider 1.0 Settings/ServerLogProvider.qml
 ServiceDependencyView 1.0 Settings/ServiceDependencyView.qml
-SettingsObserver 1.0 Settings/SettingsObserver.qml
-SettingsProvider 1.0 Settings/SettingsProvider.qml
 SettingsController 1.0 Settings/SettingsController.qml
+TestMailPanel 1.0 Settings/TestMailPanel.qml
 
 MultiPageView 1.0 View/MultiPageView.qml
 PageRequirement 1.0 View/PageRequirement.qml
@@ -110,6 +109,7 @@ UrlParamEditor 1.0 Params/UrlParamEditor.qml
 FileNameParamEditor 1.0 Params/FileNameParamEditor.qml
 ComposedParamsGui 1.0 Params/ComposedParamsGui.qml
 PasswordParamEditor 1.0 Params/PasswordParamEditor.qml
+SecretParamEditor 1.0 Params/SecretParamEditor.qml
 DatabaseAccessSettingsEditor 1.0 Params/DatabaseAccessSettingsEditor.qml
 SelectionParamEditor 1.0 Params/SelectionParamEditor.qml
 TextParamView 1.0 Params/TextParamView.qml

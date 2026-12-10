@@ -87,6 +87,10 @@ protected:
 	virtual bool SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const override;
 	virtual QString GetCreationTimeColumn() const override;
 	virtual QString CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const override;
+	virtual bool CreateObjectIdFilterQuery(
+				const imtcol::IObjectIdFilter& objectIdFilter,
+				QString& objectIdFilterQuery,
+				const QString& objectIdExpression = QString()) const override;
 
 private:
 	static QByteArray ExtractUserId(const iprm::IParamsSet* paramsPtr);

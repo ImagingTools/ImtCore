@@ -299,6 +299,25 @@ ParamEditorBase {
 									composedParamsGui.addSection(model.item.m_name, groupItem)
 								}
 							}
+
+							Rectangle {
+								x: Style.marginL
+								width: groupItem.width - 2 * groupElementView.border.width - 2 * Style.marginL
+								height: 1
+								visible: groupExtensionLoader.item != null
+								color: Style.borderColor
+							}
+
+							// Rows added to the end of the group, registered with SettingsController.registerPageExtension("<page>/<group>")
+							Loader {
+								id: groupExtensionLoader
+
+								sourceComponent: composedParamsGui.settingsController && groupLoader.item ? composedParamsGui.settingsController.getPageExtension(composedParamsGui.paramId + "/" + model.item.m_id) : null
+
+								onLoaded: {
+									groupExtensionLoader.item.width = Qt.binding(function(){ return groupItem.width - 2 * groupElementView.border.width })
+								}
+							}
 						}
 					}
 

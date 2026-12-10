@@ -10,6 +10,8 @@
 #include <imtlic/CLicenseDefinition.h>
 #include <imtlic/IProductInfo.h>
 #include <imtbase/CComplexCollectionFilter.h>
+#include <imtservergql/CTagInfoRepresentation.h>
+#include <imttaggql/imttaggql.h>
 
 
 namespace imtlicgql
@@ -123,6 +125,10 @@ bool CLicenseCollectionControllerComp::CreateRepresentationFromObject(
 
 		QString lastModified = lastModifiedTime.toLocalTime().toString("dd.MM.yyyy hh:mm:ss");
 		representationObject.timeStamp = std::move(lastModified);
+	}
+
+	if (requestInfo.items.isTagsRequested && imttaggql::CanViewTags(licensesListRequest.GetRequestContext())){
+		imtservergql::CTagInfoRepresentation::FillTags(objectCollectionIterator, representationObject.tags);
 	}
 
 	return true;

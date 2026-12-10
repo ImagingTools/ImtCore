@@ -381,8 +381,15 @@ sdl::V1_0::imtauth::CRefreshTokenPayload CGqlJwtSessionControllerComp::OnRefresh
 		return response;
 	}
 
+	// The user is read once: for the password lifetime and for the superuser flag of the client
+	imtbase::IObjectCollection::DataPtr userDataPtr;
+	const imtauth::IUserInfo* userInfoPtr = nullptr;
+	if (m_userCollectionCompPtr.IsValid() && m_userCollectionCompPtr->GetObjectData(userSession.userId, userDataPtr)){
+		userInfoPtr = dynamic_cast<const imtauth::IUserInfo*>(userDataPtr.GetPtr());
+	}
+
 	// A refresh is no new login, but the password lifetime ends the session like any other
-	if (IsPasswordChangeRequired(userSession.userId)){
+	if (IsPasswordChangeRequired(userInfoPtr)){
 		SendWarningMessage(0, QStringLiteral("Token refresh refused: the password of user '%1' has expired or must be changed").arg(QString::fromUtf8(userSession.userId)));
 
 		m_jwtSessionControllerCompPtr->RemoveSession(m_jwtSessionControllerCompPtr->GetSessionFromJwt(userSession.accessToken));
@@ -392,6 +399,9 @@ sdl::V1_0::imtauth::CRefreshTokenPayload CGqlJwtSessionControllerComp::OnRefresh
 	}
 
 	response.userSession = CreateUserSessionData(userSession);
+	if (userInfoPtr != nullptr){
+		response.userSession->isSuperuser = userInfoPtr->IsAdmin();
+	}
 
 	return response;
 }
@@ -645,19 +655,13 @@ sdl::V1_0::imtauth::CGetTenantFromJwtPayload CGqlJwtSessionControllerComp::OnGet
 
 // private methods
 
-bool CGqlJwtSessionControllerComp::IsPasswordChangeRequired(const QByteArray& userId) const
+bool CGqlJwtSessionControllerComp::IsPasswordChangeRequired(const imtauth::IUserInfo* userInfoPtr) const
 {
 	if (!m_passwordPolicyCompPtr.IsValid() || !m_userCollectionCompPtr.IsValid()){
 		return false;
 	}
 
 	// Fails closed: a user that cannot be read gets no new token
-	imtbase::IObjectCollection::DataPtr dataPtr;
-	if (!m_userCollectionCompPtr->GetObjectData(userId, dataPtr)){
-		return true;
-	}
-
-	const imtauth::IUserInfo* userInfoPtr = dynamic_cast<const imtauth::IUserInfo*>(dataPtr.GetPtr());
 	if (userInfoPtr == nullptr){
 		return true;
 	}

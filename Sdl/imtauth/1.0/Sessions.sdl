@@ -34,6 +34,8 @@ type UserSession {
 	tenantName: String
 	accessToken: ID!
 	refreshToken: ID!
+	# The user is the superuser of the server; given on a token refresh (RefreshToken)
+	isSuperuser: Boolean
 }
 
 input RefreshTokenInput {

@@ -47,8 +47,6 @@ namespace imtdb
  * 
  * - **CSqlDatabaseObjectDelegateCompBase**: Base implementation for standard objects
  * - **CSqlDatabaseDocumentDelegateComp**: Document objects with JSON metadata and revisions
- * - **CSqlJsonDatabaseDelegateComp**: JSON-serialized objects
- * - **CSqlStructureDelegateComp**: Hierarchical tree structures
  * - **TMessageDatabaseDelegateComp**: Template-based message persistence
  * 
  * @section idod_usage Usage Example

@@ -20,7 +20,7 @@ password, a token or a hash.
 | `PasswordReset` | success | `UserController`, `UserCollectionDocumentService` | password set by an administrator, by account recovery or in the user editor |
 | `UserCreated` | success | `UserController`, `UserCollectionDocumentService` | self-registration, created by a signed-in user or an administrator (the caller is the actor), superuser at setup, user editor |
 | `UserRightsChanged` | success | `UserCollectionDocumentService` | administrator flag, account state, groups, roles or permissions changed (added and removed IDs) |
-| `ConfigurationChanged` | success | `SettingsAudit` | groups of the settings changed (only the group names, never the values) |
+| `ConfigurationChanged` | success | `SettingsAudit`, `ServerSettingsController` | groups of the settings changed (only the group names, never the values); a change in the Settings window names the superuser and the changed parameters, see [ServerSettings.md](../Administration/ServerSettings.md) |
 | `SecondFactorVerification` | failure / success | `AuthorizationController` | wrong or used code of the second factor (sign-in and second factor operations); success when a recovery code was used |
 | `SecondFactorEnrolled` | success | `AuthorizationController` | a second factor was set up |
 | `SecondFactorRemoved` | success | `AuthorizationController` | removed by its user, or reset by an administrator (the administrator is the actor, the user object ID the subject) |
@@ -81,7 +81,9 @@ The composites `AuthorizationController`, `AuthorizationConcept`, `PersonalAcces
 `UsersPage` and `UserCollectionDocumentService` export it under that name.
 
 `SettingsAudit` observes a parameter set that is a model (for example the settings of a server). It compares each group
-by its serialized state and reports the changed group IDs.
+by its serialized state and reports the changed group IDs. It has no actor: it sees changes of the settings file too,
+e.g. by the configurator (with `AutoReload` of the file persistence). A change that a component reports itself with its actor
+(`ServerSettingsController`) is marked through `imtauth::ISettingsChangeAudit` and left out, so one change is one event.
 
 ## Limitations
 
@@ -97,4 +99,7 @@ by its serialized state and reports the changed group IDs.
 - file permissions, rotation and retention;
 - the opt-out;
 - the events of a user change, and a renewed hash that is not a password change;
-- settings changes.
+- settings changes;
+- a log without a file (`FilePath` not set).
+
+`Tests/ServerSettingsTest`: one event for one change in the Settings window, and the change of the settings file still reported.

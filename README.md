@@ -37,7 +37,7 @@ SQL and NoSQL database connectivity and management.
 
 ### 4. Licensing System
 Software and hardware product license management with GraphQL API and database persistence.
-- **4 libraries**: imtlic, imtlicdb, imtlicgql, imtlicgui
+- **3 libraries**: imtlic, imtlicgql, imtlicgui
 - **Documentation**: [License Management](#license-management) (below), [Include/imtlic/README.md](Include/imtlic/README.md), [LICENSING_ARCHITECTURE.md](LICENSING_ARCHITECTURE.md)
 
 ### 5. GraphQL APIs
@@ -211,7 +211,7 @@ ImtCore includes a comprehensive three-module licensing system for managing soft
 
 - **imtlic** - Core licensing domain model implementing feature-based licensing
 - **imtlicgql** - GraphQL API layer for web-based license management
-- **imtlicdb** - PostgreSQL persistence layer with JSON document storage
+- Persistence uses the document delegates of **imtdb**; the product catalog is stored by `imtauthdb::CProductCatalogDatabaseDelegateComp`
 
 ### Key Features
 
@@ -232,7 +232,7 @@ GraphQL API (imtlicgql)
     ↓
 Domain Model (imtlic)
     ↓
-Database Layer (imtlicdb)
+Document delegates (imtdb)
     ↓
 PostgreSQL
 ```
@@ -253,7 +253,6 @@ PostgreSQL
 - **[LICENSING_ARCHITECTURE.md](LICENSING_ARCHITECTURE.md)** - Complete system architecture with design patterns and data flows
 - **[Include/imtlic/README.md](Include/imtlic/README.md)** - Core domain model with C++ usage examples
 - **[Include/imtlicgql/README.md](Include/imtlicgql/README.md)** - GraphQL API with query/mutation examples
-- **[Include/imtlicdb/README.md](Include/imtlicdb/README.md)** - Database schema and SQL examples
 - **[LICENSING_DOCUMENTATION_SUMMARY.md](LICENSING_DOCUMENTATION_SUMMARY.md)** - Documentation overview and metrics
 
 ### Usage Example
