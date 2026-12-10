@@ -504,14 +504,55 @@ Item {
 
 			itemWidth: AuthorizationController.tenantsEnabled ? Style.sizeHintS : Style.sizeHintXS;
 			itemHeight: Style.controlHeightS + Style.spacingXS;
-			// The menu itself does not scroll: only its organizations do
-			shownItemsCount: 40;
+			// The menu scrolls only when it does not fit the window even with fewer organizations shown
+			shownItemsCount: Math.max(1, Math.floor(popupMenuDialog.availableHeight / popupMenuDialog.itemHeight));
 			radius: Style.radiusM;
 			opacity: 0;
 
 			// The row under the pointer or keyboard, by its command
 			property string selectedId: "";
-			readonly property int organizationsHeight: (userPanel.__hasOrganizationFilter ? userPanel.organizationsShownCount : organizationsModel.count) * popupMenuDialog.itemHeight;
+			readonly property int availableHeight: ModalDialogManager.activeView ? ModalDialogManager.activeView.height - 2 * Style.marginM : 0;
+			readonly property int organizationsWantedHeight: (userPanel.__hasOrganizationFilter ? userPanel.organizationsShownCount : organizationsModel.count) * popupMenuDialog.itemHeight;
+			readonly property int organizationsMinHeight: Math.min(popupMenuDialog.organizationsWantedHeight, 3 * popupMenuDialog.itemHeight);
+			// Up to eight organizations, as many as the window leaves room for next to the other rows
+			readonly property int organizationsHeight: Math.max(popupMenuDialog.organizationsMinHeight,
+				Math.min(popupMenuDialog.organizationsWantedHeight, popupMenuDialog.availableHeight - popupMenuDialog.otherRowsHeight(popupMenuDialog.model ? popupMenuDialog.model.count : 0)));
+
+			function rowHeight(itemType){
+				if (itemType === "header"){
+					return Style.controlHeightL + Style.marginL;
+				}
+				if (itemType === "separator"){
+					return Style.marginM;
+				}
+				if (itemType === "caption"){
+					return Style.controlHeightS + Style.marginXS;
+				}
+				if (itemType === "invitation"){
+					return Style.controlHeightM + Style.marginXS;
+				}
+				if (itemType === "filter"){
+					return Style.controlHeightM + Style.marginS;
+				}
+				if (itemType === "organizations"){
+					return popupMenuDialog.organizationsHeight;
+				}
+
+				return Style.controlHeightS + Style.spacingXS;
+			}
+
+			// The height of the rows besides the organizations; the count makes a binding follow the rows
+			function otherRowsHeight(rowsCount){
+				var height = 0;
+				for (var i = 0; i < rowsCount; i++){
+					var itemType = popupMenuDialog.model.get(i).itemType;
+					if (itemType !== "organizations"){
+						height += popupMenuDialog.rowHeight(itemType);
+					}
+				}
+
+				return height;
+			}
 
 			// The row sits at the foot of the rail, so the list has to be placed
 			// once its own height is known - otherwise it opens off the bottom.
@@ -683,7 +724,8 @@ Item {
 				popupMenuDialog.x = point.x;
 
 				if (point.y + userPanel.height + popupMenuDialog.height > ModalDialogManager.activeView.height){
-					popupMenuDialog.y = point.y - popupMenuDialog.height - Style.marginXS;
+					// Never above the window: a menu taller than the room above the panel covers the panel
+					popupMenuDialog.y = Math.max(Style.marginXS, point.y - popupMenuDialog.height - Style.marginXS);
 					popupMenuDialog.isUpwards = true;
 				}
 				else {
@@ -698,13 +740,7 @@ Item {
 				Item {
 					width: popupMenuDialog.width;
 
-					height: model.itemType === "header" ? Style.controlHeightL + Style.marginL
-						: model.itemType === "separator" ? Style.marginM
-						: model.itemType === "caption" ? Style.controlHeightS + Style.marginXS
-						: model.itemType === "invitation" ? Style.controlHeightM + Style.marginXS
-						: model.itemType === "filter" ? Style.controlHeightM + Style.marginS
-						: model.itemType === "organizations" ? popupMenuDialog.organizationsHeight
-						: Style.controlHeightS + Style.spacingXS;
+					height: popupMenuDialog.rowHeight(model.itemType);
 
 					Loader {
 						anchors.fill: parent;

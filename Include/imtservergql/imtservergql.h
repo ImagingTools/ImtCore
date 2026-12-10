@@ -68,7 +68,11 @@ inline QByteArray GetDocumentWorkspaceId(const imtgql::CGqlRequest& gqlRequest)
 		return QByteArray();
 	}
 
+	// The login may hold the separator: escaped, the key of a personal space is never the key of another user in an organization
 	QByteArray retVal = userInfoPtr->GetId();
+	retVal.replace('%', QByteArrayLiteral("%25"));
+	retVal.replace('/', QByteArrayLiteral("%2F"));
+
 	const QByteArray tenantId = contextPtr->GetTenantId();
 	if (!retVal.isEmpty() && !tenantId.isEmpty()){
 		retVal += '/';

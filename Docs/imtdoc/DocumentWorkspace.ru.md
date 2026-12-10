@@ -13,6 +13,8 @@
 | выбрана организация | `<userId>/<tenantId>` |
 | организация не выбрана (личное пространство) | `<userId>` |
 
+В `<userId>` символы `%` и `/` экранируются как `%25` и `%2F`. Поэтому личное пространство пользователя с логином `alice/T` не совпадает с пространством `alice` в организации `T`. Не собирайте ключ сами: вызывайте функцию.
+
 Ключ уже используют:
 - `CCollectionDocumentServiceControllerComp`: OpenDocument, CreateNewDocument, SaveDocument, CloseDocument, Undo/Redo, имя документа, список открытых документов. Его защищённый `GetWorkspaceId(gqlRequest)` возвращает этот ключ.
 - `CCollectionDocumentServicePublisherComp`: подписки OnDocumentChanged, OnDocumentManagerChanged и OnUndoRedoChanged.

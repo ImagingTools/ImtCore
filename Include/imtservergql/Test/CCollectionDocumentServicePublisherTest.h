@@ -62,4 +62,5 @@ private slots:
 	void RequestContextWithoutRequestIdTest();
 	void InvalidRequestIdTest();
 	void OrganizationWorkspaceTest();
+	void WorkspaceIdOfLoginWithSeparatorTest();
 };

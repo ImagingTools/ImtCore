@@ -15,9 +15,11 @@
 #include <imtbase/imtbase.h>
 #include <imtdoc/CDocumentChangedEvent.h>
 #include <imtgql/CGqlContext.h>
+#include <imtgql/CGqlRequest.h>
 #include <imtgql/CGqlRequestContextManager.h>
 #include <imtrest/CWebSocketRequest.h>
 #include <imtrest/IProtocolEngine.h>
+#include <imtservergql/imtservergql.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/CollectionDocumentService.h>
 
 
@@ -116,6 +118,21 @@ QJsonObject PublishDocumentChanged(const imtgql::IGqlContext::Headers* headersPt
 	}
 
 	return QJsonDocument::fromJson(publisherPtr->m_pushedData.first().data).object();
+}
+
+
+QByteArray GetWorkspaceIdOf(const QByteArray& login, const QByteArray& tenantId)
+{
+	imtauth::CIdentifiableUserInfo user;
+	user.SetId(login);
+	imtgql::IGqlContextSharedPtr contextPtr(new imtgql::CGqlContext);
+	contextPtr->SetUserInfo(&user);
+	contextPtr->SetTenantId(tenantId);
+
+	imtgql::CGqlRequest request;
+	request.SetGqlContext(contextPtr);
+
+	return imtservergql::GetDocumentWorkspaceId(request);
 }
 
 
@@ -256,6 +273,18 @@ void CCollectionDocumentServicePublisherTest::OrganizationWorkspaceTest()
 	QCOMPARE(CountWorkspaceNotifications(QByteArrayLiteral("user/A")), 1);
 	QCOMPARE(CountWorkspaceNotifications(QByteArrayLiteral("user/B")), 0);
 	QCOMPARE(CountWorkspaceNotifications(QByteArrayLiteral("user")), 0);
+}
+
+
+void CCollectionDocumentServicePublisherTest::WorkspaceIdOfLoginWithSeparatorTest()
+{
+	QCOMPARE(GetWorkspaceIdOf(QByteArrayLiteral("alice"), QByteArray()), QByteArrayLiteral("alice"));
+	QCOMPARE(GetWorkspaceIdOf(QByteArrayLiteral("alice"), QByteArrayLiteral("T")), QByteArrayLiteral("alice/T"));
+
+	// A login is free text: the personal space of 'alice/T' is not the space of 'alice' in organization 'T'
+	QVERIFY(GetWorkspaceIdOf(QByteArrayLiteral("alice/T"), QByteArray()) != GetWorkspaceIdOf(QByteArrayLiteral("alice"), QByteArrayLiteral("T")));
+	QVERIFY(GetWorkspaceIdOf(QByteArrayLiteral("a/b"), QByteArrayLiteral("c")) != GetWorkspaceIdOf(QByteArrayLiteral("a"), QByteArrayLiteral("b/c")));
+	QVERIFY(GetWorkspaceIdOf(QByteArrayLiteral("alice%2FT"), QByteArray()) != GetWorkspaceIdOf(QByteArrayLiteral("alice/T"), QByteArray()));
 }
 
 
