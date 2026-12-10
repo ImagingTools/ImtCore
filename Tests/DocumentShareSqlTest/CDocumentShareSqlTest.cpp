@@ -587,6 +587,8 @@ void CDocumentShareSqlTest::testDocumentWriteConflicts()
 		const QSqlError sqliteError(QString(), QStringLiteral("UNIQUE constraint failed: %1.DocumentId").arg(tableName),
 									QSqlError::StatementError, QStringLiteral("19"));
 		QCOMPARE(imtdb::DocumentTableIndexes::GetWriteConflictTable(sqliteError, query), tableName);
+		QCOMPARE(imtdb::DocumentTableIndexes::GetWriteConflictTable(sqliteError,
+					QStringLiteral(" /* comment; */ -- comment\nINSERT INTO \"%1\" VALUES (1)").arg(tableName)), tableName);
 	}
 
 	const QSqlError unrelatedError(QString(), QStringLiteral("duplicate key violates unique constraint \"UsersLoginKey\""),
@@ -632,7 +634,7 @@ void CDocumentShareSqlTest::testCrossTableTransactionConflicts()
 
 		const QString otherTable = tableName == QStringLiteral("Users") ? QStringLiteral("UserGroups") : QStringLiteral("Users");
 		const QByteArray transaction = QStringLiteral(
-					R"(UPDATE "%1" SET "State" = 'InActive'; INSERT INTO "%2" VALUES ('one', 'Active');)")
+					R"(UPDATE "%1" SET "State" = 'InActive'; /* other table */ INSERT INTO "%2" VALUES ('one', 'Active');)")
 					.arg(otherTable, tableName).toUtf8();
 		QVERIFY(!collection.GetImpl().ExecuteTransaction(transaction));
 		QCOMPARE(collection.GetImpl().GetLastOperationStatus(), imtbase::IObjectCollection::OS_CONFLICT);

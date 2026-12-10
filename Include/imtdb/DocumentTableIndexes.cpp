@@ -288,7 +288,7 @@ bool IsWriteConflict(const QSqlError& error, const QString& tableName)
 QString GetWriteConflictTable(const QSqlError& error, const QString& sqlQuery)
 {
 	static const QRegularExpression tableExpression(
-				QStringLiteral(R"sql(^\s*(?:INSERT\s+INTO|UPDATE)\s+(?:(?:"(?:[^"]|"")*"|[^\s."]+)\s*\.\s*)?(?:"((?:[^"]|"")+)"|([^\s(]+)))sql"),
+				QStringLiteral(R"sql(^\s*(?:(?:--[^\r\n]*(?:\r\n|[\r\n]|$)|/\*[\s\S]*?\*/)\s*)*(?:INSERT\s+INTO|UPDATE)\s+(?:(?:"(?:[^"]|"")*"|[^\s."]+)\s*\.\s*)?(?:"((?:[^"]|"")+)"|([^\s(]+)))sql"),
 				QRegularExpression::CaseInsensitiveOption);
 
 	for (const QString& statement : SplitSqlStatements(sqlQuery)){
