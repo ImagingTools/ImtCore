@@ -175,8 +175,6 @@ type SpaceAccessPayload {
 	organizationPermissions: [ID]
 	# Permissions available to the organization; empty for a personal space
 	tenantPermissions: [ID]
-	# Boundary of the server request that read this access; null means unbounded, an empty list means no permissions
-	permissionBoundary: [ID]
 	errorMessage: String
 }
 

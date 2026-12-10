@@ -1506,9 +1506,6 @@ sdl::V1_0::imtauth::CSpaceAccessPayload CAuthorizationControllerComp::OnGetSpace
 	response.permissions.Emplace().FromList(access.permissions);
 	response.organizationPermissions.Emplace().FromList(access.organizationPermissions);
 	response.tenantPermissions.Emplace().FromList(access.tenantPermissions);
-	if (access.hasAccess && access.hasPermissionBoundary){
-		response.permissionBoundary.Emplace().FromList(access.permissionBoundary);
-	}
 	if (!access.errorMessage.isEmpty()){
 		response.errorMessage = access.errorMessage;
 	}
