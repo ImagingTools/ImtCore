@@ -40,6 +40,8 @@
 #include <imtbase/COperationDescription.h>
 #include <imtbase/IRevisionController.h>
 #include <imtauth/CUserInfo.h>
+#include <imtauth/imtauth.h>
+#include <imtlic/IProductInfo.h>
 #include <imtgql/imtgql.h>
 #include <imtgql/IGqlRequestProvider.h>
 #include <imtcol/CComplexCollectionFilterRepresentationController.h>
@@ -2227,6 +2229,9 @@ sdl::V1_0::imtbase::CTransferDocumentsPayload CObjectCollectionControllerCompBas
 		return response;
 	}
 
+	// As for any request: what the held permissions imply counts, here within the bound of the target space
+	AddImpliedSpacePermissions(gqlRequest, targetTenantType, targetAccess);
+
 	const QByteArrayList insertPermissions = m_commandPermissionsCompPtr.IsValid()
 				? m_commandPermissionsCompPtr->GetCommandPermissions(QByteArrayLiteral("InsertNewObject"))
 				: QByteArrayList();
@@ -2277,12 +2282,20 @@ sdl::V1_0::imtbase::CTransferDocumentsPayload CObjectCollectionControllerCompBas
 			item.reason = reason;
 		}
 		else{
-			item.status = QStringLiteral("Ready");
+			// Shares that could not be read could not be revoked either
+			bool areSharesRead = true;
 			if (m_documentShareManagerCompPtr.IsValid()){
-				sharesByObject.insert(objectId, m_documentShareManagerCompPtr->GetDocumentShares(objectId));
+				sharesByObject.insert(objectId, m_documentShareManagerCompPtr->GetDocumentShares(objectId, &areSharesRead));
 			}
 
-			item.sharesCount = imtbase::narrow_cast<int>(sharesByObject.value(objectId).size());
+			if (areSharesRead){
+				item.status = QStringLiteral("Ready");
+				item.sharesCount = imtbase::narrow_cast<int>(sharesByObject.value(objectId).size());
+			}
+			else{
+				sharesByObject.remove(objectId);
+				item.reason = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The shares of the document could not be read. Try again."));
+			}
 		}
 
 		items.append(item);
@@ -4507,6 +4520,34 @@ bool CObjectCollectionControllerCompBase::HoldsSpacePermissions(
 }
 
 
+void CObjectCollectionControllerCompBase::AddImpliedSpacePermissions(
+			const imtgql::CGqlRequest& gqlRequest,
+			imtbase::TenantType tenantType,
+			imtauthgql::ISpaceAccessProvider::SpaceAccess& access) const
+{
+	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
+	imtlic::IProductInfo* productInfoPtr = gqlContextPtr != nullptr ? gqlContextPtr->GetProductInfo() : nullptr;
+	if (productInfoPtr == nullptr){
+		return;
+	}
+
+	QByteArrayList impliedPermissions = imtlic::CollectImpliedPermissions(*productInfoPtr, access.permissions);
+
+	// Within an organization nothing outside its permission scope is granted
+	if (tenantType == imtbase::TT_ORGANIZATION){
+		impliedPermissions.removeIf([&access](const QByteArray& permission){
+			return !imtauth::HasPermission(access.tenantPermissions, permission, false);
+		});
+	}
+
+	for (const QByteArray& permission : std::as_const(impliedPermissions)){
+		if (!access.permissions.contains(permission)){
+			access.permissions.append(permission);
+		}
+	}
+}
+
+
 void CObjectCollectionControllerCompBase::TransferReadyDocuments(
 			const imtgql::CGqlRequest& gqlRequest,
 			const imtauth::IDocumentTenantTransfer::DocumentOwners& owners,
@@ -4582,9 +4623,13 @@ void CObjectCollectionControllerCompBase::TransferReadyDocuments(
 		if (areOwnersRead && newOwner.tenantId == targetTenantId && newOwner.tenantType == targetTenantType){
 			item.status = QStringLiteral("Done");
 
-			// A share made while the document was moving is revoked as well
+			// A share made while the document was moving is revoked as well; one left behind gives no access, its owner no longer holds the document
 			if (m_documentShareManagerCompPtr.IsValid()){
-				RevokeTransferredShares(gqlRequest, m_documentShareManagerCompPtr->GetDocumentShares(objectId));
+				bool areSharesRead = true;
+				const imtauth::DocumentShares lateShares = m_documentShareManagerCompPtr->GetDocumentShares(objectId, &areSharesRead);
+				if (!areSharesRead || !RevokeTransferredShares(gqlRequest, lateShares)){
+					SendErrorMessage(0, QStringLiteral("The shares of the moved document '%1' could not be cleaned up").arg(QString::fromUtf8(objectId)), "CObjectCollectionControllerCompBase");
+				}
 			}
 
 			CreateUserActionLog(objectId, QByteArray(), imtauth::IUserRecentAction::s_updateActionTypeId, gqlRequest);

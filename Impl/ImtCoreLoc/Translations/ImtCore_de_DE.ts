@@ -24816,6 +24816,11 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <source>The document belongs to no space</source>
         <translation>Das Dokument gehört zu keinem Bereich</translation>
     </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The shares of the document could not be read. Try again.</source>
+        <translation>Die Freigaben des Dokuments konnten nicht gelesen werden. Versuchen Sie es erneut.</translation>
+    </message>
 </context>
 <context>
     <name>TransferDocumentsDialog</name>

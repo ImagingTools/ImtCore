@@ -23669,6 +23669,11 @@ Indata-ID: </translation>
         <source>The document belongs to no space</source>
         <translation>Dokumentet hör inte till något utrymme</translation>
     </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The shares of the document could not be read. Try again.</source>
+        <translation>Dokumentets delningar kunde inte läsas. Försök igen.</translation>
+    </message>
 </context>
 <context>
     <name>TransferDocumentsDialog</name>

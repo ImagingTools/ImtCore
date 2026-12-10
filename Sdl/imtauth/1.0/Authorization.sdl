@@ -173,6 +173,8 @@ type SpaceAccessPayload {
 	permissions: [ID]
 	# Permissions inside the organization (the ownership or the membership)
 	organizationPermissions: [ID]
+	# Permissions available to the organization; empty for a personal space
+	tenantPermissions: [ID]
 	errorMessage: String
 }
 

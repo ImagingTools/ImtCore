@@ -33,6 +33,8 @@ public:
 		QByteArrayList permissions;
 		/// Permissions inside the organization: all of them for its owner and its creator, those of the membership for a member
 		QByteArrayList organizationPermissions;
+		/// Permissions available to the organization, the bound of what is held in it; empty for a personal space
+		QByteArrayList tenantPermissions;
 		/// Why there is no access
 		QString errorMessage;
 	};

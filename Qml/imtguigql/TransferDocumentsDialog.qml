@@ -24,7 +24,9 @@ Dialog {
 
 	width: Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXL, Style.sizeHintXXXL)
 	backgroundColor: Style.baseColor
-	notClosingButtons: Enums.ok
+	// While the documents move nothing closes the dialog: Cancel, Escape and the close button of the title send Enums.cancel
+	notClosingButtons: transferDialog.isMoving ? (Enums.ok | Enums.cancel) : Enums.ok
+	escapeEnabled: !transferDialog.isMoving
 	title: transferDialog.objectIds.length === 1 && transferDialog.documentName !== ""
 		? qsTr("Move \"%1\"").arg(transferDialog.documentName)
 		: qsTr("Move %1 documents").arg(transferDialog.objectIds.length)
@@ -84,12 +86,6 @@ Dialog {
 	onFinished: {
 		if (buttonId == Enums.ok){
 			transferDialog.moveDocuments()
-		}
-	}
-
-	Keys.onPressed: {
-		if (event.key === Qt.Key_Escape && !transferDialog.isMoving){
-			transferDialog.finished(Enums.cancel)
 		}
 	}
 

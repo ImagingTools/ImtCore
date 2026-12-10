@@ -428,6 +428,14 @@ protected:
 				const imtauthgql::ISpaceAccessProvider::SpaceAccess& access,
 				const QByteArrayList& declaredPermissions,
 				bool isOrganization) const;
+
+	/**
+		Add to the access the permissions its permissions imply in the product of the request, within the bound of the space.
+	*/
+	void AddImpliedSpacePermissions(
+				const imtgql::CGqlRequest& gqlRequest,
+				imtbase::TenantType tenantType,
+				imtauthgql::ISpaceAccessProvider::SpaceAccess& access) const;
 	void TransferReadyDocuments(
 				const imtgql::CGqlRequest& gqlRequest,
 				const imtauth::IDocumentTenantTransfer::DocumentOwners& owners,

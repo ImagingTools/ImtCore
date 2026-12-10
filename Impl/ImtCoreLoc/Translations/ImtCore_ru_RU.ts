@@ -25542,6 +25542,11 @@ ID входных данных: </translation>
         <source>The document belongs to no space</source>
         <translation>Документ не относится ни к одному пространству</translation>
     </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The shares of the document could not be read. Try again.</source>
+        <translation>Не удалось прочитать доступы к документу. Попробуйте ещё раз.</translation>
+    </message>
 </context>
 <context>
     <name>TransferDocumentsDialog</name>

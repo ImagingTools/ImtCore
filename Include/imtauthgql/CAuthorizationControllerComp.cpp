@@ -68,15 +68,24 @@ bool CAuthorizationControllerComp::GetSpaceAccess(
 		}
 
 		// What a request in the personal space is checked against: the roles bound to no organization
-		access.hasAccess = true;
-		access.permissions = GetEffectiveUserPermissions(
+		bool isComplete = true;
+		const QByteArrayList permissions = GetEffectiveUserPermissions(
 					userId,
 					*userInfoPtr,
 					QByteArray(),
 					productId,
 					m_bindingManagerCompPtr.IsValid() ? m_bindingManagerCompPtr.GetPtr() : nullptr,
 					nullptr,
-					m_roleInfoProviderCompPtr.IsValid() ? m_roleInfoProviderCompPtr.GetPtr() : nullptr);
+					m_roleInfoProviderCompPtr.IsValid() ? m_roleInfoProviderCompPtr.GetPtr() : nullptr,
+					&isComplete);
+
+		// A binding that could not be read may hide a role of an organization among the global ones
+		if (!isComplete){
+			return false;
+		}
+
+		access.hasAccess = true;
+		access.permissions = permissions;
 
 		return true;
 	}
@@ -129,6 +138,7 @@ bool CAuthorizationControllerComp::GetSpaceAccess(
 
 	const QByteArrayList tenantPermissions = tenantPtr->GetTenantPermissions();
 	access.hasAccess = true;
+	access.tenantPermissions = tenantPermissions;
 	access.permissions = CalculateTenantPermissions(
 				userId,
 				*userInfoPtr,
@@ -1490,6 +1500,7 @@ sdl::V1_0::imtauth::CSpaceAccessPayload CAuthorizationControllerComp::OnGetSpace
 	response.hasAccess = access.hasAccess;
 	response.permissions.Emplace().FromList(access.permissions);
 	response.organizationPermissions.Emplace().FromList(access.organizationPermissions);
+	response.tenantPermissions.Emplace().FromList(access.tenantPermissions);
 	if (!access.errorMessage.isEmpty()){
 		response.errorMessage = access.errorMessage;
 	}
