@@ -16,6 +16,9 @@
                     <AttributeInfo Id="ExemptClients" Type="String[]" ExportId="RequestRateLimitExemptClients">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="ExemptClientsParam" Type="Reference" ExportId="RequestRateLimitExemptClientsParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="RateLimiter" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="RequestRateLimiter"/>
                     </AttributeInfo>
@@ -30,10 +33,13 @@
                                 <Value>DisableMfa</Value>
                                 <Value>ChangePassword</Value>
                                 <Value>RegisterUser</Value>
+                                <Value>ConfirmRegistration</Value>
+                                <Value>ConfirmEmailChange</Value>
                                 <Value>CreateSuperuser</Value>
                                 <Value>SendEmailCode</Value>
                                 <Value>CheckEmailCode</Value>
                                 <Value>CheckEmail</Value>
+                                <Value>RequestServerEnrollment</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>
@@ -41,6 +47,9 @@
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="TrustedProxies" Type="String[]" ExportId="TrustedProxies">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TrustedProxiesParam" Type="Reference" ExportId="TrustedProxiesParam">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                 </AttributeInfoMap>
@@ -94,6 +103,9 @@
         <Element Id="WebSocketServer" PackageId="ImtRestPck" ComponentId="WebSocketServer">
             <Data IsEnabled="true" Flags="1">
                 <AttributeInfoMap>
+                    <AttributeInfo Id="AllowUnencryptedRemoteConnections" Type="Boolean" ExportId="AllowUnencryptedRemoteConnections">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="HttpProtocolEngine" Type="Reference" ExportId="HttpProtocolEngine">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>

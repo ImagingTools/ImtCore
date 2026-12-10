@@ -7,6 +7,7 @@
 #include <iprm/TParamsPtr.h>
 
 // ImtCore includes
+#include <imtbase/imtbase.h>
 #include <imtauth/CRole.h>
 #include <imtauth/IPrincipal.h>
 #include <imtauth/imtauth.h>
@@ -22,7 +23,7 @@ namespace imtauthdb
 
 // public methods
 
-// reimplemented (imtdb::CSqlJsonDatabaseDelegateComp)
+// reimplemented (imtdb::IDatabaseObjectDelegate)
 
 QByteArray CRoleDatabaseDelegateComp::CreateDeleteObjectsQuery(
 			const imtbase::IObjectCollection& collection,
@@ -124,23 +125,28 @@ bool CRoleDatabaseDelegateComp::SetCollectionItemMetaInfoFromRecord(const QSqlRe
 }
 
 
-QString CRoleDatabaseDelegateComp::CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const
+bool CRoleDatabaseDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
 {
-	QStringList conditions;
+	if (imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, imtauth::s_roleProductFilterId)
+				|| imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, QByteArrayLiteral("ParentListFilter"))
+				|| imtbase::HasParameterOfAnotherType<imtcol::IDocumentIdFilter>(filterParams, s_parentFilterId))
+	{
+		return false;
+	}
 
 	const QByteArrayList parentRoleIds = GetFilterIds(filterParams, s_parentFilterId);
 	if (!parentRoleIds.isEmpty()){
 		conditions << CreateArrayContainsAnyQuery(IsSQLite(), QStringLiteral("ParentsRoles"), parentRoleIds);
 	}
 
-	iprm::TParamsPtr<iprm::IIdParam> productParamPtr(&filterParams, imtauth::s_roleProductFilterId);
+	iprm::TParamsPtr<iprm::IIdParam> productParamPtr(&filterParams, imtauth::s_roleProductFilterId, false);
 	if (productParamPtr.IsValid()){
 		conditions << QStringLiteral("%1 = '%2'").arg(
 					CreateJsonExtractSql(QStringLiteral("Document"), QStringLiteral("ProductId"), QMetaType::QString, QStringLiteral("root")),
 					imtdb::EscapeSql(QString::fromUtf8(productParamPtr->GetId())));
 	}
 
-	iprm::TParamsPtr<iprm::IIdParam> idParamPtr(&filterParams, "ParentListFilter");
+	iprm::TParamsPtr<iprm::IIdParam> idParamPtr(&filterParams, "ParentListFilter", false);
 	if (idParamPtr.IsValid()){
 		QByteArray targetId = idParamPtr->GetId();
 		conditions << QStringLiteral(R"(
@@ -166,7 +172,7 @@ QString CRoleDatabaseDelegateComp::CreateAdditionalFiltersQuery(const iprm::IPar
 					)").arg(targetId);
 	}
 
-	return conditions.join(QStringLiteral(" AND "));
+	return true;
 }
 
 
@@ -251,5 +257,4 @@ QString CRoleDatabaseDelegateComp::CreateJsonExtractSql(
 
 
 } // namespace imtauthdb
-
 

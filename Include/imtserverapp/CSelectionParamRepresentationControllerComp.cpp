@@ -5,6 +5,9 @@
 
 // ACF includes
 #include <iprm/ISelectionParam.h>
+#include <iprm/IIdParam.h>
+#include <iprm/TParamsPtr.h>
+#include <iqt/iqt.h>
 
 
 namespace imtserverapp
@@ -32,12 +35,21 @@ bool CSelectionParamRepresentationControllerComp::IsModelSupported(const istd::I
 bool CSelectionParamRepresentationControllerComp::GetSdlRepresentationFromDataModel(
 			sdl::V1_0::imtbase::CSelectionParam& sdlRepresentation,
 			const istd::IChangeable& dataModel,
-			const iprm::IParamsSet* /*paramsPtr*/) const
+			const iprm::IParamsSet* paramsPtr) const
 {
 	const iprm::ISelectionParam* selectionParamPtr = dynamic_cast<const iprm::ISelectionParam*>(&dataModel);
 	Q_ASSERT(selectionParamPtr != nullptr);
 	if (selectionParamPtr == nullptr){
 		return false;
+	}
+
+	// Option names come from the compositions, so they are translated like the parameter names.
+	QByteArray languageId;
+	if (paramsPtr != nullptr){
+		iprm::TParamsPtr<iprm::IIdParam> languageParamPtr(paramsPtr, "LanguageParam", false);
+		if (languageParamPtr.IsValid()){
+			languageId = languageParamPtr->GetId();
+		}
 	}
 
 	imtsdl::TElementList<sdl::V1_0::imtbase::COption> optionList;
@@ -47,7 +59,11 @@ bool CSelectionParamRepresentationControllerComp::GetSdlRepresentationFromDataMo
 		for (int i = 0; i < optionListPtr->GetOptionsCount(); ++i){
 			sdl::V1_0::imtbase::COption option;
 			option.id = optionListPtr->GetOptionId(i);
-			option.name = optionListPtr->GetOptionName(i);
+			QString optionName = optionListPtr->GetOptionName(i);
+			if (m_translationManagerCompPtr.IsValid() && !languageId.isEmpty()){
+				optionName = QString::fromUtf8(iqt::GetTranslation(m_translationManagerCompPtr.GetPtr(), optionName.toUtf8(), languageId, "Attribute"));
+			}
+			option.name = optionName;
 			option.description = optionListPtr->GetOptionDescription(i);
 			option.enabled = optionListPtr->IsOptionEnabled(i);
 
@@ -84,6 +100,44 @@ bool CSelectionParamRepresentationControllerComp::GetDataModelFromSdlRepresentat
 	selectionParamPtr->SetSelectedOptionIndex(selectedIndex);
 
 	return true;
+}
+
+
+bool CSelectionParamRepresentationControllerComp::CheckSdlRepresentation(
+			const sdl::V1_0::imtbase::CSelectionParam& sdlRepresentation,
+			const istd::IChangeable& dataModel,
+			QString& errorMessage,
+			const iprm::IParamsSet* paramsPtr) const
+{
+	const iprm::ISelectionParam* selectionParamPtr = dynamic_cast<const iprm::ISelectionParam*>(&dataModel);
+	if (selectionParamPtr == nullptr){
+		errorMessage = TranslateMessage(QT_TRANSLATE_NOOP("SettingsValidation", "The parameter cannot be changed"), paramsPtr);
+
+		return false;
+	}
+
+	if (!sdlRepresentation.selectedIndex){
+		errorMessage = TranslateMessage(QT_TRANSLATE_NOOP("SettingsValidation", "No option is selected"), paramsPtr);
+
+		return false;
+	}
+
+	const int selectedIndex = *sdlRepresentation.selectedIndex;
+	const iprm::IOptionsList* optionListPtr = selectionParamPtr->GetSelectionConstraints();
+	const bool isOutOfOptions = (optionListPtr != nullptr) && (selectedIndex >= optionListPtr->GetOptionsCount());
+	if ((selectedIndex < iprm::ISelectionParam::NO_SELECTION) || isOutOfOptions){
+		errorMessage = TranslateMessage(QT_TRANSLATE_NOOP("SettingsValidation", "The selected option %1 does not exist"), paramsPtr).arg(selectedIndex);
+
+		return false;
+	}
+
+	return true;
+}
+
+
+const iqt::ITranslationManager* CSelectionParamRepresentationControllerComp::GetTranslationManager() const
+{
+	return m_translationManagerCompPtr.GetPtr();
 }
 
 

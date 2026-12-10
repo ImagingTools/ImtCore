@@ -40,6 +40,9 @@ QtObject {
 	signal changePasswordFailed(string message, var violatedRules);
 	signal registerSuccessfully();
 	signal registerFailed(string message, var violatedRules);
+	// The account is created after the code sent to its e-mail is confirmed
+	signal registrationConfirmationRequired(string registrationId);
+	signal registrationConfirmationFailed(string message);
 
 	// --- Sign-in with external accounts (Google, Apple, Facebook) ---
 	signal externalLoginProvidersLoaded();
@@ -1022,6 +1025,7 @@ QtObject {
 		userTokenProvider.systemId = storage.value("systemId", "");
 		userTokenProvider.productId = storage.value("productId", "");
 		userTokenProvider.permissions = normalizePermissions(storage.value("permissions", ""));
+		userTokenProvider.isSuperuser = storage.value("isSuperuser", "") === "true";
 		root.currentTenantId = storage.value("tenantId", "");
 		root.currentTenantName = storage.value("tenantName", "");
 	}
@@ -1050,6 +1054,7 @@ QtObject {
 		storage.setValue("systemId", userTokenProvider.systemId);
 		storage.setValue("productId", userTokenProvider.productId);
 		storage.setValue("permissions", normalizePermissions(userTokenProvider.permissions).join(';'));
+		storage.setValue("isSuperuser", userTokenProvider.isSuperuser ? "true" : "false");
 		storage.setValue("tenantId", root.currentTenantId);
 		storage.setValue("tenantName", root.currentTenantName);
 	}
@@ -1062,6 +1067,7 @@ QtObject {
 		storage.remove("systemId");
 		storage.remove("productId");
 		storage.remove("permissions");
+		storage.remove("isSuperuser");
 		storage.remove("tenantId");
 		storage.remove("tenantName");
 	}
@@ -1118,7 +1124,7 @@ QtObject {
 	}
 	
 	function loggedUserIsSuperuser(){
-		return userTokenProvider.login === "su";
+		return userTokenProvider.isSuperuser;
 	}
 	
 	function getLoggedUserId(){
@@ -1193,6 +1199,7 @@ QtObject {
 		userTokenProvider.refreshToken = ""
 		userTokenProvider.systemId = ""
 		userTokenProvider.permissions = []
+		userTokenProvider.isSuperuser = false
 		currentTenantId = ""
 		currentTenantName = ""
 		// The next user reads and accepts the system use notification again
@@ -1385,8 +1392,8 @@ QtObject {
 		registerUserRequestSender.send(registerUserInput)
 	}
 
-	function setLoginData(refreshToken, accessToken, userId, login, systemId, permissions){
-		userTokenProvider.setLoginData(refreshToken, accessToken, userId, login, systemId, permissions)
+	function setLoginData(refreshToken, accessToken, userId, login, systemId, permissions, isSuperuser){
+		userTokenProvider.setLoginData(refreshToken, accessToken, userId, login, systemId, permissions, isSuperuser)
 	}
 
 	property RegisterUserInput registerUserInput: RegisterUserInput {
@@ -1405,6 +1412,9 @@ QtObject {
 						PopupManager.addSuccessMessage(qsTr("The user has been successfully registered"), true);
 						root.registerSuccessfully();
 					}
+					else if (m_registrationId != ""){
+						root.registrationConfirmationRequired(m_registrationId);
+					}
 					else{
 						root.registerFailed(m_message, m_violatedRules);
 					}
@@ -1419,6 +1429,39 @@ QtObject {
 		}
 	}
 	
+	function confirmRegistration(registrationId, code){
+		confirmRegistrationInput.m_registrationId = registrationId;
+		confirmRegistrationInput.m_code = code;
+		confirmRegistrationRequestSender.send(confirmRegistrationInput);
+	}
+
+	property ConfirmRegistrationInput confirmRegistrationInput: ConfirmRegistrationInput {}
+
+	property GqlSdlRequestSender confirmRegistrationRequestSender: GqlSdlRequestSender {
+		permissionPath: root.permissionPath
+		requestType: 1; // Mutation
+		gqlCommandId: ImtauthUsersSdlCommandIds.s_confirmRegistration;
+
+		sdlObjectComp: Component {
+			ConfirmRegistrationPayload {
+				onFinished: {
+					if (m_success){
+						PopupManager.addSuccessMessage(qsTr("The user has been successfully registered"), true);
+						root.registerSuccessfully();
+					}
+					else{
+						root.registrationConfirmationFailed(m_message);
+					}
+				}
+			}
+		}
+
+		function onError(message, type) {
+			console.warn("Auth: confirmRegistration request error:", message, type);
+			root.registrationConfirmationFailed(message);
+		}
+	}
+
 	property ChangePasswordInput changePasswordInput : ChangePasswordInput {}
 	property GqlSdlRequestSender changePasswordGqlSender: GqlSdlRequestSender {
 		permissionPath: root.permissionPath
@@ -1621,6 +1664,7 @@ QtObject {
 						root.userTokenProvider.refreshToken = m_userSession.m_refreshToken;
 						root.userTokenProvider.userId = m_userSession.m_userId;
 						root.userTokenProvider.login = root.refreshTokenForLoginGqlSender.userName;
+						root.userTokenProvider.isSuperuser = m_userSession.m_isSuperuser === true;
 						root.currentTenantId = m_userSession.m_tenantId || "";
 						root.currentTenantName = m_userSession.m_tenantName || "";
 						
@@ -1984,7 +2028,8 @@ QtObject {
 						authorization.m_userId,
 						authorization.m_username,
 						authorization.m_systemId,
-						root.normalizePermissions(authorization.m_permissions))
+						root.normalizePermissions(authorization.m_permissions),
+						authorization.m_isSuperuser)
 			return
 		}
 
@@ -2037,6 +2082,8 @@ QtObject {
 			// Older servers know no notification. A failed read is shown as none too: the sign-in page reads it again
 			// after a refused sign-in, and the server still refuses a sign-in it requires the acceptance for
 			console.warn("Auth: the system use notification is not available:", message)
+			// A failed read ends the waiting too, else the sign-in stays disabled
+			root.systemUseNotificationLoading = false
 			root.systemUseNotificationText = ""
 			root.systemUseNotificationAcknowledgmentRequired = false
 			root.systemUseNotificationLoaded()

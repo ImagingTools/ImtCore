@@ -71,6 +71,10 @@ protected:
 				const sdl::V1_0::imtauth::CGetContractPartyCandidatesGqlRequest& getContractPartyCandidatesRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CGetContractAllocationTargetsPayload OnGetContractAllocationTargets(
+				const sdl::V1_0::imtauth::CGetContractAllocationTargetsGqlRequest& getContractAllocationTargetsRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CContractCommandPayload OnCreateContract(
 				const sdl::V1_0::imtauth::CCreateContractGqlRequest& createContractRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
@@ -125,6 +129,10 @@ protected:
 				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CContractCommandPayload OnGiveContractPermissions(
 				const sdl::V1_0::imtauth::CGiveContractPermissionsGqlRequest& giveContractPermissionsRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CGiveContractPermissionsToManyPayload OnGiveContractPermissionsToMany(
+				const sdl::V1_0::imtauth::CGiveContractPermissionsToManyGqlRequest& giveContractPermissionsToManyRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CContractCommandPayload OnWithdrawContractPermissions(
@@ -184,6 +192,47 @@ private:
 	sdl::V1_0::imtauth::CContract CreateContractData(const imtauth::IContractInfo& contract, const QByteArray& languageId) const;
 	sdl::V1_0::imtauth::CContractListItem CreateListItem(const imtauth::IContractInfo& contract, const QByteArray& tenantId) const;
 	QString GetRoleName(const QByteArray& roleId, const QString& storedName, const QByteArray& languageId) const;
+
+	/**
+		Which parties of the contracts are listed for the permissions of the organization: all parts must match.
+	*/
+	struct AllocationTargetFilter
+	{
+		/// A part of the number or the name of the contract, of the name of the party or of its role
+		QString text;
+		bool onlyNotGiven = false;
+	};
+
+	/**
+		A party of a contract the organization may give permissions to now.
+	*/
+	struct AllocationTargetRow
+	{
+		QByteArray contractId;
+		QString number;
+		QString name;
+		int state = 0;
+		QByteArray granteeTenantId;
+		QString granteeName;
+		QByteArray granteeRoleId;
+		QString granteeRoleName;
+		/// The party received the template already
+		bool isGiven = false;
+	};
+
+	static AllocationTargetFilter ReadTargetFilter(const istd::TNullableValue<sdl::V1_0::imtauth::CContractAllocationTargetFilter>& input);
+
+	/**
+		The parties the organization of the actor may give permissions to now in the contracts of its product,
+		sorted by the number of the contract and the name of the party.
+	*/
+	bool CollectAllocationTargets(
+				const imtauth::ContractActor& actor,
+				const QByteArray& templateRoleId,
+				const AllocationTargetFilter& filter,
+				const QByteArray& languageId,
+				QList<AllocationTargetRow>& rows,
+				QString& errorMessage) const;
 
 private:
 	I_REF(imtauth::IContractManager, m_contractManagerCompPtr);

@@ -251,7 +251,7 @@ QByteArray CSupportTicketDbDelegateComp::GetSelectionQuery(
 	}
 
 	// The server of a product sees the tickets that came through it
-	iprm::TParamsPtr<iprm::IIdParam> connectorFilterParamPtr(paramsPtr, "ConnectorFilter");
+	iprm::TParamsPtr<iprm::IIdParam> connectorFilterParamPtr(paramsPtr, "ConnectorFilter", false);
 	if (connectorFilterParamPtr.IsValid()){
 		const QString connectorId = QString::fromUtf8(connectorFilterParamPtr->GetId());
 		if (connectorId.isEmpty()){
@@ -263,7 +263,7 @@ QByteArray CSupportTicketDbDelegateComp::GetSelectionQuery(
 				.arg(QString::fromUtf8(baseQuery), imtdb::EscapeSql(connectorId)).toUtf8();
 	}
 
-	iprm::TParamsPtr<imtauth::IUserGroupFilter> groupFilterParamPtr(paramsPtr, "GroupFilter");
+	iprm::TParamsPtr<imtauth::IUserGroupFilter> groupFilterParamPtr(paramsPtr, "GroupFilter", false);
 	if (!groupFilterParamPtr.IsValid()){
 		return baseQuery;
 	}
@@ -639,15 +639,6 @@ QByteArray CSupportTicketDbDelegateComp::CreateDeleteObjectsQuery(
 		"DELETE FROM \"Tickets\" WHERE \"Id\" IN (%1);")
 		.arg(idsStr)
 		.toUtf8();
-}
-
-
-QByteArray CSupportTicketDbDelegateComp::CreateDeleteObjectSetQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const iprm::IParamsSet* /*paramsPtr*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
 }
 
 

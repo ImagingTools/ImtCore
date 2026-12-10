@@ -2,6 +2,9 @@
 #pragma once
 
 
+// Qt includes
+#include <QtCore/QMap>
+
 // ImtCore includes
 #include <imtlic/IProductInfo.h>
 #include <imtservergql/CObjectCollectionControllerCompBase.h>
@@ -59,21 +62,44 @@ protected:
 
 	virtual QString GetExtensionFromMimeType(const imtbase::CMimeType& mimeType) const override;
 
+	/**
+		An imported product is checked and keyed for the tenant of the request: its product id must be new in the tenant,
+		its root features must not be in the catalog of the tenant under another key, and its features are keyed as the
+		catalog of the tenant keys them.
+	*/
+	virtual bool PrepareImportedObject(const imtgql::CGqlRequest& gqlRequest, istd::IChangeable& object, QString& errorMessage) const override;
+
 private:
 	virtual QString GetExportFileName(const QByteArray& objectId) const override;
 
 private:
 	/**
-		Check the product of an import request before it is imported: its product id must be new, and its root
-		features must not be in the feature catalog under another uuid.
+		Put the features of the imported product into the feature catalog of the tenant: new features are added to the
+		tenant, a feature already in its catalog is replaced by the imported version.
 	*/
-	bool CanImportProduct(const sdl::V1_0::imtbase::CImportObjectGqlRequest& importObjectRequest, QString& errorMessage) const;
+	void WriteImportedFeatures(const QByteArray& objectId, const ::imtgql::CGqlRequest& gqlRequest) const;
 
 	/**
-		Put the features of the imported product into the feature catalog: new features are added, a feature already
-		in the catalog is replaced by the imported version.
+		Map the public uuids of features to their keys in the feature catalog of the tenant of the request: the key of
+		the copy the tenant has, otherwise the uuid itself while no tenant uses it, otherwise a key derived from the
+		tenant and the uuid. Each tenant keeps its own copy of a feature that products of several tenants share.
+		\return \c false if the catalog could not be read.
 	*/
-	void WriteImportedFeatures(const QByteArray& objectId) const;
+	bool MapFeatureKeys(
+				const QByteArrayList& featureUuids,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QMap<QByteArray, QByteArray>& featureKeys) const;
+
+	/**
+		Select the elements of the collection: of the tenant of the request, or of every tenant without a request.
+		\param objectIds Elements to select, all elements if empty.
+		\return \c false if the collection could not be read.
+	*/
+	bool SelectElementIds(
+				const imtbase::IObjectCollection& collection,
+				const QByteArrayList& objectIds,
+				const ::imtgql::CGqlRequest* tenantRequestPtr,
+				QByteArrayList& selectedIds) const;
 
 	bool FillObjectFromRepresentation(
 				const sdl::V1_0::imtlic::CProductData& representation,

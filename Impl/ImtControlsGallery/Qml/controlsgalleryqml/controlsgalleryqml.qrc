@@ -26,5 +26,6 @@
         <file alias="TopPanelDecoratorCustom.qml">TopPanelDecoratorCustom.qml</file>
 	<file alias="ContactInfoCollectionView.qml">ContactInfoCollectionView.qml</file>
 	<file alias="ContactInfoEditor.qml">ContactInfoEditor.qml</file>
+	<file alias="TagManagerPage.qml">TagManagerPage.qml</file>
     </qresource>
 </RCC>

@@ -5,6 +5,7 @@
 // Qt includes
 #include <QtCore/QCollator>
 #include <QtCore/QFileInfo>
+#include <QtCore/QLocale>
 #include <QtCore/QRegularExpression>
 
 // std includes
@@ -189,6 +190,10 @@ qint64 SortKeySize(const FileSystemEntry& entry)
 	if (entry.type == FileSystemEntry::Type::Drive){
 		return entry.totalBytes >= 0 ? entry.totalBytes : 0;
 	}
+	// The size of a folder is 0 unless FileSystemQuery::folderSizes is set
+	if (entry.type == FileSystemEntry::Type::Dir){
+		return entry.size;
+	}
 	if (IsContainerType(entry.type)){
 		return 0;
 	}
@@ -213,7 +218,7 @@ qint64 SortKeyDate(const FileSystemEntry& entry)
 
 void SortEntries(QList<FileSystemEntry>& entries, const FileSystemQuery& query)
 {
-	QCollator collator;
+	QCollator collator(QLocale(QLocale::English, QLocale::UnitedStates));
 	collator.setCaseSensitivity(Qt::CaseInsensitive);
 	collator.setNumericMode(true);
 

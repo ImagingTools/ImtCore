@@ -52,11 +52,6 @@ I_EXPORT_COMPONENT(
 			"Database Document File Store External");
 
 I_EXPORT_COMPONENT(
-			SqlDatabaseJsonDelegate,
-			"Delegate for the json document-oriented tables",
-			"Database Document Json SQL");
-
-I_EXPORT_COMPONENT(
 			StandardMetaInfoTableDelegate,
 			"Delegate for the meta-info table",
 			"Database Document Meta");
@@ -70,16 +65,6 @@ I_EXPORT_COMPONENT(
 			FileDocumentGarbageCollector,
 			"Garbage collector and integrity auditor for the document file store",
 			"Database Document File Store Garbage Collector GC Audit");
-
-I_EXPORT_COMPONENT(
-			SqlStructureDelegate,
-			"Delegate for the json-oriented hierarchical structure tables",
-			"Database Delegate Structure Json SQL");
-
-I_EXPORT_COMPONENT(
-			SqliteJsonDatabaseDelegate,
-			"Delegate for SQLite json-oriented hierarchical structure tables",
-			"Database Delegate Structure Json SQLite SQL");
 
 I_EXPORT_COMPONENT(
 			SqliteJsonMessageDatabaseDelegate,

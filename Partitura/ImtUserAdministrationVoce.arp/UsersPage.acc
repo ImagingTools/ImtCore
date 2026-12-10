@@ -201,6 +201,18 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
+        <Element Id="RegistrationMail" PackageId="ImtUserAdministrationVoce" ComponentId="RegistrationMail">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="SmtpClient" Type="Reference" ExportId="SmtpClient">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SmtpFromParam" Type="Reference" ExportId="SmtpFromParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
         <Element Id="SmtpMessageCreator" PackageId="ImtMailPck" ComponentId="SmtpMessageCreator">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
@@ -266,6 +278,7 @@
                             <Values>
                                 <Value>ChangePassword</Value>
                                 <Value>RegisterUser</Value>
+                                <Value>ConfirmRegistration</Value>
                                 <Value>CheckEmail</Value>
                                 <Value>CheckEmailCode</Value>
                                 <Value>SendEmailCode</Value>
@@ -292,10 +305,22 @@
                     <AttributeInfo Id="PasswordPolicy" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="PasswordPolicy"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="RegistrationCodeSender" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="RegistrationMail/RegistrationCodeSender"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RegistrationNoticeSender" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="RegistrationMail/RegistrationNoticeSender"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RequireRegistrationConfirmation" Type="Boolean" ExportId="RequireRegistrationConfirmation">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="RoleCollection" Type="Reference" ExportId="RoleRepository">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="SecurityAuditLog" Type="Reference" ExportId="SecurityAuditLog">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SessionCollection" Type="Reference" ExportId="SessionCollection">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">

@@ -688,16 +688,25 @@ ViewBase {
 
 	// --- The permissions ---
 
-	// The parties the organization is linked with by the saved contract: it gives its permissions to them
+	// The parties the organization is linked with by the saved contract: it gives its permissions to them.
+	// roleIds are the roles of a party towards the organization, its role in the link and then in the contract:
+	// the template of a role is given to a party in this role only
 	function linkedPartners() {
 		var result = []
 		var links = contractView.contract ? (contractView.contract.links || []) : []
 		for (var i = 0; i < links.length; i++) {
-			var otherId = links[i].tenantAId === contractView.tenantId ? links[i].tenantBId
-				: (links[i].tenantBId === contractView.tenantId ? links[i].tenantAId : "")
+			var isA = links[i].tenantAId === contractView.tenantId
+			var otherId = isA ? links[i].tenantBId : (links[i].tenantBId === contractView.tenantId ? links[i].tenantAId : "")
 			var other = otherId !== "" ? contractView.contractParty(otherId) : null
-			if (other && other.state !== "Declined" && other.state !== "Withdrawn")
-				result.push({"tenantId": otherId, "tenantName": other.tenantName || otherId})
+			if (!other || other.state === "Declined" || other.state === "Withdrawn")
+				continue
+			var roleIds = []
+			var linkRoleId = isA ? (links[i].roleBId || "") : (links[i].roleAId || "")
+			if (linkRoleId !== "")
+				roleIds.push(linkRoleId)
+			if (other.roleId && roleIds.indexOf(other.roleId) < 0)
+				roleIds.push(other.roleId)
+			result.push({"tenantId": otherId, "tenantName": other.tenantName || otherId, "roleIds": roleIds})
 		}
 		return result
 	}
@@ -707,12 +716,12 @@ ViewBase {
 		&& contractView.myParty !== null && contractView.myPartyState !== "Declined" && contractView.myPartyState !== "Withdrawn"
 		&& ["Cancelled", "Expired", "Terminated", "Superseded"].indexOf(contractView.contractState) < 0
 
-	function givePermissions(granteeTenantId, permissionIds, validUntil, comment) {
+	function givePermissions(granteeTenantId, templateRoleId, permissionIds, validUntil, comment) {
 		if (!contractView.contractsApiClient || contractView.__busy)
 			return
 		contractView.__busy = true
 		contractView.contractsApiClient.givePermissions(contractView.tenantId, contractView.__currentId, granteeTenantId,
-														permissionIds, validUntil, comment)
+														permissionIds, validUntil, comment, templateRoleId)
 	}
 
 	function withdrawPermissions(allocationId) {
@@ -722,20 +731,49 @@ ViewBase {
 		contractView.contractsApiClient.withdrawPermissions(contractView.tenantId, contractView.__currentId, allocationId)
 	}
 
-	function allocationGroupIds(allocationId) {
+	// --- Who of the organization gets what the partners give: an allocation, else the contract, else the organization ---
+
+	readonly property bool isContractGroupsChosen: contractView.privateInfo ? contractView.privateInfo.receivedGroupsChosen === true : false
+	readonly property var organizationReceivedGroupIds: contractView.privateInfo ? (contractView.privateInfo.organizationReceivedGroupIds || []) : []
+	readonly property var contractReceivedGroupIds: contractView.isContractGroupsChosen
+		? (contractView.privateInfo.receivedGroupIds || []) : contractView.organizationReceivedGroupIds
+
+	// The entry chosen for the allocation itself, null when it follows the contract
+	function __allocationGroupsEntry(allocationId) {
 		var groups = contractView.privateInfo ? (contractView.privateInfo.allocationGroups || []) : []
 		for (var i = 0; i < groups.length; i++) {
 			if (groups[i].allocationId === allocationId)
-				return groups[i].groupIds || []
+				return groups[i]
 		}
-		return []
+		return null
 	}
 
-	function giveAllocationToGroups(allocationId, groupIds) {
+	// "Allocation", "Contract" or "Organization"
+	function allocationGroupsSource(allocationId) {
+		if (contractView.__allocationGroupsEntry(allocationId) !== null)
+			return "Allocation"
+		return contractView.isContractGroupsChosen ? "Contract" : "Organization"
+	}
+
+	function allocationGroupIds(allocationId) {
+		var entry = contractView.__allocationGroupsEntry(allocationId)
+		return entry !== null ? (entry.groupIds || []) : contractView.contractReceivedGroupIds
+	}
+
+	// No allocation ID chooses for the contract; inherit drops the choice, so the level above decides
+	function setReceivedGroups(allocationId, inherit, groupIds) {
 		if (!contractView.contractsApiClient || contractView.__busy)
 			return
 		contractView.__busy = true
-		contractView.contractsApiClient.setAllocationGroups(contractView.tenantId, contractView.__currentId, allocationId, groupIds)
+		contractView.contractsApiClient.setReceivedGroups(contractView.tenantId, contractView.__currentId, allocationId, inherit, groupIds)
+	}
+
+	// For all contracts of the organization
+	function setOrganizationReceivedGroups(groupIds) {
+		if (!contractView.contractsApiClient || contractView.__busy)
+			return
+		contractView.__busy = true
+		contractView.contractsApiClient.setReceivedGroups(contractView.tenantId, "", "", false, groupIds)
 	}
 
 	// --- The references ---
@@ -1135,7 +1173,17 @@ ViewBase {
 		id: termsPageComp
 
 		ContractTermsPage {
+			id: contractTermsPage
+
 			editor: contractView
+
+			// The form holds the name, so the requirement lives with the page
+			PageRequirement {
+				pageView: multiPageView
+				pageId: "Terms"
+				name: qsTr("Name")
+				isMissing: contractTermsPage.nameMissing
+			}
 		}
 	}
 
@@ -1204,6 +1252,8 @@ ViewBase {
 				}
 				ModalDialogManager.openDialog(allocationDialogComp, {"partners": partners,
 																	 "tenantApiClient": contractView.tenantApiClient,
+																	 "templateRoles": ContractTexts.templateRoles(contractView.contractsApiClient ? contractView.contractsApiClient.partyRoles : [],
+																												  contractView.tenantId),
 																	 "scopeIds": contractView.stateManager && contractView.stateManager.tenantData
 																		 ? (contractView.stateManager.tenantData.m_tenantPermissions || []) : []})
 			}
@@ -1417,7 +1467,7 @@ ViewBase {
 				var content = allocationDialog.contentItem
 				if (buttonId != Enums.ok || !content)
 					return
-				contractView.givePermissions(content.granteeTenantId, content.permissionIds, content.validUntil(), content.comment)
+				contractView.givePermissions(content.granteeTenantId, content.templateRoleId, content.permissionIds, content.validUntil(), content.comment)
 			}
 		}
 	}

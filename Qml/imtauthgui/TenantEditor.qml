@@ -54,6 +54,35 @@ DocumentViewBase {
 			container.__openPage("Contracts")
 	}
 
+	// A role asked for by a link (a parent role, a role of a member or a group), opened on the page Roles
+	property string roleToOpenId: ""
+	signal roleOpenHandled()
+
+	onRoleToOpenIdChanged: container.showRequestedRole()
+
+	function showRequestedRole() {
+		var roleId = container.roleToOpenId
+		if (roleId === "" || !multiPageView || multiPageView.getIndexById("Roles") < 0)
+			return
+		container.roleOpenHandled()
+		container.__closeCurrentEditor(function(closed) {
+			if (!closed)
+				return
+			container.__openPage("Roles")
+			var rolesPage = multiPageView.getPageById("Roles")
+			if (!rolesPage)
+				return
+			rolesPage.requestCloseEditor(function(isClosed) {
+				if (!isClosed)
+					return
+				// By the row of the list, for the name in the header; a list not loaded yet opens it by id.
+				rolesPage.openItem(roleId)
+				if (!rolesPage.editorOpen)
+					rolesPage.openEdit(roleId, "", "")
+			})
+		})
+	}
+
 	/**
 	 * Exposed so that TenantCollectionView can bind commandsPanelVisible: isNewTenant.
 	 * After save, m_id is populated → isNewTenant becomes false → panel hides.
@@ -336,6 +365,8 @@ DocumentViewBase {
 				multiPageView.addPage("ContractsGroup", qsTr("Contracts"), null, "Icons/Assignment")
 				if (canSeeContracts)
 					multiPageView.addSubPage("ContractsGroup", "Contracts", qsTr("Contracts"), contractsPageComp)
+				if (canSeeContracts && stateManager_.canDistributeContractPermissions)
+					multiPageView.addSubPage("ContractsGroup", "ReceivedPermissions", qsTr("Received permissions"), receivedPermissionsPageComp)
 				if (canSeeCatalogs) {
 					multiPageView.addSubPage("ContractsGroup", "ContractTypes", qsTr("Types of contracts"), contractTypesPageComp)
 					multiPageView.addSubPage("ContractsGroup", "PartyRoles", qsTr("Roles of the parties"), partyRolesPageComp)
@@ -345,6 +376,7 @@ DocumentViewBase {
 
 			multiPageView.currentIndex = 0
 			container.showRequestedContract()
+			container.showRequestedRole()
 		}
 
 		Component.onCompleted: {
@@ -355,6 +387,34 @@ DocumentViewBase {
 
 	function __openPage(pageId) {
 		multiPageView.activatePage(multiPageView.getIndexById(pageId))
+	}
+
+	// A role of the parties waits for the role of the organization created for it on the page Roles,
+	// with the roles of the organization known before
+	property string __partyRoleWaitingId: ""
+	property var __knownRoleIds: []
+
+	Connections {
+		target: container.apiClient ? container.apiClient.roleDocumentManager : null
+
+		function onDocumentSaved(documentId) {
+			container.__returnToPartyRole()
+		}
+	}
+
+	// The saved role goes to the roles to give of the role of the parties that asked for it
+	function __returnToPartyRole() {
+		var partyRoleId = container.__partyRoleWaitingId
+		if (partyRoleId === "")
+			return
+		container.__partyRoleWaitingId = ""
+		var rolesPage = multiPageView.getPageById("Roles")
+		if (rolesPage)
+			rolesPage.requestCloseEditor(function(isClosed) {})
+		container.__openPage("PartyRoles")
+		var partyRolesPage = multiPageView.getPageById("PartyRoles")
+		if (partyRolesPage)
+			partyRolesPage.openRoleWithNewRoles(partyRoleId, container.__knownRoleIds)
 	}
 
 	function __fetchConnectionRequests() {
@@ -543,9 +603,19 @@ DocumentViewBase {
 
 		// A new organization is the model itself; a stored one gets its representation when the page is connected to the document
 		TenantGeneralPage {
+			id: tenantGeneralPage
+
 			model: stateManager_.isNewTenant ? container.tenantData : null
 			tenantData: container.tenantData
 			stateManager: stateManager_
+
+			// The form holds the name, so the requirement lives with the page
+			PageRequirement {
+				pageView: multiPageView
+				pageId: "General"
+				name: qsTr("Name")
+				isMissing: tenantGeneralPage.nameMissing
+			}
 		}
 	}
 
@@ -565,11 +635,19 @@ DocumentViewBase {
 		id: rolesPageComp
 
 		TenantRolesPage {
+			id: tenantRolesPage
+
 			model: container.tenantData
 			stateManager: stateManager_
 			apiClient: container.apiClient
 			headerHost: container.__headerHost ? container : null
 			editorHost: container.__headerHost ? container : null
+
+			// A role editor closed without saving gives the role of the parties nothing
+			onEditorOpenChanged: {
+				if (!tenantRolesPage.editorOpen)
+					container.__partyRoleWaitingId = ""
+			}
 		}
 	}
 
@@ -667,14 +745,36 @@ DocumentViewBase {
 	}
 
 	Component {
+		id: receivedPermissionsPageComp
+
+		TenantReceivedPermissionsPage {
+			model: container.tenantData
+			stateManager: stateManager_
+			apiClient: container.apiClient
+			contractsApiClient: container.contractsApiClient
+		}
+	}
+
+	Component {
 		id: partyRolesPageComp
 
 		TenantPartyRolesPage {
 			model: container.tenantData
 			stateManager: stateManager_
+			apiClient: container.apiClient
 			contractsApiClient: container.contractsApiClient
 			headerHost: container.__headerHost ? container : null
 			editorHost: container.__headerHost ? container : null
+
+			onOrganizationRoleCreationRequested: {
+				container.__openPage("Roles")
+				var rolesPage = multiPageView.getPageById("Roles")
+				if (!rolesPage)
+					return
+				rolesPage.openCreate()
+				container.__partyRoleWaitingId = partyRoleId
+				container.__knownRoleIds = knownRoleIds
+			}
 		}
 	}
 

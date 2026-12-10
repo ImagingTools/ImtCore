@@ -37,7 +37,7 @@ SQL and NoSQL database connectivity and management.
 
 ### 4. Licensing System
 Software and hardware product license management with GraphQL API and database persistence.
-- **4 libraries**: imtlic, imtlicdb, imtlicgql, imtlicgui
+- **3 libraries**: imtlic, imtlicgql, imtlicgui
 - **Documentation**: [License Management](#license-management) (below), [Include/imtlic/README.md](Include/imtlic/README.md), [LICENSING_ARCHITECTURE.md](LICENSING_ARCHITECTURE.md)
 
 ### 5. GraphQL APIs
@@ -118,11 +118,11 @@ Complete documentation for QML UI development and JQML web compilation in ImtCor
 
 - **[Getting Started](Docs/Qml/QML_Getting_Started.md)** ⭐ **START HERE** - Introduction to QML development with ImtCore
 - **[Module Reference](Docs/Qml/QML_Module_Reference.md)** - Detailed reference for all QML modules (~300 components)
-- **[JQML Guide](Docs/Qml/QML_JQML_Guide.md)** - JQML versions (v1/v2/v3), web compilation, cross-platform development
+- **[JQML Guide](Docs/Qml/QML_JQML_Guide.md)** - JQML versions (v4/v5), web compilation, cross-platform development
 - **[Component Tutorials](Docs/Qml/QML_Component_Tutorials.md)** - 10 practical tutorials for common UI patterns
 
 **Modules**: imtcontrols (~160 components) · imtgui (~90) · imtguigql (~35) · 8 domain-specific modules
-**JQML**: v1 (PureQML) · v2 (JQML2 + 3D/Three.js) · v3 (JQ compiler with source maps)
+**JQML**: v4 (default) · v5
 **Total**: 70KB+ of documentation | 10 tutorials | Cross-platform Desktop + Web
 
 ## Server Communication and Connection Management
@@ -211,7 +211,7 @@ ImtCore includes a comprehensive three-module licensing system for managing soft
 
 - **imtlic** - Core licensing domain model implementing feature-based licensing
 - **imtlicgql** - GraphQL API layer for web-based license management
-- **imtlicdb** - PostgreSQL persistence layer with JSON document storage
+- Persistence uses the document delegates of **imtdb**; the product catalog is stored by `imtauthdb::CProductCatalogDatabaseDelegateComp`
 
 ### Key Features
 
@@ -232,7 +232,7 @@ GraphQL API (imtlicgql)
     ↓
 Domain Model (imtlic)
     ↓
-Database Layer (imtlicdb)
+Document delegates (imtdb)
     ↓
 PostgreSQL
 ```
@@ -253,7 +253,6 @@ PostgreSQL
 - **[LICENSING_ARCHITECTURE.md](LICENSING_ARCHITECTURE.md)** - Complete system architecture with design patterns and data flows
 - **[Include/imtlic/README.md](Include/imtlic/README.md)** - Core domain model with C++ usage examples
 - **[Include/imtlicgql/README.md](Include/imtlicgql/README.md)** - GraphQL API with query/mutation examples
-- **[Include/imtlicdb/README.md](Include/imtlicdb/README.md)** - Database schema and SQL examples
 - **[LICENSING_DOCUMENTATION_SUMMARY.md](LICENSING_DOCUMENTATION_SUMMARY.md)** - Documentation overview and metrics
 
 ### Usage Example

@@ -63,6 +63,23 @@ QByteArrayList CSettingsAuditComp::GetChangedGroups(const QMap<QByteArray, QByte
 }
 
 
+// reimplemented (imtauth::ISettingsChangeAudit)
+
+void CSettingsAuditComp::BeginReportedChange()
+{
+	++m_reportedChangeDepth;
+}
+
+
+void CSettingsAuditComp::EndReportedChange()
+{
+	Q_ASSERT(m_reportedChangeDepth > 0);
+	if (m_reportedChangeDepth > 0){
+		--m_reportedChangeDepth;
+	}
+}
+
+
 // protected methods
 
 // reimplemented (icomp::CComponentBase)
@@ -104,7 +121,8 @@ void CSettingsAuditComp::OnUpdate(const istd::IChangeable::ChangeSet& /*changeSe
 	const QByteArrayList changedGroups = GetChangedGroups(m_snapshot, snapshot);
 	m_snapshot = snapshot;
 
-	if (changedGroups.isEmpty()){
+	// The caller of the change has reported it with its actor
+	if (changedGroups.isEmpty() || (m_reportedChangeDepth > 0)){
 		return;
 	}
 

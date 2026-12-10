@@ -42,7 +42,9 @@
 	<file alias="imtguigql/GqlBasedItemSelectElementView.qml">GqlBasedItemSelectElementView.qml</file>
 	<file alias="imtguigql/GqlBasedPasswordPolicyProvider.qml">GqlBasedPasswordPolicyProvider.qml</file>
 	<file alias="imtguigql/GqlBasedPermissionsProvider.qml">GqlBasedPermissionsProvider.qml</file>
-	<file alias="imtguigql/GqlBasedServerTokenApiClient.qml">GqlBasedServerTokenApiClient.qml</file>
+	<file alias="imtguigql/GqlBasedServerInstanceApiClient.qml">GqlBasedServerInstanceApiClient.qml</file>
+	<file alias="imtguigql/GqlBasedServerSettingsController.qml">GqlBasedServerSettingsController.qml</file>
+	<file alias="imtguigql/ServerInstanceCollectionView.qml">ServerInstanceCollectionView.qml</file>
 	<file alias="imtguigql/GqlBasedMfaApiClient.qml">GqlBasedMfaApiClient.qml</file>
 	<file alias="imtguigql/GqlBasedContractsApiClient.qml">GqlBasedContractsApiClient.qml</file>
 	<file alias="imtguigql/GqlBasedDirectoryDataProvider.qml">GqlBasedDirectoryDataProvider.qml</file>
@@ -50,6 +52,7 @@
 	<file alias="imtguigql/ConnectedProductCollectionView.qml">ConnectedProductCollectionView.qml</file>
 	<file alias="imtguigql/ConnectedProductDocumentController.qml">ConnectedProductDocumentController.qml</file>
 	<file alias="imtguigql/ConnectedProductsPage.qml">ConnectedProductsPage.qml</file>
+	<file alias="imtguigql/ServerInstancesPage.qml">ServerInstancesPage.qml</file>
 	<file alias="imtguigql/FileSystemBrowserDialog.qml">FileSystemBrowserDialog.qml</file>
 	<file alias="imtguigql/ServerPathPicker.qml">ServerPathPicker.qml</file>
 	<file alias="imtguigql/ServerPathPickerElementView.qml">ServerPathPickerElementView.qml</file>

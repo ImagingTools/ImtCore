@@ -11,7 +11,8 @@ import imtauthgui 1.0
  *
  * The editor of a type of contracts: its name and the links of the parties, the periods it offers,
  * the parties it takes by role and the documents a contract of it needs before it is sent.
- * A system type and a type of another organization are shown read only. Its parts are the pages of a MultiPageView.
+ * A type of another organization is shown read only; of a system type the organization sets only its own roles of the parties
+ * (the slots and the role linked with every other party). Its parts are the pages of a MultiPageView.
  * The form of ContractTypeDialog.
  */
 Item {
@@ -34,6 +35,10 @@ Item {
 	readonly property bool isArchived: typeView.contractType !== null && typeView.contractType.isArchived === true
 	// An archived type is restored before it is changed
 	readonly property bool isChangeable: typeView.isEditable && !typeView.isArchived
+	readonly property bool isSystem: typeView.contractType !== null && typeView.contractType.isSystem === true
+	// A system type is the same for every organization: each one sets only its own roles of the parties for it
+	readonly property bool areRolesChangeable: typeView.isChangeable || (typeView.canEdit && typeView.isSystem)
+	readonly property bool hasOwnRoles: typeView.isSystem && typeView.contractType.hasOwnRoles === true
 
 	Component.onCompleted: {
 		typeView.fill()
@@ -65,8 +70,10 @@ Item {
 	}
 
 	readonly property string hintText: !typeView.isEditable
-		? (typeView.contractType && typeView.contractType.isSystem
-		   ? qsTr("A system type is the same for every organization and is read only. Create your own type if you need other terms.")
+		? (typeView.isSystem
+		   ? (typeView.areRolesChangeable
+			  ? qsTr("A system type is the same for every organization: only the roles of the parties are of your organization. Create your own type if you need other terms.")
+			  : qsTr("A system type is the same for every organization and is read only. Create your own type if you need other terms."))
 		   : qsTr("You can read the type but not change it."))
 		: typeView.isArchived
 		  ? qsTr("The type is archived: its contracts keep it, new contracts are not offered it. Restore it to use it again.")
@@ -142,7 +149,7 @@ Item {
 
 	// Sends the type; false, with the errors shown, when the form is not valid
 	function save() {
-		if (!typeView.contractsApiClient || !typeView.isChangeable)
+		if (!typeView.contractsApiClient || !typeView.areRolesChangeable)
 			return false
 		typeView.__updateFromPages()
 		var generalPage = multiPageView.getPageById("General")
@@ -166,6 +173,14 @@ Item {
 		type.roleSlots = typeView.roleSlots
 		typeView.contractsApiClient.saveContractType(typeView.tenantId, type)
 		return true
+	}
+
+	// The system type gets back its own roles of the parties for the organization; the enum is sent, an empty value is not one of them
+	function resetRoles() {
+		if (!typeView.contractsApiClient || !typeView.hasOwnRoles || !typeView.areRolesChangeable)
+			return
+		typeView.contractsApiClient.saveContractType(typeView.tenantId, {"typeId": typeView.contractType.typeId, "name": typeView.contractType.name,
+			"linkScheme": typeView.contractType.linkScheme, "resetRoles": true})
 	}
 
 	BaseText {
@@ -235,6 +250,21 @@ Item {
 				typeView.typeData.numberPrefix = prefixInput.text
 				typeView.typeData.linkScheme = schemeModel.idAt(schemeCB.currentIndex) !== "" ? schemeModel.idAt(schemeCB.currentIndex) : "Mesh"
 				typeView.typeData.starRoleId = typeView.typeData.linkScheme === "Star" ? starModel.idAt(starCB.currentIndex) : ""
+			}
+
+			// The form holds the data, so the requirements live with the page
+			PageRequirement {
+				pageView: multiPageView
+				pageId: "General"
+				name: qsTr("Name")
+				isMissing: nameInput.text.trim() === ""
+			}
+
+			PageRequirement {
+				pageView: multiPageView
+				pageId: "General"
+				name: qsTr("Linked with every other party")
+				isMissing: schemeModel.idAt(schemeCB.currentIndex) === "Star" && starModel.idAt(starCB.currentIndex) === ""
 			}
 
 			ChoiceModel {
@@ -318,7 +348,7 @@ Item {
 							visible: schemeModel.idAt(schemeCB.currentIndex) === "Star"
 							name: qsTr("Linked with every other party")
 							model: starModel
-							changeable: typeView.isChangeable
+							changeable: typeView.areRolesChangeable
 						}
 					}
 				}
@@ -470,20 +500,35 @@ Item {
 				BaseText {
 					id: slotsDescription
 					anchors.left: parent.left
-					anchors.right: addSlotButton.left
+					anchors.right: resetRolesButton.visible ? resetRolesButton.left : addSlotButton.left
 					anchors.rightMargin: Style.marginL
 					anchors.verticalCenter: parent.verticalCenter
 					wrapMode: Text.WordWrap
-					text: qsTr("How many parties of a role a contract of this type takes. A role without a slot is free.")
+					text: typeView.hasOwnRoles
+						  ? qsTr("Your organization set its own roles for this system type. How many parties of a role a contract of this type takes; a role without a slot is free.")
+						  : qsTr("How many parties of a role a contract of this type takes. A role without a slot is free.")
 					font.pixelSize: Style.fontSizeS
 					color: Style.inactiveTextColor
+				}
+
+				Button {
+					id: resetRolesButton
+					anchors.right: addSlotButton.left
+					anchors.rightMargin: Style.marginM
+					anchors.verticalCenter: parent.verticalCenter
+					visible: typeView.hasOwnRoles && typeView.areRolesChangeable
+					text: qsTr("Roles of the system")
+					tooltipText: qsTr("The roles of the system type again, for new contracts of your organization")
+					onClicked: {
+						typeView.resetRoles()
+					}
 				}
 
 				Button {
 					id: addSlotButton
 					anchors.right: parent.right
 					anchors.verticalCenter: parent.verticalCenter
-					visible: typeView.isChangeable
+					visible: typeView.areRolesChangeable
 					variant: "primary"
 					text: qsTr("Add role")
 					onClicked: {
@@ -535,7 +580,7 @@ Item {
 						anchors.right: parent.right
 						anchors.rightMargin: Style.marginM
 						spacing: Style.marginS
-						visible: typeView.isChangeable
+						visible: typeView.areRolesChangeable
 
 						Button {
 							text: qsTr("Edit")

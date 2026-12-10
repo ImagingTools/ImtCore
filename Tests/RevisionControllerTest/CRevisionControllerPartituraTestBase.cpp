@@ -227,10 +227,10 @@ void CRevisionControllerPartituraTestBase::RestoreRevisionWithIncorrectParamsTes
 	QTest::addColumn<bool>("result");
 
 	// set values and description of test
-	QTest::newRow("all param is empty") << QByteArray("") << NULL << false;
+	QTest::newRow("all param is empty") << QByteArray("") << 0 << false;
 	QTest::newRow("object id is empty") << QByteArray("") << 1 << false;
 	QTest::newRow("object id is non-exist") << QByteArray("anotherTestObject") << 1 << false;
-	QTest::newRow("revision id is empty") << QByteArray("testObject") << NULL << false;
+	QTest::newRow("revision id is empty") << QByteArray("testObject") << 0 << false;
 	QTest::newRow("revision id is non_exist") << QByteArray("testObject") << -1 << false;
 }
 
@@ -480,12 +480,12 @@ void CRevisionControllerPartituraTestBase::ExportObjectWithIncorrectParamsTest_d
 
 	// set values and description of test
 	QString pathToExportFile = qEnvironmentVariable("IMTCOREDIR")+"/Tests/RevisionControllerTest/TestData/FileForTestExport.xml";
-	QString incorrectPathToExportFile = qEnvironmentVariable("IMTCOREDIR")+"/Tests/RevisionControllerTest/|\?'eTestData/FileForTestExport.txt";
-	QTest::newRow("all param is empty") << true << QByteArray("") << NULL << "" << false;
+	QString incorrectPathToExportFile = qEnvironmentVariable("IMTCOREDIR")+"/Tests/RevisionControllerTest/TestData/FileForInsert.xml/FileForTestExport.txt";
+	QTest::newRow("all param is empty") << true << QByteArray("") << 0 << "" << false;
 	QTest::newRow("object collection is nullptr") << true << QByteArray("testObject") << 1 << pathToExportFile << false;
 	QTest::newRow("object id is empty")  << false << QByteArray("") << 1 << pathToExportFile << false;
 	QTest::newRow("object id is non-exist") << false << QByteArray("anotherTestObject") << 1 << pathToExportFile << false;
-	QTest::newRow("revision id is empty") << false << QByteArray("testObject") << NULL << pathToExportFile << false;
+	QTest::newRow("revision id is empty") << false << QByteArray("testObject") << 0 << pathToExportFile << false;
 	QTest::newRow("revision id is non_exist") << false << QByteArray("testObject") << -1 << pathToExportFile << false;
 	QTest::newRow("incorrect path to file") << false << QByteArray("testObject") << 1 << incorrectPathToExportFile << false;
 }

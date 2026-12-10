@@ -45,12 +45,6 @@ public:
 				const QString& objectDescription,
 				const istd::IChangeable* valuePtr,
 				const imtbase::IOperationContext* operationContextPtr) const override;
-	virtual QByteArray CreateUpdateObjectQuery(
-				const imtbase::IObjectCollection& collection,
-				const QByteArray& objectId,
-				const istd::IChangeable& object,
-				const imtbase::IOperationContext* operationContextPtr,
-				bool useExternDelegate = true) const override;
 	virtual NewObjectQuery CreateUpdateObjectQueryWithParameters(
 				const imtbase::IObjectCollection& collection,
 				const QByteArray& objectId,
@@ -61,35 +55,18 @@ public:
 				const imtbase::IObjectCollection& collection,
 				const QByteArrayList& objectIds,
 				const imtbase::IOperationContext* operationContextPtr) const override;
-	virtual QByteArray CreateDeleteObjectSetQuery(
-				const imtbase::IObjectCollection& collection,
-				const iprm::IParamsSet* paramsPtr = nullptr,
-				const imtbase::IOperationContext* operationContextPtr = nullptr) const override;
-	virtual QByteArray CreateRenameObjectQuery(
-				const imtbase::IObjectCollection& collection,
-				const QByteArray& objectId,
-				const QString& newObjectName,
-				const imtbase::IOperationContext* operationContextPtr) const override;
-	virtual QByteArray CreateDescriptionObjectQuery(
-				const imtbase::IObjectCollection& collection,
-				const QByteArray& objectId,
-				const QString& description,
-				const imtbase::IOperationContext* operationContextPtr) const override;
 
 protected:
 	// reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)
 	virtual QString SqlEncode(const QString& sqlQuery) const override;
 	virtual QByteArray GetCountQuery(const iprm::IParamsSet* paramsPtr = nullptr) const override;
-	virtual bool CreateObjectFilterQuery(const iprm::IParamsSet& filterParams, QString& filterQuery) const override;
 	virtual bool CreateObjectFilterQuery(const imtbase::IComplexCollectionFilter& collectionFilter, QString& filterQuery) const override;
-	virtual bool CreateTextFilterQuery(const imtbase::ICollectionFilter& collectionFilter, QString& textFilterQuery) const override;
 	virtual bool CreateTextFilterQuery(const imtbase::IComplexCollectionFilter& collectionFilter, QString& textFilterQuery) const override;
 	virtual bool CreateTimeFilterQuery(
 				const imtbase::ITimeFilterParam& timeFilter,
 				QString& timeFilterQuery,
 				const QString& timeFieldId = QStringLiteral(R"("CreatedAt")")) const override;
-	virtual QString CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const override;
-	virtual bool CreateSortQuery(const imtbase::ICollectionFilter& collectionFilter, QString& sortQuery) const override;
+	virtual bool CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const override;
 	virtual bool CreateSortQuery(const imtbase::IComplexCollectionFilter& collectionFilter, QString& sortQuery) const override;
 
 private:
@@ -101,5 +78,4 @@ private:
 
 
 } // namespace imtnotifydb
-
 

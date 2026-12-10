@@ -10,14 +10,35 @@
     <Description></Description>
     <Keywords></Keywords>
     <ElementsList>
-        <Element Id="ServerCredential" PackageId="ImtClientGqlPck" ComponentId="ServerCredentialProvider">
+        <Element Id="ServerCredential" PackageId="ImtClientVoce" ComponentId="ServerEnrollment">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
-                    <AttributeInfo Id="ServerProductId" Type="Id" ExportId="">
-                        <Data IsEnabled="true" Value="Puma"/>
+                    <AttributeInfo Id="ApplicationInfo" Type="Reference" ExportId="ApplicationInfo">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="InstanceNameParam" Type="Reference" ExportId="InstanceNameParam">
+                        <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
                         <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="PollInterval" Type="Integer" ExportId="EnrollmentPollInterval">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ProductId" Type="Id" ExportId="ProductId">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SecretStore" Type="Reference" ExportId="SecretStore">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ServerConnectionInterface" Type="Reference" ExportId="ServerConnectionInterface">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ServerPrefix" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="/Puma"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ServerProductId" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="Puma"/>
                     </AttributeInfo>
                     <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
                         <Data IsEnabled="false"/>
@@ -110,13 +131,14 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
-        <Element Id="ContractChangesSubscriber" PackageId="ImtClientGqlPck" ComponentId="ModelSubscriber">
+        <Element Id="AccessChangesSubscriber" PackageId="ImtClientGqlPck" ComponentId="ModelSubscriber">
             <Data IsEnabled="true" Flags="1">
                 <AttributeInfoMap>
                     <AttributeInfo Id="Command" Type="Id[]" ExportId="">
                         <Data IsEnabled="true">
                             <Values>
                                 <Value>OnContractsChanged</Value>
+                                <Value>OnTenantsCollectionChanged</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>

@@ -28,7 +28,10 @@
 #include <imtserverapp/CDoubleParamRepresentationControllerComp.h>
 #include <imtserverapp/CPasswordParamRepresentationControllerComp.h>
 #include <imtserverapp/CSecretTextParamRepresentationControllerComp.h>
+#include <imtserverapp/CSecretParamRepresentationControllerComp.h>
+#include <imtserverapp/CConstrainedIntegerParamRepresentationControllerComp.h>
 #include <imtserverapp/CServerLogDataProviderComp.h>
+#include <imtserverapp/CRemoteBinaryDataProviderComp.h>
 #include <imtserverapp/CGuiElementModelComp.h>
 #include <imtserverapp/CGuiElementContainerComp.h>
 #include <imtserverapp/CEnableableParamRepresentationControllerComp.h>
@@ -38,12 +41,14 @@
 #include <imtserverapp/CParamsRepresentationControllerComp.h>
 #include <imtserverapp/CPageGuiElementModelComp.h>
 #include <imtserverapp/CObserverQmlComp.h>
+#include <imtserverapp/CSecretStoreQmlControllerComp.h>
 #include <imtserverapp/CFeaturePackageRepresentationControllerComp.h>
 #include <imtserverapp/CSystemStatusComp.h>
 #include <imtserverapp/CGqlObjectCollectionDelegateComp.h>
 #include <imtserverapp/CComplexCollectionFilterRepresentationController.h>
 #include <imtserverapp/CDocumentFilterRepresentationController.h>
 #include <imtserverapp/CDocumentIdFilterRepresentationController.h>
+#include <imtserverapp/CObjectIdFilterRepresentationController.h>
 #include <imtserverapp/CTimeFilterParamRepresentationController.h>
 
 
@@ -76,7 +81,10 @@ typedef imtserverapp::CIntegerParamRepresentationControllerComp IntegerParamRepr
 typedef imtserverapp::CDoubleParamRepresentationControllerComp DoubleParamRepresentationController;
 typedef imtserverapp::CPasswordParamRepresentationControllerComp PasswordParamRepresentationController;
 typedef imtserverapp::CSecretTextParamRepresentationControllerComp SecretTextParamRepresentationController;
+typedef imtserverapp::CSecretParamRepresentationControllerComp SecretParamRepresentationController;
+typedef imtserverapp::CConstrainedIntegerParamRepresentationControllerComp ConstrainedIntegerParamRepresentationController;
 typedef imtserverapp::CServerLogDataProviderComp ServerLogDataProvider;
+typedef imtserverapp::CRemoteBinaryDataProviderComp RemoteBinaryDataProvider;
 typedef imtserverapp::CEnableableParamRepresentationControllerComp EnableableParamRepresentationController;
 typedef imtserverapp::CServerConnectionParamRepresentationControllerComp ServerConnectionParamRepresentationController;
 typedef imtserverapp::CCollectionImportParamRepresentationControllerComp CollectionImportParamRepresentationController;
@@ -85,12 +93,14 @@ typedef imtserverapp::CIdParamRepresentationControllerComp IdParamRepresentation
 typedef imtserverapp::CParamsRepresentationControllerComp ParamsRepresentationController;
 typedef imtserverapp::CPageGuiElementModelComp PageGuiElementModel;
 typedef imtserverapp::CObserverQmlComp ObserverQml;
+typedef imtserverapp::CSecretStoreQmlControllerComp SecretStoreQmlController;
 typedef imtserverapp::CFeaturePackageRepresentationControllerComp FeaturePackageRepresentationController;
 typedef imtserverapp::CGqlObjectCollectionDelegateComp GqlObjectCollectionDelegate;
 typedef icomp::TModelCompWrap<imtserverapp::CSystemStatusComp> SystemStatus;
 typedef icomp::TMakeComponentWrap<imtserverapp::CComplexCollectionFilterRepresentationController, imtserverapp::IJsonRepresentationController> ComplexCollectionFilterRepresentationController;
 typedef icomp::TMakeComponentWrap<imtserverapp::CDocumentFilterRepresentationController, imtserverapp::IJsonRepresentationController> DocumentFilterRepresentationController;
 typedef icomp::TMakeComponentWrap<imtserverapp::CDocumentIdFilterRepresentationController, imtserverapp::IJsonRepresentationController> DocumentIdFilterRepresentationController;
+using ObjectIdFilterRepresentationController = icomp::TMakeComponentWrap<imtserverapp::CObjectIdFilterRepresentationController, imtserverapp::IJsonRepresentationController>;
 typedef icomp::TMakeComponentWrap<imtserverapp::CTimeFilterParamRepresentationController, imtserverapp::IJsonRepresentationController> TimeFilterParamRepresentationController;
 
 

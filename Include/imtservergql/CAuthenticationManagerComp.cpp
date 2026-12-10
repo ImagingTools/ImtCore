@@ -61,7 +61,7 @@ static bool IsServerOfProduct(const QByteArray& serverProductId, const QByteArra
 // What a user of a product without a token of its server is told
 static QString GetNotConnectedMessage(const QByteArray& productId, const QByteArray& receiverProductId)
 {
-	return QStringLiteral("%1 is not connected to %2: its server has no valid server token. An administrator of %2 has to approve the server or issue a token for %1.")
+	return QStringLiteral("%1 is not connected to %2: its server has no valid server token. An administrator of %2 has to authorize it in the list of servers.")
 				.arg(QString::fromUtf8(productId), QString::fromUtf8(receiverProductId));
 }
 

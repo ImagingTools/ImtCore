@@ -134,7 +134,83 @@ QtObject {
 			return qsTr("Documents refused")
 		if (eventType === "DocumentSharesAccepted")
 			return qsTr("Documents taken again")
+		if (eventType === "PermissionsChanged")
+			return qsTr("Permissions changed by the template")
 		return eventType || ""
+	}
+
+	// --- The permissions an organization gives ---
+
+	// The groups of the permissions of the product (TenantManagementApiClient.allPermissions) the organization holds,
+	// as PermissionsTableView.rebuildFromFlatArray takes them
+	function scopedPermissionGroups(groups, scopeIds) {
+		var allowed = {}
+		for (var i = 0; i < scopeIds.length; i++)
+			allowed[String(scopeIds[i])] = true
+		var result = []
+		for (var g = 0; g < groups.length; g++) {
+			var entries = groups[g].entries || []
+			var allowedEntries = []
+			for (var e = 0; e < entries.length; e++) {
+				if (allowed[String(entries[e].permissionId)])
+					allowedEntries.push(entries[e])
+			}
+			if (allowedEntries.length > 0)
+				result.push({"groupId": groups[g].groupId, "groupName": groups[g].groupName, "entries": allowedEntries})
+		}
+		return result
+	}
+
+	// The names of the permissions, joined; an id unknown to the product stays an id
+	function permissionNames(ids, groups) {
+		var names = []
+		for (var i = 0; i < ids.length; i++) {
+			var name = ""
+			for (var g = 0; g < groups.length && name === ""; g++) {
+				var entries = groups[g].entries || []
+				for (var e = 0; e < entries.length; e++) {
+					if (entries[e].permissionId === ids[i]) {
+						name = entries[e].displayName || ""
+						break
+					}
+				}
+			}
+			names.push(name !== "" ? name : ids[i])
+		}
+		return names.join(", ")
+	}
+
+	// The names of the groups, joined; their count while a name is not known. The items are the ones of a data provider: {id, title}
+	function groupsText(ids, items) {
+		var list = ids || []
+		if (list.length === 0)
+			return qsTr("Nobody")
+		var names = []
+		for (var i = 0; i < list.length; i++) {
+			var name = ""
+			for (var k = 0; k < items.length && name === ""; k++) {
+				if (String(items[k].id) === String(list[i]))
+					name = items[k].title || ""
+			}
+			if (name === "")
+				return list.length === 1 ? qsTr("1 group") : qsTr("%1 groups").arg(list.length)
+			names.push(name)
+		}
+		return names.join(", ")
+	}
+
+	// The roles with a template of the organization, its own ones and the system ones: [{roleId, name, templatePermissionIds}]
+	function templateRoles(roles, tenantId) {
+		var result = []
+		for (var i = 0; i < roles.length; i++) {
+			var role = roles[i]
+			if (role.isArchived || (!role.isSystem && role.ownerTenantId !== tenantId))
+				continue
+			if (!role.templatePermissionIds || role.templatePermissionIds.length === 0)
+				continue
+			result.push(role)
+		}
+		return result
 	}
 
 	function __pad(value) {

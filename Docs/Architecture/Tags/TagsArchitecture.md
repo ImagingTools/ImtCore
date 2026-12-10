@@ -430,7 +430,7 @@ TagManagement
 
 | Компонент | Назначение |
 |---|---|
-| `TagChip` (`imtcolgui`), `TagChipRow` | Тег как цветная «пилюля»: фон `"#" + color`, чёрный или белый текст по яркости фона, у системного тега — точка. `TagChipRow` переносит чипы по ширине |
+| `TagChip` (`imtcolgui`), `TagChipRow` | Тег как цветная «пилюля»: фон `"#" + color`, чёрный или белый текст по яркости фона, у системного тега — точка. `TagChipRow` переносит чипы по ширине; с `removable: true` у чипов есть крестик и сигнал `tagRemoveRequested(tagId)` |
 | `TagSelectDataProvider` | Единый источник списков тегов; `isSystemTag()`, `getUsageCount()`, `getColor()` читают элемент |
 | `TagSelectPopup` | `FilterableSelectPopup` с чекбоксами, где строка показывает цвет, имя и описание тега |
 | `TagCatalogPanel` | Страница «Теги» в стиле панелей Support и History: `SimpleCollectionTable` + `SimpleCollectionItemDelegateBase` на `TagSelectDataProvider` (поиск, подгрузка); колонки «Tag», «Description», «Type», «Objects», меню строки Edit/Delete (панель — `actionHandler` строк), кнопки «Reload» и «New tag» (Alt+N) |
@@ -486,7 +486,7 @@ Component {
 
 **Клавиатура.** В `TagEditorDialog` фокус сразу в имени; Tab / Shift+Tab: имя → описание → палитра → hex → «Random» → флажок «System»; Enter в текстовом поле сохраняет, Esc отменяет. В списках тегов (`TagSelectPopup`, диалог, фильтр) работает навигация `FilterableSelectPopup`: стрелки, Space / Enter — отметить, Tab — между поиском и списком. Строки страницы «Теги», как и у Support / History, открываются мышью: у `SimpleCollectionTable` нет своей клавиатурной навигации.
 
-**Инициализация ресурсов** в приложении: `ImtCoreInitTagQmlResources()` (клиент) и `ImtCoreInitTagSqlResources()` (сервер) из `imtcore/CImtCoreTagInitializer.h`. `RemoteCollectionView` импортирует `imttaggui` ради `TagFilterDelegate`, поэтому `imttagguiqml` подключается вместе с `imtguigqlqml` (зависимость в CMake и `ImtCoreInitQmlApplicationCoreResources()`). Для web-клиента каталоги модуля уже добавлены в `getImtCoreQmlWebDirs`.
+**Инициализация ресурсов** в приложении: `ImtCoreInitTagQmlResources()` (клиент) и `ImtCoreInitTagSqlResources()` (сервер) из `imtcore/CImtCoreTagInitializer.h`. `RemoteCollectionView` импортирует `imttaggui` ради `TagFilterDelegate`, поэтому `imttagguiqml` подключается вместе с `imtguigqlqml` (зависимость в CMake и `ImtCoreInitQmlApplicationCoreResources()`). Для web-клиента модуль подключён в `Qml/web/imtcore.json` (`Qml/imttaggui` и `generation_info.json` из `imttagsdl`).
 
 ---
 

@@ -1,8 +1,9 @@
 const engine = require('../Core/engine')
+const { GroupObject } = require('../Core/QtObject')
 const { defineType } = require('../Core/type')
 const { ListModel } = require('../QtQml/Models/ListModel')
-const { ModelContext, modelRows, sameModel, moveEntries, movedIndex } = require('../QtQml/Models/ModelContext')
-const { Item } = require('./Item')
+const { ModelContext, modelRows, sameModel, movedIndex } = require('../QtQml/Models/ModelContext')
+const { Item, bits } = require('./Item')
 const { installFlick, flickDirection, wheelScroll, externalMove, FLICK_PROPS, FLICK_SIGNALS, FLICK_ENUMS } = require('./Flickable')
 const QtEnums = require('../Qt/enums')
 const { SmoothedAnimation } = require('./SmoothedAnimation')
@@ -10,16 +11,24 @@ const { SmoothedAnimation } = require('./SmoothedAnimation')
 // QQuickItemViewPrivate::MovementReason: the view follows the highlight only after a new current index
 const MOVE_OTHER = 0, MOVE_SET_INDEX = 1, MOVE_MOUSE = 2
 
-// ---- GridView: every delegate exists, laid out in cells ---------------------------------------
+// ---- GridView: delegates in the viewport and cache buffer ------------------------------------
 
-const LEFT_TO_RIGHT = 0, TOP_TO_BOTTOM = 1
+const LEFT_TO_RIGHT = 0, TOP_TO_BOTTOM = 2
+
+class GridViewAttached extends GroupObject {}
+defineType(GridViewAttached, {
+    props: {
+        view: { kind: 'var', initial: null, readonly: true },
+        isCurrentItem: { kind: 'bool', readonly: true },
+    },
+})
 
 class GridView extends Item {
     constructor(parent = null){
         super(parent)
         this.$content = new Item(this)
-        this.$items = []
-        this.$contexts = []
+        this.$entries = new Map()
+        this.$rows = null
         this.$model = null
         this.$highlight = null
         this.$highlightAnimations = null
@@ -31,113 +40,120 @@ class GridView extends Item {
 
     get contentItem(){ return this.$content }
 
-    itemAtIndex(index){ return this.$items[index] || null }
+    itemAtIndex(index){
+        if(index < this.$first || index >= this.$end) return null
+        return this.$entries.get(index)?.item || null
+    }
+
+    indexAt(x, y){
+        const { vertical, across, along, perLine } = this.$cellGeometry()
+        const cross = vertical ? x : y, main = vertical ? y : x
+        if(cross < 0 || main < 0 || !(across > 0) || !(along > 0)) return -1
+        const slot = Math.floor(cross / across)
+        if(slot >= perLine) return -1
+        const index = Math.floor(main / along) * perLine + slot
+        return this.itemAtIndex(index) ? index : -1
+    }
+
+    itemAt(x, y){ return this.itemAtIndex(this.indexAt(x, y)) }
 
     $componentComplete(){
         super.$componentComplete()
         this.$sync()
-        // QQuickItemViewPrivate::contentStartOffset: the view starts before the margin at the start of its flow
-        let axis = this.$alongFlow('y') ? 'y' : 'x'
-        let m = require('./Flickable').margins(this, axis)
+        const axis = this.$alongFlow('y') ? 'y' : 'x'
+        const m = require('./Flickable').margins(this, axis)
         if(m.start) this.$setContentPos(axis, -m.start)
     }
 
-    // a delegate for row index of rows, put at index
-    $createAt(index, rows){
-        let ctx = new ModelContext(rows.row(index), index, rows.data(index))
+    $ensureDelegate(index){
+        if(index < 0 || index >= this.$v[GridView.COUNT]) return null
+        const old = this.$entries.get(index)
+        if(old) return old.item
+        const rows = this.$rows
+        const ctx = new ModelContext(rows.row(index), index, rows.data(index))
         ctx.$view = this
-        let item = this.$v[GridView.DELEGATE].createObject(this.$content, null, ctx)
+        const item = this.$v[GridView.DELEGATE].createObject(this.$content, null, ctx)
         if(!item) return null
         if(!item.$v[Item.Z]) item.z = 1
-        this.$items.splice(index, 0, item)
-        this.$contexts.splice(index, 0, ctx)
+        this.$entries.set(index, { item, ctx })
+        item.GridView.$write(GridViewAttached.VIEW, this)
         return item
     }
 
-    $reindex(){
-        for(let i = 0; i < this.$contexts.length; i++) this.$contexts[i].$write(ModelContext.INDEX, i)
+    $release(entry){
+        entry.item.$culled = true
+        engine.markDirty(entry.item, bits.VISIBILITY)
+        entry.item.$releaseLater()
     }
 
     $sync(){
-        let model = this.$v[GridView.MODEL]
+        const model = this.$v[GridView.MODEL]
         if(model !== this.$model){
             if(this.$model instanceof ListModel) this.$model.$removeView(this)
             this.$model = model
             if(model instanceof ListModel) model.$addView(this)
         }
-        for(let item of this.$items) item.$releaseLater()
-        this.$items = []
-        this.$contexts = []
-        let delegate = this.$v[GridView.DELEGATE]
-        if(delegate){
-            let rows = modelRows(this.$model)
-            for(let i = 0; i < rows.count; i++){
-                let ctx = new ModelContext(rows.row(i), i, rows.data(i))
-                ctx.$view = this
-                let item = delegate.createObject(this.$content, null, ctx)
-                if(item){
-                    if(!item.$v[Item.Z]) item.z = 1
-                    this.$items.push(item)
-                    this.$contexts.push(ctx)
-                }
-            }
-        }
-        this.$write(GridView.COUNT, this.$items.length)
-        this.$layout()
-        if(this.$items.length && this.$v[GridView.CURRENTINDEX] < 0) this.$write(GridView.CURRENTINDEX, 0)
-        if(this.$v[GridView.CURRENTINDEX] >= this.$items.length) this.$write(GridView.CURRENTINDEX, this.$items.length - 1)
+        for(const entry of this.$entries.values()) this.$release(entry)
+        this.$entries.clear()
+        this.$rows = modelRows(model)
+        const count = this.$v[GridView.DELEGATE] ? this.$rows.count : 0
+        this.$write(GridView.COUNT, count)
+        this.$modelUpdating = true
         this.$moveReason = MOVE_SET_INDEX
-        this.$updateCurrent()
-        this.$resetHighlightPosition()
-        this.$trackedPositionChanged()
-        this.$moveReason = MOVE_OTHER
+        try {
+            const current = this.$v[GridView.CURRENTINDEX]
+            this.$write(GridView.CURRENTINDEX, count ? Math.max(0, Math.min(current, count - 1)) : -1)
+            this.$layout()
+            this.$resetHighlightPosition()
+            this.$trackedPositionChanged()
+        } finally {
+            this.$modelUpdating = false
+            this.$moveReason = MOVE_OTHER
+        }
     }
 
-    // QQuickItemView applyModelChanges: the delegates of the rows that stay are kept, inserted rows get new ones,
-    // moved rows keep theirs (QQmlChangeSet move); the current index follows its row and the view does not move to it
     $modelChanged(kind, index, count, roles = null, to = -1){
-        if((kind === 'insert' || kind === 'remove' || kind === 'move') && this.$v[GridView.DELEGATE] && this.$f & engine.COMPLETED){
-            let current = this.$v[GridView.CURRENTINDEX]
-            let next = current
-            if(kind === 'insert'){
-                let rows = modelRows(this.$model)
-                for(let i = 0; i < count; i++) this.$createAt(index + i, rows)
-                if(current >= index) next = current + count
-            } else if(kind === 'remove'){
-                let removed = this.$items.splice(index, count)
-                this.$contexts.splice(index, count)
-                for(let item of removed) item.$releaseLater()
-                if(current >= index + count) next = current - count
-                else if(current >= index) next = Math.min(index, this.$items.length - 1)
-            } else {
-                moveEntries([this.$items, this.$contexts], index, to, count)
-                if(current >= 0) next = movedIndex(current, index, to, count)
-            }
-            this.$reindex()
-            this.$write(GridView.COUNT, this.$items.length)
-            this.$layout()
-            if(this.$items.length && next < 0) next = 0
-            this.$modelUpdating = true
-            try {
-                if(next !== current) this.$write(GridView.CURRENTINDEX, next)
-                else this.$updateCurrent()
-            } finally {
-                this.$modelUpdating = false
-            }
-            return
-        }
+        if(!(this.$f & engine.COMPLETED) || !this.$v[GridView.DELEGATE]) return
+        this.$rows = modelRows(this.$model)
         if(kind === 'change'){
-            let rows = modelRows(this.$model)
-            for(let i = index; i < index + count; i++){
-                let ctx = this.$contexts[i]
-                if(!ctx) continue
-                ctx.$row = rows.row(i)
-                ctx.$write(ModelContext.MODELDATA, rows.data(i))
+            for(const [row, { ctx }] of this.$entries){
+                if(row < index || row >= index + count) continue
+                ctx.$row = this.$rows.row(row)
+                ctx.$write(ModelContext.MODELDATA, this.$rows.data(row))
                 ctx.$rowChanged(roles)
             }
             return
         }
-        this.$sync()
+        if(kind !== 'insert' && kind !== 'remove' && kind !== 'move'){
+            this.$sync()
+            return
+        }
+        const remap = (row) => {
+            if(row < 0) return row
+            if(kind === 'move') return movedIndex(row, index, to, count)
+            if(kind === 'insert') return row >= index ? row + count : row
+            if(row >= index + count) return row - count
+            return row >= index ? -1 : row
+        }
+        const entries = new Map()
+        for(const [row, entry] of this.$entries){
+            const next = remap(row)
+            if(next < 0) this.$release(entry)
+            else entries.set(next, entry)
+        }
+        this.$entries = entries
+        for(const [row, { ctx }] of entries) ctx.$write(ModelContext.INDEX, row)
+        const current = this.$v[GridView.CURRENTINDEX]
+        const length = this.$rows.count
+        const next = remap(current)
+        this.$write(GridView.COUNT, length)
+        this.$modelUpdating = true
+        try {
+            this.$write(GridView.CURRENTINDEX, next < 0 && length ? Math.min(current < 0 ? 0 : index, length - 1) : next)
+            this.$layout()
+        } finally {
+            this.$modelUpdating = false
+        }
     }
 
     // ---- the Flickable side (QQuickFlickable bounds of the content; QQuickGridView flicks along its flow) ----
@@ -203,9 +219,10 @@ class GridView extends Item {
     }
 
     $columns(){
-        let flow = this.$v[GridView.FLOW]
-        let cw = this.$v[GridView.CELLWIDTH], ch = this.$v[GridView.CELLHEIGHT]
-        return flow === LEFT_TO_RIGHT ? Math.max(1, Math.floor(this.$v[Item.WIDTH] / cw) || 1) : Math.max(1, Math.floor(this.$v[Item.HEIGHT] / ch) || 1)
+        const vertical = this.$v[GridView.FLOW] === LEFT_TO_RIGHT
+        const cell = this.$v[vertical ? GridView.CELLWIDTH : GridView.CELLHEIGHT]
+        const span = this.$v[vertical ? Item.WIDTH : Item.HEIGHT]
+        return cell > 0 ? Math.max(1, Math.floor(span / cell)) : 1
     }
 
     $setCurrent(index){ this.currentIndex = index }
@@ -270,9 +287,16 @@ class GridView extends Item {
     // QQuickItemViewPrivate::updateCurrent: the new current item takes the focus, then the highlight
     $updateCurrent(){
         let index = this.$v[GridView.CURRENTINDEX]
-        let item = this.$items[index] || null
-        if(item && item !== this.$v[GridView.CURRENTITEM]) item.$setFocus(true)
-        this.$write(GridView.CURRENTITEM, item)
+        let item = this.$entries.get(index)?.item || null
+        const previous = this.$v[GridView.CURRENTITEM]
+        if(item !== previous){
+            if(previous) previous.GridView.$write(GridViewAttached.ISCURRENTITEM, false)
+            if(item){
+                item.GridView.$write(GridViewAttached.ISCURRENTITEM, true)
+                item.$setFocus(true)
+            }
+            this.$write(GridView.CURRENTITEM, item)
+        }
         this.$updateHighlight()
     }
 
@@ -386,25 +410,64 @@ class GridView extends Item {
         this.$updateVisibleArea()
     }
 
+    $cellGeometry(){
+        const vertical = this.$v[GridView.FLOW] === LEFT_TO_RIGHT
+        const cw = this.$v[GridView.CELLWIDTH], ch = this.$v[GridView.CELLHEIGHT]
+        return { vertical, cw, ch, perLine: this.$columns(), across: vertical ? cw : ch, along: vertical ? ch : cw }
+    }
+
+    $refill(geometry = this.$cellGeometry()){
+        const { vertical, cw, ch, perLine, along } = geometry
+        const count = this.$v[GridView.COUNT]
+        const current = this.$v[GridView.CURRENTINDEX]
+        const start = this.$contentPos(vertical ? 'y' : 'x')
+        const end = start + this.$v[vertical ? Item.HEIGHT : Item.WIDTH]
+        const buffer = Math.max(0, this.$v[GridView.CACHEBUFFER])
+        this.$first = 0
+        this.$end = Math.min(count, perLine)
+        if(along > 0){
+            const from = start - buffer, to = end + buffer
+            // Qt's refill includes part of the neighbouring row. The threshold
+            // varies by column, so the first and last rows can be incomplete.
+            const firstLine = Math.max(0, Math.floor(from / along))
+            const lastLine = Math.max(0, Math.floor(to / along))
+            const before = (from - firstLine * along + 1) * (perLine + 1) / along
+            const after = perLine - ((lastLine + 1) * along - to) * (perLine + 1) / along
+            const leading = Math.max(0, perLine - Math.max(1, Math.ceil(before)) + 1)
+            const trailing = Math.max(0, Math.floor(after) + 1)
+            this.$first = Math.min(count, Math.max(0, firstLine * perLine - leading))
+            this.$end = Math.max(this.$first, Math.min(count, (lastLine + 1) * perLine + trailing))
+        }
+        for(const [index, entry] of this.$entries){
+            if(index < count && (index === current || (index >= this.$first && index < this.$end))) continue
+            this.$entries.delete(index)
+            this.$release(entry)
+        }
+        for(let index = this.$first; index < this.$end; index++) this.$ensureDelegate(index)
+        this.$ensureDelegate(current)
+        for(const [index, { item }] of this.$entries){
+            const line = Math.floor(index / perLine), slot = index % perLine
+            item.$place(Item.X, (vertical ? slot : line) * cw)
+            item.$place(Item.Y, (vertical ? line : slot) * ch)
+            const culled = line * along > end || (line + 1) * along < start
+            if(item.$culled !== culled){
+                item.$culled = culled
+                engine.markDirty(item, bits.VISIBILITY)
+            }
+        }
+        this.$updateCurrent()
+    }
+
     $layout(){
-        let cw = this.$v[GridView.CELLWIDTH], ch = this.$v[GridView.CELLHEIGHT]
-        let flow = this.$v[GridView.FLOW]
-        let perLine = flow === LEFT_TO_RIGHT
-            ? Math.max(1, Math.floor(this.$v[Item.WIDTH] / cw) || 1)
-            : Math.max(1, Math.floor(this.$v[Item.HEIGHT] / ch) || 1)
-        this.$items.forEach((item, i) => {
-            let line = Math.floor(i / perLine), pos = i % perLine
-            item.$place(Item.X, flow === LEFT_TO_RIGHT ? pos * cw : line * cw)
-            item.$place(Item.Y, flow === LEFT_TO_RIGHT ? line * ch : pos * ch)
-        })
-        // QQuickGridViewPrivate::endPosition: where the last item really is, plus a cell
-        let last = this.$items[this.$items.length - 1]
-        this.$write(GridView.CONTENTWIDTH, flow === LEFT_TO_RIGHT ? perLine * cw : last ? last.$v[Item.X] + cw : 0)
-        this.$write(GridView.CONTENTHEIGHT, flow === LEFT_TO_RIGHT ? (last ? last.$v[Item.Y] + ch : 0) : perLine * ch)
-        this.$content.$write(Item.WIDTH, flow === LEFT_TO_RIGHT ? this.$v[Item.WIDTH] : this.$v[GridView.CONTENTWIDTH])
-        this.$content.$write(Item.HEIGHT, flow === LEFT_TO_RIGHT ? this.$v[GridView.CONTENTHEIGHT] : this.$v[Item.HEIGHT])
+        const geometry = this.$cellGeometry()
+        const { vertical, cw, ch, perLine } = geometry
+        const lines = Math.ceil(this.$v[GridView.COUNT] / perLine)
+        this.$write(GridView.CONTENTWIDTH, vertical ? -1 : lines * cw)
+        this.$write(GridView.CONTENTHEIGHT, vertical ? lines * ch : -1)
+        this.$content.$write(Item.WIDTH, vertical ? this.$v[Item.WIDTH] : this.$v[GridView.CONTENTWIDTH])
+        this.$content.$write(Item.HEIGHT, vertical ? this.$v[GridView.CONTENTHEIGHT] : this.$v[Item.HEIGHT])
+        this.$refill(geometry)
         this.$updateBeginningEnd()
-        this.$updateHighlight()
     }
 
     // QQuickItemView::updatePolish: a new cell size or size of the view is laid out once, with the frame
@@ -426,12 +489,12 @@ class GridView extends Item {
 
     $write(id, value){
         let old = this.$v[id]
-        if(id === GridView.CURRENTINDEX && value !== old && this.$items && !this.$modelUpdating && this.$f & engine.COMPLETED) this.$moveReason = MOVE_SET_INDEX
+        if(id === GridView.CURRENTINDEX && value !== old && this.$entries && !this.$modelUpdating && this.$f & engine.COMPLETED) this.$moveReason = MOVE_SET_INDEX
         if(id === GridView.KEYNAVIGATIONENABLED) this.$keyNavigationSet = true
         if(id === GridView.FLICKABLEDIRECTION && !this.$settingDirection) this.$flickDirectionSet = true
         super.$write(id, value)
-        if((id === Item.WIDTH || id === Item.HEIGHT) && this.$items) engine.queuePolish(this)
-        if(id === GridView.CURRENTINDEX && old !== this.$v[id] && this.$items) this.$updateCurrent()
+        if((id === Item.WIDTH || id === Item.HEIGHT) && this.$entries) engine.queuePolish(this)
+        if(id === GridView.CURRENTINDEX && old !== this.$v[id] && this.$rows && !this.$modelUpdating) this.$refill()
     }
 
     $disposeNative(){
@@ -444,10 +507,11 @@ installFlick(GridView)
 
 const regrid = (view) => { if(view.$f & engine.COMPLETED) view.$sync() }
 const modelSet = (view, value, old) => { if(!sameModel(value, old)) regrid(view) }
-const relayout = (view) => { if(view.$items) engine.queuePolish(view) }
+const relayout = (view) => { if(view.$entries) engine.queuePolish(view) }
 const scrolled = (view) => {
     view.$content.$write(Item.X, -view.$v[GridView.CONTENTX])
     view.$content.$write(Item.Y, -view.$v[GridView.CONTENTY])
+    if(view.$rows) view.$refill()
     view.$updateBeginningEnd()
 }
 // QQuickGridView::setFlow: it flicks along the flow unless the direction was set
@@ -473,8 +537,8 @@ defineType(GridView, {
         currentItem: { kind: 'var', initial: null, readonly: true },
         contentX: { kind: 'real', effect: scrolled, set(value){ externalMove(this, 'x'); this.$assign(GridView.CONTENTX, value) } },
         contentY: { kind: 'real', effect: scrolled, set(value){ externalMove(this, 'y'); this.$assign(GridView.CONTENTY, value) } },
-        contentWidth: 'real',
-        contentHeight: 'real',
+        contentWidth: { kind: 'real', initial: -1 },
+        contentHeight: { kind: 'real', initial: -1 },
         flickableDirection: { kind: 'int', initial: 2 },
         keyNavigationWraps: 'bool',
         highlightItem: { kind: 'var', readonly: true },
@@ -485,15 +549,32 @@ defineType(GridView, {
         originX: { kind: 'real', readonly: true },
         originY: { kind: 'real', readonly: true },
         snapMode: 'int',
-        cacheBuffer: { kind: 'int', initial: 320 },
+        cacheBuffer: { kind: 'int', initial: 320, effect: relayout },
         keyNavigationEnabled: { kind: 'bool', initial: true },
-        highlight: { kind: 'component', effect: (view) => { if(view.$items) view.$updateHighlight() } },
+        highlight: { kind: 'component', effect: (view) => { if(view.$entries) view.$updateHighlight() } },
         highlightFollowsCurrentItem: { kind: 'bool', initial: true },
         highlightMoveDuration: { kind: 'int', initial: 150 },
         reuseItems: 'bool',
     }),
     signals: FLICK_SIGNALS,
 })
-Object.assign(GridView, FLICK_ENUMS, { FlowLeftToRight: LEFT_TO_RIGHT, FlowTopToBottom: TOP_TO_BOTTOM, NoSnap: 0, SnapToRow: 1, SnapOneRow: 2 })
+const ENUMS = { ...FLICK_ENUMS, FlowLeftToRight: LEFT_TO_RIGHT, FlowTopToBottom: TOP_TO_BOTTOM, NoSnap: 0, SnapToRow: 1, SnapOneRow: 2 }
+Object.assign(GridView, ENUMS)
+Object.assign(GridViewAttached.prototype, ENUMS)
+const attached = Item.$type.propByName.get('GridView')
+attached.group = GridViewAttached
+Object.defineProperty(Item.prototype, 'GridView', {
+    get(){
+        let group = this.$v[attached.id]
+        if(!group){
+            this.$v[attached.id] = group = new GridViewAttached(this)
+            const parent = this.$parent
+            const view = parent?.$parent
+            if(view instanceof GridView && view.$content === parent) group.$write(GridViewAttached.VIEW, view)
+        }
+        return group
+    },
+    configurable: true,
+})
 
 module.exports = { GridView }

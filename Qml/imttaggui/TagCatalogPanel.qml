@@ -29,11 +29,12 @@ Item {
 
 	property string context: ""
 
-	// The permission id is the slash-prefixed path declared in the product features
-	readonly property bool canManage: PermissionsController.checkPermission("/Tags/Manage")
+	// The permission id is the slash-prefixed path declared in the product features.
+	// A product without authorization sets both properties itself.
+	property bool canManage: PermissionsController.checkPermission("/Tags/Manage")
 	readonly property bool canEdit: tagCatalogPanelRoot.canManage
 	readonly property bool canDelete: tagCatalogPanelRoot.canManage
-	readonly property bool isSuperuser: AuthorizationController.loggedUserIsSuperuser()
+	property bool isSuperuser: AuthorizationController.loggedUserIsSuperuser()
 
 	property string pendingRemoveTagId: ""
 

@@ -318,12 +318,13 @@ TestCase {
 
 		fileSystemSender.send(fileSystemInput)
 
-		compareSentQuery('query GetFileSystemEntries {GetFileSystemEntries(input: {__typename: "GetFileSystemEntriesInput", path: "C:\\\\Data \\"x\\"\\nnext", offset: 10, limit: 20, nameFilter: "", extensionFilter: "", sortBy: "", sortAscending: false}) {path entries {name entryType} totalCount}}')
+		compareSentQuery('query GetFileSystemEntries {GetFileSystemEntries(input: {__typename: "GetFileSystemEntriesInput", path: "C:\\\\Data \\"x\\"\\nnext", offset: 10, limit: 20, nameFilter: "", extensionFilter: "", sortBy: "", sortAscending: false, folderSizes: false}) {path entries {name entryType} totalCount}}')
 
 		let request = parseSentQuery()
 		compare(request.params.input.path, 'C:\\Data "x"\nnext')
 		compare(request.params.input.offset, 10)
 		compare(request.params.input.sortAscending, false)
+		compare(request.params.input.folderSizes, false)
 		compare(request.fields, {path: true, entries: {name: true, entryType: true}, totalCount: true})
 
 		waitFinished(1)

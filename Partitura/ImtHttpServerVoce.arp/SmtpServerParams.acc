@@ -37,16 +37,38 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
-        <Element Id="PortParam" PackageId="BasePck" ComponentId="TextParam">
+        <Element Id="PortConstraints" PackageId="MeasPck" ComponentId="NumericConstraints">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
-                    <AttributeInfo Id="DefaultText" Type="Text" ExportId="">
-                        <Data IsEnabled="true" Value="465"/>
+                    <AttributeInfo Id="MaxValue" Type="Real" ExportId="">
+                        <Data IsEnabled="true" Value="65535"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="MinValue" Type="Real" ExportId="">
+                        <Data IsEnabled="true" Value="1"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Precision" Type="Integer" ExportId="">
+                        <Data IsEnabled="true" Value="0"/>
                     </AttributeInfo>
                 </AttributeInfoMap>
             </Data>
         </Element>
-        <Element Id="ServerAddressParam" PackageId="BasePck" ComponentId="TextParam">
+        <Element Id="PortParam" PackageId="ImtCorePck" ComponentId="TextStoredNumericParam">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="Constraints" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="PortConstraints"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Values" Type="Real[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>465</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="ServerAddressParam" PackageId="ImtCorePck" ComponentId="ThreadSafeTextParam">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap/>
             </Data>
@@ -100,7 +122,7 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
-        <Element Id="UsernameParam" PackageId="BasePck" ComponentId="TextParam">
+        <Element Id="UsernameParam" PackageId="ImtCorePck" ComponentId="ThreadSafeTextParam">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap/>
             </Data>

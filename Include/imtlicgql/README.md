@@ -43,8 +43,6 @@ The **imtlicgql** module provides a GraphQL-based web API layer over the imtlic 
 | `CLicenseCollectionControllerComp` | Collection Controller | License collection CRUD |
 | `CProductCollectionControllerComp` | Collection Controller | Product collection CRUD |
 | `CAccountControllerComp` | Collection Controller | Account management |
-| `CFeatureControllerComp` | Object Controller | Single feature operations |
-| `CLicenseControllerComp` | Object Controller | Single license operations |
 | `CProductControllerComp` | Object Controller | Single product operations |
 | `CProductInfoProviderComp` | Data Provider | Product licensing queries |
 | `CFeatureDependenciesProviderComp` | Data Provider | Dependency navigation |
@@ -251,7 +249,7 @@ subscription {
            ├─> Create IFeatureInfo objects
            ├─> Validate product structure
            └─> imtlic: CProductControllerComp
-               └─> imtlicdb: Save to database
+               └─> imtdb: Save to database
                <── Product ID
            <── IProductInfo object
        <── GraphQL response
@@ -265,7 +263,7 @@ subscription {
        └─> imtlicgql: CFeatureCollectionControllerComp
            ├─> Parse filters and pagination
            └─> imtlic: CFeatureInfoProviderComp
-               └─> imtlicdb: Query features
+               └─> imtdb: Query features
                <── IFeatureInfo objects
            ├─> Convert to GraphQL representation
            └─> Apply pagination
@@ -474,7 +472,7 @@ make
 ## Related Modules
 
 - **imtlic**: Core licensing domain model
-- **imtlicdb**: Database persistence layer
+- **imtdb**: Database persistence (document delegates)
 - **imtservergql**: GraphQL server framework
 - **imtgql**: GraphQL request handling
 

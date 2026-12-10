@@ -34,7 +34,7 @@ namespace
 /**
 	Users or roles in memory, selected like the SQL collections: FO_EQUAL compares exactly, FO_STARTS_WITH treats '%' and
 	'_' as wildcards and ignores the case (LIKE / ILIKE). "Id" is the login of a user, "ProductId" the product of a role,
-	"LoginKey" and "RoleIdKey" the key columns of imtauthdb::IdentifierKeyColumn.
+	"LoginKey", "MailKey" and "RoleIdKey" the key columns of imtauthdb::IdentifierKeyColumn, "Mail" the e-mail of a user.
 */
 class CTestCollection: public imtbase::CObjectCollectionBase
 {
@@ -45,12 +45,13 @@ public:
 	bool m_hasKeyColumns = true;
 	QSet<QByteArray> m_unreadableIds;
 
-	QByteArray AddUser(const QByteArray& objectId, const QByteArray& login)
+	QByteArray AddUser(const QByteArray& objectId, const QByteArray& login, const QString& mail = QString())
 	{
 		imtauth::CIdentifiableUserInfo user;
 		user.SetObjectUuid(objectId);
 		user.SetId(login);
 		user.SetName(QString::fromUtf8(login));
+		user.SetMail(mail);
 
 		return InsertNewObject("User", QString::fromUtf8(login), QString(), &user, objectId);
 	}
@@ -129,6 +130,14 @@ private:
 
 		if (userPtr != nullptr && columnId == imtauth::UserIdentifiers::s_loginKeyColumn){
 			return m_hasKeyColumns ? imtauth::UserIdentifiers::CreateIdentifierKey(userPtr->GetId()) : QString();
+		}
+
+		if (userPtr != nullptr && columnId == "Mail"){
+			return userPtr->GetMail();
+		}
+
+		if (userPtr != nullptr && columnId == imtauth::UserIdentifiers::s_mailKeyColumn){
+			return m_hasKeyColumns ? imtauth::UserIdentifiers::CreateMailKey(userPtr->GetMail()) : QString();
 		}
 
 		const imtauth::IRole* rolePtr = dynamic_cast<const imtauth::IRole*>(dataPtr.GetPtr());
@@ -380,6 +389,99 @@ void CIdentifierManagementTest::testLogin_FailedReadsRefuse()
 }
 
 
+void CIdentifierManagementTest::testMail_CaseIsIgnoredAndUnique()
+{
+	CTestCollection users;
+	users.AddUser("1", "anna", QStringLiteral("Anna@Example.com"));
+	users.AddUser("2", "boris", QStringLiteral("Борис@пример.рф"));
+	users.AddUser("3", "carl");
+
+	QCOMPARE(imtauth::UserIdentifiers::FindUsersByMail(users, QStringLiteral("anna@example.COM")), QByteArrayList({"1"}));
+	QCOMPARE(imtauth::UserIdentifiers::FindUsersByMail(users, QStringLiteral("БОРИС@ПРИМЕР.РФ")), QByteArrayList({"2"}));
+	QVERIFY(imtauth::UserIdentifiers::FindUsersByMail(users, QStringLiteral("anna@example")).isEmpty());
+	// No e-mail is no key: the users without one are not found by an empty one
+	QVERIFY(imtauth::UserIdentifiers::FindUsersByMail(users, QString()).isEmpty());
+
+	QString errorMessage;
+	QVERIFY(!imtauth::UserIdentifiers::IsMailAvailable(users, QStringLiteral("ANNA@example.com"), "new", errorMessage));
+	QVERIFY(!errorMessage.isEmpty());
+	QVERIFY(!imtauth::UserIdentifiers::IsMailAvailable(users, QStringLiteral("anna@example.com"), "3", errorMessage));
+	// The owner keeps its e-mail, in any case; several users may have none
+	QVERIFY(imtauth::UserIdentifiers::IsMailAvailable(users, QStringLiteral("anna@EXAMPLE.com"), "1", errorMessage));
+	QVERIFY(imtauth::UserIdentifiers::IsMailAvailable(users, QString(), "new", errorMessage));
+	QVERIFY(imtauth::UserIdentifiers::IsMailAvailable(users, QStringLiteral("dora@example.com"), "new", errorMessage));
+}
+
+
+void CIdentifierManagementTest::testMail_CollectionIgnoringTheFilter()
+{
+	CTestCollection users;
+	users.m_isFilterSupported = false;
+	users.AddUser("1", "anna", QStringLiteral("anna@example.com"));
+	users.AddUser("2", "boris", QStringLiteral("boris@example.com"));
+
+	// Every id comes back; the loaded e-mails decide
+	QCOMPARE(imtauth::UserIdentifiers::FindUsersByMail(users, QStringLiteral("Boris@example.com")), QByteArrayList({"2"}));
+	QCOMPARE(imtauth::UserIdentifiers::FindUserBySignInName(users, "Boris@example.com"), QByteArrayLiteral("2"));
+	QCOMPARE(imtauth::UserIdentifiers::FindUserBySignInName(users, "anna"), QByteArrayLiteral("1"));
+
+	// Without the key column the exact e-mail is still found
+	users.m_isFilterSupported = true;
+	users.m_hasKeyColumns = false;
+	QCOMPARE(imtauth::UserIdentifiers::FindUsersByMail(users, QStringLiteral("anna@example.com")), QByteArrayList({"1"}));
+}
+
+
+void CIdentifierManagementTest::testSignInName_LoginBeforeMail()
+{
+	CTestCollection users;
+	users.AddUser("1", "anna", QStringLiteral("anna@example.com"));
+	// A login that is the e-mail of another account
+	users.AddUser("2", "boris@example.com", QStringLiteral("boris.private@example.com"));
+	users.AddUser("3", "boris", QStringLiteral("Boris@Example.com"));
+	// Two accounts with one e-mail, given before e-mails were unique
+	users.AddUser("4", "carl", QStringLiteral("team@example.com"));
+	users.AddUser("5", "dora", QStringLiteral("team@example.com"));
+
+	QCOMPARE(imtauth::UserIdentifiers::FindUserBySignInName(users, "anna"), QByteArrayLiteral("1"));
+	QCOMPARE(imtauth::UserIdentifiers::FindUserBySignInName(users, "ANNA@example.com"), QByteArrayLiteral("1"));
+	// The login comes first, in its exact spelling
+	QCOMPARE(imtauth::UserIdentifiers::FindUserBySignInName(users, "boris@example.com"), QByteArrayLiteral("2"));
+	QCOMPARE(imtauth::UserIdentifiers::FindUserBySignInName(users, "BORIS@example.com"), QByteArrayLiteral("3"));
+	// A login is never compared as an e-mail, and an e-mail of several accounts names none
+	QVERIFY(imtauth::UserIdentifiers::FindUserBySignInName(users, "Anna").isEmpty());
+	QVERIFY(imtauth::UserIdentifiers::FindUserBySignInName(users, "team@example.com").isEmpty());
+	QVERIFY(imtauth::UserIdentifiers::FindUserBySignInName(users, "nobody@example.com").isEmpty());
+	QVERIFY(imtauth::UserIdentifiers::FindUserBySignInName(users, QByteArray()).isEmpty());
+}
+
+
+void CIdentifierManagementTest::testSignInName_FailedReadsFindNobody()
+{
+	CTestCollection users;
+	users.AddUser("1", "anna", QStringLiteral("team@example.com"));
+	users.AddUser("2", "boris", QStringLiteral("team.lead@example.com"));
+
+	users.m_isSelectionFailing = true;
+	bool isRead = true;
+	QVERIFY(imtauth::UserIdentifiers::FindUserBySignInName(users, "anna", &isRead).isEmpty());
+	QVERIFY(!isRead);
+	QString errorMessage;
+	QVERIFY(!imtauth::UserIdentifiers::IsMailAvailable(users, QStringLiteral("new@example.com"), "new", errorMessage));
+	users.m_isSelectionFailing = false;
+
+	// The only readable owner of an e-mail is not trusted while another candidate cannot be read
+	users.AddUser("3", "carl", QStringLiteral("Team.Lead@example.com"));
+	users.m_unreadableIds.insert("3");
+	QVERIFY(imtauth::UserIdentifiers::FindUserBySignInName(users, "team.lead@example.com", &isRead).isEmpty());
+	QVERIFY(!isRead);
+	QVERIFY(!imtauth::UserIdentifiers::IsMailAvailable(users, QStringLiteral("team.lead@example.com"), "2", errorMessage));
+
+	// A readable exact login is found
+	QCOMPARE(imtauth::UserIdentifiers::FindUserBySignInName(users, "boris", &isRead), QByteArrayLiteral("2"));
+}
+
+
 void CIdentifierManagementTest::testRoleId_UniqueInProduct()
 {
 	CTestCollection roles;
@@ -486,12 +588,12 @@ void CIdentifierManagementTest::testKeyColumn()
 
 		QString errorMessage;
 		QStringList warnings;
-		auto migrate = [&](const QByteArray& table, const QString& key, const QString& field, const QString& bindings = QString()){
+		auto migrate = [&](const QByteArray& table, const QString& key, const QString& field, const QString& bindings = QString(), bool isWriteGuarded = true){
 			if (!engine.BeginTransaction()){
 				return false;
 			}
 			if (imtauthdb::IdentifierKeyColumn::EnsureKeyColumn(
-						engine, QByteArray(), table, isSqlite, key, field, errorMessage, warnings, bindings)
+						engine, QByteArray(), table, isSqlite, key, field, errorMessage, warnings, bindings, isWriteGuarded)
 					&& engine.FinishTransaction()){
 				return true;
 			}
@@ -541,6 +643,30 @@ void CIdentifierManagementTest::testKeyColumn()
 		QVERIFY(!engine.Exec(QStringLiteral(R"(UPDATE "KeyColumnTestUsers" SET "State" = 'Active' WHERE "Id" = '%1')")
 						.arg(RowUuid(7)).toUtf8()));
 		QVERIFY(writeKey(8, 8, QStringLiteral("independent"), QStringLiteral("Active")));
+
+		// E-mails: filled from the documents, no write guard, and the users without one are no duplicates
+		QVERIFY(engine.Exec(QStringLiteral(R"(INSERT INTO "KeyColumnTestUsers" ("Id", "DocumentId", "Document", "State", "LoginKey") VALUES ('%1', '%2', '{"Id": "eve", "Mail": "Eve@Example.com"}', 'Active', 'eve'))")
+					.arg(RowUuid(11), RowUuid(111)).toUtf8()));
+		warnings.clear();
+		QVERIFY2(migrate("KeyColumnTestUsers", "MailKey", "Mail", QString(), false), qPrintable(errorMessage));
+		QCOMPARE(warnings.size(), unreadableCount);
+		QSqlQuery mailKey = engine.ExecSqlQuery(QStringLiteral(R"(SELECT "MailKey" FROM "KeyColumnTestUsers" WHERE "Id" = '%1')").arg(RowUuid(11)).toUtf8());
+		QVERIFY(mailKey.next());
+		QCOMPARE(mailKey.value(0).toString(), QStringLiteral("eve@example.com"));
+		mailKey.finish();
+
+		auto writeMail = [&engine](int row, const QString& loginKey, const QString& mailKey){
+			return engine.Exec(QStringLiteral(R"(INSERT INTO "KeyColumnTestUsers" ("Id", "DocumentId", "Document", "State", "LoginKey", "MailKey") VALUES ('%1', '%1', '{}', 'Active', '%2', '%3'))")
+						.arg(RowUuid(row), loginKey, mailKey).toUtf8());
+		};
+		QVERIFY(writeMail(12, QStringLiteral("carl"), QStringLiteral("team@example.com")));
+		QVERIFY(writeMail(13, QStringLiteral("dora"), QStringLiteral("team@example.com")));
+		// The guard of the logins still holds
+		QVERIFY(!writeMail(14, QStringLiteral("carl"), QStringLiteral("other@example.com")));
+
+		warnings.clear();
+		QVERIFY2(migrate("KeyColumnTestUsers", "MailKey", "Mail", QString(), false), qPrintable(errorMessage));
+		QCOMPARE(warnings.size(), unreadableCount + 1);
 
 		QVERIFY(engine.Exec(R"(DROP TABLE "KeyColumnTestUsers")"));
 

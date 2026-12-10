@@ -3,10 +3,12 @@
 
 
 // Qt includes
+#include <QtCore/QMutex>
 #include <QtNetwork/QHostAddress>
 
 // ACF includes
 #include <icomp/CComponentBase.h>
+#include <iprm/ITextParam.h>
 
 // ImtCore includes
 #include <imtrest/IRequestRateLimiter.h>
@@ -23,6 +25,8 @@ namespace imtrest
 
 	- The client is the remote address of the connection. Behind a reverse proxy listed in TrustedProxies, it is the last
 	  address of X-Forwarded-For that the proxy added.
+	- The trusted proxies and the exempt clients are settings if TrustedProxiesParam and ExemptClientsParam are set; a
+	  change of them applies to the next request.
 	- A request is sensitive (stricter bucket) if its body names one of SensitiveOperations, for example the GraphQL
 	  operations of the sign-in. The body is checked as sent and with its JSON decoded.
 
@@ -42,6 +46,8 @@ public:
 		I_ASSIGN_MULTI_0(m_sensitiveOperationsAttrPtr, "SensitiveOperations", "Names in the body that make a request sensitive, e.g. Authorization, UserToken", false);
 		I_ASSIGN_MULTI_0(m_trustedProxiesAttrPtr, "TrustedProxies", "Addresses of reverse proxies whose X-Forwarded-For is used", false);
 		I_ASSIGN_MULTI_0(m_exemptClientsAttrPtr, "ExemptClients", "Addresses whose requests are not limited, e.g. product servers that limit their own clients", false);
+		I_ASSIGN(m_trustedProxiesParamCompPtr, "TrustedProxiesParam", "Addresses of trusted reverse proxies, a setting (see ParseAddresses); takes precedence over TrustedProxies", false, "TrustedProxiesParam");
+		I_ASSIGN(m_exemptClientsParamCompPtr, "ExemptClientsParam", "Addresses of exempt clients, a setting (see ParseAddresses); takes precedence over ExemptClients", false, "ExemptClientsParam");
 	I_END_COMPONENT;
 
 	// reimplemented (IRequestServlet)
@@ -65,6 +71,12 @@ public:
 	*/
 	static QByteArray CreateTooManyRequestsBody(qint64 retryAfterSecs);
 
+	/**
+		Addresses of a list in a text: separated by line breaks, commas, semicolons or spaces. An entry that is no
+		address is skipped and added to \c invalidEntriesPtr.
+	*/
+	static QList<QHostAddress> ParseAddresses(const QString& text, QStringList* invalidEntriesPtr = nullptr);
+
 protected:
 	// reimplemented (icomp::CComponentBase)
 	virtual void OnComponentCreated() override;
@@ -75,11 +87,26 @@ private:
 	I_MULTIATTR(QByteArray, m_sensitiveOperationsAttrPtr);
 	I_MULTIATTR(QString, m_trustedProxiesAttrPtr);
 	I_MULTIATTR(QString, m_exemptClientsAttrPtr);
+	I_REF(iprm::ITextParam, m_trustedProxiesParamCompPtr);
+	I_REF(iprm::ITextParam, m_exemptClientsParamCompPtr);
+
+	/// Addresses of the setting, parsed again only when its text changed; the attribute addresses without a setting
+	QList<QHostAddress> GetAddresses(
+				const iprm::ITextParam* paramPtr,
+				const QList<QHostAddress>& attributeAddresses,
+				QString& cachedText,
+				QList<QHostAddress>& cachedAddresses) const;
 
 	istd::TUniqueInterfacePtr<IRequestServlet> m_servletPtr;
 	QByteArrayList m_sensitiveOperations;
 	QList<QHostAddress> m_trustedProxies;
 	QList<QHostAddress> m_exemptClients;
+
+	mutable QMutex m_settingsMutex;
+	mutable QString m_trustedProxiesText;
+	mutable QList<QHostAddress> m_trustedProxiesOfText;
+	mutable QString m_exemptClientsText;
+	mutable QList<QHostAddress> m_exemptClientsOfText;
 };
 
 

@@ -17,7 +17,12 @@ type PartyRole {
 	isLinkRole: Boolean
 	pairedRoleId: ID
 	templateProductId: ID
+	# The roles of the organization a party in the role is given
+	grantedRoleIds: [ID]
+	# What the template gives: the permissions of the granted roles the organization may give in a contract
 	templatePermissionIds: [ID]
+	# The organization gives the template to a party of the role by itself when it signs a contract
+	isTemplateAutoGiven: Boolean
 	isArchived: Boolean
 	isSystem: Boolean
 }
@@ -30,8 +35,11 @@ input PartyRoleInput {
 	isPartyRole: Boolean
 	isLinkRole: Boolean
 	pairedRoleId: ID
+	# Empty for the product of the request
 	templateProductId: ID
-	templatePermissionIds: [ID]
+	# Roles of the organization in the product of the template
+	grantedRoleIds: [ID]
+	isTemplateAutoGiven: Boolean
 }
 
 type ContractTypeRoleSlot {
@@ -83,6 +91,8 @@ type ContractType {
 	allocationTemplates: [ContractAllocationTemplate]
 	isArchived: Boolean
 	isSystem: Boolean
+	# A system type with the roles of the parties the organization set for it
+	hasOwnRoles: Boolean
 }
 
 input ContractTypeInput {
@@ -100,6 +110,8 @@ input ContractTypeInput {
 	renewalNoticeDays: Int
 	terminationNoticeDays: Int
 	allocationTemplates: [ContractAllocationTemplateInput]
+	# A system type gets back its own roles of the parties for the organization
+	resetRoles: Boolean
 }
 
 input ContractCatalogInput {
@@ -109,6 +121,22 @@ input ContractCatalogInput {
 
 type GetPartyRolesPayload {
 	roles: [PartyRole]
+	errorMessage: String
+}
+
+# A role of the organization the template of a role of the parties may give, in the product of the request
+type PartyRoleGrantableRole {
+	roleId: ID!
+	name: String
+	description: String
+	# What a party receives: the permissions of the role and of its included roles the organization may give
+	permissionIds: [ID]
+	# The permissions of the role out of the product or of the permissions of the organization
+	excludedPermissionIds: [ID]
+}
+
+type GetPartyRoleGrantableRolesPayload {
+	roles: [PartyRoleGrantableRole]
 	errorMessage: String
 }
 
@@ -137,10 +165,14 @@ type CatalogCommandPayload {
 	success: Boolean
 	itemId: ID
 	errorMessage: String
+	# A saved template of a role: the permissions given by it that followed the change, and the ones that could not
+	changedAllocationCount: Int
+	failedAllocationMessages: [String]
 }
 
 type Query {
 	GetPartyRoles (input: ContractCatalogInput): GetPartyRolesPayload!
+	GetPartyRoleGrantableRoles (input: ContractCatalogInput): GetPartyRoleGrantableRolesPayload!
 	GetContractTypes (input: ContractCatalogInput): GetContractTypesPayload!
 }
 

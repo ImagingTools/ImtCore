@@ -249,9 +249,6 @@ imtupdate.file = ../../Include/imtupdate/QMake/imtupdate.pro
 SUBDIRS += imtdbgql
 imtdbgql.file = ../../Include/imtdbgql/QMake/imtdbgql.pro
 
-SUBDIRS += imtlicdb
-imtlicdb.file = ../../Include/imtlicdb/QMake/imtlicdb.pro
-
 SUBDIRS += imtimg
 imtimg.file = ../../Include/imtimg/QMake/imtimg.pro
 
@@ -349,6 +346,7 @@ imtdocguiqml.file = ../../Qml/imtdocgui/QMake/imtdocguiqml.pro
 
 SUBDIRS += imtcolguiqml
 imtcolguiqml.file = ../../Qml/imtcolgui/QMake/imtcolguiqml.pro
+imtcolguiqml.depends = imttagsdl
 
 SUBDIRS += imtauthguiqml
 imtauthguiqml.file = ../../Qml/imtauthgui/QMake/imtauthguiqml.pro
@@ -490,10 +488,6 @@ ImtGqlPck.depends = imtgql imtrepo imtcom imtrest imtfile imtbase
 SUBDIRS += ImtServerGqlPck
 ImtServerGqlPck.file = ../../Impl/ImtServerGqlPck/QMake/ImtServerGqlPck.pro
 ImtServerGqlPck.depends = imtservergql imtbasesdl imtrepo imtcom imtauth imtaccount imtrest imtserverapp imtdoc imthype
-
-SUBDIRS += ImtLicenseDbPck
-ImtLicenseDbPck.file = ../../Impl/ImtLicenseDbPck/QMake/ImtLicenseDbPck.pro
-ImtLicenseDbPck.depends = imtlic imtlicdb imtbase imtdb imtauth imtaccount imtcol
 
 SUBDIRS += ImtDatabaseGuiPck
 ImtDatabaseGuiPck.file = ../../Impl/ImtDatabaseGuiPck/QMake/ImtDatabaseGuiPck.pro

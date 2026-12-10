@@ -1,4 +1,5 @@
-// Pointer handlers of QtQuick (qquickpointerhandler.cpp, qquickhoverhandler.cpp, qquickdraghandler.cpp, Qt 6.12).
+// Pointer handlers of QtQuick (qquickpointerhandler.cpp, qquickhoverhandler.cpp, qquickdraghandler.cpp,
+// qquickwheelhandler.cpp, Qt 6.12).
 // A handler is no item: it is declared in an item (its parent) and gets the pointer events of that item before the
 // item does (QQuickDeliveryAgentPrivate::deliverMatchingPointsToItem); the page's pointer is a mouse (device Mouse,
 // pointer type Generic).
@@ -87,8 +88,10 @@ class PointerHandler extends QtObject {
         if(accepted !== KeyboardModifierMask && (modifiers || 0) !== accepted) return false
         let item = this.$item()
         if(!item) return false
+        // QQuickPointerHandler::parentContains: with a margin the edges are inside, without it QQuickItem::contains
         let m = v[PointerHandler.MARGIN]
-        return x >= -m && y >= -m && x <= item.$v[Item.WIDTH] + m && y <= item.$v[Item.HEIGHT] + m
+        if(m > 0) return x >= -m && y >= -m && x <= item.$v[Item.WIDTH] + m && y <= item.$v[Item.HEIGHT] + m
+        return x >= 0 && y >= 0 && x < item.$v[Item.WIDTH] && y < item.$v[Item.HEIGHT]
     }
 
     $setActive(active){
@@ -133,25 +136,31 @@ PointerHandler.prototype.$isHandler = true
 
 // ---- HoverHandler ----------------------------------------------------------------------------
 
+// QQuickHoverHandler: hovered, never active (it takes no grab); disabled, it is left at once and hovered again with the
+// next move; one put into an item under a still pointer is hovered with the next frame
 class HoverHandler extends PointerHandler {
-    // a hover pass over its parent at (x, y) of the parent: true when it is hovered now
+    // a hover pass over its parent at (x, y) of the parent: true when it is hovered now (one that is not is left after
+    // the pass, PointerDelivery leaveAfterPass)
     $hover(x, y, sx, sy, modifiers){
-        if(!this.$wants(x, y, modifiers)){
-            this.$leave()
-            return false
-        }
+        if(!this.$wants(x, y, modifiers)) return false
         this.$write(HoverHandler.POINT, handlerPoint(x, y, sx, sy, null, 0, modifiers || 0))
-        if(!this.$v[HoverHandler.HOVERED]){
-            this.$write(HoverHandler.HOVERED, true)
-            this.$setActive(true)
-        }
+        if(!this.$v[HoverHandler.HOVERED]) this.$write(HoverHandler.HOVERED, true)
         return true
     }
 
     $leave(){
         if(!this.$v[HoverHandler.HOVERED]) return
         this.$write(HoverHandler.HOVERED, false)
-        this.$setActive(false)
+    }
+
+    $write(id, value){
+        super.$write(id, value)
+        if(id === PointerHandler.ENABLED && !this.$v[id] && this.$v[HoverHandler.HOVERED]) require('./PointerDelivery').leaveHandler(this)
+    }
+
+    $parentChanged(old, parent){
+        super.$parentChanged(old, parent)
+        if(parent instanceof Item) require('./PointerDelivery').queueHover()
     }
 }
 defineType(HoverHandler, {
@@ -306,4 +315,63 @@ defineType(DragHandler, {
 })
 Object.assign(DragHandler, { NoSnap: 0, SnapAuto: 1, SnapIfPressedOutsideTarget: 2, SnapAlways: 3 })
 
-module.exports = { PointerDevice, PointerHandler, HoverHandler, DragHandler, DragAxis }
+// ---- WheelHandler ----------------------------------------------------------------------------
+
+// QQuickWheelHandler: the wheel over its parent comes to it before the parent and the items below, and it takes it (the
+// items below do not scroll; checked with Qt 6.12). The rotation is in degrees (an eighth of the angle of the wheel)
+// times rotationScale, along the orientation; with a property it is added to that property of the target. The handler is
+// active from a wheel event until activeTimeout seconds without one.
+class WheelHandler extends PointerHandler {
+    // the wheel at (x, y) of the parent: true when the handler takes it
+    $wheelEvent(x, y, angleDelta, pixelDelta, buttons, modifiers){
+        if(!this.$wants(x, y, modifiers)) return false
+        let v = this.$v
+        // invertible changes nothing here: the wheel of the page is never inverted
+        let angle = v[WheelHandler.ORIENTATION] === HORIZONTAL ? angleDelta.x : angleDelta.y
+        let delta = angle / 8 * v[WheelHandler.ROTATIONSCALE]
+        if(delta){
+            this.rotation = v[WheelHandler.ROTATION] + delta
+            let target = this.$target(), name = v[WheelHandler.PROPERTY]
+            if(name && target) target[name] = (Number(target[name]) || 0) + delta
+        }
+        this.$activate()
+        const { WheelEvent } = require('./MouseArea')
+        engine.emitArgs(this, WheelHandler.SIGNAL_wheel, [new WheelEvent(x, y, angleDelta, pixelDelta, buttons, modifiers || 0, false)])
+        return true
+    }
+
+    $activate(){
+        this.$setActive(true)
+        if(this.$activeTimer) clearTimeout(this.$activeTimer)
+        this.$activeTimer = setTimeout(() => {
+            this.$activeTimer = null
+            if(!(this.$f & engine.DESTROYED)) engine.batch(() => this.$setActive(false))
+        }, Math.max(0, this.$v[WheelHandler.ACTIVETIMEOUT]) * 1000)
+    }
+
+    $disposeNative(){
+        if(this.$activeTimer){
+            clearTimeout(this.$activeTimer)
+            this.$activeTimer = null
+        }
+        super.$disposeNative()
+    }
+}
+const HORIZONTAL = 0x1     // Qt.Horizontal
+defineType(WheelHandler, {
+    props: {
+        orientation: { kind: 'int', initial: 0x2 },
+        invertible: { kind: 'bool', initial: true },
+        activeTimeout: { kind: 'real', initial: 0.1 },
+        rotation: 'real',
+        rotationScale: { kind: 'real', initial: 1 },
+        property: 'string',
+        targetScaleMultiplier: { kind: 'real', initial: Math.pow(2, 1 / 8) },
+        targetTransformAroundCursor: { kind: 'bool', initial: true },
+        blocking: { kind: 'bool', initial: true },
+    },
+    signals: ['wheel(event)'],
+})
+WheelHandler.prototype.$activeTimer = null
+
+module.exports = { PointerDevice, PointerHandler, HoverHandler, DragHandler, DragAxis, WheelHandler }

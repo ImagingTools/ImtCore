@@ -58,6 +58,11 @@ imtauth::IUserInfo::FeatureIds CollectOrganizationAccessPermissions(const IGqlCo
 */
 QByteArray GetRequestProductId(const CGqlRequest& gqlRequest);
 
+/**
+	The language of the request, empty for a request without a context.
+*/
+QByteArray GetRequestLanguageId(const CGqlRequest& gqlRequest);
+
 QByteArray GetLanguageIdFromRequest(const QList<CGqlParamObject>& inputParams);
 QByteArray GetDesignSchemeIdFromRequest(const QList<CGqlParamObject>& inputParams);
 QByteArray GetTranslation(const iqt::ITranslationManager* translationManagerPtr, const CGqlRequest& gqlRequest, const QByteArray& phrase, const QByteArray& context);

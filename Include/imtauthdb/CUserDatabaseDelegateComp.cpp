@@ -3,10 +3,10 @@
 
 
 // ACF includes
-#include <iprm/ITextParam.h>
 #include <iprm/TParamsPtr.h>
 
 // ImtCore includes
+#include <imtbase/imtbase.h>
 #include <imtbase/CComplexCollectionFilterHelper.h>
 #include <imtauth/IUserInfo.h>
 #include <imtauth/IUserGroupFilter.h>
@@ -193,33 +193,17 @@ QByteArray CUserDatabaseDelegateComp::CreateDeleteObjectsQuery(
 }
 
 
-bool CUserDatabaseDelegateComp::CreateObjectFilterQuery(const iprm::IParamsSet& filterParams, QString& filterQuery) const
+bool CUserDatabaseDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
 {
-	iprm::TParamsPtr<iprm::ITextParam> systemIdParamPtr(&filterParams, "SystemId");
-	if (systemIdParamPtr.IsValid()){
-		QString systemId = systemIdParamPtr->GetText();
-
-		if (!filterQuery.isEmpty()){
-			filterQuery += " AND ";
-		}
-
-		filterQuery += QStringLiteral(R"((('%1' = '' AND NOT root."Document" ? 'SystemInfos') OR EXISTS (SELECT 1 FROM jsonb_array_elements(root."Document"->'SystemInfos') as s WHERE s->>'SystemId' = '%1')))").arg(SqlEncode(systemId));
-	}
-	else{
-		return BaseClass::CreateObjectFilterQuery(filterParams, filterQuery);
+	if (imtbase::HasParameterOfAnotherType<imtauth::IUserGroupFilter>(filterParams, QByteArrayLiteral("GroupFilter"))
+				|| imtbase::HasParameterOfAnotherType<imtcol::IDocumentIdFilter>(filterParams, s_roleFilterId))
+	{
+		return false;
 	}
 
-	return true;
-}
-
-
-QString CUserDatabaseDelegateComp::CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const
-{
 	const bool isSqlite = IsSQLite();
 
-	QStringList conditions;
-
-	iprm::TParamsPtr<imtauth::IUserGroupFilter> groupFilterParamPtr(&filterParams, QByteArrayLiteral("GroupFilter"));
+	iprm::TParamsPtr<imtauth::IUserGroupFilter> groupFilterParamPtr(&filterParams, QByteArrayLiteral("GroupFilter"), false);
 	if (groupFilterParamPtr.IsValid()){
 		QByteArrayList groupIds = groupFilterParamPtr->GetGroupIds();
 		if (groupIds.isEmpty()){
@@ -242,7 +226,7 @@ QString CUserDatabaseDelegateComp::CreateAdditionalFiltersQuery(const iprm::IPar
 		conditions << CreateProductRolesContainAnyQuery(isSqlite, roleIds);
 	}
 
-	return conditions.join(QStringLiteral(" AND "));
+	return true;
 }
 
 
@@ -360,6 +344,15 @@ bool CUserDatabaseDelegateComp::CreateTableIfNeeded()
 		return false;
 	}
 
+	// Unique e-mails are checked by the application: the e-mails of several users given before stay writable
+	const QString mailKeyColumn = QString::fromUtf8(imtauth::UserIdentifiers::s_mailKeyColumn);
+	if (!IdentifierKeyColumn::EnsureKeyColumn(*m_databaseEngineCompPtr, GetTableScheme(), GetTableName(), IsSqliteDriver(), mailKeyColumn, QStringLiteral("Mail"), errorMessage, warnings, QString(), false)){
+		m_databaseEngineCompPtr->CancelTransaction();
+		SendErrorMessage(0, QStringLiteral("Cannot add the e-mail keys (%1) to the table '%2': %3").arg(mailKeyColumn, QString::fromUtf8(GetTableName()), errorMessage));
+
+		return false;
+	}
+
 	for (const QString& warning : warnings){
 		SendWarningMessage(0, warning);
 	}
@@ -407,10 +400,11 @@ QVariantMap CUserDatabaseDelegateComp::GetAdditionalInsertValues(const istd::ICh
 {
 	QVariantMap retVal = BaseClass::GetAdditionalInsertValues(object);
 
-	// Every revision carries the key of its login (IEC 62443-4-2 CR 1.4)
+	// Every revision carries the keys of its login (IEC 62443-4-2 CR 1.4) and e-mail
 	const imtauth::IUserInfo* userInfoPtr = dynamic_cast<const imtauth::IUserInfo*>(&object);
 	if (userInfoPtr != nullptr){
 		retVal.insert(QString::fromUtf8(imtauth::UserIdentifiers::s_loginKeyColumn), imtauth::UserIdentifiers::CreateIdentifierKey(userInfoPtr->GetId()));
+		retVal.insert(QString::fromUtf8(imtauth::UserIdentifiers::s_mailKeyColumn), imtauth::UserIdentifiers::CreateMailKey(userInfoPtr->GetMail()));
 	}
 
 	return retVal;
@@ -423,8 +417,8 @@ QString CUserDatabaseDelegateComp::CreateJsonExtractSql(
 			QMetaType::Type metaType,
 			const QString& tableAlias) const
 {
-	// The key is a column of the table, not a field of the document
-	if (key == QString::fromUtf8(imtauth::UserIdentifiers::s_loginKeyColumn)){
+	// The keys are columns of the table, not fields of the document
+	if (key == QString::fromUtf8(imtauth::UserIdentifiers::s_loginKeyColumn) || key == QString::fromUtf8(imtauth::UserIdentifiers::s_mailKeyColumn)){
 		return IdentifierKeyColumn::GetColumnSql(key, tableAlias);
 	}
 
@@ -433,5 +427,4 @@ QString CUserDatabaseDelegateComp::CreateJsonExtractSql(
 
 
 } // namespace imtauthdb
-
 

@@ -31,6 +31,8 @@ UI client                    App server (Lisa, ProLife)        Puma (auth server
 1. The user the external account (provider + `sub`) is linked to.
 2. Otherwise, with `LinkByVerifiedEmail` (default on), the only user whose e-mail equals the account's
    **verified** e-mail; the account is linked to that user.
+   The e-mail of that user is trusted as well: a user proves his own e-mail with a code, only an
+   administrator sets one without (see [EmailVerification.md](EmailVerification.md)).
 3. Otherwise, with `AllowRegistration` (default off), a new user without password, login = e-mail,
    with the product's default role.
 4. Otherwise the sign-in fails: "No user is linked to this ... account".

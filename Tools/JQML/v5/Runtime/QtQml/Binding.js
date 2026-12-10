@@ -1,6 +1,6 @@
 const engine = require('../Core/engine')
 const { QtObject } = require('../Core/QtObject')
-const { defineType } = require('../Core/type')
+const { defineType, contextType } = require('../Core/type')
 const { aliasValue, withAliasField, resolveAliasTarget } = require('./AliasValue')
 
 // "When the binding becomes inactive again, any direct bindings that were previously set on the property will be restored."
@@ -24,7 +24,7 @@ class Binding extends QtObject {
         let target = this.$v[Binding.TARGET]
         let name = this.$v[Binding.PROPERTY]
         if(!target || !name || !target.constructor || !target.constructor.$type) return null
-        let prop = target.constructor.$type.propByName.get(name)
+        let prop = contextType(this, target).propByName.get(name)
         if(prop) return { target, id: prop.id }
         const alias = resolveAliasTarget(target, name)
         if(!alias) return null

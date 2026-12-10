@@ -45,6 +45,7 @@ Rectangle {
 		Events.subscribeEvent("StopLoading", thumbnailDecoratorContainer.stopLoading);
 		Events.subscribeEvent("ShowPreferencePage", thumbnailDecoratorContainer.showPreferencePage);
 		Events.subscribeEvent("AssistantStateChanged", thumbnailDecoratorContainer.onAssistantStateChanged);
+		Events.subscribeEvent("UpdatePreferencePage", thumbnailDecoratorContainer.updatePreferencePage);
 		
 		PopupManager.popupContainer = popupContainer;
 
@@ -57,6 +58,7 @@ Rectangle {
 		
 		Events.unSubscribeEvent("ShowPreferencePage", thumbnailDecoratorContainer.showPreferencePage);
 		Events.unSubscribeEvent("AssistantStateChanged", thumbnailDecoratorContainer.onAssistantStateChanged);
+		Events.unSubscribeEvent("UpdatePreferencePage", thumbnailDecoratorContainer.updatePreferencePage);
 	}
 
 	// State of the assistant of the application (imtassistgui AssistantCenter)
@@ -83,6 +85,11 @@ Rectangle {
 	}
 	
 	function fillPreferenceParamsSet(){
+	}
+	
+	// Reads the data of the settings pages again before they are shown; the application calls the callback when it has them
+	function loadPreferenceData(callback){
+		callback()
 	}
 	
 	Connections {
@@ -235,9 +242,28 @@ Rectangle {
 		TopPanel {}
 	}
 	
+	// The pages are read again first: changes of other users or of the configurator are shown, not the state of the last time
+	property bool preferencePageLoading: false
+	
 	function showPreferencePage(){
-		fillPreferenceParamsSet();
-		ModalDialogManager.openDialog(preferenceDialogComp, {"paramsSet": settingsController.createRepresentation()});
+		if (thumbnailDecoratorContainer.preferencePageLoading){
+			return
+		}
+		
+		thumbnailDecoratorContainer.preferencePageLoading = true
+		thumbnailDecoratorContainer.loadPreferenceData(function(){
+			thumbnailDecoratorContainer.preferencePageLoading = false
+			thumbnailDecoratorContainer.fillPreferenceParamsSet();
+			ModalDialogManager.openDialog(preferenceDialogComp, {"paramsSet": settingsController.createRepresentation()});
+		})
+	}
+	
+	// The open settings window shows its pages again, e.g. in a new language; keptData are the pages with unsaved changes
+	function updatePreferencePage(keptData){
+		thumbnailDecoratorContainer.loadPreferenceData(function(){
+			thumbnailDecoratorContainer.fillPreferenceParamsSet();
+			settingsController.createRepresentation(keptData);
+		})
 	}
 	
 	StackView {

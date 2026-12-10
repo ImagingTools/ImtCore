@@ -2,6 +2,9 @@
 #include "CFileSystemQueryToolsTest.h"
 
 
+// Qt includes
+#include <QtCore/QLocale>
+
 // ImtCore includes
 #include <imtfile/CFileSystemQueryTools.h>
 
@@ -88,6 +91,39 @@ void CFileSystemQueryToolsTest::ContainersComeFirstInEveryOrderTest()
 }
 
 
+void CFileSystemQueryToolsTest::SortingDoesNotDependOnDefaultLocaleTest()
+{
+	const QList<FileSystemEntry> entries{
+		MakeEntry(QStringLiteral("dir10"), FileSystemEntry::Type::Dir),
+		MakeEntry(QStringLiteral("file10"), FileSystemEntry::Type::File),
+		MakeEntry(QStringLiteral("zeta"), FileSystemEntry::Type::File),
+		MakeEntry(QStringLiteral("dir2"), FileSystemEntry::Type::Dir),
+		MakeEntry(QStringLiteral("File2"), FileSystemEntry::Type::File),
+		MakeEntry(QStringLiteral("\u00e4ta"), FileSystemEntry::Type::File)};
+	const QLocale originalLocale;
+
+	for (const QLocale& locale : {QLocale::c(), QLocale(QLocale::English, QLocale::UnitedStates), QLocale(QLocale::Swedish, QLocale::Sweden)}){
+		for (SortBy sortBy : {SortBy::Name, SortBy::Size, SortBy::Date}){
+			for (bool ascending : {true, false}){
+				FileSystemQuery query;
+				query.sortBy = sortBy;
+				query.sortAscending = ascending;
+
+				FileSystemListing listing;
+				QLocale::setDefault(locale);
+				imtfile::CFileSystemQueryTools::ApplyQuery(entries, query, listing);
+				QLocale::setDefault(originalLocale);
+
+				const QStringList expected = ascending
+						? QStringList{QStringLiteral("dir2"), QStringLiteral("dir10"), QStringLiteral("\u00e4ta"), QStringLiteral("File2"), QStringLiteral("file10"), QStringLiteral("zeta")}
+						: QStringList{QStringLiteral("dir10"), QStringLiteral("dir2"), QStringLiteral("zeta"), QStringLiteral("file10"), QStringLiteral("File2"), QStringLiteral("\u00e4ta")};
+				QCOMPARE(GetNames(listing), expected);
+			}
+		}
+	}
+}
+
+
 void CFileSystemQueryToolsTest::SortBySizeAndDateTest()
 {
 	FileSystemQuery query;
@@ -96,6 +132,32 @@ void CFileSystemQueryToolsTest::SortBySizeAndDateTest()
 
 	query.sortBy = SortBy::Date;
 	QCOMPARE(ApplyToFolderContent(query), (QStringList{"bin", "Docs", "file2.txt", "Setup.EXE", "file10.txt", "service"}));
+}
+
+
+// The sizes of the folders are set (FileSystemQuery::folderSizes): the folders sort by them, still above the files
+void CFileSystemQueryToolsTest::FoldersSortBySizeTest()
+{
+	QList<FileSystemEntry> entries = MakeFolderContent();
+	for (FileSystemEntry& entry : entries){
+		if (entry.name == QStringLiteral("Docs")){
+			entry.size = 10;
+		}
+		else if (entry.name == QStringLiteral("bin")){
+			entry.size = 1000;
+		}
+	}
+
+	FileSystemQuery query;
+	query.sortBy = SortBy::Size;
+
+	FileSystemListing listing;
+	imtfile::CFileSystemQueryTools::ApplyQuery(entries, query, listing);
+	QCOMPARE(GetNames(listing), (QStringList{"Docs", "bin", "service", "file2.txt", "Setup.EXE", "file10.txt"}));
+
+	query.sortAscending = false;
+	imtfile::CFileSystemQueryTools::ApplyQuery(entries, query, listing);
+	QCOMPARE(GetNames(listing), (QStringList{"bin", "Docs", "file10.txt", "Setup.EXE", "file2.txt", "service"}));
 }
 
 

@@ -86,11 +86,6 @@ I_EXPORT_COMPONENT(
 			"Connected Client Product Catalog");
 
 I_EXPORT_COMPONENT(
-			ServerEnrollmentStore,
-			"Servers of products that asked to be connected, pending until approved",
-			"Server Enrollment Store");
-
-I_EXPORT_COMPONENT(
 			CheckPermissionOr,
 			"Check Permission Or",
 			"Check Permission Or");
@@ -144,11 +139,6 @@ I_EXPORT_COMPONENT(
 			SettingsAudit,
 			"Reports changed groups of the settings to the security audit trail",
 			"Security Audit Settings Configuration Change");
-
-I_EXPORT_COMPONENT(
-			LdapUserCollectionJoiner,
-			"Ldap user collection joiner",
-			"Ldap User Collection Joiner");
 
 I_EXPORT_COMPONENT(
 			LdapUserGroupSynchronizer,
@@ -244,6 +234,11 @@ I_EXPORT_COMPONENT(
 			MfaCredential,
 			"Second factor of a user: encrypted TOTP secret and hashed recovery codes",
 			"MFA TOTP Second Factor Credential");
+
+I_EXPORT_COMPONENT(
+			ServerInstance,
+			"Server of a product that registered itself, pending until an administrator authorizes it",
+			"Server Instance Enrollment Token");
 
 I_EXPORT_COMPONENT(
 			MfaManager,
@@ -376,6 +371,11 @@ I_EXPORT_COMPONENT(
 			PartyRoleCatalog,
 			"Catalog of the roles of the parties: system roles and roles of the organizations",
 			"Party Role Catalog");
+
+I_EXPORT_COMPONENT(
+			PartyRoleTemplateSync,
+			"Keeps the permissions given by the templates of the roles of the parties in step with the roles of the organizations they give",
+			"Party Role Template Sync");
 
 I_EXPORT_COMPONENT(
 			ContractTypeInfo,

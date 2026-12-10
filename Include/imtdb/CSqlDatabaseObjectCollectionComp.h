@@ -16,6 +16,8 @@
 #include <imtbase/IObjectCollectionIterator.h>
 #include <imtbase/ICollectionDataController.h>
 #include <imtbase/IMetaInfoCreator.h>
+#include <imtbase/IDocumentChangeGenerator.h>
+#include <imtbase/COperationContext.h>
 #include <imtbase/TModelUpdateBinder.h>
 #include <imtdb/IDatabaseEngine.h>
 #include <imtdb/ISqlDatabaseObjectDelegate.h>
@@ -50,6 +52,7 @@ public:
 		I_ASSIGN(m_databaseAccessSettingsCompPtr, "DatabaseAccessSettings", "Database access settings", false, "DatabaseAccessSettings");
 		I_ASSIGN(m_collectionDataControllerCompPtr, "CollectionDataController", "Data export/import controller for the collection", false, "DataController");
 		I_ASSIGN(m_maxLengthCommentAttrPtr, "MaxLengthComment", "Maximum length of the document comment", true, 1000);
+		I_ASSIGN(m_documentChangeGeneratorCompPtr, "DocumentChangeGenerator", "Generates the changes of an object when it is created or changed and the operation context has none; the object delegate stores them with the revision", false, "DocumentChangeGenerator");
 	I_END_COMPONENT;
 
 	CSqlDatabaseObjectCollectionComp();
@@ -150,6 +153,29 @@ private:
 	*/
 	void MarkUnrecordedWrite(const imtbase::IOperationContext* operationContextPtr, const QByteArray& query) const;
 
+	/**
+		Tells whether a selection with \a selectionParamsPtr is made. A selection with the parameter of a set operation
+		IDocumentCollectionFilter::SET_OPERATION_PARAM_ID takes the objects that the operation takes, so it is made only if the
+		delegate makes the operation of the state that the parameter gives. A delegate that selects without the parameter
+		would otherwise give objects that the operation does not take.
+	*/
+	bool IsSelectionMade(const iprm::IParamsSet* selectionParamsPtr) const;
+
+	/**
+		Operation context with the changes of an object, used when the object is written.
+
+		If a change generator is set and \a operationContextPtr contains no changes, the changes are generated into
+		\a generatedContext, which takes over owner, tenant and description of \a operationContextPtr; the function
+		returns \a generatedContext then. Otherwise it returns \a operationContextPtr.
+		Must be called before the object is written, the generator reads the stored version of the object.
+	*/
+	const imtbase::IOperationContext* PrepareOperationContext(
+				const QByteArray& operationTypeId,
+				const QByteArray& objectId,
+				const istd::IChangeable* objectPtr,
+				const imtbase::IOperationContext* operationContextPtr,
+				imtbase::COperationContext& generatedContext) const;
+
 protected:
 	I_REF(IDatabaseEngine, m_dbEngineCompPtr);
 
@@ -160,6 +186,7 @@ private:
 	I_REF(imtdb::IDatabaseLoginSettings, m_databaseAccessSettingsCompPtr);
 	I_REF(imtbase::ICollectionDataController, m_collectionDataControllerCompPtr);
 	I_ATTR(int, m_maxLengthCommentAttrPtr);
+	I_REF(imtbase::IDocumentChangeGenerator, m_documentChangeGeneratorCompPtr);
 
 	imtbase::TModelUpdateBinder<imtdb::IDatabaseLoginSettings, CSqlDatabaseObjectCollectionComp> m_databaseAccessObserver;
 

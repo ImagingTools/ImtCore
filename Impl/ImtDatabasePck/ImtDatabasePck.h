@@ -15,12 +15,9 @@
 #include <imtdb/CSqlDatabaseDocumentDelegateCompBase.h>
 #include <imtdb/CSqlDatabaseDocumentDelegateComp.h>
 #include <imtdb/CSqlDatabaseFileDocumentDelegateComp.h>
-#include <imtdb/CSqlJsonDatabaseDelegateComp.h>
 #include <imtdb/CStandardSqlMetaInfoTableDelegateComp.h>
 #include <imtdb/CDatabaseAutomaticBackupComp.h>
 #include <imtdb/CFileDocumentGarbageCollectorComp.h>
-#include <imtdb/CSqlStructureDelegateComp.h>
-#include <imtdb/CSqliteJsonDatabaseDelegateComp.h>
 #include <imtdb/TMessageDatabaseDelegateComp.h>
 #include <imtdb/CMigrationControllerComp.h>
 #include <imtdb/CCompositeMigrationControllerComp.h>
@@ -49,12 +46,9 @@ typedef icomp::TModelCompWrap<imtdb::CDatabaseAccessSettingsComp> DatabaseAccess
 typedef imtdb::CSqlDatabaseDocumentDelegateLegacyComp SqlDatabaseDocumentDelegateLegacy;
 typedef imtdb::CSqlDatabaseDocumentDelegateComp SqlDatabaseDocumentDelegate;
 typedef imtdb::CSqlDatabaseFileDocumentDelegateComp SqlDatabaseFileDocumentDelegate;
-typedef imtdb::CSqlJsonDatabaseDelegateComp SqlDatabaseJsonDelegate;
 typedef imtdb::CStandardSqlMetaInfoTableDelegateComp StandardMetaInfoTableDelegate;
 typedef imtdb::CDatabaseAutomaticBackupComp DatabaseAutomaticBackup;
 typedef imtdb::CFileDocumentGarbageCollectorComp FileDocumentGarbageCollector;
-typedef imtdb::CSqlStructureDelegateComp SqlStructureDelegate;
-typedef imtdb::CSqliteJsonDatabaseDelegateComp SqliteJsonDatabaseDelegate;
 typedef imtdb::TMessageDatabaseDelegateComp<imtdb::CSqlDatabaseDocumentDelegateComp> SqliteJsonMessageDatabaseDelegate;
 typedef imtdb::CMigrationControllerComp MigrationController;
 typedef imtdb::CCompositeMigrationControllerComp CompositeMigrationController;

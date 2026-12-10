@@ -9,6 +9,7 @@
 #include <controlsgallerygql/CDemoTaskStoreComp.h>
 #include <controlsgallerygql/CDemoSearchTasksActionComp.h>
 #include <controlsgallerygql/CDemoSetTaskStatusActionComp.h>
+#include <controlsgallerygql/CGalleryGqlContextCreatorComp.h>
 
 
 namespace ControlsGalleryGqlPck
@@ -22,6 +23,7 @@ typedef controlsgallerygql::CParamsSetTestControllerComp ParamsSetTestController
 typedef controlsgallerygql::CDemoTaskStoreComp DemoTaskStore;
 typedef controlsgallerygql::CDemoSearchTasksActionComp DemoSearchTasksAction;
 typedef controlsgallerygql::CDemoSetTaskStatusActionComp DemoSetTaskStatusAction;
+typedef controlsgallerygql::CGalleryGqlContextCreatorComp GalleryGqlContextCreator;
 
 
 } // namespace ControlsGalleryGqlPck

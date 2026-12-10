@@ -25,8 +25,10 @@
 #include <imtserverapp/CComplexCollectionFilterRepresentationController.h>
 #include <imtserverapp/CDocumentFilterRepresentationController.h>
 #include <imtserverapp/CDocumentIdFilterRepresentationController.h>
+#include <imtserverapp/CObjectIdFilterRepresentationController.h>
 #include <imtcol/CDocumentCollectionFilter.h>
 #include <imtcol/CDocumentIdFilter.h>
+#include <imtcol/CObjectIdFilter.h>
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtauth/IUserActionManager.h>
 #include <imtauth/CTenantFilterParam.h>
@@ -271,6 +273,11 @@ protected:
 	virtual QJsonObject ExportObject(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const;
 
 	virtual bool ConvertObject(const istd::IChangeable& source, istd::IChangeable& target, QString& errorMessage) const;
+	/**
+		Prepare an imported object for the collection of the tenant of the request, after it is converted and before it is checked and inserted.
+		The default implementation accepts the object unchanged.
+	*/
+	virtual bool PrepareImportedObject(const imtgql::CGqlRequest& gqlRequest, istd::IChangeable& object, QString& errorMessage) const;
 	virtual int GetObjectTypeIdIndex(const QByteArray& typeId) const;
 	virtual int GetMimeTypeIndex(const QString& mimeType) const;
 	virtual QString GetExtensionFromMimeType(const imtbase::CMimeType& mimeType) const;
@@ -413,7 +420,11 @@ protected:
 protected:
 	// Helper to build the OR-contains filter used by search (shared by count + paged item fetch).
 	void BuildSearchComplexFilter(const QString& text, sdl::V1_0::imtbase::CComplexCollectionFilter& outFilter) const;
-	bool GetParamsSetFromRepresentation(sdl::V1_0::imtbase::CParamsSet& representation, iprm::IParamsSet& paramsSet) const;
+	/**
+		Read the parameters of a request into \a paramsSet. A registered filter that the request sends is added to the set
+		first, a filter that it does not send stays out of the selection.
+	*/
+	bool GetParamsSetFromRepresentation(sdl::V1_0::imtbase::CParamsSet& representation, iprm::CParamsSet& paramsSet) const;
 	bool RegisterFilterToSelectionParams(
 				iser::ISerializable& filterParam,
 				const imtserverapp::IJsonRepresentationController& representationController);
@@ -473,6 +484,11 @@ protected:
 
 	QByteArray ExtractObjectIdFromGetObjectTypeIdGqlRequest(const imtgql::CGqlRequest& gqlRequest) const;
 	QByteArray ExtractObjectIdFromGetObjectDataGqlRequest(const imtgql::CGqlRequest& gqlRequest) const;
+	/**
+		Create the context of inserting a new object: by the operation context controller if it is set, otherwise from the request.
+		The context names the tenant the new object belongs to. The returned pointer is owned by the caller.
+	*/
+	imtbase::IOperationContext* CreateInsertOperationContext(const imtgql::CGqlRequest& gqlRequest, const QByteArray& objectId, const istd::IChangeable* objectPtr) const;
 
 	// reimplemented (icomp::CComponentBase)
 	virtual void OnComponentCreated() override;
@@ -500,11 +516,13 @@ private:
 	iprm::CParamsSet m_selectionParams;
 	imtcol::CDocumentCollectionFilter m_documentCollectionFilter;
 	imtcol::CDocumentIdFilter m_documentIdFilter;
+	imtcol::CObjectIdFilter m_objectIdFilter;
 	imtbase::CComplexCollectionFilter m_complexCollectionFilter;
 	imtserverapp::CParamSetRepresentationController m_paramSetRepresentationController;
 	imtserverapp::CDocumentFilterRepresentationController m_documentFilterRepresentationController;
 	imtserverapp::CComplexCollectionFilterRepresentationController m_complexCollectionFilterRepresentationController;
 	imtserverapp::CDocumentIdFilterRepresentationController m_documentIdFilterRepresentationController;
+	imtserverapp::CObjectIdFilterRepresentationController m_objectIdFilterRepresentationController;
 
 protected:
 	I_MULTIATTR(QByteArray, m_replaceableFieldsAttrPtr);

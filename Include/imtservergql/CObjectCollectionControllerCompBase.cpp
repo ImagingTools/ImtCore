@@ -15,6 +15,7 @@
 #include <QtCore/QDateTime>
 
 // ACF includes
+#include <ilog/CMessageContainer.h>
 #include <iprm/CTextParam.h>
 #include <iprm/CIdParam.h>
 #include <iprm/CEnableableParam.h>
@@ -409,6 +410,7 @@ void CObjectCollectionControllerCompBase::OnComponentCreated()
 	RegisterFilterToSelectionParams(m_documentCollectionFilter, m_documentFilterRepresentationController);
 	RegisterFilterToSelectionParams(m_complexCollectionFilter, m_complexCollectionFilterRepresentationController);
 	RegisterFilterToSelectionParams(m_documentIdFilter, m_documentIdFilterRepresentationController);
+	RegisterFilterToSelectionParams(m_objectIdFilter, m_objectIdFilterRepresentationController);
 }
 
 
@@ -475,7 +477,9 @@ sdl::V1_0::imtbase::CDuplicateElementsPayload CObjectCollectionControllerCompBas
 					duplicateName = elementName + " Copy";
 				}
 
-				m_objectCollectionCompPtr->InsertNewObject(typeId, duplicateName, "", clonedObjectPtr.GetPtr());
+				const QByteArray duplicateId = QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
+				istd::TDelPtr<imtbase::IOperationContext> operationContextPtr(CreateInsertOperationContext(gqlRequest, duplicateId, clonedObjectPtr.GetPtr()));
+				m_objectCollectionCompPtr->InsertNewObject(typeId, duplicateName, "", clonedObjectPtr.GetPtr(), duplicateId, nullptr, nullptr, operationContextPtr.GetPtr());
 			}
 		}
 	}
@@ -552,15 +556,6 @@ sdl::V1_0::imtbase::CRemoveElementsPayload CObjectCollectionControllerCompBase::
 		return sdl::V1_0::imtbase::CRemoveElementsPayload();
 	}
 
-	imtbase::ICollectionInfo::Ids allElementIds = m_objectCollectionCompPtr->GetElementIds();
-	for (const QByteArray& elementId : elementIds){
-		if (!allElementIds.contains(elementId)){
-			errorMessage = QStringLiteral("Unable to delete object. Object with ID '%1' does not exists").arg(elementId);
-			SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
-			return sdl::V1_0::imtbase::CRemoveElementsPayload();
-		}
-	}
-
 	if (!CheckObjectAccess(gqlRequest, elementIds, imtauth::IDocumentShareInfo::DAL_OWNER, errorMessage)){
 		return sdl::V1_0::imtbase::CRemoveElementsPayload();
 	}
@@ -598,27 +593,48 @@ sdl::V1_0::imtbase::CRemoveElementSetPayload CObjectCollectionControllerCompBase
 	sdl::V1_0::imtbase::RemoveElementSetRequestArguments arguments = removeElementSetRequest.GetRequestedArguments();
 	iprm::CParamsSet filterParams;
 	if (arguments.input->selectionParams){
-		if (filterParams.CopyFrom(m_selectionParams)){
-			sdl::V1_0::imtbase::CParamsSet paramsSet = *arguments.input->selectionParams;
-			if (!GetParamsSetFromRepresentation(paramsSet, filterParams)){
-				errorMessage = QStringLiteral("Unable to remove element set for collection '%1'. Error: Selection Params parsing failed").arg(*m_collectionIdAttrPtr);
-				return sdl::V1_0::imtbase::CRemoveElementSetPayload();
-			}
+		sdl::V1_0::imtbase::CParamsSet paramsSet = *arguments.input->selectionParams;
+		if (!GetParamsSetFromRepresentation(paramsSet, filterParams)){
+			errorMessage = QStringLiteral("Unable to remove element set for collection '%1'. Error: Selection Params parsing failed").arg(*m_collectionIdAttrPtr);
+			return sdl::V1_0::imtbase::CRemoveElementSetPayload();
+		}
+
+		// Selection parameters that give no filter do not stand for all objects, also for an organization.
+		if (filterParams.GetParamIds().isEmpty()){
+			errorMessage = QStringLiteral("Unable to remove element set for collection '%1'. Error: The selection parameters give no filter").arg(*m_collectionIdAttrPtr);
+
+			return sdl::V1_0::imtbase::CRemoveElementSetPayload();
 		}
 	}
 
+	/**
+		The set is selected within what the list of the request shows: the access filters of a list, those of a subclass,
+		the tenant and the contract filter included. An organization removes the objects of it that it owns.
+	*/
+	AddAccessFilters(gqlRequest, imtgql::CGqlParamObject(), filterParams);
 	ApplyHeaderFilters(gqlRequest, filterParams);
 
-	// The storage removes a set without regard to the tenant, so the selected objects are removed by their IDs
-	istd::TDelPtr<imtauth::CTenantFilterParam> tenantFilterPtr(CreateTenantFilterParam(gqlRequest));
-	const bool isTenantRestricted = tenantFilterPtr.IsValid() && !IsAccessCheckBypassed(gqlRequest);
-	if (isTenantRestricted){
-		tenantFilterPtr->SetSharingScope(imtauth::SS_ACCESSIBLE);
+	iprm::TEditableParamsPtr<imtauth::ITenantFilterParam> tenantFilterPtr(&filterParams, QByteArrayLiteral("TenantFilter"), false);
+	if (tenantFilterPtr.IsValid() && !IsAccessCheckBypassed(gqlRequest)){
 		tenantFilterPtr->SetMinimumAccessLevel(imtauth::IDocumentShareInfo::DAL_OWNER);
-		filterParams.SetEditableParameter("TenantFilter", tenantFilterPtr.PopPtr(), true);
 	}
 
-	imtbase::ICollectionInfo::Ids elementIds = m_objectCollectionCompPtr->GetElementIds(0, -1, &filterParams);
+	/**
+		The objects are checked as the removal takes them: the active documents of the selection, none for a selection that
+		the removal refuses. The selection is refused before the checks, which may already change data.
+	*/
+	imtcol::CDocumentCollectionFilter setOperationFilter;
+	setOperationFilter.AddDocumentState(imtcol::IDocumentCollectionFilter::DS_ACTIVE);
+	filterParams.SetEditableParameter(imtcol::IDocumentCollectionFilter::SET_OPERATION_PARAM_ID, &setOperationFilter);
+
+	ilog::CMessageContainer selectionLog;
+	const imtbase::ICollectionInfo::Ids elementIds = m_objectCollectionCompPtr->GetElementIds(0, -1, &filterParams, &selectionLog);
+	if (selectionLog.GetWorstCategory() >= istd::IInformationProvider::IC_ERROR){
+		errorMessage = QStringLiteral("Unable to remove element set for collection '%1'. Error: The objects of the set could not be selected").arg(*m_collectionIdAttrPtr);
+
+		return sdl::V1_0::imtbase::CRemoveElementSetPayload();
+	}
+
 	if (!OnBeforeRemoveElements(elementIds, gqlRequest, errorMessage)){
 		return sdl::V1_0::imtbase::CRemoveElementSetPayload();
 	}
@@ -633,9 +649,15 @@ sdl::V1_0::imtbase::CRemoveElementSetPayload CObjectCollectionControllerCompBase
 		operationContextPtr = m_operationContextControllerCompPtr->CreateOperationContext("Remove", elementIds.toList().join(';'));
 	}
 
-	bool ok = isTenantRestricted
-				? elementIds.isEmpty() || m_objectCollectionCompPtr->RemoveElements(elementIds, operationContextPtr.GetPtr())
-				: m_objectCollectionCompPtr->RemoveElementSet(&filterParams, operationContextPtr.GetPtr());
+	// The removal takes the checked objects only, also when the objects of the selection changed after the checks.
+	imtcol::CObjectIdFilter checkedIdFilter;
+	checkedIdFilter.SetObjectIds(elementIds);
+
+	iprm::CParamsSet removalParams;
+	removalParams.SetSlaveSet(&filterParams);
+	removalParams.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, &checkedIdFilter);
+
+	const bool ok = elementIds.isEmpty() || m_objectCollectionCompPtr->RemoveElementSet(&removalParams, operationContextPtr.GetPtr());
 	if (ok){
 		if (!elementIds.isEmpty()){
 			CreateUserActionLog(elementIds[0], typeId, imtauth::IUserRecentAction::s_deleteActionTypeId, gqlRequest);
@@ -684,29 +706,62 @@ sdl::V1_0::imtbase::CRestoreObjectSetPayload CObjectCollectionControllerCompBase
 {
 	sdl::V1_0::imtbase::CRestoreObjectSetPayload response;
 
+	/**
+		The storage restores a set without regard to the organization, and a disabled object keeps no binding to its
+		organization, so the objects of an organization cannot be told from the others.
+	*/
+	const std::unique_ptr<imtauth::CTenantFilterParam> tenantFilterPtr(CreateTenantFilterParam(gqlRequest));
+	if (tenantFilterPtr != nullptr && !IsAccessCheckBypassed(gqlRequest)){
+		errorMessage = QStringLiteral("Unable to restore object set for collection '%1'. Error: An organization may not restore a set of objects").arg(*m_collectionIdAttrPtr);
+
+		return sdl::V1_0::imtbase::CRestoreObjectSetPayload();
+	}
+
 	sdl::V1_0::imtbase::RestoreObjectSetRequestArguments arguments = restoreObjectSetRequest.GetRequestedArguments();
 	iprm::CParamsSet filterParams;
 	if (arguments.input->selectionParams){
-		if (filterParams.CopyFrom(m_selectionParams)){
-			sdl::V1_0::imtbase::CParamsSet paramsSet = *arguments.input->selectionParams;
-			if (!GetParamsSetFromRepresentation(paramsSet, filterParams)){
-				errorMessage = QStringLiteral("Unable to restore object set for collection '%1'. Error: Selection Params parsing failed").arg(*m_collectionIdAttrPtr);
-				return sdl::V1_0::imtbase::CRestoreObjectSetPayload();
-			}
+		sdl::V1_0::imtbase::CParamsSet paramsSet = *arguments.input->selectionParams;
+		if (!GetParamsSetFromRepresentation(paramsSet, filterParams)){
+			errorMessage = QStringLiteral("Unable to restore object set for collection '%1'. Error: Selection Params parsing failed").arg(*m_collectionIdAttrPtr);
+			return sdl::V1_0::imtbase::CRestoreObjectSetPayload();
+		}
+
+		// Selection parameters that give no filter do not stand for all objects.
+		if (filterParams.GetParamIds().isEmpty()){
+			errorMessage = QStringLiteral("Unable to restore object set for collection '%1'. Error: The selection parameters give no filter").arg(*m_collectionIdAttrPtr);
+
+			return sdl::V1_0::imtbase::CRestoreObjectSetPayload();
 		}
 	}
 
 	AddAccessFilters(gqlRequest, imtgql::CGqlParamObject(), filterParams);
 	ApplyHeaderFilters(gqlRequest, filterParams);
 
-	imtbase::ICollectionInfo::Ids elementIds = m_objectCollectionCompPtr->GetElementIds(0, -1, &filterParams);
+	// The context names the disabled documents the restore takes, none for a selection that the restore refuses.
+	imtcol::CDocumentCollectionFilter setOperationFilter;
+	setOperationFilter.AddDocumentState(imtcol::IDocumentCollectionFilter::DS_DISABLED);
+
+	iprm::CParamsSet selectionParams;
+	selectionParams.SetSlaveSet(&filterParams);
+	selectionParams.SetEditableParameter(imtcol::IDocumentCollectionFilter::SET_OPERATION_PARAM_ID, &setOperationFilter);
+
+	ilog::CMessageContainer selectionLog;
+	const imtbase::ICollectionInfo::Ids elementIds = m_objectCollectionCompPtr->GetElementIds(0, -1, &selectionParams, &selectionLog);
+	if (selectionLog.GetWorstCategory() >= istd::IInformationProvider::IC_ERROR){
+		errorMessage = QStringLiteral("Unable to restore object set for collection '%1'. Error: The objects of the set could not be selected").arg(*m_collectionIdAttrPtr);
+
+		return sdl::V1_0::imtbase::CRestoreObjectSetPayload();
+	}
 
 	istd::TDelPtr<imtbase::IOperationContext> operationContextPtr = nullptr;
 	if (m_operationContextControllerCompPtr.IsValid()){
 		operationContextPtr = m_operationContextControllerCompPtr->CreateOperationContext("Restore", elementIds.toList().join(';'));
 	}
 
-	response.success = m_objectCollectionCompPtr->RestoreObjectSet(&filterParams, operationContextPtr.GetPtr());
+	// Only a request without selection parameters and without filters of the server asks for all objects.
+	const bool isWholeCollection = !arguments.input->selectionParams && filterParams.GetParamIds().isEmpty();
+
+	response.success = m_objectCollectionCompPtr->RestoreObjectSet(isWholeCollection ? nullptr : &filterParams, operationContextPtr.GetPtr());
 
 	return response;
 }
@@ -1055,12 +1110,19 @@ sdl::V1_0::imtbase::CImportObjectPayload CObjectCollectionControllerCompBase::On
 		return sdl::V1_0::imtbase::CImportObjectPayload();
 	}
 
+	if (!PrepareImportedObject(gqlRequest, *collectionObjectInstancePtr.GetPtr(), errorMessage)){
+		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
+		QFile::remove(filePathTmp);
+		return sdl::V1_0::imtbase::CImportObjectPayload();
+	}
+
 	if (!CheckObjectData(gqlRequest, QByteArray(), *collectionObjectInstancePtr.GetPtr(), errorMessage)){
 		QFile::remove(filePathTmp);
 		return sdl::V1_0::imtbase::CImportObjectPayload();
 	}
 
-	QByteArray insertRetVal = m_objectCollectionCompPtr->InsertNewObject(typeId, name, description, collectionObjectInstancePtr.GetPtr(), objectUuid);
+	istd::TDelPtr<imtbase::IOperationContext> operationContextPtr(CreateInsertOperationContext(gqlRequest, objectUuid, collectionObjectInstancePtr.GetPtr()));
+	QByteArray insertRetVal = m_objectCollectionCompPtr->InsertNewObject(typeId, name, description, collectionObjectInstancePtr.GetPtr(), objectUuid, nullptr, nullptr, operationContextPtr.GetPtr());
 	if (insertRetVal.isEmpty()){
 		errorMessage = QStringLiteral("Unable to import object with ID: '%1' to the collection. Error: The object could not be inserted into the collection").arg(objectUuid);
 		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
@@ -1177,12 +1239,10 @@ sdl::V1_0::imtbase::CGetElementsCountPayload CObjectCollectionControllerCompBase
 	sdl::V1_0::imtbase::GetElementsCountRequestArguments arguments = getElementsCountRequest.GetRequestedArguments();
 	iprm::CParamsSet filterParams;
 	if (arguments.input->selectionParams){
-		if (filterParams.CopyFrom(m_selectionParams)){
-			sdl::V1_0::imtbase::CParamsSet paramsSet = *arguments.input->selectionParams;
-			if (!GetParamsSetFromRepresentation(paramsSet, filterParams)){
-				errorMessage = QStringLiteral("Unable to get elements count for collection '%1'. Error: Selection Params parsing failed").arg(*m_collectionIdAttrPtr);
-				return sdl::V1_0::imtbase::CGetElementsCountPayload();
-			}
+		sdl::V1_0::imtbase::CParamsSet paramsSet = *arguments.input->selectionParams;
+		if (!GetParamsSetFromRepresentation(paramsSet, filterParams)){
+			errorMessage = QStringLiteral("Unable to get elements count for collection '%1'. Error: Selection Params parsing failed").arg(*m_collectionIdAttrPtr);
+			return sdl::V1_0::imtbase::CGetElementsCountPayload();
 		}
 	}
 
@@ -1220,12 +1280,10 @@ sdl::V1_0::imtbase::CGetElementIdsPayload CObjectCollectionControllerCompBase::O
 
 	iprm::CParamsSet filterParams;
 	if (arguments.input->selectionParams){
-		if (filterParams.CopyFrom(m_selectionParams)){
-			sdl::V1_0::imtbase::CParamsSet paramsSet = *arguments.input->selectionParams;
-			if (!GetParamsSetFromRepresentation(paramsSet, filterParams)){
-				errorMessage = QStringLiteral("Unable to get element IDs for collection '%1'. Error: Selection Params parsing failed").arg(*m_collectionIdAttrPtr);
-				return sdl::V1_0::imtbase::CGetElementIdsPayload();
-			}
+		sdl::V1_0::imtbase::CParamsSet paramsSet = *arguments.input->selectionParams;
+		if (!GetParamsSetFromRepresentation(paramsSet, filterParams)){
+			errorMessage = QStringLiteral("Unable to get element IDs for collection '%1'. Error: Selection Params parsing failed").arg(*m_collectionIdAttrPtr);
+			return sdl::V1_0::imtbase::CGetElementIdsPayload();
 		}
 	}
 
@@ -1296,10 +1354,7 @@ sdl::V1_0::imtbase::CInsertNewObjectPayload CObjectCollectionControllerCompBase:
 		}
 	}
 
-	istd::TDelPtr<imtbase::IOperationContext> operationContextPtr = nullptr;
-	if (m_operationContextControllerCompPtr.IsValid()){
-		operationContextPtr = m_operationContextControllerCompPtr->CreateOperationContext("Create", objectId, objectPtr.GetPtr());
-	}
+	istd::TDelPtr<imtbase::IOperationContext> operationContextPtr(CreateInsertOperationContext(gqlRequest, objectId, objectPtr.GetPtr()));
 
 	QByteArray result = m_objectCollectionCompPtr->InsertNewObject(typeId, name, description, objectPtr.GetPtr(), objectId, nullptr, nullptr, operationContextPtr.GetPtr());
 	if (result.isEmpty()){
@@ -1584,7 +1639,7 @@ sdl::V1_0::imtbase::CCreateSubCollectionPayload CObjectCollectionControllerCompB
 	}
 
 	iprm::CParamsSet filterParams;
-	if (arguments.input->selectionParams && filterParams.CopyFrom(m_selectionParams)){
+	if (arguments.input->selectionParams){
 		sdl::V1_0::imtbase::CParamsSet paramsSet = *arguments.input->selectionParams;
 		if (!GetParamsSetFromRepresentation(paramsSet, filterParams)){
 			errorMessage = QStringLiteral("Unable to create sub collection '%1'. Error: Selection Params parsing failed").arg(*m_collectionIdAttrPtr);
@@ -2175,13 +2230,13 @@ void CObjectCollectionControllerCompBase::UpdateFieldsInfoFromHeaders(imtbase::I
 			if (fieldInfoPtr != nullptr){
 				if (headerInfo.filterable){
 					if (!(fieldInfoPtr->metaInfo.flags & imtbase::IComplexCollectionFilter::SO_TEXT_FILTER)){
-						fieldInfoPtr->metaInfo.flags &= imtbase::IComplexCollectionFilter::SO_TEXT_FILTER;
+						fieldInfoPtr->metaInfo.flags |= imtbase::IComplexCollectionFilter::SO_TEXT_FILTER;
 					}
 				}
 
 				if (headerInfo.sortable){
 					if (!(fieldInfoPtr->metaInfo.flags & imtbase::IComplexCollectionFilter::SO_SORT)){
-						fieldInfoPtr->metaInfo.flags &= imtbase::IComplexCollectionFilter::SO_SORT;
+						fieldInfoPtr->metaInfo.flags |= imtbase::IComplexCollectionFilter::SO_SORT;
 					}
 				}
 
@@ -2349,18 +2404,41 @@ QJsonObject CObjectCollectionControllerCompBase::InsertObject(
 		objectId = objectIdFromRepresentation;
 	}
 
-	imtbase::ICollectionInfo::Ids elementIds = m_objectCollectionCompPtr->GetElementIds();
-	if (elementIds.contains(objectId)){
-		errorMessage = QStringLiteral("Object with ID: '%1' already exists").arg(objectId);
-		SendErrorMessage(0, errorMessage, "Object collection controller");
+	if (!objectId.isEmpty()){
+		imtcol::CObjectIdFilter objectIdFilter;
+		objectIdFilter.SetObjectIds({ objectId });
+		objectIdFilter.SetConditionType(imtcol::IObjectIdFilter::CT_IN);
 
-		return QJsonObject();
+		iprm::CParamsSet filterParams;
+		filterParams.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, &objectIdFilter);
+
+		// Not GetElementsCount(): a database collection answers a failed query with zero.
+		ilog::CMessageContainer log;
+		imtbase::ICollectionInfo::Ids existingIds = m_objectCollectionCompPtr->GetElementIds(0, 1, &filterParams, &log);
+		if (log.GetWorstCategory() >= istd::IInformationProvider::IC_ERROR){
+			errorMessage = QStringLiteral("Unable to check whether an object with ID: '%1' exists").arg(objectId);
+			SendErrorMessage(0, errorMessage, "Object collection controller");
+
+			return QJsonObject();
+		}
+
+		/**
+			A collection that returns another object does not apply the filter, so the proposed ID may come later in it:
+			all its IDs are read.
+		*/
+		if (!existingIds.isEmpty() && !existingIds.contains(objectId)){
+			existingIds = m_objectCollectionCompPtr->GetElementIds();
+		}
+
+		if (existingIds.contains(objectId)){
+			errorMessage = QStringLiteral("Object with ID: '%1' already exists").arg(objectId);
+			SendErrorMessage(0, errorMessage, "Object collection controller");
+
+			return QJsonObject();
+		}
 	}
 
-	istd::TDelPtr<imtbase::IOperationContext> operationContextPtr = nullptr;
-	if (m_operationContextControllerCompPtr.IsValid()){
-		operationContextPtr = m_operationContextControllerCompPtr->CreateOperationContext("Create", objectId, newObjectPtr.GetPtr());
-	}
+	istd::TDelPtr<imtbase::IOperationContext> operationContextPtr(CreateInsertOperationContext(gqlRequest, objectId, newObjectPtr.GetPtr()));
 
 	QByteArray newObjectId = m_objectCollectionCompPtr->InsertNewObject(typeId, name, description, newObjectPtr.GetPtr(), objectId, nullptr, nullptr, operationContextPtr.GetPtr());
 	if (newObjectId.isEmpty()){
@@ -2743,15 +2821,6 @@ QJsonObject CObjectCollectionControllerCompBase::DeleteObject(
 		return QJsonObject();
 	}
 
-	imtbase::ICollectionInfo::Ids elementIds = m_objectCollectionCompPtr->GetElementIds();
-	for (const QByteArray& objectId : objectIds){
-		if (!elementIds.contains(objectId)){
-			errorMessage = QStringLiteral("Unable to delete object. Object with ID '%1' does not exists").arg(objectId);
-			SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
-			return QJsonObject();
-		}
-	}
-
 	istd::TDelPtr<imtbase::IOperationContext> operationContextPtr = nullptr;
 	if (m_operationContextControllerCompPtr.IsValid()){
 		operationContextPtr = m_operationContextControllerCompPtr->CreateOperationContext("Remove", objectIds.toList().join(';'));
@@ -2942,6 +3011,13 @@ QJsonObject CObjectCollectionControllerCompBase::ImportObject(const imtgql::CGql
 		return QJsonObject();
 	}
 
+	if (!PrepareImportedObject(gqlRequest, *collectionObjectInstancePtr.GetPtr(), errorMessage)){
+		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
+		QFile::remove(filePathTmp);
+
+		return QJsonObject();
+	}
+
 	// An import is an insertion: it is checked as one
 	if (!CheckObjectData(gqlRequest, QByteArray(), *collectionObjectInstancePtr.GetPtr(), errorMessage)){
 		QFile::remove(filePathTmp);
@@ -2949,7 +3025,8 @@ QJsonObject CObjectCollectionControllerCompBase::ImportObject(const imtgql::CGql
 		return QJsonObject();
 	}
 
-	QByteArray retVal = m_objectCollectionCompPtr->InsertNewObject(typeId, name, description, collectionObjectInstancePtr.GetPtr(), objectUuid);
+	istd::TDelPtr<imtbase::IOperationContext> operationContextPtr(CreateInsertOperationContext(gqlRequest, objectUuid, collectionObjectInstancePtr.GetPtr()));
+	QByteArray retVal = m_objectCollectionCompPtr->InsertNewObject(typeId, name, description, collectionObjectInstancePtr.GetPtr(), objectUuid, nullptr, nullptr, operationContextPtr.GetPtr());
 	if (retVal.isEmpty()){
 		errorMessage = QStringLiteral("Unable to import object with ID: '%1' to the collection. Error: The object could not be inserted into the collection").arg(objectUuid);
 		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
@@ -3080,6 +3157,12 @@ bool CObjectCollectionControllerCompBase::ConvertObject(const istd::IChangeable&
 {
 	Q_UNUSED(errorMessage);
 	return target.CopyFrom(source);
+}
+
+
+bool CObjectCollectionControllerCompBase::PrepareImportedObject(const imtgql::CGqlRequest& /*gqlRequest*/, istd::IChangeable& /*object*/, QString& /*errorMessage*/) const
+{
+	return true;
 }
 
 
@@ -3711,8 +3794,28 @@ bool CObjectCollectionControllerCompBase::DoUpdateObjectFromRequest(
 }
 
 
-bool CObjectCollectionControllerCompBase::GetParamsSetFromRepresentation(sdl::V1_0::imtbase::CParamsSet& representation, iprm::IParamsSet& paramsSet) const
+bool CObjectCollectionControllerCompBase::GetParamsSetFromRepresentation(sdl::V1_0::imtbase::CParamsSet& representation, iprm::CParamsSet& paramsSet) const
 {
+	// The representation is read only into the parameters that the set already has.
+	if (representation.parameters){
+		const imtsdl::TElementList<sdl::V1_0::imtbase::CParameter> parameters = *representation.parameters;
+		for (const istd::TNullableValue<sdl::V1_0::imtbase::CParameter>& parameter : parameters){
+			if (!parameter->id || paramsSet.GetParameter(*parameter->id) != nullptr){
+				continue;
+			}
+
+			const iser::ISerializable* registeredFilterPtr = m_selectionParams.GetParameter(*parameter->id);
+			if (registeredFilterPtr == nullptr){
+				continue;
+			}
+
+			iser::ISerializableUniquePtr filterPtr;
+			if (filterPtr.MoveCastedPtr(registeredFilterPtr->CloneMe())){
+				paramsSet.SetEditableParameter(*parameter->id, filterPtr);
+			}
+		}
+	}
+
 	QJsonObject jsonObject;
 	if (!representation.WriteToJsonObject(jsonObject)){
 		return false;
@@ -4139,6 +4242,19 @@ QByteArrayList CObjectCollectionControllerCompBase::GetOwnObjectIds(const imtgql
 	}
 
 	return retVal;
+}
+
+
+imtbase::IOperationContext* CObjectCollectionControllerCompBase::CreateInsertOperationContext(
+			const imtgql::CGqlRequest& gqlRequest,
+			const QByteArray& objectId,
+			const istd::IChangeable* objectPtr) const
+{
+	if (m_operationContextControllerCompPtr.IsValid()){
+		return m_operationContextControllerCompPtr->CreateOperationContext("Create", objectId, objectPtr);
+	}
+
+	return CreateRequestOperationContext(gqlRequest);
 }
 
 

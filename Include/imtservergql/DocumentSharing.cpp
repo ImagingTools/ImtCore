@@ -6,7 +6,9 @@
 #include <iprm/CParamsSet.h>
 #include <istd/TDelPtr.h>
 #include <imtauth/CContractDocumentFilter.h>
+#include <imtauth/CUserInfo.h>
 #include <imtauth/CTenantFilterParam.h>
+#include <imtbase/COperationContext.h>
 #include <imtcol/CDocumentIdFilter.h>
 #include <imtauthgql/imtauthgql.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/ImtCollection.h>
@@ -329,6 +331,31 @@ bool HasObjectAccess(
 	SetEffectiveShares(*tenantFilterPtr, shareManagerPtr);
 
 	return AreObjectsInSharingScope(collection, *tenantFilterPtr, objectIds, imtauth::SS_ACCESSIBLE, accessLevel);
+}
+
+
+imtbase::IOperationContext* CreateRequestOperationContext(const imtgql::CGqlRequest& gqlRequest)
+{
+	const imtgql::IGqlContext* requestContextPtr = gqlRequest.GetRequestContext();
+	if (requestContextPtr == nullptr){
+		return nullptr;
+	}
+
+	istd::TDelPtr<imtbase::COperationContext> operationContextPtr(new imtbase::COperationContext);
+
+	const imtauth::CIdentifiableUserInfo* userInfoPtr = dynamic_cast<const imtauth::CIdentifiableUserInfo*>(requestContextPtr->GetUserInfo());
+	if (userInfoPtr != nullptr){
+		imtbase::IOperationContext::IdentifableObjectInfo objectInfo;
+		objectInfo.id = userInfoPtr->GetObjectUuid();
+		objectInfo.name = userInfoPtr->GetName();
+		operationContextPtr->SetOperationOwnerId(objectInfo);
+	}
+
+	imtbase::TenantType tenantType = imtbase::TT_ORGANIZATION;
+	const QByteArray tenantId = imtgql::GetDataTenantId(*requestContextPtr, tenantType);
+	operationContextPtr->SetTenantId(tenantId, tenantType);
+
+	return operationContextPtr.PopPtr();
 }
 
 

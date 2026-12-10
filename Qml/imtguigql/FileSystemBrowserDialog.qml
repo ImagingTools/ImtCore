@@ -28,6 +28,12 @@ import imtbaseFileSystemSdl 1.0
       subscription refuses it, and the dialog works as without the option.
       Such a listing runs in the background: the list stays usable, and a
       navigation asked for meanwhile follows it.
+    - showOnlyHighlightedVisible: a check box in the toolbar (its text:
+      showOnlyHighlightedText) lists only the highlighted entries (highlightedPaths)
+      while it is checked (showOnlyHighlighted).
+    - showFolderSizes: the Size column of a folder shows the total of its files
+      (the server sums them, field folderSizes of GetFileSystemEntries; slow for a
+      large tree).
 */
 
 Dialog {
@@ -73,6 +79,20 @@ Dialog {
 	// Short label shown after the name of a highlighted entry (e.g. "New"); empty
 	// shows a dot instead.
 	property string highlightText: ""
+	// A check box in the toolbar switching showOnlyHighlighted. Default false: no check box.
+	property bool showOnlyHighlightedVisible: false
+	// Text of the check box of showOnlyHighlighted (e.g. "Show only new versions").
+	property string showOnlyHighlightedText: qsTr("Show only highlighted")
+	// Text of the empty listing while showOnlyHighlighted is set (e.g. "No new versions").
+	property string showOnlyHighlightedEmptyText: qsTr("No highlighted items")
+	// Only the highlighted entries are listed, with the way to them (the folders holding
+	// them) and what lies inside them; the other entries are hidden. Set by the check box
+	// (showOnlyHighlightedVisible). Default false: every entry is listed.
+	property bool showOnlyHighlighted: false
+	// The Size column of a folder shows the total size of its files, subfolders included
+	// (the server sums them, without following links). Default false: a folder has no
+	// size, as in a file manager - the sum is slow for a large tree.
+	property bool showFolderSizes: false
 	// The open folder is listed again when the server reports a change of it. Default
 	// false: the listing changes only by navigation and Refresh.
 	property bool watchChanges: false
@@ -240,8 +260,11 @@ Dialog {
 		return (size / (1024 * 1024 * 1024 * 1024)).toFixed(1) + " TB"
 	}
 
-	// Type-aware wrapper: containers have no size of their own.
+	// Type-aware wrapper: containers have no size of their own, except a folder
+	// whose size the server summed (showFolderSizes).
 	function formatSize(sizeValue, entryType){
+		if (root.showFolderSizes && entryType === FileSystemEntryTypeEnum.s_dir)
+			return root.formatBytes(sizeValue)
 		if (root.isDirectoryEntry(entryType))
 			return ""
 		return root.formatBytes(sizeValue)
@@ -349,6 +372,39 @@ Dialog {
 				return true
 		}
 		return false
+	}
+
+	// Whether an entry is listed under showOnlyHighlighted: a highlighted entry, a
+	// folder holding one, or an entry inside one.
+	function isShownByHighlightFilter(path){
+		if (!root.showOnlyHighlighted)
+			return true
+		var paths = root.highlightedPaths
+		if (!paths || !paths.length)
+			return false
+		for (var i = 0; i < paths.length; i++){
+			if (root.isPathWithin(path, paths[i]) || root.isPathWithin(paths[i], path))
+				return true
+		}
+		return false
+	}
+
+	// The listing is filtered anew (showOnlyHighlighted / highlightedPaths changed).
+	function refreshHighlightFilter(){
+		if (!root.__hasLoaded)
+			return
+		if (root.isLoading){
+			// Re-query once the in-flight listing finishes so the change is not lost.
+			root.__pendingFilterRefresh = true
+			return
+		}
+		root.browse(root.currentPath, false)
+	}
+
+	onShowOnlyHighlightedChanged: root.refreshHighlightFilter()
+	onHighlightedPathsChanged: {
+		if (root.showOnlyHighlighted)
+			root.refreshHighlightFilter()
 	}
 
 	// Row for a selected path, or null if it is not on the current page (e.g.
@@ -592,6 +648,7 @@ Dialog {
 		getEntriesInput.m_extensionFilter = root.extensionFilter
 		getEntriesInput.m_sortBy = root.sortByToSdl()
 		getEntriesInput.m_sortAscending = root.sortAscending
+		getEntriesInput.m_folderSizes = root.showFolderSizes
 	}
 
 	// ─── Loading ────────────────────────────────────────────────────────────
@@ -909,6 +966,10 @@ Dialog {
 				}
 				var name = payload.m_entries.getData("m_name", i)
 				var path = payload.m_entries.getData("m_path", i)
+				// Not highlighted (showOnlyHighlighted): hidden. Unlike a hidden file it says nothing
+				// of the entries after it, so the paging goes on.
+				if (!root.isShownByHighlightFilter(path))
+					continue
 				var sizeValue = payload.m_entries.getData("m_size", i)
 				var lastModified = payload.m_entries.getData("m_lastModified", i)
 				// Drive-only; absent for every other entry kind.
@@ -1156,9 +1217,9 @@ Dialog {
 	// Explorer-style "N items" for the whole filtered/sorted folder (not just the
 	// page loaded so far - loaded-vs-total is a paging detail nobody needs to see).
 	function itemCountLabel(){
-		// totalCount counts the hidden files too: with showOnlyFolders the listed folders
-		// are counted instead ("+" while more of them may follow).
-		if (root.showOnlyFolders){
+		// totalCount counts the hidden entries too: with showOnlyFolders / showOnlyHighlighted
+		// the listed entries are counted instead ("+" while more of them may follow).
+		if (root.showOnlyFolders || root.showOnlyHighlighted){
 			if (!root.hasMore && entriesModel.count === 1)
 				return qsTr("1 item")
 			return qsTr("%1 items").arg(root.hasMore ? entriesModel.count + "+" : entriesModel.count)
@@ -1414,7 +1475,7 @@ Dialog {
 				Rectangle {
 					anchors.left: navButtons.right
 					anchors.leftMargin: Style.marginM
-					anchors.right: filterField.left
+					anchors.right: showOnlyHighlightedCheckBox.visible ? showOnlyHighlightedCheckBox.left : filterField.left
 					anchors.rightMargin: Style.marginM
 					anchors.verticalCenter: parent.verticalCenter
 					height: parent.height
@@ -1431,6 +1492,25 @@ Dialog {
 						color: Style.textColor
 						opacity: 0.9
 						font.pixelSize: Style.fontSizeM
+					}
+				}
+
+				// Only the highlighted entries are listed (showOnlyHighlighted)
+				CheckBox {
+					id: showOnlyHighlightedCheckBox
+
+					objectName: "ShowOnlyHighlightedCheckBox"
+
+					anchors.right: filterField.left
+					anchors.rightMargin: Style.marginM
+					anchors.verticalCenter: parent.verticalCenter
+
+					visible: root.showOnlyHighlightedVisible
+					text: root.showOnlyHighlightedText
+					checkState: root.showOnlyHighlighted ? Qt.Checked : Qt.Unchecked
+
+					onCheckStateChanged: {
+						root.showOnlyHighlighted = showOnlyHighlightedCheckBox.checkState === Qt.Checked
 					}
 				}
 
@@ -1901,6 +1981,12 @@ Dialog {
 						&& !root.showOnlyFolders
 						&& root.errorText === ""
 					readonly property bool filterEmpty: emptyState.nameFilterEmpty
+					// No highlighted entry in the folder (showOnlyHighlighted)
+					readonly property bool highlightEmpty: !emptyState.loadFailed
+						&& !emptyState.nameFilterEmpty
+						&& entriesModel.count === 0
+						&& root.showOnlyHighlighted
+						&& root.errorText === ""
 
 					anchors.centerIn: parent
 					width: Math.min(parent.width - 2 * Style.marginXL, Style.sizeHintM)
@@ -1912,8 +1998,9 @@ Dialog {
 						horizontalAlignment: Text.AlignHCenter
 						text: emptyState.loadFailed ? qsTr("Can't load this location")
 							: (emptyState.nameFilterEmpty ? qsTr("No matching items")
-								: (emptyState.extensionEmpty ? qsTr("No files of the allowed types")
-									: (root.showOnlyFolders ? qsTr("This folder has no subfolders") : qsTr("This folder is empty"))))
+								: (emptyState.highlightEmpty ? root.showOnlyHighlightedEmptyText
+									: (emptyState.extensionEmpty ? qsTr("No files of the allowed types")
+										: (root.showOnlyFolders ? qsTr("This folder has no subfolders") : qsTr("This folder is empty")))))
 						color: Style.textColor
 						font.pixelSize: Style.fontSizeL
 						opacity: 0.8
@@ -1928,9 +2015,11 @@ Dialog {
 							? root.errorText
 							: (emptyState.nameFilterEmpty
 								? qsTr("Try a different filter, or clear it to see all items")
-								: (emptyState.extensionEmpty
-									? root.extensionFilterHint()
-									: (root.canGoUp ? qsTr("Go up or pick another location") : qsTr("Pick another location"))))
+								: (emptyState.highlightEmpty && root.showOnlyHighlightedVisible
+									? qsTr("Clear \"%1\" to see all items").arg(root.showOnlyHighlightedText)
+									: (emptyState.extensionEmpty
+										? root.extensionFilterHint()
+										: (root.canGoUp ? qsTr("Go up or pick another location") : qsTr("Pick another location")))))
 						color: Style.textColor
 						font.pixelSize: Style.fontSizeS
 						opacity: 0.5

@@ -11,6 +11,8 @@ class CWebSocketCredentialsTest: public QObject
 
 private slots:
 	void RegistrationWithoutChange();
+	void AcknowledgementFollowsTheDialect_data();
+	void AcknowledgementFollowsTheDialect();
 	void RefusedCredentialsAreNotRegistered_data();
 	void RefusedCredentialsAreNotRegistered();
 	void RegistrationRollback_data();
@@ -53,6 +55,8 @@ private slots:
 	void ReconnectInvalidatesCacheAndRechecksAccess();
 	void ForwardedRefusalKeepsItsCode();
 	void SharedBridgeSubscriptionsDeliverOnceAndStopAtLastRelease();
+	void EndedForChangedAccessStartsAgainAtOnce_data();
+	void EndedForChangedAccessStartsAgainAtOnce();
 	void ForwardedHttpRefusal_data();
 	void ForwardedHttpRefusal();
 };

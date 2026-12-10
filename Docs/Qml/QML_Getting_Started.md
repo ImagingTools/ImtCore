@@ -35,9 +35,8 @@ ImtCore/
 │   └── ...                       ← Domain-Module
 ├── Tools/
 │   └── JQML/                     ← Web-Compiler
-│       ├── v1/                   ← PureQML
-│       ├── v2/                   ← JQML2 (mit 3D)
-│       └── v3/                   ← JQ (aktuell)
+│       ├── v4/                   ← JQML 4 (Standard)
+│       └── v5/                   ← JQML 5
 └── Impl/
     └── ImtControlsGallery/       ← Demo-Applikation
 ```

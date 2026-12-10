@@ -49,6 +49,11 @@ I_EXPORT_COMPONENT(
 		"Changing assistant action of the example: change the status of a task",
 		"Assistant Demo Action Task Status");
 
+I_EXPORT_COMPONENT(
+		GalleryGqlContextCreator,
+		"GraphQL context creator of the gallery, every request is made by the built-in administrator",
+		"Gallery GraphQL Context Creator");
+
 
 } // namespace ControlsGalleryGqlPck
 
