@@ -4,10 +4,9 @@
 
 // ACF includes
 #include <istd/CChangeNotifier.h>
-#include <istd/TSingleFactory.h>
 
 // ImtCore includes
-#include <imtbase/COperationDescription.h>
+#include <imtbase/COperationChanges.h>
 
 
 namespace imtbase
@@ -19,8 +18,7 @@ namespace imtbase
 COperationContext::COperationContext()
 	:m_tenantType(TT_ORGANIZATION)
 {
-	typedef istd::TSingleFactory<istd::IChangeable, imtbase::COperationDescription> FactoryOperationDescriptionImpl;
-	m_changesCollection.RegisterFactory<FactoryOperationDescriptionImpl>("OperationInfo");
+	COperationChanges::PrepareCollection(m_changesCollection);
 }
 
 

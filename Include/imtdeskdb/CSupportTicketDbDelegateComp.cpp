@@ -642,15 +642,6 @@ QByteArray CSupportTicketDbDelegateComp::CreateDeleteObjectsQuery(
 }
 
 
-QByteArray CSupportTicketDbDelegateComp::CreateDeleteObjectSetQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const iprm::IParamsSet* /*paramsPtr*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
 QByteArray CSupportTicketDbDelegateComp::CreateRenameObjectQuery(
 		const imtbase::IObjectCollection& /*collection*/,
 		const QByteArray& objectId,

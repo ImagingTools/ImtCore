@@ -117,58 +117,6 @@ QByteArray CAttachmentDbDelegateComp::CreateUpdateObjectQuery(
 }
 
 
-QByteArray CAttachmentDbDelegateComp::CreateDeleteObjectsQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArrayList& objectIds,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	if (objectIds.isEmpty()){
-		return QByteArray();
-	}
-
-	QString idsStr;
-	for (int i = 0; i < objectIds.size(); ++i){
-		if (i > 0) idsStr += ", ";
-		QString escaped = QString::fromUtf8(objectIds[i]);
-		escaped.replace('\'', "''");
-		idsStr += QStringLiteral("'%1'").arg(escaped);
-	}
-
-	return QStringLiteral(R"(DELETE FROM "%1" WHERE "Id" IN (%2);)")
-		.arg(QString::fromUtf8(GetTableName()), idsStr)
-		.toUtf8();
-}
-
-
-QByteArray CAttachmentDbDelegateComp::CreateDeleteObjectSetQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const iprm::IParamsSet* /*paramsPtr*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
-QByteArray CAttachmentDbDelegateComp::CreateRenameObjectQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArray& /*objectId*/,
-		const QString& /*newObjectName*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
-QByteArray CAttachmentDbDelegateComp::CreateDescriptionObjectQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArray& /*objectId*/,
-		const QString& /*description*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
 void CAttachmentDbDelegateComp::OnComponentCreated()
 {
 	BaseClass::OnComponentCreated();

@@ -18,6 +18,7 @@
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtcol/CObjectIdFilter.h>
 #include <imtauth/ISession.h>
+#include <imtauth/SecurityAudit.h>
 #include <imtauth/imtauth.h>
 
 
@@ -178,6 +179,9 @@ bool CJwtSessionControllerComp::RefreshToken(
 								"CJwtSessionControllerComp");
 		if (!RemoveSession(sessionId)){
 			SendWarningMessage(0, QStringLiteral("Unable to remove expired session '%1'").arg(sessionId), "CJwtSessionControllerComp");
+		}
+		else{
+			ReportSessionEnded(*sessionInfoPtr, SessionEndReasons::s_expired);
 		}
 
 		return false;
@@ -493,6 +497,7 @@ bool CJwtSessionControllerComp::ReplayRotatedToken(const QByteArray& refreshToke
 		return false;
 	}
 	SendWarningMessage(0, QStringLiteral("Refresh token reuse: session removed"), "CJwtSessionControllerComp");
+	ReportSessionEnded(*sessionInfoPtr, SessionEndReasons::s_refreshTokenReuse);
 	for (auto iter = m_rotatedTokens.begin(); iter != m_rotatedTokens.end(); ){
 		iter = (iter->sessionId == rotated.sessionId) ? m_rotatedTokens.erase(iter) : std::next(iter);
 	}
@@ -529,6 +534,20 @@ void CJwtSessionControllerComp::RememberRotatedToken(const QByteArray& refreshTo
 QByteArray CJwtSessionControllerComp::GetTokenHash(const QByteArray& refreshToken)
 {
 	return QCryptographicHash::hash(refreshToken, QCryptographicHash::Sha256);
+}
+
+
+void CJwtSessionControllerComp::ReportSessionEnded(const ISession& session, const QString& reason) const
+{
+	// No actor: the server ends the session, not a user
+	ReportSecurityEvent(
+				m_securityAuditLogCompPtr.GetPtr(),
+				SecurityAuditEvents::s_sessionEnded,
+				ISecurityAuditLog::O_SUCCESS,
+				QByteArray(),
+				session.GetUserId(),
+				reason,
+				session.GetProductId());
 }
 
 
