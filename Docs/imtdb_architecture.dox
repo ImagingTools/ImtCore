@@ -462,9 +462,10 @@ For audit trail functionality:
 @subsection imtdb_schema_document_indexes Unique Indexes of Document Tables
 
 A document table (CSqlDatabaseDocumentDelegateCompBase) keeps one row per revision of a document; the current one
-is \c Active. A new revision deactivates the rows of the document and inserts the new \c Active row. On PostgreSQL
-with READ COMMITTED two concurrent writers of one document would both succeed and leave two \c Active rows, so every
-document table has two unique indexes (imtdb::DocumentTableIndexes):
+is \c Active. A new revision deactivates the current row of the document (\c Active or \c Disabled) and inserts the
+new \c Active row; the \c InActive rows of the history are not written again. On PostgreSQL with READ COMMITTED two
+concurrent writers of one document would both succeed and leave two \c Active rows, so every document table has two
+unique indexes (imtdb::DocumentTableIndexes):
 
 - \c <Table>DocumentRevisionUniqueIndex on \c DocumentId and the revision number of \c RevisionInfo;
 - \c <Table>ActiveDocumentUniqueIndex on \c DocumentId where \c State is \c Active.
@@ -479,6 +480,28 @@ The second of two concurrent writers is refused by an index and its write fails.
 recognizes the refusal by the index name and reports it through imtbase::IObjectCollection::GetLastOperationStatus()
 as \c OS_CONFLICT; callers answer with imtbase::GetWriteFailureMessage(), so the user reloads the document instead
 of having the first change overwritten silently.
+
+How two concurrent writers of one document meet on PostgreSQL:
+
+- The first writer deactivates the current row and so locks it until its transaction ends. The second writer waits
+  for that lock in its own \c UPDATE.
+- When the first one commits, the \c UPDATE of the second finds the row \c InActive and changes nothing; the new row of
+  the first one is not visible to that statement. Its \c INSERT then meets the committed \c Active row in
+  \c <Table>ActiveDocumentUniqueIndex and is refused (SQLSTATE 23505). If the first one rolls back, the second goes on.
+- Only the current row is locked. A writer that set all rows of the document \c InActive locked the whole history,
+  row by row; two writers took these locks in different order and one of them was aborted with a deadlock
+  (SQLSTATE 40P01), which is reported as an ordinary failure, not as \c OS_CONFLICT. With 20 threads saving three
+  documents, about every tenth save failed so. RestoreRevision deactivates the same way.
+
+On SQLite the writers of the database run one after another (\c busy_timeout), so there is no conflict there.
+
+The indexes guard the rule "at most one \c Active row per document"; they are not an optimistic lock:
+
+- A save that starts after the other one has committed is not refused, even if it was made from the older state of
+  the document; the later save wins. To refuse it, the writer would have to state the revision it changed.
+- A removal (\c Active to \c Disabled) that waits for a concurrent save finds no \c Active row afterwards and removes
+  nothing, although it succeeds; a save that waits for a concurrent removal makes the removed document current again.
+  Neither adds a second \c Active row, so neither is refused.
 
 @subsection imtdb_schema_hierarchy Hierarchical Tables
 
