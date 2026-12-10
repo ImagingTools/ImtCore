@@ -2,7 +2,9 @@ name: GitHub Build
 
 # Self-contained Windows and Linux builds of Acf, AcfSln, IAcf and ImtCore on GitHub-hosted runners, then the ImtCore tests.
 # A branch of the same name in Acf, AcfSln or IAcf is built instead of their main.
-# Builds of main fill the compiler cache that pull requests start from.
+# The compiler cache is one archive per platform: builds of main save it, pull requests and the merge queue
+# only restore the latest one of main. A run started by hand saves it too, to fill the cache of its branch. Thousands of separate cache entries were partly refused by GitHub
+# under parallel builds, and every pull request filled the shared cache limit with its own copies.
 # Draft pull requests are not built: the build starts when the pull request is marked ready for review,
 # or by hand with "Run workflow" on the branch of a draft.
 # In the merge queue the upstream repositories are always taken from their main: the queue merges into main,
@@ -20,9 +22,10 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request cancels its older build. Builds of main are not cancelled: each one saves the cache.
 concurrency:
   group: github-build-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   windows:
@@ -31,7 +34,9 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 300
     env:
-      SCCACHE_GHA_ENABLED: 'true'
+      SCCACHE_DIR: ${{ github.workspace }}/sccache-cache
+      SCCACHE_CACHE_SIZE: 8G
+      SAVE_COMPILER_CACHE: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch' }}
       QT_VERSION: '6.8.1'
       ZLIB_VERSION: '1.2.13'
       # LFS files are fetched later, only the Windows Release ones and through a cache: LFS bandwidth is billed.
@@ -137,6 +142,13 @@ jobs:
           modules: qt5compat qtwebsockets qtpositioning qtlocation qtshadertools
           cache: true
 
+      - name: Restore the compiler cache
+        uses: actions/cache/restore@v4
+        with:
+          path: sccache-cache
+          key: sccache-windows-${{ github.sha }}
+          restore-keys: sccache-windows-
+
       - name: Set up sccache
         uses: mozilla-actions/sccache-action@v0.0.9
 
@@ -214,7 +226,17 @@ jobs:
       - name: sccache statistics
         if: always()
         shell: pwsh
-        run: sccache --show-stats
+        # Stopping the server writes out what it still holds before the cache is saved
+        run: |
+          sccache --show-stats
+          sccache --stop-server
+
+      - name: Save the compiler cache
+        if: always() && env.SAVE_COMPILER_CACHE == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: sccache-cache
+          key: sccache-windows-${{ github.sha }}
 
       - name: Run ImtCore tests
         timeout-minutes: 60
@@ -235,7 +257,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     env:
-      SCCACHE_GHA_ENABLED: 'true'
+      SCCACHE_DIR: ${{ github.workspace }}/sccache-cache
+      SCCACHE_CACHE_SIZE: 8G
+      SAVE_COMPILER_CACHE: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch' }}
       # The Qt of the TeamCity Linux agent
       QT_VERSION: '6.11.1'
       # LFS files are fetched later, only the Linux Release ones and through a cache: LFS bandwidth is billed.
@@ -333,6 +357,13 @@ jobs:
           modules: qt5compat qtwebsockets qtpositioning qtlocation qtshadertools
           cache: true
 
+      - name: Restore the compiler cache
+        uses: actions/cache/restore@v4
+        with:
+          path: sccache-cache
+          key: sccache-linux-${{ github.sha }}
+          restore-keys: sccache-linux-
+
       - name: Set up sccache
         uses: mozilla-actions/sccache-action@v0.0.9
 
@@ -367,7 +398,17 @@ jobs:
 
       - name: sccache statistics
         if: always()
-        run: sccache --show-stats
+        # Stopping the server writes out what it still holds before the cache is saved
+        run: |
+          sccache --show-stats
+          sccache --stop-server
+
+      - name: Save the compiler cache
+        if: always() && env.SAVE_COMPILER_CACHE == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: sccache-cache
+          key: sccache-linux-${{ github.sha }}
 
       - name: Run ImtCore tests
         timeout-minutes: 60
