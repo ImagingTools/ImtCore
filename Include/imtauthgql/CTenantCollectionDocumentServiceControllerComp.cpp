@@ -105,7 +105,8 @@ CDM::CDocumentOperationStatus CTenantCollectionDocumentServiceControllerComp::On
 {
 	QByteArray tenantId;
 	const auto& arguments = saveDocumentRequest.GetRequestedArguments();
-	if (arguments.input.has_value() && arguments.input->documentId){
+	// A document not open in the workspace of the request is refused by the base class as an invalid ID
+	if (arguments.input.has_value() && arguments.input->documentId && IsDocumentOpened(GetUserId(gqlRequest), *arguments.input->documentId)){
 		const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
 		const QByteArray sessionTenantId = (contextPtr != nullptr) ? contextPtr->GetTenantId() : QByteArray();
 		tenantId = GetCollectionObjectId(GetUserId(gqlRequest), *arguments.input->documentId);

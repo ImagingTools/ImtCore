@@ -828,6 +828,23 @@ bool CCollectionDocumentServiceControllerComp::IsDocumentReadOnly(const QByteArr
 }
 
 
+bool CCollectionDocumentServiceControllerComp::IsDocumentOpened(const QByteArray& userId, const QByteArray& documentId) const
+{
+	if (!m_documentManagerCompPtr.IsValid()){
+		return false;
+	}
+
+	const imtdoc::IDocumentService::DocumentList documentList = m_documentManagerCompPtr->GetOpenedDocumentList(userId);
+	for (const imtdoc::IDocumentService::DocumentListItem& documentItem : documentList){
+		if (documentItem.documentId == documentId){
+			return true;
+		}
+	}
+
+	return false;
+}
+
+
 QByteArray CCollectionDocumentServiceControllerComp::GetCollectionObjectId(const QByteArray& userId, const QByteArray& documentId) const
 {
 	if (!m_documentManagerCompPtr.IsValid()){
