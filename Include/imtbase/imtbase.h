@@ -11,6 +11,9 @@
 #include <QtCore/QString>
 #include <QtCore/QUuid>
 
+// ACF includes
+#include <iprm/IParamsSet.h>
+
 
 namespace iqt
 {
@@ -24,6 +27,9 @@ namespace iqt
 */
 namespace imtbase
 {
+
+
+class IObjectCollection;
 
 /**
 	\brief This is a similar implementation from the Guidelines Support Library (GSL), which is used deliberately for explicit type narrowing. 
@@ -66,6 +72,12 @@ static const inline QByteArray s_requestIdHeaderId = QByteArrayLiteral("X-Reques
 */
 QString TranslateAttributeText(const iqt::ITranslationManager* translationManagerPtr, const QString& text, const QByteArray& languageId);
 
+/**
+	The message of a failed write to \a collection for its caller: a concurrent change of the same object
+	(IObjectCollection::OS_CONFLICT) has its own message, every other failure gets \a failureMessage.
+*/
+QString GetWriteFailureMessage(const IObjectCollection& collection, const QString& failureMessage);
+
 
 inline bool isValidUuid(const QByteArray& value)
 {
@@ -87,6 +99,19 @@ inline bool isValidUuid(const QByteArray& value)
 
 	const QUuid uuid(idText);
 	return !uuid.isNull();
+}
+
+
+/**
+	Tells whether \a paramsSet holds the parameter \a paramId of another type than \a Interface. A selection that cannot apply
+	such a parameter is not made, instead of being made without it.
+*/
+template<class Interface>
+bool HasParameterOfAnotherType(const iprm::IParamsSet& paramsSet, const QByteArray& paramId)
+{
+	const iser::ISerializable* parameterPtr = paramsSet.GetParameter(paramId);
+
+	return parameterPtr != nullptr && dynamic_cast<const Interface*>(parameterPtr) == nullptr;
 }
 
 

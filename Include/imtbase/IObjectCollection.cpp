@@ -15,6 +15,12 @@ IHierarchicalStructure* IObjectCollection::GetCollectionStructure() const
 }
 
 
+IObjectCollection::OperationStatus IObjectCollection::GetLastOperationStatus() const
+{
+	return OS_UNKNOWN;
+}
+
+
 } // namespace imtbase
 
 

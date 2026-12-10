@@ -77,6 +77,7 @@ const { RowLayout } = require('./QtQuick/Layouts/RowLayout')
 const { ColumnLayout } = require('./QtQuick/Layouts/ColumnLayout')
 const { GridLayout } = require('./QtQuick/Layouts/GridLayout')
 const { StackLayout } = require('./QtQuick/Layouts/StackLayout')
+const { FlexboxLayout } = require('./QtQuick/Layouts/FlexboxLayout')
 const { LayoutItemProxy } = require('./QtQuick/Layouts/LayoutItemProxy')
 const { Window } = require('./QtQuick/Window/Window')
 const { FileDialog } = require('./QtQuick/Dialogs/FileDialog')
@@ -498,7 +499,7 @@ const JQ = {
         MultiEffect: require('./QtQuick/Effects').MultiEffect, ShaderEffectSource: require('./QtQuick/Effects').ShaderEffectSource,
         ...(({ SortFilterProxyModel, ValueFilter, FunctionFilter, RoleSorter, StringSorter, FunctionSorter }) => ({ SortFilterProxyModel, ValueFilter, FunctionFilter, RoleSorter, StringSorter, FunctionSorter }))(require('./QtQml/Models/SortFilterProxyModel')),
         Translate: require('./QtQuick/Transform').Translate, Scale: require('./QtQuick/Transform').Scale, Rotation: require('./QtQuick/Transform').Rotation, Matrix4x4: require('./QtQuick/Transform').Matrix4x4,
-        LayoutAttached, RowLayout, ColumnLayout, GridLayout, StackLayout, LayoutItemProxy,
+        LayoutAttached, RowLayout, ColumnLayout, GridLayout, StackLayout, LayoutItemProxy, FlexboxLayout,
         Window, FileDialog, FolderDialog, Settings, WebSocket: QmlWebSocket, DropShadow, TestCase, SignalSpy,
         BaseClass, BaseModel, TreeItemModel, GqlModel, GqlRequest, FileIO, Process, RemoteFileController, NavigationHistory,
         // the Locale of QML: Locale.ShortFormat, the type of Qt.locale()

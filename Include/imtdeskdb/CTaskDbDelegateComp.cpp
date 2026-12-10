@@ -71,7 +71,7 @@ QByteArray CTaskDbDelegateComp::GetSelectionQuery(
 		return baseQuery;
 	}
 
-	iprm::TParamsPtr<imtauth::IUserGroupFilter> groupFilterParamPtr(paramsPtr, "GroupFilter");
+	iprm::TParamsPtr<imtauth::IUserGroupFilter> groupFilterParamPtr(paramsPtr, "GroupFilter", false);
 	if (!groupFilterParamPtr.IsValid()){
 		return baseQuery;
 	}
@@ -247,15 +247,6 @@ QByteArray CTaskDbDelegateComp::CreateDeleteObjectsQuery(
 				"DELETE FROM \"TaskWatchers\" WHERE \"TaskId\" IN (%1);\n"
 				"DELETE FROM \"Tasks\" WHERE \"Id\" IN (%1);")
 				.arg(idList).toUtf8();
-}
-
-
-QByteArray CTaskDbDelegateComp::CreateDeleteObjectSetQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const iprm::IParamsSet* /*paramsPtr*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
 }
 
 

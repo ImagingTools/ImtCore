@@ -177,13 +177,15 @@ public:
 		Returns \c false if the directory or any of the groups could not be read completely or the reading was cancelled.
 		The optional progress function is called before the search and after each read group, the reading is cancelled if it returns \c false.
 		It is called in the reading thread.
+		If \c errorTextPtr is given, it receives the reason of a failure (step, ADSI path, filter, HRESULT and LDAP error), it is cleared on success.
 	*/
 	static bool ReadLdapGroups(
 				const QString& nameFilter,
 				const QString& baseDn,
 				LdapGroups& groups,
 				const ReadingProgressFunction& progressFunction = ReadingProgressFunction(),
-				const QByteArrayList& additionalSids = QByteArrayList());
+				const QByteArrayList& additionalSids = QByteArrayList(),
+				QString* errorTextPtr = nullptr);
 
 	/**
 		Create the tree of the groups matching the name filter in depth-first order, the groups of a level are sorted by name.
@@ -196,8 +198,9 @@ public:
 		Read the enabled users of the domain of the base DN being direct members of the given groups (see LdapGroup::dn).
 		Only the members of the groups are queried (see GetUserSearchFilters), users without membership in any of the groups are not returned.
 		Returns \c false if the directory or any of the users could not be read completely.
+		If \c errorTextPtr is given, it receives the reason of a failure, it is cleared on success.
 	*/
-	static bool ReadLdapUsers(const QString& baseDn, const LdapGroups& groups, LdapUsers& users);
+	static bool ReadLdapUsers(const QString& baseDn, const LdapGroups& groups, LdapUsers& users, QString* errorTextPtr = nullptr);
 
 	/**
 		Get the LDAP groups mirrored by the synchronization: the groups matching the name filter and the groups with an existing mirror in the user group collection.
@@ -216,8 +219,9 @@ public:
 	/**
 		Read the snapshot of the synchronization: the groups matching the current name filter and the existing mirrors (see GetStoredLdapGroupSids).
 		If a mirror has no SID yet all groups are read once, the SIDs are stored by the next synchronization.
+		If \c errorTextPtr is given, it receives the reason of a failure (see ReadLdapGroups).
 	*/
-	bool ReadSynchronizedLdapGroups(LdapGroups& groups) const;
+	bool ReadSynchronizedLdapGroups(LdapGroups& groups, QString* errorTextPtr = nullptr) const;
 
 	/**
 		Apply the given complete snapshot of the LDAP groups to the internal group collection.

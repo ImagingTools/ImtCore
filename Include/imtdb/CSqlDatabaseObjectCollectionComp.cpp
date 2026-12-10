@@ -16,9 +16,12 @@
 
 // ImtCore includes
 #include <imtbase/CComplexCollectionFilter.h>
+#include <imtbase/COperationChanges.h>
 #include <imtbase/IRevisionController.h>
 #include <imtbase/CParamsSetJoiner.h>
+#include <imtcol/IDocumentCollectionFilter.h>
 #include <imtdb/CSqlDatabaseObjectCollectionIterator.h>
+#include <imtdb/DocumentTableIndexes.h>
 #include <imtdb/imtdb.h>
 
 
@@ -102,6 +105,14 @@ const imtbase::ICollectionDataController* CSqlDatabaseObjectCollectionComp::GetD
 }
 
 
+imtbase::IObjectCollection::OperationStatus CSqlDatabaseObjectCollectionComp::GetLastOperationStatus() const
+{
+	QMutexLocker locker(&m_operationStatusesMutex);
+
+	return m_operationStatuses.value(QThread::currentThreadId(), OS_UNKNOWN);
+}
+
+
 int CSqlDatabaseObjectCollectionComp::GetOperationFlags(const QByteArray& /*objectId*/) const
 {
 	return OF_ALL;
@@ -118,6 +129,8 @@ QByteArray CSqlDatabaseObjectCollectionComp::InsertNewObject(
 			const idoc::IDocumentMetaInfo* collectionItemMetaInfoPtr,
 			const imtbase::IOperationContext* operationContextPtr)
 {
+	SetLastOperationStatus(OS_FAILED);
+
 	if (!m_objectDelegateCompPtr.IsValid()){
 		return nullptr;
 	}
@@ -132,6 +145,9 @@ QByteArray CSqlDatabaseObjectCollectionComp::InsertNewObject(
 
 		return QByteArray();
 	}
+
+	imtbase::COperationContext generatedContext;
+	operationContextPtr = PrepareOperationContext(QByteArrayLiteral("Create"), objectId, defaultValuePtr, operationContextPtr, generatedContext);
 
 	imtdb::IDatabaseObjectDelegate::NewObjectQuery objectQuery = m_objectDelegateCompPtr->CreateNewObjectQuery(
 				typeId,
@@ -192,6 +208,8 @@ QByteArray CSqlDatabaseObjectCollectionComp::InsertNewObject(
 			}
 		}
 
+		SetLastOperationStatus(OS_OK);
+
 		return objectId;
 	}
 
@@ -201,6 +219,8 @@ QByteArray CSqlDatabaseObjectCollectionComp::InsertNewObject(
 
 bool CSqlDatabaseObjectCollectionComp::RemoveElements(const Ids& elementIds, const imtbase::IOperationContext* operationContextPtr)
 {
+	SetLastOperationStatus(OS_FAILED);
+
 	if (!m_objectDelegateCompPtr.IsValid()){
 		return false;
 	}
@@ -225,6 +245,8 @@ bool CSqlDatabaseObjectCollectionComp::RemoveElements(const Ids& elementIds, con
 	istd::CChangeNotifier changeNotifier(this, &changeSet);
 
 	if (ExecuteTransaction(query)){
+		SetLastOperationStatus(OS_OK);
+
 		return true;
 	}
 
@@ -238,6 +260,8 @@ bool CSqlDatabaseObjectCollectionComp::RemoveElementSet(
 			const iprm::IParamsSet* selectionParamsPtr,
 			const imtbase::IOperationContext* operationContextPtr)
 {
+	SetLastOperationStatus(OS_FAILED);
+
 	if (!m_objectDelegateCompPtr.IsValid()){
 		return false;
 	}
@@ -262,6 +286,8 @@ bool CSqlDatabaseObjectCollectionComp::RemoveElementSet(
 	istd::CChangeNotifier changeNotifier(this, &changeSet);
 
 	if (ExecuteTransaction(query)){
+		SetLastOperationStatus(OS_OK);
+
 		return true;
 	}
 
@@ -275,6 +301,8 @@ bool CSqlDatabaseObjectCollectionComp::RestoreObjects(
 			const Ids& objectIds,
 			const imtbase::IOperationContext* operationContextPtr)
 {
+	SetLastOperationStatus(OS_FAILED);
+
 	if (!m_objectDelegateCompPtr.IsValid()){
 		return false;
 	}
@@ -299,6 +327,8 @@ bool CSqlDatabaseObjectCollectionComp::RestoreObjects(
 	istd::CChangeNotifier changeNotifier(this, &changeSet);
 
 	if (ExecuteTransaction(query)){
+		SetLastOperationStatus(OS_OK);
+
 		return true;
 	}
 
@@ -312,6 +342,8 @@ bool CSqlDatabaseObjectCollectionComp::RestoreObjectSet(
 			const iprm::IParamsSet* selectionParamsPtr,
 			const imtbase::IOperationContext* operationContextPtr)
 {
+	SetLastOperationStatus(OS_FAILED);
+
 	if (!m_objectDelegateCompPtr.IsValid()){
 		return false;
 	}
@@ -336,6 +368,8 @@ bool CSqlDatabaseObjectCollectionComp::RestoreObjectSet(
 	istd::CChangeNotifier changeNotifier(this, &changeSet);
 
 	if (ExecuteTransaction(query)){
+		SetLastOperationStatus(OS_OK);
+
 		return true;
 	}
 
@@ -397,9 +431,14 @@ bool CSqlDatabaseObjectCollectionComp::SetObjectData(
 			CompatibilityMode /*mode*/,
 			const imtbase::IOperationContext* operationContextPtr)
 {
+	SetLastOperationStatus(OS_FAILED);
+
 	if (!m_objectDelegateCompPtr.IsValid()){
 		return false;
 	}
+
+	imtbase::COperationContext generatedContext;
+	operationContextPtr = PrepareOperationContext(QByteArrayLiteral("Update"), objectId, &object, operationContextPtr, generatedContext);
 
 	auto objectQuery = m_objectDelegateCompPtr->CreateUpdateObjectQueryWithParameters(*this, objectId, object, operationContextPtr);
 	if (objectQuery.query.isEmpty()){
@@ -421,6 +460,8 @@ bool CSqlDatabaseObjectCollectionComp::SetObjectData(
 										? ExecuteTransaction(objectQuery.query)
 										: ExecuteTransaction(objectQuery.query, objectQuery.bindValues);
 	if (transactionSuccess){
+		SetLastOperationStatus(OS_OK);
+
 		return true;
 	}
 
@@ -539,6 +580,12 @@ int CSqlDatabaseObjectCollectionComp::GetElementsCount(const iprm::IParamsSet* s
 		return 0;
 	}
 
+	if (!IsSelectionMade(selectionParamPtr)){
+		SendErrorMessage(0, "The collection makes no set operation of the selection", "Database collection");
+
+		return 0;
+	}
+
 	QByteArray countQuery = m_objectDelegateCompPtr->GetCountQuery(selectionParamPtr);
 	if (!countQuery.isEmpty()){
 		QSqlError sqlError;
@@ -570,6 +617,14 @@ imtbase::ICollectionInfo::Ids CSqlDatabaseObjectCollectionComp::GetElementIds(
 	Ids retVal;
 
 	if (m_objectDelegateCompPtr.IsValid() && m_dbEngineCompPtr.IsValid()){
+		if (!IsSelectionMade(selectionParamsPtr)){
+			if (logPtr != nullptr){
+				logPtr->AddMessage(ilog::IMessageConsumer::MessagePtr(new ilog::CMessage(istd::IInformationProvider::IC_ERROR, 0, QStringLiteral("The collection makes no set operation of the selection."), "CSqlDatabaseObjectCollectionComp")));
+			}
+
+			return Ids();
+		}
+
 		QByteArray objectSelectionQuery = m_objectDelegateCompPtr->GetSelectionQuery(QByteArray(), offset, count, selectionParamsPtr);
 		if (objectSelectionQuery.isEmpty()){
 			// No rows asked for, or a delegate that lists nothing unfiltered, is an empty selection; a filter it cannot express is a failed read
@@ -621,7 +676,7 @@ imtbase::IObjectCollectionIterator* CSqlDatabaseObjectCollectionComp::CreateObje
 			int count,
 			const iprm::IParamsSet* selectionParamsPtr) const
 {
-	if (!m_objectDelegateCompPtr.IsValid() || !m_dbEngineCompPtr.IsValid()){
+	if (!m_objectDelegateCompPtr.IsValid() || !m_dbEngineCompPtr.IsValid() || !IsSelectionMade(selectionParamsPtr)){
 		return nullptr;
 	}
 
@@ -949,7 +1004,7 @@ bool CSqlDatabaseObjectCollectionComp::ExecuteTransaction(const QByteArray& sqlQ
 			singleQuery = singleQuery.replace('\b', ';');
 			m_dbEngineCompPtr->ExecSqlQuery(singleQuery.toUtf8(), &error);
 			if (error.type() != QSqlError::NoError){
-				SendErrorMessage(0, error.text(), "Database collection");
+				ReportExecutionError(error, singleQuery.toUtf8());
 
 				qDebug() << "SQL-error: " << singleQuery;
 
@@ -994,7 +1049,7 @@ bool CSqlDatabaseObjectCollectionComp::ExecuteTransaction(const QByteArray& sqlQ
 	m_dbEngineCompPtr->ExecSqlQuery(sqlQuery, bindValues, &error);
 
 	if (error.type() != QSqlError::NoError){
-		SendErrorMessage(0, error.text(), "Database collection");
+		ReportExecutionError(error, sqlQuery);
 		qDebug() << "SQL-error: " << sqlQuery;
 
 		if (AreInternalTransactionsEnabled()){
@@ -1013,6 +1068,34 @@ bool CSqlDatabaseObjectCollectionComp::ExecuteTransaction(const QByteArray& sqlQ
 	}
 
 	return true;
+}
+
+
+void CSqlDatabaseObjectCollectionComp::SetLastOperationStatus(OperationStatus status) const
+{
+	QMutexLocker locker(&m_operationStatusesMutex);
+
+	m_operationStatuses[QThread::currentThreadId()] = status;
+}
+
+
+void CSqlDatabaseObjectCollectionComp::ReportExecutionError(const QSqlError& error, const QByteArray& sqlQuery) const
+{
+	QString tableName = DocumentTableIndexes::GetWriteConflictTable(error, QString::fromUtf8(sqlQuery));
+	if (tableName.isEmpty() && m_objectDelegateCompPtr.IsValid()){
+		const QString delegateTableName = QString::fromUtf8(m_objectDelegateCompPtr->GetTableName());
+		if (!delegateTableName.isEmpty() && DocumentTableIndexes::IsWriteConflict(error, delegateTableName)){
+			tableName = delegateTableName;
+		}
+	}
+	if (!tableName.isEmpty()){
+		SetLastOperationStatus(OS_CONFLICT);
+		SendWarningMessage(0, QStringLiteral("A concurrent change of the same document in the table '%1' was refused: %2").arg(tableName, error.text()), "Database collection");
+
+		return;
+	}
+
+	SendErrorMessage(0, error.text(), "Database collection");
 }
 
 
@@ -1094,6 +1177,73 @@ void CSqlDatabaseObjectCollectionComp::AddOperationContextToChangeSet(const imtb
 	changeSet.SetChangeInfo(
 				imtbase::IOperationContext::OPERATION_CONTEXT_INFO,
 				QVariant::fromValue<imtbase::IOperationContext::OperationContextInfo>(info));
+}
+
+
+const imtbase::IOperationContext* CSqlDatabaseObjectCollectionComp::PrepareOperationContext(
+			const QByteArray& operationTypeId,
+			const QByteArray& objectId,
+			const istd::IChangeable* objectPtr,
+			const imtbase::IOperationContext* operationContextPtr,
+			imtbase::COperationContext& generatedContext) const
+{
+	// Changes that the caller generated (a GraphQL controller, for example) are kept.
+	if (!m_documentChangeGeneratorCompPtr.IsValid() || imtbase::COperationChanges::HasChanges(operationContextPtr)){
+		return operationContextPtr;
+	}
+
+	if (operationContextPtr != nullptr){
+		generatedContext.SetOperationOwnerId(operationContextPtr->GetOperationOwnerId());
+		generatedContext.SetTenantId(operationContextPtr->GetTenantId(), operationContextPtr->GetTenantType());
+		generatedContext.SetOperationDescription(operationContextPtr->GetOperationDescription());
+	}
+
+	auto* changesPtr = dynamic_cast<imtbase::CObjectCollection*>(generatedContext.GetChangesCollection());
+	if (changesPtr == nullptr){
+		return operationContextPtr;
+	}
+
+	QString errorMessage;
+	if (!m_documentChangeGeneratorCompPtr->GenerateDocumentChanges(operationTypeId, objectId, objectPtr, *changesPtr, errorMessage, nullptr)){
+		SendWarningMessage(
+					0,
+					QStringLiteral("Changes of the object '%1' could not be generated: %2").arg(QString::fromUtf8(objectId), errorMessage),
+					"Database collection");
+	}
+
+	// The generator marks changes it could not determine, so the context is used in any case.
+	return &generatedContext;
+}
+
+
+bool CSqlDatabaseObjectCollectionComp::IsSelectionMade(const iprm::IParamsSet* selectionParamsPtr) const
+{
+	if (selectionParamsPtr == nullptr || selectionParamsPtr->GetParameter(imtcol::IDocumentCollectionFilter::SET_OPERATION_PARAM_ID) == nullptr){
+		return true;
+	}
+
+	iprm::TParamsPtr<imtcol::IDocumentCollectionFilter> setOperationFilterPtr(
+				selectionParamsPtr,
+				imtcol::IDocumentCollectionFilter::SET_OPERATION_PARAM_ID,
+				false);
+	if (!setOperationFilterPtr.IsValid()){
+		return false;
+	}
+
+	const imtcol::IDocumentCollectionFilter::DocumentStates operationStates = setOperationFilterPtr->GetDocumentStates();
+	if (operationStates.count() != 1){
+		return false;
+	}
+
+	// The query of the operation on all objects tells whether the delegate makes the operation.
+	if (operationStates.first() == imtcol::IDocumentCollectionFilter::DS_ACTIVE){
+		return !m_objectDelegateCompPtr->CreateDeleteObjectSetQuery(*this).isEmpty();
+	}
+
+	if (operationStates.first() == imtcol::IDocumentCollectionFilter::DS_DISABLED){
+		return !m_objectDelegateCompPtr->CreateRestoreObjectSetQuery(*this).isEmpty();
+	}
+	return false;
 }
 
 

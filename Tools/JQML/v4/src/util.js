@@ -214,11 +214,15 @@ export function toColor(value) {
 	return parseColor(value);
 }
 
-const hex2 = (v) => v.toString(16).toUpperCase().padStart(2, '0');
+const hex2 = (v) => v.toString(16).padStart(2, '0');
 
-// "#AARRGGBB", the form in which colors are returned to scripts.
+// The form in which colors are returned to scripts, as Qt names them: "#rrggbb" when opaque, "#aarrggbb" when not.
 export function colorToString(c) {
-	return `#${hex2(c.A)}${hex2(c.R)}${hex2(c.G)}${hex2(c.B)}`;
+	return colorName(c.R, c.G, c.B, c.A);
+}
+
+function colorName(r, g, b, a) {
+	return a === 255 ? `#${hex2(r)}${hex2(g)}${hex2(b)}` : `#${hex2(a)}${hex2(r)}${hex2(g)}${hex2(b)}`;
 }
 
 function hueToChannel(p, q, t) {
@@ -234,7 +238,7 @@ const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const byte = (v) => Math.round(clamp01(v) * 255);
 
 export function rgbaString(r, g, b, a = 1) {
-	return `#${hex2(byte(a))}${hex2(byte(r))}${hex2(byte(g))}${hex2(byte(b))}`;
+	return colorName(byte(r), byte(g), byte(b), byte(a));
 }
 
 export function hslaString(h, s, l, a = 1) {
@@ -247,6 +251,93 @@ export function hslaString(h, s, l, a = 1) {
 	const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
 	const p = 2 * l - q;
 	return rgbaString(hueToChannel(p, q, h + 1 / 3), hueToChannel(p, q, h), hueToChannel(p, q, h - 1 / 3), a);
+}
+
+// ----- Qt.lighter, Qt.darker, Qt.tint -----
+//
+// As QColor computes them, to the last bit: the channels are 16-bit (an 8-bit channel c is c * 257), the HSV conversions run in
+// float, and the result is written as Qt writes a color, "#rrggbb" or "#aarrggbb" when it is not opaque.
+
+const U16 = 65535;
+const f32 = Math.fround;
+const qRoundF = (x) => Math.floor(f32(x + 0.5));
+
+function qtColorName(r, g, b, a) {
+	const h = (v) => Math.round(v / 257).toString(16).padStart(2, '0');
+	return a === U16 ? `#${h(r)}${h(g)}${h(b)}` : `#${h(a)}${h(r)}${h(g)}${h(b)}`;
+}
+
+// QColor::toHsv: hue in 1/100 degree (65535 when there is none), saturation and value 0..65535.
+function toHsv16(r16, g16, b16) {
+	const r = f32(r16 / U16);
+	const g = f32(g16 / U16);
+	const b = f32(b16 / U16);
+	const max = Math.max(r, g, b);
+	const min = Math.min(r, g, b);
+	const delta = f32(max - min);
+	const value = qRoundF(f32(max * U16));
+	if (Math.abs(delta) <= 0.00001) return [U16, 0, value];
+	const saturation = qRoundF(f32(f32(delta / max) * U16));
+	let hue;
+	if (r === max) hue = f32((g - b) / delta);
+	else if (g === max) hue = f32(2 + f32((b - r) / delta));
+	else hue = f32(4 + f32((r - g) / delta));
+	hue = f32(hue * 60);
+	if (hue < 0) hue = f32(hue + 360);
+	return [qRoundF(f32(hue * 100)), saturation, value];
+}
+
+// QColor::toRgb of an HSV color: the 16-bit channels.
+function hsvToRgb16(hue, saturation, value) {
+	if (saturation === 0 || hue === U16) return [value, value, value];
+	const h = hue === 36000 ? 0 : f32(hue / 6000);
+	const s = f32(saturation / U16);
+	const v = f32(value / U16);
+	const i = Math.trunc(h);
+	const f = f32(h - i);
+	const p = f32(v * f32(1 - s));
+	let rgb;
+	if (i & 1) {
+		const q = f32(v * f32(1 - f32(s * f)));
+		rgb = i === 1 ? [q, v, p] : i === 3 ? [p, q, v] : [v, p, q];
+	} else {
+		const t = f32(v * f32(1 - f32(s * f32(1 - f))));
+		rgb = i === 0 ? [v, t, p] : i === 2 ? [p, v, t] : [t, p, v];
+	}
+	return rgb.map((x) => qRoundF(f32(x * U16)));
+}
+
+// QColor::lighter / darker with the factor in percent (Qt.lighter passes qRound(factor * 100)).
+function scaleValue16(c, factor, lighter) {
+	if (factor <= 0) return [c.R * 257, c.G * 257, c.B * 257];
+	if (factor < 100) return scaleValue16(c, Math.trunc(10000 / factor), !lighter);
+	const [hue, saturation, value] = toHsv16(c.R * 257, c.G * 257, c.B * 257);
+	if (!lighter) return hsvToRgb16(hue, saturation, Math.trunc((value * 100) / factor));
+	let s = saturation;
+	let v = Math.trunc((factor * value) / 100);
+	if (v > U16) {
+		s = Math.max(0, s - (v - U16));
+		v = U16;
+	}
+	return hsvToRgb16(hue, s, v);
+}
+
+// `Qt.lighter(color, factor)` (factor 1.5 by default) and `Qt.darker(color, factor)` (2 by default).
+export function scaleColorValue(value, factor, lighter) {
+	const c = parseColor(String(value));
+	const [r, g, b] = scaleValue16(c, Math.round(Number(factor) * 100), lighter);
+	return qtColorName(r, g, b, c.A * 257);
+}
+
+// `Qt.tint(base, tint)`: the tint drawn over the base with its alpha; an opaque tint replaces the base, a clear one leaves it.
+export function tintColor(base, tint) {
+	const b = parseColor(String(base));
+	const t = parseColor(String(tint));
+	if (t.A === 255) return qtColorName(t.R * 257, t.G * 257, t.B * 257, U16);
+	if (t.A === 0) return qtColorName(b.R * 257, b.G * 257, b.B * 257, b.A * 257);
+	const a = t.a;
+	const mix = (x, y) => qRoundF(f32((y * a + x * (1 - a)) * U16));
+	return qtColorName(mix(b.r, t.r), mix(b.g, t.g), mix(b.b, t.b), mix(b.a, 1));
 }
 
 // ----- Numbers -----

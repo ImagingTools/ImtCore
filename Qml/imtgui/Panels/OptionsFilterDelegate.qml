@@ -55,6 +55,26 @@ FilterDelegateBase {
 		id: internal
 		property bool delaySignal: false
 		property bool block: false
+		property bool retranslating: false
+	}
+
+	Component.onCompleted: {
+		filterDelegate.createOptions()
+	}
+
+	// The names are taken again in the new language; the options and the selection stay
+	LocalizationEvent {
+		onLocalizationChanged: {
+			internal.retranslating = true
+			filterDelegate.createOptions()
+			internal.retranslating = false
+
+			filterDelegate.updateMainText()
+		}
+	}
+
+	// Override to add the fixed options with createAndAddOption; called again on a language change
+	function createOptions(){
 	}
 
 	function setSelectedId(optionId, beQuiet){
@@ -146,6 +166,17 @@ FilterDelegateBase {
 	}
 
 	function createAndAddOption(id, name, description, enabled){
+		if (internal.retranslating){
+			let optionIndex = filterDelegate.getOptionIndex(id)
+			if (optionIndex >= 0){
+				let option = filterDelegate.selectionParam.m_constraints.m_options.get(optionIndex).item
+				option.m_name = name
+				option.m_description = description
+			}
+
+			return optionIndex >= 0
+		}
+
 		let optionObj = optionFactory.createObject(selectionParam)
 		optionObj.m_id = id
 		optionObj.m_name = name

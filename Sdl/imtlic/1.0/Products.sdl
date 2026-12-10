@@ -42,6 +42,7 @@ type ProductItem {
 	licenses: [LicenseData]
 	added: String
 	timeStamp: String
+	tags: [TagInfo]
 }
 
 type ProductsListPayload {

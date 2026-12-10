@@ -41,43 +41,7 @@ defineTest(copyFile) {
 	export(WEB_COMMAND)
 }
 
-defineTest(compyleWeb) {
-    buildwebdir = $$1
-	resname = $$2
-	dir = $$1/src
-	jqmldir = $(IMTCOREDIR)/Tools/JQML/v2
-	npmexe = npm
-
-    win32{
-	    dir ~= s,/,\\,g
-		jqmldir ~= s,/,\\,g
-
-        PATH += $(IMTCOREDIR)/3rdParty/nodejs
-		npmexe = $(IMTCOREDIR)/Tools/JQML/v2/jqml2compiler.bat
-		npmexe ~= s,/,\\,g
-	}
-
-WEB_COMMAND += && cd $$shell_quote($$buildwebdir) && $$npmexe  $$shell_quote($$dir)
-
-    copyFile($$buildwebdir/src/jqml.full.js, $$buildwebdir/Resources/jqml.$${resname}.js)
-
-    QRC_WEB_FILE = $${buildwebdir}/Resources/$${TARGET}JsWeb.qrc
-	QRC_CPP_WEB_FILE = $${buildwebdir}/Resources/qrc_$${TARGET}Web.cpp
-	win32:QRC_WEB_FILE ~= s,/,\\,g
-	win32:QRC_CPP_WEB_FILE ~= s,/,\\,g
-
-    win32{
-	    QMAKE_RCC = rcc.exe
-	}
-	else{
-	    QMAKE_RCC = rcc
-	}
-	WEB_COMMAND += && $$[QT_INSTALL_BINS]/$$QMAKE_RCC -name $${TARGET}Web $${QRC_WEB_FILE} -o $${QRC_CPP_WEB_FILE}
-
-	export(WEB_COMMAND)
-}
-
-#! Compiles web application with the JQML v3 compiler (QMake analog of jq_compile_web in Config/CMake/WebCompiler.cmake)
+#! Compiles web application with the JQML v4 compiler (QMake analog of jq_compile_web in Config/CMake/WebCompiler.cmake)
 #! QML sources are compiled directly from the directories listed in the JQML config file, so no copying of sources is needed.
 #! Generated resource: $$buildwebdir/Resources/qrc_$${TARGET}Web.cpp (Qt resource name: $${TARGET}Web)
 #! \param 1 buildwebdir		- web build directory
@@ -95,7 +59,7 @@ defineTest(jqCompileWeb) {
 	translationdirs = $$6
 
 	imtcoredir = $$(IMTCOREDIR)
-	jqmldir = $$imtcoredir/Tools/JQML/v3
+	jqmldir = $$imtcoredir/Tools/JQML/v4
 	jqmldistdir = $$jqmldir/dist
 	resourcesdir = $$buildwebdir/Resources
 	translationsqrcfile = $$resourcesdir/qmlTranslationsWeb.qrc

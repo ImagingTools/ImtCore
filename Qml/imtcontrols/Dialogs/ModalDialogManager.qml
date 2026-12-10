@@ -18,9 +18,11 @@ Item {
 	property var itemUuidList: []
 	
 	property var dialogCallback: ({})
+	// The application is paused (the connection is lost): the dialogs are hidden, not closed, and come back with the connection
+	property bool suspended: false
 	
 
-	// Dialogs are closed on a lost connection by ApplicationMain: Events is not visible from this singleton.
+	// Dialogs are hidden on a lost connection and closed on a logout by ApplicationMain: Events is not visible from this singleton.
 	Component.onDestruction: {
 		modalDialogModels.clear();
 	}
@@ -181,14 +183,17 @@ Item {
 		openDialog(warningDialog, {"message": message});
 	}
 	
-	function onServerConnectionError(){
-		for (let i = 0; i < modalDialogModels.count; i++){
-			let c = modalDialogModels.get(i).Component;
-			modalDialogModels.remove(i);
-			itemUuidList.splice(i,1);
+	function closeAllDialogs(){
+		while (modalDialogModels.count > 0){
+			let c = modalDialogModels.get(0).Component;
+			modalDialogModels.remove(0);
 			delete dialogCallback[c];
-			onServerConnectionError()
 		}
+		itemUuidList = []
+	}
+
+	function onServerConnectionError(){
+		closeAllDialogs()
 	}
 
 	/*!

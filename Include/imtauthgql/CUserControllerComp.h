@@ -3,6 +3,7 @@
 
 
 // Qt includes
+#include <QtCore/QAtomicInt>
 #include <QtCore/QHash>
 #include <QtCore/QMutex>
 
@@ -144,6 +145,9 @@ private:
 
 private:
 	imtauthgql::CUserRepresentationController m_userRepresentationController;
+
+	/// The missing superuser was reported (SetupRequired); cleared once a superuser is found
+	mutable QAtomicInt m_isSetupRequiredReported;
 };
 
 

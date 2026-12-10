@@ -131,13 +131,14 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
-        <Element Id="ContractChangesSubscriber" PackageId="ImtClientGqlPck" ComponentId="ModelSubscriber">
+        <Element Id="AccessChangesSubscriber" PackageId="ImtClientGqlPck" ComponentId="ModelSubscriber">
             <Data IsEnabled="true" Flags="1">
                 <AttributeInfoMap>
                     <AttributeInfo Id="Command" Type="Id[]" ExportId="">
                         <Data IsEnabled="true">
                             <Values>
                                 <Value>OnContractsChanged</Value>
+                                <Value>OnTenantsCollectionChanged</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>

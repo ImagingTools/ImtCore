@@ -30,6 +30,14 @@ private slots:
 	// Sign-in with an external account
 	void testBeginExternalLogin_RefusedWithoutAcceptance();
 	void testBeginExternalLogin_LinkNeedsNoAcceptance();
+
+	// GetSpaceAccess
+	void testGetSpaceAccess_OwnerCreatorAndMember();
+	void testGetSpaceAccess_NonmemberWithDelegatedAccess();
+	void testGetSpaceAccess_PersonalSpaceOwnership();
+	void testGetSpaceAccess_PersonalAccessToken();
+	void testGetSpaceAccess_FailedBindingRead();
+	void testGetSpaceAccess_FailedMembershipRead();
 };
 
 

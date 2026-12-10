@@ -17,10 +17,12 @@ class CSecurityAuditTest: public QObject
 
 private slots:
 	void testEventLine_Fields();
+	void testSeverity_FromEventAndOutcome();
 	void testSanitize_MasksSecrets();
 	void testFile_WritesLinesOwnerOnly();
 	void testFile_RotatesBySize();
 	void testOptOut_WritesNothing();
+	void testWithoutFile_ReportsToLogOnly();
 	void testUserChange_CreatedPasswordAndRights();
 	void testUserChange_RenewedHashIsNoPasswordChange();
 	void testSettings_ReportsChangedGroupsOnly();

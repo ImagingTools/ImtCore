@@ -330,7 +330,7 @@ RemoteCollectionView {
 			defaultFieldFilter.m_fieldId: "severity"
 			defaultFieldFilter.m_filterValueType: "Integer"
 
-			Component.onCompleted: {
+			function createOptions(){
 				// The values of istd::IInformationProvider::InformationCategory
 				createAndAddOption("1", qsTr("Information"), "", true)
 				createAndAddOption("2", qsTr("Warning"), "", true)

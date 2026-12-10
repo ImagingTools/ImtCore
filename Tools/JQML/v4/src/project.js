@@ -594,7 +594,20 @@ export class Project {
 
 	// The loaded document of a component type, or null. An inline component of the document (`component Name: Type { }`, also used in
 	// another inline component of it) comes first; `Other.Name` is the inline component Name of the type Other.
+	// The document of a type as a file names it. A document that was found is kept for the file and the name: the engine asks for it
+	// at every object it makes. One that was not found is looked for again (its file may be loaded later).
 	resolveType(type, fromFile) {
+		const cache = (this.typeCache ??= new Map());
+		let byType = cache.get(fromFile);
+		if (byType === undefined) cache.set(fromFile, (byType = new Map()));
+		const hit = byType.get(type);
+		if (hit !== undefined && this.docs.get(hit.path) === hit) return hit;
+		const doc = this.findType(type, fromFile);
+		if (doc !== null) byType.set(type, doc);
+		return doc;
+	}
+
+	findType(type, fromFile) {
 		const from = this.docs.get(fromFile);
 		const home = from !== undefined && from.owner !== undefined ? this.docs.get(from.owner) : from;
 		if (home !== undefined && !type.includes('.')) {

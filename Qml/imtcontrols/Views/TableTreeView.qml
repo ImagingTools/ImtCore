@@ -119,6 +119,7 @@ Table{
         Rectangle{
             id : topElement;
 
+            z: 20;
             height: parent.height;
             width: tableTreeView.widthDecoratorDynamic.getData("Width",0);
 
@@ -302,6 +303,13 @@ Table{
             tableTreeView.selectedIndex += counter;
         }
         tableTreeView.setContentWidth();
+
+        // The signals were blocked, so the list does not know about the new rows: it is refreshed once, at the same scroll position.
+        let contentY_ = tableTreeView.contentY;
+        tableTreeView.model.refresh();
+        if(index !== -1){
+            tableTreeView.contentY = contentY_;
+        }
 
         tableTreeView.inserted(index);
     }

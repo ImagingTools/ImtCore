@@ -3,11 +3,13 @@
 
 
 // ImtCore includes
+#include <imtauth/imtauth.h>
 #include <imtauth/IUserInfo.h>
 #include <imtbase/COperationContext.h>
 #include <imtgql/CGqlRequest.h>
 #include <imtgql/imtgql.h>
 #include <imtgql/IGqlContext.h>
+#include <imtservergql/imtservergql.h>
 
 
 /**
@@ -51,6 +53,20 @@ inline bool IsSuperuserRequest(const imtgql::CGqlRequest& gqlRequest)
 	const imtauth::IUserInfo* userInfoPtr = contextPtr->GetUserInfo();
 
 	return (userInfoPtr != nullptr) && userInfoPtr->IsAdmin();
+}
+
+
+/**
+	Whether the user of the request sees the tags of entities, e.g. the tags on the rows of a collection list.
+*/
+inline bool CanViewTags(const imtgql::IGqlContext* gqlContextPtr)
+{
+	const imtauth::IUserInfo* userInfoPtr = gqlContextPtr != nullptr ? gqlContextPtr->GetUserInfo() : nullptr;
+	if (userInfoPtr == nullptr){
+		return false;
+	}
+
+	return userInfoPtr->IsAdmin() || imtauth::HasPermission(imtservergql::GetUserPermissions(*gqlContextPtr), s_viewTagsPermission);
 }
 
 

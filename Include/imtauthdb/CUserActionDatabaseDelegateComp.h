@@ -21,7 +21,7 @@ public:
 
 protected:
 	// reimplemented (imtdb::CSqlDatabaseDocumentDelegateComp)
-	virtual QString CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const override;
+	virtual bool CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const override;
 	virtual QByteArray CreateJoinTablesQuery() const override;
 
 private:
@@ -30,5 +30,4 @@ private:
 
 
 } // namespace imtauthdb
-
 

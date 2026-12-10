@@ -3,10 +3,10 @@
 
 
 // ACF includes
-#include <iprm/ITextParam.h>
 #include <iprm/TParamsPtr.h>
 
 // ImtCore includes
+#include <imtbase/imtbase.h>
 #include <imtbase/CComplexCollectionFilterHelper.h>
 #include <imtauth/IUserInfo.h>
 #include <imtauth/IUserGroupFilter.h>
@@ -193,33 +193,17 @@ QByteArray CUserDatabaseDelegateComp::CreateDeleteObjectsQuery(
 }
 
 
-bool CUserDatabaseDelegateComp::CreateObjectFilterQuery(const iprm::IParamsSet& filterParams, QString& filterQuery) const
+bool CUserDatabaseDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
 {
-	iprm::TParamsPtr<iprm::ITextParam> systemIdParamPtr(&filterParams, "SystemId");
-	if (systemIdParamPtr.IsValid()){
-		QString systemId = systemIdParamPtr->GetText();
-
-		if (!filterQuery.isEmpty()){
-			filterQuery += " AND ";
-		}
-
-		filterQuery += QStringLiteral(R"((('%1' = '' AND NOT root."Document" ? 'SystemInfos') OR EXISTS (SELECT 1 FROM jsonb_array_elements(root."Document"->'SystemInfos') as s WHERE s->>'SystemId' = '%1')))").arg(SqlEncode(systemId));
-	}
-	else{
-		return BaseClass::CreateObjectFilterQuery(filterParams, filterQuery);
+	if (imtbase::HasParameterOfAnotherType<imtauth::IUserGroupFilter>(filterParams, QByteArrayLiteral("GroupFilter"))
+				|| imtbase::HasParameterOfAnotherType<imtcol::IDocumentIdFilter>(filterParams, s_roleFilterId))
+	{
+		return false;
 	}
 
-	return true;
-}
-
-
-QString CUserDatabaseDelegateComp::CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const
-{
 	const bool isSqlite = IsSQLite();
 
-	QStringList conditions;
-
-	iprm::TParamsPtr<imtauth::IUserGroupFilter> groupFilterParamPtr(&filterParams, QByteArrayLiteral("GroupFilter"));
+	iprm::TParamsPtr<imtauth::IUserGroupFilter> groupFilterParamPtr(&filterParams, QByteArrayLiteral("GroupFilter"), false);
 	if (groupFilterParamPtr.IsValid()){
 		QByteArrayList groupIds = groupFilterParamPtr->GetGroupIds();
 		if (groupIds.isEmpty()){
@@ -242,7 +226,7 @@ QString CUserDatabaseDelegateComp::CreateAdditionalFiltersQuery(const iprm::IPar
 		conditions << CreateProductRolesContainAnyQuery(isSqlite, roleIds);
 	}
 
-	return conditions.join(QStringLiteral(" AND "));
+	return true;
 }
 
 
@@ -267,10 +251,10 @@ QByteArray CUserDatabaseDelegateComp::CreateJoinTablesQuery() const
 		return QByteArray();
 	}
 
+	// One row per user (primary key), so the join cannot repeat a user
 	return QByteArray(R"(
-			LEFT JOIN "UserConnections" AS conn
-				ON conn."DocumentId" = root."DocumentId"
-				AND conn."State" = 'Active'
+			LEFT JOIN "UserLastConnections" AS conn
+				ON conn."UserId" = root."DocumentId"::text
 	)");
 }
 
@@ -282,7 +266,7 @@ QByteArray CUserDatabaseDelegateComp::GetCustomColumnsQuery() const
 	}
 
 	return QByteArray(R"(
-			conn."Document"->>'LastConnection' as "LastConnection"
+			conn."LastConnection" as "LastConnection"
 	)");
 }
 
@@ -443,5 +427,4 @@ QString CUserDatabaseDelegateComp::CreateJsonExtractSql(
 
 
 } // namespace imtauthdb
-
 
