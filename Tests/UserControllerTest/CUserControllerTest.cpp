@@ -24,13 +24,19 @@
 #include <imtauth/CCredentialControllerComp.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauth/CUserInfoComp.h>
+#include <imtauth/CSessionInfo.h>
+#include <imtauth/ISession.h>
 #include <imtauth/CTenantInfo.h>
 #include <imtauth/CTenantInvitation.h>
 #include <imtauth/ITenantManager.h>
 #include <imtauth/CUserVerification.h>
 #include <imtauth/CUserVerificationControllerComp.h>
 #include <imtauth/IPasswordHashStore.h>
+#include <imtauth/ISecurityAuditLog.h>
+#include <imtauth/SecurityAudit.h>
 #include <imtauth/IUserVerificationCodeSender.h>
+#include <imtauth/UserIdentifiers.h>
+#include <imtauth/imtauth.h>
 #include <imtauthgql/CUserCollectionControllerComp.h>
 #include <imtauthgql/CUserControllerComp.h>
 #include <imtcrypt/CMD5HashCalculator.h>
@@ -123,21 +129,30 @@ public:
 			}
 
 			const imtauth::IUserInfo* userInfoPtr = dynamic_cast<const imtauth::IUserInfo*>(dataPtr.GetPtr());
-			bool isMatch = userInfoPtr != nullptr;
-			for (const imtbase::IComplexCollectionFilter::FieldFilter& fieldFilter : complexFilterPtr->GetFilterExpression().fieldFilters){
+			const imtauth::ISession* sessionPtr = dynamic_cast<const imtauth::ISession*>(dataPtr.GetPtr());
+			const imtbase::IComplexCollectionFilter::FilterExpression expression = complexFilterPtr->GetFilterExpression();
+			const bool isAnyField = expression.logicalOperation == imtbase::IComplexCollectionFilter::LO_OR;
+			bool isMatch = !isAnyField && (userInfoPtr != nullptr || sessionPtr != nullptr);
+			for (const imtbase::IComplexCollectionFilter::FieldFilter& fieldFilter : expression.fieldFilters){
 				const QString filterValue = fieldFilter.filterValue.toString();
-				if (fieldFilter.fieldId == "Id"){
-					isMatch = isMatch && QString::fromUtf8(userInfoPtr->GetId()) == filterValue;
+				bool isFieldMatch = false;
+				if (userInfoPtr != nullptr && fieldFilter.fieldId == "Id"){
+					isFieldMatch = QString::fromUtf8(userInfoPtr->GetId()) == filterValue;
 				}
-				else if (fieldFilter.fieldId == "Mail"){
-					isMatch = isMatch && userInfoPtr->GetMail() == filterValue;
+				else if (userInfoPtr != nullptr && fieldFilter.fieldId == "Mail"){
+					isFieldMatch = userInfoPtr->GetMail() == filterValue;
 				}
-				else if (fieldFilter.fieldId == "PasswordHash"){
-					isMatch = isMatch && QString::fromUtf8(userInfoPtr->GetPasswordHash()) == filterValue;
+				else if (userInfoPtr != nullptr && fieldFilter.fieldId == imtauth::UserIdentifiers::s_mailKeyColumn){
+					isFieldMatch = imtauth::UserIdentifiers::CreateMailKey(userInfoPtr->GetMail()) == filterValue;
 				}
-				else{
-					isMatch = false;
+				else if (userInfoPtr != nullptr && fieldFilter.fieldId == "PasswordHash"){
+					isFieldMatch = QString::fromUtf8(userInfoPtr->GetPasswordHash()) == filterValue;
 				}
+				else if (sessionPtr != nullptr && fieldFilter.fieldId == "UserId"){
+					isFieldMatch = QString::fromUtf8(sessionPtr->GetUserId()) == filterValue;
+				}
+
+				isMatch = isAnyField ? (isMatch || isFieldMatch) : (isMatch && isFieldMatch);
 			}
 
 			if (isMatch){
@@ -170,6 +185,10 @@ protected:
 	{
 		if (typeId == "UserVerification"){
 			return new imtauth::CIdentifiableUserVerificationInfo;
+		}
+
+		if (typeId == "Session"){
+			return new imtauth::CSessionInfo;
 		}
 
 		return new imtauth::CIdentifiableUserInfo;
@@ -213,6 +232,39 @@ public:
 /**
 	The controller with its request handlers callable from the test.
 */
+// Keeps the reported security events
+class CRecordingAuditLogComp:
+			public icomp::CComponentBase,
+			virtual public imtauth::ISecurityAuditLog
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CRecordingAuditLogComp);
+		I_REGISTER_INTERFACE(imtauth::ISecurityAuditLog);
+	I_END_COMPONENT;
+
+	virtual void ReportSecurityEvent(const Event& event) const override
+	{
+		m_events.append(event);
+	}
+
+	QList<Event> EventsOf(const QByteArray& eventId) const
+	{
+		QList<Event> retVal;
+		for (const Event& event : m_events){
+			if (event.eventId == eventId){
+				retVal.append(event);
+			}
+		}
+
+		return retVal;
+	}
+
+	mutable QList<Event> m_events;
+};
+
+
 class CTestUserControllerComp: public imtauthgql::CUserControllerComp
 {
 public:
@@ -226,6 +278,10 @@ public:
 	using BaseClass::OnCheckEmailCode;
 	using BaseClass::OnCheckEmail;
 	using BaseClass::OnGetUserObjectId;
+	using BaseClass::OnRegisterUser;
+	using BaseClass::OnConfirmRegistration;
+	using BaseClass::OnCheckSuperuserExists;
+	using BaseClass::OnCreateSuperuser;
 };
 
 
@@ -558,6 +614,16 @@ public:
 		controller->SetRef("CredentialController", credentials);
 		controller->SetFactory("UserFactory", &userFactory);
 		controller->SetRef("UserVerificationCodeSender", codeSender);
+
+		sessions->InitComponent();
+		registrationCodeSender->InitComponent();
+		noticeSender->InitComponent();
+		controller->SetRef("SessionCollection", sessions);
+		controller->SetRef("RegistrationCodeSender", registrationCodeSender);
+		controller->SetRef("RegistrationNoticeSender", noticeSender);
+		audit->InitComponent();
+		controller->SetRef("SecurityAuditLog", audit);
+
 		controller->InitComponent();
 	}
 
@@ -722,6 +788,73 @@ public:
 		return codeSender->m_sentCount;
 	}
 
+	QByteArray AddSession(const QByteArray& userObjectId)
+	{
+		const QByteArray sessionId = NewId();
+
+		imtauth::CSessionInfo session;
+		session.SetUserId(userObjectId);
+		session.SetToken(sessionId);
+
+		sessions->InsertNewObject("Session", QString(), QString(), &session, sessionId);
+
+		return sessionId;
+	}
+
+	bool HasSession(const QByteArray& sessionId)
+	{
+		return sessions->GetElementIds().contains(sessionId);
+	}
+
+	sdl::V1_0::imtauth::CRegisterUserPayload Register(const QByteArray& login, const QString& mail, const QString& password, QString& errorMessage)
+	{
+		imtgql::CGqlParamObject userData;
+		userData.InsertParam("username", QVariant(login));
+		userData.InsertParam("name", QVariant(QString::fromUtf8(login)));
+		userData.InsertParam("email", QVariant(mail));
+		userData.InsertParam("password", QVariant(password));
+
+		imtgql::CGqlParamObject input;
+		input.InsertParam("userData", userData);
+		input.InsertParam("productId", QVariant(QByteArrayLiteral("Puma")));
+
+		imtgql::CGqlRequest request;
+		SetupRequest(request, "RegisterUser", input);
+
+		const sdl::V1_0::imtauth::CRegisterUserGqlRequest registerRequest(request, false);
+
+		return controller->OnRegisterUser(registerRequest, request, errorMessage);
+	}
+
+	sdl::V1_0::imtauth::CConfirmRegistrationPayload ConfirmRegistration(const QByteArray& registrationId, const QString& code)
+	{
+		imtgql::CGqlParamObject input;
+		input.InsertParam("registrationId", QVariant(registrationId));
+		input.InsertParam("code", QVariant(code));
+
+		imtgql::CGqlRequest request;
+		SetupRequest(request, "ConfirmRegistration", input);
+
+		QString errorMessage;
+		const sdl::V1_0::imtauth::CConfirmRegistrationGqlRequest confirmRequest(request, false);
+
+		return controller->OnConfirmRegistration(confirmRequest, request, errorMessage);
+	}
+
+	int CountUsers(const QByteArray& login)
+	{
+		int retVal = 0;
+		for (const QByteArray& objectId : users->GetElementIds()){
+			imtbase::IObjectCollection::DataPtr dataPtr;
+			const imtauth::IUserInfo* userInfoPtr = StoredUser(objectId, dataPtr);
+			if (userInfoPtr != nullptr && userInfoPtr->GetId() == login){
+				++retVal;
+			}
+		}
+
+		return retVal;
+	}
+
 	static QString WrongCode(const QString& code)
 	{
 		return code == QStringLiteral("000000") ? QStringLiteral("111111") : QStringLiteral("000000");
@@ -736,7 +869,38 @@ public:
 	icomp::TSimSharedComponentPtr<CTestUserCollectionComp> verifications;
 	icomp::TSimSharedComponentPtr<imtauth::CUserVerificationControllerComp> verification;
 	icomp::TSimComponentsFactory<imtauth::CUserInfoComp> userFactory;
+	icomp::TSimSharedComponentPtr<CTestUserCollectionComp> sessions;
+	icomp::TSimSharedComponentPtr<CTestCodeSenderComp> registrationCodeSender;
+	icomp::TSimSharedComponentPtr<CTestCodeSenderComp> noticeSender;
 	icomp::TSimSharedComponentPtr<CTestUserControllerComp> controller;
+	icomp::TSimSharedComponentPtr<CRecordingAuditLogComp> audit;
+
+	sdl::V1_0::imtauth::ExistsStatus CheckSuperuserExists()
+	{
+		imtgql::CGqlParamObject input;
+		imtgql::CGqlRequest request;
+		SetupRequest(request, "CheckSuperuserExists", input);
+		QString errorMessage;
+		const sdl::V1_0::imtauth::CCheckSuperuserExistsGqlRequest checkRequest(request, false);
+		const sdl::V1_0::imtauth::CCheckSuperuserPayload payload = controller->OnCheckSuperuserExists(checkRequest, request, errorMessage);
+
+		return payload.status.has_value() ? *payload.status : sdl::V1_0::imtauth::ExistsStatus::UNKNOWN;
+	}
+
+	bool CreateSuperuser(const QString& mail, const QString& password)
+	{
+		imtgql::CGqlParamObject input;
+		input.InsertParam("name", QVariant(QStringLiteral("Administrator")));
+		input.InsertParam("mail", QVariant(mail));
+		input.InsertParam("password", QVariant(password));
+		imtgql::CGqlRequest request;
+		SetupRequest(request, "CreateSuperuser", input);
+		QString errorMessage;
+		const sdl::V1_0::imtauth::CCreateSuperuserGqlRequest createRequest(request, false);
+		const sdl::V1_0::imtauth::CCreateSuperuserPayload payload = controller->OnCreateSuperuser(createRequest, request, errorMessage);
+
+		return payload.success.has_value() && *payload.success;
+	}
 
 private:
 	void SetupRequest(
@@ -1241,6 +1405,158 @@ void CUserControllerTest::testGetUserObjectId_AnonymousGetsNothing()
 }
 
 
+// Limits of the codes of an account
+
+void CUserControllerTest::testVerification_CodesPerWindowAreLimited()
+{
+	CFixture fixture;
+	const QByteArray userId = NewId();
+
+	for (int i = 0; i < 5; ++i){
+		QVERIFY(fixture.verification->GenerateVerificationData(userId));
+	}
+	QVERIFY(!fixture.verification->GenerateVerificationData(userId));
+
+	// The limit is per account
+	QVERIFY(fixture.verification->GenerateVerificationData(NewId()));
+}
+
+
+void CUserControllerTest::testRecovery_WrongCodesAreNotResetByANewCode()
+{
+	CFixture fixture;
+	fixture.AddUser("alice", "Old_Pass_1");
+
+	// Every code is removed after 5 wrong ones, the 10 wrong ones of the window stay counted
+	for (int round = 0; round < 2; ++round){
+		QVERIFY(*fixture.SendEmailCode("alice").success);
+		const QString code = fixture.SentCode("alice");
+		for (int i = 0; i < 5; ++i){
+			QVERIFY(!fixture.ChangePassword("alice", QString(), "Hijacked_1", CFixture::WrongCode(code)).success);
+		}
+	}
+	QCOMPARE(fixture.SentCount(), 2);
+
+	// The answer stays the same, no code is sent
+	QVERIFY(*fixture.SendEmailCode("alice").success);
+	QCOMPARE(fixture.SentCount(), 2);
+	QVERIFY(fixture.HasPassword("alice", "Old_Pass_1"));
+}
+
+
+// Sessions after a password change
+
+void CUserControllerTest::testPasswordReset_RemovesTheSessionsOfTheUser()
+{
+	CFixture fixture;
+	const QByteArray aliceId = fixture.AddUser("alice", "Old_Pass_1");
+	const QByteArray bobId = fixture.AddUser("bob", "Bob_Pass_1");
+	const QByteArray aliceSession1 = fixture.AddSession(aliceId);
+	const QByteArray aliceSession2 = fixture.AddSession(aliceId);
+	const QByteArray bobSession = fixture.AddSession(bobId);
+
+	CAdminUserInfo admin;
+	admin.SetId("su");
+	QVERIFY(fixture.ChangePassword("alice", QString(), "Reset_Pass_1", QString(), &admin).success);
+
+	QVERIFY(!fixture.HasSession(aliceSession1));
+	QVERIFY(!fixture.HasSession(aliceSession2));
+	QVERIFY(fixture.HasSession(bobSession));
+}
+
+
+void CUserControllerTest::testRecovery_RemovesTheSessionsOfTheUser()
+{
+	CFixture fixture;
+	const QByteArray aliceId = fixture.AddUser("alice", "Old_Pass_1");
+	const QByteArray aliceSession = fixture.AddSession(aliceId);
+
+	QVERIFY(*fixture.SendEmailCode("alice").success);
+	QVERIFY(fixture.ChangePassword("alice", QString(), "Recovered_1", fixture.SentCode("alice")).success);
+
+	QVERIFY(!fixture.HasSession(aliceSession));
+}
+
+
+void CUserControllerTest::testFailedPasswordChange_KeepsTheSessions()
+{
+	CFixture fixture;
+	const QByteArray aliceId = fixture.AddUser("alice", "Old_Pass_1");
+	const QByteArray aliceSession = fixture.AddSession(aliceId);
+
+	QVERIFY(!fixture.ChangePassword("alice", "Wrong_Pass_1", "New_Pass_2").success);
+
+	QVERIFY(fixture.HasSession(aliceSession));
+}
+
+
+// Self-registration with a confirmed e-mail
+
+void CUserControllerTest::testRegistration_CreatesTheUserOnlyWithTheCode()
+{
+	CFixture fixture;
+	const QString mail = CFixture::Mail("carol");
+
+	QString errorMessage;
+	const sdl::V1_0::imtauth::CRegisterUserPayload payload = fixture.Register("carol", mail, "Carol_Pass_1", errorMessage);
+	QVERIFY2(errorMessage.isEmpty(), qPrintable(errorMessage));
+	QVERIFY(payload.registrationId.has_value() && !payload.registrationId->isEmpty());
+	QCOMPARE(fixture.CountUsers("carol"), 0);
+
+	const QString code = QString::fromUtf8(fixture.registrationCodeSender->m_codes.value(mail));
+	QVERIFY(!code.isEmpty());
+	QCOMPARE(fixture.noticeSender->m_sentCount, 0);
+
+	QVERIFY(!*fixture.ConfirmRegistration(*payload.registrationId, CFixture::WrongCode(code)).success);
+	QCOMPARE(fixture.CountUsers("carol"), 0);
+
+	const sdl::V1_0::imtauth::CConfirmRegistrationPayload confirmed = fixture.ConfirmRegistration(*payload.registrationId, code);
+	QVERIFY(*confirmed.success);
+	QCOMPARE(fixture.CountUsers("carol"), 1);
+	QVERIFY(fixture.HasPassword("carol", "Carol_Pass_1"));
+
+	// The code works once
+	QVERIFY(!*fixture.ConfirmRegistration(*payload.registrationId, code).success);
+	QCOMPARE(fixture.CountUsers("carol"), 1);
+}
+
+
+void CUserControllerTest::testRegistration_EmailInUseAnswersLikeAFreeOne()
+{
+	CFixture fixture;
+	fixture.AddUser("alice", "Old_Pass_1");
+	const QString takenMail = CFixture::Mail("alice");
+
+	QString takenError;
+	const sdl::V1_0::imtauth::CRegisterUserPayload taken = fixture.Register("mallory", takenMail, "Mallory_Pass_1", takenError);
+	QString freeError;
+	const sdl::V1_0::imtauth::CRegisterUserPayload freePayload = fixture.Register("dave", CFixture::Mail("dave"), "Dave_Pass_1", freeError);
+
+	QCOMPARE(takenError, freeError);
+	QCOMPARE(taken.id.has_value(), freePayload.id.has_value());
+	QVERIFY(taken.registrationId.has_value() && !taken.registrationId->isEmpty());
+	QVERIFY(!taken.message.has_value());
+
+	// The owner of the e-mail is told, the registering one gets no code
+	QVERIFY(!fixture.registrationCodeSender->m_codes.contains(takenMail));
+	QCOMPARE(fixture.noticeSender->m_sentCount, 1);
+
+	for (const QByteArray& code : {QByteArrayLiteral("000000"), QByteArrayLiteral("111111")}){
+		QVERIFY(!*fixture.ConfirmRegistration(*taken.registrationId, QString::fromUtf8(code)).success);
+	}
+	QCOMPARE(fixture.CountUsers("mallory"), 0);
+}
+
+
+void CUserControllerTest::testRegistration_UnknownRegistrationIsRefused()
+{
+	CFixture fixture;
+
+	QVERIFY(!*fixture.ConfirmRegistration(NewId(), "123456").success);
+	QVERIFY(!*fixture.ConfirmRegistration(QByteArray(), "123456").success);
+}
+
+
 void CUserControllerTest::testRemoveUsers_RemovesTheInvitationsTheySent()
 {
 	CRemovalFixture fixture;
@@ -1320,6 +1636,52 @@ void CUserControllerTest::testRemoveUsers_RefusedWhenTheirOrganizationsCannotBeR
 
 	// The creator who does not own the organization is removed
 	QVERIFY2(fixture.RemoveUsers({userId}, errorMessage), qPrintable(errorMessage));
+}
+
+
+void CUserControllerTest::testSetup_MissingSuperuserIsReportedOnce()
+{
+	CFixture fixture;
+	namespace Events = imtauth::SecurityAuditEvents;
+
+	// Every client asks at its start; the missing superuser is one event, a warning
+	QCOMPARE(fixture.CheckSuperuserExists(), sdl::V1_0::imtauth::ExistsStatus::NOT_EXISTS);
+	QCOMPARE(fixture.CheckSuperuserExists(), sdl::V1_0::imtauth::ExistsStatus::NOT_EXISTS);
+	const QList<imtauth::ISecurityAuditLog::Event> required = fixture.audit->EventsOf(Events::s_setupRequired);
+	QCOMPARE(required.size(), 1);
+	QCOMPARE(required[0].subjectId, imtauth::s_superuserLogin);
+	QCOMPARE(imtauth::GetSecurityEventSeverity(required[0]), imtauth::ISecurityAuditLog::S_WARNING);
+
+	QVERIFY(fixture.CreateSuperuser(QStringLiteral("admin@test.local"), QStringLiteral("Super_Pass_1")));
+	QCOMPARE(fixture.CheckSuperuserExists(), sdl::V1_0::imtauth::ExistsStatus::EXISTS);
+	QCOMPARE(fixture.audit->EventsOf(Events::s_setupRequired).size(), 1);
+}
+
+
+void CUserControllerTest::testSetup_RefusedSuperuserCreationIsReported()
+{
+	CFixture fixture;
+	namespace Events = imtauth::SecurityAuditEvents;
+
+	// Refused input: a failure that names the reason, never the password or the e-mail
+	QVERIFY(!fixture.CreateSuperuser(QStringLiteral("admin@test.local"), QString()));
+	QList<imtauth::ISecurityAuditLog::Event> refused = fixture.audit->EventsOf(Events::s_superuserSetup);
+	QCOMPARE(refused.size(), 1);
+	QCOMPARE(refused[0].outcome, imtauth::ISecurityAuditLog::O_FAILURE);
+	QVERIFY(refused[0].actorId.isEmpty());
+	QVERIFY(!refused[0].details.contains(QStringLiteral("admin@test.local")));
+
+	// The superuser itself is a created user, as before
+	QVERIFY(fixture.CreateSuperuser(QStringLiteral("admin@test.local"), QStringLiteral("Super_Pass_1")));
+	QCOMPARE(fixture.audit->EventsOf(Events::s_userCreated).size(), 1);
+	QCOMPARE(fixture.audit->EventsOf(Events::s_superuserSetup).size(), 1);
+
+	// A second attempt on a server that is set up is refused and recorded
+	QVERIFY(!fixture.CreateSuperuser(QStringLiteral("other@test.local"), QStringLiteral("Other_Pass_1")));
+	refused = fixture.audit->EventsOf(Events::s_superuserSetup);
+	QCOMPARE(refused.size(), 2);
+	QCOMPARE(refused[1].details, QStringLiteral("Superuser already exists"));
+	QCOMPARE(fixture.CountUsers(imtauth::s_superuserLogin), 1);
 }
 
 

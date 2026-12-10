@@ -363,6 +363,21 @@ Item {
 				partyRoleView.roleData.pairedRoleId = pairedModel.idAt(pairedCB.currentIndex)
 			}
 
+			// The form holds the data, so the requirements live with the page
+			PageRequirement {
+				pageView: multiPageView
+				pageId: "General"
+				name: qsTr("Name")
+				isMissing: nameInput.text.trim() === ""
+			}
+
+			PageRequirement {
+				pageView: multiPageView
+				pageId: "General"
+				name: qsTr("Role of a party or in a link")
+				isMissing: !partySwitch.checked && !linkSwitch.checked
+			}
+
 			ChoiceModel {
 				id: pairedModel
 			}

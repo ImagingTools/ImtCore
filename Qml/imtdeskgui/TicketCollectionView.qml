@@ -23,8 +23,8 @@ RemoteCollectionView {
 	documentCollectionFilter: null
 
 	// The assignees are users of the authorization server of the desk. A product whose tickets are kept
-	// by a central desk (its Support page) works with another one, so they are shown only where enabled.
-	property bool showAssignees: false
+	// by a central desk (its Support page) works with another one and turns them off.
+	property bool showAssignees: true
 
 	// Start and due dates belong to the work on a ticket (tasks), not to the customer request itself.
 	// They are shown only where tickets still stand in for tasks (the desk itself).
@@ -351,7 +351,7 @@ RemoteCollectionView {
 			defaultFieldFilter.m_fieldId: "Status"
 			defaultFieldFilter.m_filterValueType: "Integer"
 
-			Component.onCompleted: {
+			function createOptions(){
 				createAndAddOption("0", qsTr("Open"), "", true)
 				createAndAddOption("1", qsTr("Closed"), "", true)
 			}
@@ -365,7 +365,7 @@ RemoteCollectionView {
 			defaultFieldFilter.m_fieldId: "Priority"
 			defaultFieldFilter.m_filterValueType: "Integer"
 
-			Component.onCompleted: {
+			function createOptions(){
 				createAndAddOption("0", qsTr("Low"), "", true)
 				createAndAddOption("1", qsTr("Medium"), "", true)
 				createAndAddOption("2", qsTr("High"), "", true)

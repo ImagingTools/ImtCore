@@ -59,7 +59,7 @@ QtObject {
 		? stateManager.tenantData.m_currentUserId === stateManager.tenantData.m_ownerId
 		: false
 
-	// The server decides who edits the permission scope: only the creator, the owner reads it
+	// The server decides who edits the permission scope: the creator, the superuser and the owner of a sub-organization
 	readonly property bool canEditTenantPermissions: stateManager.isNewTenant
 		|| (stateManager.tenantData ? stateManager.tenantData.m_canEditTenantPermissions === true : false)
 
@@ -166,7 +166,7 @@ QtObject {
 		var date = new Date(value)
 		if (isNaN(date.getTime()))
 			return value
-		return date.toLocaleDateString()
+		return Qt.formatDateTime(date, "dd.MM.yyyy")
 	}
 
 	function displayNameOrId(name, id) {

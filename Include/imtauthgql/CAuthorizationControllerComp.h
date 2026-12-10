@@ -82,8 +82,15 @@ protected:
 	/**
 		Registers a failed attempt and answers it: the lock message when this attempt locked the account,
 		otherwise the invalid login or password message with the number of attempts left.
+		\param login		The account the attempt counts for
+		\param enteredName	The name the message shows, as it was entered (an e-mail must not show the login); empty:  login
 	*/
-	sdl::V1_0::imtauth::CAuthorizationPayload CreateFailedAttemptResponse(const QByteArray& login, QString& errorMessage, const QByteArray& languageId = QByteArray(), bool isSecondFactor = false) const;
+	sdl::V1_0::imtauth::CAuthorizationPayload CreateFailedAttemptResponse(
+				const QByteArray& login,
+				QString& errorMessage,
+				const QByteArray& languageId = QByteArray(),
+				bool isSecondFactor = false,
+				const QByteArray& enteredName = QByteArray()) const;
 	/**
 		Answers a sign-in of a login without a loadable user like a wrong password: the internal credential check is
 		still run, so its duration does not tell whether the login exists.
@@ -99,6 +106,10 @@ protected:
 		Runs the internal credential check only for its duration; its result is not used.
 	*/
 	void SpendCredentialCheck(const QByteArray& login, const QByteArray& password) const;
+	/**
+		Object ID of the user who signs in as  name: the login, or the e-mail of one account. Empty if unknown.
+	*/
+	QByteArray FindSignInUser(const QByteArray& name) const;
 	/**
 		Translates a message of the controller into \a languageId (context \c CAuthorizationControllerComp).
 	*/

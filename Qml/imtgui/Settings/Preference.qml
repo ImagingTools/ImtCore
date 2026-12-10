@@ -25,6 +25,27 @@ Item {
 		}
 	}
 	
+	// The pages framed off the title and the buttons of the dialog
+	Rectangle {
+		anchors.top: parent.top;
+
+		width: parent.width;
+		height: 1;
+		z: 1;
+
+		color: Style.borderColor;
+	}
+
+	Rectangle {
+		anchors.bottom: parent.bottom;
+
+		width: parent.width;
+		height: 1;
+		z: 1;
+
+		color: Style.borderColor;
+	}
+
 	// Navigation of the pages: a panel set off from the page, the current page marked by an accent bar
 	Rectangle {
 		id: mainPanelBackground;
@@ -299,15 +320,32 @@ Item {
 				Column {
 					id: pageColumn;
 					width: parent.width;
-					spacing: Style.marginXL;
-					
+					spacing: Style.marginL;
+
 					// The page says where it is
-					Text {
-						text: model.item.m_name;
-						color: Style.textColor;
-						font.family: Style.fontFamilyBold;
-						font.pixelSize: Style.fontSizeXXL;
-						font.bold: true;
+					Column {
+						width: parent.width;
+						spacing: Style.marginXXS;
+
+						Text {
+							width: parent.width;
+							text: model.item.m_name;
+							elide: Text.ElideRight;
+							color: Style.textColor;
+							font.family: Style.fontFamilyBold;
+							font.pixelSize: Style.fontSizeXL;
+							font.bold: true;
+						}
+
+						Text {
+							width: parent.width;
+							visible: text !== "";
+							text: model.item.m_description;
+							wrapMode: Text.WordWrap;
+							color: Style.inactiveTextColor;
+							font.family: Style.fontFamily;
+							font.pixelSize: Style.fontSizeS;
+						}
 					}
 					
 					ComposedParamsGui {

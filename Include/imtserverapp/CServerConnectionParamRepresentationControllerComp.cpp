@@ -94,6 +94,50 @@ bool CServerConnectionParamRepresentationControllerComp::GetDataModelFromSdlRepr
 }
 
 
+bool CServerConnectionParamRepresentationControllerComp::CheckSdlRepresentation(
+			const sdl::V1_0::imtbase::CServerConnectionParam& sdlRepresentation,
+			const istd::IChangeable& dataModel,
+			QString& errorMessage,
+			const iprm::IParamsSet* paramsPtr) const
+{
+	const imtcom::IServerConnectionInterface* serverConnectionParamPtr = dynamic_cast<const imtcom::IServerConnectionInterface*>(&dataModel);
+	if (serverConnectionParamPtr == nullptr){
+		errorMessage = TranslateMessage(QT_TRANSLATE_NOOP("SettingsValidation", "The parameter cannot be changed"), paramsPtr);
+
+		return false;
+	}
+
+	const imtcom::IServerConnectionInterface::ProtocolTypes supportedProtocols = serverConnectionParamPtr->GetSupportedProtocols();
+
+	// Only a changed port is checked, so a page with an unset port can be saved again
+	const auto isPortRefused = [serverConnectionParamPtr, &supportedProtocols](imtcom::IServerConnectionInterface::ProtocolType protocol, const istd::TNullableValue<int>& port){
+		return port && supportedProtocols.contains(protocol) &&
+					(*port != serverConnectionParamPtr->GetPort(protocol)) &&
+					((*port < 1) || (*port > 65535));
+	};
+
+	if (isPortRefused(imtcom::IServerConnectionInterface::PT_HTTP, sdlRepresentation.httpPort)){
+		errorMessage = TranslateMessage(QT_TRANSLATE_NOOP("SettingsValidation", "The HTTP port %1 is out of the allowed limits 1...65535"), paramsPtr).arg(*sdlRepresentation.httpPort);
+
+		return false;
+	}
+
+	if (isPortRefused(imtcom::IServerConnectionInterface::PT_WEBSOCKET, sdlRepresentation.wsPort)){
+		errorMessage = TranslateMessage(QT_TRANSLATE_NOOP("SettingsValidation", "The WebSocket port %1 is out of the allowed limits 1...65535"), paramsPtr).arg(*sdlRepresentation.wsPort);
+
+		return false;
+	}
+
+	return true;
+}
+
+
+const iqt::ITranslationManager* CServerConnectionParamRepresentationControllerComp::GetTranslationManager() const
+{
+	return m_translationManagerCompPtr.GetPtr();
+}
+
+
 } // namespace imtserverapp
 
 

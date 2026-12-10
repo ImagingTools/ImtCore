@@ -5,6 +5,7 @@
 
 
 // Qt includes
+#include <QtCore/QRegularExpression>
 #include <QtCore/QSet>
 
 // ACF includes
@@ -14,6 +15,8 @@
 // ImtCore includes
 #include <imtgql/imtgql.h>
 #include <imtauth/CUserInfo.h>
+#include <imtauth/CUserVerification.h>
+#include <imtauth/UserIdentifiers.h>
 #include <imtbase/COperationContext.h>
 #include <imtbase/CObjectCollection.h>
 #include <imtlic/IFeatureInfo.h>
@@ -368,9 +371,145 @@ sdl::V1_0::imtauth::CSetProfileResponse CProfileControllerComp::OnSetProfile(
 		email = *arguments.input->email;
 	}
 
-	userInfoPtr->SetName(name);
-	userInfoPtr->SetMail(email);
+	// A new e-mail of the user himself is set only after its code: unproven, it could take the address of somebody else
+	const QString currentMailKey = imtauth::UserIdentifiers::CreateMailKey(userInfoPtr->GetMail());
+	const QString newMailKey = imtauth::UserIdentifiers::CreateMailKey(email);
+	const bool isConfirmationRequired = !newMailKey.isEmpty() && newMailKey != currentMailKey && !IsSuperuserRequest(gqlRequest)
+				&& (m_isEmailChangeConfirmationRequiredAttrPtr.IsValid() ? *m_isEmailChangeConfirmationRequiredAttrPtr : true);
 
+	if (isConfirmationRequired){
+		if (!m_userVerificationControllerCompPtr.IsValid() || !m_emailChangeCodeSenderCompPtr.IsValid()){
+			errorMessage = QStringLiteral("Unable to set a profile info. Error: The new e-mail cannot be confirmed on this server");
+			SendErrorMessage(0, QStringLiteral("A change of the e-mail needs 'UserVerificationController' and 'EmailChangeCodeSender'"), "CProfileControllerComp");
+
+			return sdl::V1_0::imtauth::CSetProfileResponse();
+		}
+
+		if (email.contains(QRegularExpression(QStringLiteral("\\s"))) || !email.contains('@')){
+			errorMessage = QStringLiteral("Unable to set a profile info. Error: The e-mail is invalid");
+
+			return sdl::V1_0::imtauth::CSetProfileResponse();
+		}
+	}
+	else if (!imtauth::UserIdentifiers::IsMailAvailable(*m_userCollectionCompPtr, email, id, errorMessage)){
+		// An e-mail names one account, so it can sign in and recover the password
+		errorMessage = QStringLiteral("Unable to set a profile info. Error: %1").arg(errorMessage);
+		SendWarningMessage(0, errorMessage, "CProfileControllerComp");
+
+		return sdl::V1_0::imtauth::CSetProfileResponse();
+	}
+
+	userInfoPtr->SetName(name);
+	if (!isConfirmationRequired){
+		userInfoPtr->SetMail(email);
+	}
+
+	if (!StoreProfile(id, *userInfoPtr, gqlRequest, errorMessage)){
+		return sdl::V1_0::imtauth::CSetProfileResponse();
+	}
+
+	if (isConfirmationRequired){
+		SendEmailChangeCode(id, *userInfoPtr, email);
+
+		response.emailConfirmationRequired = true;
+	}
+
+	response.status = true;
+
+	return response;
+}
+
+
+sdl::V1_0::imtauth::CConfirmEmailChangePayload CProfileControllerComp::OnConfirmEmailChange(
+			const sdl::V1_0::imtauth::CConfirmEmailChangeGqlRequest& confirmEmailChangeRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	sdl::V1_0::imtauth::CConfirmEmailChangePayload response;
+	response.success = false;
+
+	sdl::V1_0::imtauth::ConfirmEmailChangeRequestArguments arguments = confirmEmailChangeRequest.GetRequestedArguments();
+	QByteArray id;
+	QByteArray code;
+	if (arguments.input.has_value()){
+		if (arguments.input->id){
+			id = *arguments.input->id;
+		}
+		if (arguments.input->code){
+			code = arguments.input->code->toUtf8();
+		}
+	}
+
+	// Only the user himself confirms his e-mail: the code proves the mailbox, the session proves the account
+	const imtgql::IGqlContext* requestContextPtr = gqlRequest.GetRequestContext();
+	const QByteArray requestUserId = (requestContextPtr != nullptr) ? requestContextPtr->GetUserId() : QByteArray();
+	if (id.isEmpty() || requestUserId != id || !m_userCollectionCompPtr.IsValid() || !m_userVerificationControllerCompPtr.IsValid()){
+		response.message = QStringLiteral("Unable to confirm the e-mail. Error: Only the user himself can confirm his e-mail");
+
+		return response;
+	}
+
+	const QString invalidCodeMessage = QStringLiteral("The code is wrong or expired. Save the e-mail again to get a new code.");
+
+	QString email;
+	{
+		QMutexLocker locker(&m_pendingMailsMutex);
+		email = m_pendingMails.value(id);
+	}
+
+	if (email.isEmpty() || !m_userVerificationControllerCompPtr->ConsumeVerification(QByteArrayLiteral("EmailChange:") + id, code)){
+		response.message = invalidCodeMessage;
+
+		return response;
+	}
+
+	{
+		QMutexLocker locker(&m_pendingMailsMutex);
+		if (m_pendingMails.value(id) == email){
+			m_pendingMails.remove(id);
+		}
+	}
+
+	QString errorMessage;
+	if (!imtauth::UserIdentifiers::IsMailAvailable(*m_userCollectionCompPtr, email, id, errorMessage)){
+		response.message = QStringLiteral("Unable to confirm the e-mail. Error: %1").arg(errorMessage);
+
+		return response;
+	}
+
+	imtauth::IUserInfo* userInfoPtr = nullptr;
+	imtbase::IObjectCollection::DataPtr dataPtr;
+	if (m_userCollectionCompPtr->GetObjectData(id, dataPtr)){
+		userInfoPtr = dynamic_cast<imtauth::IUserInfo*>(dataPtr.GetPtr());
+	}
+
+	if (userInfoPtr == nullptr){
+		response.message = QStringLiteral("Unable to confirm the e-mail. Error: The user cannot be read");
+
+		return response;
+	}
+
+	userInfoPtr->SetMail(email);
+	if (!StoreProfile(id, *userInfoPtr, gqlRequest, errorMessage)){
+		response.message = errorMessage;
+
+		return response;
+	}
+
+	response.success = true;
+
+	return response;
+}
+
+
+// private methods
+
+bool CProfileControllerComp::StoreProfile(
+			const QByteArray& id,
+			imtauth::IUserInfo& userInfo,
+			const imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
 	imtbase::COperationContext operationContext;
 	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
 	if (gqlContextPtr != nullptr){
@@ -390,20 +529,55 @@ sdl::V1_0::imtauth::CSetProfileResponse CProfileControllerComp::OnSetProfile(
 	if (m_userChangeGeneratorCompPtr.IsValid()){
 		imtbase::CObjectCollection* changesCollectionPtr = dynamic_cast<imtbase::CObjectCollection*>(operationContext.GetChangesCollection());
 		QString changesErrorMessage;
-		if (changesCollectionPtr != nullptr && !m_userChangeGeneratorCompPtr->GenerateDocumentChanges("Update", id, userInfoPtr, *changesCollectionPtr, changesErrorMessage, nullptr)){
+		if (changesCollectionPtr != nullptr && !m_userChangeGeneratorCompPtr->GenerateDocumentChanges("Update", id, &userInfo, *changesCollectionPtr, changesErrorMessage, nullptr)){
 			SendWarningMessage(0, QStringLiteral("Unable to generate profile changes for user '%1'. Error: %2").arg(QString::fromUtf8(id), changesErrorMessage));
 		}
 	}
 
-	if (!m_userCollectionCompPtr->SetObjectData(id, *userInfoPtr, istd::IChangeable::CM_WITHOUT_REFS, &operationContext)){
+	if (!m_userCollectionCompPtr->SetObjectData(id, userInfo, istd::IChangeable::CM_WITHOUT_REFS, &operationContext)){
 		errorMessage = QStringLiteral("Unable to set a profile info. Error: User collection cannot to update an object with ID '%1'").arg(id);
 
-		return sdl::V1_0::imtauth::CSetProfileResponse();
+		return false;
 	}
 
-	response.status = true;
+	return true;
+}
 
-	return response;
+
+void CProfileControllerComp::SendEmailChangeCode(const QByteArray& id, const imtauth::IUserInfo& userInfo, const QString& email) const
+{
+	// An e-mail in use gets the same answer and no code, so the answer does not tell who has it
+	QString availabilityMessage;
+	if (!imtauth::UserIdentifiers::IsMailAvailable(*m_userCollectionCompPtr, email, id, availabilityMessage)){
+		QMutexLocker locker(&m_pendingMailsMutex);
+		m_pendingMails.remove(id);
+
+		return;
+	}
+
+	imtauth::CUserVerification verification;
+	if (!m_userVerificationControllerCompPtr->GenerateVerificationData(QByteArrayLiteral("EmailChange:") + id, &verification)){
+		SendWarningMessage(0, QStringLiteral("No e-mail change code for user '%1': the limit of codes is reached, or the code could not be stored").arg(QString::fromUtf8(id)), "CProfileControllerComp");
+
+		return;
+	}
+
+	{
+		QMutexLocker locker(&m_pendingMailsMutex);
+		m_pendingMails.insert(id, email);
+	}
+
+	// The code goes to the new address, not to the one stored
+	istd::TUniqueInterfacePtr<imtauth::IUserInfo> recipientPtr;
+	recipientPtr.MoveCastedPtr(userInfo.CloneMe());
+	if (!recipientPtr.IsValid()){
+		return;
+	}
+
+	recipientPtr->SetMail(email);
+	if (!m_emailChangeCodeSenderCompPtr->SendCode(*recipientPtr, verification.GetVerificationCode())){
+		SendErrorMessage(0, QStringLiteral("The code for the new e-mail of user '%1' could not be sent").arg(QString::fromUtf8(id)), "CProfileControllerComp");
+	}
 }
 
 

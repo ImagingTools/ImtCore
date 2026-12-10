@@ -2,6 +2,11 @@
 #pragma once
 
 
+// Qt includes
+#include <QtCore/QAtomicInt>
+#include <QtCore/QHash>
+#include <QtCore/QMutex>
+
 // ImtCore includes
 #include <imtbase/IObjectCollection.h>
 #include <imtauth/ICredentialController.h>
@@ -9,6 +14,7 @@
 #include <imtauth/IPasswordPolicy.h>
 #include <imtauth/ISecurityAuditLog.h>
 #include <imtauth/IUserVerificationController.h>
+#include <imtauthgql/CUserControllerCompBase.h>
 #include <imtauthgql/CUserRepresentationController.h>
 #include <imtcrypt/IHashGenerator.h>
 #include <imtcrypt/IPasswordHasher.h>
@@ -21,10 +27,10 @@ namespace imtauthgql
 {
 
 
-class CUserControllerComp: public sdl::V1_0::imtauth::CUsersGqlHandlerCompBase
+class CUserControllerComp: public CUserControllerCompBase
 {
 public:
-	typedef sdl::V1_0::imtauth::CUsersGqlHandlerCompBase BaseClass;
+	typedef CUserControllerCompBase BaseClass;
 
 	I_BEGIN_COMPONENT(CUserControllerComp);
 		I_ASSIGN(m_userVerificationControllerCompPtr, "UserVerificationController", "User verification controller", true, "UserVerificationController");
@@ -50,6 +56,10 @@ protected:
 				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CRegisterUserPayload OnRegisterUser(
 				const sdl::V1_0::imtauth::CRegisterUserGqlRequest& registerUserRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CConfirmRegistrationPayload OnConfirmRegistration(
+				const sdl::V1_0::imtauth::CConfirmRegistrationGqlRequest& confirmRegistrationRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CCheckEmailPayload OnCheckEmail(
@@ -95,9 +105,28 @@ private:
 	bool SendUserCode(const QByteArray& userId, const imtauth::IUserInfo& userInfo) const;
 	imtauth::IUserInfoSharedPtr GetUserInfoByLogin(const QByteArray& login) const;
 	QByteArray GetUserIdByLogin(const QByteArray& login) const;
-	QByteArray GetUserIdByEmail(const QString& email) const;
-	// The password recovery names the account by its e-mail; the login is accepted as well
+	// The password recovery names the account by its e-mail or login, like a sign-in
 	QByteArray GetUserIdByLoginOrEmail(const QByteArray& loginOrEmail) const;
+	/// Gives the new account its default role, stores it and reports it; returns its ID or an empty ID
+	QByteArray InsertRegisteredUser(imtauth::IUserInfo& userInfo, const QByteArray& userId, const QByteArray& productId, const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const;
+	/// Keeps the account until the code sent to its e-mail is confirmed; an e-mail in use gets a notice instead of a code
+	sdl::V1_0::imtauth::CRegisterUserPayload BeginRegistration(imtauth::IUserInfoSharedPtr userInfoPtr, const QByteArray& productId, QString& errorMessage) const;
+	void PrunePendingRegistrations(qint64 nowMs) const;
+
+	struct PendingRegistration
+	{
+		imtauth::IUserInfoSharedPtr userPtr;
+		QByteArray productId;
+		/// Key of the code in the verification controller, one per e-mail
+		QByteArray verificationId;
+		/// The e-mail is in use: no code was sent, and no code confirms it
+		bool isDecoy = false;
+		qint64 expiresAtMs = 0;
+	};
+
+	mutable QMutex m_pendingRegistrationsMutex;
+	/// registrationId -> the account waiting for the code
+	mutable QHash<QByteArray, PendingRegistration> m_pendingRegistrations;
 
 private:
 	I_REF(imtauth::IUserVerificationController, m_userVerificationControllerCompPtr);
@@ -116,6 +145,9 @@ private:
 
 private:
 	imtauthgql::CUserRepresentationController m_userRepresentationController;
+
+	/// The missing superuser was reported (SetupRequired); cleared once a superuser is found
+	mutable QAtomicInt m_isSetupRequiredReported;
 };
 
 

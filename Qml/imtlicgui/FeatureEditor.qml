@@ -226,6 +226,16 @@ ViewBase {
 		return false
 	}
 
+	// Some feature of the tree has no name or no valid identifier
+	function treeHasIssues(nodes) {
+		let list = nodes || []
+		for (let i = 0; i < list.length; ++i) {
+			if (!nodeIsComplete(list[i]) || subtreeHasIssues(list[i]))
+				return true
+		}
+		return false
+	}
+
 	function incompleteCount(nodes) {
 		let count = 0
 		let list = nodes || []
@@ -1038,6 +1048,28 @@ ViewBase {
 			multiPageView.addPage("Subfeatures", qsTr("Sub-features"), subfeaturesPageComp, "Icons/FeaturePackage")
 			multiPageView.currentIndex = 0
 		}
+	}
+
+	// The required fields are marked on their pages, also on a page not opened yet
+	PageRequirement {
+		pageView: multiPageView
+		pageId: "RootFeature"
+		name: qsTr("Feature Name")
+		isMissing: !featureEditor.featureData || featureEditor.featureData.m_featureName === ""
+	}
+
+	PageRequirement {
+		pageView: multiPageView
+		pageId: "RootFeature"
+		name: qsTr("Feature ID")
+		isMissing: !featureEditor.featureData || featureEditor.featureData.m_featureId === ""
+	}
+
+	PageRequirement {
+		pageView: multiPageView
+		pageId: "Subfeatures"
+		name: qsTr("Name and Feature ID of every sub-feature")
+		isMissing: featureEditor.treeHasIssues(featureEditor.featureTree)
 	}
 
 	Component {

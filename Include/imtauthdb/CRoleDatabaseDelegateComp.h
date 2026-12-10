@@ -26,13 +26,13 @@ public:
 		I_ASSIGN(m_userGroupCollectionCompPtr, "UserGroupCollection", "Groups collection", false, "UserGroupCollection");
 	I_END_COMPONENT
 
-	// reimplemented (imtdb::CSqlJsonDatabaseDelegateComp)
+	// reimplemented (imtdb::IDatabaseObjectDelegate)
 	virtual QByteArray CreateDeleteObjectsQuery(
 				const imtbase::IObjectCollection& collection,
 				const imtbase::ICollectionInfo::Ids& objectIds,
 				const imtbase::IOperationContext* operationContextPtr) const override;
 	virtual bool SetCollectionItemMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const override;
-	virtual QString CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const override;
+	virtual bool CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const override;
 
 protected:
 	// reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)
@@ -56,5 +56,4 @@ private:
 
 
 } // namespace imtauthdb
-
 

@@ -57,7 +57,7 @@ WebSocket {
 
 			for (let index = 0; index < subscriptionModel.length; index++){
 				container.markInterrupted(index)
-				subscriptionModel[index]["status"] = "unregistered"
+				container.__setSubscriptionStatus(index, "unregistered")
 			}
 		}
 	}
@@ -113,7 +113,7 @@ WebSocket {
 		onTriggered: {
 			for (let index = 0; index < container.subscriptionModel.length; index++){
 				if (container.subscriptionModel[index]["status"] === "retrying"){
-					container.subscriptionModel[index]["status"] = "unregistered"
+					container.__setSubscriptionStatus(index, "unregistered")
 				}
 			}
 
@@ -132,7 +132,7 @@ WebSocket {
 			for (let index = 0; index < subscriptionModel.length; index++){
 				if (subscriptionModel[index]["subscriptionId"] === socketModel.getData("id")){
 					let subscription = subscriptionModel[index]["subscription"]
-					subscriptionModel[index]["status"] = "registered"
+					container.__setSubscriptionStatus(index, "registered")
 					subscription.state = "Registered"
 					container.authorizationRetryDelay = container.authorizationRetryInterval
 					if (container.subscriptionModel[index]["interrupted"]){
@@ -202,15 +202,15 @@ WebSocket {
 				container.markInterrupted(index)
 				let subscription = subscriptionModel[index]["subscription"]
 				if (code === "AuthorizationUnavailable"){
-					subscriptionModel[index]["status"] = "retrying"
+					container.__setSubscriptionStatus(index, "retrying")
 					container.authorizationRetryTimer.start()
 				}
 				else if (code === "PermissionsChanged"){
-					subscriptionModel[index]["status"] = "unregistered"
+					container.__setSubscriptionStatus(index, "unregistered")
 					isRegistrationNeeded = true
 				}
 				else{
-					subscriptionModel[index]["status"] = "rejected"
+					container.__setSubscriptionStatus(index, "rejected")
 				}
 
 				if (subscription){
@@ -229,6 +229,20 @@ WebSocket {
 		}
 	}
 
+	// Every change of the status goes through here: the subscription tells its editors whether its messages arrive
+	function __setSubscriptionStatus(index, status){
+		container.subscriptionModel[index]["status"] = status
+		let subscription = container.subscriptionModel[index]["subscription"]
+		if (!subscription || subscription.isRegistered === undefined){
+			return
+		}
+
+		if (status === "registered"){
+			subscription.registrationCount = subscription.registrationCount + 1
+		}
+		subscription.isRegistered = status === "registered"
+	}
+
 	function onAccessTokenRefreshed(parameters) {
 		for (let index = 0; index < container.subscriptionModel.length; index++){
 			// The "stop" is sent first, because server side controllers append a new
@@ -236,7 +250,7 @@ WebSocket {
 			// The socket keeps the message order, so the server drops the previous
 			// registration before the new one arrives.
 			container.unregisterSubscriptionOnServer(index)
-			container.subscriptionModel[index]["status"] = "unregistered"
+			container.__setSubscriptionStatus(index, "unregistered")
 		}
 
 		registerSubscriptionToServer()
@@ -272,6 +286,7 @@ WebSocket {
 			if (status === "registered" || status === "waiting"){
 				container.unregisterSubscriptionOnServer(index)
 			}
+			container.__setSubscriptionStatus(index, "unregistered")
 		}
 
 		container.subscriptionModel = []
@@ -322,7 +337,7 @@ WebSocket {
 				payload["data"] = query.GetQuery()
 				request["payload"] = payload
 
-				subscriptionModel[index]["status"] = "waiting";
+				container.__setSubscriptionStatus(index, "waiting")
 
 				container.sendTextMessage(JSON.stringify(request))
 			}
@@ -372,7 +387,7 @@ WebSocket {
 				let payload = {}
 				request["payload"] = payload
 
-				subscriptionModel[index]["status"] = "waiting";
+				container.__setSubscriptionStatus(index, "waiting")
 				container.sendTextMessage(JSON.stringify(request))
 
 				subscriptionModel.splice(index, 1)

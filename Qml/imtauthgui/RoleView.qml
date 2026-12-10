@@ -16,6 +16,8 @@ ViewBase {
 	contentColor: Style.baseColor
 	
 	property string productId: "";
+	// Path a link to a role opens, the role ID appended; empty shows no link
+	property string roleNavigationPath: ""
 	property string tenantId: "";
 	// Part of the product this view works in; scopes its permission checks.
 	property string permissionPath: "";
@@ -175,7 +177,17 @@ ViewBase {
 		}
 
 		multiPageView.setPageBadge("ParentRoles", String(container.roleData.m_parentRoles ? container.roleData.m_parentRoles.count : 0))
-		multiPageView.setPageBadge("Permission", String(container.roleData.m_permissions ? container.roleData.m_permissions.count : 0))
+		multiPageView.setPageBadge("Permission", String(container.permissionsCount()))
+	}
+
+	// Same number as the header of the page once its tree is built, with the required permissions.
+	function permissionsCount(){
+		var permissionPageInstance = multiPageView.getPageById("Permission")
+		if (permissionPageInstance && permissionPageInstance.bottomItem && container.__receivedPermissions){
+			return permissionPageInstance.bottomItem.checkedCount
+		}
+
+		return container.roleData.m_permissions ? container.roleData.m_permissions.count : 0
 	}
 
 	function getHeaders(){
@@ -315,6 +327,21 @@ ViewBase {
 		Component.onCompleted: {
 			multiPageView.updatePages()
 		}
+	}
+
+	// The required fields are marked on their pages, also on a page not opened yet
+	PageRequirement {
+		pageView: multiPageView
+		pageId: "General"
+		name: qsTr("Role Name")
+		isMissing: !container.roleData || container.roleData.m_name === ""
+	}
+
+	PageRequirement {
+		pageView: multiPageView
+		pageId: "General"
+		name: qsTr("Role-ID")
+		isMissing: !container.roleData || container.roleData.m_roleId === ""
 	}
 
 	Component {
@@ -622,7 +649,7 @@ ViewBase {
 				width: parentRolesHeader.width
 				warnings: container.roleData ? container.roleData.m_accessWarnings : null
 				editable: true
-				navigationPath: "Administration/Roles/Role/"
+				navigationPath: container.roleNavigationPath
 				nameTitle: qsTr("Role")
 				emptyText: qsTr("The role has no parent roles.")
 				filterPlaceholder: qsTr("Filter roles...")
@@ -715,6 +742,10 @@ ViewBase {
 
 					onSelectionChanged: {
 						container.doUpdateModel()
+					}
+
+					onCheckedCountChanged: {
+						container.updateBadges()
 					}
 				}
 			}

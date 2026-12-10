@@ -35,67 +35,6 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CMessageStatusDbDelegateComp::Cre
 }
 
 
-QByteArray CMessageStatusDbDelegateComp::CreateUpdateObjectQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArray& /*objectId*/,
-		const istd::IChangeable& /*object*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/,
-		bool /*useExternDelegate*/) const
-{
-	return QByteArray();
-}
-
-
-QByteArray CMessageStatusDbDelegateComp::CreateDeleteObjectsQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArrayList& objectIds,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	if (objectIds.isEmpty()){
-		return QByteArray();
-	}
-
-	QString idsStr;
-	for (int i = 0; i < objectIds.size(); ++i){
-		if (i > 0) idsStr += ", ";
-		idsStr += QStringLiteral("'%1'").arg(objectIds[i]);
-	}
-
-	return QStringLiteral(R"(DELETE FROM "MessageStatus" WHERE "Id" IN (%1);)")
-		.arg(idsStr)
-		.toUtf8();
-}
-
-
-QByteArray CMessageStatusDbDelegateComp::CreateDeleteObjectSetQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const iprm::IParamsSet* /*paramsPtr*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
-QByteArray CMessageStatusDbDelegateComp::CreateRenameObjectQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArray& /*objectId*/,
-		const QString& /*newObjectName*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
-QByteArray CMessageStatusDbDelegateComp::CreateDescriptionObjectQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArray& /*objectId*/,
-		const QString& /*description*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
 QByteArray CMessageStatusDbDelegateComp::CreateUpsertStatusQuery(
 		const QByteArray& messageId,
 		const QByteArray& userId,

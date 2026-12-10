@@ -33,6 +33,8 @@
                                 <Value>DisableMfa</Value>
                                 <Value>ChangePassword</Value>
                                 <Value>RegisterUser</Value>
+                                <Value>ConfirmRegistration</Value>
+                                <Value>ConfirmEmailChange</Value>
                                 <Value>CreateSuperuser</Value>
                                 <Value>SendEmailCode</Value>
                                 <Value>CheckEmailCode</Value>
@@ -101,6 +103,9 @@
         <Element Id="WebSocketServer" PackageId="ImtRestPck" ComponentId="WebSocketServer">
             <Data IsEnabled="true" Flags="1">
                 <AttributeInfoMap>
+                    <AttributeInfo Id="AllowUnencryptedRemoteConnections" Type="Boolean" ExportId="AllowUnencryptedRemoteConnections">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="HttpProtocolEngine" Type="Reference" ExportId="HttpProtocolEngine">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>

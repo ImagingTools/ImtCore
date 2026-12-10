@@ -204,7 +204,9 @@ IServer::ServerStatus CTcpServerComp::GetServerStatus() const
 
 bool CTcpServerComp::StartListening(const QHostAddress &address, quint16 port)
 {
-	if (m_serverPtr->listen(address, port)){
+	// The encryption is applied before (ApplySecureConnection)
+	const QHostAddress listenAddress = GetListenAddress(address, m_serverPtr->IsSecureConnection());
+	if (m_serverPtr->listen(listenAddress, port)){
 		QString message = QStringLiteral("Tcp server successfully started on port %1").arg(port);
 
 		SendInfoMessage(0, message);
@@ -254,6 +256,23 @@ bool CTcpServerComp::EnsureServerStarted()
 	}
 
 	return false;
+}
+
+
+QHostAddress CTcpServerComp::GetListenAddress(const QHostAddress& address, bool isSecure) const
+{
+	const bool allowUnencryptedRemote = !m_allowUnencryptedRemoteConnectionsAttrPtr.IsValid() || *m_allowUnencryptedRemoteConnectionsAttrPtr;
+	if (isSecure || allowUnencryptedRemote){
+		return address;
+	}
+
+	if ((address == QHostAddress::Any) || (address == QHostAddress::AnyIPv4) || (address == QHostAddress::AnyIPv6)){
+		SendWarningMessage(0, QStringLiteral("Tcp server has no secure connection (SSL): it accepts connections from the local host only. Enable SSL, or set 'AllowUnencryptedRemoteConnections' to accept unencrypted connections from the network"));
+
+		return QHostAddress(QHostAddress::LocalHost);
+	}
+
+	return address;
 }
 
 

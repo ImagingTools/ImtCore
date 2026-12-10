@@ -19,6 +19,8 @@ type AuthorizationPayload {
 	mfaRequired: Boolean
 	# The password was right; a second factor must be set up first (BeginMfaEnrollment)
 	mfaSetupRequired: Boolean
+	# The user is the superuser of the server (IUserInfo::IsAdmin)
+	isSuperuser: Boolean
 }
 
 input AuthorizationInput {

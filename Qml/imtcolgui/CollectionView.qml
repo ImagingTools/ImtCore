@@ -52,8 +52,8 @@ Item {
 	property bool backgroundUpdatesEnabled: false
 	property int loadingIndicatorDelay: 0
 
-	// Rows that come with a 'tags' list show it as chips after the text of one column:
-	// itemTagsHeaderId, or the first column without its own content that is not a link.
+	// Rows that come with a 'tags' list show it as chips in one column: itemTagsHeaderId, the "tags"
+	// column, or after the text of the first column without its own content that is not a link.
 	property bool showItemTags: true
 	//! Allows removing tags by the cross of a chip in the table and in the meta info panel.
 	property bool itemTagsRemovable: true
@@ -236,6 +236,9 @@ Item {
 
 		let contents = root.table.columnContentComps
 		let headerId = root.itemTagsHeaderId
+		if (headerId === "" && root.table.getHeaderIndex("tags") >= 0){
+			headerId = "tags"
+		}
 		if (headerId === ""){
 			for (let i = 0; i < root.table.headers.getItemsCount(); i++){
 				let candidateId = root.table.getHeaderId(i)
@@ -281,6 +284,18 @@ Item {
 
 	function getSelectedIds(){
 		return container.getSelectedIds()
+	}
+
+	// The meta info panel shows the tags of the displayed entity from its row in the table.
+	function updateMetaInfoTags(){
+		let elements = root.table ? root.table.elements : null
+		let rowIndex = root.displayedMetaInfoEntityId !== "" ? itemTagsReader.findRow(elements, root.displayedMetaInfoEntityId) : -1
+		let tags = rowIndex >= 0 ? itemTagsReader.readTags(elements, rowIndex) : []
+		collectionMetaInfo.tagsData = tags.length > 0 ? JSON.stringify(tags) : ""
+	}
+
+	ItemTagsReader {
+		id: itemTagsReader
 	}
 
 	function refreshMetaInfo(){
@@ -455,6 +470,7 @@ Item {
 				root.pendingMetaInfoEntityId = ""
 
 				collectionMetaInfo.elementMetaInfo = metaInfoData
+				root.updateMetaInfoTags()
 				collectionMetaInfo.stopLoading()
 
 				if (root.queuedMetaInfoEntityId !== ""){

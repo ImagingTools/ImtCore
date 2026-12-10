@@ -106,6 +106,12 @@ bool CUserRepresentationController::FillUserInfoFromRepresentation(
 	if (representation.email){
 		mail = *representation.email;
 	}
+
+	// An e-mail names one account, so it can sign in and recover the password
+	if (userCollectionPtr != nullptr && !imtauth::UserIdentifiers::IsMailAvailable(*userCollectionPtr, mail, userId, errorMessage)){
+		return false;
+	}
+
 	userInfoPtr->SetMail(mail);
 
 	if (representation.enabled){

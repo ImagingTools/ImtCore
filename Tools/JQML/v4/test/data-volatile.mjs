@@ -105,7 +105,8 @@ const layoutProbe = bindingOf('layoutProbe', 'text');
 
 check('the probe reads a row of a nested model', root.probe.text, '1');
 check('the probe is a binding that cannot follow its rows', [probe.volatile, probe.dataOnly], [true, true]);
-check('the count of a view is one of them', [cell.volatile, cell.dataOnly], [true, true]);
+// The count of a view is announced when the model changes (notifyViews, another model given, the rows arranged): its readers wait for that.
+check('the count of a view is not one of them', [cell.volatile, cell.dataOnly], [false, false]);
 check('a content size goes with the layout', [layoutProbe.volatile, layoutProbe.dataOnly], [true, false]);
 
 const before = [probe.runs, cell.runs, layoutProbe.runs];
@@ -117,6 +118,17 @@ check('the bindings of the layout run on every frame', layoutProbe.runs > before
 root.tree.getTreeItemModel('items').setData('a', 5, 0);
 for (let i = 0; i < 3; i++) frame();
 check('a model that was changed by a call of its own moves the bindings of its rows', root.probe.text, '5');
+
+// The readers of the count of a view follow another model.
+root.plain = [1, 2, 3, 4];
+for (let i = 0; i < 3; i++) frame();
+const cells = [];
+const collect = (item) => {
+	if (item.objectName === 'cell') cells.push(String(item.text));
+	for (const child of item.$children) collect(child);
+};
+collect(root.rowsView);
+check('the readers of the count of a view follow its model', cells.sort(), ['1/4', '2/4', '3/4', '4/4']);
 
 // A model that is made with its object has no readers yet: it must not make the bindings of other rows run again.
 const epoch = engine.dataEpoch;

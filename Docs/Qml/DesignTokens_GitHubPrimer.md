@@ -143,7 +143,7 @@ tried here, but it has to be reverted: that token is translucent, and a
 translucent `border.color` cannot survive the JQML web build. `Rectangle.color`
 is converted through `Color.getRGBA()`, which reads Qt's `#AARRGGBB`;
 `border.color` is interpolated straight into a CSS `outline` string
-(`Tools/JQML/v3/QtQml/Border.js`), where the browser reads the same literal as
+(`QtQml/Border.js` of the former JQML v3), where the browser reads the same literal as
 `#RRGGBBAA`. `#80d1d9e0` — a 50 % grey in Qt — therefore renders as opaque
 `rgb(128, 209, 217)`, a pale blue ring. Dialogs and popups are separated from
 the page by their shadow and backdrop alone, as before.

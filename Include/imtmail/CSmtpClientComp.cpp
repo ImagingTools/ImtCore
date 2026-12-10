@@ -146,8 +146,9 @@ bool CSmtpClientComp::RunSession(
 
 	QSslSocket socket;
 
-	// The certificate of the server is not checked, as before.
-	socket.setPeerVerifyMode(QSslSocket::VerifyNone);
+	// Without the check anybody on the way reads the codes and the password of the mailbox
+	const bool isServerVerified = m_verifyServerCertificateAttrPtr.IsValid() ? *m_verifyServerCertificateAttrPtr : true;
+	socket.setPeerVerifyMode(isServerVerified ? QSslSocket::VerifyPeer : QSslSocket::VerifyNone);
 	socket.connectToHostEncrypted(GetHost(), static_cast<quint16>(GetPort()));
 	if (!socket.waitForEncrypted(*m_timeoutAttrPtr)){
 		error = socket.errorString();

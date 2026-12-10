@@ -2,13 +2,21 @@
 #pragma once
 
 
+// Qt includes
+#include <QtCore/QSet>
+
 // ACF includes
+#include <ilog/CMessage.h>
 #include <iprm/TParamsPtr.h>
 #include <idoc/CStandardDocumentMetaInfo.h>
 
 // ImtCore includes
-#include <imtbase/ICollectionFilter.h>
+#include <imtbase/IComplexCollectionFilter.h>
 #include <imtbase/IObjectCollectionIterator.h>
+#include <imtbase/imtbase.h>
+#include <imtcol/IDocumentCollectionFilter.h>
+#include <imtcol/IObjectIdFilter.h>
+#include <imtcol/IObjectTypeIdFilter.h>
 
 
 namespace imtbase
@@ -39,6 +47,13 @@ public:
 				const iprm::IParamsSet* selectionParamsPtr = nullptr) const override;
 
 protected:
+	/**
+		Tells whether a selection with \a selectionParams is made, and logs to \a logPtr why it is not. A selection with the
+		parameter of a set operation IDocumentCollectionFilter::SET_OPERATION_PARAM_ID is not made: the collection in memory
+		takes no set operations. A selection with a parameter of another type than the collection reads under its ID is not
+		made either: without its condition it would take more objects.
+	*/
+	bool IsSelectionMade(const iprm::IParamsSet& selectionParams, ilog::IMessageConsumer* logPtr) const;
 	virtual ICollectionInfo::Ids GetFilteredElementIds(const iprm::IParamsSet& filterParams) const;
 	virtual ICollectionInfo::Ids GetSortedElementIds(
 				const ICollectionInfo::Ids filteredIds,
@@ -140,7 +155,7 @@ template <class Base>
 int TFilterableCollectionWrap<Base>::GetElementsCount(const iprm::IParamsSet* selectionParamPtr, ilog::IMessageConsumer* logPtr) const
 {
 	if (selectionParamPtr != nullptr){
-		return GetFilteredElementIds(*selectionParamPtr).count();
+		return IsSelectionMade(*selectionParamPtr, logPtr) ? GetFilteredElementIds(*selectionParamPtr).count() : 0;
 	}
 
 	return BaseClass::GetElementsCount(selectionParamPtr, logPtr);
@@ -159,6 +174,10 @@ ICollectionInfo::Ids TFilterableCollectionWrap<Base>::GetElementIds(
 	Q_ASSERT(offset >= 0);
 
 	if (selectionParamPtr != nullptr){
+		if (!IsSelectionMade(*selectionParamPtr, logPtr)){
+			return retVal;
+		}
+
 		ICollectionInfo::Ids filteredIds = GetFilteredElementIds(*selectionParamPtr);
 		ICollectionInfo::Ids sortedIds = GetSortedElementIds(filteredIds, *selectionParamPtr);
 		int objectsCount = count >= 0 ? qMin(count, sortedIds.count()) : sortedIds.count();
@@ -202,13 +221,56 @@ imtbase::IObjectCollectionIterator* TFilterableCollectionWrap<Base>::CreateObjec
 // protected methods
 
 template <class Base>
+bool TFilterableCollectionWrap<Base>::IsSelectionMade(const iprm::IParamsSet& selectionParams, ilog::IMessageConsumer* logPtr) const
+{
+	QString errorText;
+	if (selectionParams.GetParameter(imtcol::IDocumentCollectionFilter::SET_OPERATION_PARAM_ID) != nullptr){
+		errorText = QStringLiteral("The collection makes no set operation of the selection.");
+	}
+	else if (HasParameterOfAnotherType<imtcol::IObjectIdFilter>(selectionParams, imtcol::IObjectIdFilter::PARAM_ID)
+				|| HasParameterOfAnotherType<imtcol::IObjectTypeIdFilter>(selectionParams, QByteArrayLiteral("ObjectTypeIdFilter"))
+				|| HasParameterOfAnotherType<IComplexCollectionFilter>(selectionParams, QByteArrayLiteral("ComplexFilter")))
+	{
+		errorText = QStringLiteral("A selection parameter is of another type than the collection reads.");
+	}
+
+	if (errorText.isEmpty()){
+		return true;
+	}
+
+	if (logPtr != nullptr){
+		logPtr->AddMessage(ilog::IMessageConsumer::MessagePtr(new ilog::CMessage(
+					istd::IInformationProvider::IC_ERROR,
+					0,
+					errorText,
+					QStringLiteral("TFilterableCollectionWrap"))));
+	}
+
+	return false;
+}
+
+
+template <class Base>
 ICollectionInfo::Ids TFilterableCollectionWrap<Base>::GetFilteredElementIds(const iprm::IParamsSet& filterParams) const
 {
 	ICollectionInfo::Ids retVal;
 
-	ICollectionInfo::Ids elementIds = GetElementIds();
+	// The IDs of the filter are looked up in a set made once, not in its list for every object.
+	iprm::TParamsPtr<imtcol::IObjectIdFilter> objectIdFilterPtr(&filterParams, imtcol::IObjectIdFilter::PARAM_ID, false);
+	const bool isIdFiltered = objectIdFilterPtr.IsValid();
+	const bool isIn = isIdFiltered && objectIdFilterPtr->GetConditionType() == imtcol::IObjectIdFilter::CT_IN;
+	QSet<QByteArray> listedIds;
+	if (isIdFiltered){
+		const QByteArrayList objectIds = objectIdFilterPtr->GetObjectIds();
+		listedIds = QSet<QByteArray>(objectIds.cbegin(), objectIds.cend());
+	}
 
+	const ICollectionInfo::Ids elementIds = GetElementIds();
 	for (const QByteArray& id : elementIds){
+		if (isIdFiltered && listedIds.contains(id) != isIn){
+			continue;
+		}
+
 		if (IsAcceptedByFilter(id, filterParams)){
 			retVal.push_back(id);
 		}
@@ -224,13 +286,20 @@ ICollectionInfo::Ids TFilterableCollectionWrap<Base>::GetSortedElementIds(
 			const iprm::IParamsSet& filterParams) const
 {
 	ICollectionInfo::Ids retVal;
-	iprm::TParamsPtr<ICollectionFilter> filterParamPtr(&filterParams, "Filter");
+	iprm::TParamsPtr<IComplexCollectionFilter> filterParamPtr(&filterParams, QByteArrayLiteral("ComplexFilter"), false);
 	if (filterParamPtr.IsValid()){
-		ICollectionFilter::SortingOrder sortingOrder = filterParamPtr->GetSortingOrder();
-		if (sortingOrder == ICollectionFilter::SO_NO_ORDER){
-			return filteredIds;
+		// The first sorting field sorts the elements
+		IComplexCollectionFilter::SortingOrder sortingOrder = IComplexCollectionFilter::SO_NO_ORDER;
+		QByteArrayList relatedIds;
+		for (const IComplexCollectionFilter::FieldInfo& fieldInfo : filterParamPtr->GetFields()){
+			if ((fieldInfo.metaInfo.flags & IComplexCollectionFilter::SO_SORT) && (fieldInfo.metaInfo.sortingOrder != IComplexCollectionFilter::SO_NO_ORDER)){
+				sortingOrder = fieldInfo.metaInfo.sortingOrder;
+				relatedIds << fieldInfo.id;
+
+				break;
+			}
 		}
-		QByteArrayList relatedIds = filterParamPtr->GetSortingInfoIds();
+
 		if (!relatedIds.isEmpty()){
 			QList<QPair<QString, QByteArray>> listObjects;
 			for (int i = 0; i < filteredIds.count(); i++){
@@ -278,7 +347,7 @@ ICollectionInfo::Ids TFilterableCollectionWrap<Base>::GetSortedElementIds(
 				}
 			}
 			if (!listObjects.isEmpty()){
-				if (sortingOrder == ICollectionFilter::SO_ASC){
+				if (sortingOrder == IComplexCollectionFilter::SO_ASC){
 					std::sort(listObjects.begin(), listObjects.end(), [](const QPair<QString, QByteArray> &a, const QPair<QString, QByteArray> &b){
 						if(a.first.isEmpty()) {
 							return true;
@@ -326,22 +395,31 @@ ICollectionInfo::Ids TFilterableCollectionWrap<Base>::GetSortedElementIds(
 template <class Base>
 bool TFilterableCollectionWrap<Base>::IsAcceptedByFilter(const QByteArray& objectId, const iprm::IParamsSet& filterParams) const
 {
-	iprm::TParamsPtr<ICollectionFilter> filterParamPtr(&filterParams, "Filter");
-	if (filterParamPtr.IsValid()){
-		QByteArray allowedTypeId = filterParamPtr->GetObjectTypeId();
+	iprm::TParamsPtr<imtcol::IObjectTypeIdFilter> objectTypeIdFilterPtr(&filterParams, QByteArrayLiteral("ObjectTypeIdFilter"), false);
+	if (objectTypeIdFilterPtr.IsValid()){
+		QByteArray allowedTypeId = objectTypeIdFilterPtr->GetObjectTypeId();
 		if (!allowedTypeId.isEmpty()){
 			QByteArray typeId = BaseClass::GetObjectTypeId(objectId);
 			if (typeId != allowedTypeId){
 				return false;
 			}
 		}
+	}
 
+	iprm::TParamsPtr<IComplexCollectionFilter> filterParamPtr(&filterParams, QByteArrayLiteral("ComplexFilter"), false);
+	if (filterParamPtr.IsValid()){
 		QString textFilter = filterParamPtr->GetTextFilter();
 		if (textFilter.isEmpty()){
 			return true;
 		}
 
-		QByteArrayList relatedIds = filterParamPtr->GetFilteringInfoIds();
+		QByteArrayList relatedIds;
+		for (const IComplexCollectionFilter::FieldInfo& fieldInfo : filterParamPtr->GetFields()){
+			if (fieldInfo.metaInfo.flags & IComplexCollectionFilter::SO_TEXT_FILTER){
+				relatedIds << fieldInfo.id;
+			}
+		}
+
 		if (relatedIds.isEmpty()){
 			return true;
 		}

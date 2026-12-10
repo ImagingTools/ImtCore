@@ -17,6 +17,8 @@ Rectangle {
 	
 	property var registeredViewDelegates: ({})
 	property bool tagsRemovable: true
+	//! Tags of the shown element as a JSON list ({ id, name, color, isSystem }); empty hides the section.
+	property string tagsData: ""
 
 	//! A cross of a tag chip in the panel was clicked.
 	signal tagRemoveRequested(string tagId)
@@ -131,6 +133,29 @@ Rectangle {
 							item.viewData = model.item.m_data
 						}
 					}
+				}
+			}
+
+			Column {
+				id: tagsSection
+				width: column.width
+				spacing: Style.spacingM
+				visible: container.tagsData !== ""
+
+				Text {
+					width: column.width
+					font.pixelSize: Style.fontSizeM
+					font.family: Style.fontFamilyBold
+					font.bold: true
+					color: Style.textColor
+					elide: Text.ElideRight
+					text: qsTr("Tags")
+				}
+
+				MetaInfoTagsDelegate {
+					width: column.width
+					metaInfoView: container
+					viewData: container.tagsData
 				}
 			}
 		}//Column main

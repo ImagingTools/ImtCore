@@ -118,6 +118,7 @@ Item {
 				connectionState.wasConnected = true
 				statusTimer.stop()
 				thumbnailDecorator.stackView.clear();
+				ModalDialogManager.suspended = false;
 				Events.sendEvent("SearchVisible", true);
 				Events.sendEvent("SetUserPanelEnabled", true);
 				application.firstModelsInit()
@@ -134,9 +135,11 @@ Item {
 		repeat: false
 		onTriggered: {
 			if (connectionState.totalStatus == connectionState.status.APP_SERVER_CONNECTION_ERROR){
-				ModalDialogManager.onServerConnectionError();
 				Events.sendEvent("ServerConnectionError");
 			}
+
+			// Every state of the message page pauses the dialogs: they would cover the message
+			ModalDialogManager.suspended = true;
 
 			thumbnailDecorator.stackView.clear();
 
@@ -281,11 +284,11 @@ Item {
 				Style.logoIconName = serverApplicationInfo.m_logoIconName;
 
 				// make the application version kind (e.g. "Beta Version") and the build time visible in the UI
-				pageAboutProvider.serverVersion = pageAboutProvider.formatVersion(serverApplicationInfo.m_version, serverApplicationInfo.m_versionKind, serverApplicationInfo.m_buildTime)
-
 				// services the server depends on (e.g. the authorization server) with their runtime status
-				pageAboutProvider.serverName = serverApplicationInfo.m_applicationName
-				pageAboutProvider.dependencies = serverApplicationInfo.m_dependencies ? serverApplicationInfo.m_dependencies : null
+				pageAboutProvider.setServerInfo(
+					serverApplicationInfo.m_applicationName,
+					pageAboutProvider.formatVersion(serverApplicationInfo.m_version, serverApplicationInfo.m_versionKind, serverApplicationInfo.m_buildTime),
+					serverApplicationInfo.m_dependencies ? serverApplicationInfo.m_dependencies : null)
 
 				AuthorizationController.productId = serverApplicationInfo.m_applicationId
 			}
@@ -337,6 +340,11 @@ Item {
 
 	PageAboutProvider {
 		id: pageAboutProvider
+	}
+
+	// Settings of the server for all users, only for the superuser
+	GqlBasedServerSettingsController {
+		id: serverSettingsController
 	}
 
 	SubscriptionManager {
@@ -401,6 +409,13 @@ Item {
 		ServiceDependencyView {}
 	}
 
+	Component {
+		id: testMailPanelComp
+		TestMailPanel {
+			mailSender: serverSettingsController
+		}
+	}
+
 	ThumbnailDecorator {
 		id: thumbnailDecorator;
 
@@ -417,7 +432,48 @@ Item {
 
 			if (application.serverConnected){
 				settingsController.registerParamsSetController("General", qsTr("General"), userSettingsController)
+			}
+			else{
+				settingsController.unregisterParamsSetController("General")
+			}
+
+			if (serverSettingsController.available){
+				settingsController.registerParamsSetController("Server", qsTr("Server"), serverSettingsController)
+				settingsController.registerPageExtension("Server/SmtpServer", testMailPanelComp)
+			}
+			else{
+				settingsController.unregisterParamsSetController("Server")
+			}
+
+			// About is the last page: registered again after the pages that may come later
+			settingsController.unregisterParamsSetController("About")
+			if (application.serverConnected){
 				settingsController.registerParamsSetController("About", qsTr("About"), pageAboutProvider)
+			}
+		}
+
+		// The settings of the user and of the server are read again, in the current language
+		function loadPreferenceData(callback){
+			let state = {"pendingCount": 2}
+			let finishOne = function(){
+				state.pendingCount--
+				if (state.pendingCount === 0){
+					callback()
+				}
+			}
+
+			if (application.serverConnected){
+				userSettingsController.getSettings(finishOne)
+			}
+			else{
+				finishOne()
+			}
+
+			if (serverSettingsController.available){
+				serverSettingsController.load(finishOne)
+			}
+			else{
+				finishOne()
 			}
 		}
 	}
@@ -577,6 +633,10 @@ Item {
 
 		function onLoggedIn(){
 			userSettingsController.getSettings(application.showApplication)
+
+			if (AuthorizationController.loggedUserIsSuperuser()){
+				serverSettingsController.load()
+			}
 		}
 
 		function onTenantSelected(tenantId){
@@ -589,7 +649,11 @@ Item {
 		}
 
 		function onLoggedOut(){
+			serverSettingsController.reset();
 			thumbnailDecorator.stopLoading();
+			// The dialogs of the session do not come back over the login page
+			ModalDialogManager.closeAllDialogs();
+			ModalDialogManager.suspended = false;
 			NavigationController.clear();
 			subscriptionManager_.clear();
 			// Force login UI after session/refresh death (do not wait on connection state).

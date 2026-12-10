@@ -58,6 +58,28 @@ ViewBase {
 		function onProfileOperationFailed(message) {
 			banner.show(message || qsTr("Unable to save the profile."), true)
 		}
+		function onEmailConfirmationRequired() {
+			banner.show(qsTr("The e-mail changes when you enter the code sent to it"), false)
+			ModalDialogManager.openDialog(emailCodeDialogComp, {})
+		}
+		function onEmailChangeConfirmed() {
+			banner.show(qsTr("The new e-mail is confirmed"), false)
+		}
+	}
+
+	Component {
+		id: emailCodeDialogComp
+		InputDialog {
+			id: emailCodeDialog
+			title: qsTr("Confirm your new e-mail")
+			message: qsTr("Enter the code sent to the new e-mail")
+			placeHolderText: qsTr("Enter the code")
+			onFinished: {
+				if (buttonId == Enums.ok && generalPage.apiClient && generalPage.profileData) {
+					generalPage.apiClient.confirmEmailChange(generalPage.profileData.m_id, emailCodeDialog.inputValue)
+				}
+			}
+		}
 	}
 
 	// Populates the input fields from the last-loaded/last-saved document.

@@ -20,6 +20,11 @@ GqlModel {
 	property BaseClass sdlInputObject: null
 	property Component sdlInputObjectComp: null;
 
+	// The server delivers the messages only after it acknowledged the start; SubscriptionManager keeps these.
+	// A message sent before the acknowledgement is lost, so each acknowledgement is counted.
+	property bool isRegistered: false
+	property int registrationCount: 0
+
 	signal messageReceived(var data);
 
 	// Messages were missed (connection lost, or delivery disabled): re-read the state instead.

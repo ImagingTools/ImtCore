@@ -10,7 +10,6 @@
 #include <istd/CChangeNotifier.h>
 #include <iser/IArchive.h>
 #include <iser/CArchiveTag.h>
-#include <istd/CChangeGroup.h>
 #include <iser/CPrimitiveTypesSerializer.h>
 
 
@@ -154,17 +153,16 @@ int COperationDescription::GetSupportedOperations() const
 
 bool COperationDescription::CopyFrom(const IChangeable& object, CompatibilityMode /*mode*/)
 {
-	istd::CChangeGroup changeGroup(this);
-
-	const COperationDescription* sourcePtr = dynamic_cast<const COperationDescription*>(&object);
+	// Any implementation of the interface can be copied: all of its data is accessible through it.
+	const IOperationDescription* sourcePtr = dynamic_cast<const IOperationDescription*>(&object);
 	if (sourcePtr != nullptr){
 		istd::CChangeNotifier changeNotifier(this);
 
-		m_operationTypeId = sourcePtr->m_operationTypeId;
-		m_key = sourcePtr->m_key;
-		m_keyName = sourcePtr->m_keyName;
-		m_oldValue = sourcePtr->m_oldValue;
-		m_newValue = sourcePtr->m_newValue;
+		m_operationTypeId = sourcePtr->GetOperationTypeId();
+		m_key = sourcePtr->GetKey();
+		m_keyName = sourcePtr->GetKeyName();
+		m_oldValue = sourcePtr->GetOldValue();
+		m_newValue = sourcePtr->GetNewValue();
 
 		return true;
 	}
@@ -186,6 +184,8 @@ istd::IChangeableUniquePtr COperationDescription::CloneMe(CompatibilityMode mode
 
 bool COperationDescription::ResetData(CompatibilityMode /*mode*/)
 {
+	istd::CChangeNotifier changeNotifier(this);
+
 	m_operationTypeId.clear();
 	m_key.clear();
 	m_keyName.clear();

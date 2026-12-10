@@ -164,6 +164,13 @@ not when sending `start`. Sending the WebSocket registration before an HTTP read
 that registration has completed. Failed registration attempts retain the interruption flag until an
 acknowledged retry can request the refresh.
 
+`start_ack` belongs to the dialect of the ImtCore clients only: a `start` on a connection without a
+subprotocol. Clients of the standard protocols get no acknowledgement, as their protocols require: a
+`subscribe` (graphql-transport-ws), or a `start` on a connection that negotiated `graphql-ws`
+(Apollo subscriptions-transport-ws). An accepted subscription of theirs is answered with silence, a
+refused one with `error`. Such a client connects only when `SupportedSubprotocols` of the WebSocket
+server lists its subprotocol.
+
 The servlet tracks access-model events during registration as well as token invalidations.
 An event after reading access triggers a registration recheck; an event after that recheck but
 before insertion into the schedule schedules that credential key for another check. Insertion
@@ -546,7 +553,8 @@ There is no environment variable for the token and nothing to pass to a server a
 A receiver can take the servers of products without tokens, as before server tokens. Its `EnabledParam` (`iprm::IEnableableParam`)
 decides; without the parameter tokens are always needed. Puma and Lisa keep it in their settings, `Server Tokens / Enable server tokens`,
 off by default; their test servers turn it on (`ServerTokensEnabled` of `PumaServerBase`, `DefaultServerTokensEnabled` of `LisaServerBase`).
-The setting is read on every request, so a change works at once.
+The setting is read on every request, so a change works at once. The superuser changes it in the Settings window, page
+`Server`, which asks before it turns the setting on (see [ServerSettings.md](../Administration/ServerSettings.md)).
 
 While it is off, the receiver:
 

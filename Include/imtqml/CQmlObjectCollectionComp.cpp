@@ -2,14 +2,10 @@
 #include <imtqml/CQmlObjectCollectionComp.h>
 
 
-// ACF includes
-#include <iprm/TParamsPtr.h>
-#include <iprm/CTextParam.h>
-#include <iprm/ITextParam.h>
-#include <iprm/CEnableableParam.h>
-
 // ImtCore includes
 #include <imtbase/CCollectionFilter.h>
+#include <imtbase/CComplexCollectionFilter.h>
+#include <imtbase/CComplexCollectionFilterHelper.h>
 #include <imtbase/CTreeItemModel.h>
 
 
@@ -22,8 +18,7 @@ namespace imtqml
 iprm::CParamsSet* CQmlObjectCollectionComp::GetFilters(QString filterParams)
 {
 	if (!filterParams.isEmpty()){
-		imtbase::CCollectionFilter* collectionFilterPtr = new imtbase::CCollectionFilter();
-		iprm::CParamsSet* objectFilterPtr = new iprm::CParamsSet();
+		imtbase::CCollectionFilter collectionFilter;
 		iprm::CParamsSet* filters = new iprm::CParamsSet();
 		QByteArray filterBA = filterParams.toUtf8();
 		imtbase::CTreeItemModel generalModel;
@@ -37,57 +32,25 @@ iprm::CParamsSet* CQmlObjectCollectionComp::GetFilters(QString filterParams)
 					filteringInfoIds << headerId;
 				}
 			}
-			collectionFilterPtr->SetFilteringInfoIds(filteringInfoIds);
+			collectionFilter.SetFilteringInfoIds(filteringInfoIds);
 		}
 		QString filterText = generalModel.GetData("TextFilter").toString();
 		if (!filterText.isEmpty()){
-			collectionFilterPtr->SetTextFilter(filterText);
+			collectionFilter.SetTextFilter(filterText);
 		}
 		imtbase::CTreeItemModel* sortModel = generalModel.GetTreeItemModel("Sort");
 		if (sortModel != nullptr){
 			QByteArray headerId = sortModel->GetData("HeaderId").toByteArray();
 			QByteArray sortOrder = sortModel->GetData("SortOrder").toByteArray();
 			if (!headerId.isEmpty() && !sortOrder.isEmpty()){
-				collectionFilterPtr->SetSortingOrder(sortOrder == "ASC" ? imtbase::ICollectionFilter::SO_ASC : imtbase::ICollectionFilter::SO_DESC);
-				collectionFilterPtr->SetSortingInfoIds(QByteArrayList() << headerId);
+				collectionFilter.SetSortingOrder(sortOrder == "ASC" ? imtbase::ICollectionFilter::SO_ASC : imtbase::ICollectionFilter::SO_DESC);
+				collectionFilter.SetSortingInfoIds(QByteArrayList() << headerId);
 			}
 		}
-		if (generalModel.ContainsKey("ObjectFilter")){
-			imtbase::CTreeItemModel* objectFilterModelPtr = generalModel.GetTreeItemModel("ObjectFilter");
-			QByteArray key;
-			if (objectFilterModelPtr->ContainsKey("Key")){
-				key = objectFilterModelPtr->GetData("Key").toByteArray();
-			}
+		imtbase::CComplexCollectionFilter* complexFilterPtr = new imtbase::CComplexCollectionFilter();
+		imtbase::CComplexCollectionFilterHelper::AddCollectionFilter(*complexFilterPtr, collectionFilter);
+		filters->SetEditableParameter(QByteArrayLiteral("ComplexFilter"), complexFilterPtr, true);
 
-			iprm::CTextParam* textParamPtr = new iprm::CTextParam();
-			if (objectFilterModelPtr->ContainsKey("Value")){
-				QString value = objectFilterModelPtr->GetData("Value").toString();
-				textParamPtr->SetText(value);
-			}
-
-			iprm::CEnableableParam* enableableParamPtr = new iprm::CEnableableParam();
-			if (objectFilterModelPtr->ContainsKey("IsEqual")){
-				bool isEqual = objectFilterModelPtr->GetData("IsEqual").toBool();
-				enableableParamPtr->SetEnabled(isEqual);
-
-				iprm::CParamsSet* paramsSetPtr = new iprm::CParamsSet();
-				paramsSetPtr->SetEditableParameter("Value", textParamPtr, true);
-				paramsSetPtr->SetEditableParameter("IsEqual", enableableParamPtr, true);
-
-				objectFilterPtr->SetEditableParameter(key, paramsSetPtr, true);
-			}
-			else{
-				objectFilterPtr->SetEditableParameter(key, textParamPtr, true);
-			}
-		}
-		else{
-			imtbase::CTreeItemModel objectFilterModel;
-			QByteArray key;
-			iprm::CTextParam* textParamPtr = new iprm::CTextParam();
-			objectFilterPtr->SetEditableParameter(key, textParamPtr, true);
-		}
-		filters->SetEditableParameter("Filter", collectionFilterPtr, true);
-		filters->SetEditableParameter("ObjectFilter", objectFilterPtr, true);
 		return filters;
 	}
 	return new iprm::CParamsSet();

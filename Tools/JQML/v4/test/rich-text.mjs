@@ -110,9 +110,9 @@ check('the position of each run', layout.lines[0].items.filter((item) => !item.s
 
 // links
 check('linkAt on a link, off it, below the line', [label.linkAt(100, 5), label.linkAt(10, 5), label.linkAt(100, 40), label.linkAt(70, 5)], ['one', '', '', '']);
-check('the link has the color of links', label.linkColor, '#FF0000FF');
+check('the link has the color of links', label.linkColor, '#0000ff');
 label.linkColor = '#ff0000';
-check('linkColor can be set', label.linkColor, '#FFFF0000');
+check('linkColor can be set', label.linkColor, '#ff0000');
 
 // a wrapped text: the runs break at the spaces
 label.width = 140;

@@ -218,6 +218,18 @@ void CWebSocketRequest::SetConnectionId(const QByteArray& connectionId)
 }
 
 
+QString CWebSocketRequest::GetSubprotocol() const
+{
+	return m_subprotocol;
+}
+
+
+void CWebSocketRequest::SetSubprotocol(const QString& subprotocol)
+{
+	m_subprotocol = subprotocol;
+}
+
+
 void CWebSocketRequest::SetCommandId(const QByteArray& commandId)
 {
 	m_commandId = commandId;

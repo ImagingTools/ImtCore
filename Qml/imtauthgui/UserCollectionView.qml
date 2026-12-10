@@ -48,10 +48,12 @@ RemoteCollectionView {
 			id: systemInfoDelegateFilter
 			name: qsTr("Source")
 
-			Component.onCompleted: {
+			function createOptions(){
 				createAndAddOption("Internal", qsTr("Internal"), "", true)
 				createAndAddOption("Ldap", qsTr("LDAP"), "", true)
-				
+			}
+
+			Component.onCompleted: {
 				setFieldFilterForOption("Internal", internalSystemFilter)
 				setFieldFilterForOption("Ldap", ldapSystemFilter)
 			}

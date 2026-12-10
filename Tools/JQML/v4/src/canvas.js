@@ -309,6 +309,74 @@ export class CanvasGradient {
 	}
 }
 
+// Largest edge of the triangles a radial gradient is drawn with: the colors are interpolated linearly inside a triangle.
+const RADIAL_STEP = 6;
+// ...and of those across which the colors stop changing (the first or the last circle): the colors bend there.
+const RADIAL_KINK_STEP = 2;
+const RADIAL_MAX_PIECES = 4096;
+
+// The result of `ctx.createRadialGradient(x0, y0, r0, x1, y1, r1)`: colors along the circles from the first circle (0) to the second (1).
+export class CanvasRadialGradient extends CanvasGradient {
+	constructor(x0, y0, r0, x1, y1, r1) {
+		super(x0, y0, x1, y1);
+		this.$r0 = r0;
+		this.$dr = r1 - r0;
+	}
+
+	// The largest t whose circle passes through the point and has a radius of 0 or more.
+	$t(x, y) {
+		const px = x - this.$x0;
+		const py = y - this.$y0;
+		const a = this.$dx * this.$dx + this.$dy * this.$dy - this.$dr * this.$dr;
+		const b = px * this.$dx + py * this.$dy + this.$r0 * this.$dr;
+		const c = px * px + py * py - this.$r0 * this.$r0;
+		const valid = (t) => this.$r0 + t * this.$dr >= 0;
+		if (Math.abs(a) < 1e-9) return b === 0 ? 0 : c / (2 * b);
+		const d = b * b - a * c;
+		if (d < 0) return 0;
+		const s = Math.sqrt(d);
+		const t1 = (b + s) / a;
+		const t2 = (b - s) / a;
+		const hi = Math.max(t1, t2);
+		const lo = Math.min(t1, t2);
+		return valid(hi) ? hi : valid(lo) ? lo : 0;
+	}
+
+	// True when the corners of the triangle lie on both sides of the first or of the last circle (t 0 or 1).
+	$straddles(p) {
+		const t0 = this.$t(p[0], p[1]);
+		const t1 = this.$t(p[2], p[3]);
+		const t2 = this.$t(p[4], p[5]);
+		const low = Math.min(t0, t1, t2);
+		const high = Math.max(t0, t1, t2);
+		return (low < 0 && high > 0) || (low < 1 && high > 1);
+	}
+
+	// Triangles small enough for the linear interpolation of the colors of their corners.
+	$pieces(points) {
+		const pieces = [];
+		const split = (p) => {
+			const e = [[0, 1], [1, 2], [2, 0]].map(([i, j]) => Math.hypot(p[2 * j] - p[2 * i], p[2 * j + 1] - p[2 * i + 1]));
+			const longest = e.indexOf(Math.max(...e));
+			const small = e[longest] <= RADIAL_STEP && (e[longest] <= RADIAL_KINK_STEP || !this.$straddles(p));
+			if (small || pieces.length >= RADIAL_MAX_PIECES) {
+				const colors = [0, 1, 2].map((i) => this.$colorAt(p[2 * i], p[2 * i + 1]));
+				pieces.push({ points: p, colors });
+				return;
+			}
+			const i = longest;
+			const j = (i + 1) % 3;
+			const k = (i + 2) % 3;
+			const mx = (p[2 * i] + p[2 * j]) / 2;
+			const my = (p[2 * i + 1] + p[2 * j + 1]) / 2;
+			split([p[2 * i], p[2 * i + 1], mx, my, p[2 * k], p[2 * k + 1]]);
+			split([mx, my, p[2 * j], p[2 * j + 1], p[2 * k], p[2 * k + 1]]);
+		};
+		split(points);
+		return pieces;
+	}
+}
+
 // The rows of the 8 x 8 bitmaps of the brush patterns of `createPattern(color, Qt.XPattern)`, read from desktop Qt ('#' is painted).
 const BRUSH_BITMAPS = {
 	2: ['########', '##.###.#', '########', '########', '########', '##.###.#', '########', '########'],
@@ -665,6 +733,10 @@ export class CanvasContext {
 
 	createLinearGradient(x0, y0, x1, y1) {
 		return new CanvasGradient(toFloat(x0), toFloat(y0), toFloat(x1), toFloat(y1));
+	}
+
+	createRadialGradient(x0, y0, r0, x1, y1, r1) {
+		return new CanvasRadialGradient(toFloat(x0), toFloat(y0), Math.max(toFloat(r0), 0), toFloat(x1), toFloat(y1), Math.max(toFloat(r1), 0));
 	}
 
 	get lineWidth() {

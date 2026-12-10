@@ -70,6 +70,7 @@ public:
 		I_ASSIGN(m_sslConfigurationManagerCompPtr, "SslConfigurationManager", "SSL configuration manager, used to create an SSL configuration for server", false, "SslConfigurationManager")
 		I_ASSIGN(m_productId, "ProductId", "Product-ID used with corresponded GraphQL-requests", false, "");
 		I_ASSIGN(m_subprotocolListCompPtr, "SupportedSubprotocols", "Supported Web Socket subprotocols", false, "SupportedSubprotocols");
+		I_ASSIGN(m_allowUnencryptedRemoteConnectionsAttrPtr, "AllowUnencryptedRemoteConnections", "Accept unencrypted connections from other hosts. Off: without SSL the server listens on the local host (127.0.0.1) only, for a reverse proxy on the same host that terminates TLS", false, true);
 	I_END_COMPONENT
 
 	IProtocolEngine* GetProtocolEngine();
@@ -134,6 +135,12 @@ private:
 	*/
 	bool StartListening(const QHostAddress& address = QHostAddress::Any, quint16 port = 0);
 
+	/**
+		Get the address to listen on. Without the encryption and with \c AllowUnencryptedRemoteConnections off, an address of all
+		interfaces is narrowed to the local host: the data would cross the network as plain text otherwise.
+	*/
+	QHostAddress GetListenAddress(const QHostAddress& address, bool isSecure) const;
+
 	void StopListening();
 
 	/**
@@ -191,6 +198,7 @@ private:
 	I_REF(IProtocolEngine, m_protocolEngineCompPtr);
 	I_REF(ISubscriberEngine, m_subscriberEngineCompPtr);
 	I_ATTR(bool, m_startServerOnCreateAttrPtr);
+	I_ATTR(bool, m_allowUnencryptedRemoteConnectionsAttrPtr);
 	I_REF(imtcom::IServerConnectionInterface, m_webServerInterfaceCompPtr);
 	I_REF(imod::IModel, m_webServerInterfaceModelCompPtr);
 	I_REF(iprm::IParamsSet, m_sslConfigurationCompPtr);

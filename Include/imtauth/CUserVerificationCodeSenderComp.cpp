@@ -27,7 +27,10 @@ bool CUserVerificationCodeSenderComp::SendCode(const IUserInfo& userInfo, const 
 
 	smtpMessagePtr->SetSubject(*m_subjectAttrPtr);
 
-	QString message = (*m_bodyTemplateAttrPtr).arg(userInfo.GetName(), verificationCode);
+	// The name is chosen by whoever registers the account, so a letter with it could carry his text to any address
+	// A notice without a code has no placeholder
+	const QString bodyTemplate = *m_bodyTemplateAttrPtr;
+	QString message = bodyTemplate.contains(QStringLiteral("%1")) ? bodyTemplate.arg(QString::fromUtf8(verificationCode)) : bodyTemplate;
 	smtpMessagePtr->SetBody(message);
 
 	QString email = userInfo.GetMail();
