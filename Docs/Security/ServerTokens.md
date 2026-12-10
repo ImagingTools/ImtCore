@@ -553,6 +553,19 @@ A server that reads from the receiver on its own, with no caller, such as a back
 collection then carries the server token as its authentication and has the permissions of the token only. It is off by default.
 A request for a caller never carries it, an anonymous one included. It needs a receiver that has server tokens enabled.
 
+The server of a product must set `ApplicationInfo` for the secret store: the file lies in the data folder of that application only
+if the product names it. Without it the folder is the shared one of the system, and two servers on one machine would share one
+identity.
+
+### Migration: `AccessTokenParam` is removed
+
+`GqlObjectCollectionDelegate`, `RemoteRepository`, `RemoteRepositories` and `PumaGQLClientEngine` no longer have the attribute
+`AccessTokenParam` (and `PumaGQLClientEngine` no longer exports it). A composition that sets or exports it must drop the entry.
+The token of a request comes from the request itself: a request for a caller carries the token of the caller, and a request with
+no caller carries the server token only where `UseServerTokenWithoutCaller` is set. Before, a request without a token got the
+server token; now it gets none. A subscription to a refused source is retried every `RefusedRetryIntervalSec` of
+`CSubscriptionManagerComp` (10 seconds by default, it was 60).
+
 ## Working without server tokens
 
 A receiver can take the servers of products without tokens, as before server tokens. Its `EnabledParam` (`iprm::IEnableableParam`)

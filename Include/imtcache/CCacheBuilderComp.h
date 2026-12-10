@@ -80,6 +80,12 @@ private:
 	void RunUpdate(UpdateMode mode);
 
 	/**
+		Updates the tables of the cache in the mode that is due: Update() takes the retry state into account and
+		keeps it, so this method only builds.
+	*/
+	UpdateResult UpdateTables(UpdateMode mode);
+
+	/**
 		Orders the registered builders so each one follows the tables it requires.
 	*/
 	QList<const ICacheTableBuilder*> GetOrderedBuilders() const;
@@ -108,6 +114,7 @@ private:
 
 	QFutureWatcher<void> m_updateWatcher;
 	QTimer* m_updateTimerPtr = nullptr;
+	QTimer* m_retryTimerPtr = nullptr;
 
 	QMutex m_updateMutex;
 	mutable QMutex m_stateMutex;
@@ -116,6 +123,7 @@ private:
 	bool m_hasPendingRequest = false;
 	bool m_isLastUpdateFailed = false;
 	UpdateMode m_pendingMode = UM_INCREMENTAL;
+	UpdateMode m_retryMode = UM_INCREMENTAL;
 
 	/**
 		Held while the observers are called, so a detached observer is never called afterwards.

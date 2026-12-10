@@ -43,6 +43,8 @@ public:
 	I_END_COMPONENT;
 
 	// reimplemented (imtbase::IObjectCollection)
+	virtual imtbase::IHierarchicalStructure* GetCollectionStructure() const override;
+	virtual void ResetObjectIds() override;
 	virtual const imtbase::IRevisionController* GetRevisionController() const override;
 	virtual const imtbase::ICollectionDataController* GetDataController() const override;
 	virtual int GetOperationFlags(const Id& elementId = Id()) const override;

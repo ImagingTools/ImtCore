@@ -22,6 +22,18 @@ const imtbase::ICollectionDataController* CCacheBackedCollectionComp::GetDataCon
 }
 
 
+imtbase::IHierarchicalStructure* CCacheBackedCollectionComp::GetCollectionStructure() const
+{
+	return m_sourceCollectionCompPtr->GetCollectionStructure();
+}
+
+
+void CCacheBackedCollectionComp::ResetObjectIds()
+{
+	m_sourceCollectionCompPtr->ResetObjectIds();
+}
+
+
 int CCacheBackedCollectionComp::GetOperationFlags(const Id& elementId) const
 {
 	return m_sourceCollectionCompPtr->GetOperationFlags(elementId);

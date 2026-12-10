@@ -32,97 +32,36 @@ CCacheBuilderComp::UpdateResult CCacheBuilderComp::Update(UpdateMode mode)
 	*/
 	QMutexLocker updateLocker(&m_updateMutex);
 
-	UpdateResult retVal;
-
-	if (!m_connectionProviderCompPtr.IsValid()){
-		retVal.errorMessage = QStringLiteral("Invalid component configuration: CacheConnectionProvider reference missing");
-
-		return retVal;
-	}
-
-	std::unique_ptr<imtduckdb::IDuckConnection> connectionPtr = m_connectionProviderCompPtr->CreateConnection();
-	if (!connectionPtr){
-		retVal.errorMessage = QStringLiteral("Unable to open a builder connection to the cache database");
-
-		return retVal;
-	}
-
-	if (!EnsureRevisionTable(*connectionPtr)){
-		retVal.errorMessage = QStringLiteral("Unable to create the cache revision table");
-
-		return retVal;
-	}
-
-	QString changeLogError;
-	if (!CCacheChangeLog::EnsureTables(*connectionPtr, changeLogError)){
-		retVal.errorMessage = QStringLiteral("Unable to create the cache change log. Error: %1").arg(changeLogError);
-
-		return retVal;
-	}
-
-	retVal.isOk = true;
-
-	const QList<const ICacheTableBuilder*> orderedBuilders = GetOrderedBuilders();
-	int tableIndex = 0;
-
-	for (const ICacheTableBuilder* tableBuilderPtr : orderedBuilders){
-		++tableIndex;
-
-		const QString tableName = tableBuilderPtr->GetCacheTableName();
-
-		qDebug().noquote() << QStringLiteral("Updating table %1 (%2 of %3)").arg(tableName).arg(tableIndex).arg(orderedBuilders.count());
-
-		QElapsedTimer tableTimer;
-		tableTimer.start();
-
-		const ICacheTableBuilder::BuildResult buildResult = RunTableBuilder(*tableBuilderPtr, *connectionPtr, mode);
-
-		retVal.rowsWritten += buildResult.rowsWritten;
-		retVal.rowsDeleted += buildResult.rowsDeleted;
-		retVal.wasFullRebuild = retVal.wasFullRebuild || buildResult.wasFullRebuild;
-
-		if (buildResult.isOk){
-			const QString buildKind = buildResult.wasFullRebuild ? QStringLiteral("full rebuild") : QStringLiteral("incremental");
-
-			qDebug().noquote() << QStringLiteral("Table %1 updated (%2) in %3: %4 rows written, %5 removed")
-						.arg(tableName, buildKind, FormatDuration(tableTimer.elapsed()))
-						.arg(buildResult.rowsWritten)
-						.arg(buildResult.rowsDeleted);
-
-			SetLastSourceUpdateTime(*connectionPtr, tableName, buildResult.lastSourceUpdateTime);
-
-			continue;
-		}
-
-		SendErrorMessage(0, QStringLiteral("Table %1 failed after %2. Error: %3").arg(tableName, FormatDuration(tableTimer.elapsed()), buildResult.errorMessage), __func__);
-
-		/**
-			One failing table must not discard the tables that did rebuild, so the run continues.
-		*/
-		retVal.isOk = false;
-		retVal.errorMessage = retVal.errorMessage.isEmpty()
-					? buildResult.errorMessage
-					: retVal.errorMessage + QStringLiteral("; ") + buildResult.errorMessage;
-	}
+	QMutexLocker stateLocker(&m_stateMutex);
 
 	/**
-		A consumer that failed keeps its cursor, so what it has not read survives.
+		Until an update succeeds, every update is a full rebuild: an incremental update must not run over the tables a
+		failed full rebuild left half built, whoever asks for it, the retry timer, a pending request or a caller of this method.
 	*/
-	if (!CCacheChangeLog::Purge(*connectionPtr, changeLogError)){
-		SendErrorMessage(0, QStringLiteral("Unable to purge the cache change log. Error: %1").arg(changeLogError), __func__);
+	if (m_retryMode == UM_FULL){
+		mode = UM_FULL;
 	}
 
+	stateLocker.unlock();
+
+	const UpdateResult retVal = UpdateTables(mode);
+
+	stateLocker.relock();
+
 	/**
-		DuckDB merges its WAL into the database file only at a size threshold or on a clean shutdown, which a killed process skips.
+		A failed rebuild is retried as a full rebuild, until an update succeeds. The run counts as a rebuild when it
+		was asked for or when a table without a watermark was rebuilt instead of an incremental update.
 	*/
-	QSqlError checkpointError;
-	connectionPtr->ExecSqlQuery(QByteArrayLiteral("CHECKPOINT"), &checkpointError);
-	if (checkpointError.type() != QSqlError::NoError){
-		SendWarningMessage(0, QStringLiteral("Unable to checkpoint the cache database. Error: %1").arg(checkpointError.text()), __func__);
+	if (retVal.isOk){
+		m_retryMode = UM_INCREMENTAL;
+	}
+	else if (mode == UM_FULL || retVal.wasFullRebuild){
+		m_retryMode = UM_FULL;
 	}
 
 	return retVal;
 }
+
 
 
 bool CCacheBuilderComp::RequestUpdate(UpdateMode mode)
@@ -217,6 +156,19 @@ void CCacheBuilderComp::OnComponentCreated()
 
 	connect(&m_updateWatcher, &QFutureWatcher<void>::finished, this, &CCacheBuilderComp::OnUpdateFinished);
 
+	/**
+		One timer for all failed updates: a new failure restarts it, so the retries never pile up into several chains.
+	*/
+	m_retryTimerPtr = new QTimer(this);
+	m_retryTimerPtr->setSingleShot(true);
+	connect(m_retryTimerPtr, &QTimer::timeout, this, [this](){
+		QMutexLocker locker(&m_stateMutex);
+		const UpdateMode retryMode = m_retryMode;
+		locker.unlock();
+
+		RequestUpdate(retryMode);
+	});
+
 	if (*m_buildOnStartupAttrPtr){
 		/**
 			Deferred rather than called directly: the component graph is still being wired here, and
@@ -240,6 +192,10 @@ void CCacheBuilderComp::OnComponentDestroyed()
 {
 	if (m_updateTimerPtr != nullptr){
 		m_updateTimerPtr->stop();
+	}
+
+	if (m_retryTimerPtr != nullptr){
+		m_retryTimerPtr->stop();
 	}
 
 	m_updateWatcher.disconnect(this);
@@ -267,7 +223,8 @@ void CCacheBuilderComp::OnUpdateFinished()
 		m_pendingMode = UM_INCREMENTAL;
 	}
 
-	const bool isRetryNeeded = m_isLastUpdateFailed && *m_retryIntervalSecAttrPtr > 0;
+	const bool isFailed = m_isLastUpdateFailed;
+	const bool isRetryNeeded = isFailed && *m_retryIntervalSecAttrPtr > 0;
 
 	locker.unlock();
 
@@ -275,12 +232,111 @@ void CCacheBuilderComp::OnUpdateFinished()
 		RequestUpdate(pendingMode);
 	}
 	else if (isRetryNeeded){
-		QTimer::singleShot(std::chrono::seconds{*m_retryIntervalSecAttrPtr}, this, [this](){ RequestUpdate(UM_INCREMENTAL); });
+		m_retryTimerPtr->start(std::chrono::seconds{*m_retryIntervalSecAttrPtr});
+	}
+
+	if (!isFailed){
+		m_retryTimerPtr->stop();
 	}
 }
 
 
 // private methods
+
+CCacheBuilderComp::UpdateResult CCacheBuilderComp::UpdateTables(UpdateMode mode)
+{
+	UpdateResult retVal;
+
+	if (!m_connectionProviderCompPtr.IsValid()){
+		retVal.errorMessage = QStringLiteral("Invalid component configuration: CacheConnectionProvider reference missing");
+
+		return retVal;
+	}
+
+	std::unique_ptr<imtduckdb::IDuckConnection> connectionPtr = m_connectionProviderCompPtr->CreateConnection();
+	if (!connectionPtr){
+		retVal.errorMessage = QStringLiteral("Unable to open a builder connection to the cache database");
+
+		return retVal;
+	}
+
+	if (!EnsureRevisionTable(*connectionPtr)){
+		retVal.errorMessage = QStringLiteral("Unable to create the cache revision table");
+
+		return retVal;
+	}
+
+	QString changeLogError;
+	if (!CCacheChangeLog::EnsureTables(*connectionPtr, changeLogError)){
+		retVal.errorMessage = QStringLiteral("Unable to create the cache change log. Error: %1").arg(changeLogError);
+
+		return retVal;
+	}
+
+	retVal.isOk = true;
+
+	const QList<const ICacheTableBuilder*> orderedBuilders = GetOrderedBuilders();
+	int tableIndex = 0;
+
+	for (const ICacheTableBuilder* tableBuilderPtr : orderedBuilders){
+		++tableIndex;
+
+		const QString tableName = tableBuilderPtr->GetCacheTableName();
+
+		qDebug().noquote() << QStringLiteral("Updating table %1 (%2 of %3)").arg(tableName).arg(tableIndex).arg(orderedBuilders.count());
+
+		QElapsedTimer tableTimer;
+		tableTimer.start();
+
+		const ICacheTableBuilder::BuildResult buildResult = RunTableBuilder(*tableBuilderPtr, *connectionPtr, mode);
+
+		retVal.rowsWritten += buildResult.rowsWritten;
+		retVal.rowsDeleted += buildResult.rowsDeleted;
+		retVal.wasFullRebuild = retVal.wasFullRebuild || buildResult.wasFullRebuild;
+
+		if (buildResult.isOk){
+			const QString buildKind = buildResult.wasFullRebuild ? QStringLiteral("full rebuild") : QStringLiteral("incremental");
+
+			qDebug().noquote() << QStringLiteral("Table %1 updated (%2) in %3: %4 rows written, %5 removed")
+						.arg(tableName, buildKind, FormatDuration(tableTimer.elapsed()))
+						.arg(buildResult.rowsWritten)
+						.arg(buildResult.rowsDeleted);
+
+			SetLastSourceUpdateTime(*connectionPtr, tableName, buildResult.lastSourceUpdateTime);
+
+			continue;
+		}
+
+		SendErrorMessage(0, QStringLiteral("Table %1 failed after %2. Error: %3").arg(tableName, FormatDuration(tableTimer.elapsed()), buildResult.errorMessage), __func__);
+
+		/**
+			One failing table must not discard the tables that did rebuild, so the run continues.
+		*/
+		retVal.isOk = false;
+		retVal.errorMessage = retVal.errorMessage.isEmpty()
+					? buildResult.errorMessage
+					: retVal.errorMessage + QStringLiteral("; ") + buildResult.errorMessage;
+	}
+
+	/**
+		A consumer that failed keeps its cursor, so what it has not read survives.
+	*/
+	if (!CCacheChangeLog::Purge(*connectionPtr, changeLogError)){
+		SendErrorMessage(0, QStringLiteral("Unable to purge the cache change log. Error: %1").arg(changeLogError), __func__);
+	}
+
+	/**
+		DuckDB merges its WAL into the database file only at a size threshold or on a clean shutdown, which a killed process skips.
+	*/
+	QSqlError checkpointError;
+	connectionPtr->ExecSqlQuery(QByteArrayLiteral("CHECKPOINT"), &checkpointError);
+	if (checkpointError.type() != QSqlError::NoError){
+		SendWarningMessage(0, QStringLiteral("Unable to checkpoint the cache database. Error: %1").arg(checkpointError.text()), __func__);
+	}
+
+	return retVal;
+}
+
 
 void CCacheBuilderComp::RunUpdate(UpdateMode mode)
 {
@@ -305,9 +361,11 @@ void CCacheBuilderComp::RunUpdate(UpdateMode mode)
 		SendErrorMessage(0, QStringLiteral("Cache update failed after %1. Error: %2").arg(duration, result.errorMessage), __func__);
 	}
 
-	QMutexLocker stateLocker(&m_stateMutex);
-	m_isLastUpdateFailed = !result.isOk;
-	stateLocker.unlock();
+	{
+		QMutexLocker stateLocker(&m_stateMutex);
+
+		m_isLastUpdateFailed = !result.isOk;
+	}
 
 	emit updateFinished(result.isOk);
 
