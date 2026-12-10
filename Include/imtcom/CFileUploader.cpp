@@ -676,7 +676,9 @@ private:
 		waitTimer.start();
 		int pollMs = s_firstCommitPollMs;
 		for (;;){
-			if (!Pause(pollMs)){
+			// The last pause ends with the commit timeout: the last state is asked for then, not a whole interval later
+			const qint64 remainingMs = qMax<qint64>(0, m_settings.commitTimeoutMs - waitTimer.elapsed());
+			if (!Pause(static_cast<int>(qMin<qint64>(pollMs, remainingMs)))){
 				return Step::Canceled;
 			}
 

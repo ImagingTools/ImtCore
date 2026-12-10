@@ -158,6 +158,18 @@ public:
 		m_mutex.unlock();
 	}
 
+	// Whether another thread holds the watches, as the delivery of a kept event does while it waits for the subscribers
+	bool AreWatchesHeld()
+	{
+		if (!m_watchMutex.tryLock()){
+			return true;
+		}
+
+		m_watchMutex.unlock();
+
+		return false;
+	}
+
 protected:
 	// reimplemented (imtservergql::CGqlPublisherCompBase)
 	bool PushDataToSubscriber(
@@ -301,23 +313,39 @@ void CFileSystemUploadPublisherTest::KeptStateIsNotPassedByALaterOneTest()
 	const std::unique_ptr<QThread> subscriptionThreadPtr(QThread::create([&fixture, &networkRequestPtr, &error, &isSubscribed](){
 		isSubscribed = fixture.Subscribe(*networkRequestPtr, "upload-1", error);
 	}));
-	subscriptionThreadPtr->start(QThread::LowestPriority);
+	subscriptionThreadPtr->start();
 	QVERIFY(watchAdded.tryAcquire(1, 5000));
 	fixture.publisher->HoldSubscribers();
 	subscribersHeld.release();
 
-	// The subscription waits to send the kept state; meanwhile the source reports the next state from its thread. Its thread has the
-	// higher priority: if both waited for the subscribers, the system would let it send first.
-	QTest::qWait(200);
-	const std::unique_ptr<QThread> sourceThreadPtr(QThread::create([&fixture](){
+	// The subscription sends the kept state while it holds the watches, and it keeps them while it waits for the subscribers. The source
+	// reports the next state only then: the watch is known by that time, so the next state waits for the kept one instead of replacing
+	// it.
+	const bool areWatchesHeld = QTest::qWaitFor([&fixture](){
+		return fixture.publisher->AreWatchesHeld();
+	}, 5000);
+	QSemaphore stateReporting;
+	const std::unique_ptr<QThread> sourceThreadPtr(QThread::create([&fixture, &stateReporting](){
+		stateReporting.release();
 		fixture.notifier->SendState("watch-1", UploadState::Committed);
 	}));
-	sourceThreadPtr->start(QThread::TimeCriticalPriority);
-	QTest::qWait(200);
+	bool areWatchesKept = false;
+	if (areWatchesHeld){
+		sourceThreadPtr->start();
+		stateReporting.acquire();
+
+		// The watches stay held while the source reports. Were the kept state sent after they are released, they would be free at
+		// once (the check above could have seen them held for a moment), and the next state could be sent first.
+		const int keptWatchesCheckMs = 100;
+		areWatchesKept = !QTest::qWaitFor([&fixture](){
+			return !fixture.publisher->AreWatchesHeld();
+		}, keptWatchesCheckMs);
+	}
 	fixture.publisher->ReleaseSubscribers();
 
 	QVERIFY(subscriptionThreadPtr->wait(5000));
 	QVERIFY(sourceThreadPtr->wait(5000));
+	QVERIFY2(areWatchesHeld && areWatchesKept, "The kept state is sent without the watches held");
 	QVERIFY2(isSubscribed, qPrintable(error));
 
 	QStringList sentStates;

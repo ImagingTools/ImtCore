@@ -309,7 +309,8 @@ bool CRemoteFileSystemStructureProviderComp::CreateFolder(const QString& path, Q
 	arguments.input.emplace();
 	arguments.input->path = path;
 
-	imtgql::CGqlRequest gqlRequest;
+	// The schema declares the operation in Mutation; SetupGqlRequest() does not set the type
+	imtgql::CGqlRequest gqlRequest(imtgql::IGqlRequest::RT_MUTATION);
 	if (!sdl::V1_0::imtbase::CCreateFileSystemFolderGqlRequest::SetupGqlRequest(gqlRequest, arguments)){
 		ReportFailure(QStringLiteral("Unable to build CreateFileSystemFolder request"), failureMessage, error);
 
@@ -373,7 +374,7 @@ imtfile::IFileUploadProvider::Status CRemoteFileSystemStructureProviderComp::Beg
 		arguments.input->allowSameContent = true;
 	}
 
-	imtgql::CGqlRequest gqlRequest;
+	imtgql::CGqlRequest gqlRequest(imtgql::IGqlRequest::RT_MUTATION);
 	if (!sdl::V1_0::imtbase::CBeginFileUploadGqlRequest::SetupGqlRequest(gqlRequest, arguments)){
 		ReportFailure(QStringLiteral("Unable to build BeginFileUpload request"), failureMessage, message);
 
@@ -459,7 +460,7 @@ imtfile::IFileUploadProvider::Status CRemoteFileSystemStructureProviderComp::Ren
 	arguments.input.emplace();
 	arguments.input->uploadId = uploadId;
 
-	imtgql::CGqlRequest gqlRequest;
+	imtgql::CGqlRequest gqlRequest(imtgql::IGqlRequest::RT_MUTATION);
 	if (!sdl::V1_0::imtbase::CRenewFileUploadTicketGqlRequest::SetupGqlRequest(gqlRequest, arguments)){
 		ReportFailure(QStringLiteral("Unable to build RenewFileUploadTicket request"), failureMessage, message);
 
@@ -504,7 +505,7 @@ imtfile::IFileUploadProvider::Status CRemoteFileSystemStructureProviderComp::Can
 	arguments.input.emplace();
 	arguments.input->uploadId = uploadId;
 
-	imtgql::CGqlRequest gqlRequest;
+	imtgql::CGqlRequest gqlRequest(imtgql::IGqlRequest::RT_MUTATION);
 	if (!sdl::V1_0::imtbase::CCancelFileUploadGqlRequest::SetupGqlRequest(gqlRequest, arguments)){
 		ReportFailure(QStringLiteral("Unable to build CancelFileUpload request"), failureMessage, message);
 

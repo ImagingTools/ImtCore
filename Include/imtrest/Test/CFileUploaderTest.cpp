@@ -10,6 +10,7 @@
 // Qt includes
 #include <QtCore/QCryptographicHash>
 #include <QtCore/QDateTime>
+#include <QtCore/QElapsedTimer>
 #include <QtCore/QFile>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
@@ -463,6 +464,7 @@ public:
 	explicit CTestUploadProvider(CTestUploadResourceComp& resource)
 		:m_resource(resource)
 	{
+		m_timer.start();
 	}
 
 	QString baseUrl;
@@ -498,6 +500,14 @@ public:
 		QMutexLocker locker(&m_mutex);
 
 		return m_statusCount;
+	}
+
+	// When GetUploadStatus was called, ms since the provider was made
+	QList<qint64> GetStatusTimes() const
+	{
+		QMutexLocker locker(&m_mutex);
+
+		return m_statusTimes;
 	}
 
 	QByteArrayList GetCancelledUploads() const
@@ -575,6 +585,7 @@ public:
 	{
 		QMutexLocker locker(&m_mutex);
 		++m_statusCount;
+		m_statusTimes.append(m_timer.elapsed());
 		if (statusRefusal != Status::Ok){
 			message = QStringLiteral("The state is not known now");
 
@@ -610,7 +621,9 @@ private:
 	QList<UploadRequest> m_beginRequests;
 	int m_renewalCount = 0;
 	mutable int m_statusCount = 0;
+	mutable QList<qint64> m_statusTimes;
 	QByteArrayList m_cancelledUploads;
+	QElapsedTimer m_timer;
 };
 
 
@@ -1061,11 +1074,11 @@ void CFileUploaderTest::AcceptedContentIsConfirmedLaterTest()
 }
 
 
-// A confirmation that does not come in the commit timeout fails the call; the upload stays open
+// A confirmation that does not come in the commit timeout fails the call at the timeout; the upload stays open
 void CFileUploaderTest::UnconfirmedUploadFailsAfterTheCommitTimeoutTest()
 {
 	CUploadFixture fixture;
-	fixture.uploader.SetCommitTimeout(1000);
+	fixture.uploader.SetCommitTimeout(2000);
 	CTestUploadResourceComp::Settings settings;
 	settings.isConfirmedLater = true;
 	fixture.server.resource->SetSettings(settings);
@@ -1075,6 +1088,13 @@ void CFileUploaderTest::UnconfirmedUploadFailsAfterTheCommitTimeoutTest()
 	QCOMPARE(fixture.Upload(error), Result::Failed);
 	QVERIFY(error.contains(QStringLiteral("has not confirmed")));
 	QCOMPARE(fixture.upload.uploadId, QByteArrayLiteral("upload-1"));
+
+	// The state is asked for 500 ms after the content is sent, then 1000 ms later, and the last time at the timeout (2000 ms), not
+	// after a whole pause of 2000 ms (3500 ms)
+	const QList<qint64> statusTimes = fixture.provider.GetStatusTimes();
+	QVERIFY(statusTimes.size() >= 2);
+	const qint64 lastWaitMs = statusTimes.last() - statusTimes.first();
+	QVERIFY2(lastWaitMs < 2500, qPrintable(QStringLiteral("The last state was asked for %1 ms after the first one").arg(lastWaitMs)));
 }
 
 

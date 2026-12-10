@@ -47,4 +47,5 @@ private slots:
 	void UploadErrorOfTheServiceIsAnInternalErrorTest();
 	void UnreachableServiceGivesAnInternalErrorTest();
 	void UploadsGoWithTheSessionTest();
+	void WritingOperationsGoAsMutationsTest();
 };

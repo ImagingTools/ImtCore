@@ -37,6 +37,8 @@ public:
 	QByteArrayList deniedTokens;
 	QString networkError;
 	mutable QByteArray lastQuery;
+	// The types of the operations as the server reads them from the query text
+	mutable QList<imtgql::IGqlRequest::RequestType> receivedRequestTypes;
 	mutable QByteArrayList sentTokens;
 	mutable QByteArrayList sentProductIds;
 
@@ -63,6 +65,7 @@ public:
 		if (!serverRequest.ParseQuery(lastQuery, errorPosition)){
 			return GqlResult{{}, EC_INVALID_REQUEST, QStringLiteral("The query cannot be parsed")};
 		}
+		receivedRequestTypes.append(serverRequest.GetRequestType());
 
 		const QString commandId = QString::fromUtf8(serverRequest.GetCommandId());
 		QString errorMessage = QStringLiteral("The command '%1' is not supported").arg(commandId);
@@ -925,6 +928,52 @@ void CRemoteFileSystemStructureProviderTest::UploadsGoWithTheSessionTest()
 	QVERIFY2(fixture.remoteProvider->CreateFolder(QStringLiteral("/Releases/1.1"), folderPath, error), qPrintable(error));
 	QCOMPARE(fixture.client->sentTokens, QByteArrayList{QByteArrayLiteral("session-token")});
 	QCOMPARE(fixture.client->sentProductIds, QByteArrayList{QByteArrayLiteral("RemoteProduct")});
+}
+
+
+// The operations of writing go as mutations and the reading ones as queries, as the schemas declare them: a server that checks
+// the type of an operation against the schema accepts each of them
+void CRemoteFileSystemStructureProviderTest::WritingOperationsGoAsMutationsTest()
+{
+	CLoopbackFixture fixture;
+	fixture.folderCreator.nextFolderPath = QStringLiteral("/Releases/1.1");
+	fixture.uploadProvider.nextUpload.uploadId = QByteArrayLiteral("upload-1");
+	fixture.uploadProvider.nextUpload.target.ticket = QByteArrayLiteral("ticket-1");
+	fixture.uploadProvider.nextUpload.target.url = QStringLiteral("http://storage-1/uploads/upload-1");
+	fixture.uploadProvider.nextTarget = fixture.uploadProvider.nextUpload.target;
+	fixture.linkProvider.nextLink.url = QStringLiteral("http://storage-1:7390/blobs/1?t=ticket");
+
+	QString folderPath;
+	QString error;
+	QVERIFY2(fixture.remoteProvider->CreateFolder(QStringLiteral("/Releases/1.1"), folderPath, error), qPrintable(error));
+
+	imtfile::IFileUploadProvider::UploadRequest request;
+	request.path = QStringLiteral("/Releases/1.1/setup.exe");
+	request.size = 1;
+	imtfile::IFileUploadProvider::UploadDescriptor upload;
+	QString message;
+	QCOMPARE(fixture.remoteProvider->BeginUpload(request, upload, message), imtfile::IFileUploadProvider::Status::Ok);
+
+	imtfile::IFileUploadProvider::UploadTarget target;
+	QCOMPARE(fixture.remoteProvider->RenewUploadTicket(QByteArrayLiteral("upload-1"), target, message), imtfile::IFileUploadProvider::Status::Ok);
+	QCOMPARE(fixture.remoteProvider->CancelUpload(QByteArrayLiteral("upload-1"), message), imtfile::IFileUploadProvider::Status::Ok);
+
+	imtfile::IFileUploadProvider::UploadStatus status;
+	QCOMPARE(fixture.remoteProvider->GetUploadStatus(QByteArrayLiteral("upload-1"), status, message), imtfile::IFileUploadProvider::Status::Ok);
+	QVERIFY2(fixture.ListRoot(error), qPrintable(error));
+	imtfile::IFileDownloadLinkProvider::DownloadLink link;
+	QVERIFY2(fixture.remoteProvider->GetDownloadLink(QStringLiteral("/root/setup.exe"), link, error), qPrintable(error));
+
+	using RequestType = imtgql::IGqlRequest::RequestType;
+	const QList<RequestType> expectedTypes{
+				imtgql::IGqlRequest::RT_MUTATION,
+				imtgql::IGqlRequest::RT_MUTATION,
+				imtgql::IGqlRequest::RT_MUTATION,
+				imtgql::IGqlRequest::RT_MUTATION,
+				imtgql::IGqlRequest::RT_QUERY,
+				imtgql::IGqlRequest::RT_QUERY,
+				imtgql::IGqlRequest::RT_QUERY};
+	QCOMPARE(fixture.client->receivedRequestTypes, expectedTypes);
 }
 
 

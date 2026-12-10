@@ -38,6 +38,7 @@ bool CGqlWatchPublisherCompBase::RegisterSubscription(
 	const SubscriptionKey subscriptionKey(connectionId, subscriptionId);
 	{
 		QMutexLocker watchLocker(&m_watchMutex);
+		// The subscription cannot have ended meanwhile: it is unregistered only after this call (see the class description)
 		if (isWatchAdded){
 			m_subscriptionsOfWatches.insert(watchId, subscriptionKey);
 			m_watchesOfSubscriptions.insert(subscriptionKey, watchId);
