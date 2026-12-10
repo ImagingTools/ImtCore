@@ -376,6 +376,7 @@ public:
 	virtual bool HasDelegatedAccess(
 				const QByteArray& /*userId*/,
 				const QByteArray& /*targetTenantId*/,
+				const QByteArray& /*productId*/,
 				bool* isReadPtr = nullptr) const override
 	{
 		if (isReadPtr != nullptr){
