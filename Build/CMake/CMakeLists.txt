@@ -589,6 +589,9 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 
 	#-------- Tests --------
 	if (BUILD_TESTING)
+		enable_testing()
+		include(${IMTCOREDIR}/Config/CMake/ImtCoreTestRegistration.cmake)
+
 		add_subdirectory("${INCLUDE_DIR}/imtbase/Test/CMake" "${AUX_INCLUDE_DIR}/imtbase/Test")
 		add_dependencies(imtbaseTest imtbase imtcol)
 		imt_chain_windeploy_target(imtbaseTest)
@@ -617,6 +620,11 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 			if(USE_DUCK_DB)
 				add_subdirectory("${INCLUDE_DIR}/imtduckdb/Test/CMake" "${AUX_INCLUDE_DIR}/imtduckdb/Test")
 				imt_chain_windeploy_target(imtduckdbTest)
+
+				add_subdirectory("${INCLUDE_DIR}/imtcache/Test/CMake" "${AUX_INCLUDE_DIR}/imtcache/Test")
+				add_dependencies(imtcacheTest imtcache imtduckdb imtdb imtcol imtbase)
+				imt_chain_windeploy_target(imtcacheTest)
+				add_tests(LABEL unit TARGETS imtcacheTest)
 			endif()
 
 			# The composition of the test is compiled by ARXC from Include/imtdb/Test/Partitura/DatabaseEnginesTest.acc,
