@@ -709,7 +709,7 @@ sdl::V1_0::imtauth::CCreateSuperuserPayload CUserControllerComp::OnCreateSuperus
 	const QByteArrayList userIds = imtauth::UserIdentifiers::FindUsersByLogin(*m_userCollectionCompPtr, imtauth::s_superuserLogin, &isRead);
 	if (!isRead || !userIds.isEmpty()){
 		response.message = isRead ? QStringLiteral("Superuser already exists") : QStringLiteral("The users cannot be read to check the login");
-		reportFailure(response.message);
+		reportFailure(*response.message);
 
 		return retVal;
 	}
@@ -717,7 +717,7 @@ sdl::V1_0::imtauth::CCreateSuperuserPayload CUserControllerComp::OnCreateSuperus
 	sdl::V1_0::imtauth::CreateSuperuserRequestArguments arguments = createSuperuserRequest.GetRequestedArguments();
 	if (!arguments.input.has_value()){
 		response.message = QStringLiteral("The input is required");
-		reportFailure(response.message);
+		reportFailure(*response.message);
 
 		return retVal;
 	}
@@ -826,7 +826,7 @@ sdl::V1_0::imtauth::CCreateSuperuserPayload CUserControllerComp::OnCreateSuperus
 	QByteArray result = m_userCollectionCompPtr->InsertNewObject("User", "superuser", "System administrator", superuserInfoPtr.GetPtr(), objectId);
 	if (result.isEmpty()){
 		response.message = QStringLiteral("Unable to insert superuser to user collection");
-		reportFailure(response.message);
+		reportFailure(*response.message);
 		return retVal;
 	}
 

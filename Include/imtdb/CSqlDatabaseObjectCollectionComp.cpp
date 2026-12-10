@@ -16,6 +16,7 @@
 
 // ImtCore includes
 #include <imtbase/CComplexCollectionFilter.h>
+#include <imtbase/COperationChanges.h>
 #include <imtbase/IRevisionController.h>
 #include <imtbase/CParamsSetJoiner.h>
 #include <imtcol/IDocumentCollectionFilter.h>
@@ -133,6 +134,9 @@ QByteArray CSqlDatabaseObjectCollectionComp::InsertNewObject(
 
 		return QByteArray();
 	}
+
+	imtbase::COperationContext generatedContext;
+	operationContextPtr = PrepareOperationContext(QByteArrayLiteral("Create"), objectId, defaultValuePtr, operationContextPtr, generatedContext);
 
 	imtdb::IDatabaseObjectDelegate::NewObjectQuery objectQuery = m_objectDelegateCompPtr->CreateNewObjectQuery(
 				typeId,
@@ -401,6 +405,9 @@ bool CSqlDatabaseObjectCollectionComp::SetObjectData(
 	if (!m_objectDelegateCompPtr.IsValid()){
 		return false;
 	}
+
+	imtbase::COperationContext generatedContext;
+	operationContextPtr = PrepareOperationContext(QByteArrayLiteral("Update"), objectId, &object, operationContextPtr, generatedContext);
 
 	auto objectQuery = m_objectDelegateCompPtr->CreateUpdateObjectQueryWithParameters(*this, objectId, object, operationContextPtr);
 	if (objectQuery.query.isEmpty()){
@@ -1112,6 +1119,42 @@ void CSqlDatabaseObjectCollectionComp::AddOperationContextToChangeSet(const imtb
 }
 
 
+const imtbase::IOperationContext* CSqlDatabaseObjectCollectionComp::PrepareOperationContext(
+			const QByteArray& operationTypeId,
+			const QByteArray& objectId,
+			const istd::IChangeable* objectPtr,
+			const imtbase::IOperationContext* operationContextPtr,
+			imtbase::COperationContext& generatedContext) const
+{
+	// Changes that the caller generated (a GraphQL controller, for example) are kept.
+	if (!m_documentChangeGeneratorCompPtr.IsValid() || imtbase::COperationChanges::HasChanges(operationContextPtr)){
+		return operationContextPtr;
+	}
+
+	if (operationContextPtr != nullptr){
+		generatedContext.SetOperationOwnerId(operationContextPtr->GetOperationOwnerId());
+		generatedContext.SetTenantId(operationContextPtr->GetTenantId(), operationContextPtr->GetTenantType());
+		generatedContext.SetOperationDescription(operationContextPtr->GetOperationDescription());
+	}
+
+	auto* changesPtr = dynamic_cast<imtbase::CObjectCollection*>(generatedContext.GetChangesCollection());
+	if (changesPtr == nullptr){
+		return operationContextPtr;
+	}
+
+	QString errorMessage;
+	if (!m_documentChangeGeneratorCompPtr->GenerateDocumentChanges(operationTypeId, objectId, objectPtr, *changesPtr, errorMessage, nullptr)){
+		SendWarningMessage(
+					0,
+					QStringLiteral("Changes of the object '%1' could not be generated: %2").arg(QString::fromUtf8(objectId), errorMessage),
+					"Database collection");
+	}
+
+	// The generator marks changes it could not determine, so the context is used in any case.
+	return &generatedContext;
+}
+
+
 bool CSqlDatabaseObjectCollectionComp::IsSelectionMade(const iprm::IParamsSet* selectionParamsPtr) const
 {
 	if (selectionParamsPtr == nullptr || selectionParamsPtr->GetParameter(imtcol::IDocumentCollectionFilter::SET_OPERATION_PARAM_ID) == nullptr){
@@ -1139,7 +1182,6 @@ bool CSqlDatabaseObjectCollectionComp::IsSelectionMade(const iprm::IParamsSet* s
 	if (operationStates.first() == imtcol::IDocumentCollectionFilter::DS_DISABLED){
 		return !m_objectDelegateCompPtr->CreateRestoreObjectSetQuery(*this).isEmpty();
 	}
-
 	return false;
 }
 

@@ -97,6 +97,42 @@ public:
 				const imtbase::IObjectCollection& collection,
 				const iprm::IParamsSet* paramsPtr = nullptr,
 				const imtbase::IOperationContext* operationContextPtr = nullptr) const override;
+	/**
+		Deletes the rows of the objects, found by the column ObjectIdColumn. A delegate of a table that does not delete its
+		rows, such as the document table, overrides it.
+	*/
+	virtual QByteArray CreateDeleteObjectsQuery(
+				const imtbase::IObjectCollection& collection,
+				const imtbase::ICollectionInfo::Ids& objectIds,
+				const imtbase::IOperationContext* operationContextPtr) const override;
+	/**
+		A table of this kind takes no sets: the query is empty, so the collection neither removes a set nor selects one with
+		the parameter IDocumentCollectionFilter::SET_OPERATION_PARAM_ID.
+	*/
+	virtual QByteArray CreateDeleteObjectSetQuery(
+				const imtbase::IObjectCollection& collection,
+				const iprm::IParamsSet* paramsPtr = nullptr,
+				const imtbase::IOperationContext* operationContextPtr = nullptr) const override;
+	/**
+		The update, the rename and the change of the description are not made by default: the query is empty, and a delegate
+		whose objects can be changed overrides them.
+	*/
+	virtual QByteArray CreateUpdateObjectQuery(
+				const imtbase::IObjectCollection& collection,
+				const QByteArray& objectId,
+				const istd::IChangeable& object,
+				const imtbase::IOperationContext* operationContextPtr,
+				bool useExternDelegate = true) const override;
+	virtual QByteArray CreateRenameObjectQuery(
+				const imtbase::IObjectCollection& collection,
+				const QByteArray& objectId,
+				const QString& newObjectName,
+				const imtbase::IOperationContext* operationContextPtr) const override;
+	virtual QByteArray CreateDescriptionObjectQuery(
+				const imtbase::IObjectCollection& collection,
+				const QByteArray& objectId,
+				const QString& description,
+				const imtbase::IOperationContext* operationContextPtr) const override;
 
 protected:
 	virtual bool IsSqliteDriver() const;
