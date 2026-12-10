@@ -252,6 +252,21 @@ Item {
 				typeView.typeData.starRoleId = typeView.typeData.linkScheme === "Star" ? starModel.idAt(starCB.currentIndex) : ""
 			}
 
+			// The form holds the data, so the requirements live with the page
+			PageRequirement {
+				pageView: multiPageView
+				pageId: "General"
+				name: qsTr("Name")
+				isMissing: nameInput.text.trim() === ""
+			}
+
+			PageRequirement {
+				pageView: multiPageView
+				pageId: "General"
+				name: qsTr("Linked with every other party")
+				isMissing: schemeModel.idAt(schemeCB.currentIndex) === "Star" && starModel.idAt(starCB.currentIndex) === ""
+			}
+
 			ChoiceModel {
 				id: schemeModel
 			}

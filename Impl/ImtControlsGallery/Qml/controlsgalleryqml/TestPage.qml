@@ -1,107 +1,98 @@
 import QtQuick 2.12
 
 import Acf 1.0
-import com.imtcore.imtqml 1.0
 import imtcontrols 1.0
-import imtgui 1.0
-import imtdocgui 1.0
-import imtguigql 1.0
-import controlsgalleryContactInfosSdl 1.0
-import controlsgalleryContactInfoCollectionDocumentManagerSdl 1.0
-import imtbaseCollectionDocumentManagerSdl 1.0
-import imtbaseUndoManagerSdl 1.0
+import imttaggui 1.0
+
 
 Rectangle {
-	id: testPage;
+	id: testPage
 
-	anchors.fill: parent;
-	clip: true;
+	anchors.fill: parent
+	clip: true
 	color: Style.baseColor
 
+	property var sampleTags: [
+		{"id": "1", "name": "bug", "color": "d73a4a", "isSystem": true},
+		{"id": "2", "name": "documentation", "color": "0075ca", "isSystem": true},
+		{"id": "3", "name": "enhancement", "color": "a2eeef", "isSystem": true},
+		{"id": "4", "name": "my tag", "color": "7057ff", "isSystem": false}
+	]
 
-	MultiDocumentCollectionView {
-		anchors.fill: parent;
-		// documentManager: GqlBasedCollectionDocumentManager {
-		// 	collectionId: "ContactInfos"
-		// 	Component.onCompleted: {
-		// 		registerDocumentViewData("ContactInfo", "ContactInfoEditor", contactInfoEditorComp, contactInfoDataControllerFactory)
-		// 		createDocument("ContactInfo")
-		// 	}
+	property var removableTags: testPage.sampleTags
 
-		// 	Component {
-		// 		id: contactInfoEditorComp
-				
-		// 		ContactInfoEditor {
-		// 			id: contactInfoEditor
-		// 			commandsControllerComp: Component {
-		// 				GqlBasedCommandsController {
-		// 					typeId: "ContactInfo"
-		// 				}
-		// 			}
-		// 		}
-		// 	}
-			
-		// 	Component {
-		// 		id: contactInfoDataControllerFactory
+	function removeTag(tagId){
+		let tags = []
+		for (let i = 0; i < testPage.removableTags.length; i++){
+			if (testPage.removableTags[i].id !== tagId){
+				tags.push(testPage.removableTags[i])
+			}
+		}
 
-		// 		DocumentRepresentationController {
-		// 			id: root
+		testPage.removableTags = tags
+	}
 
-		// 			representationModel: ContactInfoData {}
+	function resetTags(){
+		testPage.removableTags = testPage.sampleTags
+	}
 
-		// 			function updateRepresentationFromDocument(){
-		// 				startUpdateRepresentation(documentId, representationModel)
+	Column {
+		id: content
 
-		// 				documentIdInput.m_id = documentId
-		// 				getContactInfoRequest.send(documentIdInput)
-		// 			}
+		anchors.top: parent.top
+		anchors.topMargin: Style.marginXL
+		anchors.left: parent.left
+		anchors.leftMargin: Style.marginXL
+		width: Math.min(parent.width - 2 * Style.marginXL, 700)
+		spacing: Style.marginXL
 
-		// 			function updateDocumentFromRepresentation(){
-		// 				startUpdateDocument(documentId)
+		Text {
+			id: chipsTitle
 
-		// 				updateContactInfoInput.m_documentId = documentId
-		// 				updateContactInfoInput.m_contactInfo = representationModel
+			width: parent.width
+			font.pixelSize: Style.fontSizeL
+			color: Style.textColor
+			text: qsTr("Tag chips")
+		}
 
-		// 				updateContactInfoRequest.send(updateContactInfoInput)
-		// 			}
+		TagChipRow {
+			id: chipsRow
 
-		// 			property DocumentId documentIdInput: DocumentId {}
-		// 			property GqlSdlRequestSender getContactInfoRequest: GqlSdlRequestSender {
-		// 				gqlCommandId: ControlsgalleryContactInfoCollectionDocumentManagerSdlCommandIds.s_getContactInfoRepresentation
-		// 				sdlObjectComp: Component {
-		// 					ContactInfoData {
-		// 						onFinished: {
-		// 							root.representationModel.copyFrom(this)
-		// 							root.representationUpdated(root.documentId, root.representationModel)
-		// 						}
-		// 					}
-		// 				}
+			width: parent.width
+			tags: testPage.sampleTags
+		}
 
-		// 				function onError(message, type){
-		// 					root.updateRepresentationFailed(root.documentId, message)
-		// 				}
-		// 			}
+		Text {
+			id: removableTitle
 
-		// 			property UpdateContactInfoInput updateContactInfoInput: UpdateContactInfoInput {}
-		// 			property GqlSdlRequestSender updateContactInfoRequest: GqlSdlRequestSender {
-		// 				gqlCommandId: ControlsgalleryContactInfoCollectionDocumentManagerSdlCommandIds.s_updateContactInfoFromRepresentation
-		// 				requestType: 1
-		// 				sdlObjectComp: Component {
-		// 					DocumentOperationStatus {
-		// 						onFinished: {
-		// 							if (m_status === "Success"){
-		// 								root.documentUpdated(root.documentId)
-		// 							}
-		// 						}
-		// 					}
-		// 				}
+			width: parent.width
+			font.pixelSize: Style.fontSizeL
+			color: Style.textColor
+			text: qsTr("Removable tag chips")
+		}
 
-		// 				function onError(message, type){
-		// 					root.updateDocumentFailed(root.documentId, message)
-		// 				}
-		// 			}
-		// 		}
-		// 	}
-		// }
+		TagChipRow {
+			id: removableRow
+
+			width: parent.width
+			tags: testPage.removableTags
+			removable: true
+
+			onTagRemoveRequested: {
+				testPage.removeTag(tagId)
+			}
+		}
+
+		Button {
+			id: resetButton
+
+			width: Style.buttonWidthXL
+			height: Style.controlHeightM
+			text: qsTr("Restore")
+
+			onClicked: {
+				testPage.resetTags()
+			}
+		}
 	}
 }

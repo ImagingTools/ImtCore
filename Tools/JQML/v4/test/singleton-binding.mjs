@@ -75,13 +75,13 @@ viewer.load(project);
 for (let i = 0; i < 4; i++) scene.drawFrame(i * 0.016);
 const root = viewer.content.$children[0];
 
-check('the colour before the theme', String(root.panel.color).toLowerCase(), '#ffffffff');
+check('the colour before the theme', String(root.panel.color).toLowerCase(), '#ffffff');
 check('the source before the logo is known', root.icon.source, '');
 
 root.applyTheme();
 for (let i = 0; i < 4; i++) scene.drawFrame((i + 4) * 0.016);
 
-check('the colour follows the singleton', String(root.panel.color).toLowerCase(), '#fff1f2f7');
+check('the colour follows the singleton', String(root.panel.color).toLowerCase(), '#f1f2f7');
 check('the source follows the singleton', root.icon.source, '/Light/logo.svg');
 check('a number follows the singleton', root.icon.size, 20);
 

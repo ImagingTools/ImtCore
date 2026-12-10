@@ -2,8 +2,11 @@
 #pragma once
 
 
-// ImtCore includes
+// ACF includes
 #include <ilog/TLoggerCompWrap.h>
+#include <iqt/ITranslationManager.h>
+
+// ImtCore includes
 #include <imtserverapp/TJsonRepresentationControllerWrap.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/Settings_fwd.h>
 
@@ -21,6 +24,7 @@ public:
 
 	I_BEGIN_COMPONENT(CSelectionParamRepresentationControllerComp)
 		I_REGISTER_INTERFACE(IJsonRepresentationController);
+		I_ASSIGN(m_translationManagerCompPtr, "TranslationManager", "Translation manager of the option names", false, "TranslationManager");
 	I_END_COMPONENT;
 
 protected:
@@ -34,7 +38,15 @@ protected:
 	virtual bool GetDataModelFromSdlRepresentation(
 				istd::IChangeable& dataModel,
 				const sdl::V1_0::imtbase::CSelectionParam& sdlRepresentation) const override;
+	virtual bool CheckSdlRepresentation(
+				const sdl::V1_0::imtbase::CSelectionParam& sdlRepresentation,
+				const istd::IChangeable& dataModel,
+				QString& errorMessage,
+				const iprm::IParamsSet* paramsPtr) const override;
+	virtual const iqt::ITranslationManager* GetTranslationManager() const override;
 
+private:
+	I_REF(iqt::ITranslationManager, m_translationManagerCompPtr);
 };
 
 

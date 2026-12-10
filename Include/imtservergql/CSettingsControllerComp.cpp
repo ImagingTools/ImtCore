@@ -12,6 +12,8 @@
 
 // ImtCore includes
 #include <imtauth/IUserInfo.h>
+#include <imtserverapp/IJsonRepresentationValidator.h>
+#include <imtservergql/RequestParams.h>
 
 
 namespace imtservergql
@@ -86,6 +88,19 @@ sdl::V1_0::imtbase::CSetSettingsPayload CSettingsControllerComp::OnSetSettings(
 		return response;
 	}
 	
+	// The check gives the reason of a refusal, with the path of the parameter, before anything is changed
+	const imtserverapp::IJsonRepresentationValidator* validatorPtr =
+				dynamic_cast<const imtserverapp::IJsonRepresentationValidator*>(m_userSettingsRepresentationControllerCompPtr.GetPtr());
+	if (validatorPtr != nullptr){
+		QString checkErrorMessage;
+		if (!validatorPtr->CheckRepresentation(representationDoc.object(), *paramSetPtr, checkErrorMessage, CreateLanguageParams(gqlRequest).get())){
+			errorMessage = checkErrorMessage;
+			SendWarningMessage(0, QStringLiteral("Unable to set settings for user '%1'. Error: %2").arg(QString::fromUtf8(userId), checkErrorMessage), "CSettingsControllerComp");
+
+			return response;
+		}
+	}
+
 	if (!m_userSettingsRepresentationControllerCompPtr->GetDataModelFromRepresentation(representationDoc.object(), *paramSetPtr)){
 		errorMessage = QStringLiteral("Unable to set settings for user '%1'. Error: Get data model from representation failed").arg(userId);
 		SendErrorMessage(0, errorMessage, "CSettingsControllerComp");
@@ -153,17 +168,6 @@ sdl::V1_0::imtbase::CParamsSet CSettingsControllerComp::OnGetSettings(
 		return response;
 	}
 
-	QByteArray languageId;
-	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
-	if (gqlContextPtr != nullptr){
-		languageId = gqlContextPtr->GetLanguageId();
-	}
-	
-	iprm::CParamsSet paramsSet;
-	iprm::CIdParam languageParam;
-	languageParam.SetId(languageId);
-	paramsSet.SetEditableParameter("LanguageParam", &languageParam);
-	
 	imtauth::IUserSettingsSharedPtr userSettingsPtr = GetOrCreateUserSettings(userId);
 	if (!userSettingsPtr.IsValid()){
 		errorMessage = QStringLiteral("Unable to get settings for user '%1'. Error: User settings is invalid").arg(userId);
@@ -182,7 +186,7 @@ sdl::V1_0::imtbase::CParamsSet CSettingsControllerComp::OnGetSettings(
 	}
 	
 	QJsonObject representationObject;
-	if (!m_userSettingsRepresentationControllerCompPtr->GetRepresentationFromDataModel(*paramSetPtr, representationObject, &paramsSet)){
+	if (!m_userSettingsRepresentationControllerCompPtr->GetRepresentationFromDataModel(*paramSetPtr, representationObject, CreateLanguageParams(gqlRequest).get())){
 		errorMessage = QStringLiteral("Unable to get settings for user '%1'. Error: Get representation failed").arg(userId);
 		SendErrorMessage(0, errorMessage, "CSettingsControllerComp");
 		

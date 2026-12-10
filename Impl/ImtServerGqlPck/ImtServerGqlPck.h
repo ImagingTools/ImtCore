@@ -36,6 +36,7 @@
 #include <imtservergql/CDocumentRevisionControllerComp.h>
 #include <imtservergql/CCommandsControllerComp.h>
 #include <imtservergql/CSettingsControllerComp.h>
+#include <imtservergql/CServerSettingsControllerComp.h>
 #include <imtservergql/CProgressManagerPublisherComp.h>
 #include <imtservergql/CGqlCollectionImportControllerComp.h>
 #include <imtservergql/CCollectionImportControllerComp.h>
@@ -88,6 +89,7 @@ typedef imtservergql::CHeadersDataProviderComp HeadersDataProvider;
 typedef imtservergql::CDocumentRevisionControllerComp DocumentRevisionController;
 typedef imtservergql::CCommandsControllerComp CommandsController;
 typedef imtservergql::CSettingsControllerComp SettingsController;
+typedef imtservergql::CServerSettingsControllerComp ServerSettingsController;
 typedef imtservergql::CProgressManagerPublisherComp ProgressManagerPublisher;
 typedef imtservergql::CGqlCollectionImportControllerComp GqlCollectionImportController;
 typedef imtservergql::CCollectionImportControllerComp CollectionImportController;

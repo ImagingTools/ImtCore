@@ -166,7 +166,7 @@ QtObject {
 		var date = new Date(value)
 		if (isNaN(date.getTime()))
 			return value
-		return date.toLocaleDateString()
+		return Qt.formatDateTime(date, "dd.MM.yyyy")
 	}
 
 	function displayNameOrId(name, id) {

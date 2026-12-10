@@ -112,7 +112,7 @@
 	
 	<b>Session Management Delegates:</b>
 	\code
-	CUsersSessionsDatabaseDelegateComp (imtdb::CSqlDatabaseDocumentDelegateComp)
+	CUsersSessionsDatabaseDelegateComp (imtdb::CSqlDatabaseObjectDelegateCompBase)
 	├─ Active session tracking
 	├─ Session expiration management
 	├─ Login/logout event logging
@@ -746,7 +746,7 @@ inline QString CreateProductRolesContainAnyQuery(bool isSqlite, const QByteArray
 */
 inline QByteArrayList GetFilterIds(const iprm::IParamsSet& filterParams, const QByteArray& filterId)
 {
-	iprm::TParamsPtr<imtcol::IDocumentIdFilter> filterPtr(&filterParams, filterId);
+	iprm::TParamsPtr<imtcol::IDocumentIdFilter> filterPtr(&filterParams, filterId, false);
 
 	return filterPtr.IsValid() ? filterPtr->GetDocumentIds() : QByteArrayList();
 }

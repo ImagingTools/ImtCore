@@ -60,6 +60,12 @@ DocumentServiceBase {
 		onRefreshRequired: {
 			root.synchronizeDocuments()
 		}
+
+		onIsRegisteredChanged: {
+			if (root.documentManagerSubscription.isRegistered && root.__hasLoadingDocument()){
+				root.__requestOpenedDocumentList()
+			}
+		}
 	}
 
 	property SubscriptionClient undoManagerSubscription: SubscriptionClient {
@@ -139,7 +145,20 @@ DocumentServiceBase {
 			getUndoInfo(documentIds[i])
 		}
 
-		getOpenedDocumentList()
+		root.__requestOpenedDocumentList()
+	}
+
+	// The acknowledgements of the document subscription counted when the pending opened document list was asked for,
+	// -1 while none is pending.
+	property int __openedDocumentListRegistrationCount: -1
+
+	// One acknowledgement both resumes the subscription and marks it stale: a list asked for since then is not asked again.
+	function __requestOpenedDocumentList(){
+		if (root.__openedDocumentListRegistrationCount === root.documentManagerSubscription.registrationCount){
+			return
+		}
+
+		root.getOpenedDocumentList()
 	}
 
 	function getOpenedDocumentList(){
@@ -150,6 +169,7 @@ DocumentServiceBase {
 			return
 		}
 
+		root.__openedDocumentListRegistrationCount = root.documentManagerSubscription.registrationCount
 		collectionIdInput.m_collectionId = collectionId
 		getOpenedDocumentListRequest.send(collectionIdInput)
 	}
@@ -162,7 +182,7 @@ DocumentServiceBase {
 		}
 
 		// One navigation can ask for the same object twice before the first answer arrives.
-		if (root.__openingObjectIds[documentId]){
+		if (root.__openingObjectIds[documentId] !== undefined){
 			return
 		}
 
@@ -173,7 +193,7 @@ DocumentServiceBase {
 			return
 		}
 
-		root.__openingObjectIds[documentId] = true
+		root.__openingObjectIds[documentId] = root.documentManagerSubscription.registrationCount
 		openDocumentRequest.typeId = typeId
 		objectIdInput.m_id = documentId
 		objectIdInput.m_collectionId = collectionId
@@ -373,6 +393,7 @@ DocumentServiceBase {
 		sdlObjectComp: Component {
 			DocumentList {
 				onFinished: {
+					root.__openedDocumentListRegistrationCount = -1
 					root.__applyLoadingStates(m_documentList)
 					root.openedDocumentListReceived(m_documentList)
 					root.__continueLoadingResync()
@@ -386,6 +407,7 @@ DocumentServiceBase {
 
 		// The workspace covers itself while the list loads; without this a failed request left it covered.
 		function onError(message, type){
+			root.__openedDocumentListRegistrationCount = -1
 			root.openedDocumentListReceiveFailed(message)
 			root.__continueLoadingResync()
 		}
@@ -394,6 +416,19 @@ DocumentServiceBase {
 	// A DocumentDataLoaded lost on the way (e.g. a relay subscription refused with an expired token) must not keep
 	// the document loading forever: the opened document list tells the state, asked again while the server still loads.
 	property int __loadingResyncAttemptsLeft: 0
+
+	// A DocumentDataLoaded sent while the subscription is not acknowledged is lost, e.g. right after a switch to another
+	// organization, when every subscription starts again: the opened document list is asked as soon as the messages arrive.
+	// registrationCountAtOpen: the acknowledgements counted when the document was asked for.
+	function __syncLoadingAfterOpen(registrationCountAtOpen){
+		if (!root.documentManagerSubscription.isRegistered){
+			return
+		}
+
+		if (root.documentManagerSubscription.registrationCount !== registrationCountAtOpen && root.__hasLoadingDocument()){
+			root.getOpenedDocumentList()
+		}
+	}
 
 	// Every editor of the service learns that a missed DocumentDataLoaded happened, not only the collection hosts.
 	// The read-only state is recorded before the hosts restore the listed documents.
@@ -451,10 +486,13 @@ DocumentServiceBase {
 		sdlObjectComp: Component {
 			DocumentInfo {
 				onFinished: {
+					let registrationCountAtOpen = root.__openingObjectIds[m_objectId]
 					delete root.__openingObjectIds[m_objectId]
 					root.handleDocumentOpened(m_documentId, m_objectId, m_objectTypeId, m_documentName, m_hasNameProvider, m_isDirty, m_isLoading === false, m_isReadOnly === true)
-					if (root.documentIsLoading(m_documentId))
+					if (root.documentIsLoading(m_documentId)){
 						root.__startLoadingResync()
+						root.__syncLoadingAfterOpen(registrationCountAtOpen)
+					}
 				}
 			}
 		}
@@ -471,7 +509,8 @@ DocumentServiceBase {
 		}
 	}
 
-	// Object ids whose OpenDocument request has been sent and not answered yet.
+	// Object ids whose OpenDocument request has been sent and not answered yet, with the acknowledgements of the document
+	// subscription counted when it was sent.
 	property var __openingObjectIds: ({})
 
 	// Documents whose representation is re-read once the server confirms it still has them.

@@ -81,7 +81,7 @@ CObjectCollectionViewDelegate::CObjectCollectionViewDelegate()
 	m_removeCommand(tr("Remove"), 100, ibase::ICommand::CF_GLOBAL_MENU | ibase::ICommand::CF_TOOLBAR, CG_EDIT),
 	m_importCommand(tr("Import"), 100, ibase::ICommand::CF_GLOBAL_MENU | ibase::ICommand::CF_TOOLBAR, CG_EDIT),
 	m_exportCommand(tr("Export"), 100, ibase::ICommand::CF_GLOBAL_MENU | ibase::ICommand::CF_TOOLBAR, CG_EDIT),
-	m_restoreCommand(tr("Restore"), 100, ibase::ICommand::CF_GLOBAL_MENU | ibase::ICommand::CF_TOOLBAR, CG_EDIT),
+	m_restoreCommand(tr("Revision"), 100, ibase::ICommand::CF_GLOBAL_MENU | ibase::ICommand::CF_TOOLBAR, CG_EDIT),
 	m_collectionPtr(nullptr),
 	m_parentGuiPtr(nullptr),
 	m_filterParamsPtr(nullptr)
@@ -109,6 +109,12 @@ void CObjectCollectionViewDelegate::SetMaxLengthComment(int maxLength)
 void CObjectCollectionViewDelegate::SetLengthRevisionComment(int maxLength)
 {
 	m_maxLengthRevisionComment = maxLength;
+}
+
+
+void CObjectCollectionViewDelegate::SetDocumentChangeGenerator(imtbase::IDocumentChangeGenerator* documentChangeGeneratorPtr)
+{
+	m_documentChangeGeneratorPtr = documentChangeGeneratorPtr;
 }
 
 
@@ -796,7 +802,7 @@ void CObjectCollectionViewDelegate::OnLanguageChanged()
 	m_removeCommand.SetVisuals(tr("Remove"), tr("Remove"), tr("Remove selected item(s) from the collection"), GetIcon(":/Icons/Delete"));
 	m_importCommand.SetVisuals(tr("Import from File..."), tr("Import"), tr("Import existing file into the collection"), GetIcon(":/Icons/Import"));
 	m_exportCommand.SetVisuals(tr("Export to File..."), tr("Export"), tr("Export data from the collection to file(s)"), GetIcon(":/Icons/Export"));
-	m_restoreCommand.SetVisuals(tr("Restore revision..."), tr("Restore"), tr("Restore data from backup"), GetIcon(":/Icons/Undo"));
+	m_restoreCommand.SetVisuals(tr("Revisions..."), tr("Revision"), tr("Show the revisions of the selected object: changes, comparison and restore"), GetIcon(":/Icons/Undo"));
 }
 
 
@@ -1023,6 +1029,7 @@ void CObjectCollectionViewDelegate::OnRestore()
 					objectId,
 					fileName,
 					CreateFileExportFilter(objectId, IsBundlePersistenceSupported(ifile::IFileTypeInfo::QF_SAVE)));
+		dialog.SetDocumentChangeGenerator(m_documentChangeGeneratorPtr);
 
 		if (dialog.exec() == QDialog::Accepted){
 			int revision = dialog.GetSelectedRevision();

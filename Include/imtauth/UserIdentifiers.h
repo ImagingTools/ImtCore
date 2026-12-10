@@ -31,6 +31,9 @@ static const QByteArray s_loginKeyColumn = QByteArrayLiteral("LoginKey");
 /// Column of the roles with the key of the role ID
 static const QByteArray s_roleIdKeyColumn = QByteArrayLiteral("RoleIdKey");
 
+/// Column of the users with the key of the e-mail
+static const QByteArray s_mailKeyColumn = QByteArrayLiteral("MailKey");
+
 
 /**
 	Key of a login or role ID: the identifier case folded. Two identifiers are the same if their keys are equal.
@@ -52,6 +55,32 @@ QByteArrayList FindUsersByLogin(const imtbase::IObjectCollection& userCollection
 	\return False if another user has the login in any case, or the users could not be read (with \a errorMessage).
 */
 bool IsLoginAvailable(const imtbase::IObjectCollection& userCollection, const QByteArray& login, const QByteArray& userObjectId, QString& errorMessage);
+
+/**
+	Key of an e-mail: case folded, like the key of a login. An empty key means no e-mail.
+	\note The stored keys are made with this function: changing it needs a migration of the MailKey column.
+*/
+QString CreateMailKey(const QString& mail);
+
+/**
+	Object IDs of the users whose e-mail is \a mail, the case ignored; found like FindUsersByLogin.
+	\param isReadPtr	Set to false if the collection or a candidate could not be read; the result is incomplete then.
+*/
+QByteArrayList FindUsersByMail(const imtbase::IObjectCollection& userCollection, const QString& mail, bool* isReadPtr = nullptr);
+
+/**
+	Checks an e-mail for a new or changed user. An empty e-mail is always available.
+	\param userObjectId	The user that gets the e-mail; it may already have it.
+	\return False if another user has the e-mail in any case, or the users could not be read (with \a errorMessage).
+*/
+bool IsMailAvailable(const imtbase::IObjectCollection& userCollection, const QString& mail, const QByteArray& userObjectId, QString& errorMessage);
+
+/**
+	Object ID of the user who signs in as \a name: the user with exactly this login, otherwise the only user with this
+	e-mail. An e-mail of several users (given before e-mails were unique) names none of them.
+	\param isReadPtr	Set to false if the users could not be read; an empty result then does not mean an unknown user.
+*/
+QByteArray FindUserBySignInName(const imtbase::IObjectCollection& userCollection, const QByteArray& name, bool* isReadPtr = nullptr);
 
 
 } // namespace UserIdentifiers

@@ -3,11 +3,16 @@
 
 
 // Qt includes
+#include <QtCore/QMap>
 #include <QtWidgets/QDialog>
 
 // ImtCore includes
 #include <imtbase/IRevisionController.h>
+#include <imtbase/IDocumentChangeGenerator.h>
 #include <GeneratedFiles/imtgui/ui_CObjectCollectionRevisionDialog.h>
+
+
+class QPushButton;
 
 
 namespace imtgui
@@ -30,11 +35,36 @@ public:
 				const QByteArray& objectId,
 				const QString& fileName,
 				const QString& filter);
+	/**
+		Generator used to show the changelog of a revision and to compare revisions. Without it these commands are not offered.
+	*/
+	void SetDocumentChangeGenerator(imtbase::IDocumentChangeGenerator* documentChangeGeneratorPtr);
+
+	/**
+		Selected revision, -1 if none or more than one is selected.
+	*/
 	int GetSelectedRevision();
+
+	/**
+		Selected revisions, in the order of the table.
+	*/
+	QList<int> GetSelectedRevisions() const;
 
 private Q_SLOTS:
 	void OnCustomContextMenuRequested(const QPoint &point);
 	void OnExport();
+	void OnSelectionChanged();
+	void OnShowChanges();
+	void OnCompareWithCurrent();
+	void OnCompare();
+
+private:
+	/**
+		Show the changes between two revisions in a window. The lower revision number is the old version.
+	*/
+	void CompareRevisions(int revision1, int revision2);
+	bool LoadRevision(int revision, istd::IChangeableSharedPtr& dataPtr) const;
+	bool IsRevisionAvailable(int revision) const;
 
 private:
 	const imtbase::IObjectCollection* m_collectionPtr;
@@ -43,6 +73,10 @@ private:
 	QString m_fileName;
 	QString m_filter;
 	QSet<int> m_unavailableRevisions;
+	QMap<int, imtbase::IRevisionController::RevisionInfo> m_revisions;
+	int m_currentRevision = -1;
+	imtbase::IDocumentChangeGenerator* m_documentChangeGeneratorPtr = nullptr;
+	QPushButton* m_compareButtonPtr = nullptr;
 };
 
 

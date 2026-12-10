@@ -45,6 +45,7 @@
 		<file alias="imtcolgui/MetaInfoStringListDelegate.qml">MetaInfoStringListDelegate.qml</file>
 		<file alias="imtcolgui/MetaInfoListDelegate.qml">MetaInfoListDelegate.qml</file>
 		<file alias="imtcolgui/MetaInfoTagsDelegate.qml">MetaInfoTagsDelegate.qml</file>
+		<file alias="imtcolgui/ItemTagsReader.qml">ItemTagsReader.qml</file>
 		<file alias="imtcolgui/ItemSelectElementView.qml">ItemSelectElementView.qml</file>
     </qresource>
 </RCC>

@@ -40,21 +40,25 @@ TestCase {
 
 	property string previousLogin: ""
 	property var previousPermissions: []
+	property bool previousIsSuperuser: false
 
 	function init(){
 		GqlTestTransport.reset()
 		NavigationController.clear()
 		previousLogin = AuthorizationController.userTokenProvider.login
 		previousPermissions = AuthorizationController.userTokenProvider.permissions
+		previousIsSuperuser = AuthorizationController.userTokenProvider.isSuperuser
 
 		AuthorizationController.userTokenProvider.login = "user"
 		AuthorizationController.userTokenProvider.permissions = []
+		AuthorizationController.userTokenProvider.isSuperuser = false
 	}
 
 	function cleanup(){
 		NavigationController.clear()
 		AuthorizationController.userTokenProvider.login = previousLogin
 		AuthorizationController.userTokenProvider.permissions = previousPermissions
+		AuthorizationController.userTokenProvider.isSuperuser = previousIsSuperuser
 	}
 
 	function createView(){
@@ -90,14 +94,15 @@ TestCase {
 
 	function test_rolesComeFirstWhenAllPagesAreAllowed_data(){
 		return [
-			{tag: "Superuser", login: "su", permissions: []},
-			{tag: "Permissions", login: "user", permissions: ["/Administration/Roles/ViewPage", "/Administration/Users/ViewPage", "/Administration/Groups/ViewPage"]}
+			{tag: "Superuser", login: "su", isSuperuser: true, permissions: []},
+			{tag: "Permissions", login: "user", isSuperuser: false, permissions: ["/Administration/Roles/ViewPage", "/Administration/Users/ViewPage", "/Administration/Groups/ViewPage"]}
 		]
 	}
 
 	function test_rolesComeFirstWhenAllPagesAreAllowed(data){
 		AuthorizationController.userTokenProvider.login = data.login
 		AuthorizationController.userTokenProvider.permissions = data.permissions
+		AuthorizationController.userTokenProvider.isSuperuser = data.isSuperuser
 
 		let view = createView()
 

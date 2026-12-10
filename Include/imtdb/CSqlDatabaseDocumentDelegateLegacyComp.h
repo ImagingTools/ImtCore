@@ -34,6 +34,7 @@ public:
 		I_ASSIGN(m_revisionsTableNameAttrPtr, "RevisionsTableName", "Name of the table contained document revisions", true, "");
 		I_ASSIGN(m_maxLengthRevisionCommentAttrPtr, "MaxLengthRevisionComment", "Maximum length of the revision comment when saving document", true, 1000);
 		I_ASSIGN(m_mainSoftwareVersionIdAttrPtr, "MainSoftwareVersionId", "ID of the main software version for revision history", true, 0);
+		I_ASSIGN(m_revisionChangesColumnIdAttrPtr, "RevisionChangesColumnId", "Column of the revisions table for the changelog of a revision (JSON of the operation changes). The changelog is not stored if empty; the column must exist in the table", true, "");
 	I_END_COMPONENT
 
 	// reimplemented (imtdb::ISqlDatabaseObjectDelegate)
@@ -112,9 +113,13 @@ protected:
 	QString GetRevisionUserName(const imtbase::IOperationContext* operationContextPtr) const;
 	QString GetRevisionSoftwareVersion() const;
 
+	/**
+		Add the changelog column of a revision to the column and value lists of the INSERT query, if the column is configured.
+	*/
+	void AddRevisionChanges(const imtbase::IOperationContext* operationContextPtr, QString& revisionColumns, QString& revisionValues) const;
+
 	// reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)
 	virtual QString GetBaseSelectionQuery() const override;
-	virtual bool CreateObjectFilterQuery(const iprm::IParamsSet& filterParams, QString& filterQuery) const override;
 	virtual bool CreateObjectInfoFromRecord(
 				const QByteArray& typeId,
 				const QSqlRecord& record,
@@ -149,6 +154,7 @@ protected:
 	I_ATTR(QByteArray, m_revisionsTableNameAttrPtr);
 	I_ATTR(int, m_maxLengthRevisionCommentAttrPtr);
 	I_ATTR(int, m_mainSoftwareVersionIdAttrPtr);
+	I_ATTR(QByteArray, m_revisionChangesColumnIdAttrPtr);
 };
 
 

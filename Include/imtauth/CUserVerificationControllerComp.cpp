@@ -3,6 +3,7 @@
 
 
 // Qt includes
+#include <QtCore/QDateTime>
 #include <QtCore/QUuid>
 #include <QtCore/QDebug>
 #include <QtCore/QRandomGenerator>
@@ -61,6 +62,16 @@ bool CUserVerificationControllerComp::GenerateVerificationData(const QByteArray&
 	QMutexLocker locker(&m_lifecycleMutex);
 
 	if (m_userVerificationCollectionCompPtr.IsValid()){
+		const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+		PruneLimitEvents(nowMs);
+
+		// Each code is another chance to guess one: the codes of an account and its wrong codes are limited per window
+		const int maxCodes = m_maxCodesPerWindowAttrPtr.IsValid() ? *m_maxCodesPerWindowAttrPtr : 5;
+		const int maxFailedAttempts = m_maxFailedAttemptsPerWindowAttrPtr.IsValid() ? *m_maxFailedAttemptsPerWindowAttrPtr : 10;
+		if (m_issuedCodeTimes.value(userId).size() >= maxCodes || m_failedAttemptTimes.value(userId).size() >= maxFailedAttempts){
+			return false;
+		}
+
 		// A new code replaces the previous one and its wrong attempts
 		if (!RemoveVerification(userId)){
 			return false;
@@ -72,7 +83,7 @@ bool CUserVerificationControllerComp::GenerateVerificationData(const QByteArray&
 		userVerificationInfoPtr->SetObjectUuid(userId);
 		userVerificationInfoPtr->SetUserId(userId);
 
-		int code = GenerateCode(100000, 999999);
+		int code = GenerateCode(100000, 1000000);
 		userVerificationInfoPtr->SetVerificationCode(QString::number(code).toUtf8());
 
 		QDateTime currentDate = QDateTime::currentDateTime();
@@ -85,6 +96,8 @@ bool CUserVerificationControllerComp::GenerateVerificationData(const QByteArray&
 		if (m_userVerificationCollectionCompPtr->InsertNewObject("UserVerification", "", "", userVerificationInfoPtr.GetPtr(), userId).isEmpty()){
 			return false;
 		}
+
+		m_issuedCodeTimes[userId] << nowMs;
 
 		if (outputUserVerificationPtr != nullptr){
 			outputUserVerificationPtr->CopyFrom(*userVerificationInfoPtr.GetPtr());
@@ -150,7 +163,11 @@ bool CUserVerificationControllerComp::VerifyLocked(const QByteArray& userId, con
 		return false;
 	}
 
-	if (m_failedAttempts.value(userId) >= s_maxFailedAttempts){
+	const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+	PruneLimitEvents(nowMs);
+
+	const int maxFailedAttempts = m_maxFailedAttemptsPerWindowAttrPtr.IsValid() ? *m_maxFailedAttemptsPerWindowAttrPtr : 10;
+	if (m_failedAttempts.value(userId) >= s_maxFailedAttempts || m_failedAttemptTimes.value(userId).size() >= maxFailedAttempts){
 		return false;
 	}
 
@@ -160,7 +177,8 @@ bool CUserVerificationControllerComp::VerifyLocked(const QByteArray& userId, con
 		return true;
 	}
 
-	if (++m_failedAttempts[userId] >= s_maxFailedAttempts){
+	m_failedAttemptTimes[userId] << nowMs;
+	if (++m_failedAttempts[userId] >= s_maxFailedAttempts || m_failedAttemptTimes.value(userId).size() >= maxFailedAttempts){
 		RemoveVerification(userId);
 	}
 
@@ -187,9 +205,22 @@ bool CUserVerificationControllerComp::RemoveVerification(const QByteArray& userI
 }
 
 
+void CUserVerificationControllerComp::PruneLimitEvents(qint64 nowMs) const
+{
+	const qint64 windowMs = qint64(m_limitWindowAttrPtr.IsValid() ? *m_limitWindowAttrPtr : 3600) * 1000;
+	for (QHash<QByteArray, QList<qint64>>* eventsPtr : {&m_issuedCodeTimes, &m_failedAttemptTimes}){
+		for (auto iter = eventsPtr->begin(); iter != eventsPtr->end(); ){
+			iter->removeIf([nowMs, windowMs](qint64 timeMs){ return nowMs - timeMs >= windowMs; });
+			iter = iter->isEmpty() ? eventsPtr->erase(iter) : std::next(iter);
+		}
+	}
+}
+
+
 int CUserVerificationControllerComp::GenerateCode(int min, int max) const
 {
-	return QRandomGenerator::global()->bounded(min, max);
+	// The code proves the account: it comes from the cryptographically secure generator, not from a seeded one
+	return QRandomGenerator::system()->bounded(min, max);
 }
 
 

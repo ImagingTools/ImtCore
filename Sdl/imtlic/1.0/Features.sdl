@@ -38,6 +38,7 @@ type FeatureItem {
 	requirements: ID
 	added: String
 	timeStamp: String
+	tags: [TagInfo]
 	subFeatures: [FeatureData]
 }
 

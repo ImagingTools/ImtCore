@@ -670,7 +670,6 @@
 
 - **Файл:** [Models/TreeItemModelObserver.qml](imtcontrols/Models/TreeItemModelObserver.qml)
 - **Базовый тип:** [`QtObject`](https://doc.qt.io/qt-6/qml-qtqml-qtobject.html)
-- **Наследники:** [`SettingsObserver`](#b-imtgui-SettingsObserver)
 
 **Свойства**
 
@@ -7649,6 +7648,7 @@
 **Функции**
 
 - `saveParam()`
+- `saveParamData(json, changedIds, callback)`
 - `updateConnectionParam()`
 - `getServerUrl()`
 
@@ -9614,7 +9614,7 @@
 
 - **Файл:** [Params/ParamEditorBase.qml](imtgui/Params/ParamEditorBase.qml)
 - **Базовый тип:** [`Item`](https://doc.qt.io/qt-6/qml-qtquick-item.html)
-- **Наследники:** [`ComposedParamsGui`](#b-imtgui-ComposedParamsGui), [`ConstrainedDoubleParamEditor`](#b-imtgui-ConstrainedDoubleParamEditor), [`DatabaseAccessSettingsEditor`](#b-imtgui-DatabaseAccessSettingsEditor), [`DoubleParamEditor`](#b-imtgui-DoubleParamEditor), [`EnableableParamEditor`](#b-imtgui-EnableableParamEditor), [`FileNameParamEditor`](#b-imtgui-FileNameParamEditor), [`IntegerParamEditor`](#b-imtgui-IntegerParamEditor), [`SchedulerParamEditor`](#b-imtgui-SchedulerParamEditor), [`SelectionParamEditor`](#b-imtgui-SelectionParamEditor), [`ServerConnectionParamEditor`](#b-imtgui-ServerConnectionParamEditor), [`ServerLogProvider`](#b-imtgui-ServerLogProvider), [`TextParamEditor`](#b-imtgui-TextParamEditor), [`UrlParamEditor`](#b-imtgui-UrlParamEditor)
+- **Наследники:** [`ComposedParamsGui`](#b-imtgui-ComposedParamsGui), [`ConstrainedDoubleParamEditor`](#b-imtgui-ConstrainedDoubleParamEditor), [`DatabaseAccessSettingsEditor`](#b-imtgui-DatabaseAccessSettingsEditor), [`DoubleParamEditor`](#b-imtgui-DoubleParamEditor), [`EnableableParamEditor`](#b-imtgui-EnableableParamEditor), [`FileNameParamEditor`](#b-imtgui-FileNameParamEditor), [`IntegerParamEditor`](#b-imtgui-IntegerParamEditor), [`SchedulerParamEditor`](#b-imtgui-SchedulerParamEditor), [`SecretParamEditor`](#b-imtgui-SecretParamEditor), [`SelectionParamEditor`](#b-imtgui-SelectionParamEditor), [`ServerConnectionParamEditor`](#b-imtgui-ServerConnectionParamEditor), [`ServerLogProvider`](#b-imtgui-ServerLogProvider), [`TextParamEditor`](#b-imtgui-TextParamEditor), [`UrlParamEditor`](#b-imtgui-UrlParamEditor)
 
 **Свойства**
 
@@ -9711,6 +9711,19 @@
 **Свойства**
 
 - `schedulerParam: SchedulerParam`
+
+<a id="b-imtgui-SecretParamEditor"></a>
+#### `SecretParamEditor`
+
+Редактор секрета (`SecretParam`, например пароля): значение не показывается, пустой текст сохраняет секрет, введённый заменяет его.
+
+- **Файл:** [Params/SecretParamEditor.qml](imtgui/Params/SecretParamEditor.qml)
+- **Базовый тип:** [`ParamEditorBase`](#b-imtgui-ParamEditorBase)
+
+**Свойства**
+
+- `secretParam: SecretParam`
+- `controlWidth: int`
 
 <a id="b-imtgui-SelectionParamEditor"></a>
 #### `SelectionParamEditor`
@@ -9844,10 +9857,16 @@
 - `settingsController: SettingsController`
 - `rootWidth: int`
 - `paramIdsChanges: var`
+- `applyState: var`
 
 **Функции**
 
 - `updateButtons()`
+- `apply()`
+- `createSaveCallback(state, key, changedIds)`
+- `finishApply(state)`
+
+Apply не закрывает окно сразу: страницы сохраняются через `SettingsController.saveParam(key, changedIds, callback)`, окно закрывается, когда все ответы успешны. При ошибке окно остаётся открытым, тексты ошибок показываются в диалоге ошибки, неуспешные страницы остаются изменёнными; ответ с пустым сообщением означает отмену пользователем.
 
 <a id="b-imtgui-ServerLogProvider"></a>
 #### `ServerLogProvider`
@@ -9880,6 +9899,7 @@
 - `selectionParamEditorComp: Component`
 - `paramsSetEditorComp: Component`
 - `passwordParamEditorComp: Component`
+- `secretParamEditorComp: Component`
 - `integerParamEditorComp: Component`
 - `doubleParamEditorComp: Component`
 - `constrainedDoubleParamEditorComp: Component`
@@ -9893,71 +9913,31 @@
 - `registerParamEditor(typeId, paramEditorComp)`
 - `getParamEditor(typeId)`
 - `registerParamsSetController(id, name, controller)`
+- `unregisterParamsSetController(id)`
 - `createRepresentation()`
-- `saveParam(paramId)`
+- `saveParam(paramId, changedIds, callback)`
 
-<a id="b-imtgui-SettingsObserver"></a>
-#### `SettingsObserver`
+`registerParamsSetController` с уже зарегистрированным ID заменяет запись на её месте. `registerPageExtension(id, comp)` с ID страницы добавляет содержимое под параметрами страницы, с ID `"<страница>/<группа>"` — последние строки в карточку этой группы. `saveParam` возвращает false, если страницу сохранить нельзя; иначе необязательный `callback(ok, errorMessage)` вызывается с результатом. Контроллер страницы с функцией `saveParamData(json, changedIds, callback)` получает JSON страницы и меняет свою модель только после подтверждения сервера; `callback(false, "")` означает отмену пользователем. Контроллер без `saveParamData` сохраняется прежним путём (`createParamFromJson` и `saveParam()`), callback вызывается с `true`.
 
-Вспомогательный компонент.
+<a id="b-imtgui-TestMailPanel"></a>
+#### `TestMailPanel`
 
-- **Файл:** [Settings/SettingsObserver.qml](imtgui/Settings/SettingsObserver.qml)
-- **Базовый тип:** [`TreeItemModelObserver`](#b-imtcontrols-TreeItemModelObserver)
+Отправка тестового письма с сохранёнными настройками почты сервера: строки в конце группы SMTP (расширение группы `"<страница>/<группа>"`, см. `registerPageExtension`).
 
-**Свойства**
-
-- `designProvider: DesignSchemaProvider`
-- `languageProvider: LanguageProvider`
-- `settingsProvider: SettingsProvider`
-
-**Сигналы**
-
-- `urlChanged(string newUrl)`
-
-**Функции**
-
-- `onDesignSchemaChanged(newVal)`
-- `onServerUrlChanged(newVal)`
-- `onLanguageChanged(newVal)`
-- `onDatabaseAccessSettingsChanged()`
-
-<a id="b-imtgui-SettingsProvider"></a>
-#### `SettingsProvider`
-
-Провайдер данных.
-
-- **Файл:** [Settings/SettingsProvider.qml](imtgui/Settings/SettingsProvider.qml)
-- **Базовый тип:** [`QtObject`](https://doc.qt.io/qt-6/qml-qtqml-qtobject.html)
+- **Файл:** [Settings/TestMailPanel.qml](imtgui/Settings/TestMailPanel.qml)
+- **Базовый тип:** [`Item`](https://doc.qt.io/qt-6/qml-qtquick-item.html)
 
 **Свойства**
 
-- `serverModel: TreeItemModel`
-- `localModel: TreeItemModel`
-- `applicationInfoProvider: var`
-- `aboutApplicationProvider: PageAboutProvider`
-- `private_: QtObject`
-- `modelsCompleted: bool`
-
-**Сигналы**
-
-- `serverSettingsSaved()`
-- `localSettingsSaved()`
+- `mailSender: var` — объект с функцией `sendTestMail(recipient, callback)`
+- `sending: bool`
+- `failed: bool`
+- `resultText: string`
 
 **Функции**
 
-- `onLocalModelDataChanged()`
-- `clearModel()`
-- `getRepresentationModel()`
-- `updateModel()`
-- `saveLocalModel()`
-- `saveServerModel()`
-- `setDesignSchema(schema)`
-- `setLanguage(language)`
-- `setServerUrl(serverUrl)`
-- `setWebSocketServerUrl(webSocketServerUrl)`
-- `cacheServerModel()`
-- `rewriteModel(fromModel, toModel)`
-- `getValue(parameterId)`
+- `send()`
+- `finishSending(ok, errorMessage)`
 - `findValue(model, parameterId)`
 - `getHeaders()`
 

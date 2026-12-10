@@ -123,16 +123,10 @@ The interface layer defines the core abstractions for database management:
         and dependent metadata management</td></tr>
 <tr><td>@ref imtdb::CSqlDatabaseDocumentDelegateLegacyComp</td>
     <td>Legacy version of document delegate for backward compatibility</td></tr>
-<tr><td>@ref imtdb::CSqlJsonDatabaseDelegateComp</td>
-    <td>Extension supporting JSON-based object serialization and deserialization</td></tr>
 <tr><td>@ref imtdb::CSqlDatabaseDocumentDelegateComp</td>
     <td>Unified document delegate supporting both PostgreSQL and SQLite via GetDatabaseDriverId()</td></tr>
-<tr><td>@ref imtdb::CSqliteJsonDatabaseDelegateComp</td>
-    <td>SQLite-specific JSON delegate implementation</td></tr>
 <tr><td>@ref imtdb::CSqlDatabaseObjectCollectionIterator</td>
     <td>Iterator for traversing SQL query results and converting records to objects</td></tr>
-<tr><td>@ref imtdb::CSqlDatabaseCollectionStructureIterator</td>
-    <td>Iterator for traversing hierarchical tree structures in database</td></tr>
 </table>
 
 @subsection imtdb_arch_metadata Metadata Management
@@ -157,10 +151,6 @@ The interface layer defines the core abstractions for database management:
     <td>SQLite-specific JSON extraction using functions: `json_extract()`, `json_type()`</td></tr>
 <tr><td>@ref imtdb::CComplexCollectionFilterConverter</td>
     <td>Converts filter parameters (IParamsSet) to SQL WHERE clauses with proper escaping</td></tr>
-<tr><td>@ref imtdb::CSqlStructureDelegateCompBase</td>
-    <td>Base class for hierarchical structure management (tree nodes and leaves)</td></tr>
-<tr><td>@ref imtdb::CSqlStructureDelegateComp</td>
-    <td>Concrete implementation of structure delegate for tree-based data</td></tr>
 </table>
 
 @subsection imtdb_arch_migrations Migrations & Versioning
@@ -405,7 +395,7 @@ CSqlDatabaseTransactionManagerComp::StartTransaction()
     <td>IDatabaseObjectDelegate, CSqlDatabaseObjectDelegateCompBase</td>
     <td>SQL generation strategies, object-relational mapping</td></tr>
 <tr><td><b>Document Management</b></td>
-    <td>CSqlDatabaseDocumentDelegateComp, CSqlJsonDatabaseDelegateComp</td>
+    <td>CSqlDatabaseDocumentDelegateComp</td>
     <td>Serialization of complex objects, JSON-based document storage</td></tr>
 <tr><td><b>Metadata System</b></td>
     <td>IJsonBasedMetaInfoDelegate, CStandardSqlMetaInfoTableDelegateComp</td>
@@ -413,9 +403,6 @@ CSqlDatabaseTransactionManagerComp::StartTransaction()
 <tr><td><b>Revision Control</b></td>
     <td>CSqlDatabaseDocumentDelegateComp (IRevisionController)</td>
     <td>Audit trail, version history, object change tracking</td></tr>
-<tr><td><b>Hierarchical Data</b></td>
-    <td>CSqlStructureDelegateCompBase, CSqlDatabaseCollectionStructureIterator</td>
-    <td>Tree-structured data, parent-child relationships</td></tr>
 <tr><td><b>Schema Migrations</b></td>
     <td>IMigrationController, CMigrationControllerComp</td>
     <td>Database versioning, schema evolution, upgrade scripts</td></tr>

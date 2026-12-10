@@ -26,6 +26,24 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
+        <Element Id="EmailChangeCodeSender" PackageId="ImtAuthPck" ComponentId="UserVerificationCodeSender">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="BodyTemplate" Type="Text" ExportId="">
+                        <Data IsEnabled="true" Value="Your code to confirm the new e-mail of your account: %1&#10;&#10;The code is valid for a few minutes. If you did not change the e-mail of an account, ignore this letter."/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SmtpClient" Type="Reference" ExportId="SmtpClient">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SmtpMessageCreator" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="SmtpMessageCreator"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Subject" Type="Text" ExportId="">
+                        <Data IsEnabled="true" Value="Imaging Tools: Confirm your new e-mail"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
         <Element Id="ProfileController" PackageId="ImtAuthGqlPck" ComponentId="ProfileController">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
@@ -35,6 +53,9 @@
                     <AttributeInfo Id="DelegatedAccess" Type="Reference" ExportId="DelegatedAccess">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="EmailChangeCodeSender" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="EmailChangeCodeSender"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="GroupCollection" Type="Reference" ExportId="GroupCollection">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -42,6 +63,9 @@
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="MembershipManager" Type="Reference" ExportId="TenantMembershipManager">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RequireEmailChangeConfirmation" Type="Boolean" ExportId="RequireEmailChangeConfirmation">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="RoleCollection" Type="Reference" ExportId="RoleCollection">
@@ -60,6 +84,30 @@
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="UserCollection" Type="Reference" ExportId="UserCollection">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="UserVerificationController" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="UserVerificationController"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="SmtpMessageCreator" PackageId="ImtMailPck" ComponentId="SmtpMessageCreator">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="FromParam" Type="Reference" ExportId="SmtpFromParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="UserVerificationController" PackageId="ImtAuthPck" ComponentId="UserVerificationController">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="CodeValidityPeriod" Type="Integer" ExportId="">
+                        <Data IsEnabled="true" Value="600"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="UserVerificationCollection" Type="Reference" ExportId="UserVerificationCollection">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                 </AttributeInfoMap>

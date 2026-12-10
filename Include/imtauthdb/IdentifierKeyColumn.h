@@ -29,6 +29,7 @@ namespace IdentifierKeyColumn
 	field \a identifierField of its document. The key is made here, not by the database: SQLite LOWER() folds ASCII
 	letters only. Foreign tables refresh only the local column definition.
 	\param tenantBindingsTable Qualified bindings table for scoped role IDs, or empty for a global collection.
+	\param isWriteGuarded	The database refuses a second active entry with the key; without it the application checks it
 	\param tableSchema		Schema of the table, may be empty
 	\param tableName		The table, not quoted
 	\param isSqlite			The database is SQLite: an index there is named with the schema, its table without it
@@ -47,7 +48,8 @@ bool EnsureKeyColumn(
 			const QString& identifierField,
 			QString& errorMessage,
 			QStringList& warnings,
-			const QString& tenantBindingsTable = QString());
+			const QString& tenantBindingsTable = QString(),
+			bool isWriteGuarded = true);
 
 /**
 	The key column in a selection: replaces the JSON field of the same name, which the documents do not have.

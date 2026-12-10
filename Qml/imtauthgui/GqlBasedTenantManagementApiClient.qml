@@ -33,6 +33,8 @@ QtObject {
 	property string productId: AuthorizationController.productId
 	property string tenantId: AuthorizationController.currentTenantId
 	property alias rolePermissionsTenantId: __userAdminObj.rolePermissionsTenantId
+	// Path a link to a role opens, the role ID appended; set by the view hosting the organizations
+	property alias roleNavigationPath: __userAdminObj.roleNavigationPath
 
 	// =========================================================================
 	// Abstract contract (must mirror TenantManagementApiClient.qml)
@@ -95,6 +97,7 @@ QtObject {
 		id: __userAdminObj
 		productId: root.productId
 		tenantId: root.tenantId
+		roleNavigationPath: ""
 	}
 
 	property Connections __userAdminConnections: Connections {

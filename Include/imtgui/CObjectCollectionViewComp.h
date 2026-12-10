@@ -20,6 +20,7 @@
 // ACF includes
 #include <imod/CMultiModelDispatcherBase.h>
 #include <ibase/ICommandsProvider.h>
+#include <iprm/CParamsSet.h>
 #include <iprm/IOptionsList.h>
 #include <iprm/ISelectionParam.h>
 #include <iqtgui/TDesignerGuiObserverCompBase.h>
@@ -31,7 +32,7 @@
 // ImtCore includes
 #include <imtbase/ISelection.h>
 #include <imtbase/CCollectionFilter.h>
-#include <imtbase/IComplexCollectionFilter.h>
+#include <imtbase/CComplexCollectionFilter.h>
 #include <imtbase/CComplexCollectionFilterHelper.h>
 #include <imtbase/IObjectCollection.h>
 #include <imtbase/TModelUpdateBinder.h>
@@ -327,8 +328,6 @@ private:
 		void RemoveItem(const imtbase::IObjectCollectionInfo::Id& objectId);
 		void SetTextFilter(const QString& textFilter);
 		void SetSorting(int logicalIndex, Qt::SortOrder order);
-		void SetCurrentTypeId(const QByteArray& typeId);
-		const imtbase::ICollectionFilter& GetFilter() const;
 
 		// reimplemented (QAbstractTableModel)
 		virtual int rowCount(const QModelIndex& parent = QModelIndex()) const override;
@@ -343,6 +342,13 @@ private:
 		virtual void fetchMore(const QModelIndex &parent) override;
 	
 	private:
+		/**
+			The selection of the rows: the type, the text and the sorting of the table, and the filtering parameters.
+			The count and every fetch of the rows select with the same parameters.
+		*/
+		void PrepareFilterParams(iprm::CParamsSet& filterParams);
+
+	private:
 		int m_batchSize;
 		qsizetype m_fetchedRowCount;
 		mutable imtbase::ICollectionInfo::Ids m_ids;
@@ -354,6 +360,7 @@ private:
 		CObjectCollectionViewComp& m_parent;
 		mutable QMap<QByteArray, ICollectionViewDelegate::ObjectMetaInfo> m_metaInfoMap;
 		imtbase::CCollectionFilter m_filter;
+		imtbase::CComplexCollectionFilter m_complexFilter;
 		imtcol::CObjectTypeIdFilter m_objectTypeIdFilter;
 	};
 

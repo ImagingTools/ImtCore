@@ -12,6 +12,8 @@
 #include <imtlic/CFeatureInfo.h>
 #include <imtlic/IProductInfo.h>
 #include <imtlic/CLicenseDefinition.h>
+#include <imtservergql/CTagInfoRepresentation.h>
+#include <imttaggql/imttaggql.h>
 
 
 namespace imtlicgql
@@ -275,6 +277,10 @@ bool CFeatureCollectionControllerComp::CreateRepresentationFromObject(
 
 		QString lastModified = lastModifiedTime.toLocalTime().toString("dd.MM.yyyy hh:mm:ss");
 		representationObject.timeStamp = std::move(lastModified);
+	}
+
+	if (requestInfo.items.isTagsRequested && imttaggql::CanViewTags(featuresListRequest.GetRequestContext())){
+		imtservergql::CTagInfoRepresentation::FillTags(objectCollectionIterator, representationObject.tags);
 	}
 
 	return true;

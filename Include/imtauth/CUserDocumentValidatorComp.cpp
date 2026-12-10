@@ -61,6 +61,11 @@ bool CUserDocumentValidatorComp::ValidateDocumentData(
 		return false;
 	}
 
+	// An e-mail names one account, so it can sign in and recover the password
+	if (!UserIdentifiers::IsMailAvailable(*m_userCollectionCompPtr, userInfoPtr->GetMail(), objectId, errorMessage)){
+		return false;
+	}
+
 	return true;
 }
 

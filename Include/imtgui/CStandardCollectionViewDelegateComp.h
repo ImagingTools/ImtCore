@@ -38,6 +38,7 @@ public:
 		I_ASSIGN(m_useCompressorAttrPtr, "UseCompressor", "If enable, use ZIP-compression for import/export of objects", true, true);
 		I_ASSIGN(m_isExportSupportedAttrPtr, "ExportSupported", "If enable, export command will be enabled", true, true);
 		I_ASSIGN(m_isImportSupportedAttrPtr, "ImportSupported", "If enable, import command will be enabled", true, true);
+		I_ASSIGN(m_documentChangeGeneratorCompPtr, "DocumentChangeGenerator", "Generator for the changes of a document, used by the revision dialog to show the changelog of a revision and to compare revisions", false, "DocumentChangeGenerator");
 	I_END_COMPONENT;
 
 	CStandardCollectionViewDelegateComp();
@@ -85,6 +86,7 @@ private:
 
 	I_ATTR(bool, m_isExportSupportedAttrPtr);
 	I_ATTR(bool, m_isImportSupportedAttrPtr);
+	I_REF(imtbase::IDocumentChangeGenerator, m_documentChangeGeneratorCompPtr);
 
 private:
 	idoc::MetaInfoPtr m_selectedMetaInfoPtr;

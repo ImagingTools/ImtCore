@@ -13,12 +13,20 @@
 // ACF includes
 #include <icomp/TSimComponentWrap.h>
 #include <icomp/TSimComponentsFactory.h>
+#include <iprm/CParamsSet.h>
 #include <itest/CStandardTestExecutor.h>
 
 // ImtCore includes
 #include <imtauth/CTenantFilterParam.h>
+#include <imtbase/CComplexCollectionFilter.h>
+#include <imtbase/CObjectCollection.h>
+#include <imtcol/CDocumentCollectionFilter.h>
+#include <imtcol/CObjectIdFilter.h>
+#include <imtdb/CPostgresXPathExtractorComp.h>
 #include <imtdb/CSqlDatabaseDocumentDelegateComp.h>
+#include <imtdb/CSqliteXPathExtractorComp.h>
 #include <imtdb/IDatabaseEngine.h>
+#include <imtdb/imtdb.h>
 
 
 // The scripts of the share table are resources of the static library
@@ -175,6 +183,11 @@ public:
 	{
 		return CreateTenantFilterQuery(tenantFilter);
 	}
+
+	void CreateBindingTable() const
+	{
+		EnsureTenantBindingTableExists();
+	}
 };
 
 
@@ -213,6 +226,8 @@ struct CFixture
 {
 	icomp::TSimSharedComponentPtr<CSqliteMemoryEngineComp> engine;
 	icomp::TSimSharedComponentPtr<CTestDocumentDelegateComp> delegate;
+	icomp::TSimSharedComponentPtr<imtdb::CPostgresXPathExtractorComp> postgresExtractor;
+	icomp::TSimSharedComponentPtr<imtdb::CSqliteXPathExtractorComp> sqliteExtractor;
 };
 
 
@@ -333,6 +348,120 @@ bool AddDevices(const QStringList& documentIds)
 }
 
 
+// The documents in force, each bound to the organization given for it, in a table with the columns a list selects
+bool AddBoundDevices(const QHash<QString, QByteArray>& tenantIds)
+{
+	const QString jsonType = IsSqlite() ? QStringLiteral("TEXT") : QStringLiteral("JSONB");
+
+	s_delegatePtr->CreateBindingTable();
+	if (!Exec(QStringLiteral(R"(DELETE FROM "TenantEntityBindings")"))
+				|| !Exec(QStringLiteral(R"(DROP TABLE IF EXISTS "Devices")"))
+				|| !Exec(QStringLiteral(R"(CREATE TABLE "Devices" ("DocumentId" TEXT NOT NULL, "State" TEXT NOT NULL, "TimeStamp" TEXT, "RevisionInfo" %1))").arg(jsonType)))
+	{
+		return false;
+	}
+
+	for (auto iter = tenantIds.constBegin(); iter != tenantIds.constEnd(); ++iter){
+		if (!Exec(QStringLiteral(R"(INSERT INTO "Devices" ("DocumentId", "State") VALUES ('%1', 'Active'))").arg(iter.key()))){
+			return false;
+		}
+
+		QVariantMap values;
+		values.insert(QStringLiteral(":Id"), QUuid::createUuid().toString(QUuid::WithoutBraces));
+		values.insert(QStringLiteral(":TenantId"), QString::fromUtf8(iter.value()));
+		values.insert(QStringLiteral(":TenantType"), static_cast<int>(imtbase::TT_ORGANIZATION));
+		values.insert(QStringLiteral(":EntityId"), iter.key());
+		values.insert(QStringLiteral(":CreatedAt"), QDateTime::currentDateTimeUtc());
+
+		QSqlError sqlError;
+		s_enginePtr->ExecSqlQuery(
+					QByteArrayLiteral(
+								R"(INSERT INTO "TenantEntityBindings" ("Id", "TenantId", "TenantType", "EntityType", "EntityId", "CreatedAt") )"
+								R"(VALUES (:Id, :TenantId, :TenantType, 'Devices', :EntityId, :CreatedAt))"),
+					values,
+					&sqlError);
+		if (sqlError.type() != QSqlError::NoError){
+			qWarning() << sqlError.text();
+
+			return false;
+		}
+	}
+
+	return true;
+}
+
+
+// Run the removal of the set that the delegate makes of the parameters; false if it makes none or the database fails it
+bool RemoveDeviceSet(const iprm::IParamsSet& selectionParams)
+{
+	imtbase::CObjectCollection collection;
+	const QByteArray query = s_delegatePtr->CreateDeleteObjectSetQuery(collection, &selectionParams, nullptr);
+	if (query.isEmpty() || !s_enginePtr->BeginTransaction()){
+		return false;
+	}
+
+	const QStringList statements = imtdb::SplitSqlStatements(QString::fromUtf8(query));
+	for (const QString& statement : statements){
+		if (!statement.trimmed().isEmpty() && !Exec(statement)){
+			s_enginePtr->CancelTransaction();
+
+			return false;
+		}
+	}
+
+	return s_enginePtr->FinishTransaction();
+}
+
+
+// The IDs that the delegate selects with the parameters, as a collection reads them; "<none>" if it makes no selection
+QStringList SelectDeviceIds(const iprm::IParamsSet& selectionParams)
+{
+	const QByteArray query = s_delegatePtr->GetSelectionQuery(QByteArray(), 0, -1, &selectionParams);
+	if (query.isEmpty()){
+		return {QStringLiteral("<none>")};
+	}
+
+	QSqlError sqlError;
+	QSqlQuery sqlQuery = s_enginePtr->ExecSqlQuery(query, &sqlError);
+	if (sqlError.type() != QSqlError::NoError){
+		qWarning() << query << sqlError.text();
+
+		return {QStringLiteral("<error>")};
+	}
+
+	QStringList retVal;
+	while (sqlQuery.next()){
+		retVal << sqlQuery.value(QStringLiteral("DocumentId")).toString();
+	}
+
+	retVal.sort();
+
+	return retVal;
+}
+
+
+// The parameter that the collection controller adds to the selection of the documents it removes as a set
+imtcol::CDocumentCollectionFilter RemovalOperation()
+{
+	imtcol::CDocumentCollectionFilter retVal;
+	retVal.AddDocumentState(imtcol::IDocumentCollectionFilter::DS_ACTIVE);
+
+	return retVal;
+}
+
+
+// The filter that the collection controller gives the removal of a set by an organization
+imtauth::CTenantFilterParam RemovalFilter()
+{
+	imtauth::CTenantFilterParam retVal;
+	retVal.SetTenantId(s_tenantId);
+	retVal.SetSharingScope(imtauth::SS_ACCESSIBLE);
+	retVal.SetMinimumAccessLevel(imtauth::IDocumentShareInfo::DAL_OWNER);
+
+	return retVal;
+}
+
+
 imtauth::CTenantFilterParam IncomingFilter(const QByteArrayList& shareKeys)
 {
 	imtauth::CTenantFilterParam retVal;
@@ -371,7 +500,16 @@ void CDocumentShareSqlTest::init()
 	QString errorMessage;
 	QVERIFY2(s_enginePtr->Open(driverId, errorMessage), qPrintable(errorMessage));
 
+	s_fixturePtr->postgresExtractor->InitComponent();
+	s_fixturePtr->sqliteExtractor->InitComponent();
+
 	s_fixturePtr->delegate->SetRef("DatabaseEngine", s_fixturePtr->engine);
+	if (driverId == QStringLiteral("QSQLITE")){
+		s_fixturePtr->delegate->SetRef("SqlJsonXPathExtractor", s_fixturePtr->sqliteExtractor);
+	}
+	else{
+		s_fixturePtr->delegate->SetRef("SqlJsonXPathExtractor", s_fixturePtr->postgresExtractor);
+	}
 	s_fixturePtr->delegate->SetIdAttr("TableName", "Devices");
 	s_fixturePtr->delegate->SetIdAttr("ObjectIdColumn", "Id");
 	s_fixturePtr->delegate->SetIdAttr("ObjectTypeIdColumn", "TypeId");
@@ -569,6 +707,220 @@ void CDocumentShareSqlTest::testIncomingFilter_SkipsDeclinedExpiredAndLowLevels(
 
 	filter.SetMinimumAccessLevel(imtauth::IDocumentShareInfo::DAL_EDIT);
 	QCOMPARE(SelectDevices(filter), QStringList({"device-4"}));
+}
+
+
+/**
+	A tenant filter alone stands for all documents of the organization. Their bindings and the shares they were given go
+	with them; the documents of another organization keep theirs.
+*/
+void CDocumentShareSqlTest::testSetRemoval_TakesTheDocumentsOfTheOrganizationOnly()
+{
+	QVERIFY(AddBoundDevices({{"device-1", s_tenantId}, {"device-2", s_tenantId}, {"device-3", s_otherOwnerId}}));
+
+	ShareRow row;
+	row.entityId = "device-1";
+	row.ownerTenantId = s_tenantId;
+	row.targetTenantId = s_otherOwnerId;
+	QVERIFY(InsertShare(row));
+
+	row.entityId = "device-3";
+	row.ownerTenantId = s_otherOwnerId;
+	row.targetTenantId = s_ownerId;
+	QVERIFY(InsertShare(row));
+
+	imtauth::CTenantFilterParam tenantFilter = RemovalFilter();
+	iprm::CParamsSet params;
+	params.SetEditableParameter(QByteArrayLiteral("TenantFilter"), &tenantFilter);
+
+	QVERIFY(RemoveDeviceSet(params));
+
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "DocumentId" FROM "Devices" WHERE "State" = 'Active')")), QStringList({"device-3"}));
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "EntityId" FROM "TenantEntityBindings")")), QStringList({"device-3"}));
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "EntityId" FROM "DocumentShares")")), QStringList({"device-3"}));
+}
+
+
+// The selection of the client takes only the documents of the organization out of those it lists
+void CDocumentShareSqlTest::testSetRemoval_AppliesTheSelectionWithinTheOrganization()
+{
+	QVERIFY(AddBoundDevices({{"device-1", s_tenantId}, {"device-2", s_tenantId}, {"device-3", s_otherOwnerId}}));
+
+	imtauth::CTenantFilterParam tenantFilter = RemovalFilter();
+	imtcol::CObjectIdFilter objectIdFilter;
+	objectIdFilter.SetObjectIds({"device-1", "device-3"});
+	objectIdFilter.SetConditionType(imtcol::IObjectIdFilter::CT_IN);
+
+	iprm::CParamsSet params;
+	params.SetEditableParameter(QByteArrayLiteral("TenantFilter"), &tenantFilter);
+	params.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, &objectIdFilter);
+
+	QVERIFY(RemoveDeviceSet(params));
+
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "DocumentId" FROM "Devices" WHERE "State" = 'Active')")), QStringList({"device-2", "device-3"}));
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "EntityId" FROM "TenantEntityBindings")")), QStringList({"device-2", "device-3"}));
+}
+
+
+// The removal applies every filter of the selection of a list, also the document of a document filter
+void CDocumentShareSqlTest::testSetRemoval_AppliesTheDocumentFilter()
+{
+	QVERIFY(AddBoundDevices({{"device-1", s_tenantId}, {"device-2", s_tenantId}}));
+
+	imtauth::CTenantFilterParam tenantFilter = RemovalFilter();
+	imtcol::CDocumentCollectionFilter documentFilter;
+	documentFilter.SetDocumentId("device-2");
+
+	iprm::CParamsSet params;
+	params.SetEditableParameter(QByteArrayLiteral("TenantFilter"), &tenantFilter);
+	params.SetEditableParameter(QByteArrayLiteral("DocumentFilter"), &documentFilter);
+
+	QVERIFY(RemoveDeviceSet(params));
+
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "DocumentId" FROM "Devices" WHERE "State" = 'Active')")), QStringList({"device-1"}));
+}
+
+
+/**
+	A filter of the client that makes no condition does not stand for all documents of the organization, also beside
+	the tenant filter: a complex filter without conditions, and an ObjectIdFilter that excludes no IDs.
+*/
+void CDocumentShareSqlTest::testSetRemoval_RefusesFiltersWithoutConditions()
+{
+	QVERIFY(AddBoundDevices({{"device-1", s_tenantId}, {"device-2", s_tenantId}}));
+
+	imtauth::CTenantFilterParam tenantFilter = RemovalFilter();
+	imtbase::CComplexCollectionFilter complexFilter;
+	imtcol::CObjectIdFilter objectIdFilter;
+	objectIdFilter.SetConditionType(imtcol::IObjectIdFilter::CT_NOT_IN);
+
+	iprm::CParamsSet complexFilterParams;
+	complexFilterParams.SetEditableParameter(QByteArrayLiteral("TenantFilter"), &tenantFilter);
+	complexFilterParams.SetEditableParameter(QByteArrayLiteral("ComplexFilter"), &complexFilter);
+	QVERIFY(!RemoveDeviceSet(complexFilterParams));
+
+	iprm::CParamsSet objectIdFilterParams;
+	objectIdFilterParams.SetEditableParameter(QByteArrayLiteral("TenantFilter"), &tenantFilter);
+	objectIdFilterParams.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, &objectIdFilter);
+	QVERIFY(!RemoveDeviceSet(objectIdFilterParams));
+
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "DocumentId" FROM "Devices" WHERE "State" = 'Active')")), QStringList({"device-1", "device-2"}));
+}
+
+
+/**
+	The collection controller removes the documents it checked, bound by their IDs on top of the selection: a document
+	that the selection takes after the checks stays.
+*/
+void CDocumentShareSqlTest::testSetRemoval_TakesTheCheckedDocumentsOnly()
+{
+	QVERIFY(AddBoundDevices({{"device-1", s_tenantId}, {"device-2", s_tenantId}}));
+
+	imtauth::CTenantFilterParam tenantFilter = RemovalFilter();
+	imtcol::CDocumentCollectionFilter removalOperation = RemovalOperation();
+
+	iprm::CParamsSet selectionParams;
+	selectionParams.SetEditableParameter(QByteArrayLiteral("TenantFilter"), &tenantFilter);
+	selectionParams.SetEditableParameter(imtcol::IDocumentCollectionFilter::SET_OPERATION_PARAM_ID, &removalOperation);
+
+	imtcol::CObjectIdFilter checkedIdFilter;
+	checkedIdFilter.SetObjectIds({"device-1"});
+
+	iprm::CParamsSet removalParams;
+	removalParams.SetSlaveSet(&selectionParams);
+	removalParams.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, &checkedIdFilter);
+
+	QVERIFY(RemoveDeviceSet(removalParams));
+
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "DocumentId" FROM "Devices" WHERE "State" = 'Active')")), QStringList({"device-2"}));
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "EntityId" FROM "TenantEntityBindings")")), QStringList({"device-2"}));
+}
+
+
+/**
+	The removal of a set keeps the sharing scope of the list it was made from and takes the documents of the
+	organization in it: the owner level of the removal does not drop the own documents.
+*/
+void CDocumentShareSqlTest::testSetRemoval_KeepsTheSharingScopeOfTheList()
+{
+	QVERIFY(AddBoundDevices({{"device-1", s_tenantId}, {"device-2", s_tenantId}, {"device-3", s_otherOwnerId}}));
+
+	imtauth::CTenantFilterParam tenantFilter;
+	tenantFilter.SetTenantId(s_tenantId);
+	tenantFilter.SetSharingScope(imtauth::SS_OWN);
+	tenantFilter.SetMinimumAccessLevel(imtauth::IDocumentShareInfo::DAL_OWNER);
+	imtcol::CObjectIdFilter objectIdFilter;
+	objectIdFilter.SetObjectIds({"device-1", "device-3"});
+
+	iprm::CParamsSet params;
+	params.SetEditableParameter(QByteArrayLiteral("TenantFilter"), &tenantFilter);
+	params.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, &objectIdFilter);
+
+	QVERIFY(RemoveDeviceSet(params));
+
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "DocumentId" FROM "Devices" WHERE "State" = 'Active')")), QStringList({"device-2", "device-3"}));
+}
+
+
+/**
+	The documents checked before a removal are those the removal takes: the active documents of the organization out of
+	the selection, also when the client asks for disabled documents.
+*/
+void CDocumentShareSqlTest::testSetSelection_GivesTheDocumentsTheRemovalTakes()
+{
+	QVERIFY(AddBoundDevices({{"device-1", s_tenantId}, {"device-2", s_tenantId}, {"device-3", s_otherOwnerId}}));
+
+	imtauth::CTenantFilterParam tenantFilter = RemovalFilter();
+	imtcol::CDocumentCollectionFilter removalOperation = RemovalOperation();
+	imtcol::CDocumentCollectionFilter documentFilter;
+	documentFilter.AddDocumentState(imtcol::IDocumentCollectionFilter::DS_DISABLED);
+	imtcol::CObjectIdFilter objectIdFilter;
+	objectIdFilter.SetObjectIds({"device-1", "device-3"});
+
+	iprm::CParamsSet params;
+	params.SetEditableParameter(QByteArrayLiteral("TenantFilter"), &tenantFilter);
+	params.SetEditableParameter(imtcol::IDocumentCollectionFilter::SET_OPERATION_PARAM_ID, &removalOperation);
+	params.SetEditableParameter(QByteArrayLiteral("DocumentFilter"), &documentFilter);
+	params.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, &objectIdFilter);
+
+	QCOMPARE(SelectDeviceIds(params), QStringList({"device-1"}));
+
+	QVERIFY(RemoveDeviceSet(params));
+
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "DocumentId" FROM "Devices" WHERE "State" = 'Active')")), QStringList({"device-2", "device-3"}));
+}
+
+
+// A selection that the removal refuses gives no documents to check
+void CDocumentShareSqlTest::testSetSelection_RefusesFiltersWithoutConditions()
+{
+	QVERIFY(AddBoundDevices({{"device-1", s_tenantId}, {"device-2", s_tenantId}}));
+
+	imtauth::CTenantFilterParam tenantFilter = RemovalFilter();
+	imtcol::CDocumentCollectionFilter removalOperation = RemovalOperation();
+	imtbase::CComplexCollectionFilter complexFilter;
+
+	iprm::CParamsSet params;
+	params.SetEditableParameter(QByteArrayLiteral("TenantFilter"), &tenantFilter);
+	params.SetEditableParameter(imtcol::IDocumentCollectionFilter::SET_OPERATION_PARAM_ID, &removalOperation);
+	params.SetEditableParameter(QByteArrayLiteral("ComplexFilter"), &complexFilter);
+
+	QCOMPARE(SelectDeviceIds(params), QStringList({"<none>"}));
+}
+
+
+// The parameter of the removal alone, a request for the whole collection, gives all active documents
+void CDocumentShareSqlTest::testSetSelection_ParameterAloneGivesAllDocumentsOfTheState()
+{
+	QVERIFY(AddBoundDevices({{"device-1", s_tenantId}, {"device-2", s_otherOwnerId}, {"device-3", s_tenantId}}));
+	QVERIFY(Exec(QStringLiteral(R"(UPDATE "Devices" SET "State" = 'Disabled' WHERE "DocumentId" = 'device-3')")));
+
+	imtcol::CDocumentCollectionFilter removalOperation = RemovalOperation();
+
+	iprm::CParamsSet params;
+	params.SetEditableParameter(imtcol::IDocumentCollectionFilter::SET_OPERATION_PARAM_ID, &removalOperation);
+
+	QCOMPARE(SelectDeviceIds(params), QStringList({"device-1", "device-2"}));
 }
 
 

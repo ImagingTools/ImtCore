@@ -267,6 +267,23 @@ void CWebSocketServerComp::StopListening()
 }
 
 
+QHostAddress CWebSocketServerComp::GetListenAddress(const QHostAddress& address, bool isSecure) const
+{
+	const bool allowUnencryptedRemote = !m_allowUnencryptedRemoteConnectionsAttrPtr.IsValid() || *m_allowUnencryptedRemoteConnectionsAttrPtr;
+	if (isSecure || allowUnencryptedRemote){
+		return address;
+	}
+
+	if ((address == QHostAddress::Any) || (address == QHostAddress::AnyIPv4) || (address == QHostAddress::AnyIPv6)){
+		SendWarningMessage(0, QStringLiteral("Web socket server has no secure connection (SSL): it accepts connections from the local host only. Enable SSL, or set 'AllowUnencryptedRemoteConnections' to accept unencrypted connections from the network"));
+
+		return QHostAddress(QHostAddress::LocalHost);
+	}
+
+	return address;
+}
+
+
 bool CWebSocketServerComp::GetSecureConnection(bool& isSecure, QSslConfiguration& sslConfiguration) const
 {
 	iprm::TParamsPtr<iprm::IEnableableParam> sslEnableParamPtr(m_sslConfigurationCompPtr.GetPtr(), imtcom::ISslConfigurationManager::ParamKeys::s_enableSslModeParamKey);
@@ -379,7 +396,8 @@ bool CWebSocketServerComp::ListenAgain(quint16 port)
 {
 	m_webSocketServerPtr->close();
 
-	if (m_webSocketServerPtr->listen(QHostAddress::Any, port)){
+	const bool isSecure = (m_webSocketServerPtr->secureMode() == QWebSocketServer::SecureMode);
+	if (m_webSocketServerPtr->listen(GetListenAddress(QHostAddress::Any, isSecure), port)){
 		SendInfoMessage(0, QStringLiteral("Web socket server successfully started on port %1").arg(port));
 
 		return true;
@@ -458,7 +476,7 @@ bool CWebSocketServerComp::StartListening(const QHostAddress& address, quint16 p
 	connect(m_webSocketServerPtr.GetPtr(), &QWebSocketServer::acceptError, this, &CWebSocketServerComp::OnAcceptError);
 	connect(m_webSocketServerPtr.GetPtr(), &QWebSocketServer::sslErrors, this, &CWebSocketServerComp::OnSslErrors);
 
-	if (m_webSocketServerPtr->listen(address, port)){
+	if (m_webSocketServerPtr->listen(GetListenAddress(address, isSecureConnection), port)){
 		SendInfoMessage(0, QStringLiteral("Web socket server successfully started on port %1").arg(port));
 
 		return true;

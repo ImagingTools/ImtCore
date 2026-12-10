@@ -3,8 +3,8 @@
 	Simulated SMTP server for the API tests.
 
 	It speaks SMTP over implicit TLS, the way imtmail::CSmtpClientComp connects, accepts any login and keeps every
-	message it receives. The certificate is a self-signed test certificate made at every start (self-signed.mjs); the client
-	does not check it. Control routes on the HTTP port:
+	message it receives. The certificate is a self-signed test certificate made at every start (self-signed.mjs), so the
+	client of a test server is set to VerifyServerCertificate=false. Control routes on the HTTP port:
 	- GET    /sim/messages?to=<address>  lists the received messages, oldest first, optionally only those to an address;
 	- DELETE /sim/messages               forgets them.
 	A message is listed with its envelope, its decoded headers, the text of its body and its attachments (name, content

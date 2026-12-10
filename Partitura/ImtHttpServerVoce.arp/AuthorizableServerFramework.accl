@@ -21,6 +21,7 @@
         <Element ComponentName="WebSocketServerFramework" X="975" Y="175" Note=""/>
         <Element ComponentName="AccessChangePublisher" X="700" Y="400" Note=""/>
         <Element ComponentName="AuthorizationServerProductInfo" X="675" Y="475" Note=""/>
+        <Element ComponentName="AuthServerLogDataProvider" X="1000" Y="650" Note=""/>
     </PositionMap>
     <EmbeddedRegistries/>
 </Acf>
