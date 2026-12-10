@@ -33,15 +33,19 @@ namespace imtcom
 	asked (GetUploadStatus) until it is Committed or has ended, for not longer than the commit timeout.
 
 	A ticket the upload resource refuses (401, 403) is renewed (RenewUploadTicket), not more than 'maxTicketRenewals' times per call.
-	A connection that fails, an error of the server, or a connection without progress for the idle timeout, is tried with the next
-	URL; when no URL is left, the call fails and the upload stays open for a next call. There are no retries in time: when and how
-	often to call again is decided by the caller.
+	When the source gives no new ticket because the upload is closed, the state of the upload tells whether it was committed (the
+	answer to its last chunk may have been lost).
+	A connection that fails, an error of the server (also 503 of a proxy on the way), or a connection without progress for the idle
+	timeout, is tried with the next URL; when no URL is left, the call fails and the upload stays open for a next call. A resource
+	that takes no uploads for a while (503 with X-Storage-Error: agent-read-only) fails the call at once. There are no retries in
+	time: when and how often to call again is decided by the caller.
 
 	After the call the descriptor tells what is left. After Completed it has no upload ID. After Canceled and Failed it is the open
 	upload that a next call goes on with, or it has no upload ID when the upload has ended (it failed or expired, the local file is
-	not the one of the upload, the upload resource refused it): a next call opens a new upload. An open upload that the caller gives
-	up is ended with IFileUploadProvider::CancelUpload; otherwise it stays open until it expires, and a new file keeps its name
-	meanwhile.
+	not the one of the upload, the upload resource refused it): a next call opens a new upload. An upload that cannot be completed
+	is cancelled; while the source cannot be reached for that, the descriptor keeps it, and a next call cancels it if it still
+	cannot be completed. An open upload that the caller gives up is ended with IFileUploadProvider::CancelUpload; otherwise it stays
+	open until it expires, and a new file keeps its name meanwhile.
 
 	Upload() blocks the calling thread for the whole upload. Each request to the upload resource runs in a thread of its own, so no
 	event loop of the calling thread runs while the bytes go. The provider is called in the calling thread (with its request

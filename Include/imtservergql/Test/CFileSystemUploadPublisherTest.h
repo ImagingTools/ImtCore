@@ -13,6 +13,7 @@ private slots:
 	void SubscriptionWatchesItsUploadTest();
 	void StateReachesItsSubscriberOnlyTest();
 	void StateDuringTheWatchIsSentTest();
+	void KeptStateIsNotPassedByALaterOneTest();
 	void RefusedWatchRefusesTheSubscriptionTest();
 	void SubscriptionWithoutUploadIsRefusedTest();
 	void UnsubscribingEndsTheWatchTest();

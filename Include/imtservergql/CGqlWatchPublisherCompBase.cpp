@@ -36,18 +36,16 @@ bool CGqlWatchPublisherCompBase::RegisterSubscription(
 	const bool isWatchAdded = AddWatch(gqlRequest, watchId, errorMessage);
 
 	const SubscriptionKey subscriptionKey(connectionId, subscriptionId);
-	bool isEventKept = false;
-	WatchEvent keptEvent;
 	{
 		QMutexLocker watchLocker(&m_watchMutex);
 		if (isWatchAdded){
 			m_subscriptionsOfWatches.insert(watchId, subscriptionKey);
 			m_watchesOfSubscriptions.insert(subscriptionKey, watchId);
 
+			// Sent under the lock: a later event of the watch waits for it in PublishWatchEvent and cannot pass it
 			const auto keptIter = m_eventsOfAddedWatches.find(watchId);
 			if (keptIter != m_eventsOfAddedWatches.end()){
-				isEventKept = true;
-				keptEvent = keptIter.value();
+				PushWatchEvent(subscriptionKey, keptIter.value());
 				m_eventsOfAddedWatches.erase(keptIter);
 			}
 		}
@@ -62,10 +60,6 @@ bool CGqlWatchPublisherCompBase::RegisterSubscription(
 		BaseClass::UnregisterSubscription(connectionId, subscriptionId);
 
 		return false;
-	}
-
-	if (isEventKept){
-		PushWatchEvent(subscriptionKey, keptEvent);
 	}
 
 	return true;

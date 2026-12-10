@@ -20,7 +20,7 @@ namespace imtservergql
 	A subscription starts its watch (AddWatch()) in the context of its request, after the checks of the subscriber; an event of the
 	watch (PublishWatchEvent()) goes to that subscriber only. The watch ends (RemoveWatch()) when the subscriber unsubscribes, when
 	its connection drops and when the publisher is destroyed. An event that the source reports while AddWatch() runs, before the
-	watch is known, reaches the subscriber once AddWatch() returns.
+	watch is known, reaches the subscriber once AddWatch() returns, before the later events of the watch.
 */
 class CGqlWatchPublisherCompBase: public CGqlPublisherCompBase
 {
@@ -54,8 +54,9 @@ protected:
 	virtual void RemoveWatch(const QByteArray& watchId) = 0;
 
 	/**
-		Sends an event of a watch to its subscriber. The event of a watch that is being added is kept until the watch is known, the
-		event of an ended watch is dropped. It may be called from any thread.
+		Sends an event of a watch to its subscriber. Of the events of a watch that is being added the last one is kept until the watch
+		is known, the event of an ended watch is dropped. It may be called from any thread; the events of a watch reach the subscriber
+		in the order of the calls when the source does not call it for one watch from several threads at once.
 	*/
 	void PublishWatchEvent(const QByteArray& watchId, const QByteArray& commandId, const QByteArray& data);
 
@@ -74,6 +75,7 @@ private:
 
 	void PushWatchEvent(const SubscriptionKey& subscriptionKey, const WatchEvent& event);
 
+	// Taken before m_mutex of the base class when both are held: the kept event is sent under it
 	QMutex m_watchMutex;
 	QMap<QByteArray, SubscriptionKey> m_subscriptionsOfWatches;
 	QMap<SubscriptionKey, QByteArray> m_watchesOfSubscriptions;

@@ -2,9 +2,13 @@
 #include "CFileSystemUploadPublisherTest.h"
 
 
+#include <functional>
 #include <memory>
+#include <utility>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+#include <QtCore/QSemaphore>
+#include <QtCore/QThread>
 #include <icomp/TSimComponentWrap.h>
 #include <itest/CStandardTestExecutor.h>
 #include <imtfile/IFileUploadStateListener.h>
@@ -80,6 +84,8 @@ public:
 
 	QString refusal;
 	bool isStateSentDuringTheWatch = false;
+	// Called last in AddUploadWatch, before the publisher knows the watch
+	std::function<void()> onWatchAdded;
 	QByteArrayList watchedUploads;
 	QByteArrayList removedWatchIds;
 
@@ -96,6 +102,10 @@ public:
 		m_watches.insert(watchId, qMakePair(uploadId, &listener));
 		if (isStateSentDuringTheWatch){
 			listener.OnFileUploadStateChanged(watchId, uploadId, UploadState::Receiving, QString());
+		}
+
+		if (onWatchAdded){
+			onWatchAdded();
 		}
 
 		return true;
@@ -136,6 +146,17 @@ public:
 	};
 
 	mutable QList<SentEvent> sentEvents;
+
+	// Holds the subscribers as a send to another subscriber does
+	void HoldSubscribers()
+	{
+		m_mutex.lock();
+	}
+
+	void ReleaseSubscribers()
+	{
+		m_mutex.unlock();
+	}
 
 protected:
 	// reimplemented (imtservergql::CGqlPublisherCompBase)
@@ -255,6 +276,56 @@ void CFileSystemUploadPublisherTest::StateDuringTheWatchIsSentTest()
 	QCOMPARE(sentEvent.event.value(isdl::CFileUploadStateEvent::FileUploadStateEventFields::UploadState).toString(), QStringLiteral("Receiving"));
 	// No message is sent when there is none
 	QVERIFY(!sentEvent.event.contains(isdl::CFileUploadStateEvent::FileUploadStateEventFields::Message));
+}
+
+
+// A state that the source reports while the state kept during the watch waits to be sent goes after it: the subscriber ends with the
+// newest state
+void CFileSystemUploadPublisherTest::KeptStateIsNotPassedByALaterOneTest()
+{
+	CPublisherFixture fixture;
+	const std::unique_ptr<imtrest::CWebSocketRequest> networkRequestPtr = fixture.MakeNetworkRequest("connection-1", "subscription-1");
+
+	// The state reported during the watch is kept; before the publisher knows the watch, a send to another subscriber holds the
+	// subscribers
+	QSemaphore watchAdded;
+	QSemaphore subscribersHeld;
+	fixture.notifier->isStateSentDuringTheWatch = true;
+	fixture.notifier->onWatchAdded = [&watchAdded, &subscribersHeld](){
+		watchAdded.release();
+		subscribersHeld.acquire();
+	};
+
+	QString error;
+	bool isSubscribed = false;
+	const std::unique_ptr<QThread> subscriptionThreadPtr(QThread::create([&fixture, &networkRequestPtr, &error, &isSubscribed](){
+		isSubscribed = fixture.Subscribe(*networkRequestPtr, "upload-1", error);
+	}));
+	subscriptionThreadPtr->start(QThread::LowestPriority);
+	QVERIFY(watchAdded.tryAcquire(1, 5000));
+	fixture.publisher->HoldSubscribers();
+	subscribersHeld.release();
+
+	// The subscription waits to send the kept state; meanwhile the source reports the next state from its thread. Its thread has the
+	// higher priority: if both waited for the subscribers, the system would let it send first.
+	QTest::qWait(200);
+	const std::unique_ptr<QThread> sourceThreadPtr(QThread::create([&fixture](){
+		fixture.notifier->SendState("watch-1", UploadState::Committed);
+	}));
+	sourceThreadPtr->start(QThread::TimeCriticalPriority);
+	QTest::qWait(200);
+	fixture.publisher->ReleaseSubscribers();
+
+	QVERIFY(subscriptionThreadPtr->wait(5000));
+	QVERIFY(sourceThreadPtr->wait(5000));
+	QVERIFY2(isSubscribed, qPrintable(error));
+
+	QStringList sentStates;
+	for (const CTestableFileSystemUploadPublisherComp::SentEvent& sentEvent : std::as_const(fixture.publisher->sentEvents)){
+		sentStates.append(sentEvent.event.value(isdl::CFileUploadStateEvent::FileUploadStateEventFields::UploadState).toString());
+	}
+
+	QCOMPARE(sentStates, QStringList({QStringLiteral("Receiving"), QStringLiteral("Committed")}));
 }
 
 

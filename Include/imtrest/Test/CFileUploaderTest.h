@@ -20,8 +20,12 @@ private slots:
 	void RefusedTicketIsRenewedTest();
 	void TicketRenewalsAreLimitedTest();
 	void RefusedRenewalEndsTheUploadTest();
+	void RefusedRenewalOfCommittedUploadCompletesItTest();
+	void RefusedRenewalWithUnknownStateKeepsTheUploadTest();
 	void UnavailableRenewalKeepsTheUploadTest();
 	void AlternativeUrlIsTriedTest();
+	void UnavailableProxyIsLeftForTheNextUrlTest_data();
+	void UnavailableProxyIsLeftForTheNextUrlTest();
 	void NoReachableUrlKeepsTheUploadTest();
 	void AcceptedContentIsConfirmedLaterTest();
 	void UnconfirmedUploadFailsAfterTheCommitTimeoutTest();
@@ -34,6 +38,9 @@ private slots:
 	void ReadOnlyResourceKeepsTheUploadTest();
 	void FullResourceCancelsTheUploadTest();
 	void FileOfAnotherSizeIsNotContinuedTest();
+	void UncancelledUploadStaysForTheNextCallTest();
+	void UnknownUploadIsNotKeptForCancellationTest();
+	void UploadWithoutResourceIsCancelledTest();
 	void CancelKeepsTheUploadForTheNextCallTest();
 	void UnreadableFileFailsTest();
 };

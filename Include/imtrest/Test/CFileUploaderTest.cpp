@@ -110,6 +110,7 @@ public:
 	struct ReceivedRequest
 	{
 		imtrest::CHttpRequest::MethodType method = imtrest::CHttpRequest::MT_UNKNOWN;
+		QByteArray path;
 		QByteArray uploadId;
 		QByteArray ticket;
 		QByteArray contentRange;
@@ -133,6 +134,9 @@ public:
 		bool isFull = false;
 		// No upload is known (404)
 		bool isForgetting = false;
+		// The next HEADs and PUTs are answered 503 without the code of the resource, as by a proxy on the way that does not reach it
+		int unavailableHeads = 0;
+		int unavailablePuts = 0;
 	};
 
 	imtrest::IResponseDispatcher* dispatcherPtr = nullptr;
@@ -294,7 +298,8 @@ private:
 	{
 		ReceivedRequest received;
 		received.method = request.GetMethodType();
-		received.uploadId = request.GetCommandId().split('/').last();
+		received.path = request.GetCommandId();
+		received.uploadId = received.path.split('/').last();
 		const QByteArray authorization = request.GetHeaderValue(imtrest::HttpHeaderIds::s_authorization).trimmed();
 		if (authorization.startsWith("Bearer ")){
 			received.ticket = authorization.mid(7);
@@ -307,6 +312,14 @@ private:
 
 		QMutexLocker locker(&m_mutex);
 		m_requests.append(received);
+
+		// The proxy answers by itself, the resource does not get the request
+		int& unavailableAnswers = (received.method == imtrest::CHttpRequest::MT_HEAD) ? m_settings.unavailableHeads : m_settings.unavailablePuts;
+		if (unavailableAnswers > 0){
+			--unavailableAnswers;
+
+			return CreateResponse(request, imtrest::IProtocolEngine::SC_SERVICE_UNAVAILABLE);
+		}
 
 		const auto found = m_uploads.find(received.uploadId);
 		if (m_settings.isForgetting || found == m_uploads.end()){
@@ -453,12 +466,16 @@ public:
 	}
 
 	QString baseUrl;
-	// URLs of the upload resources before the one of the test, e.g. ones that do not answer
-	QStringList unreachableUrls;
+	// URLs of the upload resource before the one of the test: ones that do not answer, or the resource of the test through a proxy
+	QStringList precedingUrls;
+	// The descriptor of a new upload has its URLs
+	bool isUrlGiven = true;
 	Status refusal = Status::Ok;
 	QString refusalMessage;
 	Status renewalRefusal = Status::Ok;
 	bool isRenewedTicketAccepted = true;
+	Status cancelRefusal = Status::Ok;
+	Status statusRefusal = Status::Ok;
 	// The states that GetUploadStatus gives, one per call, the last one again and again; empty - the state of the resource
 	QList<UploadState> states;
 
@@ -508,6 +525,10 @@ public:
 		upload.uploadId = uploadId;
 		upload.versionNumber = 1;
 		upload.target = CreateTarget(uploadId, ticket);
+		if (!isUrlGiven){
+			upload.target.url.clear();
+			upload.target.alternativeUrls.clear();
+		}
 		upload.chunkSize = s_chunkSize;
 		upload.maxChunkSize = 4 * s_chunkSize;
 		upload.expiresAt = QDateTime::currentDateTimeUtc().addDays(1);
@@ -535,19 +556,31 @@ public:
 		return Status::Ok;
 	}
 
-	Status CancelUpload(const QByteArray& uploadId, QString& /*message*/) override
+	Status CancelUpload(const QByteArray& uploadId, QString& message) override
 	{
 		QMutexLocker locker(&m_mutex);
+		if (cancelRefusal != Status::Ok){
+			message = QStringLiteral("The source cannot be reached");
+
+			return cancelRefusal;
+		}
+
 		m_cancelledUploads.append(uploadId);
 		m_resource.Cancel(uploadId);
 
 		return Status::Ok;
 	}
 
-	Status GetUploadStatus(const QByteArray& uploadId, UploadStatus& status, QString& /*message*/) const override
+	Status GetUploadStatus(const QByteArray& uploadId, UploadStatus& status, QString& message) const override
 	{
 		QMutexLocker locker(&m_mutex);
 		++m_statusCount;
+		if (statusRefusal != Status::Ok){
+			message = QStringLiteral("The state is not known now");
+
+			return statusRefusal;
+		}
+
 		status.state = states.isEmpty() ? m_resource.GetState(uploadId) : states.value(qMin(m_statusCount, int(states.size())) - 1);
 
 		return Status::Ok;
@@ -558,7 +591,7 @@ private:
 	{
 		const QString resourcePath = QStringLiteral("/uploads/") + QString::fromUtf8(uploadId);
 		QStringList urls;
-		for (const QString& url : unreachableUrls){
+		for (const QString& url : precedingUrls){
 			urls.append(url + resourcePath);
 		}
 		urls.append(baseUrl + resourcePath);
@@ -877,7 +910,7 @@ void CFileUploaderTest::TicketRenewalsAreLimitedTest()
 }
 
 
-// A source that gives no new ticket because the upload has ended ends it for the caller too
+// A source that gives no new ticket as for a closed upload, but tells that the upload is open: it cannot go on and is cancelled
 void CFileUploaderTest::RefusedRenewalEndsTheUploadTest()
 {
 	CUploadFixture fixture;
@@ -889,6 +922,44 @@ void CFileUploaderTest::RefusedRenewalEndsTheUploadTest()
 	QCOMPARE(fixture.Upload(error), Result::Failed);
 	QCOMPARE(error, QStringLiteral("The ticket is refused"));
 	QVERIFY(fixture.upload.uploadId.isEmpty());
+	QCOMPARE(fixture.provider.GetCancelledUploads(), QByteArrayList{QByteArrayLiteral("upload-1")});
+}
+
+
+// The answer to the last chunk was lost and the ticket expired before the next call: the source gives no new ticket for the closed
+// upload, and its state tells that the upload is committed
+void CFileUploaderTest::RefusedRenewalOfCommittedUploadCompletesItTest()
+{
+	CUploadFixture fixture;
+	fixture.provider.renewalRefusal = Status::UploadExpired;
+	fixture.provider.states = {UploadState::Committed};
+	fixture.OpenUpload(fixture.content);
+	fixture.server.resource->EndTickets("upload-1");
+
+	QString error;
+	QCOMPARE(fixture.Upload(error), Result::Completed);
+	QVERIFY2(error.isEmpty(), qPrintable(error));
+	QVERIFY(fixture.upload.uploadId.isEmpty());
+	QCOMPARE(fixture.provider.GetRenewalCount(), 1);
+	QVERIFY(fixture.provider.GetCancelledUploads().isEmpty());
+	QVERIFY(fixture.server.resource->GetPuts().isEmpty());
+}
+
+
+// The source gives no new ticket for the closed upload and cannot tell its state now: the upload stays for a next call
+void CFileUploaderTest::RefusedRenewalWithUnknownStateKeepsTheUploadTest()
+{
+	CUploadFixture fixture;
+	fixture.provider.renewalRefusal = Status::UploadExpired;
+	fixture.provider.statusRefusal = Status::InternalError;
+	fixture.OpenUpload(fixture.content);
+	fixture.server.resource->EndTickets("upload-1");
+
+	QString error;
+	QCOMPARE(fixture.Upload(error), Result::Failed);
+	QCOMPARE(error, QStringLiteral("The state is not known now"));
+	QCOMPARE(fixture.upload.uploadId, QByteArrayLiteral("upload-1"));
+	QVERIFY(fixture.provider.GetCancelledUploads().isEmpty());
 }
 
 
@@ -911,7 +982,7 @@ void CFileUploaderTest::UnavailableRenewalKeepsTheUploadTest()
 void CFileUploaderTest::AlternativeUrlIsTriedTest()
 {
 	CUploadFixture fixture;
-	fixture.provider.unreachableUrls = {QStringLiteral("http://127.0.0.1:%1").arg(FindFreePort())};
+	fixture.provider.precedingUrls = {QStringLiteral("http://127.0.0.1:%1").arg(FindFreePort())};
 
 	QString error;
 	QCOMPARE(fixture.Upload(error), Result::Completed);
@@ -920,12 +991,50 @@ void CFileUploaderTest::AlternativeUrlIsTriedTest()
 }
 
 
+void CFileUploaderTest::UnavailableProxyIsLeftForTheNextUrlTest_data()
+{
+	QTest::addColumn<bool>("isHeadRefused");
+
+	QTest::newRow("503 to HEAD") << true;
+	QTest::newRow("503 to PUT") << false;
+}
+
+
+// A 503 without the code of the resource comes from a proxy on the way: the next URL of the resource is tried, and HEAD there tells
+// where to go on
+void CFileUploaderTest::UnavailableProxyIsLeftForTheNextUrlTest()
+{
+	QFETCH(bool, isHeadRefused);
+
+	CUploadFixture fixture;
+	// The first URL leads to the resource of the test through a proxy
+	fixture.provider.precedingUrls = {fixture.server.GetBaseUrl() + QStringLiteral("/proxy")};
+	CTestUploadResourceComp::Settings settings;
+	settings.unavailableHeads = isHeadRefused ? 1 : 0;
+	settings.unavailablePuts = isHeadRefused ? 0 : 1;
+	fixture.server.resource->SetSettings(settings);
+
+	QString error;
+	QCOMPARE(fixture.Upload(error), Result::Completed);
+	QVERIFY2(error.isEmpty(), qPrintable(error));
+	QVERIFY(fixture.server.resource->GetContent("upload-1") == fixture.content);
+	QVERIFY(fixture.provider.GetCancelledUploads().isEmpty());
+
+	const QList<CTestUploadResourceComp::ReceivedRequest> requests = fixture.server.resource->GetRequests();
+	const int refusedIndex = isHeadRefused ? 0 : 1;
+	QVERIFY(requests.size() > refusedIndex + 1);
+	QVERIFY(requests[refusedIndex].path.startsWith("/proxy/"));
+	QCOMPARE(requests[refusedIndex + 1].method, imtrest::CHttpRequest::MT_HEAD);
+	QVERIFY(!requests[refusedIndex + 1].path.startsWith("/proxy/"));
+}
+
+
 // When no URL answers, the call fails and the upload stays open for a next call
 void CFileUploaderTest::NoReachableUrlKeepsTheUploadTest()
 {
 	CUploadFixture fixture;
 	fixture.provider.baseUrl = QStringLiteral("http://127.0.0.1:%1").arg(FindFreePort());
-	fixture.provider.unreachableUrls = {QStringLiteral("http://127.0.0.1:%1").arg(FindFreePort())};
+	fixture.provider.precedingUrls = {QStringLiteral("http://127.0.0.1:%1").arg(FindFreePort())};
 
 	QString error;
 	QCOMPARE(fixture.Upload(error), Result::Failed);
@@ -1073,10 +1182,12 @@ void CFileUploaderTest::EndedUploadIsNotContinuedTest()
 }
 
 
-// A resource that takes no uploads for a while fails the call; the upload stays open
+// A resource that takes no uploads for a while fails the call: its other URLs lead to the same resource and are not tried. The upload
+// stays open.
 void CFileUploaderTest::ReadOnlyResourceKeepsTheUploadTest()
 {
 	CUploadFixture fixture;
+	fixture.provider.precedingUrls = {fixture.server.GetBaseUrl() + QStringLiteral("/proxy")};
 	CTestUploadResourceComp::Settings settings;
 	settings.isReadOnly = true;
 	fixture.server.resource->SetSettings(settings);
@@ -1086,6 +1197,7 @@ void CFileUploaderTest::ReadOnlyResourceKeepsTheUploadTest()
 	QVERIFY(error.contains(QStringLiteral("after 7 s")));
 	QCOMPARE(fixture.upload.uploadId, QByteArrayLiteral("upload-1"));
 	QVERIFY(fixture.provider.GetCancelledUploads().isEmpty());
+	QCOMPARE(fixture.server.resource->GetPuts().size(), 1);
 }
 
 
@@ -1118,6 +1230,71 @@ void CFileUploaderTest::FileOfAnotherSizeIsNotContinuedTest()
 	QVERIFY(fixture.upload.uploadId.isEmpty());
 	QCOMPARE(fixture.provider.GetCancelledUploads(), QByteArrayList{QByteArrayLiteral("upload-1")});
 	QCOMPARE(fixture.server.resource->GetPuts().size(), 0);
+}
+
+
+// The source cannot be reached to cancel an upload that cannot be completed: the upload stays in the descriptor, and a next call
+// cancels it
+void CFileUploaderTest::UncancelledUploadStaysForTheNextCallTest()
+{
+	CUploadFixture fixture;
+	fixture.OpenUpload(fixture.content.left(1000));
+	QVERIFY(WriteFile(fixture.filePath, fixture.content.left(s_fileSize - 1)));
+	fixture.provider.cancelRefusal = Status::InternalError;
+
+	QString error;
+	QCOMPARE(fixture.Upload(error), Result::Failed);
+	QVERIFY(error.contains(QStringLiteral("is not the one of the upload")));
+	QVERIFY(error.contains(QStringLiteral("not cancelled: The source cannot be reached")));
+	QCOMPARE(fixture.upload.uploadId, QByteArrayLiteral("upload-1"));
+	QVERIFY(fixture.provider.GetCancelledUploads().isEmpty());
+
+	fixture.provider.cancelRefusal = Status::Ok;
+	QCOMPARE(fixture.Upload(error), Result::Failed);
+	QVERIFY(error.contains(QStringLiteral("is not the one of the upload")));
+	QVERIFY(!error.contains(QStringLiteral("not cancelled")));
+	QVERIFY(fixture.upload.uploadId.isEmpty());
+	QCOMPARE(fixture.provider.GetCancelledUploads(), QByteArrayList{QByteArrayLiteral("upload-1")});
+	QCOMPARE(fixture.provider.GetBeginRequests().size(), 1);
+}
+
+
+// An upload that the source does not know any more needs no cancellation: the refusal of the cancellation does not keep it
+void CFileUploaderTest::UnknownUploadIsNotKeptForCancellationTest()
+{
+	CUploadFixture fixture;
+	fixture.OpenUpload(fixture.content.left(1000));
+	QVERIFY(WriteFile(fixture.filePath, fixture.content.left(s_fileSize - 1)));
+	fixture.provider.cancelRefusal = Status::NotFound;
+
+	QString error;
+	QCOMPARE(fixture.Upload(error), Result::Failed);
+	QVERIFY(error.contains(QStringLiteral("is not the one of the upload")));
+	QVERIFY(!error.contains(QStringLiteral("not cancelled")));
+	QVERIFY(fixture.upload.uploadId.isEmpty());
+}
+
+
+// An upload without its resource cannot go on: it is cancelled, by a next call when the source cannot be reached for that at first
+void CFileUploaderTest::UploadWithoutResourceIsCancelledTest()
+{
+	CUploadFixture fixture;
+	fixture.provider.isUrlGiven = false;
+	fixture.provider.cancelRefusal = Status::InternalError;
+
+	QString error;
+	QCOMPARE(fixture.Upload(error), Result::Failed);
+	QVERIFY(error.contains(QStringLiteral("has no upload resource")));
+	QVERIFY(error.contains(QStringLiteral("not cancelled")));
+	QCOMPARE(fixture.upload.uploadId, QByteArrayLiteral("upload-1"));
+
+	fixture.provider.cancelRefusal = Status::Ok;
+	QCOMPARE(fixture.Upload(error), Result::Failed);
+	QVERIFY(error.contains(QStringLiteral("has no upload resource")));
+	QVERIFY(fixture.upload.uploadId.isEmpty());
+	QCOMPARE(fixture.provider.GetCancelledUploads(), QByteArrayList{QByteArrayLiteral("upload-1")});
+	QCOMPARE(fixture.provider.GetBeginRequests().size(), 1);
+	QVERIFY(fixture.server.resource->GetRequests().isEmpty());
 }
 
 

@@ -307,7 +307,15 @@ public:
 
 	CFileUploader::Result Run(const UploadRequest& request)
 	{
-		Step step = m_upload.uploadId.isEmpty() ? Begin(request) : Step::Continue;
+		Step step = Step::Continue;
+		if (m_upload.uploadId.isEmpty()){
+			step = Begin(request);
+		}
+		else if (m_upload.target.url.isEmpty()){
+			// An upload without its resource that a call before could not cancel
+			step = GiveUp(QStringLiteral("The upload '%1' has no upload resource").arg(QString::fromUtf8(m_upload.uploadId)));
+		}
+
 		if (step == Step::Continue){
 			// The network objects of the process are made in the thread of the application, see CRequestSender
 			CRequestSender::InitializeNetworkBackend();
@@ -419,9 +427,15 @@ private:
 					break;
 				case 404:
 				case 410:
-					return CheckUploadState(true);
+					return CheckUploadState(QStringLiteral("The upload resource does not have the upload any more"));
 				case 503:
-					return RefuseForNow(answer);
+					// The resource itself takes no uploads for a while; a 503 without its code comes from a proxy on the way
+					if (answer.errorCode == imtfile::FileUploadProtocol::s_errorReadOnly){
+						return RefuseForNow(answer);
+					}
+
+					step = UseNextUrl(GetAnswerError(answer));
+					break;
 				default:
 					step = UseNextUrl(GetAnswerError(answer));
 					break;
@@ -438,7 +452,7 @@ private:
 
 			// The upload resource has the whole content, the answer to the last chunk was lost: the source confirms the file
 			if (m_fileSize > 0 && offset >= m_fileSize){
-				return CheckUploadState(false);
+				return CheckUploadState(QString());
 			}
 
 			Headers headers{{imtrest::HttpHeaderIds::s_contentType, imtfile::FileUploadProtocol::s_chunkContentType}};
@@ -518,10 +532,18 @@ private:
 
 			case 404:
 			case 410:
-				return CheckUploadState(true);
+				return CheckUploadState(QStringLiteral("The upload resource does not have the upload any more"));
 
 			case 503:
-				return RefuseForNow(answer);
+				// The resource itself takes no uploads for a while; a 503 without its code comes from a proxy on the way, and HEAD tells
+				// what the resource has of the chunk
+				if (answer.errorCode == imtfile::FileUploadProtocol::s_errorReadOnly){
+					return RefuseForNow(answer);
+				}
+
+				offset = -1;
+				step = UseNextUrl(GetAnswerError(answer));
+				break;
 
 			case 507:
 				return GiveUp(QStringLiteral("The upload resource has no space for '%1'").arg(m_file.fileName()));
@@ -595,13 +617,21 @@ private:
 			return Step::Failed;
 		}
 
+		// A closed upload may be a committed one whose last answer was lost: its state tells how it ended
+		if (status == Status::UploadExpired){
+			return CheckUploadState(message.isEmpty() ? QStringLiteral("No new ticket of the upload is given") : message);
+		}
+
 		return EndUpload(message.isEmpty() ? QStringLiteral("The upload has ended") : message);
 	}
 
 	/**
-		The state of the upload at the source: after its resource does not know it (404, 410), or has the whole content.
+		The state of the upload at the source: after its resource does not know it (404, 410), after the source gives no new ticket
+		for it, or when the resource has the whole content.
+		\param openUploadError - why an open upload cannot go on, it is then cancelled; empty when the resource has the whole content
+			and the source is to confirm it
 	*/
-	Step CheckUploadState(bool isUnknownToResource)
+	Step CheckUploadState(const QString& openUploadError)
 	{
 		imtfile::IFileUploadProvider::UploadStatus uploadStatus;
 		QString message;
@@ -627,9 +657,9 @@ private:
 			return EndUpload(GetEndedMessage(uploadStatus.state));
 		}
 
-		// An open upload that its resource does not have: the content cannot go anywhere
-		if (isUnknownToResource && uploadStatus.state != UploadState::Committing){
-			return GiveUp(QStringLiteral("The upload resource does not have the upload any more"));
+		// An open upload that cannot go on: the content cannot go anywhere
+		if (!openUploadError.isEmpty() && uploadStatus.state != UploadState::Committing){
+			return GiveUp(openUploadError);
 		}
 
 		return WaitCommitted();
@@ -701,13 +731,21 @@ private:
 	}
 
 	/**
-		Ends the upload at the source: it cannot be completed.
+		Ends the upload at the source: it cannot be completed. While the source cannot be asked, the upload stays in the descriptor, so
+		that a next call goes on with it and cancels it if it still cannot be completed.
 	*/
 	Step GiveUp(const QString& error)
 	{
 		if (!m_upload.uploadId.isEmpty()){
 			QString message;
-			m_provider.CancelUpload(m_upload.uploadId, message);
+			const Status status = m_provider.CancelUpload(m_upload.uploadId, message);
+			// Another refusal: the upload has ended already, or the user may not end it
+			if (status == Status::InternalError || status == Status::NoStorageAvailable){
+				m_error = QStringLiteral("%1; the upload is not cancelled: %2")
+							.arg(error, message.isEmpty() ? QStringLiteral("the source cannot be reached now") : message);
+
+				return Step::Failed;
+			}
 		}
 
 		return EndUpload(error);
