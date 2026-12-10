@@ -362,7 +362,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 						QByteArray keptSessionId;
 						imtauth::SessionTokenClaims claims;
 						const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
-						if (userLogin == previousUsername && gqlContextPtr != nullptr && imtauth::ParseSessionTokenClaims(gqlContextPtr->GetToken(), claims)){
+						if (GetUserId(gqlRequest) == previousUsername && gqlContextPtr != nullptr && imtauth::ParseSessionTokenClaims(gqlContextPtr->GetToken(), claims)){
 							keptSessionId = claims.sessionId;
 						}
 
@@ -474,7 +474,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 				baselineIt->rolesProductIds.append(rolesProductId);
 			}
 		}
-		baselineIt->actorId = userLogin;
+		baselineIt->actorId = GetUserId(gqlRequest);
 	}
 
 	response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Success;
