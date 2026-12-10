@@ -107,6 +107,11 @@ I_EXPORT_COMPONENT(
 			"Tenant Entity Binding Database Delegate");
 
 I_EXPORT_COMPONENT(
+			DocumentTenantTransfer,
+			"Moves the documents of an SQL collection between spaces in the tenant entity bindings",
+			"Document Tenant Transfer Organization Personal Space");
+
+I_EXPORT_COMPONENT(
 			TenantInvitationDatabaseDelegate,
 			"SQL delegate for tenant invitations (hydration, INSERT/UPDATE/DELETE)",
 			"Tenant Invitation Database Delegate");

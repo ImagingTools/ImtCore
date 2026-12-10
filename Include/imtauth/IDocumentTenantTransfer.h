@@ -21,7 +21,7 @@ namespace imtauth
 /**
 	Moves the documents of a collection from one space to another: an organization or the personal space of a user.
 	The binding of a document to its space gets the new space; the ID, the revisions and the history of the document stay.
-	Implemented by a collection whose documents are bound to their spaces.
+	Implemented next to a collection whose documents are bound to their spaces, e.g. by imtauthdb::CDocumentTenantTransferComp.
 	\ingroup TenantMembership
 */
 class IDocumentTenantTransfer: virtual public istd::IPolymorphic

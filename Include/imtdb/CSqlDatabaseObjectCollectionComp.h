@@ -12,7 +12,6 @@
 #include <iprm/IEnableableParam.h>
 
 // ImtCore includes
-#include <imtauth/IDocumentTenantTransfer.h>
 #include <imtdb/ISqlDatabaseObjectCollection.h>
 #include <imtbase/IObjectCollectionIterator.h>
 #include <imtbase/ICollectionDataController.h>
@@ -33,8 +32,7 @@ namespace imtdb
 class CSqlDatabaseObjectCollectionComp:
 			public QObject,
 			public ilog::CLoggerComponentBase,
-			virtual public imtdb::ISqlDatabaseObjectCollection,
-			virtual public imtauth::IDocumentTenantTransfer
+			virtual public imtdb::ISqlDatabaseObjectCollection
 {
 	Q_OBJECT
 public:
@@ -45,7 +43,6 @@ public:
 		I_REGISTER_INTERFACE(imtbase::IObjectCollection);
 		I_REGISTER_INTERFACE(imtbase::IObjectCollectionInfo);
 		I_REGISTER_INTERFACE(imtbase::ICollectionInfo);
-		I_REGISTER_INTERFACE(imtauth::IDocumentTenantTransfer);
 		I_ASSIGN(m_objectCollectionFactoryCompPtr, "ObjectCollectionFactory", "Factory used for object collection creation", false, "ObjectCollectionFactory");
 		I_ASSIGN(m_dbEngineCompPtr, "DatabaseEngine", "Database engine used for low level SQL quering", true, "DatabaseEngine");
 		I_ASSIGN(m_objectDelegateCompPtr, "ObjectDelegate", "Database object delegate used for creation of C++ objects from the SQL record", true, "ObjectDelegate");
@@ -130,16 +127,6 @@ public:
 
 	// reimplemented (istd::IChangeable)
 	virtual bool ResetData(CompatibilityMode mode = CM_WITHOUT_REFS) override;
-
-	// reimplemented (imtauth::IDocumentTenantTransfer)
-	virtual bool GetDocumentOwners(const QByteArrayList& documentIds, DocumentOwners& owners) const override;
-	virtual bool TransferDocuments(
-				const QByteArrayList& documentIds,
-				const QByteArray& sourceTenantId,
-				imtbase::TenantType sourceTenantType,
-				const QByteArray& targetTenantId,
-				imtbase::TenantType targetTenantType,
-				const imtbase::IOperationContext* operationContextPtr = nullptr) override;
 
 protected:
 	virtual bool IsObjectTypeSupported(const QByteArray& typeId) const;

@@ -60,8 +60,8 @@
 
 ## 6. Сервер
 
-- `imtauth::IDocumentTenantTransfer` (`GetDocumentOwners`, `TransferDocuments`) реализует `CSqlDatabaseObjectCollectionComp`; SQL строит делегат через `imtdb::ISqlTenantBindingDelegate`. Сигнатуры `IObjectCollection` не меняются.
-- `TransferDocuments` — один `UPDATE` привязок в транзакции с условием «документ всё ещё в исходном пространстве». Что перенесено, сервер узнаёт, перечитав владельцев.
+- `imtauth::IDocumentTenantTransfer` (`GetDocumentOwners`, `TransferDocuments`) реализует отдельный компонент `imtauthdb::CDocumentTenantTransferComp` (`ImtAuthDbPck/DocumentTenantTransfer`), который ставится рядом с SQL-коллекцией: ссылки `DatabaseEngine`, `ObjectDelegate` (имя его таблицы — `EntityType` привязок) и `Collection` (ей уходит уведомление). `imtdb` о переносе ничего не знает, сигнатуры `IObjectCollection` не меняются.
+- `TransferDocuments` — один `UPDATE` привязок (атомарен сам по себе) с условием «документ всё ещё в исходном пространстве». Что перенесено, сервер узнаёт, перечитав владельцев.
 - GQL `TransferDocuments(collectionId, objectIds, targetTenantId, targetTenantType, dryRun)` в `ImtCollection.sdl`. Результат по каждому документу: `Ready` (только при `dryRun`), `Done`, `Skipped` или `Failed` + причина + число снимаемых расшарок.
 - Контроллер коллекции (`CObjectCollectionControllerCompBase`) включает перенос ссылками `DocumentTenantTransfer` (SQL-коллекция) и `SpaceAccessProvider` (на Puma — контроллер авторизации, на сервере продукта — `CRemoteAuthorizationControllerComp`, экспорт `SpaceAccessProvider` из `AuthorizableServerFramework`). Без них команда отвечает ошибкой.
 - Команда объявлена в `ObjectCollectionPermissions.acc` (`TransferDocumentsPermissions`); продукт может задать ей права продукта, право организации проверяет сам обработчик.
