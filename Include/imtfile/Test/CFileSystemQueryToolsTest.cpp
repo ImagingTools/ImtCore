@@ -91,45 +91,36 @@ void CFileSystemQueryToolsTest::ContainersComeFirstInEveryOrderTest()
 }
 
 
-void CFileSystemQueryToolsTest::NumericSortingInCLocaleTest()
+void CFileSystemQueryToolsTest::SortingDoesNotDependOnDefaultLocaleTest()
 {
-	const QLocale previousLocale;
-	QLocale::setDefault(QLocale::c());
-
-	FileSystemQuery query;
-	const QStringList ascending = ApplyToFolderContent(query);
-	query.sortAscending = false;
-	const QStringList descending = ApplyToFolderContent(query);
-	query.sortBy = SortBy::Size;
-	query.sortAscending = true;
-	QList<FileSystemEntry> entries{
-		MakeEntry(QStringLiteral("file10.txt"), FileSystemEntry::Type::File),
-		MakeEntry(QStringLiteral("file2.txt"), FileSystemEntry::Type::File)};
-	FileSystemListing listing;
-	imtfile::CFileSystemQueryTools::ApplyQuery(entries, query, listing);
-
-	QLocale::setDefault(previousLocale);
-
-	QCOMPARE(ascending, (QStringList{"bin", "Docs", "file2.txt", "file10.txt", "service", "Setup.EXE"}));
-	QCOMPARE(descending, (QStringList{"Docs", "bin", "Setup.EXE", "service", "file10.txt", "file2.txt"}));
-	QCOMPARE(GetNames(listing), (QStringList{"file2.txt", "file10.txt"}));
-}
-
-
-void CFileSystemQueryToolsTest::SortingUsesConfiguredLocaleTest()
-{
-	const QLocale previousLocale;
-	QLocale::setDefault(QLocale(QLocale::Swedish));
-
 	const QList<FileSystemEntry> entries{
-		MakeEntry(QStringLiteral("ä.txt"), FileSystemEntry::Type::File),
-		MakeEntry(QStringLiteral("z.txt"), FileSystemEntry::Type::File)};
-	FileSystemListing listing;
-	imtfile::CFileSystemQueryTools::ApplyQuery(entries, FileSystemQuery(), listing);
+		MakeEntry(QStringLiteral("dir10"), FileSystemEntry::Type::Dir),
+		MakeEntry(QStringLiteral("file10"), FileSystemEntry::Type::File),
+		MakeEntry(QStringLiteral("zeta"), FileSystemEntry::Type::File),
+		MakeEntry(QStringLiteral("dir2"), FileSystemEntry::Type::Dir),
+		MakeEntry(QStringLiteral("File2"), FileSystemEntry::Type::File),
+		MakeEntry(QStringLiteral("\u00e4ta"), FileSystemEntry::Type::File)};
+	const QLocale originalLocale;
 
-	QLocale::setDefault(previousLocale);
+	for (const QLocale& locale : {QLocale::c(), QLocale(QLocale::English, QLocale::UnitedStates), QLocale(QLocale::Swedish, QLocale::Sweden)}){
+		for (SortBy sortBy : {SortBy::Name, SortBy::Size, SortBy::Date}){
+			for (bool ascending : {true, false}){
+				FileSystemQuery query;
+				query.sortBy = sortBy;
+				query.sortAscending = ascending;
 
-	QCOMPARE(GetNames(listing), (QStringList{QStringLiteral("z.txt"), QStringLiteral("ä.txt")}));
+				FileSystemListing listing;
+				QLocale::setDefault(locale);
+				imtfile::CFileSystemQueryTools::ApplyQuery(entries, query, listing);
+				QLocale::setDefault(originalLocale);
+
+				const QStringList expected = ascending
+						? QStringList{QStringLiteral("dir2"), QStringLiteral("dir10"), QStringLiteral("\u00e4ta"), QStringLiteral("File2"), QStringLiteral("file10"), QStringLiteral("zeta")}
+						: QStringList{QStringLiteral("dir10"), QStringLiteral("dir2"), QStringLiteral("zeta"), QStringLiteral("file10"), QStringLiteral("File2"), QStringLiteral("\u00e4ta")};
+				QCOMPARE(GetNames(listing), expected);
+			}
+		}
+	}
 }
 
 

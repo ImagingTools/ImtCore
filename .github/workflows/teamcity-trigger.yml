@@ -1,9 +1,11 @@
 name: TeamCity CI
 
 # Calls the reusable TeamCity workflow of Acf. See .github/workflows/TEAMCITY_INTEGRATION.md in ImagingTools/Acf.
+# Pull requests are built by github-build.yml. TeamCity builds main, where the deployment chain starts;
+# closing a pull request still cancels the TeamCity builds queued for it earlier.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, closed]
+    types: [closed]
   push:
     branches:
       - main
@@ -18,10 +20,5 @@ permissions:
 
 jobs:
   teamcity:
-    # Draft pull requests are not built; closing one still cancels its builds
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft || github.event.action == 'closed'
     uses: ImagingTools/Acf/.github/workflows/teamcity-ci.yml@v1
-    with:
-      # Pull requests are built for Windows by github-build.yml. Main still builds both, the deployment chain starts there.
-      platforms: ${{ github.event_name == 'pull_request' && '["linux"]' || '["windows","linux"]' }}
     secrets: inherit

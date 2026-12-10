@@ -218,11 +218,7 @@ qint64 SortKeyDate(const FileSystemEntry& entry)
 
 void SortEntries(QList<FileSystemEntry>& entries, const FileSystemQuery& query)
 {
-	QCollator collator;
-	if (collator.locale().language() == QLocale::C){
-		// Qt's C-locale collator does not support numeric sorting.
-		collator.setLocale(QLocale(QLocale::English));
-	}
+	QCollator collator(QLocale(QLocale::English, QLocale::UnitedStates));
 	collator.setCaseSensitivity(Qt::CaseInsensitive);
 	collator.setNumericMode(true);
 
