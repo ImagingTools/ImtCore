@@ -2251,9 +2251,15 @@ sdl::V1_0::imtbase::CTransferDocumentsPayload CObjectCollectionControllerCompBas
 
 		const imtauth::IDocumentTenantTransfer::DocumentOwner owner = owners.value(objectId);
 		const bool isInSource = owners.contains(objectId) && owner.tenantId == sourceTenantId && owner.tenantType == sourceTenantType;
-		if (!owners.contains(objectId) || (!isSuperuser && !isInSource)){
-			// The documents of other spaces are reported as missing
-			item.reason = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "Object does not exist"));
+		// A document of another space is not told apart from a missing one
+		if (!isSuperuser && !isInSource){
+			item.reason = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The document is not in this space: it was moved or removed"));
+			items.append(item);
+			continue;
+		}
+
+		if (!owners.contains(objectId)){
+			item.reason = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The document belongs to no space"));
 			items.append(item);
 			continue;
 		}

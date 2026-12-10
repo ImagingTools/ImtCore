@@ -19868,18 +19868,8 @@ Errors: 0</source>
     </message>
     <message>
         <location filename="../../../Qml/imtguigql/RemoteCollectionView.qml"/>
-        <source>The documents could not be moved</source>
-        <translation>Не удалось перенести документы</translation>
-    </message>
-    <message>
-        <location filename="../../../Qml/imtguigql/RemoteCollectionView.qml"/>
         <source>Documents moved: %1</source>
         <translation>Перенесено документов: %1</translation>
-    </message>
-    <message>
-        <location filename="../../../Qml/imtguigql/RemoteCollectionView.qml"/>
-        <source>Documents not moved: %1 of %2</source>
-        <translation>Не перенесено документов: %1 из %2</translation>
     </message>
 </context>
 <context>
@@ -25514,11 +25504,6 @@ ID входных данных: </translation>
     </message>
     <message>
         <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
-        <source>Object does not exist</source>
-        <translation>Документ не найден</translation>
-    </message>
-    <message>
-        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
         <source>Only the author can transfer the document</source>
         <translation>Перенести документ может только его автор</translation>
     </message>
@@ -25547,6 +25532,16 @@ ID входных данных: </translation>
         <source>The result of the transfer could not be read</source>
         <translation>Не удалось прочитать результат переноса</translation>
     </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The document is not in this space: it was moved or removed</source>
+        <translation>Документа нет в этом пространстве: его переместили или удалили</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The document belongs to no space</source>
+        <translation>Документ не относится ни к одному пространству</translation>
+    </message>
 </context>
 <context>
     <name>TransferDocumentsDialog</name>
@@ -25564,11 +25559,6 @@ ID входных данных: </translation>
         <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
         <source>Member</source>
         <translation>Участник</translation>
-    </message>
-    <message>
-        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
-        <source>The documents keep their IDs and leave this space.</source>
-        <translation>Документы сохраняют идентификаторы и покидают это пространство.</translation>
     </message>
     <message>
         <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
@@ -25622,33 +25612,13 @@ ID входных данных: </translation>
     </message>
     <message>
         <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
-        <source>Only the documents you created can be moved. They keep their IDs and leave this space.</source>
-        <translation>Перенести можно только созданные вами документы. Они сохраняют идентификаторы и покидают это пространство.</translation>
-    </message>
-    <message>
-        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
         <source>Checking the documents...</source>
         <translation>Проверка документов...</translation>
     </message>
     <message>
         <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
-        <source>Documents to move: %1 of %2</source>
-        <translation>Будет перенесено документов: %1 из %2</translation>
-    </message>
-    <message>
-        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
         <source>Shares to revoke: %1. The organizations they are shared with lose access.</source>
         <translation>Будет отозвано доступов к документам: %1. Организации, которым они открыты, потеряют доступ.</translation>
-    </message>
-    <message>
-        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
-        <source>Links of other documents to the moved ones show as unavailable until those documents are moved as well. Tags and groups of this space are not available in the new one.</source>
-        <translation>Ссылки других документов на перенесённые будут недоступны, пока не перенесут и эти документы. Теги и группы этого пространства в новом недоступны.</translation>
-    </message>
-    <message>
-        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
-        <source>%1: %2</source>
-        <translation>%1: %2</translation>
     </message>
     <message>
         <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
@@ -25677,8 +25647,63 @@ ID входных данных: </translation>
     </message>
     <message>
         <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
-        <source>%1 and %2 more</source>
-        <translation>%1 и ещё %2</translation>
+        <source>Will be moved, shares revoked: %1</source>
+        <translation>Будет перемещён, доступы будут отозваны: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Will be moved</source>
+        <translation>Будет перемещён</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Moved</source>
+        <translation>Перемещён</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Moving the documents...</source>
+        <translation>Документы перемещаются...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Moved to &quot;%1&quot;: %2. Not moved: %3.</source>
+        <translation>Перемещено в «%1»: %2. Не перемещено: %3.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>To &quot;%1&quot;: %2 will be moved, %3 stay here.</source>
+        <translation>В «%1»: будет перемещено %2, останется здесь %3.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>To &quot;%1&quot;: all %2 will be moved.</source>
+        <translation>В «%1»: будут перемещены все %2.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Documents (%1)</source>
+        <translation>Документы (%1)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>The documents could not be moved</source>
+        <translation>Не удалось переместить документы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>The documents keep their IDs. Links of other documents to them show as unavailable until those are moved as well. Tags and groups of this space do not move.</source>
+        <translation>Документы сохраняют свои идентификаторы. Ссылки других документов на них будут недоступны, пока не перенесут и те. Теги и группы этого пространства не переносятся.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Only the documents you created can be moved. They keep their IDs. Links of other documents to them show as unavailable until those are moved as well. Tags and groups of this space do not move.</source>
+        <translation>Перемещать можно только созданные вами документы. Они сохраняют свои идентификаторы. Ссылки других документов на них будут недоступны, пока не перенесут и те. Теги и группы этого пространства не переносятся.</translation>
     </message>
 </context>
 <context>

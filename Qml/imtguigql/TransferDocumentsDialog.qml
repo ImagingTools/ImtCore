@@ -13,16 +13,18 @@ import imtbaseImtCollectionSdl 1.0
  * TransferDocumentsDialog
  *
  * Moves the selected documents of a collection to another space of the user: one of its organizations or the personal space.
- * The documents keep their IDs. A chosen space is checked at once by a dry run of TransferDocuments,
- * which tells for each document whether it moves and how many of its shares are revoked.
- * The dialog keeps its height for any number of documents and spaces: the lists scroll.
- * The transfer itself is sent by the caller through the transferRequested signal.
+ * The documents keep their IDs.
+ * Left: the spaces, with a filter. Right: every selected document with what happens to it.
+ * A chosen space is checked at once by a dry run of TransferDocuments. The transfer runs in the dialog:
+ * if every document moved, the dialog closes; else it stays and shows which documents did not move and why.
+ * The dialog keeps its size for any number of documents and spaces: the lists scroll.
  */
 Dialog {
 	id: transferDialog
 
-	width: Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXL, Style.sizeHintXL)
+	width: Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXL, Style.sizeHintXXXL)
 	backgroundColor: Style.baseColor
+	notClosingButtons: Enums.ok
 	title: transferDialog.objectIds.length === 1 && transferDialog.documentName !== ""
 		? qsTr("Move \"%1\"").arg(transferDialog.documentName)
 		: qsTr("Move %1 documents").arg(transferDialog.objectIds.length)
@@ -39,26 +41,33 @@ Dialog {
 	// The spaces matching the filter text
 	property var filteredTargets: []
 	property string filterText: ""
-	readonly property int visibleTargetsCount: Math.min(Math.max(transferDialog.targets.length, 3), 6)
 	property bool isLoading: true
 	property string selectedTargetId: ""
 	property string selectedTargetType: ""
+	property string selectedTargetName: ""
 	property string errorText: ""
 
-	// The result of the dry run for the selected space
 	property bool isChecking: false
 	// The space of the dry run on its way; empty when none runs
 	property string checkedTargetId: ""
+	property bool isMoving: false
+	// The transfer ran: the list shows its result
+	property bool isMoved: false
+
 	property int readyCount: 0
+	property int stayCount: 0
+	property int movedCount: 0
 	property int sharesCount: 0
-	// The documents that stay, by reason: [{reason, count, names}]
-	property var skippedGroups: []
-	readonly property bool isResultShown: transferDialog.selectedTargetId !== "" && !transferDialog.isChecking && transferDialog.errorText === ""
+	// Every document with what happens to it: [{name, statusText, isProblem}]
+	property var documentRows: []
 
 	// The names of objectNames by document ID
 	property var objectNameMap: ({})
 
-	signal transferRequested(string targetTenantId, string targetTenantType)
+	readonly property int paneHeight: Math.max(Style.sizeHintXS, Math.min(ModalDialogManager.activeView.height - Style.sizeHintXS, Style.sizeHintL))
+
+	// Documents moved: the list of the view reads itself again
+	signal documentsMoved(int movedCount)
 
 	Component.onCompleted: {
 		addButton(Enums.ok, qsTr("Move"), false)
@@ -68,19 +77,18 @@ Dialog {
 	onStarted: {
 		transferDialog.setButtonEnabled(Enums.ok, false)
 		transferDialog.objectNameMap = transferDialog.createObjectNameMap()
+		transferDialog.documentRows = transferDialog.createSelectedRows()
 		transferDialog.loadTargets()
 	}
 
 	onFinished: {
-		if (buttonId != Enums.ok || transferDialog.selectedTargetId === "" || transferDialog.readyCount === 0){
-			return
+		if (buttonId == Enums.ok){
+			transferDialog.moveDocuments()
 		}
-
-		transferDialog.transferRequested(transferDialog.selectedTargetId, transferDialog.selectedTargetType)
 	}
 
 	Keys.onPressed: {
-		if (event.key === Qt.Key_Escape){
+		if (event.key === Qt.Key_Escape && !transferDialog.isMoving){
 			transferDialog.finished(Enums.cancel)
 		}
 	}
@@ -129,11 +137,16 @@ Dialog {
 	}
 
 	function selectTarget(target){
+		if (transferDialog.isMoving || transferDialog.isMoved){
+			return
+		}
+
 		transferDialog.selectedTargetId = target.id
 		transferDialog.selectedTargetType = target.tenantType
+		transferDialog.selectedTargetName = target.name
 		transferDialog.errorText = ""
-		transferDialog.setResult(0, 0, [])
 		transferDialog.isChecking = true
+		transferDialog.setReadyCount(0)
 
 		// One dry run at a time: the running one asks again for the space chosen meanwhile
 		if (transferDialog.checkedTargetId === ""){
@@ -143,13 +156,16 @@ Dialog {
 
 	function checkSelectedTarget(){
 		transferDialog.checkedTargetId = transferDialog.selectedTargetId
+		transferDialog.sendTransfer(dryRunSender, true)
+	}
 
-		dryRunInput.m_collectionId = transferDialog.collectionId
-		dryRunInput.m_objectIds = transferDialog.objectIds
-		dryRunInput.m_targetTenantId = transferDialog.selectedTargetId
-		dryRunInput.m_targetTenantType = transferDialog.selectedTargetType
-		dryRunInput.m_dryRun = true
-		dryRunSender.send(dryRunInput)
+	function sendTransfer(sender, isDryRun){
+		transferInput.m_collectionId = transferDialog.collectionId
+		transferInput.m_objectIds = transferDialog.objectIds
+		transferInput.m_targetTenantId = transferDialog.selectedTargetId
+		transferInput.m_targetTenantType = transferDialog.selectedTargetType
+		transferInput.m_dryRun = isDryRun
+		sender.send(transferInput)
 	}
 
 	// True if the finished dry run is of the chosen space; else the chosen one is checked now
@@ -166,10 +182,19 @@ Dialog {
 		return true
 	}
 
-	function setResult(readyCount, sharesCount, skippedGroups){
+	function moveDocuments(){
+		if (transferDialog.selectedTargetId === "" || transferDialog.readyCount === 0 || transferDialog.isMoving){
+			return
+		}
+
+		transferDialog.isMoving = true
+		transferDialog.setButtonEnabled(Enums.ok, false)
+		transferDialog.setButtonEnabled(Enums.cancel, false)
+		transferDialog.sendTransfer(moveSender, false)
+	}
+
+	function setReadyCount(readyCount){
 		transferDialog.readyCount = readyCount
-		transferDialog.sharesCount = sharesCount
-		transferDialog.skippedGroups = skippedGroups
 		transferDialog.setButtonEnabled(Enums.ok, readyCount > 0)
 		transferDialog.setButtonName(Enums.ok, readyCount > 0 ? qsTr("Move (%1)").arg(readyCount) : qsTr("Move"))
 	}
@@ -200,56 +225,101 @@ Dialog {
 		return nameMap
 	}
 
-	// The name of the document from the server, else the one the list shows
-	function getDocumentName(item){
-		if (item.name){
-			return String(item.name)
+	// The name the list shows for the document, else the one of the server
+	function getDocumentName(objectId, serverName){
+		let name = transferDialog.objectNameMap[String(objectId)]
+		if (name){
+			return name
 		}
 
-		let name = transferDialog.objectNameMap[String(item.objectId)]
-
-		return name ? name : qsTr("Unnamed document")
+		return serverName ? String(serverName) : qsTr("Unnamed document")
 	}
 
+	// The selected documents before a space is chosen
+	function createSelectedRows(){
+		let rows = []
+		for (let i = 0; i < transferDialog.objectIds.length; i++){
+			rows.push({"name": transferDialog.getDocumentName(transferDialog.objectIds[i], ""), "statusText": "", "isProblem": false})
+		}
+
+		return rows
+	}
+
+	function getStatusText(item){
+		let status = String(item.status)
+		if (status === "Ready"){
+			let sharesCount = item.sharesCount ? Number(item.sharesCount) : 0
+			return sharesCount > 0 ? qsTr("Will be moved, shares revoked: %1").arg(sharesCount) : qsTr("Will be moved")
+		}
+
+		if (status === "Done"){
+			return qsTr("Moved")
+		}
+
+		return item.reason ? String(item.reason) : qsTr("Not moved")
+	}
+
+	// The documents that do not move come first
 	function readResult(data){
+		let problemRows = []
+		let otherRows = []
 		let readyCount = 0
+		let movedCount = 0
 		let sharesCount = 0
-		let groups = []
-		let groupIndexes = {}
 		let items = data && data.items ? data.items : []
 		for (let i = 0; i < items.length; i++){
 			let item = items[i]
-			if (String(item.status) === "Ready"){
-				readyCount++
-				sharesCount += item.sharesCount ? Number(item.sharesCount) : 0
+			let status = String(item.status)
+			let isProblem = status !== "Ready" && status !== "Done"
+			let row = {"name": transferDialog.getDocumentName(item.objectId, item.name), "statusText": transferDialog.getStatusText(item), "isProblem": isProblem}
+			if (isProblem){
+				problemRows.push(row)
 				continue
 			}
 
-			let reason = item.reason ? String(item.reason) : qsTr("Not moved")
-			if (groupIndexes[reason] === undefined){
-				groupIndexes[reason] = groups.length
-				groups.push({"reason": reason, "count": 0, "nameList": []})
+			otherRows.push(row)
+			if (status === "Ready"){
+				readyCount++
+				sharesCount += item.sharesCount ? Number(item.sharesCount) : 0
 			}
-
-			let group = groups[groupIndexes[reason]]
-			group.count++
-			if (group.nameList.length < 5){
-				group.nameList.push(transferDialog.getDocumentName(item))
+			else{
+				movedCount++
 			}
 		}
 
-		// A few names per reason, whatever the number of documents
-		let skippedGroups = []
-		for (let i = 0; i < groups.length; i++){
-			let names = groups[i].nameList.join(", ")
-			if (groups[i].count > groups[i].nameList.length){
-				names = qsTr("%1 and %2 more").arg(names).arg(groups[i].count - groups[i].nameList.length)
-			}
+		transferDialog.stayCount = problemRows.length
+		transferDialog.movedCount = movedCount
+		transferDialog.sharesCount = sharesCount
+		transferDialog.documentRows = problemRows.concat(otherRows)
+		transferDialog.setReadyCount(readyCount)
+	}
 
-			skippedGroups.push({"reason": groups[i].reason, "count": groups[i].count, "names": names})
+	function getSummaryText(){
+		if (transferDialog.errorText !== ""){
+			return transferDialog.errorText
 		}
 
-		transferDialog.setResult(readyCount, sharesCount, skippedGroups)
+		if (transferDialog.isMoving){
+			return qsTr("Moving the documents...")
+		}
+
+		if (transferDialog.isMoved){
+			return qsTr("Moved to \"%1\": %2. Not moved: %3.").arg(transferDialog.selectedTargetName).arg(transferDialog.movedCount).arg(transferDialog.stayCount)
+		}
+
+		if (transferDialog.selectedTargetId === ""){
+			return qsTr("Choose where to move the documents.")
+		}
+
+		if (transferDialog.isChecking){
+			return qsTr("Checking the documents...")
+		}
+
+		if (transferDialog.stayCount > 0){
+			return qsTr("To \"%1\": %2 will be moved, %3 stay here.").arg(transferDialog.selectedTargetName).arg(transferDialog.readyCount).arg(transferDialog.stayCount)
+		}
+
+		return qsTr("To \"%1\": all %2 will be moved.").arg(transferDialog.selectedTargetName).arg(transferDialog.readyCount)
 	}
 
 	contentComp: Component {
@@ -267,217 +337,286 @@ Dialog {
 				anchors.right: parent.right
 				anchors.rightMargin: Style.marginXL
 
-				spacing: Style.marginM
-
-				BaseText {
-					text: qsTr("Move to")
-					font.bold: true
-				}
+				spacing: Style.marginL
 
 				BaseText {
 					width: parent.width
 					text: AuthorizationController.loggedUserIsSuperuser()
-						? qsTr("The documents keep their IDs and leave this space.")
-						: qsTr("Only the documents you created can be moved. They keep their IDs and leave this space.")
+						? qsTr("The documents keep their IDs. Links of other documents to them show as unavailable until those are moved as well. Tags and groups of this space do not move.")
+						: qsTr("Only the documents you created can be moved. They keep their IDs. Links of other documents to them show as unavailable until those are moved as well. Tags and groups of this space do not move.")
 					color: Style.inactiveTextColor
 					font.pixelSize: Style.fontSizeS
 					wrapMode: Text.WordWrap
 				}
 
-				SearchTextInput {
-					id: targetFilterInput
-
+				Row {
 					width: parent.width
-					radius: Style.radiusM
-					enabled: transferDialog.targets.length > 0
-					placeHolderText: qsTr("Find a space")
+					height: transferDialog.paneHeight
+					spacing: Style.marginXL
 
-					onSearchChanged: {
-						transferDialog.filterTargets(targetFilterInput.text)
-					}
-				}
+					// Where to
+					Item {
+						id: targetsPane
 
-				// The list keeps its height, so the dialog does not jump while the user picks a space
-				Rectangle {
-					width: parent.width
-					height: transferDialog.visibleTargetsCount * Style.controlHeightL + 2
-					radius: Style.radiusM
-					color: Style.baseColor
-					border.width: 1
-					border.color: Style.borderColor
-					clip: true
+						width: Math.round((parent.width - Style.marginXL) * 0.4)
+						height: parent.height
 
-					BaseText {
-						anchors.left: parent.left
-						anchors.right: parent.right
-						anchors.verticalCenter: parent.verticalCenter
-						anchors.margins: Style.marginL
-						visible: transferDialog.filteredTargets.length === 0
-						horizontalAlignment: Text.AlignHCenter
-						wrapMode: Text.WordWrap
-						color: Style.inactiveTextColor
-						text: transferDialog.isLoading
-							? qsTr("Loading...")
-							: transferDialog.targets.length === 0
-								? qsTr("There is no other space to move the documents to. Documents move between your organizations and your personal space.")
-								: qsTr("Nothing found")
-					}
+						BaseText {
+							id: targetsTitle
 
-					ListView {
-						id: targetsList
+							anchors.top: parent.top
+							text: qsTr("Move to")
+							font.bold: true
+						}
 
-						anchors.fill: parent
-						anchors.margins: 1
-						clip: true
-						boundsBehavior: Flickable.StopAtBounds
-						model: transferDialog.filteredTargets
+						SearchTextInput {
+							id: targetFilterInput
 
-						delegate: Rectangle {
-							id: targetRow
+							anchors.top: targetsTitle.bottom
+							anchors.topMargin: Style.marginS
+							anchors.left: parent.left
+							anchors.right: parent.right
+							radius: Style.radiusM
+							enabled: transferDialog.targets.length > 0 && !transferDialog.isMoved
+							placeHolderText: qsTr("Find a space")
 
-							readonly property bool selected: modelData.id === transferDialog.selectedTargetId
+							onSearchChanged: {
+								transferDialog.filterTargets(targetFilterInput.text)
+							}
+						}
 
-							width: targetsList.width
-							height: Style.controlHeightL
-							color: targetRow.selected ? Style.selectedColor : (targetRowMouseArea.containsMouse ? Style.hover : "transparent")
+						Rectangle {
+							anchors.top: targetFilterInput.bottom
+							anchors.topMargin: Style.marginS
+							anchors.left: parent.left
+							anchors.right: parent.right
+							anchors.bottom: parent.bottom
+							radius: Style.radiusM
+							color: Style.baseColor
+							border.width: 1
+							border.color: Style.borderColor
+							clip: true
 
-							MouseArea {
-								id: targetRowMouseArea
+							BaseText {
+								anchors.left: parent.left
+								anchors.right: parent.right
+								anchors.verticalCenter: parent.verticalCenter
+								anchors.margins: Style.marginL
+								visible: transferDialog.filteredTargets.length === 0
+								horizontalAlignment: Text.AlignHCenter
+								wrapMode: Text.WordWrap
+								color: Style.inactiveTextColor
+								text: transferDialog.isLoading
+									? qsTr("Loading...")
+									: transferDialog.targets.length === 0
+										? qsTr("There is no other space to move the documents to. Documents move between your organizations and your personal space.")
+										: qsTr("Nothing found")
+							}
+
+							ListView {
+								id: targetsList
 
 								anchors.fill: parent
-								hoverEnabled: true
-								cursorShape: Qt.PointingHandCursor
+								anchors.margins: 1
+								anchors.rightMargin: Style.marginM
+								clip: true
+								boundsBehavior: Flickable.StopAtBounds
+								model: transferDialog.filteredTargets
 
-								onClicked: {
-									transferDialog.selectTarget(modelData)
+								delegate: Rectangle {
+									id: targetRow
+
+									readonly property bool selected: modelData.id === transferDialog.selectedTargetId
+
+									width: targetsList.width
+									height: Style.controlHeightL
+									color: targetRow.selected ? Style.selectedColor : (targetRowMouseArea.containsMouse ? Style.hover : "transparent")
+
+									MouseArea {
+										id: targetRowMouseArea
+
+										anchors.fill: parent
+										hoverEnabled: true
+										enabled: !transferDialog.isMoving && !transferDialog.isMoved
+										cursorShape: Qt.PointingHandCursor
+
+										onClicked: {
+											transferDialog.selectTarget(modelData)
+										}
+									}
+
+									Image {
+										id: targetIcon
+
+										anchors.left: parent.left
+										anchors.leftMargin: Style.marginM
+										anchors.verticalCenter: parent.verticalCenter
+										width: Style.iconSizeS
+										height: width
+										sourceSize.width: width
+										sourceSize.height: height
+										source: "qrc:/" + Style.getIconPath(modelData.tenantType === "User" ? "Icons/Account" : "Icons/Organization", Icon.State.On, Icon.Mode.Normal)
+									}
+
+									BaseText {
+										anchors.left: targetIcon.right
+										anchors.leftMargin: Style.marginM
+										anchors.right: detailText.left
+										anchors.rightMargin: Style.marginM
+										anchors.verticalCenter: parent.verticalCenter
+										text: modelData.name
+										font.bold: targetRow.selected
+										elide: Text.ElideRight
+									}
+
+									BaseText {
+										id: detailText
+
+										anchors.right: parent.right
+										anchors.rightMargin: Style.marginM
+										anchors.verticalCenter: parent.verticalCenter
+										text: modelData.detail
+										color: Style.inactiveTextColor
+										font.pixelSize: Style.fontSizeS
+									}
+
+									Rectangle {
+										anchors.left: parent.left
+										anchors.right: parent.right
+										anchors.bottom: parent.bottom
+										height: 1
+										color: Style.borderColor
+										visible: index < transferDialog.filteredTargets.length - 1
+									}
 								}
 							}
 
-							Image {
-								id: targetIcon
-
-								anchors.left: parent.left
-								anchors.leftMargin: Style.marginM
-								anchors.verticalCenter: parent.verticalCenter
-								width: Style.iconSizeS
-								height: width
-								sourceSize.width: width
-								sourceSize.height: height
-								source: "qrc:/" + Style.getIconPath(modelData.tenantType === "User" ? "Icons/Account" : "Icons/Organization", Icon.State.On, Icon.Mode.Normal)
-							}
-
-							BaseText {
-								anchors.left: targetIcon.right
-								anchors.leftMargin: Style.marginM
-								anchors.right: detailText.left
-								anchors.rightMargin: Style.marginM
-								anchors.verticalCenter: parent.verticalCenter
-								text: modelData.name
-								font.bold: targetRow.selected
-								elide: Text.ElideRight
-							}
-
-							BaseText {
-								id: detailText
-
+							CustomScrollbar {
+								z: targetsList.z + 1
 								anchors.right: parent.right
-								anchors.rightMargin: Style.marginM
-								anchors.verticalCenter: parent.verticalCenter
-								text: modelData.detail
-								color: Style.inactiveTextColor
-								font.pixelSize: Style.fontSizeS
-							}
-
-							Rectangle {
-								anchors.left: parent.left
-								anchors.right: parent.right
-								anchors.bottom: parent.bottom
-								height: 1
-								color: Style.borderColor
-								visible: index < transferDialog.filteredTargets.length - 1
+								anchors.top: targetsList.top
+								anchors.bottom: targetsList.bottom
+								secondSize: Style.marginM
+								targetItem: targetsList
 							}
 						}
 					}
-				}
 
-				// What the transfer does with the documents in the chosen space; a fixed height for any number of documents
-				Item {
-					width: parent.width
-					height: 6 * Style.controlHeightM
-
-					Column {
-						id: summaryColumn
-
-						anchors.top: parent.top
-						anchors.left: parent.left
-						anchors.right: parent.right
-						spacing: Style.marginS
+					// What happens to each document
+					Item {
+						width: parent.width - targetsPane.width - Style.marginXL
+						height: parent.height
 
 						BaseText {
-							width: parent.width
-							text: transferDialog.errorText !== ""
-								? transferDialog.errorText
-								: transferDialog.selectedTargetId === ""
-									? qsTr("Choose where to move the documents.")
-									: transferDialog.isChecking
-										? qsTr("Checking the documents...")
-										: qsTr("Documents to move: %1 of %2").arg(transferDialog.readyCount).arg(transferDialog.objectIds.length)
-							color: transferDialog.errorText !== "" ? Style.errorTextColor : (transferDialog.selectedTargetId === "" ? Style.inactiveTextColor : Style.textColor)
-							font.bold: transferDialog.errorText === "" && transferDialog.selectedTargetId !== ""
-							wrapMode: Text.WordWrap
-							maximumLineCount: 3
-							elide: Text.ElideRight
+							id: documentsTitle
+
+							anchors.top: parent.top
+							text: qsTr("Documents (%1)").arg(transferDialog.objectIds.length)
+							font.bold: true
 						}
 
-						BaseText {
-							width: parent.width
-							visible: transferDialog.isResultShown && transferDialog.sharesCount > 0
-							text: qsTr("Shares to revoke: %1. The organizations they are shared with lose access.").arg(transferDialog.sharesCount)
-							color: Style.errorTextColor
-							wrapMode: Text.WordWrap
-						}
+						// A fixed height: the summary and the shares the transfer revokes
+						Item {
+							id: summaryItem
 
-						BaseText {
-							width: parent.width
-							visible: transferDialog.isResultShown && transferDialog.readyCount > 0
-							text: qsTr("Links of other documents to the moved ones show as unavailable until those documents are moved as well. Tags and groups of this space are not available in the new one.")
-							color: Style.inactiveTextColor
-							font.pixelSize: Style.fontSizeS
-							wrapMode: Text.WordWrap
-						}
-					}
-
-					// The documents that stay, by reason
-					ListView {
-						id: skippedList
-
-						anchors.top: summaryColumn.bottom
-						anchors.topMargin: Style.marginS
-						anchors.left: parent.left
-						anchors.right: parent.right
-						anchors.bottom: parent.bottom
-						clip: true
-						boundsBehavior: Flickable.StopAtBounds
-						spacing: Style.marginS
-						visible: transferDialog.isResultShown
-						model: transferDialog.skippedGroups
-
-						delegate: Column {
-							width: skippedList.width
+							anchors.top: documentsTitle.bottom
+							anchors.topMargin: Style.marginS
+							anchors.left: parent.left
+							anchors.right: parent.right
+							height: Style.controlHeightM
 
 							BaseText {
-								width: parent.width
-								text: qsTr("%1: %2").arg(modelData.reason).arg(modelData.count)
-								font.pixelSize: Style.fontSizeS
+								id: summaryText
+
+								anchors.top: parent.top
+								anchors.left: parent.left
+								anchors.right: parent.right
+								text: transferDialog.getSummaryText()
+								color: transferDialog.errorText !== "" ? Style.errorTextColor : Style.textColor
 								elide: Text.ElideRight
 							}
 
 							BaseText {
-								width: parent.width
-								text: modelData.names
-								color: Style.inactiveTextColor
+								anchors.top: summaryText.bottom
+								anchors.left: parent.left
+								anchors.right: parent.right
+								visible: !transferDialog.isChecking && !transferDialog.isMoved && transferDialog.errorText === "" && transferDialog.sharesCount > 0
+								text: qsTr("Shares to revoke: %1. The organizations they are shared with lose access.").arg(transferDialog.sharesCount)
+								color: Style.errorTextColor
 								font.pixelSize: Style.fontSizeS
 								elide: Text.ElideRight
+							}
+						}
+
+						Rectangle {
+							anchors.top: summaryItem.bottom
+							anchors.topMargin: Style.marginS
+							anchors.left: parent.left
+							anchors.right: parent.right
+							anchors.bottom: parent.bottom
+							radius: Style.radiusM
+							color: Style.baseColor
+							border.width: 1
+							border.color: Style.borderColor
+							clip: true
+
+							ListView {
+								id: documentsList
+
+								anchors.fill: parent
+								anchors.margins: 1
+								anchors.rightMargin: Style.marginM
+								clip: true
+								boundsBehavior: Flickable.StopAtBounds
+								model: transferDialog.documentRows
+
+								delegate: Item {
+									width: documentsList.width
+									height: documentColumn.height + 2 * Style.marginS
+
+									Column {
+										id: documentColumn
+
+										anchors.left: parent.left
+										anchors.leftMargin: Style.marginM
+										anchors.right: parent.right
+										anchors.rightMargin: Style.marginM
+										anchors.verticalCenter: parent.verticalCenter
+
+										BaseText {
+											width: parent.width
+											text: modelData.name
+											elide: Text.ElideRight
+										}
+
+										BaseText {
+											width: parent.width
+											visible: modelData.statusText !== ""
+											text: modelData.statusText
+											color: modelData.isProblem ? Style.errorTextColor : Style.inactiveTextColor
+											font.pixelSize: Style.fontSizeS
+											wrapMode: Text.WordWrap
+										}
+									}
+
+									Rectangle {
+										anchors.left: parent.left
+										anchors.right: parent.right
+										anchors.bottom: parent.bottom
+										height: 1
+										color: Style.borderColor
+										visible: index < transferDialog.documentRows.length - 1
+									}
+								}
+							}
+
+							CustomScrollbar {
+								z: documentsList.z + 1
+								anchors.right: parent.right
+								anchors.top: documentsList.top
+								anchors.bottom: documentsList.bottom
+								secondSize: Style.marginM
+								targetItem: documentsList
 							}
 						}
 					}
@@ -510,7 +649,7 @@ Dialog {
 	}
 
 	TransferDocumentsInput {
-		id: dryRunInput
+		id: transferInput
 	}
 
 	GqlSdlRequestSender {
@@ -527,7 +666,8 @@ Dialog {
 
 			if (!data || (data.errorMessage && data.errorMessage !== "")){
 				transferDialog.errorText = data && data.errorMessage ? data.errorMessage : qsTr("The documents could not be checked")
-				transferDialog.setResult(0, 0, [])
+				transferDialog.documentRows = transferDialog.createSelectedRows()
+				transferDialog.setReadyCount(0)
 				return
 			}
 
@@ -541,7 +681,48 @@ Dialog {
 			}
 
 			transferDialog.errorText = message
-			transferDialog.setResult(0, 0, [])
+			transferDialog.documentRows = transferDialog.createSelectedRows()
+			transferDialog.setReadyCount(0)
+		}
+	}
+
+	GqlSdlRequestSender {
+		id: moveSender
+
+		gqlCommandId: ImtbaseImtCollectionSdlCommandIds.s_transferDocuments
+		permissionPath: transferDialog.permissionPaths[gqlCommandId] || ""
+		requestType: 1
+
+		function onResult(data){
+			transferDialog.isMoving = false
+			transferDialog.setButtonEnabled(Enums.cancel, true)
+			if (!data || (data.errorMessage && data.errorMessage !== "")){
+				transferDialog.errorText = data && data.errorMessage ? data.errorMessage : qsTr("The documents could not be moved")
+				transferDialog.setReadyCount(transferDialog.readyCount)
+				return
+			}
+
+			transferDialog.readResult(data)
+			transferDialog.isMoved = true
+			if (transferDialog.movedCount > 0){
+				transferDialog.documentsMoved(transferDialog.movedCount)
+			}
+
+			// Everything moved: nothing left to show
+			if (transferDialog.stayCount === 0){
+				transferDialog.finished(Enums.cancel)
+				return
+			}
+
+			transferDialog.removeButton(Enums.ok)
+			transferDialog.setButtonName(Enums.cancel, qsTr("Close"))
+		}
+
+		function onError(message, type){
+			transferDialog.isMoving = false
+			transferDialog.errorText = message
+			transferDialog.setButtonEnabled(Enums.cancel, true)
+			transferDialog.setReadyCount(transferDialog.readyCount)
 		}
 	}
 }

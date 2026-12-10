@@ -18792,18 +18792,8 @@ Fel: 0</translation>
     </message>
     <message>
         <location filename="../../../Qml/imtguigql/RemoteCollectionView.qml"/>
-        <source>The documents could not be moved</source>
-        <translation>Dokumenten kunde inte flyttas</translation>
-    </message>
-    <message>
-        <location filename="../../../Qml/imtguigql/RemoteCollectionView.qml"/>
         <source>Documents moved: %1</source>
         <translation>Flyttade dokument: %1</translation>
-    </message>
-    <message>
-        <location filename="../../../Qml/imtguigql/RemoteCollectionView.qml"/>
-        <source>Documents not moved: %1 of %2</source>
-        <translation>Dokument som inte flyttades: %1 av %2</translation>
     </message>
 </context>
 <context>
@@ -23641,11 +23631,6 @@ Indata-ID: </translation>
     </message>
     <message>
         <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
-        <source>Object does not exist</source>
-        <translation>Dokumentet finns inte</translation>
-    </message>
-    <message>
-        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
         <source>Only the author can transfer the document</source>
         <translation>Endast författaren kan flytta dokumentet</translation>
     </message>
@@ -23674,6 +23659,16 @@ Indata-ID: </translation>
         <source>The result of the transfer could not be read</source>
         <translation>Resultatet av flytten kunde inte läsas</translation>
     </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The document is not in this space: it was moved or removed</source>
+        <translation>Dokumentet finns inte i det här utrymmet: det har flyttats eller tagits bort</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The document belongs to no space</source>
+        <translation>Dokumentet hör inte till något utrymme</translation>
+    </message>
 </context>
 <context>
     <name>TransferDocumentsDialog</name>
@@ -23691,11 +23686,6 @@ Indata-ID: </translation>
         <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
         <source>Member</source>
         <translation>Medlem</translation>
-    </message>
-    <message>
-        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
-        <source>The documents keep their IDs and leave this space.</source>
-        <translation>Dokumenten behåller sina ID:n och lämnar det här utrymmet.</translation>
     </message>
     <message>
         <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
@@ -23749,33 +23739,13 @@ Indata-ID: </translation>
     </message>
     <message>
         <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
-        <source>Only the documents you created can be moved. They keep their IDs and leave this space.</source>
-        <translation>Endast dokument som du har skapat kan flyttas. De behåller sina ID:n och lämnar detta utrymme.</translation>
-    </message>
-    <message>
-        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
         <source>Checking the documents...</source>
         <translation>Kontrollerar dokumenten...</translation>
     </message>
     <message>
         <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
-        <source>Documents to move: %1 of %2</source>
-        <translation>Dokument att flytta: %1 av %2</translation>
-    </message>
-    <message>
-        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
         <source>Shares to revoke: %1. The organizations they are shared with lose access.</source>
         <translation>Delningar att återkalla: %1. Organisationerna de delas med förlorar åtkomsten.</translation>
-    </message>
-    <message>
-        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
-        <source>Links of other documents to the moved ones show as unavailable until those documents are moved as well. Tags and groups of this space are not available in the new one.</source>
-        <translation>Länkar från andra dokument till de flyttade är otillgängliga tills även de dokumenten flyttas. Taggar och grupper i detta utrymme är inte tillgängliga i det nya.</translation>
-    </message>
-    <message>
-        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
-        <source>%1: %2</source>
-        <translation>%1: %2</translation>
     </message>
     <message>
         <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
@@ -23804,8 +23774,63 @@ Indata-ID: </translation>
     </message>
     <message>
         <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
-        <source>%1 and %2 more</source>
-        <translation>%1 och %2 till</translation>
+        <source>Will be moved, shares revoked: %1</source>
+        <translation>Flyttas, återkallade delningar: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Will be moved</source>
+        <translation>Flyttas</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Moved</source>
+        <translation>Flyttad</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Moving the documents...</source>
+        <translation>Dokumenten flyttas...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Moved to &quot;%1&quot;: %2. Not moved: %3.</source>
+        <translation>Flyttade till ”%1”: %2. Inte flyttade: %3.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>To &quot;%1&quot;: %2 will be moved, %3 stay here.</source>
+        <translation>Till ”%1”: %2 flyttas, %3 stannar här.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>To &quot;%1&quot;: all %2 will be moved.</source>
+        <translation>Till ”%1”: alla %2 flyttas.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Documents (%1)</source>
+        <translation>Dokument (%1)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Close</source>
+        <translation>Stäng</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>The documents could not be moved</source>
+        <translation>Dokumenten kunde inte flyttas</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>The documents keep their IDs. Links of other documents to them show as unavailable until those are moved as well. Tags and groups of this space do not move.</source>
+        <translation>Dokumenten behåller sina ID:n. Länkar från andra dokument till dem visas som otillgängliga tills även de flyttas. Taggar och grupper i det här utrymmet flyttas inte.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Only the documents you created can be moved. They keep their IDs. Links of other documents to them show as unavailable until those are moved as well. Tags and groups of this space do not move.</source>
+        <translation>Endast dokument som du har skapat kan flyttas. De behåller sina ID:n. Länkar från andra dokument till dem visas som otillgängliga tills även de flyttas. Taggar och grupper i det här utrymmet flyttas inte.</translation>
     </message>
 </context>
 <context>

@@ -19208,18 +19208,8 @@ Fehler: 0</translation>
     </message>
     <message>
         <location filename="../../../Qml/imtguigql/RemoteCollectionView.qml"/>
-        <source>The documents could not be moved</source>
-        <translation>Die Dokumente konnten nicht verschoben werden</translation>
-    </message>
-    <message>
-        <location filename="../../../Qml/imtguigql/RemoteCollectionView.qml"/>
         <source>Documents moved: %1</source>
         <translation>Verschobene Dokumente: %1</translation>
-    </message>
-    <message>
-        <location filename="../../../Qml/imtguigql/RemoteCollectionView.qml"/>
-        <source>Documents not moved: %1 of %2</source>
-        <translation>Nicht verschobene Dokumente: %1 von %2</translation>
     </message>
 </context>
 <context>
@@ -24788,11 +24778,6 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
     </message>
     <message>
         <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
-        <source>Object does not exist</source>
-        <translation>Das Dokument existiert nicht</translation>
-    </message>
-    <message>
-        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
         <source>Only the author can transfer the document</source>
         <translation>Nur der Autor kann das Dokument verschieben</translation>
     </message>
@@ -24821,6 +24806,16 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <source>The result of the transfer could not be read</source>
         <translation>Das Ergebnis der Verschiebung konnte nicht gelesen werden</translation>
     </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The document is not in this space: it was moved or removed</source>
+        <translation>Das Dokument ist nicht in diesem Bereich: es wurde verschoben oder entfernt</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The document belongs to no space</source>
+        <translation>Das Dokument gehört zu keinem Bereich</translation>
+    </message>
 </context>
 <context>
     <name>TransferDocumentsDialog</name>
@@ -24838,11 +24833,6 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
         <source>Member</source>
         <translation>Mitglied</translation>
-    </message>
-    <message>
-        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
-        <source>The documents keep their IDs and leave this space.</source>
-        <translation>Die Dokumente behalten ihre IDs und verlassen diesen Bereich.</translation>
     </message>
     <message>
         <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
@@ -24896,33 +24886,13 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
     </message>
     <message>
         <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
-        <source>Only the documents you created can be moved. They keep their IDs and leave this space.</source>
-        <translation>Nur von Ihnen erstellte Dokumente können verschoben werden. Sie behalten ihre IDs und verlassen diesen Bereich.</translation>
-    </message>
-    <message>
-        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
         <source>Checking the documents...</source>
         <translation>Dokumente werden geprüft...</translation>
     </message>
     <message>
         <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
-        <source>Documents to move: %1 of %2</source>
-        <translation>Zu verschiebende Dokumente: %1 von %2</translation>
-    </message>
-    <message>
-        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
         <source>Shares to revoke: %1. The organizations they are shared with lose access.</source>
         <translation>Zu widerrufende Freigaben: %1. Die Organisationen, für die sie freigegeben sind, verlieren den Zugriff.</translation>
-    </message>
-    <message>
-        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
-        <source>Links of other documents to the moved ones show as unavailable until those documents are moved as well. Tags and groups of this space are not available in the new one.</source>
-        <translation>Verweise anderer Dokumente auf die verschobenen sind nicht verfügbar, bis auch diese Dokumente verschoben werden. Tags und Gruppen dieses Bereichs sind im neuen nicht verfügbar.</translation>
-    </message>
-    <message>
-        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
-        <source>%1: %2</source>
-        <translation>%1: %2</translation>
     </message>
     <message>
         <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
@@ -24951,8 +24921,63 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
     </message>
     <message>
         <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
-        <source>%1 and %2 more</source>
-        <translation>%1 und %2 weitere</translation>
+        <source>Will be moved, shares revoked: %1</source>
+        <translation>Wird verschoben, entzogene Freigaben: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Will be moved</source>
+        <translation>Wird verschoben</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Moved</source>
+        <translation>Verschoben</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Moving the documents...</source>
+        <translation>Die Dokumente werden verschoben...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Moved to &quot;%1&quot;: %2. Not moved: %3.</source>
+        <translation>Nach „%1“ verschoben: %2. Nicht verschoben: %3.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>To &quot;%1&quot;: %2 will be moved, %3 stay here.</source>
+        <translation>Nach „%1“: %2 werden verschoben, %3 bleiben hier.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>To &quot;%1&quot;: all %2 will be moved.</source>
+        <translation>Nach „%1“: alle %2 werden verschoben.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Documents (%1)</source>
+        <translation>Dokumente (%1)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Close</source>
+        <translation>Schließen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>The documents could not be moved</source>
+        <translation>Die Dokumente konnten nicht verschoben werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>The documents keep their IDs. Links of other documents to them show as unavailable until those are moved as well. Tags and groups of this space do not move.</source>
+        <translation>Die Dokumente behalten ihre IDs. Verweise anderer Dokumente auf sie werden als nicht verfügbar angezeigt, bis diese ebenfalls verschoben werden. Tags und Gruppen dieses Bereichs werden nicht verschoben.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Only the documents you created can be moved. They keep their IDs. Links of other documents to them show as unavailable until those are moved as well. Tags and groups of this space do not move.</source>
+        <translation>Nur selbst erstellte Dokumente können verschoben werden. Sie behalten ihre IDs. Verweise anderer Dokumente auf sie werden als nicht verfügbar angezeigt, bis diese ebenfalls verschoben werden. Tags und Gruppen dieses Bereichs werden nicht verschoben.</translation>
     </message>
 </context>
 <context>

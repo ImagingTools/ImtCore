@@ -196,56 +196,6 @@ CollectionView {
 		}
 	}
 
-	function transferDocuments(objectIds, targetTenantId, targetTenantType){
-		transferDocumentsInput.m_collectionId = root.collectionId
-		transferDocumentsInput.m_objectIds = objectIds
-		transferDocumentsInput.m_targetTenantId = targetTenantId
-		transferDocumentsInput.m_targetTenantType = targetTenantType
-		transferDocumentsInput.m_dryRun = false
-		transferDocumentsSender.send(transferDocumentsInput)
-	}
-
-	TransferDocumentsInput {
-		id: transferDocumentsInput
-	}
-
-	GqlSdlRequestSender {
-		id: transferDocumentsSender
-
-		gqlCommandId: ImtbaseImtCollectionSdlCommandIds.s_transferDocuments
-		permissionPath: root.permissionPaths[gqlCommandId] || ""
-		requestType: 1
-
-		function onResult(data){
-			if (!data || (data.errorMessage && data.errorMessage !== "")){
-				PopupManager.addErrorMessage(data && data.errorMessage ? data.errorMessage : qsTr("The documents could not be moved"), true)
-				return
-			}
-
-			let doneCount = 0
-			let failedCount = 0
-			let items = data.items ? data.items : []
-			for (let i = 0; i < items.length; i++){
-				if (String(items[i].status) === "Done"){
-					doneCount++
-				}
-				else if (String(items[i].status) === "Failed"){
-					failedCount++
-				}
-			}
-
-			if (doneCount > 0){
-				PopupManager.addSuccessMessage(qsTr("Documents moved: %1").arg(doneCount), true)
-			}
-
-			if (failedCount > 0 || doneCount === 0){
-				PopupManager.addWarningMessage(qsTr("Documents not moved: %1 of %2").arg(items.length - doneCount).arg(items.length), true)
-			}
-
-			root.doUpdateGui()
-		}
-	}
-
 	// The dialog is made by the dialog manager: its handler reaches this view by a name of its own, not by "root",
 	// which names another object where the dialog is created
 	QtObject {
@@ -255,8 +205,9 @@ CollectionView {
 			root.shareDocuments(objectIds, targetTenantIds, targetContractIds, accessLevel, validUntil, message)
 		}
 
-		function transfer(objectIds, targetTenantId, targetTenantType){
-			root.transferDocuments(objectIds, targetTenantId, targetTenantType)
+		function onDocumentsMoved(movedCount){
+			PopupManager.addSuccessMessage(qsTr("Documents moved: %1").arg(movedCount), true)
+			root.doUpdateGui()
 		}
 	}
 
@@ -274,8 +225,8 @@ CollectionView {
 		id: transferDocumentsDialogComp
 
 		TransferDocumentsDialog {
-			onTransferRequested: {
-				remoteCollectionViewSharing.transfer(objectIds, targetTenantId, targetTenantType)
+			onDocumentsMoved: {
+				remoteCollectionViewSharing.onDocumentsMoved(movedCount)
 			}
 		}
 	}
