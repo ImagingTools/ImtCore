@@ -60,7 +60,7 @@ namespace imtdoc
 	  the persisted data of all documents is removed
 	  (\c IPersistentUndoManager::RemoveAllDocumentContexts).
 	- **Single-copy mode** — optional \c "IsSingleCopyMode" attribute.  When
-	  \c true, all users that open the same document source share a single
+	  \c true, all workspaces that open the same document source share a single
 	  in-memory data object and undo manager (default: \c false).
 
 	\note This class is an abstract base; it does not implement \c GetCollection.  Use \c CCollectionDocumentServiceComp for a
@@ -133,7 +133,7 @@ private:
 	struct ServiceState
 	{
 		DocumentInfoMap documents; ///< documentId → document description.
-		UserDocumentIdsMap userDocumentIds; ///< userId → IDs of the documents opened by the user.
+		WorkspaceDocumentIdsMap workspaceDocumentIds; ///< workspaceId → IDs of the documents opened in the workspace.
 	};
 
 	bool LoadFromFile(const QString& filePath);
@@ -152,8 +152,8 @@ private:
 	void RemoveAllDocuments();
 	void RequestSaveToFile(const QString& filePath);
 	void ProcessSaveRequests();
-	bool RestoreSharedDocument(const DocumentInfo& documentInfo, const QByteArray& userId);
-	bool RestoreDocument(const DocumentInfo& documentInfo, const QByteArray& userId);
+	bool RestoreSharedDocument(const DocumentInfo& documentInfo, const QByteArray& workspaceId);
+	bool RestoreDocument(const DocumentInfo& documentInfo, const QByteArray& workspaceId);
 
 protected:
 	I_MULTIREF(imtdoc::IDocumentServiceEventHandler, m_handlerCompPtr);

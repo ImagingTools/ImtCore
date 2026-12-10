@@ -14,7 +14,7 @@
 | организация не выбрана (личное пространство) | `<userId>` |
 
 Ключ уже используют:
-- `CCollectionDocumentServiceControllerComp`: OpenDocument, CreateNewDocument, SaveDocument, CloseDocument, Undo/Redo, имя документа, список открытых документов. Его защищённый `GetUserId(gqlRequest)` возвращает этот ключ.
+- `CCollectionDocumentServiceControllerComp`: OpenDocument, CreateNewDocument, SaveDocument, CloseDocument, Undo/Redo, имя документа, список открытых документов. Его защищённый `GetWorkspaceId(gqlRequest)` возвращает этот ключ.
 - `CCollectionDocumentServicePublisherComp`: подписки OnDocumentChanged, OnDocumentManagerChanged и OnUndoRedoChanged.
 - Обработчики представлений ImtCore: Tenant, User, Role, Group, ConnectedProduct, Product, Ticket и Conversation.
 
@@ -34,7 +34,7 @@ m_documentServiceCompPtr->GetDocumentData(workspaceId, documentId, documentPtr);
 Ключ нужен везде, где он передаётся в document service:
 - `GetDocumentData` и `SetDocumentData`;
 - `GetOpenedDocumentList` и `GetDocumentUndoManager`;
-- `TaskParams::userId` для `BeginDocumentTask`;
+- `TaskParams::workspaceId` для `BeginDocumentTask`;
 - `imtdoc::GetDocumentObjectId`.
 
 Не используйте для этого `GetUserId(gqlRequest)` у `CPermissibleGqlRequestHandlerComp`, от которого наследуются сгенерированные обработчики. Он возвращает id пользователя без организации. Так и должно остаться: на нём держатся проверки прав и другие места, где нужен именно пользователь.
@@ -43,7 +43,28 @@ m_documentServiceCompPtr->GetDocumentData(workspaceId, documentId, documentPtr);
 
 ### События document service
 
-`imtdoc::CEventBase::GetUserId()` у событий Created, Opened, Saved и Closed несёт ключ пространства, в котором произошло событие. Используйте его как ключ, например `GetDocumentData(eventPtr->GetUserId(), …)` в обработчике сохранения. Не принимайте его за id пользователя: внутри организации это `<userId>/<tenantId>`.
+`imtdoc::CEventBase::GetWorkspaceId()` у событий Created, Opened, Saved и Closed несёт ключ пространства, в котором произошло событие. Используйте его как ключ, например `GetDocumentData(eventPtr->GetWorkspaceId(), …)` в обработчике сохранения. Не принимайте его за id пользователя: внутри организации это `<userId>/<tenantId>`.
+
+### Переименования в API imtdoc
+
+Вместе с этим изменением API document service называет ключ так, как он есть, — пространством, а не пользователем:
+
+| Было | Стало |
+|---|---|
+| `imtdoc::CEventBase::GetUserId()` | `GetWorkspaceId()` |
+| `IDocumentService::TaskParams::userId` | `workspaceId` |
+| `IDocumentService::DocumentNotification::userId` | `workspaceId` |
+| `IDocumentService::OS_INVALID_USER_ID` | `OS_INVALID_WORKSPACE_ID` |
+| `CCollectionDocumentServiceControllerComp::GetUserId(gqlRequest)` | `GetWorkspaceId(gqlRequest)` |
+| `CCollectionDocumentServicePublisherComp::GetSubscriberUserId(gqlRequest)` | `GetSubscriberWorkspaceId(gqlRequest)` |
+
+Параметры методов `IDocumentService` (`GetDocumentData`, `SetDocumentData`, `GetOpenedDocumentList` и т.д.) тоже называются `workspaceId`. Сигнатуры не изменились, вызовы с позиционными аргументами переписывать не нужно.
+
+Не переименованы:
+- статус `InvalidUserId` в SDL `CollectionDocumentService` и сообщение «Invalid user-ID» в ответе: это контракт с клиентами;
+- ключи `Users` и `UserId` в файле состояния document service: это формат уже сохранённых файлов.
+
+В подклассе `CCollectionDocumentServiceControllerComp` вызывайте `GetWorkspaceId(gqlRequest)`. Оставшийся вызов `GetUserId(gqlRequest)` соберётся без ошибки, но уйдёт в `CPermissibleGqlRequestHandlerComp` и вернёт id пользователя без организации.
 
 ### Как найти места для правки
 

@@ -393,7 +393,7 @@ bool CDocumentServiceCompBase::SaveToFile(const QString& filePath) const
 void CDocumentServiceCompBase::PrepareServiceState(ServiceState& state) const
 {
 	state.documents.clear();
-	state.userDocumentIds = m_userDocumentIds;
+	state.workspaceDocumentIds = m_workspaceDocumentIds;
 
 	for (auto documentIt = m_documents.constBegin(); documentIt != m_documents.constEnd(); ++documentIt){
 		const WorkingDocument& workingDocument = documentIt.value();
@@ -427,14 +427,14 @@ QJsonObject CDocumentServiceCompBase::ServiceStateToJson(const ServiceState& sta
 	}
 
 	QJsonArray usersArray;
-	for (auto userIt = state.userDocumentIds.constBegin(); userIt != state.userDocumentIds.constEnd(); ++userIt){
+	for (auto workspaceIt = state.workspaceDocumentIds.constBegin(); workspaceIt != state.workspaceDocumentIds.constEnd(); ++workspaceIt){
 		QJsonArray documentIdsArray;
-		for (const QByteArray& documentId : userIt.value()){
+		for (const QByteArray& documentId : workspaceIt.value()){
 			documentIdsArray.append(QString(documentId));
 		}
 
 		QJsonObject userObject;
-		userObject.insert(s_userIdKey, QString(userIt.key()));
+		userObject.insert(s_userIdKey, QString(workspaceIt.key()));
 		userObject.insert(s_documentIdsKey, documentIdsArray);
 
 		usersArray.append(userObject);
@@ -451,7 +451,7 @@ QJsonObject CDocumentServiceCompBase::ServiceStateToJson(const ServiceState& sta
 bool CDocumentServiceCompBase::ServiceStateFromJson(const QJsonObject& rootObject, ServiceState& state)
 {
 	state.documents.clear();
-	state.userDocumentIds.clear();
+	state.workspaceDocumentIds.clear();
 
 	const QJsonValue documentsValue = rootObject.value(s_documentsKey);
 	const QJsonValue usersValue = rootObject.value(s_usersKey);
@@ -520,7 +520,7 @@ bool CDocumentServiceCompBase::ServiceStateFromJson(const QJsonObject& rootObjec
 			documentIds.append(documentId);
 		}
 
-		state.userDocumentIds.insert(userIdValue.toString().toUtf8(), documentIds);
+		state.workspaceDocumentIds.insert(userIdValue.toString().toUtf8(), documentIds);
 	}
 
 	return true;
@@ -563,10 +563,10 @@ bool CDocumentServiceCompBase::RestoreServiceState(const ServiceState& state)
 
 	RemoveAllDocuments();
 
-	for (auto userIt = state.userDocumentIds.constBegin(); userIt != state.userDocumentIds.constEnd(); ++userIt){
-		const QByteArray& userId = userIt.key();
-		for (const QByteArray& documentId : userIt.value()){
-			RestoreDocument(state.documents.value(documentId), userId);
+	for (auto workspaceIt = state.workspaceDocumentIds.constBegin(); workspaceIt != state.workspaceDocumentIds.constEnd(); ++workspaceIt){
+		const QByteArray& workspaceId = workspaceIt.key();
+		for (const QByteArray& documentId : workspaceIt.value()){
+			RestoreDocument(state.documents.value(documentId), workspaceId);
 		}
 	}
 
@@ -643,13 +643,13 @@ void CDocumentServiceCompBase::ProcessSaveRequests()
 }
 
 
-bool CDocumentServiceCompBase::RestoreSharedDocument(const DocumentInfo& documentInfo, const QByteArray& userId)
+bool CDocumentServiceCompBase::RestoreSharedDocument(const DocumentInfo& documentInfo, const QByteArray& workspaceId)
 {
 	QMutexLocker locker(&m_mutex);
 
-	// The same document was already restored for another user
+	// The same document was already restored for another workspace
 	if (m_documents.contains(documentInfo.documentId)){
-		InsertDocument(userId, documentInfo.documentId);
+		InsertDocument(workspaceId, documentInfo.documentId);
 
 		return true;
 	}
@@ -660,7 +660,7 @@ bool CDocumentServiceCompBase::RestoreSharedDocument(const DocumentInfo& documen
 
 	for (auto documentIt = m_documents.constBegin(); documentIt != m_documents.constEnd(); ++documentIt){
 		if (documentIt.value().documentSourceRef == documentInfo.documentSourceRef){
-			InsertDocument(userId, documentIt.key());
+			InsertDocument(workspaceId, documentIt.key());
 
 			return true;
 		}
@@ -670,9 +670,9 @@ bool CDocumentServiceCompBase::RestoreSharedDocument(const DocumentInfo& documen
 }
 
 
-bool CDocumentServiceCompBase::RestoreDocument(const DocumentInfo& documentInfo, const QByteArray& userId)
+bool CDocumentServiceCompBase::RestoreDocument(const DocumentInfo& documentInfo, const QByteArray& workspaceId)
 {
-	if (RestoreSharedDocument(documentInfo, userId)){
+	if (RestoreSharedDocument(documentInfo, workspaceId)){
 		return true;
 	}
 
@@ -713,11 +713,11 @@ bool CDocumentServiceCompBase::RestoreDocument(const DocumentInfo& documentInfo,
 
 	{
 		QMutexLocker locker(&m_mutex);
-		InsertDocument(userId, documentInfo.documentId) = document;
+		InsertDocument(workspaceId, documentInfo.documentId) = document;
 	}
 
 	WorkingDocument& registeredDocument = m_documents[documentInfo.documentId];
-	InitializeDocumentObservers(registeredDocument, userId, documentInfo.documentId);
+	InitializeDocumentObservers(registeredDocument, workspaceId, documentInfo.documentId);
 	registeredDocument.isDirty = IsDocumentDirty(registeredDocument);
 	registeredDocument.isLoading = false;
 

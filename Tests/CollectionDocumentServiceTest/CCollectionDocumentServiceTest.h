@@ -490,7 +490,7 @@ public:
 
 		RecordedEvent record;
 		record.type = eventPtr->Type();
-		record.userId = eventPtr->GetUserId();
+		record.userId = eventPtr->GetWorkspaceId();
 		record.documentId = eventPtr->GetDocumentId();
 		record.documentTypeId = eventPtr->GetDocumentTypeId();
 		record.documentName = eventPtr->GetDocumentName();
@@ -557,9 +557,9 @@ public:
 	using imtdoc::CDocumentServiceBase::InsertDocument;
 	using imtdoc::CDocumentServiceBase::CloseDocumentInternal;
 	using imtdoc::CDocumentServiceBase::m_documents;
-	using imtdoc::CDocumentServiceBase::m_userDocumentIds;
+	using imtdoc::CDocumentServiceBase::m_workspaceDocumentIds;
 	using imtdoc::CDocumentServiceBase::m_mutex;
-	using imtdoc::CDocumentServiceBase::GetDocumentUserIds;
+	using imtdoc::CDocumentServiceBase::GetDocumentWorkspaceIds;
 
 protected:
 	// reimplemented (CCollectionDocumentServiceBase)

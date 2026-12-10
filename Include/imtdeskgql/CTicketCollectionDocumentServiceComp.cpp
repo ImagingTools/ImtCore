@@ -82,14 +82,14 @@ sdl::V1_0::imtdesk::CTicketData CTicketCollectionDocumentServiceComp::OnGetTicke
 			QString& errorMessage) const
 {
 	sdl::V1_0::imtdesk::GetTicketRepresentationRequestArguments arguments = getTicketRepresentationRequest.GetRequestedArguments();
-	QByteArray userId = imtservergql::GetDocumentWorkspaceId(gqlRequest);
+	QByteArray workspaceId = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 
 	QByteArray objectId;
 	istd::IChangeableSharedPtr documentPtr;
 	if (arguments.input->id){
 		objectId = *arguments.input->id;
 
-		m_documentManagerCompPtr->GetDocumentData(userId, objectId, documentPtr);
+		m_documentManagerCompPtr->GetDocumentData(workspaceId, objectId, documentPtr);
 	}
 
 	if (!documentPtr.IsValid()){
@@ -378,10 +378,10 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTicketCollectionDocumentServiceCom
 		userId = gqlContextPtr->GetUserId();
 	}
 
-	QByteArray userLogin = imtservergql::GetDocumentWorkspaceId(gqlRequest);
+	QByteArray workspaceId = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 
 	istd::IChangeableSharedPtr documentPtr;
-	m_documentManagerCompPtr->GetDocumentData(userLogin, documentId, documentPtr);
+	m_documentManagerCompPtr->GetDocumentData(workspaceId, documentId, documentPtr);
 	if (!documentPtr.IsValid()){
 		response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::InvalidDocumentId;
 		return response;
@@ -711,7 +711,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTicketCollectionDocumentServiceCom
 		}
 	}
 
-	if (m_documentManagerCompPtr->SetDocumentData(userLogin, documentId, *ticketPtr) != imtdoc::IDocumentService::OS_OK){
+	if (m_documentManagerCompPtr->SetDocumentData(workspaceId, documentId, *ticketPtr) != imtdoc::IDocumentService::OS_OK){
 		errorMessage = QStringLiteral("Unable to update document data. Error: SetDocumentData failed");
 		response.message = errorMessage;
 		return response;
@@ -722,7 +722,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTicketCollectionDocumentServiceCom
 	// For existing tickets (number > 0), save immediately after each change.
 	if (ticketPtr->GetNumber() > 0){
 		imtdoc::IDocumentService::TaskParams saveParams;
-		saveParams.userId = userLogin;
+		saveParams.workspaceId = workspaceId;
 		saveParams.documentId = documentId;
 		QByteArray saveTaskId = m_documentManagerCompPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_SAVE, saveParams);
 		m_documentManagerCompPtr->WaitForTaskFinished(saveTaskId);
@@ -995,7 +995,7 @@ bool CTicketCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* even
 	imtdoc::CDocumentSavedEvent* savedEventPtr = dynamic_cast<imtdoc::CDocumentSavedEvent*>(eventPtr);
 	if (savedEventPtr != nullptr){
 		QByteArray documentId = savedEventPtr->GetDocumentId();
-		QByteArray userId = savedEventPtr->GetUserId();
+		QByteArray workspaceId = savedEventPtr->GetWorkspaceId();
 		QByteArray objectId = imtdoc::SourceRefToObjectId(savedEventPtr->GetDocumentSourceRef());
 
 		imtbase::IObjectCollection::DataPtr collectionDataPtr;
@@ -1006,7 +1006,7 @@ bool CTicketCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* even
 
 		istd::IChangeableSharedPtr documentPtr;
 		imtdesk::ISupportTicket* documentTicketPtr = nullptr;
-		if (m_documentManagerCompPtr->GetDocumentData(userId, documentId, documentPtr) == imtdoc::IDocumentService::OS_OK){
+		if (m_documentManagerCompPtr->GetDocumentData(workspaceId, documentId, documentPtr) == imtdoc::IDocumentService::OS_OK){
 			documentTicketPtr = dynamic_cast<imtdesk::ISupportTicket*>(documentPtr.GetPtr());
 		}
 
@@ -1028,10 +1028,10 @@ bool CTicketCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* even
 					}
 				}
 	
-				m_documentManagerCompPtr->SetDocumentData(userId, documentId, *documentPtr);
+				m_documentManagerCompPtr->SetDocumentData(workspaceId, documentId, *documentPtr);
 
 				imtdoc::IDocumentService::TaskParams saveParams;
-				saveParams.userId = userId;
+				saveParams.workspaceId = workspaceId;
 				saveParams.documentId = documentId;
 				QByteArray saveTaskId = m_documentManagerCompPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_SAVE, saveParams);
 				m_documentManagerCompPtr->WaitForTaskFinished(saveTaskId);

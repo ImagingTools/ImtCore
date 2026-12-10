@@ -46,7 +46,7 @@ IDocumentServiceBridge::OperationStatus MapStatus(imtdoc::IDocumentService::Oper
 	switch (status){
 		case imtdoc::IDocumentService::OS_OK:
 			return IDocumentServiceBridge::OS_OK;
-		case imtdoc::IDocumentService::OS_INVALID_USER_ID:
+		case imtdoc::IDocumentService::OS_INVALID_WORKSPACE_ID:
 			return IDocumentServiceBridge::OS_INVALID_USER_ID;
 		case imtdoc::IDocumentService::OS_INVALID_DOCUMENT_ID:
 			return IDocumentServiceBridge::OS_INVALID_DOCUMENT_ID;
@@ -64,7 +64,7 @@ QString StatusToErrorMessage(imtdoc::IDocumentService::OperationStatus status)
 	switch (status){
 		case imtdoc::IDocumentService::OS_OK:
 			return QString();
-		case imtdoc::IDocumentService::OS_INVALID_USER_ID:
+		case imtdoc::IDocumentService::OS_INVALID_WORKSPACE_ID:
 			return QStringLiteral("Invalid user id");
 		case imtdoc::IDocumentService::OS_INVALID_DOCUMENT_ID:
 			return QStringLiteral("Invalid document id");
@@ -162,7 +162,7 @@ void CDocumentServiceBridge::OpenDocument(
 		return;
 	}
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = QByteArray();
+	params.workspaceId = QByteArray();
 	params.documentSourceRef = imtdoc::ObjectIdToSourceRef(documentId.toUtf8());
 	const QByteArray taskId = mgrPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_OPEN, params);
 	const imtdoc::IDocumentService::TaskResult result = mgrPtr->WaitForTaskFinished(taskId);
@@ -221,7 +221,7 @@ void CDocumentServiceBridge::CreateDocument(
 		return;
 	}
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = QByteArray();
+	params.workspaceId = QByteArray();
 	params.documentTypeId = typeId.toUtf8();
 	const QByteArray taskId = mgrPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_NEW, params);
 	const imtdoc::IDocumentService::TaskResult result = mgrPtr->WaitForTaskFinished(taskId);
@@ -265,7 +265,7 @@ void CDocumentServiceBridge::SaveDocument(
 		return;
 	}
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = QByteArray();
+	params.workspaceId = QByteArray();
 	params.documentId = documentId.toUtf8();
 	params.documentName = documentName;
 	const QByteArray taskId = mgrPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_SAVE, params);
@@ -297,7 +297,7 @@ void CDocumentServiceBridge::CloseDocument(
 		return;
 	}
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = QByteArray();
+	params.workspaceId = QByteArray();
 	params.documentId = documentId.toUtf8();
 	const QByteArray taskId = mgrPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_CLOSE, params);
 	const imtdoc::IDocumentService::TaskResult result = mgrPtr->WaitForTaskFinished(taskId);

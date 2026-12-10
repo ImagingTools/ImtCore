@@ -26,14 +26,14 @@ sdl::V1_0::imtchat::CConversationData CConversationCollectionDocumentServiceComp
 			QString& errorMessage) const
 {
 	sdl::V1_0::imtchat::GetConversationRepresentationRequestArguments arguments = getConversationRepresentationRequest.GetRequestedArguments();
-	QByteArray userId = imtservergql::GetDocumentWorkspaceId(gqlRequest);
+	QByteArray workspaceId = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 
 	QByteArray objectId;
 	istd::IChangeableSharedPtr documentPtr;
 	if (arguments.input->id){
 		objectId = *arguments.input->id;
 
-		m_documentManagerCompPtr->GetDocumentData(userId, objectId, documentPtr);
+		m_documentManagerCompPtr->GetDocumentData(workspaceId, objectId, documentPtr);
 	}
 
 	if (!documentPtr.IsValid()){
@@ -75,10 +75,10 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CConversationCollectionDocumentServ
 		convInfo = *arguments.input->conversation;
 	}
 
-	QByteArray userId = imtservergql::GetDocumentWorkspaceId(gqlRequest);
+	QByteArray workspaceId = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 
 	istd::IChangeableSharedPtr documentPtr;
-	m_documentManagerCompPtr->GetDocumentData(userId, documentId, documentPtr);
+	m_documentManagerCompPtr->GetDocumentData(workspaceId, documentId, documentPtr);
 	if (!documentPtr.IsValid()){
 		response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::InvalidDocumentId;
 		return response;
@@ -108,7 +108,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CConversationCollectionDocumentServ
 		convPtr->SetUpdatedAt(*convInfo.updatedAt);
 	}
 
-	m_documentManagerCompPtr->SetDocumentData(userId, documentId, *convPtr);
+	m_documentManagerCompPtr->SetDocumentData(workspaceId, documentId, *convPtr);
 
 	response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Success;
 

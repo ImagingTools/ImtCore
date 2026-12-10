@@ -80,7 +80,7 @@ private:
 	EditorAccess GetEditorAccess(const imtauth::ITenantInfo& tenant, const ::imtgql::CGqlRequest& gqlRequest) const;
 	// Writes the changed copy to the open document and saves a stored organization; a refused save restores the document
 	bool CommitTenantDocument(
-				const QByteArray& userLogin,
+				const QByteArray& workspaceId,
 				const QByteArray& documentId,
 				const istd::IChangeable& changedDocument,
 				const ::imtgql::CGqlRequest& gqlRequest,

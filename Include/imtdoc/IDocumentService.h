@@ -40,7 +40,7 @@ namespace imtbase { class IOperationContext; }
 	- \c IDocumentService — the primary service interface through which
 	  clients create, open, save, close, and observe documents.
 	- \c CDocumentServiceBase — the thread-safe implementation base
-	  that serialises task execution and maintains the per-user
+	  that serialises task execution and maintains the per-workspace
 	  document registry.
 	- \c TCollectionDocumentServiceWrap — a CRTP-style mixin that adds
 	  collection-backed open/save/close semantics on top of any
@@ -64,9 +64,9 @@ namespace imtdoc
 	the operation completes.
 
 	Every document instance is identified by the combination of a
-	\e userId (the identity of the session that owns the instance) and a
+	\e workspaceId (the workspace that owns the instance: a user, or a user in an organization) and a
 	\e documentId (a UUID assigned when the instance is created or opened).
-	Multiple users may hold independent instances of the same underlying
+	Several workspaces may hold independent instances of the same underlying
 	object at the same time.
 
 	Event notifications about document lifecycle changes are delivered to
@@ -84,7 +84,7 @@ public:
 	enum OperationStatus
 	{
 		OS_OK = 0,             ///< The operation completed successfully.
-		OS_INVALID_USER_ID,    ///< The supplied \a userId is unknown or empty.
+		OS_INVALID_WORKSPACE_ID,    ///< The supplied \a workspaceId is unknown or empty.
 		OS_INVALID_DOCUMENT_ID,///< The supplied \a documentId is unknown or empty.
 		OS_INVALID_DOCUMENT_DATA,///< The document data failed validation.
 		OS_FAILED              ///< A generic, unspecified failure occurred.
@@ -110,7 +110,7 @@ public:
 
 		| Field                      | TT_NEW | TT_OPEN | TT_SAVE | TT_CLOSE |
 		|----------------------------|:------:|:-------:|:-------:|:--------:|
-		| userId                     |   X    |    X    |    X    |    X     |
+		| workspaceId                |   X    |    X    |    X    |    X     |
 		| documentTypeId             |   X    |         |         |          |
 		| proposedSourceDocumentId   |  (opt) |         |         |          |
 		| initParamsPtr              |  (opt) |         |         |          |
@@ -121,7 +121,7 @@ public:
 	*/
 	struct TaskParams
 	{
-		QByteArray userId;
+		QByteArray workspaceId;
 		QByteArray documentTypeId;
 		QByteArray proposedSourceDocumentId;
 		QByteArray documentSourceRef; ///< Implementation-specific reference to the document source to open (TT_OPEN only).
@@ -180,14 +180,14 @@ public:
 	typedef QList<DocumentListItem> DocumentList; ///< Ordered list of open document instances.
 
 	/**
-		\brief Snapshot of an open document instance, extended with the owning user-ID.
+		\brief Snapshot of an open document instance, extended with the owning workspace ID.
 
 		Used as the payload of document-lifecycle notifications (e.g.\ when the
 		QML layer subscribes to document-change events via GraphQL subscriptions).
 	*/
 	struct DocumentNotification : public DocumentListItem
 	{
-		QByteArray userId; ///< Identity of the user session that owns this document instance.
+		QByteArray workspaceId; ///< Identity of the workspace that owns this document instance.
 	};
 	typedef std::shared_ptr<DocumentNotification> DocumentNotificationPtr;
 
@@ -224,35 +224,35 @@ public:
 	virtual TaskResult WaitForTaskFinished(const QByteArray& taskId) = 0;
 
 	/**
-		\brief Return all open document instances for the given user session.
+		\brief Return all open document instances for the given workspace.
 
-		\param userId  Identity of the session whose documents should be listed.
+		\param workspaceId  Identity of the session whose documents should be listed.
 		\return        Ordered list of \c DocumentListItem descriptors; empty
-		               when no documents are open for \a userId.
+		               when no documents are open for \a workspaceId.
 	*/
-	virtual DocumentList GetOpenedDocumentList(const QByteArray& userId) const = 0;
+	virtual DocumentList GetOpenedDocumentList(const QByteArray& workspaceId) const = 0;
 
 	/**
 		\brief Retrieve the human-readable name of an open document.
 
-		\param userId        Owning user session.
+		\param workspaceId        Owning workspace.
 		\param documentId    Instance ID of the document.
 		\param documentName  Receives the current name on success.
-		\return              \c OS_OK, \c OS_INVALID_USER_ID, or
+		\return              \c OS_OK, \c OS_INVALID_WORKSPACE_ID, or
 		                     \c OS_INVALID_DOCUMENT_ID.
 	*/
-	virtual OperationStatus GetDocumentName(const QByteArray& userId, const QByteArray& documentId, QString& documentName) const = 0;
+	virtual OperationStatus GetDocumentName(const QByteArray& workspaceId, const QByteArray& documentId, QString& documentName) const = 0;
 
 	/**
 		\brief Change the human-readable name of an open document.
 
-		\param userId        Owning user session.
+		\param workspaceId        Owning workspace.
 		\param documentId    Instance ID of the document.
 		\param documentName  New name to assign.
 		\return              \c OS_OK on success, or an appropriate error code.
 		                     \c OS_FAILED for a read-only document.
 	*/
-	virtual OperationStatus SetDocumentName(const QByteArray& userId, const QByteArray& documentId, const QString& documentName) = 0;
+	virtual OperationStatus SetDocumentName(const QByteArray& workspaceId, const QByteArray& documentId, const QString& documentName) = 0;
 
 	/**
 		\brief Return a non-owning pointer to the document's data object.
@@ -262,16 +262,16 @@ public:
 
 		\return  Pointer to the data object, or \c nullptr when not found.
 	*/
-	virtual const istd::IChangeable* GetDocumentPtr(const QByteArray& userId, const QByteArray& documentId) const = 0;
+	virtual const istd::IChangeable* GetDocumentPtr(const QByteArray& workspaceId, const QByteArray& documentId) const = 0;
 
 	/**
 		\brief Retrieve a shared-ownership handle to the document's data object.
 
 		\param documentPtr  Receives the shared pointer on success.
-		\return             \c OS_OK, \c OS_INVALID_USER_ID, or
+		\return             \c OS_OK, \c OS_INVALID_WORKSPACE_ID, or
 		                    \c OS_INVALID_DOCUMENT_ID.
 	*/
-	virtual OperationStatus GetDocumentData(const QByteArray & userId, const QByteArray & documentId, istd::IChangeableSharedPtr& documentPtr) const = 0;
+	virtual OperationStatus GetDocumentData(const QByteArray & workspaceId, const QByteArray & documentId, istd::IChangeableSharedPtr& documentPtr) const = 0;
 
 	/**
 		\brief Replace the in-memory data of an open document.
@@ -282,7 +282,7 @@ public:
 		\return  \c OS_OK on success, or an appropriate error code.
 		         \c OS_FAILED for a loading or read-only document.
 	*/
-	virtual OperationStatus SetDocumentData(const QByteArray& userId, const QByteArray& documentId, const istd::IChangeable& document) = 0;
+	virtual OperationStatus SetDocumentData(const QByteArray& workspaceId, const QByteArray& documentId, const istd::IChangeable& document) = 0;
 
 	/**
 		\brief Invoke \a method on the live document object, under the service's internal lock.
@@ -295,7 +295,7 @@ public:
 		         \a method was not called, and a loading or read-only document.
 	*/
 	virtual OperationStatus ExecuteDocumentMethod(
-				const QByteArray& userId,
+				const QByteArray& workspaceId,
 				const QByteArray& documentId,
 				const CDocumentMethod& method) = 0;
 
@@ -329,19 +329,19 @@ public:
 		\par Example
 		\code
 			IDocumentService::MethodResult<QString> textResult =
-						documentService.HandleDocument(userId, documentId, &iprm::ITextParam::GetText);
+						documentService.HandleDocument(workspaceId, documentId, &iprm::ITextParam::GetText);
 
 			std::unique_ptr<MyItem> itemPtr = std::make_unique<MyItem>();
 			int itemIndex = -1;
-			documentService.HandleDocument(userId, documentId, &MyDocument::InsertItem, std::move(itemPtr), itemIndex);
+			documentService.HandleDocument(workspaceId, documentId, &MyDocument::InsertItem, std::move(itemPtr), itemIndex);
 		\endcode
 
-		\return  \c status is \c OS_OK if \a method was called, \c OS_INVALID_USER_ID or \c OS_INVALID_DOCUMENT_ID
-		         for an unknown user or document, or \c OS_FAILED if the document is loading, is read-only
+		\return  \c status is \c OS_OK if \a method was called, \c OS_INVALID_WORKSPACE_ID or \c OS_INVALID_DOCUMENT_ID
+		         for an unknown workspace or document, or \c OS_FAILED if the document is loading, is read-only
 		         for a non-\c const method, or is not of the type \a method belongs to.
 	*/
 	template <typename Method, typename... Args>
-	auto HandleDocument(const QByteArray& userId, const QByteArray& documentId, Method method, Args&&... args)
+	auto HandleDocument(const QByteArray& workspaceId, const QByteArray& documentId, Method method, Args&&... args)
 	{
 		static_assert(std::is_member_function_pointer_v<Method>, "Method must be a pointer to a member function");
 
@@ -384,7 +384,7 @@ public:
 
 		TDocumentAccessor<decltype(access)> accessor(access, IsConstMethod::value);
 
-		result.status = AccessDocument(userId, documentId, accessor);
+		result.status = AccessDocument(workspaceId, documentId, accessor);
 		if (result.status == OS_OK && !result.value.has_value()){
 			result.status = OS_FAILED;
 		}
@@ -401,7 +401,7 @@ public:
 		\return                \c OS_OK on success, or an appropriate error code.
 	*/
 	virtual OperationStatus GetDocumentUndoManager(
-				const QByteArray& userId,
+				const QByteArray& workspaceId,
 				const QByteArray& documentId,
 				idoc::IUndoManager*& undoManagerPtr) const = 0;
 
@@ -410,14 +410,14 @@ public:
 
 		\return  \c OS_OK on success, or an appropriate error code.
 	*/
-	virtual OperationStatus RegisterDocumentObserver(const QByteArray& userId, const QByteArray& documentId, imod::IObserver& observer) = 0;
+	virtual OperationStatus RegisterDocumentObserver(const QByteArray& workspaceId, const QByteArray& documentId, imod::IObserver& observer) = 0;
 
 	/**
 		\brief Unsubscribe \a observer from model-change notifications.
 
 		\return  \c OS_OK on success, or an appropriate error code.
 	*/
-	virtual OperationStatus UnregisterDocumentObserver(const QByteArray& userId, const QByteArray& documentId, imod::IObserver& observer) = 0;
+	virtual OperationStatus UnregisterDocumentObserver(const QByteArray& workspaceId, const QByteArray& documentId, imod::IObserver& observer) = 0;
 
 	/**
 		\brief Register a service-level event handler.
@@ -466,12 +466,12 @@ protected:
 		Implementation part of \c HandleDocument, not available to the users of the service.
 		Changes made by \a accessor are grouped by \c istd::CChangeGroup if it is not a read-only access.
 
-		\return  \c OS_OK if \a accessor accessed the document, \c OS_INVALID_USER_ID or
-		         \c OS_INVALID_DOCUMENT_ID for an unknown user or document, or \c OS_FAILED if the document is
+		\return  \c OS_OK if \a accessor accessed the document, \c OS_INVALID_WORKSPACE_ID or
+		         \c OS_INVALID_DOCUMENT_ID for an unknown workspace or document, or \c OS_FAILED if the document is
 		         loading, is read-only for a non-read-only access, or \a accessor rejected its type.
 	*/
 	virtual OperationStatus AccessDocument(
-				const QByteArray& userId,
+				const QByteArray& workspaceId,
 				const QByteArray& documentId,
 				IDocumentAccessor& accessor) = 0;
 

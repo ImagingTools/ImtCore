@@ -99,30 +99,30 @@ protected:
 		at least one individual OnDocumentChanged subscription for this document
 		has been registered (see \c MarkIndividualSubscription).
 	*/
-	void TrackDocument(const QByteArray& userId, const QByteArray& documentId) const;
+	void TrackDocument(const QByteArray& workspaceId, const QByteArray& documentId) const;
 	/**
 		Stop tracking a document instance (e.g.\ once it has been closed).
 	*/
 	void UntrackDocument(const QByteArray& documentId) const;
 	/**
 		Remember that an individual OnDocumentChanged subscription was made for
-		\a documentId by \a userId. Starting from this moment the document is
+		\a documentId by \a workspaceId. Starting from this moment the document is
 		subject to the close timeout.
 	*/
-	void MarkIndividualSubscription(const QByteArray& userId, const QByteArray& documentId) const;
+	void MarkIndividualSubscription(const QByteArray& workspaceId, const QByteArray& documentId) const;
 	/**
 		Return \c true when at least one registered subscriber listens to the
 		OnDocumentChanged command of this collection for the given
-		(\a userId, \a documentId) pair.
+		(\a workspaceId, \a documentId) pair.
 	*/
-	bool HasActiveSingleDocumentChangedSubscriber(const QByteArray& userId, const QByteArray& documentId) const;
-	bool HasActiveSingleDocumentChangedSubscriberNoLock(const QByteArray& userId, const QByteArray& documentId) const;
+	bool HasActiveSingleDocumentChangedSubscriber(const QByteArray& workspaceId, const QByteArray& documentId) const;
+	bool HasActiveSingleDocumentChangedSubscriberNoLock(const QByteArray& workspaceId, const QByteArray& documentId) const;
 	/**
 		Extract the document ID of an individual OnDocumentChanged subscription
 		of this collection. Returns an empty value for any other request.
 	*/
 	QByteArray GetSubscribedDocumentId(const imtgql::CGqlRequest& gqlRequest) const;
-	QByteArray GetSubscriberUserId(const imtgql::CGqlRequest& gqlRequest) const;
+	QByteArray GetSubscriberWorkspaceId(const imtgql::CGqlRequest& gqlRequest) const;
 	void FillUndoInfoFromCache(
 				const QByteArray& documentId,
 				bool isDirty,
@@ -136,7 +136,7 @@ protected:
 	template<class Representation>
 	void PublishRepresentation(
 		const QByteArray& commandId,
-		const QByteArray& userId,
+		const QByteArray& workspaceId,
 		const Representation& representation,
 		const QByteArray& documentId = QByteArray()) const;
 
@@ -148,7 +148,7 @@ protected Q_SLOTS:
 	void CloseIdleDocuments();
 	void SendCachedUndoRedoNotificationsToSubscriber(
 				const QByteArray& subscriptionId,
-				const QByteArray& userId);
+				const QByteArray& workspaceId);
 
 private:
 	I_ATTR(QByteArray, m_collectionIdAttrPtr);
@@ -169,7 +169,7 @@ private:
 
 	struct TrackedDocument
 	{
-		QByteArray userId;
+		QByteArray workspaceId;
 		bool hasIndividualSubscription = false; ///< \c true after the first individual OnDocumentChanged subscription for this document.
 		qint64 lastSubscriberSeenSecs = 0; ///< Timestamp (in seconds since epoch) of the last moment an active subscriber was observed.
 		bool hasUndoRedoState = false;
@@ -187,7 +187,7 @@ private:
 template<class Representation>
 void CCollectionDocumentServicePublisherComp::PublishRepresentation(
 			const QByteArray& commandId,
-			const QByteArray& userId,
+			const QByteArray& workspaceId,
 			const Representation& representation,
 			const QByteArray& documentId) const
 {
@@ -203,9 +203,9 @@ void CCollectionDocumentServicePublisherComp::PublishRepresentation(
 
 	QMutexLocker locker(&m_mutex);
 	for (const RequestNetworks& networkRequest : m_registeredSubscribers){
-		if (!userId.isEmpty()){
-			const QByteArray subscriberUserId = GetSubscriberUserId(networkRequest.gqlRequest);
-			if (!subscriberUserId.isEmpty() && subscriberUserId != userId){
+		if (!workspaceId.isEmpty()){
+			const QByteArray subscriberWorkspaceId = GetSubscriberWorkspaceId(networkRequest.gqlRequest);
+			if (!subscriberWorkspaceId.isEmpty() && subscriberWorkspaceId != workspaceId){
 				continue;
 			}
 		}

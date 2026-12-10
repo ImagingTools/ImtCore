@@ -72,10 +72,10 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CConnectedProductCollectionDocument
 	}
 
 	const QByteArray documentId = *arguments.input->documentId;
-	const QByteArray userLogin = imtservergql::GetDocumentWorkspaceId(gqlRequest);
+	const QByteArray workspaceId = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 
 	istd::IChangeableSharedPtr documentPtr;
-	m_documentManagerCompPtr->GetDocumentData(userLogin, documentId, documentPtr);
+	m_documentManagerCompPtr->GetDocumentData(workspaceId, documentId, documentPtr);
 	imtauth::CIdentifiableConnectedProduct* productPtr = dynamic_cast<imtauth::CIdentifiableConnectedProduct*>(documentPtr.GetPtr());
 	if (productPtr == nullptr){
 		response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::InvalidDocumentId;
@@ -93,7 +93,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CConnectedProductCollectionDocument
 	}
 	if (data.productId){
 		// The tokens, the roles and the permission tree refer to a stored product by this ID
-		if (productPtr->GetProductId() != *data.productId && imtdoc::IsDocumentStored(*m_documentManagerCompPtr, userLogin, documentId)){
+		if (productPtr->GetProductId() != *data.productId && imtdoc::IsDocumentStored(*m_documentManagerCompPtr, workspaceId, documentId)){
 			errorMessage = QStringLiteral("The product ID cannot be changed");
 
 			return response;
@@ -107,7 +107,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CConnectedProductCollectionDocument
 		productPtr->SetProductDescription(*data.description);
 	}
 
-	if (m_documentManagerCompPtr->SetDocumentData(userLogin, documentId, *documentPtr) != imtdoc::IDocumentService::OS_OK){
+	if (m_documentManagerCompPtr->SetDocumentData(workspaceId, documentId, *documentPtr) != imtdoc::IDocumentService::OS_OK){
 		errorMessage = QStringLiteral("Unable to update document data. Error: SetDocumentData failed");
 
 		return response;

@@ -31,7 +31,7 @@ sdl::V1_0::imtauth::CRoleData CRoleCollectionDocumentServiceComp::OnGetRoleRepre
 		QString& errorMessage) const
 {
 	sdl::V1_0::imtauth::GetRoleRepresentationRequestArguments arguments = getRoleRepresentationRequest.GetRequestedArguments();
-	QByteArray userId = imtservergql::GetDocumentWorkspaceId(gqlRequest);
+	QByteArray workspaceId = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 
 	QByteArray objectId;
 	if (arguments.input && arguments.input->id){
@@ -44,7 +44,7 @@ sdl::V1_0::imtauth::CRoleData CRoleCollectionDocumentServiceComp::OnGetRoleRepre
 	}
 
 	istd::IChangeableSharedPtr documentPtr;
-	m_documentManagerCompPtr->GetDocumentData(userId, objectId, documentPtr);
+	m_documentManagerCompPtr->GetDocumentData(workspaceId, objectId, documentPtr);
 	if (!documentPtr.IsValid()){
 		errorMessage = QStringLiteral("Document not found");
 		return sdl::V1_0::imtauth::CRoleData();
@@ -97,10 +97,10 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CRoleCollectionDocumentServiceComp:
 		return response;
 	}
 
-	QByteArray userLogin = imtservergql::GetDocumentWorkspaceId(gqlRequest);
+	QByteArray workspaceId = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 
 	istd::IChangeableSharedPtr documentPtr;
-	m_documentManagerCompPtr->GetDocumentData(userLogin, documentId, documentPtr);
+	m_documentManagerCompPtr->GetDocumentData(workspaceId, documentId, documentPtr);
 	if (!documentPtr.IsValid()){
 		response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::InvalidDocumentId;
 		return response;
@@ -113,7 +113,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CRoleCollectionDocumentServiceComp:
 	}
 
 	// A new role gets its product from the editor; a stored one keeps the product it has, an empty one too
-	const bool isStored = imtdoc::IsDocumentStored(*m_documentManagerCompPtr, userLogin, documentId);
+	const bool isStored = imtdoc::IsDocumentStored(*m_documentManagerCompPtr, workspaceId, documentId);
 	if (isStored && !CheckAdministeredProduct(gqlRequest.GetRequestContext(), rolePtr->GetProductId(), errorMessage)){
 		return response;
 	}
@@ -187,7 +187,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CRoleCollectionDocumentServiceComp:
 		return response;
 	}
 
-	m_documentManagerCompPtr->SetDocumentData(userLogin, documentId, *documentPtr);
+	m_documentManagerCompPtr->SetDocumentData(workspaceId, documentId, *documentPtr);
 
 	response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Success;
 
