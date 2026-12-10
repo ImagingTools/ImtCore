@@ -5,6 +5,7 @@
 // Qt includes
 #include <QtCore/QCollator>
 #include <QtCore/QFileInfo>
+#include <QtCore/QLocale>
 #include <QtCore/QRegularExpression>
 
 // std includes
@@ -218,6 +219,10 @@ qint64 SortKeyDate(const FileSystemEntry& entry)
 void SortEntries(QList<FileSystemEntry>& entries, const FileSystemQuery& query)
 {
 	QCollator collator;
+	if (collator.locale().language() == QLocale::C){
+		// Qt's C-locale collator does not support numeric sorting.
+		collator.setLocale(QLocale(QLocale::English));
+	}
 	collator.setCaseSensitivity(Qt::CaseInsensitive);
 	collator.setNumericMode(true);
 

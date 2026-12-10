@@ -2,6 +2,9 @@
 #include "CFileSystemQueryToolsTest.h"
 
 
+// Qt includes
+#include <QtCore/QLocale>
+
 // ImtCore includes
 #include <imtfile/CFileSystemQueryTools.h>
 
@@ -85,6 +88,48 @@ void CFileSystemQueryToolsTest::ContainersComeFirstInEveryOrderTest()
 
 	query.sortAscending = false;
 	QCOMPARE(ApplyToFolderContent(query), (QStringList{"Docs", "bin", "Setup.EXE", "service", "file10.txt", "file2.txt"}));
+}
+
+
+void CFileSystemQueryToolsTest::NumericSortingInCLocaleTest()
+{
+	const QLocale previousLocale;
+	QLocale::setDefault(QLocale::c());
+
+	FileSystemQuery query;
+	const QStringList ascending = ApplyToFolderContent(query);
+	query.sortAscending = false;
+	const QStringList descending = ApplyToFolderContent(query);
+	query.sortBy = SortBy::Size;
+	query.sortAscending = true;
+	QList<FileSystemEntry> entries{
+		MakeEntry(QStringLiteral("file10.txt"), FileSystemEntry::Type::File),
+		MakeEntry(QStringLiteral("file2.txt"), FileSystemEntry::Type::File)};
+	FileSystemListing listing;
+	imtfile::CFileSystemQueryTools::ApplyQuery(entries, query, listing);
+
+	QLocale::setDefault(previousLocale);
+
+	QCOMPARE(ascending, (QStringList{"bin", "Docs", "file2.txt", "file10.txt", "service", "Setup.EXE"}));
+	QCOMPARE(descending, (QStringList{"Docs", "bin", "Setup.EXE", "service", "file10.txt", "file2.txt"}));
+	QCOMPARE(GetNames(listing), (QStringList{"file2.txt", "file10.txt"}));
+}
+
+
+void CFileSystemQueryToolsTest::SortingUsesConfiguredLocaleTest()
+{
+	const QLocale previousLocale;
+	QLocale::setDefault(QLocale(QLocale::Swedish));
+
+	const QList<FileSystemEntry> entries{
+		MakeEntry(QStringLiteral("ä.txt"), FileSystemEntry::Type::File),
+		MakeEntry(QStringLiteral("z.txt"), FileSystemEntry::Type::File)};
+	FileSystemListing listing;
+	imtfile::CFileSystemQueryTools::ApplyQuery(entries, FileSystemQuery(), listing);
+
+	QLocale::setDefault(previousLocale);
+
+	QCOMPARE(GetNames(listing), (QStringList{QStringLiteral("z.txt"), QStringLiteral("ä.txt")}));
 }
 
 
