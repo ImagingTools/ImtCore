@@ -12,6 +12,7 @@
 #include <icomp/CComponentBase.h>
 
 // ImtCore includes
+#include <imtauth/ContractState.h>
 #include <imtauth/IContractProvider.h>
 #include <imtauth/IDelegatedAccess.h>
 #include <imtauth/ITenantManager.h>
@@ -65,7 +66,23 @@ private:
 		each with the permissions its grantor holds now only; an allocation of none of them is not visited.
 		\param grantorTenantId An empty one visits the allocations of every grantor.
 	*/
-	bool VisitUserAllocations(const QByteArray& userId, const QByteArray& grantorTenantId, const QByteArray& productId, const AllocationVisitor& visitor) const;
+	bool VisitUserAllocations(
+				const QByteArrayList& homeTenantIds,
+				const QSet<QByteArray>& groupIds,
+				const QByteArray& grantorTenantId,
+				const QByteArray& productId,
+				const AllocationVisitor& visitor) const;
+
+	/**
+		Add what the internal contracts of the organization of the user give its groups the user is in,
+		within the permissions the organization holds now.
+	*/
+	bool CollectMemberPermissions(
+				const QByteArray& userId,
+				const QByteArray& tenantId,
+				const QByteArray& productId,
+				const QSet<QByteArray>& groupIds,
+				QByteArrayList& permissionIds) const;
 
 private:
 	I_REF(IContractProvider, m_contractProviderCompPtr);

@@ -21,6 +21,7 @@
 #include <imtauthdb/CDocumentShareDbDelegateComp.h>
 #include <imtauthdb/CContractDbDelegateComp.h>
 #include <imtauthdb/CContractPartyPrivateDbDelegateComp.h>
+#include <imtauthdb/CContractMemberAcceptanceDbDelegateComp.h>
 #include <imtauthdb/CContractEventDbDelegateComp.h>
 #include <imtauthdb/CPartyRoleDbDelegateComp.h>
 #include <imtauthdb/CContractTypeDbDelegateComp.h>
@@ -64,6 +65,7 @@ typedef imtauthdb::CTenantInvitationDbDelegateComp TenantInvitationDatabaseDeleg
 typedef imtauthdb::CDocumentShareDbDelegateComp DocumentShareDatabaseDelegate;
 typedef imtauthdb::CContractDbDelegateComp ContractDatabaseDelegate;
 typedef imtauthdb::CContractPartyPrivateDbDelegateComp ContractPartyPrivateDatabaseDelegate;
+typedef imtauthdb::CContractMemberAcceptanceDbDelegateComp ContractMemberAcceptanceDatabaseDelegate;
 typedef imtauthdb::CContractEventDbDelegateComp ContractEventDatabaseDelegate;
 typedef imtauthdb::CPartyRoleDbDelegateComp PartyRoleDatabaseDelegate;
 typedef imtauthdb::CContractTypeDbDelegateComp ContractTypeDatabaseDelegate;

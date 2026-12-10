@@ -44,5 +44,6 @@
         <Element ComponentName="ContractSuperseded" X="1350" Y="1900" Note=""/>
         <Element ComponentName="ContractReminder" X="150" Y="2050" Note=""/>
         <Element ComponentName="ObjectTenantContract" X="450" Y="2050" Note=""/>
+        <Element ComponentName="ContractTermsOffered" X="750" Y="2050" Note=""/>
     </PositionMap>
 </Acf>

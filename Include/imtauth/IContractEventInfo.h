@@ -67,7 +67,11 @@ public:
 		/// The receiving party took refused documents again
 		ET_DOCUMENT_SHARES_ACCEPTED,
 		/// The permissions a party gave by the template of its role followed a change of the template
-		ET_PERMISSIONS_CHANGED
+		ET_PERMISSIONS_CHANGED,
+		/// A user of a group party accepted the terms of an internal contract
+		ET_TERMS_ACCEPTED,
+		/// A user of a group party declined the terms of an internal contract
+		ET_TERMS_DECLINED
 	};
 
 	I_DECLARE_ENUM(EventType, ET_CREATED, ET_UPDATED, ET_PARTY_ADDED, ET_SUBMITTED, ET_CANCELLED, ET_CHANGES_REQUESTED, ET_APPROVED,
@@ -75,7 +79,7 @@ public:
 				ET_WITHDRAWN, ET_NON_RENEWAL_NOTICE, ET_PERMISSIONS_GIVEN, ET_PERMISSIONS_WITHDRAWN, ET_SUPERSEDED, ET_PRIVATE_INFO_CHANGED,
 				ET_ALLOCATION_GROUPS_CHANGED, ET_REMINDER_SENT, ET_DOCUMENT_DISTRIBUTION_CHANGED, ET_DOCUMENTS_SHARED,
 				ET_DOCUMENT_SHARES_CHANGED, ET_DOCUMENT_SHARES_REVOKED, ET_DOCUMENT_SHARES_DECLINED, ET_DOCUMENT_SHARES_ACCEPTED,
-				ET_PERMISSIONS_CHANGED);
+				ET_PERMISSIONS_CHANGED, ET_TERMS_ACCEPTED, ET_TERMS_DECLINED);
 
 	virtual QByteArray GetEventId() const = 0;
 	virtual void SetEventId(const QByteArray& value) = 0;

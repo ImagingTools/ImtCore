@@ -128,6 +128,11 @@ I_EXPORT_COMPONENT(
 			"Contract Party Private Database Delegate");
 
 I_EXPORT_COMPONENT(
+			ContractMemberAcceptanceDatabaseDelegate,
+			"SQL delegate of the answers of the users of the groups to the internal contracts",
+			"Contract Member Acceptance Database Delegate");
+
+I_EXPORT_COMPONENT(
 			ContractEventDatabaseDelegate,
 			"SQL delegate of the journals of the contracts",
 			"Contract Event Database Delegate");

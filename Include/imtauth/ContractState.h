@@ -2,6 +2,9 @@
 #pragma once
 
 
+// Qt includes
+#include <QtCore/QSet>
+
 // ImtCore includes
 #include <imtauth/IContractInfo.h>
 #include <imtauth/IContractPartyPrivateInfo.h>
@@ -10,6 +13,9 @@
 
 namespace imtauth
 {
+
+
+class IContractProvider;
 
 
 /**
@@ -75,7 +81,85 @@ int FindContractAllocation(const IContractInfo::Allocations& allocations, const 
 */
 int FindTemplateAllocation(const IContractInfo::Allocations& allocations, const QByteArray& grantorTenantId, const QByteArray& granteeTenantId, const QByteArray& templateRoleId);
 int FindContractAttachment(const IContractInfo::Attachments& attachments, const QByteArray& attachmentId);
+/**
+	The organizations of the parties, without the groups of an internal contract.
+*/
 QByteArrayList GetContractPartyTenantIds(const IContractInfo& contract);
+
+/**
+	The groups of the parties of an internal contract.
+*/
+QByteArrayList GetContractPartyGroupIds(const IContractInfo& contract);
+
+/**
+	An internal contract: the initiator and groups of it.
+*/
+bool IsInternalContract(const IContractInfo& contract);
+
+/**
+	What a user of a group party answered to an internal contract.
+*/
+enum ContractMemberAnswer
+{
+	CMA_PENDING = 0,
+	CMA_ACCEPTED,
+	CMA_DECLINED
+};
+
+/**
+	A contract an internal contract supersedes, with the answer of the user to it.
+*/
+struct SupersededMemberContract
+{
+	const IContractInfo* contractPtr = nullptr;
+	ContractMemberAnswer answer = CMA_PENDING;
+};
+
+typedef QList<SupersededMemberContract> SupersededMemberContracts;
+
+/**
+	The permissions an internal contract gives now a user who is in the groups, sorted.
+	A user who did not answer a contract that needs the personal acceptance keeps, for its transition period,
+	what both the contract and a superseded contract the user held give.
+	\param userGroupIds The groups of the user with their parent groups.
+*/
+QByteArrayList GetMemberPermissions(
+			const IContractInfo& contract,
+			const QSet<QByteArray>& userGroupIds,
+			ContractMemberAnswer answer,
+			const SupersededMemberContracts& superseded,
+			const QDateTime& now);
+
+/**
+	The user did not answer the contract yet and keeps, for its transition period, a superseded contract the user held.
+*/
+bool IsMemberInTransition(
+			const IContractInfo& contract,
+			ContractMemberAnswer answer,
+			const SupersededMemberContracts& superseded,
+			const QDateTime& now);
+
+/**
+	What the user answered to an internal contract.
+	\return False when the answer could not be read.
+*/
+bool ReadMemberAnswer(const IContractProvider& provider, const QByteArray& contractId, const QByteArray& userId, ContractMemberAnswer& answer);
+
+/**
+	The contracts the contract supersedes.
+	\return False when one of them could not be read.
+*/
+bool ReadSupersededContracts(const IContractProvider& provider, const IContractInfo& contract, ContractInfoList& contracts);
+
+/**
+	The superseded contracts with the answers of the user to them; the items point into \c contracts.
+	\return False when an answer could not be read.
+*/
+bool ReadSupersededMemberAnswers(
+			const IContractProvider& provider,
+			const ContractInfoList& contracts,
+			const QByteArray& userId,
+			SupersededMemberContracts& superseded);
 
 /**
 	A file attached before the contract was concluded: a part of the terms the parties sign.

@@ -46,6 +46,20 @@ enum ContractPartyChannel {
 	CoParty
 }
 
+# An organization's own group, a party of an internal contract
+enum ContractPartyKind {
+	Organization
+	Group
+}
+
+# A user of a group bound by an internal contract: Transition keeps the rights of the replaced contract the user held, cut to the new terms
+enum ContractMemberState {
+	Pending
+	Accepted
+	Declined
+	Transition
+}
+
 enum ContractEventType {
 	Created
 	Updated
@@ -76,6 +90,8 @@ enum ContractEventType {
 	DocumentSharesDeclined
 	DocumentSharesAccepted
 	PermissionsChanged
+	TermsAccepted
+	TermsDeclined
 }
 
 type ContractSignature {
@@ -88,8 +104,10 @@ type ContractSignature {
 }
 
 type ContractParty {
+	# The organization, or the group for a group party
 	tenantId: ID!
 	tenantName: String
+	kind: ContractPartyKind
 	roleId: ID
 	roleName: String
 	channel: ContractPartyChannel
@@ -107,6 +125,7 @@ type ContractParty {
 input ContractPartyInput {
 	tenantId: ID!
 	roleId: ID
+	kind: ContractPartyKind
 }
 
 type ContractLink {
@@ -203,6 +222,10 @@ type Contract {
 	renewalPeriodDays: Int
 	renewalNoticeDays: Int
 	terminationNoticeDays: Int
+	# Internal contracts: every user of a bound group accepts the terms
+	personalAcceptanceRequired: Boolean
+	# Internal contracts: the days a user who did not answer yet keeps the rights both contracts give
+	transitionPeriodDays: Int
 	parties: [ContractParty]
 	links: [ContractLink]
 	allocations: [ContractAllocation]
@@ -229,6 +252,10 @@ type Contract {
 	periodEnd: String
 	endsAt: String
 	endedAt: String
+	# The parties are the organization and its own groups
+	isInternal: Boolean
+	# The answer of the asking user, for an internal contract binding a group of the user
+	memberState: ContractMemberState
 }
 
 type ContractListItem {
@@ -251,6 +278,9 @@ type ContractListItem {
 	periodEnd: String
 	endedAt: String
 	updatedAt: String
+	isInternal: Boolean
+	# The answer of the asking user, for an internal contract binding a group of the user
+	memberState: ContractMemberState
 }
 
 input ContractDraftInput {
@@ -265,6 +295,8 @@ input ContractDraftInput {
 	renewalPeriodDays: Int
 	renewalNoticeDays: Int
 	terminationNoticeDays: Int
+	personalAcceptanceRequired: Boolean
+	transitionPeriodDays: Int
 	parties: [ContractPartyInput]
 	links: [ContractLinkInput]
 	references: [ContractReferenceInput]
@@ -602,6 +634,46 @@ type GetContractPartyCandidatesPayload {
 	errorMessage: String
 }
 
+# A user of the organization accepts or declines the terms of an internal contract binding a group of the user
+input AnswerContractInput {
+	tenantId: ID!
+	contractId: ID!
+	revision: Int!
+	isAccepted: Boolean!
+	# Required for a decline
+	comment: String
+}
+
+# The users of the groups bound by an internal contract, a page of them
+input GetContractMembersInput {
+	tenantId: ID!
+	contractId: ID!
+	# Empty for all
+	state: ContractMemberState
+	offset: Int
+	# Empty for all
+	count: Int
+}
+
+type ContractMember {
+	userId: ID!
+	userName: String
+	groupIds: [ID]
+	groupNames: [String]
+	state: ContractMemberState
+	answeredAt: String
+	comment: String
+}
+
+type GetContractMembersPayload {
+	members: [ContractMember]
+	# The members that match the state, all members and the ones who accepted
+	totalCount: Int
+	memberCount: Int
+	acceptedCount: Int
+	errorMessage: String
+}
+
 # --- Notifications ---
 
 enum EContractNotificationType {
@@ -635,6 +707,9 @@ type Query {
 	GetRelatedTenants (input: ContractTenantInput): GetRelatedTenantsPayload!
 	GetContractPartyCandidates (input: ContractTenantInput): GetContractPartyCandidatesPayload!
 	GetContractAllocationTargets (input: GetContractAllocationTargetsInput): GetContractAllocationTargetsPayload!
+	GetContractMembers (input: GetContractMembersInput): GetContractMembersPayload!
+	# The internal contracts binding the groups of the asking user
+	GetMemberContracts (input: ContractTenantInput): GetContractsPayload!
 }
 
 type Mutation {
@@ -660,6 +735,9 @@ type Mutation {
 	SetContractDocumentDistribution (input: SetContractDocumentDistributionInput): ContractCommandPayload!
 	# Only the server of the product of the contracts
 	AddContractDocumentEvents (input: AddContractDocumentEventsInput): ContractCommandPayload!
+	AnswerContract (input: AnswerContractInput): ContractCommandPayload!
+	# Reminds the users who did not answer yet
+	RemindContractMembers (input: ContractCommandInput): ContractCommandPayload!
 }
 
 type Subscription {

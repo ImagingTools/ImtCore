@@ -53,6 +53,7 @@
         <Element ComponentName="Demultiplexer" X="150" Y="1550" Note=""/>
         <Element ComponentName="SlaveSubscriberController" X="450" Y="1550" Note=""/>
         <Element ComponentName="PartyRoleTemplateSync" X="750" Y="1550" Note=""/>
+        <Element ComponentName="ContractMemberAcceptance" X="1050" Y="1550" Note=""/>
     </PositionMap>
     <EmbeddedRegistries/>
 </Acf>

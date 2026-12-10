@@ -60,6 +60,7 @@ static const inline QByteArray s_contractDocumentSharesRevoked = QByteArrayLiter
 static const inline QByteArray s_contractDocumentSharesDeclined = QByteArrayLiteral("imtauth.ContractDocumentSharesDeclined");
 static const inline QByteArray s_contractEndsSoon = QByteArrayLiteral("imtauth.ContractEndsSoon");
 static const inline QByteArray s_contractRenewalDeadline = QByteArrayLiteral("imtauth.ContractRenewalDeadline");
+static const inline QByteArray s_contractTermsOffered = QByteArrayLiteral("imtauth.ContractTermsOffered");
 
 
 /**

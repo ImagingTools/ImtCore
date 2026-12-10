@@ -6301,6 +6301,14 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <translation>Avtal ingånget</translation>
     </message>
     <message>
+        <source>&quot;{partner}&quot; asks you to accept the terms of the contract &quot;{subject}&quot;</source>
+        <translation>&quot;{partner}&quot; ber dig godkänna villkoren i avtalet &quot;{subject}&quot;</translation>
+    </message>
+    <message>
+        <source>Contract terms to accept</source>
+        <translation>Avtalsvillkor att godkänna</translation>
+    </message>
+    <message>
         <location line="+2"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-68"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-70"/>

@@ -5733,6 +5733,14 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Контракт заключён</translation>
     </message>
     <message>
+        <source>&quot;{partner}&quot; asks you to accept the terms of the contract &quot;{subject}&quot;</source>
+        <translation>«{partner}» просит вас принять условия контракта «{subject}»</translation>
+    </message>
+    <message>
+        <source>Contract terms to accept</source>
+        <translation>Условия контракта к принятию</translation>
+    </message>
+    <message>
         <source>&quot;{partner}&quot; resumed the permissions given by the contract &quot;{subject}&quot;</source>
         <translation type="vanished">Права по контракту «{subject}» возобновлены стороной «{partner}»</translation>
     </message>

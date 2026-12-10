@@ -60,6 +60,10 @@ private:
 	void PushChange(const QByteArray& contractId, const QByteArray& productId, const QByteArrayList& tenantIds, const QByteArray& userId, const QString& userName) const;
 	void PushChangeToProductServers(const QByteArray& contractId, const QByteArray& productId) const;
 	void Execute(const ContractNotificationPlan::Plan& plan, const imtauth::IContractInfo& contract) const;
+	/**
+		Ask the users of the groups of an internal contract to answer it, or withdraw the question from a user who answered.
+	*/
+	void NotifyMembers(const QVariantMap& event, const imtauth::IContractInfo& contract) const;
 	QString FindTenantName(const QByteArray& tenantId) const;
 	QString GetPushCommandId() const;
 

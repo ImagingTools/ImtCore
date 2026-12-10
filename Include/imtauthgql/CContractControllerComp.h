@@ -9,6 +9,7 @@
 #include <iqt/ITranslationManager.h>
 
 // ImtCore includes
+#include <imtauth/ContractState.h>
 #include <imtauth/IContractManager.h>
 #include <imtauth/IPartyRoleCatalog.h>
 #include <imtauth/ITenantConnectionRequestManager.h>
@@ -73,6 +74,14 @@ protected:
 				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CGetContractAllocationTargetsPayload OnGetContractAllocationTargets(
 				const sdl::V1_0::imtauth::CGetContractAllocationTargetsGqlRequest& getContractAllocationTargetsRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CGetContractMembersPayload OnGetContractMembers(
+				const sdl::V1_0::imtauth::CGetContractMembersGqlRequest& getContractMembersRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CGetContractsPayload OnGetMemberContracts(
+				const sdl::V1_0::imtauth::CGetMemberContractsGqlRequest& getMemberContractsRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CContractCommandPayload OnCreateContract(
@@ -159,10 +168,19 @@ protected:
 				const sdl::V1_0::imtauth::CAddContractDocumentEventsGqlRequest& addContractDocumentEventsRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CContractCommandPayload OnAnswerContract(
+				const sdl::V1_0::imtauth::CAnswerContractGqlRequest& answerContractRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CContractCommandPayload OnRemindContractMembers(
+				const sdl::V1_0::imtauth::CRemindContractMembersGqlRequest& remindContractMembersRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 
 private:
 	/**
 		The organization of the session holds the permission of the command, and the user acts for it.
+		An empty permission lets any member of the organization act: the command checks the rest.
 	*/
 	bool CheckAccess(
 				const ::imtgql::CGqlRequest& gqlRequest,
@@ -187,6 +205,27 @@ private:
 		The contract the organization takes part in, as it sees it; null when it is no party.
 	*/
 	imtauth::IContractInfoUniquePtr ReadPartyContract(const QByteArray& contractId, const QByteArray& tenantId, const QByteArray& productId) const;
+
+	/**
+		A group party gets permissions only from a user who may also change the groups of the organization.
+	*/
+	bool CheckGroupGranteeAccess(
+				const ::imtgql::CGqlRequest& gqlRequest,
+				const QByteArray& tenantId,
+				const imtauth::IContractInfo& contract,
+				const QByteArray& granteeTenantId,
+				QString& errorMessage) const;
+
+	/**
+		The internal contract binds a group of the user, as GetMemberContracts tells.
+	*/
+	bool IsMemberContract(const imtauth::ContractInfoList& memberContracts, const QByteArray& contractId) const;
+
+	/**
+		The answer of the user to an internal contract, and whether the user keeps a superseded contract meanwhile.
+		\return False when it could not be read.
+	*/
+	bool ReadMemberState(const imtauth::IContractInfo& contract, const QByteArray& userId, imtauth::ContractMemberAnswer& answer, bool& isInTransition) const;
 
 	bool CreateDraft(const sdl::V1_0::imtauth::CContractDraftInput& input, imtauth::IContractInfo& draft, QString& errorMessage) const;
 	sdl::V1_0::imtauth::CContract CreateContractData(const imtauth::IContractInfo& contract, const QByteArray& languageId) const;

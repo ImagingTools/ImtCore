@@ -12,6 +12,7 @@
 // ImtCore includes
 #include <imtbase/IObjectCollection.h>
 #include <imtauth/IUserInfo.h>
+#include <imtauth/IUserGroupInfo.h>
 #include <imtauth/IRoleInfoProvider.h>
 #include <imtauth/IUserGroupInfoProvider.h>
 #include <imtauth/ITenantConnectionRequestManager.h>
@@ -43,6 +44,55 @@ inline QString GetUserName(const imtbase::IObjectCollection& userCollection, con
 	}
 
 	return userName;
+}
+
+
+/**
+	The groups of the user with their parent groups: a member of a group is a member of its parent groups too.
+	\return False when the user or one of the groups could not be read; the groups read are given.
+*/
+inline bool ReadUserGroupIds(
+			const imtbase::IObjectCollection& userCollection,
+			const imtbase::IObjectCollection& groupCollection,
+			const QByteArray& userId,
+			QSet<QByteArray>& groupIds)
+{
+	imtbase::IObjectCollection::DataPtr userDataPtr;
+	const IUserInfo* userInfoPtr = nullptr;
+	if (!userId.isEmpty() && userCollection.GetObjectData(userId, userDataPtr)){
+		userInfoPtr = dynamic_cast<const IUserInfo*>(userDataPtr.GetPtr());
+	}
+
+	if (userInfoPtr == nullptr){
+		return false;
+	}
+
+	bool isRead = true;
+	QByteArrayList pendingGroupIds = userInfoPtr->GetGroups();
+	while (!pendingGroupIds.isEmpty()){
+		const QByteArray groupId = pendingGroupIds.takeFirst();
+		if (groupId.isEmpty() || groupIds.contains(groupId)){
+			continue;
+		}
+
+		groupIds.insert(groupId);
+
+		imtbase::IObjectCollection::DataPtr groupDataPtr;
+		const IUserGroupInfo* groupInfoPtr = nullptr;
+		if (groupCollection.GetObjectData(groupId, groupDataPtr)){
+			groupInfoPtr = dynamic_cast<const IUserGroupInfo*>(groupDataPtr.GetPtr());
+		}
+
+		if (groupInfoPtr == nullptr){
+			isRead = false;
+
+			continue;
+		}
+
+		pendingGroupIds.append(groupInfoPtr->GetParentGroups());
+	}
+
+	return isRead;
 }
 
 

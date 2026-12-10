@@ -149,6 +149,21 @@ public:
 				const ContractSignatureRequest& signature,
 				QString& errorMessage) = 0;
 	virtual bool DeclineContract(const ContractActor& actor, const QByteArray& contractId, const QString& comment, QString& errorMessage) = 0;
+	/**
+		The user of the actor, in a group party of an internal contract signed by the organization, accepts its terms
+		or declines them for itself. A later answer replaces an earlier one; a decline gives a reason.
+	*/
+	virtual bool AnswerContract(
+				const ContractActor& actor,
+				const QByteArray& contractId,
+				int expectedRevision,
+				bool isAccepted,
+				const QString& comment,
+				QString& errorMessage) = 0;
+	/**
+		Remind the users of the groups who did not answer an internal contract of the organization of the actor.
+	*/
+	virtual bool RemindContractMembers(const ContractActor& actor, const QByteArray& contractId, QString& errorMessage) = 0;
 
 	/**
 		The party leaves the contract after the notice period, or at once when it gives the breach as the reason.

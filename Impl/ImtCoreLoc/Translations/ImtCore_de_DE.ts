@@ -4915,6 +4915,14 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <translation>Vertrag geschlossen</translation>
     </message>
     <message>
+        <source>&quot;{partner}&quot; asks you to accept the terms of the contract &quot;{subject}&quot;</source>
+        <translation>„{partner}“ bittet Sie, die Bedingungen des Vertrags „{subject}“ anzunehmen</translation>
+    </message>
+    <message>
+        <source>Contract terms to accept</source>
+        <translation>Vertragsbedingungen zur Annahme</translation>
+    </message>
+    <message>
         <location line="-74"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-28"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-130"/>

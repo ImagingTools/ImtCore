@@ -28,6 +28,11 @@ private slots:
 	void testPartyBound_UntilItLeaves();
 	void testLinkedPartyRoles_TheLinkRoleThenThePartyRole();
 
+	// Internal contracts with the groups of an organization
+	void testMemberPermissions_data();
+	void testMemberPermissions();
+	void testInternalContract_PartiesOfTheOrganizationOnly();
+
 	// Content hash
 	void testContentHash_IgnoresOrderAndProgress();
 	void testContentHash_FollowsTheTerms();
@@ -37,6 +42,7 @@ private slots:
 	void testContractTypeInfo_SerializeRoundTrip();
 	void testContractEventInfo_SerializeRoundTrip();
 	void testStoredJson_WithoutTheNewFieldsIsRead();
+	void testStoredJson_PartyWithoutKindIsAnOrganization();
 };
 
 

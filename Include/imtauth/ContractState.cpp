@@ -12,6 +12,9 @@
 // STL includes
 #include <algorithm>
 
+// ImtCore includes
+#include <imtauth/IContractProvider.h>
+
 
 namespace imtauth
 {
@@ -27,6 +30,36 @@ static const int s_expiringWindowDays = 30;
 QString TimeText(const QDateTime& time)
 {
 	return time.isValid() ? time.toUTC().toString(Qt::ISODateWithMs) : QString();
+}
+
+
+QByteArrayList ToSortedList(const QSet<QByteArray>& values)
+{
+	QByteArrayList retVal(values.begin(), values.end());
+	std::sort(retVal.begin(), retVal.end());
+
+	return retVal;
+}
+
+
+/**
+	What the initiator of an internal contract gives the groups at \c time.
+*/
+QSet<QByteArray> GetGroupPermissionsAt(const IContractInfo& contract, const QSet<QByteArray>& groupIds, const QDateTime& time)
+{
+	QSet<QByteArray> retVal;
+	for (const IContractInfo::Allocation& allocation : contract.GetAllocations()){
+		if (!groupIds.contains(allocation.granteeTenantId) || allocation.grantorTenantId != contract.GetInitiatorTenantId()
+					|| !IsAllocationInForce(contract, allocation, time)){
+			continue;
+		}
+
+		for (const QByteArray& permissionId : allocation.permissionIds){
+			retVal.insert(permissionId);
+		}
+	}
+
+	return retVal;
 }
 
 
@@ -186,6 +219,29 @@ QJsonArray ToJsonArray(const QMap<QByteArray, QJsonObject>& items)
 }
 
 
+bool IsHeldSupersededContract(const IContractInfo& contract, const SupersededMemberContract& item)
+{
+	if (item.contractPtr == nullptr || item.answer == CMA_DECLINED){
+		return false;
+	}
+
+	const IContractInfo& previous = *item.contractPtr;
+	if (previous.GetSupersededBy() != contract.GetContractId() || !previous.GetSupersededAt().isValid()){
+		return false;
+	}
+
+	return !previous.IsPersonalAcceptanceRequired() || item.answer == CMA_ACCEPTED;
+}
+
+
+bool IsInTransitionPeriod(const IContractInfo& contract, const QDateTime& now)
+{
+	const QDateTime transitionEnd = GetContractEffectiveStart(contract).addDays(contract.GetTransitionPeriodDays());
+
+	return transitionEnd.isValid() && now < transitionEnd;
+}
+
+
 } // anonymous namespace
 
 
@@ -289,10 +345,145 @@ QByteArrayList GetContractPartyTenantIds(const IContractInfo& contract)
 {
 	QByteArrayList retVal;
 	for (const IContractInfo::Party& party : contract.GetParties()){
-		retVal.append(party.tenantId);
+		if (party.kind == IContractInfo::PK_ORGANIZATION){
+			retVal.append(party.tenantId);
+		}
 	}
 
 	return retVal;
+}
+
+
+QByteArrayList GetContractPartyGroupIds(const IContractInfo& contract)
+{
+	QByteArrayList retVal;
+	for (const IContractInfo::Party& party : contract.GetParties()){
+		if (party.kind == IContractInfo::PK_GROUP){
+			retVal.append(party.tenantId);
+		}
+	}
+
+	return retVal;
+}
+
+
+bool IsInternalContract(const IContractInfo& contract)
+{
+	for (const IContractInfo::Party& party : contract.GetParties()){
+		if (party.kind == IContractInfo::PK_GROUP){
+			return true;
+		}
+	}
+
+	return false;
+}
+
+
+QByteArrayList GetMemberPermissions(
+			const IContractInfo& contract,
+			const QSet<QByteArray>& userGroupIds,
+			ContractMemberAnswer answer,
+			const SupersededMemberContracts& superseded,
+			const QDateTime& now)
+{
+	if (answer == CMA_DECLINED || !IsInternalContract(contract)){
+		return QByteArrayList();
+	}
+
+	QSet<QByteArray> permissions = GetGroupPermissionsAt(contract, userGroupIds, now);
+	if (permissions.isEmpty() || answer == CMA_ACCEPTED || !contract.IsPersonalAcceptanceRequired()){
+		return ToSortedList(permissions);
+	}
+
+	// Not answered yet: a narrowing applies at once, a widening after the acceptance
+	if (!IsInTransitionPeriod(contract, now)){
+		return QByteArrayList();
+	}
+
+	QSet<QByteArray> heldPermissions;
+	for (const SupersededMemberContract& item : superseded){
+		if (IsHeldSupersededContract(contract, item)){
+			const IContractInfo& previous = *item.contractPtr;
+			heldPermissions.unite(GetGroupPermissionsAt(previous, userGroupIds, previous.GetSupersededAt().addMSecs(-1)));
+		}
+	}
+
+	return ToSortedList(permissions.intersect(heldPermissions));
+}
+
+
+bool IsMemberInTransition(
+			const IContractInfo& contract,
+			ContractMemberAnswer answer,
+			const SupersededMemberContracts& superseded,
+			const QDateTime& now)
+{
+	if (answer != CMA_PENDING || !IsInternalContract(contract) || !contract.IsPersonalAcceptanceRequired() || !IsInTransitionPeriod(contract, now)){
+		return false;
+	}
+
+	for (const SupersededMemberContract& item : superseded){
+		if (IsHeldSupersededContract(contract, item)){
+			return true;
+		}
+	}
+
+	return false;
+}
+
+
+bool ReadMemberAnswer(const IContractProvider& provider, const QByteArray& contractId, const QByteArray& userId, ContractMemberAnswer& answer)
+{
+	bool isRead = false;
+	IContractMemberAcceptanceUniquePtr acceptancePtr = provider.GetMemberAcceptance(contractId, userId, &isRead);
+	answer = !acceptancePtr.IsValid() ? CMA_PENDING : (acceptancePtr->IsAccepted() ? CMA_ACCEPTED : CMA_DECLINED);
+
+	return isRead;
+}
+
+
+bool ReadSupersededContracts(const IContractProvider& provider, const IContractInfo& contract, ContractInfoList& contracts)
+{
+	bool isRead = true;
+	for (const IContractInfo::Reference& reference : contract.GetReferences()){
+		if (reference.type != IContractInfo::RT_SUPERSEDES){
+			continue;
+		}
+
+		IContractInfoUniquePtr previousPtr = provider.GetContract(reference.contractId);
+		if (!previousPtr.IsValid()){
+			isRead = false;
+
+			continue;
+		}
+
+		contracts.append(IContractInfoSharedPtr::CreateFromUnique(std::move(previousPtr)));
+	}
+
+	return isRead;
+}
+
+
+bool ReadSupersededMemberAnswers(
+			const IContractProvider& provider,
+			const ContractInfoList& contracts,
+			const QByteArray& userId,
+			SupersededMemberContracts& superseded)
+{
+	bool isRead = true;
+	for (const IContractInfoSharedPtr& previousPtr : contracts){
+		SupersededMemberContract item;
+		if (!ReadMemberAnswer(provider, previousPtr->GetContractId(), userId, item.answer)){
+			isRead = false;
+
+			continue;
+		}
+
+		item.contractPtr = previousPtr.GetPtr();
+		superseded.append(item);
+	}
+
+	return isRead;
 }
 
 
@@ -616,11 +807,22 @@ QByteArray ComputeContractContentHash(const IContractInfo& contract)
 	root["renewalNoticeDays"] = contract.GetRenewalNoticeDays();
 	root["terminationNoticeDays"] = contract.GetTerminationNoticeDays();
 
+	// Only an internal contract has these terms: the hashes of the other contracts stay as they were
+	const bool isInternal = IsInternalContract(contract);
+	if (isInternal){
+		root["personalAcceptanceRequired"] = contract.IsPersonalAcceptanceRequired();
+		root["transitionPeriodDays"] = contract.GetTransitionPeriodDays();
+	}
+
 	QMap<QByteArray, QJsonObject> parties;
 	for (const IContractInfo::Party& party : contract.GetParties()){
 		QJsonObject item;
 		item["tenantId"] = QString::fromUtf8(party.tenantId);
 		item["roleId"] = QString::fromUtf8(party.roleId);
+		if (isInternal){
+			item["kind"] = int(party.kind);
+		}
+
 		parties.insert(party.tenantId, item);
 	}
 

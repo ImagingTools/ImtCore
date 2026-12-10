@@ -20,6 +20,11 @@
                 <AttributeInfoMap/>
             </Data>
         </Element>
+        <Element Id="ContractMemberAcceptance" PackageId="ImtAuthPck" ComponentId="ContractMemberAcceptance">
+            <Data IsEnabled="true" Flags="2">
+                <AttributeInfoMap/>
+            </Data>
+        </Element>
         <Element Id="ContractEventInfo" PackageId="ImtAuthPck" ComponentId="ContractEventInfo">
             <Data IsEnabled="true" Flags="2">
                 <AttributeInfoMap/>
@@ -680,6 +685,18 @@
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="SnapshotCollection" Type="Reference" ExportId="SnapshotRepository">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="AcceptanceCollection" Type="Reference" ExportId="ContractMemberAcceptanceRepository">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="AcceptanceFactory" Type="Factory" ExportId="">
+                        <Data IsEnabled="true" Value="ContractMemberAcceptance"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="UserCollection" Type="Reference" ExportId="UserCollection">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="GroupCollection" Type="Reference" ExportId="UserGroupCollection">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="ConnectionManager" Type="Reference" ExportId="TenantConnectionRequestManager">

@@ -28,6 +28,7 @@
         <Element ComponentName="ContractTypeSqlRepository" X="1350" Y="1000" Note=""/>
         <Element ComponentName="TenantDirectoryProfileSqlRepository" X="150" Y="1150" Note=""/>
         <Element ComponentName="ContractAttachmentSqlRepository" X="450" Y="1150" Note=""/>
+        <Element ComponentName="ContractMemberAcceptanceSqlRepository" X="750" Y="1150" Note=""/>
     </PositionMap>
     <EmbeddedRegistries/>
 </Acf>

@@ -69,6 +69,7 @@
 #include <imtauth/CDocumentShareManagerComp.h>
 #include <imtauth/CContractInfoComp.h>
 #include <imtauth/CContractPartyPrivateInfoComp.h>
+#include <imtauth/CContractMemberAcceptanceComp.h>
 #include <imtauth/CContractEventInfoComp.h>
 #include <imtauth/CContractManagerComp.h>
 #include <imtauth/CContractReminderComp.h>
@@ -206,6 +207,7 @@ typedef icomp::TModelCompWrap<imtauth::CDocumentShareInfoComp> DocumentShareInfo
 typedef icomp::TModelCompWrap<imtauth::CDocumentShareManagerComp> DocumentShareManager;
 typedef icomp::TModelCompWrap<imtauth::CContractInfoComp> ContractInfo;
 typedef icomp::TModelCompWrap<imtauth::CContractPartyPrivateInfoComp> ContractPartyPrivateInfo;
+typedef icomp::TModelCompWrap<imtauth::CContractMemberAcceptanceComp> ContractMemberAcceptance;
 typedef icomp::TModelCompWrap<imtauth::CContractEventInfoComp> ContractEventInfo;
 typedef icomp::TModelCompWrap<imtauth::CContractManagerComp> ContractManager;
 typedef imtauth::CContractReminderComp ContractReminder;

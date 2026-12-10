@@ -117,6 +117,13 @@ void CContractNotificationPublisherComp::OnModelChanged(int /*modelId*/, const i
 			continue;
 		}
 
+		const QString type = event.value(imtauth::TenantEvent::s_type).toString();
+		if (type == imtauth::TenantEvent::s_contractTermsOffered || type == imtauth::TenantEvent::s_contractTermsAnswered){
+			NotifyMembers(event, *contractPtr);
+
+			continue;
+		}
+
 		Execute(ContractNotificationPlan::CreatePlan(event, *contractPtr), *contractPtr);
 	}
 }
@@ -228,6 +235,45 @@ void CContractNotificationPublisherComp::Execute(const ContractNotificationPlan:
 		for (const QByteArray& userId : userIds){
 			tn::Send(m_notificationSenderCompPtr.GetPtr(), userId, delivery.tenantId, delivery.typeId, subject, delivery.groupKey, delivery.severity, actor, arguments, contract.GetProductId());
 		}
+	}
+}
+
+
+void CContractNotificationPublisherComp::NotifyMembers(const QVariantMap& event, const imtauth::IContractInfo& contract) const
+{
+	namespace tn = TenantNotification;
+
+	const QByteArray tenantId = contract.GetInitiatorTenantId();
+	const QByteArray groupKeyPrefix = QByteArrayLiteral("contract-terms:") + contract.GetContractId() + ':';
+	if (event.value(imtauth::TenantEvent::s_type).toString() == imtauth::TenantEvent::s_contractTermsAnswered){
+		const QByteArray userId = event.value(imtauth::TenantEvent::s_userId).toByteArray();
+		tn::Withdraw(m_notificationSenderCompPtr.GetPtr(), tenantId, groupKeyPrefix + userId, contract.GetProductId());
+
+		return;
+	}
+
+	imtnotify::ObjectLinkInfo subject;
+	subject.id = contract.GetContractId();
+	subject.typeId = QByteArrayLiteral("TenantContract");
+	subject.name = contract.GetNumber().isEmpty() ? contract.GetName() : contract.GetNumber() + QStringLiteral(" ") + contract.GetName();
+
+	imtnotify::NotificationArguments arguments;
+	arguments.append(imtnotify::NotificationArgument::Object(QByteArrayLiteral("partner"), tn::TenantLink(tenantId, FindTenantName(tenantId))));
+
+	const imtnotify::ObjectLinkInfo actor = tn::RequestUserLink(m_userCollectionCompPtr.GetPtr());
+	for (const QString& userIdText : event.value(imtauth::TenantEvent::s_userIds).toStringList()){
+		const QByteArray userId = userIdText.toUtf8();
+		tn::Send(
+					m_notificationSenderCompPtr.GetPtr(),
+					userId,
+					tenantId,
+					tn::s_contractTermsOffered,
+					subject,
+					groupKeyPrefix + userId,
+					istd::IInformationProvider::IC_WARNING,
+					actor,
+					arguments,
+					contract.GetProductId());
 	}
 }
 

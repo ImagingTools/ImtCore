@@ -89,6 +89,10 @@
         <Element ComponentName="DirectoryProfilesList" X="750" Y="2700" Note=""/>
         <Element ComponentName="SetDirectoryProfile" X="1050" Y="2700" Note=""/>
         <Element ComponentName="GetPartyRoleGrantableRoles" X="150" Y="2850" Note=""/>
+        <Element ComponentName="GetContractMembers" X="450" Y="2850" Note=""/>
+        <Element ComponentName="GetMemberContracts" X="750" Y="2850" Note=""/>
+        <Element ComponentName="AnswerContract" X="1050" Y="2850" Note=""/>
+        <Element ComponentName="RemindContractMembers" X="1350" Y="2850" Note=""/>
     </PositionMap>
     <EmbeddedRegistries/>
 </Acf>

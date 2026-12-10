@@ -333,6 +333,11 @@ I_EXPORT_COMPONENT(
 			"Contract Party Private Info");
 
 I_EXPORT_COMPONENT(
+			ContractMemberAcceptance,
+			"Answer of a user of a group to an internal contract",
+			"Contract Member Acceptance");
+
+I_EXPORT_COMPONENT(
 			ContractEventInfo,
 			"Entry of the journal of a contract",
 			"Contract Event Info");
