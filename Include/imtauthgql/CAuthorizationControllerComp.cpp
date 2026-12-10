@@ -22,6 +22,141 @@ namespace imtauthgql
 {
 
 
+// reimplemented (imtauthgql::ISpaceAccessProvider)
+
+bool CAuthorizationControllerComp::GetSpaceAccess(
+			const imtgql::CGqlRequest& gqlRequest,
+			const QByteArray& tenantId,
+			imtbase::TenantType tenantType,
+			SpaceAccess& access) const
+{
+	access = SpaceAccess();
+
+	// A personal access token is bound by its scopes, which the permissions of a space would bypass
+	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
+	if (gqlContextPtr != nullptr && gqlContextPtr->HasPermissionBoundary()){
+		access.hasPermissionBoundary = true;
+		access.permissionBoundary = gqlContextPtr->GetPermissionBoundary();
+	}
+
+	const QByteArray userId = GetSessionUserId(gqlRequest);
+	if (userId.isEmpty() || tenantId.isEmpty()){
+		access.errorMessage = QStringLiteral("The space is not known or the request carries no user session");
+
+		return true;
+	}
+
+	if (!m_userCollectionCompPtr.IsValid()){
+		return false;
+	}
+
+	// The permissions in another space come from the stored user, not from the one adapted to the space of the session
+	imtbase::IObjectCollection::DataPtr userDataPtr;
+	const imtauth::IUserInfo* userInfoPtr = m_userCollectionCompPtr->GetObjectData(userId, userDataPtr)
+				? dynamic_cast<const imtauth::IUserInfo*>(userDataPtr.GetPtr())
+				: nullptr;
+	if (userInfoPtr == nullptr){
+		return false;
+	}
+
+	const QByteArray productId = (gqlContextPtr != nullptr) ? gqlContextPtr->GetProductId() : QByteArray();
+	const bool isAdmin = userInfoPtr->IsAdmin();
+
+	if (tenantType == imtbase::TT_USER){
+		if (tenantId != userId){
+			imtbase::IObjectCollection::DataPtr ownerDataPtr;
+			if (!isAdmin || !m_userCollectionCompPtr->GetObjectData(tenantId, ownerDataPtr)){
+				access.errorMessage = QStringLiteral("The personal space is not available");
+
+				return true;
+			}
+		}
+
+		// What a request in the personal space is checked against: the roles bound to no organization
+		bool isComplete = true;
+		const QByteArrayList permissions = GetEffectiveUserPermissions(
+					userId,
+					*userInfoPtr,
+					QByteArray(),
+					productId,
+					m_bindingManagerCompPtr.IsValid() ? m_bindingManagerCompPtr.GetPtr() : nullptr,
+					nullptr,
+					m_roleInfoProviderCompPtr.IsValid() ? m_roleInfoProviderCompPtr.GetPtr() : nullptr,
+					&isComplete);
+
+		// A binding that could not be read may hide a role of an organization among the global ones
+		if (!isComplete){
+			return false;
+		}
+
+		access.hasAccess = true;
+		access.permissions = permissions;
+
+		return true;
+	}
+
+	if (!m_tenantManagerCompPtr.IsValid()){
+		return false;
+	}
+
+	bool isRead = true;
+	imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(tenantId, &isRead);
+	if (!isRead){
+		return false;
+	}
+
+	if (!tenantPtr.IsValid()){
+		access.errorMessage = QStringLiteral("Organization not found");
+
+		return true;
+	}
+
+	if (!tenantPtr->IsActive()){
+		access.errorMessage = QStringLiteral("The organization is not active");
+
+		return true;
+	}
+
+	const bool isMember = imtauth::IsOrganizationMember(
+				tenantId,
+				tenantPtr->GetOwnerId(),
+				tenantPtr->GetCreatorId(),
+				userId,
+				m_tenantMembershipManagerCompPtr.IsValid() ? m_tenantMembershipManagerCompPtr.GetPtr() : nullptr,
+				&access.organizationPermissions,
+				&isRead);
+	if (!isRead){
+		access = SpaceAccess();
+
+		return false;
+	}
+
+	if (!isMember && !isAdmin){
+		access.errorMessage = QStringLiteral("You are not an active member of this organization");
+
+		return true;
+	}
+
+	if (!isMember){
+		access.organizationPermissions = {imtauth::s_organizationManagementPermission};
+	}
+
+	const QByteArrayList tenantPermissions = tenantPtr->GetTenantPermissions();
+	access.hasAccess = true;
+	access.tenantPermissions = tenantPermissions;
+	access.permissions = CalculateTenantPermissions(
+				userId,
+				*userInfoPtr,
+				tenantId,
+				productId,
+				tenantPermissions,
+				tenantPtr->GetOwnerId() == userId,
+				nullptr);
+
+	return true;
+}
+
+
 // protected methods
 
 bool CAuthorizationControllerComp::IsSystemUseNotificationAccepted(
@@ -158,6 +293,41 @@ QByteArrayList CAuthorizationControllerComp::CalculateGlobalPermissions(
 
 	std::sort(globalPermissions.begin(), globalPermissions.end());
 	return globalPermissions;
+}
+
+
+QByteArrayList CAuthorizationControllerComp::CalculateTenantPermissions(
+			const QByteArray& userId,
+			const imtauth::IUserInfo& userInfo,
+			const QByteArray& tenantId,
+			const QByteArray& productId,
+			const QByteArrayList& tenantPermissions,
+			bool holdsWholeScope,
+			const imtauth::IDelegatedAccess* delegatedAccessPtr) const
+{
+	// Within an organization only its scope applies: the owner holds all of it, an empty scope grants nothing
+	if (holdsWholeScope){
+		return tenantPermissions;
+	}
+
+	const QByteArrayList userPermissions = GetEffectiveUserPermissions(
+				userId,
+				userInfo,
+				tenantId,
+				productId,
+				m_bindingManagerCompPtr.IsValid() ? m_bindingManagerCompPtr.GetPtr() : nullptr,
+				delegatedAccessPtr,
+				m_roleInfoProviderCompPtr.IsValid() ? m_roleInfoProviderCompPtr.GetPtr() : nullptr);
+
+	const QSet<QByteArray> tenantSet(tenantPermissions.begin(), tenantPermissions.end());
+	QByteArrayList permissions;
+	for (const QByteArray& permissionId : userPermissions){
+		if (tenantSet.contains(permissionId)){
+			permissions.push_back(permissionId);
+		}
+	}
+
+	return permissions;
 }
 
 
@@ -447,31 +617,9 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateAu
 		userConnectionInfoPtr->SetUserId(objectId);
 		userConnectionInfoPtr->SetLastConnection(QDateTime::currentDateTimeUtc());
 
-		imtbase::IComplexCollectionFilter::FieldFilter fieldFilter;
-		fieldFilter.fieldId = "DocumentId";
-		fieldFilter.filterValue = objectId;
-
-		imtbase::IComplexCollectionFilter::FilterExpression groupFilter;
-		groupFilter.fieldFilters << fieldFilter;
-
-		imtbase::CComplexCollectionFilter complexFilter;
-		complexFilter.SetFilterExpression(groupFilter);
-
-		iprm::CParamsSet filterParam;
-		filterParam.SetEditableParameter("ComplexFilter", &complexFilter);
-
-		imtbase::ICollectionInfo::Ids ids = m_userConnectionCollectionCompPtr->GetElementIds(0, -1, &filterParam);
-		if (ids.isEmpty()){
-			QByteArray typeId = userConnectionInfoPtr->GetFactoryId();
-			QByteArray result = m_userConnectionCollectionCompPtr->InsertNewObject(typeId, "", "", userConnectionInfoPtr.GetPtr(), objectId);
-			if (result.isEmpty()){
-				SendWarningMessage(0, errorMessage, "imtgql::CAuthorizationControllerComp");
-			}
-		}
-		else{
-			if (!m_userConnectionCollectionCompPtr->SetObjectData(objectId, *userConnectionInfoPtr.GetPtr())){
-				SendWarningMessage(0, errorMessage, "imtgql::CAuthorizationControllerComp");
-			}
+		// One row per user, written in place: the first sign-in inserts it
+		if (!m_userConnectionCollectionCompPtr->SetObjectData(objectId, *userConnectionInfoPtr.GetPtr())){
+			SendWarningMessage(0, QStringLiteral("The last sign-in of the user '%1' could not be stored").arg(QString::fromUtf8(objectId)), "imtgql::CAuthorizationControllerComp");
 		}
 	}
 
@@ -927,17 +1075,6 @@ sdl::V1_0::imtauth::CPermissionList CAuthorizationControllerComp::OnGetPermissio
 		return response;
 	}
 
-	QByteArrayList userPermissions = tenantId.isEmpty()
-		? (productId.isEmpty() ? userInfoPtr->GetPermissions() : userInfoPtr->GetPermissions(productId))
-		: GetEffectiveUserPermissions(
-					userId,
-					*userInfoPtr,
-					tenantId,
-					productId,
-					m_bindingManagerCompPtr.IsValid() ? m_bindingManagerCompPtr.GetPtr() : nullptr,
-					m_delegatedAccessCompPtr.IsValid() ? m_delegatedAccessCompPtr.GetPtr() : nullptr,
-					m_roleInfoProviderCompPtr.IsValid() ? m_roleInfoProviderCompPtr.GetPtr() : nullptr);
-
 	const imtauth::IUserInfo::FeatureIds organizationAccessPermissions = (!isPat && gqlContextPtr != nullptr)
 				? imtgql::CollectOrganizationAccessPermissions(*gqlContextPtr, userId)
 				: imtauth::IUserInfo::FeatureIds();
@@ -967,19 +1104,14 @@ sdl::V1_0::imtauth::CPermissionList CAuthorizationControllerComp::OnGetPermissio
 		isTenantOwner = tenantPtr.IsValid() && tenantPtr->GetOwnerId() == userId;
 	}
 
-	// Within an organization only its scope applies: the owner holds all of it, an empty scope grants nothing
-	QByteArrayList permissions;
-	if (isTenantOwner && !isPat){
-		permissions = tenantPermissions;
-	}
-	else{
-		QSet<QByteArray> tenantSet(tenantPermissions.begin(), tenantPermissions.end());
-		for (const QByteArray& permissionId : userPermissions){
-			if (tenantSet.contains(permissionId)){
-				permissions.push_back(permissionId);
-			}
-		}
-	}
+	QByteArrayList permissions = CalculateTenantPermissions(
+				userId,
+				*userInfoPtr,
+				tenantId,
+				productId,
+				tenantPermissions,
+				isTenantOwner && !isPat,
+				m_delegatedAccessCompPtr.IsValid() ? m_delegatedAccessCompPtr.GetPtr() : nullptr);
 
 	permissions += organizationAccessPermissions;
 	permissions = QSet<QByteArray>(permissions.begin(), permissions.end()).values();
@@ -1319,6 +1451,41 @@ sdl::V1_0::imtauth::CMfaStatusPayload CAuthorizationControllerComp::OnGetMfaStat
 	response.recoveryCodesLeft = status.recoveryCodesLeft;
 	if (status.enrolledAt.isValid()){
 		response.enrolledAt = status.enrolledAt.toUTC().toString(Qt::ISODate);
+	}
+
+	return response;
+}
+
+
+sdl::V1_0::imtauth::CSpaceAccessPayload CAuthorizationControllerComp::OnGetSpaceAccess(
+			const sdl::V1_0::imtauth::CGetSpaceAccessGqlRequest& getSpaceAccessRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	sdl::V1_0::imtauth::CSpaceAccessPayload response;
+	response.hasAccess = false;
+
+	const istd::TNullableValue<sdl::V1_0::imtauth::CGetSpaceAccessInput> input = getSpaceAccessRequest.GetRequestedArguments().input;
+	imtbase::TenantType tenantType = imtbase::TT_ORGANIZATION;
+	if (!input.HasValue() || !input->tenantId.HasValue() || !input->tenantType.HasValue() || !imtbase::TenantTypeFromString(*input->tenantType, tenantType)){
+		errorMessage = QStringLiteral("The space is required: tenantId and tenantType (Organization or User)");
+
+		return response;
+	}
+
+	SpaceAccess access;
+	if (!GetSpaceAccess(gqlRequest, *input->tenantId, tenantType, access)){
+		errorMessage = QStringLiteral("The access to the space could not be read");
+
+		return response;
+	}
+
+	response.hasAccess = access.hasAccess;
+	response.permissions.Emplace().FromList(access.permissions);
+	response.organizationPermissions.Emplace().FromList(access.organizationPermissions);
+	response.tenantPermissions.Emplace().FromList(access.tenantPermissions);
+	if (!access.errorMessage.isEmpty()){
+		response.errorMessage = access.errorMessage;
 	}
 
 	return response;

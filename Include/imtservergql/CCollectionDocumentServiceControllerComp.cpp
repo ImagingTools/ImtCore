@@ -390,7 +390,7 @@ CDM::CDocumentOperationStatus CCollectionDocumentServiceControllerComp::OnSaveDo
 			break;
 		case imtdoc::IDocumentService::OS_FAILED:
 			retVal.status = CDM::EDocumentOperationStatus::Failed;
-			responseMessage = "Failed to save document";
+			responseMessage = saveErrorMessage.isEmpty() ? "Failed to save document" : saveErrorMessage;
 			break;
 		default:
 			break;

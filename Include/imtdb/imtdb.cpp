@@ -240,6 +240,17 @@ QString SqlValue(const QString& value, bool useDefaultIfEmpty)
 }
 
 
+QString SqlValueList(const QByteArrayList& values)
+{
+	QStringList literals;
+	for (const QByteArray& value : values){
+		literals.append(SqlEncode(QString::fromUtf8(value)).prepend('\'').append('\''));
+	}
+
+	return literals.join(',');
+}
+
+
 QString SqlValue(int value, bool useDefaultIfEmpty)
 {
 	if (value == 0){

@@ -19,6 +19,7 @@
 // ImtCore includes
 #include <imtbase/IObjectCollection.h>
 #include <imtbase/IRevisionController.h>
+#include <imtbase/imtbase.h>
 #include <imtdoc/imtdoc.h>
 #include <imtdoc/CDocumentServiceBase.h>
 #include <imtdoc/CDocumentClosedEvent.h>
@@ -794,7 +795,7 @@ inline void TCollectionDocumentServiceWrap<Base>::DoSaveDocument(
 						params.operationContextPtr);
 
 			if (newObjectId.isEmpty()){
-				this->CompleteTask(taskId, TaskResult{IDocumentService::OS_FAILED, documentId, QStringLiteral("Failed to insert copy")});
+				this->CompleteTask(taskId, TaskResult{IDocumentService::OS_FAILED, documentId, imtbase::GetWriteFailureMessage(*collectionPtr, QStringLiteral("Failed to insert copy"))});
 				return;
 			}
 
@@ -888,7 +889,7 @@ inline void TCollectionDocumentServiceWrap<Base>::DoSaveDocument(
 			locker.relock();
 		}
 
-		this->CompleteTask(taskId, TaskResult{res ? IDocumentService::OS_OK : IDocumentService::OS_FAILED, documentId, res ? QString() : QStringLiteral("Failed to update object data")});
+		this->CompleteTask(taskId, TaskResult{res ? IDocumentService::OS_OK : IDocumentService::OS_FAILED, documentId, res ? QString() : imtbase::GetWriteFailureMessage(*collectionPtr, QStringLiteral("Failed to update object data"))});
 		return;
 	}
 
@@ -954,7 +955,7 @@ inline void TCollectionDocumentServiceWrap<Base>::DoSaveDocument(
 	}
 
 	OperationStatus saveStatus = savedObjectId.isEmpty() ? IDocumentService::OS_FAILED : IDocumentService::OS_OK;
-	this->CompleteTask(taskId, TaskResult{saveStatus, documentId, saveStatus == IDocumentService::OS_OK ? QString() : QStringLiteral("Failed to insert new object")});
+	this->CompleteTask(taskId, TaskResult{saveStatus, documentId, saveStatus == IDocumentService::OS_OK ? QString() : imtbase::GetWriteFailureMessage(*collectionPtr, QStringLiteral("Failed to insert new object"))});
 }
 
 

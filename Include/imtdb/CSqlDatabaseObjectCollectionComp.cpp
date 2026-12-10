@@ -21,6 +21,7 @@
 #include <imtbase/CParamsSetJoiner.h>
 #include <imtcol/IDocumentCollectionFilter.h>
 #include <imtdb/CSqlDatabaseObjectCollectionIterator.h>
+#include <imtdb/DocumentTableIndexes.h>
 #include <imtdb/imtdb.h>
 
 
@@ -104,6 +105,14 @@ const imtbase::ICollectionDataController* CSqlDatabaseObjectCollectionComp::GetD
 }
 
 
+imtbase::IObjectCollection::OperationStatus CSqlDatabaseObjectCollectionComp::GetLastOperationStatus() const
+{
+	QMutexLocker locker(&m_operationStatusesMutex);
+
+	return m_operationStatuses.value(QThread::currentThreadId(), OS_UNKNOWN);
+}
+
+
 int CSqlDatabaseObjectCollectionComp::GetOperationFlags(const QByteArray& /*objectId*/) const
 {
 	return OF_ALL;
@@ -120,6 +129,8 @@ QByteArray CSqlDatabaseObjectCollectionComp::InsertNewObject(
 			const idoc::IDocumentMetaInfo* collectionItemMetaInfoPtr,
 			const imtbase::IOperationContext* operationContextPtr)
 {
+	SetLastOperationStatus(OS_FAILED);
+
 	if (!m_objectDelegateCompPtr.IsValid()){
 		return nullptr;
 	}
@@ -197,6 +208,8 @@ QByteArray CSqlDatabaseObjectCollectionComp::InsertNewObject(
 			}
 		}
 
+		SetLastOperationStatus(OS_OK);
+
 		return objectId;
 	}
 
@@ -206,6 +219,8 @@ QByteArray CSqlDatabaseObjectCollectionComp::InsertNewObject(
 
 bool CSqlDatabaseObjectCollectionComp::RemoveElements(const Ids& elementIds, const imtbase::IOperationContext* operationContextPtr)
 {
+	SetLastOperationStatus(OS_FAILED);
+
 	if (!m_objectDelegateCompPtr.IsValid()){
 		return false;
 	}
@@ -230,6 +245,8 @@ bool CSqlDatabaseObjectCollectionComp::RemoveElements(const Ids& elementIds, con
 	istd::CChangeNotifier changeNotifier(this, &changeSet);
 
 	if (ExecuteTransaction(query)){
+		SetLastOperationStatus(OS_OK);
+
 		return true;
 	}
 
@@ -243,6 +260,8 @@ bool CSqlDatabaseObjectCollectionComp::RemoveElementSet(
 			const iprm::IParamsSet* selectionParamsPtr,
 			const imtbase::IOperationContext* operationContextPtr)
 {
+	SetLastOperationStatus(OS_FAILED);
+
 	if (!m_objectDelegateCompPtr.IsValid()){
 		return false;
 	}
@@ -267,6 +286,8 @@ bool CSqlDatabaseObjectCollectionComp::RemoveElementSet(
 	istd::CChangeNotifier changeNotifier(this, &changeSet);
 
 	if (ExecuteTransaction(query)){
+		SetLastOperationStatus(OS_OK);
+
 		return true;
 	}
 
@@ -280,6 +301,8 @@ bool CSqlDatabaseObjectCollectionComp::RestoreObjects(
 			const Ids& objectIds,
 			const imtbase::IOperationContext* operationContextPtr)
 {
+	SetLastOperationStatus(OS_FAILED);
+
 	if (!m_objectDelegateCompPtr.IsValid()){
 		return false;
 	}
@@ -304,6 +327,8 @@ bool CSqlDatabaseObjectCollectionComp::RestoreObjects(
 	istd::CChangeNotifier changeNotifier(this, &changeSet);
 
 	if (ExecuteTransaction(query)){
+		SetLastOperationStatus(OS_OK);
+
 		return true;
 	}
 
@@ -317,6 +342,8 @@ bool CSqlDatabaseObjectCollectionComp::RestoreObjectSet(
 			const iprm::IParamsSet* selectionParamsPtr,
 			const imtbase::IOperationContext* operationContextPtr)
 {
+	SetLastOperationStatus(OS_FAILED);
+
 	if (!m_objectDelegateCompPtr.IsValid()){
 		return false;
 	}
@@ -341,6 +368,8 @@ bool CSqlDatabaseObjectCollectionComp::RestoreObjectSet(
 	istd::CChangeNotifier changeNotifier(this, &changeSet);
 
 	if (ExecuteTransaction(query)){
+		SetLastOperationStatus(OS_OK);
+
 		return true;
 	}
 
@@ -402,6 +431,8 @@ bool CSqlDatabaseObjectCollectionComp::SetObjectData(
 			CompatibilityMode /*mode*/,
 			const imtbase::IOperationContext* operationContextPtr)
 {
+	SetLastOperationStatus(OS_FAILED);
+
 	if (!m_objectDelegateCompPtr.IsValid()){
 		return false;
 	}
@@ -429,6 +460,8 @@ bool CSqlDatabaseObjectCollectionComp::SetObjectData(
 										? ExecuteTransaction(objectQuery.query)
 										: ExecuteTransaction(objectQuery.query, objectQuery.bindValues);
 	if (transactionSuccess){
+		SetLastOperationStatus(OS_OK);
+
 		return true;
 	}
 
@@ -971,7 +1004,7 @@ bool CSqlDatabaseObjectCollectionComp::ExecuteTransaction(const QByteArray& sqlQ
 			singleQuery = singleQuery.replace('\b', ';');
 			m_dbEngineCompPtr->ExecSqlQuery(singleQuery.toUtf8(), &error);
 			if (error.type() != QSqlError::NoError){
-				SendErrorMessage(0, error.text(), "Database collection");
+				ReportExecutionError(error, singleQuery.toUtf8());
 
 				qDebug() << "SQL-error: " << singleQuery;
 
@@ -1016,7 +1049,7 @@ bool CSqlDatabaseObjectCollectionComp::ExecuteTransaction(const QByteArray& sqlQ
 	m_dbEngineCompPtr->ExecSqlQuery(sqlQuery, bindValues, &error);
 
 	if (error.type() != QSqlError::NoError){
-		SendErrorMessage(0, error.text(), "Database collection");
+		ReportExecutionError(error, sqlQuery);
 		qDebug() << "SQL-error: " << sqlQuery;
 
 		if (AreInternalTransactionsEnabled()){
@@ -1035,6 +1068,34 @@ bool CSqlDatabaseObjectCollectionComp::ExecuteTransaction(const QByteArray& sqlQ
 	}
 
 	return true;
+}
+
+
+void CSqlDatabaseObjectCollectionComp::SetLastOperationStatus(OperationStatus status) const
+{
+	QMutexLocker locker(&m_operationStatusesMutex);
+
+	m_operationStatuses[QThread::currentThreadId()] = status;
+}
+
+
+void CSqlDatabaseObjectCollectionComp::ReportExecutionError(const QSqlError& error, const QByteArray& sqlQuery) const
+{
+	QString tableName = DocumentTableIndexes::GetWriteConflictTable(error, QString::fromUtf8(sqlQuery));
+	if (tableName.isEmpty() && m_objectDelegateCompPtr.IsValid()){
+		const QString delegateTableName = QString::fromUtf8(m_objectDelegateCompPtr->GetTableName());
+		if (!delegateTableName.isEmpty() && DocumentTableIndexes::IsWriteConflict(error, delegateTableName)){
+			tableName = delegateTableName;
+		}
+	}
+	if (!tableName.isEmpty()){
+		SetLastOperationStatus(OS_CONFLICT);
+		SendWarningMessage(0, QStringLiteral("A concurrent change of the same document in the table '%1' was refused: %2").arg(tableName, error.text()), "Database collection");
+
+		return;
+	}
+
+	SendErrorMessage(0, error.text(), "Database collection");
 }
 
 
