@@ -30,20 +30,25 @@
         <Element ComponentName="ContractInvitationReceived" X="150" Y="1600" Note=""/>
         <Element ComponentName="ContractChangesRequested" X="750" Y="1600" Note=""/>
         <Element ComponentName="ContractSigned" X="1050" Y="1600" Note=""/>
-        <Element ComponentName="ContractDeclined" X="1350" Y="1600" Note=""/>
+        <Element ComponentName="ContractDeclined" X="1300" Y="1600" Note=""/>
         <Element ComponentName="ContractConcluded" X="150" Y="1750" Note=""/>
         <Element ComponentName="ContractCancelled" X="450" Y="1750" Note=""/>
         <Element ComponentName="ContractNoticeGiven" X="750" Y="1750" Note=""/>
         <Element ComponentName="ContractWithdrawn" X="1050" Y="1750" Note=""/>
         <Element ComponentName="ContractPermissionsWithdrawn" X="450" Y="1900" Note=""/>
         <Element ComponentName="ContractPermissionsReceived" X="1050" Y="1900" Note=""/>
-        <Element ComponentName="ContractDocumentsReceived" X="1350" Y="1900" Note=""/>
-        <Element ComponentName="ContractDocumentSharesChanged" X="1650" Y="1900" Note=""/>
-        <Element ComponentName="ContractDocumentSharesRevoked" X="1950" Y="1900" Note=""/>
-        <Element ComponentName="ContractDocumentSharesDeclined" X="2250" Y="1900" Note=""/>
-        <Element ComponentName="ContractSuperseded" X="1350" Y="1900" Note=""/>
-        <Element ComponentName="ContractReminder" X="150" Y="2050" Note=""/>
+        <Element ComponentName="ContractDocumentsReceived" X="150" Y="2200" Note=""/>
+        <Element ComponentName="ContractDocumentSharesChanged" X="450" Y="2200" Note=""/>
+        <Element ComponentName="ContractDocumentSharesRevoked" X="750" Y="2200" Note=""/>
+        <Element ComponentName="ContractDocumentSharesDeclined" X="1050" Y="2200" Note=""/>
+        <Element ComponentName="ContractSuperseded" X="150" Y="1900" Note=""/>
         <Element ComponentName="ObjectTenantContract" X="450" Y="2050" Note=""/>
         <Element ComponentName="ContractTermsOffered" X="750" Y="2050" Note=""/>
+        <Element ComponentName="ContractEndsSoon" X="150" Y="2350" Note=""/>
+        <Element ComponentName="ContractRenewalDeadline" X="450" Y="2350" Note=""/>
+        <Element ComponentName="ContractTermsChanged" X="750" Y="2350" Note=""/>
+        <Element ComponentName="ContractPartyRemoved" X="1050" Y="2350" Note=""/>
+        <Element ComponentName="ContractNoticeRevoked" X="150" Y="2050" Note=""/>
+        <Element ComponentName="ContractRenewalStopped" X="1050" Y="2050" Note=""/>
     </PositionMap>
 </Acf>
