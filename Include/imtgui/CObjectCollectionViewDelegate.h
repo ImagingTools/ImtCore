@@ -17,6 +17,7 @@
 
 // ImtCore includes
 #include <imtbase/CCollectionInfo.h>
+#include <imtbase/IDocumentChangeGenerator.h>
 #include <imtgui/ICollectionViewDelegate.h>
 
 
@@ -63,6 +64,12 @@ public:
 
 	void SetMaxLengthComment(int maxLength);
 	void SetLengthRevisionComment(int maxLength);
+
+	/**
+		Generator for the changes of a document. With it the revision dialog shows the changelog of a revision
+		and compares two revisions.
+	*/
+	void SetDocumentChangeGenerator(imtbase::IDocumentChangeGenerator* documentChangeGeneratorPtr);
 
 	// reimplemented (ICollectionViewDelegate)
 	virtual bool InitializeDelegate(
@@ -192,6 +199,7 @@ protected:
 private:
 	int m_maxLengthComment = 1000;
 	int m_maxLengthRevisionComment = 1000;
+	imtbase::IDocumentChangeGenerator* m_documentChangeGeneratorPtr = nullptr;
 };
 
 

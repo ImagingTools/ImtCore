@@ -44,6 +44,12 @@ public:
 		QString softwareVersion;
 
 		/**
+			Changelog of the revision: the changes of the operation that created it, as JSON.
+			Empty if the revision has no stored changes. Read it with imtbase::COperationChanges::FromJson.
+		*/
+		QByteArray changes;
+
+		/**
 			State of the revision as the backend defines it. Database collections set it for the active
 			revision only; file collections set it when the revision package exists.
 			Do not use it to decide whether the revision's data can be loaded: see isDataAvailable.
