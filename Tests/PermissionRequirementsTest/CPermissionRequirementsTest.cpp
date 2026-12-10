@@ -479,36 +479,46 @@ void CPermissionRequirementsTest::testSpaceAccessPermissionBoundariesIntersectFo
 }
 
 
-void CPermissionRequirementsTest::testRemoteSpaceAccessPreservesAbsentEmptyAndNonemptyBoundaries()
+void CPermissionRequirementsTest::testRemoteSpaceAccessAppliesRequestBoundary()
 {
-	imtgql::IGqlContextUniquePtr contextPtr(new imtgql::CGqlContext);
-	contextPtr->SetPermissionBoundary({s_changeUser});
+	imtgql::CGqlContext* contextPtr = new imtgql::CGqlContext;
+	imtgql::IGqlContextUniquePtr contextOwnerPtr(contextPtr);
 
 	imtgql::CGqlRequest request;
-	request.SetGqlContext(imtgql::IGqlContextSharedPtr::CreateFromUnique(std::move(contextPtr)));
+	request.SetGqlContext(imtgql::IGqlContextSharedPtr::CreateFromUnique(std::move(contextOwnerPtr)));
 
 	CTestRemoteAuthorizationControllerComp controller;
 	sdl::V1_0::imtauth::CSpaceAccessPayload response;
 	response.hasAccess = true;
+	response.permissions.Emplace().FromList(QByteArrayList{s_changeUser, s_viewUsers});
 	controller.SetResponse(response);
 
 	imtauthgql::ISpaceAccessProvider::SpaceAccess access;
+	access.hasPermissionBoundary = true;
+	access.permissionBoundary = {s_viewUsers};
 	QVERIFY(controller.GetSpaceAccess(request, "tenant", imtbase::TT_ORGANIZATION, access));
 	QVERIFY(access.hasAccess);
 	QVERIFY(!access.hasPermissionBoundary);
+	QCOMPARE(access.permissions, (QByteArrayList{s_changeUser, s_viewUsers}));
+	QCOMPARE(
+				imtauthgql::CollectBoundedHeldPermissions(access, {}, request.GetRequestContext()),
+				(QByteArrayList{s_changeUser, s_viewUsers}));
+	QVERIFY(!request.GetRequestContext()->HasPermissionBoundary());
 
-	response.permissionBoundary.Emplace().FromList(QByteArrayList());
-	controller.SetResponse(response);
+	contextPtr->SetPermissionBoundary({});
 	QVERIFY(controller.GetSpaceAccess(request, "tenant", imtbase::TT_ORGANIZATION, access));
-	QVERIFY(access.hasPermissionBoundary);
-	QVERIFY(access.permissionBoundary.isEmpty());
+	QVERIFY(!access.hasPermissionBoundary);
+	QVERIFY(imtauthgql::CollectBoundedHeldPermissions(access, {}, request.GetRequestContext()).isEmpty());
+	QVERIFY(request.GetRequestContext()->HasPermissionBoundary());
+	QVERIFY(request.GetRequestContext()->GetPermissionBoundary().isEmpty());
 
-	response.permissionBoundary.Emplace().FromList(QByteArrayList{s_viewUsers});
-	controller.SetResponse(response);
+	contextPtr->SetPermissionBoundary({s_viewUsers});
 	QVERIFY(controller.GetSpaceAccess(request, "tenant", imtbase::TT_ORGANIZATION, access));
-	QVERIFY(access.hasPermissionBoundary);
-	QCOMPARE(access.permissionBoundary, QByteArrayList{s_viewUsers});
-	QCOMPARE(request.GetRequestContext()->GetPermissionBoundary(), QByteArrayList{s_changeUser});
+	QVERIFY(!access.hasPermissionBoundary);
+	QCOMPARE(
+				imtauthgql::CollectBoundedHeldPermissions(access, {}, request.GetRequestContext()),
+				QByteArrayList{s_viewUsers});
+	QCOMPARE(request.GetRequestContext()->GetPermissionBoundary(), QByteArrayList{s_viewUsers});
 }
 
 
