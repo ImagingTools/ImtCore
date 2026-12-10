@@ -414,9 +414,9 @@ IDocumentShareInfoUniquePtr CDocumentShareManagerComp::GetShare(const QByteArray
 }
 
 
-DocumentShares CDocumentShareManagerComp::GetDocumentShares(const QByteArray& entityId) const
+DocumentShares CDocumentShareManagerComp::GetDocumentShares(const QByteArray& entityId, bool* isReadPtr) const
 {
-	return FindShares("EntityId", entityId);
+	return FindShares("EntityId", entityId, isReadPtr);
 }
 
 

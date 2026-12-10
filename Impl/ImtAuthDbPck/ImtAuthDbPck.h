@@ -17,6 +17,7 @@
 #include <imtauthdb/CTenantDbDelegateComp.h>
 #include <imtauthdb/CTenantMembershipDbDelegateComp.h>
 #include <imtauthdb/CTenantEntityBindingDbDelegateComp.h>
+#include <imtauthdb/CDocumentTenantTransferComp.h>
 #include <imtauthdb/CTenantInvitationDbDelegateComp.h>
 #include <imtauthdb/CDocumentShareDbDelegateComp.h>
 #include <imtauthdb/CContractDbDelegateComp.h>
@@ -60,6 +61,7 @@ typedef imtauthdb::CExternalIdentityDatabaseDelegateComp ExternalIdentityDatabas
 typedef imtauthdb::CTenantDbDelegateComp TenantDatabaseDelegate;
 typedef imtauthdb::CTenantMembershipDbDelegateComp TenantMembershipDatabaseDelegate;
 typedef imtauthdb::CTenantEntityBindingDbDelegateComp TenantEntityBindingDatabaseDelegate;
+typedef imtauthdb::CDocumentTenantTransferComp DocumentTenantTransfer;
 typedef imtauthdb::CTenantInvitationDbDelegateComp TenantInvitationDatabaseDelegate;
 typedef imtauthdb::CDocumentShareDbDelegateComp DocumentShareDatabaseDelegate;
 typedef imtauthdb::CContractDbDelegateComp ContractDatabaseDelegate;

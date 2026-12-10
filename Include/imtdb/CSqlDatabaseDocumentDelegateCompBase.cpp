@@ -1490,6 +1490,16 @@ QString CSqlDatabaseDocumentDelegateCompBase::CreateIncomingShareConditions(cons
 				+ QStringLiteral(R"( AND documentShares."AccessLevel" >= )") + QString::number(tenantFilter.GetMinimumAccessLevel())
 				+ QStringLiteral(R"( AND (documentShares."ValidUntil" IS NULL OR documentShares."ValidUntil" > )") + currentTime + ')';
 
+	// A share works while its owner holds the document: one left by a move gives no access
+	const bool useTenantBindings = m_useTenantEntityBindingsAttrPtr.IsValid() ? *m_useTenantEntityBindingsAttrPtr : true;
+	if (useTenantBindings){
+		retVal += QStringLiteral(R"( AND EXISTS (SELECT 1 FROM %1 shareOwnerBindings WHERE shareOwnerBindings."EntityType" = '%2' AND shareOwnerBindings."EntityId" = documentShares."EntityId" AND shareOwnerBindings."TenantId" = documentShares."OwnerTenantId" AND shareOwnerBindings."TenantType" = %3))")
+					.arg(
+								CreateTenantBindingTableName(),
+								SqlEncode(GetTableName()),
+								QString::number(static_cast<int>(imtbase::TT_ORGANIZATION)));
+	}
+
 	// Who of the organization sees a received document is its own decision: every member, some groups, or the distributors only
 	if (tenantFilter.IsGroupRestrictionEnabled()){
 		QStringList groupConditions;

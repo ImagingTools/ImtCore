@@ -159,6 +159,25 @@ input ResetUserMfaInput {
 	userId: ID!
 }
 
+# A space of data: an organization (Organization) or the personal space of a user (User, tenantId is the ID of the user)
+input GetSpaceAccessInput {
+	tenantId: ID!
+	tenantType: String! # Organization or User
+}
+
+# What the user of the request may do in a space, the product of the request: the own organizations (owner, creator,
+# an active membership) and the own personal space; the superuser any existing space. Contracts give no access here.
+type SpaceAccessPayload {
+	hasAccess: Boolean!
+	# Permissions of the product in the space
+	permissions: [ID]
+	# Permissions inside the organization (the ownership or the membership)
+	organizationPermissions: [ID]
+	# Permissions available to the organization; empty for a personal space
+	tenantPermissions: [ID]
+	errorMessage: String
+}
+
 type Query {
 	Authorization (input: AuthorizationInput): AuthorizationPayload!
 	UserToken (input: AuthorizationInput): AuthorizationPayload!
@@ -167,6 +186,7 @@ type Query {
 	GetSystemUseNotification: SystemUseNotification!
 	GetExternalIdentities: ExternalIdentityList!
 	GetMfaStatus: MfaStatusPayload!
+	GetSpaceAccess (input: GetSpaceAccessInput): SpaceAccessPayload!
 }
 
 type Mutation {

@@ -1441,6 +1441,7 @@ inline imtservergql::CAuthorizationSnapshot::ReadStatus ComputeTenantUser(
 	Get the user as it is seen in the given tenant and product context: the result of
 	AdaptUserForTenant(), or the user itself when nothing had to be adapted.
 	\param adaptedPtr	keeps the adapted copy alive while the returned reference is used.
+	\param isCompletePtr [optional] Cleared when a binding or a contract could not be read; never set.
 */
 inline const imtauth::IUserInfo& GetTenantAdaptedUser(
 				const QByteArray& userId,
@@ -1449,7 +1450,8 @@ inline const imtauth::IUserInfo& GetTenantAdaptedUser(
 				const QByteArray& productId,
 				imtauth::ITenantEntityBindingManager* bindingManager,
 				const imtauth::IDelegatedAccess* delegatedAccess,
-				istd::IChangeableUniquePtr& adaptedPtr)
+				istd::IChangeableUniquePtr& adaptedPtr,
+				bool* isCompletePtr = nullptr)
 {
 	adaptedPtr = AdaptUserForTenant(
 				userId,
@@ -1457,7 +1459,8 @@ inline const imtauth::IUserInfo& GetTenantAdaptedUser(
 				tenantId,
 				productId,
 				bindingManager,
-				delegatedAccess);
+				delegatedAccess,
+				isCompletePtr);
 
 	const imtauth::IUserInfo* adaptedUserPtr = dynamic_cast<const imtauth::IUserInfo*>(adaptedPtr.GetPtr());
 
@@ -1477,6 +1480,7 @@ inline const imtauth::IUserInfo& GetTenantAdaptedUser(
 	what the user actually possesses in the caller's current context (e.g.
 	for building the personal-access-token scope tree or for validating
 	requested token scopes).
+	\param isCompletePtr [optional] Cleared when a binding or a contract could not be read, so a role may be missing or misplaced; never set.
 */
 inline imtauth::IPrincipal::FeatureIds GetEffectiveUserPermissions(
 				const QByteArray& userId,
@@ -1485,13 +1489,14 @@ inline imtauth::IPrincipal::FeatureIds GetEffectiveUserPermissions(
 				const QByteArray& productId,
 				imtauth::ITenantEntityBindingManager* bindingManager,
 				const imtauth::IDelegatedAccess* delegatedAccess,
-				imtauth::IRoleInfoProvider* roleInfoProvider)
+				imtauth::IRoleInfoProvider* roleInfoProvider,
+				bool* isCompletePtr = nullptr)
 {
 	istd::IChangeableUniquePtr adaptedPtr;
 	const imtauth::IUserInfo& effectiveUser = GetTenantAdaptedUser(
-				userId, userInfo, tenantId, productId, bindingManager, delegatedAccess, adaptedPtr);
+				userId, userInfo, tenantId, productId, bindingManager, delegatedAccess, adaptedPtr, isCompletePtr);
 
-	return GetTenantUserPermissions(effectiveUser, tenantId, productId, bindingManager, roleInfoProvider);
+	return GetTenantUserPermissions(effectiveUser, tenantId, productId, bindingManager, roleInfoProvider, isCompletePtr);
 }
 
 
