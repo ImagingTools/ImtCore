@@ -32,6 +32,7 @@ imtbase::IRevisionController::RevisionInfoList CRevisionObjectCollectionComp::Ge
 		info.revision = revisionIt.key();
 		info.comment = revisionIt.value().comment;
 		info.isRevisionAvailable = true;
+		info.isDataAvailable = true;
 
 		retVal.append(info);
 	}
