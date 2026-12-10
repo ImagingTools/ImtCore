@@ -121,35 +121,6 @@ QByteArray CSerializedObjectDbDelegateCompBase::CreateDeleteObjectsQuery(
 }
 
 
-QByteArray CSerializedObjectDbDelegateCompBase::CreateDeleteObjectSetQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const iprm::IParamsSet* /*paramsPtr*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
-QByteArray CSerializedObjectDbDelegateCompBase::CreateRenameObjectQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const QByteArray& /*objectId*/,
-			const QString& /*newObjectName*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
-QByteArray CSerializedObjectDbDelegateCompBase::CreateDescriptionObjectQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const QByteArray& /*objectId*/,
-			const QString& /*description*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
 // protected methods
 
 QString CSerializedObjectDbDelegateCompBase::CreateDependentStatements(const QByteArray& /*objectId*/, const istd::IChangeable* /*objectPtr*/) const
