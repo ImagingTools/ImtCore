@@ -553,7 +553,8 @@ There is no environment variable for the token and nothing to pass to a server a
 A receiver can take the servers of products without tokens, as before server tokens. Its `EnabledParam` (`iprm::IEnableableParam`)
 decides; without the parameter tokens are always needed. Puma and Lisa keep it in their settings, `Server Tokens / Enable server tokens`,
 off by default; their test servers turn it on (`ServerTokensEnabled` of `PumaServerBase`, `DefaultServerTokensEnabled` of `LisaServerBase`).
-The setting is read on every request, so a change works at once.
+The setting is read on every request, so a change works at once. The superuser changes it in the Settings window, page
+`Server`, which asks before it turns the setting on (see [ServerSettings.md](../Administration/ServerSettings.md)).
 
 While it is off, the receiver:
 

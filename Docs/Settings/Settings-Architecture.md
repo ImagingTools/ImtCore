@@ -276,8 +276,12 @@ if (paramId.includes("/")){
 }
 ```
 
-На Apply вызывает `settingsController.saveParam(key)` для каждой изменённой
-страницы. Cancel не делает ничего — язык и тема уже применены.
+На Apply вызывает `settingsController.saveParam(key, changedIds, callback)` для каждой изменённой
+страницы и ждёт ответов. Контроллер страницы с `saveParamData(json, changedIds, callback)` меняет свою модель
+только после ответа сервера; при отказе окно показывает причину (с путём к параметру), оставляет страницу
+изменённой и Apply включённой. Контроллеры только с `saveParam()` работают как раньше. Сервер проверяет весь набор
+до изменения (`IJsonRepresentationValidator`) и применяет его одной группой изменений, см.
+[ServerSettings.md](../Administration/ServerSettings.md). Cancel не делает ничего — язык и тема уже применены.
 
 ### 3.6 Элементы диалога, не являющиеся настройками
 
@@ -371,7 +375,7 @@ web-сборке.
 | C10 | Неизвестный `typeId` → `console.error` и пустое место | [ComposedParamsGui.qml:67](../../Qml/imtgui/Params/ComposedParamsGui.qml#L67) |
 | C11 | Список страниц не прокручивается (`height: contentHeight` внутри `Column`) | [Preference.qml:40-46](../../Qml/imtgui/Settings/Preference.qml#L40-L46) |
 | C12 | 15 живых `property Component` ради карты типов | `SettingsController.qml` |
-| C13 | 395 строк мёртвого кода: `SettingsProvider.qml`, `SettingsObserver.qml` | ссылок нет нигде |
+| C13 | ~~395 строк мёртвого кода: `SettingsProvider.qml`, `SettingsObserver.qml`~~ — удалены | — |
 
 ---
 

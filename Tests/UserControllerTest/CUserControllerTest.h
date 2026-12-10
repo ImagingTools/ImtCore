@@ -76,6 +76,10 @@ private slots:
 	void testRemoveUsers_FailedReadRemovesNoInvitation();
 	void testRemoveUsers_FailedInvitationRemovalIsRefused();
 	void testRemoveUsers_RefusedWhenTheirOrganizationsCannotBeRead();
+
+	// Setup of the first superuser
+	void testSetup_MissingSuperuserIsReportedOnce();
+	void testSetup_RefusedSuperuserCreationIsReported();
 };
 
 

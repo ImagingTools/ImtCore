@@ -209,39 +209,6 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CJobTicketDatabaseDelegateComp::C
 }
 
 
-QByteArray CJobTicketDatabaseDelegateComp::CreateDeleteObjectsQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const imtbase::ICollectionInfo::Ids& objectIds,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	if (objectIds.isEmpty()){
-		return QByteArray();
-	}
-
-	QStringList quotedIds;
-	for (const QByteArray& objectId : objectIds){
-		quotedIds << QStringLiteral("'%1'").arg(objectId);
-	}
-
-	QString query = QString(
-						"DELETE FROM \"JobTickets\" WHERE \"Id\" IN (%1);")
-						.arg(
-							quotedIds.join(", ")
-							);
-
-	return query.toUtf8();
-}
-
-
-QByteArray CJobTicketDatabaseDelegateComp::CreateDeleteObjectSetQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const iprm::IParamsSet* /*paramsPtr*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
 QByteArray CJobTicketDatabaseDelegateComp::CreateUpdateObjectQuery(
 			const imtbase::IObjectCollection& /*collection*/,
 			const QByteArray& objectId,
@@ -339,16 +306,6 @@ QByteArray CJobTicketDatabaseDelegateComp::CreateRenameObjectQuery(
 			.arg(QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs)).toLocal8Bit();
 
 	return retVal;
-}
-
-
-QByteArray CJobTicketDatabaseDelegateComp::CreateDescriptionObjectQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const QByteArray& /*objectId*/,
-			const QString& /*description*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
 }
 
 

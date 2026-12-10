@@ -10,13 +10,15 @@
 #include <QtCore/QMutexLocker>
 
 // ACF includes
+#include <ilog/CMessageContainer.h>
 #include <iprm/CParamsSet.h>
 #include <iprm/CTextParam.h>
 
 // ImtCore includes
 #include <imtbase/CComplexCollectionFilter.h>
-#include <imtauth/CollectionSelection.h>
+#include <imtcol/CObjectIdFilter.h>
 #include <imtauth/ISession.h>
+#include <imtauth/SecurityAudit.h>
 #include <imtauth/imtauth.h>
 
 
@@ -38,9 +40,15 @@ bool CJwtSessionControllerComp::ValidateSession(const QByteArray& sessionId, boo
 	if (!sessionInfoPtr.IsValid()){
 		// Only a session the collection reports as absent is gone; a collection may ignore the filter
 		if (isCheckedPtr != nullptr && m_sessionCollectionCompPtr.IsValid()){
-			bool isRead = false;
-			const QByteArrayList ids = CollectionSelection::SelectIds(*m_sessionCollectionCompPtr, CollectionSelection::ColumnEquals("DocumentId", sessionId), {QByteArrayLiteral("DocumentId")}, &isRead);
-			*isCheckedPtr = isRead && !ids.contains(sessionId);
+			imtcol::CObjectIdFilter objectIdFilter;
+			objectIdFilter.SetObjectIds({sessionId});
+
+			iprm::CParamsSet filterParams;
+			filterParams.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, &objectIdFilter);
+
+			ilog::CMessageContainer readErrors;
+			const imtbase::ICollectionInfo::Ids ids = m_sessionCollectionCompPtr->GetElementIds(0, -1, &filterParams, &readErrors);
+			*isCheckedPtr = readErrors.GetWorstCategory() < istd::IInformationProvider::IC_ERROR && !ids.contains(sessionId);
 		}
 
 		return false;
@@ -171,6 +179,9 @@ bool CJwtSessionControllerComp::RefreshToken(
 								"CJwtSessionControllerComp");
 		if (!RemoveSession(sessionId)){
 			SendWarningMessage(0, QStringLiteral("Unable to remove expired session '%1'").arg(sessionId), "CJwtSessionControllerComp");
+		}
+		else{
+			ReportSessionEnded(*sessionInfoPtr, SessionEndReasons::s_expired);
 		}
 
 		return false;
@@ -486,6 +497,7 @@ bool CJwtSessionControllerComp::ReplayRotatedToken(const QByteArray& refreshToke
 		return false;
 	}
 	SendWarningMessage(0, QStringLiteral("Refresh token reuse: session removed"), "CJwtSessionControllerComp");
+	ReportSessionEnded(*sessionInfoPtr, SessionEndReasons::s_refreshTokenReuse);
 	for (auto iter = m_rotatedTokens.begin(); iter != m_rotatedTokens.end(); ){
 		iter = (iter->sessionId == rotated.sessionId) ? m_rotatedTokens.erase(iter) : std::next(iter);
 	}
@@ -522,6 +534,20 @@ void CJwtSessionControllerComp::RememberRotatedToken(const QByteArray& refreshTo
 QByteArray CJwtSessionControllerComp::GetTokenHash(const QByteArray& refreshToken)
 {
 	return QCryptographicHash::hash(refreshToken, QCryptographicHash::Sha256);
+}
+
+
+void CJwtSessionControllerComp::ReportSessionEnded(const ISession& session, const QString& reason) const
+{
+	// No actor: the server ends the session, not a user
+	ReportSecurityEvent(
+				m_securityAuditLogCompPtr.GetPtr(),
+				SecurityAuditEvents::s_sessionEnded,
+				ISecurityAuditLog::O_SUCCESS,
+				QByteArray(),
+				session.GetUserId(),
+				reason,
+				session.GetProductId());
 }
 
 

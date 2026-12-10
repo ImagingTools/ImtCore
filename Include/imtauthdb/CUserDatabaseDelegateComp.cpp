@@ -3,10 +3,10 @@
 
 
 // ACF includes
-#include <iprm/ITextParam.h>
 #include <iprm/TParamsPtr.h>
 
 // ImtCore includes
+#include <imtbase/imtbase.h>
 #include <imtbase/CComplexCollectionFilterHelper.h>
 #include <imtauth/IUserInfo.h>
 #include <imtauth/IUserGroupFilter.h>
@@ -193,31 +193,15 @@ QByteArray CUserDatabaseDelegateComp::CreateDeleteObjectsQuery(
 }
 
 
-bool CUserDatabaseDelegateComp::CreateObjectFilterQuery(const iprm::IParamsSet& filterParams, QString& filterQuery) const
+bool CUserDatabaseDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
 {
-	iprm::TParamsPtr<iprm::ITextParam> systemIdParamPtr(&filterParams, "SystemId", false);
-	if (systemIdParamPtr.IsValid()){
-		QString systemId = systemIdParamPtr->GetText();
-
-		if (!filterQuery.isEmpty()){
-			filterQuery += " AND ";
-		}
-
-		filterQuery += QStringLiteral(R"((('%1' = '' AND NOT root."Document" ? 'SystemInfos') OR EXISTS (SELECT 1 FROM jsonb_array_elements(root."Document"->'SystemInfos') as s WHERE s->>'SystemId' = '%1')))").arg(SqlEncode(systemId));
-	}
-	else{
-		return BaseClass::CreateObjectFilterQuery(filterParams, filterQuery);
+	if (imtbase::HasParameterOfAnotherType<imtauth::IUserGroupFilter>(filterParams, QByteArrayLiteral("GroupFilter"))
+				|| imtbase::HasParameterOfAnotherType<imtcol::IDocumentIdFilter>(filterParams, s_roleFilterId))
+	{
+		return false;
 	}
 
-	return true;
-}
-
-
-QString CUserDatabaseDelegateComp::CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const
-{
 	const bool isSqlite = IsSQLite();
-
-	QStringList conditions;
 
 	iprm::TParamsPtr<imtauth::IUserGroupFilter> groupFilterParamPtr(&filterParams, QByteArrayLiteral("GroupFilter"), false);
 	if (groupFilterParamPtr.IsValid()){
@@ -242,7 +226,7 @@ QString CUserDatabaseDelegateComp::CreateAdditionalFiltersQuery(const iprm::IPar
 		conditions << CreateProductRolesContainAnyQuery(isSqlite, roleIds);
 	}
 
-	return conditions.join(QStringLiteral(" AND "));
+	return true;
 }
 
 
@@ -443,5 +427,4 @@ QString CUserDatabaseDelegateComp::CreateJsonExtractSql(
 
 
 } // namespace imtauthdb
-
 

@@ -46,8 +46,40 @@ static const inline QByteArray s_secondFactorEnrolled = QByteArrayLiteral("Secon
 /// The second factor was removed by its user or reset by an administrator
 static const inline QByteArray s_secondFactorRemoved = QByteArrayLiteral("SecondFactorRemoved");
 static const inline QByteArray s_recoveryCodesRenewed = QByteArrayLiteral("RecoveryCodesRenewed");
+/// A session ended otherwise than by its own sign-out; the reason is the details, one of SessionEndReasons
+static const inline QByteArray s_sessionEnded = QByteArrayLiteral("SessionEnded");
+/// The server has no superuser yet, so the first one can be created; reported once until it exists
+static const inline QByteArray s_setupRequired = QByteArrayLiteral("SetupRequired");
+/// The superuser was to be created at setup: a refused attempt is a failure (success is UserCreated)
+static const inline QByteArray s_superuserSetup = QByteArrayLiteral("SuperuserSetup");
 
 } // namespace SecurityAuditEvents
+
+
+/**
+	Reasons of SecurityAuditEvents::s_sessionEnded, written as its details.
+*/
+namespace SessionEndReasons
+{
+
+/// The session was not refreshed within its lifetime
+static const inline QString s_expired = QStringLiteral("Expired");
+/// Removed through RemoveSession: by its user from another client, or by the superuser
+static const inline QString s_removed = QStringLiteral("Removed");
+/// A refresh was refused because the password has expired or must be changed
+static const inline QString s_passwordExpired = QStringLiteral("PasswordExpired");
+/// A refresh token was used again after its successor had been used: a copy of it is held by somebody else
+static const inline QString s_refreshTokenReuse = QStringLiteral("RefreshTokenReuse");
+
+} // namespace SessionEndReasons
+
+
+/**
+	Severity of an event: the one it was reported with, otherwise taken from the event and its outcome.
+	A failure is a warning, a success is information, except a lockout and the removal of a second factor, which are
+	warnings, and the reuse of a refresh token, which is critical.
+*/
+ISecurityAuditLog::Severity GetSecurityEventSeverity(const ISecurityAuditLog::Event& event);
 
 
 /**
@@ -60,7 +92,8 @@ inline void ReportSecurityEvent(
 			const QByteArray& actorId,
 			const QByteArray& subjectId,
 			const QString& details = QString(),
-			const QByteArray& productId = QByteArray())
+			const QByteArray& productId = QByteArray(),
+			ISecurityAuditLog::Severity severity = ISecurityAuditLog::S_DEFAULT)
 {
 	if (auditLogPtr == nullptr){
 		return;
@@ -69,6 +102,7 @@ inline void ReportSecurityEvent(
 	ISecurityAuditLog::Event event;
 	event.eventId = eventId;
 	event.outcome = outcome;
+	event.severity = severity;
 	event.actorId = actorId;
 	event.subjectId = subjectId;
 	event.productId = productId;

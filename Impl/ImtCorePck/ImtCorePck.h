@@ -43,6 +43,8 @@
 #include <imtbase/CModelUpdateBridgeComp.h>
 #include <imtbase/CDelegatedUrlParamComp.h>
 #include <imtbase/CTextStoredNumericParamComp.h>
+#include <imtbase/CThreadSafeTextParamComp.h>
+#include <imtbase/CThreadSafeEnableableParamComp.h>
 #include <imtbase/CNumericParamSummaryRepresentationControllerComp.h>
 #include <imtbase/CSelectionParamSummaryRepresentationControllerComp.h>
 #include <imtbase/CComplexCollectionFilter.h>
@@ -114,6 +116,8 @@ typedef icomp::TModelCompWrap<
 typedef ibase::TModelObserverCompWrap<imtbase::CModelUpdateBridgeComp> ModelUpdateBridge;
 typedef icomp::TModelCompWrap<imtbase::CDelegatedUrlParamComp> DelegatedUrlParam;
 typedef icomp::TModelCompWrap<imtbase::CTextStoredNumericParamComp> TextStoredNumericParam;
+typedef icomp::TModelCompWrap<imtbase::CThreadSafeTextParamComp> ThreadSafeTextParam;
+typedef icomp::TModelCompWrap<imtbase::CThreadSafeEnableableParamComp> ThreadSafeEnableableParam;
 typedef imtbase::CSelectionParamSummaryRepresentationControllerComp SelectionParamSummaryRepresentationController;
 typedef icomp::TModelCompWrap<icomp::TMakeComponentWrap<imtbase::CComplexCollectionFilter, imtbase::IComplexCollectionFilter, iser::ISerializable>> ComplexCollectionFilter;
 typedef icomp::TModelCompWrap<icomp::TMakeComponentWrap<imtbase::CCollectionFilter, imtbase::ICollectionFilter, iser::ISerializable>> CollectionFilter;

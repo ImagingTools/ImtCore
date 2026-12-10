@@ -8,6 +8,7 @@
 #include <iprm/TParamsPtr.h>
 
 // ImtCore includes
+#include <imtbase/imtbase.h>
 #include <imtdb/imtdb.h>
 #include <imtcol/IDocumentCollectionFilter.h>
 
@@ -200,8 +201,7 @@ QByteArray CAddressElementDatabaseDelegateComp::CreateDeleteObjectSetQuery(
 			const iprm::IParamsSet* /*paramsPtr*/,
 			const imtbase::IOperationContext* /*operationContextPtr*/) const
 {
-	Q_ASSERT_X(false, __func__, "Delete object set operation is not supported for AddressElements collection");
-
+	// The address elements are not removed as a set; the collection asks for the query to learn that.
 	return QByteArray();
 }
 
@@ -322,14 +322,35 @@ QString CAddressElementDatabaseDelegateComp::GetBaseSelectionQuery() const
 }
 
 
-QString CAddressElementDatabaseDelegateComp::CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const
+bool CAddressElementDatabaseDelegateComp::CreateObjectIdFilterQuery(
+			const imtcol::IObjectIdFilter& objectIdFilter,
+			QString& objectIdFilterQuery,
+			const QString& objectIdExpression) const
 {
-	QString additionalFilterQuery;
+	// The selection names the table with an alias, the count does not, so the column is not qualified by the table name.
+	const QString columnExpression = objectIdExpression.isEmpty() ?
+				QStringLiteral(R"("%1")").arg(*m_objectIdColumnAttrPtr) :
+				objectIdExpression;
 
-	QString documentFilterQuery;
+	return BaseClass::CreateObjectIdFilterQuery(
+				objectIdFilter,
+				objectIdFilterQuery,
+				columnExpression
+	);
+}
+
+
+bool CAddressElementDatabaseDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
+{
+	if (imtbase::HasParameterOfAnotherType<imtcol::IDocumentCollectionFilter>(filterParams, QByteArrayLiteral("State"))
+				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("ParentId")))
+	{
+		return false;
+	}
+
 	iprm::TParamsPtr<imtcol::IDocumentCollectionFilter> documentFilterParamPtr(&filterParams, QByteArrayLiteral("State"));
 	if (!documentFilterParamPtr.IsValid()){
-		documentFilterQuery = QStringLiteral(R"("State" = 'Active')");
+		conditions << QStringLiteral(R"("State" = 'Active')");
 	}
 	else{
 		// Document States
@@ -348,30 +369,25 @@ QString CAddressElementDatabaseDelegateComp::CreateAdditionalFiltersQuery(const 
 		}
 
 		if (!stateConditions.isEmpty()){
-			documentFilterQuery = '(' + stateConditions.join(u" OR ") + ')';
+			conditions << '(' + stateConditions.join(u" OR ") + ')';
 		}
 	}
 
-	QString parentIdFilterQuery;
 	iprm::TParamsPtr<iprm::ITextParam> parentIdFilterParamPtr(&filterParams, QByteArrayLiteral("ParentId"), false);
 	if (parentIdFilterParamPtr.IsValid()){
 		const QString parentId = imtdb::SqlEncode(parentIdFilterParamPtr->GetText());
 		if(parentId.isEmpty()){
-			parentIdFilterQuery = QStringLiteral(R"(AND jsonb_array_length("ParentIds") = 0)");
+			conditions << QStringLiteral(R"(jsonb_array_length("ParentIds") = 0)");
 		}
 		else{
-			parentIdFilterQuery = QStringLiteral(R"(AND "ParentIds"->>(jsonb_array_length("ParentIds") - 1) = '%1')")
+			conditions << QStringLiteral(R"("ParentIds"->>(jsonb_array_length("ParentIds") - 1) = '%1')")
 										.arg(parentId);
 		}
 	}
 
-	additionalFilterQuery += documentFilterQuery;
-	additionalFilterQuery += parentIdFilterQuery;
-
-	return additionalFilterQuery;
+	return true;
 }
 
 
 } // namespace imtgeo
-
 

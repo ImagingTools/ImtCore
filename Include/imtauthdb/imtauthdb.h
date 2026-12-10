@@ -112,7 +112,7 @@
 	
 	<b>Session Management Delegates:</b>
 	\code
-	CUsersSessionsDatabaseDelegateComp (imtdb::CSqlDatabaseDocumentDelegateComp)
+	CUsersSessionsDatabaseDelegateComp (imtdb::CSqlDatabaseObjectDelegateCompBase)
 	├─ Active session tracking
 	├─ Session expiration management
 	├─ Login/logout event logging

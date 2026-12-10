@@ -14,6 +14,29 @@ namespace imtauth
 {
 
 
+ISecurityAuditLog::Severity GetSecurityEventSeverity(const ISecurityAuditLog::Event& event)
+{
+	if (event.severity != ISecurityAuditLog::S_DEFAULT){
+		return event.severity;
+	}
+
+	if (event.eventId == SecurityAuditEvents::s_sessionEnded && event.details == SessionEndReasons::s_refreshTokenReuse){
+		return ISecurityAuditLog::S_CRITICAL;
+	}
+
+	if (event.outcome == ISecurityAuditLog::O_FAILURE){
+		return ISecurityAuditLog::S_WARNING;
+	}
+
+	// Successful, but protective or weakening the protection of an account
+	if (event.eventId == SecurityAuditEvents::s_accountLocked || event.eventId == SecurityAuditEvents::s_secondFactorRemoved){
+		return ISecurityAuditLog::S_WARNING;
+	}
+
+	return ISecurityAuditLog::S_INFO;
+}
+
+
 QList<ISecurityAuditLog::Event> CreateUserChangeAuditEvents(
 			const IUserInfo& previousUser,
 			const QByteArrayList& previousPermissions,

@@ -53,10 +53,6 @@ public:
 				const imtbase::IObjectCollection& collection,
 				const QByteArrayList& objectIds,
 				const imtbase::IOperationContext* operationContextPtr) const override;
-	virtual QByteArray CreateDeleteObjectSetQuery(
-				const imtbase::IObjectCollection& collection,
-				const iprm::IParamsSet* paramsPtr = nullptr,
-				const imtbase::IOperationContext* operationContextPtr = nullptr) const override;
 	virtual QByteArray CreateRenameObjectQuery(
 				const imtbase::IObjectCollection& collection,
 				const QByteArray& objectId,
@@ -86,7 +82,11 @@ protected:
 	virtual idoc::MetaInfoPtr CreateObjectMetaInfo(const QByteArray& typeId) const override;
 	virtual bool SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const override;
 	virtual QString GetCreationTimeColumn() const override;
-	virtual QString CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const override;
+	virtual bool CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const override;
+	virtual bool CreateObjectIdFilterQuery(
+				const imtcol::IObjectIdFilter& objectIdFilter,
+				QString& objectIdFilterQuery,
+				const QString& objectIdExpression = QString()) const override;
 
 private:
 	static QByteArray ExtractUserId(const iprm::IParamsSet* paramsPtr);
@@ -118,3 +118,4 @@ private:
 
 
 } // namespace imtauthdb
+

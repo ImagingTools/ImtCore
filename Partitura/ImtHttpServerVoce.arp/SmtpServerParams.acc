@@ -68,7 +68,7 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
-        <Element Id="ServerAddressParam" PackageId="BasePck" ComponentId="TextParam">
+        <Element Id="ServerAddressParam" PackageId="ImtCorePck" ComponentId="ThreadSafeTextParam">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap/>
             </Data>
@@ -122,7 +122,7 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
-        <Element Id="UsernameParam" PackageId="BasePck" ComponentId="TextParam">
+        <Element Id="UsernameParam" PackageId="ImtCorePck" ComponentId="ThreadSafeTextParam">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap/>
             </Data>
