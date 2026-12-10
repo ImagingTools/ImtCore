@@ -10,6 +10,7 @@
 #include <istd/IPolymorphic.h>
 
 // ImtCore includes
+#include <imtauth/imtauth.h>
 #include <imtbase/TenantType.h>
 #include <imtgql/CGqlRequest.h>
 
@@ -35,6 +36,9 @@ public:
 		QByteArrayList organizationPermissions;
 		/// Permissions available to the organization, the bound of what is held in it; empty for a personal space
 		QByteArrayList tenantPermissions;
+		/// The boundary of the server request that read this access; absent when the request is unbounded
+		bool hasPermissionBoundary = false;
+		QByteArrayList permissionBoundary;
 		/// Why there is no access
 		QString errorMessage;
 	};
@@ -49,6 +53,29 @@ public:
 				imtbase::TenantType tenantType,
 				SpaceAccess& access) const = 0;
 };
+
+
+/**
+	Collect permissions held for an access check, then restrict the expanded set by both request boundaries.
+	Boundary membership is exact: an expanded management permission must itself be in every active boundary.
+*/
+inline QByteArrayList CollectBoundedHeldPermissions(
+			const ISpaceAccessProvider::SpaceAccess& access,
+			const QByteArrayList& applicablePermissions,
+			const imtgql::IGqlContext* gqlContextPtr)
+{
+	QByteArrayList heldPermissions = imtauth::CollectHeldPermissions(access.permissions, access.organizationPermissions, applicablePermissions);
+	if (gqlContextPtr != nullptr && gqlContextPtr->HasPermissionBoundary()){
+		const QByteArrayList boundary = gqlContextPtr->GetPermissionBoundary();
+		heldPermissions.removeIf([&boundary](const QByteArray& permission){ return !boundary.contains(permission); });
+	}
+	if (access.hasPermissionBoundary){
+		const QByteArrayList& boundary = access.permissionBoundary;
+		heldPermissions.removeIf([&boundary](const QByteArray& permission){ return !boundary.contains(permission); });
+	}
+
+	return heldPermissions;
+}
 
 
 } // namespace imtauthgql

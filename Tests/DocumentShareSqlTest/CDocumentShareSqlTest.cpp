@@ -332,22 +332,6 @@ QStringList SelectDevices(const imtauth::ITenantFilterParam& tenantFilter)
 }
 
 
-bool AddDevices(const QStringList& documentIds)
-{
-	if (!Exec(QStringLiteral(R"(DROP TABLE IF EXISTS "Devices")")) || !Exec(QStringLiteral(R"(CREATE TABLE "Devices" ("DocumentId" TEXT NOT NULL))"))){
-		return false;
-	}
-
-	for (const QString& documentId : documentIds){
-		if (!Exec(QStringLiteral(R"(INSERT INTO "Devices" ("DocumentId") VALUES ('%1'))").arg(documentId))){
-			return false;
-		}
-	}
-
-	return true;
-}
-
-
 // The documents in force, each bound to the organization given for it, in a table with the columns a list selects
 bool AddBoundDevices(const QHash<QString, QByteArray>& tenantIds)
 {
@@ -559,7 +543,13 @@ void CDocumentShareSqlTest::testTable_OneShareUnderEachContract()
 
 void CDocumentShareSqlTest::testIncomingFilter_SelectsTheSharesOfTheContractsInForce()
 {
-	QVERIFY(AddDevices({"device-1", "device-2", "device-3", "device-4", "device-5", "device-6"}));
+	QVERIFY(AddBoundDevices({
+				{"device-1", s_ownerId},
+				{"device-2", s_ownerId},
+				{"device-3", s_otherOwnerId},
+				{"device-4", s_ownerId},
+				{"device-5", s_ownerId},
+				{"device-6", s_ownerId}}));
 
 	ShareRow row;
 	row.entityId = "device-1";
@@ -604,7 +594,11 @@ void CDocumentShareSqlTest::testIncomingFilter_SelectsTheSharesOfTheContractsInF
 
 void CDocumentShareSqlTest::testIncomingFilter_FollowsTheDistribution()
 {
-	QVERIFY(AddDevices({"device-1", "device-2", "device-3", "device-4"}));
+	QVERIFY(AddBoundDevices({
+				{"device-1", s_ownerId},
+				{"device-2", s_ownerId},
+				{"device-3", s_ownerId},
+				{"device-4", s_ownerId}}));
 
 	ShareRow row;
 	row.entityId = "device-1";
@@ -644,7 +638,10 @@ void CDocumentShareSqlTest::testIncomingFilter_FollowsTheDistribution()
 
 void CDocumentShareSqlTest::testIncomingFilter_FollowsTheDecisionForTheContract()
 {
-	QVERIFY(AddDevices({"device-1", "device-2", "device-3"}));
+	QVERIFY(AddBoundDevices({
+				{"device-1", s_ownerId},
+				{"device-2", s_ownerId},
+				{"device-3", s_ownerId}}));
 
 	// Two contracts in force; the shares follow the decision of the organization for their contract, one decided for itself
 	ShareRow row;
@@ -681,7 +678,11 @@ void CDocumentShareSqlTest::testIncomingFilter_FollowsTheDecisionForTheContract(
 
 void CDocumentShareSqlTest::testIncomingFilter_SkipsDeclinedExpiredAndLowLevels()
 {
-	QVERIFY(AddDevices({"device-1", "device-2", "device-3", "device-4"}));
+	QVERIFY(AddBoundDevices({
+				{"device-1", s_ownerId},
+				{"device-2", s_ownerId},
+				{"device-3", s_ownerId},
+				{"device-4", s_ownerId}}));
 
 	ShareRow row;
 	row.entityId = "device-1";
@@ -707,6 +708,23 @@ void CDocumentShareSqlTest::testIncomingFilter_SkipsDeclinedExpiredAndLowLevels(
 
 	filter.SetMinimumAccessLevel(imtauth::IDocumentShareInfo::DAL_EDIT);
 	QCOMPARE(SelectDevices(filter), QStringList({"device-4"}));
+}
+
+
+void CDocumentShareSqlTest::testIncomingFilter_ExcludesDocumentsMovedFromTheOwner()
+{
+	QVERIFY(AddBoundDevices({{"device-1", s_ownerId}, {"device-2", s_tenantId}}));
+
+	ShareRow row;
+	row.entityId = "device-1";
+	QVERIFY(InsertShare(row));
+
+	// This old share remains in the table after its document is moved to the receiving organization.
+	row.entityId = "device-2";
+	QVERIFY(InsertShare(row));
+
+	const imtauth::CTenantFilterParam filter = IncomingFilter({imtauth::MakeShareKey(s_ownerId, s_contractId)});
+	QCOMPARE(SelectDevices(filter), QStringList({"device-1"}));
 }
 
 

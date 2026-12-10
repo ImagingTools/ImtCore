@@ -183,6 +183,7 @@ Dialog {
 			return
 		}
 
+		transferDialog.errorText = ""
 		transferDialog.isMoving = true
 		transferDialog.setButtonEnabled(Enums.ok, false)
 		transferDialog.setButtonEnabled(Enums.cancel, false)
@@ -418,15 +419,51 @@ Dialog {
 								clip: true
 								boundsBehavior: Flickable.StopAtBounds
 								model: transferDialog.filteredTargets
+								activeFocusOnTab: transferDialog.targets.length > 0 && !transferDialog.isMoving && !transferDialog.isMoved
+
+								onModelChanged: {
+									let selectedIndex = -1
+									for (let i = 0; i < transferDialog.filteredTargets.length; i++){
+										if (transferDialog.filteredTargets[i].id === transferDialog.selectedTargetId){
+											selectedIndex = i
+											break
+										}
+									}
+
+									targetsList.currentIndex = selectedIndex >= 0 ? selectedIndex : (targetsList.count > 0 ? 0 : -1)
+								}
+
+								Keys.onPressed: {
+									if (targetsList.count === 0){
+										return
+									}
+
+									if (event.key === Qt.Key_Up){
+										targetsList.currentIndex = Math.max(0, targetsList.currentIndex - 1)
+										event.accepted = true
+									}
+									else if (event.key === Qt.Key_Down){
+										targetsList.currentIndex = Math.min(targetsList.count - 1, targetsList.currentIndex + 1)
+										event.accepted = true
+									}
+									else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space)
+										&& targetsList.currentIndex >= 0){
+										transferDialog.selectTarget(transferDialog.filteredTargets[targetsList.currentIndex])
+										event.accepted = true
+									}
+								}
 
 								delegate: Rectangle {
 									id: targetRow
 
 									readonly property bool selected: modelData.id === transferDialog.selectedTargetId
+									readonly property bool focused: ListView.isCurrentItem && targetsList.activeFocus
 
 									width: targetsList.width
 									height: Style.controlHeightL
 									color: targetRow.selected ? Style.selectedColor : (targetRowMouseArea.containsMouse ? Style.hover : "transparent")
+									border.width: targetRow.focused ? 1 : 0
+									border.color: Style.focusRingColor
 
 									MouseArea {
 										id: targetRowMouseArea
@@ -437,6 +474,8 @@ Dialog {
 										cursorShape: Qt.PointingHandCursor
 
 										onClicked: {
+											targetsList.currentIndex = index
+											targetsList.forceActiveFocus()
 											transferDialog.selectTarget(modelData)
 										}
 									}

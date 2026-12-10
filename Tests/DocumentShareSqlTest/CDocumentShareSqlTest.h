@@ -28,6 +28,7 @@ private slots:
 	void testIncomingFilter_FollowsTheDistribution();
 	void testIncomingFilter_FollowsTheDecisionForTheContract();
 	void testIncomingFilter_SkipsDeclinedExpiredAndLowLevels();
+	void testIncomingFilter_ExcludesDocumentsMovedFromTheOwner();
 	void testSetRemoval_TakesTheDocumentsOfTheOrganizationOnly();
 	void testSetRemoval_AppliesTheSelectionWithinTheOrganization();
 	void testSetRemoval_AppliesTheDocumentFilter();

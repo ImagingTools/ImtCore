@@ -62,6 +62,21 @@ namespace imtservergql
 
 // static helpers
 
+[[nodiscard]] static imtauth::DocumentShares SelectSharesByOwner(
+			const imtauth::DocumentShares& shares,
+			const QByteArray& ownerTenantId)
+{
+	imtauth::DocumentShares retVal;
+	for (const imtauth::IDocumentShareInfoSharedPtr& sharePtr : shares){
+		if (sharePtr.IsValid() && sharePtr->GetOwnerTenantId() == ownerTenantId){
+			retVal.append(sharePtr);
+		}
+	}
+
+	return retVal;
+}
+
+
 [[nodiscard]] static QByteArrayList UniqueIds(const QByteArrayList& ids)
 {
 	QByteArrayList retVal;
@@ -2184,6 +2199,7 @@ sdl::V1_0::imtbase::CTransferDocumentsPayload CObjectCollectionControllerCompBas
 
 	const QByteArray userId = gqlContextPtr->GetUserId();
 	const bool isSuperuser = imtauthgql::IsSuperuserRequest(gqlRequest);
+	const bool hasRequestPermissionBoundary = gqlContextPtr->HasPermissionBoundary();
 
 	sdl::V1_0::imtbase::TransferDocumentsRequestArguments arguments = transferDocumentsRequest.GetRequestedArguments();
 	QByteArrayList objectIds;
@@ -2203,14 +2219,22 @@ sdl::V1_0::imtbase::CTransferDocumentsPayload CObjectCollectionControllerCompBas
 	// The documents leave the space of the session; the superuser moves the documents of any space
 	imtbase::TenantType sourceTenantType = imtbase::TT_ORGANIZATION;
 	const QByteArray sourceTenantId = imtgql::GetDataTenantId(*gqlContextPtr, sourceTenantType);
-	if (!isSuperuser && sourceTenantType == imtbase::TT_ORGANIZATION){
-		imtauthgql::ISpaceAccessProvider::SpaceAccess sourceAccess;
+	imtauthgql::ISpaceAccessProvider::SpaceAccess sourceAccess;
+	bool hasSourceAccess = false;
+	if (sourceTenantType == imtbase::TT_ORGANIZATION && (!isSuperuser || hasRequestPermissionBoundary)){
 		if (!m_spaceAccessProviderCompPtr->GetSpaceAccess(gqlRequest, sourceTenantId, sourceTenantType, sourceAccess)){
 			errorMessage = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The access to the organization could not be read. Try again."));
 			return response;
 		}
-
-		if (!sourceAccess.hasAccess || !HoldsSpacePermissions(sourceAccess, {imtauthgql::s_transferDocumentsPermission}, true)){
+		hasSourceAccess = true;
+		if (!sourceAccess.hasAccess){
+			errorMessage = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The user may not transfer documents of the organization"));
+			response.errorMessage = errorMessage;
+			return response;
+		}
+		AddImpliedSpacePermissions(gqlRequest, sourceTenantType, sourceAccess);
+		const bool sourceIsBounded = hasRequestPermissionBoundary || sourceAccess.hasPermissionBoundary;
+		if ((!isSuperuser || sourceIsBounded) && !HoldsSpacePermissions(gqlRequest, sourceAccess, {imtauthgql::s_transferDocumentsPermission}, true)){
 			errorMessage = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The user may not transfer documents of the organization"));
 			response.errorMessage = errorMessage;
 			return response;
@@ -2229,13 +2253,60 @@ sdl::V1_0::imtbase::CTransferDocumentsPayload CObjectCollectionControllerCompBas
 		return response;
 	}
 
+	// An unbounded superuser needs no source-space reload; otherwise the source check is scoped too.
+	if (sourceTenantType == imtbase::TT_ORGANIZATION && !hasSourceAccess && targetAccess.hasPermissionBoundary){
+		if (!m_spaceAccessProviderCompPtr->GetSpaceAccess(gqlRequest, sourceTenantId, sourceTenantType, sourceAccess)){
+			errorMessage = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The access to the organization could not be read. Try again."));
+			return response;
+		}
+		hasSourceAccess = true;
+		if (!sourceAccess.hasAccess){
+			errorMessage = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The user may not transfer documents of the organization"));
+			response.errorMessage = errorMessage;
+			return response;
+		}
+	}
+
+	if (hasSourceAccess && sourceAccess.hasPermissionBoundary){
+		if (!targetAccess.hasPermissionBoundary){
+			targetAccess.permissionBoundary = sourceAccess.permissionBoundary;
+		}
+		else{
+			const QSet<QByteArray> sourceBoundary(sourceAccess.permissionBoundary.cbegin(), sourceAccess.permissionBoundary.cend());
+			targetAccess.permissionBoundary.removeIf([&sourceBoundary](const QByteArray& permission){ return !sourceBoundary.contains(permission); });
+		}
+		targetAccess.hasPermissionBoundary = true;
+	}
+	if (hasSourceAccess && targetAccess.hasPermissionBoundary){
+		if (!sourceAccess.hasPermissionBoundary){
+			sourceAccess.permissionBoundary = targetAccess.permissionBoundary;
+		}
+		else{
+			const QSet<QByteArray> targetBoundary(targetAccess.permissionBoundary.cbegin(), targetAccess.permissionBoundary.cend());
+			sourceAccess.permissionBoundary.removeIf([&targetBoundary](const QByteArray& permission){ return !targetBoundary.contains(permission); });
+		}
+		sourceAccess.hasPermissionBoundary = true;
+	}
+
+	const bool hasTokenBoundary = hasRequestPermissionBoundary || targetAccess.hasPermissionBoundary || (hasSourceAccess && sourceAccess.hasPermissionBoundary);
+	if (hasSourceAccess){
+		AddImpliedSpacePermissions(gqlRequest, sourceTenantType, sourceAccess);
+		const bool sourceIsBounded = hasRequestPermissionBoundary || sourceAccess.hasPermissionBoundary || targetAccess.hasPermissionBoundary;
+		if ((!isSuperuser || sourceIsBounded) && !HoldsSpacePermissions(gqlRequest, sourceAccess, {imtauthgql::s_transferDocumentsPermission}, true)){
+			errorMessage = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The user may not transfer documents of the organization"));
+			response.errorMessage = errorMessage;
+			return response;
+		}
+	}
+
 	// As for any request: what the held permissions imply counts, here within the bound of the target space
 	AddImpliedSpacePermissions(gqlRequest, targetTenantType, targetAccess);
+	const bool mayBypassPermissions = isSuperuser && !hasTokenBoundary;
 
 	const QByteArrayList insertPermissions = m_commandPermissionsCompPtr.IsValid()
 				? m_commandPermissionsCompPtr->GetCommandPermissions(QByteArrayLiteral("InsertNewObject"))
 				: QByteArrayList();
-	if (!isSuperuser && !HoldsSpacePermissions(targetAccess, insertPermissions, targetTenantType == imtbase::TT_ORGANIZATION)){
+	if (!mayBypassPermissions && !HoldsSpacePermissions(gqlRequest, targetAccess, insertPermissions, targetTenantType == imtbase::TT_ORGANIZATION)){
 		errorMessage = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The user may not create documents of this kind in the target space"));
 		response.errorMessage = errorMessage;
 		return response;
@@ -2257,7 +2328,7 @@ sdl::V1_0::imtbase::CTransferDocumentsPayload CObjectCollectionControllerCompBas
 		const imtauth::IDocumentTenantTransfer::DocumentOwner owner = owners.value(objectId);
 		const bool isInSource = owners.contains(objectId) && owner.tenantId == sourceTenantId && owner.tenantType == sourceTenantType;
 		// A document of another space is not told apart from a missing one
-		if (!isSuperuser && !isInSource){
+		if (!mayBypassPermissions && !isInSource){
 			item.reason = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The document is not in this space: it was moved or removed"));
 			items.append(item);
 			continue;
@@ -2272,7 +2343,7 @@ sdl::V1_0::imtbase::CTransferDocumentsPayload CObjectCollectionControllerCompBas
 		item.name = m_objectCollectionCompPtr->GetElementInfo(objectId, imtbase::ICollectionInfo::EIT_NAME).toString();
 
 		QString reason;
-		if (!isSuperuser && owner.createdByUserId != userId){
+		if (!mayBypassPermissions && owner.createdByUserId != userId){
 			item.reason = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "Only the author can transfer the document"));
 		}
 		else if (owner.tenantId == targetTenantId && owner.tenantType == targetTenantType){
@@ -2285,7 +2356,8 @@ sdl::V1_0::imtbase::CTransferDocumentsPayload CObjectCollectionControllerCompBas
 			// Shares that could not be read could not be revoked either
 			bool areSharesRead = true;
 			if (m_documentShareManagerCompPtr.IsValid()){
-				sharesByObject.insert(objectId, m_documentShareManagerCompPtr->GetDocumentShares(objectId, &areSharesRead));
+				const imtauth::DocumentShares shares = m_documentShareManagerCompPtr->GetDocumentShares(objectId, &areSharesRead);
+				sharesByObject.insert(objectId, SelectSharesByOwner(shares, owner.tenantId));
 			}
 
 			if (areSharesRead){
@@ -4492,12 +4564,15 @@ QString CObjectCollectionControllerCompBase::TranslateTransferText(const imtgql:
 
 
 bool CObjectCollectionControllerCompBase::HoldsSpacePermissions(
+			const imtgql::CGqlRequest& gqlRequest,
 			const imtauthgql::ISpaceAccessProvider::SpaceAccess& access,
 			const QByteArrayList& declaredPermissions,
 			bool isOrganization) const
 {
+	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
+	const bool hasRequestBoundary = gqlContextPtr != nullptr && gqlContextPtr->HasPermissionBoundary();
 	if (declaredPermissions.isEmpty()){
-		return true;
+		return !hasRequestBoundary && !access.hasPermissionBoundary;
 	}
 
 	const QByteArrayList applicablePermissions = imtauth::SelectApplicablePermissions(declaredPermissions, isOrganization);
@@ -4505,7 +4580,8 @@ bool CObjectCollectionControllerCompBase::HoldsSpacePermissions(
 		return false;
 	}
 
-	const QByteArrayList heldPermissions = imtauth::CollectHeldPermissions(access.permissions, access.organizationPermissions, applicablePermissions);
+	const QByteArrayList heldPermissions = imtauthgql::CollectBoundedHeldPermissions(access, applicablePermissions, gqlContextPtr);
+
 	if (m_checkPermissionCompPtr.IsValid()){
 		return m_checkPermissionCompPtr->CheckPermission(heldPermissions, applicablePermissions);
 	}
@@ -4527,24 +4603,36 @@ void CObjectCollectionControllerCompBase::AddImpliedSpacePermissions(
 {
 	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
 	imtlic::IProductInfo* productInfoPtr = gqlContextPtr != nullptr ? gqlContextPtr->GetProductInfo() : nullptr;
-	if (productInfoPtr == nullptr){
-		return;
+
+	QByteArrayList permissions = access.permissions;
+	if (productInfoPtr != nullptr){
+		permissions += imtlic::CollectImpliedPermissions(*productInfoPtr, access.permissions);
 	}
 
-	QByteArrayList impliedPermissions = imtlic::CollectImpliedPermissions(*productInfoPtr, access.permissions);
-
-	// Within an organization nothing outside its permission scope is granted
+	// Apply the target space's scope and both request boundaries after expanding permissions.
 	if (tenantType == imtbase::TT_ORGANIZATION){
-		impliedPermissions.removeIf([&access](const QByteArray& permission){
+		permissions.removeIf([&access](const QByteArray& permission){
 			return !imtauth::HasPermission(access.tenantPermissions, permission, false);
 		});
 	}
 
-	for (const QByteArray& permission : std::as_const(impliedPermissions)){
-		if (!access.permissions.contains(permission)){
-			access.permissions.append(permission);
+	if (gqlContextPtr != nullptr && gqlContextPtr->HasPermissionBoundary()){
+		const QByteArrayList requestBoundary = gqlContextPtr->GetPermissionBoundary();
+		const QSet<QByteArray> boundary(requestBoundary.cbegin(), requestBoundary.cend());
+		permissions.removeIf([&boundary](const QByteArray& permission){ return !boundary.contains(permission); });
+	}
+	if (access.hasPermissionBoundary){
+		const QSet<QByteArray> boundary(access.permissionBoundary.cbegin(), access.permissionBoundary.cend());
+		permissions.removeIf([&boundary](const QByteArray& permission){ return !boundary.contains(permission); });
+	}
+
+	QByteArrayList uniquePermissions;
+	for (const QByteArray& permission : std::as_const(permissions)){
+		if (!uniquePermissions.contains(permission)){
+			uniquePermissions.append(permission);
 		}
 	}
+	access.permissions = uniquePermissions;
 }
 
 
@@ -4626,7 +4714,8 @@ void CObjectCollectionControllerCompBase::TransferReadyDocuments(
 			// A share made while the document was moving is revoked as well; one left behind gives no access, its owner no longer holds the document
 			if (m_documentShareManagerCompPtr.IsValid()){
 				bool areSharesRead = true;
-				const imtauth::DocumentShares lateShares = m_documentShareManagerCompPtr->GetDocumentShares(objectId, &areSharesRead);
+				const imtauth::DocumentShares shares = m_documentShareManagerCompPtr->GetDocumentShares(objectId, &areSharesRead);
+				const imtauth::DocumentShares lateShares = SelectSharesByOwner(shares, owners.value(objectId).tenantId);
 				if (!areSharesRead || !RevokeTransferredShares(gqlRequest, lateShares)){
 					SendErrorMessage(0, QStringLiteral("The shares of the moved document '%1' could not be cleaned up").arg(QString::fromUtf8(objectId)), "CObjectCollectionControllerCompBase");
 				}

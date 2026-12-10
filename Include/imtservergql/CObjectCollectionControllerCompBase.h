@@ -425,6 +425,7 @@ protected:
 		Tell whether the access to a space holds one of the declared permissions; nothing declared needs nothing.
 	*/
 	bool HoldsSpacePermissions(
+				const imtgql::CGqlRequest& gqlRequest,
 				const imtauthgql::ISpaceAccessProvider::SpaceAccess& access,
 				const QByteArrayList& declaredPermissions,
 				bool isOrganization) const;

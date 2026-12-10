@@ -102,6 +102,10 @@ bool CRemoteAuthorizationControllerComp::GetSpaceAccess(
 		access.permissions = payload.permissions.HasValue() ? payload.permissions->ToList() : QByteArrayList();
 		access.organizationPermissions = payload.organizationPermissions.HasValue() ? payload.organizationPermissions->ToList() : QByteArrayList();
 		access.tenantPermissions = payload.tenantPermissions.HasValue() ? payload.tenantPermissions->ToList() : QByteArrayList();
+		access.hasPermissionBoundary = payload.permissionBoundary.HasValue();
+		if (access.hasPermissionBoundary){
+			access.permissionBoundary = payload.permissionBoundary->ToList();
+		}
 	}
 	access.errorMessage = payload.errorMessage.HasValue() ? *payload.errorMessage : QString();
 

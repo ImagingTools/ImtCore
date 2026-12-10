@@ -13,12 +13,15 @@
 #include <imtauth/imtauth.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauthgql/imtauthgql.h>
+#include <imtauthgql/ISpaceAccessProvider.h>
+#include <imtauthgql/CRemoteAuthorizationControllerComp.h>
 #include <imtgql/CGqlContext.h>
 #include <imtgql/CGqlRequest.h>
 #include <imtgql/imtgql.h>
 #include <imtlic/CFeatureInfo.h>
 #include <imtlic/CProductInfo.h>
 #include <imtlicgql/imtlicgql.h>
+#include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Authorization.h>
 
 
 namespace
@@ -117,6 +120,28 @@ QByteArrayList CollectImplied(const Requirements& requirements, const QByteArray
 
 	return Sorted(imtlic::CollectImpliedPermissions(productInfo, permissions));
 }
+
+
+class CTestRemoteAuthorizationControllerComp: public imtauthgql::CRemoteAuthorizationControllerComp
+{
+public:
+	void SetResponse(const sdl::V1_0::imtauth::CSpaceAccessPayload& response)
+	{
+		m_response = response;
+	}
+
+protected:
+	virtual sdl::V1_0::imtauth::CSpaceAccessPayload OnGetSpaceAccess(
+				const sdl::V1_0::imtauth::CGetSpaceAccessGqlRequest&,
+				const imtgql::CGqlRequest&,
+				QString&) const override
+	{
+		return m_response;
+	}
+
+private:
+	sdl::V1_0::imtauth::CSpaceAccessPayload m_response;
+};
 
 
 } // anonymous namespace
@@ -390,6 +415,100 @@ void CPermissionRequirementsTest::testTokenBoundaryCannotExpand()
 	QVERIFY(context.GetImpliedPermissions().isEmpty());
 	QVERIFY(imtauthgql::RestrictUserPermissions(context, {s_changeUser}));
 	QVERIFY(context.GetUserInfo()->GetPermissions("Lisa").isEmpty());
+}
+
+
+void CPermissionRequirementsTest::testSpaceAccessPermissionBoundariesApplyAfterExpansion()
+{
+	imtlic::CProductInfo productInfo;
+	SetupProduct(productInfo, {{s_changeUser, {s_viewUsers}}});
+
+	imtauthgql::ISpaceAccessProvider::SpaceAccess access;
+	access.permissions = {s_changeUser};
+	const QByteArrayList impliedPermissions = imtlic::CollectImpliedPermissions(productInfo, access.permissions);
+	access.permissions += impliedPermissions;
+	access.hasPermissionBoundary = true;
+	access.permissionBoundary = {s_viewUsers};
+
+	imtgql::CGqlContext context;
+	context.SetPermissionBoundary({s_viewUsers});
+
+	QCOMPARE(
+				imtauthgql::CollectBoundedHeldPermissions(access, {s_viewUsers}, &context),
+				QByteArrayList{s_viewUsers});
+
+	access.permissionBoundary.clear();
+	QVERIFY(imtauthgql::CollectBoundedHeldPermissions(access, {s_viewUsers}, &context).isEmpty());
+
+	access.hasPermissionBoundary = false;
+	context.SetPermissionBoundary({});
+	QVERIFY(imtauthgql::CollectBoundedHeldPermissions(access, {s_viewUsers}, &context).isEmpty());
+}
+
+
+void CPermissionRequirementsTest::testSpaceAccessPermissionBoundariesIntersectForOrganizationUmbrella()
+{
+	imtauthgql::ISpaceAccessProvider::SpaceAccess access;
+	access.organizationPermissions = {imtauth::s_organizationManagementPermission};
+	access.hasPermissionBoundary = true;
+	access.permissionBoundary = {imtauthgql::s_transferDocumentsPermission};
+
+	imtgql::CGqlContext context;
+	context.SetPermissionBoundary({imtauthgql::s_transferDocumentsPermission});
+
+	QCOMPARE(
+				imtauthgql::CollectBoundedHeldPermissions(access, {imtauthgql::s_transferDocumentsPermission}, &context),
+				QByteArrayList{imtauthgql::s_transferDocumentsPermission});
+
+	context.SetPermissionBoundary({imtauth::s_organizationManagementPermission});
+	QVERIFY(imtauthgql::CollectBoundedHeldPermissions(access, {imtauthgql::s_transferDocumentsPermission}, &context).isEmpty());
+
+	context.SetPermissionBoundary({imtauthgql::s_transferDocumentsPermission});
+	access.permissionBoundary = {imtauth::s_organizationManagementPermission};
+	QVERIFY(imtauthgql::CollectBoundedHeldPermissions(access, {imtauthgql::s_transferDocumentsPermission}, &context).isEmpty());
+
+	access.hasPermissionBoundary = false;
+	QCOMPARE(
+				imtauthgql::CollectBoundedHeldPermissions(access, {imtauthgql::s_transferDocumentsPermission}, &context),
+				QByteArrayList{imtauthgql::s_transferDocumentsPermission});
+
+	imtgql::CGqlContext unboundedContext;
+	QCOMPARE(
+				imtauthgql::CollectBoundedHeldPermissions(access, {imtauthgql::s_transferDocumentsPermission}, &unboundedContext),
+				QByteArrayList{imtauthgql::s_transferDocumentsPermission});
+}
+
+
+void CPermissionRequirementsTest::testRemoteSpaceAccessPreservesAbsentEmptyAndNonemptyBoundaries()
+{
+	imtgql::IGqlContextUniquePtr contextPtr(new imtgql::CGqlContext);
+	contextPtr->SetPermissionBoundary({s_changeUser});
+
+	imtgql::CGqlRequest request;
+	request.SetGqlContext(imtgql::IGqlContextSharedPtr::CreateFromUnique(std::move(contextPtr)));
+
+	CTestRemoteAuthorizationControllerComp controller;
+	sdl::V1_0::imtauth::CSpaceAccessPayload response;
+	response.hasAccess = true;
+	controller.SetResponse(response);
+
+	imtauthgql::ISpaceAccessProvider::SpaceAccess access;
+	QVERIFY(controller.GetSpaceAccess(request, "tenant", imtbase::TT_ORGANIZATION, access));
+	QVERIFY(access.hasAccess);
+	QVERIFY(!access.hasPermissionBoundary);
+
+	response.permissionBoundary.Emplace().FromList(QByteArrayList());
+	controller.SetResponse(response);
+	QVERIFY(controller.GetSpaceAccess(request, "tenant", imtbase::TT_ORGANIZATION, access));
+	QVERIFY(access.hasPermissionBoundary);
+	QVERIFY(access.permissionBoundary.isEmpty());
+
+	response.permissionBoundary.Emplace().FromList(QByteArrayList{s_viewUsers});
+	controller.SetResponse(response);
+	QVERIFY(controller.GetSpaceAccess(request, "tenant", imtbase::TT_ORGANIZATION, access));
+	QVERIFY(access.hasPermissionBoundary);
+	QCOMPARE(access.permissionBoundary, QByteArrayList{s_viewUsers});
+	QCOMPARE(request.GetRequestContext()->GetPermissionBoundary(), QByteArrayList{s_changeUser});
 }
 
 
