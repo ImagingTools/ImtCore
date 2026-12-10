@@ -148,7 +148,7 @@ private:
 	/**
 		Logs a failed statement; a refusal by a unique index of the document revisions is a conflict, see GetLastOperationStatus().
 	*/
-	void ReportExecutionError(const QSqlError& error) const;
+	void ReportExecutionError(const QSqlError& error, const QByteArray& sqlQuery) const;
 	/**
 		Tells whether a selection with \a selectionParamsPtr is made. A selection with the parameter of a set operation
 		IDocumentCollectionFilter::SET_OPERATION_PARAM_ID takes the objects that the operation takes, so it is made only if the

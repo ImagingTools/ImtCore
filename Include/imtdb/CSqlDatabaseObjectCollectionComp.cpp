@@ -997,7 +997,7 @@ bool CSqlDatabaseObjectCollectionComp::ExecuteTransaction(const QByteArray& sqlQ
 			singleQuery = singleQuery.replace('\b', ';');
 			m_dbEngineCompPtr->ExecSqlQuery(singleQuery.toUtf8(), &error);
 			if (error.type() != QSqlError::NoError){
-				ReportExecutionError(error);
+				ReportExecutionError(error, singleQuery.toUtf8());
 
 				qDebug() << "SQL-error: " << singleQuery;
 
@@ -1042,7 +1042,7 @@ bool CSqlDatabaseObjectCollectionComp::ExecuteTransaction(const QByteArray& sqlQ
 	m_dbEngineCompPtr->ExecSqlQuery(sqlQuery, bindValues, &error);
 
 	if (error.type() != QSqlError::NoError){
-		ReportExecutionError(error);
+		ReportExecutionError(error, sqlQuery);
 		qDebug() << "SQL-error: " << sqlQuery;
 
 		if (AreInternalTransactionsEnabled()){
@@ -1072,10 +1072,16 @@ void CSqlDatabaseObjectCollectionComp::SetLastOperationStatus(OperationStatus st
 }
 
 
-void CSqlDatabaseObjectCollectionComp::ReportExecutionError(const QSqlError& error) const
+void CSqlDatabaseObjectCollectionComp::ReportExecutionError(const QSqlError& error, const QByteArray& sqlQuery) const
 {
-	const QString tableName = m_objectDelegateCompPtr.IsValid() ? QString::fromUtf8(m_objectDelegateCompPtr->GetTableName()) : QString();
-	if (!tableName.isEmpty() && DocumentTableIndexes::IsWriteConflict(error, tableName)){
+	QString tableName = DocumentTableIndexes::GetWriteConflictTable(error, QString::fromUtf8(sqlQuery));
+	if (tableName.isEmpty() && m_objectDelegateCompPtr.IsValid()){
+		const QString delegateTableName = QString::fromUtf8(m_objectDelegateCompPtr->GetTableName());
+		if (!delegateTableName.isEmpty() && DocumentTableIndexes::IsWriteConflict(error, delegateTableName)){
+			tableName = delegateTableName;
+		}
+	}
+	if (!tableName.isEmpty()){
 		SetLastOperationStatus(OS_CONFLICT);
 		SendWarningMessage(0, QStringLiteral("A concurrent change of the same document in the table '%1' was refused: %2").arg(tableName, error.text()), "Database collection");
 

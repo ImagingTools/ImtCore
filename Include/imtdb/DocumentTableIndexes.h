@@ -70,6 +70,11 @@ bool EnsureIndexes(
 */
 bool IsWriteConflict(const QSqlError& error, const QString& tableName);
 
+/**
+	Returns the table written by \a sqlQuery whose document index refused the write, or an empty string.
+*/
+QString GetWriteConflictTable(const QSqlError& error, const QString& sqlQuery);
+
 
 } // namespace DocumentTableIndexes
 

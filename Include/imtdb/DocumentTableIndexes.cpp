@@ -3,6 +3,7 @@
 
 
 // Qt includes
+#include <QtCore/QRegularExpression>
 #include <QtSql/QSqlQuery>
 
 // ImtCore includes
@@ -282,6 +283,34 @@ bool IsWriteConflict(const QSqlError& error, const QString& tableName)
 
 	// SQLite names the columns of an index without expressions instead of the index
 	return isSqlite && text.endsWith(QStringLiteral(": %1.DocumentId").arg(tableName));
+}
+
+QString GetWriteConflictTable(const QSqlError& error, const QString& sqlQuery)
+{
+	static const QRegularExpression tableExpression(
+				QStringLiteral(R"sql(^\s*(?:INSERT\s+INTO|UPDATE)\s+(?:(?:"(?:[^"]|"")*"|[^\s."]+)\s*\.\s*)?(?:"((?:[^"]|"")+)"|([^\s(]+)))sql"),
+				QRegularExpression::CaseInsensitiveOption);
+
+	for (const QString& statement : SplitSqlStatements(sqlQuery)){
+		const QRegularExpressionMatch match = tableExpression.match(statement);
+		if (!match.hasMatch()){
+			continue;
+		}
+
+		QString tableName = match.captured(1);
+		if (tableName.isEmpty()){
+			tableName = match.captured(2);
+		}
+		else{
+			tableName.replace(QStringLiteral("\"\""), QStringLiteral("\""));
+		}
+
+		if (IsWriteConflict(error, tableName)){
+			return tableName;
+		}
+	}
+
+	return QString();
 }
 
 

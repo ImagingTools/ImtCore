@@ -24,7 +24,9 @@
 #include <imtcol/CObjectIdFilter.h>
 #include <imtdb/CPostgresXPathExtractorComp.h>
 #include <imtdb/CSqlDatabaseDocumentDelegateComp.h>
+#include <imtdb/CSqlDatabaseObjectCollectionComp.h>
 #include <imtdb/CSqliteXPathExtractorComp.h>
+#include <imtdb/DocumentTableIndexes.h>
 #include <imtdb/IDatabaseEngine.h>
 #include <imtdb/imtdb.h>
 
@@ -188,6 +190,23 @@ public:
 	{
 		EnsureTenantBindingTableExists();
 	}
+
+	bool CreateLastConnectionsTable()
+	{
+		return ExecuteTableScript(QByteArrayLiteral(":/SQL/SQLite/CreateUserLastConnectionsTable.sql"), QStringLiteral("UserLastConnections"));
+	}
+};
+
+
+class CTestSqlCollectionComp: public imtdb::CSqlDatabaseObjectCollectionComp
+{
+public:
+	typedef imtdb::CSqlDatabaseObjectCollectionComp BaseClass;
+
+	I_BEGIN_COMPONENT(CTestSqlCollectionComp);
+	I_END_COMPONENT;
+
+	using imtdb::CSqlDatabaseObjectCollectionComp::ExecuteTransaction;
 };
 
 
@@ -535,6 +554,95 @@ void CDocumentShareSqlTest::cleanup()
 	s_fixturePtr = nullptr;
 	s_enginePtr = nullptr;
 	s_delegatePtr = nullptr;
+}
+
+
+void CDocumentShareSqlTest::testLastConnectionsMigration()
+{
+	if (!IsSqlite()){
+		QSKIP("SQLite migration");
+	}
+
+	QVERIFY(Exec(QStringLiteral(R"(CREATE TABLE "UserConnections" ("Id" TEXT))")));
+	QVERIFY(s_delegatePtr->CreateLastConnectionsTable());
+	QCOMPARE(SelectStrings(QStringLiteral("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('UserConnections', 'UserLastConnections')")),
+				QStringList({QStringLiteral("UserLastConnections")}));
+	QVERIFY(s_delegatePtr->CreateLastConnectionsTable());
+}
+
+
+void CDocumentShareSqlTest::testDocumentWriteConflicts()
+{
+	const QString query = QStringLiteral(
+				R"(UPDATE public."Users" SET "State" = 'InActive'; INSERT INTO public."Users" ("DocumentId") VALUES ('one'); )"
+				R"(UPDATE public."UserGroups" SET "State" = 'InActive'; INSERT INTO public."UserGroups" ("DocumentId") VALUES ('two');)");
+	for (const QString& tableName : {QStringLiteral("Users"), QStringLiteral("UserGroups")}){
+		for (const QString& indexName : {imtdb::DocumentTableIndexes::GetActiveIndexName(tableName),
+										imtdb::DocumentTableIndexes::GetRevisionIndexName(tableName)}){
+			const QSqlError error(QString(), QStringLiteral("duplicate key violates unique constraint \"%1\"").arg(indexName),
+									QSqlError::StatementError, QStringLiteral("23505"));
+			QCOMPARE(imtdb::DocumentTableIndexes::GetWriteConflictTable(error, query), tableName);
+		}
+
+		const QSqlError sqliteError(QString(), QStringLiteral("UNIQUE constraint failed: %1.DocumentId").arg(tableName),
+									QSqlError::StatementError, QStringLiteral("19"));
+		QCOMPARE(imtdb::DocumentTableIndexes::GetWriteConflictTable(sqliteError, query), tableName);
+	}
+
+	const QSqlError unrelatedError(QString(), QStringLiteral("duplicate key violates unique constraint \"UsersLoginKey\""),
+									QSqlError::StatementError, QStringLiteral("23505"));
+	QVERIFY(imtdb::DocumentTableIndexes::GetWriteConflictTable(unrelatedError, query).isEmpty());
+	const QSqlError otherTableError(QString(), QStringLiteral("UNIQUE constraint failed: Roles.DocumentId"),
+									QSqlError::StatementError, QStringLiteral("19"));
+	QVERIFY(imtdb::DocumentTableIndexes::GetWriteConflictTable(otherTableError, query).isEmpty());
+	const QString longTableName(60, QChar('X'));
+	const QString longIndexName = imtdb::DocumentTableIndexes::GetActiveIndexName(longTableName).left(63);
+	const QSqlError longIndexError(QString(), QStringLiteral("duplicate key violates unique constraint \"%1\"").arg(longIndexName),
+									QSqlError::StatementError, QStringLiteral("23505"));
+	QCOMPARE(imtdb::DocumentTableIndexes::GetWriteConflictTable(longIndexError, QStringLiteral("INSERT INTO \"%1\" VALUES (1)").arg(longTableName)), longTableName);
+
+	if (IsSqlite()){
+		QVERIFY(Exec(QStringLiteral(R"(CREATE TABLE "UserGroups" ("DocumentId" TEXT, "State" TEXT))")));
+		QVERIFY(Exec(QStringLiteral(R"(CREATE UNIQUE INDEX "UserGroupsActiveDocumentUniqueIndex" ON "UserGroups" ("DocumentId") WHERE "State" = 'Active')")));
+		QVERIFY(Exec(QStringLiteral(R"(INSERT INTO "UserGroups" VALUES ('one', 'Active'))")));
+		QSqlError error;
+		QVERIFY(!Exec(QStringLiteral(R"(INSERT INTO "UserGroups" VALUES ('one', 'Active'))"), &error));
+		QCOMPARE(imtdb::DocumentTableIndexes::GetWriteConflictTable(error, query), QStringLiteral("UserGroups"));
+	}
+}
+
+
+void CDocumentShareSqlTest::testCrossTableTransactionConflicts()
+{
+	if (!IsSqlite()){
+		QSKIP("SQLite transaction test");
+	}
+
+	for (const QString& tableName : {QStringLiteral("Users"), QStringLiteral("UserGroups")}){
+		QVERIFY(Exec(QStringLiteral(R"(CREATE TABLE "%1" ("DocumentId" TEXT, "State" TEXT))").arg(tableName)));
+		QVERIFY(Exec(QStringLiteral(R"(CREATE UNIQUE INDEX "%1ActiveDocumentUniqueIndex" ON "%1" ("DocumentId") WHERE "State" = 'Active')").arg(tableName)));
+		QVERIFY(Exec(QStringLiteral(R"(INSERT INTO "%1" VALUES ('one', 'Active'))").arg(tableName)));
+	}
+
+	icomp::TSimSharedComponentPtr<CTestSqlCollectionComp> collection;
+	collection->SetRef("DatabaseEngine", s_fixturePtr->engine);
+	collection->SetRef("ObjectDelegate", s_fixturePtr->delegate);
+	collection->InitComponent();
+
+	for (const QString& tableName : {QStringLiteral("Users"), QStringLiteral("UserGroups")}){
+		const QString otherTable = tableName == QStringLiteral("Users") ? QStringLiteral("UserGroups") : QStringLiteral("Users");
+		const QByteArray transaction = QStringLiteral(
+					R"(UPDATE "%1" SET "State" = 'InActive'; INSERT INTO "%2" VALUES ('one', 'Active');)")
+					.arg(otherTable, tableName).toUtf8();
+		QVERIFY(!collection.GetImpl().ExecuteTransaction(transaction));
+		QCOMPARE(collection.GetImpl().GetLastOperationStatus(), imtbase::IObjectCollection::OS_CONFLICT);
+		QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "State" FROM "%1")").arg(otherTable)), QStringList({QStringLiteral("Active")}));
+	}
+
+	QVariantMap values;
+	values.insert(QStringLiteral(":id"), QStringLiteral("one"));
+	QVERIFY(!collection.GetImpl().ExecuteTransaction(QByteArrayLiteral(R"(INSERT INTO "UserGroups" VALUES (:id, 'Active'))"), values));
+	QCOMPARE(collection.GetImpl().GetLastOperationStatus(), imtbase::IObjectCollection::OS_CONFLICT);
 }
 
 

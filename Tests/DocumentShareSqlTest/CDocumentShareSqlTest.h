@@ -23,6 +23,9 @@ private slots:
 	void init();
 	void cleanup();
 
+	void testLastConnectionsMigration();
+	void testDocumentWriteConflicts();
+	void testCrossTableTransactionConflicts();
 	void testTable_OneShareUnderEachContract();
 	void testIncomingFilter_SelectsTheSharesOfTheContractsInForce();
 	void testIncomingFilter_FollowsTheDistribution();
