@@ -459,9 +459,8 @@ Rectangle {
 
 				readOnly: authPageContainer.isAuthenticating;
 				placeHolderText: qsTr("Enter your password");
+				// The show-password button is the field's own: it leaves room for it, so nothing covers the button.
 				echoMode: TextInput.Password;
-				// The page draws its own show-password button next to the field.
-				passwordRevealEnabled: false;
 
 				KeyNavigation.tab: loginTextInput;
 				KeyNavigation.backtab: loginTextInput;
@@ -478,32 +477,6 @@ Rectangle {
 					sourceComponent: Style.textFieldDecorator !==undefined ? Style.textFieldDecorator: emptyDecorator;
 					onLoaded: {
 
-					}
-				}
-
-				ToolButton {
-					id: eyeButton;
-					objectName: "EyeButton"
-
-					anchors.verticalCenter: parent.verticalCenter;
-					anchors.right: parent.right;
-					anchors.rightMargin: 4;
-
-					height: Math.min(24, parent.height - 10);
-					width: height;
-					z: 20
-					enabled: !authPageContainer.isAuthenticating
-
-					iconSource: passwordTextInput.echoMode == TextInput.Password ? "../../../" + Style.getIconPath("Icons/ShownPassword", Icon.State.On, Icon.Mode.Normal) :
-																				   "../../../" + Style.getIconPath("Icons/HiddenPassword", Icon.State.On, Icon.Mode.Normal) ;
-
-					onClicked: {
-						if(passwordTextInput.echoMode == TextInput.Password){
-							passwordTextInput.echoMode = TextInput.Normal;
-						}
-						else if(passwordTextInput.echoMode == TextInput.Normal){
-							passwordTextInput.echoMode = TextInput.Password;
-						}
 					}
 				}
 			}
