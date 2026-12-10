@@ -8,3 +8,6 @@
 
 # The serialization tests compare these files byte for byte with the LF output of the archives.
 Include/imtbase/Test/TestData/*.xml text eol=lf
+
+# Shell scripts of the CI run on Linux runners.
+Build/CI/*.sh text eol=lf

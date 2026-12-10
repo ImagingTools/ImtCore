@@ -8,7 +8,8 @@
 
 
 /**
-	The selection of the documents other organizations shared under their contracts, in a real database:
+	The selection of the documents other organizations shared under their contracts, and the removal of a set of the
+	documents of an organization and the selection of the documents it takes, in a real database:
 	SQLite in memory, and PostgreSQL when TEST_PG_HOST is set (TEST_PG_PORT, TEST_PG_USER, TEST_PG_PASSWORD,
 	TEST_PG_DATABASE, which must end with "_test").
 	The table of the shares has the shape the migration of a product gives it.
@@ -27,4 +28,13 @@ private slots:
 	void testIncomingFilter_FollowsTheDistribution();
 	void testIncomingFilter_FollowsTheDecisionForTheContract();
 	void testIncomingFilter_SkipsDeclinedExpiredAndLowLevels();
+	void testSetRemoval_TakesTheDocumentsOfTheOrganizationOnly();
+	void testSetRemoval_AppliesTheSelectionWithinTheOrganization();
+	void testSetRemoval_AppliesTheDocumentFilter();
+	void testSetRemoval_RefusesFiltersWithoutConditions();
+	void testSetRemoval_TakesTheCheckedDocumentsOnly();
+	void testSetRemoval_KeepsTheSharingScopeOfTheList();
+	void testSetSelection_GivesTheDocumentsTheRemovalTakes();
+	void testSetSelection_RefusesFiltersWithoutConditions();
+	void testSetSelection_ParameterAloneGivesAllDocumentsOfTheState();
 };

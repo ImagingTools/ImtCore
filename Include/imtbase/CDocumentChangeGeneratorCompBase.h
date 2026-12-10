@@ -153,6 +153,11 @@ protected:
 				QString& errorMessage,
 				const iprm::IParamsSet* paramsPtr) override;
 	virtual QString GetOperationDescription(CObjectCollection& documentChangeCollection, const QByteArray& languageId = QByteArray()) override;
+	virtual bool CompareDocumentVersions(
+				const istd::IChangeable& oldDocument,
+				const istd::IChangeable& newDocument,
+				CObjectCollection& documentChangeCollection,
+				QString& errorMessage) override;
 	virtual QString GetKeyNameForOperation(const QByteArray& key, const QByteArray& value) const;
 
 private:

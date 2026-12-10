@@ -105,13 +105,55 @@ void CSecurityAuditTest::testEventLine_Fields()
 	QCOMPARE(object.value("subject").toString(), QString("bob"));
 	QCOMPARE(object.value("product").toString(), QString("Puma"));
 	QCOMPARE(object.value("details").toString(), QString("Password"));
+	QCOMPARE(object.value("severity").toString(), QString("warning"));
 
 	// Empty fields are left out
 	Audit::Event event;
 	event.eventId = "SignOut";
 	const QJsonObject shortObject = QJsonDocument::fromJson(imtauth::CSecurityAuditLogComp::CreateEventLine(event, time)).object();
 	QCOMPARE(shortObject.value("outcome").toString(), QString("success"));
+	QCOMPARE(shortObject.value("severity").toString(), QString("info"));
 	QVERIFY(!shortObject.contains("actor") && !shortObject.contains("details"));
+}
+
+
+void CSecurityAuditTest::testSeverity_FromEventAndOutcome()
+{
+	auto severityOf = [](const QByteArray& eventId, Audit::Outcome outcome, const QString& details = QString(), Audit::Severity severity = Audit::S_DEFAULT){
+		Audit::Event event;
+		event.eventId = eventId;
+		event.outcome = outcome;
+		event.details = details;
+		event.severity = severity;
+
+		return imtauth::GetSecurityEventSeverity(event);
+	};
+
+	namespace Events = imtauth::SecurityAuditEvents;
+	namespace Reasons = imtauth::SessionEndReasons;
+
+	QCOMPARE(severityOf(Events::s_signIn, Audit::O_SUCCESS), Audit::S_INFO);
+	QCOMPARE(severityOf(Events::s_passwordVerification, Audit::O_FAILURE), Audit::S_WARNING);
+	QCOMPARE(severityOf(Events::s_superuserSetup, Audit::O_FAILURE), Audit::S_WARNING);
+
+	// Successful, but protective or weakening an account
+	QCOMPARE(severityOf(Events::s_accountLocked, Audit::O_SUCCESS), Audit::S_WARNING);
+	QCOMPARE(severityOf(Events::s_secondFactorRemoved, Audit::O_SUCCESS), Audit::S_WARNING);
+
+	// The end of a session: ordinary, refused, or a sign of a stolen token
+	QCOMPARE(severityOf(Events::s_sessionEnded, Audit::O_SUCCESS, Reasons::s_expired), Audit::S_INFO);
+	QCOMPARE(severityOf(Events::s_sessionEnded, Audit::O_FAILURE, Reasons::s_removed), Audit::S_WARNING);
+	QCOMPARE(severityOf(Events::s_sessionEnded, Audit::O_SUCCESS, Reasons::s_refreshTokenReuse), Audit::S_CRITICAL);
+
+	// A severity given with the event wins
+	QCOMPARE(severityOf(Events::s_setupRequired, Audit::O_SUCCESS, QString(), Audit::S_WARNING), Audit::S_WARNING);
+	QCOMPARE(severityOf(Events::s_signIn, Audit::O_FAILURE, QString(), Audit::S_CRITICAL), Audit::S_CRITICAL);
+
+	// And is written to the line
+	Audit::Event event = MakeEvent(Events::s_sessionEnded, Reasons::s_refreshTokenReuse);
+	event.outcome = Audit::O_SUCCESS;
+	const QJsonObject object = QJsonDocument::fromJson(imtauth::CSecurityAuditLogComp::CreateEventLine(event, QDateTime::currentDateTimeUtc())).object();
+	QCOMPARE(object.value("severity").toString(), QString("critical"));
 }
 
 
@@ -262,6 +304,21 @@ void CSecurityAuditTest::testOptOut_WritesNothing()
 	static_cast<iprm::IEnableableParam&>(enabled.GetImpl()).SetEnabled(true);
 	audit.ReportSecurityEvent(MakeEvent("SignIn"));
 	QCOMPARE(ReadLines(filePath).size(), 1);
+}
+
+
+void CSecurityAuditTest::testWithoutFile_ReportsToLogOnly()
+{
+	// A composition that sets no path (e.g. a server that only forwards the events to its log)
+	icomp::TSimSharedComponentPtr<imtauth::CSecurityAuditLogComp> auditLog;
+	auditLog->SetIntAttr("MaxFileSize", 10 * 1024 * 1024);
+	auditLog->SetIntAttr("MaxFileCount", 3);
+	auditLog->SetBoolAttr("ForwardToLog", false);
+	auditLog->SetBoolAttr("UseSyslog", false);
+	auditLog->InitComponent();
+
+	const Audit& audit = static_cast<const Audit&>(auditLog.GetImpl());
+	audit.ReportSecurityEvent(MakeEvent("ConfigurationChanged"));
 }
 
 

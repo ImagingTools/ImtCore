@@ -93,8 +93,8 @@ ImtCore integrates with LDAP / Active Directory:
 - `imtauthgql::CLdapAuthorizationControllerComp` — authenticates users against the directory and
   joins them into the user collection on first login.
 - `imtauth::CLdapCredentialControllerComp` — validates directory credentials.
-- `imtauth::CLdapUserCollectionControllerComp` / `CLdapUserCollectionJoinerComp` — synchronize
-  directory accounts into the user collection.
+- `imtauth::CLdapUserCollectionControllerComp` — reads the directory accounts; the authorization controller
+  takes the SID and the e-mail of an account from it.
 - `UserData.systemInfos` (`SystemInfo` in `Users.sdl`) records which identity system each account
   belongs to; roles and groups are assigned locally, so authorization stays under local control
   even for externally managed accounts.

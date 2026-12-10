@@ -11,6 +11,8 @@
 // ImtCore includes
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/ImtCollection.h>
 #include <imtbase/CCollectionFilter.h>
+#include <imtbase/CComplexCollectionFilter.h>
+#include <imtbase/CComplexCollectionFilterHelper.h>
 
 
 namespace imtservergql
@@ -50,6 +52,7 @@ QJsonObject CObjectMetaInfoCollectionControllerComp::GetObjectListFromRequest(co
 
 		iprm::CParamsSet filterParams;
 		imtbase::CCollectionFilter m_filter;
+		imtbase::CComplexCollectionFilter complexFilter;
 		int offset = 0;
 		int count = -1;
 		if (viewParamsGql != nullptr){
@@ -89,7 +92,8 @@ QJsonObject CObjectMetaInfoCollectionControllerComp::GetObjectListFromRequest(co
 				}
 			}
 
-			filterParams.SetEditableParameter("Filter", &m_filter);
+			imtbase::CComplexCollectionFilterHelper::AddCollectionFilter(complexFilter, m_filter);
+			filterParams.SetEditableParameter(QByteArrayLiteral("ComplexFilter"), &complexFilter);
             this->SetAdditionalFilters(gqlRequest, *viewParamsGql, &filterParams);
 		}
 

@@ -1,0 +1,45 @@
+schema {
+	namespace: imtbase
+	version: 1.0
+	query: Query
+	mutation: Mutation
+}
+
+import {
+	"../../imtbase/1.0/ImtBaseTypes.sdl"
+}
+
+# Settings of the server that apply to all users. Only a superuser may read or change them.
+
+input SetServerSettingsInput
+{
+	## ID of a section of GetServerSettings
+	sectionId: ID!
+	## The section as ParamsSet JSON, like the data of its parameter in GetServerSettings
+	data: String!
+}
+
+type SetServerSettingsPayload
+{
+	ok: Boolean
+}
+
+input SendTestMailInput
+{
+	recipient: String!
+}
+
+type SendTestMailPayload
+{
+	ok: Boolean
+}
+
+
+type Mutation {
+	SetServerSettings(input: SetServerSettingsInput): SetServerSettingsPayload!
+	SendTestMail(input: SendTestMailInput): SendTestMailPayload!
+}
+
+type Query {
+	GetServerSettings: ParamsSet!
+}

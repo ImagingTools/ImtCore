@@ -7,6 +7,7 @@
 #include <iprm/TParamsPtr.h>
 
 // ImtCore includes
+#include <imtbase/imtbase.h>
 #include <imtauth/ContractState.h>
 
 
@@ -69,9 +70,15 @@ QString CContractDbDelegateComp::CreateDependentStatements(const QByteArray& obj
 }
 
 
-QString CContractDbDelegateComp::CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const
+bool CContractDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
 {
-	QStringList conditions;
+	if (imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("ProductId"))
+				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("PartyTenantId"))
+				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("ContractStates")))
+	{
+		return false;
+	}
+
 	iprm::TParamsPtr<iprm::ITextParam> productParamPtr(&filterParams, "ProductId", false);
 	if (productParamPtr.IsValid() && !productParamPtr->GetText().isEmpty()){
 		conditions.append(QStringLiteral(R"("ProductId" = %1)").arg(TextLiteral(productParamPtr->GetText())));
@@ -100,15 +107,9 @@ QString CContractDbDelegateComp::CreateAdditionalFiltersQuery(const iprm::IParam
 		}
 	}
 
-	const QString baseFilter = BaseClass::CreateAdditionalFiltersQuery(filterParams);
-	if (!baseFilter.isEmpty()){
-		conditions.append(baseFilter);
-	}
-
-	return conditions.join(QStringLiteral(" AND "));
+	return BaseClass::CreateCustomFilterConditions(filterParams, conditions);
 }
 
 
 } // namespace imtauthdb
-
 

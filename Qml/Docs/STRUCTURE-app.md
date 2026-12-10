@@ -1117,7 +1117,7 @@
 - `isSimpleUserManagement()`
 - `changePassword(userId, oldPassword, newPassword)`
 - `registerUser(userData)`
-- `setLoginData(refreshToken, accessToken, userId, login, systemId, permissions)`
+- `setLoginData(refreshToken, accessToken, userId, login, systemId, permissions, isSuperuser)`
 
 <a id="type-imtauthgui-PermissionsController"></a>
 #### `PermissionsController` · **singleton**
@@ -1216,6 +1216,7 @@
 
 - `getSettings()`
 - `saveParam()`
+- `saveParamData(json, changedIds, callback)`
 
 ### Providers/ — Провайдеры
 
@@ -1313,6 +1314,7 @@
 - `systemId: string`
 - `productId: string`
 - `permissions: var`
+- `isSuperuser: bool`
 - `isTokenGlobal: bool`
 - `modelState: string`
 - `request: GqlSdlRequestSender`
@@ -1327,7 +1329,7 @@
 
 - `getHeaders()`
 - `authorization(loginF, passwordF)`
-- `setLoginData(refreshToken, accessToken, userId, login, systemId, permissions)`
+- `setLoginData(refreshToken, accessToken, userId, login, systemId, permissions, isSuperuser)`
 
 ### Api/ — Сеть и API
 

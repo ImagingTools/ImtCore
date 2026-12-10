@@ -18,6 +18,8 @@ QtObject {
     // The user accepted the system use notification shown before the sign-in
     property bool systemUseNotificationAccepted: false;
     property var permissions: [];
+    // The user is the superuser of the server, told by the server at the sign-in
+    property bool isSuperuser: false;
     property bool isTokenGlobal: true
 
     // Days until the password expires, reported by the last login (0 = no warning)
@@ -53,13 +55,14 @@ QtObject {
         request.send();
     }
 
-    function setLoginData(refreshToken, accessToken, userId, login, systemId, permissions){
+    function setLoginData(refreshToken, accessToken, userId, login, systemId, permissions, isSuperuser){
 		container.refreshToken = refreshToken
 		container.accessToken = accessToken
 		container.userId = userId
 		container.login = login
 		container.systemId = systemId
 		container.permissions = permissions
+		container.isSuperuser = isSuperuser === true
 
         accepted()
 	}
@@ -100,7 +103,7 @@ QtObject {
                     }
 
                     container.passwordExpiresInDays = m_passwordExpiresInDays;
-                    container.setLoginData(m_refreshToken, m_token, m_userId, m_username, m_systemId, m_permissions.split(';'))
+                    container.setLoginData(m_refreshToken, m_token, m_userId, m_username, m_systemId, m_permissions.split(';'), m_isSuperuser)
                 }
             }
         }
