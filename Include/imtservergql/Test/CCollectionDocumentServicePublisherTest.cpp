@@ -120,6 +120,14 @@ public:
 protected:
 	istd::IChangeableUniquePtr CreateObject(const QByteArray& /*typeId*/) const override { return nullptr; }
 	idoc::IUndoManagerUniquePtr CreateUndoManager() const override { return nullptr; }
+	bool OnDocumentCreated(
+				const QByteArray& /*typeId*/,
+				const iprm::IParamsSet* /*initParams*/,
+				istd::IChangeable& /*document*/,
+				QString& /*errorMessage*/) override
+	{
+		return false;
+	}
 };
 
 
