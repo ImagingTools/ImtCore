@@ -35,4 +35,16 @@ private slots:
 	void UpstreamUnauthorizedOfTheSessionIsNotForwardedTest();
 	void UnreachableServiceGivesAGeneralErrorTest();
 	void MissingApiClientGivesAGeneralErrorTest();
+	void FolderSurvivesTheWireTest();
+	void FolderErrorReachesTheCallerTest();
+	void UploadRequestSurvivesTheWireTest();
+	void UploadDescriptorSurvivesTheWireTest();
+	void RequestsEveryFieldOfTheDescriptorTest();
+	void UploadRefusalReachesTheCallerTest();
+	void RenewedTicketSurvivesTheWireTest();
+	void CancelSurvivesTheWireTest();
+	void UploadStateSurvivesTheWireTest();
+	void UploadErrorOfTheServiceIsAnInternalErrorTest();
+	void UnreachableServiceGivesAnInternalErrorTest();
+	void UploadsGoWithTheSessionTest();
 };
