@@ -30,7 +30,7 @@ protected:
 	virtual istd::IChangeableUniquePtr CreateDataObject() const override;
 	virtual bool GetColumns(const istd::IChangeable& object, Columns& columns) const override;
 	virtual QString CreateDependentStatements(const QByteArray& objectId, const istd::IChangeable* objectPtr) const override;
-	virtual QString CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const override;
+	virtual bool CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const override;
 
 private:
 	I_FACT(imtauth::IContractInfo, m_dataFactoryCompPtr);
@@ -39,5 +39,4 @@ private:
 
 
 } // namespace imtauthdb
-
 

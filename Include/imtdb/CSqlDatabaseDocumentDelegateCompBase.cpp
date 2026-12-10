@@ -1957,12 +1957,6 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreateDocumentSetSelection(
 }
 
 
-QString CSqlDatabaseDocumentDelegateCompBase::CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const
-{
-	return QString();
-}
-
-
 bool CSqlDatabaseDocumentDelegateCompBase::CreateTimeFilterQuery(const imtbase::ITimeFilterParam& timeFilter, QString& timeFilterQuery, const QString& timeFieldId) const
 {
 	if (IsSQLite()){

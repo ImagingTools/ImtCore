@@ -187,61 +187,6 @@ QByteArray CUsersSessionsDatabaseDelegateComp::GetObjectTypeId(const QByteArray&
 }
 
 
-QByteArray CUsersSessionsDatabaseDelegateComp::CreateDeleteObjectsQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const imtbase::ICollectionInfo::Ids& objectIds,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	if (objectIds.isEmpty()){
-		return QByteArray();
-	}
-	
-	QStringList quotedIds;
-	for (const QByteArray& objectId : objectIds){
-		quotedIds << QStringLiteral("'%1'").arg(SqlEncode(QString::fromUtf8(objectId)));
-	}
-	
-	QString query = QString(
-						"DELETE FROM \"%1\" WHERE \"%2\" IN (%3);")
-						.arg(
-							QString::fromUtf8(*m_tableNameAttrPtr),
-							QString::fromUtf8(*m_objectIdColumnAttrPtr),
-							quotedIds.join(", ")
-							);
-	
-	return query.toUtf8();
-}
-
-
-QByteArray CUsersSessionsDatabaseDelegateComp::CreateDeleteObjectSetQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const iprm::IParamsSet* /*paramsPtr*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
-QByteArray CUsersSessionsDatabaseDelegateComp::CreateRenameObjectQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const QByteArray& /*objectId*/,
-			const QString& /*newObjectName*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
-QByteArray CUsersSessionsDatabaseDelegateComp::CreateDescriptionObjectQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const QByteArray& /*objectId*/,
-			const QString& /*description*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
 // protected methods
 
 // reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)

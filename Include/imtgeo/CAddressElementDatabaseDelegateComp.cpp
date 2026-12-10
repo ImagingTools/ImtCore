@@ -8,6 +8,7 @@
 #include <iprm/TParamsPtr.h>
 
 // ImtCore includes
+#include <imtbase/imtbase.h>
 #include <imtdb/imtdb.h>
 #include <imtcol/IDocumentCollectionFilter.h>
 
@@ -339,14 +340,17 @@ bool CAddressElementDatabaseDelegateComp::CreateObjectIdFilterQuery(
 }
 
 
-QString CAddressElementDatabaseDelegateComp::CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const
+bool CAddressElementDatabaseDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
 {
-	QString additionalFilterQuery;
+	if (imtbase::HasParameterOfAnotherType<imtcol::IDocumentCollectionFilter>(filterParams, QByteArrayLiteral("State"))
+				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("ParentId")))
+	{
+		return false;
+	}
 
-	QString documentFilterQuery;
 	iprm::TParamsPtr<imtcol::IDocumentCollectionFilter> documentFilterParamPtr(&filterParams, QByteArrayLiteral("State"));
 	if (!documentFilterParamPtr.IsValid()){
-		documentFilterQuery = QStringLiteral(R"("State" = 'Active')");
+		conditions << QStringLiteral(R"("State" = 'Active')");
 	}
 	else{
 		// Document States
@@ -365,30 +369,25 @@ QString CAddressElementDatabaseDelegateComp::CreateAdditionalFiltersQuery(const 
 		}
 
 		if (!stateConditions.isEmpty()){
-			documentFilterQuery = '(' + stateConditions.join(u" OR ") + ')';
+			conditions << '(' + stateConditions.join(u" OR ") + ')';
 		}
 	}
 
-	QString parentIdFilterQuery;
 	iprm::TParamsPtr<iprm::ITextParam> parentIdFilterParamPtr(&filterParams, QByteArrayLiteral("ParentId"), false);
 	if (parentIdFilterParamPtr.IsValid()){
 		const QString parentId = imtdb::SqlEncode(parentIdFilterParamPtr->GetText());
 		if(parentId.isEmpty()){
-			parentIdFilterQuery = QStringLiteral(R"(AND jsonb_array_length("ParentIds") = 0)");
+			conditions << QStringLiteral(R"(jsonb_array_length("ParentIds") = 0)");
 		}
 		else{
-			parentIdFilterQuery = QStringLiteral(R"(AND "ParentIds"->>(jsonb_array_length("ParentIds") - 1) = '%1')")
+			conditions << QStringLiteral(R"("ParentIds"->>(jsonb_array_length("ParentIds") - 1) = '%1')")
 										.arg(parentId);
 		}
 	}
 
-	additionalFilterQuery += documentFilterQuery;
-	additionalFilterQuery += parentIdFilterQuery;
-
-	return additionalFilterQuery;
+	return true;
 }
 
 
 } // namespace imtgeo
-
 

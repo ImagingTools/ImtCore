@@ -7,6 +7,7 @@
 #include <iprm/TParamsPtr.h>
 
 // ImtCore includes
+#include <imtbase/imtbase.h>
 #include <imtauth/ITenantDirectory.h>
 
 
@@ -46,30 +47,37 @@ bool CTenantDirectoryProfileDbDelegateComp::GetColumns(const istd::IChangeable& 
 }
 
 
-QString CTenantDirectoryProfileDbDelegateComp::CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const
+bool CTenantDirectoryProfileDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
 {
+	if (imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, imtauth::s_directorySearchTextParamId)
+				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, imtauth::s_directoryExcludedTenantIdParamId))
+	{
+		return false;
+	}
+
 	iprm::TParamsPtr<iprm::ITextParam> textParamPtr(&filterParams, imtauth::s_directorySearchTextParamId, false);
 	if (!textParamPtr.IsValid()){
-		return BaseClass::CreateAdditionalFiltersQuery(filterParams);
+		return BaseClass::CreateCustomFilterConditions(filterParams, conditions);
 	}
 
 	// The directory is searched by a text only, it is never listed whole
 	const QString text = textParamPtr->GetText().trimmed().toLower();
 	if (text.isEmpty()){
-		return QStringLiteral("1 = 0");
+		conditions << QStringLiteral("1 = 0");
+
+		return true;
 	}
 
-	QStringList conditions = {QStringLiteral(R"("IsListed" = 1)"), ContainsCondition(QStringLiteral("SearchText"), text)};
+	conditions << QStringLiteral(R"("IsListed" = 1)") << ContainsCondition(QStringLiteral("SearchText"), text);
 
 	iprm::TParamsPtr<iprm::ITextParam> excludedParamPtr(&filterParams, imtauth::s_directoryExcludedTenantIdParamId, false);
 	if (excludedParamPtr.IsValid() && !excludedParamPtr->GetText().isEmpty()){
 		conditions << QStringLiteral(R"("TenantId" <> %1)").arg(IdLiteral(excludedParamPtr->GetText().toUtf8()));
 	}
 
-	return conditions.join(QStringLiteral(" AND "));
+	return true;
 }
 
 
 } // namespace imtauthdb
-
 
