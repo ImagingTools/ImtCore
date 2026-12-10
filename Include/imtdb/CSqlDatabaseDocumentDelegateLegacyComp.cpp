@@ -459,6 +459,7 @@ imtbase::IRevisionController::RevisionInfoList CSqlDatabaseDocumentDelegateLegac
 		revisionInfo.softwareVersion = revisionRecord.value(QString::fromUtf8(s_softwareVersionColumn)).toString();
 
 		revisionInfo.isRevisionAvailable = true;
+		revisionInfo.isDataAvailable = true;
 
 		revisionInfoList.push_back(revisionInfo);
 	}

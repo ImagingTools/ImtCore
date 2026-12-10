@@ -628,6 +628,10 @@ imtbase::IRevisionController::RevisionInfoList CSqlDatabaseDocumentDelegateCompB
 			revisionInfo.isRevisionAvailable = (revisionRecord.value(s_stateColumn).toString() == QStringLiteral("Active") || revisionRecord.value(s_stateColumn).toString() == QStringLiteral("Disabled"));
 		}
 
+		// Saving a new revision marks the previous rows inactive, but their payload stays in the table
+		// and GetRevisionData loads it whatever the state.
+		revisionInfo.isDataAvailable = true;
+
 		revisionInfoList.push_back(revisionInfo);
 	}
 
