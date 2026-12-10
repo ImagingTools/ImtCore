@@ -6,6 +6,7 @@
 #include <QtCore/QJsonDocument>
 #include <QtCore/QMap>
 #include <QtCore/QMutex>
+#include <QtCore/QPair>
 #include <QtCore/QTimer>
 
 // ImtCore includes
@@ -103,7 +104,7 @@ protected:
 	/**
 		Stop tracking a document instance (e.g.\ once it has been closed).
 	*/
-	void UntrackDocument(const QByteArray& documentId) const;
+	void UntrackDocument(const QByteArray& workspaceId, const QByteArray& documentId) const;
 	/**
 		Remember that an individual OnDocumentChanged subscription was made for
 		\a documentId by \a workspaceId. Starting from this moment the document is
@@ -169,7 +170,6 @@ private:
 
 	struct TrackedDocument
 	{
-		QByteArray workspaceId;
 		bool hasIndividualSubscription = false; ///< \c true after the first individual OnDocumentChanged subscription for this document.
 		qint64 lastSubscriberSeenSecs = 0; ///< Timestamp (in seconds since epoch) of the last moment an active subscriber was observed.
 		bool hasUndoRedoState = false;
@@ -177,7 +177,7 @@ private:
 	};
 
 	mutable QMutex m_trackedDocumentsMutex;
-	mutable QMap<QByteArray, TrackedDocument> m_trackedDocuments; // documentId -> tracking info
+	mutable QMap<QPair<QByteArray, QByteArray>, TrackedDocument> m_trackedDocuments; // (workspaceId, documentId) -> tracking info
 	QTimer m_closeIdleDocumentsTimer; ///< Periodically closes tracked documents without active subscribers.
 };
 

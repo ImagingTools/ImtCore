@@ -272,8 +272,7 @@ bool CCollectionDocumentServicePublisherComp::OnDocumentUndoRedoChanged(imtdoc::
 	const QByteArray documentId = concreteEventPtr->GetDocumentId();
 	{
 		QMutexLocker locker(&m_trackedDocumentsMutex);
-		TrackedDocument& trackedDocument = m_trackedDocuments[documentId];
-		trackedDocument.workspaceId = concreteEventPtr->GetWorkspaceId();
+		TrackedDocument& trackedDocument = m_trackedDocuments[qMakePair(concreteEventPtr->GetWorkspaceId(), documentId)];
 		trackedDocument.hasUndoRedoState = true;
 		trackedDocument.undoRedoState = cachedState;
 	}
@@ -349,7 +348,7 @@ bool CCollectionDocumentServicePublisherComp::OnDocumentClosed(imtdoc::CEventBas
 
 	PublishRepresentation(sdl::V1_0::imtbase::COnDocumentManagerChangedGqlRequest::GetCommandId(), concreteEventPtr->GetWorkspaceId(), sdlNotification);
 
-	UntrackDocument(concreteEventPtr->GetDocumentId());
+	UntrackDocument(concreteEventPtr->GetWorkspaceId(), concreteEventPtr->GetDocumentId());
 
 	return true;
 }
@@ -437,17 +436,18 @@ void CCollectionDocumentServicePublisherComp::TrackDocument(
 
 	QMutexLocker locker(&m_trackedDocumentsMutex);
 
-	TrackedDocument& trackedDocument = m_trackedDocuments[documentId];
-	trackedDocument.workspaceId = workspaceId;
+	TrackedDocument& trackedDocument = m_trackedDocuments[qMakePair(workspaceId, documentId)];
 	trackedDocument.lastSubscriberSeenSecs = QDateTime::currentSecsSinceEpoch();
 }
 
 
-void CCollectionDocumentServicePublisherComp::UntrackDocument(const QByteArray& documentId) const
+void CCollectionDocumentServicePublisherComp::UntrackDocument(
+			const QByteArray& workspaceId,
+			const QByteArray& documentId) const
 {
 	QMutexLocker locker(&m_trackedDocumentsMutex);
 
-	m_trackedDocuments.remove(documentId);
+	m_trackedDocuments.remove(qMakePair(workspaceId, documentId));
 }
 
 
@@ -461,12 +461,8 @@ void CCollectionDocumentServicePublisherComp::MarkIndividualSubscription(
 
 	QMutexLocker locker(&m_trackedDocumentsMutex);
 
-	auto foundIter = m_trackedDocuments.find(documentId);
+	auto foundIter = m_trackedDocuments.find(qMakePair(workspaceId, documentId));
 	if (foundIter == m_trackedDocuments.end()){
-		return;
-	}
-
-	if (foundIter.value().workspaceId != workspaceId){
 		return;
 	}
 
@@ -590,13 +586,13 @@ void CCollectionDocumentServicePublisherComp::SendCachedUndoRedoNotificationsToS
 		QMutexLocker trackedDocumentsLocker(&m_trackedDocumentsMutex);
 		for (auto it = m_trackedDocuments.constBegin(); it != m_trackedDocuments.constEnd(); ++it){
 			const TrackedDocument& trackedDocument = it.value();
-			if (trackedDocument.workspaceId != workspaceId || !trackedDocument.hasUndoRedoState){
+			if (it.key().first != workspaceId || !trackedDocument.hasUndoRedoState){
 				continue;
 			}
 
 			sdl::V1_0::imtbase::CUndoInfo notification;
 			FillUndoInfoFromCache(
-				it.key(),
+				it.key().second,
 				trackedDocument.undoRedoState.isDirty,
 				trackedDocument.undoRedoState.availableUndoSteps,
 				trackedDocument.undoRedoState.availableRedoSteps,
@@ -670,7 +666,7 @@ void CCollectionDocumentServicePublisherComp::CloseIdleDocuments()
 				continue;
 			}
 
-			if (HasActiveSingleDocumentChangedSubscriberNoLock(it.value().workspaceId, it.key())){
+			if (HasActiveSingleDocumentChangedSubscriberNoLock(it.key().first, it.key().second)){
 				it.value().lastSubscriberSeenSecs = now;
 				++it;
 
@@ -683,7 +679,7 @@ void CCollectionDocumentServicePublisherComp::CloseIdleDocuments()
 				continue;
 			}
 
-			documentsToClose.append(qMakePair(it.value().workspaceId, it.key()));
+			documentsToClose.append(it.key());
 			it = m_trackedDocuments.erase(it);
 		}
 	}
