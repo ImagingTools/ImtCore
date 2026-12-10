@@ -10655,6 +10655,53 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     </message>
 </context>
 <context>
+    <name>ContractMembersPage</name>
+    <message>
+        <source>Accepted by %1 of %2</source>
+        <translation>Angenommen von %1 von %2</translation>
+    </message>
+    <message>
+        <source>%1 users</source>
+        <translation>%1 Benutzer</translation>
+    </message>
+    <message>
+        <source>A user gets the permissions of the contract once the user has accepted its terms.</source>
+        <translation>Ein Benutzer erhält die Berechtigungen des Vertrags, sobald er dessen Bedingungen angenommen hat.</translation>
+    </message>
+    <message>
+        <source>The contract needs no acceptance: the users of the groups get its permissions while it is in force.</source>
+        <translation>Der Vertrag erfordert keine Annahme: Die Benutzer der Gruppen erhalten seine Berechtigungen, solange er gilt.</translation>
+    </message>
+    <message>
+        <source>Remind</source>
+        <translation>Erinnern</translation>
+    </message>
+    <message>
+        <source>The users who have not answered are reminded</source>
+        <translation>Die Benutzer ohne Antwort werden erinnert</translation>
+    </message>
+    <message>
+        <source>User</source>
+        <translation>Benutzer</translation>
+    </message>
+    <message>
+        <source>Groups</source>
+        <translation>Gruppen</translation>
+    </message>
+    <message>
+        <source>Answer</source>
+        <translation>Antwort</translation>
+    </message>
+    <message>
+        <source>Answered</source>
+        <translation>Beantwortet</translation>
+    </message>
+    <message>
+        <source>Reason</source>
+        <translation>Grund</translation>
+    </message>
+</context>
+<context>
     <name>ContractPartiesPage</name>
     <message>
         <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+49"/>
@@ -10740,6 +10787,26 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="-156"/>
         <source>left on %1</source>
         <translation>ausgeschieden am %1</translation>
+    </message>
+    <message>
+        <source>(group)</source>
+        <translation>(Gruppe)</translation>
+    </message>
+    <message>
+        <source>Agrees by the answers of its users</source>
+        <translation>Stimmt über die Antworten ihrer Benutzer zu</translation>
+    </message>
+    <message>
+        <source>A contract of the organization with its own groups: the organization signs it alone, the users of the groups accept its terms each for themselves.</source>
+        <translation>Ein Vertrag der Organisation mit ihren eigenen Gruppen: Die Organisation unterzeichnet ihn allein, die Benutzer der Gruppen nehmen seine Bedingungen jeder für sich an.</translation>
+    </message>
+    <message>
+        <source>Add the other organizations of the contract: a partner from the address book, or, once the draft is saved, any organization by its connection code. Or bind groups of your organization.</source>
+        <translation>Fügen Sie die anderen Organisationen des Vertrags hinzu: einen Partner aus dem Adressbuch oder, sobald der Entwurf gespeichert ist, eine beliebige Organisation über ihren Verbindungscode. Oder binden Sie Gruppen Ihrer Organisation.</translation>
+    </message>
+    <message>
+        <source>Groups...</source>
+        <translation>Gruppen...</translation>
     </message>
 </context>
 <context>
@@ -10939,6 +11006,22 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+1"/>
         <source>A party leaves this long after its notice; 0: at once</source>
         <translation>So lange nach der Kündigung scheidet eine Partei aus; 0: sofort</translation>
+    </message>
+    <message>
+        <source>Each user accepts the terms</source>
+        <translation>Jeder Benutzer nimmt die Bedingungen an</translation>
+    </message>
+    <message>
+        <source>A user of the groups gets the permissions of the contract once the user has accepted its terms</source>
+        <translation>Ein Benutzer der Gruppen erhält die Berechtigungen des Vertrags, sobald er dessen Bedingungen angenommen hat</translation>
+    </message>
+    <message>
+        <source>Transition period</source>
+        <translation>Übergangszeit</translation>
+    </message>
+    <message>
+        <source>A user who accepted the contract this one replaces keeps it this long while not answering</source>
+        <translation>Ein Benutzer, der den hierdurch ersetzten Vertrag angenommen hat, behält ihn so lange, bis er antwortet</translation>
     </message>
 </context>
 <context>
@@ -11781,6 +11864,26 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+0"/>
         <source>%1 groups</source>
         <translation>%1 Gruppen</translation>
+    </message>
+    <message>
+        <source>Not answered</source>
+        <translation>Keine Antwort</translation>
+    </message>
+    <message>
+        <source>Accepted</source>
+        <translation>Angenommen</translation>
+    </message>
+    <message>
+        <source>Not answered, keeps the replaced contract</source>
+        <translation>Keine Antwort, behält den ersetzten Vertrag</translation>
+    </message>
+    <message>
+        <source>Terms accepted by a user</source>
+        <translation>Bedingungen von einem Benutzer angenommen</translation>
+    </message>
+    <message>
+        <source>Terms declined by a user</source>
+        <translation>Bedingungen von einem Benutzer abgelehnt</translation>
     </message>
 </context>
 <context>
@@ -12988,6 +13091,50 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     <message>
         <source>Optional free-form terms metadata</source>
         <translation type="vanished">Optionale Freitext-Metadaten zu den Bedingungen</translation>
+    </message>
+    <message>
+        <source>Your group is a party of the contract. Read the terms and accept them: you get the permissions of the contract once you accept.</source>
+        <translation>Ihre Gruppe ist Partei des Vertrags. Lesen Sie die Bedingungen und nehmen Sie sie an: Die Berechtigungen des Vertrags erhalten Sie nach der Annahme.</translation>
+    </message>
+    <message>
+        <source>The contract replaces one you accepted, which still holds for you until the transition period ends. Read the new terms and accept them.</source>
+        <translation>Der Vertrag ersetzt einen von Ihnen angenommenen, der für Sie bis zum Ende der Übergangszeit gilt. Lesen Sie die neuen Bedingungen und nehmen Sie sie an.</translation>
+    </message>
+    <message>
+        <source>You accepted the terms: the permissions of the contract are yours while it is in force.</source>
+        <translation>Sie haben die Bedingungen angenommen: Die Berechtigungen des Vertrags gehören Ihnen, solange er gilt.</translation>
+    </message>
+    <message>
+        <source>You declined the terms: you have no permissions of the contract. You may still accept them.</source>
+        <translation>Sie haben die Bedingungen abgelehnt: Sie haben keine Berechtigungen des Vertrags. Sie können sie noch annehmen.</translation>
+    </message>
+    <message>
+        <source>Your answer was saved</source>
+        <translation>Ihre Antwort wurde gespeichert</translation>
+    </message>
+    <message>
+        <source>The users who have not answered were reminded</source>
+        <translation>Die Benutzer ohne Antwort wurden erinnert</translation>
+    </message>
+    <message>
+        <source>Accept the terms</source>
+        <translation>Bedingungen annehmen</translation>
+    </message>
+    <message>
+        <source>Without the terms you have no permissions of the contract. The organization sees your reason.</source>
+        <translation>Ohne die Bedingungen haben Sie keine Berechtigungen des Vertrags. Die Organisation sieht Ihren Grund.</translation>
+    </message>
+    <message>
+        <source>Users of the groups</source>
+        <translation>Benutzer der Gruppen</translation>
+    </message>
+    <message>
+        <source>Groups bound by the contract</source>
+        <translation>Durch den Vertrag gebundene Gruppen</translation>
+    </message>
+    <message>
+        <source>Decline the terms</source>
+        <translation>Bedingungen ablehnen</translation>
     </message>
 </context>
 <context>
@@ -21767,6 +21914,22 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <source>Terminate</source>
         <translation type="vanished">Beenden</translation>
     </message>
+    <message>
+        <source>The contracts of the organization with your groups: you get their permissions once you accept their terms.</source>
+        <translation>Die Verträge der Organisation mit Ihren Gruppen: Ihre Berechtigungen erhalten Sie, sobald Sie die Bedingungen annehmen.</translation>
+    </message>
+    <message>
+        <source>No contract binds your groups</source>
+        <translation>Kein Vertrag bindet Ihre Gruppen</translation>
+    </message>
+    <message>
+        <source>your acceptance is awaited</source>
+        <translation>Ihre Annahme wird erwartet</translation>
+    </message>
+    <message>
+        <source>you declined the terms</source>
+        <translation>Sie haben die Bedingungen abgelehnt</translation>
+    </message>
 </context>
 <context>
     <name>TenantCrossOrgGrantsPage</name>
@@ -22618,6 +22781,10 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <location line="-205"/>
         <source>Received permissions</source>
         <translation>Erhaltene Berechtigungen</translation>
+    </message>
+    <message>
+        <source>My contracts</source>
+        <translation>Meine Verträge</translation>
     </message>
 </context>
 <context>

@@ -10827,6 +10827,53 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
 </context>
 <context>
+    <name>ContractMembersPage</name>
+    <message>
+        <source>Accepted by %1 of %2</source>
+        <translation>Приняли %1 из %2</translation>
+    </message>
+    <message>
+        <source>%1 users</source>
+        <translation>Пользователей: %1</translation>
+    </message>
+    <message>
+        <source>A user gets the permissions of the contract once the user has accepted its terms.</source>
+        <translation>Пользователь получает права по контракту, когда примет его условия.</translation>
+    </message>
+    <message>
+        <source>The contract needs no acceptance: the users of the groups get its permissions while it is in force.</source>
+        <translation>Контракт не требует принятия: пользователи групп получают права по нему, пока он действует.</translation>
+    </message>
+    <message>
+        <source>Remind</source>
+        <translation>Напомнить</translation>
+    </message>
+    <message>
+        <source>The users who have not answered are reminded</source>
+        <translation>Пользователям, которые не ответили, будет отправлено напоминание</translation>
+    </message>
+    <message>
+        <source>User</source>
+        <translation>Пользователь</translation>
+    </message>
+    <message>
+        <source>Groups</source>
+        <translation>Группы</translation>
+    </message>
+    <message>
+        <source>Answer</source>
+        <translation>Ответ</translation>
+    </message>
+    <message>
+        <source>Answered</source>
+        <translation>Дата ответа</translation>
+    </message>
+    <message>
+        <source>Reason</source>
+        <translation>Причина</translation>
+    </message>
+</context>
+<context>
     <name>ContractPartiesPage</name>
     <message>
         <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+49"/>
@@ -10912,6 +10959,26 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="-156"/>
         <source>left on %1</source>
         <translation>вышла %1</translation>
+    </message>
+    <message>
+        <source>(group)</source>
+        <translation>(группа)</translation>
+    </message>
+    <message>
+        <source>Agrees by the answers of its users</source>
+        <translation>Согласие — по ответам её пользователей</translation>
+    </message>
+    <message>
+        <source>A contract of the organization with its own groups: the organization signs it alone, the users of the groups accept its terms each for themselves.</source>
+        <translation>Контракт организации с её собственными группами: организация подписывает его одна, пользователи групп принимают условия каждый за себя.</translation>
+    </message>
+    <message>
+        <source>Add the other organizations of the contract: a partner from the address book, or, once the draft is saved, any organization by its connection code. Or bind groups of your organization.</source>
+        <translation>Добавьте другие организации контракта: партнёра из адресной книги или, после сохранения черновика, любую организацию по её коду подключения. Или свяжите контрактом группы своей организации.</translation>
+    </message>
+    <message>
+        <source>Groups...</source>
+        <translation>Группы...</translation>
     </message>
 </context>
 <context>
@@ -11111,6 +11178,22 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+1"/>
         <source>A party leaves this long after its notice; 0: at once</source>
         <translation>Через столько дней после уведомления сторона выходит; 0 — сразу</translation>
+    </message>
+    <message>
+        <source>Each user accepts the terms</source>
+        <translation>Каждый пользователь принимает условия</translation>
+    </message>
+    <message>
+        <source>A user of the groups gets the permissions of the contract once the user has accepted its terms</source>
+        <translation>Пользователь группы получает права по контракту, когда примет его условия</translation>
+    </message>
+    <message>
+        <source>Transition period</source>
+        <translation>Переходный период</translation>
+    </message>
+    <message>
+        <source>A user who accepted the contract this one replaces keeps it this long while not answering</source>
+        <translation>Пользователь, принявший заменяемый контракт, сохраняет его на этот срок, пока не ответит</translation>
     </message>
 </context>
 <context>
@@ -11953,6 +12036,26 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+0"/>
         <source>%1 groups</source>
         <translation>Групп: %1</translation>
+    </message>
+    <message>
+        <source>Not answered</source>
+        <translation>Нет ответа</translation>
+    </message>
+    <message>
+        <source>Accepted</source>
+        <translation>Принял</translation>
+    </message>
+    <message>
+        <source>Not answered, keeps the replaced contract</source>
+        <translation>Нет ответа, действует заменённый контракт</translation>
+    </message>
+    <message>
+        <source>Terms accepted by a user</source>
+        <translation>Пользователь принял условия</translation>
+    </message>
+    <message>
+        <source>Terms declined by a user</source>
+        <translation>Пользователь отказался от условий</translation>
     </message>
 </context>
 <context>
@@ -13161,6 +13264,50 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     <message>
         <source>Optional free-form terms metadata</source>
         <translation type="vanished">Необязательные условия в свободной форме</translation>
+    </message>
+    <message>
+        <source>Your group is a party of the contract. Read the terms and accept them: you get the permissions of the contract once you accept.</source>
+        <translation>Ваша группа — сторона контракта. Прочитайте условия и примите их: права по контракту вы получите после принятия.</translation>
+    </message>
+    <message>
+        <source>The contract replaces one you accepted, which still holds for you until the transition period ends. Read the new terms and accept them.</source>
+        <translation>Контракт заменяет принятый вами, который действует для вас до конца переходного периода. Прочитайте новые условия и примите их.</translation>
+    </message>
+    <message>
+        <source>You accepted the terms: the permissions of the contract are yours while it is in force.</source>
+        <translation>Вы приняли условия: права по контракту ваши, пока он действует.</translation>
+    </message>
+    <message>
+        <source>You declined the terms: you have no permissions of the contract. You may still accept them.</source>
+        <translation>Вы отказались от условий: прав по контракту у вас нет. Вы ещё можете их принять.</translation>
+    </message>
+    <message>
+        <source>Your answer was saved</source>
+        <translation>Ваш ответ сохранён</translation>
+    </message>
+    <message>
+        <source>The users who have not answered were reminded</source>
+        <translation>Пользователям, которые не ответили, отправлено напоминание</translation>
+    </message>
+    <message>
+        <source>Accept the terms</source>
+        <translation>Принять условия</translation>
+    </message>
+    <message>
+        <source>Without the terms you have no permissions of the contract. The organization sees your reason.</source>
+        <translation>Без принятия условий у вас нет прав по контракту. Организация увидит вашу причину.</translation>
+    </message>
+    <message>
+        <source>Users of the groups</source>
+        <translation>Пользователи групп</translation>
+    </message>
+    <message>
+        <source>Groups bound by the contract</source>
+        <translation>Группы, связанные контрактом</translation>
+    </message>
+    <message>
+        <source>Decline the terms</source>
+        <translation>Отказаться от условий</translation>
     </message>
 </context>
 <context>
@@ -22248,6 +22395,22 @@ ID входных данных: </translation>
         <source>Terminate</source>
         <translation type="vanished">Расторгнуть</translation>
     </message>
+    <message>
+        <source>The contracts of the organization with your groups: you get their permissions once you accept their terms.</source>
+        <translation>Контракты организации с вашими группами: права по ним вы получаете после принятия условий.</translation>
+    </message>
+    <message>
+        <source>No contract binds your groups</source>
+        <translation>Ваши группы не связаны ни одним контрактом</translation>
+    </message>
+    <message>
+        <source>your acceptance is awaited</source>
+        <translation>ожидается ваше принятие</translation>
+    </message>
+    <message>
+        <source>you declined the terms</source>
+        <translation>вы отказались от условий</translation>
+    </message>
 </context>
 <context>
     <name>TenantCrossOrgGrantsPage</name>
@@ -23103,6 +23266,10 @@ ID входных данных: </translation>
         <location line="-205"/>
         <source>Received permissions</source>
         <translation>Полученные права</translation>
+    </message>
+    <message>
+        <source>My contracts</source>
+        <translation>Мои контракты</translation>
     </message>
 </context>
 <context>

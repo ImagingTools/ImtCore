@@ -12,6 +12,7 @@ import imtauthgui 1.0
  *
  * The contracts the organization takes part in. A row opens the card of the contract in ContractDialog,
  * the create command opens an empty one. The contracts that wait for an answer of the organization come first.
+ * With isMemberList it lists the internal contracts binding the groups of the user, the ones to accept first.
  */
 SimpleCollectionPage {
 	id: contractsPage
@@ -19,8 +20,14 @@ SimpleCollectionPage {
 	entityName: qsTr("Contract")
 	entityNamePlural: qsTr("Contracts")
 	createButtonText: qsTr("+ New contract")
-	descriptionText: qsTr("The agreements of the organization with other organizations: the parties, their roles, the permissions they give each other and the documents.")
-	emptyText: qsTr("No contracts")
+	descriptionText: contractsPage.isMemberList
+		? qsTr("The contracts of the organization with your groups: you get their permissions once you accept their terms.")
+		: qsTr("The agreements of the organization with other organizations: the parties, their roles, the permissions they give each other and the documents.")
+	emptyText: contractsPage.isMemberList ? qsTr("No contract binds your groups") : qsTr("No contracts")
+	showCreateButton: !contractsPage.isMemberList
+
+	// The contracts of the user as a member of the groups, not those of the organization
+	property bool isMemberList: false
 
 	// The transport of the contracts (ContractsApiClient)
 	property var contractsApiClient: null
@@ -30,7 +37,8 @@ SimpleCollectionPage {
 	readonly property string __tenantId: contractsPage.model && contractsPage.model.m_id ? String(contractsPage.model.m_id) : ""
 
 	createPermissionIds: ["/OrganizationManagement/Contracts/Edit"]
-	editPermissionIds: ["/OrganizationManagement/Contracts/View"]
+	// A member reads the contracts of its groups with the organization open to it
+	editPermissionIds: contractsPage.isMemberList ? ["/OrganizationManagement/View"] : ["/OrganizationManagement/Contracts/View"]
 	deletePermissionIds: ["/OrganizationManagement/Contracts/Edit"]
 
 	// The product is shown only when the list has contracts of other products, read only
@@ -63,7 +71,11 @@ SimpleCollectionPage {
 		repeat: false
 
 		onTriggered: {
-			if (contractsPage.contractsApiClient && contractsPage.__tenantId !== "")
+			if (!contractsPage.contractsApiClient || contractsPage.__tenantId === "")
+				return
+			if (contractsPage.isMemberList)
+				contractsPage.contractsApiClient.fetchMemberContracts(contractsPage.__tenantId)
+			else
 				contractsPage.contractsApiClient.fetchContracts(contractsPage.__tenantId)
 		}
 	}
@@ -104,6 +116,10 @@ SimpleCollectionPage {
 		else if (contract.partyState === "Reviewing" && contract.initiatorTenantId !== contractsPage.__tenantId
 				 && (contract.state === "Negotiation" || contract.state === "Signing"))
 			row.stateText = row.stateText + " · " + qsTr("your answer is awaited")
+		if (contract.memberState === "Pending" || contract.memberState === "Transition")
+			row.stateText = row.stateText + " · " + qsTr("your acceptance is awaited")
+		else if (contract.memberState === "Declined")
+			row.stateText = row.stateText + " · " + qsTr("you declined the terms")
 		if (contract.isTerminating)
 			row.stateText = row.stateText + " · " + qsTr("terminating")
 		else if (contract.isExpiring)
@@ -111,33 +127,45 @@ SimpleCollectionPage {
 		// A closed contract shows the day it ended
 		row.period = ContractTexts.periodText(contract.effectiveStart, contract.effectiveStart ? (contract.endedAt || contract.periodEnd) : contract.periodEnd)
 		row.isWaiting = contract.isMyTurnToSign === true || contract.isChangesRequested === true
+			|| contract.memberState === "Pending" || contract.memberState === "Transition"
 		return row
+	}
+
+	// The rows of the contracts read; the ones waiting for an answer come first
+	function __showContracts(contracts) {
+		var waiting = []
+		var others = []
+		var hasOtherProducts = false
+		for (var i = 0; i < contracts.length; i++) {
+			var row = contractsPage.__rowOf(contracts[i])
+			// The contracts of a member are read only, of the product as well
+			if (row.isReadOnly && !contractsPage.isMemberList)
+				hasOtherProducts = true
+			if (row.isWaiting)
+				waiting.push(row)
+			else
+				others.push(row)
+		}
+		contractsPage.hasOtherProducts = hasOtherProducts
+		contractsPage.__rows = waiting.concat(others)
+		if (contractsPage.visible && contractsPage.contractToOpenId !== "") {
+			var contractId = contractsPage.contractToOpenId
+			contractsPage.contractOpenHandled()
+			contractsPage.openItem(contractId)
+		}
 	}
 
 	Connections {
 		target: contractsPage.contractsApiClient
 
 		function onContractsReceived() {
-			var contracts = contractsPage.contractsApiClient.contracts || []
-			var waiting = []
-			var others = []
-			var hasOtherProducts = false
-			for (var i = 0; i < contracts.length; i++) {
-				var row = contractsPage.__rowOf(contracts[i])
-				if (row.isReadOnly)
-					hasOtherProducts = true
-				if (row.isWaiting)
-					waiting.push(row)
-				else
-					others.push(row)
-			}
-			contractsPage.hasOtherProducts = hasOtherProducts
-			contractsPage.__rows = waiting.concat(others)
-			if (contractsPage.visible && contractsPage.contractToOpenId !== "") {
-				var contractId = contractsPage.contractToOpenId
-				contractsPage.contractOpenHandled()
-				contractsPage.openItem(contractId)
-			}
+			if (!contractsPage.isMemberList)
+				contractsPage.__showContracts(contractsPage.contractsApiClient.contracts || [])
+		}
+
+		function onMemberContractsReceived() {
+			if (contractsPage.isMemberList)
+				contractsPage.__showContracts(contractsPage.contractsApiClient.memberContracts || [])
 		}
 
 		function onCommandSucceeded(command, contractId, revision) {

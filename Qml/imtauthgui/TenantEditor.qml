@@ -361,10 +361,14 @@ DocumentViewBase {
 			// Contracts: the contracts and what a new one is made of
 			var canSeeContracts = stateManager_.canViewContracts && hasContracts
 			var canSeeCatalogs = (stateManager_.canViewContracts || stateManager_.canEditPartyRoles || stateManager_.canEditContractTypes) && hasContracts
-			if (canSeeContracts || canSeeCatalogs) {
+			// The contracts of the organization with the groups of the user, for every member
+			var canSeeMemberContracts = hasContracts
+			if (canSeeContracts || canSeeCatalogs || canSeeMemberContracts) {
 				multiPageView.addPage("ContractsGroup", qsTr("Contracts"), null, "Icons/Assignment")
 				if (canSeeContracts)
 					multiPageView.addSubPage("ContractsGroup", "Contracts", qsTr("Contracts"), contractsPageComp)
+				if (canSeeMemberContracts)
+					multiPageView.addSubPage("ContractsGroup", "MemberContracts", qsTr("My contracts"), memberContractsPageComp)
 				if (canSeeContracts && stateManager_.canDistributeContractPermissions)
 					multiPageView.addSubPage("ContractsGroup", "ReceivedPermissions", qsTr("Received permissions"), receivedPermissionsPageComp)
 				if (canSeeCatalogs) {
@@ -741,6 +745,20 @@ DocumentViewBase {
 			editorHost: container.__headerHost ? container : null
 			contractToOpenId: container.contractToOpenId
 			onContractOpenHandled: container.contractOpenHandled()
+		}
+	}
+
+	Component {
+		id: memberContractsPageComp
+
+		TenantContractsPage {
+			isMemberList: true
+			model: container.tenantData
+			stateManager: stateManager_
+			apiClient: container.apiClient
+			contractsApiClient: container.contractsApiClient
+			headerHost: container.__headerHost ? container : null
+			editorHost: container.__headerHost ? container : null
 		}
 	}
 

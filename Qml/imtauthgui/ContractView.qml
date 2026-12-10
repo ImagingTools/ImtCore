@@ -84,6 +84,17 @@ ViewBase {
 	readonly property bool canDistribute: contractView.__can("canDistributeContractPermissions")
 	readonly property string responsibleUserId: contractView.privateInfo ? (contractView.privateInfo.responsibleUserId || "") : ""
 
+	// A contract of the organization with its own groups: the server links them, the users accept its terms
+	readonly property bool isInternal: contractView.__hasGroupParty(contractView.parties)
+	// The organization contracts with partners: then no group is a party
+	readonly property bool hasPartners: !contractView.isInternal && contractView.parties.length > 1
+	// The answer of the user as a member of a group of the contract; empty when the user is none
+	readonly property string memberState: contractView.contract ? (contractView.contract.memberState || "") : ""
+	// A member without the right to see the contracts sees the terms and answers them only
+	readonly property bool isMemberView: !contractView.isNew && !(contractView.stateManager && contractView.stateManager.canViewContracts === true)
+	readonly property bool canViewMembers: contractView.contract !== null && contractView.contract.isInternal === true && contractView.isInitiator
+		&& contractView.stateManager !== null && contractView.stateManager.canViewContracts === true && contractView.stateManager.canViewOrganizationGroups === true
+
 	readonly property bool isEditable: contractView.canEdit && contractView.isInitiator && !contractView.isClosed
 	// Another user changed the terms while this one edits them: the edits cannot be saved
 	readonly property bool hasConflict: contractView.isDirty && contractView.contract !== null && (contractView.contract.revision || 0) > contractView.__baseRevision
@@ -118,6 +129,14 @@ ViewBase {
 		return null
 	}
 
+	function __hasGroupParty(parties) {
+		for (var i = 0; i < parties.length; i++) {
+			if (parties[i].kind === "Group")
+				return true
+		}
+		return false
+	}
+
 	function partyName(tenantId) {
 		var party = contractView.__findParty(contractView.parties, tenantId)
 		return party ? (party.tenantName || tenantId) : tenantId
@@ -140,9 +159,12 @@ ViewBase {
 			contractView.commandsController.view = contractView
 			contractView.requestCommands()
 		}
-		contractView.contractsApiClient.fetchPartyRoles(contractView.tenantId, false)
-		contractView.contractsApiClient.fetchContractTypes(contractView.tenantId, false)
-		contractView.contractsApiClient.fetchPartyCandidates(contractView.tenantId)
+		// The catalogs serve the editing of the organization, not a member
+		if (!contractView.isMemberView) {
+			contractView.contractsApiClient.fetchPartyRoles(contractView.tenantId, false)
+			contractView.contractsApiClient.fetchContractTypes(contractView.tenantId, false)
+			contractView.contractsApiClient.fetchPartyCandidates(contractView.tenantId)
+		}
 		if (contractView.isNew)
 			contractView.__fillNew()
 		else
@@ -155,7 +177,12 @@ ViewBase {
 	}
 
 	onContractChanged: {
+		multiPageView.updatePages()
 		commandsTimer.restart()
+	}
+
+	onIsMemberViewChanged: {
+		multiPageView.updatePages()
 	}
 
 	onIsBusyChanged: {
@@ -327,6 +354,8 @@ ViewBase {
 			return qsTr("Name the contract, choose its type and add the parties on the page Parties. Save the draft: the parties see the contract only after it is sent.")
 		if (!view.contract)
 			return ""
+		if (view.memberState !== "" && (view.isMemberView || view.memberState === "Pending" || view.memberState === "Transition"))
+			return view.__memberStepText()
 		var state = view.contractState
 		if (state === "Draft") {
 			return view.isEditable
@@ -374,6 +403,27 @@ ViewBase {
 		return qsTr("The contract is closed. It stays in the history of the parties.")
 	}
 
+	// What the user does as a member of a group of the contract
+	function __memberStepText() {
+		var state = contractView.memberState
+		if (state === "Pending")
+			return qsTr("Your group is a party of the contract. Read the terms and accept them: you get the permissions of the contract once you accept.")
+		if (state === "Transition")
+			return qsTr("The contract replaces one you accepted, which still holds for you until the transition period ends. Read the new terms and accept them.")
+		if (state === "Accepted")
+			return qsTr("You accepted the terms: the permissions of the contract are yours while it is in force.")
+		if (state === "Declined")
+			return qsTr("You declined the terms: you have no permissions of the contract. You may still accept them.")
+		return ""
+	}
+
+	function answerTerms(isAccepted, comment) {
+		if (!contractView.contractsApiClient || contractView.__busy || !contractView.contract)
+			return
+		contractView.__busy = true
+		contractView.contractsApiClient.answerContract(contractView.tenantId, contractView.__currentId, contractView.contract.revision || 0, isAccepted, comment || "")
+	}
+
 	function __load() {
 		if (!contractView.contractsApiClient || contractView.isNew)
 			return
@@ -393,7 +443,9 @@ ViewBase {
 				PopupManager.addInfoMessage(qsTr("%1 changed the contract").arg(contractView.lastChangedBy), true)
 			}
 			contractView.contractsApiClient.fetchContract(contractView.tenantId, contractView.__currentId)
-			contractView.contractsApiClient.fetchEvents(contractView.tenantId, contractView.__currentId)
+			// The journal is of the organization, not of a member
+			if (!contractView.isMemberView)
+				contractView.contractsApiClient.fetchEvents(contractView.tenantId, contractView.__currentId)
 		}
 	}
 
@@ -403,7 +455,8 @@ ViewBase {
 		contractView.title = qsTr("New contract")
 		// A year and a month of notice: a type or the initiator changes them
 		contractView.draft = {"name": "", "description": "", "terms": "", "typeId": "", "effectiveFrom": "", "termDays": 365, "validUntil": "",
-							  "autoRenew": false, "renewalPeriodDays": 365, "renewalNoticeDays": 30, "terminationNoticeDays": 30}
+							  "autoRenew": false, "renewalPeriodDays": 365, "renewalNoticeDays": 30, "terminationNoticeDays": 30,
+							  "personalAcceptanceRequired": true, "transitionPeriodDays": 30}
 		contractView.__rebaseline = true
 		contractView.__baseRevision = 0
 		contractView.parties = [{"tenantId": contractView.tenantId, "tenantName": contractView.tenantName, "roleId": "", "roleName": "",
@@ -424,7 +477,8 @@ ViewBase {
 							  "typeId": contract.typeId || "", "effectiveFrom": contract.effectiveFrom || "", "termDays": contract.termDays || 0,
 							  "validUntil": contract.validUntil || "", "autoRenew": contract.autoRenew === true,
 							  "renewalPeriodDays": contract.renewalPeriodDays || 0, "renewalNoticeDays": contract.renewalNoticeDays || 0,
-							  "terminationNoticeDays": contract.terminationNoticeDays || 0}
+							  "terminationNoticeDays": contract.terminationNoticeDays || 0,
+							  "personalAcceptanceRequired": contract.personalAcceptanceRequired === true, "transitionPeriodDays": contract.transitionPeriodDays || 0}
 		contractView.parties = (contract.parties || []).slice()
 		contractView.links = (contract.links || []).slice()
 		contractView.references = (contract.references || []).slice()
@@ -451,7 +505,7 @@ ViewBase {
 		var parties = []
 		for (var i = 0; i < contractView.parties.length; i++) {
 			var party = contractView.parties[i]
-			parties.push({"tenantId": party.tenantId, "roleId": party.roleId || ""})
+			parties.push({"tenantId": party.tenantId, "kind": party.kind || "Organization", "roleId": party.roleId || ""})
 		}
 		var links = []
 		for (var j = 0; j < contractView.links.length; j++) {
@@ -607,6 +661,34 @@ ViewBase {
 		contractView.__rebuildLinks()
 	}
 
+	// The groups of the organization as its parties: a group has no role and agrees by the answers of its users.
+	// groupNames maps the id of a newly chosen group to its name
+	function setGroupParties(groupIds, groupNames) {
+		var parties = []
+		for (var i = 0; i < contractView.parties.length; i++) {
+			var party = contractView.parties[i]
+			if (party.kind !== "Group" || groupIds.indexOf(party.tenantId) >= 0)
+				parties.push(party)
+		}
+		for (var j = 0; j < groupIds.length; j++) {
+			if (!contractView.__findParty(parties, groupIds[j]))
+				parties.push({"tenantId": groupIds[j], "tenantName": groupNames[groupIds[j]] || groupIds[j], "kind": "Group",
+							  "roleId": "", "roleName": "", "state": "Signed"})
+		}
+		contractView.parties = parties
+		contractView.__rebuildLinks()
+	}
+
+	// The groups already parties of the working copy
+	function groupPartyIds() {
+		var result = []
+		for (var i = 0; i < contractView.parties.length; i++) {
+			if (contractView.parties[i].kind === "Group")
+				result.push(contractView.parties[i].tenantId)
+		}
+		return result
+	}
+
 	function setPartyRole(tenantId, roleId, roleName) {
 		var parties = []
 		for (var i = 0; i < contractView.parties.length; i++) {
@@ -643,6 +725,11 @@ ViewBase {
 	// The links follow the scheme of the type: every pair (mesh), or the party of the star role with every other one.
 	// A pair keeps its link with its id, so the permissions given within it stay.
 	function __rebuildLinks() {
+		// The server links the organization with its groups
+		if (contractView.__hasGroupParty(contractView.parties)) {
+			contractView.links = contractView.contract ? (contractView.contract.links || []).slice() : []
+			return
+		}
 		var type = contractView.typeById(contractView.draft.typeId)
 		var scheme = type ? type.linkScheme : "Mesh"
 		var centerId = ""
@@ -699,6 +786,9 @@ ViewBase {
 			var otherId = isA ? links[i].tenantBId : (links[i].tenantBId === contractView.tenantId ? links[i].tenantAId : "")
 			var other = otherId !== "" ? contractView.contractParty(otherId) : null
 			if (!other || other.state === "Declined" || other.state === "Withdrawn")
+				continue
+			// Giving to a group changes the roles of the group
+			if (other.kind === "Group" && !(contractView.stateManager && contractView.stateManager.canChangeOrganizationGroups === true))
 				continue
 			var roleIds = []
 			var linkRoleId = isA ? (links[i].roleBId || "") : (links[i].roleAId || "")
@@ -954,6 +1044,10 @@ ViewBase {
 			return qsTr("The permissions were given")
 		if (command === "WithdrawContractPermissions")
 			return qsTr("The permissions were taken back")
+		if (command === "AnswerContract")
+			return qsTr("Your answer was saved")
+		if (command === "RemindContractMembers")
+			return qsTr("The users who have not answered were reminded")
 		return qsTr("Done")
 	}
 
@@ -1083,6 +1177,32 @@ ViewBase {
 			color: Style.textColor
 		}
 
+		// The user answers the terms for itself
+		Row {
+			spacing: Style.marginS
+			visible: contractView.memberState !== "" && contractView.isConcluded && contractView.contract !== null
+				&& contractView.contract.personalAcceptanceRequired === true
+
+			Button {
+				variant: "primary"
+				text: qsTr("Accept the terms")
+				visible: contractView.memberState !== "Accepted"
+				enabled: !contractView.isBusy
+				onClicked: {
+					contractView.answerTerms(true, "")
+				}
+			}
+
+			Button {
+				text: qsTr("Decline")
+				visible: contractView.memberState !== "Declined"
+				enabled: !contractView.isBusy
+				onClicked: {
+					contractView.askReason("DeclineTerms", qsTr("Without the terms you have no permissions of the contract. The organization sees your reason."), qsTr("Decline"), true)
+				}
+			}
+		}
+
 		// The terms changed under the edits of the user
 		Rectangle {
 			width: parent.width
@@ -1137,15 +1257,23 @@ ViewBase {
 				multiPageView.addPage(pageId, name, pageComp, icon)
 		}
 
-		// A new contract has its terms only; the stored one has its permissions, documents and journal too
+		// A new contract has its terms only; the stored one has its permissions, documents and journal too.
+		// A member sees the terms, the period and the parties only
 		function updatePages() {
 			multiPageView.addPageOnce("Terms", qsTr("Terms"), termsPageComp, "Icons/Edit")
 			multiPageView.addPageOnce("Period", qsTr("Period"), periodPageComp, "Icons/Calendar")
 			multiPageView.addPageOnce("Parties", qsTr("Parties"), partiesPageComp, "Icons/Organizations")
+			if (contractView.isMemberView) {
+				multiPageView.removePage("Links")
+				multiPageView.removePage("References")
+				return
+			}
 			multiPageView.addPageOnce("Links", qsTr("Links"), linksPageComp, "Icons/Link")
 			multiPageView.addPageOnce("References", qsTr("Other contracts"), referencesPageComp, "Icons/Assignment")
 			if (contractView.isNew)
 				return
+			if (contractView.canViewMembers)
+				multiPageView.addPageOnce("Members", qsTr("Users of the groups"), membersPageComp, "Icons/MultipleUser")
 			multiPageView.addPageOnce("Permissions", qsTr("Permissions"), permissionsPageComp, "Icons/Key")
 			// The files of the contract itself, and the documents of the product the parties share under it
 			multiPageView.addPageOnce("Documents", qsTr("Contract files"), documentsPageComp, "Icons/Attachment")
@@ -1226,6 +1354,34 @@ ViewBase {
 				if (party)
 					ModalDialogManager.openDialog(partyDialogComp, {"fixedTenantId": party.tenantId, "fixedTenantName": party.tenantName,
 																	"initialRoleId": party.roleId || "", "roles": contractView.roles(true)})
+			}
+
+			onGroupsRequested: {
+				ModalDialogManager.openDialog(groupPartiesPopupComp, {"x": popupX, "y": popupY, "preselectedIds": contractView.groupPartyIds()})
+			}
+		}
+	}
+
+	// The groups of the organization chosen as the parties
+	Component {
+		id: groupPartiesPopupComp
+
+		ReceivedGroupsPopup {
+			id: groupPartiesPopup
+			dataProvider: contractView.tenantApiClient ? contractView.tenantApiClient.groupsMultiSelectDataProvider : null
+			filterPlaceholder: qsTr("Groups bound by the contract")
+
+			// The names of the groups ticked in the popup
+			property var groupNames: ({})
+
+			onItemSelected: {
+				var item = groupPartiesPopup.getItem(index)
+				if (item)
+					groupPartiesPopup.groupNames[itemId] = item.title || itemId
+			}
+
+			onSaveRequested: {
+				contractView.setGroupParties(groupIds, groupPartiesPopup.groupNames)
 			}
 		}
 	}
@@ -1378,6 +1534,14 @@ ViewBase {
 		}
 	}
 
+	Component {
+		id: membersPageComp
+
+		ContractMembersPage {
+			editor: contractView
+		}
+	}
+
 	// --- Dialogs ---
 
 	Component {
@@ -1413,9 +1577,14 @@ ViewBase {
 			property string command: ""
 			title: reasonDialog.command === "CancelContract" ? qsTr("Withdraw the offer")
 				: reasonDialog.command === "RequestContractChanges" ? qsTr("Ask for changes")
-				: reasonDialog.command === "DeclineContract" ? qsTr("Decline the contract") : qsTr("Contract")
+				: reasonDialog.command === "DeclineContract" ? qsTr("Decline the contract")
+				: reasonDialog.command === "DeclineTerms" ? qsTr("Decline the terms") : qsTr("Contract")
 			onFinished: {
-				if (buttonId == Enums.ok && reasonDialog.contentItem)
+				if (buttonId != Enums.ok || !reasonDialog.contentItem)
+					return
+				if (reasonDialog.command === "DeclineTerms")
+					contractView.answerTerms(false, reasonDialog.contentItem.reason)
+				else
 					contractView.run(reasonDialog.command, reasonDialog.contentItem.reason)
 			}
 		}

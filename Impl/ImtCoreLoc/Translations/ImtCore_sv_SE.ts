@@ -10646,6 +10646,53 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
 </context>
 <context>
+    <name>ContractMembersPage</name>
+    <message>
+        <source>Accepted by %1 of %2</source>
+        <translation>Godkänt av %1 av %2</translation>
+    </message>
+    <message>
+        <source>%1 users</source>
+        <translation>%1 användare</translation>
+    </message>
+    <message>
+        <source>A user gets the permissions of the contract once the user has accepted its terms.</source>
+        <translation>En användare får avtalets behörigheter när användaren har godkänt dess villkor.</translation>
+    </message>
+    <message>
+        <source>The contract needs no acceptance: the users of the groups get its permissions while it is in force.</source>
+        <translation>Avtalet kräver inget godkännande: gruppernas användare får dess behörigheter så länge det gäller.</translation>
+    </message>
+    <message>
+        <source>Remind</source>
+        <translation>Påminn</translation>
+    </message>
+    <message>
+        <source>The users who have not answered are reminded</source>
+        <translation>Användarna som inte har svarat påminns</translation>
+    </message>
+    <message>
+        <source>User</source>
+        <translation>Användare</translation>
+    </message>
+    <message>
+        <source>Groups</source>
+        <translation>Grupper</translation>
+    </message>
+    <message>
+        <source>Answer</source>
+        <translation>Svar</translation>
+    </message>
+    <message>
+        <source>Answered</source>
+        <translation>Besvarad</translation>
+    </message>
+    <message>
+        <source>Reason</source>
+        <translation>Skäl</translation>
+    </message>
+</context>
+<context>
     <name>ContractPartiesPage</name>
     <message>
         <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+49"/>
@@ -10731,6 +10778,26 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+39"/>
         <source>Actions</source>
         <translation>Åtgärder</translation>
+    </message>
+    <message>
+        <source>(group)</source>
+        <translation>(grupp)</translation>
+    </message>
+    <message>
+        <source>Agrees by the answers of its users</source>
+        <translation>Godkänner genom sina användares svar</translation>
+    </message>
+    <message>
+        <source>A contract of the organization with its own groups: the organization signs it alone, the users of the groups accept its terms each for themselves.</source>
+        <translation>Ett avtal mellan organisationen och dess egna grupper: organisationen undertecknar det ensam, gruppernas användare godkänner villkoren var för sig.</translation>
+    </message>
+    <message>
+        <source>Add the other organizations of the contract: a partner from the address book, or, once the draft is saved, any organization by its connection code. Or bind groups of your organization.</source>
+        <translation>Lägg till avtalets andra organisationer: en partner från adressboken eller, när utkastet har sparats, valfri organisation via dess anslutningskod. Eller bind grupper i din organisation.</translation>
+    </message>
+    <message>
+        <source>Groups...</source>
+        <translation>Grupper...</translation>
     </message>
 </context>
 <context>
@@ -10922,6 +10989,22 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+1"/>
         <source>A party leaves this long after its notice; 0: at once</source>
         <translation>En part lämnar så här lång tid efter sin uppsägning; 0: omedelbart</translation>
+    </message>
+    <message>
+        <source>Each user accepts the terms</source>
+        <translation>Varje användare godkänner villkoren</translation>
+    </message>
+    <message>
+        <source>A user of the groups gets the permissions of the contract once the user has accepted its terms</source>
+        <translation>En användare i grupperna får avtalets behörigheter när användaren har godkänt dess villkor</translation>
+    </message>
+    <message>
+        <source>Transition period</source>
+        <translation>Övergångsperiod</translation>
+    </message>
+    <message>
+        <source>A user who accepted the contract this one replaces keeps it this long while not answering</source>
+        <translation>En användare som godkände avtalet som detta ersätter behåller det så länge utan att svara</translation>
     </message>
 </context>
 <context>
@@ -11652,6 +11735,26 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+0"/>
         <source>open-ended</source>
         <translation>tillsvidare</translation>
+    </message>
+    <message>
+        <source>Not answered</source>
+        <translation>Inget svar</translation>
+    </message>
+    <message>
+        <source>Accepted</source>
+        <translation>Godkänt</translation>
+    </message>
+    <message>
+        <source>Not answered, keeps the replaced contract</source>
+        <translation>Inget svar, behåller det ersatta avtalet</translation>
+    </message>
+    <message>
+        <source>Terms accepted by a user</source>
+        <translation>Villkor godkända av en användare</translation>
+    </message>
+    <message>
+        <source>Terms declined by a user</source>
+        <translation>Villkor avböjda av en användare</translation>
     </message>
 </context>
 <context>
@@ -12408,6 +12511,50 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+15"/>
         <source>Save document</source>
         <translation>Spara dokument</translation>
+    </message>
+    <message>
+        <source>Your group is a party of the contract. Read the terms and accept them: you get the permissions of the contract once you accept.</source>
+        <translation>Din grupp är part i avtalet. Läs villkoren och godkänn dem: du får avtalets behörigheter när du har godkänt.</translation>
+    </message>
+    <message>
+        <source>The contract replaces one you accepted, which still holds for you until the transition period ends. Read the new terms and accept them.</source>
+        <translation>Avtalet ersätter ett som du godkände och som gäller för dig tills övergångsperioden slutar. Läs de nya villkoren och godkänn dem.</translation>
+    </message>
+    <message>
+        <source>You accepted the terms: the permissions of the contract are yours while it is in force.</source>
+        <translation>Du har godkänt villkoren: avtalets behörigheter är dina så länge det gäller.</translation>
+    </message>
+    <message>
+        <source>You declined the terms: you have no permissions of the contract. You may still accept them.</source>
+        <translation>Du har avböjt villkoren: du har inga behörigheter enligt avtalet. Du kan fortfarande godkänna dem.</translation>
+    </message>
+    <message>
+        <source>Your answer was saved</source>
+        <translation>Ditt svar har sparats</translation>
+    </message>
+    <message>
+        <source>The users who have not answered were reminded</source>
+        <translation>Användarna som inte har svarat har påmints</translation>
+    </message>
+    <message>
+        <source>Accept the terms</source>
+        <translation>Godkänn villkoren</translation>
+    </message>
+    <message>
+        <source>Without the terms you have no permissions of the contract. The organization sees your reason.</source>
+        <translation>Utan villkoren har du inga behörigheter enligt avtalet. Organisationen ser ditt skäl.</translation>
+    </message>
+    <message>
+        <source>Users of the groups</source>
+        <translation>Gruppernas användare</translation>
+    </message>
+    <message>
+        <source>Groups bound by the contract</source>
+        <translation>Grupper som binds av avtalet</translation>
+    </message>
+    <message>
+        <source>Decline the terms</source>
+        <translation>Avböj villkoren</translation>
     </message>
 </context>
 <context>
@@ -20952,6 +21099,22 @@ Indata-ID: </translation>
         <source>expiring</source>
         <translation>löper ut</translation>
     </message>
+    <message>
+        <source>The contracts of the organization with your groups: you get their permissions once you accept their terms.</source>
+        <translation>Organisationens avtal med dina grupper: du får deras behörigheter när du har godkänt villkoren.</translation>
+    </message>
+    <message>
+        <source>No contract binds your groups</source>
+        <translation>Inget avtal binder dina grupper</translation>
+    </message>
+    <message>
+        <source>your acceptance is awaited</source>
+        <translation>ditt godkännande väntas</translation>
+    </message>
+    <message>
+        <source>you declined the terms</source>
+        <translation>du har avböjt villkoren</translation>
+    </message>
 </context>
 <context>
     <name>TenantDirectoryProfileSection</name>
@@ -21597,6 +21760,10 @@ Indata-ID: </translation>
         <location line="+14"/>
         <source>You have been removed from this organization. Closing editor.</source>
         <translation>Du har tagits bort från den här organisationen. Redigeraren stängs.</translation>
+    </message>
+    <message>
+        <source>My contracts</source>
+        <translation>Mina avtal</translation>
     </message>
 </context>
 <context>

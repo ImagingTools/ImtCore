@@ -144,6 +144,26 @@ ContractsApiClient {
 						"groupIds": groupIds || []})
 	}
 
+	// --- The users of the groups of an internal contract ---
+	// The fields are given one by one: an empty state is no value of the enum
+	function fetchContractMembers(tenantId, contractId) {
+		root.__pendingMembersContractId = contractId
+		var params = Gql.GqlObject("input")
+		params.InsertField("tenantId", tenantId)
+		params.InsertField("contractId", contractId)
+		root.__getMembersRequest.inputParams = params
+		root.__getMembersRequest.send()
+	}
+
+	function fetchMemberContracts(tenantId) {
+		root.__send(root.__getMemberContractsRequest, root.__contractTenantInputComp, {"tenantId": tenantId})
+	}
+
+	function answerContract(tenantId, contractId, revision, isAccepted, comment) {
+		root.__enqueue(ImtauthContractsSdlCommandIds.s_answerContract, "contract", root.__answerInputComp,
+					   {"tenantId": tenantId, "contractId": contractId, "revision": revision, "isAccepted": isAccepted === true, "comment": comment || ""})
+	}
+
 	// --- Catalogs ---
 	function fetchPartyRoles(tenantId, includeArchived) {
 		root.__send(root.__getRolesRequest, root.__catalogInputComp, {"tenantId": tenantId, "includeArchived": includeArchived === true})
@@ -201,6 +221,11 @@ ContractsApiClient {
 			if (!references[i].referenceType || references[i].referenceType === "")
 				references[i].referenceType = ContractReferenceTypeEnum.s_related
 		}
+		var parties = input.parties || []
+		for (var j = 0; j < parties.length; j++) {
+			if (!parties[j].kind || parties[j].kind === "")
+				parties[j].kind = ContractPartyKindEnum.s_organization
+		}
 		return input
 	}
 
@@ -223,6 +248,7 @@ ContractsApiClient {
 	property string __lastCommandError: ""
 	property string __pendingAttachmentId: ""
 	property string __pendingEventsContractId: ""
+	property string __pendingMembersContractId: ""
 
 	function __enqueue(command, kind, inputComp, values) {
 		root.__queueCommand({"command": command, "kind": kind, "input": root.__createInput(inputComp, values)})
@@ -412,6 +438,44 @@ ContractsApiClient {
 		}
 	}
 
+	property GqlSdlRequestSender __getMembersRequest: GqlSdlRequestSender {
+		permissionPath: root.permissionPath
+		gqlCommandId: ImtauthContractsSdlCommandIds.s_getContractMembers
+
+		function onResult(data) {
+			if (!data || (data.errorMessage && data.errorMessage !== "")) {
+				root.__readFailed(data ? data.errorMessage : qsTr("The server returned no data. Please try again."))
+				return
+			}
+			root.contractMembers = data.members || []
+			root.contractMemberCount = data.memberCount || 0
+			root.contractMembersAcceptedCount = data.acceptedCount || 0
+			root.contractMembersReceived(root.__pendingMembersContractId)
+		}
+
+		function onError(message, type) {
+			root.__readFailed(message)
+		}
+	}
+
+	property GqlSdlRequestSender __getMemberContractsRequest: GqlSdlRequestSender {
+		permissionPath: root.permissionPath
+		gqlCommandId: ImtauthContractsSdlCommandIds.s_getMemberContracts
+
+		function onResult(data) {
+			if (!data || (data.errorMessage && data.errorMessage !== "")) {
+				root.__readFailed(data ? data.errorMessage : qsTr("The server returned no data. Please try again."))
+				return
+			}
+			root.memberContracts = data.contracts || []
+			root.memberContractsReceived()
+		}
+
+		function onError(message, type) {
+			root.__readFailed(message)
+		}
+	}
+
 	property GqlSdlRequestSender __getAttachmentRequest: GqlSdlRequestSender {
 		permissionPath: root.permissionPath
 		gqlCommandId: ImtauthContractsSdlCommandIds.s_getContractAttachment
@@ -528,6 +592,7 @@ ContractsApiClient {
 	property Component __updateContractInputComp: Component { UpdateContractInput {} }
 	property Component __addPartyByCodeInputComp: Component { AddContractPartyByCodeInput {} }
 	property Component __commandInputComp: Component { ContractCommandInput {} }
+	property Component __answerInputComp: Component { AnswerContractInput {} }
 	property Component __signInputComp: Component { SignContractInput {} }
 	property Component __noticeInputComp: Component { GiveContractNoticeInput {} }
 	property Component __giveInputComp: Component { GiveContractPermissionsInput {} }

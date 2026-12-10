@@ -29,6 +29,7 @@ TestCase {
 			property int contractReads: 0
 			property int eventReads: 0
 			property var privateWrites: []
+			property var lastAnswer: null
 
 			signal contractsReceived()
 			signal contractReceived(string contractId)
@@ -50,6 +51,7 @@ TestCase {
 			function createContract(tenantId, draft){ lastCommand = "CreateContract"; lastDraft = draft }
 			function updateContract(tenantId, contractId, revision, draft){ lastCommand = "UpdateContract"; lastDraft = draft; lastRevision = revision }
 			function runCommand(command, tenantId, contractId, revision, comment){ lastCommand = command }
+			function answerContract(tenantId, contractId, revision, isAccepted, comment){ lastCommand = "AnswerContract"; lastAnswer = {"isAccepted": isAccepted, "comment": comment} }
 		}
 	}
 
@@ -57,6 +59,9 @@ TestCase {
 		id: stateManagerComp
 
 		QtObject {
+			property bool canViewContracts: true
+			property bool canViewOrganizationGroups: true
+			property bool canChangeOrganizationGroups: true
 			property bool canEditContracts: true
 			property bool canApproveContracts: true
 			property bool canSignContracts: true
@@ -79,9 +84,9 @@ TestCase {
 		failOnWarning(/ReferenceError|TypeError/)
 	}
 
-	function createView(client, contractId){
+	function createView(client, contractId, stateValues){
 		let view = createTemporaryObject(viewComp, testCase.parent, {"tenantId": "me", "tenantName": "Me", "contractId": contractId,
-			"contractsApiClient": client, "stateManager": createTemporaryObject(stateManagerComp, testCase)})
+			"contractsApiClient": client, "stateManager": createTemporaryObject(stateManagerComp, testCase, stateValues || {})})
 		verify(view !== null, "The card is created")
 		// The dialog starts the card once its parameters are set
 		view.start()
@@ -147,9 +152,60 @@ TestCase {
 		let draft = view.__buildDraft()
 		compare(draft.parties.length, 2)
 		compare(draft.parties[1].roleId, "customer")
-		compare(Object.keys(draft.parties[1]).sort(), ["roleId", "tenantId"])
+		compare(Object.keys(draft.parties[1]).sort(), ["kind", "roleId", "tenantId"])
+		compare(draft.parties[1].kind, "Organization")
 		compare(draft.links.length, 1)
 		verify(!("signOrder" in draft) && !("signDeadline" in draft), "The draft has no signing order and no deadline")
+	}
+
+	// The groups of the organization make the contract internal: no partner, no links of the card, the acceptance of the users
+	function test_groupsMakeAnInternalContract(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let view = createView(client, "")
+
+		verify(!view.isInternal)
+		view.setGroupParties(["g1", "g2"], {"g1": "Sales"})
+		verify(view.isInternal)
+		verify(!view.hasPartners)
+		compare(view.parties.length, 3)
+		compare(view.parties[1].tenantName, "Sales")
+		compare(view.parties[2].tenantName, "g2", "A group without a known name shows its id")
+		compare(view.links.length, 0, "The server links the organization with its groups")
+
+		let draft = view.__buildDraft()
+		compare(draft.parties[0].kind, "Organization")
+		compare(draft.parties[1].kind, "Group")
+		compare(draft.personalAcceptanceRequired, true)
+		compare(draft.transitionPeriodDays, 30)
+
+		view.setGroupParties(["g2"], {})
+		compare(view.groupPartyIds(), ["g2"])
+		view.setGroupParties([], {})
+		verify(!view.isInternal)
+		compare(view.parties.length, 1)
+	}
+
+	// A member without the right to see the contracts reads the terms and answers them for itself
+	function test_aMemberAnswersTheTerms(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let view = createView(client, "c1", {"canViewContracts": false})
+		tryCompare(client, "contractReads", 1)
+		compare(client.eventReads, 0, "A member does not read the journal of the organization")
+
+		client.contract = {"id": "c1", "name": "Rules", "initiatorTenantId": "me", "state": "Active", "revision": 2, "isReadOnly": true,
+			"isInternal": true, "personalAcceptanceRequired": true, "memberState": "Pending", "signedAt": "2027-01-01T00:00:00Z",
+			"parties": [{"tenantId": "me", "tenantName": "Me", "state": "Signed"},
+				{"tenantId": "g1", "tenantName": "Sales", "kind": "Group", "state": "Signed"}]}
+		client.contractReceived("c1")
+
+		verify(view.isMemberView)
+		verify(!view.isEditable)
+		verify(!view.canViewMembers)
+		verify(view.nextStepText().indexOf("accept") >= 0)
+
+		view.answerTerms(true, "")
+		compare(client.lastCommand, "AnswerContract")
+		compare(client.lastAnswer.isAccepted, true)
 	}
 
 	// A party other than the initiator reads the terms; its steps follow its state

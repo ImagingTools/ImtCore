@@ -100,6 +100,7 @@
 	<file alias="imtauthgui/ContractReferencesPage.qml">ContractReferencesPage.qml</file>
 	<file alias="imtauthgui/ContractDocumentsPage.qml">ContractDocumentsPage.qml</file>
 	<file alias="imtauthgui/ContractJournalPage.qml">ContractJournalPage.qml</file>
+	<file alias="imtauthgui/ContractMembersPage.qml">ContractMembersPage.qml</file>
 	<file alias="imtauthgui/TenantPartyRolesPage.qml">TenantPartyRolesPage.qml</file>
 	<file alias="imtauthgui/PartyRoleView.qml">PartyRoleView.qml</file>
 	<file alias="imtauthgui/TenantContractTypesPage.qml">TenantContractTypesPage.qml</file>

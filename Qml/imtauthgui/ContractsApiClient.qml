@@ -40,6 +40,18 @@ QtObject {
 	// A contract changed; the user who changed it, empty when unknown
 	signal contractNotified(string contractId, string tenantId, string sourceUserId, string sourceUserName)
 
+	// --- The users of the groups of an internal contract ---
+	// The users of the groups bound by the contract last read: [{userId, userName, groupIds, groupNames, state, answeredAt, comment}],
+	// state Pending, Accepted, Declined or Transition (waits for the answer and keeps the contract it replaces meanwhile)
+	property var contractMembers: []
+	property int contractMemberCount: 0
+	property int contractMembersAcceptedCount: 0
+	// The internal contracts binding the groups of the user, as list items with memberState
+	property var memberContracts: []
+
+	signal contractMembersReceived(string contractId)
+	signal memberContractsReceived()
+
 	// --- The permissions given to many parties ---
 	property var allocationTargets: []
 	// The parties that match the filter, and the ones of them without the template
@@ -90,13 +102,15 @@ QtObject {
 	function fetchPartyCandidates(tenantId) {}
 
 	// The draft has the fields of ContractDraftInput: name, description, terms, typeId, effectiveFrom, termDays,
-	// validUntil, autoRenew, renewalPeriodDays, renewalNoticeDays, terminationNoticeDays, parties, links, allocations, references
+	// validUntil, autoRenew, renewalPeriodDays, renewalNoticeDays, terminationNoticeDays, personalAcceptanceRequired,
+	// transitionPeriodDays, parties, links, allocations, references. A party of kind "Group" is a group of the organization
 	function createContract(tenantId, draft) {}
 	function updateContract(tenantId, contractId, revision, draft) {}
 	function addPartyByCode(tenantId, contractId, revision, connectionCode, roleId) {}
 
 	// The commands taking the read revision and a comment: RemoveContract, SubmitContract, CancelContract,
-	// RequestContractChanges, ApproveContract, DeclineContract, RevokeContractNotice, GiveContractNonRenewalNotice
+	// RequestContractChanges, ApproveContract, DeclineContract, RevokeContractNotice, GiveContractNonRenewalNotice,
+	// RemindContractMembers
 	function runCommand(command, tenantId, contractId, revision, comment) {}
 	function signContract(tenantId, contractId, revision, position) {}
 	function giveNotice(tenantId, contractId, reason, isImmediate) {}
@@ -125,6 +139,12 @@ QtObject {
 	// The groups getting what the parties give the organization: for an allocation, for a contract (no allocationId)
 	// or for all contracts (no contractId). inherit drops the choice, so the level above decides; answered as SetContractAllocationGroups
 	function setReceivedGroups(tenantId, contractId, allocationId, inherit, groupIds) {}
+
+	// --- The users of the groups of an internal contract ---
+	function fetchContractMembers(tenantId, contractId) {}
+	function fetchMemberContracts(tenantId) {}
+	// The user answers for itself; a refusal gives its reason. Answered by commandSucceeded("AnswerContract", ...)
+	function answerContract(tenantId, contractId, revision, isAccepted, comment) {}
 
 	// --- Catalogs ---
 	function fetchPartyRoles(tenantId, includeArchived) {}
