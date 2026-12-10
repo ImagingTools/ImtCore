@@ -3,7 +3,9 @@
 
 
 // Qt includes
+#include <QtCore/QDateTime>
 #include <QtCore/QSet>
+#include <QtCore/QUuid>
 #include <QtSql/QSqlError>
 #include <QtSql/QSqlQuery>
 #include <QtSql/QSqlRecord>
@@ -81,6 +83,47 @@ bool CDocumentTenantTransferComp::GetDocumentOwners(const QByteArrayList& docume
 }
 
 
+bool CDocumentTenantTransferComp::GetUnboundDocuments(const QByteArrayList& documentIds, QByteArrayList& unboundIds) const
+{
+	unboundIds.clear();
+
+	if (!m_databaseEngineCompPtr.IsValid() || !m_objectDelegateCompPtr.IsValid()){
+		return false;
+	}
+
+	if (documentIds.isEmpty()){
+		return true;
+	}
+
+	const QString query = QStringLiteral(R"(SELECT DISTINCT "EntityId" FROM %1 WHERE "EntityType" = '%2' AND "EntityId" IN (%3);)")
+				.arg(
+							GetBindingTableName(),
+							GetEntityType(),
+							imtdb::SqlValueList(documentIds));
+
+	QSqlError sqlError;
+	QSqlQuery sqlQuery = m_databaseEngineCompPtr->ExecSqlQuery(query.toUtf8(), &sqlError);
+	if (sqlError.type() != QSqlError::NoError){
+		SendErrorMessage(0, sqlError.text(), "Document transfer");
+
+		return false;
+	}
+
+	QSet<QByteArray> boundIds;
+	while (sqlQuery.next()){
+		boundIds.insert(imtdb::VariantToByteArray(sqlQuery.value(0)));
+	}
+
+	for (const QByteArray& documentId : documentIds){
+		if (!boundIds.contains(documentId)){
+			unboundIds.append(documentId);
+		}
+	}
+
+	return true;
+}
+
+
 bool CDocumentTenantTransferComp::TransferDocuments(
 			const QByteArrayList& documentIds,
 			const QByteArray& sourceTenantId,
@@ -108,6 +151,50 @@ bool CDocumentTenantTransferComp::TransferDocuments(
 							imtdb::SqlEncode(QString::fromUtf8(sourceTenantId)),
 							QString::number(static_cast<int>(sourceTenantType)));
 
+	return ExecBindingChange(query, documentIds, operationContextPtr);
+}
+
+
+bool CDocumentTenantTransferComp::BindDocuments(
+			const QByteArrayList& documentIds,
+			const QByteArray& targetTenantId,
+			imtbase::TenantType targetTenantType,
+			const imtbase::IOperationContext* operationContextPtr)
+{
+	if (!m_databaseEngineCompPtr.IsValid() || !m_objectDelegateCompPtr.IsValid() || !m_collectionCompPtr.IsValid()){
+		return false;
+	}
+
+	if (documentIds.isEmpty() || targetTenantId.isEmpty()){
+		return false;
+	}
+
+	// The author of a document without a space is not known
+	const QString createdAt = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+	QStringList rows;
+	for (const QByteArray& documentId : documentIds){
+		rows.append(QStringLiteral(R"(SELECT '%1' AS "Id", '%2' AS "EntityId")")
+					.arg(QUuid::createUuid().toString(QUuid::WithoutBraces), imtdb::SqlEncode(QString::fromUtf8(documentId))));
+	}
+
+	// One statement: the documents get their space together or not at all
+	const QString query = QStringLiteral(R"(INSERT INTO %1 ("Id", "TenantId", "TenantType", "EntityType", "EntityId", "CreatedAt", "CreatedByUserId") SELECT newBindings."Id", '%2', %3, '%4', newBindings."EntityId", '%5', NULL FROM (%6) newBindings WHERE NOT EXISTS (SELECT 1 FROM %1 bindings WHERE bindings."EntityType" = '%4' AND bindings."EntityId" = newBindings."EntityId");)")
+				.arg(
+							GetBindingTableName(),
+							imtdb::SqlEncode(QString::fromUtf8(targetTenantId)),
+							QString::number(static_cast<int>(targetTenantType)),
+							GetEntityType(),
+							createdAt,
+							rows.join(QStringLiteral(" UNION ALL ")));
+
+	return ExecBindingChange(query, documentIds, operationContextPtr);
+}
+
+
+// private methods
+
+bool CDocumentTenantTransferComp::ExecBindingChange(const QString& query, const QByteArrayList& documentIds, const imtbase::IOperationContext* operationContextPtr)
+{
 	// The lists of both spaces hold other documents now: they read themselves again
 	imtbase::ICollectionInfo::MultiElementNotifierInfo notifierInfo;
 	notifierInfo.elementIds = documentIds;
@@ -136,8 +223,6 @@ bool CDocumentTenantTransferComp::TransferDocuments(
 	return true;
 }
 
-
-// private methods
 
 QString CDocumentTenantTransferComp::GetBindingTableName() const
 {

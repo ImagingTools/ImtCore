@@ -44,6 +44,12 @@ public:
 	virtual bool GetDocumentOwners(const QByteArrayList& documentIds, DocumentOwners& owners) const = 0;
 
 	/**
+		Get those of the documents that are bound to no space. An ID of no document is among them as well.
+		\return False if the bindings could not be read.
+	*/
+	virtual bool GetUnboundDocuments(const QByteArrayList& documentIds, QByteArrayList& unboundIds) const = 0;
+
+	/**
 		Move those of the documents that are in the source space to the target space, in one transaction.
 		A document that is no longer in the source space is left as it is.
 		\return False if the change failed; nothing is moved then.
@@ -52,6 +58,17 @@ public:
 				const QByteArrayList& documentIds,
 				const QByteArray& sourceTenantId,
 				imtbase::TenantType sourceTenantType,
+				const QByteArray& targetTenantId,
+				imtbase::TenantType targetTenantType,
+				const imtbase::IOperationContext* operationContextPtr = nullptr) = 0;
+
+	/**
+		Bind those of the documents that are bound to no space to the target space, in one transaction.
+		A document bound to a space meanwhile is left as it is.
+		\return False if the change failed; nothing is bound then.
+	*/
+	virtual bool BindDocuments(
+				const QByteArrayList& documentIds,
 				const QByteArray& targetTenantId,
 				imtbase::TenantType targetTenantType,
 				const imtbase::IOperationContext* operationContextPtr = nullptr) = 0;

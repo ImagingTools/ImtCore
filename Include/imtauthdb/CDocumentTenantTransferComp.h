@@ -36,6 +36,7 @@ public:
 
 	// reimplemented (imtauth::IDocumentTenantTransfer)
 	virtual bool GetDocumentOwners(const QByteArrayList& documentIds, DocumentOwners& owners) const override;
+	virtual bool GetUnboundDocuments(const QByteArrayList& documentIds, QByteArrayList& unboundIds) const override;
 	virtual bool TransferDocuments(
 				const QByteArrayList& documentIds,
 				const QByteArray& sourceTenantId,
@@ -43,8 +44,17 @@ public:
 				const QByteArray& targetTenantId,
 				imtbase::TenantType targetTenantType,
 				const imtbase::IOperationContext* operationContextPtr = nullptr) override;
+	virtual bool BindDocuments(
+				const QByteArrayList& documentIds,
+				const QByteArray& targetTenantId,
+				imtbase::TenantType targetTenantType,
+				const imtbase::IOperationContext* operationContextPtr = nullptr) override;
 
 private:
+	/**
+		Change the bindings of the documents and tell the collection that its lists changed.
+	*/
+	bool ExecBindingChange(const QString& query, const QByteArrayList& documentIds, const imtbase::IOperationContext* operationContextPtr);
 	QString GetBindingTableName() const;
 	QString GetEntityType() const;
 

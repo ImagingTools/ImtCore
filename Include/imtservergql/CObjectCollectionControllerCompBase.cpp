@@ -2318,6 +2318,25 @@ sdl::V1_0::imtbase::CTransferDocumentsPayload CObjectCollectionControllerCompBas
 		return response;
 	}
 
+	// The superuser gives a document without a space the target space
+	QSet<QByteArray> unboundIds;
+	if (mayBypassPermissions){
+		QByteArrayList ownerlessIds;
+		for (const QByteArray& objectId : std::as_const(objectIds)){
+			if (!owners.contains(objectId)){
+				ownerlessIds.append(objectId);
+			}
+		}
+
+		QByteArrayList readUnboundIds;
+		if (!m_documentTenantTransferCompPtr->GetUnboundDocuments(ownerlessIds, readUnboundIds)){
+			errorMessage = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The owners of the documents could not be read. Try again."));
+			return response;
+		}
+
+		unboundIds = QSet<QByteArray>(readUnboundIds.cbegin(), readUnboundIds.cend());
+	}
+
 	QList<sdl::V1_0::imtbase::CDocumentTransferItem> items;
 	QHash<QByteArray, imtauth::DocumentShares> sharesByObject;
 	for (const QByteArray& objectId : std::as_const(objectIds)){
@@ -2335,9 +2354,18 @@ sdl::V1_0::imtbase::CTransferDocumentsPayload CObjectCollectionControllerCompBas
 		}
 
 		if (!owners.contains(objectId)){
-			item.reason = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The document belongs to no space"));
-			items.append(item);
-			continue;
+			if (!unboundIds.contains(objectId)){
+				item.reason = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The document belongs to more than one space"));
+				items.append(item);
+				continue;
+			}
+
+			// An ID without a binding may be of no document at all
+			if (m_objectCollectionCompPtr->GetObjectTypeId(objectId).isEmpty()){
+				item.reason = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The document is not in this space: it was moved or removed"));
+				items.append(item);
+				continue;
+			}
 		}
 
 		item.name = m_objectCollectionCompPtr->GetElementInfo(objectId, imtbase::ICollectionInfo::EIT_NAME).toString();
@@ -4658,6 +4686,7 @@ void CObjectCollectionControllerCompBase::TransferReadyDocuments(
 			continue;
 		}
 
+		// A document without a space is under an empty source
 		const imtauth::IDocumentTenantTransfer::DocumentOwner owner = owners.value(objectId);
 		idsBySource[qMakePair(owner.tenantId, int(owner.tenantType))].append(objectId);
 	}
@@ -4674,13 +4703,19 @@ void CObjectCollectionControllerCompBase::TransferReadyDocuments(
 		}
 
 		// Only the documents still in the source move; the owners read again tell which did
-		const bool isDone = m_documentTenantTransferCompPtr->TransferDocuments(
-					it.value(),
-					it.key().first,
-					imtbase::TenantType(it.key().second),
-					targetTenantId,
-					targetTenantType,
-					operationContextPtr.GetPtr());
+		const bool isDone = it.key().first.isEmpty()
+					? m_documentTenantTransferCompPtr->BindDocuments(
+								it.value(),
+								targetTenantId,
+								targetTenantType,
+								operationContextPtr.GetPtr())
+					: m_documentTenantTransferCompPtr->TransferDocuments(
+								it.value(),
+								it.key().first,
+								imtbase::TenantType(it.key().second),
+								targetTenantId,
+								targetTenantType,
+								operationContextPtr.GetPtr());
 		if (isDone){
 			movedIds += it.value();
 		}

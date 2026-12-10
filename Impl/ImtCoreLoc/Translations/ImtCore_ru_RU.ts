@@ -25539,8 +25539,8 @@ ID входных данных: </translation>
     </message>
     <message>
         <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
-        <source>The document belongs to no space</source>
-        <translation>Документ не относится ни к одному пространству</translation>
+        <source>The document belongs to more than one space</source>
+        <translation>Документ принадлежит больше чем одному пространству</translation>
     </message>
     <message>
         <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
