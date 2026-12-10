@@ -11,6 +11,9 @@
 #include <QtCore/QJsonObject>
 #include <QtCore/QRegularExpression>
 
+// ImtCore includes
+#include <imtauth/SecurityAudit.h>
+
 #ifdef Q_OS_UNIX
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -36,6 +39,19 @@ QString OutcomeName(ISecurityAuditLog::Outcome outcome)
 }
 
 
+QString SeverityName(ISecurityAuditLog::Severity severity)
+{
+	switch (severity){
+	case ISecurityAuditLog::S_CRITICAL:
+		return QStringLiteral("critical");
+	case ISecurityAuditLog::S_WARNING:
+		return QStringLiteral("warning");
+	default:
+		return QStringLiteral("info");
+	}
+}
+
+
 } // anonymous namespace
 
 
@@ -57,6 +73,7 @@ void CSecurityAuditLogComp::ReportSecurityEvent(const Event& event) const
 	}
 
 	const QByteArray line = CreateEventLine(event, QDateTime::currentDateTimeUtc());
+	const Severity severity = GetSecurityEventSeverity(event);
 
 	QMutexLocker locker(&m_mutex);
 
@@ -81,7 +98,8 @@ void CSecurityAuditLogComp::ReportSecurityEvent(const Event& event) const
 			m_isSyslogOpen = true;
 		}
 
-		syslog((event.outcome == O_SUCCESS) ? LOG_NOTICE : LOG_WARNING, "%s", line.constData());
+		const int priority = (severity == S_CRITICAL) ? LOG_CRIT : ((severity == S_WARNING) ? LOG_WARNING : LOG_NOTICE);
+		syslog(priority, "%s", line.constData());
 	}
 #endif
 
@@ -89,11 +107,14 @@ void CSecurityAuditLogComp::ReportSecurityEvent(const Event& event) const
 
 	if (*m_forwardToLogAttrPtr){
 		const QString message = QStringLiteral("Security audit: %1").arg(QString::fromUtf8(line));
-		if (event.outcome == O_SUCCESS){
-			SendInfoMessage(0, message, "SecurityAudit");
+		if (severity == S_CRITICAL){
+			SendCriticalMessage(0, message, "SecurityAudit");
+		}
+		else if (severity == S_WARNING){
+			SendWarningMessage(0, message, "SecurityAudit");
 		}
 		else{
-			SendWarningMessage(0, message, "SecurityAudit");
+			SendInfoMessage(0, message, "SecurityAudit");
 		}
 	}
 }
@@ -105,6 +126,7 @@ QByteArray CSecurityAuditLogComp::CreateEventLine(const Event& event, const QDat
 	object.insert(QStringLiteral("time"), time.toUTC().toString(Qt::ISODateWithMs));
 	object.insert(QStringLiteral("event"), SanitizeText(QString::fromUtf8(event.eventId), MAX_FIELD_LENGTH));
 	object.insert(QStringLiteral("outcome"), OutcomeName(event.outcome));
+	object.insert(QStringLiteral("severity"), SeverityName(GetSecurityEventSeverity(event)));
 	if (!event.actorId.isEmpty()){
 		object.insert(QStringLiteral("actor"), SanitizeText(QString::fromUtf8(event.actorId), MAX_FIELD_LENGTH));
 	}
