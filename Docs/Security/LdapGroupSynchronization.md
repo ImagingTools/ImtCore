@@ -30,13 +30,30 @@ The directory is read every `CheckInterval` seconds (default 60; `0` disables th
 - a stored group with the ID of a mirror is not stored as an LDAP group (see [Data format](#data-format));
 - `LdapSystemId` is empty.
 
-A failed directory read is logged as an error once per failure period (not every cycle); when the directory can be read again, an info message is logged. The stored groups stay unchanged in between and may become outdated.
+A failed directory read is logged as an error with its reason once per failure period and again when the reason changes (not every cycle); when the directory can be read again, an info message is logged. The stored groups stay unchanged in between and may become outdated.
 
 All changes are prepared before the first write. The groups vanished from the directory are only removed after all other writes succeeded. With a `TransactionManager` all writes are committed or rolled back together.
 
 The synchronization and the group mutations of `CUserGroupCollectionControllerComp` are serialized, so a group edited by an administrator is not overwritten with a stale copy. Group saves through the generic document service are not serialized with the synchronization.
 
 Reading the directory is supported on Windows (ADSI, domain of the server account) only. On other platforms the component does nothing and, if enabled, logs the read error once.
+
+## Diagnostics
+
+All messages use the source `LDAP group synchronization`.
+
+| Level | Message |
+|---|---|
+| Info | At start: interval, system ID, whether members are synchronized (user collection connected), whether a transaction manager is used, number of `EnableableParams`. |
+| Info | When the enabled state changes (also the initial state). A disabled state names the disabled `EnableableParams` by position (1-based). |
+| Info | After each cycle that changed something: number of created, updated and removed groups and of created and updated users. |
+| Error | The groups or users cannot be read, with the reason: the failed step (domain of the computer, opening the directory, search preferences, search, a group (by DN) or user (by SID) with unreadable attributes, interrupted search), the ADSI path, the filter where useful, the HRESULT with its system message and the extended LDAP error of the provider. |
+| Error / Warning | A write or the commit failed; whether the cycle was rolled back (transaction manager) or the changes written before the error are kept. |
+| Verbose | Each cycle: what is read (base DN, filter, number of existing mirrors or a full read), number of read groups and matching groups with the duration, a hint if no group matches the filter, number of read users, "up to date" if nothing changed, the names of the created, updated and removed groups and the internal IDs of the created and updated users (at most 20 per list; users are not logged by name or login), duration of the cycle, repeated read errors. |
+
+Verbose messages are only written if `EnableVerbose` of the component is set. For a first check of a configuration enable it, so that each cycle shows what it read and changed.
+
+`ReadLdapGroups`, `ReadLdapUsers` and `ReadSynchronizedLdapGroups` return the reason of a failure through the optional `errorTextPtr`.
 
 ## Configuration
 
