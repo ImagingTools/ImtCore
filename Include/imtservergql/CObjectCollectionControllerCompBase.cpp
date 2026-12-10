@@ -45,6 +45,7 @@
 #include <imtcol/CDocumentCollectionFilterRepresentationController.h>
 #include <imtcol/CDocumentCollectionFilter.h>
 #include <imtauthgql/imtauthgql.h>
+#include <imtauthgql/TenantAccess.h>
 #include <imtservergql/DocumentSharing.h>
 #include <imtauth/CDocumentShareInfo.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/ComplexCollectionFilter.h>
@@ -2121,6 +2122,139 @@ sdl::V1_0::imtbase::CRevokeDocumentSharesPayload CObjectCollectionControllerComp
 
 	return response;
 }
+
+sdl::V1_0::imtbase::CTransferDocumentsPayload CObjectCollectionControllerCompBase::OnTransferDocuments(
+			const sdl::V1_0::imtbase::CTransferDocumentsGqlRequest& transferDocumentsRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	sdl::V1_0::imtbase::CTransferDocumentsPayload response;
+
+	if (!m_documentTenantTransferCompPtr.IsValid() || !m_spaceAccessProviderCompPtr.IsValid()){
+		errorMessage = QStringLiteral("Documents of the collection '%1' cannot be transferred").arg(QString::fromUtf8(*m_collectionIdAttrPtr));
+		return response;
+	}
+
+	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
+	if (gqlContextPtr == nullptr || gqlContextPtr->GetPrincipalKind() != imtgql::IGqlContext::PK_USER || gqlContextPtr->GetUserId().isEmpty()){
+		errorMessage = QStringLiteral("Only a user can transfer documents");
+		return response;
+	}
+
+	const QByteArray userId = gqlContextPtr->GetUserId();
+	const bool isSuperuser = imtauthgql::IsSuperuserRequest(gqlRequest);
+
+	sdl::V1_0::imtbase::TransferDocumentsRequestArguments arguments = transferDocumentsRequest.GetRequestedArguments();
+	QByteArrayList objectIds;
+	if (arguments.input->objectIds){
+		objectIds = UniqueIds(arguments.input->objectIds->ToList());
+	}
+
+	const QByteArray targetTenantId = arguments.input->targetTenantId.value_or(QByteArray());
+	imtbase::TenantType targetTenantType = imtbase::TT_ORGANIZATION;
+	if (objectIds.isEmpty() || targetTenantId.isEmpty() || !imtbase::TenantTypeFromString(arguments.input->targetTenantType.value_or(QString()), targetTenantType)){
+		errorMessage = QStringLiteral("Documents and the target space are required");
+		return response;
+	}
+
+	const bool isDryRun = arguments.input->dryRun.value_or(false);
+
+	// The documents leave the space of the session; the superuser moves the documents of any space
+	imtbase::TenantType sourceTenantType = imtbase::TT_ORGANIZATION;
+	const QByteArray sourceTenantId = imtgql::GetDataTenantId(*gqlContextPtr, sourceTenantType);
+	if (!isSuperuser && sourceTenantType == imtbase::TT_ORGANIZATION){
+		imtauthgql::ISpaceAccessProvider::SpaceAccess sourceAccess;
+		if (!m_spaceAccessProviderCompPtr->GetSpaceAccess(gqlRequest, sourceTenantId, sourceTenantType, sourceAccess)){
+			errorMessage = QStringLiteral("The access to the organization could not be read. Try again.");
+			return response;
+		}
+
+		if (!sourceAccess.hasAccess || !HoldsSpacePermissions(sourceAccess, {imtauthgql::s_transferDocumentsPermission}, true)){
+			errorMessage = QStringLiteral("The user may not transfer documents of the organization");
+			response.errorMessage = errorMessage;
+			return response;
+		}
+	}
+
+	imtauthgql::ISpaceAccessProvider::SpaceAccess targetAccess;
+	if (!m_spaceAccessProviderCompPtr->GetSpaceAccess(gqlRequest, targetTenantId, targetTenantType, targetAccess)){
+		errorMessage = QStringLiteral("The access to the target space could not be read. Try again.");
+		return response;
+	}
+
+	if (!targetAccess.hasAccess){
+		errorMessage = targetAccess.errorMessage.isEmpty() ? QStringLiteral("The user has no access to the target space") : targetAccess.errorMessage;
+		response.errorMessage = errorMessage;
+		return response;
+	}
+
+	const QByteArrayList insertPermissions = m_commandPermissionsCompPtr.IsValid()
+				? m_commandPermissionsCompPtr->GetCommandPermissions(QByteArrayLiteral("InsertNewObject"))
+				: QByteArrayList();
+	if (!isSuperuser && !HoldsSpacePermissions(targetAccess, insertPermissions, targetTenantType == imtbase::TT_ORGANIZATION)){
+		errorMessage = QStringLiteral("The user may not create documents of this kind in the target space");
+		response.errorMessage = errorMessage;
+		return response;
+	}
+
+	imtauth::IDocumentTenantTransfer::DocumentOwners owners;
+	if (!m_documentTenantTransferCompPtr->GetDocumentOwners(objectIds, owners)){
+		errorMessage = QStringLiteral("The owners of the documents could not be read. Try again.");
+		return response;
+	}
+
+	QList<sdl::V1_0::imtbase::CDocumentTransferItem> items;
+	QHash<QByteArray, imtauth::DocumentShares> sharesByObject;
+	for (const QByteArray& objectId : std::as_const(objectIds)){
+		sdl::V1_0::imtbase::CDocumentTransferItem item;
+		item.objectId = objectId;
+		item.status = QStringLiteral("Skipped");
+
+		const imtauth::IDocumentTenantTransfer::DocumentOwner owner = owners.value(objectId);
+		const bool isInSource = owners.contains(objectId) && owner.tenantId == sourceTenantId && owner.tenantType == sourceTenantType;
+		if (!owners.contains(objectId) || (!isSuperuser && !isInSource)){
+			// The documents of other spaces are reported as missing
+			item.reason = QStringLiteral("Object does not exist");
+			items.append(item);
+			continue;
+		}
+
+		item.name = m_objectCollectionCompPtr->GetElementInfo(objectId, imtbase::ICollectionInfo::EIT_NAME).toString();
+
+		QString reason;
+		if (!isSuperuser && owner.createdByUserId != userId){
+			item.reason = QStringLiteral("Only the author can transfer the document");
+		}
+		else if (owner.tenantId == targetTenantId && owner.tenantType == targetTenantType){
+			item.reason = QStringLiteral("The document is already in the target space");
+		}
+		else if (!CheckDocumentTransfer(gqlRequest, objectId, targetTenantId, targetTenantType, reason)){
+			item.reason = reason;
+		}
+		else{
+			item.status = QStringLiteral("Ready");
+			if (m_documentShareManagerCompPtr.IsValid()){
+				sharesByObject.insert(objectId, m_documentShareManagerCompPtr->GetDocumentShares(objectId));
+			}
+
+			item.sharesCount = imtbase::narrow_cast<int>(sharesByObject.value(objectId).size());
+		}
+
+		items.append(item);
+	}
+
+	if (!isDryRun){
+		TransferReadyDocuments(gqlRequest, owners, sharesByObject, targetTenantId, targetTenantType, items);
+	}
+
+	response.items.Emplace();
+	for (const sdl::V1_0::imtbase::CDocumentTransferItem& item : std::as_const(items)){
+		response.items->push_back(item);
+	}
+
+	return response;
+}
+
 
 
 // reimplemented (imtservergql::CGqlRepresentationDataControllerComp)
@@ -4271,6 +4405,158 @@ bool CObjectCollectionControllerCompBase::CheckObjectAccessInScope(
 
 	return AreObjectsInSharingScope(*m_objectCollectionCompPtr, *tenantFilterPtr, objectIds, sharingScope, accessLevel);
 }
+
+bool CObjectCollectionControllerCompBase::CheckDocumentTransfer(
+			const imtgql::CGqlRequest& /*gqlRequest*/,
+			const QByteArray& /*objectId*/,
+			const QByteArray& /*targetTenantId*/,
+			imtbase::TenantType /*targetTenantType*/,
+			QString& /*reason*/) const
+{
+	return true;
+}
+
+
+bool CObjectCollectionControllerCompBase::HoldsSpacePermissions(
+			const imtauthgql::ISpaceAccessProvider::SpaceAccess& access,
+			const QByteArrayList& declaredPermissions,
+			bool isOrganization) const
+{
+	if (declaredPermissions.isEmpty()){
+		return true;
+	}
+
+	const QByteArrayList applicablePermissions = imtauth::SelectApplicablePermissions(declaredPermissions, isOrganization);
+	if (applicablePermissions.isEmpty()){
+		return false;
+	}
+
+	const QByteArrayList heldPermissions = imtauth::CollectHeldPermissions(access.permissions, access.organizationPermissions, applicablePermissions);
+	if (m_checkPermissionCompPtr.IsValid()){
+		return m_checkPermissionCompPtr->CheckPermission(heldPermissions, applicablePermissions);
+	}
+
+	for (const QByteArray& permission : applicablePermissions){
+		if (imtauth::HasPermission(heldPermissions, permission)){
+			return true;
+		}
+	}
+
+	return false;
+}
+
+
+void CObjectCollectionControllerCompBase::TransferReadyDocuments(
+			const imtgql::CGqlRequest& gqlRequest,
+			const imtauth::IDocumentTenantTransfer::DocumentOwners& owners,
+			const QHash<QByteArray, imtauth::DocumentShares>& sharesByObject,
+			const QByteArray& targetTenantId,
+			imtbase::TenantType targetTenantType,
+			QList<sdl::V1_0::imtbase::CDocumentTransferItem>& items) const
+{
+	// The shares are made by the owner the document leaves: they go first, so that no partner keeps a document of another space
+	QMap<QPair<QByteArray, int>, QByteArrayList> idsBySource;
+	for (sdl::V1_0::imtbase::CDocumentTransferItem& item : items){
+		if (item.status.value_or(QString()) != QStringLiteral("Ready")){
+			continue;
+		}
+
+		const QByteArray objectId = item.objectId.value_or(QByteArray());
+		if (!RevokeTransferredShares(gqlRequest, sharesByObject.value(objectId))){
+			item.status = QStringLiteral("Failed");
+			item.reason = QStringLiteral("The shares of the document could not be revoked");
+			continue;
+		}
+
+		const imtauth::IDocumentTenantTransfer::DocumentOwner owner = owners.value(objectId);
+		idsBySource[qMakePair(owner.tenantId, int(owner.tenantType))].append(objectId);
+	}
+
+	QByteArrayList movedIds;
+	QByteArrayList failedIds;
+	for (auto it = idsBySource.cbegin(); it != idsBySource.cend(); ++it){
+		istd::TDelPtr<imtbase::IOperationContext> operationContextPtr;
+		if (m_operationContextControllerCompPtr.IsValid()){
+			operationContextPtr.SetPtr(m_operationContextControllerCompPtr->CreateOperationContext("Transfer", it.value().join(';')));
+		}
+		else{
+			operationContextPtr.SetPtr(CreateRequestOperationContext(gqlRequest));
+		}
+
+		// Only the documents still in the source move; the owners read again tell which did
+		const bool isDone = m_documentTenantTransferCompPtr->TransferDocuments(
+					it.value(),
+					it.key().first,
+					imtbase::TenantType(it.key().second),
+					targetTenantId,
+					targetTenantType,
+					operationContextPtr.GetPtr());
+		if (isDone){
+			movedIds += it.value();
+		}
+		else{
+			failedIds += it.value();
+		}
+	}
+
+	imtauth::IDocumentTenantTransfer::DocumentOwners newOwners;
+	const bool areOwnersRead = movedIds.isEmpty() || m_documentTenantTransferCompPtr->GetDocumentOwners(movedIds, newOwners);
+
+	for (sdl::V1_0::imtbase::CDocumentTransferItem& item : items){
+		const QByteArray objectId = item.objectId.value_or(QByteArray());
+		if (failedIds.contains(objectId)){
+			item.status = QStringLiteral("Failed");
+			item.reason = QStringLiteral("The document could not be moved, e.g. the target space has one with the same key");
+			continue;
+		}
+
+		if (!movedIds.contains(objectId)){
+			continue;
+		}
+
+		const imtauth::IDocumentTenantTransfer::DocumentOwner newOwner = newOwners.value(objectId);
+		if (areOwnersRead && newOwner.tenantId == targetTenantId && newOwner.tenantType == targetTenantType){
+			item.status = QStringLiteral("Done");
+
+			// A share made while the document was moving is revoked as well
+			if (m_documentShareManagerCompPtr.IsValid()){
+				RevokeTransferredShares(gqlRequest, m_documentShareManagerCompPtr->GetDocumentShares(objectId));
+			}
+
+			CreateUserActionLog(objectId, QByteArray(), imtauth::IUserRecentAction::s_updateActionTypeId, gqlRequest);
+		}
+		else{
+			item.status = QStringLiteral("Failed");
+			item.reason = areOwnersRead
+						? QStringLiteral("The document was changed meanwhile")
+						: QStringLiteral("The result of the transfer could not be read");
+		}
+	}
+}
+
+
+bool CObjectCollectionControllerCompBase::RevokeTransferredShares(const imtgql::CGqlRequest& gqlRequest, const imtauth::DocumentShares& shares) const
+{
+	if (shares.isEmpty() || !m_documentShareManagerCompPtr.IsValid()){
+		return true;
+	}
+
+	QByteArrayList shareIds;
+	for (const imtauth::IDocumentShareInfoSharedPtr& sharePtr : shares){
+		if (sharePtr.IsValid()){
+			shareIds.append(sharePtr->GetShareId());
+		}
+	}
+
+	if (!m_documentShareManagerCompPtr->RemoveShares(shareIds)){
+		return false;
+	}
+
+	RecordShareEvents(m_contractDocumentJournalCompPtr.GetPtr(), gqlRequest, imtauth::IContractEventInfo::ET_DOCUMENT_SHARES_REVOKED, shares, false);
+
+	return true;
+}
+
 
 
 bool CObjectCollectionControllerCompBase::CreateUserActionLog(

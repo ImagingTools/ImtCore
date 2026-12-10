@@ -13982,6 +13982,26 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>Allows creating, changing and deleting the tags of the organization.</source>
         <translation>Tillåter att skapa, ändra och ta bort organisationens taggar.</translation>
     </message>
+    <message>
+        <location filename="../../../Include/imtauth/COrganizationsPermissionsProviderComp.cpp"/>
+        <source>Documents</source>
+        <translation>Dokument</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauth/COrganizationsPermissionsProviderComp.cpp"/>
+        <source>Provides access to the documents of the organization as a whole.</source>
+        <translation>Ger åtkomst till organisationens dokument som helhet.</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauth/COrganizationsPermissionsProviderComp.cpp"/>
+        <source>Transfer Own Documents</source>
+        <translation>Flytta egna dokument</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauth/COrganizationsPermissionsProviderComp.cpp"/>
+        <source>Allows moving the documents the user created to another organization of the user or to the personal space.</source>
+        <translation>Tillåter att flytta dokument som användaren har skapat till en annan av användarens organisationer eller till det personliga utrymmet.</translation>
+    </message>
 </context>
 <context>
     <name>FeatureCollectionView</name>
@@ -18770,6 +18790,21 @@ Fel: 0</translation>
         <source>Update</source>
         <translation>Uppdatera</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/RemoteCollectionView.qml"/>
+        <source>The documents could not be moved</source>
+        <translation>Dokumenten kunde inte flyttas</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/RemoteCollectionView.qml"/>
+        <source>%1 documents have been moved</source>
+        <translation>%1 dokument har flyttats</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/RemoteCollectionView.qml"/>
+        <source>%1 of %2 documents could not be moved</source>
+        <translation>%1 av %2 dokument kunde inte flyttas</translation>
+    </message>
 </context>
 <context>
     <name>RequirementsDialog</name>
@@ -23535,6 +23570,89 @@ Indata-ID: </translation>
         <location line="+26"/>
         <source>Minutes</source>
         <translation>Minuter</translation>
+    </message>
+</context>
+<context>
+    <name>TransferDocumentsDialog</name>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Move &quot;%1&quot;</source>
+        <translation>Flytta ”%1”</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Move %1 documents</source>
+        <translation>Flytta %1 dokument</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Move</source>
+        <translation>Flytta</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Cancel</source>
+        <translation>Avbryt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Personal space</source>
+        <translation>Personligt utrymme</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Move (%1)</source>
+        <translation>Flytta (%1)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Loading...</source>
+        <translation>Laddar...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>There is no other space to move the documents to. Documents move between your organizations and your personal space.</source>
+        <translation>Det finns inget annat utrymme att flytta dokumenten till. Dokument flyttas mellan dina organisationer och ditt personliga utrymme.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Move to</source>
+        <translation>Flytta till</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Only the documents you created can be moved. They keep their IDs and leave this space.</source>
+        <translation>Endast dokument som du har skapat kan flyttas. De behåller sina ID:n och lämnar detta utrymme.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Checking the documents...</source>
+        <translation>Kontrollerar dokumenten...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>%1 of %2 documents will be moved</source>
+        <translation>%1 av %2 dokument flyttas</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>%1 shares of the documents will be revoked: the organizations they are shared with lose access.</source>
+        <translation>%1 delningar av dokumenten återkallas: organisationerna de delas med förlorar åtkomsten.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Links of other documents to the moved ones show as unavailable until those documents are moved as well. Tags and groups of this space are not available in the new one.</source>
+        <translation>Länkar från andra dokument till de flyttade är otillgängliga tills även de dokumenten flyttas. Taggar och grupper i detta utrymme är inte tillgängliga i det nya.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>%1: %2</source>
+        <translation>%1: %2</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>The documents could not be checked</source>
+        <translation>Dokumenten kunde inte kontrolleras</translation>
     </message>
 </context>
 <context>

@@ -434,6 +434,30 @@ type RevokeDocumentSharesPayload {
 	success: Boolean
 }
 
+# Move documents to another space of the user: an organization or the personal space
+input TransferDocumentsInput {
+	collectionId: ID!
+	objectIds: [ID]!
+	targetTenantId: ID!
+	targetTenantType: String! # Organization or User
+	# Only tell what the transfer would do
+	dryRun: Boolean
+}
+
+type DocumentTransferItem {
+	objectId: ID!
+	name: String
+	status: String! # Ready, Done, Skipped or Failed
+	reason: String
+	# The shares the transfer revokes
+	sharesCount: Integer
+}
+
+type TransferDocumentsPayload {
+	items: [DocumentTransferItem]
+	errorMessage: String
+}
+
 type Query {
 	GetObjectVisualStatus (input: ObjectVisualStatusInput): VisualStatus!
 	GetObjectTypeId (input: GetObjectTypeIdInput): GetObjectTypeIdPayload!
@@ -464,6 +488,7 @@ type Mutation {
 	CreateSubCollection (input: CreateSubCollectionInput): CreateSubCollectionPayload!
 	ShareDocuments (input: ShareDocumentsInput): ShareDocumentsPayload!
 	RevokeDocumentShares (input: RevokeDocumentSharesInput): RevokeDocumentSharesPayload!
+	TransferDocuments (input: TransferDocumentsInput): TransferDocumentsPayload!
 }
 
 

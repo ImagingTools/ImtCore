@@ -523,6 +523,7 @@
         <Component ExportedId="RemoteContractController" ComponentId="PumaClientEngine/RemoteContractController"/>
         <Component ExportedId="RemoteContractDocumentJournal" ComponentId="PumaClientEngine/RemoteContractDocumentJournal"/>
         <Component ExportedId="ServerCredential" ComponentId="PumaClientEngine/ServerCredential"/>
+        <Component ExportedId="SpaceAccessProvider" ComponentId="PumaClientEngine/RemoteAuthorizationController"/>
         <Component ExportedId="PumaSubscriptionManager" ComponentId="PumaClientEngine/SubscriptionManager"/>
     </ExportedComponents>
 </Acf>

@@ -20,6 +20,7 @@
 #include <imtbase/CParamsSetJoiner.h>
 #include <imtcol/IDocumentCollectionFilter.h>
 #include <imtdb/CSqlDatabaseObjectCollectionIterator.h>
+#include <imtdb/ISqlTenantBindingDelegate.h>
 #include <imtdb/imtdb.h>
 
 
@@ -905,6 +906,110 @@ bool CSqlDatabaseObjectCollectionComp::ResetData(CompatibilityMode /*mode*/)
 
 		return true;
 	}
+
+	return false;
+}
+
+
+// reimplemented (imtauth::IDocumentTenantTransfer)
+
+bool CSqlDatabaseObjectCollectionComp::GetDocumentOwners(const QByteArrayList& documentIds, DocumentOwners& owners) const
+{
+	owners.clear();
+
+	const ISqlTenantBindingDelegate* bindingDelegatePtr = dynamic_cast<const ISqlTenantBindingDelegate*>(m_objectDelegateCompPtr.GetPtr());
+	if (bindingDelegatePtr == nullptr || !m_dbEngineCompPtr.IsValid()){
+		return false;
+	}
+
+	if (documentIds.isEmpty()){
+		return true;
+	}
+
+	const QByteArray query = bindingDelegatePtr->CreateDocumentBindingsQuery(documentIds);
+	if (query.isEmpty()){
+		return false;
+	}
+
+	QSqlError sqlError;
+	QSqlQuery sqlQuery = m_dbEngineCompPtr->ExecSqlQuery(query, &sqlError);
+	if (sqlError.type() != QSqlError::NoError){
+		SendErrorMessage(0, sqlError.text(), "Database collection");
+
+		return false;
+	}
+
+	// A document of more than one space cannot be told where it is
+	QSet<QByteArray> ambiguousIds;
+	while (sqlQuery.next()){
+		const QSqlRecord record = sqlQuery.record();
+		const QByteArray documentId = VariantToByteArray(record.value(QString::fromUtf8(ISqlTenantBindingDelegate::s_entityIdColumn)));
+		const QByteArray tenantId = VariantToByteArray(record.value(QString::fromUtf8(ISqlTenantBindingDelegate::s_tenantIdColumn)));
+		if (documentId.isEmpty() || tenantId.isEmpty()){
+			continue;
+		}
+
+		if (owners.contains(documentId)){
+			ambiguousIds.insert(documentId);
+
+			continue;
+		}
+
+		DocumentOwner owner;
+		owner.tenantId = tenantId;
+		owner.tenantType = record.value(QString::fromUtf8(ISqlTenantBindingDelegate::s_tenantTypeColumn)).toInt() == imtbase::TT_USER
+					? imtbase::TT_USER
+					: imtbase::TT_ORGANIZATION;
+		owner.createdByUserId = VariantToByteArray(record.value(QString::fromUtf8(ISqlTenantBindingDelegate::s_createdByUserIdColumn)));
+		owners.insert(documentId, owner);
+	}
+
+	for (const QByteArray& documentId : std::as_const(ambiguousIds)){
+		owners.remove(documentId);
+	}
+
+	return true;
+}
+
+
+bool CSqlDatabaseObjectCollectionComp::TransferDocuments(
+			const QByteArrayList& documentIds,
+			const QByteArray& sourceTenantId,
+			imtbase::TenantType sourceTenantType,
+			const QByteArray& targetTenantId,
+			imtbase::TenantType targetTenantType,
+			const imtbase::IOperationContext* operationContextPtr)
+{
+	const ISqlTenantBindingDelegate* bindingDelegatePtr = dynamic_cast<const ISqlTenantBindingDelegate*>(m_objectDelegateCompPtr.GetPtr());
+	if (bindingDelegatePtr == nullptr){
+		return false;
+	}
+
+	const QByteArray query = bindingDelegatePtr->CreateDocumentTransferQuery(documentIds, sourceTenantId, sourceTenantType, targetTenantId, targetTenantType);
+	if (query.isEmpty()){
+		SendErrorMessage(0, "Database query could not be created", "Database collection");
+
+		return false;
+	}
+
+	// The lists of both spaces hold other documents now: they read themselves again
+	imtbase::ICollectionInfo::MultiElementNotifierInfo notifierInfo;
+	notifierInfo.elementIds = documentIds;
+
+	istd::IChangeable::ChangeSet changeSet(CF_ANY);
+	changeSet.SetChangeInfo(CN_ALL_CHANGED, QVariant::fromValue(notifierInfo));
+
+	if (operationContextPtr != nullptr){
+		AddOperationContextToChangeSet(*operationContextPtr, changeSet);
+	}
+
+	istd::CChangeNotifier changeNotifier(this, &changeSet);
+
+	if (ExecuteTransaction(query)){
+		return true;
+	}
+
+	changeNotifier.Abort();
 
 	return false;
 }

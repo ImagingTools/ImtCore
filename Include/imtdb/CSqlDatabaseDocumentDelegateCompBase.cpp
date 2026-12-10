@@ -1383,6 +1383,59 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateTenantBindingDeleteQuery(
 }
 
 
+// reimplemented (imtdb::ISqlTenantBindingDelegate)
+
+QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateDocumentBindingsQuery(const QByteArrayList& documentIds) const
+{
+	const bool useTenantBindings = m_useTenantEntityBindingsAttrPtr.IsValid() ? *m_useTenantEntityBindingsAttrPtr : true;
+	if (!useTenantBindings || documentIds.isEmpty()){
+		return QByteArray();
+	}
+
+	EnsureTenantBindingTableExists();
+
+	const QString query = QStringLiteral(R"(SELECT "%1", "%2", "%3", "%4" FROM %5 WHERE "EntityType" = '%6' AND "EntityId" IN (%7);)")
+				.arg(
+							QString::fromUtf8(s_entityIdColumn),
+							QString::fromUtf8(s_tenantIdColumn),
+							QString::fromUtf8(s_tenantTypeColumn),
+							QString::fromUtf8(s_createdByUserIdColumn),
+							CreateTenantBindingTableName(),
+							SqlEncode(GetTableName()),
+							imtdb::SqlValueList(documentIds));
+
+	return query.toUtf8();
+}
+
+
+QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateDocumentTransferQuery(
+			const QByteArrayList& documentIds,
+			const QByteArray& sourceTenantId,
+			imtbase::TenantType sourceTenantType,
+			const QByteArray& targetTenantId,
+			imtbase::TenantType targetTenantType) const
+{
+	const bool useTenantBindings = m_useTenantEntityBindingsAttrPtr.IsValid() ? *m_useTenantEntityBindingsAttrPtr : true;
+	if (!useTenantBindings || documentIds.isEmpty() || sourceTenantId.isEmpty() || targetTenantId.isEmpty()){
+		return QByteArray();
+	}
+
+	EnsureTenantBindingTableExists();
+
+	const QString query = QStringLiteral(R"(UPDATE %1 SET "TenantId" = '%2', "TenantType" = %3 WHERE "EntityType" = '%4' AND "EntityId" IN (%5) AND "TenantId" = '%6' AND "TenantType" = %7;)")
+				.arg(
+							CreateTenantBindingTableName(),
+							SqlEncode(targetTenantId),
+							QString::number(static_cast<int>(targetTenantType)),
+							SqlEncode(GetTableName()),
+							imtdb::SqlValueList(documentIds),
+							SqlEncode(sourceTenantId),
+							QString::number(static_cast<int>(sourceTenantType)));
+
+	return query.toUtf8();
+}
+
+
 QString CSqlDatabaseDocumentDelegateCompBase::CreateDocumentShareTableName() const
 {
 	if (m_tableSchemaAttrPtr.IsValid() && !(*m_tableSchemaAttrPtr).isEmpty()){

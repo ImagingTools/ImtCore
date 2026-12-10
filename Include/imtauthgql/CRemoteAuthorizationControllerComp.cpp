@@ -54,6 +54,60 @@ bool CRemoteAuthorizationControllerComp::HandleCallback(
 }
 
 
+// reimplemented (imtauthgql::ISpaceAccessProvider)
+
+bool CRemoteAuthorizationControllerComp::GetSpaceAccess(
+			const imtgql::CGqlRequest& gqlRequest,
+			const QByteArray& tenantId,
+			imtbase::TenantType tenantType,
+			SpaceAccess& access) const
+{
+	namespace authsdl = sdl::V1_0::imtauth;
+
+	access = SpaceAccess();
+
+	authsdl::GetSpaceAccessRequestArguments arguments;
+	arguments.input.emplace();
+	arguments.input->tenantId = tenantId;
+	arguments.input->tenantType = imtbase::TenantTypeToString(tenantType);
+
+	// The authorization server answers for the user of the request
+	imtgql::CGqlRequest spaceAccessRequest;
+	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
+	if (gqlContextPtr == nullptr){
+		return false;
+	}
+
+	imtgql::IGqlContextUniquePtr contextCopyPtr;
+	contextCopyPtr.MoveCastedPtr(gqlContextPtr->CloneMe());
+	if (!contextCopyPtr.IsValid()){
+		return false;
+	}
+
+	spaceAccessRequest.SetGqlContext(imtgql::IGqlContextSharedPtr::CreateFromUnique(std::move(contextCopyPtr)));
+	if (!authsdl::CGetSpaceAccessGqlRequest::SetupGqlRequest(spaceAccessRequest, arguments)){
+		return false;
+	}
+
+	authsdl::CGetSpaceAccessGqlRequest getSpaceAccessRequest(spaceAccessRequest, false);
+
+	QString errorMessage;
+	const authsdl::CSpaceAccessPayload payload = OnGetSpaceAccess(getSpaceAccessRequest, spaceAccessRequest, errorMessage);
+	if (!errorMessage.isEmpty() || !payload.hasAccess.HasValue()){
+		return false;
+	}
+
+	access.hasAccess = *payload.hasAccess;
+	if (access.hasAccess){
+		access.permissions = payload.permissions.HasValue() ? payload.permissions->ToList() : QByteArrayList();
+		access.organizationPermissions = payload.organizationPermissions.HasValue() ? payload.organizationPermissions->ToList() : QByteArrayList();
+	}
+	access.errorMessage = payload.errorMessage.HasValue() ? *payload.errorMessage : QString();
+
+	return true;
+}
+
+
 // protected methods
 
 // reimplemented (sdl::V1_0::imtauth::CAuthorizationGqlHandlerCompBase)
@@ -133,6 +187,15 @@ sdl::V1_0::imtauth::CPermissionList CRemoteAuthorizationControllerComp::OnGetPer
 	response.permissions->FromList(permissions);
 
 	return response;
+}
+
+
+sdl::V1_0::imtauth::CSpaceAccessPayload CRemoteAuthorizationControllerComp::OnGetSpaceAccess(
+			const sdl::V1_0::imtauth::CGetSpaceAccessGqlRequest& /*getSpaceAccessRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CSpaceAccessPayload>(gqlRequest, errorMessage);
 }
 
 

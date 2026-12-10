@@ -13,6 +13,7 @@
 #include <imtdb/CSqlDatabaseObjectDelegateCompBase.h>
 #include <imtdb/IJsonBasedMetaInfoDelegate.h>
 #include <imtdb/IDependentMetaInfoController.h>
+#include <imtdb/ISqlTenantBindingDelegate.h>
 #include <imtdb/ISqlJsonXPathExtractor.h>
 #include <imtcol/CDocumentCollectionFilter.h>
 #include <imtcol/CDocumentIdFilter.h>
@@ -31,7 +32,8 @@ struct RawSqlExpression
 class CSqlDatabaseDocumentDelegateCompBase:
 			public imtdb::CSqlDatabaseObjectDelegateCompBase,
 			virtual public imtbase::IRevisionController,
-			virtual public imtdb::IDependentMetaInfoController
+			virtual public imtdb::IDependentMetaInfoController,
+			virtual public imtdb::ISqlTenantBindingDelegate
 {
 public:
 	typedef imtdb::CSqlDatabaseObjectDelegateCompBase BaseClass;
@@ -57,6 +59,7 @@ public:
 	I_BEGIN_BASE_COMPONENT(CSqlDatabaseDocumentDelegateCompBase)
 		I_REGISTER_INTERFACE(imtbase::IRevisionController);
 		I_REGISTER_INTERFACE(imtdb::IDependentMetaInfoController);
+		I_REGISTER_INTERFACE(imtdb::ISqlTenantBindingDelegate);
 		I_ASSIGN(m_useDataMetaInfoAttrPtr, "UseDataMetaInfo", "If true - documents will be searched and sorted by the 'DataMetaInfo' column,\n else - otherwise according to the contents of the 'Document' column", true, false);
 		I_ASSIGN(m_useTenantEntityBindingsAttrPtr, "UseTenantEntityBindings", "If true - the documents are isolated by tenant: a new document is bound to the organization of the session, outside of organizations to the user, and the lists show only the documents of that tenant. Set false (e.g. for Users) for a collection without isolation.", true, true);
 		I_ASSIGN_MULTI_0(m_documentFactoriesCompPtr, "DocumentFactories", "Factory list used for creation of the new document instance according to the given type-ID", true);
@@ -152,6 +155,15 @@ public:
 	// reimplemented (imtdb::IDependentMetaInfoController)
 	virtual bool UpdateDependentMetaInfo(const DependentMetaInfo& metaInfo) const override;
 	virtual bool ClearDependentMetaInfo(const MetaFieldCleanupPlan& metaInfo) const override;
+
+	// reimplemented (imtdb::ISqlTenantBindingDelegate)
+	virtual QByteArray CreateDocumentBindingsQuery(const QByteArrayList& documentIds) const override;
+	virtual QByteArray CreateDocumentTransferQuery(
+				const QByteArrayList& documentIds,
+				const QByteArray& sourceTenantId,
+				imtbase::TenantType sourceTenantType,
+				const QByteArray& targetTenantId,
+				imtbase::TenantType targetTenantType) const override;
 
 protected:
 	virtual bool InsertTenantBindingBeforeDocument() const;
