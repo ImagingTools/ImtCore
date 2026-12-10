@@ -24929,6 +24929,31 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <source>The documents could not be checked</source>
         <translation>Die Dokumente konnten nicht geprüft werden</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Find a space</source>
+        <translation>Bereich suchen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Nothing found</source>
+        <translation>Nichts gefunden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Choose where to move the documents.</source>
+        <translation>Wählen Sie, wohin die Dokumente verschoben werden.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Not moved</source>
+        <translation>Nicht verschoben</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>%1 and %2 more</source>
+        <translation>%1 und %2 weitere</translation>
+    </message>
 </context>
 <context>
     <name>TreeExplorerView</name>

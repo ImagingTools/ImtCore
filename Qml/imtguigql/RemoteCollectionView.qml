@@ -136,17 +136,16 @@ CollectionView {
 
 	// The names the list shows for the documents, in their order; empty for a document not on the page
 	function getObjectNames(objectIds){
+		let rowIndexes = {}
+		let itemsCount = root.table.elements.getItemsCount()
+		for (let index = 0; index < itemsCount; index++){
+			rowIndexes[String(root.table.elements.getData("id", index))] = index
+		}
+
 		let objectNames = []
 		for (let i = 0; i < objectIds.length; i++){
-			let name = ""
-			for (let index = 0; index < root.table.elements.getItemsCount(); index++){
-				if (String(root.table.elements.getData("id", index)) === String(objectIds[i])){
-					name = root.getElementDisplayName(index)
-					break
-				}
-			}
-
-			objectNames.push(name)
+			let rowIndex = rowIndexes[String(objectIds[i])]
+			objectNames.push(rowIndex === undefined ? "" : root.getElementDisplayName(rowIndex))
 		}
 
 		return objectNames

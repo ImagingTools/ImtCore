@@ -63,8 +63,10 @@ namespace imtservergql
 [[nodiscard]] static QByteArrayList UniqueIds(const QByteArrayList& ids)
 {
 	QByteArrayList retVal;
+	QSet<QByteArray> seenIds;
 	for (const QByteArray& id : ids){
-		if (!id.isEmpty() && !retVal.contains(id)){
+		if (!id.isEmpty() && !seenIds.contains(id)){
+			seenIds.insert(id);
 			retVal.append(id);
 		}
 	}
@@ -4526,7 +4528,7 @@ void CObjectCollectionControllerCompBase::TransferReadyDocuments(
 	}
 
 	QByteArrayList movedIds;
-	QByteArrayList failedIds;
+	QSet<QByteArray> failedIds;
 	for (auto it = idsBySource.cbegin(); it != idsBySource.cend(); ++it){
 		istd::TDelPtr<imtbase::IOperationContext> operationContextPtr;
 		if (m_operationContextControllerCompPtr.IsValid()){
@@ -4548,12 +4550,15 @@ void CObjectCollectionControllerCompBase::TransferReadyDocuments(
 			movedIds += it.value();
 		}
 		else{
-			failedIds += it.value();
+			for (const QByteArray& objectId : it.value()){
+				failedIds.insert(objectId);
+			}
 		}
 	}
 
 	imtauth::IDocumentTenantTransfer::DocumentOwners newOwners;
 	const bool areOwnersRead = movedIds.isEmpty() || m_documentTenantTransferCompPtr->GetDocumentOwners(movedIds, newOwners);
+	const QSet<QByteArray> movedIdSet(movedIds.cbegin(), movedIds.cend());
 
 	for (sdl::V1_0::imtbase::CDocumentTransferItem& item : items){
 		const QByteArray objectId = item.objectId.value_or(QByteArray());
@@ -4563,7 +4568,7 @@ void CObjectCollectionControllerCompBase::TransferReadyDocuments(
 			continue;
 		}
 
-		if (!movedIds.contains(objectId)){
+		if (!movedIdSet.contains(objectId)){
 			continue;
 		}
 

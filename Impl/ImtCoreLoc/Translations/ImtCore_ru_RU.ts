@@ -25655,6 +25655,31 @@ ID входных данных: </translation>
         <source>The documents could not be checked</source>
         <translation>Не удалось проверить документы</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Find a space</source>
+        <translation>Найти пространство</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Nothing found</source>
+        <translation>Ничего не найдено</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Choose where to move the documents.</source>
+        <translation>Выберите, куда переместить документы.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Not moved</source>
+        <translation>Не перемещается</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>%1 and %2 more</source>
+        <translation>%1 и ещё %2</translation>
+    </message>
 </context>
 <context>
     <name>TreeExplorerView</name>

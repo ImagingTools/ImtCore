@@ -23782,6 +23782,31 @@ Indata-ID: </translation>
         <source>The documents could not be checked</source>
         <translation>Dokumenten kunde inte kontrolleras</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Find a space</source>
+        <translation>Sök utrymme</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Nothing found</source>
+        <translation>Inget hittades</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Choose where to move the documents.</source>
+        <translation>Välj vart dokumenten ska flyttas.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Not moved</source>
+        <translation>Flyttas inte</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>%1 and %2 more</source>
+        <translation>%1 och %2 till</translation>
+    </message>
 </context>
 <context>
     <name>TreeExplorerView</name>
