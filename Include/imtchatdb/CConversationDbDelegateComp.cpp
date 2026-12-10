@@ -141,36 +141,6 @@ QByteArray CConversationDbDelegateComp::CreateUpdateObjectQuery(
 }
 
 
-QByteArray CConversationDbDelegateComp::CreateDeleteObjectsQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArrayList& objectIds,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	if (objectIds.isEmpty()){
-		return QByteArray();
-	}
-
-	QString idsStr;
-	for (int i = 0; i < objectIds.size(); ++i){
-		if (i > 0) idsStr += ", ";
-		idsStr += QStringLiteral("'%1'").arg(objectIds[i]);
-	}
-
-	return QStringLiteral(R"(DELETE FROM "Conversations" WHERE "Id" IN (%1);)")
-		.arg(idsStr)
-		.toUtf8();
-}
-
-
-QByteArray CConversationDbDelegateComp::CreateDeleteObjectSetQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const iprm::IParamsSet* /*paramsPtr*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
 QByteArray CConversationDbDelegateComp::CreateRenameObjectQuery(
 		const imtbase::IObjectCollection& /*collection*/,
 		const QByteArray& objectId,
@@ -186,16 +156,6 @@ QByteArray CConversationDbDelegateComp::CreateRenameObjectQuery(
 		.arg(utcNow())
 		.arg(objectId)
 		.toUtf8();
-}
-
-
-QByteArray CConversationDbDelegateComp::CreateDescriptionObjectQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArray& /*objectId*/,
-		const QString& /*description*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
 }
 
 

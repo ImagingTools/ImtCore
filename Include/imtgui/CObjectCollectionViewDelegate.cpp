@@ -112,6 +112,12 @@ void CObjectCollectionViewDelegate::SetLengthRevisionComment(int maxLength)
 }
 
 
+void CObjectCollectionViewDelegate::SetDocumentChangeGenerator(imtbase::IDocumentChangeGenerator* documentChangeGeneratorPtr)
+{
+	m_documentChangeGeneratorPtr = documentChangeGeneratorPtr;
+}
+
+
 // reimplemented (ICollectionViewDelegate)
 
 bool CObjectCollectionViewDelegate::InitializeDelegate(
@@ -1023,6 +1029,7 @@ void CObjectCollectionViewDelegate::OnRestore()
 					objectId,
 					fileName,
 					CreateFileExportFilter(objectId, IsBundlePersistenceSupported(ifile::IFileTypeInfo::QF_SAVE)));
+		dialog.SetDocumentChangeGenerator(m_documentChangeGeneratorPtr);
 
 		if (dialog.exec() == QDialog::Accepted){
 			int revision = dialog.GetSelectedRevision();

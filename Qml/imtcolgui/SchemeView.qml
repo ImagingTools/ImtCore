@@ -104,6 +104,23 @@ Rectangle {
 		canvas.requestPaint()
 	}
 
+	// Ctrl+A; the current object stays current.
+	property bool selectAllEnabled: true
+
+	function selectAll(){
+		let ids = []
+		for (let i = 0; i < canvasPage.objectsModel.count; i++){
+			let item = canvasPage.objectsModel.get(i).item
+			if (item){
+				ids.push(item.m_id)
+			}
+		}
+		if (ids.length === 0){
+			return
+		}
+		canvasPage.setSelection(ids, canvas.selectedIndex >= 0 ? canvas.selectedIndex : 0)
+	}
+
 	// Ctrl+click: adds the object to the selection or removes it.
 	function toggleObjectSelection(index){
 		if (index < 0 || index >= canvasPage.objectsModel.count){
@@ -2166,7 +2183,16 @@ Rectangle {
 			canvasPage.renameSignal(canvas.selectedIndex);
 		}
 	}
-	
+
+	// Ctrl+A selects all objects of the scheme (the host disables it e.g. while a dialog is open).
+	Shortcut {
+		sequence: "Ctrl+A";
+		enabled: canvasPage.visible && canvasPage.selectAllEnabled;
+		onActivated: {
+			canvasPage.selectAll();
+		}
+	}
+
 	
 	function copyObjectFunc(index){
 		if(index >= 0){

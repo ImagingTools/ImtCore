@@ -104,54 +104,6 @@ QByteArray CTenantConnectionCodeDbDelegateComp::CreateUpdateObjectQuery(
 }
 
 
-QByteArray CTenantConnectionCodeDbDelegateComp::CreateDeleteObjectsQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArrayList& objectIds,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	if (objectIds.isEmpty()){
-		return QByteArray();
-	}
-
-	QStringList escapedIds;
-	for (const QByteArray& id : objectIds){
-		escapedIds << QStringLiteral("'%1'").arg(imtdb::EscapeSql(QString::fromUtf8(id)));
-	}
-
-	return QStringLiteral(R"(DELETE FROM "%1" WHERE "TenantId" IN (%2);)")
-	.arg(*m_tableNameAttrPtr, escapedIds.join(", ")).toUtf8();
-}
-
-
-QByteArray CTenantConnectionCodeDbDelegateComp::CreateDeleteObjectSetQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const iprm::IParamsSet* /*paramsPtr*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
-QByteArray CTenantConnectionCodeDbDelegateComp::CreateRenameObjectQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArray& /*objectId*/,
-		const QString& /*newObjectName*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
-QByteArray CTenantConnectionCodeDbDelegateComp::CreateDescriptionObjectQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArray& /*objectId*/,
-		const QString& /*description*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
 bool CTenantConnectionCodeDbDelegateComp::SetCollectionItemMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const
 {
 	if (record.contains("CreatedAt")){

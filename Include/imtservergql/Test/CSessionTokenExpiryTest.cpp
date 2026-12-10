@@ -25,6 +25,8 @@
 #include <imtauth/CSessionInfo.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauth/IJwtSessionController.h>
+#include <imtauth/ISecurityAuditLog.h>
+#include <imtauth/SecurityAudit.h>
 #include <imtauth/imtauth.h>
 #include <imtbase/CObjectCollection.h>
 #include <imtbase/IObjectCollectionReadStatus.h>
@@ -390,6 +392,33 @@ private:
 };
 
 
+// Keeps the security events reported by the session controller
+class CRecordingAuditLogComp: public icomp::CComponentBase, virtual public imtauth::ISecurityAuditLog
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+	I_BEGIN_COMPONENT(CRecordingAuditLogComp)
+		I_REGISTER_INTERFACE(imtauth::ISecurityAuditLog);
+	I_END_COMPONENT
+
+	void ReportSecurityEvent(const Event& event) const override
+	{
+		QMutexLocker locker(&m_mutex);
+		m_events.append(event);
+	}
+
+	QList<Event> Events() const
+	{
+		QMutexLocker locker(&m_mutex);
+		return m_events;
+	}
+
+private:
+	mutable QList<Event> m_events;
+	mutable QMutex m_mutex;
+};
+
+
 struct CExpiryFixture
 {
 	TComponentFactory<CContextComp> contextFactory;
@@ -402,6 +431,7 @@ struct CExpiryFixture
 	icomp::TSimSharedComponentPtr<imtauth::CJwtSessionControllerComp> expiredIssuer;
 	icomp::TSimSharedComponentPtr<CUserCollectionComp> users;
 	icomp::TSimSharedComponentPtr<CObservedAuthenticationManager> authentication;
+	icomp::TSimSharedComponentPtr<CRecordingAuditLogComp> audit;
 	icomp::TSimSharedComponentPtr<CSubscriptionControllerComp> controller;
 	icomp::TSimSharedComponentPtr<CResponseDispatcherComp> dispatcher;
 	icomp::TSimSharedComponentPtr<CTestServlet> servlet;
@@ -420,6 +450,8 @@ struct CExpiryFixture
 			(*controllerPtr)->SetFactory("SessionFactory", &sessionFactory);
 			(*controllerPtr)->SetIntAttr("RefreshTokenLifetime", sessionLifetime);
 		}
+		audit->InitComponent();
+		sessions->SetRef("SecurityAuditLog", audit);
 		sessions->SetIntAttr("JwtLifetime", jwtLifetime);
 		sessions->SetIntAttr("RefreshTokenReuseLeeway", reuseLeeway);
 		sessions->InitComponent();
@@ -737,9 +769,21 @@ void CSessionTokenExpiryTest::ReusedRefreshTokenClosesTheSession()
 	fixture.store->failRemoval = true;
 	QVERIFY(!fixture.Refresh(session.refreshToken, replayed));
 	QCOMPARE(fixture.store->Count(), 1);
+	QVERIFY2(fixture.audit->Events().isEmpty(), "A session that was not removed did not end");
 	fixture.store->failRemoval = false;
 	QVERIFY(!fixture.Refresh(session.refreshToken, replayed));
 	QCOMPARE(fixture.store->Count(), 0);
+
+	// Recorded as a critical end of the session, without an actor and without the token
+	const QList<imtauth::ISecurityAuditLog::Event> events = fixture.audit->Events();
+	QCOMPARE(events.size(), 1);
+	QCOMPARE(events[0].eventId, imtauth::SecurityAuditEvents::s_sessionEnded);
+	QCOMPARE(events[0].details, imtauth::SessionEndReasons::s_refreshTokenReuse);
+	QCOMPARE(events[0].subjectId, s_userId);
+	QCOMPARE(events[0].productId, s_productId);
+	QVERIFY(events[0].actorId.isEmpty());
+	QCOMPARE(imtauth::GetSecurityEventSeverity(events[0]), imtauth::ISecurityAuditLog::S_CRITICAL);
+	QVERIFY(!events[0].details.contains(QString::fromUtf8(session.refreshToken)));
 	QCOMPARE(fixture.Request(current.accessToken), Creator::CCS_UNAUTHORIZED);
 	UserSession next;
 	QVERIFY2(!fixture.Refresh(current.refreshToken, next), "The current refresh token goes with the session");
@@ -1025,6 +1069,37 @@ void CSessionTokenExpiryTest::RefreshMovesTheSessionEnd()
 	QTRY_COMPARE_WITH_TIMEOUT(fixture.controller->removals.load(), 1, 4000);
 	QVERIFY2(timer.elapsed() >= 4400, qPrintable(QString::number(timer.elapsed())));
 	QTRY_COMPARE_WITH_TIMEOUT(fixture.servlet->ErrorCodes(), QByteArrayList{imtservergql::s_subscriptionUnauthorizedCode}, 1000);
+}
+
+
+// A session that was not refreshed within its lifetime ends at the next refresh, and that end is recorded
+void CSessionTokenExpiryTest::ExpiredSessionIsReportedAsEnded()
+{
+	CExpiryFixture fixture(1, 1, 300);
+	UserSession session;
+	QVERIFY(fixture.Login(session));
+
+	// A refresh within the lifetime ends nothing
+	UserSession refreshed;
+	QVERIFY(fixture.Refresh(session.refreshToken, refreshed));
+	QVERIFY(fixture.audit->Events().isEmpty());
+
+	QTest::qWait(1200);
+	UserSession late;
+	QVERIFY(!fixture.Refresh(refreshed.refreshToken, late));
+	QCOMPARE(fixture.store->Count(), 0);
+
+	const QList<imtauth::ISecurityAuditLog::Event> events = fixture.audit->Events();
+	QCOMPARE(events.size(), 1);
+	QCOMPARE(events[0].eventId, imtauth::SecurityAuditEvents::s_sessionEnded);
+	QCOMPARE(events[0].outcome, imtauth::ISecurityAuditLog::O_SUCCESS);
+	QCOMPARE(events[0].details, imtauth::SessionEndReasons::s_expired);
+	QCOMPARE(events[0].subjectId, s_userId);
+	QCOMPARE(imtauth::GetSecurityEventSeverity(events[0]), imtauth::ISecurityAuditLog::S_INFO);
+
+	// An unknown token afterwards ends nothing more
+	QVERIFY(!fixture.Refresh(refreshed.refreshToken, late));
+	QCOMPARE(fixture.audit->Events().size(), 1);
 }
 
 

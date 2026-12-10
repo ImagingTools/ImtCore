@@ -31,4 +31,5 @@ private slots:
 	void LogoutThroughProductServerDropsTheToken();
 	void SessionEndEndsTheSubscription();
 	void RefreshMovesTheSessionEnd();
+	void ExpiredSessionIsReportedAsEnded();
 };

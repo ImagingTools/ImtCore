@@ -97,40 +97,6 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CAddressTypeDatabaseDelegateComp:
 }
 
 
-QByteArray CAddressTypeDatabaseDelegateComp::CreateDeleteObjectsQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const imtbase::ICollectionInfo::Ids& objectIds,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	if (!m_tableNameAttrPtr.IsValid()){
-		Q_ASSERT_X(false, __func__, "Invalid component configuration: Table name is not set");
-
-		return QByteArray();
-	}
-
-
-	if (objectIds.isEmpty()){
-		return QByteArray();
-	}
-
-	const QString quotedIds = objectIds.join(u8"','").prepend('\'').append('\'');
-
-	QString query = QStringLiteral(R"(DELETE FROM "%1" WHERE "Id" IN (%2);)")
-						.arg(*m_tableNameAttrPtr, quotedIds);
-
-	return query.toUtf8();
-}
-
-
-QByteArray CAddressTypeDatabaseDelegateComp::CreateDeleteObjectSetQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const iprm::IParamsSet* /*paramsPtr*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
 QByteArray CAddressTypeDatabaseDelegateComp::CreateUpdateObjectQuery(
 			const imtbase::IObjectCollection& /*collection*/,
 			const QByteArray& objectId,
@@ -181,26 +147,6 @@ QByteArray CAddressTypeDatabaseDelegateComp::CreateUpdateObjectQuery(
 					).toUtf8();
 
 	return retVal;
-}
-
-
-QByteArray CAddressTypeDatabaseDelegateComp::CreateRenameObjectQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const QByteArray& /*objectId*/,
-			const QString& /*newObjectName*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
-QByteArray CAddressTypeDatabaseDelegateComp::CreateDescriptionObjectQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const QByteArray& /*objectId*/,
-			const QString& /*description*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
 }
 
 

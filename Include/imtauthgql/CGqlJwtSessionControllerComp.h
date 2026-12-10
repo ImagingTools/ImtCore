@@ -12,6 +12,7 @@
 #include <imtauth/ITenantMembershipManager.h>
 #include <imtauth/IDelegatedAccess.h>
 #include <imtauth/IPasswordPolicy.h>
+#include <imtauth/ISecurityAuditLog.h>
 #include <imtbase/IObjectCollection.h>
 #include <imtauth/ITenantEntityBindingManager.h>
 #include <imtservergql/IServerTokenReceiver.h>
@@ -43,6 +44,7 @@ public:
 		I_ASSIGN(m_userGroupCollectionCompPtr, "UserGroupCollection", "User groups, read at their source for session authorization", false, "UserGroupCollection");
 		I_ASSIGN(m_bindingManagerCompPtr, "BindingManager", "Organizations of the roles and groups", false, "TenantEntityBindingManager");
 		I_ASSIGN(m_serverTokenReceiverCompPtr, "ServerTokenReceiver", "Server tokens issued by this server", false, "ServerTokenReceiver");
+		I_ASSIGN(m_securityAuditLogCompPtr, "SecurityAuditLog", "Security audit trail: sessions removed or ended for an expired password", false, "SecurityAuditLog");
 	I_END_COMPONENT;
 
 	// reimplemented (imtauth::ISessionAuthorizationProvider)
@@ -117,6 +119,7 @@ protected:
 	I_REF(imtbase::IObjectCollection, m_userGroupCollectionCompPtr);
 	I_REF(imtauth::ITenantEntityBindingManager, m_bindingManagerCompPtr);
 	I_REF(imtservergql::IServerTokenReceiver, m_serverTokenReceiverCompPtr);
+	I_REF(imtauth::ISecurityAuditLog, m_securityAuditLogCompPtr);
 };
 
 

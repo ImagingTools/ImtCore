@@ -338,6 +338,70 @@ QByteArray CSqlDatabaseObjectDelegateCompBase::CreateRestoreObjectSetQuery(
 }
 
 
+QByteArray CSqlDatabaseObjectDelegateCompBase::CreateDeleteObjectsQuery(
+			const imtbase::IObjectCollection& /*collection*/,
+			const imtbase::ICollectionInfo::Ids& objectIds,
+			const imtbase::IOperationContext* /*operationContextPtr*/) const
+{
+	if (objectIds.isEmpty()){
+		return QByteArray();
+	}
+
+	QStringList escapedIds;
+	for (const QByteArray& objectId : objectIds){
+		escapedIds << '\'' + imtdb::EscapeSql(objectId) + '\'';
+	}
+
+	const QString retVal = QStringLiteral(R"(DELETE FROM %1 WHERE "%2" IN (%3);)")
+				.arg(
+							CreateTagTableReference(*m_tableNameAttrPtr),
+							*m_objectIdColumnAttrPtr,
+							escapedIds.join(QStringLiteral(", ")));
+
+	return retVal.toUtf8();
+}
+
+
+QByteArray CSqlDatabaseObjectDelegateCompBase::CreateDeleteObjectSetQuery(
+			const imtbase::IObjectCollection& /*collection*/,
+			const iprm::IParamsSet* /*paramsPtr*/,
+			const imtbase::IOperationContext* /*operationContextPtr*/) const
+{
+	return QByteArray();
+}
+
+
+QByteArray CSqlDatabaseObjectDelegateCompBase::CreateUpdateObjectQuery(
+			const imtbase::IObjectCollection& /*collection*/,
+			const QByteArray& /*objectId*/,
+			const istd::IChangeable& /*object*/,
+			const imtbase::IOperationContext* /*operationContextPtr*/,
+			bool /*useExternDelegate*/) const
+{
+	return QByteArray();
+}
+
+
+QByteArray CSqlDatabaseObjectDelegateCompBase::CreateRenameObjectQuery(
+			const imtbase::IObjectCollection& /*collection*/,
+			const QByteArray& /*objectId*/,
+			const QString& /*newObjectName*/,
+			const imtbase::IOperationContext* /*operationContextPtr*/) const
+{
+	return QByteArray();
+}
+
+
+QByteArray CSqlDatabaseObjectDelegateCompBase::CreateDescriptionObjectQuery(
+			const imtbase::IObjectCollection& /*collection*/,
+			const QByteArray& /*objectId*/,
+			const QString& /*description*/,
+			const imtbase::IOperationContext* /*operationContextPtr*/) const
+{
+	return QByteArray();
+}
+
+
 // protected methods
 
 QString CSqlDatabaseObjectDelegateCompBase::GetBaseSelectionQuery() const
