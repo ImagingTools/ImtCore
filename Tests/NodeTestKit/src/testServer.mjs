@@ -21,6 +21,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import net from 'node:net';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -120,6 +121,32 @@ export class TestServer
 		this.simProcesses = [];
 		this.settingsFolder = null;
 		this.databaseSettings = null;
+	}
+
+
+	/**
+		The collection environment of this run. The suite keeps no passwords: a secret variable of its environment file with
+		an empty value gets a random value for each run, and the file of the run in the results folder is the one the setup
+		steps and newman read. The folder is not part of the sources. The file holds the secrets of the run, so only its
+		owner may read it: the mode is set on a new file and on one a previous run left.
+	*/
+	get EnvironmentPath()
+	{
+		if (this.runEnvironmentPath === undefined){
+			const environment = JSON.parse(fs.readFileSync(path.resolve(this.suiteRoot, this.suite.newman.environment), 'utf8'));
+			for (const variable of environment.values){
+				if (variable.type === 'secret' && variable.value === ''){
+					variable.value = crypto.randomBytes(24).toString('base64url') + 'aA1!';
+				}
+			}
+
+			fs.mkdirSync(this.resultsDir, { recursive: true });
+			this.runEnvironmentPath = path.join(this.resultsDir, 'environment.run.json');
+			fs.writeFileSync(this.runEnvironmentPath, JSON.stringify(environment, null, '\t'), { mode: 0o600 });
+			fs.chmodSync(this.runEnvironmentPath, 0o600);
+		}
+
+		return this.runEnvironmentPath;
 	}
 
 
@@ -282,7 +309,7 @@ export class TestServer
 		const args = [
 			this.ResolveKitFile('setup', setup),
 			'--http', `http://127.0.0.1:${spec.ports.http}`,
-			'--env', path.resolve(this.suiteRoot, this.suite.newman.environment),
+			'--env', this.EnvironmentPath,
 			'--out', outputPath,
 			...extraArguments,
 		];
