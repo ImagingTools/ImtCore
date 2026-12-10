@@ -289,6 +289,28 @@ QString CDocumentChangeGeneratorCompBase::GetOperationDescription(CObjectCollect
 }
 
 
+bool CDocumentChangeGeneratorCompBase::CompareDocumentVersions(
+			const istd::IChangeable& oldDocument,
+			const istd::IChangeable& newDocument,
+			CObjectCollection& documentChangeCollection,
+			QString& errorMessage)
+{
+	const auto changeCountBefore = documentChangeCollection.GetElementIds().size();
+
+	if (!CompareDocuments(oldDocument, newDocument, documentChangeCollection, errorMessage)){
+		InsertOperationDescription(documentChangeCollection, "ChangesUnavailable", "", "");
+
+		return false;
+	}
+
+	if (documentChangeCollection.GetElementIds().size() == changeCountBefore){
+		InsertOperationDescription(documentChangeCollection, "NoChanges", "", "");
+	}
+
+	return true;
+}
+
+
 QString CDocumentChangeGeneratorCompBase::GetKeyNameForOperation(const QByteArray& /*key*/, const QByteArray& value) const
 {
 	return value;
