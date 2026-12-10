@@ -24,7 +24,9 @@
 #include <imtcol/CObjectIdFilter.h>
 #include <imtdb/CPostgresXPathExtractorComp.h>
 #include <imtdb/CSqlDatabaseDocumentDelegateComp.h>
+#include <imtdb/CSqlDatabaseObjectCollectionComp.h>
 #include <imtdb/CSqliteXPathExtractorComp.h>
+#include <imtdb/DocumentTableIndexes.h>
 #include <imtdb/IDatabaseEngine.h>
 #include <imtdb/imtdb.h>
 
@@ -188,6 +190,23 @@ public:
 	{
 		EnsureTenantBindingTableExists();
 	}
+
+	bool CreateLastConnectionsTable()
+	{
+		return ExecuteTableScript(QByteArrayLiteral(":/SQL/SQLite/CreateUserLastConnectionsTable.sql"), QStringLiteral("UserLastConnections"));
+	}
+};
+
+
+class CTestSqlCollectionComp: public imtdb::CSqlDatabaseObjectCollectionComp
+{
+public:
+	typedef imtdb::CSqlDatabaseObjectCollectionComp BaseClass;
+
+	I_BEGIN_COMPONENT(CTestSqlCollectionComp);
+	I_END_COMPONENT;
+
+	using imtdb::CSqlDatabaseObjectCollectionComp::ExecuteTransaction;
 };
 
 
@@ -321,6 +340,46 @@ QStringList SelectStrings(const QString& statement)
 	retVal.sort();
 
 	return retVal;
+}
+
+
+// A document table with the rows "Id:DocumentId:State:RevisionNumber", an empty state is NULL; the time stamp is the ID
+bool CreateDocumentTable(const QString& tableName, const QStringList& rows)
+{
+	const QString jsonType = IsSqlite() ? QStringLiteral("TEXT") : QStringLiteral("JSONB");
+	if (!Exec(QStringLiteral(R"(DROP TABLE IF EXISTS "%1")").arg(tableName))
+				|| !Exec(QStringLiteral(R"(CREATE TABLE "%1" ("Id" TEXT NOT NULL, "DocumentId" TEXT NOT NULL, "State" TEXT, "TimeStamp" TEXT, "RevisionInfo" %2))")
+							.arg(tableName, jsonType)))
+	{
+		return false;
+	}
+
+	for (const QString& row : rows){
+		const QStringList values = row.split(':');
+		const QString state = values[2].isEmpty() ? QStringLiteral("NULL") : QStringLiteral("'%1'").arg(values[2]);
+		if (!Exec(QStringLiteral(R"(INSERT INTO "%1" VALUES ('%2', '%3', %4, '%2', '{"RevisionNumber": %5}'))")
+					.arg(tableName, values[0], values[1], state, values[3])))
+		{
+			return false;
+		}
+	}
+
+	return true;
+}
+
+
+// The rows of a document table as "Id:State"
+QStringList SelectDocumentRows(const QString& tableName)
+{
+	return SelectStrings(QStringLiteral(R"(SELECT "Id" || ':' || COALESCE("State", 'NULL') FROM "%1")").arg(tableName));
+}
+
+
+QStringList SelectTableIndexes(const QString& tableName)
+{
+	return SelectStrings(IsSqlite()
+				? QStringLiteral("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = '%1'").arg(tableName)
+				: QStringLiteral("SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND tablename = '%1'").arg(tableName));
 }
 
 
@@ -519,6 +578,219 @@ void CDocumentShareSqlTest::cleanup()
 	s_fixturePtr = nullptr;
 	s_enginePtr = nullptr;
 	s_delegatePtr = nullptr;
+}
+
+
+void CDocumentShareSqlTest::testLastConnectionsMigration()
+{
+	if (!IsSqlite()){
+		QSKIP("SQLite migration");
+	}
+
+	QVERIFY(Exec(QStringLiteral(R"(CREATE TABLE "UserConnections" ("Id" TEXT))")));
+	QVERIFY(s_delegatePtr->CreateLastConnectionsTable());
+	QCOMPARE(SelectStrings(QStringLiteral("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('UserConnections', 'UserLastConnections')")),
+				QStringList({QStringLiteral("UserLastConnections")}));
+	QVERIFY(s_delegatePtr->CreateLastConnectionsTable());
+}
+
+
+void CDocumentShareSqlTest::testDocumentWriteConflicts()
+{
+	const QString query = QStringLiteral(
+				R"(UPDATE public."Users" SET "State" = 'InActive'; INSERT INTO public."Users" ("DocumentId") VALUES ('one'); )"
+				R"(UPDATE public."UserGroups" SET "State" = 'InActive'; INSERT INTO public."UserGroups" ("DocumentId") VALUES ('two');)");
+	for (const QString& tableName : {QStringLiteral("Users"), QStringLiteral("UserGroups")}){
+		for (const QString& indexName : {imtdb::DocumentTableIndexes::GetActiveIndexName(tableName),
+										imtdb::DocumentTableIndexes::GetRevisionIndexName(tableName)}){
+			const QSqlError error(QString(), QStringLiteral("duplicate key violates unique constraint \"%1\"").arg(indexName),
+									QSqlError::StatementError, QStringLiteral("23505"));
+			QCOMPARE(imtdb::DocumentTableIndexes::GetWriteConflictTable(error, query), tableName);
+		}
+
+		const QSqlError sqliteError(QString(), QStringLiteral("UNIQUE constraint failed: %1.DocumentId").arg(tableName),
+									QSqlError::StatementError, QStringLiteral("19"));
+		QCOMPARE(imtdb::DocumentTableIndexes::GetWriteConflictTable(sqliteError, query), tableName);
+		QCOMPARE(imtdb::DocumentTableIndexes::GetWriteConflictTable(sqliteError,
+					QStringLiteral(" /* comment; */ -- comment\nINSERT INTO \"%1\" VALUES (1)").arg(tableName)), tableName);
+	}
+
+	const QSqlError unrelatedError(QString(), QStringLiteral("duplicate key violates unique constraint \"UsersLoginKey\""),
+									QSqlError::StatementError, QStringLiteral("23505"));
+	QVERIFY(imtdb::DocumentTableIndexes::GetWriteConflictTable(unrelatedError, query).isEmpty());
+	const QSqlError otherTableError(QString(), QStringLiteral("UNIQUE constraint failed: Roles.DocumentId"),
+									QSqlError::StatementError, QStringLiteral("19"));
+	QVERIFY(imtdb::DocumentTableIndexes::GetWriteConflictTable(otherTableError, query).isEmpty());
+	const QString longTableName(60, QChar('X'));
+	const QString longIndexName = imtdb::DocumentTableIndexes::GetActiveIndexName(longTableName);
+	const QSqlError longIndexError(QString(), QStringLiteral("duplicate key violates unique constraint \"%1\"").arg(longIndexName),
+									QSqlError::StatementError, QStringLiteral("23505"));
+	QCOMPARE(imtdb::DocumentTableIndexes::GetWriteConflictTable(longIndexError, QStringLiteral("INSERT INTO \"%1\" VALUES (1)").arg(longTableName)), longTableName);
+
+	if (IsSqlite()){
+		QVERIFY(Exec(QStringLiteral(R"(CREATE TABLE "UserGroups" ("DocumentId" TEXT, "State" TEXT))")));
+		QVERIFY(Exec(QStringLiteral(R"(CREATE UNIQUE INDEX "UserGroupsActiveDocumentUniqueIndex" ON "UserGroups" ("DocumentId") WHERE "State" = 'Active')")));
+		QVERIFY(Exec(QStringLiteral(R"(INSERT INTO "UserGroups" VALUES ('one', 'Active'))")));
+		QSqlError error;
+		QVERIFY(!Exec(QStringLiteral(R"(INSERT INTO "UserGroups" VALUES ('one', 'Active'))"), &error));
+		QCOMPARE(imtdb::DocumentTableIndexes::GetWriteConflictTable(error, query), QStringLiteral("UserGroups"));
+	}
+}
+
+
+void CDocumentShareSqlTest::testCrossTableTransactionConflicts()
+{
+	if (!IsSqlite()){
+		QSKIP("SQLite transaction test");
+	}
+
+	for (const QString& tableName : {QStringLiteral("Users"), QStringLiteral("UserGroups")}){
+		QVERIFY(Exec(QStringLiteral(R"(CREATE TABLE "%1" ("DocumentId" TEXT, "State" TEXT))").arg(tableName)));
+		QVERIFY(Exec(QStringLiteral(R"(CREATE UNIQUE INDEX "%1ActiveDocumentUniqueIndex" ON "%1" ("DocumentId") WHERE "State" = 'Active')").arg(tableName)));
+		QVERIFY(Exec(QStringLiteral(R"(INSERT INTO "%1" VALUES ('one', 'Active'))").arg(tableName)));
+	}
+
+	for (const QString& tableName : {QStringLiteral("Users"), QStringLiteral("UserGroups")}){
+		icomp::TSimSharedComponentPtr<CTestSqlCollectionComp> collection;
+		collection->SetRef("DatabaseEngine", s_fixturePtr->engine);
+		collection->SetRef("ObjectDelegate", s_fixturePtr->delegate);
+		collection->InitComponent();
+
+		const QString otherTable = tableName == QStringLiteral("Users") ? QStringLiteral("UserGroups") : QStringLiteral("Users");
+		const QByteArray transaction = QStringLiteral(
+					R"(UPDATE "%1" SET "State" = 'InActive'; /* other table */ INSERT INTO "%2" VALUES ('one', 'Active');)")
+					.arg(otherTable, tableName).toUtf8();
+		QVERIFY(!collection.GetImpl().ExecuteTransaction(transaction));
+		QCOMPARE(collection.GetImpl().GetLastOperationStatus(), imtbase::IObjectCollection::OS_CONFLICT);
+		QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "State" FROM "%1")").arg(otherTable)), QStringList({QStringLiteral("Active")}));
+	}
+
+	icomp::TSimSharedComponentPtr<CTestSqlCollectionComp> collection;
+	collection->SetRef("DatabaseEngine", s_fixturePtr->engine);
+	collection->SetRef("ObjectDelegate", s_fixturePtr->delegate);
+	collection->InitComponent();
+	QVariantMap values;
+	values.insert(QStringLiteral(":id"), QStringLiteral("one"));
+	QVERIFY(!collection.GetImpl().ExecuteTransaction(QByteArrayLiteral(R"(INSERT INTO "UserGroups" VALUES (:id, 'Active'))"), values));
+	QCOMPARE(collection.GetImpl().GetLastOperationStatus(), imtbase::IObjectCollection::OS_CONFLICT);
+}
+
+
+void CDocumentShareSqlTest::testDocumentIndexes_RepairAndProtectTheTable()
+{
+	const QString tableName = QStringLiteral("DocumentRevisions");
+
+	// Two current rows of "a"; a revision number twice in "b" (current and older), "c" (current and NULL state), "d" (both older)
+	QVERIFY(CreateDocumentTable(tableName, {
+				QStringLiteral("1:a:InActive:1"), QStringLiteral("2:a:Active:2"), QStringLiteral("3:a:Active:3"),
+				QStringLiteral("4:b:Disabled:1"), QStringLiteral("5:b:InActive:1"),
+				QStringLiteral("6:c:Active:1"), QStringLiteral("7:c::1"),
+				QStringLiteral("8:d:InActive:1"), QStringLiteral("9:d:InActive:1")}));
+
+	imtdb::DocumentTableIndexes::EnsureResult result;
+	QString errorMessage;
+	QVERIFY2(imtdb::DocumentTableIndexes::EnsureIndexes(*s_enginePtr, QByteArray(), tableName, IsSqlite(), result, errorMessage), qPrintable(errorMessage));
+	QCOMPARE(result.createdIndexes, QStringList({imtdb::DocumentTableIndexes::GetActiveIndexName(tableName), imtdb::DocumentTableIndexes::GetRevisionIndexName(tableName)}));
+	QCOMPARE(result.deactivatedRows, 1);
+	QCOMPARE(result.removedRows, 3);
+	QCOMPARE(SelectDocumentRows(tableName), QStringList({
+				QStringLiteral("1:InActive"), QStringLiteral("2:InActive"), QStringLiteral("3:Active"),
+				QStringLiteral("4:Disabled"), QStringLiteral("6:Active"), QStringLiteral("9:InActive")}));
+
+	// A second Active row and a repeated revision number are refused
+	QSqlError error;
+	QVERIFY(!Exec(QStringLiteral(R"(INSERT INTO "%1" VALUES ('10', 'a', 'Active', '10', '{"RevisionNumber": 4}'))").arg(tableName), &error));
+	QVERIFY(imtdb::DocumentTableIndexes::IsWriteConflict(error, tableName));
+	QVERIFY(!Exec(QStringLiteral(R"(INSERT INTO "%1" VALUES ('10', 'a', 'InActive', '10', '{"RevisionNumber": 3}'))").arg(tableName), &error));
+	QVERIFY(imtdb::DocumentTableIndexes::IsWriteConflict(error, tableName));
+	QVERIFY(Exec(QStringLiteral(R"(INSERT INTO "%1" VALUES ('10', 'a', 'InActive', '10', '{"RevisionNumber": 4}'))").arg(tableName)));
+
+	imtdb::DocumentTableIndexes::EnsureResult repeatResult;
+	QVERIFY2(imtdb::DocumentTableIndexes::EnsureIndexes(*s_enginePtr, QByteArray(), tableName, IsSqlite(), repeatResult, errorMessage), qPrintable(errorMessage));
+	QVERIFY(repeatResult.createdIndexes.isEmpty());
+	QCOMPARE(repeatResult.deactivatedRows, 0);
+	QCOMPARE(repeatResult.removedRows, 0);
+}
+
+
+void CDocumentShareSqlTest::testDocumentIndexes_RollBackTheRepairWhenTheIndexFails()
+{
+	const QString tableName = QStringLiteral("DocumentRevisions");
+	const QString triggerName = QStringLiteral("DocumentRevisionsKeepStuck");
+
+	// The repair of "stuck" is skipped by a trigger, so the index cannot be created after the repair of "free"
+	QVERIFY(CreateDocumentTable(tableName, {
+				QStringLiteral("1:free:Active:1"), QStringLiteral("2:free:Active:2"),
+				QStringLiteral("3:stuck:Active:1"), QStringLiteral("4:stuck:Active:2")}));
+	if (IsSqlite()){
+		QVERIFY(Exec(QStringLiteral(R"(CREATE TRIGGER "%1" BEFORE UPDATE ON "%2" WHEN OLD."DocumentId" = 'stuck' BEGIN SELECT RAISE(IGNORE); END)")
+					.arg(triggerName, tableName)));
+	}
+	else{
+		QVERIFY(Exec(QStringLiteral(R"(CREATE OR REPLACE FUNCTION "%1"() RETURNS trigger AS $$ BEGIN IF OLD."DocumentId" = 'stuck' THEN RETURN NULL; END IF; RETURN NEW; END $$ LANGUAGE plpgsql)")
+					.arg(triggerName)));
+		QVERIFY(Exec(QStringLiteral(R"(CREATE TRIGGER "%1" BEFORE UPDATE ON "%2" FOR EACH ROW EXECUTE FUNCTION "%1"())").arg(triggerName, tableName)));
+	}
+
+	imtdb::DocumentTableIndexes::EnsureResult result;
+	QString errorMessage;
+	QVERIFY(!imtdb::DocumentTableIndexes::EnsureIndexes(*s_enginePtr, QByteArray(), tableName, IsSqlite(), result, errorMessage));
+	QVERIFY(!errorMessage.isEmpty());
+	QVERIFY(result.createdIndexes.isEmpty());
+	QCOMPARE(result.deactivatedRows, 0);
+	QCOMPARE(SelectDocumentRows(tableName), QStringList({
+				QStringLiteral("1:Active"), QStringLiteral("2:Active"), QStringLiteral("3:Active"), QStringLiteral("4:Active")}));
+	QVERIFY(SelectTableIndexes(tableName).isEmpty());
+
+	QVERIFY(Exec(IsSqlite()
+				? QStringLiteral(R"(DROP TRIGGER "%1")").arg(triggerName)
+				: QStringLiteral(R"(DROP TRIGGER "%1" ON "%2")").arg(triggerName, tableName)));
+	errorMessage.clear();
+	QVERIFY2(imtdb::DocumentTableIndexes::EnsureIndexes(*s_enginePtr, QByteArray(), tableName, IsSqlite(), result, errorMessage), qPrintable(errorMessage));
+	QCOMPARE(result.createdIndexes.size(), 2);
+	QCOMPARE(result.deactivatedRows, 2);
+	QCOMPARE(SelectDocumentRows(tableName), QStringList({
+				QStringLiteral("1:InActive"), QStringLiteral("2:Active"), QStringLiteral("3:InActive"), QStringLiteral("4:Active")}));
+}
+
+
+void CDocumentShareSqlTest::testDocumentIndexes_LongTableName()
+{
+	QCOMPARE(imtdb::DocumentTableIndexes::GetActiveIndexName(QStringLiteral("Users")), QStringLiteral("UsersActiveDocumentUniqueIndex"));
+	QCOMPARE(imtdb::DocumentTableIndexes::GetRevisionIndexName(QStringLiteral("Users")), QStringLiteral("UsersDocumentRevisionUniqueIndex"));
+
+	// The longest name PostgreSQL keeps; the index names cut to it would be the name of the table
+	const QString tableName(63, QChar('L'));
+	const QString activeIndexName = imtdb::DocumentTableIndexes::GetActiveIndexName(tableName);
+	const QString revisionIndexName = imtdb::DocumentTableIndexes::GetRevisionIndexName(tableName);
+	QVERIFY(activeIndexName != revisionIndexName);
+	for (const QString& indexName : {activeIndexName, revisionIndexName}){
+		QVERIFY(indexName != tableName);
+		QVERIFY(indexName.toUtf8().size() <= 63);
+	}
+
+	QVERIFY(CreateDocumentTable(tableName, {QStringLiteral("1:a:Active:1"), QStringLiteral("2:a:Active:2")}));
+
+	imtdb::DocumentTableIndexes::EnsureResult result;
+	QString errorMessage;
+	QVERIFY2(imtdb::DocumentTableIndexes::EnsureIndexes(*s_enginePtr, QByteArray(), tableName, IsSqlite(), result, errorMessage), qPrintable(errorMessage));
+	QCOMPARE(result.createdIndexes, QStringList({activeIndexName, revisionIndexName}));
+	QCOMPARE(result.deactivatedRows, 1);
+
+	QStringList indexNames = {activeIndexName, revisionIndexName};
+	indexNames.sort();
+	QCOMPARE(SelectTableIndexes(tableName), indexNames);
+
+	const QString insertQuery = QStringLiteral(R"(INSERT INTO "%1" VALUES ('3', 'a', 'InActive', '3', '{"RevisionNumber": 2}'))").arg(tableName);
+	QSqlError error;
+	QVERIFY(!Exec(insertQuery, &error));
+	QCOMPARE(imtdb::DocumentTableIndexes::GetWriteConflictTable(error, insertQuery), tableName);
+	QVERIFY(!Exec(QStringLiteral(R"(INSERT INTO "%1" VALUES ('3', 'a', 'Active', '3', '{"RevisionNumber": 3}'))").arg(tableName), &error));
+	QVERIFY(imtdb::DocumentTableIndexes::IsWriteConflict(error, tableName));
+
+	imtdb::DocumentTableIndexes::EnsureResult repeatResult;
+	QVERIFY2(imtdb::DocumentTableIndexes::EnsureIndexes(*s_enginePtr, QByteArray(), tableName, IsSqlite(), repeatResult, errorMessage), qPrintable(errorMessage));
+	QVERIFY(repeatResult.createdIndexes.isEmpty());
 }
 
 

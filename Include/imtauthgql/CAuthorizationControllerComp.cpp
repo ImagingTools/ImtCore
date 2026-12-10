@@ -617,31 +617,9 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateAu
 		userConnectionInfoPtr->SetUserId(objectId);
 		userConnectionInfoPtr->SetLastConnection(QDateTime::currentDateTimeUtc());
 
-		imtbase::IComplexCollectionFilter::FieldFilter fieldFilter;
-		fieldFilter.fieldId = "DocumentId";
-		fieldFilter.filterValue = objectId;
-
-		imtbase::IComplexCollectionFilter::FilterExpression groupFilter;
-		groupFilter.fieldFilters << fieldFilter;
-
-		imtbase::CComplexCollectionFilter complexFilter;
-		complexFilter.SetFilterExpression(groupFilter);
-
-		iprm::CParamsSet filterParam;
-		filterParam.SetEditableParameter("ComplexFilter", &complexFilter);
-
-		imtbase::ICollectionInfo::Ids ids = m_userConnectionCollectionCompPtr->GetElementIds(0, -1, &filterParam);
-		if (ids.isEmpty()){
-			QByteArray typeId = userConnectionInfoPtr->GetFactoryId();
-			QByteArray result = m_userConnectionCollectionCompPtr->InsertNewObject(typeId, "", "", userConnectionInfoPtr.GetPtr(), objectId);
-			if (result.isEmpty()){
-				SendWarningMessage(0, errorMessage, "imtgql::CAuthorizationControllerComp");
-			}
-		}
-		else{
-			if (!m_userConnectionCollectionCompPtr->SetObjectData(objectId, *userConnectionInfoPtr.GetPtr())){
-				SendWarningMessage(0, errorMessage, "imtgql::CAuthorizationControllerComp");
-			}
+		// One row per user, written in place: the first sign-in inserts it
+		if (!m_userConnectionCollectionCompPtr->SetObjectData(objectId, *userConnectionInfoPtr.GetPtr())){
+			SendWarningMessage(0, QStringLiteral("The last sign-in of the user '%1' could not be stored").arg(QString::fromUtf8(objectId)), "imtgql::CAuthorizationControllerComp");
 		}
 	}
 

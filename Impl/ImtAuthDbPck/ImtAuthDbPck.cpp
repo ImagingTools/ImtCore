@@ -51,6 +51,11 @@ I_EXPORT_COMPONENT(
 			"SQL User Settings Delegate");
 
 I_EXPORT_COMPONENT(
+			UserConnectionDatabaseDelegate,
+			"Last sign-in of the users, one row per user",
+			"SQL User Connection Last Sign-in Delegate");
+
+I_EXPORT_COMPONENT(
 			SuperuserProvider,
 			"Superuser provider",
 			"SQL User su Superuser SuperUser admin");
