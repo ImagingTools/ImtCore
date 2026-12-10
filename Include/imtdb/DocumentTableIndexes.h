@@ -19,6 +19,7 @@ namespace imtdb
 	Unique indexes of a document table (CSqlDatabaseDocumentDelegateCompBase): one row per revision number of a
 	document, \c <Table>DocumentRevisionUniqueIndex, and one Active row per document, \c <Table>ActiveDocumentUniqueIndex.
 	With them, the second of two concurrent writers of one document is refused instead of leaving two Active revisions.
+	A name longer than PostgreSQL keeps (63 bytes) is the start of the table name, \c _ and a hash of the full name.
 */
 namespace DocumentTableIndexes
 {

@@ -470,6 +470,10 @@ unique indexes (imtdb::DocumentTableIndexes):
 - \c <Table>DocumentRevisionUniqueIndex on \c DocumentId and the revision number of \c RevisionInfo;
 - \c <Table>ActiveDocumentUniqueIndex on \c DocumentId where \c State is \c Active.
 
+A name longer than the 63 bytes PostgreSQL keeps would be cut, for a table name of 63 bytes to the name of the table
+itself, and the index would not be created. Such a name is replaced by the start of the table name, \c _ and a hash
+of the full name, on every database.
+
 The delegate creates the missing ones when its component is created, also for tables created before. Before an index
 is created, the rows that would violate it are repaired and their number is logged: surplus current rows (\c Active or
 \c Disabled) become \c InActive (the highest revision stays), rows that repeat a revision number of their document are removed (the

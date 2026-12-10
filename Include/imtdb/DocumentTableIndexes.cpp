@@ -3,6 +3,7 @@
 
 
 // Qt includes
+#include <QtCore/QCryptographicHash>
 #include <QtCore/QRegularExpression>
 #include <QtSql/QSqlQuery>
 
@@ -20,15 +21,31 @@ namespace DocumentTableIndexes
 
 // PostgreSQL keeps identifiers up to NAMEDATALEN - 1 bytes and cuts longer ones
 static const int s_maxPostgresIdentifierLength = 63;
+static const int s_indexNameHashLength = 12;
 
 
-static QString GetStoredIndexName(const QString& indexName, bool isSqlite)
+/**
+	A name that PostgreSQL keeps as it is: cut, a long name could become the name of the table itself, which shares the
+	namespace of the indexes. A name that is too long is replaced by the start of the table name and a hash of the name.
+*/
+static QString GetIndexName(const QString& tableName, const QString& suffix)
 {
-	if (isSqlite){
+	const QString indexName = tableName + suffix;
+	const QByteArray indexNameUtf8 = indexName.toUtf8();
+	if (indexNameUtf8.size() <= s_maxPostgresIdentifierLength){
 		return indexName;
 	}
 
-	return QString::fromUtf8(indexName.toUtf8().left(s_maxPostgresIdentifierLength));
+	const QString hash = QString::fromLatin1(
+				QCryptographicHash::hash(indexNameUtf8, QCryptographicHash::Sha1).toHex().left(s_indexNameHashLength));
+	const int maxPrefixLength = s_maxPostgresIdentifierLength - s_indexNameHashLength - 1;
+
+	QString prefix = tableName;
+	while (prefix.toUtf8().size() > maxPrefixLength || (!prefix.isEmpty() && prefix.back().isHighSurrogate())){
+		prefix.chop(1);
+	}
+
+	return prefix + QChar('_') + hash;
 }
 
 
@@ -70,7 +87,7 @@ static bool IndexExists(
 				? QStringLiteral("SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = '%1'")
 							.arg(SqlEncode(indexName))
 				: QStringLiteral("SELECT 1 FROM pg_indexes WHERE schemaname = '%1' AND indexname = '%2'")
-							.arg(SqlEncode(schemaName), SqlEncode(GetStoredIndexName(indexName, false)));
+							.arg(SqlEncode(schemaName), SqlEncode(indexName));
 
 	QSqlError error;
 	QSqlQuery sqlQuery = databaseEngine.ExecSqlQuery(query.toUtf8(), &error);
@@ -164,13 +181,13 @@ static bool CreateIndex(
 
 QString GetRevisionIndexName(const QString& tableName)
 {
-	return tableName + QStringLiteral("DocumentRevisionUniqueIndex");
+	return GetIndexName(tableName, QStringLiteral("DocumentRevisionUniqueIndex"));
 }
 
 
 QString GetActiveIndexName(const QString& tableName)
 {
-	return tableName + QStringLiteral("ActiveDocumentUniqueIndex");
+	return GetIndexName(tableName, QStringLiteral("ActiveDocumentUniqueIndex"));
 }
 
 
@@ -240,7 +257,7 @@ bool EnsureIndexes(
 						SELECT "Id" FROM (
 							SELECT "Id", ROW_NUMBER() OVER (
 								PARTITION BY "DocumentId", %2
-								ORDER BY ("State" <> 'InActive') DESC, "TimeStamp" DESC, "Id" DESC) AS "RowNumber"
+								ORDER BY ("State" <> 'InActive') DESC NULLS LAST, "TimeStamp" DESC, "Id" DESC) AS "RowNumber"
 							FROM %1
 							WHERE %2 IS NOT NULL) AS ranked
 						WHERE "RowNumber" > 1))")
@@ -276,7 +293,7 @@ bool IsWriteConflict(const QSqlError& error, const QString& tableName)
 
 	const QChar quote = isSqlite ? QChar('\'') : QChar('"');
 	for (const QString& indexName : {GetActiveIndexName(tableName), GetRevisionIndexName(tableName)}){
-		if (text.contains(quote + GetStoredIndexName(indexName, isSqlite) + quote)){
+		if (text.contains(quote + indexName + quote)){
 			return true;
 		}
 	}
