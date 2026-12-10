@@ -36,6 +36,7 @@
 #include <imtauth/SecurityAudit.h>
 #include <imtauth/IUserVerificationCodeSender.h>
 #include <imtauth/UserIdentifiers.h>
+#include <imtauth/imtauth.h>
 #include <imtauthgql/CUserCollectionControllerComp.h>
 #include <imtauthgql/CUserControllerComp.h>
 #include <imtcrypt/CMD5HashCalculator.h>
