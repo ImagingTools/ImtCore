@@ -14,7 +14,6 @@
 #include <istd/CSystem.h>
 #include <istd/CCrcCalculator.h>
 #include <imod/TModelWrap.h>
-#include <iser/CJsonMemWriteArchive.h>
 #include <iprm/CParamsSet.h>
 #include <iprm/CIdParam.h>
 #include <iprm/TParamsPtr.h>
@@ -22,6 +21,7 @@
 #include <idoc/CStandardDocumentMetaInfo.h>
 
 // ImtCore includes
+#include <imtbase/COperationChanges.h>
 #include <imtbase/imtbase.h>
 #include <imtdb/CComplexCollectionFilterConverter.h>
 #include <imtdb/imtdb.h>
@@ -614,9 +614,16 @@ imtbase::IRevisionController::RevisionInfoList CSqlDatabaseDocumentDelegateCompB
 				QJsonObject operationObj = operationDescriptionValue.toObject();
 
 				revisionInfo.comment = QJsonDocument(operationObj).toJson();
+				revisionInfo.changes = QJsonDocument(operationObj).toJson(QJsonDocument::Compact);
 			}
 			else{
 				revisionInfo.comment = infoData.value(s_operationDescriptionKey).toString();
+
+				// The changelog is stored as JSON text; a plain description is not a changelog.
+				const QByteArray description = revisionInfo.comment.toUtf8().trimmed();
+				if (description.startsWith('{') && QJsonDocument::fromJson(description).isObject()){
+					revisionInfo.changes = description;
+				}
 			}
 		}
 
@@ -1097,21 +1104,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateRevisionInfoQuery(
 		paramMap[s_ownerIdKey] = objectInfo.id;
 		paramMap[s_ownerNameKey] = objectInfo.name;
 
-		QByteArray json;
-
-		imtbase::IOperationContext* nonConstOperationPtr = const_cast<imtbase::IOperationContext*>(operationContextPtr);
-		if (nonConstOperationPtr != nullptr){
-			iser::ISerializable* changeCollectionPtr = dynamic_cast<iser::ISerializable*>(nonConstOperationPtr->GetChangesCollection());
-			if (changeCollectionPtr != nullptr){
-				iser::CJsonMemWriteArchive archive(m_versionInfoCompPtr.GetPtr());
-				if (!changeCollectionPtr->Serialize(archive)){
-					qDebug() << QStringLiteral("Unable to serialize a change object collection");
-				}
-				else{
-					json = archive.GetData();
-				}
-			}
-		}
+		const QByteArray json = imtbase::COperationChanges::ToJson(operationContextPtr, m_versionInfoCompPtr.GetPtr());
 
 		paramMap[s_operationDescriptionKey] = SqlEncode(json);
 	}
@@ -1960,12 +1953,6 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreateDocumentSetSelection(
 	operationParams.SetEditableParameter(imtcol::IDocumentCollectionFilter::SET_OPERATION_PARAM_ID, &setOperationFilter);
 
 	return CreateObjectSetSelection(operationParams, s_documentIdColumn, idSelectionQuery);
-}
-
-
-QString CSqlDatabaseDocumentDelegateCompBase::CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const
-{
-	return QString();
 }
 
 

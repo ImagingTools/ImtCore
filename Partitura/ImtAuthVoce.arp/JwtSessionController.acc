@@ -55,6 +55,9 @@
                     <AttributeInfo Id="SecretKeyParam" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="SecretKey"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="SecurityAuditLog" Type="Reference" ExportId="SecurityAuditLog">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="SessionCollection" Type="Reference" ExportId="SessionCollection">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>

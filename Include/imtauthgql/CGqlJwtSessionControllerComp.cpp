@@ -10,6 +10,7 @@
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Sessions.h>
 #include <imtauth/ITenantInfo.h>
 #include <imtauth/IUserInfo.h>
+#include <imtauth/SecurityAudit.h>
 #include <imtbase/imtbase.h>
 #include <imtgql/IGqlContext.h>
 #include <imtauthgql/imtauthgql.h>
@@ -34,6 +35,20 @@ bool IsSessionOfRequest(const imtauth::ISession& session, const imtgql::CGqlRequ
 	const QByteArray requestUserId = gqlContextPtr != nullptr ? gqlContextPtr->GetUserId() : QByteArray();
 
 	return !requestUserId.isEmpty() && requestUserId == session.GetUserId();
+}
+
+
+// Who made the request: the login, as in the sign-in event; the user object ID only if the context has no user
+QByteArray GetAuditActorId(const imtgql::CGqlRequest& gqlRequest)
+{
+	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
+	if (gqlContextPtr == nullptr){
+		return QByteArray();
+	}
+
+	const imtauth::IUserInfo* userInfoPtr = gqlContextPtr->GetUserInfo();
+
+	return (userInfoPtr != nullptr && !userInfoPtr->GetId().isEmpty()) ? userInfoPtr->GetId() : gqlContextPtr->GetUserId();
 }
 
 
@@ -392,7 +407,16 @@ sdl::V1_0::imtauth::CRefreshTokenPayload CGqlJwtSessionControllerComp::OnRefresh
 	if (IsPasswordChangeRequired(userInfoPtr)){
 		SendWarningMessage(0, QStringLiteral("Token refresh refused: the password of user '%1' has expired or must be changed").arg(QString::fromUtf8(userSession.userId)));
 
-		m_jwtSessionControllerCompPtr->RemoveSession(m_jwtSessionControllerCompPtr->GetSessionFromJwt(userSession.accessToken));
+		if (m_jwtSessionControllerCompPtr->RemoveSession(m_jwtSessionControllerCompPtr->GetSessionFromJwt(userSession.accessToken))){
+			imtauth::ReportSecurityEvent(
+						m_securityAuditLogCompPtr.GetPtr(),
+						imtauth::SecurityAuditEvents::s_sessionEnded,
+						imtauth::ISecurityAuditLog::O_SUCCESS,
+						QByteArray(),
+						userSession.userId,
+						imtauth::SessionEndReasons::s_passwordExpired,
+						userSession.productId);
+		}
 		response.ok = false;
 
 		return response;
@@ -585,13 +609,36 @@ sdl::V1_0::imtauth::CRemoveSessionPayload CGqlJwtSessionControllerComp::OnRemove
 	}
 
 	imtauth::ISessionSharedPtr sessionInfoPtr = m_jwtSessionControllerCompPtr->GetSession(sessionId);
-	if (!sessionInfoPtr.IsValid() || !IsSessionOfRequest(*sessionInfoPtr, gqlRequest)){
+	if (!sessionInfoPtr.IsValid()){
+		response.ok = false;
+
+		return response;
+	}
+
+	if (!IsSessionOfRequest(*sessionInfoPtr, gqlRequest)){
+		// The session of another user: refused, and recorded as an attempt to end it
+		imtauth::ReportSecurityEvent(
+					m_securityAuditLogCompPtr.GetPtr(),
+					imtauth::SecurityAuditEvents::s_sessionEnded,
+					imtauth::ISecurityAuditLog::O_FAILURE,
+					GetAuditActorId(gqlRequest),
+					sessionInfoPtr->GetUserId(),
+					imtauth::SessionEndReasons::s_removed,
+					sessionInfoPtr->GetProductId());
 		response.ok = false;
 
 		return response;
 	}
 
 	response.ok = m_jwtSessionControllerCompPtr->RemoveSession(sessionId);
+	imtauth::ReportSecurityEvent(
+				m_securityAuditLogCompPtr.GetPtr(),
+				imtauth::SecurityAuditEvents::s_sessionEnded,
+				response.ok ? imtauth::ISecurityAuditLog::O_SUCCESS : imtauth::ISecurityAuditLog::O_FAILURE,
+				GetAuditActorId(gqlRequest),
+				sessionInfoPtr->GetUserId(),
+				imtauth::SessionEndReasons::s_removed,
+				sessionInfoPtr->GetProductId());
 
 	return response;
 }

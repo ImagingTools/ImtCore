@@ -41,6 +41,13 @@ public:
 		QString user;
 		QString comment;
 		QString softwareVersion;
+
+		/**
+			Changelog of the revision: the changes of the operation that created it, as JSON.
+			Empty if the revision has no stored changes. Read it with imtbase::COperationChanges::FromJson.
+		*/
+		QByteArray changes;
+
 		bool isRevisionAvailable;
 	};
 
