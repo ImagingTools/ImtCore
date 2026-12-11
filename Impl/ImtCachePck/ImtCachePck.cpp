@@ -40,10 +40,4 @@ I_EXPORT_COMPONENT(
 			"Materialized Table Builder");
 
 
-I_EXPORT_COMPONENT(
-			ViewBuilder,
-			"Keeps a view over cache tables, recreated from a script on every update",
-			"View Builder");
-
-
 } // namespace ImtCachePck
