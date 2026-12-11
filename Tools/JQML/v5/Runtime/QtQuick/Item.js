@@ -39,7 +39,21 @@ function injectStyle(){
     style.textContent = `
         html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; }
         .jq2 { position: absolute; left: 0; top: 0; z-index: 0; box-sizing: border-box; overflow: visible; pointer-events: none; user-select: none; }
-        .jq2-input { user-select: text; }
+        .jq2-input { user-select: text; appearance: none; -webkit-appearance: none; }
+        .jq2-input::-ms-reveal { display: none; }
+        .jq2-input::-ms-clear { display: none; }
+        .jq2-input::-webkit-credentials-auto-fill-button { visibility: hidden; pointer-events: none; }
+        @keyframes jq2-autofilled { from {} to {} }
+        .jq2-input:autofill {
+            background-clip: text !important; -webkit-background-clip: text !important;
+            -webkit-text-fill-color: var(--jq2-input-color, currentColor) !important; box-shadow: none !important;
+            animation-name: jq2-autofilled; animation-duration: 1ms;
+        }
+        .jq2-input:-webkit-autofill {
+            background-clip: text !important; -webkit-background-clip: text !important;
+            -webkit-text-fill-color: var(--jq2-input-color, currentColor) !important; box-shadow: none !important;
+            animation-name: jq2-autofilled; animation-duration: 1ms;
+        }
         .jq2-input::selection { background: var(--jq2-selection); color: var(--jq2-selected-text); }
         .jq2-text { display: flex; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 12px; }
         .jq2-text-inner { white-space: pre; line-height: normal; }
