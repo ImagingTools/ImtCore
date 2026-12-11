@@ -32,9 +32,9 @@ function qmlTool(){
 const isTestCase = (file) => /^import QtTest/m.test(fs.readFileSync(file, 'utf8'))
 
 // qmltestrunner of the same Qt: "QDEBUG : <name>::<test>() text" and "FAIL!  : <name>::<test>() message"
-function qtTestLines(file){
+function qtTestLines(file, env = QT_ENV){
     let runner = path.join(path.dirname(qmlTool()), process.platform === 'win32' ? 'qmltestrunner.exe' : 'qmltestrunner')
-    let out = execFileSync('/bin/sh', ['-c', `"${runner}" -platform offscreen -input "${file}" 2>&1 || true`], { encoding: 'utf8', timeout: 60000, env: QT_ENV })
+    let out = execFileSync('/bin/sh', ['-c', `"${runner}" -platform offscreen -input "${file}" 2>&1 || true`], { encoding: 'utf8', timeout: 60000, env })
     let lines = []
     for(let line of out.split('\n')){
         let debug = /^QDEBUG : \S+?\(\) (?:qml: )?(.*)$/.exec(line)
@@ -165,13 +165,15 @@ async function main(){
     let failed = 0
     for(let file of files){
         let configFile = path.join(path.dirname(file), 'test.json')
-        let browserCase = fs.existsSync(configFile) && JSON.parse(fs.readFileSync(configFile, 'utf8')).browser
+        let config = fs.existsSync(configFile) ? JSON.parse(fs.readFileSync(configFile, 'utf8')) : {}
+        let browserCase = config.browser
+        let qtEnv = config.qtFontDpi ? { ...QT_ENV, QT_FONT_DPI: String(config.qtFontDpi) } : QT_ENV
         if(browserCase && !require('../web/lib').playwright()){
             console.log('SKIP    ' + path.basename(path.dirname(file)) + ' (Playwright required)')
             continue
         }
-        let qtOut = isTestCase(file) ? qtTestLines(file)
-            : execFileSync('/bin/sh', ['-c', `"${qmlTool()}" -platform offscreen ${importArguments(file)} "${file}" 2>&1 || true`], { encoding: 'utf8', timeout: 30000, env: QT_ENV })
+        let qtOut = isTestCase(file) ? qtTestLines(file, qtEnv)
+            : execFileSync('/bin/sh', ['-c', `"${qmlTool()}" -platform offscreen ${importArguments(file)} "${file}" 2>&1 || true`], { encoding: 'utf8', timeout: 30000, env: qtEnv })
                 .split('\n').filter(l => l.startsWith('qml: ')).map(l => l.slice(5))
         let v5 = (process.env.DIFF_BROWSER || browserCase) ? await require('./browser')(compilerDocuments(file)) : await v5Lines(file)
         // DIFF_DUMP=<dir>: the lines of both, <case>.qt.txt and <case>.v5.txt, for a diff tool
@@ -181,13 +183,31 @@ async function main(){
             fs.writeFileSync(base + '.qt.txt', qtOut.join('\n') + '\n')
             fs.writeFileSync(base + '.v5.txt', v5.join('\n') + '\n')
         }
-        let same = qtOut.length === v5.length && qtOut.every((l, i) => l === v5[i])
+        // Only explicitly named physical font metrics may vary by the configured pixel tolerance.
+        // Labels, logical counts and every other part of the trace remain exact.
+        let equalLine = (a, b) => {
+            if(a === b) return true
+            if(typeof a !== 'string' || typeof b !== 'string' || !config.metricsTolerance) return false
+            let numbers = []
+            let normalize = (line, reference) => line.replace(/\b(cw|ch|iw|ih) (-?\d+(?:\.\d+)?)/g, (all, key, value) => {
+                if(config.metricsTolerance[key] === undefined) return all
+                if(reference) numbers.push([key, Number(value)])
+                else {
+                    let expected = numbers.shift()
+                    if(!expected || expected[0] !== key || Math.abs(expected[1] - Number(value)) > config.metricsTolerance[key]) return all
+                }
+                return key + ' <metric>'
+            })
+            let left = normalize(a, true), right = normalize(b, false)
+            return left === right && numbers.length === 0
+        }
+        let same = qtOut.length === v5.length && qtOut.every((l, i) => equalLine(l, v5[i]))
         let name = path.basename(file) === 'Main.qml' && path.basename(path.dirname(file)) !== 'cases' ? path.basename(path.dirname(file)) + '/' : path.basename(file)
-        console.log((same ? 'same    ' : 'DIFFERS ') + name + ' (' + qtOut.length + ' lines)')
+        console.log((same ? 'same    ' : 'DIFFERS ') + name + ' (' + qtOut.length + ' lines)' + (config.metricsTolerance ? ' [font metrics tolerance: ' + JSON.stringify(config.metricsTolerance) + 'px]' : ''))
         if(!same){
             failed++
             for(let i = 0; i < Math.max(qtOut.length, v5.length); i++){
-                if(qtOut[i] !== v5[i]) console.log('  ' + i + '\n    Qt: ' + qtOut[i] + '\n    v5: ' + v5[i])
+                if(!equalLine(qtOut[i], v5[i])) console.log('  ' + i + '\n    Qt: ' + qtOut[i] + '\n    v5: ' + v5[i])
             }
         }
     }
