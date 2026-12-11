@@ -5,6 +5,8 @@ name: GitHub Build
 # The compiler cache is one archive per platform: builds of main save it, pull requests and the merge queue
 # only restore the latest one of main. A run started by hand saves it too, to fill the cache of its branch. Thousands of separate cache entries were partly refused by GitHub
 # under parallel builds, and every pull request filled the shared cache limit with its own copies.
+# Acf, AcfSln and IAcf are built once per set of their commits: the outputs ImtCore uses are cached and restored
+# while none of the three repositories, the Qt version or these build scripts change.
 # Draft pull requests are not built: the build starts when the pull request is marked ready for review,
 # or by hand with "Run workflow" on the branch of a draft.
 # In the merge queue the upstream repositories are always taken from their main: the queue merges into main,
@@ -49,6 +51,14 @@ jobs:
         run: |
           Get-CimInstance Win32_Processor | Select-Object Name, NumberOfLogicalProcessors | Format-List
           Get-PSDrive -PSProvider FileSystem | Format-Table Name, @{n='FreeGB';e={[math]::Round($_.Free/1GB)}}
+
+      - name: Turn off the Defender real-time scan
+        # The runner is discarded after the job; scanning every object file and executable slows the build and the tests
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Set-MpPreference -DisableRealtimeMonitoring $true
+          Get-MpComputerStatus | Select-Object AntivirusEnabled, RealTimeProtectionEnabled | Format-List
 
       - name: Checkout ImtCore
         uses: actions/checkout@v7
@@ -124,6 +134,23 @@ jobs:
           ref: ${{ steps.refs.outputs.iacf }}
           path: IAcf
           fetch-depth: 0
+
+      - name: Key the upstream build by its commits
+        id: upstream-key
+        shell: bash
+        run: echo "commits=$(git -C Acf rev-parse --short=12 HEAD)-$(git -C AcfSln rev-parse --short=12 HEAD)-$(git -C IAcf rev-parse --short=12 HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the upstream build
+        id: upstream-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: upstream-build.tar
+          key: upstream-windows-qt${{ env.QT_VERSION }}-${{ steps.upstream-key.outputs.commits }}-${{ hashFiles('ImtCore/Build/CI/**', 'ImtCore/.github/workflows/github-build.yml') }}
+
+      - name: Unpack the upstream build
+        if: steps.upstream-cache.outputs.cache-hit == 'true'
+        shell: bash
+        run: tar -xf upstream-build.tar && rm upstream-build.tar
 
       - name: Install Python 3.8
         id: python
@@ -207,17 +234,38 @@ jobs:
           ) | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
 
       - name: Build Acf
+        if: steps.upstream-cache.outputs.cache-hit != 'true'
         shell: pwsh
-        run: ImtCore/Build/CI/Invoke-CMakeBuild.ps1 -RepoDir "$env:ACFDIR" -VersionScript 'Build\Git\GenerateVersion.bat'
+        run: ImtCore/Build/CI/Invoke-CMakeBuild.ps1 -RepoDir "$env:ACFDIR" -VersionScript 'Build\Git\GenerateVersion.bat' -CMakeArgs '-DBUILD_TESTING=OFF'
 
       - name: Build AcfSln
+        if: steps.upstream-cache.outputs.cache-hit != 'true'
         shell: pwsh
-        run: ImtCore/Build/CI/Invoke-CMakeBuild.ps1 -RepoDir "$env:ACFSLNDIR"
+        run: ImtCore/Build/CI/Invoke-CMakeBuild.ps1 -RepoDir "$env:ACFSLNDIR" -CMakeArgs '-DBUILD_TESTING=OFF'
 
       - name: Build IAcf
         # OpenCvPck and QwtPck need binaries from the AcfPublic SVN; ImtCore uses neither.
+        if: steps.upstream-cache.outputs.cache-hit != 'true'
         shell: pwsh
-        run: ImtCore/Build/CI/Invoke-CMakeBuild.ps1 -RepoDir "$env:IACFDIR" -Targets IacfLoc, WinPck
+        run: ImtCore/Build/CI/Invoke-CMakeBuild.ps1 -RepoDir "$env:IACFDIR" -Targets IacfLoc, WinPck -CMakeArgs '-DBUILD_TESTING=OFF'
+
+      - name: Pack the upstream build
+        # Only what the build left outside git: outputs, generated headers and version files, without object files
+        if: steps.upstream-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          for repo in Acf AcfSln IAcf; do
+            git -C "$repo" ls-files --others | grep -vE '\.(obj|o|pdb|ilk)$|(^|/)CMakeFiles/|^Build/CMake/build-release/' | sed "s|^|$repo/|"
+          done > upstream-files.txt
+          tar -cf upstream-build.tar -T upstream-files.txt
+          du -h upstream-build.tar
+
+      - name: Save the upstream build
+        if: steps.upstream-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: upstream-build.tar
+          key: ${{ steps.upstream-cache.outputs.cache-primary-key }}
 
       - name: Build ImtCore
         shell: pwsh
@@ -347,6 +395,23 @@ jobs:
           path: IAcf
           fetch-depth: 0
 
+      - name: Key the upstream build by its commits
+        id: upstream-key
+        shell: bash
+        run: echo "commits=$(git -C Acf rev-parse --short=12 HEAD)-$(git -C AcfSln rev-parse --short=12 HEAD)-$(git -C IAcf rev-parse --short=12 HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the upstream build
+        id: upstream-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: upstream-build.tar
+          key: upstream-linux-qt${{ env.QT_VERSION }}-${{ steps.upstream-key.outputs.commits }}-${{ hashFiles('ImtCore/Build/CI/**', 'ImtCore/.github/workflows/github-build.yml') }}
+
+      - name: Unpack the upstream build
+        if: steps.upstream-cache.outputs.cache-hit == 'true'
+        shell: bash
+        run: tar -xf upstream-build.tar && rm upstream-build.tar
+
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
@@ -385,13 +450,34 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Build Acf
-        run: ImtCore/Build/CI/build-cmake.sh "$ACFDIR" --version-script Build/Git/GenerateVersion.sh
+        if: steps.upstream-cache.outputs.cache-hit != 'true'
+        run: ImtCore/Build/CI/build-cmake.sh "$ACFDIR" --version-script Build/Git/GenerateVersion.sh -- -DBUILD_TESTING=OFF
 
       - name: Build AcfSln
-        run: ImtCore/Build/CI/build-cmake.sh "$ACFSLNDIR"
+        if: steps.upstream-cache.outputs.cache-hit != 'true'
+        run: ImtCore/Build/CI/build-cmake.sh "$ACFSLNDIR" -- -DBUILD_TESTING=OFF
 
       - name: Build IAcf
-        run: ImtCore/Build/CI/build-cmake.sh "$IACFDIR"
+        if: steps.upstream-cache.outputs.cache-hit != 'true'
+        run: ImtCore/Build/CI/build-cmake.sh "$IACFDIR" -- -DBUILD_TESTING=OFF
+
+      - name: Pack the upstream build
+        # Only what the build left outside git: outputs, generated headers and version files, without object files
+        if: steps.upstream-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          for repo in Acf AcfSln IAcf; do
+            git -C "$repo" ls-files --others | grep -vE '\.(obj|o|pdb|ilk)$|(^|/)CMakeFiles/|^Build/CMake/build-release/' | sed "s|^|$repo/|"
+          done > upstream-files.txt
+          tar -cf upstream-build.tar -T upstream-files.txt
+          du -h upstream-build.tar
+
+      - name: Save the upstream build
+        if: steps.upstream-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: upstream-build.tar
+          key: ${{ steps.upstream-cache.outputs.cache-primary-key }}
 
       - name: Build ImtCore
         run: ImtCore/Build/CI/build-cmake.sh "$IMTCOREDIR" -- -DIMT_BUILD_TOOLS_ONLY=OFF -DUSE_DUCK_DB=ON -DBUILD_TESTING=ON
