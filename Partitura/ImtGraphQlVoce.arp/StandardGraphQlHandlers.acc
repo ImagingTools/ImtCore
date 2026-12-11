@@ -135,7 +135,7 @@
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="RedirectToCommandId" Type="Id" ExportId="RedirectToCommandId">
-                        <Data IsEnabled="true" Value="&lt;ProductName&gt;/Views/html/index.html?item=Pages/StartPage.qml"/>
+                        <Data IsEnabled="true" Value="&lt;ProductName&gt;/Views/html/index.html"/>
                     </AttributeInfo>
                     <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
                         <Data IsEnabled="false"/>
