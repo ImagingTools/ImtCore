@@ -35,6 +35,14 @@ bool CRemoteSuperuserControllerComp::SetSuperuserPassword(const QByteArray& pass
 
 	arguments.input->password = password;
 
+	// A desktop application with the server on the same machine proves the access to it by the token file
+	if (m_setupTokenCompPtr.IsValid()){
+		const QByteArray setupToken = m_setupTokenCompPtr->ReadSetupToken();
+		if (!setupToken.isEmpty()){
+			arguments.input->setupToken = QString::fromUtf8(setupToken);
+		}
+	}
+
 	imtgql::CGqlRequest gqlRequest;
 	if (userssdl::CCreateSuperuserGqlRequest::SetupGqlRequest(gqlRequest, arguments)){
 		typedef userssdl::CCreateSuperuserPayload Response;

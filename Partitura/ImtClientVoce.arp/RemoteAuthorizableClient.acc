@@ -62,6 +62,9 @@
                     <AttributeInfo Id="ApplicationInfo" Type="Reference" ExportId="ApplicationInfo">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="SetupToken" Type="Reference" ExportId="SetupToken">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="SuperuserMail" Type="String" ExportId="">
                         <Data IsEnabled="true" Value="superuser"/>
                     </AttributeInfo>

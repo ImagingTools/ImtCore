@@ -8,6 +8,7 @@
 #include <thread>
 
 // Qt includes
+#include <QtCore/QTemporaryDir>
 #include <QtCore/QThread>
 #include <QtCore/QUuid>
 
@@ -25,6 +26,7 @@
 #include <imtauth/CUserInfo.h>
 #include <imtauth/CUserInfoComp.h>
 #include <imtauth/CSessionInfo.h>
+#include <imtauth/CSetupTokenComp.h>
 #include <imtauth/ISession.h>
 #include <imtauth/CTenantInfo.h>
 #include <imtauth/CTenantInvitation.h>
@@ -576,8 +578,9 @@ public:
 		\param withPasswordHasher	Hash new passwords salted (PBKDF2) as a configured server does; without it only the
 									hashes of the older format are made and compared.
 		\param withPasswordHashStore	Renew old hashes at sign-in through the user collection as the password hash store.
+		\param withSetupToken		Require the setup token to create the superuser.
 	*/
-	explicit CFixture(bool withPasswordHasher = false, bool withPasswordHashStore = true)
+	explicit CFixture(bool withPasswordHasher = false, bool withPasswordHashStore = true, bool withSetupToken = false)
 	{
 		users->InitComponent();
 		hashCalculator->InitComponent();
@@ -623,6 +626,11 @@ public:
 		controller->SetRef("RegistrationNoticeSender", noticeSender);
 		audit->InitComponent();
 		controller->SetRef("SecurityAuditLog", audit);
+		if (withSetupToken){
+			setupToken->SetStringAttr("FilePath", setupDirectory.filePath("setup-token.txt"));
+			setupToken->InitComponent();
+			controller->SetRef("SetupToken", setupToken);
+		}
 
 		controller->InitComponent();
 	}
@@ -874,8 +882,15 @@ public:
 	icomp::TSimSharedComponentPtr<CTestCodeSenderComp> noticeSender;
 	icomp::TSimSharedComponentPtr<CTestUserControllerComp> controller;
 	icomp::TSimSharedComponentPtr<CRecordingAuditLogComp> audit;
+	QTemporaryDir setupDirectory;
+	icomp::TSimSharedComponentPtr<imtauth::CSetupTokenComp> setupToken;
 
-	sdl::V1_0::imtauth::ExistsStatus CheckSuperuserExists()
+	QByteArray StoredSetupToken()
+	{
+		return static_cast<const imtauth::ISetupTokenController&>(setupToken.GetImpl()).ReadSetupToken();
+	}
+
+	sdl::V1_0::imtauth::ExistsStatus CheckSuperuserExists(bool* setupTokenRequiredPtr = nullptr)
 	{
 		imtgql::CGqlParamObject input;
 		imtgql::CGqlRequest request;
@@ -884,15 +899,22 @@ public:
 		const sdl::V1_0::imtauth::CCheckSuperuserExistsGqlRequest checkRequest(request, false);
 		const sdl::V1_0::imtauth::CCheckSuperuserPayload payload = controller->OnCheckSuperuserExists(checkRequest, request, errorMessage);
 
+		if (setupTokenRequiredPtr != nullptr){
+			*setupTokenRequiredPtr = payload.setupTokenRequired.has_value() && *payload.setupTokenRequired;
+		}
+
 		return payload.status.has_value() ? *payload.status : sdl::V1_0::imtauth::ExistsStatus::UNKNOWN;
 	}
 
-	bool CreateSuperuser(const QString& mail, const QString& password)
+	bool CreateSuperuser(const QString& mail, const QString& password, const QByteArray& setupTokenValue = QByteArray())
 	{
 		imtgql::CGqlParamObject input;
 		input.InsertParam("name", QVariant(QStringLiteral("Administrator")));
 		input.InsertParam("mail", QVariant(mail));
 		input.InsertParam("password", QVariant(password));
+		if (!setupTokenValue.isEmpty()){
+			input.InsertParam("setupToken", QVariant(QString::fromUtf8(setupTokenValue)));
+		}
 		imtgql::CGqlRequest request;
 		SetupRequest(request, "CreateSuperuser", input);
 		QString errorMessage;
@@ -1682,6 +1704,56 @@ void CUserControllerTest::testSetup_RefusedSuperuserCreationIsReported()
 	QCOMPARE(refused.size(), 2);
 	QCOMPARE(refused[1].details, QStringLiteral("Superuser already exists"));
 	QCOMPARE(fixture.CountUsers(imtauth::s_superuserLogin), 1);
+}
+
+
+void CUserControllerTest::testSetup_SetupTokenIsRequired()
+{
+	CFixture fixture(false, true, true);
+	namespace Events = imtauth::SecurityAuditEvents;
+
+	// The client is told to ask for the token, and the token is issued
+	bool isSetupTokenRequired = false;
+	QCOMPARE(fixture.CheckSuperuserExists(&isSetupTokenRequired), sdl::V1_0::imtauth::ExistsStatus::NOT_EXISTS);
+	QVERIFY(isSetupTokenRequired);
+	const QByteArray token = fixture.StoredSetupToken();
+	QVERIFY(!token.isEmpty());
+
+	// Without the token or with a wrong one there is no superuser
+	QVERIFY(!fixture.CreateSuperuser(QStringLiteral("admin@test.local"), QStringLiteral("Super_Pass_1")));
+	QVERIFY(!fixture.CreateSuperuser(QStringLiteral("admin@test.local"), QStringLiteral("Super_Pass_1"), imtauth::CSetupTokenComp::CreateToken()));
+	QCOMPARE(fixture.CountUsers(imtauth::s_superuserLogin), 0);
+
+	const QList<imtauth::ISecurityAuditLog::Event> refused = fixture.audit->EventsOf(Events::s_superuserSetup);
+	QCOMPARE(refused.size(), 2);
+	QCOMPARE(refused[0].details, QStringLiteral("Missing setup token"));
+	QCOMPARE(refused[1].details, QStringLiteral("Wrong setup token"));
+	for (const imtauth::ISecurityAuditLog::Event& event : refused){
+		QVERIFY(!event.details.contains(QString::fromUtf8(token)));
+	}
+
+	// A wrong token does not change the right one
+	QCOMPARE(fixture.StoredSetupToken(), token);
+
+	// With the token: the superuser, and the token is used up
+	QVERIFY(fixture.CreateSuperuser(QStringLiteral("admin@test.local"), QStringLiteral("Super_Pass_1"), token));
+	QCOMPARE(fixture.CountUsers(imtauth::s_superuserLogin), 1);
+	QVERIFY(fixture.StoredSetupToken().isEmpty());
+	QVERIFY(!QFile::exists(fixture.setupDirectory.filePath("setup-token.txt")));
+
+	QCOMPARE(fixture.CheckSuperuserExists(&isSetupTokenRequired), sdl::V1_0::imtauth::ExistsStatus::EXISTS);
+	QVERIFY(!isSetupTokenRequired);
+}
+
+
+void CUserControllerTest::testSetup_WithoutSetupTokenStaysOpen()
+{
+	// Not configured: as before, no token is asked for
+	CFixture fixture;
+	bool isSetupTokenRequired = true;
+	QCOMPARE(fixture.CheckSuperuserExists(&isSetupTokenRequired), sdl::V1_0::imtauth::ExistsStatus::NOT_EXISTS);
+	QVERIFY(!isSetupTokenRequired);
+	QVERIFY(fixture.CreateSuperuser(QStringLiteral("admin@test.local"), QStringLiteral("Super_Pass_1")));
 }
 
 

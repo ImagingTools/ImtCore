@@ -25,6 +25,8 @@ QtObject {
 	property string userMode: "";
 	property string superuserStatus: "";
 	property string superuserMessage: "";
+	// The server asks for its setup token to create the first superuser
+	property bool setupTokenRequired: false;
 	property bool tenantsEnabled: false;
 	property bool externalLoginEnabled: false;
 	property bool documentSharingEnabled: false;
@@ -96,6 +98,7 @@ QtObject {
 			if (sdlObject.m_superuser && sdlObject.m_superuser.m_status){
 				root.superuserStatus = sdlObject.m_superuser.m_status;
 				root.superuserMessage = sdlObject.m_superuser.m_message || "";
+				root.setupTokenRequired = sdlObject.m_superuser.m_setupTokenRequired === true;
 				root.superuserExistResult(root.superuserStatus, root.superuserMessage);
 			}
 		}
