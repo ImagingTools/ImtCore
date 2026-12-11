@@ -568,10 +568,27 @@ closeFunc(true)      -> commitDocumentChanges(documentId)   // GUI -> докум
                         вызвать saveDocument(documentId);
                         по documentSaved -> closeFunc(false)
 closeFunc(false)     -> startCloseDocument(documentId)
-                        -> DocumentServiceBase.onStartCloseDocument помечает isClosing = true
-                        -> мутация CloseDocument
-                        -> handleCloseDocumentResult -> documentClosed / closeDocumentFailed
+                        -> documentId попадает в __serverClosingDocuments и в очередь закрытий
+                        -> documentClosed(documentId) сразу, без ожидания сервера
+                        -> мутация CloseDocument уходит из очереди в фоне
 ```
+
+Закрытие мгновенное: терять уже нечего (документ сохранён или изменения отброшены), поэтому
+вкладка не ждёт ответа сервера. Мутации `CloseDocument` отправляются по одной: у сервиса один
+объект запроса, он отвечает только на последний отправленный запрос. Пока сервер не подтвердил
+закрытие, документ числится в `__serverClosingDocuments` (`documentIsClosingOnServer()`):
+
+- список открытых документов и уведомления `DocumentOpened` / `NewDocumentCreated` его не
+  возвращают;
+- `openDocument()` того же объекта ждёт ответа на закрытие, иначе сервер выдал бы документ,
+  который сейчас закроет. Ждёт не дольше 10 секунд (`openAfterCloseTimer`): если сервер не
+  ответил, открытие уходит, и сервер выдаёт ещё открытый документ;
+- любой ответ сервера завершает закрытие (`InvalidDocumentId` значит, что документа уже нет);
+- сбой сети, `Forbidden` или потеря сессии оставляют документ в списке, и
+  `synchronizeDocuments()` отправляет закрытие снова после переподключения. Пользователь
+  ошибки не видит.
+
+С `closeDocumentOverride` сервис по-прежнему ждёт `handleCloseDocumentResult`.
 
 `DocumentServiceBase.onDocumentClosed → __internal.removeDocumentData(documentId)`:
 удаляются `pendingDataLoaded`, `readyEmitted`, `cachedDocumentObjectIds`,

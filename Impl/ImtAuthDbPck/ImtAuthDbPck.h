@@ -8,6 +8,7 @@
 #include <imtauthdb/CUserGroupDatabaseDelegateComp.h>
 #include <imtauthdb/CUsersSessionsDatabaseDelegateComp.h>
 #include <imtauthdb/CUsersSettingsDatabaseDelegateComp.h>
+#include <imtauthdb/CUserConnectionDatabaseDelegateComp.h>
 #include <imtauthdb/CSuperuserProviderComp.h>
 #include <imtauthdb/CUsersSqlPathExtractorComp.h>
 #include <imtauthdb/CUserActionDatabaseDelegateComp.h>
@@ -17,6 +18,7 @@
 #include <imtauthdb/CTenantDbDelegateComp.h>
 #include <imtauthdb/CTenantMembershipDbDelegateComp.h>
 #include <imtauthdb/CTenantEntityBindingDbDelegateComp.h>
+#include <imtauthdb/CDocumentTenantTransferComp.h>
 #include <imtauthdb/CTenantInvitationDbDelegateComp.h>
 #include <imtauthdb/CDocumentShareDbDelegateComp.h>
 #include <imtauthdb/CContractDbDelegateComp.h>
@@ -50,6 +52,7 @@ typedef imtauthdb::CUserGroupDatabaseDelegateComp UserGroupDatabaseDelegate;
 typedef imtauthdb::CUserGroupDatabaseDelegateComp SqliteUserGroupDatabaseDelegate;
 typedef imtauthdb::CUsersSessionsDatabaseDelegateComp UsersSessionsDatabaseDelegate;
 typedef imtauthdb::CUsersSettingsDatabaseDelegateComp UsersSettingsDatabaseDelegate;
+typedef imtauthdb::CUserConnectionDatabaseDelegateComp UserConnectionDatabaseDelegate;
 typedef imtauthdb::CSuperuserProviderComp SuperuserProvider;
 typedef imtauthdb::CRoleDatabaseDelegateComp SqlJsonRoleDatabaseDelegate;
 typedef imtauthdb::CRoleDatabaseDelegateComp SqliteJsonRoleDatabaseDelegate;
@@ -61,6 +64,7 @@ typedef imtauthdb::CExternalIdentityDatabaseDelegateComp ExternalIdentityDatabas
 typedef imtauthdb::CTenantDbDelegateComp TenantDatabaseDelegate;
 typedef imtauthdb::CTenantMembershipDbDelegateComp TenantMembershipDatabaseDelegate;
 typedef imtauthdb::CTenantEntityBindingDbDelegateComp TenantEntityBindingDatabaseDelegate;
+typedef imtauthdb::CDocumentTenantTransferComp DocumentTenantTransfer;
 typedef imtauthdb::CTenantInvitationDbDelegateComp TenantInvitationDatabaseDelegate;
 typedef imtauthdb::CDocumentShareDbDelegateComp DocumentShareDatabaseDelegate;
 typedef imtauthdb::CContractDbDelegateComp ContractDatabaseDelegate;

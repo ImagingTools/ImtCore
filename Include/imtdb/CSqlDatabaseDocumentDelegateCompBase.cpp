@@ -24,6 +24,7 @@
 #include <imtbase/COperationChanges.h>
 #include <imtbase/imtbase.h>
 #include <imtdb/CComplexCollectionFilterConverter.h>
+#include <imtdb/DocumentTableIndexes.h>
 #include <imtdb/imtdb.h>
 #include <imtcol/IObjectTypeIdFilter.h>
 #include <imtbase/CComplexCollectionFilter.h>
@@ -75,6 +76,8 @@ void CSqlDatabaseDocumentDelegateCompBase::OnComponentCreated()
 		EnsureTenantBindingTableExists();
 		EnsureDocumentShareTableExists();
 	}
+
+	EnsureDocumentIndexes();
 }
 
 
@@ -635,6 +638,10 @@ imtbase::IRevisionController::RevisionInfoList CSqlDatabaseDocumentDelegateCompB
 			revisionInfo.isRevisionAvailable = (revisionRecord.value(s_stateColumn).toString() == QStringLiteral("Active") || revisionRecord.value(s_stateColumn).toString() == QStringLiteral("Disabled"));
 		}
 
+		// Saving a new revision marks the previous rows inactive, but their payload stays in the table
+		// and GetRevisionData loads it whatever the state.
+		revisionInfo.isDataAvailable = true;
+
 		revisionInfoList.push_back(revisionInfo);
 	}
 
@@ -670,7 +677,8 @@ bool CSqlDatabaseDocumentDelegateCompBase::RestoreRevision(
 		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
 	}
 
-	QByteArray query = QStringLiteral(R"(UPDATE %1 "%2" SET "%3" = 'InActive' WHERE "%4" = '%5';)")
+	// Only the current row is deactivated, see PrepareInsertNewObjectQuery()
+	QByteArray query = QStringLiteral(R"(UPDATE %1 "%2" SET "%3" = 'InActive' WHERE "%4" = '%5' AND "%3" <> 'InActive';)")
 			.arg(
 						/*1*/ schemaPrefix,
 						/*2*/ *m_tableNameAttrPtr,
@@ -995,8 +1003,10 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::PrepareInsertNewObjectQuery(
 		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
 	}
 
-	// Insert new entry into the document list table:
-	QString query = QStringLiteral(R"(UPDATE %1 "%2" SET "%3" = 'InActive' WHERE "%4" = '%5';)")
+	// Insert new entry into the document list table. Only the current row (Active or Disabled) is deactivated: the
+	// rows of the history keep their state, and locking all of them made two concurrent writers of a document lock
+	// them in different order and fail with a deadlock (PostgreSQL 40P01) instead of the conflict of the unique index.
+	QString query = QStringLiteral(R"(UPDATE %1 "%2" SET "%3" = 'InActive' WHERE "%4" = '%5' AND "%3" <> 'InActive';)")
 					.arg(
 						/*1*/ schemaPrefix,
 						/*2*/ *m_tableNameAttrPtr,
@@ -1220,6 +1230,43 @@ void CSqlDatabaseDocumentDelegateCompBase::EnsureTenantBindingTableExists() cons
 	}
 
 	m_tenantBindingTableInitialized = true;
+}
+
+
+void CSqlDatabaseDocumentDelegateCompBase::EnsureDocumentIndexes()
+{
+	if (!m_databaseEngineCompPtr.IsValid() || IsDuckDbDriver()){
+		return;
+	}
+
+	const QString tableName = QString::fromUtf8(GetTableName());
+	if (tableName.isEmpty() || !TableExists(tableName)){
+		return;
+	}
+
+	DocumentTableIndexes::EnsureResult result;
+	QString errorMessage;
+	const bool isDone = DocumentTableIndexes::EnsureIndexes(
+				*m_databaseEngineCompPtr, GetTableScheme(), tableName, IsSQLite(), result, errorMessage);
+
+	if (result.deactivatedRows > 0){
+		SendWarningMessage(0, QStringLiteral("Table '%1': %2 surplus current (Active or Disabled) revisions were set to InActive, the highest revision of each document stays current")
+					.arg(tableName).arg(result.deactivatedRows));
+	}
+
+	if (result.removedRows > 0){
+		SendWarningMessage(0, QStringLiteral("Table '%1': %2 rows with a revision number repeated within their document were removed")
+					.arg(tableName).arg(result.removedRows));
+	}
+
+	if (!result.createdIndexes.isEmpty()){
+		SendInfoMessage(0, QStringLiteral("Table '%1': created the indexes %2").arg(tableName, result.createdIndexes.join(QStringLiteral(", "))));
+	}
+
+	if (!isDone){
+		SendErrorMessage(0, QStringLiteral("Table '%1': the unique indexes of the document revisions could not be created, concurrent changes of a document are not refused. Error: %2")
+					.arg(tableName, errorMessage));
+	}
 }
 
 
@@ -1485,6 +1532,16 @@ QString CSqlDatabaseDocumentDelegateCompBase::CreateIncomingShareConditions(cons
 				+ QStringLiteral(R"(' AND documentShares."Status" = )") + QString::number(imtauth::IDocumentShareInfo::DSS_ACTIVE)
 				+ QStringLiteral(R"( AND documentShares."AccessLevel" >= )") + QString::number(tenantFilter.GetMinimumAccessLevel())
 				+ QStringLiteral(R"( AND (documentShares."ValidUntil" IS NULL OR documentShares."ValidUntil" > )") + currentTime + ')';
+
+	// A share works while its owner holds the document: one left by a move gives no access
+	const bool useTenantBindings = m_useTenantEntityBindingsAttrPtr.IsValid() ? *m_useTenantEntityBindingsAttrPtr : true;
+	if (useTenantBindings){
+		retVal += QStringLiteral(R"( AND EXISTS (SELECT 1 FROM %1 shareOwnerBindings WHERE shareOwnerBindings."EntityType" = '%2' AND shareOwnerBindings."EntityId" = documentShares."EntityId" AND shareOwnerBindings."TenantId" = documentShares."OwnerTenantId" AND shareOwnerBindings."TenantType" = %3))")
+					.arg(
+								CreateTenantBindingTableName(),
+								SqlEncode(GetTableName()),
+								QString::number(static_cast<int>(imtbase::TT_ORGANIZATION)));
+	}
 
 	// Who of the organization sees a received document is its own decision: every member, some groups, or the distributors only
 	if (tenantFilter.IsGroupRestrictionEnabled()){

@@ -14,6 +14,7 @@
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/ImtCollection.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Users.h>
 #include <imtbase/CComplexCollectionFilter.h>
+#include <imtcol/imtcol.h>
 #include <imtauth/CollectionSelection.h>
 #include <imtauth/PasswordHashUtils.h>
 #include <imtauth/UserIdentifiers.h>
@@ -451,26 +452,15 @@ bool CUserCollectionControllerComp::CreateRepresentationFromObject(
 	}
 
 	if (requestInfo.items.isLastConnectionRequested){
-		QDateTime lastConnection = objectCollectionIterator.GetElementInfo("LastConnection").toDateTime();
-		lastConnection.setTimeSpec(Qt::UTC);
-
-		representationObject.lastConnection = QString(lastConnection.toLocalTime().toString("dd.MM.yyyy hh:mm"));
+		representationObject.lastConnection = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(imtcol::CCollectionRepresentationConverter::GetElementTime(objectCollectionIterator, "LastConnection"));
 	}
 
 	if (requestInfo.items.isAddedRequested){
-		QDateTime addedTime = objectCollectionIterator.GetElementInfo("Added").toDateTime();
-		addedTime.setTimeSpec(Qt::UTC);
-
-		QString added = addedTime.toLocalTime().toString("dd.MM.yyyy hh:mm:ss");
-		representationObject.added = QString(added);
+		representationObject.added = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(imtcol::CCollectionRepresentationConverter::GetElementTime(objectCollectionIterator, "Added"));
 	}
 
 	if (requestInfo.items.isLastModifiedRequested){
-		QDateTime lastModifiedTime = objectCollectionIterator.GetElementInfo("LastModified").toDateTime();
-		lastModifiedTime.setTimeSpec(Qt::UTC);
-
-		QString lastModified = lastModifiedTime.toLocalTime().toString("dd.MM.yyyy hh:mm:ss");
-		representationObject.lastModified = QString(lastModified);
+		representationObject.lastModified = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(imtcol::CCollectionRepresentationConverter::GetElementTime(objectCollectionIterator, "LastModified"));
 	}
 
 	return true;

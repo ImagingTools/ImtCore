@@ -65,5 +65,3 @@ private:
 
 
 } // namespace imtauth
-
-

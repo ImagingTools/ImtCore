@@ -87,5 +87,3 @@ QByteArray CContractMemberSyncComp::GetChangedElementId(const istd::IChangeable:
 
 
 } // namespace imtauth
-
-

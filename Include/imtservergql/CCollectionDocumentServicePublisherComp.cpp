@@ -28,6 +28,7 @@
 #include <imtdoc/CDocumentSavedEvent.h>
 #include <imtdoc/CDocumentUndoRedoChangedEvent.h>
 #include <imtdoc/imtdoc.h>
+#include <imtservergql/imtservergql.h>
 
 
 namespace imtservergql
@@ -76,8 +77,8 @@ bool CCollectionDocumentServicePublisherComp::RegisterSubscription(
 		return false;
 	}
 
-	const QByteArray userId = GetSubscriberUserId(gqlRequest);
-	MarkIndividualSubscription(userId, GetSubscribedDocumentId(gqlRequest));
+	const QByteArray workspaceId = GetSubscriberWorkspaceId(gqlRequest);
+	MarkIndividualSubscription(workspaceId, GetSubscribedDocumentId(gqlRequest));
 
 	if (gqlRequest.GetCommandId() == sdl::V1_0::imtbase::COnUndoRedoChangedGqlRequest::GetCommandId()){
 		QMetaObject::invokeMethod(
@@ -85,7 +86,7 @@ bool CCollectionDocumentServicePublisherComp::RegisterSubscription(
 			"SendCachedUndoRedoNotificationsToSubscriber",
 			Qt::QueuedConnection,
 			Q_ARG(QByteArray, subscriptionId),
-			Q_ARG(QByteArray, userId));
+			Q_ARG(QByteArray, workspaceId));
 	}
 
 	return true;
@@ -161,9 +162,9 @@ bool CCollectionDocumentServicePublisherComp::OnDocumentCreated(imtdoc::CEventBa
 	sdl::V1_0::imtbase::CDocumentServiceNotification sdlNotification;
 	FillSdlNotification(concreteEventPtr, notification, sdl::V1_0::imtbase::EDocumentOperation::NewDocumentCreated, sdlNotification);
 
-	PublishRepresentation(sdl::V1_0::imtbase::COnDocumentManagerChangedGqlRequest::GetCommandId(), notification.userId, sdlNotification);
+	PublishRepresentation(sdl::V1_0::imtbase::COnDocumentManagerChangedGqlRequest::GetCommandId(), notification.workspaceId, sdlNotification);
 
-	TrackDocument(notification.userId, notification.documentId);
+	TrackDocument(notification.workspaceId, notification.documentId);
 
 	return true;
 }
@@ -183,9 +184,9 @@ bool CCollectionDocumentServicePublisherComp::OnDocumentOpened(imtdoc::CEventBas
 	sdl::V1_0::imtbase::CDocumentServiceNotification sdlNotification;
 	FillSdlNotification(concreteEventPtr, notification, sdl::V1_0::imtbase::EDocumentOperation::DocumentOpened, sdlNotification);
 
-	PublishRepresentation(sdl::V1_0::imtbase::COnDocumentManagerChangedGqlRequest::GetCommandId(), notification.userId, sdlNotification);
+	PublishRepresentation(sdl::V1_0::imtbase::COnDocumentManagerChangedGqlRequest::GetCommandId(), notification.workspaceId, sdlNotification);
 
-	TrackDocument(notification.userId, notification.documentId);
+	TrackDocument(notification.workspaceId, notification.documentId);
 
 	return true;
 }
@@ -204,7 +205,7 @@ bool CCollectionDocumentServicePublisherComp::OnDocumentRenamed(imtdoc::CEventBa
 	sdl::V1_0::imtbase::CDocumentServiceNotification sdlNotification;
 	FillSdlNotification(concreteEventPtr, notification, sdl::V1_0::imtbase::EDocumentOperation::DocumentRenamed, sdlNotification);
 
-	PublishRepresentation(sdl::V1_0::imtbase::COnDocumentManagerChangedGqlRequest::GetCommandId(), notification.userId, sdlNotification);
+	PublishRepresentation(sdl::V1_0::imtbase::COnDocumentManagerChangedGqlRequest::GetCommandId(), notification.workspaceId, sdlNotification);
 
 	return true;
 }
@@ -240,8 +241,8 @@ bool CCollectionDocumentServicePublisherComp::OnDocumentChanged(imtdoc::CEventBa
 		}
 	}
 
-	PublishRepresentation(sdl::V1_0::imtbase::COnDocumentManagerChangedGqlRequest::GetCommandId(), notification.userId, sdlNotification);
-	PublishRepresentation(sdl::V1_0::imtbase::COnDocumentChangedGqlRequest::GetCommandId(), notification.userId, sdlNotification, notification.documentId);
+	PublishRepresentation(sdl::V1_0::imtbase::COnDocumentManagerChangedGqlRequest::GetCommandId(), notification.workspaceId, sdlNotification);
+	PublishRepresentation(sdl::V1_0::imtbase::COnDocumentChangedGqlRequest::GetCommandId(), notification.workspaceId, sdlNotification, notification.documentId);
 
 	return true;
 }
@@ -271,8 +272,7 @@ bool CCollectionDocumentServicePublisherComp::OnDocumentUndoRedoChanged(imtdoc::
 	const QByteArray documentId = concreteEventPtr->GetDocumentId();
 	{
 		QMutexLocker locker(&m_trackedDocumentsMutex);
-		TrackedDocument& trackedDocument = m_trackedDocuments[documentId];
-		trackedDocument.userId = concreteEventPtr->GetUserId();
+		TrackedDocument& trackedDocument = m_trackedDocuments[qMakePair(concreteEventPtr->GetWorkspaceId(), documentId)];
 		trackedDocument.hasUndoRedoState = true;
 		trackedDocument.undoRedoState = cachedState;
 	}
@@ -289,7 +289,7 @@ bool CCollectionDocumentServicePublisherComp::OnDocumentUndoRedoChanged(imtdoc::
 
 	PublishRepresentation(
 		sdl::V1_0::imtbase::COnUndoRedoChangedGqlRequest::GetCommandId(),
-		concreteEventPtr->GetUserId(),
+		concreteEventPtr->GetWorkspaceId(),
 		sdlNotification);
 
 	return true;
@@ -309,7 +309,7 @@ bool CCollectionDocumentServicePublisherComp::OnDocumentSaved(imtdoc::CEventBase
 	sdl::V1_0::imtbase::CDocumentServiceNotification sdlNotification;
 	FillSdlNotification(concreteEventPtr, notification, sdl::V1_0::imtbase::EDocumentOperation::DocumentSaved, sdlNotification);
 
-	PublishRepresentation(sdl::V1_0::imtbase::COnDocumentManagerChangedGqlRequest::GetCommandId(), notification.userId, sdlNotification);
+	PublishRepresentation(sdl::V1_0::imtbase::COnDocumentManagerChangedGqlRequest::GetCommandId(), notification.workspaceId, sdlNotification);
 
 	return true;
 }
@@ -328,7 +328,7 @@ bool CCollectionDocumentServicePublisherComp::OnDocumentSavedAs(imtdoc::CEventBa
 	sdl::V1_0::imtbase::CDocumentServiceNotification sdlNotification;
 	FillSdlNotification(concreteEventPtr, notification, sdl::V1_0::imtbase::EDocumentOperation::DocumentSavedAs, sdlNotification);
 
-	PublishRepresentation(sdl::V1_0::imtbase::COnDocumentManagerChangedGqlRequest::GetCommandId(), notification.userId, sdlNotification);
+	PublishRepresentation(sdl::V1_0::imtbase::COnDocumentManagerChangedGqlRequest::GetCommandId(), notification.workspaceId, sdlNotification);
 
 	return true;
 }
@@ -346,9 +346,9 @@ bool CCollectionDocumentServicePublisherComp::OnDocumentClosed(imtdoc::CEventBas
 	sdlNotification.documentId = concreteEventPtr->GetDocumentId();
 	sdlNotification.documentName.emplace();
 
-	PublishRepresentation(sdl::V1_0::imtbase::COnDocumentManagerChangedGqlRequest::GetCommandId(), concreteEventPtr->GetUserId(), sdlNotification);
+	PublishRepresentation(sdl::V1_0::imtbase::COnDocumentManagerChangedGqlRequest::GetCommandId(), concreteEventPtr->GetWorkspaceId(), sdlNotification);
 
-	UntrackDocument(concreteEventPtr->GetDocumentId());
+	UntrackDocument(concreteEventPtr->GetWorkspaceId(), concreteEventPtr->GetDocumentId());
 
 	return true;
 }
@@ -367,7 +367,7 @@ bool CCollectionDocumentServicePublisherComp::OnDocumentDataLoaded(imtdoc::CEven
 	sdl::V1_0::imtbase::CDocumentServiceNotification sdlNotification;
 	FillSdlNotification(concreteEventPtr, notification, sdl::V1_0::imtbase::EDocumentOperation::DocumentDataLoaded, sdlNotification);
 
-	PublishRepresentation(sdl::V1_0::imtbase::COnDocumentManagerChangedGqlRequest::GetCommandId(), notification.userId, sdlNotification);
+	PublishRepresentation(sdl::V1_0::imtbase::COnDocumentManagerChangedGqlRequest::GetCommandId(), notification.workspaceId, sdlNotification);
 
 	return true;
 }
@@ -377,7 +377,7 @@ void CCollectionDocumentServicePublisherComp::FillDocumentNotification(
 			const imtdoc::CEventBase* eventPtr,
 			imtdoc::IDocumentService::DocumentNotification& notification) const
 {
-	notification.userId = eventPtr->GetUserId();
+	notification.workspaceId = eventPtr->GetWorkspaceId();
 	notification.documentId = eventPtr->GetDocumentId();
 	notification.typeId = eventPtr->GetDocumentTypeId();
 	notification.name = eventPtr->GetDocumentName();
@@ -409,7 +409,7 @@ void CCollectionDocumentServicePublisherComp::FillNameProviderFlag(
 	}
 
 	const imtdoc::IDocumentService::DocumentList documentList =
-				m_documentServiceCompPtr->GetOpenedDocumentList(notification.userId);
+				m_documentServiceCompPtr->GetOpenedDocumentList(notification.workspaceId);
 	for (const imtdoc::IDocumentService::DocumentListItem& documentInfo: documentList){
 		if (documentInfo.documentId == notification.documentId){
 			notification.hasNameProvider = documentInfo.hasNameProvider;
@@ -427,7 +427,7 @@ bool CCollectionDocumentServicePublisherComp::IsAutoCloseEnabled() const
 
 
 void CCollectionDocumentServicePublisherComp::TrackDocument(
-			const QByteArray& userId,
+			const QByteArray& workspaceId,
 			const QByteArray& documentId) const
 {
 	if (documentId.isEmpty() || !IsAutoCloseEnabled()){
@@ -436,36 +436,33 @@ void CCollectionDocumentServicePublisherComp::TrackDocument(
 
 	QMutexLocker locker(&m_trackedDocumentsMutex);
 
-	TrackedDocument& trackedDocument = m_trackedDocuments[documentId];
-	trackedDocument.userId = userId;
+	TrackedDocument& trackedDocument = m_trackedDocuments[qMakePair(workspaceId, documentId)];
 	trackedDocument.lastSubscriberSeenSecs = QDateTime::currentSecsSinceEpoch();
 }
 
 
-void CCollectionDocumentServicePublisherComp::UntrackDocument(const QByteArray& documentId) const
+void CCollectionDocumentServicePublisherComp::UntrackDocument(
+			const QByteArray& workspaceId,
+			const QByteArray& documentId) const
 {
 	QMutexLocker locker(&m_trackedDocumentsMutex);
 
-	m_trackedDocuments.remove(documentId);
+	m_trackedDocuments.remove(qMakePair(workspaceId, documentId));
 }
 
 
 void CCollectionDocumentServicePublisherComp::MarkIndividualSubscription(
-			const QByteArray& userId,
+			const QByteArray& workspaceId,
 			const QByteArray& documentId) const
 {
-	if (documentId.isEmpty() || userId.isEmpty()){
+	if (documentId.isEmpty() || workspaceId.isEmpty()){
 		return;
 	}
 
 	QMutexLocker locker(&m_trackedDocumentsMutex);
 
-	auto foundIter = m_trackedDocuments.find(documentId);
+	auto foundIter = m_trackedDocuments.find(qMakePair(workspaceId, documentId));
 	if (foundIter == m_trackedDocuments.end()){
-		return;
-	}
-
-	if (foundIter.value().userId != userId){
 		return;
 	}
 
@@ -475,17 +472,17 @@ void CCollectionDocumentServicePublisherComp::MarkIndividualSubscription(
 
 
 bool CCollectionDocumentServicePublisherComp::HasActiveSingleDocumentChangedSubscriber(
-			const QByteArray& userId,
+			const QByteArray& workspaceId,
 			const QByteArray& documentId) const
 {
 	QMutexLocker locker(&m_mutex);
 
-	return HasActiveSingleDocumentChangedSubscriberNoLock(userId, documentId);
+	return HasActiveSingleDocumentChangedSubscriberNoLock(workspaceId, documentId);
 }
 
 
 bool CCollectionDocumentServicePublisherComp::HasActiveSingleDocumentChangedSubscriberNoLock(
-			const QByteArray& userId,
+			const QByteArray& workspaceId,
 			const QByteArray& documentId) const
 {
 	for (const RequestNetworks& entry : m_registeredSubscribers){
@@ -497,7 +494,7 @@ bool CCollectionDocumentServicePublisherComp::HasActiveSingleDocumentChangedSubs
 			continue;
 		}
 
-		if (GetSubscriberUserId(entry.gqlRequest) == userId){
+		if (GetSubscriberWorkspaceId(entry.gqlRequest) == workspaceId){
 			return true;
 		}
 	}
@@ -529,17 +526,9 @@ QByteArray CCollectionDocumentServicePublisherComp::GetSubscribedDocumentId(cons
 }
 
 
-QByteArray CCollectionDocumentServicePublisherComp::GetSubscriberUserId(const imtgql::CGqlRequest& gqlRequest) const
+QByteArray CCollectionDocumentServicePublisherComp::GetSubscriberWorkspaceId(const imtgql::CGqlRequest& gqlRequest) const
 {
-	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
-	if (contextPtr != nullptr){
-		const imtauth::IUserInfo* userInfoPtr = contextPtr->GetUserInfo();
-		if (userInfoPtr != nullptr){
-			return userInfoPtr->GetId();
-		}
-	}
-
-	return QByteArray();
+	return GetDocumentWorkspaceId(gqlRequest);
 }
 
 
@@ -585,9 +574,9 @@ const imtdoc::IDocumentChangeNotificationConverter* CCollectionDocumentServicePu
 
 void CCollectionDocumentServicePublisherComp::SendCachedUndoRedoNotificationsToSubscriber(
 			const QByteArray& subscriptionId,
-			const QByteArray& userId)
+			const QByteArray& workspaceId)
 {
-	if (subscriptionId.isEmpty() || userId.isEmpty()){
+	if (subscriptionId.isEmpty() || workspaceId.isEmpty()){
 		return;
 	}
 
@@ -597,13 +586,13 @@ void CCollectionDocumentServicePublisherComp::SendCachedUndoRedoNotificationsToS
 		QMutexLocker trackedDocumentsLocker(&m_trackedDocumentsMutex);
 		for (auto it = m_trackedDocuments.constBegin(); it != m_trackedDocuments.constEnd(); ++it){
 			const TrackedDocument& trackedDocument = it.value();
-			if (trackedDocument.userId != userId || !trackedDocument.hasUndoRedoState){
+			if (it.key().first != workspaceId || !trackedDocument.hasUndoRedoState){
 				continue;
 			}
 
 			sdl::V1_0::imtbase::CUndoInfo notification;
 			FillUndoInfoFromCache(
-				it.key(),
+				it.key().second,
 				trackedDocument.undoRedoState.isDirty,
 				trackedDocument.undoRedoState.availableUndoSteps,
 				trackedDocument.undoRedoState.availableRedoSteps,
@@ -664,7 +653,7 @@ void CCollectionDocumentServicePublisherComp::CloseIdleDocuments()
 	const qint64 timeout = *m_closeDocumentTimeoutAttrPtr;
 	const qint64 now = QDateTime::currentSecsSinceEpoch();
 
-	QList<QPair<QByteArray, QByteArray> > documentsToClose; // userId, documentId
+	QList<QPair<QByteArray, QByteArray> > documentsToClose; // workspaceId, documentId
 
 	{
 		QMutexLocker subscribersLocker(&m_mutex);
@@ -677,7 +666,7 @@ void CCollectionDocumentServicePublisherComp::CloseIdleDocuments()
 				continue;
 			}
 
-			if (HasActiveSingleDocumentChangedSubscriberNoLock(it.value().userId, it.key())){
+			if (HasActiveSingleDocumentChangedSubscriberNoLock(it.key().first, it.key().second)){
 				it.value().lastSubscriberSeenSecs = now;
 				++it;
 
@@ -690,7 +679,7 @@ void CCollectionDocumentServicePublisherComp::CloseIdleDocuments()
 				continue;
 			}
 
-			documentsToClose.append(qMakePair(it.value().userId, it.key()));
+			documentsToClose.append(it.key());
 			it = m_trackedDocuments.erase(it);
 		}
 	}
@@ -701,7 +690,7 @@ void CCollectionDocumentServicePublisherComp::CloseIdleDocuments()
 
 	for (const QPair<QByteArray, QByteArray>& document : documentsToClose){
 		imtdoc::IDocumentService::TaskParams taskParams;
-		taskParams.userId = document.first;
+		taskParams.workspaceId = document.first;
 		taskParams.documentId = document.second;
 
 		QByteArray taskId = m_documentServiceCompPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_CLOSE, taskParams);

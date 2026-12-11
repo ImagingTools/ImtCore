@@ -4,6 +4,7 @@
 
 // Qt includes
 #include <QtCore/QByteArrayList>
+#include <QtCore/QList>
 #include <QtCore/QString>
 
 // ACF includes
@@ -17,7 +18,8 @@ namespace imtauth
 /**
 	Signs in the users of the OAuth authorization server. The server shows the sign-in page; this interface
 	checks the credentials with the rules of the application (lockout, disabled accounts, expired passwords,
-	LDAP) and tells the permissions the user could give a personal access token of the product.
+	LDAP) and tells, outside of any organization and in each organization open to the user, the permissions the user
+	could give a personal access token of the product there.
 
 	\ingroup imtauth
 */
@@ -36,12 +38,25 @@ public:
 		AS_SECOND_FACTOR_REQUIRED
 	};
 
+	/**
+		Where the tokens of the user can work: outside of any organization, or in one organization of the user.
+	*/
+	struct Organization
+	{
+		/// Empty outside of any organization
+		QByteArray tenantId;
+		/// Name shown to the user
+		QString name;
+		/// The permissions of the user in the product there: the boundary of the tokens issued for it
+		QByteArrayList permissions;
+	};
+
 	struct AuthenticationResult
 	{
 		AuthenticationStatus status = AS_FAILED;
 		QByteArray userId;
-		/// The permissions of the user in the product: the boundary of the issued tokens
-		QByteArrayList permissions;
+		/// Outside of any organization first, then the organizations open to the user in the product; each with its permissions
+		QList<Organization> organizations;
 		/// Message for the user, without technical details
 		QString message;
 	};

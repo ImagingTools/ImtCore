@@ -56,5 +56,3 @@ typedef imtbase::TIdentifiableWrap<CContractMemberAcceptance> CIdentifiableContr
 
 
 } // namespace imtauth
-
-

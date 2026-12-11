@@ -89,6 +89,16 @@ const ICollectionDataController* CCachedObjectCollectionComp::GetDataController(
 }
 
 
+IObjectCollection::OperationStatus CCachedObjectCollectionComp::GetLastOperationStatus() const
+{
+	if (m_objectCollectionCompPtr.IsValid()){
+		return m_objectCollectionCompPtr->GetLastOperationStatus();
+	}
+
+	return OS_UNKNOWN;
+}
+
+
 int CCachedObjectCollectionComp::GetOperationFlags(const QByteArray& /*objectId*/) const
 {
 	return m_operationFlags;

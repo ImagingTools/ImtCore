@@ -35,5 +35,3 @@ bool CContractMemberAcceptanceDbDelegateComp::GetColumns(const istd::IChangeable
 
 
 } // namespace imtauthdb
-
-

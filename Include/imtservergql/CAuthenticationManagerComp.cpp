@@ -422,6 +422,21 @@ imtgql::IGqlContextUniquePtr CAuthenticationManagerComp::CreateContext(
 			}
 		}
 
+		// A token of an organization works there as long as the organization is active and open to its user, like a
+		// session that selected it; an incomplete read refuses rather than trusts
+		if (isPat && !tenantId.isEmpty()){
+			if (!tenantData.isRead){
+				imtgql::CGqlRequestContextManager::Clear();
+				SetError(error, imtgql::IGqlContextCreator::CCS_INTERNAL_ERROR, QStringLiteral("The organization of the token could not be read."));
+				return nullptr;
+			}
+			if (!tenantData.isTenantActive || !tenantData.hasOrganizationAccess){
+				imtgql::CGqlRequestContextManager::Clear();
+				SetError(error, imtgql::IGqlContextCreator::CCS_FORBIDDEN, QStringLiteral("The organization of the token is not open to its user."));
+				return nullptr;
+			}
+		}
+
 		if (tenantData.isTenantOwner){
 			gqlContextPtr->SetIsTenantOwner(true);
 		}
@@ -499,7 +514,48 @@ imtgql::IGqlContextUniquePtr CAuthenticationManagerComp::CreateContext(
 		}
 
 		if (isPat){
-			gqlContextPtr->SetUserInfo(userInfoPtr);
+			if (tenantId.isEmpty()){
+				gqlContextPtr->SetUserInfo(userInfoPtr);
+			}
+			else{
+				if (!m_bindingManagerCompPtr.IsValid()){
+					imtgql::CGqlRequestContextManager::Clear();
+					SetError(error, imtgql::IGqlContextCreator::CCS_INTERNAL_ERROR, QStringLiteral("Tenant entity bindings are not configured."));
+					return nullptr;
+				}
+
+				imtauthgql::TenantUserSources userSources;
+				userSources.userCollectionPtr = m_userCollectionCompPtr.GetPtr();
+				userSources.roleCollectionPtr = m_roleCollectionCompPtr.GetPtr();
+				userSources.groupCollectionPtr = m_userGroupCollectionCompPtr.GetPtr();
+				userSources.bindingManagerPtr = m_bindingManagerCompPtr.GetPtr();
+				userSources.delegatedAccessPtr = m_delegatedAccessCompPtr.IsValid() ? m_delegatedAccessCompPtr.GetPtr() : nullptr;
+				istd::IChangeableUniquePtr effectiveUserPtr;
+				QString effectiveUserError;
+				const imtservergql::CAuthorizationSnapshot::ReadStatus effectiveUserStatus = imtauthgql::ComputeTenantUser(
+							userSources,
+							resolvedUserId,
+							tenantId,
+							productId,
+							effectiveUserPtr,
+							effectiveUserError);
+				const imtauth::IUserInfo* effectiveUserInfoPtr = dynamic_cast<const imtauth::IUserInfo*>(effectiveUserPtr.GetPtr());
+				if (effectiveUserStatus != imtservergql::CAuthorizationSnapshot::RS_READ || effectiveUserInfoPtr == nullptr){
+					imtgql::CGqlRequestContextManager::Clear();
+					SetError(error, effectiveUserStatus == imtservergql::CAuthorizationSnapshot::RS_DENIED
+								? imtgql::IGqlContextCreator::CCS_FORBIDDEN
+								: imtgql::IGqlContextCreator::CCS_INTERNAL_ERROR,
+								effectiveUserError.isEmpty() ? QStringLiteral("Unable to resolve current personal token permissions.") : effectiveUserError);
+					return nullptr;
+				}
+				if (!effectiveUserInfoPtr->IsEnabled()){
+					imtgql::CGqlRequestContextManager::Clear();
+					SetError(error, imtgql::IGqlContextCreator::CCS_FORBIDDEN, QStringLiteral("User account is disabled."));
+					return nullptr;
+				}
+
+				gqlContextPtr->SetUserInfo(effectiveUserInfoPtr);
+			}
 			if (!imtauthgql::RestrictUserPermissions(*gqlContextPtr, scopes)){
 				imtgql::CGqlRequestContextManager::Clear();
 				SetError(error, imtgql::IGqlContextCreator::CCS_INTERNAL_ERROR, QStringLiteral("Unable to restrict personal token permissions."));
@@ -1098,6 +1154,7 @@ CAuthenticationManagerComp::TokenTenantData CAuthenticationManagerComp::ReadTena
 	if (m_tenantManagerCompPtr.IsValid()){
 		imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(tenantId, &tenantData.isRead);
 		if (tenantPtr.IsValid()){
+			tenantData.isTenantActive = tenantPtr->IsActive();
 			ownerId = tenantPtr->GetOwnerId();
 			creatorId = tenantPtr->GetCreatorId();
 			tenantPermissions = tenantPtr->GetTenantPermissions();
@@ -1122,24 +1179,22 @@ void CAuthenticationManagerComp::CompleteTenantData(
 	const bool isCreator = !creatorId.isEmpty() && creatorId == userId;
 	tenantData.tenantPermissions = tenantPermissions;
 
+	// Without the memberships (a product server) the organization of the token is trusted, and a member holds no organization permissions
+	if (!tenantData.isTenantOwner && !isCreator && !m_membershipManagerCompPtr.IsValid()){
+		tenantData.hasOrganizationAccess = true;
+
+		return;
+	}
+
 	// The owner and the creator manage all of the organization, a member what the membership gives
-	if (tenantData.isTenantOwner || isCreator){
-		tenantData.hasOrganizationAccess = true;
-		tenantData.organizationPermissions = {imtauth::s_organizationManagementPermission};
-	}
-	else if (!m_membershipManagerCompPtr.IsValid()){
-		// Without the memberships (a product server) the organization of the token is trusted, and a member holds no organization permissions
-		tenantData.hasOrganizationAccess = true;
-	}
-	else{
-		bool isMembershipRead = false;
-		imtauth::ITenantMembershipUniquePtr membershipPtr = m_membershipManagerCompPtr->FindMembership(userId, tenantId, &isMembershipRead);
-		tenantData.isRead = tenantData.isRead && isMembershipRead;
-		if (membershipPtr.IsValid() && membershipPtr->IsActive()){
-			tenantData.hasOrganizationAccess = true;
-			tenantData.organizationPermissions = membershipPtr->GetOrganizationPermissions();
-		}
-	}
+	tenantData.hasOrganizationAccess = imtauth::IsOrganizationMember(
+				tenantId,
+				ownerId,
+				creatorId,
+				userId,
+				m_membershipManagerCompPtr.GetPtr(),
+				&tenantData.organizationPermissions,
+				&tenantData.isRead);
 }
 
 
@@ -1305,7 +1360,8 @@ bool CAuthenticationManagerComp::ResolveToken(
 				resolutionGeneration = m_tokenChangeGeneration;
 			}
 			bool isCheckFailed = false;
-			if (!patManagerPtr->ValidateToken(token, userId, tokenId, scopes, &patProductId, &patClientProductId, &isCheckFailed)){
+			// The organization of the token is that of its requests, as the organization a session selected
+			if (!patManagerPtr->ValidateToken(token, userId, tokenId, scopes, &patProductId, &patClientProductId, &isCheckFailed, &tenantId)){
 				errorMessage = isCheckFailed ? QStringLiteral("The personal access token could not be checked.") : QStringLiteral("Invalid personal access token.");
 				status = isCheckFailed ? imtgql::IGqlContextCreator::CCS_INTERNAL_ERROR : imtgql::IGqlContextCreator::CCS_FORBIDDEN;
 				SendWarningMessage(
@@ -1639,7 +1695,7 @@ bool CAuthenticationManagerComp::ResolveFreshToken(
 
 		QByteArray tokenId;
 		bool isCheckFailed = false;
-		if (!managerPtr->ValidateToken(token, freshToken.userId, tokenId, freshToken.scopes, &freshToken.productId, &freshToken.clientProductId, &isCheckFailed)){
+		if (!managerPtr->ValidateToken(token, freshToken.userId, tokenId, freshToken.scopes, &freshToken.productId, &freshToken.clientProductId, &isCheckFailed, &freshToken.tenantId)){
 			if (!isCheckFailed){
 				InvalidateTokenCache(token);
 			}
@@ -1658,7 +1714,8 @@ bool CAuthenticationManagerComp::ResolveFreshToken(
 		}
 		auto cached = m_tokenCache.find(token);
 		if (cached != m_tokenCache.end() && (cached->userId != freshToken.userId || cached->tokenId != tokenId || cached->scopes != freshToken.scopes
-					|| cached->patProductId != freshToken.productId || cached->patClientProductId != freshToken.clientProductId)){
+					|| cached->patProductId != freshToken.productId || cached->patClientProductId != freshToken.clientProductId
+					|| cached->tenantId != freshToken.tenantId)){
 			m_tokenCache.erase(cached);
 		}
 

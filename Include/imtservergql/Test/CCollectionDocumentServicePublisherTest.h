@@ -23,13 +23,22 @@ public:
 
 	struct PushedData
 	{
+		QByteArray subscriptionId;
 		QByteArray commandId;
 		QByteArray data;
 	};
 
-	void AddSubscriber(const QByteArray& subscriptionId, const QByteArray& commandId, const imtrest::IRequest& networkRequest);
+	void AddSubscriber(
+				const QByteArray& subscriptionId,
+				const QByteArray& commandId,
+				const imtrest::IRequest& networkRequest,
+				imtgql::IGqlContextSharedPtr contextPtr = imtgql::IGqlContextSharedPtr());
 
 	QList<PushedData> m_pushedData;
+
+	using BaseClass::CloseIdleDocuments;
+	using BaseClass::SendCachedUndoRedoNotificationsToSubscriber;
+	using BaseClass::TrackDocument;
 
 protected:
 	// reimplemented (imtservergql::CGqlPublisherCompBase)
@@ -57,4 +66,10 @@ private slots:
 	void NoRequestContextTest();
 	void RequestContextWithoutRequestIdTest();
 	void InvalidRequestIdTest();
+	void OrganizationWorkspaceTest();
+	void WorkspaceIdOfLoginWithSeparatorTest();
+	void CachedUndoRedoPerWorkspaceTest_data();
+	void CachedUndoRedoPerWorkspaceTest();
+	void IdleDocumentPerWorkspaceTest_data();
+	void IdleDocumentPerWorkspaceTest();
 };

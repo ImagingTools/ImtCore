@@ -145,6 +145,10 @@ istd::IChangeableUniquePtr CPersonalAccessTokenDatabaseDelegateComp::CreateObjec
 		tokenPtr->SetClientProductId(imtdb::VariantToByteArray(record.value("ClientProductId")));
 	}
 
+	if (record.contains("TenantId")){
+		tokenPtr->SetTenantId(imtdb::VariantToByteArray(record.value("TenantId")));
+	}
+
 	if (record.contains("ProductId")){
 		const QByteArray productId = imtdb::VariantToByteArray(record.value("ProductId"));
 		tokenPtr->SetProductId(productId);
@@ -270,13 +274,16 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CPersonalAccessTokenDatabaseDeleg
 	const QString clientProductIdSql = clientProductId.isEmpty() ? "NULL" : QStringLiteral("'%1'").arg(SqlEncode(clientProductId));
 	const QString userIdSql = userId.isEmpty() ? "NULL" : QStringLiteral("'%1'").arg(SqlEncode(userId));
 	const QString revokedSql = revoked ? "TRUE" : "FALSE";
+	const QString tenantId = QString::fromUtf8(tokenPtr->GetTenantId());
+	const QString tenantIdSql = tenantId.isEmpty() ? "NULL" : QStringLiteral("'%1'").arg(SqlEncode(tenantId));
 
 	NewObjectQuery retVal;
 
+	// The organization of a token is set once, here: an update never changes it
 	retVal.query = QString(
 			"INSERT INTO \"PersonalAccessTokens\""
-			"(\"Id\", \"Name\", \"Description\", \"UserId\", \"ProductId\", \"TokenHash\", \"Scopes\", \"CreatedAt\", \"LastUsedAt\", \"ExpiresAt\", \"Revoked\", \"ClientProductId\") "
-			"VALUES('%1', '%2', '%3', %4, %5, '%6', '%7', %8, %9, %10, %11, %12);")
+			"(\"Id\", \"Name\", \"Description\", \"UserId\", \"ProductId\", \"TokenHash\", \"Scopes\", \"CreatedAt\", \"LastUsedAt\", \"ExpiresAt\", \"Revoked\", \"ClientProductId\", \"TenantId\") "
+			"VALUES('%1', '%2', '%3', %4, %5, '%6', '%7', %8, %9, %10, %11, %12, %13);")
 		.arg(SqlEncode(QString::fromUtf8(tokenId)))
 		.arg(SqlEncode(name))
 		.arg(SqlEncode(description))
@@ -289,6 +296,7 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CPersonalAccessTokenDatabaseDeleg
 		.arg(expiresAtSql)
 		.arg(revokedSql)
 		.arg(clientProductIdSql)
+		.arg(tenantIdSql)
 		.toUtf8();
 
 	return retVal;

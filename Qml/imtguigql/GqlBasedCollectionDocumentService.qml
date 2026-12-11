@@ -3,6 +3,7 @@ import Acf 1.0
 import imtdocgui 1.0
 import imtbaseCollectionDocumentServiceSdl 1.0
 import imtbaseUndoManagerSdl 1.0
+import Qt.labs.settings 1.0
 
 DocumentServiceBase {
 	id: root
@@ -93,7 +94,9 @@ DocumentServiceBase {
 			undoManagerSubscription.gqlCommandId = "On" + "UndoRedoChanged"
 			documentManagerSubscription.registerSubscription()
 			undoManagerSubscription.registerSubscription()
+			root.__loadPendingCloses()
 			root.__restoreOpenedDocuments()
+			root.__retryServerCloses()
 		}
 	}
 
@@ -139,6 +142,8 @@ DocumentServiceBase {
 
 	// Catches up after a reconnect; the undo info tells which documents the server still has.
 	function synchronizeDocuments(){
+		root.__retryServerCloses()
+
 		let documentIds = getOpenedDocumentIds()
 		for (let i = 0; i < documentIds.length; ++i){
 			root.__resyncDocumentIds[documentIds[i]] = true
@@ -194,8 +199,21 @@ DocumentServiceBase {
 		}
 
 		root.__openingObjectIds[documentId] = root.documentManagerSubscription.registrationCount
+
+		// The server would hand out the document it is about to close: opened once the close is answered
+		if (root.__closeIsPending(documentId)){
+			root.__openAfterClose[documentId] = typeId
+			if (!root.openAfterCloseTimer.running)
+				root.openAfterCloseTimer.start()
+			return
+		}
+
+		root.__sendOpenDocument(typeId, documentId)
+	}
+
+	function __sendOpenDocument(typeId, objectId){
 		openDocumentRequest.typeId = typeId
-		objectIdInput.m_id = documentId
+		objectIdInput.m_id = objectId
 		objectIdInput.m_collectionId = collectionId
 
 		openDocumentRequest.send(objectIdInput)
@@ -311,11 +329,12 @@ DocumentServiceBase {
 					return
 				}
 
-				documentIdInput.m_id = documentId
-				documentIdInput.m_collectionId = collectionId
-				closeDocumentRequest.documentId = documentId
-		
-				closeDocumentRequest.send(documentIdInput)
+				// Nothing is left to lose: the tab goes at once, the server closes the document in the background
+				root.__serverClosingDocuments[documentId] = getDocumentObjectId(documentId)
+				root.__storePendingCloses()
+				root.__closeQueue.push(documentId)
+				documentClosed(documentId)
+				root.__sendNextClose()
 			}
 		}
 
@@ -325,6 +344,133 @@ DocumentServiceBase {
 		else{
 			closeFunc(false)
 		}
+	}
+
+	// Closes waiting for the server, sent one at a time: the request object answers only the last one sent
+	property var __closeQueue: []
+
+	// Objects asked for while the server still closes their document: objectId -> typeId
+	property var __openAfterClose: ({})
+
+	function __sendNextClose(){
+		if (root.closeDocumentRequest.documentId !== "" || root.__closeQueue.length === 0){
+			return
+		}
+
+		let documentId = root.__closeQueue.shift()
+		documentIdInput.m_id = documentId
+		documentIdInput.m_collectionId = collectionId
+		closeDocumentRequest.documentId = documentId
+
+		closeDocumentRequest.send(documentIdInput)
+	}
+
+	// closed: the server answered; otherwise the close is sent again after a reconnect
+	function __finishServerClose(documentId, closed){
+		let objectId = root.__serverClosingDocuments[documentId]
+		if (closed){
+			delete root.__serverClosingDocuments[documentId]
+			root.__storePendingCloses()
+		}
+
+		closeDocumentRequest.documentId = ""
+
+		if (objectId !== undefined && root.__openAfterClose[objectId] !== undefined){
+			let typeId = root.__openAfterClose[objectId]
+			delete root.__openAfterClose[objectId]
+			root.__sendOpenDocument(typeId, objectId)
+		}
+
+		// Not sent from inside the answer of the same request object
+		Qt.callLater(root.__sendNextClose)
+	}
+
+	// A close that failed is not waited for: it is sent again after a reconnect
+	function __closeIsPending(objectId){
+		let inFlightId = closeDocumentRequest.documentId
+		if (inFlightId !== "" && root.__serverClosingDocuments[inFlightId] === objectId){
+			return true
+		}
+
+		for (let i = 0; i < root.__closeQueue.length; ++i){
+			if (root.__serverClosingDocuments[root.__closeQueue[i]] === objectId){
+				return true
+			}
+		}
+
+		return false
+	}
+
+	// A close the server does not answer does not keep the object from opening: the server then hands out the open document
+	property Timer openAfterCloseTimer: Timer {
+		interval: 10000
+		onTriggered: {
+			let objectIds = Object.keys(root.__openAfterClose)
+			for (let i = 0; i < objectIds.length; ++i){
+				let typeId = root.__openAfterClose[objectIds[i]]
+				delete root.__openAfterClose[objectIds[i]]
+				root.__sendOpenDocument(typeId, objectIds[i])
+			}
+		}
+	}
+
+	// The document is open again, e.g. the server handed it out once more: it is not closed later
+	function __forgetServerClose(documentId){
+		delete root.__serverClosingDocuments[documentId]
+		root.__storePendingCloses()
+		let index = root.__closeQueue.indexOf(documentId)
+		if (index >= 0){
+			root.__closeQueue.splice(index, 1)
+		}
+	}
+
+	// The closes the server has not confirmed outlive a reload of the page: else the server workspace would bring the tab back
+	property Settings __pendingCloseStorage: Settings {
+		category: "DocumentService"
+	}
+
+	function __pendingClosesKey(){
+		return "PendingCloses_" + root.collectionId
+	}
+
+	function __storePendingCloses(){
+		if (root.collectionId === ""){
+			return
+		}
+
+		let text = Object.keys(root.__serverClosingDocuments).length > 0 ? JSON.stringify(root.__serverClosingDocuments) : ""
+		root.__pendingCloseStorage.setValue(root.__pendingClosesKey(), text)
+	}
+
+	function __loadPendingCloses(){
+		let text = String(root.__pendingCloseStorage.value(root.__pendingClosesKey(), "") || "")
+		if (text === ""){
+			return
+		}
+
+		let stored = {}
+		try {
+			stored = JSON.parse(text)
+		}
+		catch (error){
+			console.warn("Pending document closes could not be read:", error.message)
+		}
+
+		for (let documentId in stored){
+			if (root.__serverClosingDocuments[documentId] === undefined){
+				root.__serverClosingDocuments[documentId] = stored[documentId]
+			}
+		}
+	}
+
+	function __retryServerCloses(){
+		for (let documentId in root.__serverClosingDocuments){
+			if (documentId !== closeDocumentRequest.documentId && root.__closeQueue.indexOf(documentId) < 0){
+				root.__closeQueue.push(documentId)
+			}
+		}
+
+		root.__sendNextClose()
 	}
 
 	function doUndo(documentId, steps){
@@ -488,6 +634,7 @@ DocumentServiceBase {
 				onFinished: {
 					let registrationCountAtOpen = root.__openingObjectIds[m_objectId]
 					delete root.__openingObjectIds[m_objectId]
+					root.__forgetServerClose(String(m_documentId))
 					root.handleDocumentOpened(m_documentId, m_objectId, m_objectTypeId, m_documentName, m_hasNameProvider, m_isDirty, m_isLoading === false, m_isReadOnly === true)
 					if (root.documentIsLoading(m_documentId)){
 						root.__startLoadingResync()
@@ -573,19 +720,28 @@ DocumentServiceBase {
 		sdlObjectComp: Component {
 			DocumentOperationStatus {
 				onFinished: {
-					root.handleCloseDocumentResult(root.closeDocumentRequest.documentId, m_status)
+					// Any answer ends the close: the tab is gone, InvalidDocumentId means the server has no such document
+					root.__finishServerClose(root.closeDocumentRequest.documentId, true)
 				}
 			}
 		}
 
-		property string documentId
+		property string documentId: ""
 
 		function getHeaders(){
 			return root.getHeaders()
 		}
 
 		function onError(message, type){
-			root.closeDocumentFailed(root.closeDocumentRequest.documentId, message)
+			console.warn("CloseDocument failed, sent again after a reconnect:", root.closeDocumentRequest.documentId, message)
+			root.__finishServerClose(root.closeDocumentRequest.documentId, false)
+		}
+
+		// Forbidden or a lost session end the request without onError()
+		onFinished: {
+			if (status < 0 && root.closeDocumentRequest.documentId !== ""){
+				root.__finishServerClose(root.closeDocumentRequest.documentId, false)
+			}
 		}
 	}
 

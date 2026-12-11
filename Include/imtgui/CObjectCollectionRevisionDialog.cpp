@@ -68,7 +68,8 @@ void CObjectCollectionRevisionDialog::SetParams(
 			Table->item(i, 4)->setFont(font);
 		}
 
-		if (!revisions[i].isRevisionAvailable){
+		// Inactive database revisions are still stored and can be exported; only revisions without data are excluded.
+		if (!revisions[i].isDataAvailable){
 			m_unavailableRevisions.insert(revisions[i].revision);
 			Table->item(i, 0)->setForeground(Qt::red);
 			Table->item(i, 1)->setForeground(Qt::red);

@@ -53,14 +53,23 @@ Item {
 		}
 	}
 
+    // The permissions the pages were requested with
+    property string pagesPermissions: "";
+
     function updateModel(){
+        container.pagesPermissions = container.currentPermissions();
         pagesProvider.updateModel();
+    }
+
+    function currentPermissions(){
+        return AuthorizationController.normalizePermissions(AuthorizationController.getPermissions()).join(";");
     }
 
     function clearModels(){
         pagesData.model = 0;
         container.__pagesList.clear();
         pagesProvider.clearModel();
+        container.pagesPermissions = "";
     }
 
     // The pages shown. Built again for another organization or language; after a change of the access only the pages

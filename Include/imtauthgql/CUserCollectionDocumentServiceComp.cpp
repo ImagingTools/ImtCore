@@ -23,6 +23,7 @@
 #include <imtgql/IGqlContext.h>
 #include <imtauthgql/imtauthgql.h>
 #include <imtauthgql/CAssignmentCollector.h>
+#include <imtservergql/imtservergql.h>
 #include <istd/IChangeable.h>
 
 // Generated includes
@@ -43,7 +44,7 @@ sdl::V1_0::imtauth::CUserData CUserCollectionDocumentServiceComp::OnGetUserRepre
 		QString& errorMessage) const
 {
 	sdl::V1_0::imtauth::GetUserRepresentationRequestArguments arguments = getUserRepresentationRequest.GetRequestedArguments();
-	QByteArray userId = GetUserId(gqlRequest);
+	QByteArray workspaceId = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 
 	QByteArray objectId;
 	if (arguments.input->id){
@@ -56,7 +57,7 @@ sdl::V1_0::imtauth::CUserData CUserCollectionDocumentServiceComp::OnGetUserRepre
 	}
 
 	istd::IChangeableSharedPtr documentPtr;
-	m_documentManagerCompPtr->GetDocumentData(userId, objectId, documentPtr);
+	m_documentManagerCompPtr->GetDocumentData(workspaceId, objectId, documentPtr);
 	if (!documentPtr.IsValid()){
 		errorMessage = QStringLiteral("Document not found");
 		return sdl::V1_0::imtauth::CUserData();
@@ -178,7 +179,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 		m_pendingTenantIds.insert(documentId, tenantId);
 	}
 
-	QByteArray userLogin = GetUserId(gqlRequest);
+	QByteArray workspaceId = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 
 	// For tenant-aware delta updates of roles/groups/perms we need the binding manager
 	// (prevents stripping assignments from other tenants and rejects cross-tenant IDs).
@@ -197,7 +198,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 	};
 
 	istd::IChangeableSharedPtr documentPtr;
-	m_documentManagerCompPtr->GetDocumentData(userLogin, documentId, documentPtr);
+	m_documentManagerCompPtr->GetDocumentData(workspaceId, documentId, documentPtr);
 	if (!documentPtr.IsValid()){
 		response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::InvalidDocumentId;
 		return response;
@@ -361,7 +362,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 						QByteArray keptSessionId;
 						imtauth::SessionTokenClaims claims;
 						const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
-						if (userLogin == previousUsername && gqlContextPtr != nullptr && imtauth::ParseSessionTokenClaims(gqlContextPtr->GetToken(), claims)){
+						if (GetUserId(gqlRequest) == previousUsername && gqlContextPtr != nullptr && imtauth::ParseSessionTokenClaims(gqlContextPtr->GetToken(), claims)){
 							keptSessionId = claims.sessionId;
 						}
 
@@ -445,7 +446,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 		return response;
 	}
 
-	if (m_documentManagerCompPtr->SetDocumentData(userLogin, documentId, *documentPtr) != imtdoc::IDocumentService::OS_OK){
+	if (m_documentManagerCompPtr->SetDocumentData(workspaceId, documentId, *documentPtr) != imtdoc::IDocumentService::OS_OK){
 		errorMessage = QStringLiteral("Unable to update document data. Error: SetDocumentData failed");
 		response.message = errorMessage;
 		return response;
@@ -455,7 +456,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 		// Reported when the document is saved (ProcessEvent), by comparing the saved user with the user as last saved:
 		// a change that is never saved or that is undone is no event. The baseline is the user before its first change.
 		QMutexLocker locker(&m_pendingTenantIdsMutex);
-		m_auditDocumentUserIds[documentId].insert(userLogin);
+		m_auditDocumentUserIds[documentId].insert(workspaceId);
 
 		auto baselineIt = m_auditBaselines.find(documentId);
 		if (baselineIt == m_auditBaselines.end()){
@@ -473,7 +474,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 				baselineIt->rolesProductIds.append(rolesProductId);
 			}
 		}
-		baselineIt->actorId = userLogin;
+		baselineIt->actorId = GetUserId(gqlRequest);
 	}
 
 	response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Success;
@@ -489,7 +490,7 @@ bool CUserCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* eventP
 	if (dynamic_cast<imtdoc::CDocumentOpenedEvent*>(eventPtr) != nullptr || dynamic_cast<imtdoc::CDocumentCreatedEvent*>(eventPtr) != nullptr){
 		if (m_securityAuditLogCompPtr.IsValid()){
 			QMutexLocker locker(&m_pendingTenantIdsMutex);
-			m_auditDocumentUserIds[eventPtr->GetDocumentId()].insert(eventPtr->GetUserId());
+			m_auditDocumentUserIds[eventPtr->GetDocumentId()].insert(eventPtr->GetWorkspaceId());
 		}
 
 		return true;
@@ -501,7 +502,7 @@ bool CUserCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* eventP
 		QMutexLocker locker(&m_pendingTenantIdsMutex);
 		auto userIdsIt = m_auditDocumentUserIds.find(documentId);
 		if (userIdsIt != m_auditDocumentUserIds.end()){
-			userIdsIt->remove(eventPtr->GetUserId());
+			userIdsIt->remove(eventPtr->GetWorkspaceId());
 			if (!userIdsIt->isEmpty()){
 				return true;
 			}
@@ -521,7 +522,7 @@ bool CUserCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* eventP
 	}
 
 	QByteArray documentId = savedEventPtr->GetDocumentId();
-	QByteArray userId = savedEventPtr->GetUserId();
+	QByteArray workspaceId = savedEventPtr->GetWorkspaceId();
 
 	const istd::IChangeableSharedPtr savedDocumentPtr = savedEventPtr->GetSavedDocumentData();
 	const imtauth::IUserInfo* savedUserPtr = dynamic_cast<const imtauth::IUserInfo*>(savedDocumentPtr.GetPtr());
@@ -550,7 +551,7 @@ bool CUserCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* eventP
 	}
 
 	istd::IChangeableSharedPtr documentPtr;
-	m_documentManagerCompPtr->GetDocumentData(userId, documentId, documentPtr);
+	m_documentManagerCompPtr->GetDocumentData(workspaceId, documentId, documentPtr);
 	imtauth::CIdentifiableUserInfo* userPtr = dynamic_cast<imtauth::CIdentifiableUserInfo*>(documentPtr.GetPtr());
 
 	// Retrieve the tenantId that was stored during OnUpdateUserFromRepresentation
@@ -569,10 +570,10 @@ bool CUserCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* eventP
 	if (userPtr->GetObjectUuid() != objectId){
 		userPtr->SetObjectUuid(objectId);
 
-		m_documentManagerCompPtr->SetDocumentData(userId, documentId, *documentPtr);
+		m_documentManagerCompPtr->SetDocumentData(workspaceId, documentId, *documentPtr);
 
 		imtdoc::IDocumentService::TaskParams saveParams;
-		saveParams.userId = userId;
+		saveParams.workspaceId = workspaceId;
 		saveParams.documentId = documentId;
 		QByteArray saveTaskId = m_documentManagerCompPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_SAVE, saveParams);
 		m_documentManagerCompPtr->WaitForTaskFinished(saveTaskId);

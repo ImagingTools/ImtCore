@@ -16,6 +16,7 @@
 #include <imtauth/IRoleInfoProvider.h>
 #include <imtauth/IUserGroupInfoProvider.h>
 #include <imtauth/ITenantConnectionRequestManager.h>
+#include <imtauth/ITenantMembershipManager.h>
 #include <imtauth/IJwtSessionController.h>
 
 
@@ -432,6 +433,59 @@ inline bool IsOrganizationInternalPermission(const QByteArray& permission)
 				+ QByteArrayList{s_addOrganizationPermission, QByteArrayLiteral("/OrganizationManagement/Remove")};
 
 	return permission.startsWith(s_organizationManagementPermission + '/') && !productPermissions.contains(permission);
+}
+
+
+/**
+	Tell whether the user belongs to the organization as its owner, its creator or an active member; contracts do not count.
+	\param organizationPermissionsPtr [optional] The permissions of the user inside the organization: all of them
+		(s_organizationManagementPermission) for the owner and the creator, those of the membership for a member.
+	\param isReadPtr [optional] Cleared when the membership could not be read; never set.
+*/
+inline bool IsOrganizationMember(
+			const QByteArray& tenantId,
+			const QByteArray& ownerId,
+			const QByteArray& creatorId,
+			const QByteArray& userId,
+			const ITenantMembershipManager* membershipManagerPtr,
+			QByteArrayList* organizationPermissionsPtr = nullptr,
+			bool* isReadPtr = nullptr)
+{
+	if (organizationPermissionsPtr != nullptr){
+		organizationPermissionsPtr->clear();
+	}
+
+	if (userId.isEmpty() || tenantId.isEmpty()){
+		return false;
+	}
+
+	if (userId == ownerId || userId == creatorId){
+		if (organizationPermissionsPtr != nullptr){
+			*organizationPermissionsPtr = {s_organizationManagementPermission};
+		}
+
+		return true;
+	}
+
+	if (membershipManagerPtr == nullptr){
+		return false;
+	}
+
+	bool isMembershipRead = true;
+	ITenantMembershipUniquePtr membershipPtr = membershipManagerPtr->FindMembership(userId, tenantId, &isMembershipRead);
+	if (!isMembershipRead && isReadPtr != nullptr){
+		*isReadPtr = false;
+	}
+
+	if (!membershipPtr.IsValid() || !membershipPtr->IsActive()){
+		return false;
+	}
+
+	if (organizationPermissionsPtr != nullptr){
+		*organizationPermissionsPtr = membershipPtr->GetOrganizationPermissions();
+	}
+
+	return true;
 }
 
 

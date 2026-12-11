@@ -491,6 +491,7 @@ imtbase::IRevisionController::RevisionInfoList CSqlDatabaseDocumentDelegateLegac
 		}
 
 		revisionInfo.isRevisionAvailable = true;
+		revisionInfo.isDataAvailable = true;
 
 		revisionInfoList.push_back(revisionInfo);
 	}

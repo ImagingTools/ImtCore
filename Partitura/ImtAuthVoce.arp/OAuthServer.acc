@@ -145,6 +145,7 @@
                                 <Value>clientId</Value>
                                 <Value>userId</Value>
                                 <Value>productId</Value>
+                                <Value>tenantId</Value>
                                 <Value>expiresAt</Value>
                                 <Value>revoked</Value>
                             </Values>

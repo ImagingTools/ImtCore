@@ -22,11 +22,14 @@ function capitalize(text, mode){
 
 const ELIDE_LEFT = 0, ELIDE_RIGHT = 1, ELIDE_MIDDLE = 2, ELIDE_NONE = 3
 const ELLIPSIS = '…'
-
 // the longest form of line with an ellipsis that fits width
 function elide(line, mode, width, font){
-    if(measure(line, font).advance <= width) return line
-    let fits = (s) => measure(s, font).advance <= width
+    // TextMetrics uses Qt's 1/64-pixel advance precision for implicitWidth. Use
+    // the same precision here so a Text sized from another Text's implicitWidth
+    // does not become elided by a tiny fractional-pixel mismatch.
+    let advance = (s) => Math.trunc(measure(s, font).advance * TEXT) / TEXT
+    if(advance(line) <= width) return line
+    let fits = (s) => advance(s) <= width
     let lo = 0, hi = line.length
     let make = (n) => {
         if(mode === ELIDE_LEFT) return ELLIPSIS + line.slice(line.length - n)
@@ -82,66 +85,6 @@ function mightBeRichText(text){
     return HTML_ELEMENTS.has(tag)
 }
 
-const RICH_TAGS = new Set(['A', 'B', 'BIG', 'BLOCKQUOTE', 'BR', 'CENTER', 'CITE', 'CODE', 'DD', 'DFN', 'DIV', 'DL', 'DT', 'EM', 'FONT',
-    'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'HR', 'I', 'IMG', 'KBD', 'LI', 'NOBR', 'OL', 'P', 'PRE', 'Q', 'S', 'SAMP', 'SMALL', 'SPAN',
-    'STRIKE', 'STRONG', 'SUB', 'SUP', 'TABLE', 'TBODY', 'TD', 'TFOOT', 'TH', 'THEAD', 'TR', 'TT', 'U', 'UL', 'VAR'])
-const RICH_ATTRIBUTES = new Set(['href', 'color', 'size', 'face', 'style', 'align', 'width', 'height', 'src', 'colspan', 'rowspan', 'alt', 'title'])
-
-const URL_SCHEMES = new Set(['http', 'https', 'mailto', 'tel', 'ftp', 'qrc', 'file'])
-// CSS properties of Qt's rich text subset (richtext-html-subset), none of them loads a url
-const RICH_CSS = new Set(['color', 'background-color', 'font-family', 'font-size', 'font-style', 'font-weight', 'font-variant',
-    'text-decoration', 'text-transform', 'text-indent', 'text-align', 'line-height', 'word-spacing', 'letter-spacing', 'white-space',
-    'vertical-align', 'margin', 'margin-top', 'margin-bottom', 'margin-left', 'margin-right', 'padding', 'padding-top',
-    'padding-bottom', 'padding-left', 'padding-right', 'border', 'border-width', 'border-style', 'border-color', 'border-collapse'])
-
-// relative or of a known scheme, read the way a browser does: without tabs, line breaks and leading
-// controls or spaces
-function safeUrl(value, image){
-    let url = value.replace(/[\t\n\r]/g, '').replace(/^[\u0000- ]+/, '')
-    let scheme = /^([a-z][a-z0-9+.-]*):/i.exec(url)
-    if(!scheme) return true
-    let name = scheme[1].toLowerCase()
-    return URL_SCHEMES.has(name) || (image && name === 'data' && /^data:image\/(png|gif|jpeg|webp|bmp)[;,]/i.test(url))
-}
-
-function safeStyle(value){
-    return value.split(';').filter(rule => {
-        let colon = rule.indexOf(':')
-        return colon > 0 && RICH_CSS.has(rule.slice(0, colon).trim().toLowerCase()) && !/url\s*\(|expression\s*\(|\\/i.test(rule)
-    }).join(';')
-}
-
-// the subset of HTML Qt renders, without scripts, handlers, unsafe urls or css that loads or covers the page
-function sanitize(html){
-    let template = document.createElement('template')
-    template.innerHTML = html
-    let walk = (node) => {
-        for(let child of Array.from(node.childNodes)){
-            if(child.nodeType === 1){
-                if(!RICH_TAGS.has(child.tagName)){
-                    if(child.tagName === 'SCRIPT' || child.tagName === 'STYLE') child.remove()
-                    else {
-                        walk(child)
-                        child.replaceWith(...child.childNodes)
-                    }
-                    continue
-                }
-                for(let attr of Array.from(child.attributes)){
-                    let name = attr.name.toLowerCase()
-                    if(!RICH_ATTRIBUTES.has(name) || ((name === 'href' || name === 'src') && !safeUrl(attr.value, name === 'src'))) child.removeAttribute(attr.name)
-                    else if(name === 'style') child.setAttribute(attr.name, safeStyle(attr.value))
-                }
-                if(child.tagName === 'A') child.style.pointerEvents = 'auto'
-                walk(child)
-            } else if(child.nodeType !== 3){
-                child.remove()
-            }
-        }
-    }
-    walk(template.content)
-    return template.content
-}
-
 class Text extends Item {
     constructor(parent = null){
         super(parent)
@@ -154,11 +97,21 @@ class Text extends Item {
             this.$text = document.createElement('div')
             this.$text.className = 'jq2-text-inner'
             this.$dom.appendChild(this.$text)
+            let hover = (link) => engine.batch(() => {
+                if(this.$v[Text.HOVEREDLINK] === link) return
+                this.$write(Text.HOVEREDLINK, link)
+                engine.emitArgs(this, Text.SIGNAL_linkHovered, [link])
+            })
+            this.$dom.addEventListener('pointermove', (e) => {
+                let link = e.target && e.target.closest ? e.target.closest('[data-href]') : null
+                hover(link && this.$text.contains(link) ? link.dataset.href : '')
+            })
+            this.$dom.addEventListener('pointerleave', () => hover(''))
             this.$dom.addEventListener('click', (e) => {
-                let link = e.target && e.target.closest ? e.target.closest('a') : null
+                let link = e.target && e.target.closest ? e.target.closest('a,[data-href]') : null
                 if(!link) return
                 e.preventDefault()
-                engine.batch(() => engine.emitArgs(this, Text.SIGNAL_linkActivated, [link.getAttribute('href') || '']))
+                engine.batch(() => engine.emitArgs(this, Text.SIGNAL_linkActivated, [link.getAttribute('href') || link.dataset.href || '']))
             })
         }
         // QQuickTextPrivate::updateLayout: a Text made by a component lays out once at componentComplete, not after
@@ -188,7 +141,7 @@ class Text extends Item {
     }
 
     $lineHeight(font){
-        let natural = measure('M', font).height
+        let natural = require('./TextDocument/TextMetrics').textMetrics('M', font).height
         let lh = this.$v[Text.LINEHEIGHT]
         return this.$v[Text.LINEHEIGHTMODE] === 1 ? lh : natural * lh
     }
@@ -207,13 +160,22 @@ class Text extends Item {
         let left = this.$padding(Text.LEFTPADDING), right = this.$padding(Text.RIGHTPADDING)
         let top = this.$padding(Text.TOPPADDING), bottom = this.$padding(Text.BOTTOMPADDING)
         let lh = this.$lineHeight(font)
+        if(this.$v[Text.TEXTFORMAT] !== Text.RichText){
+            this.$richDocument = null
+            this.$richSource = null
+            if(this.$text) this.$text.$jq2Blocks = null
+        }
+        if(!this.$isRich() || v[Text.TEXTFORMAT] === Text.RichText){
+            this.$styledDocument = null
+            this.$styledSource = null
+        }
         if(this.$isRich()){
             this.$layout = { rich: true, text, lh, left, right, top, bottom }
             return this.$layout
         }
         let paragraphs = text.replace(/\r\n?/g, '\n').replace(/\u2028/g, '\n').split('\n')
         let natural = 0
-        for(let p of paragraphs) natural = Math.max(natural, p ? measure(p, font).width : 0)
+        for(let p of paragraphs) natural = Math.max(natural, p ? require('./TextDocument/TextMetrics').textMetrics(p, font).advance : 0)
 
         let explicitWidth = this.$explicit & 1
         let explicitHeight = this.$explicit & 2
@@ -244,12 +206,13 @@ class Text extends Item {
             })
         }
         let contentWidth = 0
-        for(let line of lines) contentWidth = Math.max(contentWidth, line ? measure(line, font).width : 0)
+        for(let line of lines) contentWidth = Math.max(contentWidth, line ? require('./TextDocument/TextMetrics').textMetrics(line, font).advance : 0)
         this.$layout = { rich: false, lines, lh, left, right, top, bottom, natural, contentWidth, contentHeight: lines.length * lh, truncated }
         return this.$layout
     }
 
     $updateImplicitSize(){
+        if(!engine.inUpdate()) return engine.batch(() => this.$updateImplicitSize())
         if(!(this.$f & engine.COMPLETED)){
             this.$layoutPending = true
             return
@@ -268,42 +231,147 @@ class Text extends Item {
         // several lines at the font's own line height are one block, rounded once like the current runtime measures it
         if(heightLines > 1 && v[Text.LINEHEIGHTMODE] === 0 && v[Text.LINEHEIGHT] === 1) textHeight = Math.ceil(heightLines * measure('M', this.$font()).line + 1)
         let height = (layout.rich ? layout.implicitHeight : textHeight) + layout.top + layout.bottom
-        this.$write(Item.IMPLICITWIDTH, Math.ceil(width))
+        this.$write(Item.IMPLICITWIDTH, width)
         this.$write(Item.IMPLICITHEIGHT, layout.rich ? height : Math.ceil(height))
-        let contentWidth = layout.rich ? layout.naturalWidth : layout.contentWidth
+        let contentWidth = layout.contentWidth
         let contentHeight = layout.rich ? layout.naturalHeight : layout.contentHeight
         this.$write(Text.CONTENTWIDTH, contentWidth)
         this.$write(Text.CONTENTHEIGHT, contentHeight)
         this.$write(Text.PAINTEDWIDTH, contentWidth)
         this.$write(Text.PAINTEDHEIGHT, contentHeight)
         // QQuickTextPrivate::updateBaselineOffset: the first line's ascent below the top padding
-        this.$write(Item.BASELINEOFFSET, layout.top + measure('M', this.$font()).ascent)
-        this.$write(Text.LINECOUNT, layout.rich ? 1 : layout.lines.length)
+        this.$write(Item.BASELINEOFFSET, layout.top + (layout.baseline === undefined ? measure('M', this.$font()).ascent : layout.baseline))
+        this.$write(Text.LINECOUNT, layout.rich ? (v[Text.TEXTFORMAT] === Text.RichText ? 1 : layout.lineCount) : layout.lines.length)
         this.$write(Text.TRUNCATED, !!layout.truncated)
     }
 
     $measureRich(layout){
-        if(typeof document === 'undefined'){
-            layout.naturalWidth = layout.text.length * 7
-            layout.naturalHeight = layout.implicitHeight = layout.lh
-            return
+        if(this.$v[Text.TEXTFORMAT] === Text.RichText) return this.$measureDocument(layout)
+        const { parseRichText, layoutRichText } = require('./StyledTextLayout')
+        const { textMetrics } = require('./TextDocument/TextMetrics')
+        if(this.$styledSource !== layout.text){
+            this.$styledDocument = parseRichText(layout.text, true)
+            this.$styledSource = layout.text
         }
-        let probe = document.createElement('div')
-        probe.className = 'jq2-text-inner'
-        probe.style.cssText = 'position:absolute;visibility:hidden;left:-10000px;top:0;white-space:' + (this.$v[Text.WRAPMODE] !== NOWRAP && (this.$explicit & 1) ? 'normal' : 'nowrap') + ';'
-        this.$styleFont(probe.style, this.$font(), layout.lh)
-        if((this.$explicit & 1) && this.$v[Text.WRAPMODE] !== NOWRAP) probe.style.width = Math.max(0, this.$v[Item.WIDTH] - layout.left - layout.right) + 'px'
-        probe.appendChild(sanitize(layout.text))
-        document.body.appendChild(probe)
-        layout.naturalWidth = Math.ceil(probe.scrollWidth)
-        layout.naturalHeight = layout.implicitHeight = Math.ceil(probe.scrollHeight)
-        // a QTextDocument with a line height: each line is the height in QFixed (1/64), and the last one does not count its extra space
-        if(this.$v[Text.LINEHEIGHTMODE] !== 0 || this.$v[Text.LINEHEIGHT] !== 1){
-            let span = Math.floor(layout.lh * 64) / 64
-            layout.naturalHeight = Math.max(1, Math.round(probe.scrollHeight / layout.lh)) * span
-            layout.implicitHeight = layout.naturalHeight - Math.floor(span - measure('M', this.$font()).height)
+        for(let block of this.$styledDocument.blocks) for(let run of block.runs){
+            if(!run.img) continue
+            let size = this.$richImageSizes && this.$richImageSizes.get(run.src)
+            if(!size) continue
+            let w = run.requestedWidth, h = run.requestedHeight
+            run.width = Number.isFinite(w) ? w : Number.isFinite(h) ? size.width * h / size.height : size.width
+            run.height = Number.isFinite(h) ? h : Number.isFinite(w) ? size.height * w / size.width : size.height
         }
-        probe.remove()
+        let base = this.$font()
+        let fonts = new Map()
+        let get = (family, size, bold, italic) => {
+            let key = [family, size, bold, italic].join('|')
+            if(fonts.has(key)) return fonts.get(key)
+            let font = Object.assign({}, base, { family, pixelSize: size, weight: bold ? 700 : base.weight, italic })
+            let metric = textMetrics('', font)
+            let info = { font, size, ascent: metric.ascent, lineHeight: metric.line, lineSpacing: metric.line,
+                advance: ch => textMetrics(ch, font).advance }
+            fonts.set(key, info)
+            return info
+        }
+        let width = this.$explicit & 1 ? Math.max(0, this.$v[Item.WIDTH] - layout.left - layout.right) : 0
+        let mode = this.$v[Text.WRAPMODE]
+        if(this.$v[Text.LINEHEIGHTMODE] === 1){
+            for(let block of this.$styledDocument.blocks) block.lineHeight = { px: this.$v[Text.LINEHEIGHT] }
+        } else {
+            for(let block of this.$styledDocument.blocks) block.lineHeight = null
+        }
+        let styled = layoutRichText(this.$styledDocument, {
+            fonts: { get }, family: base.family, size: base.pixelSize, bold: base.weight >= 700, italic: base.italic,
+            width, wrap: mode === NOWRAP ? 'none' : mode === 1 ? 'word' : 'anywhere', styled: true,
+            lineHeightFactor: this.$v[Text.LINEHEIGHTMODE] === 1 ? 1 : this.$v[Text.LINEHEIGHT], align: this.$effectiveHAlign(),
+        })
+        layout.styled = styled
+        let first = styled.lines[0]
+        if(first){
+            let ascent = 0
+            for(let item of first.items) ascent = Math.max(ascent, item.img ? item.height : item.info.ascent)
+            layout.baseline = first.y + ascent
+        }
+        layout.naturalWidth = styled.naturalWidth
+        layout.naturalHeight = layout.contentHeight = styled.contentHeight
+        layout.implicitHeight = styled.implicitHeight
+        layout.contentWidth = styled.contentWidth
+        layout.lineCount = Math.max(1, styled.lines.filter(line => !line.trailingSynthetic && !line.spacer).length)
+        // QQuickText elides a single StyledText line while preserving the formatted runs.
+        if(this.$v[Text.TEXTFORMAT] === Text.StyledText && this.$v[Text.ELIDE] === ELIDE_RIGHT
+                && this.$v[Text.WRAPMODE] === NOWRAP && width > 0 && styled.contentWidth > width){
+            layout.styledElide = true
+            layout.contentWidth = width
+            layout.truncated = true
+        }
+    }
+
+    $measureDocument(layout){
+        const RT = require('./TextDocument/RichText')
+        const { Layouter } = require('./TextDocument/Layout')
+        let source = '<style>a { color:' + toCss(this.$v[Text.LINKCOLOR]) + ' }</style>' + layout.text
+        if(!this.$richDocument || this.$richSource !== source){
+            this.$richDocument = RT.createDocument()
+            RT.setDocumentHtml(this.$richDocument, source)
+            this.$richSource = source
+        }
+        let font = Object.assign({ pointSize: 9, sizeUnit: 'px' }, this.$font())
+        let width = this.$explicit & 1 ? Math.max(0, this.$v[Item.WIDTH] - layout.left - layout.right) : Infinity
+        let options = {
+            textMarkers: true,
+            font, measure: (text, font) => require('./TextDocument/TextMetrics').textMetrics(text, font, true), width, wrapMode: width === Infinity ? NOWRAP : this.$v[Text.WRAPMODE],
+            alignment: this.$effectiveHAlign(), margin: 0, alignWidth: width === Infinity ? 0 : width,
+            imageSize: name => this.$richImageSizes && this.$richImageSizes.get(name),
+            lineHeightOverride: this.$v[Text.LINEHEIGHTMODE] || this.$v[Text.LINEHEIGHT] !== 1
+                ? { type: this.$v[Text.LINEHEIGHTMODE] === 1 ? 2 : 1, value: this.$v[Text.LINEHEIGHTMODE] === 1 ? this.$v[Text.LINEHEIGHT] : this.$v[Text.LINEHEIGHT] * 100 } : null,
+        }
+        let layouter = new Layouter(this.$richDocument, options)
+        let painted = layouter.layout()
+        let natural = width === Infinity ? painted : new Layouter(this.$richDocument, Object.assign({}, options, { width: Infinity, wrapMode: NOWRAP, alignWidth: 0 })).layout()
+        layout.document = { doc: this.$richDocument, layout: painted, layouter }
+        let first = painted.blocks[0] && painted.blocks[0].lines[0]
+        if(first) layout.baseline = first.top + first.ascent
+        layout.naturalWidth = natural.width
+        layout.contentWidth = !layout.text ? 0 : width === Infinity ? painted.width : Math.max(width, painted.width)
+        layout.naturalHeight = layout.implicitHeight = Math.ceil(painted.height)
+        layout.lineCount = 1
+    }
+
+    $paintDocument(layout){
+        let rich = layout.document
+        let inner = this.$text
+        inner.style.position = 'relative'
+        inner.style.whiteSpace = 'normal'
+        inner.style.width = layout.contentWidth + 'px'
+        inner.style.height = layout.naturalHeight + 'px'
+        require('./TextDocument/View').render(inner, {
+            doc: rich.doc, layout: rich.layout, layouter: rich.layouter,
+            color: this.$v[Text.COLOR], selectionStart: 0, selectionEnd: 0,
+            selectionColor: '#000000', selectedTextColor: '#ffffff', width: layout.contentWidth,
+            resolveUrl: name => this.$resolveRichUrl(name),
+            onImageLoad: (name, image) => this.$richImageLoaded(name, image, layout),
+        })
+        for(let link of inner.querySelectorAll('[data-href]')){
+            link.style.pointerEvents = 'auto'
+            link.style.cursor = 'pointer'
+        }
+    }
+
+    $resolveRichUrl(name){
+        let base = this.$v[Text.BASEURL]
+        try { if(base) name = new URL(name, String(base)).href } catch(error) {}
+        return require('../Core/Resources').resolveUrl(name)
+    }
+
+    $richImageLoaded(name, image, layout){
+        if(this.$f & engine.DESTROYED || this.$layout !== layout) return
+        if(!this.$richImageSizes) this.$richImageSizes = new Map()
+        let previous = this.$richImageSizes.get(name)
+        if(previous && previous.width === image.naturalWidth && previous.height === image.naturalHeight) return
+        if(!image.naturalWidth || !image.naturalHeight) return
+        if(this.$richImageSizes.size > 256) this.$richImageSizes.clear()
+        this.$richImageSizes.set(name, { width: image.naturalWidth, height: image.naturalHeight })
+        this.$updateImplicitSize()
     }
 
     $styleFont(s, font, lh){
@@ -333,10 +401,10 @@ class Text extends Item {
         if(!this.$dom) return
         let s = this.$dom.style
         if(dirty & STYLE) s.color = toCss(this.$v[Text.COLOR])
-        if(dirty & (TEXT | bits.GEOMETRY)){
+        if(dirty & (TEXT | bits.GEOMETRY) || dirty & STYLE && this.$layout && this.$layout.rich){
             let layout = this.$layout || this.$relayout()
             let v = this.$v
-            if(dirty & TEXT){
+            if(dirty & TEXT || layout.rich){
                 this.$styleFont(s, this.$font(), layout.lh)
                 let h = this.$effectiveHAlign()
                 s.textAlign = h & 2 ? 'right' : h & 4 ? 'center' : h & 8 ? 'justify' : 'left'
@@ -348,14 +416,24 @@ class Text extends Item {
                 s.paddingTop = layout.top + 'px'
                 s.paddingBottom = layout.bottom + 'px'
                 let inner = this.$text
-                if(layout.rich){
-                    inner.style.whiteSpace = v[Text.WRAPMODE] !== NOWRAP && (this.$explicit & 1) ? 'normal' : 'nowrap'
-                    inner.replaceChildren(sanitize(layout.text))
-                    // a link is drawn in linkColor, unless its HTML gives it a color (QQuickTextDocumentWithImageResources)
-                    for(let link of inner.querySelectorAll('a[href]')){
-                        if(!link.style.color) link.style.color = toCss(v[Text.LINKCOLOR])
-                    }
+                if(layout.document){
+                    this.$paintDocument(layout)
+                } else if(layout.styled){
+                    inner.style.position = 'relative'
+                    inner.style.whiteSpace = 'normal'
+                    inner.style.width = (this.$explicit & 1 ? Math.max(0, this.$v[Item.WIDTH] - layout.left - layout.right) : layout.contentWidth) + 'px'
+                    inner.style.height = layout.naturalHeight + 'px'
+                    inner.style.overflow = layout.styledElide ? 'hidden' : ''
+                    require('./StyledTextView').render(inner, layout.styled, this.$font(), v[Text.COLOR], v[Text.LINKCOLOR], {
+                        resolveUrl: name => this.$resolveRichUrl(name),
+                        onImageLoad: (name, image) => this.$richImageLoaded(name, image, layout),
+                        ellipsis: layout.styledElide ? { width: require('./TextDocument/TextMetrics').textMetrics(ELLIPSIS, this.$font()).advance } : null,
+                    })
                 } else {
+                    inner.style.position = ''
+                    inner.style.width = ''
+                    inner.style.height = ''
+                    inner.style.overflow = ''
                     inner.style.whiteSpace = 'pre'
                     inner.textContent = layout.lines.join('\n')
                 }
@@ -367,8 +445,8 @@ class Text extends Item {
         if(!this.$dom || typeof document === 'undefined') return ''
         let rect = this.$dom.getBoundingClientRect()
         let el = document.elementFromPoint(rect.left + x, rect.top + y)
-        let link = el && el.closest ? el.closest('a') : null
-        return link && this.$dom.contains(link) ? link.getAttribute('href') || '' : ''
+        let link = el && el.closest ? el.closest('a,[data-href]') : null
+        return link && this.$dom.contains(link) ? link.getAttribute('href') || link.dataset.href || '' : ''
     }
 
     forceLayout(){ this.$updateImplicitSize() }
@@ -385,7 +463,7 @@ defineType(Text, {
             kind: 'int',
             initial: 1,
             effect: (t) => {
-                engine.markDirty(t, TEXT)
+                t.$updateImplicitSize()
                 engine.emit(t, Text.SIGNAL_effectiveHorizontalAlignmentChanged)
             },
         },
@@ -417,10 +495,10 @@ defineType(Text, {
         paintedHeight: { kind: 'real', readonly: true },
         truncated: { kind: 'bool', readonly: true },
         hoveredLink: { kind: 'string', readonly: true },
-        linkColor: { kind: 'color', initial: '#0000ff', effect: (t) => engine.markDirty(t, TEXT) },
+        linkColor: { kind: 'color', initial: '#0000ff', effect: relayoutText },
         style: 'int',
         styleColor: 'color',
-        baseUrl: 'string',
+        baseUrl: { kind: 'string', effect: (t) => { t.$richImageSizes = null; relayoutText(t) } },
         renderType: 'int',
         fontSizeMode: 'int',
         minimumPixelSize: { kind: 'int', initial: 12 },
@@ -436,7 +514,7 @@ Object.assign(Text.prototype, {
         return h === 1 ? 2 : h === 2 ? 1 : h
     },
     $mirrorChanged(){
-        engine.markDirty(this, TEXT)
+        this.$updateImplicitSize()
         engine.emit(this, Text.SIGNAL_effectiveHorizontalAlignmentChanged)
     },
 })

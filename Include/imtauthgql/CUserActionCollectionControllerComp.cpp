@@ -7,6 +7,7 @@
 #include <imtauth/IUserRecentAction.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauth/CUserGroupFilter.h>
+#include <imtcol/imtcol.h>
 
 
 namespace imtauthgql
@@ -130,8 +131,7 @@ bool CUserActionCollectionControllerComp::CreateRepresentationFromObject(
 	}
 
 	if (requestInfo.items.isTimeStampRequested){
-		QDateTime timestamp = userRecentActionPtr->GetTimestamp();
-		representationObject.timeStamp = QString(timestamp.toLocalTime().toString("dd.MM.yyyy hh:mm:ss"));
+		representationObject.timeStamp = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(userRecentActionPtr->GetTimestamp());
 	}
 
 	return true;

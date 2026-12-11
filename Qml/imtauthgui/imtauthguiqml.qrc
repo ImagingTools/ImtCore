@@ -48,6 +48,8 @@
         <file alias="imtauthgui/PermissionSourcesPage.qml">PermissionSourcesPage.qml</file>
         <file alias="imtauthgui/AssignmentsTable.qml">AssignmentsTable.qml</file>
         <file alias="imtauthgui/AssignmentsRefresher.qml">AssignmentsRefresher.qml</file>
+        <file alias="imtauthgui/LoginOrganizationChoice.qml">LoginOrganizationChoice.qml</file>
+        <file alias="imtauthgui/OrganizationChoiceDialog.qml">OrganizationChoiceDialog.qml</file>
         <file alias="imtauthgui/ProfileNoticeBanner.qml">ProfileNoticeBanner.qml</file>
         <file alias="imtauthgui/UserGeneralEditor.qml">UserGeneralEditor.qml</file>
         <file alias="imtauthgui/AccountLockBanner.qml">AccountLockBanner.qml</file>

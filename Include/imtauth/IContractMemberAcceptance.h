@@ -53,5 +53,3 @@ typedef QList<IContractMemberAcceptanceSharedPtr> ContractMemberAcceptanceList;
 
 
 } // namespace imtauth
-
-

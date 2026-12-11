@@ -240,5 +240,3 @@ bool CContractMemberAcceptance::ResetData(CompatibilityMode /*mode*/)
 
 
 } // namespace imtauth
-
-

@@ -60,6 +60,10 @@ Rectangle {
 	function updateModels(){
 		pagesManager.updateModel();
 	}
+
+	function pagesPermissionsChanged(){
+		return pagesManager.pagesPermissions !== pagesManager.currentPermissions();
+	}
 	
 	function onLogout(){
 		clearModels();
@@ -307,9 +311,14 @@ Rectangle {
 			canRecoveryPassword: thumbnailDecoratorContainer.canRecoveryPassword;
 			passwordPolicy: passwordPolicyProvider;
 			mfaApiClient: gqlMfaApiClient;
+			profileApiClient: gqlProfileApiClient;
 
 			GqlBasedMfaApiClient {
 				id: gqlMfaApiClient;
+			}
+
+			GqlBasedProfileApiClient {
+				id: gqlProfileApiClient;
 			}
 			
 			Component.onCompleted: {

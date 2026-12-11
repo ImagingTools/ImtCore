@@ -53,6 +53,37 @@ inline QByteArray GetPermissionPath(const imtgql::CGqlRequest& gqlRequest)
 
 
 /**
+	Get the key of the documents the session of this request has opened: its user in its organization.
+	A document opened in one organization is not seen, nor reached, from another one.
+*/
+inline QByteArray GetDocumentWorkspaceId(const imtgql::CGqlRequest& gqlRequest)
+{
+	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+	if (contextPtr == nullptr){
+		return QByteArray();
+	}
+
+	const imtauth::IUserInfo* userInfoPtr = contextPtr->GetUserInfo();
+	if (userInfoPtr == nullptr){
+		return QByteArray();
+	}
+
+	// The login may hold the separator: escaped, the key of a personal space is never the key of another user in an organization
+	QByteArray retVal = userInfoPtr->GetId();
+	retVal.replace('%', QByteArrayLiteral("%25"));
+	retVal.replace('/', QByteArrayLiteral("%2F"));
+
+	const QByteArray tenantId = contextPtr->GetTenantId();
+	if (!retVal.isEmpty() && !tenantId.isEmpty()){
+		retVal += '/';
+		retVal += tenantId;
+	}
+
+	return retVal;
+}
+
+
+/**
 	Get every permission the user of this request holds.
 
 	A permission grants what it requires: a user holding 'A' whose requirements
@@ -249,10 +280,16 @@ inline bool CheckPermissions(
 		return false;
 	}
 
-	const imtauth::IUserInfo::FeatureIds heldPermissions = imtauth::CollectHeldPermissions(
+	imtauth::IUserInfo::FeatureIds heldPermissions = imtauth::CollectHeldPermissions(
 				GetUserPermissions(*gqlContextPtr),
 				gqlContextPtr->GetOrganizationPermissions(),
 				applicablePermissions);
+	if (gqlContextPtr->HasPermissionBoundary()){
+		const QByteArrayList boundary = gqlContextPtr->GetPermissionBoundary();
+		heldPermissions.removeIf([&boundary](const QByteArray& permission){
+			return !imtauth::IsPermissionPathDeclared(boundary, permission);
+		});
+	}
 
 	const QByteArray permissionPath = GetPermissionPath(gqlRequest);
 	if (!permissionPath.isEmpty()){
