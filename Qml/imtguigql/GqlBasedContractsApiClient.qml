@@ -33,13 +33,66 @@ ContractsApiClient {
 		root.__send(root.__getContractsRequest, root.__contractTenantInputComp, {"tenantId": tenantId})
 	}
 
-	function fetchContract(tenantId, contractId) {
-		root.__send(root.__getContractRequest, root.__contractIdInputComp, {"tenantId": tenantId, "contractId": contractId})
+	function fetchContractList(tenantId, membersOnly, callback) {
+		var command = membersOnly ? ImtauthContractsSdlCommandIds.s_getMemberContracts : ImtauthContractsSdlCommandIds.s_getContracts
+		var sender = root.__createReadRequest(command, function(data, errorText) { callback(data ? (data.contracts || []) : null, errorText) },
+				qsTr("Could not load contracts"))
+		if (sender)
+			root.__send(sender, root.__contractTenantInputComp, {"tenantId": tenantId})
 	}
 
-	function fetchEvents(tenantId, contractId) {
-		root.__pendingEventsContractId = contractId
-		root.__send(root.__getEventsRequest, root.__contractIdInputComp, {"tenantId": tenantId, "contractId": contractId})
+	function __createReadRequest(command, callback, failureText) {
+		var sender = root.__readRequestComp.createObject(root, {"gqlCommandId": command, "callback": callback, "failureText": failureText})
+		if (!sender)
+			callback(null, failureText)
+		return sender
+	}
+
+	property Component __readRequestComp: Component {
+		GqlSdlRequestSender {
+			id: readSender
+			permissionPath: root.permissionPath
+			property var callback: null
+			property string failureText: ""
+
+			function complete(data, errorText) {
+				var done = readSender.callback
+				if (!done)
+					return
+				readSender.callback = null
+				readSender.destroy()
+				done(data, errorText)
+			}
+
+			function onResult(data) {
+				if (!data || data.errorMessage) {
+					readSender.complete(null, data && data.errorMessage ? data.errorMessage : readSender.failureText)
+					return
+				}
+				readSender.complete(data, "")
+			}
+
+			function onError(message, type) {
+				readSender.complete(null, message || readSender.failureText)
+			}
+
+			onFinished: {
+				if (status < 0)
+					readSender.complete(null, readSender.failureText)
+			}
+		}
+	}
+
+	function fetchContract(tenantId, contractId, callback) {
+		var sender = root.__createReadRequest(ImtauthContractsSdlCommandIds.s_getContract, callback, qsTr("Could not load contract"))
+		if (sender)
+			root.__send(sender, root.__contractIdInputComp, {"tenantId": tenantId, "contractId": contractId})
+	}
+
+	function fetchEvents(tenantId, contractId, callback) {
+		var sender = root.__createReadRequest(ImtauthContractsSdlCommandIds.s_getContractEvents, callback, qsTr("Could not load contract journal"))
+		if (sender)
+			root.__send(sender, root.__contractIdInputComp, {"tenantId": tenantId, "contractId": contractId})
 	}
 
 	function fetchPartyCandidates(tenantId) {
@@ -112,10 +165,10 @@ ContractsApiClient {
 						"replacesAttachmentId": replacesAttachmentId || "", "isInternal": isInternal === true})
 	}
 
-	function fetchAttachment(tenantId, contractId, attachmentId) {
-		root.__pendingAttachmentId = attachmentId
-		root.__send(root.__getAttachmentRequest, root.__getAttachmentInputComp,
-					{"tenantId": tenantId, "contractId": contractId, "attachmentId": attachmentId})
+	function fetchAttachment(tenantId, contractId, attachmentId, callback) {
+		var sender = root.__createReadRequest(ImtauthContractsSdlCommandIds.s_getContractAttachment, callback, qsTr("Could not load attachment"))
+		if (sender)
+			root.__send(sender, root.__getAttachmentInputComp, {"tenantId": tenantId, "contractId": contractId, "attachmentId": attachmentId})
 	}
 
 	function setPrivateInfo(tenantId, contractId, info) {
@@ -142,6 +195,30 @@ ContractsApiClient {
 		root.__enqueue(ImtauthContractsSdlCommandIds.s_setContractAllocationGroups, "contract", root.__allocationGroupsInputComp,
 					   {"tenantId": tenantId, "contractId": contractId || "", "allocationId": allocationId || "", "inherit": inherit === true,
 						"groupIds": groupIds || []})
+	}
+
+	// --- The users of the groups of an internal contract ---
+	// One sender per request: both its input and result belong to its own page.
+	function fetchContractMembers(tenantId, contractId, offset, count, callback) {
+		var sender = root.__createReadRequest(ImtauthContractsSdlCommandIds.s_getContractMembers, callback, qsTr("Could not load contract members"))
+		if (!sender)
+			return
+		var params = Gql.GqlObject("input")
+		params.InsertField("tenantId", tenantId)
+		params.InsertField("contractId", contractId)
+		params.InsertField("offset", offset || 0)
+		params.InsertField("count", count || 50)
+		sender.inputParams = params
+		sender.send()
+	}
+
+	function fetchMemberContracts(tenantId) {
+		root.__send(root.__getMemberContractsRequest, root.__contractTenantInputComp, {"tenantId": tenantId})
+	}
+
+	function answerContract(tenantId, contractId, revision, isAccepted, comment) {
+		root.__enqueue(ImtauthContractsSdlCommandIds.s_answerContract, "contract", root.__answerInputComp,
+					   {"tenantId": tenantId, "contractId": contractId, "revision": revision, "isAccepted": isAccepted === true, "comment": comment || ""})
 	}
 
 	// --- Catalogs ---
@@ -201,6 +278,11 @@ ContractsApiClient {
 			if (!references[i].referenceType || references[i].referenceType === "")
 				references[i].referenceType = ContractReferenceTypeEnum.s_related
 		}
+		var parties = input.parties || []
+		for (var j = 0; j < parties.length; j++) {
+			if (!parties[j].kind || parties[j].kind === "")
+				parties[j].kind = ContractPartyKindEnum.s_organization
+		}
 		return input
 	}
 
@@ -221,8 +303,6 @@ ContractsApiClient {
 	property string __runningCommand: ""
 	property string __runningKind: ""
 	property string __lastCommandError: ""
-	property string __pendingAttachmentId: ""
-	property string __pendingEventsContractId: ""
 
 	function __enqueue(command, kind, inputComp, values) {
 		root.__queueCommand({"command": command, "kind": kind, "input": root.__createInput(inputComp, values)})
@@ -337,43 +417,6 @@ ContractsApiClient {
 		}
 	}
 
-	property GqlSdlRequestSender __getContractRequest: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		gqlCommandId: ImtauthContractsSdlCommandIds.s_getContract
-
-		function onResult(data) {
-			if (!data || !data.contract || (data.errorMessage && data.errorMessage !== "")) {
-				root.__readFailed(data ? data.errorMessage : qsTr("The server returned no data. Please try again."))
-				return
-			}
-			root.privateInfo = data.privateInfo || null
-			root.contract = data.contract
-			root.contractReceived(data.contract.id || "")
-		}
-
-		function onError(message, type) {
-			root.__readFailed(message)
-		}
-	}
-
-	property GqlSdlRequestSender __getEventsRequest: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		gqlCommandId: ImtauthContractsSdlCommandIds.s_getContractEvents
-
-		function onResult(data) {
-			if (!data || (data.errorMessage && data.errorMessage !== "")) {
-				root.__readFailed(data ? data.errorMessage : qsTr("The server returned no data. Please try again."))
-				return
-			}
-			root.events = data.events || []
-			root.eventsReceived(root.__pendingEventsContractId)
-		}
-
-		function onError(message, type) {
-			root.__readFailed(message)
-		}
-	}
-
 	property GqlSdlRequestSender __getCandidatesRequest: GqlSdlRequestSender {
 		permissionPath: root.permissionPath
 		gqlCommandId: ImtauthContractsSdlCommandIds.s_getContractPartyCandidates
@@ -412,16 +455,17 @@ ContractsApiClient {
 		}
 	}
 
-	property GqlSdlRequestSender __getAttachmentRequest: GqlSdlRequestSender {
+	property GqlSdlRequestSender __getMemberContractsRequest: GqlSdlRequestSender {
 		permissionPath: root.permissionPath
-		gqlCommandId: ImtauthContractsSdlCommandIds.s_getContractAttachment
+		gqlCommandId: ImtauthContractsSdlCommandIds.s_getMemberContracts
 
 		function onResult(data) {
 			if (!data || (data.errorMessage && data.errorMessage !== "")) {
 				root.__readFailed(data ? data.errorMessage : qsTr("The server returned no data. Please try again."))
 				return
 			}
-			root.attachmentReceived(root.__pendingAttachmentId, data.fileName || "", data.mimeType || "", data.data || "")
+			root.memberContracts = data.contracts || []
+			root.memberContractsReceived()
 		}
 
 		function onError(message, type) {
@@ -528,6 +572,7 @@ ContractsApiClient {
 	property Component __updateContractInputComp: Component { UpdateContractInput {} }
 	property Component __addPartyByCodeInputComp: Component { AddContractPartyByCodeInput {} }
 	property Component __commandInputComp: Component { ContractCommandInput {} }
+	property Component __answerInputComp: Component { AnswerContractInput {} }
 	property Component __signInputComp: Component { SignContractInput {} }
 	property Component __noticeInputComp: Component { GiveContractNoticeInput {} }
 	property Component __giveInputComp: Component { GiveContractPermissionsInput {} }

@@ -486,8 +486,11 @@ Item {
 				if (userPanel.__organizationsList.length > 0)
 					contextMenuModel.appendRow("organizations", "", "", "", false, false, false, "");
 
-				if (userPanel.__hasPage("Tenants"))
+				if (userPanel.__hasPage("Tenants")) {
+					if (currentTenantId !== "")
+						contextMenuModel.appendRow("action", "OrganizationContracts", qsTr("Organization contracts"), "Icons/Assignment", true, false, false, "");
 					contextMenuModel.appendRow("action", "AllOrganizations", qsTr("All organizations"), "", true, false, false, "");
+				}
 				if (AuthorizationController.rememberedLoginOrganization() !== "")
 					contextMenuModel.appendRow("action", "ForgetLoginOrganization", qsTr("Ask for the organization on sign-in"), "", true, false, false, "");
 				contextMenuModel.appendRow("separator", "", "", "", false, false, false, "");
@@ -1105,6 +1108,10 @@ Item {
 				}
 				else if (commandId == "AllOrganizations"){
 					Events.sendEvent("ChangePage", "Tenants");
+				}
+				else if (commandId == "OrganizationContracts"){
+					if (AuthorizationController.currentTenantId !== "")
+						NavigationController.navigate("Tenants/Contracts", {});
 				}
 				else if (commandId.indexOf("Organization:") === 0) {
 					var tenantId = commandId.substring("Organization:".length);

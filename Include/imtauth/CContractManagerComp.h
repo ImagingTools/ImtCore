@@ -15,7 +15,7 @@
 #include <ilog/TLoggerCompWrap.h>
 
 // ImtCore includes
-#include <imtauth/CContractManagerOrganizationRolesComp.h>
+#include <imtauth/CContractManagerMembersComp.h>
 #include <imtauth/IContractManager.h>
 #include <imtauth/IContractTypeCatalog.h>
 #include <imtauth/IPartyRoleCatalog.h>
@@ -36,11 +36,11 @@ namespace imtauth
 	It is the only writer of them, so it keeps what it read until it writes it again.
 */
 class CContractManagerComp:
-			public CContractManagerOrganizationRolesComp,
+			public CContractManagerMembersComp,
 			virtual public IContractManager
 {
 public:
-	typedef CContractManagerOrganizationRolesComp BaseClass;
+	typedef CContractManagerMembersComp BaseClass;
 
 	I_BEGIN_COMPONENT(CContractManagerComp);
 		I_REGISTER_INTERFACE(IContractManager);
@@ -65,8 +65,13 @@ public:
 	virtual ContractInfoList GetContractsOfParty(const QByteArray& tenantId, const QByteArray& productId, bool* isReadPtr = nullptr) const override;
 	virtual ContractInfoList GetContractsOfPair(const QByteArray& tenantId, const QByteArray& otherTenantId, const QByteArray& productId, bool* isReadPtr = nullptr) const override;
 	virtual ContractInfoList GetOpenContracts(bool* isReadPtr = nullptr) const override;
+	virtual ContractInfoList GetEndedGroupContracts() const override;
 	virtual IContractPartyPrivateInfoUniquePtr GetPrivateInfo(const QByteArray& contractId, const QByteArray& tenantId) const override;
 	virtual ContractEventInfoList GetEvents(const QByteArray& contractId, const QByteArray& tenantId, bool* isReadPtr = nullptr) const override;
+	virtual IContractMemberAcceptanceUniquePtr GetMemberAcceptance(const QByteArray& contractId, const QByteArray& userId, bool* isReadPtr = nullptr) const override;
+	virtual ContractMemberAcceptanceList GetMemberAcceptances(const QByteArray& contractId, bool* isReadPtr = nullptr) const override;
+	virtual bool GetContractMembers(const QByteArray& contractId, ContractMembers& members) const override;
+	virtual ContractInfoList GetMemberContracts(const QByteArray& userId, const QByteArray& tenantId, const QByteArray& productId, bool* isReadPtr = nullptr) const override;
 
 	// reimplemented (imtauth::IContractManager)
 	virtual QByteArray CreateContract(const ContractActor& actor, const IContractInfo& draft, QString& errorMessage) override;
@@ -90,6 +95,17 @@ public:
 				const ContractSignatureRequest& signature,
 				QString& errorMessage) override;
 	virtual bool DeclineContract(const ContractActor& actor, const QByteArray& contractId, const QString& comment, QString& errorMessage) override;
+	virtual bool AnswerContract(
+				const ContractActor& actor,
+				const QByteArray& contractId,
+				int expectedRevision,
+				bool isAccepted,
+				const QString& comment,
+				QString& errorMessage) override;
+	virtual bool RemindContractMembers(const ContractActor& actor, const QByteArray& contractId, QString& errorMessage) override;
+	virtual bool OfferTermsToMember(const QByteArray& userId) override;
+	virtual bool OfferTermsOfGroup(const QByteArray& groupId) override;
+	virtual void NotifyContractAudienceChanged(const QByteArray& tenantId) override;
 	virtual bool GiveNotice(const ContractActor& actor, const QByteArray& contractId, const QString& reason, bool isImmediate, QString& errorMessage) override;
 	virtual bool RevokeNotice(const ContractActor& actor, const QByteArray& contractId, QString& errorMessage) override;
 	virtual bool GiveNonRenewalNotice(const ContractActor& actor, const QByteArray& contractId, QString& errorMessage) override;
@@ -190,6 +206,22 @@ private:
 	bool CheckStructure(const IContractInfo& contract, QString& errorMessage) const;
 	bool CheckSendable(const IContractInfo& contract, QString& errorMessage) const;
 	bool CheckReferences(const IContractInfo& contract, QString& errorMessage) const;
+	/**
+		The parties of an internal contract: its initiator and groups of the initiator only.
+	*/
+	bool CheckInternalParties(const IContractInfo& contract, QString& errorMessage) const;
+	/**
+		The active members of the initiator in the groups of an internal contract bound at \c time.
+	*/
+	bool ReadContractMembers(const IContractInfo& contract, const QDateTime& time, ContractMembers& members) const;
+	/**
+		Ask the users of the groups to answer an internal contract that needs it; with \c pendingOnly the ones who did not answer.
+	*/
+	bool OfferTerms(const IContractInfo& contract, bool pendingOnly, ChangeRecord& record) const;
+	/**
+		An internal contract links its initiator with every group: the links it had stay, so do the permissions given on them.
+	*/
+	void SetInternalLinks(IContractInfo& contract) const;
 	/// The owner, the creator or an active member of the organization
 	bool IsTenantUser(const QByteArray& tenantId, const QByteArray& userId) const;
 	/**
@@ -275,6 +307,9 @@ private:
 	/// The name of a role usable by the initiator, empty when it is not
 	QString FindRoleName(const QByteArray& roleId, const QByteArray& initiatorTenantId, IPartyRoleInfo::Applicability use) const;
 	QString FindTenantName(const QByteArray& tenantId) const;
+	QString FindGroupName(const QByteArray& groupId) const;
+	/// The name of a party now: an organization or a group
+	QString FindPartyName(const IContractInfo& contract, const QByteArray& partyId) const;
 	QString CreateNumber(const IContractInfo& contract) const;
 
 	static bool CheckRevision(const IContractInfo& contract, int expectedRevision, QString& errorMessage);
@@ -304,6 +339,8 @@ private:
 	mutable QHash<QByteArray, IContractInfoSharedPtr> m_contractCache;
 	mutable QHash<QByteArray, QByteArrayList> m_partyContractIdsCache;
 	mutable QHash<QByteArray, IContractPartyPrivateInfoSharedPtr> m_privateInfoCache;
+	// The answers of the users by contract and user; a null one is no answer
+	mutable QHash<QByteArray, IContractMemberAcceptanceSharedPtr> m_acceptanceCache;
 	// Advanced by every change: a read that started before one does not put its older copy into the caches
 	mutable quint64 m_cacheGeneration = 0;
 

@@ -27,23 +27,37 @@ namespace imtauth
 
 // reimplemented (imtauth::ITenantMembershipManager)
 
-ITenantMembershipManager::MembershipIds CTenantMembershipManagerComp::GetMembershipsByTenant(const QByteArray& tenantId) const
+ITenantMembershipManager::MembershipIds CTenantMembershipManagerComp::GetMembershipsByTenant(const QByteArray& tenantId, bool* isReadPtr) const
 {
 	MembershipIds result;
 
+	if (isReadPtr != nullptr){
+		*isReadPtr = false;
+	}
 	if (!m_membershipCollectionCompPtr.IsValid()){
 		SendErrorMessage(0, "Membership collection not configured", "CTenantMembershipManagerComp");
 		return result;
 	}
 
-	for (const QByteArray& id : GetCandidateMembershipIds(QByteArray(), tenantId)){
+	bool isRead = true;
+	for (const QByteArray& id : GetCandidateMembershipIds(QByteArray(), tenantId, &isRead)){
 		imtbase::IObjectCollection::DataPtr dataPtr;
-		if (m_membershipCollectionCompPtr->GetObjectData(id, dataPtr)){
-			const ITenantMembership* membershipPtr = dynamic_cast<const ITenantMembership*>(dataPtr.GetPtr());
-			if (membershipPtr != nullptr && membershipPtr->GetTenantId() == tenantId){
-				result.append(id);
-			}
+		if (!m_membershipCollectionCompPtr->GetObjectData(id, dataPtr)){
+			isRead = false;
+			continue;
 		}
+
+		const ITenantMembership* membershipPtr = dynamic_cast<const ITenantMembership*>(dataPtr.GetPtr());
+		if (membershipPtr == nullptr){
+			isRead = false;
+		}
+		else if (membershipPtr->GetTenantId() == tenantId){
+			result.append(id);
+		}
+	}
+
+	if (isReadPtr != nullptr){
+		*isReadPtr = isRead;
 	}
 
 	return result;
