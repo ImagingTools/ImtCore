@@ -1423,8 +1423,8 @@ sdl::V1_0::imtbase::CInsertNewObjectPayload CObjectCollectionControllerCompBase:
 		return sdl::V1_0::imtbase::CInsertNewObjectPayload();
 	}
 
-	CreateUserActionLog(objectId, typeId, imtauth::IUserRecentAction::s_createActionTypeId, gqlRequest);
-	response.objectId = objectId;
+	CreateUserActionLog(result, typeId, imtauth::IUserRecentAction::s_createActionTypeId, gqlRequest);
+	response.objectId = result;
 
 	return response;
 }
@@ -1476,6 +1476,10 @@ sdl::V1_0::imtbase::CSetObjectDataPayload CObjectCollectionControllerCompBase::O
 	}
 
 	if (!CheckObjectData(gqlRequest, objectId, *objectPtr.GetPtr(), errorMessage)){
+		return sdl::V1_0::imtbase::CSetObjectDataPayload();
+	}
+
+	if (!AdaptObjectToStore(gqlRequest, objectId, *objectPtr.GetPtr(), errorMessage)){
 		return sdl::V1_0::imtbase::CSetObjectDataPayload();
 	}
 
@@ -3000,14 +3004,22 @@ QJsonObject CObjectCollectionControllerCompBase::GetObjectListFromRequest(
 
 		PrepareFilters(gqlRequest, *viewParamsPtr, filterParams);
 	}
-	else if (selectionParamsPtr != nullptr){
-		offset = inputParamsPtr->GetParamArgumentValue("offset").toInt();
-		count = inputParamsPtr->GetParamArgumentValue("count").toInt();
-
-		PrepareFilters(gqlRequest, *selectionParamsPtr, filterParams);
-	}
 	else{
-		PrepareFilters(gqlRequest, imtgql::CGqlParamObject(), filterParams);
+		// The offset and the count are arguments of the input, with or without the selection parameters
+		if (inputParamsPtr != nullptr && inputParamsPtr->ContainsParam("offset")){
+			offset = inputParamsPtr->GetParamArgumentValue("offset").toInt();
+		}
+
+		if (inputParamsPtr != nullptr && inputParamsPtr->ContainsParam("count")){
+			count = inputParamsPtr->GetParamArgumentValue("count").toInt();
+		}
+
+		if (selectionParamsPtr != nullptr){
+			PrepareFilters(gqlRequest, *selectionParamsPtr, filterParams);
+		}
+		else{
+			PrepareFilters(gqlRequest, imtgql::CGqlParamObject(), filterParams);
+		}
 	}
 
 	if (count == 0){
@@ -4507,6 +4519,16 @@ bool CObjectCollectionControllerCompBase::CheckObjectData(
 			const imtgql::CGqlRequest& /*gqlRequest*/,
 			const QByteArray& /*objectId*/,
 			const istd::IChangeable& /*object*/,
+			QString& /*errorMessage*/) const
+{
+	return true;
+}
+
+
+bool CObjectCollectionControllerCompBase::AdaptObjectToStore(
+			const imtgql::CGqlRequest& /*gqlRequest*/,
+			const QByteArray& /*objectId*/,
+			istd::IChangeable& /*object*/,
 			QString& /*errorMessage*/) const
 {
 	return true;

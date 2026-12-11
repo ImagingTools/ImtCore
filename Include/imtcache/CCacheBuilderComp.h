@@ -50,6 +50,7 @@ public:
 		I_ASSIGN(m_connectionProviderCompPtr, "CacheConnectionProvider", "DuckDB cache database, used to take a dedicated builder connection", true, "CacheDatabaseEngine");
 		I_ASSIGN(m_updateIntervalSecAttrPtr, "UpdateIntervalSec", "Interval between automatic incremental updates in seconds. No automatic updates if disabled", false, 300);
 		I_ASSIGN(m_buildOnStartupAttrPtr, "BuildOnStartup", "Run one update shortly after startup, so the cache is populated before it is queried", true, true);
+		I_ASSIGN(m_retryIntervalSecAttrPtr, "RetryIntervalSec", "Seconds after which a failed update is requested again, such as one made before a server was authorized at its source. No retry if 0", true, 10);
 	I_END_COMPONENT;
 
 	// reimplemented (imtcache::ICacheUpdateController)
@@ -79,6 +80,12 @@ private:
 	void RunUpdate(UpdateMode mode);
 
 	/**
+		Updates the tables of the cache in the mode that is due: Update() takes the retry state into account and
+		keeps it, so this method only builds.
+	*/
+	UpdateResult UpdateTables(UpdateMode mode);
+
+	/**
 		Orders the registered builders so each one follows the tables it requires.
 	*/
 	QList<const ICacheTableBuilder*> GetOrderedBuilders() const;
@@ -103,15 +110,20 @@ private:
 	I_REF(imtduckdb::IDuckConnectionProvider, m_connectionProviderCompPtr);
 	I_ATTR(int, m_updateIntervalSecAttrPtr);
 	I_ATTR(bool, m_buildOnStartupAttrPtr);
+	I_ATTR(int, m_retryIntervalSecAttrPtr);
 
 	QFutureWatcher<void> m_updateWatcher;
 	QTimer* m_updateTimerPtr = nullptr;
+	QTimer* m_retryTimerPtr = nullptr;
 
+	QMutex m_updateMutex;
 	mutable QMutex m_stateMutex;
 	bool m_isUpdateRunning = false;
 	int m_suspendCount = 0;
 	bool m_hasPendingRequest = false;
+	bool m_isLastUpdateFailed = false;
 	UpdateMode m_pendingMode = UM_INCREMENTAL;
+	UpdateMode m_retryMode = UM_INCREMENTAL;
 
 	/**
 		Held while the observers are called, so a detached observer is never called afterwards.

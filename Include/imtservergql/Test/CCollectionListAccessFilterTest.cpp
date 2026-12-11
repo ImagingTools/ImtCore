@@ -55,6 +55,8 @@ public:
 
 	mutable CSelection listSelection;
 	mutable CSelection countSelection;
+	mutable int listOffset = 0;
+	mutable int listCount = -1;
 
 	imtbase::IObjectCollectionIterator* CreateObjectCollectionIterator(
 				const QByteArray& objectId,
@@ -63,6 +65,8 @@ public:
 				const iprm::IParamsSet* selectionParamsPtr) const override
 	{
 		listSelection.Record(selectionParamsPtr);
+		listOffset = offset;
+		listCount = count;
 
 		return imtbase::CObjectCollection::CreateObjectCollectionIterator(objectId, offset, count, selectionParamsPtr);
 	}
@@ -133,17 +137,25 @@ bool CreateRequest(const QByteArray& query, imtgql::CGqlRequest& request)
 void CCollectionListAccessFilterTest::ListGetsTheTenantFilterTest_data()
 {
 	QTest::addColumn<QByteArray>("query");
+	QTest::addColumn<int>("offset");
+	QTest::addColumn<int>("count");
 
-	QTest::newRow("view parameters") << QByteArrayLiteral("query AccountsList { AccountsList(input: { viewParams: { offset: 0, count: 100 } }) { items { id } } }");
-	QTest::newRow("selection parameters") << QByteArrayLiteral("query AccountsList { AccountsList(input: { selectionParams: { } }) { items { id } } }");
-	QTest::newRow("empty input") << QByteArrayLiteral("query AccountsList { AccountsList(input: { }) { items { id } } }");
-	QTest::newRow("no input") << QByteArrayLiteral("query AccountsList { AccountsList { items { id } } }");
+	QTest::newRow("view parameters") << QByteArrayLiteral("query AccountsList { AccountsList(input: { viewParams: { offset: 0, count: 100 } }) { items { id } } }") << 0 << 100;
+	QTest::newRow("selection parameters") << QByteArrayLiteral("query AccountsList { AccountsList(input: { selectionParams: { } }) { items { id } } }") << 0 << -1;
+	QTest::newRow("empty input") << QByteArrayLiteral("query AccountsList { AccountsList(input: { }) { items { id } } }") << 0 << -1;
+	QTest::newRow("no input") << QByteArrayLiteral("query AccountsList { AccountsList { items { id } } }") << 0 << -1;
+	QTest::newRow("pagination") << QByteArrayLiteral("query AccountsList { AccountsList(input: { offset: 2, count: 5 }) { items { id } } }") << 2 << 5;
+	QTest::newRow("pagination and selection") << QByteArrayLiteral("query AccountsList { AccountsList(input: { offset: 2, count: 5, selectionParams: { } }) { items { id } } }") << 2 << 5;
+	QTest::newRow("offset only") << QByteArrayLiteral("query AccountsList { AccountsList(input: { offset: 2 }) { items { id } } }") << 2 << -1;
+	QTest::newRow("count only") << QByteArrayLiteral("query AccountsList { AccountsList(input: { count: 5 }) { items { id } } }") << 0 << 5;
 }
 
 
 void CCollectionListAccessFilterTest::ListGetsTheTenantFilterTest()
 {
 	QFETCH(QByteArray, query);
+	QFETCH(int, offset);
+	QFETCH(int, count);
 
 	CFixture fixture;
 
@@ -156,6 +168,8 @@ void CCollectionListAccessFilterTest::ListGetsTheTenantFilterTest()
 	QCOMPARE(fixture.collection->listSelection.count, 1);
 	QVERIFY(fixture.collection->listSelection.hasTenantFilter);
 	QCOMPARE(fixture.collection->listSelection.tenantId, QByteArrayLiteral("A"));
+	QCOMPARE(fixture.collection->listOffset, offset);
+	QCOMPARE(fixture.collection->listCount, count);
 }
 
 
