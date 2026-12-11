@@ -3,6 +3,7 @@ import Acf 1.0
 import imtdocgui 1.0
 import imtbaseCollectionDocumentServiceSdl 1.0
 import imtbaseUndoManagerSdl 1.0
+import Qt.labs.settings 1.0
 
 DocumentServiceBase {
 	id: root
@@ -93,7 +94,9 @@ DocumentServiceBase {
 			undoManagerSubscription.gqlCommandId = "On" + "UndoRedoChanged"
 			documentManagerSubscription.registerSubscription()
 			undoManagerSubscription.registerSubscription()
+			root.__loadPendingCloses()
 			root.__restoreOpenedDocuments()
+			root.__retryServerCloses()
 		}
 	}
 
@@ -200,6 +203,8 @@ DocumentServiceBase {
 		// The server would hand out the document it is about to close: opened once the close is answered
 		if (root.__closeIsPending(documentId)){
 			root.__openAfterClose[documentId] = typeId
+			if (!root.openAfterCloseTimer.running)
+				root.openAfterCloseTimer.start()
 			return
 		}
 
@@ -326,6 +331,7 @@ DocumentServiceBase {
 
 				// Nothing is left to lose: the tab goes at once, the server closes the document in the background
 				root.__serverClosingDocuments[documentId] = getDocumentObjectId(documentId)
+				root.__storePendingCloses()
 				root.__closeQueue.push(documentId)
 				documentClosed(documentId)
 				root.__sendNextClose()
@@ -364,6 +370,7 @@ DocumentServiceBase {
 		let objectId = root.__serverClosingDocuments[documentId]
 		if (closed){
 			delete root.__serverClosingDocuments[documentId]
+			root.__storePendingCloses()
 		}
 
 		closeDocumentRequest.documentId = ""
@@ -394,12 +401,65 @@ DocumentServiceBase {
 		return false
 	}
 
+	// A close the server does not answer does not keep the object from opening: the server then hands out the open document
+	property Timer openAfterCloseTimer: Timer {
+		interval: 10000
+		onTriggered: {
+			let objectIds = Object.keys(root.__openAfterClose)
+			for (let i = 0; i < objectIds.length; ++i){
+				let typeId = root.__openAfterClose[objectIds[i]]
+				delete root.__openAfterClose[objectIds[i]]
+				root.__sendOpenDocument(typeId, objectIds[i])
+			}
+		}
+	}
+
 	// The document is open again, e.g. the server handed it out once more: it is not closed later
 	function __forgetServerClose(documentId){
 		delete root.__serverClosingDocuments[documentId]
+		root.__storePendingCloses()
 		let index = root.__closeQueue.indexOf(documentId)
 		if (index >= 0){
 			root.__closeQueue.splice(index, 1)
+		}
+	}
+
+	// The closes the server has not confirmed outlive a reload of the page: else the server workspace would bring the tab back
+	property Settings __pendingCloseStorage: Settings {
+		category: "DocumentService"
+	}
+
+	function __pendingClosesKey(){
+		return "PendingCloses_" + root.collectionId
+	}
+
+	function __storePendingCloses(){
+		if (root.collectionId === ""){
+			return
+		}
+
+		let text = Object.keys(root.__serverClosingDocuments).length > 0 ? JSON.stringify(root.__serverClosingDocuments) : ""
+		root.__pendingCloseStorage.setValue(root.__pendingClosesKey(), text)
+	}
+
+	function __loadPendingCloses(){
+		let text = String(root.__pendingCloseStorage.value(root.__pendingClosesKey(), "") || "")
+		if (text === ""){
+			return
+		}
+
+		let stored = {}
+		try {
+			stored = JSON.parse(text)
+		}
+		catch (error){
+			console.warn("Pending document closes could not be read:", error.message)
+		}
+
+		for (let documentId in stored){
+			if (root.__serverClosingDocuments[documentId] === undefined){
+				root.__serverClosingDocuments[documentId] = stored[documentId]
+			}
 		}
 	}
 
