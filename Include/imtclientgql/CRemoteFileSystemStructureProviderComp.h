@@ -12,7 +12,7 @@
 #include <imtfile/IFileSystemStructureProvider.h>
 #include <imtfile/IFileDownloadLinkProvider.h>
 #include <imtfile/IFileSystemFolderCreator.h>
-#include <imtfile/IFileUploadProvider.h>
+#include <imtfile/IFileUploadManager.h>
 #include <imtclientgql/IGqlClient.h>
 #include <imtclientgql/IRemoteSession.h>
 #include <imtbase/IUrlParam.h>
@@ -25,7 +25,7 @@ namespace imtclientgql
 
 /**
 	Remote implementation of IFileSystemStructureProvider, IFileDownloadLinkProvider, IFileSystemFolderCreator and
-	IFileUploadProvider. Forwards GetEntries/Stat/GetDownloadLink through IGqlClient to a remote FileSystem controller
+	IFileUploadManager. Forwards GetEntries/Stat/GetDownloadLink through IGqlClient to a remote FileSystem controller
 	(FileSystem.sdl), CreateFolder and the operations of the uploads to a remote FileSystemUpload controller (FileSystemUpload.sdl).
 	The requests go with the context of the current request, or with the context of the session
 	with the remote server when 'Session' is set.
@@ -33,13 +33,13 @@ namespace imtclientgql
 	service cannot be asked (settings, connection, sign-in, an answer that cannot be read), the caller gets a general
 	message and the reason goes to the log: the callers pass the message on to their clients.
 	A refusal of an upload operation is the status of the remote service with its message; an error of the remote service
-	(e.g. uploads not supported) or a service that cannot be asked is IFileUploadProvider::Status::InternalError.
+	(e.g. uploads not supported) or a service that cannot be asked is IFileUploadManager::Status::InternalError.
  */
 class CRemoteFileSystemStructureProviderComp:
 			virtual public imtfile::IFileSystemStructureProvider,
 			virtual public imtfile::IFileDownloadLinkProvider,
 			virtual public imtfile::IFileSystemFolderCreator,
-			virtual public imtfile::IFileUploadProvider,
+			virtual public imtfile::IFileUploadManager,
 			public ilog::CLoggerComponentBase
 {
 public:
@@ -49,7 +49,7 @@ public:
 		I_REGISTER_INTERFACE(imtfile::IFileSystemStructureProvider);
 		I_REGISTER_INTERFACE(imtfile::IFileDownloadLinkProvider);
 		I_REGISTER_INTERFACE(imtfile::IFileSystemFolderCreator);
-		I_REGISTER_INTERFACE(imtfile::IFileUploadProvider);
+		I_REGISTER_INTERFACE(imtfile::IFileUploadManager);
 		I_ASSIGN(m_apiClientCompPtr, "ApiClient", "API client connected to the remote file service", true, "ApiClient");
 		I_ASSIGN(m_urlParamCompPtr, "UrlParam", "Optional URL override for the remote file service", false, "UrlParam");
 		I_ASSIGN(m_sessionCompPtr, "Session", "Session with the remote file service; when set, the requests go with its context instead of the context of the current request", false, "Session");
@@ -74,7 +74,7 @@ public:
 	// reimplemented (imtfile::IFileSystemFolderCreator)
 	virtual bool CreateFolder(const QString& path, QString& folderPath, QString& error) override;
 
-	// reimplemented (imtfile::IFileUploadProvider)
+	// reimplemented (imtfile::IFileUploadManager)
 	virtual Status BeginUpload(const UploadRequest& request, UploadDescriptor& upload, QString& message) override;
 	virtual Status RenewUploadTicket(const QByteArray& uploadId, UploadTarget& target, QString& message) override;
 	virtual Status CancelUpload(const QByteArray& uploadId, QString& message) override;

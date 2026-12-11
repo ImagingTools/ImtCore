@@ -14,8 +14,8 @@ namespace
 
 
 namespace isdl = sdl::V1_0::imtbase;
-using Status = imtfile::IFileUploadProvider::Status;
-using UploadState = imtfile::IFileUploadProvider::UploadState;
+using Status = imtfile::IFileUploadManager::Status;
+using UploadState = imtfile::IFileUploadManager::UploadState;
 
 
 imtgql::CGqlRequest MakeCreateFolderRequest(const QString& path)
@@ -64,9 +64,9 @@ imtgql::CGqlRequest MakeUploadIdRequest(const QByteArray& uploadId)
 }
 
 
-imtfile::IFileUploadProvider::UploadDescriptor MakeDescriptor()
+imtfile::IFileUploadManager::UploadDescriptor MakeDescriptor()
 {
-	imtfile::IFileUploadProvider::UploadDescriptor retVal;
+	imtfile::IFileUploadManager::UploadDescriptor retVal;
 	retVal.uploadId = QByteArrayLiteral("c90e8ac8-48de-4977-aa4d-ed1088f1c48f");
 	retVal.versionNumber = 3;
 	retVal.target.ticket = QByteArrayLiteral("ticket-1");
@@ -155,7 +155,7 @@ void CFileSystemUploadControllerTest::FolderFailureWithoutMessageIsAnErrorTest()
 }
 
 
-void CFileSystemUploadControllerTest::UploadsWithoutProviderAreRefusedTest()
+void CFileSystemUploadControllerTest::UploadsWithoutManagerAreRefusedTest()
 {
 	CTestableFileSystemUploadController controller;
 	const QString expectedError = QStringLiteral("Uploads are not supported");
@@ -197,11 +197,11 @@ void CFileSystemUploadControllerTest::UploadsWithoutProviderAreRefusedTest()
 
 void CFileSystemUploadControllerTest::BeginUploadPassesTheRequestTest()
 {
-	CMockUploadProvider provider;
-	provider.nextUpload = MakeDescriptor();
+	CMockUploadManager manager;
+	manager.nextUpload = MakeDescriptor();
 
 	CTestableFileSystemUploadController controller;
-	controller.SetUploadProvider(&provider);
+	controller.SetUploadManager(&manager);
 
 	isdl::CBeginFileUploadInput input = MakeBeginUploadInput();
 	input.newVersion = true;
@@ -218,25 +218,25 @@ void CFileSystemUploadControllerTest::BeginUploadPassesTheRequestTest()
 	controller.OnBeginFileUpload(typedRequest, request, error);
 
 	QVERIFY2(error.isEmpty(), qPrintable(error));
-	QCOMPARE(provider.lastRequest.path, QStringLiteral("/Releases/1.0/setup.exe"));
-	QCOMPARE(provider.lastRequest.size, Q_INT64_C(5) * 1024 * 1024 * 1024);
-	QVERIFY(provider.lastRequest.isNewVersion);
-	QCOMPARE(provider.lastRequest.sha256, *input.sha256);
-	QCOMPARE(provider.lastRequest.mimeType, QStringLiteral("application/zip"));
-	QCOMPARE(provider.lastRequest.description, QStringLiteral("The setup"));
-	QCOMPARE(provider.lastRequest.versionComment, QStringLiteral("Build 42"));
-	QVERIFY(provider.lastRequest.isSameContentAllowed);
-	QCOMPARE(provider.lastRequest.idempotencyKey, *input.idempotencyKey);
+	QCOMPARE(manager.lastRequest.path, QStringLiteral("/Releases/1.0/setup.exe"));
+	QCOMPARE(manager.lastRequest.size, Q_INT64_C(5) * 1024 * 1024 * 1024);
+	QVERIFY(manager.lastRequest.isNewVersion);
+	QCOMPARE(manager.lastRequest.sha256, *input.sha256);
+	QCOMPARE(manager.lastRequest.mimeType, QStringLiteral("application/zip"));
+	QCOMPARE(manager.lastRequest.description, QStringLiteral("The setup"));
+	QCOMPARE(manager.lastRequest.versionComment, QStringLiteral("Build 42"));
+	QVERIFY(manager.lastRequest.isSameContentAllowed);
+	QCOMPARE(manager.lastRequest.idempotencyKey, *input.idempotencyKey);
 }
 
 
 void CFileSystemUploadControllerTest::BeginUploadMapsTheDescriptorTest()
 {
-	CMockUploadProvider provider;
-	provider.nextUpload = MakeDescriptor();
+	CMockUploadManager manager;
+	manager.nextUpload = MakeDescriptor();
 
 	CTestableFileSystemUploadController controller;
-	controller.SetUploadProvider(&provider);
+	controller.SetUploadManager(&manager);
 
 	const imtgql::CGqlRequest request = MakeBeginUploadRequest(MakeBeginUploadInput());
 	isdl::CBeginFileUploadGqlRequest typedRequest(request, true);
@@ -258,23 +258,23 @@ void CFileSystemUploadControllerTest::BeginUploadMapsTheDescriptorTest()
 	QCOMPARE(*descriptor.chunkSize, Q_INT64_C(8) * 1024 * 1024);
 	QCOMPARE(*descriptor.maxChunkSize, Q_INT64_C(16) * 1024 * 1024);
 	QCOMPARE(*descriptor.expiresAt, QStringLiteral("2026-12-10T12:00:00Z"));
-	// In UTC, whatever the time zone of the provider
+	// In UTC, whatever the time zone of the manager
 	QCOMPARE(*descriptor.ticketExpiresAt, QStringLiteral("2026-12-09T12:00:00Z"));
 }
 
 
-// The fields that the provider does not know are not sent
+// The fields that the manager does not know are not sent
 void CFileSystemUploadControllerTest::BeginUploadOmitsUnknownFieldsTest()
 {
-	CMockUploadProvider provider;
-	provider.nextUpload.uploadId = QByteArrayLiteral("upload-1");
-	provider.nextUpload.target.ticket = QByteArrayLiteral("ticket-1");
-	provider.nextUpload.target.url = QStringLiteral("http://storage-1/uploads/upload-1");
-	provider.nextUpload.chunkSize = 1024;
-	provider.nextUpload.maxChunkSize = 1024;
+	CMockUploadManager manager;
+	manager.nextUpload.uploadId = QByteArrayLiteral("upload-1");
+	manager.nextUpload.target.ticket = QByteArrayLiteral("ticket-1");
+	manager.nextUpload.target.url = QStringLiteral("http://storage-1/uploads/upload-1");
+	manager.nextUpload.chunkSize = 1024;
+	manager.nextUpload.maxChunkSize = 1024;
 
 	CTestableFileSystemUploadController controller;
-	controller.SetUploadProvider(&provider);
+	controller.SetUploadManager(&manager);
 
 	const imtgql::CGqlRequest request = MakeBeginUploadRequest(MakeBeginUploadInput());
 	isdl::CBeginFileUploadGqlRequest typedRequest(request, true);
@@ -290,15 +290,15 @@ void CFileSystemUploadControllerTest::BeginUploadOmitsUnknownFieldsTest()
 }
 
 
-// A refusal of the provider is the status of the payload with its message, not an error of GraphQL
+// A refusal of the manager is the status of the payload with its message, not an error of GraphQL
 void CFileSystemUploadControllerTest::RefusalIsTheStatusOfThePayloadTest()
 {
-	CMockUploadProvider provider;
-	provider.nextStatus = Status::NameConflict;
-	provider.nextMessage = QStringLiteral("NameConflict: the name 'setup.exe' is taken in the folder");
+	CMockUploadManager manager;
+	manager.nextStatus = Status::NameConflict;
+	manager.nextMessage = QStringLiteral("NameConflict: the name 'setup.exe' is taken in the folder");
 
 	CTestableFileSystemUploadController controller;
-	controller.SetUploadProvider(&provider);
+	controller.SetUploadManager(&manager);
 
 	const imtgql::CGqlRequest request = MakeBeginUploadRequest(MakeBeginUploadInput());
 	isdl::CBeginFileUploadGqlRequest typedRequest(request, true);
@@ -307,18 +307,18 @@ void CFileSystemUploadControllerTest::RefusalIsTheStatusOfThePayloadTest()
 
 	QVERIFY2(error.isEmpty(), qPrintable(error));
 	QCOMPARE(*payload.status, isdl::FileUploadRequestStatus::NameConflict);
-	QCOMPARE(*payload.message, provider.nextMessage);
+	QCOMPARE(*payload.message, manager.nextMessage);
 	QVERIFY(!payload.upload.has_value());
 }
 
 
 void CFileSystemUploadControllerTest::RenewedTicketIsMappedTest()
 {
-	CMockUploadProvider provider;
-	provider.nextTarget = MakeDescriptor().target;
+	CMockUploadManager manager;
+	manager.nextTarget = MakeDescriptor().target;
 
 	CTestableFileSystemUploadController controller;
-	controller.SetUploadProvider(&provider);
+	controller.SetUploadManager(&manager);
 
 	const imtgql::CGqlRequest request = MakeUploadIdRequest<isdl::CRenewFileUploadTicketGqlRequest, isdl::RenewFileUploadTicketRequestArguments>("upload-1");
 	isdl::CRenewFileUploadTicketGqlRequest typedRequest(request, true);
@@ -326,7 +326,7 @@ void CFileSystemUploadControllerTest::RenewedTicketIsMappedTest()
 	const auto payload = controller.OnRenewFileUploadTicket(typedRequest, request, error);
 
 	QVERIFY2(error.isEmpty(), qPrintable(error));
-	QCOMPARE(provider.lastUploadId, QByteArrayLiteral("upload-1"));
+	QCOMPARE(manager.lastUploadId, QByteArrayLiteral("upload-1"));
 	QCOMPARE(*payload.status, isdl::FileUploadRequestStatus::Ok);
 	QCOMPARE(*payload.ticket, QStringLiteral("ticket-1"));
 	QCOMPARE(*payload.url, QStringLiteral("http://storage-1:7391/storage/v1/uploads/c90e8ac8"));
@@ -337,12 +337,12 @@ void CFileSystemUploadControllerTest::RenewedTicketIsMappedTest()
 
 void CFileSystemUploadControllerTest::CancelGivesTheStatusTest()
 {
-	CMockUploadProvider provider;
-	provider.nextStatus = Status::InvalidRequest;
-	provider.nextMessage = QStringLiteral("The upload is committed");
+	CMockUploadManager manager;
+	manager.nextStatus = Status::InvalidRequest;
+	manager.nextMessage = QStringLiteral("The upload is committed");
 
 	CTestableFileSystemUploadController controller;
-	controller.SetUploadProvider(&provider);
+	controller.SetUploadManager(&manager);
 
 	const imtgql::CGqlRequest request = MakeUploadIdRequest<isdl::CCancelFileUploadGqlRequest, isdl::CancelFileUploadRequestArguments>("upload-1");
 	isdl::CCancelFileUploadGqlRequest typedRequest(request, true);
@@ -350,7 +350,7 @@ void CFileSystemUploadControllerTest::CancelGivesTheStatusTest()
 	const auto payload = controller.OnCancelFileUpload(typedRequest, request, error);
 
 	QVERIFY2(error.isEmpty(), qPrintable(error));
-	QCOMPARE(provider.lastUploadId, QByteArrayLiteral("upload-1"));
+	QCOMPARE(manager.lastUploadId, QByteArrayLiteral("upload-1"));
 	QCOMPARE(*payload.status, isdl::FileUploadRequestStatus::InvalidRequest);
 	QCOMPARE(*payload.message, QStringLiteral("The upload is committed"));
 }
@@ -358,12 +358,12 @@ void CFileSystemUploadControllerTest::CancelGivesTheStatusTest()
 
 void CFileSystemUploadControllerTest::UploadStatusIsMappedTest()
 {
-	CMockUploadProvider provider;
-	provider.nextUploadStatus.state = UploadState::Committing;
-	provider.nextUploadStatus.expiresAt = QDateTime(QDate(2026, 12, 10), QTime(12, 0, 0), QTimeZone::UTC);
+	CMockUploadManager manager;
+	manager.nextUploadStatus.state = UploadState::Committing;
+	manager.nextUploadStatus.expiresAt = QDateTime(QDate(2026, 12, 10), QTime(12, 0, 0), QTimeZone::UTC);
 
 	CTestableFileSystemUploadController controller;
-	controller.SetUploadProvider(&provider);
+	controller.SetUploadManager(&manager);
 
 	const imtgql::CGqlRequest request = MakeUploadIdRequest<isdl::CGetFileUploadStatusGqlRequest, isdl::GetFileUploadStatusRequestArguments>("upload-1");
 	isdl::CGetFileUploadStatusGqlRequest typedRequest(request, true);
@@ -381,12 +381,12 @@ void CFileSystemUploadControllerTest::UploadStatusIsMappedTest()
 // The payload names the upload also when the state is refused; the state itself is not sent then
 void CFileSystemUploadControllerTest::RefusedUploadStatusEchoesTheUploadTest()
 {
-	CMockUploadProvider provider;
-	provider.nextStatus = Status::NotFound;
-	provider.nextMessage = QStringLiteral("The upload is not found");
+	CMockUploadManager manager;
+	manager.nextStatus = Status::NotFound;
+	manager.nextMessage = QStringLiteral("The upload is not found");
 
 	CTestableFileSystemUploadController controller;
-	controller.SetUploadProvider(&provider);
+	controller.SetUploadManager(&manager);
 
 	const imtgql::CGqlRequest request = MakeUploadIdRequest<isdl::CGetFileUploadStatusGqlRequest, isdl::GetFileUploadStatusRequestArguments>("upload-1");
 	isdl::CGetFileUploadStatusGqlRequest typedRequest(request, true);
@@ -404,11 +404,11 @@ void CFileSystemUploadControllerTest::RefusedUploadStatusEchoesTheUploadTest()
 // The generated handler writes the payload: the required fields of the schema are all there
 void CFileSystemUploadControllerTest::DescriptorIsWrittenAsJsonTest()
 {
-	CMockUploadProvider provider;
-	provider.nextUpload = MakeDescriptor();
+	CMockUploadManager manager;
+	manager.nextUpload = MakeDescriptor();
 
 	CTestableFileSystemUploadController controller;
-	controller.SetUploadProvider(&provider);
+	controller.SetUploadManager(&manager);
 
 	QString error;
 	const QJsonObject response = controller.CreateResponse(MakeBeginUploadRequest(MakeBeginUploadInput()), error);
@@ -427,7 +427,7 @@ void CFileSystemUploadControllerTest::DescriptorIsWrittenAsJsonTest()
 }
 
 
-// Every status of the provider reaches the schema and comes back as it was
+// Every status of the manager reaches the schema and comes back as it was
 void CFileSystemUploadControllerTest::StatusesSurviveTheConversionTest()
 {
 	const QList<Status> statuses = {

@@ -13,7 +13,7 @@
 #include <istd/IPolymorphic.h>
 
 // ImtCore includes
-#include <imtfile/IFileUploadProvider.h>
+#include <imtfile/IFileUploadManager.h>
 
 
 namespace imtrest
@@ -21,10 +21,10 @@ namespace imtrest
 
 
 /**
-	Uploads a local file into a remote file system through its imtfile::IFileUploadProvider and goes on where an interrupted upload
+	Uploads a local file into a remote file system through its imtfile::IFileUploadManager and goes on where an interrupted upload
 	stopped.
 
-	An upload goes in two stages. The provider opens it (BeginUpload) with the size and the SHA-256 of the file and gives its
+	An upload goes in two stages. The upload manager opens it (BeginUpload) with the size and the SHA-256 of the file and gives its
 	descriptor: the ticket and the URLs of the upload resource, the sizes of the chunks. Then the content goes in chunks straight to
 	the upload resource: PUT with Content-Range, the ticket in Authorization: Bearer and the SHA-256 of the chunk
 	(imtfile::FileUploadProtocol). The upload resource tells how many bytes it has (HEAD and the answers to PUT): the upload goes on from
@@ -51,12 +51,12 @@ namespace imtrest
 	upload that a next call goes on with, or it has no upload ID when the upload has ended (it failed or expired, the local file is
 	not the one of the upload, the upload resource refused it): a next call opens a new upload. An upload that cannot be completed
 	is cancelled; while the source cannot be reached for that, the descriptor keeps it, and a next call cancels it if it still
-	cannot be completed. An open upload that the caller gives up is ended with IFileUploadProvider::CancelUpload; otherwise it stays
+	cannot be completed. An open upload that the caller gives up is ended with IFileUploadManager::CancelUpload; otherwise it stays
 	open until it expires, and a new file keeps its name meanwhile.
 
 	Upload() blocks the calling thread for the whole upload. Each request to the upload resource runs in a thread of its own, so no
-	event loop of the calling thread runs while the bytes go. The provider is called in the calling thread (with its request
-	context): a provider that asks a remote server synchronously, e.g. through imtclientgql::CApiClientComp, waits in a nested event
+	event loop of the calling thread runs while the bytes go. The upload manager is called in the calling thread (with its request
+	context): a manager that asks a remote server synchronously, e.g. through imtclientgql::CApiClientComp, waits in a nested event
 	loop of the calling thread, where the queued calls and the timers of that thread run. Call it from a worker thread.
 	The progress is reported from the thread of a request while the calling thread waits for that request: the progress function
 	must not wait for the calling thread (e.g. a Qt::BlockingQueuedConnection into it is a deadlock).
@@ -72,8 +72,8 @@ public:
 		Failed
 	};
 
-	using UploadRequest = imtfile::IFileUploadProvider::UploadRequest;
-	using UploadDescriptor = imtfile::IFileUploadProvider::UploadDescriptor;
+	using UploadRequest = imtfile::IFileUploadManager::UploadRequest;
+	using UploadDescriptor = imtfile::IFileUploadManager::UploadDescriptor;
 
 	/**
 		\param sentBytes - the bytes of the file that the upload resource has, those of the request in progress included
@@ -86,7 +86,7 @@ public:
 	static constexpr int s_defaultProgressIntervalMs = 250;
 	static constexpr int s_defaultCommitTimeoutMs = 60 * 1000;
 
-	explicit CFileUploader(imtfile::IFileUploadProvider& uploadProvider);
+	explicit CFileUploader(imtfile::IFileUploadManager& uploadManager);
 
 	/**
 		Time without progress after which a request is given up, ms; 0 or less waits as long as the connection lasts.
@@ -125,7 +125,7 @@ public:
 				QString& error) const;
 
 private:
-	imtfile::IFileUploadProvider& m_uploadProvider;
+	imtfile::IFileUploadManager& m_uploadManager;
 	int m_idleTimeoutMs = s_defaultIdleTimeoutMs;
 	int m_maxTicketRenewals = s_defaultMaxTicketRenewals;
 	int m_progressIntervalMs = s_defaultProgressIntervalMs;

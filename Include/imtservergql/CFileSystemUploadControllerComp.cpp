@@ -14,10 +14,10 @@ namespace
 {
 
 
-using Status = imtfile::IFileUploadProvider::Status;
+using Status = imtfile::IFileUploadManager::Status;
 
 
-// The refusal of the operations of the uploads without a provider of the uploads
+// The refusal of the operations of the uploads without a manager of the uploads
 QString GetUploadsNotSupportedMessage()
 {
 	return QStringLiteral("Uploads are not supported");
@@ -38,8 +38,8 @@ QByteArray GetUploadId(const istd::TNullableValue<sdl::V1_0::imtbase::CFileUploa
 
 
 /**
-	Moves the message of a provider from the error output of the handler into the payload: a refusal of an upload is the status of
-	the payload, not an error of the request. The provider writes its message into the error output itself, so that a provider
+	Moves the message of the manager from the error output of the handler into the payload: a refusal of an upload is the status of
+	the payload, not an error of the request. The manager writes its message into the error output itself, so that a manager
 	that sends the request on to another server reports a 401 of that server for the token of the request
 	(imtgql::CGqlRequestContextManager::SetForwardedError). Such a 401 stays an error of the request: the servlet answers 401, and
 	the client renews its credentials.
@@ -60,7 +60,7 @@ bool MoveMessageToPayload(QString& errorMessage, istd::TNullableValue<QString>& 
 }
 
 
-// In UTC, as the schema says: a provider may give the local time of its machine
+// In UTC, as the schema says: a manager may give the local time of its machine
 QString ToUtcText(const QDateTime& dateTime)
 {
 	return dateTime.toUTC().toString(Qt::ISODate);
@@ -89,9 +89,9 @@ imtfile::IFileSystemFolderCreator* CFileSystemUploadControllerComp::GetFolderCre
 }
 
 
-imtfile::IFileUploadProvider* CFileSystemUploadControllerComp::GetUploadProvider() const
+imtfile::IFileUploadManager* CFileSystemUploadControllerComp::GetUploadManager() const
 {
-	return m_uploadProviderCompPtr.IsValid() ? m_uploadProviderCompPtr.GetPtr() : nullptr;
+	return m_uploadManagerCompPtr.IsValid() ? m_uploadManagerCompPtr.GetPtr() : nullptr;
 }
 
 
@@ -104,8 +104,8 @@ sdl::V1_0::imtbase::CFileUploadStatusPayload CFileSystemUploadControllerComp::On
 {
 	sdl::V1_0::imtbase::CFileUploadStatusPayload response;
 
-	const imtfile::IFileUploadProvider* providerPtr = GetUploadProvider();
-	if (providerPtr == nullptr){
+	const imtfile::IFileUploadManager* managerPtr = GetUploadManager();
+	if (managerPtr == nullptr){
 		errorMessage = GetUploadsNotSupportedMessage();
 
 		return response;
@@ -113,8 +113,8 @@ sdl::V1_0::imtbase::CFileUploadStatusPayload CFileSystemUploadControllerComp::On
 
 	const QByteArray uploadId = GetUploadId(getFileUploadStatusRequest.GetRequestedArguments().input);
 
-	imtfile::IFileUploadProvider::UploadStatus uploadStatus;
-	const Status status = providerPtr->GetUploadStatus(uploadId, uploadStatus, errorMessage);
+	imtfile::IFileUploadManager::UploadStatus uploadStatus;
+	const Status status = managerPtr->GetUploadStatus(uploadId, uploadStatus, errorMessage);
 	if (!MoveMessageToPayload(errorMessage, response.message)){
 		return response;
 	}
@@ -176,14 +176,14 @@ sdl::V1_0::imtbase::CBeginFileUploadPayload CFileSystemUploadControllerComp::OnB
 {
 	sdl::V1_0::imtbase::CBeginFileUploadPayload response;
 
-	imtfile::IFileUploadProvider* providerPtr = GetUploadProvider();
-	if (providerPtr == nullptr){
+	imtfile::IFileUploadManager* managerPtr = GetUploadManager();
+	if (managerPtr == nullptr){
 		errorMessage = GetUploadsNotSupportedMessage();
 
 		return response;
 	}
 
-	imtfile::IFileUploadProvider::UploadRequest request;
+	imtfile::IFileUploadManager::UploadRequest request;
 	const sdl::V1_0::imtbase::BeginFileUploadRequestArguments& arguments = beginFileUploadRequest.GetRequestedArguments();
 	if (arguments.input.has_value()){
 		const sdl::V1_0::imtbase::CBeginFileUploadInput& input = *arguments.input;
@@ -216,8 +216,8 @@ sdl::V1_0::imtbase::CBeginFileUploadPayload CFileSystemUploadControllerComp::OnB
 		}
 	}
 
-	imtfile::IFileUploadProvider::UploadDescriptor upload;
-	const Status status = providerPtr->BeginUpload(request, upload, errorMessage);
+	imtfile::IFileUploadManager::UploadDescriptor upload;
+	const Status status = managerPtr->BeginUpload(request, upload, errorMessage);
 	if (!MoveMessageToPayload(errorMessage, response.message)){
 		return response;
 	}
@@ -254,8 +254,8 @@ sdl::V1_0::imtbase::CFileUploadTicketPayload CFileSystemUploadControllerComp::On
 {
 	sdl::V1_0::imtbase::CFileUploadTicketPayload response;
 
-	imtfile::IFileUploadProvider* providerPtr = GetUploadProvider();
-	if (providerPtr == nullptr){
+	imtfile::IFileUploadManager* managerPtr = GetUploadManager();
+	if (managerPtr == nullptr){
 		errorMessage = GetUploadsNotSupportedMessage();
 
 		return response;
@@ -263,8 +263,8 @@ sdl::V1_0::imtbase::CFileUploadTicketPayload CFileSystemUploadControllerComp::On
 
 	const QByteArray uploadId = GetUploadId(renewFileUploadTicketRequest.GetRequestedArguments().input);
 
-	imtfile::IFileUploadProvider::UploadTarget target;
-	const Status status = providerPtr->RenewUploadTicket(uploadId, target, errorMessage);
+	imtfile::IFileUploadManager::UploadTarget target;
+	const Status status = managerPtr->RenewUploadTicket(uploadId, target, errorMessage);
 	if (!MoveMessageToPayload(errorMessage, response.message)){
 		return response;
 	}
@@ -290,8 +290,8 @@ sdl::V1_0::imtbase::CCancelFileUploadPayload CFileSystemUploadControllerComp::On
 {
 	sdl::V1_0::imtbase::CCancelFileUploadPayload response;
 
-	imtfile::IFileUploadProvider* providerPtr = GetUploadProvider();
-	if (providerPtr == nullptr){
+	imtfile::IFileUploadManager* managerPtr = GetUploadManager();
+	if (managerPtr == nullptr){
 		errorMessage = GetUploadsNotSupportedMessage();
 
 		return response;
@@ -299,7 +299,7 @@ sdl::V1_0::imtbase::CCancelFileUploadPayload CFileSystemUploadControllerComp::On
 
 	const QByteArray uploadId = GetUploadId(cancelFileUploadRequest.GetRequestedArguments().input);
 
-	const Status status = providerPtr->CancelUpload(uploadId, errorMessage);
+	const Status status = managerPtr->CancelUpload(uploadId, errorMessage);
 	if (!MoveMessageToPayload(errorMessage, response.message)){
 		return response;
 	}

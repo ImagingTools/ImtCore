@@ -27,7 +27,7 @@
 // ImtCore includes
 #include <imtcom/CServerConnectionInterfaceParamComp.h>
 #include <imtfile/FileUploadProtocol.h>
-#include <imtfile/IFileUploadProvider.h>
+#include <imtfile/IFileUploadManager.h>
 #include <imtrest/CFileUploader.h>
 #include <imtrest/CHttpProtocolEngineComp.h>
 #include <imtrest/CHttpRangeTools.h>
@@ -44,11 +44,11 @@ namespace
 
 
 typedef imtrest::CFileUploader::Result Result;
-typedef imtfile::IFileUploadProvider::Status Status;
-typedef imtfile::IFileUploadProvider::UploadState UploadState;
-typedef imtfile::IFileUploadProvider::UploadDescriptor UploadDescriptor;
-typedef imtfile::IFileUploadProvider::UploadRequest UploadRequest;
-typedef imtfile::IFileUploadProvider::UploadTarget UploadTarget;
+typedef imtfile::IFileUploadManager::Status Status;
+typedef imtfile::IFileUploadManager::UploadState UploadState;
+typedef imtfile::IFileUploadManager::UploadDescriptor UploadDescriptor;
+typedef imtfile::IFileUploadManager::UploadRequest UploadRequest;
+typedef imtfile::IFileUploadManager::UploadTarget UploadTarget;
 
 
 const qint64 s_kibibyte = 1024;
@@ -459,10 +459,10 @@ private:
 /**
 	The source of the test: it opens the uploads on the resource of the test and gives its tickets, and keeps what it was asked.
 */
-class CTestUploadProvider: virtual public imtfile::IFileUploadProvider
+class CTestUploadManager: virtual public imtfile::IFileUploadManager
 {
 public:
-	explicit CTestUploadProvider(CTestUploadResourceComp& resource)
+	explicit CTestUploadManager(CTestUploadResourceComp& resource)
 		:m_resource(resource)
 	{
 		m_timer.start();
@@ -505,7 +505,7 @@ public:
 		return m_statusCount;
 	}
 
-	// When GetUploadStatus was called, ms since the provider was made
+	// When GetUploadStatus was called, ms since the manager was made
 	QList<qint64> GetStatusTimes() const
 	{
 		QMutexLocker locker(&m_mutex);
@@ -520,7 +520,7 @@ public:
 		return m_cancelledUploads;
 	}
 
-	// reimplemented (imtfile::IFileUploadProvider)
+	// reimplemented (imtfile::IFileUploadManager)
 	Status BeginUpload(const UploadRequest& request, UploadDescriptor& upload, QString& message) override
 	{
 		QMutexLocker locker(&m_mutex);
@@ -692,8 +692,8 @@ struct CUploadFixture
 {
 	QTemporaryDir directory;
 	CUploadServer server;
-	CTestUploadProvider provider{*server.resource};
-	imtrest::CFileUploader uploader{provider};
+	CTestUploadManager manager{*server.resource};
+	imtrest::CFileUploader uploader{manager};
 	QByteArray content = CreateContent(s_fileSize);
 	QString filePath;
 	UploadRequest request;
@@ -709,7 +709,7 @@ struct CUploadFixture
 	{
 		filePath = directory.filePath(QStringLiteral("setup.bin"));
 		WriteFile(filePath, content);
-		provider.baseUrl = server.GetBaseUrl();
+		manager.baseUrl = server.GetBaseUrl();
 		request.path = s_remotePath;
 		request.mimeType = QStringLiteral("application/octet-stream");
 		request.versionComment = QStringLiteral("Build 42");
@@ -748,7 +748,7 @@ struct CUploadFixture
 		fileRequest.size = content.size();
 		fileRequest.sha256 = GetSha256(content);
 		QString message;
-		provider.BeginUpload(fileRequest, upload, message);
+		manager.BeginUpload(fileRequest, upload, message);
 		server.resource->SetContent(upload.uploadId, receivedContent);
 	}
 };
@@ -768,7 +768,7 @@ void CFileUploaderTest::UploadsTheFileInChunksTest()
 	QVERIFY(fixture.upload.uploadId.isEmpty());
 
 	// The upload is opened with the size and the SHA-256 of the file and the properties of the request
-	const QList<UploadRequest> beginRequests = fixture.provider.GetBeginRequests();
+	const QList<UploadRequest> beginRequests = fixture.manager.GetBeginRequests();
 	QCOMPARE(beginRequests.size(), 1);
 	QCOMPARE(beginRequests[0].path, s_remotePath);
 	QCOMPARE(beginRequests[0].size, s_fileSize);
@@ -811,7 +811,7 @@ void CFileUploaderTest::EmptyFileIsOneEmptyChunkTest()
 	QString error;
 	QCOMPARE(fixture.Upload(error), Result::Completed);
 	QVERIFY2(error.isEmpty(), qPrintable(error));
-	QCOMPARE(fixture.provider.GetBeginRequests().value(0).size, Q_INT64_C(0));
+	QCOMPARE(fixture.manager.GetBeginRequests().value(0).size, Q_INT64_C(0));
 	QCOMPARE(fixture.server.resource->GetState("upload-1"), UploadState::Committed);
 
 	const QList<CTestUploadResourceComp::ReceivedRequest> puts = fixture.server.resource->GetPuts();
@@ -833,7 +833,7 @@ void CFileUploaderTest::GivenSha256IsTakenTest()
 	QCOMPARE(fixture.Upload(error), Result::Completed);
 	QVERIFY2(error.isEmpty(), qPrintable(error));
 
-	const QList<UploadRequest> beginRequests = fixture.provider.GetBeginRequests();
+	const QList<UploadRequest> beginRequests = fixture.manager.GetBeginRequests();
 	QCOMPARE(beginRequests.size(), 1);
 	QCOMPARE(beginRequests[0].sha256, fixture.request.sha256);
 	// The size is always the one of the file
@@ -851,7 +851,7 @@ void CFileUploaderTest::UploadGoesOnFromTheOffsetOfTheResourceTest()
 	QString error;
 	QCOMPARE(fixture.Upload(error), Result::Completed);
 	QVERIFY2(error.isEmpty(), qPrintable(error));
-	QCOMPARE(fixture.provider.GetBeginRequests().size(), 1);
+	QCOMPARE(fixture.manager.GetBeginRequests().size(), 1);
 	QVERIFY(fixture.server.resource->GetContent("upload-1") == fixture.content);
 
 	const QList<CTestUploadResourceComp::ReceivedRequest> requests = fixture.server.resource->GetRequests();
@@ -892,7 +892,7 @@ void CFileUploaderTest::ConflictsAreLimitedTest()
 	QVERIFY(error.contains(QStringLiteral("another connection")));
 	QCOMPARE(fixture.upload.uploadId, QByteArrayLiteral("upload-1"));
 	QCOMPARE(fixture.server.resource->GetPuts().size(), 4);
-	QVERIFY(fixture.provider.GetCancelledUploads().isEmpty());
+	QVERIFY(fixture.manager.GetCancelledUploads().isEmpty());
 }
 
 
@@ -924,7 +924,7 @@ void CFileUploaderTest::RefusedTicketIsRenewedTest()
 	QString error;
 	QCOMPARE(fixture.Upload(error), Result::Completed);
 	QVERIFY2(error.isEmpty(), qPrintable(error));
-	QCOMPARE(fixture.provider.GetRenewalCount(), 1);
+	QCOMPARE(fixture.manager.GetRenewalCount(), 1);
 	QVERIFY(fixture.server.resource->GetContent("upload-1") == fixture.content);
 
 	const QList<CTestUploadResourceComp::ReceivedRequest> requests = fixture.server.resource->GetRequests();
@@ -937,14 +937,14 @@ void CFileUploaderTest::TicketRenewalsAreLimitedTest()
 {
 	CUploadFixture fixture;
 	fixture.uploader.SetMaxTicketRenewals(2);
-	fixture.provider.isRenewedTicketAccepted = false;
+	fixture.manager.isRenewedTicketAccepted = false;
 	fixture.OpenUpload(QByteArray());
 	fixture.server.resource->EndTickets("upload-1");
 
 	QString error;
 	QCOMPARE(fixture.Upload(error), Result::Failed);
 	QVERIFY(!error.isEmpty());
-	QCOMPARE(fixture.provider.GetRenewalCount(), 2);
+	QCOMPARE(fixture.manager.GetRenewalCount(), 2);
 	QCOMPARE(fixture.upload.uploadId, QByteArrayLiteral("upload-1"));
 }
 
@@ -953,7 +953,7 @@ void CFileUploaderTest::TicketRenewalsAreLimitedTest()
 void CFileUploaderTest::RefusedRenewalEndsTheUploadTest()
 {
 	CUploadFixture fixture;
-	fixture.provider.renewalRefusal = Status::UploadExpired;
+	fixture.manager.renewalRefusal = Status::UploadExpired;
 	fixture.OpenUpload(QByteArray());
 	fixture.server.resource->EndTickets("upload-1");
 
@@ -961,7 +961,7 @@ void CFileUploaderTest::RefusedRenewalEndsTheUploadTest()
 	QCOMPARE(fixture.Upload(error), Result::Failed);
 	QCOMPARE(error, QStringLiteral("The ticket is refused"));
 	QVERIFY(fixture.upload.uploadId.isEmpty());
-	QCOMPARE(fixture.provider.GetCancelledUploads(), QByteArrayList{QByteArrayLiteral("upload-1")});
+	QCOMPARE(fixture.manager.GetCancelledUploads(), QByteArrayList{QByteArrayLiteral("upload-1")});
 }
 
 
@@ -970,8 +970,8 @@ void CFileUploaderTest::RefusedRenewalEndsTheUploadTest()
 void CFileUploaderTest::RefusedRenewalOfCommittedUploadCompletesItTest()
 {
 	CUploadFixture fixture;
-	fixture.provider.renewalRefusal = Status::UploadExpired;
-	fixture.provider.states = {UploadState::Committed};
+	fixture.manager.renewalRefusal = Status::UploadExpired;
+	fixture.manager.states = {UploadState::Committed};
 	fixture.OpenUpload(fixture.content);
 	fixture.server.resource->EndTickets("upload-1");
 
@@ -979,8 +979,8 @@ void CFileUploaderTest::RefusedRenewalOfCommittedUploadCompletesItTest()
 	QCOMPARE(fixture.Upload(error), Result::Completed);
 	QVERIFY2(error.isEmpty(), qPrintable(error));
 	QVERIFY(fixture.upload.uploadId.isEmpty());
-	QCOMPARE(fixture.provider.GetRenewalCount(), 1);
-	QVERIFY(fixture.provider.GetCancelledUploads().isEmpty());
+	QCOMPARE(fixture.manager.GetRenewalCount(), 1);
+	QVERIFY(fixture.manager.GetCancelledUploads().isEmpty());
 	QVERIFY(fixture.server.resource->GetPuts().isEmpty());
 }
 
@@ -989,8 +989,8 @@ void CFileUploaderTest::RefusedRenewalOfCommittedUploadCompletesItTest()
 void CFileUploaderTest::RefusedRenewalWithUnknownStateKeepsTheUploadTest()
 {
 	CUploadFixture fixture;
-	fixture.provider.renewalRefusal = Status::UploadExpired;
-	fixture.provider.statusRefusal = Status::InternalError;
+	fixture.manager.renewalRefusal = Status::UploadExpired;
+	fixture.manager.statusRefusal = Status::InternalError;
 	fixture.OpenUpload(fixture.content);
 	fixture.server.resource->EndTickets("upload-1");
 
@@ -998,7 +998,7 @@ void CFileUploaderTest::RefusedRenewalWithUnknownStateKeepsTheUploadTest()
 	QCOMPARE(fixture.Upload(error), Result::Failed);
 	QCOMPARE(error, QStringLiteral("The state is not known now"));
 	QCOMPARE(fixture.upload.uploadId, QByteArrayLiteral("upload-1"));
-	QVERIFY(fixture.provider.GetCancelledUploads().isEmpty());
+	QVERIFY(fixture.manager.GetCancelledUploads().isEmpty());
 }
 
 
@@ -1006,7 +1006,7 @@ void CFileUploaderTest::RefusedRenewalWithUnknownStateKeepsTheUploadTest()
 void CFileUploaderTest::UnavailableRenewalKeepsTheUploadTest()
 {
 	CUploadFixture fixture;
-	fixture.provider.renewalRefusal = Status::NoStorageAvailable;
+	fixture.manager.renewalRefusal = Status::NoStorageAvailable;
 	fixture.OpenUpload(QByteArray());
 	fixture.server.resource->EndTickets("upload-1");
 
@@ -1021,7 +1021,7 @@ void CFileUploaderTest::UnavailableRenewalKeepsTheUploadTest()
 void CFileUploaderTest::AlternativeUrlIsTriedTest()
 {
 	CUploadFixture fixture;
-	fixture.provider.precedingUrls = {QStringLiteral("http://127.0.0.1:%1").arg(FindFreePort())};
+	fixture.manager.precedingUrls = {QStringLiteral("http://127.0.0.1:%1").arg(FindFreePort())};
 
 	QString error;
 	QCOMPARE(fixture.Upload(error), Result::Completed);
@@ -1047,7 +1047,7 @@ void CFileUploaderTest::UnavailableProxyIsLeftForTheNextUrlTest()
 
 	CUploadFixture fixture;
 	// The first URL leads to the resource of the test through a proxy
-	fixture.provider.precedingUrls = {fixture.server.GetBaseUrl() + QStringLiteral("/proxy")};
+	fixture.manager.precedingUrls = {fixture.server.GetBaseUrl() + QStringLiteral("/proxy")};
 	CTestUploadResourceComp::Settings settings;
 	settings.unavailableHeads = isHeadRefused ? 1 : 0;
 	settings.unavailablePuts = isHeadRefused ? 0 : 1;
@@ -1057,7 +1057,7 @@ void CFileUploaderTest::UnavailableProxyIsLeftForTheNextUrlTest()
 	QCOMPARE(fixture.Upload(error), Result::Completed);
 	QVERIFY2(error.isEmpty(), qPrintable(error));
 	QVERIFY(fixture.server.resource->GetContent("upload-1") == fixture.content);
-	QVERIFY(fixture.provider.GetCancelledUploads().isEmpty());
+	QVERIFY(fixture.manager.GetCancelledUploads().isEmpty());
 
 	const QList<CTestUploadResourceComp::ReceivedRequest> requests = fixture.server.resource->GetRequests();
 	const int refusedIndex = isHeadRefused ? 0 : 1;
@@ -1072,14 +1072,14 @@ void CFileUploaderTest::UnavailableProxyIsLeftForTheNextUrlTest()
 void CFileUploaderTest::NoReachableUrlKeepsTheUploadTest()
 {
 	CUploadFixture fixture;
-	fixture.provider.baseUrl = QStringLiteral("http://127.0.0.1:%1").arg(FindFreePort());
-	fixture.provider.precedingUrls = {QStringLiteral("http://127.0.0.1:%1").arg(FindFreePort())};
+	fixture.manager.baseUrl = QStringLiteral("http://127.0.0.1:%1").arg(FindFreePort());
+	fixture.manager.precedingUrls = {QStringLiteral("http://127.0.0.1:%1").arg(FindFreePort())};
 
 	QString error;
 	QCOMPARE(fixture.Upload(error), Result::Failed);
 	QVERIFY(error.contains(QStringLiteral("Unable to reach")));
 	QCOMPARE(fixture.upload.uploadId, QByteArrayLiteral("upload-1"));
-	QVERIFY(fixture.provider.GetCancelledUploads().isEmpty());
+	QVERIFY(fixture.manager.GetCancelledUploads().isEmpty());
 }
 
 
@@ -1090,12 +1090,12 @@ void CFileUploaderTest::AcceptedContentIsConfirmedLaterTest()
 	CTestUploadResourceComp::Settings settings;
 	settings.isConfirmedLater = true;
 	fixture.server.resource->SetSettings(settings);
-	fixture.provider.states = {UploadState::Committing, UploadState::Committed};
+	fixture.manager.states = {UploadState::Committing, UploadState::Committed};
 
 	QString error;
 	QCOMPARE(fixture.Upload(error), Result::Completed);
 	QVERIFY2(error.isEmpty(), qPrintable(error));
-	QCOMPARE(fixture.provider.GetStatusCount(), 2);
+	QCOMPARE(fixture.manager.GetStatusCount(), 2);
 	QVERIFY(fixture.upload.uploadId.isEmpty());
 }
 
@@ -1108,7 +1108,7 @@ void CFileUploaderTest::UnconfirmedUploadFailsAfterTheCommitTimeoutTest()
 	CTestUploadResourceComp::Settings settings;
 	settings.isConfirmedLater = true;
 	fixture.server.resource->SetSettings(settings);
-	fixture.provider.states = {UploadState::Committing};
+	fixture.manager.states = {UploadState::Committing};
 
 	QString error;
 	QCOMPARE(fixture.Upload(error), Result::Failed);
@@ -1117,7 +1117,7 @@ void CFileUploaderTest::UnconfirmedUploadFailsAfterTheCommitTimeoutTest()
 
 	// The state is asked for 500 ms after the content is sent, then 1000 ms later, and the last time at the timeout (2000 ms), not
 	// after a whole pause of 2000 ms (3500 ms)
-	const QList<qint64> statusTimes = fixture.provider.GetStatusTimes();
+	const QList<qint64> statusTimes = fixture.manager.GetStatusTimes();
 	QVERIFY(statusTimes.size() >= 2);
 	const qint64 lastWaitMs = statusTimes.last() - statusTimes.first();
 	QVERIFY2(lastWaitMs < 2500, qPrintable(QStringLiteral("The last state was asked for %1 ms after the first one").arg(lastWaitMs)));
@@ -1155,7 +1155,7 @@ void CFileUploaderTest::WrongContentEndsTheUploadTest()
 	QVERIFY(fixture.upload.uploadId.isEmpty());
 	QCOMPARE(fixture.server.resource->GetState("upload-1"), UploadState::Failed);
 	// The resource has ended the upload itself
-	QVERIFY(fixture.provider.GetCancelledUploads().isEmpty());
+	QVERIFY(fixture.manager.GetCancelledUploads().isEmpty());
 }
 
 
@@ -1163,12 +1163,12 @@ void CFileUploaderTest::WrongContentEndsTheUploadTest()
 void CFileUploaderTest::RefusedUploadFailsWithItsMessageTest()
 {
 	CUploadFixture fixture;
-	fixture.provider.refusal = Status::NameConflict;
-	fixture.provider.refusalMessage = QStringLiteral("NameConflict: the name 'setup.bin' is taken in the folder");
+	fixture.manager.refusal = Status::NameConflict;
+	fixture.manager.refusalMessage = QStringLiteral("NameConflict: the name 'setup.bin' is taken in the folder");
 
 	QString error;
 	QCOMPARE(fixture.Upload(error), Result::Failed);
-	QCOMPARE(error, fixture.provider.refusalMessage);
+	QCOMPARE(error, fixture.manager.refusalMessage);
 	QVERIFY(fixture.upload.uploadId.isEmpty());
 	// The refusal opens no upload: its key is not kept
 	QVERIFY(fixture.upload.idempotencyKey.isEmpty());
@@ -1181,7 +1181,7 @@ void CFileUploaderTest::RefusedUploadFailsWithItsMessageTest()
 void CFileUploaderTest::LostOpeningAnswerIsRecoveredTest()
 {
 	CUploadFixture fixture;
-	fixture.provider.isBeginAnswerLost = true;
+	fixture.manager.isBeginAnswerLost = true;
 
 	QString error;
 	QCOMPARE(fixture.Upload(error), Result::Failed);
@@ -1191,7 +1191,7 @@ void CFileUploaderTest::LostOpeningAnswerIsRecoveredTest()
 
 	QCOMPARE(fixture.Upload(error), Result::Completed);
 	QVERIFY2(error.isEmpty(), qPrintable(error));
-	const QList<UploadRequest> beginRequests = fixture.provider.GetBeginRequests();
+	const QList<UploadRequest> beginRequests = fixture.manager.GetBeginRequests();
 	QCOMPARE(beginRequests.size(), 2);
 	QCOMPARE(beginRequests[1].idempotencyKey, beginRequests[0].idempotencyKey);
 	QVERIFY(fixture.server.resource->GetContent("upload-1") == fixture.content);
@@ -1205,7 +1205,7 @@ void CFileUploaderTest::KeyOfTheCallerRecoversTheUploadTest()
 {
 	CUploadFixture fixture;
 	fixture.request.idempotencyKey = QByteArrayLiteral("release-1.0-setup");
-	fixture.provider.isBeginAnswerLost = true;
+	fixture.manager.isBeginAnswerLost = true;
 
 	QString error;
 	QCOMPARE(fixture.Upload(error), Result::Failed);
@@ -1215,7 +1215,7 @@ void CFileUploaderTest::KeyOfTheCallerRecoversTheUploadTest()
 	fixture.upload = UploadDescriptor();
 	QCOMPARE(fixture.Upload(error), Result::Completed);
 	QVERIFY2(error.isEmpty(), qPrintable(error));
-	const QList<UploadRequest> beginRequests = fixture.provider.GetBeginRequests();
+	const QList<UploadRequest> beginRequests = fixture.manager.GetBeginRequests();
 	QCOMPARE(beginRequests.size(), 2);
 	QCOMPARE(beginRequests[0].idempotencyKey, QByteArrayLiteral("release-1.0-setup"));
 	QCOMPARE(beginRequests[1].idempotencyKey, QByteArrayLiteral("release-1.0-setup"));
@@ -1231,7 +1231,7 @@ void CFileUploaderTest::CommittedUploadUnknownToTheResourceIsCompletedTest()
 	CTestUploadResourceComp::Settings settings;
 	settings.isForgetting = true;
 	fixture.server.resource->SetSettings(settings);
-	fixture.provider.states = {UploadState::Committed};
+	fixture.manager.states = {UploadState::Committed};
 
 	QString error;
 	QCOMPARE(fixture.Upload(error), Result::Completed);
@@ -1248,13 +1248,13 @@ void CFileUploaderTest::OpenUploadLostByTheResourceIsCancelledTest()
 	CTestUploadResourceComp::Settings settings;
 	settings.isForgetting = true;
 	fixture.server.resource->SetSettings(settings);
-	fixture.provider.states = {UploadState::Receiving};
+	fixture.manager.states = {UploadState::Receiving};
 
 	QString error;
 	QCOMPARE(fixture.Upload(error), Result::Failed);
 	QVERIFY(error.contains(QStringLiteral("does not have the upload")));
 	QVERIFY(fixture.upload.uploadId.isEmpty());
-	QCOMPARE(fixture.provider.GetCancelledUploads(), QByteArrayList{QByteArrayLiteral("upload-1")});
+	QCOMPARE(fixture.manager.GetCancelledUploads(), QByteArrayList{QByteArrayLiteral("upload-1")});
 }
 
 
@@ -1272,7 +1272,7 @@ void CFileUploaderTest::EndedUploadIsNotContinuedTest()
 
 	QCOMPARE(fixture.Upload(error), Result::Completed);
 	QVERIFY2(error.isEmpty(), qPrintable(error));
-	QCOMPARE(fixture.provider.GetBeginRequests().size(), 2);
+	QCOMPARE(fixture.manager.GetBeginRequests().size(), 2);
 	QVERIFY(fixture.server.resource->GetContent("upload-2") == fixture.content);
 }
 
@@ -1282,7 +1282,7 @@ void CFileUploaderTest::EndedUploadIsNotContinuedTest()
 void CFileUploaderTest::ReadOnlyResourceKeepsTheUploadTest()
 {
 	CUploadFixture fixture;
-	fixture.provider.precedingUrls = {fixture.server.GetBaseUrl() + QStringLiteral("/proxy")};
+	fixture.manager.precedingUrls = {fixture.server.GetBaseUrl() + QStringLiteral("/proxy")};
 	CTestUploadResourceComp::Settings settings;
 	settings.isReadOnly = true;
 	fixture.server.resource->SetSettings(settings);
@@ -1291,7 +1291,7 @@ void CFileUploaderTest::ReadOnlyResourceKeepsTheUploadTest()
 	QCOMPARE(fixture.Upload(error), Result::Failed);
 	QVERIFY(error.contains(QStringLiteral("after 7 s")));
 	QCOMPARE(fixture.upload.uploadId, QByteArrayLiteral("upload-1"));
-	QVERIFY(fixture.provider.GetCancelledUploads().isEmpty());
+	QVERIFY(fixture.manager.GetCancelledUploads().isEmpty());
 	QCOMPARE(fixture.server.resource->GetPuts().size(), 1);
 }
 
@@ -1308,7 +1308,7 @@ void CFileUploaderTest::FullResourceCancelsTheUploadTest()
 	QCOMPARE(fixture.Upload(error), Result::Failed);
 	QVERIFY(error.contains(QStringLiteral("no space")));
 	QVERIFY(fixture.upload.uploadId.isEmpty());
-	QCOMPARE(fixture.provider.GetCancelledUploads(), QByteArrayList{QByteArrayLiteral("upload-1")});
+	QCOMPARE(fixture.manager.GetCancelledUploads(), QByteArrayList{QByteArrayLiteral("upload-1")});
 }
 
 
@@ -1323,7 +1323,7 @@ void CFileUploaderTest::FileOfAnotherSizeIsNotContinuedTest()
 	QCOMPARE(fixture.Upload(error), Result::Failed);
 	QVERIFY(error.contains(QStringLiteral("is not the one of the upload")));
 	QVERIFY(fixture.upload.uploadId.isEmpty());
-	QCOMPARE(fixture.provider.GetCancelledUploads(), QByteArrayList{QByteArrayLiteral("upload-1")});
+	QCOMPARE(fixture.manager.GetCancelledUploads(), QByteArrayList{QByteArrayLiteral("upload-1")});
 	QCOMPARE(fixture.server.resource->GetPuts().size(), 0);
 }
 
@@ -1335,22 +1335,22 @@ void CFileUploaderTest::UncancelledUploadStaysForTheNextCallTest()
 	CUploadFixture fixture;
 	fixture.OpenUpload(fixture.content.left(1000));
 	QVERIFY(WriteFile(fixture.filePath, fixture.content.left(s_fileSize - 1)));
-	fixture.provider.cancelRefusal = Status::InternalError;
+	fixture.manager.cancelRefusal = Status::InternalError;
 
 	QString error;
 	QCOMPARE(fixture.Upload(error), Result::Failed);
 	QVERIFY(error.contains(QStringLiteral("is not the one of the upload")));
 	QVERIFY(error.contains(QStringLiteral("not cancelled: The source cannot be reached")));
 	QCOMPARE(fixture.upload.uploadId, QByteArrayLiteral("upload-1"));
-	QVERIFY(fixture.provider.GetCancelledUploads().isEmpty());
+	QVERIFY(fixture.manager.GetCancelledUploads().isEmpty());
 
-	fixture.provider.cancelRefusal = Status::Ok;
+	fixture.manager.cancelRefusal = Status::Ok;
 	QCOMPARE(fixture.Upload(error), Result::Failed);
 	QVERIFY(error.contains(QStringLiteral("is not the one of the upload")));
 	QVERIFY(!error.contains(QStringLiteral("not cancelled")));
 	QVERIFY(fixture.upload.uploadId.isEmpty());
-	QCOMPARE(fixture.provider.GetCancelledUploads(), QByteArrayList{QByteArrayLiteral("upload-1")});
-	QCOMPARE(fixture.provider.GetBeginRequests().size(), 1);
+	QCOMPARE(fixture.manager.GetCancelledUploads(), QByteArrayList{QByteArrayLiteral("upload-1")});
+	QCOMPARE(fixture.manager.GetBeginRequests().size(), 1);
 }
 
 
@@ -1360,7 +1360,7 @@ void CFileUploaderTest::UnknownUploadIsNotKeptForCancellationTest()
 	CUploadFixture fixture;
 	fixture.OpenUpload(fixture.content.left(1000));
 	QVERIFY(WriteFile(fixture.filePath, fixture.content.left(s_fileSize - 1)));
-	fixture.provider.cancelRefusal = Status::NotFound;
+	fixture.manager.cancelRefusal = Status::NotFound;
 
 	QString error;
 	QCOMPARE(fixture.Upload(error), Result::Failed);
@@ -1374,8 +1374,8 @@ void CFileUploaderTest::UnknownUploadIsNotKeptForCancellationTest()
 void CFileUploaderTest::UploadWithoutResourceIsCancelledTest()
 {
 	CUploadFixture fixture;
-	fixture.provider.isUrlGiven = false;
-	fixture.provider.cancelRefusal = Status::InternalError;
+	fixture.manager.isUrlGiven = false;
+	fixture.manager.cancelRefusal = Status::InternalError;
 
 	QString error;
 	QCOMPARE(fixture.Upload(error), Result::Failed);
@@ -1383,12 +1383,12 @@ void CFileUploaderTest::UploadWithoutResourceIsCancelledTest()
 	QVERIFY(error.contains(QStringLiteral("not cancelled")));
 	QCOMPARE(fixture.upload.uploadId, QByteArrayLiteral("upload-1"));
 
-	fixture.provider.cancelRefusal = Status::Ok;
+	fixture.manager.cancelRefusal = Status::Ok;
 	QCOMPARE(fixture.Upload(error), Result::Failed);
 	QVERIFY(error.contains(QStringLiteral("has no upload resource")));
 	QVERIFY(fixture.upload.uploadId.isEmpty());
-	QCOMPARE(fixture.provider.GetCancelledUploads(), QByteArrayList{QByteArrayLiteral("upload-1")});
-	QCOMPARE(fixture.provider.GetBeginRequests().size(), 1);
+	QCOMPARE(fixture.manager.GetCancelledUploads(), QByteArrayList{QByteArrayLiteral("upload-1")});
+	QCOMPARE(fixture.manager.GetBeginRequests().size(), 1);
 	QVERIFY(fixture.server.resource->GetRequests().isEmpty());
 }
 
@@ -1404,14 +1404,14 @@ void CFileUploaderTest::CancelKeepsTheUploadForTheNextCallTest()
 	QString error;
 	QCOMPARE(fixture.Upload(error, &isCanceled), Result::Canceled);
 	QCOMPARE(fixture.upload.uploadId, QByteArrayLiteral("upload-1"));
-	QVERIFY(fixture.provider.GetCancelledUploads().isEmpty());
+	QVERIFY(fixture.manager.GetCancelledUploads().isEmpty());
 	QVERIFY(fixture.server.resource->GetContent("upload-1").size() >= s_chunkSize);
 
 	fixture.cancelAfterBytesPtr = nullptr;
 	isCanceled = false;
 	QCOMPARE(fixture.Upload(error, &isCanceled), Result::Completed);
 	QVERIFY2(error.isEmpty(), qPrintable(error));
-	QCOMPARE(fixture.provider.GetBeginRequests().size(), 1);
+	QCOMPARE(fixture.manager.GetBeginRequests().size(), 1);
 	QVERIFY(fixture.server.resource->GetContent("upload-1") == fixture.content);
 }
 
@@ -1427,7 +1427,7 @@ void CFileUploaderTest::UnreadableFileFailsTest()
 	QCOMPARE(fixture.Upload(error), Result::Failed);
 	QVERIFY(error.contains(QStringLiteral("cannot be read")));
 	QCOMPARE(fixture.upload.uploadId, QByteArrayLiteral("upload-of-a-call-before"));
-	QVERIFY(fixture.provider.GetBeginRequests().isEmpty());
+	QVERIFY(fixture.manager.GetBeginRequests().isEmpty());
 }
 
 

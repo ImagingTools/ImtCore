@@ -25,7 +25,7 @@ namespace
 
 
 namespace isdl = sdl::V1_0::imtbase;
-using UploadState = imtfile::IFileUploadProvider::UploadState;
+using UploadState = imtfile::IFileUploadManager::UploadState;
 
 
 class CProtocolEngineStub: virtual public imtrest::IProtocolEngine

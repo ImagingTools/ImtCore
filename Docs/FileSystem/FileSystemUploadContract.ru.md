@@ -23,7 +23,7 @@
   - [4.7 Состояния и сроки](#47-состояния-и-сроки)
 - [5. Интерфейс C++](#5-интерфейс-c)
   - [5.1 `IFileSystemFolderCreator`](#51-ifilesystemfoldercreator)
-  - [5.2 `IFileUploadProvider`](#52-ifileuploadprovider)
+  - [5.2 `IFileUploadManager`](#52-ifileuploadprovider)
   - [5.3 `IFileUploadStateNotifier` и `IFileUploadStateListener`](#53-ifileuploadstatenotifier-и-ifileuploadstatelistener)
   - [5.4 Клиентские компоненты](#54-клиентские-компоненты)
 - [6. Настройка сервера](#6-настройка-сервера)
@@ -41,7 +41,7 @@
 |---|---|---|
 | Схема GraphQL | [FileSystemUpload.sdl](../../Sdl/imtbase/1.0/FileSystemUpload.sdl) | `CreateFileSystemFolder`, `BeginFileUpload`, `RenewFileUploadTicket`, `CancelFileUpload`, `GetFileUploadStatus`, подписка `OnFileUploadStateChanged` |
 | Папки | [`imtfile::IFileSystemFolderCreator`](../../Include/imtfile/IFileSystemFolderCreator.h) | `CreateFolder` |
-| Загрузки | [`imtfile::IFileUploadProvider`](../../Include/imtfile/IFileUploadProvider.h) | Открытие, новый билет, отмена и состояние загрузки |
+| Загрузки | [`imtfile::IFileUploadManager`](../../Include/imtfile/IFileUploadManager.h) | Открытие, новый билет, отмена и состояние загрузки |
 | Состояния загрузок | [`imtfile::IFileUploadStateNotifier`](../../Include/imtfile/IFileUploadStateNotifier.h), [`imtfile::IFileUploadStateListener`](../../Include/imtfile/IFileUploadStateListener.h) | Необязательный: наблюдение за загрузкой; слушатель получает изменения её состояния |
 | Протокол ресурса загрузки | [`imtfile::FileUploadProtocol`](../../Include/imtfile/FileUploadProtocol.h) | Служебные заголовки и коды отказов |
 | Удалённый источник | [`imtclientgql::CRemoteFileSystemStructureProviderComp`](../../Include/imtclientgql/CRemoteFileSystemStructureProviderComp.h) | Тот же компонент, что для чтения: ещё и папки и загрузки другого сервера |
@@ -62,7 +62,7 @@ classDiagram
         <<interface>>
         +CreateFolder(path, folderPath, error) bool
     }
-    class IFileUploadProvider {
+    class IFileUploadManager {
         <<interface>>
         +BeginUpload(request, upload, message) Status
         +RenewUploadTicket(uploadId, target, message) Status
@@ -88,16 +88,16 @@ classDiagram
     CHttpGraphQLServletComp --> CFileSystemUploadControllerComp : GqlRequestHandler
     CWebSocketServletComp --> CFileSystemUploadPublisherComp : GqlSubscriberControllers
     CFileSystemUploadControllerComp --> "0..1" IFileSystemFolderCreator : FolderCreator
-    CFileSystemUploadControllerComp --> "0..1" IFileUploadProvider : UploadProvider
+    CFileSystemUploadControllerComp --> "0..1" IFileUploadManager : UploadManager
     CFileSystemUploadPublisherComp --> "1" IFileUploadStateNotifier : StateNotifier
     CFileSystemUploadPublisherComp ..|> IFileUploadStateListener
-    CFileUploader ..> IFileUploadProvider : открытие, билеты, состояние
+    CFileUploader ..> IFileUploadManager : открытие, билеты, состояние
     CFileUploader ..> UploadResource : HEAD, PUT
 
     IFileSystemFolderCreator <|.. CRemoteFileSystemStructureProviderComp
-    IFileUploadProvider <|.. CRemoteFileSystemStructureProviderComp
+    IFileUploadManager <|.. CRemoteFileSystemStructureProviderComp
     IFileSystemFolderCreator <|.. ProductSource
-    IFileUploadProvider <|.. ProductSource
+    IFileUploadManager <|.. ProductSource
     IFileUploadStateNotifier <|.. ProductSource
     ProductSource ..> UploadResource : резерв, подтверждение
 ```
@@ -410,14 +410,14 @@ stateDiagram-v2
 - `CreateFolder(path, folderPath, error)`: путь — как в разделе 3, `folderPath` — путь новой папки для контракта
   чтения.
 - Папка — запись типа `FileSystemEntry::Type::Dir`. Содержимого у неё нет, поэтому она создаётся одним вызовом. У
-  файла содержимое есть: файл пишется через `IFileUploadProvider` в два этапа, а содержимое идёт на ресурс загрузки.
+  файла содержимое есть: файл пишется через `IFileUploadManager` в два этапа, а содержимое идёт на ресурс загрузки.
   Ссылки и диски через контракт не создаются.
 - Интерфейс отдельный от `IFileSystemStructureProvider`: тот только читает, а писать умеет не каждый источник. И
-  отдельный от `IFileUploadProvider`: источник может создавать папки, не имея ресурса загрузки.
+  отдельный от `IFileUploadManager`: источник может создавать папки, не имея ресурса загрузки.
 - `error` может дойти до клиента как есть. Внутренних подробностей в нём быть не должно: их источник пишет в журнал
   сам.
 
-### 5.2 `IFileUploadProvider`
+### 5.2 `IFileUploadManager`
 
 - `BeginUpload(request, upload, message)`, `RenewUploadTicket(uploadId, target, message)`,
   `CancelUpload(uploadId, message)`, `GetUploadStatus(uploadId, status, message)` возвращают `Status` — статус
@@ -442,7 +442,7 @@ stateDiagram-v2
 
 ### 5.4 Клиентские компоненты
 
-- `CRemoteFileSystemStructureProviderComp` реализует `IFileSystemFolderCreator` и `IFileUploadProvider` для другого
+- `CRemoteFileSystemStructureProviderComp` реализует `IFileSystemFolderCreator` и `IFileUploadManager` для другого
   сервера, с теми же атрибутами и сессией, что для чтения. Отказ удалённого сервера вызывающий получает его статусом
   и сообщением. Ошибка GraphQL удалённого сервера (например, загрузки не поддерживаются) и недоступный сервер дают
   `InternalError`; если сервер недоступен, сообщение общее, а причина пишется в журнал. Без сессии запрос идёт с
@@ -477,15 +477,15 @@ stateDiagram-v2
     комментарии класса.
 
 ```cpp
-// uploadProvider: imtfile::IFileUploadProvider, e.g. imtclientgql::CRemoteFileSystemStructureProviderComp
-imtrest::CFileUploader uploader(uploadProvider);
+// uploadManager: imtfile::IFileUploadManager, e.g. imtclientgql::CRemoteFileSystemStructureProviderComp
+imtrest::CFileUploader uploader(uploadManager);
 
-imtfile::IFileUploadProvider::UploadRequest request;
+imtfile::IFileUploadManager::UploadRequest request;
 request.path = QStringLiteral("/Releases/Windows/Product/1.1/setup.exe");
 request.mimeType = QStringLiteral("application/octet-stream");
 
 // Kept between the calls (also over a restart): a next call goes on with the same upload
-imtfile::IFileUploadProvider::UploadDescriptor upload;
+imtfile::IFileUploadManager::UploadDescriptor upload;
 
 std::atomic<bool> isCanceled{false};	// Set from another thread to stop the upload; it stays open
 QString error;
@@ -509,7 +509,7 @@ if (result != imtrest::CFileUploader::Result::Completed){
 
 - `ImtServerGqlPck/FileSystemUploadController`
   - `FolderCreator` — источник папок; без него `CreateFileSystemFolder` отказывает;
-  - `UploadProvider` — источник загрузок; без него операции загрузок отказывают ошибкой `Uploads are not supported`;
+  - `UploadManager` — источник загрузок; без него операции загрузок отказывают ошибкой `Uploads are not supported`;
   - `CommandIds` — `CreateFileSystemFolder`, `BeginFileUpload`, `RenewFileUploadTicket`, `CancelFileUpload`,
     `GetFileUploadStatus`;
   - `CommandPermissions` и `PermissionChecker` — права на команды.

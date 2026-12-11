@@ -10,7 +10,7 @@
 #include <istd/IPolymorphic.h>
 
 // ImtCore includes
-#include <imtfile/IFileUploadProvider.h>
+#include <imtfile/IFileUploadManager.h>
 
 
 namespace imtfile
@@ -33,7 +33,7 @@ public:
 	virtual void OnFileUploadStateChanged(
 				const QByteArray& watchId,
 				const QByteArray& uploadId,
-				IFileUploadProvider::UploadState state,
+				IFileUploadManager::UploadState state,
 				const QString& message) = 0;
 };
 

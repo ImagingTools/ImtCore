@@ -40,7 +40,7 @@ public:
 	virtual void OnFileUploadStateChanged(
 				const QByteArray& watchId,
 				const QByteArray& uploadId,
-				imtfile::IFileUploadProvider::UploadState state,
+				imtfile::IFileUploadManager::UploadState state,
 				const QString& message) override;
 
 protected:

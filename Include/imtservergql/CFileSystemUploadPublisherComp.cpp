@@ -67,7 +67,7 @@ bool CFileSystemUploadPublisherComp::RegisterSubscription(
 void CFileSystemUploadPublisherComp::OnFileUploadStateChanged(
 			const QByteArray& watchId,
 			const QByteArray& uploadId,
-			imtfile::IFileUploadProvider::UploadState state,
+			imtfile::IFileUploadManager::UploadState state,
 			const QString& message)
 {
 	sdl::V1_0::imtbase::CFileUploadStateEvent event;

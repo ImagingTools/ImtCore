@@ -4,7 +4,7 @@
 
 // ImtCore includes
 #include <imtfile/IFileSystemFolderCreator.h>
-#include <imtfile/IFileUploadProvider.h>
+#include <imtfile/IFileUploadManager.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/FileSystemUpload_fwd.h>
 
 
@@ -15,10 +15,10 @@ namespace imtservergql
 /**
 	GraphQL controller of the writing into a file system (FileSystemUpload.sdl).
 	'CreateFileSystemFolder' goes to IFileSystemFolderCreator, and its refusal is an error of GraphQL. The operations of the uploads
-	('BeginFileUpload', 'RenewFileUploadTicket', 'CancelFileUpload', 'GetFileUploadStatus') go to IFileUploadProvider, and their
+	('BeginFileUpload', 'RenewFileUploadTicket', 'CancelFileUpload', 'GetFileUploadStatus') go to IFileUploadManager, and their
 	refusal is the status of the payload, except for an upstream 401 for the caller, which is forwarded as an HTTP error.
-	An operation whose provider is not set is refused as not supported.
-	The rights on the folders and the files are checked by the providers, for the user of the current request.
+	An operation whose creator or manager is not set is refused as not supported.
+	The rights on the folders and the files are checked by the creator and the manager, for the user of the current request.
 */
 class CFileSystemUploadControllerComp: public sdl::V1_0::imtbase::CFileSystemUploadGqlHandlerCompBase
 {
@@ -27,7 +27,7 @@ public:
 
 	I_BEGIN_COMPONENT(CFileSystemUploadControllerComp);
 		I_ASSIGN(m_folderCreatorCompPtr, "FolderCreator", "Creator of the folders; without it 'CreateFileSystemFolder' is refused", false, "FolderCreator");
-		I_ASSIGN(m_uploadProviderCompPtr, "UploadProvider", "Provider of the uploads; without it the operations of the uploads are refused", false, "UploadProvider");
+		I_ASSIGN(m_uploadManagerCompPtr, "UploadManager", "Manager of the uploads; without it the operations of the uploads are refused", false, "UploadManager");
 	I_END_COMPONENT;
 
 protected:
@@ -55,11 +55,11 @@ protected:
 
 	// Hooks for unit tests (default: component references).
 	virtual imtfile::IFileSystemFolderCreator* GetFolderCreator() const;
-	virtual imtfile::IFileUploadProvider* GetUploadProvider() const;
+	virtual imtfile::IFileUploadManager* GetUploadManager() const;
 
 protected:
 	I_REF(imtfile::IFileSystemFolderCreator, m_folderCreatorCompPtr);
-	I_REF(imtfile::IFileUploadProvider, m_uploadProviderCompPtr);
+	I_REF(imtfile::IFileUploadManager, m_uploadManagerCompPtr);
 };
 
 

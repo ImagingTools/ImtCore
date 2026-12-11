@@ -18,8 +18,8 @@ namespace imtfile
 
 
 /**
-	Source of the changes of the states of the uploads of IFileUploadProvider, for a provider that can report them.
-	The names of the methods differ from those of IFileSystemChangeNotifier: one provider may implement both.
+	Source of the changes of the states of the uploads of IFileUploadManager, for a source that can report them.
+	The names of the methods differ from those of IFileSystemChangeNotifier: one source may implement both.
 */
 class IFileUploadStateNotifier: virtual public istd::IPolymorphic
 {
@@ -27,7 +27,7 @@ public:
 	/**
 		\brief Starts to watch an upload of the user of the current request (e.g. of the request of a subscription).
 		The watch reports the changes after it starts, not the current state: a watcher that needs the state asks
-		IFileUploadProvider::GetUploadStatus after AddUploadWatch, and so misses no change. AddUploadWatch itself does not call the
+		IFileUploadManager::GetUploadStatus after AddUploadWatch, and so misses no change. AddUploadWatch itself does not call the
 		listener.
 		\param uploadId [INPUT] - the upload
 		\param listener [INPUT] - gets the changes; it must stay alive until RemoveUploadWatch returns

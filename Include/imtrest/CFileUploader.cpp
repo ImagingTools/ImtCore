@@ -31,10 +31,10 @@ namespace
 {
 
 
-using Status = imtfile::IFileUploadProvider::Status;
-using UploadState = imtfile::IFileUploadProvider::UploadState;
-using UploadDescriptor = imtfile::IFileUploadProvider::UploadDescriptor;
-using UploadRequest = imtfile::IFileUploadProvider::UploadRequest;
+using Status = imtfile::IFileUploadManager::Status;
+using UploadState = imtfile::IFileUploadManager::UploadState;
+using UploadDescriptor = imtfile::IFileUploadManager::UploadDescriptor;
+using UploadRequest = imtfile::IFileUploadManager::UploadRequest;
 using Headers = QList<QPair<QByteArray, QByteArray>>;
 
 
@@ -288,14 +288,14 @@ public:
 	};
 
 	CUploadSession(
-				imtfile::IFileUploadProvider& provider,
+				imtfile::IFileUploadManager& manager,
 				const Settings& settings,
 				QFile& file,
 				UploadDescriptor& upload,
 				const std::atomic<bool>& isCanceled,
 				const CFileUploader::ProgressFunction& progress,
 				QString& error)
-		:m_provider(provider),
+		:m_manager(manager),
 		m_settings(settings),
 		m_file(file),
 		m_fileSize(file.size()),
@@ -360,7 +360,7 @@ private:
 
 		UploadDescriptor upload;
 		QString message;
-		const Status status = m_provider.BeginUpload(fileRequest, upload, message);
+		const Status status = m_manager.BeginUpload(fileRequest, upload, message);
 		if (status != Status::Ok){
 			// Only an internal error, e.g. an answer lost on the way, may hide an opened upload; another refusal opens none
 			if (status != Status::InternalError){
@@ -612,9 +612,9 @@ private:
 			return Step::Failed;
 		}
 
-		imtfile::IFileUploadProvider::UploadTarget target;
+		imtfile::IFileUploadManager::UploadTarget target;
 		QString message;
-		const Status status = m_provider.RenewUploadTicket(m_upload.uploadId, target, message);
+		const Status status = m_manager.RenewUploadTicket(m_upload.uploadId, target, message);
 		if (status == Status::Ok && !target.url.isEmpty()){
 			m_upload.target = target;
 			m_urlIndex = 0;
@@ -645,9 +645,9 @@ private:
 	*/
 	Step CheckUploadState(const QString& openUploadError)
 	{
-		imtfile::IFileUploadProvider::UploadStatus uploadStatus;
+		imtfile::IFileUploadManager::UploadStatus uploadStatus;
 		QString message;
-		const Status status = m_provider.GetUploadStatus(m_upload.uploadId, uploadStatus, message);
+		const Status status = m_manager.GetUploadStatus(m_upload.uploadId, uploadStatus, message);
 		if (status == Status::NotFound || status == Status::UploadExpired){
 			return EndUpload(message.isEmpty() ? QStringLiteral("The upload is not known any more") : message);
 		}
@@ -696,9 +696,9 @@ private:
 
 			pollMs = qMin(pollMs * 2, s_maxCommitPollMs);
 
-			imtfile::IFileUploadProvider::UploadStatus uploadStatus;
+			imtfile::IFileUploadManager::UploadStatus uploadStatus;
 			QString message;
-			const Status status = m_provider.GetUploadStatus(m_upload.uploadId, uploadStatus, message);
+			const Status status = m_manager.GetUploadStatus(m_upload.uploadId, uploadStatus, message);
 			if (status == Status::NotFound || status == Status::UploadExpired){
 				return EndUpload(message.isEmpty() ? QStringLiteral("The upload is not known any more") : message);
 			}
@@ -752,7 +752,7 @@ private:
 	{
 		if (!m_upload.uploadId.isEmpty()){
 			QString message;
-			const Status status = m_provider.CancelUpload(m_upload.uploadId, message);
+			const Status status = m_manager.CancelUpload(m_upload.uploadId, message);
 			// Another refusal: the upload has ended already, or the user may not end it
 			if (status == Status::InternalError || status == Status::NoStorageAvailable){
 				m_error = QStringLiteral("%1; the upload is not cancelled: %2")
@@ -835,7 +835,7 @@ private:
 	}
 
 private:
-	imtfile::IFileUploadProvider& m_provider;
+	imtfile::IFileUploadManager& m_manager;
 	const Settings& m_settings;
 	QFile& m_file;
 	const qint64 m_fileSize;
@@ -855,8 +855,8 @@ private:
 
 // public methods
 
-CFileUploader::CFileUploader(imtfile::IFileUploadProvider& uploadProvider)
-	:m_uploadProvider(uploadProvider)
+CFileUploader::CFileUploader(imtfile::IFileUploadManager& uploadManager)
+	:m_uploadManager(uploadManager)
 {
 }
 
@@ -909,7 +909,7 @@ CFileUploader::Result CFileUploader::Upload(
 	settings.progressIntervalMs = m_progressIntervalMs;
 	settings.commitTimeoutMs = m_commitTimeoutMs;
 
-	CUploadSession session(m_uploadProvider, settings, file, upload, isCanceled, progress, error);
+	CUploadSession session(m_uploadManager, settings, file, upload, isCanceled, progress, error);
 
 	return session.Run(request);
 }

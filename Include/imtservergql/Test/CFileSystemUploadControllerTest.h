@@ -8,7 +8,7 @@
 
 // ImtCore includes
 #include <imtfile/IFileSystemFolderCreator.h>
-#include <imtfile/IFileUploadProvider.h>
+#include <imtfile/IFileUploadManager.h>
 #include <imtservergql/CFileSystemUploadControllerComp.h>
 #include <imtgql/CGqlRequest.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/FileSystemUpload.h>
@@ -38,7 +38,7 @@ public:
 };
 
 
-class CMockUploadProvider: virtual public imtfile::IFileUploadProvider
+class CMockUploadManager: virtual public imtfile::IFileUploadManager
 {
 public:
 	// The answer to every operation
@@ -102,9 +102,9 @@ public:
 		m_creatorPtr = creatorPtr;
 	}
 
-	void SetUploadProvider(imtfile::IFileUploadProvider* providerPtr)
+	void SetUploadManager(imtfile::IFileUploadManager* managerPtr)
 	{
-		m_providerPtr = providerPtr;
+		m_managerPtr = managerPtr;
 	}
 
 	// Expose the command handlers for direct unit testing
@@ -126,14 +126,14 @@ protected:
 		return m_creatorPtr;
 	}
 
-	virtual imtfile::IFileUploadProvider* GetUploadProvider() const override
+	virtual imtfile::IFileUploadManager* GetUploadManager() const override
 	{
-		return m_providerPtr;
+		return m_managerPtr;
 	}
 
 private:
 	imtfile::IFileSystemFolderCreator* m_creatorPtr = nullptr;
-	imtfile::IFileUploadProvider* m_providerPtr = nullptr;
+	imtfile::IFileUploadManager* m_managerPtr = nullptr;
 };
 
 
@@ -146,7 +146,7 @@ private slots:
 	void FolderPathIsGivenBackTest();
 	void FolderErrorIsPropagatedTest();
 	void FolderFailureWithoutMessageIsAnErrorTest();
-	void UploadsWithoutProviderAreRefusedTest();
+	void UploadsWithoutManagerAreRefusedTest();
 	void BeginUploadPassesTheRequestTest();
 	void BeginUploadMapsTheDescriptorTest();
 	void BeginUploadOmitsUnknownFieldsTest();

@@ -20,13 +20,13 @@ namespace imtfile
 	Interface for uploading the files of a file system in two stages, the files addressed by the paths of IFileSystemStructureProvider.
 	BeginUpload opens an upload and gives its descriptor: the ticket and the URLs of the upload resource. The client then sends the
 	content in chunks straight to the upload resource (the protocol of FileUploadProtocol, the client imtrest::CFileUploader): the
-	provider never gets the content. When the upload resource has the whole content and the source has confirmed it, the upload is
+	manager never gets the content. When the upload resource has the whole content and the source has confirmed it, the upload is
 	Committed and the file is listed with its new content.
 	The operations are for the user of the current request. A refusal is a status with a message: the message may reach a client of
-	the server as it is, so it has no internal details (addresses, settings, accounts); the provider logs those itself.
+	the server as it is, so it has no internal details (addresses, settings, accounts); the manager logs those itself.
 	Separate from IFileSystemFolderCreator and IFileSystemStructureProvider: not every source can take uploads.
 */
-class IFileUploadProvider: virtual public istd::IPolymorphic
+class IFileUploadManager: virtual public istd::IPolymorphic
 {
 public:
 	enum class Status
@@ -127,7 +127,7 @@ public:
 		// Until when the upload stays open; invalid if unknown
 		QDateTime expiresAt;
 		/**
-			The key with which the upload is opened (UploadRequest::idempotencyKey). The provider does not set it: imtrest::CFileUploader
+			The key with which the upload is opened (UploadRequest::idempotencyKey). The manager does not set it: imtrest::CFileUploader
 			keeps it here while the upload has no ID, so that a next call opens the upload with the same key and gets the upload that
 			an answer lost on the way has opened.
 		*/
