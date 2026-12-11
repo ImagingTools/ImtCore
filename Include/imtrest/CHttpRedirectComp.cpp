@@ -5,7 +5,6 @@
 // ImtCore includes
 #include <imtrest/CHttpRequest.h>
 #include <imtrest/CHttpResponse.h>
-#include <imtrest/HttpHeaderIds.h>
 #include <imtrest/IProtocolEngine.h>
 
 
@@ -33,30 +32,19 @@ ConstResponsePtr CHttpRedirectComp::ProcessRequest(const IRequest& request, cons
 	}
 
 	if (commandId.isEmpty()){
-		const QByteArray target = *m_redirectToCommandIdAttrPtr;
-
 		QByteArray body;
 		body = R"(<head> <meta http-equiv="refresh" content="0; URL=)";
-		body.append(target);
+		body.append(*m_redirectToCommandIdAttrPtr);
 		body.append(R"(" /></head>)");
 
-		// Temporary and not stored: a cached permanent redirect keeps sending browsers to an old target
-		IResponseUniquePtr responsePtr = request.GetProtocolEngine().CreateResponse(
-					request,
-					IProtocolEngine::SC_MOVED_TEMPORARILY,
-					body,
-					"text/html; charset=UTF-8");
+		ConstResponsePtr retval = ConstResponsePtr(request.GetProtocolEngine()
+			.CreateResponse(
+				request,
+				IProtocolEngine::SC_MOVED_PERMANENTLY,
+				body,
+				"text/html; charset=UTF-8").PopInterfacePtr());
 
-		CHttpResponse* httpResponsePtr = dynamic_cast<CHttpResponse*>(responsePtr.GetPtr());
-		if (httpResponsePtr != nullptr){
-			IResponse::Headers headers = httpResponsePtr->GetHeaders();
-			// Relative like the page refresh: resolved against the requested root, also behind a path prefix of a proxy
-			headers.insert("Location", target);
-			headers.insert(HttpHeaderIds::s_cacheControl, "no-store");
-			httpResponsePtr->SetHeaders(headers);
-		}
-
-		return ConstResponsePtr(responsePtr.PopInterfacePtr());
+		return retval;
 	}
 
 	ConstResponsePtr retval = ConstResponsePtr(request.GetProtocolEngine()
