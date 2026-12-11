@@ -8,9 +8,20 @@ TableCellDelegateBase {
 
 	property alias cellText: tableCellText
 
+	property string fullText: ""
+	property string shortText: ""
+
 	onReused: {
 		let value = delegateContainer.getValue()
-		delegateContainer.cellText.text = Functions.dateTimeText(value)
+		delegateContainer.fullText = Functions.dateTimeText(value)
+		delegateContainer.shortText = Functions.dateText(value)
+		delegateContainer.updateText()
+	}
+
+	// A narrow column shows the whole date rather than the date and a cut time; the width is estimated, a cell is not measured
+	function updateText(){
+		let fullWidth = delegateContainer.fullText.length * tableCellText.font.pixelSize * 0.6
+		delegateContainer.cellText.text = fullWidth > tableCellText.width && delegateContainer.shortText !== "" ? delegateContainer.shortText : delegateContainer.fullText
 	}
 
 	TableCellText {
@@ -23,5 +34,9 @@ TableCellDelegateBase {
 		anchors.verticalCenter: parent.verticalCenter
 		rowDelegate: delegateContainer ? delegateContainer.rowDelegate : null;
 		columnIndex: delegateContainer ? delegateContainer.columnIndex : -1
+
+		onWidthChanged: {
+			delegateContainer.updateText()
+		}
 	}
 }
