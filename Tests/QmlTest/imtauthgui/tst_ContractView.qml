@@ -2,12 +2,22 @@ import QtQuick 2.12
 import QtTest 1.12
 import imtauthgui 1.0
 import imtqmltest 1.0
+import imtdocgui 1.0
+import imtnotifygui 1.0
 
 TestCase {
 	id: testCase
 
 	name: "ContractView"
 	when: windowShown
+
+	property var attachmentSaves: []
+	property var attachmentClosures: []
+
+	Component {
+		id: membersPageComp
+		ContractMembersPage {}
+	}
 
 	// Records what the card sends; the answers are given by the test
 	Component {
@@ -29,14 +39,17 @@ TestCase {
 			property int contractReads: 0
 			property int eventReads: 0
 			property var privateWrites: []
+			property var lastAnswer: null
+			property var memberQuery: null
+			property var memberRequests: []
+			property var contractReply: null
+			property var eventReply: null
+			property var attachmentRequests: []
 
 			signal contractsReceived()
-			signal contractReceived(string contractId)
-			signal eventsReceived(string contractId)
 			signal partyCandidatesReceived()
 			signal commandSucceeded(string command, string contractId, int revision)
 			signal commandFailed(string command, string errorMessage)
-			signal attachmentReceived(string attachmentId, string fileName, string mimeType, string data)
 			signal contractNotified(string contractId, string tenantId, string sourceUserId, string sourceUserName)
 			signal partyRolesReceived()
 			signal contractTypesReceived()
@@ -44,12 +57,21 @@ TestCase {
 			function fetchPartyRoles(tenantId, includeArchived){}
 			function fetchContractTypes(tenantId, includeArchived){}
 			function fetchPartyCandidates(tenantId){}
-			function fetchContract(tenantId, contractId){ contractReads++ }
-			function fetchEvents(tenantId, contractId){ eventReads++ }
+			function fetchContract(tenantId, contractId, callback){ contractReply = callback; contractReads++ }
+			function fetchEvents(tenantId, contractId, callback){ eventReply = callback; eventReads++ }
+			function fetchAttachment(tenantId, contractId, attachmentId, callback){
+				attachmentRequests.push({"query": [tenantId, contractId, attachmentId], "callback": callback})
+			}
+			function deliverContract(){ contractReply({"contract": contract, "privateInfo": privateInfo}, "") }
+			function fetchContractMembers(tenantId, contractId, offset, count, callback){
+				memberQuery = [tenantId, contractId, offset, count]
+				memberRequests.push({"query": memberQuery, "callback": callback})
+			}
 			function setPrivateInfo(tenantId, contractId, info){ privateWrites.push(info) }
 			function createContract(tenantId, draft){ lastCommand = "CreateContract"; lastDraft = draft }
 			function updateContract(tenantId, contractId, revision, draft){ lastCommand = "UpdateContract"; lastDraft = draft; lastRevision = revision }
 			function runCommand(command, tenantId, contractId, revision, comment){ lastCommand = command }
+			function answerContract(tenantId, contractId, revision, isAccepted, comment){ lastCommand = "AnswerContract"; lastAnswer = {"isAccepted": isAccepted, "comment": comment} }
 		}
 	}
 
@@ -57,6 +79,9 @@ TestCase {
 		id: stateManagerComp
 
 		QtObject {
+			property bool canViewContracts: true
+			property bool canViewOrganizationGroups: true
+			property bool canChangeOrganizationGroups: true
 			property bool canEditContracts: true
 			property bool canApproveContracts: true
 			property bool canSignContracts: true
@@ -75,17 +100,105 @@ TestCase {
 		}
 	}
 
+	Component {
+		id: attachmentSaveComp
+
+		QtObject {
+			property string dataStr
+			property string fileExt
+			property string currentFile
+			property var nameFilters
+			property var mimeTypes
+
+			function open(){ testCase.attachmentSaves.push([currentFile, dataStr]) }
+			function close(){ testCase.attachmentClosures.push([currentFile, dataStr]) }
+		}
+	}
+
 	function init(){
+		testCase.attachmentSaves = []
+		testCase.attachmentClosures = []
 		failOnWarning(/ReferenceError|TypeError/)
 	}
 
-	function createView(client, contractId){
+	function createView(client, contractId, stateValues){
 		let view = createTemporaryObject(viewComp, testCase.parent, {"tenantId": "me", "tenantName": "Me", "contractId": contractId,
-			"contractsApiClient": client, "stateManager": createTemporaryObject(stateManagerComp, testCase)})
+			"contractsApiClient": client, "stateManager": createTemporaryObject(stateManagerComp, testCase, stateValues || {})})
 		verify(view !== null, "The card is created")
 		// The dialog starts the card once its parameters are set
 		view.start()
 		return view
+	}
+
+	function createAttachmentView(client, tenantId, contractId, attachments, privateAttachments){
+		let view = createView(client, contractId)
+		view.__attachmentExportDialogComp = attachmentSaveComp
+		view.tenantId = tenantId
+		view.contract = {"id": contractId, "isReadOnly": false, "attachments": attachments}
+		view.privateInfo = {"attachments": privateAttachments || []}
+		return view
+	}
+
+	function attachmentPayload(fileName, data){
+		return {"fileName": fileName, "mimeType": "text/plain", "data": data}
+	}
+
+	function test_overlappingAttachmentRepliesStayWithTheirCardAndLatestClick(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let first = createAttachmentView(client, "one", "c1", [{"attachmentId": "old"}, {"attachmentId": "new"}])
+		let second = createAttachmentView(client, "two", "c2", [{"attachmentId": "peer"}])
+		first.downloadDocument("old")
+		second.downloadDocument("peer")
+		first.downloadDocument("new")
+		compare(client.attachmentRequests.map(function(request){ return request.query }),
+			[["one", "c1", "old"], ["two", "c2", "peer"], ["one", "c1", "new"]])
+
+		client.attachmentRequests[1].callback(attachmentPayload("peer.txt", "cGVlcg=="), "")
+		compare(testCase.attachmentSaves, [["peer.txt", "cGVlcg=="]])
+		compare(first.__attachmentExportDialog, null)
+		verify(second.__attachmentExportDialog !== null)
+		client.attachmentRequests[0].callback(attachmentPayload("old.txt", "b2xk"), "")
+		compare(testCase.attachmentSaves.length, 1)
+		client.attachmentRequests[2].callback(attachmentPayload("new.txt", "bmV3"), "")
+		compare(testCase.attachmentSaves, [["peer.txt", "cGVlcg=="], ["new.txt", "bmV3"]])
+	}
+
+	function test_roleLossDiscardsPendingAttachmentAndClearsAnOpenSaveDialog(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let view = createAttachmentView(client, "me", "c1", [], [{"attachmentId": "manual", "isInternal": true}])
+		view.downloadDocument("manual")
+		client.attachmentRequests[0].callback(attachmentPayload("manual.txt", "bWFudWFs"), "")
+		compare(testCase.attachmentSaves.length, 1)
+		view.stateManager.canViewContracts = false
+		compare(view.__attachmentExportDialog, null)
+		compare(testCase.attachmentClosures, [["manual.txt", ""]])
+
+		view.stateManager.canViewContracts = true
+		view.contract = {"id": "c1", "attachments": []}
+		view.privateInfo = {"attachments": [{"attachmentId": "manual", "isInternal": true}]}
+		view.downloadDocument("manual")
+		compare(client.attachmentRequests.length, 2)
+		view.stateManager.canViewContracts = false
+		client.attachmentRequests[1].callback(attachmentPayload("late.txt", "bGF0ZQ=="), "")
+		compare(testCase.attachmentSaves.length, 1)
+		compare(view.__attachmentExportDialog, null)
+		view.downloadDocument("manual")
+		compare(client.attachmentRequests.length, 2, "The restricted card does not request the old private attachment")
+	}
+
+	function test_attachmentResponseCannotCrossTenantChangesOrRemovedFiles(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let view = createAttachmentView(client, "one", "c1", [{"attachmentId": "file"}])
+		view.downloadDocument("file")
+		view.tenantId = "two"
+		view.tenantId = "one"
+		client.attachmentRequests[0].callback(attachmentPayload("old-tenant.txt", "b2xk"), "")
+		compare(testCase.attachmentSaves.length, 0)
+
+		view.downloadDocument("file")
+		view.contract = {"id": "c1", "isReadOnly": false, "attachments": []}
+		client.attachmentRequests[1].callback(attachmentPayload("removed.txt", "b2xk"), "")
+		compare(testCase.attachmentSaves.length, 0)
 	}
 
 	// A new draft has the organization as its party, and every added party is linked with every other one
@@ -147,9 +260,205 @@ TestCase {
 		let draft = view.__buildDraft()
 		compare(draft.parties.length, 2)
 		compare(draft.parties[1].roleId, "customer")
-		compare(Object.keys(draft.parties[1]).sort(), ["roleId", "tenantId"])
+		compare(Object.keys(draft.parties[1]).sort(), ["kind", "roleId", "tenantId"])
+		compare(draft.parties[1].kind, "Organization")
 		compare(draft.links.length, 1)
 		verify(!("signOrder" in draft) && !("signDeadline" in draft), "The draft has no signing order and no deadline")
+	}
+
+	// The groups of the organization make the contract internal: no partner, no links of the card, the acceptance of the users
+	function test_groupsMakeAnInternalContract(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let view = createView(client, "")
+
+		verify(!view.isInternal)
+		view.setGroupParties(["g1", "g2"], {"g1": "Sales"})
+		verify(view.isInternal)
+		verify(!view.hasPartners)
+		compare(view.parties.length, 3)
+		compare(view.parties[1].tenantName, "Sales")
+		compare(view.parties[2].tenantName, "g2", "A group without a known name shows its id")
+		compare(view.links.length, 0, "The server links the organization with its groups")
+
+		let draft = view.__buildDraft()
+		compare(draft.parties[0].kind, "Organization")
+		compare(draft.parties[1].kind, "Group")
+		compare(draft.personalAcceptanceRequired, true)
+		compare(draft.transitionPeriodDays, 30)
+
+		view.setGroupParties(["g2"], {})
+		compare(view.groupPartyIds(), ["g2"])
+		view.setGroupParties([], {})
+		verify(!view.isInternal)
+		compare(view.parties.length, 1)
+	}
+
+	// The groups get permissions from a user who may change them; the answers of the users follow the rights that come late
+	function test_theGroupsNeedTheRightToChangeThem(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let view = createView(client, "c1", {"canChangeOrganizationGroups": false, "canViewOrganizationGroups": false})
+		tryCompare(client, "contractReads", 1)
+
+		client.contract = {"id": "c1", "name": "Rules", "initiatorTenantId": "me", "state": "Active", "revision": 2,
+			"isInternal": true, "personalAcceptanceRequired": true, "signedAt": "2027-01-01T00:00:00Z",
+			"parties": [{"tenantId": "me", "tenantName": "Me", "state": "Signed"},
+				{"tenantId": "g1", "tenantName": "Sales", "kind": "Group", "state": "Signed"}],
+			"links": [{"linkId": "l1", "tenantAId": "me", "tenantBId": "g1", "isInForce": true}]}
+		client.deliverContract()
+
+		verify(!view.canChangeOwnPermissions, "Without the right to change the groups nothing is given or taken back")
+		compare(view.linkedPartners().length, 0)
+		verify(!view.canViewMembers)
+
+		view.stateManager.canChangeOrganizationGroups = true
+		view.stateManager.canViewOrganizationGroups = true
+		verify(view.canChangeOwnPermissions)
+		compare(view.linkedPartners().length, 1)
+		compare(view.linkedPartners()[0].isGroup, true)
+		verify(view.canViewMembers, "The rights coming after the contract show the answers of the users")
+		verify(view.nextStepText().indexOf("accept") >= 0)
+	}
+
+	function test_contractMembersFetchesAPageAndKeepsTheGlobalUnansweredCount(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let editor = {"contractsApiClient": client, "tenantId": "t1", "contract": {"id": "c1", "personalAcceptanceRequired": true},
+			"canEdit": true, "isConcluded": true, "canViewMembers": true}
+		let page = createTemporaryObject(membersPageComp, testCase, {"editor": editor})
+		verify(page)
+		page.updateGui()
+		compare(client.memberQuery, ["t1", "c1", 0, 50])
+		client.memberRequests[0].callback({"members": [{"userId": "u1", "state": "Accepted"}],
+			"memberCount": 51, "acceptedCount": 50, "unansweredCount": 1}, "")
+		compare(page.memberRows.length, 1)
+		verify(page.__canRemind)
+	}
+
+	function test_contractMemberReadsIgnoreOldContractAndOrganization(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		function editor(tenant, contract){
+			return {"contractsApiClient": client, "tenantId": tenant, "contract": {"id": contract}, "canViewMembers": true}
+		}
+		let page = createTemporaryObject(membersPageComp, testCase, {"editor": editor("tenantA", "contractA")})
+		verify(page)
+		page.updateGui()
+		compare(client.memberRequests.length, 1)
+		let a = client.memberRequests[0].callback
+		page.editor = editor("tenantB", "contractB")
+		page.updateGui()
+		compare(client.memberRequests.length, 2)
+		let b = client.memberRequests[1].callback
+		a({"members": [{"userId": "old"}], "memberCount": 90}, "")
+		verify(page.__loading, "The old result must not settle the current request")
+		compare(page.memberRows.length, 0)
+		b({"members": [{"userId": "current"}], "memberCount": 1}, "")
+		compare(page.memberRows[0].id, "current")
+		compare(page.__memberCount, 1)
+		page.editor = {"contractsApiClient": client, "tenantId": "tenantB", "contract": {"id": "contractB"}, "canViewMembers": false}
+		b({"members": [{"userId": "old"}], "memberCount": 90}, "")
+		compare(page.memberRows.length, 0, "Loss of access invalidates a late result and clears the roster")
+		compare(page.__memberCount, 0)
+	}
+
+	function test_roleLossClearsManagementPagesAndIgnoresPendingReads(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let view = createView(client, "c1")
+		tryCompare(client, "contractReads", 1)
+		let contract = {"id": "c1", "name": "Rules", "initiatorTenantId": "me", "state": "Active",
+			"isInternal": true, "parties": [{"tenantId": "me"}, {"tenantId": "g1", "kind": "Group"}]}
+		let adminReply = client.contractReply
+		let adminJournal = client.eventReply
+		adminReply({"contract": contract, "privateInfo": {"notes": "management only"}}, "")
+		adminJournal({"events": [{"eventType": "Signed"}]}, "")
+		let pages = findChild(view, "contractPages")
+		verify(pages !== null)
+		verify(pages.getIndexById("Members") >= 0)
+		verify(pages.getIndexById("Responsible") >= 0)
+		verify(pages.getIndexById("Journal") >= 0)
+		pages.activatePage(pages.getIndexById("Members"))
+		view.stateManager.canViewOrganizationGroups = false
+		tryCompare(pages, "currentIndex", 0)
+		compare(pages.getIndexById("Members"), -1)
+		verify(pages.getIndexById("Journal") >= 0, "Groups/View is not needed to read the journal")
+
+		view.stateManager.canViewContracts = false
+		verify(view.isMemberView)
+		for (let pageId of ["Members", "SharedDocuments", "Responsible", "Journal", "Links", "References"])
+			compare(pages.getIndexById(pageId), -1)
+		compare(view.privateInfo, null)
+		compare(view.events.length, 0)
+		adminReply({"contract": contract, "privateInfo": {"notes": "late"}}, "")
+		adminJournal({"events": [{"eventType": "Signed"}]}, "")
+		compare(view.contract, null)
+		compare(view.privateInfo, null)
+		compare(view.events.length, 0)
+
+		tryCompare(client, "contractReads", 2)
+		contract.isReadOnly = true
+		contract.memberState = "Pending"
+		client.contractReply({"contract": contract}, "")
+		compare(view.memberState, "Pending")
+		verify(pages.getIndexById("Permissions") >= 0)
+		verify(pages.getIndexById("Documents") >= 0)
+		compare(client.eventReads, 1)
+	}
+
+	function test_contractNotificationRoutesAndUnsavedDocuments(){
+		let type = "TestTenantContract"
+		NotificationTypeRegistry.registerRoute(type, "Tenants/Contract/{organization}/{id}", "Tenants/Contract/{id}")
+		let item = {"id": "test-notification", "subjectTypeId": type, "subjectId": "c1", "arguments": []}
+		compare(NotificationTypeRegistry.getRoute(item), "Tenants/Contract/c1")
+		item.arguments = [{"id": "organization", "objectId": "other-test-tenant"}]
+		compare(NotificationTypeRegistry.getRoute(item), "Tenants/Contract/other-test-tenant/c1")
+
+		let service = {
+			"getOpenedDocumentIds": function(){ return ["draft"] },
+			"documentIsDirty": function(id){ return id === "draft" }
+		}
+		verify(MainDocumentService.registerDocumentService("test-contract-switch", service))
+		try {
+			verify(MainDocumentService.hasUnsavedDocuments(service))
+			verify(!AuthorizationController.canSwitchTenantImplicitly(MainDocumentService.dirtyDocumentsExists()))
+			let veto = function(request){ request.blocked = true }
+			AuthorizationController.checkImplicitTenantSwitch.connect(veto)
+			try {
+				verify(!AuthorizationController.canSwitchTenantImplicitly(false), "Unregistered editors can also veto navigation")
+			} finally {
+				AuthorizationController.checkImplicitTenantSwitch.disconnect(veto)
+			}
+			verify(AuthorizationController.canSwitchTenantImplicitly(false))
+			let spy = Qt.createQmlObject('import QtTest 1.12; SignalSpy {}', testCase)
+			spy.target = NotificationCenter
+			spy.signalName = "notificationOpened"
+			NotificationCenter.open(item)
+			compare(spy.count, 0)
+			spy.destroy()
+		}
+		finally {
+			MainDocumentService.unregisterDocumentService(service)
+		}
+	}
+
+	// A member without the right to see the contracts reads the terms and answers them for itself
+	function test_aMemberAnswersTheTerms(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let view = createView(client, "c1", {"canViewContracts": false})
+		tryCompare(client, "contractReads", 1)
+		compare(client.eventReads, 0, "A member does not read the journal of the organization")
+
+		client.contract = {"id": "c1", "name": "Rules", "initiatorTenantId": "me", "state": "Active", "revision": 2, "isReadOnly": true,
+			"isInternal": true, "personalAcceptanceRequired": true, "memberState": "Pending", "signedAt": "2027-01-01T00:00:00Z",
+			"parties": [{"tenantId": "me", "tenantName": "Me", "state": "Signed"},
+				{"tenantId": "g1", "tenantName": "Sales", "kind": "Group", "state": "Signed"}]}
+		client.deliverContract()
+
+		verify(view.isMemberView)
+		verify(!view.isEditable)
+		verify(!view.canViewMembers)
+		verify(view.nextStepText().indexOf("accept") >= 0)
+
+		view.answerTerms(true, "")
+		compare(client.lastCommand, "AnswerContract")
+		compare(client.lastAnswer.isAccepted, true)
 	}
 
 	// A party other than the initiator reads the terms; its steps follow its state
@@ -163,7 +472,7 @@ TestCase {
 			"parties": [{"tenantId": "other", "tenantName": "Other", "state": "Reviewing"},
 				{"tenantId": "me", "tenantName": "Me", "state": "Reviewing"}],
 			"links": [{"linkId": "l1", "tenantAId": "other", "tenantBId": "me", "isInForce": false}]}
-		client.contractReceived("c1")
+		client.deliverContract()
 
 		verify(!view.isNew)
 		verify(!view.isInitiator)
@@ -189,7 +498,7 @@ TestCase {
 				{"tenantId": "b", "tenantName": "B", "state": "Reviewing", "roleId": "customer"}],
 			"links": [{"linkId": "l1", "tenantAId": "me", "tenantBId": "a", "roleAId": "supplier", "roleBId": "partner"},
 				{"linkId": "l2", "tenantAId": "b", "tenantBId": "me", "roleAId": "subscriber", "roleBId": "supplier"}]}
-		client.contractReceived("c1")
+		client.deliverContract()
 
 		let partners = view.linkedPartners()
 		compare(partners.length, 2)
@@ -210,8 +519,9 @@ TestCase {
 
 	function loadEditable(client, revision){
 		let view = createView(client, "c1")
+		tryCompare(client, "contractReads", 1)
 		client.contract = testCase.editableContract(revision)
-		client.contractReceived("c1")
+		client.deliverContract()
 		wait(50)
 		tryCompare(client, "contractReads", 1)
 		verify(view.isEditable)
@@ -222,11 +532,12 @@ TestCase {
 	function test_aForeignProductContractIsReadOnly(){
 		let client = createTemporaryObject(contractsClientComp, testCase)
 		let view = createView(client, "c1")
+		tryCompare(client, "contractReads", 1)
 		let contract = testCase.editableContract(1)
 		contract.productId = "OtherProduct"
 		contract.isReadOnly = true
 		client.contract = contract
-		client.contractReceived("c1")
+		client.deliverContract()
 		verify(!view.canEdit)
 		verify(!view.canApprove)
 		verify(!view.canSign)
@@ -243,14 +554,12 @@ TestCase {
 		let page = createTemporaryObject(component, testCase, {"contractsApiClient": client})
 		verify(page !== null)
 
-		client.contracts = [{"id": "c1", "productId": "ProLife", "name": "Own"}]
-		client.contractsReceived()
+		page.__showContracts([{"id": "c1", "productId": "ProLife", "name": "Own"}], [])
 		verify(!page.hasOtherProducts)
 		compare(page.columnIds.indexOf("productId"), -1)
 		compare(page.columnIds.length, page.columnNames.length)
 
-		client.contracts = [{"id": "c1", "productId": "Puma", "name": "Own"}, {"id": "c2", "productId": "ProLife", "name": "Other", "isReadOnly": true}]
-		client.contractsReceived()
+		page.__showContracts([{"id": "c1", "productId": "Puma", "name": "Own"}, {"id": "c2", "productId": "ProLife", "name": "Other", "isReadOnly": true}], [])
 		verify(page.hasOtherProducts)
 		compare(page.columnIds.indexOf("productId"), 2)
 		compare(page.columnNames[2], "Product")
@@ -287,7 +596,7 @@ TestCase {
 		let approved = testCase.editableContract(3)
 		approved.parties[1].state = "Approved"
 		client.contract = approved
-		client.contractReceived("c1")
+		client.deliverContract()
 
 		compare(view.contractParty("a").state, "Approved")
 		compare(view.parties.length, 3, "The edits stay")
@@ -326,7 +635,7 @@ TestCase {
 		tryCompare(view, "isDirty", true)
 
 		client.contract = testCase.editableContract(4)
-		client.contractReceived("c1")
+		client.deliverContract()
 		verify(view.hasConflict)
 		verify(!view.canSave)
 		compare(view.parties.length, 3, "The edits are not dropped silently")
@@ -346,7 +655,7 @@ TestCase {
 		let renamed = testCase.editableContract(4)
 		renamed.name = "Supply 2"
 		client.contract = renamed
-		client.contractReceived("c1")
+		client.deliverContract()
 		compare(view.draft.name, "Supply 2")
 		wait(50)
 		verify(!view.isDirty)
@@ -358,7 +667,8 @@ TestCase {
 		let view = createView(client, "c1")
 
 		client.contract = {"id": "c2", "name": "Other", "initiatorTenantId": "me", "state": "Draft", "parties": []}
-		client.contractReceived("c2")
+		tryCompare(client, "contractReads", 1)
+		client.deliverContract()
 
 		verify(view.contract === null)
 	}

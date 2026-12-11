@@ -47,6 +47,8 @@ private slots:
 	// Recipients of a party
 	void testSelectRecipients_data();
 	void testSelectRecipients();
+	void testGroupOfferRetryAfterRosterFailure();
+	void testGroupOfferRetryOnlyKeepsFailedCurrentRecipients();
 };
 
 

@@ -6,6 +6,7 @@ import com.imtcore.imtqml 1.0
 import imtcontrols 1.0
 import imtgui 1.0
 import imtauthgui 1.0
+import imtdocgui 1.0
 
 /**
  * NotificationCenter
@@ -239,14 +240,27 @@ QtObject {
 
 	// Mark read and go to the object of the notification
 	function open(item){
-		root.markRead(item.id)
-
 		var route = NotificationTypeRegistry.getRoute(item)
-		if (route !== ""){
-			NavigationController.navigate(route, {
-				"contextId": item.subjectId,
-				"contextTypeId": item.subjectTypeId
-			})
+		var params = {
+			"contextId": item.subjectId,
+			"contextTypeId": item.subjectTypeId
+		}
+		// An object of another organization of the user ("organization" argument): the session switches to it,
+		// its pages open the object
+		var tenantId = NotificationTypeRegistry.getArgumentObjectId(item, "organization")
+		var switchesTenant = route !== "" && tenantId !== "" && tenantId !== AuthorizationController.getTenantId()
+		if (switchesTenant && !AuthorizationController.canSwitchTenantImplicitly(MainDocumentService.dirtyDocumentsExists())){
+			PopupManager.addWarningMessage(qsTr("Save or close your edited documents before opening a notification in another organization."), true)
+			return
+		}
+
+		root.markRead(item.id)
+		if (switchesTenant){
+			NavigationController.setPendingPath(route, params)
+			AuthorizationController.selectTenant(tenantId)
+		}
+		else if (route !== ""){
+			NavigationController.navigate(route, params)
 		}
 
 		root.notificationOpened(item)
@@ -417,6 +431,10 @@ QtObject {
 
 		function onLoggedOut(){
 			root.stop()
+		}
+
+		function onTenantSelectionFailed(error){
+			NavigationController.cancelPendingPath()
 		}
 
 		// The inbox and the subscription belong to the tenant of the session

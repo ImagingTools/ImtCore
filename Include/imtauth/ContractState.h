@@ -2,6 +2,9 @@
 #pragma once
 
 
+// Qt includes
+#include <QtCore/QSet>
+
 // ImtCore includes
 #include <imtauth/IContractInfo.h>
 #include <imtauth/IContractPartyPrivateInfo.h>
@@ -10,6 +13,9 @@
 
 namespace imtauth
 {
+
+
+class IContractProvider;
 
 
 /**
@@ -75,7 +81,62 @@ int FindContractAllocation(const IContractInfo::Allocations& allocations, const 
 */
 int FindTemplateAllocation(const IContractInfo::Allocations& allocations, const QByteArray& grantorTenantId, const QByteArray& granteeTenantId, const QByteArray& templateRoleId);
 int FindContractAttachment(const IContractInfo::Attachments& attachments, const QByteArray& attachmentId);
+/**
+	The organizations of the parties, without the groups of an internal contract.
+*/
 QByteArrayList GetContractPartyTenantIds(const IContractInfo& contract);
+
+/**
+	The groups of the parties of an internal contract.
+*/
+QByteArrayList GetContractPartyGroupIds(const IContractInfo& contract);
+
+/**
+	An internal contract: the initiator and groups of it.
+*/
+bool IsInternalContract(const IContractInfo& contract);
+
+/// The contract no longer needs or can receive a personal acceptance.
+bool ShouldWithdrawGroupContractOffers(const IContractInfo& contract, const QDateTime& now);
+
+/**
+	What a user of a group party answered to an internal contract.
+*/
+enum ContractMemberAnswer
+{
+	CMA_PENDING = 0,
+	CMA_ACCEPTED,
+	CMA_DECLINED
+};
+
+/**
+	The permissions an internal contract gives now a user who is in the groups, sorted.
+	If personal acceptance is required, the user must accept this contract.
+	\param userGroupIds The groups of the user with their parent groups.
+*/
+QByteArrayList GetMemberPermissions(
+			const IContractInfo& contract,
+			const QSet<QByteArray>& userGroupIds,
+			ContractMemberAnswer answer,
+			const QDateTime& now);
+
+/**
+	What the user answered to an internal contract.
+	\return False when the answer could not be read.
+*/
+bool ReadMemberAnswer(const IContractProvider& provider, const QByteArray& contractId, const QByteArray& userId, ContractMemberAnswer& answer);
+
+/**
+	Read the current group permissions, checking the answer only when personal acceptance is required.
+	\return False with no permissions when a required answer could not be read.
+*/
+bool ReadMemberPermissions(
+			const IContractProvider& provider,
+			const IContractInfo& contract,
+			const QByteArray& userId,
+			const QSet<QByteArray>& userGroupIds,
+			const QDateTime& now,
+			QByteArrayList& permissionIds);
 
 /**
 	A file attached before the contract was concluded: a part of the terms the parties sign.

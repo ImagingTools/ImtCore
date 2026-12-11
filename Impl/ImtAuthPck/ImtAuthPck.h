@@ -69,6 +69,7 @@
 #include <imtauth/CDocumentShareManagerComp.h>
 #include <imtauth/CContractInfoComp.h>
 #include <imtauth/CContractPartyPrivateInfoComp.h>
+#include <imtauth/CContractMemberAcceptanceComp.h>
 #include <imtauth/CContractEventInfoComp.h>
 #include <imtauth/CContractManagerComp.h>
 #include <imtauth/CContractReminderComp.h>
@@ -78,6 +79,7 @@
 #include <imtauth/CSystemPartyRoleComp.h>
 #include <imtauth/CPartyRoleCatalogComp.h>
 #include <imtauth/CPartyRoleTemplateSyncComp.h>
+#include <imtauth/CContractMemberSyncComp.h>
 #include <imtauth/CContractTypeInfoComp.h>
 #include <imtauth/CSystemContractTypeComp.h>
 #include <imtauth/CContractTypeCatalogComp.h>
@@ -206,6 +208,7 @@ typedef icomp::TModelCompWrap<imtauth::CDocumentShareInfoComp> DocumentShareInfo
 typedef icomp::TModelCompWrap<imtauth::CDocumentShareManagerComp> DocumentShareManager;
 typedef icomp::TModelCompWrap<imtauth::CContractInfoComp> ContractInfo;
 typedef icomp::TModelCompWrap<imtauth::CContractPartyPrivateInfoComp> ContractPartyPrivateInfo;
+typedef icomp::TModelCompWrap<imtauth::CContractMemberAcceptanceComp> ContractMemberAcceptance;
 typedef icomp::TModelCompWrap<imtauth::CContractEventInfoComp> ContractEventInfo;
 typedef icomp::TModelCompWrap<imtauth::CContractManagerComp> ContractManager;
 typedef imtauth::CContractReminderComp ContractReminder;
@@ -215,6 +218,7 @@ typedef icomp::TModelCompWrap<imtauth::CPartyRoleInfoComp> PartyRoleInfo;
 typedef icomp::TModelCompWrap<imtauth::CSystemPartyRoleComp> SystemPartyRole;
 typedef icomp::TModelCompWrap<imtauth::CPartyRoleCatalogComp> PartyRoleCatalog;
 typedef imtauth::CPartyRoleTemplateSyncComp PartyRoleTemplateSync;
+typedef imtauth::CContractMemberSyncComp ContractMemberSync;
 typedef icomp::TModelCompWrap<imtauth::CContractTypeInfoComp> ContractTypeInfo;
 typedef icomp::TModelCompWrap<imtauth::CSystemContractTypeComp> SystemContractType;
 typedef icomp::TModelCompWrap<imtauth::CContractTypeCatalogComp> ContractTypeCatalog;

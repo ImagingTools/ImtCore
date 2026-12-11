@@ -264,7 +264,14 @@ public:
 	bool m_hasMembership = false;
 	bool m_isReadFailure = false;
 
-	virtual MembershipIds GetMembershipsByTenant(const QByteArray& /*tenantId*/) const override { return {}; }
+	virtual MembershipIds GetMembershipsByTenant(const QByteArray& /*tenantId*/, bool* isReadPtr) const override
+	{
+		if (isReadPtr != nullptr){
+			*isReadPtr = true;
+		}
+
+		return {};
+	}
 	virtual MembershipIds GetMembershipsByUser(const QByteArray& userId, bool* isReadPtr = nullptr) const override
 	{
 		if (isReadPtr != nullptr){

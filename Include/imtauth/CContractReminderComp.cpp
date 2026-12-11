@@ -60,7 +60,10 @@ void CContractReminderComp::RemindParties()
 	const QDateTime now = QDateTime::currentDateTimeUtc();
 	for (const IContractInfoSharedPtr& contractPtr : contracts){
 		for (const IContractInfo::Party& party : contractPtr->GetParties()){
-			RemindParty(*contractPtr, party, now);
+			// The users of a group are reminded to answer, not to sign
+			if (party.kind == IContractInfo::PK_ORGANIZATION){
+				RemindParty(*contractPtr, party, now);
+			}
 		}
 	}
 }

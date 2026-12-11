@@ -223,6 +223,38 @@ namespace imtservergql
 }
 
 
+/**
+	The complex filter of the request joins the one the access filters (SetAdditionalFilters) may have set before:
+	a parameters set keeps its first parameter. The restriction stays a nested expression, so the OR-logic of the
+	request cannot widen it. False when there is no such filter.
+*/
+static bool MergeIntoAccessFilter(iprm::CParamsSet& filterParams, const imtbase::CComplexCollectionFilter& requestFilter)
+{
+	imtbase::CComplexCollectionFilter* accessFilterPtr = dynamic_cast<imtbase::CComplexCollectionFilter*>(filterParams.GetEditableParameter(QByteArrayLiteral("ComplexFilter")));
+	if (accessFilterPtr == nullptr){
+		return false;
+	}
+
+	const imtbase::IComplexCollectionFilter::FilterExpression accessExpression = accessFilterPtr->GetFilterExpression();
+	const imtbase::IComplexCollectionFilter::FilterExpression& requestExpression = requestFilter.GetFilterExpression();
+
+	imtbase::CComplexCollectionFilter mergedFilter;
+	mergedFilter.CopyFrom(requestFilter);
+	if (!accessExpression.fieldFilters.isEmpty() || !accessExpression.filterExpressions.isEmpty()){
+		imtbase::IComplexCollectionFilter::FilterExpression combinedExpression;
+		combinedExpression.logicalOperation = imtbase::IComplexCollectionFilter::LO_AND;
+		combinedExpression.filterExpressions << accessExpression;
+		if (!requestExpression.fieldFilters.isEmpty() || !requestExpression.filterExpressions.isEmpty()){
+			combinedExpression.filterExpressions << requestExpression;
+		}
+
+		mergedFilter.SetFilterExpression(combinedExpression);
+	}
+
+	return accessFilterPtr->CopyFrom(mergedFilter);
+}
+
+
 // public methods
 
 QMap<int, QByteArray> CObjectCollectionControllerCompBase::GetSupportedCommandIds() const
@@ -3860,7 +3892,9 @@ void CObjectCollectionControllerCompBase::PrepareFilters(
 				ReplaceComplexFilterFields(*complexFilterPtr);
 				SetAdditionalFilters(gqlRequest, *complexFilterPtr);
 
-				filterParams.SetEditableParameter("ComplexFilter", complexFilterPtr.PopPtr(), true);
+				if (!MergeIntoAccessFilter(filterParams, *complexFilterPtr)){
+					filterParams.SetEditableParameter("ComplexFilter", complexFilterPtr.PopPtr(), true);
+				}
 			}
 			else{
 				SendErrorMessage(0, QStringLiteral("Unable to create collection filter from SDL representation"));

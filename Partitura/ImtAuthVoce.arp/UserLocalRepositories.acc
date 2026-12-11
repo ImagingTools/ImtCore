@@ -352,6 +352,24 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
+        <Element Id="SQLiteContractMemberAcceptanceRepository" PackageId="ImtUserAdministrationVoce" ComponentId="ContractMemberAcceptanceSqlRepository">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="DatabaseEngine" Type="Reference" ExportId="DatabaseEngine">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="VersionInfo" Type="Reference" ExportId="VersionInfo">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
         <Element Id="SQLiteContractEventRepository" PackageId="ImtUserAdministrationVoce" ComponentId="ContractEventSqlRepository">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
@@ -463,6 +481,7 @@
         <Component ExportedId="UserRepository" ComponentId="SQLiteUserRepository"/>
         <Component ExportedId="UserSettingsRepository" ComponentId="DatabaseUserSettings/UserSettingsRepository"/>
         <Component ExportedId="SQLiteContractPartyRecordRepository" ComponentId="SQLiteContractPartyRecordRepository"/>
+        <Component ExportedId="SQLiteContractMemberAcceptanceRepository" ComponentId="SQLiteContractMemberAcceptanceRepository"/>
         <Component ExportedId="SQLiteContractEventRepository" ComponentId="SQLiteContractEventRepository"/>
         <Component ExportedId="SQLiteContractPartyRoleRepository" ComponentId="SQLiteContractPartyRoleRepository"/>
         <Component ExportedId="SQLiteContractTypeRepository" ComponentId="SQLiteContractTypeRepository"/>
