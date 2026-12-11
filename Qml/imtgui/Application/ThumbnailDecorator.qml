@@ -60,6 +60,10 @@ Rectangle {
 	function updateModels(){
 		pagesManager.updateModel();
 	}
+
+	function pagesPermissionsChanged(){
+		return pagesManager.pagesPermissions !== pagesManager.currentPermissions();
+	}
 	
 	function onLogout(){
 		clearModels();

@@ -48,13 +48,22 @@ Item {
 		}
 	}
 
+    // The permissions the pages were requested with
+    property string pagesPermissions: "";
+
     function updateModel(){
+        container.pagesPermissions = container.currentPermissions();
         pagesProvider.updateModel();
+    }
+
+    function currentPermissions(){
+        return AuthorizationController.normalizePermissions(AuthorizationController.getPermissions()).join(";");
     }
 
     function clearModels(){
         pagesData.model = 0;
         pagesProvider.clearModel();
+        container.pagesPermissions = "";
     }
 
     property alias modelState: pagesProvider.modelState;
