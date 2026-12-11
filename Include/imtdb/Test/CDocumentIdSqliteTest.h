@@ -40,6 +40,8 @@ private slots:
 	void RestoreByAnInjectedIdKeepsTheOtherDocumentsTest();
 	void RenameOfAQuotedIdTest();
 	void RenameByAnInjectedIdKeepsTheOtherNamesTest();
+	void NameWithAQuoteIsStoredAsItIsTest();
+	void DescriptionWithAQuoteIsStoredAsItIsTest();
 
 private:
 	/**
@@ -53,6 +55,8 @@ private:
 	QSet<QByteArray> GetActiveIds() const;
 
 	QString GetName(const QByteArray& documentId) const;
+	QString GetDescription(const QByteArray& documentId) const;
+	QString GetColumnValue(const QByteArray& documentId, const QByteArray& column) const;
 
 private:
 	std::unique_ptr<CEngines> m_enginesPtr;

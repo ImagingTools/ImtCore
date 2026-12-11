@@ -103,6 +103,25 @@ void CDocumentIdSqliteTest::RenameByAnInjectedIdKeepsTheOtherNamesTest()
 }
 
 
+void CDocumentIdSqliteTest::NameWithAQuoteIsStoredAsItIsTest()
+{
+	QVERIFY(InsertDocument(QByteArrayLiteral("a"), QStringLiteral("Alpha"), QStringLiteral("Active")));
+
+	// Escaped once, by the delegate
+	QVERIFY(m_documentsPtr->SetElementName(QByteArrayLiteral("a"), QStringLiteral("O'Brien;s")));
+	QCOMPARE(GetName(QByteArrayLiteral("a")), QStringLiteral("O'Brien;s"));
+}
+
+
+void CDocumentIdSqliteTest::DescriptionWithAQuoteIsStoredAsItIsTest()
+{
+	QVERIFY(InsertDocument(QByteArrayLiteral("a"), QStringLiteral("Alpha"), QStringLiteral("Active")));
+
+	QVERIFY(m_documentsPtr->SetElementDescription(QByteArrayLiteral("a"), QStringLiteral("O'Brien;s")));
+	QCOMPARE(GetDescription(QByteArrayLiteral("a")), QStringLiteral("O'Brien;s"));
+}
+
+
 // private methods
 
 bool CDocumentIdSqliteTest::InsertDocument(const QByteArray& documentId, const QString& name, const QString& state) const
@@ -149,9 +168,21 @@ QSet<QByteArray> CDocumentIdSqliteTest::GetActiveIds() const
 
 QString CDocumentIdSqliteTest::GetName(const QByteArray& documentId) const
 {
+	return GetColumnValue(documentId, QByteArrayLiteral("Name"));
+}
+
+
+QString CDocumentIdSqliteTest::GetDescription(const QByteArray& documentId) const
+{
+	return GetColumnValue(documentId, QByteArrayLiteral("Description"));
+}
+
+
+QString CDocumentIdSqliteTest::GetColumnValue(const QByteArray& documentId, const QByteArray& column) const
+{
 	QSqlError sqlError;
 	QSqlQuery query = m_enginePtr->ExecSqlQuery(
-				QByteArrayLiteral(R"(SELECT "Name" FROM "Documents" WHERE "DocumentId" = :DocumentId AND "State" = 'Active')"),
+				QByteArrayLiteral(R"(SELECT ")") + column + QByteArrayLiteral(R"(" FROM "Documents" WHERE "DocumentId" = :DocumentId AND "State" = 'Active')"),
 				QVariantMap({{QStringLiteral(":DocumentId"), QString::fromUtf8(documentId)}}),
 				&sqlError);
 	if (sqlError.type() != QSqlError::NoError || !query.next()){
