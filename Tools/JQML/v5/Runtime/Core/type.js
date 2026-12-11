@@ -161,7 +161,37 @@ function defineType(Class, spec = {}){
             })
         } else {
             Object.defineProperty(Class.prototype, name, {
-                get: def.get || (def.kind === 'list' ? function(){
+                get: def.get || (['point', 'size', 'rect'].includes(def.kind) ? function(){
+                    if(this.$pending) engine.flushPending(this, id)
+                    engine.track(this, signal)
+                    if(!this.$geometryViews) this.$geometryViews = new Map()
+                    if(!this.$geometryViews.has(id)){
+                        let owner = this
+                        let fields = def.kind === 'point' ? ['x', 'y'] : def.kind === 'size' ? ['width', 'height'] : ['x', 'y', 'width', 'height']
+                        this.$geometryViews.set(id, new Proxy({}, {
+                            get(target, key){
+                                let value = owner.$v[id]
+                                let result = value && value[key]
+                                return typeof result === 'function' ? result.bind(value) : result
+                            },
+                            set(target, key, value){
+                                if(!fields.includes(key)) return false
+                                let current = owner.$v[id]
+                                let copy = Object.assign(Object.create(Object.getPrototypeOf(current)), current)
+                                copy[key] = Number(value)
+                                owner.$assign(id, copy)
+                                return true
+                            },
+                            has(target, key){ return key in (owner.$v[id] || {}) },
+                            ownKeys(){ return Reflect.ownKeys(owner.$v[id] || {}) },
+                            getOwnPropertyDescriptor(target, key){
+                                let value = owner.$v[id]
+                                if(value && Object.prototype.hasOwnProperty.call(value, key)) return { configurable: true, enumerable: true, value: value[key], writable: true }
+                            },
+                        }))
+                    }
+                    return this.$geometryViews.get(id)
+                } : def.kind === 'list' ? function(){
                     if(this.$pending) engine.flushPending(this, id)
                     engine.track(this, signal)
                     // each object its own empty list

@@ -95,6 +95,14 @@ function liveChildList(owner, cacheKey, filter, accepts){
                 for(let item of items) if(accepts(item)) item.$setParent(owner)
                 return current().length
             }
+            if(['pop', 'shift', 'unshift', 'splice', 'reverse', 'sort'].includes(key)) return (...args) => {
+                let before = current().slice()
+                let after = before.slice()
+                let result = Array.prototype[key].apply(after, args)
+                for(let item of before) if(!after.includes(item) && item.$parent === owner) item.$setParent(null)
+                for(let item of after) if(accepts(item) && item.$parent !== owner) item.$setParent(owner)
+                return result
+            }
             if(typeof key === 'string' && /^(0|[1-9]\d*)$/.test(key)) return children[Number(key)]
             return Reflect.get(children, key, children)
         },
@@ -113,6 +121,16 @@ function liveChildList(owner, cacheKey, filter, accepts){
             if(key === 'length') return true
             if(typeof key === 'string' && /^(0|[1-9]\d*)$/.test(key)) return Number(key) < children.length
             return Reflect.has(children, key)
+        },
+        set(target, key, value){
+            let before = current().slice()
+            let after = before.slice()
+            if(key === 'length') after.length = Number(value)
+            else if(typeof key === 'string' && /^(0|[1-9]\d*)$/.test(key)) after[Number(key)] = value
+            else return false
+            for(let item of before) if(!after.includes(item) && item.$parent === owner) item.$setParent(null)
+            for(let item of after) if(accepts(item) && item.$parent !== owner) item.$setParent(owner)
+            return true
         }
     })
     return owner[cacheKey]

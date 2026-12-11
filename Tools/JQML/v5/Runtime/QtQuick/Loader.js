@@ -165,6 +165,7 @@ class Loader extends Item {
     }
 
     $createItem(component){
+        const generation = this.$loadGeneration
         let item = null
         let previous = engine.beginCreate()
         try {
@@ -172,6 +173,12 @@ class Loader extends Item {
             engine.creatingRoot(item)
         } finally {
             engine.endCreate(previous)
+        }
+        // Component.onCompleted can change source/sourceComponent and synchronously start a
+        // newer load. Do not let this stale item replace the newer result.
+        if(generation !== this.$loadGeneration || this.$f & engine.DESTROYED){
+            if(item && item.$releaseLater) item.$releaseLater(true, true)
+            return
         }
         this.$properties = null
         this.$followItem(item)

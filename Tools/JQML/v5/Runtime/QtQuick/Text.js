@@ -293,6 +293,13 @@ class Text extends Item {
         layout.implicitHeight = styled.implicitHeight
         layout.contentWidth = styled.contentWidth
         layout.lineCount = Math.max(1, styled.lines.filter(line => !line.trailingSynthetic && !line.spacer).length)
+        // QQuickText elides a single StyledText line while preserving the formatted runs.
+        if(this.$v[Text.TEXTFORMAT] === Text.StyledText && this.$v[Text.ELIDE] === ELIDE_RIGHT
+                && this.$v[Text.WRAPMODE] === NOWRAP && width > 0 && styled.contentWidth > width){
+            layout.styledElide = true
+            layout.contentWidth = width
+            layout.truncated = true
+        }
     }
 
     $measureDocument(layout){
@@ -412,14 +419,17 @@ class Text extends Item {
                     inner.style.whiteSpace = 'normal'
                     inner.style.width = (this.$explicit & 1 ? Math.max(0, this.$v[Item.WIDTH] - layout.left - layout.right) : layout.contentWidth) + 'px'
                     inner.style.height = layout.naturalHeight + 'px'
+                    inner.style.overflow = layout.styledElide ? 'hidden' : ''
                     require('./StyledTextView').render(inner, layout.styled, this.$font(), v[Text.COLOR], v[Text.LINKCOLOR], {
                         resolveUrl: name => this.$resolveRichUrl(name),
                         onImageLoad: (name, image) => this.$richImageLoaded(name, image, layout),
+                        ellipsis: layout.styledElide ? { width: require('./TextDocument/TextMetrics').textMetrics(ELLIPSIS, this.$font()).advance } : null,
                     })
                 } else {
                     inner.style.position = ''
                     inner.style.width = ''
                     inner.style.height = ''
+                    inner.style.overflow = ''
                     inner.style.whiteSpace = 'pre'
                     inner.textContent = layout.lines.join('\n')
                 }

@@ -262,7 +262,7 @@ class Map extends Item {
                     if(item instanceof MapPolygon){
                         context.closePath()
                         this.$fillAndStroke(context, item)
-                    } else if(item.line.$valid){
+                    } else if(item.line.$valid && item.line.width > 0){
                         context.lineWidth = item.line.width
                         context.strokeStyle = toCss(item.line.color)
                         context.stroke()
@@ -276,7 +276,7 @@ class Map extends Item {
     $fillAndStroke(context, item){
         context.fillStyle = toCss(item.color)
         context.fill()
-        if(item.border.$valid){
+        if(item.border.$valid && item.border.width > 0){
             context.lineWidth = item.border.width
             context.strokeStyle = toCss(item.border.color)
             context.stroke()
@@ -493,6 +493,12 @@ defineType(Map, { props: {
 } })
 
 class MapObject extends Item {
+    $parentChanged(old, parent){
+        super.$parentChanged(old, parent)
+        if(old instanceof Map) engine.markDirty(old, 32)
+        if(parent instanceof Map) engine.markDirty(parent, 32)
+    }
+
     $write(id, value){
         if(this.$coordinateProperty(id)){
             value = asCoordinate(value)

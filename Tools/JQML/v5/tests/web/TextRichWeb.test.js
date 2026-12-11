@@ -55,6 +55,16 @@ test('StyledText ignores CSS and blocks unsupported by Qt Quick, while keeping i
     assert.equal(await p.evaluate(()=>window.__root.activated),'item:7')
     assert.deepEqual(p.errors,[])
 })
+test('StyledText ElideRight clips formatted runs and places an ellipsis inside the width', { skip }, async () => {
+    let p=await b.open(`import QtQuick
+Item { Text { id: label; width:60; textFormat:Text.StyledText; elide:Text.ElideRight; text:"<b>one two three four</b>" } }`)
+    let state=await p.evaluate(()=>{
+        let t=window.__root.children[0], spans=[...t.$text.querySelectorAll('span')]
+        return { truncated:t.truncated, width:t.contentWidth, text:spans.map(s=>s.textContent).join(''), ellipsis:spans.some(s=>s.textContent==='…'), bold:spans[0]?.style.fontWeight }
+    })
+    assert.deepEqual(state,{truncated:true,width:60,text:'one two…',ellipsis:true,bold:'700'})
+    assert.deepEqual(p.errors,[])
+})
 test('RichText images and tables render; changing to plain and back discards the old document', { skip }, async () => {
     let source = '<table border="1"><tr><td>A</td><td>B</td></tr></table><p><img width="32" height="24" src="data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2732%27%20height=%2724%27%3E%3Crect%20width=%2732%27%20height=%2724%27%20fill=%27red%27/%3E%3C/svg%3E"></p>'
     let p=await b.open(qml(source))

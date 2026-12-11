@@ -159,3 +159,39 @@ test('OSM attribution is visible by default and respects copyrightsVisible', { s
         await credit.waitFor({state:'visible'})
     } finally { await browser.close(); compiled.dispose() }
 })
+
+test('removing a map shape repaints the canvas and a zero-width line is invisible', { skip: SKIP }, async () => {
+    const source = `import QtQuick
+import QtLocation
+import QtPositioning
+Map {
+    id: map; width:300; height:200
+    center: QtPositioning.coordinate(51.5073, -0.1277); zoomLevel:8
+    MapPolyline { id: shape; path:[QtPositioning.coordinate(51.5073,-0.2), QtPositioning.coordinate(51.5073,0)]; line.color:"red"; line.width:3 }
+}`
+    const compiled = compilePage({ 'Main.qml': source })
+    const browser = await playwright().chromium.launch()
+    try {
+        const page = await browser.newPage({ viewport: { width:300, height:200 } })
+        await page.goto(compiled.url)
+        await page.waitForFunction(() => window.__root && document.querySelector('canvas')?.width > 0)
+        const state = await page.evaluate(async () => {
+            const map = window.__root, shape = map.mapItems[0], canvas = map.$canvas
+            const pixel = () => Array.from(canvas.getContext('2d').getImageData(150,100,1,1).data)
+            await new Promise(resolve => setTimeout(resolve, 30))
+            const drawn = pixel()
+            shape.line.width = 0
+            await new Promise(resolve => setTimeout(resolve, 30))
+            const zeroWidth = pixel()
+            shape.line.width = 3
+            await new Promise(resolve => setTimeout(resolve, 30))
+            map.removeMapItem(shape)
+            await new Promise(resolve => setTimeout(resolve, 30))
+            return { drawn, zeroWidth, removed: pixel(), count: map.mapItems.length }
+        })
+        assert.ok(state.drawn[0] > 200 && state.drawn[1] < 40, 'the nonzero line is drawn')
+        assert.deepEqual(state.zeroWidth, [229,227,223,255])
+        assert.deepEqual(state.removed, [229,227,223,255])
+        assert.equal(state.count, 0)
+    } finally { await browser.close(); compiled.dispose() }
+})
