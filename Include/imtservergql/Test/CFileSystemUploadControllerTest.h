@@ -8,7 +8,7 @@
 
 // ImtCore includes
 #include <imtfile/IFileSystemFolderCreator.h>
-#include <imtfile/IFileUploadManager.h>
+#include <imtrest/IFileUploadManager.h>
 #include <imtservergql/CFileSystemUploadControllerComp.h>
 #include <imtgql/CGqlRequest.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/FileSystemUpload.h>
@@ -38,7 +38,7 @@ public:
 };
 
 
-class CMockUploadManager: virtual public imtfile::IFileUploadManager
+class CMockUploadManager: virtual public imtrest::IFileUploadManager
 {
 public:
 	// The answer to every operation
@@ -102,7 +102,7 @@ public:
 		m_creatorPtr = creatorPtr;
 	}
 
-	void SetUploadManager(imtfile::IFileUploadManager* managerPtr)
+	void SetUploadManager(imtrest::IFileUploadManager* managerPtr)
 	{
 		m_managerPtr = managerPtr;
 	}
@@ -126,14 +126,14 @@ protected:
 		return m_creatorPtr;
 	}
 
-	virtual imtfile::IFileUploadManager* GetUploadManager() const override
+	virtual imtrest::IFileUploadManager* GetUploadManager() const override
 	{
 		return m_managerPtr;
 	}
 
 private:
 	imtfile::IFileSystemFolderCreator* m_creatorPtr = nullptr;
-	imtfile::IFileUploadManager* m_managerPtr = nullptr;
+	imtrest::IFileUploadManager* m_managerPtr = nullptr;
 };
 
 

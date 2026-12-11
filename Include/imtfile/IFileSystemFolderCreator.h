@@ -16,10 +16,10 @@ namespace imtfile
 /**
 	Interface for creating the folders of a file system, addressed by the paths of IFileSystemStructureProvider.
 	A folder is an entry of the type IFileSystemStructureProvider::FileSystemEntry::Type::Dir. It has no content, so it is created in
-	one call. A file has content: it is written through IFileUploadManager, in two stages, and the content goes to an upload resource.
+	one call. A file has content: it is written through imtrest::IFileUploadManager, in two stages, and the content goes to an upload resource.
 	Links and drives are not created through these interfaces.
 	Separate from IFileSystemStructureProvider: that one only reads, and not every source can be written. Separate from
-	IFileUploadManager: a source can create folders without having an upload resource.
+	imtrest::IFileUploadManager: a source can create folders without having an upload resource.
 */
 class IFileSystemFolderCreator: virtual public istd::IPolymorphic
 {

@@ -3,8 +3,8 @@
 
 
 // ImtCore includes
-#include <imtfile/IFileUploadStateListener.h>
-#include <imtfile/IFileUploadStateNotifier.h>
+#include <imtrest/IFileUploadStateListener.h>
+#include <imtrest/IFileUploadStateNotifier.h>
 #include <imtservergql/CGqlWatchPublisherCompBase.h>
 
 
@@ -20,7 +20,7 @@ namespace imtservergql
 */
 class CFileSystemUploadPublisherComp:
 			public CGqlWatchPublisherCompBase,
-			virtual public imtfile::IFileUploadStateListener
+			virtual public imtrest::IFileUploadStateListener
 {
 public:
 	typedef CGqlWatchPublisherCompBase BaseClass;
@@ -36,11 +36,11 @@ public:
 				const imtrest::IRequest& networkRequest,
 				QString& errorMessage) override;
 
-	// reimplemented (imtfile::IFileUploadStateListener)
+	// reimplemented (imtrest::IFileUploadStateListener)
 	virtual void OnFileUploadStateChanged(
 				const QByteArray& watchId,
 				const QByteArray& uploadId,
-				imtfile::IFileUploadManager::UploadState state,
+				imtrest::IFileUploadManager::UploadState state,
 				const QString& message) override;
 
 protected:
@@ -49,7 +49,7 @@ protected:
 	virtual void RemoveWatch(const QByteArray& watchId) override;
 
 private:
-	I_REF(imtfile::IFileUploadStateNotifier, m_stateNotifierCompPtr);
+	I_REF(imtrest::IFileUploadStateNotifier, m_stateNotifierCompPtr);
 };
 
 

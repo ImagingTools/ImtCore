@@ -31,10 +31,10 @@ namespace
 {
 
 
-using Status = imtfile::IFileUploadManager::Status;
-using UploadState = imtfile::IFileUploadManager::UploadState;
-using UploadDescriptor = imtfile::IFileUploadManager::UploadDescriptor;
-using UploadRequest = imtfile::IFileUploadManager::UploadRequest;
+using Status = imtrest::IFileUploadManager::Status;
+using UploadState = imtrest::IFileUploadManager::UploadState;
+using UploadDescriptor = imtrest::IFileUploadManager::UploadDescriptor;
+using UploadRequest = imtrest::IFileUploadManager::UploadRequest;
 using Headers = QList<QPair<QByteArray, QByteArray>>;
 
 
@@ -288,7 +288,7 @@ public:
 	};
 
 	CUploadSession(
-				imtfile::IFileUploadManager& manager,
+				imtrest::IFileUploadManager& manager,
 				const Settings& settings,
 				QFile& file,
 				UploadDescriptor& upload,
@@ -612,7 +612,7 @@ private:
 			return Step::Failed;
 		}
 
-		imtfile::IFileUploadManager::UploadTarget target;
+		imtrest::IFileUploadManager::UploadTarget target;
 		QString message;
 		const Status status = m_manager.RenewUploadTicket(m_upload.uploadId, target, message);
 		if (status == Status::Ok && !target.url.isEmpty()){
@@ -645,7 +645,7 @@ private:
 	*/
 	Step CheckUploadState(const QString& openUploadError)
 	{
-		imtfile::IFileUploadManager::UploadStatus uploadStatus;
+		imtrest::IFileUploadManager::UploadStatus uploadStatus;
 		QString message;
 		const Status status = m_manager.GetUploadStatus(m_upload.uploadId, uploadStatus, message);
 		if (status == Status::NotFound || status == Status::UploadExpired){
@@ -696,7 +696,7 @@ private:
 
 			pollMs = qMin(pollMs * 2, s_maxCommitPollMs);
 
-			imtfile::IFileUploadManager::UploadStatus uploadStatus;
+			imtrest::IFileUploadManager::UploadStatus uploadStatus;
 			QString message;
 			const Status status = m_manager.GetUploadStatus(m_upload.uploadId, uploadStatus, message);
 			if (status == Status::NotFound || status == Status::UploadExpired){
@@ -835,7 +835,7 @@ private:
 	}
 
 private:
-	imtfile::IFileUploadManager& m_manager;
+	imtrest::IFileUploadManager& m_manager;
 	const Settings& m_settings;
 	QFile& m_file;
 	const qint64 m_fileSize;
@@ -855,7 +855,7 @@ private:
 
 // public methods
 
-CFileUploader::CFileUploader(imtfile::IFileUploadManager& uploadManager)
+CFileUploader::CFileUploader(imtrest::IFileUploadManager& uploadManager)
 	:m_uploadManager(uploadManager)
 {
 }

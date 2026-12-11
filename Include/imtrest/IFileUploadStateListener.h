@@ -10,10 +10,10 @@
 #include <istd/IPolymorphic.h>
 
 // ImtCore includes
-#include <imtfile/IFileUploadManager.h>
+#include <imtrest/IFileUploadManager.h>
 
 
-namespace imtfile
+namespace imtrest
 {
 
 
@@ -38,4 +38,4 @@ public:
 };
 
 
-} // namespace imtfile
+} // namespace imtrest

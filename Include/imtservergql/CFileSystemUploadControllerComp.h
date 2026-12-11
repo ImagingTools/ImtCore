@@ -4,7 +4,7 @@
 
 // ImtCore includes
 #include <imtfile/IFileSystemFolderCreator.h>
-#include <imtfile/IFileUploadManager.h>
+#include <imtrest/IFileUploadManager.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/FileSystemUpload_fwd.h>
 
 
@@ -55,11 +55,11 @@ protected:
 
 	// Hooks for unit tests (default: component references).
 	virtual imtfile::IFileSystemFolderCreator* GetFolderCreator() const;
-	virtual imtfile::IFileUploadManager* GetUploadManager() const;
+	virtual imtrest::IFileUploadManager* GetUploadManager() const;
 
 protected:
 	I_REF(imtfile::IFileSystemFolderCreator, m_folderCreatorCompPtr);
-	I_REF(imtfile::IFileUploadManager, m_uploadManagerCompPtr);
+	I_REF(imtrest::IFileUploadManager, m_uploadManagerCompPtr);
 };
 
 

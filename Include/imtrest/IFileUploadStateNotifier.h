@@ -10,16 +10,16 @@
 #include <istd/IPolymorphic.h>
 
 // ImtCore includes
-#include <imtfile/IFileUploadStateListener.h>
+#include <imtrest/IFileUploadStateListener.h>
 
 
-namespace imtfile
+namespace imtrest
 {
 
 
 /**
 	Source of the changes of the states of the uploads of IFileUploadManager, for a source that can report them.
-	The names of the methods differ from those of IFileSystemChangeNotifier: one source may implement both.
+	The names of the methods differ from those of imtfile::IFileSystemChangeNotifier: one source may implement both.
 */
 class IFileUploadStateNotifier: virtual public istd::IPolymorphic
 {
@@ -51,4 +51,4 @@ public:
 };
 
 
-} // namespace imtfile
+} // namespace imtrest

@@ -27,7 +27,7 @@
 // ImtCore includes
 #include <imtcom/CServerConnectionInterfaceParamComp.h>
 #include <imtfile/FileUploadProtocol.h>
-#include <imtfile/IFileUploadManager.h>
+#include <imtrest/IFileUploadManager.h>
 #include <imtrest/CFileUploader.h>
 #include <imtrest/CHttpProtocolEngineComp.h>
 #include <imtrest/CHttpRangeTools.h>
@@ -44,11 +44,11 @@ namespace
 
 
 typedef imtrest::CFileUploader::Result Result;
-typedef imtfile::IFileUploadManager::Status Status;
-typedef imtfile::IFileUploadManager::UploadState UploadState;
-typedef imtfile::IFileUploadManager::UploadDescriptor UploadDescriptor;
-typedef imtfile::IFileUploadManager::UploadRequest UploadRequest;
-typedef imtfile::IFileUploadManager::UploadTarget UploadTarget;
+typedef imtrest::IFileUploadManager::Status Status;
+typedef imtrest::IFileUploadManager::UploadState UploadState;
+typedef imtrest::IFileUploadManager::UploadDescriptor UploadDescriptor;
+typedef imtrest::IFileUploadManager::UploadRequest UploadRequest;
+typedef imtrest::IFileUploadManager::UploadTarget UploadTarget;
 
 
 const qint64 s_kibibyte = 1024;
@@ -459,7 +459,7 @@ private:
 /**
 	The source of the test: it opens the uploads on the resource of the test and gives its tickets, and keeps what it was asked.
 */
-class CTestUploadManager: virtual public imtfile::IFileUploadManager
+class CTestUploadManager: virtual public imtrest::IFileUploadManager
 {
 public:
 	explicit CTestUploadManager(CTestUploadResourceComp& resource)
@@ -520,7 +520,7 @@ public:
 		return m_cancelledUploads;
 	}
 
-	// reimplemented (imtfile::IFileUploadManager)
+	// reimplemented (imtrest::IFileUploadManager)
 	Status BeginUpload(const UploadRequest& request, UploadDescriptor& upload, QString& message) override
 	{
 		QMutexLocker locker(&m_mutex);

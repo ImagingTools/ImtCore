@@ -3,7 +3,7 @@
 
 
 // ImtCore includes
-#include <imtfile/IFileUploadManager.h>
+#include <imtrest/IFileUploadManager.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/FileSystemUpload.h>
 
 
@@ -12,16 +12,16 @@ namespace imtservergql
 
 
 /**
-	Conversions between the types of imtfile::IFileUploadManager and of FileSystemUpload.sdl, for the server and for the clients
+	Conversions between the types of imtrest::IFileUploadManager and of FileSystemUpload.sdl, for the server and for the clients
 	of the schema.
 */
 class CFileUploadSdlTools
 {
 public:
-	static sdl::V1_0::imtbase::FileUploadRequestStatus ToSdlStatus(imtfile::IFileUploadManager::Status status);
-	static imtfile::IFileUploadManager::Status FromSdlStatus(sdl::V1_0::imtbase::FileUploadRequestStatus status);
-	static sdl::V1_0::imtbase::FileUploadState ToSdlState(imtfile::IFileUploadManager::UploadState state);
-	static imtfile::IFileUploadManager::UploadState FromSdlState(sdl::V1_0::imtbase::FileUploadState state);
+	static sdl::V1_0::imtbase::FileUploadRequestStatus ToSdlStatus(imtrest::IFileUploadManager::Status status);
+	static imtrest::IFileUploadManager::Status FromSdlStatus(sdl::V1_0::imtbase::FileUploadRequestStatus status);
+	static sdl::V1_0::imtbase::FileUploadState ToSdlState(imtrest::IFileUploadManager::UploadState state);
+	static imtrest::IFileUploadManager::UploadState FromSdlState(sdl::V1_0::imtbase::FileUploadState state);
 };
 
 

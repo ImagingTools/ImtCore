@@ -8,9 +8,9 @@ namespace imtservergql
 
 // public static methods
 
-sdl::V1_0::imtbase::FileUploadRequestStatus CFileUploadSdlTools::ToSdlStatus(imtfile::IFileUploadManager::Status status)
+sdl::V1_0::imtbase::FileUploadRequestStatus CFileUploadSdlTools::ToSdlStatus(imtrest::IFileUploadManager::Status status)
 {
-	using Status = imtfile::IFileUploadManager::Status;
+	using Status = imtrest::IFileUploadManager::Status;
 	using SdlStatus = sdl::V1_0::imtbase::FileUploadRequestStatus;
 
 	switch (status){
@@ -42,9 +42,9 @@ sdl::V1_0::imtbase::FileUploadRequestStatus CFileUploadSdlTools::ToSdlStatus(imt
 }
 
 
-imtfile::IFileUploadManager::Status CFileUploadSdlTools::FromSdlStatus(sdl::V1_0::imtbase::FileUploadRequestStatus status)
+imtrest::IFileUploadManager::Status CFileUploadSdlTools::FromSdlStatus(sdl::V1_0::imtbase::FileUploadRequestStatus status)
 {
-	using Status = imtfile::IFileUploadManager::Status;
+	using Status = imtrest::IFileUploadManager::Status;
 	using SdlStatus = sdl::V1_0::imtbase::FileUploadRequestStatus;
 
 	switch (status){
@@ -76,9 +76,9 @@ imtfile::IFileUploadManager::Status CFileUploadSdlTools::FromSdlStatus(sdl::V1_0
 }
 
 
-sdl::V1_0::imtbase::FileUploadState CFileUploadSdlTools::ToSdlState(imtfile::IFileUploadManager::UploadState state)
+sdl::V1_0::imtbase::FileUploadState CFileUploadSdlTools::ToSdlState(imtrest::IFileUploadManager::UploadState state)
 {
-	using UploadState = imtfile::IFileUploadManager::UploadState;
+	using UploadState = imtrest::IFileUploadManager::UploadState;
 	using SdlState = sdl::V1_0::imtbase::FileUploadState;
 
 	switch (state){
@@ -102,9 +102,9 @@ sdl::V1_0::imtbase::FileUploadState CFileUploadSdlTools::ToSdlState(imtfile::IFi
 }
 
 
-imtfile::IFileUploadManager::UploadState CFileUploadSdlTools::FromSdlState(sdl::V1_0::imtbase::FileUploadState state)
+imtrest::IFileUploadManager::UploadState CFileUploadSdlTools::FromSdlState(sdl::V1_0::imtbase::FileUploadState state)
 {
-	using UploadState = imtfile::IFileUploadManager::UploadState;
+	using UploadState = imtrest::IFileUploadManager::UploadState;
 	using SdlState = sdl::V1_0::imtbase::FileUploadState;
 
 	switch (state){

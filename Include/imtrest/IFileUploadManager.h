@@ -12,19 +12,19 @@
 #include <istd/IPolymorphic.h>
 
 
-namespace imtfile
+namespace imtrest
 {
 
 
 /**
-	Interface for uploading the files of a file system in two stages, the files addressed by the paths of IFileSystemStructureProvider.
+	Interface for uploading the files of a file system in two stages, the files addressed by the paths of imtfile::IFileSystemStructureProvider.
 	BeginUpload opens an upload and gives its descriptor: the ticket and the URLs of the upload resource. The client then sends the
-	content in chunks straight to the upload resource (the protocol of FileUploadProtocol, the client imtrest::CFileUploader): the
+	content in chunks straight to the upload resource (the protocol of imtfile::FileUploadProtocol, the client imtrest::CFileUploader): the
 	manager never gets the content. When the upload resource has the whole content and the source has confirmed it, the upload is
 	Committed and the file is listed with its new content.
 	The operations are for the user of the current request. A refusal is a status with a message: the message may reach a client of
 	the server as it is, so it has no internal details (addresses, settings, accounts); the manager logs those itself.
-	Separate from IFileSystemFolderCreator and IFileSystemStructureProvider: not every source can take uploads.
+	Separate from imtfile::IFileSystemFolderCreator and imtfile::IFileSystemStructureProvider: not every source can take uploads.
 */
 class IFileUploadManager: virtual public istd::IPolymorphic
 {
@@ -78,7 +78,7 @@ public:
 
 	struct UploadRequest
 	{
-		// The path of an existing folder as IFileSystemStructureProvider lists it, then '/' and the name of the file
+		// The path of an existing folder as imtfile::IFileSystemStructureProvider lists it, then '/' and the name of the file
 		QString path;
 		// true: a new version of the file at the path; false: a new file, refused with NameConflict when the name is taken
 		bool isNewVersion = false;
@@ -178,4 +178,4 @@ public:
 };
 
 
-} // namespace imtfile
+} // namespace imtrest

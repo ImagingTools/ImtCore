@@ -137,9 +137,9 @@ void AddStatusFields(imtgql::CGqlRequest& gqlRequest, const QStringList& fields 
 	The ticket and the URLs of a payload (FileUploadDescriptor, FileUploadTicketPayload).
 */
 template <class Payload>
-imtfile::IFileUploadManager::UploadTarget GetUploadTarget(const Payload& payload)
+imtrest::IFileUploadManager::UploadTarget GetUploadTarget(const Payload& payload)
 {
-	imtfile::IFileUploadManager::UploadTarget retVal;
+	imtrest::IFileUploadManager::UploadTarget retVal;
 	if (payload.ticket.has_value()){
 		retVal.ticket = payload.ticket->toUtf8();
 	}
@@ -338,9 +338,9 @@ bool CRemoteFileSystemStructureProviderComp::CreateFolder(const QString& path, Q
 }
 
 
-// reimplemented (imtfile::IFileUploadManager)
+// reimplemented (imtrest::IFileUploadManager)
 
-imtfile::IFileUploadManager::Status CRemoteFileSystemStructureProviderComp::BeginUpload(
+imtrest::IFileUploadManager::Status CRemoteFileSystemStructureProviderComp::BeginUpload(
 			const UploadRequest& request,
 			UploadDescriptor& upload,
 			QString& message)
@@ -449,7 +449,7 @@ imtfile::IFileUploadManager::Status CRemoteFileSystemStructureProviderComp::Begi
 }
 
 
-imtfile::IFileUploadManager::Status CRemoteFileSystemStructureProviderComp::RenewUploadTicket(
+imtrest::IFileUploadManager::Status CRemoteFileSystemStructureProviderComp::RenewUploadTicket(
 			const QByteArray& uploadId,
 			UploadTarget& target,
 			QString& message)
@@ -498,7 +498,7 @@ imtfile::IFileUploadManager::Status CRemoteFileSystemStructureProviderComp::Rene
 }
 
 
-imtfile::IFileUploadManager::Status CRemoteFileSystemStructureProviderComp::CancelUpload(const QByteArray& uploadId, QString& message)
+imtrest::IFileUploadManager::Status CRemoteFileSystemStructureProviderComp::CancelUpload(const QByteArray& uploadId, QString& message)
 {
 	message.clear();
 
@@ -537,7 +537,7 @@ imtfile::IFileUploadManager::Status CRemoteFileSystemStructureProviderComp::Canc
 }
 
 
-imtfile::IFileUploadManager::Status CRemoteFileSystemStructureProviderComp::GetUploadStatus(
+imtrest::IFileUploadManager::Status CRemoteFileSystemStructureProviderComp::GetUploadStatus(
 			const QByteArray& uploadId,
 			UploadStatus& status,
 			QString& message) const

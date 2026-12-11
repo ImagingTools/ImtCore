@@ -41,8 +41,8 @@
 |---|---|---|
 | Схема GraphQL | [FileSystemUpload.sdl](../../Sdl/imtbase/1.0/FileSystemUpload.sdl) | `CreateFileSystemFolder`, `BeginFileUpload`, `RenewFileUploadTicket`, `CancelFileUpload`, `GetFileUploadStatus`, подписка `OnFileUploadStateChanged` |
 | Папки | [`imtfile::IFileSystemFolderCreator`](../../Include/imtfile/IFileSystemFolderCreator.h) | `CreateFolder` |
-| Загрузки | [`imtfile::IFileUploadManager`](../../Include/imtfile/IFileUploadManager.h) | Открытие, новый билет, отмена и состояние загрузки |
-| Состояния загрузок | [`imtfile::IFileUploadStateNotifier`](../../Include/imtfile/IFileUploadStateNotifier.h), [`imtfile::IFileUploadStateListener`](../../Include/imtfile/IFileUploadStateListener.h) | Необязательный: наблюдение за загрузкой; слушатель получает изменения её состояния |
+| Загрузки | [`imtrest::IFileUploadManager`](../../Include/imtrest/IFileUploadManager.h) | Открытие, новый билет, отмена и состояние загрузки |
+| Состояния загрузок | [`imtrest::IFileUploadStateNotifier`](../../Include/imtrest/IFileUploadStateNotifier.h), [`imtrest::IFileUploadStateListener`](../../Include/imtrest/IFileUploadStateListener.h) | Необязательный: наблюдение за загрузкой; слушатель получает изменения её состояния |
 | Протокол ресурса загрузки | [`imtfile::FileUploadProtocol`](../../Include/imtfile/FileUploadProtocol.h) | Служебные заголовки и коды отказов |
 | Удалённый источник | [`imtclientgql::CRemoteFileSystemStructureProviderComp`](../../Include/imtclientgql/CRemoteFileSystemStructureProviderComp.h) | Тот же компонент, что для чтения: ещё и папки и загрузки другого сервера |
 | Сервер | [`imtservergql::CFileSystemUploadControllerComp`](../../Include/imtservergql/CFileSystemUploadControllerComp.h), [`imtservergql::CFileSystemUploadPublisherComp`](../../Include/imtservergql/CFileSystemUploadPublisherComp.h) | Обработчик запросов и публикатор подписки |
@@ -477,15 +477,15 @@ stateDiagram-v2
     комментарии класса.
 
 ```cpp
-// uploadManager: imtfile::IFileUploadManager, e.g. imtclientgql::CRemoteFileSystemStructureProviderComp
+// uploadManager: imtrest::IFileUploadManager, e.g. imtclientgql::CRemoteFileSystemStructureProviderComp
 imtrest::CFileUploader uploader(uploadManager);
 
-imtfile::IFileUploadManager::UploadRequest request;
+imtrest::IFileUploadManager::UploadRequest request;
 request.path = QStringLiteral("/Releases/Windows/Product/1.1/setup.exe");
 request.mimeType = QStringLiteral("application/octet-stream");
 
 // Kept between the calls (also over a restart): a next call goes on with the same upload
-imtfile::IFileUploadManager::UploadDescriptor upload;
+imtrest::IFileUploadManager::UploadDescriptor upload;
 
 std::atomic<bool> isCanceled{false};	// Set from another thread to stop the upload; it stays open
 QString error;

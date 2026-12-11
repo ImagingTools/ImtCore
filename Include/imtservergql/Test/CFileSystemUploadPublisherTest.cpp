@@ -11,8 +11,8 @@
 #include <QtCore/QThread>
 #include <icomp/TSimComponentWrap.h>
 #include <itest/CStandardTestExecutor.h>
-#include <imtfile/IFileUploadStateListener.h>
-#include <imtfile/IFileUploadStateNotifier.h>
+#include <imtrest/IFileUploadStateListener.h>
+#include <imtrest/IFileUploadStateNotifier.h>
 #include <imtgql/CGqlRequest.h>
 #include <imtrest/CWebSocketRequest.h>
 #include <imtrest/IProtocolEngine.h>
@@ -25,7 +25,7 @@ namespace
 
 
 namespace isdl = sdl::V1_0::imtbase;
-using UploadState = imtfile::IFileUploadManager::UploadState;
+using UploadState = imtrest::IFileUploadManager::UploadState;
 
 
 class CProtocolEngineStub: virtual public imtrest::IProtocolEngine
@@ -74,12 +74,12 @@ public:
 
 // Gives out "watch-1", "watch-2"... or refuses; can send a state also to a watch that has ended, like a late call of another thread,
 // or before AddUploadWatch returns, like a call of another thread at once
-class CScriptedStateNotifierComp: public icomp::CComponentBase, virtual public imtfile::IFileUploadStateNotifier
+class CScriptedStateNotifierComp: public icomp::CComponentBase, virtual public imtrest::IFileUploadStateNotifier
 {
 public:
 	typedef icomp::CComponentBase BaseClass;
 	I_BEGIN_COMPONENT(CScriptedStateNotifierComp)
-		I_REGISTER_INTERFACE(imtfile::IFileUploadStateNotifier);
+		I_REGISTER_INTERFACE(imtrest::IFileUploadStateNotifier);
 	I_END_COMPONENT
 
 	QString refusal;
@@ -89,7 +89,7 @@ public:
 	QByteArrayList watchedUploads;
 	QByteArrayList removedWatchIds;
 
-	bool AddUploadWatch(const QByteArray& uploadId, imtfile::IFileUploadStateListener& listener, QByteArray& watchId, QString& error) override
+	bool AddUploadWatch(const QByteArray& uploadId, imtrest::IFileUploadStateListener& listener, QByteArray& watchId, QString& error) override
 	{
 		watchedUploads.append(uploadId);
 		if (!refusal.isEmpty()){
@@ -118,14 +118,14 @@ public:
 
 	void SendState(const QByteArray& watchId, UploadState state, const QString& message = QString())
 	{
-		const QPair<QByteArray, imtfile::IFileUploadStateListener*> watch = m_watches.value(watchId);
+		const QPair<QByteArray, imtrest::IFileUploadStateListener*> watch = m_watches.value(watchId);
 		if (watch.second != nullptr){
 			watch.second->OnFileUploadStateChanged(watchId, watch.first, state, message);
 		}
 	}
 
 private:
-	QMap<QByteArray, QPair<QByteArray, imtfile::IFileUploadStateListener*>> m_watches;
+	QMap<QByteArray, QPair<QByteArray, imtrest::IFileUploadStateListener*>> m_watches;
 };
 
 

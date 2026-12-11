@@ -13,7 +13,7 @@
 #include <istd/IPolymorphic.h>
 
 // ImtCore includes
-#include <imtfile/IFileUploadManager.h>
+#include <imtrest/IFileUploadManager.h>
 
 
 namespace imtrest
@@ -21,7 +21,7 @@ namespace imtrest
 
 
 /**
-	Uploads a local file into a remote file system through its imtfile::IFileUploadManager and goes on where an interrupted upload
+	Uploads a local file into a remote file system through its imtrest::IFileUploadManager and goes on where an interrupted upload
 	stopped.
 
 	An upload goes in two stages. The upload manager opens it (BeginUpload) with the size and the SHA-256 of the file and gives its
@@ -72,8 +72,8 @@ public:
 		Failed
 	};
 
-	using UploadRequest = imtfile::IFileUploadManager::UploadRequest;
-	using UploadDescriptor = imtfile::IFileUploadManager::UploadDescriptor;
+	using UploadRequest = imtrest::IFileUploadManager::UploadRequest;
+	using UploadDescriptor = imtrest::IFileUploadManager::UploadDescriptor;
 
 	/**
 		\param sentBytes - the bytes of the file that the upload resource has, those of the request in progress included
@@ -86,7 +86,7 @@ public:
 	static constexpr int s_defaultProgressIntervalMs = 250;
 	static constexpr int s_defaultCommitTimeoutMs = 60 * 1000;
 
-	explicit CFileUploader(imtfile::IFileUploadManager& uploadManager);
+	explicit CFileUploader(imtrest::IFileUploadManager& uploadManager);
 
 	/**
 		Time without progress after which a request is given up, ms; 0 or less waits as long as the connection lasts.
@@ -125,7 +125,7 @@ public:
 				QString& error) const;
 
 private:
-	imtfile::IFileUploadManager& m_uploadManager;
+	imtrest::IFileUploadManager& m_uploadManager;
 	int m_idleTimeoutMs = s_defaultIdleTimeoutMs;
 	int m_maxTicketRenewals = s_defaultMaxTicketRenewals;
 	int m_progressIntervalMs = s_defaultProgressIntervalMs;

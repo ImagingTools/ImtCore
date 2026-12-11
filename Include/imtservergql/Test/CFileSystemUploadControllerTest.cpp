@@ -14,8 +14,8 @@ namespace
 
 
 namespace isdl = sdl::V1_0::imtbase;
-using Status = imtfile::IFileUploadManager::Status;
-using UploadState = imtfile::IFileUploadManager::UploadState;
+using Status = imtrest::IFileUploadManager::Status;
+using UploadState = imtrest::IFileUploadManager::UploadState;
 
 
 imtgql::CGqlRequest MakeCreateFolderRequest(const QString& path)
@@ -64,9 +64,9 @@ imtgql::CGqlRequest MakeUploadIdRequest(const QByteArray& uploadId)
 }
 
 
-imtfile::IFileUploadManager::UploadDescriptor MakeDescriptor()
+imtrest::IFileUploadManager::UploadDescriptor MakeDescriptor()
 {
-	imtfile::IFileUploadManager::UploadDescriptor retVal;
+	imtrest::IFileUploadManager::UploadDescriptor retVal;
 	retVal.uploadId = QByteArrayLiteral("c90e8ac8-48de-4977-aa4d-ed1088f1c48f");
 	retVal.versionNumber = 3;
 	retVal.target.ticket = QByteArrayLiteral("ticket-1");

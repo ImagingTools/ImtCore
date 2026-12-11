@@ -12,7 +12,7 @@
 #include <imtfile/IFileSystemStructureProvider.h>
 #include <imtfile/IFileDownloadLinkProvider.h>
 #include <imtfile/IFileSystemFolderCreator.h>
-#include <imtfile/IFileUploadManager.h>
+#include <imtrest/IFileUploadManager.h>
 #include <imtclientgql/IGqlClient.h>
 #include <imtclientgql/IRemoteSession.h>
 #include <imtbase/IUrlParam.h>
@@ -39,7 +39,7 @@ class CRemoteFileSystemStructureProviderComp:
 			virtual public imtfile::IFileSystemStructureProvider,
 			virtual public imtfile::IFileDownloadLinkProvider,
 			virtual public imtfile::IFileSystemFolderCreator,
-			virtual public imtfile::IFileUploadManager,
+			virtual public imtrest::IFileUploadManager,
 			public ilog::CLoggerComponentBase
 {
 public:
@@ -49,7 +49,7 @@ public:
 		I_REGISTER_INTERFACE(imtfile::IFileSystemStructureProvider);
 		I_REGISTER_INTERFACE(imtfile::IFileDownloadLinkProvider);
 		I_REGISTER_INTERFACE(imtfile::IFileSystemFolderCreator);
-		I_REGISTER_INTERFACE(imtfile::IFileUploadManager);
+		I_REGISTER_INTERFACE(imtrest::IFileUploadManager);
 		I_ASSIGN(m_apiClientCompPtr, "ApiClient", "API client connected to the remote file service", true, "ApiClient");
 		I_ASSIGN(m_urlParamCompPtr, "UrlParam", "Optional URL override for the remote file service", false, "UrlParam");
 		I_ASSIGN(m_sessionCompPtr, "Session", "Session with the remote file service; when set, the requests go with its context instead of the context of the current request", false, "Session");
@@ -74,7 +74,7 @@ public:
 	// reimplemented (imtfile::IFileSystemFolderCreator)
 	virtual bool CreateFolder(const QString& path, QString& folderPath, QString& error) override;
 
-	// reimplemented (imtfile::IFileUploadManager)
+	// reimplemented (imtrest::IFileUploadManager)
 	virtual Status BeginUpload(const UploadRequest& request, UploadDescriptor& upload, QString& message) override;
 	virtual Status RenewUploadTicket(const QByteArray& uploadId, UploadTarget& target, QString& message) override;
 	virtual Status CancelUpload(const QByteArray& uploadId, QString& message) override;

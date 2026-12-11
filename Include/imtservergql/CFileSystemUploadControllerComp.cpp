@@ -14,7 +14,7 @@ namespace
 {
 
 
-using Status = imtfile::IFileUploadManager::Status;
+using Status = imtrest::IFileUploadManager::Status;
 
 
 // The refusal of the operations of the uploads without a manager of the uploads
@@ -89,7 +89,7 @@ imtfile::IFileSystemFolderCreator* CFileSystemUploadControllerComp::GetFolderCre
 }
 
 
-imtfile::IFileUploadManager* CFileSystemUploadControllerComp::GetUploadManager() const
+imtrest::IFileUploadManager* CFileSystemUploadControllerComp::GetUploadManager() const
 {
 	return m_uploadManagerCompPtr.IsValid() ? m_uploadManagerCompPtr.GetPtr() : nullptr;
 }
@@ -104,7 +104,7 @@ sdl::V1_0::imtbase::CFileUploadStatusPayload CFileSystemUploadControllerComp::On
 {
 	sdl::V1_0::imtbase::CFileUploadStatusPayload response;
 
-	const imtfile::IFileUploadManager* managerPtr = GetUploadManager();
+	const imtrest::IFileUploadManager* managerPtr = GetUploadManager();
 	if (managerPtr == nullptr){
 		errorMessage = GetUploadsNotSupportedMessage();
 
@@ -113,7 +113,7 @@ sdl::V1_0::imtbase::CFileUploadStatusPayload CFileSystemUploadControllerComp::On
 
 	const QByteArray uploadId = GetUploadId(getFileUploadStatusRequest.GetRequestedArguments().input);
 
-	imtfile::IFileUploadManager::UploadStatus uploadStatus;
+	imtrest::IFileUploadManager::UploadStatus uploadStatus;
 	const Status status = managerPtr->GetUploadStatus(uploadId, uploadStatus, errorMessage);
 	if (!MoveMessageToPayload(errorMessage, response.message)){
 		return response;
@@ -176,14 +176,14 @@ sdl::V1_0::imtbase::CBeginFileUploadPayload CFileSystemUploadControllerComp::OnB
 {
 	sdl::V1_0::imtbase::CBeginFileUploadPayload response;
 
-	imtfile::IFileUploadManager* managerPtr = GetUploadManager();
+	imtrest::IFileUploadManager* managerPtr = GetUploadManager();
 	if (managerPtr == nullptr){
 		errorMessage = GetUploadsNotSupportedMessage();
 
 		return response;
 	}
 
-	imtfile::IFileUploadManager::UploadRequest request;
+	imtrest::IFileUploadManager::UploadRequest request;
 	const sdl::V1_0::imtbase::BeginFileUploadRequestArguments& arguments = beginFileUploadRequest.GetRequestedArguments();
 	if (arguments.input.has_value()){
 		const sdl::V1_0::imtbase::CBeginFileUploadInput& input = *arguments.input;
@@ -216,7 +216,7 @@ sdl::V1_0::imtbase::CBeginFileUploadPayload CFileSystemUploadControllerComp::OnB
 		}
 	}
 
-	imtfile::IFileUploadManager::UploadDescriptor upload;
+	imtrest::IFileUploadManager::UploadDescriptor upload;
 	const Status status = managerPtr->BeginUpload(request, upload, errorMessage);
 	if (!MoveMessageToPayload(errorMessage, response.message)){
 		return response;
@@ -254,7 +254,7 @@ sdl::V1_0::imtbase::CFileUploadTicketPayload CFileSystemUploadControllerComp::On
 {
 	sdl::V1_0::imtbase::CFileUploadTicketPayload response;
 
-	imtfile::IFileUploadManager* managerPtr = GetUploadManager();
+	imtrest::IFileUploadManager* managerPtr = GetUploadManager();
 	if (managerPtr == nullptr){
 		errorMessage = GetUploadsNotSupportedMessage();
 
@@ -263,7 +263,7 @@ sdl::V1_0::imtbase::CFileUploadTicketPayload CFileSystemUploadControllerComp::On
 
 	const QByteArray uploadId = GetUploadId(renewFileUploadTicketRequest.GetRequestedArguments().input);
 
-	imtfile::IFileUploadManager::UploadTarget target;
+	imtrest::IFileUploadManager::UploadTarget target;
 	const Status status = managerPtr->RenewUploadTicket(uploadId, target, errorMessage);
 	if (!MoveMessageToPayload(errorMessage, response.message)){
 		return response;
@@ -290,7 +290,7 @@ sdl::V1_0::imtbase::CCancelFileUploadPayload CFileSystemUploadControllerComp::On
 {
 	sdl::V1_0::imtbase::CCancelFileUploadPayload response;
 
-	imtfile::IFileUploadManager* managerPtr = GetUploadManager();
+	imtrest::IFileUploadManager* managerPtr = GetUploadManager();
 	if (managerPtr == nullptr){
 		errorMessage = GetUploadsNotSupportedMessage();
 
