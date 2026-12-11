@@ -63,7 +63,7 @@
                         </Data>
                     </AttributeInfo>
                     <AttributeInfo Id="RedirectToCommandId" Type="Id" ExportId="">
-                        <Data IsEnabled="true" Value="ControlsGallery/Views/html/index.html"/>
+                        <Data IsEnabled="true" Value="ControlsGallery/Views/html/index.html?item=Pages/StartPage.qml"/>
                     </AttributeInfo>
                     <AttributeInfo Id="SearchPageVisible" Type="Boolean" ExportId="">
                         <Data IsEnabled="true" Value="false"/>
