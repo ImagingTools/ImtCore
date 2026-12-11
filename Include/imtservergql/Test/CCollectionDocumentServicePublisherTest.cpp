@@ -5,6 +5,7 @@
 // Qt includes
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+#include <QtCore/QVariant>
 
 // ACF includes
 #include <icomp/TSimComponentWrap.h>
@@ -144,9 +145,9 @@ imtgql::CGqlRequest CreateWorkspaceSubscription(
 	imtgql::CGqlRequest request(imtgql::IGqlRequest::RT_SUBSCRIPTION, commandId);
 	request.SetGqlContext(contextPtr);
 	imtgql::CGqlParamObject input;
-	input.InsertParam(QByteArrayLiteral("collectionId"), QByteArrayLiteral("Documents"));
+	input.InsertParam(QByteArrayLiteral("collectionId"), QVariant(QByteArrayLiteral("Documents")));
 	if (!documentId.isEmpty()){
-		input.InsertParam(QByteArrayLiteral("id"), documentId);
+		input.InsertParam(QByteArrayLiteral("id"), QVariant(documentId));
 	}
 	request.AddParam(QByteArrayLiteral("input"), input);
 
