@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
-#include <imtcom/CFileDownloader.h>
+#include <imtrest/CFileDownloader.h>
 
 
 // Qt includes
@@ -23,7 +23,7 @@
 #include <imtrest/HttpHeaderIds.h>
 
 
-namespace imtcom
+namespace imtrest
 {
 namespace
 {
@@ -246,8 +246,8 @@ public:
 		// The bytes as they are on the server: the offsets of a compressed answer would not match
 		request.setRawHeader("Accept-Encoding", "identity");
 		if (m_offset > 0){
-			request.setRawHeader(imtrest::HttpHeaderIds::s_range, "bytes=" + QByteArray::number(m_offset) + '-');
-			request.setRawHeader(imtrest::HttpHeaderIds::s_ifRange, m_settings.entityTag);
+			request.setRawHeader(HttpHeaderIds::s_range, "bytes=" + QByteArray::number(m_offset) + '-');
+			request.setRawHeader(HttpHeaderIds::s_ifRange, m_settings.entityTag);
 		}
 
 		QNetworkAccessManager manager;
@@ -346,9 +346,9 @@ private:
 
 		if (status == 416){
 			// The part file holds the whole file already: the server names its size, nothing is left to send
-			imtrest::CHttpRangeTools::ContentRange contentRange;
+			CHttpRangeTools::ContentRange contentRange;
 			if (m_offset > 0
-						&& imtrest::CHttpRangeTools::ParseContentRange(m_replyPtr->rawHeader(imtrest::HttpHeaderIds::s_contentRange), contentRange)
+						&& CHttpRangeTools::ParseContentRange(m_replyPtr->rawHeader(HttpHeaderIds::s_contentRange), contentRange)
 						&& !contentRange.IsByteRange()
 						&& contentRange.completeLength == m_offset){
 				m_result.announcedSize = contentRange.completeLength;
@@ -377,8 +377,8 @@ private:
 		}
 
 		if (status == 206){
-			imtrest::CHttpRangeTools::ContentRange contentRange;
-			if (!imtrest::CHttpRangeTools::ParseContentRange(m_replyPtr->rawHeader(imtrest::HttpHeaderIds::s_contentRange), contentRange)
+			CHttpRangeTools::ContentRange contentRange;
+			if (!CHttpRangeTools::ParseContentRange(m_replyPtr->rawHeader(HttpHeaderIds::s_contentRange), contentRange)
 						|| !contentRange.IsByteRange()
 						|| contentRange.first != m_offset){
 				Stop(TransferOutcome::Restart, QStringLiteral("The server sent another range than asked for"));
@@ -393,7 +393,7 @@ private:
 
 		// The whole file
 		bool isNumber = false;
-		const qint64 contentLength = m_replyPtr->rawHeader(imtrest::HttpHeaderIds::s_contentLength).toLongLong(&isNumber);
+		const qint64 contentLength = m_replyPtr->rawHeader(HttpHeaderIds::s_contentLength).toLongLong(&isNumber);
 		m_result.announcedSize = isNumber ? contentLength : -1;
 		if (!CheckAnnouncedSize()){
 			return false;
@@ -608,8 +608,8 @@ CFileDownloader::Result CFileDownloader::Download(
 		return Result::Failed;
 	}
 
-	// The network objects of the process are made in the thread of the application, see CRequestSender
-	CRequestSender::InitializeNetworkBackend();
+	// The network objects of the process are made in the thread of the application, see imtcom::CRequestSender
+	imtcom::CRequestSender::InitializeNetworkBackend();
 
 	QFile partFile(GetPartFilePath(filePath));
 	int linkRenewals = 0;
@@ -741,4 +741,4 @@ bool CFileDownloader::RequestLink(const QString& remotePath, DownloadLink& link,
 }
 
 
-} // namespace imtcom
+} // namespace imtrest
