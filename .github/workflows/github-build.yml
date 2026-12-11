@@ -9,6 +9,9 @@ name: GitHub Build
 # while none of the three repositories, the Qt version or these build scripts change.
 # Draft pull requests are not built: the build starts when the pull request is marked ready for review,
 # or by hand with "Run workflow" on the branch of a draft.
+# A passed build leaves a marker of the tree it built and of the upstream commits. The merge queue skips its build
+# when both platforms already passed the same tree and commits: the queue entry is main plus the pull request,
+# which is what the pull request built when main has not moved since and no other entry is ahead in the queue.
 # In the merge queue the upstream repositories are always taken from their main: the queue merges into main,
 # so a pull request that needs an unmerged branch of Acf, AcfSln or IAcf waits until that branch is merged.
 on:
@@ -23,6 +26,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 # A newer push to a pull request cancels its older build. Builds of main are not cancelled: each one saves the cache.
 concurrency:
@@ -30,9 +34,40 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  already-tested:
+    name: Look for a passed build of the same code
+    runs-on: ubuntu-24.04
+    outputs:
+      tested: ${{ steps.find.outputs.tested }}
+    steps:
+      - name: Find the markers of both platforms
+        id: find
+        if: github.event_name == 'merge_group'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          tree=$(gh api "repos/$REPO/git/commits/$SHA" --jq .tree.sha)
+          commits=""
+          for repo in Acf AcfSln IAcf; do
+            commits="$commits-$(git ls-remote "https://github.com/ImagingTools/$repo.git" refs/heads/main | cut -c1-12)"
+          done
+          tested=true
+          for platform in windows linux; do
+            name="tested-$platform-$tree$commits"
+            count=$(gh api "repos/$REPO/actions/artifacts?name=$name" --jq '[.artifacts[] | select(.expired | not)] | length')
+            echo "$name: $count"
+            if [ "$count" -eq 0 ]; then
+              tested=false
+            fi
+          done
+          echo "tested=$tested" >> "$GITHUB_OUTPUT"
+
   windows:
     name: Windows (MSVC 2022, Qt 6.8.1)
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: already-tested
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && needs.already-tested.outputs.tested != 'true'
     runs-on: windows-2022
     timeout-minutes: 300
     env:
@@ -138,7 +173,7 @@ jobs:
       - name: Key the upstream build by its commits
         id: upstream-key
         shell: bash
-        run: echo "commits=$(git -C Acf rev-parse --short=12 HEAD)-$(git -C AcfSln rev-parse --short=12 HEAD)-$(git -C IAcf rev-parse --short=12 HEAD)" >> "$GITHUB_OUTPUT"
+        run: echo "commits=$(git -C Acf rev-parse HEAD | cut -c1-12)-$(git -C AcfSln rev-parse HEAD | cut -c1-12)-$(git -C IAcf rev-parse HEAD | cut -c1-12)" >> "$GITHUB_OUTPUT"
 
       - name: Restore the upstream build
         id: upstream-cache
@@ -299,9 +334,22 @@ jobs:
           path: TestLogs
           if-no-files-found: ignore
 
+      - name: Name the marker of this build
+        id: marker
+        shell: bash
+        run: echo "name=tested-windows-$(git -C ImtCore rev-parse 'HEAD^{tree}')-${{ steps.upstream-key.outputs.commits }}" >> "$GITHUB_OUTPUT"
+
+      - name: Leave the marker of this build
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.marker.outputs.name }}
+          path: ImtCore/.gitattributes
+          retention-days: 7
+
   linux:
     name: Linux (GCC, Qt 6.11.1)
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: already-tested
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && needs.already-tested.outputs.tested != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     env:
@@ -398,7 +446,7 @@ jobs:
       - name: Key the upstream build by its commits
         id: upstream-key
         shell: bash
-        run: echo "commits=$(git -C Acf rev-parse --short=12 HEAD)-$(git -C AcfSln rev-parse --short=12 HEAD)-$(git -C IAcf rev-parse --short=12 HEAD)" >> "$GITHUB_OUTPUT"
+        run: echo "commits=$(git -C Acf rev-parse HEAD | cut -c1-12)-$(git -C AcfSln rev-parse HEAD | cut -c1-12)-$(git -C IAcf rev-parse HEAD | cut -c1-12)" >> "$GITHUB_OUTPUT"
 
       - name: Restore the upstream build
         id: upstream-cache
@@ -507,3 +555,15 @@ jobs:
           name: imtcore-test-reports-linux
           path: TestLogs
           if-no-files-found: ignore
+
+      - name: Name the marker of this build
+        id: marker
+        shell: bash
+        run: echo "name=tested-linux-$(git -C ImtCore rev-parse 'HEAD^{tree}')-${{ steps.upstream-key.outputs.commits }}" >> "$GITHUB_OUTPUT"
+
+      - name: Leave the marker of this build
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.marker.outputs.name }}
+          path: ImtCore/.gitattributes
+          retention-days: 7
