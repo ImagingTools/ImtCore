@@ -3,6 +3,7 @@
 // like the runtime types; the document is created in the calling context, so the ids of the caller resolve through
 // $s.$p as in a nested component.
 const parser = require('./parser')
+const { selectVersion } = require('./moduleVersion')
 const { FileModel, Scope, Element } = require('./model')
 const { Codegen, TypeRef } = require('./codegen')
 const { checkFile } = require('./checks')
@@ -58,7 +59,7 @@ class RuntimeCodegen extends Codegen {
             let source = null
             if(imp.isModule){
                 if(qtModule(target)) source = { qt: target }
-                else if(Object.prototype.hasOwnProperty.call(env.modules, target)) source = { module: target }
+                else if(Object.prototype.hasOwnProperty.call(env.modules, target)) source = { module: target, version: imp.version }
                 else file.$errors.push({ phase: 0, line: imp.line || 1, col: imp.col || 1, message: 'module "' + target + '" is not installed' })
             } else if(target.endsWith('.js')){
                 // a script of the bundle (compiler/scripts.js registers it under its url)
@@ -77,7 +78,11 @@ class RuntimeCodegen extends Codegen {
                 }
                 source = { dir }
             }
-            if(imp.as) file.namespaces.set(imp.as, source)
+            if(imp.as){
+                let previous = file.namespaces.get(imp.as)
+                if(source && previous) source.alternatives = [previous].concat(previous.alternatives || [])
+                file.namespaces.set(imp.as, source)
+            }
             else if(source) file.typeImports.unshift(source)
         }
         // the scripts of the document, then those of its modules (compiler/codegen.js resolveImports)
@@ -94,6 +99,11 @@ class RuntimeCodegen extends Codegen {
             return module.types.has(name) ? this.types.get(name === 'ListElement' ? 'QtObject' : module.key(name)) || null : null
         }
         if(source.module){
+            let candidates = Object.values(this.env.files).filter(type => type.$qmlModule === source.module && type.$qmlName === name && type.$qmlVersion !== undefined)
+            if(candidates.length){
+                let found = selectVersion(candidates, source.version, type => type.$qmlVersion)
+                return found ? this.runtimeRef(name, found) : null
+            }
             let types = this.env.modules[source.module]
             return types && Object.prototype.hasOwnProperty.call(types, name) ? this.runtimeRef(name, types[name]) : null
         }
@@ -116,7 +126,11 @@ class RuntimeCodegen extends Codegen {
     typeOf(name, file = null, qualifier = ''){
         if(qualifier){
             let source = file.namespaces.get(qualifier)
-            return source ? this.importedType(source, name) || this.transitiveType([source], name) : null
+            for(let candidate of source ? [source].concat(source.alternatives || []) : []){
+                let found = this.importedType(candidate, name) || this.transitiveType([candidate], name)
+                if(found) return found
+            }
+            return null
         }
         if(this.types.has(name) && !IMPORTED_TYPES.has(name)) return this.types.get(name)
         if(!file) return null

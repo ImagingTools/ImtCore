@@ -74,9 +74,22 @@ function wrapParagraph(paragraph, mode, width, font, out){
     }
     let tokens = paragraph.split(/(\s+)/).filter(t => t !== '')
     let line = ''
+    let breakLongWord = (word) => {
+        while(mode === WRAP && measure(word, font).advance > width && word.length > 1){
+            let n = word.length - 1
+            while(n > 1 && measure(word.slice(0, n), font).advance > width) n--
+            out.push(word.slice(0, n))
+            word = word.slice(n)
+        }
+        return word
+    }
     for(let token of tokens){
         let candidate = line + token
-        if(!line || measure(candidate.replace(/\s+$/, ''), font).advance <= width){
+        if(!line){
+            line = /^\s+$/.test(token) ? token : breakLongWord(token)
+            continue
+        }
+        if(measure(candidate.replace(/\s+$/, ''), font).advance <= width){
             line = candidate
             continue
         }
@@ -85,14 +98,8 @@ function wrapParagraph(paragraph, mode, width, font, out){
             continue
         }
         out.push(line.replace(/\s+$/, ''))
-        line = token
         // a word longer than the line: WordWrap lets it overflow, Wrap breaks it
-        while(mode === WRAP && measure(line, font).advance > width && line.length > 1){
-            let n = line.length - 1
-            while(n > 1 && measure(line.slice(0, n), font).advance > width) n--
-            out.push(line.slice(0, n))
-            line = line.slice(n)
-        }
+        line = /^\s+$/.test(token) ? token : breakLongWord(token)
     }
     out.push(line.replace(/\s+$/, ''))
 }
