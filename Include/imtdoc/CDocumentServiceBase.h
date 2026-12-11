@@ -52,19 +52,19 @@ namespace imtdoc
 	Every open document is described by a \c WorkingDocument that holds the
 	data object, undo manager, metadata, and model-observer registration.
 	Documents are stored in \c m_documents keyed by documentId;
-	\c m_userDocumentIds maps each userId to the list of its documentIds and
+	\c m_workspaceDocumentIds maps each workspaceId to the list of its documentIds and
 	is the only source of document ownership.
 	Use \c InsertDocument / \c RemoveDocument to keep both maps in sync.
 
 	## Single-copy mode
 
-	When \c IsSingleCopyMode() returns \c true, all users that open the
+	When \c IsSingleCopyMode() returns \c true, all workspaces that open the
 	same underlying collection object share a single \c WorkingDocument:
-	its documentId is added to the document list of every such user.
-	The first user to open the object triggers the asynchronous load;
+	its documentId is added to the document list of every such workspace.
+	The first workspace to open the object triggers the asynchronous load;
 	subsequent opens attach immediately and receive a
 	\c CDocumentDataLoadedEvent when the load completes.  The document is
-	really closed when the last user holding it closes it.
+	really closed when the last workspace holding it closes it.
 
 	## Subclassing
 
@@ -92,19 +92,19 @@ public:
 				const TaskParams& params,
 				Error* errorPtr = nullptr) override;
 	virtual TaskResult WaitForTaskFinished(const QByteArray& taskId) override;
-	virtual DocumentList GetOpenedDocumentList(const QByteArray& userId) const override;
-	virtual OperationStatus GetDocumentName(const QByteArray& userId, const QByteArray& documentId, QString& documentName) const override;
-	virtual OperationStatus SetDocumentName(const QByteArray& userId, const QByteArray& documentId, const QString& documentName) override;
-	virtual const istd::IChangeable* GetDocumentPtr(const QByteArray& userId, const QByteArray& documentId) const override;
-	virtual OperationStatus GetDocumentData(const QByteArray& userId, const QByteArray& documentId, istd::IChangeableSharedPtr& documentPtr) const override;
-	virtual OperationStatus SetDocumentData(const QByteArray& userId, const QByteArray& documentId, const istd::IChangeable& document) override;
-	virtual OperationStatus ExecuteDocumentMethod(const QByteArray& userId, const QByteArray& documentId, const CDocumentMethod& method) override;
+	virtual DocumentList GetOpenedDocumentList(const QByteArray& workspaceId) const override;
+	virtual OperationStatus GetDocumentName(const QByteArray& workspaceId, const QByteArray& documentId, QString& documentName) const override;
+	virtual OperationStatus SetDocumentName(const QByteArray& workspaceId, const QByteArray& documentId, const QString& documentName) override;
+	virtual const istd::IChangeable* GetDocumentPtr(const QByteArray& workspaceId, const QByteArray& documentId) const override;
+	virtual OperationStatus GetDocumentData(const QByteArray& workspaceId, const QByteArray& documentId, istd::IChangeableSharedPtr& documentPtr) const override;
+	virtual OperationStatus SetDocumentData(const QByteArray& workspaceId, const QByteArray& documentId, const istd::IChangeable& document) override;
+	virtual OperationStatus ExecuteDocumentMethod(const QByteArray& workspaceId, const QByteArray& documentId, const CDocumentMethod& method) override;
 	virtual OperationStatus GetDocumentUndoManager(
-				const QByteArray& userId,
+				const QByteArray& workspaceId,
 				const QByteArray& documentId,
 				idoc::IUndoManager*& undoManagerPtr) const override;
-	virtual OperationStatus RegisterDocumentObserver(const QByteArray& userId, const QByteArray& documentId, imod::IObserver& observer) override;
-	virtual OperationStatus UnregisterDocumentObserver(const QByteArray& userId, const QByteArray& documentId, imod::IObserver& observer) override;
+	virtual OperationStatus RegisterDocumentObserver(const QByteArray& workspaceId, const QByteArray& documentId, imod::IObserver& observer) override;
+	virtual OperationStatus UnregisterDocumentObserver(const QByteArray& workspaceId, const QByteArray& documentId, imod::IObserver& observer) override;
 	virtual void RegisterEventHandler(IDocumentServiceEventHandler& handler) override;
 	virtual void UnregisterEventHandler(IDocumentServiceEventHandler& handler) override;
 
@@ -115,7 +115,7 @@ protected:
 	struct WorkingDocument;
 
 	// reimplemented (imtdoc::IDocumentService)
-	virtual OperationStatus AccessDocument(const QByteArray& userId, const QByteArray& documentId, IDocumentAccessor& accessor) override;
+	virtual OperationStatus AccessDocument(const QByteArray& workspaceId, const QByteArray& documentId, IDocumentAccessor& accessor) override;
 
 	// Protected virtual methods for task dispatch — override in
 	// subclasses to provide task-type-specific behaviour.
@@ -123,7 +123,7 @@ protected:
 	// or asynchronously) to signal completion.
 
 	/**
-		\brief Create a new blank document for \a params.userId.
+		\brief Create a new blank document for \a params.workspaceId.
 
 		The base implementation creates a new data object via \c CreateObject
 		and an undo manager via \c CreateUndoManager, registers observers,
@@ -154,8 +154,8 @@ protected:
 	/**
 		\brief Close the document identified by \a params.documentId.
 
-		Removes the document from the user's document list (the entry in
-		\c m_documents is released together with the last user holding it),
+		Removes the document from the document list of the workspace (the entry in
+		\c m_documents is released together with the last workspace holding it),
 		and fires \c CDocumentClosedEvent.
 	*/
 	virtual void DoCloseDocument(const QByteArray& taskId, const TaskParams& params);
@@ -165,7 +165,7 @@ protected:
 		both \c DoCloseDocument and failure paths of \c DoCreateNewDocument /
 		\c DoOpenDocument).
 	*/
-	virtual OperationStatus CloseDocumentInternal(const QByteArray& userId, const QByteArray& documentId);
+	virtual OperationStatus CloseDocumentInternal(const QByteArray& workspaceId, const QByteArray& documentId);
 
 	/**
 		\brief Mark a pending task as finished.
@@ -175,46 +175,46 @@ protected:
 	*/
 	void CompleteTask(const QByteArray& taskId, const TaskResult& result);
 
-	bool ValidateInputParams(const QByteArray& userId, const QByteArray& documentId, OperationStatus& status) const;
-	int GetUndoManagerNextModelId(const QByteArray& userId);
-	void InitializeDocumentObservers(WorkingDocument& document, const QByteArray& userId, const QByteArray& documentId);
-	WorkingDocument* FindDocument(const QByteArray& userId, const QByteArray& documentId);
-	const WorkingDocument* FindDocument(const QByteArray& userId, const QByteArray& documentId) const;
+	bool ValidateInputParams(const QByteArray& workspaceId, const QByteArray& documentId, OperationStatus& status) const;
+	int GetUndoManagerNextModelId(const QByteArray& workspaceId);
+	void InitializeDocumentObservers(WorkingDocument& document, const QByteArray& workspaceId, const QByteArray& documentId);
+	WorkingDocument* FindDocument(const QByteArray& workspaceId, const QByteArray& documentId);
+	const WorkingDocument* FindDocument(const QByteArray& workspaceId, const QByteArray& documentId) const;
 	bool FindDocument(int undoManagerModelId, QByteArray& outDocumentId) const;
 	/**
 		Returns the document \a documentId, creating it if it does not exist yet,
-		and registers its ID in the document list of \a userId.
+		and registers its ID in the document list of \a workspaceId.
 	*/
-	WorkingDocument& InsertDocument(const QByteArray& userId, const QByteArray& documentId);
+	WorkingDocument& InsertDocument(const QByteArray& workspaceId, const QByteArray& documentId);
 	/**
-		Removes \a documentId from the document list of \a userId.
-		The document itself is removed from \c m_documents when no other user holds it.
+		Removes \a documentId from the document list of \a workspaceId.
+		The document itself is removed from \c m_documents when no other workspace holds it.
 	*/
-	void RemoveDocument(const QByteArray& userId, const QByteArray& documentId);
+	void RemoveDocument(const QByteArray& workspaceId, const QByteArray& documentId);
 	void ClearDocuments();
-	QByteArrayList GetUserDocumentIds(const QByteArray& userId) const;
+	QByteArrayList GetWorkspaceDocumentIds(const QByteArray& workspaceId) const;
 	/**
-		Returns the IDs of all users holding the document \a documentId.
+		Returns the IDs of all workspaces holding the document \a documentId.
 	*/
-	QByteArrayList GetDocumentUserIds(const QByteArray& documentId) const;
+	QByteArrayList GetDocumentWorkspaceIds(const QByteArray& documentId) const;
 	/**
 		A document that was never saved (no document source reference) is dirty regardless of its undo state;
 		otherwise it is dirty when the undo manager reports changes since the last save.
 	*/
 	static bool IsDocumentDirty(const WorkingDocument& document);
-	void OnDocumentDataLoaded(const QByteArray& userId, const QByteArray& documentId);
+	void OnDocumentDataLoaded(const QByteArray& workspaceId, const QByteArray& documentId);
 	void OnUndoManagerChanged(int modelId);
 	void OnCreateDocumentThreadStarted(
 				const std::weak_ptr<std::atomic<bool>>& aliveGuard,
 				const QByteArray& documentTypeId,
-				const QByteArray& userId,
+				const QByteArray& workspaceId,
 				const QByteArray& documentId,
 				const QByteArray& taskId,
 				QObject* worker,
 				const istd::IChangeable* defaultDataPtr);
 	void OnCreateDocumentThreadFinished(
 				const std::weak_ptr<std::atomic<bool>>& aliveGuard,
-				const QByteArray& userId,
+				const QByteArray& workspaceId,
 				const QByteArray& documentId,
 				const QByteArray& taskId,
 				const iprm::IParamsSet* initParamsPtr);
@@ -273,7 +273,7 @@ protected:
 		\brief In-memory state of a single open document instance.
 
 		One \c WorkingDocument is kept per documentId.  In single-copy mode it
-		may be held by several users.
+		may be held by several workspaces.
 	*/
 	struct WorkingDocument
 	{
@@ -326,10 +326,10 @@ protected:
 	virtual bool IsSingleCopyMode() const;
 
 	typedef QMap<QByteArray, WorkingDocument> WorkingDocumentMap;
-	typedef QMap<QByteArray, QByteArrayList> UserDocumentIdsMap;
+	typedef QMap<QByteArray, QByteArrayList> WorkspaceDocumentIdsMap;
 	mutable WorkingDocumentMap m_documents; ///< All open documents: documentId → WorkingDocument.
-	UserDocumentIdsMap m_userDocumentIds; ///< userId → IDs of the documents opened by the user.
-	mutable QRecursiveMutex m_mutex; ///< Guards \c m_documents and \c m_userDocumentIds.
+	WorkspaceDocumentIdsMap m_workspaceDocumentIds; ///< workspaceId → IDs of the documents opened in the workspace.
+	mutable QRecursiveMutex m_mutex; ///< Guards \c m_documents and \c m_workspaceDocumentIds.
 
 	UndoManagerObserver m_undoManagerObserver; ///< Receives undo-manager model change callbacks.
 	std::shared_ptr<std::atomic<bool>> m_isAlive; ///< Shared alive-guard passed to background threads to detect early service destruction.

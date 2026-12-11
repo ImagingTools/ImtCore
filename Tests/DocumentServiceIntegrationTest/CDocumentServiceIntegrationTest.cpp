@@ -170,7 +170,7 @@ void CDocumentServiceIntegrationTest::CreateNewDocumentObjectCreationFailAsyncTe
 #endif
 
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentTypeId = QByteArrayLiteral("UnknownType");
 
 	QByteArray docId;
@@ -194,7 +194,7 @@ void CDocumentServiceIntegrationTest::CreateNewDocumentEventFiredTest()
 void CDocumentServiceIntegrationTest::CreateNewDocumentIsLoadingTest()
 {
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentTypeId = TEST_TYPE_ID;
 
 	QByteArray taskId = m_servicePtr->BeginDocumentTask(imtdoc::IDocumentService::TT_NEW, params);
@@ -245,7 +245,7 @@ void CDocumentServiceIntegrationTest::GetDocumentNameInvalidUserTest()
 	QVERIFY(!docId.isEmpty());
 
 	QString name;
-	QCOMPARE(m_servicePtr->GetDocumentName(QByteArrayLiteral("invalidUser"), docId, name), imtdoc::IDocumentService::OS_INVALID_USER_ID);
+	QCOMPARE(m_servicePtr->GetDocumentName(QByteArrayLiteral("invalidUser"), docId, name), imtdoc::IDocumentService::OS_INVALID_WORKSPACE_ID);
 }
 
 
@@ -292,7 +292,7 @@ void CDocumentServiceIntegrationTest::SetDocumentNameInvalidUserTest()
 	QByteArray docId = CreateDocumentAndWaitForLoad(*m_servicePtr, TEST_USER_ID, TEST_TYPE_ID, TEST_DOC_NAME);
 	QVERIFY(!docId.isEmpty());
 
-	QCOMPARE(m_servicePtr->SetDocumentName(QByteArrayLiteral("invalidUser"), docId, QStringLiteral("NewName")), imtdoc::IDocumentService::OS_INVALID_USER_ID);
+	QCOMPARE(m_servicePtr->SetDocumentName(QByteArrayLiteral("invalidUser"), docId, QStringLiteral("NewName")), imtdoc::IDocumentService::OS_INVALID_WORKSPACE_ID);
 
 	QString name;
 	QCOMPARE(m_servicePtr->GetDocumentName(TEST_USER_ID, docId, name), imtdoc::IDocumentService::OS_OK);
@@ -363,7 +363,7 @@ void CDocumentServiceIntegrationTest::GetDocumentPtrInvalidDocumentTest()
 void CDocumentServiceIntegrationTest::GetDocumentPtrWhileLoadingTest()
 {
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentTypeId = TEST_TYPE_ID;
 
 	QVERIFY(!m_servicePtr->BeginDocumentTask(imtdoc::IDocumentService::TT_NEW, params).isEmpty());
@@ -405,7 +405,7 @@ void CDocumentServiceIntegrationTest::GetDocumentDataInvalidUserTest()
 	QVERIFY(!docId.isEmpty());
 
 	istd::IChangeableSharedPtr dataPtr;
-	QCOMPARE(m_servicePtr->GetDocumentData(QByteArrayLiteral("invalidUser"), docId, dataPtr), imtdoc::IDocumentService::OS_INVALID_USER_ID);
+	QCOMPARE(m_servicePtr->GetDocumentData(QByteArrayLiteral("invalidUser"), docId, dataPtr), imtdoc::IDocumentService::OS_INVALID_WORKSPACE_ID);
 }
 
 
@@ -421,7 +421,7 @@ void CDocumentServiceIntegrationTest::GetDocumentDataInvalidDocumentTest()
 void CDocumentServiceIntegrationTest::GetDocumentDataWhileLoadingTest()
 {
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentTypeId = TEST_TYPE_ID;
 
 	QVERIFY(!m_servicePtr->BeginDocumentTask(imtdoc::IDocumentService::TT_NEW, params).isEmpty());
@@ -455,7 +455,7 @@ void CDocumentServiceIntegrationTest::SetDocumentDataInvalidUserTest()
 	QVERIFY(!docId.isEmpty());
 
 	iprm::CTextParam newData;
-	QCOMPARE(m_servicePtr->SetDocumentData(QByteArrayLiteral("invalidUser"), docId, newData), imtdoc::IDocumentService::OS_INVALID_USER_ID);
+	QCOMPARE(m_servicePtr->SetDocumentData(QByteArrayLiteral("invalidUser"), docId, newData), imtdoc::IDocumentService::OS_INVALID_WORKSPACE_ID);
 }
 
 
@@ -471,7 +471,7 @@ void CDocumentServiceIntegrationTest::SetDocumentDataInvalidDocumentTest()
 void CDocumentServiceIntegrationTest::SetDocumentDataWhileLoadingTest()
 {
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentTypeId = TEST_TYPE_ID;
 
 	QVERIFY(!m_servicePtr->BeginDocumentTask(imtdoc::IDocumentService::TT_NEW, params).isEmpty());
@@ -500,7 +500,7 @@ void CDocumentServiceIntegrationTest::CloseDocumentInvalidUserTest()
 	QByteArray docId = CreateDocumentAndWaitForLoad(*m_servicePtr, TEST_USER_ID, TEST_TYPE_ID);
 	QVERIFY(!docId.isEmpty());
 
-	QCOMPARE(CloseDocument(*m_servicePtr, QByteArrayLiteral("invalidUser"), docId), imtdoc::IDocumentService::OS_INVALID_USER_ID);
+	QCOMPARE(CloseDocument(*m_servicePtr, QByteArrayLiteral("invalidUser"), docId), imtdoc::IDocumentService::OS_INVALID_WORKSPACE_ID);
 	QCOMPARE(m_servicePtr->GetOpenedDocumentList(TEST_USER_ID).size(), 1);
 }
 
@@ -551,7 +551,7 @@ void CDocumentServiceIntegrationTest::CloseDocumentLastDocForUserTest()
 
 	// User entry is removed with the last document
 	QString name;
-	QCOMPARE(m_servicePtr->GetDocumentName(TEST_USER_ID, docId, name), imtdoc::IDocumentService::OS_INVALID_USER_ID);
+	QCOMPARE(m_servicePtr->GetDocumentName(TEST_USER_ID, docId, name), imtdoc::IDocumentService::OS_INVALID_WORKSPACE_ID);
 }
 
 
@@ -574,7 +574,7 @@ void CDocumentServiceIntegrationTest::GetDocumentUndoManagerInvalidUserTest()
 	QVERIFY(!docId.isEmpty());
 
 	idoc::IUndoManager* undoManagerPtr = nullptr;
-	QCOMPARE(m_servicePtr->GetDocumentUndoManager(QByteArrayLiteral("invalidUser"), docId, undoManagerPtr), imtdoc::IDocumentService::OS_INVALID_USER_ID);
+	QCOMPARE(m_servicePtr->GetDocumentUndoManager(QByteArrayLiteral("invalidUser"), docId, undoManagerPtr), imtdoc::IDocumentService::OS_INVALID_WORKSPACE_ID);
 }
 
 
@@ -778,7 +778,7 @@ void CDocumentServiceIntegrationTest::HandleDocumentInvalidParamsTest()
 
 	QCOMPARE(
 				m_servicePtr->HandleDocument(QByteArrayLiteral("invalidUser"), docId, &iprm::ITextParam::GetText).status,
-				imtdoc::IDocumentService::OS_INVALID_USER_ID);
+				imtdoc::IDocumentService::OS_INVALID_WORKSPACE_ID);
 	QCOMPARE(
 				m_servicePtr->HandleDocument(TEST_USER_ID, QByteArrayLiteral("invalidDocId"), &iprm::ITextParam::GetText).status,
 				imtdoc::IDocumentService::OS_INVALID_DOCUMENT_ID);
@@ -792,7 +792,7 @@ void CDocumentServiceIntegrationTest::HandleDocumentInvalidParamsTest()
 void CDocumentServiceIntegrationTest::HandleDocumentWhileLoadingTest()
 {
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentTypeId = TEST_TYPE_ID;
 
 	QVERIFY(!m_servicePtr->BeginDocumentTask(imtdoc::IDocumentService::TT_NEW, params).isEmpty());
@@ -911,7 +911,7 @@ void CDocumentServiceIntegrationTest::RegisterDocumentObserverInvalidUserTest()
 	QVERIFY(!docId.isEmpty());
 
 	CTestObserver observer;
-	QCOMPARE(m_servicePtr->RegisterDocumentObserver(QByteArrayLiteral("invalidUser"), docId, observer), imtdoc::IDocumentService::OS_INVALID_USER_ID);
+	QCOMPARE(m_servicePtr->RegisterDocumentObserver(QByteArrayLiteral("invalidUser"), docId, observer), imtdoc::IDocumentService::OS_INVALID_WORKSPACE_ID);
 	QVERIFY(!observer.IsModelAttached(nullptr));
 }
 
@@ -957,7 +957,7 @@ void CDocumentServiceIntegrationTest::UnregisterDocumentObserverInvalidUserTest(
 	QVERIFY(!docId.isEmpty());
 
 	CTestObserver observer;
-	QCOMPARE(m_servicePtr->UnregisterDocumentObserver(QByteArrayLiteral("invalidUser"), docId, observer), imtdoc::IDocumentService::OS_INVALID_USER_ID);
+	QCOMPARE(m_servicePtr->UnregisterDocumentObserver(QByteArrayLiteral("invalidUser"), docId, observer), imtdoc::IDocumentService::OS_INVALID_WORKSPACE_ID);
 }
 
 
@@ -1004,7 +1004,7 @@ void CDocumentServiceIntegrationTest::ValidateInputParamsSuccessTest()
 void CDocumentServiceIntegrationTest::ValidateInputParamsInvalidUserTest()
 {
 	QString name;
-	QCOMPARE(m_servicePtr->GetDocumentName(QByteArrayLiteral("invalidUser"), QByteArrayLiteral("anyDocId"), name), imtdoc::IDocumentService::OS_INVALID_USER_ID);
+	QCOMPARE(m_servicePtr->GetDocumentName(QByteArrayLiteral("invalidUser"), QByteArrayLiteral("anyDocId"), name), imtdoc::IDocumentService::OS_INVALID_WORKSPACE_ID);
 }
 
 
@@ -1053,7 +1053,7 @@ void CDocumentServiceIntegrationTest::DocumentStorageInsertRemoveTest()
 void CDocumentServiceIntegrationTest::CreateNewDocumentAsyncCompletionTest()
 {
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentTypeId = TEST_TYPE_ID;
 
 	QByteArray taskId = m_servicePtr->BeginDocumentTask(imtdoc::IDocumentService::TT_NEW, params);
@@ -1113,7 +1113,7 @@ void CDocumentServiceIntegrationTest::MultiUserIsolationTest()
 void CDocumentServiceIntegrationTest::OpenDocumentNotSupportedTest()
 {
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentSourceRef = TEST_OBJECT_ID;
 
 	QByteArray docId;

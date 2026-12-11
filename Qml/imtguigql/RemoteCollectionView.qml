@@ -66,6 +66,12 @@ CollectionView {
 			let documentName = indexes.length === 1 ? root.getElementDisplayName(indexes[0]) : ""
 			ModalDialogManager.openDialog(shareDocumentDialogComp, {"collectionId": root.collectionId, "objectIds": root.getSelectedIds(), "documentName": documentName, "permissionPaths": root.permissionPaths})
 		}
+		else if (commandId === "Transfer" && root.commandsController && root.commandsController.commandIsEnabled("Transfer")){
+			let transferIndexes = root.table.getSelectedIndexes()
+			let transferName = transferIndexes.length === 1 ? root.getElementDisplayName(transferIndexes[0]) : ""
+			let transferIds = root.getSelectedIds()
+			ModalDialogManager.openDialog(transferDocumentsDialogComp, {"collectionId": root.collectionId, "objectIds": transferIds, "objectNames": root.getObjectNames(transferIds), "documentName": transferName, "permissionPaths": root.permissionPaths})
+		}
 	}
 
 	Connections {
@@ -88,10 +94,10 @@ CollectionView {
 
 	function updateTagsFilter(){
 		// Registering the same id twice adds a second delegate, so the previous one is removed first
-		let tagsDelegate = root.filterMenu.getFilterDelegate("Tags")
-		if (tagsDelegate && tagsDelegate.isActive){
-			tagsDelegate.clearFilter(false)
-		}
+		let tagsDelegate = root.filterMenu.getFilterDelegate("Tags")
+		if (tagsDelegate && tagsDelegate.isActive){
+			tagsDelegate.clearFilter(false)
+		}
 		root.unregisterFieldFilterDelegate("Tags")
 
 		if (root.showTagsFilter){
@@ -128,20 +134,26 @@ CollectionView {
 		return headerId !== "" && elements.containsKey(headerId, index) ? String(elements.getData(headerId, index)) : ""
 	}
 
-	// targetContractIds: the contract of each organization of targetTenantIds, in its order
-	function shareDocuments(objectIds, targetTenantIds, targetContractIds, accessLevel, validUntil, message){
+	// The names the list shows for the documents, in their order; empty for a document not on the page
+	function getObjectNames(objectIds){
+		let rowIndexes = {}
+		let itemsCount = root.table.elements.getItemsCount()
+		for (let index = 0; index < itemsCount; index++){
+			rowIndexes[String(root.table.elements.getData("id", index))] = index
+		}
+
 		let objectNames = []
 		for (let i = 0; i < objectIds.length; i++){
-			let name = ""
-			for (let index = 0; index < root.table.elements.getItemsCount(); index++){
-				if (String(root.table.elements.getData("id", index)) === String(objectIds[i])){
-					name = root.getElementDisplayName(index)
-					break
-				}
-			}
-
-			objectNames.push(name)
+			let rowIndex = rowIndexes[String(objectIds[i])]
+			objectNames.push(rowIndex === undefined ? "" : root.getElementDisplayName(rowIndex))
 		}
+
+		return objectNames
+	}
+
+	// targetContractIds: the contract of each organization of targetTenantIds, in its order
+	function shareDocuments(objectIds, targetTenantIds, targetContractIds, accessLevel, validUntil, message){
+		let objectNames = root.getObjectNames(objectIds)
 
 		shareDocumentsInput.m_collectionId = root.collectionId
 		shareDocumentsInput.m_objectIds = objectIds
@@ -192,6 +204,11 @@ CollectionView {
 		function share(objectIds, targetTenantIds, targetContractIds, accessLevel, validUntil, message){
 			root.shareDocuments(objectIds, targetTenantIds, targetContractIds, accessLevel, validUntil, message)
 		}
+
+		function onDocumentsMoved(movedCount){
+			PopupManager.addSuccessMessage(qsTr("Documents moved: %1").arg(movedCount), true)
+			root.doUpdateGui()
+		}
 	}
 
 	Component {
@@ -200,6 +217,16 @@ CollectionView {
 		ShareDocumentDialog {
 			onShareRequested: {
 				remoteCollectionViewSharing.share(objectIds, targetTenantIds, targetContractIds, accessLevel, validUntil, message)
+			}
+		}
+	}
+
+	Component {
+		id: transferDocumentsDialogComp
+
+		TransferDocumentsDialog {
+			onDocumentsMoved: {
+				remoteCollectionViewSharing.onDocumentsMoved(movedCount)
 			}
 		}
 	}

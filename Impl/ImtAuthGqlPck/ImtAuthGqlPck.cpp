@@ -56,6 +56,11 @@ I_EXPORT_COMPONENT(
 		"Puma Superuser Controller");
 
 I_EXPORT_COMPONENT(
+		RemotePasswordPolicy,
+		"Password policy rules requested from the authorization server, to show them and check a password before it is sent",
+		"Remote Password Policy Client");
+
+I_EXPORT_COMPONENT(
 			SimpleLoginWrap,
 			"Simple login wrap",
 			"Simple Login Wrap");
