@@ -23,9 +23,9 @@
 #include <itest/CStandardTestExecutor.h>
 
 // ImtCore includes
-#include <imtcom/CFileDownloader.h>
 #include <imtcom/CServerConnectionInterfaceParamComp.h>
 #include <imtfile/IFileDownloadLinkProvider.h>
+#include <imtrest/CFileDownloader.h>
 #include <imtrest/CHttpFileServletComp.h>
 #include <imtrest/CHttpProtocolEngineComp.h>
 #include <imtrest/CHttpRequest.h>
@@ -40,7 +40,7 @@ namespace
 
 
 typedef imtfile::IFileDownloadLinkProvider::DownloadLink DownloadLink;
-typedef imtcom::CFileDownloader::Result Result;
+typedef imtrest::CFileDownloader::Result Result;
 
 
 const qint64 s_mebibyte = Q_INT64_C(1024) * 1024;
@@ -307,7 +307,7 @@ struct CDownloadFixture
 	QTemporaryDir directory;
 	CFileServer server;
 	CTestLinkProvider links;
-	imtcom::CFileDownloader downloader{links};
+	imtrest::CFileDownloader downloader{links};
 	QByteArray content = CreateContent(s_fileSize, 1);
 	QString sourcePath;
 	QString filePath;
@@ -358,7 +358,7 @@ struct CDownloadFixture
 		const std::atomic<bool>& isCanceled = (isCanceledPtr != nullptr) ? *isCanceledPtr : isNotCanceled;
 
 		Result result = Result::Failed;
-		const imtcom::CFileDownloader::ProgressFunction progressFunction = [this](qint64 receivedBytes, qint64 totalBytes){
+		const imtrest::CFileDownloader::ProgressFunction progressFunction = [this](qint64 receivedBytes, qint64 totalBytes){
 			QMutexLocker locker(&progressMutex);
 			progress.append(qMakePair(receivedBytes, totalBytes));
 			if (cancelOnLastBytesPtr != nullptr && receivedBytes == totalBytes){
@@ -560,7 +560,7 @@ void CFileDownloaderTest::LinkRenewalsAreLimitedTest()
 	QString error;
 	QCOMPARE(fixture.Download(error), Result::Failed);
 	QVERIFY2(error.contains(QStringLiteral("401")), qPrintable(error));
-	QCOMPARE(fixture.links.GetRequestCount(), 1 + imtcom::CFileDownloader::s_defaultMaxLinkRenewals);
+	QCOMPARE(fixture.links.GetRequestCount(), 1 + imtrest::CFileDownloader::s_defaultMaxLinkRenewals);
 	QVERIFY(!QFile::exists(fixture.filePath));
 }
 
@@ -632,7 +632,7 @@ void CFileDownloaderTest::FileOfAnotherSizeRefusesTheLinkTest()
 	QString error;
 	QCOMPARE(fixture.Download(error), Result::Failed);
 	QVERIFY2(error.contains(QStringLiteral("its link says")), qPrintable(error));
-	QCOMPARE(fixture.links.GetRequestCount(), 1 + imtcom::CFileDownloader::s_defaultMaxLinkRenewals);
+	QCOMPARE(fixture.links.GetRequestCount(), 1 + imtrest::CFileDownloader::s_defaultMaxLinkRenewals);
 	QVERIFY(!QFile::exists(fixture.filePath));
 	QCOMPARE(QFileInfo(fixture.partFilePath).size(), withPartFile ? s_partSize : Q_INT64_C(0));
 }

@@ -13,7 +13,7 @@
 #include <imtfile/IFileDownloadLinkProvider.h>
 
 
-namespace imtcom
+namespace imtrest
 {
 
 
@@ -108,4 +108,4 @@ private:
 };
 
 
-} // namespace imtcom
+} // namespace imtrest

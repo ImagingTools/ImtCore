@@ -2,14 +2,9 @@
 #pragma once
 
 
-// Qt includes
-#include <QtCore/QMap>
-#include <QtCore/QMutex>
-#include <QtCore/QPair>
-
 // ImtCore includes
 #include <imtfile/IFileSystemChangeNotifier.h>
-#include <imtservergql/CGqlPublisherCompBase.h>
+#include <imtservergql/CGqlWatchPublisherCompBase.h>
 
 
 namespace imtservergql
@@ -25,11 +20,11 @@ namespace imtservergql
 	With a remote provider as the source it relays the subscription of another server.
 */
 class CFileSystemPublisherComp:
-			public CGqlPublisherCompBase,
+			public CGqlWatchPublisherCompBase,
 			virtual public imtfile::IFileSystemChangeListener
 {
 public:
-	typedef CGqlPublisherCompBase BaseClass;
+	typedef CGqlWatchPublisherCompBase BaseClass;
 
 	I_BEGIN_COMPONENT(CFileSystemPublisherComp);
 		I_ASSIGN(m_changeNotifierCompPtr, "ChangeNotifier", "Source of the changes of the watched folders", true, "ChangeNotifier");
@@ -41,29 +36,17 @@ public:
 				const imtgql::CGqlRequest& gqlRequest,
 				const imtrest::IRequest& networkRequest,
 				QString& errorMessage) override;
-	virtual bool UnregisterSubscription(const QByteArray& connectionId, const QByteArray& subscriptionId) override;
 
 	// reimplemented (imtfile::IFileSystemChangeListener)
 	virtual void OnFileSystemChanged(const QByteArray& watchId, const QString& path) override;
 
 protected:
-	// reimplemented (icomp::CComponentBase)
-	virtual void OnComponentDestroyed() override;
+	// reimplemented (imtservergql::CGqlWatchPublisherCompBase)
+	virtual bool AddWatch(const imtgql::CGqlRequest& gqlRequest, QByteArray& watchId, QString& errorMessage) override;
+	virtual void RemoveWatch(const QByteArray& watchId) override;
 
 private:
-	// Connection ID and subscription ID
-	using SubscriptionKey = QPair<QByteArray, QByteArray>;
-
-	void PublishChange(const SubscriptionKey& subscriptionKey, const QString& path);
-
 	I_REF(imtfile::IFileSystemChangeNotifier, m_changeNotifierCompPtr);
-
-	QMutex m_watchMutex;
-	QMap<QByteArray, SubscriptionKey> m_subscriptionsOfWatches;
-	QMap<SubscriptionKey, QByteArray> m_watchesOfSubscriptions;
-	// The calls of AddWatch in progress, and the changes reported meanwhile of the watches not known yet
-	int m_addingWatchCount = 0;
-	QMap<QByteArray, QString> m_changesOfAddedWatches;
 };
 
 

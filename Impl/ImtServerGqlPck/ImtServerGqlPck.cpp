@@ -235,6 +235,16 @@ I_EXPORT_COMPONENT(
 			"Publishes the changes of the folders a subscriber watches",
 			"File System Publisher Subscription");
 
+I_EXPORT_COMPONENT(
+			FileSystemUploadController,
+			"File system controller for creating folders and uploading files",
+			"File System Upload Controller Folder");
+
+I_EXPORT_COMPONENT(
+			FileSystemUploadPublisher,
+			"Publishes the changes of the states of the uploads a subscriber watches",
+			"File System Upload Publisher Subscription");
+
 
 } // namespace ImtServerGqlPck
 
