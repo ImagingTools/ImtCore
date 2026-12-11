@@ -81,15 +81,23 @@ RemoteCollectionView {
 	property string __notificationContractId: ""
 	property string __notificationTenantId: ""
 	property string __roleToOpenId: ""
+	property string __contractsToOpenTenantId: ""
 
 	NavigableItem {
 		parentSegment: container.collectionId
-		paths: ["Contract", "Role"]
+		paths: ["Contracts", "Contract", "Role"]
 		forwardRest: false
 
 		// "Role/<id>" and "Contract/<id>" in the current organization, "Contract/<organization>/<id>" in any of the user's
 		onActivated: {
 			var tenantId = AuthorizationController.getTenantId()
+			if (matchedPath === "Contracts") {
+				if (tenantId !== "") {
+					container.__contractsToOpenTenantId = tenantId
+					NavigationController.navigate(container.collectionId + "/Tenant/" + tenantId, {})
+				}
+				return
+			}
 			var objectId = restPath.length > 0 ? restPath[restPath.length - 1] : ""
 			if (restPath.length === 2 && restPath[0] !== tenantId) {
 				container.switchToTenantAndNavigate(restPath[0], [matchedPath].concat(restPath), params, "")
@@ -503,6 +511,11 @@ RemoteCollectionView {
 	Connections {
 		target: AuthorizationController
 
+		function onCheckImplicitTenantSwitch(request){
+			if (container.commandsDelegate && MainDocumentService.hasUnsavedDocuments(container.commandsDelegate.documentManager))
+				request.blocked = true
+		}
+
 		function onTenantSelected(tenantId){
 			container.closeTenantEditorsForSwitch(tenantId || "")
 			if (container.__switchingTenantId !== "" && container.__switchingTenantId === tenantId && container.__switchingTenantName !== "")
@@ -714,6 +727,10 @@ RemoteCollectionView {
 					apiClient: container.tenantManagementApiClient
 					contractsApiClient: container.contractsApiClient
 					propertiesControllerComp: tenantPropertiesControllerFactory
+					openContractsPage: tenantEditor.tenantData && container.__contractsToOpenTenantId !== ""
+						&& tenantEditor.tenantData.m_id === container.__contractsToOpenTenantId
+						&& AuthorizationController.getTenantId() === container.__contractsToOpenTenantId
+					onContractsPageOpenHandled: container.__contractsToOpenTenantId = ""
 					contractToOpenId: tenantEditor.tenantData && tenantEditor.tenantData.m_id === container.__notificationTenantId
 						&& AuthorizationController.getTenantId() === container.__notificationTenantId ? container.__notificationContractId : ""
 

@@ -225,10 +225,9 @@ private:
 		The answer of the user to an internal contract, and whether the user keeps a superseded contract meanwhile.
 		\return False when it could not be read.
 	*/
-	bool ReadMemberState(const imtauth::IContractInfo& contract, const QByteArray& userId, imtauth::ContractMemberAnswer& answer, bool& isInTransition) const;
 
 	bool CreateDraft(const sdl::V1_0::imtauth::CContractDraftInput& input, imtauth::IContractInfo& draft, QString& errorMessage) const;
-	sdl::V1_0::imtauth::CContract CreateContractData(const imtauth::IContractInfo& contract, const QByteArray& languageId) const;
+	sdl::V1_0::imtauth::CContract CreateContractData(const imtauth::IContractInfo& contract, const QByteArray& languageId, bool termsOnly) const;
 	sdl::V1_0::imtauth::CContractListItem CreateListItem(const imtauth::IContractInfo& contract, const QByteArray& tenantId) const;
 	QString GetRoleName(const QByteArray& roleId, const QString& storedName, const QByteArray& languageId) const;
 

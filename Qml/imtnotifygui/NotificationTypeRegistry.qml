@@ -19,6 +19,7 @@ QtObject {
 	id: root
 
 	property var __routes: ({})
+	property var __fallbackRoutes: ({})
 	property var __types: ({})
 	property var __objectTypes: ({})
 
@@ -30,8 +31,9 @@ QtObject {
 
 	// Page of an object type. "{id}" is replaced by the id of the subject, "{<argument>}" by the id of the object of
 	// that argument of the notification, e.g. "Tenants/Contract/{partner}/{id}"
-	function registerRoute(subjectTypeId, routeTemplate){
+	function registerRoute(subjectTypeId, routeTemplate, fallbackTemplate){
 		root.__routes[subjectTypeId] = routeTemplate
+		root.__fallbackRoutes[subjectTypeId] = fallbackTemplate || ""
 	}
 
 	// The catalog of the server: the notification types [{"id", "name", "icon", "message"}], the types of their objects
@@ -73,8 +75,11 @@ QtObject {
 			}
 		}
 
-		// A notification without the value the page needs opens nothing
-		return route.indexOf("{") < 0 ? route : ""
+		if (route.indexOf("{") < 0)
+			return route
+		// Legacy notifications were stored in the destination inbox, without the route argument.
+		var fallback = root.__fallbackRoutes[String(item.subjectTypeId)] || ""
+		return fallback.replace("{id}", item.subjectId)
 	}
 
 	// The id of the object of an argument of the notification, empty without it

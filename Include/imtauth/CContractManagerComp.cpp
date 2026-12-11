@@ -262,6 +262,28 @@ ContractInfoList CContractManagerComp::GetOpenContracts(bool* isReadPtr) const
 }
 
 
+ContractInfoList CContractManagerComp::GetSupersededGroupContracts() const
+{
+	// A future replacement can still have a stored signed/active state after it takes effect.
+	iprm::CTextParam statesParam;
+	statesParam.SetText(QStringLiteral("%1,%2,%3").arg(int(CS_SIGNED)).arg(int(CS_ACTIVE)).arg(int(CS_SUPERSEDED)));
+	iprm::CParamsSet filterParams;
+	filterParams.SetEditableParameter(s_statesFilterParamId, &statesParam);
+
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	ContractInfoList result;
+	for (const QByteArray& contractId : m_contractCollectionCompPtr->GetElementIds(0, -1, &filterParams)){
+		IContractInfoUniquePtr contractPtr = ReadContract(contractId);
+		if (contractPtr.IsValid() && IsInternalContract(*contractPtr) && contractPtr->IsPersonalAcceptanceRequired()
+					&& ComputeContractState(*contractPtr, now).state == CS_SUPERSEDED){
+			result.append(IContractInfoSharedPtr::CreateFromUnique(std::move(contractPtr)));
+		}
+	}
+
+	return result;
+}
+
+
 ContractInfoList CContractManagerComp::GetContractsOfPair(const QByteArray& tenantId, const QByteArray& otherTenantId, const QByteArray& productId, bool* isReadPtr) const
 {
 	ContractInfoList retVal;
@@ -3151,7 +3173,8 @@ bool CContractManagerComp::ReadContractMembers(const IContractInfo& contract, co
 	}
 
 	std::sort(members.begin(), members.end(), [](const ContractMember& first, const ContractMember& second){
-		return first.userName.compare(second.userName, Qt::CaseInsensitive) < 0;
+		const int byName = first.userName.compare(second.userName, Qt::CaseInsensitive);
+		return byName != 0 ? byName < 0 : first.userId < second.userId;
 	});
 
 	return isRead;
@@ -3856,6 +3879,8 @@ QVariantMap CContractManagerComp::CreateTenantEvent(const QString& type, const I
 	return {
 		{TenantEvent::s_type, type},
 		{TenantEvent::s_contractId, contract.GetContractId()},
+		{TenantEvent::s_contractInitiatorTenantId, contract.GetInitiatorTenantId()},
+		{TenantEvent::s_isInternalContract, IsInternalContract(contract)},
 		{TenantEvent::s_productId, contract.GetProductId()},
 		{TenantEvent::s_sourceTenantId, actorTenantId},
 		{TenantEvent::s_recipientTenantIds, recipients}};

@@ -2,12 +2,19 @@ import QtQuick 2.12
 import QtTest 1.12
 import imtauthgui 1.0
 import imtqmltest 1.0
+import imtdocgui 1.0
+import imtnotifygui 1.0
 
 TestCase {
 	id: testCase
 
 	name: "ContractView"
 	when: windowShown
+
+	Component {
+		id: membersPageComp
+		ContractMembersPage {}
+	}
 
 	// Records what the card sends; the answers are given by the test
 	Component {
@@ -30,9 +37,16 @@ TestCase {
 			property int eventReads: 0
 			property var privateWrites: []
 			property var lastAnswer: null
+			property var memberQuery: null
+			property var contractMembers: []
+			property int contractMemberCount: 0
+			property int contractMembersAcceptedCount: 0
+			property int contractMembersUnansweredCount: 0
 
 			signal contractsReceived()
 			signal contractReceived(string contractId)
+			signal contractMembersReceived(string contractId)
+			signal contractMembersFailed(string contractId)
 			signal eventsReceived(string contractId)
 			signal partyCandidatesReceived()
 			signal commandSucceeded(string command, string contractId, int revision)
@@ -47,6 +61,7 @@ TestCase {
 			function fetchPartyCandidates(tenantId){}
 			function fetchContract(tenantId, contractId){ contractReads++ }
 			function fetchEvents(tenantId, contractId){ eventReads++ }
+			function fetchContractMembers(tenantId, contractId, offset, count){ memberQuery = [tenantId, contractId, offset, count] }
 			function setPrivateInfo(tenantId, contractId, info){ privateWrites.push(info) }
 			function createContract(tenantId, draft){ lastCommand = "CreateContract"; lastDraft = draft }
 			function updateContract(tenantId, contractId, revision, draft){ lastCommand = "UpdateContract"; lastDraft = draft; lastRevision = revision }
@@ -208,7 +223,51 @@ TestCase {
 		compare(view.linkedPartners().length, 1)
 		compare(view.linkedPartners()[0].isGroup, true)
 		verify(view.canViewMembers, "The rights coming after the contract show the answers of the users")
-		verify(view.nextStepText().indexOf("accepted") >= 0)
+		verify(view.nextStepText().indexOf("accept") >= 0)
+	}
+
+	function test_contractMembersFetchesAPageAndKeepsTheGlobalUnansweredCount(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let editor = {"contractsApiClient": client, "tenantId": "t1", "contract": {"id": "c1", "personalAcceptanceRequired": true},
+			"canEdit": true, "isConcluded": true}
+		let page = createTemporaryObject(membersPageComp, testCase, {"editor": editor})
+		verify(page)
+		page.updateGui()
+		compare(client.memberQuery, ["t1", "c1", 0, 50])
+		client.contractMembers = [{"userId": "u1", "state": "Accepted"}]
+		client.contractMemberCount = 51
+		client.contractMembersAcceptedCount = 50
+		client.contractMembersUnansweredCount = 1
+		client.contractMembersReceived("c1")
+		compare(page.memberRows.length, 1)
+		verify(page.__canRemind)
+	}
+
+	function test_contractNotificationRoutesAndUnsavedDocuments(){
+		let type = "TestTenantContract"
+		NotificationTypeRegistry.registerRoute(type, "Tenants/Contract/{organization}/{id}", "Tenants/Contract/{id}")
+		let item = {"id": "test-notification", "subjectTypeId": type, "subjectId": "c1", "arguments": []}
+		compare(NotificationTypeRegistry.getRoute(item), "Tenants/Contract/c1")
+		item.arguments = [{"id": "organization", "objectId": "other-test-tenant"}]
+		compare(NotificationTypeRegistry.getRoute(item), "Tenants/Contract/other-test-tenant/c1")
+
+		let service = {
+			"getOpenedDocumentIds": function(){ return ["draft"] },
+			"documentIsDirty": function(id){ return id === "draft" }
+		}
+		verify(MainDocumentService.registerDocumentService("test-contract-switch", service))
+		try {
+			verify(MainDocumentService.hasUnsavedDocuments(service))
+			let spy = Qt.createQmlObject('import QtTest 1.12; SignalSpy {}', testCase)
+			spy.target = NotificationCenter
+			spy.signalName = "notificationOpened"
+			NotificationCenter.open(item)
+			compare(spy.count, 0)
+			spy.destroy()
+		}
+		finally {
+			MainDocumentService.unregisterDocumentService(service)
+		}
 	}
 
 	// A member without the right to see the contracts reads the terms and answers them for itself
@@ -325,14 +384,12 @@ TestCase {
 		let page = createTemporaryObject(component, testCase, {"contractsApiClient": client})
 		verify(page !== null)
 
-		client.contracts = [{"id": "c1", "productId": "ProLife", "name": "Own"}]
-		client.contractsReceived()
+		page.__showContracts([{"id": "c1", "productId": "ProLife", "name": "Own"}], [])
 		verify(!page.hasOtherProducts)
 		compare(page.columnIds.indexOf("productId"), -1)
 		compare(page.columnIds.length, page.columnNames.length)
 
-		client.contracts = [{"id": "c1", "productId": "Puma", "name": "Own"}, {"id": "c2", "productId": "ProLife", "name": "Other", "isReadOnly": true}]
-		client.contractsReceived()
+		page.__showContracts([{"id": "c1", "productId": "Puma", "name": "Own"}, {"id": "c2", "productId": "ProLife", "name": "Other", "isReadOnly": true}], [])
 		verify(page.hasOtherProducts)
 		compare(page.columnIds.indexOf("productId"), 2)
 		compare(page.columnNames[2], "Product")

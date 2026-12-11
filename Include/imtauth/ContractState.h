@@ -107,36 +107,14 @@ enum ContractMemberAnswer
 };
 
 /**
-	A contract an internal contract supersedes, with the answer of the user to it.
-*/
-struct SupersededMemberContract
-{
-	const IContractInfo* contractPtr = nullptr;
-	ContractMemberAnswer answer = CMA_PENDING;
-};
-
-typedef QList<SupersededMemberContract> SupersededMemberContracts;
-
-/**
 	The permissions an internal contract gives now a user who is in the groups, sorted.
-	A user who did not answer a contract that needs the personal acceptance keeps, for its transition period,
-	what both the contract and a superseded contract the user held give.
+	If personal acceptance is required, the user must accept this contract.
 	\param userGroupIds The groups of the user with their parent groups.
 */
 QByteArrayList GetMemberPermissions(
 			const IContractInfo& contract,
 			const QSet<QByteArray>& userGroupIds,
 			ContractMemberAnswer answer,
-			const SupersededMemberContracts& superseded,
-			const QDateTime& now);
-
-/**
-	The user did not answer the contract yet and keeps, for its transition period, a superseded contract the user held.
-*/
-bool IsMemberInTransition(
-			const IContractInfo& contract,
-			ContractMemberAnswer answer,
-			const SupersededMemberContracts& superseded,
 			const QDateTime& now);
 
 /**
@@ -144,22 +122,6 @@ bool IsMemberInTransition(
 	\return False when the answer could not be read.
 */
 bool ReadMemberAnswer(const IContractProvider& provider, const QByteArray& contractId, const QByteArray& userId, ContractMemberAnswer& answer);
-
-/**
-	The contracts the contract supersedes.
-	\return False when one of them could not be read.
-*/
-bool ReadSupersededContracts(const IContractProvider& provider, const IContractInfo& contract, ContractInfoList& contracts);
-
-/**
-	The superseded contracts with the answers of the user to them; the items point into \c contracts.
-	\return False when an answer could not be read.
-*/
-bool ReadSupersededMemberAnswers(
-			const IContractProvider& provider,
-			const ContractInfoList& contracts,
-			const QByteArray& userId,
-			SupersededMemberContracts& superseded);
 
 /**
 	A file attached before the contract was concluded: a part of the terms the parties sign.

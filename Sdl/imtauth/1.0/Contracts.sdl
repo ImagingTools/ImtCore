@@ -52,7 +52,7 @@ enum ContractPartyKind {
 	Group
 }
 
-# A user of a group bound by an internal contract: Transition keeps the rights of the replaced contract the user held, cut to the new terms
+# A user of a group bound by an internal contract. Transition is kept for compatibility; the server no longer returns it.
 enum ContractMemberState {
 	Pending
 	Accepted
@@ -671,6 +671,7 @@ type GetContractMembersPayload {
 	totalCount: Int
 	memberCount: Int
 	acceptedCount: Int
+	unansweredCount: Int
 	errorMessage: String
 }
 

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
 #pragma once
 
+#include <QtCore/QSet>
+
 
 // ACF includes
 #include <istd/IChangeable.h>
@@ -59,6 +61,8 @@ public:
 		\param isReadPtr [optional] False when the contracts could not be read completely.
 	*/
 	virtual ContractInfoList GetOpenContracts(bool* isReadPtr = nullptr) const = 0;
+	/// Contracts whose personal offers can be withdrawn after the replacement takes effect.
+	virtual ContractInfoList GetSupersededGroupContracts() const = 0;
 
 	/**
 		What the party keeps for itself; an empty record for a party that kept nothing.

@@ -185,6 +185,10 @@ ViewBase {
 		multiPageView.updatePages()
 	}
 
+	onIsInternalChanged: {
+		multiPageView.updatePages()
+	}
+
 	// The rights of the organization may arrive after the contract
 	onCanViewMembersChanged: {
 		multiPageView.updatePages()
@@ -363,6 +367,8 @@ ViewBase {
 			return view.__memberStepText()
 		var state = view.contractState
 		if (state === "Draft") {
+			if (view.isEditable && view.isInternal)
+				return qsTr("Choose what the groups receive on Permissions, then send and sign the contract. Adding a group does not grant permissions.")
 			return view.isEditable
 				? qsTr("The draft is saved. Check the parties, the links and the permissions, then send the contract to the parties.")
 				: qsTr("The draft is prepared by the initiator.")
@@ -391,8 +397,12 @@ ViewBase {
 					.arg(ContractTexts.dateText(view.myParty.withdrawAt))
 			if (view.contract.isTerminating && view.contract.endsAt)
 				return qsTr("A party gave notice: the contract ends on %1. It is in force until then.").arg(ContractTexts.dateText(view.contract.endsAt))
+			if (view.contractState === "Signed")
+				return qsTr("The contract is signed. Its permissions take effect no earlier than the start date.")
 			if (view.contract.isInternal === true && view.contract.personalAcceptanceRequired === true)
-				return qsTr("The contract is in force. A user of its groups gets its permissions once the user has accepted its terms.")
+				return qsTr("The contract is in force. Each group member gets the permissions granted to their group after accepting the terms.")
+			if (view.contract.isInternal === true)
+				return qsTr("The contract is in force. Group members get the permissions granted to their group without accepting the terms.")
 			return qsTr("The contract is in force: the links and the permissions given in it work until it ends.")
 		}
 		if (view.contractState === "Rejected") {
@@ -413,12 +423,10 @@ ViewBase {
 	// What the user does as a member of a group of the contract
 	function __memberStepText() {
 		var state = contractView.memberState
-		if (state === "Pending")
-			return qsTr("Your group is a party of the contract. Read the terms and accept them: you get the permissions of the contract once you accept.")
-		if (state === "Transition")
-			return qsTr("The contract replaces one you accepted, which still holds for you until the transition period ends. Read the new terms and accept them.")
+		if (state === "Pending" || state === "Transition")
+			return qsTr("Read and accept the terms to use any permissions granted to your groups under this contract.")
 		if (state === "Accepted")
-			return qsTr("You accepted the terms: the permissions of the contract are yours while it is in force.")
+			return qsTr("You accepted the terms. Any permissions granted to your groups apply while the contract is in force.")
 		if (state === "Declined")
 			return qsTr("You declined the terms: you have no permissions of the contract. You may still accept them.")
 		return ""
@@ -1275,14 +1283,17 @@ ViewBase {
 				multiPageView.removePage("Links")
 				multiPageView.removePage("References")
 				// What the groups get, read only
-				if (contractView.contract !== null)
+				if (contractView.contract !== null) {
 					multiPageView.addPageOnce("Permissions", qsTr("Permissions"), permissionsPageComp, "Icons/Key")
+					multiPageView.addPageOnce("Documents", qsTr("Contract files"), documentsPageComp, "Icons/Attachment")
+				}
 				return
 			}
-			// The rights of the organization came after the contract: its pages go in their order
-			if (multiPageView.getIndexById("Links") < 0)
-				multiPageView.removePage("Permissions")
-			multiPageView.addPageOnce("Links", qsTr("Links"), linksPageComp, "Icons/Link")
+			// Group links are computed by the server, not configured by contract editors.
+			if (contractView.isInternal)
+				multiPageView.removePage("Links")
+			else
+				multiPageView.addPageOnce("Links", qsTr("Links"), linksPageComp, "Icons/Link")
 			multiPageView.addPageOnce("References", qsTr("Other contracts"), referencesPageComp, "Icons/Assignment")
 			// The pages of a stored contract follow what it is
 			if (contractView.isNew || contractView.contract === null)
@@ -1351,6 +1362,12 @@ ViewBase {
 
 		ContractPartiesPage {
 			editor: contractView
+
+			onPermissionsRequested: {
+				var pageIndex = multiPageView.getIndexById("Permissions")
+				if (pageIndex >= 0)
+					multiPageView.activatePage(pageIndex)
+			}
 
 			onAddPartyRequested: {
 				var candidates = contractView.candidates()
@@ -1426,10 +1443,13 @@ ViewBase {
 			onAddAllocationRequested: {
 				var partners = contractView.linkedPartners()
 				if (partners.length === 0) {
-					PopupManager.addWarningMessage(qsTr("Your organization is linked with no party yet: the permissions are given within a saved link (page Links)."), true)
+					PopupManager.addWarningMessage(contractView.isInternal
+						? qsTr("No group can receive permissions. Check the saved groups and your right to change organization groups.")
+						: qsTr("Your organization is linked with no party yet: the permissions are given within a saved link (page Links)."), true)
 					return
 				}
 				ModalDialogManager.openDialog(allocationDialogComp, {"partners": partners,
+															 "personalAcceptanceRequired": contractView.contract.personalAcceptanceRequired === true,
 																	 "tenantApiClient": contractView.tenantApiClient,
 																	 "templateRoles": ContractTexts.templateRoles(contractView.contractsApiClient ? contractView.contractsApiClient.partyRoles : [],
 																												  contractView.tenantId),

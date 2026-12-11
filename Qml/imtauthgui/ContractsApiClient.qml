@@ -42,14 +42,16 @@ QtObject {
 
 	// --- The users of the groups of an internal contract ---
 	// The users of the groups bound by the contract last read: [{userId, userName, groupIds, groupNames, state, answeredAt, comment}],
-	// state Pending, Accepted, Declined or Transition (waits for the answer and keeps the contract it replaces meanwhile)
+	// state Pending, Accepted or Declined; legacy servers may also return Transition
 	property var contractMembers: []
 	property int contractMemberCount: 0
 	property int contractMembersAcceptedCount: 0
+	property int contractMembersUnansweredCount: 0
 	// The internal contracts binding the groups of the user, as list items with memberState
 	property var memberContracts: []
 
 	signal contractMembersReceived(string contractId)
+	signal contractMembersFailed(string contractId)
 	signal memberContractsReceived()
 
 	// --- The permissions given to many parties ---
@@ -97,6 +99,10 @@ QtObject {
 
 	// --- Contracts ---
 	function fetchContracts(tenantId) {}
+	// The callback belongs to one page and one request, rather than a shared last response.
+	function fetchContractList(tenantId, membersOnly, callback) {
+		callback(null, qsTr("Could not load contracts"))
+	}
 	function fetchContract(tenantId, contractId) {}
 	function fetchEvents(tenantId, contractId) {}
 	function fetchPartyCandidates(tenantId) {}
@@ -141,7 +147,7 @@ QtObject {
 	function setReceivedGroups(tenantId, contractId, allocationId, inherit, groupIds) {}
 
 	// --- The users of the groups of an internal contract ---
-	function fetchContractMembers(tenantId, contractId) {}
+	function fetchContractMembers(tenantId, contractId, offset, count) {}
 	function fetchMemberContracts(tenantId) {}
 	// The user answers for itself; a refusal gives its reason. Answered by commandSucceeded("AnswerContract", ...)
 	function answerContract(tenantId, contractId, revision, isAccepted, comment) {}

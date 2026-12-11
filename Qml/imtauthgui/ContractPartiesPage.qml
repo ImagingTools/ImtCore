@@ -25,6 +25,7 @@ Item {
 	signal addPartyRequested()
 	signal addPartyByCodeRequested()
 	signal partyRoleRequested(string tenantId)
+	signal permissionsRequested()
 	// The groups of the organization are chosen in a popup at this point
 	signal groupsRequested(real popupX, real popupY)
 
@@ -52,8 +53,8 @@ Item {
 				notes.push((new Date(facts.withdrawAt) > new Date() ? qsTr("leaves on %1") : qsTr("left on %1")).arg(ContractTexts.dateText(facts.withdrawAt)))
 			rows.push({"id": party.tenantId,
 					   "organization": (party.tenantName || party.tenantId) + (isMe ? " " + qsTr("(you)") : "") + (isGroup ? " " + qsTr("(group)") : ""),
-					   "role": party.roleName || "",
-					   "state": isGroup ? (contract === null || contract.personalAcceptanceRequired === true ? qsTr("Its users answer") : "")
+					   "role": isGroup ? qsTr("Not applicable") : (party.roleName || ""),
+					   "state": isGroup ? ((contract === null || contract.personalAcceptanceRequired === true) ? qsTr("Members accept individually") : qsTr("No acceptance required"))
 								: partiesPage.editor && partiesPage.editor.isSubmitted ? ContractTexts.partyStateText(facts.state) : qsTr("Not sent yet"),
 					   "signed": partiesPage.__signedText(facts),
 					   "channel": isGroup ? "" : ContractTexts.channelText(party.channel),
@@ -87,10 +88,11 @@ Item {
 				anchors.rightMargin: Style.marginL
 				anchors.verticalCenter: parent.verticalCenter
 				wrapMode: Text.WordWrap
-				text: partiesPage.editor && partiesPage.editor.isInternal && partiesPage.editor.contract !== null && partiesPage.editor.contract.personalAcceptanceRequired !== true
-					  ? qsTr("A contract of the organization with its own groups: the organization signs it alone, the users of the groups get its permissions at once.")
-					  : partiesPage.editor && partiesPage.editor.isInternal
-					  ? qsTr("A contract of the organization with its own groups: the organization signs it alone, the users of the groups accept its terms each for themselves.")
+				text: partiesPage.editor && partiesPage.editor.isInternal
+					  ? (qsTr("Groups receive permissions, not party roles. Adding a group here does not grant access.") + " "
+						 + (partiesPage.editor.isNew || partiesPage.editor.isDirty
+							? qsTr("Save the draft, then open Permissions to choose what each group receives.")
+							: qsTr("Open Permissions to see or change what each group receives.")))
 					  : partiesPage.__isEditable && partiesPage.partyRows.length < 2
 					  ? qsTr("Add the other organizations of the contract: a partner from the address book, or, once the draft is saved, any organization by its connection code. Or bind groups of your organization.")
 					  : qsTr("The organizations bound by the contract. Each one signs it for itself: one signature of a user with the right to sign is enough.")
@@ -103,12 +105,18 @@ Item {
 				anchors.right: parent.right
 				anchors.verticalCenter: parent.verticalCenter
 				spacing: Style.marginS
-				visible: partiesPage.__isEditable
+				Button {
+					objectName: "GroupContractOpenPermissions"
+					text: qsTr("Open Permissions")
+					visible: partiesPage.editor && partiesPage.editor.isInternal && !partiesPage.editor.isNew
+						&& !partiesPage.editor.isDirty
+					onClicked: partiesPage.permissionsRequested()
+				}
 
 				Button {
 					variant: "primary"
 					text: qsTr("Add party")
-					visible: partiesPage.editor ? !partiesPage.editor.isInternal : false
+					visible: partiesPage.__isEditable && !partiesPage.editor.isInternal
 					onClicked: {
 						partiesPage.addPartyRequested()
 					}
@@ -116,7 +124,7 @@ Item {
 
 				Button {
 					text: qsTr("Add by code")
-					visible: partiesPage.editor ? !partiesPage.editor.isNew && !partiesPage.editor.isInternal : false
+					visible: partiesPage.__isEditable && !partiesPage.editor.isNew && !partiesPage.editor.isInternal
 					onClicked: {
 						partiesPage.addPartyByCodeRequested()
 					}
@@ -126,7 +134,7 @@ Item {
 				Button {
 					id: groupsButton
 					text: qsTr("Groups...")
-					visible: partiesPage.editor ? !partiesPage.editor.hasPartners : false
+					visible: partiesPage.__isEditable && !partiesPage.editor.hasPartners
 					onClicked: {
 						let point = groupsButton.mapToItem(null, 0, groupsButton.height)
 						partiesPage.groupsRequested(point.x, point.y)
@@ -156,7 +164,7 @@ Item {
 		id: partiesHeaders
 
 		Component.onCompleted: {
-			addHeader("organization", qsTr("Organization"), false, false)
+			addHeader("organization", qsTr("Party"), false, false)
 			addHeader("role", qsTr("Role"), false, false)
 			addHeader("state", qsTr("State"), false, false)
 			addHeader("signed", qsTr("Signed"), false, false)

@@ -49,14 +49,23 @@ DocumentViewBase {
 
 	onContractToOpenIdChanged: container.showRequestedContract()
 
+	property bool openContractsPage: false
+	signal contractsPageOpenHandled()
+
+	onOpenContractsPageChanged: container.showRequestedContractsPage()
+
+	function showRequestedContractsPage() {
+		if (container.openContractsPage && multiPageView && multiPageView.getIndexById("Contracts") >= 0) {
+			container.__openPage("Contracts")
+			container.contractsPageOpenHandled()
+		}
+	}
+
 	function showRequestedContract() {
 		if (container.contractToOpenId === "" || !multiPageView)
 			return
-		// A member has no list of the organization, only its own contracts
 		if (multiPageView.getIndexById("Contracts") >= 0)
 			container.__openPage("Contracts")
-		else if (multiPageView.getIndexById("MemberContracts") >= 0)
-			container.__openPage("MemberContracts")
 	}
 
 	// A role asked for by a link (a parent role, a role of a member or a group), opened on the page Roles
@@ -366,15 +375,15 @@ DocumentViewBase {
 			// Contracts: the contracts and what a new one is made of
 			var canSeeContracts = stateManager_.canViewContracts && hasContracts
 			var canSeeCatalogs = (stateManager_.canViewContracts || stateManager_.canEditPartyRoles || stateManager_.canEditContractTypes) && hasContracts
-			// The contracts of the organization with the groups of the user, for every member
-			var canSeeMemberContracts = hasContracts
-			if (canSeeContracts || canSeeCatalogs || canSeeMemberContracts) {
+			// A member with no management sections gets one navigation entry instead of an empty submenu.
+			var canSeeReceived = canSeeContracts && stateManager_.canDistributeContractPermissions
+			if (hasContracts && !canSeeCatalogs && !canSeeReceived) {
+				multiPageView.addPage("Contracts", qsTr("Contracts"), contractsPageComp, "Icons/Assignment")
+			}
+			else if (hasContracts) {
 				multiPageView.addPage("ContractsGroup", qsTr("Contracts"), null, "Icons/Assignment")
-				if (canSeeContracts)
-					multiPageView.addSubPage("ContractsGroup", "Contracts", qsTr("Contracts"), contractsPageComp)
-				if (canSeeMemberContracts)
-					multiPageView.addSubPage("ContractsGroup", "MemberContracts", qsTr("My contracts"), memberContractsPageComp)
-				if (canSeeContracts && stateManager_.canDistributeContractPermissions)
+				multiPageView.addSubPage("ContractsGroup", "Contracts", qsTr("All contracts"), contractsPageComp)
+				if (canSeeReceived)
 					multiPageView.addSubPage("ContractsGroup", "ReceivedPermissions", qsTr("Received permissions"), receivedPermissionsPageComp)
 				if (canSeeCatalogs) {
 					multiPageView.addSubPage("ContractsGroup", "ContractTypes", qsTr("Types of contracts"), contractTypesPageComp)
@@ -384,6 +393,7 @@ DocumentViewBase {
 			}
 
 			multiPageView.currentIndex = 0
+			container.showRequestedContractsPage()
 			container.showRequestedContract()
 			container.showRequestedRole()
 		}
@@ -742,22 +752,6 @@ DocumentViewBase {
 		id: contractsPageComp
 
 		TenantContractsPage {
-			model: container.tenantData
-			stateManager: stateManager_
-			apiClient: container.apiClient
-			contractsApiClient: container.contractsApiClient
-			headerHost: container.__headerHost ? container : null
-			editorHost: container.__headerHost ? container : null
-			contractToOpenId: container.contractToOpenId
-			onContractOpenHandled: container.contractOpenHandled()
-		}
-	}
-
-	Component {
-		id: memberContractsPageComp
-
-		TenantContractsPage {
-			isMemberList: true
 			model: container.tenantData
 			stateManager: stateManager_
 			apiClient: container.apiClient

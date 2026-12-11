@@ -457,32 +457,28 @@ void CContractTest::testMemberPermissions_data()
 {
 	QTest::addColumn<QByteArray>("userGroup");
 	QTest::addColumn<int>("answer");
-	QTest::addColumn<int>("previousAnswer");
-	QTest::addColumn<bool>("isPreviousAcceptanceRequired");
 	QTest::addColumn<bool>("isAcceptanceRequired");
-	QTest::addColumn<QByteArray>("change");
+	QTest::addColumn<bool>("groupLeft");
 	QTest::addColumn<int>("now");
+	QTest::addColumn<QByteArrayList>("previousPermissions");
 	QTest::addColumn<QByteArrayList>("permissions");
-	QTest::addColumn<bool>("isInTransition");
 
+	const QByteArray group("G1");
 	const int pending = int(imtauth::CMA_PENDING);
 	const int accepted = int(imtauth::CMA_ACCEPTED);
 	const int declined = int(imtauth::CMA_DECLINED);
 	const QByteArrayList none;
+	const QByteArrayList oldPermissions{"A", "B"};
+	const QByteArrayList newPermissions{"B", "C"};
 
-	// The old contract gives A and B, the new one from day 10 B and C; the transition lasts 30 days
-	QTest::newRow("accepted: all of the new") << QByteArray("G1") << accepted << accepted << true << true << QByteArray() << 12 << QByteArrayList({"B", "C"}) << false;
-	QTest::newRow("declined: nothing") << QByteArray("G1") << declined << accepted << true << true << QByteArray() << 12 << none << false;
-	QTest::newRow("not answered, held the old: both give") << QByteArray("G1") << pending << accepted << true << true << QByteArray() << 12 << QByteArrayList({"B"}) << true;
-	QTest::newRow("not answered after the transition: nothing") << QByteArray("G1") << pending << accepted << true << true << QByteArray() << 40 << none << false;
-	QTest::newRow("not answered, declined the old: nothing") << QByteArray("G1") << pending << declined << true << true << QByteArray() << 12 << none << false;
-	QTest::newRow("not answered, did not answer the old: nothing") << QByteArray("G1") << pending << pending << true << true << QByteArray() << 12 << none << false;
-	QTest::newRow("not answered, the old needed no acceptance") << QByteArray("G1") << pending << pending << false << true << QByteArray() << 12 << QByteArrayList({"B"}) << true;
-	QTest::newRow("no acceptance needed") << QByteArray("G1") << pending << pending << true << false << QByteArray() << 12 << QByteArrayList({"B", "C"}) << false;
-	QTest::newRow("another group: nothing") << QByteArray("G2") << accepted << accepted << true << true << QByteArray() << 12 << none << false;
-	QTest::newRow("before it comes into force: nothing") << QByteArray("G1") << accepted << accepted << true << true << QByteArray() << 7 << none << false;
-	QTest::newRow("the group left: nothing") << QByteArray("G1") << accepted << accepted << true << true << QByteArray("group left") << 21 << none << false;
-	QTest::newRow("not answered, no superseded contract: nothing") << QByteArray("G1") << pending << accepted << true << true << QByteArray("no reference") << 12 << none << false;
+	QTest::newRow("before replacement starts: old contract only") << group << pending << true << false << 9 << oldPermissions << none;
+	QTest::newRow("replacement starts: no rights until accepted") << group << pending << true << false << 10 << none << none;
+	QTest::newRow("legacy transition days do not carry permissions") << group << pending << true << false << 12 << none << none;
+	QTest::newRow("accepted replacement: new contract only") << group << accepted << true << false << 12 << none << newPermissions;
+	QTest::newRow("declined replacement: no rights") << group << declined << true << false << 12 << none << none;
+	QTest::newRow("no acceptance required: new contract applies") << group << pending << false << false << 10 << none << newPermissions;
+	QTest::newRow("another group: no rights") << QByteArray("G2") << accepted << true << false << 12 << none << none;
+	QTest::newRow("withdrawn group: no rights") << group << accepted << true << true << 21 << none << none;
 }
 
 
@@ -490,42 +486,71 @@ void CContractTest::testMemberPermissions()
 {
 	QFETCH(QByteArray, userGroup);
 	QFETCH(int, answer);
-	QFETCH(int, previousAnswer);
-	QFETCH(bool, isPreviousAcceptanceRequired);
 	QFETCH(bool, isAcceptanceRequired);
-	QFETCH(QByteArray, change);
+	QFETCH(bool, groupLeft);
 	QFETCH(int, now);
+	QFETCH(QByteArrayList, previousPermissions);
 	QFETCH(QByteArrayList, permissions);
-	QFETCH(bool, isInTransition);
 
 	imtauth::CContractInfo previous;
 	FillInternalContract(previous, "old", {"A", "B"}, 0, 0);
-	previous.SetPersonalAcceptanceRequired(isPreviousAcceptanceRequired);
+	previous.SetPersonalAcceptanceRequired(true);
+	previous.SetSupersededBy("new");
+	previous.SetSupersededAt(Day(10));
 
 	imtauth::CContractInfo contract;
 	FillInternalContract(contract, "new", {"C", "B"}, 5, 10);
 	contract.SetPersonalAcceptanceRequired(isAcceptanceRequired);
 	contract.SetTransitionPeriodDays(30);
 
-	if (change != "no reference"){
-		imtauth::IContractInfo::Reference reference;
-		reference.contractId = "old";
-		reference.type = imtauth::IContractInfo::RT_SUPERSEDES;
-		contract.SetReferences({reference});
-		previous.SetSupersededBy("new");
-		previous.SetSupersededAt(Day(10));
-	}
+	imtauth::IContractInfo::Reference reference;
+	reference.contractId = "old";
+	reference.type = imtauth::IContractInfo::RT_SUPERSEDES;
+	contract.SetReferences({reference});
 
-	if (change == "group left"){
+	if (groupLeft){
 		SetPartyState(contract, "G1", imtauth::IContractInfo::PS_WITHDRAWN, Day(20));
 	}
 
-	imtauth::SupersededMemberContracts superseded;
-	superseded.append({&previous, imtauth::ContractMemberAnswer(previousAnswer)});
+	QCOMPARE(imtauth::GetMemberPermissions(previous, {userGroup}, imtauth::CMA_ACCEPTED, Day(now)), previousPermissions);
+	QCOMPARE(imtauth::GetMemberPermissions(contract, {userGroup}, imtauth::ContractMemberAnswer(answer), Day(now)), permissions);
+}
 
-	const QByteArrayList result = imtauth::GetMemberPermissions(contract, {userGroup}, imtauth::ContractMemberAnswer(answer), superseded, Day(now));
-	QCOMPARE(result, permissions);
-	QCOMPARE(imtauth::IsMemberInTransition(contract, imtauth::ContractMemberAnswer(answer), superseded, Day(now)), isInTransition);
+
+void CContractTest::testGroupPermissionTimeWindows()
+{
+	imtauth::CContractInfo contract;
+	FillInternalContract(contract, "timed", {"A", "B"}, 0, 2);
+	contract.SetPersonalAcceptanceRequired(false);
+	contract.SetValidUntil(Day(8));
+
+	auto first = contract.GetAllocations().first();
+	first.validUntil = Day(5);
+	auto second = first;
+	second.allocationId = "timed-G2";
+	second.linkId = "XG2";
+	second.granteeTenantId = "G2";
+	second.permissionIds = {"B", "C", "B"};
+	second.validFrom = Day(3);
+	second.validUntil = Day(9);
+	contract.SetAllocations({first, second});
+
+	const QSet<QByteArray> bothGroups{"G1", "G2"};
+	const auto at = [&](const QSet<QByteArray>& groups, const QDateTime& time) {
+		return imtauth::GetMemberPermissions(contract, groups, imtauth::CMA_PENDING, time);
+	};
+
+	QVERIFY(at(bothGroups, Day(2).addMSecs(-1)).isEmpty());
+	QCOMPARE(at(bothGroups, Day(2)), QByteArrayList({"A", "B"}));
+	QCOMPARE(at(bothGroups, Day(3).addMSecs(-1)), QByteArrayList({"A", "B"}));
+	QCOMPARE(at(bothGroups, Day(3)), QByteArrayList({"A", "B", "C"}));
+	QCOMPARE(at({"G1"}, Day(3)), QByteArrayList({"A", "B"}));
+	QCOMPARE(at({"G2"}, Day(3)), QByteArrayList({"B", "C"}));
+	QVERIFY(at({"G3"}, Day(3)).isEmpty());
+	QCOMPARE(at(bothGroups, Day(5).addMSecs(-1)), QByteArrayList({"A", "B", "C"}));
+	QCOMPARE(at(bothGroups, Day(5)), QByteArrayList({"B", "C"}));
+	QCOMPARE(at(bothGroups, Day(8).addMSecs(-1)), QByteArrayList({"B", "C"}));
+	QVERIFY(at(bothGroups, Day(8)).isEmpty());
 }
 
 

@@ -8,6 +8,7 @@
 // ImtCore includes
 #include <imtbase/IObjectCollection.h>
 #include <imod/IModel.h>
+#include <imtauth/IDelegatedAccess.h>
 #include <imtauth/ISessionAuthorizationProvider.h>
 #include <imtservergql/IServerTokenReceiver.h>
 
@@ -26,6 +27,7 @@ public:
 	typedef ilog::CLoggerComponentBase BaseClass;
 
 	I_BEGIN_BASE_COMPONENT(CAuthenticationManagerCompBase);
+		I_ASSIGN(m_delegatedAccessCompPtr, "DelegatedAccess", "Contract permissions for local user sessions", false, "DelegatedAccess");
 		I_ASSIGN(m_serverTokenReceiverCompPtr, "ServerTokenReceiver", "How this server receives the servers of other products. Set, a request of another product needs a token of its server; without it this server accepts no server tokens", false, "ServerTokenReceiver");
 		I_ASSIGN(m_roleCollectionCompPtr, "RoleCollection", "Roles, read at their source for the check of a subscription", false, "RoleCollection");
 		I_ASSIGN(m_userGroupCollectionCompPtr, "UserGroupCollection", "User groups, read at their source for the check of a subscription", false, "UserGroupCollection");
@@ -35,6 +37,7 @@ public:
 	I_END_COMPONENT;
 
 protected:
+	I_REF(imtauth::IDelegatedAccess, m_delegatedAccessCompPtr);
 	I_REF(IServerTokenReceiver, m_serverTokenReceiverCompPtr);
 	I_REF(imtbase::IObjectCollection, m_roleCollectionCompPtr);
 	I_REF(imtbase::IObjectCollection, m_userGroupCollectionCompPtr);

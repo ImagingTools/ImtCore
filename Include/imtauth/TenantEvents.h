@@ -55,6 +55,8 @@ static const inline QString s_connectionRemoved = QStringLiteral("ConnectionRemo
 static const inline QString s_messageCreated = QStringLiteral("MessageCreated");
 static const inline QString s_messageStatusChanged = QStringLiteral("MessageStatusChanged");
 static const inline QString s_contractId = QStringLiteral("contractId");
+static const inline QString s_contractInitiatorTenantId = QStringLiteral("contractInitiatorTenantId");
+static const inline QString s_isInternalContract = QStringLiteral("isInternalContract");
 // The product a contract is for
 static const inline QString s_productId = QStringLiteral("productId");
 // The organizations a contract event is for, a list of ids

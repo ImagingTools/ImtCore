@@ -6,6 +6,7 @@ import com.imtcore.imtqml 1.0
 import imtcontrols 1.0
 import imtgui 1.0
 import imtauthgui 1.0
+import imtdocgui 1.0
 
 /**
  * NotificationCenter
@@ -239,8 +240,6 @@ QtObject {
 
 	// Mark read and go to the object of the notification
 	function open(item){
-		root.markRead(item.id)
-
 		var route = NotificationTypeRegistry.getRoute(item)
 		var params = {
 			"contextId": item.subjectId,
@@ -249,7 +248,18 @@ QtObject {
 		// An object of another organization of the user ("organization" argument): the session switches to it,
 		// its pages open the object
 		var tenantId = NotificationTypeRegistry.getArgumentObjectId(item, "organization")
-		if (route !== "" && tenantId !== "" && tenantId !== AuthorizationController.getTenantId()){
+		var switchesTenant = route !== "" && tenantId !== "" && tenantId !== AuthorizationController.getTenantId()
+		if (switchesTenant){
+			var request = {"blocked": MainDocumentService.dirtyDocumentsExists()}
+			AuthorizationController.checkImplicitTenantSwitch(request)
+			if (request.blocked){
+				PopupManager.addWarningMessage(qsTr("Save or close your edited documents before opening a notification in another organization."), true)
+				return
+			}
+		}
+
+		root.markRead(item.id)
+		if (switchesTenant){
 			NavigationController.setPendingPath(route, params)
 			AuthorizationController.selectTenant(tenantId)
 		}

@@ -55,14 +55,12 @@ QtObject {
 
 	// The answer of a user of a group of an internal contract
 	function memberStateText(state) {
-		if (state === "Pending")
+		if (state === "Pending" || state === "Transition")
 			return qsTr("Not answered")
 		if (state === "Accepted")
 			return qsTr("Accepted")
 		if (state === "Declined")
 			return qsTr("Declined")
-		if (state === "Transition")
-			return qsTr("Not answered, keeps the replaced contract")
 		return state || ""
 	}
 

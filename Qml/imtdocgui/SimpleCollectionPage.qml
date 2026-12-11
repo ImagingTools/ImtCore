@@ -60,6 +60,12 @@ ViewBase {
 	property var columnDelegateIds: []
 	property var columnDelegateComponents: []
 	property Component headerButtonsComponent: null
+	property Component listOptionsComponent: null
+	property bool canOpenItems: canEdit
+	property bool useOpenItemForButton: false
+	property string openItemButtonText: qsTr("Edit")
+	property bool listLoading: dataProvider ? dataProvider.isInitialLoading : false
+	property string listError: dataProvider && dataProvider.error ? (dataProvider.error.message || qsTr("Error loading items")) : ""
 	property Component customEditorComponent: null
 	// A dialog creates and edits the items instead of an editor page; it is opened with {"itemId": id}, "" for a new item
 	property Component editorDialogComponent: null
@@ -483,6 +489,11 @@ ViewBase {
 		spacing: Style.marginL
 		visible: root.__onListPage && root.__useDefaultButtons
 
+		Loader {
+			sourceComponent: root.listOptionsComponent
+			visible: item !== null
+		}
+
 		Text {
 			id: removeBtn
 			visible: root.canDelete
@@ -510,8 +521,8 @@ ViewBase {
 
 		Text {
 			id: editBtn
-			visible: root.canEdit
-			text: qsTr("Edit")
+			visible: root.canOpenItems
+			text: root.openItemButtonText
 			width: Math.min(implicitWidth, root.contentWidth)
 			elide: Text.ElideRight
 			font.pixelSize: Style.fontSizeM
@@ -522,13 +533,14 @@ ViewBase {
 			MouseArea {
 				anchors.fill: parent
 				hoverEnabled: true
-				cursorShape: root.__selectedCount === 1 && root.canEdit ? Qt.PointingHandCursor : Qt.ArrowCursor
-				enabled: root.__selectedCount === 1 && root.canEdit
+				cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+				enabled: root.__selectedCount === 1 && root.canOpenItems
 				onClicked: {
-					if (!root.canEdit)
-						return
-
 					var selId = root.selectionManager.selectedIds[0]
+					if (root.useOpenItemForButton) {
+						root.openItem(selId)
+						return
+					}
 					var item = root.__findItemById(selId)
 					if (item)
 						root.__openEdit(selId, item.title || item.id || "", item.description || "")
@@ -609,11 +621,9 @@ ViewBase {
 			emptyText: root.__emptyText
 			filterPlaceholder: root.__filterPlaceholder
 			filterRightInset: root.__commandsInFilterRow ? root.__commandsWidth + Style.marginL : 0
-			initialLoading: root.dataProvider ? root.dataProvider.isInitialLoading : false
+			initialLoading: root.listLoading
 			loadingMore: root.dataProvider ? root.dataProvider.isPageLoading : false
-			errorMessage: root.dataProvider && root.dataProvider.error
-				? (root.dataProvider.error.message || qsTr("Error loading items"))
-				: ""
+			errorMessage: root.listError
 
 			onFilterChanged: root.__lastFilterText = text
 			onItemDoubleClicked: root.openItem(id)
@@ -628,6 +638,8 @@ ViewBase {
 			onRetryRequested: {
 				if (root.dataProvider)
 					root.dataProvider.retry()
+				else
+					root.refresh()
 			}
 
 			Component.onCompleted: {

@@ -38,7 +38,7 @@ QByteArray ReadProductScope(const imtgql::CGqlRequest& request, const QByteArray
 }
 
 
-sdlauth::ContractMemberState ToMemberState(imtauth::ContractMemberAnswer answer, bool isInTransition)
+sdlauth::ContractMemberState ToMemberState(imtauth::ContractMemberAnswer answer)
 {
 	if (answer == imtauth::CMA_ACCEPTED){
 		return sdlauth::ContractMemberState::Accepted;
@@ -48,7 +48,7 @@ sdlauth::ContractMemberState ToMemberState(imtauth::ContractMemberAnswer answer,
 		return sdlauth::ContractMemberState::Declined;
 	}
 
-	return isInTransition ? sdlauth::ContractMemberState::Transition : sdlauth::ContractMemberState::Pending;
+	return sdlauth::ContractMemberState::Pending;
 }
 
 
@@ -156,19 +156,18 @@ sdlauth::CGetContractPayload CContractControllerComp::OnGetContract(
 
 	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
 	const QByteArray languageId = (contextPtr != nullptr) ? contextPtr->GetLanguageId() : QByteArray();
-	response.contract = CreateContractData(*contractPtr, languageId);
+	response.contract = CreateContractData(*contractPtr, languageId, !isManager);
 	response.contract->isReadOnly = !isManager || contractPtr->GetProductId() != actor.productId;
 	// A contract without the personal acceptance asks the user nothing
 	if (isMember && contractPtr->IsPersonalAcceptanceRequired()){
 		imtauth::ContractMemberAnswer answer = imtauth::CMA_PENDING;
-		bool isInTransition = false;
-		if (!ReadMemberState(*contractPtr, actor.userId, answer, isInTransition)){
+		if (!imtauth::ReadMemberAnswer(*m_contractManagerCompPtr, contractPtr->GetContractId(), actor.userId, answer)){
 			response.errorMessage = QStringLiteral("The answer of the user could not be read");
 
 			return response;
 		}
 
-		response.contract->memberState = ToMemberState(answer, isInTransition);
+		response.contract->memberState = ToMemberState(answer);
 	}
 
 	if (!isManager){
@@ -308,7 +307,9 @@ sdlauth::CGetContractAttachmentPayload CContractControllerComp::OnGetContractAtt
 
 	imtauth::ContractActor actor;
 	QString accessError;
-	if (!CheckAccess(gqlRequest, tenantId, s_viewContractsPermission, actor, accessError)){
+	QString memberAccessError;
+	const bool isManager = CheckAccess(gqlRequest, tenantId, s_viewContractsPermission, actor, accessError);
+	if (!isManager && !CheckAccess(gqlRequest, tenantId, QByteArray(), actor, memberAccessError)){
 		response.errorMessage = accessError;
 
 		return response;
@@ -316,14 +317,29 @@ sdlauth::CGetContractAttachmentPayload CContractControllerComp::OnGetContractAtt
 
 	imtauth::IContractInfoUniquePtr contractPtr = ReadPartyContract(contractId, tenantId, ReadProductScope(gqlRequest, actor.productId));
 	if (!contractPtr.IsValid()){
-		response.errorMessage = QStringLiteral("The organization is not a party of the contract");
+		response.errorMessage = isManager ? QStringLiteral("The organization is not a party of the contract") : accessError;
 
 		return response;
 	}
 
-	// A shared attachment of the contract, or an internal one of the organization
-	bool isKnown = imtauth::FindContractAttachment(contractPtr->GetAttachments(), attachmentId) >= 0;
-	if (!isKnown){
+	const auto attachments = contractPtr->GetAttachments();
+	const int attachmentIndex = imtauth::FindContractAttachment(attachments, attachmentId);
+	bool isKnown = attachmentIndex >= 0;
+	if (!isManager){
+		bool isRead = false;
+		const imtauth::ContractInfoList memberContracts = imtauth::IsInternalContract(*contractPtr)
+					? m_contractManagerCompPtr->GetMemberContracts(actor.userId, tenantId, contractPtr->GetProductId(), &isRead)
+					: imtauth::ContractInfoList();
+		if (!isRead || !IsMemberContract(memberContracts, contractId)){
+			response.errorMessage = accessError;
+
+			return response;
+		}
+
+		// Members read the terms they answer, not the organization's files or later attachments.
+		isKnown = isKnown && !attachments[attachmentIndex].isReplaced && imtauth::IsTermsAttachment(*contractPtr, attachments[attachmentIndex]);
+	}
+	else if (!isKnown){
 		imtauth::IContractPartyPrivateInfoUniquePtr privateInfoPtr = m_contractManagerCompPtr->GetPrivateInfo(contractId, tenantId);
 		isKnown = privateInfoPtr.IsValid() && imtauth::FindContractAttachment(privateInfoPtr->GetAttachments(), attachmentId) >= 0;
 	}
@@ -562,9 +578,7 @@ sdlauth::CGetContractMembersPayload CContractControllerComp::OnGetContractMember
 	imtauth::ContractMembers members;
 	bool isRead = false;
 	const imtauth::ContractMemberAcceptanceList acceptances = m_contractManagerCompPtr->GetMemberAcceptances(contractId, &isRead);
-	imtauth::ContractInfoList supersededContracts;
-	if (!isRead || !m_contractManagerCompPtr->GetContractMembers(contractId, members)
-				|| !imtauth::ReadSupersededContracts(*m_contractManagerCompPtr, *contractPtr, supersededContracts)){
+	if (!isRead || !m_contractManagerCompPtr->GetContractMembers(contractId, members)){
 		response.errorMessage = QStringLiteral("The users of the groups could not be read");
 
 		return response;
@@ -584,30 +598,27 @@ sdlauth::CGetContractMembersPayload CContractControllerComp::OnGetContractMember
 		}
 	}
 
-	const QDateTime now = QDateTime::currentDateTimeUtc();
 	const bool hasState = bool(input.state);
+	const int offset = qMax(0, input.offset.value_or(0));
+	const int count = input.count.value_or(0) > 0 ? *input.count : int(members.size());
 	int acceptedCount = 0;
-	QList<sdlauth::CContractMember> rows;
+	int unansweredCount = 0;
+	int matchedCount = 0;
+	response.members.Emplace();
 	for (const imtauth::ContractMember& member : std::as_const(members)){
 		const imtauth::IContractMemberAcceptanceSharedPtr acceptancePtr = answers.value(member.userId);
 		const imtauth::ContractMemberAnswer answer = !acceptancePtr.IsValid()
 					? imtauth::CMA_PENDING
 					: (acceptancePtr->IsAccepted() ? imtauth::CMA_ACCEPTED : imtauth::CMA_DECLINED);
-		bool isInTransition = false;
-		if (answer == imtauth::CMA_PENDING && !supersededContracts.isEmpty()){
-			imtauth::SupersededMemberContracts superseded;
-			if (!imtauth::ReadSupersededMemberAnswers(*m_contractManagerCompPtr, supersededContracts, member.userId, superseded)){
-				response.errorMessage = QStringLiteral("The answers of the users could not be read");
-
-				return response;
-			}
-
-			isInTransition = imtauth::IsMemberInTransition(*contractPtr, answer, superseded, now);
+		acceptedCount += answer == imtauth::CMA_ACCEPTED ? 1 : 0;
+		unansweredCount += answer == imtauth::CMA_PENDING ? 1 : 0;
+		const sdlauth::ContractMemberState state = ToMemberState(answer);
+		if (hasState && state != *input.state){
+			continue;
 		}
 
-		acceptedCount += answer == imtauth::CMA_ACCEPTED ? 1 : 0;
-		const sdlauth::ContractMemberState state = ToMemberState(answer, isInTransition);
-		if (hasState && state != *input.state){
+		const int index = matchedCount++;
+		if (index < offset || index - offset >= count){
 			continue;
 		}
 
@@ -627,19 +638,13 @@ sdlauth::CGetContractMembersPayload CContractControllerComp::OnGetContractMember
 			memberData.comment = acceptancePtr->GetComment();
 		}
 
-		rows.append(memberData);
+		response.members->push_back(memberData);
 	}
 
-	response.totalCount = int(rows.size());
+	response.totalCount = matchedCount;
 	response.memberCount = int(members.size());
 	response.acceptedCount = acceptedCount;
-
-	const int offset = qMax(0, input.offset.value_or(0));
-	const int count = input.count.value_or(0) > 0 ? *input.count : int(rows.size());
-	response.members.Emplace();
-	for (int i = offset; i < rows.size() && i < offset + count; ++i){
-		response.members->push_back(rows[i]);
-	}
+	response.unansweredCount = unansweredCount;
 
 	return response;
 }
@@ -678,14 +683,13 @@ sdlauth::CGetContractsPayload CContractControllerComp::OnGetMemberContracts(
 		item.isReadOnly = true;
 		if (contractPtr->IsPersonalAcceptanceRequired()){
 			imtauth::ContractMemberAnswer answer = imtauth::CMA_PENDING;
-			bool isInTransition = false;
-			if (!ReadMemberState(*contractPtr, actor.userId, answer, isInTransition)){
+			if (!imtauth::ReadMemberAnswer(*m_contractManagerCompPtr, contractPtr->GetContractId(), actor.userId, answer)){
 				response.errorMessage = QStringLiteral("The answers of the user could not be read");
 
 				return response;
 			}
 
-			item.memberState = ToMemberState(answer, isInTransition);
+			item.memberState = ToMemberState(answer);
 		}
 
 		response.contracts->push_back(item);
@@ -1399,30 +1403,6 @@ bool CContractControllerComp::IsMemberContract(const imtauth::ContractInfoList& 
 }
 
 
-bool CContractControllerComp::ReadMemberState(const imtauth::IContractInfo& contract, const QByteArray& userId, imtauth::ContractMemberAnswer& answer, bool& isInTransition) const
-{
-	isInTransition = false;
-	if (!imtauth::ReadMemberAnswer(*m_contractManagerCompPtr, contract.GetContractId(), userId, answer)){
-		return false;
-	}
-
-	if (answer != imtauth::CMA_PENDING || !contract.IsPersonalAcceptanceRequired()){
-		return true;
-	}
-
-	imtauth::ContractInfoList supersededContracts;
-	imtauth::SupersededMemberContracts superseded;
-	if (!imtauth::ReadSupersededContracts(*m_contractManagerCompPtr, contract, supersededContracts)
-				|| !imtauth::ReadSupersededMemberAnswers(*m_contractManagerCompPtr, supersededContracts, userId, superseded)){
-		return false;
-	}
-
-	isInTransition = imtauth::IsMemberInTransition(contract, answer, superseded, QDateTime::currentDateTimeUtc());
-
-	return true;
-}
-
-
 bool CContractControllerComp::CreateDraft(const sdlauth::CContractDraftInput& input, imtauth::IContractInfo& draft, QString& /*errorMessage*/) const
 {
 	draft.SetName(input.name.value_or(QString()));
@@ -1504,7 +1484,7 @@ bool CContractControllerComp::CreateDraft(const sdlauth::CContractDraftInput& in
 }
 
 
-sdlauth::CContract CContractControllerComp::CreateContractData(const imtauth::IContractInfo& contract, const QByteArray& languageId) const
+sdlauth::CContract CContractControllerComp::CreateContractData(const imtauth::IContractInfo& contract, const QByteArray& languageId, bool termsOnly) const
 {
 	const QDateTime now = QDateTime::currentDateTimeUtc();
 	const imtauth::ContractStateInfo stateInfo = imtauth::ComputeContractState(contract, now);
@@ -1619,6 +1599,10 @@ sdlauth::CContract CContractControllerComp::CreateContractData(const imtauth::IC
 
 	retVal.attachments.Emplace();
 	for (const imtauth::IContractInfo::Attachment& attachment : contract.GetAttachments()){
+		if (termsOnly && (attachment.isReplaced || !imtauth::IsTermsAttachment(contract, attachment))){
+			continue;
+		}
+
 		sdlauth::CContractAttachment attachmentData;
 		attachmentData.attachmentId = attachment.attachmentId;
 		attachmentData.fileName = attachment.fileName;

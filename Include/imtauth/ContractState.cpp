@@ -219,29 +219,6 @@ QJsonArray ToJsonArray(const QMap<QByteArray, QJsonObject>& items)
 }
 
 
-bool IsHeldSupersededContract(const IContractInfo& contract, const SupersededMemberContract& item)
-{
-	if (item.contractPtr == nullptr || item.answer == CMA_DECLINED){
-		return false;
-	}
-
-	const IContractInfo& previous = *item.contractPtr;
-	if (previous.GetSupersededBy() != contract.GetContractId() || !previous.GetSupersededAt().isValid()){
-		return false;
-	}
-
-	return !previous.IsPersonalAcceptanceRequired() || item.answer == CMA_ACCEPTED;
-}
-
-
-bool IsInTransitionPeriod(const IContractInfo& contract, const QDateTime& now)
-{
-	const QDateTime transitionEnd = GetContractEffectiveStart(contract).addDays(contract.GetTransitionPeriodDays());
-
-	return transitionEnd.isValid() && now < transitionEnd;
-}
-
-
 } // anonymous namespace
 
 
@@ -383,52 +360,15 @@ QByteArrayList GetMemberPermissions(
 			const IContractInfo& contract,
 			const QSet<QByteArray>& userGroupIds,
 			ContractMemberAnswer answer,
-			const SupersededMemberContracts& superseded,
 			const QDateTime& now)
 {
-	if (answer == CMA_DECLINED || !IsInternalContract(contract)){
+	if (!IsInternalContract(contract) || answer == CMA_DECLINED
+				|| (contract.IsPersonalAcceptanceRequired() && answer != CMA_ACCEPTED)){
 		return QByteArrayList();
 	}
 
-	QSet<QByteArray> permissions = GetGroupPermissionsAt(contract, userGroupIds, now);
-	if (permissions.isEmpty() || answer == CMA_ACCEPTED || !contract.IsPersonalAcceptanceRequired()){
-		return ToSortedList(permissions);
-	}
-
-	// Not answered yet: a narrowing applies at once, a widening after the acceptance
-	if (!IsInTransitionPeriod(contract, now)){
-		return QByteArrayList();
-	}
-
-	QSet<QByteArray> heldPermissions;
-	for (const SupersededMemberContract& item : superseded){
-		if (IsHeldSupersededContract(contract, item)){
-			const IContractInfo& previous = *item.contractPtr;
-			heldPermissions.unite(GetGroupPermissionsAt(previous, userGroupIds, previous.GetSupersededAt().addMSecs(-1)));
-		}
-	}
-
-	return ToSortedList(permissions.intersect(heldPermissions));
-}
-
-
-bool IsMemberInTransition(
-			const IContractInfo& contract,
-			ContractMemberAnswer answer,
-			const SupersededMemberContracts& superseded,
-			const QDateTime& now)
-{
-	if (answer != CMA_PENDING || !IsInternalContract(contract) || !contract.IsPersonalAcceptanceRequired() || !IsInTransitionPeriod(contract, now)){
-		return false;
-	}
-
-	for (const SupersededMemberContract& item : superseded){
-		if (IsHeldSupersededContract(contract, item)){
-			return true;
-		}
-	}
-
-	return false;
+	// An answer belongs only to this contract, never to its replacement.
+	return ToSortedList(GetGroupPermissionsAt(contract, userGroupIds, now));
 }
 
 
@@ -437,51 +377,6 @@ bool ReadMemberAnswer(const IContractProvider& provider, const QByteArray& contr
 	bool isRead = false;
 	IContractMemberAcceptanceUniquePtr acceptancePtr = provider.GetMemberAcceptance(contractId, userId, &isRead);
 	answer = !acceptancePtr.IsValid() ? CMA_PENDING : (acceptancePtr->IsAccepted() ? CMA_ACCEPTED : CMA_DECLINED);
-
-	return isRead;
-}
-
-
-bool ReadSupersededContracts(const IContractProvider& provider, const IContractInfo& contract, ContractInfoList& contracts)
-{
-	bool isRead = true;
-	for (const IContractInfo::Reference& reference : contract.GetReferences()){
-		if (reference.type != IContractInfo::RT_SUPERSEDES){
-			continue;
-		}
-
-		IContractInfoUniquePtr previousPtr = provider.GetContract(reference.contractId);
-		if (!previousPtr.IsValid()){
-			isRead = false;
-
-			continue;
-		}
-
-		contracts.append(IContractInfoSharedPtr::CreateFromUnique(std::move(previousPtr)));
-	}
-
-	return isRead;
-}
-
-
-bool ReadSupersededMemberAnswers(
-			const IContractProvider& provider,
-			const ContractInfoList& contracts,
-			const QByteArray& userId,
-			SupersededMemberContracts& superseded)
-{
-	bool isRead = true;
-	for (const IContractInfoSharedPtr& previousPtr : contracts){
-		SupersededMemberContract item;
-		if (!ReadMemberAnswer(provider, previousPtr->GetContractId(), userId, item.answer)){
-			isRead = false;
-
-			continue;
-		}
-
-		item.contractPtr = previousPtr.GetPtr();
-		superseded.append(item);
-	}
 
 	return isRead;
 }

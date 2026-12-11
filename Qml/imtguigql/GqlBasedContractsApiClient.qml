@@ -33,6 +33,52 @@ ContractsApiClient {
 		root.__send(root.__getContractsRequest, root.__contractTenantInputComp, {"tenantId": tenantId})
 	}
 
+	function fetchContractList(tenantId, membersOnly, callback) {
+		var sender = root.__contractListRequestComp.createObject(root, {
+			"gqlCommandId": membersOnly ? ImtauthContractsSdlCommandIds.s_getMemberContracts : ImtauthContractsSdlCommandIds.s_getContracts,
+			"callback": callback
+		})
+		if (!sender) {
+			callback(null, qsTr("Could not load contracts"))
+			return
+		}
+		root.__send(sender, root.__contractTenantInputComp, {"tenantId": tenantId})
+	}
+
+	property Component __contractListRequestComp: Component {
+		GqlSdlRequestSender {
+			id: listSender
+			permissionPath: root.permissionPath
+			property var callback: null
+
+			function complete(data, errorText) {
+				var done = listSender.callback
+				if (!done)
+					return
+				listSender.callback = null
+				listSender.destroy()
+				done(data, errorText)
+			}
+
+			function onResult(data) {
+				if (!data || data.errorMessage) {
+					listSender.complete(null, data && data.errorMessage ? data.errorMessage : qsTr("Could not load contracts"))
+					return
+				}
+				listSender.complete(data.contracts || [], "")
+			}
+
+			function onError(message, type) {
+				listSender.complete(null, message || qsTr("Could not load contracts"))
+			}
+
+			onFinished: {
+				if (status < 0)
+					listSender.complete(null, qsTr("Could not load contracts"))
+			}
+		}
+	}
+
 	function fetchContract(tenantId, contractId) {
 		root.__send(root.__getContractRequest, root.__contractIdInputComp, {"tenantId": tenantId, "contractId": contractId})
 	}
@@ -146,11 +192,13 @@ ContractsApiClient {
 
 	// --- The users of the groups of an internal contract ---
 	// The fields are given one by one: an empty state is no value of the enum
-	function fetchContractMembers(tenantId, contractId) {
+	function fetchContractMembers(tenantId, contractId, offset, count) {
 		root.__pendingMembersContractId = contractId
 		var params = Gql.GqlObject("input")
 		params.InsertField("tenantId", tenantId)
 		params.InsertField("contractId", contractId)
+		params.InsertField("offset", offset || 0)
+		params.InsertField("count", count || 50)
 		root.__getMembersRequest.inputParams = params
 		root.__getMembersRequest.send()
 	}
@@ -444,16 +492,19 @@ ContractsApiClient {
 
 		function onResult(data) {
 			if (!data || (data.errorMessage && data.errorMessage !== "")) {
+				root.contractMembersFailed(root.__pendingMembersContractId)
 				root.__readFailed(data ? data.errorMessage : qsTr("The server returned no data. Please try again."))
 				return
 			}
 			root.contractMembers = data.members || []
 			root.contractMemberCount = data.memberCount || 0
 			root.contractMembersAcceptedCount = data.acceptedCount || 0
+			root.contractMembersUnansweredCount = data.unansweredCount || 0
 			root.contractMembersReceived(root.__pendingMembersContractId)
 		}
 
 		function onError(message, type) {
+			root.contractMembersFailed(root.__pendingMembersContractId)
 			root.__readFailed(message)
 		}
 	}

@@ -2,6 +2,9 @@
 #pragma once
 
 
+#include <QtCore/QSet>
+#include <QtCore/QTimer>
+
 // ACF includes
 #include <imod/CMultiModelDispatcherBase.h>
 #include <imod/IModel.h>
@@ -22,7 +25,8 @@ namespace imtauthgql
 
 /**
 	Tells the parties about their contracts.
-	Every change goes to the sessions of the parties (OnContractNotification), so their views read the contract again,
+	Every change goes to the sessions of the parties (OnContractNotification); internal changes go only to group
+	members in the initiator's tenant and product. The views can then read the contract again,
 	and to the servers of the products (OnContractsChanged), so they drop the access they keep for their sessions.
 	The events a party acts on go to the notification center of the user responsible for the contract there, or of
 	its owner (ContractNotificationPlan decides what is told and withdrawn).
@@ -57,13 +61,17 @@ protected:
 	virtual void OnModelChanged(int modelId, const istd::IChangeable::ChangeSet& changeSet) override;
 
 private:
-	void PushChange(const QByteArray& contractId, const QByteArray& productId, const QByteArrayList& tenantIds, const QByteArray& userId, const QString& userName) const;
+	QSet<QByteArray> GroupMemberRecipients(const QByteArray& contractId) const;
+	void PushChange(
+			const QByteArray& contractId, const QByteArray& productId, const QByteArrayList& tenantIds,
+			const QByteArray& userId, const QString& userName, bool groupOnly, const QSet<QByteArray>& memberIds) const;
 	void PushChangeToProductServers(const QByteArray& contractId, const QByteArray& productId) const;
 	void Execute(const ContractNotificationPlan::Plan& plan, const imtauth::IContractInfo& contract) const;
 	/**
 		Ask the users of the groups of an internal contract to answer it, or withdraw the question from a user who answered.
 	*/
 	void NotifyMembers(const QVariantMap& event, const imtauth::IContractInfo& contract) const;
+	void WithdrawSupersededOffers();
 	QString FindTenantName(const QByteArray& tenantId) const;
 	QString GetPushCommandId() const;
 
@@ -74,6 +82,9 @@ private:
 	I_REF(imtauth::ITenantMembershipManager, m_membershipManagerCompPtr);
 	I_REF(imtnotify::INotificationSender, m_notificationSenderCompPtr);
 	I_REF(imtbase::IObjectCollection, m_userCollectionCompPtr);
+
+	QTimer m_offersCleanupTimer;
+	QSet<QByteArray> m_retiredOfferContracts;
 };
 
 

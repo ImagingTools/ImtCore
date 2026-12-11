@@ -260,14 +260,7 @@ bool CContractDelegatedAccessComp::CollectMemberPermissions(
 			continue;
 		}
 
-		ContractInfoList supersededContracts;
-		SupersededMemberContracts superseded;
-		if (answer == CMA_PENDING && contractPtr->IsPersonalAcceptanceRequired()){
-			isRead = ReadSupersededContracts(*m_contractProviderCompPtr, *contractPtr, supersededContracts) && isRead;
-			isRead = ReadSupersededMemberAnswers(*m_contractProviderCompPtr, supersededContracts, userId, superseded) && isRead;
-		}
-
-		const QByteArrayList contractPermissionIds = GetMemberPermissions(*contractPtr, groupIds, answer, superseded, now);
+		const QByteArrayList contractPermissionIds = GetMemberPermissions(*contractPtr, groupIds, answer, now);
 		if (contractPermissionIds.isEmpty()){
 			continue;
 		}

@@ -22,7 +22,7 @@ Item {
 
 	readonly property var __apiClient: membersPage.editor ? membersPage.editor.contractsApiClient : null
 	readonly property var __contract: membersPage.editor ? membersPage.editor.contract : null
-	readonly property string __contractId: membersPage.__contract !== null ? (membersPage.__contract.id || "") : ""
+	readonly property string contractKey: membersPage.__contract !== null ? (membersPage.__contract.id || "") : ""
 	readonly property bool __isAcceptanceRequired: membersPage.__contract !== null && membersPage.__contract.personalAcceptanceRequired === true
 	readonly property bool __canRemind: membersPage.editor !== null && membersPage.editor.canEdit && membersPage.editor.isConcluded
 		&& membersPage.__isAcceptanceRequired && membersPage.__unansweredCount > 0
@@ -32,10 +32,29 @@ Item {
 	property int __acceptedCount: 0
 	// The users the reminder goes to: a refusal is an answer too
 	property int __unansweredCount: 0
+	readonly property int __pageSize: 50
+	property int __offset: 0
+	property bool __loading: false
+	property bool __refreshNeeded: false
 
 	function updateGui() {
-		if (membersPage.__apiClient && membersPage.__contractId !== "")
-			membersPage.__apiClient.fetchContractMembers(membersPage.editor.tenantId, membersPage.__contractId)
+		if (!membersPage.__apiClient || membersPage.contractKey === "")
+			return
+		if (membersPage.__loading) {
+			membersPage.__refreshNeeded = true
+			return
+		}
+		membersPage.__loading = true
+		membersPage.__apiClient.fetchContractMembers(membersPage.editor.tenantId, membersPage.contractKey,
+				membersPage.__offset, membersPage.__pageSize)
+	}
+
+	onContractKeyChanged: {
+		membersPage.__offset = 0
+		membersPage.memberRows = []
+		membersPage.__memberCount = 0
+		membersPage.__acceptedCount = 0
+		membersPage.__unansweredCount = 0
 	}
 
 	function __rowsOf(members) {
@@ -56,23 +75,31 @@ Item {
 		target: membersPage.__apiClient
 
 		function onContractMembersReceived(contractId) {
-			if (contractId !== membersPage.__contractId)
-				return
-			membersPage.__memberCount = membersPage.__apiClient.contractMemberCount
-			membersPage.__acceptedCount = membersPage.__apiClient.contractMembersAcceptedCount
-			var members = membersPage.__apiClient.contractMembers || []
-			var unanswered = 0
-			for (var i = 0; i < members.length; i++) {
-				if (members[i].state === "Pending" || members[i].state === "Transition")
-					unanswered++
+			membersPage.__loading = false
+			if (contractId === membersPage.contractKey) {
+				membersPage.__memberCount = membersPage.__apiClient.contractMemberCount
+				membersPage.__acceptedCount = membersPage.__apiClient.contractMembersAcceptedCount
+				membersPage.__unansweredCount = membersPage.__apiClient.contractMembersUnansweredCount
+				membersPage.memberRows = membersPage.__rowsOf(membersPage.__apiClient.contractMembers || [])
+				if (membersPage.__offset > 0 && membersPage.__offset >= membersPage.__memberCount) {
+					membersPage.__offset = Math.floor(Math.max(0, membersPage.__memberCount - 1) / membersPage.__pageSize) * membersPage.__pageSize
+					membersPage.__refreshNeeded = true
+				}
 			}
-			membersPage.__unansweredCount = unanswered
-			membersPage.memberRows = membersPage.__rowsOf(members)
+			if (membersPage.__refreshNeeded) {
+				membersPage.__refreshNeeded = false
+				membersPage.updateGui()
+			}
+		}
+
+		function onContractMembersFailed(contractId) {
+			membersPage.__loading = false
+			membersPage.__refreshNeeded = false
 		}
 
 		// A reminder or an answer changes the contract: the answers are read again
 		function onContractReceived(contractId) {
-			if (membersPage.visible && contractId === membersPage.__contractId)
+			if (membersPage.visible && contractId === membersPage.contractKey)
 				membersPage.updateGui()
 		}
 	}
@@ -154,11 +181,38 @@ Item {
 		anchors.leftMargin: Style.marginXL
 		anchors.right: parent.right
 		anchors.rightMargin: Style.marginXL
-		anchors.bottom: parent.bottom
+		anchors.bottom: pageControls.visible ? pageControls.top : parent.bottom
 		anchors.bottomMargin: Style.marginXL
 
 		selectable: false
 		elements: membersPage.memberRows
+	}
+
+	Row {
+		id: pageControls
+		anchors.right: parent.right
+		anchors.rightMargin: Style.marginXL
+		anchors.bottom: parent.bottom
+		anchors.bottomMargin: Style.marginL
+		spacing: Style.marginM
+		visible: membersPage.__memberCount > membersPage.__pageSize
+
+		Button {
+			text: qsTr("Previous")
+			enabled: !membersPage.__loading && membersPage.__offset > 0
+			onClicked: {
+				membersPage.__offset -= membersPage.__pageSize
+				membersPage.updateGui()
+			}
+		}
+		Button {
+			text: qsTr("Next")
+			enabled: !membersPage.__loading && membersPage.__offset + membersPage.__pageSize < membersPage.__memberCount
+			onClicked: {
+				membersPage.__offset += membersPage.__pageSize
+				membersPage.updateGui()
+			}
+		}
 	}
 
 	TableHeaders {

@@ -29,6 +29,7 @@ Dialog {
 	property var scopeIds: []
 	// The own roles of the organization with a template: [{roleId, name, templatePermissionIds}]
 	property var templateRoles: []
+	property bool personalAcceptanceRequired: true
 
 	Connections {
 		target: allocationDialog.tenantApiClient
@@ -199,7 +200,9 @@ Dialog {
 					font.pixelSize: Style.fontSizeS
 					color: Style.inactiveTextColor
 					text: allocationContent.isGroupGrantee
-						  ? qsTr("Choose among the permissions your organization holds. A user of %1 gets them once the user has accepted the terms of the contract.").arg(allocationContent.granteeName)
+						  ? (allocationDialog.personalAcceptanceRequired
+							 ? qsTr("Members of %1 get the selected permissions while the contract is in force, after accepting its terms.")
+							 : qsTr("Members of %1 get the selected permissions while the contract is in force. No personal acceptance is required.")).arg(allocationContent.granteeName)
 						  : (allocationContent.templateRoleId !== ""
 						   ? qsTr("The template is edited in the role, on the page Roles of the parties. %1 gives the permissions to its groups; while the contract is in force, their members work in your organization with them.")
 						   : qsTr("Choose among the permissions your organization holds. %1 gives them to its groups; while the contract is in force, their members work in your organization with them."))

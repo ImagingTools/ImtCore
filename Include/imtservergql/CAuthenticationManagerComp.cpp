@@ -514,6 +514,17 @@ imtgql::IGqlContextUniquePtr CAuthenticationManagerComp::CreateContext(
 				grantedPermissions += imtauth::GetOrganizationAccessPermissions();
 			}
 
+			// The local request must enforce the same contract permissions that GetPermissions reports.
+			// A remotely calculated or forwarded session keeps the permissions of its own authorization path.
+			if (m_delegatedAccessCompPtr.IsValid() && !isSessionAuthorized && serverProductId.isEmpty() && foreignProductId.isEmpty()
+						&& !tenantId.isEmpty() && !productId.isEmpty() && tenantData.isRead){
+				bool areDelegationsRead = false;
+				const QByteArrayList delegatedPermissions = m_delegatedAccessCompPtr->GetDelegatedPermissions(resolvedUserId, tenantId, productId, &areDelegationsRead);
+				if (areDelegationsRead){
+					grantedPermissions += imtgql::CollectTenantScopedPermissions(*gqlContextPtr, delegatedPermissions);
+				}
+			}
+
 			istd::IChangeableUniquePtr grantedUserPtr = grantedPermissions.isEmpty() ? istd::IChangeableUniquePtr() : userInfoPtr->CloneMe();
 			imtauth::IUserInfo* grantedUserInfoPtr = dynamic_cast<imtauth::IUserInfo*>(grantedUserPtr.GetPtr());
 			if (grantedUserInfoPtr != nullptr){
