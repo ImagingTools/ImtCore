@@ -2,8 +2,13 @@
 #pragma once
 
 
+// Qt includes
+#include <QtCore/QHash>
+#include <QtCore/QMutex>
+
 // ImtCore includes
 #include <imtauth/ITenantRelationshipProvider.h>
+#include <imtauth/IContractSummaryProvider.h>
 #include <imtclientgql/TClientRequestManagerCompWrap.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Contracts_fwd.h>
 
@@ -17,6 +22,7 @@ namespace imtauthgql
 */
 class CRemoteContractControllerComp:
 			virtual public imtauth::ITenantRelationshipProvider,
+			virtual public imtauth::IContractSummaryProvider,
 			public imtclientgql::TClientRequestManagerCompWrap<sdl::V1_0::imtauth::CContractsGqlHandlerCompBase>
 {
 public:
@@ -24,10 +30,14 @@ public:
 
 	I_BEGIN_COMPONENT(CRemoteContractControllerComp);
 		I_REGISTER_INTERFACE(imtauth::ITenantRelationshipProvider);
+		I_REGISTER_INTERFACE(imtauth::IContractSummaryProvider);
 	I_END_COMPONENT;
 
 	// reimplemented (imtauth::ITenantRelationshipProvider)
 	virtual imtauth::RelatedTenantInfos GetRelatedTenants(const QByteArray& tenantId, const QByteArray& productId, QString* tenantNamePtr = nullptr, bool* isReadPtr = nullptr) const override;
+
+	// reimplemented (imtauth::IContractSummaryProvider)
+	virtual bool GetContractSummary(const QByteArray& contractId, imtauth::ContractSummary& summary) const override;
 
 protected:
 	// reimplemented (sdl::V1_0::imtauth::CContractsGqlHandlerCompBase)
@@ -143,6 +153,19 @@ protected:
 				const sdl::V1_0::imtauth::CAddContractDocumentEventsGqlRequest& addContractDocumentEventsRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+
+private:
+	struct CachedSummary
+	{
+		bool isKnown = false;
+		imtauth::ContractSummary summary;
+		qint64 readAt = 0;
+	};
+
+	// A list of documents asks for the same contracts many times: the answers are kept for a short time,
+	// by the organization asking and the contract
+	mutable QMutex m_summaryCacheMutex;
+	mutable QHash<QByteArray, CachedSummary> m_summaryCache;
 };
 
 

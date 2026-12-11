@@ -89,14 +89,37 @@ RemoteCollectionView {
 
 		onActivated: {
 			var tenantId = AuthorizationController.getTenantId()
-			if (restPath.length !== 1 || tenantId === "" || !container.commandsDelegate || !container.commandsDelegate.documentManager)
+			if (restPath.length !== 1 || tenantId === "")
 				return
 			container.__notificationTenantId = tenantId
 			if (matchedPath === "Role")
 				container.__roleToOpenId = restPath[0]
 			else
 				container.__notificationContractId = restPath[0]
-			container.commandsDelegate.documentManager.openDocument("Tenant", tenantId)
+			// A link followed before this view was ever shown (e.g. a contract in a table of another page) arrives before the
+			// document manager: the organization is opened as soon as it is there
+			container.__tenantToOpenId = tenantId
+			container.__openNavigatedTenant()
+		}
+	}
+
+	property string __tenantToOpenId: ""
+
+	function __openNavigatedTenant(){
+		if (container.__tenantToOpenId === "" || !container.commandsDelegate || !container.commandsDelegate.documentManager)
+			return
+		var tenantId = container.__tenantToOpenId
+		container.__tenantToOpenId = ""
+		container.commandsDelegate.documentManager.openDocument("Tenant", tenantId)
+	}
+
+	onCommandsDelegateChanged: container.__openNavigatedTenant()
+
+	Connections {
+		target: container.commandsDelegate
+		ignoreUnknownSignals: true
+		function onDocumentManagerChanged() {
+			container.__openNavigatedTenant()
 		}
 	}
 

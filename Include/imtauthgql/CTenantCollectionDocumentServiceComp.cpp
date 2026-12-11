@@ -120,6 +120,13 @@ sdl::V1_0::imtauth::CTenantData CTenantCollectionDocumentServiceComp::OnGetTenan
 
 	response.name = tenantPtr->GetTenantName();
 	response.description = tenantPtr->GetTenantDescription();
+	const imtauth::ITenantInfo::ContactInfo contactInfo = tenantPtr->GetContactInfo();
+	response.country = contactInfo.country;
+	response.postalCode = contactInfo.postalCode;
+	response.city = contactInfo.city;
+	response.street = contactInfo.street;
+	response.email = contactInfo.email;
+	response.website = contactInfo.website;
 	response.ownerId = tenantPtr->GetOwnerId();
 	response.creatorId = tenantPtr->GetCreatorId();
 	if (m_userCollectionCompPtr.IsValid()){
@@ -363,6 +370,10 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 		if (tenantData.isActive){
 			tenantPtr->SetActive(*tenantData.isActive);
 		}
+
+		imtauth::ITenantInfo::ContactInfo contactInfo = tenantPtr->GetContactInfo();
+		ApplyContactInfo(tenantData.country, tenantData.postalCode, tenantData.city, tenantData.street, tenantData.email, tenantData.website, contactInfo);
+		tenantPtr->SetContactInfo(contactInfo);
 	}
 
 	// The creator picks the owner until the organization is saved; afterwards the ownership is transferred
@@ -583,6 +594,13 @@ sdl::V1_0::imtauth::CTenantProperties CTenantCollectionDocumentServiceComp::OnGe
 	response.name = tenantPtr->GetTenantName();
 	response.description = tenantPtr->GetTenantDescription();
 	response.isActive = tenantPtr->IsActive();
+	const imtauth::ITenantInfo::ContactInfo contactInfo = tenantPtr->GetContactInfo();
+	response.country = contactInfo.country;
+	response.postalCode = contactInfo.postalCode;
+	response.city = contactInfo.city;
+	response.street = contactInfo.street;
+	response.email = contactInfo.email;
+	response.website = contactInfo.website;
 
 	return response;
 }
@@ -650,6 +668,9 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 	const bool hasNameChange = properties.name && (*properties.name != tenantPtr->GetTenantName());
 	const bool hasDescriptionChange = properties.description && (*properties.description != tenantPtr->GetTenantDescription());
 	const bool hasActiveChange = properties.isActive && (*properties.isActive != tenantPtr->IsActive());
+	imtauth::ITenantInfo::ContactInfo newContactInfo = tenantPtr->GetContactInfo();
+	ApplyContactInfo(properties.country, properties.postalCode, properties.city, properties.street, properties.email, properties.website, newContactInfo);
+	const bool hasContactChange = newContactInfo != tenantPtr->GetContactInfo();
 
 	const bool hasFullAccess = access.isSystemAdmin || access.isCreator || access.isOwner;
 
@@ -668,8 +689,13 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 		return response;
 	}
 
+	if (hasContactChange && !hasFullAccess && !HasAnyOrganizationPermission(access.permissions, GetEditOrganizationPermissions())){
+		errorMessage = QStringLiteral("Permission denied: ChangeOrganization");
+		return response;
+	}
+
 	// Nothing changes: no save, no revision
-	if (!hasNameChange && !hasDescriptionChange && !hasActiveChange){
+	if (!hasNameChange && !hasDescriptionChange && !hasActiveChange && !hasContactChange){
 		response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Success;
 		return response;
 	}
@@ -684,6 +710,10 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 
 	if (hasActiveChange){
 		tenantPtr->SetActive(*properties.isActive);
+	}
+
+	if (hasContactChange){
+		tenantPtr->SetContactInfo(newContactInfo);
 	}
 
 	// The scope does not change here, so the sub-organizations are not narrowed (UpdateTenantFromRepresentation does it)
@@ -960,6 +990,38 @@ void CTenantCollectionDocumentServiceComp::SyncStoredData(imtauth::ITenantInfo& 
 	tenant.SetTenantName(storedTenantPtr->GetTenantName());
 	tenant.SetTenantDescription(storedTenantPtr->GetTenantDescription());
 	tenant.SetActive(storedTenantPtr->IsActive());
+	tenant.SetContactInfo(storedTenantPtr->GetContactInfo());
+}
+
+
+void CTenantCollectionDocumentServiceComp::ApplyContactInfo(
+			const istd::TNullableValue<QString>& country,
+			const istd::TNullableValue<QString>& postalCode,
+			const istd::TNullableValue<QString>& city,
+			const istd::TNullableValue<QString>& street,
+			const istd::TNullableValue<QString>& email,
+			const istd::TNullableValue<QString>& website,
+			imtauth::ITenantInfo::ContactInfo& contactInfo)
+{
+	// A field the request leaves out keeps its value
+	if (country){
+		contactInfo.country = country->trimmed();
+	}
+	if (postalCode){
+		contactInfo.postalCode = postalCode->trimmed();
+	}
+	if (city){
+		contactInfo.city = city->trimmed();
+	}
+	if (street){
+		contactInfo.street = street->trimmed();
+	}
+	if (email){
+		contactInfo.email = email->trimmed();
+	}
+	if (website){
+		contactInfo.website = website->trimmed();
+	}
 }
 
 

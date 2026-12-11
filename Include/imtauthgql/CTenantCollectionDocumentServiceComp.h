@@ -87,6 +87,14 @@ private:
 				QString& errorMessage) const;
 	// The ownership, the scope and the properties change past the open documents, so they are taken from the storage.
 	void SyncStoredData(imtauth::ITenantInfo& tenant) const;
+	static void ApplyContactInfo(
+				const istd::TNullableValue<QString>& country,
+				const istd::TNullableValue<QString>& postalCode,
+				const istd::TNullableValue<QString>& city,
+				const istd::TNullableValue<QString>& street,
+				const istd::TNullableValue<QString>& email,
+				const istd::TNullableValue<QString>& website,
+				imtauth::ITenantInfo::ContactInfo& contactInfo);
 
 	I_REF(imtdoc::IDocumentService, m_documentManagerCompPtr);
 	I_REF(imtauth::ITenantMembershipManager, m_membershipManagerCompPtr);

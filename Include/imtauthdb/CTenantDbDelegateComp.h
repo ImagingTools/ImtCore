@@ -98,6 +98,9 @@ private:
 	bool CreateAuxTableIfNeeded(bool autoCreate, const QString& tableName, const QByteArray& scriptPath);
 	QByteArrayList LoadTenantPermissions(const QByteArray& tenantId) const;
 	QByteArray CreatePermissionsInsertQuery(const QByteArray& tenantId, const QByteArrayList& permissions) const;
+	QByteArray CreateContactUpdateQuery(const QByteArray& tenantId, const imtauth::ITenantInfo::ContactInfo& contactInfo) const;
+	static QString GetContactColumns();
+	static QString GetContactValues(const imtauth::ITenantInfo::ContactInfo& contactInfo);
 	QByteArray CreatePermissionsDeleteQuery(const QByteArray& tenantId) const;
 
 	I_FACT(imtauth::ITenantInfo, m_tenantFactCompPtr);

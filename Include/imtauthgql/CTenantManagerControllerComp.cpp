@@ -176,6 +176,13 @@ sdl::V1_0::imtauth::CGetTenantPayload CTenantManagerControllerComp::OnGetTenant(
 	tenantData.tenantPermissions.Emplace().FromList(tenantInfoPtr->GetTenantPermissions());
 	tenantData.parentTenantId = tenantInfoPtr->GetParentTenantId();
 	tenantData.isSystemTenant = (tenantInfoPtr->GetTenantId() == imtauth::GetSystemTenantId());
+	const imtauth::ITenantInfo::ContactInfo contactInfo = tenantInfoPtr->GetContactInfo();
+	tenantData.country = contactInfo.country;
+	tenantData.postalCode = contactInfo.postalCode;
+	tenantData.city = contactInfo.city;
+	tenantData.street = contactInfo.street;
+	tenantData.email = contactInfo.email;
+	tenantData.website = contactInfo.website;
 
 	const imtgql::IGqlContext* ctx = gqlRequest.GetRequestContext();
 	if (ctx != nullptr){

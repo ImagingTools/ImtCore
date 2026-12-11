@@ -217,6 +217,22 @@ void CTenantInfo::SetMaterializedPath(const QString& path)
 }
 
 
+ITenantInfo::ContactInfo CTenantInfo::GetContactInfo() const
+{
+	return m_contactInfo;
+}
+
+
+void CTenantInfo::SetContactInfo(const ContactInfo& contactInfo)
+{
+	if (m_contactInfo != contactInfo){
+		istd::CChangeNotifier notifier(this);
+
+		m_contactInfo = contactInfo;
+	}
+}
+
+
 bool CTenantInfo::IsSystemTenant() const
 {
 	return m_tenantId == GetSystemTenantId();
@@ -289,6 +305,21 @@ bool CTenantInfo::Serialize(iser::IArchive& archive)
 	retVal = retVal && archive.Process(m_materializedPath);
 	retVal = retVal && archive.EndTag(materializedPathTag);
 
+	const std::pair<const char*, QString*> contactFields[] = {
+		{"Country", &m_contactInfo.country},
+		{"PostalCode", &m_contactInfo.postalCode},
+		{"City", &m_contactInfo.city},
+		{"Street", &m_contactInfo.street},
+		{"Email", &m_contactInfo.email},
+		{"Website", &m_contactInfo.website}
+	};
+	for (const std::pair<const char*, QString*>& field : contactFields){
+		iser::CArchiveTag fieldTag(field.first, field.first, iser::CArchiveTag::TT_LEAF);
+		retVal = retVal && archive.BeginTag(fieldTag);
+		retVal = retVal && archive.Process(*field.second);
+		retVal = retVal && archive.EndTag(fieldTag);
+	}
+
 	return retVal;
 }
 
@@ -314,6 +345,7 @@ bool CTenantInfo::CopyFrom(const IChangeable& object, CompatibilityMode /*mode*/
 		m_parentTenantId = sourcePtr->m_parentTenantId;
 		m_depth = sourcePtr->m_depth;
 		m_materializedPath = sourcePtr->m_materializedPath;
+		m_contactInfo = sourcePtr->m_contactInfo;
 
 		return true;
 	}
@@ -350,6 +382,7 @@ bool CTenantInfo::ResetData(CompatibilityMode /*mode*/)
 	m_parentTenantId.clear();
 	m_depth = 0;
 	m_materializedPath.clear();
+	m_contactInfo = ContactInfo();
 
 	return true;
 }

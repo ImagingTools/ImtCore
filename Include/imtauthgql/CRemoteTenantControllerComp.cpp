@@ -141,6 +141,15 @@ imtauth::ITenantInfoUniquePtr CRemoteTenantControllerComp::GetTenant(const QByte
 		tenantInfoPtr->SetParentTenantId(*tenantData.parentTenantId);
 	}
 
+	imtauth::ITenantInfo::ContactInfo contactInfo;
+	contactInfo.country = tenantData.country ? *tenantData.country : QString();
+	contactInfo.postalCode = tenantData.postalCode ? *tenantData.postalCode : QString();
+	contactInfo.city = tenantData.city ? *tenantData.city : QString();
+	contactInfo.street = tenantData.street ? *tenantData.street : QString();
+	contactInfo.email = tenantData.email ? *tenantData.email : QString();
+	contactInfo.website = tenantData.website ? *tenantData.website : QString();
+	tenantInfoPtr->SetContactInfo(contactInfo);
+
 	return tenantInfoPtr;
 }
 

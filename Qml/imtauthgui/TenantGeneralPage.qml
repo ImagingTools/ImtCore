@@ -40,6 +40,9 @@ ViewBase {
 	readonly property bool __canEditIsActive: generalPage.stateManager
 		? (generalPage.stateManager.isNewTenant || generalPage.stateManager.canEditOrganization)
 		: false
+	readonly property bool __canEditContacts: generalPage.stateManager
+		? (generalPage.stateManager.isNewTenant || generalPage.stateManager.canEditOrganization)
+		: false
 	readonly property bool __isNewTenant: generalPage.stateManager ? generalPage.stateManager.isNewTenant : false
 	// The users to pick the owner from are listed only to whoever may view users
 	readonly property bool __canPickOwner: PermissionsController.checkPermission("/Administration/Users/View")
@@ -50,10 +53,35 @@ ViewBase {
 	property string __shownName: ""
 	property string __shownDescription: ""
 	property bool __shownIsActive: false
+	// The address and the contacts as last shown: {country, postalCode, city, street, email, website}
+	property var __shownContacts: ({})
+	// The fields of the address and the contacts, named as in the model (m_<field>)
+	readonly property var __contactInputs: ({
+		"country": countryInput,
+		"postalCode": postalCodeInput,
+		"city": cityInput,
+		"street": streetInput,
+		"email": emailInput,
+		"website": websiteInput
+	})
+
+	function __contactsChanged() {
+		for (let field in generalPage.__contactInputs) {
+			if (generalPage.__contactInputs[field].text !== (generalPage.__shownContacts[field] || ""))
+				return true
+		}
+		return false
+	}
+
+	function __modelValue(field) {
+		let value = generalPage.model ? generalPage.model["m_" + field] : ""
+		return value ? String(value) : ""
+	}
 	readonly property bool hasUnsavedChanges: !generalPage.__isNewTenant
 		&& (nameInput.text !== generalPage.__shownName
 			|| descriptionInput.text !== generalPage.__shownDescription
-			|| isActiveSwitch.checked !== generalPage.__shownIsActive)
+			|| isActiveSwitch.checked !== generalPage.__shownIsActive
+			|| generalPage.__contactsChanged())
 	// The required name is empty in the form, once the form shows the organization
 	readonly property bool nameMissing: generalPage.model !== null && generalPage.model !== undefined && nameInput.text.trim() === ""
 
@@ -69,6 +97,15 @@ ViewBase {
 		generalPage.__shownName = generalPage.model.m_name || ""
 		generalPage.__shownDescription = generalPage.model.m_description || ""
 		generalPage.__shownIsActive = generalPage.model.m_isActive === true
+		let shownContacts = {}
+		for (let field in generalPage.__contactInputs)
+			shownContacts[field] = generalPage.__modelValue(field)
+		generalPage.__shownContacts = shownContacts
+	}
+
+	function __showContactsFromModel() {
+		for (let field in generalPage.__contactInputs)
+			generalPage.__contactInputs[field].text = generalPage.__modelValue(field)
 	}
 
 	function updateGui() {
@@ -77,6 +114,7 @@ ViewBase {
 			nameInput.text = generalPage.model.m_name || ""
 			descriptionInput.text = generalPage.model.m_description || ""
 			isActiveSwitch.checked = generalPage.model.m_isActive === true
+			generalPage.__showContactsFromModel()
 			generalPage.__takeShownFromModel()
 		}
 
@@ -90,6 +128,8 @@ ViewBase {
 		generalPage.model.m_name = nameInput.text
 		generalPage.model.m_description = descriptionInput.text
 		generalPage.model.m_isActive = isActiveSwitch.checked
+		for (let field in generalPage.__contactInputs)
+			generalPage.model["m_" + field] = generalPage.__contactInputs[field].text.trim()
 	}
 
 	function save() {
@@ -111,6 +151,7 @@ ViewBase {
 		nameInput.text = generalPage.model.m_name || ""
 		descriptionInput.text = generalPage.model.m_description || ""
 		isActiveSwitch.checked = generalPage.model.m_isActive === true
+		generalPage.__showContactsFromModel()
 		generalPage.__takeShownFromModel()
 	}
 
@@ -233,6 +274,99 @@ ViewBase {
 
 					onCheckedChanged: {
 						if (generalPage.__isNewTenant)
+							generalPage.doUpdateModel()
+					}
+				}
+			}
+
+			GroupHeaderView {
+				width: parent.width
+				title: qsTr("Address and contacts")
+			}
+
+			GroupElementView {
+				width: parent.width
+
+				TextInputElementView {
+					id: countryInput
+					objectName: "CountryInput"
+
+					name: qsTr("Country")
+					placeHolderText: qsTr("Enter the country")
+					readOnly: !generalPage.__canEditContacts || generalPage.__commandInProgress
+
+					onEditingFinished: {
+						if (generalPage.__isNewTenant && generalPage.model && generalPage.__modelValue("country") !== countryInput.text.trim())
+							generalPage.doUpdateModel()
+					}
+				}
+
+				TextInputElementView {
+					id: postalCodeInput
+					objectName: "PostalCodeInput"
+
+					name: qsTr("Postal code")
+					placeHolderText: qsTr("Enter the postal code")
+					readOnly: !generalPage.__canEditContacts || generalPage.__commandInProgress
+
+					onEditingFinished: {
+						if (generalPage.__isNewTenant && generalPage.model && generalPage.__modelValue("postalCode") !== postalCodeInput.text.trim())
+							generalPage.doUpdateModel()
+					}
+				}
+
+				TextInputElementView {
+					id: cityInput
+					objectName: "CityInput"
+
+					name: qsTr("City")
+					placeHolderText: qsTr("Enter the city")
+					readOnly: !generalPage.__canEditContacts || generalPage.__commandInProgress
+
+					onEditingFinished: {
+						if (generalPage.__isNewTenant && generalPage.model && generalPage.__modelValue("city") !== cityInput.text.trim())
+							generalPage.doUpdateModel()
+					}
+				}
+
+				TextInputElementView {
+					id: streetInput
+					objectName: "StreetInput"
+
+					name: qsTr("Street")
+					placeHolderText: qsTr("Enter the street and the house number")
+					readOnly: !generalPage.__canEditContacts || generalPage.__commandInProgress
+
+					onEditingFinished: {
+						if (generalPage.__isNewTenant && generalPage.model && generalPage.__modelValue("street") !== streetInput.text.trim())
+							generalPage.doUpdateModel()
+					}
+				}
+
+				TextInputElementView {
+					id: emailInput
+					objectName: "EmailInput"
+
+					name: qsTr("Email")
+					placeHolderText: qsTr("Enter the email")
+					readOnly: !generalPage.__canEditContacts || generalPage.__commandInProgress
+
+					onEditingFinished: {
+						if (generalPage.__isNewTenant && generalPage.model && generalPage.__modelValue("email") !== emailInput.text.trim())
+							generalPage.doUpdateModel()
+					}
+				}
+
+				TextInputElementView {
+					id: websiteInput
+					objectName: "WebsiteInput"
+
+					name: qsTr("Website")
+					placeHolderText: qsTr("Enter the website")
+					readOnly: !generalPage.__canEditContacts || generalPage.__commandInProgress
+
+					onEditingFinished: {
+						if (generalPage.__isNewTenant && generalPage.model && generalPage.__modelValue("website") !== websiteInput.text.trim())
 							generalPage.doUpdateModel()
 					}
 				}
