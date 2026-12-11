@@ -19,7 +19,7 @@ namespace imtrest
 /**
 	Interface for uploading the files of a file system in two stages, the files addressed by the paths of imtfile::IFileSystemStructureProvider.
 	BeginUpload opens an upload and gives its descriptor: the ticket and the URLs of the upload resource. The client then sends the
-	content in chunks straight to the upload resource (the protocol of imtfile::FileUploadProtocol, the client imtrest::CFileUploader): the
+	content in chunks straight to the upload resource (the protocol of imtrest::FileUploadProtocol, the client imtrest::CFileUploader): the
 	manager never gets the content. When the upload resource has the whole content and the source has confirmed it, the upload is
 	Committed and the file is listed with its new content.
 	The operations are for the user of the current request. A refusal is a status with a message: the message may reach a client of

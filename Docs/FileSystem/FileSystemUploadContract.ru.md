@@ -43,7 +43,7 @@
 | Папки | [`imtfile::IFileSystemFolderCreator`](../../Include/imtfile/IFileSystemFolderCreator.h) | `CreateFolder` |
 | Загрузки | [`imtrest::IFileUploadManager`](../../Include/imtrest/IFileUploadManager.h) | Открытие, новый билет, отмена и состояние загрузки |
 | Состояния загрузок | [`imtrest::IFileUploadStateNotifier`](../../Include/imtrest/IFileUploadStateNotifier.h), [`imtrest::IFileUploadStateListener`](../../Include/imtrest/IFileUploadStateListener.h) | Необязательный: наблюдение за загрузкой; слушатель получает изменения её состояния |
-| Протокол ресурса загрузки | [`imtfile::FileUploadProtocol`](../../Include/imtfile/FileUploadProtocol.h) | Служебные заголовки и коды отказов |
+| Протокол ресурса загрузки | [`imtrest::FileUploadProtocol`](../../Include/imtrest/FileUploadProtocol.h) | Служебные заголовки и коды отказов |
 | Удалённый источник | [`imtclientgql::CRemoteFileSystemStructureProviderComp`](../../Include/imtclientgql/CRemoteFileSystemStructureProviderComp.h) | Тот же компонент, что для чтения: ещё и папки и загрузки другого сервера |
 | Сервер | [`imtservergql::CFileSystemUploadControllerComp`](../../Include/imtservergql/CFileSystemUploadControllerComp.h), [`imtservergql::CFileSystemUploadPublisherComp`](../../Include/imtservergql/CFileSystemUploadPublisherComp.h) | Обработчик запросов и публикатор подписки |
 | Загрузка | [`imtrest::CFileUploader`](../../Include/imtrest/CFileUploader.h) | Второй этап с продолжением после обрыва |
@@ -272,7 +272,7 @@ sequenceDiagram
 > [Resumable Uploads for HTTP](https://datatracker.ietf.org/doc/draft-ietf-httpbis-resumable-upload/) (на декабрь
 > 2026 — ревизия 16, последнее обсуждение в рабочей группе) и открытый протокол
 > [tus 1.0](https://tus.io/protocols/resumable-upload). Служебные заголовки контракта — собственные
-> ([`imtfile::FileUploadProtocol`](../../Include/imtfile/FileUploadProtocol.h)), их стандартные аналоги:
+> ([`imtrest::FileUploadProtocol`](../../Include/imtrest/FileUploadProtocol.h)), их стандартные аналоги:
 >
 > | Контракт | Аналог | Статус аналога |
 > |---|---|---|

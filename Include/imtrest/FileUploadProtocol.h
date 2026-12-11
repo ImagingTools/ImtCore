@@ -6,7 +6,7 @@
 #include <QtCore/QByteArray>
 
 
-namespace imtfile
+namespace imtrest
 {
 
 
@@ -86,4 +86,4 @@ inline const QByteArray s_errorFileChecksum = QByteArrayLiteral("file-checksum")
 } // namespace FileUploadProtocol
 
 
-} // namespace imtfile
+} // namespace imtrest

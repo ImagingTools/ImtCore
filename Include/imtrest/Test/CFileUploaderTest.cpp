@@ -26,7 +26,7 @@
 
 // ImtCore includes
 #include <imtcom/CServerConnectionInterfaceParamComp.h>
-#include <imtfile/FileUploadProtocol.h>
+#include <imtrest/FileUploadProtocol.h>
 #include <imtrest/IFileUploadManager.h>
 #include <imtrest/CFileUploader.h>
 #include <imtrest/CHttpProtocolEngineComp.h>
@@ -98,7 +98,7 @@ int FindFreePort()
 
 
 /**
-	The upload resource of the test: the uploads in memory, the protocol of imtfile::FileUploadProtocol. Its settings make it answer as
+	The upload resource of the test: the uploads in memory, the protocol of imtrest::FileUploadProtocol. Its settings make it answer as
 	an upload resource does in its other cases. It answers in the threads of the server.
 */
 class CTestUploadResourceComp: public icomp::CComponentBase, virtual public imtrest::IRequestServlet
@@ -285,13 +285,13 @@ private:
 
 	static imtrest::IResponse::Headers CreateOffsetHeaders(const Upload& upload)
 	{
-		return {{imtfile::FileUploadProtocol::s_uploadOffsetHeader, QByteArray::number(upload.content.size())}};
+		return {{imtrest::FileUploadProtocol::s_uploadOffsetHeader, QByteArray::number(upload.content.size())}};
 	}
 
 	static imtrest::IResponse::Headers CreateErrorHeaders(const QByteArray& errorCode, const imtrest::IResponse::Headers& headers = {})
 	{
 		imtrest::IResponse::Headers retVal = headers;
-		retVal.insert(imtfile::FileUploadProtocol::s_errorHeader, errorCode);
+		retVal.insert(imtrest::FileUploadProtocol::s_errorHeader, errorCode);
 
 		return retVal;
 	}
@@ -308,7 +308,7 @@ private:
 		}
 		received.contentRange = request.GetHeaderValue(imtrest::HttpHeaderIds::s_contentRange);
 		received.contentLength = request.GetHeaderValue(imtrest::HttpHeaderIds::s_contentLength);
-		received.chunkSha256 = request.GetHeaderValue(imtfile::FileUploadProtocol::s_chunkSha256Header);
+		received.chunkSha256 = request.GetHeaderValue(imtrest::FileUploadProtocol::s_chunkSha256Header);
 		const QByteArray body = request.GetBody();
 		received.bodySize = body.size();
 
@@ -331,13 +331,13 @@ private:
 		Upload& upload = found.value();
 		if (received.ticket.isEmpty()){
 			return CreateResponse(request, imtrest::IProtocolEngine::SC_UNAUTHORIZED, CreateErrorHeaders(
-						imtfile::FileUploadProtocol::s_errorTicketMissing,
+						imtrest::FileUploadProtocol::s_errorTicketMissing,
 						{{imtrest::HttpHeaderIds::s_wwwAuthenticate, QByteArrayLiteral("Bearer")}}));
 		}
 
 		if (!upload.tickets.contains(received.ticket)){
 			return CreateResponse(request, imtrest::IProtocolEngine::SC_UNAUTHORIZED, CreateErrorHeaders(
-						imtfile::FileUploadProtocol::s_errorTicketExpired,
+						imtrest::FileUploadProtocol::s_errorTicketExpired,
 						{{imtrest::HttpHeaderIds::s_wwwAuthenticate, QByteArrayLiteral("Bearer error=\"invalid_token\"")}}));
 		}
 
@@ -347,8 +347,8 @@ private:
 
 		if (received.method == imtrest::CHttpRequest::MT_HEAD){
 			imtrest::IResponse::Headers headers = CreateOffsetHeaders(upload);
-			headers.insert(imtfile::FileUploadProtocol::s_uploadLengthHeader, QByteArray::number(upload.size));
-			headers.insert(imtfile::FileUploadProtocol::s_uploadExpiresHeader, QByteArray::number(QDateTime::currentMSecsSinceEpoch() + 3600 * 1000));
+			headers.insert(imtrest::FileUploadProtocol::s_uploadLengthHeader, QByteArray::number(upload.size));
+			headers.insert(imtrest::FileUploadProtocol::s_uploadExpiresHeader, QByteArray::number(QDateTime::currentMSecsSinceEpoch() + 3600 * 1000));
 			headers.insert(imtrest::HttpHeaderIds::s_cacheControl, QByteArrayLiteral("no-store"));
 
 			return CreateResponse(request, imtrest::IProtocolEngine::SC_OK, headers);
@@ -360,7 +360,7 @@ private:
 
 		if (m_settings.isReadOnly){
 			return CreateResponse(request, imtrest::IProtocolEngine::SC_SERVICE_UNAVAILABLE, CreateErrorHeaders(
-						imtfile::FileUploadProtocol::s_errorReadOnly,
+						imtrest::FileUploadProtocol::s_errorReadOnly,
 						{{imtrest::HttpHeaderIds::s_retryAfter, QByteArrayLiteral("7")}}));
 		}
 
@@ -397,7 +397,7 @@ private:
 				return CreateResponse(
 							request,
 							imtrest::IProtocolEngine::SC_UNPROCESSABLE_ENTITY,
-							CreateErrorHeaders(imtfile::FileUploadProtocol::s_errorChunkChecksum, CreateOffsetHeaders(upload)));
+							CreateErrorHeaders(imtrest::FileUploadProtocol::s_errorChunkChecksum, CreateOffsetHeaders(upload)));
 			}
 		}
 
@@ -429,7 +429,7 @@ private:
 			return CreateResponse(
 						request,
 						imtrest::IProtocolEngine::SC_UNPROCESSABLE_ENTITY,
-						CreateErrorHeaders(imtfile::FileUploadProtocol::s_errorFileChecksum));
+						CreateErrorHeaders(imtrest::FileUploadProtocol::s_errorFileChecksum));
 		}
 
 		if (m_settings.isConfirmedLater && !upload.isCommitted){

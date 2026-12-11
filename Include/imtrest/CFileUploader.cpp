@@ -20,7 +20,7 @@
 
 // ImtCore includes
 #include <imtcom/CRequestSender.h>
-#include <imtfile/FileUploadProtocol.h>
+#include <imtrest/FileUploadProtocol.h>
 #include <imtrest/CHttpRangeTools.h>
 #include <imtrest/HttpHeaderIds.h>
 
@@ -188,9 +188,9 @@ public:
 				m_result.error = QStringLiteral("Unable to reach '%1': %2").arg(m_settings.url, m_replyPtr->errorString());
 			}
 			else{
-				m_result.uploadOffset = m_replyPtr->rawHeader(imtfile::FileUploadProtocol::s_uploadOffsetHeader);
-				m_result.uploadLength = m_replyPtr->rawHeader(imtfile::FileUploadProtocol::s_uploadLengthHeader);
-				m_result.errorCode = m_replyPtr->rawHeader(imtfile::FileUploadProtocol::s_errorHeader).trimmed();
+				m_result.uploadOffset = m_replyPtr->rawHeader(imtrest::FileUploadProtocol::s_uploadOffsetHeader);
+				m_result.uploadLength = m_replyPtr->rawHeader(imtrest::FileUploadProtocol::s_uploadLengthHeader);
+				m_result.errorCode = m_replyPtr->rawHeader(imtrest::FileUploadProtocol::s_errorHeader).trimmed();
 				m_result.retryAfter = m_replyPtr->rawHeader(HttpHeaderIds::s_retryAfter).trimmed();
 			}
 		}
@@ -442,7 +442,7 @@ private:
 					return CheckUploadState(QStringLiteral("The upload resource does not have the upload any more"));
 				case 503:
 					// The resource itself takes no uploads for a while; a 503 without its code comes from a proxy on the way
-					if (answer.errorCode == imtfile::FileUploadProtocol::s_errorReadOnly){
+					if (answer.errorCode == imtrest::FileUploadProtocol::s_errorReadOnly){
 						return RefuseForNow(answer);
 					}
 
@@ -467,7 +467,7 @@ private:
 				return CheckUploadState(QString());
 			}
 
-			Headers headers{{HttpHeaderIds::s_contentType, imtfile::FileUploadProtocol::s_chunkContentType}};
+			Headers headers{{HttpHeaderIds::s_contentType, imtrest::FileUploadProtocol::s_chunkContentType}};
 			QByteArray body;
 			qint64 end = -1;
 
@@ -486,7 +486,7 @@ private:
 				}
 
 				headers.append({HttpHeaderIds::s_contentRange, CHttpRangeTools::CreateContentRange(offset, body.size(), m_fileSize)});
-				headers.append({imtfile::FileUploadProtocol::s_chunkSha256Header, QCryptographicHash::hash(body, QCryptographicHash::Sha256).toHex()});
+				headers.append({imtrest::FileUploadProtocol::s_chunkSha256Header, QCryptographicHash::hash(body, QCryptographicHash::Sha256).toHex()});
 			}
 
 			const ExchangeResult answer = Exchange(QByteArrayLiteral("PUT"), headers, body, offset);
@@ -531,12 +531,12 @@ private:
 				break;
 
 			case 422:
-				if (answer.errorCode == imtfile::FileUploadProtocol::s_errorFileChecksum){
+				if (answer.errorCode == imtrest::FileUploadProtocol::s_errorFileChecksum){
 					return EndUpload(QStringLiteral("The content of '%1' does not have the SHA-256 of the upload: the file changed during the upload").arg(m_file.fileName()));
 				}
 
 				// The chunk is not written: it goes again
-				if (answer.errorCode == imtfile::FileUploadProtocol::s_errorChunkChecksum && ++chunkChecksumFailures <= s_maxChunkChecksumFailures){
+				if (answer.errorCode == imtrest::FileUploadProtocol::s_errorChunkChecksum && ++chunkChecksumFailures <= s_maxChunkChecksumFailures){
 					break;
 				}
 
@@ -549,7 +549,7 @@ private:
 			case 503:
 				// The resource itself takes no uploads for a while; a 503 without its code comes from a proxy on the way, and HEAD tells
 				// what the resource has of the chunk
-				if (answer.errorCode == imtfile::FileUploadProtocol::s_errorReadOnly){
+				if (answer.errorCode == imtrest::FileUploadProtocol::s_errorReadOnly){
 					return RefuseForNow(answer);
 				}
 

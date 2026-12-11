@@ -10,7 +10,7 @@ schema {
 # FileSystem.sdl, as GetFileSystemEntries gives them. An upload goes in two stages: BeginFileUpload opens it and gives its
 # descriptor, then the client sends the content in chunks straight to the upload resource of the descriptor (PUT with
 # Content-Range and the ticket in Authorization: Bearer), not through GraphQL. The headers of the upload resource are
-# imtfile::FileUploadProtocol; the contract is described in Docs/FileSystem/FileSystemUploadContract.ru.md.
+# imtrest::FileUploadProtocol; the contract is described in Docs/FileSystem/FileSystemUploadContract.ru.md.
 
 # The result of a request about an upload. A refusal is the status of the payload, not an error of GraphQL.
 enum FileUploadRequestStatus {

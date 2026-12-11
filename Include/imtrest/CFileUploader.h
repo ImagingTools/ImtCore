@@ -27,7 +27,7 @@ namespace imtrest
 	An upload goes in two stages. The upload manager opens it (BeginUpload) with the size and the SHA-256 of the file and gives its
 	descriptor: the ticket and the URLs of the upload resource, the sizes of the chunks. Then the content goes in chunks straight to
 	the upload resource: PUT with Content-Range, the ticket in Authorization: Bearer and the SHA-256 of the chunk
-	(imtfile::FileUploadProtocol). The upload resource tells how many bytes it has (HEAD and the answers to PUT): the upload goes on from
+	(imtrest::FileUploadProtocol). The upload resource tells how many bytes it has (HEAD and the answers to PUT): the upload goes on from
 	there after a broken connection, and in a next call with the same descriptor, also after a restart of the application. The answer
 	to the last chunk is 201 when the source has confirmed the file, and 202 when it confirms it later: then the state of the upload is
 	asked (GetUploadStatus) until it is Committed or has ended, for not longer than the commit timeout.
