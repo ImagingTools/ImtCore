@@ -297,7 +297,7 @@ defineType(DragHandler, {
         acceptedButtons: { kind: 'int', initial: 1 },
         centroid: { kind: 'var', readonly: true, initial: handlerPoint(0, 0, 0, 0, null, 0, 0) },
         activeTranslation: { kind: 'var', readonly: true, get: translationGetter((h) => new QPointF(h.xAxis.$v[DragAxis.ACTIVEVALUE], h.yAxis.$v[DragAxis.ACTIVEVALUE])) },
-        translation: { kind: 'var', readonly: true, get: translationGetter((h) => new QPointF(h.xAxis.$v[DragAxis.ACTIVEVALUE], h.yAxis.$v[DragAxis.ACTIVEVALUE])) },
+        translation: { kind: 'var', readonly: true, get: translationGetter((h) => new QPointF(h.xAxis.$accumulated, h.yAxis.$accumulated)) },
         persistentTranslation: {
             kind: 'var',
             get: translationGetter((h) => new QPointF(h.xAxis.$accumulated, h.yAxis.$accumulated)),
@@ -326,7 +326,7 @@ class WheelHandler extends PointerHandler {
     $wheelEvent(x, y, angleDelta, pixelDelta, buttons, modifiers){
         if(!this.$wants(x, y, modifiers)) return false
         let v = this.$v
-        // invertible changes nothing here: the wheel of the page is never inverted
+        // Qt Quick reports degrees (one eighth of angleDelta) and applies rotationScale to that value.
         let angle = v[WheelHandler.ORIENTATION] === HORIZONTAL ? angleDelta.x : angleDelta.y
         let delta = angle / 8 * v[WheelHandler.ROTATIONSCALE]
         if(delta){
