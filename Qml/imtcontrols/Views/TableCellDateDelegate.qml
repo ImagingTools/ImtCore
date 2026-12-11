@@ -1,6 +1,7 @@
 import QtQuick 2.12
 import Acf 1.0
 import com.imtcore.imtqml 1.0
+import imtcontrols 1.0
 
 TableCellDelegateBase {
 	id: delegateContainer
@@ -9,7 +10,7 @@ TableCellDelegateBase {
 
 	onReused: {
 		let value = delegateContainer.getValue()
-		delegateContainer.cellText.text = value ? Qt.formatDateTime(new Date(String(value)), "dd.MM.yyyy hh:mm:ss") : ""
+		delegateContainer.cellText.text = Functions.dateTimeText(value)
 	}
 
 	TableCellText {
