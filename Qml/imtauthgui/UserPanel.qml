@@ -488,6 +488,8 @@ Item {
 
 				if (userPanel.__hasPage("Tenants"))
 					contextMenuModel.appendRow("action", "AllOrganizations", qsTr("All organizations"), "", true, false, false, "");
+				if (AuthorizationController.rememberedLoginOrganization() !== "")
+					contextMenuModel.appendRow("action", "ForgetLoginOrganization", qsTr("Ask for the organization on sign-in"), "", true, false, false, "");
 				contextMenuModel.appendRow("separator", "", "", "", false, false, false, "");
 			}
 
@@ -1088,6 +1090,10 @@ Item {
 			onFinished: {
 				if (commandId == "Logout"){
 					AuthorizationController.logout();
+				}
+				else if (commandId == "ForgetLoginOrganization"){
+					AuthorizationController.forgetLoginOrganization();
+					PopupManager.addInfoMessage(qsTr("You will choose the organization on your next sign-in"), true);
 				}
 				else if (commandId == "NoOrganization"){
 					if (AuthorizationController.currentTenantId !== "") {

@@ -24083,6 +24083,21 @@ ID входных данных: </translation>
 <context>
     <name>TenantPermissionsPage</name>
     <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+0"/>
+        <source>The changes are not saved</source>
+        <translation>Изменения не сохранены</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+0"/>
+        <source>Discard</source>
+        <translation>Отменить</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+0"/>
+        <source>Save</source>
+        <translation>Сохранить</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+92"/>
         <source>Other permissions</source>
         <translation>Другие права</translation>
@@ -28802,6 +28817,85 @@ ID входных данных: </translation>
         <location filename="../../../Include/imtservergql/CStructureControllerCompBase.cpp" line="+300"/>
         <source>Internal error</source>
         <translation>Внутренняя ошибка</translation>
+    </message>
+</context>
+<context>
+    <name>OrganizationChoiceDialog</name>
+    <message>
+        <source>Choose an organization</source>
+        <translation>Выберите организацию</translation>
+    </message>
+    <message>
+        <source>Personal space</source>
+        <translation>Личное пространство</translation>
+    </message>
+    <message>
+        <source>Your own documents</source>
+        <translation>Ваши собственные документы</translation>
+    </message>
+    <message>
+        <source>Delegated</source>
+        <translation>Делегирован</translation>
+    </message>
+    <message>
+        <source>Owner</source>
+        <translation>Владелец</translation>
+    </message>
+    <message>
+        <source>Creator</source>
+        <translation>Создатель</translation>
+    </message>
+    <message>
+        <source>Member</source>
+        <translation>Участник</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>Продолжить</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>The organization you chose to enter on sign-in is no longer available to you. Choose again.</source>
+        <translation>Организация, которую вы выбрали для входа, вам больше недоступна. Выберите снова.</translation>
+    </message>
+    <message>
+        <source>Find an organization</source>
+        <translation>Найти организацию</translation>
+    </message>
+    <message>
+        <source>No organization matches the search</source>
+        <translation>Нет организаций, подходящих под поиск</translation>
+    </message>
+    <message>
+        <source>Remember my choice on this device</source>
+        <translation>Запомнить выбор на этом устройстве</translation>
+    </message>
+</context>
+<context>
+    <name>UserPanel</name>
+    <message>
+        <source>Ask for the organization on sign-in</source>
+        <translation>Спрашивать организацию при входе</translation>
+    </message>
+    <message>
+        <source>You will choose the organization on your next sign-in</source>
+        <translation>Организацию вы выберете при следующем входе</translation>
+    </message>
+</context>
+<context>
+    <name>MultiPageView</name>
+    <message>
+        <location filename="../../../Qml/imtgui/View/MultiPageView.qml" line="+0"/>
+        <source>The changes are not saved</source>
+        <translation>Изменения не сохранены</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/MultiPageView.qml" line="+0"/>
+        <source>Required fields are not filled in: %1</source>
+        <translation>Не заполнены обязательные поля: %1</translation>
     </message>
 </context>
 </TS>

@@ -196,7 +196,7 @@ DocumentViewBase {
 			callback(false)
 			return
 		}
-		container.__confirmGeneralChangesLost(function(confirmed){
+		container.__confirmChangesLost(function(confirmed){
 			if (!confirmed){
 				callback(false)
 				return
@@ -210,10 +210,13 @@ DocumentViewBase {
 		})
 	}
 
-	// The form of the General page is saved by its own button: leaving it unsaved is asked about
-	function __confirmGeneralChangesLost(callback){
+	// The General and Permissions pages are saved by their own buttons: leaving them unsaved is asked about
+	function __confirmChangesLost(callback){
 		var generalPage = multiPageView.getPageById("General")
-		if (!generalPage || generalPage.hasUnsavedChanges !== true){
+		var permissionsPage = multiPageView.getPageById("Permissions")
+		var generalChanged = generalPage && generalPage.hasUnsavedChanges === true
+		var permissionsChanged = permissionsPage && permissionsPage.hasUnsavedChanges === true
+		if (!generalChanged && !permissionsChanged){
 			callback(true)
 			return
 		}
@@ -609,6 +612,10 @@ DocumentViewBase {
 			tenantData: container.tenantData
 			stateManager: stateManager_
 
+			onHasUnsavedChangesChanged: {
+				multiPageView.setPageUnsaved("General", tenantGeneralPage.hasUnsavedChanges)
+			}
+
 			// The form holds the name, so the requirement lives with the page
 			PageRequirement {
 				pageView: multiPageView
@@ -667,9 +674,14 @@ DocumentViewBase {
 		id: permissionsPageComp
 
 		TenantPermissionsPage {
+			id: tenantPermissionsPage
 			model: container.tenantData
 			stateManager: stateManager_
 			apiClient: container.apiClient
+
+			onHasUnsavedChangesChanged: {
+				multiPageView.setPageUnsaved("Permissions", tenantPermissionsPage.hasUnsavedChanges)
+			}
 		}
 	}
 

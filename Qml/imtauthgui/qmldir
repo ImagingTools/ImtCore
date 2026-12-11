@@ -115,4 +115,6 @@ ContractDialog 1.0 ContractDialog.qml
 PermissionSourcesPage 1.0 PermissionSourcesPage.qml
 AssignmentsTable 1.0 AssignmentsTable.qml
 AssignmentsRefresher 1.0 AssignmentsRefresher.qml
+LoginOrganizationChoice 1.0 LoginOrganizationChoice.qml
+OrganizationChoiceDialog 1.0 OrganizationChoiceDialog.qml
 

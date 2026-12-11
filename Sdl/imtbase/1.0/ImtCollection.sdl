@@ -17,6 +17,8 @@ type HeaderInfo {
 	name: String!
 	filterable: Boolean
 	sortable: Boolean
+	# DateTime: the values are times in ISO 8601 UTC, shown in the time zone and locale of the client; empty: text
+	valueType: String
 }
 
 # The documents by the contracts they are shared under, as the organization of the request sees them

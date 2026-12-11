@@ -38,6 +38,7 @@
 #include <imtbase/CTimeFilterParam.h>
 #include <imtbase/CObjectCollection.h>
 #include <imtbase/COperationDescription.h>
+#include <imtcol/imtcol.h>
 #include <imtbase/IRevisionController.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauth/imtauth.h>
@@ -1263,6 +1264,9 @@ sdl::V1_0::imtbase::CGetCollectionHeadersPayload CObjectCollectionControllerComp
 			headerRepresentation.id = headerInfo.headerId;
 			headerRepresentation.filterable = headerInfo.filterable;
 			headerRepresentation.sortable = headerInfo.sortable;
+			if (headerInfo.valueType == imtcol::ICollectionHeadersProvider::VT_DATE_TIME){
+				headerRepresentation.valueType = QStringLiteral("DateTime");
+			}
 
 			QString headerName = headerInfo.headerName;
 			if (m_translationManagerCompPtr.IsValid()){
@@ -3615,12 +3619,12 @@ bool CObjectCollectionControllerCompBase::SetupGqlItem(
 			idoc::MetaInfoPtr elementMetaInfo = m_objectCollectionCompPtr->GetElementMetaInfo(collectionId);
 			if (elementMetaInfo.IsValid()){
 				if (informationId == QByteArrayLiteral("added")){
-					elementInformation = elementMetaInfo->GetMetaInfo(imtbase::IObjectCollection::MIT_INSERTION_TIME)
-					.toDateTime().toString("dd.MM.yyyy hh:mm:ss");
+					elementInformation = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(
+							imtcol::CCollectionRepresentationConverter::FromStoredTime(elementMetaInfo->GetMetaInfo(imtbase::IObjectCollection::MIT_INSERTION_TIME).toDateTime()));
 				}
 				else if (informationId == QByteArrayLiteral("lastModified")){
-					elementInformation = elementMetaInfo->GetMetaInfo(imtbase::IObjectCollection::MIT_LAST_OPERATION_TIME)
-					.toDateTime().toString("dd.MM.yyyy hh:mm:ss");
+					elementInformation = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(
+							imtcol::CCollectionRepresentationConverter::FromStoredTime(elementMetaInfo->GetMetaInfo(imtbase::IObjectCollection::MIT_LAST_OPERATION_TIME).toDateTime()));
 				}
 			}
 		}
@@ -3676,12 +3680,12 @@ bool CObjectCollectionControllerCompBase::SetupGqlItem(
 		else{
 			if (elementMetaInfo.IsValid()){
 				if (informationId == QByteArrayLiteral("added")){
-					elementInformation = elementMetaInfo->GetMetaInfo(imtbase::IObjectCollection::MIT_INSERTION_TIME)
-					.toDateTime().toString("dd.MM.yyyy hh:mm:ss");
+					elementInformation = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(
+							imtcol::CCollectionRepresentationConverter::FromStoredTime(elementMetaInfo->GetMetaInfo(imtbase::IObjectCollection::MIT_INSERTION_TIME).toDateTime()));
 				}
 				else if (informationId == QByteArrayLiteral("lastModified")){
-					elementInformation = elementMetaInfo->GetMetaInfo(imtbase::IObjectCollection::MIT_LAST_OPERATION_TIME)
-					.toDateTime().toString("dd.MM.yyyy hh:mm:ss");
+					elementInformation = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(
+							imtcol::CCollectionRepresentationConverter::FromStoredTime(elementMetaInfo->GetMetaInfo(imtbase::IObjectCollection::MIT_LAST_OPERATION_TIME).toDateTime()));
 				}
 			}
 		}
