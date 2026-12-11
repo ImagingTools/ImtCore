@@ -51,7 +51,8 @@ Item {
 		// The names of the permissions; one request at a time, the provider keeps one pending request
 		if (permissionsPage.editor && permissionsPage.editor.tenantApiClient)
 			permissionsPage.editor.tenantApiClient.fetchAllPermissions()
-		if (permissionsPage.__groupProvider && permissionsPage.__groupItems.length === 0)
+		// A user of a group reads what the groups get: the groups of the organization are no business of the user
+		if (permissionsPage.__groupProvider && permissionsPage.__groupItems.length === 0 && !permissionsPage.editor.isMemberView)
 			permissionsPage.__groupProvider.fetch("")
 	}
 
@@ -119,6 +120,10 @@ Item {
 
 	// The receiver chooses its groups and only it sees them; where the choice comes from is told
 	function __groupsText(allocation, isReceived, groupItems) {
+		// A group of the organization takes the permissions itself
+		var grantee = permissionsPage.editor.contractParty(allocation.granteeTenantId)
+		if (grantee && grantee.kind === "Group")
+			return ""
 		if (!isReceived)
 			return qsTr("Set by receiver")
 		var groupIds = permissionsPage.editor.allocationGroupIds(allocation.allocationId)
@@ -168,7 +173,9 @@ Item {
 			anchors.verticalCenter: parent.verticalCenter
 			wrapMode: Text.WordWrap
 			text: (permissionsPage.allocationRows.length === 0 ? qsTr("No permissions are given yet.") + " " : "")
-				+ qsTr("Each party gives its own permissions to the parties it is linked with, and may take them back at any time. The receiver chooses which of its groups get them: for all its contracts, for this contract, or for one allocation (button Groups). While the contract is in force, the members of these groups work in the organization of the giver. Only the receiver sees and chooses its groups.")
+				+ (permissionsPage.editor && permissionsPage.editor.isInternal
+				   ? qsTr("The organization gives its permissions to its groups and may take them back at any time. A user of a group gets them once the user has accepted the terms.")
+				   : qsTr("Each party gives its own permissions to the parties it is linked with, and may take them back at any time. The receiver chooses which of its groups get them: for all its contracts, for this contract, or for one allocation (button Groups). While the contract is in force, the members of these groups work in the organization of the giver. Only the receiver sees and chooses its groups."))
 			font.pixelSize: Style.fontSizeS
 			color: Style.inactiveTextColor
 		}

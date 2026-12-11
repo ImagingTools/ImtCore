@@ -10430,6 +10430,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
 <context>
     <name>ContractAllocationDialog</name>
     <message>
+        <source>Choose among the permissions your organization holds. A user of %1 gets them once the user has accepted the terms of the contract.</source>
+        <translation>Выберите из прав вашей организации. Пользователь группы %1 получает их, как только примет условия контракта.</translation>
+    </message>
+    <message>
         <source>Add</source>
         <translation type="obsolete">Добавить</translation>
     </message>
@@ -10829,16 +10833,16 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
 <context>
     <name>ContractMembersPage</name>
     <message>
+        <source>1 user</source>
+        <translation>1 пользователь</translation>
+    </message>
+    <message>
         <source>Accepted by %1 of %2</source>
         <translation>Приняли %1 из %2</translation>
     </message>
     <message>
         <source>%1 users</source>
         <translation>Пользователей: %1</translation>
-    </message>
-    <message>
-        <source>A user gets the permissions of the contract once the user has accepted its terms.</source>
-        <translation>Пользователь получает права по контракту, когда примет его условия.</translation>
     </message>
     <message>
         <source>The contract needs no acceptance: the users of the groups get its permissions while it is in force.</source>
@@ -10965,8 +10969,8 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>(группа)</translation>
     </message>
     <message>
-        <source>Agrees by the answers of its users</source>
-        <translation>Согласие — по ответам её пользователей</translation>
+        <source>Its users answer</source>
+        <translation>Отвечает каждый</translation>
     </message>
     <message>
         <source>A contract of the organization with its own groups: the organization signs it alone, the users of the groups accept its terms each for themselves.</source>
@@ -11198,6 +11202,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
 </context>
 <context>
     <name>ContractPermissionsPage</name>
+    <message>
+        <source>The organization gives its permissions to its groups and may take them back at any time. A user of a group gets them once the user has accepted the terms.</source>
+        <translation>Организация выдаёт права своим группам и может в любой момент их отозвать. Пользователь группы получает их, как только примет условия.</translation>
+    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+107"/>
         <source>1 permission (role %1)</source>
@@ -12393,6 +12401,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
 </context>
 <context>
     <name>ContractView</name>
+    <message>
+        <source>The contract is in force. A user of its groups gets its permissions once the user has accepted its terms.</source>
+        <translation>Контракт действует. Пользователь его групп получает права контракта, как только примет его условия.</translation>
+    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1153"/>
         <source>Responsible</source>
@@ -22402,14 +22414,6 @@ ID входных данных: </translation>
     <message>
         <source>No contract binds your groups</source>
         <translation>Ваши группы не связаны ни одним контрактом</translation>
-    </message>
-    <message>
-        <source>your acceptance is awaited</source>
-        <translation>ожидается ваше принятие</translation>
-    </message>
-    <message>
-        <source>you declined the terms</source>
-        <translation>вы отказались от условий</translation>
     </message>
 </context>
 <context>

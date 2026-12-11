@@ -270,7 +270,7 @@ void CContractNotificationPublisherComp::NotifyMembers(const QVariantMap& event,
 					tn::s_contractTermsOffered,
 					subject,
 					groupKeyPrefix + userId,
-					istd::IInformationProvider::IC_WARNING,
+					istd::IInformationProvider::IC_INFO,
 					actor,
 					arguments,
 					contract.GetProductId());

@@ -38,7 +38,7 @@ SimpleCollectionPage {
 
 	createPermissionIds: ["/OrganizationManagement/Contracts/Edit"]
 	// A member reads the contracts of its groups with the organization open to it
-	editPermissionIds: contractsPage.isMemberList ? ["/OrganizationManagement/View"] : ["/OrganizationManagement/Contracts/View"]
+	editPermissionIds: ["/OrganizationManagement/Contracts/View"]
 	deletePermissionIds: ["/OrganizationManagement/Contracts/Edit"]
 
 	// The product is shown only when the list has contracts of other products, read only
@@ -97,7 +97,7 @@ SimpleCollectionPage {
 
 	function openItem(itemId) {
 		var item = contractsPage.__findItemById(itemId)
-		if (item && contractsPage.canEdit)
+		if (item && (contractsPage.canEdit || contractsPage.isMemberList))
 			contractsPage.openEdit(itemId, item.title, "")
 	}
 
@@ -111,15 +111,14 @@ SimpleCollectionPage {
 		row.title = contract.number ? contract.number + " " + (contract.name || "") : (contract.name || qsTr("Draft"))
 		row.partyNames = (contract.partyNames || []).join(", ")
 		row.stateText = ContractTexts.contractStateText(contract.state)
+		// A user reads its own answer: the contracts listed are in force; one without the acceptance asks none
+		if (contractsPage.isMemberList && contract.memberState)
+			row.stateText = ContractTexts.memberStateText(contract.memberState)
 		if (contract.isMyTurnToSign)
 			row.stateText = row.stateText + " · " + qsTr("your signature is awaited")
 		else if (contract.partyState === "Reviewing" && contract.initiatorTenantId !== contractsPage.__tenantId
 				 && (contract.state === "Negotiation" || contract.state === "Signing"))
 			row.stateText = row.stateText + " · " + qsTr("your answer is awaited")
-		if (contract.memberState === "Pending" || contract.memberState === "Transition")
-			row.stateText = row.stateText + " · " + qsTr("your acceptance is awaited")
-		else if (contract.memberState === "Declined")
-			row.stateText = row.stateText + " · " + qsTr("you declined the terms")
 		if (contract.isTerminating)
 			row.stateText = row.stateText + " · " + qsTr("terminating")
 		else if (contract.isExpiring)

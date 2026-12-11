@@ -158,7 +158,8 @@ sdlauth::CGetContractPayload CContractControllerComp::OnGetContract(
 	const QByteArray languageId = (contextPtr != nullptr) ? contextPtr->GetLanguageId() : QByteArray();
 	response.contract = CreateContractData(*contractPtr, languageId);
 	response.contract->isReadOnly = !isManager || contractPtr->GetProductId() != actor.productId;
-	if (isMember){
+	// A contract without the personal acceptance asks the user nothing
+	if (isMember && contractPtr->IsPersonalAcceptanceRequired()){
 		imtauth::ContractMemberAnswer answer = imtauth::CMA_PENDING;
 		bool isInTransition = false;
 		if (!ReadMemberState(*contractPtr, actor.userId, answer, isInTransition)){
@@ -673,17 +674,20 @@ sdlauth::CGetContractsPayload CContractControllerComp::OnGetMemberContracts(
 
 	response.contracts.Emplace();
 	for (const imtauth::IContractInfoSharedPtr& contractPtr : contracts){
-		imtauth::ContractMemberAnswer answer = imtauth::CMA_PENDING;
-		bool isInTransition = false;
-		if (!ReadMemberState(*contractPtr, actor.userId, answer, isInTransition)){
-			response.errorMessage = QStringLiteral("The answers of the user could not be read");
-
-			return response;
-		}
-
 		sdlauth::CContractListItem item = CreateListItem(*contractPtr, tenantId);
 		item.isReadOnly = true;
-		item.memberState = ToMemberState(answer, isInTransition);
+		if (contractPtr->IsPersonalAcceptanceRequired()){
+			imtauth::ContractMemberAnswer answer = imtauth::CMA_PENDING;
+			bool isInTransition = false;
+			if (!ReadMemberState(*contractPtr, actor.userId, answer, isInTransition)){
+				response.errorMessage = QStringLiteral("The answers of the user could not be read");
+
+				return response;
+			}
+
+			item.memberState = ToMemberState(answer, isInTransition);
+		}
+
 		response.contracts->push_back(item);
 	}
 

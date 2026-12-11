@@ -185,6 +185,11 @@ ViewBase {
 		multiPageView.updatePages()
 	}
 
+	// The rights of the organization may arrive after the contract
+	onCanViewMembersChanged: {
+		multiPageView.updatePages()
+	}
+
 	onIsBusyChanged: {
 		commandsTimer.restart()
 	}
@@ -386,6 +391,8 @@ ViewBase {
 					.arg(ContractTexts.dateText(view.myParty.withdrawAt))
 			if (view.contract.isTerminating && view.contract.endsAt)
 				return qsTr("A party gave notice: the contract ends on %1. It is in force until then.").arg(ContractTexts.dateText(view.contract.endsAt))
+			if (view.contract.isInternal === true && view.contract.personalAcceptanceRequired === true)
+				return qsTr("The contract is in force. A user of its groups gets its permissions once the user has accepted its terms.")
 			return qsTr("The contract is in force: the links and the permissions given in it work until it ends.")
 		}
 		if (view.contractState === "Rejected") {
@@ -796,15 +803,16 @@ ViewBase {
 				roleIds.push(linkRoleId)
 			if (other.roleId && roleIds.indexOf(other.roleId) < 0)
 				roleIds.push(other.roleId)
-			result.push({"tenantId": otherId, "tenantName": other.tenantName || otherId, "roleIds": roleIds})
+			result.push({"tenantId": otherId, "tenantName": other.tenantName || otherId, "roleIds": roleIds, "isGroup": other.kind === "Group"})
 		}
 		return result
 	}
 
-	// The organization gives and takes back its own permissions until the contract ends, unless it declined or left it
+	// The organization gives and takes back its own permissions until the contract ends, unless it declined or left it; to a group only with the right to change the groups
 	readonly property bool canChangeOwnPermissions: contractView.canGive && !contractView.isNew && contractView.contract !== null
 		&& contractView.myParty !== null && contractView.myPartyState !== "Declined" && contractView.myPartyState !== "Withdrawn"
 		&& ["Cancelled", "Expired", "Terminated", "Superseded"].indexOf(contractView.contractState) < 0
+		&& (contractView.contract.isInternal !== true || (contractView.stateManager !== null && contractView.stateManager.canChangeOrganizationGroups === true))
 
 	function givePermissions(granteeTenantId, templateRoleId, permissionIds, validUntil, comment) {
 		if (!contractView.contractsApiClient || contractView.__busy)
@@ -1266,18 +1274,33 @@ ViewBase {
 			if (contractView.isMemberView) {
 				multiPageView.removePage("Links")
 				multiPageView.removePage("References")
+				// What the groups get, read only
+				if (contractView.contract !== null)
+					multiPageView.addPageOnce("Permissions", qsTr("Permissions"), permissionsPageComp, "Icons/Key")
 				return
 			}
+			// The rights of the organization came after the contract: its pages go in their order
+			if (multiPageView.getIndexById("Links") < 0)
+				multiPageView.removePage("Permissions")
 			multiPageView.addPageOnce("Links", qsTr("Links"), linksPageComp, "Icons/Link")
 			multiPageView.addPageOnce("References", qsTr("Other contracts"), referencesPageComp, "Icons/Assignment")
-			if (contractView.isNew)
+			// The pages of a stored contract follow what it is
+			if (contractView.isNew || contractView.contract === null)
 				return
+			// The rights may come after the pages: the answers of the users still follow the contract itself
+			if (contractView.canViewMembers && multiPageView.getIndexById("Members") < 0) {
+				var laterPageIds = ["Permissions", "Documents", "SharedDocuments", "Responsible", "Journal"]
+				for (var i = 0; i < laterPageIds.length; i++)
+					multiPageView.removePage(laterPageIds[i])
+			}
 			if (contractView.canViewMembers)
 				multiPageView.addPageOnce("Members", qsTr("Users of the groups"), membersPageComp, "Icons/MultipleUser")
 			multiPageView.addPageOnce("Permissions", qsTr("Permissions"), permissionsPageComp, "Icons/Key")
 			// The files of the contract itself, and the documents of the product the parties share under it
 			multiPageView.addPageOnce("Documents", qsTr("Contract files"), documentsPageComp, "Icons/Attachment")
-			multiPageView.addPageOnce("SharedDocuments", qsTr("Shared documents"), sharedDocumentsPageComp, "Icons/Share")
+			// The groups of the organization share no documents with it
+			if (contractView.contract.isInternal !== true)
+				multiPageView.addPageOnce("SharedDocuments", qsTr("Shared documents"), sharedDocumentsPageComp, "Icons/Share")
 			multiPageView.addPageOnce("Responsible", qsTr("Responsible"), responsiblePageComp, "Icons/Assignment")
 			multiPageView.addPageOnce("Journal", qsTr("Journal"), journalPageComp, "Icons/History")
 		}

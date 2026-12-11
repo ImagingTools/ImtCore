@@ -25,11 +25,13 @@ Item {
 	readonly property string __contractId: membersPage.__contract !== null ? (membersPage.__contract.id || "") : ""
 	readonly property bool __isAcceptanceRequired: membersPage.__contract !== null && membersPage.__contract.personalAcceptanceRequired === true
 	readonly property bool __canRemind: membersPage.editor !== null && membersPage.editor.canEdit && membersPage.editor.isConcluded
-		&& membersPage.__isAcceptanceRequired && membersPage.__memberCount > membersPage.__acceptedCount
+		&& membersPage.__isAcceptanceRequired && membersPage.__unansweredCount > 0
 
 	property var memberRows: []
 	property int __memberCount: 0
 	property int __acceptedCount: 0
+	// The users the reminder goes to: a refusal is an answer too
+	property int __unansweredCount: 0
 
 	function updateGui() {
 		if (membersPage.__apiClient && membersPage.__contractId !== "")
@@ -43,8 +45,8 @@ Item {
 			rows.push({"id": member.userId,
 					   "user": member.userName || member.userId,
 					   "groups": (member.groupNames || []).join(", "),
-					   "state": ContractTexts.memberStateText(member.state),
-					   "answered": ContractTexts.dateText(member.answeredAt),
+					   "state": membersPage.__isAcceptanceRequired ? ContractTexts.memberStateText(member.state) : "",
+					   "answered": membersPage.__isAcceptanceRequired ? ContractTexts.dateText(member.answeredAt) : "",
 					   "comment": member.comment || ""})
 		}
 		return rows
@@ -58,7 +60,14 @@ Item {
 				return
 			membersPage.__memberCount = membersPage.__apiClient.contractMemberCount
 			membersPage.__acceptedCount = membersPage.__apiClient.contractMembersAcceptedCount
-			membersPage.memberRows = membersPage.__rowsOf(membersPage.__apiClient.contractMembers || [])
+			var members = membersPage.__apiClient.contractMembers || []
+			var unanswered = 0
+			for (var i = 0; i < members.length; i++) {
+				if (members[i].state === "Pending" || members[i].state === "Transition")
+					unanswered++
+			}
+			membersPage.__unansweredCount = unanswered
+			membersPage.memberRows = membersPage.__rowsOf(members)
 		}
 
 		// A reminder or an answer changes the contract: the answers are read again
@@ -104,18 +113,18 @@ Item {
 					wrapMode: Text.WordWrap
 					text: membersPage.__isAcceptanceRequired
 						  ? qsTr("Accepted by %1 of %2").arg(membersPage.__acceptedCount).arg(membersPage.__memberCount)
-						  : qsTr("%1 users").arg(membersPage.__memberCount)
+						  : membersPage.__memberCount === 1 ? qsTr("1 user") : qsTr("%1 users").arg(membersPage.__memberCount)
 					font.pixelSize: Style.fontSizeM
 					font.bold: true
 					color: Style.textColor
 				}
 
+				// With the acceptance the state of the contract tells it already
 				BaseText {
 					width: parent.width
+					visible: !membersPage.__isAcceptanceRequired
 					wrapMode: Text.WordWrap
-					text: membersPage.__isAcceptanceRequired
-						  ? qsTr("A user gets the permissions of the contract once the user has accepted its terms.")
-						  : qsTr("The contract needs no acceptance: the users of the groups get its permissions while it is in force.")
+					text: qsTr("The contract needs no acceptance: the users of the groups get its permissions while it is in force.")
 					font.pixelSize: Style.fontSizeS
 					color: Style.inactiveTextColor
 				}

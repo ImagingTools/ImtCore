@@ -53,7 +53,7 @@ Item {
 			rows.push({"id": party.tenantId,
 					   "organization": (party.tenantName || party.tenantId) + (isMe ? " " + qsTr("(you)") : "") + (isGroup ? " " + qsTr("(group)") : ""),
 					   "role": party.roleName || "",
-					   "state": isGroup ? qsTr("Agrees by the answers of its users")
+					   "state": isGroup ? (contract === null || contract.personalAcceptanceRequired === true ? qsTr("Its users answer") : "")
 								: partiesPage.editor && partiesPage.editor.isSubmitted ? ContractTexts.partyStateText(facts.state) : qsTr("Not sent yet"),
 					   "signed": partiesPage.__signedText(facts),
 					   "channel": isGroup ? "" : ContractTexts.channelText(party.channel),

@@ -69,6 +69,8 @@ Dialog {
 
 			readonly property string granteeTenantId: partnerModel.idAt(partnerCB.currentIndex)
 			readonly property string granteeName: partnerModel.nameAt(partnerCB.currentIndex)
+			readonly property bool isGroupGrantee: allocationContent.partnerOf(allocationContent.granteeTenantId) !== null
+				&& allocationContent.partnerOf(allocationContent.granteeTenantId).isGroup === true
 			// Empty for the permissions chosen one by one
 			readonly property string templateRoleId: sourceModel.idAt(sourceCB.currentIndex)
 			property var permissionIds: []
@@ -196,7 +198,9 @@ Dialog {
 					wrapMode: Text.WordWrap
 					font.pixelSize: Style.fontSizeS
 					color: Style.inactiveTextColor
-					text: (allocationContent.templateRoleId !== ""
+					text: allocationContent.isGroupGrantee
+						  ? qsTr("Choose among the permissions your organization holds. A user of %1 gets them once the user has accepted the terms of the contract.").arg(allocationContent.granteeName)
+						  : (allocationContent.templateRoleId !== ""
 						   ? qsTr("The template is edited in the role, on the page Roles of the parties. %1 gives the permissions to its groups; while the contract is in force, their members work in your organization with them.")
 						   : qsTr("Choose among the permissions your organization holds. %1 gives them to its groups; while the contract is in force, their members work in your organization with them."))
 						.arg(allocationContent.granteeName !== "" ? allocationContent.granteeName : qsTr("the party"))

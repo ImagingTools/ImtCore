@@ -10258,6 +10258,10 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
 <context>
     <name>ContractAllocationDialog</name>
     <message>
+        <source>Choose among the permissions your organization holds. A user of %1 gets them once the user has accepted the terms of the contract.</source>
+        <translation>Wählen Sie aus den Berechtigungen Ihrer Organisation. Ein Benutzer von %1 erhält sie, sobald er die Vertragsbedingungen angenommen hat.</translation>
+    </message>
+    <message>
         <source>Add</source>
         <translation type="obsolete">Hinzufügen</translation>
     </message>
@@ -10657,16 +10661,16 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
 <context>
     <name>ContractMembersPage</name>
     <message>
+        <source>1 user</source>
+        <translation>1 Benutzer</translation>
+    </message>
+    <message>
         <source>Accepted by %1 of %2</source>
         <translation>Angenommen von %1 von %2</translation>
     </message>
     <message>
         <source>%1 users</source>
         <translation>%1 Benutzer</translation>
-    </message>
-    <message>
-        <source>A user gets the permissions of the contract once the user has accepted its terms.</source>
-        <translation>Ein Benutzer erhält die Berechtigungen des Vertrags, sobald er dessen Bedingungen angenommen hat.</translation>
     </message>
     <message>
         <source>The contract needs no acceptance: the users of the groups get its permissions while it is in force.</source>
@@ -10793,8 +10797,8 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <translation>(Gruppe)</translation>
     </message>
     <message>
-        <source>Agrees by the answers of its users</source>
-        <translation>Stimmt über die Antworten ihrer Benutzer zu</translation>
+        <source>Its users answer</source>
+        <translation>Jeder antwortet</translation>
     </message>
     <message>
         <source>A contract of the organization with its own groups: the organization signs it alone, the users of the groups accept its terms each for themselves.</source>
@@ -11026,6 +11030,10 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
 </context>
 <context>
     <name>ContractPermissionsPage</name>
+    <message>
+        <source>The organization gives its permissions to its groups and may take them back at any time. A user of a group gets them once the user has accepted the terms.</source>
+        <translation>Die Organisation gibt ihren Gruppen Berechtigungen und kann sie jederzeit zurücknehmen. Ein Benutzer einer Gruppe erhält sie, sobald er die Bedingungen angenommen hat.</translation>
+    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+107"/>
         <source>1 permission (role %1)</source>
@@ -12221,6 +12229,10 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
 </context>
 <context>
     <name>ContractView</name>
+    <message>
+        <source>The contract is in force. A user of its groups gets its permissions once the user has accepted its terms.</source>
+        <translation>Der Vertrag ist in Kraft. Ein Benutzer seiner Gruppen erhält seine Berechtigungen, sobald er die Bedingungen angenommen hat.</translation>
+    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1153"/>
         <source>Responsible</source>
@@ -21921,14 +21933,6 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
     <message>
         <source>No contract binds your groups</source>
         <translation>Kein Vertrag bindet Ihre Gruppen</translation>
-    </message>
-    <message>
-        <source>your acceptance is awaited</source>
-        <translation>Ihre Annahme wird erwartet</translation>
-    </message>
-    <message>
-        <source>you declined the terms</source>
-        <translation>Sie haben die Bedingungen abgelehnt</translation>
     </message>
 </context>
 <context>

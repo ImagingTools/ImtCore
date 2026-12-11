@@ -185,6 +185,32 @@ TestCase {
 		compare(view.parties.length, 1)
 	}
 
+	// The groups get permissions from a user who may change them; the answers of the users follow the rights that come late
+	function test_theGroupsNeedTheRightToChangeThem(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let view = createView(client, "c1", {"canChangeOrganizationGroups": false, "canViewOrganizationGroups": false})
+		tryCompare(client, "contractReads", 1)
+
+		client.contract = {"id": "c1", "name": "Rules", "initiatorTenantId": "me", "state": "Active", "revision": 2,
+			"isInternal": true, "personalAcceptanceRequired": true, "signedAt": "2027-01-01T00:00:00Z",
+			"parties": [{"tenantId": "me", "tenantName": "Me", "state": "Signed"},
+				{"tenantId": "g1", "tenantName": "Sales", "kind": "Group", "state": "Signed"}],
+			"links": [{"linkId": "l1", "tenantAId": "me", "tenantBId": "g1", "isInForce": true}]}
+		client.contractReceived("c1")
+
+		verify(!view.canChangeOwnPermissions, "Without the right to change the groups nothing is given or taken back")
+		compare(view.linkedPartners().length, 0)
+		verify(!view.canViewMembers)
+
+		view.stateManager.canChangeOrganizationGroups = true
+		view.stateManager.canViewOrganizationGroups = true
+		verify(view.canChangeOwnPermissions)
+		compare(view.linkedPartners().length, 1)
+		compare(view.linkedPartners()[0].isGroup, true)
+		verify(view.canViewMembers, "The rights coming after the contract show the answers of the users")
+		verify(view.nextStepText().indexOf("accepted") >= 0)
+	}
+
 	// A member without the right to see the contracts reads the terms and answers them for itself
 	function test_aMemberAnswersTheTerms(){
 		let client = createTemporaryObject(contractsClientComp, testCase)

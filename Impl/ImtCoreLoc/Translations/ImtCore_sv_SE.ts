@@ -10313,6 +10313,10 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
 <context>
     <name>ContractAllocationDialog</name>
     <message>
+        <source>Choose among the permissions your organization holds. A user of %1 gets them once the user has accepted the terms of the contract.</source>
+        <translation>Välj bland organisationens behörigheter. En användare i %1 får dem när användaren har godkänt avtalets villkor.</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+50"/>
         <source>Give</source>
         <translation>Ge</translation>
@@ -10648,16 +10652,16 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
 <context>
     <name>ContractMembersPage</name>
     <message>
+        <source>1 user</source>
+        <translation>1 användare</translation>
+    </message>
+    <message>
         <source>Accepted by %1 of %2</source>
         <translation>Godkänt av %1 av %2</translation>
     </message>
     <message>
         <source>%1 users</source>
         <translation>%1 användare</translation>
-    </message>
-    <message>
-        <source>A user gets the permissions of the contract once the user has accepted its terms.</source>
-        <translation>En användare får avtalets behörigheter när användaren har godkänt dess villkor.</translation>
     </message>
     <message>
         <source>The contract needs no acceptance: the users of the groups get its permissions while it is in force.</source>
@@ -10784,8 +10788,8 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <translation>(grupp)</translation>
     </message>
     <message>
-        <source>Agrees by the answers of its users</source>
-        <translation>Godkänner genom sina användares svar</translation>
+        <source>Its users answer</source>
+        <translation>Var och en svarar</translation>
     </message>
     <message>
         <source>A contract of the organization with its own groups: the organization signs it alone, the users of the groups accept its terms each for themselves.</source>
@@ -11009,6 +11013,10 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
 </context>
 <context>
     <name>ContractPermissionsPage</name>
+    <message>
+        <source>The organization gives its permissions to its groups and may take them back at any time. A user of a group gets them once the user has accepted the terms.</source>
+        <translation>Organisationen ger sina grupper behörigheter och kan när som helst ta tillbaka dem. En användare i en grupp får dem när användaren har godkänt villkoren.</translation>
+    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+88"/>
         <source>own</source>
@@ -12004,6 +12012,10 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
 </context>
 <context>
     <name>ContractView</name>
+    <message>
+        <source>The contract is in force. A user of its groups gets its permissions once the user has accepted its terms.</source>
+        <translation>Avtalet gäller. En användare i dess grupper får dess behörigheter när användaren har godkänt villkoren.</translation>
+    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+287"/>
         <source>Remove draft</source>
@@ -21106,14 +21118,6 @@ Indata-ID: </translation>
     <message>
         <source>No contract binds your groups</source>
         <translation>Inget avtal binder dina grupper</translation>
-    </message>
-    <message>
-        <source>your acceptance is awaited</source>
-        <translation>ditt godkännande väntas</translation>
-    </message>
-    <message>
-        <source>you declined the terms</source>
-        <translation>du har avböjt villkoren</translation>
     </message>
 </context>
 <context>
