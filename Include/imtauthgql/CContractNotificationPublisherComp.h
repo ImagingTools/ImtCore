@@ -71,7 +71,7 @@ private:
 		Ask the users of the groups of an internal contract to answer it, or withdraw the question from a user who answered.
 	*/
 	void NotifyMembers(const QVariantMap& event, const imtauth::IContractInfo& contract) const;
-	void WithdrawSupersededOffers();
+	void WithdrawEndedOffers();
 	QString FindTenantName(const QByteArray& tenantId) const;
 	QString GetPushCommandId() const;
 

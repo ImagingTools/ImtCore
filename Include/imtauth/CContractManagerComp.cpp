@@ -262,11 +262,16 @@ ContractInfoList CContractManagerComp::GetOpenContracts(bool* isReadPtr) const
 }
 
 
-ContractInfoList CContractManagerComp::GetSupersededGroupContracts() const
+ContractInfoList CContractManagerComp::GetEndedGroupContracts() const
 {
-	// A future replacement can still have a stored signed/active state after it takes effect.
+	// The database state reflects the last mutation; reaching a date requires no mutation.
+	const QList<int> candidateStates = {CS_SIGNED, CS_ACTIVE, CS_SUPERSEDED, CS_EXPIRED, CS_TERMINATED, CS_CANCELLED};
+	QStringList stateTexts;
+	for (int state : candidateStates){
+		stateTexts.append(QString::number(state));
+	}
 	iprm::CTextParam statesParam;
-	statesParam.SetText(QStringLiteral("%1,%2,%3").arg(int(CS_SIGNED)).arg(int(CS_ACTIVE)).arg(int(CS_SUPERSEDED)));
+	statesParam.SetText(stateTexts.join(QLatin1Char(',')));
 	iprm::CParamsSet filterParams;
 	filterParams.SetEditableParameter(s_statesFilterParamId, &statesParam);
 
@@ -274,8 +279,7 @@ ContractInfoList CContractManagerComp::GetSupersededGroupContracts() const
 	ContractInfoList result;
 	for (const QByteArray& contractId : m_contractCollectionCompPtr->GetElementIds(0, -1, &filterParams)){
 		IContractInfoUniquePtr contractPtr = ReadContract(contractId);
-		if (contractPtr.IsValid() && IsInternalContract(*contractPtr) && contractPtr->IsPersonalAcceptanceRequired()
-					&& ComputeContractState(*contractPtr, now).state == CS_SUPERSEDED){
+		if (contractPtr.IsValid() && ShouldWithdrawGroupContractOffers(*contractPtr, now)){
 			result.append(IContractInfoSharedPtr::CreateFromUnique(std::move(contractPtr)));
 		}
 	}
@@ -635,6 +639,13 @@ bool CContractManagerComp::AddPartyByCode(
 		}
 
 		if (!CheckRevision(contract, expectedRevision, error)){
+			return false;
+		}
+
+		// Internal contracts can bind only groups of their initiator.
+		if (IsInternalContract(contract)){
+			error = QStringLiteral("Organizations cannot be added to a group contract");
+
 			return false;
 		}
 
@@ -1128,8 +1139,13 @@ bool CContractManagerComp::RemindContractMembers(const ContractActor& actor, con
 	}
 
 	ChangeRecord record;
+	if (!OfferTerms(*contractPtr, true, record)){
+		errorMessage = QStringLiteral("The contract members or their answers could not be read completely. Please try again.");
+
+		return false;
+	}
+
 	record.journal.append(CreateEntry(actor, IContractEventInfo::ET_REMINDER_SENT));
-	OfferTerms(*contractPtr, true, record);
 	for (QVariantMap& event : record.events){
 		event.insert(TenantEvent::s_isRepeated, true);
 	}
@@ -1239,8 +1255,12 @@ bool CContractManagerComp::OfferTermsOfGroup(const QByteArray& groupId)
 
 		if (isBound){
 			ChangeRecord record;
-			OfferTerms(*contractPtr, true, record);
-			Announce(*contractPtr, record);
+			if (OfferTerms(*contractPtr, true, record)){
+				Announce(*contractPtr, record);
+			}
+			else{
+				isRead = false;
+			}
 		}
 	}
 
@@ -3142,8 +3162,9 @@ bool CContractManagerComp::ReadContractMembers(const IContractInfo& contract, co
 		return true;
 	}
 
-	bool isRead = true;
-	for (const QByteArray& membershipId : m_membershipManagerCompPtr->GetMembershipsByTenant(contract.GetInitiatorTenantId())){
+	bool isRead = false;
+	const auto membershipIds = m_membershipManagerCompPtr->GetMembershipsByTenant(contract.GetInitiatorTenantId(), &isRead);
+	for (const QByteArray& membershipId : membershipIds){
 		ITenantMembershipUniquePtr membershipPtr = m_membershipManagerCompPtr->GetMembership(membershipId);
 		if (!membershipPtr.IsValid()){
 			isRead = false;
@@ -3181,22 +3202,28 @@ bool CContractManagerComp::ReadContractMembers(const IContractInfo& contract, co
 }
 
 
-void CContractManagerComp::OfferTerms(const IContractInfo& contract, bool pendingOnly, ChangeRecord& record) const
+bool CContractManagerComp::OfferTerms(const IContractInfo& contract, bool pendingOnly, ChangeRecord& record) const
 {
 	if (!IsInternalContract(contract) || !contract.IsPersonalAcceptanceRequired()){
-		return;
+		return true;
 	}
 
 	ContractMembers members;
 	if (!ReadContractMembers(contract, QDateTime::currentDateTimeUtc(), members)){
-		SendWarningMessage(0, QStringLiteral("The users of the groups of the contract '%1' could not be read completely: some are not asked to answer").arg(QString::fromUtf8(contract.GetContractId())), "CContractManagerComp");
+		SendWarningMessage(0, QStringLiteral("The users of the groups of the contract '%1' could not be read completely; no partial offer is sent").arg(QString::fromUtf8(contract.GetContractId())), "CContractManagerComp");
+
+		return false;
 	}
 
 	QStringList userIds;
 	for (const ContractMember& member : std::as_const(members)){
 		if (pendingOnly){
 			bool isRead = false;
-			if (GetMemberAcceptance(contract.GetContractId(), member.userId, &isRead).IsValid() || !isRead){
+			const bool alreadyAnswered = GetMemberAcceptance(contract.GetContractId(), member.userId, &isRead).IsValid();
+			if (!isRead){
+				return false;
+			}
+			if (alreadyAnswered){
 				continue;
 			}
 		}
@@ -3204,13 +3231,13 @@ void CContractManagerComp::OfferTerms(const IContractInfo& contract, bool pendin
 		userIds.append(QString::fromUtf8(member.userId));
 	}
 
-	if (userIds.isEmpty()){
-		return;
+	if (!userIds.isEmpty()){
+		QVariantMap offered = CreateTenantEvent(TenantEvent::s_contractTermsOffered, contract, QByteArray(), {contract.GetInitiatorTenantId()});
+		offered.insert(TenantEvent::s_userIds, userIds);
+		record.events.append(offered);
 	}
 
-	QVariantMap offered = CreateTenantEvent(TenantEvent::s_contractTermsOffered, contract, QByteArray(), {contract.GetInitiatorTenantId()});
-	offered.insert(TenantEvent::s_userIds, userIds);
-	record.events.append(offered);
+	return true;
 }
 
 
@@ -3631,9 +3658,13 @@ bool CContractManagerComp::Conclude(IContractInfo& contract, ChangeRecord& recor
 		}
 	}
 
-	record.isConcluded = true;
+	if (!OfferTerms(contract, false, record)){
+		errorMessage = QStringLiteral("The contract members could not be read completely. Please try again.");
 
-	OfferTerms(contract, false, record);
+		return false;
+	}
+
+	record.isConcluded = true;
 
 	return true;
 }

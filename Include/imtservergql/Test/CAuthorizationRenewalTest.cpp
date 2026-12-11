@@ -449,7 +449,14 @@ public:
 	mutable int reads = 0;
 	std::function<void()> duringRead;
 
-	MembershipIds GetMembershipsByTenant(const QByteArray&) const override { return MembershipIds(); }
+	MembershipIds GetMembershipsByTenant(const QByteArray&, bool* isReadPtr) const override
+	{
+		if (isReadPtr != nullptr){
+			*isReadPtr = true;
+		}
+
+		return {};
+	}
 	MembershipIds GetMembershipsByUser(const QByteArray&, bool* isReadPtr) const override
 	{
 		if (isReadPtr != nullptr){

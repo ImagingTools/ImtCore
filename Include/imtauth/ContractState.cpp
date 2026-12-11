@@ -356,6 +356,17 @@ bool IsInternalContract(const IContractInfo& contract)
 }
 
 
+bool ShouldWithdrawGroupContractOffers(const IContractInfo& contract, const QDateTime& now)
+{
+	if (!IsInternalContract(contract) || !contract.IsPersonalAcceptanceRequired()){
+		return false;
+	}
+
+	const auto state = ComputeContractState(contract, now).state;
+	return state == CS_SUPERSEDED || state == CS_EXPIRED || state == CS_TERMINATED || state == CS_CANCELLED;
+}
+
+
 QByteArrayList GetMemberPermissions(
 			const IContractInfo& contract,
 			const QSet<QByteArray>& userGroupIds,

@@ -84,7 +84,7 @@ void CContractNotificationPublisherComp::OnComponentCreated()
 	if (m_notificationSenderCompPtr.IsValid()){
 		QObject::connect(&m_offersCleanupTimer, &QTimer::timeout, &m_offersCleanupTimer, [this](){
 			m_offersCleanupTimer.setInterval(15 * 60 * 1000);
-			WithdrawSupersededOffers();
+			WithdrawEndedOffers();
 		});
 		m_offersCleanupTimer.start(60 * 1000);
 	}
@@ -149,8 +149,7 @@ void CContractNotificationPublisherComp::OnModelChanged(int /*modelId*/, const i
 		}
 
 		if (imtauth::IsInternalContract(*contractPtr)){
-			const auto state = imtauth::ComputeContractState(*contractPtr, QDateTime::currentDateTimeUtc()).state;
-			if (state == imtauth::CS_SUPERSEDED || state == imtauth::CS_EXPIRED || state == imtauth::CS_TERMINATED || state == imtauth::CS_CANCELLED){
+			if (imtauth::ShouldWithdrawGroupContractOffers(*contractPtr, QDateTime::currentDateTimeUtc())){
 				TenantNotification::Withdraw(m_notificationSenderCompPtr.GetPtr(), contractPtr->GetInitiatorTenantId(), TermsOfferKey(contractId), productId);
 			}
 
@@ -365,7 +364,8 @@ void CContractNotificationPublisherComp::NotifyMembers(const QVariantMap& event,
 					subject,
 					groupKey,
 					istd::IInformationProvider::IC_INFO,
-					actor,
+					// Signing for the organization does not count as the signer's personal answer.
+					userId == actor.id ? imtnotify::ObjectLinkInfo{} : actor,
 					arguments,
 					contract.GetProductId(),
 					groupKey);
@@ -373,9 +373,9 @@ void CContractNotificationPublisherComp::NotifyMembers(const QVariantMap& event,
 }
 
 
-void CContractNotificationPublisherComp::WithdrawSupersededOffers()
+void CContractNotificationPublisherComp::WithdrawEndedOffers()
 {
-	for (const imtauth::IContractInfoSharedPtr& contractPtr : m_contractProviderCompPtr->GetSupersededGroupContracts()){
+	for (const imtauth::IContractInfoSharedPtr& contractPtr : m_contractProviderCompPtr->GetEndedGroupContracts()){
 		const QByteArray contractId = contractPtr->GetContractId();
 		if (!m_retiredOfferContracts.contains(contractId)
 					&& TenantNotification::Withdraw(m_notificationSenderCompPtr.GetPtr(), contractPtr->GetInitiatorTenantId(), TermsOfferKey(contractId), contractPtr->GetProductId())){

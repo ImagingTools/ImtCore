@@ -96,6 +96,9 @@ QByteArrayList GetContractPartyGroupIds(const IContractInfo& contract);
 */
 bool IsInternalContract(const IContractInfo& contract);
 
+/// The contract no longer needs or can receive a personal acceptance.
+bool ShouldWithdrawGroupContractOffers(const IContractInfo& contract, const QDateTime& now);
+
 /**
 	What a user of a group party answered to an internal contract.
 */

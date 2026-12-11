@@ -61,8 +61,8 @@ public:
 		\param isReadPtr [optional] False when the contracts could not be read completely.
 	*/
 	virtual ContractInfoList GetOpenContracts(bool* isReadPtr = nullptr) const = 0;
-	/// Contracts whose personal offers can be withdrawn after the replacement takes effect.
-	virtual ContractInfoList GetSupersededGroupContracts() const = 0;
+	/// Internal contracts whose outstanding acceptance offers should be withdrawn.
+	virtual ContractInfoList GetEndedGroupContracts() const = 0;
 
 	/**
 		What the party keeps for itself; an empty record for a party that kept nothing.

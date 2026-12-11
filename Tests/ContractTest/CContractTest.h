@@ -32,6 +32,7 @@ private slots:
 	void testMemberPermissions_data();
 	void testMemberPermissions();
 	void testGroupPermissionTimeWindows();
+	void testGroupOfferRetirement();
 	void testInternalContract_PartiesOfTheOrganizationOnly();
 
 	// Content hash

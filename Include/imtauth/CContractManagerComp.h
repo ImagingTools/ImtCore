@@ -65,7 +65,7 @@ public:
 	virtual ContractInfoList GetContractsOfParty(const QByteArray& tenantId, const QByteArray& productId, bool* isReadPtr = nullptr) const override;
 	virtual ContractInfoList GetContractsOfPair(const QByteArray& tenantId, const QByteArray& otherTenantId, const QByteArray& productId, bool* isReadPtr = nullptr) const override;
 	virtual ContractInfoList GetOpenContracts(bool* isReadPtr = nullptr) const override;
-	virtual ContractInfoList GetSupersededGroupContracts() const override;
+	virtual ContractInfoList GetEndedGroupContracts() const override;
 	virtual IContractPartyPrivateInfoUniquePtr GetPrivateInfo(const QByteArray& contractId, const QByteArray& tenantId) const override;
 	virtual ContractEventInfoList GetEvents(const QByteArray& contractId, const QByteArray& tenantId, bool* isReadPtr = nullptr) const override;
 	virtual IContractMemberAcceptanceUniquePtr GetMemberAcceptance(const QByteArray& contractId, const QByteArray& userId, bool* isReadPtr = nullptr) const override;
@@ -216,7 +216,7 @@ private:
 	/**
 		Ask the users of the groups to answer an internal contract that needs it; with \c pendingOnly the ones who did not answer.
 	*/
-	void OfferTerms(const IContractInfo& contract, bool pendingOnly, ChangeRecord& record) const;
+	bool OfferTerms(const IContractInfo& contract, bool pendingOnly, ChangeRecord& record) const;
 	/**
 		An internal contract links its initiator with every group: the links it had stay, so do the permissions given on them.
 	*/

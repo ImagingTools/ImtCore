@@ -554,6 +554,35 @@ void CContractTest::testGroupPermissionTimeWindows()
 }
 
 
+void CContractTest::testGroupOfferRetirement()
+{
+	imtauth::CContractInfo expires;
+	FillInternalContract(expires, "expires", {"A"}, 0, 0);
+	expires.SetPersonalAcceptanceRequired(true);
+	expires.SetValidUntil(Day(10));
+	QVERIFY(!imtauth::ShouldWithdrawGroupContractOffers(expires, Day(10).addMSecs(-1)));
+	QVERIFY(imtauth::ShouldWithdrawGroupContractOffers(expires, Day(10)));
+
+	imtauth::CContractInfo ends;
+	FillInternalContract(ends, "ends", {"A"}, 0, 0);
+	ends.SetPersonalAcceptanceRequired(true);
+	SetPartyState(ends, "X", imtauth::IContractInfo::PS_NOTICE_GIVEN, Day(6));
+	QVERIFY(!imtauth::ShouldWithdrawGroupContractOffers(ends, Day(6).addMSecs(-1)));
+	QVERIFY(imtauth::ShouldWithdrawGroupContractOffers(ends, Day(6)));
+
+	imtauth::CContractInfo replaces;
+	FillInternalContract(replaces, "old", {"A"}, 0, 0);
+	replaces.SetPersonalAcceptanceRequired(true);
+	replaces.SetSupersededBy("replacement");
+	replaces.SetSupersededAt(Day(4));
+	QVERIFY(!imtauth::ShouldWithdrawGroupContractOffers(replaces, Day(4).addMSecs(-1)));
+	QVERIFY(imtauth::ShouldWithdrawGroupContractOffers(replaces, Day(4)));
+
+	expires.SetPersonalAcceptanceRequired(false);
+	QVERIFY(!imtauth::ShouldWithdrawGroupContractOffers(expires, Day(10)));
+}
+
+
 void CContractTest::testInternalContract_PartiesOfTheOrganizationOnly()
 {
 	imtauth::CContractInfo contract;
