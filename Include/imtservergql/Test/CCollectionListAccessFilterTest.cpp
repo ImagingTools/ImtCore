@@ -1,0 +1,192 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
+#include "CCollectionListAccessFilterTest.h"
+
+
+// ACF includes
+#include <icomp/CComponentBase.h>
+#include <icomp/TSimComponentWrap.h>
+#include <iprm/TParamsPtr.h>
+#include <itest/CStandardTestExecutor.h>
+
+// ImtCore includes
+#include <imtauth/ITenantFilterParam.h>
+#include <imtbase/CObjectCollection.h>
+#include <imtgql/CGqlContext.h>
+#include <imtgql/CGqlRequest.h>
+#include <imtservergql/CObjectCollectionControllerCompBase.h>
+
+
+namespace
+{
+
+
+// The organization filter of a selection
+struct CSelection
+{
+	int count = 0;
+	bool hasTenantFilter = false;
+	QByteArray tenantId;
+
+	void Record(const iprm::IParamsSet* selectionParamsPtr)
+	{
+		++count;
+		hasTenantFilter = false;
+		tenantId.clear();
+
+		if (selectionParamsPtr != nullptr){
+			iprm::TParamsPtr<imtauth::ITenantFilterParam> tenantFilterPtr(selectionParamsPtr, QByteArrayLiteral("TenantFilter"), false);
+			if (tenantFilterPtr.IsValid()){
+				hasTenantFilter = true;
+				tenantId = tenantFilterPtr->GetTenantId();
+			}
+		}
+	}
+};
+
+
+// A collection that remembers the selections of a list and of a count apart: the iterator counts unfiltered by itself
+class CRecordingCollectionComp: public icomp::CComponentBase, public imtbase::CObjectCollection
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+	I_BEGIN_COMPONENT(CRecordingCollectionComp)
+		I_REGISTER_INTERFACE(imtbase::IObjectCollection);
+	I_END_COMPONENT
+
+	mutable CSelection listSelection;
+	mutable CSelection countSelection;
+
+	imtbase::IObjectCollectionIterator* CreateObjectCollectionIterator(
+				const QByteArray& objectId,
+				int offset,
+				int count,
+				const iprm::IParamsSet* selectionParamsPtr) const override
+	{
+		listSelection.Record(selectionParamsPtr);
+
+		return imtbase::CObjectCollection::CreateObjectCollectionIterator(objectId, offset, count, selectionParamsPtr);
+	}
+
+	int GetElementsCount(const iprm::IParamsSet* selectionParamsPtr, ilog::IMessageConsumer* logPtr) const override
+	{
+		if (selectionParamsPtr != nullptr){
+			countSelection.Record(selectionParamsPtr);
+		}
+
+		return imtbase::CObjectCollection::GetElementsCount(selectionParamsPtr, logPtr);
+	}
+};
+
+
+class CListControllerComp: public imtservergql::CObjectCollectionControllerCompBase
+{
+public:
+	typedef imtservergql::CObjectCollectionControllerCompBase BaseClass;
+	I_BEGIN_COMPONENT(CListControllerComp)
+	I_END_COMPONENT
+
+	using BaseClass::GetObjectListFromRequest;
+	using BaseClass::GetElementsCount;
+};
+
+
+struct CFixture
+{
+	icomp::TSimSharedComponentPtr<CRecordingCollectionComp> collection;
+	icomp::TSimSharedComponentPtr<CListControllerComp> controller;
+
+	CFixture()
+	{
+		collection->InitComponent();
+
+		controller->SetIdAttr("CollectionId", QByteArrayLiteral("Accounts"));
+		controller->SetBoolAttr("TenantFilterEnabled", true);
+		controller->SetRef("ObjectCollection", collection);
+		controller->InitComponent();
+	}
+};
+
+
+// The request of a member of the organization A
+bool CreateRequest(const QByteArray& query, imtgql::CGqlRequest& request)
+{
+	qsizetype errorPosition = -1;
+	// The body of an HTTP request
+	if (!request.ParseQuery(QByteArrayLiteral("{\"query\": \"") + query + QByteArrayLiteral("\"}"), errorPosition)){
+		return false;
+	}
+
+	imtgql::IGqlContextUniquePtr contextPtr(new imtgql::CGqlContext);
+	contextPtr->SetUserId(QByteArrayLiteral("carol"));
+	contextPtr->SetTenantId(QByteArrayLiteral("A"));
+	request.SetGqlContext(imtgql::IGqlContextSharedPtr::CreateFromUnique(std::move(contextPtr)));
+
+	return true;
+}
+
+
+} // namespace
+
+
+// private slots
+
+void CCollectionListAccessFilterTest::ListGetsTheTenantFilterTest_data()
+{
+	QTest::addColumn<QByteArray>("query");
+
+	QTest::newRow("view parameters") << QByteArrayLiteral("query AccountsList { AccountsList(input: { viewParams: { offset: 0, count: 100 } }) { items { id } } }");
+	QTest::newRow("selection parameters") << QByteArrayLiteral("query AccountsList { AccountsList(input: { selectionParams: { } }) { items { id } } }");
+	QTest::newRow("empty input") << QByteArrayLiteral("query AccountsList { AccountsList(input: { }) { items { id } } }");
+	QTest::newRow("no input") << QByteArrayLiteral("query AccountsList { AccountsList { items { id } } }");
+}
+
+
+void CCollectionListAccessFilterTest::ListGetsTheTenantFilterTest()
+{
+	QFETCH(QByteArray, query);
+
+	CFixture fixture;
+
+	imtgql::CGqlRequest request;
+	QVERIFY(CreateRequest(query, request));
+
+	QString errorMessage;
+	fixture.controller->GetObjectListFromRequest(request, errorMessage);
+
+	QCOMPARE(fixture.collection->listSelection.count, 1);
+	QVERIFY(fixture.collection->listSelection.hasTenantFilter);
+	QCOMPARE(fixture.collection->listSelection.tenantId, QByteArrayLiteral("A"));
+}
+
+
+void CCollectionListAccessFilterTest::CountGetsTheTenantFilterTest_data()
+{
+	QTest::addColumn<QByteArray>("query");
+
+	QTest::newRow("view parameters") << QByteArrayLiteral("query AccountsCount { AccountsCount(input: { viewParams: { offset: 0, count: 100 } }) { itemsCount } }");
+	QTest::newRow("selection parameters") << QByteArrayLiteral("query AccountsCount { AccountsCount(input: { selectionParams: { } }) { itemsCount } }");
+	QTest::newRow("empty input") << QByteArrayLiteral("query AccountsCount { AccountsCount(input: { }) { itemsCount } }");
+}
+
+
+void CCollectionListAccessFilterTest::CountGetsTheTenantFilterTest()
+{
+	QFETCH(QByteArray, query);
+
+	CFixture fixture;
+
+	imtgql::CGqlRequest request;
+	QVERIFY(CreateRequest(query, request));
+
+	QString errorMessage;
+	fixture.controller->GetElementsCount(request, errorMessage);
+
+	QCOMPARE(fixture.collection->countSelection.count, 1);
+	QVERIFY(fixture.collection->countSelection.hasTenantFilter);
+	QCOMPARE(fixture.collection->countSelection.tenantId, QByteArrayLiteral("A"));
+}
+
+
+I_ADD_TEST(CCollectionListAccessFilterTest);
+
+
