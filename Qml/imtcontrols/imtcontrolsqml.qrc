@@ -117,6 +117,7 @@
                 <file alias="imtcontrols/Models/IntValidator.qml">Models/IntValidator.qml</file>
                 <file alias="imtcontrols/Models/DoubleValidator.qml">Models/DoubleValidator.qml</file>
                 <file alias="imtcontrols/Models/NavigationController.qml">Models/NavigationController.qml</file>
+                <file alias="imtcontrols/Models/EntityContext.qml">Models/EntityContext.qml</file>
                 <file alias="imtcontrols/Models/PopupMenuModel.qml">Models/PopupMenuModel.qml</file>
                 <file alias="imtcontrols/Models/MailRegExpValidator.qml">Models/MailRegExpValidator.qml</file>
                 <file alias="imtcontrols/Models/SortFilterProxyModel.qml">Models/SortFilterProxyModel.qml</file>

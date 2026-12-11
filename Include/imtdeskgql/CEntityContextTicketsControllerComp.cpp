@@ -289,7 +289,9 @@ sdl::V1_0::imtdesk::CCreateEntityContextTicketPayload CEntityContextTicketsContr
 	ticketPtr->SetId(ticketId);
 	ticketPtr->SetTitle(title.trimmed());
 	ticketPtr->SetDescription(description.trimmed());
-	ticketPtr->SetTicketType(imtdesk::ISupportTicket::TT_SUPPORT_REQUEST);
+	ticketPtr->SetTicketType(arguments.input->ticketType
+				? imtdeskgql::GetTicketTypeFromSdlType(*arguments.input->ticketType)
+				: imtdesk::ISupportTicket::TT_SUPPORT_REQUEST);
 	ticketPtr->SetStatus(imtdesk::ISupportTicket::TS_OPEN);
 	ticketPtr->SetStateReason(imtdesk::ISupportTicket::SR_NONE);
 	ticketPtr->SetPriority(imtdesk::ISupportTicket::TP_MEDIUM);
@@ -302,7 +304,14 @@ sdl::V1_0::imtdesk::CCreateEntityContextTicketPayload CEntityContextTicketsContr
 	imtdeskgql::ApplyTicketSource(*ticketPtr, contextPtr);
 	imtdeskgql::ApplyDefaultSchedule(*ticketPtr);
 
-	const QString entityUrl = QStringLiteral("%1/%2").arg(entityType, QString::fromUtf8(entityId));
+	// The client knows how its entity is opened; without that the link falls back to "<type>/<id>".
+	QString entityUrl;
+	if (arguments.input->entityUrl){
+		entityUrl = arguments.input->entityUrl->trimmed();
+	}
+	if (entityUrl.isEmpty()){
+		entityUrl = QStringLiteral("%1/%2").arg(entityType, QString::fromUtf8(entityId));
+	}
 	const QByteArray entityReferenceId = m_entityReferenceStorageCompPtr->CreateEntityReference(
 				entityType, entityId, entityDisplayName, entityUrl);
 	if (!entityReferenceId.isEmpty()){
@@ -316,6 +325,9 @@ sdl::V1_0::imtdesk::CCreateEntityContextTicketPayload CEntityContextTicketsContr
 		return response;
 	}
 
+	// The collection numbers the ticket on insert; the reporter is told that number.
+	int ticketNumber = 0;
+
 	// Create a conversation for the new ticket so messaging works
 	if (m_chatServiceCompPtr.IsValid()){
 		QByteArray convId = m_chatServiceCompPtr->CreateConversation(
@@ -328,6 +340,7 @@ sdl::V1_0::imtdesk::CCreateEntityContextTicketPayload CEntityContextTicketsContr
 			if (m_ticketCollectionCompPtr->GetObjectData(ticketId, createdDataPtr)){
 				imtdesk::ISupportTicket* createdTicketPtr = dynamic_cast<imtdesk::ISupportTicket*>(createdDataPtr.GetPtr());
 				if (createdTicketPtr != nullptr){
+					ticketNumber = createdTicketPtr->GetNumber();
 					createdTicketPtr->SetConversationId(convId);
 					m_ticketCollectionCompPtr->SetObjectData(ticketId, *createdTicketPtr);
 				}
@@ -335,7 +348,21 @@ sdl::V1_0::imtdesk::CCreateEntityContextTicketPayload CEntityContextTicketsContr
 		}
 	}
 
+	if (ticketNumber == 0){
+		imtbase::IObjectCollection::DataPtr createdDataPtr;
+		if (m_ticketCollectionCompPtr->GetObjectData(createdId, createdDataPtr)){
+			const imtdesk::ISupportTicket* createdTicketPtr = dynamic_cast<const imtdesk::ISupportTicket*>(createdDataPtr.GetPtr());
+			if (createdTicketPtr != nullptr){
+				ticketNumber = createdTicketPtr->GetNumber();
+			}
+		}
+	}
+
 	response.id = createdId;
+	if (ticketNumber > 0){
+		response.number = ticketNumber;
+	}
+
 	return response;
 }
 

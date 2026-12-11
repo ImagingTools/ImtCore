@@ -82,6 +82,37 @@ ViewBase {
 	
 	function onModelChanged(){}
 	
+	// One selected row is what the user is working on: EntityContext hands it to e.g. the support assistant.
+	function reportEntityContext(selectedIndexes){
+		if (!collectionViewBaseContainer.visible || collectionViewBaseContainer.collectionId === ""){
+			return
+		}
+
+		let elements = tableInternal.elements
+		if (!elements || !selectedIndexes || selectedIndexes.length !== 1){
+			EntityContext.clearSelection()
+			return
+		}
+
+		let index = selectedIndexes[0]
+		let objectId = elements.getData("id", index)
+		if (!objectId){
+			EntityContext.clearSelection()
+			return
+		}
+
+		let typeId = elements.containsKey && elements.containsKey("typeId", index) ? elements.getData("typeId", index) : ""
+		let name = ""
+		let nameKeys = ["name", "title", "m_name", "m_title"]
+		for (let i = 0; i < nameKeys.length && !name; i++){
+			if (elements.containsKey && elements.containsKey(nameKeys[i], index)){
+				name = elements.getData(nameKeys[i], index)
+			}
+		}
+
+		EntityContext.select(collectionViewBaseContainer.collectionId, String(objectId), typeId ? String(typeId) : "", name ? String(name) : "")
+	}
+
 	function getSelectedIds(){
 		return selectionManager.selectedIds
 	}
@@ -309,6 +340,7 @@ ViewBase {
 				}
 				
 				collectionViewBaseContainer.selectionChanged(collectionViewBaseContainer.selectionManager.selectedIds, selectionManager.selectedIndexes);
+				collectionViewBaseContainer.reportEntityContext(selection);
 			}
 			
 			onCheckedItemsChanged: {

@@ -3,6 +3,11 @@
 	    <file alias="imtdeskgui/qmldir">qmldir</file>
 		<file alias="imtdeskgui/CollapsibleSectionHeader.qml">CollapsibleSectionHeader.qml</file>
 		<file alias="imtdeskgui/DeskPage.qml">DeskPage.qml</file>
+		<file alias="imtdeskgui/SupportAssistant.qml">SupportAssistant.qml</file>
+		<file alias="imtdeskgui/SupportAssistantBubble.qml">SupportAssistantBubble.qml</file>
+		<file alias="imtdeskgui/SupportAssistantButton.qml">SupportAssistantButton.qml</file>
+		<file alias="imtdeskgui/SupportAssistantContextChip.qml">SupportAssistantContextChip.qml</file>
+		<file alias="imtdeskgui/SupportAssistantGlyph.qml">SupportAssistantGlyph.qml</file>
 		<file alias="imtdeskgui/TicketBadge.qml">TicketBadge.qml</file>
 		<file alias="imtdeskgui/TicketCollectionView.qml">TicketCollectionView.qml</file>
 		<file alias="imtdeskgui/TicketCreateDialog.qml">TicketCreateDialog.qml</file>
