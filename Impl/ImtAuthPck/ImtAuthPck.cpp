@@ -136,6 +136,16 @@ I_EXPORT_COMPONENT(
 			"Security Audit Log Trail Rotation Syslog CRA");
 
 I_EXPORT_COMPONENT(
+			AuditLog,
+			"Audit log of the organizations and of the server in a database, with several log types such as Application and Security",
+			"Audit Log Database Application Security Organization");
+
+I_EXPORT_COMPONENT(
+			AuditMessage,
+			"Message of the audit log: an ilog message with the log type, the organization, the actor and the subject",
+			"Audit Message Log");
+
+I_EXPORT_COMPONENT(
 			SettingsAudit,
 			"Reports changed groups of the settings to the security audit trail",
 			"Security Audit Settings Configuration Change");

@@ -143,6 +143,11 @@ I_EXPORT_COMPONENT(
 			"Contract Event Database Delegate");
 
 I_EXPORT_COMPONENT(
+			AuditMessageDatabaseDelegate,
+			"SQL delegate of the audit log",
+			"Audit Message Log Database Delegate");
+
+I_EXPORT_COMPONENT(
 			PartyRoleDatabaseDelegate,
 			"SQL delegate of the roles of the parties of the organizations",
 			"Party Role Database Delegate");

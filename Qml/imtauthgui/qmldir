@@ -72,6 +72,7 @@ TenantContractsPage 1.0 TenantContractsPage.qml
 TenantConnectionCodePage 1.0 TenantConnectionCodePage.qml
 TenantPartnersPage 1.0 TenantPartnersPage.qml
 PartnerInviteDialog 1.0 PartnerInviteDialog.qml
+TenantAuditLogPage 1.0 TenantAuditLogPage.qml
 TenantMessagesPage 1.0 TenantMessagesPage.qml
 ShareDocumentDialog 1.0 ShareDocumentDialog.qml
 TenantDocumentSharesPage 1.0 TenantDocumentSharesPage.qml

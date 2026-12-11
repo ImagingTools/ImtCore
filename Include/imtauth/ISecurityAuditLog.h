@@ -56,6 +56,8 @@ public:
 		QByteArray subjectId;
 		/// Product the request was made for, if any
 		QByteArray productId;
+		/// Organization the event happened in, if any: the event is shown in the audit log of the organization
+		QByteArray tenantId;
 		/// Short text for a reader, without secrets
 		QString details;
 	};

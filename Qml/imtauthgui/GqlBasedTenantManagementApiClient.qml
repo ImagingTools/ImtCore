@@ -91,6 +91,8 @@ QtObject {
 	signal orderRequestRejected(string requestId)
 	signal orderRequestStatusUpdated(string requestId)
 	signal orderRequestsReceived(var orderRequests)
+	signal auditMessagesReceived(string logType, var messages, int totalCount)
+	signal auditMessagesFailed(string logType, string errorMessage)
 
 	// Roles/Users/Groups document services, editors and permissions - shared with AdministrationView.
 	property GqlBasedUserAdministrationApiClient __userAdmin: GqlBasedUserAdministrationApiClient {
@@ -1233,6 +1235,70 @@ QtObject {
 			if (changeInfo && changeInfo.valid)
 				root.__refreshDataProvider(root.invitableUsersListDataProvider)
 		}
+	}
+
+	// =========================================================================
+	// Audit log
+	// =========================================================================
+
+	property GetAuditMessagesInput __getAuditMessagesInput: GetAuditMessagesInput {}
+	// The log type of the request on the way; a page shows the answers for its own log type only
+	property string __pendingAuditLogType: ""
+	property GqlSdlRequestSender __getAuditMessagesSender: GqlSdlRequestSender {
+		permissionPath: root.permissionPath
+		gqlCommandId: ImtauthTenantsSdlCommandIds.s_getAuditMessages
+
+		sdlObjectComp: Component {
+			GetAuditMessagesPayload {
+				onFinished: {
+					if (m_errorMessage && m_errorMessage !== "") {
+						root.auditMessagesFailed(root.__pendingAuditLogType, m_errorMessage)
+						root.requestFailed(m_errorMessage)
+					} else {
+						root.auditMessagesReceived(root.__pendingAuditLogType, root.__auditMessageRows(m_messages), m_totalCount || 0)
+					}
+				}
+			}
+		}
+	}
+
+	function __auditMessageRows(messages) {
+		var rows = []
+		if (!messages)
+			return rows
+		for (var i = 0; i < messages.count; ++i) {
+			var message = messages.get(i).item
+			if (!message)
+				continue
+			rows.push({
+				"id": message.m_id || String(i),
+				"logType": message.m_logType || "",
+				"category": message.m_category || 0,
+				"eventId": message.m_eventId || "",
+				"text": message.m_text || "",
+				"source": message.m_source || "",
+				"actorId": message.m_actorId || "",
+				"actorName": message.m_actorName || "",
+				"subjectId": message.m_subjectId || "",
+				"subjectName": message.m_subjectName || "",
+				"productId": message.m_productId || "",
+				"isFailure": message.m_isFailure === true,
+				"time": message.m_time || ""
+			})
+		}
+		return rows
+	}
+
+	function fetchAuditMessages(tenantId, logType, minCategory, text, period, offset, count) {
+		root.__pendingAuditLogType = logType || ""
+		root.__getAuditMessagesInput.m_tenantId = tenantId || root.tenantId || ""
+		root.__getAuditMessagesInput.m_logType = logType || ""
+		root.__getAuditMessagesInput.m_minCategory = minCategory || 0
+		root.__getAuditMessagesInput.m_text = text || ""
+		root.__getAuditMessagesInput.m_period = period || ""
+		root.__getAuditMessagesInput.m_offset = offset || 0
+		root.__getAuditMessagesInput.m_count = count || 50
+		root.__getAuditMessagesSender.send(root.__getAuditMessagesInput)
 	}
 
 	property FilterableSelectGqlDataProvider tenantsListDataProvider: FilterableSelectGqlDataProvider {

@@ -58,6 +58,7 @@ One JSON object per line (UTF-8), in UTC. Empty fields are left out:
 | `severity` | `info`, `warning` or `critical`, see below |
 | `actor` | who acted: the login of the signed-in user or of the account that signs in; empty for events of the system (lockout) and of the token store |
 | `subject` | what the event is about (affected account, token ID, settings) |
+| `tenant` | the organization the event happened in (user rights changed in an organization, sign-out, ended and removed sessions, reset second factor); empty for events of a user or of the server |
 | `details` | short text; at most 1024 characters, other fields at most 256 |
 
 ### Severity
@@ -92,6 +93,7 @@ Control characters are replaced.
 | `EnabledParam` | on | Switch for the trail (opt-out). |
 | `ForwardToLog` | true | Also send each event to the application log (`Log`), source `SecurityAudit`. |
 | `UseSyslog` | false | Also send each event to syslog, facility `authpriv` (Unix only). |
+| `AuditLog` | (none) | Audit log of the database (`imtauth::IAuditLog`). Each event is also written there as log type `Security`, see [Organizations/AuditLog.md](../Organizations/AuditLog.md). |
 
 A new file is created readable and writable by its owner only, on Unix in one step with mode 0600; an existing file with a
 wider mode is restricted, and the line is not written if this fails. On Windows, the ACL of the folder applies, so the
@@ -138,6 +140,7 @@ e.g. by the configurator (with `AutoReload` of the file persistence). A change t
 - the opt-out;
 - the events of a user change, and a renewed hash that is not a password change;
 - settings changes;
+- the events written to the audit log of the database (log type, organization, severity, masking);
 - a log without a file (`FilePath` not set).
 
 `Include/imtservergql/Test/CSessionTokenExpiryTest`: `SessionEnded` for an expired session and for a reused refresh token
