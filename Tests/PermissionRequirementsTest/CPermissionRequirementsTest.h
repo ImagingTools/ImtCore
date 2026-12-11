@@ -49,6 +49,9 @@ private Q_SLOTS:
 	void testImpliedPermissionsComeFromProductOfRequest();
 	void testRequirementsBeforeTokenIntersection();
 	void testTokenBoundaryCannotExpand();
+	void testSpaceAccessPermissionBoundariesApplyAfterExpansion();
+	void testSpaceAccessPermissionBoundariesIntersectForOrganizationUmbrella();
+	void testRemoteSpaceAccessAppliesRequestBoundary();
 	void testPrincipalAndBoundaryCopyReset();
 	void testOnlySessionTokenOpensSessions();
 

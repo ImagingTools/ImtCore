@@ -1111,24 +1111,22 @@ void CAuthenticationManagerComp::CompleteTenantData(
 	const bool isCreator = !creatorId.isEmpty() && creatorId == userId;
 	tenantData.tenantPermissions = tenantPermissions;
 
+	// Without the memberships (a product server) the organization of the token is trusted, and a member holds no organization permissions
+	if (!tenantData.isTenantOwner && !isCreator && !m_membershipManagerCompPtr.IsValid()){
+		tenantData.hasOrganizationAccess = true;
+
+		return;
+	}
+
 	// The owner and the creator manage all of the organization, a member what the membership gives
-	if (tenantData.isTenantOwner || isCreator){
-		tenantData.hasOrganizationAccess = true;
-		tenantData.organizationPermissions = {imtauth::s_organizationManagementPermission};
-	}
-	else if (!m_membershipManagerCompPtr.IsValid()){
-		// Without the memberships (a product server) the organization of the token is trusted, and a member holds no organization permissions
-		tenantData.hasOrganizationAccess = true;
-	}
-	else{
-		bool isMembershipRead = false;
-		imtauth::ITenantMembershipUniquePtr membershipPtr = m_membershipManagerCompPtr->FindMembership(userId, tenantId, &isMembershipRead);
-		tenantData.isRead = tenantData.isRead && isMembershipRead;
-		if (membershipPtr.IsValid() && membershipPtr->IsActive()){
-			tenantData.hasOrganizationAccess = true;
-			tenantData.organizationPermissions = membershipPtr->GetOrganizationPermissions();
-		}
-	}
+	tenantData.hasOrganizationAccess = imtauth::IsOrganizationMember(
+				tenantId,
+				ownerId,
+				creatorId,
+				userId,
+				m_membershipManagerCompPtr.GetPtr(),
+				&tenantData.organizationPermissions,
+				&tenantData.isRead);
 }
 
 

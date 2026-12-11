@@ -18,6 +18,7 @@
 // ImtCore includes
 #include <imtbase/IObjectCollection.h>
 #include <imtdoc/CCollectionDocumentServiceBase.h>
+#include <imtdoc/CDocumentServiceCompBase.h>
 #include <imtdoc/IDocumentServiceEventHandler.h>
 #include <imtdoc/IPersistentUndoManager.h>
 
@@ -490,7 +491,7 @@ public:
 
 		RecordedEvent record;
 		record.type = eventPtr->Type();
-		record.userId = eventPtr->GetUserId();
+		record.userId = eventPtr->GetWorkspaceId();
 		record.documentId = eventPtr->GetDocumentId();
 		record.documentTypeId = eventPtr->GetDocumentTypeId();
 		record.documentName = eventPtr->GetDocumentName();
@@ -557,9 +558,9 @@ public:
 	using imtdoc::CDocumentServiceBase::InsertDocument;
 	using imtdoc::CDocumentServiceBase::CloseDocumentInternal;
 	using imtdoc::CDocumentServiceBase::m_documents;
-	using imtdoc::CDocumentServiceBase::m_userDocumentIds;
+	using imtdoc::CDocumentServiceBase::m_workspaceDocumentIds;
 	using imtdoc::CDocumentServiceBase::m_mutex;
-	using imtdoc::CDocumentServiceBase::GetDocumentUserIds;
+	using imtdoc::CDocumentServiceBase::GetDocumentWorkspaceIds;
 
 protected:
 	// reimplemented (CCollectionDocumentServiceBase)
@@ -655,6 +656,19 @@ public:
 	bool IsModelAttached(const imod::IModel* modelPtr) const override { return true; }
 	bool OnModelAttached(imod::IModel* modelPtr, istd::IChangeable::ChangeSet& changeMask) override { return true; }
 	bool OnModelDetached(imod::IModel* modelPtr) override { return true; }
+};
+
+
+/**
+	Opens the state file format of the document service component to the tests; never instantiated.
+*/
+class CDocumentServiceStateFormat: public imtdoc::CDocumentServiceCompBase
+{
+public:
+	using imtdoc::CDocumentServiceCompBase::DocumentInfo;
+	using imtdoc::CDocumentServiceCompBase::ServiceState;
+	using imtdoc::CDocumentServiceCompBase::ServiceStateToJson;
+	using imtdoc::CDocumentServiceCompBase::ServiceStateFromJson;
 };
 
 
@@ -809,6 +823,10 @@ private slots:
 	void SingleCopySaveAsUpdatesAllTest();
 	void SingleCopyReopenBySameUserTest();
 	void SingleCopyOneDocumentForAllUsersTest();
+
+	// State file tests
+	void StateFileWorkspacesRoundTripTest();
+	void StateFileOfOlderFormatIsNotRestoredTest();
 
 private:
 	/**

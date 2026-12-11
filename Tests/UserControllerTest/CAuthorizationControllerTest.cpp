@@ -9,10 +9,14 @@
 #include <itest/CStandardTestExecutor.h>
 
 // ImtCore includes
+#include <imtbase/CObjectCollectionBase.h>
 #include <imtbase/CObjectCollectionComp.h>
 #include <imtauth/IAccountLockoutController.h>
+#include <imtauth/CTenantInfo.h>
+#include <imtauth/CTenantMembership.h>
 #include <imtauth/IExternalLoginController.h>
 #include <imtauthgql/CAuthorizationControllerComp.h>
+#include <imtgql/CGqlContext.h>
 #include <imtgql/CGqlRequest.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Authorization.h>
 
@@ -142,6 +146,295 @@ public:
 	using BaseClass::OnUserToken;
 	using BaseClass::OnGetSystemUseNotification;
 	using BaseClass::OnBeginExternalLogin;
+};
+
+
+class CTestSpaceAccessUserCollectionComp:
+			public icomp::CComponentBase,
+			public imtbase::CObjectCollectionBase
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTestSpaceAccessUserCollectionComp);
+		I_REGISTER_INTERFACE(imtbase::IObjectCollection);
+		I_REGISTER_INTERFACE(imtbase::IObjectCollectionInfo);
+		I_REGISTER_INTERFACE(imtbase::ICollectionInfo);
+	I_END_COMPONENT;
+
+protected:
+	virtual istd::IChangeableUniquePtr CreateObjectInstance(const QByteArray& /*typeId*/) const override
+	{
+		return new imtauth::CIdentifiableUserInfo;
+	}
+};
+
+
+class CTestTenantManagerComp:
+			public icomp::CComponentBase,
+			virtual public imtauth::ITenantManager
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTestTenantManagerComp);
+		I_REGISTER_INTERFACE(imtauth::ITenantManager);
+	I_END_COMPONENT;
+
+	QByteArray m_tenantId = QByteArrayLiteral("organization");
+	QByteArray m_ownerId;
+	QByteArray m_creatorId;
+	QByteArrayList m_tenantPermissions;
+	bool m_isReadFailure = false;
+
+	virtual QByteArrayList GetTenantIds() const override { return {m_tenantId}; }
+	virtual imtauth::ITenantInfoUniquePtr GetTenant(const QByteArray& tenantId, bool* isReadPtr = nullptr) const override
+	{
+		if (isReadPtr != nullptr){
+			*isReadPtr = !m_isReadFailure;
+		}
+		if (m_isReadFailure || tenantId != m_tenantId){
+			return imtauth::ITenantInfoUniquePtr();
+		}
+
+		imtauth::ITenantInfoUniquePtr tenantPtr(new imtauth::CIdentifiableTenantInfo);
+		tenantPtr->SetTenantId(m_tenantId);
+		tenantPtr->SetOwnerId(m_ownerId);
+		tenantPtr->SetCreatorId(m_creatorId);
+		tenantPtr->SetActive(true);
+		tenantPtr->SetTenantPermissions(m_tenantPermissions);
+
+		return tenantPtr;
+	}
+	virtual QByteArrayList GetOwnedOrCreatedTenantIds(const QByteArray& /*userId*/, bool* isReadPtr = nullptr) const override
+	{
+		if (isReadPtr != nullptr){
+			*isReadPtr = true;
+		}
+		return {};
+	}
+	virtual QByteArrayList GetChildTenantIds(const QByteArray& /*tenantId*/, bool* isReadPtr = nullptr) const override
+	{
+		if (isReadPtr != nullptr){
+			*isReadPtr = true;
+		}
+		return {};
+	}
+	virtual QByteArrayList FindTenantIdsByName(const QString& /*tenantName*/) const override { return {}; }
+	virtual QByteArrayList GetTenantPermissions(const QByteArray& /*tenantId*/) const override { return {}; }
+	virtual QByteArray CreateTenant(
+				const QString& /*tenantName*/,
+				const QString& /*description*/ = QString(),
+				const QByteArray& /*ownerId*/ = QByteArray(),
+				const QByteArray& /*creatorId*/ = QByteArray(),
+				const QByteArray& /*parentTenantId*/ = QByteArray()) override { return {}; }
+	virtual bool RemoveTenant(const QByteArray& /*tenantId*/) override { return false; }
+	virtual bool UpdateTenant(
+				const QByteArray& /*tenantId*/,
+				const QString& /*tenantName*/,
+				const QString& /*description*/,
+				const QByteArray& /*ownerId*/ = QByteArray(),
+				bool /*updateOwner*/ = false) override { return false; }
+	virtual bool SetTenantActive(const QByteArray& /*tenantId*/, bool /*isActive*/) override { return false; }
+	virtual bool SetTenantPermissions(const QByteArray& /*tenantId*/, const QByteArrayList& /*permissions*/) override { return false; }
+	virtual bool SetTenantHierarchy(const QByteArray& /*tenantId*/, const QByteArray& /*parentTenantId*/) override { return false; }
+	virtual QByteArray GetSystemTenantId() const override { return {}; }
+	virtual bool EnsureSystemTenant() override { return false; }
+};
+
+
+class CTestTenantMembershipManagerComp:
+			public icomp::CComponentBase,
+			virtual public imtauth::ITenantMembershipManager
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTestTenantMembershipManagerComp);
+		I_REGISTER_INTERFACE(imtauth::ITenantMembershipManager);
+	I_END_COMPONENT;
+
+	QByteArray m_userId;
+	QByteArray m_tenantId;
+	QByteArrayList m_permissions;
+	bool m_hasMembership = false;
+	bool m_isReadFailure = false;
+
+	virtual MembershipIds GetMembershipsByTenant(const QByteArray& /*tenantId*/) const override { return {}; }
+	virtual MembershipIds GetMembershipsByUser(const QByteArray& /*userId*/, bool* isReadPtr = nullptr) const override
+	{
+		if (isReadPtr != nullptr){
+			*isReadPtr = !m_isReadFailure;
+		}
+		return {};
+	}
+	virtual imtauth::ITenantMembershipUniquePtr GetMembership(const QByteArray& /*membershipId*/) const override { return {}; }
+	virtual imtauth::ITenantMembershipUniquePtr FindMembership(
+				const QByteArray& userId,
+				const QByteArray& tenantId,
+				bool* isReadPtr = nullptr) const override
+	{
+		if (isReadPtr != nullptr){
+			*isReadPtr = !m_isReadFailure;
+		}
+		if (m_isReadFailure || !m_hasMembership || userId != m_userId || tenantId != m_tenantId){
+			return {};
+		}
+
+		imtauth::ITenantMembershipUniquePtr membershipPtr(new imtauth::CIdentifiableTenantMembership);
+		membershipPtr->SetUserId(m_userId);
+		membershipPtr->SetTenantId(m_tenantId);
+		membershipPtr->SetActive(true);
+		membershipPtr->SetOrganizationPermissions(m_permissions);
+
+		return membershipPtr;
+	}
+	virtual QByteArray AddMembership(const QByteArray& /*userId*/, const QByteArray& /*tenantId*/) override { return {}; }
+	virtual bool RemoveMembership(const QByteArray& /*membershipId*/) override { return false; }
+	virtual bool UpdateMembershipOrganizationPermissions(const QByteArray& /*membershipId*/, const QByteArrayList& /*permissions*/) override { return false; }
+	virtual bool IsMember(const QByteArray& /*userId*/, const QByteArray& /*tenantId*/) const override { return m_hasMembership; }
+};
+
+
+class CTestBindingManagerComp:
+			public icomp::CComponentBase,
+			virtual public imtauth::ITenantEntityBindingManager
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTestBindingManagerComp);
+		I_REGISTER_INTERFACE(imtauth::ITenantEntityBindingManager);
+	I_END_COMPONENT;
+
+	bool m_isReadFailure = false;
+
+	virtual bool AddBinding(const QByteArray& /*tenantId*/, const QByteArray& /*entityType*/, const QByteArray& /*entityId*/) override { return false; }
+	virtual bool RemoveBinding(const QByteArray& /*tenantId*/, const QByteArray& /*entityType*/, const QByteArray& /*entityId*/) override { return false; }
+	virtual bool RemoveAllBindingsForEntity(const QByteArray& /*entityType*/, const QByteArray& /*entityId*/) override { return false; }
+	virtual bool RemoveAllBindingsForTenant(const QByteArray& /*tenantId*/, const QByteArray& /*entityType*/) override { return false; }
+	virtual bool HasBinding(
+				const QByteArray& /*tenantId*/,
+				const QByteArray& /*entityType*/,
+				const QByteArray& /*entityId*/,
+				bool* isReadPtr = nullptr) const override
+	{
+		if (isReadPtr != nullptr){
+			*isReadPtr = !m_isReadFailure;
+		}
+		return false;
+	}
+	virtual QByteArrayList GetEntityIds(const QByteArray& /*tenantId*/, const QByteArray& /*entityType*/) const override { return {}; }
+	virtual QByteArrayList GetTenantIds(const QByteArray& /*entityType*/, const QByteArray& /*entityId*/) const override { return {}; }
+	virtual bool HasOrganizationBinding(
+				const QByteArray& /*entityType*/,
+				const QByteArray& /*entityId*/,
+				bool* isReadPtr = nullptr) const override
+	{
+		if (isReadPtr != nullptr){
+			*isReadPtr = !m_isReadFailure;
+		}
+		return false;
+	}
+};
+
+
+class CTestDelegatedAccess:
+			public icomp::CComponentBase,
+			virtual public imtauth::IDelegatedAccess
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTestDelegatedAccess);
+		I_REGISTER_INTERFACE(imtauth::IDelegatedAccess);
+	I_END_COMPONENT;
+
+	QByteArrayList m_permissions;
+
+	virtual QByteArrayList GetDelegatedPermissions(
+				const QByteArray& /*userId*/,
+				const QByteArray& /*targetTenantId*/,
+				const QByteArray& /*productId*/,
+				bool* isReadPtr = nullptr) const override
+	{
+		if (isReadPtr != nullptr){
+			*isReadPtr = true;
+		}
+		return m_permissions;
+	}
+	virtual QByteArrayList GetDelegatingTenantIds(
+				const QByteArray& /*userId*/,
+				const QByteArray& /*productId*/,
+				bool* isReadPtr = nullptr) const override
+	{
+		if (isReadPtr != nullptr){
+			*isReadPtr = true;
+		}
+		return {};
+	}
+	virtual bool HasDelegatedAccess(
+				const QByteArray& /*userId*/,
+				const QByteArray& /*targetTenantId*/,
+				const QByteArray& /*productId*/,
+				bool* isReadPtr = nullptr) const override
+	{
+		if (isReadPtr != nullptr){
+			*isReadPtr = true;
+		}
+		return !m_permissions.isEmpty();
+	}
+};
+
+
+class CSpaceAccessFixture
+{
+public:
+	CSpaceAccessFixture()
+	{
+		users->InitComponent();
+		tenants->InitComponent();
+		memberships->InitComponent();
+		bindings->InitComponent();
+		delegatedAccess->InitComponent();
+
+		controller->SetRef("UserCollection", users);
+		controller->SetRef("TenantManager", tenants);
+		controller->SetRef("TenantMembershipManager", memberships);
+		controller->SetRef("BindingManager", bindings);
+		controller->SetRef("DelegatedAccess", delegatedAccess);
+		controller->InitComponent();
+	}
+
+	void AddUser(const QByteArray& userId, const QByteArrayList& permissions = {}, const QByteArrayList& roles = {})
+	{
+		imtauth::CIdentifiableUserInfo user;
+		user.SetObjectUuid(userId);
+		user.SetId(userId);
+		user.SetLocalPermissions("Product", permissions);
+		user.SetRoles("Product", roles);
+		QVERIFY(users->InsertNewObject("User", QString(), QString(), &user, userId) == userId);
+	}
+
+	imtgql::CGqlRequest MakeRequest(const QByteArray& userId, const QByteArray& token = QByteArrayLiteral("session-token"))
+	{
+		imtgql::CGqlRequest request;
+		imtgql::IGqlContextUniquePtr contextPtr(new imtgql::CGqlContext);
+		contextPtr->SetUserId(userId);
+		contextPtr->SetToken(token);
+		contextPtr->SetProductId("Product");
+		contextPtr->SetPrincipalKind(imtgql::IGqlContext::PK_USER);
+		request.SetGqlContext(imtgql::IGqlContextSharedPtr::CreateFromUnique(std::move(contextPtr)));
+
+		return request;
+	}
+
+	icomp::TSimSharedComponentPtr<CTestSpaceAccessUserCollectionComp> users;
+	icomp::TSimSharedComponentPtr<CTestTenantManagerComp> tenants;
+	icomp::TSimSharedComponentPtr<CTestTenantMembershipManagerComp> memberships;
+	icomp::TSimSharedComponentPtr<CTestBindingManagerComp> bindings;
+	icomp::TSimSharedComponentPtr<CTestDelegatedAccess> delegatedAccess;
+	icomp::TSimSharedComponentPtr<CTestAuthorizationControllerComp> controller;
 };
 
 
@@ -398,6 +691,132 @@ void CAuthorizationControllerTest::testBeginExternalLogin_LinkNeedsNoAcceptance(
 	QVERIFY(!message.isEmpty());
 	QVERIFY(message != s_notificationRefusal);
 	QCOMPARE(fixture.GetBeginCount(), 0);
+}
+
+
+// GetSpaceAccess
+
+void CAuthorizationControllerTest::testGetSpaceAccess_OwnerCreatorAndMember()
+{
+	const QByteArray ownerId = QByteArrayLiteral("owner");
+	const QByteArray creatorId = QByteArrayLiteral("creator");
+	const QByteArray memberId = QByteArrayLiteral("member");
+	const QByteArray tenantId = QByteArrayLiteral("organization");
+	const QByteArray viewPermission = QByteArrayLiteral("/Product/View");
+	const QByteArray editPermission = QByteArrayLiteral("/Product/Edit");
+	const QByteArrayList tenantPermissions{viewPermission, editPermission};
+	const QByteArrayList memberPermissions{QByteArrayLiteral("/OrganizationManagement/Members/View")};
+
+	CSpaceAccessFixture fixture;
+	fixture.AddUser(ownerId, {viewPermission});
+	fixture.AddUser(creatorId, {viewPermission});
+	fixture.AddUser(memberId, {viewPermission});
+	fixture.tenants->m_ownerId = ownerId;
+	fixture.tenants->m_creatorId = creatorId;
+	fixture.tenants->m_tenantPermissions = tenantPermissions;
+	fixture.memberships->m_userId = memberId;
+	fixture.memberships->m_tenantId = tenantId;
+	fixture.memberships->m_permissions = memberPermissions;
+	fixture.memberships->m_hasMembership = true;
+
+	imtauthgql::ISpaceAccessProvider::SpaceAccess access;
+	QVERIFY(fixture.controller->GetSpaceAccess(fixture.MakeRequest(ownerId), tenantId, imtbase::TT_ORGANIZATION, access));
+	QVERIFY(access.hasAccess);
+	QCOMPARE(access.permissions, tenantPermissions);
+	QCOMPARE(access.organizationPermissions, QByteArrayList{imtauth::s_organizationManagementPermission});
+
+	QVERIFY(fixture.controller->GetSpaceAccess(fixture.MakeRequest(creatorId), tenantId, imtbase::TT_ORGANIZATION, access));
+	QVERIFY(access.hasAccess);
+	QCOMPARE(access.permissions, QByteArrayList{viewPermission});
+	QCOMPARE(access.organizationPermissions, QByteArrayList{imtauth::s_organizationManagementPermission});
+
+	QVERIFY(fixture.controller->GetSpaceAccess(fixture.MakeRequest(memberId), tenantId, imtbase::TT_ORGANIZATION, access));
+	QVERIFY(access.hasAccess);
+	QCOMPARE(access.permissions, QByteArrayList{viewPermission});
+	QCOMPARE(access.organizationPermissions, memberPermissions);
+}
+
+
+void CAuthorizationControllerTest::testGetSpaceAccess_NonmemberWithDelegatedAccess()
+{
+	const QByteArray userId = QByteArrayLiteral("nonmember");
+	const QByteArray tenantId = QByteArrayLiteral("organization");
+	CSpaceAccessFixture fixture;
+	fixture.AddUser(userId);
+	fixture.tenants->m_ownerId = QByteArrayLiteral("owner");
+	fixture.tenants->m_creatorId = QByteArrayLiteral("creator");
+	fixture.tenants->m_tenantPermissions = {QByteArrayLiteral("/Product/View")};
+	fixture.delegatedAccess->m_permissions = {QByteArrayLiteral("/Product/View")};
+
+	imtauthgql::ISpaceAccessProvider::SpaceAccess access;
+	QVERIFY(fixture.controller->GetSpaceAccess(fixture.MakeRequest(userId), tenantId, imtbase::TT_ORGANIZATION, access));
+	QVERIFY(!access.hasAccess);
+	QVERIFY(!access.errorMessage.isEmpty());
+}
+
+
+void CAuthorizationControllerTest::testGetSpaceAccess_PersonalSpaceOwnership()
+{
+	const QByteArray userId = QByteArrayLiteral("user");
+	const QByteArray otherUserId = QByteArrayLiteral("other-user");
+	const QByteArray permission = QByteArrayLiteral("/Product/View");
+	CSpaceAccessFixture fixture;
+	fixture.AddUser(userId, {permission});
+
+	imtauthgql::ISpaceAccessProvider::SpaceAccess access;
+	QVERIFY(fixture.controller->GetSpaceAccess(fixture.MakeRequest(userId), userId, imtbase::TT_USER, access));
+	QVERIFY(access.hasAccess);
+	QCOMPARE(access.permissions, QByteArrayList{permission});
+
+	QVERIFY(fixture.controller->GetSpaceAccess(fixture.MakeRequest(userId), otherUserId, imtbase::TT_USER, access));
+	QVERIFY(!access.hasAccess);
+	QVERIFY(!access.errorMessage.isEmpty());
+}
+
+
+void CAuthorizationControllerTest::testGetSpaceAccess_PersonalAccessToken()
+{
+	const QByteArray userId = QByteArrayLiteral("user");
+	CSpaceAccessFixture fixture;
+	fixture.AddUser(userId);
+
+	imtauthgql::ISpaceAccessProvider::SpaceAccess access;
+	QVERIFY(fixture.controller->GetSpaceAccess(
+				fixture.MakeRequest(userId, QByteArrayLiteral("imt_pat_test-token")),
+				userId,
+				imtbase::TT_USER,
+				access));
+	QVERIFY(!access.hasAccess);
+	QVERIFY(!access.errorMessage.isEmpty());
+}
+
+
+void CAuthorizationControllerTest::testGetSpaceAccess_FailedBindingRead()
+{
+	const QByteArray userId = QByteArrayLiteral("user");
+	CSpaceAccessFixture fixture;
+	fixture.AddUser(userId, {}, {QByteArrayLiteral("organization-role")});
+	fixture.bindings->m_isReadFailure = true;
+
+	imtauthgql::ISpaceAccessProvider::SpaceAccess access;
+	QVERIFY(!fixture.controller->GetSpaceAccess(fixture.MakeRequest(userId), userId, imtbase::TT_USER, access));
+	QVERIFY(!access.hasAccess);
+}
+
+
+void CAuthorizationControllerTest::testGetSpaceAccess_FailedMembershipRead()
+{
+	const QByteArray userId = QByteArrayLiteral("nonmember");
+	const QByteArray tenantId = QByteArrayLiteral("organization");
+	CSpaceAccessFixture fixture;
+	fixture.AddUser(userId);
+	fixture.tenants->m_ownerId = QByteArrayLiteral("owner");
+	fixture.tenants->m_creatorId = QByteArrayLiteral("creator");
+	fixture.memberships->m_isReadFailure = true;
+
+	imtauthgql::ISpaceAccessProvider::SpaceAccess access;
+	QVERIFY(!fixture.controller->GetSpaceAccess(fixture.MakeRequest(userId), tenantId, imtbase::TT_ORGANIZATION, access));
+	QVERIFY(!access.hasAccess);
 }
 
 
