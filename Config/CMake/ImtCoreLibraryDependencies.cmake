@@ -129,6 +129,7 @@ declare_target_dependencies(imtloggui				Acf::iqtgui imtlog Qt${QT_VERSION_MAJOR
 declare_target_dependencies(imtmail					Acf::iprm AcfSln::imeas)
 declare_target_dependencies(imtmdbx					imtbasesdl imtdb imtserverapp)
 declare_target_dependencies(imtmongo				imtdb)
+declare_target_dependencies(imtmqtt					imtrest Qt${QT_VERSION_MAJOR}::Network Qt${QT_VERSION_MAJOR}::Sql)
 declare_target_dependencies(imtnotify				imtbase)
 declare_target_dependencies(imtnotifydb				imtdb imtnotify Qt${QT_VERSION_MAJOR}::Sql)
 declare_target_dependencies(imtnotifygql			imtnotifysdl imtservergql imtclientgql)

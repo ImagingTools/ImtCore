@@ -268,6 +268,7 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_subdirectory("${INCLUDE_DIR}/imtgql/CMake"		"${AUX_INCLUDE_DIR}/imtgql")
 		add_subdirectory("${INCLUDE_DIR}/imthypedb/CMake"	"${AUX_INCLUDE_DIR}/imthypedb")
 		add_subdirectory("${INCLUDE_DIR}/imtrest/CMake"		"${AUX_INCLUDE_DIR}/imtrest")
+		add_subdirectory("${INCLUDE_DIR}/imtmqtt/CMake"		"${AUX_INCLUDE_DIR}/imtmqtt")
 
 		add_subdirectory("${INCLUDE_DIR}/imtauthgql/CMake" "${AUX_INCLUDE_DIR}/imtauthgql")
 		add_dependencies(imtauthgql imtauthsdl imtlicsdl)
@@ -478,6 +479,10 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 			add_dependencies(ImtComPck imtbase imtcom)
 			imt_chain_windeploy_target(ImtComPck)
 
+			add_subdirectory("${IMPL_DIR}/ImtMqttPck/CMake" "${AUX_INCLUDE_DIR}/ImtMqttPck")
+			add_dependencies(ImtMqttPck imtmqtt)
+			imt_chain_windeploy_target(ImtMqttPck)
+
 			add_subdirectory("${IMPL_DIR}/ImtHttpPck/CMake" "${AUX_INCLUDE_DIR}/ImtHttpPck")
 			add_dependencies(ImtHttpPck imthttp)
 
@@ -618,6 +623,10 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 				add_subdirectory("${INCLUDE_DIR}/imtduckdb/Test/CMake" "${AUX_INCLUDE_DIR}/imtduckdb/Test")
 				imt_chain_windeploy_target(imtduckdbTest)
 			endif()
+
+			add_subdirectory("${INCLUDE_DIR}/imtmqtt/Test/CMake" "${AUX_INCLUDE_DIR}/imtmqtt/Test")
+			add_dependencies(imtmqttTest imtmqtt)
+			imt_chain_windeploy_target(imtmqttTest)
 
 			# The composition of the test is compiled by ARXC from Include/imtdb/Test/Partitura/DatabaseEnginesTest.acc,
 			# so the packages of the composition must be built before. ImtDatabasePck is not created on Android.
