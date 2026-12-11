@@ -25,10 +25,10 @@
 #include <itest/CStandardTestExecutor.h>
 
 // ImtCore includes
-#include <imtcom/CFileUploader.h>
 #include <imtcom/CServerConnectionInterfaceParamComp.h>
 #include <imtfile/FileUploadProtocol.h>
 #include <imtfile/IFileUploadProvider.h>
+#include <imtrest/CFileUploader.h>
 #include <imtrest/CHttpProtocolEngineComp.h>
 #include <imtrest/CHttpRangeTools.h>
 #include <imtrest/CHttpRequest.h>
@@ -43,7 +43,7 @@ namespace
 {
 
 
-typedef imtcom::CFileUploader::Result Result;
+typedef imtrest::CFileUploader::Result Result;
 typedef imtfile::IFileUploadProvider::Status Status;
 typedef imtfile::IFileUploadProvider::UploadState UploadState;
 typedef imtfile::IFileUploadProvider::UploadDescriptor UploadDescriptor;
@@ -693,7 +693,7 @@ struct CUploadFixture
 	QTemporaryDir directory;
 	CUploadServer server;
 	CTestUploadProvider provider{*server.resource};
-	imtcom::CFileUploader uploader{provider};
+	imtrest::CFileUploader uploader{provider};
 	QByteArray content = CreateContent(s_fileSize);
 	QString filePath;
 	UploadRequest request;
@@ -722,7 +722,7 @@ struct CUploadFixture
 		const std::atomic<bool>& isCanceled = (isCanceledPtr != nullptr) ? *isCanceledPtr : isNotCanceled;
 
 		Result result = Result::Failed;
-		const imtcom::CFileUploader::ProgressFunction progressFunction = [this](qint64 sentBytes, qint64 totalBytes){
+		const imtrest::CFileUploader::ProgressFunction progressFunction = [this](qint64 sentBytes, qint64 totalBytes){
 			QMutexLocker locker(&progressMutex);
 			progress.append(qMakePair(sentBytes, totalBytes));
 			if (cancelAfterBytesPtr != nullptr && sentBytes > cancelAfterBytes){

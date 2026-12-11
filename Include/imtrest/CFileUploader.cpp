@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
-#include <imtcom/CFileUploader.h>
+#include <imtrest/CFileUploader.h>
 
 
 // Qt includes
@@ -25,7 +25,7 @@
 #include <imtrest/HttpHeaderIds.h>
 
 
-namespace imtcom
+namespace imtrest
 {
 namespace
 {
@@ -122,7 +122,7 @@ public:
 	ExchangeResult Run()
 	{
 		QNetworkRequest request{QUrl(m_settings.url)};
-		request.setRawHeader(imtrest::HttpHeaderIds::s_authorization, QByteArrayLiteral("Bearer ") + m_settings.ticket);
+		request.setRawHeader(HttpHeaderIds::s_authorization, QByteArrayLiteral("Bearer ") + m_settings.ticket);
 		for (const QPair<QByteArray, QByteArray>& header : m_settings.headers){
 			request.setRawHeader(header.first, header.second);
 		}
@@ -191,7 +191,7 @@ public:
 				m_result.uploadOffset = m_replyPtr->rawHeader(imtfile::FileUploadProtocol::s_uploadOffsetHeader);
 				m_result.uploadLength = m_replyPtr->rawHeader(imtfile::FileUploadProtocol::s_uploadLengthHeader);
 				m_result.errorCode = m_replyPtr->rawHeader(imtfile::FileUploadProtocol::s_errorHeader).trimmed();
-				m_result.retryAfter = m_replyPtr->rawHeader(imtrest::HttpHeaderIds::s_retryAfter).trimmed();
+				m_result.retryAfter = m_replyPtr->rawHeader(HttpHeaderIds::s_retryAfter).trimmed();
 			}
 		}
 
@@ -318,8 +318,8 @@ public:
 		}
 
 		if (step == Step::Continue){
-			// The network objects of the process are made in the thread of the application, see CRequestSender
-			CRequestSender::InitializeNetworkBackend();
+			// The network objects of the process are made in the thread of the application, see imtcom::CRequestSender
+			imtcom::CRequestSender::InitializeNetworkBackend();
 
 			step = Transfer();
 		}
@@ -467,7 +467,7 @@ private:
 				return CheckUploadState(QString());
 			}
 
-			Headers headers{{imtrest::HttpHeaderIds::s_contentType, imtfile::FileUploadProtocol::s_chunkContentType}};
+			Headers headers{{HttpHeaderIds::s_contentType, imtfile::FileUploadProtocol::s_chunkContentType}};
 			QByteArray body;
 			qint64 end = -1;
 
@@ -485,7 +485,7 @@ private:
 					return GiveUp(QStringLiteral("The file '%1' changed during the upload: it is shorter than the upload").arg(m_file.fileName()));
 				}
 
-				headers.append({imtrest::HttpHeaderIds::s_contentRange, imtrest::CHttpRangeTools::CreateContentRange(offset, body.size(), m_fileSize)});
+				headers.append({HttpHeaderIds::s_contentRange, CHttpRangeTools::CreateContentRange(offset, body.size(), m_fileSize)});
 				headers.append({imtfile::FileUploadProtocol::s_chunkSha256Header, QCryptographicHash::hash(body, QCryptographicHash::Sha256).toHex()});
 			}
 
@@ -915,4 +915,4 @@ CFileUploader::Result CFileUploader::Upload(
 }
 
 
-} // namespace imtcom
+} // namespace imtrest

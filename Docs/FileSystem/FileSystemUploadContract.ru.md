@@ -46,7 +46,7 @@
 | Протокол ресурса загрузки | [`imtfile::FileUploadProtocol`](../../Include/imtfile/FileUploadProtocol.h) | Служебные заголовки и коды отказов |
 | Удалённый источник | [`imtclientgql::CRemoteFileSystemStructureProviderComp`](../../Include/imtclientgql/CRemoteFileSystemStructureProviderComp.h) | Тот же компонент, что для чтения: ещё и папки и загрузки другого сервера |
 | Сервер | [`imtservergql::CFileSystemUploadControllerComp`](../../Include/imtservergql/CFileSystemUploadControllerComp.h), [`imtservergql::CFileSystemUploadPublisherComp`](../../Include/imtservergql/CFileSystemUploadPublisherComp.h) | Обработчик запросов и публикатор подписки |
-| Загрузка | [`imtcom::CFileUploader`](../../Include/imtcom/CFileUploader.h) | Второй этап с продолжением после обрыва |
+| Загрузка | [`imtrest::CFileUploader`](../../Include/imtrest/CFileUploader.h) | Второй этап с продолжением после обрыва |
 
 Как части связаны. Подписи у стрелок от компонентов — атрибуты-ссылки в композиции, числа — обязательная ссылка
 (`1`) или необязательная (`0..1`):
@@ -450,7 +450,7 @@ stateDiagram-v2
   сервера возвращает ошибку запроса, а не `InternalError` в `status`, и сервлет отвечает клиенту `401`
   (`imtgql::CGqlRequestContextManager::ForwardedErrorScope`). С сессией `401` относится к токену сессии: сессия
   входит заново и запрос повторяется, а если отклонён и повтор, клиент получает `InternalError`.
-- `imtcom::CFileUploader` выполняет второй этап. Без `uploadId` в дескрипторе он открывает загрузку сам: размер и,
+- `imtrest::CFileUploader` выполняет второй этап. Без `uploadId` в дескрипторе он открывает загрузку сам: размер и,
   если его нет в запросе, SHA-256 берёт у локального файла. Затем передаёт куски, начиная со смещения, которое дал
   `HEAD`. Отклонённый билет меняет на новый (не больше `SetMaxTicketRenewals` раз за вызов, по умолчанию 3). Если
   источник не даёт билет, потому что загрузка закрыта, загрузчик спрашивает её состояние: загрузка могла быть уже
@@ -478,7 +478,7 @@ stateDiagram-v2
 
 ```cpp
 // uploadProvider: imtfile::IFileUploadProvider, e.g. imtclientgql::CRemoteFileSystemStructureProviderComp
-imtcom::CFileUploader uploader(uploadProvider);
+imtrest::CFileUploader uploader(uploadProvider);
 
 imtfile::IFileUploadProvider::UploadRequest request;
 request.path = QStringLiteral("/Releases/Windows/Product/1.1/setup.exe");
@@ -489,7 +489,7 @@ imtfile::IFileUploadProvider::UploadDescriptor upload;
 
 std::atomic<bool> isCanceled{false};	// Set from another thread to stop the upload; it stays open
 QString error;
-const imtcom::CFileUploader::Result result = uploader.Upload(
+const imtrest::CFileUploader::Result result = uploader.Upload(
 			QStringLiteral("C:/Build/setup.exe"),
 			request,
 			upload,
@@ -498,7 +498,7 @@ const imtcom::CFileUploader::Result result = uploader.Upload(
 				// Called from the calling thread and from the thread of a request: never wait for the calling thread here
 			},
 			error);
-if (result != imtcom::CFileUploader::Result::Completed){
+if (result != imtrest::CFileUploader::Result::Completed){
 	// 'error' tells why; with an upload ID in 'upload' the next call goes on from where the upload resource is
 }
 ```

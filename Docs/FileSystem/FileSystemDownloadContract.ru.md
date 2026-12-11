@@ -50,7 +50,7 @@
 | Локальный источник | [`imtfile::CFileSystemStructureProviderComp`](../../Include/imtfile/CFileSystemStructureProviderComp.h) | Диск сервера |
 | Удалённый источник | [`imtclientgql::CRemoteFileSystemStructureProviderComp`](../../Include/imtclientgql/CRemoteFileSystemStructureProviderComp.h), [`imtclientgql::CRemoteFileSystemChangeNotifierComp`](../../Include/imtclientgql/CRemoteFileSystemChangeNotifierComp.h) | Другой сервер с этим контрактом: список, `Stat`, ссылки, изменения |
 | Сервер | [`imtservergql::CFileSystemControllerComp`](../../Include/imtservergql/CFileSystemControllerComp.h), [`imtservergql::CFileSystemPublisherComp`](../../Include/imtservergql/CFileSystemPublisherComp.h) | Обработчик запросов и публикатор подписки |
-| Скачивание | [`imtcom::CFileDownloader`](../../Include/imtcom/CFileDownloader.h) | Скачивание по ссылкам с продолжением после обрыва и проверкой |
+| Скачивание | [`imtrest::CFileDownloader`](../../Include/imtrest/CFileDownloader.h) | Скачивание по ссылкам с продолжением после обрыва и проверкой |
 | QML | `ServerPathPicker`, `FileSystemBrowserDialog` в `Qml/imtguigql` | Выбор папки или файла |
 
 Как части связаны. Подписи у стрелок от компонентов — атрибуты-ссылки в композиции, числа — обязательная ссылка
@@ -275,7 +275,7 @@ WebSocket-сервер (`CWebSocketServerComp`) слушает отдельны�
   `Download links are not supported`.
 - Для пути папки или несуществующего файла источник возвращает ошибку.
 
-Скачивание по ссылке. Так работает `imtcom::CFileDownloader`, а клиент на другом языке делает то же:
+Скачивание по ссылке. Так работает `imtrest::CFileDownloader`, а клиент на другом языке делает то же:
 
 1. `GET url` → 200 с заголовками `ETag` и `Content-Length`.
 2. Продолжение после обрыва: `Range: bytes=<уже скачано>-` и `If-Range: <etag>`. Ответы:
@@ -403,18 +403,18 @@ sequenceDiagram
     токена) или отказал в ней: изменения в промежутке неизвестны.
   - Слушатель вызывается в главном потоке приложения, нужен цикл событий.
   - Менеджер подписок и его WebSocket-клиент создают при старте приложения (`Flags="1"` в композиции).
-- `imtcom::CFileDownloader` скачивает по ссылкам `IFileDownloadLinkProvider` с продолжением после обрыва. Байты идут
+- `imtrest::CFileDownloader` скачивает по ссылкам `IFileDownloadLinkProvider` с продолжением после обрыва. Байты идут
   в `<файл>.part`, рядом лежит `<файл>.part.etag`. Отказанную ссылку загрузчик меняет на новую (не больше
   `SetMaxLinkRenewals` раз, по умолчанию 3), проверяет размер и SHA-256 и заменяет файл одним шагом. `Download()`
   блокирует поток на всё время скачивания, поэтому его вызывают из рабочего потока. Подробности — в комментарии класса.
 
 ```cpp
 // linkProvider: imtfile::IFileDownloadLinkProvider, e.g. imtclientgql::CRemoteFileSystemStructureProviderComp
-imtcom::CFileDownloader downloader(linkProvider);
+imtrest::CFileDownloader downloader(linkProvider);
 
 std::atomic<bool> isCanceled{false};	// Set from another thread to stop the download
 QString error;
-const imtcom::CFileDownloader::Result result = downloader.Download(
+const imtrest::CFileDownloader::Result result = downloader.Download(
 			QStringLiteral("/Releases/Windows/Product/1.0/setup.exe"),
 			QStringLiteral("C:/Temp/setup.exe"),
 			isCanceled,
@@ -422,7 +422,7 @@ const imtcom::CFileDownloader::Result result = downloader.Download(
 				// Called from the thread of the transfer: never wait for the calling thread here
 			},
 			error);
-if (result != imtcom::CFileDownloader::Result::Completed){
+if (result != imtrest::CFileDownloader::Result::Completed){
 	// 'error' tells why; the part file stays for the next attempt
 }
 ```

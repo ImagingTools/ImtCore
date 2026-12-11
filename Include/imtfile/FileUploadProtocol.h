@@ -14,7 +14,7 @@ namespace imtfile
 	The protocol of an upload resource of IFileUploadProvider (UploadTarget::url): the names of the headers and the codes of the
 	refusals that no standard defines. The standard parts are the ticket in Authorization: Bearer (RFC 6750) and the chunks as
 	PUT with Content-Range (RFC 9110, section 14.5); HEAD tells the offset, DELETE cancels the upload.
-	The values are a part of the wire format: the client (imtcom::CFileUploader) and the upload resources of the sources take them
+	The values are a part of the wire format: the client (imtrest::CFileUploader) and the upload resources of the sources take them
 	from here. They must not be changed.
 */
 namespace FileUploadProtocol

@@ -16,7 +16,7 @@
 #include <imtfile/IFileUploadProvider.h>
 
 
-namespace imtcom
+namespace imtrest
 {
 
 
@@ -133,4 +133,4 @@ private:
 };
 
 
-} // namespace imtcom
+} // namespace imtrest
