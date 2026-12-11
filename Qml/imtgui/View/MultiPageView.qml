@@ -355,9 +355,9 @@ Item {
                         readonly property bool __isSubpage: model.isSubpage
                         readonly property string __parentId: model.parentId || ""
                         readonly property bool __parentExpanded: __isSubpage ? root.isExpanded(__parentId) : true
-                        // In the compact mode a collapsed parent shows the selection of its subpage
+                        // A collapsed parent shows the selection of its subpage
                         readonly property bool __isSelected: root.currentIndex === model.index
-                            || (root.compact && __isParentWithSubs && !root.isExpanded(model.id) && root.currentIndex >= 0 && root.currentIndex < root.pagesModel.count
+                            || (__isParentWithSubs && !root.isExpanded(model.id) && root.currentIndex >= 0 && root.currentIndex < root.pagesModel.count
                                 && root.pagesModel.get(root.currentIndex).parentId === model.id)
                         readonly property bool __hasIcon: !__isSubpage && (model.icon ? true : false)
                         // An expanded parent leaves the marks to its subpages
@@ -518,7 +518,7 @@ Item {
                                                 return
                                             }
                                         } else {
-                                            root.currentIndex = model.index
+                                            // Collapsing keeps the shown page: a parent has no content of its own
                                             return
                                         }
                                     }
