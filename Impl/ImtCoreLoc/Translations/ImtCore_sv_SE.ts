@@ -22334,6 +22334,21 @@ Indata-ID: </translation>
 <context>
     <name>TenantPermissionsPage</name>
     <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+0"/>
+        <source>The changes are not saved</source>
+        <translation>Ändringarna är inte sparade</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+0"/>
+        <source>Discard</source>
+        <translation>Ignorera</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+0"/>
+        <source>Save</source>
+        <translation>Spara</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+92"/>
         <source>Other permissions</source>
         <translation>Övriga behörigheter</translation>

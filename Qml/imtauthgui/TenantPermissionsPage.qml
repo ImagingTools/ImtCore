@@ -28,8 +28,11 @@ ViewBase {
 	readonly property bool __isNewTenant: stateManager ? stateManager.isNewTenant : true
 	property bool __showSelectedOnly: false
 	property int __availableCount: 0
-	// The scope last applied, restored when narrowing it is cancelled
+	// The scope last applied, restored when the changes are discarded
 	property var __appliedPermissionIds: []
+	// The scope of a stored organization is saved by its own button, as the form of the General page
+	readonly property bool __savedByButton: permissionsPage.__canEditPermissions && !permissionsPage.__isNewTenant
+	property bool hasUnsavedChanges: false
 
 	function __requestPermissionsOnce() {
 		if (!permissionsPage.apiClient)
@@ -61,8 +64,17 @@ ViewBase {
 	function __onPermissionsReceived() {
 		if (!permissionsPage.apiClient)
 			return
+		permissionsPage.__rebuildTree()
+	}
+
+	// A change of the organization from elsewhere does not overwrite the unsaved choice
+	function __rebuildTree() {
+		var checkedIds = permissionsPage.hasUnsavedChanges ? permissionsTableView.getCheckedIds() : []
 		permissionsTableView.rebuildFromFlatArray(permissionsPage.__availableGroups(permissionsPage.apiClient.allPermissions))
-		__applyTenantSelection()
+		if (permissionsPage.hasUnsavedChanges)
+			permissionsTableView.applySelection(checkedIds)
+		else
+			permissionsPage.__applyTenantSelection()
 	}
 
 	// Read-only the tree shows the scope itself; a sub-organization chooses within the scope of its parent
@@ -132,14 +144,38 @@ ViewBase {
 
 		if (permissionsPage.apiClient && permissionsPage.apiClient.allPermissions
 				&& permissionsPage.apiClient.allPermissions.length > 0) {
-			permissionsTableView.rebuildFromFlatArray(permissionsPage.__availableGroups(permissionsPage.apiClient.allPermissions))
+			permissionsPage.__rebuildTree()
+			return
 		}
 
-		__applyTenantSelection()
+		if (!permissionsPage.hasUnsavedChanges)
+			permissionsPage.__applyTenantSelection()
+	}
+
+	// A new organization takes the choice at once and is saved with it
+	function __onSelectionChanged() {
+		var checkedIds = permissionsTableView.getCheckedIds()
+		if (permissionsPage.__savedByButton) {
+			permissionsPage.hasUnsavedChanges = !permissionsPage.__sameIds(checkedIds, permissionsPage.__appliedPermissionIds)
+			return
+		}
+
+		permissionsPage.__appliedPermissionIds = checkedIds
+		permissionsPage.doUpdateModel()
+	}
+
+	function __sameIds(firstIds, secondIds) {
+		if (firstIds.length !== secondIds.length)
+			return false
+		for (var i = 0; i < firstIds.length; i++) {
+			if (secondIds.indexOf(firstIds[i]) < 0)
+				return false
+		}
+		return true
 	}
 
 	// Removing permissions of a stored organization takes them from its owner, roles and sub-organizations
-	function __onSelectionChanged() {
+	function save() {
 		var checkedIds = permissionsTableView.getCheckedIds()
 		var removedCount = 0
 		for (var i = 0; i < permissionsPage.__appliedPermissionIds.length; i++) {
@@ -147,9 +183,8 @@ ViewBase {
 				removedCount++
 		}
 
-		if (removedCount === 0 || permissionsPage.__isNewTenant) {
-			permissionsPage.__appliedPermissionIds = checkedIds
-			permissionsPage.doUpdateModel()
+		if (removedCount === 0) {
+			permissionsPage.__saveIds(checkedIds)
 			return
 		}
 
@@ -157,15 +192,21 @@ ViewBase {
 			qsTr("Remove permissions"),
 			qsTr("%1 permission(s) will be taken from the owner, the roles and the sub-organizations of this organization. Continue?").arg(removedCount),
 			function(result) {
-				if (result === Enums.yes) {
-					permissionsPage.__appliedPermissionIds = checkedIds
-					permissionsPage.doUpdateModel()
-				}
-				else {
-					permissionsTableView.applySelection(permissionsPage.__appliedPermissionIds)
-				}
+				if (result === Enums.yes)
+					permissionsPage.__saveIds(checkedIds)
 			}
 		)
+	}
+
+	function __saveIds(checkedIds) {
+		permissionsPage.__appliedPermissionIds = checkedIds
+		permissionsPage.hasUnsavedChanges = false
+		permissionsPage.doUpdateModel()
+	}
+
+	function discardChanges() {
+		permissionsPage.hasUnsavedChanges = false
+		permissionsTableView.applySelection(permissionsPage.__appliedPermissionIds)
 	}
 
 	function __infoText() {
@@ -253,8 +294,8 @@ ViewBase {
 		id: permissionsFrame
 		anchors.top: permissionsHeader.bottom
 		anchors.topMargin: Style.marginM
-		anchors.bottom: parent.bottom
-		anchors.bottomMargin: Style.marginXL
+		anchors.bottom: saveRow.top
+		anchors.bottomMargin: permissionsPage.__savedByButton ? Style.marginM : 0
 		x: permissionsHeader.x
 		width: permissionsHeader.width
 		color: Style.baseColor
@@ -278,6 +319,49 @@ ViewBase {
 
 			onSelectionChanged: {
 				permissionsPage.__onSelectionChanged()
+			}
+		}
+	}
+
+	// The space of the row is kept while the scope is editable, so the tree does not change its height
+	Item {
+		id: saveRow
+		anchors.bottom: parent.bottom
+		anchors.bottomMargin: Style.marginXL
+		x: permissionsHeader.x
+		width: permissionsHeader.width
+		height: permissionsPage.__savedByButton ? Style.controlHeightM : 0
+
+		Row {
+			anchors.right: parent.right
+			anchors.verticalCenter: parent.verticalCenter
+			spacing: Style.spacingM
+			visible: permissionsPage.hasUnsavedChanges
+
+			Text {
+				anchors.verticalCenter: parent.verticalCenter
+				text: qsTr("The changes are not saved")
+				font.pixelSize: Style.fontSizeM
+				color: Style.inactiveTextColor
+			}
+
+			Button {
+				id: discardButton
+				text: qsTr("Discard")
+
+				onClicked: {
+					permissionsPage.discardChanges()
+				}
+			}
+
+			Button {
+				id: saveButton
+				text: qsTr("Save")
+				variant: "primary"
+
+				onClicked: {
+					permissionsPage.save()
+				}
 			}
 		}
 	}
