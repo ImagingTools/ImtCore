@@ -656,6 +656,15 @@ sdl::V1_0::imtauth::CUpdateOrderRequestStatusPayload CRemoteTenantControllerComp
 }
 
 
+sdl::V1_0::imtauth::CGetAuditMessagesPayload CRemoteTenantControllerComp::OnGetAuditMessages(
+			const sdl::V1_0::imtauth::CGetAuditMessagesGqlRequest& /*getAuditMessagesRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CGetAuditMessagesPayload>(gqlRequest, errorMessage);
+}
+
+
 
 } // namespace imtauthgql
 

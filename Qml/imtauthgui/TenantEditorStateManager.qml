@@ -107,6 +107,9 @@ QtObject {
 	readonly property bool canEditPartyRoles: stateManager.hasPermission("/OrganizationManagement/PartyRoles/Edit")
 	readonly property bool canEditContractTypes: stateManager.hasPermission("/OrganizationManagement/ContractTypes/Edit")
 	readonly property bool canEditDirectoryProfile: stateManager.hasPermission("/OrganizationManagement/Directory/Edit")
+
+	readonly property bool canViewOrganizationAudit: stateManager.hasPermission("/OrganizationManagement/Audit/View")
+	readonly property bool canViewOrganizationSecurityAudit: stateManager.hasPermission("/OrganizationManagement/Audit/ViewSecurity")
 	// Computed key for page-list change detection.
 	// Changes whenever any page-controlling permission flips (add or remove).
 	// TenantEditor watches onPagesConfigKeyChanged to know when to rebuild the page list.
@@ -124,7 +127,9 @@ QtObject {
 		(canViewContracts ? "VK" : "") +
 		(canDistributeContractPermissions ? "DK" : "") +
 		(canEditPartyRoles || canEditContractTypes ? "EK" : "") +
-		(canEditDirectoryProfile ? "ED" : "")
+		(canEditDirectoryProfile ? "ED" : "") +
+		(canViewOrganizationAudit ? "VA" : "") +
+		(canViewOrganizationSecurityAudit ? "VSA" : "")
 
 	readonly property bool canManageMembers: stateManager.canManageOrganizationMembers
 		|| stateManager.canManageOrganizationRoles

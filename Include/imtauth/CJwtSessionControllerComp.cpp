@@ -547,7 +547,9 @@ void CJwtSessionControllerComp::ReportSessionEnded(const ISession& session, cons
 				QByteArray(),
 				session.GetUserId(),
 				reason,
-				session.GetProductId());
+				session.GetProductId(),
+				ISecurityAuditLog::S_DEFAULT,
+				session.GetTenantId());
 }
 
 

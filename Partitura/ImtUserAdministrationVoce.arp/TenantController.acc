@@ -320,6 +320,9 @@
         <Element Id="TenantManager" PackageId="" ComponentId="TenantManager">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
+                    <AttributeInfo Id="AuditLog" Type="Reference" ExportId="AuditLog">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="NotificationSender" Type="Reference" ExportId="NotificationSender">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -362,6 +365,9 @@
         <Element Id="TenantMembershipManager" PackageId="ImtUserAdministrationVoce" ComponentId="TenantMembershipManager">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
+                    <AttributeInfo Id="AuditLog" Type="Reference" ExportId="AuditLog">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="BindingManager" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="TenantEntityBindingManager"/>
                     </AttributeInfo>
@@ -441,6 +447,9 @@
                     <Element Id="TenantManagerController" PackageId="ImtAuthGqlPck" ComponentId="TenantManagerController">
                         <Data IsEnabled="true" Flags="0">
                             <AttributeInfoMap>
+                                <AttributeInfo Id="AuditLog" Type="Reference" ExportId="AuditLog">
+                                    <Data IsEnabled="false"/>
+                                </AttributeInfo>
                                 <AttributeInfo Id="CrossTenantMessageBroker" Type="Reference" ExportId="CrossTenantMessageBroker">
                                     <Data IsEnabled="false"/>
                                 </AttributeInfo>

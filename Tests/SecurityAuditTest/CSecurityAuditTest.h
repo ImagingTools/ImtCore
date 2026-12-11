@@ -9,7 +9,8 @@
 
 /**
 	Test of the security audit trail: the JSON line of an event, masking of secrets, the file with its permissions and
-	rotation, the opt-out, the events of a user change and of a settings change.
+	rotation, the opt-out, the events of a user change and of a settings change; the audit log in a collection with its
+	log types and organizations.
 */
 class CSecurityAuditTest: public QObject
 {
@@ -26,6 +27,13 @@ private slots:
 	void testUserChange_CreatedPasswordAndRights();
 	void testUserChange_RenewedHashIsNoPasswordChange();
 	void testSettings_ReportsChangedGroupsOnly();
+	void testAuditMessage_SerializeRoundTrip();
+	void testSecurityEvent_WrittenToAuditLog();
+	void testAuditLog_WritesSanitizedMessage();
+	void testAuditLog_ReadsOnlyEntriesOfTenantAndType();
+	void testAuditLog_FailsOnReadError();
+	void testAuditLog_Disabled_WritesNothing();
+	void testAuditLog_TakesLoggerMessages();
 };
 
 

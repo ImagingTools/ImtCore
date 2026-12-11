@@ -13,11 +13,15 @@
 #include <iprm/IEnableableParam.h>
 
 // ImtCore includes
+#include <imtauth/IAuditLog.h>
 #include <imtauth/ISecurityAuditLog.h>
 
 
 namespace imtauth
 {
+
+
+class CAuditMessage;
 
 
 /**
@@ -30,6 +34,8 @@ namespace imtauth
 	  write error is reported, so the file does not grow without limit.
 	- Each event is also sent to the application log (Log) and, on Unix, optionally to syslog (facility authpriv).
 	- Tokens, JWTs and password hashes that slip into a text are masked; fields are cut to a fixed length.
+	- Each event is also written to the audit log of the database (AuditLog) as a message of the log type Security, so
+	  the events of an organization are shown in its audit log.
 	- An administrator can switch the trail off (EnabledParam): the opt-out required by the CRA.
 
 	\ingroup Authentication
@@ -56,6 +62,7 @@ public:
 		I_ASSIGN(m_enabledParamCompPtr, "EnabledParam", "Switches the audit trail on or off; on when not set", false, "EnabledParam");
 		I_ASSIGN(m_forwardToLogAttrPtr, "ForwardToLog", "Also send each event to the application log", true, true);
 		I_ASSIGN(m_useSyslogAttrPtr, "UseSyslog", "Also send each event to syslog (facility authpriv; Unix only)", true, false);
+		I_ASSIGN(m_auditLogCompPtr, "AuditLog", "Audit log of the database each event is also written to, as the log type Security", false, "AuditLog");
 	I_END_COMPONENT;
 
 	CSecurityAuditLogComp();
@@ -67,6 +74,11 @@ public:
 		The JSON line of an event, with masked and shortened fields.
 	*/
 	static QByteArray CreateEventLine(const Event& event, const QDateTime& time);
+
+	/**
+		The message of an event in the audit log of the database: the log type Security, the category of its severity.
+	*/
+	static void CreateAuditMessage(const Event& event, const QDateTime& time, CAuditMessage& message);
 
 	/**
 		Text with tokens, JWTs and password hashes masked, control characters replaced and cut to a length.
@@ -100,6 +112,7 @@ private:
 	I_REF(iprm::IEnableableParam, m_enabledParamCompPtr);
 	I_ATTR(bool, m_forwardToLogAttrPtr);
 	I_ATTR(bool, m_useSyslogAttrPtr);
+	I_REF(IAuditLog, m_auditLogCompPtr);
 
 	mutable QMutex m_mutex;
 	mutable bool m_isWriteErrorReported;

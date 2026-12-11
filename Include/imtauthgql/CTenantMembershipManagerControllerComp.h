@@ -10,6 +10,7 @@
 #include <imtauth/ITenantMembershipManager.h>
 #include <imtauth/ITenantInvitationManager.h>
 #include <imtauth/IDelegatedAccess.h>
+#include <imtauth/IAuditLog.h>
 #include <imtlic/IFeatureInfoProvider.h>
 #include <iqt/ITranslationManager.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/TenantMemberships_fwd.h>
@@ -32,6 +33,7 @@ public:
 		I_ASSIGN(m_delegatedAccessCompPtr, "DelegatedAccess", "Permissions given to the users by the contracts of the organizations: read access to the members", false, "ContractDelegatedAccess");
 		I_ASSIGN(m_organizationsProviderCompPtr, "OrganizationsProvider", "Provider of organization-only permission features", false, "OrganizationsPermissionsProvider");
 		I_ASSIGN(m_translationManagerCompPtr, "TranslationManager", "Translation manager", false, "TranslationManager");
+		I_ASSIGN(m_auditLogCompPtr, "AuditLog", "Audit log the changes of the members and the invitations are written to", false, "AuditLog");
 	I_END_COMPONENT;
 
 protected:
@@ -124,6 +126,7 @@ private:
 	I_REF(imtauth::IDelegatedAccess, m_delegatedAccessCompPtr);
 	I_REF(imtlic::IFeatureInfoProvider, m_organizationsProviderCompPtr);
 	I_REF(iqt::ITranslationManager, m_translationManagerCompPtr);
+	I_REF(imtauth::IAuditLog, m_auditLogCompPtr);
 };
 
 

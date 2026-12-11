@@ -13,6 +13,7 @@
 #include <imtauth/SecurityAudit.h>
 #include <imtbase/imtbase.h>
 #include <imtgql/IGqlContext.h>
+#include <imtauthgql/AuditLogAccess.h>
 #include <imtauthgql/imtauthgql.h>
 
 
@@ -35,20 +36,6 @@ bool IsSessionOfRequest(const imtauth::ISession& session, const imtgql::CGqlRequ
 	const QByteArray requestUserId = gqlContextPtr != nullptr ? gqlContextPtr->GetUserId() : QByteArray();
 
 	return !requestUserId.isEmpty() && requestUserId == session.GetUserId();
-}
-
-
-// Who made the request: the login, as in the sign-in event; the user object ID only if the context has no user
-QByteArray GetAuditActorId(const imtgql::CGqlRequest& gqlRequest)
-{
-	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
-	if (gqlContextPtr == nullptr){
-		return QByteArray();
-	}
-
-	const imtauth::IUserInfo* userInfoPtr = gqlContextPtr->GetUserInfo();
-
-	return (userInfoPtr != nullptr && !userInfoPtr->GetId().isEmpty()) ? userInfoPtr->GetId() : gqlContextPtr->GetUserId();
 }
 
 
@@ -624,7 +611,9 @@ sdl::V1_0::imtauth::CRemoveSessionPayload CGqlJwtSessionControllerComp::OnRemove
 					GetAuditActorId(gqlRequest),
 					sessionInfoPtr->GetUserId(),
 					imtauth::SessionEndReasons::s_removed,
-					sessionInfoPtr->GetProductId());
+					sessionInfoPtr->GetProductId(),
+					imtauth::ISecurityAuditLog::S_DEFAULT,
+					sessionInfoPtr->GetTenantId());
 		response.ok = false;
 
 		return response;
@@ -638,7 +627,9 @@ sdl::V1_0::imtauth::CRemoveSessionPayload CGqlJwtSessionControllerComp::OnRemove
 				GetAuditActorId(gqlRequest),
 				sessionInfoPtr->GetUserId(),
 				imtauth::SessionEndReasons::s_removed,
-				sessionInfoPtr->GetProductId());
+				sessionInfoPtr->GetProductId(),
+				imtauth::ISecurityAuditLog::S_DEFAULT,
+				sessionInfoPtr->GetTenantId());
 
 	return response;
 }

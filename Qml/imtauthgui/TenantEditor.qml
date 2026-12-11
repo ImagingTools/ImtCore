@@ -374,6 +374,15 @@ DocumentViewBase {
 				multiPageView.toggleExpanded("ContractsGroup")
 			}
 
+			if (stateManager_.canViewOrganizationAudit || stateManager_.canViewOrganizationSecurityAudit) {
+				multiPageView.addPage("AuditGroup", qsTr("Audit"), null, "Icons/History")
+				if (stateManager_.canViewOrganizationAudit)
+					multiPageView.addSubPage("AuditGroup", "ApplicationLog", qsTr("Application log"), applicationLogPageComp)
+				if (stateManager_.canViewOrganizationSecurityAudit)
+					multiPageView.addSubPage("AuditGroup", "SecurityLog", qsTr("Security log"), securityLogPageComp)
+				multiPageView.toggleExpanded("AuditGroup")
+			}
+
 			multiPageView.currentIndex = 0
 			container.showRequestedContract()
 			container.showRequestedRole()
@@ -787,6 +796,32 @@ DocumentViewBase {
 			contractsApiClient: container.contractsApiClient
 			headerHost: container.__headerHost ? container : null
 			editorHost: container.__headerHost ? container : null
+		}
+	}
+
+	Component {
+		id: applicationLogPageComp
+
+		TenantAuditLogPage {
+			model: container.tenantData
+			stateManager: stateManager_
+			apiClient: container.apiClient
+			logType: "Application"
+			titleText: qsTr("Application log")
+			descriptionText: qsTr("Changes of the organization, its members, invitations and connections.")
+		}
+	}
+
+	Component {
+		id: securityLogPageComp
+
+		TenantAuditLogPage {
+			model: container.tenantData
+			stateManager: stateManager_
+			apiClient: container.apiClient
+			logType: "Security"
+			titleText: qsTr("Security log")
+			descriptionText: qsTr("Security events of the members of the organization, such as changed rights and ended sessions.")
 		}
 	}
 

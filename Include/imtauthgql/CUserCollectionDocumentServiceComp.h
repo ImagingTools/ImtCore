@@ -102,6 +102,8 @@ private:
 		bool isAdmin = false;
 		/// Who made the last change
 		QByteArray actorId;
+		/// Organization the last change was made in
+		QByteArray tenantId;
 	};
 
 	void ReportSavedUserChanges(const QByteArray& documentId, const imtauth::IUserInfo& savedUser) const;

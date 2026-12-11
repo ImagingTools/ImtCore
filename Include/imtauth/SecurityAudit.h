@@ -84,6 +84,7 @@ ISecurityAuditLog::Severity GetSecurityEventSeverity(const ISecurityAuditLog::Ev
 
 /**
 	Report a security event if an audit log is set.
+	\param tenantId	Organization the event happened in; empty for an event of a user or of the server.
 */
 inline void ReportSecurityEvent(
 			const ISecurityAuditLog* auditLogPtr,
@@ -93,7 +94,8 @@ inline void ReportSecurityEvent(
 			const QByteArray& subjectId,
 			const QString& details = QString(),
 			const QByteArray& productId = QByteArray(),
-			ISecurityAuditLog::Severity severity = ISecurityAuditLog::S_DEFAULT)
+			ISecurityAuditLog::Severity severity = ISecurityAuditLog::S_DEFAULT,
+			const QByteArray& tenantId = QByteArray())
 {
 	if (auditLogPtr == nullptr){
 		return;
@@ -107,6 +109,7 @@ inline void ReportSecurityEvent(
 	event.subjectId = subjectId;
 	event.productId = productId;
 	event.details = details;
+	event.tenantId = tenantId;
 
 	auditLogPtr->ReportSecurityEvent(event);
 }
