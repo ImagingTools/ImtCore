@@ -86,17 +86,22 @@ protected:
 	// reimplemented (::imtservergql::CPermissibleGqlRequestHandlerComp)
 	bool IsRequestSupported(const imtgql::CGqlRequest& gqlRequest) const override;
 
-	QByteArray GetUserId(const ::imtgql::CGqlRequest& gqlRequest) const;
+	QByteArray GetWorkspaceId(const ::imtgql::CGqlRequest& gqlRequest) const;
 	/**
 		Get the ID of the collection element an open document instance is bound to.
 		Returns an empty ID for documents which were never saved before.
 	*/
-	QByteArray GetCollectionObjectId(const QByteArray& userId, const QByteArray& documentId) const;
+	QByteArray GetCollectionObjectId(const QByteArray& workspaceId, const QByteArray& documentId) const;
+
+	/**
+		Check whether the document instance is open in the given workspace.
+	*/
+	bool IsDocumentOpened(const QByteArray& workspaceId, const QByteArray& documentId) const;
 
 	/**
 		Check whether an open document instance can only be closed (e.g.\ it was opened from an object revision).
 	*/
-	bool IsDocumentReadOnly(const QByteArray& userId, const QByteArray& documentId) const;
+	bool IsDocumentReadOnly(const QByteArray& workspaceId, const QByteArray& documentId) const;
 
 	/**
 		Check that the organization of the request may access the collection object with at least the given level.
@@ -114,11 +119,11 @@ private:
 		the given document instance, so that the collection can store them as history.
 	*/
 	void GenerateDocumentChanges(
-				const QByteArray& userId,
+				const QByteArray& workspaceId,
 				const QByteArray& documentId,
 				imtbase::IOperationContext& operationContext) const;
 	void CreateUserActionLog(
-				const QByteArray& userId,
+				const QByteArray& workspaceId,
 				const QByteArray& documentId,
 				const QByteArray& actionTypeId,
 				const QString& documentName,
