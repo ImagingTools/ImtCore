@@ -50,6 +50,7 @@ ViewBase {
 
 	property string __currentId: contractView.contractId
 	property bool __busy: false
+	property int __loadGeneration: 0
 
 	// The working copy differs from the contract it was filled from
 	property bool isDirty: false
@@ -105,7 +106,8 @@ ViewBase {
 	signal closeRequested()
 
 	function __can(flag) {
-		return contractView.contract && contractView.contract.isReadOnly ? false : (contractView.stateManager ? contractView.stateManager[flag] === true : false)
+		return !contractView.isMemberView && !(contractView.contract && contractView.contract.isReadOnly)
+			&& !!contractView.stateManager && contractView.stateManager[flag] === true
 	}
 
 	function setResponsibleUser(userId) {
@@ -182,7 +184,26 @@ ViewBase {
 	}
 
 	onIsMemberViewChanged: {
+		// Invalidate outstanding manager reads before anything can repopulate the card.
+		contractView.__loadGeneration++
+		if (contractView.isMemberView) {
+			multiPageView.activatePage(0)
+			contractView.privateInfo = null
+			contractView.events = []
+			contractView.contract = null
+			contractView.title = qsTr("Contract")
+			contractView.draft = ({})
+			contractView.parties = []
+			contractView.links = []
+			contractView.references = []
+			contractView.__baseRevision = 0
+			contractView.__rebaseline = true
+			contractView.isDirty = false
+			contractView.__updatePagesGui()
+		}
 		multiPageView.updatePages()
+		commandsTimer.restart()
+		contractView.__load()
 	}
 
 	onIsInternalChanged: {
@@ -457,10 +478,50 @@ ViewBase {
 				contractView.__changeNoticePending = false
 				PopupManager.addInfoMessage(qsTr("%1 changed the contract").arg(contractView.lastChangedBy), true)
 			}
-			contractView.contractsApiClient.fetchContract(contractView.tenantId, contractView.__currentId)
-			// The journal is of the organization, not of a member
-			if (!contractView.isMemberView)
-				contractView.contractsApiClient.fetchEvents(contractView.tenantId, contractView.__currentId)
+			var client = contractView.contractsApiClient
+			var tenantId = contractView.tenantId
+			var contractId = contractView.__currentId
+			var generation = ++contractView.__loadGeneration
+			var memberView = contractView.isMemberView
+			function stillCurrent() {
+				return contractView && generation === contractView.__loadGeneration && tenantId === contractView.tenantId
+					&& contractId === contractView.__currentId && client === contractView.contractsApiClient
+					&& memberView === contractView.isMemberView
+			}
+			client.fetchContract(tenantId, contractId, function(data, errorText) {
+				if (!stillCurrent())
+					return
+				if (!data || !data.contract) {
+					PopupManager.addErrorMessage(errorText || qsTr("Could not load contract"), true)
+					return
+				}
+				// A member waits for its own restricted result rather than reusing a management result.
+				if (data.contract.id !== contractId || (memberView && (data.privateInfo || data.contract.isReadOnly !== true)))
+					return
+				contractView.__applyContractRead(data.contract, memberView ? null : (data.privateInfo || null))
+			})
+			// The journal is of the organization, not of a member.
+			if (!memberView) {
+				client.fetchEvents(tenantId, contractId, function(data, errorText) {
+					if (stillCurrent() && data)
+						contractView.events = data.events || []
+				})
+			}
+		}
+	}
+
+	function __applyContractRead(received, privateData) {
+		// Edits stay while they can still be saved; state, parties and documents follow at once.
+		var keepsEdits = contractView.isDirty && !contractView.__replacesEdits && !received.signedAt && !received.cancelledAt
+		contractView.__replacesEdits = false
+		contractView.privateInfo = privateData
+		contractView.contract = received
+		if (!keepsEdits)
+			contractView.__fill()
+		else {
+			var page = multiPageView.getPageById("Members")
+			if (page && page.visible && contractView.canViewMembers)
+				page.updateGui()
 		}
 	}
 
@@ -1070,24 +1131,6 @@ ViewBase {
 	Connections {
 		target: contractView.contractsApiClient
 
-		function onContractReceived(contractId) {
-			if (contractId !== contractView.__currentId)
-				return
-			var received = contractView.contractsApiClient.contract
-			// The edits stay while they can still be saved; the state, the parties and the documents follow at once
-			var keepsEdits = contractView.isDirty && !contractView.__replacesEdits && received !== null && !received.signedAt && !received.cancelledAt
-			contractView.__replacesEdits = false
-			contractView.privateInfo = contractView.contractsApiClient.privateInfo
-			contractView.contract = received
-			if (!keepsEdits)
-				contractView.__fill()
-		}
-
-		function onEventsReceived(contractId) {
-			if (contractId === contractView.__currentId)
-				contractView.events = contractView.contractsApiClient.events
-		}
-
 		function onContractTypesReceived() {
 			var termsPage = multiPageView.getPageById("Terms")
 			if (termsPage)
@@ -1266,11 +1309,24 @@ ViewBase {
 		anchors.right: parent.right
 		anchors.bottom: parent.bottom
 
+		objectName: "contractPages"
 		panelWidth: Style.sizeHintXXS
 
 		function addPageOnce(pageId, name, pageComp, icon) {
 			if (multiPageView.getIndexById(pageId) < 0)
 				multiPageView.addPage(pageId, name, pageComp, icon)
+		}
+
+		function removeContractPage(pageId) {
+			var index = multiPageView.getIndexById(pageId)
+			if (index < 0)
+				return
+			var selected = multiPageView.currentIndex
+			if (selected === index)
+				multiPageView.activatePage(0)
+			multiPageView.removePage(pageId)
+			if (selected > index)
+				multiPageView.activatePage(selected - 1)
 		}
 
 		// A new contract has its terms only; the stored one has its permissions, documents and journal too.
@@ -1279,9 +1335,20 @@ ViewBase {
 			multiPageView.addPageOnce("Terms", qsTr("Terms"), termsPageComp, "Icons/Edit")
 			multiPageView.addPageOnce("Period", qsTr("Period"), periodPageComp, "Icons/Calendar")
 			multiPageView.addPageOnce("Parties", qsTr("Parties"), partiesPageComp, "Icons/Organizations")
+			if (!contractView.canViewMembers)
+				multiPageView.removeContractPage("Members")
+			if (contractView.contract === null || contractView.isMemberView) {
+				multiPageView.removeContractPage("SharedDocuments")
+				multiPageView.removeContractPage("Responsible")
+				multiPageView.removeContractPage("Journal")
+			}
+			if (contractView.contract === null) {
+				multiPageView.removeContractPage("Permissions")
+				multiPageView.removeContractPage("Documents")
+			}
 			if (contractView.isMemberView) {
-				multiPageView.removePage("Links")
-				multiPageView.removePage("References")
+				multiPageView.removeContractPage("Links")
+				multiPageView.removeContractPage("References")
 				// What the groups get, read only
 				if (contractView.contract !== null) {
 					multiPageView.addPageOnce("Permissions", qsTr("Permissions"), permissionsPageComp, "Icons/Key")
@@ -1312,6 +1379,8 @@ ViewBase {
 			// The groups of the organization share no documents with it
 			if (contractView.contract.isInternal !== true)
 				multiPageView.addPageOnce("SharedDocuments", qsTr("Shared documents"), sharedDocumentsPageComp, "Icons/Share")
+			else
+				multiPageView.removeContractPage("SharedDocuments")
 			multiPageView.addPageOnce("Responsible", qsTr("Responsible"), responsiblePageComp, "Icons/Assignment")
 			multiPageView.addPageOnce("Journal", qsTr("Journal"), journalPageComp, "Icons/History")
 		}

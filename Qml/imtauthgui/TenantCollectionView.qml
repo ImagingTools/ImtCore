@@ -100,6 +100,11 @@ RemoteCollectionView {
 			}
 			var objectId = restPath.length > 0 ? restPath[restPath.length - 1] : ""
 			if (restPath.length === 2 && restPath[0] !== tenantId) {
+				// Navigation history can replay these routes without passing through NotificationCenter.
+				if (!AuthorizationController.canSwitchTenantImplicitly(MainDocumentService.dirtyDocumentsExists())) {
+					PopupManager.addWarningMessage(qsTr("Save or close your edited documents before opening an item in another organization."), true)
+					return
+				}
 				container.switchToTenantAndNavigate(restPath[0], [matchedPath].concat(restPath), params, "")
 				return
 			}

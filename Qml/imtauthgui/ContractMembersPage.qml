@@ -20,12 +20,16 @@ Item {
 	// ContractView
 	property var editor: null
 
-	readonly property var __apiClient: membersPage.editor ? membersPage.editor.contractsApiClient : null
+	readonly property var apiClient: membersPage.editor ? membersPage.editor.contractsApiClient : null
 	readonly property var __contract: membersPage.editor ? membersPage.editor.contract : null
 	readonly property string contractKey: membersPage.__contract !== null ? (membersPage.__contract.id || "") : ""
+	readonly property string tenantKey: membersPage.editor ? membersPage.editor.tenantId : ""
+	readonly property bool canRead: !!membersPage.editor && membersPage.editor.canViewMembers === true
+	readonly property string scopeKey: membersPage.canRead && membersPage.tenantKey !== "" && membersPage.contractKey !== ""
+		? JSON.stringify([membersPage.tenantKey, membersPage.contractKey]) : ""
 	readonly property bool __isAcceptanceRequired: membersPage.__contract !== null && membersPage.__contract.personalAcceptanceRequired === true
 	readonly property bool __canRemind: membersPage.editor !== null && membersPage.editor.canEdit && membersPage.editor.isConcluded
-		&& membersPage.__isAcceptanceRequired && membersPage.__unansweredCount > 0
+		&& membersPage.canRead && membersPage.__isAcceptanceRequired && membersPage.__unansweredCount > 0
 
 	property var memberRows: []
 	property int __memberCount: 0
@@ -37,25 +41,73 @@ Item {
 	property bool __loading: false
 	property bool __refreshNeeded: false
 
+	property int __requestGeneration: 0
+
 	function updateGui() {
-		if (!membersPage.__apiClient || membersPage.contractKey === "")
+		if (!membersPage.apiClient || membersPage.scopeKey === "")
 			return
 		if (membersPage.__loading) {
 			membersPage.__refreshNeeded = true
 			return
 		}
 		membersPage.__loading = true
-		membersPage.__apiClient.fetchContractMembers(membersPage.editor.tenantId, membersPage.contractKey,
-				membersPage.__offset, membersPage.__pageSize)
+		var generation = ++membersPage.__requestGeneration
+		var scope = membersPage.scopeKey
+		var client = membersPage.apiClient
+		var offset = membersPage.__offset
+		client.fetchContractMembers(membersPage.tenantKey, membersPage.contractKey, offset, membersPage.__pageSize, function(data, errorText) {
+			if (!membersPage || generation !== membersPage.__requestGeneration || scope !== membersPage.scopeKey
+					|| client !== membersPage.apiClient)
+				return
+			membersPage.__loading = false
+			var refreshNeeded = membersPage.__refreshNeeded
+			membersPage.__refreshNeeded = false
+			if (data) {
+				membersPage.__memberCount = data.memberCount || 0
+				membersPage.__acceptedCount = data.acceptedCount || 0
+				membersPage.__unansweredCount = data.unansweredCount || 0
+				membersPage.memberRows = membersPage.__rowsOf(data.members || [])
+				if (offset > 0 && offset >= membersPage.__memberCount) {
+					membersPage.__offset = Math.floor(Math.max(0, membersPage.__memberCount - 1) / membersPage.__pageSize) * membersPage.__pageSize
+					refreshNeeded = true
+				}
+			} else {
+				membersPage.memberRows = []
+				membersPage.__memberCount = 0
+				membersPage.__acceptedCount = 0
+				membersPage.__unansweredCount = 0
+				if (errorText)
+					PopupManager.addErrorMessage(errorText, true)
+			}
+			if (refreshNeeded)
+				membersPage.updateGui()
+		})
 	}
 
-	onContractKeyChanged: {
+	function __resetRead() {
+		membersPage.__requestGeneration++
+		membersPage.__loading = false
+		membersPage.__refreshNeeded = false
 		membersPage.__offset = 0
 		membersPage.memberRows = []
 		membersPage.__memberCount = 0
 		membersPage.__acceptedCount = 0
 		membersPage.__unansweredCount = 0
 	}
+
+	function __updateIfVisible() {
+		if (membersPage.visible)
+			membersPage.updateGui()
+	}
+
+	function __resetScope() {
+		membersPage.__resetRead()
+		// The client and the scope can change in the same round of bindings.
+		Qt.callLater(membersPage.__updateIfVisible)
+	}
+
+	onScopeKeyChanged: membersPage.__resetScope()
+	onApiClientChanged: membersPage.__resetScope()
 
 	function __rowsOf(members) {
 		var rows = []
@@ -69,39 +121,6 @@ Item {
 					   "comment": member.comment || ""})
 		}
 		return rows
-	}
-
-	Connections {
-		target: membersPage.__apiClient
-
-		function onContractMembersReceived(contractId) {
-			membersPage.__loading = false
-			if (contractId === membersPage.contractKey) {
-				membersPage.__memberCount = membersPage.__apiClient.contractMemberCount
-				membersPage.__acceptedCount = membersPage.__apiClient.contractMembersAcceptedCount
-				membersPage.__unansweredCount = membersPage.__apiClient.contractMembersUnansweredCount
-				membersPage.memberRows = membersPage.__rowsOf(membersPage.__apiClient.contractMembers || [])
-				if (membersPage.__offset > 0 && membersPage.__offset >= membersPage.__memberCount) {
-					membersPage.__offset = Math.floor(Math.max(0, membersPage.__memberCount - 1) / membersPage.__pageSize) * membersPage.__pageSize
-					membersPage.__refreshNeeded = true
-				}
-			}
-			if (membersPage.__refreshNeeded) {
-				membersPage.__refreshNeeded = false
-				membersPage.updateGui()
-			}
-		}
-
-		function onContractMembersFailed(contractId) {
-			membersPage.__loading = false
-			membersPage.__refreshNeeded = false
-		}
-
-		// A reminder or an answer changes the contract: the answers are read again
-		function onContractReceived(contractId) {
-			if (membersPage.visible && contractId === membersPage.contractKey)
-				membersPage.updateGui()
-		}
 	}
 
 	onVisibleChanged: {

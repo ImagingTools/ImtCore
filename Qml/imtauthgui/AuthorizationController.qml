@@ -38,6 +38,12 @@ QtObject {
 	signal tenantSelectionFailed(string error);
 	// Allows document views that do not register a global service to veto an implicit switch.
 	signal checkImplicitTenantSwitch(var request);
+
+	function canSwitchTenantImplicitly(hasUnsavedDocuments){
+		var request = {"blocked": hasUnsavedDocuments === true}
+		root.checkImplicitTenantSwitch(request)
+		return !request.blocked
+	}
 	signal changePasswordSuccessfully();
 	signal changePasswordFailed(string message, var violatedRules);
 	signal registerSuccessfully();

@@ -249,13 +249,9 @@ QtObject {
 		// its pages open the object
 		var tenantId = NotificationTypeRegistry.getArgumentObjectId(item, "organization")
 		var switchesTenant = route !== "" && tenantId !== "" && tenantId !== AuthorizationController.getTenantId()
-		if (switchesTenant){
-			var request = {"blocked": MainDocumentService.dirtyDocumentsExists()}
-			AuthorizationController.checkImplicitTenantSwitch(request)
-			if (request.blocked){
-				PopupManager.addWarningMessage(qsTr("Save or close your edited documents before opening a notification in another organization."), true)
-				return
-			}
+		if (switchesTenant && !AuthorizationController.canSwitchTenantImplicitly(MainDocumentService.dirtyDocumentsExists())){
+			PopupManager.addWarningMessage(qsTr("Save or close your edited documents before opening a notification in another organization."), true)
+			return
 		}
 
 		root.markRead(item.id)
