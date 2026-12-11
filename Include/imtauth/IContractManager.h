@@ -177,6 +177,7 @@ public:
 		became bound by them and did not answer, e.g. after the group was put into another one.
 	*/
 	virtual bool OfferTermsOfGroup(const QByteArray& groupId) = 0;
+	virtual void NotifyContractAudienceChanged(const QByteArray& tenantId = QByteArray()) = 0;
 
 	/**
 		The party leaves the contract after the notice period, or at once when it gives the breach as the reason.

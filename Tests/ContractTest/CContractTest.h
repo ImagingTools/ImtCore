@@ -31,6 +31,7 @@ private slots:
 	// Internal contracts with the groups of an organization
 	void testMemberPermissions_data();
 	void testMemberPermissions();
+	void testMemberPermissions_OnlyReadRequiredAnswers();
 	void testGroupPermissionTimeWindows();
 	void testGroupOfferRetirement();
 	void testInternalContract_PartiesOfTheOrganizationOnly();

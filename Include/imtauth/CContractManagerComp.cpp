@@ -1268,6 +1268,12 @@ bool CContractManagerComp::OfferTermsOfGroup(const QByteArray& groupId)
 }
 
 
+void CContractManagerComp::NotifyContractAudienceChanged(const QByteArray& tenantId)
+{
+	TenantEvent::Publish(this, {{TenantEvent::s_type, TenantEvent::s_contractAudienceChanged}, {TenantEvent::s_tenantId, tenantId}});
+}
+
+
 bool CContractManagerComp::GiveNotice(const ContractActor& actor, const QByteArray& contractId, const QString& reason, bool isImmediate, QString& errorMessage)
 {
 	return ChangeContract(actor, contractId, [&](IContractInfo& contract, ChangeRecord& record, QString& error){

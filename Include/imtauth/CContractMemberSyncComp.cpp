@@ -2,6 +2,8 @@
 #include <imtauth/CContractMemberSyncComp.h>
 
 
+#include <QtCore/QMutexLocker>
+
 // ImtCore includes
 #include <imtauth/TenantEvents.h>
 #include <imtbase/ICollectionInfo.h>
@@ -31,11 +33,15 @@ void CContractMemberSyncComp::OnComponentCreated()
 	if (m_membershipManagerModelCompPtr.IsValid()){
 		BaseClass2::RegisterModel(m_membershipManagerModelCompPtr.GetPtr(), MI_MEMBERSHIPS);
 	}
+
+	QObject::connect(&m_retryTimer, &QTimer::timeout, &m_retryTimer, [this](){ RetryPendingOffers(); });
+	m_retryTimer.start(5000);
 }
 
 
 void CContractMemberSyncComp::OnComponentDestroyed()
 {
+	m_retryTimer.stop();
 	BaseClass2::UnregisterAllModels();
 
 	BaseClass::OnComponentDestroyed();
@@ -48,8 +54,12 @@ void CContractMemberSyncComp::OnModelChanged(int modelId, const istd::IChangeabl
 {
 	if (modelId == MI_MEMBERSHIPS){
 		for (const QVariantMap& event : TenantEvent::GetEvents(changeSet)){
-			if (event.value(TenantEvent::s_type).toString() == TenantEvent::s_membershipAdded){
-				m_contractManagerCompPtr->OfferTermsToMember(event.value(TenantEvent::s_userId).toByteArray());
+			const QString type = event.value(TenantEvent::s_type).toString();
+			if (type == TenantEvent::s_membershipAdded){
+				OfferWithRetry(MI_USERS, event.value(TenantEvent::s_userId).toByteArray());
+			}
+			else if (type == TenantEvent::s_membershipRemoved){
+				m_contractManagerCompPtr->NotifyContractAudienceChanged(event.value(TenantEvent::s_tenantId).toByteArray());
 			}
 		}
 
@@ -57,15 +67,46 @@ void CContractMemberSyncComp::OnModelChanged(int modelId, const istd::IChangeabl
 	}
 
 	const QByteArray elementId = GetChangedElementId(changeSet);
-	if (elementId.isEmpty()){
+	if (!elementId.isEmpty()){
+		OfferWithRetry(static_cast<ModelId>(modelId), elementId);
+	}
+	if (!elementId.isEmpty() || changeSet.Contains(imtbase::ICollectionInfo::CF_REMOVED)){
+		m_contractManagerCompPtr->NotifyContractAudienceChanged();
+	}
+}
+
+
+// private methods
+
+void CContractMemberSyncComp::OfferWithRetry(ModelId modelId, const QByteArray& id)
+{
+	if (id.isEmpty()){
 		return;
 	}
 
-	const bool isRead = (modelId == MI_USERS)
-				? m_contractManagerCompPtr->OfferTermsToMember(elementId)
-				: m_contractManagerCompPtr->OfferTermsOfGroup(elementId);
+	const bool isRead = modelId == MI_USERS ? m_contractManagerCompPtr->OfferTermsToMember(id) : m_contractManagerCompPtr->OfferTermsOfGroup(id);
 	if (!isRead){
-		SendWarningMessage(0, QStringLiteral("The contracts bound by '%1' could not be read completely: some users are not asked to answer").arg(QString::fromUtf8(elementId)), "CContractMemberSyncComp");
+		QMutexLocker locker(&m_retryMutex);
+		QSet<QByteArray>& pending = modelId == MI_USERS ? m_pendingUsers : m_pendingGroups;
+		pending.insert(id);
+	}
+}
+
+
+void CContractMemberSyncComp::RetryPendingOffers()
+{
+	QSet<QByteArray> users;
+	QSet<QByteArray> groups;
+	{
+		QMutexLocker locker(&m_retryMutex);
+		users.swap(m_pendingUsers);
+		groups.swap(m_pendingGroups);
+	}
+	for (const QByteArray& userId : users){
+		OfferWithRetry(MI_USERS, userId);
+	}
+	for (const QByteArray& groupId : groups){
+		OfferWithRetry(MI_GROUPS, groupId);
 	}
 }
 

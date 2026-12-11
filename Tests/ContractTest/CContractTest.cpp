@@ -21,6 +21,8 @@
 // ImtCore includes
 #include <imtauth/CContractEventInfo.h>
 #include <imtauth/CContractInfo.h>
+#include <imtauth/CContractManagerComp.h>
+#include <imtauth/CContractMemberAcceptance.h>
 #include <imtauth/CContractTypeInfo.h>
 #include <imtauth/CPartyRoleInfo.h>
 #include <imtauth/ContractState.h>
@@ -514,6 +516,65 @@ void CContractTest::testMemberPermissions()
 
 	QCOMPARE(imtauth::GetMemberPermissions(previous, {userGroup}, imtauth::CMA_ACCEPTED, Day(now)), previousPermissions);
 	QCOMPARE(imtauth::GetMemberPermissions(contract, {userGroup}, imtauth::ContractMemberAnswer(answer), Day(now)), permissions);
+}
+
+
+void CContractTest::testMemberPermissions_OnlyReadRequiredAnswers()
+{
+	class TestContractProvider: public imtauth::CContractManagerComp
+	{
+	public:
+		imtauth::IContractMemberAcceptanceUniquePtr GetMemberAcceptance(
+					const QByteArray& contractId, const QByteArray& userId, bool* isReadPtr) const override
+		{
+			++readCount;
+			*isReadPtr = isStoreAvailable;
+			if (!isStoreAvailable || answer == imtauth::CMA_PENDING){
+				return nullptr;
+			}
+
+			imtauth::IContractMemberAcceptanceUniquePtr acceptancePtr(new imtauth::CContractMemberAcceptance);
+			acceptancePtr->SetContractId(contractId);
+			acceptancePtr->SetUserId(userId);
+			acceptancePtr->SetAccepted(answer == imtauth::CMA_ACCEPTED);
+
+			return acceptancePtr;
+		}
+
+		mutable int readCount = 0;
+		bool isStoreAvailable = false;
+		imtauth::ContractMemberAnswer answer = imtauth::CMA_PENDING;
+	};
+
+	TestContractProvider provider;
+	imtauth::CContractInfo contract;
+	FillInternalContract(contract, "contract", {"A", "B"}, 0, 0);
+	const QSet<QByteArray> groups{"G1"};
+	QByteArrayList permissions;
+
+	contract.SetPersonalAcceptanceRequired(false);
+	QVERIFY(imtauth::ReadMemberPermissions(provider, contract, "member", groups, Day(1), permissions));
+	QCOMPARE(permissions, (QByteArrayList{"A", "B"}));
+	QCOMPARE(provider.readCount, 0);
+
+	contract.SetPersonalAcceptanceRequired(true);
+	QVERIFY(!imtauth::ReadMemberPermissions(provider, contract, "member", groups, Day(1), permissions));
+	QVERIFY(permissions.isEmpty());
+	QCOMPARE(provider.readCount, 1);
+
+	provider.isStoreAvailable = true;
+	QVERIFY(imtauth::ReadMemberPermissions(provider, contract, "member", groups, Day(1), permissions));
+	QVERIFY(permissions.isEmpty());
+	QCOMPARE(provider.readCount, 2);
+
+	provider.answer = imtauth::CMA_ACCEPTED;
+	QVERIFY(imtauth::ReadMemberPermissions(provider, contract, "member", groups, Day(1), permissions));
+	QCOMPARE(permissions, (QByteArrayList{"A", "B"}));
+
+	provider.answer = imtauth::CMA_DECLINED;
+	QVERIFY(imtauth::ReadMemberPermissions(provider, contract, "member", groups, Day(1), permissions));
+	QVERIFY(permissions.isEmpty());
+	QCOMPARE(provider.readCount, 4);
 }
 
 

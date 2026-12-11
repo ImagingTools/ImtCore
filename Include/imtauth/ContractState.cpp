@@ -393,6 +393,27 @@ bool ReadMemberAnswer(const IContractProvider& provider, const QByteArray& contr
 }
 
 
+bool ReadMemberPermissions(
+			const IContractProvider& provider,
+			const IContractInfo& contract,
+			const QByteArray& userId,
+			const QSet<QByteArray>& userGroupIds,
+			const QDateTime& now,
+			QByteArrayList& permissionIds)
+{
+	ContractMemberAnswer answer = CMA_PENDING;
+	if (contract.IsPersonalAcceptanceRequired() && !ReadMemberAnswer(provider, contract.GetContractId(), userId, answer)){
+		permissionIds.clear();
+
+		return false;
+	}
+
+	permissionIds = GetMemberPermissions(contract, userGroupIds, answer, now);
+
+	return true;
+}
+
+
 bool IsTermsAttachment(const IContractInfo& contract, const IContractInfo::Attachment& attachment)
 {
 	const QDateTime signedAt = contract.GetSignedAt();

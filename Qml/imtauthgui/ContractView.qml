@@ -991,9 +991,79 @@ ViewBase {
 		contractView.contractsApiClient.addAttachment(contractView.tenantId, contractView.__currentId, fileName, mimeType, data, replacesId || "", isInternal)
 	}
 
+	// A save prompt belongs to the card, contract and access context that requested its data.
+	readonly property string attachmentScopeKey: JSON.stringify([contractView.tenantId, contractView.__currentId,
+		contractView.isMemberView, contractView.contract ? contractView.contract.isReadOnly === true : null,
+		AuthorizationController.getTenantId(), AuthorizationController.getUserId(),
+		AuthorizationController.productId, AuthorizationController.administeredProductId])
+	property int __attachmentGeneration: 0
+	property var __attachmentExportDialog: null
+
+	onAttachmentScopeKeyChanged: contractView.__invalidateAttachmentDownload()
+	onContractsApiClientChanged: contractView.__invalidateAttachmentDownload()
+	onStateManagerChanged: contractView.__invalidateAttachmentDownload()
+	onVisibleChanged: {
+		if (!contractView.visible)
+			contractView.__invalidateAttachmentDownload()
+	}
+
+	Connections {
+		target: AuthorizationController
+
+		function onAccessChanged() { contractView.__invalidateAttachmentDownload() }
+	}
+
+	function __invalidateAttachmentDownload() {
+		contractView.__attachmentGeneration++
+		var dialog = contractView.__attachmentExportDialog
+		if (dialog) {
+			contractView.__attachmentExportDialog = null
+			dialog.dataStr = ""
+			dialog.close()
+			dialog.destroy()
+		}
+	}
+
+	function __finishAttachmentExport(dialog) {
+		if (contractView.__attachmentExportDialog === dialog) {
+			contractView.__attachmentExportDialog = null
+			dialog.destroy()
+		}
+	}
+
+	function __hasAttachment(attachmentId) {
+		return attachmentId !== "" && contractView.attachments().some(function(attachment) {
+			return attachment.attachmentId === attachmentId && (!contractView.isMemberView || attachment.isInternal !== true)
+		})
+	}
+
 	function downloadDocument(attachmentId) {
-		if (contractView.contractsApiClient)
-			contractView.contractsApiClient.fetchAttachment(contractView.tenantId, contractView.__currentId, attachmentId)
+		var client = contractView.contractsApiClient
+		if (!client || !contractView.visible || contractView.isNew || !contractView.__hasAttachment(attachmentId))
+			return
+		// A second click in this card replaces its first pending request, not another card's.
+		contractView.__invalidateAttachmentDownload()
+		var generation = contractView.__attachmentGeneration
+		var scope = contractView.attachmentScopeKey
+		client.fetchAttachment(contractView.tenantId, contractView.__currentId, attachmentId, function(payload, errorText) {
+			if (!contractView || !contractView.visible || generation !== contractView.__attachmentGeneration
+					|| scope !== contractView.attachmentScopeKey || client !== contractView.contractsApiClient
+					|| !contractView.__hasAttachment(attachmentId))
+				return
+			if (!payload || !payload.fileName || typeof payload.data !== "string") {
+				PopupManager.addErrorMessage(errorText || qsTr("Could not load attachment"), true)
+				return
+			}
+			var fileName = payload.fileName
+			var extension = fileName.lastIndexOf(".") >= 0 ? fileName.substring(fileName.lastIndexOf(".") + 1) : "bin"
+			var dialog = contractView.__attachmentExportDialogComp.createObject(contractView, {"dataStr": payload.data,
+				"fileExt": extension, "currentFile": fileName, "nameFilters": [qsTr("Document") + " (*." + extension + ")"],
+				"mimeTypes": [payload.mimeType || ""]})
+			if (dialog) {
+				contractView.__attachmentExportDialog = dialog
+				dialog.open()
+			}
+		})
 	}
 
 	// --- The steps ---
@@ -1174,13 +1244,6 @@ ViewBase {
 			contractView.__load()
 		}
 
-		function onAttachmentReceived(attachmentId, fileName, mimeType, data) {
-			var extension = fileName.lastIndexOf(".") >= 0 ? fileName.substring(fileName.lastIndexOf(".") + 1) : "bin"
-			var dialog = exportDialogComp.createObject(contractView, {"dataStr": data, "fileExt": extension,
-															 "currentFile": fileName, "nameFilters": [qsTr("Document") + " (*." + extension + ")"],
-															 "mimeTypes": [mimeType]})
-			dialog.open()
-		}
 	}
 
 	// --- The state and what to do next ---
@@ -1768,20 +1831,13 @@ ViewBase {
 		}
 	}
 
-	Component {
-		id: exportDialogComp
-
+	property Component __attachmentExportDialogComp: Component {
 		FileExportDialog {
 			id: exportDialog
 			title: qsTr("Save document")
 
-			onAccepted: {
-				exportDialog.destroy()
-			}
-
-			onRejected: {
-				exportDialog.destroy()
-			}
+			onAccepted: contractView.__finishAttachmentExport(exportDialog)
+			onRejected: contractView.__finishAttachmentExport(exportDialog)
 		}
 	}
 }

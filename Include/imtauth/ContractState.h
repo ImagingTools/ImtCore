@@ -127,6 +127,18 @@ QByteArrayList GetMemberPermissions(
 bool ReadMemberAnswer(const IContractProvider& provider, const QByteArray& contractId, const QByteArray& userId, ContractMemberAnswer& answer);
 
 /**
+	Read the current group permissions, checking the answer only when personal acceptance is required.
+	\return False with no permissions when a required answer could not be read.
+*/
+bool ReadMemberPermissions(
+			const IContractProvider& provider,
+			const IContractInfo& contract,
+			const QByteArray& userId,
+			const QSet<QByteArray>& userGroupIds,
+			const QDateTime& now,
+			QByteArrayList& permissionIds);
+
+/**
 	A file attached before the contract was concluded: a part of the terms the parties sign.
 */
 bool IsTermsAttachment(const IContractInfo& contract, const IContractInfo::Attachment& attachment);

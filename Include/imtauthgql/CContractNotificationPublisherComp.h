@@ -2,6 +2,7 @@
 #pragma once
 
 
+#include <QtCore/QMutex>
 #include <QtCore/QSet>
 #include <QtCore/QTimer>
 
@@ -70,7 +71,14 @@ private:
 	/**
 		Ask the users of the groups of an internal contract to answer it, or withdraw the question from a user who answered.
 	*/
-	void NotifyMembers(const QVariantMap& event, const imtauth::IContractInfo& contract) const;
+	struct PendingMemberEvent
+	{
+		QVariantMap event;
+		imtnotify::ObjectLinkInfo actor;
+	};
+	bool NotifyMembers(PendingMemberEvent& pending) const;
+	void RetryAndReconcileOffers();
+	bool ReconcileOfferAudience(const QSet<QByteArray>& tenantIds) const;
 	void WithdrawEndedOffers();
 	QString FindTenantName(const QByteArray& tenantId) const;
 	QString GetPushCommandId() const;
@@ -84,6 +92,12 @@ private:
 	I_REF(imtbase::IObjectCollection, m_userCollectionCompPtr);
 
 	QTimer m_offersCleanupTimer;
+	QTimer m_offerRetryTimer;
+	QMutex m_pendingMutex;
+	mutable QMutex m_offerDeliveryMutex;
+	QList<PendingMemberEvent> m_pendingMemberEvents;
+	// An empty tenant id requests a sweep of all tenants, for group and user collection changes.
+	QSet<QByteArray> m_pendingAudienceChanges;
 	QSet<QByteArray> m_retiredOfferContracts;
 };
 

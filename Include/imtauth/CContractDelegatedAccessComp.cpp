@@ -253,14 +253,13 @@ bool CContractDelegatedAccessComp::CollectMemberPermissions(
 			continue;
 		}
 
-		ContractMemberAnswer answer = CMA_PENDING;
-		if (!ReadMemberAnswer(*m_contractProviderCompPtr, contractPtr->GetContractId(), userId, answer)){
+		QByteArrayList contractPermissionIds;
+		if (!ReadMemberPermissions(*m_contractProviderCompPtr, *contractPtr, userId, groupIds, now, contractPermissionIds)){
 			isRead = false;
 
 			continue;
 		}
 
-		const QByteArrayList contractPermissionIds = GetMemberPermissions(*contractPtr, groupIds, answer, now);
 		if (contractPermissionIds.isEmpty()){
 			continue;
 		}

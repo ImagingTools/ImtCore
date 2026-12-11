@@ -29,7 +29,6 @@ QtObject {
 	// A command on a contract succeeded: its name is the one of the API, e.g. "SubmitContract"
 	signal commandSucceeded(string command, string contractId, int revision)
 	signal commandFailed(string command, string errorMessage)
-	signal attachmentReceived(string attachmentId, string fileName, string mimeType, string data)
 	// A contract the organization takes part in changed, whoever changed it
 	// A contract changed; the user who changed it, empty when unknown
 	signal contractNotified(string contractId, string tenantId, string sourceUserId, string sourceUserName)
@@ -123,7 +122,7 @@ QtObject {
 
 	// The data is the Base64 of the file
 	function addAttachment(tenantId, contractId, fileName, mimeType, data, replacesAttachmentId, isInternal) {}
-	function fetchAttachment(tenantId, contractId, attachmentId) {}
+	function fetchAttachment(tenantId, contractId, attachmentId, callback) { callback(null, qsTr("Could not load attachment")) }
 
 	// Supply only the fields to change: internalNumber, responsibleUserId, notes, reminderDays.
 	function setPrivateInfo(tenantId, contractId, info) {}

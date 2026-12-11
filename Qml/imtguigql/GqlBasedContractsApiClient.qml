@@ -165,10 +165,10 @@ ContractsApiClient {
 						"replacesAttachmentId": replacesAttachmentId || "", "isInternal": isInternal === true})
 	}
 
-	function fetchAttachment(tenantId, contractId, attachmentId) {
-		root.__pendingAttachmentId = attachmentId
-		root.__send(root.__getAttachmentRequest, root.__getAttachmentInputComp,
-					{"tenantId": tenantId, "contractId": contractId, "attachmentId": attachmentId})
+	function fetchAttachment(tenantId, contractId, attachmentId, callback) {
+		var sender = root.__createReadRequest(ImtauthContractsSdlCommandIds.s_getContractAttachment, callback, qsTr("Could not load attachment"))
+		if (sender)
+			root.__send(sender, root.__getAttachmentInputComp, {"tenantId": tenantId, "contractId": contractId, "attachmentId": attachmentId})
 	}
 
 	function setPrivateInfo(tenantId, contractId, info) {
@@ -303,7 +303,6 @@ ContractsApiClient {
 	property string __runningCommand: ""
 	property string __runningKind: ""
 	property string __lastCommandError: ""
-	property string __pendingAttachmentId: ""
 
 	function __enqueue(command, kind, inputComp, values) {
 		root.__queueCommand({"command": command, "kind": kind, "input": root.__createInput(inputComp, values)})
@@ -467,23 +466,6 @@ ContractsApiClient {
 			}
 			root.memberContracts = data.contracts || []
 			root.memberContractsReceived()
-		}
-
-		function onError(message, type) {
-			root.__readFailed(message)
-		}
-	}
-
-	property GqlSdlRequestSender __getAttachmentRequest: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		gqlCommandId: ImtauthContractsSdlCommandIds.s_getContractAttachment
-
-		function onResult(data) {
-			if (!data || (data.errorMessage && data.errorMessage !== "")) {
-				root.__readFailed(data ? data.errorMessage : qsTr("The server returned no data. Please try again."))
-				return
-			}
-			root.attachmentReceived(root.__pendingAttachmentId, data.fileName || "", data.mimeType || "", data.data || "")
 		}
 
 		function onError(message, type) {

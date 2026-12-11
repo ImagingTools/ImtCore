@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
 #include <imtauthgql/CContractNotificationPublisherComp.h>
+#include <imtauthgql/GroupContractOfferDelivery.h>
+
+#include <QtCore/QMutexLocker>
 
 
 // Qt includes
@@ -87,12 +90,16 @@ void CContractNotificationPublisherComp::OnComponentCreated()
 			WithdrawEndedOffers();
 		});
 		m_offersCleanupTimer.start(60 * 1000);
+		m_pendingAudienceChanges.insert(QByteArray());
+		QObject::connect(&m_offerRetryTimer, &QTimer::timeout, &m_offerRetryTimer, [this](){ RetryAndReconcileOffers(); });
+		m_offerRetryTimer.start(1000);
 	}
 }
 
 
 void CContractNotificationPublisherComp::OnComponentDestroyed()
 {
+	m_offerRetryTimer.stop();
 	m_offersCleanupTimer.stop();
 	BaseClass2::UnregisterAllModels();
 
@@ -105,6 +112,16 @@ void CContractNotificationPublisherComp::OnComponentDestroyed()
 void CContractNotificationPublisherComp::OnModelChanged(int /*modelId*/, const istd::IChangeable::ChangeSet& changeSet)
 {
 	for (const QVariantMap& event : imtauth::TenantEvent::GetEvents(changeSet)){
+		const QString type = event.value(imtauth::TenantEvent::s_type).toString();
+		if (type == imtauth::TenantEvent::s_contractAudienceChanged){
+			if (m_notificationSenderCompPtr.IsValid()){
+				QMutexLocker locker(&m_pendingMutex);
+				m_pendingAudienceChanges.insert(event.value(imtauth::TenantEvent::s_tenantId).toByteArray());
+			}
+
+			continue;
+		}
+
 		const QByteArray productId = event.value(imtauth::TenantEvent::s_productId).toByteArray();
 		const QByteArray contractId = event.value(imtauth::TenantEvent::s_contractId).toByteArray();
 		if (contractId.isEmpty()){
@@ -134,16 +151,19 @@ void CContractNotificationPublisherComp::OnModelChanged(int /*modelId*/, const i
 			continue;
 		}
 
-		imtauth::IContractInfoUniquePtr contractPtr = m_contractProviderCompPtr->GetContract(contractId);
-		if (!contractPtr.IsValid()){
-			SendErrorMessage(0, QStringLiteral("The contract '%1' could not be read: its parties are not told").arg(QString::fromUtf8(contractId)), "CContractNotificationPublisherComp");
+		if (type == imtauth::TenantEvent::s_contractTermsOffered || type == imtauth::TenantEvent::s_contractTermsAnswered){
+			PendingMemberEvent pending{event, TenantNotification::RequestUserLink(m_userCollectionCompPtr.GetPtr())};
+			if (!NotifyMembers(pending)){
+				QMutexLocker locker(&m_pendingMutex);
+				m_pendingMemberEvents.append(std::move(pending));
+			}
 
 			continue;
 		}
 
-		const QString type = event.value(imtauth::TenantEvent::s_type).toString();
-		if (type == imtauth::TenantEvent::s_contractTermsOffered || type == imtauth::TenantEvent::s_contractTermsAnswered){
-			NotifyMembers(event, *contractPtr);
+		imtauth::IContractInfoUniquePtr contractPtr = m_contractProviderCompPtr->GetContract(contractId);
+		if (!contractPtr.IsValid()){
+			SendErrorMessage(0, QStringLiteral("The contract '%1' could not be read: its parties are not told").arg(QString::fromUtf8(contractId)), "CContractNotificationPublisherComp");
 
 			continue;
 		}
@@ -304,34 +324,49 @@ void CContractNotificationPublisherComp::Execute(const ContractNotificationPlan:
 }
 
 
-void CContractNotificationPublisherComp::NotifyMembers(const QVariantMap& event, const imtauth::IContractInfo& contract) const
+bool CContractNotificationPublisherComp::NotifyMembers(PendingMemberEvent& pending) const
 {
 	namespace tn = TenantNotification;
+	QMutexLocker deliveryLocker(&m_offerDeliveryMutex);
 
-	const QByteArray tenantId = contract.GetInitiatorTenantId();
-	if (tenantId.isEmpty()){
-		return;
+	QVariantMap& event = pending.event;
+	const QByteArray contractId = event.value(imtauth::TenantEvent::s_contractId).toByteArray();
+	const QByteArray productId = event.value(imtauth::TenantEvent::s_productId).toByteArray();
+	imtauth::IContractInfoUniquePtr contractPtr = m_contractProviderCompPtr->GetContract(contractId);
+	if (!contractPtr.IsValid()){
+		return false;
 	}
 
-	const QByteArray groupKey = TermsOfferKey(contract.GetContractId());
+	const imtauth::IContractInfo& contract = *contractPtr;
+	const QByteArray tenantId = contract.GetInitiatorTenantId();
+	if (tenantId.isEmpty() || productId.isEmpty() || productId != contract.GetProductId()
+				|| !imtauth::IsInternalContract(contract) || !contract.IsPersonalAcceptanceRequired()){
+		return true;
+	}
+
+	const QByteArray groupKey = TermsOfferKey(contractId);
 	imtnotify::INotificationSender::Audience audience;
-	audience.productId = contract.GetProductId();
+	audience.productId = productId;
 	audience.tenantId = tenantId;
 
 	if (event.value(imtauth::TenantEvent::s_type).toString() == imtauth::TenantEvent::s_contractTermsAnswered){
 		const QByteArray userId = event.value(imtauth::TenantEvent::s_userId).toByteArray();
-		if (!userId.isEmpty()){
-			audience.userIds = {userId};
-			m_notificationSenderCompPtr->Withdraw(audience, groupKey);
-			// Also remove notifications using the older per-user key within this inbox.
-			m_notificationSenderCompPtr->Withdraw(audience, groupKey + ':' + userId);
+		if (userId.isEmpty()){
+			return true;
 		}
 
-		return;
+		audience.userIds = {userId};
+		return m_notificationSenderCompPtr->Withdraw(audience, groupKey)
+					&& m_notificationSenderCompPtr->Withdraw(audience, groupKey + ':' + userId);
+	}
+
+	const auto state = imtauth::ComputeContractState(contract, QDateTime::currentDateTimeUtc()).state;
+	if (state != imtauth::CS_SIGNED && state != imtauth::CS_ACTIVE){
+		return true;
 	}
 
 	imtnotify::ObjectLinkInfo subject;
-	subject.id = contract.GetContractId();
+	subject.id = contractId;
 	subject.typeId = QByteArrayLiteral("TenantContract");
 	subject.name = contract.GetNumber().isEmpty() ? contract.GetName() : contract.GetNumber() + QStringLiteral(" ") + contract.GetName();
 
@@ -340,23 +375,37 @@ void CContractNotificationPublisherComp::NotifyMembers(const QVariantMap& event,
 	arguments.append(imtnotify::NotificationArgument::Object(QByteArrayLiteral("partner"), organization));
 	arguments.append(imtnotify::NotificationArgument::Object(QByteArrayLiteral("organization"), organization));
 
-	// A user is asked once, only in the organization's inbox; a reminder replaces the offer.
-	const QSet<QByteArray> memberIds = GroupMemberRecipients(contract.GetContractId());
 	const bool isRepeated = event.value(imtauth::TenantEvent::s_isRepeated).toBool();
-	const imtnotify::ObjectLinkInfo actor = tn::RequestUserLink(m_userCollectionCompPtr.GetPtr());
-	for (const QString& userIdText : event.value(imtauth::TenantEvent::s_userIds).toStringList()){
-		const QByteArray userId = userIdText.toUtf8();
-		if (!memberIds.contains(userId)){
-			continue;
+	QStringList recipients = event.value(imtauth::TenantEvent::s_userIds).toStringList();
+	const bool complete = RetryGroupContractOfferRecipients(recipients, [&](QSet<QByteArray>& memberIds){
+		imtauth::ContractMembers members;
+		if (!m_contractProviderCompPtr->GetContractMembers(contractId, members)){
+			return false;
+		}
+
+		for (const imtauth::ContractMember& member : members){
+			memberIds.insert(member.userId);
+		}
+
+		return true;
+	}, [&](const QByteArray& userId){
+		imtauth::ContractMemberAnswer answer = imtauth::CMA_PENDING;
+		if (!imtauth::ReadMemberAnswer(*m_contractProviderCompPtr, contractId, userId, answer)){
+			return false;
+		}
+		if (answer != imtauth::CMA_PENDING){
+			return true;
 		}
 
 		if (isRepeated){
 			audience.userIds = {userId};
-			m_notificationSenderCompPtr->Withdraw(audience, groupKey);
-			m_notificationSenderCompPtr->Withdraw(audience, groupKey + ':' + userId);
+			if (!m_notificationSenderCompPtr->Withdraw(audience, groupKey)
+						|| !m_notificationSenderCompPtr->Withdraw(audience, groupKey + ':' + userId)){
+				return false;
+			}
 		}
 
-		tn::Send(
+		return tn::Send(
 					m_notificationSenderCompPtr.GetPtr(),
 					userId,
 					tenantId,
@@ -365,11 +414,82 @@ void CContractNotificationPublisherComp::NotifyMembers(const QVariantMap& event,
 					groupKey,
 					istd::IInformationProvider::IC_INFO,
 					// Signing for the organization does not count as the signer's personal answer.
-					userId == actor.id ? imtnotify::ObjectLinkInfo{} : actor,
+					userId == pending.actor.id ? imtnotify::ObjectLinkInfo{} : pending.actor,
 					arguments,
-					contract.GetProductId(),
+					productId,
 					groupKey);
+	});
+	event.insert(imtauth::TenantEvent::s_userIds, recipients);
+
+	return complete;
+}
+
+
+void CContractNotificationPublisherComp::RetryAndReconcileOffers()
+{
+	QList<PendingMemberEvent> events;
+	QSet<QByteArray> tenantIds;
+	{
+		QMutexLocker locker(&m_pendingMutex);
+		events.swap(m_pendingMemberEvents);
+		tenantIds.swap(m_pendingAudienceChanges);
 	}
+
+	QList<PendingMemberEvent> failed;
+	for (PendingMemberEvent& event : events){
+		if (!NotifyMembers(event)){
+			failed.append(std::move(event));
+		}
+	}
+
+	if (!tenantIds.isEmpty() && ReconcileOfferAudience(tenantIds)){
+		tenantIds.clear();
+	}
+	if (!failed.isEmpty() || !tenantIds.isEmpty()){
+		QMutexLocker locker(&m_pendingMutex);
+		m_pendingMemberEvents.append(failed);
+		m_pendingAudienceChanges.unite(tenantIds);
+	}
+}
+
+
+bool CContractNotificationPublisherComp::ReconcileOfferAudience(const QSet<QByteArray>& tenantIds) const
+{
+	QMutexLocker deliveryLocker(&m_offerDeliveryMutex);
+	bool complete = true;
+	const imtauth::ContractInfoList contracts = m_contractProviderCompPtr->GetOpenContracts(&complete);
+	const bool all = tenantIds.contains(QByteArray());
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	for (const imtauth::IContractInfoSharedPtr& contractPtr : contracts){
+		if (!contractPtr.IsValid() || !imtauth::IsInternalContract(*contractPtr) || !contractPtr->IsPersonalAcceptanceRequired()
+					|| (!all && !tenantIds.contains(contractPtr->GetInitiatorTenantId()))){
+			continue;
+		}
+		const auto state = imtauth::ComputeContractState(*contractPtr, now).state;
+		if (state != imtauth::CS_SIGNED && state != imtauth::CS_ACTIVE){
+			continue;
+		}
+
+		imtauth::ContractMembers members;
+		if (!m_contractProviderCompPtr->GetContractMembers(contractPtr->GetContractId(), members)){
+			// Incomplete membership must never look like a definite loss of eligibility.
+			complete = false;
+
+			continue;
+		}
+
+		imtnotify::INotificationSender::Audience retained;
+		retained.productId = contractPtr->GetProductId();
+		retained.tenantId = contractPtr->GetInitiatorTenantId();
+		for (const imtauth::ContractMember& member : members){
+			if (!member.userId.isEmpty()){
+				retained.userIds.append(member.userId);
+			}
+		}
+		complete = m_notificationSenderCompPtr->WithdrawExcept(retained, TermsOfferKey(contractPtr->GetContractId())) && complete;
+	}
+
+	return complete;
 }
 
 

@@ -105,6 +105,7 @@ public:
 	virtual bool RemindContractMembers(const ContractActor& actor, const QByteArray& contractId, QString& errorMessage) override;
 	virtual bool OfferTermsToMember(const QByteArray& userId) override;
 	virtual bool OfferTermsOfGroup(const QByteArray& groupId) override;
+	virtual void NotifyContractAudienceChanged(const QByteArray& tenantId) override;
 	virtual bool GiveNotice(const ContractActor& actor, const QByteArray& contractId, const QString& reason, bool isImmediate, QString& errorMessage) override;
 	virtual bool RevokeNotice(const ContractActor& actor, const QByteArray& contractId, QString& errorMessage) override;
 	virtual bool GiveNonRenewalNotice(const ContractActor& actor, const QByteArray& contractId, QString& errorMessage) override;

@@ -2,6 +2,10 @@
 #pragma once
 
 
+#include <QtCore/QMutex>
+#include <QtCore/QSet>
+#include <QtCore/QTimer>
+
 // ACF includes
 #include <ilog/TLoggerCompWrap.h>
 #include <imod/CMultiModelDispatcherBase.h>
@@ -55,12 +59,19 @@ private:
 		The changed or inserted element of a collection; empty for another change.
 	*/
 	static QByteArray GetChangedElementId(const istd::IChangeable::ChangeSet& changeSet);
+	void OfferWithRetry(ModelId modelId, const QByteArray& id);
+	void RetryPendingOffers();
 
 private:
 	I_REF(imod::IModel, m_userCollectionModelCompPtr);
 	I_REF(imod::IModel, m_groupCollectionModelCompPtr);
 	I_REF(imod::IModel, m_membershipManagerModelCompPtr);
 	I_REF(IContractManager, m_contractManagerCompPtr);
+
+	QTimer m_retryTimer;
+	QMutex m_retryMutex;
+	QSet<QByteArray> m_pendingUsers;
+	QSet<QByteArray> m_pendingGroups;
 };
 
 

@@ -11,6 +11,9 @@ TestCase {
 	name: "ContractView"
 	when: windowShown
 
+	property var attachmentSaves: []
+	property var attachmentClosures: []
+
 	Component {
 		id: membersPageComp
 		ContractMembersPage {}
@@ -41,12 +44,12 @@ TestCase {
 			property var memberRequests: []
 			property var contractReply: null
 			property var eventReply: null
+			property var attachmentRequests: []
 
 			signal contractsReceived()
 			signal partyCandidatesReceived()
 			signal commandSucceeded(string command, string contractId, int revision)
 			signal commandFailed(string command, string errorMessage)
-			signal attachmentReceived(string attachmentId, string fileName, string mimeType, string data)
 			signal contractNotified(string contractId, string tenantId, string sourceUserId, string sourceUserName)
 			signal partyRolesReceived()
 			signal contractTypesReceived()
@@ -56,6 +59,9 @@ TestCase {
 			function fetchPartyCandidates(tenantId){}
 			function fetchContract(tenantId, contractId, callback){ contractReply = callback; contractReads++ }
 			function fetchEvents(tenantId, contractId, callback){ eventReply = callback; eventReads++ }
+			function fetchAttachment(tenantId, contractId, attachmentId, callback){
+				attachmentRequests.push({"query": [tenantId, contractId, attachmentId], "callback": callback})
+			}
 			function deliverContract(){ contractReply({"contract": contract, "privateInfo": privateInfo}, "") }
 			function fetchContractMembers(tenantId, contractId, offset, count, callback){
 				memberQuery = [tenantId, contractId, offset, count]
@@ -94,7 +100,24 @@ TestCase {
 		}
 	}
 
+	Component {
+		id: attachmentSaveComp
+
+		QtObject {
+			property string dataStr
+			property string fileExt
+			property string currentFile
+			property var nameFilters
+			property var mimeTypes
+
+			function open(){ testCase.attachmentSaves.push([currentFile, dataStr]) }
+			function close(){ testCase.attachmentClosures.push([currentFile, dataStr]) }
+		}
+	}
+
 	function init(){
+		testCase.attachmentSaves = []
+		testCase.attachmentClosures = []
 		failOnWarning(/ReferenceError|TypeError/)
 	}
 
@@ -105,6 +128,77 @@ TestCase {
 		// The dialog starts the card once its parameters are set
 		view.start()
 		return view
+	}
+
+	function createAttachmentView(client, tenantId, contractId, attachments, privateAttachments){
+		let view = createView(client, contractId)
+		view.__attachmentExportDialogComp = attachmentSaveComp
+		view.tenantId = tenantId
+		view.contract = {"id": contractId, "isReadOnly": false, "attachments": attachments}
+		view.privateInfo = {"attachments": privateAttachments || []}
+		return view
+	}
+
+	function attachmentPayload(fileName, data){
+		return {"fileName": fileName, "mimeType": "text/plain", "data": data}
+	}
+
+	function test_overlappingAttachmentRepliesStayWithTheirCardAndLatestClick(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let first = createAttachmentView(client, "one", "c1", [{"attachmentId": "old"}, {"attachmentId": "new"}])
+		let second = createAttachmentView(client, "two", "c2", [{"attachmentId": "peer"}])
+		first.downloadDocument("old")
+		second.downloadDocument("peer")
+		first.downloadDocument("new")
+		compare(client.attachmentRequests.map(function(request){ return request.query }),
+			[["one", "c1", "old"], ["two", "c2", "peer"], ["one", "c1", "new"]])
+
+		client.attachmentRequests[1].callback(attachmentPayload("peer.txt", "cGVlcg=="), "")
+		compare(testCase.attachmentSaves, [["peer.txt", "cGVlcg=="]])
+		compare(first.__attachmentExportDialog, null)
+		verify(second.__attachmentExportDialog !== null)
+		client.attachmentRequests[0].callback(attachmentPayload("old.txt", "b2xk"), "")
+		compare(testCase.attachmentSaves.length, 1)
+		client.attachmentRequests[2].callback(attachmentPayload("new.txt", "bmV3"), "")
+		compare(testCase.attachmentSaves, [["peer.txt", "cGVlcg=="], ["new.txt", "bmV3"]])
+	}
+
+	function test_roleLossDiscardsPendingAttachmentAndClearsAnOpenSaveDialog(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let view = createAttachmentView(client, "me", "c1", [], [{"attachmentId": "manual", "isInternal": true}])
+		view.downloadDocument("manual")
+		client.attachmentRequests[0].callback(attachmentPayload("manual.txt", "bWFudWFs"), "")
+		compare(testCase.attachmentSaves.length, 1)
+		view.stateManager.canViewContracts = false
+		compare(view.__attachmentExportDialog, null)
+		compare(testCase.attachmentClosures, [["manual.txt", ""]])
+
+		view.stateManager.canViewContracts = true
+		view.contract = {"id": "c1", "attachments": []}
+		view.privateInfo = {"attachments": [{"attachmentId": "manual", "isInternal": true}]}
+		view.downloadDocument("manual")
+		compare(client.attachmentRequests.length, 2)
+		view.stateManager.canViewContracts = false
+		client.attachmentRequests[1].callback(attachmentPayload("late.txt", "bGF0ZQ=="), "")
+		compare(testCase.attachmentSaves.length, 1)
+		compare(view.__attachmentExportDialog, null)
+		view.downloadDocument("manual")
+		compare(client.attachmentRequests.length, 2, "The restricted card does not request the old private attachment")
+	}
+
+	function test_attachmentResponseCannotCrossTenantChangesOrRemovedFiles(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let view = createAttachmentView(client, "one", "c1", [{"attachmentId": "file"}])
+		view.downloadDocument("file")
+		view.tenantId = "two"
+		view.tenantId = "one"
+		client.attachmentRequests[0].callback(attachmentPayload("old-tenant.txt", "b2xk"), "")
+		compare(testCase.attachmentSaves.length, 0)
+
+		view.downloadDocument("file")
+		view.contract = {"id": "c1", "isReadOnly": false, "attachments": []}
+		client.attachmentRequests[1].callback(attachmentPayload("removed.txt", "b2xk"), "")
+		compare(testCase.attachmentSaves.length, 0)
 	}
 
 	// A new draft has the organization as its party, and every added party is linked with every other one
