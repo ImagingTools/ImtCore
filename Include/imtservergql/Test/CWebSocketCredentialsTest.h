@@ -15,6 +15,7 @@ private slots:
 	void AcknowledgementFollowsTheDialect();
 	void RefusedCredentialsAreNotRegistered_data();
 	void RefusedCredentialsAreNotRegistered();
+	void AccessChangesLongerThanThreeChecksAreWaitedOut();
 	void RegistrationRollback_data();
 	void RegistrationRollback();
 	void RegistrationKeptWithSameAccess();
