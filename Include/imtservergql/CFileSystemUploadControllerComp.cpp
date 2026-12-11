@@ -37,6 +37,29 @@ QByteArray GetUploadId(const istd::TNullableValue<sdl::V1_0::imtbase::CFileUploa
 }
 
 
+/**
+	Moves the message of a provider from the error output of the handler into the payload: a refusal of an upload is the status of
+	the payload, not an error of the request. The provider writes its message into the error output itself, so that a provider
+	that sends the request on to another server reports a 401 of that server for the token of the request
+	(imtgql::CGqlRequestContextManager::SetForwardedError). Such a 401 stays an error of the request: the servlet answers 401, and
+	the client renews its credentials.
+	\return \c false when the request is not authorized: the error output stays
+*/
+bool MoveMessageToPayload(QString& errorMessage, istd::TNullableValue<QString>& payloadMessage)
+{
+	if (imtgql::CGqlRequestContextManager::IsForwardedUnauthorized(errorMessage)){
+		return false;
+	}
+
+	if (!errorMessage.isEmpty()){
+		payloadMessage = errorMessage;
+		errorMessage.clear();
+	}
+
+	return true;
+}
+
+
 // In UTC, as the schema says: a provider may give the local time of its machine
 QString ToUtcText(const QDateTime& dateTime)
 {
@@ -52,21 +75,6 @@ void SetAlternativeUrls(const QStringList& urls, istd::TNullableValue<imtsdl::TE
 		urlList.FromList(urls);
 		alternativeUrls = urlList;
 	}
-}
-
-
-bool SetUploadMessage(QString& errorMessage, istd::TNullableValue<QString>& message)
-{
-	if (imtgql::CGqlRequestContextManager::IsForwardedUnauthorized(errorMessage)){
-		return false;
-	}
-
-	if (!errorMessage.isEmpty()){
-		message = errorMessage;
-		errorMessage.clear();
-	}
-
-	return true;
 }
 
 
@@ -107,7 +115,7 @@ sdl::V1_0::imtbase::CFileUploadStatusPayload CFileSystemUploadControllerComp::On
 
 	imtfile::IFileUploadProvider::UploadStatus uploadStatus;
 	const Status status = providerPtr->GetUploadStatus(uploadId, uploadStatus, errorMessage);
-	if (!SetUploadMessage(errorMessage, response.message)){
+	if (!MoveMessageToPayload(errorMessage, response.message)){
 		return response;
 	}
 
@@ -210,7 +218,7 @@ sdl::V1_0::imtbase::CBeginFileUploadPayload CFileSystemUploadControllerComp::OnB
 
 	imtfile::IFileUploadProvider::UploadDescriptor upload;
 	const Status status = providerPtr->BeginUpload(request, upload, errorMessage);
-	if (!SetUploadMessage(errorMessage, response.message)){
+	if (!MoveMessageToPayload(errorMessage, response.message)){
 		return response;
 	}
 
@@ -257,7 +265,7 @@ sdl::V1_0::imtbase::CFileUploadTicketPayload CFileSystemUploadControllerComp::On
 
 	imtfile::IFileUploadProvider::UploadTarget target;
 	const Status status = providerPtr->RenewUploadTicket(uploadId, target, errorMessage);
-	if (!SetUploadMessage(errorMessage, response.message)){
+	if (!MoveMessageToPayload(errorMessage, response.message)){
 		return response;
 	}
 
@@ -292,7 +300,7 @@ sdl::V1_0::imtbase::CCancelFileUploadPayload CFileSystemUploadControllerComp::On
 	const QByteArray uploadId = GetUploadId(cancelFileUploadRequest.GetRequestedArguments().input);
 
 	const Status status = providerPtr->CancelUpload(uploadId, errorMessage);
-	if (!SetUploadMessage(errorMessage, response.message)){
+	if (!MoveMessageToPayload(errorMessage, response.message)){
 		return response;
 	}
 

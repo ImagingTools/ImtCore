@@ -40,8 +40,9 @@ public:
 		AccessDenied,
 		// The name is taken in the folder
 		NameConflict,
-		// The size is above the limit of the source
+		// The size is above the limit of the source for one file
 		FileTooLarge,
+		// A quota of the source would be exceeded: the space or the number of files allowed, e.g. to the user
 		QuotaExceeded,
 		// A new version has the content of a kept version of the file, and that is not allowed
 		SameContent,
@@ -54,17 +55,20 @@ public:
 	};
 
 	/**
-		Reserved, Receiving, Committing, Committed; Cancelled, Expired and Failed end an upload.
+		The state of an upload: Reserved, Receiving, Committing, Committed. Cancelled, Expired and Failed end an upload, and the file
+		does not get its content. Committed, Cancelled, Expired and Failed are final.
 	*/
 	enum class UploadState
 	{
-		// Opened, no content yet
+		// Opened by BeginUpload; the upload resource has no content yet
 		Reserved,
+		// The upload resource has a part of the content
 		Receiving,
-		// The whole content is stored, the source confirms the file
+		// The upload resource has the whole content; the source has not confirmed the file yet
 		Committing,
-		// The file has the content
+		// The source has confirmed the file: it is listed with the content of the upload
 		Committed,
+		// Cancelled with CancelUpload or with DELETE at the upload resource
 		Cancelled,
 		// The upload stayed open or without new content for too long
 		Expired,
