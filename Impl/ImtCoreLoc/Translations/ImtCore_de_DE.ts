@@ -28083,4 +28083,17 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <translation>Sie wählen die Organisation bei der nächsten Anmeldung</translation>
     </message>
 </context>
+<context>
+    <name>MultiPageView</name>
+    <message>
+        <location filename="../../../Qml/imtgui/View/MultiPageView.qml" line="+0"/>
+        <source>The changes are not saved</source>
+        <translation>Die Änderungen sind nicht gespeichert</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/MultiPageView.qml" line="+0"/>
+        <source>Required fields are not filled in: %1</source>
+        <translation>Pflichtfelder sind nicht ausgefüllt: %1</translation>
+    </message>
+</context>
 </TS>

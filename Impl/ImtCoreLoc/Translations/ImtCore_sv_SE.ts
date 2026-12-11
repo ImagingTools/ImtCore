@@ -27157,4 +27157,17 @@ Indata-ID: </translation>
         <translation>Du väljer organisation vid nästa inloggning</translation>
     </message>
 </context>
+<context>
+    <name>MultiPageView</name>
+    <message>
+        <location filename="../../../Qml/imtgui/View/MultiPageView.qml" line="+0"/>
+        <source>The changes are not saved</source>
+        <translation>Ändringarna är inte sparade</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/MultiPageView.qml" line="+0"/>
+        <source>Required fields are not filled in: %1</source>
+        <translation>Obligatoriska fält är inte ifyllda: %1</translation>
+    </message>
+</context>
 </TS>

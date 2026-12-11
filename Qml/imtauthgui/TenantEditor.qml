@@ -612,6 +612,10 @@ DocumentViewBase {
 			tenantData: container.tenantData
 			stateManager: stateManager_
 
+			onHasUnsavedChangesChanged: {
+				multiPageView.setPageUnsaved("General", tenantGeneralPage.hasUnsavedChanges)
+			}
+
 			// The form holds the name, so the requirement lives with the page
 			PageRequirement {
 				pageView: multiPageView
@@ -670,9 +674,14 @@ DocumentViewBase {
 		id: permissionsPageComp
 
 		TenantPermissionsPage {
+			id: tenantPermissionsPage
 			model: container.tenantData
 			stateManager: stateManager_
 			apiClient: container.apiClient
+
+			onHasUnsavedChangesChanged: {
+				multiPageView.setPageUnsaved("Permissions", tenantPermissionsPage.hasUnsavedChanges)
+			}
 		}
 	}
 

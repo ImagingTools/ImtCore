@@ -28877,4 +28877,17 @@ ID входных данных: </translation>
         <translation>Организацию вы выберете при следующем входе</translation>
     </message>
 </context>
+<context>
+    <name>MultiPageView</name>
+    <message>
+        <location filename="../../../Qml/imtgui/View/MultiPageView.qml" line="+0"/>
+        <source>The changes are not saved</source>
+        <translation>Изменения не сохранены</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/MultiPageView.qml" line="+0"/>
+        <source>Required fields are not filled in: %1</source>
+        <translation>Не заполнены обязательные поля: %1</translation>
+    </message>
+</context>
 </TS>
