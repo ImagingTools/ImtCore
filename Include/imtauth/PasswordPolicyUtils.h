@@ -68,6 +68,71 @@ inline bool CheckNewPassword(
 }
 
 
+/**
+	Check a password candidate against the given strength rules, as CPasswordPolicyControllerComp does.
+	Meant for a client that only knows the published rules, so it can tell the user before the password is sent:
+	the blocklist is not published and is not checked here, so the server-side check stays authoritative.
+
+	\return IDs of the violated rules, the same as IPasswordPolicy::ValidatePasswordStrength reports; empty if none.
+*/
+inline QStringList GetViolatedStrengthRules(
+			const IPasswordPolicy::StrengthRules& rules,
+			const QByteArray& login,
+			const QString& password)
+{
+	QStringList violatedRuleIds;
+
+	if (password.length() < rules.minLength){
+		violatedRuleIds << QStringLiteral("MinLength");
+	}
+
+	if (rules.maxLength > 0 && password.length() > rules.maxLength){
+		violatedRuleIds << QStringLiteral("MaxLength");
+	}
+
+	bool hasLowercase = false;
+	bool hasUppercase = false;
+	bool hasDigit = false;
+	bool hasSpecialChar = false;
+	for (const QChar& character : password){
+		if (character.isLower()){
+			hasLowercase = true;
+		}
+		else if (character.isUpper()){
+			hasUppercase = true;
+		}
+		else if (character >= QLatin1Char('0') && character <= QLatin1Char('9')){
+			hasDigit = true;
+		}
+		else if (!character.isSpace()){
+			hasSpecialChar = true;
+		}
+	}
+
+	if (rules.requireLowercase && !hasLowercase){
+		violatedRuleIds << QStringLiteral("LowercaseRequired");
+	}
+
+	if (rules.requireUppercase && !hasUppercase){
+		violatedRuleIds << QStringLiteral("UppercaseRequired");
+	}
+
+	if (rules.requireDigit && !hasDigit){
+		violatedRuleIds << QStringLiteral("DigitRequired");
+	}
+
+	if (rules.requireSpecialChar && !hasSpecialChar){
+		violatedRuleIds << QStringLiteral("SpecialCharRequired");
+	}
+
+	if (rules.rejectLoginAsPassword && !login.isEmpty() && password.compare(QString(login), Qt::CaseInsensitive) == 0){
+		violatedRuleIds << QStringLiteral("LoginAsPassword");
+	}
+
+	return violatedRuleIds;
+}
+
+
 } // namespace imtauth
 
 
