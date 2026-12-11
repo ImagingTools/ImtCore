@@ -46,6 +46,31 @@ There are two places where the generator runs:
 - **In the caller**, as before: `COperationContextControllerComp` and `CCollectionDocumentServiceControllerComp`
   generate the changes into the operation context. The collection keeps changes that are already there.
 
+## Concurrent writes
+
+The changes are generated before the write transaction, from the stored document. If another client wrote the document
+in between, the changes would be compared with an older revision than the one the write replaces. So the collection
+checks the revision the changes were generated from:
+
+1. Before generating the changes of an update, the collection reads the revisions of the document
+   (`ISqlDatabaseObjectDelegate::GetRevisionState`): the current revision and the highest revision number.
+2. It passes them in the generated operation context (`imtdb::IUpdateRevisionBase`). The delegate writes the new
+   revision only if the document still has them:
+   - `CSqlDatabaseDocumentDelegateCompBase`: the new row gets the revision number `lastRevision + 1`, and only the row of
+     the expected current revision is deactivated. The unique indexes of the table (`DocumentTableIndexes`) refuse the
+     row if another revision was written or activated in the meantime.
+   - `CSqlDatabaseDocumentDelegateLegacyComp`: the document is switched to the new revision only if its `LastRevisionId`
+     is still the expected revision. The new revision row takes its `DocumentId` from the switched document, so the
+     `NOT NULL` column `DocumentId` refuses the row otherwise.
+3. A refused write is a conflict (`IObjectCollection::OS_CONFLICT`). The collection generates the changes again from
+   the revision that is now current and repeats the write, at most three times. Inside an outer transaction
+   (`SetInternalTransactionsEnabled(false)`) it does not repeat: the conflict aborts the outer transaction.
+
+The result is the same as before (the last write wins), but the changelog always describes the revision that was
+replaced. A caller that generated the changes itself can get the same check by passing an operation context that
+also implements `imtdb::IUpdateRevisionBase` with the revisions it read; the collection then reports the conflict and
+does not repeat the write.
+
 ## Storing the changes
 
 | Delegate | Storage |
@@ -62,6 +87,11 @@ ALTER TABLE "ProductRevisions" ADD COLUMN "Changes" TEXT;
 ```
 
 ## Limitations
+
+- The check of concurrent writes needs the unique indexes of the document table for `CSqlDatabaseDocumentDelegateCompBase`
+  (created at start, see the error message if they could not be created) and a `NOT NULL` column `DocumentId` in the
+  revisions table for the legacy delegate.
+- A generator whose collection is a cache can still compare with an outdated copy of the document.
 
 - Only revisions written after the change have a changelog.
 - Operations that do not write a revision have no changelog: renaming an object or changing its description, and

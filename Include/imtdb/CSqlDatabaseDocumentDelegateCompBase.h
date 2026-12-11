@@ -120,6 +120,10 @@ public:
 				const imtbase::IOperationContext* operationContextPtr) const override;
 	virtual QByteArray GetSelectionByMetaInfoQuery(const QByteArray& metaInfoId, const QVariant& metaInfoValue) const override;
 	virtual QByteArray CreateUpdateMetaInfoQuery(const QSqlRecord& record) const override;
+	/**
+		Revision number of the current row (Active or Disabled) and the highest revision number of the document.
+	*/
+	virtual bool GetRevisionState(const QByteArray& objectId, IUpdateRevisionBase::RevisionState& state) const override;
 
 	// reimplemented (imtbase::IRevisionController)
 	virtual RevisionInfoList GetRevisionInfoList(
@@ -156,6 +160,12 @@ public:
 protected:
 	virtual bool InsertTenantBindingBeforeDocument() const;
 	virtual QVariantMap GetAdditionalInsertValues(const istd::IChangeable& object) const;
+	/**
+		Query that deactivates the current row of the document and inserts \a object as its new current row.
+		If \a operationContextPtr implements IUpdateRevisionBase with a valid state, the new row gets the revision number
+		lastRevision + 1 instead of \a revisionArgument and only the current row of the revision currentRevision is
+		deactivated, so that the unique indexes of the table refuse the write if the document changed in the meantime.
+	*/
 	virtual QByteArray PrepareInsertNewObjectQuery(
 				const QByteArray& typeId,
 				const QByteArray& objectId,

@@ -21,6 +21,7 @@
 #include <imtbase/TModelUpdateBinder.h>
 #include <imtdb/IDatabaseEngine.h>
 #include <imtdb/ISqlDatabaseObjectDelegate.h>
+#include <imtdb/IUpdateRevisionBase.h>
 #include <imtdb/IDatabaseLoginSettings.h>
 
 
@@ -161,19 +162,44 @@ private:
 	bool IsSelectionMade(const iprm::IParamsSet* selectionParamsPtr) const;
 
 	/**
+		Operation context whose changes the collection generated. It carries the revisions of the document that were read
+		before the changes were generated, so that the write is refused if the document changed in the meantime.
+	*/
+	class CGeneratedOperationContext: public imtbase::COperationContext, virtual public IUpdateRevisionBase
+	{
+	public:
+		RevisionState revisionBase;
+
+		// reimplemented (imtdb::IUpdateRevisionBase)
+		virtual RevisionState GetUpdateRevisionBase() const override;
+	};
+
+	/**
+		Sets the status OS_CONFLICT after a failed write of the object if \a operationContextPtr gave the revisions the write
+		was prepared against (IUpdateRevisionBase) and the object no longer has them.
+	*/
+	void ReportRevisionConflict(const QByteArray& objectId, const imtbase::IOperationContext* operationContextPtr) const;
+
+	/**
+		Tells whether PrepareOperationContext() generates the changes for \a operationContextPtr.
+	*/
+	bool IsChangeGenerationNeeded(const imtbase::IOperationContext* operationContextPtr) const;
+
+	/**
 		Operation context with the changes of an object, used when the object is written.
 
 		If a change generator is set and \a operationContextPtr contains no changes, the changes are generated into
 		\a generatedContext, which takes over owner, tenant and description of \a operationContextPtr; the function
 		returns \a generatedContext then. Otherwise it returns \a operationContextPtr.
-		Must be called before the object is written, the generator reads the stored version of the object.
+		Must be called before the object is written, the generator reads the stored version of the object. For an update,
+		the caller reads the revisions of the object into \a generatedContext before, see SetObjectData().
 	*/
 	const imtbase::IOperationContext* PrepareOperationContext(
 				const QByteArray& operationTypeId,
 				const QByteArray& objectId,
 				const istd::IChangeable* objectPtr,
 				const imtbase::IOperationContext* operationContextPtr,
-				imtbase::COperationContext& generatedContext) const;
+				CGeneratedOperationContext& generatedContext) const;
 
 protected:
 	I_REF(IDatabaseEngine, m_dbEngineCompPtr);

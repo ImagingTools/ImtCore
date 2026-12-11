@@ -89,6 +89,10 @@ public:
 	virtual QByteArray CreateUpdateMetaInfoQuery(const QSqlRecord& record) const override;
 	virtual QByteArray GetTableName() const override;
 	virtual QByteArray GetTableScheme() const override;
+	/**
+		A table of this kind has no revisions: the state is not valid.
+	*/
+	virtual bool GetRevisionState(const QByteArray& objectId, IUpdateRevisionBase::RevisionState& state) const override;
 	virtual QByteArray CreateRestoreObjectsQuery(
 				const imtbase::IObjectCollection& collection,
 				const imtbase::ICollectionInfo::Ids& objectIds,

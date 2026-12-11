@@ -569,6 +569,65 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateUpdateMetaInfoQuery(const
 }
 
 
+bool CSqlDatabaseDocumentDelegateCompBase::GetRevisionState(const QByteArray& objectId, IUpdateRevisionBase::RevisionState& state) const
+{
+	state = IUpdateRevisionBase::RevisionState();
+
+	if (!m_databaseEngineCompPtr.IsValid() || !m_tableNameAttrPtr.IsValid()){
+		return false;
+	}
+
+	if (objectId.isEmpty()){
+		return true;
+	}
+
+	QString schemaPrefix;
+	if (m_tableSchemaAttrPtr.IsValid()){
+		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
+	}
+
+	const QString revisionExpression = CreateJsonExtractSql(s_revisionInfoColumn, s_revisionNumberKey, QMetaType::Int);
+
+	const QByteArray query = QStringLiteral(
+				R"(SELECT (SELECT MAX(%1) FROM %2"%3" WHERE "%4" = '%5') AS "LastRevision", )"
+				R"((SELECT MAX(%1) FROM %2"%3" WHERE "%4" = '%5' AND "%6" <> 'InActive') AS "CurrentRevision";)")
+				.arg(
+					/*1*/ revisionExpression,
+					/*2*/ schemaPrefix,
+					/*3*/ *m_tableNameAttrPtr,
+					/*4*/ s_documentIdColumn,
+					/*5*/ SqlEncode(QString::fromUtf8(objectId)),
+					/*6*/ s_stateColumn
+				).toUtf8();
+
+	QSqlError sqlError;
+	QSqlQuery sqlQuery = m_databaseEngineCompPtr->ExecSqlQuery(query, &sqlError);
+	if (sqlError.type() != QSqlError::NoError){
+		SendErrorMessage(0, QStringLiteral("Revisions of the document '%1' could not be read: %2").arg(QString::fromUtf8(objectId), sqlError.text()), "Database collection");
+
+		return false;
+	}
+
+	if (!sqlQuery.next()){
+		SendErrorMessage(0, QStringLiteral("Revisions of the document '%1' could not be read: no result").arg(QString::fromUtf8(objectId)), "Database collection");
+
+		return false;
+	}
+
+	const QSqlRecord record = sqlQuery.record();
+	const QVariant lastRevision = record.value(QStringLiteral("LastRevision"));
+	const QVariant currentRevision = record.value(QStringLiteral("CurrentRevision"));
+	if (!lastRevision.isNull()){
+		state.lastRevision = lastRevision.toLongLong();
+	}
+	if (!currentRevision.isNull()){
+		state.currentRevision = currentRevision.toLongLong();
+	}
+
+	return true;
+}
+
+
 // reimplemented (imtbase::IRevisionController)
 
 imtbase::IRevisionController::RevisionInfoList CSqlDatabaseDocumentDelegateCompBase::GetRevisionInfoList(
@@ -1003,16 +1062,34 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::PrepareInsertNewObjectQuery(
 		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
 	}
 
+	// A write prepared against known revisions is written only if the document still has them: the new row takes the
+	// next revision number, which the revision index refuses if another revision was written in the meantime, and only
+	// the expected current row is deactivated, so the index of the active row refuses it if another row was activated.
+	QVariant effectiveRevisionArgument = revisionArgument;
+	QString currentRowCondition;
+	const auto* revisionBasePtr = dynamic_cast<const IUpdateRevisionBase*>(operationContextPtr);
+	if (revisionBasePtr != nullptr){
+		const IUpdateRevisionBase::RevisionState revisionBase = revisionBasePtr->GetUpdateRevisionBase();
+		if (revisionBase.IsValid()){
+			effectiveRevisionArgument = QVariant(imtbase::narrow_cast<int>(revisionBase.lastRevision + 1));
+			currentRowCondition = QStringLiteral(" AND %1 = %2")
+						.arg(
+							CreateJsonExtractSql(s_revisionInfoColumn, s_revisionNumberKey, QMetaType::Int),
+							QString::number(revisionBase.currentRevision));
+		}
+	}
+
 	// Insert new entry into the document list table. Only the current row (Active or Disabled) is deactivated: the
 	// rows of the history keep their state, and locking all of them made two concurrent writers of a document lock
 	// them in different order and fail with a deadlock (PostgreSQL 40P01) instead of the conflict of the unique index.
-	QString query = QStringLiteral(R"(UPDATE %1 "%2" SET "%3" = 'InActive' WHERE "%4" = '%5' AND "%3" <> 'InActive';)")
+	QString query = QStringLiteral(R"(UPDATE %1 "%2" SET "%3" = 'InActive' WHERE "%4" = '%5' AND "%3" <> 'InActive'%6;)")
 					.arg(
 						/*1*/ schemaPrefix,
 						/*2*/ *m_tableNameAttrPtr,
 						/*3*/ s_stateColumn,
 						/*4*/ s_documentIdColumn,
-						/*5*/ objectId
+						/*5*/ objectId,
+						/*6*/ currentRowCondition
 						);
 
 	QByteArray metaInfoRepresentation;
@@ -1028,7 +1105,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::PrepareInsertNewObjectQuery(
 	}
 
 	QByteArray revisionInfoQuery;
-	revisionInfoQuery = CreateRevisionInfoQuery(operationContextPtr, revisionArgument, checksum);
+	revisionInfoQuery = CreateRevisionInfoQuery(operationContextPtr, effectiveRevisionArgument, checksum);
 
 	static const QString nullDataLiteral = QStringLiteral("NULL");
 
