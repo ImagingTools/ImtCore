@@ -44,6 +44,21 @@ function alignedY(textHeight, availableHeight, alignment){
 
 const NORMAL = 0, NO_ECHO = 1, PASSWORD = 2, PASSWORD_ECHO_ON_EDIT = 3
 
+// Qt's in-process clipboard is synchronous. Preserve a same-turn copy for a following paste() call, then let the
+// browser clipboard be authoritative for later calls and external clipboard contents.
+let sameTurnClipboardText = ''
+let sameTurnClipboardAvailable = false
+let sameTurnClipboardGeneration = 0
+
+function rememberClipboardText(text){
+    sameTurnClipboardText = String(text)
+    sameTurnClipboardAvailable = true
+    let generation = ++sameTurnClipboardGeneration
+    Promise.resolve().then(() => {
+        if(sameTurnClipboardGeneration === generation) sameTurnClipboardAvailable = false
+    })
+}
+
 // ---- input mask (QQuickTextInputPrivate::parseInputMask, maskString, clearString, stripString, findInMask) ----
 
 const MASK_CHARS = new Set(['A', 'a', 'N', 'n', 'X', 'x', '9', '0', 'D', 'd', '#', 'H', 'h', 'B', 'b'])
@@ -665,8 +680,9 @@ class TextField extends Item {
     $updateUndoFlags(){
         let C = this.constructor
         if(C.CANUNDO === undefined) return
-        this.$write(C.CANUNDO, this.$undoStack.length > 0)
-        this.$write(C.CANREDO, this.$redoStack.length > 0)
+        let editable = !this.$v[C.READONLY]
+        this.$write(C.CANUNDO, editable && this.$undoStack.length > 0)
+        this.$write(C.CANREDO, editable && this.$redoStack.length > 0)
     }
 
     // the new content and selection of an edit; the text binding is broken as by typing; textEdited unless the
@@ -1299,6 +1315,10 @@ class TextField extends Item {
     paste(){
         if(this.$v[this.constructor.READONLY]) return null
         let start = this.$v[this.constructor.SELECTIONSTART], end = this.$v[this.constructor.SELECTIONEND]
+        if(sameTurnClipboardAvailable){
+            this.$userEdit(start, end, sameTurnClipboardText, null)
+            return
+        }
         let clipboard = typeof navigator !== 'undefined' && navigator.clipboard
         if(!clipboard || !clipboard.readText) return null
         return clipboard.readText().then((text) => {
@@ -1312,6 +1332,7 @@ class TextField extends Item {
     }
 
     $clipboardWrite(text){
+        rememberClipboardText(text)
         let clipboard = typeof navigator !== 'undefined' && navigator.clipboard
         if(clipboard && clipboard.writeText){
             clipboard.writeText(text).catch(() => {})
@@ -1345,6 +1366,7 @@ const common = {
         kind: 'bool',
         effect(field, value){
             if(field.constructor.CANPASTE !== undefined) field.$write(field.constructor.CANPASTE, !value)
+            field.$updateUndoFlags()
             engine.markDirty(field, TEXT)
         },
     },
