@@ -93,14 +93,8 @@ bool CUserGroupCollectionControllerComp::FillObjectFromRepresentation(
 		userGroupInfoPtr->AddToSystem(imtauth::IUserGroupInfo::SystemInfo());
 	}
 
-	const QByteArrayList roleIds = CAssignmentCollector::GetDirectIds(groupDataRepresentation.roles);
-
-	if (!roleIds.isEmpty()){
-		userGroupInfoPtr->SetRoles(productId, roleIds);
-	}
-	else{
-		userGroupInfoPtr->RemoveProduct(productId);
-	}
+	// The group editor shows all roles of the group: all are set, the direct permissions stay
+	SetRolesInTenant(*userGroupInfoPtr, productId, CAssignmentCollector::GetDirectIds(groupDataRepresentation.roles), QByteArray(), nullptr);
 
 	for (const QByteArray& parentGroupId : CAssignmentCollector::GetDirectIds(groupDataRepresentation.parentGroups)){
 		if (imtauth::CreatesGroupCycle(userGroupInfoPtr->GetUserGroupProvider(), newObjectId, parentGroupId)){
