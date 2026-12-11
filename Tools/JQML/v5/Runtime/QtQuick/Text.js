@@ -24,8 +24,12 @@ const ELIDE_LEFT = 0, ELIDE_RIGHT = 1, ELIDE_MIDDLE = 2, ELIDE_NONE = 3
 const ELLIPSIS = '…'
 // the longest form of line with an ellipsis that fits width
 function elide(line, mode, width, font){
-    if(measure(line, font).advance <= width) return line
-    let fits = (s) => measure(s, font).advance <= width
+    // TextMetrics uses Qt's 1/64-pixel advance precision for implicitWidth. Use
+    // the same precision here so a Text sized from another Text's implicitWidth
+    // does not become elided by a tiny fractional-pixel mismatch.
+    let advance = (s) => Math.trunc(measure(s, font).advance * TEXT) / TEXT
+    if(advance(line) <= width) return line
+    let fits = (s) => advance(s) <= width
     let lo = 0, hi = line.length
     let make = (n) => {
         if(mode === ELIDE_LEFT) return ELLIPSIS + line.slice(line.length - n)
