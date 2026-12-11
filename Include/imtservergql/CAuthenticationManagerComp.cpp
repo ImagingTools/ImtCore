@@ -579,7 +579,7 @@ imtgql::IGqlContextUniquePtr CAuthenticationManagerComp::CreateContext(
 			imtauth::IUserInfo* grantedUserInfoPtr = dynamic_cast<imtauth::IUserInfo*>(grantedUserPtr.GetPtr());
 			if (grantedUserInfoPtr != nullptr){
 				imtauth::IUserInfo::FeatureIds localPermissions = grantedUserInfoPtr->GetLocalPermissions(productId);
-				for (const QByteArray& permission : grantedPermissions){
+				for (const QByteArray& permission : std::as_const(grantedPermissions)){
 					if (!localPermissions.contains(permission)){
 						localPermissions.append(permission);
 					}
@@ -1029,7 +1029,8 @@ bool CAuthenticationManagerComp::HasOrganizationAccess(const QByteArray& userId,
 	// A listed entry that cannot be read is a failed read too
 	if (m_membershipManagerCompPtr.IsValid()){
 		bool isListRead = false;
-		for (const QByteArray& membershipId : m_membershipManagerCompPtr->GetMembershipsByUser(userId, &isListRead)){
+		const imtauth::ITenantMembershipManager::MembershipIds membershipIds = m_membershipManagerCompPtr->GetMembershipsByUser(userId, &isListRead);
+		for (const QByteArray& membershipId : membershipIds){
 			imtauth::ITenantMembershipUniquePtr membershipPtr = m_membershipManagerCompPtr->GetMembership(membershipId);
 			if (!membershipPtr.IsValid()){
 				isListRead = false;
@@ -1044,7 +1045,8 @@ bool CAuthenticationManagerComp::HasOrganizationAccess(const QByteArray& userId,
 	if (m_invitationManagerCompPtr.IsValid()){
 		const imtauth::ITenantInvitationManager::Statuses statuses{imtauth::ITenantInvitation::TIS_PENDING};
 		bool isListRead = false;
-		for (const QByteArray& invitationId : m_invitationManagerCompPtr->GetInvitationsByUser(userId, statuses, &isListRead)){
+		const imtauth::ITenantInvitationManager::InvitationIds invitationIds = m_invitationManagerCompPtr->GetInvitationsByUser(userId, statuses, &isListRead);
+		for (const QByteArray& invitationId : invitationIds){
 			imtauth::ITenantInvitationUniquePtr invitationPtr = m_invitationManagerCompPtr->GetInvitation(invitationId);
 			if (!invitationPtr.IsValid()){
 				isListRead = false;
