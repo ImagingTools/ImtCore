@@ -25,6 +25,15 @@ Rectangle {
 	// Setup service of the second factor (MfaApiClient), given by the application
 	property MfaApiClient mfaApiClient: null;
 
+	// Reads the organizations of the user to choose the one to enter after the sign-in, given by the application
+	property ProfileApiClient profileApiClient: null;
+
+	LoginOrganizationChoice {
+		id: loginOrganizationChoice;
+
+		profileApiClient: authPageContainer.profileApiClient;
+	}
+
 	property string appName: context ? context.appName : ""
 	
 	property bool isAuthenticating: false;
@@ -49,7 +58,13 @@ Rectangle {
 		value: authPageContainer.rememberMe
 	}
 
+	Component.onDestruction: {
+		if (AuthorizationController.organizationChooser === loginOrganizationChoice)
+			AuthorizationController.organizationChooser = null;
+	}
+
 	Component.onCompleted: {
+		AuthorizationController.organizationChooser = loginOrganizationChoice;
 		decoratorPause.start();
 
 		// Every sign-in page asks again: the acceptance of an earlier session is not the one of the next user

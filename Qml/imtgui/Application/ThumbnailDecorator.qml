@@ -307,9 +307,14 @@ Rectangle {
 			canRecoveryPassword: thumbnailDecoratorContainer.canRecoveryPassword;
 			passwordPolicy: passwordPolicyProvider;
 			mfaApiClient: gqlMfaApiClient;
+			profileApiClient: gqlProfileApiClient;
 
 			GqlBasedMfaApiClient {
 				id: gqlMfaApiClient;
+			}
+
+			GqlBasedProfileApiClient {
+				id: gqlProfileApiClient;
 			}
 			
 			Component.onCompleted: {
