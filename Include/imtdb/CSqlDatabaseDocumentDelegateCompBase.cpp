@@ -269,7 +269,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateDeleteObjectsQuery(
 		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
 	}
 
-	const QString quotedIds = objectIds.toList().join(u8"','").append('\'').prepend('\'');
+	const QString quotedIds = SqlValueList(objectIds);
 	QString query = 
 		QStringLiteral(R"(UPDATE %1 "%2" SET "%3" = 'Disabled' WHERE "%3" = 'Active' AND "%4" IN (%5);)")
 					.arg(
@@ -360,7 +360,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateRestoreObjectsQuery(
 		return QByteArray();
 	}
 
-	const QString quotedIds = objectIds.toList().join(u8"','").append('\'').prepend('\'');
+	const QString quotedIds = SqlValueList(objectIds);
 
 	QString schemaPrefix;
 	if (m_tableSchemaAttrPtr.IsValid()){
@@ -431,7 +431,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateUpdateObjectQuery(
 							/*2*/ schemaPrefix,
 							/*3*/ *m_tableNameAttrPtr,
 							/*4*/ s_documentIdColumn,
-							/*5*/ objectId
+							/*5*/ EscapeSql(QString::fromUtf8(objectId))
 					).toUtf8();
 
 	RawSqlExpression sqlExpression;
@@ -471,7 +471,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateRenameObjectQuery(
 							/*3*/ s_nameColumn,
 							/*4*/ SqlEncode(newObjectName),
 							/*5*/ s_documentIdColumn,
-							/*6*/ objectId,
+							/*6*/ EscapeSql(QString::fromUtf8(objectId)),
 							/*7*/ s_stateColumn
 						).toUtf8();
 
@@ -497,7 +497,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateDescriptionObjectQuery(
 							/*3*/ s_descriptionColumn,
 							/*4*/ SqlEncode(description),
 							/*5*/ s_documentIdColumn,
-							/*6*/ objectId,
+							/*6*/ EscapeSql(QString::fromUtf8(objectId)),
 							/*7*/ s_stateColumn
 						).toUtf8();
 
@@ -519,7 +519,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::GetSelectionByMetaInfoQuery(
 				/*2*/ *m_tableNameAttrPtr,
 				/*3*/ s_stateColumn,
 				/*4*/ CreateJsonExtractSql(s_dataMetaInfoColumn, metaInfoId),
-				/*5*/ metaInfoValue.toByteArray()
+				/*5*/ EscapeSql(QString::fromUtf8(metaInfoValue.toByteArray()))
 			).toUtf8();
 }
 
@@ -562,7 +562,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateUpdateMetaInfoQuery(const
 							/*4*/ SqlEncode(metaInfoRepresentation),
 							/*5*/ s_stateColumn,
 							/*6*/ s_documentIdColumn,
-							/*7*/ objectId
+							/*7*/ EscapeSql(QString::fromUtf8(objectId))
 						).toUtf8();
 
 	return query;
@@ -684,7 +684,7 @@ bool CSqlDatabaseDocumentDelegateCompBase::RestoreRevision(
 						/*2*/ *m_tableNameAttrPtr,
 						/*3*/ s_stateColumn,
 						/*4*/ s_documentIdColumn,
-						/*5*/ objectId).toUtf8();
+						/*5*/ EscapeSql(QString::fromUtf8(objectId))).toUtf8();
 
 	query += QStringLiteral(R"(UPDATE %1 "%2" SET "%3" = 'Active' WHERE "%4" = '%5' AND %6 = %7;)")
 				.arg(
@@ -692,7 +692,7 @@ bool CSqlDatabaseDocumentDelegateCompBase::RestoreRevision(
 							/*2*/ *m_tableNameAttrPtr,
 							/*3*/ s_stateColumn,
 							/*4*/ s_documentIdColumn,
-							/*5*/ objectId,
+							/*5*/ EscapeSql(QString::fromUtf8(objectId)),
 							/*6*/ CreateJsonExtractSql(s_revisionInfoColumn, s_revisionNumberKey, QMetaType::Int),
 							/*7*/ QString::number(revision)).toUtf8();
 
@@ -808,7 +808,7 @@ bool CSqlDatabaseDocumentDelegateCompBase::DeleteRevision(
 							/*1*/ schemaPrefix,
 							/*2*/ *m_tableNameAttrPtr,
 							/*3*/ s_documentIdColumn,
-							/*4*/ objectId,
+							/*4*/ EscapeSql(QString::fromUtf8(objectId)),
 							/*5*/ s_stateColumn).toUtf8();
 
 	QSqlError sqlError;
@@ -843,7 +843,7 @@ bool CSqlDatabaseDocumentDelegateCompBase::DeleteRevision(
 							/*1*/ schemaPrefix,
 							/*2*/ *m_tableNameAttrPtr,
 							/*3*/ s_documentIdColumn,
-							/*4*/ objectId,
+							/*4*/ EscapeSql(QString::fromUtf8(objectId)),
 							/*5*/ CreateJsonExtractSql(s_revisionInfoColumn, s_revisionNumberKey, QMetaType::Int),
 							/*6*/ QString::number(revision))
 						.toUtf8();
@@ -892,7 +892,7 @@ bool CSqlDatabaseDocumentDelegateCompBase::UpdateDependentMetaInfo(const Depende
 		jsonbUpdate = QStringLiteral("jsonb_set(%1, '{%2}', to_jsonb(%3))").arg(jsonbUpdate, metaInfo.metaInfoIds[i], metaInfo.metaInfoValues[i]);
 	}
 
-	query += jsonbUpdate + QStringLiteral(" WHERE %1 = '%2';").arg(CreateJsonExtractSql(s_dataMetaInfoColumn, metaInfo.dependentKey), metaInfo.objectId);
+	query += jsonbUpdate + QStringLiteral(" WHERE %1 = '%2';").arg(CreateJsonExtractSql(s_dataMetaInfoColumn, metaInfo.dependentKey), EscapeSql(metaInfo.objectId));
 
 	QSqlError sqlError;
 	m_databaseEngineCompPtr->ExecSqlQuery(query.toUtf8(), &sqlError);
@@ -929,14 +929,8 @@ bool CSqlDatabaseDocumentDelegateCompBase::ClearDependentMetaInfo(const MetaFiel
 	jsonbExpr = QStringLiteral("jsonb_set(%1, '{%2}', to_jsonb(''::text))")
 		.arg(jsonbExpr, metaInfo.dependentKey);
 
-	QStringList quotedIds;
-	for (const QByteArray& id : metaInfo.objectIds) {
-		QString escapedId = SqlEncode(QString(id));
-		quotedIds << QStringLiteral("'%1'").arg(escapedId);
-	}
-
 	QString whereClause = QStringLiteral("%1 IN (%2)")
-		.arg(CreateJsonExtractSql(s_dataMetaInfoColumn, metaInfo.dependentKey), quotedIds.join(", "));
+		.arg(CreateJsonExtractSql(s_dataMetaInfoColumn, metaInfo.dependentKey), SqlValueList(metaInfo.objectIds));
 
 	QString schemaPrefix;
 	if (m_tableSchemaAttrPtr.IsValid()){
@@ -1049,8 +1043,8 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::PrepareInsertNewObjectQuery(
 	QString valuesClause = QStringLiteral("'%1', '%2', '%3', %4, %5, '%6', %7, %8, '%9', '%10'")
 				.arg(
 						/*1*/ QUuid::createUuid().toString(QUuid::WithoutBraces),
-						/*2*/ typeId,
-						/*3*/ objectId,
+						/*2*/ EscapeSql(QString::fromUtf8(typeId)),
+						/*3*/ EscapeSql(QString::fromUtf8(objectId)),
 						/*4*/ objectName.isEmpty() ? nullDataLiteral : SqlEncode(objectName).append('\'').prepend('\''),
 						/*5*/ objectDescription.isEmpty() ? nullDataLiteral : SqlEncode(objectDescription).append('\'').prepend('\''),
 						/*6*/ SqlEncode(documentContentJson),
@@ -1408,16 +1402,11 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateTenantBindingDeleteQuery(
 		return QByteArray();
 	}
 
-	QStringList quotedIds;
-	for (const QByteArray& id : entityIds){
-		quotedIds.append(QStringLiteral("'%1'").arg(SqlEncode(id)));
-	}
-
 	const QString query = QStringLiteral(R"(DELETE FROM %1 WHERE "EntityType" = '%2' AND "EntityId" IN (%3);)")
 			.arg(
 					CreateTenantBindingTableName(),
 					SqlEncode(GetTableName()),
-					quotedIds.join(','));
+					SqlValueList(entityIds));
 
 	return query.toUtf8();
 }
@@ -2487,13 +2476,6 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreateDocumentIdFilterQuery(
 		return true;
 	}
 
-	QStringList idStrings;
-	idStrings.reserve(documentIds.size());
-
-	for (const QByteArray& id : documentIds){
-		idStrings << QStringLiteral("'%1'").arg(SqlEncode(id));
-	}
-
 	QString conditionStr;
 	switch (conditionType){
 	case imtcol::IDocumentIdFilter::CT_IN:
@@ -2506,7 +2488,7 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreateDocumentIdFilterQuery(
 		break;
 	}
 	
-	documentIdFilterQuery = QStringLiteral(R"(root."DocumentId" %1 (%2))").arg(conditionStr, idStrings.join(", "));
+	documentIdFilterQuery = QStringLiteral(R"(root."DocumentId" %1 (%2))").arg(conditionStr, SqlValueList(documentIds));
 
 	return true;
 }

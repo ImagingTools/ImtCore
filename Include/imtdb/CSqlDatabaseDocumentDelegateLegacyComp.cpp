@@ -196,8 +196,8 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CSqlDatabaseDocumentDelegateLegac
 	retVal.query = QStringLiteral(R"(INSERT INTO "%1"("Id", "%2", "Name", "Description", "Added", "LastRevisionId") VALUES('%3', '%4', '%5', '%6', '%7', '%8');)")
 				.arg(*m_tableNameAttrPtr)
 				.arg(*m_objectTypeIdColumnAttrPtr)
-				.arg(objectId)
-				.arg(typeId)
+				.arg(EscapeSql(QString::fromUtf8(objectId)))
+				.arg(EscapeSql(QString::fromUtf8(typeId)))
 				.arg(SqlEncode(objectName))
 				.arg(SqlEncode(objectDescription))
 				.arg(QDateTime::currentDateTime().toString(Qt::ISODate))
@@ -210,7 +210,7 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CSqlDatabaseDocumentDelegateLegac
 				.arg(*m_documentContentColumnIdAttrPtr);
 	QString revisionValues = QStringLiteral("'%1', '%2', '%3', '%4', '%5', '%6', %7")
 				.arg(revisionUuid)
-				.arg(objectId)
+				.arg(EscapeSql(QString::fromUtf8(objectId)))
 				.arg(documentContent.toBase64())
 				.arg(1)
 				.arg(SqlEncode(QObject::tr("Initial revision")))
@@ -276,17 +276,12 @@ QByteArray CSqlDatabaseDocumentDelegateLegacyComp::CreateDeleteObjectsQuery(
 		return QByteArray();
 	}
 
-	QStringList quotedIds;
-	for (const QByteArray& objectId : objectIds){
-		quotedIds << QStringLiteral("'%1'").arg(objectId);
-	}
-
 	QString query = QString(
 						"DELETE FROM \"%1\" WHERE \"%2\" IN (%3);")
 						.arg(
 							QString::fromUtf8(*m_tableNameAttrPtr),
 							QString::fromUtf8(s_idColumn),
-							quotedIds.join(", ")
+							SqlValueList(objectIds)
 							);
 
 	return query.toUtf8();
@@ -313,7 +308,7 @@ QByteArray CSqlDatabaseDocumentDelegateLegacyComp::CreateUpdateObjectQuery(
 	QByteArray countRevisionsQuery = QStringLiteral(R"(SELECT COUNT(*) FROM "%1" WHERE "%2" = '%3';)")
 				.arg(*m_revisionsTableNameAttrPtr)
 				.arg(s_documentIdColumn)
-				.arg(objectId)
+				.arg(EscapeSql(QString::fromUtf8(objectId)))
 				.toUtf8();
 
 	QSqlError error;
@@ -344,7 +339,7 @@ QByteArray CSqlDatabaseDocumentDelegateLegacyComp::CreateUpdateObjectQuery(
 					.arg(*m_tableNameAttrPtr)
 					.arg(revisionUuid)
 					.arg(s_idColumn)
-					.arg(objectId)
+					.arg(EscapeSql(QString::fromUtf8(objectId)))
 					.toUtf8();
 
 		QString operationComment = operationContextPtr != nullptr ? operationContextPtr->GetOperationDescription() : QString();
@@ -353,7 +348,7 @@ QByteArray CSqlDatabaseDocumentDelegateLegacyComp::CreateUpdateObjectQuery(
 					.arg(*m_documentContentColumnIdAttrPtr);
 		QString revisionValues = QStringLiteral("'%1', '%2', '%3', '%4', '%5', '%6', %7")
 					.arg(revisionUuid)
-					.arg(objectId)
+					.arg(EscapeSql(QString::fromUtf8(objectId)))
 					.arg(documentContent.toBase64())
 					.arg(revisionsCount + 1)
 					.arg(SqlEncode(operationComment))
@@ -413,7 +408,7 @@ QByteArray CSqlDatabaseDocumentDelegateLegacyComp::CreateRenameObjectQuery(
 				.arg(*m_tableNameAttrPtr)
 				.arg(SqlEncode(newObjectName))
 				.arg(s_idColumn)
-				.arg(objectId)
+				.arg(EscapeSql(QString::fromUtf8(objectId)))
 				.toUtf8();
 
 	return retVal;
@@ -581,14 +576,14 @@ int CSqlDatabaseDocumentDelegateLegacyComp::BackupRevision(
 				.arg(s_idColumn)
 				.arg(*m_revisionsTableNameAttrPtr)
 				.arg(*m_tableNameAttrPtr)
-				.arg(objectId)
+				.arg(EscapeSql(QString::fromUtf8(objectId)))
 				.toUtf8();
 
 	QByteArray lastRevisionNumberQuery = QStringLiteral(R"(SELECT "RevisionNumber" from "%2" WHERE "%1" in (SELECT "LastRevisionId" from "%3" WHERE "%1" = '%4'))")
 				.arg(s_idColumn)
 				.arg(*m_revisionsTableNameAttrPtr)
 				.arg(*m_tableNameAttrPtr)
-				.arg(objectId)
+				.arg(EscapeSql(QString::fromUtf8(objectId)))
 				.toUtf8();
 
 	QString escapedComment = SqlEncode(userComment);
@@ -636,7 +631,7 @@ bool CSqlDatabaseDocumentDelegateLegacyComp::RestoreRevision(
 	QString revisionIdQuery  = QStringLiteral(R"(SELECT "%5" from "%1" WHERE "%2" = '%3' AND "RevisionNumber" = %4)")
 				.arg(*m_revisionsTableNameAttrPtr)
 				.arg(s_documentIdColumn)
-				.arg(objectId)
+				.arg(EscapeSql(QString::fromUtf8(objectId)))
 				.arg(revision)
 				.arg(s_idColumn);
 
@@ -657,7 +652,7 @@ bool CSqlDatabaseDocumentDelegateLegacyComp::RestoreRevision(
 				.arg(*m_tableNameAttrPtr)
 				.arg(revisionUuid)
 				.arg(s_idColumn)
-				.arg(objectId)
+				.arg(EscapeSql(QString::fromUtf8(objectId)))
 				.toUtf8();
 
 	istd::CChangeNotifier changeNotifier(&collection);
@@ -804,7 +799,7 @@ bool CSqlDatabaseDocumentDelegateLegacyComp::CreateObjectInfoFromRecord(
 
 	QByteArray sqlMetaInfoQuery = QStringLiteral(R"(SELECT * FROM "%1" WHERE "RevisionId" = (SELECT "LastRevisionId" FROM "%3" WHERE "Id" = '%2'))")
 				.arg(*m_metaInfoTableNameAttrPtr)
-				.arg(objectId)
+				.arg(EscapeSql(QString::fromUtf8(objectId)))
 				.arg(*m_tableNameAttrPtr)
 				.toUtf8();
 

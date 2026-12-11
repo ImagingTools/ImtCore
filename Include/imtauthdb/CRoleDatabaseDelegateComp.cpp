@@ -169,7 +169,7 @@ bool CRoleDatabaseDelegateComp::CreateCustomFilterConditions(const iprm::IParams
 				FROM descendants d
 				WHERE d."DocumentId" = root."DocumentId"
 			)
-					)").arg(targetId);
+					)").arg(imtdb::EscapeSql(QString::fromUtf8(targetId)));
 	}
 
 	return true;

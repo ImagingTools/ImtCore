@@ -279,9 +279,18 @@ QString SqlValue(const QString& value, bool useDefaultIfEmpty = false);
 
 
 /**
- * \brief Returns the values as a comma-separated list of SQL string literals, each escaped and wrapped in single quotes.
+ * \brief Returns the value as an SQL string literal: escaped with EscapeSql() and wrapped in single quotes.
  *
- * For the right side of an IN clause: SqlValueList({"a", "b'c"}) is "'a','b''c'".
+ * Unlike SqlValue(), an empty value gives '' and not NULL, so it suits IDs in conditions: SqlLiteral("b'c") is "'b''c'".
+ */
+QString SqlLiteral(const QString& value);
+
+
+/**
+ * \brief Returns the values as a comma-separated list of SQL string literals, each made with SqlLiteral().
+ *
+ * For the right side of an IN clause: SqlValueList({"a", "b'c"}) is "'a','b''c'". Use it for every list of IDs that
+ * goes into an SQL statement.
  */
 QString SqlValueList(const QByteArrayList& values);
 

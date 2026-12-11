@@ -34,7 +34,7 @@ QByteArray CAddressElementDatabaseDelegateComp::GetSelectionQuery(
 			const iprm::IParamsSet* paramsPtr) const
 {
 	if (!objectId.isEmpty()){
-		const QString sql = GetBaseSelectionQuery() + QStringLiteral(R"sql(WHERE ae."State" = 'Active' AND ae."%1" = '%2')sql").arg(*m_objectIdColumnAttrPtr, objectId);
+		const QString sql = GetBaseSelectionQuery() + QStringLiteral(R"sql(WHERE ae."State" = 'Active' AND ae."%1" = '%2')sql").arg(*m_objectIdColumnAttrPtr, imtdb::EscapeSql(QString::fromUtf8(objectId)));
 
 		return sql.toUtf8();
 	}
@@ -150,9 +150,9 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CAddressElementDatabaseDelegateCo
 						INSERT INTO "%9" ("Id", "ParentIds", "Type", "Name", "Description", "Latitude", "Longitude", "LastModified")
 						VALUES ('%1', '%2', '%3', %4, %5, %6, %7, '%8');)")
 		.arg(
-				/*1*/ proposedObjectId,
-				/*2*/ parentIds,
-				/*3*/ typeId,
+				/*1*/ imtdb::EscapeSql(QString::fromUtf8(proposedObjectId)),
+				/*2*/ imtdb::EscapeSql(QString::fromUtf8(parentIds)),
+				/*3*/ imtdb::EscapeSql(QString::fromUtf8(typeId)),
 				/*4*/ imtdb::SqlValue(name),
 				/*5*/ imtdb::SqlValue(description),
 				/*6*/ imtdb::SqlValue(lat),
@@ -183,7 +183,7 @@ QByteArray CAddressElementDatabaseDelegateComp::CreateDeleteObjectsQuery(
 		return QByteArray();
 	}
 
-	const QString quotedIds = objectIds.join(u8"','").prepend('\'').append('\'');
+	const QString quotedIds = imtdb::SqlValueList(objectIds);
 
 	QString query = QStringLiteral(R"(
 								UPDATE "%1"
@@ -262,15 +262,15 @@ QByteArray CAddressElementDatabaseDelegateComp::CreateUpdateObjectQuery(
 						WHERE "Id" = '%9'
 							AND "State" = 'Active';)")
 		.arg(
-				/*1*/ adrId,
-				/*2*/ parents,
-				/*3*/ typeId,
+				/*1*/ imtdb::EscapeSql(QString::fromUtf8(adrId)),
+				/*2*/ imtdb::EscapeSql(QString::fromUtf8(parents)),
+				/*3*/ imtdb::EscapeSql(QString::fromUtf8(typeId)),
 				/*4*/ imtdb::SqlValue(adrName),
 				/*5*/ imtdb::SqlValue(description),
 				/*6*/ imtdb::SqlValue(lat),
 				/*7*/ imtdb::SqlValue(lon),
 				/*8*/ imtdb::UtcNow(),
-				/*9*/ objectId,
+				/*9*/ imtdb::EscapeSql(QString::fromUtf8(objectId)),
 				/*10*/ *m_tableNameAttrPtr
 			)
 		.toUtf8();
