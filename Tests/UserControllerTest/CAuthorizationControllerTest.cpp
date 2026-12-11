@@ -146,6 +146,7 @@ public:
 	using BaseClass::OnUserToken;
 	using BaseClass::OnGetSystemUseNotification;
 	using BaseClass::OnBeginExternalLogin;
+	using BaseClass::CalculateGlobalPermissions;
 };
 
 
@@ -221,7 +222,10 @@ public:
 		return {};
 	}
 	virtual QByteArrayList FindTenantIdsByName(const QString& /*tenantName*/) const override { return {}; }
-	virtual QByteArrayList GetTenantPermissions(const QByteArray& /*tenantId*/) const override { return {}; }
+	virtual QByteArrayList GetTenantPermissions(const QByteArray& tenantId) const override
+	{
+		return tenantId == m_tenantId ? m_tenantPermissions : QByteArrayList();
+	}
 	virtual QByteArray CreateTenant(
 				const QString& /*tenantName*/,
 				const QString& /*description*/ = QString(),
@@ -261,14 +265,23 @@ public:
 	bool m_isReadFailure = false;
 
 	virtual MembershipIds GetMembershipsByTenant(const QByteArray& /*tenantId*/) const override { return {}; }
-	virtual MembershipIds GetMembershipsByUser(const QByteArray& /*userId*/, bool* isReadPtr = nullptr) const override
+	virtual MembershipIds GetMembershipsByUser(const QByteArray& userId, bool* isReadPtr = nullptr) const override
 	{
 		if (isReadPtr != nullptr){
 			*isReadPtr = !m_isReadFailure;
 		}
-		return {};
+		if (m_isReadFailure || !m_hasMembership || userId != m_userId){
+			return {};
+		}
+		return {QByteArrayLiteral("membership")};
 	}
-	virtual imtauth::ITenantMembershipUniquePtr GetMembership(const QByteArray& /*membershipId*/) const override { return {}; }
+	virtual imtauth::ITenantMembershipUniquePtr GetMembership(const QByteArray& membershipId) const override
+	{
+		if (membershipId != QByteArrayLiteral("membership")){
+			return {};
+		}
+		return FindMembership(m_userId, m_tenantId);
+	}
 	virtual imtauth::ITenantMembershipUniquePtr FindMembership(
 				const QByteArray& userId,
 				const QByteArray& tenantId,
@@ -817,6 +830,62 @@ void CAuthorizationControllerTest::testGetSpaceAccess_FailedMembershipRead()
 	imtauthgql::ISpaceAccessProvider::SpaceAccess access;
 	QVERIFY(!fixture.controller->GetSpaceAccess(fixture.MakeRequest(userId), tenantId, imtbase::TT_ORGANIZATION, access));
 	QVERIFY(!access.hasAccess);
+}
+
+
+// GetPermissions and Authorization in the personal space
+
+/**
+	A member of an organization whose scope is the whole product keeps the permissions of the personal space there:
+	GetPermissions and Authorization tell what the server allows in it.
+*/
+void CAuthorizationControllerTest::testGlobalPermissions_MemberOfAnOrganizationWithTheWholeScope()
+{
+	const QByteArray userId = QByteArrayLiteral("member");
+	const QByteArray tenantId = QByteArrayLiteral("organization");
+	const QByteArray viewPermission = QByteArrayLiteral("/Product/View");
+	const QByteArray editPermission = QByteArrayLiteral("/Product/Edit");
+
+	CSpaceAccessFixture fixture;
+	fixture.AddUser(userId, {viewPermission, editPermission});
+	fixture.tenants->m_ownerId = QByteArrayLiteral("owner");
+	fixture.tenants->m_tenantPermissions = {viewPermission, editPermission};
+	fixture.memberships->m_userId = userId;
+	fixture.memberships->m_tenantId = tenantId;
+	fixture.memberships->m_hasMembership = true;
+
+	imtbase::IObjectCollection::DataPtr userDataPtr;
+	QVERIFY(fixture.users->GetObjectData(userId, userDataPtr));
+	const imtauth::IUserInfo* userInfoPtr = dynamic_cast<const imtauth::IUserInfo*>(userDataPtr.GetPtr());
+	QVERIFY(userInfoPtr != nullptr);
+
+	const QByteArrayList globalPermissions = fixture.controller->CalculateGlobalPermissions(*userInfoPtr, userId, "Product");
+	QCOMPARE(globalPermissions, QByteArrayList({editPermission, viewPermission}));
+
+	imtauthgql::ISpaceAccessProvider::SpaceAccess access;
+	QVERIFY(fixture.controller->GetSpaceAccess(fixture.MakeRequest(userId), userId, imtbase::TT_USER, access));
+	QVERIFY(access.hasAccess);
+
+	QByteArrayList checkedPermissions = access.permissions;
+	std::sort(checkedPermissions.begin(), checkedPermissions.end());
+	QCOMPARE(globalPermissions, checkedPermissions);
+}
+
+
+void CAuthorizationControllerTest::testGlobalPermissions_UserWithoutOrganizations()
+{
+	const QByteArray userId = QByteArrayLiteral("user");
+	const QByteArray viewPermission = QByteArrayLiteral("/Product/View");
+
+	CSpaceAccessFixture fixture;
+	fixture.AddUser(userId, {viewPermission});
+
+	imtbase::IObjectCollection::DataPtr userDataPtr;
+	QVERIFY(fixture.users->GetObjectData(userId, userDataPtr));
+	const imtauth::IUserInfo* userInfoPtr = dynamic_cast<const imtauth::IUserInfo*>(userDataPtr.GetPtr());
+	QVERIFY(userInfoPtr != nullptr);
+
+	QCOMPARE(fixture.controller->CalculateGlobalPermissions(*userInfoPtr, userId, "Product"), QByteArrayList{viewPermission});
 }
 
 
