@@ -5,10 +5,12 @@
     Each executable runs one QTest::qExec per test class with the same arguments, so an -o file keeps
     only the last class and the console output does not reach the job log. The output goes to named
     pipes instead, one connection per class: the text log is printed, a JUnit report per class goes to LogDir.
+    Parallel executables run at once; the log of each one is printed when it ends.
 #>
 param(
     [Parameter(Mandatory)] [string] $BinDir,
-    [Parameter(Mandatory)] [string] $LogDir
+    [Parameter(Mandatory)] [string] $LogDir,
+    [int] $Parallel = [Environment]::ProcessorCount
 )
 
 $ErrorActionPreference = 'Stop'
@@ -87,44 +89,87 @@ function Stop-PipeCollector($Collector) {
     $Collector.Shell.Dispose()
 }
 
-$failed = @()
-Get-ChildItem -Path $BinDir -Recurse -Filter '*Test.exe' | Sort-Object FullName | ForEach-Object {
-    $name = $_.BaseName
+function Start-TestRun($Exe) {
+    $name = $Exe.BaseName
     $classDir = Join-Path $LogDir "$name.parts"
     New-Item -ItemType Directory -Force -Path $classDir | Out-Null
     $textPipe = "imtcore-test-$name-txt"
     $xmlPipe = "imtcore-test-$name-xml"
-    $textCollector = Start-PipeCollector $textPipe (Join-Path $classDir '{0:D3}.txt')
-    $xmlCollector = Start-PipeCollector $xmlPipe (Join-Path $LogDir "$name.{0:D3}.xml")
+    $run = [pscustomobject]@{
+        Name = $name
+        ClassDir = $classDir
+        Console = Join-Path $classDir 'console.out'
+        ConsoleErrors = Join-Path $classDir 'console.err'
+        TextCollector = Start-PipeCollector $textPipe (Join-Path $classDir '{0:D3}.txt')
+        XmlCollector = Start-PipeCollector $xmlPipe (Join-Path $LogDir "$name.{0:D3}.xml")
+        Watch = [Diagnostics.Stopwatch]::StartNew()
+        Process = $null
+    }
+    $arguments = "-o \\.\pipe\$textPipe,txt -o \\.\pipe\$xmlPipe,junitxml -maxwarnings 0"
+    $run.Process = Start-Process -FilePath $Exe.FullName -ArgumentList $arguments -NoNewWindow -PassThru `
+        -RedirectStandardOutput $run.Console -RedirectStandardError $run.ConsoleErrors
+    # The exit code is only kept when the handle is taken before the process ends
+    $null = $run.Process.Handle
+    return $run
+}
 
-    & $_.FullName -o "\\.\pipe\$textPipe,txt" -o "\\.\pipe\$xmlPipe,junitxml" -maxwarnings 0
-    $code = $LASTEXITCODE
+function Complete-TestRun($Run) {
+    $Run.Process.WaitForExit()
+    $code = $Run.Process.ExitCode
+    Stop-PipeCollector $Run.TextCollector
+    Stop-PipeCollector $Run.XmlCollector
 
-    Stop-PipeCollector $textCollector
-    Stop-PipeCollector $xmlCollector
-
+    $name = $Run.Name
     $textLog = Join-Path $LogDir "$name.txt"
-    $parts = @(Get-ChildItem -Path $classDir -Filter '*.txt' | Sort-Object Name)
+    $parts = @(Get-ChildItem -Path $Run.ClassDir -Filter '*.txt' | Sort-Object Name)
     if ($parts) {
         $parts | Get-Content | Set-Content -Path $textLog
     }
     else {
         Set-Content -Path $textLog -Value "$name wrote no test output"
     }
-    Remove-Item -Path $classDir -Recurse -Force
+    # Anything written past the test log, such as a crash message
+    foreach ($console in $Run.Console, $Run.ConsoleErrors) {
+        if ((Get-Item $console).Length -gt 0) {
+            Get-Content $console | Add-Content -Path $textLog
+        }
+    }
+    Remove-Item -Path $Run.ClassDir -Recurse -Force
 
-    Write-Host "::group::$name"
+    Write-Host "::group::$name ($([int]$Run.Watch.Elapsed.TotalSeconds) s)"
     Get-Content $textLog | ForEach-Object { Write-Host $_ }
     Write-Host '::endgroup::'
 
     if ($code -ne 0) {
-        $failed += $name
         Write-Host "::error title=$name::$name exited with code $code"
         Select-String -Path $textLog -Pattern '^FAIL!' -Context 0, 1 | ForEach-Object {
             Write-Host $_.Line
             $_.Context.PostContext | ForEach-Object { Write-Host $_ }
         }
+        return $false
     }
+    return $true
+}
+
+$failed = @()
+$queue = New-Object System.Collections.Queue
+Get-ChildItem -Path $BinDir -Recurse -Filter '*Test.exe' | Sort-Object FullName | ForEach-Object { $queue.Enqueue($_) }
+$running = @()
+while ($queue.Count -gt 0 -or $running.Count -gt 0) {
+    while ($queue.Count -gt 0 -and $running.Count -lt $Parallel) {
+        $running += Start-TestRun $queue.Dequeue()
+    }
+    $finished = @($running | Where-Object { $_.Process.HasExited })
+    if ($finished.Count -eq 0) {
+        Start-Sleep -Milliseconds 200
+        continue
+    }
+    foreach ($run in $finished) {
+        if (-not (Complete-TestRun $run)) {
+            $failed += $run.Name
+        }
+    }
+    $running = @($running | Where-Object { $finished -notcontains $_ })
 }
 
 if ($failed) {

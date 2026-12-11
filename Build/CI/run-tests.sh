@@ -2,11 +2,13 @@
 # Runs every *Test executable under a binary folder and fails when one of them fails, the Linux twin of Invoke-Tests.ps1.
 # Each executable runs one QTest::qExec per test class, so an -o file would keep only the last class.
 # The output goes to FIFOs instead, one open per class: the text log is printed, a JUnit report per class goes to the log folder.
-# Usage: run-tests.sh <bin-dir> <log-dir>
+# Several executables run at once, as many as there are processors; the log of each one is printed when it ends.
+# Usage: run-tests.sh <bin-dir> <log-dir> [parallel]
 set -uo pipefail
 
 bin_dir=$1
 log_dir=$2
+parallel=${3:-$(nproc)}
 stop_message='<stop-collector>'
 
 export QT_QPA_PLATFORM=offscreen
@@ -31,8 +33,9 @@ collect() {
 	done
 }
 
-failed=()
-while IFS= read -r test_exe; do
+# Runs one executable; its log goes to <name>.txt, its exit code to <name>.code, written last
+run_test() {
+	local test_exe=$1 name parts_dir text_fifo xml_fifo text_pid xml_pid code text_log
 	name=$(basename "$test_exe")
 	parts_dir="$log_dir/$name.parts"
 	mkdir -p "$parts_dir"
@@ -44,7 +47,7 @@ while IFS= read -r test_exe; do
 	collect "$xml_fifo" "$log_dir/$name.%03d.xml" &
 	xml_pid=$!
 
-	"$test_exe" -o "$text_fifo,txt" -o "$xml_fifo,junitxml" -maxwarnings 0
+	"$test_exe" -o "$text_fifo,txt" -o "$xml_fifo,junitxml" -maxwarnings 0 > "$parts_dir/console.out" 2>&1
 	code=$?
 
 	printf '%s' "$stop_message" > "$text_fifo"
@@ -57,18 +60,54 @@ while IFS= read -r test_exe; do
 	else
 		echo "$name wrote no test output" > "$text_log"
 	fi
+	# Anything written past the test log, such as a crash message
+	cat "$parts_dir/console.out" >> "$text_log"
 	rm -rf "$parts_dir"
+	echo "$code" > "$log_dir/$name.code.tmp"
+	mv "$log_dir/$name.code.tmp" "$log_dir/$name.code"
+}
 
-	echo "::group::$name"
-	cat "$text_log"
+# Prints the log of a finished executable and records a failure
+report_test() {
+	local name=$1 code
+	code=$(cat "$log_dir/$name.code")
+	rm "$log_dir/$name.code"
+	echo "::group::$name ($(( SECONDS - started[$name] )) s)"
+	cat "$log_dir/$name.txt"
 	echo "::endgroup::"
-
 	if [ "$code" -ne 0 ]; then
 		failed+=("$name")
 		echo "::error title=$name::$name exited with code $code"
-		grep -A1 '^FAIL!' "$text_log"
+		grep -A1 '^FAIL!' "$log_dir/$name.txt"
 	fi
-done < <(find "$bin_dir" -type f -name '*Test' -perm -u+x | sort)
+}
+
+failed=()
+declare -A started=()
+running=()
+mapfile -t queue < <(find "$bin_dir" -type f -name '*Test' -perm -u+x | sort)
+while [ ${#queue[@]} -gt 0 ] || [ ${#running[@]} -gt 0 ]; do
+	while [ ${#queue[@]} -gt 0 ] && [ ${#running[@]} -lt "$parallel" ]; do
+		name=$(basename "${queue[0]}")
+		started[$name]=$SECONDS
+		run_test "${queue[0]}" &
+		running+=("$name")
+		queue=("${queue[@]:1}")
+	done
+	still=()
+	for name in "${running[@]}"; do
+		if [ -f "$log_dir/$name.code" ]; then
+			report_test "$name"
+		else
+			still+=("$name")
+		fi
+	done
+	if [ ${#still[@]} -eq ${#running[@]} ]; then
+		sleep 0.2
+	fi
+	running=("${still[@]}")
+done
+wait
 
 if [ ${#failed[@]} -gt 0 ]; then
 	echo "Failed: ${failed[*]}"
