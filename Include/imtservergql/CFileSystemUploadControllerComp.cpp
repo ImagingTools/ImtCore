@@ -3,6 +3,7 @@
 
 
 // ImtCore includes
+#include <imtgql/CGqlRequestContextManager.h>
 #include <imtservergql/CFileUploadSdlTools.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/FileSystemUpload.h>
 
@@ -54,6 +55,21 @@ void SetAlternativeUrls(const QStringList& urls, istd::TNullableValue<imtsdl::TE
 }
 
 
+bool SetUploadMessage(QString& errorMessage, istd::TNullableValue<QString>& message)
+{
+	if (imtgql::CGqlRequestContextManager::IsForwardedUnauthorized(errorMessage)){
+		return false;
+	}
+
+	if (!errorMessage.isEmpty()){
+		message = errorMessage;
+		errorMessage.clear();
+	}
+
+	return true;
+}
+
+
 } // namespace
 
 
@@ -90,13 +106,12 @@ sdl::V1_0::imtbase::CFileUploadStatusPayload CFileSystemUploadControllerComp::On
 	const QByteArray uploadId = GetUploadId(getFileUploadStatusRequest.GetRequestedArguments().input);
 
 	imtfile::IFileUploadProvider::UploadStatus uploadStatus;
-	QString message;
-	const Status status = providerPtr->GetUploadStatus(uploadId, uploadStatus, message);
+	const Status status = providerPtr->GetUploadStatus(uploadId, uploadStatus, errorMessage);
+	if (!SetUploadMessage(errorMessage, response.message)){
+		return response;
+	}
 
 	response.status = CFileUploadSdlTools::ToSdlStatus(status);
-	if (!message.isEmpty()){
-		response.message = message;
-	}
 	response.uploadId = uploadId;
 	if (status == Status::Ok){
 		response.uploadState = CFileUploadSdlTools::ToSdlState(uploadStatus.state);
@@ -194,13 +209,12 @@ sdl::V1_0::imtbase::CBeginFileUploadPayload CFileSystemUploadControllerComp::OnB
 	}
 
 	imtfile::IFileUploadProvider::UploadDescriptor upload;
-	QString message;
-	const Status status = providerPtr->BeginUpload(request, upload, message);
+	const Status status = providerPtr->BeginUpload(request, upload, errorMessage);
+	if (!SetUploadMessage(errorMessage, response.message)){
+		return response;
+	}
 
 	response.status = CFileUploadSdlTools::ToSdlStatus(status);
-	if (!message.isEmpty()){
-		response.message = message;
-	}
 	if (status == Status::Ok){
 		sdl::V1_0::imtbase::CFileUploadDescriptor descriptor;
 		descriptor.uploadId = upload.uploadId;
@@ -242,13 +256,12 @@ sdl::V1_0::imtbase::CFileUploadTicketPayload CFileSystemUploadControllerComp::On
 	const QByteArray uploadId = GetUploadId(renewFileUploadTicketRequest.GetRequestedArguments().input);
 
 	imtfile::IFileUploadProvider::UploadTarget target;
-	QString message;
-	const Status status = providerPtr->RenewUploadTicket(uploadId, target, message);
+	const Status status = providerPtr->RenewUploadTicket(uploadId, target, errorMessage);
+	if (!SetUploadMessage(errorMessage, response.message)){
+		return response;
+	}
 
 	response.status = CFileUploadSdlTools::ToSdlStatus(status);
-	if (!message.isEmpty()){
-		response.message = message;
-	}
 	if (status == Status::Ok){
 		response.ticket = QString::fromUtf8(target.ticket);
 		response.url = target.url;
@@ -278,13 +291,12 @@ sdl::V1_0::imtbase::CCancelFileUploadPayload CFileSystemUploadControllerComp::On
 
 	const QByteArray uploadId = GetUploadId(cancelFileUploadRequest.GetRequestedArguments().input);
 
-	QString message;
-	const Status status = providerPtr->CancelUpload(uploadId, message);
+	const Status status = providerPtr->CancelUpload(uploadId, errorMessage);
+	if (!SetUploadMessage(errorMessage, response.message)){
+		return response;
+	}
 
 	response.status = CFileUploadSdlTools::ToSdlStatus(status);
-	if (!message.isEmpty()){
-		response.message = message;
-	}
 
 	return response;
 }

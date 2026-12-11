@@ -644,6 +644,108 @@ void CRemoteFileSystemStructureProviderTest::UpstreamUnauthorizedOfTheSessionIsN
 }
 
 
+void CRemoteFileSystemStructureProviderTest::UploadProxyAuthenticationTest_data()
+{
+	QTest::addColumn<int>("operation");
+	QTest::addColumn<int>("failure");
+
+	const char* operations[] = {"begin", "status", "renew", "cancel"};
+	const char* failures[] = {"caller-401", "session-401", "network", "refusal"};
+	for (int operation = 0; operation < 4; ++operation){
+		for (int failure = 0; failure < 4; ++failure){
+			const QByteArray name = QByteArray(operations[operation]) + '-' + failures[failure];
+			QTest::newRow(name.constData()) << operation << failure;
+		}
+	}
+}
+
+
+void CRemoteFileSystemStructureProviderTest::UploadProxyAuthenticationTest()
+{
+	QFETCH(int, operation);
+	QFETCH(int, failure);
+	namespace isdl = sdl::V1_0::imtbase;
+
+	CLoopbackFixture fixture(failure == 1);
+	CTestableFileSystemUploadController proxy;
+	proxy.SetUploadProvider(&fixture.remoteProvider.GetImpl());
+	if (failure == 0){
+		fixture.client->deniedTokens = {QByteArrayLiteral("caller-token")};
+	}
+	else if (failure == 1){
+		fixture.session->tokens = {QByteArrayLiteral("session-1"), QByteArrayLiteral("session-2")};
+		fixture.client->deniedTokens = fixture.session->tokens;
+	}
+	else if (failure == 2){
+		fixture.client->networkError = QStringLiteral("Connection failed");
+	}
+	else{
+		fixture.uploadProvider.nextStatus = imtfile::IFileUploadProvider::Status::NameConflict;
+		fixture.uploadProvider.nextMessage = QStringLiteral("Name is taken");
+	}
+
+	imtgql::CGqlRequest request(operation == 1 ? imtgql::IGqlRequest::RT_QUERY : imtgql::IGqlRequest::RT_MUTATION);
+	bool isSetup = false;
+	if (operation == 0){
+		isdl::BeginFileUploadRequestArguments arguments;
+		arguments.input.emplace();
+		arguments.input->path = QStringLiteral("/file");
+		arguments.input->size = 1;
+		isSetup = isdl::CBeginFileUploadGqlRequest::SetupGqlRequest(request, arguments);
+	}
+	else if (operation == 1){
+		isdl::GetFileUploadStatusRequestArguments arguments;
+		arguments.input.emplace();
+		arguments.input->uploadId = QByteArrayLiteral("upload-1");
+		isSetup = isdl::CGetFileUploadStatusGqlRequest::SetupGqlRequest(request, arguments);
+	}
+	else if (operation == 2){
+		isdl::RenewFileUploadTicketRequestArguments arguments;
+		arguments.input.emplace();
+		arguments.input->uploadId = QByteArrayLiteral("upload-1");
+		isSetup = isdl::CRenewFileUploadTicketGqlRequest::SetupGqlRequest(request, arguments);
+	}
+	else{
+		isdl::CancelFileUploadRequestArguments arguments;
+		arguments.input.emplace();
+		arguments.input->uploadId = QByteArrayLiteral("upload-1");
+		isSetup = isdl::CCancelFileUploadGqlRequest::SetupGqlRequest(request, arguments);
+	}
+	QVERIFY(isSetup);
+	request.AddSimpleField(QByteArrayLiteral("status"));
+	request.AddSimpleField(QByteArrayLiteral("message"));
+
+	imtgql::CGqlContext callerContext;
+	callerContext.SetToken(QByteArrayLiteral("caller-token"));
+	imtgql::CGqlRequestContextManager::SetContext(&callerContext);
+	QString error;
+	QJsonObject response;
+	bool isUnauthorized = false;
+	{
+		imtgql::CGqlRequestContextManager::ForwardedErrorScope forwardedError(QByteArrayLiteral("caller-token"), error);
+		response = proxy.CreateResponse(request, error);
+		isUnauthorized = forwardedError.IsUnauthorized();
+	}
+	imtgql::CGqlRequestContextManager::Clear();
+
+	if (failure == 0){
+		QVERIFY(isUnauthorized);
+		QVERIFY(!error.isEmpty());
+		QVERIFY(response.isEmpty());
+	}
+	else{
+		QVERIFY(!isUnauthorized);
+		QVERIFY2(error.isEmpty(), qPrintable(error));
+		const QJsonObject payload = response.value(QStringLiteral("data")).toObject();
+		QCOMPARE(payload.value(QStringLiteral("status")).toString(), failure == 3 ? QStringLiteral("NameConflict") : QStringLiteral("InternalError"));
+		QVERIFY(!payload.value(QStringLiteral("message")).toString().isEmpty());
+		if (failure == 3){
+			QCOMPARE(payload.value(QStringLiteral("message")).toString(), fixture.uploadProvider.nextMessage);
+		}
+	}
+}
+
+
 // A remote file service that cannot be reached: the caller gets a general error, not the address and the reason
 void CRemoteFileSystemStructureProviderTest::UnreachableServiceGivesAGeneralErrorTest()
 {

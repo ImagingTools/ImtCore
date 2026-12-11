@@ -33,6 +33,8 @@ private slots:
 	void RefusedSignInSendsNothingTest();
 	void UpstreamUnauthorizedOfTheCallerIsForwardedTest();
 	void UpstreamUnauthorizedOfTheSessionIsNotForwardedTest();
+	void UploadProxyAuthenticationTest_data();
+	void UploadProxyAuthenticationTest();
 	void UnreachableServiceGivesAGeneralErrorTest();
 	void MissingApiClientGivesAGeneralErrorTest();
 	void FolderSurvivesTheWireTest();

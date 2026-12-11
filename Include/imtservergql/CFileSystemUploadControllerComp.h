@@ -16,7 +16,8 @@ namespace imtservergql
 	GraphQL controller of the writing into a file system (FileSystemUpload.sdl).
 	'CreateFileSystemFolder' goes to IFileSystemFolderCreator, and its refusal is an error of GraphQL. The operations of the uploads
 	('BeginFileUpload', 'RenewFileUploadTicket', 'CancelFileUpload', 'GetFileUploadStatus') go to IFileUploadProvider, and their
-	refusal is the status of the payload. An operation whose provider is not set is refused as not supported.
+	refusal is the status of the payload, except for an upstream 401 for the caller, which is forwarded as an HTTP error.
+	An operation whose provider is not set is refused as not supported.
 	The rights on the folders and the files are checked by the providers, for the user of the current request.
 */
 class CFileSystemUploadControllerComp: public sdl::V1_0::imtbase::CFileSystemUploadGqlHandlerCompBase
