@@ -32,7 +32,8 @@ public:
 	{
 		RevisionInfo()
 			:revision(0),
-			isRevisionAvailable(false)
+			isRevisionAvailable(false),
+			isDataAvailable(false)
 		{
 		}
 
@@ -41,7 +42,25 @@ public:
 		QString user;
 		QString comment;
 		QString softwareVersion;
+
+		/**
+			Changelog of the revision: the changes of the operation that created it, as JSON.
+			Empty if the revision has no stored changes. Read it with imtbase::COperationChanges::FromJson.
+		*/
+		QByteArray changes;
+
+		/**
+			State of the revision as the backend defines it. Database collections set it for the active
+			revision only; file collections set it when the revision package exists.
+			Do not use it to decide whether the revision's data can be loaded: see isDataAvailable.
+		*/
 		bool isRevisionAvailable;
+
+		/**
+			True if the data of the revision is stored and can be loaded with GetRevisionData
+			(and so exported), whether or not the revision is the active one.
+		*/
+		bool isDataAvailable;
 	};
 
 	typedef QVector<RevisionInfo> RevisionInfoList;

@@ -19,7 +19,7 @@
 #include <imtchat/IAttachmentStorage.h>
 #include <imtchat/IConversation.h>
 #include <imtbase/IObjectCollectionIterator.h>
-#include <imtbase/CCollectionFilter.h>
+#include <imtbase/CComplexCollectionFilter.h>
 #include <imtdeskgql/imtdeskgql.h>
 #include <imtdeskgql/TicketPermissions.h>
 #include <imtdeskgql/TaskHelpers.h>
@@ -28,6 +28,7 @@
 #include <imtauth/IUserGroupInfoProvider.h>
 #include <imtauth/imtauth.h>
 #include <imtgql/IGqlContext.h>
+#include <imtservergql/imtservergql.h>
 
 
 namespace imtdeskgql
@@ -81,14 +82,14 @@ sdl::V1_0::imtdesk::CTicketData CTicketCollectionDocumentServiceComp::OnGetTicke
 			QString& errorMessage) const
 {
 	sdl::V1_0::imtdesk::GetTicketRepresentationRequestArguments arguments = getTicketRepresentationRequest.GetRequestedArguments();
-	QByteArray userId = GetUserId(gqlRequest);
+	QByteArray workspaceId = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 
 	QByteArray objectId;
 	istd::IChangeableSharedPtr documentPtr;
 	if (arguments.input->id){
 		objectId = *arguments.input->id;
 
-		m_documentManagerCompPtr->GetDocumentData(userId, objectId, documentPtr);
+		m_documentManagerCompPtr->GetDocumentData(workspaceId, objectId, documentPtr);
 	}
 
 	if (!documentPtr.IsValid()){
@@ -225,13 +226,16 @@ sdl::V1_0::imtdesk::CTicketData CTicketCollectionDocumentServiceComp::OnGetTicke
 	if (!conversationId.isEmpty() && m_messageCollectionCompPtr.IsValid()){
 		CIdParam conversationIdParam(conversationId);
 
-		imtbase::CCollectionFilter sortFilter;
-		sortFilter.SetSortingOrder(imtbase::ICollectionFilter::SO_ASC);
-		sortFilter.SetSortingInfoIds(QByteArrayList() << "CreatedAt");
+		imtbase::IComplexCollectionFilter::FieldMetaInfo sortInfo;
+		sortInfo.flags = imtbase::IComplexCollectionFilter::SO_SORT;
+		sortInfo.sortingOrder = imtbase::IComplexCollectionFilter::SO_ASC;
+
+		imtbase::CComplexCollectionFilter sortFilter;
+		sortFilter.SetFields({imtbase::IComplexCollectionFilter::FieldInfo(QByteArrayLiteral("CreatedAt"), sortInfo)});
 
 		iprm::CParamsSet paramsSet;
 		paramsSet.SetEditableParameter("ConversationId", &conversationIdParam);
-		paramsSet.SetEditableParameter("Filter", &sortFilter);
+		paramsSet.SetEditableParameter(QByteArrayLiteral("ComplexFilter"), &sortFilter);
 
 		istd::TDelPtr<imtbase::IObjectCollectionIterator> iteratorPtr(
 					m_messageCollectionCompPtr->CreateObjectCollectionIterator(QByteArray(), 0, -1, &paramsSet));
@@ -374,10 +378,10 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTicketCollectionDocumentServiceCom
 		userId = gqlContextPtr->GetUserId();
 	}
 
-	QByteArray userLogin = GetUserId(gqlRequest);
+	QByteArray workspaceId = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 
 	istd::IChangeableSharedPtr documentPtr;
-	m_documentManagerCompPtr->GetDocumentData(userLogin, documentId, documentPtr);
+	m_documentManagerCompPtr->GetDocumentData(workspaceId, documentId, documentPtr);
 	if (!documentPtr.IsValid()){
 		response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::InvalidDocumentId;
 		return response;
@@ -707,7 +711,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTicketCollectionDocumentServiceCom
 		}
 	}
 
-	if (m_documentManagerCompPtr->SetDocumentData(userLogin, documentId, *ticketPtr) != imtdoc::IDocumentService::OS_OK){
+	if (m_documentManagerCompPtr->SetDocumentData(workspaceId, documentId, *ticketPtr) != imtdoc::IDocumentService::OS_OK){
 		errorMessage = QStringLiteral("Unable to update document data. Error: SetDocumentData failed");
 		response.message = errorMessage;
 		return response;
@@ -718,7 +722,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTicketCollectionDocumentServiceCom
 	// For existing tickets (number > 0), save immediately after each change.
 	if (ticketPtr->GetNumber() > 0){
 		imtdoc::IDocumentService::TaskParams saveParams;
-		saveParams.userId = userLogin;
+		saveParams.workspaceId = workspaceId;
 		saveParams.documentId = documentId;
 		QByteArray saveTaskId = m_documentManagerCompPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_SAVE, saveParams);
 		m_documentManagerCompPtr->WaitForTaskFinished(saveTaskId);
@@ -768,13 +772,16 @@ sdl::V1_0::imtdesk::CTicketHistoryPayload CTicketCollectionDocumentServiceComp::
 
 	CIdParam ticketIdParam(ticketId);
 
-	imtbase::CCollectionFilter sortFilter;
-	sortFilter.SetSortingOrder(imtbase::ICollectionFilter::SO_ASC);
-	sortFilter.SetSortingInfoIds(QByteArrayList() << "Timestamp");
+	imtbase::IComplexCollectionFilter::FieldMetaInfo sortInfo;
+	sortInfo.flags = imtbase::IComplexCollectionFilter::SO_SORT;
+	sortInfo.sortingOrder = imtbase::IComplexCollectionFilter::SO_ASC;
+
+	imtbase::CComplexCollectionFilter sortFilter;
+	sortFilter.SetFields({imtbase::IComplexCollectionFilter::FieldInfo(QByteArrayLiteral("Timestamp"), sortInfo)});
 
 	iprm::CParamsSet paramsSet;
 	paramsSet.SetEditableParameter("TicketId", &ticketIdParam);
-	paramsSet.SetEditableParameter("Filter", &sortFilter);
+	paramsSet.SetEditableParameter(QByteArrayLiteral("ComplexFilter"), &sortFilter);
 
 	istd::TDelPtr<imtbase::IObjectCollectionIterator> iteratorPtr(
 				m_ticketActionCollectionCompPtr->CreateObjectCollectionIterator(QByteArray(), 0, -1, &paramsSet));
@@ -988,7 +995,7 @@ bool CTicketCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* even
 	imtdoc::CDocumentSavedEvent* savedEventPtr = dynamic_cast<imtdoc::CDocumentSavedEvent*>(eventPtr);
 	if (savedEventPtr != nullptr){
 		QByteArray documentId = savedEventPtr->GetDocumentId();
-		QByteArray userId = savedEventPtr->GetUserId();
+		QByteArray workspaceId = savedEventPtr->GetWorkspaceId();
 		QByteArray objectId = imtdoc::SourceRefToObjectId(savedEventPtr->GetDocumentSourceRef());
 
 		imtbase::IObjectCollection::DataPtr collectionDataPtr;
@@ -999,7 +1006,7 @@ bool CTicketCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* even
 
 		istd::IChangeableSharedPtr documentPtr;
 		imtdesk::ISupportTicket* documentTicketPtr = nullptr;
-		if (m_documentManagerCompPtr->GetDocumentData(userId, documentId, documentPtr) == imtdoc::IDocumentService::OS_OK){
+		if (m_documentManagerCompPtr->GetDocumentData(workspaceId, documentId, documentPtr) == imtdoc::IDocumentService::OS_OK){
 			documentTicketPtr = dynamic_cast<imtdesk::ISupportTicket*>(documentPtr.GetPtr());
 		}
 
@@ -1021,10 +1028,10 @@ bool CTicketCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* even
 					}
 				}
 	
-				m_documentManagerCompPtr->SetDocumentData(userId, documentId, *documentPtr);
+				m_documentManagerCompPtr->SetDocumentData(workspaceId, documentId, *documentPtr);
 
 				imtdoc::IDocumentService::TaskParams saveParams;
-				saveParams.userId = userId;
+				saveParams.workspaceId = workspaceId;
 				saveParams.documentId = documentId;
 				QByteArray saveTaskId = m_documentManagerCompPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_SAVE, saveParams);
 				m_documentManagerCompPtr->WaitForTaskFinished(saveTaskId);

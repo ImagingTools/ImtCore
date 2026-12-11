@@ -18,6 +18,7 @@ include(${ACFDIR}/Config/CMake/DeployQt.cmake)
 target_link_libraries(${PROJECT_NAME} PRIVATE
 	imtdb
 	imttagdb
+	imtcol
 	Acf::ifile
 	Acf::itest
 	Qt${QT_VERSION_MAJOR}::Test

@@ -10,9 +10,9 @@ import imtgui 1.0
 	\inqmlmodule imttaggui
 	\brief Picks the tags of one or several entities.
 
-	Tags every entity already has are ticked. On Apply only the difference is sent:
-	ticked tags are added to all entities, unticked ones removed from all of them;
-	tags only some of the entities have stay as they are unless touched.
+	Tags every entity has are ticked, tags only some of the entities have are shown partially
+	ticked. On Apply only the difference is sent: ticked tags are added to all entities,
+	unticked ones removed from all of them; a tag left partially ticked is not touched.
 */
 Dialog {
 	id: entityTagsDialog
@@ -24,7 +24,10 @@ Dialog {
 	//! Names of the documents the dialog is opened for, in the order of entityIds.
 	property var entityNames: []
 
+	//! Tags every entity has.
 	property var initialTagIds: []
+	//! Tags only some of the entities have.
+	property var initialPartialTagIds: []
 	property bool tagsLoaded: false
 	property int pendingRequestCount: 0
 
@@ -50,12 +53,18 @@ Dialog {
 		}
 	}
 
-	//! Ticked tags as select items, so the "Selected" group shows their names.
+	//! Ticked and partially ticked tags as select items, so the "Selected" group shows their names.
 	function initialTags(){
-		var tags = entityTagsProvider.getTags(entityTagsDialog.entityIds[0])
 		var items = []
-		for (var i = 0; i < tags.length; i++){
-			if (entityTagsDialog.initialTagIds.indexOf(tags[i].id) >= 0){
+		var addedIds = {}
+		for (var e = 0; e < entityTagsDialog.entityIds.length; e++){
+			var tags = entityTagsProvider.getTags(entityTagsDialog.entityIds[e])
+			for (var i = 0; i < tags.length; i++){
+				if (addedIds[tags[i].id] === true){
+					continue
+				}
+
+				addedIds[tags[i].id] = true
 				items.push({id: tags[i].id, title: tags[i].name, description: tags[i].description, color: tags[i].color, parameters: []})
 			}
 		}
@@ -92,20 +101,43 @@ Dialog {
 		return common
 	}
 
-	function apply(){
-		var selectedIds = entityTagsDialog.contentItem ? entityTagsDialog.contentItem.getSelectedIds() : entityTagsDialog.initialTagIds
+	//! Tags some of the entities have, but not all of them.
+	function partialTagIds(){
+		var common = entityTagsDialog.commonTagIds()
+		var partial = []
+		for (var i = 0; i < entityTagsDialog.entityIds.length; i++){
+			var entityTagIds = entityTagsProvider.getTagIds(entityTagsDialog.entityIds[i])
+			for (var j = 0; j < entityTagIds.length; j++){
+				if (common.indexOf(entityTagIds[j]) < 0 && partial.indexOf(entityTagIds[j]) < 0){
+					partial.push(entityTagIds[j])
+				}
+			}
+		}
 
+		return partial
+	}
+
+	function apply(){
+		var selectedIds = entityTagsDialog.initialTagIds.concat(entityTagsDialog.initialPartialTagIds)
+		var partialIds = entityTagsDialog.initialPartialTagIds
+		if (entityTagsDialog.contentItem){
+			selectedIds = entityTagsDialog.contentItem.getSelectedIds()
+			partialIds = entityTagsDialog.contentItem.getPartialIds()
+		}
+
+		// A tag that is still partially ticked stays as it is
 		var addedIds = []
 		for (var i = 0; i < selectedIds.length; i++){
-			if (entityTagsDialog.initialTagIds.indexOf(selectedIds[i]) < 0){
+			if (partialIds.indexOf(selectedIds[i]) < 0 && entityTagsDialog.initialTagIds.indexOf(selectedIds[i]) < 0){
 				addedIds.push(selectedIds[i])
 			}
 		}
 
 		var removedIds = []
-		for (var j = 0; j < entityTagsDialog.initialTagIds.length; j++){
-			if (selectedIds.indexOf(entityTagsDialog.initialTagIds[j]) < 0){
-				removedIds.push(entityTagsDialog.initialTagIds[j])
+		var initialIds = entityTagsDialog.initialTagIds.concat(entityTagsDialog.initialPartialTagIds)
+		for (var j = 0; j < initialIds.length; j++){
+			if (selectedIds.indexOf(initialIds[j]) < 0){
+				removedIds.push(initialIds[j])
 			}
 		}
 
@@ -142,11 +174,12 @@ Dialog {
 
 		onLoaded: {
 			entityTagsDialog.initialTagIds = entityTagsDialog.commonTagIds()
+			entityTagsDialog.initialPartialTagIds = entityTagsDialog.partialTagIds()
 			entityTagsDialog.tagsLoaded = true
 			entityTagsDialog.setButtonEnabled(Enums.apply, true)
 
 			if (entityTagsDialog.contentItem){
-				entityTagsDialog.contentItem.setSelectedIds(entityTagsDialog.initialTagIds)
+				entityTagsDialog.contentItem.setSelectedIds(entityTagsDialog.initialTagIds, entityTagsDialog.initialPartialTagIds)
 			}
 		}
 
@@ -197,20 +230,24 @@ Dialog {
 				return tagSelectPopup.dataProvider.getSelectedIds()
 			}
 
-			function setSelectedIds(tagIds){
+			function getPartialIds(){
+				return tagSelectPopup.dataProvider.getPartialIds()
+			}
+
+			function setSelectedIds(tagIds, partialTagIds){
 				var knownTags = entityTagsDialog.initialTags()
 				for (var i = 0; i < knownTags.length; i++){
 					tagSelectPopup.dataProvider.addKnownItem(knownTags[i].id, knownTags[i])
 				}
 
-				tagSelectPopup.dataProvider.setPreselectedIds(tagIds)
+				tagSelectPopup.dataProvider.setPreselectedIds(tagIds, partialTagIds)
 			}
 
 			Component.onCompleted: {
 				tagSelectPopup.started()
 
 				if (entityTagsDialog.tagsLoaded){
-					tagsContent.setSelectedIds(entityTagsDialog.initialTagIds)
+					tagsContent.setSelectedIds(entityTagsDialog.initialTagIds, entityTagsDialog.initialPartialTagIds)
 				}
 			}
 

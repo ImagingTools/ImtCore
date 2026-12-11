@@ -24,7 +24,7 @@
 #include <imtauth/ITenantEntityBindingManager.h>
 #include <imtauth/IPersonalAccessTokenManager.h>
 #include <imtauth/ITenantInvitation.h>
-#include <imtauth/ISession.h>
+#include <imtauth/UserSessions.h>
 #include <imtauthgql/CAssignmentCollector.h>
 
 
@@ -130,6 +130,13 @@ bool CUserCollectionControllerComp::FillObjectFromRepresentation(
 	QString mail;
 	if (representation.email){
 		mail = *representation.email;
+	}
+
+	// An e-mail names one account, so it can sign in and recover the password
+	if (!imtauth::UserIdentifiers::IsMailAvailable(*m_objectCollectionCompPtr, mail, newObjectId, errorMessage)){
+		SendWarningMessage(0, errorMessage, "CUserCollectionControllerComp");
+
+		return false;
 	}
 
 	userInfoPtr->SetMail(mail);
@@ -1031,21 +1038,8 @@ void CUserCollectionControllerComp::OnAfterRemoveElements(const QByteArrayList& 
 		}
 
 		// 5. Clean UserSessions for the user
-		if (m_sessionCollectionCompPtr.IsValid()){
-			QByteArrayList toRemove;
-			const imtauth::CollectionSelection::FilterExpression userExpression = imtauth::CollectionSelection::ColumnEquals("UserId", userId);
-			for (const QByteArray& sid : imtauth::CollectionSelection::SelectIds(*m_sessionCollectionCompPtr, userExpression, {"UserId"})){
-				imtbase::IObjectCollection::DataPtr dptr;
-				if (m_sessionCollectionCompPtr->GetObjectData(sid, dptr)){
-					const imtauth::ISession* sess = dynamic_cast<const imtauth::ISession*>(dptr.GetPtr());
-					if (sess != nullptr && sess->GetUserId() == userId){
-						toRemove.append(sid);
-					}
-				}
-			}
-			if (!toRemove.isEmpty() && !m_sessionCollectionCompPtr->RemoveElements(toRemove)){
-				reportLeftover(userId, QStringLiteral("sessions"));
-			}
+		if (m_sessionCollectionCompPtr.IsValid() && !imtauth::UserSessions::RemoveUserSessions(*m_sessionCollectionCompPtr, userId)){
+			reportLeftover(userId, QStringLiteral("sessions"));
 		}
 	}
 

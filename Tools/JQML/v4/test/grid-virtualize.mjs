@@ -85,7 +85,8 @@ const first = root.created;
 grid.contentY = 5000;
 frames(8);
 check('scrolled, the delegates follow the rows in the view and the rows that touch it', [built()[0], built()[built().length - 1], built().length], [198, 213, 16]);
-check('and a cell is placed relative to the view', [grid.itemAtIndex(200).x, grid.itemAtIndex(200).y], [0, 0]);
+check('and a cell keeps its place in the content, as in Qt', [grid.itemAtIndex(200).x, grid.itemAtIndex(200).y], [0, 5000]);
+check('the view shifts it by the scroll: it is at the top of the view', grid.itemAtIndex(200).mapToItem(grid, 0, 0).y, 0);
 check('and they are the delegates of before, rebound, but the two that were short', root.created - first, 2);
 
 const created = root.created;

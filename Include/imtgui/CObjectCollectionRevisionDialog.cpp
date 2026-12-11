@@ -3,10 +3,16 @@
 
 
 // Qt includes
+#include <QtWidgets/QApplication>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QFileDialog>
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QPushButton>
+
+// ImtCore includes
+#include <imtbase/CObjectCollection.h>
+#include <imtbase/COperationChanges.h>
+#include <imtgui/CRevisionChangesDialog.h>
 
 
 namespace imtgui
@@ -19,6 +25,12 @@ CObjectCollectionRevisionDialog::CObjectCollectionRevisionDialog(QWidget *parent
 	setupUi(this);
 	Table->setContextMenuPolicy(Qt::CustomContextMenu);
 	connect(Table, &QTableWidget::customContextMenuRequested, this, &CObjectCollectionRevisionDialog::OnCustomContextMenuRequested);
+	connect(Table, &QTableWidget::itemSelectionChanged, this, &CObjectCollectionRevisionDialog::OnSelectionChanged);
+
+	m_compareButtonPtr = ButtonBox->addButton(tr("Compare"), QDialogButtonBox::ActionRole);
+	m_compareButtonPtr->setToolTip(tr("Show the changes between the two selected revisions"));
+	m_compareButtonPtr->setVisible(false);
+	connect(m_compareButtonPtr, &QPushButton::clicked, this, &CObjectCollectionRevisionDialog::OnCompare);
 }
 
 
@@ -33,7 +45,11 @@ void CObjectCollectionRevisionDialog::SetParams(
 {
 	ButtonBox->button(QDialogButtonBox::Ok)->setText(tr("Restore"));
 
+	m_currentRevision = currentRevision;
+
 	for (int i = 0; i < revisions.count(); i++){
+		m_revisions[int(revisions[i].revision)] = revisions[i];
+
 		Table->insertRow(i);
 
 		Table->setItem(i, 0, new QTableWidgetItem(QString::number(revisions[i].revision)));
@@ -52,7 +68,8 @@ void CObjectCollectionRevisionDialog::SetParams(
 			Table->item(i, 4)->setFont(font);
 		}
 
-		if (!revisions[i].isRevisionAvailable){
+		// Inactive database revisions are still stored and can be exported; only revisions without data are excluded.
+		if (!revisions[i].isDataAvailable){
 			m_unavailableRevisions.insert(revisions[i].revision);
 			Table->item(i, 0)->setForeground(Qt::red);
 			Table->item(i, 1)->setForeground(Qt::red);
@@ -74,17 +91,37 @@ void CObjectCollectionRevisionDialog::SetParams(
 	m_objectId = objectId;
 	m_fileName = fileName;
 	m_filter = filter;
+
+	OnSelectionChanged();
+}
+
+
+void CObjectCollectionRevisionDialog::SetDocumentChangeGenerator(imtbase::IDocumentChangeGenerator* documentChangeGeneratorPtr)
+{
+	m_documentChangeGeneratorPtr = documentChangeGeneratorPtr;
+
+	OnSelectionChanged();
 }
 
 
 int CObjectCollectionRevisionDialog::GetSelectedRevision()
 {
-	QList<QTableWidgetItem*> selectedItems = Table->selectedItems();
-	if (!selectedItems.isEmpty()){
-		return Table->item(selectedItems[0]->row(), 0)->text().toInt();
+	const QList<int> selectedRevisions = GetSelectedRevisions();
+
+	return (selectedRevisions.count() == 1) ? selectedRevisions.first() : -1;
+}
+
+
+QList<int> CObjectCollectionRevisionDialog::GetSelectedRevisions() const
+{
+	QList<int> retVal;
+
+	const QModelIndexList selectedRows = Table->selectionModel()->selectedRows();
+	for (const QModelIndex& index : selectedRows){
+		retVal.append(Table->item(index.row(), 0)->text().toInt());
 	}
 
-	return -1;
+	return retVal;
 }
 
 
@@ -92,21 +129,38 @@ int CObjectCollectionRevisionDialog::GetSelectedRevision()
 
 void CObjectCollectionRevisionDialog::OnCustomContextMenuRequested(const QPoint &point)
 {
-	QList<QTableWidgetItem*> selectedItems = Table->selectedItems();
-	if (selectedItems.isEmpty()){
-		return;
-	}
-
-	if (m_unavailableRevisions.contains(Table->item(selectedItems[0]->row(), 0)->text().toInt())){
+	const QList<int> selectedRevisions = GetSelectedRevisions();
+	if (selectedRevisions.isEmpty()){
 		return;
 	}
 
 	QMenu menu(Table);
 
-	QAction* actionRestore = menu.addAction(QIcon(":/Icons/Export"), tr("Export"));
-	connect(actionRestore, &QAction::triggered, this, &CObjectCollectionRevisionDialog::OnExport);
+	if (selectedRevisions.count() == 1){
+		const int revision = selectedRevisions.first();
+		if (IsRevisionAvailable(revision)){
+			QAction* actionExport = menu.addAction(QIcon(":/Icons/Export"), tr("Export"));
+			connect(actionExport, &QAction::triggered, this, &CObjectCollectionRevisionDialog::OnExport);
+		}
 
-	menu.exec(Table->viewport()->mapToGlobal(point));
+		if (m_documentChangeGeneratorPtr != nullptr){
+			QAction* actionChanges = menu.addAction(tr("Changes of this revision"));
+			connect(actionChanges, &QAction::triggered, this, &CObjectCollectionRevisionDialog::OnShowChanges);
+
+			if ((revision != m_currentRevision) && IsRevisionAvailable(revision) && IsRevisionAvailable(m_currentRevision)){
+				QAction* actionCompare = menu.addAction(tr("Compare with current revision"));
+				connect(actionCompare, &QAction::triggered, this, &CObjectCollectionRevisionDialog::OnCompareWithCurrent);
+			}
+		}
+	}
+	else if ((selectedRevisions.count() == 2) && m_compareButtonPtr->isEnabled()){
+		QAction* actionCompare = menu.addAction(tr("Compare"));
+		connect(actionCompare, &QAction::triggered, this, &CObjectCollectionRevisionDialog::OnCompare);
+	}
+
+	if (!menu.isEmpty()){
+		menu.exec(Table->viewport()->mapToGlobal(point));
+	}
 }
 
 
@@ -115,11 +169,7 @@ void CObjectCollectionRevisionDialog::OnExport()
 	if (m_revisionControllerPtr != nullptr){
 		int revision = -1;
 
-		QList<QTableWidgetItem*> selectedItems = Table->selectedItems();
-		if (!selectedItems.isEmpty()){
-			revision = Table->item(selectedItems[0]->row(), 0)->text().toInt();
-		}
-
+		revision = GetSelectedRevision();
 		if (revision != -1){
 			QString filePath = QFileDialog::getSaveFileName(
 						this,
@@ -134,6 +184,141 @@ void CObjectCollectionRevisionDialog::OnExport()
 			}
 		}
 	}
+}
+
+
+void CObjectCollectionRevisionDialog::OnSelectionChanged()
+{
+	const QList<int> selectedRevisions = GetSelectedRevisions();
+
+	// Restoring needs exactly one revision.
+	QPushButton* restoreButtonPtr = ButtonBox->button(QDialogButtonBox::Ok);
+	if (restoreButtonPtr != nullptr){
+		restoreButtonPtr->setEnabled(selectedRevisions.count() == 1);
+	}
+
+	m_compareButtonPtr->setVisible(m_documentChangeGeneratorPtr != nullptr);
+	m_compareButtonPtr->setEnabled(
+				(selectedRevisions.count() == 2) &&
+				IsRevisionAvailable(selectedRevisions[0]) &&
+				IsRevisionAvailable(selectedRevisions[1]));
+}
+
+
+void CObjectCollectionRevisionDialog::OnShowChanges()
+{
+	const int revision = GetSelectedRevision();
+	if ((revision == -1) || (m_documentChangeGeneratorPtr == nullptr)){
+		return;
+	}
+
+	QString changesHtml;
+	const imtbase::IRevisionController::RevisionInfo revisionInfo = m_revisions.value(revision);
+	imtbase::CObjectCollection changes;
+	if (imtbase::COperationChanges::FromJson(revisionInfo.changes, changes)){
+		changesHtml = m_documentChangeGeneratorPtr->GetOperationDescription(changes);
+	}
+
+	QString title = tr("Changes of %1 in revision %2").arg(m_fileName, QString::number(revision));
+	if (!revisionInfo.user.isEmpty()){
+		title += tr(", saved by %1 on %2").arg(revisionInfo.user, revisionInfo.timestamp.toString("dd.MM.yyyy hh:mm:ss"));
+	}
+
+	CRevisionChangesDialog dialog(this);
+	dialog.SetChanges(title, changesHtml, tr("No changelog is stored for this revision. Compare it with another revision to see the differences."));
+	dialog.exec();
+}
+
+
+void CObjectCollectionRevisionDialog::OnCompareWithCurrent()
+{
+	const int revision = GetSelectedRevision();
+	if ((revision != -1) && (m_currentRevision != -1)){
+		CompareRevisions(revision, m_currentRevision);
+	}
+}
+
+
+void CObjectCollectionRevisionDialog::OnCompare()
+{
+	const QList<int> selectedRevisions = GetSelectedRevisions();
+	if (selectedRevisions.count() == 2){
+		CompareRevisions(selectedRevisions[0], selectedRevisions[1]);
+	}
+}
+
+
+// private methods
+
+void CObjectCollectionRevisionDialog::CompareRevisions(int revision1, int revision2)
+{
+	if (m_documentChangeGeneratorPtr == nullptr){
+		return;
+	}
+
+	const int oldRevision = qMin(revision1, revision2);
+	const int newRevision = qMax(revision1, revision2);
+
+	QApplication::setOverrideCursor(Qt::WaitCursor);
+
+	istd::IChangeableSharedPtr oldDataPtr;
+	istd::IChangeableSharedPtr newDataPtr;
+	const bool isLoaded = LoadRevision(oldRevision, oldDataPtr) && LoadRevision(newRevision, newDataPtr);
+
+	QString changesHtml;
+	QString errorMessage;
+	if (isLoaded){
+		imtbase::CObjectCollection changes;
+		imtbase::COperationChanges::PrepareCollection(changes);
+		m_documentChangeGeneratorPtr->CompareDocumentVersions(*oldDataPtr, *newDataPtr, changes, errorMessage);
+		changesHtml = m_documentChangeGeneratorPtr->GetOperationDescription(changes);
+	}
+
+	QApplication::restoreOverrideCursor();
+
+	if (!isLoaded){
+		QMessageBox::critical(this, tr("Collection"), tr("The revisions could not be loaded"));
+
+		return;
+	}
+
+	CRevisionChangesDialog dialog(this);
+	dialog.SetChanges(
+				tr("Changes of %1 from revision %2 to revision %3").arg(m_fileName, QString::number(oldRevision), QString::number(newRevision)),
+				changesHtml,
+				errorMessage.isEmpty() ? tr("No differences") : errorMessage);
+	dialog.exec();
+}
+
+
+bool CObjectCollectionRevisionDialog::LoadRevision(int revision, istd::IChangeableSharedPtr& dataPtr) const
+{
+	if ((m_collectionPtr == nullptr) || (m_revisionControllerPtr == nullptr)){
+		return false;
+	}
+
+	idoc::MetaInfoPtr metaInfoPtr;
+	if (m_revisionControllerPtr->GetRevisionData(*m_collectionPtr, m_objectId, revision, dataPtr, metaInfoPtr) && dataPtr.IsValid()){
+		return true;
+	}
+
+	// The current revision is also the stored document.
+	if (revision == m_currentRevision){
+		imtbase::IObjectCollection::DataPtr currentDataPtr;
+		if (m_collectionPtr->GetObjectData(m_objectId, currentDataPtr) && currentDataPtr.IsValid()){
+			dataPtr = currentDataPtr;
+
+			return true;
+		}
+	}
+
+	return false;
+}
+
+
+bool CObjectCollectionRevisionDialog::IsRevisionAvailable(int revision) const
+{
+	return (revision != -1) && !m_unavailableRevisions.contains(revision);
 }
 
 

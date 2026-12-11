@@ -5,6 +5,9 @@
 // STL includes
 #include <functional>
 
+// Qt includes
+#include <QtCore/QStringList>
+
 // ACF includes
 #include <ilog/TLoggerCompWrap.h>
 #include <iprm/IOptionsList.h>
@@ -13,6 +16,7 @@
 #include <imtbase/ICollectionFilter.h>
 #include <imtbase/IComplexCollectionFilter.h>
 #include <imtbase/ITimeFilterParam.h>
+#include <imtcol/IObjectIdFilter.h>
 #include <imtdb/ISqlDatabaseObjectDelegate.h>
 #include <imtdb/IDatabaseEngine.h>
 
@@ -93,6 +97,42 @@ public:
 				const imtbase::IObjectCollection& collection,
 				const iprm::IParamsSet* paramsPtr = nullptr,
 				const imtbase::IOperationContext* operationContextPtr = nullptr) const override;
+	/**
+		Deletes the rows of the objects, found by the column ObjectIdColumn. A delegate of a table that does not delete its
+		rows, such as the document table, overrides it.
+	*/
+	virtual QByteArray CreateDeleteObjectsQuery(
+				const imtbase::IObjectCollection& collection,
+				const imtbase::ICollectionInfo::Ids& objectIds,
+				const imtbase::IOperationContext* operationContextPtr) const override;
+	/**
+		A table of this kind takes no sets: the query is empty, so the collection neither removes a set nor selects one with
+		the parameter IDocumentCollectionFilter::SET_OPERATION_PARAM_ID.
+	*/
+	virtual QByteArray CreateDeleteObjectSetQuery(
+				const imtbase::IObjectCollection& collection,
+				const iprm::IParamsSet* paramsPtr = nullptr,
+				const imtbase::IOperationContext* operationContextPtr = nullptr) const override;
+	/**
+		The update, the rename and the change of the description are not made by default: the query is empty, and a delegate
+		whose objects can be changed overrides them.
+	*/
+	virtual QByteArray CreateUpdateObjectQuery(
+				const imtbase::IObjectCollection& collection,
+				const QByteArray& objectId,
+				const istd::IChangeable& object,
+				const imtbase::IOperationContext* operationContextPtr,
+				bool useExternDelegate = true) const override;
+	virtual QByteArray CreateRenameObjectQuery(
+				const imtbase::IObjectCollection& collection,
+				const QByteArray& objectId,
+				const QString& newObjectName,
+				const imtbase::IOperationContext* operationContextPtr) const override;
+	virtual QByteArray CreateDescriptionObjectQuery(
+				const imtbase::IObjectCollection& collection,
+				const QByteArray& objectId,
+				const QString& description,
+				const imtbase::IOperationContext* operationContextPtr) const override;
 
 protected:
 	virtual bool IsSqliteDriver() const;
@@ -117,12 +157,51 @@ protected:
 	virtual idoc::MetaInfoPtr CreateObjectMetaInfo(const QByteArray& typeId) const;
 	virtual bool SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const;
 	virtual bool CreatePaginationQuery(int offset, int count, QByteArray& paginationQuery) const;
+	/**
+		The WHERE clause of a selection: the conditions of CreateTableFilterConditions(), of the object ID filter, of the
+		complex filter and of CreateCustomFilterConditions(), joined with AND. Fails when one of them cannot be made, so
+		that a selection is never wider than asked for. A delegate adds its conditions in CreateCustomFilterConditions()
+		instead of overriding this method; only a delegate of another kind of table overrides it.
+	*/
 	virtual bool CreateFilterQuery(const iprm::IParamsSet& filterParams, QString& filterQuery) const;
-	virtual bool CreateObjectFilterQuery(const iprm::IParamsSet& filterParams, QString& filterQuery) const;
+	/**
+		Creates the selection of \a idColumn of the objects that the collection selects for a list with
+		\a selectionParams, for the removal or the restore of a set.
+		\return False if no selection is made.
+	*/
+	bool CreateObjectSetSelection(
+				const iprm::IParamsSet& selectionParams,
+				const QString& idColumn,
+				QString& idSelectionQuery) const;
+	/**
+		The conditions that the kind of table defines. A plain table has none, and fails the parameter of a set operation
+		IDocumentCollectionFilter::SET_OPERATION_PARAM_ID; the document table adds the conditions of the documents (state,
+		organization, ...).
+		Only a delegate of another kind of table overrides it: a delegate of a single table uses CreateCustomFilterConditions().
+	*/
+	virtual bool CreateTableFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const;
+	/**
+		The condition of \a objectIdFilter on \a objectIdExpression, the SQL expression of the object ID, or on the
+		column ObjectIdColumn of the table when it is empty. The condition is empty when the filter does not restrict the
+		selection. Fails for an empty list with CT_IN: there is nothing to select, so the selection is not made.
+	*/
+	virtual bool CreateObjectIdFilterQuery(
+				const imtcol::IObjectIdFilter& objectIdFilter,
+				QString& objectIdFilterQuery,
+				const QString& objectIdExpression = QString()) const;
 	virtual bool CreateObjectFilterQuery(const imtbase::IComplexCollectionFilter& collectionFilter, QString& filterQuery) const;
-	virtual bool CreateTextFilterQuery(const imtbase::ICollectionFilter& collectionFilter, QString& textFilterQuery) const;
 	virtual bool CreateTextFilterQuery(const imtbase::IComplexCollectionFilter& collectionFilter, QString& textFilterQuery) const;
 	virtual bool CreateTimeFilterQuery(const imtbase::ITimeFilterParam& timeFilter, QString& timeFilterQuery, const QString& timeFieldId = QStringLiteral(R"(root1."TimeStamp")")) const;
+	/**
+		The conditions that a delegate adds for the parameters it reads. Fails when one of them cannot be made, such as for
+		a parameter of another type, so that the selection is not made. By default the condition of
+		CreateAdditionalFiltersQuery().
+	*/
+	virtual bool CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const;
+	/**
+		The condition that a delegate adds for the parameters it reads. It cannot refuse a parameter.
+	*/
+	[[deprecated("Use CreateCustomFilterConditions(), which can refuse a parameter")]]
 	virtual QString CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const;
 
 	/**
@@ -130,7 +209,6 @@ protected:
 		the time filter selects every object.
 	*/
 	virtual QString GetCreationTimeColumn() const;
-	virtual bool CreateSortQuery(const imtbase::ICollectionFilter& collectionFilter, QString& sortQuery) const;
 	virtual bool CreateSortQuery(const imtbase::IComplexCollectionFilter& collectionFilter, QString& sortQuery) const;
 	virtual QString EncodeTextArgument(const QString& argument) const;
 	virtual bool CreateTableIfNeeded();

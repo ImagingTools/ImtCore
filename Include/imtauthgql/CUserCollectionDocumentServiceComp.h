@@ -20,6 +20,7 @@
 #include <imtauth/IAccountLockoutController.h>
 #include <imtauth/ISecurityAuditLog.h>
 #include <imtauth/IUserInfo.h>
+#include <imtbase/IObjectCollection.h>
 
 // Generated includes
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/UserCollectionDocumentService_fwd.h>
@@ -58,6 +59,7 @@ public:
 		I_ASSIGN(m_passwordPolicyCompPtr, "PasswordPolicy", "Password policy checked for a password set in the user editor", false, "PasswordPolicy");
 		I_ASSIGN(m_accountLockoutControllerCompPtr, "AccountLockoutController", "Lockout after invalid sign-in attempts, shown in the user representation", false, "AccountLockoutController");
 		I_ASSIGN(m_securityAuditLogCompPtr, "SecurityAuditLog", "Security audit trail: created users, passwords set by an administrator, changed rights", false, "SecurityAuditLog");
+		I_ASSIGN(m_sessionCollectionCompPtr, "SessionCollection", "Sessions of the users: a saved new password closes the other sessions of the user", false, "SessionCollection");
 	I_END_COMPONENT
 
 protected:
@@ -85,6 +87,7 @@ private:
 	I_REF(imtauth::IPasswordPolicy, m_passwordPolicyCompPtr);
 	I_REF(imtauth::IAccountLockoutController, m_accountLockoutControllerCompPtr);
 	I_REF(imtauth::ISecurityAuditLog, m_securityAuditLogCompPtr);
+	I_REF(imtbase::IObjectCollection, m_sessionCollectionCompPtr);
 
 	/**
 		The user of a document as last saved, compared with the saved user on the next save.
@@ -109,6 +112,8 @@ private:
 	mutable QMap<QByteArray, AuditBaseline> m_auditBaselines;
 	/// documentId -> users holding the document; the baseline is dropped when the last one closes it
 	mutable QMap<QByteArray, QSet<QByteArray>> m_auditDocumentUserIds;
+	/// documentId -> the session kept open, for a document with a new password not saved yet
+	mutable QMap<QByteArray, QByteArray> m_pendingSessionRevocations;
 };
 
 

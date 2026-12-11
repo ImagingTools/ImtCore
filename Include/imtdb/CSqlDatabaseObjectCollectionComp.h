@@ -16,6 +16,8 @@
 #include <imtbase/IObjectCollectionIterator.h>
 #include <imtbase/ICollectionDataController.h>
 #include <imtbase/IMetaInfoCreator.h>
+#include <imtbase/IDocumentChangeGenerator.h>
+#include <imtbase/COperationContext.h>
 #include <imtbase/TModelUpdateBinder.h>
 #include <imtdb/IDatabaseEngine.h>
 #include <imtdb/ISqlDatabaseObjectDelegate.h>
@@ -50,6 +52,7 @@ public:
 		I_ASSIGN(m_databaseAccessSettingsCompPtr, "DatabaseAccessSettings", "Database access settings", false, "DatabaseAccessSettings");
 		I_ASSIGN(m_collectionDataControllerCompPtr, "CollectionDataController", "Data export/import controller for the collection", false, "DataController");
 		I_ASSIGN(m_maxLengthCommentAttrPtr, "MaxLengthComment", "Maximum length of the document comment", true, 1000);
+		I_ASSIGN(m_documentChangeGeneratorCompPtr, "DocumentChangeGenerator", "Generates the changes of an object when it is created or changed and the operation context has none; the object delegate stores them with the revision", false, "DocumentChangeGenerator");
 	I_END_COMPONENT;
 
 	CSqlDatabaseObjectCollectionComp();
@@ -62,6 +65,7 @@ public:
 	// reimplemented (imtbase::IObjectCollection)
 	virtual const imtbase::IRevisionController* GetRevisionController() const override;
 	virtual const imtbase::ICollectionDataController* GetDataController() const override;
+	virtual OperationStatus GetLastOperationStatus() const override;
 	virtual int GetOperationFlags(const QByteArray& objectId = QByteArray()) const override;
 	virtual QByteArray InsertNewObject(
 				const QByteArray& typeId,
@@ -143,6 +147,33 @@ protected:
 	
 private:
 	void AddOperationContextToChangeSet(const imtbase::IOperationContext& operationContext, istd::IChangeable::ChangeSet& changeSet) const;
+	void SetLastOperationStatus(OperationStatus status) const;
+	/**
+		Logs a failed statement; a refusal by a unique index of the document revisions is a conflict, see GetLastOperationStatus().
+	*/
+	void ReportExecutionError(const QSqlError& error, const QByteArray& sqlQuery) const;
+	/**
+		Tells whether a selection with \a selectionParamsPtr is made. A selection with the parameter of a set operation
+		IDocumentCollectionFilter::SET_OPERATION_PARAM_ID takes the objects that the operation takes, so it is made only if the
+		delegate makes the operation of the state that the parameter gives. A delegate that selects without the parameter
+		would otherwise give objects that the operation does not take.
+	*/
+	bool IsSelectionMade(const iprm::IParamsSet* selectionParamsPtr) const;
+
+	/**
+		Operation context with the changes of an object, used when the object is written.
+
+		If a change generator is set and \a operationContextPtr contains no changes, the changes are generated into
+		\a generatedContext, which takes over owner, tenant and description of \a operationContextPtr; the function
+		returns \a generatedContext then. Otherwise it returns \a operationContextPtr.
+		Must be called before the object is written, the generator reads the stored version of the object.
+	*/
+	const imtbase::IOperationContext* PrepareOperationContext(
+				const QByteArray& operationTypeId,
+				const QByteArray& objectId,
+				const istd::IChangeable* objectPtr,
+				const imtbase::IOperationContext* operationContextPtr,
+				imtbase::COperationContext& generatedContext) const;
 
 protected:
 	I_REF(IDatabaseEngine, m_dbEngineCompPtr);
@@ -154,6 +185,7 @@ private:
 	I_REF(imtdb::IDatabaseLoginSettings, m_databaseAccessSettingsCompPtr);
 	I_REF(imtbase::ICollectionDataController, m_collectionDataControllerCompPtr);
 	I_ATTR(int, m_maxLengthCommentAttrPtr);
+	I_REF(imtbase::IDocumentChangeGenerator, m_documentChangeGeneratorCompPtr);
 
 	imtbase::TModelUpdateBinder<imtdb::IDatabaseLoginSettings, CSqlDatabaseObjectCollectionComp> m_databaseAccessObserver;
 
@@ -161,6 +193,10 @@ private:
 
 	mutable QRecursiveMutex m_transactionDisableCountersMutex;
 	QMap<Qt::HANDLE, int> m_transactionDisableCounters;
+
+	// The collection is shared by the request threads, each one gets the result of its own operation
+	mutable QMutex m_operationStatusesMutex;
+	mutable QMap<Qt::HANDLE, OperationStatus> m_operationStatuses;
 };
 
 

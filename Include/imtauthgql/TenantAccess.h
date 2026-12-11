@@ -43,6 +43,7 @@ static const inline QByteArray s_distributeContractPermissionsPermission = QByte
 static const inline QByteArray s_editPartyRolesPermission = QByteArrayLiteral("/OrganizationManagement/PartyRoles/Edit");
 static const inline QByteArray s_editContractTypesPermission = QByteArrayLiteral("/OrganizationManagement/ContractTypes/Edit");
 static const inline QByteArray s_editDirectoryProfilePermission = QByteArrayLiteral("/OrganizationManagement/Directory/Edit");
+static const inline QByteArray s_transferDocumentsPermission = QByteArrayLiteral("/OrganizationManagement/Documents/Transfer");
 /**
 	Every leaf that edits the organization itself, or its members.
 */

@@ -27,6 +27,7 @@ public:
 		I_ASSIGN_MULTI_0(m_paramRepresentationControllersCompPtr, "ParamRepresentationControllers", "Sub parameters representation controllers", false);
 		I_ASSIGN(m_customParamRepresentationControllerCompPtr, "CustomParamRepresentationController", "Additional application-specific sub parameter representation controller", false, "");
 		I_ASSIGN(m_translationManagerCompPtr, "TranslationManager", "Translation manager", false, "TranslationManager");
+		I_ASSIGN(m_refuseUnknownParamsAttrPtr, "RefuseUnknownParams", "Refuse a change with a parameter that the set does not know, instead of ignoring it", true, false);
 	I_END_COMPONENT;
 
 protected:
@@ -41,6 +42,13 @@ protected:
 				istd::IChangeable& dataModel,
 				const sdl::V1_0::imtbase::CParamsSet& sdlRepresentation) const override;
 
+	// reimplemented (IJsonRepresentationValidator)
+	virtual bool CheckRepresentation(
+				const QJsonObject& representation,
+				const istd::IChangeable& dataModel,
+				QString& errorMessage,
+				const iprm::IParamsSet* paramsPtr = nullptr) const override;
+
 	// reimplemented (icomp::CComponentBase)
 	virtual void OnComponentCreated() override;
 
@@ -51,6 +59,7 @@ protected:
 	I_MULTIREF(IJsonRepresentationController, m_paramRepresentationControllersCompPtr);
 	I_REF(IJsonRepresentationController, m_customParamRepresentationControllerCompPtr);
 	I_REF(iqt::ITranslationManager, m_translationManagerCompPtr);
+	I_ATTR(bool, m_refuseUnknownParamsAttrPtr);
 
 private:
 	CParamSetRepresentationController m_representationController;

@@ -65,13 +65,6 @@
                     <AttributeInfo Id="DatabaseEngine" Type="Reference" ExportId="DatabaseEngine">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
-                    <AttributeInfo Id="DocumentFactories" Type="Factory[]" ExportId="">
-                        <Data IsEnabled="true">
-                            <Values>
-                                <Value>SessionInfo</Value>
-                            </Values>
-                        </Data>
-                    </AttributeInfo>
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -81,13 +74,13 @@
                     <AttributeInfo Id="ObjectTypes" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="Types"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="SessionFactory" Type="Factory" ExportId="">
+                        <Data IsEnabled="true" Value="SessionInfo"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="TableName" Type="Id" ExportId="">
                         <Data IsEnabled="true" Value="UserSessions"/>
                     </AttributeInfo>
                     <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
-                        <Data IsEnabled="false"/>
-                    </AttributeInfo>
-                    <AttributeInfo Id="UseTenantEntityBindings" Type="Boolean" ExportId="UseTenantEntityBindings">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="VersionInfo" Type="Reference" ExportId="VersionInfo">
@@ -101,7 +94,6 @@
     <ExportedInterfaces>
         <Interface InterfaceId="imod::IModel" ComponentId="UserSessionRepository"/>
         <Interface InterfaceId="imtbase::IObjectCollection" ComponentId="UserSessionRepository"/>
-        <Interface InterfaceId="imtbase::IRevisionController" ComponentId="UsersSessionsDatabaseDelegate"/>
         <Interface InterfaceId="imtdb::ISqlDatabaseObjectDelegate" ComponentId="UsersSessionsDatabaseDelegate"/>
     </ExportedInterfaces>
     <ExportedComponents>

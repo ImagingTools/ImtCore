@@ -38,7 +38,7 @@ RemoteCollectionView {
 			name: qsTr("Action")
 			defaultFieldFilter.m_fieldId: "actionTypeId"
 
-			Component.onCompleted: {
+			function createOptions(){
 				createAndAddOption("Create", qsTr("Create"), "", true)
 				createAndAddOption("Update", qsTr("Update"), "", true)
 				createAndAddOption("Delete", qsTr("Delete"), "", true)

@@ -46,6 +46,7 @@ public:
 		I_ASSIGN(m_passwordAttrPtr, "Password", "Password", false, "");
 		I_ASSIGN(m_passwordParamCompPtr, "PasswordParam", "Password parameter", false, "");
 		I_ASSIGN(m_maxAttemptsAttrPtr, "MaxAttempts", "Number of attempts to send a message", true, 3);
+		I_ASSIGN(m_verifyServerCertificateAttrPtr, "VerifyServerCertificate", "Check the certificate and the host name of the server; off only for a test server with a self-signed certificate", false, true);
 	I_END_COMPONENT;
 
 	CSmtpClientComp();
@@ -86,6 +87,7 @@ private:
 	I_REF(imeas::INumericValue, m_portParamCompPtr);
 	I_ATTR(int, m_timeoutAttrPtr);
 	I_ATTR(int, m_maxAttemptsAttrPtr);
+	I_ATTR(bool, m_verifyServerCertificateAttrPtr);
 
 private:
 	QAtomicInt m_isStopped;

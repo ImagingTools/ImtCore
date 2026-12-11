@@ -1173,7 +1173,17 @@ ViewBase {
 		id: termsPageComp
 
 		ContractTermsPage {
+			id: contractTermsPage
+
 			editor: contractView
+
+			// The form holds the name, so the requirement lives with the page
+			PageRequirement {
+				pageView: multiPageView
+				pageId: "Terms"
+				name: qsTr("Name")
+				isMissing: contractTermsPage.nameMissing
+			}
 		}
 	}
 

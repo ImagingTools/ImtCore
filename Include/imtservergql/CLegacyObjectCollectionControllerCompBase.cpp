@@ -15,23 +15,21 @@
 #include <QtCore/QFileInfo>
 
 // ACF includes
-#include <iprm/CTextParam.h>
 #include <iprm/CIdParam.h>
 #include <iprm/CEnableableParam.h>
 #include <istd/TDelPtr.h>
-#include <iser/CJsonMemReadArchive.h>
-#include <istd/TSingleFactory.h>
 
 // ImtCore includes
+#include <imtbase/COperationChanges.h>
 #include <imtbase/IIdentifiable.h>
 #include <imtbase/CMimeType.h>
 #include <imtbase/CCollectionFilter.h>
 #include <imtbase/CComplexCollectionFilter.h>
+#include <imtbase/CComplexCollectionFilterHelper.h>
 #include <imtbase/IObjectCollectionIterator.h>
 #include <imtbase/COperationContext.h>
 #include <imtbase/CTimeFilterParam.h>
 #include <imtbase/CObjectCollection.h>
-#include <imtbase/COperationDescription.h>
 #include <imtgql/imtgql.h>
 #include <imtcol/CComplexCollectionFilterRepresentationController.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/ComplexCollectionFilter.h>
@@ -972,12 +970,7 @@ QJsonObject CLegacyObjectCollectionControllerCompBase::GetObjectHistory(const im
 
 		if (!ownerId.isEmpty() && !operationsDescriptionJson.isEmpty()){
 			imtbase::CObjectCollection changeCollection;
-
-			typedef istd::TSingleFactory<istd::IChangeable, imtbase::COperationDescription> FactoryOperationDescriptionImpl;
-			changeCollection.RegisterFactory<FactoryOperationDescriptionImpl>("OperationInfo");
-
-			iser::CJsonMemReadArchive archive(operationsDescriptionJson);
-			if (changeCollection.Serialize(archive)){
+			if (imtbase::COperationChanges::FromJson(operationsDescriptionJson, changeCollection)){
 				QString operationDescription = m_documentChangeGeneratorCompPtr->GetOperationDescription(changeCollection, languageId);
 				if (!operationDescription.isEmpty()){
 					QJsonObject itemObj;
@@ -1460,8 +1453,7 @@ void CLegacyObjectCollectionControllerCompBase::PrepareFilters(
 		return;
 	}
 
-	iprm::CParamsSet* objectFilterPtr				= new iprm::CParamsSet();
-	imtbase::CCollectionFilter* collectionFilterPtr = new imtbase::CCollectionFilter();
+	imtbase::CCollectionFilter collectionFilter;
 
 	imtbase::CTreeItemModel* filterIdsModelPtr = generalModel.GetTreeItemModel("FilterIds");
 	if (filterIdsModelPtr != nullptr){
@@ -1472,12 +1464,12 @@ void CLegacyObjectCollectionControllerCompBase::PrepareFilters(
 				filteringInfoIds << headerId;
 			}
 		}
-		collectionFilterPtr->SetFilteringInfoIds(filteringInfoIds);
+		collectionFilter.SetFilteringInfoIds(filteringInfoIds);
 	}
 
 	QString filterText = generalModel.GetData("TextFilter").toString();
 	if (!filterText.isEmpty()){
-		collectionFilterPtr->SetTextFilter(filterText);
+		collectionFilter.SetTextFilter(filterText);
 	}
 
 	imtbase::CTreeItemModel* sortModelPtr = generalModel.GetTreeItemModel("Sort");
@@ -1485,45 +1477,24 @@ void CLegacyObjectCollectionControllerCompBase::PrepareFilters(
 		QByteArray headerId = sortModelPtr->GetData("HeaderId").toByteArray();
 		QByteArray sortOrder = sortModelPtr->GetData("SortOrder").toByteArray();
 		if (!headerId.isEmpty() && !sortOrder.isEmpty()){
-			collectionFilterPtr->SetSortingOrder(sortOrder == "ASC" ? imtbase::ICollectionFilter::SO_ASC : imtbase::ICollectionFilter::SO_DESC);
-			collectionFilterPtr->SetSortingInfoIds(QByteArrayList() << headerId);
+			collectionFilter.SetSortingOrder(sortOrder == "ASC" ? imtbase::ICollectionFilter::SO_ASC : imtbase::ICollectionFilter::SO_DESC);
+			collectionFilter.SetSortingInfoIds(QByteArrayList() << headerId);
 		}
 	}
 
-	if (generalModel.ContainsKey("ObjectFilter")){
-		imtbase::CTreeItemModel* objectFilterModelPtr = generalModel.GetTreeItemModel("ObjectFilter");
-		SetObjectFilter(gqlRequest, *objectFilterModelPtr, *objectFilterPtr);
-	}
-	else{
-		imtbase::CTreeItemModel objectFilterModel;
-		SetObjectFilter(gqlRequest, objectFilterModel, *objectFilterPtr);
+	// The filter that SetAdditionalFilters() may have added is extended, a parameters set does not replace a parameter
+	imtbase::IComplexCollectionFilter* complexFilterPtr = dynamic_cast<imtbase::IComplexCollectionFilter*>(filterParams.GetEditableParameter(QByteArrayLiteral("ComplexFilter")));
+	if (complexFilterPtr == nullptr){
+		complexFilterPtr = new imtbase::CComplexCollectionFilter();
+		filterParams.SetEditableParameter(QByteArrayLiteral("ComplexFilter"), complexFilterPtr, true);
 	}
 
-	filterParams.SetEditableParameter("Filter", collectionFilterPtr, true);
-	filterParams.SetEditableParameter("ObjectFilter", objectFilterPtr, true);
+	imtbase::CComplexCollectionFilterHelper::AddCollectionFilter(*complexFilterPtr, collectionFilter);
 }
 
 
 void CLegacyObjectCollectionControllerCompBase::SetAdditionalFilters(const imtgql::CGqlRequest& /*gqlRequest*/, const imtgql::CGqlParamObject& /*viewParamsGql*/, iprm::CParamsSet* /*filterParamsPtr*/) const
 {
-}
-
-
-void CLegacyObjectCollectionControllerCompBase::SetObjectFilter(
-		const imtgql::CGqlRequest& /*gqlRequest*/,
-		const imtbase::CTreeItemModel& objectFilterModel,
-		iprm::CParamsSet& filterParams) const
-{
-	QStringList keys = objectFilterModel.GetKeys();
-
-	for (const QString& key : keys){
-		QByteArray value = objectFilterModel.GetData(key.toUtf8()).toByteArray();
-
-		iprm::CTextParam* idParamPtr = new iprm::CTextParam();
-		idParamPtr->SetText(value);
-
-		filterParams.SetEditableParameter(key.toUtf8(), idParamPtr, true);
-	}
 }
 
 

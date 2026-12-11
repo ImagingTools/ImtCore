@@ -3,6 +3,7 @@
 
 
 // Qt includes
+#include <QtCore/QByteArrayList>
 #include <QtCore/QDateTime>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
@@ -275,6 +276,14 @@ QByteArray VariantToByteArray(const QVariant& value);
  * QString sqlValue2 = imtdb::SqlValue(name2); // sqlValue2 will be "'John'"
  */
 QString SqlValue(const QString& value, bool useDefaultIfEmpty = false);
+
+
+/**
+ * \brief Returns the values as a comma-separated list of SQL string literals, each escaped and wrapped in single quotes.
+ *
+ * For the right side of an IN clause: SqlValueList({"a", "b'c"}) is "'a','b''c'".
+ */
+QString SqlValueList(const QByteArrayList& values);
 
 
 /**

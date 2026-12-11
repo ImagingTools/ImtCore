@@ -82,6 +82,35 @@ public:
 
 	I_DECLARE_FLAGS(OperationalFlags, OF_SUPPORT_RENAME, OF_SUPPORT_INSERT, OF_SUPPORT_DELETE, OF_SUPPORT_EDIT, OF_SUPPORT_USING, OF_SUPPORT_PAGINATION, OF_ALL);
 
+	/**
+		Result of the last changing operation of the collection, see GetLastOperationStatus().
+	*/
+	enum OperationStatus
+	{
+		/**
+			The collection does not report the result of its operations.
+		*/
+		OS_UNKNOWN,
+
+		/**
+			The operation was done.
+		*/
+		OS_OK,
+
+		/**
+			The operation failed.
+		*/
+		OS_FAILED,
+
+		/**
+			The operation was refused because the same object was changed by someone else at the same time.
+			Repeating it with the current state of the object can succeed.
+		*/
+		OS_CONFLICT
+	};
+
+	I_DECLARE_ENUM(OperationStatus, OS_UNKNOWN, OS_OK, OS_FAILED, OS_CONFLICT);
+
 	class IDataFactory
 	{
 	public:
@@ -217,6 +246,14 @@ public:
 		\note Possible references to the objects in this collection will be lost after this operation.
 	*/
 	virtual void ResetObjectIds();
+
+	/**
+		Get the result of the last InsertNewObject, SetObjectData, RemoveElements, RemoveElementSet, RestoreObjects or
+		RestoreObjectSet call that the calling thread made on this collection, e.g. to tell a concurrent change of the
+		object from another failure.
+		\return OS_UNKNOWN if the collection does not report it (default).
+	*/
+	virtual OperationStatus GetLastOperationStatus() const;
 };
 
 

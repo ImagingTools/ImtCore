@@ -1,9 +1,11 @@
 name: TeamCity CI
 
 # Calls the reusable TeamCity workflow of Acf. See .github/workflows/TEAMCITY_INTEGRATION.md in ImagingTools/Acf.
+# Pull requests are built by github-build.yml. TeamCity builds main, where the deployment chain starts;
+# closing a pull request still cancels the TeamCity builds queued for it earlier.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, closed]
+    types: [closed]
   push:
     branches:
       - main

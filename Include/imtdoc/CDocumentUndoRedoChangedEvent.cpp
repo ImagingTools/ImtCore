@@ -9,7 +9,7 @@ namespace imtdoc
 // public methods
 
 CDocumentUndoRedoChangedEvent::CDocumentUndoRedoChangedEvent(
-			const QByteArray& userId,
+			const QByteArray& workspaceId,
 			const QByteArray& documentId,
 			const QByteArray& documentTypeId,
 			const QString& documentName,
@@ -18,7 +18,7 @@ CDocumentUndoRedoChangedEvent::CDocumentUndoRedoChangedEvent(
 			const idoc::IUndoManager& undoManager)
 	:m_undoManager(undoManager)
 {
-	m_userId = userId;
+	m_workspaceId = workspaceId;
 	m_documentId = documentId;
 	m_documentTypeId = documentTypeId;
 	m_documentName = documentName;

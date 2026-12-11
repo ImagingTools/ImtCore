@@ -17,11 +17,13 @@
 #include <iprm/ITextParam.h>
 #include <iprm/CParamsSet.h>
 #include <iprm/TParamsPtr.h>
-#include <imtbase/ICollectionFilter.h>
 #include <imtbase/IComplexCollectionFilter.h>
 #include <imtdb/CDatabaseEngineComp.h>
 #include <imtdb/imtdb.h>
 #include <idoc/CStandardDocumentMetaInfo.h>
+
+// ImtCore includes
+#include <imtbase/imtbase.h>
 
 
 namespace imtauthdb
@@ -241,15 +243,6 @@ QByteArray CTenantDbDelegateComp::CreateDeleteObjectsQuery(
 }
 
 
-QByteArray CTenantDbDelegateComp::CreateDeleteObjectSetQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const iprm::IParamsSet* /*paramsPtr*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
 QByteArray CTenantDbDelegateComp::CreateRenameObjectQuery(
 		const imtbase::IObjectCollection& /*collection*/,
 		const QByteArray& objectId,
@@ -428,18 +421,9 @@ QByteArray CTenantDbDelegateComp::GetSelectionQuery(
 			return QByteArray();
 		}
 
-		iprm::IParamsSet::Ids paramIds = selectionParamsPtr->GetParamIds();
-		if (paramIds.contains("ComplexFilter")){
-			iprm::TParamsPtr<imtbase::IComplexCollectionFilter> complexFilterParamPtr(selectionParamsPtr.GetPtr(), "ComplexFilter");
-			if (!CreateSortQuery(*complexFilterParamPtr, sortQuery)){
-				return QByteArray();
-			}
-		}
-		else if (paramIds.contains("Filter")){
-			iprm::TParamsPtr<imtbase::ICollectionFilter> collectionFilterParamPtr(selectionParamsPtr.GetPtr(), "Filter");
-			if (!CreateSortQuery(*collectionFilterParamPtr, sortQuery)){
-				return QByteArray();
-			}
+		iprm::TParamsPtr<imtbase::IComplexCollectionFilter> complexFilterParamPtr(selectionParamsPtr.GetPtr(), QByteArrayLiteral("ComplexFilter"), false);
+		if (complexFilterParamPtr.IsValid() && !CreateSortQuery(*complexFilterParamPtr, sortQuery)){
+			return QByteArray();
 		}
 	}
 
@@ -495,15 +479,42 @@ QString CTenantDbDelegateComp::GetCreationTimeColumn() const
 }
 
 
-QString CTenantDbDelegateComp::CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const
+bool CTenantDbDelegateComp::CreateObjectIdFilterQuery(
+			const imtcol::IObjectIdFilter& objectIdFilter,
+			QString& objectIdFilterQuery,
+			const QString& objectIdExpression) const
 {
-	QStringList additionalFilters;
+	// The tenants are selected from a subquery, so the column is not qualified by the table name.
+	const QString columnExpression = objectIdExpression.isEmpty() ?
+				QStringLiteral(R"("%1")").arg(*m_objectIdColumnAttrPtr) :
+				objectIdExpression;
+
+	return BaseClass::CreateObjectIdFilterQuery(
+				objectIdFilter,
+				objectIdFilterQuery,
+				columnExpression
+	);
+}
+
+
+bool CTenantDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
+{
+	if (imtbase::HasParameterOfAnotherType<iprm::IEnableableParam>(filterParams, QByteArrayLiteral("RelatedTenantsOnly"))
+				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("TenantName"))
+				|| imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, QByteArrayLiteral("ExcludedTenantId"))
+				|| imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, QByteArrayLiteral("ParentTenantId"))
+				|| imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, QByteArrayLiteral("UserId"))
+				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("DelegatingTenantIds")))
+	{
+		return false;
+	}
+
 	const iprm::IParamsSet::Ids filterParamIds = filterParams.GetParamIds();
 
 	iprm::TParamsPtr<iprm::IEnableableParam> relatedOnlyParamPtr(&filterParams, "RelatedTenantsOnly", false);
 	if (relatedOnlyParamPtr.IsValid() && relatedOnlyParamPtr->IsEnabled() && !ExtractUserId(&filterParams).isEmpty()){
 		// TenantRelationScope is a computed column of the subquery: only the tenants the user is related to.
-		additionalFilters << QStringLiteral(R"("TenantRelationScope" IS NOT NULL)");
+		conditions << QStringLiteral(R"("TenantRelationScope" IS NOT NULL)");
 	}
 
 	if (filterParamIds.contains("TenantName")){
@@ -511,7 +522,7 @@ QString CTenantDbDelegateComp::CreateAdditionalFiltersQuery(const iprm::IParamsS
 		if (tenantNameParamPtr.IsValid()){
 			const QString tenantName = tenantNameParamPtr->GetText().trimmed();
 			if (!tenantName.isEmpty()){
-				additionalFilters << QStringLiteral(R"("Name"='%1')").arg(imtdb::EscapeSql(tenantName));
+				conditions << QStringLiteral(R"("Name"='%1')").arg(imtdb::EscapeSql(tenantName));
 			}
 		}
 	}
@@ -521,7 +532,7 @@ QString CTenantDbDelegateComp::CreateAdditionalFiltersQuery(const iprm::IParamsS
 		if (excludedTenantIdParamPtr.IsValid()){
 			const QByteArray excludedTenantId = excludedTenantIdParamPtr->GetId();
 			if (!excludedTenantId.isEmpty()){
-				additionalFilters << QStringLiteral(R"("Id"<>'%1')").arg(imtdb::EscapeSql(QString::fromUtf8(excludedTenantId)));
+				conditions << QStringLiteral(R"("Id"<>'%1')").arg(imtdb::EscapeSql(QString::fromUtf8(excludedTenantId)));
 			}
 		}
 	}
@@ -529,11 +540,11 @@ QString CTenantDbDelegateComp::CreateAdditionalFiltersQuery(const iprm::IParamsS
 	if (filterParamIds.contains("ParentTenantId")){
 		iprm::TParamsPtr<iprm::IIdParam> parentTenantIdParamPtr(&filterParams, "ParentTenantId");
 		if (parentTenantIdParamPtr.IsValid() && !parentTenantIdParamPtr->GetId().isEmpty()){
-			additionalFilters << QStringLiteral(R"("ParentTenantId"='%1')").arg(imtdb::EscapeSql(QString::fromUtf8(parentTenantIdParamPtr->GetId())));
+			conditions << QStringLiteral(R"("ParentTenantId"='%1')").arg(imtdb::EscapeSql(QString::fromUtf8(parentTenantIdParamPtr->GetId())));
 		}
 	}
 
-	return additionalFilters.join(QStringLiteral(" AND "));
+	return true;
 }
 
 
@@ -696,3 +707,4 @@ QByteArray CTenantDbDelegateComp::CreatePermissionsDeleteQuery(const QByteArray&
 
 
 } // namespace imtauthdb
+

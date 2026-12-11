@@ -17,6 +17,7 @@
 #include <imtauth/CUserInfo.h>
 #include <imtauth/IJwtSessionController.h>
 #include <imtauth/IPersonalAccessTokenManager.h>
+#include <imtauthgql/ISpaceAccessProvider.h>
 #include <imtauthgql/CAuthorizationControllerCompBase.h>
 
 
@@ -24,12 +25,15 @@ namespace imtauthgql
 {
 
 
-class CAuthorizationControllerComp: public CAuthorizationControllerCompBase
+class CAuthorizationControllerComp:
+			public CAuthorizationControllerCompBase,
+			virtual public ISpaceAccessProvider
 {
 public:
 	typedef CAuthorizationControllerCompBase BaseClass;
 
 	I_BEGIN_COMPONENT(CAuthorizationControllerComp);
+		I_REGISTER_INTERFACE(ISpaceAccessProvider);
 		I_ASSIGN(m_userCollectionCompPtr, "UserCollection", "User collection", true, "UserCollection");
 		I_ASSIGN(m_userConnectionCollectionCompPtr, "UserConnectionCollection", "User connection collection", false, "UserConnectionCollection");
 		I_ASSIGN_MULTI_0(m_credentialControllersCompPtr, "CredentialControllers", "Credential Controllers", true);
@@ -40,6 +44,13 @@ public:
 		I_ASSIGN(m_personalAccessTokenManagerCompPtr, "PersonalAccessTokenManager", "Personal access token manager", false, "PersonalAccessTokenManager");
 		I_ASSIGN(m_patPrefixAttrPtr, "PatPrefix", "Personal access token prefix", false, "imt_pat_");
 	I_END_COMPONENT;
+
+	// reimplemented (imtauthgql::ISpaceAccessProvider)
+	virtual bool GetSpaceAccess(
+				const imtgql::CGqlRequest& gqlRequest,
+				const QByteArray& tenantId,
+				imtbase::TenantType tenantType,
+				SpaceAccess& access) const override;
 
 protected:
 	/**
@@ -59,6 +70,19 @@ protected:
 	QByteArray GetUserObjectId(const QByteArray& login) const;
 	bool CheckCredential(const QByteArray& systemId, const QByteArray& login, const QByteArray& password) const;
 	QByteArrayList CalculateGlobalPermissions(const imtauth::IUserInfo& userInfo, const QByteArray& userId, const QByteArray& productId) const;
+	/**
+		Permissions of the product the user holds in the organization: its roles there within the permission scope of the organization,
+		the whole scope for an owner who holds it.
+		\param delegatedAccessPtr	Permissions given by the contracts of the organizations; none without it.
+	*/
+	QByteArrayList CalculateTenantPermissions(
+				const QByteArray& userId,
+				const imtauth::IUserInfo& userInfo,
+				const QByteArray& tenantId,
+				const QByteArray& productId,
+				const QByteArrayList& tenantPermissions,
+				bool holdsWholeScope,
+				const imtauth::IDelegatedAccess* delegatedAccessPtr) const;
 	/**
 		Response for invalid credentials, in the language \a languageId.
 		With a positive \a remainingAttempts the message warns how many attempts are left before the lock of \a lockoutDurationSecs.
@@ -82,8 +106,15 @@ protected:
 	/**
 		Registers a failed attempt and answers it: the lock message when this attempt locked the account,
 		otherwise the invalid login or password message with the number of attempts left.
+		\param login		The account the attempt counts for
+		\param enteredName	The name the message shows, as it was entered (an e-mail must not show the login); empty:  login
 	*/
-	sdl::V1_0::imtauth::CAuthorizationPayload CreateFailedAttemptResponse(const QByteArray& login, QString& errorMessage, const QByteArray& languageId = QByteArray(), bool isSecondFactor = false) const;
+	sdl::V1_0::imtauth::CAuthorizationPayload CreateFailedAttemptResponse(
+				const QByteArray& login,
+				QString& errorMessage,
+				const QByteArray& languageId = QByteArray(),
+				bool isSecondFactor = false,
+				const QByteArray& enteredName = QByteArray()) const;
 	/**
 		Answers a sign-in of a login without a loadable user like a wrong password: the internal credential check is
 		still run, so its duration does not tell whether the login exists.
@@ -99,6 +130,10 @@ protected:
 		Runs the internal credential check only for its duration; its result is not used.
 	*/
 	void SpendCredentialCheck(const QByteArray& login, const QByteArray& password) const;
+	/**
+		Object ID of the user who signs in as  name: the login, or the e-mail of one account. Empty if unknown.
+	*/
+	QByteArray FindSignInUser(const QByteArray& name) const;
 	/**
 		Translates a message of the controller into \a languageId (context \c CAuthorizationControllerComp).
 	*/
@@ -201,6 +236,10 @@ protected:
 				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CMfaStatusPayload OnGetMfaStatus(
 				const sdl::V1_0::imtauth::CGetMfaStatusGqlRequest& getMfaStatusRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CSpaceAccessPayload OnGetSpaceAccess(
+				const sdl::V1_0::imtauth::CGetSpaceAccessGqlRequest& getSpaceAccessRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CMfaEnrollmentPayload OnBeginMfaEnrollment(

@@ -43,6 +43,7 @@ public:
 	// reimplemented (IObjectCollection)
 	virtual const IRevisionController* GetRevisionController() const override;
 	virtual const ICollectionDataController* GetDataController() const override;
+	virtual OperationStatus GetLastOperationStatus() const override;
 	virtual int GetOperationFlags(const QByteArray& objectId = QByteArray()) const override;
 	virtual QByteArray InsertNewObject(
 				const QByteArray& typeId,
@@ -162,6 +163,13 @@ template<class BaseInterface, class ObjectImpl>
 inline const ICollectionDataController* TAggergatedObjectCollectionWrap<BaseInterface, ObjectImpl>::GetDataController() const
 {
 	return m_collection.GetDataController();
+}
+
+
+template<class BaseInterface, class ObjectImpl>
+inline IObjectCollection::OperationStatus TAggergatedObjectCollectionWrap<BaseInterface, ObjectImpl>::GetLastOperationStatus() const
+{
+	return m_collection.GetLastOperationStatus();
 }
 
 

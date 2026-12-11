@@ -1,0 +1,569 @@
+name: GitHub Build
+
+# Self-contained Windows and Linux builds of Acf, AcfSln, IAcf and ImtCore on GitHub-hosted runners, then the ImtCore tests.
+# A branch of the same name in Acf, AcfSln or IAcf is built instead of their main.
+# The compiler cache is one archive per platform: builds of main save it, pull requests and the merge queue
+# only restore the latest one of main. A run started by hand saves it too, to fill the cache of its branch. Thousands of separate cache entries were partly refused by GitHub
+# under parallel builds, and every pull request filled the shared cache limit with its own copies.
+# Acf, AcfSln and IAcf are built once per set of their commits: the outputs ImtCore uses are cached and restored
+# while none of the three repositories, the Qt version or these build scripts change.
+# Draft pull requests are not built: the build starts when the pull request is marked ready for review,
+# or by hand with "Run workflow" on the branch of a draft.
+# A passed build leaves a marker of the tree it built and of the upstream commits. The merge queue skips its build
+# when both platforms already passed the same tree and commits: the queue entry is main plus the pull request,
+# which is what the pull request built when main has not moved since and no other entry is ahead in the queue.
+# In the merge queue the upstream repositories are always taken from their main: the queue merges into main,
+# so a pull request that needs an unmerged branch of Acf, AcfSln or IAcf waits until that branch is merged.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  merge_group:
+    types: [checks_requested]
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+# A newer push to a pull request cancels its older build. Builds of main are not cancelled: each one saves the cache.
+concurrency:
+  group: github-build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  already-tested:
+    name: Look for a passed build of the same code
+    runs-on: ubuntu-24.04
+    outputs:
+      tested: ${{ steps.find.outputs.tested }}
+    steps:
+      - name: Find the markers of both platforms
+        id: find
+        if: github.event_name == 'merge_group'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          tree=$(gh api "repos/$REPO/git/commits/$SHA" --jq .tree.sha)
+          commits=""
+          for repo in Acf AcfSln IAcf; do
+            commits="$commits-$(git ls-remote "https://github.com/ImagingTools/$repo.git" refs/heads/main | cut -c1-12)"
+          done
+          tested=true
+          for platform in windows linux; do
+            name="tested-$platform-$tree$commits"
+            count=$(gh api "repos/$REPO/actions/artifacts?name=$name" --jq '[.artifacts[] | select(.expired | not)] | length')
+            echo "$name: $count"
+            if [ "$count" -eq 0 ]; then
+              tested=false
+            fi
+          done
+          echo "tested=$tested" >> "$GITHUB_OUTPUT"
+
+  windows:
+    name: Windows (MSVC 2022, Qt 6.8.1)
+    needs: already-tested
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && needs.already-tested.outputs.tested != 'true'
+    runs-on: windows-2022
+    timeout-minutes: 300
+    env:
+      SCCACHE_DIR: ${{ github.workspace }}/sccache-cache
+      SCCACHE_CACHE_SIZE: 8G
+      SAVE_COMPILER_CACHE: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch' }}
+      QT_VERSION: '6.8.1'
+      ZLIB_VERSION: '1.2.13'
+      # LFS files are fetched later, only the Windows Release ones and through a cache: LFS bandwidth is billed.
+      GIT_LFS_SKIP_SMUDGE: '1'
+      LFS_EXCLUDE: '**/*Debug*/**,**/*OSX*/**,**/macOS*/**,**/*Linux*/**,**/linux/**,**/android/**,**/x86/**,**/*VC15*/**,**/*VC16*/**,**/*Qt5*/**,**/*VC16_64/**,1.1/**'
+
+    steps:
+      - name: Report the runner
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_Processor | Select-Object Name, NumberOfLogicalProcessors | Format-List
+          Get-PSDrive -PSProvider FileSystem | Format-Table Name, @{n='FreeGB';e={[math]::Round($_.Free/1GB)}}
+
+      - name: Turn off the Defender real-time scan
+        # The runner is discarded after the job; scanning every object file and executable slows the build and the tests
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Set-MpPreference -DisableRealtimeMonitoring $true
+          Get-MpComputerStatus | Select-Object AntivirusEnabled, RealTimeProtectionEnabled | Format-List
+
+      - name: Checkout ImtCore
+        uses: actions/checkout@v7
+        with:
+          path: ImtCore
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Key the LFS cache by the submodule commits
+        id: lfs-key
+        shell: pwsh
+        run: |
+          $list = git -C ImtCore submodule foreach --quiet --recursive 'echo $sm_path $sha1' | Out-String
+          $hash = [BitConverter]::ToString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($list))).Replace('-', '')
+          "hash=$hash" >> $env:GITHUB_OUTPUT
+
+      - name: Restore the LFS objects
+        id: lfs-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ImtCore/.git/modules/3rdParty/*/lfs/objects
+          key: lfs-win-release-${{ steps.lfs-key.outputs.hash }}
+          restore-keys: lfs-win-release-
+
+      - name: Fetch the LFS files for Windows Release
+        shell: bash
+        env:
+          GIT_LFS_SKIP_SMUDGE: '0'
+        run: git -C ImtCore submodule foreach --quiet 'git lfs pull --exclude "$LFS_EXCLUDE"'
+
+      - name: Save the LFS objects
+        if: steps.lfs-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ImtCore/.git/modules/3rdParty/*/lfs/objects
+          key: lfs-win-release-${{ steps.lfs-key.outputs.hash }}
+
+      - name: Resolve upstream branches
+        id: refs
+        shell: pwsh
+        env:
+          BRANCH: ${{ github.event_name == 'merge_group' && 'main' || github.head_ref || github.ref_name }}
+        run: |
+          foreach ($repo in 'Acf', 'AcfSln', 'IAcf') {
+              $ref = 'main'
+              git ls-remote --exit-code --heads "https://github.com/ImagingTools/$repo.git" "refs/heads/$env:BRANCH" | Out-Null
+              if ($LASTEXITCODE -eq 0 -and $env:BRANCH -ne 'main') { $ref = $env:BRANCH }
+              Write-Host "$repo <- $ref"
+              "$($repo.ToLower())=$ref" >> $env:GITHUB_OUTPUT
+          }
+          exit 0
+
+      - name: Checkout Acf
+        uses: actions/checkout@v7
+        with:
+          repository: ImagingTools/Acf
+          ref: ${{ steps.refs.outputs.acf }}
+          path: Acf
+          fetch-depth: 0
+
+      - name: Checkout AcfSln
+        uses: actions/checkout@v7
+        with:
+          repository: ImagingTools/AcfSln
+          ref: ${{ steps.refs.outputs.acfsln }}
+          path: AcfSln
+          fetch-depth: 0
+
+      - name: Checkout IAcf
+        uses: actions/checkout@v7
+        with:
+          repository: ImagingTools/IAcf
+          ref: ${{ steps.refs.outputs.iacf }}
+          path: IAcf
+          fetch-depth: 0
+
+      - name: Key the upstream build by its commits
+        id: upstream-key
+        shell: bash
+        run: echo "commits=$(git -C Acf rev-parse HEAD | cut -c1-12)-$(git -C AcfSln rev-parse HEAD | cut -c1-12)-$(git -C IAcf rev-parse HEAD | cut -c1-12)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the upstream build
+        id: upstream-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: upstream-build.tar
+          key: upstream-windows-qt${{ env.QT_VERSION }}-${{ steps.upstream-key.outputs.commits }}-${{ hashFiles('ImtCore/Build/CI/**', 'ImtCore/.github/workflows/github-build.yml') }}
+
+      - name: Unpack the upstream build
+        if: steps.upstream-cache.outputs.cache-hit == 'true'
+        shell: bash
+        run: tar -xf upstream-build.tar && rm upstream-build.tar
+
+      - name: Install Python 3.8
+        id: python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.8'
+          architecture: x64
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
+          modules: qt5compat qtwebsockets qtpositioning qtlocation qtshadertools
+          cache: true
+
+      - name: Restore the compiler cache
+        uses: actions/cache/restore@v4
+        with:
+          path: sccache-cache
+          key: sccache-windows-${{ github.sha }}
+          restore-keys: sccache-windows-
+
+      - name: Set up sccache
+        uses: mozilla-actions/sccache-action@v0.0.9
+
+      - name: Load the MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Restore zlib
+        id: zlib-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: zlib
+          key: zlib-${{ env.ZLIB_VERSION }}-vc17-x64-release
+
+      - name: Build zlib
+        if: steps.zlib-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          git clone --depth 1 --branch "v$env:ZLIB_VERSION" https://github.com/madler/zlib.git zlib-src
+          cmake -S zlib-src -B zlib-build -GNinja -DCMAKE_BUILD_TYPE=Release
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          cmake --build zlib-build --target zlibstatic
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          New-Item -ItemType Directory -Force zlib/include, zlib/lib/Release_VC17_x64 | Out-Null
+          Copy-Item zlib-src/zlib.h, zlib-build/zconf.h zlib/include/
+          Copy-Item zlib-build/zlibstatic.lib zlib/lib/Release_VC17_x64/zlib.lib
+
+      - name: Save zlib
+        if: steps.zlib-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: zlib
+          key: zlib-${{ env.ZLIB_VERSION }}-vc17-x64-release
+
+      - name: Set the build environment
+        shell: pwsh
+        env:
+          PYTHON_EXE: ${{ steps.python.outputs.python-path }}
+        run: |
+          $ws = $env:GITHUB_WORKSPACE -replace '\\', '/'
+          @(
+              "ACFDIR=$ws/Acf"
+              "ACFCONFIGDIR=$ws/Acf/Config"
+              "ACFSLNDIR=$ws/AcfSln"
+              "ACFSLNDIR_BUILD=$ws/AcfSln"
+              "IACFDIR=$ws/IAcf"
+              "IACFDIR_BUILD=$ws/IAcf"
+              "IMTCOREDIR=$ws/ImtCore"
+              "IMTCOREDIR_BUILD=$ws/ImtCore"
+              "QUAZIP=$ws/ImtCore/3rdParty/quazip"
+              "ZLIBDIR=$ws/zlib"
+              "QTDIR=$env:QT_ROOT_DIR"
+              "PYTHON38DIR=$(Split-Path $env:PYTHON_EXE)"
+              "PYTHONEXE=$env:PYTHON_EXE"
+          ) | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+
+      - name: Build Acf
+        if: steps.upstream-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: ImtCore/Build/CI/Invoke-CMakeBuild.ps1 -RepoDir "$env:ACFDIR" -VersionScript 'Build\Git\GenerateVersion.bat' -CMakeArgs '-DBUILD_TESTING=OFF'
+
+      - name: Build AcfSln
+        if: steps.upstream-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: ImtCore/Build/CI/Invoke-CMakeBuild.ps1 -RepoDir "$env:ACFSLNDIR" -CMakeArgs '-DBUILD_TESTING=OFF'
+
+      - name: Build IAcf
+        # OpenCvPck and QwtPck need binaries from the AcfPublic SVN; ImtCore uses neither.
+        if: steps.upstream-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: ImtCore/Build/CI/Invoke-CMakeBuild.ps1 -RepoDir "$env:IACFDIR" -Targets IacfLoc, WinPck -CMakeArgs '-DBUILD_TESTING=OFF'
+
+      - name: Pack the upstream build
+        # Only what the build left outside git: outputs, generated headers and version files, without object files
+        if: steps.upstream-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          for repo in Acf AcfSln IAcf; do
+            git -C "$repo" ls-files --others | grep -vE '\.(obj|o|pdb|ilk)$|(^|/)CMakeFiles/|^Build/CMake/build-release/' | sed "s|^|$repo/|"
+          done > upstream-files.txt
+          tar -cf upstream-build.tar -T upstream-files.txt
+          du -h upstream-build.tar
+
+      - name: Save the upstream build
+        if: steps.upstream-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: upstream-build.tar
+          key: ${{ steps.upstream-cache.outputs.cache-primary-key }}
+
+      - name: Build ImtCore
+        shell: pwsh
+        run: ImtCore/Build/CI/Invoke-CMakeBuild.ps1 -RepoDir "$env:IMTCOREDIR" -CMakeArgs '-DIMT_BUILD_TOOLS_ONLY=OFF', '-DUSE_DUCK_DB=ON', '-DBUILD_TESTING=ON'
+
+      - name: sccache statistics
+        if: always()
+        shell: pwsh
+        # Stopping the server writes out what it still holds before the cache is saved
+        run: |
+          sccache --show-stats
+          sccache --stop-server
+
+      - name: Save the compiler cache
+        if: always() && env.SAVE_COMPILER_CACHE == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: sccache-cache
+          key: sccache-windows-${{ github.sha }}
+
+      - name: Run ImtCore tests
+        timeout-minutes: 60
+        shell: pwsh
+        run: ImtCore/Build/CI/Invoke-Tests.ps1 -BinDir "$env:IMTCOREDIR/Bin/Release_Qt6_VC17_x64" -LogDir "$env:GITHUB_WORKSPACE/TestLogs"
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: imtcore-test-reports-windows
+          path: TestLogs
+          if-no-files-found: ignore
+
+      - name: Name the marker of this build
+        id: marker
+        shell: bash
+        run: echo "name=tested-windows-$(git -C ImtCore rev-parse 'HEAD^{tree}')-${{ steps.upstream-key.outputs.commits }}" >> "$GITHUB_OUTPUT"
+
+      - name: Leave the marker of this build
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.marker.outputs.name }}
+          path: ImtCore/.gitattributes
+          retention-days: 7
+
+  linux:
+    name: Linux (GCC, Qt 6.11.1)
+    needs: already-tested
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && needs.already-tested.outputs.tested != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    env:
+      SCCACHE_DIR: ${{ github.workspace }}/sccache-cache
+      SCCACHE_CACHE_SIZE: 8G
+      SAVE_COMPILER_CACHE: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch' }}
+      # The Qt of the TeamCity Linux agent
+      QT_VERSION: '6.11.1'
+      # LFS files are fetched later, only the Linux Release ones and through a cache: LFS bandwidth is billed.
+      GIT_LFS_SKIP_SMUDGE: '1'
+      LFS_EXCLUDE: '**/*Debug*/**,**/*OSX*/**,**/macOS*/**,**/android/**,**/x86/**,**/*VC1*/**,**/*Qt5*/**,**/*.dll,**/*.lib,**/*.pdb,**/*.exe,1.1/**'
+
+    steps:
+      - name: Report the runner
+        run: |
+          nproc
+          df -h /
+          gcc --version | head -1
+
+      - name: Install the build packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build zlib1g-dev libgl1-mesa-dev libglu1-mesa-dev             libegl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-0 libxcb-cursor0 libfontconfig1-dev libfreetype-dev libvulkan-dev libpq5
+
+      - name: Checkout ImtCore
+        uses: actions/checkout@v7
+        with:
+          path: ImtCore
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Key the LFS cache by the submodule commits
+        id: lfs-key
+        run: echo "hash=$(git -C ImtCore submodule foreach --quiet --recursive 'echo $sm_path $sha1' | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the LFS objects
+        id: lfs-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ImtCore/.git/modules/3rdParty/*/lfs/objects
+          key: lfs-linux-release-${{ steps.lfs-key.outputs.hash }}
+          restore-keys: lfs-linux-release-
+
+      - name: Fetch the LFS files for Linux Release
+        env:
+          GIT_LFS_SKIP_SMUDGE: '0'
+        run: git -C ImtCore submodule foreach --quiet 'git lfs pull --exclude "$LFS_EXCLUDE"'
+
+      - name: Save the LFS objects
+        if: steps.lfs-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ImtCore/.git/modules/3rdParty/*/lfs/objects
+          key: lfs-linux-release-${{ steps.lfs-key.outputs.hash }}
+
+      - name: Resolve upstream branches
+        id: refs
+        env:
+          BRANCH: ${{ github.event_name == 'merge_group' && 'main' || github.head_ref || github.ref_name }}
+        run: |
+          for repo in Acf AcfSln IAcf; do
+            ref=main
+            if [ "$BRANCH" != main ] && git ls-remote --exit-code --heads "https://github.com/ImagingTools/$repo.git" "refs/heads/$BRANCH" > /dev/null; then
+              ref=$BRANCH
+            fi
+            echo "$repo <- $ref"
+            echo "${repo,,}=$ref" >> "$GITHUB_OUTPUT"
+          done
+
+      - name: Checkout Acf
+        uses: actions/checkout@v7
+        with:
+          repository: ImagingTools/Acf
+          ref: ${{ steps.refs.outputs.acf }}
+          path: Acf
+          fetch-depth: 0
+
+      - name: Checkout AcfSln
+        uses: actions/checkout@v7
+        with:
+          repository: ImagingTools/AcfSln
+          ref: ${{ steps.refs.outputs.acfsln }}
+          path: AcfSln
+          fetch-depth: 0
+
+      - name: Checkout IAcf
+        uses: actions/checkout@v7
+        with:
+          repository: ImagingTools/IAcf
+          ref: ${{ steps.refs.outputs.iacf }}
+          path: IAcf
+          fetch-depth: 0
+
+      - name: Key the upstream build by its commits
+        id: upstream-key
+        shell: bash
+        run: echo "commits=$(git -C Acf rev-parse HEAD | cut -c1-12)-$(git -C AcfSln rev-parse HEAD | cut -c1-12)-$(git -C IAcf rev-parse HEAD | cut -c1-12)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the upstream build
+        id: upstream-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: upstream-build.tar
+          key: upstream-linux-qt${{ env.QT_VERSION }}-${{ steps.upstream-key.outputs.commits }}-${{ hashFiles('ImtCore/Build/CI/**', 'ImtCore/.github/workflows/github-build.yml') }}
+
+      - name: Unpack the upstream build
+        if: steps.upstream-cache.outputs.cache-hit == 'true'
+        shell: bash
+        run: tar -xf upstream-build.tar && rm upstream-build.tar
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          modules: qt5compat qtwebsockets qtpositioning qtlocation qtshadertools
+          cache: true
+
+      - name: Restore the compiler cache
+        uses: actions/cache/restore@v4
+        with:
+          path: sccache-cache
+          key: sccache-linux-${{ github.sha }}
+          restore-keys: sccache-linux-
+
+      - name: Set up sccache
+        uses: mozilla-actions/sccache-action@v0.0.9
+
+      - name: Set the build environment
+        run: |
+          ws=$GITHUB_WORKSPACE
+          {
+            echo "ACFDIR=$ws/Acf"
+            echo "ACFCONFIGDIR=$ws/Acf/Config"
+            echo "ACFSLNDIR=$ws/AcfSln"
+            echo "ACFSLNDIR_BUILD=$ws/AcfSln"
+            echo "IACFDIR=$ws/IAcf"
+            echo "IACFDIR_BUILD=$ws/IAcf"
+            echo "IMTCOREDIR=$ws/ImtCore"
+            echo "IMTCOREDIR_BUILD=$ws/ImtCore"
+            echo "QUAZIP=$ws/ImtCore/3rdParty/quazip"
+            echo "QTDIR=$QT_ROOT_DIR"
+            echo "PYTHONEXE=python3"
+          } >> "$GITHUB_ENV"
+
+      - name: Build Acf
+        if: steps.upstream-cache.outputs.cache-hit != 'true'
+        run: ImtCore/Build/CI/build-cmake.sh "$ACFDIR" --version-script Build/Git/GenerateVersion.sh -- -DBUILD_TESTING=OFF
+
+      - name: Build AcfSln
+        if: steps.upstream-cache.outputs.cache-hit != 'true'
+        run: ImtCore/Build/CI/build-cmake.sh "$ACFSLNDIR" -- -DBUILD_TESTING=OFF
+
+      - name: Build IAcf
+        if: steps.upstream-cache.outputs.cache-hit != 'true'
+        run: ImtCore/Build/CI/build-cmake.sh "$IACFDIR" -- -DBUILD_TESTING=OFF
+
+      - name: Pack the upstream build
+        # Only what the build left outside git: outputs, generated headers and version files, without object files
+        if: steps.upstream-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          for repo in Acf AcfSln IAcf; do
+            git -C "$repo" ls-files --others | grep -vE '\.(obj|o|pdb|ilk)$|(^|/)CMakeFiles/|^Build/CMake/build-release/' | sed "s|^|$repo/|"
+          done > upstream-files.txt
+          tar -cf upstream-build.tar -T upstream-files.txt
+          du -h upstream-build.tar
+
+      - name: Save the upstream build
+        if: steps.upstream-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: upstream-build.tar
+          key: ${{ steps.upstream-cache.outputs.cache-primary-key }}
+
+      - name: Build ImtCore
+        run: ImtCore/Build/CI/build-cmake.sh "$IMTCOREDIR" -- -DIMT_BUILD_TOOLS_ONLY=OFF -DUSE_DUCK_DB=ON -DBUILD_TESTING=ON
+
+      - name: sccache statistics
+        if: always()
+        # Stopping the server writes out what it still holds before the cache is saved
+        run: |
+          sccache --show-stats
+          sccache --stop-server
+
+      - name: Save the compiler cache
+        if: always() && env.SAVE_COMPILER_CACHE == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: sccache-cache
+          key: sccache-linux-${{ github.sha }}
+
+      - name: Run ImtCore tests
+        timeout-minutes: 60
+        run: ImtCore/Build/CI/run-tests.sh "$IMTCOREDIR/Bin" "$GITHUB_WORKSPACE/TestLogs"
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: imtcore-test-reports-linux
+          path: TestLogs
+          if-no-files-found: ignore
+
+      - name: Name the marker of this build
+        id: marker
+        shell: bash
+        run: echo "name=tested-linux-$(git -C ImtCore rev-parse 'HEAD^{tree}')-${{ steps.upstream-key.outputs.commits }}" >> "$GITHUB_OUTPUT"
+
+      - name: Leave the marker of this build
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.marker.outputs.name }}
+          path: ImtCore/.gitattributes
+          retention-days: 7

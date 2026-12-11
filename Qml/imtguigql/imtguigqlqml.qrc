@@ -18,6 +18,7 @@
         <file alias="imtguigql/RemoteCollectionView.qml">RemoteCollectionView.qml</file>
         <file alias="imtguigql/SharingScopeFilterDelegate.qml">SharingScopeFilterDelegate.qml</file>
         <file alias="imtguigql/ContractFilterDelegate.qml">ContractFilterDelegate.qml</file>
+        <file alias="imtguigql/TransferDocumentsDialog.qml">TransferDocumentsDialog.qml</file>
         <file alias="imtguigql/MetaInfoProvider.qml">MetaInfoProvider.qml</file>
         <file alias="imtguigql/ComboBoxGqlSimpleElementView.qml">ComboBoxGqlSimpleElementView.qml</file>
         <file alias="imtguigql/GqlRequestDocumentDataController.qml">GqlRequestDocumentDataController.qml</file>
@@ -43,6 +44,7 @@
 	<file alias="imtguigql/GqlBasedPasswordPolicyProvider.qml">GqlBasedPasswordPolicyProvider.qml</file>
 	<file alias="imtguigql/GqlBasedPermissionsProvider.qml">GqlBasedPermissionsProvider.qml</file>
 	<file alias="imtguigql/GqlBasedServerInstanceApiClient.qml">GqlBasedServerInstanceApiClient.qml</file>
+	<file alias="imtguigql/GqlBasedServerSettingsController.qml">GqlBasedServerSettingsController.qml</file>
 	<file alias="imtguigql/ServerInstanceCollectionView.qml">ServerInstanceCollectionView.qml</file>
 	<file alias="imtguigql/GqlBasedMfaApiClient.qml">GqlBasedMfaApiClient.qml</file>
 	<file alias="imtguigql/GqlBasedContractsApiClient.qml">GqlBasedContractsApiClient.qml</file>

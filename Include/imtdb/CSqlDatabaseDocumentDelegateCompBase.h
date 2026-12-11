@@ -173,6 +173,10 @@ protected:
 	virtual QString CreateTenantBindingTableName() const;
 	virtual QByteArray CreateTenantBindingTableInitializationQuery() const;
 	virtual void EnsureTenantBindingTableExists() const;
+	/**
+		Gives the existing table the unique indexes of DocumentTableIndexes that it does not have yet.
+	*/
+	void EnsureDocumentIndexes();
 	virtual QString CreateTenantBindingFilterQuery(const QByteArray& tenantId, imtauth::TenantFilterMode filterMode = imtauth::TFM_INCLUDE) const;
 	/**
 		Condition matching every document not bound to an organization: the own, the personal ones of all users and the unbound ones.
@@ -209,13 +213,14 @@ protected:
 	virtual idoc::MetaInfoPtr CreateObjectMetaInfo(const QByteArray& typeId) const override;
 	virtual bool SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const override;
 	virtual bool CreatePaginationQuery(int offset, int count, QByteArray& paginationQuery) const override;
-	virtual bool CreateObjectFilterQuery(const iprm::IParamsSet& filterParams, QString& filterQuery) const override;
-	virtual bool CreateSortQuery(const imtbase::ICollectionFilter& collectionFilter, QString& sortQuery) const override;
 	virtual bool CreateSortQuery(const imtbase::IComplexCollectionFilter& collectionFilter, QString& sortQuery) const override;
+	virtual bool CreateTableFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const override;
 	virtual bool CreateFilterQuery(const iprm::IParamsSet& filterParams, QString& filterQuery) const override;
-	virtual bool CreateTextFilterQuery(const imtbase::ICollectionFilter& collectionFilter, QString& textFilterQuery) const override;
+	virtual bool CreateObjectIdFilterQuery(
+				const imtcol::IObjectIdFilter& objectIdFilter,
+				QString& objectIdFilterQuery,
+				const QString& objectIdExpression = QString()) const override;
 	virtual bool CreateTimeFilterQuery(const imtbase::ITimeFilterParam& timeFilter, QString& timeFilterQuery, const QString& timeFieldId = QStringLiteral("root1.\"TimeStamp\"")) const override;
-	virtual QString CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const override;
 	
 protected:
 	virtual bool CreateObjectFilterQuery(const imtbase::IComplexCollectionFilter& collectionFilter, QString& filterQuery) const override;
@@ -226,6 +231,17 @@ protected:
 	virtual QByteArray GetCustomColumnsQuery() const;
 	virtual bool CreateDocumentCollectionFilterQuery(const imtcol::IDocumentCollectionFilter& documentCollectionFilter, QString& documentFilterQuery) const;
 	virtual bool CreateDocumentIdFilterQuery(const imtcol::IDocumentIdFilter& documentIdFilter, QString& documentIdFilterQuery) const;
+	/**
+		Creates the selection of the IDs of the documents of \a documentState that the removal or the restore of a set
+		takes with \a selectionParams, see CreateObjectSetSelection(): the selection of a list with the parameter of the
+		set operation IDocumentCollectionFilter::SET_OPERATION_PARAM_ID, which gives the state and refuses parameters
+		without conditions. Empty parameters make no selection.
+		\return False if no selection is made.
+	*/
+	bool CreateDocumentSetSelection(
+				const iprm::IParamsSet& selectionParams,
+				imtcol::IDocumentCollectionFilter::DocumentState documentState,
+				QString& idSelectionQuery) const;
 	bool IsArrayOperation(const QString& query, const QString& field) const;
 	bool IsSQLite() const;
 	QString GetDocumentIdTextExpression() const;

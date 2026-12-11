@@ -62,6 +62,7 @@
                         <Data IsEnabled="true">
                             <Values>
                                 <Value>ContactInfoDocCollectionManager</Value>
+                                <Value>GalleryTags</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>
@@ -115,6 +116,27 @@
                     </AttributeInfo>
                     <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="ControlsGallerySettings/TracingConfiguration"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="GalleryTags" PackageId="ImtControlsGalleryVoce" ComponentId="GalleryTags">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="ContactInfoCollection" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="Repositories/ContactsCollection"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="DatabaseEngine" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="DatabaseEngine"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TranslationManager" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="ImtCoreLocalization"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="VersionInfo" Type="Reference" ExportId="VersionInfo">
+                        <Data IsEnabled="false"/>
                     </AttributeInfo>
                 </AttributeInfoMap>
             </Data>
@@ -211,7 +233,7 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
-        <Element Id="SimpleGqlContextCreator" PackageId="ImtServerGqlPck" ComponentId="SimpleGqlContextCreator">
+        <Element Id="SimpleGqlContextCreator" PackageId="ControlsGalleryGqlPck" ComponentId="GalleryGqlContextCreator">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
                     <AttributeInfo Id="GqlContextFactory" Type="Factory" ExportId="">

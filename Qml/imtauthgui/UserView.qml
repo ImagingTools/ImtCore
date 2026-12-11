@@ -19,6 +19,8 @@ DocumentViewBase {
 
 	property UserData userData: model;
 	property string productId;
+	// Path a link to a role opens, the role ID appended; empty shows no link
+	property string roleNavigationPath: ""
 
 	// Permission tree of the product [{groupId, groupName, entries: [{permissionId, displayName}]}], for display names.
 	property var permissionGroups: []
@@ -183,6 +185,35 @@ DocumentViewBase {
 		Component.onCompleted: {
 			multiPageView.updatePages()
 		}
+	}
+
+	// The required fields are marked on their pages, also on a page not opened yet
+	PageRequirement {
+		pageView: multiPageView
+		pageId: "General"
+		name: qsTr("Username")
+		isMissing: !container.userData || container.userData.m_username.trim() === ""
+	}
+
+	PageRequirement {
+		pageView: multiPageView
+		pageId: "General"
+		name: qsTr("Name")
+		isMissing: !container.userData || container.userData.m_name.trim() === ""
+	}
+
+	PageRequirement {
+		pageView: multiPageView
+		pageId: "General"
+		name: qsTr("Email Address")
+		isMissing: !container.userData || container.userData.m_email.trim() === ""
+	}
+
+	PageRequirement {
+		pageView: multiPageView
+		pageId: "General"
+		name: qsTr("Password")
+		isMissing: container.isNew && (!container.userData || container.userData.m_password === "")
 	}
 
 	Component {
@@ -594,7 +625,7 @@ DocumentViewBase {
 				x: rolesHeader.x
 				width: rolesHeader.width
 				editable: true
-				navigationPath: "Administration/Roles/Role/"
+				navigationPath: container.roleNavigationPath
 				nameTitle: qsTr("Role")
 				emptyText: qsTr("No roles are assigned.")
 				filterPlaceholder: qsTr("Filter roles...")
