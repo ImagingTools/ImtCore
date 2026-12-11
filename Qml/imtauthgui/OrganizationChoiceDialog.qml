@@ -9,8 +9,10 @@ import imtcontrols 1.0
  * OrganizationChoiceDialog
  *
  * Asked after a sign-in: the organization to work in, or the personal space.
- * A row is chosen with one click and the dialog ends with Enums.ok; chosenTenantId is empty for the personal space.
+ * A row is selected with a click and entered with Continue (or a double click, or Enter); the personal space is selected first.
+ * The dialog ends with Enums.ok and chosenTenantId, empty for the personal space.
  * Closed without a choice, the user enters the personal space and nothing is remembered.
+ * With many organizations a search field filters the list, which scrolls.
  */
 Dialog {
 	id: choiceDialog
@@ -24,11 +26,20 @@ Dialog {
 	// The remembered organization is not among them any more
 	property bool rememberedUnavailable: false
 
+	// The selected row: empty for the personal space
 	property string chosenTenantId: ""
 	property bool rememberChoice: false
 
+	// The search field is shown from this number of organizations
+	property int searchFromCount: 7
+	// The list scrolls beyond this number of rows
+	property int visibleRowCount: 7
+
 	// [{ id, name, details, icon }]: the personal space first
 	property var rows: []
+	// The rows that match the search
+	property var shownRows: []
+	property string searchText: ""
 
 	onStarted: {
 		let list = [{ id: "", name: qsTr("Personal space"), details: qsTr("Your own documents"), icon: "Icons/Account" }]
@@ -38,7 +49,15 @@ Dialog {
 		}
 
 		choiceDialog.rows = list
+		choiceDialog.updateShownRows()
+		addButton(Enums.ok, qsTr("Continue"), true, false, "primary")
 		addButton(Enums.cancel, qsTr("Cancel"), true)
+		if (choiceDialog.contentItem)
+			Qt.callLater(choiceDialog.contentItem.focusInput)
+	}
+
+	onSearchTextChanged: {
+		choiceDialog.updateShownRows()
 	}
 
 	// The server names the relation in English: Owner, Creator, Member
@@ -52,15 +71,87 @@ Dialog {
 		return qsTr("Member")
 	}
 
-	function choose(tenantId) {
-		choiceDialog.chosenTenantId = tenantId
+	// The personal space stays in the list; a selected row that no longer matches gives way to the first match
+	function updateShownRows() {
+		let text = choiceDialog.searchText.trim().toLowerCase()
+		let list = []
+		let selectedShown = false
+		for (let i = 0; i < choiceDialog.rows.length; i++) {
+			let row = choiceDialog.rows[i]
+			if (row.id === "" || text === "" || row.name.toLowerCase().indexOf(text) >= 0) {
+				list.push(row)
+				if (row.id === choiceDialog.chosenTenantId)
+					selectedShown = true
+			}
+		}
+
+		choiceDialog.shownRows = list
+		if (!selectedShown || (text !== "" && choiceDialog.chosenTenantId === "" && list.length > 1))
+			choiceDialog.chosenTenantId = list.length > 1 ? list[1].id : ""
+	}
+
+	function shownIndexOf(tenantId) {
+		for (let i = 0; i < choiceDialog.shownRows.length; i++) {
+			if (choiceDialog.shownRows[i].id === tenantId)
+				return i
+		}
+
+		return -1
+	}
+
+	// step: -1 up, 1 down
+	function moveSelection(step) {
+		let index = choiceDialog.shownIndexOf(choiceDialog.chosenTenantId) + step
+		if (index < 0 || index >= choiceDialog.shownRows.length)
+			return
+
+		choiceDialog.chosenTenantId = choiceDialog.shownRows[index].id
+		if (choiceDialog.contentItem)
+			choiceDialog.contentItem.showRow(index)
+	}
+
+	function confirm() {
 		choiceDialog.finished(Enums.ok)
 	}
 
 	contentComp: Component {
 		Item {
+			id: choiceContent
+
 			width: choiceDialog.width
 			height: choiceColumn.height + 2 * Style.marginXL
+
+			// The keyboard goes to the search, or to the list without one, once the dialog is shown
+			Component.onCompleted: {
+				Qt.callLater(choiceContent.focusInput)
+			}
+
+			function focusInput() {
+				if (searchField.visible)
+					searchField.forceInputFocus()
+				else
+					choiceContent.forceActiveFocus()
+			}
+
+			function showRow(index) {
+				choiceList.positionViewAtIndex(index, ListView.Contain)
+			}
+
+			Keys.onUpPressed: {
+				choiceDialog.moveSelection(-1)
+			}
+
+			Keys.onDownPressed: {
+				choiceDialog.moveSelection(1)
+			}
+
+			Keys.onReturnPressed: {
+				choiceDialog.confirm()
+			}
+
+			Keys.onEnterPressed: {
+				choiceDialog.confirm()
+			}
 
 			Column {
 				id: choiceColumn
@@ -82,9 +173,37 @@ Dialog {
 					wrapMode: Text.WordWrap
 				}
 
+				CustomTextField {
+					id: searchField
+
+					objectName: "OrganizationSearchField"
+
+					width: parent.width
+					height: Style.controlHeightM
+					visible: choiceDialog.organizations.length >= choiceDialog.searchFromCount
+					placeHolderText: qsTr("Find an organization")
+
+					onTextChanged: {
+						choiceDialog.searchText = searchField.text
+					}
+
+					onAccepted: {
+						choiceDialog.confirm()
+					}
+
+					Keys.onUpPressed: {
+						choiceDialog.moveSelection(-1)
+					}
+
+					Keys.onDownPressed: {
+						choiceDialog.moveSelection(1)
+					}
+				}
+
 				Rectangle {
 					width: parent.width
-					height: Math.min(choiceList.contentHeight, 6 * Style.controlHeightL) + 2
+					// Sized by the whole list, not by the rows the search leaves: the dialog never changes its height
+					height: Math.min(choiceDialog.rows.length, choiceDialog.visibleRowCount) * Style.controlHeightL + 2
 					radius: Style.radiusM
 					color: Style.baseColor
 					border.width: 1
@@ -98,16 +217,18 @@ Dialog {
 						anchors.margins: 1
 						clip: true
 						boundsBehavior: Flickable.StopAtBounds
-						model: choiceDialog.rows
+						model: choiceDialog.shownRows
 
 						delegate: Rectangle {
 							id: choiceRow
 
 							objectName: "OrganizationChoiceRow"
 
+							readonly property bool selected: modelData.id === choiceDialog.chosenTenantId
+
 							width: choiceList.width
 							height: Style.controlHeightL
-							color: choiceRowMouseArea.containsMouse ? Style.hover : "transparent"
+							color: choiceRow.selected ? Style.selectedColor : (choiceRowMouseArea.containsMouse ? Style.hover : "transparent")
 
 							MouseArea {
 								id: choiceRowMouseArea
@@ -117,8 +238,25 @@ Dialog {
 								cursorShape: Qt.PointingHandCursor
 
 								onClicked: {
-									choiceDialog.choose(modelData.id)
+									choiceDialog.chosenTenantId = modelData.id
 								}
+
+								onDoubleClicked: {
+									choiceDialog.chosenTenantId = modelData.id
+									choiceDialog.confirm()
+								}
+							}
+
+							Rectangle {
+								anchors.left: parent.left
+								anchors.verticalCenter: parent.verticalCenter
+
+								width: 3
+								height: parent.height - 2 * Style.marginS
+
+								radius: 1
+								visible: choiceRow.selected
+								color: Style.imagingToolsAccentColor
 							}
 
 							Image {
@@ -142,6 +280,7 @@ Dialog {
 								anchors.rightMargin: Style.marginM
 								anchors.verticalCenter: parent.verticalCenter
 								text: modelData.name
+								font.bold: choiceRow.selected
 								elide: Text.ElideRight
 							}
 
@@ -149,13 +288,41 @@ Dialog {
 								id: detailsText
 
 								anchors.right: parent.right
-								anchors.rightMargin: Style.marginM
+								anchors.rightMargin: Style.marginM + (scrollbar.visible ? scrollbar.width : 0)
 								anchors.verticalCenter: parent.verticalCenter
 								text: modelData.details
 								color: Style.inactiveTextColor
 								font.pixelSize: Style.fontSizeS
 							}
 						}
+					}
+
+					CustomScrollbar {
+						id: scrollbar
+
+						z: parent.z + 1
+						anchors.right: parent.right
+						anchors.top: parent.top
+						anchors.bottom: parent.bottom
+						secondSize: Style.marginM
+						targetItem: choiceList
+						// Shown for every list longer than the view, also while the search leaves fewer rows
+						visible: choiceDialog.rows.length > choiceDialog.visibleRowCount
+					}
+
+					// Inside the list: the message does not change the height of the dialog
+					BaseText {
+						anchors.top: parent.top
+						anchors.topMargin: Style.controlHeightL + Style.marginM
+						anchors.left: parent.left
+						anchors.leftMargin: Style.marginM
+						anchors.right: parent.right
+						anchors.rightMargin: Style.marginM
+						visible: choiceDialog.shownRows.length === 1 && choiceDialog.searchText.trim() !== ""
+						text: qsTr("No organization matches the search")
+						color: Style.inactiveTextColor
+						font.pixelSize: Style.fontSizeS
+						elide: Text.ElideRight
 					}
 				}
 

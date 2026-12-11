@@ -27076,4 +27076,70 @@ Indata-ID: </translation>
         <translation>Internt fel</translation>
     </message>
 </context>
+<context>
+    <name>OrganizationChoiceDialog</name>
+    <message>
+        <source>Choose an organization</source>
+        <translation>Välj en organisation</translation>
+    </message>
+    <message>
+        <source>Personal space</source>
+        <translation>Personligt utrymme</translation>
+    </message>
+    <message>
+        <source>Your own documents</source>
+        <translation>Dina egna dokument</translation>
+    </message>
+    <message>
+        <source>Delegated</source>
+        <translation>Delegerad</translation>
+    </message>
+    <message>
+        <source>Owner</source>
+        <translation>Ägare</translation>
+    </message>
+    <message>
+        <source>Creator</source>
+        <translation>Skapare</translation>
+    </message>
+    <message>
+        <source>Member</source>
+        <translation>Medlem</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>Fortsätt</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Avbryt</translation>
+    </message>
+    <message>
+        <source>The organization you chose to enter on sign-in is no longer available to you. Choose again.</source>
+        <translation>Organisationen du valde vid inloggning är inte längre tillgänglig för dig. Välj igen.</translation>
+    </message>
+    <message>
+        <source>Find an organization</source>
+        <translation>Hitta en organisation</translation>
+    </message>
+    <message>
+        <source>No organization matches the search</source>
+        <translation>Ingen organisation matchar sökningen</translation>
+    </message>
+    <message>
+        <source>Remember my choice on this device</source>
+        <translation>Kom ihåg mitt val på den här enheten</translation>
+    </message>
+</context>
+<context>
+    <name>UserPanel</name>
+    <message>
+        <source>Ask for the organization on sign-in</source>
+        <translation>Fråga efter organisation vid inloggning</translation>
+    </message>
+    <message>
+        <source>You will choose the organization on your next sign-in</source>
+        <translation>Du väljer organisation vid nästa inloggning</translation>
+    </message>
+</context>
 </TS>
