@@ -18,6 +18,7 @@
 // ImtCore includes
 #include <imtauth/ISuperuserController.h>
 #include <imtauth/ISuperuserProvider.h>
+#include <imtauth/IPasswordPolicy.h>
 #include <imtbase/TModelUpdateBinder.h>
 #include <GeneratedFiles/imtauthgui/ui_CStandardLoginGuiComp.h>
 
@@ -49,6 +50,7 @@ public:
 		I_ASSIGN(m_loginCompPtr, "Login", "Login", false, "Login");
 		I_ASSIGN(m_superuserProviderCompPtr, "SuperuserProvider", "Superuser provider", false, "SuperuserProvider");
 		I_ASSIGN(m_superuserControllerCompPtr, "SuperuserController", "Superuser controller", false, "SuperuserController");
+		I_ASSIGN(m_passwordPolicyCompPtr, "PasswordPolicy", "Password policy, whose rules are shown for the superuser password and checked before it is sent", false, "PasswordPolicy");
 		I_ASSIGN(m_connectionStatusProviderCompPtr, "ConnectionStatusProvider", "Connection status provider", false, "ConnectionStatusProvider");
 	I_END_COMPONENT;
 
@@ -83,7 +85,8 @@ private:
 	void OnLoginUpdate(const istd::IChangeable::ChangeSet& changeSet, const iauth::ILogin* objectPtr);
 	void OnConnectionStatusChanged(const istd::IChangeable::ChangeSet& changeSet, const imtcom::IConnectionStatusProvider* objectPtr);
 	void UpdateLoginButtonsState();
-	void CheckMatchingPassword();
+	void CheckSuPassword();
+	void LoadPasswordRules();
 	void ShowLoadingPage();
 	
 	// Helper methods for refresh token management
@@ -139,6 +142,7 @@ private:
 private:
 	I_REF(imtauth::ISuperuserProvider, m_superuserProviderCompPtr);
 	I_REF(imtauth::ISuperuserController, m_superuserControllerCompPtr);
+	I_REF(imtauth::IPasswordPolicy, m_passwordPolicyCompPtr);
 	I_REF(iauth::ILogin, m_loginCompPtr);
 	I_REF(imtcom::IConnectionStatusProvider, m_connectionStatusProviderCompPtr);
 
@@ -147,6 +151,9 @@ private:
 
 	LoginLog m_loginLog;
 	SetSuPasswordThread m_setSuPasswordThread;
+
+	// Rules of the password policy for the superuser password, requested when the page is shown
+	imtauth::IPasswordPolicy::StrengthRules m_passwordRules;
 
 	QMovie* m_loadingMovie = nullptr;
 };
