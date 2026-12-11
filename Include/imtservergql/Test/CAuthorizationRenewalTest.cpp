@@ -7,6 +7,7 @@
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+#include <QtCore/QScopeGuard>
 #include <QtNetwork/QNetworkRequest>
 #include <QtNetwork/QTcpServer>
 #include <QtNetwork/QTcpSocket>
@@ -1479,6 +1480,28 @@ struct CRenewalFixture
 
 
 } // namespace
+
+
+void CAuthorizationRenewalTest::ContextOfTheRequestHoldsItsLanguage()
+{
+	CRenewalFixture fixture;
+	const auto clearThreadContext = qScopeGuard([](){
+		imtgql::CGqlRequestContextManager::Clear();
+	});
+
+	auto headers = CRenewalFixture::Headers(CRenewalFixture::Jwt());
+	headers.insert(imtbase::s_languageIdHeaderId, QByteArrayLiteral("ru_RU"));
+
+	Creator::ContextCreationError error;
+	const imtgql::IGqlContextUniquePtr contextPtr = fixture.authentication->CreateGqlContext(headers, error);
+	QVERIFY(contextPtr.IsValid());
+	QCOMPARE(contextPtr->GetLanguageId(), QByteArrayLiteral("ru_RU"));
+
+	/** The handlers read the context of the thread: it has the language of the request too. */
+	const imtgql::IGqlContext* threadContextPtr = imtgql::CGqlRequestContextManager::GetContext();
+	QVERIFY(threadContextPtr != nullptr);
+	QCOMPARE(threadContextPtr->GetLanguageId(), QByteArrayLiteral("ru_RU"));
+}
 
 
 void CAuthorizationRenewalTest::RoleChangeIsDetected()

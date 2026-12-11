@@ -11,6 +11,7 @@ class CAuthorizationRenewalTest: public QObject
 
 private slots:
 	void RoleChangeIsDetected();
+	void ContextOfTheRequestHoldsItsLanguage();
 	void GroupChangeIsDetected();
 	void ParentGroupRoleChangeIsDetected();
 	void AdministratorIsKept();
