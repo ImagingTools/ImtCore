@@ -14,6 +14,10 @@ QtObject {
 	property string commandId;
 	property string subscriptionCommandId;
 
+	// Changes are followed once the collection was read: a provider nobody read, e.g. a cache touched on sign-out,
+	// does not subscribe, also not for a user without the right to read the collection
+	property bool __subscriptionWanted: false
+
 	// Property indicating whether the model is already requested from server
 	property bool completed: false;
 
@@ -90,6 +94,15 @@ QtObject {
 		collectionModel.clear();
 	}
 
+	// Forgets the collection and stops following it, e.g. on sign-out: the next user reads it again
+	function reset(){
+		container.clearModel()
+		if (container.__subscriptionWanted){
+			container.__subscriptionWanted = false
+			container.subscriptionClient.unRegisterSubscription()
+		}
+	}
+
 	function setCustomInputParams(inputParams){
 		// override for derived implementations
 	}
@@ -142,6 +155,13 @@ QtObject {
 		}
 
 		function onResult(data){
+			if (!container.__subscriptionWanted){
+				container.__subscriptionWanted = true
+				if (container.subscriptionClient.ok){
+					container.subscriptionClient.registerSubscription()
+				}
+			}
+
 			container.collectionModel = data.getData("items");
 			if(data.containsKey("notification")){
 				container.notificationModel = data.getData("notification");
@@ -158,6 +178,7 @@ QtObject {
 
 	property SubscriptionClient subscriptionClient: SubscriptionClient {
 		gqlCommandId: container.subscriptionCommandId;
+		autoSubscribe: container.__subscriptionWanted
 
 		onMessageReceived: {
 			container.clearModel();
