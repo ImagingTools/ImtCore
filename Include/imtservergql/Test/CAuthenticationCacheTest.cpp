@@ -48,7 +48,7 @@ public:
 	QByteArrayList permissions{"read"};
 
 	bool ValidateToken(const QByteArray& raw, QByteArray& user, QByteArray& id, QByteArrayList& scopes,
-				QByteArray* product, QByteArray* client, bool* failed) const override
+				QByteArray* product, QByteArray* client, bool* failed, QByteArray* tenant) const override
 	{
 		++checks[raw];
 		user = "user";
@@ -62,6 +62,9 @@ public:
 		}
 		if (failed != nullptr){
 			*failed = false;
+		}
+		if (tenant != nullptr){
+			tenant->clear();
 		}
 		if (duringValidation){
 			duringValidation();

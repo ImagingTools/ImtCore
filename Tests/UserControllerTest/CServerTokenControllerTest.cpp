@@ -157,7 +157,8 @@ public:
 				const QString& /*description*/,
 				const QByteArrayList& scopes,
 				const QDateTime& /*expiresAt*/,
-				const QByteArray& clientProductId = QByteArray()) override
+				const QByteArray& clientProductId = QByteArray(),
+				const QByteArray& /*tenantId*/ = QByteArray()) override
 	{
 		Token token;
 		token.rawToken = "imt_srv_" + QByteArray::number(m_tokens.count() + 1);
@@ -182,7 +183,8 @@ public:
 				QByteArrayList& /*scopes*/,
 				QByteArray* /*productIdPtr*/ = nullptr,
 				QByteArray* /*clientProductIdPtr*/ = nullptr,
-				bool* /*isCheckFailedPtr*/ = nullptr) const override
+				bool* /*isCheckFailedPtr*/ = nullptr,
+				QByteArray* /*tenantIdPtr*/ = nullptr) const override
 	{
 		return false;
 	}
