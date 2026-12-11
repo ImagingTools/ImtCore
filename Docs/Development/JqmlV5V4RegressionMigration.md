@@ -2,7 +2,7 @@
 
 The initial audit executed the 544 QML cases from v4's `test/jqml` and `test/desktop` against Qt 6.12 and v5. It also checks the 14 wheel scenarios in `test/input`. The 96 top-level MJS files include runtime-specific tests, benchmarks, runners and application integrations. Portable inline-component and handler-function checks from that collection are covered by migrated QML cases.
 
-The migration adds 130 adapted v4 scenarios and 17 focused regressions. The migrated scenarios live under `Tools/JQML/v5/tests/diff/cases/v4_*`. Additional cases cover typed value defaults, minor import versions, Loader size resets, completion-time model updates and rich text block layout. Each case executes the same QML on Qt and v5 and compares its console trace.
+The migration adds 130 adapted v4 scenarios and 18 focused regressions. The migrated scenarios live under `Tools/JQML/v5/tests/diff/cases/v4_*`. Additional cases cover typed value defaults, minor import versions, Loader size resets, completion-time model updates and rich text block layout. Each case executes the same QML on Qt and v5 and compares its console trace.
 
 Run from `Tools/JQML/v5`:
 
@@ -31,3 +31,5 @@ All five `RichText_001` through `RichText_005` measurement cases are migrated (2
 QtLocation/QtPositioning runtime support is included for the three migrated Map scenarios: plugin parameters, coordinates and geodesic functions, Web Mercator conversion, map view properties, map items/delegates, tiles and vector shapes. Browser coverage uses deterministic tile responses to check actual painting and updates. This covers the migrated Map API; it does not imply implementation of every QtLocation service, provider or gesture type.
 
 Several old input fixtures still need conversion into proper QtTest test functions before their fallback-heavy results can validate input delivery. The initial raw corpus audit and the curated migrated regression suite are distinct; a passing migrated suite is not a claim that every unadapted v4 harness is portable.
+
+Collection wheel regression coverage reproduces the vertical ListView of table rows with horizontal ListViews of cells used by TableBase. A rapid wheel stream previously restarted the Flickable timeline before its first animation frame: 20 notches 10ms apart moved only 72px in v5, versus roughly 379px in Qt in the diagnostic run. The wheel now samples the pending timeline before replacing it. Qt differential coverage checks single/double steps, a rapid stream, reversal, bounds, continuing after a direct scrollbar position change and horizontal cell scrolling. Timed streams compare a range because native and JavaScript event scheduling differ; fixed isolated steps compare exact offsets. Chromium coverage exercises DOM pixel/line modes and trackpad pixel deltas.

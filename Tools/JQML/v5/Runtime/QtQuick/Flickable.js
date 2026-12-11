@@ -742,7 +742,24 @@ const WHEEL_SCROLL = 3 * 24
 // a wheel step (QQuickFlickable::wheelEvent with an angle delta and no scroll phase): the content moves by 72 pixels
 // a step, OutExpo over 3/4 of the fixup duration, then back into the bounds; at the bound it goes the event is not
 // accepted (the items below get it). The return: accepted
+// Wheel events may arrive faster than animation frames. Sample the timeline before replacing it,
+// otherwise each event restarts from the last painted position and a continuous wheel barely moves.
+function syncWheelTimeline(view, axis){
+    const animation = flickState(view)[axis].animation
+    if(!animation) return
+    let elapsed = clock.now() - animation.start
+    for(let i = animation.index; i < animation.segments.length; i++){
+        const segment = animation.segments[i]
+        if(elapsed <= segment.duration || i === animation.segments.length - 1){
+            setPos(view, axis, segment.at(Math.min(elapsed, segment.duration)))
+            return
+        }
+        elapsed -= segment.duration
+    }
+}
+
 function wheelStep(view, axis, delta){
+    syncWheelTimeline(view, axis)
     let s = flickState(view)
     let pos = view.$contentPos(axis)
     let { min, max } = bounds(view, axis)
