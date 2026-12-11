@@ -68,6 +68,7 @@ static const inline QByteArray s_contractTermsOffered = QByteArrayLiteral("imtau
 	\param tenantId	the organization whose inbox gets it; empty for a personal notification, e.g. an invitation
 					to an organization the user is not a member of yet.
 	\param groupKey	the notification is withdrawn by it once it is no longer true; may be empty.
+	\param dedupKey	a notification with this key is stored once until it is withdrawn; may be empty.
 */
 inline bool Send(
 			imtnotify::INotificationSender* senderPtr,
@@ -79,7 +80,8 @@ inline bool Send(
 			istd::IInformationProvider::InformationCategory severity = istd::IInformationProvider::IC_INFO,
 			const imtnotify::ObjectLinkInfo& actor = imtnotify::ObjectLinkInfo(),
 			const imtnotify::NotificationArguments& arguments = imtnotify::NotificationArguments(),
-			const QByteArray& productId = QByteArray())
+			const QByteArray& productId = QByteArray(),
+			const QByteArray& dedupKey = QByteArray())
 {
 	if (senderPtr == nullptr || userId.isEmpty()){
 		return false;
@@ -97,6 +99,7 @@ inline bool Send(
 	message.groupKey = groupKey;
 	message.actor = actor;
 	message.arguments = arguments;
+	message.dedupKey = dedupKey;
 
 	return senderPtr->Send(audience, message);
 }

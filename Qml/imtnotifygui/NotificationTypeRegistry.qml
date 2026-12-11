@@ -28,7 +28,8 @@ QtObject {
 	// Changes with every catalog: bindings that show labels depend on it
 	property int typesRevision: 0
 
-	// Page of an object type. "{id}" is replaced by the id of the subject.
+	// Page of an object type. "{id}" is replaced by the id of the subject, "{<argument>}" by the id of the object of
+	// that argument of the notification, e.g. "Tenants/Contract/{partner}/{id}"
 	function registerRoute(subjectTypeId, routeTemplate){
 		root.__routes[subjectTypeId] = routeTemplate
 	}
@@ -64,7 +65,28 @@ QtObject {
 			return ""
 		}
 
-		return routeTemplate.replace("{id}", item.subjectId)
+		var route = routeTemplate.replace("{id}", item.subjectId)
+		for (var i = 0; i < root.__getCount(item.arguments); i++){
+			var argument = root.__getAt(item.arguments, i)
+			if (argument.objectId){
+				route = route.replace("{" + argument.id + "}", argument.objectId)
+			}
+		}
+
+		// A notification without the value the page needs opens nothing
+		return route.indexOf("{") < 0 ? route : ""
+	}
+
+	// The id of the object of an argument of the notification, empty without it
+	function getArgumentObjectId(item, argumentId){
+		for (var i = 0; i < root.__getCount(item.arguments); i++){
+			var argument = root.__getAt(item.arguments, i)
+			if (argument.id === argumentId && argument.objectId){
+				return argument.objectId
+			}
+		}
+
+		return ""
 	}
 
 	// The message of the type with the values of the notification; without a message, or when a value is missing, the

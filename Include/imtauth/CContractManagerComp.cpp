@@ -1108,9 +1108,121 @@ bool CContractManagerComp::RemindContractMembers(const ContractActor& actor, con
 	ChangeRecord record;
 	record.journal.append(CreateEntry(actor, IContractEventInfo::ET_REMINDER_SENT));
 	OfferTerms(*contractPtr, true, record);
+	for (QVariantMap& event : record.events){
+		event.insert(TenantEvent::s_isRepeated, true);
+	}
+
 	Announce(*contractPtr, record);
 
 	return true;
+}
+
+
+bool CContractManagerComp::OfferTermsToMember(const QByteArray& userId)
+{
+	if (userId.isEmpty()){
+		return false;
+	}
+
+	QMutexLocker locker(&m_changeMutex);
+
+	bool isRead = true;
+	for (const QByteArray& membershipId : m_membershipManagerCompPtr->GetMembershipsByUser(userId, &isRead)){
+		ITenantMembershipUniquePtr membershipPtr = m_membershipManagerCompPtr->GetMembership(membershipId);
+		if (!membershipPtr.IsValid()){
+			isRead = false;
+
+			continue;
+		}
+
+		if (!membershipPtr->IsActive()){
+			continue;
+		}
+
+		bool areContractsRead = false;
+		const ContractInfoList contracts = GetMemberContracts(userId, membershipPtr->GetTenantId(), QByteArray(), &areContractsRead);
+		isRead = isRead && areContractsRead;
+		for (const IContractInfoSharedPtr& contractPtr : contracts){
+			if (!contractPtr.IsValid() || !contractPtr->IsPersonalAcceptanceRequired()){
+				continue;
+			}
+
+			bool isAcceptanceRead = false;
+			if (GetMemberAcceptance(contractPtr->GetContractId(), userId, &isAcceptanceRead).IsValid() || !isAcceptanceRead){
+				isRead = isRead && isAcceptanceRead;
+
+				continue;
+			}
+
+			ChangeRecord record;
+			QVariantMap offered = CreateTenantEvent(TenantEvent::s_contractTermsOffered, *contractPtr, QByteArray(), {contractPtr->GetInitiatorTenantId()});
+			offered.insert(TenantEvent::s_userIds, QStringList{QString::fromUtf8(userId)});
+			record.events.append(offered);
+			Announce(*contractPtr, record);
+		}
+	}
+
+	return isRead;
+}
+
+
+bool CContractManagerComp::OfferTermsOfGroup(const QByteArray& groupId)
+{
+	if (groupId.isEmpty()){
+		return false;
+	}
+
+	QMutexLocker locker(&m_changeMutex);
+
+	// The group and the groups including it: their contracts bind its users
+	bool isRead = true;
+	QSet<QByteArray> groupIds;
+	QByteArrayList pendingGroupIds = {groupId};
+	while (!pendingGroupIds.isEmpty()){
+		const QByteArray nextGroupId = pendingGroupIds.takeFirst();
+		if (nextGroupId.isEmpty() || groupIds.contains(nextGroupId)){
+			continue;
+		}
+
+		groupIds.insert(nextGroupId);
+
+		imtbase::IObjectCollection::DataPtr groupDataPtr;
+		const IUserGroupInfo* groupInfoPtr = m_groupCollectionCompPtr->GetObjectData(nextGroupId, groupDataPtr)
+					? dynamic_cast<const IUserGroupInfo*>(groupDataPtr.GetPtr())
+					: nullptr;
+		if (groupInfoPtr == nullptr){
+			isRead = false;
+
+			continue;
+		}
+
+		pendingGroupIds.append(groupInfoPtr->GetParentGroups());
+	}
+
+	bool areContractsRead = false;
+	const ContractInfoList contracts = GetOpenContracts(&areContractsRead);
+	isRead = isRead && areContractsRead;
+
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	for (const IContractInfoSharedPtr& contractPtr : contracts){
+		if (!contractPtr.IsValid() || !IsInternalContract(*contractPtr) || !contractPtr->IsPersonalAcceptanceRequired()
+					|| !IsConcludedState(ComputeContractState(*contractPtr, now).state)){
+			continue;
+		}
+
+		bool isBound = false;
+		for (const IContractInfo::Party& party : contractPtr->GetParties()){
+			isBound = isBound || (party.kind == IContractInfo::PK_GROUP && groupIds.contains(party.tenantId) && IsPartyBoundAt(*contractPtr, party, now));
+		}
+
+		if (isBound){
+			ChangeRecord record;
+			OfferTerms(*contractPtr, true, record);
+			Announce(*contractPtr, record);
+		}
+	}
+
+	return isRead;
 }
 
 

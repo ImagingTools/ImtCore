@@ -10699,6 +10699,10 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
 <context>
     <name>ContractPartiesPage</name>
     <message>
+        <source>A contract of the organization with its own groups: the organization signs it alone, the users of the groups get its permissions at once.</source>
+        <translation>Ett avtal mellan organisationen och dess egna grupper: organisationen undertecknar det ensam, gruppernas användare får dess behörigheter direkt.</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+49"/>
         <source>leaves on %1</source>
         <translation>lämnar %1</translation>
@@ -18910,6 +18914,10 @@ Fel: 0</translation>
 <context>
     <name>ReceivedGroupsPopup</name>
     <message>
+        <source>Filter groups...</source>
+        <translation>Filtrera grupper...</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtauthgui/ReceivedGroupsPopup.qml" line="+27"/>
         <source>Groups receiving the permissions</source>
         <translation>Grupper som får behörigheterna</translation>
@@ -21112,8 +21120,8 @@ Indata-ID: </translation>
         <translation>löper ut</translation>
     </message>
     <message>
-        <source>The contracts of the organization with your groups: you get their permissions once you accept their terms.</source>
-        <translation>Organisationens avtal med dina grupper: du får deras behörigheter när du har godkänt villkoren.</translation>
+        <source>The contracts of the organization with your groups. A contract asking for your acceptance gives you its permissions once you accept its terms.</source>
+        <translation>Organisationens avtal med dina grupper. Ett avtal som kräver ditt godkännande ger dig dess behörigheter när du har godkänt dess villkor.</translation>
     </message>
     <message>
         <source>No contract binds your groups</source>

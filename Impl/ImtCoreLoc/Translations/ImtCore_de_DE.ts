@@ -10708,6 +10708,10 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
 <context>
     <name>ContractPartiesPage</name>
     <message>
+        <source>A contract of the organization with its own groups: the organization signs it alone, the users of the groups get its permissions at once.</source>
+        <translation>Ein Vertrag der Organisation mit ihren eigenen Gruppen: Die Organisation unterzeichnet ihn allein, die Benutzer der Gruppen erhalten seine Berechtigungen sofort.</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+49"/>
         <source>leaves on %1</source>
         <translation>scheidet am %1 aus</translation>
@@ -19255,6 +19259,10 @@ Fehler: 0</translation>
 <context>
     <name>ReceivedGroupsPopup</name>
     <message>
+        <source>Filter groups...</source>
+        <translation>Gruppen filtern...</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtauthgui/ReceivedGroupsPopup.qml" line="+27"/>
         <source>Groups receiving the permissions</source>
         <translation>Gruppen, die die Berechtigungen erhalten</translation>
@@ -21927,8 +21935,8 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <translation type="vanished">Beenden</translation>
     </message>
     <message>
-        <source>The contracts of the organization with your groups: you get their permissions once you accept their terms.</source>
-        <translation>Die Verträge der Organisation mit Ihren Gruppen: Ihre Berechtigungen erhalten Sie, sobald Sie die Bedingungen annehmen.</translation>
+        <source>The contracts of the organization with your groups. A contract asking for your acceptance gives you its permissions once you accept its terms.</source>
+        <translation>Die Verträge der Organisation mit Ihren Gruppen. Ein Vertrag, der Ihre Zustimmung verlangt, gibt Ihnen seine Berechtigungen, sobald Sie seine Bedingungen annehmen.</translation>
     </message>
     <message>
         <source>No contract binds your groups</source>

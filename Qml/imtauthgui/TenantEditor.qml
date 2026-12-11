@@ -50,8 +50,13 @@ DocumentViewBase {
 	onContractToOpenIdChanged: container.showRequestedContract()
 
 	function showRequestedContract() {
-		if (container.contractToOpenId !== "" && multiPageView && multiPageView.getIndexById("Contracts") >= 0)
+		if (container.contractToOpenId === "" || !multiPageView)
+			return
+		// A member has no list of the organization, only its own contracts
+		if (multiPageView.getIndexById("Contracts") >= 0)
 			container.__openPage("Contracts")
+		else if (multiPageView.getIndexById("MemberContracts") >= 0)
+			container.__openPage("MemberContracts")
 	}
 
 	// A role asked for by a link (a parent role, a role of a member or a group), opened on the page Roles
@@ -759,6 +764,8 @@ DocumentViewBase {
 			contractsApiClient: container.contractsApiClient
 			headerHost: container.__headerHost ? container : null
 			editorHost: container.__headerHost ? container : null
+			contractToOpenId: container.contractToOpenId
+			onContractOpenHandled: container.contractOpenHandled()
 		}
 	}
 

@@ -242,11 +242,19 @@ QtObject {
 		root.markRead(item.id)
 
 		var route = NotificationTypeRegistry.getRoute(item)
-		if (route !== ""){
-			NavigationController.navigate(route, {
-				"contextId": item.subjectId,
-				"contextTypeId": item.subjectTypeId
-			})
+		var params = {
+			"contextId": item.subjectId,
+			"contextTypeId": item.subjectTypeId
+		}
+		// An object of another organization of the user ("organization" argument): the session switches to it,
+		// its pages open the object
+		var tenantId = NotificationTypeRegistry.getArgumentObjectId(item, "organization")
+		if (route !== "" && tenantId !== "" && tenantId !== AuthorizationController.getTenantId()){
+			NavigationController.setPendingPath(route, params)
+			AuthorizationController.selectTenant(tenantId)
+		}
+		else if (route !== ""){
+			NavigationController.navigate(route, params)
 		}
 
 		root.notificationOpened(item)
@@ -417,6 +425,10 @@ QtObject {
 
 		function onLoggedOut(){
 			root.stop()
+		}
+
+		function onTenantSelectionFailed(error){
+			NavigationController.cancelPendingPath()
 		}
 
 		// The inbox and the subscription belong to the tenant of the session

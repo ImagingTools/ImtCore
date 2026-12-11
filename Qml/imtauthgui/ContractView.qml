@@ -1392,7 +1392,7 @@ ViewBase {
 		ReceivedGroupsPopup {
 			id: groupPartiesPopup
 			dataProvider: contractView.tenantApiClient ? contractView.tenantApiClient.groupsMultiSelectDataProvider : null
-			filterPlaceholder: qsTr("Groups bound by the contract")
+			title: qsTr("Groups bound by the contract")
 
 			// The names of the groups ticked in the popup
 			property var groupNames: ({})

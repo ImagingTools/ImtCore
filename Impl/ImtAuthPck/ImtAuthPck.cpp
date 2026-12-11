@@ -383,6 +383,11 @@ I_EXPORT_COMPONENT(
 			"Party Role Template Sync");
 
 I_EXPORT_COMPONENT(
+			ContractMemberSync,
+			"Offers the terms of the internal contracts in force to the users who became bound by them later",
+			"Contract Member Sync Group Users");
+
+I_EXPORT_COMPONENT(
 			ContractTypeInfo,
 			"Type of contracts of an organization",
 			"Contract Type Info");

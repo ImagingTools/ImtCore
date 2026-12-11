@@ -21,7 +21,7 @@ SimpleCollectionPage {
 	entityNamePlural: qsTr("Contracts")
 	createButtonText: qsTr("+ New contract")
 	descriptionText: contractsPage.isMemberList
-		? qsTr("The contracts of the organization with your groups: you get their permissions once you accept their terms.")
+		? qsTr("The contracts of the organization with your groups. A contract asking for your acceptance gives you its permissions once you accept its terms.")
 		: qsTr("The agreements of the organization with other organizations: the parties, their roles, the permissions they give each other and the documents.")
 	emptyText: contractsPage.isMemberList ? qsTr("No contract binds your groups") : qsTr("No contracts")
 	showCreateButton: !contractsPage.isMemberList

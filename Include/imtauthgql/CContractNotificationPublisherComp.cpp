@@ -222,7 +222,9 @@ void CContractNotificationPublisherComp::Execute(const ContractNotificationPlan:
 		subject.typeId = delivery.isSubjectLinked ? QByteArrayLiteral("TenantContract") : QByteArray();
 		subject.name = subjectName;
 
+		// The organization the contract is opened in
 		imtnotify::NotificationArguments arguments;
+		arguments.append(imtnotify::NotificationArgument::Object(QByteArrayLiteral("organization"), tn::TenantLink(delivery.tenantId, tenantPtr->GetTenantName())));
 		if (!delivery.partnerTenantId.isEmpty()){
 			arguments.append(imtnotify::NotificationArgument::Object(QByteArrayLiteral("partner"), tn::TenantLink(delivery.partnerTenantId, FindTenantName(delivery.partnerTenantId))));
 		}
@@ -247,7 +249,7 @@ void CContractNotificationPublisherComp::NotifyMembers(const QVariantMap& event,
 	const QByteArray groupKeyPrefix = QByteArrayLiteral("contract-terms:") + contract.GetContractId() + ':';
 	if (event.value(imtauth::TenantEvent::s_type).toString() == imtauth::TenantEvent::s_contractTermsAnswered){
 		const QByteArray userId = event.value(imtauth::TenantEvent::s_userId).toByteArray();
-		tn::Withdraw(m_notificationSenderCompPtr.GetPtr(), tenantId, groupKeyPrefix + userId, contract.GetProductId());
+		tn::Withdraw(m_notificationSenderCompPtr.GetPtr(), QByteArray(), groupKeyPrefix + userId, contract.GetProductId());
 
 		return;
 	}
@@ -257,23 +259,34 @@ void CContractNotificationPublisherComp::NotifyMembers(const QVariantMap& event,
 	subject.typeId = QByteArrayLiteral("TenantContract");
 	subject.name = contract.GetNumber().isEmpty() ? contract.GetName() : contract.GetNumber() + QStringLiteral(" ") + contract.GetName();
 
+	const imtnotify::ObjectLinkInfo organization = tn::TenantLink(tenantId, FindTenantName(tenantId));
 	imtnotify::NotificationArguments arguments;
-	arguments.append(imtnotify::NotificationArgument::Object(QByteArrayLiteral("partner"), tn::TenantLink(tenantId, FindTenantName(tenantId))));
+	arguments.append(imtnotify::NotificationArgument::Object(QByteArrayLiteral("partner"), organization));
+	arguments.append(imtnotify::NotificationArgument::Object(QByteArrayLiteral("organization"), organization));
 
+	// Personal: the user answers from any organization, the link switches to the one of the contract.
+	// A user is asked once; a reminder replaces the offer.
+	const bool isRepeated = event.value(imtauth::TenantEvent::s_isRepeated).toBool();
 	const imtnotify::ObjectLinkInfo actor = tn::RequestUserLink(m_userCollectionCompPtr.GetPtr());
 	for (const QString& userIdText : event.value(imtauth::TenantEvent::s_userIds).toStringList()){
 		const QByteArray userId = userIdText.toUtf8();
+		const QByteArray groupKey = groupKeyPrefix + userId;
+		if (isRepeated){
+			tn::Withdraw(m_notificationSenderCompPtr.GetPtr(), QByteArray(), groupKey, contract.GetProductId());
+		}
+
 		tn::Send(
 					m_notificationSenderCompPtr.GetPtr(),
 					userId,
-					tenantId,
+					QByteArray(),
 					tn::s_contractTermsOffered,
 					subject,
-					groupKeyPrefix + userId,
+					groupKey,
 					istd::IInformationProvider::IC_INFO,
 					actor,
 					arguments,
-					contract.GetProductId());
+					contract.GetProductId(),
+					groupKey);
 	}
 }
 

@@ -166,6 +166,19 @@ public:
 	virtual bool RemindContractMembers(const ContractActor& actor, const QByteArray& contractId, QString& errorMessage) = 0;
 
 	/**
+		Offer the terms of the internal contracts in force to the user, who became bound by them through the groups and
+		did not answer; a user asked already is not asked again.
+		\return False when the contracts or the memberships of the user could not be read completely.
+	*/
+	virtual bool OfferTermsToMember(const QByteArray& userId) = 0;
+
+	/**
+		Offer the terms of the internal contracts in force binding the group or a group including it to the users who
+		became bound by them and did not answer, e.g. after the group was put into another one.
+	*/
+	virtual bool OfferTermsOfGroup(const QByteArray& groupId) = 0;
+
+	/**
 		The party leaves the contract after the notice period, or at once when it gives the breach as the reason.
 	*/
 	virtual bool GiveNotice(const ContractActor& actor, const QByteArray& contractId, const QString& reason, bool isImmediate, QString& errorMessage) = 0;

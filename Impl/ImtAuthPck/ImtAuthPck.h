@@ -79,6 +79,7 @@
 #include <imtauth/CSystemPartyRoleComp.h>
 #include <imtauth/CPartyRoleCatalogComp.h>
 #include <imtauth/CPartyRoleTemplateSyncComp.h>
+#include <imtauth/CContractMemberSyncComp.h>
 #include <imtauth/CContractTypeInfoComp.h>
 #include <imtauth/CSystemContractTypeComp.h>
 #include <imtauth/CContractTypeCatalogComp.h>
@@ -217,6 +218,7 @@ typedef icomp::TModelCompWrap<imtauth::CPartyRoleInfoComp> PartyRoleInfo;
 typedef icomp::TModelCompWrap<imtauth::CSystemPartyRoleComp> SystemPartyRole;
 typedef icomp::TModelCompWrap<imtauth::CPartyRoleCatalogComp> PartyRoleCatalog;
 typedef imtauth::CPartyRoleTemplateSyncComp PartyRoleTemplateSync;
+typedef imtauth::CContractMemberSyncComp ContractMemberSync;
 typedef icomp::TModelCompWrap<imtauth::CContractTypeInfoComp> ContractTypeInfo;
 typedef icomp::TModelCompWrap<imtauth::CSystemContractTypeComp> SystemContractType;
 typedef icomp::TModelCompWrap<imtauth::CContractTypeCatalogComp> ContractTypeCatalog;

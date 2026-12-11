@@ -87,16 +87,23 @@ RemoteCollectionView {
 		paths: ["Contract", "Role"]
 		forwardRest: false
 
+		// "Role/<id>" and "Contract/<id>" in the current organization, "Contract/<organization>/<id>" in any of the user's
 		onActivated: {
 			var tenantId = AuthorizationController.getTenantId()
-			if (restPath.length !== 1 || tenantId === "" || !container.commandsDelegate || !container.commandsDelegate.documentManager)
+			var objectId = restPath.length > 0 ? restPath[restPath.length - 1] : ""
+			if (restPath.length === 2 && restPath[0] !== tenantId) {
+				container.switchToTenantAndNavigate(restPath[0], [matchedPath].concat(restPath), params, "")
+				return
+			}
+			if (restPath.length < 1 || restPath.length > 2 || tenantId === "")
 				return
 			container.__notificationTenantId = tenantId
 			if (matchedPath === "Role")
-				container.__roleToOpenId = restPath[0]
+				container.__roleToOpenId = objectId
 			else
-				container.__notificationContractId = restPath[0]
-			container.commandsDelegate.documentManager.openDocument("Tenant", tenantId)
+				container.__notificationContractId = objectId
+			// Through the path of the document: it waits for the document types of a view just built
+			NavigationController.navigate(container.collectionId + "/Tenant/" + tenantId, {})
 		}
 	}
 

@@ -10880,6 +10880,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
 <context>
     <name>ContractPartiesPage</name>
     <message>
+        <source>A contract of the organization with its own groups: the organization signs it alone, the users of the groups get its permissions at once.</source>
+        <translation>Контракт организации с её собственными группами: организация подписывает его одна, пользователи групп получают права по нему сразу.</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+49"/>
         <source>leaves on %1</source>
         <translation>выходит %1</translation>
@@ -19986,6 +19990,10 @@ Errors: 0</source>
 <context>
     <name>ReceivedGroupsPopup</name>
     <message>
+        <source>Filter groups...</source>
+        <translation>Фильтр групп...</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtauthgui/ReceivedGroupsPopup.qml" line="+27"/>
         <source>Groups receiving the permissions</source>
         <translation>Группы, получающие права</translation>
@@ -22408,8 +22416,8 @@ ID входных данных: </translation>
         <translation type="vanished">Расторгнуть</translation>
     </message>
     <message>
-        <source>The contracts of the organization with your groups: you get their permissions once you accept their terms.</source>
-        <translation>Контракты организации с вашими группами: права по ним вы получаете после принятия условий.</translation>
+        <source>The contracts of the organization with your groups. A contract asking for your acceptance gives you its permissions once you accept its terms.</source>
+        <translation>Контракты организации с вашими группами. Контракт, требующий вашего согласия, даёт права после того, как вы примете его условия.</translation>
     </message>
     <message>
         <source>No contract binds your groups</source>

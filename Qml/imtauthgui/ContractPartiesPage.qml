@@ -87,7 +87,9 @@ Item {
 				anchors.rightMargin: Style.marginL
 				anchors.verticalCenter: parent.verticalCenter
 				wrapMode: Text.WordWrap
-				text: partiesPage.editor && partiesPage.editor.isInternal
+				text: partiesPage.editor && partiesPage.editor.isInternal && partiesPage.editor.contract !== null && partiesPage.editor.contract.personalAcceptanceRequired !== true
+					  ? qsTr("A contract of the organization with its own groups: the organization signs it alone, the users of the groups get its permissions at once.")
+					  : partiesPage.editor && partiesPage.editor.isInternal
 					  ? qsTr("A contract of the organization with its own groups: the organization signs it alone, the users of the groups accept its terms each for themselves.")
 					  : partiesPage.__isEditable && partiesPage.partyRows.length < 2
 					  ? qsTr("Add the other organizations of the contract: a partner from the address book, or, once the draft is saved, any organization by its connection code. Or bind groups of your organization.")

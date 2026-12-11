@@ -88,6 +88,8 @@ static const inline QString s_contractTermsOffered = QStringLiteral("ContractTer
 static const inline QString s_contractTermsAnswered = QStringLiteral("ContractTermsAnswered");
 // The users an event is for, a list of ids
 static const inline QString s_userIds = QStringLiteral("userIds");
+// The users are asked again: their earlier offer is replaced
+static const inline QString s_isRepeated = QStringLiteral("isRepeated");
 static const inline QString s_reminderKey = QStringLiteral("reminderKey");
 
 
