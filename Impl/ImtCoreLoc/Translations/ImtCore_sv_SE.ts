@@ -24514,6 +24514,14 @@ Indata-ID: </translation>
         <source>Reject</source>
         <translation>Avvisa</translation>
     </message>
+    <message>
+        <source>Find an organization</source>
+        <translation>Sök organisation</translation>
+    </message>
+    <message>
+        <source>No organizations found</source>
+        <translation>Inga organisationer hittades</translation>
+    </message>
 </context>
 <context>
     <name>UserSettingsController</name>

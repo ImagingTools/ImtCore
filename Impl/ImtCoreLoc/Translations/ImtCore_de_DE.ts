@@ -25625,6 +25625,14 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <source>Logout</source>
         <translation>Ausloggen</translation>
     </message>
+    <message>
+        <source>Find an organization</source>
+        <translation>Organisation suchen</translation>
+    </message>
+    <message>
+        <source>No organizations found</source>
+        <translation>Keine Organisationen gefunden</translation>
+    </message>
 </context>
 <context>
     <name>UserSettingsController</name>

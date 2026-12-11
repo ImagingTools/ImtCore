@@ -79,7 +79,7 @@ bool CRecordingEventHandler::ProcessEvent(imtdoc::CEventBase* eventPtr)
 
 	RecordedEvent event;
 	event.type = eventPtr->Type();
-	event.userId = eventPtr->GetUserId();
+	event.userId = eventPtr->GetWorkspaceId();
 	event.documentId = eventPtr->GetDocumentId();
 	event.documentTypeId = eventPtr->GetDocumentTypeId();
 	event.documentName = eventPtr->GetDocumentName();
@@ -158,7 +158,7 @@ QByteArray CDocumentServiceIntegrationTestBase::CreateDocumentAndWaitForLoad(
 			const QString& name)
 {
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = userId;
+	params.workspaceId = userId;
 	params.documentTypeId = typeId;
 	params.documentName = name;
 
@@ -237,7 +237,7 @@ imtdoc::IDocumentService::OperationStatus CDocumentServiceIntegrationTestBase::C
 			const QByteArray& documentId)
 {
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = userId;
+	params.workspaceId = userId;
 	params.documentId = documentId;
 
 	return ExecuteTask(service, imtdoc::IDocumentService::TT_CLOSE, params);
@@ -251,7 +251,7 @@ imtdoc::IDocumentService::OperationStatus CDocumentServiceIntegrationTestBase::S
 			const QString& documentName)
 {
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = userId;
+	params.workspaceId = userId;
 	params.documentId = documentId;
 	params.documentName = documentName;
 

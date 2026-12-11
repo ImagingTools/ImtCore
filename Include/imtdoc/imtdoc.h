@@ -81,16 +81,16 @@ int GetRevisionFromParams(const iprm::IParamsSet* paramsPtr);
 QByteArray GetLanguageIdFromParams(const iprm::IParamsSet* paramsPtr);
 
 /**
-	Returns the collection object ID of the document \a documentId the user \a userId has opened in \a documentService.
+	Returns the collection object ID of the document \a documentId the workspace \a workspaceId has opened in \a documentService.
 	Returns an empty ID for a document never saved or not opened.
 */
-QByteArray GetDocumentObjectId(const IDocumentService& documentService, const QByteArray& userId, const QByteArray& documentId);
+QByteArray GetDocumentObjectId(const IDocumentService& documentService, const QByteArray& workspaceId, const QByteArray& documentId);
 
 /**
-	Whether the opened document of the user has a stored object behind it: a new document has none until it is saved.
+	Whether the opened document of the workspace has a stored object behind it: a new document has none until it is saved.
 	A document that is not opened counts as stored.
 */
-bool IsDocumentStored(const IDocumentService& documentService, const QByteArray& userId, const QByteArray& documentId);
+bool IsDocumentStored(const IDocumentService& documentService, const QByteArray& workspaceId, const QByteArray& documentId);
 
 
 } // namespace imtdoc
