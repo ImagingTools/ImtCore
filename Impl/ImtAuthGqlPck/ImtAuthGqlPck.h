@@ -15,6 +15,7 @@
 #include <imtauthgql/CSessionControllerComp.h>
 #include <imtauthgql/CClientRequestRemoteSuperuserProviderComp.h>
 #include <imtauthgql/CRemoteSuperuserControllerComp.h>
+#include <imtauthgql/CRemotePasswordPolicyComp.h>
 #include <imtauthgql/CSimpleLoginWrapComp.h>
 #include <imtauthgql/CRemotePermissionCheckerComp.h>
 #include <imtauthgql/CSessionModelObserverComp.h>
@@ -98,6 +99,7 @@ typedef imtauthgql::CUserGroupCollectionControllerComp UserGroupCollectionContro
 typedef imtauthgql::CSessionControllerComp SessionController;
 typedef imtauthgql::CClientRequestRemoteSuperuserProviderComp ClientRequestRemoteSuperuserProvider;
 typedef imtauthgql::CRemoteSuperuserControllerComp RemoteSuperuserController;
+typedef imtauthgql::CRemotePasswordPolicyComp RemotePasswordPolicy;
 typedef icomp::TModelCompWrap<imtauthgql::CSimpleLoginWrapComp> SimpleLoginWrap;
 typedef imtauthgql::CRemotePermissionCheckerComp RemotePermissionChecker;
 typedef imtauthgql::CSessionModelObserverComp SessionModelObserver;
