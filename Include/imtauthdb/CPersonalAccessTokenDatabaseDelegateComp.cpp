@@ -391,16 +391,8 @@ QByteArray CPersonalAccessTokenDatabaseDelegateComp::CreateDeleteObjectsQuery(
 		return QByteArray();
 	}
 
-	QString idsStr;
-	for (int i = 0; i < objectIds.size(); ++i){
-		if (i > 0){
-			idsStr += ", ";
-		}
-		idsStr += QStringLiteral("'%1'").arg(SqlEncode(QString::fromUtf8(objectIds[i])));
-	}
-
 	const QByteArray retVal = QStringLiteral(R"(DELETE FROM "PersonalAccessTokens" WHERE "Id" IN (%1);)")
-		.arg(idsStr)
+		.arg(imtdb::SqlValueList(objectIds))
 		.toUtf8();
 
 	return retVal;

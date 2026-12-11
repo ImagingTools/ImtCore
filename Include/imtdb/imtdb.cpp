@@ -240,11 +240,18 @@ QString SqlValue(const QString& value, bool useDefaultIfEmpty)
 }
 
 
+QString SqlLiteral(const QString& value)
+{
+	return EscapeSql(value).prepend('\'').append('\'');
+}
+
+
 QString SqlValueList(const QByteArrayList& values)
 {
 	QStringList literals;
+	literals.reserve(values.size());
 	for (const QByteArray& value : values){
-		literals.append(SqlEncode(QString::fromUtf8(value)).prepend('\'').append('\''));
+		literals.append(SqlLiteral(QString::fromUtf8(value)));
 	}
 
 	return literals.join(',');

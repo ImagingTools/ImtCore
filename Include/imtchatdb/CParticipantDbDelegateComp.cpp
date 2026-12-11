@@ -53,16 +53,16 @@ QByteArray CParticipantDbDelegateComp::CreateAddParticipantQuery(
 			"INSERT OR IGNORE INTO \"ConversationParticipants\" (\"Id\", \"ConversationId\", \"UserId\") "
 			"VALUES('%1', '%2', '%3');")
 			.arg(newId)
-			.arg(conversationId)
-			.arg(userId)
+			.arg(imtdb::EscapeSql(QString::fromUtf8(conversationId)))
+			.arg(imtdb::EscapeSql(QString::fromUtf8(userId)))
 			.toUtf8();
 	}
 
 	return QString(
 		"INSERT INTO \"ConversationParticipants\" (\"ConversationId\", \"UserId\") "
 		"VALUES('%1', '%2') ON CONFLICT DO NOTHING;")
-		.arg(conversationId)
-		.arg(userId)
+		.arg(imtdb::EscapeSql(QString::fromUtf8(conversationId)))
+		.arg(imtdb::EscapeSql(QString::fromUtf8(userId)))
 		.toUtf8();
 }
 
@@ -78,8 +78,8 @@ QByteArray CParticipantDbDelegateComp::CreateRemoveParticipantQuery(
 	return QString(
 		"DELETE FROM \"ConversationParticipants\" "
 		"WHERE \"ConversationId\"='%1' AND \"UserId\"='%2';")
-		.arg(conversationId)
-		.arg(userId)
+		.arg(imtdb::EscapeSql(QString::fromUtf8(conversationId)))
+		.arg(imtdb::EscapeSql(QString::fromUtf8(userId)))
 		.toUtf8();
 }
 

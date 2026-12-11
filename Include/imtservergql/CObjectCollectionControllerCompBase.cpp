@@ -3022,30 +3022,35 @@ QJsonObject CObjectCollectionControllerCompBase::GetObjectListFromRequest(
 	int count = -1;
 
 	const imtgql::CGqlParamObject* viewParamsPtr = nullptr;
+	const imtgql::CGqlParamObject* selectionParamsPtr = nullptr;
 	const imtgql::CGqlParamObject* inputParamsPtr = gqlRequest.GetParamObject("input");
 	if (inputParamsPtr != nullptr){
 		viewParamsPtr = inputParamsPtr->GetParamArgumentObjectPtr("viewParams");
+		selectionParamsPtr = inputParamsPtr->GetParamArgumentObjectPtr("selectionParams");
 	}
 
+	// The access filters are set without view parameters too: else a list without them shows the objects of all organizations
 	if (viewParamsPtr != nullptr){
 		offset = viewParamsPtr->GetParamArgumentValue("offset").toInt();
 		count = viewParamsPtr->GetParamArgumentValue("count").toInt();
 
 		PrepareFilters(gqlRequest, *viewParamsPtr, filterParams);
 	}
-	else if (inputParamsPtr != nullptr){
+	else{
 		// The offset and the count are arguments of the input, with or without the selection parameters
-		if (inputParamsPtr->ContainsParam("offset")){
+		if (inputParamsPtr != nullptr && inputParamsPtr->ContainsParam("offset")){
 			offset = inputParamsPtr->GetParamArgumentValue("offset").toInt();
 		}
 
-		if (inputParamsPtr->ContainsParam("count")){
+		if (inputParamsPtr != nullptr && inputParamsPtr->ContainsParam("count")){
 			count = inputParamsPtr->GetParamArgumentValue("count").toInt();
 		}
 
-		const imtgql::CGqlParamObject* selectionParamsPtr = inputParamsPtr->GetParamArgumentObjectPtr("selectionParams");
 		if (selectionParamsPtr != nullptr){
 			PrepareFilters(gqlRequest, *selectionParamsPtr, filterParams);
+		}
+		else{
+			PrepareFilters(gqlRequest, imtgql::CGqlParamObject(), filterParams);
 		}
 	}
 
@@ -3127,14 +3132,15 @@ QJsonObject CObjectCollectionControllerCompBase::GetElementsCount(const imtgql::
 
 	iprm::CParamsSet filterParams;
 	const imtgql::CGqlParamObject* viewParamsPtr = inputParamsPtr->GetParamArgumentObjectPtr("viewParams");
+	const imtgql::CGqlParamObject* selectionParamsPtr = inputParamsPtr->GetParamArgumentObjectPtr("selectionParams");
 	if (viewParamsPtr != nullptr){
 		PrepareFilters(gqlRequest, *viewParamsPtr, filterParams);
 	}
-	else if (inputParamsPtr->ContainsParam("selectionParams")){
-		const imtgql::CGqlParamObject* selectionParamsPtr = inputParamsPtr->GetParamArgumentObjectPtr("selectionParams");
-		if (selectionParamsPtr != nullptr){
-			PrepareFilters(gqlRequest, *selectionParamsPtr, filterParams);
-		}
+	else if (selectionParamsPtr != nullptr){
+		PrepareFilters(gqlRequest, *selectionParamsPtr, filterParams);
+	}
+	else{
+		PrepareFilters(gqlRequest, imtgql::CGqlParamObject(), filterParams);
 	}
 
 	int elementsCount = m_objectCollectionCompPtr->GetElementsCount(&filterParams);

@@ -69,6 +69,9 @@ protected:
 	bool ParseDataFromGqlRequest(const imtgql::CGqlRequest& gqlRequest, QByteArray& login, QByteArray& password, QByteArray& productId) const;
 	QByteArray GetUserObjectId(const QByteArray& login) const;
 	bool CheckCredential(const QByteArray& systemId, const QByteArray& login, const QByteArray& password) const;
+	/**
+		Permissions of the product the user holds in the personal space: those of the roles bound to no organization, as the server checks a request there.
+	*/
 	QByteArrayList CalculateGlobalPermissions(const imtauth::IUserInfo& userInfo, const QByteArray& userId, const QByteArray& productId) const;
 	/**
 		Permissions of the product the user holds in the organization: its roles there within the permission scope of the organization,

@@ -607,7 +607,8 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 			add_dependencies(ImtTestPck imtbase imtdb imttest)
 
 			add_subdirectory("${TESTS_DIR}/ObjectCollectionTest/CMake" "${AUX_INCLUDE_DIR}/ObjectCollectionTest")
-			add_dependencies(ImtCoreObjectCollectionTest imtbase imtaccount imtauth imtdb imttest)
+			# The packages its registries load at run time are built with it
+			add_dependencies(ImtCoreObjectCollectionTest imtbase imtaccount imtauth imtdb imttest ImtCorePck ImtAccountPck ImtDatabasePck ImtRepoPck ImtTestPck ImtZipPck)
 
 			add_subdirectory("${INCLUDE_DIR}/imtrest/Test/CMake" "${AUX_INCLUDE_DIR}/imtrest/Test")
 			add_dependencies(imtrestTest imtrest)
@@ -662,19 +663,20 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_dependencies(imtpermtest imtlic)
 
 		add_subdirectory("${TESTS_DIR}/FileCollectionTest/CMake" "${AUX_INCLUDE_DIR}/FileCollectionTest")
-		add_dependencies(ImtCoreFileCollectionTest imtbase imtaccount imtauth imtrepo)
+		add_dependencies(ImtCoreFileCollectionTest imtbase imtaccount imtauth imtrepo ImtCorePck ImtAccountPck ImtRepoPck ImtZipPck)
 
 		add_subdirectory("${TESTS_DIR}/RevisionControllerTest/CMake" "${AUX_INCLUDE_DIR}/RevisionControllerTest")
-		add_dependencies(ImtCoreRevisionControllerTest imtaccount imtauth imtbase)
+		add_dependencies(ImtCoreRevisionControllerTest imtaccount imtauth imtbase ImtCorePck ImtAccountPck ImtRepoPck ImtZipPck)
 
 		add_subdirectory("${TESTS_DIR}/PersonalAccessTokenTest/CMake" "${AUX_INCLUDE_DIR}/PersonalAccessTokenTest")
-		add_dependencies(PersonalAccessTokenTest imtbase imtauth imtaccount)
+		# A package left from an older build does not match the objects of the test (#1365)
+		add_dependencies(PersonalAccessTokenTest imtbase imtauth imtaccount ImtCorePck ImtAuthPck)
 
 		add_subdirectory("${TESTS_DIR}/OAuthTest/CMake" "${AUX_INCLUDE_DIR}/OAuthTest")
 		add_dependencies(OAuthTest imtbase imtauth)
 
 		add_subdirectory("${TESTS_DIR}/ExternalLoginTest/CMake" "${AUX_INCLUDE_DIR}/ExternalLoginTest")
-		add_dependencies(ExternalLoginTest imtbase imtauth imtaccount)
+		add_dependencies(ExternalLoginTest imtbase imtauth imtaccount ImtCorePck ImtAuthPck)
 
 		add_subdirectory("${TESTS_DIR}/DocumentShareTest/CMake" "${AUX_INCLUDE_DIR}/DocumentShareTest")
 		add_dependencies(DocumentShareTest imtbase imtauth imtaccount)
@@ -698,7 +700,7 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_dependencies(UserControllerTest imtbase imtauth imtaccount imtcrypt imtlic imtgql imtservergql imtauthsdl imtauthgql)
 
 		add_subdirectory("${TESTS_DIR}/PasswordPolicyTest/CMake" "${AUX_INCLUDE_DIR}/PasswordPolicyTest")
-		add_dependencies(PasswordPolicyTest imtbase imtauth imtcrypt)
+		add_dependencies(PasswordPolicyTest imtbase imtauth imtcrypt ImtAuthPck ImtCryptPck)
 
 		add_subdirectory("${TESTS_DIR}/PasswordHasherTest/CMake" "${AUX_INCLUDE_DIR}/PasswordHasherTest")
 		add_dependencies(PasswordHasherTest imtbase imtcrypt)

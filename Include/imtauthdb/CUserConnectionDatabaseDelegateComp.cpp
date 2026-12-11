@@ -72,13 +72,8 @@ QByteArray CUserConnectionDatabaseDelegateComp::CreateDeleteObjectsQuery(
 		return QByteArray();
 	}
 
-	QStringList quotedIds;
-	for (const QByteArray& objectId : objectIds){
-		quotedIds << QStringLiteral("'%1'").arg(SqlEncode(QString::fromUtf8(objectId)));
-	}
-
 	return QStringLiteral(R"(DELETE FROM %1 WHERE "%2" IN (%3);)")
-				.arg(imtdb::QuoteIdentifier(QString::fromUtf8(GetTableName())), s_userIdColumn, quotedIds.join(QStringLiteral(", ")))
+				.arg(imtdb::QuoteIdentifier(QString::fromUtf8(GetTableName())), s_userIdColumn, imtdb::SqlValueList(objectIds))
 				.toUtf8();
 }
 

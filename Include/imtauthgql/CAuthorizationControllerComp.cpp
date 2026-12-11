@@ -257,41 +257,20 @@ QByteArrayList CAuthorizationControllerComp::CalculateGlobalPermissions(
 			const QByteArray& userId,
 			const QByteArray& productId) const
 {
-	QSet<QByteArray> userPermissionsSet;
-	for (const QByteArray& permissionId : userInfo.GetPermissions(productId)){
-		if (!permissionId.isEmpty()){
-			userPermissionsSet.insert(permissionId);
-		}
-	}
+	// As a request in the personal space is checked (\see GetSpaceAccess): the roles bound to no organization
+	QByteArrayList globalPermissions = GetEffectiveUserPermissions(
+				userId,
+				userInfo,
+				QByteArray(),
+				productId,
+				m_bindingManagerCompPtr.IsValid() ? m_bindingManagerCompPtr.GetPtr() : nullptr,
+				nullptr,
+				m_roleInfoProviderCompPtr.IsValid() ? m_roleInfoProviderCompPtr.GetPtr() : nullptr);
 
-	QSet<QByteArray> tenantPermissionsSet;
-	if (m_tenantMembershipManagerCompPtr.IsValid() && m_tenantManagerCompPtr.IsValid()){
-		QSet<QByteArray> tenantIds;
-		const QByteArrayList membershipIds = m_tenantMembershipManagerCompPtr->GetMembershipsByUser(userId);
-		for (const QByteArray& membershipId : membershipIds){
-			imtauth::ITenantMembershipUniquePtr membershipPtr = m_tenantMembershipManagerCompPtr->GetMembership(membershipId);
-			if (membershipPtr.IsValid() && membershipPtr->IsActive() && !membershipPtr->GetTenantId().isEmpty()){
-				tenantIds.insert(membershipPtr->GetTenantId());
-			}
-		}
-
-		for (const QByteArray& tenantId : std::as_const(tenantIds)){
-			for (const QByteArray& permissionId : m_tenantManagerCompPtr->GetTenantPermissions(tenantId)){
-				if (!permissionId.isEmpty()){
-					tenantPermissionsSet.insert(permissionId);
-				}
-			}
-		}
-	}
-
-	QByteArrayList globalPermissions;
-	for (const QByteArray& permissionId : std::as_const(userPermissionsSet)){
-		if (!tenantPermissionsSet.contains(permissionId)){
-			globalPermissions.push_back(permissionId);
-		}
-	}
-
+	globalPermissions.removeAll(QByteArray());
 	std::sort(globalPermissions.begin(), globalPermissions.end());
+	globalPermissions.erase(std::unique(globalPermissions.begin(), globalPermissions.end()), globalPermissions.end());
+
 	return globalPermissions;
 }
 
@@ -585,11 +564,7 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateAu
 	payload.systemId = systemId;
 	payload.isSuperuser = userInfo.IsAdmin();
 
-	// During initial Authorization/UserToken flow tenant is not selected yet.
-	// Return only non-tenant (global) permissions here; tenant-scoped permissions
-	// are returned by GetPermissions after tenant selection.
-	// Global permissions are calculated as all user permissions minus the union
-	// of permissions from all tenants доступных пользователю.
+	// The sign-in opens the personal space: its permissions, as the server checks them there
 	if (!productId.isEmpty()){
 		QByteArrayList globalPermissions = CalculateGlobalPermissions(userInfo, objectId, productId);
 		payload.permissions = globalPermissions.join(';');
