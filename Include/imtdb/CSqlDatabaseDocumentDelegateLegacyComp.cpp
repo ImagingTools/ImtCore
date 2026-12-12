@@ -309,12 +309,12 @@ QByteArray CSqlDatabaseDocumentDelegateLegacyComp::CreateUpdateObjectQuery(
 			const imtbase::IOperationContext* operationContextPtr,
 			bool /*useExternDelegate*/) const
 {
-	// A write prepared against known revisions (IUpdateRevisionBase) is written only if the document still refers to the
+	// A write prepared against known revisions (imtbase::IUpdateRevisionBase) is written only if the document still refers to the
 	// expected revision as its last one: the document is switched to the new revision only then, and the new revision row
 	// takes its document ID from the switched document. Otherwise the document ID is NULL, the column DocumentId of the
 	// revisions table (NOT NULL) refuses the row and the transaction is rolled back.
-	IUpdateRevisionBase::RevisionState revisionBase;
-	const auto* revisionBasePtr = dynamic_cast<const IUpdateRevisionBase*>(operationContextPtr);
+	imtbase::IUpdateRevisionBase::RevisionState revisionBase;
+	const auto* revisionBasePtr = dynamic_cast<const imtbase::IUpdateRevisionBase*>(operationContextPtr);
 	if (revisionBasePtr != nullptr){
 		revisionBase = revisionBasePtr->GetUpdateRevisionBase();
 	}
@@ -469,9 +469,9 @@ QByteArray CSqlDatabaseDocumentDelegateLegacyComp::CreateDescriptionObjectQuery(
 }
 
 
-bool CSqlDatabaseDocumentDelegateLegacyComp::GetRevisionState(const QByteArray& objectId, IUpdateRevisionBase::RevisionState& state) const
+bool CSqlDatabaseDocumentDelegateLegacyComp::GetRevisionState(const QByteArray& objectId, imtbase::IUpdateRevisionBase::RevisionState& state) const
 {
-	state = IUpdateRevisionBase::RevisionState();
+	state = imtbase::IUpdateRevisionBase::RevisionState();
 
 	if (!m_databaseEngineCompPtr.IsValid() || !m_tableNameAttrPtr.IsValid() || !m_revisionsTableNameAttrPtr.IsValid()){
 		return false;

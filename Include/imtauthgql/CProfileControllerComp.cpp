@@ -18,6 +18,7 @@
 #include <imtauth/CUserVerification.h>
 #include <imtauth/UserIdentifiers.h>
 #include <imtbase/COperationContext.h>
+#include <imtbase/UpdateRevisionBase.h>
 #include <imtbase/CObjectCollection.h>
 #include <imtlic/IFeatureInfo.h>
 #include <GeneratedFiles/imtlicsdl/SDL/1.0/CPP/Features.h>
@@ -527,6 +528,10 @@ bool CProfileControllerComp::StoreProfile(
 	}
 
 	if (m_userChangeGeneratorCompPtr.IsValid()){
+		// Read before the changes are generated: the collection refuses the update as a conflict if the user is changed
+		// before it is stored, so the changes always describe the revision that the update replaces.
+		imtbase::SetUpdateRevisionBase(m_userChangeGeneratorCompPtr.GetPtr(), id, operationContext);
+
 		imtbase::CObjectCollection* changesCollectionPtr = dynamic_cast<imtbase::CObjectCollection*>(operationContext.GetChangesCollection());
 		QString changesErrorMessage;
 		if (changesCollectionPtr != nullptr && !m_userChangeGeneratorCompPtr->GenerateDocumentChanges("Update", id, &userInfo, *changesCollectionPtr, changesErrorMessage, nullptr)){

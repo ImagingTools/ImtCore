@@ -4,6 +4,7 @@
 
 // ImtCore includes
 #include <imtbase/IOperationContext.h>
+#include <imtbase/IUpdateRevisionBase.h>
 #include <imtbase/CObjectCollection.h>
 
 
@@ -11,7 +12,9 @@ namespace imtbase
 {
 
 
-class COperationContext: virtual public imtbase::IOperationContext
+class COperationContext:
+			virtual public imtbase::IOperationContext,
+			virtual public imtbase::IUpdateRevisionBase
 {
 public:
 	COperationContext();
@@ -20,6 +23,13 @@ public:
 	void SetTenantId(const QByteArray& tenantId, TenantType tenantType = TT_ORGANIZATION);
 	void SetOperationDescription(const QString& operationDescription);
 
+	/**
+		Set the revisions of the document that the write with this context is prepared against: the write is refused if
+		the document is not in this state any more. A state that is not valid (the default) writes without the check.
+		\sa IUpdateRevisionBase, SetUpdateRevisionBase() in imtbase/UpdateRevisionBase.h
+	*/
+	void SetUpdateRevisionBase(const RevisionState& revisionBase);
+
 	// reimplemented (imtbase::IOperationContext)
 	virtual IdentifableObjectInfo GetOperationOwnerId() const override;
 	virtual QByteArray GetTenantId() const override;
@@ -27,12 +37,16 @@ public:
 	virtual QString GetOperationDescription() const override;
 	virtual imtbase::IObjectCollection* GetChangesCollection() override;
 
+	// reimplemented (imtbase::IUpdateRevisionBase)
+	virtual RevisionState GetUpdateRevisionBase() const override;
+
 private:
 	IdentifableObjectInfo m_operationOwnerId;
 	QByteArray m_tenantId;
 	TenantType m_tenantType;
 	QString m_operationDescription;
 	imtbase::CObjectCollection m_changesCollection;
+	RevisionState m_updateRevisionBase;
 };
 
 

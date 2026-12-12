@@ -18,10 +18,10 @@
 #include <imtbase/IMetaInfoCreator.h>
 #include <imtbase/IDocumentChangeGenerator.h>
 #include <imtbase/COperationContext.h>
+#include <imtbase/IRevisionStateProvider.h>
 #include <imtbase/TModelUpdateBinder.h>
 #include <imtdb/IDatabaseEngine.h>
 #include <imtdb/ISqlDatabaseObjectDelegate.h>
-#include <imtdb/IUpdateRevisionBase.h>
 #include <imtdb/IDatabaseLoginSettings.h>
 
 
@@ -35,7 +35,8 @@ namespace imtdb
 class CSqlDatabaseObjectCollectionComp:
 			public QObject,
 			public ilog::CLoggerComponentBase,
-			virtual public imtdb::ISqlDatabaseObjectCollection
+			virtual public imtdb::ISqlDatabaseObjectCollection,
+			virtual public imtbase::IRevisionStateProvider
 {
 	Q_OBJECT
 public:
@@ -46,6 +47,7 @@ public:
 		I_REGISTER_INTERFACE(imtbase::IObjectCollection);
 		I_REGISTER_INTERFACE(imtbase::IObjectCollectionInfo);
 		I_REGISTER_INTERFACE(imtbase::ICollectionInfo);
+		I_REGISTER_INTERFACE(imtbase::IRevisionStateProvider);
 		I_ASSIGN(m_objectCollectionFactoryCompPtr, "ObjectCollectionFactory", "Factory used for object collection creation", false, "ObjectCollectionFactory");
 		I_ASSIGN(m_dbEngineCompPtr, "DatabaseEngine", "Database engine used for low level SQL quering", true, "DatabaseEngine");
 		I_ASSIGN(m_objectDelegateCompPtr, "ObjectDelegate", "Database object delegate used for creation of C++ objects from the SQL record", true, "ObjectDelegate");
@@ -103,6 +105,12 @@ public:
 				int offset = 0,
 				int count = -1,
 				const iprm::IParamsSet* selectionParamsPtr = nullptr) const override;
+
+	// reimplemented (imtbase::IRevisionStateProvider)
+	/**
+		Revisions of the object as the object delegate reads them (ISqlDatabaseObjectDelegate::GetRevisionState()).
+	*/
+	virtual bool GetRevisionState(const QByteArray& objectId, imtbase::IUpdateRevisionBase::RevisionState& state) const override;
 
 	// reimplemented (IObjectCollectionInfo)
 	virtual const iprm::IOptionsList* GetObjectTypesInfo() const override;
@@ -162,21 +170,8 @@ private:
 	bool IsSelectionMade(const iprm::IParamsSet* selectionParamsPtr) const;
 
 	/**
-		Operation context whose changes the collection generated. It carries the revisions of the document that were read
-		before the changes were generated, so that the write is refused if the document changed in the meantime.
-	*/
-	class CGeneratedOperationContext: public imtbase::COperationContext, virtual public IUpdateRevisionBase
-	{
-	public:
-		RevisionState revisionBase;
-
-		// reimplemented (imtdb::IUpdateRevisionBase)
-		virtual RevisionState GetUpdateRevisionBase() const override;
-	};
-
-	/**
 		Sets the status OS_CONFLICT after a failed write of the object if \a operationContextPtr gave the revisions the write
-		was prepared against (IUpdateRevisionBase) and the object no longer has them.
+		was prepared against (imtbase::IUpdateRevisionBase) and the object no longer has them.
 	*/
 	void ReportRevisionConflict(const QByteArray& objectId, const imtbase::IOperationContext* operationContextPtr) const;
 
@@ -192,14 +187,14 @@ private:
 		\a generatedContext, which takes over owner, tenant and description of \a operationContextPtr; the function
 		returns \a generatedContext then. Otherwise it returns \a operationContextPtr.
 		Must be called before the object is written, the generator reads the stored version of the object. For an update,
-		the caller reads the revisions of the object into \a generatedContext before, see SetObjectData().
+		the caller sets the revision base of \a generatedContext before, see SetObjectData().
 	*/
 	const imtbase::IOperationContext* PrepareOperationContext(
 				const QByteArray& operationTypeId,
 				const QByteArray& objectId,
 				const istd::IChangeable* objectPtr,
 				const imtbase::IOperationContext* operationContextPtr,
-				CGeneratedOperationContext& generatedContext) const;
+				imtbase::COperationContext& generatedContext) const;
 
 protected:
 	I_REF(IDatabaseEngine, m_dbEngineCompPtr);

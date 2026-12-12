@@ -146,7 +146,7 @@ QByteArray CSqlDatabaseObjectCollectionComp::InsertNewObject(
 		return QByteArray();
 	}
 
-	CGeneratedOperationContext generatedContext;
+	imtbase::COperationContext generatedContext;
 	operationContextPtr = PrepareOperationContext(QByteArrayLiteral("Create"), objectId, defaultValuePtr, operationContextPtr, generatedContext);
 
 	imtdb::IDatabaseObjectDelegate::NewObjectQuery objectQuery = m_objectDelegateCompPtr->CreateNewObjectQuery(
@@ -440,15 +440,25 @@ bool CSqlDatabaseObjectCollectionComp::SetObjectData(
 	// The changes generated here are compared with the stored document. If another client writes the document between
 	// that read and this write, the write is refused as a conflict and the changes are generated again from the
 	// revision that is then replaced. Inside an outer transaction the conflict aborts it, so it is not repeated there.
-	static const int s_maxGeneratedWriteAttempts = 3;
+	constexpr int s_maxGeneratedWriteAttempts = 3;
+
+	// A revision base that the caller gives is kept, also when the changes are generated here: the caller read it before
+	// it prepared the object, so a write against another state must be refused and not repeated with a newer base.
+	imtbase::IUpdateRevisionBase::RevisionState callerRevisionBase;
+	const auto* callerRevisionBasePtr = dynamic_cast<const imtbase::IUpdateRevisionBase*>(operationContextPtr);
+	if (callerRevisionBasePtr != nullptr){
+		callerRevisionBase = callerRevisionBasePtr->GetUpdateRevisionBase();
+	}
+	const bool hasCallerRevisionBase = callerRevisionBase.IsValid();
 
 	for (int attempt = 1; ; ++attempt){
-		CGeneratedOperationContext generatedContext;
+		imtbase::COperationContext generatedContext;
 
-		const bool isChangeGenerationNeeded = IsChangeGenerationNeeded(operationContextPtr);
-		if (isChangeGenerationNeeded){
+		if (IsChangeGenerationNeeded(operationContextPtr)){
+			imtbase::IUpdateRevisionBase::RevisionState revisionBase = callerRevisionBase;
+
 			// Read before the changes are generated: the stored document they compare with is this revision or a newer one.
-			if (!m_objectDelegateCompPtr->GetRevisionState(objectId, generatedContext.revisionBase)){
+			if (!hasCallerRevisionBase && !m_objectDelegateCompPtr->GetRevisionState(objectId, revisionBase)){
 				SendErrorMessage(
 							0,
 							QStringLiteral("The object '%1' was not written: its revisions could not be read").arg(QString::fromUtf8(objectId)),
@@ -456,6 +466,8 @@ bool CSqlDatabaseObjectCollectionComp::SetObjectData(
 
 				return false;
 			}
+
+			generatedContext.SetUpdateRevisionBase(revisionBase);
 		}
 
 		const imtbase::IOperationContext* writeContextPtr = PrepareOperationContext(QByteArrayLiteral("Update"), objectId, &object, operationContextPtr, generatedContext);
@@ -491,7 +503,8 @@ bool CSqlDatabaseObjectCollectionComp::SetObjectData(
 
 		const bool isRepeatable =
 					(writeContextPtr == &generatedContext)
-					&& generatedContext.revisionBase.IsValid()
+					&& !hasCallerRevisionBase
+					&& generatedContext.GetUpdateRevisionBase().IsValid()
 					&& (GetLastOperationStatus() == OS_CONFLICT)
 					&& AreInternalTransactionsEnabled()
 					&& (attempt < s_maxGeneratedWriteAttempts);
@@ -547,6 +560,20 @@ imtbase::IObjectCollectionUniquePtr CSqlDatabaseObjectCollectionComp::CreateSubC
 	}
 
 	return collectionPtr;
+}
+
+
+// reimplemented (imtbase::IRevisionStateProvider)
+
+bool CSqlDatabaseObjectCollectionComp::GetRevisionState(const QByteArray& objectId, imtbase::IUpdateRevisionBase::RevisionState& state) const
+{
+	state = imtbase::IUpdateRevisionBase::RevisionState();
+
+	if (!m_objectDelegateCompPtr.IsValid()){
+		return false;
+	}
+
+	return m_objectDelegateCompPtr->GetRevisionState(objectId, state);
 }
 
 
@@ -1213,44 +1240,40 @@ void CSqlDatabaseObjectCollectionComp::AddOperationContextToChangeSet(const imtb
 }
 
 
-imtdb::IUpdateRevisionBase::RevisionState CSqlDatabaseObjectCollectionComp::CGeneratedOperationContext::GetUpdateRevisionBase() const
-{
-	return revisionBase;
-}
-
-
 void CSqlDatabaseObjectCollectionComp::ReportRevisionConflict(const QByteArray& objectId, const imtbase::IOperationContext* operationContextPtr) const
 {
 	if (GetLastOperationStatus() == OS_CONFLICT){
 		return;
 	}
 
-	const auto* revisionBasePtr = dynamic_cast<const IUpdateRevisionBase*>(operationContextPtr);
+	const auto* revisionBasePtr = dynamic_cast<const imtbase::IUpdateRevisionBase*>(operationContextPtr);
 	if (revisionBasePtr == nullptr){
 		return;
 	}
 
-	const IUpdateRevisionBase::RevisionState expectedState = revisionBasePtr->GetUpdateRevisionBase();
+	const imtbase::IUpdateRevisionBase::RevisionState expectedState = revisionBasePtr->GetUpdateRevisionBase();
 	if (!expectedState.IsValid()){
 		return;
 	}
 
-	// A delegate that has no unique index for the check refuses the write with another error: the revisions tell whether
-	// the document changed in the meantime.
-	IUpdateRevisionBase::RevisionState currentState;
+	// A refusal without a unique index of the table (the NOT NULL column DocumentId after a deletion, the legacy delegate,
+	// a partial index of SQLite) comes with another error: the revisions tell whether the document changed in the meantime.
+	imtbase::IUpdateRevisionBase::RevisionState currentState;
 	if (!m_objectDelegateCompPtr->GetRevisionState(objectId, currentState)){
 		return;
 	}
 
-	if ((currentState.currentRevision != expectedState.currentRevision) || (currentState.lastRevision != expectedState.lastRevision)){
+	if (currentState != expectedState){
 		SetLastOperationStatus(OS_CONFLICT);
 
 		SendWarningMessage(
 					0,
-					QStringLiteral("A concurrent change of the object '%1' was refused: it was written against revision %2, the current revision is %3")
+					QStringLiteral("A concurrent change of the object '%1' was refused: it was written against revision %2%3, the current revision is %4%5")
 								.arg(QString::fromUtf8(objectId))
 								.arg(expectedState.currentRevision)
-								.arg(currentState.currentRevision),
+								.arg(expectedState.isCurrentActive ? QString() : QStringLiteral(" (deleted)"))
+								.arg(currentState.currentRevision)
+								.arg(currentState.isCurrentActive ? QString() : QStringLiteral(" (deleted)")),
 					"Database collection");
 	}
 }
@@ -1268,7 +1291,7 @@ const imtbase::IOperationContext* CSqlDatabaseObjectCollectionComp::PrepareOpera
 			const QByteArray& objectId,
 			const istd::IChangeable* objectPtr,
 			const imtbase::IOperationContext* operationContextPtr,
-			CGeneratedOperationContext& generatedContext) const
+			imtbase::COperationContext& generatedContext) const
 {
 	if (!IsChangeGenerationNeeded(operationContextPtr)){
 		return operationContextPtr;
