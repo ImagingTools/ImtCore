@@ -172,8 +172,13 @@ Rectangle {
 		Events.unSubscribeEvent("ExpandMenu", menuPanel.setCollapsed);
 	}
 
+	onActivePageNameChanged: {
+		EntityContext.rememberName(menuPanel.activePageId, menuPanel.activePageName);
+	}
+
 	onActivePageIdChanged: {
 		if(activePageId !== ""){
+			EntityContext.rememberName(activePageId, activePageName);
 			Events.sendEvent("ActivePageIdChanged", activePageId);
 
 			NavigationController.push(activePageId)

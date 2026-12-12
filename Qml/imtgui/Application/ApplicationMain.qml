@@ -33,6 +33,8 @@ Item {
 
 	property alias loadPageByClick: thumbnailDecorator.loadPageByClick;
 	property alias canRecoveryPassword: thumbnailDecorator.canRecoveryPassword;
+	// Floats over every page, below the dialogs: e.g. Component { SupportAssistant {} }
+	property alias assistantComp: thumbnailDecorator.assistantComp;
 
 	property alias authConnectionState: connectionState.authConnectionState
 	property alias pageAboutProvider: pageAboutProvider

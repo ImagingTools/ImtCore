@@ -80,6 +80,7 @@ Item {
 		}
 
 		tabView.setTabName(documentId, documentName)
+		EntityContext.rememberName(documentManager.getDocumentObjectId(documentId), documentName)
 		tabView.setTabDirty(documentId, documentManager.documentIsDirty(documentId))
 	}
 
