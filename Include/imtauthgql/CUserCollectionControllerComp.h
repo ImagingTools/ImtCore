@@ -50,12 +50,14 @@ protected:
 		\param isAccountStateChangeAllowed
 			If false, the 'enabled' field of \a representation is ignored and \a object keeps its
 			account state. Only the superuser may enable or disable an account.
+		\param tenantId	Organization of the request: only its roles of the user are set, the others stay.
 	*/
 	virtual bool FillObjectFromRepresentation(
 				const sdl::V1_0::imtauth::CUserData& representation,
 				istd::IChangeable& object,
 				QByteArray& newObjectId,
 				bool isAccountStateChangeAllowed,
+				const QByteArray& tenantId,
 				QString& errorMessage) const;
 
 	// reimplemented (sdl::V1_0::imtbase::CImtCollectionGqlHandlerCompBase)

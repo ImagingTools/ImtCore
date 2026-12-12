@@ -1143,6 +1143,59 @@ inline bool ShouldKeepEntityForTenant(
 
 
 /**
+	Whether a request in the tenant shows and edits the role or the group: every one outside of organizations, those bound to
+	the organization in it. The editors of an organization show only these.
+*/
+inline bool IsEditableInTenant(
+				imtauth::ITenantEntityBindingManager* bindingManager,
+				const QByteArray& tenantId,
+				const QByteArray& entityType,
+				const QByteArray& entityId)
+{
+	return tenantId.isEmpty() || ShouldKeepEntityForTenant(bindingManager, tenantId, entityType, entityId);
+}
+
+
+/**
+	Set the roles of the principal for the product as a request in the tenant gives them: the roles it does not edit there
+	(\see IsEditableInTenant) stay. Without roles the principal keeps its direct permissions of the product.
+*/
+inline void SetRolesInTenant(
+				imtauth::IPrincipal& principal,
+				const QByteArray& productId,
+				const imtauth::IPrincipal::RoleIds& roleIds,
+				const QByteArray& tenantId,
+				imtauth::ITenantEntityBindingManager* bindingManager)
+{
+	const QByteArray rolesEntity = QByteArrayLiteral("Roles");
+	const imtauth::IPrincipal::RoleIds currentRoleIds = principal.GetRoles(productId);
+
+	imtauth::IPrincipal::RoleIds newRoleIds;
+	for (const QByteArray& roleId : currentRoleIds){
+		if (!roleId.isEmpty() && !IsEditableInTenant(bindingManager, tenantId, rolesEntity, roleId)){
+			newRoleIds.append(roleId);
+		}
+	}
+
+	for (const QByteArray& roleId : roleIds){
+		if (!roleId.isEmpty() && !newRoleIds.contains(roleId)){
+			newRoleIds.append(roleId);
+		}
+	}
+
+	if (!newRoleIds.isEmpty()){
+		principal.SetRoles(productId, newRoleIds);
+
+		return;
+	}
+
+	for (const QByteArray& roleId : currentRoleIds){
+		principal.RemoveRole(productId, roleId);
+	}
+}
+
+
+/**
 	Get the roles a user holds for the product: the directly assigned ones plus
 	the roles of all groups of the user, including their parent groups.
 	With a tenant, roles and parent groups of the groups count only when they are

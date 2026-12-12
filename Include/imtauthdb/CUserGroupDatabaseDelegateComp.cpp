@@ -13,6 +13,7 @@
 #include <imtauth/CUserGroupInfo.h>
 #include <imtauth/CUserGroupFilter.h>
 #include <imtauthdb/imtauthdb.h>
+#include <imtdb/imtdb.h>
 
 
 namespace imtauthdb
@@ -257,7 +258,7 @@ bool CUserGroupDatabaseDelegateComp::CreateCustomFilterConditions(const iprm::IP
 				FROM descendants d
 				WHERE d."DocumentId" = root."DocumentId"
 			)
-					)").arg(targetId);
+					)").arg(imtdb::EscapeSql(QString::fromUtf8(targetId)));
 	}
 
 	return true;

@@ -466,11 +466,11 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CSupportTicketDbDelegateComp::Cre
 	const QString resolvedAt = ticketPtr->GetResolvedAt();
 	const QString closedAt = ticketPtr->GetClosedAt();
 
-	const QString assigneesSql = assigneeIdsStr.isEmpty() ? "''" : QStringLiteral("'%1'").arg(assigneeIdsStr);
-	const QString convSql = conversationId.isEmpty() ? "NULL" : QStringLiteral("'%1'").arg(conversationId);
-	const QString msgSql = messageId.isEmpty() ? "NULL" : QStringLiteral("'%1'").arg(messageId);
-	const QString resolvedSql = resolvedAt.isEmpty() ? "NULL" : QStringLiteral("'%1'").arg(resolvedAt);
-	const QString closedSql = closedAt.isEmpty() ? "NULL" : QStringLiteral("'%1'").arg(closedAt);
+	const QString assigneesSql = QuoteText(assigneeIdsStr);
+	const QString convSql = conversationId.isEmpty() ? "NULL" : QuoteText(conversationId);
+	const QString msgSql = messageId.isEmpty() ? "NULL" : QuoteText(messageId);
+	const QString resolvedSql = resolvedAt.isEmpty() ? "NULL" : QuoteText(resolvedAt);
+	const QString closedSql = closedAt.isEmpty() ? "NULL" : QuoteText(closedAt);
 
 	const QString lockReasonSql = ticketPtr->GetLockReason().isEmpty() ? QStringLiteral("NULL") : QuoteText(ticketPtr->GetLockReason());
 
@@ -485,7 +485,7 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CSupportTicketDbDelegateComp::Cre
 		"\"AssigneeIds\", \"ReporterId\", \"ConversationId\", \"MessageId\", "
 		"\"Locked\", \"LockReason\", "
 		"\"ResolvedAt\", \"ClosedAt\", \"CreatedAt\", \"UpdatedAt\") "
-		"VALUES('%1', ").arg(ticketId)
+		"VALUES('%1', ").arg(imtdb::EscapeSql(QString::fromUtf8(ticketId)))
 		+ QuoteText(title) + QStringLiteral(", ")
 		+ QuoteText(ticketPtr->GetDescription()) + QStringLiteral(", ")
 		+ QString("%1, %2, %3, %4, %5, ")
@@ -517,7 +517,7 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CSupportTicketDbDelegateComp::Cre
 			"\nINSERT INTO \"TicketEntityReferences\" "
 			"(\"TicketId\", \"EntityReferenceId\", \"CreatedAt\") "
 			"VALUES('%1', '%2', '%3');")
-			.arg(ticketId)
+			.arg(imtdb::EscapeSql(QString::fromUtf8(ticketId)))
 			.arg(escapedRefId)
 			.arg(nowUtc);
 	}
@@ -552,11 +552,11 @@ QByteArray CSupportTicketDbDelegateComp::CreateUpdateObjectQuery(
 	const QString messageId = QString::fromUtf8(ticketPtr->GetMessageId());
 	const QString resolvedAt = ticketPtr->GetResolvedAt();
 	const QString closedAt = ticketPtr->GetClosedAt();
-	const QString assigneesSql = assigneeIdsStr.isEmpty() ? "''" : QStringLiteral("'%1'").arg(assigneeIdsStr);
-	const QString convSql = conversationId.isEmpty() ? "NULL" : QStringLiteral("'%1'").arg(conversationId);
-	const QString msgSql = messageId.isEmpty() ? "NULL" : QStringLiteral("'%1'").arg(messageId);
-	const QString resolvedSql = resolvedAt.isEmpty() ? "NULL" : QStringLiteral("'%1'").arg(resolvedAt);
-	const QString closedSql = closedAt.isEmpty() ? "NULL" : QStringLiteral("'%1'").arg(closedAt);
+	const QString assigneesSql = QuoteText(assigneeIdsStr);
+	const QString convSql = conversationId.isEmpty() ? "NULL" : QuoteText(conversationId);
+	const QString msgSql = messageId.isEmpty() ? "NULL" : QuoteText(messageId);
+	const QString resolvedSql = resolvedAt.isEmpty() ? "NULL" : QuoteText(resolvedAt);
+	const QString closedSql = closedAt.isEmpty() ? "NULL" : QuoteText(closedAt);
 
 	const QString lockReasonSql = ticketPtr->GetLockReason().isEmpty() ? QStringLiteral("NULL") : QuoteText(ticketPtr->GetLockReason());
 
@@ -593,14 +593,14 @@ QByteArray CSupportTicketDbDelegateComp::CreateUpdateObjectQuery(
 			.arg(resolvedSql)
 			.arg(closedSql)
 			.arg(nowUtc)
-			.arg(QString::fromUtf8(objectId));
+			.arg(imtdb::EscapeSql(QString::fromUtf8(objectId)));
 
 	combinedQuery += QStringLiteral("\n") + CreateExtendedFieldsUpdateQuery(*ticketPtr, QString::fromUtf8(objectId));
 
 	// Delete old junction rows and re-insert entity references using IDs
 	combinedQuery += QString(
 		"\nDELETE FROM \"TicketEntityReferences\" WHERE \"TicketId\"='%1';")
-		.arg(objectId);
+		.arg(imtdb::EscapeSql(QString::fromUtf8(objectId)));
 
 	const QByteArrayList entityRefIds = ticketPtr->GetEntityReferences();
 	for (const QByteArray& refId : entityRefIds){
@@ -610,7 +610,7 @@ QByteArray CSupportTicketDbDelegateComp::CreateUpdateObjectQuery(
 			"\nINSERT INTO \"TicketEntityReferences\" "
 			"(\"TicketId\", \"EntityReferenceId\", \"CreatedAt\") "
 			"VALUES('%1', '%2', '%3');")
-			.arg(objectId)
+			.arg(imtdb::EscapeSql(QString::fromUtf8(objectId)))
 			.arg(escapedRefId)
 			.arg(nowUtc);
 	}
@@ -628,16 +628,10 @@ QByteArray CSupportTicketDbDelegateComp::CreateDeleteObjectsQuery(
 		return QByteArray();
 	}
 
-	QString idsStr;
-	for (int i = 0; i < objectIds.size(); ++i){
-		if (i > 0) idsStr += ", ";
-		idsStr += QStringLiteral("'%1'").arg(objectIds[i]);
-	}
-
 	// Delete junction records first, then the tickets
 	return QStringLiteral("DELETE FROM \"TicketEntityReferences\" WHERE \"TicketId\" IN (%1);\n"
 		"DELETE FROM \"Tickets\" WHERE \"Id\" IN (%1);")
-		.arg(idsStr)
+		.arg(imtdb::SqlValueList(objectIds))
 		.toUtf8();
 }
 

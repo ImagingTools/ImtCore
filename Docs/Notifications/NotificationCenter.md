@@ -129,6 +129,7 @@ Component.onCompleted: {
 }
 ```
 
+- A route puts in `{id}`, the id of the subject, and `{<argument>}`, the id of the object of that argument; a notification without the value opens nothing. An object of another organization of the user carries it as the argument `organization` (the contract notifications): opening it switches the session to that organization first, and the path waits in `NavigationController.setPendingPath` until its page is there (ProLife: `Tenants/Contract/{organization}/{id}`).
 - `NotificationCenter` starts at login, reloads and resubscribes at a tenant switch and stops at logout. Every request of `GqlBasedNotificationApiClient` is an object of its own, destroyed with its answer; an answer to a request sent before the last stop, e.g. in the previous tenant, is dropped.
 - A pushed change of a personal notification (unread count -1) makes the session ask `NotificationsUnreadCount`, one count in the storage; changes that come together ask once.
 - A new notification pops up as a standard message of `PopupManager` (its kind by the severity): the message of its type, the label and icon of its type and the actors; a click opens it. More than three undelivered notifications at login give one summary message with their count that opens the panel; they are acknowledged at once with `AcknowledgeAllNotificationsDelivered` up to `syncedAt` of the sync. The popups are closed at logout.

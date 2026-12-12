@@ -639,11 +639,15 @@ QJsonObject CLegacyObjectCollectionControllerCompBase::ListObjects(
 		viewParamsPtr = inputParamsPtr->GetParamArgumentObjectPtr("viewParams");
 	}
 
+	// The access filters of a subclass are set without view parameters too
 	if (viewParamsPtr != nullptr){
 		offset = viewParamsPtr->GetParamArgumentValue("offset").toInt();
 		count = viewParamsPtr->GetParamArgumentValue("count").toInt();
 
 		PrepareFilters(gqlRequest, *viewParamsPtr, filterParams);
+	}
+	else{
+		PrepareFilters(gqlRequest, imtgql::CGqlParamObject(), filterParams);
 	}
 
 	if (count == 0){
@@ -714,6 +718,9 @@ QJsonObject CLegacyObjectCollectionControllerCompBase::GetElementsCount(const im
 	if (viewParamsPtr != nullptr){
 		PrepareFilters(gqlRequest, *viewParamsPtr, filterParams);
 	}
+	else{
+		PrepareFilters(gqlRequest, imtgql::CGqlParamObject(), filterParams);
+	}
 
 	int elementsCount = m_objectCollectionCompPtr->GetElementsCount(&filterParams);
 
@@ -752,6 +759,9 @@ QJsonObject CLegacyObjectCollectionControllerCompBase::GetElementIds(const imtgq
 		count = viewParamsPtr->GetParamArgumentValue("count").toInt();
 
 		PrepareFilters(gqlRequest, *viewParamsPtr, filterParams);
+	}
+	else{
+		PrepareFilters(gqlRequest, imtgql::CGqlParamObject(), filterParams);
 	}
 
 	QJsonObject rootObj;

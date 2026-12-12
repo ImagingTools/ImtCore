@@ -4,12 +4,14 @@
 
 // STL includes
 #include <functional>
+#include <memory>
 
 // Qt includes
 #include <QtCore/QHash>
 #include <QtCore/QSet>
 
 // ACF includes
+#include <imod/TModelWrap.h>
 #include <istd/CChangeNotifier.h>
 #include <istd/TSingleFactory.h>
 #include <iser/IArchive.h>
@@ -470,6 +472,28 @@ QByteArrayList CollectImpliedPermissions(const PermissionRequirements& requireme
 	}
 
 	return retVal;
+}
+
+
+void MergeSubFeatures(const IFeatureInfo& sourceFeatureInfo, IFeatureInfo& targetFeatureInfo)
+{
+	for (const IFeatureInfo::FeatureInfoPtr& sourceSubFeaturePtr : sourceFeatureInfo.GetSubFeatures()){
+		if (!sourceSubFeaturePtr.IsValid()){
+			continue;
+		}
+
+		IFeatureInfo::FeatureInfoPtr targetSubFeaturePtr = targetFeatureInfo.GetSubFeature(sourceSubFeaturePtr->GetFeatureId(), 1);
+		if (targetSubFeaturePtr.IsValid()){
+			MergeSubFeatures(*sourceSubFeaturePtr, *targetSubFeaturePtr);
+
+			continue;
+		}
+
+		std::unique_ptr<imod::TModelWrap<CFeatureInfo>> subFeatureCopyPtr = std::make_unique<imod::TModelWrap<CFeatureInfo>>();
+		if (subFeatureCopyPtr->CopyFrom(*sourceSubFeaturePtr)){
+			targetFeatureInfo.InsertSubFeature(IFeatureInfo::FeatureInfoPtr(subFeatureCopyPtr.release()));
+		}
+	}
 }
 
 

@@ -59,6 +59,22 @@ protected:
 				const sdl::V1_0::imtauth::CGetContractAllocationTargetsGqlRequest& getContractAllocationTargetsRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CGetContractMembersPayload OnGetContractMembers(
+				const sdl::V1_0::imtauth::CGetContractMembersGqlRequest& getContractMembersRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CGetContractsPayload OnGetMemberContracts(
+				const sdl::V1_0::imtauth::CGetMemberContractsGqlRequest& getMemberContractsRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CContractCommandPayload OnAnswerContract(
+				const sdl::V1_0::imtauth::CAnswerContractGqlRequest& answerContractRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CContractCommandPayload OnRemindContractMembers(
+				const sdl::V1_0::imtauth::CRemindContractMembersGqlRequest& remindContractMembersRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CGiveContractPermissionsToManyPayload OnGiveContractPermissionsToMany(
 				const sdl::V1_0::imtauth::CGiveContractPermissionsToManyGqlRequest& giveContractPermissionsToManyRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,

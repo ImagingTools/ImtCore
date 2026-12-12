@@ -14,6 +14,7 @@
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/ImtCollection.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Users.h>
 #include <imtbase/CComplexCollectionFilter.h>
+#include <imtcol/imtcol.h>
 #include <imtauth/CollectionSelection.h>
 #include <imtauth/PasswordHashUtils.h>
 #include <imtauth/UserIdentifiers.h>
@@ -42,6 +43,7 @@ bool CUserCollectionControllerComp::FillObjectFromRepresentation(
 			istd::IChangeable& object,
 			QByteArray& newObjectId,
 			bool isAccountStateChangeAllowed,
+			const QByteArray& tenantId,
 			QString& errorMessage) const
 {
 	auto userInfoPtr = dynamic_cast<imtauth::CIdentifiableUserInfo*>(&object);
@@ -145,13 +147,8 @@ bool CUserCollectionControllerComp::FillObjectFromRepresentation(
 		userInfoPtr->SetEnabled(*representation.enabled);
 	}
 
-	const QByteArrayList roleIds = CAssignmentCollector::GetDirectIds(representation.roles);
-	if (!roleIds.isEmpty()){
-		userInfoPtr->SetRoles(productId, roleIds);
-	}
-	else{
-		userInfoPtr->RemoveProduct(productId);
-	}
+	imtauth::ITenantEntityBindingManager* bindingManagerPtr = m_bindingManagerCompPtr.IsValid() ? m_bindingManagerCompPtr.GetPtr() : nullptr;
+	SetRolesInTenant(*userInfoPtr, productId, CAssignmentCollector::GetDirectIds(representation.roles), tenantId, bindingManagerPtr);
 
 	const QByteArrayList groupIds = CAssignmentCollector::GetDirectIds(representation.groups);
 	for (const QByteArray& groupId : groupIds){
@@ -451,26 +448,15 @@ bool CUserCollectionControllerComp::CreateRepresentationFromObject(
 	}
 
 	if (requestInfo.items.isLastConnectionRequested){
-		QDateTime lastConnection = objectCollectionIterator.GetElementInfo("LastConnection").toDateTime();
-		lastConnection.setTimeSpec(Qt::UTC);
-
-		representationObject.lastConnection = QString(lastConnection.toLocalTime().toString("dd.MM.yyyy hh:mm"));
+		representationObject.lastConnection = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(imtcol::CCollectionRepresentationConverter::GetElementTime(objectCollectionIterator, "LastConnection"));
 	}
 
 	if (requestInfo.items.isAddedRequested){
-		QDateTime addedTime = objectCollectionIterator.GetElementInfo("Added").toDateTime();
-		addedTime.setTimeSpec(Qt::UTC);
-
-		QString added = addedTime.toLocalTime().toString("dd.MM.yyyy hh:mm:ss");
-		representationObject.added = QString(added);
+		representationObject.added = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(imtcol::CCollectionRepresentationConverter::GetElementTime(objectCollectionIterator, "Added"));
 	}
 
 	if (requestInfo.items.isLastModifiedRequested){
-		QDateTime lastModifiedTime = objectCollectionIterator.GetElementInfo("LastModified").toDateTime();
-		lastModifiedTime.setTimeSpec(Qt::UTC);
-
-		QString lastModified = lastModifiedTime.toLocalTime().toString("dd.MM.yyyy hh:mm:ss");
-		representationObject.lastModified = QString(lastModified);
+		representationObject.lastModified = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(imtcol::CCollectionRepresentationConverter::GetElementTime(objectCollectionIterator, "LastModified"));
 	}
 
 	return true;
@@ -517,7 +503,7 @@ istd::IChangeableUniquePtr CUserCollectionControllerComp::CreateObjectFromRepres
 	userInfoPtr->SetObjectUuid(newObjectId);
 
 	// The account state of the new object is validated against the caller in CreateObjectFromRequest.
-	if (!FillObjectFromRepresentation(userDataRepresentation, *userInfoPtr, newObjectId, true, errorMessage)){
+	if (!FillObjectFromRepresentation(userDataRepresentation, *userInfoPtr, newObjectId, true, QByteArray(), errorMessage)){
 		return nullptr;
 	}
 
@@ -661,9 +647,13 @@ bool CUserCollectionControllerComp::UpdateObjectFromRepresentationRequest(
 		return false;
 	}
 
+	// Within an organization only its roles and groups are edited, as its user editor shows only these
+	const QByteArray tenantId = rawGqlRequest.GetRequestContext() != nullptr ? rawGqlRequest.GetRequestContext()->GetTenantId() : QByteArray();
+	imtauth::ITenantEntityBindingManager* bindingManagerPtr = m_bindingManagerCompPtr.IsValid() ? m_bindingManagerCompPtr.GetPtr() : nullptr;
+
 	QByteArrayList groupIds = userInfoPtr->GetGroups();
 	for (const QByteArray& groupId : groupIds){
-		if (!groupId.isEmpty()){
+		if (!groupId.isEmpty() && IsEditableInTenant(bindingManagerPtr, tenantId, QByteArrayLiteral("UserGroups"), groupId)){
 			userInfoPtr->RemoveFromGroup(groupId);
 		}
 	}
@@ -673,7 +663,7 @@ bool CUserCollectionControllerComp::UpdateObjectFromRepresentationRequest(
 		userInfoPtr->RemoveFromSystem(systemInfo.systemId);
 	}
 
-	if (!FillObjectFromRepresentation(userData, object, objectId, IsSuperuserRequest(rawGqlRequest), errorMessage)){
+	if (!FillObjectFromRepresentation(userData, object, objectId, IsSuperuserRequest(rawGqlRequest), tenantId, errorMessage)){
 		return false;
 	}
 

@@ -57,6 +57,7 @@ public:
 		user when none is given. Its key can be sent again: the dedup keys equal to the group key are forgotten too.
 	*/
 	virtual bool RemoveGroup(const QByteArray& productId, const QByteArray& tenantId, const QByteArray& groupKey, const QByteArrayList& userIds) = 0;
+	virtual bool RemoveGroupExcept(const QByteArray& productId, const QByteArray& tenantId, const QByteArray& groupKey, const QByteArrayList& retainedUserIds) = 0;
 
 	/**
 		Remove the notifications of a user in a tenant, in every product; an empty tenant removes all of them.

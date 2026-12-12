@@ -175,6 +175,9 @@
                     <AttributeInfo Id="GracePeriod" Type="Integer" ExportId="GracePeriod">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="AccessCheckTimeout" Type="Integer" ExportId="AccessCheckTimeout">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="MaxCheckInterval" Type="Integer" ExportId="MaxCheckInterval">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>

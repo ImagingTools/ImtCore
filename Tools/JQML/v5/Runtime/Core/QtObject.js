@@ -21,6 +21,7 @@ class QtBinding {
 class QtObject {
     constructor(parent = null){
         this.$v = this.constructor.$type.initial.slice()
+        for(let [id, create] of this.constructor.$type.initialFactories) this.$v[id] = create()
         this.$f = 0
         this.$subs = null
         this.$bindings = null
@@ -192,7 +193,7 @@ class QtObject {
         return this.$children ? this.$children.slice() : []
     }
 
-    $setParent(parent){
+    $setParent(parent, initial = false){
         let old = this.$parent
         if(old === parent) return
         if(old && old.$children){
@@ -213,7 +214,13 @@ class QtObject {
             else if(children.length < 8) parent.$children = [...children, this]
             else children.push(this)
         }
-        this.$parentChanged(old, parent)
+        let previousInitial = this.$initialParentChange
+        this.$initialParentChange = initial
+        try {
+            this.$parentChanged(old, parent)
+        } finally {
+            this.$initialParentChange = previousInitial
+        }
         // an object that is not an item (an Action in a Menu): a parent that takes such children
         if(parent && !this.$isItem && parent.$childObjectAdded) parent.$childObjectAdded(this)
         engine.emit(this, QtObject.SIGNAL_parentChanged, old, parent)

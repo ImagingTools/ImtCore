@@ -114,9 +114,12 @@ imtauth::IPersonalAccessTokenManager::DeletionResult CPersonalAccessTokenSqlPers
 }
 
 
-bool CPersonalAccessTokenSqlPersistence::MigrateSqlite(bool addClientProduct, bool removeOwnerNotNull)
+bool CPersonalAccessTokenSqlPersistence::MigrateSqlite(bool addClientProduct, bool addTenant, bool removeOwnerNotNull)
 {
 	if (addClientProduct && !Execute("ALTER TABLE \"PersonalAccessTokens\" ADD COLUMN \"ClientProductId\" TEXT")){
+		return false;
+	}
+	if (addTenant && !Execute("ALTER TABLE \"PersonalAccessTokens\" ADD COLUMN \"TenantId\" TEXT")){
 		return false;
 	}
 	if (!removeOwnerNotNull){
@@ -205,6 +208,7 @@ bool CPersonalAccessTokenSqlPersistence::EnsureSchema()
 	});
 
 	bool hasClientProduct = false;
+	bool hasTenant = false;
 	bool removeOwnerNotNull = false;
 	QSqlError error;
 	QSqlQuery columns = m_engine.ExecSqlQuery(isSqlite
@@ -219,6 +223,7 @@ bool CPersonalAccessTokenSqlPersistence::EnsureSchema()
 	while (columns.next()){
 		const QString name = columns.value(isSqlite ? "name" : "column_name").toString();
 		hasClientProduct = hasClientProduct || name == "ClientProductId";
+		hasTenant = hasTenant || name == "TenantId";
 		if (name == "UserId"){
 			hasOwner = true;
 			removeOwnerNotNull = isSqlite ? columns.value("notnull").toBool() : columns.value("is_nullable").toString() == "NO";
@@ -231,18 +236,20 @@ bool CPersonalAccessTokenSqlPersistence::EnsureSchema()
 	}
 
 	if (isSqlite){
-		if (!MigrateSqlite(!hasClientProduct, removeOwnerNotNull)){
+		if (!MigrateSqlite(!hasClientProduct, !hasTenant, removeOwnerNotNull)){
 			return false;
 		}
 	}
 	else{
 		if ((!hasClientProduct && !Execute("ALTER TABLE \"PersonalAccessTokens\" ADD COLUMN \"ClientProductId\" TEXT"))
+					|| (!hasTenant && !Execute("ALTER TABLE \"PersonalAccessTokens\" ADD COLUMN \"TenantId\" TEXT"))
 					|| (removeOwnerNotNull && !Execute("ALTER TABLE \"PersonalAccessTokens\" ALTER COLUMN \"UserId\" DROP NOT NULL"))){
 			return false;
 		}
 	}
 	if (!Execute("CREATE UNIQUE INDEX IF NOT EXISTS \"IX_PersonalAccessTokens_TokenHash\" ON \"PersonalAccessTokens\" (\"TokenHash\")")
-				|| !Execute("CREATE INDEX IF NOT EXISTS \"IX_PersonalAccessTokens_ClientProductId\" ON \"PersonalAccessTokens\" (\"ClientProductId\")")){
+				|| !Execute("CREATE INDEX IF NOT EXISTS \"IX_PersonalAccessTokens_ClientProductId\" ON \"PersonalAccessTokens\" (\"ClientProductId\")")
+				|| !Execute("CREATE INDEX IF NOT EXISTS \"IX_PersonalAccessTokens_TenantId\" ON \"PersonalAccessTokens\" (\"TenantId\")")){
 		return false;
 	}
 	if (!m_engine.FinishTransaction()){

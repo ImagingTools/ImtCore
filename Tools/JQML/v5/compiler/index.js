@@ -61,7 +61,7 @@ function readQmldir(dir){
         if(!parts[0] || parts[0] === 'module' || parts[0].startsWith('#')) continue
         let singleton = parts[0] === 'singleton'
         if(singleton) parts.shift()
-        if(parts.length >= 3 && parts[2].endsWith('.qml')) entries.push({ type: parts[0], file: path.resolve(dir, parts[2]), singleton })
+        if(parts.length >= 3 && parts[2].endsWith('.qml')) entries.push({ type: parts[0], version: parts[1], file: path.resolve(dir, parts[2]), singleton })
         else if(parts.length >= 3 && parts[2].endsWith('.js')) entries.push({ type: parts[0], file: path.resolve(dir, parts[2]), script: true })
     }
     return entries
@@ -150,7 +150,16 @@ function qrcFile(url, fileName){
 // that holds it, or to the entry's dir.
 function addDir(files, dir, module, modules, entryDir, all = false){
     let entries = readQmldir(dir)
-    let byFile = new Map(entries.map(e => [path.normalize(e.file), e]))
+    let byFile = new Map()
+    let versions = new Map()
+    for(let entry of entries){
+        let key = path.normalize(entry.file)
+        let versionKey = key + '\0' + entry.type
+        if(!versions.has(versionKey)) versions.set(versionKey, [])
+        versions.get(versionKey).push(entry.version)
+        entry.versions = versions.get(versionKey)
+        byFile.set(key, entry)
+    }
     for(let e of entries){
         if(!e.script || !fs.existsSync(e.file)) continue
         files.$scripts.set(e.type, e.file)
@@ -171,6 +180,7 @@ function addDir(files, dir, module, modules, entryDir, all = false){
         let model = readFileModel(fileName)
         if(entry){
             model.name = entry.type
+            model.qmlVersion = entry.versions.length > 1 ? entry.versions : entry.version
             if(entry.singleton) model.singleton = true
         }
         model.dir = pathKey(dir)
@@ -218,12 +228,12 @@ function collectFiles(entry, configPath){
             imp.dirKey = pathKey(dir)
             if(added.has(imp.dirKey) || !fs.existsSync(dir)) continue
             added.add(imp.dirKey)
-            addDir(files, dir, null, modules, entryDir)
+            addDir(files, dir, null, modules, entryDir, true)
         }
         let addDocumentDir = (dir) => {
             if(added.has(pathKey(dir)) || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return
             added.add(pathKey(dir))
-            addDir(files, dir, null, modules, entryDir)
+            addDir(files, dir, null, modules, entryDir, true)
         }
         for(let target of file.documentImports || []){
             if(target.endsWith('.js') || /^[a-z]+:/i.test(target)) continue

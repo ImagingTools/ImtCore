@@ -257,41 +257,20 @@ QByteArrayList CAuthorizationControllerComp::CalculateGlobalPermissions(
 			const QByteArray& userId,
 			const QByteArray& productId) const
 {
-	QSet<QByteArray> userPermissionsSet;
-	for (const QByteArray& permissionId : userInfo.GetPermissions(productId)){
-		if (!permissionId.isEmpty()){
-			userPermissionsSet.insert(permissionId);
-		}
-	}
+	// As a request in the personal space is checked (\see GetSpaceAccess): the roles bound to no organization
+	QByteArrayList globalPermissions = GetEffectiveUserPermissions(
+				userId,
+				userInfo,
+				QByteArray(),
+				productId,
+				m_bindingManagerCompPtr.IsValid() ? m_bindingManagerCompPtr.GetPtr() : nullptr,
+				nullptr,
+				m_roleInfoProviderCompPtr.IsValid() ? m_roleInfoProviderCompPtr.GetPtr() : nullptr);
 
-	QSet<QByteArray> tenantPermissionsSet;
-	if (m_tenantMembershipManagerCompPtr.IsValid() && m_tenantManagerCompPtr.IsValid()){
-		QSet<QByteArray> tenantIds;
-		const QByteArrayList membershipIds = m_tenantMembershipManagerCompPtr->GetMembershipsByUser(userId);
-		for (const QByteArray& membershipId : membershipIds){
-			imtauth::ITenantMembershipUniquePtr membershipPtr = m_tenantMembershipManagerCompPtr->GetMembership(membershipId);
-			if (membershipPtr.IsValid() && membershipPtr->IsActive() && !membershipPtr->GetTenantId().isEmpty()){
-				tenantIds.insert(membershipPtr->GetTenantId());
-			}
-		}
-
-		for (const QByteArray& tenantId : std::as_const(tenantIds)){
-			for (const QByteArray& permissionId : m_tenantManagerCompPtr->GetTenantPermissions(tenantId)){
-				if (!permissionId.isEmpty()){
-					tenantPermissionsSet.insert(permissionId);
-				}
-			}
-		}
-	}
-
-	QByteArrayList globalPermissions;
-	for (const QByteArray& permissionId : std::as_const(userPermissionsSet)){
-		if (!tenantPermissionsSet.contains(permissionId)){
-			globalPermissions.push_back(permissionId);
-		}
-	}
-
+	globalPermissions.removeAll(QByteArray());
 	std::sort(globalPermissions.begin(), globalPermissions.end());
+	globalPermissions.erase(std::unique(globalPermissions.begin(), globalPermissions.end()), globalPermissions.end());
+
 	return globalPermissions;
 }
 
@@ -585,11 +564,7 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateAu
 	payload.systemId = systemId;
 	payload.isSuperuser = userInfo.IsAdmin();
 
-	// During initial Authorization/UserToken flow tenant is not selected yet.
-	// Return only non-tenant (global) permissions here; tenant-scoped permissions
-	// are returned by GetPermissions after tenant selection.
-	// Global permissions are calculated as all user permissions minus the union
-	// of permissions from all tenants доступных пользователю.
+	// The sign-in opens the personal space: its permissions, as the server checks them there
 	if (!productId.isEmpty()){
 		QByteArrayList globalPermissions = CalculateGlobalPermissions(userInfo, objectId, productId);
 		payload.permissions = globalPermissions.join(';');
@@ -1026,7 +1001,7 @@ sdl::V1_0::imtauth::CPermissionList CAuthorizationControllerComp::OnGetPermissio
 	if (!patPrefix.isEmpty() && token.size() > patPrefix.size() && token.startsWith(patPrefix)){
 		isPat = true;
 		if (!m_personalAccessTokenManagerCompPtr.IsValid() ||
-			!m_personalAccessTokenManagerCompPtr->ValidateToken(token, userId, tokenId, tokenScopes)){
+			!m_personalAccessTokenManagerCompPtr->ValidateToken(token, userId, tokenId, tokenScopes, nullptr, nullptr, nullptr, &tenantId)){
 			SendWarningMessage(0, "GetPermissions called with invalid or expired personal access token", "imtauthgql::CAuthorizationControllerComp");
 			return response;
 		}
@@ -1075,6 +1050,43 @@ sdl::V1_0::imtauth::CPermissionList CAuthorizationControllerComp::OnGetPermissio
 		return response;
 	}
 
+	QByteArrayList tenantPermissions;
+	bool isTenantOwner = false;
+	if (!tenantId.isEmpty()){
+		if (!m_tenantManagerCompPtr.IsValid()){
+			SendWarningMessage(0, "GetPermissions cannot resolve organization for provided token", "imtauthgql::CAuthorizationControllerComp");
+			return response;
+		}
+
+		bool isTenantRead = false;
+		imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(tenantId, &isTenantRead);
+		if (!isTenantRead || !tenantPtr.IsValid()){
+			SendWarningMessage(0, "GetPermissions cannot read organization for provided token", "imtauthgql::CAuthorizationControllerComp");
+			return response;
+		}
+		if (!tenantPtr->IsActive()){
+			SendWarningMessage(0, "GetPermissions called with token for inactive organization", "imtauthgql::CAuthorizationControllerComp");
+			return response;
+		}
+
+		tenantPermissions = tenantPtr->GetTenantPermissions();
+		isTenantOwner = tenantPtr->GetOwnerId() == userId;
+		bool hasOrganizationAccess = isTenantOwner || tenantPtr->GetCreatorId() == userId || !m_tenantMembershipManagerCompPtr.IsValid();
+		if (!hasOrganizationAccess && m_tenantMembershipManagerCompPtr.IsValid()){
+			bool isMembershipRead = false;
+			imtauth::ITenantMembershipUniquePtr membershipPtr = m_tenantMembershipManagerCompPtr->FindMembership(userId, tenantId, &isMembershipRead);
+			if (!isMembershipRead){
+				SendWarningMessage(0, "GetPermissions cannot read organization membership for provided token", "imtauthgql::CAuthorizationControllerComp");
+				return response;
+			}
+			hasOrganizationAccess = membershipPtr.IsValid() && membershipPtr->IsActive();
+		}
+		if (!hasOrganizationAccess){
+			SendWarningMessage(0, "GetPermissions called with token for an organization not open to its user", "imtauthgql::CAuthorizationControllerComp");
+			return response;
+		}
+	}
+
 	const imtauth::IUserInfo::FeatureIds organizationAccessPermissions = (!isPat && gqlContextPtr != nullptr)
 				? imtgql::CollectOrganizationAccessPermissions(*gqlContextPtr, userId)
 				: imtauth::IUserInfo::FeatureIds();
@@ -1096,22 +1108,19 @@ sdl::V1_0::imtauth::CPermissionList CAuthorizationControllerComp::OnGetPermissio
 		return response;
 	}
 
-	QByteArrayList tenantPermissions;
-	bool isTenantOwner = false;
-	if (m_tenantManagerCompPtr.IsValid()){
-		tenantPermissions = m_tenantManagerCompPtr->GetTenantPermissions(tenantId);
-		imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(tenantId);
-		isTenantOwner = tenantPtr.IsValid() && tenantPtr->GetOwnerId() == userId;
-	}
-
 	QByteArrayList permissions = CalculateTenantPermissions(
 				userId,
 				*userInfoPtr,
 				tenantId,
 				productId,
 				tenantPermissions,
-				isTenantOwner && !isPat,
+				isTenantOwner,
 				m_delegatedAccessCompPtr.IsValid() ? m_delegatedAccessCompPtr.GetPtr() : nullptr);
+	if (isPat){
+		permissions.removeIf([&tokenScopes](const QByteArray& permission){
+			return !imtauth::HasPermission(tokenScopes, permission, false);
+		});
+	}
 
 	permissions += organizationAccessPermissions;
 	permissions = QSet<QByteArray>(permissions.begin(), permissions.end()).values();

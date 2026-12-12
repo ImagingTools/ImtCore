@@ -42,6 +42,12 @@ QtObject {
 	signal emailConfirmationRequired()
 	signal emailChangeConfirmed()
 
+	// --- Organizations ---
+	// organizations: plain JS array of { id, name, role, isDelegated } of the active organizations of the user;
+	// role is the relation the server names in English: Owner, Creator or Member
+	signal organizationsReceived(var organizations)
+	signal organizationsReceiveFailed(string message)
+
 	// --- Invitations ---
 	signal invitationAccepted()
 	signal invitationRejected()
@@ -71,6 +77,8 @@ QtObject {
 	function getProfile() {}
 	function setProfile(id, name, email) {}
 	function confirmEmailChange(id, code) {}
+
+	function getOrganizations() {}
 
 	function acceptInvitation(invitationId) {}
 	function rejectInvitation(invitationId) {}

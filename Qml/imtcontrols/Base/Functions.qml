@@ -110,6 +110,36 @@ QtObject {
 		return formatted
 	}
 
+	// A time of the server (ISO 8601) in the time zone and the locale of the client; any other text stays as it is
+	function dateTimeText(isoTime){
+		let text = isoTime === undefined || isoTime === null ? "" : String(isoTime)
+		if (!/^\d{4}-\d{2}-\d{2}T/.test(text)){
+			return text
+		}
+
+		let date = new Date(text)
+		if (isNaN(date.getTime())){
+			return text
+		}
+
+		return date.toLocaleString(Qt.locale(), Locale.ShortFormat)
+	}
+
+	// The date of an ISO 8601 time in the client's time zone and locale, without the time of day
+	function dateText(isoTime){
+		let text = isoTime === undefined || isoTime === null ? "" : String(isoTime)
+		if (!/^\d{4}-\d{2}-\d{2}T/.test(text)){
+			return text
+		}
+
+		let date = new Date(text)
+		if (isNaN(date.getTime())){
+			return text
+		}
+
+		return date.toLocaleDateString(Qt.locale(), Locale.ShortFormat)
+	}
+
 
 	function formatPhoneNumber(phone, separator){
 		if(!phone || phone === ""){

@@ -4915,6 +4915,14 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <translation>Vertrag geschlossen</translation>
     </message>
     <message>
+        <source>&quot;{partner}&quot; asks you to accept the terms of the contract &quot;{subject}&quot;</source>
+        <translation>„{partner}“ bittet Sie, die Bedingungen des Vertrags „{subject}“ anzunehmen</translation>
+    </message>
+    <message>
+        <source>Contract terms to accept</source>
+        <translation>Vertragsbedingungen zur Annahme</translation>
+    </message>
+    <message>
         <location line="-74"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-28"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-130"/>
@@ -10250,6 +10258,10 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
 <context>
     <name>ContractAllocationDialog</name>
     <message>
+        <source>Choose among the permissions your organization holds. A user of %1 gets them once the user has accepted the terms of the contract.</source>
+        <translation>Wählen Sie aus den Berechtigungen Ihrer Organisation. Ein Benutzer von %1 erhält sie, sobald er die Vertragsbedingungen angenommen hat.</translation>
+    </message>
+    <message>
         <source>Add</source>
         <translation type="obsolete">Hinzufügen</translation>
     </message>
@@ -10647,7 +10659,58 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     </message>
 </context>
 <context>
+    <name>ContractMembersPage</name>
+    <message>
+        <source>1 user</source>
+        <translation>1 Benutzer</translation>
+    </message>
+    <message>
+        <source>Accepted by %1 of %2</source>
+        <translation>Angenommen von %1 von %2</translation>
+    </message>
+    <message>
+        <source>%1 users</source>
+        <translation>%1 Benutzer</translation>
+    </message>
+    <message>
+        <source>The contract needs no acceptance: the users of the groups get its permissions while it is in force.</source>
+        <translation>Der Vertrag erfordert keine Annahme: Die Benutzer der Gruppen erhalten seine Berechtigungen, solange er gilt.</translation>
+    </message>
+    <message>
+        <source>Remind</source>
+        <translation>Erinnern</translation>
+    </message>
+    <message>
+        <source>The users who have not answered are reminded</source>
+        <translation>Die Benutzer ohne Antwort werden erinnert</translation>
+    </message>
+    <message>
+        <source>User</source>
+        <translation>Benutzer</translation>
+    </message>
+    <message>
+        <source>Groups</source>
+        <translation>Gruppen</translation>
+    </message>
+    <message>
+        <source>Answer</source>
+        <translation>Antwort</translation>
+    </message>
+    <message>
+        <source>Answered</source>
+        <translation>Beantwortet</translation>
+    </message>
+    <message>
+        <source>Reason</source>
+        <translation>Grund</translation>
+    </message>
+</context>
+<context>
     <name>ContractPartiesPage</name>
+    <message>
+        <source>A contract of the organization with its own groups: the organization signs it alone, the users of the groups get its permissions at once.</source>
+        <translation>Ein Vertrag der Organisation mit ihren eigenen Gruppen: Die Organisation unterzeichnet ihn allein, die Benutzer der Gruppen erhalten seine Berechtigungen sofort.</translation>
+    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+49"/>
         <source>leaves on %1</source>
@@ -10732,6 +10795,26 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="-156"/>
         <source>left on %1</source>
         <translation>ausgeschieden am %1</translation>
+    </message>
+    <message>
+        <source>(group)</source>
+        <translation>(Gruppe)</translation>
+    </message>
+    <message>
+        <source>Its users answer</source>
+        <translation>Jeder antwortet</translation>
+    </message>
+    <message>
+        <source>A contract of the organization with its own groups: the organization signs it alone, the users of the groups accept its terms each for themselves.</source>
+        <translation>Ein Vertrag der Organisation mit ihren eigenen Gruppen: Die Organisation unterzeichnet ihn allein, die Benutzer der Gruppen nehmen seine Bedingungen jeder für sich an.</translation>
+    </message>
+    <message>
+        <source>Add the other organizations of the contract: a partner from the address book, or, once the draft is saved, any organization by its connection code. Or bind groups of your organization.</source>
+        <translation>Fügen Sie die anderen Organisationen des Vertrags hinzu: einen Partner aus dem Adressbuch oder, sobald der Entwurf gespeichert ist, eine beliebige Organisation über ihren Verbindungscode. Oder binden Sie Gruppen Ihrer Organisation.</translation>
+    </message>
+    <message>
+        <source>Groups...</source>
+        <translation>Gruppen...</translation>
     </message>
 </context>
 <context>
@@ -10932,9 +11015,29 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>A party leaves this long after its notice; 0: at once</source>
         <translation>So lange nach der Kündigung scheidet eine Partei aus; 0: sofort</translation>
     </message>
+    <message>
+        <source>Each user accepts the terms</source>
+        <translation>Jeder Benutzer nimmt die Bedingungen an</translation>
+    </message>
+    <message>
+        <source>A user of the groups gets the permissions of the contract once the user has accepted its terms</source>
+        <translation>Ein Benutzer der Gruppen erhält die Berechtigungen des Vertrags, sobald er dessen Bedingungen angenommen hat</translation>
+    </message>
+    <message>
+        <source>Transition period</source>
+        <translation>Übergangszeit</translation>
+    </message>
+    <message>
+        <source>A user who accepted the contract this one replaces keeps it this long while not answering</source>
+        <translation>Ein Benutzer, der den hierdurch ersetzten Vertrag angenommen hat, behält ihn so lange, bis er antwortet</translation>
+    </message>
 </context>
 <context>
     <name>ContractPermissionsPage</name>
+    <message>
+        <source>The organization gives its permissions to its groups and may take them back at any time. A user of a group gets them once the user has accepted the terms.</source>
+        <translation>Die Organisation gibt ihren Gruppen Berechtigungen und kann sie jederzeit zurücknehmen. Ein Benutzer einer Gruppe erhält sie, sobald er die Bedingungen angenommen hat.</translation>
+    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+107"/>
         <source>1 permission (role %1)</source>
@@ -11774,6 +11877,26 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>%1 groups</source>
         <translation>%1 Gruppen</translation>
     </message>
+    <message>
+        <source>Not answered</source>
+        <translation>Keine Antwort</translation>
+    </message>
+    <message>
+        <source>Accepted</source>
+        <translation>Angenommen</translation>
+    </message>
+    <message>
+        <source>Not answered, keeps the replaced contract</source>
+        <translation>Keine Antwort, behält den ersetzten Vertrag</translation>
+    </message>
+    <message>
+        <source>Terms accepted by a user</source>
+        <translation>Bedingungen von einem Benutzer angenommen</translation>
+    </message>
+    <message>
+        <source>Terms declined by a user</source>
+        <translation>Bedingungen von einem Benutzer abgelehnt</translation>
+    </message>
 </context>
 <context>
     <name>ContractTypeDialog</name>
@@ -12110,6 +12233,10 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
 </context>
 <context>
     <name>ContractView</name>
+    <message>
+        <source>The contract is in force. A user of its groups gets its permissions once the user has accepted its terms.</source>
+        <translation>Der Vertrag ist in Kraft. Ein Benutzer seiner Gruppen erhält seine Berechtigungen, sobald er die Bedingungen angenommen hat.</translation>
+    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1153"/>
         <source>Responsible</source>
@@ -12980,6 +13107,50 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     <message>
         <source>Optional free-form terms metadata</source>
         <translation type="vanished">Optionale Freitext-Metadaten zu den Bedingungen</translation>
+    </message>
+    <message>
+        <source>Your group is a party of the contract. Read the terms and accept them: you get the permissions of the contract once you accept.</source>
+        <translation>Ihre Gruppe ist Partei des Vertrags. Lesen Sie die Bedingungen und nehmen Sie sie an: Die Berechtigungen des Vertrags erhalten Sie nach der Annahme.</translation>
+    </message>
+    <message>
+        <source>The contract replaces one you accepted, which still holds for you until the transition period ends. Read the new terms and accept them.</source>
+        <translation>Der Vertrag ersetzt einen von Ihnen angenommenen, der für Sie bis zum Ende der Übergangszeit gilt. Lesen Sie die neuen Bedingungen und nehmen Sie sie an.</translation>
+    </message>
+    <message>
+        <source>You accepted the terms: the permissions of the contract are yours while it is in force.</source>
+        <translation>Sie haben die Bedingungen angenommen: Die Berechtigungen des Vertrags gehören Ihnen, solange er gilt.</translation>
+    </message>
+    <message>
+        <source>You declined the terms: you have no permissions of the contract. You may still accept them.</source>
+        <translation>Sie haben die Bedingungen abgelehnt: Sie haben keine Berechtigungen des Vertrags. Sie können sie noch annehmen.</translation>
+    </message>
+    <message>
+        <source>Your answer was saved</source>
+        <translation>Ihre Antwort wurde gespeichert</translation>
+    </message>
+    <message>
+        <source>The users who have not answered were reminded</source>
+        <translation>Die Benutzer ohne Antwort wurden erinnert</translation>
+    </message>
+    <message>
+        <source>Accept the terms</source>
+        <translation>Bedingungen annehmen</translation>
+    </message>
+    <message>
+        <source>Without the terms you have no permissions of the contract. The organization sees your reason.</source>
+        <translation>Ohne die Bedingungen haben Sie keine Berechtigungen des Vertrags. Die Organisation sieht Ihren Grund.</translation>
+    </message>
+    <message>
+        <source>Users of the groups</source>
+        <translation>Benutzer der Gruppen</translation>
+    </message>
+    <message>
+        <source>Groups bound by the contract</source>
+        <translation>Durch den Vertrag gebundene Gruppen</translation>
+    </message>
+    <message>
+        <source>Decline the terms</source>
+        <translation>Bedingungen ablehnen</translation>
     </message>
 </context>
 <context>
@@ -19108,6 +19279,10 @@ Fehler: 0</translation>
 <context>
     <name>ReceivedGroupsPopup</name>
     <message>
+        <source>Filter groups...</source>
+        <translation>Gruppen filtern...</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtauthgui/ReceivedGroupsPopup.qml" line="+27"/>
         <source>Groups receiving the permissions</source>
         <translation>Gruppen, die die Berechtigungen erhalten</translation>
@@ -21957,6 +22132,14 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <source>Terminate</source>
         <translation type="vanished">Beenden</translation>
     </message>
+    <message>
+        <source>The contracts of the organization with your groups. A contract asking for your acceptance gives you its permissions once you accept its terms.</source>
+        <translation>Die Verträge der Organisation mit Ihren Gruppen. Ein Vertrag, der Ihre Zustimmung verlangt, gibt Ihnen seine Berechtigungen, sobald Sie seine Bedingungen annehmen.</translation>
+    </message>
+    <message>
+        <source>No contract binds your groups</source>
+        <translation>Kein Vertrag bindet Ihre Gruppen</translation>
+    </message>
 </context>
 <context>
     <name>TenantCrossOrgGrantsPage</name>
@@ -22809,6 +22992,10 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <source>Received permissions</source>
         <translation>Erhaltene Berechtigungen</translation>
     </message>
+    <message>
+        <source>My contracts</source>
+        <translation>Meine Verträge</translation>
+    </message>
 </context>
 <context>
     <name>TenantEditorStateManager</name>
@@ -23578,6 +23765,21 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
 </context>
 <context>
     <name>TenantPermissionsPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+0"/>
+        <source>The changes are not saved</source>
+        <translation>Die Änderungen sind nicht gespeichert</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+0"/>
+        <source>Discard</source>
+        <translation>Verwerfen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+0"/>
+        <source>Save</source>
+        <translation>Speichern</translation>
+    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+92"/>
         <source>Other permissions</source>
@@ -28181,6 +28383,85 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <location filename="../../../Include/imtservergql/CStructureControllerCompBase.cpp" line="+300"/>
         <source>Internal error</source>
         <translation>Interner Fehler</translation>
+    </message>
+</context>
+<context>
+    <name>OrganizationChoiceDialog</name>
+    <message>
+        <source>Choose an organization</source>
+        <translation>Organisation auswählen</translation>
+    </message>
+    <message>
+        <source>Personal space</source>
+        <translation>Persönlicher Bereich</translation>
+    </message>
+    <message>
+        <source>Your own documents</source>
+        <translation>Ihre eigenen Dokumente</translation>
+    </message>
+    <message>
+        <source>Delegated</source>
+        <translation>Delegiert</translation>
+    </message>
+    <message>
+        <source>Owner</source>
+        <translation>Eigentümer</translation>
+    </message>
+    <message>
+        <source>Creator</source>
+        <translation>Ersteller</translation>
+    </message>
+    <message>
+        <source>Member</source>
+        <translation>Mitglied</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>Weiter</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <source>The organization you chose to enter on sign-in is no longer available to you. Choose again.</source>
+        <translation>Die Organisation, die Sie für die Anmeldung gewählt haben, steht Ihnen nicht mehr zur Verfügung. Bitte wählen Sie erneut.</translation>
+    </message>
+    <message>
+        <source>Find an organization</source>
+        <translation>Organisation suchen</translation>
+    </message>
+    <message>
+        <source>No organization matches the search</source>
+        <translation>Keine Organisation entspricht der Suche</translation>
+    </message>
+    <message>
+        <source>Remember my choice on this device</source>
+        <translation>Auswahl auf diesem Gerät merken</translation>
+    </message>
+</context>
+<context>
+    <name>UserPanel</name>
+    <message>
+        <source>Ask for the organization on sign-in</source>
+        <translation>Organisation bei der Anmeldung abfragen</translation>
+    </message>
+    <message>
+        <source>You will choose the organization on your next sign-in</source>
+        <translation>Sie wählen die Organisation bei der nächsten Anmeldung</translation>
+    </message>
+</context>
+<context>
+    <name>MultiPageView</name>
+    <message>
+        <location filename="../../../Qml/imtgui/View/MultiPageView.qml" line="+0"/>
+        <source>The changes are not saved</source>
+        <translation>Die Änderungen sind nicht gespeichert</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/MultiPageView.qml" line="+0"/>
+        <source>Required fields are not filled in: %1</source>
+        <translation>Pflichtfelder sind nicht ausgefüllt: %1</translation>
     </message>
 </context>
 </TS>

@@ -273,6 +273,10 @@ Item {
 					continue
 				}
 
+				if (workspaceView.documentManager.documentIsClosingOnServer(String(documentId))){
+					continue
+				}
+
 				workspaceView.documentManager.setAutoNamedTypeId(objectTypeId, hasNameProvider)
 
 				if (objectId === ""){

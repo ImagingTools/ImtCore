@@ -38,6 +38,10 @@ private slots:
 	void testGetSpaceAccess_PersonalAccessToken();
 	void testGetSpaceAccess_FailedBindingRead();
 	void testGetSpaceAccess_FailedMembershipRead();
+
+	// GetPermissions and Authorization in the personal space
+	void testGlobalPermissions_MemberOfAnOrganizationWithTheWholeScope();
+	void testGlobalPermissions_UserWithoutOrganizations();
 };
 
 

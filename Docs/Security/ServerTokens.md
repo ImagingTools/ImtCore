@@ -541,12 +541,30 @@ to a repository with the same factory; Claire does so for its installed products
 ## Making a product a caller
 
 `AuthorizableServerFramework` registers the server at Puma by itself (`PumaClientEngine` holds `ImtClientVoce/ServerEnrollment`).
-The product gives it a secret store in `SecretStore`, for example an `ImtCoreVoce/SecretStore` element whose file lies in the data
-folder of the product. Without it the server does not register and sends no token (see below). Optional: `InstanceNameParam` (the name shown at Puma, else the host name) and `PumaEnrollmentPollInterval`
+The product gives it a secret store in `SecretStore`: an `ImtCoreVoce/ServerSecretStore` element, which keeps its file in the data
+folder of the application, so servers on one machine do not share an identity. Without it the server does not register and sends no token (see below). Optional: `InstanceNameParam` (the name shown at Puma, else the host name) and `PumaEnrollmentPollInterval`
 (milliseconds, shorter in test servers). A product that calls another receiver adds an `ImtClientVoce/ServerEnrollment` element
 with `ServerProductId` and `ServerPrefix` of that receiver to its client engine.
 
 There is no environment variable for the token and nothing to pass to a server at its start.
+
+A server that reads from the receiver on its own, with no caller, such as a background task that needs the users, sets
+`UseServerTokenWithoutCaller` of `AuthorizableServerFramework` (or of the remote repository). Such a request of a remote
+collection then carries the server token as its authentication and has the permissions of the token only. It is off by default.
+A request for a caller never carries it, an anonymous one included. It needs a receiver that has server tokens enabled.
+
+The server of a product must set `ApplicationInfo` for the secret store: the file lies in the data folder of that application only
+if the product names it. Without it the folder is the shared one of the system, and two servers on one machine would share one
+identity.
+
+### Migration: `AccessTokenParam` is removed
+
+`GqlObjectCollectionDelegate`, `RemoteRepository`, `RemoteRepositories` and `PumaGQLClientEngine` no longer have the attribute
+`AccessTokenParam` (and `PumaGQLClientEngine` no longer exports it). A composition that sets or exports it must drop the entry.
+The token of a request comes from the request itself: a request for a caller carries the token of the caller, and a request with
+no caller carries the server token only where `UseServerTokenWithoutCaller` is set. Before, a request without a token got the
+server token; now it gets none. A subscription to a refused source is retried every `RefusedRetryIntervalSec` of
+`CSubscriptionManagerComp` (10 seconds by default, it was 60).
 
 ## Working without server tokens
 

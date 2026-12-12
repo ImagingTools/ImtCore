@@ -2,6 +2,10 @@
 #include <imttagdb/CTagDbDelegateComp.h>
 
 
+// ImtCore includes
+#include <imtdb/imtdb.h>
+
+
 namespace imttagdb
 {
 
@@ -31,13 +35,8 @@ QByteArray CTagDbDelegateComp::CreateDeleteObjectsQuery(
 		return query;
 	}
 
-	QStringList quotedIds;
-	for (const QByteArray& tagId : objectIds){
-		quotedIds.append(QStringLiteral("'%1'").arg(SqlEncode(QString::fromUtf8(tagId))));
-	}
-
 	const QString assignmentsQuery = QStringLiteral(R"(DELETE FROM %1 WHERE "TagId" IN (%2);)")
-				.arg(CreateTagTableReference(GetTagAssignmentsTableName()), quotedIds.join(','));
+				.arg(CreateTagTableReference(GetTagAssignmentsTableName()), imtdb::SqlValueList(objectIds));
 
 	return query + assignmentsQuery.toUtf8();
 }

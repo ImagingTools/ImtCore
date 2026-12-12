@@ -179,6 +179,12 @@ bool CNotificationSenderComp::Withdraw(const Audience& audience, const QByteArra
 }
 
 
+bool CNotificationSenderComp::WithdrawExcept(const Audience& retained, const QByteArray& groupKey)
+{
+	return m_inboxControllerCompPtr->RemoveGroupExcept(retained.productId, retained.tenantId, groupKey, retained.userIds);
+}
+
+
 // private methods
 
 bool CNotificationSenderComp::SendToInbox(const NotificationScope& scope, const Message& message)

@@ -11,6 +11,7 @@ class CAuthorizationRenewalTest: public QObject
 
 private slots:
 	void RoleChangeIsDetected();
+	void ContextOfTheRequestHoldsItsLanguage();
 	void GroupChangeIsDetected();
 	void ParentGroupRoleChangeIsDetected();
 	void AdministratorIsKept();
@@ -23,6 +24,7 @@ private slots:
 	void OrganizationPermissionsAreCompared();
 	void TokenBoundariesAreCompared_data();
 	void TokenBoundariesAreCompared();
+	void OrganizationOwnerPermissionsRespectTokenBoundary();
 	// A user stored with the token of a server does not act through it
 	void ServerTokenActsWithoutUser();
 	void ExpiredAccessToken_data();
@@ -74,6 +76,10 @@ private slots:
 	void TenantLookupReportsCompleteness_data();
 	void TenantLookupReportsCompleteness();
 	void PersonalTokenKeepsItsRoute();
+	void PersonalTokenOfOrganization_data();
+	void PersonalTokenOfOrganization();
+	void PersonalTokenUsesTenantEffectivePermissions();
+	void PersonalTokenOutsideOfOrganizations();
 	void AccessWithinTheRegistration_data();
 	void AccessWithinTheRegistration();
 	void PersonalTokenRemoteUserRead_data();

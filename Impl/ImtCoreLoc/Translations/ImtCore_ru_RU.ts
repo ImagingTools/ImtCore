@@ -5733,6 +5733,14 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Контракт заключён</translation>
     </message>
     <message>
+        <source>&quot;{partner}&quot; asks you to accept the terms of the contract &quot;{subject}&quot;</source>
+        <translation>«{partner}» просит вас принять условия контракта «{subject}»</translation>
+    </message>
+    <message>
+        <source>Contract terms to accept</source>
+        <translation>Условия контракта к принятию</translation>
+    </message>
+    <message>
         <source>&quot;{partner}&quot; resumed the permissions given by the contract &quot;{subject}&quot;</source>
         <translation type="vanished">Права по контракту «{subject}» возобновлены стороной «{partner}»</translation>
     </message>
@@ -10422,6 +10430,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
 <context>
     <name>ContractAllocationDialog</name>
     <message>
+        <source>Choose among the permissions your organization holds. A user of %1 gets them once the user has accepted the terms of the contract.</source>
+        <translation>Выберите из прав вашей организации. Пользователь группы %1 получает их, как только примет условия контракта.</translation>
+    </message>
+    <message>
         <source>Add</source>
         <translation type="obsolete">Добавить</translation>
     </message>
@@ -10819,7 +10831,58 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
 </context>
 <context>
+    <name>ContractMembersPage</name>
+    <message>
+        <source>1 user</source>
+        <translation>1 пользователь</translation>
+    </message>
+    <message>
+        <source>Accepted by %1 of %2</source>
+        <translation>Приняли %1 из %2</translation>
+    </message>
+    <message>
+        <source>%1 users</source>
+        <translation>Пользователей: %1</translation>
+    </message>
+    <message>
+        <source>The contract needs no acceptance: the users of the groups get its permissions while it is in force.</source>
+        <translation>Контракт не требует принятия: пользователи групп получают права по нему, пока он действует.</translation>
+    </message>
+    <message>
+        <source>Remind</source>
+        <translation>Напомнить</translation>
+    </message>
+    <message>
+        <source>The users who have not answered are reminded</source>
+        <translation>Пользователям, которые не ответили, будет отправлено напоминание</translation>
+    </message>
+    <message>
+        <source>User</source>
+        <translation>Пользователь</translation>
+    </message>
+    <message>
+        <source>Groups</source>
+        <translation>Группы</translation>
+    </message>
+    <message>
+        <source>Answer</source>
+        <translation>Ответ</translation>
+    </message>
+    <message>
+        <source>Answered</source>
+        <translation>Дата ответа</translation>
+    </message>
+    <message>
+        <source>Reason</source>
+        <translation>Причина</translation>
+    </message>
+</context>
+<context>
     <name>ContractPartiesPage</name>
+    <message>
+        <source>A contract of the organization with its own groups: the organization signs it alone, the users of the groups get its permissions at once.</source>
+        <translation>Контракт организации с её собственными группами: организация подписывает его одна, пользователи групп получают права по нему сразу.</translation>
+    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+49"/>
         <source>leaves on %1</source>
@@ -10904,6 +10967,26 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="-156"/>
         <source>left on %1</source>
         <translation>вышла %1</translation>
+    </message>
+    <message>
+        <source>(group)</source>
+        <translation>(группа)</translation>
+    </message>
+    <message>
+        <source>Its users answer</source>
+        <translation>Отвечает каждый</translation>
+    </message>
+    <message>
+        <source>A contract of the organization with its own groups: the organization signs it alone, the users of the groups accept its terms each for themselves.</source>
+        <translation>Контракт организации с её собственными группами: организация подписывает его одна, пользователи групп принимают условия каждый за себя.</translation>
+    </message>
+    <message>
+        <source>Add the other organizations of the contract: a partner from the address book, or, once the draft is saved, any organization by its connection code. Or bind groups of your organization.</source>
+        <translation>Добавьте другие организации контракта: партнёра из адресной книги или, после сохранения черновика, любую организацию по её коду подключения. Или свяжите контрактом группы своей организации.</translation>
+    </message>
+    <message>
+        <source>Groups...</source>
+        <translation>Группы...</translation>
     </message>
 </context>
 <context>
@@ -11104,9 +11187,29 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>A party leaves this long after its notice; 0: at once</source>
         <translation>Через столько дней после уведомления сторона выходит; 0 — сразу</translation>
     </message>
+    <message>
+        <source>Each user accepts the terms</source>
+        <translation>Каждый пользователь принимает условия</translation>
+    </message>
+    <message>
+        <source>A user of the groups gets the permissions of the contract once the user has accepted its terms</source>
+        <translation>Пользователь группы получает права по контракту, когда примет его условия</translation>
+    </message>
+    <message>
+        <source>Transition period</source>
+        <translation>Переходный период</translation>
+    </message>
+    <message>
+        <source>A user who accepted the contract this one replaces keeps it this long while not answering</source>
+        <translation>Пользователь, принявший заменяемый контракт, сохраняет его на этот срок, пока не ответит</translation>
+    </message>
 </context>
 <context>
     <name>ContractPermissionsPage</name>
+    <message>
+        <source>The organization gives its permissions to its groups and may take them back at any time. A user of a group gets them once the user has accepted the terms.</source>
+        <translation>Организация выдаёт права своим группам и может в любой момент их отозвать. Пользователь группы получает их, как только примет условия.</translation>
+    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+107"/>
         <source>1 permission (role %1)</source>
@@ -11946,6 +12049,26 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>%1 groups</source>
         <translation>Групп: %1</translation>
     </message>
+    <message>
+        <source>Not answered</source>
+        <translation>Нет ответа</translation>
+    </message>
+    <message>
+        <source>Accepted</source>
+        <translation>Принял</translation>
+    </message>
+    <message>
+        <source>Not answered, keeps the replaced contract</source>
+        <translation>Нет ответа, действует заменённый контракт</translation>
+    </message>
+    <message>
+        <source>Terms accepted by a user</source>
+        <translation>Пользователь принял условия</translation>
+    </message>
+    <message>
+        <source>Terms declined by a user</source>
+        <translation>Пользователь отказался от условий</translation>
+    </message>
 </context>
 <context>
     <name>ContractTypeDialog</name>
@@ -12282,6 +12405,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
 </context>
 <context>
     <name>ContractView</name>
+    <message>
+        <source>The contract is in force. A user of its groups gets its permissions once the user has accepted its terms.</source>
+        <translation>Контракт действует. Пользователь его групп получает права контракта, как только примет его условия.</translation>
+    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1153"/>
         <source>Responsible</source>
@@ -13153,6 +13280,50 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     <message>
         <source>Optional free-form terms metadata</source>
         <translation type="vanished">Необязательные условия в свободной форме</translation>
+    </message>
+    <message>
+        <source>Your group is a party of the contract. Read the terms and accept them: you get the permissions of the contract once you accept.</source>
+        <translation>Ваша группа — сторона контракта. Прочитайте условия и примите их: права по контракту вы получите после принятия.</translation>
+    </message>
+    <message>
+        <source>The contract replaces one you accepted, which still holds for you until the transition period ends. Read the new terms and accept them.</source>
+        <translation>Контракт заменяет принятый вами, который действует для вас до конца переходного периода. Прочитайте новые условия и примите их.</translation>
+    </message>
+    <message>
+        <source>You accepted the terms: the permissions of the contract are yours while it is in force.</source>
+        <translation>Вы приняли условия: права по контракту ваши, пока он действует.</translation>
+    </message>
+    <message>
+        <source>You declined the terms: you have no permissions of the contract. You may still accept them.</source>
+        <translation>Вы отказались от условий: прав по контракту у вас нет. Вы ещё можете их принять.</translation>
+    </message>
+    <message>
+        <source>Your answer was saved</source>
+        <translation>Ваш ответ сохранён</translation>
+    </message>
+    <message>
+        <source>The users who have not answered were reminded</source>
+        <translation>Пользователям, которые не ответили, отправлено напоминание</translation>
+    </message>
+    <message>
+        <source>Accept the terms</source>
+        <translation>Принять условия</translation>
+    </message>
+    <message>
+        <source>Without the terms you have no permissions of the contract. The organization sees your reason.</source>
+        <translation>Без принятия условий у вас нет прав по контракту. Организация увидит вашу причину.</translation>
+    </message>
+    <message>
+        <source>Users of the groups</source>
+        <translation>Пользователи групп</translation>
+    </message>
+    <message>
+        <source>Groups bound by the contract</source>
+        <translation>Группы, связанные контрактом</translation>
+    </message>
+    <message>
+        <source>Decline the terms</source>
+        <translation>Отказаться от условий</translation>
     </message>
 </context>
 <context>
@@ -19839,6 +20010,10 @@ Errors: 0</source>
 <context>
     <name>ReceivedGroupsPopup</name>
     <message>
+        <source>Filter groups...</source>
+        <translation>Фильтр групп...</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtauthgui/ReceivedGroupsPopup.qml" line="+27"/>
         <source>Groups receiving the permissions</source>
         <translation>Группы, получающие права</translation>
@@ -22438,6 +22613,14 @@ ID входных данных: </translation>
         <source>Terminate</source>
         <translation type="vanished">Расторгнуть</translation>
     </message>
+    <message>
+        <source>The contracts of the organization with your groups. A contract asking for your acceptance gives you its permissions once you accept its terms.</source>
+        <translation>Контракты организации с вашими группами. Контракт, требующий вашего согласия, даёт права после того, как вы примете его условия.</translation>
+    </message>
+    <message>
+        <source>No contract binds your groups</source>
+        <translation>Ваши группы не связаны ни одним контрактом</translation>
+    </message>
 </context>
 <context>
     <name>TenantCrossOrgGrantsPage</name>
@@ -23293,6 +23476,10 @@ ID входных данных: </translation>
         <location line="-205"/>
         <source>Received permissions</source>
         <translation>Полученные права</translation>
+    </message>
+    <message>
+        <source>My contracts</source>
+        <translation>Мои контракты</translation>
     </message>
 </context>
 <context>
@@ -24255,6 +24442,21 @@ ID входных данных: </translation>
 </context>
 <context>
     <name>TenantPermissionsPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+0"/>
+        <source>The changes are not saved</source>
+        <translation>Изменения не сохранены</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+0"/>
+        <source>Discard</source>
+        <translation>Отменить</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+0"/>
+        <source>Save</source>
+        <translation>Сохранить</translation>
+    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+92"/>
         <source>Other permissions</source>
@@ -28975,6 +29177,85 @@ ID входных данных: </translation>
         <location filename="../../../Include/imtservergql/CStructureControllerCompBase.cpp" line="+300"/>
         <source>Internal error</source>
         <translation>Внутренняя ошибка</translation>
+    </message>
+</context>
+<context>
+    <name>OrganizationChoiceDialog</name>
+    <message>
+        <source>Choose an organization</source>
+        <translation>Выберите организацию</translation>
+    </message>
+    <message>
+        <source>Personal space</source>
+        <translation>Личное пространство</translation>
+    </message>
+    <message>
+        <source>Your own documents</source>
+        <translation>Ваши собственные документы</translation>
+    </message>
+    <message>
+        <source>Delegated</source>
+        <translation>Делегирован</translation>
+    </message>
+    <message>
+        <source>Owner</source>
+        <translation>Владелец</translation>
+    </message>
+    <message>
+        <source>Creator</source>
+        <translation>Создатель</translation>
+    </message>
+    <message>
+        <source>Member</source>
+        <translation>Участник</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>Продолжить</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>The organization you chose to enter on sign-in is no longer available to you. Choose again.</source>
+        <translation>Организация, которую вы выбрали для входа, вам больше недоступна. Выберите снова.</translation>
+    </message>
+    <message>
+        <source>Find an organization</source>
+        <translation>Найти организацию</translation>
+    </message>
+    <message>
+        <source>No organization matches the search</source>
+        <translation>Нет организаций, подходящих под поиск</translation>
+    </message>
+    <message>
+        <source>Remember my choice on this device</source>
+        <translation>Запомнить выбор на этом устройстве</translation>
+    </message>
+</context>
+<context>
+    <name>UserPanel</name>
+    <message>
+        <source>Ask for the organization on sign-in</source>
+        <translation>Спрашивать организацию при входе</translation>
+    </message>
+    <message>
+        <source>You will choose the organization on your next sign-in</source>
+        <translation>Организацию вы выберете при следующем входе</translation>
+    </message>
+</context>
+<context>
+    <name>MultiPageView</name>
+    <message>
+        <location filename="../../../Qml/imtgui/View/MultiPageView.qml" line="+0"/>
+        <source>The changes are not saved</source>
+        <translation>Изменения не сохранены</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/MultiPageView.qml" line="+0"/>
+        <source>Required fields are not filled in: %1</source>
+        <translation>Не заполнены обязательные поля: %1</translation>
     </message>
 </context>
 </TS>
