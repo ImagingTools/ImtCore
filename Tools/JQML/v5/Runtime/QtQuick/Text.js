@@ -202,7 +202,8 @@ class Text extends Item {
             lines = lines.map(line => {
                 let e = elide(line, mode, available, font)
                 if(e !== line) truncated = true
-                return e
+                // QTextEngine preserves a single UTF-16 code unit even if it overflows.
+                return available > 0 && paragraphs.length === 1 && line.length === 1 ? line : e
             })
         }
         let contentWidth = 0
