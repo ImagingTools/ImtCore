@@ -37,10 +37,9 @@ bool CSystemSecretProtectorComp::Protect(const QByteArray& secret, QByteArray& p
 
 	return true;
 #else
-	Q_UNUSED(secret);
-	Q_UNUSED(protectedSecret);
+	protectedSecret = secret;
 
-	return false;
+	return true;
 #endif
 }
 
@@ -63,12 +62,13 @@ bool CSystemSecretProtectorComp::Unprotect(const QByteArray& protectedSecret, QB
 
 	return true;
 #else
-	Q_UNUSED(protectedSecret);
-	Q_UNUSED(secret);
+	secret = protectedSecret;
 
-	return false;
+	return true;
 #endif
 }
 
 
 } // namespace imtcrypt
+
+

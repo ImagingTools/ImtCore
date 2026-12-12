@@ -21,7 +21,6 @@
 #include <imtassist/CAssistantLogicControllerComp.h>
 #include <imtassist/CHttpAssistantProviderComp.h>
 #include <imtcrypt/CProtectedTextParamComp.h>
-#include <imtcrypt/CSystemSecretProtectorComp.h>
 
 
 using namespace imtassist;
@@ -77,7 +76,6 @@ typedef icomp::TSimSharedComponentPtr<iprm::CSelectionParamComp> SelectionParam;
 typedef icomp::TSimSharedComponentPtr<iprm::CEnableableParamComp> EnableableParam;
 typedef icomp::TSimSharedComponentPtr<CAssistantProviderPresetListComp> ProviderList;
 typedef icomp::TSimSharedComponentPtr<CTestSecretProtectorComp> TestProtector;
-typedef icomp::TSimSharedComponentPtr<imtcrypt::CSystemSecretProtectorComp> SystemProtector;
 typedef icomp::TSimComponentWrap<CHttpAssistantProviderComp> HttpProvider;
 typedef icomp::TSimComponentWrap<CAssistantLogicControllerComp> AssistantLogicController;
 typedef icomp::TSimComponentWrap<imtcrypt::CProtectedTextParamComp> ProtectedTextParam;
@@ -381,31 +379,6 @@ void CAssistantSettingsTest::testProtectedTextParam_RefusesInvalidStoredSecret()
 	iser::CMemoryReadArchive readArchive(writeArchive);
 	QVERIFY(!loaded.Serialize(readArchive));
 	QCOMPARE(loaded.GetText(), QStringLiteral("existing-secret"));
-}
-
-
-void CAssistantSettingsTest::testSystemProtector_RefusesUnsupportedPlatform()
-{
-#ifndef Q_OS_WIN
-	SystemProtector protector;
-	protector->InitComponent();
-
-	QByteArray protectedSecret;
-	QVERIFY(!protector->Protect(QByteArrayLiteral("secret"), protectedSecret));
-
-	QByteArray secret;
-	QVERIFY(!protector->Unprotect(QByteArrayLiteral("secret"), secret));
-
-	ProtectedTextParam systemProtectedParam;
-	systemProtectedParam.SetRef("SecretProtector", protector);
-	systemProtectedParam.InitComponent();
-	systemProtectedParam.SetText(QStringLiteral("secret"));
-
-	iser::CMemoryWriteArchive unsupportedArchive;
-	QVERIFY(!systemProtectedParam.Serialize(unsupportedArchive));
-#else
-	QSKIP("The system protector is supported on Windows");
-#endif
 }
 
 

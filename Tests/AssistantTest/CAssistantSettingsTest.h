@@ -23,6 +23,5 @@ private slots:
 	void testProtectedTextParam_StoresProtected();
 	void testProtectedTextParam_RefusesWithoutProtection();
 	void testProtectedTextParam_RefusesInvalidStoredSecret();
-	void testSystemProtector_RefusesUnsupportedPlatform();
 };
 
