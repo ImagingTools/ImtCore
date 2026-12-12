@@ -32,9 +32,11 @@
 #include <imtbase/IRevisionController.h>
 #include <imtbase/IRevisionStateProvider.h>
 #include <imtbase/UpdateRevisionBase.h>
+#include <imtdb/CPostgresXPathExtractorComp.h>
 #include <imtdb/CSqlDatabaseDocumentDelegateComp.h>
 #include <imtdb/CSqlDatabaseDocumentDelegateLegacyComp.h>
 #include <imtdb/CSqlDatabaseObjectCollectionComp.h>
+#include <imtdb/CSqliteXPathExtractorComp.h>
 #include <imtdb/IDatabaseEngine.h>
 
 
@@ -282,6 +284,8 @@ struct CFixture
 	icomp::TSimComponentsFactory<icomp::TModelCompWrap<iprm::CTextParamComp>> documentFactory;
 
 	// Table "Documents"
+	icomp::TSimSharedComponentPtr<imtdb::CSqliteXPathExtractorComp> sqliteExtractor;
+	icomp::TSimSharedComponentPtr<imtdb::CPostgresXPathExtractorComp> postgresExtractor;
 	icomp::TSimSharedComponentPtr<imtdb::CSqlDatabaseDocumentDelegateComp> delegate;
 	CollectionPtr documents;
 	CollectionPtr otherClient;
@@ -397,7 +401,16 @@ void CDocumentRevisionBaseSqliteTest::init()
 	s_fixturePtr->types->InitComponent();
 
 	auto& delegate = s_fixturePtr->delegate;
+	s_fixturePtr->sqliteExtractor->InitComponent();
+	s_fixturePtr->postgresExtractor->InitComponent();
+
 	delegate->SetRef("DatabaseEngine", s_fixturePtr->engine);
+	if (isSqlite){
+		delegate->SetRef("SqlJsonXPathExtractor", s_fixturePtr->sqliteExtractor);
+	}
+	else{
+		delegate->SetRef("SqlJsonXPathExtractor", s_fixturePtr->postgresExtractor);
+	}
 	delegate->SetRef("ObjectTypes", s_fixturePtr->types);
 	delegate->InsertMultiFactory("DocumentFactories", &s_fixturePtr->documentFactory);
 	delegate->SetIdAttr("TableName", "Documents");
