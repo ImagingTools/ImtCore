@@ -15,13 +15,15 @@
 
 // ACF includes
 #include <icomp/CComponentBase.h>
-#include <icomp/TModelCompWrap.h>
+#include <icomp/TMakeComponentWrap.h>
 #include <icomp/TSimComponentWrap.h>
 #include <icomp/TSimComponentsFactory.h>
+#include <imod/IModel.h>
+#include <imod/TModelWrap.h>
 #include <iprm/CSelectionConstraintsComp.h>
 #include <iprm/CTextParam.h>
-#include <iprm/CTextParamComp.h>
 #include <iprm/ITextParam.h>
+#include <iser/ISerializable.h>
 
 // ImtCore includes
 #include <imtbase/CDocumentChangeGeneratorCompBase.h>
@@ -278,11 +280,23 @@ protected:
 typedef icomp::TSimSharedComponentPtr<imtdb::CSqlDatabaseObjectCollectionComp> CollectionPtr;
 
 
+/**
+	Document created by the delegates. A component without attributes: the simulated factory of iprm::CTextParamComp
+	crashes with MSVC when the fixture is destroyed (initialization of its text attributes without context).
+*/
+typedef icomp::TMakeComponentWrap<
+			imod::TModelWrap<iprm::CTextParam>,
+			iprm::ITextParam,
+			iser::ISerializable,
+			istd::IChangeable,
+			imod::IModel> CTestDocumentComp;
+
+
 struct CFixture
 {
 	icomp::TSimSharedComponentPtr<CTestDatabaseEngineComp> engine;
 	icomp::TSimSharedComponentPtr<iprm::CSelectionConstraintsComp> types;
-	icomp::TSimComponentsFactory<icomp::TModelCompWrap<iprm::CTextParamComp>> documentFactory;
+	icomp::TSimComponentsFactory<CTestDocumentComp> documentFactory;
 
 	// Table "Documents"
 	icomp::TSimSharedComponentPtr<imtdb::CSqliteXPathExtractorComp> sqliteExtractor;
