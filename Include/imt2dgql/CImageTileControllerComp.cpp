@@ -196,7 +196,7 @@ bool CImageTileControllerComp::EnsureImageLoaded(const QByteArray& imageId, QStr
 
 sdl::V1_0::imt2d::ImageFormat CImageTileControllerComp::GetTileFormat() const
 {
-	if (m_tileFormatAttrPtr.IsValid() && m_tileFormatAttrPtr->toUpper() == "JPEG"){
+	if (m_tileFormatAttrPtr.IsValid() && (*m_tileFormatAttrPtr).toUpper() == "JPEG"){
 		return sdl::V1_0::imt2d::ImageFormat::JPEG;
 	}
 
