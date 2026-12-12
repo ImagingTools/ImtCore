@@ -76,7 +76,7 @@ BoundingBox {
 			else {
 				points.splice(secondIndex, 0, logPosition);
 			}
-			console.log("First_INdex:: ", firstIndex, "Second_Index::", secondIndex)
+			updateModel()
 
 		}
 	}

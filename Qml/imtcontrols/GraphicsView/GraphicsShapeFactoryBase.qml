@@ -6,12 +6,43 @@ import imtcontrols 1.0
 
 
 QtObject {
+	id: factoryBase
+
 	property var shapeItem: null
 	property string typeName: ""
 
 	property Component qmlShapeComp: null;
 
+	// Creates the QML shape for the SDL item, binds it to the item and adds it to the layer.
+	// The shape keeps the item in shapeModel: changes of the item are shown (updateQmlShape),
+	// changes made on the canvas are written back into the item (updateShapeModel).
 	function createQmlShape(shapeItemArg, layerArg) {
+		let shapeComp = getShapeComp(shapeItemArg)
+		if(!shapeComp){
+			return null
+		}
+
+		let shapeObj = shapeComp.createObject(factoryBase)
+		shapeObj.shapeFactory = factoryBase
+		shapeObj.shapeModel = shapeItemArg
+		updateQmlShape(shapeObj, shapeItemArg)
+		layerArg.addShape(shapeObj)
+
+		return shapeObj
+	}
+
+	// The component of the QML shape for the SDL item
+	function getShapeComp(shapeItemArg){
+		return qmlShapeComp
+	}
+
+	// Model -> shape: sets the geometry and the painter of the SDL item to the QML shape
+	function updateQmlShape(shapeObj, shapeItemArg){
+	}
+
+	// Shape -> model: writes the geometry of the QML shape into the SDL item.
+	// Values that did not change are assigned unchanged and therefore do not report a change.
+	function updateShapeModel(shapeObj, shapeItemArg){
 	}
 
 	// Helpers for the SDL types of imt2d (Geometry.sdl, PaintPrimitives.sdl, PaintSystem.sdl)
@@ -96,6 +127,45 @@ QtObject {
 		}
 
 		return defaultWidth
+	}
+
+	// Writes the point into the SDL point (Geometry.sdl Point2d)
+	function setPoint(sdlPoint, point){
+		if(!sdlPoint){
+			return
+		}
+
+		sdlPoint.m_x = point.x
+		sdlPoint.m_y = point.y
+	}
+
+	// Writes the point list into the SDL point array: the existing elements are changed,
+	// missing elements are added (created through the owner of the array), surplus elements removed
+	function setPointList(sdlOwner, sdlPointModel, pointList){
+		if(!sdlPointModel){
+			return
+		}
+
+		let count = Math.min(sdlPointModel.count, pointList.length)
+		for(let i = 0; i < count; i++){
+			setPoint(sdlPointModel.get(i).item, pointList[i])
+		}
+
+		while(sdlPointModel.count > pointList.length){
+			sdlPointModel.removeElement(sdlPointModel.count - 1)
+		}
+
+		for(let i = sdlPointModel.count; i < pointList.length; i++){
+			let sdlPoint = sdlOwner.createPointsArrayElement()
+			sdlPoint.m_x = pointList[i].x
+			sdlPoint.m_y = pointList[i].y
+			sdlPointModel.appendElement(sdlPoint)
+		}
+	}
+
+	// An angle of the QML shapes (degrees) as an angle of i2d (radians)
+	function getRadians(degrees){
+		return degrees * Math.PI / 180
 	}
 
 	// An angle of i2d (radians) as an angle of the QML shapes (degrees, 0..360)

@@ -20,8 +20,26 @@ TestCase {
 		id: graphicsModel
 	}
 
+	// Counts the change notifications of a shape item
+	property int modelChangeCount: 0
+	property var observedItem: null
+
+	Connections {
+		target: testCase.observedItem
+		ignoreUnknownSignals: true
+		function onModelChanged(changeSet){
+			testCase.modelChangeCount++
+		}
+	}
+
 	function init(){
-		layer.clear()
+		factoryManager.releaseShapes(layer)
+		observedItem = null
+		modelChangeCount = 0
+	}
+
+	function getShapeItem(index){
+		return graphicsModel.m_shapes.get(index).item
 	}
 
 	// Creates the shapes of a GraphicsModel given as JSON in the layer
@@ -139,5 +157,132 @@ TestCase {
 	function test_unknownType(){
 		verify(!factoryManager.createShape({"__typename": "UnknownShape"}, layer))
 		compare(layer.shapeModel.length, 0)
+	}
+
+	// Phase 1: the shapes are bound to their SDL items
+
+	function test_shapeIsBoundToItem(){
+		let shapes = createShapes('[{"__typename":"CircleShape","circle":{"center":{"x":10,"y":20},"radius":5}}]')
+
+		compare(shapes[0].shapeModel, getShapeItem(0))
+		verify(shapes[0].shapeFactory !== null)
+	}
+
+	function test_modelToShape(){
+		let shapes = createShapes('[{"__typename":"CircleShape","circle":{"center":{"x":10,"y":20},"radius":5}},'
+					+ '{"__typename":"Polygon2dShape","polygon2d":{"points":[{"x":0,"y":0},{"x":1,"y":0},{"x":1,"y":1}],"isClosed":true}}]')
+
+		getShapeItem(0).m_circle.m_radius = 9
+		getShapeItem(0).m_circle.m_center.m_x = 15
+		compare(shapes[0].radius, 9)
+		compare(shapes[0].center.x, 15)
+
+		getShapeItem(1).m_polygon2d.m_points.get(2).item.m_y = 4
+		compare(shapes[1].points[2].y, 4)
+	}
+
+	function test_shapeToModel(){
+		let shapes = createShapes('[{"__typename":"CircleShape","circle":{"center":{"x":10,"y":20},"radius":5}}]')
+		let item = getShapeItem(0)
+		observedItem = item
+
+		shapes[0].center = Qt.point(30, 40)
+		shapes[0].radius = 7
+		shapes[0].updateModel()
+
+		compare(item.m_circle.m_center.m_x, 30)
+		compare(item.m_circle.m_center.m_y, 40)
+		compare(item.m_circle.m_radius, 7)
+		// One notification for the whole edit
+		compare(modelChangeCount, 1)
+		// The write-back does not change the shape
+		compare(shapes[0].center.x, 30)
+	}
+
+	function test_unchangedShapeDoesNotChangeModel(){
+		let shapes = createShapes('[{"__typename":"Rectangle2dShape","rectangle2d":{"topLeft":{"x":1,"y":2},"bottomRight":{"x":4,"y":6}}},'
+					+ '{"__typename":"AnnulusSegmentShape","annulusSegment":{"center":{"x":0,"y":0},'
+					+ '"innerRadius":1,"outerRadius":2,"beginAngle":-0.5,"endAngle":7}}]')
+
+		observedItem = getShapeItem(0)
+		shapes[0].updateModel()
+		compare(modelChangeCount, 0)
+
+		// Angles outside 0..2*PI stay as they are in the model
+		observedItem = getShapeItem(1)
+		shapes[1].updateModel()
+		compare(modelChangeCount, 0)
+		compare(getShapeItem(1).m_annulusSegment.m_beginAngle, -0.5)
+		compare(getShapeItem(1).m_annulusSegment.m_endAngle, 7)
+	}
+
+	function test_rectangleToModel(){
+		let shapes = createShapes('[{"__typename":"Rectangle2dShape","rectangle2d":{"topLeft":{"x":1,"y":2},"bottomRight":{"x":4,"y":6}}}]')
+		let rectangle2d = getShapeItem(0).m_rectangle2d
+
+		shapes[0].points = [Qt.point(11, 12)]
+		shapes[0].width = 5
+		shapes[0].updateModel()
+
+		compare(rectangle2d.m_topLeft.m_x, 11)
+		compare(rectangle2d.m_topLeft.m_y, 12)
+		compare(rectangle2d.m_bottomRight.m_x, 16)
+		compare(rectangle2d.m_bottomRight.m_y, 16)
+	}
+
+	function test_annulusSegmentToModel(){
+		let shapes = createShapes('[{"__typename":"AnnulusSegmentShape","annulusSegment":{"center":{"x":0,"y":0},'
+					+ '"innerRadius":1,"outerRadius":2,"beginAngle":0,"endAngle":' + (Math.PI / 2) + '}}]')
+		let segment = getShapeItem(0).m_annulusSegment
+
+		// DiskSegmentShape: from endAngle to startAngle
+		shapes[0].startAngle = 180
+		shapes[0].updateModel()
+
+		compare(segment.m_beginAngle, 0)
+		fuzzyCompare(segment.m_endAngle, Math.PI, 1e-9)
+	}
+
+	function test_polygonPointCountToModel(){
+		let shapes = createShapes('[{"__typename":"Polygon2dShape","polygon2d":{"points":[{"x":0,"y":0},{"x":1,"y":0},{"x":1,"y":1}],"isClosed":true}}]')
+		let points = getShapeItem(0).m_polygon2d.m_points
+
+		shapes[0].points = [Qt.point(0, 0), Qt.point(2, 0), Qt.point(2, 2), Qt.point(0, 2)]
+		shapes[0].updateModel()
+		compare(points.count, 4)
+		compare(points.get(3).item.m_x, 0)
+		compare(points.get(3).item.m_y, 2)
+		compare(points.get(1).item.m_x, 2)
+
+		shapes[0].points = [Qt.point(5, 5), Qt.point(6, 5)]
+		shapes[0].updateModel()
+		compare(points.count, 2)
+		compare(points.get(1).item.m_x, 6)
+	}
+
+	function test_shapeGroupWritesLocalCoordinates(){
+		let shapes = createShapes('[{"__typename":"ShapeGroup","origin":{"x":10,"y":20},"shapes":['
+					+ '{"__typename":"Point2dShape","point":{"x":1,"y":2}}]}]')
+		let point = getShapeItem(0).m_shapes.get(0).item.m_point
+
+		shapes[0].center = Qt.point(3, 4)
+		shapes[0].updateModel()
+
+		// The origin of the group is not written into the point
+		compare(point.m_x, 3)
+		compare(point.m_y, 4)
+		compare(shapes[0].shapeMatrix.xTranslation(), 10)
+	}
+
+	function test_releasedShapeIsUnbound(){
+		let shapes = createShapes('[{"__typename":"CircleShape","circle":{"center":{"x":10,"y":20},"radius":5}}]')
+		let circle = shapes[0]
+
+		factoryManager.releaseShapes(layer)
+		compare(layer.shapeModel.length, 0)
+		compare(circle.shapeModel, null)
+
+		getShapeItem(0).m_circle.m_radius = 9
+		compare(circle.radius, 5)
 	}
 }

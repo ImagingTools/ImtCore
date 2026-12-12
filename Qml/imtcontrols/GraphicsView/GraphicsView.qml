@@ -330,6 +330,16 @@ Rectangle {
 
 	}
 
+	// Shape -> model for the selected shapes of the layer that are bound to an SDL item (GraphicsShapeBase.shapeModel)
+	function updateSelectedShapeModels(layerArg){
+		for (let i = 0; i < layerArg.shapeModel.length; i++){
+			let shape = layerArg.shapeModel[i];
+			if(shape.isSelected && shape.updateModel !== undefined){
+				shape.updateModel()
+			}
+		}
+	}
+
 	function findObject(mouseX, mouseY, selectionCodition){
 		//console.log("findObject", mouseX, mouseY)
 
@@ -701,6 +711,10 @@ Rectangle {
 					let shape = activeLayer.shapeModel[i];
 					shape.mouseReleased(mouse)
 				}
+
+				// The edit is finished: the shapes bound to an SDL model write their geometry back into it
+				// (unchanged values do not report a change)
+				graphicsView.updateSelectedShapeModels(activeLayer)
 
 				let shape = graphicsView.findObject(mouse.x, mouse.y)
 				if(graphicsView.isSelectionMode && mouse.modifiers & Qt.ControlModifier && !graphicsView.restrictSelect){//Ctrl
