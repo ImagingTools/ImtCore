@@ -40,6 +40,23 @@ QtObject {
 	property bool isHidden: false;
 	property var lineDashArray: [];
 
+	// The SDL item (imt2d GraphicsShape) the shape is bound to, and the factory that created the shape for it.
+	// Both are null for shapes that were not created from a GraphicsModel.
+	property var shapeModel: null
+	property var shapeFactory: null
+	property bool isModelUpdating: false
+
+	property Connections shapeModelConnections: Connections {
+		target: shapeBase.shapeModel
+		enabled: shapeBase.shapeModel !== null && shapeBase.shapeModel !== undefined
+		ignoreUnknownSignals: true
+		function onModelChanged(changeSet){
+			if(!shapeBase.isModelUpdating){
+				shapeBase.updateFromModel()
+			}
+		}
+	}
+
 	signal shapeChanged();
 	signal shapeInfo(var info);
 	signal pointInfo(var info);
@@ -83,16 +100,48 @@ QtObject {
 		points = pointList
 	}
 
+	// Model -> shape: takes over the values of the bound SDL item and repaints
+	function updateFromModel(){
+		if(!shapeModel || !shapeFactory){
+			return
+		}
+
+		shapeFactory.updateQmlShape(shapeBase, shapeModel)
+		shapeChanged()
+	}
+
+	// Shape -> model: writes the values changed on the canvas into the bound SDL item (one change notification)
+	function updateModel(){
+		if(!shapeModel || !shapeFactory){
+			return
+		}
+
+		// Inside a transaction of the caller the changes are reported with it
+		let isOwnTransaction = !shapeModel._internal.isTransaction
+
+		isModelUpdating = true
+		if(isOwnTransaction){
+			shapeModel.beginChanges()
+		}
+		shapeFactory.updateShapeModel(shapeBase, shapeModel)
+		if(isOwnTransaction){
+			shapeModel.endChanges()
+		}
+		isModelUpdating = false
+	}
+
 
 	function drawComplex(ctx, transformMatrixArg){
 		if(isHidden){
 			return;
 		}
-		//console.log("!!!!!_____", LinearAlgebra.isIdentityMatrix(shapeMatrix.matrix))
+		// The matrix of the layer is shared by all its shapes: the shape matrix goes into an own copy
+		let shapeTransformMatrix = transformMatrixArg
 		if(!LinearAlgebra.isIdentityMatrix(shapeMatrix.matrix)){
-			transformMatrixArg.matrix = LinearAlgebra.multiplyByMatrix3x3(transformMatrixArg.matrix, shapeMatrix.matrix)
+			shapeBase.tempMatrix.matrix = LinearAlgebra.multiplyByMatrix3x3(transformMatrixArg.matrix, shapeMatrix.matrix)
+			shapeTransformMatrix = shapeBase.tempMatrix
 		}
-		draw (ctx, transformMatrixArg)
+		draw (ctx, shapeTransformMatrix)
 		if(isSelected && viewItem.isEditMode){
 			drawBoundingBox(ctx)
 		}
@@ -102,7 +151,7 @@ QtObject {
 		}
 
 		if(showControlPoints){
-			drawControlPoints(ctx, transformMatrixArg)
+			drawControlPoints(ctx, shapeTransformMatrix)
 		}
 	}
 
@@ -120,9 +169,41 @@ QtObject {
 
 	function drawBoundingBox(ctx){}
 
+	// The transformation logical -> screen coordinates (view x layer x shape) and its inverse.
+	// Both are computed again only if one of the three matrices has changed (zoom, pan, move of the shape),
+	// not for every point.
+	property var screenTransformCache: null
+
+	function getScreenTransform(){
+		let viewMatrixArg = viewItem.viewMatrix.matrix
+		let layerMatrixArg = layer.layerMatrix.matrix
+		let shapeMatrixArg = shapeMatrix.matrix
+
+		let cache = screenTransformCache
+		if(cache !== null
+				&& LinearAlgebra.isEqualMatrix3x3(cache.viewMatrix, viewMatrixArg)
+				&& LinearAlgebra.isEqualMatrix3x3(cache.layerMatrix, layerMatrixArg)
+				&& LinearAlgebra.isEqualMatrix3x3(cache.shapeMatrix, shapeMatrixArg)){
+			return cache
+		}
+
+		let matrix = LinearAlgebra.multiplyByMatrix3x3(viewMatrixArg, layerMatrixArg)
+		matrix = LinearAlgebra.multiplyByMatrix3x3(matrix, shapeMatrixArg)
+
+		cache = {
+			"viewMatrix": LinearAlgebra.copyMatrix3x3(viewMatrixArg),
+			"layerMatrix": LinearAlgebra.copyMatrix3x3(layerMatrixArg),
+			"shapeMatrix": LinearAlgebra.copyMatrix3x3(shapeMatrixArg),
+			"matrix": matrix,
+			"invertedMatrix": LinearAlgebra.getInvertedMatrix3x3(matrix)
+		}
+		screenTransformCache = cache
+
+		return cache
+	}
+
 	function getScreenPosition(logPosition){
-		let matrix = LinearAlgebra.multiplyByMatrix3x3(viewItem.viewMatrix.matrix, layer.layerMatrix.matrix)
-		matrix = LinearAlgebra.multiplyByMatrix3x3(matrix, shapeMatrix.matrix)
+		let matrix = getScreenTransform().matrix
 		if(hasCalibration){
 			logPosition = getCalibratedPosition(logPosition)
 		}
@@ -131,9 +212,7 @@ QtObject {
 	}
 
 	function getLogPosition(screenPosition){
-		let matrix = LinearAlgebra.multiplyByMatrix3x3(viewItem.viewMatrix.matrix, layer.layerMatrix.matrix)
-		matrix = LinearAlgebra.multiplyByMatrix3x3(matrix, shapeMatrix.matrix)
-		matrix = LinearAlgebra.getInvertedMatrix3x3(matrix)
+		let matrix = getScreenTransform().invertedMatrix
 		let logPosition = LinearAlgebra.transformPoint2d(screenPosition, matrix)
 		if(hasCalibration){
 			logPosition = getReverseCalibratedPosition(logPosition)
@@ -203,6 +282,7 @@ QtObject {
 				let dist = AnalyticGeometry.distanceBetweenPoints2d(point, shapePoint);
 				if(dist <= minDistance){
 					points.splice(i, 1);
+					updateModel()
 					break
 				}
 			}
@@ -232,6 +312,7 @@ QtObject {
 					points.splice(minDistancePointIndex + 1, 0, logPosition);
 				}
 			}
+			updateModel()
 		}
 	}
 

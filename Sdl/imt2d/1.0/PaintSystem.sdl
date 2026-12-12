@@ -17,9 +17,25 @@ type Painter {
 ## The client must implement a rendering procedure for every member of this union.
 union GraphicsShape = Point2dShape | TextLabelShape | ImageShape | Rectangle2dShape | Polygon2dShape | Polyline2dShape | Line2dShape | CircleShape | AnnulusShape | AnnulusSegmentShape | ShapeGroup
 
+## Attributes common to all shapes (all optional).
+## The editing flags are named and act as in ACF iview (CInteractiveShapeBase, CRectControlledShapeBase,
+## CParallelogramShape); a flag the iview class of the shape type does not know is ignored.
+type ShapeAttributes {
+	id: ID                      ## Stable identifier, e.g. for selection and feedback
+	layer: String               ## Layer of the view: "background" | "inactive" | "active" | "calibration" | "tools"
+	calibrationId: ID           ## Calibration of the object (i2d::IObject2d::GetCalibration)
+	isEditablePosition: Bool
+	isEditableRotation: Bool    ## Only shape types that can be rotated in iview
+	isEditableWidth: Bool
+	isEditableHeight: Bool
+	isEditableAngle: Bool       ## Parallelogram
+	isProportionalScaled: Bool
+}
+
 type ShapeGroup{
 	origin: Point2d!
 	shapes: [GraphicsShape]!
+	attributes: ShapeAttributes
 }
 
 type GraphicsModel{
@@ -29,41 +45,49 @@ type GraphicsModel{
 type Point2dShape {
 	point: Point2d!
 	painter: Painter
+	attributes: ShapeAttributes
 }
 
 type Line2dShape {
 	line: Line2d!
 	painter: Painter
+	attributes: ShapeAttributes
 }
 
 type Polyline2dShape {
 	polyline2d: Polyline2d!
 	painter: Painter
+	attributes: ShapeAttributes
 }
 
 type Polygon2dShape {
 	polygon2d: Polygon2d!
 	painter: Painter
+	attributes: ShapeAttributes
 }
 
 type Rectangle2dShape {
 	rectangle2d: Rectangle2d!
 	painter: Painter
+	attributes: ShapeAttributes
 }
 
 type CircleShape {
 	circle: Circle!
 	painter: Painter
+	attributes: ShapeAttributes
 }
 
 type AnnulusShape {
 	annulus: Annulus!
 	painter: Painter
+	attributes: ShapeAttributes
 }
 
 type AnnulusSegmentShape {
 	annulusSegment: AnnulusSegment!
 	painter: Painter
+	attributes: ShapeAttributes
 }
 
 ## Shape: a raster or vector image placed in a rectangle on the page.
@@ -73,6 +97,7 @@ type ImageShape {
 	imageFormat: ImageFormat!  ## Format of the encoded image data
 	imageData: String!         ## Base64-encoded image content
 	painter: Painter           ## Optional border stroke / fill tint
+	attributes: ShapeAttributes ## Common attributes (id, layer, calibration, editing flags)
 }
 
 ## Shape: a text string rendered at an anchor point.
@@ -83,4 +108,5 @@ type TextLabelShape {
 	fontName: String                   ## Font family name (e.g. "Arial")
 	fontSize: Float                    ## Font size in points
 	painter: Painter                   ## Fill colour = text colour; stroke = optional outline
+	attributes: ShapeAttributes        ## Common attributes (id, layer, calibration, editing flags)
 }
