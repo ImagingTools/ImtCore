@@ -11,11 +11,18 @@ import imtcontrols 1.0
 //   minGridDistance screen pixels apart; every levels[0]-th and levels[1]-th line is stronger (5/10 or 2/20);
 // - the nodes are drawn at getPositionAt, so a nonlinear calibration gives curved lines.
 // It lies in the layer "calibration" of GraphicsView (see GraphicsView.displayCalibration).
+// As the calibration shapes of icalibgui it also fills the rulers of the view (GraphicsView.getTopRuler(),
+// getLeftRuler(); iview::IViewRulersAccessor) while drawing; without a display calibration the rulers show pixels.
 GraphicsShapeBase {
 	id: gridShape
 
-	// GraphicsCalibration2d; null: the display calibration of the view
+	// GraphicsCalibration2d; null: the display calibration of the view, else the identity
 	property var gridCalibration: null
+
+	property GraphicsCalibration2d identityCalibration: GraphicsCalibration2d {}
+
+	// Screen pixels per ruler sample: nonlinear calibrations are followed piecewise linear
+	property real rulerSampleDistance: 8
 
 	property real minGridDistance: viewItem && viewItem.minGridDistance !== undefined ? viewItem.minGridDistance : 10
 
@@ -30,7 +37,19 @@ GraphicsShapeBase {
 			return gridCalibration
 		}
 
-		return viewItem && viewItem.displayCalibration ? viewItem.displayCalibration : null
+		return viewItem && viewItem.displayCalibration ? viewItem.displayCalibration : identityCalibration
+	}
+
+	function hasGridCalibration(){
+		return gridCalibration || (viewItem && viewItem.displayCalibration) ? true : false
+	}
+
+	function getViewWidth(){
+		return viewItem.viewportWidth !== undefined ? viewItem.viewportWidth : viewItem.width
+	}
+
+	function getViewHeight(){
+		return viewItem.viewportHeight !== undefined ? viewItem.viewportHeight : viewItem.height
 	}
 
 	// Screen pixels per view unit, as i2d::CMatrix2d::GetApproxScale (Frobenius norm / sqrt(2))
@@ -202,14 +221,145 @@ GraphicsShapeBase {
 		return lines
 	}
 
-	function draw(ctx, transformMatrixArg){
-		let calibrationArg = getGridCalibration()
-		if(!calibrationArg || !viewItem || (viewItem.isCalibrationGridVisible !== undefined && !viewItem.isCalibrationGridVisible)){
+	// Rulers (iview::IRuler)
+
+	// The level of a ruler mark: 0 (every levels[1]-th line, the most important), 1 (every levels[0]-th line) or 2
+	function getRulerLevel(index, levels){
+		return 2 - getLineLevel(index, levels)
+	}
+
+	// Logical positions along the screen line from point1 to point2: [{"t": relative position, "position": point}],
+	// without the points where the calibration is not defined
+	function getRulerSamples(calibrationArg, point1, point2){
+		let length = Math.sqrt((point2.x - point1.x) * (point2.x - point1.x) + (point2.y - point1.y) * (point2.y - point1.y))
+		let count = calibrationArg.isIdentity() || isAffineCalibration(calibrationArg) ? 1 : Math.max(1, Math.ceil(length / rulerSampleDistance))
+
+		let samples = []
+		for(let i = 0; i <= count; i++){
+			let t = i / count
+			let screenPosition = Qt.point(point1.x + (point2.x - point1.x) * t, point1.y + (point2.y - point1.y) * t)
+			let logPosition = calibrationArg.getInvPositionAt(getLogPosition(screenPosition))
+			if(logPosition){
+				samples.push({"t": t, "position": logPosition})
+			}
+		}
+
+		return samples
+	}
+
+	function isAffineCalibration(calibrationArg){
+		let chain = calibrationArg.chain
+		for(let i = 0; i < chain.length; i++){
+			if(chain[i].type !== "affine"){
+				return false
+			}
+		}
+
+		return true
+	}
+
+	// The marks where the coordinate ("x" or "y") of the samples crosses a grid line:
+	// [{"level", "mark": [relative position, value]}], ordered by the position
+	function getRulerMarks(samples, coordinate, gridInfo){
+		let result = []
+		let found = {}
+		for(let i = 1; i < samples.length; i++){
+			let sample1 = samples[i - 1]
+			let sample2 = samples[i]
+			let value1 = sample1.position[coordinate]
+			let value2 = sample2.position[coordinate]
+			if(value1 === value2){
+				continue
+			}
+
+			let firstIndex = Math.ceil(Math.min(value1, value2) / gridInfo.grid)
+			let lastIndex = Math.floor(Math.max(value1, value2) / gridInfo.grid)
+			for(let index = firstIndex; index <= lastIndex; index++){
+				let value = index * gridInfo.grid
+				let t = sample1.t + (sample2.t - sample1.t) * (value - value1) / (value2 - value1)
+
+				// A grid line through a sample belongs to both of its segments
+				let key = index + ":" + Math.round(t * 1e6)
+				if(found[key]){
+					continue
+				}
+				found[key] = true
+
+				result.push({"level": getRulerLevel(index, gridInfo.levels), "mark": [t, value]})
+			}
+		}
+
+		result.sort(function(mark1, mark2){ return mark1.mark[0] - mark2.mark[0] })
+
+		return result
+	}
+
+	// Fills the rulers of the view as icalibgui::CAffiniteCalibrationShape/CPerspectiveCalibrationShape::Draw:
+	// three levels, the marks where the grid lines cross the edges of the view. The top ruler shows the logical
+	// coordinate that changes more along the top edge (x without rotation), the left ruler the other one.
+	function updateRulers(calibrationArg, gridInfo, viewWidth, viewHeight){
+		let topRuler = viewItem.getTopRuler ? viewItem.getTopRuler() : null
+		let leftRuler = viewItem.getLeftRuler ? viewItem.getLeftRuler() : null
+		if(!topRuler && !leftRuler){
 			return
 		}
 
-		let gridInfo = calculateGrid(calibrationArg, viewItem.width, viewItem.height)
-		if(!gridInfo){
+		let rulers = [topRuler, leftRuler]
+		for(let i = 0; i < rulers.length; i++){
+			if(rulers[i]){
+				if(rulers[i].getLevelsCount() < 3){
+					rulers[i].setLevelsCount(3)
+				}
+				rulers[i].clear()
+			}
+		}
+
+		if(gridInfo){
+			let topSamples = getRulerSamples(calibrationArg, Qt.point(0, 0), Qt.point(viewWidth, 0))
+			let leftSamples = getRulerSamples(calibrationArg, Qt.point(0, 0), Qt.point(0, viewHeight))
+
+			let isSwapped = false
+			if(topSamples.length >= 2){
+				let first = topSamples[0].position
+				let last = topSamples[topSamples.length - 1].position
+				isSwapped = Math.abs(last.y - first.y) > Math.abs(last.x - first.x)
+			}
+
+			let rulerSamples = [topSamples, leftSamples]
+			let coordinates = isSwapped ? ["y", "x"] : ["x", "y"]
+			for(let i = 0; i < rulers.length; i++){
+				if(!rulers[i]){
+					continue
+				}
+
+				let marks = getRulerMarks(rulerSamples[i], coordinates[i], gridInfo)
+				for(let j = 0; j < marks.length; j++){
+					rulers[i].insertMark(marks[j].level, marks[j].mark)
+				}
+			}
+		}
+
+		for(let i = 0; i < rulers.length; i++){
+			if(rulers[i]){
+				rulers[i].rulerChanged()
+			}
+		}
+	}
+
+	function draw(ctx, transformMatrixArg){
+		if(!viewItem){
+			return
+		}
+
+		let calibrationArg = getGridCalibration()
+		let viewWidth = getViewWidth()
+		let viewHeight = getViewHeight()
+		let gridInfo = calculateGrid(calibrationArg, viewWidth, viewHeight)
+
+		updateRulers(calibrationArg, gridInfo, viewWidth, viewHeight)
+
+		let isGridVisible = viewItem.isCalibrationGridVisible === undefined || viewItem.isCalibrationGridVisible
+		if(!gridInfo || !isGridVisible || !hasGridCalibration()){
 			return
 		}
 

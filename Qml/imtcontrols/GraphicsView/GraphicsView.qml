@@ -39,6 +39,19 @@ Rectangle {
 	property real minGridDistance: 10 // iview::IVisualCalibrationInfo::GetMinGridDistance, screen pixels
 	property var calibrationGridShape: null
 
+	// Rulers above and left of the view (iview::IViewRulersAccessor); the calibration grid shape fills them
+	property bool isRulerVisible: false
+	property int rulerThickness: 20
+
+	// Size of the drawing area (the view without the rulers)
+	readonly property real viewportWidth: canvas.width
+	readonly property real viewportHeight: canvas.height
+
+	// The mouse position in logical units of the display calibration (pixels without calibration) or null
+	property var cursorLogPosition: null
+	readonly property string cursorPositionText: getPositionText(cursorLogPosition)
+	property bool isCursorPositionVisible: false
+
 
 	property alias selectedIndex: canvas.selectedIndex;
 
@@ -306,17 +319,22 @@ Rectangle {
 		requestPaint()
 	}
 
-	// The grid shape exists while there is a display calibration
+	onIsRulerVisibleChanged: {
+		updateCalibrationGrid()
+	}
+
+	// The grid shape exists while there is a display calibration or the rulers are visible
 	function updateCalibrationGrid(){
 		if(layerModel.length === 0){
 			return // the layers are created in Component.onCompleted
 		}
 
-		if(displayCalibration && !calibrationGridShape){
+		let isNeeded = displayCalibration || isRulerVisible ? true : false
+		if(isNeeded && !calibrationGridShape){
 			calibrationGridShape = calibrationGridComp.createObject(graphicsView)
 			getCalibrationLayer().addShape(calibrationGridShape)
 		}
-		else if(!displayCalibration && calibrationGridShape){
+		else if(!isNeeded && calibrationGridShape){
 			let layer = getCalibrationLayer()
 			let index = layer.shapeModel.indexOf(calibrationGridShape)
 			if(index >= 0){
@@ -338,6 +356,74 @@ Rectangle {
 		}
 
 		return displayCalibration.getInvPositionAt(viewPosition)
+	}
+
+	// iview::IViewRulersAccessor: the rulers or null if they are hidden
+	function getTopRuler(){
+		return isRulerVisible ? topRuler : null
+	}
+
+	function getLeftRuler(){
+		return isRulerVisible ? leftRuler : null
+	}
+
+	function getUnitName(){
+		if(!displayCalibration){
+			return "px"
+		}
+
+		return displayCalibration.argumentUnitName
+	}
+
+	function getUnitFactor(){
+		return displayCalibration ? displayCalibration.argumentUnitFactor : 1
+	}
+
+	// Decimals for the logical size of one screen pixel at the screen position
+	function getPositionDecimals(screenPosition){
+		let position1 = getCalibratedLogPosition(screenPosition)
+		let position2 = getCalibratedLogPosition(Qt.point(screenPosition.x + 1, screenPosition.y + 1))
+		if(!position1 || !position2){
+			return 0
+		}
+
+		let pixelSize = Math.max(Math.abs(position2.x - position1.x), Math.abs(position2.y - position1.y)) * Math.abs(getUnitFactor())
+		if(!(pixelSize > 0) || pixelSize >= 1){
+			return 0
+		}
+
+		return Math.min(6, Math.ceil(-Math.log(pixelSize) / Math.LN10 - 1e-9))
+	}
+
+	property int cursorPositionDecimals: 0
+
+	function getPositionText(logPosition){
+		if(!logPosition){
+			return ""
+		}
+
+		let factor = getUnitFactor()
+		let unitName = getUnitName()
+		let suffix = unitName !== "" ? " " + unitName : ""
+
+		return "x: " + (logPosition.x * factor).toFixed(cursorPositionDecimals) + suffix
+				+ ", y: " + (logPosition.y * factor).toFixed(cursorPositionDecimals) + suffix
+	}
+
+	// Updates the coordinate display and the cursor marks of the rulers; null: the mouse left the view
+	function updateCursorPosition(screenPosition){
+		if(!screenPosition){
+			cursorLogPosition = null
+			topRuler.cursorPosition = -1
+			leftRuler.cursorPosition = -1
+
+			return
+		}
+
+		cursorPositionDecimals = getPositionDecimals(screenPosition)
+		cursorLogPosition = getCalibratedLogPosition(screenPosition)
+		topRuler.cursorPosition = viewportWidth > 0 ? screenPosition.x / viewportWidth : -1
+		leftRuler.cursorPosition = viewportHeight > 0 ? screenPosition.y / viewportHeight : -1
 	}
 
 	property Component calibrationGridComp: Component {
@@ -528,10 +614,10 @@ Rectangle {
 		let maxY = 0;
 
 		let screenPointBottomLeftX = 0;
-		let screenPointBottomLeftY = graphicsView.height;
+		let screenPointBottomLeftY = canvas.height;
 
-		let clipRectWidth = graphicsView.width;
-		let clipRectHeight = graphicsView.height;
+		let clipRectWidth = canvas.width;
+		let clipRectHeight = canvas.height;
 
 		if(onlyOneLayer){
 			let clipRect = layer.clipRect;
@@ -728,10 +814,63 @@ Rectangle {
 		id: emptyModel;
 	}
 
+	GraphicsViewRuler {
+		id: topRuler
+
+		x: 0
+		y: 0
+		width: graphicsView.width
+		height: graphicsView.rulerThickness
+		rulerOffset: mainContainer.x
+		rulerLength: mainContainer.width
+		orientation: Qt.Horizontal
+		visible: graphicsView.isRulerVisible
+		displayFactor: graphicsView.getUnitFactor()
+		unitName: graphicsView.getUnitName()
+	}
+
+	GraphicsViewRuler {
+		id: leftRuler
+
+		x: 0
+		y: 0
+		width: graphicsView.rulerThickness
+		height: graphicsView.height
+		rulerOffset: mainContainer.y
+		rulerLength: mainContainer.height
+		orientation: Qt.Vertical
+		visible: graphicsView.isRulerVisible
+		displayFactor: graphicsView.getUnitFactor()
+		unitName: graphicsView.getUnitName()
+	}
+
+	// The corner of the rulers shows the unit
+	Rectangle {
+		id: rulerCorner
+
+		width: graphicsView.rulerThickness
+		height: graphicsView.rulerThickness
+		visible: graphicsView.isRulerVisible
+		color: Style.baseColor
+		z: 1
+
+		Text {
+			anchors.centerIn: parent
+			width: parent.width
+			horizontalAlignment: Text.AlignHCenter
+			elide: Text.ElideRight
+			font.pixelSize: 9
+			color: Style.textColor
+			text: graphicsView.getUnitName()
+		}
+	}
+
 	Item{
 		id: mainContainer;
 
 		anchors.fill: parent
+		anchors.leftMargin: graphicsView.isRulerVisible ? graphicsView.rulerThickness : 0
+		anchors.topMargin: graphicsView.isRulerVisible ? graphicsView.rulerThickness : 0
 
 		ControlArea {
 			id: controlArea;
@@ -1032,6 +1171,9 @@ Rectangle {
 			}
 
 			onPositionChanged: {
+				if(graphicsView.isRulerVisible || graphicsView.isCursorPositionVisible){
+					graphicsView.updateCursorPosition(Qt.point(mouse.x, mouse.y))
+				}
 				if(graphicsView.receiveMouseEvents){
 					graphicsView.mousePositionChanged(mouse)
 				}
@@ -1056,6 +1198,7 @@ Rectangle {
 				}
 			}
 			onExited: {
+				graphicsView.updateCursorPosition(null)
 				if(graphicsView.receiveMouseEvents){
 					graphicsView.mouseExited()
 				}
@@ -1318,6 +1461,31 @@ Rectangle {
 	}
 
 
+
+	// Coordinate display: the mouse position in logical units of the display calibration
+	Rectangle {
+		id: cursorPositionLabel
+
+		anchors.left: mainContainer.left
+		anchors.bottom: mainContainer.bottom
+		anchors.margins: Style.marginS
+		width: cursorPositionText.width + 2 * Style.marginS
+		height: cursorPositionText.height + Style.marginS
+		radius: 2
+		color: Style.baseColor
+		opacity: 0.8
+		visible: graphicsView.isCursorPositionVisible && graphicsView.cursorPositionText !== ""
+		z: 19
+
+		Text {
+			id: cursorPositionText
+
+			anchors.centerIn: parent
+			font.pixelSize: Style.fontSizeXSmall
+			color: Style.textColor
+			text: graphicsView.cursorPositionText
+		}
+	}
 
 	CustomScrollbar{
 		id: scrollVert;

@@ -291,7 +291,8 @@ Canvas-basierte 2D-Zeichnung mit Transformations-Matrix.
 | `CircleShape` | Kreis |
 | `PointShape` | Punkt (feste Bildschirmgröße) |
 | `TiledImageShape2d` | Großes Bild als Kachelpyramide (nur sichtbare Kacheln der passenden Stufe) |
-| `CalibrationGridShape` | Gitter der Anzeige-Kalibrierung in logischen Einheiten (wie `icalibgui::CGeneralCalibrationShape`) |
+| `CalibrationGridShape` | Gitter der Anzeige-Kalibrierung in logischen Einheiten (wie `icalibgui::CGeneralCalibrationShape`) ; füllt auch die Lineale |
+| `GraphicsViewRuler` | Lineal oben/links an `GraphicsView` (`isRulerVisible`), Modell wie `iview::IRuler` |
 | `PolygonShape` | Polygon |
 | `PolyLineShape` | Polylinie |
 | `GradientPolyLineShape` | Polylinie mit Gradient |
