@@ -1641,9 +1641,9 @@ class ListView extends Item {
         }
     }
 
-    $wheel(x, y, angleDelta, pixelDelta){
+    $wheel(x, y, angleDelta, pixelDelta, buttons, modifiers, fromBrowser){
         if(!this.$v[ListView.INTERACTIVE]) return false
-        return wheelScroll(this, angleDelta, pixelDelta)
+        return wheelScroll(this, angleDelta, pixelDelta, fromBrowser)
     }
 
     $disposeNative(){

@@ -223,7 +223,7 @@ class Item extends QtObject {
     }
 
     // visible holds the effective visibility: own flag and the parent's
-    $write(id, value){
+    $write(id, value, allowTail){
         // undefined resets the size (QQuickItem::resetWidth / resetHeight): it follows the implicit size again
         if(id === Item.WIDTH || id === Item.HEIGHT){
             let bit = id === Item.WIDTH ? EXPLICIT_WIDTH : EXPLICIT_HEIGHT
@@ -260,9 +260,11 @@ class Item extends QtObject {
             let parent = this.$parent
             value = this.$ownVisible && (!parent || !(parent instanceof Item) || parent.$v[Item.VISIBLE])
         }
+        // Geometry notifications must finish before the parent updates childrenRect.
+        if(id > Item.HEIGHT || id < Item.X) return super.$write(id, value, allowTail)
         super.$write(id, value)
         // QQuickContents::itemGeometryChanged: the childrenRect of the parent is computed again
-        if(id <= Item.HEIGHT && id >= Item.X && this.$parent && this.$parent.$contents) this.$parent.$calcContents(null)
+        if(this.$parent && this.$parent.$contents) this.$parent.$calcContents(null)
     }
 
     // QQuickContents: the rect of the children (all of them, the hidden ones too). A change of a child computes it

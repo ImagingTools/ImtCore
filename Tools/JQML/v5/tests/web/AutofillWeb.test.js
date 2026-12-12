@@ -14,7 +14,7 @@ Rectangle {
     TextInput {id:field; width:300; height:40; color:"#abcdef"; text:"Autofilled value"}
     TextInput {id:password; y:50; width:300; height:40; echoMode:TextInput.Password; color:"white"}
     TextInput {id:secret; y:100; width:300; height:40; echoMode:TextInput.NoEcho; color:"white"}
-}`)
+}`, { secureOrigin: true })
         const attrs = await page.evaluate(() => [window.__root.field.$input.autocomplete,window.__root.password.$input.autocomplete])
         assert.deepEqual(attrs,['off','current-password'])
         await page.evaluate(() => {
@@ -37,7 +37,6 @@ Rectangle {
             return [s.webkitTextFillColor,s.backgroundClip]
         }))
         assert.deepEqual(colors,[['rgb(171, 205, 239)','text'],['rgba(0, 0, 0, 0)','text']])
-        await page.screenshot({path:'/tmp/jqml-v5-autofill.png'})
         assert.deepEqual(page.errors,[])
     } finally { await client.close() }
 })
