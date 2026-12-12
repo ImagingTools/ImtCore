@@ -248,6 +248,71 @@ void CBitmapTileGeneratorTest::testServiceFillsSdlSource()
 }
 
 
+void CBitmapTileGeneratorTest::testServiceTileRequest()
+{
+	iimg::CGeneralBitmap bitmap;
+	CreateGrayBitmap(bitmap, 600, 300, [](int x, int){ return x % 256; });
+
+	imt2d::CBitmapTileService service;
+	service.RegisterBitmap("img", &bitmap);
+
+	imt2d::CBitmapTileService::TileRequest request;
+	request.imageId = "img";
+	request.level = 1;
+	request.column = 1;
+	request.row = 0;
+	const QImage tile = service.GetTile(request);
+	QCOMPARE(tile.width(), 44);
+	QCOMPARE(tile.height(), 150);
+
+	request.level = 3;
+	QVERIFY(service.GetTile(request).isNull());
+
+	request.level = 0;
+	request.column = 0;
+	request.lowerValue = 0.0;
+	request.upperValue = 100.0;
+	QCOMPARE(GetGray(service.GetTile(request), 50, 0), 128);
+}
+
+
+void CBitmapTileGeneratorTest::testParseWindow()
+{
+	double lowerValue = -1.0;
+	double upperValue = -1.0;
+	QVERIFY(imt2d::CBitmapTileService::ParseWindow(QString(), lowerValue, upperValue));
+	QCOMPARE(lowerValue, 0.0);
+	QCOMPARE(upperValue, 0.0);
+
+	QVERIFY(imt2d::CBitmapTileService::ParseWindow(QStringLiteral("100, 4000.5"), lowerValue, upperValue));
+	QCOMPARE(lowerValue, 100.0);
+	QCOMPARE(upperValue, 4000.5);
+
+	QVERIFY(!imt2d::CBitmapTileService::ParseWindow(QStringLiteral("100"), lowerValue, upperValue));
+	QCOMPARE(lowerValue, 0.0);
+	QCOMPARE(upperValue, 0.0);
+	QVERIFY(!imt2d::CBitmapTileService::ParseWindow(QStringLiteral("a,b"), lowerValue, upperValue));
+}
+
+
+void CBitmapTileGeneratorTest::testEncodeTile()
+{
+	QImage tile(20, 10, QImage::Format_Grayscale8);
+	tile.fill(77);
+
+	const QByteArray png = imt2d::CBitmapTileService::EncodeTile(tile, sdl::V1_0::imt2d::ImageFormat::PNG);
+	QVERIFY(png.startsWith("\x89PNG"));
+	const QImage decodedPng = QImage::fromData(png, "PNG");
+	QCOMPARE(decodedPng.size(), tile.size());
+	QCOMPARE(qGray(decodedPng.pixel(5, 5)), 77);
+
+	// SVG cannot hold a tile: PNG
+	QVERIFY(imt2d::CBitmapTileService::EncodeTile(tile, sdl::V1_0::imt2d::ImageFormat::SVG).startsWith("\x89PNG"));
+
+	QVERIFY(imt2d::CBitmapTileService::EncodeTile(QImage(), sdl::V1_0::imt2d::ImageFormat::PNG).isEmpty());
+}
+
+
 I_ADD_TEST(CBitmapTileGeneratorTest);
 
 

@@ -87,6 +87,7 @@ declare_target_dependencies(imtauthgql				imtservergql imtnotifygql imtlicsdl Qt
 declare_target_dependencies(imtauthgui				imtaccount imtgui imtqml)
 declare_target_dependencies(imtchat					imtdb Qt${QT_VERSION_MAJOR}::Sql)
 declare_target_dependencies(imtchatdb				imtchat Qt${QT_VERSION_MAJOR}::Sql)
+declare_target_dependencies(imt2dgql				imt2d imt2dsdl imtservergql)
 declare_target_dependencies(imtchatgql				imtchatsdl imtservergql)
 declare_target_dependencies(imtclientgql			imtbasesdl imtservergql Qt${QT_VERSION_MAJOR}::WebSockets)
 declare_target_dependencies(imtcol					imtbasesdl)

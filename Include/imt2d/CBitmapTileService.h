@@ -26,7 +26,7 @@ namespace imt2d
 	"{imageId}/{level}/{x}/{y}?window={window}". The window is "lower,upper" (see CBitmapTileGenerator::SetWindow);
 	empty or missing: the full range of the pixel format.
 	The desktop serves the tiles through an image provider (imtqml::CBitmapTileImageProvider, "image://tiles/..."),
-	a web server through an HTTP endpoint with the same path. Thread-safe.
+	a server through the GraphQL query GetImageTiles (imt2dgql::CImageTileControllerComp). Thread-safe.
 */
 class CBitmapTileService
 {
@@ -57,6 +57,11 @@ public:
 	QImage GetTile(const QString& tileRequest) const;
 
 	/**
+		The tile for the request; a null image for an unknown image or tile.
+	*/
+	QImage GetTile(const TileRequest& request) const;
+
+	/**
 		Fills the source of a TiledImageShape for the registered bitmap.
 		urlTemplate: the URL of the tiles with the placeholders, e.g. "image://tiles/{imageId}/{level}/{x}/{y}?window={window}".
 	*/
@@ -67,6 +72,17 @@ public:
 				sdl::V1_0::imt2d::CTiledImageSource& sdlSource) const;
 
 	static bool ParseTileRequest(const QString& tileRequest, TileRequest& request);
+
+	/**
+		Reads the window "lower,upper"; an empty or invalid window gives 0, 0 (the full range of the pixel format).
+		\return	false for a window that is not empty and invalid.
+	*/
+	static bool ParseWindow(const QString& window, double& lowerValue, double& upperValue);
+
+	/**
+		The tile encoded as PNG or JPEG (SVG is not possible for a tile: PNG); empty if the encoding failed.
+	*/
+	static QByteArray EncodeTile(const QImage& tile, sdl::V1_0::imt2d::ImageFormat imageFormat);
 
 private:
 	struct ImageInfo

@@ -19,6 +19,9 @@ private Q_SLOTS:
 	void testParseTileRequest();
 	void testServiceTiles();
 	void testServiceFillsSdlSource();
+	void testServiceTileRequest();
+	void testParseWindow();
+	void testEncodeTile();
 };
 
 

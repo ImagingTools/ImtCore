@@ -333,6 +333,9 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 
 			add_subdirectory("${INCLUDE_DIR}/imtnotifygql/CMake" "${AUX_INCLUDE_DIR}/imtnotifygql")
 			add_dependencies(imtnotifygql imtnotifysdl)
+
+			add_subdirectory("${INCLUDE_DIR}/imt2dgql/CMake" "${AUX_INCLUDE_DIR}/imt2dgql")
+			add_dependencies(imt2dgql imt2d imt2dsdl)
 		endif()
 
 		add_subdirectory("${INCLUDE_DIR}/imtqml/CMake" "${AUX_INCLUDE_DIR}/imtqml")
@@ -567,6 +570,9 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 
 			add_subdirectory("${IMPL_DIR}/ImtChatGqlPck/CMake" "${AUX_INCLUDE_DIR}/ImtChatGqlPck")
 			add_dependencies(ImtChatGqlPck imtchat imtchatsdl imtchatgql)
+
+			add_subdirectory("${IMPL_DIR}/Imt2dGqlPck/CMake" "${AUX_INCLUDE_DIR}/Imt2dGqlPck")
+			add_dependencies(Imt2dGqlPck imt2d imt2dsdl imtservergql imt2dgql)
 
 			add_subdirectory("${IMPL_DIR}/ImtDeskGqlPck/CMake" "${AUX_INCLUDE_DIR}/ImtDeskGqlPck")
 			add_dependencies(ImtDeskGqlPck imtdb imtdesk imtdesksdl imtservergql imtdoc imtdeskgql)

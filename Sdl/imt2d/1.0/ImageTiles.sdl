@@ -1,0 +1,61 @@
+schema {
+	namespace: imt2d
+	version: 1.0
+	query: Query
+}
+
+import {
+	"Geometry.sdl"
+	"PaintPrimitives.sdl"
+	"PaintSystem.sdl"
+}
+
+## Tiles of the resolution pyramid of large images (TiledImageShape), created on the server
+## (imt2dgql::CImageTileControllerComp). Level 0 is the original resolution, every further level
+## is half as large (the mean of 2 x 2 pixels). Tiles are addressed by level, column and row.
+##
+## window: "lower,upper": the pixel values mapped to black and white; empty or missing: the full
+## range of the pixel format.
+
+input GetTiledImageSourceInput {
+	imageId: ID!
+	window: String
+}
+
+## Index of a tile in the pyramid
+input TileIndex {
+	level: Int!
+	column: Int!
+	row: Int!
+}
+
+input GetImageTilesInput {
+	imageId: ID!
+	window: String
+	tiles: [TileIndex]!
+}
+
+## One tile; width and height are smaller than the tile size at the right and bottom edges
+type ImageTile {
+	level: Int!
+	column: Int!
+	row: Int!
+	width: Int!
+	height: Int!
+	imageFormat: ImageFormat!
+	imageData: String!                 ## Base64-encoded image
+}
+
+## The requested tiles; a tile outside the pyramid is left out
+type ImageTileList {
+	imageId: ID!
+	window: String
+	tiles: [ImageTile]!
+}
+
+## GetTiledImageSource: size and pyramid of the image; urlTemplate is empty, the tiles are loaded with GetImageTiles.
+## GetImageTiles: the tiles of the image, several in one request.
+type Query {
+	GetTiledImageSource (input: GetTiledImageSourceInput): TiledImageSource!
+	GetImageTiles (input: GetImageTilesInput): ImageTileList!
+}

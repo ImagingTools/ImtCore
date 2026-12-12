@@ -1,8 +1,10 @@
 # imt2d 1.0 paint schemas
 
-This directory is split into two SDL modules:
+This directory holds these SDL modules:
 - [PaintSystem.sdl](PaintSystem.sdl): scene graph and shape types.
 - [PaintPrimitives.sdl](PaintPrimitives.sdl): paint parameters that are semantically aligned with Qt6 QPen and QBrush.
+- [ImageTiles.sdl](ImageTiles.sdl): GraphQL queries for the tile pyramid of large images (TiledImageShape):
+  `GetTiledImageSource` and `GetImageTiles`, served by `imt2dgql::CImageTileControllerComp`.
 
 ## Type overview
 

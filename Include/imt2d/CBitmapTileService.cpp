@@ -2,6 +2,7 @@
 #include <imt2d/CBitmapTileService.h>
 
 // Qt includes
+#include <QtCore/QBuffer>
 #include <QtCore/QMutexLocker>
 #include <QtCore/QStringList>
 #include <QtCore/QUrlQuery>
@@ -52,6 +53,12 @@ QImage CBitmapTileService::GetTile(const QString& tileRequest) const
 		return QImage();
 	}
 
+	return GetTile(request);
+}
+
+
+QImage CBitmapTileService::GetTile(const TileRequest& request) const
+{
 	QMutexLocker locker(&m_mutex);
 
 	auto imageIter = m_images.find(request.imageId);
@@ -128,23 +135,58 @@ bool CBitmapTileService::ParseTileRequest(const QString& tileRequest, TileReques
 	request.upperValue = 0.0;
 	if (queryIndex >= 0){
 		const QString window = QUrlQuery(tileRequest.mid(queryIndex + 1)).queryItemValue(QStringLiteral("window"));
-		const QStringList windowValues = window.split(QLatin1Char(','));
-		if (windowValues.size() == 2){
-			bool isLowerValid = false;
-			bool isUpperValid = false;
-			const double lowerValue = windowValues[0].toDouble(&isLowerValid);
-			const double upperValue = windowValues[1].toDouble(&isUpperValid);
-			if (isLowerValid && isUpperValid){
-				request.lowerValue = lowerValue;
-				request.upperValue = upperValue;
-			}
-		}
+		ParseWindow(window, request.lowerValue, request.upperValue);
 	}
 
 	return true;
 }
 
 
-} // namespace imt2d
+bool CBitmapTileService::ParseWindow(const QString& window, double& lowerValue, double& upperValue)
+{
+	lowerValue = 0.0;
+	upperValue = 0.0;
+	if (window.isEmpty()){
+		return true;
+	}
 
+	const QStringList windowValues = window.split(QLatin1Char(','));
+	if (windowValues.size() != 2){
+		return false;
+	}
+
+	bool isLowerValid = false;
+	bool isUpperValid = false;
+	const double lower = windowValues[0].trimmed().toDouble(&isLowerValid);
+	const double upper = windowValues[1].trimmed().toDouble(&isUpperValid);
+	if (!isLowerValid || !isUpperValid){
+		return false;
+	}
+
+	lowerValue = lower;
+	upperValue = upper;
+
+	return true;
+}
+
+
+QByteArray CBitmapTileService::EncodeTile(const QImage& tile, sdl::V1_0::imt2d::ImageFormat imageFormat)
+{
+	QByteArray encodedTile;
+	if (tile.isNull()){
+		return encodedTile;
+	}
+
+	const char* formatPtr = (imageFormat == sdl::V1_0::imt2d::ImageFormat::JPEG) ? "JPEG" : "PNG";
+
+	QBuffer buffer(&encodedTile);
+	if (!buffer.open(QIODevice::WriteOnly) || !tile.save(&buffer, formatPtr)){
+		return QByteArray();
+	}
+
+	return encodedTile;
+}
+
+
+} // namespace imt2d
 
