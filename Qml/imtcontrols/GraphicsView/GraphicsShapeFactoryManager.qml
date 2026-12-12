@@ -65,13 +65,20 @@ QtObject {
 		}
 	}
 
-	// Creates the shapes of sdlShapeModel anew in the active layer of the view
+	// Creates the shapes of sdlShapeModel anew in the view: in the active layer, or in the layer given by
+	// ShapeAttributes.layer of the shape
 	function updateShapes(){
 		isShapesUpdateRequested = false
 		if(!graphicsViewItem || !sdlShapeModel){
 			return;
 		}
 		let activeLayer = graphicsViewItem.getActiveLayer()
+		let layerList = graphicsViewItem.layerModel
+		for(let i = 0; i < layerList.length; i++){
+			if(layerList[i] !== activeLayer){
+				removeBoundShapes(layerList[i])
+			}
+		}
 		createShapeList(activeLayer)
 	}
 
@@ -84,9 +91,25 @@ QtObject {
 		sdlShapesCreated()
 	}
 
+	// The layer of the shape: the one named in ShapeAttributes.layer (created in the view if necessary), else defaultLayer
+	function getShapeLayer(shapeItem, defaultLayer){
+		let attributes = shapeItem.m_attributes
+		if(!graphicsViewItem || !attributes || !attributes.m_layer){
+			return defaultLayer
+		}
+
+		let layer = graphicsViewItem.getLayer(attributes.m_layer)
+		if(!layer){
+			layer = graphicsViewItem.createLayer(attributes.m_layer)
+		}
+
+		return layer ? layer : defaultLayer
+	}
+
 	// originArg: optional offset of the shape (the summed origins of the ShapeGroup items the shape is in)
 	function createShape(shapeItem, layerArg, originArg) {
 		let sdlShapeType = shapeItem.__typename;
+		layerArg = getShapeLayer(shapeItem, layerArg)
 		if(sdlShapeType == "ShapeGroup"){
 			createShapeGroup(shapeItem, layerArg, originArg)
 
@@ -166,16 +189,36 @@ QtObject {
 		releaseShapes(graphicsViewItem.getToolsLayer())
 	}
 
+	function isOwnShape(shape){
+		return shape.shapeFactory !== undefined && factoryList.indexOf(shape.shapeFactory) >= 0
+	}
+
 	// Removes all shapes from the layer; the shapes created by this manager are unbound from their SDL items
 	function releaseShapes(layerArg){
 		for(let i = 0; i < layerArg.shapeModel.length; i++){
 			let shape = layerArg.shapeModel[i]
-			if(shape.shapeFactory !== undefined && factoryList.indexOf(shape.shapeFactory) >= 0){
+			if(isOwnShape(shape)){
 				shape.shapeModel = null
 			}
 		}
 
 		layerArg.clear()
+	}
+
+	// Removes only the shapes created by this manager from the layer and unbinds them
+	function removeBoundShapes(layerArg){
+		let shapeList = []
+		for(let i = 0; i < layerArg.shapeModel.length; i++){
+			let shape = layerArg.shapeModel[i]
+			if(isOwnShape(shape)){
+				shape.shapeModel = null
+			}
+			else{
+				shapeList.push(shape)
+			}
+		}
+
+		layerArg.shapeModel = shapeList
 	}
 
 

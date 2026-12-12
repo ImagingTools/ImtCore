@@ -228,6 +228,7 @@ Rectangle {
 	function createLayer(layerId){
 		let layer = layerComp.createObject(this);
 		layer.layerId = layerId;
+		layer.viewItem = graphicsView;
 
 		if(layerModel.length){
 			layerModel.splice (layerModel.length - 2, 0,layer);

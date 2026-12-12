@@ -2,3 +2,4 @@
 #pragma once
 
 #include <imt2d/CPaintConverters.h>
+#include <imt2d/CGeometryConverters.h>

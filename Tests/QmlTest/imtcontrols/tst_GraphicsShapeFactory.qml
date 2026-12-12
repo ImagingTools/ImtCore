@@ -20,6 +20,52 @@ TestCase {
 		id: graphicsModel
 	}
 
+	// A view with an active and a background layer for the manager that creates the shapes itself
+	Item {
+		id: viewStub
+
+		property var layerModel: [backgroundStubLayer, activeStubLayer]
+
+		function getLayer(layerId){
+			for(let i = 0; i < layerModel.length; i++){
+				if(layerModel[i].layerId == layerId){
+					return layerModel[i]
+				}
+			}
+
+			return null
+		}
+
+		function createLayer(layerId){
+			return null
+		}
+
+		function getActiveLayer(){
+			return activeStubLayer
+		}
+
+		function requestPaint(){
+		}
+	}
+
+	GraphicsLayer {
+		id: activeStubLayer
+
+		layerId: "active"
+	}
+
+	GraphicsLayer {
+		id: backgroundStubLayer
+
+		layerId: "background"
+	}
+
+	GraphicsShapeFactoryManager {
+		id: viewFactoryManager
+
+		graphicsViewItem: viewStub
+	}
+
 	// Counts the change notifications of a shape item
 	property int modelChangeCount: 0
 	property var observedItem: null
@@ -33,6 +79,9 @@ TestCase {
 	}
 
 	function init(){
+		viewFactoryManager.sdlShapeModel = null
+		viewFactoryManager.releaseShapes(activeStubLayer)
+		viewFactoryManager.releaseShapes(backgroundStubLayer)
 		factoryManager.releaseShapes(layer)
 		observedItem = null
 		modelChangeCount = 0
@@ -284,5 +333,36 @@ TestCase {
 
 		getShapeItem(0).m_circle.m_radius = 9
 		compare(circle.radius, 5)
+	}
+
+	function test_layerFromAttributes(){
+		verify(graphicsModel.createFromJson('{"shapes":['
+					+ '{"__typename":"CircleShape","circle":{"center":{"x":1,"y":1},"radius":1},"attributes":{"layer":"background"}},'
+					+ '{"__typename":"CircleShape","circle":{"center":{"x":2,"y":2},"radius":1}},'
+					+ '{"__typename":"CircleShape","circle":{"center":{"x":3,"y":3},"radius":1},"attributes":{"layer":"unknown"}}]}'))
+
+		viewFactoryManager.sdlShapeModel = graphicsModel.m_shapes
+		compare(backgroundStubLayer.shapeModel.length, 1)
+		compare(backgroundStubLayer.shapeModel[0].center.x, 1)
+		// No layer, or one the view does not have: the active layer
+		compare(activeStubLayer.shapeModel.length, 2)
+
+		// Creating the shapes again does not add them twice
+		viewFactoryManager.updateShapes()
+		compare(backgroundStubLayer.shapeModel.length, 1)
+		compare(activeStubLayer.shapeModel.length, 2)
+	}
+
+	function test_itemsAddedOrRemoved(){
+		verify(graphicsModel.createFromJson('{"shapes":['
+					+ '{"__typename":"CircleShape","circle":{"center":{"x":1,"y":1},"radius":1}},'
+					+ '{"__typename":"CircleShape","circle":{"center":{"x":2,"y":2},"radius":1}}]}'))
+
+		viewFactoryManager.sdlShapeModel = graphicsModel.m_shapes
+		compare(activeStubLayer.shapeModel.length, 2)
+
+		graphicsModel.m_shapes.removeElement(0)
+		tryVerify(function(){ return activeStubLayer.shapeModel.length === 1 })
+		compare(activeStubLayer.shapeModel[0].center.x, 2)
 	}
 }

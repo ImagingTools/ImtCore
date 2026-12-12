@@ -74,7 +74,7 @@ declare_target_dependencies(imtpaysdl				imtbasesdl)
 declare_target_dependencies(controlsgallerysdl		imtbasesdl imtservergql)
 
 #-------- Libraries --------
-declare_target_dependencies(imt2d					imt2dsdl imtcolorsdl Acf::istd Qt${QT_VERSION_MAJOR}::Core Qt${QT_VERSION_MAJOR}::Gui)
+declare_target_dependencies(imt2d					imt2dsdl imtcolorsdl Acf::istd Acf::i2d Qt${QT_VERSION_MAJOR}::Core Qt${QT_VERSION_MAJOR}::Gui)
 declare_target_dependencies(imt3d					Acf::i3d AcfSln::icalib Qt${QT_VERSION_MAJOR}::Widgets Qt${QT_VERSION_MAJOR}::Gui Qt${QT_VERSION_MAJOR}::Svg)
 declare_target_dependencies(imt3dgui				Acf::iqtgui imt3dview Qt${QT_VERSION_MAJOR}::OpenGL Qt${QT_VERSION_MAJOR}::OpenGLWidgets)
 declare_target_dependencies(imt3dview				imt3d imt3dgui)
@@ -135,7 +135,6 @@ declare_target_dependencies(imtnotifygql			imtnotifysdl imtservergql imtclientgq
 declare_target_dependencies(imtpermtest				imtlic Qt${QT_VERSION_MAJOR}::Test)
 declare_target_dependencies(imtpy					AcfSln::iproc)
 declare_target_dependencies(imtqml					Acf::iqtgui imtclientgql imtcom imtdoc imtgql Qt${QT_VERSION_MAJOR}::Quick Qt${QT_VERSION_MAJOR}::Qml Qt${QT_VERSION_MAJOR}::QuickWidgets Qt${QT_VERSION_MAJOR}::Concurrent)
-declare_target_dependencies(imtqml2d				Acf::iimg)
 declare_target_dependencies(imtrepo					imtbase)
 declare_target_dependencies(imtreport				Acf::iimg)
 declare_target_dependencies(imtreportgui			Acf::iqtgui imtreport Qt${QT_VERSION_MAJOR}::PrintSupport)

@@ -316,9 +316,6 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 
 	#-------- Qml --------
 	if(USE_QTQML)
-		# TODO return it when new wrappers will be finished
-		# add_subdirectory("${INCLUDE_DIR}/imtqml2d/CMake" "${AUX_INCLUDE_DIR}/imtqml2d")
-
 		if(USE_QTDB)
 			add_subdirectory("${INCLUDE_DIR}/imtauthgui/CMake" "${AUX_INCLUDE_DIR}/imtauthgui")
 			add_dependencies(imtauthgui DesignTokenCreator)
