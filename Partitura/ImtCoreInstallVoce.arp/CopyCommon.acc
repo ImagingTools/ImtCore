@@ -54,8 +54,6 @@
                             <Values>
                                 <Value>*.xpc</Value>
                                 <Value>*.awc</Value>
-                                <Value>*.pri</Value>
-                                <Value>*.pro</Value>
                                 <Value>*.qbs</Value>
                                 <Value>*.js</Value>
                                 <Value>empty</Value>

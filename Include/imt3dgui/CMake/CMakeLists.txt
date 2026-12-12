@@ -4,7 +4,7 @@ project(imt3dgui LANGUAGES CXX)
 include(${ACFDIR}/Config/CMake/StaticConfig.cmake)
 include(${IMTCOREDIR}/Config/CMake/ImtCore.cmake)
 
-# Qt modules matching QMake's QT += gui-private opengl openglwidgets:
+# Qt modules: gui-private, opengl, openglwidgets:
 # - GuiPrivate  : exposes <rhi/qrhi.h> (private QRhi API used by CRhiRenderBackend).
 #				For Qt 6.8+ rhi/qrhi.h is a public header of Qt::Gui, so we link
 #				Qt::Gui directly.  For older versions fall back to GuiPrivate.
@@ -75,7 +75,7 @@ set(DESIGN_TOKEN_CREATOR_COMMAND_PARAM_IMAGES_INPUT_DIR "${PROJECT_SOURCE_DIR}/.
 set(DESIGN_TOKEN_CREATOR_COMMAND_PARAM_OUTPUT_DIR "${AUX_INCLUDE_DIR}/${PROJECT_NAME}")
 include(${CMAKE_CURRENT_SOURCE_DIR}/../../../Config/CMake/DesignTokenCreator.cmake)
 
-# --- RHI shader compilation (mirrors QMake qsb_compiler in imt3dgui.pro) ---
+# --- RHI shader compilation ---
 # The .qsb files and the .qrc that embeds them are generated into AuxInclude.
 # Without Qt ShaderTools, the committed copies in Resources/Shaders/Prebuilt are used instead.
 set(RHI_SHADER_SRC_DIR "${PROJECT_SOURCE_DIR}/../Resources/Shaders")
