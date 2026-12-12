@@ -1,7 +1,7 @@
 # Предложение по реализации: функциональность `iview`/`iqt2d` в QML ImtCore
 
-Статус: предложение; решения команды по открытым вопросам учтены (раздел 7). Фаза 0 реализована в ветке
-`feature/graphicsview-phase0`.
+Статус: предложение; решения команды по открытым вопросам учтены (раздел 7). Фазы 0 и 1 реализованы в этом же PR
+(ImagingTools/ImtCore#1370), состояние — в разделе 5.1. Таблицы раздела 2 описывают исходное состояние до этих изменений.
 Связь: ImagingTools/Acf#277 — «Architectural comparison of iview and iqt2d with web frameworks»
 
 ## 1. Исходная ситуация
@@ -184,9 +184,17 @@ type Calibration2d {
 
 ### 3.3 Представление (`Qml/imtcontrols/GraphicsView`)
 
-1. **Привязка вместо копии.** `GraphicsShapeFactoryBase.createQmlShape(shapeItem, layer)` только устанавливает
-   `shape.shapeModel = shapeItem`. Каждая фигура в `draw()` читает из `shapeModel`. `GraphicsView` подключается к
-   `modelChanged` у `GraphicsModel` и вызывает `requestPaint()`. Слой берётся из `ShapeAttributes.layer`.
+1. **Привязка вместо копии** (реализовано в фазе 1). Фигура хранит свой SDL-элемент (`GraphicsShapeBase.shapeModel`) и
+   создавшую её фабрику (`shapeFactory`). Фабрика (`GraphicsShapeFactoryBase`) реализует оба направления:
+   `updateQmlShape(shape, item)` (модель → фигура) и `updateShapeModel(shape, item)` (фигура → модель).
+   - Фигура подписана на `modelChanged` своего элемента: изменение модели сразу показывается (`updateFromModel()`).
+   - После правки на холсте (отпускание мыши, добавление/удаление узла) `GraphicsView` вызывает `updateModel()` у
+     выделенных фигур. Запись идёт одной транзакцией (`beginChanges`/`endChanges`) — одно уведомление на правку;
+     неизменённые значения изменений не порождают (углы вне 0..2π, например, остаются в модели как были).
+   - Координаты записываются локальными: смещение `ShapeGroup.origin` остаётся в `shapeMatrix` и в элемент не попадает.
+   - Добавление/удаление элементов в `GraphicsModel.shapes` пересоздаёт фигуры (один раз на серию изменений).
+   - Слой берётся из `ShapeAttributes.layer`; слоя нет в представлении — он создаётся, иначе используется активный.
+   - Свойства QML-фигур (`points`, `center`, `radius` …) сохранены, поэтому фигуры без SDL работают как раньше.
 2. **Тикеры точно как в ACF.** Каждая QML-фигура перенимает тикеры, проверку попадания, курсор и ограничения своего
    класса `iview`. Поворот, масштабирование и сдвиг всегда меняют геометрию в модели (`shapeMatrix` больше нет).
    Технически `GraphicsShapeBase` получает единый интерфейс; `GraphicsView` одинаково для всех фигур берёт на себя
@@ -250,9 +258,10 @@ SegmentBaseShape {
 
    (Количество и положение тикеров здесь только намечены; определяющим является `iview::CAnnulusSegmentShape`.
    `getPointOnCircle` — новая функция в `AnalyticGeometry`.)
-3. **Объект `ScreenTransform`** в представлении: матрица View × Layer, кэшированная обратная матрица, пересчитывается
-   только при масштабировании/панорамировании. `GraphicsShapeBase.getScreenPosition()`/`getLogPosition()` используют его
-   вместо умножения и обращения матриц для каждой точки (`GraphicsShapeBase.qml:136`).
+3. **Кэш экранного преобразования** (реализовано в фазе 1): `GraphicsShapeBase.getScreenTransform()` хранит
+   View × Layer × Shape и обратную матрицу и пересчитывает их только при изменении одной из трёх матриц (сравнение по
+   значениям, так как `CanvasMatrix` меняется и на месте). `getScreenPosition()`/`getLogPosition()` больше не умножают и
+   не обращают матрицы для каждой точки.
 4. **Калибровка как в ACF/AcfSln.**
    - Новый QML-объект `Calibration2d` в `imtcontrols/GraphicsView` с `getPositionAt(logPosition)`,
      `getInvPositionAt(pixelPosition)`, `getDistance(p1, p2)`, `getLocalTransform(logPosition)`, реализованными для каждого
@@ -383,8 +392,8 @@ type TiledImageSource {
 
 | Фаза | Содержание | Результат | Трудоёмкость (грубая оценка) |
 |---|---|---|---|
-| 0 | Ошибки из 2.1 (без переделки тикеров); фабрики для `Point2dShape`, `AnnulusSegmentShape`, `ShapeGroup`; предупреждение для неизвестного типа | SDL-сцены отображаются полностью и правильно | S (2–3 чел.-дня) — **реализовано** в `feature/graphicsview-phase0` |
-| 1 | Привязка вместо копии (3.3.1), `ScreenTransform` с кэшированной обратной матрицей (3.3.3), `ShapeAttributes`; удалить `imtqml2d`, `CGeometryConverters` + тесты | редактирование на холсте попадает в модель и на сервер | M (8–12 чел.-дней) |
+| 0 | Ошибки из 2.1 (без переделки тикеров); фабрики для `Point2dShape`, `AnnulusSegmentShape`, `ShapeGroup`; предупреждение для неизвестного типа | SDL-сцены отображаются полностью и правильно | S (2–3 чел.-дня) — **реализовано** |
+| 1 | Привязка вместо копии (3.3.1), `ScreenTransform` с кэшированной обратной матрицей (3.3.3), `ShapeAttributes`; удалить `imtqml2d`, `CGeometryConverters` + тесты | редактирование на холсте попадает в модель и на сервер | M (8–12 чел.-дней) — **реализовано** |
 | 2 | Сервис тайлов (C++, провайдер для десктопа + веб-эндпоинт), окно/LUT на сервере, `TiledImageShape`, буфер отрисовки (два Canvas), навигатор | изображения 10000 × 10000 плавно на десктопе и в вебе | L (12–18 чел.-дней) |
 | 3 | `Calibration.sdl`, `CCalibrationConverters`, QML-`Calibration2d` (аффинная, перспективная, объектив, LUT-сетка, цепочка), слой `calibration`, сетка по `CGeneralCalibrationShape`, линейки, отображение координат, точные измерения с сервера | калибровка как в ACF/AcfSln | L (12–18 чел.-дней) |
 | 4 | Интерфейс тикеров (3.3.2); `RectangleShape` и `BoundingBox` на поведение ACF; новые фигуры `Annulus`, `AnnulusSegment`, `TubePolyline`, `Parallelogram`, `AffineTransformation`, `OrientedCircle`, `Spline`, `Pin`, `Star`, `DistanceTool`; изогнутые рёбра при калибровке | редактирование точно как в `iview` | L (15–22 чел.-дня) |
@@ -392,6 +401,19 @@ type TiledImageSource {
 | 6 | `addShapeModel` (`IViewExtender`), удаление старых путей (`shapeMatrix`, копирующие фабрики) | расширяемость | S (3–5 чел.-дней) |
 
 Оценки основаны только на этом анализе кода и должны быть проверены командой перед планированием.
+
+### 5.1 Состояние реализации
+
+| Фаза | Что сделано | Где |
+|---|---|---|
+| 0 | Исправлены ошибки из 2.1 (кроме тикеров `RectangleShape`/`BoundingBox`, это фаза 4); фабрики для всех членов `GraphicsShape`, включая `Point2dShape` (новая `PointShape`), `AnnulusSegmentShape` и `ShapeGroup`; предупреждение для неизвестного типа | `Qml/imtcontrols/GraphicsView`, `Tests/QmlTest/imtcontrols/tst_GraphicsShapeFactory.qml` |
+| 1 | Двусторонняя привязка (3.3.1); кэш экранного преобразования (3.3.3); `ShapeAttributes` в SDL и выбор слоя; `imt2d::CGeometryConverters` (`i2d` ↔ `Geometry.sdl`) с тестами; `Include/imtqml2d` удалён | `Qml/imtcontrols/GraphicsView`, `Sdl/imt2d/1.0/PaintSystem.sdl`, `Include/imt2d`, `Tests/QmlTest/imtcontrols/tst_GraphicsShapeScreenTransform.qml` |
+
+Не входит в фазу 1 и остаётся за приложением: передача изменённой `GraphicsModel` на сервер идёт по существующему пути
+GQL/SDL приложения (Representation-Controller); общего контроллера для `GraphicsModel` в ImtCore пока нет. Флаги
+редактирования из `ShapeAttributes` передаются, но действуют только с тикерами фазы 4. `CGeometryConverters` пока
+покрывает типы, которые уже есть в `Geometry.sdl`; новые типы (`TubePolyline`, `Parallelogram` …) добавляются вместе с их
+фигурами в фазе 4.
 
 ## 6. Тесты
 
@@ -403,7 +425,7 @@ type TiledImageSource {
   пикселях).
 - QML: `Tests/QmlTest/imtcontrols` — `tst_GraphicsShapeFactory.qml` (фаза 0: каждый тип объединения `GraphicsShape`
   создаёт фигуру с правильными значениями), далее `tst_ControlPoints.qml` (тикеры и ограничения каждой фигуры как в
-  классе `iview`, например угол прямоугольника не переходит противоположную сторону), `tst_ScreenTransform.qml` и
+  классе `iview`, например угол прямоугольника не переходит противоположную сторону), `tst_GraphicsShapeScreenTransform.qml` и
   `tst_TiledImage.qml` (выбор уровня, видимые тайлы, лимит кэша).
 - Веб: те же страницы Gallery (`Impl/ImtControlsGallery`, `GraphicsViewPage.qml`) под JQMLHost с тестовым изображением
   10000 × 10000; для холста образцом служит попиксельное сравнение из `Tools/JQML/v5/tests/web`.
