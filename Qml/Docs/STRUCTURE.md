@@ -174,7 +174,7 @@ ImtCore. Сначала выбирается **модуль**, затем **по
    корректно разрешаться).
 
 ### Если создаёте новый модуль
-Дополнительно: `CMake/CMakeLists.txt` и `QMake/<модуль>qml.pro` по образцу
+Дополнительно: `CMake/CMakeLists.txt` по образцу
 соседнего модуля; регистрация в `ImtCore/Build/CMake/CMakeLists.txt`
 (`add_subdirectory("${QML_DIR}/<модуль>/CMake" …)`); при необходимости — добавить
 модуль в веб-манифест `Qml/web/imtcore.json` и в `-qmldir` конфигураций

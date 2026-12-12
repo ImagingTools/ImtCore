@@ -337,13 +337,18 @@ jobs:
       - name: Name the marker of this build
         id: marker
         shell: bash
-        run: echo "name=tested-windows-$(git -C ImtCore rev-parse 'HEAD^{tree}')-${{ steps.upstream-key.outputs.commits }}" >> "$GITHUB_OUTPUT"
+        run: |
+          name=tested-windows-$(git -C ImtCore rev-parse 'HEAD^{tree}')-${{ steps.upstream-key.outputs.commits }}
+          echo "$name" > build-marker.txt
+          echo "name=$name" >> "$GITHUB_OUTPUT"
 
       - name: Leave the marker of this build
+        # Not a dot file: upload-artifact skips hidden files
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.marker.outputs.name }}
-          path: ImtCore/.gitattributes
+          path: build-marker.txt
+          if-no-files-found: error
           retention-days: 7
 
   linux:
@@ -559,11 +564,16 @@ jobs:
       - name: Name the marker of this build
         id: marker
         shell: bash
-        run: echo "name=tested-linux-$(git -C ImtCore rev-parse 'HEAD^{tree}')-${{ steps.upstream-key.outputs.commits }}" >> "$GITHUB_OUTPUT"
+        run: |
+          name=tested-linux-$(git -C ImtCore rev-parse 'HEAD^{tree}')-${{ steps.upstream-key.outputs.commits }}
+          echo "$name" > build-marker.txt
+          echo "name=$name" >> "$GITHUB_OUTPUT"
 
       - name: Leave the marker of this build
+        # Not a dot file: upload-artifact skips hidden files
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.marker.outputs.name }}
-          path: ImtCore/.gitattributes
+          path: build-marker.txt
+          if-no-files-found: error
           retention-days: 7
