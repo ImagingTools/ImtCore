@@ -88,11 +88,13 @@ QtObject {
 		if(isHidden){
 			return;
 		}
-		//console.log("!!!!!_____", LinearAlgebra.isIdentityMatrix(shapeMatrix.matrix))
+		// The matrix of the layer is shared by all its shapes: the shape matrix goes into an own copy
+		let shapeTransformMatrix = transformMatrixArg
 		if(!LinearAlgebra.isIdentityMatrix(shapeMatrix.matrix)){
-			transformMatrixArg.matrix = LinearAlgebra.multiplyByMatrix3x3(transformMatrixArg.matrix, shapeMatrix.matrix)
+			shapeBase.tempMatrix.matrix = LinearAlgebra.multiplyByMatrix3x3(transformMatrixArg.matrix, shapeMatrix.matrix)
+			shapeTransformMatrix = shapeBase.tempMatrix
 		}
-		draw (ctx, transformMatrixArg)
+		draw (ctx, shapeTransformMatrix)
 		if(isSelected && viewItem.isEditMode){
 			drawBoundingBox(ctx)
 		}
@@ -102,7 +104,7 @@ QtObject {
 		}
 
 		if(showControlPoints){
-			drawControlPoints(ctx, transformMatrixArg)
+			drawControlPoints(ctx, shapeTransformMatrix)
 		}
 	}
 
