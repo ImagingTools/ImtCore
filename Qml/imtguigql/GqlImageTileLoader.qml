@@ -31,8 +31,9 @@ QtObject {
 	// Requests that are sent at the same time; further tiles wait
 	property int maxRunningRequests: 4
 
-	// The tiles to send: {"shape", "imageId", "window", "tile"}
+	// The tiles to send: {"shape", "imageId", "window", "tile", "order"}
 	property var pendingTiles: []
+	property int requestOrder: 0
 	property int runningRequests: 0
 	property bool isSendRequested: false
 
@@ -43,7 +44,7 @@ QtObject {
 	// TiledImageShape2d.tileLoader interface
 
 	function requestTile(shape, tile){
-		pendingTiles.push({"shape": shape, "imageId": shape.imageId, "window": shape.windowId, "tile": tile})
+		pendingTiles.push({"shape": shape, "imageId": shape.imageId, "window": shape.windowId, "tile": tile, "order": requestOrder++})
 		requestSend()
 	}
 
@@ -68,8 +69,15 @@ QtObject {
 	function sendPendingTiles(){
 		isSendRequested = false
 
-		// The coarser levels first: they cover the view until the finer tiles arrive
-		pendingTiles.sort(function(entry1, entry2){ return entry2.tile.level - entry1.tile.level })
+		// The coarser levels first: they cover the view until the finer tiles arrive.
+		// Within a level in the order of the requests (the sort of the JS engine is not stable)
+		pendingTiles.sort(function(entry1, entry2){
+			if (entry1.tile.level !== entry2.tile.level){
+				return entry2.tile.level - entry1.tile.level
+			}
+
+			return entry1.order - entry2.order
+		})
 
 		while (pendingTiles.length > 0 && runningRequests < maxRunningRequests){
 			let first = pendingTiles[0]
