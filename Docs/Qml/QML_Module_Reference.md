@@ -288,6 +288,7 @@ Canvas-basierte 2D-Zeichnung mit Transformations-Matrix.
 | **Formen** | |
 | `RectangleShape` | Rechteck |
 | `CircleShape` | Kreis |
+| `PointShape` | Punkt (feste Bildschirmgröße) |
 | `PolygonShape` | Polygon |
 | `PolyLineShape` | Polylinie |
 | `GradientPolyLineShape` | Polylinie mit Gradient |

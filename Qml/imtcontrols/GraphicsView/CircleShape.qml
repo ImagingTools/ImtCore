@@ -72,12 +72,20 @@ BoundingBox {
 		return Qt.point(center.x - radius, center.y - radius);
 	}
 
-	function getBoundingBoxWidth(){
-		return radius;
+	function getBoundingBoxWidth(pointsBB){
+		if(pointsBB == undefined){
+			pointsBB = getBoundingBoxPoints()
+		}
+
+		return (pointsBB.topRightPoint.x - pointsBB.topLeftPoint.x)
 	}
 
-	function getBoundingBoxHeight(){
-		return radius;
+	function getBoundingBoxHeight(pointsBB){
+		if(pointsBB == undefined){
+			pointsBB = getBoundingBoxPoints()
+		}
+
+		return (pointsBB.bottomLeftPoint.y - pointsBB.topLeftPoint.y)
 	}
 
 	function isInside(xArg, yArg){

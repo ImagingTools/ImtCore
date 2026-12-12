@@ -19,6 +19,7 @@ QtObject {
 	property Component segmentShapeComp: Component{SegmentShape{}}
 	property Component diskSegmentShapeComp: Component{DiskSegmentShape{}}
 	property Component circleShapeComp: Component{CircleShape{}}
+	property Component pointShapeComp: Component{PointShape{}}
 
 	property var factoryList: []
 
@@ -31,10 +32,10 @@ QtObject {
 		factoryList.push(polygonShapeSdlComp.createObject(factoryManager))
 		factoryList.push(polyLineShapeSdlComp.createObject(factoryManager))
 		factoryList.push(lineShapeSdlComp.createObject(factoryManager))
-		factoryList.push(segmentShapeSdlComp.createObject(factoryManager))
 		factoryList.push(annulusShapeSdlComp.createObject(factoryManager))
+		factoryList.push(annulusSegmentShapeSdlComp.createObject(factoryManager))
 		factoryList.push(circleShapeSdlComp.createObject(factoryManager))
-
+		factoryList.push(pointShapeSdlComp.createObject(factoryManager))
 	}
 
 	onSdlShapeModelChanged: {
@@ -55,18 +56,69 @@ QtObject {
 		sdlShapesCreated()
 	}
 
-	function createShape(shapeItem, layerArg) {
+	// originArg: optional offset of the shape (the summed origins of the ShapeGroup items the shape is in)
+	function createShape(shapeItem, layerArg, originArg) {
 		let sdlShapeType = shapeItem.__typename;
-		let found = false
+		if(sdlShapeType == "ShapeGroup"){
+			createShapeGroup(shapeItem, layerArg, originArg)
+
+			return true
+		}
+
 		for(let i = 0; i < factoryList.length; i++){
 			let factory = factoryList[i]
 			let factoryType = factory.typeName
 
 			if(sdlShapeType == factoryType){
+				let firstShapeIndex = layerArg.shapeModel.length
 				factory.createQmlShape(shapeItem, layerArg)
-				found = true
-				break;
+				if(originArg !== undefined){
+					translateShapes(layerArg, firstShapeIndex, originArg)
+				}
+
+				return true
 			}
+		}
+
+		console.warn("GraphicsShapeFactoryManager: there is no factory for the shape type", sdlShapeType)
+
+		return false
+	}
+
+	function createShapeGroup(groupItem, layerArg, originArg){
+		let origin = Qt.point(0, 0)
+		if(groupItem.m_origin){
+			origin = Qt.point(groupItem.m_origin.m_x, groupItem.m_origin.m_y)
+		}
+		if(originArg !== undefined){
+			origin = Qt.point(origin.x + originArg.x, origin.y + originArg.y)
+		}
+
+		let shapes = groupItem.m_shapes
+		if(!shapes){
+			return
+		}
+
+		for(let i = 0; i < shapes.count; i++){
+			createShape(shapes.get(i).item, layerArg, origin)
+		}
+	}
+
+	// Moves the shapes of the layer from firstShapeIndex on by the offset, through their shape matrix
+	function translateShapes(layerArg, firstShapeIndex, offset){
+		if(offset.x == 0 && offset.y == 0){
+			return
+		}
+
+		let translationMatrix = [
+				[1, 0, offset.x],
+				[0, 1, offset.y],
+				[0, 0, 1]
+			]
+
+		for(let i = firstShapeIndex; i < layerArg.shapeModel.length; i++){
+			let shape = layerArg.shapeModel[i]
+			shape.shapeMatrix.matrix = LinearAlgebra.multiplyByMatrix3x3(translationMatrix, shape.shapeMatrix.matrix)
 		}
 	}
 
@@ -101,40 +153,25 @@ QtObject {
 				let textObj = qmlShapeComp.createObject(factoryManager)
 
 				let rectangle2d = shapeItemArg.m_rect
-				let topLeft = rectangle2d.m_topLeft
-				let bottomRight = rectangle2d.m_bottomRight
 
 				let fontFamily = shapeItemArg.m_fontName
 				let fontSize = shapeItemArg.m_fontSize
-				let fillStyle = shapeItemArg.m_painter.m_fill.m_color.m_color
-				let strokeStyle = shapeItemArg.m_painter.m_stroke.m_color.m_color
-				let text_ = shapeItemArg.m_text
 
-				let point1 = Qt.point(topLeft.m_x , topLeft.m_y )
-				let point2 = Qt.point(bottomRight.m_x , bottomRight.m_y)
-
-				if(fontFamily == undefined){
-					 fontFamily = Style.fontFamily
+				if(fontFamily == undefined || fontFamily == ""){
+					fontFamily = Style.fontFamily
 				}
-				if(fontSize == undefined){
+				if(fontSize == undefined || fontSize <= 0){
 					fontSize = Style.fontSizeM
 				}
-				if(fillStyle == undefined){
-					fillStyle = Style.textColor
-				}
-				if(strokeStyle == undefined){
-					strokeStyle = Style.textColor
-				}
 
-				textObj.points = [point1, point2]
+				textObj.points = [getPoint(rectangle2d.m_topLeft), getPoint(rectangle2d.m_bottomRight)]
 				textObj.fontFamily = fontFamily
 				textObj.fontSize = fontSize
-				textObj.fillColor = fillStyle
-				textObj.strokeColor = strokeStyle
-				textObj.text = text_
+				textObj.fillColor = getColor(getBrush(shapeItemArg), Style.textColor)
+				textObj.strokeColor = getColor(getPen(shapeItemArg), Style.textColor)
+				textObj.text = shapeItemArg.m_text
 				layerArg.addShape(textObj)
 			}
-
 		}
 	}
 	property Component imageShapeSdlComp: Component{
@@ -142,27 +179,28 @@ QtObject {
 			typeName: "ImageShape"
 			qmlShapeComp: factoryManager.imageShapeComp
 
+			function getMimeType(imageFormat){
+				if(imageFormat == "JPEG"){
+					return "image/jpeg"
+				}
+				if(imageFormat == "SVG"){
+					return "image/svg+xml"
+				}
+
+				return "image/png"
+			}
+
 			function createQmlShape(shapeItemArg, layerArg) {
 				let imageObj = qmlShapeComp.createObject(factoryManager)
-				let imageData = shapeItemArg.m_imageData
-				let imageFormat = shapeItemArg.m_imageFormat
 
 				let rectangle2d = shapeItemArg.m_rect
-				let topLeft = rectangle2d.m_topLeft
-				let bottomRight = rectangle2d.m_bottomRight
+				let point1 = getPoint(rectangle2d.m_topLeft)
+				let point2 = getPoint(rectangle2d.m_bottomRight)
 
-				let point1 = Qt.point(topLeft.m_x , topLeft.m_y )
-				let point2 = Qt.point(bottomRight.m_x , bottomRight.m_y )
-				let width_  = point2.x - point1.x
-				let height_  = point2.y - point1.y
-
-				let point = Qt.point(topLeft.m_x , topLeft.m_y )
-				let sourceStr = "data:image/" + imageFormat + ";base64," + imageData
-
-				imageObj.points = [point]
-				imageObj.width = width_
-				imageObj.height = height_
-				imageObj.imageSource = sourceStr
+				imageObj.points = [point1]
+				imageObj.width = point2.x - point1.x
+				imageObj.height = point2.y - point1.y
+				imageObj.imageSource = "data:" + getMimeType(shapeItemArg.m_imageFormat) + ";base64," + shapeItemArg.m_imageData
 
 				layerArg.addShape(imageObj)
 			}
@@ -177,17 +215,19 @@ QtObject {
 				let recObj = qmlShapeComp.createObject(factoryManager)
 
 				let rectangle2d = shapeItemArg.m_rectangle2d
-				let topLeft = rectangle2d.m_topLeft
-				let bottomRight = rectangle2d.m_bottomRight
+				let topLeft = getPoint(rectangle2d.m_topLeft)
+				let bottomRight = getPoint(rectangle2d.m_bottomRight)
 
-				recObj.points = [Qt.point(topLeft.m_x , topLeft.m_y )]
-				recObj.width = (bottomRight.m_x  - topLeft.m_x)
-				recObj.height = (bottomRight.m_y - topLeft.m_y)
+				recObj.points = [topLeft]
+				recObj.width = bottomRight.x - topLeft.x
+				recObj.height = bottomRight.y - topLeft.y
 
-				recObj.color = shapeItemArg.m_painter.m_fill.m_color.m_color
-				recObj.borderColor = shapeItemArg.m_painter.m_stroke.m_color.m_color
-				recObj.penAlpha = shapeItemArg.m_painter.m_stroke.m_alpha/255
-				recObj.brashAlpha = shapeItemArg.m_painter.m_fill.m_alpha/255
+				let pen = getPen(shapeItemArg)
+				let brush = getBrush(shapeItemArg)
+				recObj.color = getColor(brush, recObj.color)
+				recObj.borderColor = getColor(pen, recObj.borderColor)
+				recObj.penAlpha = getAlpha(pen, recObj.penAlpha)
+				recObj.brashAlpha = getAlpha(brush, recObj.brashAlpha)
 				layerArg.addShape(recObj)
 			}
 		}
@@ -198,25 +238,31 @@ QtObject {
 			qmlShapeComp: factoryManager.polygonShapeComp
 
 			function createQmlShape(shapeItemArg, layerArg) {
-				let polyObj = qmlShapeComp.createObject(factoryManager)
-
 				let polygon2d = shapeItemArg.m_polygon2d
-				let pointArr = polygon2d.m_points
+				let pen = getPen(shapeItemArg)
+				let brush = getBrush(shapeItemArg)
 
-				let arr = []
+				// An open polygon is drawn as a polyline
+				if(polygon2d.m_isClosed === false){
+					let lineObj = factoryManager.polyLineShapeComp.createObject(factoryManager)
 
-				for(let i = 0; i < pointArr.count; i++){
-					let point = pointArr.get(i).item
-					point = Qt.point(point.m_x , point.m_y )
-					arr.push(point)
+					lineObj.points = getPointList(polygon2d.m_points)
+					lineObj.color = getColor(pen, lineObj.color)
+					lineObj.penAlpha = getAlpha(pen, lineObj.penAlpha)
+					lineObj.lineWidth = getPenWidth(pen, lineObj.lineWidth)
+					layerArg.addShape(lineObj)
+
+					return
 				}
 
-				polyObj.points = arr
+				let polyObj = qmlShapeComp.createObject(factoryManager)
 
-				polyObj.color = shapeItemArg.m_painter.m_fill.m_color.m_color
-				polyObj.borderColor = shapeItemArg.m_painter.m_stroke.m_color.m_color
-				polyObj.penAlpha = shapeItemArg.m_painter.m_stroke.m_alpha/255
-				polyObj.brashAlpha = shapeItemArg.m_painter.m_fill.m_alpha/255
+				polyObj.points = getPointList(polygon2d.m_points)
+				polyObj.color = getColor(brush, polyObj.color)
+				polyObj.borderColor = getColor(pen, polyObj.borderColor)
+				polyObj.penAlpha = getAlpha(pen, polyObj.penAlpha)
+				polyObj.brashAlpha = getAlpha(brush, polyObj.brashAlpha)
+				polyObj.lineWidth = getPenWidth(pen, polyObj.lineWidth)
 
 				layerArg.addShape(polyObj)
 			}
@@ -229,22 +275,12 @@ QtObject {
 
 			function createQmlShape(shapeItemArg, layerArg) {
 				let lineObj = qmlShapeComp.createObject(factoryManager)
+				let pen = getPen(shapeItemArg)
 
-				let line = shapeItemArg.m_polyline2d
-				let points__ = line.m_points
-				let arr = []
-				for(let i = 0; i < points__.count; i++){
-					let point__ = points__.get(i).item
-					let point = Qt.point(point__.m_x , point__.m_y)
-					arr.push(point)
-				}
-
-				lineObj.points = arr;
-
-				let stroke = shapeItemArg.m_painter.m_stroke
-				lineObj.color = stroke.m_color && stroke.m_color.m_color ? stroke.m_color.m_color : 'black'
-				lineObj.penAlpha = stroke.m_alpha ? stroke.m_alpha/255 : 1
-				lineObj.lineWidth = stroke.m_width ? stroke.m_width : 1
+				lineObj.points = getPointList(shapeItemArg.m_polyline2d.m_points)
+				lineObj.color = getColor(pen, "black")
+				lineObj.penAlpha = getAlpha(pen, 1)
+				lineObj.lineWidth = getPenWidth(pen, 1)
 				layerArg.addShape(lineObj)
 			}
 		}
@@ -256,30 +292,17 @@ QtObject {
 
 			function createQmlShape(shapeItemArg, layerArg) {
 				let lineObj = qmlShapeComp.createObject(factoryManager)
-
 				let line = shapeItemArg.m_line
-				let point1 = line.m_point1
-				let point2 = line.m_point2
+				let pen = getPen(shapeItemArg)
 
-				lineObj.points = [Qt.point(point1.m_x , point1.m_y), Qt.point(point2.m_x , point2.m_y)]
-
-				lineObj.color = shapeItemArg.m_painter.m_fill.m_color.m_color
-				lineObj.penAlpha = shapeItemArg.m_painter.m_stroke.m_alpha/255
-				lineObj.lineWidth = shapeItemArg.m_painter.m_stroke.m_width
+				lineObj.points = [getPoint(line.m_point1), getPoint(line.m_point2)]
+				lineObj.color = getColor(pen, "black")
+				lineObj.penAlpha = getAlpha(pen, 1)
+				lineObj.lineWidth = getPenWidth(pen, 1)
 				layerArg.addShape(lineObj)
 			}
 		}
 	}
-	property Component segmentShapeSdlComp: Component{
-		GraphicsShapeFactoryBase{
-			typeName: "SegmentShape"
-			qmlShapeComp: factoryManager.segmentShapeComp
-
-			function createQmlShape(shapeItemArg, layerArg) {
-			}
-		}
-	}
-
 	property Component annulusShapeSdlComp: Component{
 		GraphicsShapeFactoryBase{
 			typeName: "AnnulusShape"
@@ -287,26 +310,53 @@ QtObject {
 
 			function createQmlShape(shapeItemArg, layerArg) {
 				let annulusObj = qmlShapeComp.createObject(factoryManager)
+				let annulus = shapeItemArg.m_annulus
+				let pen = getPen(shapeItemArg)
+				let brush = getBrush(shapeItemArg)
 
-				let annulus = shapeItemArg.m_circle
-				let center = annulus.m_center
-				let innerRadius = annulus.m_innerRadius
-				let outerRadius = annulus.m_outerRadius
-				let beginAngle = annulus.m_beginAngle
-				let endAngle = annulus.m_endAngle
+				annulusObj.center = getPoint(annulus.m_center)
+				annulusObj.innerRadius = annulus.m_innerRadius
+				annulusObj.outerRadius = annulus.m_outerRadius
 
-				annulusObj.center = [Qt.point(center.m_x , center.m_y )]
-				annulusObj.innerRadius = innerRadius
-				annulusObj.outerRadius = outerRadius
-				annulusObj.startAngle = beginAngle
-				annulusObj.endAngle = endAngle
+				// Equal angles: the whole ring
+				annulusObj.startAngle = 0
+				annulusObj.endAngle = 0
 
-				annulusObj.color = shapeItemArg.m_painter.m_fill.m_color.m_color
-				annulusObj.borderColor = shapeItemArg.m_painter.m_stroke.m_color.m_color
-				annulusObj.borderWidth = shapeItemArg.m_painter.m_stroke.m_width
-				annulusObj.penAlpha = shapeItemArg.m_painter.m_stroke.m_alpha/255
-				annulusObj.brashAlpha = shapeItemArg.m_painter.m_fill.m_alpha/255
+				annulusObj.color = getColor(brush, annulusObj.color)
+				annulusObj.borderColor = getColor(pen, annulusObj.borderColor)
+				annulusObj.borderWidth = getPenWidth(pen, annulusObj.borderWidth)
+				annulusObj.penAlpha = getAlpha(pen, annulusObj.penAlpha)
+				annulusObj.brashAlpha = getAlpha(brush, annulusObj.brashAlpha)
 				layerArg.addShape(annulusObj)
+			}
+		}
+	}
+	property Component annulusSegmentShapeSdlComp: Component{
+		GraphicsShapeFactoryBase{
+			typeName: "AnnulusSegmentShape"
+			qmlShapeComp: factoryManager.diskSegmentShapeComp
+
+			function createQmlShape(shapeItemArg, layerArg) {
+				let segmentObj = qmlShapeComp.createObject(factoryManager)
+				let segment = shapeItemArg.m_annulusSegment
+				let pen = getPen(shapeItemArg)
+				let brush = getBrush(shapeItemArg)
+
+				segmentObj.center = getPoint(segment.m_center)
+				segmentObj.innerRadius = segment.m_innerRadius
+				segmentObj.outerRadius = segment.m_outerRadius
+
+				// i2d::CAnnulusSegment covers the angles from beginAngle to endAngle (radians, increasing);
+				// DiskSegmentShape covers the angles from endAngle to startAngle (degrees, increasing)
+				segmentObj.startAngle = getDegrees(segment.m_endAngle)
+				segmentObj.endAngle = getDegrees(segment.m_beginAngle)
+
+				segmentObj.color = getColor(brush, segmentObj.color)
+				segmentObj.borderColor = getColor(pen, segmentObj.borderColor)
+				segmentObj.borderWidth = getPenWidth(pen, segmentObj.borderWidth)
+				segmentObj.penAlpha = getAlpha(pen, segmentObj.penAlpha)
+				segmentObj.brashAlpha = getAlpha(brush, segmentObj.brashAlpha)
+				layerArg.addShape(segmentObj)
 			}
 		}
 	}
@@ -317,21 +367,39 @@ QtObject {
 
 			function createQmlShape(shapeItemArg, layerArg) {
 				let circleObj = qmlShapeComp.createObject(factoryManager)
-
 				let circle = shapeItemArg.m_circle
-				let center = circle.m_center
-				let radius_ = circle.m_radius
+				let pen = getPen(shapeItemArg)
+				let brush = getBrush(shapeItemArg)
 
-				circleObj.center = [Qt.point(center.m_x , center.m_y )]
-				circleObj.radius = radius_
+				circleObj.center = getPoint(circle.m_center)
+				circleObj.radius = circle.m_radius
 
-				circleObj.color = shapeItemArg.m_painter.m_fill.m_color.m_color
-				circleObj.borderColor = shapeItemArg.m_painter.m_stroke.m_color.m_color
-				circleObj.penAlpha = shapeItemArg.m_painter.m_stroke.m_alpha/255
-				circleObj.brashAlpha = shapeItemArg.m_painter.m_fill.m_alpha/255
+				circleObj.color = getColor(brush, circleObj.color)
+				circleObj.borderColor = getColor(pen, circleObj.borderColor)
+				circleObj.borderWidth = getPenWidth(pen, circleObj.borderWidth)
+				circleObj.penAlpha = getAlpha(pen, circleObj.penAlpha)
+				circleObj.brashAlpha = getAlpha(brush, circleObj.brashAlpha)
 				layerArg.addShape(circleObj)
 			}
 		}
 	}
+	property Component pointShapeSdlComp: Component{
+		GraphicsShapeFactoryBase{
+			typeName: "Point2dShape"
+			qmlShapeComp: factoryManager.pointShapeComp
 
+			function createQmlShape(shapeItemArg, layerArg) {
+				let pointObj = qmlShapeComp.createObject(factoryManager)
+				let pen = getPen(shapeItemArg)
+				let brush = getBrush(shapeItemArg)
+
+				pointObj.center = getPoint(shapeItemArg.m_point)
+				pointObj.color = getColor(brush, getColor(pen, pointObj.color))
+				pointObj.borderColor = getColor(pen, pointObj.borderColor)
+				pointObj.penAlpha = getAlpha(pen, pointObj.penAlpha)
+				pointObj.brashAlpha = getAlpha(brush, pointObj.brashAlpha)
+				layerArg.addShape(pointObj)
+			}
+		}
+	}
 }
