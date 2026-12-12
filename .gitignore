@@ -65,15 +65,10 @@ CMakePresets.json
 /Install/Temp/
 /Install/TempExcl/
 
-# QMake artifacts
-*.pro.user
-*.pro.user.*
+# Qt generated sources
 moc_*.cpp
 qrc_*.cpp
 ui_*.h
-# QMake generated makefiles (not source Makefiles)
-Makefile.Debug
-Makefile.Release
 # object_script files
 object_script.*.Release
 object_script.*.Debug
@@ -140,7 +135,6 @@ __pycache__/
 Thumbs.db
 Desktop.ini
 $RECYCLE.BIN/
-/Impl/DesignTokenCreatorExe/QMake/.qmake.stash
 *.stash
 *.filters
 *.vcxproj
