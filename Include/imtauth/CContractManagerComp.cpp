@@ -27,6 +27,8 @@
 #include <imtauth/CProductPermissionSnapshot.h>
 #include <imtauth/ContractState.h>
 #include <imtauth/TenantEvents.h>
+#include <imtauth/IUserGroupInfo.h>
+#include <imtauth/imtauth.h>
 
 
 namespace imtauth
@@ -260,6 +262,32 @@ ContractInfoList CContractManagerComp::GetOpenContracts(bool* isReadPtr) const
 }
 
 
+ContractInfoList CContractManagerComp::GetEndedGroupContracts() const
+{
+	// The database state reflects the last mutation; reaching a date requires no mutation.
+	const QList<int> candidateStates = {CS_SIGNED, CS_ACTIVE, CS_SUPERSEDED, CS_EXPIRED, CS_TERMINATED, CS_CANCELLED};
+	QStringList stateTexts;
+	for (int state : candidateStates){
+		stateTexts.append(QString::number(state));
+	}
+	iprm::CTextParam statesParam;
+	statesParam.SetText(stateTexts.join(QLatin1Char(',')));
+	iprm::CParamsSet filterParams;
+	filterParams.SetEditableParameter(s_statesFilterParamId, &statesParam);
+
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	ContractInfoList result;
+	for (const QByteArray& contractId : m_contractCollectionCompPtr->GetElementIds(0, -1, &filterParams)){
+		IContractInfoUniquePtr contractPtr = ReadContract(contractId);
+		if (contractPtr.IsValid() && ShouldWithdrawGroupContractOffers(*contractPtr, now)){
+			result.append(IContractInfoSharedPtr::CreateFromUnique(std::move(contractPtr)));
+		}
+	}
+
+	return result;
+}
+
+
 ContractInfoList CContractManagerComp::GetContractsOfPair(const QByteArray& tenantId, const QByteArray& otherTenantId, const QByteArray& productId, bool* isReadPtr) const
 {
 	ContractInfoList retVal;
@@ -301,6 +329,164 @@ ContractEventInfoList CContractManagerComp::GetEvents(const QByteArray& contract
 	std::sort(retVal.begin(), retVal.end(), [](const IContractEventInfoSharedPtr& first, const IContractEventInfoSharedPtr& second){
 		return first->GetTime() < second->GetTime();
 	});
+
+	if (isReadPtr != nullptr){
+		*isReadPtr = isRead;
+	}
+
+	return retVal;
+}
+
+
+IContractMemberAcceptanceUniquePtr CContractManagerComp::GetMemberAcceptance(const QByteArray& contractId, const QByteArray& userId, bool* isReadPtr) const
+{
+	if (isReadPtr != nullptr){
+		*isReadPtr = false;
+	}
+
+	if (contractId.isEmpty() || userId.isEmpty()){
+		return nullptr;
+	}
+
+	const QByteArray key = GetPrivateInfoKey(contractId, userId);
+	IContractMemberAcceptanceSharedPtr storedPtr;
+	quint64 generation = 0;
+	bool isCached = false;
+	{
+		QMutexLocker locker(&m_cacheMutex);
+		generation = m_cacheGeneration;
+		auto cacheIter = m_acceptanceCache.constFind(key);
+		if (cacheIter != m_acceptanceCache.constEnd()){
+			storedPtr = *cacheIter;
+			isCached = true;
+		}
+	}
+
+	if (!isCached){
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		if (m_acceptanceCollectionCompPtr->GetObjectData(key, dataPtr)){
+			IContractMemberAcceptanceUniquePtr readPtr = m_acceptanceFactoryCompPtr.CreateInstance();
+			const IContractMemberAcceptance* readAcceptancePtr = dynamic_cast<const IContractMemberAcceptance*>(dataPtr.GetPtr());
+			if (!readPtr.IsValid() || readAcceptancePtr == nullptr || !readPtr->CopyFrom(*readAcceptancePtr)){
+				return nullptr;
+			}
+
+			storedPtr = IContractMemberAcceptanceSharedPtr::CreateFromUnique(std::move(readPtr));
+		}
+		else{
+			// No answer, or an answer that could not be read
+			bool isRead = true;
+			const QByteArrayList ids = CollectionSelection::SelectIds(
+						*m_acceptanceCollectionCompPtr,
+						CollectionSelection::ColumnEquals("ContractId", contractId),
+						QByteArrayList(),
+						&isRead);
+			if (!isRead || ids.contains(key)){
+				return nullptr;
+			}
+		}
+
+		QMutexLocker locker(&m_cacheMutex);
+		if (m_cacheGeneration == generation){
+			m_acceptanceCache.insert(key, storedPtr);
+		}
+	}
+
+	if (isReadPtr != nullptr){
+		*isReadPtr = true;
+	}
+
+	if (!storedPtr.IsValid()){
+		return nullptr;
+	}
+
+	IContractMemberAcceptanceUniquePtr retVal = m_acceptanceFactoryCompPtr.CreateInstance();
+	if (!retVal.IsValid() || !retVal->CopyFrom(*storedPtr)){
+		if (isReadPtr != nullptr){
+			*isReadPtr = false;
+		}
+
+		return nullptr;
+	}
+
+	return retVal;
+}
+
+
+ContractMemberAcceptanceList CContractManagerComp::GetMemberAcceptances(const QByteArray& contractId, bool* isReadPtr) const
+{
+	ContractMemberAcceptanceList retVal;
+	bool isRead = true;
+	for (const QByteArray& id : CollectionSelection::SelectIds(*m_acceptanceCollectionCompPtr, CollectionSelection::ColumnEquals("ContractId", contractId), QByteArrayList(), &isRead)){
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		const IContractMemberAcceptance* storedPtr = m_acceptanceCollectionCompPtr->GetObjectData(id, dataPtr)
+					? dynamic_cast<const IContractMemberAcceptance*>(dataPtr.GetPtr())
+					: nullptr;
+		IContractMemberAcceptanceUniquePtr acceptancePtr = m_acceptanceFactoryCompPtr.CreateInstance();
+		if (storedPtr == nullptr || !acceptancePtr.IsValid() || !acceptancePtr->CopyFrom(*storedPtr)){
+			isRead = false;
+
+			continue;
+		}
+
+		if (acceptancePtr->GetContractId() == contractId){
+			retVal.append(IContractMemberAcceptanceSharedPtr::CreateFromUnique(std::move(acceptancePtr)));
+		}
+	}
+
+	if (isReadPtr != nullptr){
+		*isReadPtr = isRead;
+	}
+
+	return retVal;
+}
+
+
+bool CContractManagerComp::GetContractMembers(const QByteArray& contractId, ContractMembers& members) const
+{
+	members.clear();
+
+	IContractInfoUniquePtr contractPtr = ReadContract(contractId);
+	if (!contractPtr.IsValid()){
+		return false;
+	}
+
+	return ReadContractMembers(*contractPtr, QDateTime::currentDateTimeUtc(), members);
+}
+
+
+ContractInfoList CContractManagerComp::GetMemberContracts(const QByteArray& userId, const QByteArray& tenantId, const QByteArray& productId, bool* isReadPtr) const
+{
+	ContractInfoList retVal;
+	bool isRead = true;
+
+	ITenantMembershipUniquePtr membershipPtr = m_membershipManagerCompPtr->FindMembership(userId, tenantId, &isRead);
+	QSet<QByteArray> userGroupIds;
+	if (membershipPtr.IsValid() && membershipPtr->IsActive()){
+		isRead = ReadUserGroupIds(*m_userCollectionCompPtr, *m_groupCollectionCompPtr, userId, userGroupIds) && isRead;
+	}
+
+	if (!userGroupIds.isEmpty()){
+		bool areContractsRead = false;
+		const QDateTime now = QDateTime::currentDateTimeUtc();
+		for (const IContractInfoSharedPtr& contractPtr : GetContractsOfParty(tenantId, productId, &areContractsRead)){
+			if (!contractPtr.IsValid() || contractPtr->GetInitiatorTenantId() != tenantId || !IsInternalContract(*contractPtr)
+						|| !IsConcludedState(ComputeContractState(*contractPtr, now).state)){
+				continue;
+			}
+
+			bool isMember = false;
+			for (const IContractInfo::Party& party : contractPtr->GetParties()){
+				isMember = isMember || (party.kind == IContractInfo::PK_GROUP && userGroupIds.contains(party.tenantId) && IsPartyBoundAt(*contractPtr, party, now));
+			}
+
+			if (isMember){
+				retVal.append(contractPtr);
+			}
+		}
+
+		isRead = isRead && areContractsRead;
+	}
 
 	if (isReadPtr != nullptr){
 		*isReadPtr = isRead;
@@ -453,6 +639,13 @@ bool CContractManagerComp::AddPartyByCode(
 		}
 
 		if (!CheckRevision(contract, expectedRevision, error)){
+			return false;
+		}
+
+		// Internal contracts can bind only groups of their initiator.
+		if (IsInternalContract(contract)){
+			error = QStringLiteral("Organizations cannot be added to a group contract");
+
 			return false;
 		}
 
@@ -609,6 +802,11 @@ bool CContractManagerComp::SubmitContract(const ContractActor& actor, const QByt
 		contract.SetNumber(CreateNumber(contract));
 		contract.SetSubmittedAt(now);
 		for (IContractInfo::Party& party : parties){
+			// A group agrees by the answers of its users, not by a signature
+			if (party.kind == IContractInfo::PK_GROUP){
+				continue;
+			}
+
 			party.state = IContractInfo::PS_REVIEWING;
 			party.stateChangedAt = now;
 		}
@@ -798,6 +996,281 @@ bool CContractManagerComp::DeclineContract(const ContractActor& actor, const QBy
 
 		return true;
 	}, errorMessage);
+}
+
+
+bool CContractManagerComp::AnswerContract(
+			const ContractActor& actor,
+			const QByteArray& contractId,
+			int expectedRevision,
+			bool isAccepted,
+			const QString& comment,
+			QString& errorMessage)
+{
+	QMutexLocker locker(&m_changeMutex);
+
+	IContractInfoUniquePtr contractPtr = ReadContract(contractId);
+	if (!contractPtr.IsValid() || actor.productId.isEmpty() || contractPtr->GetProductId() != actor.productId){
+		errorMessage = QStringLiteral("The contract could not be read");
+
+		return false;
+	}
+
+	if (!IsInternalContract(*contractPtr) || actor.tenantId != contractPtr->GetInitiatorTenantId() || actor.userId.isEmpty()){
+		errorMessage = QStringLiteral("A user answers an internal contract of its organization");
+
+		return false;
+	}
+
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	if (!IsConcludedState(ComputeContractState(*contractPtr, now).state)){
+		errorMessage = QStringLiteral("A user answers a contract its organization concluded, while it is in force");
+
+		return false;
+	}
+
+	if (!contractPtr->IsPersonalAcceptanceRequired()){
+		errorMessage = QStringLiteral("The contract needs no personal acceptance");
+
+		return false;
+	}
+
+	if (!CheckRevision(*contractPtr, expectedRevision, errorMessage)){
+		return false;
+	}
+
+	if (!isAccepted && comment.trimmed().isEmpty()){
+		errorMessage = QStringLiteral("A refusal gives its reason");
+
+		return false;
+	}
+
+	QSet<QByteArray> userGroupIds;
+	if (!ReadUserGroupIds(*m_userCollectionCompPtr, *m_groupCollectionCompPtr, actor.userId, userGroupIds) && userGroupIds.isEmpty()){
+		errorMessage = QStringLiteral("The groups of the user could not be read");
+
+		return false;
+	}
+
+	bool isMember = false;
+	for (const IContractInfo::Party& party : contractPtr->GetParties()){
+		isMember = isMember || (party.kind == IContractInfo::PK_GROUP && userGroupIds.contains(party.tenantId) && IsPartyBoundAt(*contractPtr, party, now));
+	}
+
+	if (!isMember){
+		errorMessage = QStringLiteral("The user is in no group of the contract");
+
+		return false;
+	}
+
+	IContractMemberAcceptanceUniquePtr acceptancePtr = m_acceptanceFactoryCompPtr.CreateInstance();
+	if (!acceptancePtr.IsValid()){
+		errorMessage = QStringLiteral("The answer could not be created");
+
+		return false;
+	}
+
+	acceptancePtr->SetContractId(contractId);
+	acceptancePtr->SetUserId(actor.userId);
+	acceptancePtr->SetAccepted(isAccepted);
+	acceptancePtr->SetRevision(contractPtr->GetRevision());
+	acceptancePtr->SetContentHash(ComputeContractContentHash(*contractPtr));
+	acceptancePtr->SetComment(isAccepted ? QString() : comment.trimmed());
+	acceptancePtr->SetAnsweredAt(now);
+
+	const QByteArray key = GetPrivateInfoKey(contractId, actor.userId);
+	bool isStored = false;
+	{
+		istd::CChangeNotifier changeNotifier(this);
+
+		imtbase::IObjectCollection::DataPtr existingPtr;
+		isStored = m_acceptanceCollectionCompPtr->GetObjectData(key, existingPtr)
+					? m_acceptanceCollectionCompPtr->SetObjectData(key, *acceptancePtr)
+					: !m_acceptanceCollectionCompPtr->InsertNewObject("ContractMemberAcceptance", QString(), QString(), acceptancePtr.GetPtr(), key).isEmpty();
+
+		QMutexLocker cacheLocker(&m_cacheMutex);
+		++m_cacheGeneration;
+		if (isStored){
+			m_acceptanceCache.insert(key, IContractMemberAcceptanceSharedPtr::CreateFromUnique(std::move(acceptancePtr)));
+		}
+		else{
+			m_acceptanceCache.remove(key);
+		}
+	}
+
+	if (!isStored){
+		errorMessage = QStringLiteral("The answer could not be stored");
+
+		return false;
+	}
+
+	ChangeRecord record;
+	record.journal.append(CreateEntry(actor, isAccepted ? IContractEventInfo::ET_TERMS_ACCEPTED : IContractEventInfo::ET_TERMS_DECLINED, comment.trimmed()));
+	QVariantMap answered = CreateTenantEvent(TenantEvent::s_contractTermsAnswered, *contractPtr, QByteArray(), {contractPtr->GetInitiatorTenantId()});
+	answered.insert(TenantEvent::s_userId, actor.userId);
+	record.events.append(answered);
+	Announce(*contractPtr, record);
+
+	return true;
+}
+
+
+bool CContractManagerComp::RemindContractMembers(const ContractActor& actor, const QByteArray& contractId, QString& errorMessage)
+{
+	QMutexLocker locker(&m_changeMutex);
+
+	IContractInfoUniquePtr contractPtr = ReadContract(contractId);
+	if (!contractPtr.IsValid() || actor.productId.isEmpty() || contractPtr->GetProductId() != actor.productId){
+		errorMessage = QStringLiteral("The contract could not be read");
+
+		return false;
+	}
+
+	if (!IsInternalContract(*contractPtr) || actor.tenantId != contractPtr->GetInitiatorTenantId()){
+		errorMessage = QStringLiteral("An organization reminds the users of the groups of its internal contract");
+
+		return false;
+	}
+
+	if (!contractPtr->IsPersonalAcceptanceRequired() || !IsConcludedState(ComputeContractState(*contractPtr, QDateTime::currentDateTimeUtc()).state)){
+		errorMessage = QStringLiteral("The users answer a concluded contract that needs the personal acceptance");
+
+		return false;
+	}
+
+	ChangeRecord record;
+	if (!OfferTerms(*contractPtr, true, record)){
+		errorMessage = QStringLiteral("The contract members or their answers could not be read completely. Please try again.");
+
+		return false;
+	}
+
+	record.journal.append(CreateEntry(actor, IContractEventInfo::ET_REMINDER_SENT));
+	for (QVariantMap& event : record.events){
+		event.insert(TenantEvent::s_isRepeated, true);
+	}
+
+	Announce(*contractPtr, record);
+
+	return true;
+}
+
+
+bool CContractManagerComp::OfferTermsToMember(const QByteArray& userId)
+{
+	if (userId.isEmpty()){
+		return false;
+	}
+
+	QMutexLocker locker(&m_changeMutex);
+
+	bool isRead = true;
+	for (const QByteArray& membershipId : m_membershipManagerCompPtr->GetMembershipsByUser(userId, &isRead)){
+		ITenantMembershipUniquePtr membershipPtr = m_membershipManagerCompPtr->GetMembership(membershipId);
+		if (!membershipPtr.IsValid()){
+			isRead = false;
+
+			continue;
+		}
+
+		if (!membershipPtr->IsActive()){
+			continue;
+		}
+
+		bool areContractsRead = false;
+		const ContractInfoList contracts = GetMemberContracts(userId, membershipPtr->GetTenantId(), QByteArray(), &areContractsRead);
+		isRead = isRead && areContractsRead;
+		for (const IContractInfoSharedPtr& contractPtr : contracts){
+			if (!contractPtr.IsValid() || !contractPtr->IsPersonalAcceptanceRequired()){
+				continue;
+			}
+
+			bool isAcceptanceRead = false;
+			if (GetMemberAcceptance(contractPtr->GetContractId(), userId, &isAcceptanceRead).IsValid() || !isAcceptanceRead){
+				isRead = isRead && isAcceptanceRead;
+
+				continue;
+			}
+
+			ChangeRecord record;
+			QVariantMap offered = CreateTenantEvent(TenantEvent::s_contractTermsOffered, *contractPtr, QByteArray(), {contractPtr->GetInitiatorTenantId()});
+			offered.insert(TenantEvent::s_userIds, QStringList{QString::fromUtf8(userId)});
+			record.events.append(offered);
+			Announce(*contractPtr, record);
+		}
+	}
+
+	return isRead;
+}
+
+
+bool CContractManagerComp::OfferTermsOfGroup(const QByteArray& groupId)
+{
+	if (groupId.isEmpty()){
+		return false;
+	}
+
+	QMutexLocker locker(&m_changeMutex);
+
+	// The group and the groups including it: their contracts bind its users
+	bool isRead = true;
+	QSet<QByteArray> groupIds;
+	QByteArrayList pendingGroupIds = {groupId};
+	while (!pendingGroupIds.isEmpty()){
+		const QByteArray nextGroupId = pendingGroupIds.takeFirst();
+		if (nextGroupId.isEmpty() || groupIds.contains(nextGroupId)){
+			continue;
+		}
+
+		groupIds.insert(nextGroupId);
+
+		imtbase::IObjectCollection::DataPtr groupDataPtr;
+		const IUserGroupInfo* groupInfoPtr = m_groupCollectionCompPtr->GetObjectData(nextGroupId, groupDataPtr)
+					? dynamic_cast<const IUserGroupInfo*>(groupDataPtr.GetPtr())
+					: nullptr;
+		if (groupInfoPtr == nullptr){
+			isRead = false;
+
+			continue;
+		}
+
+		pendingGroupIds.append(groupInfoPtr->GetParentGroups());
+	}
+
+	bool areContractsRead = false;
+	const ContractInfoList contracts = GetOpenContracts(&areContractsRead);
+	isRead = isRead && areContractsRead;
+
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	for (const IContractInfoSharedPtr& contractPtr : contracts){
+		if (!contractPtr.IsValid() || !IsInternalContract(*contractPtr) || !contractPtr->IsPersonalAcceptanceRequired()
+					|| !IsConcludedState(ComputeContractState(*contractPtr, now).state)){
+			continue;
+		}
+
+		bool isBound = false;
+		for (const IContractInfo::Party& party : contractPtr->GetParties()){
+			isBound = isBound || (party.kind == IContractInfo::PK_GROUP && groupIds.contains(party.tenantId) && IsPartyBoundAt(*contractPtr, party, now));
+		}
+
+		if (isBound){
+			ChangeRecord record;
+			if (OfferTerms(*contractPtr, true, record)){
+				Announce(*contractPtr, record);
+			}
+			else{
+				isRead = false;
+			}
+		}
+	}
+
+	return isRead;
+}
+
+
+void CContractManagerComp::NotifyContractAudienceChanged(const QByteArray& tenantId)
+{
+	TenantEvent::Publish(this, {{TenantEvent::s_type, TenantEvent::s_contractAudienceChanged}, {TenantEvent::s_tenantId, tenantId}});
 }
 
 
@@ -2224,8 +2697,21 @@ bool CContractManagerComp::ApplyDraft(const IContractInfo& draft, IContractInfo&
 
 		IContractInfo::Party party;
 		const int existingIndex = FindContractParty(previousParties, draftParty.tenantId);
-		if (existingIndex >= 0){
+		if (existingIndex >= 0 && previousParties[existingIndex].kind == draftParty.kind){
 			party = previousParties[existingIndex];
+		}
+		else if (draftParty.kind == IContractInfo::PK_GROUP){
+			// A group of the initiator agrees by the answers of its users, not by a signature
+			QByteArrayList checkedGroupIds;
+			if (!CheckOrganizationGroups(initiatorTenantId, {draftParty.tenantId}, checkedGroupIds, errorMessage)){
+				return false;
+			}
+
+			party.tenantId = draftParty.tenantId;
+			party.kind = IContractInfo::PK_GROUP;
+			party.channel = IContractInfo::PC_INITIATOR;
+			party.state = IContractInfo::PS_SIGNED;
+			party.stateChangedAt = now;
 		}
 		else{
 			// A new party: only an organization the initiator knows
@@ -2240,6 +2726,15 @@ bool CContractManagerComp::ApplyDraft(const IContractInfo& draft, IContractInfo&
 			party.tenantName = FindTenantName(draftParty.tenantId);
 			party.state = isSubmitted ? IContractInfo::PS_REVIEWING : IContractInfo::PS_INVITED;
 			party.stateChangedAt = now;
+		}
+
+		if (party.kind == IContractInfo::PK_GROUP){
+			party.tenantName = FindGroupName(party.tenantId);
+			party.roleId.clear();
+			party.roleName.clear();
+			parties.append(party);
+
+			continue;
 		}
 
 		party.roleId = draftParty.roleId;
@@ -2275,8 +2770,21 @@ bool CContractManagerComp::ApplyDraft(const IContractInfo& draft, IContractInfo&
 
 	contract.SetParties(parties);
 
+	// An internal contract has no roles of the parties: its groups are named by themselves
+	const bool isInternal = IsInternalContract(contract);
+	contract.SetPersonalAcceptanceRequired(draft.IsPersonalAcceptanceRequired());
+	contract.SetTransitionPeriodDays(draft.GetTransitionPeriodDays());
+	if (isInternal){
+		contract.SetRoleSlots(IContractInfo::RoleSlots());
+	}
+
 	IContractInfo::Links links;
-	for (IContractInfo::Link link : draft.GetLinks()){
+	if (isInternal){
+		SetInternalLinks(contract);
+		links = contract.GetLinks();
+	}
+
+	for (IContractInfo::Link link : isInternal ? IContractInfo::Links() : draft.GetLinks()){
 		if (link.linkId.isEmpty()){
 			link.linkId = CreateId();
 		}
@@ -2304,7 +2812,9 @@ bool CContractManagerComp::ApplyDraft(const IContractInfo& draft, IContractInfo&
 		links.append(link);
 	}
 
-	contract.SetLinks(links);
+	if (!isInternal){
+		contract.SetLinks(links);
+	}
 
 	// The permissions a party gives are its own: they stay while their link does.
 	// The template of a role stays while the party is in this role.
@@ -2357,6 +2867,16 @@ bool CContractManagerComp::CheckStructure(const IContractInfo& contract, QString
 	if (contract.GetValidUntil().isValid() && contract.GetEffectiveFrom().isValid() && contract.GetValidUntil() <= contract.GetEffectiveFrom()){
 		errorMessage = QStringLiteral("The contract ends after it starts");
 
+		return false;
+	}
+
+	if (contract.GetTransitionPeriodDays() < 0){
+		errorMessage = QStringLiteral("The periods of a contract are not negative");
+
+		return false;
+	}
+
+	if (IsInternalContract(contract) && !CheckInternalParties(contract, errorMessage)){
 		return false;
 	}
 
@@ -2434,6 +2954,30 @@ bool CContractManagerComp::CheckSendable(const IContractInfo& contract, QString&
 		return false;
 	}
 
+	if (IsInternalContract(contract)){
+		// The groups are still groups of the organization, the organization is still active
+		QByteArrayList checkedGroupIds;
+		if (!CheckInternalParties(contract, errorMessage)
+					|| !CheckOrganizationGroups(contract.GetInitiatorTenantId(), GetContractPartyGroupIds(contract), checkedGroupIds, errorMessage)){
+			return false;
+		}
+
+		ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(contract.GetInitiatorTenantId());
+		if (!tenantPtr.IsValid() || !tenantPtr->IsActive()){
+			errorMessage = QStringLiteral("The party '%1' is not an active organization").arg(FindTenantName(contract.GetInitiatorTenantId()));
+
+			return false;
+		}
+
+		if (contract.IsAutoRenew() && (contract.GetRenewalPeriodDays() <= 0 || (contract.GetTermDays() <= 0 && !contract.GetValidUntil().isValid()))){
+			errorMessage = QStringLiteral("A renewing contract has an end and the length of a renewal");
+
+			return false;
+		}
+
+		return CheckReferences(contract, errorMessage);
+	}
+
 	const IContractInfo::Links links = contract.GetLinks();
 	for (const IContractInfo::Party& party : parties){
 		if (party.roleId.isEmpty()){
@@ -2502,6 +3046,12 @@ bool CContractManagerComp::CheckReferences(const IContractInfo& contract, QStrin
 		IContractInfoUniquePtr referencedPtr = ReadContract(reference.contractId);
 		if (!referencedPtr.IsValid() || referencedPtr->GetProductId() != contract.GetProductId()){
 			errorMessage = QStringLiteral("The referenced contract could not be read");
+
+			return false;
+		}
+
+		if (reference.type != IContractInfo::RT_RELATED && IsInternalContract(*referencedPtr) != IsInternalContract(contract)){
+			errorMessage = QStringLiteral("An internal contract replaces and follows internal contracts only, a contract of organizations the ones of organizations");
 
 			return false;
 		}
@@ -2582,6 +3132,145 @@ bool CContractManagerComp::CheckReferences(const IContractInfo& contract, QStrin
 	}
 
 	return true;
+}
+
+
+bool CContractManagerComp::CheckInternalParties(const IContractInfo& contract, QString& errorMessage) const
+{
+	for (const IContractInfo::Party& party : contract.GetParties()){
+		const bool isInitiator = party.tenantId == contract.GetInitiatorTenantId();
+		if (isInitiator != (party.kind == IContractInfo::PK_ORGANIZATION)){
+			errorMessage = QStringLiteral("An internal contract has the organization and groups of it as its parties");
+
+			return false;
+		}
+	}
+
+	return true;
+}
+
+
+bool CContractManagerComp::ReadContractMembers(const IContractInfo& contract, const QDateTime& time, ContractMembers& members) const
+{
+	members.clear();
+	if (!IsInternalContract(contract)){
+		return true;
+	}
+
+	QByteArrayList boundGroupIds;
+	for (const IContractInfo::Party& party : contract.GetParties()){
+		if (party.kind == IContractInfo::PK_GROUP && IsPartyBoundAt(contract, party, time)){
+			boundGroupIds.append(party.tenantId);
+		}
+	}
+
+	if (boundGroupIds.isEmpty()){
+		return true;
+	}
+
+	bool isRead = false;
+	const auto membershipIds = m_membershipManagerCompPtr->GetMembershipsByTenant(contract.GetInitiatorTenantId(), &isRead);
+	for (const QByteArray& membershipId : membershipIds){
+		ITenantMembershipUniquePtr membershipPtr = m_membershipManagerCompPtr->GetMembership(membershipId);
+		if (!membershipPtr.IsValid()){
+			isRead = false;
+
+			continue;
+		}
+
+		if (!membershipPtr->IsActive()){
+			continue;
+		}
+
+		QSet<QByteArray> userGroupIds;
+		isRead = ReadUserGroupIds(*m_userCollectionCompPtr, *m_groupCollectionCompPtr, membershipPtr->GetUserId(), userGroupIds) && isRead;
+
+		ContractMember member;
+		for (const QByteArray& groupId : std::as_const(boundGroupIds)){
+			if (userGroupIds.contains(groupId)){
+				member.groupIds.append(groupId);
+			}
+		}
+
+		if (!member.groupIds.isEmpty()){
+			member.userId = membershipPtr->GetUserId();
+			member.userName = GetUserName(*m_userCollectionCompPtr, member.userId);
+			members.append(member);
+		}
+	}
+
+	std::sort(members.begin(), members.end(), [](const ContractMember& first, const ContractMember& second){
+		const int byName = first.userName.compare(second.userName, Qt::CaseInsensitive);
+		return byName != 0 ? byName < 0 : first.userId < second.userId;
+	});
+
+	return isRead;
+}
+
+
+bool CContractManagerComp::OfferTerms(const IContractInfo& contract, bool pendingOnly, ChangeRecord& record) const
+{
+	if (!IsInternalContract(contract) || !contract.IsPersonalAcceptanceRequired()){
+		return true;
+	}
+
+	ContractMembers members;
+	if (!ReadContractMembers(contract, QDateTime::currentDateTimeUtc(), members)){
+		SendWarningMessage(0, QStringLiteral("The users of the groups of the contract '%1' could not be read completely; no partial offer is sent").arg(QString::fromUtf8(contract.GetContractId())), "CContractManagerComp");
+
+		return false;
+	}
+
+	QStringList userIds;
+	for (const ContractMember& member : std::as_const(members)){
+		if (pendingOnly){
+			bool isRead = false;
+			const bool alreadyAnswered = GetMemberAcceptance(contract.GetContractId(), member.userId, &isRead).IsValid();
+			if (!isRead){
+				return false;
+			}
+			if (alreadyAnswered){
+				continue;
+			}
+		}
+
+		userIds.append(QString::fromUtf8(member.userId));
+	}
+
+	if (!userIds.isEmpty()){
+		QVariantMap offered = CreateTenantEvent(TenantEvent::s_contractTermsOffered, contract, QByteArray(), {contract.GetInitiatorTenantId()});
+		offered.insert(TenantEvent::s_userIds, userIds);
+		record.events.append(offered);
+	}
+
+	return true;
+}
+
+
+void CContractManagerComp::SetInternalLinks(IContractInfo& contract) const
+{
+	const QByteArray initiatorTenantId = contract.GetInitiatorTenantId();
+	const IContractInfo::Links previousLinks = contract.GetLinks();
+	IContractInfo::Links links;
+	for (const QByteArray& groupId : GetContractPartyGroupIds(contract)){
+		const int linkIndex = FindContractLinkOfPair(previousLinks, initiatorTenantId, groupId);
+		if (linkIndex >= 0){
+			links.append(previousLinks[linkIndex]);
+
+			continue;
+		}
+
+		// Inside the organization: no messages or shares as between organizations
+		IContractInfo::Link link;
+		link.linkId = CreateId();
+		link.tenantAId = initiatorTenantId;
+		link.tenantBId = groupId;
+		link.isMessagingAllowed = false;
+		link.isSharingAllowed = false;
+		links.append(link);
+	}
+
+	contract.SetLinks(links);
 }
 
 
@@ -2851,10 +3540,10 @@ bool CContractManagerComp::AddAllocation(
 	contract.SetAllocations(allocations);
 	allocationId = newAllocation.allocationId;
 
-	JournalEntry entry = CreateEntry(actor, IContractEventInfo::ET_PERMISSIONS_GIVEN, FindTenantName(newAllocation.granteeTenantId));
+	JournalEntry entry = CreateEntry(actor, IContractEventInfo::ET_PERMISSIONS_GIVEN, FindPartyName(contract, newAllocation.granteeTenantId));
 	entry.subjectId = newAllocation.allocationId;
 	record.journal.append(entry);
-	if (contract.GetSignedAt().isValid()){
+	if (contract.GetSignedAt().isValid() && GetContractPartyTenantIds(contract).contains(newAllocation.granteeTenantId)){
 		record.events.append(CreateTenantEvent(TenantEvent::s_contractPermissionsReceived, contract, actor.tenantId, {newAllocation.granteeTenantId}));
 	}
 
@@ -2922,6 +3611,10 @@ void CContractManagerComp::RestartReview(IContractInfo& contract) const
 	const QDateTime now = QDateTime::currentDateTimeUtc();
 	IContractInfo::Parties parties = contract.GetParties();
 	for (IContractInfo::Party& party : parties){
+		if (party.kind == IContractInfo::PK_GROUP){
+			continue;
+		}
+
 		// A refusal stays until the initiator removes the party
 		if (party.state != IContractInfo::PS_DECLINED){
 			party.state = IContractInfo::PS_REVIEWING;
@@ -2957,8 +3650,24 @@ bool CContractManagerComp::Conclude(IContractInfo& contract, ChangeRecord& recor
 		}
 	}
 
+	const QByteArrayList partyTenantIds = GetContractPartyTenantIds(contract);
 	for (const QByteArray& grantorTenantId : std::as_const(grantorTenantIds)){
-		record.events.append(CreateTenantEvent(TenantEvent::s_contractPermissionsReceived, contract, grantorTenantId, GetGranteeTenantIds(contract, grantorTenantId)));
+		QByteArrayList granteeTenantIds;
+		for (const QByteArray& granteeTenantId : GetGranteeTenantIds(contract, grantorTenantId)){
+			if (partyTenantIds.contains(granteeTenantId)){
+				granteeTenantIds.append(granteeTenantId);
+			}
+		}
+
+		if (!granteeTenantIds.isEmpty()){
+			record.events.append(CreateTenantEvent(TenantEvent::s_contractPermissionsReceived, contract, grantorTenantId, granteeTenantIds));
+		}
+	}
+
+	if (!OfferTerms(contract, false, record)){
+		errorMessage = QStringLiteral("The contract members could not be read completely. Please try again.");
+
+		return false;
 	}
 
 	record.isConcluded = true;
@@ -3003,7 +3712,11 @@ void CContractManagerComp::CompleteConclusion(const IContractInfo& contract)
 		Announce(*supersededPtr, supersededRecord);
 	}
 
-	// The parties of a link know each other now
+	// The parties of a link know each other now; an organization knows its groups
+	if (IsInternalContract(contract)){
+		return;
+	}
+
 	for (const IContractInfo::Link& link : contract.GetLinks()){
 		if (m_connectionManagerCompPtr->EnsureConnection(link.tenantAId, link.tenantBId).isEmpty()){
 			SendWarningMessage(0, QStringLiteral("The organizations of a link of the contract '%1' could not be connected").arg(QString::fromUtf8(contract.GetContractId())), "CContractManagerComp");
@@ -3125,6 +3838,23 @@ QString CContractManagerComp::FindTenantName(const QByteArray& tenantId) const
 }
 
 
+QString CContractManagerComp::FindGroupName(const QByteArray& groupId) const
+{
+	imtbase::IObjectCollection::DataPtr dataPtr;
+	const IUserGroupInfo* groupInfoPtr = m_groupCollectionCompPtr->GetObjectData(groupId, dataPtr)
+				? dynamic_cast<const IUserGroupInfo*>(dataPtr.GetPtr())
+				: nullptr;
+
+	return (groupInfoPtr != nullptr) ? groupInfoPtr->GetName() : QString();
+}
+
+
+QString CContractManagerComp::FindPartyName(const IContractInfo& contract, const QByteArray& partyId) const
+{
+	return GetContractPartyGroupIds(contract).contains(partyId) ? FindGroupName(partyId) : FindTenantName(partyId);
+}
+
+
 QString CContractManagerComp::CreateNumber(const IContractInfo& contract) const
 {
 	QString prefix = QStringLiteral("C");
@@ -3186,6 +3916,8 @@ QVariantMap CContractManagerComp::CreateTenantEvent(const QString& type, const I
 	return {
 		{TenantEvent::s_type, type},
 		{TenantEvent::s_contractId, contract.GetContractId()},
+		{TenantEvent::s_contractInitiatorTenantId, contract.GetInitiatorTenantId()},
+		{TenantEvent::s_isInternalContract, IsInternalContract(contract)},
 		{TenantEvent::s_productId, contract.GetProductId()},
 		{TenantEvent::s_sourceTenantId, actorTenantId},
 		{TenantEvent::s_recipientTenantIds, recipients}};

@@ -377,9 +377,12 @@ bool CComplexCollectionFilterRepresentationController::GetSdlRepresentationFromF
 
 		if (!values.isEmpty()){
 			const QVariant& first = values.first();
-			if (!GetSdlMetaTypeFromVariantType(first.typeId(), *representation.filterValueType)){
+			Filter::ValueType valueType = Filter::ValueType::String;
+			if (!GetSdlMetaTypeFromVariantType(first.typeId(), valueType)){
 				return false;
 			}
+
+			representation.filterValueType = valueType;
 		}
 		else{
 			representation.filterValueType = Filter::ValueType::String;

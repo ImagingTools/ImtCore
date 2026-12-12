@@ -27,6 +27,7 @@ These rules apply across the organization unless a repository-specific `AGENTS.m
 - QML UIs must follow the structure and style used in  the repository `ImagingTools/ImtCore`.
 - Component tests must be organized like in the repository `ImagingTools/Acf`.
 - Data model primitives must be implemented like in  the repository `ImagingTools/Acf`.
+- Constants of a primitive or other literal type (`int`, `bool`, `double`, `qint64`, enums, `QLatin1StringView`, `std::string_view`) are `constexpr`, not `static const` or `const`. At namespace scope write `constexpr int s_maxDepth = 8;` without `static`, because `constexpr` already gives internal linkage. In a header shared by several files use `inline constexpr`, in a class `static constexpr`. `const` or `static const` stays for types that cannot be `constexpr`, such as `QString`, `QByteArray` and `QStringLiteral`, and for a value computed at run time. Align the `=` with tabs within a group of consecutive constants. When you change a file, bring its old constants to this rule in the same change.
 
 ## 5. Keep documentation in /Docs
 

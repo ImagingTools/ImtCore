@@ -141,7 +141,8 @@ RelatedTenantInfos CContractRelationshipProviderComp::GetRelatedTenants(const QB
 	const QDateTime now = QDateTime::currentDateTimeUtc();
 	QMap<QByteArray, PartnerLinks> partners;
 	for (const IContractInfoSharedPtr& contractPtr : contracts){
-		if (!contractPtr.IsValid() || contractPtr->GetProductId() != productId){
+		// The groups of an internal contract are no partners
+		if (!contractPtr.IsValid() || contractPtr->GetProductId() != productId || IsInternalContract(*contractPtr)){
 			continue;
 		}
 

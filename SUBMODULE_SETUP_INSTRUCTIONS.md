@@ -78,12 +78,12 @@ git submodule status
 ls -la 3rdParty/Python/3.8/
 
 # Test that build configuration can find Python
-# (paths in CMake/QMake files remain unchanged)
+# (paths in CMake files remain unchanged)
 ```
 
 ## Important Notes
 
-- **No code changes required**: All CMake and QMake files that reference `3rdParty/Python/3.8` will continue to work as-is because the path structure is preserved
+- **No code changes required**: All CMake files that reference `3rdParty/Python/3.8` will continue to work as-is because the path structure is preserved
 - **Cloning for others**: After the submodule is added, users cloning the repository should use:
   ```bash
   git clone --recurse-submodules https://github.com/ImagingTools/ImtCore.git
@@ -99,7 +99,6 @@ ls -la 3rdParty/Python/3.8/
 These files reference the Python path but do NOT need modification:
 - `Config/CMake/ImtCoreEnv.cmake` - Sets `PYTHON38DIR` variable
 - `Config/CMake/pybind11.cmake` - Includes and links Python libraries
-- `Config/QMake/pybind11.pri` - QMake configuration for Python
 
 The path `3rdParty/Python/3.8` will be identical after the submodule is checked out.
 

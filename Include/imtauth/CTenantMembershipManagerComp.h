@@ -36,7 +36,7 @@ public:
 	I_END_COMPONENT;
 
 	// reimplemented (imtauth::ITenantMembershipManager)
-	virtual MembershipIds GetMembershipsByTenant(const QByteArray& tenantId) const override;
+	virtual MembershipIds GetMembershipsByTenant(const QByteArray& tenantId, bool* isReadPtr = nullptr) const override;
 	virtual MembershipIds GetMembershipsByUser(const QByteArray& userId, bool* isReadPtr = nullptr) const override;
 	virtual ITenantMembershipUniquePtr GetMembership(const QByteArray& membershipId) const override;
 	virtual ITenantMembershipUniquePtr FindMembership(const QByteArray& userId, const QByteArray& tenantId, bool* isReadPtr = nullptr) const override;

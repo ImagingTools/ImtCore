@@ -912,8 +912,8 @@ bool CSqlDatabaseObjectCollectionComp::SetElementName(const Id& elementId, const
 		return false;
 	}
 
-	QString escapedName = imtdb::SqlEncode(name);
-	QByteArray query = m_objectDelegateCompPtr->CreateRenameObjectQuery(*this, elementId, escapedName, nullptr);
+	// The delegate escapes the name
+	QByteArray query = m_objectDelegateCompPtr->CreateRenameObjectQuery(*this, elementId, name, nullptr);
 	if (query.isEmpty()){
 		SendErrorMessage(0, "Database query could not be created", "Database collection");
 
@@ -947,16 +947,10 @@ bool CSqlDatabaseObjectCollectionComp::SetElementDescription(const Id& elementId
 
 		return false;
 	}
-	QString escapedDescription = imtdb::SqlEncode(description);
-	if (escapedDescription.length() > *m_maxLengthCommentAttrPtr){
-		escapedDescription = escapedDescription.left(*m_maxLengthCommentAttrPtr);
-		// Ensure we don't split an escaped quote pair ('')
-		while (escapedDescription.endsWith(QLatin1Char('\'')) && escapedDescription.count(QLatin1Char('\'')) % 2 != 0){
-			escapedDescription.chop(1);
-		}
-	}
+	// The delegate escapes the description
+	const QString limitedDescription = description.left(qMax(0, *m_maxLengthCommentAttrPtr));
 
-	QByteArray query = m_objectDelegateCompPtr->CreateDescriptionObjectQuery(*this, elementId, escapedDescription, nullptr);
+	QByteArray query = m_objectDelegateCompPtr->CreateDescriptionObjectQuery(*this, elementId, limitedDescription, nullptr);
 	if (query.isEmpty()){
 		SendErrorMessage(0, "Database query could not be created", "Database collection");
 

@@ -255,7 +255,7 @@ Rectangle {
 				Text {
 					anchors.verticalCenter: parent.verticalCenter
 					width: dataRow.columnsWidth * 0.18
-					text: revisionDelegate.revisionItem ? revisionDelegate.revisionItem.timestamp : ""
+					text: revisionDelegate.revisionItem ? Functions.dateTimeText(revisionDelegate.revisionItem.timestamp) : ""
 					font.pixelSize: Style.fontSizeM
 					color: Style.inactiveTextColor
 					elide: Text.ElideRight

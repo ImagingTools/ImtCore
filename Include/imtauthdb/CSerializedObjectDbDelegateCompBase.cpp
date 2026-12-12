@@ -109,13 +109,11 @@ QByteArray CSerializedObjectDbDelegateCompBase::CreateDeleteObjectsQuery(
 	}
 
 	QString retVal;
-	QStringList ids;
 	for (const QByteArray& objectId : objectIds){
 		retVal += CreateDependentStatements(objectId, nullptr);
-		ids << IdLiteral(objectId);
 	}
 
-	retVal += QStringLiteral(R"(DELETE FROM %1 WHERE "Id" IN (%2);)").arg(GetQuotedTableName(), ids.join(QStringLiteral(", ")));
+	retVal += QStringLiteral(R"(DELETE FROM %1 WHERE "Id" IN (%2);)").arg(GetQuotedTableName(), imtdb::SqlValueList(objectIds));
 
 	return retVal.toUtf8();
 }

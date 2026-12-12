@@ -47,7 +47,7 @@ function compileQml(documents, options = {}){
             fs.writeFileSync(file, text)
         }
         let output = path.join(root, 'out')
-        let result = compile({ mode: 'js', entry: path.join(root, 'app', 'Main.qml'), output, name: 'index', minify: !!options.minify })
+        let result = compile({ mode: 'js', entry: path.join(root, 'app', 'Main.qml'), output, name: 'index', minify: !!options.minify, config: options.config ? path.join(root, 'app', options.config) : undefined })
         if(result.warnings.length && !options.allowWarnings) throw new Error(result.warnings.join('\n'))
         return applicationPart(fs.readFileSync(path.join(output, 'index.js'), 'utf8'))
     } finally {

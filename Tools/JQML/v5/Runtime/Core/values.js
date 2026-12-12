@@ -1,7 +1,29 @@
 // Value kinds of QML properties: default value and coercion on write.
 // Coercion rules are the ones of the current runtime (QtQml/Int.js, Real.js, Bool.js, String.js).
 
+const { QPointF, QSizeF, QRectF } = require('./ValueTypes')
+
+function geometryKind(Class, fields){
+    return {
+        initial: undefined,
+        create: () => new Class(),
+        coerce(value){
+            if(value === null) return new Class()
+            if(typeof value === 'string'){
+                let parts = value.split(/[x,]/)
+                if(parts.length === fields.length && parts.every(part => part.trim() && Number.isFinite(Number(part)))) return new Class(...parts.map(Number))
+            } else if(value && typeof value === 'object'){
+                return new Class(...fields.map(field => value[field] === undefined ? undefined : Number(value[field])))
+            }
+            throw 'Cannot assign value to ' + Class.name
+        },
+    }
+}
+
 const kinds = {
+    point: geometryKind(QPointF, ['x', 'y']),
+    size: geometryKind(QSizeF, ['width', 'height']),
+    rect: geometryKind(QRectF, ['x', 'y', 'width', 'height']),
     // list<T> of a QML document (QQmlListProperty of QQmlVMEMetaObject): an empty list until set; an array is copied,
     // one object is a list of it
     list: {

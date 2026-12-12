@@ -39,7 +39,21 @@ function injectStyle(){
     style.textContent = `
         html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; }
         .jq2 { position: absolute; left: 0; top: 0; z-index: 0; box-sizing: border-box; overflow: visible; pointer-events: none; user-select: none; }
-        .jq2-input { user-select: text; }
+        .jq2-input { user-select: text; appearance: none; -webkit-appearance: none; }
+        .jq2-input::-ms-reveal { display: none; }
+        .jq2-input::-ms-clear { display: none; }
+        .jq2-input::-webkit-credentials-auto-fill-button { visibility: hidden; pointer-events: none; }
+        @keyframes jq2-autofilled { from {} to {} }
+        .jq2-input:autofill {
+            background-clip: text !important; -webkit-background-clip: text !important;
+            -webkit-text-fill-color: var(--jq2-input-color, currentColor) !important; box-shadow: none !important;
+            animation-name: jq2-autofilled; animation-duration: 1ms;
+        }
+        .jq2-input:-webkit-autofill {
+            background-clip: text !important; -webkit-background-clip: text !important;
+            -webkit-text-fill-color: var(--jq2-input-color, currentColor) !important; box-shadow: none !important;
+            animation-name: jq2-autofilled; animation-duration: 1ms;
+        }
         .jq2-input::selection { background: var(--jq2-selection); color: var(--jq2-selected-text); }
         .jq2-text { display: flex; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 12px; }
         .jq2-text-inner { white-space: pre; line-height: normal; }
@@ -63,6 +77,63 @@ function implicitChanged(item){
 function sizeChanged(item){
     engine.markDirty(item, GEOMETRY)
     if(item.$parent && item.$parent.$childGeometryChanged) item.$parent.$childGeometryChanged(item)
+}
+
+function liveChildList(owner, cacheKey, filter, accepts){
+    let current = () => {
+        let children = (owner.$children || []).filter(filter)
+        // QQuickItem::data lists QObject resources before visual child items.
+        if(cacheKey === '$dataList') children.sort((a, b) => Number(a instanceof Item) - Number(b instanceof Item))
+        return children
+    }
+    if(!owner[cacheKey]) owner[cacheKey] = new Proxy([], {
+        get(target, key){
+            let children = current()
+            if(key === 'length') return children.length
+            if(key === Symbol.iterator) return children[Symbol.iterator].bind(children)
+            if(key === 'push') return (...items) => {
+                for(let item of items) if(accepts(item)) item.$setParent(owner)
+                return current().length
+            }
+            if(['pop', 'shift', 'unshift', 'splice', 'reverse', 'sort'].includes(key)) return (...args) => {
+                let before = current().slice()
+                let after = before.slice()
+                let result = Array.prototype[key].apply(after, args)
+                for(let item of before) if(!after.includes(item) && item.$parent === owner) item.$setParent(null)
+                for(let item of after) if(accepts(item) && item.$parent !== owner) item.$setParent(owner)
+                return result
+            }
+            if(typeof key === 'string' && /^(0|[1-9]\d*)$/.test(key)) return children[Number(key)]
+            return Reflect.get(children, key, children)
+        },
+        ownKeys(){
+            return Object.keys(current()).concat('length')
+        },
+        getOwnPropertyDescriptor(target, key){
+            if(key === 'length') return Reflect.getOwnPropertyDescriptor(target, key)
+            let children = current()
+            if(Object.prototype.hasOwnProperty.call(children, key)){
+                return { value: children[key], enumerable: true, configurable: true, writable: true }
+            }
+        },
+        has(target, key){
+            let children = current()
+            if(key === 'length') return true
+            if(typeof key === 'string' && /^(0|[1-9]\d*)$/.test(key)) return Number(key) < children.length
+            return Reflect.has(children, key)
+        },
+        set(target, key, value){
+            let before = current().slice()
+            let after = before.slice()
+            if(key === 'length') after.length = Number(value)
+            else if(typeof key === 'string' && /^(0|[1-9]\d*)$/.test(key)) after[Number(key)] = value
+            else return false
+            for(let item of before) if(!after.includes(item) && item.$parent === owner) item.$setParent(null)
+            for(let item of after) if(accepts(item) && item.$parent !== owner) item.$setParent(owner)
+            return true
+        }
+    })
+    return owner[cacheKey]
 }
 
 class Item extends QtObject {
@@ -119,11 +190,11 @@ class Item extends QtObject {
         // QQuickItemPrivate::addChild / removeChild
         if(old instanceof Item){
             old.$paintOrder = null
-            engine.emit(old, Item.SIGNAL_childrenChanged)
+            if(!this.$initialParentChange) engine.emit(old, Item.SIGNAL_childrenChanged)
         }
         if(parent instanceof Item){
             parent.$paintOrder = null
-            engine.emit(parent, Item.SIGNAL_childrenChanged)
+            if(!this.$initialParentChange) engine.emit(parent, Item.SIGNAL_childrenChanged)
             // a parent that takes its children elsewhere (Pane: its contentItem, Container: its contentModel)
             if(parent.$childAdded) parent.$childAdded(this)
         } else if(parent && parent.$childAdded){
@@ -235,26 +306,30 @@ class Item extends QtObject {
     // Item.children holds the visual children; resources the other objects; data both
     get children(){
         engine.track(this, Item.SIGNAL_childrenChanged)
-        return this.$children ? this.$children.filter(child => child instanceof Item) : []
+        return liveChildList(this, '$visualChildrenList', child => child instanceof Item, child => child instanceof Item)
     }
     // a list assignment: QQuickItemPrivate::children_clear, then children_append for each item
     set children(list){
+        list = Array.from(list || [])
         for(let child of this.children) child.$setParent(null)
         for(let child of list || []){
             if(child instanceof Item) child.$setParent(this)
         }
     }
-    get resources(){ return this.$children ? this.$children.filter(child => !(child instanceof Item)) : [] }
+    get resources(){ return liveChildList(this, '$resourcesList', child => !(child instanceof Item), child => child && child.$setParent) }
     // resources_clear / resources_append
     set resources(list){
+        list = Array.from(list || [])
         for(let child of this.resources) child.$setParent(null)
         for(let child of list || []){
             if(child && child.$setParent) child.$setParent(this)
         }
     }
-    get data(){ return this.$children ? this.$children.slice() : [] }
+    // QQmlListProperty is live: appending through aliases reparents objects into the Item.
+    get data(){ return liveChildList(this, '$dataList', () => true, child => child && child.$setParent) }
     // data_clear (the resources and the children), then data_append of each object
     set data(list){
+        list = Array.from(list || [])
         for(let child of this.data) child.$setParent(null)
         for(let child of list || []){
             if(child && child.$setParent) child.$setParent(this)
@@ -478,7 +553,7 @@ function linePos(item, anchorLine){
         case BOTTOM: return base + target.height
         case HCENTER: return base + half(target, target.width)
         case VCENTER: return base + half(target, target.height)
-        case BASELINE: return base + target.baselineOffset
+        case BASELINE: return base + target.$v[Item.BASELINEOFFSET]
     }
     return 0
 }
@@ -622,6 +697,14 @@ class Anchors extends GroupObject {
     // QQuickAnchors::setLeftMargin.
     $write(id, value){
         let prop = Anchors.$type.props[id]
+        if(LINE_AXES[prop.name] && value){
+            let owner = this.$owner
+            let target = value instanceof AnchorLine ? value.item : value
+            if(!(target instanceof Item) || target === owner || (target !== owner.$parent && target.$parent !== owner.$parent)){
+                console.warn('Cannot anchor to an item that is not a parent or sibling')
+                return
+            }
+        }
         let bit = EXPLICIT_BITS[prop.name]
         // undefined resets a margin (QQuickAnchors::resetLeftMargin): it follows margins again
         if(bit && value === undefined){

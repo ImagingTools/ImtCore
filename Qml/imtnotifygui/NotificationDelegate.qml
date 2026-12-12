@@ -71,7 +71,7 @@ Rectangle {
 			return ""
 		}
 
-		return Qt.formatDateTime(new Date(notificationDelegate.notificationItem.createdAt), "dd.MM.yyyy hh:mm")
+		return Functions.dateTimeText(notificationDelegate.notificationItem.createdAt)
 	}
 
 	function titleText(){

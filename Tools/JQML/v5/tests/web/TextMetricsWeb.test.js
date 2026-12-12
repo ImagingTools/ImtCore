@@ -19,3 +19,50 @@ Item {
         await client.close()
     }
 })
+
+test('elision agrees with the quantized implicit width at fractional pixel boundaries', { skip: !playwright() }, async () => {
+    const client = await browser()
+    try {
+        const page = await client.open(`import QtQuick
+Item {
+    property alias leftExact: leftExact
+    property alias middleExact: middleExact
+    property alias rightExact: rightExact
+    property alias leftNarrow: leftNarrow
+    property alias middleNarrow: middleNarrow
+    property alias rightNarrow: rightNarrow
+    property alias noneNarrow: noneNarrow
+    Text { id: measured; text: "Sign in"; font.family: "Segoe UI"; font.pixelSize: 14 }
+    Text { id: leftExact; text: measured.text; width: measured.implicitWidth; font.family: measured.font.family; font.pixelSize: measured.font.pixelSize; elide: Text.ElideLeft }
+    Text { id: middleExact; text: measured.text; width: measured.implicitWidth; font.family: measured.font.family; font.pixelSize: measured.font.pixelSize; elide: Text.ElideMiddle }
+    Text { id: rightExact; text: measured.text; width: measured.implicitWidth; font.family: measured.font.family; font.pixelSize: measured.font.pixelSize; elide: Text.ElideRight }
+    Text { id: leftNarrow; text: measured.text; width: measured.implicitWidth - 1/64; font.family: measured.font.family; font.pixelSize: measured.font.pixelSize; elide: Text.ElideLeft }
+    Text { id: middleNarrow; text: measured.text; width: measured.implicitWidth - 1/64; font.family: measured.font.family; font.pixelSize: measured.font.pixelSize; elide: Text.ElideMiddle }
+    Text { id: rightNarrow; text: measured.text; width: measured.implicitWidth - 1/64; font.family: measured.font.family; font.pixelSize: measured.font.pixelSize; elide: Text.ElideRight }
+    Text { id: noneNarrow; text: measured.text; width: measured.implicitWidth - 1/64; font.family: measured.font.family; font.pixelSize: measured.font.pixelSize; elide: Text.ElideNone }
+}`)
+        const result = await page.evaluate(() => Object.fromEntries(
+            ['leftExact', 'middleExact', 'rightExact', 'leftNarrow', 'middleNarrow', 'rightNarrow', 'noneNarrow']
+                .map(name => {
+                    const item = window.__root[name]
+                    return [name, { line: item.$layout.lines[0], truncated: item.truncated, width: item.width, contentWidth: item.$layout.contentWidth }]
+                })
+        ))
+        for(const name of ['leftExact', 'middleExact', 'rightExact']){
+            assert.equal(result[name].line, 'Sign in', name)
+            assert.equal(result[name].truncated, false, name)
+            assert.ok(result[name].contentWidth <= result[name].width, name)
+        }
+        for(const name of ['leftNarrow', 'middleNarrow', 'rightNarrow']){
+            assert.notEqual(result[name].line, 'Sign in', name)
+            assert.equal(result[name].truncated, true, name)
+            assert.ok(result[name].contentWidth <= result[name].width, name)
+        }
+        assert.equal(result.noneNarrow.line, 'Sign in')
+        assert.equal(result.noneNarrow.truncated, false)
+        assert.ok(result.noneNarrow.contentWidth > result.noneNarrow.width)
+        assert.deepEqual(page.errors, [])
+    } finally {
+        await client.close()
+    }
+})

@@ -38,6 +38,7 @@
 #include <imtbase/CTimeFilterParam.h>
 #include <imtbase/CObjectCollection.h>
 #include <imtbase/COperationDescription.h>
+#include <imtcol/imtcol.h>
 #include <imtbase/IRevisionController.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauth/imtauth.h>
@@ -219,6 +220,38 @@ namespace imtservergql
 		return it.value();
 	}
 	return var.typeName();
+}
+
+
+/**
+	The complex filter of the request joins the one the access filters (SetAdditionalFilters) may have set before:
+	a parameters set keeps its first parameter. The restriction stays a nested expression, so the OR-logic of the
+	request cannot widen it. False when there is no such filter.
+*/
+static bool MergeIntoAccessFilter(iprm::CParamsSet& filterParams, const imtbase::CComplexCollectionFilter& requestFilter)
+{
+	imtbase::CComplexCollectionFilter* accessFilterPtr = dynamic_cast<imtbase::CComplexCollectionFilter*>(filterParams.GetEditableParameter(QByteArrayLiteral("ComplexFilter")));
+	if (accessFilterPtr == nullptr){
+		return false;
+	}
+
+	const imtbase::IComplexCollectionFilter::FilterExpression accessExpression = accessFilterPtr->GetFilterExpression();
+	const imtbase::IComplexCollectionFilter::FilterExpression& requestExpression = requestFilter.GetFilterExpression();
+
+	imtbase::CComplexCollectionFilter mergedFilter;
+	mergedFilter.CopyFrom(requestFilter);
+	if (!accessExpression.fieldFilters.isEmpty() || !accessExpression.filterExpressions.isEmpty()){
+		imtbase::IComplexCollectionFilter::FilterExpression combinedExpression;
+		combinedExpression.logicalOperation = imtbase::IComplexCollectionFilter::LO_AND;
+		combinedExpression.filterExpressions << accessExpression;
+		if (!requestExpression.fieldFilters.isEmpty() || !requestExpression.filterExpressions.isEmpty()){
+			combinedExpression.filterExpressions << requestExpression;
+		}
+
+		mergedFilter.SetFilterExpression(combinedExpression);
+	}
+
+	return accessFilterPtr->CopyFrom(mergedFilter);
 }
 
 
@@ -1263,6 +1296,9 @@ sdl::V1_0::imtbase::CGetCollectionHeadersPayload CObjectCollectionControllerComp
 			headerRepresentation.id = headerInfo.headerId;
 			headerRepresentation.filterable = headerInfo.filterable;
 			headerRepresentation.sortable = headerInfo.sortable;
+			if (headerInfo.valueType == imtcol::ICollectionHeadersProvider::VT_DATE_TIME){
+				headerRepresentation.valueType = QStringLiteral("DateTime");
+			}
 
 			QString headerName = headerInfo.headerName;
 			if (m_translationManagerCompPtr.IsValid()){
@@ -1419,8 +1455,8 @@ sdl::V1_0::imtbase::CInsertNewObjectPayload CObjectCollectionControllerCompBase:
 		return sdl::V1_0::imtbase::CInsertNewObjectPayload();
 	}
 
-	CreateUserActionLog(objectId, typeId, imtauth::IUserRecentAction::s_createActionTypeId, gqlRequest);
-	response.objectId = objectId;
+	CreateUserActionLog(result, typeId, imtauth::IUserRecentAction::s_createActionTypeId, gqlRequest);
+	response.objectId = result;
 
 	return response;
 }
@@ -1472,6 +1508,10 @@ sdl::V1_0::imtbase::CSetObjectDataPayload CObjectCollectionControllerCompBase::O
 	}
 
 	if (!CheckObjectData(gqlRequest, objectId, *objectPtr.GetPtr(), errorMessage)){
+		return sdl::V1_0::imtbase::CSetObjectDataPayload();
+	}
+
+	if (!AdaptObjectToStore(gqlRequest, objectId, *objectPtr.GetPtr(), errorMessage)){
 		return sdl::V1_0::imtbase::CSetObjectDataPayload();
 	}
 
@@ -2982,23 +3022,35 @@ QJsonObject CObjectCollectionControllerCompBase::GetObjectListFromRequest(
 	int count = -1;
 
 	const imtgql::CGqlParamObject* viewParamsPtr = nullptr;
+	const imtgql::CGqlParamObject* selectionParamsPtr = nullptr;
 	const imtgql::CGqlParamObject* inputParamsPtr = gqlRequest.GetParamObject("input");
 	if (inputParamsPtr != nullptr){
 		viewParamsPtr = inputParamsPtr->GetParamArgumentObjectPtr("viewParams");
+		selectionParamsPtr = inputParamsPtr->GetParamArgumentObjectPtr("selectionParams");
 	}
 
+	// The access filters are set without view parameters too: else a list without them shows the objects of all organizations
 	if (viewParamsPtr != nullptr){
 		offset = viewParamsPtr->GetParamArgumentValue("offset").toInt();
 		count = viewParamsPtr->GetParamArgumentValue("count").toInt();
 
 		PrepareFilters(gqlRequest, *viewParamsPtr, filterParams);
 	}
-	else if (inputParamsPtr->ContainsParam("selectionParams")){
-		const imtgql::CGqlParamObject* selectionParamsPtr = inputParamsPtr->GetParamArgumentObjectPtr("selectionParams");
-		if (selectionParamsPtr != nullptr){
+	else{
+		// The offset and the count are arguments of the input, with or without the selection parameters
+		if (inputParamsPtr != nullptr && inputParamsPtr->ContainsParam("offset")){
 			offset = inputParamsPtr->GetParamArgumentValue("offset").toInt();
+		}
+
+		if (inputParamsPtr != nullptr && inputParamsPtr->ContainsParam("count")){
 			count = inputParamsPtr->GetParamArgumentValue("count").toInt();
+		}
+
+		if (selectionParamsPtr != nullptr){
 			PrepareFilters(gqlRequest, *selectionParamsPtr, filterParams);
+		}
+		else{
+			PrepareFilters(gqlRequest, imtgql::CGqlParamObject(), filterParams);
 		}
 	}
 
@@ -3080,14 +3132,15 @@ QJsonObject CObjectCollectionControllerCompBase::GetElementsCount(const imtgql::
 
 	iprm::CParamsSet filterParams;
 	const imtgql::CGqlParamObject* viewParamsPtr = inputParamsPtr->GetParamArgumentObjectPtr("viewParams");
+	const imtgql::CGqlParamObject* selectionParamsPtr = inputParamsPtr->GetParamArgumentObjectPtr("selectionParams");
 	if (viewParamsPtr != nullptr){
 		PrepareFilters(gqlRequest, *viewParamsPtr, filterParams);
 	}
-	else if (inputParamsPtr->ContainsParam("selectionParams")){
-		const imtgql::CGqlParamObject* selectionParamsPtr = inputParamsPtr->GetParamArgumentObjectPtr("selectionParams");
-		if (selectionParamsPtr != nullptr){
-			PrepareFilters(gqlRequest, *selectionParamsPtr, filterParams);
-		}
+	else if (selectionParamsPtr != nullptr){
+		PrepareFilters(gqlRequest, *selectionParamsPtr, filterParams);
+	}
+	else{
+		PrepareFilters(gqlRequest, imtgql::CGqlParamObject(), filterParams);
 	}
 
 	int elementsCount = m_objectCollectionCompPtr->GetElementsCount(&filterParams);
@@ -3615,12 +3668,12 @@ bool CObjectCollectionControllerCompBase::SetupGqlItem(
 			idoc::MetaInfoPtr elementMetaInfo = m_objectCollectionCompPtr->GetElementMetaInfo(collectionId);
 			if (elementMetaInfo.IsValid()){
 				if (informationId == QByteArrayLiteral("added")){
-					elementInformation = elementMetaInfo->GetMetaInfo(imtbase::IObjectCollection::MIT_INSERTION_TIME)
-					.toDateTime().toString("dd.MM.yyyy hh:mm:ss");
+					elementInformation = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(
+							imtcol::CCollectionRepresentationConverter::FromStoredTime(elementMetaInfo->GetMetaInfo(imtbase::IObjectCollection::MIT_INSERTION_TIME).toDateTime()));
 				}
 				else if (informationId == QByteArrayLiteral("lastModified")){
-					elementInformation = elementMetaInfo->GetMetaInfo(imtbase::IObjectCollection::MIT_LAST_OPERATION_TIME)
-					.toDateTime().toString("dd.MM.yyyy hh:mm:ss");
+					elementInformation = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(
+							imtcol::CCollectionRepresentationConverter::FromStoredTime(elementMetaInfo->GetMetaInfo(imtbase::IObjectCollection::MIT_LAST_OPERATION_TIME).toDateTime()));
 				}
 			}
 		}
@@ -3676,12 +3729,12 @@ bool CObjectCollectionControllerCompBase::SetupGqlItem(
 		else{
 			if (elementMetaInfo.IsValid()){
 				if (informationId == QByteArrayLiteral("added")){
-					elementInformation = elementMetaInfo->GetMetaInfo(imtbase::IObjectCollection::MIT_INSERTION_TIME)
-					.toDateTime().toString("dd.MM.yyyy hh:mm:ss");
+					elementInformation = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(
+							imtcol::CCollectionRepresentationConverter::FromStoredTime(elementMetaInfo->GetMetaInfo(imtbase::IObjectCollection::MIT_INSERTION_TIME).toDateTime()));
 				}
 				else if (informationId == QByteArrayLiteral("lastModified")){
-					elementInformation = elementMetaInfo->GetMetaInfo(imtbase::IObjectCollection::MIT_LAST_OPERATION_TIME)
-					.toDateTime().toString("dd.MM.yyyy hh:mm:ss");
+					elementInformation = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(
+							imtcol::CCollectionRepresentationConverter::FromStoredTime(elementMetaInfo->GetMetaInfo(imtbase::IObjectCollection::MIT_LAST_OPERATION_TIME).toDateTime()));
 				}
 			}
 		}
@@ -3839,7 +3892,9 @@ void CObjectCollectionControllerCompBase::PrepareFilters(
 				ReplaceComplexFilterFields(*complexFilterPtr);
 				SetAdditionalFilters(gqlRequest, *complexFilterPtr);
 
-				filterParams.SetEditableParameter("ComplexFilter", complexFilterPtr.PopPtr(), true);
+				if (!MergeIntoAccessFilter(filterParams, *complexFilterPtr)){
+					filterParams.SetEditableParameter("ComplexFilter", complexFilterPtr.PopPtr(), true);
+				}
 			}
 			else{
 				SendErrorMessage(0, QStringLiteral("Unable to create collection filter from SDL representation"));
@@ -4498,6 +4553,16 @@ bool CObjectCollectionControllerCompBase::CheckObjectData(
 			const imtgql::CGqlRequest& /*gqlRequest*/,
 			const QByteArray& /*objectId*/,
 			const istd::IChangeable& /*object*/,
+			QString& /*errorMessage*/) const
+{
+	return true;
+}
+
+
+bool CObjectCollectionControllerCompBase::AdaptObjectToStore(
+			const imtgql::CGqlRequest& /*gqlRequest*/,
+			const QByteArray& /*objectId*/,
+			istd::IChangeable& /*object*/,
 			QString& /*errorMessage*/) const
 {
 	return true;

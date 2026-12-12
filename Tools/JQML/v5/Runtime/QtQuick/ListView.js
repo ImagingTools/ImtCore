@@ -101,7 +101,9 @@ class ListView extends Item {
         this.$currentEntry = null     // the entry of the current item
         this.$moveReason = MOVE_OTHER
         this.$internalMove = 0        // the view moves itself (setPosition): not a move of the user
+        this.$zeroArea = false
         this.$model = null
+        this.$pendingCompletedModelSync = false
         this.$filling = false
         this.$pool = []               // released { item, ctx } kept for reuseItems
         this.$header = null
@@ -1108,6 +1110,13 @@ class ListView extends Item {
     // A null-size view without entries does not fill at all
     $fill(withBuffer = false){
         if(this.$filling || !(this.$f & engine.COMPLETED)) return
+        const zeroArea = this.$v[Item.WIDTH] === 0 && this.$v[Item.HEIGHT] === 0
+        // Qt retains a current delegate outside the visible range at zero size, then
+        // makes a fresh visible delegate when the view first gets a nonzero area.
+        if(this.$zeroArea && !zeroArea){
+            this.$release(this.$v[ListView.CURRENTINDEX], false)
+        }
+        this.$zeroArea = zeroArea
         if(!this.$hasItems()){
             this.$placeHeaderFooter()
             return
@@ -1350,6 +1359,11 @@ class ListView extends Item {
     // one after the other, refill, and the view put back within its extents unless it is moved (fixupPosition); after
     // a move of the view only refill (QQuickItemView::viewportMoved)
     $polish(){
+        if(this.$pendingCompletedModelSync){
+            this.$pendingCompletedModelSync = false
+            this.$sync('model')
+            return
+        }
         let withBuffer = !!this.$fillBuffer
         this.$fillBuffer = false
         if(!this.$forceLayout || !(this.$f & engine.COMPLETED)){
@@ -1402,7 +1416,7 @@ class ListView extends Item {
         // QQuickItemView::setCurrentIndex: moveReason SetIndex (not for a change of the model), updateCurrent
         if(id === ListView.CURRENTINDEX && this.$v[id] !== old){
             if(!this.$modelUpdating && !this.$viewMovedCurrent && this.$f & engine.COMPLETED) this.$moveReason = MOVE_SET_INDEX
-            this.$ensureCurrentItem()
+            if(!this.$pendingCompletedModelSync) this.$ensureCurrentItem()
         }
         // QQuickListView::geometryChange drains the pool, setReuseItems(false) as well
         else if((id === Item.WIDTH || id === Item.HEIGHT || id === ListView.REUSEITEMS) && this.$v[id] !== old && this.$pool.length){
@@ -1420,6 +1434,14 @@ class ListView extends Item {
     // inserted among them are made at their place; entries removed above the view give their place to the ones after,
     // so the content in the view does not jump. The view lays out with the next polish
     $modelChanged(kind, index, count, roles = null, to = -1){
+        // Model changes in its Component.onCompleted handler update count immediately, but Qt incubates the
+        // corresponding delegates after the QML creation/completion pass has returned to the event loop.
+        if(this.$model && this.$model.$completionHandlerRunning){
+            this.$pendingCompletedModelSync = true
+            this.$write(ListView.COUNT, modelRows(this.$model).count)
+            engine.queuePolish(this)
+            return
+        }
         if(kind === 'move' || kind === 'insert' || kind === 'remove'){
             this.$modelUpdating = true
             try {
@@ -1645,6 +1667,9 @@ const scrolled = (view) => {
     view.$bufferBefore = view.$reversed() ? velocity >= 0 : velocity < 0
     view.$updateBeginningEnd()
     engine.queuePolish(view)
+    // QQuickItemView::viewportMoved refills from the new position immediately. A write to
+    // contentX/Y in Component.onCompleted can otherwise be observed before the queued polish.
+    view.$fill(false)
     view.$strictViewportMoved()
 }
 // QQuickListView::setOrientation: the flick direction follows the orientation unless it was set

@@ -30,6 +30,18 @@ class ListModel extends QtObject {
         this.$rows = []
         this.$views = null
         this.$roles = new Map()
+        this.$completionHandlerRunning = false
+    }
+
+    // Model changes in Component.onCompleted are delivered to views before the event loop returns, but
+    // QQmlDelegateModel incubates their delegates on the next frame.
+    $complete(){
+        this.$completionHandlerRunning = true
+        try {
+            super.$complete()
+        } finally {
+            this.$completionHandlerRunning = false
+        }
     }
 
     // initial rows from ListElement children, written by the compiler

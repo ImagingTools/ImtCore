@@ -20,6 +20,17 @@ public:
 	};
 	I_DECLARE_ENUM(FieldType, FT_SCALAR, FT_ARRAY);
 
+	/**
+		What the values of a column are, so that a client shows them as such.
+	*/
+	enum ValueType
+	{
+		VT_TEXT,
+		/// A time in ISO 8601 UTC; a client shows it in its own time zone and locale
+		VT_DATE_TIME
+	};
+	I_DECLARE_ENUM(ValueType, VT_TEXT, VT_DATE_TIME);
+
 	struct HeaderInfo
 	{
 		QByteArray headerId;
@@ -28,11 +39,13 @@ public:
 		bool filterable = true;
 		QByteArray permissionId;
 		FieldType fieldType = FT_SCALAR;
+		ValueType valueType = VT_TEXT;
 
 		bool operator == (const HeaderInfo& other) const
 		{
 			return (headerId == other.headerId) &&
 					(fieldType == other.fieldType) &&
+					(valueType == other.valueType) &&
 					(headerName == other.headerName) &&
 					(sortable == other.sortable) &&
 					(filterable == other.filterable) &&

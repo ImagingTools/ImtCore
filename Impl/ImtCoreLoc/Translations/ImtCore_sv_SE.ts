@@ -6301,6 +6301,14 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <translation>Avtal ingånget</translation>
     </message>
     <message>
+        <source>&quot;{partner}&quot; asks you to accept the terms of the contract &quot;{subject}&quot;</source>
+        <translation>&quot;{partner}&quot; ber dig godkänna villkoren i avtalet &quot;{subject}&quot;</translation>
+    </message>
+    <message>
+        <source>Contract terms to accept</source>
+        <translation>Avtalsvillkor att godkänna</translation>
+    </message>
+    <message>
         <location line="+2"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-68"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-70"/>
@@ -10305,6 +10313,10 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
 <context>
     <name>ContractAllocationDialog</name>
     <message>
+        <source>Choose among the permissions your organization holds. A user of %1 gets them once the user has accepted the terms of the contract.</source>
+        <translation>Välj bland organisationens behörigheter. En användare i %1 får dem när användaren har godkänt avtalets villkor.</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+50"/>
         <source>Give</source>
         <translation>Ge</translation>
@@ -10638,7 +10650,58 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
 </context>
 <context>
+    <name>ContractMembersPage</name>
+    <message>
+        <source>1 user</source>
+        <translation>1 användare</translation>
+    </message>
+    <message>
+        <source>Accepted by %1 of %2</source>
+        <translation>Godkänt av %1 av %2</translation>
+    </message>
+    <message>
+        <source>%1 users</source>
+        <translation>%1 användare</translation>
+    </message>
+    <message>
+        <source>The contract needs no acceptance: the users of the groups get its permissions while it is in force.</source>
+        <translation>Avtalet kräver inget godkännande: gruppernas användare får dess behörigheter så länge det gäller.</translation>
+    </message>
+    <message>
+        <source>Remind</source>
+        <translation>Påminn</translation>
+    </message>
+    <message>
+        <source>The users who have not answered are reminded</source>
+        <translation>Användarna som inte har svarat påminns</translation>
+    </message>
+    <message>
+        <source>User</source>
+        <translation>Användare</translation>
+    </message>
+    <message>
+        <source>Groups</source>
+        <translation>Grupper</translation>
+    </message>
+    <message>
+        <source>Answer</source>
+        <translation>Svar</translation>
+    </message>
+    <message>
+        <source>Answered</source>
+        <translation>Besvarad</translation>
+    </message>
+    <message>
+        <source>Reason</source>
+        <translation>Skäl</translation>
+    </message>
+</context>
+<context>
     <name>ContractPartiesPage</name>
+    <message>
+        <source>A contract of the organization with its own groups: the organization signs it alone, the users of the groups get its permissions at once.</source>
+        <translation>Ett avtal mellan organisationen och dess egna grupper: organisationen undertecknar det ensam, gruppernas användare får dess behörigheter direkt.</translation>
+    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+49"/>
         <source>leaves on %1</source>
@@ -10723,6 +10786,26 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+39"/>
         <source>Actions</source>
         <translation>Åtgärder</translation>
+    </message>
+    <message>
+        <source>(group)</source>
+        <translation>(grupp)</translation>
+    </message>
+    <message>
+        <source>Its users answer</source>
+        <translation>Var och en svarar</translation>
+    </message>
+    <message>
+        <source>A contract of the organization with its own groups: the organization signs it alone, the users of the groups accept its terms each for themselves.</source>
+        <translation>Ett avtal mellan organisationen och dess egna grupper: organisationen undertecknar det ensam, gruppernas användare godkänner villkoren var för sig.</translation>
+    </message>
+    <message>
+        <source>Add the other organizations of the contract: a partner from the address book, or, once the draft is saved, any organization by its connection code. Or bind groups of your organization.</source>
+        <translation>Lägg till avtalets andra organisationer: en partner från adressboken eller, när utkastet har sparats, valfri organisation via dess anslutningskod. Eller bind grupper i din organisation.</translation>
+    </message>
+    <message>
+        <source>Groups...</source>
+        <translation>Grupper...</translation>
     </message>
 </context>
 <context>
@@ -10915,9 +10998,29 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>A party leaves this long after its notice; 0: at once</source>
         <translation>En part lämnar så här lång tid efter sin uppsägning; 0: omedelbart</translation>
     </message>
+    <message>
+        <source>Each user accepts the terms</source>
+        <translation>Varje användare godkänner villkoren</translation>
+    </message>
+    <message>
+        <source>A user of the groups gets the permissions of the contract once the user has accepted its terms</source>
+        <translation>En användare i grupperna får avtalets behörigheter när användaren har godkänt dess villkor</translation>
+    </message>
+    <message>
+        <source>Transition period</source>
+        <translation>Övergångsperiod</translation>
+    </message>
+    <message>
+        <source>A user who accepted the contract this one replaces keeps it this long while not answering</source>
+        <translation>En användare som godkände avtalet som detta ersätter behåller det så länge utan att svara</translation>
+    </message>
 </context>
 <context>
     <name>ContractPermissionsPage</name>
+    <message>
+        <source>The organization gives its permissions to its groups and may take them back at any time. A user of a group gets them once the user has accepted the terms.</source>
+        <translation>Organisationen ger sina grupper behörigheter och kan när som helst ta tillbaka dem. En användare i en grupp får dem när användaren har godkänt villkoren.</translation>
+    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+88"/>
         <source>own</source>
@@ -11645,6 +11748,26 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>open-ended</source>
         <translation>tillsvidare</translation>
     </message>
+    <message>
+        <source>Not answered</source>
+        <translation>Inget svar</translation>
+    </message>
+    <message>
+        <source>Accepted</source>
+        <translation>Godkänt</translation>
+    </message>
+    <message>
+        <source>Not answered, keeps the replaced contract</source>
+        <translation>Inget svar, behåller det ersatta avtalet</translation>
+    </message>
+    <message>
+        <source>Terms accepted by a user</source>
+        <translation>Villkor godkända av en användare</translation>
+    </message>
+    <message>
+        <source>Terms declined by a user</source>
+        <translation>Villkor avböjda av en användare</translation>
+    </message>
 </context>
 <context>
     <name>ContractTypeDialog</name>
@@ -11893,6 +12016,10 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
 </context>
 <context>
     <name>ContractView</name>
+    <message>
+        <source>The contract is in force. A user of its groups gets its permissions once the user has accepted its terms.</source>
+        <translation>Avtalet gäller. En användare i dess grupper får dess behörigheter när användaren har godkänt villkoren.</translation>
+    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+287"/>
         <source>Remove draft</source>
@@ -12400,6 +12527,50 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+15"/>
         <source>Save document</source>
         <translation>Spara dokument</translation>
+    </message>
+    <message>
+        <source>Your group is a party of the contract. Read the terms and accept them: you get the permissions of the contract once you accept.</source>
+        <translation>Din grupp är part i avtalet. Läs villkoren och godkänn dem: du får avtalets behörigheter när du har godkänt.</translation>
+    </message>
+    <message>
+        <source>The contract replaces one you accepted, which still holds for you until the transition period ends. Read the new terms and accept them.</source>
+        <translation>Avtalet ersätter ett som du godkände och som gäller för dig tills övergångsperioden slutar. Läs de nya villkoren och godkänn dem.</translation>
+    </message>
+    <message>
+        <source>You accepted the terms: the permissions of the contract are yours while it is in force.</source>
+        <translation>Du har godkänt villkoren: avtalets behörigheter är dina så länge det gäller.</translation>
+    </message>
+    <message>
+        <source>You declined the terms: you have no permissions of the contract. You may still accept them.</source>
+        <translation>Du har avböjt villkoren: du har inga behörigheter enligt avtalet. Du kan fortfarande godkänna dem.</translation>
+    </message>
+    <message>
+        <source>Your answer was saved</source>
+        <translation>Ditt svar har sparats</translation>
+    </message>
+    <message>
+        <source>The users who have not answered were reminded</source>
+        <translation>Användarna som inte har svarat har påmints</translation>
+    </message>
+    <message>
+        <source>Accept the terms</source>
+        <translation>Godkänn villkoren</translation>
+    </message>
+    <message>
+        <source>Without the terms you have no permissions of the contract. The organization sees your reason.</source>
+        <translation>Utan villkoren har du inga behörigheter enligt avtalet. Organisationen ser ditt skäl.</translation>
+    </message>
+    <message>
+        <source>Users of the groups</source>
+        <translation>Gruppernas användare</translation>
+    </message>
+    <message>
+        <source>Groups bound by the contract</source>
+        <translation>Grupper som binds av avtalet</translation>
+    </message>
+    <message>
+        <source>Decline the terms</source>
+        <translation>Avböj villkoren</translation>
     </message>
 </context>
 <context>
@@ -18763,6 +18934,10 @@ Fel: 0</translation>
 <context>
     <name>ReceivedGroupsPopup</name>
     <message>
+        <source>Filter groups...</source>
+        <translation>Filtrera grupper...</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtauthgui/ReceivedGroupsPopup.qml" line="+27"/>
         <source>Groups receiving the permissions</source>
         <translation>Grupper som får behörigheterna</translation>
@@ -20969,6 +21144,14 @@ Indata-ID: </translation>
         <source>expiring</source>
         <translation>löper ut</translation>
     </message>
+    <message>
+        <source>The contracts of the organization with your groups. A contract asking for your acceptance gives you its permissions once you accept its terms.</source>
+        <translation>Organisationens avtal med dina grupper. Ett avtal som kräver ditt godkännande ger dig dess behörigheter när du har godkänt dess villkor.</translation>
+    </message>
+    <message>
+        <source>No contract binds your groups</source>
+        <translation>Inget avtal binder dina grupper</translation>
+    </message>
 </context>
 <context>
     <name>TenantDirectoryProfileSection</name>
@@ -21614,6 +21797,10 @@ Indata-ID: </translation>
         <location line="+14"/>
         <source>You have been removed from this organization. Closing editor.</source>
         <translation>Du har tagits bort från den här organisationen. Redigeraren stängs.</translation>
+    </message>
+    <message>
+        <source>My contracts</source>
+        <translation>Mina avtal</translation>
     </message>
 </context>
 <context>
@@ -22333,6 +22520,21 @@ Indata-ID: </translation>
 </context>
 <context>
     <name>TenantPermissionsPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+0"/>
+        <source>The changes are not saved</source>
+        <translation>Ändringarna är inte sparade</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+0"/>
+        <source>Discard</source>
+        <translation>Ignorera</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+0"/>
+        <source>Save</source>
+        <translation>Spara</translation>
+    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+92"/>
         <source>Other permissions</source>
@@ -27082,6 +27284,85 @@ Indata-ID: </translation>
         <location filename="../../../Include/imtservergql/CStructureControllerCompBase.cpp" line="+300"/>
         <source>Internal error</source>
         <translation>Internt fel</translation>
+    </message>
+</context>
+<context>
+    <name>OrganizationChoiceDialog</name>
+    <message>
+        <source>Choose an organization</source>
+        <translation>Välj en organisation</translation>
+    </message>
+    <message>
+        <source>Personal space</source>
+        <translation>Personligt utrymme</translation>
+    </message>
+    <message>
+        <source>Your own documents</source>
+        <translation>Dina egna dokument</translation>
+    </message>
+    <message>
+        <source>Delegated</source>
+        <translation>Delegerad</translation>
+    </message>
+    <message>
+        <source>Owner</source>
+        <translation>Ägare</translation>
+    </message>
+    <message>
+        <source>Creator</source>
+        <translation>Skapare</translation>
+    </message>
+    <message>
+        <source>Member</source>
+        <translation>Medlem</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>Fortsätt</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Avbryt</translation>
+    </message>
+    <message>
+        <source>The organization you chose to enter on sign-in is no longer available to you. Choose again.</source>
+        <translation>Organisationen du valde vid inloggning är inte längre tillgänglig för dig. Välj igen.</translation>
+    </message>
+    <message>
+        <source>Find an organization</source>
+        <translation>Hitta en organisation</translation>
+    </message>
+    <message>
+        <source>No organization matches the search</source>
+        <translation>Ingen organisation matchar sökningen</translation>
+    </message>
+    <message>
+        <source>Remember my choice on this device</source>
+        <translation>Kom ihåg mitt val på den här enheten</translation>
+    </message>
+</context>
+<context>
+    <name>UserPanel</name>
+    <message>
+        <source>Ask for the organization on sign-in</source>
+        <translation>Fråga efter organisation vid inloggning</translation>
+    </message>
+    <message>
+        <source>You will choose the organization on your next sign-in</source>
+        <translation>Du väljer organisation vid nästa inloggning</translation>
+    </message>
+</context>
+<context>
+    <name>MultiPageView</name>
+    <message>
+        <location filename="../../../Qml/imtgui/View/MultiPageView.qml" line="+0"/>
+        <source>The changes are not saved</source>
+        <translation>Ändringarna är inte sparade</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/MultiPageView.qml" line="+0"/>
+        <source>Required fields are not filled in: %1</source>
+        <translation>Obligatoriska fält är inte ifyllda: %1</translation>
     </message>
 </context>
 </TS>

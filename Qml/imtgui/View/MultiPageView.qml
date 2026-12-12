@@ -70,6 +70,28 @@ Item {
         }
     }
 
+    // A page with changes that are not saved is marked in the navigation; a parent is marked for its subpages
+    function setPageUnsaved(pageId, value){
+        let index = root.getIndexById(pageId)
+        if (index < 0)
+            return
+        if (pagesModel.get(index).unsaved !== value)
+            pagesModel.setProperty(index, "unsaved", value)
+
+        let parentId = pagesModel.get(index).parentId
+        let parentIndex = parentId !== "" ? root.getIndexById(parentId) : -1
+        if (parentIndex < 0)
+            return
+        let parentUnsaved = false
+        for (let i = 0; i < pagesModel.count; i++){
+            let page = pagesModel.get(i)
+            if (page.parentId === parentId && page.unsaved === true)
+                parentUnsaved = true
+        }
+        if (pagesModel.get(parentIndex).unsaved !== parentUnsaved)
+            pagesModel.setProperty(parentIndex, "unsaved", parentUnsaved)
+    }
+
     function clear(){
         pagesModel.clear();
         root.currentIndex = -1;
@@ -88,7 +110,8 @@ Item {
             submenuVisited: false,
             lastSubpageId: "",
             badge: "",
-            missingFields: ""
+            missingFields: "",
+            unsaved: false
         })
         root.updateRequirementMarks()
     }
@@ -120,7 +143,8 @@ Item {
             submenuVisited: false,
             lastSubpageId: "",
             badge: "",
-            missingFields: ""
+            missingFields: "",
+            unsaved: false
         })
         root.updateRequirementMarks()
     }
@@ -331,15 +355,19 @@ Item {
                         readonly property bool __isSubpage: model.isSubpage
                         readonly property string __parentId: model.parentId || ""
                         readonly property bool __parentExpanded: __isSubpage ? root.isExpanded(__parentId) : true
-                        // In the compact mode a collapsed parent shows the selection of its subpage
+                        // A collapsed parent shows the selection of its subpage
                         readonly property bool __isSelected: root.currentIndex === model.index
-                            || (root.compact && __isParentWithSubs && !root.isExpanded(model.id) && root.currentIndex >= 0 && root.currentIndex < root.pagesModel.count
+                            || (__isParentWithSubs && !root.isExpanded(model.id) && root.currentIndex >= 0 && root.currentIndex < root.pagesModel.count
                                 && root.pagesModel.get(root.currentIndex).parentId === model.id)
                         readonly property bool __hasIcon: !__isSubpage && (model.icon ? true : false)
                         // An expanded parent leaves the marks to its subpages
                         readonly property bool __hasMissingFields: model.missingFields !== undefined && model.missingFields !== ""
                             && (!__isParentWithSubs || !model.expanded)
                         readonly property string __missingFieldsText: __hasMissingFields ? qsTr("Required fields are not filled in: %1").arg(model.missingFields) : ""
+                        readonly property bool __hasUnsaved: model.unsaved === true && (!__isParentWithSubs || !model.expanded)
+                        readonly property string __marksText: __hasMissingFields && __hasUnsaved
+                            ? __missingFieldsText + ". " + qsTr("The changes are not saved")
+                            : __hasUnsaved ? qsTr("The changes are not saved") : __missingFieldsText
 
                         visible: !__isSubpage || __parentExpanded
                         width: sidebarColumn.width
@@ -358,7 +386,10 @@ Item {
                                 anchors.leftMargin: navDelegate.__isSubpage && !root.compact
                                     ? Style.marginM + Style.iconSizeS + Style.marginS
                                     : Style.marginM
-                                anchors.rightMargin: Style.marginM
+                                // The marks of a parent stay left of its arrow
+                                anchors.rightMargin: navDelegate.__isParentWithSubs && !root.compact
+                                    ? Style.marginS + Style.iconSizeXS + Style.marginS
+                                    : Style.marginM
                                 spacing: Style.marginS
 
                                 Image {
@@ -388,6 +419,18 @@ Item {
                                         : parent.width - (navDelegate.__hasIcon ? Style.iconSizeS + parent.spacing : 0)
                                             - (navBadge.visible ? navBadge.width + parent.spacing : 0)
                                             - (requiredMark.visible ? requiredMark.width + parent.spacing : 0)
+                                            - (unsavedMark.visible ? unsavedMark.width + parent.spacing : 0)
+                                }
+
+                                Rectangle {
+                                    id: unsavedMark
+                                    objectName: "UnsavedMark"
+                                    visible: !root.compact && navDelegate.__hasUnsaved
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Style.marginS
+                                    height: width
+                                    radius: width / 2
+                                    color: Style.attentionColor
                                 }
 
                                 Rectangle {
@@ -429,7 +472,7 @@ Item {
                             // In the compact mode the mark sits on the corner of the icon
                             Rectangle {
                                 objectName: "RequiredMark"
-                                visible: root.compact && navDelegate.__hasMissingFields
+                                visible: root.compact && (navDelegate.__hasMissingFields || navDelegate.__hasUnsaved)
                                 anchors.top: navItem.top
                                 anchors.topMargin: Style.marginXS
                                 anchors.right: navItem.right
@@ -437,7 +480,7 @@ Item {
                                 width: Style.marginS
                                 height: width
                                 radius: width / 2
-                                color: Style.errorTextColor
+                                color: navDelegate.__hasMissingFields ? Style.errorTextColor : Style.attentionColor
                             }
 
                             MouseArea {
@@ -450,10 +493,10 @@ Item {
 
                                 onContainsMouseChanged: {
                                     if (navMouseArea.containsMouse && root.compact) {
-                                        root.showNavTooltip(navMouseArea, navDelegate.__hasMissingFields ? model.name + ". " + navDelegate.__missingFieldsText : model.name)
+                                        root.showNavTooltip(navMouseArea, navDelegate.__marksText !== "" ? model.name + ". " + navDelegate.__marksText : model.name)
                                     }
-                                    else if (navMouseArea.containsMouse && navDelegate.__hasMissingFields) {
-                                        root.showNavTooltip(navMouseArea, navDelegate.__missingFieldsText)
+                                    else if (navMouseArea.containsMouse && navDelegate.__marksText !== "") {
+                                        root.showNavTooltip(navMouseArea, navDelegate.__marksText)
                                     }
                                     else {
                                         navTooltip.hide()
@@ -475,7 +518,7 @@ Item {
                                                 return
                                             }
                                         } else {
-                                            root.currentIndex = model.index
+                                            // Collapsing keeps the shown page: a parent has no content of its own
                                             return
                                         }
                                     }

@@ -643,9 +643,11 @@ Item {
 			application.updateAllModels();
 		}
 
-		// The pages and commands the permissions open are read again
+		// The pages and commands the permissions open are read again; a change that leaves them keeps the open editors
 		function onAccessChanged(){
-			application.updateAllModels();
+			if (thumbnailDecorator.pagesPermissionsChanged()){
+				application.updateAllModels();
+			}
 		}
 
 		function onLoggedOut(){

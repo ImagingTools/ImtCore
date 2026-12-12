@@ -223,12 +223,7 @@ QByteArray CTenantDbDelegateComp::CreateDeleteObjectsQuery(
 		return QByteArray();
 	}
 
-	QStringList escapedIds;
-	for (const QByteArray& id : objectIds){
-		escapedIds << QStringLiteral("'%1'").arg(imtdb::EscapeSql(QString::fromUtf8(id)));
-	}
-
-	QString idsJoined = escapedIds.join(", ");
+	const QString idsJoined = imtdb::SqlValueList(objectIds);
 
 	QByteArray result;
 	// Delete permissions first (explicit for DBs where FK CASCADE may not be enforced)

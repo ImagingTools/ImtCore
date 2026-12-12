@@ -12,6 +12,7 @@ class TypeInfo {
         this.handlers = base ? base.handlers.slice() : []
         this.signalArgs = base ? base.signalArgs.slice() : []
         this.initial = base ? base.initial.slice() : []
+        this.initialFactories = base ? base.initialFactories.slice() : []
         this.groups = base ? base.groups.slice() : []   // ids of the grouped properties
         this.varIds = base ? base.varIds.slice() : []   // ids of the guarded properties (QtObject guards)
     }
@@ -103,6 +104,11 @@ function listOf(owner, array, signal){
             if(!inMethod) changed()
             return true
         },
+        deleteProperty(target, key){
+            // QQmlListProperty does not expose array slots as deletable properties.
+            if(typeof key === 'string' && /^(0|[1-9]\d*)$/.test(key)) return true
+            return Reflect.deleteProperty(target, key)
+        },
     })
     listViews.set(array, view)
     return view
@@ -139,6 +145,7 @@ function defineType(Class, spec = {}){
         type.props.push(prop)
         type.propByName.set(name, prop)
         type.initial.push(isGroup ? null : ('initial' in def ? def.initial : kind.initial))
+        if(kind && kind.create) type.initialFactories.push([id, kind.create])
         if(isGroup) type.groups.push(id)
         if(prop.guarded) type.varIds.push(id)
 
@@ -154,7 +161,37 @@ function defineType(Class, spec = {}){
             })
         } else {
             Object.defineProperty(Class.prototype, name, {
-                get: def.get || (def.kind === 'list' ? function(){
+                get: def.get || (['point', 'size', 'rect'].includes(def.kind) ? function(){
+                    if(this.$pending) engine.flushPending(this, id)
+                    engine.track(this, signal)
+                    if(!this.$geometryViews) this.$geometryViews = new Map()
+                    if(!this.$geometryViews.has(id)){
+                        let owner = this
+                        let fields = def.kind === 'point' ? ['x', 'y'] : def.kind === 'size' ? ['width', 'height'] : ['x', 'y', 'width', 'height']
+                        this.$geometryViews.set(id, new Proxy({}, {
+                            get(target, key){
+                                let value = owner.$v[id]
+                                let result = value && value[key]
+                                return typeof result === 'function' ? result.bind(value) : result
+                            },
+                            set(target, key, value){
+                                if(!fields.includes(key)) return false
+                                let current = owner.$v[id]
+                                let copy = Object.assign(Object.create(Object.getPrototypeOf(current)), current)
+                                copy[key] = Number(value)
+                                owner.$assign(id, copy)
+                                return true
+                            },
+                            has(target, key){ return key in (owner.$v[id] || {}) },
+                            ownKeys(){ return Reflect.ownKeys(owner.$v[id] || {}) },
+                            getOwnPropertyDescriptor(target, key){
+                                let value = owner.$v[id]
+                                if(value && Object.prototype.hasOwnProperty.call(value, key)) return { configurable: true, enumerable: true, value: value[key], writable: true }
+                            },
+                        }))
+                    }
+                    return this.$geometryViews.get(id)
+                } : def.kind === 'list' ? function(){
                     if(this.$pending) engine.flushPending(this, id)
                     engine.track(this, signal)
                     // each object its own empty list

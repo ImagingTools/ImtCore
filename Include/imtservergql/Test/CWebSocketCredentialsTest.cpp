@@ -60,6 +60,8 @@ public:
 	mutable std::atomic<int> newChecks{0};
 	mutable std::atomic<int> establishedChecks{0};
 	std::atomic<int> renewState{AS_CONFIRMED};
+	// The checks of a new subscription that still meet a change of the access
+	mutable std::atomic<int> staleNewChecks{0};
 	std::atomic<int> refusal{CCS_FORBIDDEN};
 	// The same user throughout: the access is the bound of its token
 	std::atomic<int> access{0};
@@ -109,6 +111,10 @@ public:
 			--runningChecks;
 		}
 		state = static_cast<AuthorizationState>(renewState.load());
+		if (!isEstablished && staleNewChecks.load() > 0){
+			--staleNewChecks;
+			state = AS_STALE;
+		}
 		if (isEstablished && isUnavailable && isUnavailable(headers)){
 			state = AS_UNAVAILABLE;
 		}
@@ -524,6 +530,7 @@ struct CSubscriptionFixture
 		}
 		servlet->SetIntAttr("MaxCheckInterval", maxCheckInterval);
 		servlet->SetIntAttr("GracePeriod", gracePeriod);
+		servlet->SetIntAttr("AccessCheckTimeout", 300);
 		servlet->SetBoolAttr("DenyAnonymousSubscriptions", isUndeclaredChannelDenied);
 		servlet->SetBoolAttr("DenyUndeclaredUserSubscriptions", isUndeclaredChannelDenied);
 		servlet->InitComponent();
@@ -653,7 +660,25 @@ void CWebSocketCredentialsTest::RefusedCredentialsAreNotRegistered()
 	QCOMPARE(fixture.controller->registrations.load(), 0);
 	QVERIFY(fixture.servlet->response.isEmpty());
 	QVERIFY2(fixture.servlet->error.startsWith(prefix), fixture.servlet->error.constData());
-	QCOMPARE(fixture.creator->newChecks.load(), state == Creator::AS_STALE ? 3 : 1);
+	if (state == Creator::AS_STALE){
+		// Repeated until the timeout, not a fixed number of times
+		QVERIFY2(fixture.creator->newChecks.load() > 3, QByteArray::number(fixture.creator->newChecks.load()).constData());
+	}
+	else{
+		QCOMPARE(fixture.creator->newChecks.load(), 1);
+	}
+}
+
+
+void CWebSocketCredentialsTest::AccessChangesLongerThanThreeChecksAreWaitedOut()
+{
+	CSubscriptionFixture fixture;
+	fixture.creator->staleNewChecks = 5;
+	fixture.servlet->RegisterSubscription(fixture.request);
+	QVERIFY2(fixture.servlet->error.isEmpty(), fixture.servlet->error.constData());
+	QVERIFY(fixture.servlet->response.contains("start_ack"));
+	QCOMPARE(fixture.controller->registrations.load(), 1);
+	QCOMPARE(fixture.creator->newChecks.load(), 6);
 }
 
 
@@ -691,7 +716,12 @@ void CWebSocketCredentialsTest::RegistrationRollback()
 	QCOMPARE(fixture.controller->removals.load(), 1);
 	QVERIFY(!fixture.servlet->error.isEmpty());
 	QVERIFY(fixture.servlet->response.isEmpty());
-	QCOMPARE(fixture.creator->newChecks.load(), 1 + (failure == 3 ? 3 : 1));
+	if (failure == 3){
+		QVERIFY(fixture.creator->newChecks.load() > 1 + 3);
+	}
+	else{
+		QCOMPARE(fixture.creator->newChecks.load(), 2);
+	}
 }
 
 

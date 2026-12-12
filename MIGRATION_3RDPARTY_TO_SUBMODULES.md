@@ -171,7 +171,7 @@ After migration, verify:
    make ...
    ```
 
-3. All library references in CMake/QMake files still resolve correctly
+3. All library references in CMake files still resolve correctly
 
 ## Build System References
 

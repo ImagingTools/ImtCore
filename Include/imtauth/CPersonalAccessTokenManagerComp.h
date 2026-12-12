@@ -44,7 +44,8 @@ public:
 		const QString& description,
 		const QByteArrayList& scopes,
 		const QDateTime& expiresAt,
-			const QByteArray& clientProductId = QByteArray()) override;
+			const QByteArray& clientProductId = QByteArray(),
+			const QByteArray& tenantId = QByteArray()) override;
 	virtual bool ValidateToken(
 				const QByteArray& rawToken,
 				QByteArray& userId,
@@ -52,7 +53,8 @@ public:
 				QByteArrayList& scopes,
 				QByteArray* productIdPtr = nullptr,
 				QByteArray* clientProductIdPtr = nullptr,
-				bool* isCheckFailedPtr = nullptr) const override;
+				bool* isCheckFailedPtr = nullptr,
+				QByteArray* tenantIdPtr = nullptr) const override;
 	virtual QByteArrayList GetServerTokenIds(const QByteArray& clientProductId, bool* isReadPtr = nullptr) const override;
 	virtual QByteArrayList GetTokenIds(const QByteArray& userId) const override;
 	virtual IPersonalAccessTokenSharedPtr GetToken(const QByteArray& tokenId) const override;
@@ -76,7 +78,8 @@ private:
 				const QString& description,
 				const QByteArrayList& scopes,
 				const QDateTime& expiresAt,
-				const QByteArray& clientProductId);
+				const QByteArray& clientProductId,
+				const QByteArray& tenantId);
 	bool RevokeTokenUnaudited(const QByteArray& tokenId);
 	bool DeleteTokenUnaudited(const QByteArray& tokenId);
 	DeletionResult DeleteActiveTokenUnaudited(const QByteArray& tokenId);

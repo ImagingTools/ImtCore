@@ -30,10 +30,6 @@ namespace
 {
 
 
-// A refused subscription is sent again in a minute
-const int s_refusedRetryInterval = 60 * 1000;
-
-
 void RemoveHeader(QJsonObject& headersObject, const QByteArray& headerKey)
 {
 	for (const QString& headerId : headersObject.keys()){
@@ -781,7 +777,7 @@ void CSubscriptionManagerComp::ScheduleRefusedRetry() const
 	}
 
 	QMetaObject::invokeMethod(const_cast<CSubscriptionManagerComp*>(this), [this](){
-		QTimer::singleShot(s_refusedRetryInterval, const_cast<CSubscriptionManagerComp*>(this), [this](){
+		QTimer::singleShot(std::chrono::seconds{*m_refusedRetryIntervalSecAttrPtr}, const_cast<CSubscriptionManagerComp*>(this), [this](){
 			m_isRefusedRetryScheduled = false;
 
 			RetryRefusedSubscriptions();

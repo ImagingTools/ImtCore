@@ -56,6 +56,11 @@ QtObject {
 						if(dataModelLocal.containsKey("items")){
 							dataModelLocal = dataModelLocal.getData("items")
 						}
+
+						// Nothing stored for the table: it keeps its own layout
+						if (!dataModelLocal || !dataModelLocal.getItemsCount || dataModelLocal.getItemsCount() === 0){
+							return;
+						}
                         container.tableViewParams.copyFromTreeModel(dataModelLocal);
                         container.updated();
                     }

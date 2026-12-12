@@ -19,6 +19,7 @@
 #include <imtrest/IProtocolEngine.h>
 #include <imtrest/CWebSocketRequest.h>
 #include <imtbase/imtbase.h>
+#include <imtauth/imtauth.h>
 #include <imtbase/IObjectCollection.h>
 #include <imtgql/CGqlRequestContextManager.h>
 #include <imtservergql/imtservergql.h>
@@ -276,6 +277,14 @@ imtrest::ConstResponsePtr CWebSocketServletComp::RegisterSubscription(const imtr
 			statusLabel = QStringLiteral("internal error");
 			wireMessage = detail;
 		}
+
+		// The session the token was issued for tells which token a refused start came with (#1361)
+		imtauth::SessionTokenClaims claims;
+		imtauth::ParseSessionTokenClaims(authToken, claims);
+		SendWarningMessage(0,
+					QStringLiteral("Subscription '%1' refused (%2): %3; token %4, session '%5'")
+								.arg(QString::fromUtf8(gqlRequest.GetCommandId()), statusLabel, detail, maskedToken, QString::fromUtf8(claims.sessionId)),
+					QStringLiteral("CWebSocketServletComp"));
 
 		// The client tells a refusal from an access it may confirm later by the code
 		return CreateErrorResponse(wireMessage.toUtf8(), request, /*logMessage*/ false, GetRefusalCode(contextError));
@@ -574,8 +583,15 @@ imtgql::IGqlContextUniquePtr CWebSocketServletComp::CreateCurrentContext(
 			imtgql::IGqlContextCreator::ContextCreationError& error,
 			QDateTime* sessionExpiresAtPtr) const
 {
-	// A check that met a change of the access is repeated; a refusal or a failed read is not
-	for (int attempt = 0; attempt < 3; attempt++){
+	// A check that met a change of the access is repeated until the timeout; a refusal or a failed read is not
+	const qint64 timeoutMs = qMax(0, *m_accessCheckTimeoutAttrPtr);
+	QElapsedTimer elapsed;
+	elapsed.start();
+	for (int attempt = 0; attempt < 3 || elapsed.elapsed() < timeoutMs; attempt++){
+		if (attempt >= 3){
+			QThread::msleep(20);
+		}
+
 		imtgql::IGqlContextCreator::AuthorizationState state = imtgql::IGqlContextCreator::AS_UNAVAILABLE;
 		imtgql::IGqlContextUniquePtr gqlContextPtr = m_gqlContextCreatorCompPtr->RenewGqlContext(headers, isEstablished, state, error, sessionExpiresAtPtr);
 		if (state != imtgql::IGqlContextCreator::AS_STALE){

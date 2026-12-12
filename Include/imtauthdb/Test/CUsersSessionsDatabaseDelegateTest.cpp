@@ -59,7 +59,7 @@ void CUsersSessionsDatabaseDelegateTest::ObjectIdFilterSelectsTheListedSessionsT
 	iprm::CParamsSet params;
 	params.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, &objectIdFilter);
 
-	QCOMPARE(SelectionQuery(&params), QStringLiteral(R"(SELECT * FROM "UserSessions"  WHERE ("UserSessions"."Id" IN ('Alpha', 'Beta'))  )"));
+	QCOMPARE(SelectionQuery(&params), QStringLiteral(R"(SELECT * FROM "UserSessions"  WHERE ("UserSessions"."Id" IN ('Alpha','Beta'))  )"));
 }
 
 
@@ -139,7 +139,7 @@ void CUsersSessionsDatabaseDelegateTest::ConditionsApplyTogetherTest()
 
 	QCOMPARE(
 				SelectionQuery(&params),
-				QStringLiteral(R"(SELECT * FROM "UserSessions"  WHERE ("UserSessions"."Id" IN ('Alpha', 'Beta')) AND (("UserId") = 'User') AND ("RefreshToken" = 'Token')  )")
+				QStringLiteral(R"(SELECT * FROM "UserSessions"  WHERE ("UserSessions"."Id" IN ('Alpha','Beta')) AND (("UserId") = 'User') AND ("RefreshToken" = 'Token')  )")
 	);
 }
 

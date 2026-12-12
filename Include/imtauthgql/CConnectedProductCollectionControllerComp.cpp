@@ -11,6 +11,7 @@
 #include <imtauth/CProductPermissionSnapshot.h>
 #include <imtauthgql/imtauthgql.h>
 #include <imtbase/IObjectCollectionIterator.h>
+#include <imtcol/imtcol.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/ConnectedProducts.h>
 
 
@@ -58,10 +59,10 @@ bool CConnectedProductCollectionControllerComp::CreateRepresentationFromObject(
 	}
 	FillServerState(productPtr->GetProductId(), listRequest, representationObject);
 	if (requestInfo.items.isAddedRequested){
-		representationObject.added = objectCollectionIterator.GetElementInfo("Added").toDateTime().toUTC().toLocalTime().toString("dd.MM.yyyy hh:mm:ss");
+		representationObject.added = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(imtcol::CCollectionRepresentationConverter::GetElementTime(objectCollectionIterator, "Added"));
 	}
 	if (requestInfo.items.isLastModifiedRequested){
-		representationObject.lastModified = objectCollectionIterator.GetElementInfo("LastModified").toDateTime().toUTC().toLocalTime().toString("dd.MM.yyyy hh:mm:ss");
+		representationObject.lastModified = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(imtcol::CCollectionRepresentationConverter::GetElementTime(objectCollectionIterator, "LastModified"));
 	}
 
 	return true;
@@ -326,10 +327,10 @@ void CConnectedProductCollectionControllerComp::FillServerState(
 	}
 
 	if (requestInfo.items.isTokenCreatedAtRequested && oldestTokenTime.isValid()){
-		representationObject.tokenCreatedAt = oldestTokenTime.toLocalTime().toString("dd.MM.yyyy");
+		representationObject.tokenCreatedAt = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(oldestTokenTime);
 	}
 	if (requestInfo.items.isLastUsedAtRequested && lastUsedTime.isValid()){
-		representationObject.lastUsedAt = lastUsedTime.toLocalTime().toString("dd.MM.yyyy hh:mm:ss");
+		representationObject.lastUsedAt = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(lastUsedTime);
 	}
 	if (requestInfo.items.isStatusRequested){
 		QString status;
