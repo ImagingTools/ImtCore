@@ -611,7 +611,7 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 			add_dependencies(ImtCoreObjectCollectionTest imtbase imtaccount imtauth imtdb imttest ImtCorePck ImtAccountPck ImtDatabasePck ImtRepoPck ImtTestPck ImtZipPck)
 
 			add_subdirectory("${INCLUDE_DIR}/imtrest/Test/CMake" "${AUX_INCLUDE_DIR}/imtrest/Test")
-			add_dependencies(imtrestTest imtrest)
+			add_dependencies(imtrestTest imtrest imtcom)
 			imt_chain_windeploy_target(imtrestTest)
 
 			add_subdirectory("${INCLUDE_DIR}/imtauthdb/Test/CMake" "${AUX_INCLUDE_DIR}/imtauthdb/Test")
