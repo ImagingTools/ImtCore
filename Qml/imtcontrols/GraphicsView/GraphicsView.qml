@@ -135,6 +135,21 @@ Rectangle {
 	property int renderStrategy: Canvas.Threaded
 	property int paintPauseDuration: 10
 
+	// Draw buffer (iview::CDrawBuffer): the layers in bufferedLayerIds are drawn into a second canvas below, which is
+	// repainted only if the view transformation, the size or their content changed (requestPaint(),
+	// requestLayerPaint() of a buffered layer, a loaded image). Interactions in the other layers repaint only the
+	// upper canvas.
+	property bool isDrawBufferEnabled: true
+	property var bufferedLayerIds: ["background", "inactive"]
+	property int bufferRevision: 0
+	property int bufferPaintCount: 0 // painted buffer frames, for tests
+	property alias drawBufferCanvas: bufferCanvas
+
+	// Navigator (iview::CPopupNavigator) in the lower right corner: the overview of navigatorShape (e.g. TiledImageShape2d)
+	property bool isNavigatorVisible: false
+	property var navigatorShape: null
+	property alias navigator: navigatorItem
+
 	signal copySignal(int index);
 	signal pasteSignal(int index);
 	signal deleteSignal(int index);
@@ -234,6 +249,7 @@ Rectangle {
 	}
 
 	function drawSdlShapes(){
+		invalidateDrawBuffer()
 		requestPaintPause.restart();
 	}
 
@@ -252,7 +268,52 @@ Rectangle {
 
 	function requestPaint(){
 		//console.log("Canvas::requestPaint")
+		invalidateDrawBuffer()
 		requestPaintPause.restart();
+	}
+
+	// Repaints the canvas of the layer only: a change in a buffered layer also repaints the draw buffer
+	function requestLayerPaint(layer){
+		if(!layer || isLayerBuffered(layer)){
+			invalidateDrawBuffer()
+		}
+
+		requestPaintPause.restart();
+	}
+
+	function isLayerBuffered(layer){
+		return isDrawBufferEnabled && bufferedLayerIds.indexOf(layer.layerId) >= 0
+	}
+
+	// The content of the buffered layers changed
+	function invalidateDrawBuffer(){
+		bufferRevision++
+	}
+
+	// Repaints the draw buffer if its content, the view transformation or the size changed since the last paint
+	function updateDrawBuffer(){
+		if(!isDrawBufferEnabled){
+			if(bufferCanvas.paintedKey !== ""){
+				bufferCanvas.paintedKey = ""
+				bufferCanvas.requestPaint() // clears it
+			}
+
+			return
+		}
+
+		let key = bufferRevision + ":" + canvas.scaleCoeff + ":" + canvas.deltaX + ":" + canvas.deltaY + ":" + canvas.width + ":" + canvas.height
+		if(key !== bufferCanvas.paintedKey){
+			bufferCanvas.paintedKey = key
+			bufferCanvas.requestPaint()
+		}
+	}
+
+	onIsDrawBufferEnabledChanged: {
+		requestPaint()
+	}
+
+	onBufferedLayerIdsChanged: {
+		requestPaint()
 	}
 
 	function paintImmediately(){
@@ -358,6 +419,24 @@ Rectangle {
 		return displayCalibration.getInvPositionAt(viewPosition)
 	}
 
+	// The visible area in view coordinates (without the view transformation)
+	function getVisibleViewRect(){
+		let scale = canvas.scaleCoeff
+		if(!(scale > 0)){
+			return Qt.rect(0, 0, 0, 0)
+		}
+
+		return Qt.rect(-canvas.deltaX / scale, -canvas.deltaY / scale, viewportWidth / scale, viewportHeight / scale)
+	}
+
+	// Moves the view so that the view position is in the middle; the zoom stays
+	function centerOn(viewPosition){
+		canvas.deltaX = viewportWidth / 2 - viewPosition.x * canvas.scaleCoeff
+		canvas.deltaY = viewportHeight / 2 - viewPosition.y * canvas.scaleCoeff
+		canvas.setViewMatrixParams()
+		requestPaintPause.restart()
+	}
+
 	// iview::IViewRulersAccessor: the rulers or null if they are hidden
 	function getTopRuler(){
 		return isRulerVisible ? topRuler : null
@@ -438,31 +517,34 @@ Rectangle {
 		}
 	}
 
+	// Images are loaded into both canvases: each draws with its own context
 	function loadImage(source){
 		canvas.loadImage(source)
+		bufferCanvas.loadImage(source)
 	}
 
 	function unloadImage(source){
 		canvas.unloadImage(source)
+		bufferCanvas.unloadImage(source)
 	}
 
 	function isImageLoaded(source){
-		return canvas.isImageLoaded(source)
+		return canvas.isImageLoaded(source) && bufferCanvas.isImageLoaded(source)
 	}
 
 	function isImageLoading(source){
-		return canvas.isImageLoading(source)
+		return canvas.isImageLoading(source) || bufferCanvas.isImageLoading(source)
 	}
 
 	function isImageError(source){
-		return canvas.isImageError(source)
+		return canvas.isImageError(source) || bufferCanvas.isImageError(source)
 	}
 
 	Component{
 		id: layerComp;
 		GraphicsLayer{
 			onLoadImageSignal:{
-				canvas.loadImage(source);
+				graphicsView.loadImage(source);
 			}
 		}
 	}
@@ -470,6 +552,7 @@ Rectangle {
 
 	function designSchemeChanged(scheme){
 		console.log("designSchemeChanged!!!!")
+		invalidateDrawBuffer()
 		requestPaintPauseVeryLong.restart()
 	}
 
@@ -1232,6 +1315,44 @@ Rectangle {
 			color: "transparent";//Style.baseColor;
 		}
 
+		// The draw buffer: the buffered layers, below the canvas
+		Canvas {
+			id: bufferCanvas
+
+			anchors.fill: parent;
+
+			renderStrategy: graphicsView.renderStrategy
+			antialiasing: graphicsView.canvasAntialiasing;
+
+			property string paintedKey: ""
+
+			onImageLoaded: {
+				graphicsView.invalidateDrawBuffer()
+				requestPaintPause.restart();
+			}
+
+			onPaint: {
+				var ctx = bufferCanvas.getContext('2d');
+				ctx.reset()
+				ctx.clearRect(0, 0, bufferCanvas.width, bufferCanvas.height)
+
+				if(!graphicsView.isDrawBufferEnabled || graphicsView.restrictDrawing){
+					return
+				}
+
+				for(let i = 0; i < graphicsView.layerModel.length; i++){
+					let layer = graphicsView.layerModel[i];
+					if(!graphicsView.isLayerBuffered(layer)){
+						continue
+					}
+
+					layer.draw(ctx, layer.canApplyViewTransform ? canvasMatrix : canvasMatrixDefault)
+				}
+
+				graphicsView.bufferPaintCount++
+			}
+		}
+
 		Canvas {
 			id: canvas
 
@@ -1252,6 +1373,7 @@ Rectangle {
 			property int selectedIndex: -1;
 
 			onImageLoaded: {
+				graphicsView.invalidateDrawBuffer()
 				graphicsView.imageLoaded();
 				requestPaintPause.restart();
 			}
@@ -1376,8 +1498,14 @@ Rectangle {
 
 				canvas.setViewMatrixParams();
 
+				graphicsView.updateDrawBuffer()
+
 				for(let i = 0; i < graphicsView.layerModel.length; i++){
 					let layer = graphicsView.layerModel[i];
+					if(graphicsView.isLayerBuffered(layer)){
+						continue // in the draw buffer
+					}
+
 					if(layer.canApplyViewTransform){
 						layer.draw(ctx, canvasMatrix)
 					}
@@ -1461,6 +1589,18 @@ Rectangle {
 	}
 
 
+
+	GraphicsViewNavigator {
+		id: navigatorItem
+
+		anchors.right: mainContainer.right
+		anchors.bottom: mainContainer.bottom
+		anchors.margins: Style.marginS
+		visible: graphicsView.isNavigatorVisible
+		viewItem: graphicsView
+		imageShape: graphicsView.navigatorShape
+		z: 19
+	}
 
 	// Coordinate display: the mouse position in logical units of the display calibration
 	Rectangle {

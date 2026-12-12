@@ -41,6 +41,9 @@ GraphicsShapeBase {
 	// The keys (URLs) of the tiles drawn or requested in the current paint (they stay loaded)
 	property var frameTiles: []
 
+	// The overview (the coarsest level) is used by a GraphicsViewNavigator: its tile stays loaded
+	property bool isOverviewUsed: false
+
 	function getLevelCount(){
 		if(levelCount > 0){
 			return levelCount
@@ -351,12 +354,46 @@ GraphicsShapeBase {
 		cachedTiles.push(url)
 	}
 
-	// Unloads the least recently drawn tiles above maxCachedTiles; the tiles of the current paint stay
+	// The tile of the coarsest level; null if that level has more than one tile
+	function getOverviewTile(){
+		if(imageWidth <= 0 || imageHeight <= 0){
+			return null
+		}
+
+		let level = getLevelCount() - 1
+		if(getColumnCount(level) !== 1 || getRowCount(level) !== 1){
+			return null
+		}
+
+		return getTile(level, 0, 0)
+	}
+
+	// The image source of the whole image at the coarsest level, for the overview (GraphicsViewNavigator);
+	// "" until it is loaded: the tile is requested and stays loaded
+	function getOverviewImage(){
+		let tile = getOverviewTile()
+		if(!tile || !viewItem){
+			return ""
+		}
+
+		isOverviewUsed = true
+		if(cachedTiles.indexOf(tile.url) < 0){
+			requestTile(tile)
+
+			return ""
+		}
+
+		return isTileLoaded(tile.url) ? getTileImage(tile.url) : ""
+	}
+
+	// Unloads the least recently drawn tiles above maxCachedTiles; the tiles of the current paint and the overview stay
 	function releaseTiles(){
+		let overviewTile = isOverviewUsed ? getOverviewTile() : null
+		let overviewUrl = overviewTile ? overviewTile.url : ""
 		let index = 0
 		while(cachedTiles.length > maxCachedTiles && index < cachedTiles.length){
 			let url = cachedTiles[index]
-			if(frameTiles.indexOf(url) >= 0){
+			if(frameTiles.indexOf(url) >= 0 || url === overviewUrl){
 				index++
 				continue
 			}

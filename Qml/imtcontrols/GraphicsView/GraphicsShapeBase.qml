@@ -74,7 +74,12 @@ QtObject {
 
 	onShapeChanged: {
 		if(viewItem){
-			viewItem.requestPaint();
+			if(viewItem.requestLayerPaint){
+				viewItem.requestLayerPaint(layer);
+			}
+			else{
+				viewItem.requestPaint();
+			}
 		}
 	}
 

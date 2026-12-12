@@ -105,11 +105,44 @@ TestCase {
 		testShape.imageHeight = 1024
 		testShape.levelCount = 0
 		testShape.imageRect = Qt.rect(0, 0, 0, 0)
+		testShape.isOverviewUsed = false
 	}
 
 	function draw(){
 		testContext.drawnImages = []
 		testShape.draw(testContext, testShape.identityMatrix)
+	}
+
+	// The coarsest level as overview for GraphicsViewNavigator
+	function test_overviewImage(){
+		let url = "image://tiles/img/2/0/0?window=w1"
+		compare(testShape.getOverviewTile().url, url)
+
+		// Requested on the first call, given when loaded
+		compare(testShape.getOverviewImage(), "")
+		verify(testViewItem.requestedUrls.indexOf(url) >= 0)
+		verify(testShape.isOverviewUsed)
+
+		testViewItem.loadedUrls = [url]
+		compare(testShape.getOverviewImage(), url)
+
+		// The coarsest level has 2 x 2 tiles: no overview
+		testShape.levelCount = 2
+		compare(testShape.getOverviewTile(), null)
+		compare(testShape.getOverviewImage(), "")
+	}
+
+	function test_overviewStaysLoaded(){
+		let overviewUrl = "image://tiles/img/2/0/0?window=w1"
+		let otherUrl = "image://tiles/img/0/0/0?window=w1"
+		testShape.isOverviewUsed = true
+		testShape.maxCachedTiles = 1
+		testShape.frameTiles = []
+		testShape.cachedTiles = [overviewUrl, otherUrl]
+
+		testShape.releaseTiles()
+		compare(testShape.cachedTiles, [overviewUrl])
+		compare(testViewItem.unloadedUrls, [otherUrl])
 	}
 
 	function test_levelCount(){

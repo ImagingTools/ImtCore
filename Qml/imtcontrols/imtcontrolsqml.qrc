@@ -228,6 +228,7 @@
                 <file alias="imtcontrols/GraphicsView/GraphicsCalibration2d.qml">GraphicsView/GraphicsCalibration2d.qml</file>
                 <file alias="imtcontrols/GraphicsView/CalibrationGridShape.qml">GraphicsView/CalibrationGridShape.qml</file>
                 <file alias="imtcontrols/GraphicsView/GraphicsViewRuler.qml">GraphicsView/GraphicsViewRuler.qml</file>
+                <file alias="imtcontrols/GraphicsView/GraphicsViewNavigator.qml">GraphicsView/GraphicsViewNavigator.qml</file>
                 <file alias="imtcontrols/GraphicsView/PolyLineShape.qml">GraphicsView/PolyLineShape.qml</file>
                 <file alias="imtcontrols/GraphicsView/GradientPolyLineShape.qml">GraphicsView/GradientPolyLineShape.qml</file>
                 <file alias="imtcontrols/GraphicsView/ArcShape.qml">GraphicsView/ArcShape.qml</file>

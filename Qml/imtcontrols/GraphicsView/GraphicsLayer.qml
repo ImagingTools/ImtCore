@@ -38,7 +38,12 @@ QtObject {
 	}
 
 	onLayerChanded: {
-		viewItem.requestPaint();
+		if(viewItem.requestLayerPaint){
+			viewItem.requestLayerPaint(layer);
+		}
+		else{
+			viewItem.requestPaint();
+		}
 	}
 
 	function addShape(shape){
