@@ -6,6 +6,9 @@
 #include <controlsgallerygql/CContactInfoMetaInfoDelegateComp.h>
 #include <controlsgallerygql/CContactInfoCollectionDocumentServiceComp.h>
 #include <controlsgallerygql/CParamsSetTestControllerComp.h>
+#include <controlsgallerygql/CDemoTaskStoreComp.h>
+#include <controlsgallerygql/CDemoSearchTasksActionComp.h>
+#include <controlsgallerygql/CDemoSetTaskStatusActionComp.h>
 #include <controlsgallerygql/CGalleryGqlContextCreatorComp.h>
 
 
@@ -17,6 +20,9 @@ typedef controlsgallerygql::CContactInfoCollectionControllerComp ContactInfoColl
 typedef controlsgallerygql::CContactInfoMetaInfoDelegateComp ContactInfoMetaInfoDelegate;
 typedef controlsgallerygql::CContactInfoCollectionDocumentServiceComp ContactInfoCollectionDocumentService;
 typedef controlsgallerygql::CParamsSetTestControllerComp ParamsSetTestController;
+typedef controlsgallerygql::CDemoTaskStoreComp DemoTaskStore;
+typedef controlsgallerygql::CDemoSearchTasksActionComp DemoSearchTasksAction;
+typedef controlsgallerygql::CDemoSetTaskStatusActionComp DemoSetTaskStatusAction;
 typedef controlsgallerygql::CGalleryGqlContextCreatorComp GalleryGqlContextCreator;
 
 

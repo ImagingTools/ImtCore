@@ -27,6 +27,7 @@
 #include <imtserverapp/CIntegerParamRepresentationControllerComp.h>
 #include <imtserverapp/CDoubleParamRepresentationControllerComp.h>
 #include <imtserverapp/CPasswordParamRepresentationControllerComp.h>
+#include <imtserverapp/CSecretTextParamRepresentationControllerComp.h>
 #include <imtserverapp/CSecretParamRepresentationControllerComp.h>
 #include <imtserverapp/CConstrainedIntegerParamRepresentationControllerComp.h>
 #include <imtserverapp/CServerLogDataProviderComp.h>
@@ -79,6 +80,7 @@ typedef imtserverapp::CSchedulerParamsRepresentationControllerComp SchedulerPara
 typedef imtserverapp::CIntegerParamRepresentationControllerComp IntegerParamRepresentationController;
 typedef imtserverapp::CDoubleParamRepresentationControllerComp DoubleParamRepresentationController;
 typedef imtserverapp::CPasswordParamRepresentationControllerComp PasswordParamRepresentationController;
+typedef imtserverapp::CSecretTextParamRepresentationControllerComp SecretTextParamRepresentationController;
 typedef imtserverapp::CSecretParamRepresentationControllerComp SecretParamRepresentationController;
 typedef imtserverapp::CConstrainedIntegerParamRepresentationControllerComp ConstrainedIntegerParamRepresentationController;
 typedef imtserverapp::CServerLogDataProviderComp ServerLogDataProvider;

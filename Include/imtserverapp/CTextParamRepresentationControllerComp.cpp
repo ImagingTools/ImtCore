@@ -8,6 +8,7 @@
 
 // ImtCore includes
 #include <imtcrypt/ISecretParam.h>
+#include <imtcrypt/ISecretTextParam.h>
 
 
 namespace imtserverapp
@@ -28,7 +29,8 @@ QByteArray CTextParamRepresentationControllerComp::GetTypeId() const
 bool CTextParamRepresentationControllerComp::IsModelSupported(const istd::IChangeable& dataModel) const
 {
 	// A secret is never shown as plain text, whatever the order of the controllers in a set
-	if (dynamic_cast<const imtcrypt::ISecretParam*>(&dataModel) != nullptr){
+	if (dynamic_cast<const imtcrypt::ISecretParam*>(&dataModel) != nullptr ||
+			dynamic_cast<const imtcrypt::ISecretTextParam*>(&dataModel) != nullptr){
 		return false;
 	}
 

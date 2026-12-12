@@ -76,6 +76,11 @@ I_EXPORT_COMPONENT(
 			"Password Param Representation Controller");
 
 I_EXPORT_COMPONENT(
+			SecretTextParamRepresentationController,
+			"Representation of a secret text parameter that never discloses the stored value",
+			"Secret Text Param Representation Controller Password API Key");
+
+I_EXPORT_COMPONENT(
 			SecretParamRepresentationController,
 			"Secret (e.g. password) representation controller that never gives the value, only whether it is set",
 			"Secret Param Representation Controller Password Write-only");
