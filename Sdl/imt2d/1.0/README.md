@@ -3,6 +3,8 @@
 This directory holds these SDL modules:
 - [PaintSystem.sdl](PaintSystem.sdl): scene graph and shape types.
 - [PaintPrimitives.sdl](PaintPrimitives.sdl): paint parameters that are semantically aligned with Qt6 QPen and QBrush.
+- [Calibration.sdl](Calibration.sdl): 2D calibrations as in AcfSln icalib (affine, perspective, simple lens correction,
+  sampled LUT grid and chains of them), converted by `imt2d::CCalibrationConverters`.
 - [ImageTiles.sdl](ImageTiles.sdl): GraphQL queries for the tile pyramid of large images (TiledImageShape):
   `GetTiledImageSource` and `GetImageTiles`, served by `imt2dgql::CImageTileControllerComp`.
 

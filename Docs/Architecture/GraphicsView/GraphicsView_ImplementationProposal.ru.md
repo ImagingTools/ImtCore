@@ -1,7 +1,7 @@
 # Предложение по реализации: функциональность `iview`/`iqt2d` в QML ImtCore
 
 Статус: предложение; решения команды по открытым вопросам учтены (раздел 7). Фазы 0 и 1 реализованы в этом же PR
-(ImagingTools/ImtCore#1370), состояние — в разделе 5.1. Таблицы раздела 2 описывают исходное состояние до этих изменений.
+(ImagingTools/ImtCore#1370), фазы 2 и 3 — частично; состояние — в разделе 5.1. Таблицы раздела 2 описывают исходное состояние до этих изменений.
 Связь: ImagingTools/Acf#277 — «Architectural comparison of iview and iqt2d with web frameworks»
 
 ## 1. Исходная ситуация
@@ -263,7 +263,8 @@ SegmentBaseShape {
    значениям, так как `CanvasMatrix` меняется и на месте). `getScreenPosition()`/`getLogPosition()` больше не умножают и
    не обращают матрицы для каждой точки.
 4. **Калибровка как в ACF/AcfSln.**
-   - Новый QML-объект `Calibration2d` в `imtcontrols/GraphicsView` с `getPositionAt(logPosition)`,
+   - Новый QML-объект `GraphicsCalibration2d` в `imtcontrols/GraphicsView` (имя `Calibration2d` занято QML-типом
+     SDL-модуля) с `getPositionAt(logPosition)`,
      `getInvPositionAt(pixelPosition)`, `getDistance(p1, p2)`, `getLocalTransform(logPosition)`, реализованными для каждого
      типа модели по формулам AcfSln:
      - аффинная: матрица;
@@ -272,12 +273,14 @@ SegmentBaseShape {
      - коррекция объектива: `opticalCenter + p · (1 + distortionFactor · |p|) · scaleFactor`, обратное — через квадратное
        уравнение, как в `CSimpleLensCorrection::GetInvPositionAt`;
      - LUT: билинейная интерполяция по прореженной сетке (пиксель → логические координаты); прямое направление
-       (логические → пиксель) — поиск ячейки сетки и шаги Ньютона. Для отображения этого достаточно; точные измерения
+       (логические → пиксель) — начальная точка (предыдущий результат или ближайший узел) и шаги Ньютона. Для отображения этого достаточно; точные измерения
        приходят с сервера (3.2);
      - цепочка: последовательное применение звеньев.
    - `GraphicsShapeBase.getScreenPosition(log)` = `ScreenTransform(calibration.getPositionAt(log))`, как
-     `iview::CShapeBase::GetScreenPosition` (режим `STM_SHAPE`). Калибровка берётся из `ShapeAttributes.calibrationId`,
-     иначе из `displayCalibrationId`.
+     `iview::CShapeBase::GetScreenPosition` (режим `STM_SHAPE`). Калибровка берётся только из
+     `ShapeAttributes.calibrationId` (группа передаёт её дочерним фигурам); без неё позиция не меняется, как в ACF.
+     Калибровка отображения (`displayCalibrationId`, `CCalibratedViewBase::SetDisplayCalibration`) действует только на
+     сетку, линейки и отображение координат.
    - При нелинейной калибровке прямые рёбра рисуются изогнутыми, как в ACF: прямоугольник строит управляющие точки Безье
      по локальной производной (`CRectangleShape::CalcPoints`); остальные фигуры — как их класс `iview`.
    - Новый слой `calibration` под `tools` с `CalibrationGridShape`: перенос `icalibgui::CGeneralCalibrationShape::Draw`
@@ -349,7 +352,9 @@ ShapeParamsEditorBase {
 - **Сервер/C++:** сервис тайлов для `iimg::IBitmap`: уровень 0 — исходное разрешение, каждый следующий уровень вдвое
   меньше; тайлы 256 × 256 (или 512 × 512) в PNG/JPEG. Окно/LUT (`icmm`) применяется при создании тайла; параметры входят
   в URL тайла, чтобы работали кэш браузера и Canvas. Уровни создаются по требованию и кэшируются.
-  Десктоп: тот же вид URL через `QQuickImageProvider` (`image://tiles/...`), веб: HTTP-эндпоинт.
+  Десктоп и веб: GraphQL-контроллер `imt2dgql::CImageTileControllerComp` (схема `ImageTiles.sdl`, запросы
+  `GetTiledImageSource` и `GetImageTiles`) отдаёт тайлы пачками в base64; на клиенте их запрашивает
+  `GqlImageTileLoader`. Дополнительно для десктопа есть `QQuickImageProvider` (`image://tiles/...`).
 - **SDL:** `ImageShape` получает вместо `imageData` источник тайлов:
 
 ```
@@ -358,7 +363,7 @@ type TiledImageSource {
 	imageSize: Point2d!          ## размер в пикселях (уровень 0)
 	tileSize: Int!
 	levelCount: Int!
-	urlTemplate: String!         ## например ".../{imageId}/{level}/{x}/{y}?window={window}"
+	urlTemplate: String!         ## пусто = тайлы через GraphQL; иначе ".../{imageId}/{level}/{x}/{y}?window={window}"
 	window: String               ## идентификатор окна/LUT
 }
 ```
@@ -394,8 +399,8 @@ type TiledImageSource {
 |---|---|---|---|
 | 0 | Ошибки из 2.1 (без переделки тикеров); фабрики для `Point2dShape`, `AnnulusSegmentShape`, `ShapeGroup`; предупреждение для неизвестного типа | SDL-сцены отображаются полностью и правильно | S (2–3 чел.-дня) — **реализовано** |
 | 1 | Привязка вместо копии (3.3.1), `ScreenTransform` с кэшированной обратной матрицей (3.3.3), `ShapeAttributes`; удалить `imtqml2d`, `CGeometryConverters` + тесты | редактирование на холсте попадает в модель и на сервер | M (8–12 чел.-дней) — **реализовано** |
-| 2 | Сервис тайлов (C++, провайдер для десктопа + веб-эндпоинт), окно/LUT на сервере, `TiledImageShape`, буфер отрисовки (два Canvas), навигатор | изображения 10000 × 10000 плавно на десктопе и в вебе | L (12–18 чел.-дней) |
-| 3 | `Calibration.sdl`, `CCalibrationConverters`, QML-`Calibration2d` (аффинная, перспективная, объектив, LUT-сетка, цепочка), слой `calibration`, сетка по `CGeneralCalibrationShape`, линейки, отображение координат, точные измерения с сервера | калибровка как в ACF/AcfSln | L (12–18 чел.-дней) |
+| 2 | Сервис тайлов (C++, провайдер для десктопа + GraphQL-контроллер), окно/LUT на сервере, `TiledImageShape`, буфер отрисовки (два Canvas), навигатор | изображения 10000 × 10000 плавно на десктопе и в вебе | L (12–18 чел.-дней) — **частично** |
+| 3 | `Calibration.sdl`, `CCalibrationConverters`, QML-`GraphicsCalibration2d` (аффинная, перспективная, объектив, LUT-сетка, цепочка), слой `calibration`, сетка по `CGeneralCalibrationShape`, линейки, отображение координат, точные измерения с сервера | калибровка как в ACF/AcfSln | L (12–18 чел.-дней) — **частично** |
 | 4 | Интерфейс тикеров (3.3.2); `RectangleShape` и `BoundingBox` на поведение ACF; новые фигуры `Annulus`, `AnnulusSegment`, `TubePolyline`, `Parallelogram`, `AffineTransformation`, `OrientedCircle`, `Spline`, `Pin`, `Star`, `DistanceTool`; изогнутые рёбра при калибровке | редактирование точно как в `iview` | L (15–22 чел.-дня) |
 | 5 | `imtgui/Shapes`: `ShapeParamsEditorBase`, `ShapeParamsEditor`, редакторы для каждого типа фигуры | замена `iqt2d::C*ParamsGuiComp`, двусторонняя синхронизация | M (6–10 чел.-дней) |
 | 6 | `addShapeModel` (`IViewExtender`), удаление старых путей (`shapeMatrix`, копирующие фабрики) | расширяемость | S (3–5 чел.-дней) |
@@ -408,7 +413,8 @@ type TiledImageSource {
 |---|---|---|
 | 0 | Исправлены ошибки из 2.1 (кроме тикеров `RectangleShape`/`BoundingBox`, это фаза 4); фабрики для всех членов `GraphicsShape`, включая `Point2dShape` (новая `PointShape`), `AnnulusSegmentShape` и `ShapeGroup`; предупреждение для неизвестного типа | `Qml/imtcontrols/GraphicsView`, `Tests/QmlTest/imtcontrols/tst_GraphicsShapeFactory.qml` |
 | 1 | Двусторонняя привязка (3.3.1); кэш экранного преобразования (3.3.3); `ShapeAttributes` в SDL и выбор слоя; `imt2d::CGeometryConverters` (`i2d` ↔ `Geometry.sdl`) с тестами; `Include/imtqml2d` удалён | `Qml/imtcontrols/GraphicsView`, `Sdl/imt2d/1.0/PaintSystem.sdl`, `Include/imt2d`, `Tests/QmlTest/imtcontrols/tst_GraphicsShapeScreenTransform.qml` |
-| 2 (частично) | SDL `TiledImageSource`/`TiledImageShape`; QML `TiledImageShape2d` (выбор уровня, только видимые тайлы, более грубый уровень до загрузки, лимит кэша, перезагрузка при смене окна); `imt2d::CBitmapTileGenerator` (пирамида из `iimg::IBitmap`, окно для 16/32 бит и float) и `imt2d::CBitmapTileService` (адресация как в `urlTemplate`, заполнение `TiledImageSource`); `imtqml::CBitmapTileImageProvider` (`image://tiles/...`) | `Qml/imtcontrols/GraphicsView/TiledImageShape2d.qml`, `Include/imt2d`, `Include/imtqml`, `Tests/QmlTest/imtcontrols/tst_TiledImageShape.qml` |
+| 2 (частично) | SDL `TiledImageSource`/`TiledImageShape`; QML `TiledImageShape2d` (выбор уровня, только видимые тайлы, более грубый уровень до загрузки, лимит кэша, перезагрузка при смене окна); `imt2d::CBitmapTileGenerator` (пирамида из `iimg::IBitmap`, окно для 16/32 бит и float) и `imt2d::CBitmapTileService` (адресация как в `urlTemplate`, заполнение `TiledImageSource`); `imtqml::CBitmapTileImageProvider` (`image://tiles/...`); GraphQL-интерфейс тайлов: схема `ImageTiles.sdl` (`GetTiledImageSource`, `GetImageTiles` — пачка тайлов одного изображения и окна), контроллер `imt2dgql::CImageTileControllerComp` (изображения из `IObjectCollection`, LRU-кэш пирамид, лимит тайлов на запрос, PNG/JPEG) и пакет `Imt2dGqlPck`; QML `GqlImageTileLoader` (собирает тайлы в пачки, грубые уровни первыми, лимит параллельных запросов) и свойство `tileLoader` у `TiledImageShape2d`/фабрики | `Qml/imtcontrols/GraphicsView/TiledImageShape2d.qml`, `Qml/imtguigql/GqlImageTileLoader.qml`, `Sdl/imt2d/1.0/ImageTiles.sdl`, `Include/imt2d`, `Include/imt2dgql`, `Impl/Imt2dGqlPck`, `Include/imtqml`, `Tests/QmlTest/imtcontrols/tst_TiledImageShape2d.qml`, `Tests/QmlTest/imtguigql/tst_GqlImageTileLoader.qml` |
+| 3 (частично) | SDL `Calibration.sdl` (аффинная, перспективная, объектив, LUT-сетка, цепочка, области и единицы), `GraphicsModel.calibrations`/`displayCalibrationId`; `imt2d::CCalibrationConverters` (AcfSln `icalib` ↔ SDL, восстановление калибровки из SDL) с опорными значениями; QML `GraphicsCalibration2d` (прямое/обратное преобразование, расстояние, локальное преобразование по формулам AcfSln); калибровка фигур по `calibrationId`; `CalibrationGridShape` (перенос `CGeneralCalibrationShape`) в слое `calibration` по калибровке отображения | `Sdl/imt2d/1.0/Calibration.sdl`, `Include/imt2d/CCalibrationConverters.*`, `Qml/imtcontrols/GraphicsView/GraphicsCalibration2d.qml`, `Qml/imtcontrols/GraphicsView/CalibrationGridShape.qml`, `Tests/QmlTest/imtcontrols/tst_GraphicsCalibration2d.qml` |
 
 Не входит в фазу 1 и остаётся за приложением: передача изменённой `GraphicsModel` на сервер идёт по существующему пути
 GQL/SDL приложения (Representation-Controller); общего контроллера для `GraphicsModel` в ImtCore пока нет. Флаги
@@ -416,9 +422,14 @@ GQL/SDL приложения (Representation-Controller); общего конт�
 покрывает типы, которые уже есть в `Geometry.sdl`; новые типы (`TubePolyline`, `Parallelogram` …) добавляются вместе с их
 фигурами в фазе 4.
 
-Фаза 2, ещё не сделано: HTTP-эндпоинт тайлов для веба (зависит от открытого вопроса 8 — где работает сервис тайлов;
-`CBitmapTileService::GetTile` принимает тот же путь), LUT (`icmm`) вместо простого окна, буфер отрисовки (два Canvas) и
-навигатор. Окно в URL тайла — `lower,upper` в значениях пикселей.
+Фаза 2, ещё не сделано: LUT (`icmm`) вместо простого окна, буфер отрисовки (два Canvas) и навигатор. Окно тайла —
+`lower,upper` в значениях пикселей. Приложение подключает `ImageTileController` к своей коллекции изображений и
+передаёт `GqlImageTileLoader` в `GraphicsShapeFactoryManager.tileLoader`.
+
+Фаза 3, ещё не сделано: линейки (`IRuler`), отображение координат в физических единицах, точные измерения с сервера
+(`EM_EXACT`). Изогнутые рёбра при нелинейной калибровке идут вместе с тикерами в фазе 4. Комбинация из SDL восстанавливается
+в C++ только для чисто аффинной цепочки (как `CreateCombinedCalibration`); LUT-сетка в C++ не восстанавливается — на
+сервере остаётся исходная `CLUTCalibration2d`.
 
 ## 6. Тесты
 
@@ -426,7 +437,7 @@ GQL/SDL приложения (Representation-Controller); общего конт�
   (туда и обратно для каждого типа `i2d`/`icalib`).
 - **Соответствие калибровки:** C++-тест строит оригинальными классами AcfSln опорные точки
   (`GetPositionAt`/`GetInvPositionAt`/`GetDistance` для аффинной, перспективной, объектива, цепочки) как тестовые данные;
-  QML-тест считает те же точки через `Calibration2d` и сравнивает (допуск ~1e-9; для LUT-сетки — допуск отображения в
+  QML-тест (`tst_GraphicsCalibration2d.qml`) считает те же точки через `GraphicsCalibration2d` и сравнивает (допуск ~1e-9; для LUT-сетки — допуск отображения в
   пикселях).
 - QML: `Tests/QmlTest/imtcontrols` — `tst_GraphicsShapeFactory.qml` (фаза 0: каждый тип объединения `GraphicsShape`
   создаёт фигуру с правильными значениями), далее `tst_ControlPoints.qml` (тикеры и ограничения каждой фигуры как в
@@ -443,10 +454,11 @@ GQL/SDL приложения (Representation-Controller); общего конт�
 | Только аффинная калибровка? | Нет, нужны и нелинейные калибровки (AcfSln). | Все модели `icalib` в SDL и QML; параметрические — точно, LUT — прореженной сеткой, точные измерения с сервера; изогнутые рёбра и сетка как в ACF (3.1, 3.3.4). |
 | Размеры изображений? | Очень большие, 10000 × 10000 пикселей — обычное дело. | Пирамида тайлов с окном/LUT на сервере, буфер отрисовки и навигатор; фаза 2 раньше новых фигур (3.5, 5). |
 | Модуль для редакторов? | `imtgui/Shapes`. | Новая папка `Qml/imtgui/Shapes` (3.4). |
+| Где создаются тайлы? | На сервере, в GraphQL-контроллере, вместе с пирамидой разрешений. | `ImageTiles.sdl`, `imt2dgql::CImageTileControllerComp`, `GqlImageTileLoader` (3.5, 5.1). |
 
 ## 8. Открытые вопросы
 
 1. Размер тайла (256 или 512) и формат тайлов (PNG без потерь или более компактный JPEG) для 16-битных источников после
    применения окна.
 2. Шаг LUT-сетки для клиента (предложение — 32 пикселя) и допустимое отклонение отображения.
-3. Где работает сервис тайлов: в существующем сервере приложения (GQL/HTTP) или как отдельный компонент в `.acc`.
+3. Права доступа к тайлам: `GqlImageTileLoader.permissionPath` и проверка в контроллере приложения.
