@@ -11,6 +11,9 @@ QtObject {
 	property Item graphicsViewItem: null
 	property var sdlShapeModel: null
 
+	// Loads the tiles of a TiledImageShape without urlTemplate (e.g. GqlImageTileLoader), see TiledImageShape2d.tileLoader
+	property var tileLoader: null
+
 	property Component textShapeComp: Component{TextShape{}}
 	property Component imageShapeComp: Component{ImageShape2d{}}
 	property Component rectangleShapeComp: Component{RectangleShape{}}
@@ -569,7 +572,8 @@ QtObject {
 				imageObj.imageHeight = source.m_imageSize.m_y
 				imageObj.tileSize = source.m_tileSize
 				imageObj.levelCount = source.m_levelCount
-				imageObj.urlTemplate = source.m_urlTemplate
+				imageObj.urlTemplate = source.m_urlTemplate ? source.m_urlTemplate : ""
+				imageObj.tileLoader = imageObj.urlTemplate === "" ? factoryManager.tileLoader : null
 				imageObj.windowId = source.m_window ? source.m_window : ""
 			}
 		}

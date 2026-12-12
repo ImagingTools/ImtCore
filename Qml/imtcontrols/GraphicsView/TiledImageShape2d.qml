@@ -9,6 +9,8 @@ import imtcontrols 1.0
 // every further level is half as large. Only the tiles of the level that matches the zoom and lie in
 // the visible area are loaded and drawn; until a tile is loaded the area is drawn from a coarser level.
 // The view must not rotate the image (the view transform of GraphicsView only scales and moves).
+// The tiles are loaded by the canvas from urlTemplate, or by the tileLoader (e.g. GqlImageTileLoader: the GraphQL
+// query GetImageTiles), which gives the image of a tile with setTileImage().
 GraphicsShapeBase {
 	id: tiledImageShape
 
@@ -17,19 +19,26 @@ GraphicsShapeBase {
 	property real imageHeight: 0
 	property int tileSize: 256
 	property int levelCount: 0 // 0: computed from the image size and the tile size
-	property string urlTemplate: "" // {imageId}, {level}, {x}, {y}, {window}
+	property string urlTemplate: "" // {imageId}, {level}, {x}, {y}, {window}; empty: the tiles come from tileLoader
 	property string windowId: "" // window/LUT applied to the tiles on the server, {window} in urlTemplate
 
 	// Position and size of the image in logical coordinates; an empty rectangle: one unit per pixel at (0, 0)
 	property rect imageRect: Qt.rect(0, 0, 0, 0)
 
+	// Loads the tiles instead of the canvas: requestTile(shape, tile) and, optional, releaseTile(shape, tileKey).
+	// It answers with shape.setTileImage(tile.url, imageSource) or shape.setTileError(tile.url).
+	property var tileLoader: null
+
+	// The image source of the tiles given by the tileLoader (tile key -> URL, e.g. a data URL)
+	property var tileImages: null
+
 	// Number of tiles kept loaded in the canvas; the least recently drawn ones are unloaded first
 	property int maxCachedTiles: 256
 
-	// The URLs of the tiles requested from the canvas, the least recently drawn first
+	// The keys (URLs) of the requested tiles, the least recently drawn first
 	property var cachedTiles: []
 
-	// The URLs of the tiles drawn or requested in the current paint (they stay loaded)
+	// The keys (URLs) of the tiles drawn or requested in the current paint (they stay loaded)
 	property var frameTiles: []
 
 	function getLevelCount(){
@@ -66,7 +75,12 @@ GraphicsShapeBase {
 		return Math.ceil(getLevelHeight(level) / tileSize)
 	}
 
+	// The key of the tile: the URL from urlTemplate or, without it, "{imageId}/{level}/{x}/{y}?window={window}"
 	function getTileUrl(level, column, row){
+		if(urlTemplate === ""){
+			return imageId + "/" + level + "/" + column + "/" + row + "?window=" + windowId
+		}
+
 		return urlTemplate
 				.replace("{imageId}", imageId)
 				.replace("{level}", String(level))
@@ -193,7 +207,7 @@ GraphicsShapeBase {
 	}
 
 	function draw(ctx, transformMatrixArg){
-		if(!viewItem || imageWidth <= 0 || imageHeight <= 0 || urlTemplate === ""){
+		if(!viewItem || imageWidth <= 0 || imageHeight <= 0 || (urlTemplate === "" && !tileLoader)){
 			return
 		}
 
@@ -210,20 +224,20 @@ GraphicsShapeBase {
 	}
 
 	function drawTile(ctx, tile){
-		if(viewItem.isImageLoaded(tile.url)){
+		if(isTileLoaded(tile.url)){
 			drawTilePart(ctx, tile, tile, 0, 0, tile.tileWidth, tile.tileHeight)
 			useTile(tile.url)
 
 			return
 		}
 
-		requestTile(tile.url)
+		requestTile(tile)
 
 		// Until the tile is loaded: the part of the next loaded coarser tile, stretched
 		let levelCount_ = getLevelCount()
 		for(let level = tile.level + 1; level < levelCount_; level++){
 			let coverTile = getCoverTile(tile, level)
-			if(viewItem.isImageLoaded(coverTile.url)){
+			if(isTileLoaded(coverTile.url)){
 				let levelScale = getLevelScale(level)
 				drawTilePart(ctx, coverTile, tile,
 							 (tile.x - coverTile.x) / levelScale,
@@ -237,7 +251,7 @@ GraphicsShapeBase {
 		}
 
 		// Nothing coarser is loaded yet: the coarsest level is loaded first
-		requestTile(getCoverTile(tile, levelCount_ - 1).url)
+		requestTile(getCoverTile(tile, levelCount_ - 1))
 	}
 
 	// Draws the part (sourceX, sourceY, sourceWidth, sourceHeight in pixels of the source tile) into the area of the target tile
@@ -245,18 +259,79 @@ GraphicsShapeBase {
 		let topLeft = getScreenPosition(getLogPositionOfPixel(Qt.point(targetTile.x, targetTile.y)))
 		let bottomRight = getScreenPosition(getLogPositionOfPixel(Qt.point(targetTile.x + targetTile.width, targetTile.y + targetTile.height)))
 
-		ctx.drawImage(sourceTile.url, sourceX, sourceY, sourceWidth, sourceHeight,
+		ctx.drawImage(getTileImage(sourceTile.url), sourceX, sourceY, sourceWidth, sourceHeight,
 					  topLeft.x, topLeft.y, bottomRight.x - topLeft.x, bottomRight.y - topLeft.y)
 	}
 
-	function requestTile(url){
+	// The image source of the tile for the canvas; "" while the tileLoader has not given it
+	function getTileImage(url){
+		if(!tileLoader){
+			return url
+		}
+
+		if(!tileImages || tileImages[url] === undefined){
+			return ""
+		}
+
+		return tileImages[url]
+	}
+
+	function isTileLoaded(url){
+		let image = getTileImage(url)
+
+		return image !== "" && viewItem.isImageLoaded(image)
+	}
+
+	function requestTile(tile){
+		let url = tile.url
 		addFrameTile(url)
 		if(cachedTiles.indexOf(url) >= 0){
 			return
 		}
 
 		cachedTiles.push(url)
-		viewItem.loadImage(url)
+		if(tileLoader){
+			tileLoader.requestTile(tiledImageShape, tile)
+		}
+		else{
+			viewItem.loadImage(url)
+		}
+	}
+
+	// Called by the tileLoader: the tile is loaded into the canvas from the image source
+	function setTileImage(url, imageSource){
+		if(cachedTiles.indexOf(url) < 0 || !viewItem){
+			return // released or cleared in the meantime
+		}
+
+		if(!tileImages){
+			tileImages = {}
+		}
+
+		tileImages[url] = imageSource
+		viewItem.loadImage(imageSource)
+	}
+
+	// Called by the tileLoader: the tile could not be loaded; it is requested again after clearTiles()
+	function setTileError(url){
+		console.warn("TiledImageShape2d: tile could not be loaded:", url)
+	}
+
+	function unloadTile(url){
+		let image = getTileImage(url)
+		if(image !== "" && viewItem){
+			viewItem.unloadImage(image)
+		}
+
+		if(tileLoader){
+			if(tileImages){
+				delete tileImages[url]
+			}
+
+			if(tileLoader.releaseTile){
+				tileLoader.releaseTile(tiledImageShape, url)
+			}
+		}
 	}
 
 	function addFrameTile(url){
@@ -287,20 +362,34 @@ GraphicsShapeBase {
 			}
 
 			cachedTiles.splice(index, 1)
-			viewItem.unloadImage(url)
+			unloadTile(url)
 		}
 	}
 
 	// All tiles are loaded again, e.g. after the window/LUT has changed
 	function clearTiles(){
-		for(let i = 0; i < cachedTiles.length; i++){
-			viewItem.unloadImage(cachedTiles[i])
+		let urls = cachedTiles
+		cachedTiles = []
+		for(let i = 0; i < urls.length; i++){
+			unloadTile(urls[i])
 		}
 
-		cachedTiles = []
+		tileImages = null
 	}
 
 	onWindowIdChanged: {
+		reloadTiles()
+	}
+
+	onImageIdChanged: {
+		reloadTiles()
+	}
+
+	onTileLoaderChanged: {
+		reloadTiles()
+	}
+
+	function reloadTiles(){
 		if(viewItem){
 			clearTiles()
 			viewItem.requestPaint()

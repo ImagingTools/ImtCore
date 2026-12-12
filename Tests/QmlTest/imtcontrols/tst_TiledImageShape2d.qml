@@ -65,6 +65,22 @@ TestCase {
 		windowId: "w1"
 	}
 
+	// Records the tiles requested from a tile loader
+	QtObject {
+		id: testTileLoader
+
+		property var requestedTiles: []
+		property var releasedTiles: []
+
+		function requestTile(shape, tile){
+			requestedTiles.push(tile.url)
+		}
+
+		function releaseTile(shape, tileKey){
+			releasedTiles.push(tileKey)
+		}
+	}
+
 	GraphicsShapeFactoryManager {
 		id: factoryManager
 	}
@@ -74,6 +90,10 @@ TestCase {
 	}
 
 	function init(){
+		testShape.tileLoader = null
+		testShape.urlTemplate = "image://tiles/{imageId}/{level}/{x}/{y}?window={window}"
+		testTileLoader.requestedTiles = []
+		testTileLoader.releasedTiles = []
 		testViewItem.viewMatrix.matrix = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
 		testViewItem.loadedUrls = []
 		testViewItem.requestedUrls = []
@@ -261,5 +281,67 @@ TestCase {
 		compare(shape.getTileUrl(1, 2, 3), "tiles/id1/1/2/3")
 
 		factoryManager.releaseShapes(testLayer)
+	}
+
+	function test_tileKeyWithoutUrlTemplate(){
+		testShape.urlTemplate = ""
+		compare(testShape.getTileUrl(1, 2, 3), "img/1/2/3?window=w1")
+	}
+
+	function test_tileLoaderRequestsTiles(){
+		testShape.urlTemplate = ""
+		testShape.tileLoader = testTileLoader
+		draw()
+
+		compare(testViewItem.requestedUrls.length, 0)
+		compare(testTileLoader.requestedTiles.length, 5)
+		verify(testTileLoader.requestedTiles.indexOf("img/0/1/1?window=w1") >= 0)
+		verify(testTileLoader.requestedTiles.indexOf("img/2/0/0?window=w1") >= 0)
+
+		draw()
+		compare(testTileLoader.requestedTiles.length, 5)
+	}
+
+	function test_tileLoaderImages(){
+		testShape.urlTemplate = ""
+		testShape.tileLoader = testTileLoader
+		draw()
+
+		// The image of the coarse tile arrives: it is loaded into the canvas and drawn
+		let imageSource = "data:image/png;base64,AAAA"
+		testShape.setTileImage("img/2/0/0?window=w1", imageSource)
+		compare(testViewItem.requestedUrls, [imageSource])
+		compare(testShape.getTileImage("img/2/0/0?window=w1"), imageSource)
+
+		testViewItem.loadedUrls = [imageSource]
+		draw()
+		compare(testContext.drawnImages.length, 4)
+		compare(testContext.drawnImages[0].url, imageSource)
+
+		// An image of a tile that is not requested is ignored
+		testShape.setTileImage("img/1/0/0?window=w1", "data:image/png;base64,BBBB")
+		compare(testViewItem.requestedUrls.length, 1)
+
+		// Cleared: the images are unloaded and the loader is told
+		testShape.clearTiles()
+		compare(testViewItem.unloadedUrls, [imageSource])
+		compare(testTileLoader.releasedTiles.length, 5)
+		compare(testShape.getTileImage("img/2/0/0?window=w1"), "")
+	}
+
+	function test_factoryTileLoader(){
+		factoryManager.tileLoader = testTileLoader
+		verify(graphicsModel.createFromJson('{"shapes":[{"__typename":"TiledImageShape",'
+					+ '"rect":{"topLeft":{"x":0,"y":0},"bottomRight":{"x":100,"y":100}},'
+					+ '"source":{"imageId":"id2","imageSize":{"x":1000,"y":1000},"tileSize":256,"levelCount":3,'
+					+ '"urlTemplate":""}}]}'))
+
+		verify(factoryManager.createShape(graphicsModel.m_shapes.get(0).item, testLayer))
+		let shape = testLayer.shapeModel[testLayer.shapeModel.length - 1]
+		compare(shape.tileLoader, testTileLoader)
+		compare(shape.getTileUrl(0, 1, 2), "id2/0/1/2?window=")
+
+		factoryManager.releaseShapes(testLayer)
+		factoryManager.tileLoader = null
 	}
 }
