@@ -304,26 +304,46 @@ QByteArray CSqlDatabaseDocumentDelegateLegacyComp::CreateUpdateObjectQuery(
 			const imtbase::IOperationContext* operationContextPtr,
 			bool /*useExternDelegate*/) const
 {
-	// Get number of the revisions of the document in the database:
-	QByteArray countRevisionsQuery = QStringLiteral(R"(SELECT COUNT(*) FROM "%1" WHERE "%2" = '%3';)")
-				.arg(*m_revisionsTableNameAttrPtr)
-				.arg(s_documentIdColumn)
-				.arg(EscapeSql(QString::fromUtf8(objectId)))
-				.toUtf8();
+	// A write prepared against known revisions (imtbase::IUpdateRevisionBase) is written only if the document still refers to the
+	// expected revision as its last one: the document is switched to the new revision only then, and the new revision row
+	// takes its document ID from the switched document. Otherwise the document ID is NULL, the column DocumentId of the
+	// revisions table (NOT NULL) refuses the row and the transaction is rolled back.
+	imtbase::IUpdateRevisionBase::RevisionState revisionBase;
+	const auto* revisionBasePtr = dynamic_cast<const imtbase::IUpdateRevisionBase*>(operationContextPtr);
+	if (revisionBasePtr != nullptr){
+		revisionBase = revisionBasePtr->GetUpdateRevisionBase();
+	}
 
-	QSqlError error;
-	QSqlQuery countQuery = m_databaseEngineCompPtr->ExecSqlQuery(countRevisionsQuery, &error);
+	const bool isRevisionChecked = revisionBase.IsValid();
 
-	quint64 revisionsCount = 0;
-	if (error.type() == QSqlError::NoError){
-		if (countQuery.first()){
-			revisionsCount = countQuery.value(0).toULongLong();
-		}
+	quint64 newRevisionNumber = 0;
+	if (isRevisionChecked){
+		newRevisionNumber = static_cast<quint64>(revisionBase.lastRevision + 1);
 	}
 	else{
-		SendErrorMessage(0, "The number of revisions of the document could not be queried", "Database Manager");
+		// Get number of the revisions of the document in the database:
+		QByteArray countRevisionsQuery = QStringLiteral(R"(SELECT COUNT(*) FROM "%1" WHERE "%2" = '%3';)")
+					.arg(*m_revisionsTableNameAttrPtr)
+					.arg(s_documentIdColumn)
+					.arg(EscapeSql(QString::fromUtf8(objectId)))
+					.toUtf8();
 
-		return QByteArray();
+		QSqlError error;
+		QSqlQuery countQuery = m_databaseEngineCompPtr->ExecSqlQuery(countRevisionsQuery, &error);
+
+		quint64 revisionsCount = 0;
+		if (error.type() == QSqlError::NoError){
+			if (countQuery.first()){
+				revisionsCount = countQuery.value(0).toULongLong();
+			}
+		}
+		else{
+			SendErrorMessage(0, "The number of revisions of the document could not be queried", "Database Manager");
+
+			return QByteArray();
+		}
+
+		newRevisionNumber = revisionsCount + 1;
 	}
 
 	QByteArray retVal;
@@ -335,22 +355,40 @@ QByteArray CSqlDatabaseDocumentDelegateLegacyComp::CreateUpdateObjectQuery(
 		quint32 checksum = istd::CCrcCalculator::GetCrcFromData((const quint8*)documentContent.constData(), imtbase::narrow_cast<int>(documentContent.size()));
 		QByteArray revisionUuid = QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
 
-		retVal = QStringLiteral(R"(UPDATE "%1" SET "LastRevisionId" = '%2' WHERE "%3" = '%4';)")
-					.arg(*m_tableNameAttrPtr)
-					.arg(revisionUuid)
-					.arg(s_idColumn)
-					.arg(EscapeSql(QString::fromUtf8(objectId)))
+		QString lastRevisionCondition;
+		const QString escapedObjectId = EscapeSql(QString::fromUtf8(objectId));
+		QString documentIdValue = QStringLiteral("'%1'").arg(escapedObjectId);
+		if (isRevisionChecked){
+			lastRevisionCondition = QStringLiteral(R"( AND "LastRevisionId" IN (SELECT "%1" FROM "%2" WHERE "%3" = '%4' AND "RevisionNumber" = %5))")
+						.arg(QString::fromUtf8(s_idColumn))
+						.arg(QString::fromUtf8(*m_revisionsTableNameAttrPtr))
+						.arg(QString::fromUtf8(s_documentIdColumn))
+						.arg(escapedObjectId)
+						.arg(revisionBase.currentRevision);
+			documentIdValue = QStringLiteral(R"((SELECT "%1" FROM "%2" WHERE "%1" = '%3' AND "LastRevisionId" = '%4'))")
+						.arg(QString::fromUtf8(s_idColumn))
+						.arg(QString::fromUtf8(*m_tableNameAttrPtr))
+						.arg(escapedObjectId)
+						.arg(QString::fromUtf8(revisionUuid));
+		}
+
+		retVal = QStringLiteral(R"(UPDATE "%1" SET "LastRevisionId" = '%2' WHERE "%3" = '%4'%5;)")
+					.arg(QString::fromUtf8(*m_tableNameAttrPtr))
+					.arg(QString::fromUtf8(revisionUuid))
+					.arg(QString::fromUtf8(s_idColumn))
+					.arg(escapedObjectId)
+					.arg(lastRevisionCondition)
 					.toUtf8();
 
 		QString operationComment = operationContextPtr != nullptr ? operationContextPtr->GetOperationDescription() : QString();
 		QString revisionColumns = QStringLiteral(R"("Id", "%1", "%2", "RevisionNumber", "Comment", "LastModified", "Checksum")")
 					.arg(s_documentIdColumn)
 					.arg(*m_documentContentColumnIdAttrPtr);
-		QString revisionValues = QStringLiteral("'%1', '%2', '%3', '%4', '%5', '%6', %7")
+		QString revisionValues = QStringLiteral("'%1', %2, '%3', '%4', '%5', '%6', %7")
 					.arg(revisionUuid)
-					.arg(EscapeSql(QString::fromUtf8(objectId)))
+					.arg(documentIdValue)
 					.arg(documentContent.toBase64())
-					.arg(revisionsCount + 1)
+					.arg(newRevisionNumber)
 					.arg(SqlEncode(operationComment))
 					.arg(QDateTime::currentDateTime().toString(Qt::ISODate))
 					.arg(checksum);
@@ -424,6 +462,59 @@ QByteArray CSqlDatabaseDocumentDelegateLegacyComp::CreateDescriptionObjectQuery(
 	QByteArray retVal;
 
 	return retVal;
+}
+
+
+bool CSqlDatabaseDocumentDelegateLegacyComp::GetRevisionState(const QByteArray& objectId, imtbase::IUpdateRevisionBase::RevisionState& state) const
+{
+	state = imtbase::IUpdateRevisionBase::RevisionState();
+
+	if (!m_databaseEngineCompPtr.IsValid() || !m_tableNameAttrPtr.IsValid() || !m_revisionsTableNameAttrPtr.IsValid()){
+		return false;
+	}
+
+	if (objectId.isEmpty()){
+		return true;
+	}
+
+	const QString encodedObjectId = EscapeSql(QString::fromUtf8(objectId));
+	const QByteArray query = QStringLiteral(
+				R"(SELECT (SELECT MAX("RevisionNumber") FROM "%1" WHERE "%2" = '%3') AS "LastRevision", )"
+				R"((SELECT MAX("revision"."RevisionNumber") FROM "%1" AS "revision" JOIN "%4" AS "document" )"
+				R"(ON "document"."LastRevisionId" = "revision"."%5" WHERE "document"."%5" = '%3') AS "CurrentRevision";)")
+				.arg(
+					/*1*/ QString::fromUtf8(*m_revisionsTableNameAttrPtr),
+					/*2*/ QString::fromUtf8(s_documentIdColumn),
+					/*3*/ encodedObjectId,
+					/*4*/ QString::fromUtf8(*m_tableNameAttrPtr),
+					/*5*/ QString::fromUtf8(s_idColumn)
+				).toUtf8();
+
+	QSqlError sqlError;
+	QSqlQuery sqlQuery = m_databaseEngineCompPtr->ExecSqlQuery(query, &sqlError);
+	if (sqlError.type() != QSqlError::NoError){
+		SendErrorMessage(0, QStringLiteral("Revisions of the document '%1' could not be read: %2").arg(QString::fromUtf8(objectId), sqlError.text()), "Database collection");
+
+		return false;
+	}
+
+	if (!sqlQuery.next()){
+		SendErrorMessage(0, QStringLiteral("Revisions of the document '%1' could not be read: no result").arg(QString::fromUtf8(objectId)), "Database collection");
+
+		return false;
+	}
+
+	const QSqlRecord record = sqlQuery.record();
+	const QVariant lastRevision = record.value(QStringLiteral("LastRevision"));
+	const QVariant currentRevision = record.value(QStringLiteral("CurrentRevision"));
+	if (!lastRevision.isNull()){
+		state.lastRevision = lastRevision.toLongLong();
+	}
+	if (!currentRevision.isNull()){
+		state.currentRevision = currentRevision.toLongLong();
+	}
+
+	return true;
 }
 
 

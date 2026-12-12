@@ -311,6 +311,21 @@ bool CDocumentChangeGeneratorCompBase::CompareDocumentVersions(
 }
 
 
+// reimplemented (imtbase::IRevisionStateProvider)
+
+bool CDocumentChangeGeneratorCompBase::GetRevisionState(const QByteArray& objectId, IUpdateRevisionBase::RevisionState& state) const
+{
+	state = IUpdateRevisionBase::RevisionState();
+
+	const auto* providerPtr = dynamic_cast<const IRevisionStateProvider*>(m_objectCollectionCompPtr.GetPtr());
+	if (providerPtr == nullptr){
+		return true;
+	}
+
+	return providerPtr->GetRevisionState(objectId, state);
+}
+
+
 QString CDocumentChangeGeneratorCompBase::GetKeyNameForOperation(const QByteArray& /*key*/, const QByteArray& value) const
 {
 	return value;

@@ -53,6 +53,16 @@ void COperationContext::SetOperationDescription(const QString& operationDescript
 }
 
 
+void COperationContext::SetUpdateRevisionBase(const RevisionState& revisionBase)
+{
+	if (m_updateRevisionBase != revisionBase){
+		istd::CChangeNotifier changeNotifier(this);
+
+		m_updateRevisionBase = revisionBase;
+	}
+}
+
+
 // reimplemented (imtbase::IOperationContext)
 
 imtbase::IOperationContext::IdentifableObjectInfo COperationContext::GetOperationOwnerId() const
@@ -82,6 +92,14 @@ QString COperationContext::GetOperationDescription() const
 imtbase::IObjectCollection* COperationContext::GetChangesCollection()
 {
 	return &m_changesCollection;
+}
+
+
+// reimplemented (imtbase::IUpdateRevisionBase)
+
+IUpdateRevisionBase::RevisionState COperationContext::GetUpdateRevisionBase() const
+{
+	return m_updateRevisionBase;
 }
 
 
