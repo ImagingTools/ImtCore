@@ -53,8 +53,10 @@ input MeasureDistancesInput {
 	lines: [Line2d]!
 }
 
-## distance is missing where the calibration is not defined
+## isMeasured is false and distance is missing where the calibration is not defined
+## (a QML client cannot tell a missing number from 0)
 type MeasuredDistance {
+	isMeasured: Boolean!
 	distance: Double
 }
 

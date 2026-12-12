@@ -157,6 +157,7 @@ sdl::V1_0::imt2d::CMeasuredDistances CCalibrationControllerComp::OnMeasureDistan
 
 		// The distance stays missing where the calibration is not defined
 		sdl::V1_0::imt2d::CMeasuredDistance sdlResult;
+		sdlResult.isMeasured = false;
 
 		i2d::CVector2d position1;
 		i2d::CVector2d position2;
@@ -165,6 +166,7 @@ sdl::V1_0::imt2d::CMeasuredDistances CCalibrationControllerComp::OnMeasureDistan
 					imt2d::CGeometryConverters::FromSdlPoint(*sdlLine->point1, position1) &&
 					imt2d::CGeometryConverters::FromSdlPoint(*sdlLine->point2, position2) &&
 					imt2d::CCalibrationMeasurements::MeasureDistance(calibration, direction, position1, position2, distance)){
+			sdlResult.isMeasured = true;
 			sdlResult.distance = distance;
 		}
 

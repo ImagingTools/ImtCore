@@ -35,7 +35,7 @@ TestCase {
 
 	function test_measureDistances(){
 		GqlTestTransport.queueResponse("MeasureDistances", '{"data":{"MeasureDistances":{"calibrationId":"cam","direction":"VIEW_TO_LOGICAL",'
-					+ '"distances":[{"distance":12.5},{}],"unit":{"unitName":"mm","displayMultiplicationFactor":0.1}}}}')
+					+ '"distances":[{"isMeasured":true,"distance":12.5},{"isMeasured":false}],"unit":{"unitName":"mm","displayMultiplicationFactor":0.1}}}}')
 
 		calibrationService.measureDistances("cam", calibrationService.viewToLogical,
 					[[Qt.point(10, 20), Qt.point(30, 40)], [Qt.point(-1, -2), Qt.point(5000, 6000)]], storeResult)

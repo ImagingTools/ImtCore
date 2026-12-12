@@ -202,7 +202,7 @@ QtObject {
 			for (let i = 0; i < lookupTableList.m_lookupTables.count; i++){
 				let lookupTable = lookupTableList.m_lookupTables.get(i).item
 				let lutId = String(lookupTable.m_id)
-				let name = lookupTable.hasName() ? String(lookupTable.m_name) : lutId
+				let name = lookupTable.m_name ? String(lookupTable.m_name) : lutId // a missing string is "" in QML
 				lookupTables.push({"id": lutId, "name": name})
 			}
 		}

@@ -129,7 +129,8 @@ QtObject {
 			let count = sdlResult.m_distances ? sdlResult.m_distances.count : 0
 			for (let i = 0; i < count; i++){
 				let sdlDistance = sdlResult.m_distances.get(i).item
-				result.distances.push(sdlDistance && sdlDistance.hasDistance() ? sdlDistance.m_distance : null)
+				// A number is never missing in QML (0 by default): isMeasured tells it
+				result.distances.push(sdlDistance && sdlDistance.m_isMeasured ? sdlDistance.m_distance : null)
 			}
 
 			callback(result)
@@ -141,7 +142,8 @@ QtObject {
 		let result = {"unitName": "", "unitFactor": 1}
 		if (sdlResult.hasUnit && sdlResult.hasUnit()){
 			result.unitName = sdlResult.m_unit.m_unitName
-			if (sdlResult.m_unit.hasDisplayMultiplicationFactor()){
+			// A missing number is 0 in QML: no factor
+			if (sdlResult.m_unit.m_displayMultiplicationFactor){
 				result.unitFactor = sdlResult.m_unit.m_displayMultiplicationFactor
 			}
 		}
