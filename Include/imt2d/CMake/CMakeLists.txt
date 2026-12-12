@@ -8,6 +8,7 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
 	imtcolorsdl
 	Acf::istd
 	Acf::i2d
+	Acf::iimg
 )
 
 target_link_libraries(${PROJECT_NAME} PRIVATE
