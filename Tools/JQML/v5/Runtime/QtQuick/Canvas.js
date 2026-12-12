@@ -14,6 +14,39 @@ const { resolveUrl } = require('../Core/Resources')
 const pixmaps = new Map()       // resolved url -> { image, status, waiting: Set<Canvas> }
 const READY = 1, LOADING = 2, ERROR = 3
 
+// Keep shared live images pinned. Bound only the cache left after the last user unloads.
+const idleImages = new Map()
+const MAX_IDLE_IMAGES = 128
+const MAX_IDLE_BYTES = 16 * 1024 * 1024
+let idleBytes = 0
+
+function releaseImage(canvas, url, entry){
+    entry.waiting.delete(canvas)
+    entry.users--
+    if(entry.users > 0) return
+    if(entry.status !== READY){
+        pixmaps.delete(url)
+        if(entry.image) entry.image.onload = entry.image.onerror = null
+        return
+    }
+    const bytes = entry.image.naturalWidth * entry.image.naturalHeight * 4
+    if(!Number.isFinite(bytes) || bytes > MAX_IDLE_BYTES){
+        pixmaps.delete(url)
+        return
+    }
+    idleImages.set(url, bytes)
+    idleBytes += bytes
+    while(idleImages.size > MAX_IDLE_IMAGES || idleBytes > MAX_IDLE_BYTES){
+        const oldest = idleImages.keys().next().value
+        idleBytes -= idleImages.get(oldest)
+        idleImages.delete(oldest)
+        pixmaps.delete(oldest)
+    }
+}
+
+// QRectF::toRect rounds the origin first and shares its rounding error with the size.
+const qRound = n => n < 0 ? -Math.round(-n) : Math.round(n)
+
 // QQuickCanvasItem::requestAnimationFrame: one counter for every canvas (static int id)
 let nextCallbackId = 0
 
@@ -137,14 +170,14 @@ class Canvas extends Item {
         let size = this.$v[Canvas.CANVASSIZE]
         let ratio = this.$ratio()
         let w = Math.max(0, Math.round(size.width * ratio)), h = Math.max(0, Math.round(size.height * ratio))
-        if(canvas.width === w && canvas.height === h) return
-        let ctx = this.$context
-        canvas.width = w
-        canvas.height = h
         // the device pixels of a pixel of the item (an image of the canvas is at the item's size)
         canvas.$jqRatio = ratio
         canvas.style.width = size.width + 'px'
         canvas.style.height = size.height + 'px'
+        if(canvas.width === w && canvas.height === h) return
+        let ctx = this.$context
+        if(canvas.width !== w) canvas.width = w
+        if(canvas.height !== h) canvas.height = h
         // the DOM state went with the old backing store (the context keeps Qt's): the clips of the states again
         if(ctx) ctx.$restoreDom(canvas.getContext('2d'))
     }
@@ -224,11 +257,12 @@ class Canvas extends Item {
     // QQuickCanvasItem::requestPaint: the canvas window is dirty
     requestPaint(){
         let w = this.$v[Canvas.CANVASWINDOW]
-        this.markDirty(new QRectF(w.x, w.y, w.width, w.height))
+        this.markDirty(w)
     }
 
     markDirty(rect){
         if(!this.$v[Canvas.AVAILABLE]) return
+        if(!(rect.width > 0 && rect.height > 0)) return
         let d = this.$dirtyRect
         if(!d) this.$dirtyRect = new QRectF(rect.x, rect.y, rect.width, rect.height)
         else {
@@ -248,7 +282,8 @@ class Canvas extends Item {
         } else if(this.$dirtyRect){
             let region = this.$dirtyRect
             this.$dirtyRect = null
-            let r = new QRectF(Math.trunc(region.x), Math.trunc(region.y), Math.trunc(region.width), Math.trunc(region.height))
+            let x = qRound(region.x), y = qRound(region.y)
+            let r = new QRectF(x, y, qRound(region.width + (region.x - x) / 2), qRound(region.height + (region.y - y) / 2))
             engine.emitArgs(this, Canvas.SIGNAL_paint, [r])
         }
         if(this.$context && this.$drawn){
@@ -283,12 +318,13 @@ class Canvas extends Item {
         if(this.$images.has(resolved)) return
         let entry = pixmaps.get(resolved)
         if(!entry){
-            entry = { image: null, status: LOADING, waiting: new Set() }
+            entry = { image: null, status: LOADING, waiting: new Set(), users: 0 }
             pixmaps.set(resolved, entry)
             if(typeof Image !== 'undefined'){
                 let image = new Image()
                 entry.image = image
                 let done = (status) => {
+                    image.onload = image.onerror = null
                     entry.status = status
                     let waiting = Array.from(entry.waiting)
                     entry.waiting.clear()
@@ -306,11 +342,20 @@ class Canvas extends Item {
                 entry.status = ERROR
             }
         }
+        if(idleImages.has(resolved)){
+            idleBytes -= idleImages.get(resolved)
+            idleImages.delete(resolved)
+        }
+        entry.users++
         this.$images.set(resolved, entry)
         if(entry.status === LOADING) entry.waiting.add(this)
     }
 
-    unloadImage(url){ this.$images.delete(resolveUrl(String(url))) }
+    unloadImage(url){
+        let resolved = resolveUrl(String(url))
+        let entry = this.$images.get(resolved)
+        if(this.$images.delete(resolved)) releaseImage(this, resolved, entry)
+    }
     isImageLoaded(url){ let e = this.$images.get(resolveUrl(String(url))); return !!e && e.status === READY }
     isImageLoading(url){ let e = this.$images.get(resolveUrl(String(url))); return !!e && e.status === LOADING }
     isImageError(url){ let e = this.$images.get(resolveUrl(String(url))); return !!e && e.status === ERROR }
@@ -335,7 +380,9 @@ class Canvas extends Item {
             engine.unsubscribe(this.$sceneWatch.link)
             this.$sceneWatch = null
         }
-        for(let entry of this.$images.values()) entry.waiting && entry.waiting.delete(this)
+        for(let [url, entry] of this.$images) releaseImage(this, url, entry)
+        this.$images.clear()
+        this.$callbacks.clear()
         super.$disposeNative()
     }
 }

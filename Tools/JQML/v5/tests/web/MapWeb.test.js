@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 const test = require('node:test')
-const { compilePage, playwright } = require('./lib')
+const { browser, compilePage, playwright } = require('./lib')
 
 const SKIP = playwright() ? false : 'no Playwright (npm install playwright, or JQML_PLAYWRIGHT=<path>)'
 const QML = `
@@ -29,6 +29,52 @@ Map {
     }
 }
 `
+
+test('MapPolyline edits match Qt and fitting a large route does not exhaust the argument stack', { skip: SKIP }, async () => {
+    const client = await browser()
+    try {
+        const page = await client.open(`import QtQuick
+import QtLocation
+Map {
+    width: 640; height: 480
+    MapPolyline { line.width: 2 }
+}`)
+        const result = await page.evaluate(() => {
+            const map = window.__root, route = map.mapItems[0]
+            const a = { latitude: 1, longitude: 2 }, b = { latitude: 3, longitude: 4 }
+            route.path = [a, b]
+            route.insertCoordinate(9, a)
+            route.addCoordinate({ latitude: 200, longitude: 1 })
+            route.addCoordinate(a)
+            route.removeCoordinate(a)
+            const edits = [route.pathLength(), route.coordinateAt(0).latitude, route.containsCoordinate(b)]
+            route.replaceCoordinate(1, a)
+            route.removeCoordinate(0)
+            edits.push(route.pathLength(), route.coordinateAt(0).latitude, route.containsCoordinate(b))
+            route.path = Array.from({ length: 160001 }, (_, i) => ({ latitude: 50 + i / 160000, longitude: 10 + i / 80000 }))
+            map.fitViewportToMapItems()
+            const fit = [map.center.longitude, map.center.latitude, map.zoomLevel]
+            map.bearing = 35
+            const projected = []
+            const ctx = { save(){}, restore(){}, beginPath(){}, stroke(){},
+                moveTo(x, y){ projected.push([x, y]) }, lineTo(x, y){ this.last = [x, y] } }
+            map.$paintMapItems(ctx, 640, 480)
+            projected.push(ctx.last)
+            const expected = [0, 160000].map(i => {
+                const p = map.fromCoordinate(route.coordinateAt(i), false)
+                return [p.x, p.y]
+            })
+            return { edits, fit, projected, expected }
+        })
+        assert.deepEqual(result.edits, [2, 1, true, 1, 1, false])
+        assert.equal(result.fit[0], 11)
+        assert.ok(result.fit[1] > 50 && result.fit[1] < 51 && result.fit[2] > 0)
+        result.expected.forEach((point, i) => point.forEach((n, j) => assert.ok(Math.abs(n - result.projected[i][j]) < 1e-8)))
+        assert.deepEqual(page.errors, [])
+    } finally {
+        await client.close()
+    }
+})
 
 test('Map draws cached tiles and redraws vectors after center and zoom changes', { skip: SKIP }, async () => {
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL+nAAAAABJRU5ErkJggg==', 'base64')

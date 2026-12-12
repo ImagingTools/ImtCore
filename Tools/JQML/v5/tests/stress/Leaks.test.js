@@ -35,6 +35,35 @@ const DELEGATES = {
 }
 
 for(let [name, core] of cores()){
+    test(name + ': a long-lived receiver releases deleted senders and replaced shortcuts', async () => {
+        const context = run(`import QtQuick
+import QtQuick.Controls
+Item {
+    id: root
+    property alias action: action
+    Action { id: action }
+    Component { id: factory; QtObject { signal ping() } }
+    function make() { return factory.createObject(root) }
+    function receive() {}
+}`, core)
+        const { root, JQ } = context
+        root.action.shortcut = 'Ctrl+A'
+        const before = JQ.engine.inspect(root)
+        await plateau(context, i => {
+            const sender = root.make()
+            sender.ping.connect(root, root.receive)
+            const old = root.action.$shortcut
+            root.action.shortcut = i % 2 ? 'Ctrl+A' : 'Ctrl+B'
+            sender.destroy()
+            return [sender, old]
+        })
+        const after = JQ.engine.inspect(root)
+        assert.equal(after.tree.inbound, before.tree.inbound)
+        assert.equal(after.tree.deadInbound, 0)
+        assert.equal(after.stats.links, before.stats.links)
+        assert.deepEqual(context.errors, [])
+    })
+
     for(let [kind, delegate] of Object.entries(DELEGATES)){
         test(name + ': Repeater delegates (' + kind + ') created and destroyed ' + CYCLES + ' times', { timeout: 120000 }, async () => {
             let context = run(`import QtQuick 2.15

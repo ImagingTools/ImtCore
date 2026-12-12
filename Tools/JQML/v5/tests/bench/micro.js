@@ -154,9 +154,26 @@ const benchmarks = [
         },
     },
     {
+        name: 'bind.wide_10000_create_dispose', run(runs){
+            const { root, JQ } = app('wide', 'import QtQuick\nQtObject {}')
+            const rows = Array.from({ length: 10000 }, () => new JQ.types.QtObject())
+            const read = () => {
+                let total = 0
+                for(let row of rows) total += row.objectName.length
+                return String(total)
+            }
+            return measure(() => {
+                root.$bind(JQ.types.QtObject.OBJECTNAME, read, null)
+                root.objectName = 'done'
+            }, { runs })
+        },
+    },
+    {
         name: 'bind.chain_1000x100', run(runs){
-            let { JQ, root } = app('chain', CHAIN)
-            return measure(() => { for(let i = 0; i < 100; i++) JQ.batch(() => { root.v++ }) }, { runs })
+            let { JQ, root, context } = app('chain', CHAIN)
+            const samples = measure(() => { for(let i = 0; i < 100; i++) JQ.batch(() => { root.v++ }) }, { runs })
+            if(root.p999 !== root.v + 1000 || context.console.errors.count) throw new Error('incomplete binding chain')
+            return samples
         },
     },
     {
@@ -205,6 +222,18 @@ const benchmarks = [
             return measure(() => {
                 for(let fn of fns) root.ping.connect(fn)
                 for(let fn of fns) root.ping.disconnect(fn)
+            }, { runs })
+        },
+    },
+    {
+        name: 'signal.disconnect_reverse_10k', run(runs){
+            const { root } = app('signals', SIGNALS)
+            const fns = Array.from({ length: 10000 }, () => () => {})
+            return measure(() => {
+                for(let fn of fns) root.ping.connect(fn)
+                const start = now()
+                for(let i = fns.length - 1; i >= 0; i--) root.ping.disconnect(fns[i])
+                return now() - start
             }, { runs })
         },
     },

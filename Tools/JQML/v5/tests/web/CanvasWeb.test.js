@@ -61,7 +61,7 @@ for(let name of ['CanvasState', 'CanvasPaths', 'CanvasImages']){
     for(let ratio of [1, 2]){
         test(name + ' as in Qt 6.12, device pixel ratio ' + ratio, { skip: SKIP }, async () => {
             let qml = fs.readFileSync(path.join(DIR, name + '.qml'), 'utf8')
-            let expected = fs.readFileSync(path.join(DIR, name + '.qt.txt'), 'utf8').split('\n').filter((l) => l)
+            let expected = fs.readFileSync(path.join(DIR, name + '.qt.txt'), 'utf8').split(/\r?\n/).filter((l) => l)
             let got = await linesOf(qml, ratio)
             assert.equal(got.length, expected.length, got.join('\n'))
             for(let i = 0; i < expected.length; i++){

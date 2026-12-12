@@ -104,12 +104,12 @@ ${Array.from({ length: columns }, (_, c) => '        TableModelColumn { display:
             }
         }
     }
-    function fill(count) {
+    function fill(count, version = 0) {
         let rows = []
         for (let r = 0; r < count; r++) {
             let row = {}
             for (let c = 0; c < ${columns}; c++)
-                row["c" + c] = "r" + r + " c" + c
+                row["c" + c] = "r" + (r + version) + " c" + c
             rows.push(row)
         }
         tableModel.rows = rows
