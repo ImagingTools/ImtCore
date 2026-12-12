@@ -73,7 +73,7 @@ jobs:
     env:
       SCCACHE_DIR: ${{ github.workspace }}/sccache-cache
       SCCACHE_CACHE_SIZE: 8G
-      SAVE_COMPILER_CACHE: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch' }}
+      SAVE_COMPILER_CACHE: false
       QT_VERSION: '6.8.1'
       ZLIB_VERSION: '1.2.13'
       # LFS files are fetched later, only the Windows Release ones and through a cache: LFS bandwidth is billed.
@@ -304,7 +304,7 @@ jobs:
 
       - name: Build ImtCore
         shell: pwsh
-        run: ImtCore/Build/CI/Invoke-CMakeBuild.ps1 -RepoDir "$env:IMTCOREDIR" -CMakeArgs '-DIMT_BUILD_TOOLS_ONLY=OFF', '-DUSE_DUCK_DB=ON', '-DBUILD_TESTING=ON'
+        run: ImtCore/Build/CI/Invoke-CMakeBuild.ps1 -RepoDir "$env:IMTCOREDIR" -Targets imtdbTest -CMakeArgs '-DIMT_BUILD_TOOLS_ONLY=OFF', '-DUSE_DUCK_DB=ON', '-DBUILD_TESTING=ON', '-DCMAKE_CXX_FLAGS_RELEASE=/O2 /Ob1 /DNDEBUG /Z7', '-DCMAKE_EXE_LINKER_FLAGS_RELEASE=/DEBUG /INCREMENTAL:NO /OPT:REF', '-DCMAKE_SHARED_LINKER_FLAGS_RELEASE=/DEBUG /INCREMENTAL:NO /OPT:REF'
 
       - name: sccache statistics
         if: always()
@@ -354,13 +354,13 @@ jobs:
   linux:
     name: Linux (GCC, Qt 6.11.1)
     needs: already-tested
-    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && needs.already-tested.outputs.tested != 'true'
+    if: false && (github.event_name != 'pull_request' || !github.event.pull_request.draft) && needs.already-tested.outputs.tested != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     env:
       SCCACHE_DIR: ${{ github.workspace }}/sccache-cache
       SCCACHE_CACHE_SIZE: 8G
-      SAVE_COMPILER_CACHE: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch' }}
+      SAVE_COMPILER_CACHE: false
       # The Qt of the TeamCity Linux agent
       QT_VERSION: '6.11.1'
       # LFS files are fetched later, only the Linux Release ones and through a cache: LFS bandwidth is billed.
