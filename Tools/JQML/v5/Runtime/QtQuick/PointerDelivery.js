@@ -413,7 +413,7 @@ function leaveWindow(){
 }
 
 // the wheel: the items under the point from the topmost, the WheelHandlers of an item before the item, until one takes it
-function wheel(x, y, angleDelta, pixelDelta, buttons, modifiers){
+function wheel(x, y, angleDelta, pixelDelta, buttons, modifiers, fromBrowser = false){
     let accepted = false
     engine.batch(() => {
         for(let target of targetsAt(x, y, false, true)){
@@ -423,7 +423,7 @@ function wheel(x, y, angleDelta, pixelDelta, buttons, modifiers){
                 break
             }
             if(target.disabled) continue
-            if(item.$wheel && item.$wheel(target.x, target.y, angleDelta, pixelDelta, buttons, modifiers)){
+            if(item.$wheel && item.$wheel(target.x, target.y, angleDelta, pixelDelta, buttons, modifiers, fromBrowser)){
                 accepted = true
                 break
             }
@@ -566,7 +566,7 @@ function listen(element){
         let unit = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 120 * 3 : 1.2
         let angleDelta = { x: Math.round(-e.deltaX * unit), y: Math.round(-e.deltaY * unit) }
         let pixelDelta = e.deltaMode === 0 ? { x: -e.deltaX, y: -e.deltaY } : { x: 0, y: 0 }
-        if(wheel(p.x, p.y, angleDelta, pixelDelta, e.buttons, modifiersOf(e))) e.preventDefault()
+        if(wheel(p.x, p.y, angleDelta, pixelDelta, e.buttons, modifiersOf(e), true)) e.preventDefault()
     }, { passive: false })
     document.documentElement.addEventListener('mouseleave', leaveWindow)
     // QQuickDeliveryAgent: a single touch point is delivered as the left button (mouse synthesized from touch); the

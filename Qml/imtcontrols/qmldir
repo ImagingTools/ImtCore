@@ -111,6 +111,7 @@ SearchTextInput 1.0 ./Inputs/SearchTextInput.qml
 
 singleton UuidGenerator 1.0 Models/UuidGenerator.qml
 singleton NavigationController 1.0 Models/NavigationController.qml
+singleton EntityContext 1.0 Models/EntityContext.qml
 singleton TreeModelBuilder 1.0 ./Models/TreeModelBuilder.qml
 ModelIndex 1.0 Models/ModelIndex.qml
 SortController 1.0 Models/SortController.qml

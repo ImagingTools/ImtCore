@@ -92,7 +92,20 @@ class Repeater extends Item {
         if(item.$dom && this.$parent.$dom){
             let nextDom = null
             for(let i = at + 1; i < siblings.length && !nextDom; i++) nextDom = siblings[i].$dom || null
-            if(item.$dom.nextSibling !== nextDom || item.$dom.parentNode !== this.$parent.$dom) this.$parent.$dom.insertBefore(item.$dom, nextDom)
+            const node = item.$dom, parent = this.$parent.$dom
+            if(node.parentNode === parent && node.nextSibling === nextDom) return
+            // A delegate can focus an input in Component.onCompleted. Removing and
+            // reinserting its subtree would blur that input without changing QML focus.
+            if(node.parentNode === parent && parent.moveBefore){
+                parent.moveBefore(node, nextDom)
+            } else {
+                const doc = node.ownerDocument
+                const active = doc && doc.activeElement
+                const field = active && active.$item
+                const restore = field && field.$input === active && node.contains(active)
+                parent.insertBefore(node, nextDom)
+                if(restore && field.activeFocus && doc.activeElement === doc.body) active.focus({ preventScroll: true })
+            }
         }
     }
 

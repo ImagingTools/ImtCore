@@ -3,7 +3,7 @@ const { toCss } = require('../Core/color')
 const { defineType, makeReadonly } = require('../Core/type')
 const { Font } = require('./Font')
 const { Item, bits } = require('./Item')
-const { NOWRAP, familyCss, measure, style, wrapParagraph } = require('./TextLayout')
+const { NOWRAP, familyCss, measure, advance, boundaries, style, wrapParagraph } = require('./TextLayout')
 
 const STYLE = bits.STYLE
 
@@ -23,28 +23,28 @@ function capitalize(text, mode){
 const ELIDE_LEFT = 0, ELIDE_RIGHT = 1, ELIDE_MIDDLE = 2, ELIDE_NONE = 3
 const ELLIPSIS = '…'
 // the longest form of line with an ellipsis that fits width
-function elide(line, mode, width, font){
-    // TextMetrics uses Qt's 1/64-pixel advance precision for implicitWidth. Use
-    // the same precision here so a Text sized from another Text's implicitWidth
-    // does not become elided by a tiny fractional-pixel mismatch.
-    let advance = (s) => Math.trunc(measure(s, font).advance * TEXT) / TEXT
-    if(advance(line) <= width) return line
-    let fits = (s) => advance(s) <= width
-    let lo = 0, hi = line.length
+function elide(line, mode, width, font, force = false){
+    let fits = s => advance(s, font) <= width
+    if(!force && fits(line)) return line
+    if(!fits(ELLIPSIS)) return ''
+    let offsets = boundaries(line)
+    let at = i => offsets ? offsets[i] : i
+    let count = offsets ? offsets.length - 1 : line.length
+    let lo = 0, hi = count
     let make = (n) => {
-        if(mode === ELIDE_LEFT) return ELLIPSIS + line.slice(line.length - n)
+        if(mode === ELIDE_LEFT) return ELLIPSIS + line.slice(at(count - n))
         if(mode === ELIDE_MIDDLE){
             let head = Math.ceil(n / 2)
-            return line.slice(0, head) + ELLIPSIS + line.slice(line.length - (n - head))
+            return line.slice(0, at(head)) + ELLIPSIS + line.slice(at(count - (n - head)))
         }
-        return line.slice(0, n) + ELLIPSIS
+        return line.slice(0, at(n)) + ELLIPSIS
     }
     while(lo < hi){
         let mid = (lo + hi + 1) >> 1
         if(fits(make(mid))) lo = mid
         else hi = mid - 1
     }
-    return lo > 0 || fits(ELLIPSIS) ? make(lo) : ''
+    return make(lo)
 }
 
 // elements of QTextHtmlParser (qtexthtmlparser.cpp)
@@ -181,33 +181,36 @@ class Text extends Item {
         let explicitHeight = this.$explicit & 2
         let available = explicitWidth ? Math.max(0, v[Item.WIDTH] - left - right) : Infinity
         let wrap = v[Text.WRAPMODE]
+        let mode = v[Text.ELIDE]
+        let noRoom = mode !== ELIDE_NONE && available === 0 && text.length > 0
         let lines = []
-        if(wrap !== NOWRAP && available !== Infinity) for(let p of paragraphs) wrapParagraph(p, wrap, available, font, lines)
+        if(noRoom) lines.push('')
+        else if(wrap !== NOWRAP && available !== Infinity) for(let p of paragraphs) wrapParagraph(p, wrap, available, font, lines)
         else lines = paragraphs.slice()
 
-        let mode = v[Text.ELIDE]
         let maxLines = v[Text.MAXIMUMLINECOUNT]
         let limit = maxLines > 0 ? maxLines : Infinity
         if(mode !== ELIDE_NONE && wrap !== NOWRAP && explicitHeight && lh > 0){
             limit = Math.min(limit, Math.max(1, Math.floor((v[Item.HEIGHT] - top - bottom) / lh)))
         }
-        let truncated = false
+        let truncated = noRoom
         if(lines.length > limit){
             truncated = true
-            let rest = lines.slice(limit - 1).join(' ')
-            lines = lines.slice(0, limit)
-            if(mode === ELIDE_RIGHT && available !== Infinity) lines[limit - 1] = elide(rest, ELIDE_RIGHT, available, font)
-        }
-        if(mode !== ELIDE_NONE && available !== Infinity && (wrap === NOWRAP || mode !== ELIDE_RIGHT)){
-            lines = lines.map(line => {
-                let e = elide(line, mode, available, font)
-                if(e !== line) truncated = true
-                return e
-            })
+            lines.length = limit
+            if(mode === ELIDE_RIGHT && available !== Infinity){
+                lines[limit - 1] = elide(lines[limit - 1], mode, available, font, true)
+            }
+        } else if(mode !== ELIDE_NONE && available > 0 && available !== Infinity && lines.length === 1){
+            let line = lines[0]
+            let result = elide(line, mode, available, font)
+            truncated = result !== line
+            // QTextEngine preserves a single UTF-16 code unit even if it overflows.
+            if(line.length !== 1) lines[0] = result
         }
         let contentWidth = 0
         for(let line of lines) contentWidth = Math.max(contentWidth, line ? require('./TextDocument/TextMetrics').textMetrics(line, font).advance : 0)
-        this.$layout = { rich: false, lines, lh, left, right, top, bottom, natural, contentWidth, contentHeight: lines.length * lh, truncated }
+        let lineCount = noRoom ? 0 : lines.length
+        this.$layout = { rich: false, lines, lineCount, lh, left, right, top, bottom, natural, contentWidth, contentHeight: lines.length * lh, truncated }
         return this.$layout
     }
 
@@ -232,7 +235,10 @@ class Text extends Item {
         if(heightLines > 1 && v[Text.LINEHEIGHTMODE] === 0 && v[Text.LINEHEIGHT] === 1) textHeight = Math.ceil(heightLines * measure('M', this.$font()).line + 1)
         let height = (layout.rich ? layout.implicitHeight : textHeight) + layout.top + layout.bottom
         this.$write(Item.IMPLICITWIDTH, width)
+        // A binding such as width: implicitWidth can synchronously replace this layout.
+        if(layout !== this.$layout) return
         this.$write(Item.IMPLICITHEIGHT, layout.rich ? height : Math.ceil(height))
+        if(layout !== this.$layout) return
         let contentWidth = layout.contentWidth
         let contentHeight = layout.rich ? layout.naturalHeight : layout.contentHeight
         this.$write(Text.CONTENTWIDTH, contentWidth)
@@ -241,7 +247,7 @@ class Text extends Item {
         this.$write(Text.PAINTEDHEIGHT, contentHeight)
         // QQuickTextPrivate::updateBaselineOffset: the first line's ascent below the top padding
         this.$write(Item.BASELINEOFFSET, layout.top + (layout.baseline === undefined ? measure('M', this.$font()).ascent : layout.baseline))
-        this.$write(Text.LINECOUNT, layout.rich ? (v[Text.TEXTFORMAT] === Text.RichText ? 1 : layout.lineCount) : layout.lines.length)
+        this.$write(Text.LINECOUNT, v[Text.TEXTFORMAT] === Text.RichText ? 1 : layout.lineCount)
         this.$write(Text.TRUNCATED, !!layout.truncated)
     }
 
@@ -269,7 +275,7 @@ class Text extends Item {
             let font = Object.assign({}, base, { family, pixelSize: size, weight: bold ? 700 : base.weight, italic })
             let metric = textMetrics('', font)
             let info = { font, size, ascent: metric.ascent, lineHeight: metric.line, lineSpacing: metric.line,
-                advance: ch => textMetrics(ch, font).advance }
+                advance: text => advance(text, font) }
             fonts.set(key, info)
             return info
         }
@@ -298,11 +304,13 @@ class Text extends Item {
         layout.contentWidth = styled.contentWidth
         layout.lineCount = Math.max(1, styled.lines.filter(line => !line.trailingSynthetic && !line.spacer).length)
         // QQuickText elides a single StyledText line while preserving the formatted runs.
-        if(this.$v[Text.TEXTFORMAT] === Text.StyledText && this.$v[Text.ELIDE] === ELIDE_RIGHT
-                && this.$v[Text.WRAPMODE] === NOWRAP && width > 0 && styled.contentWidth > width){
-            layout.styledElide = true
-            layout.contentWidth = width
+        if((this.$explicit & 1) && this.$v[Text.ELIDE] === ELIDE_RIGHT && layout.lineCount === 1 && styled.contentWidth > width){
             layout.truncated = true
+            if(width > 0 && first && first.items.length === 1 && first.items[0].text && first.items[0].text.length === 1) return
+            let dots = advance(ELLIPSIS, base)
+            layout.styledElide = { width: dots, available: width }
+            layout.contentWidth = dots <= width ? width : 0
+            if(width === 0) layout.lineCount = 0
         }
     }
 
@@ -427,7 +435,7 @@ class Text extends Item {
                     require('./StyledTextView').render(inner, layout.styled, this.$font(), v[Text.COLOR], v[Text.LINKCOLOR], {
                         resolveUrl: name => this.$resolveRichUrl(name),
                         onImageLoad: (name, image) => this.$richImageLoaded(name, image, layout),
-                        ellipsis: layout.styledElide ? { width: require('./TextDocument/TextMetrics').textMetrics(ELLIPSIS, this.$font()).advance } : null,
+                        ellipsis: layout.styledElide,
                     })
                 } else {
                     inner.style.position = ''
