@@ -702,6 +702,7 @@ QtObject {
 				imageObj.urlTemplate = source.m_urlTemplate ? source.m_urlTemplate : ""
 				imageObj.tileLoader = imageObj.urlTemplate === "" ? factoryManager.tileLoader : null
 				imageObj.windowId = source.m_window ? source.m_window : ""
+				imageObj.lutId = source.m_lut ? source.m_lut : ""
 			}
 		}
 	}

@@ -16,7 +16,7 @@ namespace imtqml
 /**
 	Image provider of the tiles of large images on the desktop (QML TiledImageShape, SDL TiledImageSource).
 	Add it to the engine under the name "tiles" (QQmlEngine::addImageProvider; the engine takes the ownership)
-	and use the URL template "image://tiles/{imageId}/{level}/{x}/{y}?window={window}".
+	and use the URL template "image://tiles/{imageId}/{level}/{x}/{y}?window={window}&lut={lut}".
 	The tiles come from the service, which must live as long as the engine.
 */
 class CBitmapTileImageProvider: public QQuickImageProvider

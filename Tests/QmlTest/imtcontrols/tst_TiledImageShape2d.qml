@@ -106,6 +106,7 @@ TestCase {
 		testShape.levelCount = 0
 		testShape.imageRect = Qt.rect(0, 0, 0, 0)
 		testShape.isOverviewUsed = false
+		testShape.lutId = ""
 	}
 
 	function draw(){
@@ -299,7 +300,7 @@ TestCase {
 		verify(graphicsModel.createFromJson('{"shapes":[{"__typename":"TiledImageShape",'
 					+ '"rect":{"topLeft":{"x":10,"y":20},"bottomRight":{"x":110,"y":220}},'
 					+ '"source":{"imageId":"id1","imageSize":{"x":10000,"y":8000},"tileSize":512,"levelCount":5,'
-					+ '"urlTemplate":"tiles/{imageId}/{level}/{x}/{y}","window":"lut2"}}]}'))
+					+ '"urlTemplate":"tiles/{imageId}/{level}/{x}/{y}?lut={lut}","window":"0,4095","lut":"heat"}}]}'))
 
 		verify(factoryManager.createShape(graphicsModel.m_shapes.get(0).item, testLayer))
 		let shape = testLayer.shapeModel[testLayer.shapeModel.length - 1]
@@ -308,10 +309,11 @@ TestCase {
 		compare(shape.imageHeight, 8000)
 		compare(shape.tileSize, 512)
 		compare(shape.levelCount, 5)
-		compare(shape.windowId, "lut2")
+		compare(shape.windowId, "0,4095")
+		compare(shape.lutId, "heat")
 		compare(shape.imageRect.x, 10)
 		compare(shape.imageRect.height, 200)
-		compare(shape.getTileUrl(1, 2, 3), "tiles/id1/1/2/3")
+		compare(shape.getTileUrl(1, 2, 3), "tiles/id1/1/2/3?lut=heat")
 
 		factoryManager.releaseShapes(testLayer)
 	}
@@ -319,6 +321,27 @@ TestCase {
 	function test_tileKeyWithoutUrlTemplate(){
 		testShape.urlTemplate = ""
 		compare(testShape.getTileUrl(1, 2, 3), "img/1/2/3?window=w1")
+
+		testShape.lutId = "heat"
+		compare(testShape.getTileUrl(1, 2, 3), "img/1/2/3?window=w1&lut=heat")
+	}
+
+	function test_lookupTable(){
+		testShape.urlTemplate = "image://tiles/{imageId}/{level}/{x}/{y}?window={window}&lut={lut}"
+		compare(testShape.getTileUrl(2, 3, 4), "image://tiles/img/2/3/4?window=w1&lut=")
+
+		// A changed lookup table loads the tiles again
+		draw()
+		verify(testShape.cachedTiles.length > 0)
+		let unloadedCount = testViewItem.unloadedUrls.length
+
+		testShape.lutId = "heat"
+		compare(testShape.cachedTiles.length, 0)
+		verify(testViewItem.unloadedUrls.length > unloadedCount)
+		compare(testShape.getTileUrl(2, 3, 4), "image://tiles/img/2/3/4?window=w1&lut=heat")
+
+		draw()
+		verify(testViewItem.requestedUrls.indexOf("image://tiles/img/0/0/0?window=w1&lut=heat") >= 0)
 	}
 
 	function test_tileLoaderRequestsTiles(){

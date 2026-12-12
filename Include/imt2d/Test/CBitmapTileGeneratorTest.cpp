@@ -36,6 +36,46 @@ int GetGray(const QImage& tile, int x, int y)
 }
 
 
+// Lookup table: gray value g (0..1) gives the color (g, 1 - g, 0.5); with isRgb false a single value (no color)
+class CTestLookupTable: virtual public icmm::IColorTransformation
+{
+public:
+	explicit CTestLookupTable(bool isRgb = true)
+	:	m_isRgb(isRgb)
+	{
+	}
+
+	// reimplemented (icmm::IColorTransformation)
+	virtual bool GetValueAt(const icmm::CVarColor& argument, icmm::CVarColor& result) const override
+	{
+		const double gray = argument.GetElement(0);
+		if (!m_isRgb){
+			result = icmm::CVarColor(1, gray);
+
+			return true;
+		}
+
+		result = icmm::CVarColor(3);
+		result.SetElement(0, gray);
+		result.SetElement(1, 1.0 - gray);
+		result.SetElement(2, 0.5);
+
+		return true;
+	}
+
+	virtual icmm::CVarColor GetValueAt(const icmm::CVarColor& argument) const override
+	{
+		icmm::CVarColor result;
+		GetValueAt(argument, result);
+
+		return result;
+	}
+
+private:
+	bool m_isRgb;
+};
+
+
 } // namespace
 
 
@@ -177,6 +217,55 @@ void CBitmapTileGeneratorTest::testInvalidTiles()
 }
 
 
+void CBitmapTileGeneratorTest::testLookupTable()
+{
+	iimg::CGeneralBitmap bitmap;
+	CreateGrayBitmap(bitmap, 300, 10, [](int x, int){ return x % 256; });
+
+	imt2d::CBitmapTileGenerator generator;
+	generator.SetBitmap(&bitmap);
+	QCOMPARE(generator.GetTile(0, 0, 0).format(), QImage::Format_Grayscale8);
+
+	// As iview::CImageShape::SetLookupTableToImage: the gray value is the index of the color table
+	CTestLookupTable lookupTable;
+	generator.SetColorTransformation(&lookupTable);
+	QCOMPARE(generator.GetColorTable().size(), 256);
+
+	const QImage tile = generator.GetTile(0, 0, 0);
+	QCOMPARE(tile.format(), QImage::Format_Indexed8);
+	QCOMPARE(tile.pixelIndex(10, 0), 10);
+	QCOMPARE(tile.pixel(0, 0), qRgb(0, 255, 127));
+	QCOMPARE(tile.pixel(255, 3), qRgb(255, 0, 127));
+
+	// The reduced levels are computed from the gray values: the mean of 0, 1, 0, 1 is 1
+	const QImage reducedTile = generator.GetTile(1, 0, 0);
+	QCOMPARE(reducedTile.format(), QImage::Format_Indexed8);
+	QCOMPARE(reducedTile.pixelIndex(0, 0), 1);
+
+	// The window is applied before the lookup table
+	generator.SetWindow(0.0, 100.0);
+	QCOMPARE(generator.GetTile(0, 0, 0).pixel(200, 0), qRgb(255, 0, 127));
+	QCOMPARE(generator.GetTile(0, 0, 0).pixelIndex(50, 0), 128);
+	generator.SetWindow(0.0, 0.0);
+
+	// A result without three elements keeps the gray value
+	CTestLookupTable grayLookupTable(false);
+	generator.SetColorTransformation(&grayLookupTable);
+	QCOMPARE(generator.GetTile(0, 0, 0).pixel(10, 0), qRgb(10, 10, 10));
+
+	generator.SetColorTransformation(nullptr);
+	QVERIFY(generator.GetColorTable().isEmpty());
+	QCOMPARE(generator.GetTile(0, 0, 0).format(), QImage::Format_Grayscale8);
+
+	// Color bitmaps are not changed
+	iimg::CGeneralBitmap colorBitmap;
+	QVERIFY(colorBitmap.CreateBitmap(iimg::IBitmap::PF_RGBA, istd::CIndex2d(4, 4)));
+	generator.SetBitmap(&colorBitmap);
+	generator.SetColorTransformation(&lookupTable);
+	QCOMPARE(generator.GetTile(0, 0, 0).format(), QImage::Format_ARGB32);
+}
+
+
 void CBitmapTileGeneratorTest::testParseTileRequest()
 {
 	imt2d::CBitmapTileService::TileRequest request;
@@ -187,11 +276,17 @@ void CBitmapTileGeneratorTest::testParseTileRequest()
 	QCOMPARE(request.row, 4);
 	QCOMPARE(request.lowerValue, 10.0);
 	QCOMPARE(request.upperValue, 200.0);
+	QVERIFY(request.lutId.isEmpty());
+
+	QVERIFY(imt2d::CBitmapTileService::ParseTileRequest(QStringLiteral("img/2/3/4?window=10,200&lut=heat"), request));
+	QCOMPARE(request.upperValue, 200.0);
+	QCOMPARE(request.lutId, QByteArray("heat"));
 
 	QVERIFY(imt2d::CBitmapTileService::ParseTileRequest(QStringLiteral("a/b/1/2/3"), request));
 	QCOMPARE(request.imageId, QByteArray("a/b"));
 	QCOMPARE(request.lowerValue, 0.0);
 	QCOMPARE(request.upperValue, 0.0);
+	QVERIFY(request.lutId.isEmpty());
 
 	// An empty window: the full range
 	QVERIFY(imt2d::CBitmapTileService::ParseTileRequest(QStringLiteral("img/0/0/0?window="), request));
@@ -243,6 +338,12 @@ void CBitmapTileGeneratorTest::testServiceFillsSdlSource()
 	QCOMPARE(*sdlSource.tileSize, 256);
 	QCOMPARE(*sdlSource.levelCount, 3);
 	QCOMPARE(*sdlSource.window, QStringLiteral("0,1000"));
+	QVERIFY(!sdlSource.lut);
+
+	sdl::V1_0::imt2d::CTiledImageSource lutSource;
+	QVERIFY(service.FillSdlSource("img", QString(), QString(), lutSource, "heat"));
+	QCOMPARE(*lutSource.lut, QByteArray("heat"));
+	QVERIFY(!lutSource.window);
 
 	QVERIFY(!service.FillSdlSource("other", QString(), QString(), sdlSource));
 }
@@ -273,6 +374,41 @@ void CBitmapTileGeneratorTest::testServiceTileRequest()
 	request.lowerValue = 0.0;
 	request.upperValue = 100.0;
 	QCOMPARE(GetGray(service.GetTile(request), 50, 0), 128);
+}
+
+
+void CBitmapTileGeneratorTest::testServiceLookupTable()
+{
+	iimg::CGeneralBitmap bitmap;
+	CreateGrayBitmap(bitmap, 600, 300, [](int x, int){ return x % 256; });
+
+	imt2d::CBitmapTileService service;
+	service.RegisterBitmap("img", &bitmap);
+
+	CTestLookupTable lookupTable;
+	service.RegisterLookupTable("heat", lookupTable);
+	QVERIFY(service.HasLookupTable("heat"));
+	QCOMPARE(service.GetLookupTableIds(), QByteArrayList() << "heat");
+
+	const QImage lutTile = service.GetTile(QStringLiteral("img/0/0/0?lut=heat"));
+	QCOMPARE(lutTile.format(), QImage::Format_Indexed8);
+	QCOMPARE(lutTile.pixel(255, 0), qRgb(255, 0, 127));
+
+	// Window and lookup table together; the gray tile again without the lookup table
+	QCOMPARE(service.GetTile(QStringLiteral("img/0/0/0?window=0,100&lut=heat")).pixel(200, 0), qRgb(255, 0, 127));
+	QCOMPARE(service.GetTile(QStringLiteral("img/0/0/0")).format(), QImage::Format_Grayscale8);
+
+	// An unknown lookup table gives no tile
+	QVERIFY(service.GetTile(QStringLiteral("img/0/0/0?lut=other")).isNull());
+
+	imt2d::CBitmapTileService::TileRequest request;
+	request.imageId = "img";
+	request.lutId = "heat";
+	QCOMPARE(service.GetTile(request).pixel(0, 0), qRgb(0, 255, 127));
+
+	service.UnregisterLookupTable("heat");
+	QVERIFY(!service.HasLookupTable("heat"));
+	QVERIFY(service.GetTile(request).isNull());
 }
 
 

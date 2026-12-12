@@ -41,6 +41,7 @@ sdl::V1_0::imt2d::CTiledImageSource CImageTileControllerComp::OnGetTiledImageSou
 
 	const QByteArray imageId = *arguments.input->imageId;
 	const QString window = arguments.input->window.value_or(QString());
+	const QByteArray lutId = arguments.input->lut.value_or(QByteArray());
 
 	double lowerValue = 0.0;
 	double upperValue = 0.0;
@@ -50,12 +51,16 @@ sdl::V1_0::imt2d::CTiledImageSource CImageTileControllerComp::OnGetTiledImageSou
 		return response;
 	}
 
+	if (!CheckLookupTable(lutId, errorMessage)){
+		return response;
+	}
+
 	if (!EnsureImageLoaded(imageId, errorMessage)){
 		return response;
 	}
 
 	// The tiles are loaded with GetImageTiles: no URL template
-	if (!m_tileServicePtr->FillSdlSource(imageId, QString(), window, response)){
+	if (!m_tileServicePtr->FillSdlSource(imageId, QString(), window, response, lutId)){
 		errorMessage = QStringLiteral("Image '%1' is not available").arg(QString::fromUtf8(imageId));
 	}
 
@@ -82,9 +87,14 @@ sdl::V1_0::imt2d::CImageTileList CImageTileControllerComp::OnGetImageTiles(
 
 	imt2d::CBitmapTileService::TileRequest tileRequest;
 	tileRequest.imageId = imageId;
+	tileRequest.lutId = arguments.input->lut.value_or(QByteArray());
 	if (!imt2d::CBitmapTileService::ParseWindow(window, tileRequest.lowerValue, tileRequest.upperValue)){
 		errorMessage = QStringLiteral("Invalid window '%1', expected 'lower,upper'").arg(window);
 
+		return response;
+	}
+
+	if (!CheckLookupTable(tileRequest.lutId, errorMessage)){
 		return response;
 	}
 
@@ -103,6 +113,9 @@ sdl::V1_0::imt2d::CImageTileList CImageTileControllerComp::OnGetImageTiles(
 	response.imageId = imageId;
 	if (!window.isEmpty()){
 		response.window = window;
+	}
+	if (!tileRequest.lutId.isEmpty()){
+		response.lut = tileRequest.lutId;
 	}
 
 	imtsdl::TElementList<sdl::V1_0::imt2d::CImageTile>& tileList = response.tiles.emplace();
@@ -128,6 +141,32 @@ sdl::V1_0::imt2d::CImageTileList CImageTileControllerComp::OnGetImageTiles(
 }
 
 
+sdl::V1_0::imt2d::CLookupTableList CImageTileControllerComp::OnGetLookupTables(
+			const sdl::V1_0::imt2d::CGetLookupTablesGqlRequest& /*getLookupTablesRequest*/,
+			const ::imtgql::CGqlRequest& /*gqlRequest*/,
+			QString& /*errorMessage*/) const
+{
+	sdl::V1_0::imt2d::CLookupTableList response;
+	imtsdl::TElementList<sdl::V1_0::imt2d::CLookupTable>& lookupTables = response.lookupTables.emplace();
+
+	// In the order of the component attributes
+	const int lookupTablesCount = std::min(m_lookupTablesCompPtr.GetCount(), m_lookupTableIdsAttrPtr.GetCount());
+	for (int index = 0; index < lookupTablesCount; ++index){
+		const QByteArray lutId = m_lookupTableIdsAttrPtr[index];
+		if (lutId.isEmpty() || !m_tileServicePtr || !m_tileServicePtr->HasLookupTable(lutId)){
+			continue;
+		}
+
+		sdl::V1_0::imt2d::CLookupTable lookupTable;
+		lookupTable.id = lutId;
+		lookupTable.name = (index < m_lookupTableNamesAttrPtr.GetCount()) ? m_lookupTableNamesAttrPtr[index] : QString::fromUtf8(lutId);
+		lookupTables.append(lookupTable);
+	}
+
+	return response;
+}
+
+
 // reimplemented (icomp::CComponentBase)
 
 void CImageTileControllerComp::OnComponentCreated()
@@ -137,6 +176,16 @@ void CImageTileControllerComp::OnComponentCreated()
 	const int tileSize = m_tileSizeAttrPtr.IsValid() ? *m_tileSizeAttrPtr : imt2d::CBitmapTileGenerator::DefaultTileSize;
 
 	m_tileServicePtr = std::make_unique<imt2d::CBitmapTileService>(std::max(1, tileSize));
+
+	// The color tables are created once; the transformations are not used afterwards
+	const int lookupTablesCount = std::min(m_lookupTablesCompPtr.GetCount(), m_lookupTableIdsAttrPtr.GetCount());
+	for (int index = 0; index < lookupTablesCount; ++index){
+		const icmm::IColorTransformation* colorTransformationPtr = m_lookupTablesCompPtr[index];
+		const QByteArray lutId = m_lookupTableIdsAttrPtr[index];
+		if (colorTransformationPtr != nullptr && !lutId.isEmpty()){
+			m_tileServicePtr->RegisterLookupTable(lutId, *colorTransformationPtr);
+		}
+	}
 }
 
 
@@ -191,6 +240,18 @@ bool CImageTileControllerComp::EnsureImageLoaded(const QByteArray& imageId, QStr
 	}
 
 	return true;
+}
+
+
+bool CImageTileControllerComp::CheckLookupTable(const QByteArray& lutId, QString& errorMessage) const
+{
+	if (lutId.isEmpty() || (m_tileServicePtr && m_tileServicePtr->HasLookupTable(lutId))){
+		return true;
+	}
+
+	errorMessage = QStringLiteral("Unknown lookup table '%1'").arg(QString::fromUtf8(lutId));
+
+	return false;
 }
 
 

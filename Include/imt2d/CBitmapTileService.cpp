@@ -46,6 +46,45 @@ bool CBitmapTileService::IsRegistered(const QByteArray& imageId) const
 }
 
 
+void CBitmapTileService::RegisterLookupTable(const QByteArray& lutId, const icmm::IColorTransformation& colorTransformation)
+{
+	const QVector<QRgb> colorTable = CBitmapTileGenerator::CreateColorTable(colorTransformation);
+
+	QMutexLocker locker(&m_mutex);
+	m_lookupTables.insert(lutId, colorTable);
+
+	// The images that show this lookup table get the new colors
+	for (ImageInfo& info : m_images){
+		if (!lutId.isEmpty() && info.lutId == lutId){
+			info.generatorPtr->SetColorTable(colorTable);
+		}
+	}
+}
+
+
+void CBitmapTileService::UnregisterLookupTable(const QByteArray& lutId)
+{
+	QMutexLocker locker(&m_mutex);
+	m_lookupTables.remove(lutId);
+}
+
+
+bool CBitmapTileService::HasLookupTable(const QByteArray& lutId) const
+{
+	QMutexLocker locker(&m_mutex);
+
+	return m_lookupTables.contains(lutId);
+}
+
+
+QByteArrayList CBitmapTileService::GetLookupTableIds() const
+{
+	QMutexLocker locker(&m_mutex);
+
+	return m_lookupTables.keys();
+}
+
+
 QImage CBitmapTileService::GetTile(const QString& tileRequest) const
 {
 	TileRequest request;
@@ -66,12 +105,25 @@ QImage CBitmapTileService::GetTile(const TileRequest& request) const
 		return QImage();
 	}
 
+	// An unknown lookup table: no tile instead of a tile without the lookup table
+	const bool hasLookupTable = !request.lutId.isEmpty();
+	auto lookupTableIter = m_lookupTables.constFind(request.lutId);
+	if (hasLookupTable && lookupTableIter == m_lookupTables.constEnd()){
+		return QImage();
+	}
+
 	// A changed window: the tiles are created again
 	ImageInfo& info = imageIter.value();
 	if (info.lowerValue != request.lowerValue || info.upperValue != request.upperValue){
 		info.lowerValue = request.lowerValue;
 		info.upperValue = request.upperValue;
 		info.generatorPtr->SetWindow(request.lowerValue, request.upperValue);
+	}
+
+	// A changed lookup table: only the color table of the returned tiles changes
+	if (info.lutId != request.lutId){
+		info.lutId = request.lutId;
+		info.generatorPtr->SetColorTable(hasLookupTable ? lookupTableIter.value() : QVector<QRgb>());
 	}
 
 	return info.generatorPtr->GetTile(request.level, request.column, request.row);
@@ -82,7 +134,8 @@ bool CBitmapTileService::FillSdlSource(
 			const QByteArray& imageId,
 			const QString& urlTemplate,
 			const QString& window,
-			sdl::V1_0::imt2d::CTiledImageSource& sdlSource) const
+			sdl::V1_0::imt2d::CTiledImageSource& sdlSource,
+			const QByteArray& lutId) const
 {
 	QMutexLocker locker(&m_mutex);
 
@@ -103,6 +156,9 @@ bool CBitmapTileService::FillSdlSource(
 	sdlSource.urlTemplate = urlTemplate;
 	if (!window.isEmpty()){
 		sdlSource.window = window;
+	}
+	if (!lutId.isEmpty()){
+		sdlSource.lut = lutId;
 	}
 
 	return true;
@@ -133,9 +189,12 @@ bool CBitmapTileService::ParseTileRequest(const QString& tileRequest, TileReques
 
 	request.lowerValue = 0.0;
 	request.upperValue = 0.0;
+	request.lutId.clear();
 	if (queryIndex >= 0){
-		const QString window = QUrlQuery(tileRequest.mid(queryIndex + 1)).queryItemValue(QStringLiteral("window"));
+		const QUrlQuery query(tileRequest.mid(queryIndex + 1));
+		const QString window = query.queryItemValue(QStringLiteral("window"), QUrl::FullyDecoded);
 		ParseWindow(window, request.lowerValue, request.upperValue);
+		request.lutId = query.queryItemValue(QStringLiteral("lut"), QUrl::FullyDecoded).toUtf8();
 	}
 
 	return true;

@@ -121,8 +121,9 @@ type TiledImageSource {
 	imageSize: Point2d!                ## Size of level 0 in pixels (x = width, y = height)
 	tileSize: Int!                     ## Edge length of a tile in pixels
 	levelCount: Int!                   ## Number of levels; 0 = computed from imageSize and tileSize
-	urlTemplate: String!               ## Tile URL with {imageId}, {level}, {x}, {y}, {window}
-	window: String                     ## Identifier of the window/LUT applied to the tiles
+	urlTemplate: String!               ## Tile URL with {imageId}, {level}, {x}, {y}, {window}, {lut}
+	window: String                     ## Window "lower,upper" applied to the gray values of the tiles
+	lut: ID                            ## Lookup table that colors gray tiles after the window (icmm::IColorTransformation)
 }
 
 ## Shape: a large image (e.g. 10000 x 10000 pixels) shown as a tile pyramid.

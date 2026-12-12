@@ -9,6 +9,7 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
 	Acf::istd
 	Acf::i2d
 	Acf::iimg
+	Acf::icmm
 	AcfSln::icalib
 )
 

@@ -6,6 +6,8 @@
 
 // Qt includes
 #include <QtCore/QByteArray>
+#include <QtCore/QByteArrayList>
+#include <QtCore/QVector>
 #include <QtCore/QMap>
 #include <QtCore/QMutex>
 #include <QtCore/QString>
@@ -23,8 +25,10 @@ namespace imt2d
 
 /**
 	Tiles of registered bitmaps for the QML TiledImageShape, addressed as in the URL template of TiledImageSource:
-	"{imageId}/{level}/{x}/{y}?window={window}". The window is "lower,upper" (see CBitmapTileGenerator::SetWindow);
-	empty or missing: the full range of the pixel format.
+	"{imageId}/{level}/{x}/{y}?window={window}&lut={lut}". The window is "lower,upper" (see
+	CBitmapTileGenerator::SetWindow); empty or missing: the full range of the pixel format. The LUT is the ID of a
+	registered lookup table (icmm::IColorTransformation, see CBitmapTileGenerator::SetColorTransformation) that colors
+	gray tiles after the window; empty or missing: no lookup table.
 	The desktop serves the tiles through an image provider (imtqml::CBitmapTileImageProvider, "image://tiles/..."),
 	a server through the GraphQL query GetImageTiles (imt2dgql::CImageTileControllerComp). Thread-safe.
 */
@@ -39,6 +43,7 @@ public:
 		int row = 0;
 		double lowerValue = 0.0;
 		double upperValue = 0.0;
+		QByteArray lutId;
 	};
 
 	explicit CBitmapTileService(int tileSize = CBitmapTileGenerator::DefaultTileSize);
@@ -51,25 +56,35 @@ public:
 	bool IsRegistered(const QByteArray& imageId) const;
 
 	/**
-		The tile for the request "{imageId}/{level}/{x}/{y}?window=lower,upper"; a null image for an unknown image
-		or tile.
+		Registers the lookup table under the ID; the color table is created here, the transformation is not kept.
+	*/
+	void RegisterLookupTable(const QByteArray& lutId, const icmm::IColorTransformation& colorTransformation);
+	void UnregisterLookupTable(const QByteArray& lutId);
+	bool HasLookupTable(const QByteArray& lutId) const;
+	QByteArrayList GetLookupTableIds() const;
+
+	/**
+		The tile for the request "{imageId}/{level}/{x}/{y}?window=lower,upper&lut=lutId"; a null image for an unknown
+		image, tile or lookup table.
 	*/
 	QImage GetTile(const QString& tileRequest) const;
 
 	/**
-		The tile for the request; a null image for an unknown image or tile.
+		The tile for the request; a null image for an unknown image, tile or lookup table.
 	*/
 	QImage GetTile(const TileRequest& request) const;
 
 	/**
 		Fills the source of a TiledImageShape for the registered bitmap.
-		urlTemplate: the URL of the tiles with the placeholders, e.g. "image://tiles/{imageId}/{level}/{x}/{y}?window={window}".
+		urlTemplate: the URL of the tiles with the placeholders,
+		e.g. "image://tiles/{imageId}/{level}/{x}/{y}?window={window}&lut={lut}".
 	*/
 	bool FillSdlSource(
 				const QByteArray& imageId,
 				const QString& urlTemplate,
 				const QString& window,
-				sdl::V1_0::imt2d::CTiledImageSource& sdlSource) const;
+				sdl::V1_0::imt2d::CTiledImageSource& sdlSource,
+				const QByteArray& lutId = QByteArray()) const;
 
 	static bool ParseTileRequest(const QString& tileRequest, TileRequest& request);
 
@@ -90,11 +105,13 @@ private:
 		std::shared_ptr<CBitmapTileGenerator> generatorPtr;
 		double lowerValue = 0.0;
 		double upperValue = 0.0;
+		QByteArray lutId;
 	};
 
 	int m_tileSize;
 	mutable QMutex m_mutex;
 	mutable QMap<QByteArray, ImageInfo> m_images; // the generators create tiles on demand and keep them
+	QMap<QByteArray, QVector<QRgb>> m_lookupTables; // the color tables of the lookup tables
 };
 
 

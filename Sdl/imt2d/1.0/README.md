@@ -6,7 +6,8 @@ This directory holds these SDL modules:
 - [Calibration.sdl](Calibration.sdl): 2D calibrations as in AcfSln icalib (affine, perspective, simple lens correction,
   sampled LUT grid and chains of them), converted by `imt2d::CCalibrationConverters`.
 - [ImageTiles.sdl](ImageTiles.sdl): GraphQL queries for the tile pyramid of large images (TiledImageShape):
-  `GetTiledImageSource` and `GetImageTiles`, served by `imt2dgql::CImageTileControllerComp`.
+  `GetTiledImageSource`, `GetImageTiles` (window and lookup table) and `GetLookupTables`, served by
+  `imt2dgql::CImageTileControllerComp`.
 - [CalibrationMeasurement.sdl](CalibrationMeasurement.sdl): GraphQL queries for calibrations on the server:
   `GetCalibration` (for the display), `TransformPositions` and `MeasureDistances` (exact, with the original
   calibration), served by `imt2dgql::CCalibrationControllerComp`.

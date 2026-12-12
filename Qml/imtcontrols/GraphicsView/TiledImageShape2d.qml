@@ -19,8 +19,9 @@ GraphicsShapeBase {
 	property real imageHeight: 0
 	property int tileSize: 256
 	property int levelCount: 0 // 0: computed from the image size and the tile size
-	property string urlTemplate: "" // {imageId}, {level}, {x}, {y}, {window}; empty: the tiles come from tileLoader
-	property string windowId: "" // window/LUT applied to the tiles on the server, {window} in urlTemplate
+	property string urlTemplate: "" // {imageId}, {level}, {x}, {y}, {window}, {lut}; empty: the tiles come from tileLoader
+	property string windowId: "" // window "lower,upper" applied to the tiles on the server, {window} in urlTemplate
+	property string lutId: "" // lookup table that colors gray tiles on the server, {lut} in urlTemplate
 
 	// Position and size of the image in logical coordinates; an empty rectangle: one unit per pixel at (0, 0)
 	property rect imageRect: Qt.rect(0, 0, 0, 0)
@@ -79,9 +80,15 @@ GraphicsShapeBase {
 	}
 
 	// The key of the tile: the URL from urlTemplate or, without it, "{imageId}/{level}/{x}/{y}?window={window}"
+	// with "&lut={lut}" for a lookup table
 	function getTileUrl(level, column, row){
 		if(urlTemplate === ""){
-			return imageId + "/" + level + "/" + column + "/" + row + "?window=" + windowId
+			let url = imageId + "/" + level + "/" + column + "/" + row + "?window=" + windowId
+			if(lutId !== ""){
+				url += "&lut=" + lutId
+			}
+
+			return url
 		}
 
 		return urlTemplate
@@ -90,6 +97,7 @@ GraphicsShapeBase {
 				.replace("{x}", String(column))
 				.replace("{y}", String(row))
 				.replace("{window}", windowId)
+				.replace("{lut}", lutId)
 	}
 
 	function getImageRect(){
@@ -415,6 +423,10 @@ GraphicsShapeBase {
 	}
 
 	onWindowIdChanged: {
+		reloadTiles()
+	}
+
+	onLutIdChanged: {
 		reloadTiles()
 	}
 

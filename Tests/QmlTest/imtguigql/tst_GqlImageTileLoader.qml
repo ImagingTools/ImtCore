@@ -26,6 +26,25 @@ TestCase {
 		}
 	}
 
+	// The same image with a lookup table
+	QtObject {
+		id: lutShape
+
+		property string imageId: "img"
+		property string windowId: "0,100"
+		property string lutId: "heat"
+		property var images: []
+		property var errors: []
+
+		function setTileImage(url, imageSource){
+			images.push({"url": url, "source": imageSource})
+		}
+
+		function setTileError(url){
+			errors.push(url)
+		}
+	}
+
 	GqlImageTileLoader {
 		id: tileLoader
 
@@ -41,6 +60,8 @@ TestCase {
 		tileLoader.pendingTiles = []
 		testShape.images = []
 		testShape.errors = []
+		lutShape.images = []
+		lutShape.errors = []
 	}
 
 	function test_requestsInBatches(){
@@ -96,5 +117,58 @@ TestCase {
 		compare(testShape.errors[0], "img/1/0/0?window=0,100")
 		compare(testShape.images.length, 0)
 		compare(tileLoader.runningRequests, 0)
+	}
+
+	function test_lookupTableInRequest(){
+		GqlTestTransport.queueResponse("GetImageTiles", '{"data":{"GetImageTiles":{"imageId":"img","window":"0,100","tiles":['
+					+ '{"level":0,"column":0,"row":0,"width":256,"height":256,"imageFormat":"PNG","imageData":"AAAA"}]}}}')
+		GqlTestTransport.queueResponse("GetImageTiles", '{"data":{"GetImageTiles":{"imageId":"img","window":"0,100","lut":"heat","tiles":['
+					+ '{"level":0,"column":0,"row":0,"width":256,"height":256,"imageFormat":"PNG","imageData":"BBBB"}]}}}')
+
+		// Tiles with different lookup tables are sent in different requests
+		let lutTile = {"level": 0, "column": 0, "row": 0, "url": "img/0/0/0?window=0,100&lut=heat"}
+		tileLoader.requestTile(testShape, createTile(0, 0, 0))
+		tileLoader.requestTile(lutShape, lutTile)
+
+		tryCompare(GqlTestTransport, "requestCount", 2)
+		tryVerify(function(){ return testShape.images.length === 1 && lutShape.images.length === 1 })
+
+		let request = GqlTestTransport.parseRequest(GqlTestTransport.requests()[0].body)
+		verify(request.params.input.lut === undefined)
+		compare(request.params.input.tiles.length, 1)
+
+		request = GqlTestTransport.parseRequest(GqlTestTransport.requests()[1].body)
+		compare(request.params.input.lut, "heat")
+		compare(request.params.input.window, "0,100")
+		compare(request.params.input.tiles.length, 1)
+
+		compare(lutShape.images[0].url, "img/0/0/0?window=0,100&lut=heat")
+		compare(lutShape.images[0].source, "data:image/png;base64,BBBB")
+	}
+
+	function test_loadLookupTables(){
+		GqlTestTransport.queueResponse("GetLookupTables", '{"data":{"GetLookupTables":{"lookupTables":['
+					+ '{"id":"heat","name":"Heat"},{"id":"rainbow"}]}}}')
+
+		let result = null
+		tileLoader.loadLookupTables(function(lookupTables){ result = lookupTables })
+
+		tryVerify(function(){ return result !== null })
+		compare(GqlTestTransport.parseRequest(GqlTestTransport.requests()[0].body).commandId, "GetLookupTables")
+		compare(result.length, 2)
+		compare(result[0].id, "heat")
+		compare(result[0].name, "Heat")
+		compare(result[1].id, "rainbow")
+		compare(result[1].name, "rainbow")
+	}
+
+	function test_loadLookupTablesFailed(){
+		GqlTestTransport.queueStatus("GetLookupTables", 500)
+
+		let result = null
+		tileLoader.loadLookupTables(function(lookupTables){ result = lookupTables })
+
+		tryVerify(function(){ return result !== null })
+		compare(result.length, 0)
 	}
 }

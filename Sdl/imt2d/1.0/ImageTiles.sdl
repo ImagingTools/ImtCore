@@ -16,10 +16,13 @@ import {
 ##
 ## window: "lower,upper": the pixel values mapped to black and white; empty or missing: the full
 ## range of the pixel format.
+## lut: the ID of a lookup table of the server (GetLookupTables) that colors gray tiles after the
+## window, as iview::CImageShape::SetLookupTableToImage; empty or missing: gray.
 
 input GetTiledImageSourceInput {
 	imageId: ID!
 	window: String
+	lut: ID
 }
 
 ## Index of a tile in the pyramid
@@ -32,6 +35,7 @@ input TileIndex {
 input GetImageTilesInput {
 	imageId: ID!
 	window: String
+	lut: ID
 	tiles: [TileIndex]!
 }
 
@@ -50,12 +54,25 @@ type ImageTile {
 type ImageTileList {
 	imageId: ID!
 	window: String
+	lut: ID
 	tiles: [ImageTile]!
+}
+
+## A lookup table of the server
+type LookupTable {
+	id: ID!
+	name: String
+}
+
+type LookupTableList {
+	lookupTables: [LookupTable]!
 }
 
 ## GetTiledImageSource: size and pyramid of the image; urlTemplate is empty, the tiles are loaded with GetImageTiles.
 ## GetImageTiles: the tiles of the image, several in one request.
+## GetLookupTables: the lookup tables that can be given as lut.
 type Query {
 	GetTiledImageSource (input: GetTiledImageSourceInput): TiledImageSource!
 	GetImageTiles (input: GetImageTilesInput): ImageTileList!
+	GetLookupTables: LookupTableList!
 }

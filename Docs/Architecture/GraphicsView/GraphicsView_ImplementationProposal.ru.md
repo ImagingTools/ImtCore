@@ -1,7 +1,7 @@
 # Предложение по реализации: функциональность `iview`/`iqt2d` в QML ImtCore
 
 Статус: предложение; решения команды по открытым вопросам учтены (раздел 7). Фазы 0 и 1 реализованы в этом же PR
-(ImagingTools/ImtCore#1370), фаза 3 — тоже (кроме изогнутых рёбер, фаза 4), фаза 2 — частично; состояние — в разделе 5.1. Таблицы раздела 2 описывают исходное состояние до этих изменений.
+(ImagingTools/ImtCore#1370), фазы 2 и 3 — тоже (кроме изогнутых рёбер, фаза 4); состояние — в разделе 5.1. Таблицы раздела 2 описывают исходное состояние до этих изменений.
 Связь: ImagingTools/Acf#277 — «Architectural comparison of iview and iqt2d with web frameworks»
 
 ## 1. Исходная ситуация
@@ -294,9 +294,13 @@ SegmentBaseShape {
 5. **Буфер отрисовки** (`CDrawBuffer`), из-за размеров изображений обязателен: два `Canvas` друг над другом — нижний
    `background`+`inactive` (перерисовка только при масштабе/панорамировании/смене изображения/новом тайле), верхний
    `active`+`calibration`+`tools` (при каждом взаимодействии). В JQML каждый `Canvas` — отдельный DOM-canvas, поэтому
-   подход работает на обеих платформах.
+   подход работает на обеих платформах. Реализация: `GraphicsView.bufferCanvas` рисует слои из `bufferedLayerIds`;
+   он перерисовывается, только когда меняется ключ «ревизия буфера + масштаб + сдвиг + размер», а ревизию повышают
+   изменения фигур и слоёв этих слоёв (`requestLayerPaint`), загрузка изображений и смена модели или стиля.
 6. **Навигатор** (`CPopupNavigator`): маленький `Canvas` с самым грубым уровнем пирамиды изображения и прямоугольником
-   видимой области.
+   видимой области. Реализация: `GraphicsViewNavigator` (`GraphicsView.isNavigatorVisible`, `navigatorShape`) показывает
+   обзорный тайл `TiledImageShape2d` (самый грубый уровень, остаётся загруженным); видимая область — перетаскиваемый
+   прямоугольник, щелчок или перетаскивание центрирует вид (`GraphicsView.centerOn`).
 7. **Расширение вместо императивного добавления** (`IViewExtender`): `GraphicsView.addShapeModel(graphicsModel, layerId)`,
    чтобы несколько модулей могли подключать свои `GraphicsModel` к одному представлению.
 
@@ -354,8 +358,11 @@ ShapeParamsEditorBase {
 **пирамида тайлов** (как у картографических сервисов; в JQML для `Map` загрузка тайлов уже есть, `Docs/JQML/Map.md`):
 
 - **Сервер/C++:** сервис тайлов для `iimg::IBitmap`: уровень 0 — исходное разрешение, каждый следующий уровень вдвое
-  меньше; тайлы 256 × 256 (или 512 × 512) в PNG/JPEG. Окно/LUT (`icmm`) применяется при создании тайла; параметры входят
-  в URL тайла, чтобы работали кэш браузера и Canvas. Уровни создаются по требованию и кэшируются.
+  меньше; тайлы 256 × 256 (или 512 × 512) в PNG/JPEG. Окно применяется при создании тайла, LUT (`icmm::IColorTransformation`,
+  как `iview::CImageShape::SetLookupTableToImage`: 256 уровней серого → таблица цветов, тайл `Indexed8`) — при выдаче,
+  поэтому смена LUT не пересоздаёт пирамиду; параметры входят в URL тайла (`?window=…&lut=…`), чтобы работали кэш
+  браузера и Canvas. Уровни создаются по требованию и кэшируются. LUT задаются в контроллере (`LookupTables`,
+  `LookupTableIds`, `LookupTableNames`), их список отдаёт запрос `GetLookupTables`.
   Десктоп и веб: GraphQL-контроллер `imt2dgql::CImageTileControllerComp` (схема `ImageTiles.sdl`, запросы
   `GetTiledImageSource` и `GetImageTiles`) отдаёт тайлы пачками в base64; на клиенте их запрашивает
   `GqlImageTileLoader`. Дополнительно для десктопа есть `QQuickImageProvider` (`image://tiles/...`).
@@ -367,8 +374,9 @@ type TiledImageSource {
 	imageSize: Point2d!          ## размер в пикселях (уровень 0)
 	tileSize: Int!
 	levelCount: Int!
-	urlTemplate: String!         ## пусто = тайлы через GraphQL; иначе ".../{imageId}/{level}/{x}/{y}?window={window}"
-	window: String               ## идентификатор окна/LUT
+	urlTemplate: String!         ## пусто = тайлы через GraphQL; иначе ".../{imageId}/{level}/{x}/{y}?window={window}&lut={lut}"
+	window: String               ## окно "lower,upper"
+	lut: ID                      ## LUT, раскрашивающая серые тайлы после окна
 }
 ```
 
@@ -403,7 +411,7 @@ type TiledImageSource {
 |---|---|---|---|
 | 0 | Ошибки из 2.1 (без переделки тикеров); фабрики для `Point2dShape`, `AnnulusSegmentShape`, `ShapeGroup`; предупреждение для неизвестного типа | SDL-сцены отображаются полностью и правильно | S (2–3 чел.-дня) — **реализовано** |
 | 1 | Привязка вместо копии (3.3.1), `ScreenTransform` с кэшированной обратной матрицей (3.3.3), `ShapeAttributes`; удалить `imtqml2d`, `CGeometryConverters` + тесты | редактирование на холсте попадает в модель и на сервер | M (8–12 чел.-дней) — **реализовано** |
-| 2 | Сервис тайлов (C++, провайдер для десктопа + GraphQL-контроллер), окно/LUT на сервере, `TiledImageShape`, буфер отрисовки (два Canvas), навигатор | изображения 10000 × 10000 плавно на десктопе и в вебе | L (12–18 чел.-дней) — **частично** |
+| 2 | Сервис тайлов (C++, провайдер для десктопа + GraphQL-контроллер), окно/LUT на сервере, `TiledImageShape`, буфер отрисовки (два Canvas), навигатор | изображения 10000 × 10000 плавно на десктопе и в вебе | L (12–18 чел.-дней) — **реализовано** |
 | 3 | `Calibration.sdl`, `CCalibrationConverters`, QML-`GraphicsCalibration2d` (аффинная, перспективная, объектив, LUT-сетка, цепочка), слой `calibration`, сетка по `CGeneralCalibrationShape`, линейки, отображение координат, точные измерения с сервера | калибровка как в ACF/AcfSln | L (12–18 чел.-дней) — **реализовано** (изогнутые рёбра — в фазе 4) |
 | 4 | Интерфейс тикеров (3.3.2); `RectangleShape` и `BoundingBox` на поведение ACF; новые фигуры `Annulus`, `AnnulusSegment`, `TubePolyline`, `Parallelogram`, `AffineTransformation`, `OrientedCircle`, `Spline`, `Pin`, `Star`, `DistanceTool`; изогнутые рёбра при калибровке | редактирование точно как в `iview` | L (15–22 чел.-дня) |
 | 5 | `imtgui/Shapes`: `ShapeParamsEditorBase`, `ShapeParamsEditor`, редакторы для каждого типа фигуры | замена `iqt2d::C*ParamsGuiComp`, двусторонняя синхронизация | M (6–10 чел.-дней) |
@@ -417,7 +425,7 @@ type TiledImageSource {
 |---|---|---|
 | 0 | Исправлены ошибки из 2.1 (кроме тикеров `RectangleShape`/`BoundingBox`, это фаза 4); фабрики для всех членов `GraphicsShape`, включая `Point2dShape` (новая `PointShape`), `AnnulusSegmentShape` и `ShapeGroup`; предупреждение для неизвестного типа | `Qml/imtcontrols/GraphicsView`, `Tests/QmlTest/imtcontrols/tst_GraphicsShapeFactory.qml` |
 | 1 | Двусторонняя привязка (3.3.1); кэш экранного преобразования (3.3.3); `ShapeAttributes` в SDL и выбор слоя; `imt2d::CGeometryConverters` (`i2d` ↔ `Geometry.sdl`) с тестами; `Include/imtqml2d` удалён | `Qml/imtcontrols/GraphicsView`, `Sdl/imt2d/1.0/PaintSystem.sdl`, `Include/imt2d`, `Tests/QmlTest/imtcontrols/tst_GraphicsShapeScreenTransform.qml` |
-| 2 (частично) | SDL `TiledImageSource`/`TiledImageShape`; QML `TiledImageShape2d` (выбор уровня, только видимые тайлы, более грубый уровень до загрузки, лимит кэша, перезагрузка при смене окна); `imt2d::CBitmapTileGenerator` (пирамида из `iimg::IBitmap`, окно для 16/32 бит и float) и `imt2d::CBitmapTileService` (адресация как в `urlTemplate`, заполнение `TiledImageSource`); `imtqml::CBitmapTileImageProvider` (`image://tiles/...`); GraphQL-интерфейс тайлов: схема `ImageTiles.sdl` (`GetTiledImageSource`, `GetImageTiles` — пачка тайлов одного изображения и окна), контроллер `imt2dgql::CImageTileControllerComp` (изображения из `IObjectCollection`, LRU-кэш пирамид, лимит тайлов на запрос, PNG/JPEG) и пакет `Imt2dGqlPck`; QML `GqlImageTileLoader` (собирает тайлы в пачки, грубые уровни первыми, лимит параллельных запросов) и свойство `tileLoader` у `TiledImageShape2d`/фабрики | `Qml/imtcontrols/GraphicsView/TiledImageShape2d.qml`, `Qml/imtguigql/GqlImageTileLoader.qml`, `Sdl/imt2d/1.0/ImageTiles.sdl`, `Include/imt2d`, `Include/imt2dgql`, `Impl/Imt2dGqlPck`, `Include/imtqml`, `Tests/QmlTest/imtcontrols/tst_TiledImageShape2d.qml`, `Tests/QmlTest/imtguigql/tst_GqlImageTileLoader.qml` |
+| 2 | SDL `TiledImageSource`/`TiledImageShape`; QML `TiledImageShape2d` (выбор уровня, только видимые тайлы, более грубый уровень до загрузки, лимит кэша, перезагрузка при смене окна); `imt2d::CBitmapTileGenerator` (пирамида из `iimg::IBitmap`, окно для 16/32 бит и float) и `imt2d::CBitmapTileService` (адресация как в `urlTemplate`, заполнение `TiledImageSource`); `imtqml::CBitmapTileImageProvider` (`image://tiles/...`); GraphQL-интерфейс тайлов: схема `ImageTiles.sdl` (`GetTiledImageSource`, `GetImageTiles` — пачка тайлов одного изображения и окна), контроллер `imt2dgql::CImageTileControllerComp` (изображения из `IObjectCollection`, LRU-кэш пирамид, лимит тайлов на запрос, PNG/JPEG) и пакет `Imt2dGqlPck`; QML `GqlImageTileLoader` (собирает тайлы в пачки, грубые уровни первыми, лимит параллельных запросов) и свойство `tileLoader` у `TiledImageShape2d`/фабрики; LUT (`icmm::IColorTransformation`) на сервере: `CBitmapTileGenerator::SetColorTransformation`, LUT по ID в `CBitmapTileService` и контроллере, `GetLookupTables`, `TiledImageShape2d.lutId`; буфер отрисовки (`bufferCanvas` для `background`/`inactive`); навигатор `GraphicsViewNavigator` | `Qml/imtcontrols/GraphicsView/TiledImageShape2d.qml`, `Qml/imtcontrols/GraphicsView/GraphicsView.qml`, `Qml/imtcontrols/GraphicsView/GraphicsViewNavigator.qml`, `Qml/imtguigql/GqlImageTileLoader.qml`, `Sdl/imt2d/1.0/ImageTiles.sdl`, `Include/imt2d`, `Include/imt2dgql`, `Impl/Imt2dGqlPck`, `Include/imtqml`, `Tests/QmlTest/imtcontrols/tst_TiledImageShape2d.qml`, `Tests/QmlTest/imtguigql/tst_GqlImageTileLoader.qml`, `Tests/QmlTest/imtcontrols/tst_GraphicsViewNavigator.qml` |
 | 3 | SDL `Calibration.sdl` (аффинная, перспективная, объектив, LUT-сетка, цепочка, области и единицы), `GraphicsModel.calibrations`/`displayCalibrationId`; `imt2d::CCalibrationConverters` (AcfSln `icalib` ↔ SDL, восстановление калибровки из SDL) с опорными значениями; QML `GraphicsCalibration2d` (прямое/обратное преобразование, расстояние, локальное преобразование по формулам AcfSln); калибровка фигур по `calibrationId`; `CalibrationGridShape` (перенос `CGeneralCalibrationShape`) в слое `calibration` по калибровке отображения; линейки `GraphicsViewRuler` (`IRuler`) и отображение координат в `GraphicsView`; точные измерения на сервере: `CalibrationMeasurement.sdl`, `imt2d::CCalibrationMeasurements`, `imt2dgql::CCalibrationControllerComp` (пакет `Imt2dGqlPck`), QML `GqlCalibrationService` | `Sdl/imt2d/1.0/Calibration.sdl`, `Sdl/imt2d/1.0/CalibrationMeasurement.sdl`, `Include/imt2d/CCalibrationConverters.*`, `Include/imt2d/CCalibrationMeasurements.*`, `Include/imt2dgql`, `Qml/imtcontrols/GraphicsView/GraphicsCalibration2d.qml`, `Qml/imtcontrols/GraphicsView/CalibrationGridShape.qml`, `Qml/imtcontrols/GraphicsView/GraphicsViewRuler.qml`, `Qml/imtguigql/GqlCalibrationService.qml`, `Tests/QmlTest/imtcontrols/tst_GraphicsCalibration2d.qml`, `Tests/QmlTest/imtcontrols/tst_GraphicsViewRuler.qml`, `Tests/QmlTest/imtguigql/tst_GqlCalibrationService.qml` |
 
 Не входит в фазу 1 и остаётся за приложением: передача изменённой `GraphicsModel` на сервер идёт по существующему пути
@@ -426,9 +434,11 @@ GQL/SDL приложения (Representation-Controller); общего конт�
 покрывает типы, которые уже есть в `Geometry.sdl`; новые типы (`TubePolyline`, `Parallelogram` …) добавляются вместе с их
 фигурами в фазе 4.
 
-Фаза 2, ещё не сделано: LUT (`icmm`) вместо простого окна, буфер отрисовки (два Canvas) и навигатор. Окно тайла —
-`lower,upper` в значениях пикселей. Приложение подключает `ImageTileController` к своей коллекции изображений и
-передаёт `GqlImageTileLoader` в `GraphicsShapeFactoryManager.tileLoader`.
+Фаза 2: окно тайла — `lower,upper` в значениях пикселей, LUT — ID из `GetLookupTables` (`GqlImageTileLoader.loadLookupTables`)
+в `TiledImageShape2d.lutId`; неизвестная LUT — ошибка запроса, а не серый тайл. Приложение подключает
+`ImageTileController` к своей коллекции изображений и LUT и передаёт `GqlImageTileLoader` в
+`GraphicsShapeFactoryManager.tileLoader`. Буфер отрисовки включён по умолчанию (`isDrawBufferEnabled`); фигуры слоёв
+`active`, `calibration` и `tools` при взаимодействии перерисовывают только верхний `Canvas`.
 
 Фаза 3: линейки размечаются там, где линии сетки калибровки отображения пересекают края вида (уровни и шаг как у сетки);
 нелинейная калибровка отслеживается по участкам, при повороте больше 45° оси линеек меняются местами (как в

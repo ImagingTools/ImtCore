@@ -9,6 +9,9 @@
 #include <QtCore/QMap>
 #include <QtCore/QMutex>
 
+// ACF includes
+#include <icmm/IColorTransformation.h>
+
 // ImtCore includes
 #include <imtbase/IObjectCollection.h>
 #include <imt2d/CBitmapTileService.h>
@@ -26,6 +29,8 @@ namespace imt2dgql
 	implement iimg::IBitmap with a pixel format supported by imt2d::CBitmapTileGenerator.
 	Level 0 is the original resolution, every further level is half as large. The tiles are created on demand
 	and kept (imt2d::CBitmapTileGenerator); the most recently used images stay loaded (MaxCachedImages).
+	Gray tiles can be colored by a lookup table (LookupTables, selected by LookupTableIds as lut in the requests),
+	as iview::CImageShape::SetLookupTableToImage.
 */
 class CImageTileControllerComp: public sdl::V1_0::imt2d::CImageTilesGqlHandlerCompBase
 {
@@ -41,6 +46,9 @@ public:
 		I_ASSIGN(m_tileFormatAttrPtr, "TileFormat", "Format of the encoded tiles: PNG (lossless) or JPEG", true, "PNG");
 		I_ASSIGN(m_maxCachedImagesAttrPtr, "MaxCachedImages", "Number of images kept loaded with their tiles", true, DefaultMaxCachedImages);
 		I_ASSIGN(m_maxTilesPerRequestAttrPtr, "MaxTilesPerRequest", "Maximum number of tiles in one GetImageTiles request", true, DefaultMaxTilesPerRequest);
+		I_ASSIGN_MULTI_0(m_lookupTablesCompPtr, "LookupTables", "Lookup tables that color gray tiles: color transformations of the gray value 0..1 to RGB", false);
+		I_ASSIGN_MULTI_0(m_lookupTableIdsAttrPtr, "LookupTableIds", "IDs of the lookup tables, given as lut in the requests", false);
+		I_ASSIGN_MULTI_0(m_lookupTableNamesAttrPtr, "LookupTableNames", "Names of the lookup tables", false);
 	I_END_COMPONENT;
 
 protected:
@@ -53,6 +61,10 @@ protected:
 				const sdl::V1_0::imt2d::CGetImageTilesGqlRequest& getImageTilesRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+	virtual sdl::V1_0::imt2d::CLookupTableList OnGetLookupTables(
+				const sdl::V1_0::imt2d::CGetLookupTablesGqlRequest& getLookupTablesRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 
 	// reimplemented (icomp::CComponentBase)
 	virtual void OnComponentCreated() override;
@@ -63,6 +75,11 @@ protected:
 	bool EnsureImageLoaded(const QByteArray& imageId, QString& errorMessage) const;
 
 	sdl::V1_0::imt2d::ImageFormat GetTileFormat() const;
+
+	/**
+		Checks the lookup table of a request: empty (no lookup table) or registered.
+	*/
+	bool CheckLookupTable(const QByteArray& lutId, QString& errorMessage) const;
 
 	/**
 		Fills the SDL tile with the tile for the request, encoded in the tile format.
@@ -82,6 +99,9 @@ private:
 	I_ATTR(QByteArray, m_tileFormatAttrPtr);
 	I_ATTR(int, m_maxCachedImagesAttrPtr);
 	I_ATTR(int, m_maxTilesPerRequestAttrPtr);
+	I_MULTIREF(icmm::IColorTransformation, m_lookupTablesCompPtr);
+	I_MULTIATTR(QByteArray, m_lookupTableIdsAttrPtr);
+	I_MULTITEXTATTR(m_lookupTableNamesAttrPtr);
 };
 
 

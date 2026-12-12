@@ -10,6 +10,19 @@ namespace imt2d
 {
 
 
+namespace
+{
+
+
+int ToColorValue(double value)
+{
+	return qBound(0, int(value * 255), 255);
+}
+
+
+} // namespace
+
+
 // public methods
 
 CBitmapTileGenerator::CBitmapTileGenerator(int tileSize)
@@ -44,6 +57,31 @@ void CBitmapTileGenerator::SetWindow(double lowerValue, double upperValue)
 
 	m_tileCache.clear();
 	m_cacheOrder.clear();
+}
+
+
+void CBitmapTileGenerator::SetColorTransformation(const icmm::IColorTransformation* colorTransformationPtr)
+{
+	if (colorTransformationPtr != nullptr){
+		m_colorTable = CreateColorTable(*colorTransformationPtr);
+	}
+	else{
+		m_colorTable.clear();
+	}
+}
+
+
+void CBitmapTileGenerator::SetColorTable(const QVector<QRgb>& colorTable)
+{
+	if (colorTable.isEmpty() || colorTable.size() == 256){
+		m_colorTable = colorTable;
+	}
+}
+
+
+const QVector<QRgb>& CBitmapTileGenerator::GetColorTable() const
+{
+	return m_colorTable;
 }
 
 
@@ -104,27 +142,14 @@ int CBitmapTileGenerator::GetRowCount(int level) const
 
 QImage CBitmapTileGenerator::GetTile(int level, int column, int row) const
 {
-	if (		m_bitmapPtr == nullptr ||
-				!IsPixelFormatSupported(m_bitmapPtr->GetPixelFormat()) ||
-				level < 0 ||
-				level >= GetLevelCount() ||
-				column < 0 ||
-				row < 0 ||
-				column >= GetColumnCount(level) ||
-				row >= GetRowCount(level)){
-		return QImage();
+	QImage tile = GetBaseTile(level, column, row);
+	if (m_colorTable.isEmpty() || tile.format() != QImage::Format_Grayscale8){
+		return tile;
 	}
 
-	const quint64 key = GetTileKey(level, column, row);
-	if (m_tileCache.contains(key)){
-		m_cacheOrder.removeOne(key);
-		m_cacheOrder.append(key);
-
-		return m_tileCache.value(key);
-	}
-
-	QImage tile = CreateTile(level, column, row);
-	AddToCache(key, tile);
+	// The gray values are the indices of the color table: the pixels stay, only the format changes
+	tile.reinterpretAsFormat(QImage::Format_Indexed8);
+	tile.setColorTable(m_colorTable);
 
 	return tile;
 }
@@ -165,7 +190,58 @@ int CBitmapTileGenerator::CalculateLevelCount(const istd::CIndex2d& imageSize, i
 }
 
 
+QVector<QRgb> CBitmapTileGenerator::CreateColorTable(const icmm::IColorTransformation& colorTransformation)
+{
+	QVector<QRgb> colorTable;
+	colorTable.reserve(256);
+
+	for (int colorIndex = 0; colorIndex < 256; ++colorIndex){
+		icmm::CVarColor argumentColor;
+		argumentColor.SetElementsCount(1);
+		argumentColor.SetElement(0, colorIndex / 255.0);
+
+		const icmm::CVarColor result = colorTransformation.GetValueAt(argumentColor);
+		if (result.GetElementsCount() == 3){
+			colorTable.append(qRgb(ToColorValue(result[0]), ToColorValue(result[1]), ToColorValue(result[2])));
+		}
+		else{
+			colorTable.append(qRgb(colorIndex, colorIndex, colorIndex));
+		}
+	}
+
+	return colorTable;
+}
+
+
 // private methods
+
+QImage CBitmapTileGenerator::GetBaseTile(int level, int column, int row) const
+{
+	if (		m_bitmapPtr == nullptr ||
+				!IsPixelFormatSupported(m_bitmapPtr->GetPixelFormat()) ||
+				level < 0 ||
+				level >= GetLevelCount() ||
+				column < 0 ||
+				row < 0 ||
+				column >= GetColumnCount(level) ||
+				row >= GetRowCount(level)){
+		return QImage();
+	}
+
+	const quint64 key = GetTileKey(level, column, row);
+	if (m_tileCache.contains(key)){
+		m_cacheOrder.removeOne(key);
+		m_cacheOrder.append(key);
+
+		return m_tileCache.value(key);
+	}
+
+	QImage tile = CreateTile(level, column, row);
+	AddToCache(key, tile);
+
+	return tile;
+}
+
 
 QImage CBitmapTileGenerator::CreateTile(int level, int column, int row) const
 {
@@ -247,7 +323,7 @@ QImage CBitmapTileGenerator::CreateReducedTile(int level, int column, int row) c
 	QImage lowerTiles[2][2];
 	for (int dy = 0; dy < 2; ++dy){
 		for (int dx = 0; dx < 2; ++dx){
-			lowerTiles[dy][dx] = GetTile(level - 1, column * 2 + dx, row * 2 + dy);
+			lowerTiles[dy][dx] = GetBaseTile(level - 1, column * 2 + dx, row * 2 + dy);
 		}
 	}
 

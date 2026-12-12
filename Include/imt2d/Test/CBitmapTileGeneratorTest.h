@@ -16,10 +16,12 @@ private Q_SLOTS:
 	void testWindow();
 	void testColor();
 	void testInvalidTiles();
+	void testLookupTable();
 	void testParseTileRequest();
 	void testServiceTiles();
 	void testServiceFillsSdlSource();
 	void testServiceTileRequest();
+	void testServiceLookupTable();
 	void testParseWindow();
 	void testEncodeTile();
 };
