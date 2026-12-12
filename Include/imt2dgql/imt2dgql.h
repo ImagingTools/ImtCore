@@ -15,10 +15,14 @@
 	- \b CImageTileControllerComp — handles the queries GetTiledImageSource and GetImageTiles
 	  (Sdl/imt2d/1.0/ImageTiles.sdl): the tiles of the resolution pyramid of large images
 	  for the QML TiledImageShape2d.
+	- \b CCalibrationControllerComp — handles GetCalibration, TransformPositions and MeasureDistances
+	  (Sdl/imt2d/1.0/CalibrationMeasurement.sdl): calibrations for the display and exact measurements with the
+	  original calibrations.
 
 	\section imt2dgql_related Related Modules
-	- \b imt2d — tile generator (CBitmapTileGenerator, CBitmapTileService), SDL converters
-	- \b imtcontrols (QML) — GraphicsView, TiledImageShape2d
+	- \b imt2d — tile generator (CBitmapTileGenerator, CBitmapTileService), SDL converters,
+	  CCalibrationMeasurements
+	- \b imtcontrols (QML) — GraphicsView, TiledImageShape2d, GraphicsCalibration2d
 	- \b imtguigql (QML) — GqlImageTileLoader
 */
 namespace imt2dgql {}

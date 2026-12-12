@@ -20,6 +20,11 @@ I_EXPORT_COMPONENT(
 			"Tiles of the resolution pyramid of large images (GetTiledImageSource, GetImageTiles)",
 			"Image Tile Pyramid Controller");
 
+I_EXPORT_COMPONENT(
+			CalibrationController,
+			"Calibrations for the display and exact measurements (GetCalibration, TransformPositions, MeasureDistances)",
+			"Calibration Measurement Controller");
+
 
 } // namespace Imt2dGqlPck
 

@@ -291,7 +291,7 @@ Canvas-basierte 2D-Zeichnung mit Transformations-Matrix.
 | `CircleShape` | Kreis |
 | `PointShape` | Punkt (feste Bildschirmgröße) |
 | `TiledImageShape2d` | Großes Bild als Kachelpyramide (nur sichtbare Kacheln der passenden Stufe) |
-| `CalibrationGridShape` | Gitter der Anzeige-Kalibrierung in logischen Einheiten (wie `icalibgui::CGeneralCalibrationShape`) ; füllt auch die Lineale |
+| `CalibrationGridShape` | Gitter der Anzeige-Kalibrierung in logischen Einheiten (wie `icalibgui::CGeneralCalibrationShape`); füllt auch die Lineale |
 | `GraphicsViewRuler` | Lineal oben/links an `GraphicsView` (`isRulerVisible`), Modell wie `iview::IRuler` |
 | `PolygonShape` | Polygon |
 | `PolyLineShape` | Polylinie |
@@ -483,6 +483,7 @@ GraphQL-basierte Datenanbindung und Server-Kommunikation.
 | `GqlRequestSender` | GraphQL-Request-Sender |
 | `GqlSdlRequestSender` | SDL-basierter Request-Sender |
 | `GqlImageTileLoader` | Lädt die Kacheln von `TiledImageShape2d` über die GraphQL-Abfrage `GetImageTiles` |
+| `GqlCalibrationService` | Kalibrierungen vom Server (`GetCalibration`) und exakte Messungen (`TransformPositions`, `MeasureDistances`) |
 | `GqlRequestDocumentDataController` | Request für Document-Daten |
 | `XmlHttpRequestProxy` | XHR-Proxy für Web |
 | **Document-Controller** | |

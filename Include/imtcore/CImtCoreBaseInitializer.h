@@ -62,6 +62,7 @@ Q_ALWAYS_INLINE static void ImtCoreInitQmlPaintResources()
 	Q_INIT_RESOURCE(imt2dCalibrationSdl);
 	Q_INIT_RESOURCE(imt2dPaintSystemSdl);
 	Q_INIT_RESOURCE(imt2dImageTilesSdl);
+	Q_INIT_RESOURCE(imt2dCalibrationMeasurementSdl);
 
 	Q_INIT_RESOURCE(imtcolorLabSdl);
 	Q_INIT_RESOURCE(imtcolorRgbColorHexSdl);

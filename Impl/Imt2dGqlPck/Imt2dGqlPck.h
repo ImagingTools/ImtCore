@@ -4,6 +4,7 @@
 
 // ImtCore includes
 #include <imt2dgql/CImageTileControllerComp.h>
+#include <imt2dgql/CCalibrationControllerComp.h>
 
 
 /**
@@ -14,6 +15,7 @@ namespace Imt2dGqlPck
 
 
 typedef imt2dgql::CImageTileControllerComp ImageTileController;
+typedef imt2dgql::CCalibrationControllerComp CalibrationController;
 
 
 } // namespace Imt2dGqlPck

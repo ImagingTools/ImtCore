@@ -76,6 +76,7 @@ public:
 		Q_INIT_RESOURCE(imt2dCalibrationSdl);
 		Q_INIT_RESOURCE(imt2dPaintSystemSdl);
 		Q_INIT_RESOURCE(imt2dImageTilesSdl);
+		Q_INIT_RESOURCE(imt2dCalibrationMeasurementSdl);
 		Q_INIT_RESOURCE(imtauthPersonalAccessTokensSdl);
 		Q_INIT_RESOURCE(imtbaseFilterableSelectSdl);
 		Q_INIT_RESOURCE(imtauthTenantsSdl);
