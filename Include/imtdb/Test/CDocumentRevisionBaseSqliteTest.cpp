@@ -38,6 +38,7 @@
 #include <imtdb/CSqlDatabaseObjectCollectionComp.h>
 #include <imtdb/CSqliteXPathExtractorComp.h>
 #include <imtdb/IDatabaseEngine.h>
+#include <imtdb/imtdb.h>
 
 
 namespace
@@ -305,6 +306,33 @@ CFixture* s_fixturePtr = nullptr;
 const QByteArray s_documentTypeId = QByteArrayLiteral("Document");
 
 
+// Executes the statements of a write as the collection does: in one transaction, which is rolled back at the first error
+bool ExecuteInTransaction(const QByteArray& query)
+{
+	CTestDatabaseEngineComp& engine = s_fixturePtr->engine.GetImpl();
+	if (!engine.BeginTransaction()){
+		return false;
+	}
+
+	const QStringList statements = imtdb::SplitSqlStatements(QString::fromUtf8(query));
+	for (QString statement: statements){
+		if (statement.isEmpty()){
+			continue;
+		}
+
+		QSqlError sqlError;
+		engine.ExecSqlQuery(statement.replace('\b', ';').toUtf8(), &sqlError);
+		if (sqlError.type() != QSqlError::NoError){
+			engine.CancelTransaction();
+
+			return false;
+		}
+	}
+
+	return engine.FinishTransaction();
+}
+
+
 bool Exec(const QString& statement)
 {
 	QSqlError sqlError;
@@ -527,6 +555,7 @@ void CDocumentRevisionBaseSqliteTest::WriteAfterAnOlderRevisionWasActivatedIsRef
 // Another client deleted the document after this write was prepared: no revision number changes, only the state of the row
 void CDocumentRevisionBaseSqliteTest::WriteAfterTheDocumentWasDeletedIsRefusedTest()
 {
+	// Deleted before the write: the collection does not find the document and makes no query
 	const QByteArray documentId = InsertDocument(Documents(), QStringLiteral("A"));
 	QVERIFY(!documentId.isEmpty());
 
@@ -534,11 +563,26 @@ void CDocumentRevisionBaseSqliteTest::WriteAfterTheDocumentWasDeletedIsRefusedTe
 	QCOMPARE(GetRevisionState(Documents(), documentId), Revisions(1, 1, false));
 
 	QVERIFY(!WriteDocument(Documents(), documentId, QStringLiteral("B"), Revisions(1, 1)));
-	QCOMPARE(Documents().GetLastOperationStatus(), imtbase::IObjectCollection::OS_CONFLICT);
-
-	// The document stays deleted, no revision is added
 	QCOMPARE(GetRevisionState(Documents(), documentId), Revisions(1, 1, false));
 	QCOMPARE(GetRowStates(documentId), QStringList({QStringLiteral("Disabled")}));
+
+	// Deleted between making the query and writing it: the query itself refuses the row
+	const QByteArray secondId = InsertDocument(Documents(), QStringLiteral("A"));
+	QVERIFY(!secondId.isEmpty());
+
+	iprm::CTextParam document;
+	document.SetText(QStringLiteral("B"));
+	imtbase::COperationContext context;
+	context.SetUpdateRevisionBase(Revisions(1, 1));
+	const imtdb::IDatabaseObjectDelegate::NewObjectQuery objectQuery =
+				s_fixturePtr->delegate->CreateUpdateObjectQueryWithParameters(Documents(), secondId, document, &context);
+	QVERIFY(!objectQuery.query.isEmpty());
+
+	QVERIFY(OtherClient().RemoveElements({secondId}));
+	QVERIFY(!ExecuteInTransaction(objectQuery.query));
+
+	QCOMPARE(GetRevisionState(Documents(), secondId), Revisions(1, 1, false));
+	QCOMPARE(GetRowStates(secondId), QStringList({QStringLiteral("Disabled")}));
 }
 
 

@@ -62,7 +62,8 @@ the revisions the changes were generated from, and the delegate refuses it if th
      the expected current revision, in the expected state (active or deleted), is deactivated. The unique indexes of the
      table (`DocumentTableIndexes`) refuse the row if another revision was written or activated in the meantime. The new
      row takes its `DocumentId` from the expected current revision after it was deactivated, so the `NOT NULL` column
-     `DocumentId` refuses the row if the document was deleted or restored in the meantime.
+     `DocumentId` refuses the row if the document was deleted or restored in the meantime. (A document that is already
+     deleted when the write starts is not found by the collection, and the write fails without a query.)
    - `CSqlDatabaseDocumentDelegateLegacyComp`: the document is switched to the new revision only if its `LastRevisionId`
      is still the expected revision. The new revision row takes its `DocumentId` from the switched document, so the
      `NOT NULL` column `DocumentId` refuses the row otherwise, also if the document was deleted.
