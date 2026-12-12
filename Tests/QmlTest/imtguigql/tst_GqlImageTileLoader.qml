@@ -134,7 +134,8 @@ TestCase {
 		tryVerify(function(){ return testShape.images.length === 1 && lutShape.images.length === 1 })
 
 		let request = GqlTestTransport.parseRequest(GqlTestTransport.requests()[0].body)
-		verify(request.params.input.lut === undefined)
+		// Without a lookup table: lut is missing or empty (the string of the SDL input object), the server takes both as none
+		verify(!request.params.input.lut)
 		compare(request.params.input.tiles.length, 1)
 
 		request = GqlTestTransport.parseRequest(GqlTestTransport.requests()[1].body)
