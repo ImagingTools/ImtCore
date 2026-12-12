@@ -264,6 +264,22 @@ Rectangle {
 		canvas.loadImage(source)
 	}
 
+	function unloadImage(source){
+		canvas.unloadImage(source)
+	}
+
+	function isImageLoaded(source){
+		return canvas.isImageLoaded(source)
+	}
+
+	function isImageLoading(source){
+		return canvas.isImageLoading(source)
+	}
+
+	function isImageError(source){
+		return canvas.isImageError(source)
+	}
+
 	Component{
 		id: layerComp;
 		GraphicsLayer{

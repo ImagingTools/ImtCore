@@ -15,7 +15,7 @@ type Painter {
 
 ## Union of all shape types that can be drawn on a canvas.
 ## The client must implement a rendering procedure for every member of this union.
-union GraphicsShape = Point2dShape | TextLabelShape | ImageShape | Rectangle2dShape | Polygon2dShape | Polyline2dShape | Line2dShape | CircleShape | AnnulusShape | AnnulusSegmentShape | ShapeGroup
+union GraphicsShape = Point2dShape | TextLabelShape | ImageShape | Rectangle2dShape | Polygon2dShape | Polyline2dShape | Line2dShape | CircleShape | AnnulusShape | AnnulusSegmentShape | TiledImageShape | ShapeGroup
 
 ## Attributes common to all shapes (all optional).
 ## The editing flags are named and act as in ACF iview (CInteractiveShapeBase, CRectControlledShapeBase,
@@ -108,5 +108,23 @@ type TextLabelShape {
 	fontName: String                   ## Font family name (e.g. "Arial")
 	fontSize: Float                    ## Font size in points
 	painter: Painter                   ## Fill colour = text colour; stroke = optional outline
+	attributes: ShapeAttributes        ## Common attributes (id, layer, calibration, editing flags)
+}
+
+## Source of a large image as a tile pyramid: level 0 is the original resolution, every further level is half as large.
+## The tiles are created by the server (window/LUT applied there); the client loads only the visible tiles.
+type TiledImageSource {
+	imageId: ID!
+	imageSize: Point2d!                ## Size of level 0 in pixels (x = width, y = height)
+	tileSize: Int!                     ## Edge length of a tile in pixels
+	levelCount: Int!                   ## Number of levels; 0 = computed from imageSize and tileSize
+	urlTemplate: String!               ## Tile URL with {imageId}, {level}, {x}, {y}, {window}
+	window: String                     ## Identifier of the window/LUT applied to the tiles
+}
+
+## Shape: a large image (e.g. 10000 x 10000 pixels) shown as a tile pyramid.
+type TiledImageShape {
+	rect: Rectangle2d!                 ## Position and size on the page; the image is stretched to it
+	source: TiledImageSource!
 	attributes: ShapeAttributes        ## Common attributes (id, layer, calibration, editing flags)
 }

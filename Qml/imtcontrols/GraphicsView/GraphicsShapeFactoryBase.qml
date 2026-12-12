@@ -13,6 +13,10 @@ QtObject {
 
 	property Component qmlShapeComp: null;
 
+	// The layer of the view for the shapes of this factory if the SDL item names none (ShapeAttributes.layer);
+	// empty: the layer given to the manager
+	property string layerId: ""
+
 	// Creates the QML shape for the SDL item, binds it to the item and adds it to the layer.
 	// The shape keeps the item in shapeModel: changes of the item are shown (updateQmlShape),
 	// changes made on the canvas are written back into the item (updateShapeModel).
@@ -95,6 +99,20 @@ QtObject {
 		return paintItem.m_color.m_color
 	}
 
+	// Whether the optional field of the SDL object is set: a field that was not set keeps the default value
+	// of its QML type (e.g. 0) and is listed as removed
+	function hasValue(sdlObject, propertyName){
+		if(sdlObject[propertyName] === undefined || sdlObject[propertyName] === null){
+			return false
+		}
+
+		if(sdlObject._internal && sdlObject._internal.containsInRemoved(propertyName)){
+			return false
+		}
+
+		return true
+	}
+
 	// The opacity (0..1) of a Pen or a Brush: alpha 0..255, 0 for NO_PEN and NO_BRUSH, defaultAlpha if it has none
 	function getAlpha(paintItem, defaultAlpha){
 		if(!paintItem){
@@ -105,7 +123,7 @@ QtObject {
 			return 0
 		}
 
-		if(paintItem.m_alpha === undefined || paintItem.m_alpha === null){
+		if(!hasValue(paintItem, "m_alpha")){
 			return 1
 		}
 

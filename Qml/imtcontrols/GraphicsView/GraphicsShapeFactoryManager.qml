@@ -20,6 +20,7 @@ QtObject {
 	property Component diskSegmentShapeComp: Component{DiskSegmentShape{}}
 	property Component circleShapeComp: Component{CircleShape{}}
 	property Component pointShapeComp: Component{PointShape{}}
+	property Component tiledImageShapeComp: Component{TiledImageShape{}}
 
 	property var factoryList: []
 
@@ -36,6 +37,7 @@ QtObject {
 		factoryList.push(annulusSegmentShapeSdlComp.createObject(factoryManager))
 		factoryList.push(circleShapeSdlComp.createObject(factoryManager))
 		factoryList.push(pointShapeSdlComp.createObject(factoryManager))
+		factoryList.push(tiledImageShapeSdlComp.createObject(factoryManager))
 	}
 
 	onSdlShapeModelChanged: {
@@ -92,15 +94,24 @@ QtObject {
 	}
 
 	// The layer of the shape: the one named in ShapeAttributes.layer (created in the view if necessary), else defaultLayer
-	function getShapeLayer(shapeItem, defaultLayer){
-		let attributes = shapeItem.m_attributes
-		if(!graphicsViewItem || !attributes || !attributes.m_layer){
+	// defaultLayerId: the layer if the item names none (GraphicsShapeFactoryBase.layerId), may be empty
+	function getShapeLayer(shapeItem, defaultLayer, defaultLayerId){
+		if(!graphicsViewItem){
 			return defaultLayer
 		}
 
-		let layer = graphicsViewItem.getLayer(attributes.m_layer)
+		let layerId = defaultLayerId
+		let attributes = shapeItem.m_attributes
+		if(attributes && attributes.m_layer){
+			layerId = attributes.m_layer
+		}
+		if(layerId === undefined || layerId === ""){
+			return defaultLayer
+		}
+
+		let layer = graphicsViewItem.getLayer(layerId)
 		if(!layer){
-			layer = graphicsViewItem.createLayer(attributes.m_layer)
+			layer = graphicsViewItem.createLayer(layerId)
 		}
 
 		return layer ? layer : defaultLayer
@@ -109,9 +120,8 @@ QtObject {
 	// originArg: optional offset of the shape (the summed origins of the ShapeGroup items the shape is in)
 	function createShape(shapeItem, layerArg, originArg) {
 		let sdlShapeType = shapeItem.__typename;
-		layerArg = getShapeLayer(shapeItem, layerArg)
 		if(sdlShapeType == "ShapeGroup"){
-			createShapeGroup(shapeItem, layerArg, originArg)
+			createShapeGroup(shapeItem, getShapeLayer(shapeItem, layerArg, ""), originArg)
 
 			return true
 		}
@@ -121,6 +131,7 @@ QtObject {
 			let factoryType = factory.typeName
 
 			if(sdlShapeType == factoryType){
+				layerArg = getShapeLayer(shapeItem, layerArg, factory.layerId)
 				let firstShapeIndex = layerArg.shapeModel.length
 				factory.createQmlShape(shapeItem, layerArg)
 				if(originArg !== undefined){
@@ -538,6 +549,28 @@ QtObject {
 
 			function updateShapeModel(pointObj, shapeItemArg) {
 				setPoint(shapeItemArg.m_point, pointObj.center)
+			}
+		}
+	}
+	property Component tiledImageShapeSdlComp: Component{
+		GraphicsShapeFactoryBase{
+			typeName: "TiledImageShape"
+			qmlShapeComp: factoryManager.tiledImageShapeComp
+			layerId: "background"
+
+			function updateQmlShape(imageObj, shapeItemArg) {
+				let source = shapeItemArg.m_source
+				let topLeft = getPoint(shapeItemArg.m_rect.m_topLeft)
+				let bottomRight = getPoint(shapeItemArg.m_rect.m_bottomRight)
+
+				imageObj.imageRect = Qt.rect(topLeft.x, topLeft.y, bottomRight.x - topLeft.x, bottomRight.y - topLeft.y)
+				imageObj.imageId = source.m_imageId
+				imageObj.imageWidth = source.m_imageSize.m_x
+				imageObj.imageHeight = source.m_imageSize.m_y
+				imageObj.tileSize = source.m_tileSize
+				imageObj.levelCount = source.m_levelCount
+				imageObj.urlTemplate = source.m_urlTemplate
+				imageObj.windowId = source.m_window ? source.m_window : ""
 			}
 		}
 	}

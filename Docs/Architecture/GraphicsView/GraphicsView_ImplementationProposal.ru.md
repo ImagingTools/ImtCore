@@ -426,7 +426,7 @@ GQL/SDL приложения (Representation-Controller); общего конт�
 - QML: `Tests/QmlTest/imtcontrols` — `tst_GraphicsShapeFactory.qml` (фаза 0: каждый тип объединения `GraphicsShape`
   создаёт фигуру с правильными значениями), далее `tst_ControlPoints.qml` (тикеры и ограничения каждой фигуры как в
   классе `iview`, например угол прямоугольника не переходит противоположную сторону), `tst_GraphicsShapeScreenTransform.qml` и
-  `tst_TiledImage.qml` (выбор уровня, видимые тайлы, лимит кэша).
+  `tst_TiledImageShape.qml` (выбор уровня, видимые тайлы, лимит кэша).
 - Веб: те же страницы Gallery (`Impl/ImtControlsGallery`, `GraphicsViewPage.qml`) под JQMLHost с тестовым изображением
   10000 × 10000; для холста образцом служит попиксельное сравнение из `Tools/JQML/v5/tests/web`.
 
