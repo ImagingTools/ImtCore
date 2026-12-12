@@ -23,6 +23,7 @@ public:
 	I_BEGIN_COMPONENT(CProductCollectionControllerComp);
 		I_ASSIGN(m_licenseCollectionCompPtr, "LicenseCollection", "License collection", true, "LicenseCollection");
 		I_ASSIGN(m_featureCollectionCompPtr, "FeatureCollection", "Feature collection", true, "FeatureCollection");
+		I_ASSIGN_MULTI_0(m_importFeaturePermissionsAttrPtr, "ImportFeaturePermissions", "Permissions required when an import writes to the feature catalog", false);
 		I_ASSIGN(m_productInfoFactCompPtr, "ProductFactory", "Factory used for creation of the new product instance", true, "ProductFactory");
 	I_END_COMPONENT;
 
@@ -70,6 +71,13 @@ protected:
 	virtual bool PrepareImportedObject(const imtgql::CGqlRequest& gqlRequest, istd::IChangeable& object, QString& errorMessage) const override;
 
 private:
+	bool BuildImportPreview(
+				const imtgql::CGqlRequest& gqlRequest,
+				const QByteArray& objectId,
+				istd::IChangeable& object,
+				QList<sdl::V1_0::imtbase::CImportPreviewChange>& featureChanges,
+				QString& errorMessage) const;
+
 	virtual QString GetExportFileName(const QByteArray& objectId) const override;
 
 private:
@@ -77,7 +85,7 @@ private:
 		Put the features of the imported product into the feature catalog of the tenant: new features are added to the
 		tenant, a feature already in its catalog is replaced by the imported version.
 	*/
-	void WriteImportedFeatures(const QByteArray& objectId, const ::imtgql::CGqlRequest& gqlRequest) const;
+	bool WriteImportedFeatures(const QByteArray& objectId, const ::imtgql::CGqlRequest& gqlRequest) const;
 
 	/**
 		Map the public uuids of features to their keys in the feature catalog of the tenant of the request: the key of
@@ -99,7 +107,8 @@ private:
 				const imtbase::IObjectCollection& collection,
 				const QByteArrayList& objectIds,
 				const ::imtgql::CGqlRequest* tenantRequestPtr,
-				QByteArrayList& selectedIds) const;
+				QByteArrayList& selectedIds,
+				bool ownedOnly = false) const;
 
 	bool FillObjectFromRepresentation(
 				const sdl::V1_0::imtlic::CProductData& representation,
@@ -109,6 +118,7 @@ private:
 protected:
 	I_REF(imtbase::IObjectCollection, m_licenseCollectionCompPtr);
 	I_REF(imtbase::IObjectCollection, m_featureCollectionCompPtr);
+	I_MULTIATTR(QByteArray, m_importFeaturePermissionsAttrPtr);
 	I_FACT(imtlic::IProductInfo, m_productInfoFactCompPtr);
 };
 

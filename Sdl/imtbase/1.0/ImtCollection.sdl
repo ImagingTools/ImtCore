@@ -182,11 +182,20 @@ input ImportObjectInput {
 	description: String
 	fileData: ID!
 	mimeType: String
+	preview: Boolean
+	expectedPreview: String
+}
+
+type ImportPreviewChange {
+	name: String
+	replacesExisting: Boolean
 }
 
 type ImportObjectPayload {
 	objectId: ID!
 	success: Boolean
+	previewToken: String
+	previewChanges: [ImportPreviewChange]
 }
 
 input GetObjectTypeIdInput {

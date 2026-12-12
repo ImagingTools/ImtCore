@@ -2,12 +2,24 @@ import QtQuick 2.12
 import Acf 1.0
 import com.imtcore.imtqml 1.0
 import imtcontrols 1.0
+import imtgui 1.0
+import imtdocgui 1.0
 import imtguigql 1.0
 import imtauthProfileSdl 1.0
 
 Item {
 	id: userPanel;
 	
+	function switchOrganization(tenantId) {
+		if (tenantId === AuthorizationController.currentTenantId)
+			return
+		if (!AuthorizationController.canSwitchTenantImplicitly(MainDocumentService.dirtyDocumentsExists())) {
+			PopupManager.addWarningMessage(qsTr("Save or close your edited documents before switching organizations."), true)
+			return
+		}
+		AuthorizationController.selectTenant(tenantId)
+	}
+
 	property string permissionPath: ""
 	// Only the rail row is as wide as the navigation panel; in the classic top
 	// panel the row keeps its legacy button-sized geometry.
@@ -1100,7 +1112,7 @@ Item {
 				}
 				else if (commandId == "NoOrganization"){
 					if (AuthorizationController.currentTenantId !== "") {
-						AuthorizationController.selectTenant("");
+						userPanel.switchOrganization("");
 					}
 				}
 				else if (commandId == "Profile"){
@@ -1116,7 +1128,7 @@ Item {
 				else if (commandId.indexOf("Organization:") === 0) {
 					var tenantId = commandId.substring("Organization:".length);
 					if (tenantId !== "" && tenantId !== AuthorizationController.currentTenantId) {
-						AuthorizationController.selectTenant(tenantId);
+						userPanel.switchOrganization(tenantId);
 					}
 				}
 			}

@@ -8,20 +8,8 @@ TableCellDelegateBase {
 
 	property alias cellText: tableCellText
 
-	property string fullText: ""
-	property string shortText: ""
-
 	onReused: {
-		let value = delegateContainer.getValue()
-		delegateContainer.fullText = Functions.dateTimeText(value)
-		delegateContainer.shortText = Functions.dateText(value)
-		delegateContainer.updateText()
-	}
-
-	// A narrow column shows the whole date rather than the date and a cut time; the width is estimated, a cell is not measured
-	function updateText(){
-		let fullWidth = delegateContainer.fullText.length * tableCellText.font.pixelSize * 0.6
-		delegateContainer.cellText.text = fullWidth > tableCellText.width && delegateContainer.shortText !== "" ? delegateContainer.shortText : delegateContainer.fullText
+		tableCellText.text = Functions.dateTimeText(delegateContainer.getValue())
 	}
 
 	TableCellText {
@@ -35,8 +23,18 @@ TableCellDelegateBase {
 		rowDelegate: delegateContainer ? delegateContainer.rowDelegate : null;
 		columnIndex: delegateContainer ? delegateContainer.columnIndex : -1
 
-		onWidthChanged: {
-			delegateContainer.updateText()
-		}
+		elide: Text.ElideMiddle
+	}
+
+	TooltipArea {
+		text: tableCellText.text
+		mouseArea: hoverArea
+	}
+
+	MouseArea {
+		id: hoverArea
+		anchors.fill: parent
+		acceptedButtons: Qt.NoButton
+		enabled: tableCellText.text !== "" && tableCellText.implicitWidth > tableCellText.width
 	}
 }

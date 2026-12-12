@@ -144,6 +144,42 @@ TestCase {
 		return model
 	}
 
+	function test_saveWaitsForEveryPendingRepresentationUpdate(){
+		let service = openDocument(true)
+		let controller = controllerOf(service)
+		controller.waitForUpdatesBeforeSave = true
+
+		controller.updateDocumentFromRepresentation()
+		service.closeDocument("doc", false)
+		compare(controller.updateCount, 2, "Save on close also commits the current form")
+		compare(service.calls, [])
+		controller.documentUpdated("another-document")
+		compare(service.calls, [])
+		controller.documentUpdated("doc")
+		compare(service.calls, [], "The first answer must not release the second write")
+		controller.documentUpdated("doc")
+		compare(service.calls, [["save", "doc"]])
+	}
+
+	function test_failedRepresentationDoesNotSaveOrCloseDocument(){
+		let service = openDocument(true)
+		let controller = controllerOf(service)
+		controller.waitForUpdatesBeforeSave = true
+		let failure = createTemporaryObject(spyComp, testCase, {"target": service, "signalName": "saveDocumentFailed"})
+
+		service.closeDocument("doc", false)
+		controller.updateDocumentFailed("doc", "Validation failed")
+		compare(failure.count, 1)
+		compare(service.calls, [])
+		verify(service.documentIsOpened("doc"))
+		controller.documentUpdated("doc")
+		compare(service.calls, [], "A late answer cannot reschedule a cancelled save")
+
+		service.closeDocument("doc", false)
+		controller.documentUpdated("doc")
+		compare(service.calls, [["save", "doc"]], "A new valid update can be saved")
+	}
+
 	function test_documentChangedCarriesRequestAndChangeIds(){
 		let service = createTemporaryObject(serviceComp, testCase)
 		let changedSpy = createTemporaryObject(spyComp, testCase, {"target": service, "signalName": "documentManagerChanged"})

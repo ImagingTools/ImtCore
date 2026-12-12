@@ -347,7 +347,9 @@ Item {
 						root.elementsDuplicated()
 					}
 					else{
-						root.elementsDuplicateFailed("")
+						const message = qsTr("Not all items were copied. Some copies may already exist. Check the list before trying again.")
+						PopupManager.addErrorMessage(message, true)
+						root.elementsDuplicateFailed(message)
 					}
 				}
 			}

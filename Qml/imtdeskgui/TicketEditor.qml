@@ -1284,9 +1284,29 @@ DocumentViewBase {
 								ticketId: (ticketEditor.ticketData && !ticketEditor.isNewIssue) ? String(ticketEditor.ticketData.m_id || "") : ""
 								canAddResult: ticketEditor.canEdit
 								onResultAdded: {
-									if (workflowStatus !== "") {
-										// Keep the open document in sync, so its next save does not revert the status.
-										editWorkflowStatusCB.currentIndex = ticketEditor.findComboIndex(editWorkflowStatusCB, workflowStatus, editWorkflowStatusCB.currentIndex)
+									if (!ticketEditor.ticketData){
+										return
+									}
+
+									// The mutation already saved these fields. Update only those fields, without
+									// saving the document again or replacing any unsaved edits from this editor.
+									ticketEditor.setBlockingUpdateModel(true)
+									try {
+										if (workflowStatus !== ""){
+											ticketEditor.ticketData.m_workflowStatus = workflowStatus
+											editWorkflowStatusCB.currentIndex = ticketEditor.findComboIndex(editWorkflowStatusCB, workflowStatus, editWorkflowStatusCB.currentIndex)
+										}
+										if (ticketStatus !== ""){
+											ticketEditor.ticketData.m_status = ticketStatus
+											editStatusCB.currentIndex = ticketEditor.findComboIndex(editStatusCB, ticketStatus, editStatusCB.currentIndex)
+										}
+										if (stateReason !== ""){
+											ticketEditor.ticketData.m_stateReason = stateReason
+											editStateReasonCB.currentIndex = ticketEditor.findComboIndex(editStateReasonCB, stateReason, editStateReasonCB.currentIndex)
+										}
+									}
+									finally {
+										ticketEditor.setBlockingUpdateModel(false)
 									}
 								}
 							}

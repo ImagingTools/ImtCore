@@ -51,6 +51,7 @@ ViewBase {
 	property string __currentId: contractView.contractId
 	property bool __busy: false
 	property int __loadGeneration: 0
+	property bool __resyncAfterReconnect: false
 
 	// The working copy differs from the contract it was filled from
 	property bool isDirty: false
@@ -463,6 +464,7 @@ ViewBase {
 	function __load() {
 		if (!contractView.contractsApiClient || contractView.isNew)
 			return
+		reloadTimer.interval = 50
 		reloadTimer.restart()
 	}
 
@@ -472,7 +474,18 @@ ViewBase {
 		repeat: false
 
 		onTriggered: {
-			if (!contractView.contractsApiClient || contractView.isNew || contractView.isBusy)
+			if (!contractView.contractsApiClient || contractView.isNew)
+				return
+			if (contractView.__resyncAfterReconnect){
+				if (!contractView.visible)
+					return
+				const isFollowUp = interval !== 50
+				interval = isFollowUp ? 15000 : 1000
+				start()
+				if (isFollowUp && contractView.isDirty)
+					return
+			}
+			if (contractView.isBusy)
 				return
 			if (contractView.__changeNoticePending) {
 				contractView.__changeNoticePending = false
@@ -999,12 +1012,20 @@ ViewBase {
 	property int __attachmentGeneration: 0
 	property var __attachmentExportDialog: null
 
-	onAttachmentScopeKeyChanged: contractView.__invalidateAttachmentDownload()
-	onContractsApiClientChanged: contractView.__invalidateAttachmentDownload()
+	onAttachmentScopeKeyChanged: {
+		contractView.__invalidateAttachmentDownload()
+		contractView.__resyncAfterReconnect = false
+	}
+	onContractsApiClientChanged: {
+		contractView.__invalidateAttachmentDownload()
+		contractView.__resyncAfterReconnect = false
+	}
 	onStateManagerChanged: contractView.__invalidateAttachmentDownload()
 	onVisibleChanged: {
 		if (!contractView.visible)
 			contractView.__invalidateAttachmentDownload()
+		else if (contractView.__resyncAfterReconnect)
+			contractView.__load()
 	}
 
 	Connections {
@@ -1233,9 +1254,15 @@ ViewBase {
 		}
 
 		function onContractNotified(contractId, tenantId, sourceUserId, sourceUserName) {
-			if (contractView.__busy || contractView.isNew || (contractId !== "" && contractId !== contractView.__currentId)
+			if (contractView.isNew || (contractId !== "" && contractId !== contractView.__currentId)
 					|| (tenantId !== "" && tenantId !== contractView.tenantId))
 				return
+			contractView.__resyncAfterReconnect = contractId === ""
+			if (contractView.__busy){
+				if (contractView.__resyncAfterReconnect && contractView.visible)
+					contractView.__load()
+				return
+			}
 			// Another user changed it: the user is told who
 			if (sourceUserId !== "" && sourceUserId !== AuthorizationController.getUserId()) {
 				contractView.lastChangedBy = sourceUserName !== "" ? sourceUserName : qsTr("Another user")

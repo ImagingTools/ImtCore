@@ -265,6 +265,19 @@ DocumentServiceBase {
 	function saveDocument(documentId, documentName){
 		startSaveDocument(documentId)
 
+		let index = getDocumentIndexByDocumentId(documentId)
+		let decorator = index >= 0 ? __internal.openedDocuments[index].documentDecorator : null
+		if (decorator){
+			decorator.saveAfterUpdates(function(){
+				root.sendSaveDocument(documentId, documentName)
+			})
+		}
+		else{
+			sendSaveDocument(documentId, documentName)
+		}
+	}
+
+	function sendSaveDocument(documentId, documentName){
 		if (saveDocumentOverride){
 			saveDocumentOverride(documentId, documentName)
 			return

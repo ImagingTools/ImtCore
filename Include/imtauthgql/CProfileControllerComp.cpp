@@ -44,11 +44,12 @@ sdl::V1_0::imtauth::CProfileData CProfileControllerComp::OnGetProfile(
 	}
 
 	sdl::V1_0::imtauth::GetProfileRequestArguments arguments = getProfileRequest.GetRequestedArguments();
-
-	QByteArray objectId;
-	if (arguments.input->id){
-		objectId = *arguments.input->id;
+	if (!arguments.input.has_value() || !arguments.input->id || arguments.input->id->isEmpty()){
+		errorMessage = QStringLiteral("Profile user id is required");
+		return profileData;
 	}
+
+	const QByteArray objectId = *arguments.input->id;
 
 	QByteArray productId;
 	if (arguments.input->productId){
@@ -193,11 +194,12 @@ sdl::V1_0::imtauth::CGetUserOrganizationsPayload CProfileControllerComp::OnGetUs
 {
 	sdl::V1_0::imtauth::CGetUserOrganizationsPayload response;
 	sdl::V1_0::imtauth::GetUserOrganizationsRequestArguments arguments = getUserOrganizationsRequest.GetRequestedArguments();
-
-	QByteArray userId;
-	if (arguments.input->id){
-		userId = *arguments.input->id;
+	if (!arguments.input.has_value() || !arguments.input->id || arguments.input->id->isEmpty()){
+		errorMessage = QStringLiteral("Profile user id is required");
+		return response;
 	}
+
+	const QByteArray userId = *arguments.input->id;
 
 	// The organizations of a user are his own business
 	const imtgql::IGqlContext* requestContextPtr = gqlRequest.GetRequestContext();
@@ -209,9 +211,7 @@ sdl::V1_0::imtauth::CGetUserOrganizationsPayload CProfileControllerComp::OnGetUs
 		return response;
 	}
 
-	if (!userId.isEmpty()){
-		response.organizations = CreateOrganizationList(userId, imtgql::GetRequestProductId(gqlRequest));
-	}
+	response.organizations = CreateOrganizationList(userId, imtgql::GetRequestProductId(gqlRequest));
 
 	return response;
 }
@@ -335,10 +335,11 @@ sdl::V1_0::imtauth::CSetProfileResponse CProfileControllerComp::OnSetProfile(
 	}
 
 	sdl::V1_0::imtauth::SetProfileRequestArguments arguments = setProfileRequest.GetRequestedArguments();
-	QByteArray id;
-	if (arguments.input->id){
-		id = *arguments.input->id;
+	if (!arguments.input.has_value() || !arguments.input->id || arguments.input->id->isEmpty()){
+		errorMessage = QStringLiteral("Profile user id is required");
+		return sdl::V1_0::imtauth::CSetProfileResponse();
 	}
+	const QByteArray id = *arguments.input->id;
 
 	// Only the superuser may change another user's profile.
 	const imtgql::IGqlContext* requestContextPtr = gqlRequest.GetRequestContext();
