@@ -149,16 +149,14 @@ void CBitmapTileGeneratorTest::testColor()
 	QCOMPARE(tile.format(), QImage::Format_ARGB32);
 	QCOMPARE(tile.pixel(0, 0), qRgba(0x11, 0x22, 0x33, 0xff));
 
-	iimg::CGeneralBitmap bitmap24;
-	QVERIFY(bitmap24.CreateBitmap(iimg::IBitmap::PF_RGB24, istd::CIndex2d(1, 1)));
-	quint8* pixelPtr = static_cast<quint8*>(bitmap24.GetLinePtr(0));
-	pixelPtr[0] = 0x44;
-	pixelPtr[1] = 0x55;
-	pixelPtr[2] = 0x66;
+	// RGBA keeps the alpha
+	iimg::CGeneralBitmap bitmapRgba;
+	QVERIFY(bitmapRgba.CreateBitmap(iimg::IBitmap::PF_RGBA, istd::CIndex2d(1, 1)));
+	static_cast<quint32*>(bitmapRgba.GetLinePtr(0))[0] = 0x80445566u;
 
-	generator.SetBitmap(&bitmap24);
+	generator.SetBitmap(&bitmapRgba);
 	tile = generator.GetTile(0, 0, 0);
-	QCOMPARE(tile.pixel(0, 0), qRgb(0x44, 0x55, 0x66));
+	QCOMPARE(tile.pixel(0, 0), qRgba(0x44, 0x55, 0x66, 0x80));
 }
 
 

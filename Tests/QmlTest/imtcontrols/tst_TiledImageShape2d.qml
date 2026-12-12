@@ -6,7 +6,7 @@ import imt2dPaintSystemSdl 1.0
 TestCase {
 	id: testCase
 
-	name: "TiledImageShape"
+	name: "TiledImageShape2d"
 
 	// A view of 512 x 512 pixels whose canvas loads images only when the test says so
 	Item {
@@ -52,7 +52,7 @@ TestCase {
 		}
 	}
 
-	TiledImageShape {
+	TiledImageShape2d {
 		id: testShape
 
 		viewItem: testViewItem

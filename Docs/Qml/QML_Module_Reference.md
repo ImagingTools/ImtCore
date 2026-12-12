@@ -289,7 +289,7 @@ Canvas-basierte 2D-Zeichnung mit Transformations-Matrix.
 | `RectangleShape` | Rechteck |
 | `CircleShape` | Kreis |
 | `PointShape` | Punkt (feste Bildschirmgröße) |
-| `TiledImageShape` | Großes Bild als Kachelpyramide (nur sichtbare Kacheln der passenden Stufe) |
+| `TiledImageShape2d` | Großes Bild als Kachelpyramide (nur sichtbare Kacheln der passenden Stufe) |
 | `PolygonShape` | Polygon |
 | `PolyLineShape` | Polylinie |
 | `GradientPolyLineShape` | Polylinie mit Gradient |

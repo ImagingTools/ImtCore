@@ -363,7 +363,7 @@ type TiledImageSource {
 }
 ```
 
-- **QML:** `TiledImageShape` в слое `background`: выбирает уровень по масштабу (пиксель тайла ≈ пиксель экрана),
+- **QML:** `TiledImageShape2d` (фигура для SDL-типа `TiledImageShape`) в слое `background`: выбирает уровень по масштабу (пиксель тайла ≈ пиксель экрана),
   вычисляет видимые тайлы из `ScreenTransform`, загружает недостающие (`Canvas.loadImage`), до загрузки показывает
   растянутый более грубый уровень и освобождает тайлы сверх лимита кэша (`Canvas.unloadImage`). За одну перерисовку
   рисуется лишь несколько десятков тайлов независимо от размера изображения.
@@ -408,7 +408,7 @@ type TiledImageSource {
 |---|---|---|
 | 0 | Исправлены ошибки из 2.1 (кроме тикеров `RectangleShape`/`BoundingBox`, это фаза 4); фабрики для всех членов `GraphicsShape`, включая `Point2dShape` (новая `PointShape`), `AnnulusSegmentShape` и `ShapeGroup`; предупреждение для неизвестного типа | `Qml/imtcontrols/GraphicsView`, `Tests/QmlTest/imtcontrols/tst_GraphicsShapeFactory.qml` |
 | 1 | Двусторонняя привязка (3.3.1); кэш экранного преобразования (3.3.3); `ShapeAttributes` в SDL и выбор слоя; `imt2d::CGeometryConverters` (`i2d` ↔ `Geometry.sdl`) с тестами; `Include/imtqml2d` удалён | `Qml/imtcontrols/GraphicsView`, `Sdl/imt2d/1.0/PaintSystem.sdl`, `Include/imt2d`, `Tests/QmlTest/imtcontrols/tst_GraphicsShapeScreenTransform.qml` |
-| 2 (частично) | SDL `TiledImageSource`/`TiledImageShape`; QML `TiledImageShape` (выбор уровня, только видимые тайлы, более грубый уровень до загрузки, лимит кэша, перезагрузка при смене окна); `imt2d::CBitmapTileGenerator` (пирамида из `iimg::IBitmap`, окно для 16/32 бит и float) и `imt2d::CBitmapTileService` (адресация как в `urlTemplate`, заполнение `TiledImageSource`); `imtqml::CBitmapTileImageProvider` (`image://tiles/...`) | `Qml/imtcontrols/GraphicsView/TiledImageShape.qml`, `Include/imt2d`, `Include/imtqml`, `Tests/QmlTest/imtcontrols/tst_TiledImageShape.qml` |
+| 2 (частично) | SDL `TiledImageSource`/`TiledImageShape`; QML `TiledImageShape2d` (выбор уровня, только видимые тайлы, более грубый уровень до загрузки, лимит кэша, перезагрузка при смене окна); `imt2d::CBitmapTileGenerator` (пирамида из `iimg::IBitmap`, окно для 16/32 бит и float) и `imt2d::CBitmapTileService` (адресация как в `urlTemplate`, заполнение `TiledImageSource`); `imtqml::CBitmapTileImageProvider` (`image://tiles/...`) | `Qml/imtcontrols/GraphicsView/TiledImageShape2d.qml`, `Include/imt2d`, `Include/imtqml`, `Tests/QmlTest/imtcontrols/tst_TiledImageShape.qml` |
 
 Не входит в фазу 1 и остаётся за приложением: передача изменённой `GraphicsModel` на сервер идёт по существующему пути
 GQL/SDL приложения (Representation-Controller); общего контроллера для `GraphicsModel` в ImtCore пока нет. Флаги
@@ -431,7 +431,7 @@ GQL/SDL приложения (Representation-Controller); общего конт�
 - QML: `Tests/QmlTest/imtcontrols` — `tst_GraphicsShapeFactory.qml` (фаза 0: каждый тип объединения `GraphicsShape`
   создаёт фигуру с правильными значениями), далее `tst_ControlPoints.qml` (тикеры и ограничения каждой фигуры как в
   классе `iview`, например угол прямоугольника не переходит противоположную сторону), `tst_GraphicsShapeScreenTransform.qml` и
-  `tst_TiledImageShape.qml` (выбор уровня, видимые тайлы, лимит кэша).
+  `tst_TiledImageShape2d.qml` (выбор уровня, видимые тайлы, лимит кэша).
 - Веб: те же страницы Gallery (`Impl/ImtControlsGallery`, `GraphicsViewPage.qml`) под JQMLHost с тестовым изображением
   10000 × 10000; для холста образцом служит попиксельное сравнение из `Tools/JQML/v5/tests/web`.
 

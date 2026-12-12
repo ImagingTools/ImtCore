@@ -239,7 +239,7 @@ PolygonShape 1.0 ./GraphicsView/PolygonShape.qml
 RectangleShape 1.0 ./GraphicsView/RectangleShape.qml
 CircleShape 1.0 ./GraphicsView/CircleShape.qml
 PointShape 1.0 ./GraphicsView/PointShape.qml
-TiledImageShape 1.0 ./GraphicsView/TiledImageShape.qml
+TiledImageShape2d 1.0 ./GraphicsView/TiledImageShape2d.qml
 PolyLineShape 1.0 ./GraphicsView/PolyLineShape.qml
 GradientPolyLineShape 1.0 ./GraphicsView/GradientPolyLineShape.qml
 ArcShape 1.0 ./GraphicsView/ArcShape.qml

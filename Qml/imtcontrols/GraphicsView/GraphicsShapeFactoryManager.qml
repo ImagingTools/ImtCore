@@ -20,7 +20,7 @@ QtObject {
 	property Component diskSegmentShapeComp: Component{DiskSegmentShape{}}
 	property Component circleShapeComp: Component{CircleShape{}}
 	property Component pointShapeComp: Component{PointShape{}}
-	property Component tiledImageShapeComp: Component{TiledImageShape{}}
+	property Component tiledImageShapeComp: Component{TiledImageShape2d{}}
 
 	property var factoryList: []
 
