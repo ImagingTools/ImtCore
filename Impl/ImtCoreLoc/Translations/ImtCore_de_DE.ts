@@ -20721,6 +20721,179 @@ Fehler: 0</translation>
     </message>
 </context>
 <context>
+    <name>SupportAssistant</name>
+    <message>
+        <location filename="../../../Qml/imtdeskgui/SupportAssistant.qml" line="+144"/>
+        <source>This application</source>
+        <translation>Diese Anwendung</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Page: %1</source>
+        <translation>Seite: %1</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>on page %1</source>
+        <translation>auf Seite %1</translation>
+    </message>
+    <message>
+        <location line="+47"/>
+        <source>Thank you! This is what support will get. Check it and press &quot;Send to support&quot;.</source>
+        <translation>Danke! Das erhält der Support. Prüfen Sie es und klicken Sie auf „An den Support senden“.</translation>
+    </message>
+    <message>
+        <location line="+46"/>
+        <source>Page</source>
+        <translation>Seite</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Link</source>
+        <translation>Link</translation>
+    </message>
+    <message>
+        <location line="+33"/>
+        <source>Done! Your request #%1 is with support now. You will be notified when it is answered.</source>
+        <translation>Fertig! Ihre Anfrage #%1 ist beim Support. Sie werden benachrichtigt, sobald sie beantwortet wird.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Done! Your request is with support now. You will be notified when it is answered.</source>
+        <translation>Fertig! Ihre Anfrage ist beim Support. Sie werden benachrichtigt, sobald sie beantwortet wird.</translation>
+    </message>
+    <message>
+        <location line="+114"/>
+        <source>Something wrong? Ask support</source>
+        <translation>Etwas stimmt nicht? Fragen Sie den Support</translation>
+    </message>
+    <message>
+        <location line="+137"/>
+        <source>Support</source>
+        <translation>Support</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Tell us what went wrong</source>
+        <translation>Sagen Sie uns, was schiefgelaufen ist</translation>
+    </message>
+    <message>
+        <location line="+79"/>
+        <source>Hi! Describe the problem in your own words, the way you would tell a colleague.</source>
+        <translation>Hallo! Beschreiben Sie das Problem mit Ihren eigenen Worten – so, wie Sie es einem Kollegen erzählen würden.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>I will attach what you are looking at, so support sees exactly where it happened.</source>
+        <translation>Ich hänge an, was Sie gerade sehen, damit der Support genau weiß, wo es passiert ist.</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Something does not work</source>
+        <translation>Etwas funktioniert nicht</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>When I </source>
+        <translation>Wenn ich </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>How can I </source>
+        <translation>Wie kann ich </translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>I have a question</source>
+        <translation>Ich habe eine Frage</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>I have an idea</source>
+        <translation>Ich habe eine Idee</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>It would help if </source>
+        <translation>Es wäre hilfreich, wenn </translation>
+    </message>
+    <message>
+        <location line="+80"/>
+        <source>Your request to support</source>
+        <translation>Ihre Anfrage an den Support</translation>
+    </message>
+    <message>
+        <location line="+49"/>
+        <source>Problem</source>
+        <translation>Problem</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Question</source>
+        <translation>Frage</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Idea</source>
+        <translation>Idee</translation>
+    </message>
+    <message>
+        <location line="+44"/>
+        <source>The request could not be sent. Check the connection and try again.</source>
+        <translation>Die Anfrage konnte nicht gesendet werden. Prüfen Sie die Verbindung und versuchen Sie es erneut.</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Sending…</source>
+        <translation>Wird gesendet…</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Send to support</source>
+        <translation>An den Support senden</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Try again</source>
+        <translation>Erneut versuchen</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Change text</source>
+        <translation>Text ändern</translation>
+    </message>
+    <message>
+        <location line="+56"/>
+        <source>Request #%1 created</source>
+        <translation>Anfrage #%1 erstellt</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Request created</source>
+        <translation>Anfrage erstellt</translation>
+    </message>
+    <message>
+        <location line="+26"/>
+        <source>Open ticket</source>
+        <translation>Ticket öffnen</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>New request</source>
+        <translation>Neue Anfrage</translation>
+    </message>
+    <message>
+        <location line="+107"/>
+        <source>Describe the problem…</source>
+        <translation>Beschreiben Sie das Problem…</translation>
+    </message>
+    <message>
+        <location line="+81"/>
+        <source>Enter to send · Shift+Enter for a new line</source>
+        <translation>Enter zum Senden · Umschalt+Enter für eine neue Zeile</translation>
+    </message>
+</context>
+<context>
     <name>TDocumentWorkspaceGuiCompBase</name>
     <message>
         <location filename="../../../Include/imtgui/TDocumentWorkspaceGuiCompBase.h" line="+125"/>
