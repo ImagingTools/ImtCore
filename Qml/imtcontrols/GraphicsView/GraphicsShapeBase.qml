@@ -116,10 +116,17 @@ QtObject {
 			return
 		}
 
+		// Inside a transaction of the caller the changes are reported with it
+		let isOwnTransaction = !shapeModel._internal.isTransaction
+
 		isModelUpdating = true
-		shapeModel.beginChanges()
+		if(isOwnTransaction){
+			shapeModel.beginChanges()
+		}
 		shapeFactory.updateShapeModel(shapeBase, shapeModel)
-		shapeModel.endChanges()
+		if(isOwnTransaction){
+			shapeModel.endChanges()
+		}
 		isModelUpdating = false
 	}
 
