@@ -11,7 +11,11 @@ QtObject {
 	property Item viewItem: null;
 	property var layer;
 
-	property bool hasCalibration: false
+	// Calibration of the model (GraphicsCalibration2d, ShapeAttributes.calibrationId): the points are logical coordinates,
+	// drawn at calibration.getPositionAt() as in iview::CShapeBase (STM_SHAPE)
+	property var calibration: null
+	property string calibrationId: "" // ID of the calibration in the GraphicsModel
+	property bool hasCalibration: calibration ? true : false
 	property bool isTouched: false;
 	property bool isSelected: false;
 	property bool canSelect: false;
@@ -220,11 +224,18 @@ QtObject {
 		return logPosition
 	}
 
+	// Logical position -> view position; where the calibration is not defined the position itself (as in ACF)
 	function getCalibratedPosition(position){
-		return position;
+		let result = calibration ? calibration.getPositionAt(position) : null
+
+		return result ? result : position
 	}
+
+	// View position -> logical position; where the calibration is not defined the position itself (as in ACF)
 	function getReverseCalibratedPosition(position){
-		return position;
+		let result = calibration ? calibration.getInvPositionAt(position) : null
+
+		return result ? result : position
 	}
 
 	function findNodeIndex(position){

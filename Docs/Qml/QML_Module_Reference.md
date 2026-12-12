@@ -285,11 +285,13 @@ Canvas-basierte 2D-Zeichnung mit Transformations-Matrix.
 | `MultiGraph2d` | Mehrfach-2D-Graph |
 | `CanvasMatrix` | Canvas-Transformationsmatrix |
 | `Matrix3x3` | 3x3-Matrix |
+| `GraphicsCalibration2d` | Kalibrierung wie AcfSln `icalib` (affin, perspektivisch, Objektiv, LUT-Gitter, Kette): `getPositionAt`/`getInvPositionAt` |
 | **Formen** | |
 | `RectangleShape` | Rechteck |
 | `CircleShape` | Kreis |
 | `PointShape` | Punkt (feste Bildschirmgröße) |
 | `TiledImageShape2d` | Großes Bild als Kachelpyramide (nur sichtbare Kacheln der passenden Stufe) |
+| `CalibrationGridShape` | Gitter der Anzeige-Kalibrierung in logischen Einheiten (wie `icalibgui::CGeneralCalibrationShape`) |
 | `PolygonShape` | Polygon |
 | `PolyLineShape` | Polylinie |
 | `GradientPolyLineShape` | Polylinie mit Gradient |
@@ -479,6 +481,7 @@ GraphQL-basierte Datenanbindung und Server-Kommunikation.
 | `GqlRequest` | Basis GraphQL-Request |
 | `GqlRequestSender` | GraphQL-Request-Sender |
 | `GqlSdlRequestSender` | SDL-basierter Request-Sender |
+| `GqlImageTileLoader` | Lädt die Kacheln von `TiledImageShape2d` über die GraphQL-Abfrage `GetImageTiles` |
 | `GqlRequestDocumentDataController` | Request für Document-Daten |
 | `XmlHttpRequestProxy` | XHR-Proxy für Web |
 | **Document-Controller** | |

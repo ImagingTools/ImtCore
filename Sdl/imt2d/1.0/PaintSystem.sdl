@@ -6,6 +6,7 @@ schema {
 import {
 	"Geometry.sdl"
 	"PaintPrimitives.sdl"
+	"Calibration.sdl"
 }
 
 type Painter {
@@ -40,6 +41,8 @@ type ShapeGroup{
 
 type GraphicsModel{
 	shapes: [GraphicsShape]!
+	calibrations: [Calibration2d]          ## Calibrations referenced by ShapeAttributes.calibrationId
+	displayCalibrationId: ID               ## Calibration of the view (iview::CCalibratedViewBase::SetDisplayCalibration)
 }
 
 type Point2dShape {

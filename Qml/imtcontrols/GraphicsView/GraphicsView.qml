@@ -22,6 +22,23 @@ Rectangle {
 	}
 	property var sdlShapeModel: null
 
+	// The SDL GraphicsModel: its shapes (sdlShapeModel), calibrations and display calibration
+	property var sdlGraphicsModel: null
+
+	onSdlGraphicsModelChanged: {
+		let model = sdlGraphicsModel
+		shapeFactoryManger.sdlCalibrationModel = model && model.m_calibrations ? model.m_calibrations : null
+		shapeFactoryManger.displayCalibrationId = model && model.m_displayCalibrationId ? model.m_displayCalibrationId : ""
+		sdlShapeModel = model ? model.m_shapes : null
+	}
+
+	// Calibration of the view (GraphicsCalibration2d, iview::CCalibratedViewBase::SetDisplayCalibration): the calibration
+	// grid in the layer "calibration" and getCalibratedLogPosition() use it
+	property var displayCalibration: null
+	property bool isCalibrationGridVisible: true // iview::IVisualCalibrationInfo::IsGridVisible
+	property real minGridDistance: 10 // iview::IVisualCalibrationInfo::GetMinGridDistance, screen pixels
+	property var calibrationGridShape: null
+
 
 	property alias selectedIndex: canvas.selectedIndex;
 
@@ -160,6 +177,10 @@ Rectangle {
 		layerTools.canApplyViewTransform = false;
 		layerModel.push(layerTools);
 
+		if(displayCalibration){
+			updateCalibrationGrid()
+		}
+
 	}
 
 	onScaleCoeffChanged: {
@@ -258,6 +279,77 @@ Rectangle {
 	}
 	function getToolsLayer(){
 		return getLayer("tools");
+	}
+
+	// The layer of the calibration grid, below the tools layer; created on demand
+	function getCalibrationLayer(){
+		let layer = getLayer("calibration")
+		if(layer){
+			return layer
+		}
+
+		layer = layerComp.createObject(this)
+		layer.layerId = "calibration"
+		layer.viewItem = graphicsView
+
+		let toolsIndex = layerModel.indexOf(getToolsLayer())
+		layerModel.splice(toolsIndex >= 0 ? toolsIndex : layerModel.length, 0, layer)
+
+		return layer
+	}
+
+	onDisplayCalibrationChanged: {
+		updateCalibrationGrid()
+	}
+
+	onIsCalibrationGridVisibleChanged: {
+		requestPaint()
+	}
+
+	// The grid shape exists while there is a display calibration
+	function updateCalibrationGrid(){
+		if(layerModel.length === 0){
+			return // the layers are created in Component.onCompleted
+		}
+
+		if(displayCalibration && !calibrationGridShape){
+			calibrationGridShape = calibrationGridComp.createObject(graphicsView)
+			getCalibrationLayer().addShape(calibrationGridShape)
+		}
+		else if(!displayCalibration && calibrationGridShape){
+			let layer = getCalibrationLayer()
+			let index = layer.shapeModel.indexOf(calibrationGridShape)
+			if(index >= 0){
+				layer.removeShape(index)
+			}
+
+			calibrationGridShape.destroy()
+			calibrationGridShape = null
+		}
+
+		requestPaint()
+	}
+
+	// The logical position (display calibration) at the screen position; null where the calibration is not defined
+	function getCalibratedLogPosition(screenPosition){
+		let viewPosition = LinearAlgebra.transformPoint2d(screenPosition, LinearAlgebra.getInvertedMatrix3x3(viewMatrix.matrix))
+		if(!displayCalibration){
+			return viewPosition
+		}
+
+		return displayCalibration.getInvPositionAt(viewPosition)
+	}
+
+	property Component calibrationGridComp: Component {
+		CalibrationGridShape {}
+	}
+
+	property Connections displayCalibrationConnections: Connections {
+		target: graphicsView.displayCalibration
+		ignoreUnknownSignals: true
+		function onCalibrationChanged(){
+			graphicsView.requestPaint()
+		}
 	}
 
 	function loadImage(source){

@@ -74,7 +74,7 @@ declare_target_dependencies(imtpaysdl				imtbasesdl)
 declare_target_dependencies(controlsgallerysdl		imtbasesdl imtservergql)
 
 #-------- Libraries --------
-declare_target_dependencies(imt2d					imt2dsdl imtcolorsdl Acf::istd Acf::i2d Acf::iimg Qt${QT_VERSION_MAJOR}::Core Qt${QT_VERSION_MAJOR}::Gui)
+declare_target_dependencies(imt2d					imt2dsdl imtcolorsdl Acf::istd Acf::i2d Acf::iimg AcfSln::icalib Qt${QT_VERSION_MAJOR}::Core Qt${QT_VERSION_MAJOR}::Gui)
 declare_target_dependencies(imt3d					Acf::i3d AcfSln::icalib Qt${QT_VERSION_MAJOR}::Widgets Qt${QT_VERSION_MAJOR}::Gui Qt${QT_VERSION_MAJOR}::Svg)
 declare_target_dependencies(imt3dgui				Acf::iqtgui imt3dview Qt${QT_VERSION_MAJOR}::OpenGL Qt${QT_VERSION_MAJOR}::OpenGLWidgets)
 declare_target_dependencies(imt3dview				imt3d imt3dgui)

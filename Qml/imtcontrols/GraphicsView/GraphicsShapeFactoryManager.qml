@@ -14,6 +14,13 @@ QtObject {
 	// Loads the tiles of a TiledImageShape without urlTemplate (e.g. GqlImageTileLoader), see TiledImageShape2d.tileLoader
 	property var tileLoader: null
 
+	// The calibrations of the GraphicsModel (m_calibrations) as GraphicsCalibration2d. A shape gets the calibration
+	// named by ShapeAttributes.calibrationId (or by its ShapeGroup); the view gets the one of displayCalibrationId.
+	property var sdlCalibrationModel: null
+	property string displayCalibrationId: ""
+	property var calibrations: []
+	property Component calibrationComp: Component{GraphicsCalibration2d{}}
+
 	property Component textShapeComp: Component{TextShape{}}
 	property Component imageShapeComp: Component{ImageShape2d{}}
 	property Component rectangleShapeComp: Component{RectangleShape{}}
@@ -45,6 +52,116 @@ QtObject {
 
 	onSdlShapeModelChanged: {
 		updateShapes()
+	}
+
+	onSdlCalibrationModelChanged: {
+		updateCalibrations()
+	}
+
+	onDisplayCalibrationIdChanged: {
+		updateDisplayCalibration()
+	}
+
+	property Connections sdlCalibrationModelConnections: Connections {
+		target: factoryManager.sdlCalibrationModel
+		enabled: factoryManager.sdlCalibrationModel !== null && factoryManager.sdlCalibrationModel !== undefined
+		ignoreUnknownSignals: true
+		function onCountChanged(){
+			Qt.callLater(factoryManager.updateCalibrations)
+		}
+	}
+
+	// Takes the calibrations, the display calibration and the shapes of the SDL GraphicsModel
+	function setGraphicsModel(graphicsModel){
+		sdlCalibrationModel = graphicsModel && graphicsModel.m_calibrations ? graphicsModel.m_calibrations : null
+		displayCalibrationId = graphicsModel && graphicsModel.m_displayCalibrationId ? graphicsModel.m_displayCalibrationId : ""
+		sdlShapeModel = graphicsModel ? graphicsModel.m_shapes : null
+	}
+
+	function getCalibration(calibrationId){
+		if(calibrationId === undefined || calibrationId === null || calibrationId === ""){
+			return null
+		}
+
+		for(let i = 0; i < calibrations.length; i++){
+			if(calibrations[i].calibrationId === calibrationId){
+				return calibrations[i]
+			}
+		}
+
+		return null
+	}
+
+	// Creates the calibrations of sdlCalibrationModel; one with an ID that is already there is updated in place
+	function updateCalibrations(){
+		let previous = calibrations
+		let current = []
+		let count = sdlCalibrationModel ? sdlCalibrationModel.count : 0
+		for(let i = 0; i < count; i++){
+			let sdlCalibration = sdlCalibrationModel.get(i).item
+			let calibration = null
+			for(let j = 0; j < previous.length; j++){
+				if(previous[j].calibrationId === sdlCalibration.m_id && current.indexOf(previous[j]) < 0){
+					calibration = previous[j]
+					break
+				}
+			}
+
+			if(!calibration){
+				calibration = calibrationComp.createObject(factoryManager)
+			}
+
+			calibration.setFromSdl(sdlCalibration)
+			current.push(calibration)
+		}
+
+		calibrations = current
+
+		assignCalibrations()
+		updateDisplayCalibration()
+
+		for(let i = 0; i < previous.length; i++){
+			if(current.indexOf(previous[i]) < 0){
+				previous[i].destroy()
+			}
+		}
+
+		if(graphicsViewItem){
+			graphicsViewItem.requestPaint()
+		}
+	}
+
+	// The shapes of this manager get the calibration of their calibrationId again
+	function assignCalibrations(){
+		if(!graphicsViewItem){
+			return
+		}
+
+		let layerList = graphicsViewItem.layerModel
+		for(let i = 0; i < layerList.length; i++){
+			let shapes = layerList[i].shapeModel
+			for(let j = 0; j < shapes.length; j++){
+				if(isOwnShape(shapes[j])){
+					shapes[j].calibration = getCalibration(shapes[j].calibrationId)
+				}
+			}
+		}
+	}
+
+	function updateDisplayCalibration(){
+		if(graphicsViewItem && graphicsViewItem.displayCalibration !== undefined){
+			graphicsViewItem.displayCalibration = getCalibration(displayCalibrationId)
+		}
+	}
+
+	// The calibration ID of the item (ShapeAttributes.calibrationId), "" if it names none
+	function getItemCalibrationId(shapeItem){
+		let attributes = shapeItem.m_attributes
+		if(attributes && attributes.m_calibrationId){
+			return attributes.m_calibrationId
+		}
+
+		return ""
 	}
 
 	// Shapes added to or removed from the model: the shapes are created anew.
@@ -121,10 +238,16 @@ QtObject {
 	}
 
 	// originArg: optional offset of the shape (the summed origins of the ShapeGroup items the shape is in)
-	function createShape(shapeItem, layerArg, originArg) {
+	// calibrationIdArg: optional calibration of the ShapeGroup the shape is in; its own calibrationId has priority
+	function createShape(shapeItem, layerArg, originArg, calibrationIdArg) {
+		let calibrationId = getItemCalibrationId(shapeItem)
+		if(calibrationId === "" && calibrationIdArg !== undefined){
+			calibrationId = calibrationIdArg
+		}
+
 		let sdlShapeType = shapeItem.__typename;
 		if(sdlShapeType == "ShapeGroup"){
-			createShapeGroup(shapeItem, getShapeLayer(shapeItem, layerArg, ""), originArg)
+			createShapeGroup(shapeItem, getShapeLayer(shapeItem, layerArg, ""), originArg, calibrationId)
 
 			return true
 		}
@@ -136,7 +259,11 @@ QtObject {
 			if(sdlShapeType == factoryType){
 				layerArg = getShapeLayer(shapeItem, layerArg, factory.layerId)
 				let firstShapeIndex = layerArg.shapeModel.length
-				factory.createQmlShape(shapeItem, layerArg)
+				let shape = factory.createQmlShape(shapeItem, layerArg)
+				if(shape && shape.calibrationId !== undefined){
+					shape.calibrationId = calibrationId
+					shape.calibration = getCalibration(calibrationId)
+				}
 				if(originArg !== undefined){
 					translateShapes(layerArg, firstShapeIndex, originArg)
 				}
@@ -150,7 +277,7 @@ QtObject {
 		return false
 	}
 
-	function createShapeGroup(groupItem, layerArg, originArg){
+	function createShapeGroup(groupItem, layerArg, originArg, calibrationIdArg){
 		let origin = Qt.point(0, 0)
 		if(groupItem.m_origin){
 			origin = Qt.point(groupItem.m_origin.m_x, groupItem.m_origin.m_y)
@@ -165,7 +292,7 @@ QtObject {
 		}
 
 		for(let i = 0; i < shapes.count; i++){
-			createShape(shapes.get(i).item, layerArg, origin)
+			createShape(shapes.get(i).item, layerArg, origin, calibrationIdArg)
 		}
 	}
 

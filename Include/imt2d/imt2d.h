@@ -3,5 +3,6 @@
 
 #include <imt2d/CPaintConverters.h>
 #include <imt2d/CGeometryConverters.h>
+#include <imt2d/CCalibrationConverters.h>
 #include <imt2d/CBitmapTileGenerator.h>
 #include <imt2d/CBitmapTileService.h>
