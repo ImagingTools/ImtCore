@@ -61,6 +61,32 @@ QtObject {
 		}
 	}
 
+	// Editing as in iview (CInteractiveShapeBase): a shape with hasTickers reports with getTouchState() what lies at a
+	// screen position; GraphicsView routes the mouse to its tickers (onTickerMouseButton/onTickerMouseMove) or drags the
+	// selected shapes (beginLogDrag/setLogDragPosition), as iview::CInteractiveViewLayer and CViewBase do.
+	// Shapes without hasTickers keep the older editing (BoundingBox, edit modes of the view).
+	property bool hasTickers: false
+	// ShapeAttributes.isEditablePosition (iview::CInteractiveShapeBase::IsEditablePosition), true by default
+	property bool isEditablePosition: true
+	// The defaults of the editing flags, kept by the factory when it sets the flags of ShapeAttributes
+	property var defaultAttributeFlags
+	// A ticker is dragged (CInteractiveShapeBase::BeginTickerDrag ... EndTickerDrag)
+	property bool isTickerDragActive: false
+
+	// Touch states (iview::ITouchable::TouchState)
+	readonly property int touchNone: 0
+	readonly property int touchInactive: 1
+	readonly property int touchTicker: 2
+	readonly property int touchDraggable: 3
+	readonly property int touchArea: 4
+	readonly property int touchOther: 5
+
+	// Edit modes of the view (iview::ISelectable::EditMode)
+	readonly property int editModeNone: 0
+	readonly property int editModeMove: 1
+	readonly property int editModeAdd: 2
+	readonly property int editModeRemove: 3
+
 	signal shapeChanged();
 	signal shapeInfo(var info);
 	signal pointInfo(var info);
@@ -116,6 +142,9 @@ QtObject {
 		}
 
 		shapeFactory.updateQmlShape(shapeBase, shapeModel)
+		if(shapeFactory.updateShapeAttributes !== undefined){
+			shapeFactory.updateShapeAttributes(shapeBase, shapeModel)
+		}
 		shapeChanged()
 	}
 
@@ -155,7 +184,8 @@ QtObject {
 			drawBoundingBox(ctx)
 		}
 
-		if(isSelected && (viewItem.isPointsEditMode || viewItem.isPointsAdditionMode || viewItem.isPointsDeletionMode)){
+		// Shapes with tickers draw their own tickers
+		if(!hasTickers && isSelected && (viewItem.isPointsEditMode || viewItem.isPointsAdditionMode || viewItem.isPointsDeletionMode)){
 			drawEditPoints(ctx)
 		}
 
@@ -177,6 +207,110 @@ QtObject {
 	}
 
 	function drawBoundingBox(ctx){}
+
+	// Ticker interface (shapes with hasTickers)
+
+	// What is at the screen position (ITouchable::IsTouched): touchNone, touchInactive, touchTicker, touchDraggable ...
+	function getTouchState(screenPosition){
+		return touchNone
+	}
+
+	// Mouse button on a selected shape that is not dragged as a whole (IMouseActionObserver::OnMouseButton);
+	// true if the shape takes the mouse, e.g. a ticker drag starts
+	function onTickerMouseButton(screenPosition, isDown){
+		return false
+	}
+
+	// Mouse move while the shape has the mouse (IMouseActionObserver::OnMouseMove); true if the shape changed
+	function onTickerMouseMove(screenPosition){
+		return false
+	}
+
+	// Drag of the whole shape (CInteractiveShapeBase::BeginDrag/SetDragPosition) in screen positions
+	function beginDrag(screenPosition){
+		beginLogDrag(getLogPosition(screenPosition))
+	}
+
+	function setDragPosition(screenPosition){
+		setLogDragPosition(getLogPosition(screenPosition))
+	}
+
+	function endDrag(){
+		updateModel()
+	}
+
+	// The same in logical positions; reimplemented by the shapes
+	function beginLogDrag(logPosition){
+	}
+
+	function setLogDragPosition(logPosition){
+	}
+
+	function beginTickerDrag(){
+		isTickerDragActive = true
+	}
+
+	// The ticker drag is finished: the geometry goes into the model with one change notification
+	function endTickerDrag(){
+		if(isTickerDragActive){
+			isTickerDragActive = false
+			updateModel()
+		}
+	}
+
+	// The geometry has changed during an edit (CInteractiveShapeBase::UpdateModelChanges): repaint now,
+	// the model is written when the edit ends
+	function updateModelChanges(){
+		shapeChanged()
+	}
+
+	function getEditMode(){
+		if(viewItem && viewItem.getEditMode !== undefined){
+			return viewItem.getEditMode()
+		}
+
+		return editModeMove
+	}
+
+	// The line width in logical units within which a line of the shape at the screen position is touched
+	// (CShapeBase::GetLocalLineWidth): the screen width divided by the scale of the view, with a calibration
+	// multiplied by the local scale of its inverse; 0 where the calibration is not defined
+	function getLocalLineWidth(screenPosition){
+		let transform = getScreenTransform()
+		let matrix = transform.matrix
+		let viewScale = getApproxScale(matrix[0][0], matrix[0][1], matrix[1][0], matrix[1][1])
+		if(!(viewScale > 0)){
+			return 0
+		}
+
+		let logWidth = DesignScheme.logicalLineWidth / viewScale
+		if(hasCalibration && calibration){
+			let viewPosition = LinearAlgebra.transformPoint2d(screenPosition, transform.invertedMatrix)
+			let position = calibration.getInvPositionAt(viewPosition)
+			let positionX = calibration.getInvPositionAt(Qt.point(viewPosition.x + 1, viewPosition.y))
+			let positionY = calibration.getInvPositionAt(Qt.point(viewPosition.x, viewPosition.y + 1))
+			if(!position || !positionX || !positionY){
+				return 0
+			}
+
+			logWidth *= getApproxScale(positionX.x - position.x, positionY.x - position.x, positionX.y - position.y, positionY.y - position.y)
+		}
+
+		return logWidth
+	}
+
+	// i2d::CMatrix2d::GetApproxScale: the Frobenius norm divided by sqrt(2)
+	function getApproxScale(m11, m12, m21, m22){
+		return Math.sqrt(m11 * m11 + m12 * m12 + m21 * m21 + m22 * m22) / Math.SQRT2
+	}
+
+	function drawTicker(ctx, screenPosition, tickerType){
+		DesignScheme.drawTicker(ctx, screenPosition, tickerType)
+	}
+
+	function isInsideTicker(screenPosition, tickerPosition, tickerType){
+		return DesignScheme.isInsideTicker(screenPosition, tickerPosition, tickerType)
+	}
 
 	// The transformation logical -> screen coordinates (view x layer x shape) and its inverse.
 	// Both are computed again only if one of the three matrices has changed (zoom, pan, move of the shape),

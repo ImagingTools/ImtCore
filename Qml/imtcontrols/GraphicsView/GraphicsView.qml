@@ -609,6 +609,212 @@ Rectangle {
 	}
 
 	// Shape -> model for the selected shapes of the layer that are bound to an SDL item (GraphicsShapeBase.shapeModel)
+	// Editing of the shapes with tickers (GraphicsShapeBase.hasTickers) as in iview: CInteractiveViewLayer::OnMouseButton
+	// finds the touched shape, CViewBase drags the selected shapes; the focused shape gets the mouse during a ticker drag.
+	// The other shapes keep the older editing.
+	property var tickerFocusedShape: null // the shape that has the mouse (ticker drag), like the focused shape of iview
+	property bool isShapeDragActive: false // the selected shapes are dragged (CViewBase::VM_DRAG)
+	property bool isTickerCursorSet: false
+
+	// The edit mode for the shapes (iview::ISelectable::EditMode): 1 move, 2 add points, 3 remove points
+	function getEditMode(){
+		if(isPointsAdditionMode){
+			return 2
+		}
+		if(isPointsDeletionMode){
+			return 3
+		}
+
+		return 1
+	}
+
+	function isTickerShape(shape){
+		return shape && shape.hasTickers === true && !shape.isHidden
+	}
+
+	function getSelectedTickerShapes(){
+		let result = []
+		let shapes = getActiveLayer().shapeModel
+		for(let i = 0; i < shapes.length; i++){
+			if(isTickerShape(shapes[i]) && shapes[i].isSelected){
+				result.push(shapes[i])
+			}
+		}
+
+		return result
+	}
+
+	function updateSelectedShapeCount(){
+		let count = 0
+		let shapes = getActiveLayer().shapeModel
+		for(let i = 0; i < shapes.length; i++){
+			if(shapes[i].isSelected){
+				count++
+			}
+		}
+
+		canvas.selectedShapeCount = count
+	}
+
+	// The touched shape with tickers of the active layer and its touch state: the selected shapes first, the topmost first
+	function findTouchedTickerShape(position){
+		let shapes = getActiveLayer().shapeModel
+		for(let pass = 0; pass < 2; pass++){
+			let isSelectedPass = pass === 0
+			for(let i = shapes.length - 1; i >= 0; i--){
+				let shape = shapes[i]
+				if(!isTickerShape(shape) || shape.isSelected !== isSelectedPass){
+					continue
+				}
+
+				let touchState = shape.getTouchState(position)
+				if(touchState !== shape.touchNone){
+					return {"shape": shape, "touchState": touchState}
+				}
+			}
+		}
+
+		return null
+	}
+
+	// Mouse button down (CInteractiveViewLayer::OnMouseButton); true if a shape with tickers took it
+	function onTickerMousePressed(mouse){
+		canvas.setViewMatrixParams()
+
+		let position = Qt.point(mouse.x, mouse.y)
+		let found = findTouchedTickerShape(position)
+		if(!found){
+			return false
+		}
+
+		let shape = found.shape
+		let isDraggable = found.touchState === shape.touchDraggable
+		if(shape.isSelected){
+			if(isDraggable && mouse.button === Qt.LeftButton && !(mouse.modifiers & Qt.ShiftModifier)){
+				beginShapeDrag(position)
+			}
+			else if(shape.onTickerMouseButton(position, true)){
+				tickerFocusedShape = shape
+			}
+
+			return true
+		}
+
+		if(restrictSelect || !shape.canSelect){
+			return false
+		}
+
+		// An unselected shape: it becomes the selection (with Ctrl it is added) and is dragged at once
+		if(!(mouse.modifiers & Qt.ControlModifier)){
+			clearSelection(shape)
+		}
+		shape.isSelected = true
+		updateSelectedShapeCount()
+		if(isEditMode){
+			canvas.editShape = shape
+		}
+
+		if(isDraggable){
+			beginShapeDrag(position)
+		}
+
+		return true
+	}
+
+	function beginShapeDrag(position){
+		if(restrictMove){
+			return
+		}
+
+		let shapes = getSelectedTickerShapes()
+		for(let i = 0; i < shapes.length; i++){
+			if(shapes[i].isEditablePosition){
+				shapes[i].beginDrag(position)
+			}
+		}
+
+		isShapeDragActive = true
+	}
+
+	// Mouse move with the button down (CViewBase::OnMouseMove); true if a ticker or the selected shapes were moved
+	function onTickerMouseMoved(mouse){
+		let position = Qt.point(mouse.x, mouse.y)
+		if(tickerFocusedShape){
+			// The shape repaints its layer itself (GraphicsShapeBase.updateModelChanges)
+			tickerFocusedShape.onTickerMouseMove(position)
+
+			return true
+		}
+
+		if(isShapeDragActive){
+			let shapes = getSelectedTickerShapes()
+			for(let i = 0; i < shapes.length; i++){
+				if(shapes[i].isEditablePosition){
+					shapes[i].setDragPosition(position)
+				}
+			}
+
+			return true
+		}
+
+		return false
+	}
+
+	// Mouse button up: the ticker drag or the drag of the shapes ends and is written into the models; true if one was active
+	function onTickerMouseReleased(mouse){
+		let position = Qt.point(mouse.x, mouse.y)
+		let wasActive = false
+		if(tickerFocusedShape){
+			let shape = tickerFocusedShape
+			tickerFocusedShape = null
+			shape.onTickerMouseButton(position, false)
+			wasActive = true
+		}
+
+		if(isShapeDragActive){
+			isShapeDragActive = false
+			let shapes = getSelectedTickerShapes()
+			for(let i = 0; i < shapes.length; i++){
+				if(shapes[i].isEditablePosition){
+					shapes[i].endDrag()
+				}
+			}
+			wasActive = true
+		}
+
+		if(wasActive){
+			canvas.requestPaint()
+		}
+
+		return wasActive
+	}
+
+	// The cursor over the shapes with tickers (CViewBase::CalcMousePointer): cross on a ticker, move on a draggable shape
+	function updateTickerCursor(position){
+		let found = findTouchedTickerShape(position)
+		let cursor = -1
+		if(found){
+			if(found.touchState === found.shape.touchTicker){
+				cursor = Qt.CrossCursor
+			}
+			else if(found.touchState === found.shape.touchDraggable){
+				cursor = Qt.SizeAllCursor
+			}
+			else if(found.touchState === found.shape.touchArea){
+				cursor = Qt.OpenHandCursor
+			}
+		}
+
+		if(cursor >= 0){
+			controlArea.cursorShape = cursor
+			isTickerCursorSet = true
+		}
+		else if(isTickerCursorSet){
+			controlArea.cursorShape = Qt.ArrowCursor
+			isTickerCursorSet = false
+		}
+	}
+
 	function updateSelectedShapeModels(layerArg){
 		for (let i = 0; i < layerArg.shapeModel.length; i++){
 			let shape = layerArg.shapeModel[i];
@@ -997,6 +1203,13 @@ Rectangle {
 					shape.mousePressed(mouse)
 				}
 
+				// Shapes with tickers as in iview
+				if(graphicsView.onTickerMousePressed(mouse)){
+					requestPaintPause.restart()
+
+					return
+				}
+
 				let found = false;
 				if(!(mouse.modifiers & Qt.ControlModifier) && !graphicsView.restrictSelect){// without Ctrl
 					let shape = graphicsView.findObject(mouse.x, mouse.y, true)
@@ -1041,6 +1254,14 @@ Rectangle {
 				for (let i = 0; i < activeLayer.shapeModel.length; i++){
 					let shape = activeLayer.shapeModel[i];
 					shape.mouseReleased(mouse)
+				}
+
+				// A ticker drag or a drag of shapes with tickers ends: they wrote their models, the selection stays
+				if(graphicsView.onTickerMouseReleased(mouse)){
+					requestPaintPause.restart();
+					controlArea.cursorShape = Qt.ArrowCursor;
+
+					return
 				}
 
 				// The edit is finished: the shapes bound to an SDL model write their geometry back into it
@@ -1096,6 +1317,11 @@ Rectangle {
 			}
 
 			onDeltaSignal: {
+				// Shapes with tickers are moved in onPositionChanged
+				if(graphicsView.tickerFocusedShape || graphicsView.isShapeDragActive){
+					return
+				}
+
 				if (canvas.scaleCoeff < 0.0000001 || graphicsView.restrictMove){
 					return;
 				}
@@ -1107,7 +1333,7 @@ Rectangle {
 				let activeLayer = graphicsView.getActiveLayer()
 				for (let i = 0; i < activeLayer.shapeModel.length; i++){
 					let shape = activeLayer.shapeModel[i];
-					if(shape.isSelected /*&& graphicsView.isSelectionMode*/){
+					if(shape.isSelected && !graphicsView.isTickerShape(shape) /*&& graphicsView.isSelectionMode*/){
 						found = true;
 
 						let deltaX_ = delta.x
@@ -1262,6 +1488,15 @@ Rectangle {
 				}
 				if(graphicsView.restrictMouseReacion){
 					return
+				}
+
+				if(controlArea.isPressed){
+					if(graphicsView.onTickerMouseMoved(mouse)){
+						return
+					}
+				}
+				else{
+					graphicsView.updateTickerCursor(Qt.point(mouse.x, mouse.y))
 				}
 
 				if(!graphicsView.isSelectionMode && controlArea.isPressed){

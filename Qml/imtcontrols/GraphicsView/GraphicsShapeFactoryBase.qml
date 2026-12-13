@@ -30,6 +30,7 @@ QtObject {
 		shapeObj.shapeFactory = factoryBase
 		shapeObj.shapeModel = shapeItemArg
 		updateQmlShape(shapeObj, shapeItemArg)
+		updateShapeAttributes(shapeObj, shapeItemArg)
 		layerArg.addShape(shapeObj)
 
 		return shapeObj
@@ -42,6 +43,51 @@ QtObject {
 
 	// Model -> shape: sets the geometry and the painter of the SDL item to the QML shape
 	function updateQmlShape(shapeObj, shapeItemArg){
+	}
+
+	// The editing flags of ShapeAttributes (iview::CInteractiveShapeBase, CRectControlledShapeBase ...) for the shape;
+	// a flag that is missing in the item keeps the default of iview
+	function updateShapeAttributes(shapeObj, shapeItemArg){
+		let attributes = shapeItemArg ? shapeItemArg.m_attributes : null
+		let flagNames = ["isEditablePosition", "isEditableRotation", "isEditableWidth", "isEditableHeight",
+					"isEditableAngle", "isProportionalScaled"]
+		for(let i = 0; i < flagNames.length; i++){
+			let flagName = flagNames[i]
+			if(shapeObj[flagName] === undefined){
+				continue // the shape has no such flag
+			}
+
+			if(shapeObj.defaultAttributeFlags === undefined){
+				shapeObj.defaultAttributeFlags = {}
+			}
+
+			// The first value of the shape is its default (the default of iview)
+			if(shapeObj.defaultAttributeFlags[flagName] === undefined){
+				shapeObj.defaultAttributeFlags[flagName] = shapeObj[flagName]
+			}
+
+			let value = getAttributeFlag(attributes, flagName)
+			shapeObj[flagName] = value !== null ? value : shapeObj.defaultAttributeFlags[flagName]
+		}
+	}
+
+	// The flag of ShapeAttributes, null if it is missing (a missing Bool is false in a QML SDL object)
+	function getAttributeFlag(attributes, flagName){
+		if(!attributes){
+			return null
+		}
+
+		let key = "m_" + flagName
+		if(attributes._internal && attributes._internal.containsInRemoved && attributes._internal.containsInRemoved(key)){
+			return null
+		}
+
+		let value = attributes[key]
+		if(value === undefined || value === null){
+			return null
+		}
+
+		return value ? true : false
 	}
 
 	// Shape -> model: writes the geometry of the QML shape into the SDL item.
