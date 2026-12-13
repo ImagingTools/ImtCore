@@ -23,6 +23,7 @@ Row {
 	property int countElements: 25;
 
 	property int countAllElements: 0;
+	readonly property bool hasItems: countAllElements > 0;
 
 	property alias pageCount: listModel.count;
 	property bool perPageTitleVisible: false;
@@ -30,6 +31,8 @@ Row {
 	Component.onCompleted: {
 		paginationContainer.refreshBtn();
 	}
+
+	onHasItemsChanged: refreshBtn();
 
 	onPagesSizeChanged: {
 		if (paginationContainer.currentIndex > paginationContainer.pagesSize - 1){
@@ -85,6 +88,10 @@ Row {
 
 	function refreshBtn(){
 		listModel.clear();
+		if (!paginationContainer.hasItems){
+			return;
+		}
+
 		if (paginationContainer.pagesSize < props.maxElementCount){
 			for (var i = 0; i < paginationContainer.pagesSize; i++){
 				listModel.append({number: i+1, selected: paginationContainer.currentIndex + 1 === i + 1});
@@ -106,7 +113,6 @@ Row {
 				listModel.append({number: i, selected: paginationContainer.currentIndex + 1 === i})
 			}
 		}
-		repeaterPagination.model = listModel;
 	}
 
 	BaseText {
@@ -115,7 +121,7 @@ Row {
 		color: Style.subtitleColor;
 		font.pixelSize: Style.fontSizeS;
 		// Concatenated: chained arg() substitutes only the first placeholder in the web runtime.
-		text: paginationContainer.countAllElements === 0 ? qsTr("No items") :
+		text: !paginationContainer.hasItems ? qsTr("No items") :
 			  (paginationContainer.currentIndex * paginationContainer.countElements + 1) + "–"
 			  + ((paginationContainer.pagesSize - 1 != paginationContainer.currentIndex) ?
 					 paginationContainer.currentValue * paginationContainer.countElements :
@@ -132,6 +138,7 @@ Row {
 	Button {
 		id: buttonDecr;
 		objectName: "PrevPageButton";
+		visible: paginationContainer.hasItems;
 
 		anchors.verticalCenter: parent.verticalCenter;
 
@@ -153,12 +160,13 @@ Row {
 	}
 
 	Row{
+		visible: paginationContainer.hasItems;
 		anchors.verticalCenter: parent.verticalCenter;
 
 		spacing: Style.spacingXXS;
 
 		Repeater {
-			id: repeaterPagination;
+			model: listModel;
 
 			delegate: Component {Button {
 					id: buttonDelegate;
@@ -171,7 +179,7 @@ Row {
 					decorator: pageButtonDecorator;
 
 					enabled: model.number !== -1 && !buttonDelegate.isCurrent;
-					text: model.number === -1 ? "…" : model.number;
+					text: model.number === -1 ? "…" : String(model.number);
 
 					onClicked: {
 						paginationContainer.currentIndex = model.number - 1;
@@ -180,7 +188,7 @@ Row {
 					BaseText {
 						id: helperText;
 						text: buttonDelegate.text;
-						font.bold: true;
+						font.bold: buttonDelegate.isCurrent;
 						visible: false;
 					}
 				}
@@ -191,6 +199,7 @@ Row {
 	Button {
 		id: buttonIncr;
 		objectName: "NextPageButton";
+		visible: paginationContainer.hasItems;
 
 		anchors.verticalCenter: parent.verticalCenter;
 

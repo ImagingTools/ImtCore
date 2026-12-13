@@ -749,6 +749,8 @@ QtObject {
 	// cannot distinguish two sessions of the same account.
 	function __sharedRefreshToken() {
 		let local = root.userTokenProvider.refreshToken
+		if (Qt.platform.os === "web" && !root.rememberMe)
+			return local
 		let localAccess = root.getAccessToken()
 		let browserToken = String(root.storage.value("refreshToken", ""))
 		let browserAccess = String(root.storage.value("accessToken", ""))
@@ -950,8 +952,8 @@ QtObject {
 			// would risk clobbering an active session.
 			if (status === "EXISTS" && !root.isLoggedIn()){
 				if (Qt.platform.os === "web"){
-					// Check storage for existing session tokens
-					let token = root.storage.value("accessToken", "");
+					// An opted-out login must not be restored from persisted session data.
+					let token = root.rememberMe ? root.storage.value("accessToken", "") : "";
 					if (token && token !== ""){
 						root.readDataFromStorage()
 						root.setAccessToken(root.getAccessToken())
@@ -987,8 +989,11 @@ QtObject {
 			let claims = root.__readTokenClaims(accessToken)
 			root.currentTenantId = claims && claims.tenantId ? claims.tenantId : ""
 			root.currentTenantName = ""
-			if (!root.rememberMe)
+			if (!root.rememberMe) {
 				root.clearRefreshToken()
+				if (Qt.platform.os === "web")
+					root.removeDataFromStorage()
+			}
 			root.saveRefreshTokenIfRememberMe();
 
 			if (isTokenGlobal){
@@ -1050,11 +1055,13 @@ QtObject {
 		}
 
 		root.currentTenantName = tenantName;
-		if (Qt.platform.os === "web" && root.__checkSharedSession())
+		if (Qt.platform.os === "web" && root.__browserSessionStored && root.__checkSharedSession())
 			storage.setValue("tenantName", tenantName);
 	}
 
 	function saveDataToStorage(){
+		if (!root.rememberMe)
+			return
 		root.__browserSessionStored = true
 		storage.setValue("accessToken", userTokenProvider.accessToken);
 		storage.setValue("refreshToken", userTokenProvider.refreshToken);
@@ -1251,6 +1258,7 @@ QtObject {
 	}
 
 	function __endLocalSession(reasonMessage, ownsSession) {
+		let ownsBrowserStorage = ownsSession && root.__browserSessionStored
 		let ownsSettings = ownsSession && (!root.storage.value("Login_storedRefreshToken", "") || root.rememberMe)
 		root.__endSessionWork()
 		if (reasonMessage && reasonMessage !== ""){
@@ -1273,7 +1281,7 @@ QtObject {
 		setAccessToken("");
 		setRefreshToken("");
 		
-		if (ownsSession && Qt.platform.os === "web"){
+		if (ownsBrowserStorage && Qt.platform.os === "web"){
 			removeDataFromStorage();
 		}
 		

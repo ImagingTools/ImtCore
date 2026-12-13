@@ -177,6 +177,12 @@
         <Element Id="HttpServerFramework" PackageId="ImtHttpServerVoce" ComponentId="HttpServerFramework">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
+                    <AttributeInfo Id="AllowUnencryptedRemoteConnections" Type="Boolean" ExportId="AllowUnencryptedHttpRemoteConnections">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="MaxRequestBodySize" Type="Integer" ExportId="MaxRequestBodySize">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -413,6 +419,9 @@
         <Element Id="WebSocketServerFramework" PackageId="ImtHttpServerVoce" ComponentId="WebSocketServerFramework">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
+                    <AttributeInfo Id="AllowUnencryptedRemoteConnections" Type="Boolean" ExportId="AllowUnencryptedWebSocketRemoteConnections">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="AccessModels" Type="Reference[]" ExportId="">
                         <Data IsEnabled="true">
                             <Values>

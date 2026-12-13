@@ -114,5 +114,6 @@
     <ExportedComponents>
         <Component ExportedId="TenantInvitationManager" ComponentId="TenantInvitationManager"/>
         <Component ExportedId="TenantMembershipManager" ComponentId="TenantMembershipManager"/>
+        <Component ExportedId="OrganizationsPermissionsProvider" ComponentId="OrganizationsPermissionsProvider"/>
     </ExportedComponents>
 </Acf>

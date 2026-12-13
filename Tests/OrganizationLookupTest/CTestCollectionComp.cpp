@@ -23,6 +23,8 @@
 #include <imtauth/CTenantInfo.h>
 #include <imtauth/CTenantInvitation.h>
 #include <imtauth/CTenantMembership.h>
+#include <imtauth/CUserGroupInfo.h>
+#include <imtauth/CUserInfo.h>
 #include <imtauth/CUserVerification.h>
 
 
@@ -93,6 +95,12 @@ void CTestCollectionComp::SetLoadFailingIds(const QSet<QByteArray>& objectIds)
 }
 
 
+void CTestCollectionComp::SetWrongTypeIds(const QSet<QByteArray>& objectIds)
+{
+	m_wrongTypeIds = objectIds;
+}
+
+
 void CTestCollectionComp::SetRemovalFailing(bool isFailing)
 {
 	m_isRemovalFailing = isFailing;
@@ -118,6 +126,10 @@ bool CTestCollectionComp::GetObjectData(const Id& objectId, DataPtr& dataPtr, co
 	++m_loadCount;
 	if (m_loadFailingIds.contains(objectId)){
 		return false;
+	}
+	if (m_wrongTypeIds.contains(objectId)){
+		dataPtr.FromUnique(istd::IChangeableUniquePtr(new imtauth::CIdentifiableTenantInfo));
+		return true;
 	}
 
 	const bool retVal = BaseClass2::GetObjectData(objectId, dataPtr, dataConfigurationPtr);
@@ -240,6 +252,12 @@ istd::IChangeableUniquePtr CTestCollectionComp::CreateObjectInstance(const QByte
 	}
 	if (typeId == "PersonalAccessToken"){
 		return new imtauth::CPersonalAccessToken;
+	}
+	if (typeId == "User"){
+		return new imtauth::CIdentifiableUserInfo;
+	}
+	if (typeId == "UserGroup"){
+		return new imtauth::CIdentifiableUserGroupInfo;
 	}
 	if (typeId == "UserVerification"){
 		return new imtauth::CIdentifiableUserVerificationInfo;

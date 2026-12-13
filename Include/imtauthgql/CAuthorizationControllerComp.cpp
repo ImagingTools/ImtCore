@@ -1082,6 +1082,29 @@ sdl::V1_0::imtauth::CPermissionList CAuthorizationControllerComp::OnGetPermissio
 			hasOrganizationAccess = membershipPtr.IsValid() && membershipPtr->IsActive();
 		}
 		if (!hasOrganizationAccess){
+			// A user who selected this organization through a contract is not a member.
+			// Only return the current contract allocation, never the organization's roles.
+			// Require the authorization context to correspond to this exact session.
+			if (!isPat && !productId.isEmpty() && gqlContextPtr != nullptr &&
+						gqlContextPtr->GetToken() == token &&
+						gqlContextPtr->GetUserId() == userId &&
+						gqlContextPtr->GetTenantId() == tenantId &&
+						imtauth::GetJwtProductId(token) == productId &&
+						m_delegatedAccessCompPtr.IsValid()){
+				bool areDelegationsRead = false;
+				QByteArrayList delegatedPermissions = m_delegatedAccessCompPtr->GetDelegatedPermissions(
+							userId, tenantId, productId, &areDelegationsRead);
+				if (areDelegationsRead && !delegatedPermissions.isEmpty()){
+					const QSet<QByteArray> tenantSet(tenantPermissions.begin(), tenantPermissions.end());
+					delegatedPermissions.removeIf([&tenantSet](const QByteArray& permissionId){
+						return !tenantSet.contains(permissionId);
+					});
+					std::sort(delegatedPermissions.begin(), delegatedPermissions.end());
+					response.permissions.Emplace().FromList(delegatedPermissions);
+					return response;
+				}
+			}
+
 			SendWarningMessage(0, "GetPermissions called with token for an organization not open to its user", "imtauthgql::CAuthorizationControllerComp");
 			return response;
 		}

@@ -41,11 +41,26 @@ QtObject {
 
 			representationController.representationUpdated.connect(onRepresentationUpdated)
 			representationController.startUpdateRepresentation.connect(onStartUpdateRepresentation)
-			representationController.updateDocumentFailed.connect(onUpdateDocumentFailed)
 
-			// The failure signal does not say which representation failed, so it is bound to its view.
+			// Document updates are tracked by view so closing one cannot release another view's save.
 			let registeredView = view
 			let connection = {
+				"pendingUpdates": 0,
+				"updateError": "",
+				"updateStarted": function(updatedDocumentId){
+					if (updatedDocumentId === root.documentId && representationController.waitForUpdatesBeforeSave){
+						if (connection.pendingUpdates === 0)
+							connection.updateError = ""
+						connection.pendingUpdates++
+					}
+				},
+				"updateFinished": function(updatedDocumentId){
+					root.finishUpdate(connection, updatedDocumentId, "")
+				},
+				"updateFailed": function(updatedDocumentId, message){
+					root.finishUpdate(connection, updatedDocumentId, message || qsTr("The changes could not be saved"))
+					root.onUpdateDocumentFailed(updatedDocumentId, message)
+				},
 				"representationFailed": function(failedDocumentId, message){
 					root.onUpdateRepresentationFailed(registeredView, failedDocumentId, message)
 				},
@@ -54,6 +69,9 @@ QtObject {
 				}
 			}
 			representationController.updateRepresentationFailed.connect(connection.representationFailed)
+			representationController.startUpdateDocument.connect(connection.updateStarted)
+			representationController.documentUpdated.connect(connection.updateFinished)
+			representationController.updateDocumentFailed.connect(connection.updateFailed)
 			view.Component.destruction.connect(connection.viewDestroyed)
 			_internal.viewConnections.push(connection)
 
@@ -258,6 +276,68 @@ QtObject {
 		return true
 	}
 
+	// SaveDocument can use the updated representation only after the server has applied it.
+	function saveAfterUpdates(sendSave){
+		if (_internal.pendingSave)
+			return
+
+		_internal.pendingSave = sendSave
+		flushPendingSave()
+		if (_internal.pendingSave)
+			saveTimeout.restart()
+	}
+
+	function hasPendingDocumentUpdates(){
+		for (let connection of _internal.viewConnections){
+			if (connection.pendingUpdates > 0)
+				return true
+		}
+		return false
+	}
+
+	function finishUpdate(connection, updatedDocumentId, error){
+		if (updatedDocumentId !== documentId || connection.pendingUpdates === 0)
+			return
+
+		connection.pendingUpdates--
+		if (error !== "")
+			connection.updateError = error
+		flushPendingSave()
+	}
+
+	function flushPendingSave(){
+		if (!_internal.pendingSave)
+			return
+
+		let waiting = false
+		for (let connection of _internal.viewConnections){
+			if (connection.updateError !== ""){
+				cancelPendingSave(connection.updateError)
+				return
+			}
+			waiting = waiting || connection.pendingUpdates > 0
+		}
+		if (waiting)
+			return
+
+		let sendSave = _internal.pendingSave
+		_internal.pendingSave = null
+		saveTimeout.stop()
+		sendSave()
+	}
+
+	function cancelPendingSave(message){
+		_internal.pendingSave = null
+		saveTimeout.stop()
+		if (documentManager)
+			documentManager.saveDocumentFailed(documentId, message)
+	}
+
+	property Timer saveTimeout: Timer {
+		interval: 30000
+		onTriggered: root.cancelPendingSave(qsTr("The server did not confirm the changes. The document was not saved."))
+	}
+
 	// Writes the GUI state of the visible views to the document.
 	function commitChanges(){
 		for (let i = 0; i < registeredViews.length; ++i){
@@ -390,7 +470,12 @@ QtObject {
 		representationController.representationUpdated.disconnect(onRepresentationUpdated)
 		representationController.startUpdateRepresentation.disconnect(onStartUpdateRepresentation)
 		representationController.updateRepresentationFailed.disconnect(connection.representationFailed)
-		representationController.updateDocumentFailed.disconnect(onUpdateDocumentFailed)
+		representationController.startUpdateDocument.disconnect(connection.updateStarted)
+		representationController.documentUpdated.disconnect(connection.updateFinished)
+		representationController.updateDocumentFailed.disconnect(connection.updateFailed)
+
+		if (connection.pendingUpdates > 0 && _internal.pendingSave)
+			cancelPendingSave(qsTr("The editor was closed before its changes were saved"))
 
 		registeredViews.splice(index, 1)
 		registeredRepresentation.splice(index, 1)
@@ -550,6 +635,7 @@ QtObject {
 	property QtObject _internal: QtObject {
 		property var requestUpdateViews: []
 		property bool saveRequested: false
+		property var pendingSave: null
 		property var updateCounters: []
 		property var failedViews: []
 		property var viewConnections: []

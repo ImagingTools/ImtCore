@@ -288,6 +288,33 @@ protected:
 		The default implementation accepts the object unchanged.
 	*/
 	virtual bool PrepareImportedObject(const imtgql::CGqlRequest& gqlRequest, istd::IChangeable& object, QString& errorMessage) const;
+
+	struct PreparedObjectImport
+	{
+		QByteArray objectId;
+		QByteArray typeId;
+		QString name;
+		QString description;
+		istd::IChangeableUniquePtr objectPtr;
+	};
+
+	enum class ImportIdCheck
+	{
+		RequireUnused,
+		DeferToCaller // For a read-only plan with a caller-specific scope check.
+	};
+
+	bool PrepareObjectImport(
+				const sdl::V1_0::imtbase::CImportObjectInput& input,
+				const QByteArray& data,
+				const imtgql::CGqlRequest& gqlRequest,
+				ImportIdCheck idCheck,
+				PreparedObjectImport& prepared,
+				QString& errorMessage) const;
+	bool InsertPreparedObjectImport(
+				const PreparedObjectImport& prepared,
+				const imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const;
 	virtual int GetObjectTypeIdIndex(const QByteArray& typeId) const;
 	virtual int GetMimeTypeIndex(const QString& mimeType) const;
 	virtual QString GetExtensionFromMimeType(const imtbase::CMimeType& mimeType) const;

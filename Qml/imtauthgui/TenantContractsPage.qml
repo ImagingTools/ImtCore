@@ -74,6 +74,7 @@ SimpleCollectionPage {
 	property var __rows: []
 	property int __loadGeneration: 0
 	property bool __loading: false
+	property bool __resyncAfterReconnect: false
 	property string __loadError: ""
 
 	onListTenantIdChanged: contractsPage.__resetList()
@@ -81,6 +82,8 @@ SimpleCollectionPage {
 	onContractsApiClientChanged: contractsPage.__resetList()
 
 	function __resetList() {
+		contractsPage.__resyncAfterReconnect = false
+		refreshTimer.stop()
 		contractsPage.__loadGeneration++
 		contractsPage.__rows = []
 		contractsPage.__loadError = ""
@@ -97,8 +100,10 @@ SimpleCollectionPage {
 	}
 
 	function refresh() {
-		if (contractsPage.contractsApiClient && contractsPage.listTenantId !== "")
+		if (contractsPage.contractsApiClient && contractsPage.listTenantId !== ""){
+			refreshTimer.interval = 50
 			refreshTimer.restart()
+		}
 	}
 
 	onContractToOpenIdChanged: {
@@ -114,6 +119,15 @@ SimpleCollectionPage {
 		onTriggered: {
 			if (!contractsPage.contractsApiClient || contractsPage.listTenantId === "")
 				return
+			if (contractsPage.__resyncAfterReconnect){
+				if (!contractsPage.visible)
+					return
+				const isFollowUp = interval !== 50
+				interval = isFollowUp ? 15000 : 1000
+				start()
+				if (isFollowUp && contractsPage.__loading)
+					return
+			}
 			contractsPage.__loadList()
 		}
 	}
@@ -277,7 +291,11 @@ SimpleCollectionPage {
 		}
 
 		function onContractNotified(contractId, tenantId) {
-			if (contractsPage.visible && (tenantId === "" || tenantId === contractsPage.listTenantId))
+			if (tenantId !== "" && tenantId !== contractsPage.listTenantId)
+				return
+			// The empty invalidation comes from the existing reconnect refresh signal.
+			contractsPage.__resyncAfterReconnect = contractId === ""
+			if (contractsPage.visible)
 				contractsPage.refresh()
 		}
 	}

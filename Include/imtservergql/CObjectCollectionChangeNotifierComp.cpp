@@ -10,6 +10,10 @@
 // ImtCore includes
 #include <imtbase/IOperationContext.h>
 #include <imtauth/IDocumentShareManager.h>
+#include <imtauthgql/imtauthgql.h>
+#include <imtgql/CGqlRequestContextManager.h>
+#include <imtgql/imtgql.h>
+#include <imtservergql/DocumentSharing.h>
 
 
 namespace imtservergql
@@ -95,6 +99,7 @@ void CObjectCollectionChangeNotifierComp::OnUpdate(const istd::IChangeable::Chan
 	}
 
 	QByteArray itemId;
+	QByteArrayList changedIds;
 	QJsonObject dataObject;
 	bool isRemoved = false;
 	bool isAllChanged = false;
@@ -110,6 +115,7 @@ void CObjectCollectionChangeNotifierComp::OnUpdate(const istd::IChangeable::Chan
 		if (changeInfo.isValid()){
 			imtbase::ICollectionInfo::MultiElementNotifierInfo info = changeInfo.value<imtbase::ICollectionInfo::MultiElementNotifierInfo>();
 
+			changedIds = info.elementIds;
 			QJsonArray removedItemsArray;
 			for (const QByteArray& elementId: info.elementIds){
 				removedItemsArray.append(QJsonValue(QString(elementId)));
@@ -142,7 +148,9 @@ void CObjectCollectionChangeNotifierComp::OnUpdate(const istd::IChangeable::Chan
 		recognized = true;
 	}
 	else if (changeSet.GetChangeInfo(imtbase::ICollectionInfo::CN_ALL_CHANGED).isValid()){
-		// The whole collection changed, no single element is named: the lists read themselves again
+		// A move may name the changed bindings for routing, but a refresh itself has no object IDs.
+		changedIds = changeSet.GetChangeInfo(imtbase::ICollectionInfo::CN_ALL_CHANGED)
+						.value<imtbase::ICollectionInfo::MultiElementNotifierInfo>().elementIds;
 		dataObject.insert("typeOperation", "updated");
 		isAllChanged = true;
 		recognized = true;
@@ -170,7 +178,72 @@ void CObjectCollectionChangeNotifierComp::OnUpdate(const istd::IChangeable::Chan
 	jsonDocument.setObject(dataObject);
 	const QByteArray data = jsonDocument.toJson(QJsonDocument::Compact);
 
-	PublishChange(data);
+	if (!*m_tenantScopedAttrPtr){
+		PublishChange(data);
+		return;
+	}
+
+	if (!m_objectCollectionCompPtr.IsValid()){
+		return;
+	}
+
+	const imtauth::IDocumentShareManager* sharesPtr = m_documentShareManagerModelCompPtr.IsValid()
+				? dynamic_cast<const imtauth::IDocumentShareManager*>(m_documentShareManagerModelCompPtr.GetPtr())
+				: nullptr;
+	const auto canView = [this, sharesPtr](const imtgql::CGqlRequest& subscriber, const QByteArray& id){
+		return !id.isEmpty() && HasObjectAccess(*m_objectCollectionCompPtr, sharesPtr,
+					subscriber, {id}, imtauth::IDocumentShareInfo::DAL_VIEW);
+	};
+
+	if (!isRemoved && !isAllChanged && !itemId.isEmpty()){
+		PublishChange(data, [canView, itemId](const imtgql::CGqlRequest& subscriber){
+			return canView(subscriber, itemId);
+		});
+		return;
+	}
+
+	// Removed rows cannot be checked against the current list. Instead send an ID-free refresh
+	// to the initiating data space and effective share recipients. Transfers also refresh the destination.
+	// An unscoped background change does not get to broadcast to every tenant.
+	imtbase::TenantType sourceType = imtbase::TT_ORGANIZATION;
+	const imtgql::IGqlContext* sourcePtr = imtgql::CGqlRequestContextManager::GetContext();
+	const QByteArray sourceTenantId = sourcePtr != nullptr ? imtgql::GetDataTenantId(*sourcePtr, sourceType) : QByteArray();
+	const QByteArray refresh = QByteArrayLiteral(R"({"typeOperation":"updated"})");
+	PublishChange(refresh, [sourceType, sourceTenantId, changedIds, canView, isRemoved, sharesPtr](const imtgql::CGqlRequest& subscriber){
+		const imtgql::IGqlContext* contextPtr = subscriber.GetRequestContext();
+		if (contextPtr == nullptr){
+			return false;
+		}
+
+		imtbase::TenantType targetType = imtbase::TT_ORGANIZATION;
+		const QByteArray targetTenantId = imtgql::GetDataTenantId(*contextPtr, targetType);
+		if (!sourceTenantId.isEmpty() && sourceType == targetType && sourceTenantId == targetTenantId){
+			return true;
+		}
+
+		if (isRemoved){
+			if (sharesPtr == nullptr || targetType != imtbase::TT_ORGANIZATION || targetTenantId.isEmpty() || changedIds.isEmpty()){
+				return false;
+			}
+
+			istd::TDelPtr<imtauth::CTenantFilterParam> filterPtr(imtauthgql::CreateTenantFilterParam(subscriber));
+			for (const QByteArray& objectId : changedIds){
+				if (filterPtr.IsValid() && sharesPtr->GetEffectiveAccessLevel(objectId, *filterPtr) >= imtauth::IDocumentShareInfo::DAL_VIEW){
+					return true;
+				}
+			}
+
+			return false;
+		}
+
+		for (const QByteArray& objectId : changedIds){
+			if (canView(subscriber, objectId)){
+				return true;
+			}
+		}
+
+		return false;
+	});
 }
 
 
@@ -205,7 +278,9 @@ void CObjectCollectionChangeNotifierComp::OnSharesUpdate(const istd::IChangeable
 }
 
 
-void CObjectCollectionChangeNotifierComp::PublishChange(const QByteArray& data)
+void CObjectCollectionChangeNotifierComp::PublishChange(
+			const QByteArray& data,
+			const std::function<bool(const imtgql::CGqlRequest&)>& isVisible)
 {
 	QByteArray collectionChangedCommandId;
 	if (m_collectionIdAttrPtr.IsValid() && !(*m_collectionIdAttrPtr).isEmpty()){
@@ -213,13 +288,13 @@ void CObjectCollectionChangeNotifierComp::PublishChange(const QByteArray& data)
 	}
 
 	if (!collectionChangedCommandId.isEmpty()){
-		PublishData(collectionChangedCommandId, data);
+		PublishDataFiltered(collectionChangedCommandId, data, isVisible);
 	}
 
 	for (int index = 0; index < m_commandIdsAttrPtr.GetCount(); ++index){
 		const QByteArray& commandId = m_commandIdsAttrPtr[index];
 		if (commandId != collectionChangedCommandId){
-			PublishData(commandId, data);
+			PublishDataFiltered(commandId, data, isVisible);
 		}
 	}
 }

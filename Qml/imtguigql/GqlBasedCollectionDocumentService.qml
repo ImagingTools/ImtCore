@@ -265,6 +265,19 @@ DocumentServiceBase {
 	function saveDocument(documentId, documentName){
 		startSaveDocument(documentId)
 
+		let index = getDocumentIndexByDocumentId(documentId)
+		let decorator = index >= 0 ? __internal.openedDocuments[index].documentDecorator : null
+		if (decorator){
+			decorator.saveAfterUpdates(function(){
+				root.sendSaveDocument(documentId, documentName)
+			})
+		}
+		else{
+			sendSaveDocument(documentId, documentName)
+		}
+	}
+
+	function sendSaveDocument(documentId, documentName){
 		if (saveDocumentOverride){
 			saveDocumentOverride(documentId, documentName)
 			return
@@ -338,7 +351,7 @@ DocumentServiceBase {
 			}
 		}
 
-		if (documentIsDirty(documentId) && !force && !documentIsUntouchedNew(documentId)){
+		if (!force && (root.documentHasPendingUpdates(documentId) || (root.documentIsDirty(documentId) && !root.documentIsUntouchedNew(documentId)))){
 			tryCloseDirtyDocument(documentId, closeFunc)
 		}
 		else{
