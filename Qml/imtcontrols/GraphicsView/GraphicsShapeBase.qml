@@ -216,9 +216,14 @@ QtObject {
 	}
 
 	// Mouse button on a selected shape that is not dragged as a whole (IMouseActionObserver::OnMouseButton);
-	// true if the shape takes the mouse, e.g. a ticker drag starts
-	function onTickerMouseButton(screenPosition, isDown){
+	// true if the shape takes the mouse, e.g. a ticker drag starts. button: Qt.LeftButton or Qt.RightButton
+	function onTickerMouseButton(screenPosition, isDown, button){
 		return false
+	}
+
+	// Whether the shape is moved with the selected shapes (IDraggable::IsDraggable)
+	function isDraggable(){
+		return isEditablePosition
 	}
 
 	// Mouse move while the shape has the mouse (IMouseActionObserver::OnMouseMove); true if the shape changed
@@ -269,7 +274,7 @@ QtObject {
 			return viewItem.getEditMode()
 		}
 
-		return editModeMove
+		return editModeNone
 	}
 
 	// The line width in logical units within which a line of the shape at the screen position is touched

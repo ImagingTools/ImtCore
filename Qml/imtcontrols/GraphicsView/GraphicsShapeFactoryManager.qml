@@ -476,27 +476,21 @@ QtObject {
 			typeName: "Polygon2dShape"
 			qmlShapeComp: factoryManager.polygonShapeComp
 
-			// An open polygon is drawn as a polyline
-			function getShapeComp(shapeItemArg){
-				if(shapeItemArg.m_polygon2d.m_isClosed === false){
-					return factoryManager.polyLineShapeComp
-				}
-
-				return qmlShapeComp
-			}
-
+			// A closed polygon as iview::CPolygonShape, an open one as iview::CPolylineShape
 			function updateQmlShape(shapeObj, shapeItemArg) {
 				let polygon2d = shapeItemArg.m_polygon2d
 				let pen = getPen(shapeItemArg)
 				let brush = getBrush(shapeItemArg)
+				let isPolyline = polygon2d.m_isClosed === false
 
+				shapeObj.isPolyline = isPolyline
+				shapeObj.isClosed = !isPolyline
 				shapeObj.points = getPointList(polygon2d.m_points)
 				shapeObj.penAlpha = getAlpha(pen, shapeObj.penAlpha)
 				shapeObj.lineWidth = getPenWidth(pen, shapeObj.lineWidth)
 
-				if(shapeObj.brashAlpha === undefined){
-					// PolyLineShape
-					shapeObj.color = getColor(pen, shapeObj.color)
+				if(isPolyline){
+					shapeObj.color = getColor(pen, "black")
 
 					return
 				}
@@ -509,17 +503,25 @@ QtObject {
 			function updateShapeModel(shapeObj, shapeItemArg) {
 				let polygon2d = shapeItemArg.m_polygon2d
 				setPointList(polygon2d, polygon2d.m_points, shapeObj.points)
+
+				// A closed polyline can be opened at a node (edit mode remove, right button)
+				if(shapeObj.isPolyline && polygon2d.m_isClosed !== shapeObj.isClosed){
+					polygon2d.m_isClosed = shapeObj.isClosed
+				}
 			}
 		}
 	}
 	property Component polyLineShapeSdlComp: Component{
 		GraphicsShapeFactoryBase{
 			typeName: "Polyline2dShape"
-			qmlShapeComp: factoryManager.polyLineShapeComp
+			qmlShapeComp: factoryManager.polygonShapeComp
 
+			// As iview::CPolylineShape, always open
 			function updateQmlShape(lineObj, shapeItemArg) {
 				let pen = getPen(shapeItemArg)
 
+				lineObj.isPolyline = true
+				lineObj.isClosed = false
 				lineObj.points = getPointList(shapeItemArg.m_polyline2d.m_points)
 				lineObj.color = getColor(pen, "black")
 				lineObj.penAlpha = getAlpha(pen, 1)

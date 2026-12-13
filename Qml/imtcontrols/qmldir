@@ -238,6 +238,7 @@ GraphicsShapeFactoryBase 1.0 ./GraphicsView/GraphicsShapeFactoryBase.qml
 
 PolygonShape 1.0 ./GraphicsView/PolygonShape.qml
 RectangleShape 1.0 ./GraphicsView/RectangleShape.qml
+RectControlledShapeBase 1.0 ./GraphicsView/RectControlledShapeBase.qml
 CircleShape 1.0 ./GraphicsView/CircleShape.qml
 PointShape 1.0 ./GraphicsView/PointShape.qml
 TiledImageShape2d 1.0 ./GraphicsView/TiledImageShape2d.qml

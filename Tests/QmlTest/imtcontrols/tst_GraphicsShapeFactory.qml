@@ -163,9 +163,11 @@ TestCase {
 		let shapes = createShapes('[{"__typename":"Polygon2dShape","polygon2d":{"points":[{"x":0,"y":0},{"x":1,"y":0},{"x":1,"y":1}],"isClosed":false}},'
 					+ '{"__typename":"Polygon2dShape","polygon2d":{"points":[{"x":0,"y":0},{"x":1,"y":0},{"x":1,"y":1}],"isClosed":true}}]')
 
+		// iview::CPolylineShape and CPolygonShape
 		compare(shapes.length, 2)
-		verify(shapes[0].isMultiColor !== undefined)
-		verify(shapes[1].isMultiColor === undefined)
+		verify(shapes[0].isPolyline)
+		verify(!shapes[0].isClosed)
+		verify(!shapes[1].isPolyline)
 		compare(shapes[1].points.length, 3)
 	}
 

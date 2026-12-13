@@ -615,9 +615,15 @@ Rectangle {
 	property var tickerFocusedShape: null // the shape that has the mouse (ticker drag), like the focused shape of iview
 	property bool isShapeDragActive: false // the selected shapes are dragged (CViewBase::VM_DRAG)
 	property bool isTickerCursorSet: false
+	property var draggedTickerShapes: [] // the shapes moved with the drag of the selection
+	property bool isTickerPressHandled: false // the press went to the shapes with tickers, so does the release
 
-	// The edit mode for the shapes (iview::ISelectable::EditMode): 1 move, 2 add points, 3 remove points
+	// The edit mode for the shapes (iview::ISelectable::EditMode): 0 none (the default of iview: shapes are moved and
+	// transformed as a whole), 1 move points, 2 add points, 3 remove points
 	function getEditMode(){
+		if(isPointsEditMode){
+			return 1
+		}
 		if(isPointsAdditionMode){
 			return 2
 		}
@@ -625,7 +631,7 @@ Rectangle {
 			return 3
 		}
 
-		return 1
+		return 0
 	}
 
 	function isTickerShape(shape){
@@ -677,8 +683,15 @@ Rectangle {
 		return null
 	}
 
-	// Mouse button down (CInteractiveViewLayer::OnMouseButton); true if a shape with tickers took it
+	// Mouse button down (CInteractiveViewLayer::OnMouseButton); true if a shape with tickers took it, then the release
+	// goes to them as well
 	function onTickerMousePressed(mouse){
+		isTickerPressHandled = dispatchTickerMousePress(mouse)
+
+		return isTickerPressHandled
+	}
+
+	function dispatchTickerMousePress(mouse){
 		canvas.setViewMatrixParams()
 
 		let position = Qt.point(mouse.x, mouse.y)
@@ -693,7 +706,7 @@ Rectangle {
 			if(isDraggable && mouse.button === Qt.LeftButton && !(mouse.modifiers & Qt.ShiftModifier)){
 				beginShapeDrag(position)
 			}
-			else if(shape.onTickerMouseButton(position, true)){
+			else if(shape.onTickerMouseButton(position, true, mouse.button)){
 				tickerFocusedShape = shape
 			}
 
@@ -727,12 +740,15 @@ Rectangle {
 		}
 
 		let shapes = getSelectedTickerShapes()
+		let draggedShapes = []
 		for(let i = 0; i < shapes.length; i++){
-			if(shapes[i].isEditablePosition){
+			if(shapes[i].isDraggable()){
 				shapes[i].beginDrag(position)
+				draggedShapes.push(shapes[i])
 			}
 		}
 
+		draggedTickerShapes = draggedShapes
 		isShapeDragActive = true
 	}
 
@@ -747,11 +763,9 @@ Rectangle {
 		}
 
 		if(isShapeDragActive){
-			let shapes = getSelectedTickerShapes()
+			let shapes = draggedTickerShapes
 			for(let i = 0; i < shapes.length; i++){
-				if(shapes[i].isEditablePosition){
-					shapes[i].setDragPosition(position)
-				}
+				shapes[i].setDragPosition(position)
 			}
 
 			return true
@@ -763,21 +777,21 @@ Rectangle {
 	// Mouse button up: the ticker drag or the drag of the shapes ends and is written into the models; true if one was active
 	function onTickerMouseReleased(mouse){
 		let position = Qt.point(mouse.x, mouse.y)
-		let wasActive = false
+		let wasActive = isTickerPressHandled
+		isTickerPressHandled = false
 		if(tickerFocusedShape){
 			let shape = tickerFocusedShape
 			tickerFocusedShape = null
-			shape.onTickerMouseButton(position, false)
+			shape.onTickerMouseButton(position, false, mouse.button)
 			wasActive = true
 		}
 
 		if(isShapeDragActive){
 			isShapeDragActive = false
-			let shapes = getSelectedTickerShapes()
+			let shapes = draggedTickerShapes
+			draggedTickerShapes = []
 			for(let i = 0; i < shapes.length; i++){
-				if(shapes[i].isEditablePosition){
-					shapes[i].endDrag()
-				}
+				shapes[i].endDrag()
 			}
 			wasActive = true
 		}
@@ -842,6 +856,11 @@ Rectangle {
 				for(let j = 0; j < shapeModel.length; j++){
 					let shape = shapeModel[j];
 					if(!shape.canSelect && selectionCodition){
+						continue
+					}
+
+					// The shapes with tickers are found by their touch state (onTickerMousePressed)
+					if(graphicsView.isTickerShape(shape)){
 						continue
 					}
 
@@ -1170,7 +1189,14 @@ Rectangle {
 			propagateMouseEvents: graphicsView.propagateMouseEvents
 			propagateWheelEvents: graphicsView.propagateWheelEvents
 
+			// The right button only reaches the shapes with tickers (e.g. CPolylineShape opens at a node)
+			acceptedButtons: Qt.LeftButton | Qt.RightButton
+
 			onClicked: {
+				if(mouse.button === Qt.RightButton){
+					return
+				}
+
 				//console.log("CLICKED!!!")
 				if(graphicsView.receiveMouseEvents){
 					graphicsView.mouseClicked(mouse)
@@ -1189,6 +1215,15 @@ Rectangle {
 
 			onPressed: {
 				//console.log("PRESSED!!!")
+				if(mouse.button === Qt.RightButton){
+					if(graphicsView.restrictMouseReacion || !graphicsView.onTickerMousePressed(mouse)){
+						controlArea.isPressed = false
+						mouse.accepted = false
+					}
+
+					return
+				}
+
 				if(graphicsView.receiveMouseEvents){
 					graphicsView.mousePressed(mouse)
 				}
@@ -1242,6 +1277,13 @@ Rectangle {
 
 			onReleased: {
 				//console.log("RELEASED!!!")
+				if(mouse.button === Qt.RightButton){
+					controlArea.isPressed = false
+					graphicsView.onTickerMouseReleased(mouse)
+
+					return
+				}
+
 				if(graphicsView.receiveMouseEvents){
 					graphicsView.mouseReleased(mouse)
 				}
@@ -1318,7 +1360,7 @@ Rectangle {
 
 			onDeltaSignal: {
 				// Shapes with tickers are moved in onPositionChanged
-				if(graphicsView.tickerFocusedShape || graphicsView.isShapeDragActive){
+				if(graphicsView.isTickerPressHandled || graphicsView.tickerFocusedShape || graphicsView.isShapeDragActive){
 					return
 				}
 
