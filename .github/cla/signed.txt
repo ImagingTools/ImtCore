@@ -1,0 +1,11 @@
+# GitHub accounts for which a signed contributor agreement with
+# ImagingTools GmbH is on file.
+#
+# Pull requests from accounts that are not members of the organization
+# may only be merged once the account is listed here (status check "CLA").
+#
+# Format: one account per line, optionally followed by a comment.
+#   github-login   # date of the agreement, individual/corporate version
+#
+# Only ImagingTools GmbH adds accounts, after the signed agreement
+# has been received.
