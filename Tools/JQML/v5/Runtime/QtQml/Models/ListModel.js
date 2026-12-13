@@ -1,3 +1,4 @@
+const { insertRange, moveRange } = require('../../Core/arrayRange')
 const engine = require('../../Core/engine')
 const { QtObject } = require('../../Core/QtObject')
 const { defineType } = require('../../Core/type')
@@ -16,14 +17,6 @@ const missing = (value) => value === undefined || value === null
 
 // Without dynamicRoles a role is created by the first value seen for it and every element has it,
 // an undefined/null member creates no role (QQmlListModel, ListModel::setOrCreateProperty)
-// array.splice(index, 0, ...items) without passing the items as arguments: past about 100000 of them the call stack
-// overflows (RangeError)
-function spliceIn(array, index, items){
-    let tail = array.splice(index)
-    for(let i = 0; i < items.length; i++) array.push(items[i])
-    for(let i = 0; i < tail.length; i++) array.push(tail[i])
-}
-
 class ListModel extends QtObject {
     constructor(parent = null){
         super(parent)
@@ -105,7 +98,7 @@ class ListModel extends QtObject {
 
     insert(index, value){
         let rows = Array.isArray(value) ? value : [value]
-        spliceIn(this.$rows, index, rows.map(row => this.$newRow(row)))
+        insertRange(this.$rows, index, rows.map(row => this.$newRow(row)))
         this.$notify('insert', index, rows.length)
     }
 
@@ -153,10 +146,9 @@ class ListModel extends QtObject {
     }
 
     move(from, to, count = 1){
-        let moved = this.$rows.splice(from, count)
-        spliceIn(this.$rows, to, moved)
+        let moved = moveRange(this.$rows, from, to, count)
         // views that move their delegates take 'move'; the others build again as for a reset
-        if(moved.length && from !== to) this.$notify('move', from, moved.length, null, to)
+        if(moved && from !== to) this.$notify('move', from, moved, null, to)
     }
 
     $addView(view){

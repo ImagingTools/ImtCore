@@ -33,6 +33,12 @@ QtObject {
 	property int maxSize: 10
 
 	/*!
+		Path of the current history entry: "<page>", or "<page>/<type>/<object id>"
+		while a document is open. Empty before the first navigation.
+	*/
+	property string currentPath: ""
+
+	/*!
 		Emitted when navigation is requested.
 
 		\param path            Array of path segments
@@ -234,6 +240,12 @@ QtObject {
 			function clear() {
 				stack = []
 				currentIndex = -1
+				updateCurrentPath()
+			}
+
+			function updateCurrentPath() {
+				let entry = (currentIndex >= 0 && currentIndex < stack.length) ? stack[currentIndex] : null
+				root.currentPath = entry && entry.path ? entry.path : ""
 			}
 	
 			/*
@@ -264,6 +276,7 @@ QtObject {
 	
 				// set to last
 				currentIndex = stack.length - 1
+				updateCurrentPath()
 			}
 	
 			/*
@@ -276,6 +289,8 @@ QtObject {
 					return
 				}
 	
+				updateCurrentPath()
+
 				let entry = stack[currentIndex]
 				if (!entry || !entry.path) {
 					console.log("navigateInternal: empty entry")

@@ -1,6 +1,7 @@
 // TreeView (qquicktreeview.cpp of Qt 6.12) over QQmlTreeModelToTableModel (qqmltreemodeltotablemodel.cpp): the tree
 // model is shown as a table of its visible rows, a row's children following it while it is expanded. The table is a
 // TableView of that proxy; the selection model, index(), cellAtIndex() and the editor work on the indexes of the tree.
+const { insertRange } = require('../Core/arrayRange')
 const engine = require('../Core/engine')
 const { defineType } = require('../Core/type')
 const { QPoint } = require('../Core/ValueTypes')
@@ -55,6 +56,7 @@ class TreeModelToTableModel extends AbstractItemModel {
         this.$items = []                // { index: QPersistentModelIndex, depth, expanded }
         this.$expanded = new ExpandedSet()  // the expanded indexes (QSet<QPersistentModelIndex>)
         this.$itemsToExpand = []
+        this.$expandHead = 0
         this.$rootIndex = new QPersistentModelIndex(INVALID)
         this.$links = []
         this.$aggregating = 0
@@ -215,8 +217,7 @@ class TreeModelToTableModel extends AbstractItemModel {
             inserted[i] = item
             if(expanded) this.$itemsToExpand.push(item)
         }
-        if(startIdx >= this.$items.length) for(let item of inserted) this.$items.push(item)
-        else this.$items.splice(startIdx, 0, ...inserted)
+        insertRange(this.$items, startIdx, inserted)
         if(doInsertRows) this.endInsertRows()
         if(doExpandPendingRows) this.$expandPendingRows(doInsertRows)
     }
@@ -270,12 +271,14 @@ class TreeModelToTableModel extends AbstractItemModel {
     }
 
     $expandPendingRows(doInsertRows = true){
-        while(this.$itemsToExpand.length){
-            let item = this.$itemsToExpand.shift()
+        while(this.$expandHead < this.$itemsToExpand.length){
+            let item = this.$itemsToExpand[this.$expandHead++]
             let count = this.$model.$rowCount(item.index.index)
             if(count === 0) continue
             this.$showModelChildItems(item, 0, count - 1, doInsertRows, false)
         }
+        this.$itemsToExpand.length = 0
+        this.$expandHead = 0
     }
 
     collapseRecursively(row){
