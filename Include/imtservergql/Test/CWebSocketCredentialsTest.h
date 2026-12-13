@@ -42,6 +42,7 @@ private slots:
 	void ChangedServerTokenChecksAgain();
 	void MoreAccessKeepsTheSubscription();
 	void MoreAccessKeepsTheCacheFresh();
+	void SharedRemovalRefreshesOnlyAffectedTenants();
 	void RecipientChannelOutlivesANarrowing_data();
 	void RecipientChannelOutlivesANarrowing();
 	void RecipientChannelEndsWhenRefused();

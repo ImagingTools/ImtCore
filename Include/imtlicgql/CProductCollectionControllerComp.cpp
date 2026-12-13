@@ -28,6 +28,7 @@
 #include <imtlic/CLicenseDefinition.h>
 #include <imtlic/CProductInfo.h>
 #include <imtlic/IFeatureInfo.h>
+#include <imtlicgql/CatalogSelection.h>
 #include <imtlicgql/imtlicgql.h>
 #include <imtgql/imtgql.h>
 #include <imtlicgql/ProductRepresentation.h>
@@ -192,22 +193,17 @@ bool CProductCollectionControllerComp::PrepareImportedObject(const imtgql::CGqlR
 		productParams.SetSlaveSet(&scopedParams);
 		productParams.SetEditableParameter("ComplexFilter", &productFilter);
 
-		std::unique_ptr<imtbase::IObjectCollectionIterator> iteratorPtr(
-			m_objectCollectionCompPtr->CreateObjectCollectionIterator(QByteArray(), 0, -1, &productParams));
-		if (!iteratorPtr || iteratorPtr->GetElementsCount() < 0){
-			errorMessage = readErrorMessage;
-			return false;
-		}
+		bool duplicate = false;
+		const bool isRead = ReadCatalog(*m_objectCollectionCompPtr, productParams,
+					[&](const QByteArray&, const imtbase::IObjectCollection::DataPtr& dataPtr){
+			const auto* productPtr = dynamic_cast<const imtlic::IProductInfo*>(dataPtr.GetPtr());
+			duplicate = productPtr != nullptr && productPtr->GetProductId() == productId;
 
-		while (iteratorPtr->Next()){
-			imtbase::IObjectCollection::DataPtr dataPtr;
-			if (iteratorPtr->GetObjectData(dataPtr)){
-				const imtlic::IProductInfo* tenantProductInfoPtr = dynamic_cast<const imtlic::IProductInfo*>(dataPtr.GetPtr());
-				if (tenantProductInfoPtr != nullptr && tenantProductInfoPtr->GetProductId() == productId){
-					errorMessage = QStringLiteral("The product '%1' already exists").arg(QString::fromUtf8(productId));
-					return false;
-				}
-			}
+			return productPtr != nullptr && !duplicate;
+		});
+		if (!isRead){
+			errorMessage = duplicate ? QStringLiteral("The product '%1' already exists").arg(QString::fromUtf8(productId)) : readErrorMessage;
+			return false;
 		}
 	}
 
@@ -246,34 +242,32 @@ bool CProductCollectionControllerComp::PrepareImportedObject(const imtgql::CGqlR
 
 	// A root feature already in the catalog of the tenant under another key would give two features one path.
 	QMap<QByteArray, QByteArray> catalogRootKeys;
-	{
-		std::unique_ptr<imtbase::IObjectCollectionIterator> iteratorPtr(
-			m_featureCollectionCompPtr->CreateObjectCollectionIterator(QByteArray(), 0, -1, &scopedParams));
-		if (!iteratorPtr || iteratorPtr->GetElementsCount() < 0){
-			errorMessage = readErrorMessage;
+	const bool isRead = ReadCatalog(*m_featureCollectionCompPtr, scopedParams,
+				[&catalogRootKeys](const QByteArray& id, const imtbase::IObjectCollection::DataPtr& dataPtr){
+		const auto* featurePtr = dynamic_cast<const imtlic::IFeatureInfo*>(dataPtr.GetPtr());
+		if (featurePtr == nullptr){
 			return false;
 		}
 
-		while (iteratorPtr->Next()){
-			imtbase::IObjectCollection::DataPtr dataPtr;
-			if (iteratorPtr->GetObjectData(dataPtr)){
-				const imtlic::IFeatureInfo* featureInfoPtr = dynamic_cast<const imtlic::IFeatureInfo*>(dataPtr.GetPtr());
-				if (featureInfoPtr != nullptr){
-					catalogRootKeys.insert(featureInfoPtr->GetFeatureId(), iteratorPtr->GetObjectId());
-				}
-			}
-		}
+		catalogRootKeys.insert(featurePtr->GetFeatureId(), id);
+		return true;
+	});
+	if (!isRead){
+		errorMessage = readErrorMessage;
+		return false;
 	}
 
 	QStringList conflicts;
 	for (const QByteArray& featureUuid : featureUuids){
 		imtbase::IObjectCollection::DataPtr dataPtr;
-		if (!featureCollectionPtr->GetObjectData(featureUuid, dataPtr)){
-			continue;
+		const auto* featureInfoPtr = featureCollectionPtr->GetObjectData(featureUuid, dataPtr)
+					? dynamic_cast<const imtlic::IFeatureInfo*>(dataPtr.GetPtr()) : nullptr;
+		if (featureInfoPtr == nullptr){
+			errorMessage = readErrorMessage;
+			return false;
 		}
 
-		const imtlic::IFeatureInfo* featureInfoPtr = dynamic_cast<const imtlic::IFeatureInfo*>(dataPtr.GetPtr());
-		const QByteArray catalogKey = featureInfoPtr != nullptr ? catalogRootKeys.value(featureInfoPtr->GetFeatureId()) : QByteArray();
+		const QByteArray catalogKey = catalogRootKeys.value(featureInfoPtr->GetFeatureId());
 		if (!catalogKey.isEmpty() && catalogKey != featureKeys.value(featureUuid)){
 			conflicts << QString::fromUtf8(featureInfoPtr->GetFeatureId());
 		}

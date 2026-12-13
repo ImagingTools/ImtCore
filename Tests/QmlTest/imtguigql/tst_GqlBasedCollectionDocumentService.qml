@@ -161,6 +161,24 @@ TestCase {
 		compare(service.calls, [["save", "doc"]])
 	}
 
+	function test_closeDuringFirstEdit(){
+		let service = testCase.openDocument(true)
+		service.setDocumentIsDirty("doc", false)
+		let controller = testCase.controllerOf(service)
+		controller.waitForUpdatesBeforeSave = true
+		controller.updateDocumentFromRepresentation()
+		verify(!service.documentIsDirty("doc"))
+
+		service.closeDocument("doc", false)
+		compare(service.calls, [])
+		controller.documentUpdated("doc")
+		compare(service.calls, [])
+		controller.documentUpdated("doc")
+		compare(service.calls, [["save", "doc"]])
+		service.documentSaved("doc")
+		compare(service.calls, [["save", "doc"], ["close", "doc"]])
+	}
+
 	function test_failedRepresentationDoesNotSaveOrCloseDocument(){
 		let service = openDocument(true)
 		let controller = controllerOf(service)

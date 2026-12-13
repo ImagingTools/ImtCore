@@ -76,13 +76,10 @@ ParamEditorBase {
 						model: comboBoxModel
 						changeable: schedulerParamEditor.schedulerParam !== null
 
-						Connections {
-							target: comboBox.cbRef
-
-							function onFinished(itemId, index){
-								if (schedulerParamEditor.schedulerParam && index >= 0 && index < group.intervals.length){
-									schedulerParamEditor.schedulerParam.m_interval = group.intervals[index]
-								}
+						onCurrentIndexChanged: {
+							let index = comboBox.currentIndex
+							if (schedulerParamEditor.schedulerParam && index >= 0 && index < group.intervals.length && group.schedulerInterval !== group.intervals[index]){
+								schedulerParamEditor.schedulerParam.m_interval = group.intervals[index]
 							}
 						}
 					}

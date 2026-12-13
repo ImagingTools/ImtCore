@@ -351,7 +351,7 @@ DocumentServiceBase {
 			}
 		}
 
-		if (documentIsDirty(documentId) && !force && !documentIsUntouchedNew(documentId)){
+		if (!force && (root.documentHasPendingUpdates(documentId) || (root.documentIsDirty(documentId) && !root.documentIsUntouchedNew(documentId)))){
 			tryCloseDirtyDocument(documentId, closeFunc)
 		}
 		else{

@@ -20,7 +20,10 @@
 #include <imtclientgql/CObjectCollectionSubscriberComp.h>
 #include <imtclientgql/CGqlRemoteRepresentationControllerComp.h>
 #include <imtclientgql/CSubscriptionManagerComp.h>
+#include <imtauth/CDocumentShareManagerComp.h>
+#include <imtauth/ITenantFilterParam.h>
 #include <imtauth/CUserInfo.h>
+#include <imtgql/CGqlRequestContextManager.h>
 #include <itest/CStandardTestExecutor.h>
 #include <imtbase/imtbase.h>
 #include <imtgql/CGqlContext.h>
@@ -414,6 +417,23 @@ protected:
 	istd::IChangeableUniquePtr CreateObjectInstance(const QByteArray&) const override
 	{
 		return new imtauth::CUserInfo;
+	}
+};
+
+
+class CRemovalSharesComp: public imod::TModelWrap<imtauth::CDocumentShareManagerComp>
+{
+public:
+	typedef imod::TModelWrap<imtauth::CDocumentShareManagerComp> BaseClass;
+	I_BEGIN_COMPONENT(CRemovalSharesComp)
+		I_REGISTER_INTERFACE(imod::IModel);
+	I_END_COMPONENT
+
+	imtauth::IDocumentShareInfo::AccessLevel GetEffectiveAccessLevel(
+				const QByteArray& entityId, const imtauth::ITenantFilterParam& filter) const override
+	{
+		return entityId == "shared" && filter.GetTenantId() == "recipient"
+					? imtauth::IDocumentShareInfo::DAL_VIEW : imtauth::IDocumentShareInfo::DAL_NONE;
 	}
 };
 
@@ -1223,6 +1243,59 @@ void CWebSocketCredentialsTest::MoreAccessKeepsTheSubscription()
 	fixture.ChangeAccess();
 	QTRY_COMPARE_WITH_TIMEOUT(fixture.controller->removals.load(), 1, 2000);
 	QTRY_COMPARE_WITH_TIMEOUT(fixture.DroppedCodes(), QByteArrayList{imtservergql::s_subscriptionPermissionsChangedCode}, 1000);
+}
+
+
+void CWebSocketCredentialsTest::SharedRemovalRefreshesOnlyAffectedTenants()
+{
+	icomp::TSimSharedComponentPtr<CCacheCollectionComp> source;
+	source->InitComponent();
+	imtauth::CUserInfo user;
+	QCOMPARE(source->InsertNewObject("User", "Private", "", &user, "private"), QByteArray("private"));
+	QCOMPARE(source->InsertNewObject("User", "Shared", "", &user, "shared"), QByteArray("shared"));
+
+	icomp::TSimSharedComponentPtr<CRemovalSharesComp> shares;
+	shares->InitComponent();
+	icomp::TSimSharedComponentPtr<CResponseDispatcherComp> delivery;
+	delivery->InitComponent();
+	icomp::TSimSharedComponentPtr<CCachePublisherComp> publisher;
+	publisher->SetRef("ObjectCollection", source);
+	publisher->SetRef("DocumentShareManager", shares);
+	publisher->SetRef("RequestManager", delivery);
+	publisher->SetIdAttr("CollectionId", "Users");
+	publisher->SetBoolAttr("TenantScoped", true);
+	publisher->InitComponent();
+
+	imtrest::CWebSocketProtocolEngineComp engine;
+	imtrest::CWebSocketRequest networkRequest(engine);
+	networkRequest.SetConnectionId("connection");
+	for (const QByteArray& tenant : QByteArrayList{"owner", "recipient", "other"}){
+		imtgql::IGqlContextSharedPtr context(new imtgql::CGqlContext);
+		context->SetTenantId(tenant);
+		imtgql::CGqlRequest request(imtgql::IGqlRequest::RT_SUBSCRIPTION, "OnUsersCollectionChanged");
+		request.AddField("typeOperation", imtgql::CGqlFieldObject());
+		request.SetGqlContext(context);
+		QString error;
+		QVERIFY2(publisher->RegisterSubscription(tenant, request, networkRequest, error), qPrintable(error));
+	}
+
+	QStringList recipients;
+	delivery->onResponse = [&recipients](const QByteArray& bytes){
+		const auto frame = QJsonDocument::fromJson(bytes).object();
+		recipients.append(frame.value("id").toString());
+		const auto data = frame.value("payload").toObject().value("data").toObject();
+		const QJsonObject refresh{{"typeOperation", "updated"}};
+		QCOMPARE(data.value("OnUsersCollectionChanged").toObject(), refresh);
+	};
+
+	imtgql::CGqlContext owner;
+	owner.SetTenantId("owner");
+	imtgql::CGqlRequestContextManager::SetContext(&owner);
+	const bool removed = source->RemoveElements({"private", "shared"});
+	imtgql::CGqlRequestContextManager::Clear();
+	QVERIFY(removed);
+	recipients.sort();
+	QCOMPARE(recipients, QStringList({"owner", "recipient"}));
 }
 
 
