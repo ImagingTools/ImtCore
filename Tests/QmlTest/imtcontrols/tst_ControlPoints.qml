@@ -13,11 +13,30 @@ TestCase {
 	height: 300
 	when: windowShown
 
-	GraphicsView {
-		id: graphicsView
+	// TestCase itself is invisible: the view needs a visible parent to get mouse events
+	Component {
+		id: graphicsViewComp
 
-		width: 400
-		height: 300
+		GraphicsView {
+			width: 400
+			height: 300
+		}
+	}
+
+	property var graphicsView: null
+
+	function initTestCase(){
+		graphicsView = graphicsViewComp.createObject(testCase.parent)
+		verify(graphicsView)
+		waitForRendering(graphicsView)
+	}
+
+	function cleanupTestCase(){
+		if(graphicsView){
+			factoryManager.releaseShapes(graphicsView.getActiveLayer())
+			graphicsView.destroy()
+			graphicsView = null
+		}
 	}
 
 	GraphicsModel {
@@ -27,7 +46,7 @@ TestCase {
 	GraphicsShapeFactoryManager {
 		id: factoryManager
 
-		graphicsViewItem: graphicsView
+		graphicsViewItem: testCase.graphicsView
 	}
 
 	GraphicsCalibration2d {
