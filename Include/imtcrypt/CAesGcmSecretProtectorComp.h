@@ -15,7 +15,7 @@ namespace imtcrypt
 
 /**
 	Authenticated AES-256-GCM protection of secrets stored in a database.
-	The 32-byte key is read (Base64) from an environment variable, so it never resides next to the protected data.
+	The 32-byte key is configured as a Base64 value in the component composition. The environment variable is a fallback.
 	Output layout: version byte | 12-byte nonce | ciphertext | 16-byte tag.
 */
 class CAesGcmSecretProtectorComp: public icomp::CComponentBase, virtual public ISecretProtector
@@ -25,7 +25,8 @@ public:
 
 	I_BEGIN_COMPONENT(CAesGcmSecretProtectorComp);
 		I_REGISTER_INTERFACE(ISecretProtector);
-		I_ASSIGN(m_keyEnvironmentVariableAttrPtr, "KeyEnvironmentVariable", "Environment variable holding the Base64-encoded 256-bit key", true, "IMT_SECRET_KEY");
+		I_ASSIGN(m_keyAttrPtr, "Key", "Base64-encoded 256-bit key", false, "");
+		I_ASSIGN(m_keyEnvironmentVariableAttrPtr, "KeyEnvironmentVariable", "Environment variable used when Key is empty", false, "IMT_SECRET_KEY");
 	I_END_COMPONENT;
 
 	// reimplemented (ISecretProtector)
@@ -39,6 +40,7 @@ protected:
 private:
 	QByteArray m_key;
 
+	I_ATTR(QByteArray, m_keyAttrPtr);
 	I_ATTR(QByteArray, m_keyEnvironmentVariableAttrPtr);
 };
 
