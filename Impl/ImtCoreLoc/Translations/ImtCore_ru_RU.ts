@@ -21393,6 +21393,179 @@ Errors: 0</source>
     </message>
 </context>
 <context>
+    <name>SupportAssistant</name>
+    <message>
+        <location filename="../../../Qml/imtdeskgui/SupportAssistant.qml" line="+144"/>
+        <source>This application</source>
+        <translation>Это приложение</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Page: %1</source>
+        <translation>Страница: %1</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>on page %1</source>
+        <translation>на странице %1</translation>
+    </message>
+    <message>
+        <location line="+47"/>
+        <source>Thank you! This is what support will get. Check it and press &quot;Send to support&quot;.</source>
+        <translation>Спасибо! Вот что получит поддержка. Проверьте и нажмите «Отправить в поддержку».</translation>
+    </message>
+    <message>
+        <location line="+46"/>
+        <source>Page</source>
+        <translation>Страница</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Link</source>
+        <translation>Ссылка</translation>
+    </message>
+    <message>
+        <location line="+33"/>
+        <source>Done! Your request #%1 is with support now. You will be notified when it is answered.</source>
+        <translation>Готово! Заявка #%1 передана в поддержку. Мы сообщим вам, когда на неё ответят.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Done! Your request is with support now. You will be notified when it is answered.</source>
+        <translation>Готово! Заявка передана в поддержку. Мы сообщим вам, когда на неё ответят.</translation>
+    </message>
+    <message>
+        <location line="+114"/>
+        <source>Something wrong? Ask support</source>
+        <translation>Что-то не так? Напишите в поддержку</translation>
+    </message>
+    <message>
+        <location line="+137"/>
+        <source>Support</source>
+        <translation>Поддержка</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Tell us what went wrong</source>
+        <translation>Расскажите, что пошло не так</translation>
+    </message>
+    <message>
+        <location line="+79"/>
+        <source>Hi! Describe the problem in your own words, the way you would tell a colleague.</source>
+        <translation>Здравствуйте! Опишите проблему своими словами — так, как рассказали бы коллеге.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>I will attach what you are looking at, so support sees exactly where it happened.</source>
+        <translation>Я приложу то, что у вас сейчас открыто, — поддержка увидит, где именно это произошло.</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Something does not work</source>
+        <translation>Что-то не работает</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>When I </source>
+        <translation>Когда я </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>How can I </source>
+        <translation>Как мне </translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>I have a question</source>
+        <translation>У меня вопрос</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>I have an idea</source>
+        <translation>Есть идея</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>It would help if </source>
+        <translation>Было бы удобно, если бы </translation>
+    </message>
+    <message>
+        <location line="+80"/>
+        <source>Your request to support</source>
+        <translation>Ваше обращение в поддержку</translation>
+    </message>
+    <message>
+        <location line="+49"/>
+        <source>Problem</source>
+        <translation>Проблема</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Question</source>
+        <translation>Вопрос</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Idea</source>
+        <translation>Идея</translation>
+    </message>
+    <message>
+        <location line="+44"/>
+        <source>The request could not be sent. Check the connection and try again.</source>
+        <translation>Не удалось отправить обращение. Проверьте подключение и попробуйте ещё раз.</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Sending…</source>
+        <translation>Отправка…</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Send to support</source>
+        <translation>Отправить в поддержку</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Try again</source>
+        <translation>Повторить</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Change text</source>
+        <translation>Изменить текст</translation>
+    </message>
+    <message>
+        <location line="+56"/>
+        <source>Request #%1 created</source>
+        <translation>Заявка #%1 создана</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Request created</source>
+        <translation>Заявка создана</translation>
+    </message>
+    <message>
+        <location line="+26"/>
+        <source>Open ticket</source>
+        <translation>Открыть заявку</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>New request</source>
+        <translation>Новое обращение</translation>
+    </message>
+    <message>
+        <location line="+107"/>
+        <source>Describe the problem…</source>
+        <translation>Опишите проблему…</translation>
+    </message>
+    <message>
+        <location line="+81"/>
+        <source>Enter to send · Shift+Enter for a new line</source>
+        <translation>Enter — отправить · Shift+Enter — новая строка</translation>
+    </message>
+</context>
+<context>
     <name>TDocumentWorkspaceGuiCompBase</name>
     <message>
         <source>Close document</source>

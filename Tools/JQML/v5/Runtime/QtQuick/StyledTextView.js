@@ -1,4 +1,4 @@
-const { familyCss } = require('./TextLayout')
+const { familyCss, boundaries } = require('./TextLayout')
 const { toCss } = require('../Core/color')
 
 // Draw the same run positions used to report StyledText metrics. The DOM never interprets the input markup.
@@ -11,16 +11,18 @@ function render(container, layout, base, color, linkColor, options = {}){
         for(let item of line.items){
             let text = item.text
             if(options.ellipsis && line === firstLine){
-                let limit = container.clientWidth - options.ellipsis.width
+                let limit = options.ellipsis.available - options.ellipsis.width
                 if(item.x >= limit) continue
                 if(!item.img && text && item.x + item.info.advance(text) > limit){
-                    let low = 0, high = text.length
+                    let offsets = boundaries(text)
+                    let at = i => offsets ? offsets[i] : i
+                    let low = 0, high = offsets ? offsets.length - 1 : text.length
                     while(low < high){
                         let mid = Math.ceil((low + high) / 2)
-                        if(item.x + item.info.advance(text.slice(0, mid)) <= limit) low = mid
+                        if(item.x + item.info.advance(text.slice(0, at(mid))) <= limit) low = mid
                         else high = mid - 1
                     }
-                    text = text.slice(0, low)
+                    text = text.slice(0, at(low))
                 }
             }
             if(item.img){
@@ -42,7 +44,7 @@ function render(container, layout, base, color, linkColor, options = {}){
             span.style.fontWeight = String(font.weight)
             span.style.fontStyle = font.italic ? 'italic' : 'normal'
             span.style.textDecoration = [style.underline || base.underline ? 'underline' : '', style.strike || base.strikeout ? 'line-through' : ''].filter(Boolean).join(' ')
-            span.style.letterSpacing = base.letterSpacing ? base.letterSpacing + 'px' : ''
+            // Letter and word spacing inherit from the Text element.
             span.style.color = toCss(style.href !== null ? linkColor : style.color !== null ? style.color : color)
             if(style.background) span.style.backgroundColor = toCss(style.background)
             if(style.href !== null){
@@ -53,11 +55,18 @@ function render(container, layout, base, color, linkColor, options = {}){
             children.appendChild(span)
         }
     }
-    if(options.ellipsis && firstLine){
+    if(options.ellipsis && firstLine && options.ellipsis.width <= options.ellipsis.available){
+        // A trailing space can be a separate formatted run. Drop it before the ellipsis.
+        while(children.lastChild && children.lastChild.tagName === 'SPAN'){
+            let tail = children.lastChild
+            tail.textContent = tail.textContent.replace(/[ \t]+$/, '')
+            if(tail.textContent) break
+            tail.remove()
+        }
         let line = firstLine
         let ellipsis = document.createElement('span')
         ellipsis.textContent = '…'
-        ellipsis.style.cssText = 'position:absolute;white-space:pre;line-height:normal;left:' + Math.max(0, container.clientWidth - options.ellipsis.width) + 'px;top:' + line.y + 'px;'
+        ellipsis.style.cssText = 'position:absolute;white-space:pre;line-height:normal;left:' + (options.ellipsis.available - options.ellipsis.width) + 'px;top:' + line.y + 'px;'
         ellipsis.style.fontFamily = familyCss(base.family)
         ellipsis.style.fontSize = base.pixelSize + 'px'
         ellipsis.style.fontWeight = String(base.weight)

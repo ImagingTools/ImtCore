@@ -93,14 +93,12 @@ class Map extends Item {
         const height = this.$v[Item.HEIGHT]
         const ratio = (typeof window !== 'undefined' && window.devicePixelRatio) || 1
         const canvas = this.$canvas
-        const pixelWidth = Math.round(width * ratio)
-        const pixelHeight = Math.round(height * ratio)
-        if(canvas.width !== pixelWidth || canvas.height !== pixelHeight){
-            canvas.width = pixelWidth
-            canvas.height = pixelHeight
-            canvas.style.width = width + 'px'
-            canvas.style.height = height + 'px'
-        }
+        const pixelWidth = Math.max(0, Math.round(width * ratio))
+        const pixelHeight = Math.max(0, Math.round(height * ratio))
+        if(canvas.width !== pixelWidth) canvas.width = pixelWidth
+        if(canvas.height !== pixelHeight) canvas.height = pixelHeight
+        if(canvas.style.width !== width + 'px') canvas.style.width = width + 'px'
+        if(canvas.style.height !== height + 'px') canvas.style.height = height + 'px'
 
         const context = canvas.getContext('2d')
         context.setTransform(ratio, 0, 0, ratio, 0, 0)
@@ -126,6 +124,7 @@ class Map extends Item {
         const centerY = worldY(this.$center.latitude, tileWorld)
         const left = width / 2 - centerX * scale
         const top = height / 2 - centerY * scale
+        const template = this.$tileTemplate()
         const angle = rad(this.$bearing)
         const halfWidth = (Math.abs(Math.cos(angle)) * width + Math.abs(Math.sin(angle)) * height) / 2
         const halfHeight = (Math.abs(Math.sin(angle)) * width + Math.abs(Math.cos(angle)) * height) / 2
@@ -141,7 +140,7 @@ class Map extends Item {
         for(let tileX = minX; tileX < maxX; tileX++){
             for(let tileY = minY; tileY < maxY; tileY++){
                 const wrappedX = ((tileX % count) + count) % count
-                const image = this.$tile(zoom, wrappedX, tileY)
+                const image = this.$tile(zoom, wrappedX, tileY, template)
                 if(image && image.complete && image.naturalWidth)
                     context.drawImage(image, left + tileX * tileSize, top + tileY * tileSize, tileSize, tileSize)
             }
@@ -166,7 +165,7 @@ class Map extends Item {
             this.$dom.appendChild(this.$attribution)
         }
         if(this.$attribution){
-            this.$attribution.textContent = text
+            if(this.$attribution.textContent !== text) this.$attribution.textContent = text
             this.$attribution.style.display = text ? '' : 'none'
         }
     }
@@ -185,8 +184,7 @@ class Map extends Item {
         return /\{z\}/.test(host) ? host : `${host.replace(/\/+$/, '')}/{z}/{x}/{y}.png`
     }
 
-    $tile(zoom, x, y){
-        const template = this.$tileTemplate()
+    $tile(zoom, x, y, template = this.$tileTemplate()){
         const url = template.replace(/\{z\}/g, zoom).replace(/\{x\}/g, x).replace(/\{y\}/g, y)
         let entry = Map.tiles.get(url)
         if(entry){
@@ -255,14 +253,30 @@ class Map extends Item {
                 context.closePath()
                 this.$fillAndStroke(context, item)
             } else if(item instanceof MapPolyline || item instanceof MapPolygon){
-                const points = item.path.filter(point => point.isValid).map(point => this.$project(point, width, height))
-                if(points.length){
-                    context.moveTo(points[0].x, points[0].y)
-                    for(let index = 1; index < points.length; index++) context.lineTo(points[index].x, points[index].y)
+                if(item instanceof MapPolyline && (!item.line.$valid || item.line.width <= 0)){
+                    context.restore()
+                    continue
+                }
+                // Read the owned coordinates directly. The public path view copies each point.
+                const size = worldSize(this.$zoom)
+                const cx = worldX(this.$center.longitude, size), cy = worldY(this.$center.latitude, size)
+                const angle = rad(this.$bearing), cos = Math.cos(angle), sin = Math.sin(angle)
+                let started = false
+                for(const point of item.$path){
+                    if(!point || !point.isValid) continue
+                    let dx = worldX(point.longitude, size) - cx
+                    dx -= Math.round(dx / size) * size
+                    const dy = worldY(point.latitude, size) - cy
+                    const x = width / 2 + dx * cos + dy * sin
+                    const y = height / 2 + dy * cos - dx * sin
+                    if(started) context.lineTo(x, y)
+                    else { context.moveTo(x, y); started = true }
+                }
+                if(started){
                     if(item instanceof MapPolygon){
                         context.closePath()
                         this.$fillAndStroke(context, item)
-                    } else if(item.line.$valid && item.line.width > 0){
+                    } else {
                         context.lineWidth = item.line.width
                         context.strokeStyle = toCss(item.line.color)
                         context.stroke()
@@ -352,32 +366,33 @@ class Map extends Item {
         this.center = new Coordinate(latitudeAt(worldY(this.$center.latitude, size) + offset.y, size), wrapLongitude(longitudeAt(worldX(this.$center.longitude, size) + offset.x, size)))
     }
 
-    $collectPoints(visibleOnly){
-        const points = []
+    *$collectPoints(visibleOnly){
         for(const item of this.mapItems){
             if(visibleOnly && !item.$v[Item.VISIBLE]) continue
             if(item instanceof MapQuickItem){
-                if(item.coordinate.isValid) points.push(item.coordinate)
+                if(item.coordinate.isValid) yield item.coordinate
             } else if(item instanceof MapCircle && item.center.isValid && item.radius > 0){
-                for(const azimuth of [0, 90, 180, 270]) points.push(item.center.atDistanceAndAzimuth(item.radius, azimuth))
+                for(const azimuth of [0, 90, 180, 270]) yield item.center.atDistanceAndAzimuth(item.radius, azimuth)
             } else if(item instanceof MapRectangle){
-                if(item.topLeft.isValid) points.push(item.topLeft)
-                if(item.bottomRight.isValid) points.push(item.bottomRight)
+                if(item.topLeft.isValid) yield item.topLeft
+                if(item.bottomRight.isValid) yield item.bottomRight
             } else if(item instanceof MapPolyline || item instanceof MapPolygon){
-                points.push(...item.path.filter(point => point.isValid))
+                for(const point of item.$path) if(point && point.isValid) yield point
             }
         }
-        return points
     }
 
     $fitPoints(points){
-        if(!points.length || this.$v[Item.WIDTH] <= 0 || this.$v[Item.HEIGHT] <= 0) return
-        const latitudes = points.map(point => clamp(point.latitude, -MAX_LATITUDE, MAX_LATITUDE))
-        const longitudes = points.map(point => point.longitude)
-        const minLatitude = Math.min(...latitudes)
-        const maxLatitude = Math.max(...latitudes)
-        const minLongitude = Math.min(...longitudes)
-        const maxLongitude = Math.max(...longitudes)
+        if(this.$v[Item.WIDTH] <= 0 || this.$v[Item.HEIGHT] <= 0) return
+        let minLatitude = Infinity, maxLatitude = -Infinity
+        let minLongitude = Infinity, maxLongitude = -Infinity
+        for(const point of points){
+            minLatitude = Math.min(minLatitude, point.latitude)
+            maxLatitude = Math.max(maxLatitude, point.latitude)
+            minLongitude = Math.min(minLongitude, point.longitude)
+            maxLongitude = Math.max(maxLongitude, point.longitude)
+        }
+        if(minLatitude === Infinity) return
         const top = worldY(maxLatitude, 1)
         const bottom = worldY(minLatitude, 1)
         let zoom = this.$maximumZoomValue()
@@ -435,17 +450,17 @@ class Map extends Item {
         if(id === Map.ZOOMLEVEL) this.$zoom = value
         if(id === Map.BEARING) this.$bearing = value
         super.$write(id, value)
-        if(id === Item.WIDTH || id === Item.HEIGHT){
+        if(id === Map.PLUGIN){
+            this.$plugin = value
+            engine.markDirty(this, 32)
+        }
+        if(id === Item.WIDTH || id === Item.HEIGHT || id === Map.PLUGIN){
             this.$updateViewportMinimumZoom()
             this.$updateReady()
             if(this.$zoom < this.$effectiveMinimumZoom()) this.zoomLevel = this.$effectiveMinimumZoom()
             if(oldMinimumZoom !== this.$effectiveMinimumZoom()) engine.emit(this, Map.SIGNAL_minimumZoomLevelChanged)
         }
         if(id === Map.CENTER || id === Map.ZOOMLEVEL || id === Map.BEARING) engine.markDirty(this, 32)
-        if(id === Map.PLUGIN){
-            this.$plugin = value
-            this.$updateReady()
-        }
         if(id === Map.MINIMUMZOOMLEVEL || id === Map.MAXIMUMZOOMLEVEL) engine.markDirty(this, 32)
     }
 
@@ -633,16 +648,37 @@ defineType(MapRectangle, { props: {
 
 class MapPathShape extends MapObject {
     constructor(parent = null){ super(parent); this.$path = []; this.$pathView = this.$makePathView() }
-    $collect(points){ points.push(...this.path.filter(point => point.isValid)) }
+    $collect(points){ for(let point of this.path) if(point.isValid) points.push(point) }
     pathLength(){ return this.$path.length }
     coordinateAt(index){ return this.$path[index] ? asCoordinate(this.$path[index]) : new Coordinate() }
-    addCoordinate(value){ this.$path.push(asCoordinate(value)); this.$pathChanged() }
-    insertCoordinate(index, value){ this.$path.splice(clamp(Math.trunc(Number(index)) || 0, 0, this.$path.length), 0, asCoordinate(value)); this.$pathChanged() }
-    setCoordinate(index, value){ if(this.$path[index] !== undefined){ this.$path[index] = asCoordinate(value); this.$pathChanged() } }
+    addCoordinate(value){ this.insertCoordinate(this.$path.length, value) }
+    insertCoordinate(index, value){
+        index = Math.trunc(Number(index))
+        const point = asCoordinate(value)
+        if(!point.isValid || !Number.isInteger(index) || index < 0 || index > this.$path.length) return
+        this.$path.splice(index, 0, point)
+        this.$pathChanged()
+    }
+    replaceCoordinate(index, value){
+        const point = asCoordinate(value)
+        if(!point.isValid || !Number.isInteger(index) || index < 0 || index >= this.$path.length) return
+        this.$path[index] = point
+        this.$pathChanged()
+    }
+    setCoordinate(index, value){ this.replaceCoordinate(index, value) }
+    $coordinateIndex(value){
+        const point = asCoordinate(value)
+        if(point.isValid){
+            for(let i = this.$path.length - 1; i >= 0; i--) if(sameCoordinate(this.$path[i], point)) return i
+        }
+        return -1
+    }
+    containsCoordinate(value){ return this.$coordinateIndex(value) >= 0 }
     removeCoordinate(value){
-        const coordinate = asCoordinate(value)
-        const index = this.$path.findIndex(point => point.latitude === coordinate.latitude && point.longitude === coordinate.longitude)
-        if(index >= 0){ this.$path.splice(index, 1); this.$pathChanged() }
+        const index = typeof value === 'number' ? value : this.$coordinateIndex(value)
+        if(!Number.isInteger(index) || index < 0 || index >= this.$path.length) return
+        this.$path.splice(index, 1)
+        this.$pathChanged()
     }
     $write(id, value){
         if(id === MapPathShape.PATH){
@@ -688,7 +724,7 @@ class MapPolyline extends MapPathShape {}
 defineType(MapPolyline, { props: { line: { group: Line } } })
 
 class MapPolygon extends MapPathShape {
-    $collect(points){ points.push(...this.path.filter(point => point.isValid)) }
+    $collect(points){ for(let point of this.path) if(point.isValid) points.push(point) }
 }
 defineType(MapPolygon, { props: { color: { kind: 'color', initial: 'transparent' }, border: { group: Border } } })
 

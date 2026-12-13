@@ -41,8 +41,13 @@ function defineSignalAccessor(Class, name, id){
     if(Object.getOwnPropertyDescriptor(Class.prototype, name)) return
     Object.defineProperty(Class.prototype, name, {
         get(){
-            let facades = this.$facades || (this.$facades = new Map())
-            let facade = facades.get(id)
+            // Keep a single exported signal inline until a second one is used.
+            let facades = this.$facades
+            let facade
+            if(typeof facades === 'function'){
+                if(facades.$signal === id) return facades
+                this.$facades = facades = new Map([[facades.$signal, facades]])
+            } else if(facades) facade = facades.get(id)
             if(!facade){
                 let obj = this
                 facade = function(...args){ engine.emitArgs(obj, id, args) }
@@ -53,11 +58,15 @@ function defineSignalAccessor(Class, name, id){
                     return engine.connect(obj, id, fn, receiver, undefined, ownerOf(fn, receiver))
                 }
                 facade.disconnect = (receiver, fn) => {
-                    if(typeof receiver === 'function') return engine.disconnect(obj, id, receiver, null, ownerOf(receiver, null))
+                    if(typeof receiver === 'function') return engine.disconnect(obj, id, receiver)
                     fn = typeof fn === 'string' ? receiver[fn] : fn
-                    return engine.disconnect(obj, id, fn, receiver, ownerOf(fn, receiver))
+                    return engine.disconnect(obj, id, fn, receiver)
                 }
-                facades.set(id, facade)
+                if(facades) facades.set(id, facade)
+                else {
+                    facade.$signal = id
+                    this.$facades = facade
+                }
             }
             return facade
         },

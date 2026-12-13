@@ -239,8 +239,8 @@ DecoratorBase {
 			Text {
 				id: helperText;
 
-				font.pixelSize: commonButtonDecorator.fontSize;
-				font.family: commonButtonDecorator.fontFamily;
+				// Include decorator overrides (weight, spacing, etc.) in the text measurement.
+				font: textObj.font;
 
 				text: textObj.text;
 				textFormat: Text.PlainText;

@@ -18,6 +18,7 @@ function playwright(){
             // the next one
         }
     }
+    if(process.env.JQML_REQUIRE_PLAYWRIGHT === '1') throw new Error('Playwright required: set JQML_PLAYWRIGHT or install playwright')
     return null
 }
 
@@ -58,7 +59,15 @@ async function browser(){
             let errors = []
             page.on('pageerror', (e) => errors.push(String(e)))
             page.on('console', (m) => { if(m.type() === 'error') errors.push(m.text()) })
-            await page.goto(compiled.url)
+            // Chromium checks the origin of password fields. Serve the fixture on a secure
+            // origin intercepted in memory, without a network listener.
+            if(options.secureOrigin){
+                const origin = 'https://jqml.test/'
+                for(const name of ['index.html', 'index.js']){
+                    await page.route(origin + name, route => route.fulfill({ path: path.join(compiled.dir, name) }))
+                }
+                await page.goto(origin + 'index.html')
+            } else await page.goto(compiled.url)
             await page.waitForFunction(() => window.__root)
             pages.push({ context, compiled })
             page.errors = errors
