@@ -224,6 +224,8 @@
                 <file alias="imtcontrols/GraphicsView/PolygonShape.qml">GraphicsView/PolygonShape.qml</file>
                 <file alias="imtcontrols/GraphicsView/RectangleShape.qml">GraphicsView/RectangleShape.qml</file>
                 <file alias="imtcontrols/GraphicsView/RectControlledShapeBase.qml">GraphicsView/RectControlledShapeBase.qml</file>
+                <file alias="imtcontrols/GraphicsView/PinShape.qml">GraphicsView/PinShape.qml</file>
+                <file alias="imtcontrols/GraphicsView/AnnulusShape.qml">GraphicsView/AnnulusShape.qml</file>
                 <file alias="imtcontrols/GraphicsView/CircleShape.qml">GraphicsView/CircleShape.qml</file>
                 <file alias="imtcontrols/GraphicsView/PointShape.qml">GraphicsView/PointShape.qml</file>
                 <file alias="imtcontrols/GraphicsView/TiledImageShape2d.qml">GraphicsView/TiledImageShape2d.qml</file>

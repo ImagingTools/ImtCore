@@ -29,6 +29,7 @@ QtObject {
 	property Component segmentShapeComp: Component{SegmentShape{}}
 	property Component diskSegmentShapeComp: Component{DiskSegmentShape{}}
 	property Component circleShapeComp: Component{CircleShape{}}
+	property Component annulusShapeComp: Component{AnnulusShape{}}
 	property Component pointShapeComp: Component{PointShape{}}
 	property Component tiledImageShapeComp: Component{TiledImageShape2d{}}
 
@@ -562,20 +563,18 @@ QtObject {
 	property Component annulusShapeSdlComp: Component{
 		GraphicsShapeFactoryBase{
 			typeName: "AnnulusShape"
-			qmlShapeComp: factoryManager.diskSegmentShapeComp
+			qmlShapeComp: factoryManager.annulusShapeComp
 
+			// As iview::CAnnulusShape
 			function updateQmlShape(annulusObj, shapeItemArg) {
 				let annulus = shapeItemArg.m_annulus
 				let pen = getPen(shapeItemArg)
 				let brush = getBrush(shapeItemArg)
 
+				annulusObj.isSegment = false
 				annulusObj.center = getPoint(annulus.m_center)
 				annulusObj.innerRadius = annulus.m_innerRadius
 				annulusObj.outerRadius = annulus.m_outerRadius
-
-				// Equal angles: the whole ring
-				annulusObj.startAngle = 0
-				annulusObj.endAngle = 0
 
 				annulusObj.color = getColor(brush, annulusObj.color)
 				annulusObj.borderColor = getColor(pen, annulusObj.borderColor)
@@ -595,21 +594,20 @@ QtObject {
 	property Component annulusSegmentShapeSdlComp: Component{
 		GraphicsShapeFactoryBase{
 			typeName: "AnnulusSegmentShape"
-			qmlShapeComp: factoryManager.diskSegmentShapeComp
+			qmlShapeComp: factoryManager.annulusShapeComp
 
-			// i2d::CAnnulusSegment covers the angles from beginAngle to endAngle (radians, increasing);
-			// DiskSegmentShape covers the angles from endAngle to startAngle (degrees, increasing)
+			// As iview::CAnnulusSegmentShape, with the angles of i2d::CAnnulusSegment (radians, from beginAngle to endAngle)
 			function updateQmlShape(segmentObj, shapeItemArg) {
 				let segment = shapeItemArg.m_annulusSegment
 				let pen = getPen(shapeItemArg)
 				let brush = getBrush(shapeItemArg)
 
+				segmentObj.isSegment = true
 				segmentObj.center = getPoint(segment.m_center)
 				segmentObj.innerRadius = segment.m_innerRadius
 				segmentObj.outerRadius = segment.m_outerRadius
-
-				segmentObj.startAngle = getDegrees(segment.m_endAngle)
-				segmentObj.endAngle = getDegrees(segment.m_beginAngle)
+				segmentObj.beginAngle = segment.m_beginAngle
+				segmentObj.endAngle = segment.m_endAngle
 
 				segmentObj.color = getColor(brush, segmentObj.color)
 				segmentObj.borderColor = getColor(pen, segmentObj.borderColor)
@@ -618,22 +616,13 @@ QtObject {
 				segmentObj.brashAlpha = getAlpha(brush, segmentObj.brashAlpha)
 			}
 
-			// The angle of the model (radians) unchanged if it is the same direction as the angle of the shape (degrees)
-			function getModelAngle(modelAngle, shapeAngle){
-				if(Math.abs(getDegrees(modelAngle) - shapeAngle) < 1e-9){
-					return modelAngle
-				}
-
-				return getRadians(shapeAngle)
-			}
-
 			function updateShapeModel(segmentObj, shapeItemArg) {
 				let segment = shapeItemArg.m_annulusSegment
 				setPoint(segment.m_center, segmentObj.center)
 				segment.m_innerRadius = segmentObj.innerRadius
 				segment.m_outerRadius = segmentObj.outerRadius
-				segment.m_beginAngle = getModelAngle(segment.m_beginAngle, segmentObj.endAngle)
-				segment.m_endAngle = getModelAngle(segment.m_endAngle, segmentObj.startAngle)
+				segment.m_beginAngle = segmentObj.beginAngle
+				segment.m_endAngle = segmentObj.endAngle
 			}
 		}
 	}

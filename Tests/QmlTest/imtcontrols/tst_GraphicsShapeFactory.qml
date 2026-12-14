@@ -130,7 +130,8 @@ TestCase {
 		compare(annulus.center.y, 2)
 		compare(annulus.innerRadius, 3)
 		compare(annulus.outerRadius, 4)
-		verify(annulus.equalAngles)
+		verify(!annulus.isSegment)
+		verify(annulus.hasTickers)
 	}
 
 	function test_annulusSegment(){
@@ -139,11 +140,11 @@ TestCase {
 					+ '"innerRadius":1,"outerRadius":2,"beginAngle":0,"endAngle":' + (Math.PI / 2) + '}}]')
 
 		compare(shapes.length, 1)
+		// iview::CAnnulusSegmentShape keeps the angles of the model
 		let segment = shapes[0]
-		fuzzyCompare(segment.startAngle, 90, 0.0001)
-		fuzzyCompare(segment.endAngle, 0, 0.0001)
-		verify(segment.isInsideAngles(45))
-		verify(!segment.isInsideAngles(180))
+		verify(segment.isSegment)
+		compare(segment.beginAngle, 0)
+		fuzzyCompare(segment.endAngle, Math.PI / 2, 1e-9)
 	}
 
 	function test_lineUsesStrokeColor(){
@@ -286,8 +287,7 @@ TestCase {
 					+ '"innerRadius":1,"outerRadius":2,"beginAngle":0,"endAngle":' + (Math.PI / 2) + '}}]')
 		let segment = getShapeItem(0).m_annulusSegment
 
-		// DiskSegmentShape: from endAngle to startAngle
-		shapes[0].startAngle = 180
+		shapes[0].endAngle = Math.PI
 		shapes[0].updateModel()
 
 		compare(segment.m_beginAngle, 0)
