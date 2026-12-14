@@ -68,6 +68,10 @@ public:
 			A second notification with the same key in the same inbox is ignored.
 		*/
 		QByteArray dedupKey;
+
+		// With a remote inbox, give the queued first delivery attempt a short head start
+		// before returning to a caller that can immediately read the inbox. Retries stay asynchronous.
+		bool waitForInitialDelivery = false;
 	};
 
 	/**

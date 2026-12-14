@@ -25,6 +25,7 @@ bool CUserActionMetaInfoDelegateComp::FillRepresentation(QJsonObject& representa
 
 	QString userName = metaInfo.GetMetaInfo(imtauth::IUserRecentAction::MIT_USER_NAME).toString();
 	representation["userName"] = QString(userName);
+	representation["scope"] = metaInfo.GetMetaInfo(imtauth::IUserRecentAction::MIT_SCOPE).toString();
 
 	QByteArray targetId = metaInfo.GetMetaInfo(imtauth::IUserRecentAction::MIT_TARGET_ID).toByteArray();
 	representation["targetId"] = QString(targetId);
@@ -64,6 +65,10 @@ bool CUserActionMetaInfoDelegateComp::FillMetaInfo(idoc::IDocumentMetaInfo& meta
 
 	if (representation.contains("userName")){
 		metaInfo.SetMetaInfo(imtauth::IUserRecentAction::MIT_USER_NAME, representation.value("userName"));
+	}
+
+	if (representation.contains("scope")){
+		metaInfo.SetMetaInfo(imtauth::IUserRecentAction::MIT_SCOPE, representation.value("scope").toString());
 	}
 
 	if (representation.contains("targetId")){

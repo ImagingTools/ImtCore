@@ -1607,36 +1607,207 @@ void CWebSocketCredentialsTest::RecipientChannelEndsForAnotherRecipient()
 }
 
 
+void CWebSocketCredentialsTest::DataSpaceCollectionNotifications_data()
+{
+	QTest::addColumn<QByteArray>("command");
+	QTest::addColumn<QByteArray>("sourceId");
+	QTest::addColumn<QString>("sourceType");
+	QTest::addColumn<bool>("relayed");
+	QTest::addColumn<bool>("remove");
+	QTest::addColumn<QStringList>("recipients");
+	QTest::newRow("roles-created-in-org") << QByteArray("OnRolesCollectionChanged") << QByteArray("org-a") << QString("Organization") << false << false << QStringList{"org-a", "service"};
+	QTest::newRow("groups-removed-in-org") << QByteArray("OnGroupsCollectionChanged") << QByteArray("org-a") << QString("Organization") << false << true << QStringList{"org-a", "service"};
+	QTest::newRow("roles-relayed-to-org") << QByteArray("OnRolesCollectionChanged") << QByteArray("org-a") << QString("Organization") << true << false << QStringList{"org-a", "service"};
+	QTest::newRow("groups-removed-and-relayed-to-org") << QByteArray("OnGroupsCollectionChanged") << QByteArray("org-a") << QString("Organization") << true << true << QStringList{"org-a", "service"};
+	QTest::newRow("personal-space-same-id-different-type") << QByteArray("OnGroupsCollectionChanged") << QByteArray("org-a") << QString("User") << true << false << QStringList{"personal", "service"};
+	QTest::newRow("no-scope-service-cache-only") << QByteArray("OnGroupsCollectionChanged") << QByteArray() << QString() << false << false << QStringList{"service"};
+	QTest::newRow("unknown-relay-type-is-denied") << QByteArray("OnRolesCollectionChanged") << QByteArray("org-a") << QString("unknown") << true << false << QStringList{"service"};
+	QTest::newRow("user-actions-refresh-in-same-tenant-and-product-only") << QByteArray("OnUserActionsCollectionChanged") << QByteArray("org-a") << QString("Organization") << false << false << QStringList{"org-a", "service"};
+	QTest::newRow("user-actions-do-not-refresh-for-unscoped-write") << QByteArray("OnUserActionsCollectionChanged") << QByteArray() << QString() << false << false << QStringList{"service"};
+	QTest::newRow("user-actions-do-not-refresh-on-relay") << QByteArray("OnUserActionsCollectionChanged") << QByteArray("org-a") << QString("Organization") << true << false << QStringList{"service"};
+}
+
+
+void CWebSocketCredentialsTest::DataSpaceCollectionNotifications()
+{
+	QFETCH(QByteArray, command);
+	QFETCH(QByteArray, sourceId);
+	QFETCH(QString, sourceType);
+	QFETCH(bool, relayed);
+	QFETCH(bool, remove);
+	QFETCH(QStringList, recipients);
+	icomp::TSimSharedComponentPtr<CCacheCollectionComp> source;
+	source->InitComponent();
+	icomp::TSimSharedComponentPtr<CResponseDispatcherComp> delivery;
+	delivery->InitComponent();
+	icomp::TSimSharedComponentPtr<CCachePublisherComp> publisher;
+	publisher->SetRef("ObjectCollection", source);
+	publisher->SetRef("RequestManager", delivery);
+	publisher->InsertMultiAttr("CommandIds", command);
+	publisher->SetBoolAttr("DataSpaceScoped", true);
+	const bool refreshOnly = command == "OnUserActionsCollectionChanged";
+	publisher->SetBoolAttr("ScopedRefreshOnly", refreshOnly);
+	publisher->InitComponent();
+	imtrest::CWebSocketProtocolEngineComp engine;
+	imtrest::CWebSocketRequest networkRequest(engine);
+	networkRequest.SetConnectionId("connection");
+	for (const QByteArray& id : (refreshOnly ? QByteArrayList{"org-a", "org-b", "other-product", "personal", "service", "anonymous"} : QByteArrayList{"org-a", "org-b", "personal", "service", "anonymous"})){
+		imtgql::IGqlContextSharedPtr context(new imtgql::CGqlContext);
+		if (id == "other-product"){
+			context->SetPrincipalKind(imtgql::IGqlContext::PK_USER);
+			context->SetTenantId("org-a");
+			context->SetProductId("other-product");
+		}
+		else if (id == "org-a" || id == "org-b"){
+			context->SetPrincipalKind(imtgql::IGqlContext::PK_USER);
+			context->SetTenantId(id);
+			context->SetProductId("product");
+		}
+		else if (id == "personal"){
+			context->SetPrincipalKind(imtgql::IGqlContext::PK_USER);
+			context->SetUserId("org-a");
+		}
+		else if (id == "service"){
+			context->SetPrincipalKind(imtgql::IGqlContext::PK_SERVICE);
+		}
+		imtgql::CGqlRequest request(imtgql::IGqlRequest::RT_SUBSCRIPTION, command);
+		request.AddField("typeOperation", imtgql::CGqlFieldObject());
+		request.SetGqlContext(context);
+		QString error;
+		QVERIFY2(publisher->RegisterSubscription(id, request, networkRequest, error), qPrintable(error));
+	}
+	QStringList actual;
+	const bool expectedScope = !sourceId.isEmpty() && sourceType != "unknown";
+	delivery->onResponse = [&](const QByteArray& bytes){
+		const QJsonObject frame = QJsonDocument::fromJson(bytes).object();
+		const QString id = frame.value("id").toString();
+		actual.append(id);
+		const QJsonObject data = frame.value("payload").toObject().value("data").toObject().value(command).toObject();
+		if (refreshOnly && id != "service"){
+			QCOMPARE(data, QJsonObject({{QStringLiteral("typeOperation"), QStringLiteral("updated")}}));
+		}
+		else{
+			QCOMPARE(data.value("typeOperation").toString(), remove ? QString("removed") : QString("inserted"));
+		}
+		const QJsonObject scope = data.value("dataSpace").toObject();
+		if (id == "service" && expectedScope && !(refreshOnly && relayed)){
+			QCOMPARE(scope.value("id").toString(), QString::fromUtf8(sourceId));
+			QCOMPARE(scope.value("type").toString(), sourceType);
+		}
+		else{
+			QVERIFY(scope.isEmpty());
+		}
+	};
+	istd::IChangeable::ChangeSet changes(remove ? imtbase::ICollectionInfo::CF_REMOVED : imtbase::ICollectionInfo::CF_ADDED);
+	if (remove){
+		imtbase::ICollectionInfo::MultiElementNotifierInfo removed;
+		removed.elementIds = {"fixture"};
+		changes.SetChangeInfo(imtbase::IObjectCollection::CN_ELEMENTS_REMOVED, QVariant::fromValue(removed));
+	}
+	else{
+		changes.SetChangeInfo(imtbase::IObjectCollection::CN_ELEMENT_INSERTED, QByteArray("fixture"));
+	}
+	if (relayed){
+		changes.SetChangeInfo("CollectionDataSpace", QVariantMap{{"id", sourceId}, {"type", sourceType}});
+	}
+	else if (expectedScope){
+		imtgql::CGqlContext sourceContext;
+		sourceContext.SetPrincipalKind(imtgql::IGqlContext::PK_USER);
+		sourceContext.SetTenantId(sourceId);
+		sourceContext.SetProductId("product");
+		imtgql::CGqlRequestContextManager::SetContext(&sourceContext);
+	}
+	{
+		istd::CChangeNotifier notify(&*source, &changes);
+	}
+	imtgql::CGqlRequestContextManager::Clear();
+	actual.sort();
+	QCOMPARE(actual, recipients);
+}
+
+
 void CWebSocketCredentialsTest::PublisherReadPermissions_data()
 {
 	QTest::addColumn<bool>("hasUser");
+	QTest::addColumn<bool>("isSu");
+	QTest::addColumn<QByteArray>("tenantId");
+	QTest::addColumn<bool>("hasBoundary");
+	QTest::addColumn<QByteArrayList>("boundary");
 	QTest::addColumn<QByteArrayList>("required");
 	QTest::addColumn<QByteArrayList>("held");
 	QTest::addColumn<QByteArrayList>("organization");
 	QTest::addColumn<bool>("allowed");
-	QTest::newRow("unrestricted") << false << QByteArrayList{} << QByteArrayList{} << QByteArrayList{} << true;
-	QTest::newRow("no-user") << false << QByteArrayList{"/Read"} << QByteArrayList{"/Read"} << QByteArrayList{} << false;
-	QTest::newRow("missing-permission") << true << QByteArrayList{"/Read"} << QByteArrayList{} << QByteArrayList{} << false;
-	QTest::newRow("wrong-permission") << true << QByteArrayList{"/Read"} << QByteArrayList{"/Write"} << QByteArrayList{} << false;
-	QTest::newRow("user-permission") << true << QByteArrayList{"/Read"} << QByteArrayList{"/Read"} << QByteArrayList{} << true;
-	QTest::newRow("organization-permission") << true << QByteArrayList{"/Read"} << QByteArrayList{} << QByteArrayList{"/Read"} << true;
-	QTest::newRow("second-alternative") << true << QByteArrayList{"/Write", "/Read"} << QByteArrayList{"/Read"} << QByteArrayList{} << true;
+	QTest::newRow("unrestricted") << false << false << QByteArray() << false << QByteArrayList{} << QByteArrayList{} << QByteArrayList{} << QByteArrayList{} << true;
+	QTest::newRow("no-user") << false << false << QByteArray() << false << QByteArrayList{} << QByteArrayList{"/Read"} << QByteArrayList{"/Read"} << QByteArrayList{} << false;
+	QTest::newRow("missing-permission") << true << false << QByteArray() << false << QByteArrayList{} << QByteArrayList{"/Read"} << QByteArrayList{} << QByteArrayList{} << false;
+	QTest::newRow("wrong-permission") << true << false << QByteArray() << false << QByteArrayList{} << QByteArrayList{"/Read"} << QByteArrayList{"/Write"} << QByteArrayList{} << false;
+	QTest::newRow("user-permission") << true << false << QByteArray() << false << QByteArrayList{} << QByteArrayList{"/Read"} << QByteArrayList{"/Read"} << QByteArrayList{} << true;
+	QTest::newRow("organization-permission") << true << false << QByteArray() << false << QByteArrayList{} << QByteArrayList{"/Read"} << QByteArrayList{} << QByteArrayList{"/Read"} << true;
+	QTest::newRow("second-alternative") << true << false << QByteArray() << false << QByteArrayList{} << QByteArrayList{"/Write", "/Read"} << QByteArrayList{"/Read"} << QByteArrayList{} << true;
+	const QByteArray roles = "/OrganizationManagement/Roles/View";
+	const QByteArray groups = "/OrganizationManagement/Groups/View";
+	const QByteArray members = "/OrganizationManagement/Members/View";
+	const QByteArray productRoles = "/Administration/Roles/View";
+	const QByteArray productGroups = "/Administration/Groups/View";
+	const QByteArrayList owner{imtauth::s_organizationManagementPermission};
+	const QByteArray tenant = "org-a";
+	QTest::newRow("owner-roles") << true << false << tenant << false << QByteArrayList{} << QByteArrayList{productRoles, roles} << QByteArrayList{} << owner << true;
+	QTest::newRow("owner-groups") << true << false << tenant << false << QByteArrayList{} << QByteArrayList{productGroups, groups} << QByteArrayList{} << owner << true;
+	QTest::newRow("owner-members") << true << false << tenant << false << QByteArrayList{} << QByteArrayList{"/Administration/Users/View", members} << QByteArrayList{} << owner << true;
+	QTest::newRow("member-roles") << true << false << tenant << false << QByteArrayList{} << QByteArrayList{productRoles, roles} << QByteArrayList{} << QByteArrayList{roles} << true;
+	QTest::newRow("member-wrong-right") << true << false << tenant << false << QByteArrayList{} << QByteArrayList{productGroups, groups} << QByteArrayList{} << QByteArrayList{roles} << false;
+	QTest::newRow("other-organization-without-grant") << true << false << QByteArray("org-b") << false << QByteArrayList{} << QByteArrayList{productRoles, roles} << QByteArrayList{} << QByteArrayList{} << false;
+	QTest::newRow("product-right-not-tenant-right") << true << false << tenant << false << QByteArrayList{} << QByteArrayList{productRoles, roles} << QByteArrayList{productRoles} << QByteArrayList{} << false;
+	QTest::newRow("tenant-right-not-product-right") << true << false << QByteArray() << false << QByteArrayList{} << QByteArrayList{productRoles, roles} << QByteArrayList{} << QByteArrayList{roles} << false;
+	QTest::newRow("personal-space-product-right") << true << false << QByteArray() << false << QByteArrayList{} << QByteArrayList{productRoles, roles} << QByteArrayList{productRoles} << QByteArrayList{} << true;
+	QTest::newRow("product-role-cannot-supply-org-right") << true << false << tenant << false << QByteArrayList{} << QByteArrayList{roles} << QByteArrayList{roles} << QByteArrayList{} << false;
+	QTest::newRow("owner-no-product-administration") << true << false << tenant << false << QByteArrayList{} << QByteArrayList{productRoles} << QByteArrayList{} << owner << false;
+	QTest::newRow("owner-boundary-allows-role") << true << false << tenant << true << QByteArrayList{"/OrganizationManagement/Roles"} << QByteArrayList{roles} << QByteArrayList{} << owner << true;
+	QTest::newRow("owner-boundary-denies-role") << true << false << tenant << true << QByteArrayList{groups} << QByteArrayList{roles} << QByteArrayList{} << owner << false;
+	QTest::newRow("member-boundary-denies-role") << true << false << tenant << true << QByteArrayList{groups} << QByteArrayList{roles} << QByteArrayList{} << QByteArrayList{roles} << false;
+	QTest::newRow("superuser") << true << true << tenant << false << QByteArrayList{} << QByteArrayList{roles} << QByteArrayList{} << QByteArrayList{} << true;
 }
 
 
 void CWebSocketCredentialsTest::PublisherReadPermissions()
 {
 	QFETCH(bool, hasUser);
+	QFETCH(bool, isSu);
+	QFETCH(QByteArray, tenantId);
+	QFETCH(bool, hasBoundary);
+	QFETCH(QByteArrayList, boundary);
 	QFETCH(QByteArrayList, required);
 	QFETCH(QByteArrayList, held);
 	QFETCH(QByteArrayList, organization);
 	QFETCH(bool, allowed);
 
-	imtauth::CUserInfo user;
+		class CSubscriptionTestUser: public imtauth::CUserInfo
+	{
+	public:
+		bool isAdmin = false;
+		bool IsAdmin() const override { return isAdmin; }
+		istd::IChangeableUniquePtr CloneMe(CompatibilityMode mode = CM_WITHOUT_REFS) const override
+		{
+			auto* clonePtr = new CSubscriptionTestUser;
+			if (!clonePtr->CopyFrom(*this, mode)){
+				delete clonePtr;
+				return istd::IChangeableUniquePtr();
+			}
+			clonePtr->isAdmin = isAdmin;
+			return istd::IChangeableUniquePtr(clonePtr);
+		}
+	};
+
+	CSubscriptionTestUser user;
 	user.SetLocalPermissions("Product", held);
+	user.isAdmin = isSu;
 	imtgql::IGqlContextSharedPtr context(new imtgql::CGqlContext);
 	context->SetProductId("Product");
 	context->SetOrganizationPermissions(organization);
+	context->SetTenantId(tenantId);
+	if (hasBoundary){
+		context->SetPermissionBoundary(boundary);
+	}
 	if (hasUser){
 		context->SetUserInfo(&user);
 	}
