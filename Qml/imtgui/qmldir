@@ -123,5 +123,20 @@ ConstrainedIntegerParamEditor 1.0 Params/ConstrainedIntegerParamEditor.qml
 IntegerParamEditor 1.0 Params/IntegerParamEditor.qml
 EnableableParamEditor 1.0 Params/EnableableParamEditor.qml
 ServerConnectionParamEditor 1.0 Params/ServerConnectionParamEditor.qml
+ShapeParamsEditorBase 1.0 Shapes/ShapeParamsEditorBase.qml
+ShapeParamsEditor 1.0 Shapes/ShapeParamsEditor.qml
+ShapeValueInput 1.0 Shapes/ShapeValueInput.qml
+ShapeNodeListEditor 1.0 Shapes/ShapeNodeListEditor.qml
+Position2dParamsEditor 1.0 Shapes/Position2dParamsEditor.qml
+Line2dParamsEditor 1.0 Shapes/Line2dParamsEditor.qml
+Rectangle2dParamsEditor 1.0 Shapes/Rectangle2dParamsEditor.qml
+CircleParamsEditor 1.0 Shapes/CircleParamsEditor.qml
+AnnulusParamsEditor 1.0 Shapes/AnnulusParamsEditor.qml
+AnnulusSegmentParamsEditor 1.0 Shapes/AnnulusSegmentParamsEditor.qml
+PolygonParamsEditor 1.0 Shapes/PolygonParamsEditor.qml
+PolylineParamsEditor 1.0 Shapes/PolylineParamsEditor.qml
+TubePolylineParamsEditor 1.0 Shapes/TubePolylineParamsEditor.qml
+ParallelogramParamsEditor 1.0 Shapes/ParallelogramParamsEditor.qml
+AffineTransformationParamsEditor 1.0 Shapes/AffineTransformationParamsEditor.qml
 
 
