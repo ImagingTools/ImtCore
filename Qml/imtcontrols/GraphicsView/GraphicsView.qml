@@ -39,6 +39,12 @@ Rectangle {
 	property real minGridDistance: 10 // iview::IVisualCalibrationInfo::GetMinGridDistance, screen pixels
 	property var calibrationGridShape: null
 
+	// The distance measuring tool (iview::IToolsLayerInfo::IsDistanceMeasureToolActive, CDistanceToolShape) in the
+	// tools layer; it gets the mouse before the shapes while it is active
+	property bool isDistanceMeasureToolActive: false
+	property var distanceToolShape: null
+	property bool isToolPressHandled: false
+
 	// Rulers above and left of the view (iview::IViewRulersAccessor); the calibration grid shape fills them
 	property bool isRulerVisible: false
 	property int rulerThickness: 20
@@ -209,6 +215,9 @@ Rectangle {
 			updateCalibrationGrid()
 		}
 
+		if(isDistanceMeasureToolActive){
+			updateDistanceTool()
+		}
 	}
 
 	onScaleCoeffChanged: {
@@ -509,6 +518,77 @@ Rectangle {
 		CalibrationGridShape {}
 	}
 
+	property Component distanceToolComp: Component {
+		DistanceToolShape {}
+	}
+
+	onIsDistanceMeasureToolActiveChanged: {
+		updateDistanceTool()
+	}
+
+	function updateDistanceTool(){
+		let toolsLayer = getToolsLayer()
+		if(!toolsLayer){
+			return // the layers are created in Component.onCompleted
+		}
+
+		if(isDistanceMeasureToolActive && !distanceToolShape){
+			distanceToolShape = distanceToolComp.createObject(graphicsView)
+			toolsLayer.addShape(distanceToolShape)
+		}
+		else if(!isDistanceMeasureToolActive && distanceToolShape){
+			let index = toolsLayer.shapeModel.indexOf(distanceToolShape)
+			if(index >= 0){
+				toolsLayer.shapeModel.splice(index, 1)
+			}
+			distanceToolShape.destroy()
+			distanceToolShape = null
+		}
+
+		requestPaint()
+	}
+
+	// The mouse goes to the distance tool first (CDistanceToolShape::OnMouseButton, OnMouseMove); true if it took it
+	function onToolMousePressed(mouse){
+		isToolPressHandled = false
+		if(!distanceToolShape){
+			return false
+		}
+
+		canvas.setViewMatrixParams()
+		isToolPressHandled = distanceToolShape.onToolMouseButton(Qt.point(mouse.x, mouse.y), true, mouse.button)
+		canvas.requestPaint()
+
+		return isToolPressHandled
+	}
+
+	function onToolMouseMoved(mouse){
+		if(!distanceToolShape){
+			return false
+		}
+
+		if(distanceToolShape.onToolMouseMove(Qt.point(mouse.x, mouse.y))){
+			canvas.requestPaint()
+
+			return true
+		}
+
+		return false
+	}
+
+	function onToolMouseReleased(mouse){
+		let wasPressHandled = isToolPressHandled
+		isToolPressHandled = false
+		if(!distanceToolShape){
+			return false
+		}
+
+		let isTaken = distanceToolShape.onToolMouseButton(Qt.point(mouse.x, mouse.y), false, mouse.button)
+		canvas.requestPaint()
+
+		return isTaken || wasPressHandled
+	}
+
 	property Connections displayCalibrationConnections: Connections {
 		target: graphicsView.displayCalibration
 		ignoreUnknownSignals: true
@@ -616,6 +696,7 @@ Rectangle {
 	property bool isShapeDragActive: false // the selected shapes are dragged (CViewBase::VM_DRAG)
 	property bool isTickerCursorSet: false
 	property var draggedTickerShapes: [] // the shapes moved with the drag of the selection
+	property int keyModifiers: 0 // of the last mouse event (iview::CShapeBase::GetKeysState)
 	property bool isTickerPressHandled: false // the press went to the shapes with tickers, so does the release
 
 	// The edit mode for the shapes (iview::ISelectable::EditMode): 0 none (the default of iview: shapes are moved and
@@ -693,6 +774,7 @@ Rectangle {
 
 	function dispatchTickerMousePress(mouse){
 		canvas.setViewMatrixParams()
+		keyModifiers = mouse.modifiers
 
 		let position = Qt.point(mouse.x, mouse.y)
 		let found = findTouchedTickerShape(position)
@@ -754,6 +836,7 @@ Rectangle {
 
 	// Mouse move with the button down (CViewBase::OnMouseMove); true if a ticker or the selected shapes were moved
 	function onTickerMouseMoved(mouse){
+		keyModifiers = mouse.modifiers
 		let position = Qt.point(mouse.x, mouse.y)
 		if(tickerFocusedShape){
 			// The shape repaints its layer itself (GraphicsShapeBase.updateModelChanges)
@@ -1215,6 +1298,10 @@ Rectangle {
 
 			onPressed: {
 				//console.log("PRESSED!!!")
+				if(!graphicsView.restrictMouseReacion && graphicsView.onToolMousePressed(mouse)){
+					return
+				}
+
 				if(mouse.button === Qt.RightButton){
 					if(graphicsView.restrictMouseReacion || !graphicsView.onTickerMousePressed(mouse)){
 						controlArea.isPressed = false
@@ -1277,6 +1364,13 @@ Rectangle {
 
 			onReleased: {
 				//console.log("RELEASED!!!")
+				if(graphicsView.distanceToolShape && graphicsView.onToolMouseReleased(mouse)){
+					controlArea.isPressed = false
+					controlArea.cursorShape = Qt.ArrowCursor
+
+					return
+				}
+
 				if(mouse.button === Qt.RightButton){
 					controlArea.isPressed = false
 					graphicsView.onTickerMouseReleased(mouse)
@@ -1360,7 +1454,8 @@ Rectangle {
 
 			onDeltaSignal: {
 				// Shapes with tickers are moved in onPositionChanged
-				if(graphicsView.isTickerPressHandled || graphicsView.tickerFocusedShape || graphicsView.isShapeDragActive){
+				if(graphicsView.isTickerPressHandled || graphicsView.tickerFocusedShape || graphicsView.isShapeDragActive
+							|| graphicsView.isToolPressHandled){
 					return
 				}
 
@@ -1529,6 +1624,10 @@ Rectangle {
 					graphicsView.mousePositionChanged(mouse)
 				}
 				if(graphicsView.restrictMouseReacion){
+					return
+				}
+
+				if(graphicsView.onToolMouseMoved(mouse)){
 					return
 				}
 

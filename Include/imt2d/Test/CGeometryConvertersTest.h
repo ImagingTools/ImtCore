@@ -19,6 +19,11 @@ private Q_SLOTS:
 	void testCircleRoundTrip();
 	void testAnnulusRoundTrip();
 	void testAnnulusSegmentRoundTrip();
+	void testOrientedCircleRoundTrip();
+	void testParallelogramRoundTrip();
+	void testAffineTransformationRoundTrip();
+	void testSplineRoundTrip();
+	void testTubePolylineRoundTrip();
 	void testMissingFields();
 };
 

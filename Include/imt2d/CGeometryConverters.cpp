@@ -233,6 +233,167 @@ void CGeometryConverters::ToSdlAnnulusSegment(const i2d::CAnnulusSegment& segmen
 }
 
 
+bool CGeometryConverters::FromSdlOrientedCircle(const sdl::V1_0::imt2d::COrientedCircle& sdlCircle, i2d::COrientedCircle& circle)
+{
+	i2d::CVector2d center;
+	if (		!sdlCircle.center ||
+				!sdlCircle.radius ||
+				!sdlCircle.isOrientedOutside ||
+				!FromSdlPoint(*sdlCircle.center, center)){
+		return false;
+	}
+
+	circle = i2d::COrientedCircle(*sdlCircle.radius, center, *sdlCircle.isOrientedOutside);
+
+	return true;
+}
+
+
+void CGeometryConverters::ToSdlOrientedCircle(const i2d::COrientedCircle& circle, sdl::V1_0::imt2d::COrientedCircle& sdlCircle)
+{
+	ToSdlPoint(circle.GetPosition(), sdlCircle.center.emplace());
+	sdlCircle.radius = circle.GetRadius();
+	sdlCircle.isOrientedOutside = circle.IsOrientedOutside();
+}
+
+
+bool CGeometryConverters::FromSdlAffine(const sdl::V1_0::imt2d::CAffine2d& sdlAffine, i2d::CAffine2d& affine)
+{
+	i2d::CVector2d axisX;
+	i2d::CVector2d axisY;
+	i2d::CVector2d translation;
+	if (		!sdlAffine.axisX ||
+				!sdlAffine.axisY ||
+				!sdlAffine.translation ||
+				!FromSdlPoint(*sdlAffine.axisX, axisX) ||
+				!FromSdlPoint(*sdlAffine.axisY, axisY) ||
+				!FromSdlPoint(*sdlAffine.translation, translation)){
+		return false;
+	}
+
+	affine = i2d::CAffine2d(i2d::CMatrix2d(axisX, axisY), translation);
+
+	return true;
+}
+
+
+void CGeometryConverters::ToSdlAffine(const i2d::CAffine2d& affine, sdl::V1_0::imt2d::CAffine2d& sdlAffine)
+{
+	const i2d::CMatrix2d& deform = affine.GetDeformMatrix();
+
+	ToSdlPoint(deform.GetAxisX(), sdlAffine.axisX.emplace());
+	ToSdlPoint(deform.GetAxisY(), sdlAffine.axisY.emplace());
+	ToSdlPoint(affine.GetTranslation(), sdlAffine.translation.emplace());
+}
+
+
+bool CGeometryConverters::FromSdlParallelogram(const sdl::V1_0::imt2d::CAffine2d& sdlAffine, i2d::CParallelogram& parallelogram)
+{
+	i2d::CAffine2d transform;
+	if (!FromSdlAffine(sdlAffine, transform)){
+		return false;
+	}
+
+	parallelogram.SetTransform(transform);
+
+	return true;
+}
+
+
+void CGeometryConverters::ToSdlParallelogram(const i2d::CParallelogram& parallelogram, sdl::V1_0::imt2d::CAffine2d& sdlAffine)
+{
+	ToSdlAffine(parallelogram.GetTransform(), sdlAffine);
+}
+
+
+bool CGeometryConverters::FromSdlAffineTransformation(const sdl::V1_0::imt2d::CAffine2d& sdlAffine, i2d::CAffineTransformation2d& transformation)
+{
+	i2d::CAffine2d affine;
+	if (!FromSdlAffine(sdlAffine, affine)){
+		return false;
+	}
+
+	transformation.SetTransformation(affine);
+
+	return true;
+}
+
+
+void CGeometryConverters::ToSdlAffineTransformation(const i2d::CAffineTransformation2d& transformation, sdl::V1_0::imt2d::CAffine2d& sdlAffine)
+{
+	ToSdlAffine(transformation.GetTransformation(), sdlAffine);
+}
+
+
+bool CGeometryConverters::FromSdlSpline(const sdl::V1_0::imt2d::CSpline2d& sdlSpline, i2d::CSpline& spline)
+{
+	i2d::CSpline result;
+	if (!FromSdlPointList(sdlSpline.points, result)){
+		return false;
+	}
+
+	return spline.CopyFrom(result);
+}
+
+
+void CGeometryConverters::ToSdlSpline(const i2d::CSpline& spline, sdl::V1_0::imt2d::CSpline2d& sdlSpline)
+{
+	ToSdlPointList(spline, sdlSpline.points);
+}
+
+
+bool CGeometryConverters::FromSdlTubePolyline(const sdl::V1_0::imt2d::CTubePolyline2d& sdlPolyline, i2d::CTubePolyline& polyline)
+{
+	if (!sdlPolyline.nodes){
+		return false;
+	}
+
+	i2d::CTubePolyline result;
+	for (const istd::TNullableValue<sdl::V1_0::imt2d::CTubeNode>& sdlNode : *sdlPolyline.nodes){
+		i2d::CVector2d point;
+		if (		!sdlNode ||
+					!sdlNode->point ||
+					!sdlNode->tubeMin ||
+					!sdlNode->tubeMax ||
+					!FromSdlPoint(*sdlNode->point, point)){
+			return false;
+		}
+
+		result.InsertNode(point);
+		result.GetTNodeDataRef(result.GetNodesCount() - 1).SetTubeRange(istd::CRange(*sdlNode->tubeMin, *sdlNode->tubeMax));
+	}
+
+	// TDataNodePolyline::CopyFrom takes the nodes and their data, not the closed flag
+	if (!polyline.CopyFrom(result)){
+		return false;
+	}
+
+	polyline.SetClosed(sdlPolyline.isClosed.value_or(false));
+
+	return true;
+}
+
+
+void CGeometryConverters::ToSdlTubePolyline(const i2d::CTubePolyline& polyline, sdl::V1_0::imt2d::CTubePolyline2d& sdlPolyline)
+{
+	imtsdl::TElementList<sdl::V1_0::imt2d::CTubeNode>& nodeList = sdlPolyline.nodes.emplace();
+	nodeList.clear();
+
+	const int nodesCount = polyline.GetNodesCount();
+	for (int nodeIndex = 0; nodeIndex < nodesCount; ++nodeIndex){
+		const istd::CRange& range = polyline.GetTNodeData(nodeIndex).GetTubeRange();
+
+		sdl::V1_0::imt2d::CTubeNode sdlNode;
+		ToSdlPoint(polyline.GetNodePos(nodeIndex), sdlNode.point.emplace());
+		sdlNode.tubeMin = range.GetMinValue();
+		sdlNode.tubeMax = range.GetMaxValue();
+		nodeList.append(sdlNode);
+	}
+
+	sdlPolyline.isClosed = polyline.IsClosed();
+}
+
+
 // private static methods
 
 bool CGeometryConverters::FromSdlPointList(

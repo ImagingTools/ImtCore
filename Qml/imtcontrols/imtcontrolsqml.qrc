@@ -226,6 +226,12 @@
                 <file alias="imtcontrols/GraphicsView/RectControlledShapeBase.qml">GraphicsView/RectControlledShapeBase.qml</file>
                 <file alias="imtcontrols/GraphicsView/PinShape.qml">GraphicsView/PinShape.qml</file>
                 <file alias="imtcontrols/GraphicsView/AnnulusShape.qml">GraphicsView/AnnulusShape.qml</file>
+                <file alias="imtcontrols/GraphicsView/StarShape.qml">GraphicsView/StarShape.qml</file>
+                <file alias="imtcontrols/GraphicsView/SplineShape.qml">GraphicsView/SplineShape.qml</file>
+                <file alias="imtcontrols/GraphicsView/ParallelogramShape.qml">GraphicsView/ParallelogramShape.qml</file>
+                <file alias="imtcontrols/GraphicsView/AffineTransformationShape.qml">GraphicsView/AffineTransformationShape.qml</file>
+                <file alias="imtcontrols/GraphicsView/TubePolylineShape.qml">GraphicsView/TubePolylineShape.qml</file>
+                <file alias="imtcontrols/GraphicsView/DistanceToolShape.qml">GraphicsView/DistanceToolShape.qml</file>
                 <file alias="imtcontrols/GraphicsView/CircleShape.qml">GraphicsView/CircleShape.qml</file>
                 <file alias="imtcontrols/GraphicsView/PointShape.qml">GraphicsView/PointShape.qml</file>
                 <file alias="imtcontrols/GraphicsView/TiledImageShape2d.qml">GraphicsView/TiledImageShape2d.qml</file>

@@ -90,9 +90,15 @@ RectControlledShapeBase {
 
 	// RectControlledShapeBase
 
+	// The positions the frame encloses (CTubePolylineShape::EnsureValidNodes adds the tube borders)
+	function getCastPoints(){
+		return points
+	}
+
 	// The bounding rectangle of the nodes along castAxis (CPolygonShape::EnsureValidNodes)
 	function getParallTransform(){
-		if(points.length < 1){
+		let castPoints = getCastPoints()
+		if(castPoints.length < 1){
 			return null
 		}
 
@@ -102,9 +108,9 @@ RectControlledShapeBase {
 		let minY = 0
 		let maxX = 0
 		let maxY = 0
-		for(let i = 0; i < points.length; i++){
-			let castX = axisX.x * points[i].x + axisX.y * points[i].y
-			let castY = axisY.x * points[i].x + axisY.y * points[i].y
+		for(let i = 0; i < castPoints.length; i++){
+			let castX = axisX.x * castPoints[i].x + axisX.y * castPoints[i].y
+			let castY = axisY.x * castPoints[i].x + axisY.y * castPoints[i].y
 			if(i === 0 || castX < minX){
 				minX = castX
 			}
@@ -156,7 +162,21 @@ RectControlledShapeBase {
 
 	// Ticker interface
 
+	// The touch state, mouse button and move of CPolygonShape/CPolylineShape; the derived shapes (TubePolylineShape)
+	// call them from their own reimplementations
 	function getTouchState(screenPosition){
+		return getPolygonTouchState(screenPosition)
+	}
+
+	function onTickerMouseButton(screenPosition, isDown, button){
+		return onPolygonMouseButton(screenPosition, isDown, button)
+	}
+
+	function onTickerMouseMove(screenPosition){
+		return onPolygonMouseMove(screenPosition)
+	}
+
+	function getPolygonTouchState(screenPosition){
 		let nodesCount = points.length
 		let editMode = getEditMode()
 
@@ -243,7 +263,7 @@ RectControlledShapeBase {
 	}
 
 	// CPolygonShape::OnMouseButton, CPolylineShape::OnMouseButton
-	function onTickerMouseButton(screenPosition, isDown, button){
+	function onPolygonMouseButton(screenPosition, isDown, button){
 		if(isDown && points.length > 0){
 			let nodesCount = points.length
 			let logPosition = getLogPosition(screenPosition)
@@ -284,11 +304,7 @@ RectControlledShapeBase {
 							beginTickerDrag()
 
 							if(isPolyline && button === Qt.RightButton){
-								// Opens the polyline at the node: it becomes the first one
-								if(i > 0){
-									points = points.slice(i).concat(points.slice(0, i))
-								}
-								isClosed = false
+								openAtNode(i)
 							}
 							else{
 								removeNode(i)
@@ -308,6 +324,14 @@ RectControlledShapeBase {
 		endTickerDrag()
 
 		return false
+	}
+
+	// Opens the polyline at the node: it becomes the first one
+	function openAtNode(index){
+		if(index > 0){
+			points = points.slice(index).concat(points.slice(0, index))
+		}
+		isClosed = false
 	}
 
 	// Inserts a node at the insert ticker under the mouse and starts its drag (EM_ADD)
@@ -352,7 +376,7 @@ RectControlledShapeBase {
 	}
 
 	// CPolygonShape::OnMouseMove
-	function onTickerMouseMove(screenPosition){
+	function onPolygonMouseMove(screenPosition){
 		if(!isTickerDragActive){
 			return false
 		}
@@ -489,57 +513,26 @@ RectControlledShapeBase {
 		ctx.restore()
 	}
 
-	// CPolylineShape::DrawOrientationMarker for each segment: a dark triangle on the left side, a bright one on the right
+	// CPolylineShape::DrawCurve: the orientation marker of each segment
 	function drawOrientationMarkers(ctx){
 		let matrix = getScreenTransform().matrix
-		let scale = Math.sqrt(getApproxScale(matrix[0][0], matrix[0][1], matrix[1][0], matrix[1][1]))
+		let viewScale = getApproxScale(matrix[0][0], matrix[0][1], matrix[1][0], matrix[1][1])
 		let nodesCount = points.length
-		let first = isClosed ? nodesCount - 1 : 0
-		let previous = getScreenPosition(points[first])
+		let previous = getScreenPosition(points[isClosed ? nodesCount - 1 : 0])
 
-		ctx.save()
 		for(let i = isClosed ? 0 : 1; i < nodesCount; i++){
 			let current = getScreenPosition(points[i])
-			let delta = subVectors(current, previous)
-			let lineLength = getLength(delta)
-			if(lineLength >= 1e-6){
-				let markerSizeX = 8 * scale
-				let markerSizeY = 30 * scale
-				let maxMarkerLength = Math.min(20, lineLength * 0.2)
-				if(markerSizeY > maxMarkerLength){
-					markerSizeX *= maxMarkerLength / markerSizeY
-					markerSizeY = maxMarkerLength
-				}
-
-				let lineCenter = scaleVector(addVectors(previous, current), 0.5)
-				let baseX = scaleVector(getNormalized(delta), markerSizeX)
-				let baseY = scaleVector(getNormalized(getOrthogonal(delta)), markerSizeY)
-				let point1 = subVectors(lineCenter, baseX)
-				let point2 = addVectors(lineCenter, baseX)
-
-				drawTriangle(ctx, point1, point2, subVectors(lineCenter, baseY), "rgba(255,255,255,0.25)", "#000000")
-				drawTriangle(ctx, point1, point2, addVectors(lineCenter, baseY), "rgba(0,0,0,0.25)", "#ffffff")
-			}
+			drawOrientationMarker(ctx, previous, current, viewScale)
 			previous = current
 		}
-		ctx.restore()
 	}
 
-	function drawTriangle(ctx, point1, point2, point3, strokeColor, fillColor){
-		ctx.beginPath()
-		ctx.moveTo(point1.x, point1.y)
-		ctx.lineTo(point2.x, point2.y)
-		ctx.lineTo(point3.x, point3.y)
-		ctx.closePath()
-		ctx.fillStyle = fillColor
-		ctx.strokeStyle = strokeColor
-		ctx.lineWidth = 1
-		ctx.fill()
-		ctx.stroke()
+	function drawSelectionElements(ctx){
+		drawPolygonSelectionElements(ctx)
 	}
 
 	// CPolygonShape::DrawSelectionElements, CPolylineShape::DrawSelectionElements
-	function drawSelectionElements(ctx){
+	function drawPolygonSelectionElements(ctx){
 		let nodesCount = points.length
 		let editMode = getEditMode()
 

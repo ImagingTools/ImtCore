@@ -24,6 +24,10 @@ PinShape {
 	property bool isEditableRadius: true
 	property bool isCenterVisible: true
 
+	// i2d::COrientedCircle (iview::COrientedCircleShape): eight orientation markers on the circle
+	property bool isOrientationVisible: false
+	property bool isOrientedOutside: true
+
 	readonly property int circleEditNone: 0
 	readonly property int circleEditRadius: 1
 	property int circleEditMode: circleEditNone
@@ -92,7 +96,31 @@ PinShape {
 		return isCenterVisible ? onPinMouseMove(screenPosition) : false
 	}
 
+	// COrientedCircleShape::Draw: the markers on eight arcs, the dark side outside if isOrientedOutside
+	function drawOrientationMarkers(ctx){
+		let nodesCount = 8
+		let viewScale = getViewScale()
+		for(let i = 0; i < nodesCount; i++){
+			let angle = (i + 0.5) * 2 * Math.PI / nodesCount
+			let vectorX = Math.cos(angle) * radius
+			let vectorY = Math.sin(angle) * radius
+			let factor = (isOrientedOutside ? 1 : -1) * Math.PI / nodesCount
+			let tangentX = vectorY * factor // orthogonal (y, -x)
+			let tangentY = -vectorX * factor
+			let segmentCenterX = center.x + vectorX
+			let segmentCenterY = center.y + vectorY
+			drawOrientationMarker(ctx,
+						getScreenPosition(Qt.point(segmentCenterX - tangentX, segmentCenterY - tangentY)),
+						getScreenPosition(Qt.point(segmentCenterX + tangentX, segmentCenterY + tangentY)),
+						viewScale)
+		}
+	}
+
 	function draw(ctx, transformMatrixArg){
+		if(isOrientationVisible){
+			drawOrientationMarkers(ctx)
+		}
+
 		if(isCenterVisible){
 			drawPin(ctx)
 		}

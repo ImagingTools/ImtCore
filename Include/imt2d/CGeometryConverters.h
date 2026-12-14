@@ -11,6 +11,12 @@
 #include <i2d/CCircle.h>
 #include <i2d/CAnnulus.h>
 #include <i2d/CAnnulusSegment.h>
+#include <i2d/COrientedCircle.h>
+#include <i2d/CAffine2d.h>
+#include <i2d/CParallelogram.h>
+#include <i2d/CAffineTransformation2d.h>
+#include <i2d/CSpline.h>
+#include <i2d/CTubePolyline.h>
 
 // Generated includes
 #include <GeneratedFiles/imt2dsdl/SDL/1.0/CPP/Geometry.h>
@@ -64,6 +70,27 @@ public:
 
 	static bool FromSdlAnnulusSegment(const sdl::V1_0::imt2d::CAnnulusSegment& sdlSegment, i2d::CAnnulusSegment& segment);
 	static void ToSdlAnnulusSegment(const i2d::CAnnulusSegment& segment, sdl::V1_0::imt2d::CAnnulusSegment& sdlSegment);
+
+	static bool FromSdlOrientedCircle(const sdl::V1_0::imt2d::COrientedCircle& sdlCircle, i2d::COrientedCircle& circle);
+	static void ToSdlOrientedCircle(const i2d::COrientedCircle& circle, sdl::V1_0::imt2d::COrientedCircle& sdlCircle);
+
+	static bool FromSdlAffine(const sdl::V1_0::imt2d::CAffine2d& sdlAffine, i2d::CAffine2d& affine);
+	static void ToSdlAffine(const i2d::CAffine2d& affine, sdl::V1_0::imt2d::CAffine2d& sdlAffine);
+
+	static bool FromSdlParallelogram(const sdl::V1_0::imt2d::CAffine2d& sdlAffine, i2d::CParallelogram& parallelogram);
+	static void ToSdlParallelogram(const i2d::CParallelogram& parallelogram, sdl::V1_0::imt2d::CAffine2d& sdlAffine);
+
+	static bool FromSdlAffineTransformation(const sdl::V1_0::imt2d::CAffine2d& sdlAffine, i2d::CAffineTransformation2d& transformation);
+	static void ToSdlAffineTransformation(const i2d::CAffineTransformation2d& transformation, sdl::V1_0::imt2d::CAffine2d& sdlAffine);
+
+	static bool FromSdlSpline(const sdl::V1_0::imt2d::CSpline2d& sdlSpline, i2d::CSpline& spline);
+	static void ToSdlSpline(const i2d::CSpline& spline, sdl::V1_0::imt2d::CSpline2d& sdlSpline);
+
+	/**
+		Tube polyline: the nodes with their tube ranges (i2d::CTubeNode) and the closed flag.
+	*/
+	static bool FromSdlTubePolyline(const sdl::V1_0::imt2d::CTubePolyline2d& sdlPolyline, i2d::CTubePolyline& polyline);
+	static void ToSdlTubePolyline(const i2d::CTubePolyline& polyline, sdl::V1_0::imt2d::CTubePolyline2d& sdlPolyline);
 
 private:
 	static bool FromSdlPointList(

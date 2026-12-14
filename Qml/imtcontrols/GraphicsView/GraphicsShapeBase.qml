@@ -269,6 +269,11 @@ QtObject {
 		shapeChanged()
 	}
 
+	// The keyboard modifiers of the last mouse event of the view (CShapeBase::GetKeysState)
+	function getKeysState(){
+		return viewItem && viewItem.keyModifiers !== undefined ? viewItem.keyModifiers : 0
+	}
+
 	function getEditMode(){
 		if(viewItem && viewItem.getEditMode !== undefined){
 			return viewItem.getEditMode()
@@ -307,6 +312,49 @@ QtObject {
 	// i2d::CMatrix2d::GetApproxScale: the Frobenius norm divided by sqrt(2)
 	function getApproxScale(m11, m12, m21, m22){
 		return Math.sqrt(m11 * m11 + m12 * m12 + m21 * m21 + m22 * m22) / Math.SQRT2
+	}
+
+	// CPolylineShape::DrawOrientationMarker for the screen line lineStart -> lineEnd: a dark triangle on the side of
+	// the orthogonal (y, -x), a bright one on the other side; viewScale is the approximate scale of the view
+	function drawOrientationMarker(ctx, lineStart, lineEnd, viewScale){
+		let deltaX = lineEnd.x - lineStart.x
+		let deltaY = lineEnd.y - lineStart.y
+		let lineLength = Math.sqrt(deltaX * deltaX + deltaY * deltaY)
+		if(lineLength < 1e-6){
+			return
+		}
+
+		let scale = Math.sqrt(viewScale)
+		let markerSizeX = 8 * scale
+		let markerSizeY = 30 * scale
+		let maxMarkerLength = Math.min(20, lineLength * 0.2)
+		if(markerSizeY > maxMarkerLength){
+			markerSizeX *= maxMarkerLength / markerSizeY
+			markerSizeY = maxMarkerLength
+		}
+
+		let centerX = (lineStart.x + lineEnd.x) / 2
+		let centerY = (lineStart.y + lineEnd.y) / 2
+		let baseXx = deltaX / lineLength * markerSizeX
+		let baseXy = deltaY / lineLength * markerSizeX
+		let baseYx = deltaY / lineLength * markerSizeY
+		let baseYy = -deltaX / lineLength * markerSizeY
+
+		ctx.save()
+		ctx.lineWidth = 1
+		for(let side = 0; side < 2; side++){
+			let sign = side === 0 ? -1 : 1
+			ctx.beginPath()
+			ctx.moveTo(centerX - baseXx, centerY - baseXy)
+			ctx.lineTo(centerX + baseXx, centerY + baseXy)
+			ctx.lineTo(centerX + sign * baseYx, centerY + sign * baseYy)
+			ctx.closePath()
+			ctx.fillStyle = side === 0 ? "#000000" : "#ffffff"
+			ctx.strokeStyle = side === 0 ? "rgba(255,255,255,0.25)" : "rgba(0,0,0,0.25)"
+			ctx.fill()
+			ctx.stroke()
+		}
+		ctx.restore()
 	}
 
 	function drawTicker(ctx, screenPosition, tickerType){

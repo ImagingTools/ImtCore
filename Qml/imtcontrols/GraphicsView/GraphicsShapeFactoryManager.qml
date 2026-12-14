@@ -32,6 +32,11 @@ QtObject {
 	property Component annulusShapeComp: Component{AnnulusShape{}}
 	property Component pointShapeComp: Component{PointShape{}}
 	property Component tiledImageShapeComp: Component{TiledImageShape2d{}}
+	property Component starShapeComp: Component{StarShape{}}
+	property Component parallelogramShapeComp: Component{ParallelogramShape{}}
+	property Component affineTransformationShapeComp: Component{AffineTransformationShape{}}
+	property Component splineShapeComp: Component{SplineShape{}}
+	property Component tubePolylineShapeComp: Component{TubePolylineShape{}}
 
 	property var factoryList: []
 
@@ -49,6 +54,12 @@ QtObject {
 		factoryList.push(circleShapeSdlComp.createObject(factoryManager))
 		factoryList.push(pointShapeSdlComp.createObject(factoryManager))
 		factoryList.push(tiledImageShapeSdlComp.createObject(factoryManager))
+		factoryList.push(orientedCircleShapeSdlComp.createObject(factoryManager))
+		factoryList.push(starShapeSdlComp.createObject(factoryManager))
+		factoryList.push(parallelogramShapeSdlComp.createObject(factoryManager))
+		factoryList.push(affineTransformationShapeSdlComp.createObject(factoryManager))
+		factoryList.push(splineShapeSdlComp.createObject(factoryManager))
+		factoryList.push(tubePolylineShapeSdlComp.createObject(factoryManager))
 	}
 
 	onSdlShapeModelChanged: {
@@ -670,6 +681,188 @@ QtObject {
 
 			function updateShapeModel(pointObj, shapeItemArg) {
 				setPoint(shapeItemArg.m_point, pointObj.center)
+			}
+		}
+	}
+	property Component orientedCircleShapeSdlComp: Component{
+		GraphicsShapeFactoryBase{
+			typeName: "OrientedCircleShape"
+			qmlShapeComp: factoryManager.circleShapeComp
+
+			// As iview::COrientedCircleShape
+			function updateQmlShape(circleObj, shapeItemArg) {
+				let circle = shapeItemArg.m_orientedCircle
+				let pen = getPen(shapeItemArg)
+				let brush = getBrush(shapeItemArg)
+
+				circleObj.isOrientationVisible = true
+				circleObj.isOrientedOutside = circle.m_isOrientedOutside ? true : false
+				circleObj.center = getPoint(circle.m_center)
+				circleObj.radius = circle.m_radius
+
+				circleObj.color = getColor(brush, "transparent")
+				circleObj.borderColor = getColor(pen, circleObj.borderColor)
+				circleObj.borderWidth = getPenWidth(pen, circleObj.borderWidth)
+				circleObj.penAlpha = getAlpha(pen, circleObj.penAlpha)
+				circleObj.brashAlpha = getAlpha(brush, circleObj.brashAlpha)
+			}
+
+			function updateShapeModel(circleObj, shapeItemArg) {
+				setPoint(shapeItemArg.m_orientedCircle.m_center, circleObj.center)
+				shapeItemArg.m_orientedCircle.m_radius = circleObj.radius
+			}
+		}
+	}
+	property Component starShapeSdlComp: Component{
+		GraphicsShapeFactoryBase{
+			typeName: "StarShape"
+			qmlShapeComp: factoryManager.starShapeComp
+
+			function updateQmlShape(starObj, shapeItemArg) {
+				starObj.center = getPoint(shapeItemArg.m_point)
+				starObj.color = getColor(getPen(shapeItemArg), starObj.color)
+			}
+
+			function updateShapeModel(starObj, shapeItemArg) {
+				setPoint(shapeItemArg.m_point, starObj.center)
+			}
+		}
+	}
+	property Component parallelogramShapeSdlComp: Component{
+		GraphicsShapeFactoryBase{
+			typeName: "Parallelogram2dShape"
+			qmlShapeComp: factoryManager.parallelogramShapeComp
+
+			// As iview::CParallelogramShape
+			function updateQmlShape(shapeObj, shapeItemArg) {
+				let parallelogram = shapeItemArg.m_parallelogram
+				let pen = getPen(shapeItemArg)
+				let brush = getBrush(shapeItemArg)
+
+				shapeObj.translation = getPoint(parallelogram.m_translation)
+				shapeObj.axisX = getPoint(parallelogram.m_axisX)
+				shapeObj.axisY = getPoint(parallelogram.m_axisY)
+
+				shapeObj.color = getColor(brush, shapeObj.color)
+				shapeObj.borderColor = getColor(pen, shapeObj.borderColor)
+				shapeObj.lineWidth = getPenWidth(pen, shapeObj.lineWidth)
+				shapeObj.penAlpha = getAlpha(pen, shapeObj.penAlpha)
+				shapeObj.brashAlpha = getAlpha(brush, shapeObj.brashAlpha)
+			}
+
+			function updateShapeModel(shapeObj, shapeItemArg) {
+				let parallelogram = shapeItemArg.m_parallelogram
+				setPoint(parallelogram.m_translation, shapeObj.translation)
+				setPoint(parallelogram.m_axisX, shapeObj.axisX)
+				setPoint(parallelogram.m_axisY, shapeObj.axisY)
+			}
+		}
+	}
+	property Component affineTransformationShapeSdlComp: Component{
+		GraphicsShapeFactoryBase{
+			typeName: "AffineTransformation2dShape"
+			qmlShapeComp: factoryManager.affineTransformationShapeComp
+
+			// As iview::CAffineTransformation2dShape
+			function updateQmlShape(shapeObj, shapeItemArg) {
+				let transformation = shapeItemArg.m_transformation
+
+				shapeObj.translation = getPoint(transformation.m_translation)
+				shapeObj.axisX = getPoint(transformation.m_axisX)
+				shapeObj.axisY = getPoint(transformation.m_axisY)
+				shapeObj.activeControlPoints = hasValue(shapeItemArg, "m_activeControlPoints")
+							? shapeItemArg.m_activeControlPoints : shapeObj.allPoints
+			}
+
+			function updateShapeModel(shapeObj, shapeItemArg) {
+				let transformation = shapeItemArg.m_transformation
+				setPoint(transformation.m_translation, shapeObj.translation)
+				setPoint(transformation.m_axisX, shapeObj.axisX)
+				setPoint(transformation.m_axisY, shapeObj.axisY)
+			}
+		}
+	}
+	property Component splineShapeSdlComp: Component{
+		GraphicsShapeFactoryBase{
+			typeName: "Spline2dShape"
+			qmlShapeComp: factoryManager.splineShapeComp
+
+			// As iview::CSplineShape
+			function updateQmlShape(splineObj, shapeItemArg) {
+				let pen = getPen(shapeItemArg)
+
+				splineObj.points = getPointList(shapeItemArg.m_spline2d.m_points)
+				splineObj.color = getColor(pen, "black")
+				splineObj.penAlpha = getAlpha(pen, 1)
+				splineObj.lineWidth = getPenWidth(pen, 1)
+			}
+
+			function updateShapeModel(splineObj, shapeItemArg) {
+				let spline2d = shapeItemArg.m_spline2d
+				setPointList(spline2d, spline2d.m_points, splineObj.points)
+			}
+		}
+	}
+	property Component tubePolylineShapeSdlComp: Component{
+		GraphicsShapeFactoryBase{
+			typeName: "TubePolyline2dShape"
+			qmlShapeComp: factoryManager.tubePolylineShapeComp
+
+			// As iview::CTubePolylineShape: the nodes with their tube ranges
+			function updateQmlShape(tubeObj, shapeItemArg) {
+				let polyline = shapeItemArg.m_tubePolyline2d
+				let pen = getPen(shapeItemArg)
+				let points = []
+				let ranges = []
+				let nodes = polyline.m_nodes
+				for(let i = 0; nodes && i < nodes.count; i++){
+					let node = nodes.get(i).item
+					points.push(getPoint(node.m_point))
+					ranges.push({"min": node.m_tubeMin, "max": node.m_tubeMax})
+				}
+
+				tubeObj.isClosed = polyline.m_isClosed ? true : false
+				tubeObj.tubeRanges = ranges
+				tubeObj.points = points
+				tubeObj.color = getColor(pen, "black")
+				tubeObj.penAlpha = getAlpha(pen, 1)
+				tubeObj.lineWidth = getPenWidth(pen, 1)
+			}
+
+			function updateShapeModel(tubeObj, shapeItemArg) {
+				let polyline = shapeItemArg.m_tubePolyline2d
+				let nodes = polyline.m_nodes
+				if(!nodes){
+					return
+				}
+
+				let points = tubeObj.points
+				let ranges = tubeObj.getCompleteTubeRanges()
+				let count = Math.min(nodes.count, points.length)
+				for(let i = 0; i < count; i++){
+					let node = nodes.get(i).item
+					setPoint(node.m_point, points[i])
+					node.m_tubeMin = ranges[i].min
+					node.m_tubeMax = ranges[i].max
+				}
+
+				while(nodes.count > points.length){
+					nodes.removeElement(nodes.count - 1)
+				}
+
+				for(let i = nodes.count; i < points.length; i++){
+					let node = polyline.createNodesArrayElement()
+					node.emplacePoint()
+					node.m_point.m_x = points[i].x
+					node.m_point.m_y = points[i].y
+					node.m_tubeMin = ranges[i].min
+					node.m_tubeMax = ranges[i].max
+					nodes.appendElement(node)
+				}
+
+				if(polyline.m_isClosed !== tubeObj.isClosed){
+					polyline.m_isClosed = tubeObj.isClosed
+				}
 			}
 		}
 	}

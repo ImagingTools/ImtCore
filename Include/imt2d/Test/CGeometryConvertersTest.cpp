@@ -184,6 +184,107 @@ void CGeometryConvertersTest::testAnnulusSegmentRoundTrip()
 }
 
 
+void CGeometryConvertersTest::testOrientedCircleRoundTrip()
+{
+	const i2d::COrientedCircle input(5.0, i2d::CVector2d(1.0, -2.0), false);
+
+	sdl::V1_0::imt2d::COrientedCircle sdlCircle;
+	imt2d::CGeometryConverters::ToSdlOrientedCircle(input, sdlCircle);
+	QVERIFY(sdlCircle.isOrientedOutside.has_value());
+	QCOMPARE(*sdlCircle.isOrientedOutside, false);
+
+	i2d::COrientedCircle output;
+	QVERIFY(imt2d::CGeometryConverters::FromSdlOrientedCircle(sdlCircle, output));
+	QCOMPARE(output.GetRadius(), 5.0);
+	QCOMPARE(output.GetPosition().GetY(), -2.0);
+	QCOMPARE(output.IsOrientedOutside(), false);
+}
+
+
+void CGeometryConvertersTest::testParallelogramRoundTrip()
+{
+	i2d::CParallelogram input;
+	input.SetTransform(i2d::CAffine2d(i2d::CMatrix2d(i2d::CVector2d(10.0, 2.0), i2d::CVector2d(-1.0, 5.0)), i2d::CVector2d(3.0, 4.0)));
+
+	sdl::V1_0::imt2d::CAffine2d sdlAffine;
+	imt2d::CGeometryConverters::ToSdlParallelogram(input, sdlAffine);
+	QCOMPARE(*sdlAffine.axisX->x, 10.0);
+	QCOMPARE(*sdlAffine.axisY->y, 5.0);
+	QCOMPARE(*sdlAffine.translation->x, 3.0);
+
+	i2d::CParallelogram output;
+	QVERIFY(imt2d::CGeometryConverters::FromSdlParallelogram(sdlAffine, output));
+	QCOMPARE(output.GetTransform().GetDeformMatrix().GetAxisX().GetY(), 2.0);
+	QCOMPARE(output.GetTransform().GetDeformMatrix().GetAxisY().GetX(), -1.0);
+	QCOMPARE(output.GetTransform().GetTranslation().GetY(), 4.0);
+}
+
+
+void CGeometryConvertersTest::testAffineTransformationRoundTrip()
+{
+	const i2d::CAffineTransformation2d input(i2d::CAffine2d(i2d::CMatrix2d(i2d::CVector2d(0.0, 2.0), i2d::CVector2d(-2.0, 0.0)), i2d::CVector2d(7.0, 8.0)));
+
+	sdl::V1_0::imt2d::CAffine2d sdlAffine;
+	imt2d::CGeometryConverters::ToSdlAffineTransformation(input, sdlAffine);
+
+	i2d::CAffineTransformation2d output;
+	QVERIFY(imt2d::CGeometryConverters::FromSdlAffineTransformation(sdlAffine, output));
+	const i2d::CAffine2d& transformation = output.GetTransformation();
+	QCOMPARE(transformation.GetDeformMatrix().GetAxisX().GetY(), 2.0);
+	QCOMPARE(transformation.GetDeformMatrix().GetAxisY().GetX(), -2.0);
+	QCOMPARE(transformation.GetTranslation().GetX(), 7.0);
+
+	sdl::V1_0::imt2d::CAffine2d incomplete;
+	incomplete.axisX.emplace();
+	QVERIFY(!imt2d::CGeometryConverters::FromSdlAffineTransformation(incomplete, output));
+}
+
+
+void CGeometryConvertersTest::testSplineRoundTrip()
+{
+	i2d::CSpline input;
+	input.InsertNode(i2d::CVector2d(0.0, 0.0));
+	input.InsertNode(i2d::CVector2d(10.0, 5.0));
+	input.InsertNode(i2d::CVector2d(20.0, 0.0));
+
+	sdl::V1_0::imt2d::CSpline2d sdlSpline;
+	imt2d::CGeometryConverters::ToSdlSpline(input, sdlSpline);
+	QCOMPARE(sdlSpline.points->size(), 3);
+
+	i2d::CSpline output;
+	QVERIFY(imt2d::CGeometryConverters::FromSdlSpline(sdlSpline, output));
+	QCOMPARE(output.GetNodesCount(), 3);
+	QCOMPARE(output.GetNodePos(1).GetY(), 5.0);
+}
+
+
+void CGeometryConvertersTest::testTubePolylineRoundTrip()
+{
+	i2d::CTubePolyline input;
+	input.InsertNode(i2d::CVector2d(0.0, 0.0));
+	input.InsertNode(i2d::CVector2d(10.0, 0.0));
+	input.GetTNodeDataRef(1).SetTubeRange(istd::CRange(-3.0, 4.5));
+
+	sdl::V1_0::imt2d::CTubePolyline2d sdlPolyline;
+	imt2d::CGeometryConverters::ToSdlTubePolyline(input, sdlPolyline);
+	QCOMPARE(sdlPolyline.nodes->size(), 2);
+	QCOMPARE(*sdlPolyline.isClosed, false);
+
+	i2d::CTubePolyline output;
+	QVERIFY(imt2d::CGeometryConverters::FromSdlTubePolyline(sdlPolyline, output));
+	QCOMPARE(output.GetNodesCount(), 2);
+	QCOMPARE(output.GetNodePos(1).GetX(), 10.0);
+	QCOMPARE(output.GetTNodeData(0).GetTubeRange().GetMinValue(), -10.0); // i2d::CTubeNode default
+	QCOMPARE(output.GetTNodeData(1).GetTubeRange().GetMinValue(), -3.0);
+	QCOMPARE(output.GetTNodeData(1).GetTubeRange().GetMaxValue(), 4.5);
+	QVERIFY(!output.IsClosed());
+
+	sdlPolyline.isClosed = true;
+	QVERIFY(imt2d::CGeometryConverters::FromSdlTubePolyline(sdlPolyline, output));
+	QVERIFY(output.IsClosed());
+}
+
+
 void CGeometryConvertersTest::testMissingFields()
 {
 	i2d::CCircle circle(5.0, i2d::CVector2d(1.0, 1.0));

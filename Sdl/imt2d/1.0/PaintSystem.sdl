@@ -16,7 +16,7 @@ type Painter {
 
 ## Union of all shape types that can be drawn on a canvas.
 ## The client must implement a rendering procedure for every member of this union.
-union GraphicsShape = Point2dShape | TextLabelShape | ImageShape | Rectangle2dShape | Polygon2dShape | Polyline2dShape | Line2dShape | CircleShape | AnnulusShape | AnnulusSegmentShape | TiledImageShape | ShapeGroup
+union GraphicsShape = Point2dShape | TextLabelShape | ImageShape | Rectangle2dShape | Polygon2dShape | Polyline2dShape | Line2dShape | CircleShape | AnnulusShape | AnnulusSegmentShape | TiledImageShape | ShapeGroup | OrientedCircleShape | StarShape | Parallelogram2dShape | AffineTransformation2dShape | Spline2dShape | TubePolyline2dShape
 
 ## Attributes common to all shapes (all optional).
 ## The editing flags are named and act as in ACF iview (CInteractiveShapeBase, CRectControlledShapeBase,
@@ -89,6 +89,50 @@ type AnnulusShape {
 
 type AnnulusSegmentShape {
 	annulusSegment: AnnulusSegment!
+	painter: Painter
+	attributes: ShapeAttributes
+}
+
+## iview::COrientedCircleShape: a circle with eight orientation markers
+type OrientedCircleShape {
+	orientedCircle: OrientedCircle!
+	painter: Painter
+	attributes: ShapeAttributes
+}
+
+## iview::CStarShape: a position drawn as a cross (Point2dShape is the pin, iview::CPinShape)
+type StarShape {
+	point: Point2d!
+	painter: Painter
+	attributes: ShapeAttributes
+}
+
+## iview::CParallelogramShape (isEditableAngle, isProportionalScaled of the attributes as there)
+type Parallelogram2dShape {
+	parallelogram: Affine2d!
+	painter: Painter
+	attributes: ShapeAttributes
+}
+
+## iview::CAffineTransformation2dShape: the base and the transformed coordinate system with five control points.
+## activeControlPoints: the points the user can move (bits 1 origin, 2 end of X, 4 end of Y, 8 corner, 16 rotation;
+## default all = 31)
+type AffineTransformation2dShape {
+	transformation: Affine2d!
+	activeControlPoints: Int
+	attributes: ShapeAttributes
+}
+
+## iview::CSplineShape
+type Spline2dShape {
+	spline2d: Spline2d!
+	painter: Painter
+	attributes: ShapeAttributes
+}
+
+## iview::CTubePolylineShape
+type TubePolyline2dShape {
+	tubePolyline2d: TubePolyline2d!
 	painter: Painter
 	attributes: ShapeAttributes
 }
