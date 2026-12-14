@@ -368,7 +368,10 @@ TestCase {
 		// In the move mode the borders have tickers
 		compare(tube.findBorderTicker(Qt.point(300, 80)).index, 2)
 		graphicsView.isPointsEditMode = true
-		compare(tube.getTouchState(Qt.point(300, 80)), tube.touchTicker)
+		// The ticker is on the border line: CTubePolylineShape::IsTouched asks CPolylineShape first, which gives
+		// TS_INACTIVE for the curve in the move mode; the view still passes the press to the selected shape
+		compare(tube.getTouchState(Qt.point(300, 80)), tube.touchInactive)
+		compare(tube.getTouchState(Qt.point(303, 77)), tube.touchTicker)
 		verify(tube.onTickerMouseButton(Qt.point(300, 80), true, Qt.LeftButton))
 		compare(tube.tubeEditMode, tube.tubeEditLeft)
 		verify(tube.onTickerMouseMove(Qt.point(300, 70)))
