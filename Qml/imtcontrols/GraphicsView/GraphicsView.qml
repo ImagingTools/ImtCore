@@ -32,6 +32,78 @@ Rectangle {
 		sdlShapeModel = model ? model.m_shapes : null
 	}
 
+	// Further GraphicsModels shown in the view (iview::IViewExtender), each with its own GraphicsShapeFactoryManager:
+	// several modules can show their models in one view. The shapes of a model are bound to it as those of
+	// sdlGraphicsModel; a model brings its calibrations, the calibration of the view stays that of sdlGraphicsModel.
+	property var shapeModelManagers: []
+	property Component shapeModelManagerComp: Component {
+		GraphicsShapeFactoryManager {
+			isDisplayCalibrationOwner: false
+			onSdlShapesCreated: {
+				graphicsView.sdlShapesCreated()
+			}
+		}
+	}
+
+	// Shows the shapes of the GraphicsModel in the view (iview::IViewExtender::AddItemsToScene).
+	// layerId: the layer for the shapes that name none in ShapeAttributes.layer ("" = the active layer); a layer the view
+	// does not have is created. Returns the manager of the model (the one there is if the model was added before).
+	function addShapeModel(graphicsModel, layerId){
+		if(!graphicsModel){
+			return null
+		}
+
+		let manager = getShapeModelManager(graphicsModel)
+		if(manager){
+			return manager
+		}
+
+		manager = shapeModelManagerComp.createObject(graphicsView, {
+														 "graphicsViewItem": graphicsView,
+														 "layerId": layerId ? layerId : ""
+													 })
+		manager.tileLoader = Qt.binding(function(){ return graphicsView.shapeFactoryManger.tileLoader })
+
+		let managers = shapeModelManagers.slice()
+		managers.push(manager)
+		shapeModelManagers = managers
+
+		manager.setGraphicsModel(graphicsModel)
+		requestPaint()
+
+		return manager
+	}
+
+	// Removes the shapes of the GraphicsModel from the view (iview::IViewExtender::RemoveItemsFromScene)
+	function removeShapeModel(graphicsModel){
+		let manager = getShapeModelManager(graphicsModel)
+		if(!manager){
+			return false
+		}
+
+		let managers = shapeModelManagers.slice()
+		managers.splice(managers.indexOf(manager), 1)
+		shapeModelManagers = managers
+
+		manager.setGraphicsModel(null)
+		manager.removeOwnShapes()
+		manager.destroy()
+		requestPaint()
+
+		return true
+	}
+
+	// The manager of a GraphicsModel added with addShapeModel, or null
+	function getShapeModelManager(graphicsModel){
+		for(let i = 0; i < shapeModelManagers.length; i++){
+			if(shapeModelManagers[i].sdlGraphicsModel === graphicsModel){
+				return shapeModelManagers[i]
+			}
+		}
+
+		return null
+	}
+
 	// Calibration of the view (GraphicsCalibration2d, iview::CCalibratedViewBase::SetDisplayCalibration): the calibration
 	// grid in the layer "calibration" and getCalibratedLogPosition() use it
 	property var displayCalibration: null

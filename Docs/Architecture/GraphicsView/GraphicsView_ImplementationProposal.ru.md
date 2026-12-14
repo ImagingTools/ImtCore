@@ -1,7 +1,7 @@
 # Предложение по реализации: функциональность `iview`/`iqt2d` в QML ImtCore
 
 Статус: предложение; решения команды по открытым вопросам учтены (раздел 7). Фазы 0 и 1 реализованы в этом же PR
-(ImagingTools/ImtCore#1370), фазы 2, 3 и 4 — тоже; состояние — в разделе 5.1. Таблицы раздела 2 описывают исходное состояние до этих изменений.
+(ImagingTools/ImtCore#1370), фазы 2–6 — тоже; состояние — в разделе 5.1. Таблицы раздела 2 описывают исходное состояние до этих изменений.
 Связь: ImagingTools/Acf#277 — «Architectural comparison of iview and iqt2d with web frameworks»
 
 ## 1. Исходная ситуация
@@ -194,7 +194,8 @@ type Calibration2d {
    - После правки на холсте (отпускание мыши, добавление/удаление узла) `GraphicsView` вызывает `updateModel()` у
      выделенных фигур. Запись идёт одной транзакцией (`beginChanges`/`endChanges`) — одно уведомление на правку;
      неизменённые значения изменений не порождают (углы вне 0..2π, например, остаются в модели как были).
-   - Координаты записываются локальными: смещение `ShapeGroup.origin` остаётся в `shapeMatrix` и в элемент не попадает.
+   - Координаты записываются локальными: смещение `ShapeGroup.origin` хранится в `GraphicsShapeBase.origin` (с фазы 6;
+     раньше — в `shapeMatrix`) и в элемент не попадает.
    - Добавление/удаление элементов в `GraphicsModel.shapes` пересоздаёт фигуры (один раз на серию изменений).
    - Слой берётся из `ShapeAttributes.layer`; слоя нет в представлении — он создаётся, иначе используется активный.
    - Свойства QML-фигур (`points`, `center`, `radius` …) сохранены, поэтому фигуры без SDL работают как раньше.
@@ -414,8 +415,8 @@ type TiledImageSource {
 | 2 | Сервис тайлов (C++, провайдер для десктопа + GraphQL-контроллер), окно/LUT на сервере, `TiledImageShape`, буфер отрисовки (два Canvas), навигатор | изображения 10000 × 10000 плавно на десктопе и в вебе | L (12–18 чел.-дней) — **реализовано** |
 | 3 | `Calibration.sdl`, `CCalibrationConverters`, QML-`GraphicsCalibration2d` (аффинная, перспективная, объектив, LUT-сетка, цепочка), слой `calibration`, сетка по `CGeneralCalibrationShape`, линейки, отображение координат, точные измерения с сервера | калибровка как в ACF/AcfSln | L (12–18 чел.-дней) — **реализовано** (изогнутые рёбра — вместе с фигурами фазы 4) |
 | 4 | Интерфейс тикеров (3.3.2); `RectangleShape` и `BoundingBox` на поведение ACF; новые фигуры `Annulus`, `AnnulusSegment`, `TubePolyline`, `Parallelogram`, `AffineTransformation`, `OrientedCircle`, `Spline`, `Pin`, `Star`, `DistanceTool`; изогнутые рёбра при калибровке | редактирование точно как в `iview` | L (15–22 чел.-дня) — **реализовано** |
-| 5 | `imtgui/Shapes`: `ShapeParamsEditorBase`, `ShapeParamsEditor`, редакторы для каждого типа фигуры | замена `iqt2d::C*ParamsGuiComp`, двусторонняя синхронизация | M (6–10 чел.-дней) |
-| 6 | `addShapeModel` (`IViewExtender`), удаление старых путей (`shapeMatrix`, копирующие фабрики) | расширяемость | S (3–5 чел.-дней) |
+| 5 | `imtgui/Shapes`: `ShapeParamsEditorBase`, `ShapeParamsEditor`, редакторы для каждого типа фигуры | замена `iqt2d::C*ParamsGuiComp`, двусторонняя синхронизация | M (6–10 чел.-дней) — **реализовано** |
+| 6 | `addShapeModel` (`IViewExtender`), удаление старых путей (`shapeMatrix`, копирующие фабрики) | расширяемость | S (3–5 чел.-дней) — **реализовано** |
 
 Оценки основаны только на этом анализе кода и должны быть проверены командой перед планированием.
 
@@ -428,6 +429,8 @@ type TiledImageSource {
 | 2 | SDL `TiledImageSource`/`TiledImageShape`; QML `TiledImageShape2d` (выбор уровня, только видимые тайлы, более грубый уровень до загрузки, лимит кэша, перезагрузка при смене окна); `imt2d::CBitmapTileGenerator` (пирамида из `iimg::IBitmap`, окно для 16/32 бит и float) и `imt2d::CBitmapTileService` (адресация как в `urlTemplate`, заполнение `TiledImageSource`); `imtqml::CBitmapTileImageProvider` (`image://tiles/...`); GraphQL-интерфейс тайлов: схема `ImageTiles.sdl` (`GetTiledImageSource`, `GetImageTiles` — пачка тайлов одного изображения и окна), контроллер `imt2dgql::CImageTileControllerComp` (изображения из `IObjectCollection`, LRU-кэш пирамид, лимит тайлов на запрос, PNG/JPEG) и пакет `Imt2dGqlPck`; QML `GqlImageTileLoader` (собирает тайлы в пачки, грубые уровни первыми, лимит параллельных запросов) и свойство `tileLoader` у `TiledImageShape2d`/фабрики; LUT (`icmm::IColorTransformation`) на сервере: `CBitmapTileGenerator::SetColorTransformation`, LUT по ID в `CBitmapTileService` и контроллере, `GetLookupTables`, `TiledImageShape2d.lutId`; буфер отрисовки (`bufferCanvas` для `background`/`inactive`); навигатор `GraphicsViewNavigator` | `Qml/imtcontrols/GraphicsView/TiledImageShape2d.qml`, `Qml/imtcontrols/GraphicsView/GraphicsView.qml`, `Qml/imtcontrols/GraphicsView/GraphicsViewNavigator.qml`, `Qml/imtguigql/GqlImageTileLoader.qml`, `Sdl/imt2d/1.0/ImageTiles.sdl`, `Include/imt2d`, `Include/imt2dgql`, `Impl/Imt2dGqlPck`, `Include/imtqml`, `Tests/QmlTest/imtcontrols/tst_TiledImageShape2d.qml`, `Tests/QmlTest/imtguigql/tst_GqlImageTileLoader.qml`, `Tests/QmlTest/imtcontrols/tst_GraphicsViewNavigator.qml` |
 | 3 | SDL `Calibration.sdl` (аффинная, перспективная, объектив, LUT-сетка, цепочка, области и единицы), `GraphicsModel.calibrations`/`displayCalibrationId`; `imt2d::CCalibrationConverters` (AcfSln `icalib` ↔ SDL, восстановление калибровки из SDL) с опорными значениями; QML `GraphicsCalibration2d` (прямое/обратное преобразование, расстояние, локальное преобразование по формулам AcfSln); калибровка фигур по `calibrationId`; `CalibrationGridShape` (перенос `CGeneralCalibrationShape`) в слое `calibration` по калибровке отображения; линейки `GraphicsViewRuler` (`IRuler`) и отображение координат в `GraphicsView`; точные измерения на сервере: `CalibrationMeasurement.sdl`, `imt2d::CCalibrationMeasurements`, `imt2dgql::CCalibrationControllerComp` (пакет `Imt2dGqlPck`), QML `GqlCalibrationService` | `Sdl/imt2d/1.0/Calibration.sdl`, `Sdl/imt2d/1.0/CalibrationMeasurement.sdl`, `Include/imt2d/CCalibrationConverters.*`, `Include/imt2d/CCalibrationMeasurements.*`, `Include/imt2dgql`, `Qml/imtcontrols/GraphicsView/GraphicsCalibration2d.qml`, `Qml/imtcontrols/GraphicsView/CalibrationGridShape.qml`, `Qml/imtcontrols/GraphicsView/GraphicsViewRuler.qml`, `Qml/imtguigql/GqlCalibrationService.qml`, `Tests/QmlTest/imtcontrols/tst_GraphicsCalibration2d.qml`, `Tests/QmlTest/imtcontrols/tst_GraphicsViewRuler.qml`, `Tests/QmlTest/imtguigql/tst_GqlCalibrationService.qml` |
 | 4 | Интерфейс тикеров (`hasTickers`): состояния касания `ITouchable`, диспетчеризация мыши как в `CInteractiveViewLayer` (сначала выделенные фигуры, тикеры только у выделенных, перетаскивание всех выделенных, запись в модель в конце перетаскивания), режим редактирования вида как `ISelectable::EditMode` (по умолчанию «нет», как в `CViewBase`), правая кнопка только для фигур с тикерами; тикеры и цвета `IColorSchema`/`CColorSchemaBase` в `DesignScheme`; флаги редактирования из `ShapeAttributes`; `RectangleShape` как `CRectangleShape`; `RectControlledShapeBase` как `CRectControlledShapeBase` (рамка с тикерами размера, сторон и поворота); `PolygonShape` как `CPolygonShape`/`CPolylineShape` (`isPolyline`; перемещение, вставка и удаление узлов, правая кнопка размыкает ломаную); `PinShape` как `CPinShape`; `CircleShape` как `CCircleShape`; `AnnulusShape` как `CAnnulusShape`/`CAnnulusSegmentShape` (`isSegment`, углы модели в радианах); новые типы SDL `OrientedCircle`, `Affine2d`, `Spline2d`, `TubePolyline2d` с конвертерами C++ и фигуры `OrientedCircleShape` (`CircleShape` с `isOrientationVisible`), `StarShape` (`CStarShape`), `SplineShape` (`CSplineShape`, коэффициенты `CSpline`), `ParallelogramShape` (`CParallelogramShape`), `AffineTransformationShape` (`CAffineTransformation2dShape`), `TubePolylineShape` (`CTubePolylineShape`); инструмент `DistanceToolShape` (`CDistanceToolShape`, `GraphicsView.isDistanceMeasureToolActive`) | `Qml/imtcontrols/GraphicsView/GraphicsShapeBase.qml`, `GraphicsView.qml`, `RectangleShape.qml`, `RectControlledShapeBase.qml`, `PolygonShape.qml`, `PinShape.qml`, `CircleShape.qml`, `AnnulusShape.qml`, `StarShape.qml`, `SplineShape.qml`, `ParallelogramShape.qml`, `AffineTransformationShape.qml`, `TubePolylineShape.qml`, `DistanceToolShape.qml`, `Qml/imtcontrols/Base/DesignScheme.qml`, `Sdl/imt2d/1.0/Geometry.sdl`, `PaintSystem.sdl`, `Include/imt2d/CGeometryConverters.*`, `Tests/QmlTest/imtcontrols/tst_ControlPoints.qml`, `tst_PolygonShapeEditing.qml`, `tst_CircleShapeEditing.qml`, `tst_IviewShapes.qml` |
+| 5 | Новый модуль `Qml/imtgui/Shapes`: `ShapeParamsEditorBase` (редактирует SDL-элемент фигуры на месте, единица из калибровки фигуры — `calibration` или `calibrationProvider` по `ShapeAttributes.calibrationId`, иначе `defaultUnitName`; значение пишется, только если отличается в показанных знаках), `ShapeParamsEditor` (выбор по `__typename`, `editorComps` для своих типов), `ShapeValueInput`, `ShapeNodeListEditor` (таблица узлов `TPolygonBasedParamsGuiComp`: вставка перед выбранным узлом или в конец, удаление выбранного); редакторы `Position2dParamsEditor` (`Point2dShape`, `StarShape`), `Line2dParamsEditor`, `Rectangle2dParamsEditor`, `CircleParamsEditor` (и `OrientedCircleShape`), `AnnulusParamsEditor`, `AnnulusSegmentParamsEditor` (углы в градусах), `PolygonParamsEditor` (с «замкнут»), `PolylineParamsEditor` (и `Spline2dShape`), `TubePolylineParamsEditor`, `ParallelogramParamsEditor`, `AffineTransformationParamsEditor` | `Qml/imtgui/Shapes`, `Qml/imtgui/qmldir`, `Qml/imtgui/imtguiqml.qrc`, `Tests/QmlTest/imtgui/tst_ShapeParamsEditors.qml` |
+| 6 | `GraphicsView.addShapeModel(graphicsModel, layerId)`/`removeShapeModel`/`getShapeModelManager` (`IViewExtender::AddItemsToScene`/`RemoveItemsFromScene`): у каждой модели свой `GraphicsShapeFactoryManager` (`layerId`, `isDisplayCalibrationOwner`), обновление модели заменяет только её фигуры (`removeBoundShapes` вместо очистки слоя); смещение `ShapeGroup.origin` — свойство фигуры `origin` вместо `shapeMatrix` | `Qml/imtcontrols/GraphicsView/GraphicsView.qml`, `GraphicsShapeFactoryManager.qml`, `GraphicsShapeBase.qml`, `BoundingBox.qml`, `Tests/QmlTest/imtcontrols/tst_GraphicsViewShapeModels.qml`, `tst_GraphicsShapeFactory.qml`, `tst_GraphicsShapeScreenTransform.qml` |
 
 Не входит в фазу 1 и остаётся за приложением: передача изменённой `GraphicsModel` на сервер идёт по существующему пути
 GQL/SDL приложения (Representation-Controller); общего контроллера для `GraphicsModel` в ImtCore пока нет. Флаги
@@ -471,6 +474,23 @@ GQL/SDL приложения (Representation-Controller); общего конт�
 диапазон трубки хранится при каждом узле (`tubeRanges`), при вставке узел получает середину диапазонов соседей, как в ACF;
 `Ctrl` при перетаскивании границы меняет обе стороны симметрично (`GraphicsView.keyModifiers` вместо `GetKeysState`).
 
+Фаза 5: редакторы устроены как `iqt2d`: те же поля и те же операции (вставка узла в (0, 0), удаление выбранного узла,
+открыть/замкнуть ломаную, у трубки — диапазон при каждом узле, новый узел с диапазоном −10…10 как `i2d::CTubeNode`).
+Аффинное преобразование, как `CAffineTransformationParamsGuiComp`, редактирует только смещение: изменённое смещение
+сбрасывает преобразование к нему (`Reset(translation)`, без поворота и масштаба), кнопка «Reset» — к тождественному.
+В SDL нет четырёхугольника (`CQuadrangle`), поэтому вместо `QuadrangleParamsEditor` есть `ParallelogramParamsEditor`
+(угол и обе оси; в `iqt2d` для параллелограмма редактора нет). Как в `iqt2d`, у значения показывается имя единицы
+калибровки фигуры; коэффициент отображения (`displayMultiplicationFactor`) по умолчанию 1, и тогда числа совпадают с
+`iqt2d`. Холст и форма пишут в один SDL-элемент: правка на холсте видна в форме после отпускания мыши, правка в форме —
+сразу на холсте.
+
+Фаза 6: `sdlGraphicsModel` остаётся основной моделью вида (она задаёт калибровку вида); `addShapeModel` добавляет
+другие модели со своими фигурами и калибровками. Изменение одной модели больше не очищает слой: фигуры других моделей и
+фигуры, добавленные в слой напрямую (`layer.addShape`), остаются. Копирующих фабрик больше нет (с фазы 1 каждая фабрика
+привязывает фигуру к элементу и пишет правки обратно). `shapeMatrix` фигурами моделей не используется: смещение групп —
+`origin`, повороты и масштабирование меняют геометрию; матрица осталась только как временный поворот при перетаскивании
+у старого `BoundingBox` (графики, галерея), после отпускания он переносится в точки.
+
 Изогнутые рёбра при калибровке фигуры рисуют так же, как их классы `iview`: прямоугольник — кривыми Безье с управляющими
 точками по локальной производной (`CRectangleShape::CalcPoints`), окружность и кольцо — четырьмя кривыми через
 откалиброванные точки, сектор кольца — по точкам дуг, сплайн — откалиброванными точками Безье; многоугольник, ломаная,
@@ -487,7 +507,9 @@ GQL/SDL приложения (Representation-Controller); общего конт�
 - QML: `Tests/QmlTest/imtcontrols` — `tst_GraphicsShapeFactory.qml` (фаза 0: каждый тип объединения `GraphicsShape`
   создаёт фигуру с правильными значениями), далее `tst_ControlPoints.qml` (тикеры и ограничения каждой фигуры как в
   классе `iview`, например угол прямоугольника не переходит противоположную сторону), `tst_GraphicsShapeScreenTransform.qml` и
-  `tst_TiledImageShape2d.qml` (выбор уровня, видимые тайлы, лимит кэша).
+  `tst_TiledImageShape2d.qml` (выбор уровня, видимые тайлы, лимит кэша), `tst_GraphicsViewShapeModels.qml` (несколько
+  моделей в одном виде); `Tests/QmlTest/imtgui/tst_ShapeParamsEditors.qml` — редакторы фигур (поля, единицы, узлы,
+  синхронизация с фигурой на холсте).
 - Веб: те же страницы Gallery (`Impl/ImtControlsGallery`, `GraphicsViewPage.qml`) под JQMLHost с тестовым изображением
   10000 × 10000; для холста образцом служит попиксельное сравнение из `Tools/JQML/v5/tests/web`.
 

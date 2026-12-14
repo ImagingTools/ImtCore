@@ -187,11 +187,14 @@ TestCase {
 					+ '{"__typename":"ShapeGroup","origin":{"x":100,"y":200},"shapes":['
 					+ '{"__typename":"CircleShape","circle":{"center":{"x":3,"y":4},"radius":1}}]}]}]')
 
+		// The summed origins of the groups are the origin of the shape; the shape matrix stays the identity
 		compare(shapes.length, 2)
-		compare(shapes[0].shapeMatrix.xTranslation(), 10)
-		compare(shapes[0].shapeMatrix.yTranslation(), 20)
-		compare(shapes[1].shapeMatrix.xTranslation(), 110)
-		compare(shapes[1].shapeMatrix.yTranslation(), 220)
+		compare(shapes[0].origin.x, 10)
+		compare(shapes[0].origin.y, 20)
+		compare(shapes[1].origin.x, 110)
+		compare(shapes[1].origin.y, 220)
+		verify(LinearAlgebra.isIdentityMatrix(shapes[1].shapeMatrix.matrix))
+		compare(shapes[1].center.x, 3)
 	}
 
 	function test_withoutPainterKeepsDefaults(){
@@ -322,7 +325,7 @@ TestCase {
 		// The origin of the group is not written into the point
 		compare(point.m_x, 3)
 		compare(point.m_y, 4)
-		compare(shapes[0].shapeMatrix.xTranslation(), 10)
+		compare(shapes[0].origin.x, 10)
 	}
 
 	function test_releasedShapeIsUnbound(){

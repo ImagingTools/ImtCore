@@ -31,7 +31,11 @@ QtObject {
 
 	property CanvasMatrix viewMatrix: CanvasMatrix{};
 	property CanvasMatrix layerMatrix: CanvasMatrix{};
+	// Only the temporary transformation of the older editing (BoundingBox rotation while dragging); identity otherwise.
+	// Shapes of a GraphicsModel keep all geometry in the model; the offset of a ShapeGroup is origin.
 	property CanvasMatrix shapeMatrix: CanvasMatrix{};
+	// Offset of the local coordinates of the shape (the summed ShapeGroup.origin of the groups it is in), in view coordinates
+	property point origin: Qt.point(0, 0)
 	property CanvasMatrix tempMatrix: CanvasMatrix{};
 	property CanvasMatrix identityMatrix: CanvasMatrix{};
 
@@ -175,8 +179,9 @@ QtObject {
 		}
 		// The matrix of the layer is shared by all its shapes: the shape matrix goes into an own copy
 		let shapeTransformMatrix = transformMatrixArg
-		if(!LinearAlgebra.isIdentityMatrix(shapeMatrix.matrix)){
-			shapeBase.tempMatrix.matrix = LinearAlgebra.multiplyByMatrix3x3(transformMatrixArg.matrix, shapeMatrix.matrix)
+		let ownMatrix = getShapeMatrix()
+		if(!LinearAlgebra.isIdentityMatrix(ownMatrix)){
+			shapeBase.tempMatrix.matrix = LinearAlgebra.multiplyByMatrix3x3(transformMatrixArg.matrix, ownMatrix)
 			shapeTransformMatrix = shapeBase.tempMatrix
 		}
 		draw (ctx, shapeTransformMatrix)
@@ -365,6 +370,24 @@ QtObject {
 		return DesignScheme.isInsideTicker(screenPosition, tickerPosition, tickerType)
 	}
 
+	// The translation by origin
+	function getOriginMatrix(){
+		return [
+			[1, 0, origin.x],
+			[0, 1, origin.y],
+			[0, 0, 1]
+		]
+	}
+
+	// The own transformation of the shape: the offset of its groups (origin) and the temporary shapeMatrix
+	function getShapeMatrix(){
+		if(origin.x === 0 && origin.y === 0){
+			return shapeMatrix.matrix
+		}
+
+		return LinearAlgebra.multiplyByMatrix3x3(getOriginMatrix(), shapeMatrix.matrix)
+	}
+
 	// The transformation logical -> screen coordinates (view x layer x shape) and its inverse.
 	// Both are computed again only if one of the three matrices has changed (zoom, pan, move of the shape),
 	// not for every point.
@@ -373,7 +396,7 @@ QtObject {
 	function getScreenTransform(){
 		let viewMatrixArg = viewItem.viewMatrix.matrix
 		let layerMatrixArg = layer.layerMatrix.matrix
-		let shapeMatrixArg = shapeMatrix.matrix
+		let shapeMatrixArg = getShapeMatrix()
 
 		let cache = screenTransformCache
 		if(cache !== null

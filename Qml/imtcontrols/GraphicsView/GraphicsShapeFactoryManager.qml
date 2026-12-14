@@ -11,6 +11,14 @@ QtObject {
 	property Item graphicsViewItem: null
 	property var sdlShapeModel: null
 
+	// The layer of the view for the shapes that name none in ShapeAttributes.layer; empty: the active layer
+	property string layerId: ""
+	// The GraphicsModel given to setGraphicsModel
+	property var sdlGraphicsModel: null
+	// Whether this manager sets the calibration of the view (displayCalibrationId). A GraphicsModel added to a view with
+	// GraphicsView.addShapeModel brings its shapes and calibrations, the view keeps its own display calibration.
+	property bool isDisplayCalibrationOwner: true
+
 	// Loads the tiles of a TiledImageShape without urlTemplate (e.g. GqlImageTileLoader), see TiledImageShape2d.tileLoader
 	property var tileLoader: null
 
@@ -85,6 +93,7 @@ QtObject {
 
 	// Takes the calibrations, the display calibration and the shapes of the SDL GraphicsModel
 	function setGraphicsModel(graphicsModel){
+		sdlGraphicsModel = graphicsModel ? graphicsModel : null
 		sdlCalibrationModel = graphicsModel && graphicsModel.m_calibrations ? graphicsModel.m_calibrations : null
 		displayCalibrationId = graphicsModel && graphicsModel.m_displayCalibrationId ? graphicsModel.m_displayCalibrationId : ""
 		sdlShapeModel = graphicsModel ? graphicsModel.m_shapes : null
@@ -161,7 +170,7 @@ QtObject {
 	}
 
 	function updateDisplayCalibration(){
-		if(graphicsViewItem && graphicsViewItem.displayCalibration !== undefined){
+		if(isDisplayCalibrationOwner && graphicsViewItem && graphicsViewItem.displayCalibration !== undefined){
 			graphicsViewItem.displayCalibration = getCalibration(displayCalibrationId)
 		}
 	}
@@ -199,25 +208,52 @@ QtObject {
 		}
 	}
 
-	// Creates the shapes of sdlShapeModel anew in the view: in the active layer, or in the layer given by
-	// ShapeAttributes.layer of the shape
+	// Creates the shapes of sdlShapeModel anew in the view: in the layer of layerId (the active layer if empty), or in the
+	// layer given by ShapeAttributes.layer of the shape. Only the shapes of this manager are replaced: shapes of other
+	// managers (other GraphicsModel of the view) and shapes added to the layers directly stay.
 	function updateShapes(){
 		isShapesUpdateRequested = false
-		if(!graphicsViewItem || !sdlShapeModel){
+		if(!graphicsViewItem){
 			return;
 		}
-		let activeLayer = graphicsViewItem.getActiveLayer()
-		let layerList = graphicsViewItem.layerModel
-		for(let i = 0; i < layerList.length; i++){
-			if(layerList[i] !== activeLayer){
-				removeBoundShapes(layerList[i])
+
+		removeOwnShapes()
+		if(!sdlShapeModel){
+			graphicsViewItem.requestPaint()
+
+			return
+		}
+
+		createShapeList(getDefaultLayer())
+	}
+
+	// The layer of layerId (created in the view if necessary), else the active layer
+	function getDefaultLayer(){
+		let layer = null
+		if(layerId !== ""){
+			layer = graphicsViewItem.getLayer(layerId)
+			if(!layer){
+				layer = graphicsViewItem.createLayer(layerId)
 			}
 		}
-		createShapeList(activeLayer)
+
+		return layer ? layer : graphicsViewItem.getActiveLayer()
+	}
+
+	// Removes the shapes of this manager from all layers of the view
+	function removeOwnShapes(){
+		if(!graphicsViewItem){
+			return
+		}
+
+		let layerList = graphicsViewItem.layerModel
+		for(let i = 0; i < layerList.length; i++){
+			removeBoundShapes(layerList[i])
+		}
 	}
 
 	function createShapeList(layerArg){
-		releaseShapes(layerArg)
+		removeBoundShapes(layerArg)
 		for(let i = 0; i < sdlShapeModel.count; i++){
 			let shapeItem = sdlShapeModel.get(i).item
 			createShape(shapeItem, layerArg);
@@ -308,21 +344,18 @@ QtObject {
 		}
 	}
 
-	// Moves the shapes of the layer from firstShapeIndex on by the offset, through their shape matrix
+	// Moves the shapes of the layer from firstShapeIndex on by the offset (ShapeGroup.origin): the offset is the origin of
+	// the shape, the geometry in the model stays local
 	function translateShapes(layerArg, firstShapeIndex, offset){
 		if(offset.x == 0 && offset.y == 0){
 			return
 		}
 
-		let translationMatrix = [
-				[1, 0, offset.x],
-				[0, 1, offset.y],
-				[0, 0, 1]
-			]
-
 		for(let i = firstShapeIndex; i < layerArg.shapeModel.length; i++){
 			let shape = layerArg.shapeModel[i]
-			shape.shapeMatrix.matrix = LinearAlgebra.multiplyByMatrix3x3(translationMatrix, shape.shapeMatrix.matrix)
+			if(shape.origin !== undefined){
+				shape.origin = Qt.point(shape.origin.x + offset.x, shape.origin.y + offset.y)
+			}
 		}
 	}
 
