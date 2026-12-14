@@ -178,6 +178,56 @@ void CObjectCollectionChangeNotifierComp::OnUpdate(const istd::IChangeable::Chan
 	jsonDocument.setObject(dataObject);
 	const QByteArray data = jsonDocument.toJson(QJsonDocument::Compact);
 
+	if (*m_dataSpaceScopedAttrPtr){
+		// A local change takes the data space of the authenticated mutation. A remote
+		// collection carries the same scope from its trusted upstream service.
+		QByteArray sourceId;
+		imtbase::TenantType sourceType = imtbase::TT_ORGANIZATION;
+		const QVariantMap upstream = changeSet.GetChangeInfo("CollectionDataSpace").toMap();
+		if (!upstream.isEmpty()){
+			if (imtbase::TenantTypeFromString(upstream.value("type").toString(), sourceType)){
+				sourceId = upstream.value("id").toByteArray();
+			}
+		}
+		else if (const imtgql::IGqlContext* sourcePtr = imtgql::CGqlRequestContextManager::GetContext()){
+			sourceId = imtgql::GetDataTenantId(*sourcePtr, sourceType);
+		}
+
+		const bool refreshOnly = *m_scopedRefreshOnlyAttrPtr;
+		const imtgql::IGqlContext* localContextPtr = imtgql::CGqlRequestContextManager::GetContext();
+		const bool trustedLocalUser = upstream.isEmpty() && localContextPtr != nullptr
+					&& localContextPtr->GetPrincipalKind() == imtgql::IGqlContext::PK_USER;
+		if (!sourceId.isEmpty() && (!refreshOnly || trustedLocalUser)){
+			const QByteArray productId = trustedLocalUser ? localContextPtr->GetProductId() : QByteArray();
+			const QByteArray userData = refreshOnly
+						? QJsonDocument(QJsonObject{{QStringLiteral("typeOperation"), QStringLiteral("updated")}}).toJson(QJsonDocument::Compact)
+						: data;
+			PublishChange(userData, [sourceId, sourceType, refreshOnly, productId](const imtgql::CGqlRequest& subscriber){
+				const imtgql::IGqlContext* contextPtr = subscriber.GetRequestContext();
+				if (contextPtr == nullptr || contextPtr->GetPrincipalKind() != imtgql::IGqlContext::PK_USER){
+					return false;
+				}
+				if (refreshOnly && contextPtr->GetProductId() != productId){
+					return false;
+				}
+				imtbase::TenantType targetType = imtbase::TT_ORGANIZATION;
+				return imtgql::GetDataTenantId(*contextPtr, targetType) == sourceId && targetType == sourceType;
+			});
+
+			dataObject.insert(QStringLiteral("dataSpace"), QJsonObject{
+				{QStringLiteral("id"), QString::fromUtf8(sourceId)},
+				{QStringLiteral("type"), imtbase::TenantTypeToString(sourceType)}});
+		}
+
+		// Keep backend cache invalidation even if a background write has no source
+		// space. Never forward such a change to an end user.
+		PublishChange(QJsonDocument(dataObject).toJson(QJsonDocument::Compact), [](const imtgql::CGqlRequest& subscriber){
+			const imtgql::IGqlContext* contextPtr = subscriber.GetRequestContext();
+			return contextPtr != nullptr && contextPtr->GetPrincipalKind() == imtgql::IGqlContext::PK_SERVICE;
+		});
+		return;
+	}
+
 	if (!*m_tenantScopedAttrPtr){
 		PublishChange(data);
 		return;

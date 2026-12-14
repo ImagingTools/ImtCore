@@ -2012,9 +2012,9 @@ void CAuthorizationRenewalTest::OrganizationReadFailure_data()
 	QTest::addColumn<bool>("isInOrganization");
 	QTest::addColumn<int>("expected");
 	QTest::newRow("tenant-not-readable") << 0 << true << int(Creator::AS_UNAVAILABLE);
-	QTest::newRow("tenant-removed") << 1 << true << int(Creator::AS_CONFIRMED);
+	QTest::newRow("tenant-removed") << 1 << true << int(Creator::AS_DENIED);
 	QTest::newRow("membership-not-readable") << 2 << true << int(Creator::AS_UNAVAILABLE);
-	QTest::newRow("membership-removed") << 3 << true << int(Creator::AS_CONFIRMED);
+	QTest::newRow("membership-removed") << 3 << true << int(Creator::AS_DENIED);
 	QTest::newRow("memberships-not-readable") << 2 << false << int(Creator::AS_UNAVAILABLE);
 	QTest::newRow("memberships-removed") << 3 << false << int(Creator::AS_CONFIRMED);
 }
@@ -2028,6 +2028,7 @@ void CAuthorizationRenewalTest::OrganizationReadFailure()
 	CRenewalFixture fixture;
 	const auto headers = CRenewalFixture::Headers(CRenewalFixture::Jwt(isInOrganization ? s_tenantId : QByteArray()));
 
+	QCOMPARE(fixture.Create(headers), Creator::CCS_OK);
 	QByteArray before;
 	QCOMPARE(fixture.Renew(headers, &before), Creator::AS_CONFIRMED);
 
@@ -2048,7 +2049,10 @@ void CAuthorizationRenewalTest::OrganizationReadFailure()
 	// A failed read says nothing; what the store answered is a change of the access
 	QByteArray after;
 	QCOMPARE(int(fixture.Renew(headers, &after)), expected);
-	if (expected == Creator::AS_CONFIRMED){
+	if (expected == Creator::AS_DENIED){
+		QCOMPARE(fixture.Create(headers), Creator::CCS_FORBIDDEN);
+	}
+	else if (expected == Creator::AS_CONFIRMED){
 		QVERIFY(before != after);
 	}
 }
@@ -2063,15 +2067,9 @@ void CAuthorizationRenewalTest::UnreadOrganizationIsNotCached()
 	QCOMPARE(fixture.Create(headers, &complete), Creator::CCS_OK);
 	fixture.authentication->AccessChanged();
 
-	// A request goes on without the organization data it could not read: it holds no more than with all of it, and keeps nothing
+	// Membership determines the user's delegated grants. An incomplete read must not authorize or fill the cache.
 	fixture.memberships->isReadable = false;
-	QByteArray incomplete;
-	QCOMPARE(fixture.Create(headers, &incomplete), Creator::CCS_OK);
-	QVERIFY(Part(incomplete, FP_ORGANIZATION_PERMISSIONS).isEmpty());
-	QVERIFY(!Part(complete, FP_ORGANIZATION_PERMISSIONS).isEmpty());
-	for (const QByteArray& permission : Part(incomplete, FP_PERMISSIONS).split(',')){
-		QVERIFY2(Part(complete, FP_PERMISSIONS).split(',').contains(permission), permission.constData());
-	}
+	QCOMPARE(fixture.Create(headers), Creator::CCS_INTERNAL_ERROR);
 	const int readsAfterFailure = fixture.memberships->reads;
 
 	fixture.memberships->isReadable = true;
@@ -2733,6 +2731,9 @@ void CAuthorizationRenewalTest::SessionAuthorizationOutcomes_data()
 	QTest::newRow("disabled user") << QByteArray("disabled user") << int(Creator::CCS_FORBIDDEN) << int(Creator::AS_DENIED);
 	QTest::newRow("absent user") << QByteArray("absent user") << int(Creator::CCS_FORBIDDEN) << int(Creator::AS_DENIED);
 	QTest::newRow("absent organization") << QByteArray("absent organization") << int(Creator::CCS_FORBIDDEN) << int(Creator::AS_DENIED);
+	QTest::newRow("inactive organization") << QByteArray("inactive organization") << int(Creator::CCS_FORBIDDEN) << int(Creator::AS_DENIED);
+	QTest::newRow("removed member") << QByteArray("removed member") << int(Creator::CCS_FORBIDDEN) << int(Creator::AS_DENIED);
+	QTest::newRow("revoked contract") << QByteArray("revoked contract") << int(Creator::CCS_FORBIDDEN) << int(Creator::AS_DENIED);
 	QTest::newRow("organization not read") << QByteArray("organization not read") << int(Creator::CCS_INTERNAL_ERROR) << int(Creator::AS_UNAVAILABLE);
 	QTest::newRow("session not read") << QByteArray("session not read") << int(Creator::CCS_INTERNAL_ERROR) << int(Creator::AS_UNAVAILABLE);
 	QTest::newRow("session check unavailable") << QByteArray("session check unavailable") << int(Creator::CCS_INTERNAL_ERROR) << int(Creator::AS_UNAVAILABLE);
@@ -2773,6 +2774,23 @@ void CAuthorizationRenewalTest::SessionAuthorizationOutcomes()
 	}
 	else if (change == "absent user"){
 		fixture.users->documents.remove(s_userId);
+	}
+	else if (change == "inactive organization"){
+		fixture.tenants->isActive = false;
+	}
+	else if (change == "removed member"){
+		fixture.memberships->isPresent = false;
+	}
+	else if (change == "revoked contract"){
+		// A former member can still hold a contract, but no longer the organization's roles.
+		fixture.tenants->permissions = {"/Read", "/Write"};
+		fixture.memberships->isPresent = false;
+		fixture.delegations->permissionIds = {"/Write"};
+		QByteArray contracted;
+		QCOMPARE(fixture.Renew(headers, &contracted), Creator::AS_CONFIRMED);
+		QVERIFY(Part(contracted, FP_PERMISSIONS).contains("/Write"));
+		QVERIFY(!Part(contracted, FP_PERMISSIONS).contains("/Read"));
+		fixture.delegations->permissionIds.clear();
 	}
 	else if (change == "absent organization"){
 		fixture.tenants->isPresent = false;
@@ -2843,6 +2861,7 @@ void CAuthorizationRenewalTest::SessionAuthorizationKeepsOrganizationRules_data(
 	QTest::newRow("owner") << QByteArray("owner");
 	QTest::newRow("creator") << QByteArray("creator");
 	QTest::newRow("member") << QByteArray("member");
+	QTest::newRow("member with view") << QByteArray("member with view");
 	QTest::newRow("no organization") << QByteArray("no organization");
 }
 
@@ -2855,7 +2874,14 @@ void CAuthorizationRenewalTest::SessionAuthorizationKeepsOrganizationRules()
 	CRenewalFixture fixture(CRenewalFixture::O_COMPUTED_BY_SOURCE | CRenewalFixture::O_NO_PRODUCT_MEMBERSHIP);
 	const QByteArray tenantId = (role == "no organization") ? QByteArray() : s_tenantId;
 	fixture.bindings->Bind(s_tenantId, "Roles", s_roleId);
+	fixture.User().SetLocalPermissions(s_productId, {"/Personal"});
+	fixture.tenants->permissions = {"/Read", "/Write", "/Personal"};
 	fixture.sessions->sessionTenantId = tenantId;
+	const QByteArray view = "/OrganizationManagement/Roles/View";
+	fixture.memberships->permissions.clear();
+	if (role == "member with view"){
+		fixture.memberships->permissions = {view};
+	}
 	if (role == "owner"){
 		fixture.tenants->ownerId = s_userId;
 	}
@@ -2881,8 +2907,18 @@ void CAuthorizationRenewalTest::SessionAuthorizationKeepsOrganizationRules()
 	}
 	const imtgql::IGqlContextUniquePtr contextPtr = fixture.RenewContext(headers);
 	QVERIFY(contextPtr.IsValid());
+	const QByteArrayList effective = contextPtr->GetUserInfo()->GetPermissions(s_productId);
+	QCOMPARE(effective.contains("/Personal"), tenantId.isEmpty() || role == "owner");
+	QCOMPARE(effective.contains("/Write"), role == "owner");
 	// The owner and the creator administer their organization
 	QCOMPARE(contextPtr->GetOrganizationPermissions().isEmpty(), role == "member" || role == "no organization");
+	if (role == "member with view"){
+		QCOMPARE(contextPtr->GetOrganizationPermissions(), QByteArrayList{view});
+		fixture.memberships->permissions.clear();
+		const auto narrowed = fixture.RenewContext(headers);
+		QVERIFY(narrowed.IsValid());
+		QVERIFY(narrowed->GetOrganizationPermissions().isEmpty());
+	}
 	if (role == "member" || role == "no organization"){
 		const QByteArrayList permissions = contextPtr->GetUserInfo()->GetPermissions(s_productId);
 		QVERIFY(!permissions.contains("/Organization/Read"));
@@ -3090,6 +3126,31 @@ void CAuthorizationRenewalTest::SessionAuthorizationIsKeptForRequests()
 	QCOMPARE(fixture.Create(headers, &second), Creator::CCS_OK);
 	QCOMPARE(fixture.ownerInput->requests, asked);
 	QCOMPARE(second, first);
+
+	// Only the role changes. The next HTTP request must observe the same removal as the subscription.
+	QVERIFY(Part(first, FP_PERMISSIONS).contains("/Read"));
+	fixture.Role(s_roleId).SetLocalPermissions({});
+	QByteArray narrowed;
+	QCOMPARE(fixture.Renew(headers, &narrowed), Creator::AS_CONFIRMED);
+	QVERIFY(!Part(narrowed, FP_PERMISSIONS).contains("/Read"));
+	QCOMPARE(fixture.Create(headers, &second), Creator::CCS_OK);
+	QCOMPARE(second, narrowed);
+
+	// A subscription sees a transfer before the HTTP cache expires. Both directions must take effect.
+	fixture.Role(s_roleId).SetLocalPermissions({"/Read"});
+	fixture.tenants->permissions = {"/Read", "/Write"};
+	fixture.tenants->ownerId = s_userId;
+	QByteArray owner;
+	QCOMPARE(fixture.Renew(headers, &owner), Creator::AS_CONFIRMED);
+	QVERIFY(owner != first);
+	QCOMPARE(fixture.Create(headers, &second), Creator::CCS_OK);
+	QCOMPARE(second, owner);
+	fixture.tenants->ownerId = "other";
+	QByteArray member;
+	QCOMPARE(fixture.Renew(headers, &member), Creator::AS_CONFIRMED);
+	QVERIFY(member != owner);
+	QCOMPARE(fixture.Create(headers, &second), Creator::CCS_OK);
+	QCOMPARE(second, member);
 
 	// A fresh refusal invalidates the previously computed user, without waiting for a notification.
 	fixture.User().SetEnabled(false);
@@ -3433,6 +3494,23 @@ void CAuthorizationRenewalTest::PersonalTokenUsesTenantEffectivePermissions()
 		QVERIFY2(contextPtr.IsValid(), qPrintable(error.message));
 		QVERIFY(!contextPtr->GetUserInfo()->GetPermissions(s_productId).contains("/Write"));
 	}
+
+	// Ownership grants the product scope, bounded by the token even after a transfer.
+	fixture.tenants->ownerId = s_userId;
+	fixture.tenants->permissions = {"/Read", "/Write", "/Delete"};
+	QByteArray owner;
+	QCOMPARE(fixture.Renew(headers, &owner), Creator::AS_CONFIRMED);
+	QVERIFY(Part(owner, FP_PERMISSIONS).contains("/Write"));
+	QVERIFY(!Part(owner, FP_PERMISSIONS).contains("/Delete"));
+	QByteArray request;
+	QCOMPARE(fixture.Create(headers, &request), Creator::CCS_OK);
+	QCOMPARE(request, owner);
+	fixture.tenants->ownerId = "other";
+	QByteArray member;
+	QCOMPARE(fixture.Renew(headers, &member), Creator::AS_CONFIRMED);
+	QVERIFY(!Part(member, FP_PERMISSIONS).contains("/Write"));
+	QCOMPARE(fixture.Create(headers, &request), Creator::CCS_OK);
+	QCOMPARE(request, member);
 }
 
 

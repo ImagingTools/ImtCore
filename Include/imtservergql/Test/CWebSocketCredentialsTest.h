@@ -50,6 +50,8 @@ private slots:
 	void RecipientChannelsAreDeclaredByCommand();
 	void MoreAccessDuringTheRegistration();
 	void RecipientChannelEndsForAnotherRecipient();
+	void DataSpaceCollectionNotifications_data();
+	void DataSpaceCollectionNotifications();
 	void PublisherReadPermissions_data();
 	void PublisherReadPermissions();
 	void CollectionNotificationContainsOnlyIdentifiers_data();

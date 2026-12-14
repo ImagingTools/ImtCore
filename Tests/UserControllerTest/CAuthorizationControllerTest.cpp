@@ -16,6 +16,7 @@
 #include <imtauth/CTenantMembership.h>
 #include <imtauth/IExternalLoginController.h>
 #include <imtauthgql/CAuthorizationControllerComp.h>
+#include <imtauthgql/imtauthgql.h>
 #include <imtgql/CGqlContext.h>
 #include <imtgql/CGqlRequest.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Authorization.h>
@@ -747,13 +748,30 @@ void CAuthorizationControllerTest::testGetSpaceAccess_OwnerCreatorAndMember()
 
 	QVERIFY(fixture.controller->GetSpaceAccess(fixture.MakeRequest(creatorId), tenantId, imtbase::TT_ORGANIZATION, access));
 	QVERIFY(access.hasAccess);
-	QCOMPARE(access.permissions, QByteArrayList{viewPermission});
+	QVERIFY(access.permissions.isEmpty());
 	QCOMPARE(access.organizationPermissions, QByteArrayList{imtauth::s_organizationManagementPermission});
 
 	QVERIFY(fixture.controller->GetSpaceAccess(fixture.MakeRequest(memberId), tenantId, imtbase::TT_ORGANIZATION, access));
 	QVERIFY(access.hasAccess);
-	QCOMPARE(access.permissions, QByteArrayList{viewPermission});
+	QVERIFY(access.permissions.isEmpty());
 	QCOMPARE(access.organizationPermissions, memberPermissions);
+
+	// An omitted product must not combine personal grants across products.
+	imtauth::CIdentifiableUserInfo personalUser;
+	personalUser.SetLocalPermissions("Product", {viewPermission});
+	personalUser.SetLocalPermissions("Other", {editPermission});
+	QVERIFY(imtauthgql::GetEffectiveUserPermissions(memberId, personalUser, tenantId, {}, nullptr, nullptr, nullptr).isEmpty());
+	QCOMPARE(personalUser.GetLocalPermissions("Product"), QByteArrayList{viewPermission});
+
+	// Ownership follows the organization, while direct assignments stay in the personal space.
+	fixture.tenants->m_ownerId = memberId;
+	QVERIFY(fixture.controller->GetSpaceAccess(fixture.MakeRequest(memberId), tenantId, imtbase::TT_ORGANIZATION, access));
+	QCOMPARE(access.permissions, tenantPermissions);
+	fixture.tenants->m_tenantPermissions.clear();
+	QVERIFY(fixture.controller->GetSpaceAccess(fixture.MakeRequest(memberId), tenantId, imtbase::TT_ORGANIZATION, access));
+	QVERIFY(access.permissions.isEmpty());
+	QVERIFY(fixture.controller->GetSpaceAccess(fixture.MakeRequest(memberId), memberId, imtbase::TT_USER, access));
+	QCOMPARE(access.permissions, QByteArrayList{viewPermission});
 }
 
 

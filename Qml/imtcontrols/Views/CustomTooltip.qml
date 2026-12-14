@@ -10,6 +10,7 @@ ControlBase {
     decorator: Style.tooltipDecorator
 
     property string text: "";
+    property int textFormat: Text.AutoText;
 
 	property int componentWidth: Style.sizeHintXXS;
     property int tooltipWidth: customTooltip.fitToTextWidth ? forWidthText.width + 2.5*customTooltip.textMargin : Math.min(customTooltip.componentWidth, forWidthText.width + 2.5*customTooltip.textMargin);
@@ -165,6 +166,7 @@ ControlBase {
 
         wrapMode: Text.WrapAtWordBoundaryOrAnywhere;
 
+        textFormat: customTooltip.textFormat;
         text: customTooltip.text;
     }
 
@@ -178,6 +180,7 @@ ControlBase {
         font.bold: customTooltip.fontBold;
         color: customTooltip.fontColor;
 
+        textFormat: customTooltip.textFormat;
         text: customTooltip.text;
     }
 
@@ -231,6 +234,7 @@ ControlBase {
 
             Text{
                 id: compText;
+                objectName: customTooltip.objectName ? customTooltip.objectName + "Text" : "";
 
                 anchors.verticalCenter: parent.verticalCenter;
                 anchors.left: parent.left;
@@ -246,8 +250,9 @@ ControlBase {
                 horizontalAlignment: customTooltip.fitToTextWidth ? Text.AlignLeft: customTooltip.horizontalAlignment;
                 verticalAlignment: Text.AlignVCenter;
 
-                wrapMode: customTooltip.fitToTextWidth ? Text.NoWrap : Text.WordWrap;
+                wrapMode: customTooltip.fitToTextWidth ? Text.NoWrap : Text.WrapAtWordBoundaryOrAnywhere;
 
+                textFormat: customTooltip.textFormat;
                 text: customTooltip.text;
 
                 lineHeight: customTooltip.lineHeight;
@@ -309,6 +314,7 @@ ControlBase {
         // releases the subscription in closeTooltip().
         if(!customTooltip.openST){
             customTooltip._unwatchPointerLeave();
+            return;
         }
 
         if(customTooltip.decorator_ && customTooltip.decorator_.hide !== undefined){

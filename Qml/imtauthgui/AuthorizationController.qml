@@ -318,6 +318,9 @@ QtObject {
 				root.tenantInvitationRejected(tenantId, membershipId)
 			} else if (notificationType === "OwnershipTransferred" || notificationType === 3) {
 				root.tenantOwnershipTransferred(tenantId)
+				if (tenantId !== "" && tenantId === root.currentTenantId){
+					root.__onAccessChanged(true)
+				}
 			} else if (notificationType === "MembershipRoleChanged" || notificationType === 4) {
 				root.tenantMembershipRoleChanged(tenantId, userId, role)
 			} else if (notificationType === "MembershipRemoved" || notificationType === 5) {

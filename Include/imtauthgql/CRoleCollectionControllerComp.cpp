@@ -488,6 +488,30 @@ bool CRoleCollectionControllerComp::CheckPermissions(const imtgql::CGqlRequest& 
 		return true;
 	}
 
+	// Session snapshots keep computed permissions but deliberately detach their temporary
+	// group provider. Resolve group-held roles against the live provider for this one item
+	// read, without restoring providers on the session or granting RolesList access.
+	if (commandId == sdl::V1_0::imtauth::CRoleItemGqlRequest::GetCommandId()
+				&& !roleId.isEmpty() && requestUserPtr != nullptr && !requestUserPtr->GetGroups().isEmpty()
+				&& !requestContextPtr->GetTenantId().isEmpty() && !requestContextPtr->HasPermissionBoundary()
+				&& m_bindingManagerCompPtr.IsValid() && m_userGroupProviderCompPtr.IsValid()){
+		imtauth::CIdentifiableUserInfo userWithGroups;
+		if (userWithGroups.CopyFrom(*requestUserPtr)){
+			userWithGroups.SetUserGroupProvider(m_userGroupProviderCompPtr.GetPtr());
+			const QByteArray tenantId = requestContextPtr->GetTenantId();
+			const QByteArray productId = requestContextPtr->GetProductId();
+			auto* bindingManagerPtr = m_bindingManagerCompPtr.GetPtr();
+			istd::IChangeableUniquePtr adaptedPtr;
+			bool isComplete = true;
+			const auto& adaptedUser = GetTenantAdaptedUser(requestContextPtr->GetUserId(), userWithGroups,
+						tenantId, productId, bindingManagerPtr, nullptr, adaptedPtr, &isComplete);
+			const QByteArrayList roles = GetTenantUserRoles(adaptedUser, tenantId, productId, bindingManagerPtr, &isComplete);
+			if (isComplete && roles.contains(roleId)){
+				return true;
+			}
+		}
+	}
+
 	return BaseClass::CheckPermissions(gqlRequest, errorMessage);
 }
 
