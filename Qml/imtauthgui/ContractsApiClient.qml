@@ -21,24 +21,23 @@ QtObject {
 	property var contracts: []
 	// The groups of the organization getting what the parties give it under all its contracts, read with the contracts
 	property var receivedGroupIds: []
-	// The contract last read, its private part of the organization and its journal
-	property var contract: null
-	property var privateInfo: null
-	property var events: []
 	// The organizations that can be added to a contract: the address book and the co-parties
 	property var partyCandidates: []
 
 	signal contractsReceived()
-	signal contractReceived(string contractId)
-	signal eventsReceived(string contractId)
 	signal partyCandidatesReceived()
 	// A command on a contract succeeded: its name is the one of the API, e.g. "SubmitContract"
 	signal commandSucceeded(string command, string contractId, int revision)
 	signal commandFailed(string command, string errorMessage)
-	signal attachmentReceived(string attachmentId, string fileName, string mimeType, string data)
 	// A contract the organization takes part in changed, whoever changed it
 	// A contract changed; the user who changed it, empty when unknown
 	signal contractNotified(string contractId, string tenantId, string sourceUserId, string sourceUserName)
+
+	// --- The users of the groups of an internal contract ---
+	// The internal contracts binding the groups of the user, as list items with memberState
+	property var memberContracts: []
+
+	signal memberContractsReceived()
 
 	// --- The permissions given to many parties ---
 	property var allocationTargets: []
@@ -85,18 +84,24 @@ QtObject {
 
 	// --- Contracts ---
 	function fetchContracts(tenantId) {}
-	function fetchContract(tenantId, contractId) {}
-	function fetchEvents(tenantId, contractId) {}
+	// The callback belongs to one page and one request, rather than a shared last response.
+	function fetchContractList(tenantId, membersOnly, callback) {
+		callback(null, qsTr("Could not load contracts"))
+	}
+	function fetchContract(tenantId, contractId, callback) { callback(null, qsTr("Could not load contract")) }
+	function fetchEvents(tenantId, contractId, callback) { callback(null, qsTr("Could not load contract journal")) }
 	function fetchPartyCandidates(tenantId) {}
 
 	// The draft has the fields of ContractDraftInput: name, description, terms, typeId, effectiveFrom, termDays,
-	// validUntil, autoRenew, renewalPeriodDays, renewalNoticeDays, terminationNoticeDays, parties, links, allocations, references
+	// validUntil, autoRenew, renewalPeriodDays, renewalNoticeDays, terminationNoticeDays, personalAcceptanceRequired,
+	// transitionPeriodDays, parties, links, allocations, references. A party of kind "Group" is a group of the organization
 	function createContract(tenantId, draft) {}
 	function updateContract(tenantId, contractId, revision, draft) {}
 	function addPartyByCode(tenantId, contractId, revision, connectionCode, roleId) {}
 
 	// The commands taking the read revision and a comment: RemoveContract, SubmitContract, CancelContract,
-	// RequestContractChanges, ApproveContract, DeclineContract, RevokeContractNotice, GiveContractNonRenewalNotice
+	// RequestContractChanges, ApproveContract, DeclineContract, RevokeContractNotice, GiveContractNonRenewalNotice,
+	// RemindContractMembers
 	function runCommand(command, tenantId, contractId, revision, comment) {}
 	function signContract(tenantId, contractId, revision, position) {}
 	function giveNotice(tenantId, contractId, reason, isImmediate) {}
@@ -117,7 +122,7 @@ QtObject {
 
 	// The data is the Base64 of the file
 	function addAttachment(tenantId, contractId, fileName, mimeType, data, replacesAttachmentId, isInternal) {}
-	function fetchAttachment(tenantId, contractId, attachmentId) {}
+	function fetchAttachment(tenantId, contractId, attachmentId, callback) { callback(null, qsTr("Could not load attachment")) }
 
 	// Supply only the fields to change: internalNumber, responsibleUserId, notes, reminderDays.
 	function setPrivateInfo(tenantId, contractId, info) {}
@@ -125,6 +130,12 @@ QtObject {
 	// The groups getting what the parties give the organization: for an allocation, for a contract (no allocationId)
 	// or for all contracts (no contractId). inherit drops the choice, so the level above decides; answered as SetContractAllocationGroups
 	function setReceivedGroups(tenantId, contractId, allocationId, inherit, groupIds) {}
+
+	// --- The users of the groups of an internal contract ---
+	function fetchContractMembers(tenantId, contractId, offset, count, callback) { callback(null, qsTr("Could not load contract members")) }
+	function fetchMemberContracts(tenantId) {}
+	// The user answers for itself; a refusal gives its reason. Answered by commandSucceeded("AnswerContract", ...)
+	function answerContract(tenantId, contractId, revision, isAccepted, comment) {}
 
 	// --- Catalogs ---
 	function fetchPartyRoles(tenantId, includeArchived) {}

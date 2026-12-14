@@ -35,8 +35,10 @@ private slots:
 	void testFindMembership_CollectionWithoutFilters_FindsTheRightOne();
 	void testFindMembership_NonUuidIds_MatchNothing();
 	void testGetMembershipsByUser_ReturnsOnlyTheUsers();
+	void testGetMembershipsByUser_WrongCandidateTypeIsReadFailure();
 	void testGetMembershipsByTenant_ReturnsOnlyTheTenants();
 	void testIsMember_InactiveMembershipIsNoMember();
+	void testContractGroups_ReadSharedAncestorsOnce();
 
 	// Organizations
 	void testOwnedOrCreated_ReturnsOwnedAndCreatedOnly();

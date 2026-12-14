@@ -55,8 +55,8 @@ QByteArray CMessageStatusDbDelegateComp::CreateUpsertStatusQuery(
 			"INSERT OR REPLACE INTO \"MessageStatus\" (\"Id\", \"MessageId\", \"UserId\", \"Status\") "
 			"VALUES('%1', '%2', '%3', %4);")
 			.arg(newId)
-			.arg(messageId)
-			.arg(userId)
+			.arg(imtdb::EscapeSql(QString::fromUtf8(messageId)))
+			.arg(imtdb::EscapeSql(QString::fromUtf8(userId)))
 			.arg(status)
 			.toUtf8();
 	}
@@ -66,8 +66,8 @@ QByteArray CMessageStatusDbDelegateComp::CreateUpsertStatusQuery(
 		"INSERT INTO \"MessageStatus\" (\"MessageId\", \"UserId\", \"Status\") "
 		"VALUES('%1', '%2', %3) "
 		"ON CONFLICT (\"MessageId\", \"UserId\") DO UPDATE SET \"Status\"=%3, \"UpdatedAt\"=NOW();")
-		.arg(messageId)
-		.arg(userId)
+		.arg(imtdb::EscapeSql(QString::fromUtf8(messageId)))
+		.arg(imtdb::EscapeSql(QString::fromUtf8(userId)))
 		.arg(status)
 		.toUtf8();
 }

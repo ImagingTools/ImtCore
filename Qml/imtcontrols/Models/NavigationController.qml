@@ -33,6 +33,12 @@ QtObject {
 	property int maxSize: 10
 
 	/*!
+		Path of the current history entry: "<page>", or "<page>/<type>/<object id>"
+		while a document is open. Empty before the first navigation.
+	*/
+	property string currentPath: ""
+
+	/*!
 		Emitted when navigation is requested.
 
 		\param path            Array of path segments
@@ -69,8 +75,38 @@ QtObject {
 		navigableItems.push(navigableItem)
 
 		deliverPending(navigableItem)
+		__deliverPendingPath(navigableItem)
 
 		return true
+	}
+
+	/*!
+		Stores a path whose first page is not there yet, e.g. one opened while the organization of the session is
+		switched: it is navigated once an item supporting its first segment registers.
+	*/
+	property var __pendingPath: null
+	function setPendingPath(path, params) {
+		__pendingPath = {
+			path: path,
+			params: params
+		}
+	}
+
+	function cancelPendingPath() {
+		__pendingPath = null
+	}
+
+	function __deliverPendingPath(navigableItem) {
+		if (!__pendingPath || !navigableItem.segmentIsSupported(__pendingPath.path.split("/")[0])) {
+			return
+		}
+
+		let p = __pendingPath
+		__pendingPath = null
+		// The item is being created with its siblings: the path is applied once they are there
+		Qt.callLater(function() {
+			navigate(p.path, p.params)
+		})
 	}
 
 	/*!
@@ -183,6 +219,7 @@ QtObject {
 	function clear() {
 		__internal.clear()
 		pending = ({})
+		__pendingPath = null
 	}
 
 	/*!
@@ -203,6 +240,12 @@ QtObject {
 			function clear() {
 				stack = []
 				currentIndex = -1
+				updateCurrentPath()
+			}
+
+			function updateCurrentPath() {
+				let entry = (currentIndex >= 0 && currentIndex < stack.length) ? stack[currentIndex] : null
+				root.currentPath = entry && entry.path ? entry.path : ""
 			}
 	
 			/*
@@ -233,6 +276,7 @@ QtObject {
 	
 				// set to last
 				currentIndex = stack.length - 1
+				updateCurrentPath()
 			}
 	
 			/*
@@ -245,6 +289,8 @@ QtObject {
 					return
 				}
 	
+				updateCurrentPath()
+
 				let entry = stack[currentIndex]
 				if (!entry || !entry.path) {
 					console.log("navigateInternal: empty entry")

@@ -4,6 +4,7 @@
 
 // ImtCore includes
 #include <imtauthgql/imtauthgql.h>
+#include <imtservergql/imtservergql.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Permissions.h>
 
 
@@ -133,7 +134,9 @@ sdl::V1_0::imtauth::CGetProductPermissionsPayload CPermissionsProviderComp::OnGe
 		// GetProfile): only permissions the user actually possesses in the
 		// current tenant context - or true globals for "No Organization" -
 		// may be offered, e.g. as personal access token scopes.
-		const imtauth::IUserInfo::FeatureIds userPermissions = GetEffectiveUserPermissions(
+		const imtauth::IUserInfo::FeatureIds userPermissions = !gqlContextPtr->GetTenantId().isEmpty() && productId == gqlContextPtr->GetProductId()
+				? imtservergql::GetUserPermissions(*gqlContextPtr)
+				: GetEffectiveUserPermissions(
 					gqlContextPtr->GetUserId(),
 					*userInfoPtr,
 					gqlContextPtr->GetTenantId(),

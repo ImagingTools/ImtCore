@@ -5,6 +5,9 @@
 // ACF includes
 #include <iqt/iqt.h>
 
+// ImtCore includes
+#include <imtbase/IObjectCollection.h>
+
 
 namespace imtbase
 {
@@ -17,6 +20,16 @@ QString TranslateAttributeText(const iqt::ITranslationManager* translationManage
 	}
 
 	return QString::fromUtf8(iqt::GetTranslation(translationManagerPtr, text.toUtf8(), languageId, QByteArrayLiteral("Attribute")));
+}
+
+
+QString GetWriteFailureMessage(const IObjectCollection& collection, const QString& failureMessage)
+{
+	if (collection.GetLastOperationStatus() == IObjectCollection::OS_CONFLICT){
+		return QStringLiteral("The document was changed by another user at the same time. Reload it and save your changes again.");
+	}
+
+	return failureMessage;
 }
 
 

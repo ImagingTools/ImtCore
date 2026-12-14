@@ -2,6 +2,10 @@
 #pragma once
 
 
+// Qt includes
+#include <QtCore/QString>
+
+
 namespace imtbase
 {
 
@@ -16,6 +20,37 @@ enum TenantType
 	TT_ORGANIZATION = 0,
 	TT_USER = 1
 };
+
+
+/**
+	Name of the kind of tenant in the GraphQL schemas: "Organization" or "User".
+*/
+inline QString TenantTypeToString(TenantType tenantType)
+{
+	return (tenantType == TT_USER) ? QStringLiteral("User") : QStringLiteral("Organization");
+}
+
+
+/**
+	Kind of tenant of its name in the GraphQL schemas.
+	\return False for an unknown name; \a tenantType is then left as it is.
+*/
+inline bool TenantTypeFromString(const QString& name, TenantType& tenantType)
+{
+	if (name == QStringLiteral("Organization")){
+		tenantType = TT_ORGANIZATION;
+
+		return true;
+	}
+
+	if (name == QStringLiteral("User")){
+		tenantType = TT_USER;
+
+		return true;
+	}
+
+	return false;
+}
 
 
 } // namespace imtbase

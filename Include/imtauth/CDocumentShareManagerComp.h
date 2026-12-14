@@ -62,7 +62,7 @@ public:
 	virtual bool SetShareDistribution(const QByteArrayList& shareIds, IDocumentShareInfo::DistributionMode mode, const QByteArrayList& groupIds) override;
 	virtual bool UpdateShares(const QByteArrayList& shareIds, IDocumentShareInfo::AccessLevel accessLevel, const QDateTime& validUntil, const QString& message) override;
 	virtual IDocumentShareInfoUniquePtr GetShare(const QByteArray& shareId) const override;
-	virtual DocumentShares GetDocumentShares(const QByteArray& entityId) const override;
+	virtual DocumentShares GetDocumentShares(const QByteArray& entityId, bool* isReadPtr = nullptr) const override;
 	virtual DocumentShares GetIncomingShares(const QByteArray& targetTenantId) const override;
 	virtual DocumentShares GetOutgoingShares(const QByteArray& ownerTenantId) const override;
 	virtual QByteArrayList GetShareOwnerTenantIds(const QByteArray& targetTenantId) const override;

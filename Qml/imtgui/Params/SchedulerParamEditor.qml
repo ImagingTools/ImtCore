@@ -32,6 +32,7 @@ ParamEditorBase {
 					ElementView {
 						id: timePicker;
 						name: qsTr("Start Time")
+						enabled: group.schedulerInterval > 0
 						controlComp: Component {
 							TimeInput {
 								property string schedulerStartTime: schedulerParamEditor.schedulerParam ? schedulerParamEditor.schedulerParam.m_startTime : ""
@@ -59,68 +60,40 @@ ParamEditorBase {
 						}
 					}
 					
-					property int schedulerInterval: schedulerParamEditor.schedulerParam ? schedulerParamEditor.schedulerParam.m_interval : -1
-					onSchedulerIntervalChanged: {
-						if (schedulerInterval > 0){
-							comboBox.model = comboBoxModel;
-						}
-					}
-		
-					ComboBoxElementView {
-						id: comboBox;
-						name: qsTr("Backup Interval");
-						onCurrentIndexChanged: {
-							if (!schedulerParamEditor.schedulerParam){
-								return
-							}
+					readonly property var intervals: [0, 86400, 604800, 2592000]
+					readonly property int schedulerInterval: schedulerParamEditor.schedulerParam ? schedulerParamEditor.schedulerParam.m_interval : -1
 
-							if (comboBox.currentIndex >= 0){
-								let id = comboBox.model.getData("id", comboBox.currentIndex);
-								let secondsInHour = 3600;
-		
-								let newInterval = -1;
-								if (id === "Day"){
-									newInterval = 24 * secondsInHour;
-								}
-								else if (id === "Week"){
-									newInterval = 24 * secondsInHour * 7;
-								}
-								else if (id === "Month"){
-									newInterval = 24 * secondsInHour * 30;
-								}
-		
-								if (newInterval !== -1 && schedulerParamEditor.schedulerParam.m_interval !== newInterval){
-									schedulerParamEditor.schedulerParam.m_interval = newInterval;
-								}
-							}
-						}
-		
-						onModelChanged: {
-							if (!schedulerParamEditor.schedulerParam){
-								return
-							}
-							
-							let seconds = schedulerParamEditor.schedulerParam.m_interval;
-							var d = Math.floor(seconds / (3600*24));
-		
-							if (d === 1){
-								comboBox.currentIndex = 0;
-							}
-							else if (d === 7){
-								comboBox.currentIndex = 1;
-							}
-							else if (d === 30){
-								comboBox.currentIndex = 2;
+					onSchedulerIntervalChanged: updateIntervalSelection()
+					Component.onCompleted: updateIntervalSelection()
+
+					function updateIntervalSelection(){
+						comboBox.currentIndex = intervals.indexOf(schedulerInterval)
+					}
+
+					ComboBoxElementView {
+						id: comboBox
+						name: qsTr("Backup Interval")
+						model: comboBoxModel
+						changeable: schedulerParamEditor.schedulerParam !== null
+
+						onCurrentIndexChanged: {
+							let index = comboBox.currentIndex
+							if (schedulerParamEditor.schedulerParam && index >= 0 && index < group.intervals.length && group.schedulerInterval !== group.intervals[index]){
+								schedulerParamEditor.schedulerParam.m_interval = group.intervals[index]
 							}
 						}
 					}
 				}
-		
+
 				TreeItemModel{
 					id: comboBoxModel;
 		
 					Component.onCompleted: {
 						let index = comboBoxModel.insertNewItem();
+						comboBoxModel.setData("id", "Off", index)
+						comboBoxModel.setData("name", qsTr("Off"), index)
+
+						index = comboBoxModel.insertNewItem();
 						comboBoxModel.setData("id", "Day", index)
 						comboBoxModel.setData("name", qsTr("Day"), index)
 		

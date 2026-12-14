@@ -15,6 +15,8 @@ type PersonalAccessToken
 	id: ID!
 	userId: ID!
 	productId: ID
+	# Organization the token works in; empty outside of any organization.
+	tenantId: ID
 	name: String!
 	description: String
 	tokenHash: ID!
@@ -71,6 +73,8 @@ type ValidateTokenPayload
 	productId: ID
 	# Set for the token of a server, whose userId is empty.
 	clientProductId: ID
+	# Organization the token works in; empty outside of any organization. A server that cannot run the request in it refuses the token.
+	tenantId: ID
 	scopes: [ID]
 	message: String
 }

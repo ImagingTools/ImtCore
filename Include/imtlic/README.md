@@ -330,13 +330,6 @@ cmake .
 make
 ```
 
-### QMake
-```bash
-cd Include/imtlic/QMake
-qmake
-make
-```
-
 ## Testing
 
 Tests are located in `Include/imtlic/Test/`:

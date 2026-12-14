@@ -215,7 +215,8 @@ function aliasAssign(obj, name, child, array = false){
     let [owner, prop, typed] = list
     let items = array ? child : [child]
     if(typed){
-        owner[prop].push(...items.map(item => ownValue(owner, item)))
+        const target = owner[prop]
+        for(const item of items) target.push(ownValue(owner, item))
         return
     }
     for(const item of items){
@@ -504,6 +505,8 @@ const JQ = {
         BaseClass, BaseModel, TreeItemModel, GqlModel, GqlRequest, FileIO, Process, RemoteFileController, NavigationHistory,
         // the Locale of QML: Locale.ShortFormat, the type of Qt.locale()
         Locale: require('./Qt/Locale').Locale,
+        ...require('./QtPositioning/Coordinate'),
+        ...require('./QtLocation/Map'),
         // QtQuick.Controls (Basic) and QtQuick.Templates ('T.Button')
         ...require('./QtQuick/Controls/index').types(),
         'T.HeaderViewDelegate': HeaderViewDelegate,
@@ -524,6 +527,11 @@ const JQ = {
     textLayout: require('./QtQuick/TextLayout'),
     QtObject, GroupObject, Item, Anchors, Rectangle, Text, MouseArea, Column, Row, Component, Timer, FocusScope,
 }
+
+// QtLocation and QtPositioning are imported QML modules. The namespace functions/constructors are
+// exposed through the same module lookup as their creatable QML types.
+Object.assign(qmlModule('QtPositioning'), require('./QtPositioning/Coordinate'))
+Object.assign(qmlModule('QtLocation'), require('./QtLocation/Map'))
 
 if(typeof globalThis !== 'undefined'){
     // the web context translates (and makes qsTr bindings follow the language)

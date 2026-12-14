@@ -12,6 +12,11 @@
 #include <QtWidgets/QMessageBox>
 #include <QtGui/QMovie>
 
+// ImtCore includes
+#include <imtauth/imtauth.h>
+#include <imtauth/PasswordPolicyUtils.h>
+#include <imtauthgui/PasswordRequirements.h>
+
 
 namespace imtauthgui
 {
@@ -237,25 +242,17 @@ void CStandardLoginGuiComp::on_PasswordEdit_textEdited(const QString&/*text*/)
 }
 
 
-void CStandardLoginGuiComp::on_SuPasswordEdit_textEdited(const QString& text)
+void CStandardLoginGuiComp::on_SuPasswordEdit_textEdited(const QString& /*text*/)
 {
 	SuPasswordEdit->setStyleSheet("");
-	SuPasswordMessage->setText("");
 
-	if (text.isEmpty()){
-		SuPasswordMessage->setStyleSheet("color: red");
-		SuPasswordMessage->setText(tr("Please enter a non-empty password"));
-		SetPasswordButton->setEnabled(false);
-	}
-	else{
-		CheckMatchingPassword();
-	}
+	CheckSuPassword();
 }
 
 
 void CStandardLoginGuiComp::on_SuConfirmPasswordEdit_textEdited(const QString& /*text*/)
 {
-	CheckMatchingPassword();
+	CheckSuPassword();
 }
 
 
@@ -297,6 +294,7 @@ void CStandardLoginGuiComp::OnConnectionStatusChanged(
 					StackedWidget->setCurrentIndex(US_USER_PASSWORD_LOGIN);
 				}
 				else{
+					LoadPasswordRules();
 					StackedWidget->setCurrentIndex(US_ENTER_SU_PASSWORD);
 				}
 			}
@@ -322,22 +320,43 @@ void CStandardLoginGuiComp::UpdateLoginButtonsState()
 }
 
 
-void CStandardLoginGuiComp::CheckMatchingPassword()
+void CStandardLoginGuiComp::CheckSuPassword()
 {
 	QString password = SuPasswordEdit->text();
 	QString confirmPassword = SuConfirmPasswordEdit->text();
 
-	bool isEqual = password == confirmPassword;
-	if (!isEqual){
-		SuPasswordMessage->setStyleSheet("color: red");
-		SuPasswordMessage->setText(tr("Password doesn't match"));
+	// Checked here only to tell the user early: the server checks the password again
+	QStringList violatedRuleIds = imtauth::GetViolatedStrengthRules(m_passwordRules, imtauth::s_superuserLogin, password);
+
+	QString requirementsText = PasswordRequirements::GetRequirementsText(m_passwordRules, password.isEmpty() ? nullptr : &violatedRuleIds);
+	SuPasswordRequirements->setText(requirementsText);
+	SuPasswordRequirements->setVisible(!requirementsText.isEmpty());
+
+	QString message;
+	if (password.isEmpty()){
+		message = tr("Please enter a non-empty password");
 	}
-	else{
-		SuPasswordMessage->setStyleSheet("");
-		SuPasswordMessage->setText("");
+	else if (!violatedRuleIds.isEmpty()){
+		message = tr("The password does not meet the requirements");
+	}
+	else if (password != confirmPassword){
+		message = tr("Password doesn't match");
 	}
 
-	SetPasswordButton->setEnabled(isEqual);
+	SuPasswordMessage->setStyleSheet(message.isEmpty() ? "" : "color: red");
+	SuPasswordMessage->setText(message);
+
+	SetPasswordButton->setEnabled(message.isEmpty());
+}
+
+
+void CStandardLoginGuiComp::LoadPasswordRules()
+{
+	if (m_passwordPolicyCompPtr.IsValid()){
+		m_passwordRules = m_passwordPolicyCompPtr->GetStrengthRules();
+	}
+
+	CheckSuPassword();
 }
 
 

@@ -316,16 +316,16 @@ ParamEditorBase {
 								}
 							}
 
-							Button {
+							ToolButton {
 								id: downloadLogButton
 								anchors.verticalCenter: rowItem.verticalCenter
 								anchors.right: rowItem.right
-								width: Style.sizeHintBXS
-								height: Style.controlHeightM
+								width: Style.controlHeightM
+								height: width
 								visible: model.status === ServiceStatusEnum.s_cONNECTED && model.logId !== ""
 								enabled: remoteFileController.state !== "Loading"
-
-								text: qsTr("Download Log")
+								iconSource: "qrc:/" + Style.getIconPath("Icons/Import", Icon.State.On, downloadLogButton.enabled ? Icon.Mode.Normal : Icon.Mode.Disabled)
+								tooltipText: qsTr("Download Log")
 
 								onClicked: {
 									serviceDependencyView.downloadLog(model.logId, String(model.name).replace(/[\\/:*?"<>|\x00-\x1f]/g, "_") + "Log.txt")

@@ -73,6 +73,9 @@ private slots:
 
 	// Removal of users
 	void testRemoveUsers_RemovesTheInvitationsTheySent();
+	void testRemoveUsers_ReadsRelatedInvitationsInOneFilteredPass();
+	void testRemoveUsers_UsesPointReadsWhenIteratorsAreUnsupported();
+	void testRemoveUsers_FailedIteratorDoesNotRemoveInvitations();
 	void testRemoveUsers_FailedReadRemovesNoInvitation();
 	void testRemoveUsers_FailedInvitationRemovalIsRefused();
 	void testRemoveUsers_RefusedWhenTheirOrganizationsCannotBeRead();

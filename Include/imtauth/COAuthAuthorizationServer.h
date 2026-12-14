@@ -33,8 +33,9 @@ namespace imtauth
 	  loopback addresses or on an allowed host; clients registered with the token of an administrator may use
 	  any redirect URI.
 	- The access token is a personal access token of the user, bound to the product of the requested resource
-	  (RFC 8707) and limited to the permissions the user had at the sign-in. Every server that checks personal
-	  access tokens accepts it, and the user sees and revokes it with the other tokens.
+	  (RFC 8707) and to one organization the user chooses at the sign-in (or to none), and limited to the permissions
+	  the user had there at the sign-in. Every server that checks personal access tokens accepts it, and the user
+	  sees and revokes it with the other tokens.
 	- Refresh tokens rotate; a refresh token used twice ends the grant (RFC 9700). A grant ends as well when the
 	  user revokes its access token.
 	- Revocation (RFC 7009) and the metadata of the server (RFC 8414).
@@ -157,6 +158,9 @@ protected:
 		QByteArray productId;
 		QDateTime expiresAt;
 		int attemptCount = 0;
+		/// Set once the user signed in, while the user chooses the organization
+		QByteArray userId;
+		QList<IOAuthUserAuthenticator::Organization> organizations;
 	};
 
 	struct IssuedCode
@@ -168,6 +172,9 @@ protected:
 		QByteArray productId;
 		QByteArray userId;
 		QByteArrayList permissions;
+		/// Organization of the tokens, empty outside of any organization
+		QByteArray tenantId;
+		QString tenantName;
 		QDateTime expiresAt;
 	};
 
@@ -189,6 +196,14 @@ protected:
 	bool IsRedirectUriAllowed(const QString& redirectUri, bool isManual) const;
 
 	HttpResponse ShowAuthorizationPage(const QByteArray& requestId, const PendingRequest& pending, const QString& message) const;
+	/**
+		Page of the second step: the signed-in user chooses the organization the tokens work in.
+	*/
+	HttpResponse ShowOrganizationPage(const QByteArray& requestId, const PendingRequest& pending, const QString& message) const;
+	/**
+		Finish the sign-in with the chosen organization: the code goes back to the client and the request ends.
+	*/
+	HttpResponse IssueCode(const QByteArray& requestId, const PendingRequest& pending, const QByteArray& userId, const IOAuthUserAuthenticator::Organization& organization);
 	HttpResponse CompleteAuthorization(const HttpRequest& request);
 	HttpResponse ExchangeCode(const QMap<QByteArray, QByteArray>& params, const QJsonObject& client);
 	HttpResponse RefreshGrant(const QMap<QByteArray, QByteArray>& params, const QJsonObject& client);

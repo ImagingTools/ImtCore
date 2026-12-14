@@ -333,6 +333,24 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
+        <Element Id="ContractMemberAcceptanceSqlRepository" PackageId="ImtUserAdministrationVoce" ComponentId="ContractMemberAcceptanceSqlRepository">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="DatabaseEngine" Type="Reference" ExportId="DatabaseEngine">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="VersionInfo" Type="Reference" ExportId="VersionInfo">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
         <Element Id="ContractEventSqlRepository" PackageId="ImtUserAdministrationVoce" ComponentId="ContractEventSqlRepository">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
@@ -445,6 +463,7 @@
         <Component ExportedId="UserSessionsRepository" ComponentId="UserSessionsSqlRepository"/>
         <Component ExportedId="UserSettingsRepository" ComponentId="UserSettingsDatabaseDelegate/UserSettingsRepository"/>
         <Component ExportedId="ContractPartyRecordRepository" ComponentId="ContractPartyRecordSqlRepository/ContractPartyRecordRepository"/>
+        <Component ExportedId="ContractMemberAcceptanceRepository" ComponentId="ContractMemberAcceptanceSqlRepository/ContractMemberAcceptanceRepository"/>
         <Component ExportedId="ContractEventRepository" ComponentId="ContractEventSqlRepository/ContractEventRepository"/>
         <Component ExportedId="ContractPartyRoleRepository" ComponentId="ContractPartyRoleSqlRepository/ContractPartyRoleRepository"/>
         <Component ExportedId="ContractTypeRepository" ComponentId="ContractTypeSqlRepository/ContractTypeRepository"/>

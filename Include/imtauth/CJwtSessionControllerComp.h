@@ -72,7 +72,7 @@ private:
 		to it may have been lost, or another client of the session refreshed at the same time. A token whose successor was rotated
 		too is refused within the leeway; later its session is closed, somebody holds a copy of it. Called with m_refreshMutex held.
 	*/
-	bool ReplayRotatedToken(const QByteArray& refreshToken, UserSession& userSession) const;
+	void HandleRotatedTokenReuse(const QByteArray& refreshToken, const QByteArray& productId) const;
 	void RememberRotatedToken(const QByteArray& refreshToken, const QByteArray& successorToken, const QByteArray& sessionId, qint64 sessionEndMs) const;
 	static QByteArray GetTokenHash(const QByteArray& refreshToken);
 	/**

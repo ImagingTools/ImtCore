@@ -6,9 +6,7 @@
 #include <QtCore/QHash>
 
 // ImtCore includes
-#include <imtauth/ContractState.h>
-#include <imtauth/IUserGroupInfo.h>
-#include <imtauth/IUserInfo.h>
+#include <imtauth/imtauth.h>
 
 
 namespace imtauth
@@ -32,13 +30,20 @@ QByteArrayList CContractDelegatedAccessComp::GetDelegatedPermissions(
 		return retVal;
 	}
 
-	const bool isRead = VisitUserAllocations(userId, targetTenantId, productId, [&](const IContractInfo::Allocation& allocation){
+	QByteArrayList homeTenantIds;
+	QSet<QByteArray> groupIds;
+	bool isRead = !productId.isEmpty() && ReadUserScope(userId, homeTenantIds, groupIds);
+	isRead = VisitUserAllocations(homeTenantIds, groupIds, targetTenantId, productId, [&](const IContractInfo::Allocation& allocation){
 		for (const QByteArray& permissionId : allocation.permissionIds){
 			if (!retVal.contains(permissionId)){
 				retVal.append(permissionId);
 			}
 		}
-	});
+	}) && isRead;
+
+	if (homeTenantIds.contains(targetTenantId)){
+		isRead = CollectMemberPermissions(userId, targetTenantId, productId, groupIds, retVal) && isRead;
+	}
 
 	if (isReadPtr != nullptr){
 		*isReadPtr = isRead;
@@ -51,14 +56,17 @@ QByteArrayList CContractDelegatedAccessComp::GetDelegatedPermissions(
 QByteArrayList CContractDelegatedAccessComp::GetDelegatingTenantIds(const QByteArray& userId, const QByteArray& productId, bool* isReadPtr) const
 {
 	QByteArrayList retVal;
-	const bool isRead = VisitUserAllocations(userId, QByteArray(), productId, [&](const IContractInfo::Allocation& allocation){
+	QByteArrayList homeTenantIds;
+	QSet<QByteArray> groupIds;
+	const bool isScopeRead = !productId.isEmpty() && ReadUserScope(userId, homeTenantIds, groupIds);
+	const bool isRead = VisitUserAllocations(homeTenantIds, groupIds, QByteArray(), productId, [&](const IContractInfo::Allocation& allocation){
 		if (!retVal.contains(allocation.grantorTenantId)){
 			retVal.append(allocation.grantorTenantId);
 		}
 	});
 
 	if (isReadPtr != nullptr){
-		*isReadPtr = isRead;
+		*isReadPtr = isRead && isScopeRead;
 	}
 
 	return retVal;
@@ -68,9 +76,13 @@ QByteArrayList CContractDelegatedAccessComp::GetDelegatingTenantIds(const QByteA
 bool CContractDelegatedAccessComp::HasDelegatedAccess(const QByteArray& userId, const QByteArray& targetTenantId, const QByteArray& productId, bool* isReadPtr) const
 {
 	bool hasAccess = false;
-	const bool isRead = !targetTenantId.isEmpty() && VisitUserAllocations(userId, targetTenantId, productId, [&hasAccess](const IContractInfo::Allocation& /*allocation*/){
-		hasAccess = true;
-	});
+	QByteArrayList homeTenantIds;
+	QSet<QByteArray> groupIds;
+	const bool isRead = !targetTenantId.isEmpty() && !productId.isEmpty()
+				&& ReadUserScope(userId, homeTenantIds, groupIds)
+				&& VisitUserAllocations(homeTenantIds, groupIds, targetTenantId, productId, [&hasAccess](const IContractInfo::Allocation& /*allocation*/){
+					hasAccess = true;
+				});
 
 	if (isReadPtr != nullptr){
 		*isReadPtr = isRead;
@@ -102,54 +114,22 @@ bool CContractDelegatedAccessComp::ReadUserScope(const QByteArray& userId, QByte
 		}
 	}
 
-	imtbase::IObjectCollection::DataPtr userDataPtr;
-	const IUserInfo* userInfoPtr = nullptr;
-	if (m_userCollectionCompPtr->GetObjectData(userId, userDataPtr)){
-		userInfoPtr = dynamic_cast<const IUserInfo*>(userDataPtr.GetPtr());
-	}
-
-	if (userInfoPtr == nullptr){
-		return false;
-	}
-
-	// A member of a group is a member of its parent groups too
-	QByteArrayList pendingGroupIds = userInfoPtr->GetGroups();
-	while (!pendingGroupIds.isEmpty()){
-		const QByteArray groupId = pendingGroupIds.takeFirst();
-		if (groupId.isEmpty() || groupIds.contains(groupId)){
-			continue;
-		}
-
-		groupIds.insert(groupId);
-
-		imtbase::IObjectCollection::DataPtr groupDataPtr;
-		const IUserGroupInfo* groupInfoPtr = nullptr;
-		if (m_groupCollectionCompPtr->GetObjectData(groupId, groupDataPtr)){
-			groupInfoPtr = dynamic_cast<const IUserGroupInfo*>(groupDataPtr.GetPtr());
-		}
-
-		if (groupInfoPtr == nullptr){
-			isRead = false;
-
-			continue;
-		}
-
-		pendingGroupIds.append(groupInfoPtr->GetParentGroups());
-	}
-
-	return isRead;
+	return ReadUserGroupIds(*m_userCollectionCompPtr, *m_groupCollectionCompPtr, userId, groupIds) && isRead;
 }
 
 
-bool CContractDelegatedAccessComp::VisitUserAllocations(const QByteArray& userId, const QByteArray& grantorTenantId, const QByteArray& productId, const AllocationVisitor& visitor) const
+bool CContractDelegatedAccessComp::VisitUserAllocations(
+			const QByteArrayList& homeTenantIds,
+			const QSet<QByteArray>& groupIds,
+			const QByteArray& grantorTenantId,
+			const QByteArray& productId,
+			const AllocationVisitor& visitor) const
 {
 	if (productId.isEmpty()){
 		return false;
 	}
 
-	QByteArrayList homeTenantIds;
-	QSet<QByteArray> groupIds;
-	bool isRead = ReadUserScope(userId, homeTenantIds, groupIds);
+	bool isRead = true;
 	if (groupIds.isEmpty()){
 		return isRead;
 	}
@@ -231,6 +211,68 @@ bool CContractDelegatedAccessComp::VisitUserAllocations(const QByteArray& userId
 				if (!boundedAllocation.permissionIds.isEmpty()){
 					visitor(boundedAllocation);
 				}
+			}
+		}
+	}
+
+	return isRead;
+}
+
+
+bool CContractDelegatedAccessComp::CollectMemberPermissions(
+			const QByteArray& userId,
+			const QByteArray& tenantId,
+			const QByteArray& productId,
+			const QSet<QByteArray>& groupIds,
+			QByteArrayList& permissionIds) const
+{
+	if (groupIds.isEmpty() || productId.isEmpty()){
+		return true;
+	}
+
+	bool isRead = true;
+	const ContractInfoList contracts = m_contractProviderCompPtr->GetContractsOfParty(tenantId, productId, &isRead);
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+
+	// The organization gives no more than it holds now
+	QSet<QByteArray> tenantScope;
+	bool isScopeRead = false;
+	for (const IContractInfoSharedPtr& contractPtr : contracts){
+		if (!contractPtr.IsValid() || contractPtr->GetProductId() != productId || contractPtr->GetInitiatorTenantId() != tenantId
+					|| !IsInternalContract(*contractPtr) || !IsContractInForce(*contractPtr, now)){
+			continue;
+		}
+
+		// Read the answers only for a contract that gives something to a group of the user
+		bool isForUser = false;
+		for (const IContractInfo::Allocation& allocation : contractPtr->GetAllocations()){
+			isForUser = isForUser || groupIds.contains(allocation.granteeTenantId);
+		}
+
+		if (!isForUser){
+			continue;
+		}
+
+		QByteArrayList contractPermissionIds;
+		if (!ReadMemberPermissions(*m_contractProviderCompPtr, *contractPtr, userId, groupIds, now, contractPermissionIds)){
+			isRead = false;
+
+			continue;
+		}
+
+		if (contractPermissionIds.isEmpty()){
+			continue;
+		}
+
+		if (!isScopeRead){
+			const QByteArrayList scope = m_tenantManagerCompPtr->GetTenantPermissions(tenantId);
+			tenantScope = QSet<QByteArray>(scope.begin(), scope.end());
+			isScopeRead = true;
+		}
+
+		for (const QByteArray& permissionId : contractPermissionIds){
+			if (tenantScope.contains(permissionId) && !permissionIds.contains(permissionId)){
+				permissionIds.append(permissionId);
 			}
 		}
 	}

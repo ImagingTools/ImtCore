@@ -53,6 +53,8 @@ const MODULES = {
     'QtQuick.Templates': { types: TEMPLATES, uncreatable: ['Overlay', 'Calendar', 'ContextMenu', 'SplitHandle'], prefix: 'T.' },
     'QtQuick.Effects': { types: ['MultiEffect'], uncreatable: [] },
     'QtQuick.Shapes': { types: SHAPES, uncreatable: ['ShapeGradient'] },
+    'QtPositioning': { types: ['Coordinate'], uncreatable: ['Coordinate'] },
+    'QtLocation': { types: ['Map', 'Plugin', 'PluginParameter', 'MapQuickItem', 'MapCircle', 'MapRectangle', 'MapPolyline', 'MapPolygon', 'MapItemView'], uncreatable: ['MapObject'], transitive: ['QtPositioning'] },
     // the items the styles are made of (Controls/impl.js)
     'QtQuick.Controls.impl': { types: IMPL, uncreatable: ['Color'] },
     'QtQuick.Dialogs': { types: ['FileDialog', 'FolderDialog', 'ColorDialog'], uncreatable: [] },
@@ -67,7 +69,7 @@ const MODULES = {
 // (QQmlImports): the ones Qt added to QtQuick, QtQml.Models and Qt.labs.qmlmodels for tables, and the controls, whose
 // names a project of its own may use for a type (imtcontrols has a SortFilterProxyModel, a Button). The older types stay
 // visible without an import, as v5 always had them.
-const IMPORTED_TYPES = new Set(['ItemSelectionModel', 'ObjectModel', ...SORT_FILTER, 'MultiEffect', 'TableView', 'TreeView', ...LABS_MODELS, ...CONTROLS, ...TEMPLATES, ...IMPL, ...SHAPES])
+const IMPORTED_TYPES = new Set(['ItemSelectionModel', 'ObjectModel', ...SORT_FILTER, 'MultiEffect', 'TableView', 'TreeView', ...LABS_MODELS, ...CONTROLS, ...TEMPLATES, ...IMPL, ...SHAPES, 'Map', 'Plugin', 'PluginParameter', 'MapQuickItem', 'MapCircle', 'MapRectangle', 'MapPolyline', 'MapPolygon', 'MapItemView', 'Coordinate'])
 
 // { types: Set, uncreatable: Set, transitive: [module names], key(name): its name in JQ.types } of a Qt module, or null
 function qtModule(name){

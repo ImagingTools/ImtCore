@@ -5,6 +5,7 @@
         <file alias="CreatePersonalAccessTokenTable.sql">Resources/SQL/Postgres/CreatePersonalAccessTokenTable.sql</file>
 	<file alias="CreateUserSessionsTable.sql">Resources/SQL/Postgres/CreateUserSessionsTable.sql</file>
 	<file alias="CreateUserSettingsTable.sql">Resources/SQL/Postgres/CreateUserSettingsTable.sql</file>
+	<file alias="CreateUserLastConnectionsTable.sql">Resources/SQL/Postgres/CreateUserLastConnectionsTable.sql</file>
         <file alias="CreateTenantsTable.sql">Resources/SQL/Postgres/CreateTenantsTable.sql</file>
         <file alias="CreateTenantMembershipsTable.sql">Resources/SQL/Postgres/CreateTenantMembershipsTable.sql</file>
 	<file alias="CreateTenantInvitationsTable.sql">Resources/SQL/Postgres/CreateTenantInvitationsTable.sql</file>
@@ -17,6 +18,7 @@
 	<file alias="CreateExternalIdentitiesTable.sql">Resources/SQL/Postgres/CreateExternalIdentitiesTable.sql</file>
 	<file alias="CreateTenantContractsTable.sql">Resources/SQL/Postgres/CreateTenantContractsTable.sql</file>
 	<file alias="CreateContractPartyRecordsTable.sql">Resources/SQL/Postgres/CreateContractPartyRecordsTable.sql</file>
+	<file alias="CreateContractMemberAcceptancesTable.sql">Resources/SQL/Postgres/CreateContractMemberAcceptancesTable.sql</file>
 	<file alias="CreateContractEventsTable.sql">Resources/SQL/Postgres/CreateContractEventsTable.sql</file>
 	<file alias="CreateContractPartyRolesTable.sql">Resources/SQL/Postgres/CreateContractPartyRolesTable.sql</file>
 	<file alias="CreateContractTypesTable.sql">Resources/SQL/Postgres/CreateContractTypesTable.sql</file>
@@ -43,6 +45,7 @@
 	<file alias="CreateExternalIdentitiesTable.sql">Resources/SQL/Postgres/CreateExternalIdentitiesTable.sql</file>
 	<file alias="CreateTenantContractsTable.sql">Resources/SQL/Postgres/CreateTenantContractsTable.sql</file>
 	<file alias="CreateContractPartyRecordsTable.sql">Resources/SQL/Postgres/CreateContractPartyRecordsTable.sql</file>
+	<file alias="CreateContractMemberAcceptancesTable.sql">Resources/SQL/Postgres/CreateContractMemberAcceptancesTable.sql</file>
 	<file alias="CreateContractEventsTable.sql">Resources/SQL/Postgres/CreateContractEventsTable.sql</file>
 	<file alias="CreateContractPartyRolesTable.sql">Resources/SQL/Postgres/CreateContractPartyRolesTable.sql</file>
 	<file alias="CreateContractTypesTable.sql">Resources/SQL/Postgres/CreateContractTypesTable.sql</file>
@@ -57,6 +60,7 @@
         <file alias="CreatePersonalAccessTokenTable.sql">Resources/SQL/SQLite/CreatePersonalAccessTokenTable.sql</file>
 	<file alias="CreateUserSessionsTable.sql">Resources/SQL/SQLite/CreateUserSessionsTable.sql</file>
 	<file alias="CreateUserSettingsTable.sql">Resources/SQL/SQLite/CreateUserSettingsTable.sql</file>
+	<file alias="CreateUserLastConnectionsTable.sql">Resources/SQL/SQLite/CreateUserLastConnectionsTable.sql</file>
         <file alias="CreateTenantsTable.sql">Resources/SQL/SQLite/CreateTenantsTable.sql</file>
         <file alias="CreateTenantMembershipsTable.sql">Resources/SQL/SQLite/CreateTenantMembershipsTable.sql</file>
 	<file alias="CreateTenantInvitationsTable.sql">Resources/SQL/SQLite/CreateTenantInvitationsTable.sql</file>
@@ -69,6 +73,7 @@
 	<file alias="CreateExternalIdentitiesTable.sql">Resources/SQL/SQLite/CreateExternalIdentitiesTable.sql</file>
 	<file alias="CreateTenantContractsTable.sql">Resources/SQL/SQLite/CreateTenantContractsTable.sql</file>
 	<file alias="CreateContractPartyRecordsTable.sql">Resources/SQL/SQLite/CreateContractPartyRecordsTable.sql</file>
+	<file alias="CreateContractMemberAcceptancesTable.sql">Resources/SQL/SQLite/CreateContractMemberAcceptancesTable.sql</file>
 	<file alias="CreateContractEventsTable.sql">Resources/SQL/SQLite/CreateContractEventsTable.sql</file>
 	<file alias="CreateContractPartyRolesTable.sql">Resources/SQL/SQLite/CreateContractPartyRolesTable.sql</file>
 	<file alias="CreateContractTypesTable.sql">Resources/SQL/SQLite/CreateContractTypesTable.sql</file>

@@ -333,6 +333,11 @@ I_EXPORT_COMPONENT(
 			"Contract Party Private Info");
 
 I_EXPORT_COMPONENT(
+			ContractMemberAcceptance,
+			"Answer of a user of a group to an internal contract",
+			"Contract Member Acceptance");
+
+I_EXPORT_COMPONENT(
 			ContractEventInfo,
 			"Entry of the journal of a contract",
 			"Contract Event Info");
@@ -376,6 +381,11 @@ I_EXPORT_COMPONENT(
 			PartyRoleTemplateSync,
 			"Keeps the permissions given by the templates of the roles of the parties in step with the roles of the organizations they give",
 			"Party Role Template Sync");
+
+I_EXPORT_COMPONENT(
+			ContractMemberSync,
+			"Offers the terms of the internal contracts in force to the users who became bound by them later",
+			"Contract Member Sync Group Users");
 
 I_EXPORT_COMPONENT(
 			ContractTypeInfo,

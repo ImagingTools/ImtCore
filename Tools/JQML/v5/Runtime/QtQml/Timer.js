@@ -35,6 +35,9 @@ class Timer extends QtObject {
         if(engine.isStopped()) return
         if(!this.$v[Timer.RUNNING]) return
         if(!this.$v[Timer.REPEAT]) this.$write(Timer.RUNNING, false)
+        // QQuickWindow polishes items before it delivers the next frame's timer callbacks.
+        // Apply pending positioner/layout work before exposing the timer's triggered signal.
+        engine.flushFrame()
         engine.batch(() => engine.emitArgs(this, Timer.SIGNAL_triggered, []))
         if(this.$v[Timer.REPEAT] && this.$v[Timer.RUNNING] && this.$handle === null && !(this.$f & engine.DESTROYED)){
             this.$start(Math.max(0, this.$v[Timer.INTERVAL]))

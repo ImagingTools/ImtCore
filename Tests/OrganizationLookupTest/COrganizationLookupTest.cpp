@@ -18,6 +18,9 @@
 #include <itest/CStandardTestExecutor.h>
 
 // ImtCore includes
+#include <imtauth/CUserGroupInfo.h>
+#include <imtauth/CUserInfo.h>
+#include <imtauth/imtauth.h>
 #include <imtauth/CDocumentShareInfo.h>
 #include <imtauth/CContractManagerComp.h>
 #include <imtauth/CContractInfoComp.h>
@@ -588,6 +591,24 @@ void COrganizationLookupTest::testGetMembershipsByUser_ReturnsOnlyTheUsers()
 }
 
 
+void COrganizationLookupTest::testGetMembershipsByUser_WrongCandidateTypeIsReadFailure()
+{
+	CMembershipFixture fixture;
+
+	const QByteArray userId = NewId();
+	const QByteArray malformedId = fixture.Add(userId, NewId());
+	const QByteArray validId = fixture.Add(userId, NewId());
+	fixture.Add(NewId(), NewId());
+
+	// The row still matches the filter, but the object provider returns a different type.
+	fixture.Collection().SetWrongTypeIds({malformedId});
+	bool isRead = true;
+	const QByteArrayList selected = fixture.Manager().GetMembershipsByUser(userId, &isRead);
+	QVERIFY(!isRead);
+	QCOMPARE(selected, QByteArrayList{validId});
+}
+
+
 void COrganizationLookupTest::testGetMembershipsByTenant_ReturnsOnlyTheTenants()
 {
 	CMembershipFixture fixture;
@@ -604,6 +625,61 @@ void COrganizationLookupTest::testGetMembershipsByTenant_ReturnsOnlyTheTenants()
 	fixture.Collection().ResetLoadCount();
 	QCOMPARE(Sorted(fixture.Manager().GetMembershipsByTenant(tenantId)), Sorted(expectedIds));
 	QCOMPARE(fixture.Collection().GetLoadCount(), expectedIds.size());
+}
+
+
+void COrganizationLookupTest::testContractGroups_ReadSharedAncestorsOnce()
+{
+	icomp::TSimSharedComponentPtr<CTestCollectionComp> users;
+	icomp::TSimSharedComponentPtr<CTestCollectionComp> groups;
+	users->InitComponent();
+	groups->InitComponent();
+
+	const QByteArray leafId = NewId();
+	const QByteArray middleId = NewId();
+	const QByteArray rootId = NewId();
+	const QByteArray firstUserId = NewId();
+	const QByteArray secondUserId = NewId();
+
+	imtauth::CIdentifiableUserGroupInfo leaf, middle, root;
+	QVERIFY(leaf.AddParentGroup(middleId));
+	QVERIFY(middle.AddParentGroup(rootId));
+	QVERIFY(root.AddParentGroup(leafId)); // A stored cycle must not repeat reads or hang.
+	QCOMPARE(groups->AddObject("UserGroup", leaf, leafId), leafId);
+	QCOMPARE(groups->AddObject("UserGroup", middle, middleId), middleId);
+	QCOMPARE(groups->AddObject("UserGroup", root, rootId), rootId);
+
+	imtauth::CIdentifiableUserInfo user;
+	user.AddToGroup(leafId);
+	QCOMPARE(users->AddObject("User", user, firstUserId), firstUserId);
+	QCOMPARE(users->AddObject("User", user, secondUserId), secondUserId);
+
+	groups->ResetLoadCount();
+	const QSet<QByteArray> expected{leafId, middleId, rootId};
+	QHash<QByteArray, imtauth::IUserGroupInfo::GroupIds> parents;
+	QSet<QByteArray> inherited;
+	QVERIFY(imtauth::ReadUserGroupIds(users.GetImpl(), groups.GetImpl(), firstUserId, inherited, &parents));
+	QCOMPARE(inherited, expected);
+	QCOMPARE(groups->GetLoadCount(), 3);
+
+	inherited.clear();
+	QVERIFY(imtauth::ReadUserGroupIds(users.GetImpl(), groups.GetImpl(), secondUserId, inherited, &parents));
+	QCOMPARE(inherited, expected);
+	QCOMPARE(groups->GetLoadCount(), 3);
+
+	// A later operation does not use a previous snapshot, and a failed read is not cached.
+	parents.clear();
+	inherited.clear();
+	groups->SetLoadFailingIds({middleId});
+	QVERIFY(!imtauth::ReadUserGroupIds(users.GetImpl(), groups.GetImpl(), firstUserId, inherited, &parents));
+	const QSet<QByteArray> partial{leafId, middleId};
+	QCOMPARE(inherited, partial);
+	QVERIFY(!parents.contains(middleId));
+
+	groups->SetLoadFailingIds({});
+	inherited.clear();
+	QVERIFY(imtauth::ReadUserGroupIds(users.GetImpl(), groups.GetImpl(), secondUserId, inherited, &parents));
+	QCOMPARE(inherited, expected);
 }
 
 

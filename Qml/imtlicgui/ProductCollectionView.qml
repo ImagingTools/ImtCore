@@ -24,6 +24,7 @@ RemoteCollectionView {
 
 	// Set when the page holds products of one category only (new products get it, the editor does not offer it).
 	property string fixedCategoryId: ""
+	property bool importPreviewEnabled: false
 
 	// Editor of a product; a page can replace it with its own.
 	property Component productEditorComp: productDocumentComp
@@ -31,6 +32,8 @@ RemoteCollectionView {
 	
 	commandsDelegateComp: Component {ProductCollectionViewCommandsDelegate {
 			collectionView: productCollectionViewContainer;
+			importingHardwareModel: productCollectionViewContainer.fixedCategoryId === "Hardware"
+			importPreviewEnabled: productCollectionViewContainer.importPreviewEnabled
 
 			Component.onCompleted: {
 				registerDocumentType("Product", qsTr("Product"))

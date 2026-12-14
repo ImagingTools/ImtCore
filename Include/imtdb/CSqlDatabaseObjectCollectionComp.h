@@ -65,6 +65,7 @@ public:
 	// reimplemented (imtbase::IObjectCollection)
 	virtual const imtbase::IRevisionController* GetRevisionController() const override;
 	virtual const imtbase::ICollectionDataController* GetDataController() const override;
+	virtual OperationStatus GetLastOperationStatus() const override;
 	virtual int GetOperationFlags(const QByteArray& objectId = QByteArray()) const override;
 	virtual QByteArray InsertNewObject(
 				const QByteArray& typeId,
@@ -146,6 +147,11 @@ protected:
 	
 private:
 	void AddOperationContextToChangeSet(const imtbase::IOperationContext& operationContext, istd::IChangeable::ChangeSet& changeSet) const;
+	void SetLastOperationStatus(OperationStatus status) const;
+	/**
+		Logs a failed statement; a refusal by a unique index of the document revisions is a conflict, see GetLastOperationStatus().
+	*/
+	void ReportExecutionError(const QSqlError& error, const QByteArray& sqlQuery) const;
 	/**
 		A write of an operation with a change set whose statements (\c query, created by the delegate) add no entry to the
 		change set journal, e.g. of a table without revisions: the change set gets an entry of the kind EO_UNRECORDED, so it
@@ -194,6 +200,10 @@ private:
 
 	mutable QRecursiveMutex m_transactionDisableCountersMutex;
 	QMap<Qt::HANDLE, int> m_transactionDisableCounters;
+
+	// The collection is shared by the request threads, each one gets the result of its own operation
+	mutable QMutex m_operationStatusesMutex;
+	mutable QMap<Qt::HANDLE, OperationStatus> m_operationStatuses;
 };
 
 

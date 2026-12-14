@@ -38,11 +38,17 @@ Client                         Resource (e.g. /ProLife/mcp)          Authorizati
 ## Tokens
 
 - **Access token** = a personal access token (`imt_pat_…`, `Include/imtauth/PersonalAccessTokens.md`) of the user,
-  named "OAuth: <client>", valid for 1 hour (`AccessTokenLifetime`). Every server that checks personal access tokens
-  accepts it, including the product servers that check them at Puma. The token is bound to the product of the
-  requested resource and limited to the permissions the user could give a personal access token of that product
-  at the sign-in (`GetUserPermissions`), outside of any organization and in each organization the user is an active
-  member of; at each request the permissions are again limited to those the user has.
+  named "OAuth: <client>" (in an organization "OAuth: <client> (<organization>)"), valid for 1 hour
+  (`AccessTokenLifetime`). Every server that checks personal access tokens accepts it, including the product servers
+  that check them at Puma. The token is bound to the product of the requested resource and to the organization the
+  user chose at the sign-in, or to none, and limited to the permissions the user could give a personal access token of
+  that product there at the sign-in (`GetUserPermissions`); at each request the permissions are again limited to those
+  the user has.
+- **Organization**: the token keeps its organization (`IPersonalAccessToken::GetTenantId`, column `TenantId`), and its
+  requests run in it like those of a session that selected it. A request is refused while the organization is missing,
+  inactive or no longer open to the user (owner, creator or active member), and when that cannot be read. Without an
+  organization the requests run outside of any. The organization of a grant never changes: a refresh issues the
+  token for the same one.
 - **No sessions from tokens**: a personal access token, an OAuth access token or the token of a server cannot open
   a session or select an organization (`CreateNewSession`, `SelectTenant` need the token of a session:
   `imtauthgql::IsSessionTokenRequest`). A session has no permission boundary, so the token would leave its own.
@@ -91,8 +97,14 @@ is required, a required check box whose value goes to `Authorization` as `system
 The requests run in the context of the application itself; the product of the resource is named only in the input of
 `GetUserPermissions`, so a product signing in through this server needs no server token. The permissions are read
 outside of any organization and, after `SelectTenant`, in each organization the user is an active member of
-(`GetMembershipsByUser`, `GetMembership`); a read that fails refuses the sign-in. The last session of the sign-in is
-closed right away (`Logout`). Five wrong attempts end the pending sign-in.
+(`GetMembershipsByUser`, `GetMembership`), each on its own, with the name of the organization (`GetTenant`; its ID
+when the name cannot be read); a read of the permissions that fails refuses the sign-in. The last session of the
+sign-in is closed right away (`Logout`). Five wrong attempts end the pending sign-in.
+
+Where the user holds permissions in the product in more than one place, a second page lets the user choose one:
+outside of any organization or one of the organizations, none preselected. The pending sign-in keeps the signed-in
+user and the offered places until the choice; a choice that was not offered shows the page again. With one place only
+the code is issued right away.
 
 Protection of the page: the pending sign-in has a random ID bound to client, redirect URI, PKCE challenge, state and
 resource; forms with a foreign `Origin` header are refused; `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'`,
@@ -112,7 +124,7 @@ names this server in `AuthorizationServers`. Unknown resources are refused (`inv
 |---|---|
 | `IssuerUrlParam` / `IssuerUrl` | Public URL of the server, e.g. `https://puma.example.com`; OAuth is off while empty |
 | `PersonalAccessTokenManager` | Local manager of the personal access tokens (not the client of another server) |
-| `GqlContextCreator`, `RequestHandlers` | Authentication manager and GraphQL handlers of `Authorization`, `GetUserPermissions`, `GetMembershipsByUser`, `GetMembership`, `SelectTenant`, `Logout` |
+| `GqlContextCreator`, `RequestHandlers` | Authentication manager and GraphQL handlers of `Authorization`, `GetUserPermissions`, `GetMembershipsByUser`, `GetMembership`, `SelectTenant`, `GetTenant`, `Logout` |
 | `DatabaseEngine` | Database of the tables `OAuthClients` and `OAuthGrants` (created automatically) |
 | `ResourceUrls`, `ResourceProductIds` | Further resources and their products |
 | `DynamicRegistrationParam` / `DynamicRegistrationEnabled`, `AllowedRedirectHosts` | Self-registration |
@@ -126,8 +138,11 @@ server as issuer; the MCP servlet of the assistant does so (ImtCore#1208).
 
 - Sign-in with password and, if the account has one, a code of the second factor; external providers are not offered
   on the page, and a second factor cannot be set up there.
-- The tokens may get the permissions of all organizations the user is an active member of; there is no choice of the
-  organization on the page.
+- A token works in one organization; a client that needs several connects once per organization.
+- Organizations given to the user by contracts only (delegated access) are not offered on the page.
+- A product server trusts the organization of the token as Puma names it, as it does for sessions: whether the
+  user is still a member is checked by Puma when the product reads the user with the token. A product server older
+  than this change ignores the organization and runs the requests outside of any.
 - A rotation whose grant cannot be stored after the previous access token was deleted leaves the grant without a
   token: it is not refreshed any more (fails closed) and the user connects again.
 - A grant keeps one hash per rotation (with the default lifetimes and hourly refreshes, about 4300 at most).

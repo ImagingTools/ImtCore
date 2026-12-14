@@ -245,6 +245,9 @@
                     <AttributeInfo Id="ContractPartyRecordRepository" Type="Reference" ExportId="ContractPartyRecordRepository">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="ContractMemberAcceptanceRepository" Type="Reference" ExportId="ContractMemberAcceptanceRepository">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="ContractPartyRoleRepository" Type="Reference" ExportId="ContractPartyRoleRepository">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -581,6 +584,7 @@
         <Component ExportedId="TenantInvitationManager" ComponentId="TenantMembershipManager/TenantInvitationManager"/>
         <Component ExportedId="TenantManager" ComponentId="TenantManager/TenantManager"/>
         <Component ExportedId="TenantMembershipManager" ComponentId="TenantMembershipManager/TenantMembershipManager"/>
+        <Component ExportedId="OrganizationsPermissionsProvider" ComponentId="TenantMembershipManager/OrganizationsPermissionsProvider"/>
         <Component ExportedId="ConnectionCodesNotificationPublisher" ComponentId="TenantConnectionManager/ConnectionCodesNotificationPublisher"/>
         <Component ExportedId="TenantNotificationPublisher" ComponentId="TenantManager/TenantNotificationPublisher"/>
         <Component ExportedId="PartyRoleCatalog" ComponentId="TenantContractManager/PartyRoleCatalog"/>

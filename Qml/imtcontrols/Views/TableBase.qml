@@ -229,11 +229,11 @@ Rectangle {
 		if(!tableContainer.headers){
 			return
 		}
-		let keys = Object.keys(columnContentComps);
+		// A column of times gets the date delegate unless the view set its own
 		for (let i = 0; i < tableContainer.headers.getItemsCount(); i++){
 			let headerId = getHeaderId(i)
-			if (!keys.includes(headerId)){
-				tableContainer.columnContentComps[headerId] = null;
+			if (!tableContainer.columnContentComps[headerId]){
+				tableContainer.columnContentComps[headerId] = getHeaderValueType(i) === "DateTime" ? dateTimeCellComp : null;
 			}
 		}
 
@@ -470,6 +470,29 @@ Rectangle {
 		}
 
 		return ""
+	}
+
+	// "DateTime": the column holds times in ISO 8601 UTC; empty: text
+	function getHeaderValueType(index){
+		if (!headers || index < 0 || index >= headers.getItemsCount()){
+			return "";
+		}
+
+		if (headers.containsKey("valueType", index)){
+			return headers.getData("valueType", index)
+		}
+
+		if (headers.containsKey("m_valueType", index)){
+			return headers.getData("m_valueType", index)
+		}
+
+		return ""
+	}
+
+	Component {
+		id: dateTimeCellComp
+
+		TableCellDateDelegate {}
 	}
 
 	function registerFunctionDrawCellDelegate(columnId, func){

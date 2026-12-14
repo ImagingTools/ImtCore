@@ -81,22 +81,38 @@ RemoteCollectionView {
 	property string __notificationContractId: ""
 	property string __notificationTenantId: ""
 	property string __roleToOpenId: ""
+	property string __contractsToOpenTenantId: ""
 
 	NavigableItem {
 		parentSegment: container.collectionId
-		paths: ["Contract", "Role"]
+		paths: ["Contracts", "Contract", "Role"]
 		forwardRest: false
 
+		// "Role/<id>" and "Contract/<id>" in the current organization, "Contract/<organization>/<id>" in any of the user's
 		onActivated: {
 			var tenantId = AuthorizationController.getTenantId()
-			if (restPath.length !== 1 || tenantId === "" || !container.commandsDelegate || !container.commandsDelegate.documentManager)
+			if (matchedPath === "Contracts") {
+				if (tenantId !== "") {
+					container.__contractsToOpenTenantId = tenantId
+					NavigationController.navigate(container.collectionId + "/Tenant/" + tenantId, {})
+				}
+				return
+			}
+			var objectId = restPath.length > 0 ? restPath[restPath.length - 1] : ""
+			if (restPath.length === 2 && restPath[0] !== tenantId) {
+				// The guarded switch also applies to routes replayed from navigation history.
+				container.switchToTenantAndNavigate(restPath[0], [matchedPath].concat(restPath), params, "")
+				return
+			}
+			if (restPath.length < 1 || restPath.length > 2 || tenantId === "")
 				return
 			container.__notificationTenantId = tenantId
 			if (matchedPath === "Role")
-				container.__roleToOpenId = restPath[0]
+				container.__roleToOpenId = objectId
 			else
-				container.__notificationContractId = restPath[0]
-			container.commandsDelegate.documentManager.openDocument("Tenant", tenantId)
+				container.__notificationContractId = objectId
+			// Through the path of the document: it waits for the document types of a view just built
+			NavigationController.navigate(container.collectionId + "/Tenant/" + tenantId, {})
 		}
 	}
 
@@ -337,12 +353,20 @@ RemoteCollectionView {
 	}
 
 	// --- Switch to organization ---
+	function canSwitchOrganization() {
+		if (AuthorizationController.canSwitchTenantImplicitly(MainDocumentService.dirtyDocumentsExists()))
+			return true
+		PopupManager.addWarningMessage(qsTr("Save or close your edited documents before switching organizations."), true)
+		return false
+	}
+
 	function switchToTenant(tenantId) {
 		if (tenantId === AuthorizationController.currentTenantId) {
 			return
 		}
 
-		AuthorizationController.selectTenant(tenantId || "")
+		if (container.canSwitchOrganization())
+			AuthorizationController.selectTenant(tenantId || "")
 	}
 
 	function openTenantDocument(tenantId) {
@@ -400,6 +424,8 @@ RemoteCollectionView {
 
 	// An inactive organization cannot be switched to, so it is activated first.
 	function activateTenant(tenantId, openEditor) {
+		if (!container.canSwitchOrganization())
+			return
 		if (openEditor) {
 			NavigationController.setPending(container.collectionId, ["Tenant", tenantId], {})
 		}
@@ -445,10 +471,12 @@ RemoteCollectionView {
 	// An organization is edited from inside it.
 	// Switching rebuilds this view; the document navigation of the rebuilt one picks up the pending path when it registers.
 	function switchToTenantAndNavigate(tenantId, rest, params, tenantName) {
+		if (!container.canSwitchOrganization())
+			return
 		NavigationController.setPending(container.collectionId, rest, params)
 		container.__switchingTenantId = tenantId
 		container.__switchingTenantName = tenantName || ""
-		container.switchToTenant(tenantId)
+		AuthorizationController.selectTenant(tenantId || "")
 	}
 
 	// The switch made by this view is told when it is done: the user sees where they work now
@@ -495,6 +523,11 @@ RemoteCollectionView {
 
 	Connections {
 		target: AuthorizationController
+
+		function onCheckImplicitTenantSwitch(request){
+			if (container.commandsDelegate && MainDocumentService.hasUnsavedDocuments(container.commandsDelegate.documentManager))
+				request.blocked = true
+		}
 
 		function onTenantSelected(tenantId){
 			container.closeTenantEditorsForSwitch(tenantId || "")
@@ -707,6 +740,10 @@ RemoteCollectionView {
 					apiClient: container.tenantManagementApiClient
 					contractsApiClient: container.contractsApiClient
 					propertiesControllerComp: tenantPropertiesControllerFactory
+					openContractsPage: tenantEditor.tenantData && container.__contractsToOpenTenantId !== ""
+						&& tenantEditor.tenantData.m_id === container.__contractsToOpenTenantId
+						&& AuthorizationController.getTenantId() === container.__contractsToOpenTenantId
+					onContractsPageOpenHandled: container.__contractsToOpenTenantId = ""
 					contractToOpenId: tenantEditor.tenantData && tenantEditor.tenantData.m_id === container.__notificationTenantId
 						&& AuthorizationController.getTenantId() === container.__notificationTenantId ? container.__notificationContractId : ""
 

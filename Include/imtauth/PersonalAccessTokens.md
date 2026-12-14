@@ -22,6 +22,9 @@ The Personal Access Token (PAT) management system provides secure, long-lived AP
 - **IPersonalAccessToken**: Interface for token data objects
   - Token ID, user ID, name, description
   - Scopes (permissions)
+  - Organization (`TenantId`): the requests of a token with one run in that organization, like a session that
+    selected it, while the organization is active and open to the user; without one they run outside of any.
+    Tokens of the OAuth server get the organization the user chose (`Docs/Security/OAuth.md`)
   - Creation, last used, and expiration timestamps
   - Revocation status
 
@@ -219,6 +222,7 @@ CREATE TABLE PersonalAccessTokens (
     Description TEXT,
     UserId TEXT NOT NULL,
     ProductId TEXT,
+    TenantId TEXT,
     TokenHash TEXT NOT NULL,
     Scopes TEXT,
     CreatedAt TEXT NOT NULL,

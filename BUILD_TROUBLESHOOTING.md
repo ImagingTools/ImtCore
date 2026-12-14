@@ -20,17 +20,6 @@ cmake ..\CMake
 cmake --build .
 ```
 
-**For QMake builds:**
-```cmd
-# Clean all generated files
-qmake -r Build\QMake\ImtCoreAll.pro
-nmake distclean
-
-# Reconfigure and build
-qmake -r Build\QMake\ImtCoreAll.pro  
-nmake
-```
-
 ## Common Build Issues and Solutions
 
 ### Issue: Unresolved External Symbols for CBaseClassExtenderComp

@@ -63,7 +63,13 @@ class DepLink {
     }
 }
 
+// Small objects only pay for the dense pairs. Index high-cardinality sources once
+// the linear scan exceeds 32 distinct signals (not 32 handlers of one signal).
+const INDEXED_SLOTS = 64
+const slotIndexes = new WeakMap()
+
 function slotOf(subs, signal){
+    if(subs.length > INDEXED_SLOTS) return slotIndexes.get(subs).get(signal) ?? -1
     for(let i = 0; i < subs.length; i += 2){
         if(subs[i] === signal) return i
     }
@@ -80,6 +86,17 @@ function headOf(obj, signal){
 // push() would reserve about 16 slots on most objects, which have a few signals subscribed to
 function addSlot(source, subs, signal, link){
     let size = subs ? subs.length : 0
+    if(size >= INDEXED_SLOTS){
+        let index = slotIndexes.get(subs)
+        if(!index){
+            index = new Map()
+            for(let i = 0; i < size; i += 2) index.set(subs[i], i)
+            slotIndexes.set(subs, index)
+        }
+        index.set(signal, size)
+        subs.push(signal, link)
+        return
+    }
     let grown = new Array(size + 2)
     for(let i = 0; i < size; i++) grown[i] = subs[i]
     grown[size] = signal
@@ -101,14 +118,39 @@ function subscribe(link){
         link.prevSub = tail
         head.prevSub = link
     }
+    if(!(link.flags & DEP) && source.$disconnectIndex){
+        const index = source.$disconnectIndex.get(link.signal)
+        if(index) indexConnection(index, link)
+    }
     stats.links++
     return link
 }
 
-function unsubscribe(link){
-    if(link.flags & DEAD) return
+// An owned connection is reachable from both ends. Retire it from the receiver
+// even when the sender dies first or a caller unsubscribes by handle.
+function retire(link){
     link.flags |= DEAD
     stats.links--
+    if(link.flags & DEP) return
+    if(link.owner){
+        link.owner.$inbound.delete(link)
+        link.owner = null
+    }
+    const index = link.source.$disconnectIndex?.get(link.signal)
+    if(index){
+        const entry = index.get(link.fn)
+        if(entry === link) index.delete(link.fn)
+        else if(entry instanceof Set){
+            entry.delete(link)
+            if(!entry.size) index.delete(link.fn)
+        }
+        if(!index.size) link.source.$disconnectIndex.delete(link.signal)
+    }
+}
+
+function unsubscribe(link){
+    if(link.flags & DEAD) return
+    retire(link)
     let source = link.source
     if(source.$f & DESTROYED || !source.$subs) return
     let subs = source.$subs
@@ -120,6 +162,18 @@ function unsubscribe(link){
         if(next){
             next.prevSub = link.prevSub
             subs[i + 1] = next
+        } else if(subs.length > INDEXED_SLOTS){
+            // Slot order is private. The linked list within each signal keeps emission order.
+            const index = slotIndexes.get(subs)
+            const last = subs.length - 2
+            index.delete(link.signal)
+            if(i !== last){
+                subs[i] = subs[last]
+                subs[i + 1] = subs[last + 1]
+                index.set(subs[i], i)
+            }
+            subs.length = last
+            if(last === INDEXED_SLOTS) slotIndexes.delete(subs)
         } else {
             subs.splice(i, 2)
         }
@@ -130,32 +184,69 @@ function unsubscribe(link){
     }
 }
 
+// Most signals are disconnected from the head, or by handle. Only index a
+// signal after a long search. Preserve insertion order for duplicate callbacks.
+function indexConnection(index, link){
+    const first = index.get(link.fn)
+    if(!first) index.set(link.fn, link)
+    else if(first instanceof Link) index.set(link.fn, new Set([first, link]))
+    else first.add(link)
+}
+
+const DISCONNECT_SCAN_LIMIT = 32
+
+function findConnection(source, signal, head, fn, receiver){
+    let index = source.$disconnectIndex?.get(signal)
+    if(index){
+        const entry = index.get(fn)
+        if(!entry) return null
+        if(entry instanceof Link) return entry.receiver === receiver ? entry : null
+        for(let link of entry) if(link.receiver === receiver) return link
+        return null
+    }
+    let visited = 0
+    for(let link = head; link; link = link.nextSub){
+        if(link.flags & DEP) continue
+        if(++visited === DISCONNECT_SCAN_LIMIT){
+            index = new Map()
+            for(let item = head; item; item = item.nextSub){
+                if(!(item.flags & DEP)) indexConnection(index, item)
+            }
+            if(!source.$disconnectIndex) source.$disconnectIndex = new Map()
+            source.$disconnectIndex.set(signal, index)
+        }
+        if(link.fn === fn && link.receiver === receiver) return link
+    }
+    return null
+}
+
 // owner: the object whose destruction removes the connection (QObjectPrivate::connect with a receiver)
 function connect(source, signal, fn, receiver = null, priority = PRIORITY_NORMAL, owner = null){
     let link = subscribe(new Link(source, signal, priority === PRIORITY_GEOMETRY ? GEOMETRY : 0, fn, receiver, null))
-    if(owner !== null && owner !== source) (owner.$inbound || (owner.$inbound = [])).push(link)
+    if(owner !== null && owner !== source){
+        link.owner = owner
+        if(!owner.$inbound) owner.$inbound = new Set()
+        owner.$inbound.add(link)
+    }
     return link
 }
 
-function disconnect(source, signal, fn, receiver = null, owner = null){
-    for(let link = headOf(source, signal); link; link = link.nextSub){
-        if(!(link.flags & DEP) && link.fn === fn && link.receiver === receiver){
-            unsubscribe(link)
-            let inbound = owner !== null ? owner.$inbound : null
-            let at = inbound ? inbound.indexOf(link) : -1
-            if(at >= 0) inbound.splice(at, 1)
-            return true
-        }
-    }
-    return false
+function disconnect(source, signal, fn, receiver = null){
+    const head = headOf(source, signal)
+    if(!head) return false
+    const link = !(head.flags & DEP) && head.fn === fn && head.receiver === receiver
+        ? head : findConnection(source, signal, head, fn, receiver)
+    if(!link) return false
+    unsubscribe(link)
+    return true
 }
 
 // obj is destroyed: the connections it receives go (a destroyed receiver is disconnected)
 function dropConnections(obj){
     let inbound = obj.$inbound
     if(!inbound) return
+    for(let link of inbound) unsubscribe(link)
     obj.$inbound = null
-    for(let i = 0; i < inbound.length; i++) unsubscribe(inbound[i])
 }
 
 function connectHandler(source, signal, fn, scope){
@@ -177,8 +268,7 @@ function dropSubscribers(obj){
     for(let i = 1; i < subs.length; i += 2){
         for(let link = subs[i]; link; link = link.nextSub){
             if(link.flags & DEAD) continue
-            link.flags |= DEAD
-            stats.links--
+            retire(link)
         }
     }
     obj.$subs = null
@@ -269,6 +359,10 @@ let polish = []
 
 function beginUpdate(){
     depth++
+}
+
+function inUpdate(){
+    return depth > 0
 }
 
 function endUpdate(){
@@ -535,11 +629,23 @@ function emit(obj, signal, a, b){
     emitArgs(obj, signal, null, a, b)
 }
 
-function emitArgs(obj, signal, args, a, b){
+function emitArgs(obj, signal, args, a, b, allowTail){
     if(obj.$f & (DESTROYED | BLOCKED)) return
     let head = headOf(obj, signal)
     let handler = obj.constructor.$type.handlers[signal]
     if(!head && !handler) return
+    // A single endpoint has no siblings to snapshot or reorder. A setter with
+    // no work after its notification can hand the next binding to the same loop.
+    if(head && !handler && !head.nextSub){
+        if(allowTail && depth && (head.flags & DEP)) return head.binding
+        beginUpdate()
+        try {
+            fire(head, args, a, b)
+        } finally {
+            endUpdate()
+        }
+        return
+    }
 
     beginUpdate()
     let start = scratch.length
@@ -623,7 +729,14 @@ function track(obj, signal){
         activeCursor = link.nextDep
         return
     }
-    for(link = binding.deps; link; link = link.nextDep){
+    // A live dependency is in both lists. Search from both ends of the edge,
+    // stopping when the shorter list is exhausted (wide expressions).
+    let subscriber = binding.deps && headOf(obj, signal)
+    for(link = binding.deps; link && subscriber; link = link.nextDep, subscriber = subscriber.nextSub){
+        if((subscriber.flags & DEP) && subscriber.binding === binding){
+            mark(subscriber, binding)
+            return
+        }
         if(link.source === obj && link.signal === signal){
             mark(link, binding)
             return
@@ -697,51 +810,67 @@ function sweep(binding){
     }
 }
 
-// Like QQmlBinding::update: the flag covers evaluation, the write and the notification.
-function runBinding(binding){
-    if(binding.flags & DISPOSED || binding.target.$f & (DESTROYED | DELETING)) return
+function canUpdate(binding){
+    if(binding.flags & DISPOSED || binding.target.$f & (DESTROYED | DELETING)) return false
     if(binding.scope && scopeCleared(binding.scope)){
         binding.target.$takeBinding(binding.prop, binding)
         disposeBinding(binding)
-        return
+        return false
     }
     if(binding.flags & UPDATING){
         let name = binding.target.constructor.$type.props[binding.prop].name
         // QQuickAnchorsPrivate::updateHorizontalAnchors: an anchor update may nest up to three levels
         if(!(binding.flags & SETTER)){
             console.warn('JQML: ' + binding.target.constructor.name + ': Binding loop detected for property "' + name + '"' + (binding.fn.name ? ' (' + binding.fn.name + ')' : ''))
-            return
+            return false
         }
         if(binding.flags >= 3 * DEPTH){
             console.warn('JQML: Possible anchor loop detected on ' + (name === 'x' || name === 'width' ? 'horizontal' : 'vertical') + ' anchor.')
-            return
+            return false
         }
     }
-    binding.flags += DEPTH
-    binding.flags |= UPDATING
-    let previousBinding = runningBinding, previousFailed = runningFailed
-    runningBinding = binding
-    runningFailed = false
+    return true
+}
+
+// Like QQmlBinding::update, UPDATING covers evaluation, write and all nested
+// notifications. Keep the ancestors marked until the last synchronous write.
+// A branch, handler or custom setter still runs in the usual notification order.
+const updating = []
+function runBinding(binding){
+    if(!canUpdate(binding)) return
+    const start = updating.length
+    const previousBinding = runningBinding, previousFailed = runningFailed
+    const previousActive = active
     try {
-        let value = evaluate(binding)
-        // an error further down the notification does not stop the other subscribers of the signal. The write reads
-        // with no binding active: a binding enabled by a read of another one's evaluation (flushPending) gives that one
-        // no dependency on what its setter reads (QQmlBinding::update captures the expression only)
-        if(value !== NO_VALUE){
-            let previousActive = active
+        for(;;){
+            binding.flags += DEPTH
+            binding.flags |= UPDATING
+            runningBinding = binding
+            runningFailed = false
+            const value = evaluate(binding)
+            if(value === NO_VALUE) break
+            // A write (including a binding enabled by flushPending) must not
+            // collect dependencies for the expression that triggered it.
             active = null
+            let next
             try {
-                binding.target.$write(binding.prop, value)
+                next = binding.target.$write(binding.prop, value, true)
             } catch(error) {
                 reportError(error, binding.target.constructor.name + '.' + binding.target.constructor.$type.props[binding.prop].name)
-            } finally {
-                active = previousActive
             }
+            if(!runningFailed && erroredBindings.size) erroredBindings.delete(binding)
+            if(!next || !(next instanceof Binding) || !canUpdate(next)) break
+            updating.push(binding)
+            binding = next
         }
-        if(!runningFailed && erroredBindings.size) erroredBindings.delete(binding)
     } finally {
-        binding.flags -= DEPTH
-        if(binding.flags < DEPTH) binding.flags &= ~UPDATING
+        for(;;){
+            binding.flags -= DEPTH
+            if(binding.flags < DEPTH) binding.flags &= ~UPDATING
+            if(updating.length === start) break
+            binding = updating.pop()
+        }
+        active = previousActive
         runningBinding = previousBinding
         runningFailed = previousFailed
     }
@@ -817,14 +946,17 @@ function completionOrder(current){
     if(!current.completed.length) return current.completed
     let pending = new Set(current.completed)
     let order = []
-    let visit = (obj) => {
-        if(pending.delete(obj)) order.push(obj)
-        let children = obj.$children
-        if(children){
-            for(let i = children.length - 1; i >= 0; i--) visit(children[i])
+    const stack = []
+    for(let root of current.roots){
+        stack.push(root)
+        while(stack.length && pending.size){
+            const obj = stack.pop()
+            if(pending.delete(obj)) order.push(obj)
+            const children = obj.$children
+            if(children) for(let child of children) stack.push(child)
         }
+        if(!pending.size) break
     }
-    for(let root of current.roots) visit(root)
     for(let obj of current.completed){
         if(pending.has(obj)) order.push(obj)
     }
@@ -913,15 +1045,47 @@ function scheduleCompleted(obj){
     else obj.$complete()
 }
 
+// An on-demand snapshot. No global object registry or extra counters on hot paths.
+// Count only the supplied ownership tree and already materialized groups.
+function inspect(root){
+    const tree = { objects: 0, bindings: 0, dependencies: 0, maxDependencies: 0, inbound: 0, deadInbound: 0, facades: 0 }
+    const seen = new Set()
+    const stack = root ? [root] : []
+    while(stack.length){
+        const obj = stack.pop()
+        if(!obj || seen.has(obj) || obj.$f & DESTROYED) continue
+        seen.add(obj)
+        tree.objects++
+        if(obj.$children) for(let child of obj.$children) stack.push(child)
+        if(obj.$valueObjects) for(let child of obj.$valueObjects) if(child.$valueOwner === obj) stack.push(child)
+        for(let id of obj.constructor.$type.groups) if(obj.$v[id]) stack.push(obj.$v[id])
+        if(obj.$facades) tree.facades += typeof obj.$facades === 'function' ? 1 : obj.$facades.size
+        if(obj.$inbound) for(let link of obj.$inbound){
+            tree.inbound++
+            if(link.flags & DEAD) tree.deadInbound++
+        }
+        for(let binding = obj.$bindings; binding; binding = binding.next){
+            tree.bindings++
+            let count = 0
+            for(let link = binding.deps; link; link = link.nextDep) count++
+            tree.dependencies += count
+            tree.maxDependencies = Math.max(tree.maxDependencies, count)
+        }
+    }
+    const queues = { calls: callLater.length, deletes: deleteLater.length, dirty: dirty.length,
+        polish: polish.length + polishNextFrame.length, frames: frameItems.length, timers: dueTimers.size }
+    return { tree, queues, stats: { ...stats } }
+}
+
 module.exports = {
     PENDING,
     PRIORITY_GEOMETRY, PRIORITY_CROSS, PRIORITY_HANDLER, PRIORITY_NORMAL,
     DESTROYED, BLOCKED, COMPLETED, DELETING, SETTER,
     clearScope, scopeCleared, nextScope, parentScope, make, inContext, buildIn,
-    Link, Binding, stats,
+    Link, Binding, stats, inspect,
     connect, disconnect, connectHandler, subscribe, unsubscribe, hasSubscribers, dropSubscribers, dropConnections,
     emit, emitArgs, track, readNestedAlias, evaluate, runBinding, disposeBinding, isUpdating, flushPending,
-    beginUpdate, endUpdate, batch, markDirty, onSceneChanged, queuePolish, queueCall, queueDelete, queueFrame, flushFrame, stop, isStopped,
+    beginUpdate, endUpdate, batch, inUpdate, markDirty, onSceneChanged, queuePolish, queueCall, queueDelete, queueFrame, flushFrame, stop, isStopped,
     timerScheduled, timerDone,
     beginCreate, endCreate, creatingRoot, scheduleComponentComplete, scheduleFinalize, scheduleBinding, scheduleCompleted,
     reportError,

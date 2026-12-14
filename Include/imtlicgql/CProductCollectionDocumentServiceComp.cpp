@@ -7,6 +7,7 @@
 #include <GeneratedFiles/imtlicsdl/SDL/1.0/CPP/ProductCollectionDocumentService.h>
 #include <imtdoc/imtdoc.h>
 #include <imtlicgql/ProductRepresentation.h>
+#include <imtservergql/imtservergql.h>
 
 
 namespace imtlicgql
@@ -46,11 +47,11 @@ sdl::V1_0::imtlic::CProductData CProductCollectionDocumentServiceComp::OnGetProd
 		return sdl::V1_0::imtlic::CProductData();
 	}
 
-	const QByteArray userId = GetUserId(gqlRequest);
+	const QByteArray workspaceId = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 	const QByteArray documentId = *arguments.input->id;
 
 	istd::IChangeableSharedPtr documentPtr;
-	m_documentServiceCompPtr->GetDocumentData(userId, documentId, documentPtr);
+	m_documentServiceCompPtr->GetDocumentData(workspaceId, documentId, documentPtr);
 
 	imtlic::IProductInfo* productInfoPtr = dynamic_cast<imtlic::IProductInfo*>(documentPtr.GetPtr());
 	if (productInfoPtr == nullptr){
@@ -63,7 +64,7 @@ sdl::V1_0::imtlic::CProductData CProductCollectionDocumentServiceComp::OnGetProd
 	FillRepresentationFromProduct(*productInfoPtr, response);
 
 	// The ID of the stored product, empty until the document is saved.
-	response.id = imtdoc::GetDocumentObjectId(*m_documentServiceCompPtr, userId, documentId);
+	response.id = imtdoc::GetDocumentObjectId(*m_documentServiceCompPtr, workspaceId, documentId);
 
 	return response;
 }
@@ -82,11 +83,11 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CProductCollectionDocumentServiceCo
 		return response;
 	}
 
-	const QByteArray userId = GetUserId(gqlRequest);
+	const QByteArray workspaceId = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 	const QByteArray documentId = *arguments.input->documentId;
 
 	istd::IChangeableSharedPtr documentPtr;
-	m_documentServiceCompPtr->GetDocumentData(userId, documentId, documentPtr);
+	m_documentServiceCompPtr->GetDocumentData(workspaceId, documentId, documentPtr);
 
 	imtlic::IProductInfo* productInfoPtr = dynamic_cast<imtlic::IProductInfo*>(documentPtr.GetPtr());
 	if (productInfoPtr == nullptr){
@@ -97,7 +98,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CProductCollectionDocumentServiceCo
 
 	FillProductFromRepresentation(*arguments.input->productData, *m_featureCollectionCompPtr, *productInfoPtr);
 
-	m_documentServiceCompPtr->SetDocumentData(userId, documentId, *productInfoPtr);
+	m_documentServiceCompPtr->SetDocumentData(workspaceId, documentId, *productInfoPtr);
 
 	response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Success;
 

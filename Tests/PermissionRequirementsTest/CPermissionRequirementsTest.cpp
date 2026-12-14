@@ -13,12 +13,15 @@
 #include <imtauth/imtauth.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauthgql/imtauthgql.h>
+#include <imtauthgql/ISpaceAccessProvider.h>
+#include <imtauthgql/CRemoteAuthorizationControllerComp.h>
 #include <imtgql/CGqlContext.h>
 #include <imtgql/CGqlRequest.h>
 #include <imtgql/imtgql.h>
 #include <imtlic/CFeatureInfo.h>
 #include <imtlic/CProductInfo.h>
 #include <imtlicgql/imtlicgql.h>
+#include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Authorization.h>
 
 
 namespace
@@ -117,6 +120,28 @@ QByteArrayList CollectImplied(const Requirements& requirements, const QByteArray
 
 	return Sorted(imtlic::CollectImpliedPermissions(productInfo, permissions));
 }
+
+
+class CTestRemoteAuthorizationControllerComp: public imtauthgql::CRemoteAuthorizationControllerComp
+{
+public:
+	void SetResponse(const sdl::V1_0::imtauth::CSpaceAccessPayload& response)
+	{
+		m_response = response;
+	}
+
+protected:
+	virtual sdl::V1_0::imtauth::CSpaceAccessPayload OnGetSpaceAccess(
+				const sdl::V1_0::imtauth::CGetSpaceAccessGqlRequest&,
+				const imtgql::CGqlRequest&,
+				QString&) const override
+	{
+		return m_response;
+	}
+
+private:
+	sdl::V1_0::imtauth::CSpaceAccessPayload m_response;
+};
 
 
 } // anonymous namespace
@@ -264,6 +289,42 @@ void CPermissionRequirementsTest::testRequirementsListIsNotTransitive()
 }
 
 
+void CPermissionRequirementsTest::testMergedRootKeepsOwnSubFeatures()
+{
+	const QByteArray customersView = "/Administration/Directory/Customers/View";
+	const QByteArray customersEdit = "/Administration/Directory/Customers/Edit";
+	const QByteArray customersAdd = "/Administration/Directory/Customers/Edit/Add";
+	const QByteArray usersView = "/Administration/Users/View";
+	const QByteArray usersOwn = "/Administration/Users/Own";
+
+	// The product declares Administration with its own directory and a leaf in the users of the authorization server.
+	const Requirements requirements = {{customersEdit, {customersView}}};
+	imtlic::IFeatureInfo::FeatureInfoPtr customersEditPtr = CreateFeature(customersEdit, requirements, {customersAdd});
+	imtlic::IFeatureInfo::FeatureInfoPtr customersPtr = CreateFeature("/Administration/Directory/Customers", requirements, {customersView});
+	customersPtr->InsertSubFeature(customersEditPtr);
+	imtlic::IFeatureInfo::FeatureInfoPtr directoryPtr = CreateFeature("/Administration/Directory", requirements);
+	directoryPtr->InsertSubFeature(customersPtr);
+
+	imtlic::CIdentifiableFeatureInfo ownAdministration;
+	FillFeature(ownAdministration, "/Administration", requirements);
+	ownAdministration.InsertSubFeature(directoryPtr);
+	ownAdministration.InsertSubFeature(CreateFeature("/Administration/Users", requirements, {usersOwn}));
+
+	// The authorization server declares the same root with the users.
+	imtlic::CIdentifiableFeatureInfo serverAdministration;
+	FillFeature(serverAdministration, "/Administration", Requirements());
+	serverAdministration.InsertSubFeature(CreateFeature("/Administration/Users", Requirements(), {usersView}));
+
+	imtlic::MergeSubFeatures(ownAdministration, serverAdministration);
+
+	imtlic::CProductInfo product;
+	QVERIFY(product.AddFeature("Administration", serverAdministration));
+
+	QCOMPARE(Sorted(imtlic::CollectProductPermissions(product)), Sorted({customersAdd, customersView, usersOwn, usersView}));
+	QCOMPARE(imtlic::CollectImpliedPermissions(product, {customersAdd}), QByteArrayList({customersView}));
+}
+
+
 void CPermissionRequirementsTest::testProductTakesRequiredGroup()
 {
 	imtlic::CProductInfo catalog;
@@ -390,6 +451,110 @@ void CPermissionRequirementsTest::testTokenBoundaryCannotExpand()
 	QVERIFY(context.GetImpliedPermissions().isEmpty());
 	QVERIFY(imtauthgql::RestrictUserPermissions(context, {s_changeUser}));
 	QVERIFY(context.GetUserInfo()->GetPermissions("Lisa").isEmpty());
+}
+
+
+void CPermissionRequirementsTest::testSpaceAccessPermissionBoundariesApplyAfterExpansion()
+{
+	imtlic::CProductInfo productInfo;
+	SetupProduct(productInfo, {{s_changeUser, {s_viewUsers}}});
+
+	imtauthgql::ISpaceAccessProvider::SpaceAccess access;
+	access.permissions = {s_changeUser};
+	const QByteArrayList impliedPermissions = imtlic::CollectImpliedPermissions(productInfo, access.permissions);
+	access.permissions += impliedPermissions;
+	access.hasPermissionBoundary = true;
+	access.permissionBoundary = {s_viewUsers};
+
+	imtgql::CGqlContext context;
+	context.SetPermissionBoundary({s_viewUsers});
+
+	QCOMPARE(
+				imtauthgql::CollectBoundedHeldPermissions(access, {s_viewUsers}, &context),
+				QByteArrayList{s_viewUsers});
+
+	access.permissionBoundary.clear();
+	QVERIFY(imtauthgql::CollectBoundedHeldPermissions(access, {s_viewUsers}, &context).isEmpty());
+
+	access.hasPermissionBoundary = false;
+	context.SetPermissionBoundary({});
+	QVERIFY(imtauthgql::CollectBoundedHeldPermissions(access, {s_viewUsers}, &context).isEmpty());
+}
+
+
+void CPermissionRequirementsTest::testSpaceAccessPermissionBoundariesIntersectForOrganizationUmbrella()
+{
+	imtauthgql::ISpaceAccessProvider::SpaceAccess access;
+	access.organizationPermissions = {imtauth::s_organizationManagementPermission};
+	access.hasPermissionBoundary = true;
+	access.permissionBoundary = {imtauthgql::s_transferDocumentsPermission};
+
+	imtgql::CGqlContext context;
+	context.SetPermissionBoundary({imtauthgql::s_transferDocumentsPermission});
+
+	QCOMPARE(
+				imtauthgql::CollectBoundedHeldPermissions(access, {imtauthgql::s_transferDocumentsPermission}, &context),
+				QByteArrayList{imtauthgql::s_transferDocumentsPermission});
+
+	context.SetPermissionBoundary({imtauth::s_organizationManagementPermission});
+	QVERIFY(imtauthgql::CollectBoundedHeldPermissions(access, {imtauthgql::s_transferDocumentsPermission}, &context).isEmpty());
+
+	context.SetPermissionBoundary({imtauthgql::s_transferDocumentsPermission});
+	access.permissionBoundary = {imtauth::s_organizationManagementPermission};
+	QVERIFY(imtauthgql::CollectBoundedHeldPermissions(access, {imtauthgql::s_transferDocumentsPermission}, &context).isEmpty());
+
+	access.hasPermissionBoundary = false;
+	QCOMPARE(
+				imtauthgql::CollectBoundedHeldPermissions(access, {imtauthgql::s_transferDocumentsPermission}, &context),
+				QByteArrayList{imtauthgql::s_transferDocumentsPermission});
+
+	imtgql::CGqlContext unboundedContext;
+	QCOMPARE(
+				imtauthgql::CollectBoundedHeldPermissions(access, {imtauthgql::s_transferDocumentsPermission}, &unboundedContext),
+				QByteArrayList{imtauthgql::s_transferDocumentsPermission});
+}
+
+
+void CPermissionRequirementsTest::testRemoteSpaceAccessAppliesRequestBoundary()
+{
+	imtgql::CGqlContext* contextPtr = new imtgql::CGqlContext;
+	imtgql::IGqlContextUniquePtr contextOwnerPtr(contextPtr);
+
+	imtgql::CGqlRequest request;
+	request.SetGqlContext(imtgql::IGqlContextSharedPtr::CreateFromUnique(std::move(contextOwnerPtr)));
+
+	CTestRemoteAuthorizationControllerComp controller;
+	sdl::V1_0::imtauth::CSpaceAccessPayload response;
+	response.hasAccess = true;
+	response.permissions.Emplace().FromList(QByteArrayList{s_changeUser, s_viewUsers});
+	controller.SetResponse(response);
+
+	imtauthgql::ISpaceAccessProvider::SpaceAccess access;
+	access.hasPermissionBoundary = true;
+	access.permissionBoundary = {s_viewUsers};
+	QVERIFY(controller.GetSpaceAccess(request, "tenant", imtbase::TT_ORGANIZATION, access));
+	QVERIFY(access.hasAccess);
+	QVERIFY(!access.hasPermissionBoundary);
+	QCOMPARE(access.permissions, (QByteArrayList{s_changeUser, s_viewUsers}));
+	QCOMPARE(
+				imtauthgql::CollectBoundedHeldPermissions(access, {}, request.GetRequestContext()),
+				(QByteArrayList{s_changeUser, s_viewUsers}));
+	QVERIFY(!request.GetRequestContext()->HasPermissionBoundary());
+
+	contextPtr->SetPermissionBoundary({});
+	QVERIFY(controller.GetSpaceAccess(request, "tenant", imtbase::TT_ORGANIZATION, access));
+	QVERIFY(!access.hasPermissionBoundary);
+	QVERIFY(imtauthgql::CollectBoundedHeldPermissions(access, {}, request.GetRequestContext()).isEmpty());
+	QVERIFY(request.GetRequestContext()->HasPermissionBoundary());
+	QVERIFY(request.GetRequestContext()->GetPermissionBoundary().isEmpty());
+
+	contextPtr->SetPermissionBoundary({s_viewUsers});
+	QVERIFY(controller.GetSpaceAccess(request, "tenant", imtbase::TT_ORGANIZATION, access));
+	QVERIFY(!access.hasPermissionBoundary);
+	QCOMPARE(
+				imtauthgql::CollectBoundedHeldPermissions(access, {}, request.GetRequestContext()),
+				QByteArrayList{s_viewUsers});
+	QCOMPARE(request.GetRequestContext()->GetPermissionBoundary(), QByteArrayList{s_viewUsers});
 }
 
 

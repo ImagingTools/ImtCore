@@ -6,6 +6,7 @@
 
 // Qt includes
 #include <QtCore/QFile>
+#include <QtCore/QSet>
 #include <QtCore/QUuid>
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QFileInfo>
@@ -37,14 +38,18 @@
 #include <imtbase/CTimeFilterParam.h>
 #include <imtbase/CObjectCollection.h>
 #include <imtbase/COperationDescription.h>
+#include <imtcol/imtcol.h>
 #include <imtbase/IRevisionController.h>
 #include <imtauth/CUserInfo.h>
+#include <imtauth/imtauth.h>
+#include <imtlic/IProductInfo.h>
 #include <imtgql/imtgql.h>
 #include <imtgql/IGqlRequestProvider.h>
 #include <imtcol/CComplexCollectionFilterRepresentationController.h>
 #include <imtcol/CDocumentCollectionFilterRepresentationController.h>
 #include <imtcol/CDocumentCollectionFilter.h>
 #include <imtauthgql/imtauthgql.h>
+#include <imtauthgql/TenantAccess.h>
 #include <imtservergql/DocumentSharing.h>
 #include <imtauth/CDocumentShareInfo.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/ComplexCollectionFilter.h>
@@ -58,11 +63,28 @@ namespace imtservergql
 
 // static helpers
 
+[[nodiscard]] static imtauth::DocumentShares SelectSharesByOwner(
+			const imtauth::DocumentShares& shares,
+			const QByteArray& ownerTenantId)
+{
+	imtauth::DocumentShares retVal;
+	for (const imtauth::IDocumentShareInfoSharedPtr& sharePtr : shares){
+		if (sharePtr.IsValid() && sharePtr->GetOwnerTenantId() == ownerTenantId){
+			retVal.append(sharePtr);
+		}
+	}
+
+	return retVal;
+}
+
+
 [[nodiscard]] static QByteArrayList UniqueIds(const QByteArrayList& ids)
 {
 	QByteArrayList retVal;
+	QSet<QByteArray> seenIds;
 	for (const QByteArray& id : ids){
-		if (!id.isEmpty() && !retVal.contains(id)){
+		if (!id.isEmpty() && !seenIds.contains(id)){
+			seenIds.insert(id);
 			retVal.append(id);
 		}
 	}
@@ -70,6 +92,42 @@ namespace imtservergql
 	return retVal;
 }
 
+
+// The commands of the collection schema are answered by their own handlers, whatever fields they ask for
+[[nodiscard]] static bool IsCollectionSchemaCommand(const QByteArray& commandId)
+{
+	static const QSet<QByteArray> commandIds = {
+		sdl::V1_0::imtbase::CGetObjectVisualStatusGqlRequest::GetCommandId(),
+		sdl::V1_0::imtbase::CGetObjectTypeIdGqlRequest::GetCommandId(),
+		sdl::V1_0::imtbase::CGetElementsCountGqlRequest::GetCommandId(),
+		sdl::V1_0::imtbase::CGetElementIdsGqlRequest::GetCommandId(),
+		sdl::V1_0::imtbase::CGetCollectionHeadersGqlRequest::GetCommandId(),
+		sdl::V1_0::imtbase::CExportObjectGqlRequest::GetCommandId(),
+		sdl::V1_0::imtbase::CGetObjectDataGqlRequest::GetCommandId(),
+		sdl::V1_0::imtbase::CGetDataMetaInfoGqlRequest::GetCommandId(),
+		sdl::V1_0::imtbase::CGetElementInfoGqlRequest::GetCommandId(),
+		sdl::V1_0::imtbase::CGetElementMetaInfoGqlRequest::GetCommandId(),
+		sdl::V1_0::imtbase::CGetDocumentAccessGqlRequest::GetCommandId(),
+		sdl::V1_0::imtbase::CGetDocumentSharesGqlRequest::GetCommandId(),
+		sdl::V1_0::imtbase::CGetDocumentShareTargetsGqlRequest::GetCommandId(),
+		sdl::V1_0::imtbase::CDuplicateElementsGqlRequest::GetCommandId(),
+		sdl::V1_0::imtbase::CRemoveElementsGqlRequest::GetCommandId(),
+		sdl::V1_0::imtbase::CRemoveElementSetGqlRequest::GetCommandId(),
+		sdl::V1_0::imtbase::CRestoreObjectsGqlRequest::GetCommandId(),
+		sdl::V1_0::imtbase::CRestoreObjectSetGqlRequest::GetCommandId(),
+		sdl::V1_0::imtbase::CSetObjectNameGqlRequest::GetCommandId(),
+		sdl::V1_0::imtbase::CSetObjectDescriptionGqlRequest::GetCommandId(),
+		sdl::V1_0::imtbase::CImportObjectGqlRequest::GetCommandId(),
+		sdl::V1_0::imtbase::CInsertNewObjectGqlRequest::GetCommandId(),
+		sdl::V1_0::imtbase::CSetObjectDataGqlRequest::GetCommandId(),
+		sdl::V1_0::imtbase::CCreateSubCollectionGqlRequest::GetCommandId(),
+		sdl::V1_0::imtbase::CShareDocumentsGqlRequest::GetCommandId(),
+		sdl::V1_0::imtbase::CRevokeDocumentSharesGqlRequest::GetCommandId(),
+		sdl::V1_0::imtbase::CTransferDocumentsGqlRequest::GetCommandId()
+	};
+
+	return commandIds.contains(commandId);
+}
 
 /**
 	Returns the storage type ID of the value stored in the \c var.
@@ -162,6 +220,38 @@ namespace imtservergql
 		return it.value();
 	}
 	return var.typeName();
+}
+
+
+/**
+	The complex filter of the request joins the one the access filters (SetAdditionalFilters) may have set before:
+	a parameters set keeps its first parameter. The restriction stays a nested expression, so the OR-logic of the
+	request cannot widen it. False when there is no such filter.
+*/
+static bool MergeIntoAccessFilter(iprm::CParamsSet& filterParams, const imtbase::CComplexCollectionFilter& requestFilter)
+{
+	imtbase::CComplexCollectionFilter* accessFilterPtr = dynamic_cast<imtbase::CComplexCollectionFilter*>(filterParams.GetEditableParameter(QByteArrayLiteral("ComplexFilter")));
+	if (accessFilterPtr == nullptr){
+		return false;
+	}
+
+	const imtbase::IComplexCollectionFilter::FilterExpression accessExpression = accessFilterPtr->GetFilterExpression();
+	const imtbase::IComplexCollectionFilter::FilterExpression& requestExpression = requestFilter.GetFilterExpression();
+
+	imtbase::CComplexCollectionFilter mergedFilter;
+	mergedFilter.CopyFrom(requestFilter);
+	if (!accessExpression.fieldFilters.isEmpty() || !accessExpression.filterExpressions.isEmpty()){
+		imtbase::IComplexCollectionFilter::FilterExpression combinedExpression;
+		combinedExpression.logicalOperation = imtbase::IComplexCollectionFilter::LO_AND;
+		combinedExpression.filterExpressions << accessExpression;
+		if (!requestExpression.fieldFilters.isEmpty() || !requestExpression.filterExpressions.isEmpty()){
+			combinedExpression.filterExpressions << requestExpression;
+		}
+
+		mergedFilter.SetFilterExpression(combinedExpression);
+	}
+
+	return accessFilterPtr->CopyFrom(mergedFilter);
 }
 
 
@@ -450,20 +540,30 @@ sdl::V1_0::imtbase::CDuplicateElementsPayload CObjectCollectionControllerCompBas
 
 	response.success = false;
 
-	// A copy is a new object: every copy is checked as an insertion before anything is copied
+	// A copy is a new object: validate each source snapshot before inserting anything.
+	QHash<QByteArray, imtbase::IObjectCollection::DataPtr> sourceObjects;
 	for (const QByteArray& elementId : elementIds){
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		if (m_objectCollectionCompPtr->GetObjectData(elementId, dataPtr) && dataPtr.IsValid() && !CheckObjectData(gqlRequest, QByteArray(), *dataPtr.GetPtr(), errorMessage)){
+		if (!sourceObjects.contains(elementId)){
+			imtbase::IObjectCollection::DataPtr dataPtr;
+			if (!m_objectCollectionCompPtr->GetObjectData(elementId, dataPtr)){
+				dataPtr = imtbase::IObjectCollection::DataPtr();
+			}
+			sourceObjects.insert(elementId, dataPtr);
+		}
+
+		const auto& dataPtr = sourceObjects.constFind(elementId).value();
+		if (dataPtr.IsValid() && !CheckObjectData(gqlRequest, QByteArray(), *dataPtr.GetPtr(), errorMessage)){
 			return response;
 		}
 	}
 
 	istd::CChangeGroup changeGroup(m_objectCollectionCompPtr.GetPtr());
 
-	int count = imtbase::narrow_cast<int>(elementIds.size());
+	const int count = imtbase::narrow_cast<int>(elementIds.size());
+	int copiedCount = 0;
 	for (const QByteArray& elementId : elementIds){
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		if (m_objectCollectionCompPtr->GetObjectData(elementId, dataPtr)){
+		const auto& dataPtr = sourceObjects.constFind(elementId).value();
+		if (dataPtr.IsValid()){
 			istd::IChangeableUniquePtr clonedObjectPtr = dataPtr->CloneMe();
 			if (clonedObjectPtr.IsValid()){
 				QString duplicateName;
@@ -479,12 +579,17 @@ sdl::V1_0::imtbase::CDuplicateElementsPayload CObjectCollectionControllerCompBas
 
 				const QByteArray duplicateId = QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
 				istd::TDelPtr<imtbase::IOperationContext> operationContextPtr(CreateInsertOperationContext(gqlRequest, duplicateId, clonedObjectPtr.GetPtr()));
-				m_objectCollectionCompPtr->InsertNewObject(typeId, duplicateName, "", clonedObjectPtr.GetPtr(), duplicateId, nullptr, nullptr, operationContextPtr.GetPtr());
+				if (!m_objectCollectionCompPtr->InsertNewObject(typeId, duplicateName, "", clonedObjectPtr.GetPtr(), duplicateId, nullptr, nullptr, operationContextPtr.GetPtr()).isEmpty()){
+					++copiedCount;
+				}
 			}
 		}
 	}
 
-	response.success = true;
+	response.success = copiedCount == count;
+	if (copiedCount != count){
+		SendWarningMessage(0, QStringLiteral("Duplicated %1 of %2 requested objects").arg(copiedCount).arg(count), "CObjectCollectionControllerCompBase");
+	}
 
 	return response;
 }
@@ -973,6 +1078,7 @@ sdl::V1_0::imtbase::CExportObjectPayload CObjectCollectionControllerCompBase::On
 	response.objectId = objectId;
 	response.fileData = data.toBase64();
 	response.fileName = fileName;
+	response.success = true;
 
 	QFile::remove(filePathTmp);
 
@@ -988,54 +1094,61 @@ sdl::V1_0::imtbase::CImportObjectPayload CObjectCollectionControllerCompBase::On
 	sdl::V1_0::imtbase::CImportObjectPayload response;
 	response.success = false;
 
-	if (!m_objectCollectionCompPtr.IsValid()){
-		Q_ASSERT_X(false, "Attribute 'ObjectCollection' was not set", "CObjectCollectionControllerCompBase");
+	const auto arguments = importObjectRequest.GetRequestedArguments();
+	if (!arguments.input){
+		errorMessage = QStringLiteral("Import parameters are missing");
+		return response;
+	}
+	const auto& input = *arguments.input;
+	if (input.preview.value_or(false) || !input.expectedPreview.value_or(QString()).isEmpty()){
+		errorMessage = QStringLiteral("This collection does not support import previews");
+		return response;
+	}
+
+	PreparedObjectImport prepared;
+	const QByteArray data = QByteArray::fromBase64(input.fileData.value_or(QByteArray()));
+	if (!PrepareObjectImport(input, data, gqlRequest, ImportIdCheck::RequireUnused, prepared, errorMessage) ||
+				!InsertPreparedObjectImport(prepared, gqlRequest, errorMessage)){
 		return sdl::V1_0::imtbase::CImportObjectPayload();
 	}
 
-	sdl::V1_0::imtbase::ImportObjectRequestArguments arguments = importObjectRequest.GetRequestedArguments();
-	QByteArray objectData;
-	if (arguments.input->fileData){
-		objectData = *arguments.input->fileData;
+	response.objectId = prepared.objectId;
+	response.success = true;
+	return response;
+}
+
+
+bool CObjectCollectionControllerCompBase::PrepareObjectImport(
+			const sdl::V1_0::imtbase::CImportObjectInput& input,
+			const QByteArray& data,
+			const imtgql::CGqlRequest& gqlRequest,
+			ImportIdCheck idCheck,
+			PreparedObjectImport& prepared,
+			QString& errorMessage) const
+{
+	if (!m_objectCollectionCompPtr.IsValid()){
+		Q_ASSERT_X(false, "Attribute 'ObjectCollection' was not set", "CObjectCollectionControllerCompBase");
+		return false;
 	}
 
-	QByteArray data = QByteArray::fromBase64(objectData);
+	const QByteArray typeId = input.typeId.value_or(QByteArray());
+	const QString mimeType = input.mimeType.value_or(QString());
 
-	QByteArray typeId;
-	if (arguments.input->typeId){
-		typeId = *arguments.input->typeId;
-	}
-
-	QString mimeType;
-	if (arguments.input->mimeType){
-		mimeType = *arguments.input->mimeType;
-	}
-
-	QString name;
-	if (arguments.input->name){
-		name = *arguments.input->name;
-	}
-
-	QString description;
-	if (arguments.input->description){
-		description = *arguments.input->description;
-	}
-
-	int index = GetMimeTypeIndex(mimeType);
+	const int index = GetMimeTypeIndex(mimeType);
 	if (index < 0){
 		errorMessage = "Mime type is invalid";
 		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
-		return sdl::V1_0::imtbase::CImportObjectPayload();
+		return false;
 	}
 	if (index >= m_importExportObjectFactCompPtr.GetCount()){
 		errorMessage = "Import/Export object factory index out of range";
 		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
-		return sdl::V1_0::imtbase::CImportObjectPayload();
+		return false;
 	}
 	if (index >= m_filePersistenceCompPtr.GetCount()){
 		errorMessage = "File persistence index out of range";
 		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
-		return sdl::V1_0::imtbase::CImportObjectPayload();
+		return false;
 	}
 
 	istd::IChangeableUniquePtr objectPersistenceInstancePtr = m_importExportObjectFactCompPtr.CreateInstance(index);
@@ -1043,7 +1156,7 @@ sdl::V1_0::imtbase::CImportObjectPayload CObjectCollectionControllerCompBase::On
 		errorMessage = QStringLiteral("Unable to import object to the collection. Error: Object instance is invalid");
 		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
 
-		return sdl::V1_0::imtbase::CImportObjectPayload();
+		return false;
 	}
 
 	imtbase::CMimeType mime;
@@ -1051,29 +1164,35 @@ sdl::V1_0::imtbase::CImportObjectPayload CObjectCollectionControllerCompBase::On
 		errorMessage = QStringLiteral("Unable to parse mime type");
 		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
 
-		return sdl::V1_0::imtbase::CImportObjectPayload();
+		return false;
 	}
 
 	QString extension = GetExtensionFromMimeType(mime);
 
 	QTemporaryDir tempDir;
+	if (!tempDir.isValid()){
+		errorMessage = QStringLiteral("A temporary file for the import could not be created");
+		return false;
+	}
 	QString filePathTmp = tempDir.path() + "/" + QUuid::createUuid().toString(QUuid::WithoutBraces) + "." + extension;
 
 	QFile file(filePathTmp);
 	if (!file.open(QIODevice::WriteOnly)){
 		SendErrorMessage(0, QStringLiteral("Unable to open file with name '%1'").arg(filePathTmp), "CObjectCollectionControllerCompBase");
-		return sdl::V1_0::imtbase::CImportObjectPayload();
+		return false;
 	}
 
-	file.write(data);
+	if (file.write(data) != data.size()){
+		errorMessage = QStringLiteral("The temporary import file could not be written");
+		return false;
+	}
 	file.close();
 
 	if (m_filePersistenceCompPtr[index]->LoadFromFile(*objectPersistenceInstancePtr.GetPtr(), filePathTmp) != ifile::IFilePersistence::OS_OK){
 		errorMessage = QStringLiteral("Unable to import object to the collection");
 		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
-		QFile::remove(filePathTmp);
 
-		return sdl::V1_0::imtbase::CImportObjectPayload();
+		return false;
 	}
 
 	QByteArray objectUuid = QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
@@ -1083,22 +1202,24 @@ sdl::V1_0::imtbase::CImportObjectPayload CObjectCollectionControllerCompBase::On
 	}
 
 	imtbase::IObjectCollection::DataPtr existingDataPtr;
-	if (m_objectCollectionCompPtr->GetObjectData(objectUuid, existingDataPtr)){
+	if (idCheck == ImportIdCheck::RequireUnused && m_objectCollectionCompPtr->GetObjectData(objectUuid, existingDataPtr)){
 		errorMessage = QStringLiteral("Unable to import object with ID: '%1' to the collection. Error: The object already exists inside the collection").arg(objectUuid);
 		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
-		QFile::remove(filePathTmp);
 
-		return sdl::V1_0::imtbase::CImportObjectPayload();
+		return false;
 	}
 
-	int typeIdIndex = GetObjectTypeIdIndex(typeId);
-	Q_ASSERT_X(typeIdIndex >= 0, "Type ID is invalid", "CObjectCollectionControllerCompBase");
+	const int typeIdIndex = GetObjectTypeIdIndex(typeId);
+	if (typeIdIndex < 0){
+		errorMessage = QStringLiteral("This object type cannot be imported to the collection");
+		return false;
+	}
 
 	istd::IChangeableUniquePtr collectionObjectInstancePtr = m_objectFactCompPtr.CreateInstance(typeIdIndex);
 	if (!collectionObjectInstancePtr.IsValid()){
 		errorMessage = QStringLiteral("Unable to import object to the collection. Error: Object instance is invalid");
 		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
-		return sdl::V1_0::imtbase::CImportObjectPayload();
+		return false;
 	}
 
 	if (!ConvertObject(*objectPersistenceInstancePtr.GetPtr(), *collectionObjectInstancePtr.GetPtr(), errorMessage)){
@@ -1107,34 +1228,44 @@ sdl::V1_0::imtbase::CImportObjectPayload CObjectCollectionControllerCompBase::On
 		}
 		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
 
-		return sdl::V1_0::imtbase::CImportObjectPayload();
+		return false;
 	}
 
 	if (!PrepareImportedObject(gqlRequest, *collectionObjectInstancePtr.GetPtr(), errorMessage)){
 		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
-		QFile::remove(filePathTmp);
-		return sdl::V1_0::imtbase::CImportObjectPayload();
+		return false;
 	}
 
 	if (!CheckObjectData(gqlRequest, QByteArray(), *collectionObjectInstancePtr.GetPtr(), errorMessage)){
-		QFile::remove(filePathTmp);
-		return sdl::V1_0::imtbase::CImportObjectPayload();
+		return false;
 	}
 
-	istd::TDelPtr<imtbase::IOperationContext> operationContextPtr(CreateInsertOperationContext(gqlRequest, objectUuid, collectionObjectInstancePtr.GetPtr()));
-	QByteArray insertRetVal = m_objectCollectionCompPtr->InsertNewObject(typeId, name, description, collectionObjectInstancePtr.GetPtr(), objectUuid, nullptr, nullptr, operationContextPtr.GetPtr());
-	if (insertRetVal.isEmpty()){
-		errorMessage = QStringLiteral("Unable to import object with ID: '%1' to the collection. Error: The object could not be inserted into the collection").arg(objectUuid);
+	prepared.objectId = objectUuid;
+	prepared.typeId = typeId;
+	prepared.name = input.name.value_or(QString());
+	prepared.description = input.description.value_or(QString());
+	prepared.objectPtr = std::move(collectionObjectInstancePtr);
+	return true;
+}
+
+
+bool CObjectCollectionControllerCompBase::InsertPreparedObjectImport(
+			const PreparedObjectImport& prepared,
+			const imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	istd::TDelPtr<imtbase::IOperationContext> operationContextPtr(
+				CreateInsertOperationContext(gqlRequest, prepared.objectId, prepared.objectPtr.GetPtr()));
+	const QByteArray insertedId = m_objectCollectionCompPtr->InsertNewObject(
+				prepared.typeId, prepared.name, prepared.description, prepared.objectPtr.GetPtr(),
+				prepared.objectId, nullptr, nullptr, operationContextPtr.GetPtr());
+	if (insertedId.isEmpty()){
+		errorMessage = QStringLiteral("Unable to import object with ID: '%1' to the collection. Error: The object could not be inserted into the collection").arg(prepared.objectId);
 		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
-		QFile::remove(filePathTmp);
-		return sdl::V1_0::imtbase::CImportObjectPayload();
+		return false;
 	}
 
-	response.objectId = objectUuid;
-	response.success = true;
-	QFile::remove(filePathTmp);
-
-	return response;
+	return true;
 }
 
 
@@ -1206,6 +1337,9 @@ sdl::V1_0::imtbase::CGetCollectionHeadersPayload CObjectCollectionControllerComp
 			headerRepresentation.id = headerInfo.headerId;
 			headerRepresentation.filterable = headerInfo.filterable;
 			headerRepresentation.sortable = headerInfo.sortable;
+			if (headerInfo.valueType == imtcol::ICollectionHeadersProvider::VT_DATE_TIME){
+				headerRepresentation.valueType = QStringLiteral("DateTime");
+			}
 
 			QString headerName = headerInfo.headerName;
 			if (m_translationManagerCompPtr.IsValid()){
@@ -1358,12 +1492,12 @@ sdl::V1_0::imtbase::CInsertNewObjectPayload CObjectCollectionControllerCompBase:
 
 	QByteArray result = m_objectCollectionCompPtr->InsertNewObject(typeId, name, description, objectPtr.GetPtr(), objectId, nullptr, nullptr, operationContextPtr.GetPtr());
 	if (result.isEmpty()){
-		errorMessage = QStringLiteral("Unable to insert new object to collection '%1'").arg(*m_collectionIdAttrPtr);
+		errorMessage = imtbase::GetWriteFailureMessage(*m_objectCollectionCompPtr, QStringLiteral("Unable to insert new object to collection '%1'").arg(*m_collectionIdAttrPtr));
 		return sdl::V1_0::imtbase::CInsertNewObjectPayload();
 	}
 
-	CreateUserActionLog(objectId, typeId, imtauth::IUserRecentAction::s_createActionTypeId, gqlRequest);
-	response.objectId = objectId;
+	CreateUserActionLog(result, typeId, imtauth::IUserRecentAction::s_createActionTypeId, gqlRequest);
+	response.objectId = result;
 
 	return response;
 }
@@ -1418,6 +1552,10 @@ sdl::V1_0::imtbase::CSetObjectDataPayload CObjectCollectionControllerCompBase::O
 		return sdl::V1_0::imtbase::CSetObjectDataPayload();
 	}
 
+	if (!AdaptObjectToStore(gqlRequest, objectId, *objectPtr.GetPtr(), errorMessage)){
+		return sdl::V1_0::imtbase::CSetObjectDataPayload();
+	}
+
 	istd::TDelPtr<imtbase::IOperationContext> operationContextPtr = nullptr;
 	if (m_operationContextControllerCompPtr.IsValid()){
 		operationContextPtr = m_operationContextControllerCompPtr->CreateOperationContext("Update", objectId, objectPtr.GetPtr());
@@ -1426,6 +1564,10 @@ sdl::V1_0::imtbase::CSetObjectDataPayload CObjectCollectionControllerCompBase::O
 	bool ok = m_objectCollectionCompPtr->SetObjectData(objectId, *objectPtr.GetPtr(), istd::IChangeable::CM_WITHOUT_REFS, operationContextPtr.GetPtr());
 	if (ok){
 		CreateUserActionLog(objectId, typeId, imtauth::IUserRecentAction::s_updateActionTypeId, gqlRequest);
+	}
+	else{
+		// Empty unless the object was changed concurrently: the client keeps its own failure message otherwise
+		errorMessage = imtbase::GetWriteFailureMessage(*m_objectCollectionCompPtr, QString());
 	}
 
 	response.success = ok;
@@ -2122,6 +2264,241 @@ sdl::V1_0::imtbase::CRevokeDocumentSharesPayload CObjectCollectionControllerComp
 	return response;
 }
 
+sdl::V1_0::imtbase::CTransferDocumentsPayload CObjectCollectionControllerCompBase::OnTransferDocuments(
+			const sdl::V1_0::imtbase::CTransferDocumentsGqlRequest& transferDocumentsRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	sdl::V1_0::imtbase::CTransferDocumentsPayload response;
+
+	if (!m_documentTenantTransferCompPtr.IsValid() || !m_spaceAccessProviderCompPtr.IsValid()){
+		errorMessage = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "Documents of the collection '%1' cannot be transferred")).arg(QString::fromUtf8(*m_collectionIdAttrPtr));
+		return response;
+	}
+
+	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
+	if (gqlContextPtr == nullptr || gqlContextPtr->GetPrincipalKind() != imtgql::IGqlContext::PK_USER || gqlContextPtr->GetUserId().isEmpty()){
+		errorMessage = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "Only a user can transfer documents"));
+		return response;
+	}
+
+	const QByteArray userId = gqlContextPtr->GetUserId();
+	const bool isSuperuser = imtauthgql::IsSuperuserRequest(gqlRequest);
+	const bool hasRequestPermissionBoundary = gqlContextPtr->HasPermissionBoundary();
+
+	sdl::V1_0::imtbase::TransferDocumentsRequestArguments arguments = transferDocumentsRequest.GetRequestedArguments();
+	QByteArrayList objectIds;
+	if (arguments.input->objectIds){
+		objectIds = UniqueIds(arguments.input->objectIds->ToList());
+	}
+
+	const QByteArray targetTenantId = arguments.input->targetTenantId.value_or(QByteArray());
+	imtbase::TenantType targetTenantType = imtbase::TT_ORGANIZATION;
+	if (objectIds.isEmpty() || targetTenantId.isEmpty() || !imtbase::TenantTypeFromString(arguments.input->targetTenantType.value_or(QString()), targetTenantType)){
+		errorMessage = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "Documents and the target space are required"));
+		return response;
+	}
+
+	const bool isDryRun = arguments.input->dryRun.value_or(false);
+
+	// The documents leave the space of the session; the superuser moves the documents of any space
+	imtbase::TenantType sourceTenantType = imtbase::TT_ORGANIZATION;
+	const QByteArray sourceTenantId = imtgql::GetDataTenantId(*gqlContextPtr, sourceTenantType);
+	imtauthgql::ISpaceAccessProvider::SpaceAccess sourceAccess;
+	bool hasSourceAccess = false;
+	if (sourceTenantType == imtbase::TT_ORGANIZATION && (!isSuperuser || hasRequestPermissionBoundary)){
+		if (!m_spaceAccessProviderCompPtr->GetSpaceAccess(gqlRequest, sourceTenantId, sourceTenantType, sourceAccess)){
+			errorMessage = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The access to the organization could not be read. Try again."));
+			return response;
+		}
+		hasSourceAccess = true;
+		if (!sourceAccess.hasAccess){
+			errorMessage = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The user may not transfer documents of the organization"));
+			response.errorMessage = errorMessage;
+			return response;
+		}
+		AddImpliedSpacePermissions(gqlRequest, sourceTenantType, sourceAccess);
+		const bool sourceIsBounded = hasRequestPermissionBoundary || sourceAccess.hasPermissionBoundary;
+		if ((!isSuperuser || sourceIsBounded) && !HoldsSpacePermissions(gqlRequest, sourceAccess, {imtauthgql::s_transferDocumentsPermission}, true)){
+			errorMessage = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The user may not transfer documents of the organization"));
+			response.errorMessage = errorMessage;
+			return response;
+		}
+	}
+
+	imtauthgql::ISpaceAccessProvider::SpaceAccess targetAccess;
+	if (!m_spaceAccessProviderCompPtr->GetSpaceAccess(gqlRequest, targetTenantId, targetTenantType, targetAccess)){
+		errorMessage = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The access to the target space could not be read. Try again."));
+		return response;
+	}
+
+	if (!targetAccess.hasAccess){
+		errorMessage = TranslateTransferText(gqlRequest, targetAccess.errorMessage.isEmpty() ? QByteArrayLiteral("The user has no access to the target space") : targetAccess.errorMessage.toUtf8());
+		response.errorMessage = errorMessage;
+		return response;
+	}
+
+	// An unbounded superuser needs no source-space reload; otherwise the source check is scoped too.
+	if (sourceTenantType == imtbase::TT_ORGANIZATION && !hasSourceAccess && targetAccess.hasPermissionBoundary){
+		if (!m_spaceAccessProviderCompPtr->GetSpaceAccess(gqlRequest, sourceTenantId, sourceTenantType, sourceAccess)){
+			errorMessage = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The access to the organization could not be read. Try again."));
+			return response;
+		}
+		hasSourceAccess = true;
+		if (!sourceAccess.hasAccess){
+			errorMessage = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The user may not transfer documents of the organization"));
+			response.errorMessage = errorMessage;
+			return response;
+		}
+	}
+
+	if (hasSourceAccess && sourceAccess.hasPermissionBoundary){
+		if (!targetAccess.hasPermissionBoundary){
+			targetAccess.permissionBoundary = sourceAccess.permissionBoundary;
+		}
+		else{
+			const QSet<QByteArray> sourceBoundary(sourceAccess.permissionBoundary.cbegin(), sourceAccess.permissionBoundary.cend());
+			targetAccess.permissionBoundary.removeIf([&sourceBoundary](const QByteArray& permission){ return !sourceBoundary.contains(permission); });
+		}
+		targetAccess.hasPermissionBoundary = true;
+	}
+	if (hasSourceAccess && targetAccess.hasPermissionBoundary){
+		if (!sourceAccess.hasPermissionBoundary){
+			sourceAccess.permissionBoundary = targetAccess.permissionBoundary;
+		}
+		else{
+			const QSet<QByteArray> targetBoundary(targetAccess.permissionBoundary.cbegin(), targetAccess.permissionBoundary.cend());
+			sourceAccess.permissionBoundary.removeIf([&targetBoundary](const QByteArray& permission){ return !targetBoundary.contains(permission); });
+		}
+		sourceAccess.hasPermissionBoundary = true;
+	}
+
+	const bool hasTokenBoundary = hasRequestPermissionBoundary || targetAccess.hasPermissionBoundary || (hasSourceAccess && sourceAccess.hasPermissionBoundary);
+	if (hasSourceAccess){
+		AddImpliedSpacePermissions(gqlRequest, sourceTenantType, sourceAccess);
+		const bool sourceIsBounded = hasRequestPermissionBoundary || sourceAccess.hasPermissionBoundary || targetAccess.hasPermissionBoundary;
+		if ((!isSuperuser || sourceIsBounded) && !HoldsSpacePermissions(gqlRequest, sourceAccess, {imtauthgql::s_transferDocumentsPermission}, true)){
+			errorMessage = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The user may not transfer documents of the organization"));
+			response.errorMessage = errorMessage;
+			return response;
+		}
+	}
+
+	// As for any request: what the held permissions imply counts, here within the bound of the target space
+	AddImpliedSpacePermissions(gqlRequest, targetTenantType, targetAccess);
+	const bool mayBypassPermissions = isSuperuser && !hasTokenBoundary;
+
+	const QByteArrayList insertPermissions = m_commandPermissionsCompPtr.IsValid()
+				? m_commandPermissionsCompPtr->GetCommandPermissions(QByteArrayLiteral("InsertNewObject"))
+				: QByteArrayList();
+	if (!mayBypassPermissions && !HoldsSpacePermissions(gqlRequest, targetAccess, insertPermissions, targetTenantType == imtbase::TT_ORGANIZATION)){
+		errorMessage = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The user may not create documents of this kind in the target space"));
+		response.errorMessage = errorMessage;
+		return response;
+	}
+
+	imtauth::IDocumentTenantTransfer::DocumentOwners owners;
+	if (!m_documentTenantTransferCompPtr->GetDocumentOwners(objectIds, owners)){
+		errorMessage = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The owners of the documents could not be read. Try again."));
+		return response;
+	}
+
+	// The superuser gives a document without a space the target space
+	QSet<QByteArray> unboundIds;
+	if (mayBypassPermissions){
+		QByteArrayList ownerlessIds;
+		for (const QByteArray& objectId : std::as_const(objectIds)){
+			if (!owners.contains(objectId)){
+				ownerlessIds.append(objectId);
+			}
+		}
+
+		QByteArrayList readUnboundIds;
+		if (!m_documentTenantTransferCompPtr->GetUnboundDocuments(ownerlessIds, readUnboundIds)){
+			errorMessage = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The owners of the documents could not be read. Try again."));
+			return response;
+		}
+
+		unboundIds = QSet<QByteArray>(readUnboundIds.cbegin(), readUnboundIds.cend());
+	}
+
+	QList<sdl::V1_0::imtbase::CDocumentTransferItem> items;
+	QHash<QByteArray, imtauth::DocumentShares> sharesByObject;
+	for (const QByteArray& objectId : std::as_const(objectIds)){
+		sdl::V1_0::imtbase::CDocumentTransferItem item;
+		item.objectId = objectId;
+		item.status = QStringLiteral("Skipped");
+
+		const imtauth::IDocumentTenantTransfer::DocumentOwner owner = owners.value(objectId);
+		const bool isInSource = owners.contains(objectId) && owner.tenantId == sourceTenantId && owner.tenantType == sourceTenantType;
+		// A document of another space is not told apart from a missing one
+		if (!mayBypassPermissions && !isInSource){
+			item.reason = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The document is not in this space: it was moved or removed"));
+			items.append(item);
+			continue;
+		}
+
+		if (!owners.contains(objectId)){
+			if (!unboundIds.contains(objectId)){
+				item.reason = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The document belongs to more than one space"));
+				items.append(item);
+				continue;
+			}
+
+			// An ID without a binding may be of no document at all
+			if (m_objectCollectionCompPtr->GetObjectTypeId(objectId).isEmpty()){
+				item.reason = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The document is not in this space: it was moved or removed"));
+				items.append(item);
+				continue;
+			}
+		}
+
+		item.name = m_objectCollectionCompPtr->GetElementInfo(objectId, imtbase::ICollectionInfo::EIT_NAME).toString();
+
+		QString reason;
+		if (!mayBypassPermissions && owner.createdByUserId != userId){
+			item.reason = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "Only the author can transfer the document"));
+		}
+		else if (owner.tenantId == targetTenantId && owner.tenantType == targetTenantType){
+			item.reason = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The document is already in the target space"));
+		}
+		else if (!CheckDocumentTransfer(gqlRequest, objectId, targetTenantId, targetTenantType, reason)){
+			item.reason = reason;
+		}
+		else{
+			// Shares that could not be read could not be revoked either
+			bool areSharesRead = true;
+			if (m_documentShareManagerCompPtr.IsValid()){
+				const imtauth::DocumentShares shares = m_documentShareManagerCompPtr->GetDocumentShares(objectId, &areSharesRead);
+				sharesByObject.insert(objectId, SelectSharesByOwner(shares, owner.tenantId));
+			}
+
+			if (areSharesRead){
+				item.status = QStringLiteral("Ready");
+				item.sharesCount = imtbase::narrow_cast<int>(sharesByObject.value(objectId).size());
+			}
+			else{
+				sharesByObject.remove(objectId);
+				item.reason = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The shares of the document could not be read. Try again."));
+			}
+		}
+
+		items.append(item);
+	}
+
+	if (!isDryRun){
+		TransferReadyDocuments(gqlRequest, owners, sharesByObject, targetTenantId, targetTenantType, items);
+	}
+
+	response.items.Emplace();
+	for (const sdl::V1_0::imtbase::CDocumentTransferItem& item : std::as_const(items)){
+		response.items->push_back(item);
+	}
+
+	return response;
+}
+
+
 
 // reimplemented (imtservergql::CGqlRepresentationDataControllerComp)
 
@@ -2255,6 +2632,10 @@ bool CObjectCollectionControllerCompBase::GetOperationFromRequest(
 			QString& /*errorMessage*/,
 			int& operationType) const
 {
+	if (IsCollectionSchemaCommand(gqlRequest.GetCommandId())){
+		return true;
+	}
+
 	const imtgql::CGqlFieldObject& fields = gqlRequest.GetFields();
 
 	const QByteArrayList ids = fields.GetFieldIds();
@@ -2442,7 +2823,7 @@ QJsonObject CObjectCollectionControllerCompBase::InsertObject(
 
 	QByteArray newObjectId = m_objectCollectionCompPtr->InsertNewObject(typeId, name, description, newObjectPtr.GetPtr(), objectId, nullptr, nullptr, operationContextPtr.GetPtr());
 	if (newObjectId.isEmpty()){
-		errorMessage = QStringLiteral("Error when creating a new object. Object-ID: '%1'.").arg(objectId);
+		errorMessage = imtbase::GetWriteFailureMessage(*m_objectCollectionCompPtr, QStringLiteral("Error when creating a new object. Object-ID: '%1'.").arg(objectId));
 		SendErrorMessage(0, errorMessage, "Object collection controller");
 
 		return QJsonObject();
@@ -2523,7 +2904,7 @@ QJsonObject CObjectCollectionControllerCompBase::UpdateObject(
 	}
 
 	if (!m_objectCollectionCompPtr->SetObjectData(objectId, *savedObjectPtr.GetPtr(), istd::IChangeable::CM_WITHOUT_REFS, operationContextPtr.GetPtr())){
-		errorMessage = QStringLiteral("Can not update object: '%1'").arg(objectId);
+		errorMessage = imtbase::GetWriteFailureMessage(*m_objectCollectionCompPtr, QStringLiteral("Can not update object: '%1'").arg(objectId));
 		SendErrorMessage(0, errorMessage, "Object collection controller");
 
 		return QJsonObject();
@@ -2682,23 +3063,35 @@ QJsonObject CObjectCollectionControllerCompBase::GetObjectListFromRequest(
 	int count = -1;
 
 	const imtgql::CGqlParamObject* viewParamsPtr = nullptr;
+	const imtgql::CGqlParamObject* selectionParamsPtr = nullptr;
 	const imtgql::CGqlParamObject* inputParamsPtr = gqlRequest.GetParamObject("input");
 	if (inputParamsPtr != nullptr){
 		viewParamsPtr = inputParamsPtr->GetParamArgumentObjectPtr("viewParams");
+		selectionParamsPtr = inputParamsPtr->GetParamArgumentObjectPtr("selectionParams");
 	}
 
+	// The access filters are set without view parameters too: else a list without them shows the objects of all organizations
 	if (viewParamsPtr != nullptr){
 		offset = viewParamsPtr->GetParamArgumentValue("offset").toInt();
 		count = viewParamsPtr->GetParamArgumentValue("count").toInt();
 
 		PrepareFilters(gqlRequest, *viewParamsPtr, filterParams);
 	}
-	else if (inputParamsPtr->ContainsParam("selectionParams")){
-		const imtgql::CGqlParamObject* selectionParamsPtr = inputParamsPtr->GetParamArgumentObjectPtr("selectionParams");
-		if (selectionParamsPtr != nullptr){
+	else{
+		// The offset and the count are arguments of the input, with or without the selection parameters
+		if (inputParamsPtr != nullptr && inputParamsPtr->ContainsParam("offset")){
 			offset = inputParamsPtr->GetParamArgumentValue("offset").toInt();
+		}
+
+		if (inputParamsPtr != nullptr && inputParamsPtr->ContainsParam("count")){
 			count = inputParamsPtr->GetParamArgumentValue("count").toInt();
+		}
+
+		if (selectionParamsPtr != nullptr){
 			PrepareFilters(gqlRequest, *selectionParamsPtr, filterParams);
+		}
+		else{
+			PrepareFilters(gqlRequest, imtgql::CGqlParamObject(), filterParams);
 		}
 	}
 
@@ -2780,14 +3173,15 @@ QJsonObject CObjectCollectionControllerCompBase::GetElementsCount(const imtgql::
 
 	iprm::CParamsSet filterParams;
 	const imtgql::CGqlParamObject* viewParamsPtr = inputParamsPtr->GetParamArgumentObjectPtr("viewParams");
+	const imtgql::CGqlParamObject* selectionParamsPtr = inputParamsPtr->GetParamArgumentObjectPtr("selectionParams");
 	if (viewParamsPtr != nullptr){
 		PrepareFilters(gqlRequest, *viewParamsPtr, filterParams);
 	}
-	else if (inputParamsPtr->ContainsParam("selectionParams")){
-		const imtgql::CGqlParamObject* selectionParamsPtr = inputParamsPtr->GetParamArgumentObjectPtr("selectionParams");
-		if (selectionParamsPtr != nullptr){
-			PrepareFilters(gqlRequest, *selectionParamsPtr, filterParams);
-		}
+	else if (selectionParamsPtr != nullptr){
+		PrepareFilters(gqlRequest, *selectionParamsPtr, filterParams);
+	}
+	else{
+		PrepareFilters(gqlRequest, imtgql::CGqlParamObject(), filterParams);
 	}
 
 	int elementsCount = m_objectCollectionCompPtr->GetElementsCount(&filterParams);
@@ -3315,12 +3709,12 @@ bool CObjectCollectionControllerCompBase::SetupGqlItem(
 			idoc::MetaInfoPtr elementMetaInfo = m_objectCollectionCompPtr->GetElementMetaInfo(collectionId);
 			if (elementMetaInfo.IsValid()){
 				if (informationId == QByteArrayLiteral("added")){
-					elementInformation = elementMetaInfo->GetMetaInfo(imtbase::IObjectCollection::MIT_INSERTION_TIME)
-					.toDateTime().toString("dd.MM.yyyy hh:mm:ss");
+					elementInformation = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(
+							imtcol::CCollectionRepresentationConverter::FromStoredTime(elementMetaInfo->GetMetaInfo(imtbase::IObjectCollection::MIT_INSERTION_TIME).toDateTime()));
 				}
 				else if (informationId == QByteArrayLiteral("lastModified")){
-					elementInformation = elementMetaInfo->GetMetaInfo(imtbase::IObjectCollection::MIT_LAST_OPERATION_TIME)
-					.toDateTime().toString("dd.MM.yyyy hh:mm:ss");
+					elementInformation = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(
+							imtcol::CCollectionRepresentationConverter::FromStoredTime(elementMetaInfo->GetMetaInfo(imtbase::IObjectCollection::MIT_LAST_OPERATION_TIME).toDateTime()));
 				}
 			}
 		}
@@ -3376,12 +3770,12 @@ bool CObjectCollectionControllerCompBase::SetupGqlItem(
 		else{
 			if (elementMetaInfo.IsValid()){
 				if (informationId == QByteArrayLiteral("added")){
-					elementInformation = elementMetaInfo->GetMetaInfo(imtbase::IObjectCollection::MIT_INSERTION_TIME)
-					.toDateTime().toString("dd.MM.yyyy hh:mm:ss");
+					elementInformation = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(
+							imtcol::CCollectionRepresentationConverter::FromStoredTime(elementMetaInfo->GetMetaInfo(imtbase::IObjectCollection::MIT_INSERTION_TIME).toDateTime()));
 				}
 				else if (informationId == QByteArrayLiteral("lastModified")){
-					elementInformation = elementMetaInfo->GetMetaInfo(imtbase::IObjectCollection::MIT_LAST_OPERATION_TIME)
-					.toDateTime().toString("dd.MM.yyyy hh:mm:ss");
+					elementInformation = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(
+							imtcol::CCollectionRepresentationConverter::FromStoredTime(elementMetaInfo->GetMetaInfo(imtbase::IObjectCollection::MIT_LAST_OPERATION_TIME).toDateTime()));
 				}
 			}
 		}
@@ -3539,7 +3933,9 @@ void CObjectCollectionControllerCompBase::PrepareFilters(
 				ReplaceComplexFilterFields(*complexFilterPtr);
 				SetAdditionalFilters(gqlRequest, *complexFilterPtr);
 
-				filterParams.SetEditableParameter("ComplexFilter", complexFilterPtr.PopPtr(), true);
+				if (!MergeIntoAccessFilter(filterParams, *complexFilterPtr)){
+					filterParams.SetEditableParameter("ComplexFilter", complexFilterPtr.PopPtr(), true);
+				}
 			}
 			else{
 				SendErrorMessage(0, QStringLiteral("Unable to create collection filter from SDL representation"));
@@ -4204,6 +4600,16 @@ bool CObjectCollectionControllerCompBase::CheckObjectData(
 }
 
 
+bool CObjectCollectionControllerCompBase::AdaptObjectToStore(
+			const imtgql::CGqlRequest& /*gqlRequest*/,
+			const QByteArray& /*objectId*/,
+			istd::IChangeable& /*object*/,
+			QString& /*errorMessage*/) const
+{
+	return true;
+}
+
+
 bool CObjectCollectionControllerCompBase::CheckObjectAccess(
 			const imtgql::CGqlRequest& gqlRequest,
 			const QByteArrayList& objectIds,
@@ -4271,6 +4677,229 @@ bool CObjectCollectionControllerCompBase::CheckObjectAccessInScope(
 
 	return AreObjectsInSharingScope(*m_objectCollectionCompPtr, *tenantFilterPtr, objectIds, sharingScope, accessLevel);
 }
+
+bool CObjectCollectionControllerCompBase::CheckDocumentTransfer(
+			const imtgql::CGqlRequest& /*gqlRequest*/,
+			const QByteArray& /*objectId*/,
+			const QByteArray& /*targetTenantId*/,
+			imtbase::TenantType /*targetTenantType*/,
+			QString& /*reason*/) const
+{
+	return true;
+}
+
+
+QString CObjectCollectionControllerCompBase::TranslateTransferText(const imtgql::CGqlRequest& gqlRequest, const QByteArray& text) const
+{
+	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
+	const QByteArray languageId = gqlContextPtr != nullptr ? gqlContextPtr->GetLanguageId() : QByteArray();
+	if (!m_translationManagerCompPtr.IsValid() || languageId.isEmpty()){
+		return QString::fromUtf8(text);
+	}
+
+	return iqt::GetTranslation(m_translationManagerCompPtr.GetPtr(), text, languageId, QByteArrayLiteral("CObjectCollectionControllerCompBase"));
+}
+
+
+bool CObjectCollectionControllerCompBase::HoldsSpacePermissions(
+			const imtgql::CGqlRequest& gqlRequest,
+			const imtauthgql::ISpaceAccessProvider::SpaceAccess& access,
+			const QByteArrayList& declaredPermissions,
+			bool isOrganization) const
+{
+	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
+	const bool hasRequestBoundary = gqlContextPtr != nullptr && gqlContextPtr->HasPermissionBoundary();
+	if (declaredPermissions.isEmpty()){
+		return !hasRequestBoundary && !access.hasPermissionBoundary;
+	}
+
+	const QByteArrayList applicablePermissions = imtauth::SelectApplicablePermissions(declaredPermissions, isOrganization);
+	if (applicablePermissions.isEmpty()){
+		return false;
+	}
+
+	const QByteArrayList heldPermissions = imtauthgql::CollectBoundedHeldPermissions(access, applicablePermissions, gqlContextPtr);
+
+	if (m_checkPermissionCompPtr.IsValid()){
+		return m_checkPermissionCompPtr->CheckPermission(heldPermissions, applicablePermissions);
+	}
+
+	for (const QByteArray& permission : applicablePermissions){
+		if (imtauth::HasPermission(heldPermissions, permission)){
+			return true;
+		}
+	}
+
+	return false;
+}
+
+
+void CObjectCollectionControllerCompBase::AddImpliedSpacePermissions(
+			const imtgql::CGqlRequest& gqlRequest,
+			imtbase::TenantType tenantType,
+			imtauthgql::ISpaceAccessProvider::SpaceAccess& access) const
+{
+	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
+	imtlic::IProductInfo* productInfoPtr = gqlContextPtr != nullptr ? gqlContextPtr->GetProductInfo() : nullptr;
+
+	QByteArrayList permissions = access.permissions;
+	if (productInfoPtr != nullptr){
+		permissions += imtlic::CollectImpliedPermissions(*productInfoPtr, access.permissions);
+	}
+
+	// Apply the target space's scope and both request boundaries after expanding permissions.
+	if (tenantType == imtbase::TT_ORGANIZATION){
+		permissions.removeIf([&access](const QByteArray& permission){
+			return !imtauth::HasPermission(access.tenantPermissions, permission, false);
+		});
+	}
+
+	if (gqlContextPtr != nullptr && gqlContextPtr->HasPermissionBoundary()){
+		const QByteArrayList requestBoundary = gqlContextPtr->GetPermissionBoundary();
+		const QSet<QByteArray> boundary(requestBoundary.cbegin(), requestBoundary.cend());
+		permissions.removeIf([&boundary](const QByteArray& permission){ return !boundary.contains(permission); });
+	}
+	if (access.hasPermissionBoundary){
+		const QSet<QByteArray> boundary(access.permissionBoundary.cbegin(), access.permissionBoundary.cend());
+		permissions.removeIf([&boundary](const QByteArray& permission){ return !boundary.contains(permission); });
+	}
+
+	QByteArrayList uniquePermissions;
+	for (const QByteArray& permission : std::as_const(permissions)){
+		if (!uniquePermissions.contains(permission)){
+			uniquePermissions.append(permission);
+		}
+	}
+	access.permissions = uniquePermissions;
+}
+
+
+void CObjectCollectionControllerCompBase::TransferReadyDocuments(
+			const imtgql::CGqlRequest& gqlRequest,
+			const imtauth::IDocumentTenantTransfer::DocumentOwners& owners,
+			const QHash<QByteArray, imtauth::DocumentShares>& sharesByObject,
+			const QByteArray& targetTenantId,
+			imtbase::TenantType targetTenantType,
+			QList<sdl::V1_0::imtbase::CDocumentTransferItem>& items) const
+{
+	// The shares are made by the owner the document leaves: they go first, so that no partner keeps a document of another space
+	QMap<QPair<QByteArray, int>, QByteArrayList> idsBySource;
+	for (sdl::V1_0::imtbase::CDocumentTransferItem& item : items){
+		if (item.status.value_or(QString()) != QStringLiteral("Ready")){
+			continue;
+		}
+
+		const QByteArray objectId = item.objectId.value_or(QByteArray());
+		if (!RevokeTransferredShares(gqlRequest, sharesByObject.value(objectId))){
+			item.status = QStringLiteral("Failed");
+			item.reason = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The shares of the document could not be revoked"));
+			continue;
+		}
+
+		// A document without a space is under an empty source
+		const imtauth::IDocumentTenantTransfer::DocumentOwner owner = owners.value(objectId);
+		idsBySource[qMakePair(owner.tenantId, int(owner.tenantType))].append(objectId);
+	}
+
+	QByteArrayList movedIds;
+	QSet<QByteArray> failedIds;
+	for (auto it = idsBySource.cbegin(); it != idsBySource.cend(); ++it){
+		istd::TDelPtr<imtbase::IOperationContext> operationContextPtr;
+		if (m_operationContextControllerCompPtr.IsValid()){
+			operationContextPtr.SetPtr(m_operationContextControllerCompPtr->CreateOperationContext("Transfer", it.value().join(';')));
+		}
+		else{
+			operationContextPtr.SetPtr(CreateRequestOperationContext(gqlRequest));
+		}
+
+		// Only the documents still in the source move; the owners read again tell which did
+		const bool isDone = it.key().first.isEmpty()
+					? m_documentTenantTransferCompPtr->BindDocuments(
+								it.value(),
+								targetTenantId,
+								targetTenantType,
+								operationContextPtr.GetPtr())
+					: m_documentTenantTransferCompPtr->TransferDocuments(
+								it.value(),
+								it.key().first,
+								imtbase::TenantType(it.key().second),
+								targetTenantId,
+								targetTenantType,
+								operationContextPtr.GetPtr());
+		if (isDone){
+			movedIds += it.value();
+		}
+		else{
+			for (const QByteArray& objectId : it.value()){
+				failedIds.insert(objectId);
+			}
+		}
+	}
+
+	imtauth::IDocumentTenantTransfer::DocumentOwners newOwners;
+	const bool areOwnersRead = movedIds.isEmpty() || m_documentTenantTransferCompPtr->GetDocumentOwners(movedIds, newOwners);
+	const QSet<QByteArray> movedIdSet(movedIds.cbegin(), movedIds.cend());
+
+	for (sdl::V1_0::imtbase::CDocumentTransferItem& item : items){
+		const QByteArray objectId = item.objectId.value_or(QByteArray());
+		if (failedIds.contains(objectId)){
+			item.status = QStringLiteral("Failed");
+			item.reason = TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The document could not be moved, e.g. the target space has one with the same key"));
+			continue;
+		}
+
+		if (!movedIdSet.contains(objectId)){
+			continue;
+		}
+
+		const imtauth::IDocumentTenantTransfer::DocumentOwner newOwner = newOwners.value(objectId);
+		if (areOwnersRead && newOwner.tenantId == targetTenantId && newOwner.tenantType == targetTenantType){
+			item.status = QStringLiteral("Done");
+
+			// A share made while the document was moving is revoked as well; one left behind gives no access, its owner no longer holds the document
+			if (m_documentShareManagerCompPtr.IsValid()){
+				bool areSharesRead = true;
+				const imtauth::DocumentShares shares = m_documentShareManagerCompPtr->GetDocumentShares(objectId, &areSharesRead);
+				const imtauth::DocumentShares lateShares = SelectSharesByOwner(shares, owners.value(objectId).tenantId);
+				if (!areSharesRead || !RevokeTransferredShares(gqlRequest, lateShares)){
+					SendErrorMessage(0, QStringLiteral("The shares of the moved document '%1' could not be cleaned up").arg(QString::fromUtf8(objectId)), "CObjectCollectionControllerCompBase");
+				}
+			}
+
+			CreateUserActionLog(objectId, QByteArray(), imtauth::IUserRecentAction::s_updateActionTypeId, gqlRequest);
+		}
+		else{
+			item.status = QStringLiteral("Failed");
+			item.reason = areOwnersRead
+						? TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The document was changed meanwhile"))
+						: TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "The result of the transfer could not be read"));
+		}
+	}
+}
+
+
+bool CObjectCollectionControllerCompBase::RevokeTransferredShares(const imtgql::CGqlRequest& gqlRequest, const imtauth::DocumentShares& shares) const
+{
+	if (shares.isEmpty() || !m_documentShareManagerCompPtr.IsValid()){
+		return true;
+	}
+
+	QByteArrayList shareIds;
+	for (const imtauth::IDocumentShareInfoSharedPtr& sharePtr : shares){
+		if (sharePtr.IsValid()){
+			shareIds.append(sharePtr->GetShareId());
+		}
+	}
+
+	if (!m_documentShareManagerCompPtr->RemoveShares(shareIds)){
+		return false;
+	}
+
+	RecordShareEvents(m_contractDocumentJournalCompPtr.GetPtr(), gqlRequest, imtauth::IContractEventInfo::ET_DOCUMENT_SHARES_REVOKED, shares, false);
+
+	return true;
+}
+
 
 
 bool CObjectCollectionControllerCompBase::CreateUserActionLog(
@@ -4345,6 +4974,11 @@ bool CObjectCollectionControllerCompBase::CreateUserActionLog(
 		if (userInfoPtr != nullptr){
 			userInfo.id = userInfoPtr->GetObjectUuid();
 			userInfo.name = userInfoPtr->GetName();
+			if (gqlContextPtr->GetPrincipalKind() == imtgql::IGqlContext::PK_USER){
+				imtbase::TenantType tenantType = imtbase::TT_ORGANIZATION;
+				const QByteArray tenantId = imtgql::GetDataTenantId(*gqlContextPtr, tenantType);
+				userInfo.scope = imtauth::IUserRecentAction::MakeScope(gqlContextPtr->GetProductId(), tenantType, tenantId);
+			}
 		}
 	}
 

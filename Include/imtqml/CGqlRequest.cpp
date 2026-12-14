@@ -79,6 +79,8 @@ void CGqlRequest::replyFinished()
 {
 	QNetworkReply* reply = dynamic_cast<QNetworkReply*>(sender());
 	if(reply){
+		// Concurrent replies can have the same outcome. Each must notify the sender.
+		SetState("Loading");
 		int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
 		if (statusCode == 401){
 			SetState("Unauthorized");
@@ -93,10 +95,6 @@ void CGqlRequest::replyFinished()
 				SetState("Error");
 			}
 			else{
-				if (m_state == "Ready"){
-					SetState("Loading");
-				}
-
 				SetState("Ready");
 			}
 		}

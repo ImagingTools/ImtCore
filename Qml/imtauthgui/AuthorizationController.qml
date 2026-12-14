@@ -36,6 +36,14 @@ QtObject {
 	signal loggedOut();
 	signal tenantSelected(string tenantId);
 	signal tenantSelectionFailed(string error);
+	// Allows document views that do not register a global service to veto an implicit switch.
+	signal checkImplicitTenantSwitch(var request);
+
+	function canSwitchTenantImplicitly(hasUnsavedDocuments){
+		var request = {"blocked": hasUnsavedDocuments === true}
+		root.checkImplicitTenantSwitch(request)
+		return !request.blocked
+	}
 	signal changePasswordSuccessfully();
 	signal changePasswordFailed(string message, var violatedRules);
 	signal registerSuccessfully();
@@ -93,6 +101,10 @@ QtObject {
 	property bool __hasPendingTenantSwitch: false
 	// An inactive organization cannot be selected; it is activated outside of any organization first.
 	property string __activationTenantId: ""
+	// Asks after an interactive sign-in which organization to enter: chooseOrganization(userId), answered by enterOrganization
+	property var organizationChooser: null
+	// The organization chosen at sign-in is being entered: the application is shown once it is
+	property bool __loginOrganizationPending: false
 
 	property bool __refreshInProgress: false
 	property int __sessionGeneration: 0
@@ -306,6 +318,9 @@ QtObject {
 				root.tenantInvitationRejected(tenantId, membershipId)
 			} else if (notificationType === "OwnershipTransferred" || notificationType === 3) {
 				root.tenantOwnershipTransferred(tenantId)
+				if (tenantId !== "" && tenantId === root.currentTenantId){
+					root.__onAccessChanged(true)
+				}
 			} else if (notificationType === "MembershipRoleChanged" || notificationType === 4) {
 				root.tenantMembershipRoleChanged(tenantId, userId, role)
 			} else if (notificationType === "MembershipRemoved" || notificationType === 5) {
@@ -737,6 +752,8 @@ QtObject {
 	// cannot distinguish two sessions of the same account.
 	function __sharedRefreshToken() {
 		let local = root.userTokenProvider.refreshToken
+		if (Qt.platform.os === "web" && !root.rememberMe)
+			return local
 		let localAccess = root.getAccessToken()
 		let browserToken = String(root.storage.value("refreshToken", ""))
 		let browserAccess = String(root.storage.value("accessToken", ""))
@@ -941,8 +958,8 @@ QtObject {
 			// would risk clobbering an active session.
 			if (status === "EXISTS" && !root.isLoggedIn()){
 				if (Qt.platform.os === "web"){
-					// Check storage for existing session tokens
-					let token = root.storage.value("accessToken", "");
+					// An opted-out login must not be restored from persisted session data.
+					let token = root.rememberMe ? root.storage.value("accessToken", "") : "";
 					if (token && token !== ""){
 						root.readDataFromStorage()
 						root.setAccessToken(root.getAccessToken())
@@ -978,8 +995,11 @@ QtObject {
 			let claims = root.__readTokenClaims(accessToken)
 			root.currentTenantId = claims && claims.tenantId ? claims.tenantId : ""
 			root.currentTenantName = ""
-			if (!root.rememberMe)
+			if (!root.rememberMe) {
 				root.clearRefreshToken()
+				if (Qt.platform.os === "web")
+					root.removeDataFromStorage()
+			}
 			root.saveRefreshTokenIfRememberMe();
 
 			if (isTokenGlobal){
@@ -988,7 +1008,7 @@ QtObject {
 			}
 
 			root.refreshPermissions(function(){
-				root.loggedIn();
+				root.__startSession();
 			});
 
 			if (passwordExpiresInDays > 0){
@@ -1041,11 +1061,13 @@ QtObject {
 		}
 
 		root.currentTenantName = tenantName;
-		if (Qt.platform.os === "web" && root.__checkSharedSession())
+		if (Qt.platform.os === "web" && root.__browserSessionStored && root.__checkSharedSession())
 			storage.setValue("tenantName", tenantName);
 	}
 
 	function saveDataToStorage(){
+		if (!root.rememberMe)
+			return
 		root.__browserSessionStored = true
 		storage.setValue("accessToken", userTokenProvider.accessToken);
 		storage.setValue("refreshToken", userTokenProvider.refreshToken);
@@ -1175,8 +1197,63 @@ QtObject {
 		root.__hasPendingTenantSwitch = false
 		root.__pendingTenantId = ""
 		root.__activationTenantId = ""
+		root.__loginOrganizationPending = false
 		root.__recentRetries = []
 		root.__dropPendingRequests()
+	}
+
+	// After an interactive sign-in the user chooses the organization to work in; a restored session keeps its own
+	function __startSession() {
+		if (root.tenantsEnabled && root.currentTenantId === "" && root.organizationChooser) {
+			root.organizationChooser.chooseOrganization(root.userTokenProvider.userId)
+			return
+		}
+
+		root.loggedIn()
+	}
+
+	// tenantId: the organization chosen at sign-in, empty for the personal space
+	function enterOrganization(tenantId) {
+		// Signed out while the choice was open
+		if (root.userTokenProvider.accessToken === "")
+			return
+
+		if (!tenantId || tenantId === root.currentTenantId) {
+			root.loggedIn()
+			return
+		}
+
+		root.__loginOrganizationPending = true
+		root.selectTenant(tenantId)
+	}
+
+	function __loginOrganizationKey() {
+		return "Login_organization_" + root.userTokenProvider.userId
+	}
+
+	// The remembered choice of this user on this device: an organization id, "personal" or empty
+	function rememberedLoginOrganization() {
+		if (root.userTokenProvider.userId === "")
+			return ""
+
+		let value = root.storage.value(root.__loginOrganizationKey(), "")
+		return value ? String(value) : ""
+	}
+
+	function rememberLoginOrganization(tenantId) {
+		if (root.userTokenProvider.userId === "")
+			return
+
+		root.storage.setValue(root.__loginOrganizationKey(), tenantId ? tenantId : "personal")
+		root.organizationsChanged()
+	}
+
+	function forgetLoginOrganization() {
+		if (root.userTokenProvider.userId === "")
+			return
+
+		root.storage.setValue(root.__loginOrganizationKey(), "")
+		root.organizationsChanged()
 	}
 	
 	// reasonMessage: optional user-facing explanation for forced logout (session expiry, etc.).
@@ -1187,6 +1264,7 @@ QtObject {
 	}
 
 	function __endLocalSession(reasonMessage, ownsSession) {
+		let ownsBrowserStorage = ownsSession && root.__browserSessionStored
 		let ownsSettings = ownsSession && (!root.storage.value("Login_storedRefreshToken", "") || root.rememberMe)
 		root.__endSessionWork()
 		if (reasonMessage && reasonMessage !== ""){
@@ -1209,7 +1287,7 @@ QtObject {
 		setAccessToken("");
 		setRefreshToken("");
 		
-		if (ownsSession && Qt.platform.os === "web"){
+		if (ownsBrowserStorage && Qt.platform.os === "web"){
 			removeDataFromStorage();
 		}
 		
@@ -1341,6 +1419,12 @@ QtObject {
 		if (root.__authFailedDuringSwitch) {
 			root.__authFailedDuringSwitch = false
 			root.handleAuthFailure("", null)
+		}
+
+		// The organization chosen at sign-in is entered, or could not be: the application opens in the session there is
+		if (root.__loginOrganizationPending) {
+			root.__loginOrganizationPending = false
+			root.loggedIn()
 		}
 
 		root.__startPendingTenantSwitch()
@@ -1747,7 +1831,8 @@ QtObject {
 						Events.sendEvent("AccessTokenRefreshed", {})
 
 						root.refreshPermissions(function(){
-							root.tenantSelected(root.currentTenantId);
+							if (!root.__loginOrganizationPending)
+								root.tenantSelected(root.currentTenantId);
 							root.__completeTenantSwitch()
 							root.__continueTenantActivation()
 						});

@@ -112,6 +112,8 @@ private:
 		// What the user holds inside the organization: its owner and its creator manage all of it, a member what the membership gives
 		QByteArrayList organizationPermissions;
 		bool hasOrganizationAccess = false;
+		// The organization exists and is active
+		bool isTenantActive = false;
 		// False when a part could not be read: the data above may miss what the user holds
 		bool isRead = true;
 	};
@@ -334,7 +336,8 @@ private:
 				const QByteArray& token,
 				const imtauth::ISessionAuthorizationProvider::SessionAuthorization& authorization,
 				qint64 jwtExpSecs,
-				qint64 resolutionGeneration) const;
+				qint64 resolutionGeneration,
+				bool isRenewal) const;
 
 	/// A change of the access: checks started before it are stale, and the organization data of every token is read again.
 	void InvalidateAuthorizationLocked() const;

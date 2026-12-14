@@ -32,9 +32,9 @@ void CEventBase::Reject()
 }
 
 
-QByteArray CEventBase::GetUserId() const
+QByteArray CEventBase::GetWorkspaceId() const
 {
-	return m_userId;
+	return m_workspaceId;
 }
 
 

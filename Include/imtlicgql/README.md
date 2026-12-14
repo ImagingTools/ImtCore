@@ -462,13 +462,6 @@ cmake .
 make
 ```
 
-### QMake
-```bash
-cd Include/imtlicgql/QMake
-qmake
-make
-```
-
 ## Related Modules
 
 - **imtlic**: Core licensing domain model

@@ -56,19 +56,8 @@ Produkte rufen `jq_compile_web` aus `Config/CMake/WebCompiler.cmake` auf. Die Fu
 `generate_translations_qrc.py` und `compiler/compiler.js` der gewählten Version aus (`-m html` für die Seite,
 `-m js` für das Bundle) und bettet das Ergebnis als Qt-Ressource ein.
 
-### QMake-Integration
-
-Der JQML-Compiler wird automatisch während des Qt-Builds über `Config/QMake/WebCompiler.pri` ausgeführt.
-Dafür wird die Funktion `jqCompileWeb` verwendet (QMake-Pendant zu `jq_compile_web`, immer JQML v4):
-
-```
-jqCompileWeb(<buildwebdir>, <config.json>, <Start.qml>, <dataroot>, <appicon>, <Übersetzungsverzeichnisse>)
-```
-
-- QML-Quellen werden direkt aus den in der JSON-Konfiguration aufgeführten Verzeichnissen kompiliert (kein Kopieren nach `buildwebdir/src`)
-- Erzeugt `<buildwebdir>/Resources/qrc_$${TARGET}Web.cpp` (Ressourcenname `$${TARGET}Web`)
-- Die QML-SDL-Generierung (`Config/QMake/SdlConfiguration.pri`) erzeugt dafür `generation_info.json` neben den generierten QML-Modulen
-- Beispiel: `Impl/ImtControlsGallery/Qml/controlsgalleryqml/QMake/controlsgalleryqml.pro`
+- Die QML-SDL-Generierung erzeugt `generation_info.json` neben den generierten QML-Modulen
+- Der Generator ergänzt `generation_info.json` nur; beim CMake-Konfigurieren entfernt `ImtCorePruneRemovedSdlQml` (`Config/CMake/ImtCoreSdlCustomConfig.cmake`) die Module, Depfiles und Einträge gelöschter Schemas, damit inkrementelle Builds keine veralteten QML-Typen kompilieren
 
 
 ---

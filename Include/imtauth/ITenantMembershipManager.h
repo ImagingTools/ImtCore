@@ -27,8 +27,9 @@ public:
 
 	/**
 		Get all membership IDs for a specific tenant.
+		\param isReadPtr [optional] False when storage could not be read completely.
 	*/
-	virtual MembershipIds GetMembershipsByTenant(const QByteArray& tenantId) const = 0;
+	virtual MembershipIds GetMembershipsByTenant(const QByteArray& tenantId, bool* isReadPtr = nullptr) const = 0;
 
 	/**
 		Get all membership IDs for a specific user (across all tenants).

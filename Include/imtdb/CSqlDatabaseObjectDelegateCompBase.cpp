@@ -347,16 +347,11 @@ QByteArray CSqlDatabaseObjectDelegateCompBase::CreateDeleteObjectsQuery(
 		return QByteArray();
 	}
 
-	QStringList escapedIds;
-	for (const QByteArray& objectId : objectIds){
-		escapedIds << '\'' + imtdb::EscapeSql(objectId) + '\'';
-	}
-
 	const QString retVal = QStringLiteral(R"(DELETE FROM %1 WHERE "%2" IN (%3);)")
 				.arg(
 							CreateTagTableReference(*m_tableNameAttrPtr),
 							*m_objectIdColumnAttrPtr,
-							escapedIds.join(QStringLiteral(", ")));
+							imtdb::SqlValueList(objectIds));
 
 	return retVal.toUtf8();
 }
@@ -645,12 +640,6 @@ bool CSqlDatabaseObjectDelegateCompBase::CreateObjectIdFilterQuery(
 		return conditionType == imtcol::IObjectIdFilter::CT_NOT_IN;
 	}
 
-	QStringList quotedIds;
-	quotedIds.reserve(objectIds.size());
-	for (const QByteArray& objectId : objectIds){
-		quotedIds << QStringLiteral("'%1'").arg(SqlEncode(objectId));
-	}
-
 	const QString objectIdColumn = objectIdExpression.isEmpty() ?
 				QStringLiteral(R"("%1"."%2")").arg(*m_tableNameAttrPtr, *m_objectIdColumnAttrPtr) :
 				objectIdExpression;
@@ -658,7 +647,7 @@ bool CSqlDatabaseObjectDelegateCompBase::CreateObjectIdFilterQuery(
 	objectIdFilterQuery = QStringLiteral("%1 %2 (%3)").arg(
 				objectIdColumn,
 				conditionType == imtcol::IObjectIdFilter::CT_IN ? QStringLiteral("IN") : QStringLiteral("NOT IN"),
-				quotedIds.join(QStringLiteral(", "))
+				imtdb::SqlValueList(objectIds)
 	);
 
 	return true;

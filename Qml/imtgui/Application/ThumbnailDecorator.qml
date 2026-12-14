@@ -70,6 +70,10 @@ Rectangle {
 	function updateModels(){
 		pagesManager.updateModel();
 	}
+
+	function pagesPermissionsChanged(){
+		return pagesManager.pagesPermissions !== pagesManager.currentPermissions();
+	}
 	
 	function onLogout(){
 		clearModels();
@@ -310,6 +314,20 @@ Rectangle {
 		}
 	}
 	
+	// Help that floats over every page (e.g. imtdeskgui's SupportAssistant). Declared before the dialogs,
+	// so a modal dialog still covers it; the popup messages stay on top of both.
+	property Component assistantComp: null;
+
+	Loader {
+		id: assistantLoader;
+
+		anchors.fill: parent;
+		z: topPanelLoader_.z + 1;
+
+		active: thumbnailDecoratorContainer.assistantComp !== null;
+		sourceComponent: thumbnailDecoratorContainer.assistantComp;
+	}
+
 	DialogManagerView {
 		anchors.fill: parent;
 		
@@ -334,9 +352,14 @@ Rectangle {
 			canRecoveryPassword: thumbnailDecoratorContainer.canRecoveryPassword;
 			passwordPolicy: passwordPolicyProvider;
 			mfaApiClient: gqlMfaApiClient;
+			profileApiClient: gqlProfileApiClient;
 
 			GqlBasedMfaApiClient {
 				id: gqlMfaApiClient;
+			}
+
+			GqlBasedProfileApiClient {
+				id: gqlProfileApiClient;
 			}
 			
 			Component.onCompleted: {

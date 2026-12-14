@@ -92,7 +92,6 @@ The following files reference the `3rdParty/Python/3.8` path:
 
 - `Config/CMake/ImtCoreEnv.cmake` - Sets `PYTHON38DIR` variable
 - `Config/CMake/pybind11.cmake` - Includes and links Python libraries
-- `Config/QMake/pybind11.pri` - QMake configuration for Python
 
 **Important:** These files do NOT need to be modified because the path `3rdParty/Python/3.8` will remain the same after the submodule is added. The submodule will be checked out at `3rdParty/Python`, maintaining the same directory structure.
 

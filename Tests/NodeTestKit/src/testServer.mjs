@@ -21,6 +21,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import net from 'node:net';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -112,11 +113,40 @@ export class TestServer
 		/** The environment variables the setup steps of the services pass to the servers started after them. */
 		this.serverEnvironment = {};
 
+		/** The same by the name of a program, for the setup steps that name the program they are for. */
+		this.programEnvironments = {};
+
 		this.serverProcess = null;
 		this.serverStarts = 0;
 		this.simProcesses = [];
 		this.settingsFolder = null;
 		this.databaseSettings = null;
+	}
+
+
+	/**
+		The collection environment of this run. The suite keeps no passwords: a secret variable of its environment file with
+		an empty value gets a random value for each run, and the file of the run in the results folder is the one the setup
+		steps and newman read. The folder is not part of the sources. The file holds the secrets of the run, so only its
+		owner may read it: the mode is set on a new file and on one a previous run left.
+	*/
+	get EnvironmentPath()
+	{
+		if (this.runEnvironmentPath === undefined){
+			const environment = JSON.parse(fs.readFileSync(path.resolve(this.suiteRoot, this.suite.newman.environment), 'utf8'));
+			for (const variable of environment.values){
+				if (variable.type === 'secret' && variable.value === ''){
+					variable.value = crypto.randomBytes(24).toString('base64url') + 'aA1!';
+				}
+			}
+
+			fs.mkdirSync(this.resultsDir, { recursive: true });
+			this.runEnvironmentPath = path.join(this.resultsDir, 'environment.run.json');
+			fs.writeFileSync(this.runEnvironmentPath, JSON.stringify(environment, null, '\t'), { mode: 0o600 });
+			fs.chmodSync(this.runEnvironmentPath, 0o600);
+		}
+
+		return this.runEnvironmentPath;
 	}
 
 
@@ -221,6 +251,9 @@ export class TestServer
 		await this.WaitForServer();
 		await this.VerifyServerDatabase();
 		Log('Server is ready');
+		if (this.suite.server.setup !== undefined){
+			await this.RunSetup(this.suite.server);
+		}
 	}
 
 
@@ -247,19 +280,28 @@ export class TestServer
 
 		Log(`${service.spec.name} is ready`);
 		if (service.spec.setup !== undefined){
-			await this.RunServiceSetup(service.spec);
+			await this.RunSetup(service.spec);
 		}
 	}
 
 
 	/**
-		Runs the setup step of a service once it is ready: a Node script that prepares what the servers started after it
-		need, such as a token, and writes the environment variables they get to the file of --out as
-		{ "environment": { <name>: <value> } }. The values are not logged, since they may be secrets.
+		Runs the setup steps of a service or of the server once it is ready, in their order ("setup" is one step or a list of
+		them): each is a Node script that prepares what the programs need, such as the authorization of a server that has
+		registered itself, and writes the environment variables the programs started after it get to the file of --out as { "environment": { <name>: <value> } }. The values are not logged, since
+		they may be secrets. A step with "for": "<program>" passes them to that program only, as the servers of two products
+		need each its own value.
 	*/
-	async RunServiceSetup(spec)
+	async RunSetup(spec)
 	{
-		const setup = spec.setup;
+		for (const setup of [spec.setup].flat()){
+			await this.RunSetupStep(spec, setup);
+		}
+	}
+
+
+	async RunSetupStep(spec, setup)
+	{
 		const outputPath = path.join(this.resultsDir, `${setup.name}.json`);
 		fs.rmSync(outputPath, { force: true });
 
@@ -267,7 +309,7 @@ export class TestServer
 		const args = [
 			this.ResolveKitFile('setup', setup),
 			'--http', `http://127.0.0.1:${spec.ports.http}`,
-			'--env', path.resolve(this.suiteRoot, this.suite.newman.environment),
+			'--env', this.EnvironmentPath,
 			'--out', outputPath,
 			...extraArguments,
 		];
@@ -282,7 +324,14 @@ export class TestServer
 		}
 
 		const output = JSON.parse(fs.readFileSync(outputPath, 'utf8'));
-		Object.assign(this.serverEnvironment, output.environment ?? {});
+		const targetEnvironment = (setup.for === undefined)
+			? this.serverEnvironment
+			: (this.programEnvironments[setup.for] ??= Object.create(null));
+		for (const [name, value] of Object.entries(output.environment ?? {})){
+			if (name !== '__proto__' && name !== 'constructor' && name !== 'prototype'){
+				targetEnvironment[name] = value;
+			}
+		}
 		fs.rmSync(outputPath, { force: true });
 		Log(`Setup ${setup.name} passes ${Object.keys(output.environment ?? {}).join(', ')}`);
 	}
@@ -657,7 +706,7 @@ export class TestServer
 		*/
 		const retVal = spawn(binary, programArguments, {
 			cwd: path.dirname(binary),
-			env: { ...process.env, ...this.serverEnvironment },
+			env: { ...process.env, ...this.serverEnvironment, ...this.programEnvironments[spec.name] },
 			stdio: ['ignore', stdout, stderr],
 			detached: this.keepServer,
 		});
