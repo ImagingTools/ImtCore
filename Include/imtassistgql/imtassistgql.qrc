@@ -32,6 +32,7 @@
         <file alias="imtbase/DocumentRevision.sdl">../../Sdl/imtbase/1.0/DocumentRevision.sdl</file>
         <file alias="imtbase/DocumentShares.sdl">../../Sdl/imtbase/1.0/DocumentShares.sdl</file>
         <file alias="imtbase/FileSystem.sdl">../../Sdl/imtbase/1.0/FileSystem.sdl</file>
+        <file alias="imtbase/FileSystemUpload.sdl">../../Sdl/imtbase/1.0/FileSystemUpload.sdl</file>
         <file alias="imtbase/FilterableSelect.sdl">../../Sdl/imtbase/1.0/FilterableSelect.sdl</file>
         <file alias="imtbase/ImtBaseTypes.sdl">../../Sdl/imtbase/1.0/ImtBaseTypes.sdl</file>
         <file alias="imtbase/ImtCollection.sdl">../../Sdl/imtbase/1.0/ImtCollection.sdl</file>

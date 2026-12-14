@@ -346,10 +346,11 @@ void CAssistantSettingsTest::testProtectedTextParam_RefusesWithoutProtection()
 
 	// The secret is not written in clear text when it cannot be protected.
 	iser::CMemoryWriteArchive writeArchive;
+	QByteArray original(static_cast<const char*>(writeArchive.GetBuffer()), writeArchive.GetBufferSize());
 	QVERIFY(!param.Serialize(writeArchive));
 
-	QCOMPARE(writeArchive.GetBufferSize(), 0);
 	QByteArray stored(static_cast<const char*>(writeArchive.GetBuffer()), writeArchive.GetBufferSize());
+	QCOMPARE(stored, original);
 	QVERIFY(!stored.contains("sk-secret-123"));
 }
 

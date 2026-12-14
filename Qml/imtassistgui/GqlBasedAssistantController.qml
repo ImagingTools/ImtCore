@@ -17,9 +17,7 @@ AssistantController {
 
 	property string permissionPath: ""
 
-	Component {
-		id: requestSenderComponent
-
+	property Component requestSenderComponent: Component {
 		GqlRequestSender {
 			id: requestSender
 
@@ -85,7 +83,7 @@ AssistantController {
 			return
 		}
 
-		let requestSender = requestSenderComponent.createObject(root)
+		let requestSender = root.requestSenderComponent.createObject(root)
 		requestSender.commandId = commandId
 		requestSender.requestConversationId = input.conversationId === undefined ? "" : input.conversationId
 		requestSender.requestGeneration = root.conversationGeneration
