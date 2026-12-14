@@ -39,22 +39,21 @@ ITenantMembershipManager::MembershipIds CTenantMembershipManagerComp::GetMembers
 		return result;
 	}
 
-	bool isRead = true;
-	for (const QByteArray& id : GetCandidateMembershipIds(QByteArray(), tenantId, &isRead)){
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		if (!m_membershipCollectionCompPtr->GetObjectData(id, dataPtr)){
-			isRead = false;
-			continue;
+	const bool isRead = tenantId.isEmpty() || CollectionSelection::ReadObjects(
+				*m_membershipCollectionCompPtr,
+				CollectionSelection::ColumnEquals("TenantId", tenantId),
+				[&tenantId, &result](const QByteArray& id, const imtbase::IObjectCollection::DataPtr& dataPtr){
+		const auto* membershipPtr = dynamic_cast<const ITenantMembership*>(dataPtr.GetPtr());
+		if (membershipPtr == nullptr){
+			return false;
 		}
 
-		const ITenantMembership* membershipPtr = dynamic_cast<const ITenantMembership*>(dataPtr.GetPtr());
-		if (membershipPtr == nullptr){
-			isRead = false;
-		}
-		else if (membershipPtr->GetTenantId() == tenantId){
+		if (membershipPtr->GetTenantId() == tenantId){
 			result.append(id);
 		}
-	}
+
+		return true;
+	});
 
 	if (isReadPtr != nullptr){
 		*isReadPtr = isRead;
@@ -76,19 +75,21 @@ ITenantMembershipManager::MembershipIds CTenantMembershipManagerComp::GetMembers
 		return result;
 	}
 
-	bool isRead = true;
-	for (const QByteArray& id : GetCandidateMembershipIds(userId, QByteArray(), &isRead)){
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		if (!m_membershipCollectionCompPtr->GetObjectData(id, dataPtr)){
-			isRead = false;
-			continue;
+	const bool isRead = userId.isEmpty() || CollectionSelection::ReadObjects(
+				*m_membershipCollectionCompPtr,
+				CollectionSelection::ColumnEquals("UserId", userId),
+				[&userId, &result](const QByteArray& id, const imtbase::IObjectCollection::DataPtr& dataPtr){
+		const auto* membershipPtr = dynamic_cast<const ITenantMembership*>(dataPtr.GetPtr());
+		if (membershipPtr == nullptr){
+			return false;
 		}
 
-		const ITenantMembership* membershipPtr = dynamic_cast<const ITenantMembership*>(dataPtr.GetPtr());
-		if (membershipPtr != nullptr && membershipPtr->GetUserId() == userId){
+		if (membershipPtr->GetUserId() == userId){
 			result.append(id);
 		}
-	}
+
+		return true;
+	});
 
 	if (isReadPtr != nullptr){
 		*isReadPtr = isRead;

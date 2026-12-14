@@ -540,20 +540,30 @@ sdl::V1_0::imtbase::CDuplicateElementsPayload CObjectCollectionControllerCompBas
 
 	response.success = false;
 
-	// A copy is a new object: every copy is checked as an insertion before anything is copied
+	// A copy is a new object: validate each source snapshot before inserting anything.
+	QHash<QByteArray, imtbase::IObjectCollection::DataPtr> sourceObjects;
 	for (const QByteArray& elementId : elementIds){
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		if (m_objectCollectionCompPtr->GetObjectData(elementId, dataPtr) && dataPtr.IsValid() && !CheckObjectData(gqlRequest, QByteArray(), *dataPtr.GetPtr(), errorMessage)){
+		if (!sourceObjects.contains(elementId)){
+			imtbase::IObjectCollection::DataPtr dataPtr;
+			if (!m_objectCollectionCompPtr->GetObjectData(elementId, dataPtr)){
+				dataPtr = imtbase::IObjectCollection::DataPtr();
+			}
+			sourceObjects.insert(elementId, dataPtr);
+		}
+
+		const auto& dataPtr = sourceObjects.constFind(elementId).value();
+		if (dataPtr.IsValid() && !CheckObjectData(gqlRequest, QByteArray(), *dataPtr.GetPtr(), errorMessage)){
 			return response;
 		}
 	}
 
 	istd::CChangeGroup changeGroup(m_objectCollectionCompPtr.GetPtr());
 
-	int count = imtbase::narrow_cast<int>(elementIds.size());
+	const int count = imtbase::narrow_cast<int>(elementIds.size());
+	int copiedCount = 0;
 	for (const QByteArray& elementId : elementIds){
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		if (m_objectCollectionCompPtr->GetObjectData(elementId, dataPtr)){
+		const auto& dataPtr = sourceObjects.constFind(elementId).value();
+		if (dataPtr.IsValid()){
 			istd::IChangeableUniquePtr clonedObjectPtr = dataPtr->CloneMe();
 			if (clonedObjectPtr.IsValid()){
 				QString duplicateName;
@@ -569,12 +579,17 @@ sdl::V1_0::imtbase::CDuplicateElementsPayload CObjectCollectionControllerCompBas
 
 				const QByteArray duplicateId = QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
 				istd::TDelPtr<imtbase::IOperationContext> operationContextPtr(CreateInsertOperationContext(gqlRequest, duplicateId, clonedObjectPtr.GetPtr()));
-				m_objectCollectionCompPtr->InsertNewObject(typeId, duplicateName, "", clonedObjectPtr.GetPtr(), duplicateId, nullptr, nullptr, operationContextPtr.GetPtr());
+				if (!m_objectCollectionCompPtr->InsertNewObject(typeId, duplicateName, "", clonedObjectPtr.GetPtr(), duplicateId, nullptr, nullptr, operationContextPtr.GetPtr()).isEmpty()){
+					++copiedCount;
+				}
 			}
 		}
 	}
 
-	response.success = true;
+	response.success = copiedCount == count;
+	if (copiedCount != count){
+		SendWarningMessage(0, QStringLiteral("Duplicated %1 of %2 requested objects").arg(copiedCount).arg(count), "CObjectCollectionControllerCompBase");
+	}
 
 	return response;
 }
@@ -1063,6 +1078,7 @@ sdl::V1_0::imtbase::CExportObjectPayload CObjectCollectionControllerCompBase::On
 	response.objectId = objectId;
 	response.fileData = data.toBase64();
 	response.fileName = fileName;
+	response.success = true;
 
 	QFile::remove(filePathTmp);
 
@@ -1078,54 +1094,61 @@ sdl::V1_0::imtbase::CImportObjectPayload CObjectCollectionControllerCompBase::On
 	sdl::V1_0::imtbase::CImportObjectPayload response;
 	response.success = false;
 
-	if (!m_objectCollectionCompPtr.IsValid()){
-		Q_ASSERT_X(false, "Attribute 'ObjectCollection' was not set", "CObjectCollectionControllerCompBase");
+	const auto arguments = importObjectRequest.GetRequestedArguments();
+	if (!arguments.input){
+		errorMessage = QStringLiteral("Import parameters are missing");
+		return response;
+	}
+	const auto& input = *arguments.input;
+	if (input.preview.value_or(false) || !input.expectedPreview.value_or(QString()).isEmpty()){
+		errorMessage = QStringLiteral("This collection does not support import previews");
+		return response;
+	}
+
+	PreparedObjectImport prepared;
+	const QByteArray data = QByteArray::fromBase64(input.fileData.value_or(QByteArray()));
+	if (!PrepareObjectImport(input, data, gqlRequest, ImportIdCheck::RequireUnused, prepared, errorMessage) ||
+				!InsertPreparedObjectImport(prepared, gqlRequest, errorMessage)){
 		return sdl::V1_0::imtbase::CImportObjectPayload();
 	}
 
-	sdl::V1_0::imtbase::ImportObjectRequestArguments arguments = importObjectRequest.GetRequestedArguments();
-	QByteArray objectData;
-	if (arguments.input->fileData){
-		objectData = *arguments.input->fileData;
+	response.objectId = prepared.objectId;
+	response.success = true;
+	return response;
+}
+
+
+bool CObjectCollectionControllerCompBase::PrepareObjectImport(
+			const sdl::V1_0::imtbase::CImportObjectInput& input,
+			const QByteArray& data,
+			const imtgql::CGqlRequest& gqlRequest,
+			ImportIdCheck idCheck,
+			PreparedObjectImport& prepared,
+			QString& errorMessage) const
+{
+	if (!m_objectCollectionCompPtr.IsValid()){
+		Q_ASSERT_X(false, "Attribute 'ObjectCollection' was not set", "CObjectCollectionControllerCompBase");
+		return false;
 	}
 
-	QByteArray data = QByteArray::fromBase64(objectData);
+	const QByteArray typeId = input.typeId.value_or(QByteArray());
+	const QString mimeType = input.mimeType.value_or(QString());
 
-	QByteArray typeId;
-	if (arguments.input->typeId){
-		typeId = *arguments.input->typeId;
-	}
-
-	QString mimeType;
-	if (arguments.input->mimeType){
-		mimeType = *arguments.input->mimeType;
-	}
-
-	QString name;
-	if (arguments.input->name){
-		name = *arguments.input->name;
-	}
-
-	QString description;
-	if (arguments.input->description){
-		description = *arguments.input->description;
-	}
-
-	int index = GetMimeTypeIndex(mimeType);
+	const int index = GetMimeTypeIndex(mimeType);
 	if (index < 0){
 		errorMessage = "Mime type is invalid";
 		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
-		return sdl::V1_0::imtbase::CImportObjectPayload();
+		return false;
 	}
 	if (index >= m_importExportObjectFactCompPtr.GetCount()){
 		errorMessage = "Import/Export object factory index out of range";
 		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
-		return sdl::V1_0::imtbase::CImportObjectPayload();
+		return false;
 	}
 	if (index >= m_filePersistenceCompPtr.GetCount()){
 		errorMessage = "File persistence index out of range";
 		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
-		return sdl::V1_0::imtbase::CImportObjectPayload();
+		return false;
 	}
 
 	istd::IChangeableUniquePtr objectPersistenceInstancePtr = m_importExportObjectFactCompPtr.CreateInstance(index);
@@ -1133,7 +1156,7 @@ sdl::V1_0::imtbase::CImportObjectPayload CObjectCollectionControllerCompBase::On
 		errorMessage = QStringLiteral("Unable to import object to the collection. Error: Object instance is invalid");
 		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
 
-		return sdl::V1_0::imtbase::CImportObjectPayload();
+		return false;
 	}
 
 	imtbase::CMimeType mime;
@@ -1141,29 +1164,35 @@ sdl::V1_0::imtbase::CImportObjectPayload CObjectCollectionControllerCompBase::On
 		errorMessage = QStringLiteral("Unable to parse mime type");
 		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
 
-		return sdl::V1_0::imtbase::CImportObjectPayload();
+		return false;
 	}
 
 	QString extension = GetExtensionFromMimeType(mime);
 
 	QTemporaryDir tempDir;
+	if (!tempDir.isValid()){
+		errorMessage = QStringLiteral("A temporary file for the import could not be created");
+		return false;
+	}
 	QString filePathTmp = tempDir.path() + "/" + QUuid::createUuid().toString(QUuid::WithoutBraces) + "." + extension;
 
 	QFile file(filePathTmp);
 	if (!file.open(QIODevice::WriteOnly)){
 		SendErrorMessage(0, QStringLiteral("Unable to open file with name '%1'").arg(filePathTmp), "CObjectCollectionControllerCompBase");
-		return sdl::V1_0::imtbase::CImportObjectPayload();
+		return false;
 	}
 
-	file.write(data);
+	if (file.write(data) != data.size()){
+		errorMessage = QStringLiteral("The temporary import file could not be written");
+		return false;
+	}
 	file.close();
 
 	if (m_filePersistenceCompPtr[index]->LoadFromFile(*objectPersistenceInstancePtr.GetPtr(), filePathTmp) != ifile::IFilePersistence::OS_OK){
 		errorMessage = QStringLiteral("Unable to import object to the collection");
 		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
-		QFile::remove(filePathTmp);
 
-		return sdl::V1_0::imtbase::CImportObjectPayload();
+		return false;
 	}
 
 	QByteArray objectUuid = QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
@@ -1173,22 +1202,24 @@ sdl::V1_0::imtbase::CImportObjectPayload CObjectCollectionControllerCompBase::On
 	}
 
 	imtbase::IObjectCollection::DataPtr existingDataPtr;
-	if (m_objectCollectionCompPtr->GetObjectData(objectUuid, existingDataPtr)){
+	if (idCheck == ImportIdCheck::RequireUnused && m_objectCollectionCompPtr->GetObjectData(objectUuid, existingDataPtr)){
 		errorMessage = QStringLiteral("Unable to import object with ID: '%1' to the collection. Error: The object already exists inside the collection").arg(objectUuid);
 		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
-		QFile::remove(filePathTmp);
 
-		return sdl::V1_0::imtbase::CImportObjectPayload();
+		return false;
 	}
 
-	int typeIdIndex = GetObjectTypeIdIndex(typeId);
-	Q_ASSERT_X(typeIdIndex >= 0, "Type ID is invalid", "CObjectCollectionControllerCompBase");
+	const int typeIdIndex = GetObjectTypeIdIndex(typeId);
+	if (typeIdIndex < 0){
+		errorMessage = QStringLiteral("This object type cannot be imported to the collection");
+		return false;
+	}
 
 	istd::IChangeableUniquePtr collectionObjectInstancePtr = m_objectFactCompPtr.CreateInstance(typeIdIndex);
 	if (!collectionObjectInstancePtr.IsValid()){
 		errorMessage = QStringLiteral("Unable to import object to the collection. Error: Object instance is invalid");
 		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
-		return sdl::V1_0::imtbase::CImportObjectPayload();
+		return false;
 	}
 
 	if (!ConvertObject(*objectPersistenceInstancePtr.GetPtr(), *collectionObjectInstancePtr.GetPtr(), errorMessage)){
@@ -1197,34 +1228,44 @@ sdl::V1_0::imtbase::CImportObjectPayload CObjectCollectionControllerCompBase::On
 		}
 		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
 
-		return sdl::V1_0::imtbase::CImportObjectPayload();
+		return false;
 	}
 
 	if (!PrepareImportedObject(gqlRequest, *collectionObjectInstancePtr.GetPtr(), errorMessage)){
 		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
-		QFile::remove(filePathTmp);
-		return sdl::V1_0::imtbase::CImportObjectPayload();
+		return false;
 	}
 
 	if (!CheckObjectData(gqlRequest, QByteArray(), *collectionObjectInstancePtr.GetPtr(), errorMessage)){
-		QFile::remove(filePathTmp);
-		return sdl::V1_0::imtbase::CImportObjectPayload();
+		return false;
 	}
 
-	istd::TDelPtr<imtbase::IOperationContext> operationContextPtr(CreateInsertOperationContext(gqlRequest, objectUuid, collectionObjectInstancePtr.GetPtr()));
-	QByteArray insertRetVal = m_objectCollectionCompPtr->InsertNewObject(typeId, name, description, collectionObjectInstancePtr.GetPtr(), objectUuid, nullptr, nullptr, operationContextPtr.GetPtr());
-	if (insertRetVal.isEmpty()){
-		errorMessage = QStringLiteral("Unable to import object with ID: '%1' to the collection. Error: The object could not be inserted into the collection").arg(objectUuid);
+	prepared.objectId = objectUuid;
+	prepared.typeId = typeId;
+	prepared.name = input.name.value_or(QString());
+	prepared.description = input.description.value_or(QString());
+	prepared.objectPtr = std::move(collectionObjectInstancePtr);
+	return true;
+}
+
+
+bool CObjectCollectionControllerCompBase::InsertPreparedObjectImport(
+			const PreparedObjectImport& prepared,
+			const imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	istd::TDelPtr<imtbase::IOperationContext> operationContextPtr(
+				CreateInsertOperationContext(gqlRequest, prepared.objectId, prepared.objectPtr.GetPtr()));
+	const QByteArray insertedId = m_objectCollectionCompPtr->InsertNewObject(
+				prepared.typeId, prepared.name, prepared.description, prepared.objectPtr.GetPtr(),
+				prepared.objectId, nullptr, nullptr, operationContextPtr.GetPtr());
+	if (insertedId.isEmpty()){
+		errorMessage = QStringLiteral("Unable to import object with ID: '%1' to the collection. Error: The object could not be inserted into the collection").arg(prepared.objectId);
 		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
-		QFile::remove(filePathTmp);
-		return sdl::V1_0::imtbase::CImportObjectPayload();
+		return false;
 	}
 
-	response.objectId = objectUuid;
-	response.success = true;
-	QFile::remove(filePathTmp);
-
-	return response;
+	return true;
 }
 
 
@@ -4933,6 +4974,11 @@ bool CObjectCollectionControllerCompBase::CreateUserActionLog(
 		if (userInfoPtr != nullptr){
 			userInfo.id = userInfoPtr->GetObjectUuid();
 			userInfo.name = userInfoPtr->GetName();
+			if (gqlContextPtr->GetPrincipalKind() == imtgql::IGqlContext::PK_USER){
+				imtbase::TenantType tenantType = imtbase::TT_ORGANIZATION;
+				const QByteArray tenantId = imtgql::GetDataTenantId(*gqlContextPtr, tenantType);
+				userInfo.scope = imtauth::IUserRecentAction::MakeScope(gqlContextPtr->GetProductId(), tenantType, tenantId);
+			}
 		}
 	}
 

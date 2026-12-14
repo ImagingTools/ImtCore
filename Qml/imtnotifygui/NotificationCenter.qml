@@ -137,6 +137,7 @@ QtObject {
 		}
 
 		root.__unreadCountTimer.stop()
+		root.__resyncState = 0
 
 		// The popups belong to the inbox of the session
 		for (var popupId in root.__popupItems){
@@ -411,14 +412,32 @@ QtObject {
 		}
 	}
 
-	// The events that come together ask for the count once
+	// After a reconnect, a local subscription ACK can precede upstream delivery.
+	// Reuse the count timer to reconcile saved notifications until a live event is seen.
+	// 0: normal, 1: waiting for live delivery, 2: one final reconciliation after live delivery.
+	property int __resyncState: 0
 	property Timer __unreadCountTimer: Timer {
 		interval: 300
 
 		onTriggered: {
-			if (root.active){
+			if (!root.active)
+				return
+			if (root.__resyncState === 0){
 				root.apiClient.requestUnreadCount()
+				return
 			}
+			if (root.loading){
+				interval = 1000
+				start()
+				return
+			}
+			const mustRetry = root.__resyncState === 1
+			root.__resyncState = mustRetry ? 1 : 0
+			root.sync()
+			root.inboxChanged()
+			interval = mustRetry ? 15000 : 300
+			if (mustRetry)
+				start()
 		}
 	}
 
@@ -501,8 +520,14 @@ QtObject {
 
 			root.__applyEvent(kind, items, ids, unreadCount, createdUntil)
 
-			// Personal notifications reach every inbox of the user, each session counts its own
-			if (unreadCount < 0){
+			if (root.__resyncState === 1){
+				root.__resyncState = 2
+				root.__unreadCountTimer.interval = 300
+				root.__unreadCountTimer.restart()
+			}
+			else if (root.__resyncState === 0 && unreadCount < 0){
+				// Personal notifications reach every inbox of the user; each session counts its own.
+				root.__unreadCountTimer.interval = 300
 				root.__unreadCountTimer.restart()
 			}
 
@@ -532,8 +557,14 @@ QtObject {
 		}
 
 		function onRefreshRequired(){
-			root.sync()
+			if (!root.active)
+				return
+			root.__resyncState = 1
+			if (!root.loading)
+				root.sync()
 			root.inboxChanged()
+			root.__unreadCountTimer.interval = 1000
+			root.__unreadCountTimer.restart()
 		}
 
 		function onRequestFailed(message){

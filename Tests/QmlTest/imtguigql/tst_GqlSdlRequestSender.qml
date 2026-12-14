@@ -256,6 +256,20 @@ TestCase {
 		GqlTestTransport.reset()
 	}
 
+	function test_concurrentFailures_data(){
+		return [{tag: "server error", status: 500}, {tag: "forbidden", status: 403}]
+	}
+
+	function test_concurrentFailures(data){
+		testCase.startSending(fileSystemSender)
+		GqlTestTransport.responseStatus = data.status
+		fileSystemSender.send(fileSystemInput)
+		fileSystemSender.send(fileSystemInput)
+		tryCompare(finishedSpy, "count", 2)
+		compare(finishedSpy.signalArguments[0][0], -1)
+		compare(finishedSpy.signalArguments[1][0], -1)
+	}
+
 	function startSending(sender){
 		finishedSpy.target = sender
 		finishedSpy.clear()

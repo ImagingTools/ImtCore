@@ -100,11 +100,7 @@ RemoteCollectionView {
 			}
 			var objectId = restPath.length > 0 ? restPath[restPath.length - 1] : ""
 			if (restPath.length === 2 && restPath[0] !== tenantId) {
-				// Navigation history can replay these routes without passing through NotificationCenter.
-				if (!AuthorizationController.canSwitchTenantImplicitly(MainDocumentService.dirtyDocumentsExists())) {
-					PopupManager.addWarningMessage(qsTr("Save or close your edited documents before opening an item in another organization."), true)
-					return
-				}
+				// The guarded switch also applies to routes replayed from navigation history.
 				container.switchToTenantAndNavigate(restPath[0], [matchedPath].concat(restPath), params, "")
 				return
 			}
@@ -357,12 +353,20 @@ RemoteCollectionView {
 	}
 
 	// --- Switch to organization ---
+	function canSwitchOrganization() {
+		if (AuthorizationController.canSwitchTenantImplicitly(MainDocumentService.dirtyDocumentsExists()))
+			return true
+		PopupManager.addWarningMessage(qsTr("Save or close your edited documents before switching organizations."), true)
+		return false
+	}
+
 	function switchToTenant(tenantId) {
 		if (tenantId === AuthorizationController.currentTenantId) {
 			return
 		}
 
-		AuthorizationController.selectTenant(tenantId || "")
+		if (container.canSwitchOrganization())
+			AuthorizationController.selectTenant(tenantId || "")
 	}
 
 	function openTenantDocument(tenantId) {
@@ -420,6 +424,8 @@ RemoteCollectionView {
 
 	// An inactive organization cannot be switched to, so it is activated first.
 	function activateTenant(tenantId, openEditor) {
+		if (!container.canSwitchOrganization())
+			return
 		if (openEditor) {
 			NavigationController.setPending(container.collectionId, ["Tenant", tenantId], {})
 		}
@@ -465,10 +471,12 @@ RemoteCollectionView {
 	// An organization is edited from inside it.
 	// Switching rebuilds this view; the document navigation of the rebuilt one picks up the pending path when it registers.
 	function switchToTenantAndNavigate(tenantId, rest, params, tenantName) {
+		if (!container.canSwitchOrganization())
+			return
 		NavigationController.setPending(container.collectionId, rest, params)
 		container.__switchingTenantId = tenantId
 		container.__switchingTenantName = tenantName || ""
-		container.switchToTenant(tenantId)
+		AuthorizationController.selectTenant(tenantId || "")
 	}
 
 	// The switch made by this view is told when it is done: the user sees where they work now

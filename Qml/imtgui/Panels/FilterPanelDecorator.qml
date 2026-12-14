@@ -736,11 +736,6 @@ DecoratorBase {
 		objectName: "ClearAllFilters"
 		anchors.right: parent.right
 		anchors.verticalCenter: parent.verticalCenter
-		// The same funnel as the show/hide button beside it, with a cross added.
-		// FilterRemove is a different drawing from a different set, so the two
-		// buttons never looked like a pair.
-
-
 		icon.source: enabled ? "qrc:/" + Style.getIconPath("Icons/FilterReset", Icon.State.On, Icon.Mode.Normal)
 								 : "qrc:/" + Style.getIconPath("Icons/FilterReset", Icon.State.Off, Icon.Mode.Disabled)
 		width: visible ? Style.buttonWidthL : 0
@@ -756,10 +751,6 @@ DecoratorBase {
 		}
 		decorator: Component {
 			ToolButtonDecorator {
-				// Bigger inside a bigger button: the cross on this icon is a
-				// fraction of the drawing, and at twenty pixels that fraction
-				// came to about three.
-				icon.width: Style.iconSizeM + Style.spacingXS
 				radius: height / 2
 			}
 		}

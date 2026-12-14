@@ -888,6 +888,8 @@ sdl::V1_0::imtdesk::CAddTicketResultPayload CTicketCollectionDocumentServiceComp
 
 	response.success = true;
 	response.workflowStatus = imtdeskgql::GetSdlTypeFromWorkflowStatus(ticketPtr->GetWorkflowStatus());
+	response.status = imtdeskgql::GetSdlTypeFromStatusType(ticketPtr->GetStatus());
+	response.stateReason = imtdeskgql::GetSdlTypeFromStateReason(ticketPtr->GetStateReason());
 
 	return response;
 }

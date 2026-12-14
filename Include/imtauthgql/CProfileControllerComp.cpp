@@ -44,11 +44,12 @@ sdl::V1_0::imtauth::CProfileData CProfileControllerComp::OnGetProfile(
 	}
 
 	sdl::V1_0::imtauth::GetProfileRequestArguments arguments = getProfileRequest.GetRequestedArguments();
-
-	QByteArray objectId;
-	if (arguments.input->id){
-		objectId = *arguments.input->id;
+	if (!arguments.input.has_value() || !arguments.input->id || arguments.input->id->isEmpty()){
+		errorMessage = QStringLiteral("Profile user id is required");
+		return profileData;
 	}
+
+	const QByteArray objectId = *arguments.input->id;
 
 	QByteArray productId;
 	if (arguments.input->productId){
@@ -88,12 +89,13 @@ sdl::V1_0::imtauth::CProfileData CProfileControllerComp::OnGetProfile(
 	if (gqlContextPtr != nullptr){
 		currentTenantId = gqlContextPtr->GetTenantId();
 	}
-	QByteArray currentProductId = productId;
+	const QByteArray currentProductId = productId.isEmpty() && !currentTenantId.isEmpty() ? gqlContextPtr->GetProductId() : productId;
 
 	imtauth::ITenantEntityBindingManager* bindingPtr = m_bindingManagerCompPtr.IsValid() ? m_bindingManagerCompPtr.GetPtr() : nullptr;
 	imtauth::IDelegatedAccess* delPtr = m_delegatedAccessCompPtr.IsValid() ? m_delegatedAccessCompPtr.GetPtr() : nullptr;
 	imtauth::IRoleInfoProvider* roleProvPtr = m_roleInfoProviderCompPtr.IsValid() ? m_roleInfoProviderCompPtr.GetPtr() : nullptr;
 
+	bool isComplete = true;
 	istd::IChangeableUniquePtr adaptedPtr;
 	const imtauth::IUserInfo* effectiveUserPtr = &GetTenantAdaptedUser(
 				objectId,
@@ -102,7 +104,8 @@ sdl::V1_0::imtauth::CProfileData CProfileControllerComp::OnGetProfile(
 				currentProductId,
 				bindingPtr,
 				delPtr,
-				adaptedPtr);
+				adaptedPtr,
+				&isComplete);
 
 	imtauth::IUserInfo::SystemInfoList systemInfoList = userInfoPtr->GetSystemInfos();
 	for (const imtauth::IUserInfo::SystemInfo& systemInfo : std::as_const(systemInfoList)){
@@ -150,7 +153,22 @@ sdl::V1_0::imtauth::CProfileData CProfileControllerComp::OnGetProfile(
 	collector.FillUser(profileData);
 
 	// The collector walks parent roles without the tenant bindings, so only what is held in the tenant stays.
-	const QByteArrayList permissions = GetTenantUserPermissions(*effectiveUserPtr, currentTenantId, currentProductId, bindingPtr, roleProvPtr);
+	QByteArrayList permissions = GetTenantUserPermissions(*effectiveUserPtr, currentTenantId, currentProductId, bindingPtr, roleProvPtr, &isComplete);
+	if (!isComplete){
+		errorMessage = QStringLiteral("Unable to read organization permissions.");
+
+		return sdl::V1_0::imtauth::CProfileData();
+	}
+	if (!currentTenantId.isEmpty() && currentProductId == gqlContextPtr->GetProductId()){
+		permissions = imtgql::CollectTenantScopedPermissions(*gqlContextPtr, permissions);
+		if (objectId == requestUserId && gqlContextPtr->IsTenantOwner()){
+			permissions = imtgql::CollectTenantOwnerPermissions(*gqlContextPtr);
+		}
+		if (gqlContextPtr->HasPermissionBoundary()){
+			const QByteArrayList boundary = gqlContextPtr->GetPermissionBoundary();
+			permissions.removeIf([&boundary](const QByteArray& id){ return !boundary.contains(id); });
+		}
+	}
 	imtsdl::TElementList<sdl::V1_0::imtauth::CAssignment> permissionList;
 	QByteArrayList listedIds;
 	for (const istd::TNullableValue<sdl::V1_0::imtauth::CAssignment>& assignment : *profileData.permissions){
@@ -193,11 +211,12 @@ sdl::V1_0::imtauth::CGetUserOrganizationsPayload CProfileControllerComp::OnGetUs
 {
 	sdl::V1_0::imtauth::CGetUserOrganizationsPayload response;
 	sdl::V1_0::imtauth::GetUserOrganizationsRequestArguments arguments = getUserOrganizationsRequest.GetRequestedArguments();
-
-	QByteArray userId;
-	if (arguments.input->id){
-		userId = *arguments.input->id;
+	if (!arguments.input.has_value() || !arguments.input->id || arguments.input->id->isEmpty()){
+		errorMessage = QStringLiteral("Profile user id is required");
+		return response;
 	}
+
+	const QByteArray userId = *arguments.input->id;
 
 	// The organizations of a user are his own business
 	const imtgql::IGqlContext* requestContextPtr = gqlRequest.GetRequestContext();
@@ -209,9 +228,7 @@ sdl::V1_0::imtauth::CGetUserOrganizationsPayload CProfileControllerComp::OnGetUs
 		return response;
 	}
 
-	if (!userId.isEmpty()){
-		response.organizations = CreateOrganizationList(userId, imtgql::GetRequestProductId(gqlRequest));
-	}
+	response.organizations = CreateOrganizationList(userId, imtgql::GetRequestProductId(gqlRequest));
 
 	return response;
 }
@@ -335,10 +352,11 @@ sdl::V1_0::imtauth::CSetProfileResponse CProfileControllerComp::OnSetProfile(
 	}
 
 	sdl::V1_0::imtauth::SetProfileRequestArguments arguments = setProfileRequest.GetRequestedArguments();
-	QByteArray id;
-	if (arguments.input->id){
-		id = *arguments.input->id;
+	if (!arguments.input.has_value() || !arguments.input->id || arguments.input->id->isEmpty()){
+		errorMessage = QStringLiteral("Profile user id is required");
+		return sdl::V1_0::imtauth::CSetProfileResponse();
 	}
+	const QByteArray id = *arguments.input->id;
 
 	// Only the superuser may change another user's profile.
 	const imtgql::IGqlContext* requestContextPtr = gqlRequest.GetRequestContext();

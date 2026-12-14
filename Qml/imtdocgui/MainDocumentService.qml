@@ -155,6 +155,8 @@ QtObject {
             let documentIds = documentManager.getOpenedDocumentIds();
             for (let i = 0; i < documentIds.length; ++i){
                 let documentId = documentIds[i];
+                if (typeof documentManager.documentHasPendingUpdates === "function" && documentManager.documentHasPendingUpdates(documentId))
+                    return true;
                 let untouched = typeof documentManager.documentIsUntouchedNew === "function" && documentManager.documentIsUntouchedNew(documentId);
                 if (documentManager.documentIsDirty(documentId) && !untouched)
                     return true;

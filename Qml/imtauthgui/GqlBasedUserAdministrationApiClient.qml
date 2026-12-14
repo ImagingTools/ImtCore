@@ -627,6 +627,8 @@ QtObject {
 		DocumentRepresentationController {
 			id: userReprController
 
+			waitForUpdatesBeforeSave: true
+
 			representationModel: UserData {
 				m_id: UuidGenerator.generateUUID()
 				m_enabled: true
@@ -706,6 +708,11 @@ QtObject {
 					userReprController.updateDocumentFailed(userReprController.documentId, message)
 					// The refused change was not applied: show what the document holds.
 					userReprController.updateRepresentationFromDocument()
+				}
+
+				function onAuthorizationLost(){
+					userReprController.updateDocumentFailed(userReprController.documentId, qsTr("The session ended before the changes were applied"))
+					finished(-1)
 				}
 			}
 
