@@ -29,10 +29,11 @@ TestCase {
 		GraphicsModel {}
 	}
 
+	// A QML shape added to a layer directly (CircleShape would name the SDL type of imt2dPaintSystemSdl here)
 	Component {
-		id: circleShapeComp
+		id: pointShapeComp
 
-		CircleShape {}
+		PointShape {}
 	}
 
 	property var graphicsView: null
@@ -104,7 +105,7 @@ TestCase {
 		graphicsView.addShapeModel(modelB)
 
 		// A shape added to the layer directly
-		let ownShape = createTemporaryObject(circleShapeComp, testCase)
+		let ownShape = createTemporaryObject(pointShapeComp, testCase)
 		ownShape.center = Qt.point(300, 0)
 		activeLayer.addShape(ownShape)
 		compare(getCenterXList(activeLayer), [1, 2, 20, 21, 300])
