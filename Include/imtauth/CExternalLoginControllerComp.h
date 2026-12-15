@@ -28,6 +28,42 @@ namespace imtauth
 
 
 /**
+	Settings of the external sign-in: addresses, linking and registration rules, timeouts. A class of its own: one
+	component function can hold only a limited number of static objects (MSVC C2603), and the controller reached it.
+*/
+class CExternalLoginSettingsCompBase: public ilog::CLoggerComponentBase
+{
+public:
+	typedef ilog::CLoggerComponentBase BaseClass;
+
+	I_BEGIN_BASE_COMPONENT(CExternalLoginSettingsCompBase);
+		I_ASSIGN(m_callbackUrlAttrPtr, "CallbackUrl", "Public URL of the callback servlet, registered at the providers as redirect URI", true, "");
+		I_ASSIGN(m_callbackUrlParamCompPtr, "CallbackUrlParam", "Callback URL from the settings, used instead of CallbackUrl if not empty", false, "CallbackUrlParam");
+		I_ASSIGN(m_postLogoutRedirectUrlAttrPtr, "PostLogoutRedirectUrl", "URL the provider returns to after the sign-out, registered at the providers", false, "");
+		I_ASSIGN(m_postLogoutRedirectUrlParamCompPtr, "PostLogoutRedirectUrlParam", "Post-logout URL from the settings, used instead of PostLogoutRedirectUrl if not empty", false, "PostLogoutRedirectUrlParam");
+		I_ASSIGN(m_linkByVerifiedEmailAttrPtr, "LinkByVerifiedEmail", "Link an external account at its first sign-in to the user with the same verified e-mail", true, true);
+		I_ASSIGN(m_allowRegistrationAttrPtr, "AllowRegistration", "Create a user for an external account with a verified e-mail that matches no user", true, false);
+		I_ASSIGN(m_verifyIdTokenSignatureAttrPtr, "VerifyIdTokenSignature", "Verify the signature of the ID tokens with the keys of the provider", true, true);
+		I_ASSIGN(m_loginTimeoutAttrPtr, "LoginTimeout", "Seconds a started login waits for the provider", true, 600);
+		I_ASSIGN(m_requestTimeoutAttrPtr, "RequestTimeout", "Timeout of the requests to the provider in milliseconds", true, 15000);
+		I_ASSIGN(m_metadataCacheTimeAttrPtr, "MetadataCacheTime", "Seconds the discovery documents and keys of the providers are kept", true, 3600);
+	I_END_COMPONENT;
+
+protected:
+	I_ATTR(QString, m_callbackUrlAttrPtr);
+	I_REF(iprm::ITextParam, m_callbackUrlParamCompPtr);
+	I_ATTR(QString, m_postLogoutRedirectUrlAttrPtr);
+	I_REF(iprm::ITextParam, m_postLogoutRedirectUrlParamCompPtr);
+	I_ATTR(bool, m_linkByVerifiedEmailAttrPtr);
+	I_ATTR(bool, m_allowRegistrationAttrPtr);
+	I_ATTR(bool, m_verifyIdTokenSignatureAttrPtr);
+	I_ATTR(int, m_loginTimeoutAttrPtr);
+	I_ATTR(int, m_requestTimeoutAttrPtr);
+	I_ATTR(int, m_metadataCacheTimeAttrPtr);
+};
+
+
+/**
 	Sign-in with external identity providers as a confidential OAuth 2.0 / OpenID Connect client.
 
 	The pending logins are kept for LoginTimeout seconds, in memory or, with RecordCollection, in a collection
@@ -43,11 +79,11 @@ namespace imtauth
 	Connect provider without issuer is not offered.
 */
 class CExternalLoginControllerComp:
-			public ilog::CLoggerComponentBase,
+			public CExternalLoginSettingsCompBase,
 			virtual public IExternalLoginController
 {
 public:
-	typedef ilog::CLoggerComponentBase BaseClass;
+	typedef CExternalLoginSettingsCompBase BaseClass;
 
 	I_BEGIN_COMPONENT(CExternalLoginControllerComp);
 		I_REGISTER_INTERFACE(IExternalLoginController);
@@ -60,16 +96,6 @@ public:
 		I_ASSIGN(m_roleCollectionCompPtr, "RoleCollection", "Role collection, the default role of the product is given to registered users", false, "RoleCollection");
 		I_ASSIGN(m_groupCollectionCompPtr, "GroupCollection", "User groups; a group given by the groups claim must exist in it", false, "GroupCollection");
 		I_ASSIGN(m_recordCollectionCompPtr, "RecordCollection", "Pending logins and external sessions shared by the instances of the server, kept in memory if not set", false, "RecordCollection");
-		I_ASSIGN(m_callbackUrlAttrPtr, "CallbackUrl", "Public URL of the callback servlet, registered at the providers as redirect URI", true, "");
-		I_ASSIGN(m_callbackUrlParamCompPtr, "CallbackUrlParam", "Callback URL from the settings, used instead of CallbackUrl if not empty", false, "CallbackUrlParam");
-		I_ASSIGN(m_postLogoutRedirectUrlAttrPtr, "PostLogoutRedirectUrl", "URL the provider returns to after the sign-out, registered at the providers", false, "");
-		I_ASSIGN(m_postLogoutRedirectUrlParamCompPtr, "PostLogoutRedirectUrlParam", "Post-logout URL from the settings, used instead of PostLogoutRedirectUrl if not empty", false, "PostLogoutRedirectUrlParam");
-		I_ASSIGN(m_linkByVerifiedEmailAttrPtr, "LinkByVerifiedEmail", "Link an external account at its first sign-in to the user with the same verified e-mail", true, true);
-		I_ASSIGN(m_allowRegistrationAttrPtr, "AllowRegistration", "Create a user for an external account with a verified e-mail that matches no user", true, false);
-		I_ASSIGN(m_verifyIdTokenSignatureAttrPtr, "VerifyIdTokenSignature", "Verify the signature of the ID tokens with the keys of the provider", true, true);
-		I_ASSIGN(m_loginTimeoutAttrPtr, "LoginTimeout", "Seconds a started login waits for the provider", true, 600);
-		I_ASSIGN(m_requestTimeoutAttrPtr, "RequestTimeout", "Timeout of the requests to the provider in milliseconds", true, 15000);
-		I_ASSIGN(m_metadataCacheTimeAttrPtr, "MetadataCacheTime", "Seconds the discovery documents and keys of the providers are kept", true, 3600);
 	I_END_COMPONENT;
 
 	// reimplemented (imtauth::IExternalLoginController)
@@ -208,16 +234,6 @@ private:
 	I_REF(imtbase::IObjectCollection, m_roleCollectionCompPtr);
 	I_REF(imtbase::IObjectCollection, m_groupCollectionCompPtr);
 	I_REF(imtbase::IObjectCollection, m_recordCollectionCompPtr);
-	I_ATTR(QString, m_callbackUrlAttrPtr);
-	I_REF(iprm::ITextParam, m_callbackUrlParamCompPtr);
-	I_ATTR(QString, m_postLogoutRedirectUrlAttrPtr);
-	I_REF(iprm::ITextParam, m_postLogoutRedirectUrlParamCompPtr);
-	I_ATTR(bool, m_linkByVerifiedEmailAttrPtr);
-	I_ATTR(bool, m_allowRegistrationAttrPtr);
-	I_ATTR(bool, m_verifyIdTokenSignatureAttrPtr);
-	I_ATTR(int, m_loginTimeoutAttrPtr);
-	I_ATTR(int, m_requestTimeoutAttrPtr);
-	I_ATTR(int, m_metadataCacheTimeAttrPtr);
 
 	mutable CExternalLoginRecordStore m_recordStore;
 

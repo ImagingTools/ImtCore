@@ -15,15 +15,48 @@ namespace imtauth
 
 
 /**
+	Attributes of the external provider components that govern the accounts: e-mail domains, password sign-in,
+	groups and the second factor. A class of its own: one component function can hold only a limited number of
+	static objects (MSVC C2603), and the provider component reached it.
+*/
+class CExternalOidcProviderPolicyCompBase: public ilog::CLoggerComponentBase
+{
+public:
+	typedef ilog::CLoggerComponentBase BaseClass;
+
+	I_BEGIN_BASE_COMPONENT(CExternalOidcProviderPolicyCompBase);
+		I_ASSIGN_MULTI_0(m_emailDomainsAttrPtr, "EmailDomains", "E-mail domains whose users are sent to this provider", false);
+		I_ASSIGN(m_emailDomainsParamCompPtr, "EmailDomainsParam", "E-mail domains from the settings, separated by commas or spaces, used instead of EmailDomains if not empty", false, "EmailDomainsParam");
+		I_ASSIGN(m_isPasswordSignInDisabledAttrPtr, "PasswordSignInDisabled", "Users of the e-mail domains may only sign in with this provider", true, false);
+		I_ASSIGN(m_groupsClaimAttrPtr, "GroupsClaim", "Claim holding the groups of the account, no groups are taken over if not set", false, "");
+		I_ASSIGN_MULTI_0(m_externalGroupsAttrPtr, "ExternalGroups", "External groups, each giving the internal group at the same position of InternalGroupIds", false);
+		I_ASSIGN_MULTI_0(m_internalGroupIdsAttrPtr, "InternalGroupIds", "IDs of the internal user groups given by the external groups", false);
+		I_ASSIGN_MULTI_0(m_multiFactorMethodsAttrPtr, "MultiFactorMethods", "Values of the 'amr' claim proving a sign-in with several factors, 'mfa' if not set", false);
+		I_ASSIGN_MULTI_0(m_multiFactorContextsAttrPtr, "MultiFactorContexts", "Values of the 'acr' claim proving a sign-in with several factors", false);
+	I_END_COMPONENT;
+
+protected:
+	I_MULTIATTR(QString, m_emailDomainsAttrPtr);
+	I_REF(iprm::ITextParam, m_emailDomainsParamCompPtr);
+	I_ATTR(bool, m_isPasswordSignInDisabledAttrPtr);
+	I_ATTR(QString, m_groupsClaimAttrPtr);
+	I_MULTIATTR(QString, m_externalGroupsAttrPtr);
+	I_MULTIATTR(QByteArray, m_internalGroupIdsAttrPtr);
+	I_MULTIATTR(QString, m_multiFactorMethodsAttrPtr);
+	I_MULTIATTR(QString, m_multiFactorContextsAttrPtr);
+};
+
+
+/**
 	Common part of the external provider components: client registration and the attributes
 	every provider has. Brand components only describe the endpoints of their provider.
 */
 class CExternalOidcProviderCompBase:
-			public ilog::CLoggerComponentBase,
+			public CExternalOidcProviderPolicyCompBase,
 			virtual public IExternalOidcProvider
 {
 public:
-	typedef ilog::CLoggerComponentBase BaseClass;
+	typedef CExternalOidcProviderPolicyCompBase BaseClass;
 
 	I_BEGIN_BASE_COMPONENT(CExternalOidcProviderCompBase);
 		I_REGISTER_INTERFACE(IExternalOidcProvider);
@@ -36,14 +69,6 @@ public:
 		I_ASSIGN(m_scopesAttrPtr, "Scopes", "Space-separated scopes, the brand default if not set", false, "");
 		I_ASSIGN(m_jwksUriAttrPtr, "JwksUri", "URL of the keys signing the ID tokens, the brand default or the discovery document if not set", false, "");
 		I_ASSIGN(m_endSessionEndpointAttrPtr, "EndSessionEndpoint", "Sign-out endpoint of the provider, the discovery document if not set", false, "");
-		I_ASSIGN_MULTI_0(m_emailDomainsAttrPtr, "EmailDomains", "E-mail domains whose users are sent to this provider", false);
-		I_ASSIGN(m_emailDomainsParamCompPtr, "EmailDomainsParam", "E-mail domains from the settings, separated by commas or spaces, used instead of EmailDomains if not empty", false, "EmailDomainsParam");
-		I_ASSIGN(m_isPasswordSignInDisabledAttrPtr, "PasswordSignInDisabled", "Users of the e-mail domains may only sign in with this provider", true, false);
-		I_ASSIGN(m_groupsClaimAttrPtr, "GroupsClaim", "Claim holding the groups of the account, no groups are taken over if not set", false, "");
-		I_ASSIGN_MULTI_0(m_externalGroupsAttrPtr, "ExternalGroups", "External groups, each giving the internal group at the same position of InternalGroupIds", false);
-		I_ASSIGN_MULTI_0(m_internalGroupIdsAttrPtr, "InternalGroupIds", "IDs of the internal user groups given by the external groups", false);
-		I_ASSIGN_MULTI_0(m_multiFactorMethodsAttrPtr, "MultiFactorMethods", "Values of the 'amr' claim proving a sign-in with several factors, 'mfa' if not set", false);
-		I_ASSIGN_MULTI_0(m_multiFactorContextsAttrPtr, "MultiFactorContexts", "Values of the 'acr' claim proving a sign-in with several factors", false);
 	I_END_COMPONENT;
 
 	// reimplemented (imtauth::IExternalOidcProvider)
@@ -88,14 +113,6 @@ private:
 	I_ATTR(QString, m_scopesAttrPtr);
 	I_ATTR(QString, m_jwksUriAttrPtr);
 	I_ATTR(QString, m_endSessionEndpointAttrPtr);
-	I_MULTIATTR(QString, m_emailDomainsAttrPtr);
-	I_REF(iprm::ITextParam, m_emailDomainsParamCompPtr);
-	I_ATTR(bool, m_isPasswordSignInDisabledAttrPtr);
-	I_ATTR(QString, m_groupsClaimAttrPtr);
-	I_MULTIATTR(QString, m_externalGroupsAttrPtr);
-	I_MULTIATTR(QByteArray, m_internalGroupIdsAttrPtr);
-	I_MULTIATTR(QString, m_multiFactorMethodsAttrPtr);
-	I_MULTIATTR(QString, m_multiFactorContextsAttrPtr);
 };
 
 
