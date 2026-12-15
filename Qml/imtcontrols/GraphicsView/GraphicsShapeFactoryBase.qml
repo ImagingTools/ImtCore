@@ -21,6 +21,16 @@ QtObject {
 	// The shape keeps the item in shapeModel: changes of the item are shown (updateQmlShape),
 	// changes made on the canvas are written back into the item (updateShapeModel).
 	function createQmlShape(shapeItemArg, layerArg) {
+		let shapeObj = createShapeObject(shapeItemArg)
+		if(shapeObj && layerArg){
+			layerArg.addShape(shapeObj)
+		}
+
+		return shapeObj
+	}
+
+	// Creates the QML shape for the SDL item and binds it, without adding it to a layer
+	function createShapeObject(shapeItemArg){
 		let shapeComp = getShapeComp(shapeItemArg)
 		if(!shapeComp){
 			return null
@@ -31,7 +41,6 @@ QtObject {
 		shapeObj.shapeModel = shapeItemArg
 		updateQmlShape(shapeObj, shapeItemArg)
 		updateShapeAttributes(shapeObj, shapeItemArg)
-		layerArg.addShape(shapeObj)
 
 		return shapeObj
 	}

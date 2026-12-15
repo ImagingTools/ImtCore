@@ -45,10 +45,11 @@ Rectangle {
 		}
 	}
 
-	// Shows the shapes of the GraphicsModel in the view (iview::IViewExtender::AddItemsToScene).
-	// layerId: the layer for the shapes that name none in ShapeAttributes.layer ("" = the active layer); a layer the view
-	// does not have is created. Returns the manager of the model (the one there is if the model was added before).
-	function addShapeModel(graphicsModel, layerId){
+	// Shows the shapes of the GraphicsModel in the view (iview::IViewExtender::AddItemsToScene). Every shape goes into the
+	// layer of its type as in iview::CViewBase::ConnectShape (GraphicsShapeFactoryManager.getConnectLayer).
+	// isBackground: the shapes are placed in the scene background (SF_BACKGROUND): a shape that is not a background shape
+	// goes into the inactive layer. Returns the manager of the model (the one there is if the model was added before).
+	function addShapeModel(graphicsModel, isBackground){
 		if(!graphicsModel){
 			return null
 		}
@@ -60,7 +61,7 @@ Rectangle {
 
 		manager = shapeModelManagerComp.createObject(graphicsView, {
 														 "graphicsViewItem": graphicsView,
-														 "layerId": layerId ? layerId : ""
+														 "isBackground": isBackground === true
 													 })
 		manager.tileLoader = Qt.binding(function(){ return graphicsView.shapeFactoryManger.tileLoader })
 
@@ -213,12 +214,13 @@ Rectangle {
 	property int renderStrategy: Canvas.Threaded
 	property int paintPauseDuration: 10
 
-	// Draw buffer (iview::CDrawBuffer): the layers in bufferedLayerIds are drawn into a second canvas below, which is
-	// repainted only if the view transformation, the size or their content changed (requestPaint(),
-	// requestLayerPaint() of a buffered layer, a loaded image). Interactions in the other layers repaint only the
-	// upper canvas.
+	// Draw buffer (iview::CDrawBuffer, the background buffer of iview::CViewBase): the layers up to lastBackgroundLayerIndex
+	// (background and calibration, as iview::CCalibratedViewBase::InsertDefaultLayers sets it) are drawn into a second
+	// canvas below, which is repainted only if the view transformation, the size or their content changed
+	// (requestPaint(), requestLayerPaint() of a buffered layer, a loaded image). The other layers (inactive, active,
+	// tools) are drawn on the upper canvas at every paint.
 	property bool isDrawBufferEnabled: true
-	property var bufferedLayerIds: ["background", "inactive"]
+	property int lastBackgroundLayerIndex: -1
 	property int bufferRevision: 0
 	property int bufferPaintCount: 0 // painted buffer frames, for tests
 	property alias drawBufferCanvas: bufferCanvas
@@ -261,27 +263,7 @@ Rectangle {
 		Events.subscribeEvent("DesignSchemeChanged", designSchemeChanged);
 		Events.subscribeEvent("AppSizeChanged", appSizeChanged)
 
-		let layerBackground = layerComp.createObject(this);
-		layerBackground.layerId = "background";
-		layerBackground.viewItem = graphicsView;
-		layerModel.push(layerBackground);
-
-		let layerInactive = layerComp.createObject(this);
-		layerInactive.layerId = "inactive";
-		layerInactive.viewItem = graphicsView;
-		layerModel.push(layerInactive);
-
-		let layerActive = layerComp.createObject(this);
-		layerActive.layerId = "active";
-		layerActive.viewItem = graphicsView;
-		layerActive.isActive = true;
-		layerModel.push(layerActive);
-
-		let layerTools = layerComp.createObject(this);
-		layerTools.layerId = "tools";
-		layerTools.viewItem = graphicsView;
-		layerTools.canApplyViewTransform = false;
-		layerModel.push(layerTools);
+		insertDefaultLayers()
 
 		if(displayCalibration){
 			updateCalibrationGrid()
@@ -362,8 +344,15 @@ Rectangle {
 		requestPaintPause.restart();
 	}
 
+	// Whether the layer is drawn into the draw buffer (its index up to lastBackgroundLayerIndex)
 	function isLayerBuffered(layer){
-		return isDrawBufferEnabled && bufferedLayerIds.indexOf(layer.layerId) >= 0
+		if(!isDrawBufferEnabled || !layer){
+			return false
+		}
+
+		let index = layerModel.indexOf(layer)
+
+		return index >= 0 && index <= lastBackgroundLayerIndex
 	}
 
 	// The content of the buffered layers changed
@@ -393,7 +382,7 @@ Rectangle {
 		requestPaint()
 	}
 
-	onBufferedLayerIdsChanged: {
+	onLastBackgroundLayerIndexChanged: {
 		requestPaint()
 	}
 
@@ -401,17 +390,77 @@ Rectangle {
 		canvas.requestPaint()
 	}
 
-	function createLayer(layerId){
-		let layer = layerComp.createObject(this);
-		layer.layerId = layerId;
-		layer.viewItem = graphicsView;
-
-		if(layerModel.length){
-			layerModel.splice (layerModel.length - 2, 0,layer);
-			return layer;
+	// The layers of iview::CCalibratedViewBase::InsertDefaultLayers (CViewBase::InsertDefaultLayers and the calibration and
+	// tools layers), from the bottom: background, calibration, inactive, active, tools. Shapes of a model are connected
+	// to the background, inactive and active layers only (GraphicsShapeFactoryManager.getConnectLayer, as
+	// CViewBase::ConnectShape); the calibration layer holds the calibration grid, the tools layer the view tools.
+	function insertDefaultLayers(){
+		if(layerModel.length > 0){
+			return
 		}
 
-		return null;
+		insertLayer(createLayerObject("background"), -1)
+		insertLayer(createLayerObject("inactive"), -1)
+
+		let activeLayer = createLayerObject("active")
+		activeLayer.isActive = true
+		insertLayer(activeLayer, -1)
+
+		let calibrationIndex = insertLayer(createLayerObject("calibration"), 1)
+
+		let toolsLayer = createLayerObject("tools")
+		toolsLayer.canApplyViewTransform = false
+		insertLayer(toolsLayer, -1)
+
+		lastBackgroundLayerIndex = calibrationIndex
+	}
+
+	function createLayerObject(layerId){
+		let layer = layerComp.createObject(this)
+		layer.layerId = layerId
+		layer.viewItem = graphicsView
+
+		return layer
+	}
+
+	// iview::CViewBase::InsertLayer: inserts the layer at the index (-1: on top) and returns its index.
+	// The layers of the draw buffer stay the same (lastBackgroundLayerIndex follows a layer inserted below it).
+	function insertLayer(layer, index){
+		if(index === undefined || index < 0 || index > layerModel.length){
+			index = layerModel.length
+		}
+
+		layerModel.splice(index, 0, layer)
+		layer.viewItem = graphicsView
+		if(lastBackgroundLayerIndex >= index){
+			lastBackgroundLayerIndex++
+		}
+
+		requestPaint()
+
+		return index
+	}
+
+	// iview::CViewBase::RemoveLayer
+	function removeLayer(index){
+		if(index < 0 || index >= layerModel.length){
+			return
+		}
+
+		layerModel.splice(index, 1)
+		if(lastBackgroundLayerIndex >= index){
+			lastBackgroundLayerIndex--
+		}
+
+		requestPaint()
+	}
+
+	// Creates a layer and inserts it at the index (-1 or none: on top, as InsertLayer)
+	function createLayer(layerId, index){
+		let layer = createLayerObject(layerId)
+		insertLayer(layer, index === undefined ? -1 : index)
+
+		return layer
 	}
 
 	function getLayer(layerId){
@@ -436,21 +485,37 @@ Rectangle {
 		return getLayer("tools");
 	}
 
-	// The layer of the calibration grid, below the tools layer; created on demand
+	// The layer of the calibration grid (iview::CCalibratedViewBase::GetCalibrationLayer), directly above the background
 	function getCalibrationLayer(){
-		let layer = getLayer("calibration")
-		if(layer){
-			return layer
+		return getLayer("calibration")
+	}
+
+	// The layers that take the mouse (iview::ISelectableLayer), from the top as iview::CViewBase::OnMouseButton asks them;
+	// an invisible layer takes nothing
+	function getSelectableLayers(){
+		let result = []
+		for(let i = layerModel.length - 1; i >= 0; i--){
+			let layer = layerModel[i]
+			if(layer.isActive && layer.visible){
+				result.push(layer)
+			}
 		}
 
-		layer = layerComp.createObject(this)
-		layer.layerId = "calibration"
-		layer.viewItem = graphicsView
+		return result
+	}
 
-		let toolsIndex = layerModel.indexOf(getToolsLayer())
-		layerModel.splice(toolsIndex >= 0 ? toolsIndex : layerModel.length, 0, layer)
+	// The shapes of the selectable layers in the order they are drawn
+	function getInteractiveShapes(){
+		let result = []
+		let layers = getSelectableLayers()
+		for(let i = layers.length - 1; i >= 0; i--){
+			let shapes = layers[i].shapeModel
+			for(let j = 0; j < shapes.length; j++){
+				result.push(shapes[j])
+			}
+		}
 
-		return layer
+		return result
 	}
 
 	onDisplayCalibrationChanged: {
@@ -793,7 +858,7 @@ Rectangle {
 
 	function getSelectedTickerShapes(){
 		let result = []
-		let shapes = getActiveLayer().shapeModel
+		let shapes = getInteractiveShapes()
 		for(let i = 0; i < shapes.length; i++){
 			if(isTickerShape(shapes[i]) && shapes[i].isSelected){
 				result.push(shapes[i])
@@ -805,7 +870,7 @@ Rectangle {
 
 	function updateSelectedShapeCount(){
 		let count = 0
-		let shapes = getActiveLayer().shapeModel
+		let shapes = getInteractiveShapes()
 		for(let i = 0; i < shapes.length; i++){
 			if(shapes[i].isSelected){
 				count++
@@ -815,20 +880,24 @@ Rectangle {
 		canvas.selectedShapeCount = count
 	}
 
-	// The touched shape with tickers of the active layer and its touch state: the selected shapes first, the topmost first
+	// The touched shape with tickers and its touch state: the selectable layers from the top (CViewBase::OnMouseButton),
+	// in a layer the selected shapes first, the topmost first (CInteractiveViewLayer)
 	function findTouchedTickerShape(position){
-		let shapes = getActiveLayer().shapeModel
-		for(let pass = 0; pass < 2; pass++){
-			let isSelectedPass = pass === 0
-			for(let i = shapes.length - 1; i >= 0; i--){
-				let shape = shapes[i]
-				if(!isTickerShape(shape) || shape.isSelected !== isSelectedPass){
-					continue
-				}
+		let layers = getSelectableLayers()
+		for(let layerIndex = 0; layerIndex < layers.length; layerIndex++){
+			let shapes = layers[layerIndex].shapeModel
+			for(let pass = 0; pass < 2; pass++){
+				let isSelectedPass = pass === 0
+				for(let i = shapes.length - 1; i >= 0; i--){
+					let shape = shapes[i]
+					if(!isTickerShape(shape) || shape.isSelected !== isSelectedPass){
+						continue
+					}
 
-				let touchState = shape.getTouchState(position)
-				if(touchState !== shape.touchNone){
-					return {"shape": shape, "touchState": touchState}
+					let touchState = shape.getTouchState(position)
+					if(touchState !== shape.touchNone){
+						return {"shape": shape, "touchState": touchState}
+					}
 				}
 			}
 		}
@@ -984,9 +1053,11 @@ Rectangle {
 		}
 	}
 
+	// layerArg: the layer, else all selectable layers
 	function updateSelectedShapeModels(layerArg){
-		for (let i = 0; i < layerArg.shapeModel.length; i++){
-			let shape = layerArg.shapeModel[i];
+		let shapes = layerArg ? layerArg.shapeModel : getInteractiveShapes()
+		for (let i = 0; i < shapes.length; i++){
+			let shape = shapes[i];
 			if(shape.isSelected && shape.updateModel !== undefined){
 				shape.updateModel()
 			}
@@ -1005,7 +1076,7 @@ Rectangle {
 		}
 		for(let i = 0; i < graphicsView.layerModel.length ; i++){
 			let layer = graphicsView.layerModel[i];
-			if(layer.layerId == "active" /*|| layer.layerId == "inactive"*/){
+			if(layer.isActive && layer.visible){
 				let shapeModel = layer.shapeModel;
 
 				for(let j = 0; j < shapeModel.length; j++){
@@ -1035,7 +1106,7 @@ Rectangle {
 	function clearSelection(exeptShape){
 		for(let i = 0; i < graphicsView.layerModel.length ; i++){
 			let layer = graphicsView.layerModel[i];
-			if(layer.layerId == "active" /*|| layer.layerId == "inactive"*/){
+			if(layer.isActive){
 				let shapeModel = layer.shapeModel;
 				for(let j = 0; j < shapeModel.length; j++){
 					let shape = shapeModel[j];
@@ -1052,10 +1123,10 @@ Rectangle {
 		if(!graphicsView.hasHoverReaction){
 			return;
 		}
-		let activeLayer = getActiveLayer()
+		let interactiveShapes = getInteractiveShapes()
 
-		for (let i = 0; i < activeLayer.shapeModel.length; i++){
-			let shape = activeLayer.shapeModel[i];
+		for (let i = 0; i < interactiveShapes.length; i++){
+			let shape = interactiveShapes[i];
 			shape.mousePositionChanged(position)
 		}
 	}
@@ -1360,10 +1431,11 @@ Rectangle {
 					return
 				}
 
-				let activeLayer = graphicsView.getActiveLayer()
+				let interactiveShapes = graphicsView.getInteractiveShapes()
 
-				for (let i = 0; i < activeLayer.shapeModel.length; i++){
-					let shape = activeLayer.shapeModel[i];
+				
+for (let i = 0; i < interactiveShapes.length; i++){
+					let shape = interactiveShapes[i];
 					shape.mouseClicked(mouse)
 				}
 			}
@@ -1390,10 +1462,11 @@ Rectangle {
 					return
 				}
 
-				let activeLayer = graphicsView.getActiveLayer()
+				let interactiveShapes = graphicsView.getInteractiveShapes()
 
-				for (let i = 0; i < activeLayer.shapeModel.length; i++){
-					let shape = activeLayer.shapeModel[i];
+				
+for (let i = 0; i < interactiveShapes.length; i++){
+					let shape = interactiveShapes[i];
 					shape.mousePressed(mouse)
 				}
 
@@ -1457,10 +1530,11 @@ Rectangle {
 					return
 				}
 
-				let activeLayer = graphicsView.getActiveLayer()
+				let interactiveShapes = graphicsView.getInteractiveShapes()
 
-				for (let i = 0; i < activeLayer.shapeModel.length; i++){
-					let shape = activeLayer.shapeModel[i];
+				
+for (let i = 0; i < interactiveShapes.length; i++){
+					let shape = interactiveShapes[i];
 					shape.mouseReleased(mouse)
 				}
 
@@ -1474,7 +1548,7 @@ Rectangle {
 
 				// The edit is finished: the shapes bound to an SDL model write their geometry back into it
 				// (unchanged values do not report a change)
-				graphicsView.updateSelectedShapeModels(activeLayer)
+				graphicsView.updateSelectedShapeModels()
 
 				let shape = graphicsView.findObject(mouse.x, mouse.y)
 				if(graphicsView.isSelectionMode && mouse.modifiers & Qt.ControlModifier && !graphicsView.restrictSelect){//Ctrl
@@ -1539,9 +1613,10 @@ Rectangle {
 
 				let found = false;
 				let margin_ = Style.marginM;
-				let activeLayer = graphicsView.getActiveLayer()
-				for (let i = 0; i < activeLayer.shapeModel.length; i++){
-					let shape = activeLayer.shapeModel[i];
+				let interactiveShapes = graphicsView.getInteractiveShapes()
+				
+for (let i = 0; i < interactiveShapes.length; i++){
+					let shape = interactiveShapes[i];
 					if(shape.isSelected && !graphicsView.isTickerShape(shape) /*&& graphicsView.isSelectionMode*/){
 						found = true;
 
@@ -1713,10 +1788,11 @@ Rectangle {
 				}
 
 				if(!graphicsView.isSelectionMode && controlArea.isPressed){
-					let activeLayer = graphicsView.getActiveLayer()
+					let interactiveShapes = graphicsView.getInteractiveShapes()
 
-					for (let i = 0; i < activeLayer.shapeModel.length; i++){
-						let shape = activeLayer.shapeModel[i];
+					
+for (let i = 0; i < interactiveShapes.length; i++){
+						let shape = interactiveShapes[i];
 						shape.mousePositionChanged(mouse)
 					}
 				}

@@ -147,21 +147,21 @@ TestCase {
 		compare(getCenterXList(activeLayer), [1, 30])
 	}
 
-	function test_layerOfTheModel(){
+	// A model added as background (iqt2d::TViewExtenderCompBase, SF_BACKGROUND): a shape that is not a background shape
+	// goes into the inactive layer
+	function test_backgroundModel(){
 		let modelB = createModelFromJson('{"shapes":['
 					+ '{"__typename":"CircleShape","circle":{"center":{"x":20,"y":0},"radius":1}},'
+					+ '{"__typename":"CircleShape","circle":{"center":{"x":30,"y":0},"radius":1},"attributes":{"layer":"active"}},'
 					+ '{"__typename":"CircleShape","circle":{"center":{"x":40,"y":0},"radius":1},"attributes":{"layer":"background"}}]}')
 
-		graphicsView.addShapeModel(modelB, "overlay")
-		let overlayLayer = graphicsView.getLayer("overlay")
-		verify(overlayLayer)
-		compare(getCenterXList(overlayLayer), [20])
-		// ShapeAttributes.layer has priority
+		graphicsView.addShapeModel(modelB, true)
+		compare(getCenterXList(graphicsView.getInactiveLayer()), [20, 30])
 		compare(getCenterXList(graphicsView.getBackgroundLayer()), [40])
 		compare(getCenterXList(graphicsView.getActiveLayer()), [])
 
 		verify(graphicsView.removeShapeModel(modelB))
-		compare(getCenterXList(overlayLayer), [])
+		compare(getCenterXList(graphicsView.getInactiveLayer()), [])
 		compare(getCenterXList(graphicsView.getBackgroundLayer()), [])
 	}
 

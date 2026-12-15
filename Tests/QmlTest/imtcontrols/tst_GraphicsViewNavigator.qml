@@ -43,8 +43,10 @@ TestCase {
 	}
 
 	function test_bufferedLayers(){
+		// The background buffer of iview::CCalibratedViewBase: background and calibration
 		verify(graphicsView.isLayerBuffered(graphicsView.getBackgroundLayer()))
-		verify(graphicsView.isLayerBuffered(graphicsView.getInactiveLayer()))
+		verify(graphicsView.isLayerBuffered(graphicsView.getCalibrationLayer()))
+		verify(!graphicsView.isLayerBuffered(graphicsView.getInactiveLayer()))
 		verify(!graphicsView.isLayerBuffered(graphicsView.getActiveLayer()))
 		verify(!graphicsView.isLayerBuffered(graphicsView.getToolsLayer()))
 

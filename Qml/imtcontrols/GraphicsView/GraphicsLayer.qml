@@ -13,8 +13,11 @@ QtObject {
 	property var shapeModel: [];
 
 	property bool enabled: true;
+	// iview::IViewLayer::IsVisible: an invisible layer is not drawn and its shapes do not take the mouse
 	property bool visible: true;
 	property bool canApplyViewTransform: true;
+	// The layer takes the mouse (iview::ISelectableLayer, CInteractiveViewLayer): selection, tickers and dragging of its
+	// shapes; the other layers only draw (iview::CViewLayer)
 	property bool isActive: false;
 
 	signal loadImageSignal(string source)
@@ -37,7 +40,15 @@ QtObject {
 		}
 	}
 
+	onVisibleChanged: {
+		layerChanded()
+	}
+
 	onLayerChanded: {
+		if(!viewItem){
+			return
+		}
+
 		if(viewItem.requestLayerPaint){
 			viewItem.requestLayerPaint(layer);
 		}
@@ -71,6 +82,11 @@ QtObject {
 	}
 
 	function draw(ctx, viewMatrixArg){
+		// iview::CViewLayer::DrawShapes
+		if(!visible){
+			return
+		}
+
 		viewMatrix.copyFrom(viewMatrixArg.matrix)
 		ctx.save();
 

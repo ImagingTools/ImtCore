@@ -349,13 +349,15 @@ TestCase {
 		viewFactoryManager.sdlShapeModel = graphicsModel.m_shapes
 		compare(backgroundStubLayer.shapeModel.length, 1)
 		compare(backgroundStubLayer.shapeModel[0].center.x, 1)
-		// No layer, or one the view does not have: the active layer
-		compare(activeStubLayer.shapeModel.length, 2)
+		// No layer: the active layer (an interactive shape, iview::CInteractiveShapeBase); a layer type the view does not
+		// connect shapes to: the shape is not created (iview::CViewBase::ConnectShape)
+		compare(activeStubLayer.shapeModel.length, 1)
+		compare(activeStubLayer.shapeModel[0].center.x, 2)
 
 		// Creating the shapes again does not add them twice
 		viewFactoryManager.updateShapes()
 		compare(backgroundStubLayer.shapeModel.length, 1)
-		compare(activeStubLayer.shapeModel.length, 2)
+		compare(activeStubLayer.shapeModel.length, 1)
 	}
 
 	function test_itemsAddedOrRemoved(){

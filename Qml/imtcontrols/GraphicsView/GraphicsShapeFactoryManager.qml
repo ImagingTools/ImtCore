@@ -11,8 +11,11 @@ QtObject {
 	property Item graphicsViewItem: null
 	property var sdlShapeModel: null
 
-	// The layer of the view for the shapes that name none in ShapeAttributes.layer; empty: the active layer
-	property string layerId: ""
+	// The shapes are placed in the scene background (iqt2d::TViewExtenderCompBase::AddItemsToScene with SF_BACKGROUND):
+	// a shape that is not a background shape goes into the inactive layer
+	property bool isBackground: false
+	// The layers a shape of the model can be connected to (iview::CViewBase::ConnectShape)
+	readonly property var connectableLayerIds: ["background", "inactive", "active"]
 	// The GraphicsModel given to setGraphicsModel
 	property var sdlGraphicsModel: null
 	// Whether this manager sets the calibration of the view (displayCalibrationId). A GraphicsModel added to a view with
@@ -208,9 +211,9 @@ QtObject {
 		}
 	}
 
-	// Creates the shapes of sdlShapeModel anew in the view: in the layer of layerId (the active layer if empty), or in the
-	// layer given by ShapeAttributes.layer of the shape. Only the shapes of this manager are replaced: shapes of other
-	// managers (other GraphicsModel of the view) and shapes added to the layers directly stay.
+	// Creates the shapes of sdlShapeModel anew in the view, each in the layer of its layer type (getConnectLayer). Only the
+	// shapes of this manager are replaced: shapes of other managers (other GraphicsModel of the view) and shapes added to
+	// the layers directly stay.
 	function updateShapes(){
 		isShapesUpdateRequested = false
 		if(!graphicsViewItem){
@@ -224,20 +227,7 @@ QtObject {
 			return
 		}
 
-		createShapeList(getDefaultLayer())
-	}
-
-	// The layer of layerId (created in the view if necessary), else the active layer
-	function getDefaultLayer(){
-		let layer = null
-		if(layerId !== ""){
-			layer = graphicsViewItem.getLayer(layerId)
-			if(!layer){
-				layer = graphicsViewItem.createLayer(layerId)
-			}
-		}
-
-		return layer ? layer : graphicsViewItem.getActiveLayer()
+		createShapeList(null)
 	}
 
 	// Removes the shapes of this manager from all layers of the view
@@ -252,8 +242,12 @@ QtObject {
 		}
 	}
 
+	// layerArg: the layer for all shapes without a layer type; null: every shape in the layer of its type
 	function createShapeList(layerArg){
-		removeBoundShapes(layerArg)
+		if(layerArg){
+			removeBoundShapes(layerArg)
+		}
+
 		for(let i = 0; i < sdlShapeModel.count; i++){
 			let shapeItem = sdlShapeModel.get(i).item
 			createShape(shapeItem, layerArg);
@@ -261,41 +255,68 @@ QtObject {
 		sdlShapesCreated()
 	}
 
-	// The layer of the shape: the one named in ShapeAttributes.layer (created in the view if necessary), else defaultLayer
-	// defaultLayerId: the layer if the item names none (GraphicsShapeFactoryBase.layerId), may be empty
-	function getShapeLayer(shapeItem, defaultLayer, defaultLayerId){
-		if(!graphicsViewItem){
-			return defaultLayer
-		}
-
-		let layerId = defaultLayerId
+	// The layer type of the item (iview::IShape::GetLayerType): ShapeAttributes.layer, else the one of its ShapeGroup
+	// (defaultLayerType), else "" (the default of the shape)
+	function getShapeLayerType(shapeItem, defaultLayerType){
 		let attributes = shapeItem.m_attributes
 		if(attributes && attributes.m_layer){
-			layerId = attributes.m_layer
-		}
-		if(layerId === undefined || layerId === ""){
-			return defaultLayer
+			return attributes.m_layer
 		}
 
-		let layer = graphicsViewItem.getLayer(layerId)
-		if(!layer){
-			layer = graphicsViewItem.createLayer(layerId)
-		}
-
-		return layer ? layer : defaultLayer
+		return defaultLayerType !== undefined && defaultLayerType !== null ? defaultLayerType : ""
 	}
 
+	// A shape the user can edit (iview::IInteractiveShape): a shape with tickers
+	function isInteractiveShape(shape){
+		return shape.hasTickers === true
+	}
+
+	// The layer of the view for the shape, as iview::CViewBase::ConnectShape. A shape without a layer type has the default
+	// of its iview class: an interactive shape (CInteractiveShapeBase) is active, any other inactive (CShapeBase).
+	// A shape of a model added as background that is not a background shape is inactive (TViewExtenderCompBase).
+	// A shape that is not interactive is never connected to the active layer, but to the inactive one. Only the
+	// background, inactive and active layers take shapes: for any other layer type null.
+	function getConnectLayer(shape, layerType){
+		let type = layerType
+		if(type === undefined || type === null || type === ""){
+			type = isInteractiveShape(shape) ? "active" : "inactive"
+		}
+
+		if(isBackground && type !== "background"){
+			type = "inactive"
+		}
+
+		if(type === "active" && !isInteractiveShape(shape)){
+			type = "inactive"
+		}
+
+		if(connectableLayerIds.indexOf(type) < 0){
+			console.warn("GraphicsShapeFactoryManager: a shape cannot be connected to the layer", type)
+
+			return null
+		}
+
+		return graphicsViewItem.getLayer(type)
+	}
+
+	// Creates the QML shape of the SDL item and connects it to the view.
+	// layerArg: the layer for a shape without a layer type (connected to it directly, as IViewLayer::ConnectShape);
+	// null or missing: the layer of its type (getConnectLayer). Without a view the shape goes into layerArg.
 	// originArg: optional offset of the shape (the summed origins of the ShapeGroup items the shape is in)
 	// calibrationIdArg: optional calibration of the ShapeGroup the shape is in; its own calibrationId has priority
-	function createShape(shapeItem, layerArg, originArg, calibrationIdArg) {
+	// layerTypeArg: optional layer type of the ShapeGroup the shape is in; its own ShapeAttributes.layer has priority
+	// Returns false if there is no factory for the type or the shape cannot be connected.
+	function createShape(shapeItem, layerArg, originArg, calibrationIdArg, layerTypeArg) {
 		let calibrationId = getItemCalibrationId(shapeItem)
 		if(calibrationId === "" && calibrationIdArg !== undefined){
 			calibrationId = calibrationIdArg
 		}
 
+		let layerType = getShapeLayerType(shapeItem, layerTypeArg)
+
 		let sdlShapeType = shapeItem.__typename;
 		if(sdlShapeType == "ShapeGroup"){
-			createShapeGroup(shapeItem, getShapeLayer(shapeItem, layerArg, ""), originArg, calibrationId)
+			createShapeGroup(shapeItem, layerArg, originArg, calibrationId, layerType)
 
 			return true
 		}
@@ -305,15 +326,39 @@ QtObject {
 			let factoryType = factory.typeName
 
 			if(sdlShapeType == factoryType){
-				layerArg = getShapeLayer(shapeItem, layerArg, factory.layerId)
-				let firstShapeIndex = layerArg.shapeModel.length
-				let shape = factory.createQmlShape(shapeItem, layerArg)
-				if(shape && shape.calibrationId !== undefined){
+				let shape = factory.createShapeObject(shapeItem)
+				if(!shape){
+					return false
+				}
+
+				// The layer the shape type is assigned to (as iqt2d::CImageViewComp assigns its image to the background)
+				if(layerType === ""){
+					layerType = factory.layerId
+				}
+
+				let layer = null
+				if(!graphicsViewItem || (layerType === "" && layerArg)){
+					layer = layerArg
+				}
+				else{
+					layer = getConnectLayer(shape, layerType)
+				}
+
+				if(!layer){
+					shape.shapeModel = null
+					shape.destroy()
+
+					return false
+				}
+
+				if(originArg !== undefined && shape.origin !== undefined){
+					shape.origin = Qt.point(originArg.x, originArg.y)
+				}
+
+				layer.addShape(shape)
+				if(shape.calibrationId !== undefined){
 					shape.calibrationId = calibrationId
 					shape.calibration = getCalibration(calibrationId)
-				}
-				if(originArg !== undefined){
-					translateShapes(layerArg, firstShapeIndex, originArg)
 				}
 
 				return true
@@ -325,7 +370,7 @@ QtObject {
 		return false
 	}
 
-	function createShapeGroup(groupItem, layerArg, originArg, calibrationIdArg){
+	function createShapeGroup(groupItem, layerArg, originArg, calibrationIdArg, layerTypeArg){
 		let origin = Qt.point(0, 0)
 		if(groupItem.m_origin){
 			origin = Qt.point(groupItem.m_origin.m_x, groupItem.m_origin.m_y)
@@ -340,7 +385,7 @@ QtObject {
 		}
 
 		for(let i = 0; i < shapes.count; i++){
-			createShape(shapes.get(i).item, layerArg, origin, calibrationIdArg)
+			createShape(shapes.get(i).item, layerArg, origin, calibrationIdArg, layerTypeArg)
 		}
 	}
 
