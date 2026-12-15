@@ -271,6 +271,16 @@ I_EXPORT_COMPONENT(
 			"Generic OIDC Provider");
 
 I_EXPORT_COMPONENT(
+			JsonOidcProviderList,
+			"OpenID Connect providers configured at run time as a JSON array (one per customer organization)",
+			"OIDC Provider List JSON Enterprise SSO");
+
+I_EXPORT_COMPONENT(
+			ExternalLoginRecord,
+			"Pending external sign-in or external session shared by the instances of a server",
+			"External Login Record OIDC Cluster");
+
+I_EXPORT_COMPONENT(
 			TenantInfo,
 			"Tenant entity storing organization data (name, description, status, relationships)",
 			"Tenant Info");

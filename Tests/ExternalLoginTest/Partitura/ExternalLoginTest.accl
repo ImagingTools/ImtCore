@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Acf>
+    <AcfHeader>
+        <VersionInfos>
+            <Version Id="0" Number="6390" Description="ACF"/>
+            <Version Id="1" Number="2306" Description="ACF-Solutions"/>
+            <Version Id="1023" Number="395264" Description="Qt Framework"/>
+        </VersionInfos>
+    </AcfHeader>
+    <PositionMap>
+        <Element ComponentName="DirectoryLoginController" X="600" Y="100" Note=""/>
+        <Element ComponentName="ExternalIdentity" X="100" Y="600" Note=""/>
+        <Element ComponentName="ExternalIdentityManager" X="100" Y="225" Note=""/>
+        <Element ComponentName="ExternalLoginController" X="100" Y="100" Note=""/>
+        <Element ComponentName="ExternalLoginRecord" X="850" Y="600" Note=""/>
+        <Element ComponentName="GroupCollection" X="600" Y="475" Note=""/>
+        <Element ComponentName="IdentityCollection" X="100" Y="475" Note=""/>
+        <Element ComponentName="JsonSerializer" X="1100" Y="600" Note=""/>
+        <Element ComponentName="LoginRecordCollection" X="850" Y="225" Note=""/>
+        <Element ComponentName="NoIssuerProvider" X="600" Y="350" Note=""/>
+        <Element ComponentName="OrganizationProviders" X="600" Y="225" Note=""/>
+        <Element ComponentName="RegisteringLoginController" X="350" Y="100" Note=""/>
+        <Element ComponentName="SecondInstanceLoginController" X="850" Y="100" Note=""/>
+        <Element ComponentName="SettingsAuthorizationEndpointParam" X="100" Y="725" Note=""/>
+        <Element ComponentName="SettingsClientIdParam" X="350" Y="725" Note=""/>
+        <Element ComponentName="SettingsEmptyParam" X="600" Y="725" Note=""/>
+        <Element ComponentName="SettingsIssuerParam" X="850" Y="725" Note=""/>
+        <Element ComponentName="SettingsNameParam" X="1100" Y="725" Note=""/>
+        <Element ComponentName="SettingsProvider" X="1100" Y="350" Note=""/>
+        <Element ComponentName="TestProvider" X="100" Y="350" Note=""/>
+        <Element ComponentName="UnconfiguredGoogleProvider" X="350" Y="350" Note=""/>
+        <Element ComponentName="UserCollection" X="350" Y="475" Note=""/>
+        <Element ComponentName="UserGroupInfo" X="600" Y="600" Note=""/>
+        <Element ComponentName="UserInfo" X="350" Y="600" Note=""/>
+    </PositionMap>
+    <EmbeddedRegistries/>
+</Acf>

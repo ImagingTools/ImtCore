@@ -20,6 +20,21 @@
                 <AttributeInfoMap/>
             </Data>
         </Element>
+        <Element Id="AppleKeyIdParam" PackageId="BasePck" ComponentId="TextParam">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap/>
+            </Data>
+        </Element>
+        <Element Id="ApplePrivateKeyParam" PackageId="BasePck" ComponentId="TextParam">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap/>
+            </Data>
+        </Element>
+        <Element Id="AppleTeamIdParam" PackageId="BasePck" ComponentId="TextParam">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap/>
+            </Data>
+        </Element>
         <Element Id="CallbackUrlParam" PackageId="BasePck" ComponentId="TextParam">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap/>
@@ -45,6 +60,12 @@
                                 <Value>OidcIssuerParam</Value>
                                 <Value>OidcClientIdParam</Value>
                                 <Value>OidcClientSecretParam</Value>
+                                <Value>PostLogoutRedirectUrlParam</Value>
+                                <Value>AppleTeamIdParam</Value>
+                                <Value>AppleKeyIdParam</Value>
+                                <Value>ApplePrivateKeyParam</Value>
+                                <Value>OidcEmailDomainsParam</Value>
+                                <Value>OidcProvidersParam</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>
@@ -65,6 +86,12 @@
                                 <Value>Expected 'iss' claim of the ID token</Value>
                                 <Value></Value>
                                 <Value></Value>
+                                <Value>Page the providers return to after the sign-out, registered at the providers</Value>
+                                <Value>Creates the client secret together with Key ID and private key</Value>
+                                <Value>Key ID of the Sign in with Apple key</Value>
+                                <Value>Content of the .p8 file of the Sign in with Apple key</Value>
+                                <Value>Users of these domains, separated by commas, are sent to this provider</Value>
+                                <Value>JSON array of further providers, e.g. one per customer organization</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>
@@ -85,6 +112,12 @@
                                 <Value>OidcIssuer</Value>
                                 <Value>OidcClientId</Value>
                                 <Value>OidcClientSecret</Value>
+                                <Value>PostLogoutRedirectUrl</Value>
+                                <Value>AppleTeamId</Value>
+                                <Value>AppleKeyId</Value>
+                                <Value>ApplePrivateKey</Value>
+                                <Value>OidcEmailDomains</Value>
+                                <Value>OidcProviders</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>
@@ -105,6 +138,12 @@
                                 <Value>OpenID Connect Issuer</Value>
                                 <Value>OpenID Connect Client ID</Value>
                                 <Value>OpenID Connect Client Secret</Value>
+                                <Value>Post-logout URL</Value>
+                                <Value>Apple Team ID</Value>
+                                <Value>Apple Key ID</Value>
+                                <Value>Apple Private Key</Value>
+                                <Value>OpenID Connect E-mail Domains</Value>
+                                <Value>OpenID Connect Providers</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>
@@ -149,6 +188,11 @@
                 <AttributeInfoMap/>
             </Data>
         </Element>
+        <Element Id="OidcEmailDomainsParam" PackageId="BasePck" ComponentId="TextParam">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap/>
+            </Data>
+        </Element>
         <Element Id="OidcIssuerParam" PackageId="BasePck" ComponentId="TextParam">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap/>
@@ -159,12 +203,22 @@
                 <AttributeInfoMap/>
             </Data>
         </Element>
+        <Element Id="OidcProvidersParam" PackageId="BasePck" ComponentId="TextParam">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap/>
+            </Data>
+        </Element>
         <Element Id="OidcTokenEndpointParam" PackageId="BasePck" ComponentId="TextParam">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap/>
             </Data>
         </Element>
         <Element Id="OidcUserInfoEndpointParam" PackageId="BasePck" ComponentId="TextParam">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap/>
+            </Data>
+        </Element>
+        <Element Id="PostLogoutRedirectUrlParam" PackageId="BasePck" ComponentId="TextParam">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap/>
             </Data>
@@ -180,6 +234,9 @@
     <ExportedComponents>
         <Component ExportedId="AppleClientIdParam" ComponentId="AppleClientIdParam"/>
         <Component ExportedId="AppleClientSecretParam" ComponentId="AppleClientSecretParam"/>
+        <Component ExportedId="AppleKeyIdParam" ComponentId="AppleKeyIdParam"/>
+        <Component ExportedId="ApplePrivateKeyParam" ComponentId="ApplePrivateKeyParam"/>
+        <Component ExportedId="AppleTeamIdParam" ComponentId="AppleTeamIdParam"/>
         <Component ExportedId="CallbackUrlParam" ComponentId="CallbackUrlParam"/>
         <Component ExportedId="FacebookClientIdParam" ComponentId="FacebookClientIdParam"/>
         <Component ExportedId="FacebookClientSecretParam" ComponentId="FacebookClientSecretParam"/>
@@ -188,9 +245,12 @@
         <Component ExportedId="OidcAuthorizationEndpointParam" ComponentId="OidcAuthorizationEndpointParam"/>
         <Component ExportedId="OidcClientIdParam" ComponentId="OidcClientIdParam"/>
         <Component ExportedId="OidcClientSecretParam" ComponentId="OidcClientSecretParam"/>
+        <Component ExportedId="OidcEmailDomainsParam" ComponentId="OidcEmailDomainsParam"/>
         <Component ExportedId="OidcIssuerParam" ComponentId="OidcIssuerParam"/>
         <Component ExportedId="OidcProviderNameParam" ComponentId="OidcProviderNameParam"/>
+        <Component ExportedId="OidcProvidersParam" ComponentId="OidcProvidersParam"/>
         <Component ExportedId="OidcTokenEndpointParam" ComponentId="OidcTokenEndpointParam"/>
         <Component ExportedId="OidcUserInfoEndpointParam" ComponentId="OidcUserInfoEndpointParam"/>
+        <Component ExportedId="PostLogoutRedirectUrlParam" ComponentId="PostLogoutRedirectUrlParam"/>
     </ExportedComponents>
 </Acf>

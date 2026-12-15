@@ -23,6 +23,7 @@
 #include <imtauth/COAuthRecord.h>
 #include <imtauth/CPersonalAccessToken.h>
 #include <imtbase/CObjectCollection.h>
+#include <imtcrypt/CJsonWebSignature.h>
 
 
 using namespace imtauth;
@@ -253,6 +254,8 @@ public:
 
 		result.status = AS_OK;
 		result.userId = "user-alice";
+		result.name = QStringLiteral("Alice Example");
+		result.email = QStringLiteral("alice@example.com");
 		Organization outside;
 		outside.permissions = permissions;
 		result.organizations.append(outside);
@@ -273,6 +276,49 @@ public:
 		return accessToken == s_adminToken;
 	}
 
+	virtual QList<ExternalProvider> GetExternalProviders() const override
+	{
+		return externalProviders;
+	}
+
+	virtual bool BeginExternalSignIn(
+				const QByteArray& providerId,
+				const QByteArray& productId,
+				bool isSystemUseNotificationAccepted,
+				QByteArray& loginId,
+				QString& authorizationUrl,
+				QString& message) const override
+	{
+		lastProductId = productId;
+		lastBegunProviderId = providerId;
+		lastNoticeAccepted = isSystemUseNotificationAccepted;
+		++beginCount;
+		loginId = QByteArray("login-") + QByteArray::number(beginCount);
+		authorizationUrl = externalAuthorizationUrl;
+		message = beginMessage;
+
+		return beginMessage.isEmpty();
+	}
+
+	virtual AuthenticationResult CompleteExternalSignIn(const QByteArray& loginId, const QString& secondFactorCode, const QByteArray& productId) const override
+	{
+		lastProductId = productId;
+		lastCompletedLoginId = loginId;
+		lastSecondFactorCode = secondFactorCode;
+
+		AuthenticationResult result;
+		result.status = externalStatus;
+		if (externalStatus == AS_OK){
+			result.userId = "user-alice";
+			result.login = QStringLiteral("alice@example.com");
+			Organization outside;
+			outside.permissions = permissions;
+			result.organizations.append(outside);
+		}
+
+		return result;
+	}
+
 	SystemUseNotification notification;
 	/// Outside of any organization
 	QByteArrayList permissions = {"/Administration/Assistant/UseMcp", "/Orders/View"};
@@ -284,6 +330,14 @@ public:
 	mutable QByteArray lastProductId;
 	mutable QString lastSecondFactorCode;
 	mutable int callCount = 0;
+	QList<ExternalProvider> externalProviders;
+	QString externalAuthorizationUrl = QStringLiteral("https://idp.example.com/authorize?state=s1");
+	QString beginMessage;
+	AuthenticationStatus externalStatus = AS_PENDING;
+	mutable QByteArray lastBegunProviderId;
+	mutable QByteArray lastCompletedLoginId;
+	mutable bool lastNoticeAccepted = false;
+	mutable int beginCount = 0;
 };
 
 
@@ -459,6 +513,53 @@ struct Fixture
 		}
 
 		return server.HandleAuthorize(request);
+	}
+
+	Server::HttpResponse AuthorizeOpenId(const QByteArray& clientId, const QByteArray& scope, const QByteArray& nonce = QByteArray(), const QByteArray& prompt = QByteArray())
+	{
+		Server::HttpRequest request;
+		request.method = "GET";
+		request.query.insert("client_id", clientId);
+		request.query.insert("redirect_uri", s_claudeRedirect.toUtf8());
+		request.query.insert("response_type", "code");
+		request.query.insert("state", "state-1");
+		request.query.insert("code_challenge", Server::CreateCodeChallenge(s_verifier));
+		request.query.insert("code_challenge_method", "S256");
+		request.query.insert("scope", scope);
+		if (!nonce.isEmpty()){
+			request.query.insert("nonce", nonce);
+		}
+		if (!prompt.isEmpty()){
+			request.query.insert("prompt", prompt);
+		}
+
+		return server.HandleAuthorize(request);
+	}
+
+	void EnableOpenIdConnect()
+	{
+		Server::Settings settings = server.GetSettings();
+		settings.idTokenSigningKey = imtcrypt::CJsonWebSignature::GenerateRsaPrivateKey(2048);
+		server.SetSettings(settings);
+	}
+
+	Server::HttpResponse PostForm(const QList<QPair<QString, QString>>& items)
+	{
+		Server::HttpRequest request;
+		request.method = "POST";
+		request.headers.insert("origin", "https://auth.example.com");
+		request.body = CreateForm(items);
+
+		return server.HandleAuthorize(request);
+	}
+
+	Server::HttpResponse UserInfo(const QString& accessToken)
+	{
+		Server::HttpRequest request;
+		request.method = "GET";
+		request.headers.insert("authorization", "Bearer " + accessToken.toLatin1());
+
+		return server.HandleUserInfo(request);
 	}
 
 	Server::HttpResponse SubmitForm(
@@ -1671,5 +1772,250 @@ void COAuthAuthorizationServerTest::testOrganization_RefreshRefusesTokenOfAnothe
 	QCOMPARE(ParseJson(response).value("error").toString(), QStringLiteral("invalid_grant"));
 	QCOMPARE(fixture.tokenManager.tokens.size(), tokenCount);
 }
+
+void COAuthAuthorizationServerTest::testOpenIdConnect_IdTokenAndUserInfo()
+{
+	Fixture fixture;
+	fixture.EnableOpenIdConnect();
+	QVERIFY(fixture.server.IsOpenIdConnectEnabled());
+
+	const QJsonObject metadata = ParseJson(fixture.server.HandleMetadata());
+	QCOMPARE(metadata.value("jwks_uri").toString(), QStringLiteral("https://auth.example.com/Puma/oauth/jwks"));
+	QCOMPARE(metadata.value("userinfo_endpoint").toString(), QStringLiteral("https://auth.example.com/Puma/oauth/userinfo"));
+	QCOMPARE(metadata.value("id_token_signing_alg_values_supported").toArray(), QJsonArray{QStringLiteral("RS256")});
+	QVERIFY(metadata.value("scopes_supported").toArray().contains(QStringLiteral("openid")));
+
+	const QByteArray clientId = fixture.RegisterClient();
+	fixture.now = fixture.now.addSecs(30);
+	const Server::HttpResponse redirect = fixture.SubmitForm(FindRequestId(fixture.AuthorizeOpenId(clientId, "openid profile email", "nonce-1")));
+	const QByteArray code = GetRedirectQuery(redirect).queryItemValue("code").toLatin1();
+	QVERIFY(!code.isEmpty());
+
+	const QJsonObject tokens = ParseJson(fixture.ExchangeCode(clientId, code));
+	const QByteArray idToken = tokens.value("id_token").toString().toLatin1();
+	QVERIFY(!idToken.isEmpty());
+	QCOMPARE(tokens.value("scope").toString(), QStringLiteral("openid profile email"));
+
+	// The client checks the token with the keys of the server
+	const Server::HttpResponse jwksResponse = fixture.server.HandleJwks();
+	QCOMPARE(jwksResponse.status, Server::HS_OK);
+	const QJsonArray keys = ParseJson(jwksResponse).value("keys").toArray();
+	QCOMPARE(keys.size(), 1);
+	QVERIFY(!keys.first().toObject().contains("d"));
+
+	imtcrypt::CJsonWebSignature::Token token;
+	QVERIFY(imtcrypt::CJsonWebSignature::Parse(idToken, token));
+	QString errorMessage;
+	QVERIFY2(imtcrypt::CJsonWebSignature::Verify(token, keys, &errorMessage), qPrintable(errorMessage));
+	QCOMPARE(token.header.value("kid"), keys.first().toObject().value("kid"));
+	QCOMPARE(token.payload.value("iss").toString(), QStringLiteral("https://auth.example.com"));
+	QCOMPARE(token.payload.value("aud").toString().toUtf8(), clientId);
+	QCOMPARE(token.payload.value("sub").toString(), QStringLiteral("user-alice"));
+	QCOMPARE(token.payload.value("nonce").toString(), QStringLiteral("nonce-1"));
+	QCOMPARE(qint64(token.payload.value("iat").toDouble()), fixture.now.toSecsSinceEpoch());
+	QCOMPARE(qint64(token.payload.value("exp").toDouble()), fixture.now.toSecsSinceEpoch() + 600);
+	QCOMPARE(qint64(token.payload.value("auth_time").toDouble()), fixture.now.toSecsSinceEpoch());
+	QCOMPARE(token.payload.value("name").toString(), QStringLiteral("Alice Example"));
+	QCOMPARE(token.payload.value("preferred_username").toString(), QStringLiteral("alice"));
+	QCOMPARE(token.payload.value("email").toString(), QStringLiteral("alice@example.com"));
+
+	Server::HttpResponse userInfo = fixture.UserInfo(tokens.value("access_token").toString());
+	QCOMPARE(userInfo.status, Server::HS_OK);
+	QJsonObject claims = ParseJson(userInfo);
+	QCOMPARE(claims.value("sub").toString(), QStringLiteral("user-alice"));
+	QCOMPARE(claims.value("email").toString(), QStringLiteral("alice@example.com"));
+	QCOMPARE(claims.value("name").toString(), QStringLiteral("Alice Example"));
+
+	// After a rotation only the new access token gives the claims
+	const QJsonObject refreshed = ParseJson(fixture.Refresh(clientId, tokens.value("refresh_token").toString()));
+	QVERIFY(!refreshed.value("access_token").toString().isEmpty());
+	userInfo = fixture.UserInfo(tokens.value("access_token").toString());
+	QCOMPARE(userInfo.status, Server::HS_UNAUTHORIZED);
+	QVERIFY(userInfo.headers.value("www-authenticate").contains("invalid_token"));
+	QCOMPARE(fixture.UserInfo(refreshed.value("access_token").toString()).status, Server::HS_OK);
+
+	// A personal access token the user created himself has no claims
+	const IPersonalAccessTokenManager::TokenCreationResult ownToken = fixture.tokenManager.CreateToken("user-alice", "Puma", "Script", "Created by the user", {}, fixture.now.addDays(1));
+	QCOMPARE(fixture.UserInfo(QString::fromLatin1(ownToken.rawToken)).status, Server::HS_UNAUTHORIZED);
+	QCOMPARE(fixture.UserInfo(QStringLiteral("imt_pat_unknown")).status, Server::HS_UNAUTHORIZED);
+
+	// Nor one whose description, chosen by the user, names the grant: only the access token of the grant counts
+	const QJsonObject grant = fixture.GetGrant(refreshed.value("refresh_token").toString());
+	QVERIFY(!grant.value("grantId").toString().isEmpty());
+	const IPersonalAccessTokenManager::TokenCreationResult namedToken = fixture.tokenManager.CreateToken("user-alice", "Puma", "Script", QStringLiteral("OAuth grant ") + grant.value("grantId").toString(), {}, fixture.now.addDays(1));
+	QCOMPARE(fixture.UserInfo(QString::fromLatin1(namedToken.rawToken)).status, Server::HS_UNAUTHORIZED);
+
+	Server::HttpRequest noToken;
+	noToken.method = "GET";
+	QCOMPARE(fixture.server.HandleUserInfo(noToken).status, Server::HS_UNAUTHORIZED);
+}
+
+
+void COAuthAuthorizationServerTest::testOpenIdConnect_ScopesAndRequestChecks()
+{
+	Fixture fixture;
+	fixture.EnableOpenIdConnect();
+	const QByteArray clientId = fixture.RegisterClient();
+
+	// Without profile and email the token names only the user
+	QByteArray code = GetRedirectQuery(fixture.SubmitForm(FindRequestId(fixture.AuthorizeOpenId(clientId, "openid")))).queryItemValue("code").toLatin1();
+	QJsonObject tokens = ParseJson(fixture.ExchangeCode(clientId, code));
+	imtcrypt::CJsonWebSignature::Token token;
+	QVERIFY(imtcrypt::CJsonWebSignature::Parse(tokens.value("id_token").toString().toLatin1(), token));
+	QCOMPARE(token.payload.value("sub").toString(), QStringLiteral("user-alice"));
+	QVERIFY(!token.payload.contains("email"));
+	QVERIFY(!token.payload.contains("name"));
+	QVERIFY(!token.payload.contains("nonce"));
+	QVERIFY(!ParseJson(fixture.UserInfo(tokens.value("access_token").toString())).contains("email"));
+
+	// Without openid: an OAuth grant as before, no ID token and no claims
+	code = GetRedirectQuery(fixture.SubmitForm(FindRequestId(fixture.AuthorizeOpenId(clientId, "email")))).queryItemValue("code").toLatin1();
+	tokens = ParseJson(fixture.ExchangeCode(clientId, code));
+	QVERIFY(!tokens.value("access_token").toString().isEmpty());
+	QVERIFY(!tokens.contains("id_token"));
+	const Server::HttpResponse userInfo = fixture.UserInfo(tokens.value("access_token").toString());
+	QCOMPARE(userInfo.status, Server::HS_FORBIDDEN);
+	QCOMPARE(ParseJson(userInfo).value("error").toString(), QStringLiteral("insufficient_scope"));
+
+	// The page always asks the user
+	QCOMPARE(GetRedirectQuery(fixture.AuthorizeOpenId(clientId, "openid", QByteArray(), "none")).queryItemValue("error"), QStringLiteral("login_required"));
+	QCOMPARE(GetRedirectQuery(fixture.AuthorizeOpenId(clientId, "openid", QByteArray(513, 'n'))).queryItemValue("error"), QStringLiteral("invalid_request"));
+	QCOMPARE(fixture.AuthorizeOpenId(clientId, "openid", QByteArray(512, 'n'), "login consent").status, Server::HS_OK);
+}
+
+
+void COAuthAuthorizationServerTest::testOpenIdConnect_OffWithoutSigningKey()
+{
+	Fixture fixture;
+	QVERIFY(!fixture.server.IsOpenIdConnectEnabled());
+
+	const QJsonObject metadata = ParseJson(fixture.server.HandleMetadata());
+	QVERIFY(!metadata.contains("jwks_uri"));
+	QVERIFY(!metadata.contains("userinfo_endpoint"));
+	QCOMPARE(fixture.server.HandleJwks().status, Server::HS_NOT_FOUND);
+
+	const QByteArray clientId = fixture.RegisterClient();
+	const QByteArray code = GetRedirectQuery(fixture.SubmitForm(FindRequestId(fixture.AuthorizeOpenId(clientId, "openid email")))).queryItemValue("code").toLatin1();
+	const QJsonObject tokens = ParseJson(fixture.ExchangeCode(clientId, code));
+	QVERIFY(!tokens.value("access_token").toString().isEmpty());
+	QVERIFY(!tokens.contains("id_token"));
+	QCOMPARE(fixture.UserInfo(tokens.value("access_token").toString()).status, Server::HS_NOT_FOUND);
+
+	// A key that cannot sign leaves OpenID Connect off
+	Server::Settings settings = fixture.server.GetSettings();
+	settings.idTokenSigningKey = "not a key";
+	fixture.server.SetSettings(settings);
+	QVERIFY(!fixture.server.IsOpenIdConnectEnabled());
+}
+
+
+void COAuthAuthorizationServerTest::testExternalSignIn_ProviderButtonsAndFlow()
+{
+	Fixture fixture;
+	const QByteArray clientId = fixture.RegisterClient();
+
+	// Without providers the page is unchanged
+	Server::HttpResponse page = fixture.Authorize(clientId);
+	QVERIFY(!page.body.contains("name=\"provider\""));
+
+	IOAuthUserAuthenticator::ExternalProvider corp;
+	corp.id = "corp";
+	corp.name = QStringLiteral("Corp <SSO>");
+	fixture.authenticator.externalProviders.append(corp);
+
+	page = fixture.Authorize(clientId);
+	QVERIFY(page.body.contains("name=\"provider\" value=\"corp\""));
+	QVERIFY2(page.body.contains("Sign in with Corp &lt;SSO&gt;"), "The name is escaped");
+	const QByteArray requestId = FindRequestId(page);
+
+	// A provider the page does not offer is not started
+	Server::HttpResponse response = fixture.PostForm({{"request_id", QString::fromLatin1(requestId)}, {"provider", "other"}});
+	QCOMPARE(response.status, Server::HS_OK);
+	QCOMPARE(fixture.authenticator.beginCount, 0);
+
+	response = fixture.PostForm({{"request_id", QString::fromLatin1(requestId)}, {"provider", "corp"}, {"accept_notice", "1"}});
+	QCOMPARE(response.status, Server::HS_OK);
+	QCOMPARE(fixture.authenticator.lastBegunProviderId, QByteArray("corp"));
+	QCOMPARE(fixture.authenticator.lastProductId, QByteArray("Puma"));
+	QVERIFY(fixture.authenticator.lastNoticeAccepted);
+	// The provider opens in a new window from a link; the login ID stays on the server
+	QVERIFY(response.body.contains("href=\"https://idp.example.com/authorize?state=s1\" target=\"_blank\" rel=\"noopener noreferrer\""));
+	QVERIFY(!response.body.contains("login-1"));
+	QVERIFY(response.headers.value("content-security-policy").contains("frame-ancestors 'none'"));
+
+	// The user finished the sign-in at the provider
+	fixture.authenticator.externalStatus = IOAuthUserAuthenticator::AS_OK;
+	const Server::HttpResponse redirect = fixture.PostForm({{"request_id", QString::fromLatin1(requestId)}, {"action", "external"}, {"code", ""}});
+	QCOMPARE(redirect.status, Server::HS_FOUND);
+	QCOMPARE(fixture.authenticator.lastCompletedLoginId, QByteArray("login-1"));
+	const QByteArray code = GetRedirectQuery(redirect).queryItemValue("code").toLatin1();
+	QVERIFY(!code.isEmpty());
+
+	const QJsonObject tokens = ParseJson(fixture.ExchangeCode(clientId, code));
+	QCOMPARE(fixture.tokenManager.FindByRaw(tokens.value("access_token").toString().toLatin1())->GetUserId(), QByteArray("user-alice"));
+}
+
+
+void COAuthAuthorizationServerTest::testExternalSignIn_PendingSecondFactorAndRefusal()
+{
+	Fixture fixture;
+	IOAuthUserAuthenticator::ExternalProvider corp;
+	corp.id = "corp";
+	corp.name = QStringLiteral("Corp");
+	fixture.authenticator.externalProviders.append(corp);
+	const QByteArray clientId = fixture.RegisterClient();
+	const QByteArray requestId = FindRequestId(fixture.Authorize(clientId));
+
+	// Continue before any start: back to the sign-in
+	Server::HttpResponse response = fixture.PostForm({{"request_id", QString::fromLatin1(requestId)}, {"action", "external"}});
+	QCOMPARE(response.status, Server::HS_OK);
+	QVERIFY(response.body.contains("name=\"password\""));
+	QVERIFY(fixture.authenticator.lastCompletedLoginId.isEmpty());
+
+	fixture.PostForm({{"request_id", QString::fromLatin1(requestId)}, {"provider", "corp"}});
+
+	// Not finished at the provider yet: the same page again
+	response = fixture.PostForm({{"request_id", QString::fromLatin1(requestId)}, {"action", "external"}});
+	QCOMPARE(response.status, Server::HS_OK);
+	QVERIFY(response.body.contains("is not finished yet"));
+	QVERIFY(response.body.contains("value=\"external\""));
+
+	// The second factor goes with the same login
+	fixture.authenticator.externalStatus = IOAuthUserAuthenticator::AS_SECOND_FACTOR_REQUIRED;
+	response = fixture.PostForm({{"request_id", QString::fromLatin1(requestId)}, {"action", "external"}});
+	QVERIFY(response.body.contains("value=\"external\""));
+	fixture.authenticator.externalStatus = IOAuthUserAuthenticator::AS_OK;
+	response = fixture.PostForm({{"request_id", QString::fromLatin1(requestId)}, {"action", "external"}, {"code", "123456"}});
+	QCOMPARE(response.status, Server::HS_FOUND);
+	QCOMPARE(fixture.authenticator.lastCompletedLoginId, QByteArray("login-1"));
+	QCOMPARE(fixture.authenticator.lastSecondFactorCode, QStringLiteral("123456"));
+
+	// Refused logins count like wrong passwords and end the request after five
+	const QByteArray secondRequestId = FindRequestId(fixture.Authorize(clientId));
+	fixture.authenticator.externalStatus = IOAuthUserAuthenticator::AS_REFUSED;
+	for (int attempt = 1; attempt <= 5; ++attempt){
+		fixture.PostForm({{"request_id", QString::fromLatin1(secondRequestId)}, {"provider", "corp"}});
+		response = fixture.PostForm({{"request_id", QString::fromLatin1(secondRequestId)}, {"action", "external"}});
+		if (attempt < 5){
+			QCOMPARE(response.status, Server::HS_OK);
+			QVERIFY(response.body.contains("name=\"password\""));
+		}
+	}
+	QCOMPARE(response.status, Server::HS_FORBIDDEN);
+
+	// A start the provider refuses shows its message
+	const QByteArray thirdRequestId = FindRequestId(fixture.Authorize(clientId));
+	fixture.authenticator.beginMessage = QStringLiteral("Accept the system use notification to sign in");
+	response = fixture.PostForm({{"request_id", QString::fromLatin1(thirdRequestId)}, {"provider", "corp"}});
+	QVERIFY(response.body.contains("Accept the system use notification to sign in"));
+
+	// Only web addresses are linked
+	fixture.authenticator.beginMessage.clear();
+	fixture.authenticator.externalAuthorizationUrl = QStringLiteral("javascript:alert(1)");
+	response = fixture.PostForm({{"request_id", QString::fromLatin1(thirdRequestId)}, {"provider", "corp"}});
+	QVERIFY(!response.body.contains("javascript:"));
+	QVERIFY(response.body.contains("could not be started"));
+}
+
 
 I_ADD_TEST(COAuthAuthorizationServerTest);

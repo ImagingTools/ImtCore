@@ -9,6 +9,7 @@
 
 // ACF includes
 #include <istd/IPolymorphic.h>
+#include <istd/TInterfacePtr.h>
 
 
 namespace imtauth
@@ -87,7 +88,60 @@ public:
 		True if every e-mail the provider returns is verified, even without an 'email_verified' claim.
 	*/
 	virtual bool IsEmailVerifiedByProvider() const = 0;
+
+	/**
+		URL of the JSON Web Key Set that signs the ID tokens. Empty to take \c jwks_uri of the discovery document.
+	*/
+	virtual QString GetJwksUri() const = 0;
+
+	/**
+		True if the endpoints that are not set are read from the discovery document of the issuer
+		(\c <issuer>/.well-known/openid-configuration, OpenID Connect Discovery 1.0).
+	*/
+	virtual bool IsDiscoveryEnabled() const = 0;
+
+	/**
+		Endpoint for the sign-out at the provider (OpenID Connect RP-Initiated Logout 1.0).
+		Empty to take \c end_session_endpoint of the discovery document, if any.
+	*/
+	virtual QString GetEndSessionEndpoint() const = 0;
+
+	/**
+		E-mail domains of the organization signing in with the provider (e.g. "example.com"), lower case.
+		A user entering an e-mail of such a domain is sent to the provider (home realm discovery).
+	*/
+	virtual QStringList GetEmailDomains() const = 0;
+
+	/**
+		True if the users of the e-mail domains may sign in with this provider only: their password sign-in is refused.
+	*/
+	virtual bool IsPasswordSignInDisabled() const = 0;
+
+	/**
+		Name of the claim holding the groups of the account (e.g. "groups"). Empty: no groups are taken over.
+	*/
+	virtual QString GetGroupsClaim() const = 0;
+
+	typedef QList<QPair<QString, QByteArray>> GroupMappings;
+
+	/**
+		Pairs of an external group (value of the groups claim) and the ID of the internal user group it gives.
+	*/
+	virtual GroupMappings GetGroupMappings() const = 0;
+
+	/**
+		Values of the 'amr' claim that prove a sign-in with more than one factor at the provider (RFC 8176), e.g. "mfa".
+	*/
+	virtual QStringList GetMultiFactorMethods() const = 0;
+
+	/**
+		Values of the 'acr' claim that prove a sign-in with more than one factor at the provider.
+	*/
+	virtual QStringList GetMultiFactorContexts() const = 0;
 };
+
+
+typedef istd::TSharedInterfacePtr<IExternalOidcProvider> IExternalOidcProviderSharedPtr;
 
 
 } // namespace imtauth

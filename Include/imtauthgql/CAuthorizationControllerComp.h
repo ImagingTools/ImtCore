@@ -173,6 +173,18 @@ protected:
 				QString& errorMessage) const;
 
 	/**
+		Second factor of an external sign-in. The result is given back to the external login controller while a code is
+		awaited, so the client can send it with the same login ID.
+		\return True if the sign-in may go on; otherwise \a response is the answer to the client.
+	*/
+	bool CheckExternalSecondFactor(
+				const QByteArray& loginId,
+				imtauth::IExternalLoginController::LoginResult result,
+				const imtauth::CUserInfo& userInfo,
+				const QByteArray& mfaCode,
+				sdl::V1_0::imtauth::CExternalLoginPayload& response) const;
+
+	/**
 		Sign-in with a password, the same for Authorization and UserToken.
 	*/
 	sdl::V1_0::imtauth::CAuthorizationPayload AuthorizeWithPassword(
@@ -211,6 +223,10 @@ protected:
 				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CExternalLoginProviderList OnGetExternalLoginProviders(
 				const sdl::V1_0::imtauth::CGetExternalLoginProvidersGqlRequest& getExternalLoginProvidersRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CFindExternalLoginProviderPayload OnFindExternalLoginProvider(
+				const sdl::V1_0::imtauth::CFindExternalLoginProviderGqlRequest& findExternalLoginProviderRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CSystemUseNotification OnGetSystemUseNotification(

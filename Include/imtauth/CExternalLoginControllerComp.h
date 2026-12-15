@@ -4,6 +4,7 @@
 
 // Qt includes
 #include <QtCore/QDateTime>
+#include <QtCore/QJsonArray>
 #include <QtCore/QJsonObject>
 #include <QtCore/QMap>
 #include <QtCore/QMutex>
@@ -16,8 +17,10 @@
 #include <imtbase/IObjectCollection.h>
 #include <imtauth/IUserInfo.h>
 #include <imtauth/IExternalOidcProvider.h>
+#include <imtauth/IExternalOidcProviderList.h>
 #include <imtauth/IExternalIdentityManager.h>
 #include <imtauth/IExternalLoginController.h>
+#include <imtauth/CExternalLoginRecordStore.h>
 
 
 namespace imtauth
@@ -27,12 +30,17 @@ namespace imtauth
 /**
 	Sign-in with external identity providers as a confidential OAuth 2.0 / OpenID Connect client.
 
-	The pending logins are kept in memory for LoginTimeout seconds. The provider redirects to
-	CallbackUrl, the callback servlet passes the code to HandleCallback, which exchanges it with the
-	provider and resolves the local user:
+	The pending logins are kept for LoginTimeout seconds, in memory or, with RecordCollection, in a collection
+	shared by the instances of a server. The provider redirects to CallbackUrl, the callback servlet passes the
+	code to HandleCallback, which exchanges it with the provider, verifies the ID token (signature with the keys
+	of the provider, issuer, audience, expiration, nonce) and resolves the local user:
 	- the user the external account is linked to;
 	- otherwise, if LinkByVerifiedEmail is set, the only user with the verified e-mail of the account;
 	- otherwise, if AllowRegistration is set, a new user without password.
+
+	Providers come from the Providers components and from ProviderList (configured at run time). Endpoints and
+	keys an OpenID Connect provider does not name are read from the discovery document of its issuer; an OpenID
+	Connect provider without issuer is not offered.
 */
 class CExternalLoginControllerComp:
 			public ilog::CLoggerComponentBase,
@@ -44,17 +52,24 @@ public:
 	I_BEGIN_COMPONENT(CExternalLoginControllerComp);
 		I_REGISTER_INTERFACE(IExternalLoginController);
 		I_REGISTER_INTERFACE(IExternalLoginCallbackHandler);
-		I_ASSIGN_MULTI_0(m_providersCompPtr, "Providers", "External identity providers, the ones without client ID are not offered", true);
+		I_ASSIGN_MULTI_0(m_providersCompPtr, "Providers", "External identity providers, the ones without client ID are not offered", false);
+		I_ASSIGN(m_providerListCompPtr, "ProviderList", "Providers configured at run time, e.g. one per customer organization", false, "ProviderList");
 		I_ASSIGN(m_identityManagerCompPtr, "IdentityManager", "Links between external accounts and users", true, "ExternalIdentityManager");
 		I_ASSIGN(m_userCollectionCompPtr, "UserCollection", "User collection", true, "UserCollection");
 		I_ASSIGN(m_userFactoryCompPtr, "UserFactory", "Factory of the users created with AllowRegistration", false, "UserFactory");
 		I_ASSIGN(m_roleCollectionCompPtr, "RoleCollection", "Role collection, the default role of the product is given to registered users", false, "RoleCollection");
+		I_ASSIGN(m_groupCollectionCompPtr, "GroupCollection", "User groups; a group given by the groups claim must exist in it", false, "GroupCollection");
+		I_ASSIGN(m_recordCollectionCompPtr, "RecordCollection", "Pending logins and external sessions shared by the instances of the server, kept in memory if not set", false, "RecordCollection");
 		I_ASSIGN(m_callbackUrlAttrPtr, "CallbackUrl", "Public URL of the callback servlet, registered at the providers as redirect URI", true, "");
 		I_ASSIGN(m_callbackUrlParamCompPtr, "CallbackUrlParam", "Callback URL from the settings, used instead of CallbackUrl if not empty", false, "CallbackUrlParam");
+		I_ASSIGN(m_postLogoutRedirectUrlAttrPtr, "PostLogoutRedirectUrl", "URL the provider returns to after the sign-out, registered at the providers", false, "");
+		I_ASSIGN(m_postLogoutRedirectUrlParamCompPtr, "PostLogoutRedirectUrlParam", "Post-logout URL from the settings, used instead of PostLogoutRedirectUrl if not empty", false, "PostLogoutRedirectUrlParam");
 		I_ASSIGN(m_linkByVerifiedEmailAttrPtr, "LinkByVerifiedEmail", "Link an external account at its first sign-in to the user with the same verified e-mail", true, true);
 		I_ASSIGN(m_allowRegistrationAttrPtr, "AllowRegistration", "Create a user for an external account with a verified e-mail that matches no user", true, false);
+		I_ASSIGN(m_verifyIdTokenSignatureAttrPtr, "VerifyIdTokenSignature", "Verify the signature of the ID tokens with the keys of the provider", true, true);
 		I_ASSIGN(m_loginTimeoutAttrPtr, "LoginTimeout", "Seconds a started login waits for the provider", true, 600);
 		I_ASSIGN(m_requestTimeoutAttrPtr, "RequestTimeout", "Timeout of the requests to the provider in milliseconds", true, 15000);
+		I_ASSIGN(m_metadataCacheTimeAttrPtr, "MetadataCacheTime", "Seconds the discovery documents and keys of the providers are kept", true, 3600);
 	I_END_COMPONENT;
 
 	// reimplemented (imtauth::IExternalLoginController)
@@ -69,6 +84,12 @@ public:
 	virtual LoginResult TakeLoginResult(const QByteArray& loginId) const override;
 	virtual LinkedAccounts GetLinkedAccounts(const QByteArray& userId) const override;
 	virtual bool UnlinkAccount(const QByteArray& userId, const QByteArray& providerId, QString& errorMessage) const override;
+	virtual ProviderInfo FindProviderForEmail(const QString& email) const override;
+	virtual ProviderInfo GetRequiredProviderForEmail(const QString& email) const override;
+	virtual bool ReturnLoginResult(const QByteArray& loginId, const LoginResult& result) const override;
+	virtual bool RegisterSession(const QByteArray& sessionId, const LoginResult& result, const QDateTime& expiresAt) const override;
+	virtual QString EndSession(const QByteArray& sessionId) const override;
+	virtual bool HandleBackchannelLogout(const QByteArray& logoutToken, QByteArrayList& sessionIds, QString& errorMessage) const override;
 
 	// reimplemented (imtauth::IExternalLoginCallbackHandler)
 	virtual bool HandleCallback(
@@ -76,6 +97,10 @@ public:
 				const QByteArray& code,
 				const QString& providerError,
 				QString& message) const override;
+
+protected:
+	// reimplemented (icomp::CComponentBase)
+	virtual void OnComponentCreated() override;
 
 private:
 	struct PendingLogin
@@ -97,39 +122,111 @@ private:
 		QString email;
 		bool isEmailVerified = false;
 		QString name;
+		bool isMultiFactorAuthenticated = false;
+		QString providerSessionId;
+		QString idToken;
+
+		/**
+			Groups of the groups claim; isGroupsClaimPresent is false if the token did not carry the claim.
+		*/
+		QStringList groups;
+		bool isGroupsClaimPresent = false;
 	};
 
-	const IExternalOidcProvider* FindProvider(const QByteArray& providerId) const;
+	struct Endpoints
+	{
+		QString authorization;
+		QString token;
+		QString userInfo;
+		QString jwks;
+		QString endSession;
+	};
+
+	struct ProviderEntry
+	{
+		const IExternalOidcProvider* providerPtr = nullptr;
+
+		/**
+			Keeps a provider of the run-time list alive while it is used.
+		*/
+		IExternalOidcProviderSharedPtr ownerPtr;
+	};
+
+	typedef QList<ProviderEntry> ProviderEntries;
+
+	struct CachedDocument
+	{
+		QJsonObject document;
+		QDateTime fetchedAt;
+	};
+
+	ProviderEntries CollectProviders() const;
+	bool FindProvider(const QByteArray& providerId, ProviderEntry& entry) const;
+	bool IsProviderUsable(const IExternalOidcProvider& provider, QString* reasonPtr = nullptr) const;
+	static ProviderInfo CreateProviderInfo(const IExternalOidcProvider& provider);
 	QString GetCallbackUrl() const;
+	QString GetPostLogoutRedirectUrl() const;
+
+	bool ResolveEndpoints(const IExternalOidcProvider& provider, Endpoints& endpoints, QString& errorMessage) const;
+	bool ReadDiscoveryDocument(const QString& issuer, QJsonObject& document, QString& errorMessage) const;
+	bool ReadKeys(const QString& jwksUri, bool isRefreshForced, QJsonArray& keys, QString& errorMessage) const;
+	bool VerifyTokenSignature(const IExternalOidcProvider& provider, const Endpoints& endpoints, const QByteArray& token, QJsonObject& claims, QJsonObject& header, QString& errorMessage) const;
+
 	bool RequestAccount(const IExternalOidcProvider& provider, const PendingLogin& login, const QByteArray& code, ExternalAccount& account, QString& errorMessage) const;
-	bool ReadIdTokenClaims(const IExternalOidcProvider& provider, const PendingLogin& login, const QString& idToken, QJsonObject& claims, QString& errorMessage) const;
+	bool ReadIdTokenClaims(const IExternalOidcProvider& provider, const Endpoints& endpoints, const PendingLogin& login, const QString& idToken, QJsonObject& claims, QString& errorMessage) const;
 	bool SendRequest(const QString& url, const QByteArray& postData, const QByteArray& bearerToken, QJsonObject& response, QString& errorMessage) const;
 	LoginResult ResolveUser(const IExternalOidcProvider& provider, const PendingLogin& login, const ExternalAccount& account) const;
 	LoginResult LinkAccount(const IExternalOidcProvider& provider, const QByteArray& userId, const ExternalAccount& account) const;
 	LoginResult RegisterUser(const IExternalOidcProvider& provider, const PendingLogin& login, const ExternalAccount& account) const;
+	bool SynchronizeGroups(const IExternalOidcProvider& provider, const QByteArray& userId, const ExternalAccount& account, QString& errorMessage) const;
 	IUserInfoSharedPtr GetUser(const QByteArray& userId) const;
 	bool IsLoginUsed(const QByteArray& login) const;
-	void RemoveExpiredLogins() const;
+	void RemoveExpiredRecords() const;
 
+	bool StoreLogin(const QByteArray& loginId, const PendingLogin& login, bool isNew) const;
+	bool ReadLogin(const QByteArray& loginId, PendingLogin& login) const;
+	static QByteArray GetLoginRecordId(const QByteArray& loginId);
+	static QByteArray GetStateLookupKey(const QByteArray& state);
+	static QByteArray SerializeLogin(const PendingLogin& login);
+	static bool DeserializeLogin(const QByteArray& data, PendingLogin& login);
+	static QByteArray GetSessionLookupKey(const QByteArray& providerId, const QString& subject);
+	static QByteArray GetProviderSessionLookupKey(const QByteArray& providerId, const QString& providerSessionId);
+
+	static bool IsMultiFactorAuthenticated(const IExternalOidcProvider& provider, const QJsonObject& claims);
+	static QStringList ReadGroups(const QJsonValue& value);
+	static QString GetEmailDomain(const QString& email);
+	static bool IsAllowedEndpoint(const QString& url);
 	static QByteArray CreateRandomString();
 	static LoginResult CreateFailedResult(const QString& message);
 
 private:
 	I_MULTIREF(IExternalOidcProvider, m_providersCompPtr);
+	I_REF(IExternalOidcProviderList, m_providerListCompPtr);
 	I_REF(IExternalIdentityManager, m_identityManagerCompPtr);
 	I_REF(imtbase::IObjectCollection, m_userCollectionCompPtr);
 	I_FACT(IUserInfo, m_userFactoryCompPtr);
 	I_REF(imtbase::IObjectCollection, m_roleCollectionCompPtr);
+	I_REF(imtbase::IObjectCollection, m_groupCollectionCompPtr);
+	I_REF(imtbase::IObjectCollection, m_recordCollectionCompPtr);
 	I_ATTR(QString, m_callbackUrlAttrPtr);
 	I_REF(iprm::ITextParam, m_callbackUrlParamCompPtr);
+	I_ATTR(QString, m_postLogoutRedirectUrlAttrPtr);
+	I_REF(iprm::ITextParam, m_postLogoutRedirectUrlParamCompPtr);
 	I_ATTR(bool, m_linkByVerifiedEmailAttrPtr);
 	I_ATTR(bool, m_allowRegistrationAttrPtr);
+	I_ATTR(bool, m_verifyIdTokenSignatureAttrPtr);
 	I_ATTR(int, m_loginTimeoutAttrPtr);
 	I_ATTR(int, m_requestTimeoutAttrPtr);
+	I_ATTR(int, m_metadataCacheTimeAttrPtr);
 
-	mutable QMutex m_loginsMutex;
-	mutable QMap<QByteArray, PendingLogin> m_logins;
-	mutable QMap<QByteArray, QByteArray> m_loginIdsByState;
+	mutable CExternalLoginRecordStore m_recordStore;
+
+	mutable QMutex m_cacheMutex;
+	mutable QMap<QString, CachedDocument> m_discoveryDocuments;
+	mutable QMap<QString, CachedDocument> m_keySets;
+	mutable QMap<QString, QDateTime> m_forcedKeyRefreshes;
+	mutable QMap<QByteArray, QString> m_reportedProviderProblems;
+	mutable QDateTime m_lastCleanup;
 };
 
 

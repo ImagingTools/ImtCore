@@ -58,5 +58,10 @@ private Q_SLOTS:
 	void testOrganization_UserChoosesWhereTokensWork();
 	void testOrganization_OutsideOfAnyAndSingleChoice();
 	void testOrganization_RefreshRefusesTokenOfAnotherOrganization();
+	void testOpenIdConnect_IdTokenAndUserInfo();
+	void testOpenIdConnect_ScopesAndRequestChecks();
+	void testOpenIdConnect_OffWithoutSigningKey();
+	void testExternalSignIn_ProviderButtonsAndFlow();
+	void testExternalSignIn_PendingSecondFactorAndRefusal();
 };
 

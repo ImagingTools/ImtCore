@@ -23,6 +23,12 @@
         <Element ComponentName="OidcUserInfoEndpointParam" X="850" Y="575" Note=""/>
         <Element ComponentName="GoogleClientIdParam" X="200" Y="275" Note=""/>
         <Element ComponentName="GoogleClientSecretParam" X="200" Y="350" Note=""/>
+        <Element ComponentName="PostLogoutRedirectUrlParam" X="1150" Y="125" Note=""/>
+        <Element ComponentName="AppleTeamIdParam" X="1150" Y="200" Note=""/>
+        <Element ComponentName="AppleKeyIdParam" X="1150" Y="275" Note=""/>
+        <Element ComponentName="ApplePrivateKeyParam" X="1150" Y="350" Note=""/>
+        <Element ComponentName="OidcEmailDomainsParam" X="1150" Y="425" Note=""/>
+        <Element ComponentName="OidcProvidersParam" X="1150" Y="500" Note=""/>
     </PositionMap>
     <EmbeddedRegistries/>
 </Acf>

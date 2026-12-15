@@ -39,6 +39,8 @@ public:
 		I_ASSIGN(m_accessTokenLifetimeAttrPtr, "AccessTokenLifetime", "Lifetime of an access token in seconds", true, 3600);
 		I_ASSIGN(m_refreshTokenIdleLifetimeAttrPtr, "RefreshTokenIdleLifetime", "Days a connection lasts without use", true, 30);
 		I_ASSIGN(m_refreshTokenMaxLifetimeAttrPtr, "RefreshTokenMaxLifetime", "Days a connection lasts at most; then the user signs in again", true, 180);
+		I_ASSIGN(m_openIdConnectAttrPtr, "OpenIdConnectEnabled", "Issue ID tokens for the scope openid and serve the keys and the user info endpoint", true, true);
+		I_ASSIGN(m_idTokenSigningKeyParamCompPtr, "IdTokenSigningKeyParam", "Private key in PEM signing the ID tokens, from the settings; empty: a key created at the start, valid until the server stops", false, "OAuthIdTokenSigningKey");
 	I_END_COMPONENT;
 
 protected:
@@ -51,6 +53,8 @@ protected:
 	I_ATTR(int, m_accessTokenLifetimeAttrPtr);
 	I_ATTR(int, m_refreshTokenIdleLifetimeAttrPtr);
 	I_ATTR(int, m_refreshTokenMaxLifetimeAttrPtr);
+	I_ATTR(bool, m_openIdConnectAttrPtr);
+	I_REF(iprm::ITextParam, m_idTokenSigningKeyParamCompPtr);
 };
 
 
@@ -62,6 +66,7 @@ protected:
 	- GET and POST /<application>/oauth/authorize (sign-in and consent page)
 	- POST /<application>/oauth/token
 	- POST /<application>/oauth/revoke
+	- GET  /<application>/oauth/jwks and GET or POST /<application>/oauth/userinfo (OpenID Connect)
 
 	The sign-in runs the GraphQL query Authorization of the application, so lockout, disabled accounts, expired
 	passwords and LDAP apply as in the client. The permissions are read outside of any organization and in each
@@ -87,11 +92,12 @@ public:
 		I_ASSIGN(m_clientCollectionCompPtr, "ClientCollection", "Registered clients", true, "OAuthClientCollection");
 		I_ASSIGN(m_grantCollectionCompPtr, "GrantCollection", "Grants of the users", true, "OAuthGrantCollection");
 		I_ASSIGN(m_gqlContextCreatorCompPtr, "GqlContextCreator", "Creates the context of a GraphQL request from its headers", true, "AuthenticationManager");
-		I_ASSIGN_MULTI_0(m_requestHandlersCompPtr, "RequestHandlers", "GraphQL handlers of Authorization, GetUserPermissions, GetMembershipsByUser, GetMembership, SelectTenant, GetTenant and Logout", true);
+		I_ASSIGN_MULTI_0(m_requestHandlersCompPtr, "RequestHandlers", "GraphQL handlers of Authorization, GetUserPermissions, GetMembershipsByUser, GetMembership, SelectTenant, GetTenant and Logout; with ExternalSignInEnabled also GetExternalLoginProviders, BeginExternalLogin and CompleteExternalLogin", true);
 		I_ASSIGN(m_dynamicRegistrationAttrPtr, "DynamicRegistrationEnabled", "Clients may register themselves (RFC 7591)", true, true);
 		I_ASSIGN_MULTI_0(m_allowedRedirectHostsAttrPtr, "AllowedRedirectHosts", "HTTPS hosts of the redirect URIs of self-registered clients; empty: claude.ai and claude.com", false);
 		I_ASSIGN(m_maxRegistrationsPerHourAttrPtr, "MaxRegistrationsPerHour", "Self-registrations per hour", true, 100);
 		I_ASSIGN(m_clientManagementPermissionAttrPtr, "ClientManagementPermission", "Permission to register clients with any redirect URI; administrators hold it", true, "/Administration/OAuth/ManageClients");
+		I_ASSIGN(m_externalSignInEnabledAttrPtr, "ExternalSignInEnabled", "Offer the external identity providers of the application on the sign-in page", true, false);
 	I_END_COMPONENT;
 
 	// reimplemented (imtrest::IRequestServlet)
@@ -106,6 +112,18 @@ public:
 				bool isSystemUseNotificationAccepted) const override;
 	virtual bool GetSystemUseNotification(SystemUseNotification& notification) const override;
 	virtual bool CanManageClients(const QByteArray& accessToken) const override;
+	virtual QList<ExternalProvider> GetExternalProviders() const override;
+	virtual bool BeginExternalSignIn(
+				const QByteArray& providerId,
+				const QByteArray& productId,
+				bool isSystemUseNotificationAccepted,
+				QByteArray& loginId,
+				QString& authorizationUrl,
+				QString& message) const override;
+	virtual AuthenticationResult CompleteExternalSignIn(
+				const QByteArray& loginId,
+				const QString& secondFactorCode,
+				const QByteArray& productId) const override;
 
 	enum Endpoint
 	{
@@ -114,7 +132,9 @@ public:
 		E_REGISTER,
 		E_AUTHORIZE,
 		E_TOKEN,
-		E_REVOKE
+		E_REVOKE,
+		E_JWKS,
+		E_USERINFO
 	};
 
 	/**
@@ -167,6 +187,18 @@ private:
 	QString ReadTenantName(const QByteArray& sessionToken, const QByteArray& tenantId) const;
 
 	/**
+		Name and e-mail of the user of the session, the claims of the ID token; left empty if they cannot be read.
+	*/
+	void ReadUserClaims(const QByteArray& sessionToken, AuthenticationResult& result) const;
+
+	/**
+		The user of a sign-in (the payload of Authorization): its claims and, outside of any organization and in each of its
+		organizations, its permissions in the product. The session of the sign-in is closed.
+		\param secondFactorMessage	Message for the user when the code of the second factor is still needed.
+	*/
+	AuthenticationResult ReadSignedInUser(const QJsonObject& authorization, const QByteArray& productId, const QString& secondFactorMessage) const;
+
+	/**
 		Run a GraphQL request with the given access token (empty: anonymous) in the context of this application.
 		A product of a resource is named in the input of the request only: as the product of the context it would need the token of its server.
 		\return False if it failed; message is the first error of the handler, for the user.
@@ -182,6 +214,9 @@ private:
 	I_MULTITEXTATTR(m_allowedRedirectHostsAttrPtr);
 	I_ATTR(int, m_maxRegistrationsPerHourAttrPtr);
 	I_ATTR(QByteArray, m_clientManagementPermissionAttrPtr);
+	I_ATTR(bool, m_externalSignInEnabledAttrPtr);
+	/// Signs the ID tokens while IdTokenSigningKeyParam is empty
+	QByteArray m_generatedSigningKey;
 	/// Requests read the settings of the server; a change of the settings writes them
 	mutable QReadWriteLock m_settingsLock;
 	mutable imtauth::COAuthAuthorizationServer m_server;
