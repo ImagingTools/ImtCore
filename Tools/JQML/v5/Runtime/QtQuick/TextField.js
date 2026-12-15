@@ -394,6 +394,7 @@ class TextField extends Item {
     constructor(parent = null, multiline = false){
         super(parent)
         this.$input = null
+        this.$nativeValue = ''
         this.$syncing = false
         this.$editing = false
         this.$selecting = false
@@ -436,20 +437,33 @@ class TextField extends Item {
             this.$input = input
             input.$item = this
             input.addEventListener('beforeinput', (event) => engine.batch(() => this.$beforeInput(event)))
-            input.addEventListener('input', () => engine.batch(() => this.$nativeInput()))
+            input.addEventListener('input', () => engine.batch(() => {
+                this.$nativeInput()
+                this.$nativeValue = input.value
+            }))
             // Some password managers commit with change instead of input. Autofill also has a CSS lifecycle event.
             const syncAutofill = () => {
-                if(!(this.$f & engine.DESTROYED) && input.value !== this.$content()) engine.batch(() => this.$nativeInput())
+                // A pending QML text write can leave the old value in the DOM until the batch is painted.
+                if(!(this.$f & engine.DESTROYED) && input.value !== this.$nativeValue && input.value !== this.$content()){
+                    engine.batch(() => this.$nativeInput())
+                    this.$nativeValue = input.value
+                }
             }
             input.addEventListener('change', syncAutofill)
             input.addEventListener('animationstart', event => {
-                if(event.animationName === 'jq2-autofilled') requestAnimationFrame(syncAutofill)
+                if(event.animationName === 'jq2-autofilled'){
+                    // Read the committed value before a focus/style repaint writes the old QML text back.
+                    syncAutofill()
+                    requestAnimationFrame(syncAutofill)
+                }
             })
             // a click or Tab into the input: the field takes active focus (activeFocusOnPress); the input itself
             // is focused and blurred by KeyDelivery as the active focus moves
             input.addEventListener('focus', () => {
+                if(!isSyncingDom()) syncAutofill()
                 if(!isSyncingDom() && !(this.$f & engine.DESTROYED)) this.forceActiveFocus()
             })
+            input.addEventListener('blur', syncAutofill)
             input.addEventListener('select', () => engine.batch(() => this.$syncSelection()))
             // the caret moved by the keys or a click, nothing selected: no select event
             input.addEventListener('selectionchange', () => engine.batch(() => this.$syncSelection()))
@@ -1073,6 +1087,7 @@ class TextField extends Item {
                 let cursor = this.$v[C.CURSORPOSITION]
                 input.setSelectionRange(start, end, cursor === start && start !== end ? 'backward' : 'forward')
             }
+            this.$nativeValue = content
             let font = fontOf(this)
             s.fontSize = font.pixelSize + 'px'
             s.fontFamily = familyCss(font.family)
