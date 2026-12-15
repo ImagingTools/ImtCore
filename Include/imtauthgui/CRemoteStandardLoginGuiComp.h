@@ -17,6 +17,7 @@
 #include <imtcom/IConnectionStatusProvider.h>
 #include <imtauth/ISuperuserController.h>
 #include <imtauth/ISuperuserProvider.h>
+#include <imtauth/IPasswordPolicy.h>
 #include <imtauth/ISecondFactorLogin.h>
 #include <GeneratedFiles/imtauthgui/ui_CRemoteStandardLoginGuiComp.h>
 
@@ -49,6 +50,7 @@ public:
 		I_ASSIGN(m_superuserProviderCompPtr, "SuperuserProvider", "Superuser provider", false, "SuperuserProvider");
 		I_ASSIGN(m_settingsProviderCompPtr, "SettingsProvider", "Application settings provider", false, "SettingsProvider");
 		I_ASSIGN(m_superuserControllerCompPtr, "SuperuserController", "Superuser controller", false, "SuperuserController");
+		I_ASSIGN(m_passwordPolicyCompPtr, "PasswordPolicy", "Password policy, whose rules are shown for the superuser password and checked before it is sent", false, "PasswordPolicy");
 		I_ASSIGN(m_loginStatusProviderCompPtr, "ConnectionStatusProvider", "Component for providing server connection status", false, "ConnectionStatusProvider");
 		I_ASSIGN(m_pumaLoginStatusProviderCompPtr, "PumaConnectionStatusProvider", "Component for providing puma server connection status", true, "PumaConnectionStatusProvider");
 	I_END_COMPONENT;
@@ -85,7 +87,8 @@ private:
 	void OnConnectionStatusUpdate(const istd::IChangeable::ChangeSet& changeSet, const imtcom::IConnectionStatusProvider* objectPtr);
 	void OnPumaConnectionStatusUpdate(const istd::IChangeable::ChangeSet& changeSet, const imtcom::IConnectionStatusProvider* objectPtr);
 	void UpdateLoginButtonsState();
-	void CheckMatchingPassword();
+	void CheckSuPassword();
+	void LoadPasswordRules();
 	
 	// Helper methods for refresh token management
 	bool TryRestoreSessionWithRefreshToken(const QString& userName, const QByteArray& refreshToken);
@@ -140,6 +143,7 @@ private:
 private:
 	I_REF(imtauth::ISuperuserProvider, m_superuserProviderCompPtr);
 	I_REF(imtauth::ISuperuserController, m_superuserControllerCompPtr);
+	I_REF(imtauth::IPasswordPolicy, m_passwordPolicyCompPtr);
 	I_REF(iauth::ILogin, m_loginCompPtr);
 	I_REF(imtauth::ISecondFactorLogin, m_secondFactorLoginCompPtr);
 	I_REF(iqt::ISettingsProvider, m_settingsProviderCompPtr);
@@ -152,6 +156,9 @@ private:
 
 	LoginLog m_loginLog;
 	SetSuPasswordThread m_setSuPasswordThread;
+
+	// Rules of the password policy for the superuser password, requested when the page is shown
+	imtauth::IPasswordPolicy::StrengthRules m_passwordRules;
 };
 
 

@@ -29,6 +29,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 	imtcolguiqml
 	imtdocguiqml
 	imtauthguiqml
+	imtnotifyguiqml
 	imtlicguiqml
 	imtstyle
 	imtqml

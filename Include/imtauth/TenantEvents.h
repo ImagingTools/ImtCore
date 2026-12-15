@@ -55,6 +55,8 @@ static const inline QString s_connectionRemoved = QStringLiteral("ConnectionRemo
 static const inline QString s_messageCreated = QStringLiteral("MessageCreated");
 static const inline QString s_messageStatusChanged = QStringLiteral("MessageStatusChanged");
 static const inline QString s_contractId = QStringLiteral("contractId");
+static const inline QString s_contractInitiatorTenantId = QStringLiteral("contractInitiatorTenantId");
+static const inline QString s_isInternalContract = QStringLiteral("isInternalContract");
 // The product a contract is for
 static const inline QString s_productId = QStringLiteral("productId");
 // The organizations a contract event is for, a list of ids
@@ -82,6 +84,15 @@ static const inline QString s_contractDocumentsReceived = QStringLiteral("Contra
 static const inline QString s_contractDocumentSharesChanged = QStringLiteral("ContractDocumentSharesChanged");
 static const inline QString s_contractDocumentSharesRevoked = QStringLiteral("ContractDocumentSharesRevoked");
 static const inline QString s_contractDocumentSharesDeclined = QStringLiteral("ContractDocumentSharesDeclined");
+// The users of the groups of an internal contract are asked to answer it: s_userIds
+static const inline QString s_contractTermsOffered = QStringLiteral("ContractTermsOffered");
+// A user answered an internal contract: s_userId
+static const inline QString s_contractTermsAnswered = QStringLiteral("ContractTermsAnswered");
+static const inline QString s_contractAudienceChanged = QStringLiteral("ContractAudienceChanged");
+// The users an event is for, a list of ids
+static const inline QString s_userIds = QStringLiteral("userIds");
+// The users are asked again: their earlier offer is replaced
+static const inline QString s_isRepeated = QStringLiteral("isRepeated");
 static const inline QString s_reminderKey = QStringLiteral("reminderKey");
 
 

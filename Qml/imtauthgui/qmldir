@@ -100,6 +100,7 @@ TenantReceivedPermissionsPage 1.0 TenantReceivedPermissionsPage.qml
 ContractReferencesPage 1.0 ContractReferencesPage.qml
 ContractDocumentsPage 1.0 ContractDocumentsPage.qml
 ContractJournalPage 1.0 ContractJournalPage.qml
+ContractMembersPage 1.0 ContractMembersPage.qml
 TenantPartyRolesPage 1.0 TenantPartyRolesPage.qml
 PartyRoleView 1.0 PartyRoleView.qml
 TenantContractTypesPage 1.0 TenantContractTypesPage.qml
@@ -115,4 +116,6 @@ ContractDialog 1.0 ContractDialog.qml
 PermissionSourcesPage 1.0 PermissionSourcesPage.qml
 AssignmentsTable 1.0 AssignmentsTable.qml
 AssignmentsRefresher 1.0 AssignmentsRefresher.qml
+LoginOrganizationChoice 1.0 LoginOrganizationChoice.qml
+OrganizationChoiceDialog 1.0 OrganizationChoiceDialog.qml
 

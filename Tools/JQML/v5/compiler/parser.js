@@ -2074,7 +2074,7 @@ function qmlweb_parse($TEXT, document_type, exigent_mode) {
       next();
     }
     if (is("num")) {
-      var version = S.token.value;
+      var version = TEXT.slice(S.token.pos, S.token.endpos);
       next();
     }
     var namespace = "";

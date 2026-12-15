@@ -35,6 +35,9 @@ public:
 	// Pass the servlet's original error output by reference. The last call for that output replaces
 	// the previous status, so report the upstream result that the handler actually returns.
 	static void SetForwardedError(const IGqlContext* contextPtr, const QString& errorMessage, int httpStatus);
+	// Whether the last SetForwardedError for the servlet's error output was an upstream 401 for the token of the request.
+	// For a handler that answers the refusals of a provider in its payload: such a 401 must stay an error of the request.
+	static bool IsForwardedUnauthorized(const QString& errorMessage);
 
 	static void SetContext(const IGqlContext* contextPtr)
 	{

@@ -34,7 +34,8 @@ public:
 				const QString& description,
 				const QByteArrayList& scopes,
 				const QDateTime& expiresAt,
-				const QByteArray& clientProductId = QByteArray()) override;
+				const QByteArray& clientProductId = QByteArray(),
+				const QByteArray& tenantId = QByteArray()) override;
 	virtual bool ValidateToken(
 				const QByteArray& rawToken,
 				QByteArray& userId,
@@ -42,7 +43,8 @@ public:
 				QByteArrayList& scopes,
 				QByteArray* productIdPtr = nullptr,
 				QByteArray* clientProductIdPtr = nullptr,
-				bool* isCheckFailedPtr = nullptr) const override;
+				bool* isCheckFailedPtr = nullptr,
+				QByteArray* tenantIdPtr = nullptr) const override;
 	virtual QByteArrayList GetServerTokenIds(const QByteArray& clientProductId, bool* isReadPtr = nullptr) const override;
 	virtual bool SetTokenScopes(const QByteArray& tokenId, const QByteArrayList& scopes) override;
 	virtual QByteArrayList GetTokenIds(const QByteArray& userId) const override;

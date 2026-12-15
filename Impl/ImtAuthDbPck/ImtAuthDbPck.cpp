@@ -51,6 +51,11 @@ I_EXPORT_COMPONENT(
 			"SQL User Settings Delegate");
 
 I_EXPORT_COMPONENT(
+			UserConnectionDatabaseDelegate,
+			"Last sign-in of the users, one row per user",
+			"SQL User Connection Last Sign-in Delegate");
+
+I_EXPORT_COMPONENT(
 			SuperuserProvider,
 			"Superuser provider",
 			"SQL User su Superuser SuperUser admin");
@@ -107,6 +112,11 @@ I_EXPORT_COMPONENT(
 			"Tenant Entity Binding Database Delegate");
 
 I_EXPORT_COMPONENT(
+			DocumentTenantTransfer,
+			"Moves the documents of an SQL collection between spaces in the tenant entity bindings",
+			"Document Tenant Transfer Organization Personal Space");
+
+I_EXPORT_COMPONENT(
 			TenantInvitationDatabaseDelegate,
 			"SQL delegate for tenant invitations (hydration, INSERT/UPDATE/DELETE)",
 			"Tenant Invitation Database Delegate");
@@ -126,6 +136,11 @@ I_EXPORT_COMPONENT(
 			ContractPartyPrivateDatabaseDelegate,
 			"SQL delegate of the records the parties of the contracts keep for themselves",
 			"Contract Party Private Database Delegate");
+
+I_EXPORT_COMPONENT(
+			ContractMemberAcceptanceDatabaseDelegate,
+			"SQL delegate of the answers of the users of the groups to the internal contracts",
+			"Contract Member Acceptance Database Delegate");
 
 I_EXPORT_COMPONENT(
 			ContractEventDatabaseDelegate,

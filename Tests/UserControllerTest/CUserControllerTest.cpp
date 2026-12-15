@@ -71,6 +71,14 @@ public:
 		I_REGISTER_INTERFACE(imtauth::IPasswordHashStore);
 	I_END_COMPONENT;
 
+	bool m_isIteratorUnsupported = false;
+
+	virtual imtbase::IObjectCollectionIterator* CreateObjectCollectionIterator(
+				const QByteArray& objectId, int offset, int count, const iprm::IParamsSet* selectionParamsPtr) const override
+	{
+		return m_isIteratorUnsupported ? nullptr : imtbase::CObjectCollectionBase::CreateObjectCollectionIterator(objectId, offset, count, selectionParamsPtr);
+	}
+
 	// reimplemented (imtauth::IPasswordHashStore)
 	virtual bool ReplacePasswordHash(const QByteArray& userObjectId, const QByteArray& oldHash, const QByteArray& newHash) const override
 	{
@@ -379,7 +387,30 @@ public:
 
 	QSet<QByteArray> m_loadFailingIds;
 	bool m_isRemovalFailing = false;
+	mutable int m_iteratorCreations = 0;
+	mutable imtbase::IComplexCollectionFilter::FilterExpression m_iteratorFilter;
+	bool m_isIteratorReadFailing = false;
+	bool m_isIteratorUnsupported = false;
 
+	virtual int GetElementsCount(const iprm::IParamsSet* selectionParamsPtr = nullptr, ilog::IMessageConsumer* logPtr = nullptr) const override
+	{
+		return m_isIteratorReadFailing ? -1 : imtbase::CObjectCollectionBase::GetElementsCount(selectionParamsPtr, logPtr);
+	}
+
+	virtual imtbase::IObjectCollectionIterator* CreateObjectCollectionIterator(
+				const QByteArray& objectId, int offset, int count, const iprm::IParamsSet* selectionParamsPtr) const override
+	{
+		++m_iteratorCreations;
+		if (m_isIteratorUnsupported){
+			return nullptr;
+		}
+		iprm::TParamsPtr<imtbase::IComplexCollectionFilter> filterPtr(selectionParamsPtr, "ComplexFilter", false);
+		if (filterPtr.IsValid()){
+			m_iteratorFilter = filterPtr->GetFilterExpression();
+		}
+		// Deliberately return every row to exercise the controller's exact in-memory match.
+		return imtbase::CObjectCollectionBase::CreateObjectCollectionIterator(objectId, offset, count, selectionParamsPtr);
+	}
 	// reimplemented (imtbase::ICollectionInfo)
 	virtual Ids GetElementIds(
 				int offset = 0,
@@ -402,6 +433,11 @@ public:
 			}
 
 			const imtauth::ITenantInvitation* invitationPtr = dynamic_cast<const imtauth::ITenantInvitation*>(dataPtr.GetPtr());
+			if (complexFilterPtr->GetFilterExpression().logicalOperation == imtbase::IComplexCollectionFilter::LO_OR){
+				// Deliberately ignore multi-column filters; the fallback decides which rows are exact matches.
+				retVal.append(objectId);
+				continue;
+			}
 			bool isMatch = invitationPtr != nullptr;
 			for (const imtbase::IComplexCollectionFilter::FieldFilter& fieldFilter : complexFilterPtr->GetFilterExpression().fieldFilters){
 				isMatch = isMatch && fieldFilter.fieldId == "InvitedByUserId"
@@ -520,6 +556,7 @@ public:
 	I_BEGIN_COMPONENT(CTestUserCollectionControllerComp);
 	I_END_COMPONENT;
 
+	using BaseClass::OnAfterRemoveElements;
 	using BaseClass::OnBeforeRemoveElements;
 };
 
@@ -538,15 +575,16 @@ public:
 		controller->InitComponent();
 	}
 
-	QByteArray AddInvitation(const QByteArray& invitedByUserId)
+	QByteArray AddInvitation(const QByteArray& invitedByUserId, const QByteArray& targetUserId = QByteArray(), const QByteArray& revokedByUserId = QByteArray())
 	{
 		const QByteArray invitationId = NewId();
 
 		imtauth::CIdentifiableTenantInvitation invitation;
 		invitation.SetObjectUuid(invitationId);
-		invitation.SetUserId(NewId());
+		invitation.SetUserId(targetUserId.isEmpty() ? NewId() : targetUserId);
 		invitation.SetTenantId(NewId());
 		invitation.SetInvitedByUserId(invitedByUserId);
+		invitation.SetRevokedByUserId(revokedByUserId);
 		invitations->InsertNewObject("TenantInvitation", QString(), QString(), &invitation, invitationId);
 
 		return invitationId;
@@ -1592,6 +1630,73 @@ void CUserControllerTest::testRemoveUsers_RemovesTheInvitationsTheySent()
 	QString errorMessage;
 	QVERIFY(fixture.RemoveUsers({firstUserId, secondUserId}, errorMessage));
 	QCOMPARE(fixture.invitations->GetElementIds(), QByteArrayList({othersInvitationId}));
+}
+
+
+void CUserControllerTest::testRemoveUsers_ReadsRelatedInvitationsInOneFilteredPass()
+{
+	CRemovalFixture fixture;
+	const QByteArray firstUserId = NewId();
+	const QByteArray secondUserId = NewId();
+	const QByteArray otherUserId = NewId();
+	fixture.AddInvitation(otherUserId, firstUserId);
+	fixture.AddInvitation(otherUserId, NewId(), secondUserId);
+	fixture.AddInvitation(otherUserId, secondUserId, firstUserId);
+	const QByteArray unrelatedId = fixture.AddInvitation(otherUserId);
+
+	fixture.controller->OnAfterRemoveElements({firstUserId, secondUserId}, imtgql::CGqlRequest());
+
+	QCOMPARE(fixture.invitations->GetElementIds(), QByteArrayList({unrelatedId}));
+	QCOMPARE(fixture.invitations->m_iteratorCreations, 1);
+	const auto& filter = fixture.invitations->m_iteratorFilter;
+	QCOMPARE(filter.logicalOperation, imtbase::IComplexCollectionFilter::LO_OR);
+	QCOMPARE(filter.fieldFilters.size(), 6);
+
+	QSet<QByteArray> actualFilters;
+	for (const auto& field : filter.fieldFilters){
+		QCOMPARE(field.filterOperation, imtbase::IComplexCollectionFilter::FO_EQUAL);
+		actualFilters.insert(field.fieldId + '=' + field.filterValue.toString().toUtf8());
+	}
+	for (const QByteArray& userId : {firstUserId, secondUserId}){
+		QVERIFY(actualFilters.contains("UserId=" + userId));
+		QVERIFY(actualFilters.contains("InvitedByUserId=" + userId));
+		QVERIFY(actualFilters.contains("RevokedByUserId=" + userId));
+	}
+}
+
+
+
+void CUserControllerTest::testRemoveUsers_UsesPointReadsWhenIteratorsAreUnsupported()
+{
+	CRemovalFixture fixture;
+	const QByteArray userId = NewId();
+	const QByteArray otherUserId = NewId();
+	fixture.users->m_isIteratorUnsupported = true;
+	fixture.invitations->m_isIteratorUnsupported = true;
+	fixture.AddInvitation(userId);
+	fixture.AddInvitation(otherUserId, userId);
+	fixture.AddInvitation(otherUserId, NewId(), userId);
+	const QByteArray unrelatedId = fixture.AddInvitation(otherUserId);
+
+	QString errorMessage;
+	QVERIFY(fixture.RemoveUsers({userId}, errorMessage));
+	fixture.controller->OnAfterRemoveElements({userId}, imtgql::CGqlRequest());
+
+	QCOMPARE(fixture.invitations->GetElementIds(), QByteArrayList{unrelatedId});
+}
+
+
+void CUserControllerTest::testRemoveUsers_FailedIteratorDoesNotRemoveInvitations()
+{
+	CRemovalFixture fixture;
+	const QByteArray userId = NewId();
+	const QByteArray invitationId = fixture.AddInvitation(NewId(), userId);
+	fixture.invitations->m_isIteratorReadFailing = true;
+
+	fixture.controller->OnAfterRemoveElements({userId}, imtgql::CGqlRequest());
+
+	QCOMPARE(fixture.invitations->m_iteratorCreations, 1);
+	QCOMPARE(fixture.invitations->GetElementIds(), QByteArrayList{invitationId});
 }
 
 

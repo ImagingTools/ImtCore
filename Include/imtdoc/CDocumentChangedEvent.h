@@ -31,7 +31,7 @@ class CDocumentChangedEvent : public CEventBase
 public:
 	CDocumentChangedEvent() = delete;
 	CDocumentChangedEvent(
-				const QByteArray& userId,
+				const QByteArray& workspaceId,
 				const QByteArray& documentId,
 				const QByteArray& documentTypeId,
 				const QString& documentName,

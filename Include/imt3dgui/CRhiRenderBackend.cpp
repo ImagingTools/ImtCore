@@ -61,7 +61,7 @@ bool CRhiRenderBackend::Initialize()
 		return false;
 	}
 
-	// Load pre-compiled QSB shaders (produced by QMAKE_SHADER_FILES in the QMake build).
+	// Load pre-compiled QSB shaders (produced by the qsb step of imt3dgui/CMake/CMakeLists.txt).
 	m_vertexShader = LoadShader(":/RhiShaders/vshader_rhi.vert.qsb");
 	m_fragmentShader = LoadShader(":/RhiShaders/fshader_rhi.frag.qsb");
 	if (!m_vertexShader.isValid() || !m_fragmentShader.isValid()){

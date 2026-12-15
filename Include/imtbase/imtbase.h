@@ -28,6 +28,9 @@ namespace iqt
 namespace imtbase
 {
 
+
+class IObjectCollection;
+
 /**
 	\brief This is a similar implementation from the Guidelines Support Library (GSL), which is used deliberately for explicit type narrowing. 
 	 \details 
@@ -68,6 +71,12 @@ static const inline QByteArray s_requestIdHeaderId = QByteArrayLiteral("X-Reques
 	A text of an .acc file in the given language: the texts of the attributes are translated in the context "Attribute".
 */
 QString TranslateAttributeText(const iqt::ITranslationManager* translationManagerPtr, const QString& text, const QByteArray& languageId);
+
+/**
+	The message of a failed write to \a collection for its caller: a concurrent change of the same object
+	(IObjectCollection::OS_CONFLICT) has its own message, every other failure gets \a failureMessage.
+*/
+QString GetWriteFailureMessage(const IObjectCollection& collection, const QString& failureMessage);
 
 
 inline bool isValidUuid(const QByteArray& value)

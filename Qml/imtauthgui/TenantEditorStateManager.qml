@@ -87,6 +87,7 @@ QtObject {
 	readonly property bool canCreateOrganizationRoles: stateManager.canViewOrganizationRoles && stateManager.hasPermission("/OrganizationManagement/Roles/Edit/Add")
 
 	readonly property bool canViewOrganizationGroups: stateManager.hasPermission("/OrganizationManagement/Groups/View")
+	readonly property bool canChangeOrganizationGroups: stateManager.hasPermission("/OrganizationManagement/Groups/Edit/Change")
 	readonly property bool canManageOrganizationGroups: stateManager.hasAnyPermission(["/OrganizationManagement/Groups/Edit/Change", "/OrganizationManagement/Groups/Edit/Remove", "/OrganizationManagement/Groups/Edit/Add"])
 
 	readonly property bool canViewOrganizationPermissions: stateManager.hasPermission("/OrganizationManagement/Permissions/View")

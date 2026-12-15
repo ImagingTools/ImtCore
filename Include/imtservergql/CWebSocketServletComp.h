@@ -55,6 +55,7 @@ public:
 		I_ASSIGN(m_serverTokenReceiverCompPtr, "ServerTokenReceiver", "Server tokens issued by this server: a change of one checks the subscriptions again. While they are disabled, no subscription is denied for its kind", false, "ServerTokenReceiver");
 		I_ASSIGN(m_maxCheckIntervalAttrPtr, "MaxCheckInterval", "Seconds after which the access of a subscription with credentials is checked again without a change; a change without an event is found this late", true, 300);
 		I_ASSIGN(m_gracePeriodAttrPtr, "GracePeriod", "Seconds a subscription waits for its access to be confirmed once a check could not confirm it; then it is closed as temporarily unavailable", true, 60);
+		I_ASSIGN(m_accessCheckTimeoutAttrPtr, "AccessCheckTimeout", "Milliseconds a check of the access is repeated for while the access keeps changing during it; at least three checks are made", true, 5000);
 	I_END_COMPONENT
 
 	// reimplemented (imtrest::IRequestServlet)
@@ -116,7 +117,7 @@ private:
 	bool IsSubscriberAllowed(const imtgql::IGqlSubscriberController& controller, const imtgql::CGqlRequest& gqlRequest) const;
 
 	/**
-		The context of a subscription built afresh; a check the access changed during is repeated a few times.
+		The context of a subscription built afresh; a check the access changed during is repeated until \c AccessCheckTimeout passes.
 		\return Null when the access is refused or nothing is known; \c error tells which.
 	*/
 	imtgql::IGqlContextUniquePtr CreateCurrentContext(
@@ -168,6 +169,7 @@ private:
 	I_REF(IServerTokenReceiver, m_serverTokenReceiverCompPtr);
 	I_ATTR(int, m_maxCheckIntervalAttrPtr);
 	I_ATTR(int, m_gracePeriodAttrPtr);
+	I_ATTR(int, m_accessCheckTimeoutAttrPtr);
 
 	mutable QHash<QByteArray, QList<TokenSubscription>> m_tokenSubscriptions;
 	mutable QMutex m_tokenSubscriptionsMutex;

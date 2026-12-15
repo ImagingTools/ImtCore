@@ -23,11 +23,18 @@ private slots:
 	void init();
 	void cleanup();
 
+	void testLastConnectionsMigration();
+	void testDocumentWriteConflicts();
+	void testCrossTableTransactionConflicts();
+	void testDocumentIndexes_RepairAndProtectTheTable();
+	void testDocumentIndexes_RollBackTheRepairWhenTheIndexFails();
+	void testDocumentIndexes_LongTableName();
 	void testTable_OneShareUnderEachContract();
 	void testIncomingFilter_SelectsTheSharesOfTheContractsInForce();
 	void testIncomingFilter_FollowsTheDistribution();
 	void testIncomingFilter_FollowsTheDecisionForTheContract();
 	void testIncomingFilter_SkipsDeclinedExpiredAndLowLevels();
+	void testIncomingFilter_ExcludesDocumentsMovedFromTheOwner();
 	void testSetRemoval_TakesTheDocumentsOfTheOrganizationOnly();
 	void testSetRemoval_AppliesTheSelectionWithinTheOrganization();
 	void testSetRemoval_AppliesTheDocumentFilter();

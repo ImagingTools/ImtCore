@@ -49,8 +49,22 @@ DocumentViewBase {
 
 	onContractToOpenIdChanged: container.showRequestedContract()
 
+	property bool openContractsPage: false
+	signal contractsPageOpenHandled()
+
+	onOpenContractsPageChanged: container.showRequestedContractsPage()
+
+	function showRequestedContractsPage() {
+		if (container.openContractsPage && multiPageView && multiPageView.getIndexById("Contracts") >= 0) {
+			container.__openPage("Contracts")
+			container.contractsPageOpenHandled()
+		}
+	}
+
 	function showRequestedContract() {
-		if (container.contractToOpenId !== "" && multiPageView && multiPageView.getIndexById("Contracts") >= 0)
+		if (container.contractToOpenId === "" || !multiPageView)
+			return
+		if (multiPageView.getIndexById("Contracts") >= 0)
 			container.__openPage("Contracts")
 	}
 
@@ -196,7 +210,7 @@ DocumentViewBase {
 			callback(false)
 			return
 		}
-		container.__confirmGeneralChangesLost(function(confirmed){
+		container.__confirmChangesLost(function(confirmed){
 			if (!confirmed){
 				callback(false)
 				return
@@ -210,10 +224,13 @@ DocumentViewBase {
 		})
 	}
 
-	// The form of the General page is saved by its own button: leaving it unsaved is asked about
-	function __confirmGeneralChangesLost(callback){
+	// The General and Permissions pages are saved by their own buttons: leaving them unsaved is asked about
+	function __confirmChangesLost(callback){
 		var generalPage = multiPageView.getPageById("General")
-		if (!generalPage || generalPage.hasUnsavedChanges !== true){
+		var permissionsPage = multiPageView.getPageById("Permissions")
+		var generalChanged = generalPage && generalPage.hasUnsavedChanges === true
+		var permissionsChanged = permissionsPage && permissionsPage.hasUnsavedChanges === true
+		if (!generalChanged && !permissionsChanged){
 			callback(true)
 			return
 		}
@@ -361,11 +378,15 @@ DocumentViewBase {
 			// Contracts: the contracts and what a new one is made of
 			var canSeeContracts = stateManager_.canViewContracts && hasContracts
 			var canSeeCatalogs = (stateManager_.canViewContracts || stateManager_.canEditPartyRoles || stateManager_.canEditContractTypes) && hasContracts
-			if (canSeeContracts || canSeeCatalogs) {
+			// A member with no management sections gets one navigation entry instead of an empty submenu.
+			var canSeeReceived = canSeeContracts && stateManager_.canDistributeContractPermissions
+			if (hasContracts && !canSeeCatalogs && !canSeeReceived) {
+				multiPageView.addPage("Contracts", qsTr("Contracts"), contractsPageComp, "Icons/Assignment")
+			}
+			else if (hasContracts) {
 				multiPageView.addPage("ContractsGroup", qsTr("Contracts"), null, "Icons/Assignment")
-				if (canSeeContracts)
-					multiPageView.addSubPage("ContractsGroup", "Contracts", qsTr("Contracts"), contractsPageComp)
-				if (canSeeContracts && stateManager_.canDistributeContractPermissions)
+				multiPageView.addSubPage("ContractsGroup", "Contracts", qsTr("All contracts"), contractsPageComp)
+				if (canSeeReceived)
 					multiPageView.addSubPage("ContractsGroup", "ReceivedPermissions", qsTr("Received permissions"), receivedPermissionsPageComp)
 				if (canSeeCatalogs) {
 					multiPageView.addSubPage("ContractsGroup", "ContractTypes", qsTr("Types of contracts"), contractTypesPageComp)
@@ -375,6 +396,7 @@ DocumentViewBase {
 			}
 
 			multiPageView.currentIndex = 0
+			container.showRequestedContractsPage()
 			container.showRequestedContract()
 			container.showRequestedRole()
 		}
@@ -609,6 +631,10 @@ DocumentViewBase {
 			tenantData: container.tenantData
 			stateManager: stateManager_
 
+			onHasUnsavedChangesChanged: {
+				multiPageView.setPageUnsaved("General", tenantGeneralPage.hasUnsavedChanges)
+			}
+
 			// The form holds the name, so the requirement lives with the page
 			PageRequirement {
 				pageView: multiPageView
@@ -667,9 +693,14 @@ DocumentViewBase {
 		id: permissionsPageComp
 
 		TenantPermissionsPage {
+			id: tenantPermissionsPage
 			model: container.tenantData
 			stateManager: stateManager_
 			apiClient: container.apiClient
+
+			onHasUnsavedChangesChanged: {
+				multiPageView.setPageUnsaved("Permissions", tenantPermissionsPage.hasUnsavedChanges)
+			}
 		}
 	}
 

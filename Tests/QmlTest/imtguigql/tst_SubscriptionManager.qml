@@ -3,6 +3,7 @@ import QtTest 1.12
 import QtWebSockets 1.2
 import imtcontrols 1.0
 import imtguigql 1.0
+import com.imtcore.imtqml 1.0
 
 TestCase {
 	id: testCase
@@ -18,6 +19,10 @@ TestCase {
 		property var stoppedIds: []
 		// The codes the next starts are refused with, one each
 		property var refusalCodes: []
+		// The access tokens the starts came with
+		property var startTokens: []
+		// The starts are left unanswered: the test answers them
+		property bool holdStarts: false
 		// Raised by every test; a connection of an earlier test still delivering its frames is ignored
 		property int generation: 0
 
@@ -41,6 +46,16 @@ TestCase {
 					let stopped = server.stoppedIds
 					stopped.push(request.id)
 					server.stoppedIds = stopped
+				}
+
+				if (request.type === "start"){
+					let tokens = server.startTokens
+					tokens.push(request.headers ? request.headers["x-authentication-token"] : undefined)
+					server.startTokens = tokens
+				}
+
+				if (request.type === "start" && server.holdStarts){
+					return
 				}
 
 				if (request.type === "connection_init"){
@@ -123,6 +138,8 @@ TestCase {
 		server.receivedTypes = []
 		server.stoppedIds = []
 		server.refusalCodes = []
+		server.startTokens = []
+		server.holdStarts = false
 		authorization.unauthorizedCount = 0
 		authorization.manager = null
 		Events.subscribeEvent("AccessTokenUnauthorized", authorization.onUnauthorized)
@@ -130,6 +147,11 @@ TestCase {
 
 	function cleanup(){
 		Events.unSubscribeEvent("AccessTokenUnauthorized", authorization.onUnauthorized)
+		tokenModel.SetGlobalAccessToken("")
+	}
+
+	GqlModel {
+		id: tokenModel
 	}
 
 	// A connected manager with one subscription the server has received.
@@ -347,6 +369,39 @@ TestCase {
 		tryCompare(authorization, "unauthorizedCount", 1, 10000, "The subscription asks for a new access token")
 		waitStarted(context, data.starts)
 		compare(authorization.unauthorizedCount, 1, "Asked once")
+	}
+
+	// An organization switch replaced the token while a start with the old one was under way (#1361)
+	function test_unauthorizedForAReplacedTokenStartsAgainWithTheCurrentOne(){
+		tokenModel.SetGlobalAccessToken("old-token")
+		let context = connect()
+		compare(server.startTokens[0], "old-token")
+
+		tokenModel.SetGlobalAccessToken("new-token")
+		server.sendError(context.client.subscriptionId, "Unauthorized")
+
+		waitStarted(context, 2)
+		compare(server.startTokens[1], "new-token", "Started again with the current token")
+		compare(authorization.unauthorizedCount, 0, "The current token was not refused")
+	}
+
+	// The refusal of a start sent with the old token arrives after the start with the new one was sent
+	function test_unauthorizedOfAnEarlierStartIsIgnored(){
+		tokenModel.SetGlobalAccessToken("old-token")
+		let context = connect()
+
+		server.holdStarts = true
+		context.manager.onAccessTokenRefreshed({})
+		tokenModel.SetGlobalAccessToken("new-token")
+		context.manager.onAccessTokenRefreshed({})
+		tryVerify(function(){ return server.startCount() === 3 }, 5000, "Both starts reach the server")
+
+		server.sendError(context.client.subscriptionId, "Unauthorized")
+		server.connection.sendTextMessage(JSON.stringify({"type": "start_ack", "id": context.client.subscriptionId}))
+
+		waitStarted(context, 3)
+		compare(authorization.unauthorizedCount, 0, "The later start decides")
+		verify(context.client.state !== "Error")
 	}
 
 	function test_otherRefusalsDoNotAskForANewToken_data(){

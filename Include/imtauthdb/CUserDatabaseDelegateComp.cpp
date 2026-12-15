@@ -251,10 +251,10 @@ QByteArray CUserDatabaseDelegateComp::CreateJoinTablesQuery() const
 		return QByteArray();
 	}
 
+	// One row per user (primary key), so the join cannot repeat a user
 	return QByteArray(R"(
-			LEFT JOIN "UserConnections" AS conn
-				ON conn."DocumentId" = root."DocumentId"
-				AND conn."State" = 'Active'
+			LEFT JOIN "UserLastConnections" AS conn
+				ON conn."UserId" = root."DocumentId"::text
 	)");
 }
 
@@ -266,7 +266,7 @@ QByteArray CUserDatabaseDelegateComp::GetCustomColumnsQuery() const
 	}
 
 	return QByteArray(R"(
-			conn."Document"->>'LastConnection' as "LastConnection"
+			conn."LastConnection" as "LastConnection"
 	)");
 }
 

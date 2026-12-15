@@ -25,6 +25,15 @@ Rectangle {
 	// Setup service of the second factor (MfaApiClient), given by the application
 	property MfaApiClient mfaApiClient: null;
 
+	// Reads the organizations of the user to choose the one to enter after the sign-in, given by the application
+	property ProfileApiClient profileApiClient: null;
+
+	LoginOrganizationChoice {
+		id: loginOrganizationChoice;
+
+		profileApiClient: authPageContainer.profileApiClient;
+	}
+
 	property string appName: context ? context.appName : ""
 	
 	property bool isAuthenticating: false;
@@ -49,7 +58,13 @@ Rectangle {
 		value: authPageContainer.rememberMe
 	}
 
+	Component.onDestruction: {
+		if (AuthorizationController.organizationChooser === loginOrganizationChoice)
+			AuthorizationController.organizationChooser = null;
+	}
+
 	Component.onCompleted: {
+		AuthorizationController.organizationChooser = loginOrganizationChoice;
 		decoratorPause.start();
 
 		// Every sign-in page asks again: the acceptance of an earlier session is not the one of the next user
@@ -444,9 +459,8 @@ Rectangle {
 
 				readOnly: authPageContainer.isAuthenticating;
 				placeHolderText: qsTr("Enter your password");
+				// The show-password button is the field's own: it leaves room for it, so nothing covers the button.
 				echoMode: TextInput.Password;
-				// The page draws its own show-password button next to the field.
-				passwordRevealEnabled: false;
 
 				KeyNavigation.tab: loginTextInput;
 				KeyNavigation.backtab: loginTextInput;
@@ -463,32 +477,6 @@ Rectangle {
 					sourceComponent: Style.textFieldDecorator !==undefined ? Style.textFieldDecorator: emptyDecorator;
 					onLoaded: {
 
-					}
-				}
-
-				ToolButton {
-					id: eyeButton;
-					objectName: "EyeButton"
-
-					anchors.verticalCenter: parent.verticalCenter;
-					anchors.right: parent.right;
-					anchors.rightMargin: 4;
-
-					height: Math.min(24, parent.height - 10);
-					width: height;
-					z: 20
-					enabled: !authPageContainer.isAuthenticating
-
-					iconSource: passwordTextInput.echoMode == TextInput.Password ? "../../../" + Style.getIconPath("Icons/ShownPassword", Icon.State.On, Icon.Mode.Normal) :
-																				   "../../../" + Style.getIconPath("Icons/HiddenPassword", Icon.State.On, Icon.Mode.Normal) ;
-
-					onClicked: {
-						if(passwordTextInput.echoMode == TextInput.Password){
-							passwordTextInput.echoMode = TextInput.Normal;
-						}
-						else if(passwordTextInput.echoMode == TextInput.Normal){
-							passwordTextInput.echoMode = TextInput.Password;
-						}
 					}
 				}
 			}

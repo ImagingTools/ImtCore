@@ -246,11 +246,13 @@ const Qt = Object.assign({}, require('./enums'), { NonModal: 0, WindowModal: 1, 
         if(mode === Component.Asynchronous && type.$lazy && !isDefined(type.name.slice(0, -1))){
             component.$v[Component.STATUS] = Component.Loading
             component.$v[Component.PROGRESS] = 0
-            setTimeout(() => engine.batch(() => {
+            let finish = () => {
                 load(type)
                 component.$write(Component.PROGRESS, 1)
                 component.$write(Component.STATUS, Component.Ready)
-            }), 0)
+            }
+            if(engine.inUpdate()) engine.queueCall(finish)
+            else setTimeout(() => engine.queueCall(finish), 0)
         }
         return component
     },

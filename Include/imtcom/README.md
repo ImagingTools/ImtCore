@@ -932,8 +932,7 @@ Include/imtcom/
 │       └── CSslVerifyModeOptionList.h/.cpp
 │
 └── Build/
-    ├── CMake/                                  # CMake build configuration
-    └── QMake/                                  # QMake build configuration
+    └── CMake/                                  # CMake build configuration
 ```
 
 ## See Also

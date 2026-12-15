@@ -359,6 +359,42 @@ sdl::V1_0::imtauth::CContractCommandPayload CRemoteContractControllerComp::OnAdd
 }
 
 
+sdl::V1_0::imtauth::CGetContractMembersPayload CRemoteContractControllerComp::OnGetContractMembers(
+			const sdl::V1_0::imtauth::CGetContractMembersGqlRequest& /*getContractMembersRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CGetContractMembersPayload>(gqlRequest, errorMessage);
+}
+
+
+sdl::V1_0::imtauth::CGetContractsPayload CRemoteContractControllerComp::OnGetMemberContracts(
+			const sdl::V1_0::imtauth::CGetMemberContractsGqlRequest& /*getMemberContractsRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CGetContractsPayload>(gqlRequest, errorMessage);
+}
+
+
+sdl::V1_0::imtauth::CContractCommandPayload CRemoteContractControllerComp::OnAnswerContract(
+			const sdl::V1_0::imtauth::CAnswerContractGqlRequest& /*answerContractRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CContractCommandPayload>(gqlRequest, errorMessage);
+}
+
+
+sdl::V1_0::imtauth::CContractCommandPayload CRemoteContractControllerComp::OnRemindContractMembers(
+			const sdl::V1_0::imtauth::CRemindContractMembersGqlRequest& /*remindContractMembersRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CContractCommandPayload>(gqlRequest, errorMessage);
+}
+
+
 sdl::V1_0::imtauth::CContractCommandPayload CRemoteContractControllerComp::OnSetContractDocumentDistribution(
 			const sdl::V1_0::imtauth::CSetContractDocumentDistributionGqlRequest& /*setContractDocumentDistributionRequest*/,
 			const ::imtgql::CGqlRequest& gqlRequest,

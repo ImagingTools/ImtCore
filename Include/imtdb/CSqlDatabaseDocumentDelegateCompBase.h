@@ -173,6 +173,10 @@ protected:
 	virtual QString CreateTenantBindingTableName() const;
 	virtual QByteArray CreateTenantBindingTableInitializationQuery() const;
 	virtual void EnsureTenantBindingTableExists() const;
+	/**
+		Gives the existing table the unique indexes of DocumentTableIndexes that it does not have yet.
+	*/
+	void EnsureDocumentIndexes();
 	virtual QString CreateTenantBindingFilterQuery(const QByteArray& tenantId, imtauth::TenantFilterMode filterMode = imtauth::TFM_INCLUDE) const;
 	/**
 		Condition matching every document not bound to an organization: the own, the personal ones of all users and the unbound ones.

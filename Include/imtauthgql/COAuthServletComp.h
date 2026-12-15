@@ -64,8 +64,10 @@ protected:
 	- POST /<application>/oauth/revoke
 
 	The sign-in runs the GraphQL query Authorization of the application, so lockout, disabled accounts, expired
-	passwords and LDAP apply as in the client. The permissions of the issued token are those the user may give a
-	personal access token of the product (GetUserPermissions). The session of the sign-in is closed right away.
+	passwords and LDAP apply as in the client. The permissions are read outside of any organization and in each
+	organization open to the user (SelectTenant): the user chooses one, and the issued token works there with the
+	permissions the user may give a personal access token of the product (GetUserPermissions). The session of the
+	sign-in is closed right away.
 
 	The server needs the personal access tokens in its own database: on a product server that signs in through
 	Puma, the authorization server runs in Puma and the product names Puma in the metadata of its resource.
@@ -85,7 +87,7 @@ public:
 		I_ASSIGN(m_clientCollectionCompPtr, "ClientCollection", "Registered clients", true, "OAuthClientCollection");
 		I_ASSIGN(m_grantCollectionCompPtr, "GrantCollection", "Grants of the users", true, "OAuthGrantCollection");
 		I_ASSIGN(m_gqlContextCreatorCompPtr, "GqlContextCreator", "Creates the context of a GraphQL request from its headers", true, "AuthenticationManager");
-		I_ASSIGN_MULTI_0(m_requestHandlersCompPtr, "RequestHandlers", "GraphQL handlers of Authorization, GetUserPermissions and Logout", true);
+		I_ASSIGN_MULTI_0(m_requestHandlersCompPtr, "RequestHandlers", "GraphQL handlers of Authorization, GetUserPermissions, GetMembershipsByUser, GetMembership, SelectTenant, GetTenant and Logout", true);
 		I_ASSIGN(m_dynamicRegistrationAttrPtr, "DynamicRegistrationEnabled", "Clients may register themselves (RFC 7591)", true, true);
 		I_ASSIGN_MULTI_0(m_allowedRedirectHostsAttrPtr, "AllowedRedirectHosts", "HTTPS hosts of the redirect URIs of self-registered clients; empty: claude.ai and claude.com", false);
 		I_ASSIGN(m_maxRegistrationsPerHourAttrPtr, "MaxRegistrationsPerHour", "Self-registrations per hour", true, 100);
@@ -158,6 +160,11 @@ private:
 		\return False if they could not be read.
 	*/
 	bool ReadUserPermissions(const QByteArray& sessionToken, const QByteArray& productId, QByteArrayList& permissions) const;
+
+	/**
+		Name of the organization of the session, shown on the sign-in page; its ID if the name cannot be read.
+	*/
+	QString ReadTenantName(const QByteArray& sessionToken, const QByteArray& tenantId) const;
 
 	/**
 		Run a GraphQL request with the given access token (empty: anonymous) in the context of this application.

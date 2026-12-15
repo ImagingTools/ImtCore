@@ -125,6 +125,7 @@ imtgql::IGqlRequest* CGqlObjectCollectionDelegateComp::CreateInsertObjectRequest
 	sdl::V1_0::imtbase::InsertNewObjectRequestArguments arguments;
 	arguments.input.emplace();
 	arguments.input->collectionId = *m_collectionIdAttrPtr;
+	arguments.input->typeId = typeId;
 	arguments.input->name = name;
 	arguments.input->description = description;
 
@@ -853,16 +854,16 @@ istd::TUniqueInterfacePtr<imtgql::IGqlRequest> CGqlObjectCollectionDelegateComp:
 	}
 
 	/**
-		A request without the token of a caller, such as one of a background task or of an anonymous caller, is sent with
-		the token of the server. The token of a caller is kept, so the caller gets no rights of the server.
+		A request this server makes on its own, such as one of a background task, has no context of a caller and is sent
+		with the token of the server. A request for a caller never gets it, an anonymous one included: the caller would
+		get the rights of the server.
 	*/
-	const QByteArray accessToken = m_accessTokenParamCompPtr.IsValid() ? m_accessTokenParamCompPtr->GetId() : QByteArray();
-	if (!accessToken.isEmpty() && (!contextPtr.IsValid() || contextPtr->GetToken().isEmpty())){
-		if (!contextPtr.IsValid()){
+	if (gqlContextPtr == nullptr && *m_useServerTokenWithoutCallerAttrPtr && m_serverCredentialCompPtr.IsValid()){
+		const QByteArray serverToken = m_serverCredentialCompPtr->GetServerToken();
+		if (!serverToken.isEmpty()){
 			contextPtr.SetPtr(new imtgql::CGqlContext());
+			contextPtr->SetToken(serverToken);
 		}
-
-		contextPtr->SetToken(accessToken);
 	}
 
 	if (contextPtr.IsValid()){

@@ -205,7 +205,6 @@ The component follows the established ImtCore GUI observer pattern used in simil
 
 ### Build System
 - **CMake**: Automatically picked up via existing StaticConfig.cmake
-- **QMake**: UI file automatically included via `FORMS += $$files(*.ui)`
 - **Qt Designer**: UI can be edited visually with Qt Designer tool
 
 ### Dependencies

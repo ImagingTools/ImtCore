@@ -53,6 +53,17 @@ QtObject {
 		return state || ""
 	}
 
+	// The answer of a user of a group of an internal contract
+	function memberStateText(state) {
+		if (state === "Pending" || state === "Transition")
+			return qsTr("Not answered")
+		if (state === "Accepted")
+			return qsTr("Accepted")
+		if (state === "Declined")
+			return qsTr("Declined")
+		return state || ""
+	}
+
 	function channelText(channel) {
 		if (channel === "Initiator")
 			return qsTr("Initiator")
@@ -122,6 +133,10 @@ QtObject {
 			return qsTr("Permissions given to groups")
 		if (eventType === "ReminderSent")
 			return qsTr("Reminder sent")
+		if (eventType === "TermsAccepted")
+			return qsTr("Terms accepted by a user")
+		if (eventType === "TermsDeclined")
+			return qsTr("Terms declined by a user")
 		if (eventType === "DocumentDistributionChanged")
 			return qsTr("Received documents given to groups")
 		if (eventType === "DocumentsShared")

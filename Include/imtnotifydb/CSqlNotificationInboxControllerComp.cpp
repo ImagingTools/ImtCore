@@ -3,6 +3,7 @@
 
 
 // Qt includes
+#include <QtCore/QSet>
 #include <QtCore/QUuid>
 #include <QtSql/QSqlError>
 
@@ -196,6 +197,55 @@ bool CSqlNotificationInboxControllerComp::RemoveGroup(const QByteArray& productI
 				QStringLiteral(R"("ProductId" = :ProductId AND "TenantId" = :TenantId AND "DedupKey" = :GroupKey)") + recipientCondition,
 				QStringLiteral(R"("ProductId" = :ProductId AND "TenantId" = :TenantId AND "GroupKey" = :GroupKey AND "GroupKey" <> '')") + recipientCondition,
 				bindValues);
+}
+
+
+bool CSqlNotificationInboxControllerComp::RemoveGroupExcept(
+			const QByteArray& productId, const QByteArray& tenantId, const QByteArray& groupKey,
+			const QByteArrayList& retainedUserIds)
+{
+	if (tenantId.isEmpty() || productId.isEmpty() || groupKey.isEmpty()){
+		return false;
+	}
+
+	if (retainedUserIds.isEmpty()){
+		return RemoveGroup(productId, tenantId, groupKey, {});
+	}
+
+	const QSet<QByteArray> retained(retainedUserIds.begin(), retainedUserIds.end());
+	QVariantMap bindings;
+	bindings.insert(QStringLiteral(":ProductId"), Text(productId));
+	bindings.insert(QStringLiteral(":TenantId"), Text(tenantId));
+	bindings.insert(QStringLiteral(":GroupKey"), Text(groupKey));
+	QByteArrayList removedUsers;
+	{
+		QSqlQuery query;
+		const QString condition = QStringLiteral(R"("ProductId" = :ProductId AND "TenantId" = :TenantId)");
+		// A dismissed offer can still have a key; remove that key when a user leaves as well.
+		if (!ExecQuery(QStringLiteral(R"(SELECT "RecipientId" FROM %1 WHERE %3 AND "GroupKey" = :GroupKey
+					UNION SELECT "RecipientId" FROM %2 WHERE %3 AND "DedupKey" = :GroupKey)")
+					.arg(s_tableName, s_dedupTableName, condition), bindings, query)){
+			return false;
+		}
+
+		while (query.next()){
+			const QByteArray userId = query.value(0).toString().toUtf8();
+			if (!userId.isEmpty() && !retained.contains(userId)){
+				removedUsers.append(userId);
+			}
+		}
+		if (query.lastError().type() != QSqlError::NoError){
+			return false;
+		}
+	}
+
+	for (int offset = 0; offset < removedUsers.size(); offset += s_maxIdsPerRequest){
+		if (!RemoveGroup(productId, tenantId, groupKey, removedUsers.mid(offset, s_maxIdsPerRequest))){
+			return false;
+		}
+	}
+
+	return true;
 }
 
 

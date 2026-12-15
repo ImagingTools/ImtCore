@@ -88,6 +88,13 @@ defineType(TextInput, {
             initial: 32767,
             effect(input, value){
                 if(!input.$mask && input.$v[TextInput.TEXT].length > value) input.$setText(input.$v[TextInput.TEXT])
+                else {
+                    input.$undoStack = []
+                    input.$redoStack = []
+                    input.$lastEdit = null
+                    input.$lastEditCursor = undefined
+                    input.$updateUndoFlags()
+                }
                 engine.markDirty(input, 64)
             },
         },

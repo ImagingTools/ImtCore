@@ -122,8 +122,9 @@ public:
 
 	/**
 		Get all shares of a document.
+		\param isReadPtr [optional] False when the shares could not be read, so an empty or a partial result says nothing.
 	*/
-	virtual DocumentShares GetDocumentShares(const QByteArray& entityId) const = 0;
+	virtual DocumentShares GetDocumentShares(const QByteArray& entityId, bool* isReadPtr = nullptr) const = 0;
 
 	/**
 		Get all shares received by a tenant.

@@ -211,6 +211,7 @@ ViewCommandsDelegateBase {
 			commandsController.setCommandIsEnabled("Import", !showingDisableObjects);
 			commandsController.setCommandIsEnabled("Remove", selection.length > 0 && !showingDisableObjects && !hasReceived);
 			commandsController.setCommandIsEnabled("Share", selection.length > 0 && !showingDisableObjects && !hasReceived);
+			commandsController.setCommandIsEnabled("Transfer", selection.length > 0 && !showingDisableObjects && !hasReceived);
 			commandsController.setCommandIsEnabled("RemoveAll", !showingDisableObjects);
 			commandsController.setCommandIsEnabled("Edit", selection.length > 0 && !showingDisableObjects);
 			commandsController.setCommandIsEnabled("Export", selection.length === 1 && !showingDisableObjects);

@@ -134,6 +134,16 @@ bool CFilterCollectionProxy::SetObjectData(
 }
 
 
+IObjectCollection::OperationStatus CFilterCollectionProxy::GetLastOperationStatus() const
+{
+	if (!m_isObjectProxy){
+		return BaseClass::GetLastOperationStatus();
+	}
+
+	return m_parent.GetLastOperationStatus();
+}
+
+
 
 // reimplemented (istd::IChangeable)
 

@@ -72,6 +72,18 @@ public:
 		Set the product whose server uses this token.
 	*/
 	virtual void SetClientProductId(const QByteArray& clientProductId) = 0;
+
+	/**
+		Get the organization the token works in. A request with the token runs in this organization, as a session
+		that selected it; without one it runs outside of any organization.
+		\return Organization ID, empty for a token outside of any organization.
+	*/
+	virtual QByteArray GetTenantId() const = 0;
+
+	/**
+		Set the organization the token works in.
+	*/
+	virtual void SetTenantId(const QByteArray& tenantId) = 0;
 	
 	/**
 		Get human-readable token name.

@@ -33,6 +33,8 @@ Item {
 
 	property alias loadPageByClick: thumbnailDecorator.loadPageByClick;
 	property alias canRecoveryPassword: thumbnailDecorator.canRecoveryPassword;
+	// Floats over every page, below the dialogs: e.g. Component { SupportAssistant {} }
+	property alias assistantComp: thumbnailDecorator.assistantComp;
 
 	property alias authConnectionState: connectionState.authConnectionState
 	property alias pageAboutProvider: pageAboutProvider
@@ -643,9 +645,11 @@ Item {
 			application.updateAllModels();
 		}
 
-		// The pages and commands the permissions open are read again
+		// The pages and commands the permissions open are read again; a change that leaves them keeps the open editors
 		function onAccessChanged(){
-			application.updateAllModels();
+			if (thumbnailDecorator.pagesPermissionsChanged()){
+				application.updateAllModels();
+			}
 		}
 
 		function onLoggedOut(){

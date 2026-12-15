@@ -5733,6 +5733,14 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Контракт заключён</translation>
     </message>
     <message>
+        <source>&quot;{partner}&quot; asks you to accept the terms of the contract &quot;{subject}&quot;</source>
+        <translation>«{partner}» просит вас принять условия контракта «{subject}»</translation>
+    </message>
+    <message>
+        <source>Contract terms to accept</source>
+        <translation>Условия контракта к принятию</translation>
+    </message>
+    <message>
         <source>&quot;{partner}&quot; resumed the permissions given by the contract &quot;{subject}&quot;</source>
         <translation type="vanished">Права по контракту «{subject}» возобновлены стороной «{partner}»</translation>
     </message>
@@ -10422,6 +10430,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
 <context>
     <name>ContractAllocationDialog</name>
     <message>
+        <source>Choose among the permissions your organization holds. A user of %1 gets them once the user has accepted the terms of the contract.</source>
+        <translation>Выберите из прав вашей организации. Пользователь группы %1 получает их, как только примет условия контракта.</translation>
+    </message>
+    <message>
         <source>Add</source>
         <translation type="obsolete">Добавить</translation>
     </message>
@@ -10819,7 +10831,58 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
 </context>
 <context>
+    <name>ContractMembersPage</name>
+    <message>
+        <source>1 user</source>
+        <translation>1 пользователь</translation>
+    </message>
+    <message>
+        <source>Accepted by %1 of %2</source>
+        <translation>Приняли %1 из %2</translation>
+    </message>
+    <message>
+        <source>%1 users</source>
+        <translation>Пользователей: %1</translation>
+    </message>
+    <message>
+        <source>The contract needs no acceptance: the users of the groups get its permissions while it is in force.</source>
+        <translation>Контракт не требует принятия: пользователи групп получают права по нему, пока он действует.</translation>
+    </message>
+    <message>
+        <source>Remind</source>
+        <translation>Напомнить</translation>
+    </message>
+    <message>
+        <source>The users who have not answered are reminded</source>
+        <translation>Пользователям, которые не ответили, будет отправлено напоминание</translation>
+    </message>
+    <message>
+        <source>User</source>
+        <translation>Пользователь</translation>
+    </message>
+    <message>
+        <source>Groups</source>
+        <translation>Группы</translation>
+    </message>
+    <message>
+        <source>Answer</source>
+        <translation>Ответ</translation>
+    </message>
+    <message>
+        <source>Answered</source>
+        <translation>Дата ответа</translation>
+    </message>
+    <message>
+        <source>Reason</source>
+        <translation>Причина</translation>
+    </message>
+</context>
+<context>
     <name>ContractPartiesPage</name>
+    <message>
+        <source>A contract of the organization with its own groups: the organization signs it alone, the users of the groups get its permissions at once.</source>
+        <translation>Контракт организации с её собственными группами: организация подписывает его одна, пользователи групп получают права по нему сразу.</translation>
+    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+49"/>
         <source>leaves on %1</source>
@@ -10904,6 +10967,26 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="-156"/>
         <source>left on %1</source>
         <translation>вышла %1</translation>
+    </message>
+    <message>
+        <source>(group)</source>
+        <translation>(группа)</translation>
+    </message>
+    <message>
+        <source>Its users answer</source>
+        <translation>Отвечает каждый</translation>
+    </message>
+    <message>
+        <source>A contract of the organization with its own groups: the organization signs it alone, the users of the groups accept its terms each for themselves.</source>
+        <translation>Контракт организации с её собственными группами: организация подписывает его одна, пользователи групп принимают условия каждый за себя.</translation>
+    </message>
+    <message>
+        <source>Add the other organizations of the contract: a partner from the address book, or, once the draft is saved, any organization by its connection code. Or bind groups of your organization.</source>
+        <translation>Добавьте другие организации контракта: партнёра из адресной книги или, после сохранения черновика, любую организацию по её коду подключения. Или свяжите контрактом группы своей организации.</translation>
+    </message>
+    <message>
+        <source>Groups...</source>
+        <translation>Группы...</translation>
     </message>
 </context>
 <context>
@@ -11104,9 +11187,29 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>A party leaves this long after its notice; 0: at once</source>
         <translation>Через столько дней после уведомления сторона выходит; 0 — сразу</translation>
     </message>
+    <message>
+        <source>Each user accepts the terms</source>
+        <translation>Каждый пользователь принимает условия</translation>
+    </message>
+    <message>
+        <source>A user of the groups gets the permissions of the contract once the user has accepted its terms</source>
+        <translation>Пользователь группы получает права по контракту, когда примет его условия</translation>
+    </message>
+    <message>
+        <source>Transition period</source>
+        <translation>Переходный период</translation>
+    </message>
+    <message>
+        <source>A user who accepted the contract this one replaces keeps it this long while not answering</source>
+        <translation>Пользователь, принявший заменяемый контракт, сохраняет его на этот срок, пока не ответит</translation>
+    </message>
 </context>
 <context>
     <name>ContractPermissionsPage</name>
+    <message>
+        <source>The organization gives its permissions to its groups and may take them back at any time. A user of a group gets them once the user has accepted the terms.</source>
+        <translation>Организация выдаёт права своим группам и может в любой момент их отозвать. Пользователь группы получает их, как только примет условия.</translation>
+    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+107"/>
         <source>1 permission (role %1)</source>
@@ -11946,6 +12049,26 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>%1 groups</source>
         <translation>Групп: %1</translation>
     </message>
+    <message>
+        <source>Not answered</source>
+        <translation>Нет ответа</translation>
+    </message>
+    <message>
+        <source>Accepted</source>
+        <translation>Принял</translation>
+    </message>
+    <message>
+        <source>Not answered, keeps the replaced contract</source>
+        <translation>Нет ответа, действует заменённый контракт</translation>
+    </message>
+    <message>
+        <source>Terms accepted by a user</source>
+        <translation>Пользователь принял условия</translation>
+    </message>
+    <message>
+        <source>Terms declined by a user</source>
+        <translation>Пользователь отказался от условий</translation>
+    </message>
 </context>
 <context>
     <name>ContractTypeDialog</name>
@@ -12282,6 +12405,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
 </context>
 <context>
     <name>ContractView</name>
+    <message>
+        <source>The contract is in force. A user of its groups gets its permissions once the user has accepted its terms.</source>
+        <translation>Контракт действует. Пользователь его групп получает права контракта, как только примет его условия.</translation>
+    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1153"/>
         <source>Responsible</source>
@@ -13153,6 +13280,50 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     <message>
         <source>Optional free-form terms metadata</source>
         <translation type="vanished">Необязательные условия в свободной форме</translation>
+    </message>
+    <message>
+        <source>Your group is a party of the contract. Read the terms and accept them: you get the permissions of the contract once you accept.</source>
+        <translation>Ваша группа — сторона контракта. Прочитайте условия и примите их: права по контракту вы получите после принятия.</translation>
+    </message>
+    <message>
+        <source>The contract replaces one you accepted, which still holds for you until the transition period ends. Read the new terms and accept them.</source>
+        <translation>Контракт заменяет принятый вами, который действует для вас до конца переходного периода. Прочитайте новые условия и примите их.</translation>
+    </message>
+    <message>
+        <source>You accepted the terms: the permissions of the contract are yours while it is in force.</source>
+        <translation>Вы приняли условия: права по контракту ваши, пока он действует.</translation>
+    </message>
+    <message>
+        <source>You declined the terms: you have no permissions of the contract. You may still accept them.</source>
+        <translation>Вы отказались от условий: прав по контракту у вас нет. Вы ещё можете их принять.</translation>
+    </message>
+    <message>
+        <source>Your answer was saved</source>
+        <translation>Ваш ответ сохранён</translation>
+    </message>
+    <message>
+        <source>The users who have not answered were reminded</source>
+        <translation>Пользователям, которые не ответили, отправлено напоминание</translation>
+    </message>
+    <message>
+        <source>Accept the terms</source>
+        <translation>Принять условия</translation>
+    </message>
+    <message>
+        <source>Without the terms you have no permissions of the contract. The organization sees your reason.</source>
+        <translation>Без принятия условий у вас нет прав по контракту. Организация увидит вашу причину.</translation>
+    </message>
+    <message>
+        <source>Users of the groups</source>
+        <translation>Пользователи групп</translation>
+    </message>
+    <message>
+        <source>Groups bound by the contract</source>
+        <translation>Группы, связанные контрактом</translation>
+    </message>
+    <message>
+        <source>Decline the terms</source>
+        <translation>Отказаться от условий</translation>
     </message>
 </context>
 <context>
@@ -14849,6 +15020,26 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+1"/>
         <source>Allows creating, changing and deleting the tags of the organization.</source>
         <translation>Позволяет создавать, изменять и удалять теги организации.</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauth/COrganizationsPermissionsProviderComp.cpp"/>
+        <source>Documents</source>
+        <translation>Документы</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauth/COrganizationsPermissionsProviderComp.cpp"/>
+        <source>Provides access to the documents of the organization as a whole.</source>
+        <translation>Предоставляет доступ к документам организации в целом.</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauth/COrganizationsPermissionsProviderComp.cpp"/>
+        <source>Transfer Own Documents</source>
+        <translation>Перенос своих документов</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauth/COrganizationsPermissionsProviderComp.cpp"/>
+        <source>Allows moving the documents the user created to another organization of the user or to the personal space.</source>
+        <translation>Позволяет переносить созданные пользователем документы в другую его организацию или в личное пространство.</translation>
     </message>
 </context>
 <context>
@@ -19819,6 +20010,10 @@ Errors: 0</source>
 <context>
     <name>ReceivedGroupsPopup</name>
     <message>
+        <source>Filter groups...</source>
+        <translation>Фильтр групп...</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtauthgui/ReceivedGroupsPopup.qml" line="+27"/>
         <source>Groups receiving the permissions</source>
         <translation>Группы, получающие права</translation>
@@ -19845,6 +20040,11 @@ Errors: 0</source>
         <location line="+13"/>
         <source>Update</source>
         <translation>Обновить</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/RemoteCollectionView.qml"/>
+        <source>Documents moved: %1</source>
+        <translation>Перенесено документов: %1</translation>
     </message>
 </context>
 <context>
@@ -21193,6 +21393,179 @@ Errors: 0</source>
     </message>
 </context>
 <context>
+    <name>SupportAssistant</name>
+    <message>
+        <location filename="../../../Qml/imtdeskgui/SupportAssistant.qml" line="+144"/>
+        <source>This application</source>
+        <translation>Это приложение</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Page: %1</source>
+        <translation>Страница: %1</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>on page %1</source>
+        <translation>на странице %1</translation>
+    </message>
+    <message>
+        <location line="+47"/>
+        <source>Thank you! This is what support will get. Check it and press &quot;Send to support&quot;.</source>
+        <translation>Спасибо! Вот что получит поддержка. Проверьте и нажмите «Отправить в поддержку».</translation>
+    </message>
+    <message>
+        <location line="+46"/>
+        <source>Page</source>
+        <translation>Страница</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Link</source>
+        <translation>Ссылка</translation>
+    </message>
+    <message>
+        <location line="+33"/>
+        <source>Done! Your request #%1 is with support now. You will be notified when it is answered.</source>
+        <translation>Готово! Заявка #%1 передана в поддержку. Мы сообщим вам, когда на неё ответят.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Done! Your request is with support now. You will be notified when it is answered.</source>
+        <translation>Готово! Заявка передана в поддержку. Мы сообщим вам, когда на неё ответят.</translation>
+    </message>
+    <message>
+        <location line="+114"/>
+        <source>Something wrong? Ask support</source>
+        <translation>Что-то не так? Напишите в поддержку</translation>
+    </message>
+    <message>
+        <location line="+137"/>
+        <source>Support</source>
+        <translation>Поддержка</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Tell us what went wrong</source>
+        <translation>Расскажите, что пошло не так</translation>
+    </message>
+    <message>
+        <location line="+79"/>
+        <source>Hi! Describe the problem in your own words, the way you would tell a colleague.</source>
+        <translation>Здравствуйте! Опишите проблему своими словами — так, как рассказали бы коллеге.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>I will attach what you are looking at, so support sees exactly where it happened.</source>
+        <translation>Я приложу то, что у вас сейчас открыто, — поддержка увидит, где именно это произошло.</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Something does not work</source>
+        <translation>Что-то не работает</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>When I </source>
+        <translation>Когда я </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>How can I </source>
+        <translation>Как мне </translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>I have a question</source>
+        <translation>У меня вопрос</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>I have an idea</source>
+        <translation>Есть идея</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>It would help if </source>
+        <translation>Было бы удобно, если бы </translation>
+    </message>
+    <message>
+        <location line="+80"/>
+        <source>Your request to support</source>
+        <translation>Ваше обращение в поддержку</translation>
+    </message>
+    <message>
+        <location line="+49"/>
+        <source>Problem</source>
+        <translation>Проблема</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Question</source>
+        <translation>Вопрос</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Idea</source>
+        <translation>Идея</translation>
+    </message>
+    <message>
+        <location line="+44"/>
+        <source>The request could not be sent. Check the connection and try again.</source>
+        <translation>Не удалось отправить обращение. Проверьте подключение и попробуйте ещё раз.</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Sending…</source>
+        <translation>Отправка…</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Send to support</source>
+        <translation>Отправить в поддержку</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Try again</source>
+        <translation>Повторить</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Change text</source>
+        <translation>Изменить текст</translation>
+    </message>
+    <message>
+        <location line="+56"/>
+        <source>Request #%1 created</source>
+        <translation>Заявка #%1 создана</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Request created</source>
+        <translation>Заявка создана</translation>
+    </message>
+    <message>
+        <location line="+26"/>
+        <source>Open ticket</source>
+        <translation>Открыть заявку</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>New request</source>
+        <translation>Новое обращение</translation>
+    </message>
+    <message>
+        <location line="+107"/>
+        <source>Describe the problem…</source>
+        <translation>Опишите проблему…</translation>
+    </message>
+    <message>
+        <location line="+81"/>
+        <source>Enter to send · Shift+Enter for a new line</source>
+        <translation>Enter — отправить · Shift+Enter — новая строка</translation>
+    </message>
+</context>
+<context>
     <name>TDocumentWorkspaceGuiCompBase</name>
     <message>
         <source>Close document</source>
@@ -22240,6 +22613,14 @@ ID входных данных: </translation>
         <source>Terminate</source>
         <translation type="vanished">Расторгнуть</translation>
     </message>
+    <message>
+        <source>The contracts of the organization with your groups. A contract asking for your acceptance gives you its permissions once you accept its terms.</source>
+        <translation>Контракты организации с вашими группами. Контракт, требующий вашего согласия, даёт права после того, как вы примете его условия.</translation>
+    </message>
+    <message>
+        <source>No contract binds your groups</source>
+        <translation>Ваши группы не связаны ни одним контрактом</translation>
+    </message>
 </context>
 <context>
     <name>TenantCrossOrgGrantsPage</name>
@@ -23095,6 +23476,10 @@ ID входных данных: </translation>
         <location line="-205"/>
         <source>Received permissions</source>
         <translation>Полученные права</translation>
+    </message>
+    <message>
+        <source>My contracts</source>
+        <translation>Мои контракты</translation>
     </message>
 </context>
 <context>
@@ -24057,6 +24442,21 @@ ID входных данных: </translation>
 </context>
 <context>
     <name>TenantPermissionsPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+0"/>
+        <source>The changes are not saved</source>
+        <translation>Изменения не сохранены</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+0"/>
+        <source>Discard</source>
+        <translation>Отменить</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+0"/>
+        <source>Save</source>
+        <translation>Сохранить</translation>
+    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+92"/>
         <source>Other permissions</source>
@@ -25411,6 +25811,282 @@ ID входных данных: </translation>
     </message>
 </context>
 <context>
+    <name>CObjectCollectionControllerCompBase</name>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>Documents of the collection &apos;%1&apos; cannot be transferred</source>
+        <translation>Документы коллекции «%1» нельзя переносить</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>Only a user can transfer documents</source>
+        <translation>Переносить документы может только пользователь</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>Documents and the target space are required</source>
+        <translation>Нужно указать документы и пространство назначения</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The access to the organization could not be read. Try again.</source>
+        <translation>Не удалось прочитать доступ к организации. Повторите попытку.</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The user may not transfer documents of the organization</source>
+        <translation>У вас нет права переносить документы этой организации</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The access to the target space could not be read. Try again.</source>
+        <translation>Не удалось прочитать доступ к пространству назначения. Повторите попытку.</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The user has no access to the target space</source>
+        <translation>У вас нет доступа к пространству назначения</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>You are not an active member of this organization</source>
+        <translation>Вы не являетесь активным участником этой организации</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The personal space is not available</source>
+        <translation>Личное пространство недоступно</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>Organization not found</source>
+        <translation>Организация не найдена</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The organization is not active</source>
+        <translation>Организация не активна</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The user may not create documents of this kind in the target space</source>
+        <translation>У вас нет права создавать такие документы в пространстве назначения</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The owners of the documents could not be read. Try again.</source>
+        <translation>Не удалось прочитать владельцев документов. Повторите попытку.</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>Only the author can transfer the document</source>
+        <translation>Перенести документ может только его автор</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The document is already in the target space</source>
+        <translation>Документ уже находится в пространстве назначения</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The shares of the document could not be revoked</source>
+        <translation>Не удалось отозвать доступы к документу</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The document could not be moved, e.g. the target space has one with the same key</source>
+        <translation>Документ не удалось перенести: например, в пространстве назначения уже есть документ с тем же ключом</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The document was changed meanwhile</source>
+        <translation>Документ тем временем был изменён</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The result of the transfer could not be read</source>
+        <translation>Не удалось прочитать результат переноса</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The document is not in this space: it was moved or removed</source>
+        <translation>Документа нет в этом пространстве: его переместили или удалили</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The document belongs to more than one space</source>
+        <translation>Документ принадлежит больше чем одному пространству</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The shares of the document could not be read. Try again.</source>
+        <translation>Не удалось прочитать доступы к документу. Попробуйте ещё раз.</translation>
+    </message>
+</context>
+<context>
+    <name>TransferDocumentsDialog</name>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Owner</source>
+        <translation>Владелец</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Creator</source>
+        <translation>Создатель</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Member</source>
+        <translation>Участник</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Unnamed document</source>
+        <translation>Документ без названия</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Move &quot;%1&quot;</source>
+        <translation>Перенести «%1»</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Move %1 documents</source>
+        <translation>Перенести документы (%1)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Move</source>
+        <translation>Перенести</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Personal space</source>
+        <translation>Личное пространство</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Move (%1)</source>
+        <translation>Перенести (%1)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Loading...</source>
+        <translation>Загрузка...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>There is no other space to move the documents to. Documents move between your organizations and your personal space.</source>
+        <translation>Документы некуда перенести. Документы переносятся между вашими организациями и личным пространством.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Move to</source>
+        <translation>Перенести в</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Checking the documents...</source>
+        <translation>Проверка документов...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Shares to revoke: %1. The organizations they are shared with lose access.</source>
+        <translation>Будет отозвано доступов к документам: %1. Организации, которым они открыты, потеряют доступ.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>The documents could not be checked</source>
+        <translation>Не удалось проверить документы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Find a space</source>
+        <translation>Найти пространство</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Nothing found</source>
+        <translation>Ничего не найдено</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Choose where to move the documents.</source>
+        <translation>Выберите, куда переместить документы.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Not moved</source>
+        <translation>Не перемещается</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Will be moved, shares revoked: %1</source>
+        <translation>Будет перемещён, доступы будут отозваны: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Will be moved</source>
+        <translation>Будет перемещён</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Moved</source>
+        <translation>Перемещён</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Moving the documents...</source>
+        <translation>Документы перемещаются...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Moved to &quot;%1&quot;: %2. Not moved: %3.</source>
+        <translation>Перемещено в «%1»: %2. Не перемещено: %3.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>To &quot;%1&quot;: %2 will be moved, %3 stay here.</source>
+        <translation>В «%1»: будет перемещено %2, останется здесь %3.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>To &quot;%1&quot;: all %2 will be moved.</source>
+        <translation>В «%1»: будут перемещены все %2.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Documents (%1)</source>
+        <translation>Документы (%1)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>The documents could not be moved</source>
+        <translation>Не удалось переместить документы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>The documents keep their IDs. Links of other documents to them show as unavailable until those are moved as well. Tags and groups of this space do not move.</source>
+        <translation>Документы сохраняют свои идентификаторы. Ссылки других документов на них будут недоступны, пока не перенесут и те. Теги и группы этого пространства не переносятся.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Only the documents you created can be moved. They keep their IDs. Links of other documents to them show as unavailable until those are moved as well. Tags and groups of this space do not move.</source>
+        <translation>Перемещать можно только созданные вами документы. Они сохраняют свои идентификаторы. Ссылки других документов на них будут недоступны, пока не перенесут и те. Теги и группы этого пространства не переносятся.</translation>
+    </message>
+</context>
+<context>
     <name>TreeExplorerView</name>
     <message>
         <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+40"/>
@@ -26085,6 +26761,14 @@ ID входных данных: </translation>
         <location line="+295"/>
         <source>Logout</source>
         <translation>Выход из системы</translation>
+    </message>
+    <message>
+        <source>Find an organization</source>
+        <translation>Найти организацию</translation>
+    </message>
+    <message>
+        <source>No organizations found</source>
+        <translation>Организации не найдены</translation>
     </message>
 </context>
 <context>
@@ -28493,6 +29177,85 @@ ID входных данных: </translation>
         <location filename="../../../Include/imtservergql/CStructureControllerCompBase.cpp" line="+300"/>
         <source>Internal error</source>
         <translation>Внутренняя ошибка</translation>
+    </message>
+</context>
+<context>
+    <name>OrganizationChoiceDialog</name>
+    <message>
+        <source>Choose an organization</source>
+        <translation>Выберите организацию</translation>
+    </message>
+    <message>
+        <source>Personal space</source>
+        <translation>Личное пространство</translation>
+    </message>
+    <message>
+        <source>Your own documents</source>
+        <translation>Ваши собственные документы</translation>
+    </message>
+    <message>
+        <source>Delegated</source>
+        <translation>Делегирован</translation>
+    </message>
+    <message>
+        <source>Owner</source>
+        <translation>Владелец</translation>
+    </message>
+    <message>
+        <source>Creator</source>
+        <translation>Создатель</translation>
+    </message>
+    <message>
+        <source>Member</source>
+        <translation>Участник</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>Продолжить</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>The organization you chose to enter on sign-in is no longer available to you. Choose again.</source>
+        <translation>Организация, которую вы выбрали для входа, вам больше недоступна. Выберите снова.</translation>
+    </message>
+    <message>
+        <source>Find an organization</source>
+        <translation>Найти организацию</translation>
+    </message>
+    <message>
+        <source>No organization matches the search</source>
+        <translation>Нет организаций, подходящих под поиск</translation>
+    </message>
+    <message>
+        <source>Remember my choice on this device</source>
+        <translation>Запомнить выбор на этом устройстве</translation>
+    </message>
+</context>
+<context>
+    <name>UserPanel</name>
+    <message>
+        <source>Ask for the organization on sign-in</source>
+        <translation>Спрашивать организацию при входе</translation>
+    </message>
+    <message>
+        <source>You will choose the organization on your next sign-in</source>
+        <translation>Организацию вы выберете при следующем входе</translation>
+    </message>
+</context>
+<context>
+    <name>MultiPageView</name>
+    <message>
+        <location filename="../../../Qml/imtgui/View/MultiPageView.qml" line="+0"/>
+        <source>The changes are not saved</source>
+        <translation>Изменения не сохранены</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/MultiPageView.qml" line="+0"/>
+        <source>Required fields are not filled in: %1</source>
+        <translation>Не заполнены обязательные поля: %1</translation>
     </message>
 </context>
 </TS>

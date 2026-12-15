@@ -9,6 +9,7 @@
 #include <imtauth/CContractInfo.h>
 #include <imtauth/TenantEvents.h>
 #include <imtauthgql/ContractNotificationPlan.h>
+#include <imtauthgql/GroupContractOfferDelivery.h>
 #include <imtauthgql/TenantNotifications.h>
 
 
@@ -360,6 +361,60 @@ void CContractNotificationPlanTest::testEmptyRecipientsAreSkipped()
 
 
 // Recipients of a party
+
+void CContractNotificationPlanTest::testGroupOfferRetryAfterRosterFailure()
+{
+	QStringList pending{"current", "former", "current"};
+	QByteArrayList delivered;
+	bool isRead = false;
+	auto readAudience = [&](QSet<QByteArray>& members){
+		members = {"current", "new-member"};
+		return isRead;
+	};
+	auto send = [&](const QByteArray& userId){
+		delivered.append(userId);
+		return true;
+	};
+
+	QVERIFY(!imtauthgql::RetryGroupContractOfferRecipients(pending, readAudience, send));
+	QCOMPARE(pending.size(), 3);
+	QVERIFY(delivered.isEmpty());
+
+	isRead = true;
+	QVERIFY(imtauthgql::RetryGroupContractOfferRecipients(pending, readAudience, send));
+	QVERIFY(pending.isEmpty());
+	QCOMPARE(delivered, QByteArrayList{"current"});
+}
+
+
+void CContractNotificationPlanTest::testGroupOfferRetryOnlyKeepsFailedCurrentRecipients()
+{
+	QStringList pending{"sent", "retry", "removed"};
+	QSet<QByteArray> current{"sent", "retry", "removed"};
+	QByteArrayList delivered;
+	bool isAvailable = false;
+	auto readAudience = [&](QSet<QByteArray>& members){
+		members = current;
+		return true;
+	};
+	auto send = [&](const QByteArray& userId){
+		if (!isAvailable && userId != "sent"){
+			return false;
+		}
+		delivered.append(userId);
+		return true;
+	};
+
+	QVERIFY(!imtauthgql::RetryGroupContractOfferRecipients(pending, readAudience, send));
+	const QStringList failed{"retry", "removed"};
+	QCOMPARE(pending, failed);
+	current.remove("removed");
+	isAvailable = true;
+	QVERIFY(imtauthgql::RetryGroupContractOfferRecipients(pending, readAudience, send));
+	const QByteArrayList expected{"sent", "retry"};
+	QCOMPARE(delivered, expected);
+}
+
 
 void CContractNotificationPlanTest::testSelectRecipients_data()
 {

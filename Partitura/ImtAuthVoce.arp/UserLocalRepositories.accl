@@ -28,8 +28,9 @@
         <Element ComponentName="SQLiteContractEventRepository" X="450" Y="975" Note=""/>
         <Element ComponentName="SQLiteContractPartyRoleRepository" X="750" Y="975" Note=""/>
         <Element ComponentName="SQLiteContractTypeRepository" X="1050" Y="975" Note=""/>
-        <Element ComponentName="SQLiteTenantDirectoryProfileRepository" X="1350" Y="975" Note=""/>
+        <Element ComponentName="SQLiteTenantDirectoryProfileRepository" X="1300" Y="975" Note=""/>
         <Element ComponentName="SQLiteContractAttachmentRepository" X="150" Y="1125" Note=""/>
+        <Element ComponentName="SQLiteContractMemberAcceptanceRepository" X="450" Y="1125" Note=""/>
     </PositionMap>
     <EmbeddedRegistries/>
 </Acf>

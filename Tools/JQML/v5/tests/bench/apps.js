@@ -18,7 +18,12 @@ function setEnv(){
     for(let [key, dir] of [['IMTCOREDIR', 'ImtCore'], ['IMTCOREDIR_BUILD', 'ImtCore'], ['PROLIFEDIR_BUILD', 'ProLife'], ['LISADIR_BUILD', 'Lisa'], ['PUMADIR_BUILD', 'Puma'], ['PROLIFEDIR', 'ProLife'], ['LISADIR', 'Lisa'], ['PUMADIR', 'Puma'], ['ACFDIR', 'Acf']]){
         process.env[key] = path.join(IMAGING, dir)
     }
-    process.env.TARGETNAME = process.env.TARGETNAME || 'Qt6_ClangOSX_x64'
+    if(!process.env.TARGETNAME){
+        const aux = path.join(IMAGING, 'ImtCore', 'AuxInclude')
+        const built = fs.existsSync(aux) ? fs.readdirSync(aux).filter(name =>
+            fs.existsSync(path.join(aux, name, 'GeneratedFiles/imtappsdl/SDL/1.0/QML/generation_info.json'))) : []
+        process.env.TARGETNAME = built.length === 1 ? built[0] : 'Qt6_ClangOSX_x64'
+    }
 }
 
 function available(){

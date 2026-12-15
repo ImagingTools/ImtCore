@@ -248,6 +248,13 @@ void COrganizationsPermissionsProviderComp::CreateOrganizationFeatures()
 				QT_TRANSLATE_NOOP("Feature", "Edit Profile in Directory"),
 				QT_TRANSLATE_NOOP("Feature", "Allows publishing the organization in the directory and changing its profile."));
 
+	imtlic::CFeatureInfo* documentsPtr = AddPermission(*organizationPtr, "Documents",
+				QT_TRANSLATE_NOOP("Feature", "Documents"),
+				QT_TRANSLATE_NOOP("Feature", "Provides access to the documents of the organization as a whole."));
+	AddPermission(*documentsPtr, "Transfer",
+				QT_TRANSLATE_NOOP("Feature", "Transfer Own Documents"),
+				QT_TRANSLATE_NOOP("Feature", "Allows moving the documents the user created to another organization of the user or to the personal space."));
+
 	m_featureCollection.InsertNewObject("FeatureInfo", "", "", organizationPtr.GetPtr());
 }
 

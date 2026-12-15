@@ -24,6 +24,7 @@
 #include <imtbase/COperationChanges.h>
 #include <imtbase/imtbase.h>
 #include <imtdb/CComplexCollectionFilterConverter.h>
+#include <imtdb/DocumentTableIndexes.h>
 #include <imtdb/imtdb.h>
 #include <imtcol/IObjectTypeIdFilter.h>
 #include <imtbase/CComplexCollectionFilter.h>
@@ -75,6 +76,8 @@ void CSqlDatabaseDocumentDelegateCompBase::OnComponentCreated()
 		EnsureTenantBindingTableExists();
 		EnsureDocumentShareTableExists();
 	}
+
+	EnsureDocumentIndexes();
 }
 
 
@@ -266,7 +269,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateDeleteObjectsQuery(
 		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
 	}
 
-	const QString quotedIds = objectIds.toList().join(u8"','").append('\'').prepend('\'');
+	const QString quotedIds = SqlValueList(objectIds);
 	QString query = 
 		QStringLiteral(R"(UPDATE %1 "%2" SET "%3" = 'Disabled' WHERE "%3" = 'Active' AND "%4" IN (%5);)")
 					.arg(
@@ -357,7 +360,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateRestoreObjectsQuery(
 		return QByteArray();
 	}
 
-	const QString quotedIds = objectIds.toList().join(u8"','").append('\'').prepend('\'');
+	const QString quotedIds = SqlValueList(objectIds);
 
 	QString schemaPrefix;
 	if (m_tableSchemaAttrPtr.IsValid()){
@@ -428,7 +431,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateUpdateObjectQuery(
 							/*2*/ schemaPrefix,
 							/*3*/ *m_tableNameAttrPtr,
 							/*4*/ s_documentIdColumn,
-							/*5*/ objectId
+							/*5*/ EscapeSql(QString::fromUtf8(objectId))
 					).toUtf8();
 
 	RawSqlExpression sqlExpression;
@@ -468,7 +471,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateRenameObjectQuery(
 							/*3*/ s_nameColumn,
 							/*4*/ SqlEncode(newObjectName),
 							/*5*/ s_documentIdColumn,
-							/*6*/ objectId,
+							/*6*/ EscapeSql(QString::fromUtf8(objectId)),
 							/*7*/ s_stateColumn
 						).toUtf8();
 
@@ -494,7 +497,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateDescriptionObjectQuery(
 							/*3*/ s_descriptionColumn,
 							/*4*/ SqlEncode(description),
 							/*5*/ s_documentIdColumn,
-							/*6*/ objectId,
+							/*6*/ EscapeSql(QString::fromUtf8(objectId)),
 							/*7*/ s_stateColumn
 						).toUtf8();
 
@@ -516,7 +519,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::GetSelectionByMetaInfoQuery(
 				/*2*/ *m_tableNameAttrPtr,
 				/*3*/ s_stateColumn,
 				/*4*/ CreateJsonExtractSql(s_dataMetaInfoColumn, metaInfoId),
-				/*5*/ metaInfoValue.toByteArray()
+				/*5*/ EscapeSql(QString::fromUtf8(metaInfoValue.toByteArray()))
 			).toUtf8();
 }
 
@@ -559,7 +562,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateUpdateMetaInfoQuery(const
 							/*4*/ SqlEncode(metaInfoRepresentation),
 							/*5*/ s_stateColumn,
 							/*6*/ s_documentIdColumn,
-							/*7*/ objectId
+							/*7*/ EscapeSql(QString::fromUtf8(objectId))
 						).toUtf8();
 
 	return query;
@@ -635,6 +638,10 @@ imtbase::IRevisionController::RevisionInfoList CSqlDatabaseDocumentDelegateCompB
 			revisionInfo.isRevisionAvailable = (revisionRecord.value(s_stateColumn).toString() == QStringLiteral("Active") || revisionRecord.value(s_stateColumn).toString() == QStringLiteral("Disabled"));
 		}
 
+		// Saving a new revision marks the previous rows inactive, but their payload stays in the table
+		// and GetRevisionData loads it whatever the state.
+		revisionInfo.isDataAvailable = true;
+
 		revisionInfoList.push_back(revisionInfo);
 	}
 
@@ -670,13 +677,14 @@ bool CSqlDatabaseDocumentDelegateCompBase::RestoreRevision(
 		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
 	}
 
-	QByteArray query = QStringLiteral(R"(UPDATE %1 "%2" SET "%3" = 'InActive' WHERE "%4" = '%5';)")
+	// Only the current row is deactivated, see PrepareInsertNewObjectQuery()
+	QByteArray query = QStringLiteral(R"(UPDATE %1 "%2" SET "%3" = 'InActive' WHERE "%4" = '%5' AND "%3" <> 'InActive';)")
 			.arg(
 						/*1*/ schemaPrefix,
 						/*2*/ *m_tableNameAttrPtr,
 						/*3*/ s_stateColumn,
 						/*4*/ s_documentIdColumn,
-						/*5*/ objectId).toUtf8();
+						/*5*/ EscapeSql(QString::fromUtf8(objectId))).toUtf8();
 
 	query += QStringLiteral(R"(UPDATE %1 "%2" SET "%3" = 'Active' WHERE "%4" = '%5' AND %6 = %7;)")
 				.arg(
@@ -684,7 +692,7 @@ bool CSqlDatabaseDocumentDelegateCompBase::RestoreRevision(
 							/*2*/ *m_tableNameAttrPtr,
 							/*3*/ s_stateColumn,
 							/*4*/ s_documentIdColumn,
-							/*5*/ objectId,
+							/*5*/ EscapeSql(QString::fromUtf8(objectId)),
 							/*6*/ CreateJsonExtractSql(s_revisionInfoColumn, s_revisionNumberKey, QMetaType::Int),
 							/*7*/ QString::number(revision)).toUtf8();
 
@@ -800,7 +808,7 @@ bool CSqlDatabaseDocumentDelegateCompBase::DeleteRevision(
 							/*1*/ schemaPrefix,
 							/*2*/ *m_tableNameAttrPtr,
 							/*3*/ s_documentIdColumn,
-							/*4*/ objectId,
+							/*4*/ EscapeSql(QString::fromUtf8(objectId)),
 							/*5*/ s_stateColumn).toUtf8();
 
 	QSqlError sqlError;
@@ -835,7 +843,7 @@ bool CSqlDatabaseDocumentDelegateCompBase::DeleteRevision(
 							/*1*/ schemaPrefix,
 							/*2*/ *m_tableNameAttrPtr,
 							/*3*/ s_documentIdColumn,
-							/*4*/ objectId,
+							/*4*/ EscapeSql(QString::fromUtf8(objectId)),
 							/*5*/ CreateJsonExtractSql(s_revisionInfoColumn, s_revisionNumberKey, QMetaType::Int),
 							/*6*/ QString::number(revision))
 						.toUtf8();
@@ -884,7 +892,7 @@ bool CSqlDatabaseDocumentDelegateCompBase::UpdateDependentMetaInfo(const Depende
 		jsonbUpdate = QStringLiteral("jsonb_set(%1, '{%2}', to_jsonb(%3))").arg(jsonbUpdate, metaInfo.metaInfoIds[i], metaInfo.metaInfoValues[i]);
 	}
 
-	query += jsonbUpdate + QStringLiteral(" WHERE %1 = '%2';").arg(CreateJsonExtractSql(s_dataMetaInfoColumn, metaInfo.dependentKey), metaInfo.objectId);
+	query += jsonbUpdate + QStringLiteral(" WHERE %1 = '%2';").arg(CreateJsonExtractSql(s_dataMetaInfoColumn, metaInfo.dependentKey), EscapeSql(metaInfo.objectId));
 
 	QSqlError sqlError;
 	m_databaseEngineCompPtr->ExecSqlQuery(query.toUtf8(), &sqlError);
@@ -921,14 +929,8 @@ bool CSqlDatabaseDocumentDelegateCompBase::ClearDependentMetaInfo(const MetaFiel
 	jsonbExpr = QStringLiteral("jsonb_set(%1, '{%2}', to_jsonb(''::text))")
 		.arg(jsonbExpr, metaInfo.dependentKey);
 
-	QStringList quotedIds;
-	for (const QByteArray& id : metaInfo.objectIds) {
-		QString escapedId = SqlEncode(QString(id));
-		quotedIds << QStringLiteral("'%1'").arg(escapedId);
-	}
-
 	QString whereClause = QStringLiteral("%1 IN (%2)")
-		.arg(CreateJsonExtractSql(s_dataMetaInfoColumn, metaInfo.dependentKey), quotedIds.join(", "));
+		.arg(CreateJsonExtractSql(s_dataMetaInfoColumn, metaInfo.dependentKey), SqlValueList(metaInfo.objectIds));
 
 	QString schemaPrefix;
 	if (m_tableSchemaAttrPtr.IsValid()){
@@ -995,8 +997,10 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::PrepareInsertNewObjectQuery(
 		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
 	}
 
-	// Insert new entry into the document list table:
-	QString query = QStringLiteral(R"(UPDATE %1 "%2" SET "%3" = 'InActive' WHERE "%4" = '%5';)")
+	// Insert new entry into the document list table. Only the current row (Active or Disabled) is deactivated: the
+	// rows of the history keep their state, and locking all of them made two concurrent writers of a document lock
+	// them in different order and fail with a deadlock (PostgreSQL 40P01) instead of the conflict of the unique index.
+	QString query = QStringLiteral(R"(UPDATE %1 "%2" SET "%3" = 'InActive' WHERE "%4" = '%5' AND "%3" <> 'InActive';)")
 					.arg(
 						/*1*/ schemaPrefix,
 						/*2*/ *m_tableNameAttrPtr,
@@ -1039,8 +1043,8 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::PrepareInsertNewObjectQuery(
 	QString valuesClause = QStringLiteral("'%1', '%2', '%3', %4, %5, '%6', %7, %8, '%9', '%10'")
 				.arg(
 						/*1*/ QUuid::createUuid().toString(QUuid::WithoutBraces),
-						/*2*/ typeId,
-						/*3*/ objectId,
+						/*2*/ EscapeSql(QString::fromUtf8(typeId)),
+						/*3*/ EscapeSql(QString::fromUtf8(objectId)),
 						/*4*/ objectName.isEmpty() ? nullDataLiteral : SqlEncode(objectName).append('\'').prepend('\''),
 						/*5*/ objectDescription.isEmpty() ? nullDataLiteral : SqlEncode(objectDescription).append('\'').prepend('\''),
 						/*6*/ SqlEncode(documentContentJson),
@@ -1223,6 +1227,43 @@ void CSqlDatabaseDocumentDelegateCompBase::EnsureTenantBindingTableExists() cons
 }
 
 
+void CSqlDatabaseDocumentDelegateCompBase::EnsureDocumentIndexes()
+{
+	if (!m_databaseEngineCompPtr.IsValid() || IsDuckDbDriver()){
+		return;
+	}
+
+	const QString tableName = QString::fromUtf8(GetTableName());
+	if (tableName.isEmpty() || !TableExists(tableName)){
+		return;
+	}
+
+	DocumentTableIndexes::EnsureResult result;
+	QString errorMessage;
+	const bool isDone = DocumentTableIndexes::EnsureIndexes(
+				*m_databaseEngineCompPtr, GetTableScheme(), tableName, IsSQLite(), result, errorMessage);
+
+	if (result.deactivatedRows > 0){
+		SendWarningMessage(0, QStringLiteral("Table '%1': %2 surplus current (Active or Disabled) revisions were set to InActive, the highest revision of each document stays current")
+					.arg(tableName).arg(result.deactivatedRows));
+	}
+
+	if (result.removedRows > 0){
+		SendWarningMessage(0, QStringLiteral("Table '%1': %2 rows with a revision number repeated within their document were removed")
+					.arg(tableName).arg(result.removedRows));
+	}
+
+	if (!result.createdIndexes.isEmpty()){
+		SendInfoMessage(0, QStringLiteral("Table '%1': created the indexes %2").arg(tableName, result.createdIndexes.join(QStringLiteral(", "))));
+	}
+
+	if (!isDone){
+		SendErrorMessage(0, QStringLiteral("Table '%1': the unique indexes of the document revisions could not be created, concurrent changes of a document are not refused. Error: %2")
+					.arg(tableName, errorMessage));
+	}
+}
+
+
 bool CSqlDatabaseDocumentDelegateCompBase::EnsureDocumentShareTableExists() const
 {
 	if (m_documentShareTableInitialized){
@@ -1361,16 +1402,11 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateTenantBindingDeleteQuery(
 		return QByteArray();
 	}
 
-	QStringList quotedIds;
-	for (const QByteArray& id : entityIds){
-		quotedIds.append(QStringLiteral("'%1'").arg(SqlEncode(id)));
-	}
-
 	const QString query = QStringLiteral(R"(DELETE FROM %1 WHERE "EntityType" = '%2' AND "EntityId" IN (%3);)")
 			.arg(
 					CreateTenantBindingTableName(),
 					SqlEncode(GetTableName()),
-					quotedIds.join(','));
+					SqlValueList(entityIds));
 
 	return query.toUtf8();
 }
@@ -1485,6 +1521,16 @@ QString CSqlDatabaseDocumentDelegateCompBase::CreateIncomingShareConditions(cons
 				+ QStringLiteral(R"(' AND documentShares."Status" = )") + QString::number(imtauth::IDocumentShareInfo::DSS_ACTIVE)
 				+ QStringLiteral(R"( AND documentShares."AccessLevel" >= )") + QString::number(tenantFilter.GetMinimumAccessLevel())
 				+ QStringLiteral(R"( AND (documentShares."ValidUntil" IS NULL OR documentShares."ValidUntil" > )") + currentTime + ')';
+
+	// A share works while its owner holds the document: one left by a move gives no access
+	const bool useTenantBindings = m_useTenantEntityBindingsAttrPtr.IsValid() ? *m_useTenantEntityBindingsAttrPtr : true;
+	if (useTenantBindings){
+		retVal += QStringLiteral(R"( AND EXISTS (SELECT 1 FROM %1 shareOwnerBindings WHERE shareOwnerBindings."EntityType" = '%2' AND shareOwnerBindings."EntityId" = documentShares."EntityId" AND shareOwnerBindings."TenantId" = documentShares."OwnerTenantId" AND shareOwnerBindings."TenantType" = %3))")
+					.arg(
+								CreateTenantBindingTableName(),
+								SqlEncode(GetTableName()),
+								QString::number(static_cast<int>(imtbase::TT_ORGANIZATION)));
+	}
 
 	// Who of the organization sees a received document is its own decision: every member, some groups, or the distributors only
 	if (tenantFilter.IsGroupRestrictionEnabled()){
@@ -2430,13 +2476,6 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreateDocumentIdFilterQuery(
 		return true;
 	}
 
-	QStringList idStrings;
-	idStrings.reserve(documentIds.size());
-
-	for (const QByteArray& id : documentIds){
-		idStrings << QStringLiteral("'%1'").arg(SqlEncode(id));
-	}
-
 	QString conditionStr;
 	switch (conditionType){
 	case imtcol::IDocumentIdFilter::CT_IN:
@@ -2449,7 +2488,7 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreateDocumentIdFilterQuery(
 		break;
 	}
 	
-	documentIdFilterQuery = QStringLiteral(R"(root."DocumentId" %1 (%2))").arg(conditionStr, idStrings.join(", "));
+	documentIdFilterQuery = QStringLiteral(R"(root."DocumentId" %1 (%2))").arg(conditionStr, SqlValueList(documentIds));
 
 	return true;
 }

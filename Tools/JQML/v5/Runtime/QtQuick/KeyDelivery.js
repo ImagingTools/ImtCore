@@ -386,10 +386,10 @@ function listen(){
 Item.prototype.$isFocusScope = false
 
 // QQuickItem::setFocus
-Item.prototype.$setFocus = function(value){
+Item.prototype.$setFocus = function(value, force = false){
     let focus = !!value
     let scope = scopeOf(this)
-    if(this.$v[Item.FOCUS] === focus && (!focus || !scope || scope.$subFocusItem === this)) return
+    if(!force && this.$v[Item.FOCUS] === focus && (!focus || !scope || scope.$subFocusItem === this)) return
     if(inWindow(this)){
         if(focus) setFocusInScope(scope, this)
         else clearFocusInScope(scope, this)
@@ -425,9 +425,11 @@ Item.prototype.$setFocus = function(value){
 Item.prototype.forceActiveFocus = function(reason){
     if(reason !== undefined && reason !== OtherFocusReason) return withFocusReason(reason, () => this.forceActiveFocus())
     engine.batch(() => {
-        this.$setFocus(true)
+        // A declarative focus:true is retained before a window has a focused sub-item. forceActiveFocus must still
+        // commit that item to its scope so focusChanged is emitted and the scope's focus chain is updated.
+        this.$setFocus(true, true)
         for(let parent = this.$parent; parent instanceof Item; parent = parent.$parent){
-            if(parent.$isFocusScope) parent.$setFocus(true)
+            if(parent.$isFocusScope) parent.$setFocus(true, true)
         }
     })
 }

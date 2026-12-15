@@ -243,6 +243,7 @@ void CTicketNotificationProducerComp::OnTicketChanged(const QByteArray& ticketId
 
 	imtnotify::INotificationSender::Message message;
 	message.typeId = s_ticketAssignedTypeId;
+	message.waitForInitialDelivery = true;
 	message.actor = GetCurrentActor();
 	message.subject = GetTicketLink(ticketId, *ticketPtr);
 

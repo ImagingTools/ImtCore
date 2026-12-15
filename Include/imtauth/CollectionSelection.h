@@ -6,13 +6,16 @@
 #include <QtCore/QList>
 
 // ACF includes
+#include <istd/TDelPtr.h>
 #include <iprm/CParamsSet.h>
 #include <ilog/CMessageContainer.h>
 
 // ImtCore includes
 #include <imtbase/IObjectCollection.h>
+#include <imtbase/IObjectCollectionIterator.h>
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtbase/imtbase.h>
+#include <imtdb/ISqlDatabaseObjectCollection.h>
 
 
 namespace imtauth
@@ -66,6 +69,25 @@ inline FilterExpression PairInEitherOrder(const QByteArray& firstColumnId, const
 }
 
 
+inline bool CanMatch(const FilterExpression& filterExpression, const QByteArrayList& textColumnIds)
+{
+	QList<FilterExpression> expressions{filterExpression};
+	while (!expressions.isEmpty()){
+		const FilterExpression expression = expressions.takeLast();
+		for (const FieldFilter& fieldFilter : expression.fieldFilters){
+			if (!textColumnIds.contains(fieldFilter.fieldId) && !imtbase::isValidUuid(fieldFilter.filterValue.toString().toUtf8())){
+				return false;
+			}
+		}
+		for (const FilterExpression& nested : expression.filterExpressions){
+			expressions << nested;
+		}
+	}
+
+	return true;
+}
+
+
 /**
 	Ids of the elements whose columns match the expression.
 	\param textColumnIds	The columns of the expression that hold text; all others hold UUIDs, and another value there matches no row
@@ -82,17 +104,8 @@ inline QByteArrayList SelectIds(
 		*isReadPtr = true;
 	}
 
-	QList<FilterExpression> expressions{filterExpression};
-	while (!expressions.isEmpty()){
-		const FilterExpression expression = expressions.takeLast();
-		for (const FieldFilter& fieldFilter : expression.fieldFilters){
-			if (!textColumnIds.contains(fieldFilter.fieldId) && !imtbase::isValidUuid(fieldFilter.filterValue.toString().toUtf8())){
-				return QByteArrayList();
-			}
-		}
-		for (const FilterExpression& nested : expression.filterExpressions){
-			expressions << nested;
-		}
+	if (!CanMatch(filterExpression, textColumnIds)){
+		return QByteArrayList();
 	}
 
 	imtbase::CComplexCollectionFilter complexFilter;
@@ -110,6 +123,59 @@ inline QByteArrayList SelectIds(
 	return retVal;
 }
 
+
+/**
+	Read the candidates of an exact column selection with one iterator query when supported.
+	The visitor still verifies the actual object fields; a collection may ignore the filter.
+	Return false if the selection, reading an object, or visiting it fails.
+*/
+template <typename Visitor>
+bool ReadObjects(const imtbase::IObjectCollection& collection, const FilterExpression& expression, Visitor visit)
+{
+	if (!CanMatch(expression, QByteArrayList())){
+		return true;
+	}
+
+	bool isRead = true;
+	// Base collection iterators may ignore selection parameters even when GetElementIds filters.
+	if (dynamic_cast<const imtdb::ISqlDatabaseObjectCollection*>(&collection) != nullptr){
+		imtbase::CComplexCollectionFilter complexFilter;
+		complexFilter.SetFilterExpression(expression);
+		iprm::CParamsSet filterParams;
+		filterParams.SetEditableParameter("ComplexFilter", &complexFilter);
+
+		istd::TDelPtr<imtbase::IObjectCollectionIterator> iteratorPtr(
+					collection.CreateObjectCollectionIterator(QByteArray(), 0, -1, &filterParams));
+		if (!iteratorPtr.IsValid()){
+			return false;
+		}
+
+		// An unpaged SQL iterator reports a failed fetch with a negative count.
+		if (iteratorPtr->GetElementsCount() < 0){
+			return false;
+		}
+
+		while (iteratorPtr->Next()){
+			imtbase::IObjectCollection::DataPtr dataPtr;
+			const QByteArray id = iteratorPtr->GetObjectId();
+			if (id.isEmpty() || !iteratorPtr->GetObjectData(dataPtr) || !visit(id, dataPtr)){
+				isRead = false;
+			}
+		}
+
+		return isRead;
+	}
+
+	// Keep the filtered ID lookup for other collections.
+	for (const QByteArray& id : SelectIds(collection, expression, QByteArrayList(), &isRead)){
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		if (!collection.GetObjectData(id, dataPtr) || !visit(id, dataPtr)){
+			isRead = false;
+		}
+	}
+
+	return isRead;
+}
 
 } // namespace CollectionSelection
 

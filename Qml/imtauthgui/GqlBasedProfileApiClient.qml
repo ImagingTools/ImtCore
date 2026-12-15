@@ -61,6 +61,9 @@ QtObject {
 	signal emailConfirmationRequired()
 	signal emailChangeConfirmed()
 
+	signal organizationsReceived(var organizations)
+	signal organizationsReceiveFailed(string message)
+
 	signal invitationAccepted()
 	signal invitationRejected()
 
@@ -194,6 +197,51 @@ QtObject {
 		function onError(message, type) {
 			root.organizationOperationFailed(message)
 		}
+	}
+
+	// =========================================================================
+	// Organizations
+	// =========================================================================
+
+	property GqlSdlRequestSender __getOrganizationsRequest: GqlSdlRequestSender {
+		permissionPath: root.permissionPath
+		gqlCommandId: ImtauthProfileSdlCommandIds.s_getUserOrganizations
+		sdlObjectComp: Component {
+			GetUserOrganizationsPayload {
+				onFinished: {
+					let list = []
+					let organizations = m_organizations
+					if (organizations) {
+						for (let i = 0; i < organizations.count; i++) {
+							let organization = organizations.get(i).item
+							if (organization && organization.m_isActive) {
+								list.push({
+									id: String(organization.m_id || ""),
+									name: String(organization.m_name || organization.m_id || ""),
+									role: String(organization.m_role || ""),
+									isDelegated: organization.m_isDelegated === true
+								})
+							}
+						}
+					}
+
+					root.organizationsReceived(list)
+				}
+			}
+		}
+		inputObjectComp: Component {
+			GetProfileInput {
+				m_id: root.__userId
+				m_productId: root.__productId
+			}
+		}
+		function onError(message, type) {
+			root.organizationsReceiveFailed(message)
+		}
+	}
+
+	function getOrganizations() {
+		root.__getOrganizationsRequest.send()
 	}
 
 	property RejectTenantInvitationInput __rejectInvitationInput: RejectTenantInvitationInput {}
