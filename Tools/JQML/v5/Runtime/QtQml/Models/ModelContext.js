@@ -88,6 +88,11 @@ class ModelContext extends QtObject {
                     else if(ctx.$row) ctx.$row[key] = value
                     return true
                 },
+                has(target, key){
+                    if(key === 'index' || key === 'modelData') return true
+                    if(key === '' && !ctx.$row) return true
+                    return !!ctx.$row && key in Object(ctx.$row)
+                },
             })
         }
         return this.$model
