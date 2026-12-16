@@ -470,14 +470,22 @@ class GridView extends Item {
         this.$updateCurrent()
     }
 
+    // the size along the flow; across it the content item has the contentWidth (contentHeight) set, or follows the view
+    // when it is -1, as a Flickable's (QQuickFlickable::setContentWidth)
+    $syncContentItem(){
+        let content = this.$content
+        if(!content) return
+        let width = this.$v[GridView.CONTENTWIDTH], height = this.$v[GridView.CONTENTHEIGHT]
+        content.$write(Item.WIDTH, width < 0 ? this.$v[Item.WIDTH] : width)
+        content.$write(Item.HEIGHT, height < 0 ? this.$v[Item.HEIGHT] : height)
+    }
+
     $layout(){
         const geometry = this.$cellGeometry()
         const { vertical, cw, ch, perLine } = geometry
         const lines = Math.ceil(this.$v[GridView.COUNT] / perLine)
-        this.$write(GridView.CONTENTWIDTH, vertical ? -1 : lines * cw)
-        this.$write(GridView.CONTENTHEIGHT, vertical ? lines * ch : -1)
-        this.$content.$write(Item.WIDTH, vertical ? this.$v[Item.WIDTH] : this.$v[GridView.CONTENTWIDTH])
-        this.$content.$write(Item.HEIGHT, vertical ? this.$v[GridView.CONTENTHEIGHT] : this.$v[Item.HEIGHT])
+        this.$write(vertical ? GridView.CONTENTHEIGHT : GridView.CONTENTWIDTH, lines * (vertical ? ch : cw))
+        this.$syncContentItem()
         this.$refill(geometry)
         this.$updateBeginningEnd()
     }
@@ -527,7 +535,9 @@ const scrolled = (view) => {
     view.$updateBeginningEnd()
 }
 // QQuickGridView::setFlow: it flicks along the flow unless the direction was set
+// QQuickGridView::setFlow: the size across the new flow follows the view again
 const flowChanged = (view) => {
+    view.$write(view.$v[GridView.FLOW] === LEFT_TO_RIGHT ? GridView.CONTENTWIDTH : GridView.CONTENTHEIGHT, -1)
     if(!view.$flickDirectionSet){
         view.$settingDirection = true
         view.$write(GridView.FLICKABLEDIRECTION, view.$v[GridView.FLOW] === LEFT_TO_RIGHT ? 2 : 1)
@@ -549,8 +559,8 @@ defineType(GridView, {
         currentItem: { kind: 'var', initial: null, readonly: true },
         contentX: { kind: 'real', effect: scrolled, set(value){ externalMove(this, 'x'); this.$assign(GridView.CONTENTX, value) } },
         contentY: { kind: 'real', effect: scrolled, set(value){ externalMove(this, 'y'); this.$assign(GridView.CONTENTY, value) } },
-        contentWidth: { kind: 'real', initial: -1 },
-        contentHeight: { kind: 'real', initial: -1 },
+        contentWidth: { kind: 'real', initial: -1, effect: (view) => view.$syncContentItem() },
+        contentHeight: { kind: 'real', initial: -1, effect: (view) => view.$syncContentItem() },
         flickableDirection: { kind: 'int', initial: 2 },
         keyNavigationWraps: 'bool',
         highlightItem: { kind: 'var', readonly: true },
