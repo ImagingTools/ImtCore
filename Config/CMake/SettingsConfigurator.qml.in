@@ -1,0 +1,255 @@
+// Generated at build time by GenerateSettingsConfiguratorQml.cmake from
+//   @CONFIGURATOR_SETTINGS_ACC_NAME@ (element @CONFIGURATOR_SETTINGS_ELEMENT@) and
+//   @CONFIGURATOR_APPLICATION_ACC_NAME@ (element @CONFIGURATOR_APPLICATION_ELEMENT@).
+// Do not edit: change the ACC files instead.
+
+import QtQuick 2.12
+import Qt.labs.platform 1.1
+
+/*
+	Access to the settings file of the application.
+
+	The path of the file is resolved like ifile::CSystemLocationComp and
+	ifile::CRelativeFileNameParamComp of ACF resolve it at runtime:
+	<system location of locationType>/<settingsRelativePath>.
+
+	Reading and writing go over XMLHttpRequest on a file URL: the application must
+	set QML_XHR_ALLOW_FILE_READ=1 and QML_XHR_ALLOW_FILE_WRITE=1 before the QML
+	engine is created.
+*/
+QtObject {
+	id: configurator
+
+	// Path of the settings file relative to the system location (DefaultPath in ACC).
+	readonly property string settingsRelativePath: "@CONFIGURATOR_SETTINGS_RELATIVE_PATH@"
+
+	// Type of the system location (LocationType in ACC, see ifile::CSystemLocationComp).
+	readonly property int locationType: @CONFIGURATOR_LOCATION_TYPE@
+
+	// Application info the system location depends on (ApplicationInfo in ACC).
+	readonly property string companyName: "@CONFIGURATOR_COMPANY_NAME@"
+	readonly property string productName: "@CONFIGURATOR_PRODUCT_NAME@"
+	readonly property string applicationName: "@CONFIGURATOR_APPLICATION_NAME@"
+
+	signal settingsRead(string content)
+	signal settingsReadFailed(string errorMessage)
+	signal settingsWritten()
+	signal settingsWriteFailed(string errorMessage)
+
+	/*
+		Absolute path of the settings file for the current operating system and user,
+		with '/' as separator.
+	*/
+	function getSettingsPath(){
+		let basePath = getSettingsLocation()
+		if (basePath === ""){
+			return __cleanPath(settingsRelativePath)
+		}
+
+		return __cleanPath(basePath + "/" + settingsRelativePath)
+	}
+
+	/*
+		Directory the settings path is relative to: the system location of locationType.
+	*/
+	function getSettingsLocation(){
+		let isWindows = Qt.platform.os === "windows"
+		let publicSharedFolder = isWindows ? "C:/Users/Public" : "/Users/Shared"
+
+		switch (locationType){
+		case 100: // working directory: not available in QML
+			console.warn("SettingsConfigurator: the working directory (LocationType 100) is not supported")
+			return ""
+
+		case 101: // directory of the executable
+		case 103: { // content folder of the application
+			let executableDir = __parentPath(__executablePath())
+			if (locationType === 103 && executableDir.indexOf(".app/Contents/MacOS") >= 0){
+				executableDir = __cleanPath(executableDir + "/../..")
+			}
+			return executableDir
+		}
+
+		case 102: // executable file
+			return __executablePath()
+
+		case 104: // user independent company data folder
+			return __joinPath([publicSharedFolder, companyName])
+
+		case 105: // user independent application data folder
+			return __joinPath([publicSharedFolder, companyName, productName, applicationName])
+
+		default: // QStandardPaths::StandardLocation, depends on the user
+			if (locationType >= 0 && locationType < 100){
+				return __urlToLocalPath(StandardPaths.writableLocation(locationType))
+			}
+
+			console.warn("SettingsConfigurator: unknown LocationType", locationType)
+			return ""
+		}
+	}
+
+	/*
+		Reads the settings file.
+		callback(ok, content, errorMessage) is optional; settingsRead/settingsReadFailed are emitted too.
+	*/
+	function readSettings(callback){
+		let filePath = getSettingsPath()
+
+		__request("GET", filePath, "", function(ok, content, errorMessage){
+			if (ok && content === ""){
+				ok = false
+				errorMessage = qsTr("Unable to read the settings file %1").arg(filePath)
+			}
+
+			if (callback){
+				callback(ok, ok ? content : "", errorMessage)
+			}
+
+			if (ok){
+				configurator.settingsRead(content)
+			}
+			else{
+				configurator.settingsReadFailed(errorMessage)
+			}
+		})
+	}
+
+	/*
+		Writes content to the settings file; the directory of the file must exist.
+		The file is read back to check the write: XMLHttpRequest has no status for file URLs.
+		callback(ok, errorMessage) is optional; settingsWritten/settingsWriteFailed are emitted too.
+	*/
+	function writeSettings(content, callback){
+		let filePath = getSettingsPath()
+
+		let finish = function(ok, errorMessage){
+			if (callback){
+				callback(ok, errorMessage)
+			}
+
+			if (ok){
+				configurator.settingsWritten()
+			}
+			else{
+				configurator.settingsWriteFailed(errorMessage)
+			}
+		}
+
+		__request("PUT", filePath, content, function(ok, unused, errorMessage){
+			if (!ok){
+				finish(false, errorMessage)
+
+				return
+			}
+
+			__request("GET", filePath, "", function(readOk, writtenContent){
+				if (readOk && writtenContent === content){
+					finish(true, "")
+				}
+				else{
+					finish(false, qsTr("Unable to write the settings file %1").arg(filePath))
+				}
+			})
+		})
+	}
+
+	function __request(method, filePath, body, callback){
+		let request = new XMLHttpRequest()
+
+		request.onreadystatechange = function(){
+			if (request.readyState !== XMLHttpRequest.DONE){
+				return
+			}
+
+			// file URLs end with status 0 both on success and on error
+			let ok = request.status === 0 || (request.status >= 200 && request.status < 300)
+			let errorMessage = ok ? "" : qsTr("Access to the settings file %1 failed: %2 %3").arg(filePath).arg(request.status).arg(request.statusText)
+
+			callback(ok, request.responseText, errorMessage)
+		}
+
+		try {
+			request.open(method, __localPathToUrl(filePath))
+			if (method === "PUT"){
+				request.send(body)
+			}
+			else{
+				request.send()
+			}
+		}
+		catch (error){
+			callback(false, "", qsTr("Access to the settings file %1 failed: %2").arg(filePath).arg(error))
+		}
+	}
+
+	function __executablePath(){
+		let applicationArguments = Qt.application.arguments
+		if (!applicationArguments || applicationArguments.length === 0){
+			return ""
+		}
+
+		return __cleanPath(String(applicationArguments[0]))
+	}
+
+	function __joinPath(parts){
+		return parts.filter(function(part){ return part !== "" }).join("/")
+	}
+
+	function __parentPath(path){
+		let separatorPos = path.lastIndexOf("/")
+
+		return separatorPos > 0 ? path.substring(0, separatorPos) : ""
+	}
+
+	// Like QDir::cleanPath(): '/' as separator, no '.', '..' and duplicated separators.
+	function __cleanPath(path){
+		path = path.replace(/\\/g, "/")
+
+		let prefix = ""
+		if (path.startsWith("//")){
+			prefix = "//"
+		}
+		else if (path.startsWith("/")){
+			prefix = "/"
+		}
+
+		let parts = []
+		let segments = path.split("/")
+		for (let i = 0; i < segments.length; ++i){
+			let segment = segments[i]
+			if (segment === "" || segment === "."){
+				continue
+			}
+
+			if (segment === ".." && parts.length > 0 && parts[parts.length - 1] !== ".."){
+				parts.pop()
+			}
+			else{
+				parts.push(segment)
+			}
+		}
+
+		return prefix + parts.join("/")
+	}
+
+	function __localPathToUrl(path){
+		let encodedPath = encodeURI(path).replace(/#/g, "%23").replace(/\?/g, "%3F")
+
+		return path.startsWith("/") ? "file://" + encodedPath : "file:///" + encodedPath
+	}
+
+	function __urlToLocalPath(url){
+		let path = String(url)
+		if (path.startsWith("file://")){
+			path = decodeURIComponent(path.substring(7))
+
+			// file:///C:/... -> C:/...
+			if (/^\/[A-Za-z]:/.test(path)){
+				path = path.substring(1)
+			}
+		}
+
+		return __cleanPath(path)
+	}
+}
