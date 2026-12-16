@@ -105,6 +105,17 @@ behavior.
    trimmed to the configured depth, the password change timestamp is updated and the
    "must change password" flag is cleared.
 
+### Administrative reset forwarded by a product server
+
+A direct Puma superuser can reset a password without supplying the target's current
+password. For a reset in ProLife, the Puma server-token permission `/ResetUserPassword`
+must be selected explicitly for that ProLife server. General user editing does not
+include that permission, and a server token on its own or a personal access token
+cannot authorize a reset. The caller must be a verified superuser session in
+personal space. This permission deliberately covers accounts shared across products:
+a successful reset changes the one shared password. A signed-in ordinary user can
+change only the password of the account that owns their session.
+
 ### Login (`Authorization` / `UserToken` queries)
 
 - If the password exceeded `MaxPasswordAge`, or a password change is explicitly required for
@@ -152,11 +163,10 @@ screens create their own (`SuperuserPasswordPage`, `PasswordRecoveryDialog`) or 
 `ThumbnailDecorator` (the sign-up form of `AuthorizationPage`, via its `passwordPolicy`
 property). A view without an injected policy keeps working — only the extra checks are skipped.
 
-Wherever a password is set (user creation, sign-up, superuser setup, password change and
-recovery) the rules are listed next to the input via `requirementsText(includeHistory)`, so the user knows
-them before typing: length range, required character classes, "different from the login",
-"not commonly used" (if a blocklist is configured) and — only for a change of an existing
-password — "different from the last N ones".
+The shared password checklist shows configured length limits and character classes up
+front. As the user types, each requirement is marked independently. A password matching
+the login is explained only if it occurs. The server still checks history and the
+blocklist: the GUI explains the exact rule if the server rejects the password.
 
 ### User data model
 

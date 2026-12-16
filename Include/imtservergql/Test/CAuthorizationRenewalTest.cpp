@@ -2144,6 +2144,36 @@ void CAuthorizationRenewalTest::ChangeOfAnAccessModelDropsOrganizationData()
 }
 
 
+void CAuthorizationRenewalTest::PasswordResetDelegation()
+{
+	const QByteArray reset = QByteArrayLiteral("/ResetUserPassword");
+
+	for (int scenario = 0; scenario < 4; ++scenario){
+		CRenewalFixture fixture(CRenewalFixture::O_RECEIVER);
+		fixture.memberships->isPresent = false;
+		fixture.User().isAdmin = scenario != 1;
+		fixture.serverTokens->permissions = scenario == 3 ? QByteArrayList{"/Read"} : QByteArrayList{reset};
+		fixture.personalTokens->permissions = {reset};
+		fixture.personalTokens->productId = "Client";
+
+		imtgql::IGqlContext::Headers headers;
+		headers.insert(imtbase::s_productIdHeaderId, "Client");
+		headers.insert(imtbase::s_authenticationTokenHeaderId, scenario == 2 ? QByteArray("imt_pat_user") : CRenewalFixture::Jwt(QByteArray(), "Client"));
+		headers.insert(imtbase::s_serverTokenHeaderId, "imt_srv_client");
+
+		Creator::ContextCreationError error;
+		const imtgql::IGqlContextUniquePtr contextPtr = fixture.authentication->CreateGqlContext(headers, error);
+		imtgql::CGqlRequestContextManager::Clear();
+		QVERIFY2(contextPtr.IsValid(), qPrintable(error.message));
+		const imtauth::IUserInfo* actorPtr = contextPtr->GetUserInfo();
+		QVERIFY(actorPtr != nullptr);
+		QVERIFY(!actorPtr->IsAdmin());
+		QCOMPARE(contextPtr->GetPermissionBoundary().contains(reset), scenario == 0);
+		QCOMPARE(actorPtr->GetLocalPermissions(contextPtr->GetProductId()).contains(reset), scenario == 0);
+	}
+}
+
+
 void CAuthorizationRenewalTest::GrantingAuthorityOfRequest_data()
 {
 	QTest::addColumn<int>("kind");

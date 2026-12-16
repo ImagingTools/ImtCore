@@ -822,7 +822,8 @@ bool CServerTokenControllerComp::NormalizeScopes(QByteArrayList& scopes, QString
 	for (const QByteArray& permissionId : requested){
 		bool isKnown = false;
 		for (const QByteArray& catalogId : catalog){
-			if (imtauth::HasPermission(QByteArrayList{catalogId}, permissionId)){
+			if (catalogId == imtauth::s_resetUserPasswordPermission
+						? permissionId == catalogId : imtauth::HasPermission(QByteArrayList{catalogId}, permissionId)){
 				held.append(catalogId);
 				isKnown = true;
 			}
@@ -836,6 +837,9 @@ bool CServerTokenControllerComp::NormalizeScopes(QByteArrayList& scopes, QString
 	}
 
 	held += imtlic::CollectImpliedPermissions(tree, held);
+	if (!requested.contains(imtauth::s_resetUserPasswordPermission)){
+		held.removeAll(imtauth::s_resetUserPasswordPermission);
+	}
 
 	const QSet<QByteArray> heldSet(held.cbegin(), held.cend());
 	scopes.clear();
@@ -872,6 +876,17 @@ void CServerTokenControllerComp::BuildTokenTree(imtlic::CProductInfo& tree) cons
 	};
 
 	VisitTreeFeatures(addFeature);
+	if (*m_offerResetUserPasswordAttrPtr){
+		const QByteArray featureId = imtauth::s_resetUserPasswordPermission.mid(1);
+		imtlic::CIdentifiableFeatureInfo permission;
+		const QByteArray objectId = QByteArrayLiteral("d4bfefbe-22f7-4050-88d3-24731eb243b6");
+		permission.SetObjectUuid(objectId);
+		permission.SetFeatureId(featureId);
+		permission.SetFeatureName(QStringLiteral("Reset user passwords"));
+		permission.SetFeatureDescription(QStringLiteral("Allow this server to forward a superuser's password reset for any account, including accounts shared across products."));
+		permission.SetIsPermission(true);
+		tree.AddFeature(objectId, permission);
+	}
 }
 
 
