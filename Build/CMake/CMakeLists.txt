@@ -708,6 +708,9 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_subdirectory("${TESTS_DIR}/SqlLogRedactionTest/CMake" "${AUX_INCLUDE_DIR}/SqlLogRedactionTest")
 		add_dependencies(SqlLogRedactionTest imtbase imtdb)
 
+		add_subdirectory("${TESTS_DIR}/LogCleanupTest/CMake" "${AUX_INCLUDE_DIR}/LogCleanupTest")
+		add_dependencies(LogCleanupTest imtbase imtdb)
+
 		add_subdirectory("${TESTS_DIR}/MfaTest/CMake" "${AUX_INCLUDE_DIR}/MfaTest")
 		add_dependencies(MfaTest imtbase imtauth imtcrypt)
 
