@@ -12,10 +12,16 @@ const fs = require('fs')
 const os = require('os')
 const path = require('path')
 const vm = require('vm')
-const { execFileSync } = require('child_process')
+const { spawnSync } = require('child_process')
 const { compileQml, load } = require('../bench/lib')
 
-const QT_ENV = Object.assign({}, process.env, { QT_QUICK_CONTROLS_STYLE: 'Basic' })
+const QT_ENV = Object.assign({}, process.env, { QT_QUICK_CONTROLS_STYLE: 'Basic', QT_FORCE_STDERR_LOGGING: '1' })
+
+function qtOutput(tool, args, env, timeout){
+    const result = spawnSync(tool, args, { encoding: 'utf8', timeout, env, windowsHide: true })
+    if(result.error) throw result.error
+    return (result.stdout || '') + (result.stderr || '')
+}
 
 function qmlTool(){
     if(process.env.QML) return process.env.QML
@@ -34,9 +40,9 @@ const isTestCase = (file) => /^import QtTest/m.test(fs.readFileSync(file, 'utf8'
 // qmltestrunner of the same Qt: "QDEBUG : <name>::<test>() text" and "FAIL!  : <name>::<test>() message"
 function qtTestLines(file, env = QT_ENV){
     let runner = path.join(path.dirname(qmlTool()), process.platform === 'win32' ? 'qmltestrunner.exe' : 'qmltestrunner')
-    let out = execFileSync('/bin/sh', ['-c', `"${runner}" -platform offscreen -input "${file}" 2>&1 || true`], { encoding: 'utf8', timeout: 60000, env })
+    let out = qtOutput(runner, ['-platform', 'offscreen', '-input', file], env, 60000)
     let lines = []
-    for(let line of out.split('\n')){
+    for(let line of out.split(/\r?\n/)){
         let debug = /^QDEBUG : \S+?\(\) (?:qml: )?(.*)$/.exec(line)
         if(debug){ lines.push(debug[1]); continue }
         let fail = /^FAIL!  : \S+::(\w+)\(\)/.exec(line)
@@ -148,9 +154,9 @@ async function v5Lines(file){
 
 function importArguments(file){
     let config = path.join(path.dirname(file), 'test.json')
-    if(!fs.existsSync(config)) return ''
+    if(!fs.existsSync(config)) return []
     let dirs = JSON.parse(fs.readFileSync(config, 'utf8')).dirs || []
-    return dirs.map(dir => '-I "' + path.resolve(path.dirname(file), dir) + '"').join(' ')
+    return dirs.flatMap(dir => ['-I', path.resolve(path.dirname(file), dir)])
 }
 
 async function main(){
@@ -173,8 +179,8 @@ async function main(){
             continue
         }
         let qtOut = isTestCase(file) ? qtTestLines(file, qtEnv)
-            : execFileSync('/bin/sh', ['-c', `"${qmlTool()}" -platform offscreen ${importArguments(file)} "${file}" 2>&1 || true`], { encoding: 'utf8', timeout: 30000, env: qtEnv })
-                .split('\n').filter(l => l.startsWith('qml: ')).map(l => l.slice(5))
+            : qtOutput(qmlTool(), ['-platform', 'offscreen', ...importArguments(file), file], qtEnv, 30000)
+                .split(/\r?\n/).filter(l => l.startsWith('qml: ')).map(l => l.slice(5))
         let v5 = (process.env.DIFF_BROWSER || browserCase) ? await require('./browser')(compilerDocuments(file)) : await v5Lines(file)
         // DIFF_DUMP=<dir>: the lines of both, <case>.qt.txt and <case>.v5.txt, for a diff tool
         if(process.env.DIFF_DUMP){

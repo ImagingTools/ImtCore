@@ -384,6 +384,7 @@ function ns(name){
     if(!namespaces[name]){
         let types = qmlModule(name)
         namespaces[name] = new Proxy(types, {
+            has(target, key){ return typeof key === 'string' && !!(types[key] || JQ.types[key]) },
             get(target, key){
                 if(typeof key !== 'string') return undefined
                 let Class = load(types[key]) || JQ.types[key]

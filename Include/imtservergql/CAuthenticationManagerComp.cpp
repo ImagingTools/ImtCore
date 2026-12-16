@@ -564,6 +564,12 @@ imtgql::IGqlContextUniquePtr CAuthenticationManagerComp::CreateContext(
 
 	// A request through the server of a product holds no more than the token of that server: the handlers check it as usual
 	if (!serverProductId.isEmpty()){
+		const imtauth::IUserInfo* actorPtr = gqlContextPtr->GetUserInfo();
+		if (isPat || !tenantId.isEmpty() || resolvedUserId.isEmpty() ||
+					gqlContextPtr->GetPrincipalKind() != imtgql::IGqlContext::PK_USER ||
+					actorPtr == nullptr || !actorPtr->IsAdmin()){
+			serverScopes.removeAll(imtauth::s_resetUserPasswordPermission);
+		}
 		if (!BindToServerToken(*gqlContextPtr, productId, clientProductId, serverScopes)){
 			imtgql::CGqlRequestContextManager::Clear();
 			SetError(error, imtgql::IGqlContextCreator::CCS_INTERNAL_ERROR, QStringLiteral("Unable to restrict server token permissions."));

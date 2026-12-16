@@ -17,6 +17,7 @@
 #include <imtdb/CSqlDatabaseFileDocumentDelegateComp.h>
 #include <imtdb/CStandardSqlMetaInfoTableDelegateComp.h>
 #include <imtdb/CDatabaseAutomaticBackupComp.h>
+#include <imtdb/CLogCleanupComp.h>
 #include <imtdb/CFileDocumentGarbageCollectorComp.h>
 #include <imtdb/TMessageDatabaseDelegateComp.h>
 #include <imtdb/CMigrationControllerComp.h>
@@ -48,6 +49,7 @@ typedef imtdb::CSqlDatabaseDocumentDelegateComp SqlDatabaseDocumentDelegate;
 typedef imtdb::CSqlDatabaseFileDocumentDelegateComp SqlDatabaseFileDocumentDelegate;
 typedef imtdb::CStandardSqlMetaInfoTableDelegateComp StandardMetaInfoTableDelegate;
 typedef imtdb::CDatabaseAutomaticBackupComp DatabaseAutomaticBackup;
+typedef imtdb::CLogCleanupComp LogCleanup;
 typedef imtdb::CFileDocumentGarbageCollectorComp FileDocumentGarbageCollector;
 typedef imtdb::TMessageDatabaseDelegateComp<imtdb::CSqlDatabaseDocumentDelegateComp> SqliteJsonMessageDatabaseDelegate;
 typedef imtdb::CMigrationControllerComp MigrationController;

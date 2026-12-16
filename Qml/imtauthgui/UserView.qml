@@ -276,7 +276,9 @@ DocumentViewBase {
 				}
 
 				userGeneralEditor.passwordInput.visible = container.isNew;
-				userGeneralEditor.changePasswordButton.visible = !container.isNew;
+				userGeneralEditor.changePasswordButton.visible = !container.isNew &&
+							(AuthorizationController.loggedUserIsSuperuser() ||
+							 container.userData.m_username === AuthorizationController.getLoggedUserId());
 				userGeneralEditor.canResetMfa = !container.isNew && container.hasValidUserId;
 			}
 

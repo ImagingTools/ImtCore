@@ -356,6 +356,11 @@ class ImtCoreConan(ConanFile):
 
         self.cpp_info.requires = ['quazip::quazip', 'openssl::openssl', 'acf::acf', 'acfsln::acfsln', 'iacf::iacf']
 
+        # imtcrypt stores the master key of the secret store in the Keychain
+        # (on Windows crypt32 is linked via #pragma comment(lib) in the source)
+        if self.settings.os in ["Macos", "iOS"]:
+            self.cpp_info.frameworks = ["Security", "CoreFoundation"]
+
         qt_components = self.dependencies["qt"].cpp_info.components.keys()
         self.output.info(f"Qt components: {qt_components}")
         if len(qt_components) > 0:

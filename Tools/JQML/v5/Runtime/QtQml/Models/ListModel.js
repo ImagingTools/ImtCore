@@ -51,7 +51,10 @@ class ListModel extends QtObject {
     }
 
     $newRow(value){
-        if(this.$v[ListModel.DYNAMICROLES]) return Object.assign({}, value)
+        if(this.$v[ListModel.DYNAMICROLES]){
+            this.$rememberRoles(value)
+            return Object.assign({}, value)
+        }
         let row = {}
         for(let key in value){
             let v = value[key]
@@ -67,6 +70,11 @@ class ListModel extends QtObject {
         return row
     }
 
+    // Dynamic roles keep their per-row values and types, but still have model-wide names for item-model adaptors.
+    $rememberRoles(value){
+        for(let key of Object.keys(value || {})) if(!this.$roles.has(key)) this.$roles.set(key, undefined)
+    }
+
     // the object of an element is live: a binding reading one of its roles follows that role, and writing a role
     // goes through the model (QQmlListModel::get, ModelObject)
     get(index){
@@ -79,8 +87,10 @@ class ListModel extends QtObject {
 
     // roles: the roles a 'change' touched (dataChanged), all of them when not given
     // a 'move' gives to: the index the moved rows start at afterwards (QAbstractItemModel::rowsMoved)
+    // with blocked signals (QObject::blockSignals) neither the cells nor the views learn of the change
     $notify(kind, index, count, roles = null, to = -1){
         this.$write(ListModel.COUNT, this.$rows.length)
+        if(this.$f & engine.BLOCKED) return
         if(kind === 'change'){
             for(let i = index; i < index + count; i++) if(this.$rows[i] !== writingElement) notifyCells(this.$rows[i], roles)
         }
@@ -119,7 +129,10 @@ class ListModel extends QtObject {
             return
         }
         let row = this.$rows[index]
-        if(this.$v[ListModel.DYNAMICROLES]) Object.assign(row, value)
+        if(this.$v[ListModel.DYNAMICROLES]){
+            this.$rememberRoles(value)
+            Object.assign(row, value)
+        }
         else for(let key in value){
             let v = value[key]
             if(missing(v)){
@@ -140,7 +153,7 @@ class ListModel extends QtObject {
                 return
             }
             if(!this.$roles.has(role)) this.$addRole(role, value)
-        }
+        } else if(!this.$roles.has(role)) this.$roles.set(role, undefined)
         this.$rows[index][role] = value
         this.$notify('change', index, 1, [role])
     }

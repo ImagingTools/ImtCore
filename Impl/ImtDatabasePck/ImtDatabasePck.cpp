@@ -62,6 +62,11 @@ I_EXPORT_COMPONENT(
 			"Database Automatic Backup PostgreSQL SQL");
 
 I_EXPORT_COMPONENT(
+			LogCleanup,
+			"Periodic removal of the oldest records of a log table",
+			"Database Log Cleanup Records Retention");
+
+I_EXPORT_COMPONENT(
 			FileDocumentGarbageCollector,
 			"Garbage collector and integrity auditor for the document file store",
 			"Database Document File Store Garbage Collector GC Audit");

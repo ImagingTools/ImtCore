@@ -31,6 +31,8 @@ private slots:
 	void testChangeWithoutOldPasswordAndCode_IsRefused();
 	void testSignedInUserWithoutOldPassword_CannotChangeAnotherPassword();
 	void testAdmin_ChangesAnotherPasswordWithoutOldPassword();
+	void testForwardedResetRequiresDelegation();
+	void testSignedInUserChangesOnlyOwnPassword();
 
 	// Recovery by the e-mailed code
 	void testRecoveryWithoutSentCode_IsRefused();
