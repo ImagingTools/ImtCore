@@ -23,6 +23,7 @@ private slots:
 	void EntriesOfDocumentWritesTest();
 	void EntriesOnlyForOpenDocumentActionOfTenantTest();
 	void UnrecordedWriteTest();
+	void ExpectedRevisionTest();
 	void DocumentStateTest();
 };
 

@@ -301,6 +301,9 @@ public:
 				const imtbase::IOperationContext* operationContextPtr = nullptr) override
 	{
 		Record("set", objectId, operationContextPtr);
+		if (failingIds.contains(objectId)){
+			return false;
+		}
 
 		return imtbase::CObjectCollection::SetObjectData(objectId, object, mode, operationContextPtr);
 	}
@@ -333,9 +336,11 @@ public:
 		QByteArray documentActionId;
 		QByteArray tenantId;
 		QByteArray ownerId;
+		qint64 expectedRevision = -1;
 	};
 
 	QList<Write> writes;
+	QSet<QByteArray> failingIds;
 
 private:
 	void Record(const QByteArray& kind, const QByteArray& documentId, const imtbase::IOperationContext* operationContextPtr)
@@ -346,6 +351,7 @@ private:
 		const imtbase::IDocumentActionContext* documentActionContextPtr = dynamic_cast<const imtbase::IDocumentActionContext*>(operationContextPtr);
 		if (documentActionContextPtr != nullptr){
 			write.documentActionId = documentActionContextPtr->GetDocumentActionId();
+			write.expectedRevision = documentActionContextPtr->GetExpectedRevision(documentId);
 		}
 		if (operationContextPtr != nullptr){
 			write.tenantId = operationContextPtr->GetTenantId();
@@ -434,7 +440,32 @@ public:
 };
 
 
+/**
+	Transaction manager of the test: counts what was asked of it.
+*/
+class CTestTransactionManagerComp: public icomp::CComponentBase, virtual public imtbase::ITransactionManager
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTestTransactionManagerComp);
+		I_REGISTER_INTERFACE(imtbase::ITransactionManager);
+	I_END_COMPONENT;
+
+	// reimplemented (imtbase::ITransactionManager)
+	virtual bool StartTransaction() override { ++startCount; return canStart; }
+	virtual bool CancelTransaction() override { ++cancelCount; return true; }
+	virtual bool EndTransaction() override { ++endCount; return true; }
+
+	bool canStart = true;
+	int startCount = 0;
+	int cancelCount = 0;
+	int endCount = 0;
+};
+
+
 typedef icomp::TSimSharedComponentPtr<CTestHandlerComp> TestHandler;
+typedef icomp::TSimSharedComponentPtr<CTestTransactionManagerComp> TestTransactionManager;
 typedef icomp::TSimSharedComponentPtr<CContextRecordingHandlerComp> ContextRecordingHandler;
 typedef icomp::TSimComponentWrap<imtservergql::COperationContextControllerComp> OperationContextController;
 typedef icomp::TSimSharedComponentPtr<CTestJournalComp> TestJournal;
@@ -535,12 +566,16 @@ struct AddFixture
 
 struct RollbackFixture
 {
-	explicit RollbackFixture(const QByteArray& kind = "rollback")
+	explicit RollbackFixture(const QByteArray& kind = "rollback", bool withTransactionManager = false)
 	{
 		handler->InitComponent();
 		journal->InitComponent();
 		collection->InitComponent();
 		groupDelegate->InitComponent();
+		transactionManager->InitComponent();
+		if (withTransactionManager){
+			action.SetRef("TransactionManager", transactionManager);
+		}
 
 		collection->InsertNewObject("Group", QStringLiteral("Support"), QString(), &newDocument, "g1");
 		groupDelegate->revisions.insert(QStringLiteral("g1/1"), QStringLiteral("old"));
@@ -568,6 +603,7 @@ struct RollbackFixture
 	TestJournal journal;
 	TestCollection collection;
 	TestDelegate groupDelegate;
+	TestTransactionManager transactionManager;
 	DocumentAction action;
 };
 
@@ -975,6 +1011,8 @@ void CAssistantDocumentActionTest::testRollback_RestoresFormerRevision()
 	QCOMPARE(fixture.collection->writes.at(0).documentActionId, rollbackId);
 	QCOMPARE(fixture.collection->writes.at(0).tenantId, s_tenantId);
 	QCOMPARE(fixture.collection->writes.at(0).ownerId, s_userId);
+	// The write checks the revision of the document in its transaction
+	QCOMPARE(fixture.collection->writes.at(0).expectedRevision, qint64(2));
 
 	const imtdb::IDocumentActionJournal::DocumentActionInfo rollbackInfo = fixture.journal->documentActions.value(rollbackId);
 	QCOMPARE(rollbackInfo.origin, QByteArray("rollback"));
@@ -1006,6 +1044,7 @@ void CAssistantDocumentActionTest::testRollback_RemovesCreatedDocument()
 
 	QCOMPARE(fixture.collection->writes.size(), 1);
 	QCOMPARE(fixture.collection->writes.at(0).kind, QByteArray("remove"));
+	QCOMPARE(fixture.collection->writes.at(0).expectedRevision, qint64(2));
 	QVERIFY(!fixture.collection->GetElementIds().contains("g1"));
 }
 
@@ -1124,6 +1163,66 @@ void CAssistantDocumentActionTest::testRollback_RefusedTwice()
 
 	QCOMPARE(fixture.action.PrepareChange(context, parameters, preview, error), IAssistantAction::ES_FAILED);
 	QCOMPARE(error, QStringLiteral("The document action was rolled back already."));
+}
+
+void CAssistantDocumentActionTest::testRollback_StopsAtFailedWrite()
+{
+	for (int withTransactionManager = 0; withTransactionManager < 2; ++withTransactionManager){
+		RollbackFixture fixture("rollback", withTransactionManager != 0);
+		CTestDocument secondDocument(QStringLiteral("new 2"));
+		fixture.collection->InsertNewObject("Group", QStringLiteral("Sales"), QString(), &secondDocument, "g2");
+		fixture.groupDelegate->revisions.insert(QStringLiteral("g2/1"), QStringLiteral("old 2"));
+		fixture.journal->documentStates.insert(s_tableName + "/g2", CreateState(2));
+
+		// g2 is rolled back first (reverse order); g1 cannot be written, e.g. it was changed meanwhile
+		const QByteArray documentActionId = fixture.journal->AddDocumentAction(
+					s_userId,
+					imtdb::IDocumentActionJournal::DAS_APPLIED,
+					{CreateEntry("g1", imtdb::IDocumentActionJournal::EO_UPDATED, 1, 2), CreateEntry("g2", imtdb::IDocumentActionJournal::EO_UPDATED, 1, 2), CreateEntry("g1", imtdb::IDocumentActionJournal::EO_UPDATED, 2, 2)});
+		fixture.collection->failingIds.insert("g1");
+
+		const CAssistantRequestContext context = CreateContext(s_permissions);
+		const QJsonObject parameters = CreateRollbackParameters(documentActionId);
+		IAssistantAction::ChangePreview preview;
+		QString error;
+		QCOMPARE(fixture.action.PrepareChange(context, parameters, preview, error), IAssistantAction::ES_SUCCEEDED);
+
+		IAssistantAction::Result result;
+		QCOMPARE(fixture.action.ApplyChange(context, parameters, preview.stateToken, result, error), IAssistantAction::ES_FAILED);
+		QCOMPARE(fixture.collection->writes.size(), 2);
+		QCOMPARE(fixture.collection->writes.at(0).documentId, QByteArray("g2"));
+		QCOMPARE(fixture.collection->writes.at(1).documentId, QByteArray("g1"));
+		QCOMPARE(fixture.journal->documentActions.value(documentActionId).state, imtdb::IDocumentActionJournal::DAS_APPLIED);
+
+		const QByteArray rollbackId = fixture.collection->writes.at(0).documentActionId;
+		if (withTransactionManager != 0){
+			// Cancelled as a whole
+			QCOMPARE(fixture.transactionManager->startCount, 1);
+			QCOMPARE(fixture.transactionManager->cancelCount, 1);
+			QCOMPARE(fixture.transactionManager->endCount, 0);
+			QVERIFY(error.contains(QStringLiteral("nothing was changed")));
+			QCOMPARE(fixture.journal->documentActions.value(rollbackId).state, imtdb::IDocumentActionJournal::DAS_FAILED);
+		}
+		else{
+			QCOMPARE(fixture.transactionManager->startCount, 0);
+			QVERIFY(error.contains(QStringLiteral("1 of 2")));
+			QCOMPARE(fixture.journal->documentActions.value(rollbackId).state, imtdb::IDocumentActionJournal::DAS_PARTIALLY_APPLIED);
+		}
+	}
+
+	// A transaction that cannot be started: nothing is written
+	RollbackFixture fixture("rollback", true);
+	fixture.transactionManager->canStart = false;
+	const QByteArray documentActionId = fixture.AddUpdate();
+	const CAssistantRequestContext context = CreateContext(s_permissions);
+	const QJsonObject parameters = CreateRollbackParameters(documentActionId);
+	IAssistantAction::ChangePreview preview;
+	QString error;
+	QCOMPARE(fixture.action.PrepareChange(context, parameters, preview, error), IAssistantAction::ES_SUCCEEDED);
+	IAssistantAction::Result result;
+	QCOMPARE(fixture.action.ApplyChange(context, parameters, preview.stateToken, result, error), IAssistantAction::ES_FAILED);
+	QVERIFY(fixture.collection->writes.isEmpty());
+	QCOMPARE(fixture.collection->GetText("g1"), QStringLiteral("new"));
 }
 
 

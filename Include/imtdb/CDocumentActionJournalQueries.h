@@ -22,7 +22,8 @@ namespace imtdb
 	An entry statement is written before the statements that change the document, in the same transaction.
 	It fails, and with it the transaction of the write, unless the document action of the tenant is in the state
 	"Applying": a write in an operation context with an unknown, finished or foreign document action is refused,
-	so that no write of a document action is left out of its journal.
+	so that no write of a document action is left out of its journal. The same way it refuses a change or removal of a
+	document whose active revision is not the one the operation context expects (IDocumentActionContext::GetExpectedRevision).
 	The statements contain no ';' inside values, so they can be split into single statements.
 */
 class CDocumentActionJournalQueries
@@ -82,7 +83,8 @@ private:
 				const QByteArray& documentId,
 				const QByteArray& operationId,
 				const QString& revisionBefore,
-				const QString& revisionAfter);
+				const QString& revisionAfter,
+				const QString& condition);
 	static QString Text(const QByteArray& value);
 };
 

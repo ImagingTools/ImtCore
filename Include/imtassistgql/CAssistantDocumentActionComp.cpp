@@ -10,6 +10,7 @@
 #include <imtauth/IUserInfo.h>
 #include <imtbase/COperationContext.h>
 #include <imtbase/IRevisionController.h>
+#include <imtbase/ITransactionManager.h>
 
 
 namespace imtassistgql
@@ -270,12 +271,33 @@ imtassist::IAssistantAction::ExecutionStatus CAssistantDocumentActionComp::Apply
 	operationContext.SetDocumentActionId(rollbackId);
 	operationContext.SetOperationDescription(QStringLiteral("Rollback of a document action"));
 
+	/*
+		Each write checks in its transaction that the document still has the revision checked above: a document changed
+		by someone else meanwhile is not overwritten, the rollback stops there.
+	*/
+	for (const DocumentPlan& documentPlan: plan){
+		operationContext.SetExpectedRevision(documentPlan.documentId, documentPlan.currentState.revision);
+	}
+
+	// With a transaction manager the rollback is written as a whole or not at all
+	imtbase::ITransactionManager* transactionManagerPtr = m_transactionManagerCompPtr.IsValid() ? m_transactionManagerCompPtr.GetPtr() : nullptr;
+	if ((transactionManagerPtr != nullptr) && !transactionManagerPtr->StartTransaction()){
+		FinishDocumentAction(context, rollbackId, 0, plan.size());
+		userError = QStringLiteral("The rollback could not be started; nothing was changed.");
+
+		return ES_FAILED;
+	}
+
 	// The documents in the reverse order of their first change
 	int restoredCount = 0;
 	for (int i = plan.size() - 1; i >= 0; --i){
 		QString error;
 		if (!RollbackDocument(plan[i], operationContext, error)){
 			SendWarningMessage(0, QStringLiteral("Assistant rollback: a document could not be rolled back: %1").arg(error), "AssistantDocumentActions");
+
+			if ((transactionManagerPtr != nullptr) && transactionManagerPtr->CancelTransaction()){
+				restoredCount = 0;
+			}
 
 			FinishDocumentAction(context, rollbackId, restoredCount, plan.size());
 			userError = (restoredCount == 0)
@@ -286,6 +308,16 @@ imtassist::IAssistantAction::ExecutionStatus CAssistantDocumentActionComp::Apply
 		}
 
 		++restoredCount;
+	}
+
+	if ((transactionManagerPtr != nullptr) && !transactionManagerPtr->EndTransaction()){
+		transactionManagerPtr->CancelTransaction();
+		SendErrorMessage(0, QStringLiteral("Assistant rollback: the transaction could not be committed"), "AssistantDocumentActions");
+
+		FinishDocumentAction(context, rollbackId, 0, plan.size());
+		userError = QStringLiteral("The rollback failed; nothing was changed.");
+
+		return ES_FAILED;
 	}
 
 	FinishDocumentAction(context, rollbackId, restoredCount, plan.size());

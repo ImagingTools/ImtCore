@@ -35,6 +35,7 @@ private slots:
 	void testRollback_StaleAfterPreview();
 	void testRollback_RefusedForRemovalsAndUnrecordedWrites();
 	void testRollback_RefusedTwice();
+	void testRollback_StopsAtFailedWrite();
 };
 
 

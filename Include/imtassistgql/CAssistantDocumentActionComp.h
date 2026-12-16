@@ -5,6 +5,7 @@
 // ImtCore includes
 #include <imtdb/IDocumentActionJournal.h>
 #include <imtbase/IObjectCollection.h>
+#include <imtbase/ITransactionManager.h>
 #include <imtdb/ISqlDatabaseObjectDelegate.h>
 #include <imtassistgql/CGqlAssistantActionCompBase.h>
 
@@ -27,8 +28,13 @@ namespace imtassistgql
 	The checks before a rollback:
 	- the document action belongs to the organization of the request and to the user (or the user holds RollbackAnyPermission);
 	- every document is in the state the document action left it in (else it was changed later and the rollback is refused);
+	  the write of each document checks its revision again in its transaction (optimistic check), so a document changed
+	  between the check and the write is not overwritten: the rollback stops at the first document it cannot write;
 	- the user holds the configured edit permission (restore a revision) or remove permission (remove a created document)
 	  of the collection of every document; the collections are written directly, not through the GraphQL handlers.
+
+	Without a TransactionManager the documents written before a failure stay rolled back (the rollback is then a partial
+	document action); with one, the whole rollback is cancelled.
 
 	Writes of the domain logic of a delegate to other documents (for example the members of a group in the user
 	documents) are not recorded; rolling back the document lets the same domain logic adjust them again.
@@ -52,6 +58,7 @@ public:
 		I_ASSIGN_MULTI_0(m_delegatesCompPtr, "Delegates", "Document delegates of the collections: table and revisions", false);
 		I_ASSIGN_MULTI_0(m_editPermissionsAttrPtr, "EditPermissions", "Permission per collection needed to restore a former revision", false);
 		I_ASSIGN_MULTI_0(m_removePermissionsAttrPtr, "RemovePermissions", "Permission per collection needed to remove a document the document action created", false);
+		I_ASSIGN(m_transactionManagerCompPtr, "TransactionManager", "Optional: transaction over the database of the collections, so a rollback is written as a whole or not at all; it must disable the internal transactions of all Collections", false, "TransactionManager");
 		I_ASSIGN(m_rollbackAnyPermissionAttrPtr, "RollbackAnyPermission", "Permission needed to list and roll back the document actions of other users", true, "/Administration/Assistant/RollbackAny");
 	I_END_COMPONENT;
 
@@ -136,6 +143,7 @@ private:
 private:
 	I_ATTR(QByteArray, m_kindAttrPtr);
 	I_MULTIREF(imtbase::IObjectCollection, m_collectionsCompPtr);
+	I_REF(imtbase::ITransactionManager, m_transactionManagerCompPtr);
 	I_MULTIREF(imtdb::ISqlDatabaseObjectDelegate, m_delegatesCompPtr);
 	I_MULTIATTR(QByteArray, m_editPermissionsAttrPtr);
 	I_MULTIATTR(QByteArray, m_removePermissionsAttrPtr);

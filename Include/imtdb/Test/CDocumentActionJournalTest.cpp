@@ -417,6 +417,42 @@ void CDocumentActionJournalTest::UnrecordedWriteTest()
 }
 
 
+void CDocumentActionJournalTest::ExpectedRevisionTest()
+{
+	Fixture& fixture = *s_fixturePtr;
+
+	const QByteArray documentActionId = fixture.journal->BeginDocumentAction(s_tenantId, s_ownerId, "assistant", QString());
+	const std::unique_ptr<imtbase::COperationContext> contextPtr = fixture.CreateContext(documentActionId);
+	QVERIFY(fixture.Create(*contextPtr, "g1"));
+	QVERIFY(fixture.Update(*contextPtr, "g1"));
+	QCOMPARE(fixture.engine->CountRows(QStringLiteral("Groups")), 2);
+
+	// Another revision than expected: the change and the removal are refused in their transaction
+	contextPtr->SetExpectedRevision("g1", 1);
+	QVERIFY(!fixture.Update(*contextPtr, "g1"));
+	QVERIFY(!fixture.Remove(*contextPtr, "g1"));
+	QCOMPARE(fixture.engine->CountRows(QStringLiteral("Groups")), 2);
+	QCOMPARE(fixture.engine->CountRows(QStringLiteral("DocumentActionEntries")), 2);
+
+	// The expected revision: written
+	contextPtr->SetExpectedRevision("g1", 2);
+	QVERIFY(fixture.Update(*contextPtr, "g1"));
+	QCOMPARE(fixture.engine->CountRows(QStringLiteral("Groups")), 3);
+
+	// Other documents are not checked; a document without an active revision is refused
+	QVERIFY(fixture.Create(*contextPtr, "g2"));
+	QVERIFY(fixture.Update(*contextPtr, "g2"));
+	contextPtr->SetExpectedRevision("g1", 3);
+	QVERIFY(fixture.Remove(*contextPtr, "g1"));
+	QVERIFY(!fixture.Remove(*contextPtr, "g1"));
+
+	// -1: no check
+	contextPtr->SetExpectedRevision("g1", -1);
+	QCOMPARE(contextPtr->GetExpectedRevision("g1"), qint64(-1));
+	QVERIFY(fixture.Remove(*contextPtr, "g1"));
+}
+
+
 void CDocumentActionJournalTest::DocumentStateTest()
 {
 	Fixture& fixture = *s_fixturePtr;

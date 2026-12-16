@@ -7,7 +7,7 @@
             <Version Id="1023" Number="396033" Description="Qt Framework"/>
         </VersionInfos>
     </AcfHeader>
-    <Description>AI assistant of a server: configuration per tenant in the administration, knowledge of the product (KnowledgeDocuments), the public API from the SDL files (ApiSchemaPaths) with the policy AllowedQueries/AllowedMutations/ForbiddenCommands, plans of changes (checked for later changes of their objects through DocumentActionJournal and RollbackDelegates), the rollback of confirmed document actions (DocumentActionJournal with RollbackCollections/RollbackDelegates and their permissions) and the shared administration actions. Export: the GraphQL handlers AssistantController and ConfigurationController. Needs ConfigurationCollection, SecretProtector and RequestHandlers (the GraphQL handlers of the application). Call Init::InitAssistantServer().</Description>
+    <Description>AI assistant of a server: configuration per tenant in the administration, knowledge of the product (KnowledgeDocuments), the public API from the SDL files (ApiSchemaPaths) with the policy AllowedQueries/AllowedMutations/ForbiddenCommands, plans of changes (checked for later changes of their objects through DocumentActionJournal and RollbackDelegates), the rollback of confirmed document actions (DocumentActionJournal with RollbackCollections/RollbackDelegates and their permissions; optional RollbackTransactionManager over the RollbackCollections, so a rollback is written as a whole or not at all) and the shared administration actions. Export: the GraphQL handlers AssistantController and ConfigurationController. Needs ConfigurationCollection, SecretProtector and RequestHandlers (the GraphQL handlers of the application). Call Init::InitAssistantServer().</Description>
     <Keywords>Assistant AI Tenant Administration Server Knowledge API Agent</Keywords>
     <ElementsList>
         <Element Id="ActionRegistry" PackageId="ImtAssistPck" ComponentId="AssistantActionRegistry">
@@ -300,6 +300,9 @@
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="RequestHandlers" Type="Reference[]" ExportId="RequestHandlers">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TransactionManager" Type="Reference" ExportId="RollbackTransactionManager">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                 </AttributeInfoMap>

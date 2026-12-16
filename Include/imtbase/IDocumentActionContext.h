@@ -24,6 +24,13 @@ class IDocumentActionContext: virtual public istd::IChangeable
 {
 public:
 	virtual QByteArray GetDocumentActionId() const = 0;
+
+	/**
+		Revision the active document must still have when the operation changes or removes it, or -1 if the write does not
+		depend on it. A delegate that records the document checks it in the transaction of the write: with another revision,
+		or without an active document, the write fails (optimistic check).
+	*/
+	virtual qint64 GetExpectedRevision(const QByteArray& documentId) const = 0;
 };
 
 

@@ -8,8 +8,12 @@
 #
 # Also checks on every pull request that the resources contain all knowledge files.
 #
-# Needs the secret ANTHROPIC_API_KEY and, in the settings of the repository, "Allow GitHub Actions to create
-# and approve pull requests".
+# Needs the secret ANTHROPIC_API_KEY and the secret ASSISTANT_KNOWLEDGE_TOKEN: a fine-grained personal access token
+# or a GitHub App token with "Contents: write" and "Pull requests: write" on this repository. The knowledge branch is
+# pushed and its pull request created with it, because a push or pull request made with the GITHUB_TOKEN of a workflow
+# starts no other workflow: the checks of the pull request (check-resources, the builds) would never run.
+# Without the secret the workflow falls back to the GITHUB_TOKEN (then "Allow GitHub Actions to create and approve
+# pull requests" must be on, and the checks of the knowledge pull request have to be started by hand).
 
 name: Assistant knowledge
 
@@ -62,11 +66,12 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-      id-token: write
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          # The push of the knowledge branch uses this token (see above)
+          token: ${{ secrets.ASSISTANT_KNOWLEDGE_TOKEN || github.token }}
 
       - name: Read the merged pull request
         id: pr
@@ -108,7 +113,8 @@ jobs:
 
       - name: Create the pull request with the knowledge
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.ASSISTANT_KNOWLEDGE_TOKEN || github.token }}
+          HAS_KNOWLEDGE_TOKEN: ${{ secrets.ASSISTANT_KNOWLEDGE_TOKEN != '' }}
           BRANCH: ${{ steps.pr.outputs.branch }}
           PR_NUMBER: ${{ inputs.pr }}
         run: |
@@ -133,6 +139,10 @@ jobs:
           # New knowledge files must be compiled into the servers.
           python3 .github/assistant-knowledge/update_qrc.py
           jq -r '.qrcFiles[]' "$config" | xargs git add --
+
+          if [ "$HAS_KNOWLEDGE_TOKEN" != "true" ]; then
+            echo "::warning title=No ASSISTANT_KNOWLEDGE_TOKEN::The knowledge pull request is created with the GITHUB_TOKEN; its checks do not start by themselves."
+          fi
 
           git commit -q -m "Assistant knowledge: update for #$PR_NUMBER"
           git push -q origin "$BRANCH"

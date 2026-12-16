@@ -147,6 +147,14 @@ QString CDocumentActionJournalQueries::CreateDocumentEntryQuery(
 	QString revisionBefore;
 	QString revisionAfter;
 
+	// The optimistic check of a change or removal: the active document still has the revision the operation expects
+	QString condition;
+	const imtbase::IDocumentActionContext* documentActionContextPtr = dynamic_cast<const imtbase::IDocumentActionContext*>(operationContextPtr);
+	const qint64 expectedRevision = (documentActionContextPtr != nullptr) ? documentActionContextPtr->GetExpectedRevision(documentId) : -1;
+	if ((expectedRevision >= 0) && ((operation == imtdb::IDocumentActionJournal::EO_UPDATED) || (operation == imtdb::IDocumentActionJournal::EO_REMOVED))){
+		condition = QStringLiteral("%1 = %2").arg(activeRevision).arg(expectedRevision);
+	}
+
 	switch (operation){
 	case imtdb::IDocumentActionJournal::EO_CREATED:
 		// A new document starts with the revision 1
@@ -187,7 +195,8 @@ QString CDocumentActionJournalQueries::CreateDocumentEntryQuery(
 				documentId,
 				GetOperationId(operation),
 				revisionBefore,
-				revisionAfter);
+				revisionAfter,
+				condition);
 }
 
 
@@ -209,7 +218,8 @@ QString CDocumentActionJournalQueries::CreateUnrecordedEntryQuery(
 				QByteArray(),
 				GetOperationId(imtdb::IDocumentActionJournal::EO_UNRECORDED),
 				NULL_DATA_LITERAL,
-				NULL_DATA_LITERAL);
+				NULL_DATA_LITERAL,
+				QString());
 }
 
 
@@ -243,7 +253,8 @@ QString CDocumentActionJournalQueries::CreateEntryQuery(
 			const QByteArray& documentId,
 			const QByteArray& operationId,
 			const QString& revisionBefore,
-			const QString& revisionAfter)
+			const QString& revisionAfter,
+			const QString& condition)
 {
 	const QString documentActions = QuoteIdentifier(s_documentActionsTable);
 	const QString entries = QuoteIdentifier(s_entriesTable);
@@ -254,7 +265,7 @@ QString CDocumentActionJournalQueries::CreateEntryQuery(
 	*/
 	const QString query = QStringLiteral(
 				R"(INSERT INTO %1 ("Id", "DocumentActionId", "Position", "TableSchema", "TableName", "DocumentId", "Operation", "RevisionBefore", "RevisionAfter") )"
-				R"(SELECT %2, (SELECT %3."Id" FROM %3 WHERE %3."Id" = %4 AND %3."TenantId" = %11 AND %3."State" = 'Applying'), )"
+				R"(SELECT %2, (SELECT %3."Id" FROM %3 WHERE %3."Id" = %4 AND %3."TenantId" = %11 AND %3."State" = 'Applying'%12), )"
 				R"((SELECT COUNT(*) FROM %1 WHERE %1."DocumentActionId" = %4), %5, %6, %7, %8, %9, %10;)")
 				.arg(
 							/*1*/ entries,
@@ -267,7 +278,8 @@ QString CDocumentActionJournalQueries::CreateEntryQuery(
 							/*8*/ Text(operationId),
 							/*9*/ revisionBefore,
 							/*10*/ revisionAfter,
-							/*11*/ Text(tenantId));
+							/*11*/ Text(tenantId),
+							/*12*/ condition.isEmpty() ? QString() : QStringLiteral(" AND ") + condition);
 
 	return query;
 }

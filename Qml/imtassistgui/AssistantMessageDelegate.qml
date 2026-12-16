@@ -202,6 +202,12 @@ Item {
 			}
 		}
 
+		Component {
+			id: plainTextButtonDecoratorComp
+
+			ButtonDecorator {}
+		}
+
 		Flow {
 			id: optionsFlow
 			width: parent.width
@@ -213,6 +219,8 @@ Item {
 
 				Button {
 					objectName: "AssistantClarificationOption"
+					// The options are text of the model: the standard decorator shows them as plain text, whatever decorator the style sets
+					decorator: plainTextButtonDecoratorComp
 					text: modelData
 					enabled: messageDelegate.controller !== null && !messageDelegate.controller.busy
 

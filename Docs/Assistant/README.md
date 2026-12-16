@@ -356,8 +356,11 @@ ImtCore and in every product repository that copies it:
   next build compiles the texts in.
 - On every pull request, `update_qrc.py --check` verifies that the resources list all knowledge files and SDL
   files of the configured directories. After adding a file, run `python3 .github/assistant-knowledge/update_qrc.py`.
-- Set up once per repository: the secret `ANTHROPIC_API_KEY` and "Allow GitHub Actions to create and approve
-  pull requests".
+- Set up once per repository: the secrets `ANTHROPIC_API_KEY` and `ASSISTANT_KNOWLEDGE_TOKEN` (fine-grained
+  personal access token or GitHub App token with "Contents: write" and "Pull requests: write"). The knowledge
+  pull request is pushed and created with that token: one created with the `GITHUB_TOKEN` of a workflow starts
+  no other workflow, so its checks would never run. Without the secret the workflow falls back to the
+  `GITHUB_TOKEN` ("Allow GitHub Actions to create and approve pull requests" must then be on) and warns.
 
 For a product: copy the workflow, `update_qrc.py`, and write `config.json` (knowledge directory, extra
 documents, the `.qrc` files of its servers) and `prompt.md` (what the product is, which files matter).

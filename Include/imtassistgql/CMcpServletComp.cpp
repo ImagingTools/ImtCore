@@ -391,6 +391,11 @@ bool CMcpServletComp::HoldsPermission(const imtgql::IGqlContext& gqlContext) con
 		return false;
 	}
 
+	/*
+		The superuser of the server holds every permission, here as in the handlers. A personal or OAuth token (PAT) never
+		counts as superuser: the context creator restricts its user to the scopes of the token (RestrictUserPermissions),
+		which makes it an ordinary principal, so a token needs the permission in its scopes like any other.
+	*/
 	if (userInfoPtr->IsAdmin()){
 		return true;
 	}

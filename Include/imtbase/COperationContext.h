@@ -23,6 +23,7 @@ public:
 	void SetTenantId(const QByteArray& tenantId, TenantType tenantType = TT_ORGANIZATION);
 	void SetOperationDescription(const QString& operationDescription);
 	void SetDocumentActionId(const QByteArray& documentActionId);
+	void SetExpectedRevision(const QByteArray& documentId, qint64 revision);
 
 	// reimplemented (imtbase::IOperationContext)
 	virtual IdentifableObjectInfo GetOperationOwnerId() const override;
@@ -33,6 +34,7 @@ public:
 
 	// reimplemented (imtbase::IDocumentActionContext)
 	virtual QByteArray GetDocumentActionId() const override;
+	virtual qint64 GetExpectedRevision(const QByteArray& documentId) const override;
 
 private:
 	IdentifableObjectInfo m_operationOwnerId;
@@ -40,6 +42,7 @@ private:
 	TenantType m_tenantType;
 	QString m_operationDescription;
 	QByteArray m_documentActionId;
+	QMap<QByteArray, qint64> m_expectedRevisions;
 	imtbase::CObjectCollection m_changesCollection;
 };
 
