@@ -40,7 +40,8 @@ void CDatabaseAutomaticBackupComp::OnComponentCreated()
 
 	m_timer.setInterval(*m_checkIntervalAttrPtr);
 
-	if (!*m_backupOnStartAttrPtr){
+	iprm::TParamsPtr<imtapp::ISchedulerParams> schedulerParamPtr(m_backupSettingsCompPtr.GetPtr(), QByteArrayLiteral("SchedulerParams"));
+	if (!*m_backupOnStartAttrPtr || !schedulerParamPtr.IsValid() || schedulerParamPtr->GetInterval() <= 0){
 		m_timer.start();
 	}
 	else{
@@ -215,6 +216,11 @@ void CDatabaseAutomaticBackupComp::OnTimeout()
 		return;
 	}
 
+	const int interval = schedulerParamPtr->GetInterval();
+	if (interval <= 0){
+		return;
+	}
+
 	const QDateTime currentDateTime = QDateTime::currentDateTime();
 	QDateTime startTime = schedulerParamPtr->GetStartTime();
 	if(currentDateTime.daysTo(startTime) <= 0){
@@ -257,7 +263,6 @@ void CDatabaseAutomaticBackupComp::OnTimeout()
 	const bool validLastBackupDate = m_lastBackupDateTime.isValid();
 	bool shouldBackup = !validLastBackupDate;
 	if (validLastBackupDate){
-		const int interval = schedulerParamPtr->GetInterval();
 		const int secs = imtbase::narrow_cast<int>(m_lastBackupDateTime.secsTo(currentDateTime));
 		shouldBackup = bool(secs >= interval);
 	}

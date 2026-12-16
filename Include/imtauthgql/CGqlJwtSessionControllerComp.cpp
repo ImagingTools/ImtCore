@@ -9,6 +9,7 @@
 #include <imtgql/imtgql.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Sessions.h>
 #include <imtauth/ITenantInfo.h>
+#include <imtauth/imtauth.h>
 #include <imtauth/IUserInfo.h>
 #include <imtauth/SecurityAudit.h>
 #include <imtbase/imtbase.h>
@@ -103,6 +104,7 @@ imtauth::ISessionAuthorizationProvider::SessionAuthorization CGqlJwtSessionContr
 	retVal.userId = claims.userId;
 	retVal.tenantId = claims.tenantId;
 	retVal.sessionExpiresAt = sessionPtr->GetExpirationDate();
+	bool delegatedOnly = false;
 	if (!claims.tenantId.isEmpty()){
 		if (!m_tenantManagerCompPtr.IsValid()){
 			return {SAS_UNCHECKED, RR_NONE, QStringLiteral("The organization manager is not configured.")};
@@ -116,9 +118,18 @@ imtauth::ISessionAuthorizationProvider::SessionAuthorization CGqlJwtSessionContr
 			return {SAS_REFUSED, RR_FORBIDDEN, QStringLiteral("The organization of the session does not exist.")};
 		}
 
+		if (!tenantPtr->IsActive()){
+			return {SAS_REFUSED, RR_FORBIDDEN, QStringLiteral("The organization of the session is inactive.")};
+		}
+
 		retVal.tenantOwnerId = tenantPtr->GetOwnerId();
 		retVal.tenantCreatorId = tenantPtr->GetCreatorId();
 		retVal.tenantPermissions = tenantPtr->GetTenantPermissions();
+		delegatedOnly = !imtauth::IsOrganizationMember(claims.tenantId, retVal.tenantOwnerId, retVal.tenantCreatorId, claims.userId,
+					m_membershipManagerCompPtr.GetPtr(), &retVal.organizationPermissions, &isRead);
+		if (!isRead || (delegatedOnly && !m_membershipManagerCompPtr.IsValid())){
+			return {SAS_UNCHECKED, RR_NONE, QStringLiteral("The organization membership could not be read.")};
+		}
 	}
 
 	const TenantUserSources sources{
@@ -129,7 +140,7 @@ imtauth::ISessionAuthorizationProvider::SessionAuthorization CGqlJwtSessionContr
 		m_delegatedAccessCompPtr.GetPtr()
 	};
 	istd::IChangeableUniquePtr userPtr;
-	switch (ComputeTenantUser(sources, claims.userId, claims.tenantId, productId, userPtr, message)){
+	switch (ComputeTenantUser(sources, claims.userId, claims.tenantId, productId, userPtr, message, delegatedOnly)){
 	case imtservergql::CAuthorizationSnapshot::RS_READ:
 		break;
 	case imtservergql::CAuthorizationSnapshot::RS_ABSENT:
@@ -220,6 +231,8 @@ sdl::V1_0::imtauth::CGetSessionAuthorizationPayload CGqlJwtSessionControllerComp
 	}
 	response.tenantPermissions.Emplace();
 	response.tenantPermissions->FromList(authorization.tenantPermissions);
+	response.organizationPermissions.Emplace();
+	response.organizationPermissions->FromList(authorization.organizationPermissions);
 	return response;
 }
 

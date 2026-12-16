@@ -34,8 +34,6 @@ QNetworkReply* CRequestSender::DoSyncGet(const QNetworkRequest& request, int tim
 	if (replyPtr != nullptr){
 		QObject::connect(replyPtr, &QNetworkReply::finished, &networkOperation.connectionLoop, &QEventLoop::quit);
 
-		replyPtr->ignoreSslErrors();
-
 		networkOperation.connectionLoop.exec(QEventLoop::ExcludeUserInputEvents);
 
 		if (replyPtr->isRunning()){
@@ -77,8 +75,6 @@ QNetworkReply* CRequestSender::DoSyncPost(const QNetworkRequest& request, const 
 	QNetworkReply* replyPtr = s_networkManagerPtr->post(request, data);
 	if (replyPtr != nullptr){
 		QObject::connect(replyPtr, &QNetworkReply::finished, &networkOperation.connectionLoop, &QEventLoop::quit);
-
-		replyPtr->ignoreSslErrors();
 
 		networkOperation.connectionLoop.exec(QEventLoop::ExcludeUserInputEvents);
 

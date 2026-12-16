@@ -584,6 +584,7 @@
         <Component ExportedId="TenantInvitationManager" ComponentId="TenantMembershipManager/TenantInvitationManager"/>
         <Component ExportedId="TenantManager" ComponentId="TenantManager/TenantManager"/>
         <Component ExportedId="TenantMembershipManager" ComponentId="TenantMembershipManager/TenantMembershipManager"/>
+        <Component ExportedId="OrganizationsPermissionsProvider" ComponentId="TenantMembershipManager/OrganizationsPermissionsProvider"/>
         <Component ExportedId="ConnectionCodesNotificationPublisher" ComponentId="TenantConnectionManager/ConnectionCodesNotificationPublisher"/>
         <Component ExportedId="TenantNotificationPublisher" ComponentId="TenantManager/TenantNotificationPublisher"/>
         <Component ExportedId="PartyRoleCatalog" ComponentId="TenantContractManager/PartyRoleCatalog"/>

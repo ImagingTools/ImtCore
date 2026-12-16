@@ -225,7 +225,7 @@ GqlRequest {
 		}
 		else if (state === "Forbidden"){
 			// Not refreshed: the authorization signs out. No modal, the request ends failed
-			root.finished(-1);
+			root.onAuthorizationLost();
 		}
 		else if (state === "Unauthorized"){
 			// Not ended here: AuthorizationController sends it again after the refresh or calls onAuthorizationLost()

@@ -10,8 +10,11 @@ Dialog {
 	id: passwordRecoveryDialog;
 
 	property string permissionPath: ""
-	width: Math.max(Style.sizeHintL, Math.min(ModalDialogManager.activeView.width - 100, Style.sizeHintXXL));
-	height: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.height - 100, Style.sizeHintL));
+	readonly property real availableWidth: ModalDialogManager.activeView ? ModalDialogManager.activeView.width : Style.sizeHintL
+	readonly property real availableHeight: ModalDialogManager.activeView ? ModalDialogManager.activeView.height : Style.sizeHintM
+	// Keep the desktop proportions, but never let the modal extend past the viewport.
+	width: Math.max(0, Math.min(availableWidth - 2 * Style.marginS, Math.max(Style.sizeHintL, Math.min(availableWidth - 100, Style.sizeHintXXL))));
+	height: Math.max(0, Math.min(availableHeight - 2 * Style.marginS, Math.max(Style.sizeHintM, Math.min(availableHeight - 100, Style.sizeHintL))));
 
 	title: qsTr("Password Recovery");
 	canMove: false;

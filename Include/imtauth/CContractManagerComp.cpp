@@ -310,21 +310,22 @@ IContractPartyPrivateInfoUniquePtr CContractManagerComp::GetPrivateInfo(const QB
 ContractEventInfoList CContractManagerComp::GetEvents(const QByteArray& contractId, const QByteArray& tenantId, bool* isReadPtr) const
 {
 	ContractEventInfoList retVal;
-	bool isRead = true;
-	for (const QByteArray& id : CollectionSelection::SelectIds(*m_eventCollectionCompPtr, CollectionSelection::ColumnEquals("ContractId", contractId), QByteArrayList(), &isRead)){
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		const IContractEventInfo* storedEventPtr = m_eventCollectionCompPtr->GetObjectData(id, dataPtr) ? dynamic_cast<const IContractEventInfo*>(dataPtr.GetPtr()) : nullptr;
+	const bool isRead = CollectionSelection::ReadObjects(
+				*m_eventCollectionCompPtr,
+				CollectionSelection::ColumnEquals("ContractId", contractId),
+				[this, &contractId, &tenantId, &retVal](const QByteArray&, const imtbase::IObjectCollection::DataPtr& dataPtr){
+		const auto* storedEventPtr = dynamic_cast<const IContractEventInfo*>(dataPtr.GetPtr());
 		IContractEventInfoUniquePtr eventPtr = m_eventFactoryCompPtr.CreateInstance();
 		if (storedEventPtr == nullptr || !eventPtr.IsValid() || !eventPtr->CopyFrom(*storedEventPtr)){
-			isRead = false;
-
-			continue;
+			return false;
 		}
 
 		if (eventPtr->GetContractId() == contractId && (!eventPtr->IsPrivate() || eventPtr->GetTenantId() == tenantId || eventPtr->GetPeerTenantId() == tenantId)){
 			retVal.append(IContractEventInfoSharedPtr::CreateFromUnique(std::move(eventPtr)));
 		}
-	}
+
+		return true;
+	});
 
 	std::sort(retVal.begin(), retVal.end(), [](const IContractEventInfoSharedPtr& first, const IContractEventInfoSharedPtr& second){
 		return first->GetTime() < second->GetTime();
@@ -416,23 +417,22 @@ IContractMemberAcceptanceUniquePtr CContractManagerComp::GetMemberAcceptance(con
 ContractMemberAcceptanceList CContractManagerComp::GetMemberAcceptances(const QByteArray& contractId, bool* isReadPtr) const
 {
 	ContractMemberAcceptanceList retVal;
-	bool isRead = true;
-	for (const QByteArray& id : CollectionSelection::SelectIds(*m_acceptanceCollectionCompPtr, CollectionSelection::ColumnEquals("ContractId", contractId), QByteArrayList(), &isRead)){
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		const IContractMemberAcceptance* storedPtr = m_acceptanceCollectionCompPtr->GetObjectData(id, dataPtr)
-					? dynamic_cast<const IContractMemberAcceptance*>(dataPtr.GetPtr())
-					: nullptr;
+	const bool isRead = CollectionSelection::ReadObjects(
+				*m_acceptanceCollectionCompPtr,
+				CollectionSelection::ColumnEquals("ContractId", contractId),
+				[this, &contractId, &retVal](const QByteArray&, const imtbase::IObjectCollection::DataPtr& dataPtr){
+		const auto* storedPtr = dynamic_cast<const IContractMemberAcceptance*>(dataPtr.GetPtr());
 		IContractMemberAcceptanceUniquePtr acceptancePtr = m_acceptanceFactoryCompPtr.CreateInstance();
 		if (storedPtr == nullptr || !acceptancePtr.IsValid() || !acceptancePtr->CopyFrom(*storedPtr)){
-			isRead = false;
-
-			continue;
+			return false;
 		}
 
 		if (acceptancePtr->GetContractId() == contractId){
 			retVal.append(IContractMemberAcceptanceSharedPtr::CreateFromUnique(std::move(acceptancePtr)));
 		}
-	}
+
+		return true;
+	});
 
 	if (isReadPtr != nullptr){
 		*isReadPtr = isRead;
@@ -3170,6 +3170,7 @@ bool CContractManagerComp::ReadContractMembers(const IContractInfo& contract, co
 
 	bool isRead = false;
 	const auto membershipIds = m_membershipManagerCompPtr->GetMembershipsByTenant(contract.GetInitiatorTenantId(), &isRead);
+	QHash<QByteArray, IUserGroupInfo::GroupIds> parentGroupsCache;
 	for (const QByteArray& membershipId : membershipIds){
 		ITenantMembershipUniquePtr membershipPtr = m_membershipManagerCompPtr->GetMembership(membershipId);
 		if (!membershipPtr.IsValid()){
@@ -3183,7 +3184,7 @@ bool CContractManagerComp::ReadContractMembers(const IContractInfo& contract, co
 		}
 
 		QSet<QByteArray> userGroupIds;
-		isRead = ReadUserGroupIds(*m_userCollectionCompPtr, *m_groupCollectionCompPtr, membershipPtr->GetUserId(), userGroupIds) && isRead;
+		isRead = ReadUserGroupIds(*m_userCollectionCompPtr, *m_groupCollectionCompPtr, membershipPtr->GetUserId(), userGroupIds, &parentGroupsCache) && isRead;
 
 		ContractMember member;
 		for (const QByteArray& groupId : std::as_const(boundGroupIds)){

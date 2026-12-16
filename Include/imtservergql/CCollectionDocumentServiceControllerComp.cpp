@@ -930,6 +930,11 @@ void CCollectionDocumentServiceControllerComp::CreateUserActionLog(
 		if (userInfoPtr != nullptr){
 			userInfo.id = userInfoPtr->GetObjectUuid();
 			userInfo.name = userInfoPtr->GetName();
+			if (gqlContextPtr->GetPrincipalKind() == imtgql::IGqlContext::PK_USER){
+				imtbase::TenantType tenantType = imtbase::TT_ORGANIZATION;
+				const QByteArray tenantId = imtgql::GetDataTenantId(*gqlContextPtr, tenantType);
+				userInfo.scope = imtauth::IUserRecentAction::MakeScope(gqlContextPtr->GetProductId(), tenantType, tenantId);
+			}
 		}
 	}
 

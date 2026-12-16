@@ -520,6 +520,12 @@ QtObject {
 		return __internal.openedDocuments[index].name
 	}
 
+	function documentHasPendingUpdates(documentId){
+		let index = getDocumentIndexByDocumentId(documentId)
+		let decorator = index >= 0 ? __internal.openedDocuments[index].documentDecorator : null
+		return decorator ? decorator.hasPendingDocumentUpdates() : false
+	}
+
 	function documentIsDirty(documentId){
 		let index = getDocumentIndexByDocumentId(documentId)
 		if (index < 0){

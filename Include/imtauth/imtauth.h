@@ -4,6 +4,7 @@
 
 // Qt includes
 #include <QtCore/QDateTime>
+#include <QtCore/QHash>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QSet>
@@ -50,13 +51,15 @@ inline QString GetUserName(const imtbase::IObjectCollection& userCollection, con
 
 /**
 	The groups of the user with their parent groups: a member of a group is a member of its parent groups too.
+	\param parentGroupsCachePtr Optional cache of successful group reads, scoped to a single operation.
 	\return False when the user or one of the groups could not be read; the groups read are given.
 */
 inline bool ReadUserGroupIds(
 			const imtbase::IObjectCollection& userCollection,
 			const imtbase::IObjectCollection& groupCollection,
 			const QByteArray& userId,
-			QSet<QByteArray>& groupIds)
+			QSet<QByteArray>& groupIds,
+			QHash<QByteArray, IUserGroupInfo::GroupIds>* parentGroupsCachePtr = nullptr)
 {
 	imtbase::IObjectCollection::DataPtr userDataPtr;
 	const IUserInfo* userInfoPtr = nullptr;
@@ -78,6 +81,15 @@ inline bool ReadUserGroupIds(
 
 		groupIds.insert(groupId);
 
+		if (parentGroupsCachePtr != nullptr){
+			const auto cached = parentGroupsCachePtr->constFind(groupId);
+			if (cached != parentGroupsCachePtr->constEnd()){
+				pendingGroupIds.append(cached.value());
+
+				continue;
+			}
+		}
+
 		imtbase::IObjectCollection::DataPtr groupDataPtr;
 		const IUserGroupInfo* groupInfoPtr = nullptr;
 		if (groupCollection.GetObjectData(groupId, groupDataPtr)){
@@ -90,7 +102,11 @@ inline bool ReadUserGroupIds(
 			continue;
 		}
 
-		pendingGroupIds.append(groupInfoPtr->GetParentGroups());
+		const IUserGroupInfo::GroupIds parentGroupIds = groupInfoPtr->GetParentGroups();
+		if (parentGroupsCachePtr != nullptr){
+			parentGroupsCachePtr->insert(groupId, parentGroupIds);
+		}
+		pendingGroupIds.append(parentGroupIds);
 	}
 
 	return isRead;

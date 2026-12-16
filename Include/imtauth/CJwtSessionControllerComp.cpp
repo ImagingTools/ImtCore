@@ -7,6 +7,7 @@
 #include <QtCore/QJsonObject>
 #include <QtCore/QCryptographicHash>
 #include <QtCore/QFileInfo>
+#include <QtCore/QMessageAuthenticationCode>
 #include <QtCore/QMutexLocker>
 
 // ACF includes
@@ -77,11 +78,22 @@ imtauth::IJwtSessionController::JwtState CJwtSessionControllerComp::ValidateJwt(
 	QByteArray payloadBase64 = parts[1];
 	QByteArray signatureBase64 = parts[2];
 
-	// Check signature
-	QByteArray expectedSignature = CreateSignature(headerBase64, payloadBase64);
+	// The configured signer is always HS256; the untrusted header cannot choose another algorithm.
+	if (JsonObjectFromBase64(headerBase64).value(QStringLiteral("alg")).toString() != QStringLiteral("HS256")){
+		return imtauth::IJwtSessionController::JS_INVALID;
+	}
 
-	// Without a key there is no valid signature, not even an empty one
-	if (expectedSignature.isEmpty() || signatureBase64 != expectedSignature){
+	const QByteArray expectedSignature = CreateSignature(headerBase64, payloadBase64);
+	if (expectedSignature.isEmpty() || signatureBase64.size() != expectedSignature.size()){
+		return imtauth::IJwtSessionController::JS_INVALID;
+	}
+
+	// Do not return early according to the first differing byte.
+	unsigned char difference = 0;
+	for (qsizetype i = 0; i < expectedSignature.size(); ++i){
+		difference |= static_cast<unsigned char>(signatureBase64.at(i) ^ expectedSignature.at(i));
+	}
+	if (difference != 0){
 		SendWarningMessage(0, "JWT rejected: signature mismatch (forged/tampered token or secret-key rotation)", "CJwtSessionControllerComp");
 		return imtauth::IJwtSessionController::JS_INVALID;
 	}
@@ -145,9 +157,7 @@ bool CJwtSessionControllerComp::RefreshToken(
 
 	QByteArray sessionId = GetSessionIdByRefreshToken(refreshToken);
 	if (sessionId.isEmpty()){
-		if (ReplayRotatedToken(refreshToken, userSession)){
-			return true;
-		}
+		HandleRotatedTokenReuse(refreshToken, userSession.productId);
 
 		SendWarningMessage(0, "Refresh rejected: no session found for the given refresh token (unknown, already rotated, or already used once)",
 								"CJwtSessionControllerComp");
@@ -419,8 +429,8 @@ QByteArray CJwtSessionControllerComp::CreateSignature(
 		return QByteArray();
 	}
 
-	return QCryptographicHash::hash(headerBase64 + "." + payloadBase64 + key.toUtf8(),
-							 QCryptographicHash::Sha256).toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals);
+	return QMessageAuthenticationCode::hash(headerBase64 + '.' + payloadBase64, key.toUtf8(), QCryptographicHash::Sha256)
+				.toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals);
 }
 
 
@@ -455,46 +465,35 @@ QByteArray CJwtSessionControllerComp::GenerateJwt(const QByteArray& sessionId, c
 }
 
 
-bool CJwtSessionControllerComp::ReplayRotatedToken(const QByteArray& refreshToken, UserSession& userSession) const
+void CJwtSessionControllerComp::HandleRotatedTokenReuse(const QByteArray& refreshToken, const QByteArray& productId) const
 {
 	const auto found = m_rotatedTokens.constFind(GetTokenHash(refreshToken));
 	if (found == m_rotatedTokens.cend()){
-		return false;
+		return;
 	}
 
 	const RotatedToken rotated = *found;
 	ISessionSharedPtr sessionInfoPtr = GetSession(rotated.sessionId);
-	if (!sessionInfoPtr.IsValid() || sessionInfoPtr->GetProductId() != userSession.productId
+	if (!sessionInfoPtr.IsValid() || sessionInfoPtr->GetProductId() != productId
 				|| QDateTime::currentDateTimeUtc() >= sessionInfoPtr->GetExpirationDate()){
-		return false;
+		return;
 	}
 
-	// Its successor was not used: the same tokens again, nothing is rotated
-	const QByteArray currentRefreshToken = sessionInfoPtr->GetToken();
-	if (GetTokenHash(currentRefreshToken) == rotated.successorHash){
-		const QByteArray jwt = GenerateJwt(rotated.sessionId, sessionInfoPtr->GetUserId(), sessionInfoPtr->GetTenantId(), sessionInfoPtr->GetProductId());
-		if (jwt.isEmpty()){
-			return false;
-		}
-
-		userSession.accessToken = jwt;
-		userSession.refreshToken = currentRefreshToken;
-		userSession.userId = sessionInfoPtr->GetUserId();
-		userSession.tenantId = sessionInfoPtr->GetTenantId();
-
-		return true;
+	// Never issue credentials from a consumed refresh token. A retry or a second tab
+	// can still hold the previous token, so leave a current successor intact.
+	if (GetTokenHash(sessionInfoPtr->GetToken()) == rotated.successorHash){
+		return;
 	}
-
 	const qint64 leewayMs = qint64(m_reuseLeewayAttrPtr.IsValid() ? *m_reuseLeewayAttrPtr : 30) * 1000;
 	if (QDateTime::currentMSecsSinceEpoch() - rotated.rotatedAtMs <= leewayMs){
 		// Clients of one session refreshing at once: the later one takes the stored token, nothing is closed
-		return false;
+		return;
 	}
 
 	// Replaced, and its successor replaced too: somebody holds a copy of it. The session is closed for everybody holding it
 	if (!RemoveSession(rotated.sessionId)){
 		SendErrorMessage(0, QStringLiteral("Refresh token reuse: session removal failed; retaining rotation history"), "CJwtSessionControllerComp");
-		return false;
+		return;
 	}
 	SendWarningMessage(0, QStringLiteral("Refresh token reuse: session removed"), "CJwtSessionControllerComp");
 	ReportSessionEnded(*sessionInfoPtr, SessionEndReasons::s_refreshTokenReuse);
@@ -502,8 +501,6 @@ bool CJwtSessionControllerComp::ReplayRotatedToken(const QByteArray& refreshToke
 		iter = (iter->sessionId == rotated.sessionId) ? m_rotatedTokens.erase(iter) : std::next(iter);
 	}
 	m_rotatedSessionEnds.remove(rotated.sessionId);
-
-	return false;
 }
 
 

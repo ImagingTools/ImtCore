@@ -6,6 +6,7 @@
 // ImtCore includes
 #include <imtauth/IUserInfo.h>
 #include <imtauthgql/imtauthgql.h>
+#include <imtservergql/imtservergql.h>
 #include <imtgql/IGqlContext.h>
 
 
@@ -133,7 +134,9 @@ bool CPersonalAccessTokenControllerComp::AreRequestedScopesAllowed(
 	// is tenant-adapted (same adaptation as GetProfile and
 	// OnGetUserPermissions), so only scopes the caller actually possesses in
 	// the current tenant context can be granted.
-	const imtauth::IUserInfo::FeatureIds callerPermissions = GetEffectiveUserPermissions(
+	const imtauth::IUserInfo::FeatureIds callerPermissions = !gqlContextPtr->GetTenantId().isEmpty() && productId == gqlContextPtr->GetProductId()
+				? imtservergql::GetUserPermissions(*gqlContextPtr)
+				: GetEffectiveUserPermissions(
 				gqlContextPtr->GetUserId(),
 				*callerInfoPtr,
 				gqlContextPtr->GetTenantId(),

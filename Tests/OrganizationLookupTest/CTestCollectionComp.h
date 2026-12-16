@@ -78,6 +78,7 @@ public:
 	*/
 	void SetSelectionFailing(bool isFailing);
 	void SetLoadFailingIds(const QSet<QByteArray>& objectIds);
+	void SetWrongTypeIds(const QSet<QByteArray>& objectIds);
 	void SetRemovalFailing(bool isFailing);
 	void SetStoreFailing(bool isFailing);
 
@@ -124,6 +125,7 @@ private:
 	mutable QStringList m_requestedFilterValues;
 	bool m_isSelectionFailing = false;
 	QSet<QByteArray> m_loadFailingIds;
+	QSet<QByteArray> m_wrongTypeIds;
 	bool m_isRemovalFailing = false;
 	bool m_isStoreFailing = false;
 	mutable std::function<void()> m_afterLoadHook;

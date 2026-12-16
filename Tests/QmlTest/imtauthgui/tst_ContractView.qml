@@ -438,6 +438,32 @@ TestCase {
 		}
 	}
 
+	function test_accountMenuDoesNotSwitchWithUnsavedDocument(){
+		let panel = Qt.createQmlObject('import imtauthgui 1.0; UserPanel {}', testCase)
+		let service = {
+			"getOpenedDocumentIds": function(){ return ["draft"] },
+			"documentIsDirty": function(id){ return id === "draft" }
+		}
+		verify(MainDocumentService.registerDocumentService("test-account-menu-switch", service))
+		try {
+			let attemptedSwitch = false
+			let probe = function(request){ attemptedSwitch = true; verify(request.blocked) }
+			AuthorizationController.checkImplicitTenantSwitch.connect(probe)
+			try {
+				let switchInProgress = AuthorizationController.__tenantSwitchInProgress
+				panel.switchOrganization("test-other-organization")
+				verify(attemptedSwitch)
+				compare(AuthorizationController.__tenantSwitchInProgress, switchInProgress)
+				verify(MainDocumentService.hasUnsavedDocuments(service))
+			} finally {
+				AuthorizationController.checkImplicitTenantSwitch.disconnect(probe)
+			}
+		} finally {
+			MainDocumentService.unregisterDocumentService(service)
+			panel.destroy()
+		}
+	}
+
 	// A member without the right to see the contracts reads the terms and answers them for itself
 	function test_aMemberAnswersTheTerms(){
 		let client = createTemporaryObject(contractsClientComp, testCase)

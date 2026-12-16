@@ -1,3 +1,5 @@
+const { breakLines } = require('./TextLayout');
+
 // StyledText parser and line layout ported from JQML v4 richtext.js. RichText uses TextDocument instead.
 // The rich text of a Text item: RichText (the HTML of Qt's QTextDocument) and StyledText (the small tag set of Qt Quick). The text is
 // parsed into blocks of inline runs, the blocks are laid out in lines (wrapping across the runs of different fonts), and the result
@@ -724,7 +726,7 @@ function layoutRichText(doc, options) {
 			const unbreakable = run.style.nowrap || run.style.pre;
 			const atoms = unbreakable ? [{ text: run.text, space: false }] : splitAtoms(run.text);
 			for (const atom of atoms) {
-				const width = textWidth(info, atom.text);
+				const width = info.advance(atom.text);
 				if (atom.space) {
 					if (line.items.length === 0) continue;
 					addItem(line, run, info, lineInfo, atom.text, width, true);
@@ -735,21 +737,14 @@ function layoutRichText(doc, options) {
 					line = newLine(block, false);
 				}
 				if (room !== Infinity && width > room + 0.001 && options.wrap === 'anywhere' && !unbreakable) {
-					let rest = Array.from(atom.text);
-					while (rest.length > 0) {
-						let count = 0;
-						let used = 0;
-						while (count < rest.length && (count === 0 || line.width + used + info.advance(rest[count]) <= room + 0.001)) {
-							used += info.advance(rest[count]);
-							count++;
-						}
-						addItem(line, run, info, lineInfo, rest.slice(0, count).join(''), used, false);
-						rest = rest.slice(count);
-						if (rest.length > 0) {
-							finishLine();
-							line = newLine(block, false);
-						}
+					const pieces = [];
+					const last = breakLines(atom.text, room, info.font, pieces);
+					for (const piece of pieces) {
+						addItem(line, run, info, lineInfo, piece, info.advance(piece), false);
+						finishLine();
+						line = newLine(block, false);
 					}
+					addItem(line, run, info, lineInfo, last, info.advance(last), false);
 					continue;
 				}
 				addItem(line, run, info, lineInfo, atom.text, width, false);
@@ -784,12 +779,6 @@ function layoutRichText(doc, options) {
 		line.items.push({ text, style: run.style, info, width, space, x: 0 });
 		line.width += width;
 	}
-}
-
-function textWidth(info, text) {
-	let width = 0;
-	for (const ch of text) width += info.advance(ch);
-	return width;
 }
 
 // The words and the spaces of a text (a no-break space is a letter of a word).

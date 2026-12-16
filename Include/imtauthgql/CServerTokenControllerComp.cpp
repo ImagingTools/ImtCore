@@ -855,10 +855,18 @@ void CServerTokenControllerComp::BuildTokenTree(imtlic::CProductInfo& tree) cons
 	tree.SetProductId(GetOwnProductId());
 
 	// A product takes only an identifiable feature at its root
-	auto addFeature = [&tree](const QByteArray& featureId, const imtlic::IFeatureInfo& sourceInfo){
+	auto addFeature = [this, &tree](const QByteArray& featureId, const imtlic::IFeatureInfo& sourceInfo){
 		imtlic::CIdentifiableFeatureInfo featureInfo;
 		if (featureInfo.imtlic::CFeatureInfo::CopyFrom(sourceInfo)){
 			featureInfo.SetObjectUuid(featureId);
+			// The configured provider supplements matching roots only. These scopes bound a
+			// server token; they do not grant the caller a product or organization role.
+			if (m_organizationPermissionsCompPtr.IsValid()){
+				const auto scopeRootPtr = m_organizationPermissionsCompPtr->GetFeatureInfo(featureInfo.GetFeatureId());
+				if (scopeRootPtr.IsValid()){
+					imtlic::MergeSubFeatures(*scopeRootPtr, featureInfo);
+				}
+			}
 			tree.AddFeature(featureId, featureInfo);
 		}
 	};

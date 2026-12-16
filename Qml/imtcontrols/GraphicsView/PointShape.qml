@@ -5,11 +5,11 @@ import com.imtcore.imtqml 1.0
 import imtcontrols 1.0
 
 
-// A point (Point2dShape of imt2d): a circle of a fixed size on the screen at a logical position
-BoundingBox {
+// A point (Point2dShape of imt2d) as iview::CPinShape: the pin ticker is touched and moves the point; the point is
+// also drawn as a circle of a fixed size on the screen in the colors of the model
+PinShape {
 	id: pointShape
 
-	property var center: Qt.point(0,0);
 	property real pointRadius: DesignScheme.shapePointSize;
 	property string color: Style.borderColor;
 	property string borderColor: color;
@@ -20,6 +20,7 @@ BoundingBox {
 	function draw(ctx, transformMatrixArg){
 		let centerScreen = getScreenPosition(pointShape.center)
 
+		ctx.save()
 		ctx.beginPath()
 		ctx.arc(centerScreen.x, centerScreen.y, pointShape.pointRadius, 0, 2 * Math.PI, true)
 		ctx.closePath()
@@ -32,38 +33,8 @@ BoundingBox {
 		ctx.lineWidth = pointShape.borderWidth
 		ctx.globalAlpha = pointShape.penAlpha
 		ctx.stroke()
+		ctx.restore()
 
-		ctx.globalAlpha = 1
-	}
-
-	function isInside(xArg, yArg){
-		let centerScreen = getScreenPosition(pointShape.center)
-		let distance = AnalyticGeometry.distanceBetweenPoints2d(centerScreen, Qt.point(xArg, yArg))
-
-		return distance <= pointShape.pointRadius + Style.marginS
-	}
-
-	function getBoundingBoxPoints(){
-		let pointsObj = ({});
-
-		pointsObj.topLeftPoint = Qt.point(pointShape.center.x, pointShape.center.y)
-		pointsObj.topRightPoint = Qt.point(pointShape.center.x, pointShape.center.y)
-		pointsObj.bottomLeftPoint = Qt.point(pointShape.center.x, pointShape.center.y)
-		pointsObj.bottomRightPoint = Qt.point(pointShape.center.x, pointShape.center.y)
-
-		return pointsObj;
-	}
-
-	function getBoundingBoxWidth(pointsBB){
-		return 0
-	}
-
-	function getBoundingBoxHeight(pointsBB){
-		return 0
-	}
-
-	function setCoordinateShift(deltaX, deltaY){
-		let centerScreen = getScreenPosition(pointShape.center)
-		pointShape.center = getLogPosition(Qt.point(centerScreen.x + deltaX, centerScreen.y + deltaY))
+		drawPin(ctx)
 	}
 }

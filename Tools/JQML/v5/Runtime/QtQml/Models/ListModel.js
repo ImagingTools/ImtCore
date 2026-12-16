@@ -1,3 +1,4 @@
+const { insertRange, moveRange } = require('../../Core/arrayRange')
 const engine = require('../../Core/engine')
 const { QtObject } = require('../../Core/QtObject')
 const { defineType } = require('../../Core/type')
@@ -16,14 +17,6 @@ const missing = (value) => value === undefined || value === null
 
 // Without dynamicRoles a role is created by the first value seen for it and every element has it,
 // an undefined/null member creates no role (QQmlListModel, ListModel::setOrCreateProperty)
-// array.splice(index, 0, ...items) without passing the items as arguments: past about 100000 of them the call stack
-// overflows (RangeError)
-function spliceIn(array, index, items){
-    let tail = array.splice(index)
-    for(let i = 0; i < items.length; i++) array.push(items[i])
-    for(let i = 0; i < tail.length; i++) array.push(tail[i])
-}
-
 class ListModel extends QtObject {
     constructor(parent = null){
         super(parent)
@@ -58,7 +51,10 @@ class ListModel extends QtObject {
     }
 
     $newRow(value){
-        if(this.$v[ListModel.DYNAMICROLES]) return Object.assign({}, value)
+        if(this.$v[ListModel.DYNAMICROLES]){
+            this.$rememberRoles(value)
+            return Object.assign({}, value)
+        }
         let row = {}
         for(let key in value){
             let v = value[key]
@@ -74,6 +70,11 @@ class ListModel extends QtObject {
         return row
     }
 
+    // Dynamic roles keep their per-row values and types, but still have model-wide names for item-model adaptors.
+    $rememberRoles(value){
+        for(let key of Object.keys(value || {})) if(!this.$roles.has(key)) this.$roles.set(key, undefined)
+    }
+
     // the object of an element is live: a binding reading one of its roles follows that role, and writing a role
     // goes through the model (QQmlListModel::get, ModelObject)
     get(index){
@@ -86,8 +87,10 @@ class ListModel extends QtObject {
 
     // roles: the roles a 'change' touched (dataChanged), all of them when not given
     // a 'move' gives to: the index the moved rows start at afterwards (QAbstractItemModel::rowsMoved)
+    // with blocked signals (QObject::blockSignals) neither the cells nor the views learn of the change
     $notify(kind, index, count, roles = null, to = -1){
         this.$write(ListModel.COUNT, this.$rows.length)
+        if(this.$f & engine.BLOCKED) return
         if(kind === 'change'){
             for(let i = index; i < index + count; i++) if(this.$rows[i] !== writingElement) notifyCells(this.$rows[i], roles)
         }
@@ -105,7 +108,7 @@ class ListModel extends QtObject {
 
     insert(index, value){
         let rows = Array.isArray(value) ? value : [value]
-        spliceIn(this.$rows, index, rows.map(row => this.$newRow(row)))
+        insertRange(this.$rows, index, rows.map(row => this.$newRow(row)))
         this.$notify('insert', index, rows.length)
     }
 
@@ -126,7 +129,10 @@ class ListModel extends QtObject {
             return
         }
         let row = this.$rows[index]
-        if(this.$v[ListModel.DYNAMICROLES]) Object.assign(row, value)
+        if(this.$v[ListModel.DYNAMICROLES]){
+            this.$rememberRoles(value)
+            Object.assign(row, value)
+        }
         else for(let key in value){
             let v = value[key]
             if(missing(v)){
@@ -147,16 +153,15 @@ class ListModel extends QtObject {
                 return
             }
             if(!this.$roles.has(role)) this.$addRole(role, value)
-        }
+        } else if(!this.$roles.has(role)) this.$roles.set(role, undefined)
         this.$rows[index][role] = value
         this.$notify('change', index, 1, [role])
     }
 
     move(from, to, count = 1){
-        let moved = this.$rows.splice(from, count)
-        spliceIn(this.$rows, to, moved)
+        let moved = moveRange(this.$rows, from, to, count)
         // views that move their delegates take 'move'; the others build again as for a reset
-        if(moved.length && from !== to) this.$notify('move', from, moved.length, null, to)
+        if(moved && from !== to) this.$notify('move', from, moved, null, to)
     }
 
     $addView(view){

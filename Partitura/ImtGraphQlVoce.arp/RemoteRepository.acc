@@ -85,6 +85,9 @@
         <Element Id="ObjectCollectionChangeNotifier" PackageId="ImtServerGqlPck" ComponentId="ObjectCollectionChangeNotifier">
             <Data IsEnabled="true" Flags="1">
                 <AttributeInfoMap>
+                    <AttributeInfo Id="DataSpaceScoped" Type="Boolean" ExportId="DataSpaceScoped">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="ReadPermissions" Type="Id[]" ExportId="ReadPermissions">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>

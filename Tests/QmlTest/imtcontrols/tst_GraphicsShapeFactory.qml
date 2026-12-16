@@ -20,8 +20,75 @@ TestCase {
 		id: graphicsModel
 	}
 
+	// A view with an active and a background layer for the manager that creates the shapes itself
+	Item {
+		id: viewStub
+
+		property var layerModel: [backgroundStubLayer, activeStubLayer]
+
+		function getLayer(layerId){
+			for(let i = 0; i < layerModel.length; i++){
+				if(layerModel[i].layerId == layerId){
+					return layerModel[i]
+				}
+			}
+
+			return null
+		}
+
+		function createLayer(layerId){
+			return null
+		}
+
+		function getActiveLayer(){
+			return activeStubLayer
+		}
+
+		function requestPaint(){
+		}
+	}
+
+	GraphicsLayer {
+		id: activeStubLayer
+
+		layerId: "active"
+	}
+
+	GraphicsLayer {
+		id: backgroundStubLayer
+
+		layerId: "background"
+	}
+
+	GraphicsShapeFactoryManager {
+		id: viewFactoryManager
+
+		graphicsViewItem: viewStub
+	}
+
+	// Counts the change notifications of a shape item
+	property int modelChangeCount: 0
+	property var observedItem: null
+
+	Connections {
+		target: testCase.observedItem
+		ignoreUnknownSignals: true
+		function onModelChanged(changeSet){
+			testCase.modelChangeCount++
+		}
+	}
+
 	function init(){
-		layer.clear()
+		viewFactoryManager.sdlShapeModel = null
+		viewFactoryManager.releaseShapes(activeStubLayer)
+		viewFactoryManager.releaseShapes(backgroundStubLayer)
+		factoryManager.releaseShapes(layer)
+		observedItem = null
+		modelChangeCount = 0
+	}
+
+	function getShapeItem(index){
+		return graphicsModel.m_shapes.get(index).item
 	}
 
 	// Creates the shapes of a GraphicsModel given as JSON in the layer
@@ -63,7 +130,8 @@ TestCase {
 		compare(annulus.center.y, 2)
 		compare(annulus.innerRadius, 3)
 		compare(annulus.outerRadius, 4)
-		verify(annulus.equalAngles)
+		verify(!annulus.isSegment)
+		verify(annulus.hasTickers)
 	}
 
 	function test_annulusSegment(){
@@ -72,11 +140,11 @@ TestCase {
 					+ '"innerRadius":1,"outerRadius":2,"beginAngle":0,"endAngle":' + (Math.PI / 2) + '}}]')
 
 		compare(shapes.length, 1)
+		// iview::CAnnulusSegmentShape keeps the angles of the model
 		let segment = shapes[0]
-		fuzzyCompare(segment.startAngle, 90, 0.0001)
-		fuzzyCompare(segment.endAngle, 0, 0.0001)
-		verify(segment.isInsideAngles(45))
-		verify(!segment.isInsideAngles(180))
+		verify(segment.isSegment)
+		compare(segment.beginAngle, 0)
+		fuzzyCompare(segment.endAngle, Math.PI / 2, 1e-9)
 	}
 
 	function test_lineUsesStrokeColor(){
@@ -96,9 +164,11 @@ TestCase {
 		let shapes = createShapes('[{"__typename":"Polygon2dShape","polygon2d":{"points":[{"x":0,"y":0},{"x":1,"y":0},{"x":1,"y":1}],"isClosed":false}},'
 					+ '{"__typename":"Polygon2dShape","polygon2d":{"points":[{"x":0,"y":0},{"x":1,"y":0},{"x":1,"y":1}],"isClosed":true}}]')
 
+		// iview::CPolylineShape and CPolygonShape
 		compare(shapes.length, 2)
-		verify(shapes[0].isMultiColor !== undefined)
-		verify(shapes[1].isMultiColor === undefined)
+		verify(shapes[0].isPolyline)
+		verify(!shapes[0].isClosed)
+		verify(!shapes[1].isPolyline)
 		compare(shapes[1].points.length, 3)
 	}
 
@@ -117,11 +187,14 @@ TestCase {
 					+ '{"__typename":"ShapeGroup","origin":{"x":100,"y":200},"shapes":['
 					+ '{"__typename":"CircleShape","circle":{"center":{"x":3,"y":4},"radius":1}}]}]}]')
 
+		// The summed origins of the groups are the origin of the shape; the shape matrix stays the identity
 		compare(shapes.length, 2)
-		compare(shapes[0].shapeMatrix.xTranslation(), 10)
-		compare(shapes[0].shapeMatrix.yTranslation(), 20)
-		compare(shapes[1].shapeMatrix.xTranslation(), 110)
-		compare(shapes[1].shapeMatrix.yTranslation(), 220)
+		compare(shapes[0].origin.x, 10)
+		compare(shapes[0].origin.y, 20)
+		compare(shapes[1].origin.x, 110)
+		compare(shapes[1].origin.y, 220)
+		verify(LinearAlgebra.isIdentityMatrix(shapes[1].shapeMatrix.matrix))
+		compare(shapes[1].center.x, 3)
 	}
 
 	function test_withoutPainterKeepsDefaults(){
@@ -139,5 +212,164 @@ TestCase {
 	function test_unknownType(){
 		verify(!factoryManager.createShape({"__typename": "UnknownShape"}, layer))
 		compare(layer.shapeModel.length, 0)
+	}
+
+	// Phase 1: the shapes are bound to their SDL items
+
+	function test_shapeIsBoundToItem(){
+		let shapes = createShapes('[{"__typename":"CircleShape","circle":{"center":{"x":10,"y":20},"radius":5}}]')
+
+		compare(shapes[0].shapeModel, getShapeItem(0))
+		verify(shapes[0].shapeFactory !== null)
+	}
+
+	function test_modelToShape(){
+		let shapes = createShapes('[{"__typename":"CircleShape","circle":{"center":{"x":10,"y":20},"radius":5}},'
+					+ '{"__typename":"Polygon2dShape","polygon2d":{"points":[{"x":0,"y":0},{"x":1,"y":0},{"x":1,"y":1}],"isClosed":true}}]')
+
+		getShapeItem(0).m_circle.m_radius = 9
+		getShapeItem(0).m_circle.m_center.m_x = 15
+		compare(shapes[0].radius, 9)
+		compare(shapes[0].center.x, 15)
+
+		getShapeItem(1).m_polygon2d.m_points.get(2).item.m_y = 4
+		compare(shapes[1].points[2].y, 4)
+	}
+
+	function test_shapeToModel(){
+		let shapes = createShapes('[{"__typename":"CircleShape","circle":{"center":{"x":10,"y":20},"radius":5}}]')
+		let item = getShapeItem(0)
+		observedItem = item
+
+		shapes[0].center = Qt.point(30, 40)
+		shapes[0].radius = 7
+		shapes[0].updateModel()
+
+		compare(item.m_circle.m_center.m_x, 30)
+		compare(item.m_circle.m_center.m_y, 40)
+		compare(item.m_circle.m_radius, 7)
+		// One notification for the whole edit
+		compare(modelChangeCount, 1)
+		// The write-back does not change the shape
+		compare(shapes[0].center.x, 30)
+	}
+
+	function test_unchangedShapeDoesNotChangeModel(){
+		let shapes = createShapes('[{"__typename":"Rectangle2dShape","rectangle2d":{"topLeft":{"x":1,"y":2},"bottomRight":{"x":4,"y":6}}},'
+					+ '{"__typename":"AnnulusSegmentShape","annulusSegment":{"center":{"x":0,"y":0},'
+					+ '"innerRadius":1,"outerRadius":2,"beginAngle":-0.5,"endAngle":7}}]')
+
+		observedItem = getShapeItem(0)
+		shapes[0].updateModel()
+		compare(modelChangeCount, 0)
+
+		// Angles outside 0..2*PI stay as they are in the model
+		observedItem = getShapeItem(1)
+		shapes[1].updateModel()
+		compare(modelChangeCount, 0)
+		compare(getShapeItem(1).m_annulusSegment.m_beginAngle, -0.5)
+		compare(getShapeItem(1).m_annulusSegment.m_endAngle, 7)
+	}
+
+	function test_rectangleToModel(){
+		let shapes = createShapes('[{"__typename":"Rectangle2dShape","rectangle2d":{"topLeft":{"x":1,"y":2},"bottomRight":{"x":4,"y":6}}}]')
+		let rectangle2d = getShapeItem(0).m_rectangle2d
+
+		shapes[0].points = [Qt.point(11, 12)]
+		shapes[0].width = 5
+		shapes[0].updateModel()
+
+		compare(rectangle2d.m_topLeft.m_x, 11)
+		compare(rectangle2d.m_topLeft.m_y, 12)
+		compare(rectangle2d.m_bottomRight.m_x, 16)
+		compare(rectangle2d.m_bottomRight.m_y, 16)
+	}
+
+	function test_annulusSegmentToModel(){
+		let shapes = createShapes('[{"__typename":"AnnulusSegmentShape","annulusSegment":{"center":{"x":0,"y":0},'
+					+ '"innerRadius":1,"outerRadius":2,"beginAngle":0,"endAngle":' + (Math.PI / 2) + '}}]')
+		let segment = getShapeItem(0).m_annulusSegment
+
+		shapes[0].endAngle = Math.PI
+		shapes[0].updateModel()
+
+		compare(segment.m_beginAngle, 0)
+		fuzzyCompare(segment.m_endAngle, Math.PI, 1e-9)
+	}
+
+	function test_polygonPointCountToModel(){
+		let shapes = createShapes('[{"__typename":"Polygon2dShape","polygon2d":{"points":[{"x":0,"y":0},{"x":1,"y":0},{"x":1,"y":1}],"isClosed":true}}]')
+		let points = getShapeItem(0).m_polygon2d.m_points
+
+		shapes[0].points = [Qt.point(0, 0), Qt.point(2, 0), Qt.point(2, 2), Qt.point(0, 2)]
+		shapes[0].updateModel()
+		compare(points.count, 4)
+		compare(points.get(3).item.m_x, 0)
+		compare(points.get(3).item.m_y, 2)
+		compare(points.get(1).item.m_x, 2)
+
+		shapes[0].points = [Qt.point(5, 5), Qt.point(6, 5)]
+		shapes[0].updateModel()
+		compare(points.count, 2)
+		compare(points.get(1).item.m_x, 6)
+	}
+
+	function test_shapeGroupWritesLocalCoordinates(){
+		let shapes = createShapes('[{"__typename":"ShapeGroup","origin":{"x":10,"y":20},"shapes":['
+					+ '{"__typename":"Point2dShape","point":{"x":1,"y":2}}]}]')
+		let point = getShapeItem(0).m_shapes.get(0).item.m_point
+
+		shapes[0].center = Qt.point(3, 4)
+		shapes[0].updateModel()
+
+		// The origin of the group is not written into the point
+		compare(point.m_x, 3)
+		compare(point.m_y, 4)
+		compare(shapes[0].origin.x, 10)
+	}
+
+	function test_releasedShapeIsUnbound(){
+		let shapes = createShapes('[{"__typename":"CircleShape","circle":{"center":{"x":10,"y":20},"radius":5}}]')
+		let circle = shapes[0]
+
+		factoryManager.releaseShapes(layer)
+		compare(layer.shapeModel.length, 0)
+		compare(circle.shapeModel, null)
+
+		getShapeItem(0).m_circle.m_radius = 9
+		compare(circle.radius, 5)
+	}
+
+	function test_layerFromAttributes(){
+		verify(graphicsModel.createFromJson('{"shapes":['
+					+ '{"__typename":"CircleShape","circle":{"center":{"x":1,"y":1},"radius":1},"attributes":{"layer":"background"}},'
+					+ '{"__typename":"CircleShape","circle":{"center":{"x":2,"y":2},"radius":1}},'
+					+ '{"__typename":"CircleShape","circle":{"center":{"x":3,"y":3},"radius":1},"attributes":{"layer":"unknown"}}]}'))
+
+		viewFactoryManager.sdlShapeModel = graphicsModel.m_shapes
+		compare(backgroundStubLayer.shapeModel.length, 1)
+		compare(backgroundStubLayer.shapeModel[0].center.x, 1)
+		// No layer: the active layer (an interactive shape, iview::CInteractiveShapeBase); a layer type the view does not
+		// connect shapes to: the shape is not created (iview::CViewBase::ConnectShape)
+		compare(activeStubLayer.shapeModel.length, 1)
+		compare(activeStubLayer.shapeModel[0].center.x, 2)
+
+		// Creating the shapes again does not add them twice
+		viewFactoryManager.updateShapes()
+		compare(backgroundStubLayer.shapeModel.length, 1)
+		compare(activeStubLayer.shapeModel.length, 1)
+	}
+
+	function test_itemsAddedOrRemoved(){
+		verify(graphicsModel.createFromJson('{"shapes":['
+					+ '{"__typename":"CircleShape","circle":{"center":{"x":1,"y":1},"radius":1}},'
+					+ '{"__typename":"CircleShape","circle":{"center":{"x":2,"y":2},"radius":1}}]}'))
+
+		viewFactoryManager.sdlShapeModel = graphicsModel.m_shapes
+		compare(activeStubLayer.shapeModel.length, 2)
+
+		graphicsModel.m_shapes.removeElement(0)
+		tryVerify(function(){ return activeStubLayer.shapeModel.length === 1 })
+		compare(activeStubLayer.shapeModel[0].center.x, 2)
 	}
 }

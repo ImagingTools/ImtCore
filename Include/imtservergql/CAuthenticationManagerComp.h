@@ -336,7 +336,8 @@ private:
 				const QByteArray& token,
 				const imtauth::ISessionAuthorizationProvider::SessionAuthorization& authorization,
 				qint64 jwtExpSecs,
-				qint64 resolutionGeneration) const;
+				qint64 resolutionGeneration,
+				bool isRenewal) const;
 
 	/// A change of the access: checks started before it are stale, and the organization data of every token is read again.
 	void InvalidateAuthorizationLocked() const;

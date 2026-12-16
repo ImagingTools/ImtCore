@@ -54,6 +54,7 @@ bool CUserActionMetaInfoCreatorComp::CreateMetaInfo(
 	imtauth::IUserRecentAction::UserInfo userInfo = userRecentActionPtr->GetUserInfo();
 	metaInfoPtr->SetMetaInfo(imtauth::IUserRecentAction::MIT_USER_ID, userInfo.id);
 	metaInfoPtr->SetMetaInfo(imtauth::IUserRecentAction::MIT_USER_NAME, userInfo.name);
+	metaInfoPtr->SetMetaInfo(imtauth::IUserRecentAction::MIT_SCOPE, userInfo.scope);
 
 	return true;
 }

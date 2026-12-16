@@ -4,6 +4,7 @@
 
 // ACF includes
 #include <iprm/TParamsPtr.h>
+#include <iprm/ITextParam.h>
 
 // ImtCore includes
 #include <imtauth/IUserGroupFilter.h>
@@ -37,37 +38,40 @@ bool CUserActionDatabaseDelegateComp::CreateCustomFilterConditions(const iprm::I
 		return false;
 	}
 
-	iprm::IParamsSet::Ids paramIds = filterParams.GetParamIds();
+	const iprm::IParamsSet::Ids paramIds = filterParams.GetParamIds();
+	if (paramIds.contains("UserActionScope")){
+		const iprm::TParamsPtr<iprm::ITextParam> scopePtr(&filterParams, "UserActionScope", false);
+		if (!scopePtr.IsValid() || scopePtr->GetText().isEmpty()){
+			conditions << QStringLiteral("1 = 0");
+			return true;
+		}
 
-	if (!TableExists(QByteArrayLiteral("Users"))){
-		// A group filter cannot be applied without the users, so it must not select every action.
-		return !paramIds.contains("GroupFilter");
+		// Legacy rows without trusted scope are not silently assigned to an organization or personal space.
+		conditions << QStringLiteral(R"(root."DataMetaInfo"->>'scope' = '%1')").arg(SqlEncode(scopePtr->GetText()));
 	}
 
 	if (paramIds.contains("GroupFilter")){
-		iprm::TParamsPtr<imtauth::IUserGroupFilter> filterParamPtr(&filterParams, "GroupFilter");
-		if (filterParamPtr.IsValid()){
-			QByteArray userId = filterParamPtr->GetUserId();
-			QByteArrayList groupIds = filterParamPtr->GetGroupIds();
+		const iprm::TParamsPtr<imtauth::IUserGroupFilter> filterPtr(&filterParams, "GroupFilter", false);
+		if (!filterPtr.IsValid() || filterPtr->GetUserId().isEmpty()){
+			return false;
+		}
 
-			if (!groupIds.isEmpty()){
-				QString array = "array[";
-
-				for (int i = 0; i < groupIds.size(); i++){
-					if (i > 0){
-						array += ",";
-					}
-
-					array += "'" + SqlEncode(QString::fromUtf8(groupIds[i])) + "'";
-				}
-
-				array += "]";
-
-				conditions << QStringLiteral(R"((users."Document"->'Groups' ?| %1))").arg(array);
+		const QString actor = QStringLiteral(R"(root."DataMetaInfo"->>'userId' = '%1')")
+					.arg(SqlEncode(QString::fromUtf8(filterPtr->GetUserId())));
+		const QByteArrayList groupIds = filterPtr->GetGroupIds();
+		if (groupIds.isEmpty() || !TableExists(QByteArrayLiteral("Users"))){
+			conditions << actor;
+		}
+		else{
+			QStringList quotedIds;
+			for (const QByteArray& groupId : groupIds){
+				quotedIds << QStringLiteral("'%1'").arg(SqlEncode(QString::fromUtf8(groupId)));
 			}
-			else{
-				conditions << QStringLiteral(R"(users."Document"->>'Id' = '%1')").arg(SqlEncode(QString::fromUtf8(userId)));
-			}
+
+			const QString groupCondition = IsSQLite()
+						? QStringLiteral(R"(EXISTS (SELECT 1 FROM json_each(users."Document", '$.Groups') WHERE value IN (%1)))").arg(quotedIds.join(','))
+						: QStringLiteral(R"(users."Document"->'Groups' ?| ARRAY[%1])").arg(quotedIds.join(','));
+			conditions << QStringLiteral("(%1 OR %2)").arg(actor, groupCondition);
 		}
 	}
 
@@ -84,7 +88,7 @@ QByteArray CUserActionDatabaseDelegateComp::CreateJoinTablesQuery() const
 	return QByteArray(R"(
 			LEFT JOIN "Users" AS users
 				ON (
-					users."DocumentId"::text = root."DataMetaInfo"->>'userId'
+					CAST(users."DocumentId" AS TEXT) = root."DataMetaInfo"->>'userId'
 					AND users."State" = 'Active'
 				)
 	)");

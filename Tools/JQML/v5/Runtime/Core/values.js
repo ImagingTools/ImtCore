@@ -46,6 +46,9 @@ const kinds = {
             if(value === undefined) throw 'Cannot assign [undefined] to int'
             if(value === null) throw 'Cannot assign std::nullptr_t to int'
             if(typeof value === 'number'){
+                // The common case is already an int. Return the original number
+                // to preserve -0 and leave larger values to the existing conversion.
+                if((value | 0) === value) return value
                 if(value !== value || value === Infinity || value === -Infinity) return -2147483648
                 return Math.trunc(value)
             }

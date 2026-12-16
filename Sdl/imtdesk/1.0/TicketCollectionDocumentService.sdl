@@ -44,6 +44,8 @@ input AddTicketResultInput {
 type AddTicketResultPayload {
 	success: Boolean
 	workflowStatus: TicketWorkflowStatus
+	status: TicketStatus
+	stateReason: StateReason
 }
 
 input AssignTicketInput {

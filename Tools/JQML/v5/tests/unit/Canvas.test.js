@@ -150,6 +150,86 @@ function cases(name, runtime){
         return canvas
     }
 
+    test(name + ': fractional dirty regions follow QRectF::toRect and empty regions do not paint', async () => {
+        const canvas = await ready(it => { it.contextType = '2d' })
+        const regions = []
+        engine.connect(canvas, Canvas.SIGNAL_paint, r => regions.push([r.x, r.y, r.width, r.height]))
+        for(const [x, y, width, height] of [[1.7, 2.4, 8.7, 9.3], [-1.5, -2.5, 8.1, 9.2], [1, 1, 0, 5]]){
+            engine.batch(() => canvas.markDirty({ x, y, width, height }))
+            engine.flushFrame()
+        }
+        assert.deepEqual(regions, [[2, 2, 9, 10], [-2, -3, 8, 9]])
+    })
+
+    test(name + ': a repeated stroke reuses geometry until the path or its transform changes', async () => {
+        const canvas = await ready(it => { it.contextType = '2d' })
+        const ctx = canvas.context
+        const stroke = () => {
+            ctx.stroke()
+            return canvas.$canvas.ctx.calls.filter(call => call[0] === 'stroke').pop()[1]
+        }
+        ctx.moveTo(1, 2)
+        ctx.lineTo(3, 4)
+        const original = stroke()
+        assert.equal(stroke(), original)
+        ctx.translate(1, 1)
+        assert.deepEqual(stroke().ops, [['moveTo', 0, 1], ['lineTo', 2, 3]])
+        ctx.lineTo(5, 6)
+        assert.deepEqual(stroke().ops.at(-1), ['lineTo', 5, 6])
+        ctx.closePath()
+        assert.deepEqual(stroke().ops.at(-1), ['closePath'])
+        ctx.rect(2, 2, 4, 4)
+        assert.equal(stroke().ops.filter(op => op[0] === 'closePath').length, 2)
+        assert.equal(original.ops.length, 2)
+        ctx.beginPath()
+        for(let i = 0; i < 160000; i++) ctx.lineTo(i, i % 2)
+        ctx.closePath()
+    })
+
+    test(name + ': shared image requests release waiters and the idle cache evicts old images', async () => {
+        const previous = globalThis.Image
+        globalThis.Image = FakeImage
+        FakeImage.made = []
+        try {
+            const a = await ready(), b = canvasIn(a.parent)
+            const url = 'http://host/shared.png'
+            a.loadImage(url)
+            b.loadImage(url)
+            a.unloadImage(url)
+            FakeImage.made[0].finish()
+            assert.equal(b.isImageLoaded(url), true)
+            assert.equal(a.isImageLoaded(url), false)
+            a.loadImage('http://host/cancel.png')
+            const cancelled = FakeImage.made.at(-1)
+            a.unloadImage('http://host/cancel.png')
+            assert.equal(cancelled.onload, null)
+            for(let i = 0; i < 130; i++){
+                const key = 'http://host/cache-' + i
+                a.loadImage(key)
+                FakeImage.made.at(-1).finish()
+                a.unloadImage(key)
+            }
+            a.loadImage(url)
+            assert.equal(a.isImageLoaded(url), true)
+            a.loadImage('http://host/cache-0')
+            assert.equal(a.isImageLoading('http://host/cache-0'), true)
+            a.unloadImage('http://host/cache-0')
+            const large = 'http://host/large.png'
+            a.loadImage(large)
+            const image = FakeImage.made.at(-1)
+            image.naturalWidth = image.naturalHeight = 4096
+            image.onload()
+            a.unloadImage(large)
+            a.loadImage(large)
+            assert.equal(a.isImageLoading(large), true)
+            a.unloadImage(large)
+            a.unloadImage(url)
+            b.unloadImage(url)
+        } finally {
+            globalThis.Image = previous
+        }
+    })
+
     test(name + ': available once the canvas is in a window, queued', async () => {
         let alone = canvasIn(null)
         assert.equal(alone.available, false)

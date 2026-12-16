@@ -179,8 +179,8 @@ sdl::V1_0::imtauth::CPermissionList CRemoteAuthorizationControllerComp::OnGetPer
 
 	QByteArrayList permissions = response.permissions->ToList();
 	permissions += imtgql::CollectImpliedPermissions(*gqlContextPtr, permissions);
-	const imtauth::IUserInfo::FeatureIds grantedPermissions = imtgql::CollectTenantOwnerPermissions(*gqlContextPtr)
-				+ imtgql::CollectOrganizationAccessPermissions(*gqlContextPtr, gqlContextPtr->GetUserId());
+	// Puma has already applied ownership and token limits. The local context may predate a transfer.
+	const imtauth::IUserInfo::FeatureIds grantedPermissions = imtgql::CollectOrganizationAccessPermissions(*gqlContextPtr, gqlContextPtr->GetUserId());
 	for (const QByteArray& permission : grantedPermissions){
 		if (!permissions.contains(permission)){
 			permissions.append(permission);

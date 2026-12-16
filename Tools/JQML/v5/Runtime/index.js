@@ -215,7 +215,8 @@ function aliasAssign(obj, name, child, array = false){
     let [owner, prop, typed] = list
     let items = array ? child : [child]
     if(typed){
-        owner[prop].push(...items.map(item => ownValue(owner, item)))
+        const target = owner[prop]
+        for(const item of items) target.push(ownValue(owner, item))
         return
     }
     for(const item of items){
@@ -383,6 +384,7 @@ function ns(name){
     if(!namespaces[name]){
         let types = qmlModule(name)
         namespaces[name] = new Proxy(types, {
+            has(target, key){ return typeof key === 'string' && !!(types[key] || JQ.types[key]) },
             get(target, key){
                 if(typeof key !== 'string') return undefined
                 let Class = load(types[key]) || JQ.types[key]

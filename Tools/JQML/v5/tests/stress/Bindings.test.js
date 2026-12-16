@@ -21,9 +21,7 @@ Item {
         assert.deepEqual(errors, [])
     })
 
-    // a change runs down a chain through the stack (each binding notifies the next one), about 7 frames a binding:
-    // 500 follow their head; past about 700 the stack of the browser overflows, the error is reported, nothing hangs
-    test(name + ': a chain of 500 bindings follows its head; a chain of 2000 reports the overflow, no crash', { timeout: 60000 }, () => {
+    test(name + ': linear binding chains propagate synchronously through 2000 properties', { timeout: 60000 }, () => {
         let { JQ, root, errors } = run(`import QtQuick 2.15
 Item {
     id: root
@@ -40,9 +38,79 @@ Item {
 ${lines(2000, i => `    property int p${i}: ${i ? 'p' + (i - 1) : 'v'} + 1`)}
 }`, core)
         assert.equal(deep.root.p1999, 2000)
-        deep.JQ.batch(() => { deep.root.v = 10 })
-        assert.equal(deep.root.p0, 11)
-        assert.ok(deep.errors.some(e => /call stack/i.test(e)))
+        for(let i = 1; i <= 20; i++){
+            deep.JQ.batch(() => {
+                deep.root.v = i
+                assert.equal(deep.root.p1999, 2000 + i)
+            })
+        }
+        assert.deepEqual(deep.errors, [])
+    })
+
+    test(name + ': a wide binding reverses its reads, drops and resubscribes to dependencies', () => {
+        const { root, JQ, errors } = run('import QtQuick\nQtObject {}', core)
+        const engine = JQ.engine
+        const rows = Array.from({ length: 10000 }, () => new JQ.types.QtObject())
+        let limit = rows.length
+        let calls = 0
+        root.$bind(JQ.types.QtObject.OBJECTNAME, () => {
+            calls++
+            let sum = 0
+            for(let i = 0; i < limit; i++){
+                sum += rows[i].objectName.length + rows[i].objectName.length
+            }
+            return String(sum)
+        }, null)
+        const binding = root.$bindings
+        assert.equal(engine.inspect(root).tree.maxDependencies, rows.length)
+        rows.reverse()
+        rows[0].objectName = 'ab'
+        assert.equal(root.objectName, '4')
+        assert.equal(calls, 2)
+        limit = 1
+        engine.runBinding(binding)
+        assert.equal(engine.inspect(root).tree.dependencies, 1)
+        rows[1].objectName = 'new'
+        assert.equal(calls, 3)
+        limit = rows.length
+        engine.runBinding(binding)
+        assert.equal(root.objectName, '10')
+        assert.equal(engine.inspect(root).tree.dependencies, rows.length)
+        root.objectName = 'done'
+        assert.equal(engine.inspect(root).tree.bindings, 0)
+        assert.deepEqual(errors, [])
+    })
+
+    test(name + ': indexed disconnect respects duplicates, receivers and first-connected order', () => {
+        const { root, JQ, errors } = run('import QtQuick\nItem { signal ping(); signal pong() }', core)
+        const a = new JQ.types.QtObject(root)
+        const b = new JQ.types.QtObject(root)
+        const ping = root.ping
+        const observed = []
+        function record(){ observed.push(this === a ? 'a' : 'b') }
+        ping.connect(a, record)
+        const handlers = Array.from({ length: 10000 }, () => () => {})
+        for(let fn of handlers) ping.connect(fn)
+        ping.connect(b, record)
+        ping.connect(a, record)
+        for(let i = handlers.length - 1; i >= 0; i--) assert.equal(ping.disconnect(handlers[i]), true)
+        assert.equal(ping.disconnect(a, record), true)
+        assert.equal(root.ping, ping)
+        assert.equal(JQ.engine.inspect(root).tree.facades, 1)
+        root.pong()
+        assert.equal(root.ping, ping)
+        assert.equal(JQ.engine.inspect(root).tree.facades, 2)
+        ping()
+        assert.deepEqual(observed, ['b', 'a'])
+        const link = ping.connect(a, record)
+        JQ.engine.unsubscribe(link)
+        b.destroy()
+        ping()
+        assert.deepEqual(observed, ['b', 'a', 'a'])
+        assert.equal(ping.disconnect(a, record), true)
+        assert.equal(ping.disconnect(a, record), false)
+        assert.equal(JQ.engine.inspect(root).tree.inbound, 0)
+        assert.deepEqual(errors, [])
     })
 
     test(name + ': diamonds: d reads b and c, both reading a; d ends right and its handler sees the last value', () => {
@@ -117,6 +185,29 @@ Item {
         for(let i = 0; i < 1000; i++) root.ping.connect((x) => { total += x })
         root.ping(2)
         assert.equal(total, 2000)
+    })
+
+    test(name + ': thousands of distinct signals cross the index threshold in both directions', () => {
+        const { JQ, root, dispose } = run('import QtQuick\nItem {}', core)
+        const engine = JQ.engine
+        const seen = []
+        const fn = () => seen.push(1)
+        const second = () => seen.push(2)
+        const source = new JQ.types.QtObject(root)
+        for(let pass = 0; pass < 2; pass++){
+            for(let i = 1; i <= 10000; i++) engine.connect(source, i, fn)
+            engine.connect(source, 10000, second)
+            for(let i = 1; i < 10000; i++){
+                engine.disconnect(source, i, fn)
+                assert.ok(!engine.hasSubscribers(source, i))
+                assert.ok(engine.hasSubscribers(source, 10000))
+            }
+            engine.emit(source, 10000)
+            engine.disconnect(source, 10000, fn)
+            engine.disconnect(source, 10000, second)
+        }
+        assert.deepEqual(seen, [1, 2, 1, 2])
+        dispose()
     })
 
     test(name + ': connect, disconnect and destroy inside a handler while the signal is emitted', () => {
