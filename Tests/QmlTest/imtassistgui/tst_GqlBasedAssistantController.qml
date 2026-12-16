@@ -127,7 +127,7 @@ TestCase {
 	function test_confirmationSendsThePreviewId(){
 		let controller = startedController()
 
-		let executed = [{"formatVersion": 1, "id": "m-2", "kind": "actionExecuted", "previewId": "p-1", "code": "succeeded"}]
+		let executed = [{"formatVersion": 1, "id": "m-2", "kind": "actionExecuted", "actionId": "tasks.setStatus", "previewId": "p-1", "code": "succeeded"}]
 		GqlTestTransport.queueResponse("AssistantConfirmPreview", response("AssistantConfirmPreview", {"conversationId": "c-1", "messagesJson": JSON.stringify(executed)}))
 
 		controller.confirmPreview("p-1")

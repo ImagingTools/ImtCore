@@ -183,7 +183,10 @@ TestCase {
 
 		let model = createTemporaryObject(contextModelComp, testCase)
 		let context = {"requestGeneration": 7}
-		model.setGqlQuery(JSON.stringify({"query": "query DevicesList { DevicesList }"}), {}, context)
+		// Built as the senders build it, so the test transport recognizes the command
+		let query = Gql.GqlRequest("query", "DevicesList")
+		query.AddField(Gql.GqlObject("id"))
+		model.setGqlQuery(query.GetQuery(), {}, context)
 
 		tryVerify(function(){ return requestsOf("DevicesList").length === 2 }, 5000)
 		tryCompare(model, "state", "Ready", 5000)
