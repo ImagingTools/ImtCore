@@ -41,9 +41,17 @@ namespace imtdoc
 	This keeps the memory footprint small and is well suited for large documents or long undo histories.
 
 	Each undo step is written to a file named \c Undo_<index>.<ext>, each redo step to
-	\c Redo_<index>.<ext>, and the current state to \c CurrentState.<ext>, where \c <ext> is taken
-	from the configured persistence. Files backing steps that are no longer needed (for example when
-	the redo list is cleared after a new change) are removed automatically.
+	\c Redo_<index>.<ext>, and the current state, unless a step file already holds it, to
+	\c CurrentState.<ext>, where \c <ext> is taken from the configured persistence. Files backing
+	steps that are no longer needed (for example when the redo list is cleared after a new change)
+	are removed automatically.
+
+	A change serializes the document once: the file written after a change holds the document as it is
+	now, so the next change takes it as its snapshot before the change, undo and redo store it instead of
+	serializing the document, and the history keeps it as its current state. The check whether the
+	document differs from its stored state compares the size and hash of that file with those of the
+	file at StoreDocumentState(). A step file is never changed after it is written, so its hash is
+	computed at most once.
 
 	The steps are stored in a subdirectory of \b RootFolder identified by the document whose
 	state is undone/redone: \c <RootFolder>/<DocumentTypeId>/<DocumentId>. The document identity
@@ -55,7 +63,7 @@ namespace imtdoc
 
 	The complete undo/redo history together with the index of the current step can be persisted and
 	restored using the iser::ISerializable interface. The observed document is not written into the
-	archive itself: instead, its state at the current step is stored as a dedicated step file and,
+	archive itself: instead, the archive refers to the step file that holds its state at the current step and,
 	when loading the history, the observed document is brought back to the content it had at the
 	current step by deserializing it from the file corresponding to that step.
 */
@@ -97,6 +105,10 @@ public:
 	virtual void ResetHistory() override;
 	virtual bool RemoveAllDocumentContexts() override;
 
+	// reimplemented (idoc::IDocumentStateComparator)
+	virtual bool StoreDocumentState() override;
+	virtual DocumentChangeFlag GetDocumentChangeFlag() const override;
+
 	// reimplemented (imod::IObserver)
 	virtual bool OnModelAttached(imod::IModel* modelPtr, istd::IChangeable::ChangeSet& changeMask) override;
 
@@ -111,6 +123,10 @@ protected:
 
 		const QString& GetFilePath() const;
 		void SetAutoRemoveOnDestroy(bool value);
+		/**
+			SHA-256 of the step file, empty if the file cannot be read.
+		*/
+		const QByteArray& GetHash() const;
 
 		// reimplemented (iser::ISerializable)
 		virtual bool Serialize(iser::IArchive& archive) override;
@@ -120,6 +136,7 @@ protected:
 	private:
 		QString filePath;
 		bool autoRemoveOnDestroy = true;
+		mutable QByteArray hash;
 	};
 
 	typedef std::shared_ptr<UndoStep> UndoStepPtr;
@@ -136,6 +153,10 @@ protected:
 	UndoStep* CreateStep(iser::ISerializable& object, const QString& stepFileName);
 	bool RestoreObject(const UndoStep& state, iser::ISerializable& object);
 	bool AreStatesEqual(const UndoStep& state1, const UndoStep& state2) const;
+	/**
+		Write a step file of the document as it is now, unless one is known.
+	*/
+	void UpdateDocumentState();
 	bool RestoreObservedObject(const UndoStep& state);
 	QString CreateStepFilePath(const QString& stepFileName) const;
 	QString GetStorageDirectoryPath() const;
@@ -169,6 +190,15 @@ private:
 
 	int m_uniqueFileCounter;
 	UndoStepPtr m_currentStatePtr;
+	/**
+		Step whose file holds the document as it is now; empty after a change without a snapshot.
+	*/
+	UndoStepPtr m_documentStatePtr;
+	/**
+		Size and hash of the file of the state stored by StoreDocumentState; the hash is empty if unknown.
+	*/
+	qint64 m_storedStateSize;
+	QByteArray m_storedStateHash;
 
 	bool m_isBlocked;
 	bool m_isDestroying;

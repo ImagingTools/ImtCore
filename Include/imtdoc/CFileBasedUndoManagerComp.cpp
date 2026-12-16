@@ -25,6 +25,7 @@ static const istd::IChangeable::ChangeSet s_undoChangeSet(istd::IChangeable::CF_
 
 CFileBasedUndoManagerComp::CFileBasedUndoManagerComp()
 :m_uniqueFileCounter(0),
+	m_storedStateSize(-1),
 	m_isBlocked(false),
 	m_isDestroying(false),
 	m_isInitialized(false),
@@ -106,24 +107,16 @@ void CFileBasedUndoManagerComp::ResetHistory()
 	istd::CChangeNotifier notifier(this);
 	Q_UNUSED(notifier);
 
-	UndoStepPtr newCurrentStatePtr;
-	iser::ISerializable* observedObjectPtr = GetObservedObject();
-	const QString currentStateFilePath = CreateStepFilePath("CurrentState");
-	if (m_currentStatePtr && m_currentStatePtr->GetFilePath() == currentStateFilePath){
-		m_currentStatePtr->SetAutoRemoveOnDestroy(false);
-	}
-	m_currentStatePtr.reset();
-
-	if (observedObjectPtr != nullptr && !currentStateFilePath.isEmpty() && m_documentPersistenceCompPtr.IsValid()){
-		if (m_documentPersistenceCompPtr->SaveToFile(*observedObjectPtr, currentStateFilePath) == ifile::IFilePersistence::OS_OK){
-			newCurrentStatePtr.reset(new UndoStep(currentStateFilePath));
-		}
-	}
-
+	// the steps are released before the current state is written: a step in the undo list can hold the
+	// current state file, and releasing it after the write would remove the new file
 	m_beginStatePtr.reset();
 	m_undoList.clear();
 	m_redoList.clear();
-	m_currentStatePtr = newCurrentStatePtr;
+	m_currentStatePtr.reset();
+	m_documentStatePtr.reset();
+
+	UpdateDocumentState();
+	m_currentStatePtr = m_documentStatePtr;
 }
 
 
@@ -168,6 +161,7 @@ void CFileBasedUndoManagerComp::ResetUndo()
 	m_redoList.clear();
 	m_beginStatePtr.reset();
 	m_currentStatePtr.reset();
+	m_documentStatePtr.reset();
 }
 
 
@@ -189,6 +183,7 @@ bool CFileBasedUndoManagerComp::OnModelAttached(imod::IModel* modelPtr, istd::IC
 {
 	if (BaseClass2::OnModelAttached(modelPtr, changeMask)){
 		m_currentStatePtr.reset();
+		m_documentStatePtr.reset();
 
 		return true;
 	}
@@ -216,15 +211,8 @@ bool CFileBasedUndoManagerComp::Serialize(iser::IArchive& archive)
 	static iser::CArchiveTag currentStateTag("CurrentState", "Stored current observed document state", iser::CArchiveTag::TT_GROUP);
 
 	if (archive.IsStoring()){
-		m_currentStatePtr.reset();
-
-		iser::ISerializable* observedObjectPtr = GetObservedObject();
-		if (observedObjectPtr != NULL){
-			UndoStep* currentStatePtr = CreateStep(*observedObjectPtr, "CurrentState");
-			if (currentStatePtr != NULL){
-				m_currentStatePtr.reset(currentStatePtr);
-			}
-		}
+		UpdateDocumentState();
+		m_currentStatePtr = m_documentStatePtr;
 	}
 	else{
 		m_undoList.clear();
@@ -248,7 +236,10 @@ bool CFileBasedUndoManagerComp::Serialize(iser::IArchive& archive)
 	}
 
 	if (retVal && !archive.IsStoring() && m_currentStatePtr){
-		RestoreObservedObject(*m_currentStatePtr);
+		// the document is loaded from the current state file, so the file holds the document as it is now
+		if (RestoreObservedObject(*m_currentStatePtr)){
+			m_documentStatePtr = m_currentStatePtr;
+		}
 	}
 
 	if (!archive.IsStoring() && !retVal){
@@ -259,6 +250,7 @@ bool CFileBasedUndoManagerComp::Serialize(iser::IArchive& archive)
 		m_redoList.clear();
 		m_beginStatePtr.reset();
 		m_currentStatePtr.reset();
+		m_documentStatePtr.reset();
 	}
 
 	return retVal;
@@ -359,7 +351,7 @@ bool CFileBasedUndoManagerComp::DoListShift(int steps, UndoList& fromList, UndoL
 
 			QString targetPrefix = (&toList == &m_undoList) ? "Undo_" : "Redo_";
 			QString targetFileName = QString("%1%2").arg(targetPrefix).arg(toList.size());
-			UndoStepPtr currentStatePtr(CreateStep(*objectPtr, targetFileName));
+			UndoStepPtr currentStatePtr = m_documentStatePtr ? m_documentStatePtr : UndoStepPtr(CreateStep(*objectPtr, targetFileName));
 			if (currentStatePtr){
 				toList.push_back(currentStatePtr);
 			}
@@ -367,7 +359,10 @@ bool CFileBasedUndoManagerComp::DoListShift(int steps, UndoList& fromList, UndoL
 			const UndoStepPtr& sourceStatePtr = fromList[fromList.size() - steps];
 			Q_ASSERT(sourceStatePtr);
 
+			UndoStepPtr restoredStatePtr;
 			if (RestoreObject(*sourceStatePtr, *objectPtr)){
+				restoredStatePtr = sourceStatePtr;
+
 				for (int i = 1; i < steps; ++i){
 					toList.push_back(fromList.back());
 					fromList.pop_back();
@@ -381,6 +376,9 @@ bool CFileBasedUndoManagerComp::DoListShift(int steps, UndoList& fromList, UndoL
 			objectNotifier.Reset();
 
 			m_isBlocked = false;
+
+			// the document is loaded from this file, so the file holds the document as it is now
+			m_documentStatePtr = restoredStatePtr;
 		}
 	}
 
@@ -428,25 +426,25 @@ bool CFileBasedUndoManagerComp::RestoreObject(const UndoStep& state, iser::ISeri
 
 bool CFileBasedUndoManagerComp::AreStatesEqual(const UndoStep& state1, const UndoStep& state2) const
 {
-	QFile file1(state1.GetFilePath());
-	QFile file2(state2.GetFilePath());
-
-	if (!file1.open(QIODevice::ReadOnly) || !file2.open(QIODevice::ReadOnly)){
+	if (QFile(state1.GetFilePath()).size() != QFile(state2.GetFilePath()).size()){
 		return false;
 	}
 
-	if (file1.size() != file2.size()){
-		return false;
+	const QByteArray& hash1 = state1.GetHash();
+
+	return !hash1.isEmpty() && (hash1 == state2.GetHash());
+}
+
+
+void CFileBasedUndoManagerComp::UpdateDocumentState()
+{
+	iser::ISerializable* observedObjectPtr = GetObservedObject();
+	if (observedObjectPtr == NULL){
+		m_documentStatePtr.reset();
 	}
-
-	QCryptographicHash hash1(QCryptographicHash::Sha256);
-	QCryptographicHash hash2(QCryptographicHash::Sha256);
-
-	if (!hash1.addData(&file1) || !hash2.addData(&file2)){
-		return false;
+	else if (!m_documentStatePtr){
+		m_documentStatePtr.reset(CreateStep(*observedObjectPtr, "CurrentState"));
 	}
-
-	return hash1.result() == hash2.result();
 }
 
 
@@ -573,6 +571,23 @@ void CFileBasedUndoManagerComp::OnUndoManagerStateChanged(
 
 // reimplemented (idoc::IDocumentStateComparator)
 
+bool CFileBasedUndoManagerComp::StoreDocumentState()
+{
+	// the notification of the stored state is answered by the base class, which knows the stored state is equal
+	m_storedStateHash.clear();
+
+	const bool retVal = BaseClass2::StoreDocumentState();
+
+	UpdateDocumentState();
+	if (retVal && m_documentStatePtr){
+		m_storedStateSize = QFile(m_documentStatePtr->GetFilePath()).size();
+		m_storedStateHash = m_documentStatePtr->GetHash();
+	}
+
+	return retVal;
+}
+
+
 bool CFileBasedUndoManagerComp::RestoreDocumentState()
 {
 	if (!HasStoredDocumentState()){
@@ -590,6 +605,26 @@ bool CFileBasedUndoManagerComp::RestoreDocumentState()
 	}
 
 	return retVal;
+}
+
+
+idoc::IDocumentStateComparator::DocumentChangeFlag CFileBasedUndoManagerComp::GetDocumentChangeFlag() const
+{
+	// without a readable file of the document as it is now, the base class serializes the document and compares it
+	if (!HasStoredDocumentState() || !m_documentStatePtr || m_storedStateHash.isEmpty()){
+		return BaseClass2::GetDocumentChangeFlag();
+	}
+
+	if (QFile(m_documentStatePtr->GetFilePath()).size() != m_storedStateSize){
+		return DCF_DIFFERENT;
+	}
+
+	const QByteArray& hash = m_documentStatePtr->GetHash();
+	if (hash.isEmpty()){
+		return BaseClass2::GetDocumentChangeFlag();
+	}
+
+	return (hash == m_storedStateHash) ? DCF_EQUAL : DCF_DIFFERENT;
 }
 
 
@@ -615,7 +650,8 @@ void CFileBasedUndoManagerComp::BeforeUpdate(imod::IModel* modelPtr)
 		iser::ISerializable* objectPtr = GetObservedObject();
 		if (objectPtr != NULL){
 			QString stateFileName = QString("Undo_%1").arg(m_undoList.size());
-			UndoStepPtr statePtr(CreateStep(*objectPtr, stateFileName));
+			// the file of the document as it is now is the snapshot before this change
+			UndoStepPtr statePtr = m_documentStatePtr ? m_documentStatePtr : UndoStepPtr(CreateStep(*objectPtr, stateFileName));
 
 			if (statePtr && (m_undoList.isEmpty() || !AreStatesEqual(*statePtr, *m_undoList.back()))){
 				m_beginStatePtr = statePtr;
@@ -636,6 +672,9 @@ void CFileBasedUndoManagerComp::AfterUpdate(imod::IModel* modelPtr, const istd::
 
 	istd::CChangeGroup changeGroup(this);
 
+	// no file holds the changed document until the snapshot after the change is taken
+	m_documentStatePtr.reset();
+
 	bool skipUndo = changeSet.ContainsExplicit(istd::IChangeable::CF_NO_UNDO, true);
 
 	if (!m_isBlocked && !skipUndo && m_beginStatePtr != nullptr){
@@ -654,6 +693,9 @@ void CFileBasedUndoManagerComp::AfterUpdate(imod::IModel* modelPtr, const istd::
 
 					m_redoList.clear();
 				}
+
+				// the history save and the next change use this snapshot instead of serializing the document again
+				m_documentStatePtr = statePtr;
 			}
 			else{
 				qDebug("Undo Manager: Object serialization failed");
@@ -705,6 +747,21 @@ const QString& CFileBasedUndoManagerComp::UndoStep::GetFilePath() const
 void CFileBasedUndoManagerComp::UndoStep::SetAutoRemoveOnDestroy(bool value)
 {
 	autoRemoveOnDestroy = value;
+}
+
+
+const QByteArray& CFileBasedUndoManagerComp::UndoStep::GetHash() const
+{
+	// a step file is never changed after it is written, so its hash is computed once
+	if (hash.isEmpty()){
+		QFile file(filePath);
+		QCryptographicHash fileHash(QCryptographicHash::Sha256);
+		if (file.open(QIODevice::ReadOnly) && fileHash.addData(&file)){
+			hash = fileHash.result();
+		}
+	}
+
+	return hash;
 }
 
 
