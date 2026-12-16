@@ -13,7 +13,7 @@ Dialog {
 	property var policy: null;
 
 	Component.onCompleted: {
-		addButton(Enums.save, qsTr("Save"), false)
+		addButton(Enums.save, qsTr("Change Password"), false)
 		addButton(Enums.cancel, qsTr("Cancel"), true)
 	}
 	

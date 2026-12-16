@@ -107,7 +107,14 @@ sdl::V1_0::imtauth::CChangePasswordPayload CUserControllerComp::OnChangePassword
 	if (gqlContextPtr != nullptr){
 		const imtauth::IUserInfo* contextUserInfoPtr = gqlContextPtr->GetUserInfo();
 		if (contextUserInfoPtr != nullptr){
-			ok = contextUserInfoPtr->IsAdmin();
+			const bool isForwarded = !gqlContextPtr->GetServerProductId().isEmpty();
+			ok = !isForwarded && contextUserInfoPtr->IsAdmin();
+			if (isForwarded && gqlContextPtr->GetPrincipalKind() == imtgql::IGqlContext::PK_USER &&
+						gqlContextPtr->GetTenantId().isEmpty() && gqlContextPtr->HasPermissionBoundary()){
+				const QByteArray& resetPermission = imtauth::s_resetUserPasswordPermission;
+				ok = gqlContextPtr->GetPermissionBoundary().contains(resetPermission) &&
+							contextUserInfoPtr->GetLocalPermissions(gqlContextPtr->GetProductId()).contains(resetPermission);
+			}
 			isAdminRequest = ok;
 		}
 	}
@@ -128,6 +135,15 @@ sdl::V1_0::imtauth::CChangePasswordPayload CUserControllerComp::OnChangePassword
 			m_credentialControllerCompPtr->CheckCredential(requestedLogin, oldPassword.toUtf8());
 		}
 
+		return CreateChangePasswordFailure(
+					QStringLiteral("Unable to change password for user '%1'. Error: Invalid login or password.").arg(QString::fromUtf8(requestedLogin)),
+					QStringList() << QStringLiteral("InvalidCredentials"));
+	}
+
+	// An authenticated user changes only the password of the account that owns the session.
+	if (!isAdminRequest && gqlContextPtr != nullptr &&
+				gqlContextPtr->GetPrincipalKind() == imtgql::IGqlContext::PK_USER &&
+				gqlContextPtr->GetUserId() != userId){
 		return CreateChangePasswordFailure(
 					QStringLiteral("Unable to change password for user '%1'. Error: Invalid login or password.").arg(QString::fromUtf8(requestedLogin)),
 					QStringList() << QStringLiteral("InvalidCredentials"));
