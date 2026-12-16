@@ -8,6 +8,7 @@
 // ImtCore includes
 #include <imtauth/ISetupTokenController.h>
 #include <imtauth/ISuperuserController.h>
+#include <imtauth/ISuperuserSetupController.h>
 #include <imtclientgql/TClientRequestManagerCompWrap.h>
 
 
@@ -17,13 +18,15 @@ namespace imtauthgql
 
 class CRemoteSuperuserControllerComp:
 			public imtclientgql::CClientRequestManagerCompBase,
-			virtual public imtauth::ISuperuserController
+			virtual public imtauth::ISuperuserController,
+			virtual public imtauth::ISuperuserSetupController
 {
 public:
 	typedef imtclientgql::CClientRequestManagerCompBase BaseClass;
 
 	I_BEGIN_COMPONENT(CRemoteSuperuserControllerComp)
 		I_REGISTER_INTERFACE(imtauth::ISuperuserController);
+		I_REGISTER_INTERFACE(imtauth::ISuperuserSetupController);
 		I_ASSIGN(m_applicationInfoCompPtr, "ApplicationInfo", "Application Info", true, "");
 		I_ASSIGN(m_superuserNameAttrPtr, "SuperuserName", "Superuser name", false, "superuser");
 		I_ASSIGN(m_superuserMailAttrPtr, "SuperuserMail", "Superuser mail", false, "superuser");
@@ -32,6 +35,16 @@ public:
 
 	// reimplemented (ISuperuserController)
 	virtual bool SetSuperuserPassword(const QByteArray& password) const override;
+
+	// reimplemented (ISuperuserSetupController)
+	virtual bool IsSetupTokenInputRequired() const override;
+	virtual bool CreateSuperuser(const QByteArray& password, const QByteArray& setupToken, QString& errorMessage) const override;
+
+private:
+	/**
+		The token of a server on this machine, read from its file; empty without the reference \c SetupToken.
+	*/
+	QByteArray ReadLocalSetupToken() const;
 
 private:
 	I_REF(ibase::IApplicationInfo, m_applicationInfoCompPtr);

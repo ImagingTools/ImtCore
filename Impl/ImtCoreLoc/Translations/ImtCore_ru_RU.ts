@@ -8874,6 +8874,21 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>Refresh</source>
         <translation>Обновить</translation>
     </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.ui" line="+332"/>
+        <source>Setup token</source>
+        <translation>Токен настройки</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.ui" line="+10"/>
+        <source>The server wrote the setup token to a file on its machine. The log of the server names the file.</source>
+        <translation>Сервер записал токен настройки в файл на своём компьютере. Имя файла указано в журнале сервера.</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.ui" line="+3"/>
+        <source>Enter the setup token</source>
+        <translation>Введите токен настройки</translation>
+    </message>
 </context>
 <context>
     <name>CReportDocumentViewComp</name>
@@ -9148,6 +9163,21 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CStandardLoginGuiComp.h" line="+1"/>
         <source>No connection to the server</source>
         <translation>Нет соединения с сервером</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.ui" line="+267"/>
+        <source>Setup token</source>
+        <translation>Токен настройки</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.ui" line="+10"/>
+        <source>The server wrote the setup token to a file on its machine. The log of the server names the file.</source>
+        <translation>Сервер записал токен настройки в файл на своём компьютере. Имя файла указано в журнале сервера.</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.ui" line="+3"/>
+        <source>Enter the setup token</source>
+        <translation>Введите токен настройки</translation>
     </message>
 </context>
 <context>
@@ -21391,6 +21421,21 @@ Errors: 0</source>
         <source>Create account</source>
         <translation>Создать учётную запись</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/SuperuserPasswordPage.qml" line="-98"/>
+        <source>Setup token</source>
+        <translation>Токен настройки</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/SuperuserPasswordPage.qml" line="+1"/>
+        <source>The server wrote the setup token to a file on its machine. The log of the server names the file.</source>
+        <translation>Сервер записал токен настройки в файл на своём компьютере. Имя файла указано в журнале сервера.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/SuperuserPasswordPage.qml" line="+2"/>
+        <source>Enter the setup token</source>
+        <translation>Введите токен настройки</translation>
+    </message>
 </context>
 <context>
     <name>SupportAssistant</name>
@@ -27584,6 +27629,11 @@ ID входных данных: </translation>
         <source>Password doesn&apos;t match</source>
         <translation>Пароли не совпадают</translation>
     </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.cpp" line="+27"/>
+        <source>Please enter the setup token</source>
+        <translation>Пожалуйста, введите токен настройки</translation>
+    </message>
 </context>
 <context>
     <name>imtauthgui::CStandardLoginGuiComp</name>
@@ -27611,6 +27661,11 @@ ID входных данных: </translation>
         <location line="+62"/>
         <source>Password doesn&apos;t match</source>
         <translation>Пароли не совпадают</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.cpp" line="+27"/>
+        <source>Please enter the setup token</source>
+        <translation>Пожалуйста, введите токен настройки</translation>
     </message>
 </context>
 <context>

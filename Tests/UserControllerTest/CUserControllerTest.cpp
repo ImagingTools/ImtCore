@@ -8,15 +8,20 @@
 #include <thread>
 
 // Qt includes
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QThread>
 #include <QtCore/QUuid>
 
 // ACF includes
+#include <ibase/IApplicationInfo.h>
 #include <icomp/TMakeComponentWrap.h>
 #include <icomp/TSimComponentWrap.h>
 #include <icomp/TSimComponentsFactory.h>
 #include <iprm/TParamsPtr.h>
+#include <iser/CMinimalVersionInfo.h>
 #include <itest/CStandardTestExecutor.h>
 
 // ImtCore includes
@@ -40,11 +45,15 @@
 #include <imtauth/UserIdentifiers.h>
 #include <imtauth/imtauth.h>
 #include <imtauthgql/CUserCollectionControllerComp.h>
+#include <imtauthgql/CRemoteSuperuserControllerComp.h>
 #include <imtauthgql/CUserControllerComp.h>
+#include <imtclientgql/IGqlClient.h>
 #include <imtcrypt/CMD5HashCalculator.h>
 #include <imtcrypt/CPasswordHasherComp.h>
 #include <imtgql/CGqlContext.h>
 #include <imtgql/CGqlRequest.h>
+#include <imtgql/CGqlResponse.h>
+#include <imtgql/IGqlRequestHandler.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Users.h>
 
 
@@ -292,6 +301,85 @@ public:
 	using BaseClass::OnConfirmRegistration;
 	using BaseClass::OnCheckSuperuserExists;
 	using BaseClass::OnCreateSuperuser;
+};
+
+
+// The network between a desktop client and the server: a request reaches the GraphQL handler of the server
+class CLoopbackGqlClientComp: public icomp::CComponentBase, virtual public imtclientgql::IGqlClient
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+	I_BEGIN_COMPONENT(CLoopbackGqlClientComp)
+		I_REGISTER_INTERFACE(imtclientgql::IGqlClient);
+	I_END_COMPONENT
+
+	const imtgql::IGqlRequestHandler* handlerPtr = nullptr;
+
+	GqlResult SendRequest(GqlRequestPtr requestPtr, imtbase::IUrlParam* /*urlParamPtr*/) const override
+	{
+		const imtgql::CGqlRequest* gqlRequestPtr = dynamic_cast<const imtgql::CGqlRequest*>(requestPtr.GetPtr());
+		if (handlerPtr == nullptr || gqlRequestPtr == nullptr){
+			return {{}, EC_INVALID_REQUEST, QStringLiteral("Invalid loopback request")};
+		}
+
+		// Shaped as the GraphQL servlet answers
+		QString errorMessage;
+		const QJsonObject result = handlerPtr->CreateResponse(*gqlRequestPtr, errorMessage);
+		QJsonObject root;
+		if (result.isEmpty()){
+			root.insert("errors", QJsonArray{QJsonObject{{"message", errorMessage}}});
+		}
+		else{
+			const QJsonValue data = result.contains("data") ? result.value("data") : QJsonValue(result);
+			root.insert("data", QJsonObject{{QString::fromUtf8(gqlRequestPtr->GetCommandId()), data}});
+		}
+
+		auto* responsePtr = new imtgql::CGqlResponse(requestPtr);
+		responsePtr->SetResponseData(QJsonDocument(root).toJson(QJsonDocument::Compact));
+		GqlResponsePtr retVal;
+		retVal.SetPtr(responsePtr);
+
+		return {retVal, EC_NONE, {}};
+	}
+
+	bool SendRequestNoWait(GqlRequestPtr /*requestPtr*/, imtbase::IUrlParam* /*urlParamPtr*/) const override
+	{
+		return false;
+	}
+};
+
+
+class CTestApplicationInfoComp: public icomp::CComponentBase, virtual public ibase::IApplicationInfo
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+	I_BEGIN_COMPONENT(CTestApplicationInfoComp)
+		I_REGISTER_INTERFACE(ibase::IApplicationInfo);
+	I_END_COMPONENT
+
+	CTestApplicationInfoComp()
+		:m_versionInfo(nullptr, false)
+	{
+	}
+
+	// reimplemented (ibase::IApplicationInfo)
+	QString GetApplicationAttribute(int /*attributeId*/, bool /*allowTranslation*/) const override
+	{
+		return QString();
+	}
+
+	int GetMainVersionId() const override
+	{
+		return 0;
+	}
+
+	const iser::IVersionInfo& GetVersionInfo() const override
+	{
+		return m_versionInfo;
+	}
+
+private:
+	iser::CMinimalVersionInfo m_versionInfo;
 };
 
 
@@ -981,6 +1069,46 @@ private:
 			request.SetGqlContext(imtgql::IGqlContextSharedPtr::CreateFromUnique(std::move(contextPtr)));
 		}
 	}
+};
+
+
+/**
+	A desktop client of the fixture's server: RemoteSuperuserController with the login window's view of the setup.
+*/
+class CRemoteSetupClient
+{
+public:
+	/**
+		\param readsLocalToken	The client runs on the machine of the server and reads the token from its file.
+	*/
+	CRemoteSetupClient(CFixture& fixture, bool readsLocalToken)
+	{
+		network->handlerPtr = &*fixture.controller;
+		network->InitComponent();
+		applicationInfo->InitComponent();
+
+		remote->SetRef("ApiClient", network);
+		remote->SetRef("ApplicationInfo", applicationInfo);
+		remote->SetStringAttr("SuperuserMail", QStringLiteral("admin@test.local"));
+		if (readsLocalToken){
+			remote->SetRef("SetupToken", fixture.setupToken);
+		}
+		remote->InitComponent();
+	}
+
+	const imtauth::ISuperuserSetupController& Setup()
+	{
+		return remote.GetImpl();
+	}
+
+	const imtauth::ISuperuserController& Controller()
+	{
+		return remote.GetImpl();
+	}
+
+	icomp::TSimSharedComponentPtr<CLoopbackGqlClientComp> network;
+	icomp::TSimSharedComponentPtr<CTestApplicationInfoComp> applicationInfo;
+	icomp::TSimSharedComponentPtr<imtauthgql::CRemoteSuperuserControllerComp> remote;
 };
 
 
@@ -1859,6 +1987,65 @@ void CUserControllerTest::testSetup_WithoutSetupTokenStaysOpen()
 	QCOMPARE(fixture.CheckSuperuserExists(&isSetupTokenRequired), sdl::V1_0::imtauth::ExistsStatus::NOT_EXISTS);
 	QVERIFY(!isSetupTokenRequired);
 	QVERIFY(fixture.CreateSuperuser(QStringLiteral("admin@test.local"), QStringLiteral("Super_Pass_1")));
+}
+
+
+void CUserControllerTest::testSetup_RemoteClientAsksForSetupToken()
+{
+	// The server is on another machine: the user enters the token from the file of the server
+	CFixture fixture(false, true, true);
+	CRemoteSetupClient client(fixture, false);
+
+	QVERIFY(client.Setup().IsSetupTokenInputRequired());
+	const QByteArray token = fixture.StoredSetupToken();
+	QVERIFY(!token.isEmpty());
+
+	// Without the token or with a wrong one: refused, and the user is told why
+	QString errorMessage;
+	QVERIFY(!client.Setup().CreateSuperuser("Super_Pass_1", QByteArray(), errorMessage));
+	QVERIFY(errorMessage.contains(QStringLiteral("setup token")));
+	QVERIFY(!client.Setup().CreateSuperuser("Super_Pass_1", imtauth::CSetupTokenComp::CreateToken(), errorMessage));
+	QVERIFY(errorMessage.contains(QStringLiteral("setup token")));
+	QVERIFY(!client.Controller().SetSuperuserPassword("Super_Pass_1"));
+	QCOMPARE(fixture.CountUsers(imtauth::s_superuserLogin), 0);
+
+	// The token as copied from the file, with its line break
+	QVERIFY(client.Setup().CreateSuperuser("Super_Pass_1", token + "\n", errorMessage));
+	QVERIFY(errorMessage.isEmpty());
+	QCOMPARE(fixture.CountUsers(imtauth::s_superuserLogin), 1);
+	QVERIFY(fixture.StoredSetupToken().isEmpty());
+
+	// Once the superuser exists nothing is asked for
+	QVERIFY(!client.Setup().IsSetupTokenInputRequired());
+}
+
+
+void CUserControllerTest::testSetup_RemoteClientOnServerMachineReadsSetupToken()
+{
+	// The server is on the same machine: the token is read from its file, the user enters nothing
+	CFixture fixture(false, true, true);
+	CRemoteSetupClient client(fixture, true);
+
+	QVERIFY(!client.Setup().IsSetupTokenInputRequired());
+	QVERIFY(!fixture.StoredSetupToken().isEmpty());
+
+	QVERIFY(client.Controller().SetSuperuserPassword("Super_Pass_1"));
+	QCOMPARE(fixture.CountUsers(imtauth::s_superuserLogin), 1);
+	QVERIFY(fixture.StoredSetupToken().isEmpty());
+}
+
+
+void CUserControllerTest::testSetup_RemoteClientWithoutSetupToken()
+{
+	// The server requires no token: the login window shows no field, as before
+	CFixture fixture;
+	CRemoteSetupClient client(fixture, false);
+
+	QVERIFY(!client.Setup().IsSetupTokenInputRequired());
+
+	QString errorMessage;
+	QVERIFY(client.Setup().CreateSuperuser("Super_Pass_1", QByteArray(), errorMessage));
+	QCOMPARE(fixture.CountUsers(imtauth::s_superuserLogin), 1);
 }
 
 

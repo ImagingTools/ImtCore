@@ -15,7 +15,8 @@ on its own machine. Whoever creates the account must be able to read that file, 
    security audit trail has `SetupTokenIssued` with the file. Neither names the token.
 2. `GetApplicationInfo` (`superuser.setupTokenRequired`) and `CheckSuperuserExists` (`setupTokenRequired`) tell the client
    to ask for the token. The page *Create the administrator account* (`SuperuserPasswordPage.qml`) then shows the field
-   *Setup token*.
+   *Setup token*, and so does the login window of the Qt widget applications (`StandardLoginGui`), unless it can read the
+   token from the file of a server on the same machine.
 3. `CreateSuperuser` with `setupToken`: the token is checked before anything else of the input. A missing or wrong token
    is refused and recorded as `SuperuserSetup` (failure, `Missing setup token` / `Wrong setup token`).
 4. Once the superuser is created, the file is removed. If the superuser is removed later, the next setup gets a new token.
@@ -48,6 +49,17 @@ Components with an optional reference `SetupToken`:
 | `ApplicationInfoController` | `GetApplicationInfo` reports `superuser.setupTokenRequired` and issues the token. |
 | `RemoteSuperuserController` | Reads the token from the file and sends it with `CreateSuperuser`. For a desktop application whose server runs on the same machine (or in the same process): the access to the file is the proof. |
 
+`RemoteSuperuserController` also implements `imtauth::ISuperuserSetupController`, which the login windows
+`StandardLoginGui` and `RemoteStandardLoginGui` (`ImtAuthGuiPck`) use through their reference `SuperuserController`:
+
+- `IsSetupTokenInputRequired()` asks the server with `CheckSuperuserExists`. It is `true` if the server requires a token and
+  `RemoteSuperuserController` cannot read it, because it has no `SetupToken` or the file is not there (server on another
+  machine). The login window then shows the field *Setup token*.
+- `CreateSuperuser(password, setupToken, errorMessage)` sends the entered token, or the token read from the file if none was
+  entered. A refusal returns the message of the server, which the login window shows.
+
+A `SuperuserController` without this interface works as before: the login window shows no field.
+
 The composites `UsersPage`, `ApplicationInfoController`, `RootDataController` and `RemoteAuthorizableClient` export the
 reference as `SetupToken`.
 
@@ -66,7 +78,5 @@ refused.
 
 ## Limitations
 
-- The login window of the Qt widget applications (`StandardLoginGui`) has no field for the token. It works only with
-  `RemoteSuperuserController` reading the token on the machine of the server.
-- Clients other than `SuperuserPasswordPage.qml` (product-specific setup pages, scripts) must send `setupToken` once a
-  product enables it.
+- Clients other than `SuperuserPasswordPage.qml` and the login windows (product-specific setup pages, scripts) must send
+  `setupToken` once a product enables it.

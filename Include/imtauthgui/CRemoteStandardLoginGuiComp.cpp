@@ -264,8 +264,9 @@ void CRemoteStandardLoginGuiComp::on_SetPasswordButton_clicked()
 		StackedWidget->setCurrentIndex(US_WAIT_INDICATOR);
 
 		QString password = SuPasswordEdit->text();
+		QByteArray setupToken = m_isSetupTokenInputRequired ? SetupTokenEdit->text().trimmed().toUtf8() : QByteArray();
 
-		m_setSuPasswordThread.Start(password.toUtf8());
+		m_setSuPasswordThread.Start(password.toUtf8(), setupToken);
 	}
 }
 
@@ -297,6 +298,12 @@ void CRemoteStandardLoginGuiComp::on_SuConfirmPasswordEdit_textEdited(const QStr
 }
 
 
+void CRemoteStandardLoginGuiComp::on_SetupTokenEdit_textEdited(const QString& /*text*/)
+{
+	CheckSuPassword();
+}
+
+
 void CRemoteStandardLoginGuiComp::OnSetSuPasswordFinished()
 {
 	SetSuPasswordThread::ThreadState state = m_setSuPasswordThread.GetState();
@@ -306,7 +313,13 @@ void CRemoteStandardLoginGuiComp::OnSetSuPasswordFinished()
 	else if (state == SetSuPasswordThread::ThreadState::TS_FAILED){
 		StackedWidget->setCurrentIndex(US_ENTER_SU_PASSWORD);
 
-		QMessageBox::critical(GetWidget(), tr("User Management"), tr("Password for the super user could not be set"), QMessageBox::Close);
+		// The message of the server tells, for example, that the setup token is wrong
+		QString errorMessage = m_setSuPasswordThread.GetErrorMessage();
+		if (errorMessage.isEmpty()){
+			errorMessage = tr("Password for the super user could not be set");
+		}
+
+		QMessageBox::critical(GetWidget(), tr("User Management"), errorMessage, QMessageBox::Close);
 	}
 }
 
@@ -350,6 +363,7 @@ void CRemoteStandardLoginGuiComp::OnConnectionStatusUpdate(
 				StackedWidget->setCurrentIndex(US_USER_PASSWORD_LOGIN);
 			}
 			else if (status == imtauth::ISuperuserProvider::ES_NOT_EXISTS){
+				UpdateSetupTokenInput();
 				LoadPasswordRules();
 				StackedWidget->setCurrentIndex(US_ENTER_SU_PASSWORD);
 			}
@@ -418,11 +432,24 @@ void CRemoteStandardLoginGuiComp::CheckSuPassword()
 	else if (password != confirmPassword){
 		message = tr("Password doesn't match");
 	}
+	else if (m_isSetupTokenInputRequired && SetupTokenEdit->text().trimmed().isEmpty()){
+		message = tr("Please enter the setup token");
+	}
 
 	SuPasswordMessage->setStyleSheet(message.isEmpty() ? "" : "color: red");
 	SuPasswordMessage->setText(message);
 
 	SetPasswordButton->setEnabled(message.isEmpty());
+}
+
+
+void CRemoteStandardLoginGuiComp::UpdateSetupTokenInput()
+{
+	// Asked when the page is shown: a server on this machine needs no input, its token is read from its file
+	m_isSetupTokenInputRequired = m_superuserSetupCompPtr.IsValid() && m_superuserSetupCompPtr->IsSetupTokenInputRequired();
+
+	SetupTokenLabel->setVisible(m_isSetupTokenInputRequired);
+	SetupTokenEdit->setVisible(m_isSetupTokenInputRequired);
 }
 
 
@@ -492,9 +519,11 @@ CRemoteStandardLoginGuiComp::SetSuPasswordThread::SetSuPasswordThread(CRemoteSta
 }
 
 
-void CRemoteStandardLoginGuiComp::SetSuPasswordThread::Start(const QByteArray& suPassword)
+void CRemoteStandardLoginGuiComp::SetSuPasswordThread::Start(const QByteArray& suPassword, const QByteArray& setupToken)
 {
 	m_suPassword = suPassword;
+	m_setupToken = setupToken;
+	m_errorMessage.clear();
 
 	QThread::start();
 }
@@ -506,20 +535,30 @@ CRemoteStandardLoginGuiComp::SetSuPasswordThread::ThreadState CRemoteStandardLog
 }
 
 
+QString CRemoteStandardLoginGuiComp::SetSuPasswordThread::GetErrorMessage() const
+{
+	return m_errorMessage;
+}
+
+
 // protected methods of the embedded class SetSuPasswordThread
 
 // reimplemented (QThread)
 
 void CRemoteStandardLoginGuiComp::SetSuPasswordThread::run()
 {
-	if (m_parent.m_superuserControllerCompPtr.IsValid()){
-		if (m_parent.m_superuserControllerCompPtr->SetSuperuserPassword(m_suPassword)){
-			m_state = TS_OK;
-		}
-		else{
-			m_state = TS_FAILED;
-		}
+	bool isCreated = false;
+	if (m_parent.m_superuserSetupCompPtr.IsValid()){
+		isCreated = m_parent.m_superuserSetupCompPtr->CreateSuperuser(m_suPassword, m_setupToken, m_errorMessage);
 	}
+	else if (m_parent.m_superuserControllerCompPtr.IsValid()){
+		isCreated = m_parent.m_superuserControllerCompPtr->SetSuperuserPassword(m_suPassword);
+	}
+	else{
+		return;
+	}
+
+	m_state = isCreated ? TS_OK : TS_FAILED;
 }
 
 
