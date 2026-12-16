@@ -348,7 +348,11 @@ ListModel {
 			index = 0
 		}
 
-		let item = this.get(index).item
+		let element = this.get(index)
+		if (element === undefined || element === null){
+			return false
+		}
+		let item = element.item
 		return item !== null && item !== undefined && item[key] !== undefined;
 	}
 

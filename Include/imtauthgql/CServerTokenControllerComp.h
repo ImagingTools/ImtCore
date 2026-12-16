@@ -43,6 +43,7 @@ public:
 	I_BEGIN_COMPONENT(CServerTokenControllerComp);
 		I_ASSIGN(m_tokenManagerCompPtr, "PersonalAccessTokenManager", "Personal access token manager", true, "PersonalAccessTokenManager");
 		I_ASSIGN(m_clientProductCatalogCompPtr, "ClientProductCatalog", "Products whose servers may be given a token of this server", true, "ClientProductCatalog");
+		I_ASSIGN(m_offerResetUserPasswordAttrPtr, "OfferResetUserPassword", "Allow explicit administrative password reset delegation", true, false);
 		I_ASSIGN(m_organizationPermissionsCompPtr, "OrganizationsPermissionsProvider", "Organization permissions assignable to server tokens, separate from product roles", false, "OrganizationsPermissionsProvider");
 		I_ASSIGN(m_permissionTreeCompPtr, "PermissionTree", "Permissions of this server, given to the roles of the products", true, "PermissionTree");
 		I_ASSIGN(m_receiverCompPtr, "ServerTokenReceiver", "While it takes the servers of products without tokens, the permissions of this server are given without a token too", false, "ServerTokenReceiver");
@@ -153,6 +154,7 @@ private:
 	I_REF(imtauth::IPersonalAccessTokenManager, m_tokenManagerCompPtr);
 	I_REF(imtauth::IClientProductCatalog, m_clientProductCatalogCompPtr);
 	I_REF(imtlic::IProductInfo, m_permissionTreeCompPtr);
+	I_ATTR(bool, m_offerResetUserPasswordAttrPtr);
 	I_REF(imtlic::IFeatureInfoProvider, m_organizationPermissionsCompPtr);
 	I_REF(imtservergql::IServerTokenReceiver, m_receiverCompPtr);
 	I_REF(imtbase::IObjectCollection, m_instanceCollectionCompPtr);

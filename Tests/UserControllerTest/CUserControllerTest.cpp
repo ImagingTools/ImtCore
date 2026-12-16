@@ -665,7 +665,7 @@ public:
 		controller->InitComponent();
 	}
 
-	QByteArray AddUser(const QByteArray& login, const QString& password, const QByteArray& externalSystemId = QByteArray())
+	QByteArray AddUser(const QByteArray& login, const QString& password, const QByteArray& externalSystemId = QByteArray(), const QByteArray& productId = QByteArray())
 	{
 		const QByteArray objectId = NewId();
 
@@ -675,6 +675,9 @@ public:
 		user.SetName(QString::fromUtf8(login));
 		user.SetMail(Mail(login));
 		user.SetPasswordHash(Hash(login, password));
+		if (!productId.isEmpty()){
+			user.SetLocalPermissions(productId, {QByteArrayLiteral("/Read")});
+		}
 		if (!externalSystemId.isEmpty()){
 			imtauth::IUserInfo::SystemInfo systemInfo;
 			systemInfo.systemId = externalSystemId;
@@ -723,12 +726,18 @@ public:
 		return dynamic_cast<const imtauth::IUserInfo*>(dataPtr.GetPtr());
 	}
 
+	QByteArray passwordSender;
+	QByteArray passwordTenant;
+	QByteArrayList passwordBoundary;
+	imtgql::IGqlContext::PrincipalKind passwordPrincipal = imtgql::IGqlContext::PK_USER;
+
 	ChangeResult ChangePassword(
 				const QByteArray& login,
 				const QString& oldPassword,
 				const QString& newPassword,
 				const QString& verificationCode = QString(),
-				const imtauth::IUserInfo* requestUserPtr = nullptr)
+				const imtauth::IUserInfo* requestUserPtr = nullptr,
+				const QByteArray& verifiedUserId = QByteArray())
 	{
 		imtgql::CGqlParamObject input;
 		input.InsertParam("login", QVariant(login));
@@ -741,7 +750,7 @@ public:
 		}
 
 		imtgql::CGqlRequest request;
-		SetupRequest(request, "ChangePassword", input, requestUserPtr);
+		SetupRequest(request, "ChangePassword", input, requestUserPtr, verifiedUserId);
 
 		QString errorMessage;
 		const sdl::V1_0::imtauth::CChangePasswordGqlRequest changeRequest(request, false);
@@ -956,6 +965,12 @@ private:
 			contextPtr->SetProductId("Puma");
 			contextPtr->SetUserInfo(requestUserPtr);
 			contextPtr->SetUserId(requestUserId);
+			if (commandId == "ChangePassword" && !passwordSender.isEmpty()){
+				contextPtr->SetServerProductId(passwordSender);
+				contextPtr->SetTenantId(passwordTenant);
+				contextPtr->SetPrincipalKind(passwordPrincipal);
+				contextPtr->SetPermissionBoundary(passwordBoundary);
+			}
 			request.SetGqlContext(imtgql::IGqlContextSharedPtr::CreateFromUnique(std::move(contextPtr)));
 		}
 	}
@@ -1122,6 +1137,48 @@ void CUserControllerTest::testAdmin_ChangesAnotherPasswordWithoutOldPassword()
 	const ChangeResult result = fixture.ChangePassword("alice", QString(), "Reset_Pass_1", QString(), &admin);
 	QVERIFY2(result.success, qPrintable(result.message));
 	QVERIFY(fixture.HasPassword("alice", "Reset_Pass_1"));
+}
+
+
+void CUserControllerTest::testForwardedResetRequiresDelegation()
+{
+	const QByteArray reset = imtauth::s_resetUserPasswordPermission;
+	const QByteArray edit = QByteArrayLiteral("/Administration/Users/Edit/Change");
+
+	for (int scenario = 0; scenario < 7; ++scenario){
+		CFixture fixture;
+		fixture.AddUser("alice", "Old_Pass_1", QByteArray(), scenario == 6 ? QByteArray("OtherProduct") : QByteArray());
+		fixture.passwordSender = "ProLife";
+		fixture.passwordTenant = scenario == 4 ? QByteArray("tenant") : QByteArray();
+		fixture.passwordPrincipal = scenario == 5 ? imtgql::IGqlContext::PK_SERVICE : imtgql::IGqlContext::PK_USER;
+		fixture.passwordBoundary = scenario == 1 || scenario == 2 ? QByteArrayList{edit} : QByteArrayList{reset};
+
+		imtauth::CUserInfo boundedActor;
+		boundedActor.SetId("su");
+		boundedActor.SetLocalPermissions("Puma", scenario == 1 || scenario == 3 ? QByteArrayList{edit} : QByteArrayList{reset});
+
+		const ChangeResult result = fixture.ChangePassword("alice", QString(), "Reset_Pass_1", QString(), &boundedActor);
+		const bool allowed = scenario == 0 || scenario == 6;
+		QCOMPARE(result.success, allowed);
+		QCOMPARE(fixture.HasPassword("alice", "Reset_Pass_1"), allowed);
+		QCOMPARE(fixture.HasPassword("alice", "Old_Pass_1"), !allowed);
+	}
+}
+
+
+void CUserControllerTest::testSignedInUserChangesOnlyOwnPassword()
+{
+	CFixture fixture;
+	const QByteArray aliceId = fixture.AddUser("alice", "Old_Pass_1");
+	fixture.AddUser("bob", "Old_Pass_2");
+	imtauth::CUserInfo actor;
+	actor.SetId("alice");
+	const ChangeResult rejected = fixture.ChangePassword("bob", "Old_Pass_2", "New_Pass_2", QString(), &actor, aliceId);
+	QVERIFY(!rejected.success);
+	QVERIFY(fixture.HasPassword("bob", "Old_Pass_2"));
+	const ChangeResult changed = fixture.ChangePassword("alice", "Old_Pass_1", "New_Pass_1", QString(), &actor, aliceId);
+	QVERIFY2(changed.success, qPrintable(changed.message));
+	QVERIFY(fixture.HasPassword("alice", "New_Pass_1"));
 }
 
 

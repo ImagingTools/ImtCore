@@ -41,6 +41,7 @@ private slots:
 	void ChangeOfAnAccessModelDropsOrganizationData();
 	void GrantingAuthorityOfRequest_data();
 	void GrantingAuthorityOfRequest();
+	void PasswordResetDelegation();
 	void GrantedPermissionsAreChecked_data();
 	void GrantedPermissionsAreChecked();
 	void GrantingAuthorityIsCopied_data();

@@ -87,8 +87,10 @@ class ListModel extends QtObject {
 
     // roles: the roles a 'change' touched (dataChanged), all of them when not given
     // a 'move' gives to: the index the moved rows start at afterwards (QAbstractItemModel::rowsMoved)
+    // with blocked signals (QObject::blockSignals) neither the cells nor the views learn of the change
     $notify(kind, index, count, roles = null, to = -1){
         this.$write(ListModel.COUNT, this.$rows.length)
+        if(this.$f & engine.BLOCKED) return
         if(kind === 'change'){
             for(let i = index; i < index + count; i++) if(this.$rows[i] !== writingElement) notifyCells(this.$rows[i], roles)
         }
