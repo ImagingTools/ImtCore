@@ -338,14 +338,17 @@ void CDocumentActionJournalTest::EntriesOfDocumentWritesTest()
 	QCOMPARE(entries.at(5).operation, imtdb::IDocumentActionJournal::EO_RESTORED);
 	QCOMPARE(entries.at(5).revisionAfter, qlonglong(1));
 
-	// Removing a document that is not active writes no entry
+	// Removing a document that is not active is recorded too, without revisions: the removal is not rolled back
 	QVERIFY(fixture.Remove(*contextPtr, "unknown"));
 	QVERIFY(fixture.journal->GetEntries(s_tenantId, documentActionId, entries));
-	QCOMPARE(entries.size(), 6);
+	QCOMPARE(entries.size(), 7);
+	QCOMPARE(entries.at(6).operation, imtdb::IDocumentActionJournal::EO_REMOVED);
+	QCOMPARE(entries.at(6).documentId, QByteArray("unknown"));
+	QCOMPARE(entries.at(6).revisionBefore, qlonglong(-1));
 
 	imtdb::IDocumentActionJournal::DocumentActionInfo info;
 	QVERIFY(fixture.journal->GetDocumentActionInfo(s_tenantId, documentActionId, info));
-	QCOMPARE(info.entryCount, 6);
+	QCOMPARE(info.entryCount, 7);
 }
 
 
@@ -360,18 +363,24 @@ void CDocumentActionJournalTest::EntriesOnlyForOpenDocumentActionOfTenantTest()
 	QVERIFY(fixture.Entry(*fixture.CreateContext("x'); DROP TABLE \"Groups\"; --"), "g1", imtdb::IDocumentActionJournal::EO_CREATED).isEmpty());
 	QVERIFY(imtdb::CDocumentActionJournalQueries::CreateDocumentEntryQuery(nullptr, QByteArray(), s_table, "g1", imtdb::IDocumentActionJournal::EO_CREATED, fixture.RevisionExpression()).isEmpty());
 
-	// An unknown document action, a document action of another tenant: the write happens, no entry
-	QVERIFY(fixture.Create(*fixture.CreateContext(QUuid::createUuid().toByteArray(QUuid::WithoutBraces)), "g1"));
-	QVERIFY(fixture.Update(*fixture.CreateContext(documentActionId, "tenant-b"), "g1"));
-	QCOMPARE(fixture.engine->CountRows(QStringLiteral("DocumentActionEntries")), 0);
-	QCOMPARE(fixture.engine->CountRows(QStringLiteral("Groups")), 2);
+	// An unknown document action, a document action of another tenant: the write is refused, nothing is written
+	QVERIFY(!fixture.Create(*fixture.CreateContext(QUuid::createUuid().toByteArray(QUuid::WithoutBraces)), "g1"));
+	QCOMPARE(fixture.engine->CountRows(QStringLiteral("Groups")), 0);
+	QVERIFY(fixture.Create(*fixture.CreateContext(documentActionId), "g1"));
+	QVERIFY(!fixture.Update(*fixture.CreateContext(documentActionId, "tenant-b"), "g1"));
+	QVERIFY(!fixture.Remove(*fixture.CreateContext(documentActionId, "tenant-b"), "g1"));
+	QVERIFY(!fixture.engine->ExecuteTransaction(imtdb::CDocumentActionJournalQueries::CreateUnrecordedEntryQuery(fixture.CreateContext(documentActionId, "tenant-b").get(), QByteArray(), "Tenants")));
+	QCOMPARE(fixture.engine->CountRows(QStringLiteral("DocumentActionEntries")), 1);
+	QCOMPARE(fixture.engine->CountRows(QStringLiteral("Groups")), 1);
 
-	// A finished document action takes no more entries
+	// A finished document action takes no more writes
 	QVERIFY(fixture.Update(*fixture.CreateContext(documentActionId), "g1"));
-	QCOMPARE(fixture.engine->CountRows(QStringLiteral("DocumentActionEntries")), 1);
+	QCOMPARE(fixture.engine->CountRows(QStringLiteral("DocumentActionEntries")), 2);
+	QCOMPARE(fixture.engine->CountRows(QStringLiteral("Groups")), 2);
 	QVERIFY(fixture.journal->SetDocumentActionState(s_tenantId, documentActionId, imtdb::IDocumentActionJournal::DAS_APPLIED));
-	QVERIFY(fixture.Update(*fixture.CreateContext(documentActionId), "g1"));
-	QCOMPARE(fixture.engine->CountRows(QStringLiteral("DocumentActionEntries")), 1);
+	QVERIFY(!fixture.Update(*fixture.CreateContext(documentActionId), "g1"));
+	QCOMPARE(fixture.engine->CountRows(QStringLiteral("DocumentActionEntries")), 2);
+	QCOMPARE(fixture.engine->CountRows(QStringLiteral("Groups")), 2);
 
 	// A document ID with quotes and ';' is kept as a value
 	const QByteArray strangeId = "g'; DELETE FROM \"Groups\"; --";
@@ -381,7 +390,7 @@ void CDocumentActionJournalTest::EntriesOnlyForOpenDocumentActionOfTenantTest()
 	QVERIFY(fixture.journal->GetEntries(s_tenantId, secondId, entries));
 	QCOMPARE(entries.size(), 1);
 	QCOMPARE(entries.at(0).documentId, strangeId);
-	QCOMPARE(fixture.engine->CountRows(QStringLiteral("Groups")), 4);
+	QCOMPARE(fixture.engine->CountRows(QStringLiteral("Groups")), 2);
 }
 
 

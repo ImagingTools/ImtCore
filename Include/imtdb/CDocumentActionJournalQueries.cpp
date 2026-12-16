@@ -146,7 +146,6 @@ QString CDocumentActionJournalQueries::CreateDocumentEntryQuery(
 
 	QString revisionBefore;
 	QString revisionAfter;
-	QString condition;
 
 	switch (operation){
 	case imtdb::IDocumentActionJournal::EO_CREATED:
@@ -161,17 +160,19 @@ QString CDocumentActionJournalQueries::CreateDocumentEntryQuery(
 		revisionAfter = QStringLiteral(R"((SELECT MAX(%1) + 1 FROM %2 WHERE %3))").arg(revisionExpression, table, documentCondition);
 		break;
 
+	/*
+		Written also for a document that is not active (removed) or not removed (restored), with no revisions:
+		the bindings and shares of the IDs are changed all the same, and such a document action is not rolled back.
+	*/
 	case imtdb::IDocumentActionJournal::EO_REMOVED:
 		revisionBefore = activeRevision;
 		revisionAfter = activeRevision;
-		condition = QStringLiteral(R"(EXISTS (SELECT 1 FROM %1 WHERE %2 AND %1."State" = 'Active'))").arg(table, documentCondition);
 		break;
 
 	case imtdb::IDocumentActionJournal::EO_RESTORED:
 		revisionBefore = QStringLiteral(R"((SELECT MAX(%1) FROM %2 WHERE %3 AND %2."State" = 'Disabled'))")
 					.arg(revisionExpression, table, documentCondition);
 		revisionAfter = revisionBefore;
-		condition = QStringLiteral(R"(EXISTS (SELECT 1 FROM %1 WHERE %2 AND %1."State" = 'Disabled'))").arg(table, documentCondition);
 		break;
 
 	case imtdb::IDocumentActionJournal::EO_UNRECORDED:
@@ -186,8 +187,7 @@ QString CDocumentActionJournalQueries::CreateDocumentEntryQuery(
 				documentId,
 				GetOperationId(operation),
 				revisionBefore,
-				revisionAfter,
-				condition);
+				revisionAfter);
 }
 
 
@@ -209,8 +209,7 @@ QString CDocumentActionJournalQueries::CreateUnrecordedEntryQuery(
 				QByteArray(),
 				GetOperationId(imtdb::IDocumentActionJournal::EO_UNRECORDED),
 				NULL_DATA_LITERAL,
-				NULL_DATA_LITERAL,
-				QString());
+				NULL_DATA_LITERAL);
 }
 
 
@@ -244,16 +243,19 @@ QString CDocumentActionJournalQueries::CreateEntryQuery(
 			const QByteArray& documentId,
 			const QByteArray& operationId,
 			const QString& revisionBefore,
-			const QString& revisionAfter,
-			const QString& condition)
+			const QString& revisionAfter)
 {
 	const QString documentActions = QuoteIdentifier(s_documentActionsTable);
 	const QString entries = QuoteIdentifier(s_entriesTable);
 
-	QString query = QStringLiteral(
+	/*
+		The ID of the document action is selected with its conditions: without an open document action of the tenant
+		it is NULL, the NOT NULL constraint of the column fails the statement, and the write of the transaction with it.
+	*/
+	const QString query = QStringLiteral(
 				R"(INSERT INTO %1 ("Id", "DocumentActionId", "Position", "TableSchema", "TableName", "DocumentId", "Operation", "RevisionBefore", "RevisionAfter") )"
-				R"(SELECT %2, %3."Id", (SELECT COUNT(*) FROM %1 WHERE %1."DocumentActionId" = %4), %5, %6, %7, %8, %9, %10 )"
-				R"(FROM %3 WHERE %3."Id" = %4 AND %3."TenantId" = %11 AND %3."State" = 'Applying')")
+				R"(SELECT %2, (SELECT %3."Id" FROM %3 WHERE %3."Id" = %4 AND %3."TenantId" = %11 AND %3."State" = 'Applying'), )"
+				R"((SELECT COUNT(*) FROM %1 WHERE %1."DocumentActionId" = %4), %5, %6, %7, %8, %9, %10;)")
 				.arg(
 							/*1*/ entries,
 							/*2*/ Text(QUuid::createUuid().toByteArray(QUuid::WithoutBraces)),
@@ -267,11 +269,7 @@ QString CDocumentActionJournalQueries::CreateEntryQuery(
 							/*10*/ revisionAfter,
 							/*11*/ Text(tenantId));
 
-	if (!condition.isEmpty()){
-		query += QStringLiteral(" AND ") + condition;
-	}
-
-	return query + QLatin1Char(';');
+	return query;
 }
 
 

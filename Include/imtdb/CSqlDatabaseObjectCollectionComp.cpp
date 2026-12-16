@@ -157,12 +157,13 @@ QByteArray CSqlDatabaseObjectCollectionComp::InsertNewObject(
 				description,
 				defaultValuePtr,
 				operationContextPtr);
-	MarkUnrecordedWrite(operationContextPtr, objectQuery.query);
 	if (objectQuery.query.isEmpty()){
 		SendErrorMessage(0, "Database query could not be created", "Database collection");
 
 		return nullptr;
 	}
+
+	const QByteArray markerQuery = CreateUnrecordedWriteMarker(operationContextPtr, objectQuery.query);
 
 	istd::IChangeable::ChangeSet changeSet(CF_ADDED);
 	changeSet.SetChangeInfo(CN_ELEMENT_INSERTED, objectId);
@@ -177,10 +178,10 @@ QByteArray CSqlDatabaseObjectCollectionComp::InsertNewObject(
 	bool transactionSuccess = false;
 
 	if(bindValues.isEmpty()){
-		transactionSuccess = ExecuteTransaction(objectQuery.query);
+		transactionSuccess = ExecuteTransaction(markerQuery + objectQuery.query);
 	}
 	else{
-		transactionSuccess = ExecuteTransaction(objectQuery.query, bindValues);
+		transactionSuccess = ExecuteBoundTransaction(markerQuery, objectQuery.query, bindValues);
 	}
 
 	if (!transactionSuccess){
@@ -228,7 +229,7 @@ bool CSqlDatabaseObjectCollectionComp::RemoveElements(const Ids& elementIds, con
 	}
 
 	QByteArray query = m_objectDelegateCompPtr->CreateDeleteObjectsQuery(*this, elementIds, operationContextPtr);
-	MarkUnrecordedWrite(operationContextPtr, query);
+	query.prepend(CreateUnrecordedWriteMarker(operationContextPtr, query));
 	if (query.isEmpty()){
 		SendErrorMessage(0, "Database query could not be created", "Database collection");
 
@@ -270,7 +271,7 @@ bool CSqlDatabaseObjectCollectionComp::RemoveElementSet(
 	}
 
 	QByteArray query = m_objectDelegateCompPtr->CreateDeleteObjectSetQuery(*this, selectionParamsPtr, operationContextPtr);
-	MarkUnrecordedWrite(operationContextPtr, query);
+	query.prepend(CreateUnrecordedWriteMarker(operationContextPtr, query));
 	if (query.isEmpty()){
 		SendErrorMessage(0, "Database query could not be created", "Database collection");
 
@@ -312,7 +313,7 @@ bool CSqlDatabaseObjectCollectionComp::RestoreObjects(
 	}
 
 	QByteArray query = m_objectDelegateCompPtr->CreateRestoreObjectsQuery(*this, objectIds, operationContextPtr);
-	MarkUnrecordedWrite(operationContextPtr, query);
+	query.prepend(CreateUnrecordedWriteMarker(operationContextPtr, query));
 	if (query.isEmpty()){
 		SendErrorMessage(0, "Database query could not be created", "Database collection");
 
@@ -354,7 +355,7 @@ bool CSqlDatabaseObjectCollectionComp::RestoreObjectSet(
 	}
 
 	QByteArray query = m_objectDelegateCompPtr->CreateRestoreObjectSetQuery(*this, selectionParamsPtr, operationContextPtr);
-	MarkUnrecordedWrite(operationContextPtr, query);
+	query.prepend(CreateUnrecordedWriteMarker(operationContextPtr, query));
 	if (query.isEmpty()){
 		SendErrorMessage(0, "Database query could not be created", "Database collection");
 
@@ -447,12 +448,13 @@ bool CSqlDatabaseObjectCollectionComp::SetObjectData(
 	operationContextPtr = PrepareOperationContext(QByteArrayLiteral("Update"), objectId, &object, operationContextPtr, generatedContext);
 
 	auto objectQuery = m_objectDelegateCompPtr->CreateUpdateObjectQueryWithParameters(*this, objectId, object, operationContextPtr);
-	MarkUnrecordedWrite(operationContextPtr, objectQuery.query);
 	if (objectQuery.query.isEmpty()){
 		SendErrorMessage(0, "Database query could not be created", "Database collection");
 
 		return false;
 	}
+
+	const QByteArray markerQuery = CreateUnrecordedWriteMarker(operationContextPtr, objectQuery.query);
 
 	istd::IChangeable::ChangeSet changeSet(CF_OBJECT_DATA_CHANGED);
 	changeSet.SetChangeInfo(CN_OBJECT_DATA_CHANGED, objectId);
@@ -464,8 +466,8 @@ bool CSqlDatabaseObjectCollectionComp::SetObjectData(
 	istd::CChangeNotifier changeNotifier(this, &changeSet);
 
 	const bool transactionSuccess = objectQuery.bindValues.isEmpty()
-										? ExecuteTransaction(objectQuery.query)
-										: ExecuteTransaction(objectQuery.query, objectQuery.bindValues);
+										? ExecuteTransaction(markerQuery + objectQuery.query)
+										: ExecuteBoundTransaction(markerQuery, objectQuery.query, objectQuery.bindValues);
 	if (transactionSuccess){
 		SetLastOperationStatus(OS_OK);
 
@@ -1172,27 +1174,81 @@ void CSqlDatabaseObjectCollectionComp::OnComponentDestroyed()
 
 // private methods
 
-void CSqlDatabaseObjectCollectionComp::MarkUnrecordedWrite(const imtbase::IOperationContext* operationContextPtr, const QByteArray& query) const
+QByteArray CSqlDatabaseObjectCollectionComp::CreateUnrecordedWriteMarker(const imtbase::IOperationContext* operationContextPtr, const QByteArray& query) const
 {
-	if (query.isEmpty() || CDocumentActionJournalQueries::GetDocumentActionId(operationContextPtr).isEmpty() || !m_dbEngineCompPtr.IsValid() || !m_objectDelegateCompPtr.IsValid()){
-		return;
+	if (query.isEmpty() || CDocumentActionJournalQueries::GetDocumentActionId(operationContextPtr).isEmpty() || !m_objectDelegateCompPtr.IsValid()){
+		return QByteArray();
 	}
 
 	// A delegate that records the documents it writes adds the entries to its statements
 	if (CDocumentActionJournalQueries::ContainsEntryQuery(query)){
-		return;
+		return QByteArray();
 	}
 
-	const QString markerQuery = CDocumentActionJournalQueries::CreateUnrecordedEntryQuery(
+	return CDocumentActionJournalQueries::CreateUnrecordedEntryQuery(
 				operationContextPtr,
 				m_objectDelegateCompPtr->GetTableScheme(),
-				m_objectDelegateCompPtr->GetTableName());
+				m_objectDelegateCompPtr->GetTableName()).toUtf8();
+}
 
-	QSqlError sqlError;
-	m_dbEngineCompPtr->ExecSqlQuery(markerQuery.toUtf8(), &sqlError);
-	if (sqlError.type() != QSqlError::NoError){
-		SendWarningMessage(0, QStringLiteral("The document action journal could not mark a write that cannot be rolled back"), "Database collection");
+
+bool CSqlDatabaseObjectCollectionComp::ExecuteBoundTransaction(const QByteArray& leadingQuery, const QByteArray& sqlQuery, const QVariantMap& bindValues) const
+{
+	if (leadingQuery.isEmpty()){
+		return ExecuteTransaction(sqlQuery, bindValues);
 	}
+
+	if (!m_dbEngineCompPtr.IsValid()){
+		SendCriticalMessage(0, "Invalid component configuration: Database engine missing", "Database collection");
+
+		return false;
+	}
+
+	// A statement with bound values is prepared alone: the leading statements are executed before it, in its transaction
+	const bool isOwnTransaction = AreInternalTransactionsEnabled();
+	if (isOwnTransaction && !m_dbEngineCompPtr->BeginTransaction()){
+		qCritical() << "Failed to begin SQL transaction with queries:" << sqlQuery;
+
+		return false;
+	}
+
+	QSqlError error;
+	for (QString singleQuery: imtdb::SplitSqlStatements(QString::fromUtf8(leadingQuery))){
+		if (singleQuery.trimmed().isEmpty()){
+			continue;
+		}
+
+		singleQuery.replace('\b', ';');
+
+		m_dbEngineCompPtr->ExecSqlQuery(singleQuery.toUtf8(), &error);
+		if (error.type() != QSqlError::NoError){
+			ReportExecutionError(error, singleQuery.toUtf8());
+			break;
+		}
+	}
+
+	if (error.type() == QSqlError::NoError){
+		m_dbEngineCompPtr->ExecSqlQuery(sqlQuery, bindValues, &error);
+		if (error.type() != QSqlError::NoError){
+			ReportExecutionError(error, sqlQuery);
+		}
+	}
+
+	if (error.type() != QSqlError::NoError){
+		if (isOwnTransaction){
+			m_dbEngineCompPtr->CancelTransaction();
+		}
+
+		return false;
+	}
+
+	if (isOwnTransaction && !m_dbEngineCompPtr->FinishTransaction()){
+		qCritical() << "Failed to finish SQL transaction with queries:" << sqlQuery;
+
+		return false;
+	}
+
+	return true;
 }
 
 

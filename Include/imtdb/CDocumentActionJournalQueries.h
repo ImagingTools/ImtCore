@@ -20,8 +20,9 @@ namespace imtdb
 	shared by the journal and the document delegates that write the entries.
 
 	An entry statement is written before the statements that change the document, in the same transaction.
-	It adds the entry only while the document action of the tenant is in the state "Applying", so an operation
-	context with an unknown, finished or foreign document action writes nothing into the journal.
+	It fails, and with it the transaction of the write, unless the document action of the tenant is in the state
+	"Applying": a write in an operation context with an unknown, finished or foreign document action is refused,
+	so that no write of a document action is left out of its journal.
 	The statements contain no ';' inside values, so they can be split into single statements.
 */
 class CDocumentActionJournalQueries
@@ -81,8 +82,7 @@ private:
 				const QByteArray& documentId,
 				const QByteArray& operationId,
 				const QString& revisionBefore,
-				const QString& revisionAfter,
-				const QString& condition);
+				const QString& revisionAfter);
 	static QString Text(const QByteArray& value);
 };
 
