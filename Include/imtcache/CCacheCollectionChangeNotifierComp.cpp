@@ -21,11 +21,15 @@ constexpr int MAX_PENDING_MESSAGES = 5000;
 
 // reimplemented (imtservergql::CGqlPublisherCompBase)
 
-bool CCacheCollectionChangeNotifierComp::PublishData(const QByteArray& commandId, const QByteArray& data) const
+bool CCacheCollectionChangeNotifierComp::PublishDataFiltered(
+			const QByteArray& commandId,
+			const QByteArray& data,
+			std::function<bool(const imtgql::CGqlRequest&)> predicate) const
 {
 	PendingMessage message;
 	message.commandId = commandId;
 	message.data = data;
+	message.predicate = predicate;
 	message.changedAtMs = QDateTime::currentMSecsSinceEpoch();
 
 	{
@@ -95,7 +99,7 @@ void CCacheCollectionChangeNotifierComp::OnCacheUpdated(bool isOk, qint64 starte
 	}
 
 	for (const PendingMessage& message : std::as_const(readyMessages)){
-		BaseClass::PublishData(message.commandId, message.data);
+		BaseClass::PublishDataFiltered(message.commandId, message.data, message.predicate);
 	}
 }
 
