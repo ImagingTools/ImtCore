@@ -202,6 +202,10 @@ private:
 	{
 		QJsonObject document;
 		QDateTime fetchedAt;
+
+		/// Last failed read and its error, while no document was read
+		QDateTime failedAt;
+		QString failure;
 	};
 
 	ProviderEntries CollectProviders() const;
@@ -220,11 +224,27 @@ private:
 	bool ReadIdTokenClaims(const IExternalOidcProvider& provider, const Endpoints& endpoints, const PendingLogin& login, const QString& idToken, QJsonObject& claims, QString& errorMessage) const;
 	bool SendRequest(const QString& url, const QByteArray& postData, const QByteArray& bearerToken, QJsonObject& response, QString& errorMessage) const;
 	const IExternalDirectory* FindDirectory(const IExternalOidcProvider& provider) const;
-	bool FindProviderByIssuer(const QString& issuer, const QString& tenantId, ProviderEntry& entry) const;
+	ProviderEntries FindProvidersByIssuer(const QString& issuer, const QString& tenantId) const;
 	void ForgetSession(const QByteArray& sessionId) const;
 	bool SynchronizeProviderAccounts(const IExternalOidcProvider& provider, const IExternalDirectory& directory, AccountSyncResult& result) const;
 	bool SetUserEnabled(const QByteArray& userId, bool isEnabled) const;
-	LoginResult ResolveUser(const IExternalOidcProvider& provider, const PendingLogin& login, const ExternalAccount& account) const;
+	LoginResult ResolveUser(const ProviderEntry& entry, const PendingLogin& login, const ExternalAccount& account) const;
+
+	/**
+		Check whether the provider may vouch for the domain of an e-mail: one of its e-mail domains, or any domain for a
+		provider of the configuration without domains; a provider of the run-time list without domains for none.
+	*/
+	bool IsEmailDomainOfProvider(const ProviderEntry& entry, const QString& email) const;
+
+	/**
+		Message refusing the sign-in if the organization of the e-mail signs in with another provider; empty otherwise.
+	*/
+	QString GetRequiredProviderRefusal(const IExternalOidcProvider& provider, const QString& email) const;
+
+	/**
+		Check whether a user is the superuser (SuperuserId) or an administrator.
+	*/
+	bool IsSuperuser(const QByteArray& userId, const IUserInfo& user) const;
 	LoginResult LinkAccount(const IExternalOidcProvider& provider, const QByteArray& userId, const ExternalAccount& account) const;
 	LoginResult RegisterUser(const IExternalOidcProvider& provider, const PendingLogin& login, const ExternalAccount& account) const;
 	bool SynchronizeGroups(const IExternalOidcProvider& provider, const QByteArray& userId, const ExternalAccount& account, QString& errorMessage) const;

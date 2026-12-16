@@ -11,6 +11,7 @@
 // ImtCore includes
 #include <imtbase/CObjectCollectionBase.h>
 #include <imtbase/CObjectCollectionComp.h>
+#include <imtauth/ExternalHttp.h>
 #include <imtauth/IAccountLockoutController.h>
 #include <imtauth/ICredentialController.h>
 #include <imtauth/CTenantInfo.h>
@@ -795,12 +796,16 @@ public:
 		externalLogin->m_result.subject = QStringLiteral("erin-sub");
 	}
 
-	sdl::V1_0::imtauth::CExternalLoginPayload Complete(const QString& mfaCode = QString())
+	sdl::V1_0::imtauth::CExternalLoginPayload Complete(const QString& mfaCode = QString(), const QVariant& browserKey = QVariant())
 	{
 		imtgql::CGqlParamObject input;
 		input.InsertParam("loginId", QVariant(QStringLiteral("login-1")));
 		if (!mfaCode.isEmpty()){
 			input.InsertParam("mfaCode", QVariant(mfaCode));
+		}
+
+		if (browserKey.isValid()){
+			input.InsertParam("browserKey", browserKey);
 		}
 
 		imtgql::CGqlRequest request;
@@ -1052,10 +1057,43 @@ void CAuthorizationControllerTest::testAuthorization_PasswordRefusedWhereTheProv
 		QVERIFY(!payload.refreshToken.HasValue() || payload.refreshToken->isEmpty());
 	}
 
+	// A login that looks like an e-mail of another domain does not hide the e-mail of the user
+	fixture.AddPasswordUser("hank@personal.example", QStringLiteral("hank@corp.example"));
+	payload = fixture.SignIn(QStringLiteral("hank@personal.example"), QStringLiteral("Right_Pass_1"), errorMessage);
+	QVERIFY2(errorMessage.isEmpty(), qPrintable(errorMessage));
+	QVERIFY(payload.externalProviderRequired.HasValue());
+	QCOMPARE(*payload.externalProviderRequired->id, QByteArrayLiteral("corp"));
+	QVERIFY(!payload.token.HasValue() || payload.token->isEmpty());
+
 	// Another domain keeps the password
 	fixture.AddPasswordUser("grace", QStringLiteral("grace@example.com"));
 	payload = fixture.SignIn(QStringLiteral("grace"), QStringLiteral("Right_Pass_1"), errorMessage);
 	QVERIFY(!payload.externalProviderRequired.HasValue());
+}
+
+
+void CAuthorizationControllerTest::testCompleteExternalLogin_BrowserKeyIsChecked()
+{
+	CExternalSignInFixture fixture;
+	fixture.externalLogin->m_result.browserKeyHash = imtauth::ExternalHttp::HashBrowserKey("browser-key-1");
+
+	// The OAuth page sends the cookie of its browser: another browser does not finish the sign-in
+	sdl::V1_0::imtauth::CExternalLoginPayload payload = fixture.Complete(QString(), QVariant(QStringLiteral("browser-key-2")));
+	QCOMPARE(CExternalSignInFixture::GetStatus(payload), QByteArrayLiteral("Failed"));
+	QVERIFY(!payload.authorization.HasValue());
+
+	// Neither does a browser without the cookie
+	payload = fixture.Complete(QString(), QVariant(QString()));
+	QCOMPARE(CExternalSignInFixture::GetStatus(payload), QByteArrayLiteral("Failed"));
+	QVERIFY(fixture.externalLogin->m_registeredSessionIds.isEmpty());
+
+	payload = fixture.Complete(QString(), QVariant(QStringLiteral("browser-key-1")));
+	QCOMPARE(CExternalSignInFixture::GetStatus(payload), QByteArrayLiteral("SignedIn"));
+	QVERIFY(payload.authorization.HasValue());
+
+	// The application polls without a browser key: its login ID is the secret
+	payload = fixture.Complete();
+	QCOMPARE(CExternalSignInFixture::GetStatus(payload), QByteArrayLiteral("SignedIn"));
 }
 
 

@@ -45,6 +45,8 @@ constexpr qint64	s_clockSkewSecs				= 120;
 constexpr int		s_maxSecondFactorAttempts	= 5;
 constexpr qint64	s_secondFactorTimeoutSecs	= 300;
 constexpr qint64	s_minKeyRefreshIntervalSecs	= 60;
+// A discovery document that cannot be read is not asked for again within this time: every sign-in step would wait for it
+constexpr qint64	s_discoveryRetrySecs		= 60;
 constexpr qint64	s_cleanupIntervalSecs		= 60;
 constexpr qint64	s_logoutTokenMaxAgeSecs		= 600;
 constexpr qint64	s_maxSessionRecordDays		= 30;
@@ -354,6 +356,47 @@ IExternalLoginController::ProviderInfo CExternalLoginControllerComp::GetRequired
 }
 
 
+bool CExternalLoginControllerComp::IsEmailDomainOfProvider(const ProviderEntry& entry, const QString& email) const
+{
+	const QString domain = GetEmailDomain(email);
+	if (domain.isEmpty()){
+		return false;
+	}
+
+	// A provider with e-mail domains vouches for these domains only
+	const QStringList domains = entry.providerPtr->GetEmailDomains();
+	if (!domains.isEmpty()){
+		return domains.contains(domain);
+	}
+
+	// A provider of the run-time list is run by an organization, which can put any e-mail into its tokens:
+	// without domains it vouches for none
+	return !entry.ownerPtr.IsValid();
+}
+
+
+bool CExternalLoginControllerComp::IsSuperuser(const QByteArray& userId, const IUserInfo& user) const
+{
+	const QByteArray superuserId = *m_superuserIdAttrPtr;
+
+	return user.IsAdmin() || (!superuserId.isEmpty() && (userId == superuserId || user.GetId() == superuserId));
+}
+
+
+QString CExternalLoginControllerComp::GetRequiredProviderRefusal(const IExternalOidcProvider& provider, const QString& email) const
+{
+	const ProviderInfo requiredProvider = GetRequiredProviderForEmail(email);
+	if (requiredProvider.id.isEmpty() || requiredProvider.id == provider.GetProviderId()){
+		return QString();
+	}
+
+	SendWarningMessage(0, QStringLiteral("The sign-in with '%1' was refused: the organization of '%2' signs in with '%3' only")
+				.arg(ToText(provider.GetProviderId()), email, ToText(requiredProvider.id)));
+
+	return QStringLiteral("Your organization signs in with %1 only.").arg(requiredProvider.name);
+}
+
+
 bool CExternalLoginControllerComp::ReturnLoginResult(const QByteArray& loginId, const LoginResult& result) const
 {
 	if (loginId.isEmpty() || result.status != LS_SIGNED_IN || result.secondFactorAttempts >= s_maxSecondFactorAttempts){
@@ -480,35 +523,49 @@ bool CExternalLoginControllerComp::HandleBackchannelLogout(const QByteArray& log
 		return false;
 	}
 
-	// The provider is found by the issuer; its keys decide whether the token is genuine
+	// The providers are found by the issuer; their keys and client IDs decide which one the token is for.
+	// Several providers can share an issuer (several app registrations of one tenant).
 	const QString issuer = token.payload.value(QStringLiteral("iss")).toString();
-	ProviderEntry entry;
-	if (!FindProviderByIssuer(issuer, token.payload.value(QStringLiteral("tid")).toString(), entry)){
+	const ProviderEntries candidates = FindProvidersByIssuer(issuer, token.payload.value(QStringLiteral("tid")).toString());
+	if (candidates.isEmpty()){
 		errorMessage = QStringLiteral("The logout token was issued by an unknown issuer");
 
 		return false;
 	}
 
-	const IExternalOidcProvider& provider = *entry.providerPtr;
-
-	Endpoints endpoints;
-	if (!ResolveEndpoints(provider, endpoints, errorMessage)){
-		return false;
-	}
-
-	// The token arrives from the network, not over the connection to the provider: its signature is always verified
+	ProviderEntry entry;
 	QJsonObject claims;
 	QJsonObject header;
-	if (!VerifyTokenSignature(provider, endpoints, logoutToken, claims, header, errorMessage)){
+	for (const ProviderEntry& candidate : candidates){
+		Endpoints endpoints;
+		QJsonObject candidateClaims;
+		QJsonObject candidateHeader;
+
+		// The token arrives from the network, not over the connection to the provider: its signature is always verified
+		if (!ResolveEndpoints(*candidate.providerPtr, endpoints, errorMessage) ||
+					!VerifyTokenSignature(*candidate.providerPtr, endpoints, logoutToken, candidateClaims, candidateHeader, errorMessage)){
+			continue;
+		}
+
+		// OpenID Connect Back-Channel Logout 1.0, 2.6
+		if (!IsAudienceValid(candidateClaims, ToText(candidate.providerPtr->GetClientId()))){
+			errorMessage = QStringLiteral("The logout token was issued for another client");
+
+			continue;
+		}
+
+		entry = candidate;
+		claims = candidateClaims;
+		header = candidateHeader;
+
+		break;
+	}
+
+	if (entry.providerPtr == nullptr){
 		return false;
 	}
 
-	// OpenID Connect Back-Channel Logout 1.0, 2.6
-	if (!IsAudienceValid(claims, ToText(provider.GetClientId()))){
-		errorMessage = QStringLiteral("The logout token was issued for another client");
-
-		return false;
-	}
+	const IExternalOidcProvider& provider = *entry.providerPtr;
 
 	const qint64 now = QDateTime::currentSecsSinceEpoch();
 	const QJsonValue issuedAtValue = claims.value(QStringLiteral("iat"));
@@ -600,6 +657,9 @@ bool CExternalLoginControllerComp::HandleBackchannelLogout(const QByteArray& log
 	}
 
 	if (!isRead){
+		// The provider sends the token again: it must not be refused as used then
+		m_recordStore.Remove(tokenRecord.GetId());
+
 		errorMessage = QStringLiteral("The sessions of the account cannot be read");
 
 		return false;
@@ -648,15 +708,14 @@ bool CExternalLoginControllerComp::HandleFrontchannelLogout(
 
 	if (!browserKey.isEmpty()){
 		const CExternalLoginRecordStore::Records records = m_recordStore.FindByLookupKey(
-					s_browserSessionKind, GetBrowserLookupKey(ToHash(browserKey)), &isRead);
+					s_browserSessionKind, GetBrowserLookupKey(ExternalHttp::HashBrowserKey(browserKey)), &isRead);
 		for (const CExternalLoginRecord& record : records){
 			candidateIds.append(record.GetData());
 		}
 	}
 
-	QByteArray providerId;
 	if (!issuer.isEmpty() && !providerSessionId.isEmpty()){
-		ProviderEntry entry;
+		// Every provider of the issuer: several app registrations of one tenant share it
 		const ProviderEntries entries = CollectProviders();
 		for (const ProviderEntry& candidate : entries){
 			// The tenant is not sent: an issuer with "{tenantid}" is completed with each allowed tenant
@@ -667,7 +726,7 @@ bool CExternalLoginControllerComp::HandleFrontchannelLogout(
 			}
 
 			if (isAccepted){
-				providerId = candidate.providerPtr->GetProviderId();
+				const QByteArray providerId = candidate.providerPtr->GetProviderId();
 
 				bool isProviderSessionRead = true;
 				const CExternalLoginRecordStore::Records records = m_recordStore.FindByLookupKey(
@@ -677,8 +736,6 @@ bool CExternalLoginControllerComp::HandleFrontchannelLogout(
 				}
 
 				isRead = isRead && isProviderSessionRead;
-
-				break;
 			}
 		}
 	}
@@ -801,7 +858,7 @@ bool CExternalLoginControllerComp::HandleCallback(
 		ExternalAccount account;
 		QString errorMessage;
 		if (RequestAccount(*entry.providerPtr, login, code, account, errorMessage)){
-			result = ResolveUser(*entry.providerPtr, login, account);
+			result = ResolveUser(entry, login, account);
 			result.isMultiFactorAuthenticated = account.isMultiFactorAuthenticated;
 			result.subject = account.subject;
 			result.providerSessionId = account.providerSessionId;
@@ -810,7 +867,7 @@ bool CExternalLoginControllerComp::HandleCallback(
 			if (result.status == LS_SIGNED_IN){
 				// The browser keeps the key, the store only its hash
 				browserKey = CreateRandomString();
-				result.browserKeyHash = ToHash(browserKey);
+				result.browserKeyHash = ExternalHttp::HashBrowserKey(browserKey);
 			}
 		}
 		else{
@@ -1076,6 +1133,25 @@ bool CExternalLoginControllerComp::ReadDiscoveryDocument(const QString& issuer, 
 		return true;
 	}
 
+	if (cachedDocument.failedAt.isValid() && cachedDocument.failedAt.addSecs(s_discoveryRetrySecs) > now){
+		if (cachedDocument.fetchedAt.isValid()){
+			document = cachedDocument.document;
+
+			return true;
+		}
+
+		errorMessage = cachedDocument.failure;
+
+		return false;
+	}
+
+	auto rememberFailure = [this, &issuer, &now](const QString& failure){
+		QMutexLocker locker(&m_cacheMutex);
+		CachedDocument& entry = m_discoveryDocuments[issuer];
+		entry.failedAt = now;
+		entry.failure = failure;
+	};
+
 	QString url = issuer;
 	while (url.endsWith(QLatin1Char('/'))){
 		url.chop(1);
@@ -1087,10 +1163,13 @@ bool CExternalLoginControllerComp::ReadDiscoveryDocument(const QString& issuer, 
 		if (cachedDocument.fetchedAt.isValid()){
 			// The provider is down: the last document is still the best knowledge of its endpoints
 			SendWarningMessage(0, QStringLiteral("The discovery document of '%1' cannot be read, the cached one is used: %2").arg(issuer, errorMessage));
+			rememberFailure(errorMessage);
 			document = cachedDocument.document;
 
 			return true;
 		}
+
+		rememberFailure(errorMessage);
 
 		return false;
 	}
@@ -1098,12 +1177,15 @@ bool CExternalLoginControllerComp::ReadDiscoveryDocument(const QString& issuer, 
 	// OpenID Connect Discovery 1.0, 4.3: the document must name exactly the issuer it was read from
 	if (response.value(QStringLiteral("issuer")).toString() != issuer){
 		errorMessage = QStringLiteral("The discovery document of '%1' names another issuer").arg(issuer);
+		rememberFailure(errorMessage);
 
 		return false;
 	}
 
 	cachedDocument.document = response;
 	cachedDocument.fetchedAt = now;
+	cachedDocument.failedAt = QDateTime();
+	cachedDocument.failure.clear();
 	{
 		QMutexLocker locker(&m_cacheMutex);
 		m_discoveryDocuments.insert(issuer, cachedDocument);
@@ -1456,22 +1538,21 @@ const IExternalDirectory* CExternalLoginControllerComp::FindDirectory(const IExt
 }
 
 
-bool CExternalLoginControllerComp::FindProviderByIssuer(const QString& issuer, const QString& tenantId, ProviderEntry& entry) const
+CExternalLoginControllerComp::ProviderEntries CExternalLoginControllerComp::FindProvidersByIssuer(const QString& issuer, const QString& tenantId) const
 {
+	ProviderEntries retVal;
 	if (issuer.isEmpty()){
-		return false;
+		return retVal;
 	}
 
 	const ProviderEntries entries = CollectProviders();
 	for (const ProviderEntry& candidate : entries){
 		if (candidate.providerPtr->IsOpenIdConnect() && IsIssuerAccepted(*candidate.providerPtr, issuer, tenantId)){
-			entry = candidate;
-
-			return true;
+			retVal.append(candidate);
 		}
 	}
 
-	return false;
+	return retVal;
 }
 
 
@@ -1483,10 +1564,11 @@ void CExternalLoginControllerComp::ForgetSession(const QByteArray& sessionId) co
 
 
 IExternalLoginController::LoginResult CExternalLoginControllerComp::ResolveUser(
-			const IExternalOidcProvider& provider,
+			const ProviderEntry& entry,
 			const PendingLogin& login,
 			const ExternalAccount& account) const
 {
+	const IExternalOidcProvider& provider = *entry.providerPtr;
 	const QByteArray providerId = provider.GetProviderId();
 
 	IExternalIdentitySharedPtr identityPtr = m_identityManagerCompPtr->FindIdentity(providerId, account.subject);
@@ -1514,6 +1596,14 @@ IExternalLoginController::LoginResult CExternalLoginControllerComp::ResolveUser(
 
 	LoginResult result;
 
+	// The e-mail of the account names a user only if the provider may vouch for its domain, and only if the
+	// organization of the domain does not sign in with another provider
+	const bool isEmailUsable = account.isEmailVerified && IsEmailDomainOfProvider(entry, account.email);
+	QString refusal = GetRequiredProviderRefusal(provider, account.email);
+	if (!refusal.isEmpty()){
+		return CreateFailedResult(refusal);
+	}
+
 	if (identityPtr.IsValid()){
 		const QByteArray userId = identityPtr->GetUserId();
 
@@ -1522,12 +1612,17 @@ IExternalLoginController::LoginResult CExternalLoginControllerComp::ResolveUser(
 			return CreateFailedResult(QStringLiteral("This account has been deactivated. Please contact your administrator."));
 		}
 
+		refusal = GetRequiredProviderRefusal(provider, userPtr->GetMail());
+		if (!refusal.isEmpty()){
+			return CreateFailedResult(refusal);
+		}
+
 		m_identityManagerCompPtr->RegisterSignIn(identityPtr->GetId(), account.email);
 
 		result.status = LS_SIGNED_IN;
 		result.userId = userId;
 	}
-	else if (*m_linkByVerifiedEmailAttrPtr && account.isEmailVerified){
+	else if (*m_linkByVerifiedEmailAttrPtr && isEmailUsable){
 		bool isRead = true;
 		const QByteArrayList userIds = UserIdentifiers::FindUsersByMail(*m_userCollectionCompPtr, account.email, &isRead);
 		if (!isRead){
@@ -1536,10 +1631,19 @@ IExternalLoginController::LoginResult CExternalLoginControllerComp::ResolveUser(
 			return CreateFailedResult(QStringLiteral("The user could not be found."));
 		}
 
-		if (userIds.count() == 1){
-			IUserInfoSharedPtr userPtr = GetUser(userIds.first());
+		IUserInfoSharedPtr userPtr = (userIds.count() == 1) ? GetUser(userIds.first()) : IUserInfoSharedPtr();
+		if (userPtr.IsValid() && IsSuperuser(userIds.first(), *userPtr)){
+			// The superuser links the account in the profile: an e-mail is no proof strong enough for that account
+			SendWarningMessage(0, QStringLiteral("The %1 account '%2' is not linked by its e-mail: the user is the superuser").arg(provider.GetProviderName(), account.email));
+		}
+		else if (userIds.count() == 1){
 			if (userPtr.IsValid() && !userPtr->IsEnabled()){
 				return CreateFailedResult(QStringLiteral("This account has been deactivated. Please contact your administrator."));
+			}
+
+			refusal = userPtr.IsValid() ? GetRequiredProviderRefusal(provider, userPtr->GetMail()) : QString();
+			if (!refusal.isEmpty()){
+				return CreateFailedResult(refusal);
 			}
 
 			result = LinkAccount(provider, userIds.first(), account);
@@ -1555,7 +1659,7 @@ IExternalLoginController::LoginResult CExternalLoginControllerComp::ResolveUser(
 	}
 
 	if (result.status != LS_SIGNED_IN){
-		if (*m_allowRegistrationAttrPtr && account.isEmailVerified){
+		if (*m_allowRegistrationAttrPtr && isEmailUsable){
 			result = RegisterUser(provider, login, account);
 			if (result.status != LS_SIGNED_IN){
 				return result;
@@ -1835,8 +1939,6 @@ bool CExternalLoginControllerComp::SynchronizeProviderAccounts(
 		return false;
 	}
 
-	const QByteArray superuserId = *m_superuserIdAttrPtr;
-
 	for (const Answer& answer : std::as_const(answers)){
 		const QByteArray userId = answer.identityPtr->GetUserId();
 		const QByteArray markId = s_syncDisabledPrefix + ToHash(providerId + '\n' + userId);
@@ -1870,7 +1972,7 @@ bool CExternalLoginControllerComp::SynchronizeProviderAccounts(
 			continue;
 		}
 
-		if (userId == superuserId || userPtr->GetId() == superuserId){
+		if (IsSuperuser(userId, *userPtr)){
 			SendWarningMessage(0, QStringLiteral("The '%1' account of the superuser is disabled or deleted in the directory, the superuser stays enabled").arg(ToText(providerId)));
 
 			continue;

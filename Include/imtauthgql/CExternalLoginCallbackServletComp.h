@@ -25,12 +25,6 @@ public:
 		I_ASSIGN(m_callbackHandlerCompPtr, "CallbackHandler", "Handler finishing the login with the provider response", true, "ExternalLoginCallbackHandler");
 	I_END_COMPONENT;
 
-	/**
-		Cookie holding the browser key of a sign-in, read by the front-channel logout (CExternalFrontchannelLogoutServletComp).
-		Sent with every request to the server, also in a frame of the provider: Secure, HttpOnly, SameSite=None.
-	*/
-	static const QByteArray s_browserCookieName;
-
 protected:
 	// reimplemented (imtrest::CHttpServletCompBase)
 	virtual imtrest::ConstResponsePtr OnGet(

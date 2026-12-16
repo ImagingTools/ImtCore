@@ -15,6 +15,7 @@
 
 // ImtCore includes
 #include <imtauth/COAuthRecord.h>
+#include <imtauth/ExternalHttp.h>
 #include <imtcrypt/CJsonWebSignature.h>
 
 
@@ -110,13 +111,14 @@ QString GetOrganizationLabel(const IOAuthUserAuthenticator::Organization& organi
 }
 
 
+// The confirming button comes first in every form, so Enter submits it; the row is reversed to show Deny on the left
 const QString s_pageStyle = QStringLiteral(
 			"<style>body{font-family:'Segoe UI',sans-serif;margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#f5f5f5;color:#202020}"
 			"main{width:100%;max-width:400px;padding:32px;background:#fff;border:1px solid #ddd;border-radius:8px;box-sizing:border-box}"
 			"h1{font-size:20px;margin:0 0 12px}p{margin:0 0 12px;line-height:1.5}.error{color:#b00020}"
 			"label{display:block;margin:12px 0 4px}input[type=text],input[type=password]{width:100%;padding:8px;box-sizing:border-box;border:1px solid #bbb;border-radius:4px}"
 			"label.choice{display:flex;gap:8px;align-items:center;margin:8px 0}"
-			".buttons{display:flex;gap:8px;margin-top:20px}button{flex:1;padding:10px;border-radius:4px;border:1px solid #888;background:#fff;cursor:pointer}"
+			".buttons{display:flex;flex-direction:row-reverse;gap:8px;margin-top:20px}button{flex:1;padding:10px;border-radius:4px;border:1px solid #888;background:#fff;cursor:pointer}"
 			"button.allow{background:#1a5fb4;border-color:#1a5fb4;color:#fff}"
 			".notice{max-height:200px;overflow:auto;white-space:pre-wrap;padding:8px;margin:12px 0 0;border:1px solid #bbb;border-radius:4px}"
 			".accept{display:flex;gap:8px;align-items:flex-start}"
@@ -177,8 +179,23 @@ void COAuthAuthorizationServer::SetSettings(const Settings& settings)
 
 		// The key ID follows the key, so a client finds a changed key by its ID
 		const QByteArray keyId = imtcrypt::CJsonWebSignature::GetKeyThumbprint(publicKey);
+
+		// A key that cannot sign (an RSA key shorter than 2048 bits) is found now, not at every token exchange
+		QString signError;
+		if (!algorithm.isEmpty() && !keyId.isEmpty()){
+			QJsonObject testHeader;
+			testHeader["alg"] = algorithm;
+			testHeader["typ"] = QStringLiteral("JWT");
+			QJsonObject testClaims;
+			testClaims["iss"] = m_settings.issuerUrl;
+			if (imtcrypt::CJsonWebSignature::Sign(testHeader, testClaims, m_settings.idTokenSigningKey, &signError).isEmpty()){
+				algorithm.clear();
+			}
+		}
+
 		if (algorithm.isEmpty() || keyId.isEmpty()){
-			SendErrorMessage(0, QStringLiteral("The signing key of the ID tokens cannot be used: an RSA key of at least 2048 bits, a P-256 or an Ed25519 key is needed. OpenID Connect is off"), s_logCategory);
+			SendErrorMessage(0, QStringLiteral("The signing key of the ID tokens cannot be used: an RSA key of at least 2048 bits, a P-256 or an Ed25519 key is needed. OpenID Connect is off%1")
+						.arg(signError.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(signError)), s_logCategory);
 		}
 		else{
 			m_signingPublicKey = publicKey;
@@ -994,8 +1011,8 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ShowAuthoriza
 				"<label for=\"login\">User name</label><input type=\"text\" id=\"login\" name=\"login\" autocomplete=\"username\" required>"
 				"<label for=\"password\">Password</label><input type=\"password\" id=\"password\" name=\"password\" autocomplete=\"current-password\" required>"
 				"<label for=\"code\">Code from your authenticator app, if two-factor authentication is on</label><input type=\"text\" id=\"code\" name=\"code\" autocomplete=\"one-time-code\" inputmode=\"numeric\">"
-				"<div class=\"buttons\"><button type=\"submit\" name=\"action\" value=\"deny\" formnovalidate>Deny</button>"
-				"<button type=\"submit\" name=\"action\" value=\"allow\" class=\"allow\">Allow</button></div>"
+				"<div class=\"buttons\"><button type=\"submit\" name=\"action\" value=\"allow\" class=\"allow\">Allow</button>"
+				"<button type=\"submit\" name=\"action\" value=\"deny\" formnovalidate>Deny</button></div>"
 				"%8"
 				"</form></main></body></html>")
 				.arg(productName.toHtmlEscaped(),
@@ -1035,8 +1052,8 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ShowExternalS
 				"<form method=\"post\" autocomplete=\"off\">"
 				"<input type=\"hidden\" name=\"request_id\" value=\"%6\">"
 				"<label for=\"code\">Code from your authenticator app, if two-factor authentication is on</label><input type=\"text\" id=\"code\" name=\"code\" autocomplete=\"one-time-code\" inputmode=\"numeric\">"
-				"<div class=\"buttons\"><button type=\"submit\" name=\"action\" value=\"deny\">Deny</button>"
-				"<button type=\"submit\" name=\"action\" value=\"external\" class=\"allow\">Continue</button></div>"
+				"<div class=\"buttons\"><button type=\"submit\" name=\"action\" value=\"external\" class=\"allow\">Continue</button>"
+				"<button type=\"submit\" name=\"action\" value=\"deny\">Deny</button></div>"
 				"</form></main></body></html>")
 				.arg(productName.toHtmlEscaped(),
 					s_pageStyle,
@@ -1081,8 +1098,8 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ShowOrganizat
 				"<form method=\"post\">"
 				"<input type=\"hidden\" name=\"request_id\" value=\"%5\">"
 				"%7"
-				"<div class=\"buttons\"><button type=\"submit\" name=\"action\" value=\"deny\" formnovalidate>Deny</button>"
-				"<button type=\"submit\" name=\"action\" value=\"allow\" class=\"allow\">Allow</button></div>"
+				"<div class=\"buttons\"><button type=\"submit\" name=\"action\" value=\"allow\" class=\"allow\">Allow</button>"
+				"<button type=\"submit\" name=\"action\" value=\"deny\" formnovalidate>Deny</button></div>"
 				"</form></main></body></html>")
 				.arg(productName.toHtmlEscaped(),
 					pending.clientName.toHtmlEscaped(),
@@ -1166,7 +1183,7 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::CompleteAutho
 	}
 
 	if (action == "external"){
-		return ContinueExternalSignIn(requestId, pending, params);
+		return ContinueExternalSignIn(requestId, pending, params, ExternalHttp::ReadCookie(request.headers.value("cookie"), ExternalHttp::GetBrowserKeyCookieName()));
 	}
 
 	const QString login = QString::fromUtf8(params.value("login")).trimmed();
@@ -1358,7 +1375,8 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::BeginExternal
 COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ContinueExternalSignIn(
 			const QByteArray& requestId,
 			PendingRequest pending,
-			const QMap<QByteArray, QByteArray>& params)
+			const QMap<QByteArray, QByteArray>& params,
+			const QByteArray& browserKey)
 {
 	if (pending.externalLoginId.isEmpty()){
 		return ShowAuthorizationPage(requestId, pending, QStringLiteral("Choose the account to sign in with."));
@@ -1369,7 +1387,7 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ContinueExter
 	}
 
 	const QString secondFactorCode = QString::fromUtf8(params.value("code")).trimmed();
-	const IOAuthUserAuthenticator::AuthenticationResult result = m_authenticatorPtr->CompleteExternalSignIn(pending.externalLoginId, secondFactorCode, pending.productId);
+	const IOAuthUserAuthenticator::AuthenticationResult result = m_authenticatorPtr->CompleteExternalSignIn(pending.externalLoginId, secondFactorCode, pending.productId, browserKey);
 
 	if (result.status == IOAuthUserAuthenticator::AS_PENDING){
 		return ShowExternalSignInPage(requestId, pending, QStringLiteral("The sign-in at %1 is not finished yet. Finish it in the other window, then continue.").arg(pending.externalProviderName));

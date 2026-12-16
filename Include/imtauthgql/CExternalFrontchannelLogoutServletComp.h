@@ -34,11 +34,6 @@ public:
 		I_ASSIGN(m_jwtSessionControllerCompPtr, "JwtSessionController", "Sessions of the server, the ended ones are removed", true, "JwtSessionController");
 	I_END_COMPONENT;
 
-	/**
-		Value of a cookie in a Cookie header ("a=1; b=2"), empty if it is not there.
-	*/
-	static QByteArray GetCookie(const QByteArray& cookieHeader, const QByteArray& name);
-
 protected:
 	// reimplemented (imtrest::CHttpServletCompBase)
 	virtual imtrest::ConstResponsePtr OnGet(

@@ -6,6 +6,7 @@
 #include <QtCore/QUrlQuery>
 
 // ImtCore includes
+#include <imtauth/ExternalHttp.h>
 #include <imtrest/CHttpResponse.h>
 #include <imtrest/IProtocolEngine.h>
 #include <imtrest/IResponse.h>
@@ -20,7 +21,6 @@ constexpr int s_browserCookieMaxAgeSecs	= 30 * 24 * 3600;
 
 
 // "__Host-": only set over HTTPS, for the whole server and no other host
-const QByteArray CExternalLoginCallbackServletComp::s_browserCookieName = QByteArrayLiteral("__Host-ImtExternalLogin");
 
 
 // protected methods
@@ -115,7 +115,7 @@ imtrest::ConstResponsePtr CExternalLoginCallbackServletComp::CreatePageResponse(
 		if (!browserKey.isEmpty()){
 			headers.insert(
 						QByteArrayLiteral("Set-Cookie"),
-						s_browserCookieName + '=' + browserKey +
+						imtauth::ExternalHttp::GetBrowserKeyCookieName() + '=' + browserKey +
 									QByteArrayLiteral("; Path=/; Max-Age=") + QByteArray::number(s_browserCookieMaxAgeSecs) +
 									QByteArrayLiteral("; Secure; HttpOnly; SameSite=None"));
 		}

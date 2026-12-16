@@ -269,7 +269,8 @@ bool COAuthServletComp::BeginExternalSignIn(
 imtauth::IOAuthUserAuthenticator::AuthenticationResult COAuthServletComp::CompleteExternalSignIn(
 			const QByteArray& loginId,
 			const QString& secondFactorCode,
-			const QByteArray& productId) const
+			const QByteArray& productId,
+			const QByteArray& browserKey) const
 {
 	AuthenticationResult result;
 	if (!*m_externalSignInEnabledAttrPtr){
@@ -281,6 +282,9 @@ imtauth::IOAuthUserAuthenticator::AuthenticationResult COAuthServletComp::Comple
 	if (!secondFactorCode.isEmpty()){
 		input["mfaCode"] = secondFactorCode;
 	}
+
+	// Always sent, also empty: the sign-in is finished only for the browser that went through the provider
+	input["browserKey"] = QString::fromLatin1(browserKey);
 
 	QJsonObject variables;
 	variables["input"] = input;

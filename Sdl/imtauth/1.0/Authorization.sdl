@@ -83,6 +83,9 @@ input ExternalLoginInput {
 	loginId: ID!
 	# One-time password of the authenticator app or a recovery code, after the status MfaRequired
 	mfaCode: String
+	# The browser key cookie of the caller: when set, the login is finished only for the browser that went
+	# through the provider (an empty value matches no login)
+	browserKey: String
 }
 
 type ExternalLoginPayload {

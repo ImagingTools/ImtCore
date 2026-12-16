@@ -198,6 +198,54 @@ QByteArray GetCertificateThumbprint(const QByteArray& certificatePem)
 }
 
 
+QByteArray GetBrowserKeyCookieName()
+{
+	return QByteArrayLiteral("__Host-ImtExternalLogin");
+}
+
+
+QByteArray HashBrowserKey(const QByteArray& browserKey)
+{
+	return QCryptographicHash::hash(browserKey, QCryptographicHash::Sha256).toHex();
+}
+
+
+bool IsBrowserKeyOf(const QByteArray& browserKey, const QByteArray& browserKeyHash)
+{
+	if (browserKey.isEmpty() || browserKeyHash.isEmpty()){
+		return false;
+	}
+
+	const QByteArray hash = HashBrowserKey(browserKey);
+	if (hash.size() != browserKeyHash.size()){
+		return false;
+	}
+
+	// Compared in constant time: the hash is a secret of the server
+	char difference = 0;
+	for (qsizetype i = 0; i < hash.size(); ++i){
+		difference |= hash.at(i) ^ browserKeyHash.at(i);
+	}
+
+	return difference == 0;
+}
+
+
+QByteArray ReadCookie(const QByteArray& cookieHeader, const QByteArray& name)
+{
+	const QList<QByteArray> cookies = cookieHeader.split(';');
+	for (const QByteArray& cookie : cookies){
+		const QByteArray trimmedCookie = cookie.trimmed();
+		const qsizetype separator = trimmedCookie.indexOf('=');
+		if (separator > 0 && trimmedCookie.left(separator).trimmed() == name){
+			return trimmedCookie.mid(separator + 1).trimmed();
+		}
+	}
+
+	return QByteArray();
+}
+
+
 } // namespace ExternalHttp
 
 

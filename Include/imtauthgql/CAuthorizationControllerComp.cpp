@@ -9,6 +9,7 @@
 // ImtCore includes
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtauth/CUserInfo.h>
+#include <imtauth/ExternalHttp.h>
 #include <imtauth/SecurityAudit.h>
 #include <imtauth/CUserConnectionInfo.h>
 #include <imtauth/ITenantInfo.h>
@@ -980,8 +981,12 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::Authoriz
 	// The organization of the user signs in with its provider only. The superuser keeps the password, so an outage
 	// of the provider cannot lock the administration of the server out. Checked after the password, as the states above.
 	if (m_externalLoginControllerCompPtr.IsValid() && !userInfoPtr->IsAdmin()){
-		const QString email = enteredName.contains('@') ? QString::fromUtf8(enteredName) : userInfoPtr->GetMail();
-		const imtauth::IExternalLoginController::ProviderInfo requiredProvider = m_externalLoginControllerCompPtr->GetRequiredProviderForEmail(email);
+		// The stored e-mail and an entered name that looks like one: either can name the organization
+		imtauth::IExternalLoginController::ProviderInfo requiredProvider = m_externalLoginControllerCompPtr->GetRequiredProviderForEmail(userInfoPtr->GetMail());
+		if (requiredProvider.id.isEmpty() && enteredName.contains('@')){
+			requiredProvider = m_externalLoginControllerCompPtr->GetRequiredProviderForEmail(QString::fromUtf8(enteredName));
+		}
+
 		if (!requiredProvider.id.isEmpty()){
 			RegisterAccessAttempt(login, true);
 			imtauth::ReportSecurityEvent(
@@ -1458,6 +1463,26 @@ sdl::V1_0::imtauth::CExternalLoginPayload CAuthorizationControllerComp::OnComple
 	}
 
 	const imtauth::IExternalLoginController::LoginResult result = m_externalLoginControllerCompPtr->TakeLoginResult(*input->loginId);
+
+	// The OAuth sign-in page sends the cookie of its browser: someone who only knows the page of the request must not
+	// finish the sign-in another person made at the provider
+	if (input->browserKey.HasValue() && result.status == imtauth::IExternalLoginController::LS_SIGNED_IN &&
+				!imtauth::ExternalHttp::IsBrowserKeyOf(input->browserKey->toUtf8(), result.browserKeyHash)){
+		imtauth::ReportSecurityEvent(
+					m_securityAuditLogCompPtr.GetPtr(),
+					imtauth::SecurityAuditEvents::s_signInDenied,
+					imtauth::ISecurityAuditLog::O_FAILURE,
+					result.userId,
+					result.userId,
+					QStringLiteral("External sign-in refused, it was finished in another browser"),
+					result.productId);
+
+		response.status = QByteArrayLiteral("Failed");
+		response.message = QStringLiteral("The sign-in was made in another browser. Start the sign-in again in this browser.");
+
+		return response;
+	}
+
 	switch (result.status){
 	case imtauth::IExternalLoginController::LS_PENDING:
 		response.status = QByteArrayLiteral("Pending");

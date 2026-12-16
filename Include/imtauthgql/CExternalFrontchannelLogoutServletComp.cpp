@@ -3,31 +3,14 @@
 
 
 // ImtCore includes
+#include <imtauth/ExternalHttp.h>
 #include <imtrest/CHttpRequest.h>
 #include <imtrest/CHttpResponse.h>
 #include <imtrest/IProtocolEngine.h>
-#include <imtauthgql/CExternalLoginCallbackServletComp.h>
 
 
 namespace imtauthgql
 {
-
-
-// public static methods
-
-QByteArray CExternalFrontchannelLogoutServletComp::GetCookie(const QByteArray& cookieHeader, const QByteArray& name)
-{
-	const QList<QByteArray> cookies = cookieHeader.split(';');
-	for (const QByteArray& cookie : cookies){
-		const QByteArray trimmedCookie = cookie.trimmed();
-		const qsizetype separator = trimmedCookie.indexOf('=');
-		if (separator > 0 && trimmedCookie.left(separator).trimmed() == name){
-			return trimmedCookie.mid(separator + 1).trimmed();
-		}
-	}
-
-	return QByteArray();
-}
 
 
 // protected methods
@@ -40,7 +23,7 @@ imtrest::ConstResponsePtr CExternalFrontchannelLogoutServletComp::OnGet(
 			const HeadersMap& /*headers*/,
 			const imtrest::CHttpRequest& request) const
 {
-	const QByteArray browserKey = GetCookie(request.GetHeaderValue(QByteArrayLiteral("cookie")), CExternalLoginCallbackServletComp::s_browserCookieName);
+	const QByteArray browserKey = imtauth::ExternalHttp::ReadCookie(request.GetHeaderValue(QByteArrayLiteral("cookie")), imtauth::ExternalHttp::GetBrowserKeyCookieName());
 	const QString issuer = QString::fromUtf8(commandParams.value(QByteArrayLiteral("iss")));
 	const QString providerSessionId = QString::fromUtf8(commandParams.value(QByteArrayLiteral("sid")));
 
@@ -83,7 +66,7 @@ imtrest::ConstResponsePtr CExternalFrontchannelLogoutServletComp::CreateResponse
 		if (isBrowserKeySent){
 			headers.insert(
 						QByteArrayLiteral("Set-Cookie"),
-						CExternalLoginCallbackServletComp::s_browserCookieName + QByteArrayLiteral("=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=None"));
+						imtauth::ExternalHttp::GetBrowserKeyCookieName() + QByteArrayLiteral("=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=None"));
 		}
 
 		httpResponsePtr->SetHeaders(headers);

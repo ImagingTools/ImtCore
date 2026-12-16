@@ -238,7 +238,7 @@ protected:
 	*/
 	HttpResponse ShowExternalSignInPage(const QByteArray& requestId, const PendingRequest& pending, const QString& message) const;
 	HttpResponse BeginExternalSignIn(const QByteArray& requestId, PendingRequest pending, const QMap<QByteArray, QByteArray>& params);
-	HttpResponse ContinueExternalSignIn(const QByteArray& requestId, PendingRequest pending, const QMap<QByteArray, QByteArray>& params);
+	HttpResponse ContinueExternalSignIn(const QByteArray& requestId, PendingRequest pending, const QMap<QByteArray, QByteArray>& params, const QByteArray& browserKey);
 	/**
 		A signed-in user: the code goes back, or the user chooses the organization; the same after a password or an external sign-in.
 	*/

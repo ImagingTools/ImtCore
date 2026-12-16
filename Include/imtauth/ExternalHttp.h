@@ -90,6 +90,27 @@ QByteArray CreateClientAssertion(
 */
 QByteArray GetCertificateThumbprint(const QByteArray& certificatePem);
 
+/**
+	Name of the cookie keeping the browser key of an external sign-in (\sa IExternalLoginCallbackHandler::HandleCallback).
+	It binds a finished sign-in to the browser that went through the provider.
+*/
+QByteArray GetBrowserKeyCookieName();
+
+/**
+	Hash of a browser key, as IExternalLoginController::LoginResult::browserKeyHash keeps it.
+*/
+QByteArray HashBrowserKey(const QByteArray& browserKey);
+
+/**
+	Check whether a browser key belongs to a login: false for an empty key or hash.
+*/
+bool IsBrowserKeyOf(const QByteArray& browserKey, const QByteArray& browserKeyHash);
+
+/**
+	Value of a cookie in a Cookie header; empty if it is not set.
+*/
+QByteArray ReadCookie(const QByteArray& cookieHeader, const QByteArray& name);
+
 
 } // namespace ExternalHttp
 

@@ -25,6 +25,11 @@
 #include <imtbase/CObjectCollection.h>
 #include <imtcrypt/CJsonWebSignature.h>
 
+// OpenSSL includes
+#include <openssl/evp.h>
+#include <openssl/pem.h>
+#include <openssl/rsa.h>
+
 
 using namespace imtauth;
 
@@ -300,11 +305,12 @@ public:
 		return beginMessage.isEmpty();
 	}
 
-	virtual AuthenticationResult CompleteExternalSignIn(const QByteArray& loginId, const QString& secondFactorCode, const QByteArray& productId) const override
+	virtual AuthenticationResult CompleteExternalSignIn(const QByteArray& loginId, const QString& secondFactorCode, const QByteArray& productId, const QByteArray& browserKey) const override
 	{
 		lastProductId = productId;
 		lastCompletedLoginId = loginId;
 		lastSecondFactorCode = secondFactorCode;
+		lastBrowserKey = browserKey;
 
 		AuthenticationResult result;
 		result.status = externalStatus;
@@ -336,6 +342,7 @@ public:
 	AuthenticationStatus externalStatus = AS_PENDING;
 	mutable QByteArray lastBegunProviderId;
 	mutable QByteArray lastCompletedLoginId;
+	mutable QByteArray lastBrowserKey;
 	mutable bool lastNoticeAccepted = false;
 	mutable int beginCount = 0;
 };
@@ -543,11 +550,14 @@ struct Fixture
 		server.SetSettings(settings);
 	}
 
-	Server::HttpResponse PostForm(const QList<QPair<QString, QString>>& items)
+	Server::HttpResponse PostForm(const QList<QPair<QString, QString>>& items, const QByteArray& cookie = QByteArray())
 	{
 		Server::HttpRequest request;
 		request.method = "POST";
 		request.headers.insert("origin", "https://auth.example.com");
+		if (!cookie.isEmpty()){
+			request.headers.insert("cookie", cookie);
+		}
 		request.body = CreateForm(items);
 
 		return server.HandleAuthorize(request);
@@ -1953,6 +1963,112 @@ void COAuthAuthorizationServerTest::testExternalSignIn_ProviderButtonsAndFlow()
 
 	const QJsonObject tokens = ParseJson(fixture.ExchangeCode(clientId, code));
 	QCOMPARE(fixture.tokenManager.FindByRaw(tokens.value("access_token").toString().toLatin1())->GetUserId(), QByteArray("user-alice"));
+}
+
+
+void COAuthAuthorizationServerTest::testExternalSignIn_BrowserCookieIsPassed()
+{
+	Fixture fixture;
+	const QByteArray clientId = fixture.RegisterClient();
+
+	IOAuthUserAuthenticator::ExternalProvider corp;
+	corp.id = "corp";
+	corp.name = QStringLiteral("Corp");
+	fixture.authenticator.externalProviders.append(corp);
+
+	const QByteArray requestId = FindRequestId(fixture.Authorize(clientId));
+	QCOMPARE(fixture.PostForm({{"request_id", QString::fromLatin1(requestId)}, {"provider", "corp"}, {"accept_notice", "1"}}).status, Server::HS_OK);
+
+	// The browser key cookie of the request decides who finishes the sign-in (checked by the authenticator)
+	Server::HttpResponse response = fixture.PostForm(
+				{{"request_id", QString::fromLatin1(requestId)}, {"action", "external"}},
+				"theme=dark; __Host-ImtExternalLogin=browser-key-1; other=2");
+	QCOMPARE(response.status, Server::HS_OK);
+	QCOMPARE(fixture.authenticator.lastBrowserKey, QByteArray("browser-key-1"));
+
+	// Without the cookie an empty key is passed, which matches no sign-in
+	fixture.authenticator.lastBrowserKey = "unset";
+	response = fixture.PostForm({{"request_id", QString::fromLatin1(requestId)}, {"action", "external"}});
+	QCOMPARE(response.status, Server::HS_OK);
+	QVERIFY(fixture.authenticator.lastBrowserKey.isEmpty());
+}
+
+
+void COAuthAuthorizationServerTest::testPages_EnterConfirms()
+{
+	// Enter in a field submits the first submit button of the form: it must not be Deny
+	auto firstAction = [](const QByteArray& body){
+		const qsizetype buttonIndex = body.indexOf("<button type=\"submit\"");
+		if (buttonIndex < 0){
+			return QByteArray();
+		}
+
+		const qsizetype valueIndex = body.indexOf("value=\"", buttonIndex) + 7;
+
+		return body.mid(valueIndex, body.indexOf('"', valueIndex) - valueIndex);
+	};
+
+	Fixture fixture;
+	const QByteArray clientId = fixture.RegisterClient();
+
+	IOAuthUserAuthenticator::ExternalProvider corp;
+	corp.id = "corp";
+	corp.name = QStringLiteral("Corp");
+	fixture.authenticator.externalProviders.append(corp);
+
+	const Server::HttpResponse signInPage = fixture.Authorize(clientId);
+	QCOMPARE(firstAction(signInPage.body), QByteArray("allow"));
+	QVERIFY(signInPage.body.contains("value=\"deny\""));
+
+	const QByteArray requestId = FindRequestId(signInPage);
+	const Server::HttpResponse externalPage = fixture.PostForm({{"request_id", QString::fromLatin1(requestId)}, {"provider", "corp"}, {"accept_notice", "1"}});
+	QCOMPARE(firstAction(externalPage.body), QByteArray("external"));
+	QVERIFY(externalPage.body.contains("value=\"deny\""));
+
+	// The code entered on the page of the provider sign-in, submitted with Enter, continues
+	fixture.authenticator.externalStatus = IOAuthUserAuthenticator::AS_SECOND_FACTOR_REQUIRED;
+	const Server::HttpResponse codePage = fixture.PostForm({{"request_id", QString::fromLatin1(requestId)}, {"action", firstAction(externalPage.body)}, {"code", "123456"}});
+	QCOMPARE(codePage.status, Server::HS_OK);
+	QCOMPARE(fixture.authenticator.lastSecondFactorCode, QStringLiteral("123456"));
+	QCOMPARE(firstAction(codePage.body), QByteArray("external"));
+}
+
+
+void COAuthAuthorizationServerTest::testOpenIdConnect_ShortRsaKeyIsRefused()
+{
+	// A 1024-bit RSA key, made for the test only
+	QByteArray shortKey;
+	{
+		EVP_PKEY* keyPtr = EVP_RSA_gen(1024);
+		QVERIFY(keyPtr != nullptr);
+		BIO* bioPtr = BIO_new(BIO_s_mem());
+		QVERIFY(PEM_write_bio_PrivateKey(bioPtr, keyPtr, nullptr, nullptr, 0, nullptr, nullptr) > 0);
+		char* dataPtr = nullptr;
+		const long size = BIO_get_mem_data(bioPtr, &dataPtr);
+		shortKey = QByteArray(dataPtr, int(size));
+		BIO_free(bioPtr);
+		EVP_PKEY_free(keyPtr);
+	}
+
+	Fixture fixture;
+	Server::Settings settings = fixture.server.GetSettings();
+	settings.idTokenSigningKey = shortKey;
+	fixture.server.SetSettings(settings);
+
+	// It cannot sign, so OpenID Connect is not offered: the clients would get no ID token at every exchange
+	QVERIFY(!fixture.server.IsOpenIdConnectEnabled());
+	QVERIFY(!ParseJson(fixture.server.HandleMetadata()).contains("jwks_uri"));
+
+	const QByteArray clientId = fixture.RegisterClient();
+	const QByteArray code = GetRedirectQuery(fixture.SubmitForm(FindRequestId(fixture.AuthorizeOpenId(clientId, "openid email")))).queryItemValue("code").toLatin1();
+	const Server::HttpResponse tokenResponse = fixture.ExchangeCode(clientId, code);
+	QCOMPARE(tokenResponse.status, Server::HS_OK);
+	QVERIFY(!ParseJson(tokenResponse).value("access_token").toString().isEmpty());
+
+	// A key of 2048 bits signs
+	settings.idTokenSigningKey = imtcrypt::CJsonWebSignature::GenerateRsaPrivateKey(2048);
+	fixture.server.SetSettings(settings);
+	QVERIFY(fixture.server.IsOpenIdConnectEnabled());
 }
 
 

@@ -132,11 +132,14 @@ public:
 	/**
 		Finish a sign-in with an external provider like Authenticate: AS_PENDING while the user has not finished it at
 		the provider; AS_SECOND_FACTOR_REQUIRED keeps the login, the same login is finished again with the code.
+		\param browserKey	browser key cookie of the request (\sa ExternalHttp::GetBrowserKeyCookieName); the sign-in
+							is refused unless the same browser went through the provider. Empty matches no sign-in.
 	*/
 	virtual AuthenticationResult CompleteExternalSignIn(
 				const QByteArray& loginId,
 				const QString& secondFactorCode,
-				const QByteArray& productId) const = 0;
+				const QByteArray& productId,
+				const QByteArray& browserKey) const = 0;
 };
 
 

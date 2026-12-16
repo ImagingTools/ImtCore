@@ -161,6 +161,12 @@ int CMockIdentityProvider::GetKeySetRequestCount() const
 }
 
 
+int CMockIdentityProvider::GetFailedDiscoveryRequestCount() const
+{
+	return m_failedDiscoveryRequestCount;
+}
+
+
 void CMockIdentityProvider::SetSigningMode(SigningMode mode)
 {
 	m_signingMode = mode;
@@ -257,6 +263,11 @@ void CMockIdentityProvider::OnReadyRead(QTcpSocket* socketPtr)
 	else if (requestLine.value(0) == "GET" && path == "/jwks"){
 		response = CreateKeySetResponse();
 		statusCode = 200;
+	}
+	else if (requestLine.value(0) == "GET" && path.endsWith("/.well-known/openid-configuration")){
+		// The discovery of another issuer of this host is down
+		++m_failedDiscoveryRequestCount;
+		statusCode = 503;
 	}
 
 	QByteArray reply = QByteArrayLiteral("HTTP/1.1 ") + QByteArray::number(statusCode) + (statusCode == 200 ? " OK" : " Error") + "\r\n";
@@ -483,7 +494,7 @@ QByteArray CMockIdentityProvider::CreateTokenResponse(const QByteArray& body, in
 
 	const bool isValid =
 				value(QStringLiteral("grant_type")) == QStringLiteral("authorization_code") &&
-				value(QStringLiteral("client_id")) == s_clientId &&
+				(value(QStringLiteral("client_id")) == s_clientId || value(QStringLiteral("client_id")) == QStringLiteral("second-client")) &&
 				value(QStringLiteral("client_secret")) == s_clientSecret &&
 				value(QStringLiteral("redirect_uri")) == s_callbackUrl &&
 				!grant.codeChallenge.isEmpty() &&
@@ -1095,11 +1106,14 @@ void CExternalLoginTest::testProviderWithoutIssuerIsNotOffered()
 	QVERIFY(!m_controllerPtr->BeginLogin("noissuer", "product", QByteArray(), loginId, authorizationUrl, errorMessage));
 	QVERIFY(authorizationUrl.isEmpty());
 
-	// The broken entry of the run-time list is left out, the valid one is offered
+	// The broken entry of the run-time list is left out, the valid ones are offered
 	const imtauth::IExternalLoginController::Providers providers = m_firstInstancePtr->GetProviders();
-	QCOMPARE(providers.count(), 1);
+	QCOMPARE(providers.count(), 3);
 	QCOMPARE(providers.first().id, s_organizationProviderId);
 	QCOMPARE(providers.first().name, QStringLiteral("Corp SSO"));
+	for (const imtauth::IExternalLoginController::ProviderInfo& provider : providers){
+		QVERIFY(provider.id != QByteArrayLiteral("broken"));
+	}
 }
 
 
@@ -1808,6 +1822,116 @@ void CExternalLoginTest::testGraphDirectory()
 
 	QCOMPARE(m_identityProvider.GetGraphTokenRequestCount(), graphTokenRequestCount);
 	QCOMPARE(m_identityProvider.GetRejectedTokenRequestCount(), rejectedTokenRequestCount);
+}
+
+
+void CExternalLoginTest::testSuperuserIsNotLinkedByEmail()
+{
+	// The superuser has the verified e-mail of the account, but is linked only in the profile
+	const QString objectId = QStringLiteral("5e5e5e5e-0000-4000-8000-0000000000aa");
+	const imtauth::IExternalLoginController::LoginResult result = SignInWithEntra(objectId, QStringLiteral("su@entra.example"), true);
+	QCOMPARE(result.status, imtauth::IExternalLoginController::LS_FAILED);
+	QVERIFY(!IsLinked("su", s_entraTenantId + QLatin1Char('/') + objectId, s_entraProviderId));
+}
+
+
+void CExternalLoginTest::testOrganizationProviderVouchesForItsDomains()
+{
+	// A provider of the run-time list is run by an organization: without e-mail domains its e-mails link nobody
+	StartedLogin login = StartLogin(QByteArray(), m_firstInstancePtr, "corp2");
+	QJsonObject claims = CreateClaims(login, "corp2-alice-sub", QStringLiteral("alice@example.com"), true);
+	claims.insert(QStringLiteral("aud"), QStringLiteral("second-client"));
+	imtauth::IExternalLoginController::LoginResult result = FinishLogin(login, claims, QJsonObject(), m_firstInstancePtr);
+	QCOMPARE(result.status, imtauth::IExternalLoginController::LS_FAILED);
+	QVERIFY(result.message.contains(QStringLiteral("No user is linked")));
+	QVERIFY(!IsLinked("alice", "corp2-alice-sub", "corp2"));
+
+	// With e-mail domains, only e-mails of these domains
+	login = StartLogin(QByteArray(), m_firstInstancePtr, s_organizationProviderId);
+	result = FinishLogin(login, CreateClaims(login, "corp-alice-sub", QStringLiteral("alice@example.com"), true), QJsonObject(), m_firstInstancePtr);
+	QCOMPARE(result.status, imtauth::IExternalLoginController::LS_FAILED);
+	QVERIFY(!IsLinked("alice", "corp-alice-sub", s_organizationProviderId));
+}
+
+
+void CExternalLoginTest::testRequiredProviderIsEnforced()
+{
+	// corp.example signs in with Corp SSO only: another provider neither links nor signs in its users
+	StartedLogin login = StartLogin(QByteArray(), m_firstInstancePtr, "corp2");
+	QJsonObject claims = CreateClaims(login, "corp2-erin-sub", QStringLiteral("erin@corp.example"), true);
+	claims.insert(QStringLiteral("aud"), QStringLiteral("second-client"));
+	imtauth::IExternalLoginController::LoginResult result = FinishLogin(login, claims, QJsonObject(), m_firstInstancePtr);
+	QCOMPARE(result.status, imtauth::IExternalLoginController::LS_FAILED);
+	QVERIFY2(result.message.contains(QStringLiteral("signs in with Corp SSO only")), qPrintable(result.message));
+
+	// Not even through an account linked before
+	const QByteArray identityId = m_identityManagerPtr->LinkIdentity("erin", "corp2", QStringLiteral("corp2-erin-linked"), QString());
+	QVERIFY(!identityId.isEmpty());
+
+	login = StartLogin(QByteArray(), m_firstInstancePtr, "corp2");
+	claims = CreateClaims(login, "corp2-erin-linked", QString(), false);
+	claims.insert(QStringLiteral("aud"), QStringLiteral("second-client"));
+	result = FinishLogin(login, claims, QJsonObject(), m_firstInstancePtr);
+	QCOMPARE(result.status, imtauth::IExternalLoginController::LS_FAILED);
+	QVERIFY2(result.message.contains(QStringLiteral("signs in with Corp SSO only")), qPrintable(result.message));
+
+	QVERIFY(m_identityManagerPtr->RemoveIdentity(identityId));
+
+	// Corp SSO itself signs the user in
+	login = StartLogin(QByteArray(), m_firstInstancePtr, s_organizationProviderId);
+	result = FinishLogin(login, CreateClaims(login, "erin-sub", QStringLiteral("erin@corp.example"), true), QJsonObject(), m_firstInstancePtr);
+	QCOMPARE(result.status, imtauth::IExternalLoginController::LS_SIGNED_IN);
+	QCOMPARE(result.userId, QByteArrayLiteral("erin"));
+}
+
+
+void CExternalLoginTest::testLogoutOfProvidersSharingAnIssuer()
+{
+	// corp and corp2 are two app registrations of one issuer: the client ID names the provider of a token
+	imtauth::IExternalLoginController::LoginResult session;
+	session.status = imtauth::IExternalLoginController::LS_SIGNED_IN;
+	session.userId = "erin";
+	session.providerId = "corp2";
+	session.subject = QStringLiteral("corp2-shared-sub");
+	session.providerSessionId = QStringLiteral("shared-sid-1");
+	QVERIFY(m_firstInstancePtr->RegisterSession("shared-1", session, QDateTime()));
+	session.providerSessionId = QStringLiteral("shared-sid-2");
+	QVERIFY(m_firstInstancePtr->RegisterSession("shared-2", session, QDateTime()));
+
+	QJsonObject claims = CreateLogoutClaims(QStringLiteral("corp2-shared-sub"), QStringLiteral("shared-sid-1"));
+	claims.insert(QStringLiteral("aud"), QStringLiteral("second-client"));
+
+	QByteArrayList sessionIds;
+	QString errorMessage;
+	QVERIFY2(m_firstInstancePtr->HandleBackchannelLogout(m_identityProvider.Sign(claims, "logout+jwt"), sessionIds, errorMessage), qPrintable(errorMessage));
+	QCOMPARE(sessionIds, QByteArrayList() << "shared-1");
+
+	// A client ID of neither provider is still refused
+	claims = CreateLogoutClaims(QStringLiteral("corp2-shared-sub"), QStringLiteral("shared-sid-2"));
+	claims.insert(QStringLiteral("aud"), QStringLiteral("another-client"));
+	QVERIFY(!m_firstInstancePtr->HandleBackchannelLogout(m_identityProvider.Sign(claims, "logout+jwt"), sessionIds, errorMessage));
+	QVERIFY(sessionIds.isEmpty());
+
+	// The front-channel logout names only issuer and session: every provider of the issuer is asked
+	QVERIFY(m_firstInstancePtr->HandleFrontchannelLogout(QByteArray(), s_issuer, QStringLiteral("shared-sid-2"), sessionIds, errorMessage));
+	QCOMPARE(sessionIds, QByteArrayList() << "shared-2");
+}
+
+
+void CExternalLoginTest::testFailedDiscoveryIsRemembered()
+{
+	// corp3 has its endpoints, only the sign-out endpoint would come from its discovery, which is down:
+	// the sign-in goes on and does not wait for the discovery at every step
+	const int failedCount = m_identityProvider.GetFailedDiscoveryRequestCount();
+	for (int i = 0; i < 3; ++i){
+		QByteArray loginId;
+		QString authorizationUrl;
+		QString errorMessage;
+		QVERIFY2(m_firstInstancePtr->BeginLogin("corp3", "product", QByteArray(), loginId, authorizationUrl, errorMessage), qPrintable(errorMessage));
+		QVERIFY(authorizationUrl.startsWith(QStringLiteral("http://127.0.0.1:18931/oauth2/authorize")));
+	}
+
+	QVERIFY(m_identityProvider.GetFailedDiscoveryRequestCount() <= failedCount + 1);
 }
 
 

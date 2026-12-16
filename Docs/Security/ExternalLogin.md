@@ -42,6 +42,12 @@ UI client                    App server (Lisa, ProLife)        Puma (auth server
    with the product's default role.
 4. Otherwise the sign-in fails: "No user is linked to this ... account".
 
+The e-mail links or registers a user (2. and 3.) only where the provider may vouch for its domain: a provider with
+`emailDomains` for these domains only; a built-in provider without domains (Google, Apple, Microsoft with `xms_edov`)
+for any domain; an entry of the run-time list `OidcProviders` without domains for none, since the organization
+running it can put any e-mail into its tokens. The superuser (`SuperuserId`) is never linked by e-mail, only in the
+profile.
+
 Disabled users cannot sign in. A user has at most one linked account per provider; an account linked to
 another user cannot be linked. The last linked account of a user without password cannot be unlinked.
 
@@ -50,7 +56,7 @@ another user cannot be linked. The last linked account of a user without passwor
 - Endpoints, keys (`jwks_uri`) and the sign-out endpoint a provider does not name are read from
   `<issuer>/.well-known/openid-configuration` (OpenID Connect Discovery 1.0; the document must name exactly that
   issuer, endpoints need HTTPS except on the loopback address). Documents and keys are cached for
-  `MetadataCacheTime` seconds (default 3600). `DiscoveryEnabled` of `GenericOidcProvider` (default on) switches it off.
+  `MetadataCacheTime` seconds (default 3600); a document that cannot be read is not asked for again for 60 seconds. `DiscoveryEnabled` of `GenericOidcProvider` (default on) switches it off.
   For a generic provider the issuer and the client registration are enough.
 - Besides the built-in providers, the setting `OidcProviders` holds a JSON array of further OpenID Connect providers,
   e.g. one per customer organization (`JsonOidcProviderList`). Keys per entry: `id`, `name`, `issuer`, `clientId`
@@ -72,7 +78,9 @@ another user cannot be linked. The last linked account of a user without passwor
 - **SSO only**: with `passwordSignInDisabled` the password sign-in of a user of these domains is refused, also with
   the right password (`Authorization` answers `externalProviderRequired` with the provider, counts the attempt and
   writes an audit event). Superusers keep the password sign-in, so a broken provider cannot lock everybody out.
-  The e-mail is the entered login when it contains `@`, otherwise the e-mail of the user.
+  Both the e-mail of the user and an entered login containing `@` are checked.
+  Another external provider is refused as well, for the e-mail of the account and of the user, also for an account
+  linked before: the organization's own provider (its conditional access, its second factor) cannot be bypassed.
 
 ## Groups from the provider
 
@@ -107,6 +115,8 @@ the provider proves a sign-in with several factors: `amr` with two methods of di
   `sub` and/or `sid`) and ends the sessions of that provider session (`RemoveSession`). Register its public URL as
   back-channel logout URI at the provider; add the servlet to the HTTP handlers next to the callback servlet, with
   `ExternalLoginController` and `JwtSessionController`. Answers 200, or 400 with a JSON error.
+  Providers sharing an issuer (several app registrations of one tenant) are told apart by the signature and `aud`.
+  A token is used once; when the sessions cannot be read it is not marked as used, so the provider can send it again.
 - **Front-channel** (OpenID Connect Front-Channel Logout 1.0; Microsoft Entra ID signs out this way only):
   `ExternalFrontchannelLogoutServlet` (ImtAuthGqlPck) is the page the provider loads in a hidden frame when the user
   signs out there. It ends the sessions of the browser: the callback page leaves a random browser key in the cookie

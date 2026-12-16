@@ -72,6 +72,7 @@ public:
 	void AddGrant(const QByteArray& code, const Grant& grant);
 	int GetRejectedTokenRequestCount() const;
 	int GetKeySetRequestCount() const;
+	int GetFailedDiscoveryRequestCount() const;
 	void SetSigningMode(SigningMode mode);
 
 	/**
@@ -116,6 +117,7 @@ private:
 	QMap<QByteArray, QJsonObject> m_userInfos;
 	int m_rejectedTokenRequestCount = 0;
 	int m_keySetRequestCount = 0;
+	int m_failedDiscoveryRequestCount = 0;
 	SigningMode m_signingMode = SM_VALID;
 	QByteArray m_signingKey;
 	QByteArray m_keyId;
@@ -188,6 +190,11 @@ private slots:
 	void testAccountSyncSparesSuperuser();
 	void testAccountSyncGuard();
 	void testGraphDirectory();
+	void testSuperuserIsNotLinkedByEmail();
+	void testOrganizationProviderVouchesForItsDomains();
+	void testRequiredProviderIsEnforced();
+	void testLogoutOfProvidersSharingAnIssuer();
+	void testFailedDiscoveryIsRemembered();
 
 private:
 	struct StartedLogin

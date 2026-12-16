@@ -123,7 +123,8 @@ public:
 	virtual AuthenticationResult CompleteExternalSignIn(
 				const QByteArray& loginId,
 				const QString& secondFactorCode,
-				const QByteArray& productId) const override;
+				const QByteArray& productId,
+				const QByteArray& browserKey) const override;
 
 	enum Endpoint
 	{
