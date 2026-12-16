@@ -19,8 +19,11 @@ bool CRemoteAuthorizationControllerComp::HandleCallback(
 			const QByteArray& state,
 			const QByteArray& code,
 			const QString& providerError,
-			QString& message) const
+			QString& message,
+			QByteArray& browserKey) const
 {
+	browserKey.clear();
+
 	namespace authsdl = sdl::V1_0::imtauth;
 
 	authsdl::HandleExternalLoginCallbackRequestArguments arguments;
@@ -49,6 +52,9 @@ bool CRemoteAuthorizationControllerComp::HandleCallback(
 	}
 
 	message = payload.message.HasValue() ? *payload.message : QString();
+	if (payload.browserKey.HasValue()){
+		browserKey = payload.browserKey->toLatin1();
+	}
 
 	return *payload.ok;
 }

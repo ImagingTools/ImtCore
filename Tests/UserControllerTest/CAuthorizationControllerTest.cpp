@@ -111,8 +111,15 @@ public:
 	I_END_COMPONENT;
 
 	// reimplemented (imtauth::IExternalLoginCallbackHandler)
-	virtual bool HandleCallback(const QByteArray& /*state*/, const QByteArray& /*code*/, const QString& /*providerError*/, QString& /*message*/) const override
+	virtual bool HandleCallback(
+				const QByteArray& /*state*/,
+				const QByteArray& /*code*/,
+				const QString& /*providerError*/,
+				QString& /*message*/,
+				QByteArray& browserKey) const override
 	{
+		browserKey.clear();
+
 		return false;
 	}
 
@@ -203,6 +210,24 @@ public:
 		errorMessage = QStringLiteral("Not supported");
 
 		return false;
+	}
+
+	virtual bool HandleFrontchannelLogout(
+				const QByteArray& /*browserKey*/,
+				const QString& /*issuer*/,
+				const QString& /*providerSessionId*/,
+				QByteArrayList& sessionIds,
+				QString& errorMessage) const override
+	{
+		sessionIds.clear();
+		errorMessage = QStringLiteral("Not supported");
+
+		return false;
+	}
+
+	virtual AccountSyncResult SynchronizeAccounts() const override
+	{
+		return AccountSyncResult();
 	}
 
 	mutable int m_beginCount = 0;

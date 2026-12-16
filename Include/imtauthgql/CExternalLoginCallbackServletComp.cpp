@@ -6,12 +6,21 @@
 #include <QtCore/QUrlQuery>
 
 // ImtCore includes
+#include <imtrest/CHttpResponse.h>
 #include <imtrest/IProtocolEngine.h>
 #include <imtrest/IResponse.h>
 
 
 namespace imtauthgql
 {
+
+
+// The browser key lives as long as the sessions of the sign-in are remembered
+constexpr int s_browserCookieMaxAgeSecs	= 30 * 24 * 3600;
+
+
+// "__Host-": only set over HTTPS, for the whole server and no other host
+const QByteArray CExternalLoginCallbackServletComp::s_browserCookieName = QByteArrayLiteral("__Host-ImtExternalLogin");
 
 
 // protected methods
@@ -61,19 +70,21 @@ imtrest::ConstResponsePtr CExternalLoginCallbackServletComp::ProcessCallback(
 	const QString providerError = QString::fromUtf8(params.value(QByteArrayLiteral("error")));
 
 	if (state.isEmpty()){
-		return CreatePageResponse(false, QStringLiteral("The sign-in response is incomplete. Please start the sign-in again."), request);
+		return CreatePageResponse(false, QStringLiteral("The sign-in response is incomplete. Please start the sign-in again."), QByteArray(), request);
 	}
 
 	QString message;
-	const bool isSuccessful = m_callbackHandlerCompPtr->HandleCallback(state, code, providerError, message);
+	QByteArray browserKey;
+	const bool isSuccessful = m_callbackHandlerCompPtr->HandleCallback(state, code, providerError, message, browserKey);
 
-	return CreatePageResponse(isSuccessful, message, request);
+	return CreatePageResponse(isSuccessful, message, isSuccessful ? browserKey : QByteArray(), request);
 }
 
 
 imtrest::ConstResponsePtr CExternalLoginCallbackServletComp::CreatePageResponse(
 			bool isSuccessful,
 			const QString& message,
+			const QByteArray& browserKey,
 			const imtrest::CHttpRequest& request) const
 {
 	const QString title = isSuccessful ? QStringLiteral("Signed in") : QStringLiteral("Sign-in failed");
@@ -94,6 +105,23 @@ imtrest::ConstResponsePtr CExternalLoginCallbackServletComp::CreatePageResponse(
 				imtrest::IProtocolEngine::SC_OK,
 				page.toUtf8(),
 				QByteArrayLiteral("text/html; charset=utf-8")).PopInterfacePtr());
+
+	imtrest::CHttpResponse* httpResponsePtr = dynamic_cast<imtrest::CHttpResponse*>(const_cast<imtrest::IResponse*>(retVal.GetPtr()));
+	if (httpResponsePtr != nullptr){
+		imtrest::IResponse::Headers headers = httpResponsePtr->GetHeaders();
+		headers.insert(QByteArrayLiteral("Cache-Control"), QByteArrayLiteral("no-store"));
+
+		// The key is base64url: no character of it needs quoting in a cookie
+		if (!browserKey.isEmpty()){
+			headers.insert(
+						QByteArrayLiteral("Set-Cookie"),
+						s_browserCookieName + '=' + browserKey +
+									QByteArrayLiteral("; Path=/; Max-Age=") + QByteArray::number(s_browserCookieMaxAgeSecs) +
+									QByteArrayLiteral("; Secure; HttpOnly; SameSite=None"));
+		}
+
+		httpResponsePtr->SetHeaders(headers);
+	}
 
 	return retVal;
 }

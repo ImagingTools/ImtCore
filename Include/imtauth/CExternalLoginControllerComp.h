@@ -18,6 +18,7 @@
 #include <imtauth/IUserInfo.h>
 #include <imtauth/IExternalOidcProvider.h>
 #include <imtauth/IExternalOidcProviderList.h>
+#include <imtauth/IExternalDirectory.h>
 #include <imtauth/IExternalIdentityManager.h>
 #include <imtauth/IExternalLoginController.h>
 #include <imtauth/CExternalLoginRecordStore.h>
@@ -47,6 +48,7 @@ public:
 		I_ASSIGN(m_loginTimeoutAttrPtr, "LoginTimeout", "Seconds a started login waits for the provider", true, 600);
 		I_ASSIGN(m_requestTimeoutAttrPtr, "RequestTimeout", "Timeout of the requests to the provider in milliseconds", true, 15000);
 		I_ASSIGN(m_metadataCacheTimeAttrPtr, "MetadataCacheTime", "Seconds the discovery documents and keys of the providers are kept", true, 3600);
+		I_ASSIGN(m_superuserIdAttrPtr, "SuperuserId", "Login of the superuser, never disabled by the comparison with the directories", true, "su");
 	I_END_COMPONENT;
 
 protected:
@@ -60,6 +62,7 @@ protected:
 	I_ATTR(int, m_loginTimeoutAttrPtr);
 	I_ATTR(int, m_requestTimeoutAttrPtr);
 	I_ATTR(int, m_metadataCacheTimeAttrPtr);
+	I_ATTR(QByteArray, m_superuserIdAttrPtr);
 };
 
 
@@ -96,6 +99,8 @@ public:
 		I_ASSIGN(m_roleCollectionCompPtr, "RoleCollection", "Role collection, the default role of the product is given to registered users", false, "RoleCollection");
 		I_ASSIGN(m_groupCollectionCompPtr, "GroupCollection", "User groups; a group given by the groups claim must exist in it", false, "GroupCollection");
 		I_ASSIGN(m_recordCollectionCompPtr, "RecordCollection", "Pending logins and external sessions shared by the instances of the server, kept in memory if not set", false, "RecordCollection");
+		I_ASSIGN_MULTI_0(m_directoriesCompPtr, "Directories", "Directories of the providers: groups a token cannot carry, accounts disabled or deleted there", false);
+		I_ASSIGN(m_sessionCollectionCompPtr, "SessionCollection", "Sessions of the users, closed when the directory disabled an account", false, "SessionCollection");
 	I_END_COMPONENT;
 
 	// reimplemented (imtauth::IExternalLoginController)
@@ -116,13 +121,21 @@ public:
 	virtual bool RegisterSession(const QByteArray& sessionId, const LoginResult& result, const QDateTime& expiresAt) const override;
 	virtual QString EndSession(const QByteArray& sessionId) const override;
 	virtual bool HandleBackchannelLogout(const QByteArray& logoutToken, QByteArrayList& sessionIds, QString& errorMessage) const override;
+	virtual bool HandleFrontchannelLogout(
+				const QByteArray& browserKey,
+				const QString& issuer,
+				const QString& providerSessionId,
+				QByteArrayList& sessionIds,
+				QString& errorMessage) const override;
+	virtual AccountSyncResult SynchronizeAccounts() const override;
 
 	// reimplemented (imtauth::IExternalLoginCallbackHandler)
 	virtual bool HandleCallback(
 				const QByteArray& state,
 				const QByteArray& code,
 				const QString& providerError,
-				QString& message) const override;
+				QString& message,
+				QByteArray& browserKey) const override;
 
 protected:
 	// reimplemented (icomp::CComponentBase)
@@ -157,6 +170,11 @@ private:
 		*/
 		QStringList groups;
 		bool isGroupsClaimPresent = false;
+
+		/**
+			The account has more groups than the token holds (Entra ID: '_claim_names' or 'hasgroups' instead of the claim).
+		*/
+		bool isGroupsOverage = false;
 	};
 
 	struct Endpoints
@@ -201,6 +219,11 @@ private:
 	bool RequestAccount(const IExternalOidcProvider& provider, const PendingLogin& login, const QByteArray& code, ExternalAccount& account, QString& errorMessage) const;
 	bool ReadIdTokenClaims(const IExternalOidcProvider& provider, const Endpoints& endpoints, const PendingLogin& login, const QString& idToken, QJsonObject& claims, QString& errorMessage) const;
 	bool SendRequest(const QString& url, const QByteArray& postData, const QByteArray& bearerToken, QJsonObject& response, QString& errorMessage) const;
+	const IExternalDirectory* FindDirectory(const IExternalOidcProvider& provider) const;
+	bool FindProviderByIssuer(const QString& issuer, const QString& tenantId, ProviderEntry& entry) const;
+	void ForgetSession(const QByteArray& sessionId) const;
+	bool SynchronizeProviderAccounts(const IExternalOidcProvider& provider, const IExternalDirectory& directory, AccountSyncResult& result) const;
+	bool SetUserEnabled(const QByteArray& userId, bool isEnabled) const;
 	LoginResult ResolveUser(const IExternalOidcProvider& provider, const PendingLogin& login, const ExternalAccount& account) const;
 	LoginResult LinkAccount(const IExternalOidcProvider& provider, const QByteArray& userId, const ExternalAccount& account) const;
 	LoginResult RegisterUser(const IExternalOidcProvider& provider, const PendingLogin& login, const ExternalAccount& account) const;
@@ -217,7 +240,24 @@ private:
 	static bool DeserializeLogin(const QByteArray& data, PendingLogin& login);
 	static QByteArray GetSessionLookupKey(const QByteArray& providerId, const QString& subject);
 	static QByteArray GetProviderSessionLookupKey(const QByteArray& providerId, const QString& providerSessionId);
+	static QByteArray GetBrowserLookupKey(const QByteArray& browserKeyHash);
 
+	/**
+		Account identifier of the claims: the value of the subject claim, or the values of several claims joined by '/'.
+		Empty if a claim is missing.
+	*/
+	static QString ReadSubject(const IExternalOidcProvider& provider, const QJsonObject& claims);
+
+	/**
+		True if the issuer is one of the provider, an issuer with "{tenantid}" completed with the tenant of the token.
+	*/
+	static bool IsIssuerAccepted(const IExternalOidcProvider& provider, const QString& issuer, const QString& tenantId);
+
+	/**
+		True if the tenant of the token ('tid') is one of the provider, or the provider names none.
+	*/
+	static bool IsTenantAccepted(const IExternalOidcProvider& provider, const QString& tenantId);
+	static bool IsClaimTrue(const QJsonValue& value);
 	static bool IsMultiFactorAuthenticated(const IExternalOidcProvider& provider, const QJsonObject& claims);
 	static QStringList ReadGroups(const QJsonValue& value);
 	static QString GetEmailDomain(const QString& email);
@@ -234,6 +274,8 @@ private:
 	I_REF(imtbase::IObjectCollection, m_roleCollectionCompPtr);
 	I_REF(imtbase::IObjectCollection, m_groupCollectionCompPtr);
 	I_REF(imtbase::IObjectCollection, m_recordCollectionCompPtr);
+	I_MULTIREF(IExternalDirectory, m_directoriesCompPtr);
+	I_REF(imtbase::IObjectCollection, m_sessionCollectionCompPtr);
 
 	mutable CExternalLoginRecordStore m_recordStore;
 

@@ -1556,8 +1556,12 @@ sdl::V1_0::imtauth::CExternalLoginCallbackPayload CAuthorizationControllerComp::
 	const QString providerError = input->error.HasValue() ? *input->error : QString();
 
 	QString message;
-	response.ok = m_externalLoginControllerCompPtr->HandleCallback(*input->state, code, providerError, message);
+	QByteArray browserKey;
+	response.ok = m_externalLoginControllerCompPtr->HandleCallback(*input->state, code, providerError, message, browserKey);
 	response.message = message;
+	if (!browserKey.isEmpty()){
+		response.browserKey = QString::fromLatin1(browserKey);
+	}
 
 	return response;
 }

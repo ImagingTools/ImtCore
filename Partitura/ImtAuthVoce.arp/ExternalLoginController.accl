@@ -22,6 +22,9 @@
         <Element ComponentName="OidcProvider" X="900" Y="1000" Note=""/>
         <Element ComponentName="Repository" X="575" Y="300" Note=""/>
         <Element ComponentName="Types" X="575" Y="650" Note=""/>
+        <Element ComponentName="AccountSync" X="1150" Y="150" Note=""/>
+        <Element ComponentName="MicrosoftDirectory" X="1150" Y="575" Note=""/>
+        <Element ComponentName="MicrosoftProvider" X="1150" Y="725" Note=""/>
     </PositionMap>
     <EmbeddedRegistries/>
 </Acf>

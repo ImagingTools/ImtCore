@@ -41,7 +41,7 @@ public:
 	virtual QString GetProviderName() const = 0;
 
 	/**
-		Brand of the provider: "Google", "Apple", "Facebook" or "Generic". The UI styles the button by it.
+		Brand of the provider: "Google", "Apple", "Facebook", "Microsoft" or "Generic". The UI styles the button by it.
 	*/
 	virtual QByteArray GetProviderType() const = 0;
 
@@ -56,11 +56,26 @@ public:
 
 	/**
 		Accepted values of the 'iss' claim of the ID token. Empty disables the check.
+		An issuer with the placeholder "{tenantid}" (Microsoft Entra ID, several tenants) is completed with the 'tid'
+		claim of the token; it needs GetTenantIds, without them no token is accepted.
 	*/
 	virtual QStringList GetIssuers() const = 0;
 
+	/**
+		Directories (tenants) whose accounts may sign in, compared with the 'tid' claim of the tokens.
+		Empty: the claim is not checked.
+	*/
+	virtual QStringList GetTenantIds() const = 0;
+
 	virtual QByteArray GetClientId() const = 0;
 	virtual QByteArray GetClientSecret() const = 0;
+
+	/**
+		Certificate registered at the provider (PEM) and its RSA private key (PEM). With them the server authenticates
+		with a signed client assertion (private_key_jwt, RFC 7523) instead of the client secret.
+	*/
+	virtual QByteArray GetClientCertificate() const = 0;
+	virtual QByteArray GetClientPrivateKey() const = 0;
 
 	/**
 		Space-separated scopes requested from the provider.
@@ -74,6 +89,8 @@ public:
 
 	/**
 		Name of the claim holding the account identifier ('sub' for OpenID Connect providers).
+		Several names separated by spaces make one identifier of the values joined by '/'
+		(Microsoft Entra ID: "tid oid", the tenant and the object ID of the account).
 	*/
 	virtual QString GetSubjectClaim() const = 0;
 

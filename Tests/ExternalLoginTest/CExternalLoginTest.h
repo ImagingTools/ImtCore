@@ -23,6 +23,8 @@
 /**
 	Identity provider answering the token and user info requests of the external login controller.
 	It checks the client credentials, the redirect URI and the PKCE verifier of every code exchange.
+	Under /{tenant}/oauth2/v2.0/ it plays Microsoft Entra ID, which takes only certificate client assertions, and under
+	/graph/ Microsoft Graph with the accounts and groups of the directory.
 */
 class CMockIdentityProvider
 {
@@ -32,6 +34,20 @@ public:
 		QByteArray codeChallenge;
 		QJsonObject idTokenClaims;
 		QJsonObject userInfo;
+	};
+
+	enum DirectoryState
+	{
+		DS_ENABLED,
+		DS_DISABLED,
+		/**
+			Microsoft Graph fails for the account.
+		*/
+		DS_FAILING,
+		/**
+			Microsoft Graph answers 404 without saying that the account does not exist (another endpoint, a proxy).
+		*/
+		DS_NOT_FOUND
 	};
 
 	enum SigningMode
@@ -68,6 +84,20 @@ public:
 	*/
 	QByteArray Sign(const QJsonObject& claims, const QByteArray& type = QByteArrayLiteral("JWT")) const;
 
+	/**
+		Public key (JWK) and SHA-256 thumbprint of the certificate the Entra client authenticates with.
+	*/
+	void SetClientCertificate(const QJsonObject& publicKey, const QByteArray& thumbprint);
+	int GetClientAssertionCount() const;
+	int GetGraphTokenRequestCount() const;
+
+	/**
+		State of the account with the object ID in the directory; an account without state does not exist.
+	*/
+	void SetDirectoryAccount(const QString& objectId, DirectoryState state);
+	void RemoveDirectoryAccount(const QString& objectId);
+	void SetDirectoryGroups(const QString& objectId, const QStringList& groups);
+
 private:
 	void OnNewConnection();
 	void OnReadyRead(QTcpSocket* socketPtr);
@@ -75,6 +105,10 @@ private:
 	QByteArray CreateUserInfoResponse(const QByteArray& authorization, int& statusCode) const;
 	QByteArray CreateDiscoveryResponse() const;
 	QByteArray CreateKeySetResponse();
+	QByteArray CreateEntraTokenResponse(const QByteArray& path, const QByteArray& body, int& statusCode);
+	QByteArray CreateGraphResponse(const QByteArray& method, const QByteArray& path, const QByteArray& authorization, const QByteArray& body, int& statusCode) const;
+	bool IsClientAssertionValid(const QUrlQuery& form, const QString& audience);
+	QByteArray CreateIdToken(const QJsonObject& claims) const;
 
 	QTcpServer m_server;
 	QMap<QTcpSocket*, QByteArray> m_buffers;
@@ -87,6 +121,12 @@ private:
 	QByteArray m_keyId;
 	QByteArray m_foreignKey;
 	int m_keyGeneration = 0;
+	QJsonObject m_clientPublicKey;
+	QByteArray m_clientThumbprint;
+	int m_clientAssertionCount = 0;
+	int m_graphTokenRequestCount = 0;
+	QMap<QString, DirectoryState> m_directoryAccounts;
+	QMap<QString, QStringList> m_directoryGroups;
 };
 
 
@@ -137,6 +177,17 @@ private slots:
 	void testBackchannelLogout();
 	void testLoginContinuesOnAnotherInstance();
 	void testAppleClientSecret();
+	void testClientAssertion();
+	void testConfiguredMicrosoftProvider();
+	void testMicrosoftProviderIsOffered();
+	void testMicrosoftSignInWithCertificate();
+	void testMicrosoftTenantIsChecked();
+	void testMicrosoftGroupsOverage();
+	void testFrontchannelLogout();
+	void testAccountSyncDisablesAndEnables();
+	void testAccountSyncSparesSuperuser();
+	void testAccountSyncGuard();
+	void testGraphDirectory();
 
 private:
 	struct StartedLogin
@@ -155,6 +206,10 @@ private:
 	QByteArrayList GetUserGroups(const QByteArray& userId) const;
 	void SetUserGroups(const QByteArray& userId, const QByteArrayList& groupIds);
 	QJsonObject CreateLogoutClaims(const QString& subject, const QString& providerSessionId) const;
+	QJsonObject CreateEntraClaims(const StartedLogin& login, const QString& tenantId, const QString& objectId) const;
+	imtauth::IExternalLoginController::LoginResult SignInWithEntra(const QString& objectId, const QString& email, bool isEmailDomainVerified);
+	bool IsUserEnabled(const QByteArray& userId) const;
+	void SetUserEnabled(const QByteArray& userId, bool isEnabled);
 
 	QString m_registryFile;
 	QString m_configFile;
@@ -166,7 +221,13 @@ private:
 	imtauth::IExternalIdentityManager* m_identityManagerPtr = nullptr;
 	imtbase::IObjectCollection* m_userCollectionPtr = nullptr;
 	imtbase::IObjectCollection* m_groupCollectionPtr = nullptr;
+	imtauth::IExternalLoginController* m_entraControllerPtr = nullptr;
 	CMockIdentityProvider m_identityProvider;
+
+	/**
+		Browser key of the last callback.
+	*/
+	QByteArray m_browserKey;
 	int m_codeCounter = 0;
 };
 

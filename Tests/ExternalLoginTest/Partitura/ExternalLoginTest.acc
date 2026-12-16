@@ -472,6 +472,130 @@
                 <AttributeInfoMap/>
             </Data>
         </Element>
+        <Element Id="EntraCertificateParam" PackageId="BasePck" ComponentId="TextParam">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap/>
+            </Data>
+        </Element>
+        <Element Id="EntraDirectory" PackageId="ImtAuthPck" ComponentId="MicrosoftGraphDirectory">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="GraphEndpoint" Type="String" ExportId="">
+                        <Data IsEnabled="true" Value="http://127.0.0.1:18931/graph"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RequestTimeout" Type="Integer" ExportId="">
+                        <Data IsEnabled="true" Value="5000"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="EntraLoginController" PackageId="ImtAuthPck" ComponentId="ExternalLoginController">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="CallbackUrl" Type="String" ExportId="">
+                        <Data IsEnabled="true" Value="https://app.example.com/ExternalLogin/Callback"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Directories" Type="Reference[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>EntraDirectory</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="GroupCollection" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="GroupCollection"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="IdentityManager" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="ExternalIdentityManager"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Providers" Type="Reference[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>EntraProvider</Value>
+                                <Value>EntraNoTenantsProvider</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RequestTimeout" Type="Integer" ExportId="">
+                        <Data IsEnabled="true" Value="5000"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="UserCollection" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="UserCollection"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="EntraNoTenantsProvider" PackageId="ImtAuthPck" ComponentId="MicrosoftOidcProvider">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="Authority" Type="String" ExportId="">
+                        <Data IsEnabled="true" Value="http://127.0.0.1:18931"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ClientId" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="entra-any-client"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ProviderId" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="entra-any"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TenantId" Type="String" ExportId="">
+                        <Data IsEnabled="true" Value="organizations"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="EntraPrivateKeyParam" PackageId="BasePck" ComponentId="TextParam">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap/>
+            </Data>
+        </Element>
+        <Element Id="EntraProvider" PackageId="ImtAuthPck" ComponentId="MicrosoftOidcProvider">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="AllowedTenantIds" Type="String[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>0b5e4c1a-7d2f-4e8b-9a61-3c2d1e0f4a5b</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Authority" Type="String" ExportId="">
+                        <Data IsEnabled="true" Value="http://127.0.0.1:18931/"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ClientCertificateParam" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="EntraCertificateParam"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ClientId" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="entra-client"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ClientPrivateKeyParam" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="EntraPrivateKeyParam"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ExternalGroups" Type="String[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="GroupsClaim" Type="String" ExportId="">
+                        <Data IsEnabled="true" Value="groups"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="InternalGroupIds" Type="Id[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>admins</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ProviderId" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="entra"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TenantId" Type="String" ExportId="">
+                        <Data IsEnabled="true" Value="organizations"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
     </ElementsList>
     <EmbeddedRegistriesList/>
     <ExportedInterfaces>
@@ -480,6 +604,11 @@
     <ExportedComponents>
         <Component ExportedId="ExternalIdentityManager" ComponentId="ExternalIdentityManager"/>
         <Component ExportedId="DirectoryLoginController" ComponentId="DirectoryLoginController"/>
+        <Component ExportedId="EntraCertificateParam" ComponentId="EntraCertificateParam"/>
+        <Component ExportedId="EntraDirectory" ComponentId="EntraDirectory"/>
+        <Component ExportedId="EntraLoginController" ComponentId="EntraLoginController"/>
+        <Component ExportedId="EntraPrivateKeyParam" ComponentId="EntraPrivateKeyParam"/>
+        <Component ExportedId="EntraProvider" ComponentId="EntraProvider"/>
         <Component ExportedId="ExternalLoginController" ComponentId="ExternalLoginController"/>
         <Component ExportedId="GroupCollection" ComponentId="GroupCollection"/>
         <Component ExportedId="RegisteringLoginController" ComponentId="RegisteringLoginController"/>

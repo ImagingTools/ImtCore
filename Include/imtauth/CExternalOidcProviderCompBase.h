@@ -69,6 +69,8 @@ public:
 		I_ASSIGN(m_scopesAttrPtr, "Scopes", "Space-separated scopes, the brand default if not set", false, "");
 		I_ASSIGN(m_jwksUriAttrPtr, "JwksUri", "URL of the keys signing the ID tokens, the brand default or the discovery document if not set", false, "");
 		I_ASSIGN(m_endSessionEndpointAttrPtr, "EndSessionEndpoint", "Sign-out endpoint of the provider, the discovery document if not set", false, "");
+		I_ASSIGN(m_clientCertificateParamCompPtr, "ClientCertificateParam", "Certificate registered at the provider (PEM) from the settings, authenticates the server instead of the client secret", false, "ClientCertificateParam");
+		I_ASSIGN(m_clientPrivateKeyParamCompPtr, "ClientPrivateKeyParam", "RSA private key of the client certificate (PEM) from the settings", false, "ClientPrivateKeyParam");
 	I_END_COMPONENT;
 
 	// reimplemented (imtauth::IExternalOidcProvider)
@@ -76,6 +78,9 @@ public:
 	virtual QString GetProviderName() const override;
 	virtual QByteArray GetClientId() const override;
 	virtual QByteArray GetClientSecret() const override;
+	virtual QStringList GetTenantIds() const override;
+	virtual QByteArray GetClientCertificate() const override;
+	virtual QByteArray GetClientPrivateKey() const override;
 	virtual QString GetScopes() const override;
 	virtual QueryItems GetAuthorizationParams() const override;
 	virtual QString GetJwksUri() const override;
@@ -113,6 +118,8 @@ private:
 	I_ATTR(QString, m_scopesAttrPtr);
 	I_ATTR(QString, m_jwksUriAttrPtr);
 	I_ATTR(QString, m_endSessionEndpointAttrPtr);
+	I_REF(iprm::ITextParam, m_clientCertificateParamCompPtr);
+	I_REF(iprm::ITextParam, m_clientPrivateKeyParamCompPtr);
 };
 
 

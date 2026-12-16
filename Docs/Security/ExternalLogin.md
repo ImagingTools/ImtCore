@@ -1,4 +1,4 @@
-# Sign-in with external accounts (Google, Apple, Facebook, OpenID Connect)
+# Sign-in with external accounts (Google, Apple, Facebook, Microsoft Entra ID, OpenID Connect)
 
 Users sign in with an account of an external identity provider instead of (or in addition to) their
 password, and link or unlink such accounts in their profile.
@@ -57,11 +57,14 @@ another user cannot be linked. The last linked account of a user without passwor
   (required), `clientSecret`, `scopes`, `authorizationEndpoint`, `tokenEndpoint`, `userInfoEndpoint`, `jwksUri`,
   `endSessionEndpoint`, `discovery`, `pkce`, `subjectClaim`, `emailVerifiedByProvider`, `emailDomains`,
   `passwordSignInDisabled`, `groupsClaim`, `groupMappings` (`{"external group": "internal group ID"}`),
-  `multiFactorMethods`, `multiFactorContexts`. An invalid or duplicate entry is left out and logged.
+  `multiFactorMethods`, `multiFactorContexts`, `tenantIds` (accepted `tid` values), `clientCertificate` and
+  `clientPrivateKey` (PEM, see "Microsoft Entra ID"). With `"type": "microsoft"` the entry is a Microsoft Entra ID
+  tenant: `tenantId` (required), `allowedTenantIds`, `authority` replace `issuer` and the endpoints.
+  An invalid or duplicate entry is left out and logged.
   ```json
-  [{"id": "contoso", "name": "Contoso", "issuer": "https://login.microsoftonline.com/<tenant>/v2.0",
+  [{"id": "contoso", "name": "Contoso", "type": "microsoft", "tenantId": "<directory (tenant) ID>",
     "clientId": "...", "clientSecret": "...", "emailDomains": ["contoso.com"], "passwordSignInDisabled": true,
-    "groupsClaim": "groups", "groupMappings": {"<Entra group ID>": "Administrators"}}]
+    "groupsClaim": "groups", "groupMappings": {"<Entra group object ID>": "Administrators"}}]
   ```
 - **E-mail domains**: a provider with `emailDomains` (`EmailDomains` / setting `OidcEmailDomains` for the generic one)
   is the provider of the users of these domains. `FindExternalLoginProvider(email)` tells the client the provider and
@@ -78,8 +81,11 @@ token or the user info and mapped to internal groups (`ExternalGroups` -> `Inter
 At every sign-in the user is added to the mapped groups of the account and removed from the mapped groups the
 account is no longer in; groups not named by a mapping are never touched, so groups given by hand stay. A group
 that does not exist is skipped (logged). A membership that cannot be written refuses the sign-in. A missing claim
-changes nothing (Entra ID leaves it out for users in too many groups). There is no SCIM provisioning: users are
-created or updated at their sign-in only.
+changes nothing. When the token says the account has more groups than it holds (`_claim_names` naming the groups
+claim, or `hasgroups`; Entra ID above 200 groups), the groups are read from the directory of the provider
+(`Directories`, e.g. `MicrosoftGraphDirectory`); if it cannot answer, the groups stay as they are (logged).
+There is no SCIM provisioning: users are created or updated at their sign-in; the directory comparison (see
+"Microsoft Entra ID") disables users whose account is gone.
 
 ## Second factor
 
@@ -101,6 +107,16 @@ the provider proves a sign-in with several factors: `amr` with two methods of di
   `sub` and/or `sid`) and ends the sessions of that provider session (`RemoveSession`). Register its public URL as
   back-channel logout URI at the provider; add the servlet to the HTTP handlers next to the callback servlet, with
   `ExternalLoginController` and `JwtSessionController`. Answers 200, or 400 with a JSON error.
+- **Front-channel** (OpenID Connect Front-Channel Logout 1.0; Microsoft Entra ID signs out this way only):
+  `ExternalFrontchannelLogoutServlet` (ImtAuthGqlPck) is the page the provider loads in a hidden frame when the user
+  signs out there. It ends the sessions of the browser: the callback page leaves a random browser key in the cookie
+  `__Host-ImtExternalLogin` (`Secure; HttpOnly; SameSite=None`, 30 days; the server keeps only its hash), and the
+  sessions opened with that sign-in are found by it; a provider that sends `iss` and `sid` names its session instead.
+  Answers 200 (`Cache-Control: no-store`) and clears the cookie. Register its public URL as front-channel logout URL;
+  wire it like the back-channel servlet. **Limit**: the cookie reaches the frame only where the browser allows
+  third-party cookies (Safari and Firefox block them by default, Chrome with tracking protection too). Where it is
+  blocked the sessions stay open until they expire or the directory comparison ends them; offer the sign-out in the
+  application (RP-initiated) as the reliable way.
 - The links between provider sessions and sessions live as long as the session (`ExternalLoginRecord`).
 
 ## Several server instances
@@ -129,7 +145,10 @@ the memory of one process. `ExternalLoginController.acc` uses the table.
 | `JsonOidcProviderList` | ImtAuthPck | further providers from the setting `OidcProviders` |
 | `ExternalLoginRecord`, `ExternalLoginRecordDatabaseDelegate` | ImtAuthPck, ImtAuthDbPck | table `ExternalLoginRecords` (pending logins, external sessions) shared by the instances; composite `ExternalLoginRecordRepository` |
 | `ExternalBackchannelLogoutServlet` | ImtAuthGqlPck | back-channel logout URI of the providers |
-| `GoogleOidcProvider`, `AppleOidcProvider`, `FacebookOidcProvider`, `GenericOidcProvider` | ImtAuthPck | provider descriptions |
+| `ExternalFrontchannelLogoutServlet` | ImtAuthGqlPck | front-channel logout URL of the providers (Entra ID) |
+| `GoogleOidcProvider`, `AppleOidcProvider`, `FacebookOidcProvider`, `MicrosoftOidcProvider`, `GenericOidcProvider` | ImtAuthPck | provider descriptions |
+| `MicrosoftGraphDirectory` | ImtAuthPck | Microsoft Graph: groups beyond the token limit, disabled and deleted accounts |
+| `ExternalAccountSync` | ImtAuthPck | compares the linked accounts with the directories every `SyncInterval` minutes (default 15) |
 | `ExternalIdentityManager`, `ExternalIdentity` | ImtAuthPck | links between accounts and users |
 | `ExternalIdentityDatabaseDelegate` | ImtAuthDbPck | table `ExternalIdentities`, unique (`ProviderId`, `Subject`) |
 | `ExternalLoginCallbackServlet` | ImtAuthGqlPck | the redirect URI, GET and form POST (Apple) |
@@ -205,7 +224,10 @@ Needs a paid Apple Developer Program membership and a domain with HTTPS.
    `sub`, `aud: https://appleid.apple.com`, `iat`, `exp`) and renews it. A secret made by hand in
    `AppleClientSecret` is still accepted and takes precedence; it must be renewed within 6 months.
 
-### Any OpenID Connect provider (Keycloak, Microsoft Entra ID, ...)
+### Any OpenID Connect provider (Keycloak, Okta, ...)
+
+For Microsoft Entra ID use `MicrosoftOidcProvider` or a `"type": "microsoft"` entry (next section).
+
 
 Register a confidential (web) client with redirect URI `CallbackUrl` and scopes `openid email profile`.
 Put the issuer into `OidcIssuer`, the client ID and secret into `OidcClientId` / `OidcClientSecret` and the button
@@ -214,6 +236,56 @@ For the back-channel logout register the URL of `ExternalBackchannelLogoutServle
 `PostLogoutRedirectUrl`.
 
 Keep the secrets in the server settings only - never in `.acc` files, the repository or logs.
+
+## Microsoft Entra ID
+
+`MicrosoftOidcProvider` (or an `OidcProviders` entry with `"type": "microsoft"`) signs in work and school accounts
+with the Microsoft identity platform v2.0. Endpoints, issuer and keys follow from the tenant, no discovery is needed.
+
+**App registration** (Entra admin center, App registrations, New registration):
+1. Supported account types: "this organizational directory only" for one tenant; "any organizational directory"
+   for several. Redirect URI (Web): `CallbackUrl`.
+2. `TenantId` = Directory (tenant) ID (a GUID), `ClientId` = Application (client) ID.
+   Several tenants: `TenantId` = `organizations` (or `common` with personal accounts) and `AllowedTenantIds` = the
+   tenant IDs that may sign in. Without the list no tenant is accepted: the provider is not offered. The `tid` of
+   every token is checked against the list and the issuer `https://login.microsoftonline.com/<tid>/v2.0`.
+   Other clouds: `Authority` = `https://login.microsoftonline.us` (US Government), `https://login.chinacloudapi.cn`.
+3. Credentials: a client secret (`ClientSecret`/`ClientSecretParam`) or, better, a certificate: upload the public
+   certificate (.cer/.pem) under "Certificates & secrets" and put the certificate and its RSA private key (PEM) into
+   `ClientCertificateParam` and `ClientPrivateKeyParam`. The server then authenticates with a signed client
+   assertion (`private_key_jwt`: PS256, `x5t#S256`, 5 minutes) instead of the secret, at the sign-in and at Graph.
+4. Token configuration, optional claims of the ID token: `email`, `xms_edov`, `sid` (front-channel logout by
+   session), `amr` (second factor, see below); add the groups claim ("Security groups", Group ID) when groups are
+   mapped (`GroupsClaim` = `groups`, `ExternalGroups` = group object IDs).
+5. Authentication: front-channel logout URL = the URL of `ExternalFrontchannelLogoutServlet`; add
+   `PostLogoutRedirectUrl` as a further redirect URI, so the sign-out at Entra ID returns to the application.
+
+**Accounts**: the account is identified by `tid` and `oid` (stored as `<tid>/<oid>`), immutable and the same in
+every application of the tenant; `sub` differs per application and is not used. Entra ID lets an administrator set
+any e-mail on an account, so an e-mail counts as verified only with `xms_edov: true` (the tenant verified its domain);
+without it `LinkByVerifiedEmail` and `AllowRegistration` do not apply and the account is linked in the profile.
+Without `email` the user name (`preferred_username`) is stored as e-mail, never as a verified one.
+
+**Second factor**: Entra ID sends `amr` in v2.0 ID tokens only as an optional claim; with it `mfa` proves the second
+factor (`TrustExternalMultiFactor`). Without it the own second factor is asked for. Conditional Access can require
+MFA at Entra ID itself.
+
+**Microsoft Graph** (`MicrosoftGraphDirectory`, `Directories` of `ExternalLoginController`): grant the application
+the Microsoft Graph *application* permissions `User.Read.All` and `GroupMember.Read.All` with admin consent in every
+allowed tenant. The server asks Graph with an application token of the tenant of the account (client credentials,
+cached until shortly before it expires):
+- groups of accounts with more groups than the token holds (`getMemberGroups`, security groups);
+- **deprovisioning**: `ExternalAccountSync` asks for `accountEnabled` of every linked account. A user whose account
+  is disabled, or which Graph answers does not exist (deleted), is disabled and signed out (`SessionCollection` of
+  the controller; external sessions are forgotten). When the account is enabled again, the user is enabled, if the
+  comparison had disabled it (not a user disabled by an administrator). Only explicit answers change a user; the
+  superuser (`SuperuserId`) is never disabled; when more than 5 and more than half of the accounts of a provider
+  are reported gone, nothing is changed and an error is logged (a misconfigured directory must not lock out an
+  organization). Links and users are never deleted.
+
+**On-premises Active Directory**: connect it through Entra ID (Entra Connect / Cloud Sync, password hash sync or
+pass-through authentication; Seamless SSO or hybrid-joined devices give Windows sign-in without a password prompt)
+or ADFS as OpenID Connect provider. ImtCore itself speaks no Kerberos/LDAP to the domain controllers (see below).
 
 ## Turning the mode on per application
 
@@ -245,10 +317,15 @@ ProLife sets it in `ProLifeHandlers.acc` and `ProLifeApplicationSettings.acc`; L
 
 ## Tests
 
-- `Tests/ExternalLoginTest` (QtTest, 41 cases): the controller against an in-process mock provider that signs its
+- `Tests/ExternalLoginTest` (QtTest, 52 cases): the controller against an in-process mock provider that signs its
   ID tokens - PKCE, nonce/aud/iss/exp checks, single-use state, linking rules, registration, settings, foreign and
   unsigned tokens, key rotation, discovery, providers without issuer, the second factor of the provider, e-mail
-  domains, groups, end-session URL, back-channel logout, a login continued on a second instance, the Apple client secret.
+  domains, groups, end-session URL, back-channel logout, a login continued on a second instance, the Apple client
+  secret; Microsoft Entra ID: certificate client assertion (checked by the mock), `"type": "microsoft"` entries,
+  allowed tenants and issuer of the tenant, `tid`/`oid` identifier, `xms_edov`, group overage from the mock Graph,
+  front-channel logout by browser key and by `sid`, the directory comparison (disable, enable again, administrator
+  decision kept, no answer, a 404 without `Request_ResourceNotFound`, deleted, superuser, guard against mass
+  deactivation), the Graph directory itself (tenant of the subject, malformed subjects).
 - `Tests/JsonWebSignatureTest`: all algorithms, refused algorithms and keys, RFC 7638 thumbprint, tokens of PyJWT.
 - `Tests/UserControllerTest` (`CAuthorizationControllerTest`): home realm discovery, the password refused where the
   organization requires its provider, the second factor after an external sign-in (asked, limited, trusted from the
@@ -273,6 +350,7 @@ Groups, e-mail domains, the second factor and the logout then work as described 
 
 ## Not covered
 
-- Native SAML 2.0 and Kerberos (see above), SCIM provisioning, front-channel logout.
+- Native SAML 2.0, Kerberos and LDAP (see above), SCIM provisioning (the directory comparison covers deprovisioning),
+  Windows Web Account Manager (WAM) sign-in of desktop clients (the system browser is used).
 - The provider list shows every configured provider, also the providers of organizations; the client can use
   `FindExternalLoginProvider` to offer only the provider of the entered e-mail.

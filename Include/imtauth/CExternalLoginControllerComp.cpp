@@ -27,6 +27,8 @@
 #include <imtauth/UserIdentifiers.h>
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtauth/IRole.h>
+#include <imtauth/ExternalHttp.h>
+#include <imtauth/UserSessions.h>
 #include <imtcrypt/CJsonWebSignature.h>
 
 
@@ -45,11 +47,22 @@ constexpr qint64	s_secondFactorTimeoutSecs	= 300;
 constexpr qint64	s_minKeyRefreshIntervalSecs	= 60;
 constexpr qint64	s_cleanupIntervalSecs		= 60;
 constexpr qint64	s_logoutTokenMaxAgeSecs		= 600;
+constexpr qint64	s_maxSessionRecordDays		= 30;
+constexpr qint64	s_syncMarkDays				= 3650;
+
+// A directory that reports more than this many accounts and more than half of them as gone is taken as misconfigured
+constexpr int		s_syncGuardMinCount			= 5;
 
 const QByteArray s_loginKind = QByteArrayLiteral("Login");
 const QByteArray s_sessionKind = QByteArrayLiteral("Session");
 const QByteArray s_providerSessionKind = QByteArrayLiteral("ProviderSession");
 const QByteArray s_logoutTokenKind = QByteArrayLiteral("LogoutToken");
+const QByteArray s_browserSessionKind = QByteArrayLiteral("BrowserSession");
+const QByteArray s_syncDisabledKind = QByteArrayLiteral("SyncDisabled");
+const QByteArray s_providerSessionPrefix = QByteArrayLiteral("sid:");
+const QByteArray s_browserSessionPrefix = QByteArrayLiteral("browser:");
+const QByteArray s_syncDisabledPrefix = QByteArrayLiteral("syncdisabled:");
+const QString s_tenantPlaceholder = QStringLiteral("{tenantid}");
 const QString s_backchannelLogoutEvent = QStringLiteral("http://schemas.openid.net/event/backchannel-logout");
 
 
@@ -370,7 +383,7 @@ bool CExternalLoginControllerComp::RegisterSession(const QByteArray& sessionId, 
 	data.insert(QStringLiteral("providerSessionId"), result.providerSessionId);
 	data.insert(QStringLiteral("idToken"), result.idToken);
 
-	const QDateTime recordExpiresAt = expiresAt.isValid() ? expiresAt : QDateTime::currentDateTimeUtc().addDays(30);
+	const QDateTime recordExpiresAt = expiresAt.isValid() ? expiresAt : QDateTime::currentDateTimeUtc().addDays(s_maxSessionRecordDays);
 
 	CExternalLoginRecord record;
 	record.SetId(sessionId);
@@ -387,13 +400,25 @@ bool CExternalLoginControllerComp::RegisterSession(const QByteArray& sessionId, 
 
 	if (!result.providerSessionId.isEmpty()){
 		CExternalLoginRecord providerSessionRecord;
-		providerSessionRecord.SetId(QByteArrayLiteral("sid:") + sessionId);
+		providerSessionRecord.SetId(s_providerSessionPrefix + sessionId);
 		providerSessionRecord.SetKind(s_providerSessionKind);
 		providerSessionRecord.SetLookupKey(GetProviderSessionLookupKey(result.providerId, result.providerSessionId));
 		providerSessionRecord.SetExpiresAt(recordExpiresAt);
 		providerSessionRecord.SetData(sessionId);
 		if (!m_recordStore.Insert(providerSessionRecord)){
 			SendWarningMessage(0, QStringLiteral("The provider session of the session '%1' is not remembered").arg(ToText(sessionId)));
+		}
+	}
+
+	if (!result.browserKeyHash.isEmpty()){
+		CExternalLoginRecord browserRecord;
+		browserRecord.SetId(s_browserSessionPrefix + sessionId);
+		browserRecord.SetKind(s_browserSessionKind);
+		browserRecord.SetLookupKey(GetBrowserLookupKey(result.browserKeyHash));
+		browserRecord.SetExpiresAt(recordExpiresAt);
+		browserRecord.SetData(sessionId);
+		if (!m_recordStore.Insert(browserRecord)){
+			SendWarningMessage(0, QStringLiteral("The browser of the session '%1' is not remembered, a front-channel sign-out will not end it").arg(ToText(sessionId)));
 		}
 	}
 
@@ -408,7 +433,7 @@ QString CExternalLoginControllerComp::EndSession(const QByteArray& sessionId) co
 		return QString();
 	}
 
-	m_recordStore.Remove(QByteArrayLiteral("sid:") + sessionId);
+	ForgetSession(sessionId);
 
 	const QJsonObject data = QJsonDocument::fromJson(record.GetData()).object();
 
@@ -458,16 +483,7 @@ bool CExternalLoginControllerComp::HandleBackchannelLogout(const QByteArray& log
 	// The provider is found by the issuer; its keys decide whether the token is genuine
 	const QString issuer = token.payload.value(QStringLiteral("iss")).toString();
 	ProviderEntry entry;
-	const ProviderEntries entries = CollectProviders();
-	for (const ProviderEntry& candidate : entries){
-		if (candidate.providerPtr->IsOpenIdConnect() && !issuer.isEmpty() && candidate.providerPtr->GetIssuers().contains(issuer)){
-			entry = candidate;
-
-			break;
-		}
-	}
-
-	if (entry.providerPtr == nullptr){
+	if (!FindProviderByIssuer(issuer, token.payload.value(QStringLiteral("tid")).toString(), entry)){
 		errorMessage = QStringLiteral("The logout token was issued by an unknown issuer");
 
 		return false;
@@ -529,7 +545,15 @@ bool CExternalLoginControllerComp::HandleBackchannelLogout(const QByteArray& log
 		return false;
 	}
 
-	const QString subject = claims.value(provider.GetSubjectClaim()).toVariant().toString();
+	// The signed claims are checked again: the issuer of the parsed token only chose the provider
+	const QString tenantId = claims.value(QStringLiteral("tid")).toString();
+	if (!IsTenantAccepted(provider, tenantId) || !IsIssuerAccepted(provider, claims.value(QStringLiteral("iss")).toString(), tenantId)){
+		errorMessage = QStringLiteral("The logout token was issued by an unknown issuer");
+
+		return false;
+	}
+
+	const QString subject = ReadSubject(provider, claims);
 	const QString providerSessionId = claims.value(QStringLiteral("sid")).toString();
 	if (subject.isEmpty() && providerSessionId.isEmpty()){
 		errorMessage = QStringLiteral("The logout token names neither an account nor a session");
@@ -598,7 +622,7 @@ bool CExternalLoginControllerComp::HandleBackchannelLogout(const QByteArray& log
 		}
 
 		m_recordStore.Remove(sessionId);
-		m_recordStore.Remove(QByteArrayLiteral("sid:") + sessionId);
+		ForgetSession(sessionId);
 
 		sessionIds.append(sessionId);
 	}
@@ -609,14 +633,112 @@ bool CExternalLoginControllerComp::HandleBackchannelLogout(const QByteArray& log
 }
 
 
+bool CExternalLoginControllerComp::HandleFrontchannelLogout(
+			const QByteArray& browserKey,
+			const QString& issuer,
+			const QString& providerSessionId,
+			QByteArrayList& sessionIds,
+			QString& errorMessage) const
+{
+	sessionIds.clear();
+
+	// The request comes from any browser: only a secret it holds names sessions, the browser key or the provider session
+	QByteArrayList candidateIds;
+	bool isRead = true;
+
+	if (!browserKey.isEmpty()){
+		const CExternalLoginRecordStore::Records records = m_recordStore.FindByLookupKey(
+					s_browserSessionKind, GetBrowserLookupKey(ToHash(browserKey)), &isRead);
+		for (const CExternalLoginRecord& record : records){
+			candidateIds.append(record.GetData());
+		}
+	}
+
+	QByteArray providerId;
+	if (!issuer.isEmpty() && !providerSessionId.isEmpty()){
+		ProviderEntry entry;
+		const ProviderEntries entries = CollectProviders();
+		for (const ProviderEntry& candidate : entries){
+			// The tenant is not sent: an issuer with "{tenantid}" is completed with each allowed tenant
+			const QStringList tenantIds = candidate.providerPtr->GetTenantIds();
+			bool isAccepted = IsIssuerAccepted(*candidate.providerPtr, issuer, QString());
+			for (const QString& tenantId : tenantIds){
+				isAccepted = isAccepted || IsIssuerAccepted(*candidate.providerPtr, issuer, tenantId);
+			}
+
+			if (isAccepted){
+				providerId = candidate.providerPtr->GetProviderId();
+
+				bool isProviderSessionRead = true;
+				const CExternalLoginRecordStore::Records records = m_recordStore.FindByLookupKey(
+							s_providerSessionKind, GetProviderSessionLookupKey(providerId, providerSessionId), &isProviderSessionRead);
+				for (const CExternalLoginRecord& record : records){
+					candidateIds.append(record.GetData());
+				}
+
+				isRead = isRead && isProviderSessionRead;
+
+				break;
+			}
+		}
+	}
+
+	if (!isRead){
+		errorMessage = QStringLiteral("The sessions of the browser cannot be read");
+
+		return false;
+	}
+
+	for (const QByteArray& sessionId : std::as_const(candidateIds)){
+		if (sessionIds.contains(sessionId)){
+			continue;
+		}
+
+		CExternalLoginRecord sessionRecord;
+		if (!m_recordStore.Take(sessionId, sessionRecord) || sessionRecord.GetKind() != s_sessionKind){
+			continue;
+		}
+
+		ForgetSession(sessionId);
+
+		sessionIds.append(sessionId);
+	}
+
+	if (!sessionIds.isEmpty()){
+		SendInfoMessage(0, QStringLiteral("A front-channel sign-out ended %1 session(s)").arg(sessionIds.count()));
+	}
+
+	return true;
+}
+
+
+IExternalLoginController::AccountSyncResult CExternalLoginControllerComp::SynchronizeAccounts() const
+{
+	AccountSyncResult result;
+
+	const ProviderEntries entries = CollectProviders();
+	for (const ProviderEntry& entry : entries){
+		const IExternalDirectory* directoryPtr = FindDirectory(*entry.providerPtr);
+		if (directoryPtr != nullptr && !SynchronizeProviderAccounts(*entry.providerPtr, *directoryPtr, result)){
+			result.isComplete = false;
+		}
+	}
+
+	return result;
+}
+
+
 // reimplemented (imtauth::IExternalLoginCallbackHandler)
 
 bool CExternalLoginControllerComp::HandleCallback(
 			const QByteArray& state,
 			const QByteArray& code,
 			const QString& providerError,
-			QString& message) const
+			QString& message,
+			QByteArray& browserKey) const
 {
+	browserKey.clear();
+
 	RemoveExpiredRecords();
 
 	// The state is single-use: a replayed redirect finds nothing
@@ -684,6 +806,12 @@ bool CExternalLoginControllerComp::HandleCallback(
 			result.subject = account.subject;
 			result.providerSessionId = account.providerSessionId;
 			result.idToken = account.idToken;
+
+			if (result.status == LS_SIGNED_IN){
+				// The browser keeps the key, the store only its hash
+				browserKey = CreateRandomString();
+				result.browserKeyHash = ToHash(browserKey);
+			}
 		}
 		else{
 			SendErrorMessage(0, QStringLiteral("Sign-in with '%1' failed: %2").arg(ToText(login.providerId), errorMessage));
@@ -700,6 +828,7 @@ bool CExternalLoginControllerComp::HandleCallback(
 	if (!m_recordStore.Update(record)){
 		SendErrorMessage(0, QStringLiteral("The result of the sign-in with '%1' cannot be stored").arg(ToText(login.providerId)));
 		message = QStringLiteral("The sign-in cannot be completed at the moment. Please start the sign-in again.");
+		browserKey.clear();
 
 		return false;
 	}
@@ -815,11 +944,16 @@ bool CExternalLoginControllerComp::IsProviderUsable(const IExternalOidcProvider&
 
 	const QStringList issuers = provider.GetIssuers();
 	const bool hasIssuer = !issuers.isEmpty() && !issuers.first().trimmed().isEmpty();
-	const bool canDiscover = provider.IsDiscoveryEnabled() && hasIssuer;
+	const bool isIssuerTemplate = hasIssuer && issuers.first().contains(s_tenantPlaceholder);
+	const bool canDiscover = provider.IsDiscoveryEnabled() && hasIssuer && !isIssuerTemplate;
 
 	if (provider.IsOpenIdConnect() && !hasIssuer){
 		// Without issuer the 'iss' claim cannot be checked, and neither can the keys be found
 		reason = QStringLiteral("no issuer is set");
+	}
+	else if (isIssuerTemplate && provider.GetTenantIds().isEmpty()){
+		// Several tenants without a list would let every organization of the cloud sign in
+		reason = QStringLiteral("no allowed tenants are set");
 	}
 	else if ((provider.GetAuthorizationEndpoint().isEmpty() || provider.GetTokenEndpoint().isEmpty()) && !canDiscover){
 		reason = QStringLiteral("the authorization or the token endpoint is not set");
@@ -884,7 +1018,7 @@ bool CExternalLoginControllerComp::ResolveEndpoints(const IExternalOidcProvider&
 	const bool isKeySetNeeded = provider.IsOpenIdConnect() && endpoints.jwks.isEmpty();
 	const bool isComplete = !endpoints.authorization.isEmpty() && !endpoints.token.isEmpty() && !isKeySetNeeded && !endpoints.endSession.isEmpty();
 	const QStringList issuers = provider.GetIssuers();
-	if (isComplete || !provider.IsDiscoveryEnabled() || issuers.isEmpty()){
+	if (isComplete || !provider.IsDiscoveryEnabled() || issuers.isEmpty() || issuers.first().contains(s_tenantPlaceholder)){
 		if (endpoints.authorization.isEmpty() || endpoints.token.isEmpty()){
 			errorMessage = QStringLiteral("The authorization or the token endpoint is not set");
 
@@ -1111,15 +1245,15 @@ bool CExternalLoginControllerComp::RequestAccount(
 	tokenQuery.addQueryItem(QStringLiteral("grant_type"), QStringLiteral("authorization_code"));
 	tokenQuery.addQueryItem(QStringLiteral("code"), ToText(code));
 	tokenQuery.addQueryItem(QStringLiteral("redirect_uri"), login.callbackUrl);
-	tokenQuery.addQueryItem(QStringLiteral("client_id"), ToText(provider.GetClientId()));
-	tokenQuery.addQueryItem(QStringLiteral("client_secret"), ToText(provider.GetClientSecret()));
+	if (!ExternalHttp::AddClientAuthentication(provider, endpoints.token, tokenQuery, errorMessage)){
+		return false;
+	}
+
 	if (!login.codeVerifier.isEmpty()){
 		tokenQuery.addQueryItem(QStringLiteral("code_verifier"), QString::fromLatin1(login.codeVerifier));
 	}
 
-	// QUrlQuery leaves '+' as is, in a form body it would be read as a space.
-	QByteArray postData = tokenQuery.toString(QUrl::FullyEncoded).toUtf8();
-	postData.replace('+', "%2B");
+	const QByteArray postData = ExternalHttp::CreateFormBody(tokenQuery);
 
 	QJsonObject tokenResponse;
 	if (!SendRequest(endpoints.token, postData, QByteArray(), tokenResponse, errorMessage)){
@@ -1153,11 +1287,14 @@ bool CExternalLoginControllerComp::RequestAccount(
 			return false;
 		}
 
-		const QString subjectClaim = provider.GetSubjectClaim();
-		if (claims.contains(subjectClaim) && claims.value(subjectClaim) != userInfo.value(subjectClaim)){
-			errorMessage = QStringLiteral("The user info belongs to another account than the ID token");
+		static const QRegularExpression s_separators(QStringLiteral("\\s+"));
+		const QStringList subjectClaims = provider.GetSubjectClaim().split(s_separators, Qt::SkipEmptyParts);
+		for (const QString& subjectClaim : subjectClaims){
+			if (claims.contains(subjectClaim) && claims.value(subjectClaim) != userInfo.value(subjectClaim)){
+				errorMessage = QStringLiteral("The user info belongs to another account than the ID token");
 
-			return false;
+				return false;
+			}
 		}
 
 		// The claims of the signed ID token win over the user info
@@ -1168,7 +1305,7 @@ bool CExternalLoginControllerComp::RequestAccount(
 		}
 	}
 
-	account.subject = claims.value(provider.GetSubjectClaim()).toVariant().toString();
+	account.subject = ReadSubject(provider, claims);
 	if (account.subject.isEmpty()){
 		errorMessage = QStringLiteral("The provider returned no account identifier ('%1')").arg(provider.GetSubjectClaim());
 
@@ -1178,16 +1315,46 @@ bool CExternalLoginControllerComp::RequestAccount(
 	account.email = claims.value(QStringLiteral("email")).toString().trimmed();
 	account.name = claims.value(QStringLiteral("name")).toString().trimmed();
 
-	// Apple sends the flag as a string.
-	const QJsonValue emailVerified = claims.value(QStringLiteral("email_verified"));
+	// 'xms_edov' (Entra ID): the domain of the e-mail is verified by the tenant
 	account.isEmailVerified =
 				!account.email.isEmpty() &&
-				(provider.IsEmailVerifiedByProvider() || emailVerified.toBool() || emailVerified.toString() == QStringLiteral("true"));
+				(provider.IsEmailVerifiedByProvider() ||
+							IsClaimTrue(claims.value(QStringLiteral("email_verified"))) ||
+							IsClaimTrue(claims.value(QStringLiteral("xms_edov"))));
+
+	if (account.email.isEmpty()){
+		// Entra ID sends the e-mail of a member only as an optional claim; the user name is shown and stored instead,
+		// but it is never verified: it neither links nor registers a user
+		const QString userName = claims.value(QStringLiteral("preferred_username")).toString().trimmed();
+		if (userName.contains(QLatin1Char('@'))){
+			account.email = userName;
+		}
+	}
 
 	const QString groupsClaim = provider.GetGroupsClaim();
 	if (!groupsClaim.isEmpty() && claims.contains(groupsClaim)){
 		account.isGroupsClaimPresent = true;
 		account.groups = ReadGroups(claims.value(groupsClaim));
+	}
+	else if (!groupsClaim.isEmpty()){
+		// OpenID Connect Core 5.6.2 aggregated and distributed claims; Entra ID for more than 200 groups
+		const QJsonObject claimNames = claims.value(QStringLiteral("_claim_names")).toObject();
+		account.isGroupsOverage = claimNames.contains(groupsClaim) || IsClaimTrue(claims.value(QStringLiteral("hasgroups")));
+	}
+
+	if (account.isGroupsOverage){
+		const IExternalDirectory* directoryPtr = FindDirectory(provider);
+		QString directoryError = QStringLiteral("no directory is configured for the provider");
+		QStringList groups;
+		if (directoryPtr != nullptr && directoryPtr->ReadGroups(provider, account.subject, groups, directoryError)){
+			account.isGroupsClaimPresent = true;
+			account.groups = groups;
+		}
+		else{
+			// The groups are kept as they are (see SynchronizeGroups): a failed request takes no membership away
+			SendWarningMessage(0, QStringLiteral("The account of '%1' has more groups than the token holds, they cannot be read: %2")
+						.arg(ToText(provider.GetProviderId()), directoryError));
+		}
 	}
 
 	return true;
@@ -1221,9 +1388,16 @@ bool CExternalLoginControllerComp::ReadIdTokenClaims(
 		claims = token.payload;
 	}
 
-	const QStringList issuers = provider.GetIssuers();
+	// Microsoft identity platform: "Always check that the tid in a token matches the tenant ID"
+	const QString tenantId = claims.value(QStringLiteral("tid")).toString();
+	if (!IsTenantAccepted(provider, tenantId)){
+		errorMessage = QStringLiteral("The ID token was issued for the tenant '%1', which may not sign in").arg(tenantId);
+
+		return false;
+	}
+
 	const QString issuer = claims.value(QStringLiteral("iss")).toString();
-	if (issuers.isEmpty() || !issuers.contains(issuer)){
+	if (!IsIssuerAccepted(provider, issuer, tenantId)){
 		errorMessage = QStringLiteral("The ID token was issued by an unexpected issuer '%1'").arg(issuer);
 
 		return false;
@@ -1259,56 +1433,52 @@ bool CExternalLoginControllerComp::SendRequest(
 			QJsonObject& response,
 			QString& errorMessage) const
 {
-	QNetworkRequest request{QUrl(url)};
-	request.setTransferTimeout(*m_requestTimeoutAttrPtr);
-	request.setRawHeader(QByteArrayLiteral("Accept"), QByteArrayLiteral("application/json"));
-	if (!bearerToken.isEmpty()){
-		request.setRawHeader(QByteArrayLiteral("Authorization"), QByteArrayLiteral("Bearer ") + bearerToken);
-	}
+	ExternalHttp::Request request;
+	request.url = url;
+	request.body = postData;
+	request.bearerToken = bearerToken;
+	request.timeout = *m_requestTimeoutAttrPtr;
 
-	// Owns the reply, both live only for this request in the calling thread.
-	QNetworkAccessManager networkManager;
+	return ExternalHttp::SendRequest(request, response, errorMessage);
+}
 
-	QNetworkReply* replyPtr = nullptr;
-	if (postData.isEmpty()){
-		replyPtr = networkManager.get(request);
-	}
-	else{
-		request.setHeader(QNetworkRequest::ContentTypeHeader, QByteArrayLiteral("application/x-www-form-urlencoded"));
-		replyPtr = networkManager.post(request, postData);
-	}
 
-	if (!replyPtr->isFinished()){
-		QEventLoop eventLoop;
-		QObject::connect(replyPtr, &QNetworkReply::finished, &eventLoop, &QEventLoop::quit);
-		eventLoop.exec(QEventLoop::ExcludeUserInputEvents);
-	}
-
-	const QByteArray body = replyPtr->readAll();
-	const QJsonDocument document = QJsonDocument::fromJson(body);
-	response = document.object();
-
-	const QString host = QUrl(url).host();
-
-	if (replyPtr->error() != QNetworkReply::NoError){
-		const QString providerError = response.value(QStringLiteral("error_description")).toString();
-		if (!providerError.isEmpty()){
-			errorMessage = QStringLiteral("Request to '%1' failed: %2").arg(host, providerError);
+const IExternalDirectory* CExternalLoginControllerComp::FindDirectory(const IExternalOidcProvider& provider) const
+{
+	for (int i = 0; i < m_directoriesCompPtr.GetCount(); ++i){
+		const IExternalDirectory* directoryPtr = m_directoriesCompPtr[i];
+		if (directoryPtr != nullptr && directoryPtr->IsDirectoryOf(provider)){
+			return directoryPtr;
 		}
-		else{
-			errorMessage = QStringLiteral("Request to '%1' failed: %2").arg(host, replyPtr->errorString());
-		}
+	}
 
+	return nullptr;
+}
+
+
+bool CExternalLoginControllerComp::FindProviderByIssuer(const QString& issuer, const QString& tenantId, ProviderEntry& entry) const
+{
+	if (issuer.isEmpty()){
 		return false;
 	}
 
-	if (!document.isObject()){
-		errorMessage = QStringLiteral("Request to '%1' returned no JSON object").arg(host);
+	const ProviderEntries entries = CollectProviders();
+	for (const ProviderEntry& candidate : entries){
+		if (candidate.providerPtr->IsOpenIdConnect() && IsIssuerAccepted(*candidate.providerPtr, issuer, tenantId)){
+			entry = candidate;
 
-		return false;
+			return true;
+		}
 	}
 
-	return true;
+	return false;
+}
+
+
+void CExternalLoginControllerComp::ForgetSession(const QByteArray& sessionId) const
+{
+	m_recordStore.Remove(s_providerSessionPrefix + sessionId);
+	m_recordStore.Remove(s_browserSessionPrefix + sessionId);
 }
 
 
@@ -1607,6 +1777,168 @@ bool CExternalLoginControllerComp::SynchronizeGroups(
 }
 
 
+bool CExternalLoginControllerComp::SynchronizeProviderAccounts(
+			const IExternalOidcProvider& provider,
+			const IExternalDirectory& directory,
+			AccountSyncResult& result) const
+{
+	const QByteArray providerId = provider.GetProviderId();
+
+	bool isComplete = true;
+	const IExternalIdentityManager::Identities identities = m_identityManagerCompPtr->GetProviderIdentities(providerId, &isComplete);
+	if (!isComplete){
+		SendWarningMessage(0, QStringLiteral("Not every account linked with '%1' could be read, the others are compared with the directory").arg(ToText(providerId)));
+	}
+
+	struct Answer
+	{
+		IExternalIdentitySharedPtr identityPtr;
+		IExternalDirectory::AccountState state = IExternalDirectory::AS_UNKNOWN;
+	};
+
+	QList<Answer> answers;
+	int goneCount = 0;
+	int unknownCount = 0;
+	QString lastError;
+	for (const IExternalIdentitySharedPtr& identityPtr : identities){
+		QString errorMessage;
+		const IExternalDirectory::AccountState state = directory.ReadAccountState(provider, identityPtr->GetSubject(), errorMessage);
+		if (state == IExternalDirectory::AS_UNKNOWN){
+			++unknownCount;
+			lastError = errorMessage;
+
+			continue;
+		}
+
+		if (state == IExternalDirectory::AS_DISABLED || state == IExternalDirectory::AS_DELETED){
+			++goneCount;
+		}
+
+		Answer answer;
+		answer.identityPtr = identityPtr;
+		answer.state = state;
+		answers.append(answer);
+	}
+
+	result.checkedCount += answers.count();
+	result.unknownCount += unknownCount;
+
+	if (unknownCount > 0){
+		SendWarningMessage(0, QStringLiteral("The directory could not answer for %1 account(s) of '%2', they are kept as they are: %3")
+					.arg(unknownCount).arg(ToText(providerId), lastError));
+	}
+
+	if (goneCount > s_syncGuardMinCount && goneCount * 2 > answers.count()){
+		SendErrorMessage(0, QStringLiteral("The directory reports %1 of %2 accounts of '%3' as disabled or deleted. No user is changed: please check the configuration of the directory.")
+					.arg(goneCount).arg(answers.count()).arg(ToText(providerId)));
+
+		return false;
+	}
+
+	const QByteArray superuserId = *m_superuserIdAttrPtr;
+
+	for (const Answer& answer : std::as_const(answers)){
+		const QByteArray userId = answer.identityPtr->GetUserId();
+		const QByteArray markId = s_syncDisabledPrefix + ToHash(providerId + '\n' + userId);
+
+		IUserInfoSharedPtr userPtr = GetUser(userId);
+		if (!userPtr.IsValid()){
+			continue;
+		}
+
+		if (answer.state == IExternalDirectory::AS_ENABLED){
+			// Only a user this comparison disabled is enabled again, not one an administrator disabled
+			CExternalLoginRecord markRecord;
+			if (!m_recordStore.Get(markId, markRecord) || markRecord.GetKind() != s_syncDisabledKind){
+				continue;
+			}
+
+			if (!userPtr->IsEnabled()){
+				if (!SetUserEnabled(userId, true)){
+					SendErrorMessage(0, QStringLiteral("The user '%1' cannot be enabled again").arg(ToText(userId)));
+					isComplete = false;
+
+					continue;
+				}
+
+				++result.enabledCount;
+				SendInfoMessage(0, QStringLiteral("The user '%1' was enabled again: the '%2' account is enabled in the directory").arg(ToText(userId), ToText(providerId)));
+			}
+
+			m_recordStore.Remove(markId);
+
+			continue;
+		}
+
+		if (userId == superuserId || userPtr->GetId() == superuserId){
+			SendWarningMessage(0, QStringLiteral("The '%1' account of the superuser is disabled or deleted in the directory, the superuser stays enabled").arg(ToText(providerId)));
+
+			continue;
+		}
+
+		if (!userPtr->IsEnabled()){
+			continue;
+		}
+
+		if (!SetUserEnabled(userId, false)){
+			SendErrorMessage(0, QStringLiteral("The user '%1' cannot be disabled").arg(ToText(userId)));
+			isComplete = false;
+
+			continue;
+		}
+
+		++result.disabledCount;
+		SendInfoMessage(0, QStringLiteral("The user '%1' was disabled: the '%2' account is %3 in the directory")
+					.arg(ToText(userId), ToText(providerId), answer.state == IExternalDirectory::AS_DELETED ? QStringLiteral("deleted") : QStringLiteral("disabled")));
+
+		CExternalLoginRecord markRecord;
+		markRecord.SetId(markId);
+		markRecord.SetKind(s_syncDisabledKind);
+		markRecord.SetLookupKey(providerId);
+		markRecord.SetExpiresAt(QDateTime::currentDateTimeUtc().addDays(s_syncMarkDays));
+		markRecord.SetData(userId);
+		if (!m_recordStore.Insert(markRecord) && !m_recordStore.Update(markRecord)){
+			SendWarningMessage(0, QStringLiteral("The user '%1' will not be enabled again by the comparison with the directory").arg(ToText(userId)));
+		}
+
+		// A disabled user keeps no session: neither in the session collection nor for the sign-out at the provider
+		if (m_sessionCollectionCompPtr.IsValid() && !UserSessions::RemoveUserSessions(*m_sessionCollectionCompPtr, userId)){
+			SendErrorMessage(0, QStringLiteral("The sessions of the disabled user '%1' cannot be closed").arg(ToText(userId)));
+			isComplete = false;
+		}
+
+		bool isRead = true;
+		const CExternalLoginRecordStore::Records sessionRecords = m_recordStore.FindByLookupKey(
+					s_sessionKind, GetSessionLookupKey(providerId, answer.identityPtr->GetSubject()), &isRead);
+		for (const CExternalLoginRecord& sessionRecord : sessionRecords){
+			m_recordStore.Remove(sessionRecord.GetId());
+			ForgetSession(sessionRecord.GetId());
+		}
+	}
+
+	return isComplete;
+}
+
+
+bool CExternalLoginControllerComp::SetUserEnabled(const QByteArray& userId, bool isEnabled) const
+{
+	imtbase::IObjectCollection::DataPtr userDataPtr;
+	if (!m_userCollectionCompPtr->GetObjectData(userId, userDataPtr) || !userDataPtr.IsValid()){
+		return false;
+	}
+
+	istd::IChangeableUniquePtr userCopyPtr = userDataPtr->CloneMe();
+	IUserInfo* userInfoPtr = dynamic_cast<IUserInfo*>(userCopyPtr.GetPtr());
+	if (userInfoPtr == nullptr){
+		return false;
+	}
+
+	userInfoPtr->SetEnabled(isEnabled);
+
+	return m_userCollectionCompPtr->SetObjectData(userId, *userInfoPtr);
+}
+
+
 IUserInfoSharedPtr CExternalLoginControllerComp::GetUser(const QByteArray& userId) const
 {
 	if (userId.isEmpty()){
@@ -1649,6 +1981,8 @@ void CExternalLoginControllerComp::RemoveExpiredRecords() const
 	m_recordStore.RemoveExpired(s_sessionKind);
 	m_recordStore.RemoveExpired(s_providerSessionKind);
 	m_recordStore.RemoveExpired(s_logoutTokenKind);
+	m_recordStore.RemoveExpired(s_browserSessionKind);
+	m_recordStore.RemoveExpired(s_syncDisabledKind);
 }
 
 
@@ -1706,6 +2040,7 @@ QByteArray CExternalLoginControllerComp::SerializeLogin(const PendingLogin& logi
 	result.insert(QStringLiteral("subject"), login.result.subject);
 	result.insert(QStringLiteral("providerSessionId"), login.result.providerSessionId);
 	result.insert(QStringLiteral("idToken"), login.result.idToken);
+	result.insert(QStringLiteral("browserKeyHash"), QString::fromLatin1(login.result.browserKeyHash));
 
 	QJsonObject data;
 	data.insert(QStringLiteral("providerId"), ToText(login.providerId));
@@ -1757,6 +2092,7 @@ bool CExternalLoginControllerComp::DeserializeLogin(const QByteArray& data, Pend
 	login.result.subject = result.value(QStringLiteral("subject")).toString();
 	login.result.providerSessionId = result.value(QStringLiteral("providerSessionId")).toString();
 	login.result.idToken = result.value(QStringLiteral("idToken")).toString();
+	login.result.browserKeyHash = result.value(QStringLiteral("browserKeyHash")).toString().toLatin1();
 
 	return true;
 }
@@ -1771,6 +2107,73 @@ QByteArray CExternalLoginControllerComp::GetSessionLookupKey(const QByteArray& p
 QByteArray CExternalLoginControllerComp::GetProviderSessionLookupKey(const QByteArray& providerId, const QString& providerSessionId)
 {
 	return ToHash(providerId + "\nsid\n" + providerSessionId.toUtf8());
+}
+
+
+QByteArray CExternalLoginControllerComp::GetBrowserLookupKey(const QByteArray& browserKeyHash)
+{
+	return ToHash("browser\n" + browserKeyHash);
+}
+
+
+QString CExternalLoginControllerComp::ReadSubject(const IExternalOidcProvider& provider, const QJsonObject& claims)
+{
+	static const QRegularExpression s_separators(QStringLiteral("\\s+"));
+
+	QStringList values;
+	const QStringList claimNames = provider.GetSubjectClaim().split(s_separators, Qt::SkipEmptyParts);
+	for (const QString& claimName : claimNames){
+		const QString value = claims.value(claimName).toVariant().toString();
+		if (value.isEmpty()){
+			return QString();
+		}
+
+		values.append(value);
+	}
+
+	return values.join(QLatin1Char('/'));
+}
+
+
+bool CExternalLoginControllerComp::IsIssuerAccepted(const IExternalOidcProvider& provider, const QString& issuer, const QString& tenantId)
+{
+	if (issuer.isEmpty()){
+		return false;
+	}
+
+	const QStringList issuers = provider.GetIssuers();
+	for (const QString& acceptedIssuer : issuers){
+		if (acceptedIssuer.contains(s_tenantPlaceholder)){
+			// Only a tenant of the provider completes the issuer: without the list no token of several tenants is accepted
+			if (!tenantId.isEmpty() && !provider.GetTenantIds().isEmpty() && IsTenantAccepted(provider, tenantId)){
+				QString expectedIssuer = acceptedIssuer;
+				expectedIssuer.replace(s_tenantPlaceholder, tenantId);
+				if (issuer == expectedIssuer){
+					return true;
+				}
+			}
+		}
+		else if (issuer == acceptedIssuer){
+			return true;
+		}
+	}
+
+	return false;
+}
+
+
+bool CExternalLoginControllerComp::IsTenantAccepted(const IExternalOidcProvider& provider, const QString& tenantId)
+{
+	const QStringList tenantIds = provider.GetTenantIds();
+
+	return tenantIds.isEmpty() || (!tenantId.isEmpty() && tenantIds.contains(tenantId, Qt::CaseInsensitive));
+}
+
+
+bool CExternalLoginControllerComp::IsClaimTrue(const QJsonValue& value)
+{
+	// Apple sends flags as strings
+	return value.toBool() || value.toString() == QStringLiteral("true");
 }
 
 

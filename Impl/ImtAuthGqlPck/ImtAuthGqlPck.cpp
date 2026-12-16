@@ -251,6 +251,11 @@ I_EXPORT_COMPONENT(
 			"External Login Backchannel Logout Servlet OIDC");
 
 I_EXPORT_COMPONENT(
+			ExternalFrontchannelLogoutServlet,
+			"Front-channel logout URI of the external identity providers (Microsoft Entra ID), ends the sessions of the browser signed out there",
+			"External Login Frontchannel Logout Servlet OIDC Entra");
+
+I_EXPORT_COMPONENT(
 			OAuthServlet,
 			"OAuth 2.1 authorization server: metadata, client registration, sign-in, tokens, revocation",
 			"OAuth Authorization Server MCP Claude");

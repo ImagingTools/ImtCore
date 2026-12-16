@@ -95,6 +95,42 @@ public:
 		QString subject;
 		QString providerSessionId;
 		QString idToken;
+
+		/**
+			Hash of the browser key of the sign-in (see IExternalLoginCallbackHandler::HandleCallback). Never sent to the client.
+		*/
+		QByteArray browserKeyHash;
+	};
+
+	/**
+		Result of a comparison of the linked accounts with the directories of their providers.
+	*/
+	struct AccountSyncResult
+	{
+		/**
+			Accounts the directories answered for.
+		*/
+		int checkedCount = 0;
+
+		/**
+			Users disabled because their account was disabled or deleted in the directory.
+		*/
+		int disabledCount = 0;
+
+		/**
+			Users enabled again: the comparison had disabled them, and their account is enabled again.
+		*/
+		int enabledCount = 0;
+
+		/**
+			Accounts the directories could not answer for; nothing was changed for them.
+		*/
+		int unknownCount = 0;
+
+		/**
+			False if not every linked account could be read, or a provider was skipped.
+		*/
+		bool isComplete = true;
 	};
 
 	virtual Providers GetProviders() const = 0;
@@ -159,6 +195,30 @@ public:
 		\return false if the token is invalid or the sessions cannot be read.
 	*/
 	virtual bool HandleBackchannelLogout(const QByteArray& logoutToken, QByteArrayList& sessionIds, QString& errorMessage) const = 0;
+
+	/**
+		Forget the sessions a front-channel sign-out at the provider ends (the provider loads the logout page of the
+		server in the browser; OpenID Connect Front-Channel Logout 1.0, as Microsoft Entra ID does it).
+		\param browserKey			browser key from the cookie set at the sign-in, empty if the browser sent none.
+		\param issuer				'iss' parameter of the request, with providerSessionId; empty if not sent.
+		\param providerSessionId	'sid' parameter of the request: the session at the provider.
+		\param sessionIds			[out] the sessions to close.
+		\return false if the sessions cannot be read.
+	*/
+	virtual bool HandleFrontchannelLogout(
+				const QByteArray& browserKey,
+				const QString& issuer,
+				const QString& providerSessionId,
+				QByteArrayList& sessionIds,
+				QString& errorMessage) const = 0;
+
+	/**
+		Compare the linked accounts with the directories of their providers (e.g. Microsoft Graph). A user whose account
+		was disabled or deleted there is disabled and signed out; once the account is enabled again, the user is enabled,
+		if this comparison had disabled it. Only explicit answers of a directory change a user; the superuser is never
+		disabled. A provider for which the directory reports most accounts as gone is skipped as misconfigured.
+	*/
+	virtual AccountSyncResult SynchronizeAccounts() const = 0;
 };
 
 

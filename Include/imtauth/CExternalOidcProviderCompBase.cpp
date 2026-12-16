@@ -60,6 +60,24 @@ QByteArray CExternalOidcProviderCompBase::GetClientSecret() const
 }
 
 
+QStringList CExternalOidcProviderCompBase::GetTenantIds() const
+{
+	return QStringList();
+}
+
+
+QByteArray CExternalOidcProviderCompBase::GetClientCertificate() const
+{
+	return m_clientCertificateParamCompPtr.IsValid() ? m_clientCertificateParamCompPtr->GetText().trimmed().toUtf8() : QByteArray();
+}
+
+
+QByteArray CExternalOidcProviderCompBase::GetClientPrivateKey() const
+{
+	return m_clientPrivateKeyParamCompPtr.IsValid() ? m_clientPrivateKeyParamCompPtr->GetText().trimmed().toUtf8() : QByteArray();
+}
+
+
 QString CExternalOidcProviderCompBase::GetScopes() const
 {
 	if (m_scopesAttrPtr.IsValid() && !(*m_scopesAttrPtr).isEmpty()){

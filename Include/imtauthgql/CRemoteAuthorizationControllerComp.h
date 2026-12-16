@@ -39,7 +39,8 @@ public:
 				const QByteArray& state,
 				const QByteArray& code,
 				const QString& providerError,
-				QString& message) const override;
+				QString& message,
+				QByteArray& browserKey) const override;
 
 	// reimplemented (imtauthgql::ISpaceAccessProvider)
 	virtual bool GetSpaceAccess(

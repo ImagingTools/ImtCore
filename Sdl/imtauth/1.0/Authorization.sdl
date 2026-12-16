@@ -113,6 +113,8 @@ input ExternalLoginCallbackInput {
 type ExternalLoginCallbackPayload {
 	ok: Boolean!
 	message: String
+	# Secret the browser keeps in a cookie for the front-channel sign-out at the provider
+	browserKey: String
 }
 
 type ExternalIdentity {

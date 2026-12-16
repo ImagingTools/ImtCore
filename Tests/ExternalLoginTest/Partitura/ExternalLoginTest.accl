@@ -9,6 +9,12 @@
     </AcfHeader>
     <PositionMap>
         <Element ComponentName="DirectoryLoginController" X="600" Y="100" Note=""/>
+        <Element ComponentName="EntraCertificateParam" X="1100" Y="850" Note=""/>
+        <Element ComponentName="EntraDirectory" X="1100" Y="225" Note=""/>
+        <Element ComponentName="EntraLoginController" X="1100" Y="100" Note=""/>
+        <Element ComponentName="EntraNoTenantsProvider" X="850" Y="350" Note=""/>
+        <Element ComponentName="EntraPrivateKeyParam" X="850" Y="850" Note=""/>
+        <Element ComponentName="EntraProvider" X="850" Y="475" Note=""/>
         <Element ComponentName="ExternalIdentity" X="100" Y="600" Note=""/>
         <Element ComponentName="ExternalIdentityManager" X="100" Y="225" Note=""/>
         <Element ComponentName="ExternalLoginController" X="100" Y="100" Note=""/>

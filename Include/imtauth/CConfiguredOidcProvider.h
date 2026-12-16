@@ -15,7 +15,9 @@ namespace imtauth
 
 /**
 	OpenID Connect provider described by a JSON object of the provider list setting (see Docs/Security/ExternalLogin.md).
-	Endpoints and keys that are not given are read from the discovery document of the issuer.
+	Endpoints and keys that are not given are read from the discovery document of the issuer. With "type": "microsoft"
+	the object describes a Microsoft Entra ID tenant ("tenantId", "allowedTenantIds", "authority"), as
+	CMicrosoftOidcProviderComp does.
 	\ingroup Authorization
 */
 class CConfiguredOidcProvider: virtual public IExternalOidcProvider
@@ -36,6 +38,9 @@ public:
 	virtual QStringList GetIssuers() const override;
 	virtual QByteArray GetClientId() const override;
 	virtual QByteArray GetClientSecret() const override;
+	virtual QStringList GetTenantIds() const override;
+	virtual QByteArray GetClientCertificate() const override;
+	virtual QByteArray GetClientPrivateKey() const override;
 	virtual QString GetScopes() const override;
 	virtual QueryItems GetAuthorizationParams() const override;
 	virtual QString GetSubjectClaim() const override;
@@ -53,6 +58,13 @@ public:
 	virtual QStringList GetMultiFactorContexts() const override;
 
 private:
+	/**
+		True for a Microsoft Entra ID tenant ("type": "microsoft"): endpoints, issuer and keys follow from the tenant.
+	*/
+	bool IsMicrosoft() const;
+	QString GetMicrosoftTenant() const;
+	QString GetMicrosoftAuthority() const;
+
 	QString GetText(const char* name, const QString& defaultValue = QString()) const;
 	QStringList GetTextList(const char* name) const;
 	bool GetFlag(const char* name, bool defaultValue) const;

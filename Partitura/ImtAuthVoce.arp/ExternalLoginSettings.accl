@@ -29,6 +29,13 @@
         <Element ComponentName="ApplePrivateKeyParam" X="1150" Y="350" Note=""/>
         <Element ComponentName="OidcEmailDomainsParam" X="1150" Y="425" Note=""/>
         <Element ComponentName="OidcProvidersParam" X="1150" Y="500" Note=""/>
+        <Element ComponentName="MicrosoftTenantIdParam" X="550" Y="425" Note=""/>
+        <Element ComponentName="MicrosoftAllowedTenantIdsParam" X="550" Y="500" Note=""/>
+        <Element ComponentName="MicrosoftClientIdParam" X="550" Y="575" Note=""/>
+        <Element ComponentName="MicrosoftClientSecretParam" X="550" Y="650" Note=""/>
+        <Element ComponentName="MicrosoftClientCertificateParam" X="550" Y="725" Note=""/>
+        <Element ComponentName="MicrosoftClientPrivateKeyParam" X="550" Y="800" Note=""/>
+        <Element ComponentName="MicrosoftEmailDomainsParam" X="550" Y="875" Note=""/>
     </PositionMap>
     <EmbeddedRegistries/>
 </Acf>

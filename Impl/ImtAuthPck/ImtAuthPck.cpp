@@ -271,6 +271,21 @@ I_EXPORT_COMPONENT(
 			"Generic OIDC Provider");
 
 I_EXPORT_COMPONENT(
+			MicrosoftOidcProvider,
+			"Sign in with Microsoft Entra ID (work and school accounts, one or several tenants)",
+			"Microsoft Entra ID Azure AD OIDC Provider");
+
+I_EXPORT_COMPONENT(
+			MicrosoftGraphDirectory,
+			"Microsoft Graph as directory of the Entra ID accounts: groups beyond the token limit, disabled and deleted accounts",
+			"Microsoft Graph Entra ID Directory Groups Deprovisioning");
+
+I_EXPORT_COMPONENT(
+			ExternalAccountSync,
+			"Compares the linked external accounts with the directories at an interval, disables users of disabled accounts",
+			"External Account Synchronization Deprovisioning");
+
+I_EXPORT_COMPONENT(
 			JsonOidcProviderList,
 			"OpenID Connect providers configured at run time as a JSON array (one per customer organization)",
 			"OIDC Provider List JSON Enterprise SSO");

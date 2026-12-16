@@ -7,6 +7,7 @@
 
 // ImtCore includes
 #include <imtauth/CExternalOidcProviderCompBase.h>
+#include <imtauth/CMicrosoftOidcProviderComp.h>
 
 
 namespace imtauth
@@ -23,7 +24,10 @@ bool CConfiguredOidcProvider::SetConfiguration(const QJsonObject& configuration,
 	if (GetText("id").isEmpty()){
 		error = QStringLiteral("A provider has no 'id'");
 	}
-	else if (GetText("issuer").isEmpty()){
+	else if (IsMicrosoft() && GetIssuers().isEmpty()){
+		error = QStringLiteral("The provider '%1' has no valid 'tenantId'").arg(GetText("id"));
+	}
+	else if (!IsMicrosoft() && GetText("issuer").isEmpty()){
 		error = QStringLiteral("The provider '%1' has no 'issuer'").arg(GetText("id"));
 	}
 	else if (GetText("clientId").isEmpty()){
@@ -58,31 +62,55 @@ QString CConfiguredOidcProvider::GetProviderName() const
 
 QByteArray CConfiguredOidcProvider::GetProviderType() const
 {
-	return QByteArrayLiteral("Generic");
+	return IsMicrosoft() ? QByteArrayLiteral("Microsoft") : QByteArrayLiteral("Generic");
 }
 
 
 QString CConfiguredOidcProvider::GetAuthorizationEndpoint() const
 {
+	if (IsMicrosoft()){
+		return CMicrosoftOidcProviderComp::CreateEndpoint(GetMicrosoftAuthority(), GetMicrosoftTenant(), QStringLiteral("oauth2/v2.0/authorize"));
+	}
+
 	return GetText("authorizationEndpoint");
 }
 
 
 QString CConfiguredOidcProvider::GetTokenEndpoint() const
 {
+	if (IsMicrosoft()){
+		return CMicrosoftOidcProviderComp::CreateEndpoint(GetMicrosoftAuthority(), GetMicrosoftTenant(), QStringLiteral("oauth2/v2.0/token"));
+	}
+
 	return GetText("tokenEndpoint");
 }
 
 
 QString CConfiguredOidcProvider::GetUserInfoEndpoint() const
 {
-	return GetText("userInfoEndpoint");
+	return IsMicrosoft() ? QString() : GetText("userInfoEndpoint");
 }
 
 
 QStringList CConfiguredOidcProvider::GetIssuers() const
 {
+	if (IsMicrosoft()){
+		const QString issuer = CMicrosoftOidcProviderComp::CreateIssuer(GetMicrosoftAuthority(), GetMicrosoftTenant());
+
+		return issuer.isEmpty() ? QStringList() : QStringList() << issuer;
+	}
+
 	return QStringList() << GetText("issuer");
+}
+
+
+QStringList CConfiguredOidcProvider::GetTenantIds() const
+{
+	if (IsMicrosoft()){
+		return CMicrosoftOidcProviderComp::CreateTenantIds(GetMicrosoftTenant(), GetTextList("allowedTenantIds"));
+	}
+
+	return GetTextList("tenantIds");
 }
 
 
@@ -98,9 +126,21 @@ QByteArray CConfiguredOidcProvider::GetClientSecret() const
 }
 
 
+QByteArray CConfiguredOidcProvider::GetClientCertificate() const
+{
+	return GetText("clientCertificate").toUtf8();
+}
+
+
+QByteArray CConfiguredOidcProvider::GetClientPrivateKey() const
+{
+	return GetText("clientPrivateKey").toUtf8();
+}
+
+
 QString CConfiguredOidcProvider::GetScopes() const
 {
-	return GetText("scopes", QStringLiteral("openid email profile"));
+	return GetText("scopes", IsMicrosoft() ? QStringLiteral("openid profile email") : QStringLiteral("openid email profile"));
 }
 
 
@@ -112,7 +152,7 @@ IExternalOidcProvider::QueryItems CConfiguredOidcProvider::GetAuthorizationParam
 
 QString CConfiguredOidcProvider::GetSubjectClaim() const
 {
-	return GetText("subjectClaim", QStringLiteral("sub"));
+	return IsMicrosoft() ? QStringLiteral("tid oid") : GetText("subjectClaim", QStringLiteral("sub"));
 }
 
 
@@ -130,25 +170,36 @@ bool CConfiguredOidcProvider::IsPkceSupported() const
 
 bool CConfiguredOidcProvider::IsEmailVerifiedByProvider() const
 {
-	return GetFlag("emailVerifiedByProvider", false);
+	// Entra ID: an administrator can give an account any e-mail, only 'xms_edov' verifies it
+	return !IsMicrosoft() && GetFlag("emailVerifiedByProvider", false);
 }
 
 
 QString CConfiguredOidcProvider::GetJwksUri() const
 {
-	return GetText("jwksUri");
+	const QString jwksUri = GetText("jwksUri");
+	if (jwksUri.isEmpty() && IsMicrosoft()){
+		return CMicrosoftOidcProviderComp::CreateEndpoint(GetMicrosoftAuthority(), GetMicrosoftTenant(), QStringLiteral("discovery/v2.0/keys"));
+	}
+
+	return jwksUri;
 }
 
 
 bool CConfiguredOidcProvider::IsDiscoveryEnabled() const
 {
-	return GetFlag("discovery", true);
+	return !IsMicrosoft() && GetFlag("discovery", true);
 }
 
 
 QString CConfiguredOidcProvider::GetEndSessionEndpoint() const
 {
-	return GetText("endSessionEndpoint");
+	const QString endSessionEndpoint = GetText("endSessionEndpoint");
+	if (endSessionEndpoint.isEmpty() && IsMicrosoft()){
+		return CMicrosoftOidcProviderComp::CreateEndpoint(GetMicrosoftAuthority(), GetMicrosoftTenant(), QStringLiteral("oauth2/v2.0/logout"));
+	}
+
+	return endSessionEndpoint;
 }
 
 
@@ -201,6 +252,29 @@ QStringList CConfiguredOidcProvider::GetMultiFactorContexts() const
 
 
 // private methods
+
+bool CConfiguredOidcProvider::IsMicrosoft() const
+{
+	return GetText("type").compare(QStringLiteral("microsoft"), Qt::CaseInsensitive) == 0;
+}
+
+
+QString CConfiguredOidcProvider::GetMicrosoftTenant() const
+{
+	return GetText("tenantId");
+}
+
+
+QString CConfiguredOidcProvider::GetMicrosoftAuthority() const
+{
+	QString authority = GetText("authority", QStringLiteral("https://login.microsoftonline.com"));
+	while (authority.endsWith(QLatin1Char('/'))){
+		authority.chop(1);
+	}
+
+	return authority;
+}
+
 
 QString CConfiguredOidcProvider::GetText(const char* name, const QString& defaultValue) const
 {
