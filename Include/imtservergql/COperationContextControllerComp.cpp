@@ -4,6 +4,7 @@
 
 // ImtCore includes
 #include <imtbase/COperationContext.h>
+#include <imtbase/UpdateRevisionBase.h>
 #include <imtauth/CUserInfo.h>
 #include <imtgql/CGqlRequest.h>
 #include <imtgql/IGqlRequestProvider.h>
@@ -70,6 +71,12 @@ imtbase::IOperationContext* COperationContextControllerComp::CreateOperationCont
 			SendErrorMessage(0, QStringLiteral("Unable to create operation context. Error: Change collection is invalid"), "COperationContextControllerComp");
 
 			return nullptr;
+		}
+
+		// Read before the changes are generated: the collection refuses the update as a conflict if the object is changed
+		// before it is stored, so the changes always describe the revision that the update replaces.
+		if (operationTypeId == QByteArrayLiteral("Update")){
+			imtbase::SetUpdateRevisionBase(m_documentChangeGeneratorCompPtr.GetPtr(), objectId, *operationContextPtr);
 		}
 
 		QString errorMessage;
