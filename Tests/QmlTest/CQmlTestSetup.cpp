@@ -31,6 +31,7 @@ static void InitQmlResources()
 	Q_INIT_RESOURCE(imtnotifyguiqml);
 	DefaultImtCoreQmlInitializer::InitImtCoreSdl();
 	DefaultImtCoreQmlInitializer::InitQml();
+	DefaultImtCoreQmlInitializer::InitAssistantQml();
 }
 
 
