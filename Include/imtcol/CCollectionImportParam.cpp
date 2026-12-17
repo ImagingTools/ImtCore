@@ -167,7 +167,7 @@ bool CCollectionImportParam::Serialize(iser::IArchive& archive)
 	quint32 imtCoreVersion = 0;
 	archive.GetVersionInfo().GetVersionNumber(imtcore::VI_IMTCORE, imtCoreVersion);
 
-	if (imtCoreVersion >= 24832){
+	if (imtCoreVersion >= 24850){
 		iser::CArchiveTag tenantIdTag("TenantId", "Space the imported documents belong to", iser::CArchiveTag::TT_LEAF);
 		retVal = retVal && archive.BeginTag(tenantIdTag);
 		retVal = retVal && archive.Process(m_tenantId);
