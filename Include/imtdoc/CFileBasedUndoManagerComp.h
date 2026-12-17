@@ -8,8 +8,6 @@
 #include <QtCore/QString>
 
 // ACF includes
-#include <istd/IPolymorphic.h>
-#include <istd/TDelPtr.h>
 #include <iser/ISerializable.h>
 #include <imod/TSingleModelObserverBase.h>
 #include <ilog/TLoggerCompWrap.h>
@@ -53,9 +51,10 @@ namespace imtdoc
 	A step file holds the bytes of a snapshot and has the extension \c snapshot. It is named when it is
 	written and never renamed: \c Undo_<n> holds the document at step n, the position it takes in the undo
 	list, \c Redo_<n> a state written by an undo for position n of the redo list, and \c CurrentState a state
-	written for the history when no step file holds the document. Step files of histories written before
-	the snapshot format are read with \b DocumentPersistence. Files backing steps that are no longer needed
-	(for example when the redo list is cleared after a new change) are removed automatically.
+	written for the history or for StoreDocumentState() when no step file holds the document. Step files of
+	histories written before the snapshot format are read with \b DocumentPersistence. Files backing steps
+	that are no longer needed (for example when the redo list is cleared after a new change) are removed
+	automatically.
 
 	The steps are stored in a subdirectory of \b RootFolder identified by the document whose
 	state is undone/redone: \c <RootFolder>/<DocumentTypeId>/<DocumentId>. The document identity
@@ -65,11 +64,14 @@ namespace imtdoc
 	and is simply omitted from the path (steps are then stored directly under
 	\c <RootFolder>/<DocumentId>) if not provided.
 
-	The complete undo/redo history together with the index of the current step can be persisted and
-	restored using the iser::ISerializable interface. The observed document is not written into the
-	archive itself: instead, the archive refers to the step file that holds its state at the current step and,
-	when loading the history, the observed document is brought back to the content it had at the
-	current step by deserializing it from the file corresponding to that step.
+	The complete undo/redo history can be persisted and restored using the iser::ISerializable interface.
+	The observed document is not written into the archive itself: instead, the archive refers to the step file
+	that holds its state at the current step and, when loading the history, the observed document is brought
+	back to the content it had at the current step by deserializing it from the file corresponding to that step.
+	The archive also refers to the step file of the state stored by StoreDocumentState(), usually a step of the
+	history, so after a restart the document compares equal to its stored state at the step it was stored at,
+	whatever state it was opened with. A history written before this reference was kept still loads, and the
+	document then keeps the state stored when it was opened.
 */
 class CFileBasedUndoManagerComp:
 			public ilog::CLoggerComponentBase,
@@ -129,6 +131,10 @@ protected:
 
 		const QString& GetFilePath() const;
 		void SetAutoRemoveOnDestroy(bool value);
+		/**
+			Snapshot the step file holds; empty if the file cannot be read or was written before the snapshot format.
+		*/
+		QByteArray ReadData() const;
 
 		// reimplemented (iser::ISerializable)
 		virtual bool Serialize(iser::IArchive& archive) override;
@@ -170,7 +176,11 @@ protected:
 		Write a step file of the document as it is now, unless one is known.
 	*/
 	void UpdateDocumentState();
-	bool RestoreObservedObject(const UndoStepPtr& statePtr);
+	void RestoreObservedObject(const UndoStepPtr& statePtr);
+	/**
+		Take the state stored by StoreDocumentState() from a step file of a loaded history.
+	*/
+	void LoadStoredState(const QString& filePath);
 	QString CreateStepFilePath(const QString& stepFileName) const;
 	QString GetStorageDirectoryPath() const;
 	QString GetPersistenceFileExtension(ifile::IFilePersistence* persistencePtr) const;
@@ -218,6 +228,10 @@ private:
 		Snapshot of the document as it is now; empty if it is not known.
 	*/
 	mutable QByteArray m_documentData;
+	/**
+		Step whose file holds the state stored by StoreDocumentState(); empty if no file holds it.
+	*/
+	UndoStepPtr m_storedStatePtr;
 	/**
 		Snapshot of the state stored by StoreDocumentState(); empty if no state is stored.
 	*/

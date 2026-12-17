@@ -245,6 +245,23 @@ void CFileBasedUndoManagerTest::RestoreAtSavedStateIsCleanTest()
 }
 
 
+void CFileBasedUndoManagerTest::RestoreKeepsSavedStateWhenCollectionChangedTest()
+{
+	RunUntilStop(0);
+
+	// the collection was changed to the last step after the server stopped, e.g. by another client
+	SServerRun run(m_rootFolderPtr->path(), s_lastStep);
+	run.Open();
+
+	QCOMPARE(run.document.GetStep(), s_lastStep);
+	QCOMPARE(run.undoManager.GetDocumentChangeFlag(), idoc::IDocumentStateComparator::DCF_DIFFERENT);
+
+	QVERIFY(run.undoManager.DoUndo(2));
+	QCOMPARE(run.document.GetStep(), s_savedStep);
+	QCOMPARE(run.undoManager.GetDocumentChangeFlag(), idoc::IDocumentStateComparator::DCF_EQUAL);
+}
+
+
 void CFileBasedUndoManagerTest::RestoreChangesDocumentOnceTest()
 {
 	RunUntilStop(0);

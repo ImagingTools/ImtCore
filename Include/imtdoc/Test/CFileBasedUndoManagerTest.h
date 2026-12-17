@@ -27,6 +27,7 @@ private slots:
 	void RestoredUnsavedChangesAreDirtyTest();
 	void UndoToSavedStateAfterRestoreIsCleanTest();
 	void RestoreAtSavedStateIsCleanTest();
+	void RestoreKeepsSavedStateWhenCollectionChangedTest();
 	void RestoreChangesDocumentOnceTest();
 
 private:
