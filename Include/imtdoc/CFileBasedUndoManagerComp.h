@@ -37,21 +37,25 @@ namespace imtdoc
 	Implements multi-level UNDO mechanism based on storing complete object state at each step in files.
 
 	Unlike \ref idoc::CSerializedUndoManagerComp, which keeps all undo/redo snapshots in memory, this
-	component persists each document state to a separate file using an external file persistence.
-	This keeps the memory footprint small and is well suited for large documents or long undo histories.
+	component persists each document state to a separate file. Only two snapshots stay in memory: the
+	document as it is now and the state stored by StoreDocumentState(), so the memory footprint does not
+	grow with the history. This is well suited for large documents or long undo histories.
 
-	Each undo step is written to a file named \c Undo_<index>.<ext>, each redo step to
-	\c Redo_<index>.<ext>, and the current state, unless a step file already holds it, to
-	\c CurrentState.<ext>, where \c <ext> is taken from the configured persistence. Files backing
-	steps that are no longer needed (for example when the redo list is cleared after a new change)
-	are removed automatically.
+	A snapshot is the document serialized to a memory archive, with the version information of the
+	comparator (none by default), as the memory archives of \ref idoc::CDocumentStateComparator. A change
+	serializes the document once, after the change, and compares the snapshot with the one before the
+	change: a change that left the document as it was is not recorded and writes no file. A recorded change
+	writes the snapshot after the change to a file, and the snapshot before it unless a file already holds
+	it. Undo and redo load a step file and keep its bytes as the snapshot of the document. The check whether
+	the document differs from its stored state compares the two snapshots in memory: it serializes the
+	document only when no snapshot of it is known, e.g. after a change marked \c CF_NO_UNDO.
 
-	A change serializes the document once: the file written after a change holds the document as it is
-	now, so the next change takes it as its snapshot before the change, undo and redo store it instead of
-	serializing the document, and the history keeps it as its current state. The check whether the
-	document differs from its stored state compares the size and hash of that file with those of the
-	file at StoreDocumentState(). A step file is never changed after it is written, so its hash is
-	computed at most once.
+	A step file holds the bytes of a snapshot and has the extension \c snapshot. It is named when it is
+	written and never renamed: \c Undo_<n> holds the document at step n, the position it takes in the undo
+	list, \c Redo_<n> a state written by an undo for position n of the redo list, and \c CurrentState a state
+	written for the history when no step file holds the document. Step files of histories written before
+	the snapshot format are read with \b DocumentPersistence. Files backing steps that are no longer needed
+	(for example when the redo list is cleared after a new change) are removed automatically.
 
 	The steps are stored in a subdirectory of \b RootFolder identified by the document whose
 	state is undone/redone: \c <RootFolder>/<DocumentTypeId>/<DocumentId>. The document identity
@@ -83,7 +87,7 @@ public:
 		I_REGISTER_INTERFACE(imtdoc::IPersistentUndoManager);
 		I_REGISTER_INTERFACE(imod::IObserver);
 		I_REGISTER_INTERFACE(iser::ISerializable);
-		I_ASSIGN(m_documentPersistenceCompPtr, "DocumentPersistence", "Persistence used to serialize document states to files", true, "DocumentPersistence");
+		I_ASSIGN(m_documentPersistenceCompPtr, "DocumentPersistence", "Persistence reading the step files of histories written before the snapshot format", true, "DocumentPersistence");
 		I_ASSIGN(m_undoManagerPersistenceCompPtr, "UndoManagerPersistence", "Persistence used to serialize CFileBasedUndoManagerComp state", false, "UndoManagerPersistence");
 		I_ASSIGN(m_rootFolderCompPtr, "RootFolder", "Root folder where the state of this undo manager and the document snapshots are stored", true, "RootFolder");
 		I_ASSIGN(m_undoManagerFilePathCompPtr, "UndoManagerFilePath", "File path for serializing CFileBasedUndoManagerComp state", false, "UndoManagerFilePath");
@@ -106,11 +110,13 @@ public:
 	virtual bool RemoveAllDocumentContexts() override;
 
 	// reimplemented (idoc::IDocumentStateComparator)
+	virtual bool HasStoredDocumentState() const override;
 	virtual bool StoreDocumentState() override;
 	virtual DocumentChangeFlag GetDocumentChangeFlag() const override;
 
 	// reimplemented (imod::IObserver)
 	virtual bool OnModelAttached(imod::IModel* modelPtr, istd::IChangeable::ChangeSet& changeMask) override;
+	virtual bool OnModelDetached(imod::IModel* modelPtr) override;
 
 	// reimplemented (iser::ISerializable)
 	virtual bool Serialize(iser::IArchive& archive) override;
@@ -123,10 +129,6 @@ protected:
 
 		const QString& GetFilePath() const;
 		void SetAutoRemoveOnDestroy(bool value);
-		/**
-			SHA-256 of the step file, empty if the file cannot be read.
-		*/
-		const QByteArray& GetHash() const;
 
 		// reimplemented (iser::ISerializable)
 		virtual bool Serialize(iser::IArchive& archive) override;
@@ -136,7 +138,6 @@ protected:
 	private:
 		QString filePath;
 		bool autoRemoveOnDestroy = true;
-		mutable QByteArray hash;
 	};
 
 	typedef std::shared_ptr<UndoStep> UndoStepPtr;
@@ -150,14 +151,26 @@ protected:
 				const iser::CArchiveTag& stepTag) const;
 	void RemoveStoredStepsFromDisk() const;
 	void SetStepFileAutoRemoveEnabled(bool value);
-	UndoStep* CreateStep(iser::ISerializable& object, const QString& stepFileName);
-	bool RestoreObject(const UndoStep& state, iser::ISerializable& object);
-	bool AreStatesEqual(const UndoStep& state1, const UndoStep& state2) const;
+	/**
+		Write a snapshot to a new step file.
+	*/
+	UndoStep* CreateStep(const QByteArray& data, const QString& stepFileName);
+	/**
+		Load a step file into the object.
+		\param data	the snapshot of the loaded object; empty for a step file written before the snapshot format.
+	*/
+	bool RestoreObject(const UndoStep& state, iser::ISerializable& object, QByteArray& data);
+	bool LoadObject(const QByteArray& data, iser::ISerializable& object) const;
+	/**
+		Snapshot of the document as it is now; the document is serialized only if it is not known.
+		Empty if the document cannot be serialized.
+	*/
+	const QByteArray& GetDocumentData() const;
 	/**
 		Write a step file of the document as it is now, unless one is known.
 	*/
 	void UpdateDocumentState();
-	bool RestoreObservedObject(const UndoStep& state);
+	bool RestoreObservedObject(const UndoStepPtr& statePtr);
 	QString CreateStepFilePath(const QString& stepFileName) const;
 	QString GetStorageDirectoryPath() const;
 	QString GetPersistenceFileExtension(ifile::IFilePersistence* persistencePtr) const;
@@ -186,19 +199,29 @@ private:
 	UndoList m_undoList;
 	UndoList m_redoList;
 
+	/**
+		Step whose file holds the document before the change in progress, if a file holds it.
+	*/
 	UndoStepPtr m_beginStatePtr;
+	/**
+		Snapshot of the document before the change in progress; empty while no change is in progress.
+	*/
+	QByteArray m_beginData;
 
 	int m_uniqueFileCounter;
 	UndoStepPtr m_currentStatePtr;
 	/**
-		Step whose file holds the document as it is now; empty after a change without a snapshot.
+		Step whose file holds the document as it is now; empty if no file holds it.
 	*/
 	UndoStepPtr m_documentStatePtr;
 	/**
-		Size and hash of the file of the state stored by StoreDocumentState; the hash is empty if unknown.
+		Snapshot of the document as it is now; empty if it is not known.
 	*/
-	qint64 m_storedStateSize;
-	QByteArray m_storedStateHash;
+	mutable QByteArray m_documentData;
+	/**
+		Snapshot of the state stored by StoreDocumentState(); empty if no state is stored.
+	*/
+	QByteArray m_storedStateData;
 
 	bool m_isBlocked;
 	bool m_isDestroying;
