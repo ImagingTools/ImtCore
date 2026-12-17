@@ -34,6 +34,7 @@
 #include <imtbase/IRevisionController.h>
 #include <imtbase/IRevisionStateProvider.h>
 #include <imtbase/UpdateRevisionBase.h>
+#include <imtdb/CDocumentActionJournalComp.h>
 #include <imtdb/CPostgresXPathExtractorComp.h>
 #include <imtdb/CSqlDatabaseDocumentDelegateComp.h>
 #include <imtdb/CSqlDatabaseDocumentDelegateLegacyComp.h>
@@ -701,6 +702,55 @@ void CDocumentRevisionBaseSqliteTest::RevisionBaseOfTheCallerIsKeptByTheGenerati
 	QVERIFY(WriteDocument(GeneratedDocuments(), documentId, QStringLiteral("C"), Revisions(2, 2)));
 	QCOMPARE(GetDocumentText(Documents(), documentId), QStringLiteral("C"));
 	QCOMPARE(GetTextChange(Documents(), documentId, 3), qMakePair(QStringLiteral("B"), QStringLiteral("C")));
+}
+
+
+// The context that the collection makes for the generated changes keeps the document action of the caller
+void CDocumentRevisionBaseSqliteTest::DocumentActionOfTheCallerIsKeptByTheGeneratingCollectionTest()
+{
+	icomp::TSimSharedComponentPtr<imtdb::CDocumentActionJournalComp> journal;
+	journal->SetRef("DatabaseEngine", s_fixturePtr->engine);
+	if (s_fixturePtr->engine->IsSqlite()){
+		journal->SetRef("SqlJsonXPathExtractor", s_fixturePtr->sqliteExtractor);
+	}
+	else{
+		journal->SetRef("SqlJsonXPathExtractor", s_fixturePtr->postgresExtractor);
+	}
+	journal->SetIntAttr("RetentionDays", 0);
+	journal->InitComponent();
+
+	const QByteArray tenantId = QByteArrayLiteral("tenant-a");
+	const QByteArray documentActionId = journal->BeginDocumentAction(tenantId, QByteArrayLiteral("alice"), QByteArrayLiteral("test"), QStringLiteral("Write"));
+	QVERIFY(!documentActionId.isEmpty());
+
+	const QByteArray documentId = InsertDocument(Documents(), QStringLiteral("A"));
+	QVERIFY(!documentId.isEmpty());
+
+	iprm::CTextParam document;
+	document.SetText(QStringLiteral("B"));
+
+	imtbase::COperationContext context;
+	context.SetTenantId(tenantId);
+	context.SetDocumentActionId(documentActionId);
+	QVERIFY(GeneratedDocuments().SetObjectData(documentId, document, istd::IChangeable::CM_WITHOUT_REFS, &context));
+	QCOMPARE(Generator().generationCount, 1);
+
+	QList<imtdb::IDocumentActionJournal::Entry> entries;
+	QVERIFY(journal->GetEntries(tenantId, documentActionId, entries));
+	QCOMPARE(entries.size(), 1);
+	QCOMPARE(entries.at(0).operation, imtdb::IDocumentActionJournal::EO_UPDATED);
+	QCOMPARE(entries.at(0).documentId, documentId);
+	QCOMPARE(entries.at(0).revisionBefore, qlonglong(1));
+	QCOMPARE(entries.at(0).revisionAfter, qlonglong(2));
+
+	// The revision that the caller expects is kept too: a write against another revision is refused
+	document.SetText(QStringLiteral("C"));
+	context.SetExpectedRevision(documentId, 1);
+	QVERIFY(!GeneratedDocuments().SetObjectData(documentId, document, istd::IChangeable::CM_WITHOUT_REFS, &context));
+	QCOMPARE(GetDocumentText(Documents(), documentId), QStringLiteral("B"));
+
+	QVERIFY(journal->GetEntries(tenantId, documentActionId, entries));
+	QCOMPARE(entries.size(), 1);
 }
 
 

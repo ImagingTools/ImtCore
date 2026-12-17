@@ -1382,6 +1382,13 @@ const imtbase::IOperationContext* CSqlDatabaseObjectCollectionComp::PrepareOpera
 		generatedContext.SetOperationOwnerId(operationContextPtr->GetOperationOwnerId());
 		generatedContext.SetTenantId(operationContextPtr->GetTenantId(), operationContextPtr->GetTenantType());
 		generatedContext.SetOperationDescription(operationContextPtr->GetOperationDescription());
+
+		// The write stays part of the caller's document action: without it, the write would not be journaled.
+		const auto* documentActionContextPtr = dynamic_cast<const imtbase::IDocumentActionContext*>(operationContextPtr);
+		if (documentActionContextPtr != nullptr){
+			generatedContext.SetDocumentActionId(documentActionContextPtr->GetDocumentActionId());
+			generatedContext.SetExpectedRevision(objectId, documentActionContextPtr->GetExpectedRevision(objectId));
+		}
 	}
 
 	auto* changesPtr = dynamic_cast<imtbase::CObjectCollection*>(generatedContext.GetChangesCollection());
