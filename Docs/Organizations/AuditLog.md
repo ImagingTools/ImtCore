@@ -58,7 +58,7 @@ factor. Sign-in events have none and are seen in the file of the trail only.
 | Component | Package | Description |
 | --- | --- | --- |
 | `AuditMessage` | `ImtAuthPck` | the message (`CAuditMessage`) |
-| `AuditLog` | `ImtAuthPck` | `imtauth::IAuditLog` and `ilog::IMessageConsumer`; writes the messages into a collection and reads them filtered |
+| `AuditLog` | `ImtAuthPck` | `imtauth::IAuditLog`, which is an `ilog::IMessageConsumer`; writes the messages into a collection and reads them filtered |
 | `AuditMessageDatabaseDelegate` | `ImtAuthDbPck` | the table `AuditMessages` (PostgreSQL and SQLite) |
 | `AuditLog` | `ImtUserAdministrationVoce` | composition: the log with its SQL collection; set `DatabaseEngine` |
 

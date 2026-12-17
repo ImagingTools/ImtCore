@@ -106,6 +106,7 @@ public:
 
 	I_BEGIN_COMPONENT(CRecordingMessageLogComp);
 		I_REGISTER_INTERFACE(imtauth::IAuditLog);
+		I_REGISTER_INTERFACE(ilog::IMessageConsumer);
 	I_END_COMPONENT;
 
 	virtual bool AddAuditMessage(const imtauth::IAuditMessage& message) override
@@ -129,6 +130,20 @@ public:
 		}
 
 		return true;
+	}
+
+	// reimplemented (ilog::IMessageConsumer)
+	virtual bool IsMessageSupported(int /*messageCategory*/ = -1, int /*messageId*/ = -1, const istd::IInformationProvider* messagePtr = nullptr) const override
+	{
+		return dynamic_cast<const imtauth::IAuditMessage*>(messagePtr) != nullptr;
+	}
+
+	virtual void AddMessage(const MessagePtr& messagePtr) override
+	{
+		const imtauth::IAuditMessage* auditMessagePtr = dynamic_cast<const imtauth::IAuditMessage*>(messagePtr.GetPtr());
+		if (auditMessagePtr != nullptr){
+			AddAuditMessage(*auditMessagePtr);
+		}
 	}
 
 	AuditMessages m_messages;

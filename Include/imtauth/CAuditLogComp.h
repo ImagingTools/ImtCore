@@ -3,7 +3,6 @@
 
 
 // ACF includes
-#include <ilog/IMessageConsumer.h>
 #include <ilog/TLoggerCompWrap.h>
 #include <iprm/IEnableableParam.h>
 
@@ -23,8 +22,8 @@ class CAuditMessage;
 	Audit log in a collection of a database (\see imtauthdb::CAuditMessageDbDelegateComp).
 
 	- Each message is written as a new element; texts are cut and tokens, JWTs and hashes in them masked.
-	- As an ilog::IMessageConsumer it takes the messages of any logger: an IAuditMessage as it is, any other message as a
-	  message of the server of the log type DefaultLogType.
+	- As an ilog::IMessageConsumer (a base of IAuditLog) it takes the messages of any logger: an IAuditMessage as it is,
+	  any other message as a message of the server of the log type DefaultLogType.
 	- An administrator can switch the log off (EnabledParam).
 	- The messages are read by organization, log type, category, time and text, newest first.
 
@@ -32,8 +31,7 @@ class CAuditMessage;
 */
 class CAuditLogComp:
 			public ilog::CLoggerComponentBase,
-			virtual public IAuditLog,
-			virtual public ilog::IMessageConsumer
+			virtual public IAuditLog
 {
 public:
 	typedef ilog::CLoggerComponentBase BaseClass;

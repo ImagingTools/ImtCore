@@ -7,7 +7,7 @@
 #include <QtCore/QList>
 
 // ACF includes
-#include <istd/IPolymorphic.h>
+#include <ilog/IMessageConsumer.h>
 #include <istd/TSmartPtr.h>
 
 // ImtCore includes
@@ -22,9 +22,13 @@ namespace imtauth
 	Audit log stored in a database: messages of several log types (\see AuditLogTypes), each of an organization or of
 	the server. The log is append-only: a message is never changed.
 
+	As an ilog::IMessageConsumer the log takes the messages of any logger: an IAuditMessage as it is, any other message
+	as a message of the server of a default log type. A consumer may leave out messages (\see IsMessageSupported); a
+	caller who must know whether a message was written uses AddAuditMessage.
+
 	\ingroup Authentication
 */
-class IAuditLog: virtual public istd::IPolymorphic
+class IAuditLog: virtual public ilog::IMessageConsumer
 {
 public:
 	typedef istd::TSharedInterfacePtr<IAuditMessage> AuditMessagePtr;
