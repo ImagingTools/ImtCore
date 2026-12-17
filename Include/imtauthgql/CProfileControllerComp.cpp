@@ -30,6 +30,18 @@ namespace imtauthgql
 
 // protected methods
 
+// reimplemented (icomp::CComponentBase)
+
+void CProfileControllerComp::OnComponentCreated()
+{
+	BaseClass::OnComponentCreated();
+
+	m_pendingMailsPtr = m_pendingConfirmationStoreCompPtr.IsValid()
+				? m_pendingConfirmationStoreCompPtr.GetPtr()
+				: &m_localPendingMails;
+}
+
+
 // reimplemented (sdl::V1_0::imtauth::CProfileGqlHandlerCompBase)
 
 sdl::V1_0::imtauth::CProfileData CProfileControllerComp::OnGetProfile(
@@ -470,11 +482,11 @@ sdl::V1_0::imtauth::CConfirmEmailChangePayload CProfileControllerComp::OnConfirm
 
 	const QString invalidCodeMessage = QStringLiteral("The code is wrong or expired. Save the e-mail again to get a new code.");
 
-	QString email;
-	{
-		QMutexLocker locker(&m_pendingMailsMutex);
-		email = m_pendingMails.value(id);
-	}
+	const QByteArray pendingKey = QByteArrayLiteral("EmailChange:") + id;
+
+	QVariant pendingValue;
+	m_pendingMailsPtr->Find(pendingKey, pendingValue);
+	const QString email = pendingValue.toString();
 
 	if (email.isEmpty() || !m_userVerificationControllerCompPtr->ConsumeVerification(QByteArrayLiteral("EmailChange:") + id, code)){
 		response.message = invalidCodeMessage;
@@ -482,12 +494,7 @@ sdl::V1_0::imtauth::CConfirmEmailChangePayload CProfileControllerComp::OnConfirm
 		return response;
 	}
 
-	{
-		QMutexLocker locker(&m_pendingMailsMutex);
-		if (m_pendingMails.value(id) == email){
-			m_pendingMails.remove(id);
-		}
-	}
+	m_pendingMailsPtr->Remove(pendingKey, email);
 
 	QString errorMessage;
 	if (!imtauth::UserIdentifiers::IsMailAvailable(*m_userCollectionCompPtr, email, id, errorMessage)){
@@ -572,8 +579,7 @@ void CProfileControllerComp::SendEmailChangeCode(const QByteArray& id, const imt
 	// An e-mail in use gets the same answer and no code, so the answer does not tell who has it
 	QString availabilityMessage;
 	if (!imtauth::UserIdentifiers::IsMailAvailable(*m_userCollectionCompPtr, email, id, availabilityMessage)){
-		QMutexLocker locker(&m_pendingMailsMutex);
-		m_pendingMails.remove(id);
+		m_pendingMailsPtr->RemoveGroup(QByteArrayLiteral("EmailChange:") + id);
 
 		return;
 	}
@@ -585,10 +591,8 @@ void CProfileControllerComp::SendEmailChangeCode(const QByteArray& id, const imt
 		return;
 	}
 
-	{
-		QMutexLocker locker(&m_pendingMailsMutex);
-		m_pendingMails.insert(id, email);
-	}
+	const QByteArray pendingKey = QByteArrayLiteral("EmailChange:") + id;
+	m_pendingMailsPtr->Put(pendingKey, pendingKey, email, 0);
 
 	// The code goes to the new address, not to the one stored
 	istd::TUniqueInterfacePtr<imtauth::IUserInfo> recipientPtr;

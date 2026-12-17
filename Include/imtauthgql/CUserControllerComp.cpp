@@ -40,6 +40,18 @@ static const QByteArray s_viewUsersPermissionId = QByteArrayLiteral("/Administra
 } // anonymous namespace
 
 
+// reimplemented (icomp::CComponentBase)
+
+void CUserControllerComp::OnComponentCreated()
+{
+	BaseClass::OnComponentCreated();
+
+	m_pendingRegistrationsPtr = m_pendingConfirmationStoreCompPtr.IsValid()
+				? m_pendingConfirmationStoreCompPtr.GetPtr()
+				: &m_localPendingRegistrations;
+}
+
+
 // reimplemented (sdl::V1_0::imtauth::CUsersGqlHandlerCompBase)
 
 sdl::V1_0::imtauth::CChangePasswordPayload CUserControllerComp::OnChangePassword(
@@ -447,20 +459,14 @@ sdl::V1_0::imtauth::CConfirmRegistrationPayload CUserControllerComp::OnConfirmRe
 
 	const QString invalidCodeMessage = QStringLiteral("The code is wrong or expired. Register again to get a new code.");
 
-	PendingRegistration pending;
-	{
-		QMutexLocker locker(&m_pendingRegistrationsMutex);
-		PrunePendingRegistrations(QDateTime::currentMSecsSinceEpoch());
+	QVariant pendingValue;
+	if (registrationId.isEmpty() || !m_pendingRegistrationsPtr->Find(registrationId, pendingValue)){
+		response.message = invalidCodeMessage;
 
-		const auto pendingIter = m_pendingRegistrations.constFind(registrationId);
-		if (registrationId.isEmpty() || pendingIter == m_pendingRegistrations.cend()){
-			response.message = invalidCodeMessage;
-
-			return response;
-		}
-
-		pending = *pendingIter;
+		return response;
 	}
+
+	PendingRegistration pending = pendingValue.value<PendingRegistration>();
 
 	// The code of an e-mail in use was never sent: it is checked like any other, so the answer is the same
 	if (pending.isDecoy){
@@ -476,10 +482,7 @@ sdl::V1_0::imtauth::CConfirmRegistrationPayload CUserControllerComp::OnConfirmRe
 		return response;
 	}
 
-	{
-		QMutexLocker locker(&m_pendingRegistrationsMutex);
-		m_pendingRegistrations.remove(registrationId);
-	}
+	m_pendingRegistrationsPtr->Remove(registrationId);
 
 	imtauth::IUserInfo* userInfoPtr = pending.userPtr.GetPtr();
 	imtbase::IIdentifiable* identifiablePtr = dynamic_cast<imtbase::IIdentifiable*>(userInfoPtr);
@@ -1108,16 +1111,11 @@ sdl::V1_0::imtauth::CRegisterUserPayload CUserControllerComp::BeginRegistration(
 	const bool isCodeIssued = m_userVerificationControllerCompPtr->GenerateVerificationData(pending.verificationId, &verification);
 
 	const QByteArray registrationId = QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
-	{
-		QMutexLocker locker(&m_pendingRegistrationsMutex);
-		PrunePendingRegistrations(QDateTime::currentMSecsSinceEpoch());
-		for (auto iter = m_pendingRegistrations.begin(); iter != m_pendingRegistrations.end(); ){
-			iter = (iter->verificationId == pending.verificationId) ? m_pendingRegistrations.erase(iter) : std::next(iter);
-		}
-
-		if (isCodeIssued){
-			m_pendingRegistrations.insert(registrationId, pending);
-		}
+	if (isCodeIssued){
+		m_pendingRegistrationsPtr->Put(registrationId, pending.verificationId, QVariant::fromValue(pending), pending.expiresAtMs);
+	}
+	else{
+		m_pendingRegistrationsPtr->RemoveGroup(pending.verificationId);
 	}
 
 	if (!isCodeIssued){
@@ -1141,14 +1139,6 @@ sdl::V1_0::imtauth::CRegisterUserPayload CUserControllerComp::BeginRegistration(
 	response.registrationId = registrationId;
 
 	return response;
-}
-
-
-void CUserControllerComp::PrunePendingRegistrations(qint64 nowMs) const
-{
-	for (auto iter = m_pendingRegistrations.begin(); iter != m_pendingRegistrations.end(); ){
-		iter = (iter->expiresAtMs <= nowMs) ? m_pendingRegistrations.erase(iter) : std::next(iter);
-	}
 }
 
 
