@@ -9,6 +9,7 @@
 
 // ImtCore includes
 #include <imtbase/COperationContext.h>
+#include <imtbase/UpdateRevisionBase.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauthgql/imtauthgql.h>
 #include <imtdoc/imtdoc.h>
@@ -877,6 +878,12 @@ void CCollectionDocumentServiceControllerComp::GenerateDocumentChanges(
 	// An empty object-ID means the document was never stored, so saving it creates a new element.
 	const QByteArray objectId = GetCollectionObjectId(workspaceId, documentId);
 	const QByteArray operationTypeId = objectId.isEmpty() ? QByteArrayLiteral("Create") : QByteArrayLiteral("Update");
+
+	// Read before the changes are generated: the collection refuses the update as a conflict if the object is changed
+	// before it is stored, so the changes always describe the revision that the update replaces.
+	if (!objectId.isEmpty()){
+		imtbase::SetUpdateRevisionBase(m_documentChangeGeneratorCompPtr.GetPtr(), objectId, operationContext);
+	}
 
 	QString errorMessage;
 	if (!m_documentChangeGeneratorCompPtr->GenerateDocumentChanges(

@@ -388,6 +388,7 @@ public:
 	virtual istd::IChangeableUniquePtr CreateObjectFromRecord(const QSqlRecord& /*record*/, const iprm::IParamsSet* /*paramsPtr*/ = nullptr) const override { return nullptr; }
 	virtual QVariant GetElementInfoFromRecord(const QSqlRecord& /*record*/, const QByteArray& /*infoId*/) const override { return QVariant(); }
 	virtual QByteArray CreateUpdateMetaInfoQuery(const QSqlRecord& /*record*/) const override { return QByteArray(); }
+	virtual bool GetRevisionState(const QByteArray& /*objectId*/, imtbase::IUpdateRevisionBase::RevisionState& state) const override { state = imtbase::IUpdateRevisionBase::RevisionState(); return true; }
 
 	// reimplemented (imtdb::IDatabaseObjectDelegate)
 	virtual const iprm::IOptionsList* GetObjectTypeInfos() const override { return nullptr; }

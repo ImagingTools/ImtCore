@@ -78,6 +78,16 @@ void COperationContext::SetExpectedRevision(const QByteArray& documentId, qint64
 }
 
 
+void COperationContext::SetUpdateRevisionBase(const RevisionState& revisionBase)
+{
+	if (m_updateRevisionBase != revisionBase){
+		istd::CChangeNotifier changeNotifier(this);
+
+		m_updateRevisionBase = revisionBase;
+	}
+}
+
+
 // reimplemented (imtbase::IOperationContext)
 
 imtbase::IOperationContext::IdentifableObjectInfo COperationContext::GetOperationOwnerId() const
@@ -121,6 +131,14 @@ QByteArray COperationContext::GetDocumentActionId() const
 qint64 COperationContext::GetExpectedRevision(const QByteArray& documentId) const
 {
 	return m_expectedRevisions.value(documentId, -1);
+}
+
+
+// reimplemented (imtbase::IUpdateRevisionBase)
+
+IUpdateRevisionBase::RevisionState COperationContext::GetUpdateRevisionBase() const
+{
+	return m_updateRevisionBase;
 }
 
 
