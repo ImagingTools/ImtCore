@@ -121,6 +121,21 @@
         <file alias="imtgui/Params/ConstrainedIntegerParamEditor.qml">Params/ConstrainedIntegerParamEditor.qml</file>
         <file alias="imtgui/Params/EnableableParamEditor.qml">Params/EnableableParamEditor.qml</file>
         <file alias="imtgui/Params/ServerConnectionParamEditor.qml">Params/ServerConnectionParamEditor.qml</file>
+        <file alias="imtgui/Shapes/ShapeParamsEditorBase.qml">Shapes/ShapeParamsEditorBase.qml</file>
+        <file alias="imtgui/Shapes/ShapeParamsEditor.qml">Shapes/ShapeParamsEditor.qml</file>
+        <file alias="imtgui/Shapes/ShapeValueInput.qml">Shapes/ShapeValueInput.qml</file>
+        <file alias="imtgui/Shapes/ShapeNodeListEditor.qml">Shapes/ShapeNodeListEditor.qml</file>
+        <file alias="imtgui/Shapes/Position2dParamsEditor.qml">Shapes/Position2dParamsEditor.qml</file>
+        <file alias="imtgui/Shapes/Line2dParamsEditor.qml">Shapes/Line2dParamsEditor.qml</file>
+        <file alias="imtgui/Shapes/Rectangle2dParamsEditor.qml">Shapes/Rectangle2dParamsEditor.qml</file>
+        <file alias="imtgui/Shapes/CircleParamsEditor.qml">Shapes/CircleParamsEditor.qml</file>
+        <file alias="imtgui/Shapes/AnnulusParamsEditor.qml">Shapes/AnnulusParamsEditor.qml</file>
+        <file alias="imtgui/Shapes/AnnulusSegmentParamsEditor.qml">Shapes/AnnulusSegmentParamsEditor.qml</file>
+        <file alias="imtgui/Shapes/PolygonParamsEditor.qml">Shapes/PolygonParamsEditor.qml</file>
+        <file alias="imtgui/Shapes/PolylineParamsEditor.qml">Shapes/PolylineParamsEditor.qml</file>
+        <file alias="imtgui/Shapes/TubePolylineParamsEditor.qml">Shapes/TubePolylineParamsEditor.qml</file>
+        <file alias="imtgui/Shapes/ParallelogramParamsEditor.qml">Shapes/ParallelogramParamsEditor.qml</file>
+        <file alias="imtgui/Shapes/AffineTransformationParamsEditor.qml">Shapes/AffineTransformationParamsEditor.qml</file>
     </qresource>
     <qresource prefix="/"/>
 </RCC>

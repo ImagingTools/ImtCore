@@ -23,6 +23,7 @@
         <file alias="imtauthgui/PermissionsProvider.qml">PermissionsProvider.qml</file>
         <file alias="imtauthgui/PermissionsTableView.qml">PermissionsTableView.qml</file>
         <file alias="imtauthgui/PasswordPolicyController.qml">PasswordPolicyController.qml</file>
+        <file alias="imtauthgui/PasswordRequirementsView.qml">PasswordRequirementsView.qml</file>
         <file alias="imtauthgui/PermissionsController.qml">PermissionsController.qml</file>
         <file alias="imtauthgui/SuperuserPasswordPage.qml">SuperuserPasswordPage.qml</file>
         <file alias="imtauthgui/ChangePasswordDialog.qml">ChangePasswordDialog.qml</file>
