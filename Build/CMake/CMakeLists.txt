@@ -690,10 +690,10 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_dependencies(PersonalAccessTokenTest imtbase imtauth imtaccount ImtCorePck ImtAuthPck)
 
 		add_subdirectory("${TESTS_DIR}/OAuthTest/CMake" "${AUX_INCLUDE_DIR}/OAuthTest")
-		add_dependencies(OAuthTest imtbase imtauth)
+		add_dependencies(OAuthTest imtbase imtauth imtcrypt)
 
 		add_subdirectory("${TESTS_DIR}/ExternalLoginTest/CMake" "${AUX_INCLUDE_DIR}/ExternalLoginTest")
-		add_dependencies(ExternalLoginTest imtbase imtauth imtaccount ImtCorePck ImtAuthPck)
+		add_dependencies(ExternalLoginTest imtbase imtauth imtaccount imtcrypt ImtCorePck ImtAuthPck)
 
 		add_subdirectory("${TESTS_DIR}/DocumentShareTest/CMake" "${AUX_INCLUDE_DIR}/DocumentShareTest")
 		add_dependencies(DocumentShareTest imtbase imtauth imtaccount)
@@ -730,6 +730,9 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 
 		add_subdirectory("${TESTS_DIR}/MfaTest/CMake" "${AUX_INCLUDE_DIR}/MfaTest")
 		add_dependencies(MfaTest imtbase imtauth imtcrypt)
+
+		add_subdirectory("${TESTS_DIR}/JsonWebSignatureTest/CMake" "${AUX_INCLUDE_DIR}/JsonWebSignatureTest")
+		add_dependencies(JsonWebSignatureTest imtbase imtcrypt)
 
 		add_subdirectory("${TESTS_DIR}/RateLimitTest/CMake" "${AUX_INCLUDE_DIR}/RateLimitTest")
 		add_dependencies(RateLimitTest imtbase imtrest)

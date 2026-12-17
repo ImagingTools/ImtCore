@@ -65,6 +65,9 @@
                     <AttributeInfo Id="MembershipManager" Type="Reference" ExportId="TenantMembershipManager">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="PendingConfirmationStore" Type="Reference" ExportId="PendingConfirmationStore">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="RequireEmailChangeConfirmation" Type="Boolean" ExportId="RequireEmailChangeConfirmation">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -106,6 +109,9 @@
                 <AttributeInfoMap>
                     <AttributeInfo Id="CodeValidityPeriod" Type="Integer" ExportId="">
                         <Data IsEnabled="true" Value="600"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SharedController" Type="Reference" ExportId="SharedProfileVerificationController">
+                        <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="UserVerificationCollection" Type="Reference" ExportId="UserVerificationCollection">
                         <Data IsEnabled="false"/>

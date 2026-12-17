@@ -40,6 +40,8 @@ Rectangle {
 
 	// The password was right and the server asks for the code of the second factor
 	property bool isMfaStep: false;
+	// The external sign-in waits for the code of the second factor
+	property bool isExternalMfaStep: false;
 	// The code of a new account is asked in its own dialog, one at a time
 	property bool isRegistrationConfirmationOpen: false;
 
@@ -130,7 +132,29 @@ Rectangle {
 		}
 
 		function onExternalLoginFailed(message){
+			authPageContainer.isAuthenticating = false;
+			authPageContainer.isExternalMfaStep = false;
+			mfaCodeInput.text = "";
 			AuthorizationController.loadSystemUseNotification();
+		}
+
+		function onExternalLoginMfaRequired(message){
+			// The code was asked for already: it was wrong
+			if (authPageContainer.isExternalMfaStep){
+				PopupManager.addErrorMessage(message !== "" ? message : qsTr("The code is not correct"), false, "LoginFailed");
+			}
+
+			authPageContainer.isAuthenticating = false;
+			authPageContainer.isMfaStep = false;
+			authPageContainer.isExternalMfaStep = true;
+			mfaCodeInput.text = "";
+			mfaCodeInput.forceActiveFocus();
+		}
+
+		function onExternalProviderRequired(providerId, providerName){
+			authPageContainer.isAuthenticating = false;
+			passwordTextInput.text = "";
+			PopupManager.addErrorMessage(qsTr("Your organization signs in with %1. Use the button \"%1\" below.").arg(providerName), false, "LoginFailed");
 		}
 
 		function onMfaRequired(){
@@ -149,6 +173,7 @@ Rectangle {
 			PopupManager.closeMessage("LoginFailed");
 			authPageContainer.isAuthenticating = false;
 			authPageContainer.isMfaStep = false;
+			authPageContainer.isExternalMfaStep = false;
 			mfaCodeInput.text = "";
 		}
 
@@ -484,7 +509,7 @@ Rectangle {
 			Text {
 				id: titleMfaCode;
 
-				visible: authPageContainer.isMfaStep;
+				visible: authPageContainer.isMfaStep || authPageContainer.isExternalMfaStep;
 
 				color: Style.textColor;
 				font.family: Style.fontFamilyBold;
@@ -499,7 +524,7 @@ Rectangle {
 
 				width: Style.sizeHintXS;
 				height: Style.controlHeightM;
-				visible: authPageContainer.isMfaStep;
+				visible: authPageContainer.isMfaStep || authPageContainer.isExternalMfaStep;
 
 				readOnly: authPageContainer.isAuthenticating;
 				placeHolderText: qsTr("6-digit code");
@@ -591,11 +616,19 @@ Rectangle {
 						height: externalLoginItem.visible ? Style.controlHeightL : Style.controlHeightM;
 						variant: externalLoginItem.visible ? "primary" : "default";
 
-						enabled: !authPageContainer.isAuthenticating && authPageContainer.isSystemUseNotificationAccepted && loginTextInput.text != "" && passwordTextInput.text != "" && (!authPageContainer.isMfaStep || mfaCodeInput.text != "");
+						enabled: authPageContainer.isExternalMfaStep ? !authPageContainer.isAuthenticating && mfaCodeInput.text != "" : !authPageContainer.isAuthenticating && authPageContainer.isSystemUseNotificationAccepted && loginTextInput.text != "" && passwordTextInput.text != "" && (!authPageContainer.isMfaStep || mfaCodeInput.text != "");
 
-						text: authPageContainer.isMfaStep ? qsTr("Verify") : qsTr("Sign in");
+						text: authPageContainer.isMfaStep || authPageContainer.isExternalMfaStep ? qsTr("Verify") : qsTr("Sign in");
 
 						onClicked: {
+							// The external account is known already: only its second factor is sent
+							if (authPageContainer.isExternalMfaStep){
+								authPageContainer.isAuthenticating = true;
+								AuthorizationController.completeExternalLoginWithCode(mfaCodeInput.text);
+
+								return;
+							}
+
 							// Enter in a field calls this too, also before the notification is read or accepted
 							if (AuthorizationController.systemUseNotificationLoading){
 								return;
@@ -749,6 +782,8 @@ Rectangle {
 
 							onClicked: {
 								AuthorizationController.cancelExternalLogin();
+								authPageContainer.isExternalMfaStep = false;
+								authPageContainer.isAuthenticating = false;
 							}
 						}
 					}

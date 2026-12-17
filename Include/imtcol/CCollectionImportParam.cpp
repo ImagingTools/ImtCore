@@ -7,9 +7,19 @@
 #include <iser/IArchive.h>
 #include <iser/CArchiveTag.h>
 
+// ImtCore includes
+#include <imtcore/Version.h>
+#include <imtbase/COperationContext.h>
+
 
 namespace imtcol
 {
+
+
+CCollectionImportParam::CCollectionImportParam()
+	:m_tenantType(imtbase::TT_ORGANIZATION)
+{
+}
 
 
 // public methods
@@ -80,6 +90,29 @@ bool CCollectionImportParam::RemoveFileImportInfo(int index)
 }
 
 
+QByteArray CCollectionImportParam::GetTenantId() const
+{
+	return m_tenantId;
+}
+
+
+imtbase::TenantType CCollectionImportParam::GetTenantType() const
+{
+	return m_tenantType;
+}
+
+
+void CCollectionImportParam::SetTenant(const QByteArray& tenantId, imtbase::TenantType tenantType)
+{
+	if (m_tenantId != tenantId || m_tenantType != tenantType){
+		istd::CChangeNotifier notifier(this, &istd::IChangeable::GetAnyChange());
+
+		m_tenantId = tenantId;
+		m_tenantType = tenantType;
+	}
+}
+
+
 // reimplemented (iser::ISerializable)
 
 bool CCollectionImportParam::Serialize(iser::IArchive& archive)
@@ -131,6 +164,30 @@ bool CCollectionImportParam::Serialize(iser::IArchive& archive)
 
 	retVal = retVal && archive.EndTag(fileImportInfosTag);
 
+	quint32 imtCoreVersion = 0;
+	archive.GetVersionInfo().GetVersionNumber(imtcore::VI_IMTCORE, imtCoreVersion);
+
+	if (imtCoreVersion >= 24850){
+		iser::CArchiveTag tenantIdTag("TenantId", "Space the imported documents belong to", iser::CArchiveTag::TT_LEAF);
+		retVal = retVal && archive.BeginTag(tenantIdTag);
+		retVal = retVal && archive.Process(m_tenantId);
+		retVal = retVal && archive.EndTag(tenantIdTag);
+
+		int tenantType = m_tenantType;
+		iser::CArchiveTag tenantTypeTag("TenantType", "Type of the space the imported documents belong to", iser::CArchiveTag::TT_LEAF);
+		retVal = retVal && archive.BeginTag(tenantTypeTag);
+		retVal = retVal && archive.Process(tenantType);
+		retVal = retVal && archive.EndTag(tenantTypeTag);
+
+		if (!archive.IsStoring()){
+			m_tenantType = static_cast<imtbase::TenantType>(tenantType);
+		}
+	}
+	else if (!archive.IsStoring()){
+		m_tenantId.clear();
+		m_tenantType = imtbase::TT_ORGANIZATION;
+	}
+
 	return retVal;
 }
 
@@ -151,6 +208,8 @@ bool CCollectionImportParam::CopyFrom(const IChangeable& object, CompatibilityMo
 
 		m_collectionId = sourcePtr->m_collectionId;
 		m_fileImportInfos = sourcePtr->m_fileImportInfos;
+		m_tenantId = sourcePtr->m_tenantId;
+		m_tenantType = sourcePtr->m_tenantType;
 
 		return true;
 	}
@@ -176,8 +235,23 @@ bool CCollectionImportParam::ResetData(CompatibilityMode /*mode*/)
 
 	m_collectionId.clear();
 	m_fileImportInfos.clear();
+	m_tenantId.clear();
+	m_tenantType = imtbase::TT_ORGANIZATION;
 
 	return true;
+}
+
+
+std::unique_ptr<imtbase::IOperationContext> CCollectionImportParam::CreateOperationContext(const ICollectionImportParam& importParam)
+{
+	if (importParam.GetTenantId().isEmpty()){
+		return nullptr;
+	}
+
+	std::unique_ptr<imtbase::COperationContext> operationContextPtr(new imtbase::COperationContext);
+	operationContextPtr->SetTenantId(importParam.GetTenantId(), importParam.GetTenantType());
+
+	return operationContextPtr;
 }
 
 
