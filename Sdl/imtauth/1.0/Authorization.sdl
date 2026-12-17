@@ -21,6 +21,8 @@ type AuthorizationPayload {
 	mfaSetupRequired: Boolean
 	# The user is the superuser of the server (IUserInfo::IsAdmin)
 	isSuperuser: Boolean
+	# The organization of the user signs in with this external provider only, the password is refused
+	externalProviderRequired: ExternalLoginProvider
 }
 
 input AuthorizationInput {
@@ -46,6 +48,8 @@ input TokenInput {
 
 type LogoutPayload {
 	ok: Boolean
+	# Opened in the browser, signs the user out at the external provider of the session too (OpenID Connect RP-Initiated Logout)
+	logoutUrl: String
 }
 
 type PermissionList {
@@ -77,12 +81,30 @@ type BeginExternalLoginPayload {
 
 input ExternalLoginInput {
 	loginId: ID!
+	# One-time password of the authenticator app or a recovery code, after the status MfaRequired
+	mfaCode: String
+	# The browser key cookie of the caller: when set, the login is finished only for the browser that went
+	# through the provider (an empty value matches no login)
+	browserKey: String
 }
 
 type ExternalLoginPayload {
+	# Pending, SignedIn, Linked, Failed; MfaRequired: the same login again with mfaCode;
+	# MfaSetupRequired: the account needs a second factor, set up with the password sign-in
 	status: ID!
 	message: String
 	authorization: AuthorizationPayload
+}
+
+# Home realm discovery: the provider of the organization owning the domain of an e-mail
+input FindExternalLoginProviderInput {
+	email: String!
+}
+
+type FindExternalLoginProviderPayload {
+	provider: ExternalLoginProvider
+	# The domain may not sign in with a password
+	passwordSignInDisabled: Boolean!
 }
 
 input ExternalLoginCallbackInput {
@@ -94,6 +116,8 @@ input ExternalLoginCallbackInput {
 type ExternalLoginCallbackPayload {
 	ok: Boolean!
 	message: String
+	# Secret the browser keeps in a cookie for the front-channel sign-out at the provider
+	browserKey: String
 }
 
 type ExternalIdentity {
@@ -183,6 +207,7 @@ type Query {
 	UserToken (input: AuthorizationInput): AuthorizationPayload!
 	GetPermissions (input: TokenInput): PermissionList!
 	GetExternalLoginProviders: ExternalLoginProviderList!
+	FindExternalLoginProvider (input: FindExternalLoginProviderInput): FindExternalLoginProviderPayload!
 	GetSystemUseNotification: SystemUseNotification!
 	GetExternalIdentities: ExternalIdentityList!
 	GetMfaStatus: MfaStatusPayload!

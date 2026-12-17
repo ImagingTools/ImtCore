@@ -35,7 +35,18 @@ public:
 		/// The check could not be done; nothing is known about the credentials
 		AS_FAILED,
 		/// The password is right, the code of the second factor is still needed; the message tells the user
-		AS_SECOND_FACTOR_REQUIRED
+		AS_SECOND_FACTOR_REQUIRED,
+		/// The sign-in at the external provider is not finished yet
+		AS_PENDING
+	};
+
+	/**
+		External identity provider offered on the sign-in page.
+	*/
+	struct ExternalProvider
+	{
+		QByteArray id;
+		QString name;
 	};
 
 	/**
@@ -59,6 +70,10 @@ public:
 		QList<Organization> organizations;
 		/// Message for the user, without technical details
 		QString message;
+		/// Claims of the ID token and of the user info endpoint (OpenID Connect); empty if not known
+		QString login;
+		QString name;
+		QString email;
 	};
 
 	/**
@@ -94,6 +109,37 @@ public:
 		Check whether the bearer of an access token may register confidential clients.
 	*/
 	virtual bool CanManageClients(const QByteArray& accessToken) const = 0;
+
+	/**
+		External identity providers the users may sign in with; empty if the application offers none.
+	*/
+	virtual QList<ExternalProvider> GetExternalProviders() const = 0;
+
+	/**
+		Start a sign-in with an external provider.
+		\param loginId			[out] secret ID of the login, kept by the server only
+		\param authorizationUrl	[out] page of the provider the user opens
+		\param message			[out] for the user, if the sign-in cannot start
+	*/
+	virtual bool BeginExternalSignIn(
+				const QByteArray& providerId,
+				const QByteArray& productId,
+				bool isSystemUseNotificationAccepted,
+				QByteArray& loginId,
+				QString& authorizationUrl,
+				QString& message) const = 0;
+
+	/**
+		Finish a sign-in with an external provider like Authenticate: AS_PENDING while the user has not finished it at
+		the provider; AS_SECOND_FACTOR_REQUIRED keeps the login, the same login is finished again with the code.
+		\param browserKey	browser key cookie of the request (\sa ExternalHttp::GetBrowserKeyCookieName); the sign-in
+							is refused unless the same browser went through the provider. Empty matches no sign-in.
+	*/
+	virtual AuthenticationResult CompleteExternalSignIn(
+				const QByteArray& loginId,
+				const QString& secondFactorCode,
+				const QByteArray& productId,
+				const QByteArray& browserKey) const = 0;
 };
 
 

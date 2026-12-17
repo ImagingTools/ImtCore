@@ -38,6 +38,7 @@ protected:
 	virtual QByteArray GetDefaultProviderId() const override;
 	virtual QString GetDefaultProviderName() const override;
 	virtual QString GetDefaultScopes() const override;
+	virtual QString GetDefaultJwksUri() const override;
 };
 
 

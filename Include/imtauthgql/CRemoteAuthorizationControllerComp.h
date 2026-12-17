@@ -39,7 +39,8 @@ public:
 				const QByteArray& state,
 				const QByteArray& code,
 				const QString& providerError,
-				QString& message) const override;
+				QString& message,
+				QByteArray& browserKey) const override;
 
 	// reimplemented (imtauthgql::ISpaceAccessProvider)
 	virtual bool GetSpaceAccess(
@@ -69,6 +70,10 @@ protected:
 
 	virtual sdl::V1_0::imtauth::CExternalLoginProviderList OnGetExternalLoginProviders(
 				const sdl::V1_0::imtauth::CGetExternalLoginProvidersGqlRequest& getExternalLoginProvidersRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CFindExternalLoginProviderPayload OnFindExternalLoginProvider(
+				const sdl::V1_0::imtauth::CFindExternalLoginProviderGqlRequest& findExternalLoginProviderRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CSystemUseNotification OnGetSystemUseNotification(

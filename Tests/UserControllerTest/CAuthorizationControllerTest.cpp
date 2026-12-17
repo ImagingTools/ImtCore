@@ -11,10 +11,13 @@
 // ImtCore includes
 #include <imtbase/CObjectCollectionBase.h>
 #include <imtbase/CObjectCollectionComp.h>
+#include <imtauth/ExternalHttp.h>
 #include <imtauth/IAccountLockoutController.h>
+#include <imtauth/ICredentialController.h>
 #include <imtauth/CTenantInfo.h>
 #include <imtauth/CTenantMembership.h>
 #include <imtauth/IExternalLoginController.h>
+#include <imtauth/IMfaManager.h>
 #include <imtauthgql/CAuthorizationControllerComp.h>
 #include <imtauthgql/imtauthgql.h>
 #include <imtgql/CGqlContext.h>
@@ -72,7 +75,30 @@ public:
 
 
 /**
-	Starts every login and counts the started ones.
+	Only the password "Right_Pass_1" is right, for every login.
+*/
+class CTestCredentialControllerComp:
+			public icomp::CComponentBase,
+			virtual public imtauth::ICredentialController
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTestCredentialControllerComp);
+		I_REGISTER_INTERFACE(imtauth::ICredentialController);
+	I_END_COMPONENT;
+
+	// reimplemented (imtauth::ICredentialController)
+	virtual bool CheckCredential(const QByteArray& /*login*/, const QByteArray& password) const override
+	{
+		return password == QByteArrayLiteral("Right_Pass_1");
+	}
+};
+
+
+/**
+	Starts every login and counts the started ones; hands out m_result for every login ID and keeps what is given back.
+	The domain corp.example belongs to the provider "corp", which is the only way to sign in for it.
 */
 class CTestExternalLoginControllerComp:
 			public icomp::CComponentBase,
@@ -86,8 +112,15 @@ public:
 	I_END_COMPONENT;
 
 	// reimplemented (imtauth::IExternalLoginCallbackHandler)
-	virtual bool HandleCallback(const QByteArray& /*state*/, const QByteArray& /*code*/, const QString& /*providerError*/, QString& /*message*/) const override
+	virtual bool HandleCallback(
+				const QByteArray& /*state*/,
+				const QByteArray& /*code*/,
+				const QString& /*providerError*/,
+				QString& /*message*/,
+				QByteArray& browserKey) const override
 	{
+		browserKey.clear();
+
 		return false;
 	}
 
@@ -113,9 +146,13 @@ public:
 		return true;
 	}
 
-	virtual LoginResult TakeLoginResult(const QByteArray& /*loginId*/) const override
+	virtual LoginResult TakeLoginResult(const QByteArray& loginId) const override
 	{
-		return LoginResult();
+		if (m_returnedResults.contains(loginId)){
+			return m_returnedResults.take(loginId);
+		}
+
+		return m_result;
 	}
 
 	virtual LinkedAccounts GetLinkedAccounts(const QByteArray& /*userId*/) const override
@@ -128,7 +165,151 @@ public:
 		return false;
 	}
 
+	virtual ProviderInfo FindProviderForEmail(const QString& email) const override
+	{
+		ProviderInfo retVal;
+		if (email.trimmed().toLower().endsWith(QStringLiteral("@corp.example"))){
+			retVal.id = QByteArrayLiteral("corp");
+			retVal.name = QStringLiteral("Corp SSO");
+			retVal.type = QByteArrayLiteral("Generic");
+		}
+
+		return retVal;
+	}
+
+	virtual ProviderInfo GetRequiredProviderForEmail(const QString& email) const override
+	{
+		return FindProviderForEmail(email);
+	}
+
+	virtual bool ReturnLoginResult(const QByteArray& loginId, const LoginResult& result) const override
+	{
+		if (result.secondFactorAttempts >= 5){
+			return false;
+		}
+
+		m_returnedResults.insert(loginId, result);
+
+		return true;
+	}
+
+	virtual bool RegisterSession(const QByteArray& sessionId, const LoginResult& /*result*/, const QDateTime& /*expiresAt*/) const override
+	{
+		m_registeredSessionIds.append(sessionId);
+
+		return true;
+	}
+
+	virtual QString EndSession(const QByteArray& /*sessionId*/) const override
+	{
+		return QString();
+	}
+
+	virtual bool HandleBackchannelLogout(const QByteArray& /*logoutToken*/, QByteArrayList& sessionIds, QString& errorMessage) const override
+	{
+		sessionIds.clear();
+		errorMessage = QStringLiteral("Not supported");
+
+		return false;
+	}
+
+	virtual bool HandleFrontchannelLogout(
+				const QByteArray& /*browserKey*/,
+				const QString& /*issuer*/,
+				const QString& /*providerSessionId*/,
+				QByteArrayList& sessionIds,
+				QString& errorMessage) const override
+	{
+		sessionIds.clear();
+		errorMessage = QStringLiteral("Not supported");
+
+		return false;
+	}
+
+	virtual AccountSyncResult SynchronizeAccounts() const override
+	{
+		return AccountSyncResult();
+	}
+
 	mutable int m_beginCount = 0;
+	LoginResult m_result;
+	mutable QMap<QByteArray, LoginResult> m_returnedResults;
+	mutable QByteArrayList m_registeredSessionIds;
+};
+
+
+/**
+	Second factor of the users in m_enrolledUserIds, the code "123456" is right; m_isRequired requires one for everybody.
+*/
+class CTestMfaManagerComp:
+			public icomp::CComponentBase,
+			virtual public imtauth::IMfaManager
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTestMfaManagerComp);
+		I_REGISTER_INTERFACE(imtauth::IMfaManager);
+	I_END_COMPONENT;
+
+	// reimplemented (imtauth::IMfaManager)
+	virtual Status GetStatus(const QByteArray& userObjectId, const imtauth::IUserInfo& userInfo) const override
+	{
+		Status status;
+		status.isEnrolled = IsEnrolled(userObjectId);
+		status.isRequired = IsRequired(userInfo);
+
+		return status;
+	}
+
+	virtual bool IsEnrolled(const QByteArray& userObjectId, bool* isReadPtr = nullptr) const override
+	{
+		if (isReadPtr != nullptr){
+			*isReadPtr = true;
+		}
+
+		return m_enrolledUserIds.contains(userObjectId);
+	}
+
+	virtual bool IsRequired(const imtauth::IUserInfo& /*userInfo*/) const override
+	{
+		return m_isRequired;
+	}
+
+	virtual bool BeginEnrollment(const QByteArray& /*userObjectId*/, const QString& /*accountName*/, QByteArray& /*secretBase32*/, QString& /*otpAuthUri*/, QString& /*errorMessage*/) override
+	{
+		return false;
+	}
+
+	virtual EnrollmentResult CompleteEnrollment(const QByteArray& /*userObjectId*/, const QByteArray& /*code*/, QByteArrayList& /*recoveryCodes*/, QString& /*errorMessage*/) override
+	{
+		return ER_FAILED;
+	}
+
+	virtual VerificationResult VerifyCode(const QByteArray& userObjectId, const QByteArray& code) override
+	{
+		++m_verifyCount;
+
+		if (!m_enrolledUserIds.contains(userObjectId)){
+			return VR_NOT_ENROLLED;
+		}
+
+		return code == QByteArrayLiteral("123456") ? VR_ACCEPTED : VR_REJECTED;
+	}
+
+	virtual bool RegenerateRecoveryCodes(const QByteArray& /*userObjectId*/, QByteArrayList& /*recoveryCodes*/, QString& /*errorMessage*/) override
+	{
+		return false;
+	}
+
+	virtual bool RemoveEnrollment(const QByteArray& /*userObjectId*/, QString& /*errorMessage*/) override
+	{
+		return false;
+	}
+
+	QByteArrayList m_enrolledUserIds;
+	bool m_isRequired = false;
+	int m_verifyCount = 0;
 };
 
 
@@ -147,6 +328,8 @@ public:
 	using BaseClass::OnUserToken;
 	using BaseClass::OnGetSystemUseNotification;
 	using BaseClass::OnBeginExternalLogin;
+	using BaseClass::OnCompleteExternalLogin;
+	using BaseClass::OnFindExternalLoginProvider;
 	using BaseClass::CalculateGlobalPermissions;
 };
 
@@ -578,6 +761,126 @@ public:
 };
 
 
+/**
+	Finishing of external sign-ins: the user "erin" was signed in by the provider.
+*/
+class CExternalSignInFixture
+{
+public:
+	CExternalSignInFixture()
+	{
+		users->InitComponent();
+		lockout->InitComponent();
+		externalLogin->InitComponent();
+		mfa->InitComponent();
+		credentials->InitComponent();
+
+		controller->SetRef("UserCollection", users);
+		controller->SetRef("AccountLockoutController", lockout);
+		controller->SetRef("ExternalLoginController", externalLogin);
+		controller->SetRef("MfaManager", mfa);
+		controller->InsertMultiRef("CredentialControllers", credentials);
+		controller->InsertMultiAttr("SystemIds", QByteArray());
+		controller->InitComponent();
+
+		imtauth::CIdentifiableUserInfo user;
+		user.SetObjectUuid("erin");
+		user.SetId("erin");
+		user.SetMail(QStringLiteral("erin@corp.example"));
+		user.SetEnabled(true);
+		users->InsertNewObject("User", QString(), QString(), &user, "erin");
+
+		externalLogin->m_result.status = imtauth::IExternalLoginController::LS_SIGNED_IN;
+		externalLogin->m_result.userId = "erin";
+		externalLogin->m_result.providerId = "corp";
+		externalLogin->m_result.subject = QStringLiteral("erin-sub");
+	}
+
+	sdl::V1_0::imtauth::CExternalLoginPayload Complete(const QString& mfaCode = QString(), const QVariant& browserKey = QVariant())
+	{
+		imtgql::CGqlParamObject input;
+		input.InsertParam("loginId", QVariant(QStringLiteral("login-1")));
+		if (!mfaCode.isEmpty()){
+			input.InsertParam("mfaCode", QVariant(mfaCode));
+		}
+
+		if (browserKey.isValid()){
+			input.InsertParam("browserKey", browserKey);
+		}
+
+		imtgql::CGqlRequest request;
+		request.SetCommandId(sdl::V1_0::imtauth::CCompleteExternalLoginGqlRequest::GetCommandId());
+		request.AddParam("input", input);
+
+		QString errorMessage;
+		const sdl::V1_0::imtauth::CCompleteExternalLoginGqlRequest completeRequest(request, false);
+
+		return controller->OnCompleteExternalLogin(completeRequest, request, errorMessage);
+	}
+
+	/**
+		Adds a user who signs in with a password of the internal system.
+	*/
+	void AddPasswordUser(const QByteArray& login, const QString& mail)
+	{
+		imtauth::CIdentifiableUserInfo user;
+		user.SetObjectUuid(login);
+		user.SetId(login);
+		user.SetMail(mail);
+		user.SetEnabled(true);
+
+		imtauth::IUserInfo::SystemInfo systemInfo;
+		user.AddToSystem(systemInfo);
+
+		users->InsertNewObject("User", QString(), QString(), &user, login);
+	}
+
+	sdl::V1_0::imtauth::CAuthorizationPayload SignIn(const QString& login, const QString& password, QString& errorMessage)
+	{
+		imtgql::CGqlParamObject input;
+		input.InsertParam("login", QVariant(login));
+		input.InsertParam("password", QVariant(password));
+		input.InsertParam("productId", QVariant(QStringLiteral("Puma")));
+
+		imtgql::CGqlRequest request;
+		request.SetCommandId(sdl::V1_0::imtauth::CAuthorizationGqlRequest::GetCommandId());
+		request.AddParam("input", input);
+
+		errorMessage.clear();
+		const sdl::V1_0::imtauth::CAuthorizationGqlRequest authorizationRequest(request, false);
+
+		return controller->OnAuthorization(authorizationRequest, request, errorMessage);
+	}
+
+	sdl::V1_0::imtauth::CFindExternalLoginProviderPayload FindProvider(const QString& email)
+	{
+		imtgql::CGqlParamObject input;
+		input.InsertParam("email", QVariant(email));
+
+		imtgql::CGqlRequest request;
+		request.SetCommandId(sdl::V1_0::imtauth::CFindExternalLoginProviderGqlRequest::GetCommandId());
+		request.AddParam("input", input);
+
+		QString errorMessage;
+		const sdl::V1_0::imtauth::CFindExternalLoginProviderGqlRequest findRequest(request, false);
+
+		return controller->OnFindExternalLoginProvider(findRequest, request, errorMessage);
+	}
+
+	static QByteArray GetStatus(const sdl::V1_0::imtauth::CExternalLoginPayload& payload)
+	{
+		return payload.status.HasValue() ? *payload.status : QByteArray();
+	}
+
+	icomp::TSimSharedComponentPtr<CTestSpaceAccessUserCollectionComp> users;
+	icomp::TSimSharedComponentPtr<CTestAccountLockoutControllerComp> lockout;
+	icomp::TSimSharedComponentPtr<CTestExternalLoginControllerComp> externalLogin;
+	icomp::TSimSharedComponentPtr<CTestMfaManagerComp> mfa;
+	icomp::TSimSharedComponentPtr<CTestCredentialControllerComp> credentials;
+	icomp::TSimSharedComponentPtr<CTestAuthorizationControllerComp> controller;
+};
+
+
 } // anonymous namespace
 
 
@@ -712,6 +1015,152 @@ void CAuthorizationControllerTest::testBeginExternalLogin_LinkNeedsNoAcceptance(
 	QVERIFY(!message.isEmpty());
 	QVERIFY(message != s_notificationRefusal);
 	QCOMPARE(fixture.GetBeginCount(), 0);
+}
+
+
+void CAuthorizationControllerTest::testFindExternalLoginProvider_ByDomain()
+{
+	CExternalSignInFixture fixture;
+
+	sdl::V1_0::imtauth::CFindExternalLoginProviderPayload payload = fixture.FindProvider(QStringLiteral("Someone@Corp.Example"));
+	QVERIFY(payload.provider.HasValue());
+	QCOMPARE(*payload.provider->id, QByteArrayLiteral("corp"));
+	QCOMPARE(*payload.provider->name, QStringLiteral("Corp SSO"));
+	QVERIFY(payload.passwordSignInDisabled.HasValue() && *payload.passwordSignInDisabled);
+
+	payload = fixture.FindProvider(QStringLiteral("someone@example.com"));
+	QVERIFY(!payload.provider.HasValue());
+	QVERIFY(payload.passwordSignInDisabled.HasValue() && !*payload.passwordSignInDisabled);
+}
+
+
+void CAuthorizationControllerTest::testAuthorization_PasswordRefusedWhereTheProviderIsRequired()
+{
+	CExternalSignInFixture fixture;
+	fixture.AddPasswordUser("frank", QStringLiteral("frank@corp.example"));
+
+	// A wrong password tells nothing about the organization
+	QString errorMessage;
+	sdl::V1_0::imtauth::CAuthorizationPayload payload = fixture.SignIn(QStringLiteral("frank"), QStringLiteral("Wrong_Pass_1"), errorMessage);
+	QVERIFY2(errorMessage.startsWith(QStringLiteral("Invalid login or password")), qPrintable(errorMessage));
+	QVERIFY(!payload.externalProviderRequired.HasValue());
+	QCOMPARE(fixture.lockout->m_failedAttemptCount, 1);
+
+	// The right password is refused, by the login and by the e-mail: the organization signs in with its provider
+	for (const QString& name : {QStringLiteral("frank"), QStringLiteral("Frank@Corp.Example")}){
+		payload = fixture.SignIn(name, QStringLiteral("Right_Pass_1"), errorMessage);
+		QVERIFY2(errorMessage.isEmpty(), qPrintable(errorMessage));
+		QVERIFY(payload.externalProviderRequired.HasValue());
+		QCOMPARE(*payload.externalProviderRequired->id, QByteArrayLiteral("corp"));
+		QCOMPARE(*payload.externalProviderRequired->name, QStringLiteral("Corp SSO"));
+		QVERIFY(!payload.token.HasValue() || payload.token->isEmpty());
+		QVERIFY(!payload.refreshToken.HasValue() || payload.refreshToken->isEmpty());
+	}
+
+	// A login that looks like an e-mail of another domain does not hide the e-mail of the user
+	fixture.AddPasswordUser("hank@personal.example", QStringLiteral("hank@corp.example"));
+	payload = fixture.SignIn(QStringLiteral("hank@personal.example"), QStringLiteral("Right_Pass_1"), errorMessage);
+	QVERIFY2(errorMessage.isEmpty(), qPrintable(errorMessage));
+	QVERIFY(payload.externalProviderRequired.HasValue());
+	QCOMPARE(*payload.externalProviderRequired->id, QByteArrayLiteral("corp"));
+	QVERIFY(!payload.token.HasValue() || payload.token->isEmpty());
+
+	// Another domain keeps the password
+	fixture.AddPasswordUser("grace", QStringLiteral("grace@example.com"));
+	payload = fixture.SignIn(QStringLiteral("grace"), QStringLiteral("Right_Pass_1"), errorMessage);
+	QVERIFY(!payload.externalProviderRequired.HasValue());
+}
+
+
+void CAuthorizationControllerTest::testCompleteExternalLogin_BrowserKeyIsChecked()
+{
+	CExternalSignInFixture fixture;
+	fixture.externalLogin->m_result.browserKeyHash = imtauth::ExternalHttp::HashBrowserKey("browser-key-1");
+
+	// The OAuth page sends the cookie of its browser: another browser does not finish the sign-in
+	sdl::V1_0::imtauth::CExternalLoginPayload payload = fixture.Complete(QString(), QVariant(QStringLiteral("browser-key-2")));
+	QCOMPARE(CExternalSignInFixture::GetStatus(payload), QByteArrayLiteral("Failed"));
+	QVERIFY(!payload.authorization.HasValue());
+
+	// Neither does a browser without the cookie
+	payload = fixture.Complete(QString(), QVariant(QString()));
+	QCOMPARE(CExternalSignInFixture::GetStatus(payload), QByteArrayLiteral("Failed"));
+	QVERIFY(fixture.externalLogin->m_registeredSessionIds.isEmpty());
+
+	payload = fixture.Complete(QString(), QVariant(QStringLiteral("browser-key-1")));
+	QCOMPARE(CExternalSignInFixture::GetStatus(payload), QByteArrayLiteral("SignedIn"));
+	QVERIFY(payload.authorization.HasValue());
+
+	// The application polls without a browser key: its login ID is the secret
+	payload = fixture.Complete();
+	QCOMPARE(CExternalSignInFixture::GetStatus(payload), QByteArrayLiteral("SignedIn"));
+}
+
+
+void CAuthorizationControllerTest::testCompleteExternalLogin_AsksForSecondFactor()
+{
+	CExternalSignInFixture fixture;
+	fixture.mfa->m_enrolledUserIds << "erin";
+
+	// The provider signed in with one factor: the local one is still needed
+	sdl::V1_0::imtauth::CExternalLoginPayload payload = fixture.Complete();
+	QCOMPARE(CExternalSignInFixture::GetStatus(payload), QByteArrayLiteral("MfaRequired"));
+	QVERIFY(!payload.authorization.HasValue());
+	QCOMPARE(fixture.externalLogin->m_returnedResults.value("login-1").secondFactorAttempts, 1);
+
+	// A wrong code is a failed attempt; the login waits for the next code
+	payload = fixture.Complete(QStringLiteral("000000"));
+	QCOMPARE(CExternalSignInFixture::GetStatus(payload), QByteArrayLiteral("MfaRequired"));
+	QVERIFY(payload.message.HasValue() && !payload.message->isEmpty());
+	QCOMPARE(fixture.lockout->m_failedAttemptCount, 1);
+	QCOMPARE(fixture.externalLogin->m_returnedResults.value("login-1").secondFactorAttempts, 2);
+
+	payload = fixture.Complete(QStringLiteral("123456"));
+	QCOMPARE(CExternalSignInFixture::GetStatus(payload), QByteArrayLiteral("SignedIn"));
+	QVERIFY(payload.authorization.HasValue());
+	QVERIFY(fixture.externalLogin->m_returnedResults.isEmpty());
+}
+
+
+void CAuthorizationControllerTest::testCompleteExternalLogin_SecondFactorTriesAreLimited()
+{
+	CExternalSignInFixture fixture;
+	fixture.mfa->m_enrolledUserIds << "erin";
+
+	QCOMPARE(CExternalSignInFixture::GetStatus(fixture.Complete()), QByteArrayLiteral("MfaRequired"));
+	for (int i = 0; i < 3; ++i){
+		QCOMPARE(CExternalSignInFixture::GetStatus(fixture.Complete(QStringLiteral("000000"))), QByteArrayLiteral("MfaRequired"));
+	}
+
+	// The fifth return is refused: the client has to start a new sign-in
+	const sdl::V1_0::imtauth::CExternalLoginPayload payload = fixture.Complete(QStringLiteral("000000"));
+	QCOMPARE(CExternalSignInFixture::GetStatus(payload), QByteArrayLiteral("Failed"));
+	QVERIFY(fixture.externalLogin->m_returnedResults.isEmpty());
+}
+
+
+void CAuthorizationControllerTest::testCompleteExternalLogin_TrustsSecondFactorOfProvider()
+{
+	CExternalSignInFixture fixture;
+	fixture.mfa->m_enrolledUserIds << "erin";
+	fixture.externalLogin->m_result.isMultiFactorAuthenticated = true;
+
+	const sdl::V1_0::imtauth::CExternalLoginPayload payload = fixture.Complete();
+	QCOMPARE(CExternalSignInFixture::GetStatus(payload), QByteArrayLiteral("SignedIn"));
+	QCOMPARE(fixture.mfa->m_verifyCount, 0);
+}
+
+
+void CAuthorizationControllerTest::testCompleteExternalLogin_RequiredSecondFactorWithoutPassword()
+{
+	CExternalSignInFixture fixture;
+	fixture.mfa->m_isRequired = true;
+
+	// Erin has no password to set up a second factor with: the provider has to check one
+	const sdl::V1_0::imtauth::CExternalLoginPayload payload = fixture.Complete();
+	QCOMPARE(CExternalSignInFixture::GetStatus(payload), QByteArrayLiteral("Failed"));
+	QVERIFY(!payload.authorization.HasValue());
+	QVERIFY(fixture.externalLogin->m_returnedResults.isEmpty());
 }
 
 

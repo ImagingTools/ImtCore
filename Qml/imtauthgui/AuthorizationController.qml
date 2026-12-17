@@ -58,6 +58,10 @@ QtObject {
 	signal systemUseNotificationLoaded();
 	signal externalAccountLinked(string providerId);
 	signal externalLoginFailed(string message);
+	// The external account is known; the sign-in waits for the code of the second factor (completeExternalLoginWithCode)
+	signal externalLoginMfaRequired(string message);
+	// The organization of the user signs in with this provider only
+	signal externalProviderRequired(string providerId, string providerName);
 
 	// --- Tenant membership lifecycle events ---
 	// Emitted by membership-aware views (e.g. TenantCollectionView) so other
@@ -629,7 +633,10 @@ QtObject {
 			function getHeaders() { return request.sessionOwner.getHeaders() }
 			function onResult(data) {
 				if (request.canDispatch()) {
-					if (request.sessionOwner === root.logoutRefreshGqlSender) {
+					if (request.sessionOwner === root.logoutGqlSender && data && data.logoutUrl) {
+						root.__openProviderLogout(data.logoutUrl)
+					}
+					else if (request.sessionOwner === root.logoutRefreshGqlSender) {
 						if (data && data.ok && data.userSession && data.userSession.accessToken)
 							root.__sendLogout(data.userSession.accessToken, "")
 					}
@@ -1029,6 +1036,10 @@ QtObject {
 		onMfaSetupRequired: {
 			root.mfaSetupRequired();
 		}
+
+		onExternalProviderRequired: {
+			root.externalProviderRequired(providerId, providerName);
+		}
 	}
 	
 	function readDataFromStorage(){
@@ -1177,6 +1188,13 @@ QtObject {
 		else
 			root.__sendWithoutAccessToken(root.logoutGqlSender)
 		root.__logoutToken = ""
+	}
+
+	// The session came from an external provider: the provider ends its own session too (single logout)
+	function __openProviderLogout(logoutUrl) {
+		let url = String(logoutUrl)
+		if (url.indexOf("https://") === 0 || url.indexOf("http://") === 0)
+			Qt.openUrlExternally(url)
 	}
 
 	function __endSessionWork() {
@@ -1588,6 +1606,16 @@ QtObject {
 			var headers = ({})
 			headers[root.authenticationTokenHeaderId] = root.__logoutToken
 			return headers
+		}
+
+		sdlObjectComp: Component {
+			LogoutPayload {
+				onFinished: {
+					if (m_logoutUrl !== ""){
+						root.__openProviderLogout(m_logoutUrl)
+					}
+				}
+			}
 		}
 
 	}
@@ -2100,6 +2128,18 @@ QtObject {
 			return
 		}
 
+		// Every poll without the code would count as a failed attempt: the login waits for the code of the user
+		if (status === "MfaRequired"){
+			externalLoginPollTimer.stop()
+			root.externalLoginMfaRequired(message ? message : "")
+			return
+		}
+
+		if (status === "MfaSetupRequired"){
+			root.__failExternalLogin(message ? message : qsTr("Set up two-factor authentication with the password sign-in first"))
+			return
+		}
+
 		let providerId = root.externalLoginProviderId
 
 		if (status === "SignedIn" && authorization){
@@ -2123,6 +2163,18 @@ QtObject {
 		}
 
 		root.__failExternalLogin(message)
+	}
+
+	// Finish an external login that waits for the second factor (externalLoginMfaRequired)
+	function completeExternalLoginWithCode(code){
+		if (root.__externalLoginId === "" || completeExternalLoginGqlSender.state === "Loading"){
+			return
+		}
+
+		completeExternalLoginInput.m_loginId = root.__externalLoginId
+		completeExternalLoginInput.m_mfaCode = code
+		root.__sendWithoutAccessToken(completeExternalLoginGqlSender, completeExternalLoginInput)
+		completeExternalLoginInput.m_mfaCode = ""
 	}
 
 	property Timer externalLoginPollTimer: Timer {

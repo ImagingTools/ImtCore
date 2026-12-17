@@ -9,6 +9,7 @@
 // ImtCore includes
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtauth/CUserInfo.h>
+#include <imtauth/ExternalHttp.h>
 #include <imtauth/SecurityAudit.h>
 #include <imtauth/CUserConnectionInfo.h>
 #include <imtauth/ITenantInfo.h>
@@ -830,6 +831,78 @@ bool CAuthorizationControllerComp::AuthenticateForMfa(
 }
 
 
+bool CAuthorizationControllerComp::CheckExternalSecondFactor(
+			const QByteArray& loginId,
+			imtauth::IExternalLoginController::LoginResult result,
+			const imtauth::CUserInfo& userInfo,
+			const QByteArray& mfaCode,
+			sdl::V1_0::imtauth::CExternalLoginPayload& response) const
+{
+	if (!m_mfaManagerCompPtr.IsValid()){
+		return true;
+	}
+
+	// The provider has checked several factors already
+	if (*m_trustExternalMultiFactorAttrPtr && result.isMultiFactorAuthenticated){
+		return true;
+	}
+
+	const QByteArray login = userInfo.GetId();
+	const QByteArray userObjectId = result.userId;
+
+	sdl::V1_0::imtauth::CAuthorizationPayload mfaPayload;
+	QString mfaError;
+	if (CheckSecondFactor(userObjectId, userInfo, login, mfaCode, QByteArray(), mfaPayload, mfaError)){
+		return true;
+	}
+
+	QString message = mfaError;
+	QByteArray status = QByteArrayLiteral("Failed");
+
+	if (mfaPayload.mfaSetupRequired.HasValue() && *mfaPayload.mfaSetupRequired){
+		// The second factor is set up with the password (MfaCredentialsInput); without one the provider has to check it
+		const bool hasPassword = !userInfo.GetSystemInfos().isEmpty();
+		if (hasPassword){
+			status = QByteArrayLiteral("MfaSetupRequired");
+			message = QStringLiteral("Your account needs a second factor. Sign in with your password once to set it up.");
+		}
+		else{
+			message = QStringLiteral("Your account needs a second factor. Sign in at the provider with a second factor, or ask your administrator.");
+		}
+
+		imtauth::ReportSecurityEvent(
+					m_securityAuditLogCompPtr.GetPtr(),
+					imtauth::SecurityAuditEvents::s_signInDenied,
+					imtauth::ISecurityAuditLog::O_FAILURE,
+					login,
+					login,
+					QStringLiteral("External sign-in without the required second factor"),
+					result.productId);
+	}
+	else if (mfaPayload.mfaRequired.HasValue() && *mfaPayload.mfaRequired && !IsAccountLocked(login)){
+		// Each return counts, with or without code, so a login cannot be kept open by asking again
+		++result.secondFactorAttempts;
+		if (m_externalLoginControllerCompPtr->ReturnLoginResult(loginId, result)){
+			status = QByteArrayLiteral("MfaRequired");
+		}
+		else{
+			message = QStringLiteral("Too many attempts. Please start the sign-in again.");
+		}
+	}
+
+	if (status == QByteArrayLiteral("Failed") && message.isEmpty()){
+		message = QStringLiteral("The second factor could not be checked. Please start the sign-in again.");
+	}
+
+	response.status = status;
+	if (!message.isEmpty()){
+		response.message = message;
+	}
+
+	return false;
+}
+
+
 sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::AuthorizeWithPassword(
 			const istd::TNullableValue<sdl::V1_0::imtauth::CAuthorizationInput>& inputArgument,
 			const imtgql::CGqlRequest& gqlRequest,
@@ -905,6 +978,40 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::Authoriz
 		return CreateAccountDisabledResponse(login);
 	}
 
+	// The organization of the user signs in with its provider only. The superuser keeps the password, so an outage
+	// of the provider cannot lock the administration of the server out. Checked after the password, as the states above.
+	if (m_externalLoginControllerCompPtr.IsValid() && !userInfoPtr->IsAdmin()){
+		// The stored e-mail and an entered name that looks like one: either can name the organization
+		imtauth::IExternalLoginController::ProviderInfo requiredProvider = m_externalLoginControllerCompPtr->GetRequiredProviderForEmail(userInfoPtr->GetMail());
+		if (requiredProvider.id.isEmpty() && enteredName.contains('@')){
+			requiredProvider = m_externalLoginControllerCompPtr->GetRequiredProviderForEmail(QString::fromUtf8(enteredName));
+		}
+
+		if (!requiredProvider.id.isEmpty()){
+			RegisterAccessAttempt(login, true);
+			imtauth::ReportSecurityEvent(
+						m_securityAuditLogCompPtr.GetPtr(),
+						imtauth::SecurityAuditEvents::s_signInDenied,
+						imtauth::ISecurityAuditLog::O_FAILURE,
+						login,
+						login,
+						QStringLiteral("Password sign-in refused, the organization signs in with '%1'").arg(QString::fromUtf8(requiredProvider.id)),
+						productId);
+
+			// Reported through the payload: a non-empty errorMessage would make the handler drop it
+			sdl::V1_0::imtauth::CExternalLoginProvider provider;
+			provider.id = requiredProvider.id;
+			provider.name = requiredProvider.name;
+			provider.providerType = requiredProvider.type;
+
+			sdl::V1_0::imtauth::CAuthorizationPayload payload;
+			payload.username = login;
+			payload.externalProviderRequired = provider;
+
+			return payload;
+		}
+	}
+
 	// The second factor comes before the attempt counts as successful: a wrong code is a failed attempt
 	QByteArray mfaCode;
 	if (inputArgument->mfaCode){
@@ -941,6 +1048,14 @@ sdl::V1_0::imtauth::CLogoutPayload CAuthorizationControllerComp::OnLogout(
 		if (!m_jwtSessionControllerCompPtr->RemoveSession(sessionId)){
 			response.ok = false;
 			return response;
+		}
+
+		// A session opened with an external account also ends at its provider, when the browser opens this URL
+		if (m_externalLoginControllerCompPtr.IsValid() && !sessionId.isEmpty()){
+			const QString logoutUrl = m_externalLoginControllerCompPtr->EndSession(sessionId);
+			if (!logoutUrl.isEmpty()){
+				response.logoutUrl = logoutUrl;
+			}
 		}
 	}
 
@@ -1180,6 +1295,35 @@ sdl::V1_0::imtauth::CExternalLoginProviderList CAuthorizationControllerComp::OnG
 }
 
 
+sdl::V1_0::imtauth::CFindExternalLoginProviderPayload CAuthorizationControllerComp::OnFindExternalLoginProvider(
+			const sdl::V1_0::imtauth::CFindExternalLoginProviderGqlRequest& findExternalLoginProviderRequest,
+			const ::imtgql::CGqlRequest& /*gqlRequest*/,
+			QString& /*errorMessage*/) const
+{
+	sdl::V1_0::imtauth::CFindExternalLoginProviderPayload response;
+	response.passwordSignInDisabled = false;
+
+	const istd::TNullableValue<sdl::V1_0::imtauth::CFindExternalLoginProviderInput> input = findExternalLoginProviderRequest.GetRequestedArguments().input;
+	if (!m_externalLoginControllerCompPtr.IsValid() || !input.HasValue() || !input->email.HasValue()){
+		return response;
+	}
+
+	// The answer depends on the domain only, never on the account: it tells nothing about the users
+	const imtauth::IExternalLoginController::ProviderInfo providerInfo = m_externalLoginControllerCompPtr->FindProviderForEmail(*input->email);
+	if (!providerInfo.id.isEmpty()){
+		sdl::V1_0::imtauth::CExternalLoginProvider provider;
+		provider.id = providerInfo.id;
+		provider.name = providerInfo.name;
+		provider.providerType = providerInfo.type;
+		response.provider = provider;
+	}
+
+	response.passwordSignInDisabled = !m_externalLoginControllerCompPtr->GetRequiredProviderForEmail(*input->email).id.isEmpty();
+
+	return response;
+}
+
+
 sdl::V1_0::imtauth::CSystemUseNotification CAuthorizationControllerComp::OnGetSystemUseNotification(
 			const sdl::V1_0::imtauth::CGetSystemUseNotificationGqlRequest& /*getSystemUseNotificationRequest*/,
 			const ::imtgql::CGqlRequest& /*gqlRequest*/,
@@ -1319,6 +1463,26 @@ sdl::V1_0::imtauth::CExternalLoginPayload CAuthorizationControllerComp::OnComple
 	}
 
 	const imtauth::IExternalLoginController::LoginResult result = m_externalLoginControllerCompPtr->TakeLoginResult(*input->loginId);
+
+	// The OAuth sign-in page sends the cookie of its browser: someone who only knows the page of the request must not
+	// finish the sign-in another person made at the provider
+	if (input->browserKey.HasValue() && result.status == imtauth::IExternalLoginController::LS_SIGNED_IN &&
+				!imtauth::ExternalHttp::IsBrowserKeyOf(input->browserKey->toUtf8(), result.browserKeyHash)){
+		imtauth::ReportSecurityEvent(
+					m_securityAuditLogCompPtr.GetPtr(),
+					imtauth::SecurityAuditEvents::s_signInDenied,
+					imtauth::ISecurityAuditLog::O_FAILURE,
+					result.userId,
+					result.userId,
+					QStringLiteral("External sign-in refused, it was finished in another browser"),
+					result.productId);
+
+		response.status = QByteArrayLiteral("Failed");
+		response.message = QStringLiteral("The sign-in was made in another browser. Start the sign-in again in this browser.");
+
+		return response;
+	}
+
 	switch (result.status){
 	case imtauth::IExternalLoginController::LS_PENDING:
 		response.status = QByteArrayLiteral("Pending");
@@ -1362,6 +1526,11 @@ sdl::V1_0::imtauth::CExternalLoginPayload CAuthorizationControllerComp::OnComple
 		return response;
 	}
 
+	const QByteArray mfaCode = input->mfaCode.HasValue() ? input->mfaCode->toUtf8() : QByteArray();
+	if (!CheckExternalSecondFactor(*input->loginId, result, *userInfoPtr, mfaCode, response)){
+		return response;
+	}
+
 	QString sessionErrorMessage;
 	sdl::V1_0::imtauth::CAuthorizationPayload authorization = CreateAuthorizationSuccessfulResponse(*userInfoPtr, QByteArray(), result.productId, sessionErrorMessage);
 	imtauth::ReportSecurityEvent(
@@ -1376,6 +1545,14 @@ sdl::V1_0::imtauth::CExternalLoginPayload CAuthorizationControllerComp::OnComple
 		response.message = sessionErrorMessage;
 
 		return response;
+	}
+
+	// Remembered for the sign-out at the provider and for its back-channel logout
+	if (m_jwtSessionControllerCompPtr.IsValid() && authorization.token.HasValue()){
+		const QByteArray sessionId = m_jwtSessionControllerCompPtr->GetSessionFromJwt(*authorization.token);
+		if (!sessionId.isEmpty()){
+			m_externalLoginControllerCompPtr->RegisterSession(sessionId, result, QDateTime());
+		}
 	}
 
 	response.status = QByteArrayLiteral("SignedIn");
@@ -1404,8 +1581,12 @@ sdl::V1_0::imtauth::CExternalLoginCallbackPayload CAuthorizationControllerComp::
 	const QString providerError = input->error.HasValue() ? *input->error : QString();
 
 	QString message;
-	response.ok = m_externalLoginControllerCompPtr->HandleCallback(*input->state, code, providerError, message);
+	QByteArray browserKey;
+	response.ok = m_externalLoginControllerCompPtr->HandleCallback(*input->state, code, providerError, message, browserKey);
 	response.message = message;
+	if (!browserKey.isEmpty()){
+		response.browserKey = QString::fromLatin1(browserKey);
+	}
 
 	return response;
 }

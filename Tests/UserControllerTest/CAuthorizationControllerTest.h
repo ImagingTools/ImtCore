@@ -32,6 +32,13 @@ private slots:
 	void testBeginExternalLogin_LinkNeedsNoAcceptance();
 
 	// GetSpaceAccess
+	void testAuthorization_PasswordRefusedWhereTheProviderIsRequired();
+	void testFindExternalLoginProvider_ByDomain();
+	void testCompleteExternalLogin_AsksForSecondFactor();
+	void testCompleteExternalLogin_SecondFactorTriesAreLimited();
+	void testCompleteExternalLogin_TrustsSecondFactorOfProvider();
+	void testCompleteExternalLogin_RequiredSecondFactorWithoutPassword();
+	void testCompleteExternalLogin_BrowserKeyIsChecked();
 	void testGetSpaceAccess_OwnerCreatorAndMember();
 	void testGetSpaceAccess_NonmemberWithDelegatedAccess();
 	void testGetSpaceAccess_PersonalSpaceOwnership();

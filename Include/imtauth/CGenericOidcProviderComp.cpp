@@ -98,6 +98,12 @@ bool CGenericOidcProviderComp::IsEmailVerifiedByProvider() const
 }
 
 
+bool CGenericOidcProviderComp::IsDiscoveryEnabled() const
+{
+	return *m_isDiscoveryEnabledAttrPtr;
+}
+
+
 // protected methods
 
 // reimplemented (CExternalOidcProviderCompBase)
