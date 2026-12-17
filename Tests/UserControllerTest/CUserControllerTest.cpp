@@ -22,6 +22,7 @@
 #include <imtbase/CObjectCollectionBase.h>
 #include <imtbase/IComplexCollectionFilter.h>
 #include <imtauth/CCredentialControllerComp.h>
+#include <imtauth/CPendingConfirmationStoreComp.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauth/CUserInfoComp.h>
 #include <imtauth/CSessionInfo.h>
@@ -614,8 +615,10 @@ public:
 		\param withPasswordHasher	Hash new passwords salted (PBKDF2) as a configured server does; without it only the
 									hashes of the older format are made and compared.
 		\param withPasswordHashStore	Renew old hashes at sign-in through the user collection as the password hash store.
+		\param withSharedPendingStore	Give the controllers one store of the registrations that wait for their code, as a server
+									does for its workers; without it each controller keeps its own.
 	*/
-	explicit CFixture(bool withPasswordHasher = false, bool withPasswordHashStore = true)
+	explicit CFixture(bool withPasswordHasher = false, bool withPasswordHashStore = true, bool withSharedPendingStore = false)
 	{
 		users->InitComponent();
 		hashCalculator->InitComponent();
@@ -630,7 +633,6 @@ public:
 			countingPasswordHasher->InitComponent();
 
 			credentials->SetRef("PasswordHasher", countingPasswordHasher);
-			controller->SetRef("PasswordHasher", passwordHasher);
 		}
 
 		if (withPasswordHashStore){
@@ -646,23 +648,28 @@ public:
 		verification->SetIntAttr("CodeValidityPeriod", 180);
 		verification->InitComponent();
 
-		controller->SetRef("UserVerificationController", verification);
-		controller->SetRef("UserCollection", users);
-		controller->SetRef("HashCalculator", hashCalculator);
-		controller->SetRef("CredentialController", credentials);
-		controller->SetFactory("UserFactory", &userFactory);
-		controller->SetRef("UserVerificationCodeSender", codeSender);
-
 		sessions->InitComponent();
 		registrationCodeSender->InitComponent();
 		noticeSender->InitComponent();
-		controller->SetRef("SessionCollection", sessions);
-		controller->SetRef("RegistrationCodeSender", registrationCodeSender);
-		controller->SetRef("RegistrationNoticeSender", noticeSender);
 		audit->InitComponent();
-		controller->SetRef("SecurityAuditLog", audit);
 
-		controller->InitComponent();
+		if (withSharedPendingStore){
+			pendingStore->InitComponent();
+		}
+
+		isPendingStoreShared = withSharedPendingStore;
+		isPasswordHasherSet = withPasswordHasher;
+
+		WireController(controller);
+	}
+
+	/**
+		Makes another request handler of the same server: everything is shared with the first one, as the trees
+		of the workers share the collections, and the registrations that wait for their code only if the store is shared.
+	*/
+	void AddWorker()
+	{
+		WireController(worker);
 	}
 
 	QByteArray AddUser(const QByteArray& login, const QString& password, const QByteArray& externalSystemId = QByteArray(), const QByteArray& productId = QByteArray())
@@ -873,7 +880,7 @@ public:
 		return controller->OnRegisterUser(registerRequest, request, errorMessage);
 	}
 
-	sdl::V1_0::imtauth::CConfirmRegistrationPayload ConfirmRegistration(const QByteArray& registrationId, const QString& code)
+	sdl::V1_0::imtauth::CConfirmRegistrationPayload ConfirmRegistration(const QByteArray& registrationId, const QString& code, bool isOnWorker = false)
 	{
 		imtgql::CGqlParamObject input;
 		input.InsertParam("registrationId", QVariant(registrationId));
@@ -885,7 +892,9 @@ public:
 		QString errorMessage;
 		const sdl::V1_0::imtauth::CConfirmRegistrationGqlRequest confirmRequest(request, false);
 
-		return controller->OnConfirmRegistration(confirmRequest, request, errorMessage);
+		return isOnWorker
+					? worker->OnConfirmRegistration(confirmRequest, request, errorMessage)
+					: controller->OnConfirmRegistration(confirmRequest, request, errorMessage);
 	}
 
 	int CountUsers(const QByteArray& login)
@@ -900,6 +909,30 @@ public:
 		}
 
 		return retVal;
+	}
+
+	void WireController(icomp::TSimSharedComponentPtr<CTestUserControllerComp>& target)
+	{
+		if (isPasswordHasherSet){
+			target->SetRef("PasswordHasher", passwordHasher);
+		}
+
+		if (isPendingStoreShared){
+			target->SetRef("PendingConfirmationStore", pendingStore);
+		}
+
+		target->SetRef("UserVerificationController", verification);
+		target->SetRef("UserCollection", users);
+		target->SetRef("HashCalculator", hashCalculator);
+		target->SetRef("CredentialController", credentials);
+		target->SetFactory("UserFactory", &userFactory);
+		target->SetRef("UserVerificationCodeSender", codeSender);
+		target->SetRef("SessionCollection", sessions);
+		target->SetRef("RegistrationCodeSender", registrationCodeSender);
+		target->SetRef("RegistrationNoticeSender", noticeSender);
+		target->SetRef("SecurityAuditLog", audit);
+
+		target->InitComponent();
 	}
 
 	static QString WrongCode(const QString& code)
@@ -920,7 +953,12 @@ public:
 	icomp::TSimSharedComponentPtr<CTestCodeSenderComp> registrationCodeSender;
 	icomp::TSimSharedComponentPtr<CTestCodeSenderComp> noticeSender;
 	icomp::TSimSharedComponentPtr<CTestUserControllerComp> controller;
+	icomp::TSimSharedComponentPtr<CTestUserControllerComp> worker;
+	icomp::TSimSharedComponentPtr<imtauth::CPendingConfirmationStoreComp> pendingStore;
 	icomp::TSimSharedComponentPtr<CRecordingAuditLogComp> audit;
+
+	bool isPendingStoreShared = false;
+	bool isPasswordHasherSet = false;
 
 	sdl::V1_0::imtauth::ExistsStatus CheckSuperuserExists()
 	{
@@ -1517,6 +1555,64 @@ void CUserControllerTest::testVerification_CodesPerWindowAreLimited()
 }
 
 
+// Every worker has its own handler tree, so the controllers of the trees pass their calls to the controller of the server
+
+void CUserControllerTest::testVerification_ForwardingControllersShareTheLimits()
+{
+	CFixture fixture;
+	const QByteArray userId = NewId();
+
+	icomp::TSimSharedComponentPtr<imtauth::CUserVerificationControllerComp> workerA;
+	icomp::TSimSharedComponentPtr<imtauth::CUserVerificationControllerComp> workerB;
+	for (icomp::TSimSharedComponentPtr<imtauth::CUserVerificationControllerComp>* workerPtr : {&workerA, &workerB}){
+		(*workerPtr)->SetRef("UserVerificationCollection", fixture.verifications);
+		(*workerPtr)->SetIntAttr("CodeValidityPeriod", 180);
+		(*workerPtr)->SetRef("SharedController", fixture.verification);
+		(*workerPtr)->InitComponent();
+	}
+
+	QVERIFY(workerA->GenerateVerificationData(userId));
+	QVERIFY(workerB->GenerateVerificationData(userId));
+	QVERIFY(workerA->GenerateVerificationData(userId));
+	QVERIFY(workerB->GenerateVerificationData(userId));
+	QVERIFY(workerA->GenerateVerificationData(userId));
+
+	QVERIFY2(!workerB->GenerateVerificationData(userId), "The limit is counted per worker");
+	QVERIFY(!fixture.verification->GenerateVerificationData(userId));
+}
+
+
+void CUserControllerTest::testVerification_ForwardingControllersShareTheWrongCodes()
+{
+	CFixture fixture;
+	const QByteArray userId = NewId();
+
+	icomp::TSimSharedComponentPtr<imtauth::CUserVerificationControllerComp> workerA;
+	icomp::TSimSharedComponentPtr<imtauth::CUserVerificationControllerComp> workerB;
+	for (icomp::TSimSharedComponentPtr<imtauth::CUserVerificationControllerComp>* workerPtr : {&workerA, &workerB}){
+		(*workerPtr)->SetRef("UserVerificationCollection", fixture.verifications);
+		(*workerPtr)->SetIntAttr("CodeValidityPeriod", 180);
+		(*workerPtr)->SetRef("SharedController", fixture.verification);
+		(*workerPtr)->InitComponent();
+	}
+
+	imtauth::CIdentifiableUserVerificationInfo verification;
+	QVERIFY(workerA->GenerateVerificationData(userId, &verification));
+	const QByteArray code = verification.GetVerificationCode();
+	const QByteArray wrongCode = CFixture::WrongCode(code).toUtf8();
+
+	QVERIFY(!workerA->VerifyUser(userId, wrongCode));
+	QVERIFY(!workerB->VerifyUser(userId, wrongCode));
+	QVERIFY(!workerA->VerifyUser(userId, wrongCode));
+	QVERIFY(!workerB->VerifyUser(userId, wrongCode));
+	QVERIFY(!workerA->VerifyUser(userId, wrongCode));
+
+	// The wrong codes of both workers add up: the code is spent, so even the right one is refused
+	QVERIFY2(!workerB->VerifyUser(userId, code), "The wrong codes are counted per worker");
+	QVERIFY(!workerA->ConsumeVerification(userId, code));
+}
+
+
 void CUserControllerTest::testRecovery_WrongCodesAreNotResetByANewCode()
 {
 	CFixture fixture;
@@ -1640,6 +1736,55 @@ void CUserControllerTest::testRegistration_EmailInUseAnswersLikeAFreeOne()
 		QVERIFY(!*fixture.ConfirmRegistration(*taken.registrationId, QString::fromUtf8(code)).success);
 	}
 	QCOMPARE(fixture.CountUsers("mallory"), 0);
+}
+
+
+void CUserControllerTest::testRegistration_AnotherWorkerConfirmsWithASharedStore()
+{
+	CFixture fixture(false, true, true);
+	fixture.AddWorker();
+	const QString mail = CFixture::Mail("erin");
+
+	QString errorMessage;
+	const sdl::V1_0::imtauth::CRegisterUserPayload payload = fixture.Register("erin", mail, "Erin_Pass_1", errorMessage);
+	QVERIFY2(errorMessage.isEmpty(), qPrintable(errorMessage));
+	QVERIFY(payload.registrationId.has_value() && !payload.registrationId->isEmpty());
+
+	const QString code = QString::fromUtf8(fixture.registrationCodeSender->m_codes.value(mail));
+	QVERIFY(!code.isEmpty());
+
+	// The request that confirms the registration is served by another worker than the one that took it
+	QVERIFY(!*fixture.ConfirmRegistration(*payload.registrationId, CFixture::WrongCode(code), true).success);
+	QCOMPARE(fixture.CountUsers("erin"), 0);
+
+	QVERIFY(*fixture.ConfirmRegistration(*payload.registrationId, code, true).success);
+	QCOMPARE(fixture.CountUsers("erin"), 1);
+
+	// The registration is used up for every worker
+	QVERIFY(!*fixture.ConfirmRegistration(*payload.registrationId, code).success);
+	QVERIFY(!*fixture.ConfirmRegistration(*payload.registrationId, code, true).success);
+	QCOMPARE(fixture.CountUsers("erin"), 1);
+}
+
+
+void CUserControllerTest::testRegistration_WorkersWithoutASharedStoreKeepTheirOwn()
+{
+	CFixture fixture;
+	fixture.AddWorker();
+	const QString mail = CFixture::Mail("frank");
+
+	QString errorMessage;
+	const sdl::V1_0::imtauth::CRegisterUserPayload payload = fixture.Register("frank", mail, "Frank_Pass_1", errorMessage);
+	QVERIFY(payload.registrationId.has_value());
+
+	const QString code = QString::fromUtf8(fixture.registrationCodeSender->m_codes.value(mail));
+
+	// Without the shared store the registration is known to the worker that took it only
+	QVERIFY(!*fixture.ConfirmRegistration(*payload.registrationId, code, true).success);
+	QCOMPARE(fixture.CountUsers("frank"), 0);
+
+	QVERIFY(*fixture.ConfirmRegistration(*payload.registrationId, code).success);
+	QCOMPARE(fixture.CountUsers("frank"), 1);
 }
 
 

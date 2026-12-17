@@ -39,6 +39,10 @@ CUserVerificationControllerComp::CUserVerificationControllerComp()
 
 const imtauth::IUserVerification* CUserVerificationControllerComp::GetVerificationData(const QByteArray& verificationId) const
 {
+	if (m_sharedControllerCompPtr.IsValid()){
+		return m_sharedControllerCompPtr->GetVerificationData(verificationId);
+	}
+
 	if (!m_userVerificationCollectionCompPtr.IsValid()){
 		return nullptr;
 	}
@@ -59,6 +63,10 @@ const imtauth::IUserVerification* CUserVerificationControllerComp::GetVerificati
 
 bool CUserVerificationControllerComp::GenerateVerificationData(const QByteArray& userId, imtauth::IUserVerification* outputUserVerificationPtr)
 {
+	if (m_sharedControllerCompPtr.IsValid()){
+		return m_sharedControllerCompPtr->GenerateVerificationData(userId, outputUserVerificationPtr);
+	}
+
 	QMutexLocker locker(&m_lifecycleMutex);
 
 	if (m_userVerificationCollectionCompPtr.IsValid()){
@@ -116,6 +124,10 @@ bool CUserVerificationControllerComp::GenerateVerificationData(const QByteArray&
 
 bool CUserVerificationControllerComp::VerifyUser(const QByteArray& userId, const QByteArray& verificationCode) const
 {
+	if (m_sharedControllerCompPtr.IsValid()){
+		return m_sharedControllerCompPtr->VerifyUser(userId, verificationCode);
+	}
+
 	QMutexLocker locker(&m_lifecycleMutex);
 
 	return VerifyLocked(userId, verificationCode);
@@ -124,6 +136,10 @@ bool CUserVerificationControllerComp::VerifyUser(const QByteArray& userId, const
 
 bool CUserVerificationControllerComp::RemoveVerificationData(const QByteArray& userId)
 {
+	if (m_sharedControllerCompPtr.IsValid()){
+		return m_sharedControllerCompPtr->RemoveVerificationData(userId);
+	}
+
 	QMutexLocker locker(&m_lifecycleMutex);
 
 	return RemoveVerification(userId);
@@ -132,6 +148,10 @@ bool CUserVerificationControllerComp::RemoveVerificationData(const QByteArray& u
 
 bool CUserVerificationControllerComp::ConsumeVerification(const QByteArray& userId, const QByteArray& verificationCode)
 {
+	if (m_sharedControllerCompPtr.IsValid()){
+		return m_sharedControllerCompPtr->ConsumeVerification(userId, verificationCode);
+	}
+
 	QMutexLocker locker(&m_lifecycleMutex);
 
 	return VerifyLocked(userId, verificationCode) && RemoveVerification(userId);

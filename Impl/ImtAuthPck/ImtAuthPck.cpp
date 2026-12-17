@@ -131,6 +131,11 @@ I_EXPORT_COMPONENT(
 			"Account Lockout Controller");
 
 I_EXPORT_COMPONENT(
+			PendingConfirmationStore,
+			"Store of the data that waits for a confirmation code, shared by all the request handlers of a server",
+			"Pending Confirmation Store");
+
+I_EXPORT_COMPONENT(
 			SecurityAuditLog,
 			"Security audit trail written as JSON lines to its own rotated file, optionally to syslog",
 			"Security Audit Log Trail Rotation Syslog CRA");
