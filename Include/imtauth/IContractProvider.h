@@ -12,6 +12,7 @@
 #include <imtauth/IContractPartyPrivateInfo.h>
 #include <imtauth/IContractEventInfo.h>
 #include <imtauth/IContractMemberAcceptance.h>
+#include <imtauth/IUserContractProvider.h>
 
 
 namespace imtauth
@@ -30,6 +31,45 @@ struct ContractMember
 };
 
 typedef QList<ContractMember> ContractMembers;
+
+
+/**
+	A page of the contracts a list shows, most recently changed first.
+*/
+struct ContractListRequest
+{
+	QByteArray tenantId;
+	/// Empty: the contracts of every product
+	QByteArray productId;
+	/// The contracts of the organization: its manager sees them
+	bool includeOrganization = false;
+	/// The concluded internal contracts of the organization binding a group of this user, if it is an active member
+	QByteArray memberUserId;
+	/// Part of the number or of the name
+	QString text;
+	/// Without the drafts never sent
+	bool sentOnly = false;
+	/// Without this contract
+	QByteArray excludedContractId;
+	/// Only the contracts with this party
+	QByteArray counterpartyId;
+	int offset = 0;
+	/// Negative: to the end
+	int count = -1;
+};
+
+
+/**
+	A page of a list of contracts.
+*/
+struct ContractListPage
+{
+	ContractInfoList contracts;
+	/// The number of all contracts the request selects
+	int totalCount = 0;
+	/// The contracts of the page that bind a group of the member user of the request now
+	QSet<QByteArray> memberContractIds;
+};
 
 
 /**
@@ -61,6 +101,31 @@ public:
 		\param isReadPtr [optional] False when the contracts could not be read completely.
 	*/
 	virtual ContractInfoList GetOpenContracts(bool* isReadPtr = nullptr) const = 0;
+
+	/**
+		The sent contracts of the product that give permissions to one of the grantees (organizations or groups), from
+		the grantor if it is given. Selected by the index of the permissions, without reading the other contracts of the
+		parties, so the cost follows the contracts of the grantees and not the size of their organizations.
+		\param isReadPtr [optional] False when the contracts could not be read completely.
+	*/
+	virtual ContractInfoList GetContractsGivingTo(
+				const QByteArrayList& granteeTenantIds,
+				const QByteArray& grantorTenantId,
+				const QByteArray& productId,
+				bool* isReadPtr = nullptr) const = 0;
+	/**
+		A page of the contracts the list of the organization shows, selected, counted and cut in the database.
+		\return False when the contracts could not be read completely.
+	*/
+	virtual bool ListContracts(const ContractListRequest& request, ContractListPage& page) const = 0;
+
+	/**
+		A page of the contracts of a user from every organization (IUserContractProvider); the groups of the request are
+		the ones of the user with their parent groups, whatever it gives.
+		\return False when the contracts could not be read, or when the contracts of the users cannot be listed.
+	*/
+	virtual bool ListUserContracts(const UserContractListRequest& request, UserContractPage& page) const = 0;
+
 	/// Internal contracts whose outstanding acceptance offers should be withdrawn.
 	virtual ContractInfoList GetEndedGroupContracts() const = 0;
 

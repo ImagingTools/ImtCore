@@ -69,6 +69,20 @@ protected:
 				const sdl::V1_0::imtauth::CGetUserOrganizationsGqlRequest& getUserOrganizationsRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+
+public:
+	/**
+		Keeps the organizations whose name contains \a text (case ignored), the current one first and the rest by name,
+		then the \a count of them from \a offset; a \a count below 1 keeps all to the end.
+		\return the number of organizations matching the text, whatever the page
+	*/
+	static int SelectOrganizations(
+				imtsdl::TElementList<sdl::V1_0::imtauth::CProfileTenantInfo>& organizations,
+				const QString& text,
+				const QByteArray& currentTenantId,
+				int offset,
+				int count);
+
 private:
 	imtsdl::TElementList<sdl::V1_0::imtauth::CProfileTenantInfo> CreateOrganizationList(
 				const QByteArray& userId, const QByteArray& productId) const;

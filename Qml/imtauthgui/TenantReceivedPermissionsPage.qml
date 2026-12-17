@@ -38,7 +38,18 @@ ViewBase {
 	function updateGui() {
 		if (!receivedPage.contractsApiClient || receivedPage.__tenantId === "")
 			return
-		receivedPage.contractsApiClient.fetchContracts(receivedPage.__tenantId)
+		var tenantId = receivedPage.__tenantId
+		receivedPage.contractsApiClient.fetchReceivedGroups(tenantId, function(groupIds, errorText) {
+			// The answer for an organization no longer shown is dropped
+			if (tenantId !== receivedPage.__tenantId)
+				return
+			if (groupIds === null) {
+				PopupManager.addErrorMessage(errorText, true)
+				return
+			}
+			receivedPage.receivedGroupIds = groupIds
+			receivedPage.__loaded = true
+		})
 		if (receivedPage.__groupProvider && receivedPage.__groupItems.length === 0)
 			receivedPage.__groupProvider.fetch("")
 	}
@@ -61,11 +72,6 @@ ViewBase {
 
 	Connections {
 		target: receivedPage.contractsApiClient
-
-		function onContractsReceived() {
-			receivedPage.receivedGroupIds = receivedPage.contractsApiClient.receivedGroupIds
-			receivedPage.__loaded = true
-		}
 
 		function onCommandSucceeded(command, contractId, revision) {
 			if (!receivedPage.__busy || command !== "SetContractAllocationGroups")

@@ -6,6 +6,7 @@
 #include <istd/TNullableValue.h>
 
 // ImtCore includes
+#include <imtauth/IContractAudience.h>
 #include <imtauth/IContractDocumentJournal.h>
 #include <imtauth/IContractProvider.h>
 
@@ -164,6 +165,24 @@ public:
 		Remind the users of the groups who did not answer an internal contract of the organization of the actor.
 	*/
 	virtual bool RemindContractMembers(const ContractActor& actor, const QByteArray& contractId, QString& errorMessage) = 0;
+
+	/**
+		Put users into the list of a contract with people of the organization of the actor: its members and the users it
+		created only. The list is no part of the terms: the revision and the signatures stay. A contract in force offers
+		its terms to the users added who must accept it.
+		\param request The contract, the source and the users; the organization and the user who adds are the actor's.
+	*/
+	virtual bool AddContractAudience(const ContractActor& actor, const ContractAudienceAddRequest& request, ContractAudienceChange& change, QString& errorMessage) = 0;
+
+	/**
+		Take users out of the list of a contract of the organization of the actor: the contract gives them nothing more.
+	*/
+	virtual bool RemoveContractAudience(
+				const ContractActor& actor,
+				const QByteArray& contractId,
+				const QByteArrayList& userIds,
+				ContractAudienceChange& change,
+				QString& errorMessage) = 0;
 
 	/**
 		Offer the terms of the internal contracts in force to the user, who became bound by them through the groups and

@@ -7,8 +7,10 @@
 #include <functional>
 
 // Qt includes
+#include <QtCore/QCache>
 #include <QtCore/QHash>
 #include <QtCore/QMutex>
+#include <QtCore/QSet>
 
 // ACF includes
 #include <ilog/TLoggerCompWrap.h>
@@ -31,6 +33,9 @@ namespace imtauth
 	A share is accepted on creation when AutoAccept is set, otherwise it waits for the target tenant.
 	Any change of the manager, e.g. the one a subscription to the changes of the contracts makes, drops the related
 	organizations it keeps.
+	The documents users give from their personal spaces under a contract with people of an organization are suspended
+	or resumed when the organization's contracts are read and the people of such a contract changed since the last time
+	(the revision of its people, ContractAudienceRevisions): only then their owners are checked, in portions.
 */
 class CDocumentShareManagerComp:
 			public ilog::CLoggerComponentBase,
@@ -52,10 +57,25 @@ public:
 	I_END_COMPONENT;
 
 	// reimplemented (imtauth::IDocumentShareManager)
-	virtual QByteArray ShareDocument(const IDocumentShareInfo& shareInfo, QString* errorMessagePtr = nullptr) override;
-	virtual QByteArrayList ShareDocuments(const DocumentShares& shares, QString* errorMessagePtr = nullptr) override;
-	virtual bool CanShare(const QByteArray& ownerTenantId, const QByteArray& targetTenantId, const QByteArray& contractId, QString* errorMessagePtr = nullptr) const override;
-	virtual RelatedTenantInfos GetShareTargets(const QByteArray& ownerTenantId, bool* isReadPtr = nullptr) const override;
+	virtual QByteArray ShareDocument(
+				const IDocumentShareInfo& shareInfo,
+				QString* errorMessagePtr = nullptr,
+				imtbase::TenantType ownerTenantType = imtbase::TT_ORGANIZATION) override;
+	virtual QByteArrayList ShareDocuments(
+				const DocumentShares& shares,
+				QString* errorMessagePtr = nullptr,
+				imtbase::TenantType ownerTenantType = imtbase::TT_ORGANIZATION) override;
+	virtual bool CanShare(
+				const QByteArray& ownerTenantId,
+				const QByteArray& targetTenantId,
+				const QByteArray& contractId,
+				QString* errorMessagePtr = nullptr,
+				imtbase::TenantType ownerTenantType = imtbase::TT_ORGANIZATION) const override;
+	virtual RelatedTenantInfos GetShareTargets(
+				const QByteArray& ownerTenantId,
+				bool* isReadPtr = nullptr,
+				imtbase::TenantType ownerTenantType = imtbase::TT_ORGANIZATION) const override;
+	virtual QList<ContractTitle> GetAudienceContractTitles(const QByteArray& tenantId, bool* isReadPtr = nullptr) const override;
 	virtual bool RemoveShares(const QByteArrayList& shareIds) override;
 	virtual bool SetShareStatus(const QByteArrayList& shareIds, IDocumentShareInfo::ShareStatus status) override;
 	virtual bool SetShareTargetGroups(const QByteArray& shareId, const QByteArrayList& groupIds) override;
@@ -63,14 +83,16 @@ public:
 	virtual bool UpdateShares(const QByteArrayList& shareIds, IDocumentShareInfo::AccessLevel accessLevel, const QDateTime& validUntil, const QString& message) override;
 	virtual IDocumentShareInfoUniquePtr GetShare(const QByteArray& shareId) const override;
 	virtual DocumentShares GetDocumentShares(const QByteArray& entityId, bool* isReadPtr = nullptr) const override;
-	virtual DocumentShares GetIncomingShares(const QByteArray& targetTenantId) const override;
-	virtual DocumentShares GetOutgoingShares(const QByteArray& ownerTenantId) const override;
+	virtual bool ListShares(const DocumentShareListRequest& request, DocumentShareListPage& page) const override;
 	virtual QByteArrayList GetShareOwnerTenantIds(const QByteArray& targetTenantId) const override;
 	virtual QByteArrayList GetEffectiveShareKeys(const QByteArray& targetTenantId) const override;
 	virtual QByteArrayList GetDefaultDistributedShareKeys(const ITenantFilterParam& tenantFilter) const override;
 	virtual IDocumentShareInfo::AccessLevel GetEffectiveAccessLevel(const QByteArray& entityId, const ITenantFilterParam& tenantFilter) const override;
 	virtual DocumentSharingInfo GetDocumentSharingInfo(const QByteArray& entityId, const ITenantFilterParam& tenantFilter) const override;
-	virtual bool IsShareEffective(const IDocumentShareInfo& share, const QByteArray& tenantId) const override;
+	virtual bool IsShareEffective(
+				const IDocumentShareInfo& share,
+				const QByteArray& tenantId,
+				imtbase::TenantType tenantType = imtbase::TT_ORGANIZATION) const override;
 	virtual int RemoveUnrelatedShares(const QByteArray& tenantId) override;
 	virtual int GetSharesRevision() const override;
 
@@ -86,6 +108,15 @@ private:
 		QByteArrayList shareKeys;
 		// The decisions of the tenant for the contracts of the keys it decided for
 		QHash<QByteArray, ContractShareDistribution> distributions;
+		// The contracts with people were read as well: without them a document of a user cannot be told from another one
+		bool isComplete = false;
+	};
+
+	/// The people of a contract with people the documents of its users were last suspended or resumed for
+	struct AudienceState
+	{
+		qint64 revision = -1;
+		bool isAcceptanceRequired = false;
 	};
 
 	/**
@@ -102,24 +133,46 @@ private:
 	*/
 	bool CheckShareParties(
 				const QByteArray& ownerTenantId,
+				imtbase::TenantType ownerTenantType,
 				const QByteArray& targetTenantId,
 				QByteArray& contractId,
 				QString& ownerTenantName,
 				QString& targetTenantName,
 				QString& errorMessage) const;
 	/**
-		The organizations and contracts whose shares are effective for the tenant, reused for RelationshipCacheTimeout.
-		Reading them anew binds the shares of the tenant made before the shares were bound to the contracts.
+		The organizations and contracts whose shares are effective for the tenant, reused for RelationshipCacheTimeout
+		unless isCacheUsed is false. Reading them anew binds the shares of the tenant made before the shares were bound
+		to the contracts, and suspends or resumes the documents of the users whose contracts changed.
 		\return The number of the bound and removed shares.
 	*/
-	int ReadRelatedTenants(const QByteArray& tenantId, RelatedTenantsCacheItem& effective) const;
+	int ReadRelatedTenants(const QByteArray& tenantId, RelatedTenantsCacheItem& effective, bool isCacheUsed = true) const;
 	/**
 		Bind the shares of the tenant without a contract to a contract of the two, remove the ones of two organizations without one.
 		\return False when a share could not be read, bound or removed.
 	*/
 	bool BindUnboundShares(const QByteArray& tenantId, const RelatedTenantInfos& relatedTenants, int& changedCount) const;
+	/**
+		Suspend or resume the documents of the users of the contracts with people of the tenant whose people changed
+		since the last time. A contract that could not be gone through is gone through by the next reading.
+	*/
+	void ReconcileAudienceShares(const QByteArray& tenantId, const AudienceSharingContracts& contracts) const;
+	/**
+		Suspend the active documents of the users the contract does not bind, resume the suspended ones of the bound users,
+		reading the shares and checking their owners in portions.
+		\return False when a share or the people could not be read, or a share not changed.
+	*/
+	bool ReconcileContractShares(const QByteArray& tenantId, const QByteArray& contractId) const;
+	/// The shares the tenant received under the contract, \a count of them from \a offset in the order of their IDs
+	bool ReadContractShares(const QByteArray& tenantId, const QByteArray& contractId, int offset, int count, DocumentShares& shares) const;
+	/**
+		The documents of users among the shares whose owner the contract they were given under does not bind now.
+		\return False when a share or the people of a contract could not be read.
+	*/
+	bool FindUnboundUserShares(const QByteArrayList& shareIds, QSet<QByteArray>& unboundShareIds) const;
 	/// \param isReadPtr [optional] False when a share could not be read, so the list may miss shares.
 	DocumentShares FindShares(const QByteArray& fieldId, const QByteArray& value, bool* isReadPtr = nullptr) const;
+	/// The shares the filter selects, \a count of them from \a offset (negative: to the end). \return False when a share could not be read.
+	bool ReadShares(int offset, int count, const iprm::IParamsSet& filterParams, DocumentShares& shares) const;
 	bool StoreShare(const IDocumentShareInfo& shareInfo, bool isNew);
 	static ChangeSet CreateSharesChangeSet(const QByteArrayList& entityIds);
 
@@ -147,7 +200,15 @@ private:
 	mutable QMutex m_relatedTenantsCacheMutex;
 	// One batch at a time: a transaction of the database is one of the thread, and the collections leave theirs to it meanwhile
 	QMutex m_batchMutex;
-	mutable QHash<QByteArray, RelatedTenantsCacheItem> m_relatedTenantsCache;
+	// The organizations read since the last change; bounded, the least recently used goes first
+	static constexpr int s_maxRelatedTenantsCacheEntries = 10000;
+	mutable QCache<QByteArray, RelatedTenantsCacheItem> m_relatedTenantsCache{s_maxRelatedTenantsCacheEntries};
+
+	// The owners of the documents of a contract with people are checked this many at once
+	static constexpr int s_audiencePortionSize = 500;
+	mutable QMutex m_audienceStatesMutex;
+	// By the tenant, its contracts with people in force when they were read last
+	mutable QHash<QByteArray, QHash<QByteArray, AudienceState>> m_audienceStates;
 };
 
 

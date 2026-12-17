@@ -48,7 +48,37 @@ TestCase {
 	property string previousTenantId: ""
 	property string previousTenantName: ""
 
+	Component {
+		id: dialogViewComp
+
+		DialogManagerView {
+			width: 1000
+			height: 800
+		}
+	}
+
+	Component {
+		id: dialogDecoratorComp
+
+		DialogDecorator {}
+	}
+
+	Component {
+		id: buttonDecoratorComp
+
+		ButtonDecorator {}
+	}
+
+	property var previousDialogDecorator: null
+	property var previousButtonDecorator: null
+
 	function init(){
+		previousDialogDecorator = Style.dialogDecorator
+		previousButtonDecorator = Style.buttonDecorator
+		Style.dialogDecorator = dialogDecoratorComp
+		Style.buttonDecorator = buttonDecoratorComp
+		// The dialogs are shown by a manager view, as in the application
+		createTemporaryObject(dialogViewComp, testCase.parent)
 		GqlTestTransport.reset()
 		previousTenantsEnabled = ApplicationInfoProvider.tenantsEnabled
 		previousUserId = AuthorizationController.userTokenProvider.userId
@@ -62,10 +92,13 @@ TestCase {
 	}
 
 	function cleanup(){
+		closeDialogs()
 		ApplicationInfoProvider.tenantsEnabled = previousTenantsEnabled
 		AuthorizationController.userTokenProvider.userId = previousUserId
 		AuthorizationController.currentTenantId = previousTenantId
 		AuthorizationController.currentTenantName = previousTenantName
+		Style.dialogDecorator = previousDialogDecorator
+		Style.buttonDecorator = previousButtonDecorator
 	}
 
 	function requestCount(commandId){
@@ -163,13 +196,276 @@ TestCase {
 		compare(count, 1)
 	}
 
-	// "All organizations" is offered only with the organizations page: without the permission for it a command does nothing
-	function test_allOrganizationsNeedsTheirPage(){
-		let rail = createTemporaryObject(railComp, testCase.parent)
-		let panel = createTemporaryObject(panelComp, testCase.parent, {"menuPanelRef": rail})
-		verify(panel.__hasPage("Tenants"))
+	// The organizations of the user as the panel keeps them; the current one first
+	function organizations(scope){
+		return [{"id": "tenant-id", "name": "Old name", "role": "", "scope": scope, "isDelegated": scope === "Delegated"},
+				{"id": "other-id", "name": "Other", "role": "", "scope": "Owner", "isDelegated": false}]
+	}
 
-		rail.pageIds = ["Search"]
-		verify(!panel.__hasPage("Tenants"))
+	// The organizations as the server listed them: the current one, if there, is the one the menu knows
+	function useOrganizations(panel, list){
+		panel.__organizationsList = list
+		let current = list.filter(function(organization){ return organization.id === AuthorizationController.currentTenantId })
+		panel.__currentOrganization = current.length > 0 ? current[0] : null
+	}
+
+	function closeDialogs(){
+		while (ModalDialogManager.count > 0)
+			ModalDialogManager.closeDialog()
+		// A switch asked by a test is not answered: the next one is not queued behind it
+		AuthorizationController.__tenantSwitchInProgress = false
+	}
+
+	function openedEditor(){
+		tryVerify(function(){ return ModalDialogManager.topItem !== null && ModalDialogManager.topItem.objectName === "OrganizationEditorDialog" }, 3000,
+				  "The editor of the organization opens")
+		return ModalDialogManager.topItem
+	}
+
+	function lastOrganizationsInput(){
+		let requests = GqlTestTransport.requests().filter(function(request){ return request.commandId === "GetUserOrganizations" })
+		verify(requests.length > 0, "The organizations are read")
+		return GqlTestTransport.parseRequest(requests[requests.length - 1].body).params.input
+	}
+
+	function organizationsAnswer(list, totalCount){
+		let organizations = list.map(function(organization){
+			return {"id": organization.id, "name": organization.name, "isActive": true, "isOwner": organization.role === "Owner",
+				"role": organization.role, "isDelegated": organization.role === "Delegated Member"}
+		})
+		return JSON.stringify({"data": {"GetUserOrganizations": {"organizations": organizations, "totalCount": totalCount}}})
+	}
+
+	// The panel reads a page, the current organization first; the others are found by name on the server
+	function test_theOrganizationsAreReadAPageAtATime(){
+		let panel = createTemporaryObject(panelComp, testCase)
+		wait(300)
+		GqlTestTransport.reset()
+		GqlTestTransport.queueResponse("GetUserOrganizations", organizationsAnswer([
+			{"id": "tenant-id", "name": "Old name", "role": "Member"}, {"id": "other-id", "name": "Other", "role": "Owner"}], 30))
+
+		AuthorizationController.notifyOrganizationsChanged()
+		tryVerify(function(){ return panel.__organizationsList.length === 2 }, 3000)
+
+		let input = lastOrganizationsInput()
+		compare(input.count, panel.organizationsPageSize)
+		verify(panel.organizationsPageSize > 0 && panel.organizationsPageSize < 1000, "A page, not everything")
+		compare(input.currentTenantId, "tenant-id")
+		verify(!input.text, "No search without a filter")
+
+		compare(panel.__organizationsTotalCount, 30)
+		verify(panel.__hasOrganizationFilter, "More than the menu shows: the filter is offered")
+		compare(panel.currentRelationScope(), "Member")
+
+		// A short list needs no filter
+		GqlTestTransport.queueResponse("GetUserOrganizations", organizationsAnswer([{"id": "tenant-id", "name": "Old name", "role": "Owner"}], 1))
+		AuthorizationController.notifyOrganizationsChanged()
+		tryCompare(panel, "__organizationsTotalCount", 1, 3000)
+		verify(!panel.__hasOrganizationFilter)
+		compare(panel.currentRelationScope(), "Owner")
+
+		// Not among them any more: the user is not in it
+		GqlTestTransport.queueResponse("GetUserOrganizations", organizationsAnswer([{"id": "other-id", "name": "Other", "role": "Owner"}], 1))
+		AuthorizationController.notifyOrganizationsChanged()
+		tryVerify(function(){ return panel.__currentOrganization === null }, 3000)
+		compare(panel.currentRelationScope(), "")
+	}
+
+	// The filter asks the server; the current organization stays known while another one is searched
+	function test_theFilterAsksTheServer(){
+		let panel = createTemporaryObject(panelComp, testCase)
+		wait(300)
+		GqlTestTransport.reset()
+		useOrganizations(panel, organizations("Member"))
+		panel.__organizationsTotalCount = 30
+
+		GqlTestTransport.queueResponse("GetUserOrganizations", organizationsAnswer([{"id": "found-id", "name": "Found", "role": "Owner"}], 1))
+		panel.searchOrganizations("Fou")
+		tryVerify(function(){ return panel.__organizationsList.length === 1 }, 3000)
+
+		let input = lastOrganizationsInput()
+		compare(input.text, "Fou")
+		compare(input.count, panel.organizationsPageSize)
+		compare(panel.__organizationsList[0].id, "found-id")
+		verify(panel.__hasOrganizationFilter, "The filter stays while it is used")
+		compare(panel.currentRelationScope(), "Member", "The current organization is not forgotten by a search")
+		compare(requestCount("GetMyTenantInvitations"), 0, "A search reads only the organizations")
+
+		// The same text asks nothing again
+		panel.searchOrganizations("Fou")
+		wait(200)
+		compare(requestCount("GetUserOrganizations"), 1)
+
+		// The menu opens on the first organizations, not on the last search
+		GqlTestTransport.queueResponse("GetUserOrganizations", organizationsAnswer([
+			{"id": "tenant-id", "name": "Old name", "role": "Member"}, {"id": "other-id", "name": "Other", "role": "Owner"}], 30))
+		panel.openMenu()
+		compare(panel.organizationFilter, "")
+		tryVerify(function(){ return panel.__organizationsList.length === 2 }, 3000)
+		verify(!lastOrganizationsInput().text)
+		closeDialogs()
+	}
+
+	// An answer to a search the user has already left is not shown
+	function test_anOldSearchIsNotShown(){
+		let panel = createTemporaryObject(panelComp, testCase)
+		wait(300)
+		GqlTestTransport.reset()
+		useOrganizations(panel, organizations("Member"))
+
+		GqlTestTransport.queueResponse("GetUserOrganizations", organizationsAnswer([{"id": "found-id", "name": "Found", "role": "Owner"}], 1))
+		panel.searchOrganizations("Fou")
+		panel.organizationFilter = "Changed"
+		wait(300)
+		compare(panel.__organizationsList.length, 2, "The answer to the old text is dropped")
+	}
+
+	// The current organization is edited by the ones in it; a delegated member only works in it, the personal space has none
+	function test_theCurrentOrganizationIsEditedFromThePanel(){
+		let panel = createTemporaryObject(panelComp, testCase)
+		useOrganizations(panel, organizations("Member"))
+		compare(panel.currentRelationScope(), "Member")
+		verify(panel.canEditCurrentOrganization())
+
+		useOrganizations(panel, organizations("Delegated"))
+		verify(!panel.canEditCurrentOrganization())
+		panel.openOrganizationEditor("", "")
+		compare(ModalDialogManager.count, 0, "Nothing opens for a delegated member")
+
+		// Not read yet: the server decides
+		useOrganizations(panel, [])
+		verify(panel.canEditCurrentOrganization())
+
+		AuthorizationController.currentTenantId = ""
+		verify(!panel.canEditCurrentOrganization())
+
+		AuthorizationController.currentTenantId = "tenant-id"
+		ApplicationInfoProvider.tenantsEnabled = false
+		verify(!panel.canEditCurrentOrganization(), "Without organizations there is nothing to edit")
+	}
+
+	// "My contracts" opens the profile on the contracts of the user, "Profile" on its first page
+	function test_theProfileOpensOnTheContracts(){
+		let panel = createTemporaryObject(panelComp, testCase)
+		panel.openProfile("Contracts")
+		tryVerify(function(){ return ModalDialogManager.topItem !== null && ModalDialogManager.topItem.objectName === "ProfileDialog" }, 3000,
+				  "The profile opens")
+		compare(ModalDialogManager.topItem.initialPageId, "Contracts")
+		closeDialogs()
+
+		panel.openProfile("")
+		tryVerify(function(){ return ModalDialogManager.topItem !== null && ModalDialogManager.topItem.objectName === "ProfileDialog" }, 3000)
+		compare(ModalDialogManager.topItem.initialPageId, "")
+		closeDialogs()
+	}
+
+	function test_theSettingsOpenTheEditor(){
+		let panel = createTemporaryObject(panelComp, testCase)
+		useOrganizations(panel, organizations("Owner"))
+		panel.openOrganizationEditor("", "")
+		let dialog = openedEditor()
+		compare(dialog.tenantId, "tenant-id")
+		compare(dialog.tenantName, "Old name")
+		compare(dialog.relationScope, "Owner")
+		verify(!dialog.openContractsPage)
+		compare(dialog.contractToOpenId, "")
+		closeDialogs()
+	}
+
+	// The links of the notifications open the page they name in the editor of the current organization
+	function test_theLinksOpenTheirPage_data(){
+		return [
+			{"tag": "organization", "path": "Tenants", "contracts": false, "contractId": "", "roleId": ""},
+			{"tag": "organization by its id", "path": "Tenants/Tenant/tenant-id", "contracts": false, "contractId": "", "roleId": ""},
+			{"tag": "contracts", "path": "Tenants/Contracts", "contracts": true, "contractId": "", "roleId": ""},
+			{"tag": "contract", "path": "Tenants/Contract/contract-id", "contracts": false, "contractId": "contract-id", "roleId": ""},
+			{"tag": "contract of the organization", "path": "Tenants/Contract/tenant-id/contract-id", "contracts": false, "contractId": "contract-id", "roleId": ""},
+			{"tag": "role", "path": "Tenants/Role/role-id", "contracts": false, "contractId": "", "roleId": "role-id"}
+		]
+	}
+
+	function test_theLinksOpenTheirPage(data){
+		let panel = createTemporaryObject(panelComp, testCase)
+		useOrganizations(panel, organizations("Member"))
+		GqlTestTransport.reset()
+		NavigationController.navigate(data.path, {})
+		let dialog = openedEditor()
+		compare(dialog.tenantId, "tenant-id")
+		compare(dialog.openContractsPage, data.contracts)
+		compare(dialog.contractToOpenId, data.contractId)
+		compare(dialog.roleToOpenId, data.roleId)
+		compare(requestCount("SelectTenant"), 0, "The organization is the current one")
+		closeDialogs()
+	}
+
+	// A link of another organization of the user switches to it first, then opens the page
+	function test_aLinkOfAnotherOrganizationSwitchesFirst(){
+		let panel = createTemporaryObject(panelComp, testCase)
+		useOrganizations(panel, organizations("Member"))
+		GqlTestTransport.reset()
+
+		panel.openOrganizationPath(["Contract", "other-id", "contract-id"])
+		compare(ModalDialogManager.count, 0, "Nothing opens before the switch")
+		compare(requestCount("SelectTenant"), 1)
+		compare(GqlTestTransport.parseLastRequest().params.input.tenantId, "other-id")
+
+		// Another switch comes first: the page waits for its own organization
+		AuthorizationController.currentTenantId = "third-id"
+		AuthorizationController.tenantSelected("third-id")
+		wait(50)
+		compare(ModalDialogManager.count, 0)
+		verify(panel.__pathAfterSwitch === null, "One switch, one chance")
+
+		panel.openOrganizationPath(["Contract", "other-id", "contract-id"])
+		AuthorizationController.currentTenantId = "other-id"
+		AuthorizationController.tenantSelected("other-id")
+		let dialog = openedEditor()
+		compare(dialog.tenantId, "other-id")
+		compare(dialog.contractToOpenId, "contract-id")
+		closeDialogs()
+
+		// A refused switch forgets the page
+		panel.openOrganizationPath(["Tenant", "tenant-id"])
+		AuthorizationController.tenantSelectionFailed("Access denied")
+		verify(panel.__pathAfterSwitch === null)
+		closeDialogs()
+	}
+
+	// A new organization needs the permission to add one; the user works in it once it is stored
+	function test_aNewOrganization(){
+		let panel = createTemporaryObject(panelComp, testCase)
+		let previousPermissions = AuthorizationController.userTokenProvider.permissions
+		AuthorizationController.userTokenProvider.permissions = []
+		verify(!panel.canCreateOrganization())
+		panel.createOrganization()
+		compare(ModalDialogManager.count, 0)
+
+		AuthorizationController.userTokenProvider.permissions = ["/OrganizationManagement/Add"]
+		verify(panel.canCreateOrganization())
+		panel.createOrganization()
+		let dialog = openedEditor()
+		compare(dialog.tenantId, "")
+		closeDialogs()
+		AuthorizationController.userTokenProvider.permissions = previousPermissions
+
+		GqlTestTransport.reset()
+		panel.__organizationCreated("new-id", "New", false)
+		compare(requestCount("SelectTenant"), 0, "An inactive one is not switched to")
+		panel.__organizationCreated("new-id", "New", true)
+		compare(requestCount("SelectTenant"), 1)
+		compare(GqlTestTransport.parseLastRequest().params.input.tenantId, "new-id")
+		closeDialogs()
+	}
+
+	// Left or removed, the current organization gives way to the personal space
+	function test_aLeftOrganization(){
+		let panel = createTemporaryObject(panelComp, testCase)
+		GqlTestTransport.reset()
+		panel.__organizationLeft("other-id")
+		compare(requestCount("SelectTenant"), 0, "Another organization was left: the user stays")
+		panel.__organizationLeft("tenant-id")
+		compare(requestCount("SelectTenant"), 1)
+		compare(GqlTestTransport.parseLastRequest().params.input.tenantId, "")
+		closeDialogs()
 	}
 }

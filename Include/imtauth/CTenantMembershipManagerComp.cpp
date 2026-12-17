@@ -213,12 +213,7 @@ QByteArray CTenantMembershipManagerComp::AddMembership(const QByteArray& userId,
 		return QByteArray();
 	}
 
-	// Create TenantEntityBinding for the new member
-	if (m_bindingManagerCompPtr.IsValid()){
-		QByteArray entityType = m_bindingEntityTypeAttrPtr.IsValid() ? *m_bindingEntityTypeAttrPtr : QByteArrayLiteral("Users");
-		m_bindingManagerCompPtr->AddBinding(tenantId, entityType, userId);
-	}
-
+	// The membership itself makes the user visible in the organization; no binding is written for it
 	TenantEvent::Publish(this, {
 				{TenantEvent::s_type, TenantEvent::s_membershipAdded},
 				{TenantEvent::s_membershipId, membershipId},
@@ -275,15 +270,6 @@ bool CTenantMembershipManagerComp::RemoveMembership(const QByteArray& membership
 	if (!m_membershipCollectionCompPtr->RemoveElements({membershipId})){
 		SendErrorMessage(0, QStringLiteral("Failed to remove membership '%1'").arg(membershipId), "CTenantMembershipManagerComp");
 		return false;
-	}
-
-	// Clean up TenantEntityBindings for the removed user
-	if (m_bindingManagerCompPtr.IsValid() && !userId.isEmpty() && !tenantId.isEmpty()){
-		QByteArray entityType = m_bindingEntityTypeAttrPtr.IsValid() ? *m_bindingEntityTypeAttrPtr : QByteArrayLiteral("Users");
-		if (!m_bindingManagerCompPtr->RemoveBinding(tenantId, entityType, userId)){
-			SendWarningMessage(0, QStringLiteral("Failed to clean up TenantEntityBindings for user '%1' in tenant '%2'")
-				.arg(QString::fromUtf8(userId), QString::fromUtf8(tenantId)), "CTenantMembershipManagerComp");
-		}
 	}
 
 	if (!CleanupTenantAssignedUserData(userId, tenantId)) {

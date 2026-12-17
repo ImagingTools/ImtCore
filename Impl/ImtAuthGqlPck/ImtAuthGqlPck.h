@@ -77,11 +77,15 @@
 #include <imtauthgql/CContractControllerComp.h>
 #include <imtauthgql/CContractCatalogControllerComp.h>
 #include <imtauthgql/CTenantDirectoryControllerComp.h>
+#include <imtauthgql/CUserConnectionControllerComp.h>
+#include <imtauthgql/CContractProposalControllerComp.h>
 #include <imtauthgql/CContractNotificationPublisherComp.h>
 #include <imtauthgql/CRemoteContractControllerComp.h>
 #include <imtauthgql/CRemoteContractDocumentJournalComp.h>
 #include <imtauthgql/CRemoteContractCatalogControllerComp.h>
 #include <imtauthgql/CRemoteTenantDirectoryControllerComp.h>
+#include <imtauthgql/CRemoteUserConnectionControllerComp.h>
+#include <imtauthgql/CRemoteContractProposalControllerComp.h>
 
 
 /**
@@ -161,11 +165,15 @@ typedef imtauthgql::CUserCollectionDocumentServiceComp UserCollectionDocumentSer
 typedef imtauthgql::CContractControllerComp ContractController;
 typedef imtauthgql::CContractCatalogControllerComp ContractCatalogController;
 typedef imtauthgql::CTenantDirectoryControllerComp TenantDirectoryController;
+typedef imtauthgql::CUserConnectionControllerComp UserConnectionController;
+typedef imtauthgql::CContractProposalControllerComp ContractProposalController;
 typedef imtauthgql::CContractNotificationPublisherComp ContractNotificationPublisher;
 typedef imtauthgql::CRemoteContractControllerComp RemoteContractController;
 typedef imtauthgql::CRemoteContractDocumentJournalComp RemoteContractDocumentJournal;
 typedef imtauthgql::CRemoteContractCatalogControllerComp RemoteContractCatalogController;
 typedef imtauthgql::CRemoteTenantDirectoryControllerComp RemoteTenantDirectoryController;
+typedef imtauthgql::CRemoteUserConnectionControllerComp RemoteUserConnectionController;
+typedef imtauthgql::CRemoteContractProposalControllerComp RemoteContractProposalController;
 
 
 } // namespace ImtAuthGqlPck

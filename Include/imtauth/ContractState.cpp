@@ -347,12 +347,44 @@ QByteArrayList GetContractPartyGroupIds(const IContractInfo& contract)
 bool IsInternalContract(const IContractInfo& contract)
 {
 	for (const IContractInfo::Party& party : contract.GetParties()){
-		if (party.kind == IContractInfo::PK_GROUP){
+		if (party.kind == IContractInfo::PK_GROUP || party.kind == IContractInfo::PK_AUDIENCE){
 			return true;
 		}
 	}
 
 	return false;
+}
+
+
+QByteArray GetAudiencePartyId(const QByteArray& contractId)
+{
+	return QByteArrayLiteral("audience:") + contractId;
+}
+
+
+int FindAudienceParty(const IContractInfo& contract)
+{
+	const IContractInfo::Parties parties = contract.GetParties();
+	for (int i = 0; i < parties.size(); ++i){
+		if (parties[i].kind == IContractInfo::PK_AUDIENCE){
+			return i;
+		}
+	}
+
+	return -1;
+}
+
+
+QByteArrayList GetContractPeoplePartyIds(const IContractInfo& contract)
+{
+	QByteArrayList retVal;
+	for (const IContractInfo::Party& party : contract.GetParties()){
+		if (party.kind == IContractInfo::PK_GROUP || party.kind == IContractInfo::PK_AUDIENCE){
+			retVal.append(party.tenantId);
+		}
+	}
+
+	return retVal;
 }
 
 
@@ -411,6 +443,26 @@ bool ReadMemberPermissions(
 	permissionIds = GetMemberPermissions(contract, userGroupIds, answer, now);
 
 	return true;
+}
+
+
+QByteArrayList GetAudiencePermissions(
+			const IContractInfo& contract,
+			bool isAcceptanceRequired,
+			ContractMemberAnswer answer,
+			const QDateTime& now)
+{
+	const int audienceIndex = FindAudienceParty(contract);
+	if (audienceIndex < 0 || answer == CMA_DECLINED || (isAcceptanceRequired && answer != CMA_ACCEPTED)){
+		return QByteArrayList();
+	}
+
+	const IContractInfo::Party audience = contract.GetParties()[audienceIndex];
+	if (!IsPartyBoundAt(contract, audience, now)){
+		return QByteArrayList();
+	}
+
+	return ToSortedList(GetGroupPermissionsAt(contract, {audience.tenantId}, now));
 }
 
 

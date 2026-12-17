@@ -22,37 +22,78 @@ sdl::V1_0::imtbase::CGetOrganizationDocumentSharesPayload CDocumentShareControll
 {
 	sdl::V1_0::imtbase::CGetOrganizationDocumentSharesPayload response;
 
-	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
-	const QByteArray tenantId = gqlContextPtr != nullptr ? gqlContextPtr->GetTenantId() : QByteArray();
+	// An organization, or a user in its personal space: the documents it gave, it receives none
+	imtbase::TenantType tenantType = imtbase::TT_ORGANIZATION;
+	const QByteArray tenantId = GetShareOwnerId(gqlRequest, tenantType);
 	if (tenantId.isEmpty()){
-		errorMessage = QStringLiteral("Document shares exist only within an organization");
+		errorMessage = QStringLiteral("Document shares exist only within an organization or a personal space");
 		return response;
 	}
 
 	sdl::V1_0::imtbase::GetOrganizationDocumentSharesRequestArguments arguments = getOrganizationDocumentSharesRequest.GetRequestedArguments();
 	const QString direction = arguments.input->direction.value_or(QString());
-	const QByteArray contractId = arguments.input->contractId.value_or(QByteArray());
-
-	// The shares with the organizations the relationship ended with are revoked before they are shown
-	m_documentShareManagerCompPtr->RemoveUnrelatedShares(tenantId);
-
-	imtauth::DocumentShares shares;
-	if (direction == QStringLiteral("Incoming")){
-		shares = m_documentShareManagerCompPtr->GetIncomingShares(tenantId);
-	}
-	else if (direction == QStringLiteral("Outgoing")){
-		shares = m_documentShareManagerCompPtr->GetOutgoingShares(tenantId);
-	}
-	else{
+	if (direction != QStringLiteral("Incoming") && direction != QStringLiteral("Outgoing")){
 		errorMessage = QStringLiteral("Invalid direction '%1'").arg(direction);
 		return response;
 	}
 
-	response.shares.Emplace();
-	for (const imtauth::IDocumentShareInfoSharedPtr& sharePtr : shares){
-		if (contractId.isEmpty() || sharePtr->GetContractId() == contractId){
-			response.shares->push_back(CreateDocumentShareRepresentation(*sharePtr, m_documentShareManagerCompPtr.GetPtr(), tenantId));
+	const bool isUser = tenantType == imtbase::TT_USER;
+	if (isUser && direction == QStringLiteral("Incoming")){
+		response.totalCount = 0;
+		response.shares.Emplace();
+
+		return response;
+	}
+
+	imtauth::DocumentShareListRequest listRequest;
+	listRequest.tenantId = tenantId;
+	listRequest.isIncoming = direction == QStringLiteral("Incoming");
+	listRequest.contractId = arguments.input->contractId.value_or(QByteArray());
+	listRequest.text = arguments.input->text.value_or(QString());
+	listRequest.offset = qMax(0, arguments.input->offset.value_or(0));
+	listRequest.count = arguments.input->count.has_value() ? qMax(0, *arguments.input->count) : -1;
+
+	// The shares with the organizations the relationship ended with are revoked before they are shown
+	if (!isUser){
+		m_documentShareManagerCompPtr->RemoveUnrelatedShares(tenantId);
+	}
+
+	imtauth::DocumentShareListPage page;
+	if (!m_documentShareManagerCompPtr->ListShares(listRequest, page)){
+		errorMessage = QStringLiteral("The shares of the organization could not be read");
+		return response;
+	}
+
+	// The numbers and names of the contracts the organization shares under now, from its relationships: also where the
+	// contracts are kept by another server. A share under a contract that no longer lets it share shows its ID only.
+	QHash<QByteArray, imtauth::ContractTitle> contractTitles;
+	if (!page.shares.isEmpty()){
+		bool isRead = false;
+		for (const imtauth::RelatedTenantInfo& relatedTenant : m_documentShareManagerCompPtr->GetShareTargets(tenantId, &isRead, tenantType)){
+			for (const imtauth::ContractTitle& contractTitle : relatedTenant.sharingContracts){
+				contractTitles.insert(contractTitle.contractId, contractTitle);
+			}
 		}
+
+		// The documents of the users come to the organization under its contracts with people
+		if (!isUser && listRequest.isIncoming){
+			for (const imtauth::ContractTitle& contractTitle : m_documentShareManagerCompPtr->GetAudienceContractTitles(tenantId)){
+				contractTitles.insert(contractTitle.contractId, contractTitle);
+			}
+		}
+	}
+
+	response.totalCount = page.totalCount;
+	response.shares.Emplace();
+	for (const imtauth::IDocumentShareInfoSharedPtr& sharePtr : std::as_const(page.shares)){
+		sdl::V1_0::imtbase::CDocumentShare share = CreateDocumentShareRepresentation(*sharePtr, m_documentShareManagerCompPtr.GetPtr(), tenantId, tenantType);
+		const auto titleIter = contractTitles.constFind(sharePtr->GetContractId());
+		if (titleIter != contractTitles.constEnd()){
+			share.contractNumber = titleIter->number;
+			share.contractName = titleIter->name;
+		}
+
+		response.shares->push_back(share);
 	}
 
 	return response;
@@ -266,8 +307,12 @@ imtauth::DocumentShares CDocumentShareControllerComp::GetShares(const QByteArray
 
 bool CDocumentShareControllerComp::CheckShareSide(const imtgql::CGqlRequest& gqlRequest, const QByteArrayList& shareIds, ShareSide side, QString& errorMessage) const
 {
+	// The owner is an organization or a user giving documents of its personal space; only an organization receives them
 	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
-	const QByteArray tenantId = gqlContextPtr != nullptr ? gqlContextPtr->GetTenantId() : QByteArray();
+	imtbase::TenantType ownerTenantType = imtbase::TT_ORGANIZATION;
+	const QByteArray tenantId = side == SSI_OWNER
+				? GetShareOwnerId(gqlRequest, ownerTenantType)
+				: gqlContextPtr != nullptr ? gqlContextPtr->GetTenantId() : QByteArray();
 
 	if (tenantId.isEmpty() || shareIds.isEmpty()){
 		errorMessage = QStringLiteral("No document shares of an organization selected");

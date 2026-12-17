@@ -132,4 +132,40 @@ TestCase {
 		compare(requestCount("UpdateTenantFromRepresentation"), 1, "The change is sent once")
 		compare(controller.representationModel.m_name, "Typed")
 	}
+
+	// The organization is read without its members and invitations, which the members page reads a portion at a time
+	function test_theOrganizationIsReadWithoutItsMembers(){
+		let controller = createController()
+		GqlTestTransport.queueResponse("GetTenantRepresentation", storedRepresentation())
+
+		controller.updateRepresentationFromDocument()
+
+		tryVerify(function(){ return controller.representationModel.m_name === "Stored" }, 5000)
+		let request = GqlTestTransport.parseRequest(GqlTestTransport.requests()[0].body)
+		verify(request.parsed, "server-side parser rejected the request")
+		compare(request.commandId, "GetTenantRepresentation")
+		verify(request.fields.members === undefined, "No members are asked")
+		verify(request.fields.pendingInvitations === undefined, "No invitations are asked")
+		verify(request.fields.name === true)
+		verify(request.fields.ownerId === true)
+		verify(request.fields.currentUserOrganizationPermissions === true)
+		verify(request.fields.parentTenantPermissions === true)
+		compare(Object.keys(request.fields).length, controller.tenantFieldIds.length)
+	}
+
+	// A save of the organization carries no members, so the server leaves them as they are
+	function test_theSavedOrganizationCarriesNoMembers(){
+		let controller = createController()
+		GqlTestTransport.queueResponse("UpdateTenantFromRepresentation", JSON.stringify({"data": {"UpdateTenantFromRepresentation": {"status": "Success"}}}))
+
+		controller.updateDocumentFromRepresentation()
+
+		tryCompare(GqlTestTransport, "requestCount", 1, 5000)
+		let request = GqlTestTransport.parseLastRequest()
+		verify(request.parsed, "server-side parser rejected the request")
+		verify(request.params.input.tenant !== undefined)
+		compare(request.params.input.tenant.name, "Typed")
+		verify(request.params.input.tenant.members === undefined, "No members are sent")
+		verify(request.params.input.tenant.pendingInvitations === undefined, "No invitations are sent")
+	}
 }

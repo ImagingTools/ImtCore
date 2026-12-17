@@ -48,6 +48,8 @@
         <Element ComponentName="ContractController" X="450" Y="1350" Note=""/>
         <Element ComponentName="ContractCatalogController" X="750" Y="1350" Note=""/>
         <Element ComponentName="TenantDirectoryController" X="1050" Y="1350" Note=""/>
+        <Element ComponentName="UserConnectionController" X="1050" Y="1450" Note=""/>
+        <Element ComponentName="ContractProposalController" X="1300" Y="1450" Note=""/>
         <Element ComponentName="ContractNotificationPublisher" X="1300" Y="1350" Note=""/>
         <Element ComponentName="CrossTenantMessageNotificationPublisher" X="1300" Y="1250" Note=""/>
         <Element ComponentName="Demultiplexer" X="150" Y="1550" Note=""/>

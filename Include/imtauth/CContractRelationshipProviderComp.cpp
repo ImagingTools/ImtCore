@@ -69,6 +69,21 @@ QByteArrayList AppendSharingContract(QByteArrayList& contractIds, const QByteArr
 }
 
 
+/**
+	A contract with people of the organization that binds its list now, in the product.
+*/
+bool IsAudienceContractInForce(const IContractInfo& contract, const QByteArray& tenantId, const QByteArray& productId, const QDateTime& now)
+{
+	const int audienceIndex = FindAudienceParty(contract);
+
+	return audienceIndex >= 0
+				&& contract.GetProductId() == productId
+				&& contract.GetInitiatorTenantId() == tenantId
+				&& IsContractInForce(contract, now)
+				&& IsPartyBoundAt(contract, contract.GetParties()[audienceIndex], now);
+}
+
+
 } // anonymous namespace
 
 
@@ -210,6 +225,185 @@ RelatedTenantInfos CContractRelationshipProviderComp::GetRelatedTenants(const QB
 	}
 
 	return retVal;
+}
+
+
+AudienceSharingContracts CContractRelationshipProviderComp::GetAudienceSharingContracts(const QByteArray& tenantId, const QByteArray& productId, bool* isReadPtr) const
+{
+	AudienceSharingContracts retVal;
+	if (isReadPtr != nullptr){
+		*isReadPtr = false;
+	}
+
+	if (tenantId.isEmpty() || productId.isEmpty()){
+		return retVal;
+	}
+
+	// Without the lists nobody gives anything: an empty answer, not an error
+	if (!m_contractAudienceCompPtr.IsValid()){
+		if (isReadPtr != nullptr){
+			*isReadPtr = true;
+		}
+
+		return retVal;
+	}
+
+	bool isRead = false;
+	const ContractInfoList contracts = m_contractProviderCompPtr->GetContractsOfParty(tenantId, productId, &isRead);
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	QByteArrayList contractIds;
+	for (const IContractInfoSharedPtr& contractPtr : contracts){
+		if (!contractPtr.IsValid() || !IsAudienceContractInForce(*contractPtr, tenantId, productId, now)){
+			continue;
+		}
+
+		AudienceSharingContract item;
+		item.title.contractId = contractPtr->GetContractId();
+		item.title.number = contractPtr->GetNumber();
+		item.title.name = contractPtr->GetName();
+		item.isAcceptanceRequired = contractPtr->IsPersonalAcceptanceRequired();
+
+		QList<ContractShareDistribution> distributions;
+		isRead = AppendSharingDistributions(distributions, *contractPtr, tenantId, {item.title.contractId}) && isRead;
+		if (!distributions.isEmpty()){
+			item.distribution = distributions.first();
+		}
+
+		contractIds.append(item.title.contractId);
+		retVal.append(item);
+	}
+
+	QHash<QByteArray, qint64> revisions;
+	if (!contractIds.isEmpty()){
+		isRead = m_contractAudienceCompPtr->GetAudienceRevisions(contractIds, revisions) && isRead;
+	}
+
+	for (AudienceSharingContract& item : retVal){
+		item.audienceRevision = revisions.value(item.title.contractId);
+	}
+
+	if (isReadPtr != nullptr){
+		*isReadPtr = isRead;
+	}
+
+	return retVal;
+}
+
+
+RelatedTenantInfos CContractRelationshipProviderComp::GetPersonalShareTargets(
+			const QByteArray& userId,
+			const QByteArray& productId,
+			const QByteArray& contractId,
+			bool* isReadPtr) const
+{
+	RelatedTenantInfos retVal;
+	if (isReadPtr != nullptr){
+		*isReadPtr = false;
+	}
+
+	if (userId.isEmpty() || productId.isEmpty()){
+		return retVal;
+	}
+
+	if (!m_contractAudienceCompPtr.IsValid()){
+		if (isReadPtr != nullptr){
+			*isReadPtr = true;
+		}
+
+		return retVal;
+	}
+
+	// Only the contracts addressing the user, found by the index of its ID
+	UserAudienceEntries entries;
+	if (!m_contractAudienceCompPtr->GetUserAudiences(userId, entries)){
+		return retVal;
+	}
+
+	bool isRead = true;
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	QMap<QByteArray, RelatedTenantInfo> targets;
+	for (const UserAudienceEntry& entry : std::as_const(entries)){
+		if (!contractId.isEmpty() && entry.contractId != contractId){
+			continue;
+		}
+
+		IContractInfoUniquePtr contractPtr = m_contractProviderCompPtr->GetContract(entry.contractId);
+		if (!contractPtr.IsValid()){
+			isRead = false;
+
+			continue;
+		}
+
+		const QByteArray tenantId = contractPtr->GetInitiatorTenantId();
+		if (!IsAudienceContractInForce(*contractPtr, tenantId, productId, now)){
+			continue;
+		}
+
+		// Bound by the contract: accepted it, or need not answer and did not refuse
+		ContractMemberAnswer answer = CMA_PENDING;
+		if (!ReadMemberAnswer(*m_contractProviderCompPtr, entry.contractId, userId, answer)){
+			isRead = false;
+
+			continue;
+		}
+
+		const bool isAcceptanceRequired = entry.acceptanceRequired < 0 ? contractPtr->IsPersonalAcceptanceRequired() : entry.acceptanceRequired > 0;
+		if (answer == CMA_DECLINED || (isAcceptanceRequired && answer != CMA_ACCEPTED)){
+			continue;
+		}
+
+		RelatedTenantInfo& target = targets[tenantId];
+		target.tenantId = tenantId;
+		target.isEffective = true;
+		target.relatedContractIds.append(entry.contractId);
+		target.sharingContractIds.append(entry.contractId);
+		AppendContractTitle(target.sharingContracts, *contractPtr);
+	}
+
+	for (RelatedTenantInfo& target : targets){
+		if (m_tenantManagerCompPtr.IsValid()){
+			ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(target.tenantId);
+			if (tenantPtr.IsValid()){
+				target.tenantName = tenantPtr->GetTenantName();
+			}
+		}
+
+		retVal.append(target);
+	}
+
+	if (isReadPtr != nullptr){
+		*isReadPtr = isRead;
+	}
+
+	return retVal;
+}
+
+
+bool CContractRelationshipProviderComp::FilterBoundAudience(
+			const QByteArray& tenantId,
+			const QByteArray& productId,
+			const QByteArray& contractId,
+			const QByteArrayList& userIds,
+			QByteArrayList& boundUserIds) const
+{
+	// The result may be the list asked about
+	const QByteArrayList askedIds = userIds;
+	boundUserIds.clear();
+	if (tenantId.isEmpty() || productId.isEmpty() || contractId.isEmpty() || !m_contractAudienceCompPtr.IsValid()){
+		return false;
+	}
+
+	IContractInfoUniquePtr contractPtr = m_contractProviderCompPtr->GetContract(contractId);
+	if (!contractPtr.IsValid()){
+		return false;
+	}
+
+	// A contract of another organization or product, or no longer in force, binds nobody
+	if (!IsAudienceContractInForce(*contractPtr, tenantId, productId, QDateTime::currentDateTimeUtc())){
+		return true;
+	}
+
+	return m_contractAudienceCompPtr->FilterBoundAudience(contractId, contractPtr->IsPersonalAcceptanceRequired(), askedIds, boundUserIds);
 }
 
 

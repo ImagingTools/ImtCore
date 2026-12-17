@@ -22,3 +22,15 @@ CREATE TABLE IF NOT EXISTS "TenantContractParties" (
 );
 
 CREATE INDEX IF NOT EXISTS "IdxTenantContractPartiesTenantId" ON "TenantContractParties" ("TenantId");
+
+-- The permissions the contracts give: the rights of a user are found from its organizations and groups, not by reading every contract
+CREATE TABLE IF NOT EXISTS "TenantContractAllocations" (
+	"ContractId" TEXT NOT NULL,
+	"AllocationId" TEXT NOT NULL,
+	"ProductId" TEXT NOT NULL,
+	"GrantorTenantId" TEXT NOT NULL,
+	"GranteeTenantId" TEXT NOT NULL,
+	PRIMARY KEY ("ContractId", "AllocationId")
+);
+
+CREATE INDEX IF NOT EXISTS "IdxTenantContractAllocationsGrantee" ON "TenantContractAllocations" ("GranteeTenantId", "ProductId", "GrantorTenantId");

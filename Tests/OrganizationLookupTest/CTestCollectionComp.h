@@ -7,6 +7,7 @@
 #include <functional>
 
 // Qt includes
+#include <QtCore/QMap>
 #include <QtCore/QMutex>
 #include <QtCore/QSet>
 
@@ -165,14 +166,44 @@ public:
 	*/
 	void SetDistribution(const QByteArray& tenantId, const QByteArray& contractId, int distributionMode, const QByteArrayList& groupIds = QByteArrayList());
 	void SetReadable(bool isReadable);
+	/**
+		A contract with people of the tenant: in force, its users give the tenant their personal documents under it.
+	*/
+	void SetAudienceContract(const QByteArray& tenantId, const QByteArray& contractId, bool isInForce = true);
+	/**
+		Bind the user by the contract with people, or not (taken out of the list, refused): the revision of the list grows.
+	*/
+	void SetBoundUser(const QByteArray& contractId, const QByteArray& userId, bool isBound);
+	/// The questions about the users of the lists, as FilterBoundAudience got them
+	int GetBoundAudienceReadCount() const;
 	/// The relationships are answered, but the read is reported incomplete, e.g. part of their history is missing.
 	void SetPartialRead(bool isPartial);
 	int GetReadCount() const;
 
 	// reimplemented (imtauth::ITenantRelationshipProvider)
 	virtual imtauth::RelatedTenantInfos GetRelatedTenants(const QByteArray& tenantId, const QByteArray& productId, QString* tenantNamePtr = nullptr, bool* isReadPtr = nullptr) const override;
+	virtual imtauth::AudienceSharingContracts GetAudienceSharingContracts(const QByteArray& tenantId, const QByteArray& productId, bool* isReadPtr = nullptr) const override;
+	virtual imtauth::RelatedTenantInfos GetPersonalShareTargets(
+				const QByteArray& userId,
+				const QByteArray& productId,
+				const QByteArray& contractId = QByteArray(),
+				bool* isReadPtr = nullptr) const override;
+	virtual bool FilterBoundAudience(
+				const QByteArray& tenantId,
+				const QByteArray& productId,
+				const QByteArray& contractId,
+				const QByteArrayList& userIds,
+				QByteArrayList& boundUserIds) const override;
 
 private:
+	struct AudienceContract
+	{
+		QByteArray tenantId;
+		bool isInForce = true;
+		qint64 revision = 0;
+		QSet<QByteArray> boundUserIds;
+	};
+
 	struct Relationship
 	{
 		QByteArray tenantId;
@@ -184,6 +215,8 @@ private:
 
 	QList<Relationship> m_relationships;
 	QHash<QByteArray, imtauth::ContractShareDistribution> m_distributions;
+	QMap<QByteArray, AudienceContract> m_audienceContracts;
+	mutable int m_boundAudienceReadCount = 0;
 	bool m_isReadable = true;
 	bool m_isPartialRead = false;
 	mutable int m_readCount = 0;

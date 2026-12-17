@@ -162,7 +162,8 @@ Column {
 				id: partyChip
 
 				readonly property var party: stateBar.parties[index]
-				readonly property bool isGroupRecipient: party.kind === "Group" && party.state !== "Withdrawn" && party.state !== "Declined"
+				// A group, or the list of the users, receives the permissions: it signs nothing itself
+				readonly property bool isGroupRecipient: (party.kind === "Group" || party.kind === "Audience") && party.state !== "Withdrawn" && party.state !== "Declined"
 				readonly property color partyColor: partyChip.isGroupRecipient ? Style.neutralEmphasisColor : stateBar.__partyColor(partyChip.party.state)
 
 				width: chipText.width + 2 * Style.marginM + chipDot.width + Style.marginS
@@ -185,12 +186,13 @@ Column {
 
 				BaseText {
 					id: chipText
+					objectName: "ContractPartyChip_" + partyChip.party.tenantId
 					anchors.left: chipDot.right
 					anchors.leftMargin: Style.marginS
 					anchors.verticalCenter: parent.verticalCenter
 					text: (partyChip.party.tenantName || partyChip.party.tenantId)
 						+ (partyChip.party.tenantId === stateBar.ownTenantId ? " " + qsTr("(you)") : "")
-						+ ": " + (partyChip.isGroupRecipient ? qsTr("Recipient group") : ContractTexts.partyStateText(partyChip.party.state))
+						+ ": " + (partyChip.isGroupRecipient ? (partyChip.party.kind === "Audience" ? qsTr("Recipient list") : qsTr("Recipient group")) : ContractTexts.partyStateText(partyChip.party.state))
 					font.pixelSize: Style.fontSizeS
 					color: Style.textColor
 				}

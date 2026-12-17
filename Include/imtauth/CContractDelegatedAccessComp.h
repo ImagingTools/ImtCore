@@ -13,6 +13,7 @@
 
 // ImtCore includes
 #include <imtauth/ContractState.h>
+#include <imtauth/IContractAudience.h>
 #include <imtauth/IContractProvider.h>
 #include <imtauth/IDelegatedAccess.h>
 #include <imtauth/ITenantManager.h>
@@ -26,7 +27,8 @@ namespace imtauth
 
 /**
 	The delegated access of the users from the allocations in force of the contracts of their organizations,
-	given to the groups the users are in.
+	given to the groups the users are in, and from the contracts with people that address them: a user of such a list
+	need not be a member of the organization that made the contract.
 */
 class CContractDelegatedAccessComp:
 			public icomp::CComponentBase,
@@ -42,6 +44,7 @@ public:
 		I_ASSIGN(m_userCollectionCompPtr, "UserCollection", "Users: the groups they are in", true, "UserCollection");
 		I_ASSIGN(m_groupCollectionCompPtr, "GroupCollection", "Groups: their parent groups", true, "UserGroupCollection");
 		I_ASSIGN(m_tenantManagerCompPtr, "TenantManager", "Organizations: the permissions a grantor holds now", true, "TenantManager");
+		I_ASSIGN(m_contractAudienceCompPtr, "ContractAudience", "The users the contracts with people address; without it they give nothing to their lists", false, "ContractAudience");
 	I_END_COMPONENT;
 
 	// reimplemented (imtauth::IDelegatedAccess)
@@ -54,6 +57,16 @@ public:
 	virtual bool HasDelegatedAccess(const QByteArray& userId, const QByteArray& targetTenantId, const QByteArray& productId, bool* isReadPtr = nullptr) const override;
 
 private:
+	typedef std::function<void(const QByteArray& tenantId, const QByteArrayList& permissionIds)> AudienceVisitor;
+
+	/**
+		Visit what the contracts in force addressing the user give it, each within what its initiator holds now; a
+		contract that gives the user nothing is not visited. The answer of the user is read for each contract: a user may
+		refuse a contract that needed no acceptance.
+		\param tenantId An empty one visits the contracts of every organization.
+	*/
+	bool VisitAudiencePermissions(const QByteArray& userId, const QByteArray& tenantId, const QByteArray& productId, const AudienceVisitor& visitor) const;
+
 	/**
 		The organizations the user is an active member of, and its groups with their parents.
 	*/
@@ -90,6 +103,7 @@ private:
 	I_REF(imtbase::IObjectCollection, m_userCollectionCompPtr);
 	I_REF(imtbase::IObjectCollection, m_groupCollectionCompPtr);
 	I_REF(ITenantManager, m_tenantManagerCompPtr);
+	I_REF(IContractAudience, m_contractAudienceCompPtr);
 };
 
 

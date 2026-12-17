@@ -357,7 +357,14 @@ bool CUserDatabaseDelegateComp::CreateTableIfNeeded()
 		SendWarningMessage(0, warning);
 	}
 
-	return m_databaseEngineCompPtr->FinishTransaction();
+	if (!m_databaseEngineCompPtr->FinishTransaction()){
+		return false;
+	}
+
+	// The creator lookup of the organization filter reads the bindings table
+	EnsureTenantBindingTableExists();
+
+	return true;
 }
 
 
@@ -365,7 +372,7 @@ bool CUserDatabaseDelegateComp::CreateTableIfNeeded()
 
 QString CUserDatabaseDelegateComp::CreateTenantBindingFilterQuery(const QByteArray& tenantId, imtauth::TenantFilterMode filterMode) const
 {
-	// Users belong to no organization; in an organization its active members and its creator are visible
+	// Users belong to no organization; in an organization its active members, the creator of the organization and the users it created are visible
 	if (tenantId.isEmpty()){
 		return QString();
 	}
@@ -385,14 +392,47 @@ QString CUserDatabaseDelegateComp::CreateTenantBindingFilterQuery(const QByteArr
 				? QStringLiteral(R"(SELECT 1 FROM %1 tenants WHERE tenants."CreatorId" = %2 AND tenants."Id" = '%3')")
 				: QStringLiteral(R"(SELECT 1 FROM %1 tenants WHERE tenants."CreatorId"::text = %2 AND tenants."Id"::text = '%3')");
 
+	// The unique key (TenantId, EntityType, EntityId) of the bindings serves this lookup
+	const QString createdLookup = QStringLiteral(R"(SELECT 1 FROM %1 created WHERE created."EntityType" = '%2' AND created."EntityId" = %3 AND created."TenantId" = '%4')");
+
 	const QString encodedTenantId = SqlEncode(QString::fromUtf8(tenantId));
-	const QString query = membershipLookup.arg(membershipsTableName, GetDocumentIdTextExpression(), encodedTenantId)
+	QString query = membershipLookup.arg(membershipsTableName, GetDocumentIdTextExpression(), encodedTenantId)
 				+ QStringLiteral(" UNION ALL ")
 				+ creatorLookup.arg(tenantsTableName, GetDocumentIdTextExpression(), encodedTenantId);
+
+	const QByteArray creatorEntityType = GetCreatorBindingEntityType();
+	if (!creatorEntityType.isEmpty()){
+		query += QStringLiteral(" UNION ALL ")
+					+ createdLookup.arg(
+								CreateTenantBindingTableName(),
+								SqlEncode(QString::fromUtf8(creatorEntityType)),
+								GetDocumentIdTextExpression(),
+								encodedTenantId);
+	}
 
 	return filterMode == imtauth::TFM_EXCLUDE
 				? QStringLiteral("NOT EXISTS (%1)").arg(query)
 				: QStringLiteral("EXISTS (%1)").arg(query);
+}
+
+
+QByteArray CUserDatabaseDelegateComp::CreateTenantBindingInsertQuery(
+			const QByteArray& tenantId,
+			const QByteArray& entityId,
+			const imtbase::IOperationContext* operationContextPtr) const
+{
+	// Only an organization creates users; a user registering himself or created in a personal space has no creator
+	if (operationContextPtr == nullptr || operationContextPtr->GetTenantType() != imtbase::TT_ORGANIZATION){
+		return QByteArray();
+	}
+
+	return CreateTenantBindingInsertQueryOfType(GetCreatorBindingEntityType(), tenantId, entityId, operationContextPtr);
+}
+
+
+QByteArray CUserDatabaseDelegateComp::CreateTenantBindingDeleteQuery(const QByteArrayList& entityIds) const
+{
+	return CreateTenantBindingDeleteQueryOfType(GetCreatorBindingEntityType(), entityIds);
 }
 
 
@@ -423,6 +463,14 @@ QString CUserDatabaseDelegateComp::CreateJsonExtractSql(
 	}
 
 	return BaseClass::CreateJsonExtractSql(jsonName, key, metaType, tableAlias);
+}
+
+
+// private methods
+
+QByteArray CUserDatabaseDelegateComp::GetCreatorBindingEntityType() const
+{
+	return m_creatorBindingEntityTypeAttrPtr.IsValid() ? *m_creatorBindingEntityTypeAttrPtr : QByteArray();
 }
 
 

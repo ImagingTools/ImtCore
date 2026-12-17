@@ -9,10 +9,12 @@
 
 // ACF includes
 #include <idoc/CStandardDocumentMetaInfo.h>
+#include <iprm/ITextParam.h>
 #include <iprm/TParamsPtr.h>
 
 // ImtCore includes
 #include <imtbase/IComplexCollectionFilter.h>
+#include <imtbase/imtbase.h>
 #include <imtdb/imtdb.h>
 
 
@@ -241,6 +243,53 @@ idoc::MetaInfoPtr CDocumentShareDbDelegateComp::CreateObjectMetaInfo(const QByte
 bool CDocumentShareDbDelegateComp::SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const
 {
 	return SetCollectionItemMetaInfoFromRecord(record, metaInfo);
+}
+
+
+bool CDocumentShareDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
+{
+	static const QByteArrayList listParamIds = {
+		QByteArrayLiteral("ShareListTenantId"),
+		QByteArrayLiteral("ShareListDirection"),
+		QByteArrayLiteral("ShareListContractId"),
+		QByteArrayLiteral("ShareListText")};
+	for (const QByteArray& paramId : listParamIds){
+		if (imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, paramId)){
+			return false;
+		}
+	}
+
+	iprm::TParamsPtr<iprm::ITextParam> tenantParamPtr(&filterParams, "ShareListTenantId", false);
+	if (tenantParamPtr.IsValid()){
+		iprm::TParamsPtr<iprm::ITextParam> directionParamPtr(&filterParams, "ShareListDirection", false);
+		const QString direction = directionParamPtr.IsValid() ? directionParamPtr->GetText() : QString();
+		const bool isIncoming = direction == QStringLiteral("Incoming");
+		if (!isIncoming && direction != QStringLiteral("Outgoing")){
+			return false;
+		}
+
+		// No tenant has nothing, never the shares of all
+		const QString tenantId = tenantParamPtr->GetText();
+		conditions.append(tenantId.isEmpty()
+					? QStringLiteral("1 = 0")
+					: QStringLiteral(R"("%1" = %2)").arg(isIncoming ? QStringLiteral("TargetTenantId") : QStringLiteral("OwnerTenantId"), imtdb::SqlLiteral(tenantId)));
+
+		iprm::TParamsPtr<iprm::ITextParam> contractParamPtr(&filterParams, "ShareListContractId", false);
+		if (contractParamPtr.IsValid() && !contractParamPtr->GetText().isEmpty()){
+			conditions.append(QStringLiteral(R"("ContractId" = %1)").arg(imtdb::SqlLiteral(contractParamPtr->GetText())));
+		}
+
+		// The document, or the organization on the other side
+		iprm::TParamsPtr<iprm::ITextParam> textParamPtr(&filterParams, "ShareListText", false);
+		const QString text = textParamPtr.IsValid() ? textParamPtr->GetText().trimmed() : QString();
+		if (!text.isEmpty()){
+			conditions.append(QStringLiteral("(%1 OR %2)").arg(
+						imtdb::CreateContainsIgnoringCaseCondition(QStringLiteral(R"("EntityName")"), text),
+						imtdb::CreateContainsIgnoringCaseCondition(isIncoming ? QStringLiteral(R"("OwnerTenantName")") : QStringLiteral(R"("TargetTenantName")"), text)));
+		}
+	}
+
+	return BaseClass::CreateCustomFilterConditions(filterParams, conditions);
 }
 
 

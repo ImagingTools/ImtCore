@@ -131,7 +131,7 @@ ViewBase {
 				BaseText {
 					width: parent.width
 					wrapMode: Text.WordWrap
-					text: qsTr("Give the code to an organization you know: with it, it sends your organization a request to join the address book.")
+					text: qsTr("Give the code to an organization or a person you know: with it, they ask to connect to your organization. You accept or decline each request.")
 					font.pixelSize: Style.fontSizeS
 					color: Style.inactiveTextColor
 				}
@@ -181,7 +181,7 @@ ViewBase {
 						id: allowSwitch
 						name: qsTr("Connecting by code")
 						description: allowSwitch.checked
-									 ? qsTr("Organizations can send a request by this code")
+									 ? qsTr("Organizations and users can send a request by this code")
 									 : qsTr("Nobody can send a request by the code now")
 						readOnly: !connectionCodePage.__canManageConnections || !connectionCodePage.__ready
 						onCheckedChanged: {

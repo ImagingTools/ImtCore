@@ -92,9 +92,24 @@ QByteArrayList GetContractPartyTenantIds(const IContractInfo& contract);
 QByteArrayList GetContractPartyGroupIds(const IContractInfo& contract);
 
 /**
-	An internal contract: the initiator and groups of it.
+	A contract with people: the initiator, groups of it and the list of the users it addressed.
 */
 bool IsInternalContract(const IContractInfo& contract);
+
+/**
+	The ID of the party standing for the users a contract addresses: unique to the contract, never an organization.
+*/
+QByteArray GetAudiencePartyId(const QByteArray& contractId);
+
+/**
+	The party standing for the users the contract addresses, -1 when it has none.
+*/
+int FindAudienceParty(const IContractInfo& contract);
+
+/**
+	The parties of a contract with people that are no organization: its groups and the list of its users.
+*/
+QByteArrayList GetContractPeoplePartyIds(const IContractInfo& contract);
 
 /// The contract no longer needs or can receive a personal acceptance.
 bool ShouldWithdrawGroupContractOffers(const IContractInfo& contract, const QDateTime& now);
@@ -137,6 +152,17 @@ bool ReadMemberPermissions(
 			const QSet<QByteArray>& userGroupIds,
 			const QDateTime& now,
 			QByteArrayList& permissionIds);
+
+/**
+	The permissions a contract gives now a user it addresses, sorted.
+	\param isAcceptanceRequired The user must accept the contract: the requirement of the entry of the user, else of the contract.
+	\param answer A user who declined gets nothing, even when the contract needed no acceptance.
+*/
+QByteArrayList GetAudiencePermissions(
+			const IContractInfo& contract,
+			bool isAcceptanceRequired,
+			ContractMemberAnswer answer,
+			const QDateTime& now);
 
 /**
 	A file attached before the contract was concluded: a part of the terms the parties sign.

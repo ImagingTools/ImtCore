@@ -4,13 +4,14 @@ import Acf 1.0
 import com.imtcore.imtqml 1.0
 import imtgui 1.0
 import imtcontrols 1.0
+import imtguigql 1.0
 import imtauthgui 1.0
 
 /**
  * ProfileView
  *
  * Thin orchestrator for the user Profile. Composes a MultiPageView over the
- * profile pages (General / Access Tokens / Roles & Permissions)
+ * profile pages (General / Contracts / Organizations / Access Tokens / Roles & Permissions)
  * above an identity banner. It kicks off the initial profile
  * fetch and relays cross-cutting concerns (loading, errors, reload triggers) —
  * each page owns and reads its own slice of data directly from `apiClient`
@@ -32,6 +33,24 @@ ViewBase {
 	 */
 	property var apiClient: null
 
+	// The contracts of the user (ContractsApiClient); the view makes its own when none is given
+	property var contractsApiClient: null
+	// The organizations of the user (UserConnectionsApiClient); the view makes its own when none is given
+	property var connectionsApiClient: null
+	// The contracts the user proposes (ContractProposalsApiClient); the view makes its own when none is given
+	property var proposalsApiClient: null
+	// The page shown first, e.g. "Contracts"; the first page when empty
+	property string initialPageId: ""
+
+	// A dialog gets its parameters after its content is built: the page asked for later is shown then
+	onInitialPageIdChanged: container.__showInitialPage()
+
+	function __showInitialPage() {
+		var index = container.initialPageId !== "" ? multiPageView.getIndexById(container.initialPageId) : -1
+		if (index >= 0)
+			multiPageView.currentIndex = index
+	}
+
 	// Only used to paint the identity banner (avatar + name); each page
 	// independently subscribes to the same apiClient signal for its own data.
 	property var __headerProfile: null
@@ -50,7 +69,44 @@ ViewBase {
 	}
 
 	Component.onCompleted: {
+		if (!container.contractsApiClient)
+			container.contractsApiClient = gqlContractsApiClientComp.createObject(container)
+		if (!container.connectionsApiClient)
+			container.connectionsApiClient = gqlConnectionsApiClientComp.createObject(container)
+		if (!container.proposalsApiClient)
+			container.proposalsApiClient = gqlProposalsApiClientComp.createObject(container)
 		container.__ensureInitialLoad()
+		container.__readUnansweredCount()
+		container.__readPendingConnectionCount()
+	}
+
+	// The badge of the contracts: the count only, the list is read when the page is shown
+	function __readUnansweredCount() {
+		if (!container.contractsApiClient)
+			return
+		container.contractsApiClient.fetchMyContracts({"count": 0}, function(data, errorText) {
+			if (container && data)
+				container.setUnansweredCount(data.unansweredCount)
+		})
+	}
+
+	function setUnansweredCount(count) {
+		multiPageView.setPageBadge("Contracts", count > 0 ? String(count) : "")
+	}
+
+	// The badge of the organizations: the invitations waiting for the answer of the user, the count only;
+	// the requests the user sent wait for the organizations
+	function __readPendingConnectionCount() {
+		if (!container.connectionsApiClient)
+			return
+		container.connectionsApiClient.fetchMyConnectionRequests({"count": 0, "toAnswerOnly": true}, function(data, errorText) {
+			if (container && data)
+				container.setPendingConnectionCount(data.totalCount)
+		})
+	}
+
+	function setPendingConnectionCount(count) {
+		multiPageView.setPageBadge("Organizations", count > 0 ? String(count) : "")
 	}
 
 	// apiClient is injected via a property binding (UserPanel -> Dialog.contentComp
@@ -211,6 +267,7 @@ ViewBase {
 
 	MultiPageView {
 		id: multiPageView
+		objectName: "profilePages"
 		anchors.top: bannerSeparator.bottom
 		anchors.left: parent.left
 		anchors.right: parent.right
@@ -219,10 +276,14 @@ ViewBase {
 
 		Component.onCompleted: {
 			multiPageView.addPage("General", qsTr("General"), generalPageComp, "Icons/Settings")
+			multiPageView.addPage("Contracts", qsTr("Contracts"), contractsPageComp, "Icons/Assignment")
+			multiPageView.addPage("Organizations", qsTr("Organizations"), connectionsPageComp, "Icons/Organization")
+			multiPageView.addPage("Proposals", qsTr("Proposals"), proposalsPageComp, "Icons/Edit")
 			multiPageView.addPage("AccessTokens", qsTr("Access Tokens"), tokensPageComp, "Icons/Key")
 			multiPageView.addPage("Access", qsTr("Roles & Permissions"), accessPageComp, "Icons/Role")
 			container.__addLinkedAccountsPage()
 			multiPageView.currentIndex = 0
+			container.__showInitialPage()
 
 			AuthorizationController.loadExternalLoginProviders()
 		}
@@ -257,6 +318,46 @@ ViewBase {
 		ProfileGeneralPage {
 			apiClient: container.apiClient
 		}
+	}
+
+	Component {
+		id: contractsPageComp
+		ProfileContractsPage {
+			id: profileContractsPage
+			apiClient: container.contractsApiClient
+			onUnansweredCountRead: container.setUnansweredCount(count)
+		}
+	}
+
+	Component {
+		id: gqlContractsApiClientComp
+		GqlBasedContractsApiClient {}
+	}
+
+	Component {
+		id: connectionsPageComp
+		ProfileConnectionsPage {
+			apiClient: container.connectionsApiClient
+			proposalsApiClient: container.proposalsApiClient
+			onPendingCountRead: container.__readPendingConnectionCount()
+		}
+	}
+
+	Component {
+		id: proposalsPageComp
+		ProfileContractProposalsPage {
+			apiClient: container.proposalsApiClient
+		}
+	}
+
+	Component {
+		id: gqlProposalsApiClientComp
+		GqlBasedContractProposalsApiClient {}
+	}
+
+	Component {
+		id: gqlConnectionsApiClientComp
+		GqlBasedUserConnectionsApiClient {}
 	}
 
 	Component {

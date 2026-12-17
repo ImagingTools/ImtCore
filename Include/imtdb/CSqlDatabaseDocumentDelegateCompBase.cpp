@@ -1355,7 +1355,21 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateTenantBindingInsertQuery(
 			const imtbase::IOperationContext* operationContextPtr) const
 {
 	bool useTenantBindings = m_useTenantEntityBindingsAttrPtr.IsValid() ? *m_useTenantEntityBindingsAttrPtr : true;
-	if (!useTenantBindings || tenantId.isEmpty() || entityId.isEmpty()){
+	if (!useTenantBindings){
+		return QByteArray();
+	}
+
+	return CreateTenantBindingInsertQueryOfType(GetTableName(), tenantId, entityId, operationContextPtr);
+}
+
+
+QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateTenantBindingInsertQueryOfType(
+			const QByteArray& entityType,
+			const QByteArray& tenantId,
+			const QByteArray& entityId,
+			const imtbase::IOperationContext* operationContextPtr) const
+{
+	if (entityType.isEmpty() || tenantId.isEmpty() || entityId.isEmpty()){
 		return QByteArray();
 	}
 
@@ -1382,7 +1396,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateTenantBindingInsertQuery(
 									/*3*/ QUuid::createUuid().toString(QUuid::WithoutBraces),
 									/*4*/ SqlEncode(tenantId),
 									/*5*/ QString::number(static_cast<int>(tenantType)),
-									/*6*/ SqlEncode(GetTableName()),
+									/*6*/ SqlEncode(QString::fromUtf8(entityType)),
 									/*7*/ SqlEncode(entityId),
 									/*8*/ QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs),
 									/*9*/ ownerId.isEmpty() ? QStringLiteral("NULL") : QStringLiteral("'%1'").arg(SqlEncode(ownerId)),
@@ -1398,14 +1412,24 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateTenantBindingInsertQuery(
 QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateTenantBindingDeleteQuery(const QByteArrayList& entityIds) const
 {
 	bool useTenantBindings = m_useTenantEntityBindingsAttrPtr.IsValid() ? *m_useTenantEntityBindingsAttrPtr : true;
-	if (!useTenantBindings || entityIds.isEmpty()){
+	if (!useTenantBindings){
+		return QByteArray();
+	}
+
+	return CreateTenantBindingDeleteQueryOfType(GetTableName(), entityIds);
+}
+
+
+QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateTenantBindingDeleteQueryOfType(const QByteArray& entityType, const QByteArrayList& entityIds) const
+{
+	if (entityType.isEmpty() || entityIds.isEmpty()){
 		return QByteArray();
 	}
 
 	const QString query = QStringLiteral(R"(DELETE FROM %1 WHERE "EntityType" = '%2' AND "EntityId" IN (%3);)")
 			.arg(
 					CreateTenantBindingTableName(),
-					SqlEncode(GetTableName()),
+					SqlEncode(QString::fromUtf8(entityType)),
 					SqlValueList(entityIds));
 
 	return query.toUtf8();
@@ -1459,14 +1483,17 @@ QString CSqlDatabaseDocumentDelegateCompBase::CreateTenantFilterQuery(const imta
 		accessibleFilterQuery = QStringLiteral("(%1) OR NOT EXISTS (%2)").arg(ownFilterQuery, foreignBindingsLookup);
 	}
 
-	// A user shares no documents and receives none
+	// A user receives no documents; it gives the ones of its personal space under contracts with people
 	if (tenantType == imtbase::TT_USER){
 		switch (sharingScope){
 		case imtauth::SS_ACCESSIBLE:
 			return accessibleFilterQuery;
 		case imtauth::SS_INCOMING:
-		case imtauth::SS_OUTGOING:
 			return QStringLiteral("1 = 0");
+		case imtauth::SS_OUTGOING:
+			return EnsureDocumentShareTableExists()
+						? QStringLiteral("(%1) AND (%2)").arg(ownFilterQuery, CreateOutgoingShareFilterQuery(tenantId))
+						: QStringLiteral("1 = 0");
 		case imtauth::SS_OWN:
 		case imtauth::SS_ALL:
 			break;
@@ -1522,15 +1549,20 @@ QString CSqlDatabaseDocumentDelegateCompBase::CreateIncomingShareConditions(cons
 				+ QStringLiteral(R"( AND documentShares."AccessLevel" >= )") + QString::number(tenantFilter.GetMinimumAccessLevel())
 				+ QStringLiteral(R"( AND (documentShares."ValidUntil" IS NULL OR documentShares."ValidUntil" > )") + currentTime + ')';
 
-	// A share works while its owner holds the document: one left by a move gives no access
+	// A share works while its owner holds the document: one left by a move gives no access.
+	// The owner is an organization, or a user giving a document of its personal space under a contract with people
 	const bool useTenantBindings = m_useTenantEntityBindingsAttrPtr.IsValid() ? *m_useTenantEntityBindingsAttrPtr : true;
-	if (useTenantBindings){
-		retVal += QStringLiteral(R"( AND EXISTS (SELECT 1 FROM %1 shareOwnerBindings WHERE shareOwnerBindings."EntityType" = '%2' AND shareOwnerBindings."EntityId" = documentShares."EntityId" AND shareOwnerBindings."TenantId" = documentShares."OwnerTenantId" AND shareOwnerBindings."TenantType" = %3))")
+	auto ownerBinding = [this](imtbase::TenantType tenantType){
+		return QStringLiteral(R"(EXISTS (SELECT 1 FROM %1 shareOwnerBindings WHERE shareOwnerBindings."EntityType" = '%2' AND shareOwnerBindings."EntityId" = documentShares."EntityId" AND shareOwnerBindings."TenantId" = documentShares."OwnerTenantId" AND shareOwnerBindings."TenantType" = %3))")
 					.arg(
 								CreateTenantBindingTableName(),
 								SqlEncode(GetTableName()),
-								QString::number(static_cast<int>(imtbase::TT_ORGANIZATION)));
-	}
+								QString::number(static_cast<int>(tenantType)));
+	};
+
+	const QString organizationOwned = useTenantBindings ? ownerBinding(imtbase::TT_ORGANIZATION) : QString();
+	const QString userOwned = useTenantBindings ? ownerBinding(imtbase::TT_USER) : QString();
+	const QString userOwnerKey = QStringLiteral("'") + SqlEncode(imtauth::s_userShareOwner) + QStringLiteral(R"(/' || documentShares."ContractId")");
 
 	// Who of the organization sees a received document is its own decision: every member, some groups, or the distributors only
 	if (tenantFilter.IsGroupRestrictionEnabled()){
@@ -1559,6 +1591,12 @@ QString CSqlDatabaseDocumentDelegateCompBase::CreateIncomingShareConditions(cons
 		if (!defaultKeys.isEmpty()){
 			distributionConditions << QStringLiteral(R"((documentShares."DistributionMode" = %1 AND documentShares."OwnerTenantId" || '/' || documentShares."ContractId" IN (%2)))")
 						.arg(QString::number(imtauth::IDocumentShareInfo::DDM_CONTRACT_DEFAULT), defaultKeys.join(QStringLiteral(", ")));
+
+			// The documents of the users follow the decision for their contract with people, whoever gave them
+			if (useTenantBindings){
+				distributionConditions << QStringLiteral(R"((documentShares."DistributionMode" = %1 AND %2 IN (%3)))")
+							.arg(QString::number(imtauth::IDocumentShareInfo::DDM_CONTRACT_DEFAULT), userOwnerKey, defaultKeys.join(QStringLiteral(", ")));
+			}
 		}
 
 		retVal += QStringLiteral(" AND (") + distributionConditions.join(QStringLiteral(" OR ")) + ')';
@@ -1571,11 +1609,26 @@ QString CSqlDatabaseDocumentDelegateCompBase::CreateIncomingShareConditions(cons
 			shareKeys << '\'' + SqlEncode(shareKey) + '\'';
 		}
 
-		retVal += shareKeys.isEmpty()
-					? QStringLiteral(" AND 1 = 0")
-					: QStringLiteral(R"( AND documentShares."OwnerTenantId" || '/' || documentShares."ContractId" IN ()") + shareKeys.join(QStringLiteral(", ")) + ')';
+		if (shareKeys.isEmpty()){
+			retVal += QStringLiteral(" AND 1 = 0");
+		}
+		else{
+			const QString keyList = shareKeys.join(QStringLiteral(", "));
+			const QString organizationShare = QStringLiteral(R"(documentShares."OwnerTenantId" || '/' || documentShares."ContractId" IN ()") + keyList + ')';
+			retVal += useTenantBindings
+						? QStringLiteral(" AND ((%1 AND %2) OR (%3 AND %4 IN (%5)))").arg(organizationOwned, organizationShare, userOwned, userOwnerKey, keyList)
+						: QStringLiteral(" AND ") + organizationShare;
+		}
+
+		return retVal;
 	}
-	else if (tenantFilter.IsShareOwnerRestrictionEnabled()){
+
+	// Without the keys only the documents of organizations: a personal document is never shared without its contract
+	if (useTenantBindings){
+		retVal += QStringLiteral(" AND ") + organizationOwned;
+	}
+
+	if (tenantFilter.IsShareOwnerRestrictionEnabled()){
 		QStringList ownerIds;
 		for (const QByteArray& ownerTenantId : tenantFilter.GetShareOwnerTenantIds()){
 			ownerIds << '\'' + SqlEncode(ownerTenantId) + '\'';

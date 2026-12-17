@@ -40,6 +40,11 @@
         <file alias="imtauthgui/GqlBasedProfileApiClient.qml">GqlBasedProfileApiClient.qml</file>
         <file alias="imtauthgui/ProfileGeneralPage.qml">ProfileGeneralPage.qml</file>
         <file alias="imtauthgui/ProfileTokensPage.qml">ProfileTokensPage.qml</file>
+        <file alias="imtauthgui/ProfileContractsPage.qml">ProfileContractsPage.qml</file>
+        <file alias="imtauthgui/ProfileConnectionsPage.qml">ProfileConnectionsPage.qml</file>
+        <file alias="imtauthgui/TenantUserConnectionsPage.qml">TenantUserConnectionsPage.qml</file>
+        <file alias="imtauthgui/ProfileContractProposalsPage.qml">ProfileContractProposalsPage.qml</file>
+        <file alias="imtauthgui/TenantContractProposalsPage.qml">TenantContractProposalsPage.qml</file>
         <file alias="imtauthgui/ProfileAccessPage.qml">ProfileAccessPage.qml</file>
         <file alias="imtauthgui/PermissionDetailsPanel.qml">PermissionDetailsPanel.qml</file>
         <file alias="imtauthgui/PermissionDetailsRow.qml">PermissionDetailsRow.qml</file>
@@ -56,7 +61,7 @@
         <file alias="imtauthgui/PasswordRecoveryDialog.qml">PasswordRecoveryDialog.qml</file>
 	<file alias="imtauthgui/UserSettingsController.qml">UserSettingsController.qml</file>
 	<file alias="imtauthgui/UserActionCollectionView.qml">UserActionCollectionView.qml</file>
-	<file alias="imtauthgui/TenantCollectionView.qml">TenantCollectionView.qml</file>
+	<file alias="imtauthgui/OrganizationEditorDialog.qml">OrganizationEditorDialog.qml</file>
 	<file alias="imtauthgui/TenantEditor.qml">TenantEditor.qml</file>
 	<file alias="imtauthgui/TenantRepresentationController.qml">TenantRepresentationController.qml</file>
 	<file alias="imtauthgui/TenantPropertiesRepresentationController.qml">TenantPropertiesRepresentationController.qml</file>
@@ -71,6 +76,12 @@
 	<file alias="imtauthgui/TenantGroupsPage.qml">TenantGroupsPage.qml</file>
 	<file alias="imtauthgui/TenantPermissionsPage.qml">TenantPermissionsPage.qml</file>
 	<file alias="imtauthgui/TenantContractsPage.qml">TenantContractsPage.qml</file>
+	<file alias="imtauthgui/ContractListDataProvider.qml">ContractListDataProvider.qml</file>
+	<file alias="imtauthgui/TenantCounterpartiesPage.qml">TenantCounterpartiesPage.qml</file>
+	<file alias="imtauthgui/CounterpartyListDataProvider.qml">CounterpartyListDataProvider.qml</file>
+	<file alias="imtauthgui/AddressBookDataProvider.qml">AddressBookDataProvider.qml</file>
+	<file alias="imtauthgui/ContractPartyCandidateDataProvider.qml">ContractPartyCandidateDataProvider.qml</file>
+	<file alias="imtauthgui/OrganizationMemberDataProvider.qml">OrganizationMemberDataProvider.qml</file>
 	<file alias="imtauthgui/TenantConnectionCodePage.qml">TenantConnectionCodePage.qml</file>
 	<file alias="imtauthgui/TenantPartnersPage.qml">TenantPartnersPage.qml</file>
 	<file alias="imtauthgui/PartnerInviteDialog.qml">PartnerInviteDialog.qml</file>
@@ -80,6 +91,8 @@
 	<file alias="imtauthgui/ContractView.qml">ContractView.qml</file>
 	<file alias="imtauthgui/ContractStateBar.qml">ContractStateBar.qml</file>
 	<file alias="imtauthgui/ContractsApiClient.qml">ContractsApiClient.qml</file>
+	<file alias="imtauthgui/UserConnectionsApiClient.qml">UserConnectionsApiClient.qml</file>
+	<file alias="imtauthgui/ContractProposalsApiClient.qml">ContractProposalsApiClient.qml</file>
 	<file alias="imtauthgui/ContractTexts.qml">ContractTexts.qml</file>
 	<file alias="imtauthgui/ContractPartyDialog.qml">ContractPartyDialog.qml</file>
 	<file alias="imtauthgui/ContractReasonDialog.qml">ContractReasonDialog.qml</file>
@@ -90,7 +103,6 @@
 	<file alias="imtauthgui/ContractReferenceDialog.qml">ContractReferenceDialog.qml</file>
 	<file alias="imtauthgui/MessageView.qml">MessageView.qml</file>
 	<file alias="imtauthgui/StatusBadge.qml">StatusBadge.qml</file>
-	<file alias="imtauthgui/TenantCollectionListView.qml">TenantCollectionListView.qml</file>
 	<file alias="imtauthgui/ChoiceModel.qml">ChoiceModel.qml</file>
 	<file alias="imtauthgui/ContractTermsPage.qml">ContractTermsPage.qml</file>
 	<file alias="imtauthgui/ContractPeriodPage.qml">ContractPeriodPage.qml</file>
@@ -103,6 +115,8 @@
 	<file alias="imtauthgui/ContractDocumentsPage.qml">ContractDocumentsPage.qml</file>
 	<file alias="imtauthgui/ContractJournalPage.qml">ContractJournalPage.qml</file>
 	<file alias="imtauthgui/ContractMembersPage.qml">ContractMembersPage.qml</file>
+	<file alias="imtauthgui/ContractAudiencePage.qml">ContractAudiencePage.qml</file>
+	<file alias="imtauthgui/ContractAudienceCandidateDataProvider.qml">ContractAudienceCandidateDataProvider.qml</file>
 	<file alias="imtauthgui/TenantPartyRolesPage.qml">TenantPartyRolesPage.qml</file>
 	<file alias="imtauthgui/PartyRoleView.qml">PartyRoleView.qml</file>
 	<file alias="imtauthgui/TenantContractTypesPage.qml">TenantContractTypesPage.qml</file>

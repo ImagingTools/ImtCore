@@ -39,9 +39,29 @@ Item {
 	property bool settingsButtonVisible: false;
 	signal settingsClicked();
 
-	// Concrete transport injected into the Profile dialog (mirrors how
-	// TenantCollectionView owns tenantManagementApiClient for the TenantEditor).
+	// Concrete transport injected into the Profile dialog; the organization editor dialog makes its own
 	property GqlBasedProfileApiClient profileApiClient: GqlBasedProfileApiClient {}
+
+	TenantRelationRules {
+		id: relationRules
+	}
+
+	// The links of the notifications open the editor of the organization on the page they name:
+	// "Tenants/Contracts", "Tenants/Contract/<id>", "Tenants/Role/<id>" in the current organization,
+	// "Tenants/Contract/<organization>/<id>" and "Tenants/Tenant/<organization>" in any of the user's, switching to it first
+	NavigableItem {
+		paths: ["Tenants"]
+		forwardRest: false
+
+		onActivated: {
+			userPanel.openOrganizationPath(restPath)
+		}
+	}
+
+	// The page to open once the switch to its organization is done: {tenantId, section, objectId}
+	property var __pathAfterSwitch: null
+	// The organization created by the user: the switch to it is told when it is done
+	property string __createdTenantName: ""
 
 	Component.onCompleted: {
 		Events.subscribeEvent("SetUserPanelEnabled", userPanel.setUserPanelEnabled);
@@ -66,6 +86,20 @@ Item {
 
 		function onTenantSelected(tenantId){
 			userPanel.__loadOrganizations();
+
+			if (userPanel.__createdTenantName !== "" && tenantId !== "")
+				PopupManager.addInfoMessage(qsTr("You are now working in the organization \"%1\".").arg(userPanel.__createdTenantName), true);
+			userPanel.__createdTenantName = "";
+
+			var pending = userPanel.__pathAfterSwitch;
+			userPanel.__pathAfterSwitch = null;
+			if (pending && pending.tenantId === tenantId)
+				userPanel.__openOrganizationSection(pending.section, pending.objectId);
+		}
+
+		function onTenantSelectionFailed(message){
+			userPanel.__pathAfterSwitch = null;
+			userPanel.__createdTenantName = "";
 		}
 
 		function onTenantInvitationAccepted(tenantId, membershipId){
@@ -114,7 +148,8 @@ Item {
 			// The session can end while the read waits
 			if (!AuthorizationController.tenantsEnabled || !AuthorizationController.userTokenProvider.userId)
 				return
-			organizationsRequest.send(userPanel.organizationsInput)
+			userPanel.__organizationsSearchOnly = false
+			userPanel.__sendOrganizationsRequest()
 			// The invitations follow the organizations: a membership change can answer or bring one
 			AuthorizationController.refreshPendingInvitations()
 		}
@@ -134,7 +169,12 @@ Item {
 			return;
 		}
 
-		userPanel.organizationFilter = "";
+		// The menu opens on the first organizations, not on the last search
+		if (userPanel.organizationFilter !== "" || userPanel.__requestedOrganizationFilter !== ""){
+			userPanel.organizationFilter = "";
+			userPanel.__organizationsSearchOnly = false;
+			userPanel.__sendOrganizationsRequest();
+		}
 		contextMenuModel.fillModel();
 		// A missed notification must not hide an invitation: the open menu takes the answer at once
 		AuthorizationController.refreshPendingInvitations();
@@ -157,29 +197,151 @@ Item {
 	}
 
 	// A page the user has no permission for is not in the rail: a command to it would do nothing
-	function __hasPage(pageId){
-		if (!userPanel.menuPanelRef || !userPanel.menuPanelRef.model)
-			return true
-		var pages = userPanel.menuPanelRef.model
-		for (var i = 0; i < pages.getItemsCount(); i++){
-			if (pages.getData("id", i) === pageId)
-				return true
+	// --- The editor of the current organization ---
+
+	// The relation of the user to the current organization (TenantRelationRules); empty while the list is not read
+	// and for the superuser
+	function currentRelationScope(){
+		var current = userPanel.__currentOrganization;
+		if (current && current.id === (AuthorizationController.currentTenantId || ""))
+			return current.scope;
+		return "";
+	}
+
+	// The organization is edited from inside it; a delegated member works in it but does not edit it, the server checks the rest
+	function canEditCurrentOrganization(){
+		return AuthorizationController.tenantsEnabled && (AuthorizationController.currentTenantId || "") !== ""
+			&& userPanel.currentRelationScope() !== "Delegated";
+	}
+
+	function canCreateOrganization(){
+		return AuthorizationController.tenantsEnabled && PermissionsController.checkPermission("/OrganizationManagement/Add");
+	}
+
+	// section: "", "Contracts", "Contract" or "Role"; objectId: the contract or the role
+	// The profile of the user, on the page with the ID, e.g. "Contracts"; on its first page when empty
+	function openProfile(pageId){
+		ModalDialogManager.openDialog(profileViewComp, {"initialPageId": pageId});
+	}
+
+	function openOrganizationEditor(section, objectId){
+		if (!userPanel.canEditCurrentOrganization())
+			return;
+		ModalDialogManager.openDialog(organizationEditorDialogComp, {
+			"tenantId": AuthorizationController.currentTenantId,
+			"tenantName": AuthorizationController.currentTenantName,
+			"relationScope": userPanel.currentRelationScope(),
+			"openContractsPage": section === "Contracts",
+			"contractToOpenId": section === "Contract" ? objectId : "",
+			"roleToOpenId": section === "Role" ? objectId : ""
+		});
+	}
+
+	function createOrganization(){
+		if (!userPanel.canCreateOrganization())
+			return;
+		ModalDialogManager.openDialog(organizationEditorDialogComp, {"tenantId": ""});
+	}
+
+	// restPath: the path after "Tenants" (see the NavigableItem above)
+	function openOrganizationPath(restPath){
+		var section = restPath.length > 0 ? String(restPath[0]) : "";
+		var tenantId = AuthorizationController.currentTenantId || "";
+		var objectId = restPath.length > 1 ? String(restPath[restPath.length - 1]) : "";
+
+		var otherTenantId = "";
+		if (section === "Tenant" && restPath.length === 2)
+			otherTenantId = objectId;
+		if (restPath.length === 3)
+			otherTenantId = String(restPath[1]);
+		if (restPath.length > 3 || (section === "Tenant" && restPath.length !== 2))
+			return;
+
+		if (otherTenantId !== "" && otherTenantId !== tenantId){
+			userPanel.__pathAfterSwitch = {"tenantId": otherTenantId, "section": section, "objectId": objectId};
+			userPanel.switchOrganization(otherTenantId);
+			return;
 		}
-		return false
+
+		userPanel.__openOrganizationSection(section, objectId);
+	}
+
+	function __openOrganizationSection(section, objectId){
+		if (section === "Tenant")
+			userPanel.openOrganizationEditor("", "");
+		else
+			userPanel.openOrganizationEditor(section, objectId);
+	}
+
+	// A new organization is worked in at once; an inactive one waits for its activation
+	function __organizationCreated(tenantId, tenantName, isActive){
+		if (!isActive){
+			PopupManager.addInfoMessage(qsTr("The organization \"%1\" was created inactive. Activate it to work in it.").arg(tenantName), true);
+			return;
+		}
+		userPanel.__createdTenantName = tenantName;
+		userPanel.switchOrganization(tenantId);
+	}
+
+	// The user left or removed the current organization: they work in the personal space
+	function __organizationLeft(tenantId){
+		AuthorizationController.notifyOrganizationsChanged();
+		if (tenantId === AuthorizationController.currentTenantId)
+			AuthorizationController.selectTenant("");
+	}
+
+	Component {
+		id: organizationEditorDialogComp
+
+		OrganizationEditorDialog {
+			permissionPath: userPanel.permissionPath
+
+			onOrganizationCreated: {
+				userPanel.__organizationCreated(tenantId, tenantName, isActive);
+			}
+
+			onOrganizationLeft: {
+				userPanel.__organizationLeft(tenantId);
+			}
+		}
 	}
 
 	// --- Organizations list for context menu ---
+	// A page of the organizations of the user, the current one first; the server finds the others by name
 	property var __organizationsList: []
+	property int __organizationsTotalCount: 0
+	// The current organization as the server last listed it: its relation decides what the menu offers
+	property var __currentOrganization: null
 
 	// Only the organizations scroll in the menu; a longer list comes with a filter
 	readonly property int organizationsShownCount: 8
-	readonly property bool __hasOrganizationFilter: userPanel.__organizationsList.length > userPanel.organizationsShownCount
+	// The most organizations read at once; the others are found by the filter
+	property int organizationsPageSize: 50
+	readonly property bool __hasOrganizationFilter: userPanel.organizationFilter !== ""
+		|| userPanel.__organizationsTotalCount > userPanel.organizationsShownCount
 	property string organizationFilter: ""
+	property string __requestedOrganizationFilter: ""
+	// The answer to a search refills only the organizations, the menu around them stays
+	property bool __organizationsSearchOnly: false
 
-	// The organizations of the menu whose name contains the filter
+	function __sendOrganizationsRequest(){
+		userPanel.__requestedOrganizationFilter = userPanel.organizationFilter
+		organizationsRequest.send(userPanel.organizationsInput)
+	}
+
+	// The filter asks the server: the panel holds only a page of the organizations
+	function searchOrganizations(text){
+		if (userPanel.organizationFilter === text)
+			return
+		userPanel.organizationFilter = text
+		if (!AuthorizationController.tenantsEnabled || !AuthorizationController.userTokenProvider.userId)
+			return
+		userPanel.__organizationsSearchOnly = true
+		userPanel.__sendOrganizationsRequest()
+	}
+
 	function fillOrganizationsModel(){
 		var currentTenantId = AuthorizationController.currentTenantId || "";
-		var filter = userPanel.organizationFilter.toLowerCase();
 
 		organizationsModel.clear();
 
@@ -189,9 +351,6 @@ Item {
 				continue;
 
 			var name = String(orgData.name || "");
-			if (filter !== "" && name.toLowerCase().indexOf(filter) < 0)
-				continue;
-
 			var isCurrent = orgData.id === currentTenantId;
 
 			organizationsModel.append({
@@ -237,8 +396,12 @@ Item {
 		sdlObjectComp: Component {
 			GetUserOrganizationsPayload {
 				onFinished: {
+					// A newer search is on its way
+					if (userPanel.__requestedOrganizationFilter !== userPanel.organizationFilter)
+						return
 					var orgs = m_organizations
 					var list = []
+					var current = null
 					if (orgs) {
 						for (var i = 0; i < orgs.count; i++) {
 							var org = orgs.get(i).item
@@ -251,21 +414,34 @@ Item {
 									id: org.m_id || "",
 									name: org.m_name || org.m_id || "",
 									role: userPanel.__roleText(String(org.m_role || ""), isDelegated),
+									scope: isDelegated ? "Delegated" : String(org.m_role || ""),
 									isDelegated: isDelegated
 								})
+								if (String(org.m_id) === AuthorizationController.currentTenantId)
+									current = list[list.length - 1]
 							}
 						}
 					}
 					userPanel.__organizationsList = list
-					contextMenuModel.fillModel()
+					userPanel.__organizationsTotalCount = m_totalCount > 0 ? m_totalCount : list.length
+					// Without a search the current organization is always in the first page: missing, the user is not in it
+					if (current !== null || userPanel.__requestedOrganizationFilter === "")
+						userPanel.__currentOrganization = current
+					if (userPanel.__organizationsSearchOnly)
+						userPanel.fillOrganizationsModel()
+					else
+						contextMenuModel.fillModel()
 				}
 			}
 		}
 	}
 
-	property GetProfileInput organizationsInput: GetProfileInput {
+	property GetUserOrganizationsInput organizationsInput: GetUserOrganizationsInput {
 		m_id: AuthorizationController.userTokenProvider.userId
 		m_productId: AuthorizationController.productId
+		m_text: userPanel.organizationFilter
+		m_currentTenantId: AuthorizationController.currentTenantId
+		m_count: userPanel.organizationsPageSize
 	}
 
 	// Same geometry as a navigation row: the marker spans the rail, the avatar sits
@@ -498,16 +674,18 @@ Item {
 				if (userPanel.__organizationsList.length > 0)
 					contextMenuModel.appendRow("organizations", "", "", "", false, false, false, "");
 
-				if (userPanel.__hasPage("Tenants")) {
-					if (currentTenantId !== "")
-						contextMenuModel.appendRow("action", "OrganizationContracts", qsTr("Organization contracts"), "Icons/Assignment", true, false, false, "");
-					contextMenuModel.appendRow("action", "AllOrganizations", qsTr("All organizations"), "", true, false, false, "");
+				if (userPanel.canEditCurrentOrganization()) {
+					contextMenuModel.appendRow("action", "OrganizationSettings", qsTr("Organization settings"), "Icons/Settings", true, false, false, "");
+					contextMenuModel.appendRow("action", "OrganizationContracts", qsTr("Organization contracts"), "Icons/Assignment", true, false, false, "");
 				}
+				if (userPanel.canCreateOrganization())
+					contextMenuModel.appendRow("action", "CreateOrganization", qsTr("Create organization..."), "Icons/Add", true, false, false, "");
 				if (AuthorizationController.rememberedLoginOrganization() !== "")
 					contextMenuModel.appendRow("action", "ForgetLoginOrganization", qsTr("Ask for the organization on sign-in"), "", true, false, false, "");
 				contextMenuModel.appendRow("separator", "", "", "", false, false, false, "");
 			}
 
+			contextMenuModel.appendRow("action", "MyContracts", qsTr("My contracts"), "Icons/Assignment", true, false, false, "");
 			contextMenuModel.appendRow("action", "Profile", qsTr("Profile"), "Icons/Account", true, false, false, "");
 			contextMenuModel.appendRow("action", "Logout", qsTr("Logout"), "Icons/Exit", true, false, false, "");
 		}
@@ -688,8 +866,7 @@ Item {
 								return;
 							}
 
-							userPanel.organizationFilter = organizationFilterInput.text;
-							userPanel.fillOrganizationsModel();
+							userPanel.searchOrganizations(organizationFilterInput.text);
 						}
 					}
 				}
@@ -779,6 +956,9 @@ Item {
 
 			delegate: Component {
 				Item {
+					// The actions are found by their id, as in every popup menu
+					objectName: model.itemType === "action" ? "PopupItem_" + model.id : "";
+
 					width: popupMenuDialog.width;
 
 					height: popupMenuDialog.rowHeight(model.itemType);
@@ -922,7 +1102,7 @@ Item {
 						Column {
 							anchors.left: avatar.right;
 							anchors.leftMargin: Style.marginM;
-							anchors.right: parent.right;
+							anchors.right: organizationSettingsButton.visible ? organizationSettingsButton.left : parent.right;
 							anchors.rightMargin: Style.marginM;
 							anchors.verticalCenter: parent.verticalCenter;
 
@@ -946,6 +1126,35 @@ Item {
 								font.family: Style.fontFamily;
 								font.pixelSize: Style.fontSizeS;
 								elide: Text.ElideRight;
+							}
+						}
+
+						// The editor of the current organization
+						ToolButton {
+							id: organizationSettingsButton;
+							objectName: "OrganizationSettingsButton";
+
+							anchors.right: parent.right;
+							anchors.rightMargin: Style.marginM;
+							anchors.verticalCenter: parent.verticalCenter;
+
+							width: Style.controlHeightM;
+							height: width;
+
+							visible: headerRow.visible && userPanel.canEditCurrentOrganization();
+
+							tooltipText: qsTr("Organization settings");
+							iconSource: "qrc:/" + Style.getIconPath("Icons/Settings", Icon.State.On, Icon.Mode.Normal);
+
+							decorator: Component {
+								ToolButtonDecorator {
+									icon.width: Style.iconSizeS;
+									radius: height / 2;
+								}
+							}
+
+							onClicked: {
+								popupMenuDialog.finished("OrganizationSettings", -1);
 							}
 						}
 					}
@@ -1116,14 +1325,19 @@ Item {
 					}
 				}
 				else if (commandId == "Profile"){
-					ModalDialogManager.openDialog(profileViewComp, {});
+					userPanel.openProfile("");
 				}
-				else if (commandId == "AllOrganizations"){
-					Events.sendEvent("ChangePage", "Tenants");
+				else if (commandId == "MyContracts"){
+					userPanel.openProfile("Contracts");
+				}
+				else if (commandId == "OrganizationSettings"){
+					userPanel.openOrganizationEditor("", "");
 				}
 				else if (commandId == "OrganizationContracts"){
-					if (AuthorizationController.currentTenantId !== "")
-						NavigationController.navigate("Tenants/Contracts", {});
+					userPanel.openOrganizationEditor("Contracts", "");
+				}
+				else if (commandId == "CreateOrganization"){
+					userPanel.createOrganization();
 				}
 				else if (commandId.indexOf("Organization:") === 0) {
 					var tenantId = commandId.substring("Organization:".length);
@@ -1140,6 +1354,9 @@ Item {
 		
 		Dialog {
 			id: dialog;
+			objectName: "ProfileDialog";
+			// The page of the profile shown first, e.g. "Contracts"
+			property string initialPageId: "";
 			// A settings-sized window rather than a near full-screen one; it shrinks with a small window.
 			width: Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXL, 960);
 			height: Math.min(ModalDialogManager.activeView.height - 2 * Style.marginXL, 680);
@@ -1151,6 +1368,7 @@ Item {
 					width: dialog.width;
 					height: dialog.height - 40;
 					apiClient: userPanel.profileApiClient;
+					initialPageId: dialog.initialPageId;
 				}
 			}
 		}

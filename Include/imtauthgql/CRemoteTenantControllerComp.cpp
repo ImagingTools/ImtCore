@@ -564,6 +564,15 @@ sdl::V1_0::imtauth::CGetConnectionsPayload CRemoteTenantControllerComp::OnGetCon
 }
 
 
+sdl::V1_0::imtauth::CGetAddressBookPayload CRemoteTenantControllerComp::OnGetAddressBook(
+			const sdl::V1_0::imtauth::CGetAddressBookGqlRequest& /*request*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CGetAddressBookPayload>(gqlRequest, errorMessage);
+}
+
+
 sdl::V1_0::imtauth::CRemoveConnectionPayload CRemoteTenantControllerComp::OnRemoveConnection(
 			const sdl::V1_0::imtauth::CRemoveConnectionGqlRequest& /*request*/,
 			const ::imtgql::CGqlRequest& gqlRequest,

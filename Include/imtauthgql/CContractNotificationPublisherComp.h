@@ -11,6 +11,7 @@
 #include <imod/IModel.h>
 
 // ImtCore includes
+#include <imtauth/IContractAudience.h>
 #include <imtauth/IContractProvider.h>
 #include <imtauth/ITenantManager.h>
 #include <imtauth/ITenantMembershipManager.h>
@@ -47,6 +48,7 @@ public:
 		I_ASSIGN(m_membershipManagerCompPtr, "MembershipManager", "Members of the organizations: a responsible user who left is not told", true, "TenantMembershipManager");
 		I_ASSIGN(m_notificationSenderCompPtr, "NotificationSender", "Notification center that keeps the notifications of the users", false, "NotificationSender");
 		I_ASSIGN(m_userCollectionCompPtr, "UserCollection", "Users: the name of the user who made the change", false, "UserCollection");
+		I_ASSIGN(m_contractAudienceCompPtr, "ContractAudience", "The users the contracts with people address: they receive the offers too", false, "ContractAudience");
 	I_END_COMPONENT;
 
 protected:
@@ -79,6 +81,12 @@ private:
 	bool NotifyMembers(PendingMemberEvent& pending) const;
 	void RetryAndReconcileOffers();
 	bool ReconcileOfferAudience(const QSet<QByteArray>& tenantIds) const;
+
+	/**
+		Add the users of the list of the contract who did not answer, a page at a time.
+		\return False when the list could not be read completely.
+	*/
+	bool AppendUnansweredAudience(const imtauth::IContractInfo& contract, QByteArrayList& userIds) const;
 	void WithdrawEndedOffers();
 	QString FindTenantName(const QByteArray& tenantId) const;
 	QString GetPushCommandId() const;
@@ -90,6 +98,7 @@ private:
 	I_REF(imtauth::ITenantMembershipManager, m_membershipManagerCompPtr);
 	I_REF(imtnotify::INotificationSender, m_notificationSenderCompPtr);
 	I_REF(imtbase::IObjectCollection, m_userCollectionCompPtr);
+	I_REF(imtauth::IContractAudience, m_contractAudienceCompPtr);
 
 	QTimer m_offersCleanupTimer;
 	QTimer m_offerRetryTimer;

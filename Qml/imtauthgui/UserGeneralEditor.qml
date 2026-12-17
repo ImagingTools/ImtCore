@@ -44,8 +44,8 @@ Column {
 
 	property bool updatingGui: false;
 
-	// Validation messages appear only once a field is edited or revealValidationErrors() is called (sign-up form).
-	property bool deferValidationErrors: false;
+	// Validation messages appear only once a field is edited or revealValidationErrors() is called (on a save).
+	property bool deferValidationErrors: true;
 
 	function revealValidationErrors(){
 		usernameInput_.revealError();
@@ -286,8 +286,9 @@ Column {
 		}
 
 		function checkPassword(){
+			// No password yet: told after an edit of the confirmation or a save
 			if (passwordInput_.text === ""){
-				confirmPassword.bottomComp = emptyPasswordErrorComp;
+				confirmPassword.bottomComp = container.deferValidationErrors && !confirmPassword.errorRevealed ? emptyComp : emptyPasswordErrorComp;
 				return;
 			}
 

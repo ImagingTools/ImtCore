@@ -72,6 +72,10 @@ ElementView {
 
 	property bool isOpen: false
 
+	//! The rows offered: the collection list request above, or a FilterableSelectDataProvider of the host that reads its
+	//! rows ({ id, title }) through a query of its own, a portion at a time.
+	property var dataProvider: itemsProvider
+
 	//! A row was picked (\c item is { id, title, values }) or the value was cleared (\c item is null).
 	signal itemSelected(string itemId, var item)
 
@@ -263,7 +267,7 @@ ElementView {
 		FilterableSelectPopup {
 			id: popup
 
-			dataProvider: itemsProvider
+			dataProvider: collectionSelectView.dataProvider
 			itemWidth: collectionSelectView.controlItem ? collectionSelectView.controlItem.width : collectionSelectView.controlWidth
 			itemHeight: collectionSelectView.popupItemHeight
 			maxVisibleItems: collectionSelectView.popupMaxVisibleItems

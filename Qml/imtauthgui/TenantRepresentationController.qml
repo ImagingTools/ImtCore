@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
 import QtQuick 2.12
 import Acf 1.0
+import com.imtcore.imtqml 1.0
 import imtguigql 1.0
 import imtdocgui 1.0
 import imtauthTenantsSdl 1.0
@@ -44,10 +45,24 @@ DocumentRepresentationController {
 		root.updateRepresentationFromDocument()
 	}
 
+	// The fields of TenantData the editor reads
+	readonly property var tenantFieldIds: ["id", "name", "description", "ownerId", "creatorId", "isActive", "createdAt", "updatedAt",
+		"currentUserId", "currentUserOrganizationPermissions", "tenantPermissions", "parentTenantId", "parentTenantName",
+		"isSystemTenant", "canEditTenantPermissions", "parentTenantPermissions", "ownerName", "creatorName"]
+
 	property DocumentId documentIdInput: DocumentId {}
 	property GqlSdlRequestSender getTenantRequest: GqlSdlRequestSender {
 		permissionPath: root.permissionPath
 		gqlCommandId: ImtauthTenantCollectionDocumentServiceSdlCommandIds.s_getTenantRepresentation
+
+		// The organization without its members and invitations: the members page reads them a portion at a time
+		function getRequestedFields() {
+			var fields = Gql.GqlObject("fields")
+			for (var i = 0; i < root.tenantFieldIds.length; i++)
+				fields.InsertField(root.tenantFieldIds[i])
+			return fields
+		}
+
 		sdlObjectComp: Component {
 			TenantData {
 				onFinished: {

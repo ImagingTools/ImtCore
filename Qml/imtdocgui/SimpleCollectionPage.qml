@@ -84,6 +84,8 @@ ViewBase {
 	readonly property bool editorOpen: !root.__onListPage || root.__hostedEditor !== null
 	// Title of the open create/edit editor, empty on the list
 	property string editorTitle: ""
+	// The title of the editor of a new item; empty for "Create New <entityName>"
+	property string createTitle: ""
 
 	onEditorOpenChanged: {
 		if (!root.editorOpen)
@@ -365,7 +367,7 @@ ViewBase {
 		}
 		__clearExtraPages()
 		root.__isCreating = true
-		root.editorTitle = qsTr("Create New %1").arg(root.entityName)
+		root.editorTitle = root.createTitle !== "" ? root.createTitle : qsTr("Create New %1").arg(root.entityName)
 		stackViewHeader.addHeader("create", root.editorTitle)
 		__pushEditorPage()
 	}
@@ -582,6 +584,7 @@ ViewBase {
 
 	BaseText {
 		id: descriptionLabel
+		objectName: "CollectionPageDescription"
 		anchors.top: commandsLine.bottom
 		anchors.topMargin: Style.marginS
 		anchors.horizontalCenter: parent.horizontalCenter
@@ -590,6 +593,7 @@ ViewBase {
 		text: root.descriptionText
 		font.pixelSize: Style.fontSizeM
 		color: Style.inactiveTextColor
+		wrapMode: Text.WordWrap
 	}
 
 	StackView {

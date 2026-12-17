@@ -340,7 +340,14 @@ bool CContractNotificationPublisherComp::NotifyMembers(PendingMemberEvent& pendi
 	const imtauth::IContractInfo& contract = *contractPtr;
 	const QByteArray tenantId = contract.GetInitiatorTenantId();
 	if (tenantId.isEmpty() || productId.isEmpty() || productId != contract.GetProductId()
-				|| !imtauth::IsInternalContract(contract) || !contract.IsPersonalAcceptanceRequired()){
+				|| !imtauth::IsInternalContract(contract)){
+		return true;
+	}
+
+	// The users of the list can need the acceptance by their entries, the users of the groups only by the contract
+	const bool isAcceptanceRequired = contract.IsPersonalAcceptanceRequired();
+	const bool hasAudience = imtauth::FindAudienceParty(contract) >= 0 && m_contractAudienceCompPtr.IsValid();
+	if (!isAcceptanceRequired && !hasAudience){
 		return true;
 	}
 
@@ -378,13 +385,30 @@ bool CContractNotificationPublisherComp::NotifyMembers(PendingMemberEvent& pendi
 	const bool isRepeated = event.value(imtauth::TenantEvent::s_isRepeated).toBool();
 	QStringList recipients = event.value(imtauth::TenantEvent::s_userIds).toStringList();
 	const bool complete = RetryGroupContractOfferRecipients(recipients, [&](QSet<QByteArray>& memberIds){
-		imtauth::ContractMembers members;
-		if (!m_contractProviderCompPtr->GetContractMembers(contractId, members)){
-			return false;
+		if (isAcceptanceRequired){
+			imtauth::ContractMembers members;
+			if (!m_contractProviderCompPtr->GetContractMembers(contractId, members)){
+				return false;
+			}
+
+			for (const imtauth::ContractMember& member : members){
+				memberIds.insert(member.userId);
+			}
 		}
 
-		for (const imtauth::ContractMember& member : members){
-			memberIds.insert(member.userId);
+		// The users of the list of the contract, only the ones the event names: the list can be long
+		if (hasAudience){
+			QByteArrayList recipientIds;
+			for (const QString& recipient : std::as_const(recipients)){
+				recipientIds.append(recipient.toUtf8());
+			}
+
+			QByteArrayList audienceIds;
+			if (!m_contractAudienceCompPtr->FilterAudience(contractId, recipientIds, audienceIds)){
+				return false;
+			}
+
+			memberIds.unite(QSet<QByteArray>(audienceIds.begin(), audienceIds.end()));
 		}
 
 		return true;
@@ -461,7 +485,8 @@ bool CContractNotificationPublisherComp::ReconcileOfferAudience(const QSet<QByte
 	const bool all = tenantIds.contains(QByteArray());
 	const QDateTime now = QDateTime::currentDateTimeUtc();
 	for (const imtauth::IContractInfoSharedPtr& contractPtr : contracts){
-		if (!contractPtr.IsValid() || !imtauth::IsInternalContract(*contractPtr) || !contractPtr->IsPersonalAcceptanceRequired()
+		if (!contractPtr.IsValid() || !imtauth::IsInternalContract(*contractPtr)
+					|| (!contractPtr->IsPersonalAcceptanceRequired() && imtauth::FindAudienceParty(*contractPtr) < 0)
 					|| (!all && !tenantIds.contains(contractPtr->GetInitiatorTenantId()))){
 			continue;
 		}
@@ -470,26 +495,62 @@ bool CContractNotificationPublisherComp::ReconcileOfferAudience(const QSet<QByte
 			continue;
 		}
 
-		imtauth::ContractMembers members;
-		if (!m_contractProviderCompPtr->GetContractMembers(contractPtr->GetContractId(), members)){
-			// Incomplete membership must never look like a definite loss of eligibility.
+		imtnotify::INotificationSender::Audience retained;
+		retained.productId = contractPtr->GetProductId();
+		retained.tenantId = contractPtr->GetInitiatorTenantId();
+
+		// The users of the groups answer only a contract that needs the acceptance
+		if (contractPtr->IsPersonalAcceptanceRequired()){
+			imtauth::ContractMembers members;
+			if (!m_contractProviderCompPtr->GetContractMembers(contractPtr->GetContractId(), members)){
+				// Incomplete membership must never look like a definite loss of eligibility.
+				complete = false;
+
+				continue;
+			}
+
+			for (const imtauth::ContractMember& member : members){
+				if (!member.userId.isEmpty()){
+					retained.userIds.append(member.userId);
+				}
+			}
+		}
+
+		// The users of the list who did not answer keep their offers; a user taken out of the list loses it
+		if (!AppendUnansweredAudience(*contractPtr, retained.userIds)){
 			complete = false;
 
 			continue;
 		}
 
-		imtnotify::INotificationSender::Audience retained;
-		retained.productId = contractPtr->GetProductId();
-		retained.tenantId = contractPtr->GetInitiatorTenantId();
-		for (const imtauth::ContractMember& member : members){
-			if (!member.userId.isEmpty()){
-				retained.userIds.append(member.userId);
-			}
-		}
 		complete = m_notificationSenderCompPtr->WithdrawExcept(retained, TermsOfferKey(contractPtr->GetContractId())) && complete;
 	}
 
 	return complete;
+}
+
+
+bool CContractNotificationPublisherComp::AppendUnansweredAudience(const imtauth::IContractInfo& contract, QByteArrayList& userIds) const
+{
+	if (imtauth::FindAudienceParty(contract) < 0 || !m_contractAudienceCompPtr.IsValid()){
+		return true;
+	}
+
+	constexpr int s_pageSize = imtauth::IContractAudience::s_maxListedUsers;
+	QByteArray afterUserId;
+	for (;;){
+		QByteArrayList pageIds;
+		if (!m_contractAudienceCompPtr->GetUnansweredUserIds(contract.GetContractId(), contract.IsPersonalAcceptanceRequired(), afterUserId, s_pageSize, pageIds)){
+			return false;
+		}
+
+		userIds.append(pageIds);
+		if (pageIds.size() < s_pageSize){
+			return true;
+		}
+
+		afterUserId = pageIds.last();
+	}
 }
 
 

@@ -45,6 +45,14 @@ QByteArrayList CContractDelegatedAccessComp::GetDelegatedPermissions(
 		isRead = CollectMemberPermissions(userId, targetTenantId, productId, groupIds, retVal) && isRead;
 	}
 
+	isRead = VisitAudiencePermissions(userId, targetTenantId, productId, [&retVal](const QByteArray& /*tenantId*/, const QByteArrayList& permissionIds){
+		for (const QByteArray& permissionId : permissionIds){
+			if (!retVal.contains(permissionId)){
+				retVal.append(permissionId);
+			}
+		}
+	}) && isRead;
+
 	if (isReadPtr != nullptr){
 		*isReadPtr = isRead;
 	}
@@ -59,11 +67,18 @@ QByteArrayList CContractDelegatedAccessComp::GetDelegatingTenantIds(const QByteA
 	QByteArrayList homeTenantIds;
 	QSet<QByteArray> groupIds;
 	const bool isScopeRead = !productId.isEmpty() && ReadUserScope(userId, homeTenantIds, groupIds);
-	const bool isRead = VisitUserAllocations(homeTenantIds, groupIds, QByteArray(), productId, [&](const IContractInfo::Allocation& allocation){
+	bool isRead = VisitUserAllocations(homeTenantIds, groupIds, QByteArray(), productId, [&](const IContractInfo::Allocation& allocation){
 		if (!retVal.contains(allocation.grantorTenantId)){
 			retVal.append(allocation.grantorTenantId);
 		}
 	});
+
+	// The organizations whose contracts address the user: it works in them without being a member
+	isRead = VisitAudiencePermissions(userId, QByteArray(), productId, [&retVal, &homeTenantIds](const QByteArray& tenantId, const QByteArrayList& /*permissionIds*/){
+		if (!homeTenantIds.contains(tenantId) && !retVal.contains(tenantId)){
+			retVal.append(tenantId);
+		}
+	}) && isRead;
 
 	if (isReadPtr != nullptr){
 		*isReadPtr = isRead && isScopeRead;
@@ -78,11 +93,17 @@ bool CContractDelegatedAccessComp::HasDelegatedAccess(const QByteArray& userId, 
 	bool hasAccess = false;
 	QByteArrayList homeTenantIds;
 	QSet<QByteArray> groupIds;
-	const bool isRead = !targetTenantId.isEmpty() && !productId.isEmpty()
+	bool isRead = !targetTenantId.isEmpty() && !productId.isEmpty()
 				&& ReadUserScope(userId, homeTenantIds, groupIds)
 				&& VisitUserAllocations(homeTenantIds, groupIds, targetTenantId, productId, [&hasAccess](const IContractInfo::Allocation& /*allocation*/){
 					hasAccess = true;
 				});
+
+	if (!hasAccess && !targetTenantId.isEmpty() && !productId.isEmpty()){
+		isRead = VisitAudiencePermissions(userId, targetTenantId, productId, [&hasAccess](const QByteArray& /*tenantId*/, const QByteArrayList& /*permissionIds*/){
+			hasAccess = true;
+		}) && isRead;
+	}
 
 	if (isReadPtr != nullptr){
 		*isReadPtr = isRead;
@@ -93,6 +114,74 @@ bool CContractDelegatedAccessComp::HasDelegatedAccess(const QByteArray& userId, 
 
 
 // private methods
+
+bool CContractDelegatedAccessComp::VisitAudiencePermissions(
+			const QByteArray& userId,
+			const QByteArray& tenantId,
+			const QByteArray& productId,
+			const AudienceVisitor& visitor) const
+{
+	if (!m_contractAudienceCompPtr.IsValid() || userId.isEmpty() || productId.isEmpty()){
+		return true;
+	}
+
+	// Only the contracts addressing the user, found by the index of its ID: not every contract of an organization
+	UserAudienceEntries entries;
+	if (!m_contractAudienceCompPtr->GetUserAudiences(userId, entries)){
+		return false;
+	}
+
+	bool isRead = true;
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	QHash<QByteArray, QSet<QByteArray>> scopes;
+	for (const UserAudienceEntry& entry : std::as_const(entries)){
+		IContractInfoUniquePtr contractPtr = m_contractProviderCompPtr->GetContract(entry.contractId);
+		if (!contractPtr.IsValid()){
+			isRead = false;
+
+			continue;
+		}
+
+		const QByteArray initiatorTenantId = contractPtr->GetInitiatorTenantId();
+		if (contractPtr->GetProductId() != productId || (!tenantId.isEmpty() && initiatorTenantId != tenantId) || !IsContractInForce(*contractPtr, now)){
+			continue;
+		}
+
+		ContractMemberAnswer answer = CMA_PENDING;
+		if (!ReadMemberAnswer(*m_contractProviderCompPtr, entry.contractId, userId, answer)){
+			isRead = false;
+
+			continue;
+		}
+
+		const bool isAcceptanceRequired = entry.acceptanceRequired < 0 ? contractPtr->IsPersonalAcceptanceRequired() : entry.acceptanceRequired > 0;
+		const QByteArrayList contractPermissionIds = GetAudiencePermissions(*contractPtr, isAcceptanceRequired, answer, now);
+		if (contractPermissionIds.isEmpty()){
+			continue;
+		}
+
+		// The organization gives no more than it holds now
+		auto scopeIter = scopes.constFind(initiatorTenantId);
+		if (scopeIter == scopes.constEnd()){
+			const QByteArrayList scope = m_tenantManagerCompPtr->GetTenantPermissions(initiatorTenantId);
+			scopeIter = scopes.insert(initiatorTenantId, QSet<QByteArray>(scope.begin(), scope.end()));
+		}
+
+		QByteArrayList permissionIds;
+		for (const QByteArray& permissionId : contractPermissionIds){
+			if (scopeIter->contains(permissionId)){
+				permissionIds.append(permissionId);
+			}
+		}
+
+		if (!permissionIds.isEmpty()){
+			visitor(initiatorTenantId, permissionIds);
+		}
+	}
+
+	return isRead;
+}
+
 
 bool CContractDelegatedAccessComp::ReadUserScope(const QByteArray& userId, QByteArrayList& homeTenantIds, QSet<QByteArray>& groupIds) const
 {
@@ -145,10 +234,9 @@ bool CContractDelegatedAccessComp::VisitUserAllocations(
 		IContractPartyPrivateInfoUniquePtr organizationRecordPtr;
 		bool isOrganizationRecordRead = false;
 
+		// Only the contracts that give the organization something: not every contract it is a party of
 		bool areContractsRead = false;
-		const ContractInfoList contracts = grantorTenantId.isEmpty()
-					? m_contractProviderCompPtr->GetContractsOfParty(homeTenantId, productId, &areContractsRead)
-					: m_contractProviderCompPtr->GetContractsOfPair(homeTenantId, grantorTenantId, productId, &areContractsRead);
+		const ContractInfoList contracts = m_contractProviderCompPtr->GetContractsGivingTo({homeTenantId}, grantorTenantId, productId, &areContractsRead);
 		isRead = isRead && areContractsRead;
 
 		for (const IContractInfoSharedPtr& contractPtr : contracts){
@@ -230,8 +318,9 @@ bool CContractDelegatedAccessComp::CollectMemberPermissions(
 		return true;
 	}
 
+	// Only the contracts of the organization that give something to a group of the user
 	bool isRead = true;
-	const ContractInfoList contracts = m_contractProviderCompPtr->GetContractsOfParty(tenantId, productId, &isRead);
+	const ContractInfoList contracts = m_contractProviderCompPtr->GetContractsGivingTo(QByteArrayList(groupIds.begin(), groupIds.end()), tenantId, productId, &isRead);
 	const QDateTime now = QDateTime::currentDateTimeUtc();
 
 	// The organization gives no more than it holds now

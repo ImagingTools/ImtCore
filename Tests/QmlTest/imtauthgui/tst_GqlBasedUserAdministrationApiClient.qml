@@ -63,6 +63,37 @@ TestCase {
 		compare(request.params.input[data.input].id, "proposed-id", "The representation is sent under the proposed element ID")
 	}
 
+	// The next new user is an external user once: his document does not make him a member, the following one does
+	function test_anExternalUserIsNoMember(){
+		let client = createTemporaryObject(clientComp, testCase)
+		client.tenantId = "tenant"
+		client.nextUserIsExternal = true
+
+		client.userDocumentManager.handleDocumentCreated("external", "User", "", true, "external-id", true, true)
+		verify(!client.nextUserIsExternal, "Taken by the new document")
+		client.userDocumentManager.handleDocumentCreated("member", "User", "", true, "member-id", true, true)
+
+		let external = createTemporaryObject(client.__userControllerComp, testCase)
+		external.documentId = "external"
+		external.updateDocumentFromRepresentation()
+		tryVerify(function(){ return GqlTestTransport.requestedCommands().indexOf("UpdateUserFromRepresentation") >= 0 }, 5000)
+		let request = GqlTestTransport.parseLastRequest()
+		verify(request.parsed, "server-side parser rejected: " + GqlTestTransport.lastRequestBody)
+		compare(request.params.input.membership, false, "The external user does not join")
+		compare(request.params.input.tenantId, "tenant")
+
+		GqlTestTransport.reset()
+		let member = createTemporaryObject(client.__userControllerComp, testCase)
+		member.documentId = "member"
+		member.updateDocumentFromRepresentation()
+		tryVerify(function(){ return GqlTestTransport.requestedCommands().indexOf("UpdateUserFromRepresentation") >= 0 }, 5000)
+		compare(GqlTestTransport.parseLastRequest().params.input.membership, true, "A user created afterwards joins")
+
+		// A closed document is forgotten
+		client.userDocumentManager.documentClosed("external")
+		compare(client.__externalUserDocumentIds, [])
+	}
+
 	Component {
 		id: spyComp
 
