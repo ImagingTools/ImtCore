@@ -11,6 +11,7 @@
 // ImtCore includes
 #include <imtauth/ContractState.h>
 #include <imtauth/ITenantConnectionInfo.h>
+#include <imtauthdb/AuthSql.h>
 #include <imtdb/imtdb.h>
 
 
@@ -134,14 +135,14 @@ bool CContractPartyCandidateProviderComp::ReadPartners(const QByteArray& tenantI
 				R"(SELECT DISTINCT other."TenantId" AS "PartnerId" FROM "%1" own )"
 				R"(JOIN "%2" contract ON contract."Id" = own."ContractId" )"
 				R"(JOIN "%1" other ON other."ContractId" = own."ContractId" )"
-				R"(WHERE own."TenantId" = %3 AND contract."ProductId" = %4 AND contract."State" IN (%5, %6);)")
+				R"(WHERE own."TenantId" = %3 AND contract."ProductId" = %4 AND %5 IN (%6);)")
 				.arg(
 							QString::fromUtf8(*m_partiesTableNameAttrPtr),
 							QString::fromUtf8(*m_contractsTableNameAttrPtr),
 							tenantLiteral,
-							imtdb::SqlLiteral(QString::fromUtf8(productId)))
-				.arg(int(imtauth::CS_SIGNED))
-				.arg(int(imtauth::CS_ACTIVE));
+							imtdb::SqlLiteral(QString::fromUtf8(productId)),
+							authsql::ContractStateAt(QStringLiteral("contract."), authsql::TimeLiteral(QDateTime::currentDateTimeUtc())),
+							authsql::StateList({imtauth::CS_SIGNED, imtauth::CS_ACTIVE}));
 
 	const QList<std::pair<QString, bool>> queries = {{connectionsQuery, true}, {partiesQuery, false}};
 	for (const std::pair<QString, bool>& query : queries){

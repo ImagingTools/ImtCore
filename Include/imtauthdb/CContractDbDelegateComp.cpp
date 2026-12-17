@@ -15,6 +15,7 @@
 // ImtCore includes
 #include <imtbase/imtbase.h>
 #include <imtauth/ContractState.h>
+#include <imtauthdb/AuthSql.h>
 #include <imtauthdb/CContractAudienceComp.h>
 #include <imtdb/imtdb.h>
 
@@ -46,7 +47,7 @@ bool CContractDbDelegateComp::GetColumns(const istd::IChangeable& object, Column
 	columns.append({QStringLiteral("ProductId"), IdLiteral(contractPtr->GetProductId())});
 	columns.append({QStringLiteral("Number"), TextLiteral(contractPtr->GetNumber())});
 	columns.append({QStringLiteral("Name"), TextLiteral(contractPtr->GetName())});
-	columns.append({QStringLiteral("State"), NumberLiteral(int(imtauth::ComputeContractState(*contractPtr, QDateTime::currentDateTimeUtc()).state))});
+	columns += GetStateColumns(*contractPtr);
 	columns.append({QStringLiteral("SubmittedAt"), TimeLiteral(contractPtr->GetSubmittedAt())});
 	columns.append({QStringLiteral("CreatedAt"), TimeLiteral(contractPtr->GetCreatedAt())});
 	columns.append({QStringLiteral("UpdatedAt"), TimeLiteral(contractPtr->GetUpdatedAt())});
@@ -92,7 +93,8 @@ bool CContractDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSe
 				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("PartyTenantId"))
 				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("ContractStates"))
 				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("GranteeTenantIds"))
-				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("GrantorTenantId")))
+				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("GrantorTenantId"))
+				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("AudienceTenantId")))
 	{
 		return false;
 	}
@@ -140,6 +142,22 @@ bool CContractDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSe
 					.arg(QString::fromUtf8(*m_partiesTableNameAttrPtr), TextLiteral(partyParamPtr->GetText())));
 	}
 
+	// The concluded contracts of the organization with a list of users: the list is a party with the ID of the contract
+	iprm::TParamsPtr<iprm::ITextParam> audienceParamPtr(&filterParams, "AudienceTenantId", false);
+	if (audienceParamPtr.IsValid()){
+		const QString table = GetQuotedTableName();
+		conditions.append(QStringLiteral(
+					R"("InitiatorTenantId" = %1 AND %2 IN (%3) AND EXISTS (SELECT 1 FROM "%4" audience )"
+					R"(WHERE audience."ContractId" = %5."Id" AND audience."TenantId" = %6 || %5."Id"))")
+					.arg(
+								TextLiteral(audienceParamPtr->GetText()),
+								authsql::ContractStateAt(QString(), TimeLiteral(QDateTime::currentDateTimeUtc())),
+								authsql::StateList({imtauth::CS_SIGNED, imtauth::CS_ACTIVE}),
+								QString::fromUtf8(*m_partiesTableNameAttrPtr),
+								table,
+								TextLiteral(QString::fromUtf8(imtauth::GetAudiencePartyId(QByteArray())))));
+	}
+
 	// The states stored with the contracts, as numbers separated by commas
 	iprm::TParamsPtr<iprm::ITextParam> statesParamPtr(&filterParams, "ContractStates", false);
 	if (statesParamPtr.IsValid() && !statesParamPtr->GetText().isEmpty()){
@@ -169,11 +187,109 @@ bool CContractDbDelegateComp::CreateTableIfNeeded()
 		return false;
 	}
 
-	return EnsureIndexes() && EnsureAudienceTable();
+	return EnsureIndexes() && EnsureAudienceTable() && EnsureStateColumns();
 }
 
 
 // private methods
+
+CContractDbDelegateComp::Columns CContractDbDelegateComp::GetStateColumns(const imtauth::IContractInfo& contract) const
+{
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	const imtauth::ContractStateSchedule schedule = imtauth::GetContractStateSchedule(contract, now);
+
+	return {
+		{QStringLiteral("State"), NumberLiteral(int(imtauth::ComputeContractState(contract, now).state))},
+		{QStringLiteral("StartsAt"), TimeLiteral(schedule.startsAt)},
+		{QStringLiteral("EndsAt"), TimeLiteral(schedule.endsAt)},
+		{QStringLiteral("EndState"), NumberLiteral(int(schedule.endState))},
+		{QStringLiteral("PersonalAcceptanceRequired"), NumberLiteral(contract.IsPersonalAcceptanceRequired() ? 1 : 0)}};
+}
+
+
+bool CContractDbDelegateComp::EnsureStateColumns()
+{
+	const bool autoCreateTable = m_autoCreateTableAttrPtr.IsValid() ? *m_autoCreateTableAttrPtr : false;
+	if (!autoCreateTable || !m_databaseEngineCompPtr.IsValid()){
+		return true;
+	}
+
+	const QString table = GetQuotedTableName();
+	const QString timeType = (m_databaseEngineCompPtr->GetDatabaseDriverId() == QByteArrayLiteral("QSQLITE")) ? QStringLiteral("TEXT") : QStringLiteral("TIMESTAMP");
+	const bool isAdded = imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, table, QStringLiteral("StartsAt"), timeType)
+				&& imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, table, QStringLiteral("EndsAt"), timeType)
+				&& imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, table, QStringLiteral("EndState"), QStringLiteral("INTEGER"))
+				&& imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, table, QStringLiteral("PersonalAcceptanceRequired"), QStringLiteral("INTEGER"));
+	if (!isAdded){
+		SendErrorMessage(0, QStringLiteral("The columns of the schedule of the contracts could not be added"));
+
+		return false;
+	}
+
+	// A contract saved before the columns has none of them yet: every save writes them, so this runs once
+	constexpr int s_pageSize = 500;
+	int contractCount = 0;
+	for (;;){
+		QStringList statements;
+		int rowCount = 0;
+		{
+			QSqlError error;
+			QSqlQuery query = m_databaseEngineCompPtr->ExecSqlQuery(
+						QStringLiteral(R"(SELECT "Id", "Data" FROM %1 WHERE "PersonalAcceptanceRequired" IS NULL ORDER BY "Id" LIMIT %2)")
+									.arg(table, QString::number(s_pageSize)).toUtf8(),
+						&error);
+			if (error.type() != QSqlError::NoError){
+				SendErrorMessage(0, QStringLiteral("The contracts could not be read to schedule their states: %1").arg(error.text()));
+
+				return false;
+			}
+
+			while (query.next()){
+				++rowCount;
+				const QByteArray contractId = query.value(0).toByteArray();
+				istd::IChangeableUniquePtr objectPtr = CreateObjectFromRecord(query.record(), nullptr);
+				const imtauth::IContractInfo* contractPtr = dynamic_cast<const imtauth::IContractInfo*>(objectPtr.GetPtr());
+
+				// One that cannot be read keeps its stored state and is not read again: it needs no acceptance it could ask
+				Columns columns = (contractPtr != nullptr)
+							? GetStateColumns(*contractPtr)
+							: Columns({{QStringLiteral("PersonalAcceptanceRequired"), NumberLiteral(0)}});
+				if (contractPtr == nullptr){
+					SendWarningMessage(0, QStringLiteral("The contract '%1' could not be read; its state is not scheduled").arg(QString::fromUtf8(contractId)));
+				}
+
+				QStringList assignments;
+				for (const QPair<QString, QString>& column : std::as_const(columns)){
+					assignments.append(QStringLiteral(R"("%1" = %2)").arg(column.first, column.second));
+				}
+
+				statements.append(QStringLiteral(R"(UPDATE %1 SET %2 WHERE "Id" = %3)").arg(table, assignments.join(QStringLiteral(", ")), IdLiteral(contractId)));
+				++contractCount;
+			}
+		}
+
+		for (QString& statement : statements){
+			QSqlError error;
+			m_databaseEngineCompPtr->ExecSqlQuery(statement.replace('\b', ';').toUtf8(), &error);
+			if (error.type() != QSqlError::NoError){
+				SendErrorMessage(0, QStringLiteral("The state of a contract could not be scheduled: %1").arg(error.text()));
+
+				return false;
+			}
+		}
+
+		if (rowCount < s_pageSize){
+			break;
+		}
+	}
+
+	if (contractCount > 0){
+		SendInfoMessage(0, QStringLiteral("Scheduled the states of %1 stored contracts").arg(contractCount));
+	}
+
+	return true;
+}
+
 
 bool CContractDbDelegateComp::CreateListConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
 {
@@ -199,6 +315,8 @@ bool CContractDbDelegateComp::CreateListConditions(const iprm::IParamsSet& filte
 
 	const QString tenantLiteral = TextLiteral(tenantParamPtr->GetText());
 	const QString partiesTableName = QString::fromUtf8(*m_partiesTableNameAttrPtr);
+	const QString stateNow = authsql::ContractStateAt(QString(), TimeLiteral(QDateTime::currentDateTimeUtc()));
+	const QString concludedStates = authsql::StateList({imtauth::CS_SIGNED, imtauth::CS_ACTIVE});
 	QStringList visibleParts;
 
 	// The contracts of the organization: a draft only for its initiator
@@ -217,10 +335,10 @@ bool CContractDbDelegateComp::CreateListConditions(const iprm::IParamsSet& filte
 		}
 
 		if (!groups.isEmpty()){
-			visibleParts.append(QStringLiteral(R"(("InitiatorTenantId" = %1 AND "State" IN (%2, %3) AND "Id" IN (SELECT "ContractId" FROM "%4" WHERE "TenantId" IN (%5))))")
+			visibleParts.append(QStringLiteral(R"(("InitiatorTenantId" = %1 AND %2 IN (%3) AND "Id" IN (SELECT "ContractId" FROM "%4" WHERE "TenantId" IN (%5))))")
 						.arg(tenantLiteral,
-									NumberLiteral(imtauth::CS_SIGNED),
-									NumberLiteral(imtauth::CS_ACTIVE),
+									stateNow,
+									concludedStates,
 									partiesTableName,
 									groups.join(QLatin1Char(','))));
 		}
@@ -229,10 +347,10 @@ bool CContractDbDelegateComp::CreateListConditions(const iprm::IParamsSet& filte
 	// The concluded contracts of the organization addressing the user, found by the index of the users of the lists
 	iprm::TParamsPtr<iprm::ITextParam> audienceUserParamPtr(&filterParams, "ListAudienceUserId", false);
 	if (audienceUserParamPtr.IsValid() && !audienceUserParamPtr->GetText().isEmpty()){
-		visibleParts.append(QStringLiteral(R"(("InitiatorTenantId" = %1 AND "State" IN (%2, %3) AND "Id" IN (SELECT "ContractId" FROM "%4" WHERE "UserId" = %5 AND "RemovedAt" IS NULL)))")
+		visibleParts.append(QStringLiteral(R"(("InitiatorTenantId" = %1 AND %2 IN (%3) AND "Id" IN (SELECT "ContractId" FROM "%4" WHERE "UserId" = %5 AND "RemovedAt" IS NULL)))")
 					.arg(tenantLiteral,
-								NumberLiteral(imtauth::CS_SIGNED),
-								NumberLiteral(imtauth::CS_ACTIVE),
+								stateNow,
+								concludedStates,
 								QString::fromUtf8(*m_audienceTableNameAttrPtr),
 								TextLiteral(audienceUserParamPtr->GetText())));
 	}

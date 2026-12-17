@@ -91,6 +91,13 @@ public:
 	virtual ContractInfoList GetContractsOfParty(const QByteArray& tenantId, const QByteArray& productId, bool* isReadPtr = nullptr) const = 0;
 
 	/**
+		The concluded contracts of the organization with a list of users: found by the index of the parties, without
+		reading the other contracts of the organization.
+		\param isReadPtr [optional] False when the contracts could not be read completely.
+	*/
+	virtual ContractInfoList GetAudienceContracts(const QByteArray& tenantId, const QByteArray& productId, bool* isReadPtr = nullptr) const = 0;
+
+	/**
 		The sent contracts with a link of the two organizations.
 		\param isReadPtr [optional] False when the contracts could not be read completely.
 	*/

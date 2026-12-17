@@ -28,6 +28,8 @@ static const inline QByteArray s_keyPrefix = QByteArrayLiteral("TenantEvent:");
 
 static const inline QString s_type = QStringLiteral("type");
 static const inline QString s_tenantId = QStringLiteral("tenantId");
+// The name of an organization that is no longer there to read it
+static const inline QString s_tenantName = QStringLiteral("tenantName");
 static const inline QString s_userId = QStringLiteral("userId");
 static const inline QString s_userName = QStringLiteral("userName");
 static const inline QString s_membershipId = QStringLiteral("membershipId");

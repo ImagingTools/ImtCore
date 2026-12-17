@@ -11,6 +11,7 @@
 
 // ImtCore includes
 #include <imtauth/ContractState.h>
+#include <imtauthdb/AuthSql.h>
 #include <imtdb/imtdb.h>
 
 
@@ -44,17 +45,6 @@ QDateTime ReadTime(const QVariant& value)
 }
 
 
-QString StateList(std::initializer_list<imtauth::ContractState> states)
-{
-	QStringList values;
-	for (imtauth::ContractState state : states){
-		values.append(QString::number(int(state)));
-	}
-
-	return values.join(QStringLiteral(", "));
-}
-
-
 } // namespace
 
 
@@ -77,7 +67,9 @@ bool CUserContractProviderComp::ListUserContracts(const imtauth::UserContractLis
 
 	// The contracts of the user, from its own rows: the entries of the lists and the parties that are its groups
 	QStringList ownParts;
-	ownParts.append(QStringLiteral(R"(SELECT "ContractId" AS "Id", 1 AS "IsInAudience" FROM "%1" WHERE "UserId" = %2 AND "RemovedAt" IS NULL)")
+	ownParts.append(QStringLiteral(
+				R"(SELECT "ContractId" AS "Id", 1 AS "IsInAudience", 0 AS "IsInGroup", "AcceptanceRequired" AS "EntryAcceptance" )"
+				R"(FROM "%1" WHERE "UserId" = %2 AND "RemovedAt" IS NULL)")
 				.arg(QString::fromUtf8(*m_audienceTableNameAttrPtr), user));
 
 	QByteArrayList groupIds;
@@ -88,15 +80,17 @@ bool CUserContractProviderComp::ListUserContracts(const imtauth::UserContractLis
 	}
 
 	if (!groupIds.isEmpty()){
-		ownParts.append(QStringLiteral(R"(SELECT "ContractId", 0 FROM "%1" WHERE "TenantId" IN (%2))")
+		ownParts.append(QStringLiteral(R"(SELECT "ContractId", 0, 1, NULL FROM "%1" WHERE "TenantId" IN (%2))")
 					.arg(QString::fromUtf8(*m_partiesTableNameAttrPtr), imtdb::SqlValueList(groupIds)));
 	}
 
-	const QString inForceStates = StateList({imtauth::CS_SIGNED, imtauth::CS_ACTIVE});
-	const QString endedStates = StateList({imtauth::CS_EXPIRED, imtauth::CS_TERMINATED, imtauth::CS_SUPERSEDED});
+	// The stored state is the one of the last change: the dates may have ended the contract since
+	const QString stateNow = authsql::ContractStateAt(QStringLiteral("contract."), authsql::TimeLiteral(QDateTime::currentDateTimeUtc()));
+	const QString inForceStates = authsql::StateList({imtauth::CS_SIGNED, imtauth::CS_ACTIVE});
+	const QString endedStates = authsql::StateList({imtauth::CS_EXPIRED, imtauth::CS_TERMINATED, imtauth::CS_SUPERSEDED});
 
 	QStringList conditions;
-	conditions.append(QStringLiteral(R"(contract."State" IN (%1, %2))").arg(inForceStates, endedStates));
+	conditions.append(QStringLiteral(R"(%1 IN (%2, %3))").arg(stateNow, inForceStates, endedStates));
 	if (!request.productId.isEmpty()){
 		conditions.append(QStringLiteral(R"(contract."ProductId" = %1)").arg(imtdb::SqlLiteral(QString::fromUtf8(request.productId))));
 	}
@@ -112,7 +106,8 @@ bool CUserContractProviderComp::ListUserContracts(const imtauth::UserContractLis
 				.arg(user, QString::fromUtf8(*m_membershipsTableNameAttrPtr)));
 
 	const QString source = QStringLiteral(
-				R"(FROM (SELECT "Id", MAX("IsInAudience") AS "IsInAudience" FROM (%1) parts GROUP BY "Id") own )"
+				R"(FROM (SELECT "Id", MAX("IsInAudience") AS "IsInAudience", MAX("IsInGroup") AS "IsInGroup", MAX("EntryAcceptance") AS "EntryAcceptance" )"
+				R"(FROM (%1) parts GROUP BY "Id") own )"
 				R"(JOIN "%2" contract ON contract."Id" = own."Id" )"
 				R"(LEFT JOIN "%3" tenant ON tenant."Id" = %4 )"
 				R"(LEFT JOIN "%5" answer ON answer."ContractId" = contract."Id" AND answer."UserId" = %6 )"
@@ -126,7 +121,11 @@ bool CUserContractProviderComp::ListUserContracts(const imtauth::UserContractLis
 							user,
 							conditions.join(QStringLiteral(" AND ")));
 
-	const QString unanswered = QStringLiteral(R"((answer."ContractId" IS NULL AND contract."State" IN (%1)))").arg(inForceStates);
+	// A contract asks the answer of its groups by itself; an entry of its list may set its own need
+	const QString contractAcceptance = QStringLiteral(R"(COALESCE(contract."PersonalAcceptanceRequired", 0))");
+	const QString isAsked = QStringLiteral(R"(((own."IsInGroup" = 1 AND %1 <> 0) OR (own."IsInAudience" = 1 AND COALESCE(own."EntryAcceptance", %1) <> 0)))")
+				.arg(contractAcceptance);
+	const QString unanswered = QStringLiteral(R"((answer."ContractId" IS NULL AND %1 IN (%2) AND %3))").arg(stateNow, inForceStates, isAsked);
 
 	QStringList filters;
 	const QString text = request.text.trimmed();

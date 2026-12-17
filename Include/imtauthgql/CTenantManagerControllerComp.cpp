@@ -402,11 +402,19 @@ sdl::V1_0::imtauth::CRemoveTenantPayload CTenantManagerControllerComp::OnRemoveT
 		return response;
 	}
 
+	const QList<QVariantMap> membershipRemovals = CollectMembershipRemovals(
+				*m_membershipManagerCompPtr,
+				tenantId,
+				removedTenantPtr.IsValid() ? removedTenantPtr->GetTenantName() : QString());
+
 	bool success = m_tenantManagerCompPtr->RemoveTenant(tenantId);
 
 	response.success = success;
 	if (!success){
 		response.errorMessage = QStringLiteral("Failed to remove tenant");
+	}
+	else{
+		PublishMembershipRemovals(*m_membershipManagerCompPtr, membershipRemovals);
 	}
 
 	return response;

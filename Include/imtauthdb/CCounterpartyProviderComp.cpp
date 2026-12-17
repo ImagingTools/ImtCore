@@ -13,6 +13,7 @@
 // ImtCore includes
 #include <imtauth/ContractState.h>
 #include <imtauth/ITenantConnectionInfo.h>
+#include <imtauthdb/AuthSql.h>
 #include <imtdb/imtdb.h>
 
 
@@ -46,17 +47,6 @@ QDateTime ReadTime(const QVariant& value)
 }
 
 
-QString StateList(std::initializer_list<imtauth::ContractState> states)
-{
-	QStringList values;
-	for (imtauth::ContractState state : states){
-		values.append(QString::number(int(state)));
-	}
-
-	return values.join(QStringLiteral(", "));
-}
-
-
 } // namespace
 
 
@@ -75,13 +65,16 @@ bool CCounterpartyProviderComp::ListCounterparties(const imtauth::CounterpartyLi
 		return true;
 	}
 
-	const QString activeStates = StateList({imtauth::CS_SIGNED, imtauth::CS_ACTIVE});
-	const QString pendingStates = StateList({imtauth::CS_NEGOTIATION, imtauth::CS_SIGNING});
-	const QString endedStates = StateList({imtauth::CS_EXPIRED, imtauth::CS_TERMINATED, imtauth::CS_SUPERSEDED});
+	const QString activeStates = authsql::StateList({imtauth::CS_SIGNED, imtauth::CS_ACTIVE});
+	const QString pendingStates = authsql::StateList({imtauth::CS_NEGOTIATION, imtauth::CS_SIGNING});
+	const QString endedStates = authsql::StateList({imtauth::CS_EXPIRED, imtauth::CS_TERMINATED, imtauth::CS_SUPERSEDED});
+
+	// The stored state is the one of the last change: the dates may have started or ended the contract since
+	const QString stateNow = authsql::ContractStateAt(QStringLiteral("contract."), authsql::TimeLiteral(QDateTime::currentDateTimeUtc()));
 
 	QStringList conditions;
 	conditions.append(QStringLiteral(R"(own."TenantId" = %1)").arg(imtdb::SqlLiteral(QString::fromUtf8(request.tenantId))));
-	conditions.append(QStringLiteral(R"(contract."State" IN (%1, %2, %3))").arg(activeStates, pendingStates, endedStates));
+	conditions.append(QStringLiteral(R"(%1 IN (%2, %3, %4))").arg(stateNow, activeStates, pendingStates, endedStates));
 	if (!request.productId.isEmpty()){
 		conditions.append(QStringLiteral(R"(contract."ProductId" = %1)").arg(imtdb::SqlLiteral(QString::fromUtf8(request.productId))));
 	}
@@ -107,7 +100,7 @@ bool CCounterpartyProviderComp::ListCounterparties(const imtauth::CounterpartyLi
 							QString::fromUtf8(*m_tenantsTableNameAttrPtr),
 							conditions.join(QStringLiteral(" AND ")),
 							request.activeOnly
-										? QStringLiteral(R"( HAVING SUM(CASE WHEN contract."State" IN (%1) THEN 1 ELSE 0 END) > 0)").arg(activeStates)
+										? QStringLiteral(R"( HAVING SUM(CASE WHEN %1 IN (%2) THEN 1 ELSE 0 END) > 0)").arg(stateNow, activeStates)
 										: QString());
 
 	QSqlError sqlError;
@@ -138,12 +131,12 @@ bool CCounterpartyProviderComp::ListCounterparties(const imtauth::CounterpartyLi
 
 	const QString selectQueryText = QStringLiteral(
 				R"(SELECT tenant."Id" AS "Id", tenant."Name" AS "Name", tenant."IsActive" AS "IsActive", )"
-				R"(SUM(CASE WHEN contract."State" IN (%1) THEN 1 ELSE 0 END) AS "ActiveCount", )"
-				R"(SUM(CASE WHEN contract."State" IN (%2) THEN 1 ELSE 0 END) AS "PendingCount", )"
-				R"(SUM(CASE WHEN contract."State" IN (%3) THEN 1 ELSE 0 END) AS "EndedCount", )"
+				R"(SUM(CASE WHEN %1 IN (%2) THEN 1 ELSE 0 END) AS "ActiveCount", )"
+				R"(SUM(CASE WHEN %1 IN (%3) THEN 1 ELSE 0 END) AS "PendingCount", )"
+				R"(SUM(CASE WHEN %1 IN (%4) THEN 1 ELSE 0 END) AS "EndedCount", )"
 				R"(MIN(contract."SubmittedAt") AS "Since", MAX(contract."UpdatedAt") AS "LastChangedAt" )"
-				R"(%4 ORDER BY tenant."Name", tenant."Id"%5;)")
-				.arg(activeStates, pendingStates, endedStates, grouped, portion);
+				R"(%5 ORDER BY tenant."Name", tenant."Id"%6;)")
+				.arg(stateNow, activeStates, pendingStates, endedStates, grouped, portion);
 
 	QSqlQuery selectQuery = m_databaseEngineCompPtr->ExecSqlQuery(selectQueryText.toUtf8(), &sqlError, true);
 	if (sqlError.type() != QSqlError::NoError){

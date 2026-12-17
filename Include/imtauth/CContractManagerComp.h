@@ -65,6 +65,7 @@ public:
 	// reimplemented (imtauth::IContractProvider)
 	virtual IContractInfoUniquePtr GetContract(const QByteArray& contractId) const override;
 	virtual ContractInfoList GetContractsOfParty(const QByteArray& tenantId, const QByteArray& productId, bool* isReadPtr = nullptr) const override;
+	virtual ContractInfoList GetAudienceContracts(const QByteArray& tenantId, const QByteArray& productId, bool* isReadPtr = nullptr) const override;
 	virtual ContractInfoList GetContractsOfPair(const QByteArray& tenantId, const QByteArray& otherTenantId, const QByteArray& productId, bool* isReadPtr = nullptr) const override;
 	virtual ContractInfoList GetOpenContracts(bool* isReadPtr = nullptr) const override;
 	virtual bool ListContracts(const ContractListRequest& request, ContractListPage& page) const override;

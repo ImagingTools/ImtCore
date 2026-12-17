@@ -25,10 +25,13 @@ namespace
 {
 
 
-/// The key of the identifier an invitation found no single user by: the same one is not sent twice while pending
+/**
+	The key of the identifier an invitation found no single user by: the same one is not sent twice while pending, and
+	the user who has it later takes the invitation. The key of a login and of an e-mail of the users.
+*/
 QString IdentifierKey(const QString& identifier)
 {
-	return identifier.trimmed().toLower();
+	return imtauth::UserIdentifiers::CreateIdentifierKey(identifier.trimmed().toUtf8());
 }
 
 
@@ -297,6 +300,10 @@ bool CUserTenantConnectionsComp::CountPendingRequests(
 		return false;
 	}
 
+	if (tenantId.isEmpty() && !TakeInvitations(userId)){
+		return false;
+	}
+
 	const QString side = tenantId.isEmpty()
 				? QStringLiteral(R"("UserId" = %1)").arg(Literal(userId))
 				: QStringLiteral(R"("TenantId" = %1)").arg(Literal(tenantId));
@@ -327,6 +334,10 @@ bool CUserTenantConnectionsComp::ListRequests(const imtauth::UserConnectionReque
 	}
 
 	const bool isOfTenant = !request.tenantId.isEmpty();
+	if (!isOfTenant && !TakeInvitations(request.userId)){
+		return false;
+	}
+
 	QStringList conditions = {isOfTenant
 				? QStringLiteral(R"(r."TenantId" = %1)").arg(Literal(request.tenantId))
 				: QStringLiteral(R"(r."UserId" = %1)").arg(Literal(request.userId))};
@@ -632,6 +643,33 @@ bool CUserTenantConnectionsComp::FindUser(const QString& identifier, QByteArray&
 
 
 // private methods
+
+bool CUserTenantConnectionsComp::TakeInvitations(const QByteArray& userId) const
+{
+	// As FindUser finds the user of an identifier: the login first, an e-mail only a single user has
+	const QString users = Table(*m_usersTableNameAttrPtr);
+	const QString requests = Table(*m_requestsTableNameAttrPtr);
+	const QString loginKey = QString::fromUtf8(imtauth::UserIdentifiers::s_loginKeyColumn);
+	const QString mailKey = QString::fromUtf8(imtauth::UserIdentifiers::s_mailKeyColumn);
+	const QString userCondition = QStringLiteral(R"(%1 = %2 AND "State" = 'Active')")
+				.arg(AsText(QStringLiteral(R"("DocumentId")"), IsPostgres()), Literal(userId));
+
+	return Exec(QStringLiteral(
+				R"(UPDATE %1 SET "UserId" = %2 WHERE "UserId" = '' AND "Status" = 0 AND "Direction" = %3 AND "IdentifierKey" <> '' AND ()"
+				R"("IdentifierKey" IN (SELECT "%5" FROM %4 WHERE %7) )"
+				R"(OR ("IdentifierKey" IN (SELECT "%6" FROM %4 WHERE %7) )"
+				R"(AND NOT EXISTS (SELECT 1 FROM %4 login WHERE login."%5" = %1."IdentifierKey" AND login."State" = 'Active') )"
+				R"(AND (SELECT COUNT(*) FROM %4 mail WHERE mail."%6" = %1."IdentifierKey" AND mail."State" = 'Active') = 1)))")
+				.arg(
+							requests,
+							Literal(userId),
+							QString::number(int(imtauth::UserConnectionRequest::D_ORGANIZATION_INVITES)),
+							users,
+							loginKey,
+							mailKey,
+							userCondition));
+}
+
 
 bool CUserTenantConnectionsComp::EnsureTables() const
 {

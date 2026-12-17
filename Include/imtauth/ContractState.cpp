@@ -24,7 +24,7 @@ namespace
 {
 
 
-static const int s_expiringWindowDays = 30;
+constexpr int s_expiringWindowDays = 30;
 
 
 QString TimeText(const QDateTime& time)
@@ -681,6 +681,38 @@ ContractStateInfo ComputeContractState(const IContractInfo& contract, const QDat
 		if (now.addDays(windowDays) >= retVal.periodEnd){
 			retVal.flags |= CSF_EXPIRING;
 		}
+	}
+
+	return retVal;
+}
+
+
+ContractStateSchedule GetContractStateSchedule(const IContractInfo& contract, const QDateTime& now)
+{
+	ContractStateSchedule retVal;
+	if (!contract.GetSignedAt().isValid()){
+		return retVal;
+	}
+
+	retVal.startsAt = GetContractEffectiveStart(contract);
+
+	// Without a notice the period of a renewing contract moves with the time: its end never comes
+	bool hasNotice = false;
+	for (const IContractInfo::Party& party : contract.GetParties()){
+		hasNotice = hasNotice || party.nonRenewalNoticeAt.isValid();
+	}
+
+	const bool hasFirstEnd = contract.GetValidUntil().isValid() || contract.GetTermDays() > 0;
+	const bool isRenewing = hasFirstEnd && contract.IsAutoRenew() && contract.GetRenewalPeriodDays() > 0 && !hasNotice;
+	for (const ContractEnd& end : GetContractEnds(contract, now)){
+		if (isRenewing && end.state == CS_EXPIRED){
+			continue;
+		}
+
+		retVal.endsAt = end.time;
+		retVal.endState = end.state;
+
+		break;
 	}
 
 	return retVal;

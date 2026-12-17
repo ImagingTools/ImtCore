@@ -78,6 +78,10 @@ public:
 
 private:
 	bool EnsureTables() const;
+	/**
+		The invitations sent by an identifier of the user before it had one, made its own: it sees and answers them.
+	*/
+	bool TakeInvitations(const QByteArray& userId) const;
 	bool Exec(const QString& statement, int* affectedRowsPtr = nullptr) const;
 	bool IsCreator(const QByteArray& tenantId, const QByteArray& userId, bool& isCreator) const;
 	/// The stored connection of the user to the organization, if any

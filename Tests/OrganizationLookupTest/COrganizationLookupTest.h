@@ -20,6 +20,7 @@ private slots:
 	void testContracts_ProductIsFixedByActor();
 	void testContracts_ForeignProductCommandsAreUnavailable();
 	void testContracts_SelectionAndCacheAreProductScoped();
+	void testContracts_ListShowsOnlyTheContractsOfTheOrganization();
 	void testContracts_TheCachesKeepTheirSize();
 	void testContracts_TheCachesAreBounded();
 	void testContracts_AnAnswerIsLookedForByItsUser();
@@ -40,6 +41,7 @@ private slots:
 	void testContracts_EntryOfTheListNeedsItsOwnAcceptance();
 	void testContracts_UserOfTheListAnswersFromAnywhere();
 	void testContracts_UserAddedAgainAnswersAgain();
+	void testContracts_RemovingFromTheListKeepsTheAnswersOfOthers();
 	void testContracts_AUserOfTheListWhoAcceptsIsConnected();
 	void testProposals_AUserProposesToAnOrganizationThatKnowsIt();
 	void testProposals_TheOrganizationAcceptsADraftOfAContractWithPeople();
@@ -67,6 +69,7 @@ private slots:
 	void testChildTenantIds_ReportsAFailedRead();
 	void testOwnedOrCreated_ReportsAFailedRead();
 	void testRemoveMembership_RefusedWhenItCannotBeRead();
+	void testRemoveTenant_TheMembersAreToldTheirMembershipEnded();
 	void testRemoveVerificationData_UnreadableCodeIsRemovedAnyway();
 	void testConsumeVerification_OnlyOneConcurrentCallerSucceeds();
 	void testRevokeInvitationsSentBy_ReportsAnUnreadInvitation();

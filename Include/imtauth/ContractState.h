@@ -67,6 +67,18 @@ struct ContractStateInfo
 };
 
 
+/**
+	What time alone makes of a signed contract while nobody changes it: CS_SIGNED before \c startsAt, CS_ACTIVE until
+	\c endsAt and \c endState from then on. Invalid times do not come; nothing comes for a contract not signed.
+*/
+struct ContractStateSchedule
+{
+	QDateTime startsAt;
+	QDateTime endsAt;
+	ContractState endState = CS_ACTIVE;
+};
+
+
 int FindContractParty(const IContractInfo::Parties& parties, const QByteArray& tenantId);
 int FindContractLink(const IContractInfo::Links& links, const QByteArray& linkId);
 int FindContractLinkOfPair(const IContractInfo::Links& links, const QByteArray& tenantId, const QByteArray& otherTenantId);
@@ -215,6 +227,12 @@ QDateTime GetContractPeriodEnd(const IContractInfo& contract, const QDateTime& n
 bool IsPartyBoundAt(const IContractInfo& contract, const IContractInfo::Party& party, const QDateTime& time);
 
 ContractStateInfo ComputeContractState(const IContractInfo& contract, const QDateTime& now);
+
+/**
+	The schedule of the states of the contract as it is at \c now: ComputeContractState at any later time, until the
+	contract changes. A period renewing without a notice is no end.
+*/
+ContractStateSchedule GetContractStateSchedule(const IContractInfo& contract, const QDateTime& now);
 
 /**
 	The contract is in force: only then its links, allocations and exchanges work.

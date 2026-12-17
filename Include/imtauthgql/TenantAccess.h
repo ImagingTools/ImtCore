@@ -5,6 +5,7 @@
 // Qt includes
 #include <QtCore/QByteArray>
 #include <QtCore/QString>
+#include <QtCore/QVariantMap>
 
 // ImtCore includes
 #include <imtauth/ITenantManager.h>
@@ -124,6 +125,17 @@ bool CheckTenantRemoval(const imtauth::ITenantManager& tenantManager, const QByt
 	\overload The sub-organizations are read from the collection of the organizations.
 */
 bool CheckTenantRemoval(const imtbase::IObjectCollection& tenantCollection, const QByteArrayList& tenantIds, QString& errorMessage);
+
+/**
+	The membership events of an organization about to be removed.
+	The database removes the memberships with the organization and tells nobody: read them before the removal.
+*/
+QList<QVariantMap> CollectMembershipRemovals(const imtauth::ITenantMembershipManager& membershipManager, const QByteArray& tenantId, const QString& tenantName);
+
+/**
+	Tell the members of removed organizations that their membership ended, as the membership manager does for a single member.
+*/
+void PublishMembershipRemovals(imtauth::ITenantMembershipManager& membershipManager, const QList<QVariantMap>& removals);
 
 
 } // namespace imtauthgql

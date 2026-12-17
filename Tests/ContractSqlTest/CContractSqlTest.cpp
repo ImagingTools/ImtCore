@@ -696,6 +696,22 @@ bool SetContractTimes(const QString& contractId, const QDateTime& submittedAt, c
 }
 
 
+/**
+	The schedule of the states the delegate saves with a contract: what its dates make of it until it changes again.
+*/
+bool SetSchedule(const QString& contractId, const QDateTime& startsAt, const QDateTime& endsAt, imtauth::ContractState endState)
+{
+	auto time = [](const QDateTime& value){
+		return value.isValid() ? QStringLiteral("'%1'").arg(value.toUTC().toString(Qt::ISODateWithMs)) : QStringLiteral("NULL");
+	};
+
+	return Exec(QStringLiteral(R"(UPDATE "TenantContracts" SET "StartsAt" = %1, "EndsAt" = %2, "EndState" = %3 WHERE "Id" = '%4')")
+				.arg(time(startsAt), time(endsAt))
+				.arg(int(endState))
+				.arg(contractId));
+}
+
+
 typedef icomp::TSimSharedComponentPtr<imtauthdb::COrganizationMemberProviderComp> MemberProviderPtr;
 
 
@@ -1257,6 +1273,42 @@ void CContractSqlTest::testAllocationIndex_FilledForAnOlderDatabase()
 }
 
 
+void CContractSqlTest::testStateSchedule_FilledForAnOlderDatabase()
+{
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	imtauth::CIdentifiableContractInfo terms;
+	FillInternalContract(terms, "i1", "X", "G1", true);
+	terms.SetPersonalAcceptanceRequired(true);
+	terms.SetValidUntil(now.addDays(1));
+	imtauth::CIdentifiableContractInfo ended;
+	FillInternalContract(ended, "i2", "X", "G1", true);
+	ended.SetPersonalAcceptanceRequired(false);
+	ended.SetValidUntil(now.addDays(-1));
+	QVERIFY(Insert(terms));
+	QVERIFY(Insert(ended));
+
+	// A table of the version before the schedule; i2 was saved while it was in force
+	const QString activeState = QString::number(int(imtauth::CS_ACTIVE));
+	QVERIFY(Exec(QStringLiteral(
+				R"(CREATE TABLE "TenantContractsOld" AS SELECT "Id", "InitiatorTenantId", "ProductId", "Number", "Name", "State", )"
+				R"("SubmittedAt", "CreatedAt", "UpdatedAt", "Data" FROM "TenantContracts")")));
+	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE "TenantContracts")")));
+	QVERIFY(Exec(QStringLiteral(R"(ALTER TABLE "TenantContractsOld" RENAME TO "TenantContracts")")));
+	QVERIFY(Exec(QStringLiteral(R"(UPDATE "TenantContracts" SET "State" = %1)").arg(activeState)));
+
+	DelegatePtr upgraded;
+	ConfigureDelegate(upgraded);
+
+	// Every stored contract has its schedule, its state of now and whether it needs the acceptance
+	QCOMPARE(SelectStrings(QStringLiteral(
+				R"(SELECT "Id" || ':' || "State" || ':' || "PersonalAcceptanceRequired" || ':' || CASE WHEN "EndsAt" IS NULL THEN 'open' ELSE 'ends' END )"
+				R"(FROM "TenantContracts")")),
+				QStringList({
+							QStringLiteral("i1:%1:1:ends").arg(activeState),
+							QStringLiteral("i2:%1:0:ends").arg(int(imtauth::CS_EXPIRED))}));
+	QCOMPARE(SelectIds(CFilter().List("X", false, "G1")), QStringList({"i1"}));
+}
+
 void CContractSqlTest::testPartyCandidates_TheAddressBookAndTheConcludedContracts()
 {
 	CandidateProviderPtr provider;
@@ -1432,6 +1484,29 @@ void CContractSqlTest::testCounterparties_TheOtherOrganizationsOfTheContracts()
 	imtauth::CounterpartyListRequest noOrganization = CounterpartyRequest(1);
 	noOrganization.tenantId.clear();
 	QCOMPARE(Counterparties(provider, noOrganization), QStringList({QStringLiteral("0")}));
+
+	// The stored state is the one of the last save: Epsilon's contract ended by its date since, Delta's came into force
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	QVERIFY(SetSchedule(QStringLiteral("k2"), s_start, now.addDays(-1), imtauth::CS_EXPIRED));
+	QVERIFY(SetSchedule(QStringLiteral("k1"), now.addDays(-1), QDateTime(), imtauth::CS_ACTIVE));
+	QVERIFY(SetSchedule(QStringLiteral("k11"), s_start, now.addDays(-1), imtauth::CS_EXPIRED));
+	QCOMPARE(Counterparties(provider, CounterpartyRequest(1)), QStringList({
+				QStringLiteral("Beta GmbH:1/0/0:book"),
+				QStringLiteral("Delta 100:1/1/0"),
+				QStringLiteral("Epsilon:0/0/1"),
+				QStringLiteral("Foxtrot:0/0/1:book:inactive"),
+				QStringLiteral("Golf:0/0/1"),
+				QStringLiteral("5")}));
+	imtauth::CounterpartyListRequest activeOnly = CounterpartyRequest(1);
+	activeOnly.activeOnly = true;
+	QCOMPARE(Counterparties(provider, activeOnly), QStringList({
+				QStringLiteral("Beta GmbH:1/0/0:book"),
+				QStringLiteral("Delta 100:1/1/0"),
+				QStringLiteral("2")}));
+
+	// A contract whose end is still to come stays in force
+	QVERIFY(SetSchedule(QStringLiteral("k2"), s_start, now.addDays(30), imtauth::CS_EXPIRED));
+	QCOMPARE(Counterparties(provider, activeOnly).constLast(), QStringLiteral("3"));
 }
 
 
@@ -2243,10 +2318,15 @@ void CContractSqlTest::testContractAudience_OnlyTheUsersOfTheOrganization()
 	imtauth::ContractAudienceAddRequest import = AddRequest("c1", {});
 	import.source = imtauth::ContractAudienceEntry::S_IMPORT;
 	import.identifiers = {QStringLiteral("BORIS"), QStringLiteral(" Fedor@Example.org "), QStringLiteral("shared@example.org"), QStringLiteral("nobody"),
-				QStringLiteral("eva"), QStringLiteral("x' OR '1' = '1")};
+				QStringLiteral("Eva"), QStringLiteral("x' OR '1' = '1")};
 	QVERIFY(audience->AddUsers(import, change));
 	QCOMPARE(Change(change), QStringList({QStringLiteral("added=0 already=2 removed=0"), QStringLiteral("users="),
-				QStringLiteral("notFound=shared@example.org,nobody,x' OR '1' = '1,7")}));
+				QStringLiteral("notFound=shared@example.org,nobody,x' OR '1' = '1,Eva")}));
+
+	// Eva of Beta exists, Nobody does not: both answers are what was asked, no ID tells the account apart
+	import.identifiers = {QStringLiteral("eva"), QStringLiteral("nobody")};
+	QVERIFY(audience->AddUsers(import, change));
+	QCOMPARE(change.notFound, QStringList({QStringLiteral("nobody"), QStringLiteral("eva")}));
 
 	// Every user Alpha created, in one statement: Kira is new, Fedor listed already; Boris was created by Beta
 	imtauth::ContractAudienceAddRequest created = AddRequest("c1", {});
@@ -2555,6 +2635,53 @@ void CContractSqlTest::testListFilter_ContractsAddressingTheUser()
 }
 
 
+void CContractSqlTest::testAudienceFilter_TheConcludedContractsWithAList()
+{
+	auto withAudience = [](imtauth::CIdentifiableContractInfo& contract, const QByteArray& contractId, const QByteArray& tenantId, bool isSigned){
+		FillInternalContract(contract, contractId, tenantId, "G1", isSigned);
+		imtauth::IContractInfo::Parties parties = contract.GetParties();
+		parties[1] = MakeParty(imtauth::GetAudiencePartyId(contractId), imtauth::IContractInfo::PK_AUDIENCE, isSigned);
+		contract.SetParties(parties);
+	};
+
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	imtauth::CIdentifiableContractInfo concluded;
+	withAudience(concluded, "a1", "X", true);
+	concluded.SetPersonalAcceptanceRequired(false);
+	imtauth::CIdentifiableContractInfo pending;
+	withAudience(pending, "a2", "X", false);
+	imtauth::CIdentifiableContractInfo other;
+	withAudience(other, "a3", "Y", true);
+	imtauth::CIdentifiableContractInfo ended;
+	withAudience(ended, "a4", "X", true);
+	ended.SetValidUntil(now.addDays(-1));
+	imtauth::CIdentifiableContractInfo endsLater;
+	withAudience(endsLater, "a5", "X", true);
+	endsLater.SetValidUntil(now.addDays(1));
+	imtauth::CIdentifiableContractInfo otherProduct;
+	withAudience(otherProduct, "a6", "X", true);
+	otherProduct.SetProductId(s_otherProductId);
+	imtauth::CIdentifiableContractInfo group;
+	FillInternalContract(group, "g1", "X", "G1", true);
+	for (const imtauth::CIdentifiableContractInfo* contractPtr : {&concluded, &pending, &other, &ended, &endsLater, &otherProduct, &group}){
+		QVERIFY(Insert(*contractPtr));
+	}
+
+	// The schedule is saved with the state: a5 is in force and ends tomorrow
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "State" || ':' || "EndState" FROM "TenantContracts" WHERE "Id" = 'a5' AND "EndsAt" IS NOT NULL AND "StartsAt" IS NOT NULL)")),
+				QStringList({QStringLiteral("%1:%2").arg(int(imtauth::CS_ACTIVE)).arg(int(imtauth::CS_EXPIRED))}));
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "PersonalAcceptanceRequired" FROM "TenantContracts" WHERE "Id" = 'a1')")), QStringList({QStringLiteral("0")}));
+
+	// Only the concluded contracts of the organization with a list, of the product
+	QCOMPARE(SelectIds(CFilter().Set("AudienceTenantId", QStringLiteral("X")).Set("ProductId", QString::fromUtf8(s_productId))), QStringList({"a1", "a5"}));
+	QCOMPARE(SelectIds(CFilter().Set("AudienceTenantId", QStringLiteral("Y"))), QStringList({"a3"}));
+	QCOMPARE(SelectIds(CFilter().Set("AudienceTenantId", QStringLiteral("X' OR '1' = '1"))), QStringList());
+
+	// The time ends a contract without a save: its schedule, not its stored state, tells it
+	QVERIFY(Exec(QStringLiteral(R"(UPDATE "TenantContracts" SET "EndsAt" = '%1' WHERE "Id" = 'a5')").arg(now.addDays(-1).toString(Qt::ISODateWithMs))));
+	QCOMPARE(SelectIds(CFilter().Set("AudienceTenantId", QStringLiteral("X")).Set("ProductId", QString::fromUtf8(s_productId))), QStringList({"a1"}));
+}
+
 typedef icomp::TSimSharedComponentPtr<imtauthdb::CUserContractProviderComp> UserContractProviderPtr;
 
 
@@ -2619,7 +2746,8 @@ bool SeedUserContracts(MemberProviderPtr& members, AudiencePtr& audience)
 		parties.append(groupIds);
 
 		return InsertContractRow(id, productId, state, parties)
-					&& Exec(QStringLiteral(R"(UPDATE "TenantContracts" SET "UpdatedAt" = '%1', "Name" = 'Contract %2' WHERE "Id" = '%2')").arg(updatedAt, id));
+					&& Exec(QStringLiteral(R"(UPDATE "TenantContracts" SET "UpdatedAt" = '%1', "Name" = 'Contract %2', "PersonalAcceptanceRequired" = 1 WHERE "Id" = '%2')")
+								.arg(updatedAt, id));
 	};
 	auto listed = [](const QString& contractId, int userNumber, bool isRemoved = false){
 		return Exec(QStringLiteral(R"(INSERT INTO "ContractAudience" ("ContractId", "UserId", "Source", "RemovedAt") VALUES ('%1', '%2', 0, %3))")
@@ -2726,6 +2854,63 @@ void CContractSqlTest::testUserContracts_FromEveryOrganization()
 	QCOMPARE(UserContracts(provider, strange), QStringList({QStringLiteral("0/0")}));
 }
 
+
+void CContractSqlTest::testUserContracts_OnlyAskedAnswersAndTheStateOfNow()
+{
+	MemberProviderPtr members;
+	AudiencePtr audience;
+	QVERIFY(SeedAudience(members, audience));
+
+	auto contract = [](const QString& id, imtauth::ContractState state, bool isAcceptanceRequired, int day, const QByteArrayList& groupIds = {}){
+		QByteArrayList parties = {TenantId(1)};
+		parties.append(groupIds);
+
+		return InsertContractRow(id, s_productId, state, parties)
+					&& Exec(QStringLiteral(R"(UPDATE "TenantContracts" SET "UpdatedAt" = '2026-01-%1T00:00:00', "Name" = 'Contract %2', "PersonalAcceptanceRequired" = %3 WHERE "Id" = '%2')")
+								.arg(day, 2, 10, QLatin1Char('0'))
+								.arg(id)
+								.arg(isAcceptanceRequired ? 1 : 0));
+	};
+	auto listed = [](const QString& contractId, const QString& acceptanceRequired){
+		return Exec(QStringLiteral(R"(INSERT INTO "ContractAudience" ("ContractId", "UserId", "Source", "AcceptanceRequired") VALUES ('%1', '%2', 0, %3))")
+					.arg(contractId, QString::fromUtf8(UserId(3)), acceptanceRequired));
+	};
+
+	// Boris is in the group G1 of Alpha
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	QVERIFY(contract(QStringLiteral("a1"), imtauth::CS_ACTIVE, false, 1, {"G1"}));
+	QVERIFY(contract(QStringLiteral("a2"), imtauth::CS_ACTIVE, true, 2, {"G1"}));
+	QVERIFY(contract(QStringLiteral("a3"), imtauth::CS_ACTIVE, false, 3) && listed(QStringLiteral("a3"), QStringLiteral("1")));
+	QVERIFY(contract(QStringLiteral("a4"), imtauth::CS_ACTIVE, true, 4) && listed(QStringLiteral("a4"), QStringLiteral("0")));
+	QVERIFY(contract(QStringLiteral("a5"), imtauth::CS_SIGNED, true, 5) && listed(QStringLiteral("a5"), QStringLiteral("NULL")));
+	QVERIFY(SetSchedule(QStringLiteral("a5"), s_start, now.addDays(-1), imtauth::CS_EXPIRED));
+	QVERIFY(contract(QStringLiteral("a6"), imtauth::CS_ACTIVE, true, 6) && listed(QStringLiteral("a6"), QStringLiteral("NULL")));
+	QVERIFY(SetSchedule(QStringLiteral("a6"), s_start, now.addDays(30), imtauth::CS_EXPIRED));
+
+	UserContractProviderPtr provider;
+	provider->SetRef("DatabaseEngine", s_fixturePtr->engine);
+	provider->InitComponent();
+
+	// Only a contract that asks for the answer waits for it: a1 binds the group without, a4 lets its entry go without;
+	// a3 asks its entry, a5 ended by its date since it was saved
+	QCOMPARE(UserContracts(provider, UserContractsRequest(3, {"G1"})), QStringList({
+				QStringLiteral("a6:Alpha:list:pending"),
+				QStringLiteral("a3:Alpha:list:pending"),
+				QStringLiteral("a2:Alpha:group:pending"),
+				QStringLiteral("a5:Alpha:list:pending"),
+				QStringLiteral("a4:Alpha:list:pending"),
+				QStringLiteral("a1:Alpha:group:pending"),
+				QStringLiteral("6/3")}));
+	QCOMPARE(UserContracts(provider, UserContractsRequest(3, {"G1"}, int(imtauth::ContractAudienceEntry::A_PENDING))), QStringList({
+				QStringLiteral("a6:Alpha:list:pending"),
+				QStringLiteral("a3:Alpha:list:pending"),
+				QStringLiteral("a2:Alpha:group:pending"),
+				QStringLiteral("3/3")}));
+
+	// The answer the user gives clears it
+	QVERIFY(Answer("a2", 3, true));
+	QCOMPARE(UserContracts(provider, UserContractsRequest(3, {"G1"}, -1, 0, 0)), QStringList({QStringLiteral("6/2")}));
+}
 
 namespace
 {
@@ -2948,6 +3133,56 @@ void CContractSqlTest::testUserConnections_RequestsInBothDirections()
 	imtauth::UserConnectionRequest nobodyLater = ConnectionRequest(1, 0, imtauth::UserConnectionRequest::D_ORGANIZATION_INVITES, QStringLiteral("nobody@example.org"));
 	QVERIFY(connections->AddRequest(nobodyLater, isDuplicate));
 	QVERIFY(!isDuplicate);
+}
+
+
+void CContractSqlTest::testUserConnections_AnInvitationFindsItsUserLater()
+{
+	MemberProviderPtr provider;
+	AudiencePtr audience;
+	QVERIFY(SeedAudience(provider, audience));
+
+	ConnectionsPtr connections;
+	InitConnections(connections);
+
+	// Alpha invites people who have no account yet, and an e-mail two users share
+	bool isDuplicate = true;
+	imtauth::UserConnectionRequest byMail = ConnectionRequest(1, 0, imtauth::UserConnectionRequest::D_ORGANIZATION_INVITES, QStringLiteral(" Lena@Example.org "));
+	QVERIFY(connections->AddRequest(byMail, isDuplicate));
+	imtauth::UserConnectionRequest byLogin = ConnectionRequest(1, 0, imtauth::UserConnectionRequest::D_ORGANIZATION_INVITES, QStringLiteral("MARK"));
+	QVERIFY(connections->AddRequest(byLogin, isDuplicate));
+	imtauth::UserConnectionRequest shared = ConnectionRequest(1, 0, imtauth::UserConnectionRequest::D_ORGANIZATION_INVITES, QStringLiteral("shared@example.org"));
+	QVERIFY(connections->AddRequest(shared, isDuplicate));
+
+	// Lena and Mark sign up later: each finds the invitation of the identifier the user has
+	auto signUp = [](int number, const QString& name, const QString& login, const QString& mail){
+		return InsertUser(number, name)
+					&& Exec(QStringLiteral(R"(UPDATE "Users" SET "LoginKey" = '%1', "MailKey" = %2 WHERE "DocumentId" = '%3')")
+								.arg(login, mail.isEmpty() ? QStringLiteral("NULL") : QStringLiteral("'%1'").arg(mail), QString::fromUtf8(UserId(number))));
+	};
+	QVERIFY(signUp(14, QStringLiteral("Lena"), QStringLiteral("lena"), QStringLiteral("lena@example.org")));
+	QVERIFY(signUp(15, QStringLiteral("Mark"), QStringLiteral("mark"), QString()));
+
+	int count = -1;
+	QVERIFY(connections->CountPendingRequests(QByteArray(), UserId(14), imtauth::UserConnectionRequest::D_ORGANIZATION_INVITES, count));
+	QCOMPARE(count, 1);
+	QCOMPARE(Requests(connections, QByteArray(), UserId(15)), QStringList({QStringLiteral("Alpha:invites:pending:"), QStringLiteral("1")}));
+
+	// An e-mail of two users stays nobody's
+	QVERIFY(connections->CountPendingRequests(QByteArray(), UserId(7), imtauth::UserConnectionRequest::D_ORGANIZATION_INVITES, count));
+	QCOMPARE(count, 0);
+	QCOMPARE(Requests(connections, QByteArray(), UserId(13)), QStringList({QStringLiteral("0")}));
+
+	// The organization still sees the identifier it invited by; Lena accepts and is connected
+	QCOMPARE(Requests(connections, TenantId(1), QByteArray()).constLast(), QStringLiteral("3"));
+	bool isClosed = false;
+	QVERIFY(connections->CloseRequest(byMail.requestId, imtauth::UserConnectionRequest::S_APPROVED, UserId(14), isClosed));
+	QVERIFY(isClosed);
+	bool isConnected = false;
+	imtauth::UserConnection::Channel channel = imtauth::UserConnection::C_CREATION;
+	QVERIFY(connections->FindConnection(TenantId(1), UserId(14), isConnected, channel));
+	QVERIFY(isConnected);
+	QCOMPARE(int(channel), int(imtauth::UserConnection::C_INVITATION));
 }
 
 

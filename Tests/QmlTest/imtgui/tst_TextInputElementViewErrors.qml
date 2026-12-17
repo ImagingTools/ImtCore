@@ -25,6 +25,18 @@ TestCase {
 			showErrorWhenInvalid: true
 			errorText: "Enter the name"
 			textInputValidator: notEmpty
+			deferErrorUntilEdited: true
+		}
+	}
+
+	Component {
+		id: immediateFieldComp
+
+		TextInputElementView {
+			width: 600
+			name: "Code"
+			showErrorWhenInvalid: true
+			textInputValidator: notEmpty
 		}
 	}
 
@@ -69,6 +81,15 @@ TestCase {
 		let field = createTemporaryObject(fieldComp, testCase.parent)
 		field.textEdited()
 		verify(field.errorShown, "Edited and left empty, the field is told")
+	}
+
+	function test_aFieldTellsAtOnceUnlessItDefers(){
+		// Forms that did not opt in keep telling the error at once
+		let field = createTemporaryObject(immediateFieldComp, testCase.parent)
+		waitForRendering(field)
+		verify(!field.deferErrorUntilEdited)
+		verify(field.errorShown)
+		compare(errorOf(field).opacity, 1)
 	}
 
 	function test_aFieldWithoutACheckHasNoErrorRow(){

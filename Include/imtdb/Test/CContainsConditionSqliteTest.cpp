@@ -30,7 +30,8 @@ void CContainsConditionSqliteTest::initTestCase()
 		{QStringLiteral("c2"), QStringLiteral("Service_Level 100%")},
 		{QStringLiteral("c3"), QStringLiteral("It's the other one")},
 		{QStringLiteral("c4"), QStringLiteral("a!b")},
-		{QStringLiteral("c5"), QString()}};
+		{QStringLiteral("c5"), QString()},
+		{QStringLiteral("c6"), QStringLiteral("Smith; Jones Ltd")}};
 	for (const QPair<QString, QString>& row : rows){
 		QVERIFY(query.prepare(QStringLiteral(R"(INSERT INTO "Items" ("Id", "Name") VALUES (?, ?))")));
 		query.addBindValue(row.first);
@@ -57,7 +58,7 @@ void CContainsConditionSqliteTest::ContainsTest_data()
 	QTest::addColumn<QStringList>("ids");
 
 	QTest::newRow("part of a word, another case") << QStringLiteral("SUPPLY") << QStringList{QStringLiteral("c1")};
-	QTest::newRow("several rows") << QStringLiteral("s") << QStringList{QStringLiteral("c1"), QStringLiteral("c2"), QStringLiteral("c3")};
+	QTest::newRow("several rows") << QStringLiteral("s") << QStringList{QStringLiteral("c1"), QStringLiteral("c2"), QStringLiteral("c3"), QStringLiteral("c6")};
 	QTest::newRow("underscore as it is") << QStringLiteral("_level") << QStringList{QStringLiteral("c2")};
 	QTest::newRow("underscore is no wildcard") << QStringLiteral("s_p") << QStringList();
 	QTest::newRow("percent as it is") << QStringLiteral("100%") << QStringList{QStringLiteral("c2")};
@@ -65,6 +66,7 @@ void CContainsConditionSqliteTest::ContainsTest_data()
 	QTest::newRow("the escape character") << QStringLiteral("a!b") << QStringList{QStringLiteral("c4")};
 	QTest::newRow("a quote") << QStringLiteral("it's") << QStringList{QStringLiteral("c3")};
 	QTest::newRow("a quote and a statement") << QStringLiteral("x'; DROP TABLE \"Items\"; --") << QStringList();
+	QTest::newRow("a semicolon") << QStringLiteral("Smith; J") << QStringList{QStringLiteral("c6")};
 	QTest::newRow("nothing found") << QStringLiteral("no such") << QStringList();
 }
 
@@ -74,9 +76,8 @@ void CContainsConditionSqliteTest::ContainsTest()
 	QFETCH(QString, text);
 	QFETCH(QStringList, ids);
 
-	// The delegates run the statements as the collection does: ';' encoded is restored
-	QString condition = imtdb::CreateContainsIgnoringCaseCondition(QStringLiteral(R"("Name")"), text);
-	condition.replace('\b', ';');
+	// The providers run the condition as it is given, without restoring anything
+	const QString condition = imtdb::CreateContainsIgnoringCaseCondition(QStringLiteral(R"("Name")"), text);
 
 	QSqlQuery query(QSqlDatabase::database(m_connectionName));
 	QVERIFY2(query.exec(QStringLiteral(R"(SELECT "Id" FROM "Items" WHERE %1 ORDER BY "Id")").arg(condition)), qPrintable(query.lastError().text() + " " + condition));
@@ -91,7 +92,7 @@ void CContainsConditionSqliteTest::ContainsTest()
 	// The table is still there
 	QVERIFY(query.exec(QStringLiteral(R"(SELECT COUNT(*) FROM "Items")")));
 	QVERIFY(query.next());
-	QCOMPARE(query.value(0).toInt(), 5);
+	QCOMPARE(query.value(0).toInt(), 6);
 }
 
 

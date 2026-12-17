@@ -248,8 +248,9 @@ AudienceSharingContracts CContractRelationshipProviderComp::GetAudienceSharingCo
 		return retVal;
 	}
 
+	// Only the contracts with a list, by the index: an organization may have tens of thousands of others
 	bool isRead = false;
-	const ContractInfoList contracts = m_contractProviderCompPtr->GetContractsOfParty(tenantId, productId, &isRead);
+	const ContractInfoList contracts = m_contractProviderCompPtr->GetAudienceContracts(tenantId, productId, &isRead);
 	const QDateTime now = QDateTime::currentDateTimeUtc();
 	QByteArrayList contractIds;
 	for (const IContractInfoSharedPtr& contractPtr : contracts){

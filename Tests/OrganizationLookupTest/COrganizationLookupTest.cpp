@@ -65,6 +65,7 @@
 #include <imtauth/CUserVerificationControllerComp.h>
 #include <imtauthgql/CContractNotificationPublisherComp.h>
 #include <imtauthgql/CContractProposalControllerComp.h>
+#include <imtauthgql/TenantAccess.h>
 #include <imtauth/IUserContractProposals.h>
 #include <imtgql/CGqlContext.h>
 #include <imtgql/CGqlRequest.h>
@@ -1348,6 +1349,100 @@ void COrganizationLookupTest::testRemoveMembership_RefusedWhenItCannotBeRead()
 }
 
 
+namespace
+{
+
+
+/**
+	The membership manager keeping the events of each of its notifications.
+*/
+class CTestMembershipManagerComp: public imtauth::CTenantMembershipManagerComp
+{
+public:
+	typedef imtauth::CTenantMembershipManagerComp BaseClass;
+
+	I_BEGIN_COMPONENT(CTestMembershipManagerComp);
+	I_END_COMPONENT;
+
+	QList<QList<QVariantMap>> m_notifications;
+
+	// reimplemented (istd::IChangeable)
+	virtual void EndChanges(const ChangeSet& changeSet) override
+	{
+		const QList<QVariantMap> events = imtauth::TenantEvent::GetEvents(changeSet);
+		if (!events.isEmpty()){
+			m_notifications.append(events);
+		}
+
+		BaseClass::EndChanges(changeSet);
+	}
+};
+
+
+} // anonymous namespace
+
+
+void COrganizationLookupTest::testRemoveTenant_TheMembersAreToldTheirMembershipEnded()
+{
+	namespace te = imtauth::TenantEvent;
+
+	CTenantFixture tenants;
+	CMembershipFixture memberships;
+
+	icomp::TSimSharedComponentPtr<CTestMembershipManagerComp> manager;
+	manager->SetRef("MembershipCollection", memberships.collection);
+	manager->SetRef("TenantManager", tenants.manager);
+	manager->SetFactory("MembershipFactory", &memberships.membershipFactory);
+	manager->InitComponent();
+
+	const QByteArray ownerId = NewId();
+	const QByteArray memberId = NewId();
+	const QByteArray tenantId = tenants.Add(ownerId, ownerId);
+	const QByteArray otherTenantId = tenants.Add(ownerId, ownerId);
+	const QByteArray ownerMembershipId = memberships.Add(ownerId, tenantId);
+	const QByteArray membershipId = memberships.Add(memberId, tenantId);
+	memberships.Add(memberId, otherTenantId);
+
+	const QList<QVariantMap> removals = imtauthgql::CollectMembershipRemovals(manager.GetImpl(), tenantId, QStringLiteral("Acme"));
+	QCOMPARE(removals.count(), 2);
+
+	// The database removes the memberships with the organization and publishes nothing
+	QVERIFY(memberships.Collection().RemoveElements({ownerMembershipId, membershipId}));
+	QVERIFY(manager->m_notifications.isEmpty());
+
+	imtauthgql::PublishMembershipRemovals(manager.GetImpl(), removals);
+
+	// The owner leaves too: an owner in the session of the organization is moved out of it
+	QList<QVariantMap> events;
+	for (const QList<QVariantMap>& notificationEvents : std::as_const(manager->m_notifications)){
+		events += notificationEvents;
+	}
+	QCOMPARE(events.count(), 2);
+	QMap<QByteArray, QByteArray> membershipOfUser;
+	for (const QVariantMap& event : events){
+		QCOMPARE(event.value(te::s_type).toString(), te::s_membershipRemoved);
+		QCOMPARE(event.value(te::s_tenantId).toByteArray(), tenantId);
+		QCOMPARE(event.value(te::s_tenantName).toString(), QStringLiteral("Acme"));
+		membershipOfUser.insert(event.value(te::s_userId).toByteArray(), event.value(te::s_membershipId).toByteArray());
+	}
+	QCOMPARE(membershipOfUser, (QMap<QByteArray, QByteArray>{{ownerId, ownerMembershipId}, {memberId, membershipId}}));
+
+	// The event says what the removal of a single member says
+	manager->m_notifications.clear();
+	const QByteArray otherMembershipId = memberships.Add(NewId(), otherTenantId);
+	QVERIFY(manager->RemoveMembership(otherMembershipId));
+	QCOMPARE(manager->m_notifications.count(), 1);
+	for (const QString& key : manager->m_notifications.first().first().keys()){
+		QVERIFY2(events.first().contains(key), qPrintable(key));
+	}
+
+	// Nothing to tell, nothing published
+	manager->m_notifications.clear();
+	imtauthgql::PublishMembershipRemovals(manager.GetImpl(), imtauthgql::CollectMembershipRemovals(manager.GetImpl(), tenantId, QString()));
+	QVERIFY(manager->m_notifications.isEmpty());
+}
+
+
 void COrganizationLookupTest::testVerifyUser_CodeThatCannotBeRemovedStaysBlocked()
 {
 	CVerificationFixture fixture;
@@ -2200,7 +2295,10 @@ public:
 	{
 		change = imtauth::ContractAudienceChange();
 		for (const QByteArray& userId : userIds){
-			change.removedCount += audiences[contractId].remove(userId);
+			if (audiences[contractId].remove(userId) > 0){
+				++change.removedCount;
+				change.userIds.append(userId);
+			}
 		}
 
 		return isReadable;
@@ -3234,6 +3332,54 @@ void COrganizationLookupTest::testContracts_SelectionAndCacheAreProductScoped()
 }
 
 
+void COrganizationLookupTest::testContracts_ListShowsOnlyTheContractsOfTheOrganization()
+{
+	// A collection that ignores the list filter gives every contract
+	CContractFixture fixture;
+	fixture.contracts->SetFilterSupported(false);
+	const QByteArray own = fixture.Add("ProLife");
+
+	auto addOther = [&fixture](const QByteArray& initiatorId, const QByteArray& otherId, bool isSent){
+		imtauth::CIdentifiableContractInfo contract;
+		contract.SetContractId(NewId());
+		contract.SetProductId("ProLife");
+		contract.SetInitiatorTenantId(initiatorId);
+		contract.SetRevision(1);
+		if (isSent){
+			contract.SetSubmittedAt(QDateTime::currentDateTimeUtc());
+		}
+		imtauth::IContractInfo::Party initiator;
+		initiator.tenantId = initiatorId;
+		imtauth::IContractInfo::Party other;
+		other.tenantId = otherId;
+		contract.SetParties({initiator, other});
+
+		return fixture.contracts->AddObject("Contract", contract, contract.GetContractId());
+	};
+
+	const QByteArray received = addOther("partner", QByteArrayLiteral("11111111-1111-4111-8111-111111111111"), true);
+	addOther("partner", QByteArrayLiteral("11111111-1111-4111-8111-111111111111"), false);
+	addOther("partner", "stranger", true);
+
+	imtauth::ContractListRequest request;
+	request.tenantId = QByteArrayLiteral("11111111-1111-4111-8111-111111111111");
+	request.includeOrganization = true;
+	imtauth::ContractListPage page;
+	QVERIFY(fixture.manager->ListContracts(request, page));
+
+	QByteArrayList contractIds;
+	for (const imtauth::IContractInfoSharedPtr& contractPtr : std::as_const(page.contracts)){
+		contractIds.append(contractPtr->GetContractId());
+	}
+	std::sort(contractIds.begin(), contractIds.end());
+	QByteArrayList expectedIds = {own, received};
+	std::sort(expectedIds.begin(), expectedIds.end());
+
+	// Neither the contract of two others nor the draft of the partner it was not sent yet
+	QCOMPARE(contractIds, expectedIds);
+}
+
+
 namespace
 {
 
@@ -4223,6 +4369,42 @@ void COrganizationLookupTest::testContracts_UserAddedAgainAnswersAgain()
 	QVERIFY2(fixture.manager->AddContractAudience(actor, request, change, error), qPrintable(error));
 	QCOMPARE(OfferedUserIds(fixture.manager->TakeEvents()), QStringList({QStringLiteral("external")}));
 	QVERIFY(!fixture.manager->GetMemberAcceptance(contractId, "external").IsValid());
+}
+
+
+void COrganizationLookupTest::testContracts_RemovingFromTheListKeepsTheAnswersOfOthers()
+{
+	const QByteArray tenantId = "11111111-1111-4111-8111-111111111111";
+	const imtauth::ContractActor actor = {tenantId, "user", QStringLiteral("User"), "ProLife"};
+	CContractFixture fixture(0, true);
+	fixture.audience->eligibleUserIds = {"external", "other"};
+	QString error;
+	const QByteArray contractId = fixture.CreateAudienceContract(actor, true, error);
+	QVERIFY2(!contractId.isEmpty(), qPrintable(error));
+	imtauth::ContractAudienceAddRequest request;
+	request.contractId = contractId;
+	request.userIds = {"external", "other"};
+	imtauth::ContractAudienceChange change;
+	QVERIFY2(fixture.manager->AddContractAudience(actor, request, change, error), qPrintable(error));
+	QVERIFY2(fixture.Conclude(actor, contractId, error), qPrintable(error));
+
+	// The stranger answered without being on the list, e.g. as a member of a group of the contract who left it since
+	const int revision = fixture.manager->GetContract(contractId)->GetRevision();
+	const imtauth::ContractActor external = {QByteArray(), "external", QStringLiteral("External"), "ProLife"};
+	QVERIFY2(fixture.manager->AnswerContract(external, contractId, revision, true, QString(), error), qPrintable(error));
+	AddAnswer(fixture, contractId, "stranger");
+
+	// Only the user taken out loses the answer, not the one asked for who was never listed
+	QVERIFY2(fixture.manager->RemoveContractAudience(actor, contractId, {"external", "stranger", "external"}, change, error), qPrintable(error));
+	QCOMPARE(change.removedCount, 1);
+	QCOMPARE(change.userIds, QByteArrayList({"external"}));
+	QVERIFY(!fixture.manager->GetMemberAcceptance(contractId, "external").IsValid());
+	QVERIFY(fixture.manager->GetMemberAcceptance(contractId, "stranger").IsValid());
+
+	// Nobody listed among them: nothing is forgotten
+	QVERIFY2(fixture.manager->RemoveContractAudience(actor, contractId, {"stranger"}, change, error), qPrintable(error));
+	QCOMPARE(change.removedCount, 0);
+	QVERIFY(fixture.manager->GetMemberAcceptance(contractId, "stranger").IsValid());
 }
 
 

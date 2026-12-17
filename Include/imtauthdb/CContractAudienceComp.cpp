@@ -193,6 +193,8 @@ bool CContractAudienceComp::AddUsers(const imtauth::ContractAudienceAddRequest& 
 	}
 
 	QByteArrayList requestedIds;
+	// A user the organization may not list is reported as it was asked for: an imported ID would tell that the account exists
+	QHash<QByteArray, QString> importedIdentifiers;
 	if (request.source == imtauth::ContractAudienceEntry::S_IMPORT){
 		QHash<QString, QByteArray> foundIds;
 		if (!ResolveIdentifiers(request.identifiers, foundIds)){
@@ -213,6 +215,9 @@ bool CContractAudienceComp::AddUsers(const imtauth::ContractAudienceAddRequest& 
 			}
 			else{
 				requestedIds.append(userId);
+				if (!importedIdentifiers.contains(userId)){
+					importedIdentifiers.insert(userId, trimmed);
+				}
 			}
 		}
 
@@ -245,7 +250,7 @@ bool CContractAudienceComp::AddUsers(const imtauth::ContractAudienceAddRequest& 
 		QStringList rows;
 		for (const QByteArray& userId : portion){
 			if (!eligibleIds.contains(userId)){
-				change.notFound.append(QString::fromUtf8(userId));
+				change.notFound.append(importedIdentifiers.value(userId, QString::fromUtf8(userId)));
 			}
 			else if (listedIds.contains(userId)){
 				++change.alreadyCount;

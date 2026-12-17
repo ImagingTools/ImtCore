@@ -45,6 +45,7 @@ static const QByteArray s_partyFilterParamId = QByteArrayLiteral("PartyTenantId"
 static const QByteArray s_statesFilterParamId = QByteArrayLiteral("ContractStates");
 static const QByteArray s_granteesFilterParamId = QByteArrayLiteral("GranteeTenantIds");
 static const QByteArray s_grantorFilterParamId = QByteArrayLiteral("GrantorTenantId");
+static const QByteArray s_audienceTenantFilterParamId = QByteArrayLiteral("AudienceTenantId");
 
 
 QByteArray CreateId()
@@ -74,6 +75,29 @@ bool IsNegotiatedState(ContractState state)
 bool IsUnknownChannel(IContractInfo::PartyChannel channel)
 {
 	return channel == IContractInfo::PC_CONNECTION_CODE || channel == IContractInfo::PC_DIRECTORY;
+}
+
+
+/**
+	Whether a list of the organization may show the contract: its own, or a sent one it is a party of.
+*/
+bool IsListedFor(const IContractInfo& contract, const QByteArray& tenantId)
+{
+	if (contract.GetInitiatorTenantId() == tenantId){
+		return true;
+	}
+
+	if (!contract.GetSubmittedAt().isValid()){
+		return false;
+	}
+
+	for (const IContractInfo::Party& party : contract.GetParties()){
+		if (party.kind == IContractInfo::PK_ORGANIZATION && party.tenantId == tenantId){
+			return true;
+		}
+	}
+
+	return false;
 }
 
 
@@ -349,6 +373,11 @@ bool CContractManagerComp::ListContracts(const ContractListRequest& request, Con
 			continue;
 		}
 
+		// A collection that does not know the list filter gives every contract: one of another organization is never shown
+		if (!IsListedFor(*contractPtr, request.tenantId)){
+			continue;
+		}
+
 		// The selection by the stored state is wider than now: a contract that ended since is no longer binding
 		if ((!groupSet.isEmpty() || audienceContractIds.contains(contractId)) && contractPtr->GetInitiatorTenantId() == request.tenantId
 					&& IsInternalContract(*contractPtr) && IsConcludedState(ComputeContractState(*contractPtr, now).state)){
@@ -504,6 +533,55 @@ ContractInfoList CContractManagerComp::GetContractsGivingTo(
 		if (isGiving && contractPtr->GetProductId() == productId && contractPtr->GetSubmittedAt().isValid()){
 			retVal.append(IContractInfoSharedPtr::CreateFromUnique(std::move(contractPtr)));
 		}
+	}
+
+	if (isReadPtr != nullptr){
+		*isReadPtr = isRead;
+	}
+
+	return retVal;
+}
+
+
+ContractInfoList CContractManagerComp::GetAudienceContracts(const QByteArray& tenantId, const QByteArray& productId, bool* isReadPtr) const
+{
+	ContractInfoList retVal;
+	if (isReadPtr != nullptr){
+		*isReadPtr = false;
+	}
+
+	if (tenantId.isEmpty() || productId.isEmpty()){
+		return retVal;
+	}
+
+	iprm::CTextParam audienceParam;
+	audienceParam.SetText(QString::fromUtf8(tenantId));
+	iprm::CTextParam productParam;
+	productParam.SetText(QString::fromUtf8(productId));
+	iprm::CParamsSet filterParams;
+	filterParams.SetEditableParameter(s_audienceTenantFilterParamId, &audienceParam);
+	filterParams.SetEditableParameter("ProductId", &productParam);
+
+	ilog::CMessageContainer readErrors;
+	const QByteArrayList contractIds = m_contractCollectionCompPtr->GetElementIds(0, -1, &filterParams, &readErrors);
+	bool isRead = readErrors.GetWorstCategory() < istd::IInformationProvider::IC_ERROR;
+
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	for (const QByteArray& contractId : contractIds){
+		IContractInfoUniquePtr contractPtr = ReadContract(contractId);
+		if (!contractPtr.IsValid()){
+			isRead = false;
+
+			continue;
+		}
+
+		// A collection that does not know the filter gives every contract
+		if (contractPtr->GetInitiatorTenantId() != tenantId || contractPtr->GetProductId() != productId || FindAudienceParty(*contractPtr) < 0
+					|| !IsConcludedState(ComputeContractState(*contractPtr, now).state)){
+			continue;
+		}
+
+		retVal.append(IContractInfoSharedPtr::CreateFromUnique(std::move(contractPtr)));
 	}
 
 	if (isReadPtr != nullptr){
@@ -1494,17 +1572,40 @@ bool CContractManagerComp::RemoveContractAudience(
 		return false;
 	}
 
-	if (!m_contractAudienceCompPtr->RemoveUsers(contractId, userIds, change)){
-		errorMessage = QStringLiteral("The users could not be taken out of the contract");
+	// A portion names every user it took out: only those lose their answers, not the ones never listed
+	QByteArrayList uniqueIds;
+	QSet<QByteArray> seenIds;
+	for (const QByteArray& userId : userIds){
+		if (!userId.isEmpty() && !seenIds.contains(userId)){
+			seenIds.insert(userId);
+			uniqueIds.append(userId);
+		}
+	}
 
-		return false;
+	for (int index = 0; index < uniqueIds.size(); index += IContractAudience::s_maxListedUsers){
+		ContractAudienceChange portionChange;
+		if (!m_contractAudienceCompPtr->RemoveUsers(contractId, uniqueIds.mid(index, IContractAudience::s_maxListedUsers), portionChange)){
+			errorMessage = QStringLiteral("The users could not be taken out of the contract");
+
+			return false;
+		}
+
+		ForgetAudienceAnswers(*contractPtr, portionChange.userIds);
+
+		change.removedCount += portionChange.removedCount;
+		for (const QByteArray& userId : std::as_const(portionChange.userIds)){
+			if (change.userIds.size() < IContractAudience::s_maxListedUsers){
+				change.userIds.append(userId);
+			}
+			else{
+				change.isTruncated = true;
+			}
+		}
 	}
 
 	if (change.removedCount == 0){
 		return true;
 	}
-
-	ForgetAudienceAnswers(*contractPtr, userIds);
 
 	// The offers of the users taken out are withdrawn by the check of the audience
 	ChangeRecord record;

@@ -23,7 +23,7 @@ ElementView {
 	property string errorText: qsTr("Enter the correct value");
 	property bool showErrorWhenInvalid: false;
 	// Holds the error back until the field is edited or revealError() is called (on a save), so an untouched form is not all red.
-	property bool deferErrorUntilEdited: true;
+	property bool deferErrorUntilEdited: false;
 	property bool errorRevealed: false;
 	readonly property bool errorShown: showErrorWhenInvalid && !acceptableInput && (!deferErrorUntilEdited || errorRevealed);
 

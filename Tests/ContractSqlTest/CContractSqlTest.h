@@ -34,6 +34,7 @@ private slots:
 	void testListFilter_SentOnlyWithoutTheExcludedContract();
 	void testListPages_StableOrderAndCount();
 	void testAllocationIndex_FilledForAnOlderDatabase();
+	void testStateSchedule_FilledForAnOlderDatabase();
 	void testPartyCandidates_TheAddressBookAndTheConcludedContracts();
 	void testPartyCandidates_PortionsByName();
 	void testPartyCandidates_SearchesTheNameAsText();
@@ -56,8 +57,11 @@ private slots:
 	void testContractAudience_BoundUsersAndRevisions();
 	void testContractAudience_CandidatesAndTheUsersOfAContract();
 	void testListFilter_ContractsAddressingTheUser();
+	void testAudienceFilter_TheConcludedContractsWithAList();
 	void testUserContracts_FromEveryOrganization();
+	void testUserContracts_OnlyAskedAnswersAndTheStateOfNow();
 	void testUserConnections_RequestsInBothDirections();
+	void testUserConnections_AnInvitationFindsItsUserLater();
 	void testUserConnections_ConnectionsOfBothSides();
 	void testContractAudience_ConnectedUsersMayBeAdded();
 	void testContractProposals_StoredListedAndClosed();
