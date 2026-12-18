@@ -9,11 +9,11 @@
 
 // ACF includes
 #include <iser/ISerializable.h>
-#include <imod/TSingleModelObserverBase.h>
+#include <iser/IVersionInfo.h>
 #include <ilog/TLoggerCompWrap.h>
 #include <ifile/IFilePersistence.h>
 #include <ifile/IFileNameParam.h>
-#include <idoc/IDocumentStateComparator.h>
+#include <idoc/CDocumentStateComparator.h>
 #include <idoc/IUndoManager.h>
 
 // ImtCore includes
@@ -36,24 +36,26 @@ namespace imtdoc
 
 	Unlike \ref idoc::CSerializedUndoManagerComp, which keeps all undo/redo snapshots in memory, this
 	component persists each document state to a separate file. Only two snapshots stay in memory: the
-	document as it is now and the state stored by StoreDocumentState(), so the memory footprint does not
-	grow with the history. This is well suited for large documents or long undo histories.
+	document as it is now and the state stored by StoreDocumentState(), which is kept by the base class
+	\ref idoc::CDocumentStateComparator, so the memory footprint does not grow with the history. This is
+	well suited for large documents or long undo histories.
 
-	A snapshot is the document serialized to a memory archive without version information. A change
+	A snapshot is the document serialized to a memory archive, with the version information of the
+	comparator, as the memory archives of \ref idoc::CDocumentStateComparator. The comparator takes it from
+	the optional \b VersionInfo; if it is not set, all version dependent data is skipped during the
+	serialization of the document state. A change
 	serializes the document once, after the change, and compares the snapshot with the one before the
 	change: a change that left the document as it was is not recorded and writes no file. A recorded change
 	writes the snapshot after the change to a file, and the snapshot before it unless a file already holds
-	it. Undo and redo load a step file and keep its bytes as the snapshot of the document. The check whether
-	the document differs from its stored state compares the two snapshots in memory: it serializes the
-	document only when no snapshot of it is known, e.g. after a change marked \c CF_NO_UNDO.
+	it. Undo and redo load a step file and keep its bytes as the snapshot of the document.
 
-	A step file holds the bytes of a snapshot and has the extension \c snapshot. It is named when it is
-	written and never renamed: \c Undo_<n> holds the document at step n, the position it takes in the undo
-	list, \c Redo_<n> a state written by an undo for position n of the redo list, and \c CurrentState a state
-	written for the history or for StoreDocumentState() when no step file holds the document. Step files of
-	histories written before the snapshot format are read with \b DocumentPersistence. Files backing steps
-	that are no longer needed (for example when the redo list is cleared after a new change) are removed
-	automatically.
+	A step file holds the bytes of a snapshot and has the extension \c snapshot. It is named \c Step_<n> with a
+	number that no other step file of the document has, and is never renamed: the list that holds a step tells
+	whether it is an undo or a redo step, not its file name. The numbers continue after the highest number of the
+	loaded history. A history written before the snapshot format is not loaded: it is discarded and its step files
+	are removed. Files backing steps that are no longer needed (for example when the redo list is cleared after a
+	new change) are removed automatically, and step files that the loaded history does not refer to, e.g. left by
+	a server that stopped before it saved its history, are removed when the document context is initialized.
 
 	The steps are stored in a subdirectory of \b RootFolder identified by the document whose
 	state is undone/redone: \c <RootFolder>/<DocumentTypeId>/<DocumentId>. The document identity
@@ -67,20 +69,25 @@ namespace imtdoc
 	The observed document is not written into the archive itself: instead, the archive refers to the step file
 	that holds its state at the current step and, when loading the history, the observed document is brought
 	back to the content it had at the current step by deserializing it from the file corresponding to that step.
-	The archive also refers to the step file of the state stored by StoreDocumentState(), usually a step of the
-	history, so after a restart the document compares equal to its stored state at the step it was stored at,
-	whatever state it was opened with. A history written before this reference was kept still loads, and the
-	document then keeps the state stored when it was opened.
+	The archive also refers to the step of the history that holds the state stored by StoreDocumentState(), if
+	a step holds it. When the history is loaded, the snapshot of this step is set as the stored state of the
+	comparator: a snapshot is serialized as the comparator stores a state, so the document is not loaded from it.
+	If the history is loaded before a document is observed, this is done as soon as the document is attached. So after a restart the document
+	compares equal to its stored state at the step it was stored at, whatever state it was opened with. A history
+	written before this reference was kept, or without a step holding the stored state, still loads, and the
+	document then keeps the state stored when it was opened. So does a history whose step holding the stored state
+	was written with other version information, e.g. by an older version of the application: a snapshot written
+	with other versions never compares equal to the document, so the state stored when it was opened is kept.
 */
 class CFileBasedUndoManagerComp:
 			public ilog::CLoggerComponentBase,
-			public imod::TSingleModelObserverBase<iser::ISerializable>,
+			public idoc::CDocumentStateComparator,
 			virtual public imtdoc::IPersistentUndoManager,
 			virtual public iser::ISerializable
 {
 public:
 	typedef icomp::CComponentBase BaseClass;
-	typedef imod::TSingleModelObserverBase<iser::ISerializable> BaseClass2;
+	typedef idoc::CDocumentStateComparator BaseClass2;
 
 	I_BEGIN_COMPONENT(CFileBasedUndoManagerComp);
 		I_REGISTER_INTERFACE(idoc::IUndoManager);
@@ -88,10 +95,10 @@ public:
 		I_REGISTER_INTERFACE(imtdoc::IPersistentUndoManager);
 		I_REGISTER_INTERFACE(imod::IObserver);
 		I_REGISTER_INTERFACE(iser::ISerializable);
-		I_ASSIGN(m_documentPersistenceCompPtr, "DocumentPersistence", "Persistence reading the step files of histories written before the snapshot format", true, "DocumentPersistence");
 		I_ASSIGN(m_undoManagerPersistenceCompPtr, "UndoManagerPersistence", "Persistence used to serialize CFileBasedUndoManagerComp state", false, "UndoManagerPersistence");
 		I_ASSIGN(m_rootFolderCompPtr, "RootFolder", "Root folder where the state of this undo manager and the document snapshots are stored", true, "RootFolder");
 		I_ASSIGN(m_undoManagerFilePathCompPtr, "UndoManagerFilePath", "File path for serializing CFileBasedUndoManagerComp state", false, "UndoManagerFilePath");
+		I_ASSIGN(m_versionInfoCompPtr, "VersionInfo", "Provide information about archive versions used to serialize the document state", false, "VersionInfo");
 	I_END_COMPONENT;
 
 	CFileBasedUndoManagerComp();
@@ -111,10 +118,11 @@ public:
 	virtual bool RemoveAllDocumentContexts() override;
 
 	// reimplemented (idoc::IDocumentStateComparator)
-	virtual bool HasStoredDocumentState() const override;
 	virtual bool StoreDocumentState() override;
+	/**
+		Not supported: the document is not changed and false is returned.
+	*/
 	virtual bool RestoreDocumentState() override;
-	virtual DocumentChangeFlag GetDocumentChangeFlag() const override;
 
 	// reimplemented (imod::IObserver)
 	virtual bool OnModelAttached(imod::IModel* modelPtr, istd::IChangeable::ChangeSet& changeMask) override;
@@ -132,7 +140,7 @@ protected:
 		const QString& GetFilePath() const;
 		void SetAutoRemoveOnDestroy(bool value);
 		/**
-			Snapshot the step file holds; empty if the file cannot be read or was written before the snapshot format.
+			Snapshot the step file holds; empty if the file cannot be read.
 		*/
 		QByteArray ReadData() const;
 
@@ -160,7 +168,7 @@ protected:
 	/**
 		Write a snapshot to a new step file.
 	*/
-	UndoStep* CreateStep(const QByteArray& data, const QString& stepFileName);
+	UndoStep* CreateStep(const QByteArray& data);
 	/**
 		Load a step file into the object.
 		\param data	the snapshot of the loaded object; empty for a step file written before the snapshot format.
@@ -178,10 +186,39 @@ protected:
 	void UpdateDocumentState();
 	void RestoreObservedObject(const UndoStepPtr& statePtr);
 	/**
-		Take the state stored by StoreDocumentState() from a step file of a loaded history.
+		Step of the history whose file is \c filePath; empty if no step holds this file.
 	*/
-	void LoadStoredState(const QString& filePath);
-	QString CreateStepFilePath(const QString& stepFileName) const;
+	UndoStepPtr FindStep(const QString& filePath) const;
+	/**
+		Set the snapshot of the step holding the stored state as the stored state of the comparator.
+		The document must be observed.
+	*/
+	void RestoreStoredDocumentState();
+	/**
+		Check if the document is at its stored state and no step holds the stored state.
+	*/
+	bool IsStoredStateWithoutStep() const;
+	/**
+		Check if the snapshot was written with the version information of the comparator.
+	*/
+	bool IsCurrentVersionSnapshot(const QByteArray& data) const;
+	/**
+		Path of a new step file, named with the next step number that no file in the storage directory has.
+		The storage directory is created if it does not exist; empty if it cannot be created.
+	*/
+	QString CreateStepFilePath();
+	/**
+		Set the next step number after the highest number of the step files of the history.
+	*/
+	void UpdateNextStepNumber();
+	/**
+		Remove the step files in the storage directory that no step of the history refers to.
+	*/
+	void RemoveOrphanStepFiles() const;
+	/**
+		Number of the step file \c Step_<n>; -1 if the file is not named so, e.g. written before the step numbers.
+	*/
+	static int GetStepNumber(const QString& filePath);
 	QString GetStorageDirectoryPath() const;
 	QString GetPersistenceFileExtension(ifile::IFilePersistence* persistencePtr) const;
 	QString GetUndoManagerFilePath() const;
@@ -195,13 +232,14 @@ protected:
 	virtual void AfterUpdate(imod::IModel* modelPtr, const istd::IChangeable::ChangeSet& changeSet) override;
 
 	// reimplemented (icomp::CComponentBase)
+	virtual void OnComponentCreated() override;
 	virtual void OnComponentDestroyed() override;
 
 private:
-	I_REF(ifile::IFilePersistence, m_documentPersistenceCompPtr);
 	I_REF(ifile::IFilePersistence, m_undoManagerPersistenceCompPtr);
 	I_REF(ifile::IFileNameParam, m_rootFolderCompPtr);
 	I_REF(ifile::IFileNameParam, m_undoManagerFilePathCompPtr);
+	I_REF(iser::IVersionInfo, m_versionInfoCompPtr);
 
 	UndoList m_undoList;
 	UndoList m_redoList;
@@ -215,10 +253,14 @@ private:
 	*/
 	QByteArray m_beginData;
 
-	int m_uniqueFileCounter;
-	UndoStepPtr m_currentStatePtr;
 	/**
-		Step whose file holds the document as it is now; empty if no file holds it.
+		Number of the next step file \c Step_<n> of the document.
+	*/
+	int m_nextStepNumber;
+	/**
+		Step whose file holds the document as it is now; empty if no file holds it. It is the current state of the
+		history: a history is saved with it and loaded into it. A history loaded while no document is observed keeps
+		its current state here until a document is attached.
 	*/
 	UndoStepPtr m_documentStatePtr;
 	/**
@@ -226,13 +268,18 @@ private:
 	*/
 	mutable QByteArray m_documentData;
 	/**
-		Step whose file holds the state stored by StoreDocumentState(); empty if no file holds it.
+		Step of the history holding the state stored by StoreDocumentState(); expired if no step holds it.
+		The step is not kept alive by this reference: a step that leaves the history no longer holds the stored state.
 	*/
-	UndoStepPtr m_storedStatePtr;
+	std::weak_ptr<UndoStep> m_storedStateStepPtr;
 	/**
-		Snapshot of the state stored by StoreDocumentState(); empty if no state is stored.
+		The history was loaded while no document was observed: the stored state is restored when a document is attached.
 	*/
-	QByteArray m_storedStateData;
+	bool m_isStoredStatePending;
+	/**
+		The document before the change in progress is at its stored state and no step holds the stored state.
+	*/
+	bool m_isBeginStateStored;
 
 	bool m_isBlocked;
 	bool m_isDestroying;
