@@ -1,0 +1,209 @@
+// Run: node --test tests/unit
+// RemoteScreen (ImtCore): the viewer of the Agentino desktop helper on a stand-in for RTCPeerConnection.
+// - signaling through QML: start() gives a hello, welcome makes the peer connection with the helper's ICE servers, the
+//   offer is answered, candidates go both ways, an error refuses; stop() closes the connection;
+// - the connection state, viewOnly and the size of the desktop as the helper gives them;
+// - input over the data channels: presses (Qt buttons as DOM buttons), moves, the wheel in Windows units, keys by code,
+//   points of the item as fractions of the video fitted in it; nothing while view-only or not controlling;
+// - the feedback of the bitrate controller goes every 250 ms.
+// The cases run on the sources (Runtime/) and on the built runtime the bundles take (dist/core.js).
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { runtimes } = require('./runtimes')
+
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
+// an object made in the runtime's realm as a plain one here (dist/core.js runs in its own context)
+const plain = (value) => JSON.parse(JSON.stringify(value))
+
+// the screens of a case are stopped after it, passed or not: their timers would keep the run going
+const live = []
+test.afterEach(() => {
+    for(let item of live.splice(0)) if(!item.$stopped) item.stop()
+})
+
+class FakeChannel {
+    constructor(label){
+        this.label = label
+        this.readyState = 'open'
+        this.sent = []
+    }
+    send(data){ this.sent.push(JSON.parse(data)) }
+}
+
+class FakePeerConnection {
+    constructor(config){
+        this.config = config
+        this.connectionState = 'new'
+        this.calls = []
+        this.closed = false
+        FakePeerConnection.made.push(this)
+    }
+    async setRemoteDescription(description){ this.calls.push(['remote', description]) }
+    async createAnswer(){ return { type: 'answer', sdp: 'answer-sdp' } }
+    async setLocalDescription(description){ this.localDescription = description }
+    async addIceCandidate(candidate){ this.calls.push(['candidate', candidate]) }
+    async getStats(){ return new Map() }
+    close(){ this.closed = true }
+    // the helper opens its channels
+    open(){
+        let control = new FakeChannel('control')
+        let fast = new FakeChannel('fast')
+        this.ondatachannel({ channel: control })
+        this.ondatachannel({ channel: fast })
+        return { control, fast }
+    }
+    setState(state){
+        this.connectionState = state
+        this.onconnectionstatechange()
+    }
+}
+FakePeerConnection.made = []
+
+function cases(name, runtime){
+    const { engine, types, keyEvent } = runtime
+
+    function screen(){
+        FakePeerConnection.made.length = 0
+        let item
+        engine.batch(() => {
+            item = new types.RemoteScreen(null)
+            item.width = 960
+            item.height = 600
+        })
+        live.push(item)
+        let signals = []
+        item.outgoingSignal.connect((data) => signals.push(JSON.parse(data)))
+        return { item, signals }
+    }
+
+    // a connected viewer: welcome, offer, the channels, the desktop 1920x1080 shown in 960x540 at y 30
+    async function connected(viewOnly = false){
+        let { item, signals } = screen()
+        item.start()
+        item.deliverSignal(JSON.stringify({ type: 'welcome', session: 1, viewOnly, iceServers: ['stun:stun.example:3478'] }))
+        item.deliverSignal({ type: 'offer', sdp: 'offer-sdp' })
+        await tick()
+        let pc = FakePeerConnection.made[0]
+        let channels = pc.open()
+        pc.$channels = channels
+        channels.control.onmessage({ data: JSON.stringify({ t: 'format', cw: 1920, ch: 1080, viewOnly }) })
+        pc.setState('connected')
+        return { item, signals, pc, ...channels }
+    }
+
+    test(name + ': start gives a hello, welcome makes the connection, the offer is answered', async () => {
+        globalThis.RTCPeerConnection = FakePeerConnection
+        let { item, signals } = screen()
+        assert.equal(item.connectionState, 'idle')
+        item.start()
+        assert.deepEqual(signals, [{ type: 'hello' }])
+        assert.equal(item.connectionState, 'signaling')
+        item.deliverSignal(JSON.stringify({ type: 'welcome', session: 1, viewOnly: true, iceServers: ['stun:a:1', 'turn:b:2'] }))
+        item.deliverSignal(JSON.stringify({ type: 'offer', sdp: 'offer-sdp' }))
+        item.deliverSignal(JSON.stringify({ type: 'candidate', candidate: 'candidate:1 1 udp 1 10.0.0.1 5000 typ host', mid: '0' }))
+        await tick()
+        await tick()
+        let pc = FakePeerConnection.made[0]
+        assert.deepEqual(plain(pc.config), { iceServers: [{ urls: 'stun:a:1' }, { urls: 'turn:b:2' }] })
+        assert.equal(item.viewOnly, true)
+        assert.equal(item.connectionState, 'connecting')
+        assert.deepEqual(plain(pc.calls[0]), ['remote', { type: 'offer', sdp: 'offer-sdp' }])
+        assert.deepEqual(plain(pc.calls[1]), ['candidate', { candidate: 'candidate:1 1 udp 1 10.0.0.1 5000 typ host', sdpMid: '0' }])
+        assert.deepEqual(signals[1], { type: 'answer', sdp: 'answer-sdp' })
+        pc.onicecandidate({ candidate: { candidate: 'candidate:2', sdpMid: '0' } })
+        pc.onicecandidate({ candidate: null })
+        assert.deepEqual(signals.slice(2), [{ type: 'candidate', candidate: 'candidate:2', mid: '0' }])
+        pc.setState('connected')
+        assert.equal(item.connected, true)
+        item.stop()
+        assert.equal(pc.closed, true)
+        assert.equal(item.connectionState, 'closed')
+        assert.equal(item.connected, false)
+        item.destroy()
+    })
+
+    test(name + ': the size of the desktop, presses, moves, the wheel and keys go to the helper', async () => {
+        globalThis.RTCPeerConnection = FakePeerConnection
+        let { item, control, fast, pc } = await connected()
+        assert.equal(item.remoteWidth, 1920)
+        assert.equal(item.remoteHeight, 1080)
+        assert.equal(item.$mousePress(480, 300, 1, 1, 0), true)
+        assert.deepEqual(control.sent.at(-1), { t: 'md', b: 0, x: 0.5, y: 0.5 })
+        item.$mouseMove(960, 570)
+        assert.deepEqual(fast.sent.at(-1), { t: 'mm', x: 1, y: 1 })
+        item.$mouseRelease(0, 0, 2)
+        assert.deepEqual(control.sent.at(-1), { t: 'mu', b: 2, x: 0, y: 0 })
+        item.$mousePress(480, 300, 4)
+        assert.deepEqual(control.sent.at(-1), { t: 'md', b: 1, x: 0.5, y: 0.5 })
+        // a notch down, then a touchpad's fractions
+        assert.equal(item.$wheel(10, 10, { x: 0, y: -120 }, { x: 0, y: 0 }), true)
+        assert.deepEqual(control.sent.at(-1), { t: 'wh', dx: 0, dy: -120 })
+        let count = control.sent.length
+        item.$wheel(10, 10, { x: 0, y: 0 }, { x: 0, y: 0.5 })
+        assert.equal(control.sent.length, count)
+        item.$wheel(10, 10, { x: 0, y: 1 }, { x: 0, y: 0.5 })
+        assert.deepEqual(control.sent.at(-1), { t: 'wh', dx: 0, dy: 1 })
+        let event = new keyEvent.KeyEvent({ key: 'a', code: 'KeyA' })
+        assert.equal(item.$keyEvent(event, 'pressed'), runtime.keys.ACCEPTED)
+        item.$keyEvent(event, 'released')
+        assert.deepEqual(control.sent.slice(-2), [{ t: 'kd', code: 'KeyA' }, { t: 'ku', code: 'KeyA' }])
+        item.$focusEvent(false)
+        assert.deepEqual(control.sent.at(-1), { t: 'release' })
+        // not controlling: the keys are released, nothing goes
+        item.controlEnabled = false
+        assert.deepEqual(control.sent.at(-1), { t: 'release' })
+        count = control.sent.length
+        item.$mousePress(480, 300, 1)
+        assert.equal(item.$keyEvent(event, 'pressed'), 0)
+        assert.equal(item.$wheel(10, 10, { x: 0, y: 120 }, { x: 0, y: 0 }), false)
+        assert.equal(control.sent.length, count)
+        item.stop()
+        assert.equal(pc.closed, true)
+        item.destroy()
+    })
+
+    test(name + ': view-only takes no input', async () => {
+        globalThis.RTCPeerConnection = FakePeerConnection
+        let { item, control, fast } = await connected(true)
+        assert.equal(item.viewOnly, true)
+        item.$mousePress(480, 300, 1)
+        item.$hoverMove(100, 100)
+        assert.equal(item.$keyEvent(new keyEvent.KeyEvent({ key: 'a', code: 'KeyA' }), 'pressed'), 0)
+        assert.equal(control.sent.filter((m) => m.t !== 'ping').length, 0)
+        assert.equal(fast.sent.length, 0)
+        item.stop()
+        item.destroy()
+    })
+
+    test(name + ': the feedback of the bitrate controller goes every 250 ms', async () => {
+        globalThis.RTCPeerConnection = FakePeerConnection
+        let { item, control } = await connected()
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        let feedback = control.sent.filter((m) => m.t === 'fb')
+        assert.ok(feedback.length >= 1)
+        assert.deepEqual(feedback[0], { t: 'fb', q: 0, kbps: 0, loss: 0 })
+        item.stop()
+        let count = control.sent.length
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        assert.equal(control.sent.length, count)
+        item.destroy()
+    })
+
+    test(name + ': an error of the helper refuses, without RTCPeerConnection the browser cannot', async () => {
+        globalThis.RTCPeerConnection = FakePeerConnection
+        let { item } = screen()
+        item.start()
+        item.deliverSignal({ type: 'error', message: 'refused' })
+        await tick()
+        assert.equal(item.connectionState, 'refused')
+        delete globalThis.RTCPeerConnection
+        item.start()
+        item.deliverSignal({ type: 'welcome', iceServers: [] })
+        await tick()
+        assert.equal(item.connectionState, 'unsupported')
+        item.deliverSignal('not json')
+        item.destroy()
+    })
+}
+
+for(let [name, make] of runtimes) cases(name, make())

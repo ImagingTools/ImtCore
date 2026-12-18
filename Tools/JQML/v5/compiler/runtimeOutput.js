@@ -27,6 +27,7 @@ function compactRuntime(files, code, cache){
     }
     if(!imports.has('QtWebSockets') && !code.includes('WebSocket')) omit.add('./QtWebSockets/WebSocket')
     if(!code.includes('Canvas')) omit.add('./QtQuick/Canvas')
+    if(!code.includes('RemoteScreen')) omit.add('./ImtCore/RemoteScreen')
     if(!omit.size) return fullRuntime()
     const source = require('./runtimeBundle').sourcesBundle(omit)
     const build = () => require('./buildcore').buildCore(source)
