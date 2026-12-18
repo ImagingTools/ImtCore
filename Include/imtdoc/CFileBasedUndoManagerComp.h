@@ -13,7 +13,7 @@
 #include <ilog/TLoggerCompWrap.h>
 #include <ifile/IFilePersistence.h>
 #include <ifile/IFileNameParam.h>
-#include <idoc/CDocumentStateComparator.h>
+#include <idoc/IDocumentStateComparator.h>
 #include <idoc/IUndoManager.h>
 
 // ImtCore includes
@@ -39,8 +39,7 @@ namespace imtdoc
 	document as it is now and the state stored by StoreDocumentState(), so the memory footprint does not
 	grow with the history. This is well suited for large documents or long undo histories.
 
-	A snapshot is the document serialized to a memory archive, with the version information of the
-	comparator (none by default), as the memory archives of \ref idoc::CDocumentStateComparator. A change
+	A snapshot is the document serialized to a memory archive without version information. A change
 	serializes the document once, after the change, and compares the snapshot with the one before the
 	change: a change that left the document as it was is not recorded and writes no file. A recorded change
 	writes the snapshot after the change to a file, and the snapshot before it unless a file already holds
@@ -75,13 +74,13 @@ namespace imtdoc
 */
 class CFileBasedUndoManagerComp:
 			public ilog::CLoggerComponentBase,
-			public idoc::CDocumentStateComparator,
+			public imod::TSingleModelObserverBase<iser::ISerializable>,
 			virtual public imtdoc::IPersistentUndoManager,
 			virtual public iser::ISerializable
 {
 public:
 	typedef icomp::CComponentBase BaseClass;
-	typedef idoc::CDocumentStateComparator BaseClass2;
+	typedef imod::TSingleModelObserverBase<iser::ISerializable> BaseClass2;
 
 	I_BEGIN_COMPONENT(CFileBasedUndoManagerComp);
 		I_REGISTER_INTERFACE(idoc::IUndoManager);
@@ -114,6 +113,7 @@ public:
 	// reimplemented (idoc::IDocumentStateComparator)
 	virtual bool HasStoredDocumentState() const override;
 	virtual bool StoreDocumentState() override;
+	virtual bool RestoreDocumentState() override;
 	virtual DocumentChangeFlag GetDocumentChangeFlag() const override;
 
 	// reimplemented (imod::IObserver)
@@ -186,9 +186,6 @@ protected:
 	QString GetPersistenceFileExtension(ifile::IFilePersistence* persistencePtr) const;
 	QString GetUndoManagerFilePath() const;
 	void OnUndoManagerStateChanged(const istd::IChangeable::ChangeSet& changeSet, const istd::IChangeable* objectPtr);
-
-	// reimplemented (idoc::IDocumentStateComparator)
-	virtual bool RestoreDocumentState() override;
 
 	// reimplemented (imod::TSingleModelObserverBase<iser::ISerializable>)
 	virtual iser::ISerializable* CastFromModel(imod::IModel* modelPtr) const override;

@@ -29,16 +29,11 @@ namespace
 
 
 /**
-	Memory archive whose bytes are taken without a copy.
+	Memory archive without version information whose bytes are taken without a copy.
 */
 class CSnapshotArchive: public iser::CMemoryWriteArchive
 {
 public:
-	explicit CSnapshotArchive(const iser::IVersionInfo* versionInfoPtr)
-	:	iser::CMemoryWriteArchive(versionInfoPtr)
-	{
-	}
-
 	const QByteArray& GetData() const
 	{
 		return m_dataBuffer;
@@ -520,7 +515,7 @@ const QByteArray& CFileBasedUndoManagerComp::GetDocumentData() const
 {
 	iser::ISerializable* objectPtr = GetObservedObject();
 	if (m_documentData.isEmpty() && (objectPtr != NULL)){
-		CSnapshotArchive archive(GetVersionInfo());
+		CSnapshotArchive archive;
 		if (objectPtr->Serialize(archive)){
 			m_documentData = archive.GetData();
 		}
