@@ -10,6 +10,7 @@
         <file alias="imtauthgui/UserGroupCollectionView.qml">UserGroupCollectionView.qml</file>
         <file alias="imtauthgui/UserView.qml">UserView.qml</file>
         <file alias="imtauthgui/UserPanel.qml">UserPanel.qml</file>
+        <file alias="imtauthgui/WorkspaceRow.qml">WorkspaceRow.qml</file>
         <file alias="imtauthgui/WorkspaceSwitcher.qml">WorkspaceSwitcher.qml</file>
         <file alias="imtauthgui/UserTokenProvider.qml">UserTokenProvider.qml</file>
         <file alias="imtauthgui/RoleCollectionViewCommandsDelegate.qml">RoleCollectionViewCommandsDelegate.qml</file>

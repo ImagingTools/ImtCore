@@ -7,6 +7,7 @@ singleton AuthorizationController 1.0 AuthorizationController.qml
 SuperuserPasswordPage 1.0 SuperuserPasswordPage.qml
 
 UserPanel 1.0 UserPanel.qml
+WorkspaceRow 1.0 WorkspaceRow.qml
 WorkspaceSwitcher 1.0 WorkspaceSwitcher.qml
 UserTokenProvider 1.0 UserTokenProvider.qml
 

@@ -18732,6 +18732,18 @@ Choose a file and import?</source>
 <context>
     <name>ProfileGeneralPage</name>
     <message>
+        <source>Space on sign-in</source>
+        <translation>Пространство при входе</translation>
+    </message>
+    <message>
+        <source>Ask me on next sign-in</source>
+        <translation>Спрашивать при следующем входе</translation>
+    </message>
+    <message>
+        <source>You can choose a space next time you sign in.</source>
+        <translation>При следующем входе вы сможете выбрать пространство.</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtauthgui/ProfileGeneralPage.qml" line="+56"/>
         <source>Profile saved</source>
         <translation>Профиль сохранён</translation>
@@ -26879,6 +26891,34 @@ ID входных данных: </translation>
 <context>
     <name>UserPanel</name>
     <message>
+        <source>Save or close your edited documents before switching spaces.</source>
+        <translation>Сохраните или закройте изменённые документы перед сменой пространства.</translation>
+    </message>
+    <message>
+        <source>Switched to %1</source>
+        <translation>Вы перешли в «%1»</translation>
+    </message>
+    <message>
+        <source>Spaces</source>
+        <translation>Пространства</translation>
+    </message>
+    <message>
+        <source>Switch space</source>
+        <translation>Сменить пространство</translation>
+    </message>
+    <message>
+        <source>My documents and contracts</source>
+        <translation>Мои документы и договоры</translation>
+    </message>
+    <message>
+        <source>Invitations</source>
+        <translation>Приглашения</translation>
+    </message>
+    <message>
+        <source>Create organization</source>
+        <translation>Создать организацию</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+334"/>
         <source>Settings</source>
         <translation>Настройки</translation>
@@ -26965,14 +27005,6 @@ ID входных данных: </translation>
     <message>
         <source>Personal space settings</source>
         <translation>Настройки личного пространства</translation>
-    </message>
-    <message>
-        <source>Create organization...</source>
-        <translation>Создать организацию...</translation>
-    </message>
-    <message>
-        <source>Ask for the organization on sign-in</source>
-        <translation>Спрашивать организацию при входе</translation>
     </message>
     <message>
         <source>Personal</source>
@@ -29394,16 +29426,20 @@ ID входных данных: </translation>
 <context>
     <name>OrganizationChoiceDialog</name>
     <message>
-        <source>Choose an organization</source>
-        <translation>Выберите организацию</translation>
+        <source>Where would you like to work?</source>
+        <translation>Где вы хотите работать?</translation>
+    </message>
+    <message>
+        <source>My documents and contracts</source>
+        <translation>Мои документы и договоры</translation>
+    </message>
+    <message>
+        <source>Organizations</source>
+        <translation>Организации</translation>
     </message>
     <message>
         <source>Personal space</source>
         <translation>Личное пространство</translation>
-    </message>
-    <message>
-        <source>Your own documents</source>
-        <translation>Ваши собственные документы</translation>
     </message>
     <message>
         <source>Delegated</source>
@@ -29447,17 +29483,6 @@ ID входных данных: </translation>
     </message>
 </context>
 <context>
-    <name>UserPanel</name>
-    <message>
-        <source>Ask for the organization on sign-in</source>
-        <translation>Спрашивать организацию при входе</translation>
-    </message>
-    <message>
-        <source>You will choose the organization on your next sign-in</source>
-        <translation>Организацию вы выберете при следующем входе</translation>
-    </message>
-</context>
-<context>
     <name>MultiPageView</name>
     <message>
         <location filename="../../../Qml/imtgui/View/MultiPageView.qml" line="+0"/>
@@ -29486,6 +29511,13 @@ ID входных данных: </translation>
     <message>
         <source>No organization is connected to you</source>
         <translation>С вами не связана ни одна организация</translation>
+    </message>
+</context>
+<context>
+    <name>WorkspaceSwitcher</name>
+    <message>
+        <source>Switching…</source>
+        <translation>Переключение…</translation>
     </message>
 </context>
 <context>

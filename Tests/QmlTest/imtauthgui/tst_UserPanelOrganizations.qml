@@ -21,6 +21,23 @@ TestCase {
 		}
 	}
 
+	Component {
+		id: switcherComp
+		WorkspaceSwitcher {
+			width: Style.menuPanelRailWidth
+		}
+	}
+
+	Component {
+		id: choiceComp
+		OrganizationChoiceDialog {}
+	}
+
+	Component {
+		id: popupDecoratorComp
+		PopupDecorator {}
+	}
+
 	// The rail the panel sits in: the account row shows its texts only there
 	Component {
 		id: railComp
@@ -71,8 +88,11 @@ TestCase {
 
 	property var previousDialogDecorator: null
 	property var previousButtonDecorator: null
+	property var previousPopupDecorator: null
 
 	function init(){
+		previousPopupDecorator = Style.popupDecorator
+		Style.popupDecorator = popupDecoratorComp
 		previousDialogDecorator = Style.dialogDecorator
 		previousButtonDecorator = Style.buttonDecorator
 		Style.dialogDecorator = dialogDecoratorComp
@@ -97,6 +117,7 @@ TestCase {
 		AuthorizationController.userTokenProvider.userId = previousUserId
 		AuthorizationController.currentTenantId = previousTenantId
 		AuthorizationController.currentTenantName = previousTenantName
+		Style.popupDecorator = previousPopupDecorator
 		Style.dialogDecorator = previousDialogDecorator
 		Style.buttonDecorator = previousButtonDecorator
 	}
@@ -175,7 +196,19 @@ TestCase {
 		verify(!count.visible)
 		panel.collapsed = false
 
+		panel.openSpaces(panel, null)
+		let menu = ModalDialogManager.topItem
+		compare(menuRow("Invitations").detail, "1")
+		compare(menuRow("invitation-id"), null)
+		menu.choose("Invitations", -1)
+		compare(menuRow("invitation-id").name, "IronBit")
+		menu.choose("BackToSpaces", -1)
+		verify(menuRow("NoOrganization") !== null)
+		menu.choose("Invitations", -1)
 		AuthorizationController.__updatePendingInvitations(null)
+		verify(menuRow("NoOrganization") !== null)
+		compare(menuRow("Invitations"), null)
+		closeDialogs()
 		verify(!count.visible && !dot.visible, "Answered invitations leave no mark")
 	}
 
@@ -403,6 +436,96 @@ TestCase {
 		compare(menu.model.count, menuRows)
 		verify(!menu.shortcutsEnabled, "The keys are the spaces'")
 		closeDialogs()
+	}
+
+	function test_railSwitchesSpaces(){
+		let panel = createTemporaryObject(panelComp, testCase)
+		panel.spacesInMenu = false
+		let list = organizations("Owner")
+		list[0].role = "Owner"
+		useOrganizations(panel, list)
+		let switcher = createTemporaryObject(switcherComp, testCase.parent, {"userPanel": panel})
+		compare(switcher.spaceName, "Old name")
+		compare(switcher.spaceRole, "Owner")
+		switcher.openSpaces()
+		let menu = ModalDialogManager.topItem
+		compare(menu.model.get(0).itemType, "heading")
+		compare(menu.model.get(1).id, "NoOrganization")
+		compare(menu.model.get(menu.model.count - 1).id, "OrganizationSettings")
+		compare(menu.selectableIds().slice(0, 2), ["NoOrganization", "Organization:other-id"])
+		tryVerify(function(){ return findChild(menu, "PopupItem_Organization:tenant-id") !== null })
+		menu.onKeyboardDown()
+		compare(menu.selectedId, "NoOrganization")
+		menu.onReturn()
+		tryCompare(switcher, "switching", true)
+		compare(AuthorizationController.currentTenantId, "tenant-id")
+		switcher.openSpaces()
+		compare(ModalDialogManager.count, 0)
+	}
+
+	function test_longListKeepsSpacesBelowSwitcher(){
+		let panel = createTemporaryObject(panelComp, testCase)
+		let list = organizations("Owner")
+		for (let i = 0; i < 10; i++)
+			list.push({"id": "test-" + i, "name": "Team " + i, "role": "Member"})
+		useOrganizations(panel, list)
+		panel.__organizationsTotalCount = list.length
+		let switcher = createTemporaryObject(switcherComp, testCase.parent, {"userPanel": panel, "y": 75})
+		switcher.openSpaces()
+		let menu = ModalDialogManager.topItem
+		tryVerify(function(){ return menu.height > 0 })
+		compare(menu.model.get(1).id, "NoOrganization")
+		compare(menu.model.get(3).itemType, "filter")
+		verify(menu.y >= switcher.y + switcher.height)
+		verify(menu.y + menu.height <= ModalDialogManager.activeView.height)
+		verify(menu.organizationsHeight < list.length * menu.spaceHeight)
+	}
+
+	function blockSwitch(request){
+		request.blocked = true
+	}
+
+	function test_blockedSwitchKeepsCurrentSpace(){
+		let panel = createTemporaryObject(panelComp, testCase)
+		AuthorizationController.checkImplicitTenantSwitch.connect(testCase.blockSwitch)
+		panel.__chooseSpace("NoOrganization")
+		AuthorizationController.checkImplicitTenantSwitch.disconnect(testCase.blockSwitch)
+		compare(AuthorizationController.currentTenantId, "tenant-id")
+		verify(!AuthorizationController.tenantSwitchInProgress)
+		compare(panel.__chosenSpace, null)
+	}
+
+	Component {
+		id: profileComp
+		ProfileGeneralPage {}
+	}
+
+	function test_profileResetsSignInSpace(){
+		AuthorizationController.rememberLoginOrganization("tenant-id")
+		let page = createTemporaryObject(profileComp, testCase.parent)
+		let reset = findChild(page, "ResetLoginSpace")
+		verify(reset && reset.visible)
+		reset.clicked()
+		compare(AuthorizationController.rememberedLoginOrganization(), "")
+		verify(!reset.visible)
+		compare(AuthorizationController.currentTenantId, "tenant-id")
+	}
+
+	function test_signInKeepsPersonalSpaceAvailable(){
+		let list = organizations("Owner")
+		ModalDialogManager.openDialog(choiceComp, {"organizations": list})
+		let dialog = ModalDialogManager.topItem
+		tryVerify(function(){ return dialog.shownRows.length === 3 })
+		compare(dialog.chosenTenantId, "")
+		dialog.searchText = "Other"
+		compare(dialog.chosenTenantId, "other-id")
+		dialog.moveSelection(-1)
+		compare(dialog.chosenTenantId, "")
+		dialog.moveSelection(1)
+		compare(dialog.chosenTenantId, "other-id")
+		dialog.searchText = "unknown"
+		compare(dialog.shownRows.length, 1)
+		compare(dialog.chosenTenantId, "")
 	}
 
 	// The settings of the personal space open only in it, on the page asked for; a switch to an organization closes them

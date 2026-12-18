@@ -10,13 +10,17 @@ import imtauthProfileSdl 1.0
 Item {
 	id: userPanel;
 	
-	function switchOrganization(tenantId) {
+	property var __chosenSpace: null
+
+	function switchOrganization(tenantId, fromMenu) {
 		if (tenantId === AuthorizationController.currentTenantId)
 			return
 		if (!AuthorizationController.canSwitchTenantImplicitly(MainDocumentService.dirtyDocumentsExists())) {
-			PopupManager.addWarningMessage(qsTr("Save or close your edited documents before switching organizations."), true)
+			PopupManager.addWarningMessage(qsTr("Save or close your edited documents before switching spaces."), true)
 			return
 		}
+		if (fromMenu)
+			userPanel.__chosenSpace = tenantId
 		AuthorizationController.selectTenant(tenantId)
 	}
 
@@ -43,7 +47,8 @@ Item {
 	readonly property bool personalSpace: userPanel.isPersonalSpace();
 	readonly property string currentSpaceName: userPanel.personalSpace ? qsTr("Personal space")
 		: (AuthorizationController.currentTenantName || qsTr("Organization"));
-	readonly property string currentSpaceRole: !userPanel.personalSpace && userPanel.__currentOrganization ? userPanel.__currentOrganization.role : "";
+	readonly property string currentSpaceRole: userPanel.personalSpace ? qsTr("My documents and contracts")
+		: userPanel.__currentOrganization ? userPanel.__currentOrganization.role : "";
 	// An invitation to answer, or something waiting in the personal space, wherever the user works
 	readonly property bool somethingWaits: AuthorizationController.tenantsEnabled && (AuthorizationController.pendingInvitationsCount > 0
 		|| userPanel.personalPendingCount > 0);
@@ -110,6 +115,7 @@ Item {
 		
 		function onLoggedOut(){
 			userPanel.enabled = false;
+			userPanel.__chosenSpace = null;
 		}
 
 		function onTenantSelected(tenantId){
@@ -118,6 +124,9 @@ Item {
 
 			if (userPanel.__createdTenantName !== "" && tenantId !== "")
 				PopupManager.addInfoMessage(qsTr("You are now working in the organization \"%1\".").arg(userPanel.__createdTenantName), true);
+			else if (userPanel.__chosenSpace === tenantId)
+				PopupManager.addInfoMessage(qsTr("Switched to %1").arg(userPanel.currentSpaceName), true);
+			userPanel.__chosenSpace = null;
 			userPanel.__createdTenantName = "";
 
 			var pending = userPanel.__pathAfterSwitch;
@@ -127,6 +136,7 @@ Item {
 		}
 
 		function onTenantSelectionFailed(message){
+			userPanel.__chosenSpace = null;
 			userPanel.__pathAfterSwitch = null;
 			userPanel.__createdTenantName = "";
 		}
@@ -218,8 +228,9 @@ Item {
 	property var __menu: null
 
 	function openSpaces(anchor, menu){
-		if (userPanel.spacesOpen || !AuthorizationController.tenantsEnabled)
+		if (userPanel.spacesOpen || AuthorizationController.tenantSwitchInProgress || !AuthorizationController.tenantsEnabled)
 			return;
+		spacesMenuModel.showInvitations = false;
 		userPanel.__spacesAnchor = anchor;
 		userPanel.__menu = menu;
 		// The list opens on the first organizations, not on the last search
@@ -248,19 +259,15 @@ Item {
 		}
 		else if (commandId === "NoOrganization"){
 			if (AuthorizationController.currentTenantId !== "")
-				userPanel.switchOrganization("");
+				userPanel.switchOrganization("", true);
 		}
 		else if (commandId === "CreateOrganization"){
 			userPanel.createOrganization();
 		}
-		else if (commandId === "ForgetLoginOrganization"){
-			AuthorizationController.forgetLoginOrganization();
-			PopupManager.addInfoMessage(qsTr("You will choose the organization on your next sign-in"), true);
-		}
 		else if (commandId.indexOf("Organization:") === 0){
 			var tenantId = commandId.substring("Organization:".length);
 			if (tenantId !== "" && tenantId !== AuthorizationController.currentTenantId)
-				userPanel.switchOrganization(tenantId);
+				userPanel.switchOrganization(tenantId, true);
 		}
 	}
 
@@ -270,6 +277,7 @@ Item {
 		menuModel.append({
 			"itemType": itemType,
 			"id": id,
+			"tenantId": itemType === "space" ? AuthorizationController.currentTenantId : "",
 			"name": name,
 			"icon": icon,
 			"isEnabled": isEnabled,
@@ -455,7 +463,7 @@ Item {
 		GqlBasedContractProposalsApiClient {}
 	}
 
-	// section: "", "Contracts", "Contract", "ContractProposal" or "Role"; objectId: the contract, the proposal or the role
+	// section: "", "Contracts", "Contract", "ContractProposal", "UserConnections" or "Role"; objectId: the contract, the proposal or the role
 
 	function openOrganizationEditor(section, objectId){
 		if (!userPanel.canEditCurrentOrganization())
@@ -617,13 +625,13 @@ Item {
 			organizationsModel.append({
 				"itemType": "action",
 				"id": "Organization:" + orgData.id,
+				"tenantId": orgData.id,
 				"name": name,
-				"icon": "Icons/Organization",
+				"icon": "",
 				"isEnabled": !isCurrent,
 				"checked": isCurrent,
 				"badge": false,
-				// Most organizations are the user's own: only another relation is worth a word
-				"detail": orgData.scope === "Owner" || orgData.scope === "Creator" ? "" : orgData.role
+				"detail": orgData.role
 			});
 		}
 	}
@@ -895,7 +903,7 @@ Item {
 			userPanel.__appendMenuRow(contextMenuModel, itemType, id, name, icon, isEnabled, checked, badge, detail);
 		}
 
-		// The space the user works in with the button to switch it, the invitations, the settings of the space,
+		// The space the user works in with the button to switch it, the settings of the space,
 		// the profile and the logout. The user is on the panel the menu opens from.
 		function fillModel(){
 			contextMenuModel.clear();
@@ -909,16 +917,6 @@ Item {
 					"", true, false, !isPersonal && userPanel.personalPendingCount > 0,
 					!isPersonal && current ? current.role : "");
 				contextMenuModel.appendRow("separator", "", "", "", false, false, false, "");
-
-				var invitations = AuthorizationController.pendingInvitations;
-				if (invitations.length > 0){
-					contextMenuModel.appendRow("caption", "", qsTr("Invitations: %1").arg(invitations.length), "", false, false, false, "");
-					for (var j = 0; j < invitations.length; j++){
-						contextMenuModel.appendRow("invitation", invitations[j].id, invitations[j].tenantName || invitations[j].tenantId,
-							"", true, false, false, "");
-					}
-					contextMenuModel.appendRow("separator", "", "", "", false, false, false, "");
-				}
 
 				if (userPanel.canEditCurrentOrganization()){
 					contextMenuModel.appendRow("action", "OrganizationSettings", qsTr("Organization settings"), "Icons/Settings", true, false, false, "");
@@ -946,56 +944,47 @@ Item {
 			userPanel.__appendMenuRow(spacesMenuModel, itemType, id, name, icon, isEnabled, checked, badge, detail);
 		}
 
-		// The settings of the space the user works in (named on the item the list drops from), the invitations, then the spaces to switch to:
-		// the personal one and the organizations, the current one checked, the search when they do not fit
-		function fillModel(){
-			var currentTenantId = AuthorizationController.currentTenantId || "";
-			var isPersonal = currentTenantId === "";
+		property bool showInvitations: false
 
+		function fillModel(){
+			var isPersonal = userPanel.isPersonalSpace();
+			var invitations = AuthorizationController.pendingInvitations;
 			spacesMenuModel.clear();
 
-			if (userPanel.canEditCurrentOrganization()){
-				spacesMenuModel.appendRow("action", "OrganizationSettings", qsTr("Organization settings"), "Icons/Settings", true, false, false, "");
-				spacesMenuModel.appendRow("separator", "", "", "", false, false, false, "");
-			}
-			else if (isPersonal){
-				spacesMenuModel.appendRow("action", "PersonalSpaceSettings", qsTr("Personal space settings"), "Icons/Settings", true, false,
-					userPanel.personalPendingCount > 0, "");
-				spacesMenuModel.appendRow("separator", "", "", "", false, false, false, "");
-			}
-
-			var invitations = AuthorizationController.pendingInvitations;
-			if (invitations.length > 0){
-				spacesMenuModel.appendRow("caption", "", qsTr("Invitations: %1").arg(invitations.length), "", false, false, false, "");
+			if (spacesMenuModel.showInvitations && invitations.length > 0){
+				spacesMenuModel.appendRow("action", "BackToSpaces", qsTr("Spaces"), "Icons/Left", true, false, false, "");
+				spacesMenuModel.appendRow("heading", "", qsTr("Invitations: %1").arg(invitations.length), "", false, false, false, "");
 				for (var j = 0; j < invitations.length; j++){
 					spacesMenuModel.appendRow("invitation", invitations[j].id, invitations[j].tenantName || invitations[j].tenantId,
 						"", true, false, false, "");
 				}
-				spacesMenuModel.appendRow("separator", "", "", "", false, false, false, "");
+				return;
 			}
 
-			if (userPanel.__hasOrganizationFilter)
-				spacesMenuModel.appendRow("filter", "", "", "", false, false, false, "");
-
-			spacesMenuModel.appendRow("caption", "", qsTr("Personal"), "", false, false, false, "");
-			// The dot tells that something waits for the answer of the user there
-			spacesMenuModel.appendRow("action", "NoOrganization", qsTr("Personal space"), "Icons/Account",
-				!isPersonal, isPersonal, userPanel.personalPendingCount > 0, "");
+			spacesMenuModel.showInvitations = false;
+			spacesMenuModel.appendRow("heading", "", qsTr("Switch space"), "", false, false, false, "");
+			spacesMenuModel.appendRow("action", "NoOrganization", qsTr("Personal space"), "",
+				!isPersonal, isPersonal, userPanel.personalPendingCount > 0, qsTr("My documents and contracts"));
 
 			userPanel.fillOrganizationsModel();
 			if (userPanel.__organizationsList.length > 0 || userPanel.__hasOrganizationFilter){
 				spacesMenuModel.appendRow("caption", "", qsTr("Organizations"), "", false, false, false, "");
+				if (userPanel.__hasOrganizationFilter)
+					spacesMenuModel.appendRow("filter", "", "", "", false, false, false, "");
 				spacesMenuModel.appendRow("organizations", "", "", "", false, false, false, "");
 			}
 
 			var hasCreate = userPanel.canCreateOrganization();
-			var hasForget = AuthorizationController.rememberedLoginOrganization() !== "";
-			if (hasCreate || hasForget)
+			if (invitations.length > 0 || hasCreate || isPersonal || userPanel.canEditCurrentOrganization())
 				spacesMenuModel.appendRow("separator", "", "", "", false, false, false, "");
+			if (invitations.length > 0)
+				spacesMenuModel.appendRow("action", "Invitations", qsTr("Invitations"), "Icons/Message", true, false, false, String(invitations.length));
 			if (hasCreate)
-				spacesMenuModel.appendRow("action", "CreateOrganization", qsTr("Create organization..."), "Icons/Add", true, false, false, "");
-			if (hasForget)
-				spacesMenuModel.appendRow("action", "ForgetLoginOrganization", qsTr("Ask for the organization on sign-in"), "", true, false, false, "");
+				spacesMenuModel.appendRow("action", "CreateOrganization", qsTr("Create organization"), "Icons/Add", true, false, false, "");
+			if (userPanel.canEditCurrentOrganization())
+				spacesMenuModel.appendRow("action", "OrganizationSettings", qsTr("Organization settings"), "Icons/Settings", true, false, false, "");
+			else if (isPersonal)
+				spacesMenuModel.appendRow("action", "PersonalSpaceSettings", qsTr("Personal space settings"), "Icons/Settings", true, false, false, "");
 		}
 	}
 
@@ -1020,25 +1009,50 @@ Item {
 				}
 			}
 
-			itemWidth: AuthorizationController.tenantsEnabled ? Style.sizeHintS : Style.sizeHintXS;
+			readonly property int preferredWidth: AuthorizationController.tenantsEnabled ? Style.sizeHintS : Style.sizeHintXS;
+			itemWidth: ModalDialogManager.activeView ? Math.min(popupMenuDialog.preferredWidth, ModalDialogManager.activeView.width - 2 * Style.marginS) : popupMenuDialog.preferredWidth;
+			readonly property int spaceHeight: Style.controlHeightL + Style.marginL;
 			itemHeight: Style.controlHeightS + Style.spacingXS;
 			// The menu scrolls only when it does not fit the window even with fewer organizations shown
 			shownItemsCount: Math.max(1, Math.floor(popupMenuDialog.availableHeight / popupMenuDialog.itemHeight));
-			radius: Style.radiusM;
+			radius: popupMenuDialog.isSpaces ? Style.radiusL : Style.radiusM;
 			opacity: 0;
 
 			// The row under the pointer or keyboard, by its command
 			property string selectedId: "";
-			readonly property int availableHeight: ModalDialogManager.activeView ? ModalDialogManager.activeView.height - 2 * Style.marginM : 0;
-			readonly property int organizationsWantedHeight: (userPanel.__hasOrganizationFilter ? userPanel.organizationsShownCount : organizationsModel.count) * popupMenuDialog.itemHeight;
-			readonly property int organizationsMinHeight: Math.min(popupMenuDialog.organizationsWantedHeight, 3 * popupMenuDialog.itemHeight);
+			readonly property int availableHeight: popupMenuDialog.menuHeightLimit();
+
+			function menuHeightLimit(){
+				if (!ModalDialogManager.activeView)
+					return 0;
+
+				let limit = ModalDialogManager.activeView.height - 2 * Style.marginM;
+				if (popupMenuDialog.isSpaces && !userPanel.__menu && userPanel.__spacesAnchor){
+					let anchor = userPanel.__spacesAnchor;
+					let below = limit - anchor.mapToItem(null, 0, anchor.height).y - Style.marginS;
+					if (below >= Style.sizeHintM)
+						return below;
+				}
+
+				return limit;
+			}
+
+			readonly property int organizationsWantedHeight: (userPanel.__hasOrganizationFilter ? userPanel.organizationsShownCount : organizationsModel.count) * popupMenuDialog.spaceHeight;
+			readonly property int organizationsMinHeight: Math.min(popupMenuDialog.organizationsWantedHeight, 2 * popupMenuDialog.spaceHeight);
 			// Up to eight organizations, as many as the window leaves room for next to the other rows
 			readonly property int organizationsHeight: Math.max(popupMenuDialog.organizationsMinHeight,
-				Math.min(popupMenuDialog.organizationsWantedHeight, popupMenuDialog.availableHeight - popupMenuDialog.otherRowsHeight(popupMenuDialog.model ? popupMenuDialog.model.count : 0)));
+				Math.min(popupMenuDialog.organizationsWantedHeight, popupMenuDialog.shownItemsCount * popupMenuDialog.itemHeight - popupMenuDialog.otherRowsHeight(popupMenuDialog.model ? popupMenuDialog.model.count : 0)));
 
-			function rowHeight(itemType){
-				if (itemType === "space"){
-					return Style.controlHeightL + Style.marginM;
+			function isWorkspace(commandId){
+				return commandId === "NoOrganization" || String(commandId).indexOf("Organization:") === 0;
+			}
+
+			function rowHeight(itemType, commandId){
+				if (itemType === "space" || popupMenuDialog.isWorkspace(commandId)){
+					return popupMenuDialog.spaceHeight;
+				}
+				if (itemType === "heading"){
+					return Style.controlHeightL;
 				}
 				if (itemType === "separator"){
 					return Style.marginM;
@@ -1056,7 +1070,7 @@ Item {
 					return popupMenuDialog.organizationsHeight;
 				}
 
-				return Style.controlHeightS + Style.spacingXS;
+				return popupMenuDialog.isSpaces ? Style.controlHeightL : popupMenuDialog.itemHeight;
 			}
 
 			// The height of the rows besides the organizations; the count makes a binding follow the rows
@@ -1065,7 +1079,7 @@ Item {
 				for (var i = 0; i < rowsCount; i++){
 					var itemType = popupMenuDialog.model.get(i).itemType;
 					if (itemType !== "organizations"){
-						height += popupMenuDialog.rowHeight(itemType);
+						height += popupMenuDialog.rowHeight(itemType, popupMenuDialog.model.get(i).id);
 					}
 				}
 
@@ -1159,6 +1173,13 @@ Item {
 
 			// The space opens the list of the spaces next to the menu, which stays open
 			function choose(commandId, index){
+				if (commandId === "Invitations" || commandId === "BackToSpaces"){
+					popupMenuDialog.selectedId = "";
+					spacesMenuModel.showInvitations = commandId === "Invitations";
+					spacesMenuModel.fillModel();
+					return;
+				}
+
 				if (commandId === "SwitchSpace"){
 					userPanel.openSpaces(popupMenuDialog, popupMenuDialog);
 					return;
@@ -1275,7 +1296,7 @@ Item {
 					let anchor = userPanel.__spacesAnchor.mapToItem(null, 0, 0);
 					let bottom = ModalDialogManager.activeView.height - popupMenuDialog.height - Style.marginXS;
 					popupMenuDialog.x = anchor.x + Style.marginS;
-					popupMenuDialog.y = Math.max(Style.marginXS, Math.min(anchor.y + userPanel.__spacesAnchor.height + Style.marginXXS, bottom));
+					popupMenuDialog.y = Math.max(Style.marginXS, Math.min(anchor.y + userPanel.__spacesAnchor.height + Style.marginS, bottom));
 					popupMenuDialog.opacity = 1;
 					return;
 				}
@@ -1316,7 +1337,7 @@ Item {
 
 					width: popupMenuDialog.width;
 
-					height: popupMenuDialog.rowHeight(model.itemType);
+					height: popupMenuDialog.rowHeight(model.itemType, model.id);
 
 					Loader {
 						anchors.fill: parent;
@@ -1424,130 +1445,33 @@ Item {
 						}
 					}
 
-					// The space the user works in and the button to switch it
-					Item {
-						id: spaceRow;
-						objectName: model.itemType === "space" ? "MenuSpaceRow" : "";
+					WorkspaceRow {
+						id: spaceRow
+						objectName: spaceRow.expandable ? "MenuSpaceRow" : ""
 
-						anchors.fill: parent;
-
-						visible: model.itemType === "space";
-
-						property bool isPersonal: userPanel.isPersonalSpace();
-						property bool isSwitch: model.itemType === "space";
-						property bool active: spaceRow.isSwitch && (spaceArea.containsMouse || userPanel.spacesOpen || popupMenuDialog.selectedId === String(model.id));
-
-						Rectangle {
-							anchors.fill: parent;
-							anchors.leftMargin: Style.marginXXS;
-							anchors.rightMargin: Style.marginXXS;
-
-							radius: Style.buttonRadius;
-							color: spaceRow.active ? Style.menuPanelItemHoverColor : "transparent";
-						}
-
-						// A person is round, an organization square
-						Rectangle {
-							id: spaceAvatar;
-
-							anchors.left: parent.left;
-							anchors.leftMargin: Style.marginM;
-							anchors.verticalCenter: parent.verticalCenter;
-
-							width: Style.iconSizeL;
-							height: width;
-							radius: spaceRow.isPersonal ? width / 2 : Style.radiusM;
-							color: Style.imagingToolsAccentColor;
-
-							Text {
-								anchors.centerIn: parent;
-
-								text: spaceRow.visible ? Functions.initialsOf(spaceRow.isPersonal ? AuthorizationController.userTokenProvider.login : model.name) : "";
-								color: Style.baseColor;
-								font.family: Style.fontFamilyBold;
-								font.pixelSize: Style.fontSizeS;
-								font.bold: true;
-							}
-						}
-
-						Column {
-							anchors.left: spaceAvatar.right;
-							anchors.leftMargin: Style.marginM;
-							anchors.right: switchIcon.visible ? switchIcon.left : parent.right;
-							anchors.rightMargin: Style.marginM;
-							anchors.verticalCenter: parent.verticalCenter;
-
-							Text {
-								width: parent.width;
-
-								text: model.name;
-								textFormat: Text.PlainText;
-								color: Style.titleColor;
-								font.family: Style.fontFamilyBold;
-								font.pixelSize: Style.fontSizeM;
-								elide: Text.ElideRight;
-							}
-
-							Text {
-								width: parent.width;
-
-								visible: model.detail !== "";
-
-								text: model.detail;
-								textFormat: Text.PlainText;
-								color: Style.inactiveTextColor;
-								font.family: Style.fontFamily;
-								font.pixelSize: Style.fontSizeS;
-								elide: Text.ElideRight;
-							}
-						}
-
-						Image {
-							id: switchIcon;
-
-							anchors.right: parent.right;
-							anchors.rightMargin: Style.marginM;
-							anchors.verticalCenter: parent.verticalCenter;
-
-							width: Style.iconSizeS;
-							height: width;
-							sourceSize.width: width;
-							sourceSize.height: height;
-
-							visible: spaceRow.isSwitch;
-							source: spaceRow.isSwitch ? "qrc:/" + Style.getIconPath("Icons/Down", Icon.State.On, Icon.Mode.Normal) : "";
-							opacity: spaceRow.active ? 1.0 : Style.opacityHigh;
-						}
-
-						Rectangle {
-							anchors.top: switchIcon.top;
-							anchors.right: switchIcon.right;
-							anchors.topMargin: -Style.marginXXS;
-							anchors.rightMargin: -Style.marginXXS;
-
-							width: Style.spacingS;
-							height: width;
-							radius: width / 2;
-							color: Style.imagingToolsAccentColor;
-
-							visible: spaceRow.isSwitch && model.badge;
-						}
+						anchors.fill: parent
+						expandable: model.itemType === "space"
+						visible: spaceRow.expandable || popupMenuDialog.isWorkspace(model.id)
+						tenantId: model.tenantId
+						name: model.name
+						detail: model.detail
+						selected: model.checked
+						highlighted: model.isEnabled === true && (spaceArea.containsMouse || popupMenuDialog.selectedId === String(model.id))
+						pendingCount: model.badge ? userPanel.personalPendingCount : 0
 
 						MouseArea {
-							id: spaceArea;
-
-							anchors.fill: parent;
-
-							enabled: spaceRow.isSwitch;
-							hoverEnabled: true;
-							cursorShape: containsMouse ? Qt.PointingHandCursor : Qt.ArrowCursor;
+							id: spaceArea
+							anchors.fill: parent
+							enabled: model.isEnabled
+							hoverEnabled: true
+							cursorShape: Qt.PointingHandCursor
 
 							onClicked: {
-								popupMenuDialog.choose("SwitchSpace", model.index);
+								popupMenuDialog.choose(String(model.id), model.index)
 							}
 
 							onEntered: {
-								popupMenuDialog.selectedId = String(model.id);
+								popupMenuDialog.selectedId = String(model.id)
 							}
 						}
 					}
@@ -1571,14 +1495,16 @@ Item {
 						anchors.leftMargin: Style.marginM + Style.marginXS;
 						anchors.right: parent.right;
 						anchors.rightMargin: Style.marginM;
-						anchors.bottom: parent.bottom;
-
-						visible: model.itemType === "caption";
+						anchors.verticalCenter: parent.verticalCenter;
+						readonly property bool heading: model.itemType === "heading";
+						id: caption;
+						visible: caption.heading || model.itemType === "caption";
 
 						text: model.name;
-						color: Style.inactiveTextColor;
-						font.family: Style.fontFamily;
-						font.pixelSize: Style.fontSizeS;
+						color: caption.heading ? Style.titleColor : Style.subtitleColor;
+						font.family: Style.fontFamilyBold;
+						font.bold: caption.heading;
+						font.pixelSize: caption.heading ? Style.fontSizeL : Style.fontSizeS;
 						elide: Text.ElideRight;
 					}
 
@@ -1587,10 +1513,10 @@ Item {
 
 						anchors.fill: parent;
 
-						visible: model.itemType === "action";
+						visible: model.itemType === "action" && !popupMenuDialog.isWorkspace(model.id);
 
-						// The row under the pointer or keyboard takes the accent, as in VS Code menus.
-						property bool active: model.isEnabled && (actionArea.containsMouse || popupMenuDialog.selectedId === String(model.id));
+						// Pointer and keyboard share the same highlight.
+						property bool active: model.isEnabled === true && (actionArea.containsMouse || popupMenuDialog.selectedId === String(model.id));
 
 						Rectangle {
 							anchors.fill: parent;
@@ -1598,7 +1524,7 @@ Item {
 							anchors.rightMargin: Style.marginXXS;
 
 							radius: Style.buttonRadius;
-							color: actionRow.active ? Style.buttonPrimaryColor : "transparent";
+							color: actionRow.active ? Style.menuPanelItemHoverColor : "transparent";
 						}
 
 						Image {
@@ -1634,54 +1560,39 @@ Item {
 						Text {
 							anchors.left: actionIcon.visible ? actionIcon.right : parent.left;
 							anchors.leftMargin: actionIcon.visible ? Style.marginM : Style.marginM + Style.marginXS;
-							anchors.right: detailText.visible ? detailText.left : checkIcon.visible ? checkIcon.left : parent.right;
+							anchors.right: detailText.visible ? detailText.left : parent.right;
 							anchors.rightMargin: Style.marginM;
 							anchors.verticalCenter: parent.verticalCenter;
 
 							text: model.name;
 							textFormat: Text.PlainText;
-							color: actionRow.active ? Style.buttonPrimaryTextColor : model.isEnabled || model.checked ? Style.textColor : Style.inactiveTextColor;
-							// The space the user works in stands out
-							font.family: model.checked ? Style.fontFamilyBold : Style.fontFamily;
+							color: Style.textColor;
+							font.family: Style.fontFamily;
 							font.pixelSize: Style.fontSizeM;
 							elide: Text.ElideRight;
 							verticalAlignment: Text.AlignVCenter;
 						}
 
-						// The role in the organization, at the right edge
-						Text {
-							id: detailText;
+						Rectangle {
+							id: detailText
 
-							anchors.right: checkIcon.visible ? checkIcon.left : parent.right;
-							anchors.rightMargin: Style.marginM;
-							anchors.verticalCenter: parent.verticalCenter;
+							anchors.right: parent.right
+							anchors.rightMargin: Style.marginL
+							anchors.verticalCenter: parent.verticalCenter
+							visible: model.id === "Invitations"
+							width: invitationLabel.contentWidth + 2 * Style.marginS
+							height: Style.iconSizeS + Style.marginXXS
+							radius: detailText.height / 2
+							color: Style.popupInfoBackgroundColor
 
-							visible: model.detail !== "";
-
-							text: model.detail;
-							textFormat: Text.PlainText;
-							color: actionRow.active ? Style.buttonPrimaryTextColor : Style.inactiveTextColor;
-							font.family: Style.fontFamily;
-							font.pixelSize: Style.fontSizeS;
-						}
-
-						// The organisation you are already in reads as picked
-						// rather than as unusable, which is what greying it alone
-						// used to say.
-						Image {
-							id: checkIcon;
-
-							anchors.right: parent.right;
-							anchors.rightMargin: Style.marginM + Style.marginXS;
-							anchors.verticalCenter: parent.verticalCenter;
-
-							width: Style.iconSizeS;
-							height: width;
-							sourceSize.width: width;
-							sourceSize.height: height;
-
-							visible: model.checked;
-							source: "qrc:/" + Style.getIconPath("Icons/Ok", Icon.State.On, Icon.Mode.Selected);
+							Text {
+								id: invitationLabel
+								anchors.centerIn: parent
+								text: model.detail
+								color: Style.imagingToolsAccentColor
+								font.family: Style.fontFamilyBold
+								font.pixelSize: Style.fontSizeS
+							}
 						}
 
 						MouseArea {
