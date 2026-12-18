@@ -405,7 +405,9 @@ imtgql::IGqlContextUniquePtr CAuthenticationManagerComp::CreateContext(
 	if (!resolvedUserId.isEmpty()){
 		// Subscriptions always read at the source. Share the result with subsequent
 		// requests so that a revoked membership or ownership cannot survive in the HTTP cache.
-		if (!isSessionAuthorized && (isRenewal || !TryGetCachedTenantData(token, tenantData))){
+		// A refusal is kept, so that it replaces the access cached before, but not served: the organization refused to the
+		// user is read again, and access given back counts from the next request
+		if (!isSessionAuthorized && (isRenewal || !TryGetCachedTenantData(token, tenantData) || (!tenantId.isEmpty() && !tenantData.isTenantActive))){
 			const qint64 resolutionGeneration = GetAuthorizationGeneration();
 			tenantData = ReadTenantData(resolvedUserId, tenantId);
 			if (tenantData.isRead){
@@ -444,7 +446,27 @@ imtgql::IGqlContextUniquePtr CAuthenticationManagerComp::CreateContext(
 		imtgql::IGqlContextCreator::ContextCreationError readError;
 		// Local sessions and personal tokens need the same scoped user as remote sessions.
 		istd::IChangeableUniquePtr effectiveUserPtr;
-		if (!isSessionAuthorized && !tenantId.isEmpty()){
+		// A session of an organization that the authorization server does not authorize (it takes no server tokens), on a
+		// server without tenant bindings: the user is the one the authorization server computes for the organization of
+		// the session. A user cached for another organization of the same user would carry the permissions held there.
+		if (!isSessionAuthorized && !tenantId.isEmpty() && !isPat && !m_bindingManagerCompPtr.IsValid()){
+			const bool isUserRead = ReadSourceUser(token, resolvedUserId, isRenewal, userDataPtr, readError);
+			// The authorization server computes no user for an organization the user has no access to: that is a refusal
+			if (!isUserRead && !tenantData.hasOrganizationAccess){
+				SetError(readError, CCS_FORBIDDEN, QStringLiteral("The organization of the token is not open to its user."));
+			}
+			if (!isUserRead && isRenewal){
+				imtgql::CGqlRequestContextManager::Clear();
+				if (isTokenExpired){
+					SetError(error, CCS_UNAUTHORIZED, s_expiredTokenReadMessage);
+				}
+				else{
+					SetError(error, readError.status, readError.message);
+				}
+				return nullptr;
+			}
+		}
+		else if (!isSessionAuthorized && !tenantId.isEmpty()){
 			if (!m_bindingManagerCompPtr.IsValid()){
 				imtgql::CGqlRequestContextManager::Clear();
 				SetError(error, imtgql::IGqlContextCreator::CCS_INTERNAL_ERROR, QStringLiteral("Tenant entity bindings are not configured."));
@@ -1182,6 +1204,8 @@ void CAuthenticationManagerComp::InvalidateAuthorizationLocked() const
 
 	for (TokenCacheEntry& entry : m_tokenCache){
 		entry.tenantDataResolvedAt = 0;
+		entry.sourceUserResolvedAt = 0;
+		entry.sourceUserPtr.Reset();
 	}
 	m_sessionAuthorizationCache.clear();
 }
@@ -1909,6 +1933,63 @@ void CAuthenticationManagerComp::StoreCachedTenantData(const QByteArray& token, 
 
 	iter->tenantData = tenantData;
 	iter->tenantDataResolvedAt = QDateTime::currentMSecsSinceEpoch();
+}
+
+
+bool CAuthenticationManagerComp::ReadSourceUser(
+			const QByteArray& token,
+			const QByteArray& userId,
+			bool isRenewal,
+			imtbase::IObjectCollection::DataPtr& userDataPtr,
+			imtgql::IGqlContextCreator::ContextCreationError& error) const
+{
+	// Without its source the user of another organization is all this server could give: refused, not guessed
+	if (!m_sourceUserCollectionCompPtr.IsValid()){
+		SetError(error, CCS_INTERNAL_ERROR, QStringLiteral(
+					"The sessions of organizations need the server token of this server: the authorization server does not authorize them, "
+					"and this server reads no users computed for an organization."));
+		return false;
+	}
+
+	const qint64 ttlMs = m_tenantDataCacheTtlAttrPtr.IsValid() ? (static_cast<qint64>(*m_tenantDataCacheTtlAttrPtr) * 1000) : (10 * 1000);
+
+	// A subscription holds what is read now
+	if (!isRenewal){
+		QMutexLocker cacheLocker(&m_tokenCacheMutex);
+		auto iter = m_tokenCache.constFind(token);
+		if (		iter != m_tokenCache.cend() &&
+					iter->sourceUserResolvedAt != 0 &&
+					iter->sourceUserPtr.IsValid() &&
+					QDateTime::currentMSecsSinceEpoch() - iter->sourceUserResolvedAt <= ttlMs){
+			istd::IChangeableUniquePtr clonePtr = iter->sourceUserPtr->CloneMe();
+			if (clonePtr.IsValid()){
+				userDataPtr.FromUnique(std::move(clonePtr));
+				return true;
+			}
+		}
+	}
+
+	// Read with the context of the request: the authorization server computes the user for its organization and product
+	const qint64 resolutionGeneration = GetAuthorizationGeneration();
+	imtbase::IObjectCollection::DataPtr loadedPtr;
+	if (!m_sourceUserCollectionCompPtr->GetObjectData(userId, loadedPtr) || !loadedPtr.IsValid()){
+		SetError(error, CCS_INTERNAL_ERROR, QStringLiteral("The user could not be read at the authorization server."));
+		return false;
+	}
+
+	istd::IChangeableUniquePtr cachedPtr = loadedPtr->CloneMe();
+	{
+		QMutexLocker cacheLocker(&m_tokenCacheMutex);
+		auto iter = m_tokenCache.find(token);
+		// Read before the access changed, or for a token no longer cached: not kept
+		if (cachedPtr.IsValid() && resolutionGeneration >= m_lastGlobalTokenChangeGeneration && iter != m_tokenCache.end()){
+			iter->sourceUserPtr.FromUnique(std::move(cachedPtr));
+			iter->sourceUserResolvedAt = QDateTime::currentMSecsSinceEpoch();
+		}
+	}
+
+	userDataPtr = loadedPtr;
+	return true;
 }
 
 

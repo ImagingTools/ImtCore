@@ -135,6 +135,11 @@ private:
 		// "never looked up yet", not a cached negative result.
 		TokenTenantData tenantData;
 		qint64 tenantDataResolvedAt = 0;
+
+		// The user of a session of an organization as the authorization server computed it for that organization
+		// (see SourceUserCollection), kept like the organization data. A token names one session and one organization.
+		imtbase::IObjectCollection::DataPtr sourceUserPtr;
+		qint64 sourceUserResolvedAt = 0;
 	};
 
 	enum ContextKind
@@ -310,6 +315,18 @@ private:
 		already cached the token, or if the access changed since \c resolutionGeneration).
 	*/
 	void StoreCachedTenantData(const QByteArray& token, const TokenTenantData& tenantData, qint64 resolutionGeneration) const;
+
+	/**
+		Reads the user of the session of an organization from SourceUserCollection: from the cache of 'token' while
+		it is fresh, otherwise (and always for a subscription) at the authorization server. Never from a cache shared
+		by the organizations of the user. Returns false with 'error' set when the user could not be read.
+	*/
+	bool ReadSourceUser(
+				const QByteArray& token,
+				const QByteArray& userId,
+				bool isRenewal,
+				imtbase::IObjectCollection::DataPtr& userDataPtr,
+				imtgql::IGqlContextCreator::ContextCreationError& error) const;
 
 	/// Organization data of the user of a token, read without the cache.
 	TokenTenantData ReadTenantData(const QByteArray& userId, const QByteArray& tenantId) const;

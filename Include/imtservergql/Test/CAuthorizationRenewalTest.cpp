@@ -41,6 +41,7 @@
 #include <imtauthgql/imtauthgql.h>
 #include <imtservergql/imtservergql.h>
 #include <imtauthgql/CRemoteJwtSessionControllerComp.h>
+#include <imtauthgql/CRemoteTenantControllerComp.h>
 #include <imtauthgql/CUserCollectionControllerComp.h>
 #include <imtauth/CUserInfoComp.h>
 #include <imtlic/CProductInfoComp.h>
@@ -999,6 +1000,39 @@ public:
 };
 
 
+// The users of an authorization server as it computes them for the organization of the request
+class CTenantComputedUsersComp: public icomp::CComponentBase, public imtbase::CObjectCollection
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+	I_BEGIN_COMPONENT(CTenantComputedUsersComp)
+		I_REGISTER_INTERFACE(imtbase::IObjectCollection);
+	I_END_COMPONENT
+
+	// The permissions of the user in each organization; an organization not named here has no such user
+	QMap<QByteArray, QByteArrayList> permissionsByTenant;
+	mutable QByteArrayList readTenants;
+
+	bool GetObjectData(const Id& objectId, DataPtr& dataPtr, const iprm::IParamsSet*) const override
+	{
+		const imtgql::IGqlContext* contextPtr = imtgql::CGqlRequestContextManager::GetContext();
+		const QByteArray tenantId = (contextPtr != nullptr) ? contextPtr->GetTenantId() : QByteArray();
+		readTenants.append(tenantId);
+		if (objectId != s_userId || !permissionsByTenant.contains(tenantId)){
+			return false;
+		}
+
+		auto* userPtr = new CTestUser;
+		userPtr->SetObjectUuid(s_userId);
+		userPtr->SetId(s_userLogin);
+		userPtr->SetEnabled(true);
+		userPtr->SetLocalPermissions(s_productId, permissionsByTenant.value(tenantId));
+		dataPtr.FromUnique(istd::IChangeableUniquePtr(userPtr));
+		return true;
+	}
+};
+
+
 // The users of a product server as its remote collection reads them: computed by the owner for the organization of the request
 class CComputingUserSourceComp: public icomp::CComponentBase, public imtbase::CObjectCollection
 {
@@ -1075,7 +1109,11 @@ struct CRenewalFixture
 		// The requests of a session use an answer of the authorization server for some seconds
 		O_SESSION_CACHE = 512,
 		// The product server knows its product
-		O_PRODUCT_INFO = 1024
+		O_PRODUCT_INFO = 1024,
+		// A product server without tenant bindings of its own, whose authorization server takes no server tokens
+		O_NO_BINDINGS = 2048,
+		// The users computed by the authorization server for the organization of the request are read there
+		O_SOURCE_USERS = 4096
 	};
 
 	CContextFactory factory;
@@ -1101,6 +1139,7 @@ struct CRenewalFixture
 	icomp::TSimSharedComponentPtr<CReceiverComp> receiver;
 	icomp::TSimSharedComponentPtr<CTestAuthenticationManager> authentication;
 	icomp::TSimSharedComponentPtr<CBindingManagerComp> bindings;
+	icomp::TSimSharedComponentPtr<CTenantComputedUsersComp> sourceUsers;
 	icomp::TSimSharedComponentPtr<CDelegatedAccessComp> delegations;
 	icomp::TSimSharedComponentPtr<COwnerUserControllerComp> owner;
 	icomp::TSimSharedComponentPtr<CComputingUserSourceComp> computedUsers;
@@ -1310,7 +1349,13 @@ struct CRenewalFixture
 		}
 		authentication->SetRef("TenantManager", (options & O_COMPUTED_BY_SOURCE) ? serverTenants : tenants);
 		authentication->SetRef("PersonalAccessTokenManager", personalTokens);
-		authentication->SetRef("BindingManager", bindings);
+		if (!(options & O_NO_BINDINGS)){
+			authentication->SetRef("BindingManager", bindings);
+		}
+		if (options & O_SOURCE_USERS){
+			sourceUsers->InitComponent();
+			authentication->SetRef("SourceUserCollection", sourceUsers);
+		}
 		authentication->SetRef("DelegatedAccess", delegations);
 		if (options & O_RECEIVER){
 			authentication->SetRef("ServerTokenReceiver", receiver);
@@ -3317,6 +3362,76 @@ void CAuthorizationRenewalTest::SessionAuthorizationSyncTransportFailure()
 }
 
 
+namespace
+{
+
+
+// Answers every request with the failure of its transport
+class CFailingTransportClientComp: public icomp::CComponentBase, virtual public imtclientgql::IGqlClient
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+	I_BEGIN_COMPONENT(CFailingTransportClientComp)
+		I_REGISTER_INTERFACE(imtclientgql::IGqlClient);
+	I_END_COMPONENT
+
+	ErrorCategory errorCategory = EC_NETWORK;
+	int httpStatus = 0;
+	mutable int requests = 0;
+
+	GqlResult SendRequest(GqlRequestPtr /*requestPtr*/, imtbase::IUrlParam* /*urlParamPtr*/) const override
+	{
+		++requests;
+		return GqlResult{{}, errorCategory, QStringLiteral("Transport failure"), httpStatus};
+	}
+	bool SendRequestNoWait(GqlRequestPtr /*requestPtr*/, imtbase::IUrlParam* /*urlParamPtr*/) const override
+	{
+		return false;
+	}
+};
+
+
+} // namespace
+
+
+void CAuthorizationRenewalTest::RemoteTenantRefusal_data()
+{
+	QTest::addColumn<int>("category");
+	QTest::addColumn<int>("httpStatus");
+	QTest::addColumn<bool>("isRead");
+	// The authorization server refuses the organization to the user of the request: an answer, there is no organization for it
+	QTest::newRow("forbidden") << int(imtclientgql::IGqlClient::EC_ACCESS_DENIED) << 403 << true;
+	// A closed session or no answer says nothing about the organization
+	QTest::newRow("unauthorized") << int(imtclientgql::IGqlClient::EC_ACCESS_DENIED) << 401 << false;
+	QTest::newRow("network failure") << int(imtclientgql::IGqlClient::EC_NETWORK) << 0 << false;
+	QTest::newRow("gateway failure") << int(imtclientgql::IGqlClient::EC_NETWORK) << 502 << false;
+	QTest::newRow("timeout") << int(imtclientgql::IGqlClient::EC_TIMEOUT) << 0 << false;
+}
+
+
+void CAuthorizationRenewalTest::RemoteTenantRefusal()
+{
+	QFETCH(int, category);
+	QFETCH(int, httpStatus);
+	QFETCH(bool, isRead);
+
+	icomp::TSimSharedComponentPtr<CFailingTransportClientComp> client;
+	client->errorCategory = static_cast<imtclientgql::IGqlClient::ErrorCategory>(category);
+	client->httpStatus = httpStatus;
+	client->InitComponent();
+	TComponentFactory<imtauth::CTenantInfoComp> tenantFactory;
+	icomp::TSimSharedComponentPtr<imtauthgql::CRemoteTenantControllerComp> tenants;
+	tenants->SetRef("ApiClient", client);
+	tenants->SetFactory("TenantFactory", &tenantFactory);
+	tenants->InitComponent();
+
+	bool isTenantRead = !isRead;
+	QVERIFY(!tenants->GetTenant(s_tenantId, &isTenantRead).IsValid());
+	QCOMPARE(isTenantRead, isRead);
+	QCOMPARE(client->requests, 1);
+}
+
+
 void CAuthorizationRenewalTest::SessionAuthorizationHttpTransportFailure_data()
 {
 	QTest::addColumn<int>("httpStatus");
@@ -3541,6 +3656,70 @@ void CAuthorizationRenewalTest::PersonalTokenUsesTenantEffectivePermissions()
 	QVERIFY(!Part(member, FP_PERMISSIONS).contains("/Write"));
 	QCOMPARE(fixture.Create(headers, &request), Creator::CCS_OK);
 	QCOMPARE(request, member);
+}
+
+
+void CAuthorizationRenewalTest::SessionWithoutBindingsReadsUser()
+{
+	// Without server tokens the authorization server authorizes no session of this server, and this server has no bindings:
+	// the user of a session of an organization is the one computed for that organization, never one read for another
+	CRenewalFixture fixture(CRenewalFixture::O_NO_BINDINGS | CRenewalFixture::O_SOURCE_USERS);
+	fixture.sourceUsers->permissionsByTenant = {{s_tenantId, {"/Read"}}, {s_otherTenantId, {}}};
+	const auto inTenant = [&fixture](const QByteArray& tenantId){
+		fixture.sessions->sessionTenantId = tenantId;
+		return CRenewalFixture::Headers(CRenewalFixture::Jwt(tenantId, s_productId));
+	};
+
+	// Both orders: whichever organization is read first, the other one does not inherit it
+	for (const QByteArrayList& order : {QByteArrayList{s_tenantId, s_otherTenantId, s_tenantId}, QByteArrayList{s_otherTenantId, s_tenantId, s_otherTenantId}}){
+		for (const QByteArray& tenantId : order){
+			QByteArray authorization;
+			QCOMPARE(fixture.Create(inTenant(tenantId), &authorization), Creator::CCS_OK);
+			QCOMPARE(Part(authorization, FP_PERMISSIONS).contains("/Read"), tenantId == s_tenantId);
+		}
+	}
+
+	// A subscription reads the user of its organization at the source again
+	const int readsBefore = fixture.sourceUsers->readTenants.count();
+	QByteArray renewed;
+	QCOMPARE(fixture.Renew(inTenant(s_otherTenantId), &renewed), Creator::AS_CONFIRMED);
+	QVERIFY(!Part(renewed, FP_PERMISSIONS).contains("/Read"));
+	QCOMPARE(fixture.sourceUsers->readTenants.mid(readsBefore), QByteArrayList{s_otherTenantId});
+
+	// A personal token of an organization still needs the bindings
+	fixture.personalTokens->tenantId = s_tenantId;
+	QCOMPARE(fixture.Create(CRenewalFixture::Headers("imt_pat_personal")), Creator::CCS_INTERNAL_ERROR);
+
+	// Without the source the session of an organization is refused, not given a user of another organization
+	CRenewalFixture withoutSource(CRenewalFixture::O_NO_BINDINGS);
+	withoutSource.sessions->sessionTenantId = s_tenantId;
+	QCOMPARE(withoutSource.Create(CRenewalFixture::Headers(CRenewalFixture::Jwt(s_tenantId, s_productId))), Creator::CCS_INTERNAL_ERROR);
+
+	// No user computed for an organization the user is a member of: the read failed
+	CRenewalFixture member(CRenewalFixture::O_NO_BINDINGS | CRenewalFixture::O_SOURCE_USERS);
+	member.sessions->sessionTenantId = s_tenantId;
+	QCOMPARE(member.Create(CRenewalFixture::Headers(CRenewalFixture::Jwt(s_tenantId, s_productId))), Creator::CCS_INTERNAL_ERROR);
+
+	// No user computed for an organization the user has left: a refusal, for requests and subscriptions
+	CRenewalFixture formerMember(CRenewalFixture::O_NO_BINDINGS | CRenewalFixture::O_SOURCE_USERS);
+	formerMember.memberships->isPresent = false;
+	formerMember.sessions->sessionTenantId = s_tenantId;
+	const auto formerMemberHeaders = CRenewalFixture::Headers(CRenewalFixture::Jwt(s_tenantId, s_productId));
+	QCOMPARE(formerMember.Create(formerMemberHeaders), Creator::CCS_FORBIDDEN);
+	QCOMPARE(formerMember.Renew(formerMemberHeaders), Creator::AS_DENIED);
+
+	// An organization the authorization server refuses to the user (as it answers then: no organization) is not kept refused:
+	// access given back counts from the next request, without a notification of the change
+	CRenewalFixture refused(CRenewalFixture::O_NO_BINDINGS | CRenewalFixture::O_SOURCE_USERS);
+	refused.sourceUsers->permissionsByTenant = {{s_tenantId, {"/Read"}}};
+	refused.sessions->sessionTenantId = s_tenantId;
+	const auto refusedHeaders = CRenewalFixture::Headers(CRenewalFixture::Jwt(s_tenantId, s_productId));
+	refused.tenants->isPresent = false;
+	QCOMPARE(refused.Create(refusedHeaders), Creator::CCS_FORBIDDEN);
+	refused.tenants->isPresent = true;
+	QByteArray givenBack;
+	QCOMPARE(refused.Create(refusedHeaders, &givenBack), Creator::CCS_OK);
+	QVERIFY(Part(givenBack, FP_PERMISSIONS).contains("/Read"));
 }
 
 
