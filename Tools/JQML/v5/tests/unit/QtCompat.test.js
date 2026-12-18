@@ -311,7 +311,8 @@ function cases(name, runtime){
             gone = new Image(null)
             gone.source = 'icons/shared.svg'
         })
-        engine.batch(() => gone.destroy())
+        // the delete destroy() posts, done by the event loop before the load ends
+        engine.batch(() => gone.$destroyNow())
         engine.batch(() => FakeImage.made[0].finish(20, 10))
         for(let image of images){
             assert.equal(image.status, Image.Ready)

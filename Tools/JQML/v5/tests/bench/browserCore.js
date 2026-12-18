@@ -72,6 +72,7 @@ async function main(){
                 for(let fn of handlers) sender.ping.connect(fn)
             })
             sender.destroy()
+            engine.sendPostedEvents()
             return { fanout, wide, reverseReads, reverseDisconnect }
         })
         const session = await page.context().newCDPSession(page)
@@ -86,6 +87,8 @@ async function main(){
                 sender.ping.connect(root, root.receive)
                 sender.destroy()
             }
+            // the deletes destroy() posts, done as the event loop would
+            JQ.engine.sendPostedEvents()
             JQ.engine.flushFrame()
             return root.$inbound?.size ?? root.$inbound?.length ?? 0
         }, n)

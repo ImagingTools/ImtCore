@@ -34,6 +34,53 @@ function ownerOf(fn, thisObject){
     return thisObject && thisObject.$f !== undefined ? thisObject : null
 }
 
+// A method of a type of the runtime read from its object as a value (let f = timer.start): bound to the object as a
+// QObjectMethod is (QV4::QObjectMethod keeps the object and the method). The bound function is made once for the object
+// and the method, so it is the same value each time (Qt.callLater takes the calls of it as one); its object is the
+// receiver of a connection to it and the guard of Qt.callLater. A function that is a value of a property, a QML method
+// (bound already) or a signal (its facade) is returned as it is
+function isObjectMethod(obj, key, fn){
+    if(!obj || typeof obj !== 'object' || obj.$f === undefined || typeof key !== 'string') return false
+    if(fn.$receiver || fn.$scopeObject || Object.prototype.hasOwnProperty.call(obj, key)) return false
+    let Class = obj.constructor
+    if(Class.$type && Class.$type.propByName.has(key)) return false
+    return !(Class.$qmlAliases && Class.$qmlAliases.includes(key))
+}
+
+function methodValue(obj, key){
+    let value = obj[key]
+    if(typeof value !== 'function' || !isObjectMethod(obj, key, value)) return value
+    let methods = obj.$methods
+    if(!methods) methods = obj.$methods = new Map()
+    let bound = methods.get(value)
+    if(!bound){
+        bound = value.bind(obj)
+        bound.$receiver = obj
+        methods.set(value, bound)
+    }
+    return bound
+}
+
+// the names of the methods of the types of the runtime (their prototypes), for the compiler: a member read with one of
+// these names, not called, becomes JQ.methodValue(obj, name)
+function methodNames(types){
+    let names = new Set()
+    let seen = new Set()
+    for(let key of Object.keys(types)){
+        let Class = types[key]
+        if(typeof Class !== 'function') continue
+        for(let proto = Class.prototype; proto && proto !== Object.prototype && !seen.has(proto); proto = Object.getPrototypeOf(proto)){
+            seen.add(proto)
+            for(let name of Object.getOwnPropertyNames(proto)){
+                if(name === 'constructor' || name[0] === '$' || name[0] === '_') continue
+                let descriptor = Object.getOwnPropertyDescriptor(proto, name)
+                if(typeof descriptor.value === 'function') names.add(name)
+            }
+        }
+    }
+    return names
+}
+
 // spec.props: { name: kindName | { kind, initial, effect, get, set, group } }
 // spec.signals: [names]; spec.handlers: { signalName: (obj, a, b) => {} } — chained after the base handler
 // obj.done(1, 'x') emits, obj.done.connect(fn) / disconnect(fn) subscribe; the callable is made on first use
@@ -320,4 +367,4 @@ function contextType(owner, target){
     return (owner.$ctxType && owner.$ctxRoot === target ? owner.$ctxType : target.constructor).$type
 }
 
-module.exports = { defineType, TypeInfo, isDefined, makeReadonly, scopedView, contextType }
+module.exports = { defineType, TypeInfo, isDefined, makeReadonly, scopedView, contextType, isObjectMethod, methodValue, methodNames }

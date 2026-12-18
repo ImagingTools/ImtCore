@@ -2,17 +2,19 @@
 // to a plateau, and the subscriptions of the objects that live on do not grow.
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { cores, run, collected, heap, linkCount } = require('./stress')
+const { cores, run, collected, heap, linkCount, pass } = require('./stress')
 
 const CYCLES = 1000
 
-// cycles of cycle(i), refs of what each cycle made; the heap of the second half stays within the first's
+// cycles of cycle(i), each in a pass of the event loop, which deletes what it released (QObject::deleteLater); refs of
+// what each cycle made; the heap of the second half stays within the first's
 async function plateau(context, cycle, { cycles = CYCLES, slack = 512 * 1024 } = {}){
     let refs = []
     let half = cycles / 2
     let first = 0
     for(let i = 0; i < cycles; i++){
         let made = cycle(i)
+        await pass(context.JQ)
         if(made && i % 50 === 0) refs.push(...[].concat(made).map(obj => new WeakRef(obj)))
         if(i === half) first = heap()
     }

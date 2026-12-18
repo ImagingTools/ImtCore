@@ -177,6 +177,7 @@ ViewBase {
 	// Reloads through `dataProvider`. A `listModel`-driven subclass reloads
 	// itself and can leave this alone.
 	function refresh() {
+		root.__refreshScheduled = false
 		if (!root.visible) {
 			root.__refreshPending = true
 			return
@@ -287,14 +288,31 @@ ViewBase {
 			console.warn("SimpleCollectionPage: both listModel and dataProvider are set - listModel wins and dataProvider results are ignored.")
 	}
 
+	// A read from the start asked and not done yet: the changes of one moment (a new provider, organization, filter)
+	// read the list once. A subclass checks it, so a reload of the kept rows does not go along with this read
+	property bool __refreshScheduled: false
+
+	function scheduleRefresh() {
+		if (root.__refreshScheduled)
+			return
+		root.__refreshScheduled = true
+		Qt.callLater(root.__runScheduledRefresh)
+	}
+
+	// Done already when refresh() was called meanwhile
+	function __runScheduledRefresh() {
+		if (root.__refreshScheduled)
+			root.refresh()
+	}
+
 	property var dataProvider: null
 	onListModelChanged: __warnIfMisconfigured()
+	// The rows of the new provider are taken at once, so none of its answers is missed; it reads after the bindings settled
 	onDataProviderChanged: {
 		__warnIfMisconfigured()
-		if (dataProvider && root.visible)
-			dataProvider.fetch(__lastFilterText)
-		else if (dataProvider)
-			root.__refreshPending = true
+		root.__listItems = root.dataProvider ? root.dataProvider.items : []
+		if (root.dataProvider)
+			root.scheduleRefresh()
 	}
 	onVisibleChanged: {
 		if (root.visible && root.__refreshPending) {
@@ -304,13 +322,11 @@ ViewBase {
 	}
 	readonly property string filterText: __lastFilterText
 
+	// The rows are taken whether the page is shown or not: they are what the provider holds, reading them costs nothing
 	Connections {
 		target: root.dataProvider
 		function onDataChanged() {
-			if (root.visible)
-				root.__listItems = root.dataProvider.items
-			else
-				root.__refreshPending = true
+			root.__listItems = root.dataProvider.items
 		}
 	}
 
