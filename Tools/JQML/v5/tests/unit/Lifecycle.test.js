@@ -140,7 +140,8 @@ function cases(name, runtime){
         engine.connect(obj, QtObject.SIGNAL_objectNameChanged, () => {})
         obj.$on(QtObject.SIGNAL_completed, () => {}, null)
         assert.equal(engine.stats.links, before + 2)
-        engine.batch(() => obj.destroy())
+        // the delete destroy() posts, as the event loop does it
+        engine.batch(() => obj.$destroyNow())
         assert.equal(engine.stats.links, before)
     })
 }
@@ -163,20 +164,25 @@ Item {
     id: root
     property int called: 0
     property bool secondGone: false
+    property int calledWhenSecondGone: -1
     Component { id: first; Item { property var partner: null; Component.onDestruction: { Qt.callLater(function(){ root.called++ }); partner.destroy() } } }
-    Component { id: second; Item { Component.onDestruction: root.secondGone = true } }
+    Component { id: second; Item { Component.onDestruction: { root.secondGone = true; root.calledWhenSecondGone = root.called } } }
     function make(){ let a = first.createObject(root); a.partner = second.createObject(root); return a }
 }` })
 
 for(let [name, core] of [['Runtime', sourcesCore], ['dist/core.js', require('../bench/lib').CORE]]){
-    // QObject::deleteLater and QMetaObject::invokeMethod(Qt::QueuedConnection) from ~QObject: the event loop takes both at
-    // once; here no other event may come to run them
-    test(name + ': a call and a delete queued by Component.onDestruction of a deleted object run in the same update', () => {
+    // QObject::deleteLater posts its delete to the event loop (QDeferredDeleteEvent), Qt.callLater the call of its queue
+    // (QQmlDelayedCallQueue::ticked): what ~QObject posts comes in the next pass, in the order it was posted; a closure of
+    // the handler has no guard, it runs although its object is gone
+    test(name + ': the delete and the call posted by Component.onDestruction come in the next pass, in their order', async () => {
         let { JQ, root, dispose } = load(DELETES, { core })
         let a = root.make()
         JQ.batch(() => a.destroy())
-        assert.equal(root.called, 1)
+        assert.equal(a.$f & 1, 0, 'deleted by the event loop')
+        let start = Date.now()
+        while(!root.secondGone && Date.now() - start < 5000) await new Promise((resolve) => setTimeout(resolve, 1))
         assert.equal(root.secondGone, true)
+        assert.equal(root.calledWhenSecondGone, 1, 'the call was posted first')
         dispose()
     })
 }

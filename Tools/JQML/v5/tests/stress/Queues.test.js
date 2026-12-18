@@ -41,6 +41,7 @@ Item {
         assert.deepEqual(errors, [])
     })
 
+    // QQmlDelayedCallQueue: a call posted while the posted calls run comes in the next pass of the event loop
     test(name + ': callLater chains of 10000, callLater spawning callLater', async () => {
         let { JQ, root } = run(`import QtQuick 2.15
 Item {
@@ -49,7 +50,9 @@ Item {
     function step(){ n++; if(n < 10000) Qt.callLater(step) }
 }`, core)
         JQ.batch(() => root.step())
-        for(let i = 0; i < 5 && root.n < 10000; i++) await tick()
+        assert.equal(root.n, 1)
+        let start = Date.now()
+        while(root.n < 10000 && Date.now() - start < 20000) await tick()
         assert.equal(root.n, 10000)
     })
 

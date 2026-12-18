@@ -630,7 +630,7 @@ Rectangle {
 			sourceSize.height: height;
 
 			source: header.brandHovered ? "qrc:/" + Style.getIconPath("Icons/SidebarExpand", Icon.State.On, Icon.Mode.Normal)
-				: context && context.appIcon && context.appIcon !== "" ? context.appIcon
+				: typeof context !== "undefined" && context && context.appIcon && context.appIcon !== "" ? context.appIcon
 				: "qrc:/" + Style.getLogoIconPath(Icon.State.On, Icon.Mode.Normal);
 		}
 
@@ -677,7 +677,7 @@ Rectangle {
 			opacity: !menuPanel.collapsed && menuPanel.width >= header.brandNameRevealWidth ? 1 : 0;
 			visible: brandName.opacity > 0;
 
-			text: context && context.appName ? context.appName : "";
+			text: typeof context !== "undefined" && context && context.appName ? context.appName : "";
 			color: Style.titleColor;
 			font.family: Style.fontFamilyBold;
 			font.pixelSize: Style.fontSizeL;
