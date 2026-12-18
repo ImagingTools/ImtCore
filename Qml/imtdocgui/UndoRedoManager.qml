@@ -26,6 +26,10 @@ Item {
 	// Oldest steps are dropped past this. Zero keeps everything.
 	property int maxUndoSteps: 50
 
+	// Ctrl+Z and Ctrl+Shift+Z. Two enabled shortcuts with the same keys are ambiguous and neither of them
+	// works, so the owner keeps on only the one of the document that is shown.
+	property bool shortcutsEnabled: true
+
 	signal modelChanged()
 	signal undo()
 	signal redo()
@@ -381,7 +385,7 @@ Item {
 	// that there is nothing to undo.
 	Shortcut {
 		sequence: "Ctrl+Z"
-		enabled: true
+		enabled: undoRedoManager.shortcutsEnabled
 		onActivated: {
 			undoRedoManager.flushSnapshot()
 
@@ -393,7 +397,7 @@ Item {
 
 	Shortcut {
 		sequence: "Ctrl+Shift+Z"
-		enabled: true
+		enabled: undoRedoManager.shortcutsEnabled
 		onActivated: {
 			undoRedoManager.flushSnapshot()
 
