@@ -332,8 +332,7 @@ Rectangle {
 						enabled: !root.isSubmitting &&
 								 (!root.setupTokenRequired || setupTokenInput.text !== "") &&
 								 userGeneralEditor.mailInput.acceptableInput &&
-								 userGeneralEditor.confirmPasswordInput.acceptableInput &&
-								 userGeneralEditor.passwordInput.text === userGeneralEditor.confirmPasswordInput.text;
+								 userGeneralEditor.passwordAccepted();
 
 						text: qsTr("Create account");
 

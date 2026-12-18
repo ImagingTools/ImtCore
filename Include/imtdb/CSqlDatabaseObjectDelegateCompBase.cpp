@@ -320,6 +320,14 @@ QByteArray CSqlDatabaseObjectDelegateCompBase::GetTableScheme() const
 }
 
 
+bool CSqlDatabaseObjectDelegateCompBase::GetRevisionState(const QByteArray& /*objectId*/, imtbase::IUpdateRevisionBase::RevisionState& state) const
+{
+	state = imtbase::IUpdateRevisionBase::RevisionState();
+
+	return true;
+}
+
+
 QByteArray CSqlDatabaseObjectDelegateCompBase::CreateRestoreObjectsQuery(
 			const imtbase::IObjectCollection& /*collection*/,
 			const imtbase::ICollectionInfo::Ids& /*objectIds*/,

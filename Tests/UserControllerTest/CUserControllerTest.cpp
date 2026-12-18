@@ -28,6 +28,7 @@
 #include <imtbase/CObjectCollectionBase.h>
 #include <imtbase/IComplexCollectionFilter.h>
 #include <imtauth/CCredentialControllerComp.h>
+#include <imtauth/CPendingConfirmationStoreComp.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauth/CUserInfoComp.h>
 #include <imtauth/CSessionInfo.h>
@@ -704,9 +705,15 @@ public:
 		\param withPasswordHasher	Hash new passwords salted (PBKDF2) as a configured server does; without it only the
 									hashes of the older format are made and compared.
 		\param withPasswordHashStore	Renew old hashes at sign-in through the user collection as the password hash store.
+		\param withSharedPendingStore	Give the controllers one store of the registrations that wait for their code, as a server
+									does for its workers; without it each controller keeps its own.
 		\param withSetupToken		Require the setup token to create the superuser.
 	*/
-	explicit CFixture(bool withPasswordHasher = false, bool withPasswordHashStore = true, bool withSetupToken = false)
+	explicit CFixture(
+				bool withPasswordHasher = false,
+				bool withPasswordHashStore = true,
+				bool withSharedPendingStore = false,
+				bool withSetupToken = false)
 	{
 		users->InitComponent();
 		hashCalculator->InitComponent();
@@ -721,7 +728,6 @@ public:
 			countingPasswordHasher->InitComponent();
 
 			credentials->SetRef("PasswordHasher", countingPasswordHasher);
-			controller->SetRef("PasswordHasher", passwordHasher);
 		}
 
 		if (withPasswordHashStore){
@@ -737,31 +743,36 @@ public:
 		verification->SetIntAttr("CodeValidityPeriod", 180);
 		verification->InitComponent();
 
-		controller->SetRef("UserVerificationController", verification);
-		controller->SetRef("UserCollection", users);
-		controller->SetRef("HashCalculator", hashCalculator);
-		controller->SetRef("CredentialController", credentials);
-		controller->SetFactory("UserFactory", &userFactory);
-		controller->SetRef("UserVerificationCodeSender", codeSender);
-
 		sessions->InitComponent();
 		registrationCodeSender->InitComponent();
 		noticeSender->InitComponent();
-		controller->SetRef("SessionCollection", sessions);
-		controller->SetRef("RegistrationCodeSender", registrationCodeSender);
-		controller->SetRef("RegistrationNoticeSender", noticeSender);
 		audit->InitComponent();
-		controller->SetRef("SecurityAuditLog", audit);
 		if (withSetupToken){
 			setupToken->SetStringAttr("FilePath", setupDirectory.filePath("setup-token.txt"));
 			setupToken->InitComponent();
-			controller->SetRef("SetupToken", setupToken);
 		}
 
-		controller->InitComponent();
+		if (withSharedPendingStore){
+			pendingStore->InitComponent();
+		}
+
+		isPendingStoreShared = withSharedPendingStore;
+		isPasswordHasherSet = withPasswordHasher;
+		isSetupTokenSet = withSetupToken;
+
+		WireController(controller);
 	}
 
-	QByteArray AddUser(const QByteArray& login, const QString& password, const QByteArray& externalSystemId = QByteArray())
+	/**
+		Makes another request handler of the same server: everything is shared with the first one, as the trees
+		of the workers share the collections, and the registrations that wait for their code only if the store is shared.
+	*/
+	void AddWorker()
+	{
+		WireController(worker);
+	}
+
+	QByteArray AddUser(const QByteArray& login, const QString& password, const QByteArray& externalSystemId = QByteArray(), const QByteArray& productId = QByteArray())
 	{
 		const QByteArray objectId = NewId();
 
@@ -771,6 +782,9 @@ public:
 		user.SetName(QString::fromUtf8(login));
 		user.SetMail(Mail(login));
 		user.SetPasswordHash(Hash(login, password));
+		if (!productId.isEmpty()){
+			user.SetLocalPermissions(productId, {QByteArrayLiteral("/Read")});
+		}
 		if (!externalSystemId.isEmpty()){
 			imtauth::IUserInfo::SystemInfo systemInfo;
 			systemInfo.systemId = externalSystemId;
@@ -819,12 +833,18 @@ public:
 		return dynamic_cast<const imtauth::IUserInfo*>(dataPtr.GetPtr());
 	}
 
+	QByteArray passwordSender;
+	QByteArray passwordTenant;
+	QByteArrayList passwordBoundary;
+	imtgql::IGqlContext::PrincipalKind passwordPrincipal = imtgql::IGqlContext::PK_USER;
+
 	ChangeResult ChangePassword(
 				const QByteArray& login,
 				const QString& oldPassword,
 				const QString& newPassword,
 				const QString& verificationCode = QString(),
-				const imtauth::IUserInfo* requestUserPtr = nullptr)
+				const imtauth::IUserInfo* requestUserPtr = nullptr,
+				const QByteArray& verifiedUserId = QByteArray())
 	{
 		imtgql::CGqlParamObject input;
 		input.InsertParam("login", QVariant(login));
@@ -837,7 +857,7 @@ public:
 		}
 
 		imtgql::CGqlRequest request;
-		SetupRequest(request, "ChangePassword", input, requestUserPtr);
+		SetupRequest(request, "ChangePassword", input, requestUserPtr, verifiedUserId);
 
 		QString errorMessage;
 		const sdl::V1_0::imtauth::CChangePasswordGqlRequest changeRequest(request, false);
@@ -960,7 +980,7 @@ public:
 		return controller->OnRegisterUser(registerRequest, request, errorMessage);
 	}
 
-	sdl::V1_0::imtauth::CConfirmRegistrationPayload ConfirmRegistration(const QByteArray& registrationId, const QString& code)
+	sdl::V1_0::imtauth::CConfirmRegistrationPayload ConfirmRegistration(const QByteArray& registrationId, const QString& code, bool isOnWorker = false)
 	{
 		imtgql::CGqlParamObject input;
 		input.InsertParam("registrationId", QVariant(registrationId));
@@ -972,7 +992,9 @@ public:
 		QString errorMessage;
 		const sdl::V1_0::imtauth::CConfirmRegistrationGqlRequest confirmRequest(request, false);
 
-		return controller->OnConfirmRegistration(confirmRequest, request, errorMessage);
+		return isOnWorker
+					? worker->OnConfirmRegistration(confirmRequest, request, errorMessage)
+					: controller->OnConfirmRegistration(confirmRequest, request, errorMessage);
 	}
 
 	int CountUsers(const QByteArray& login)
@@ -987,6 +1009,34 @@ public:
 		}
 
 		return retVal;
+	}
+
+	void WireController(icomp::TSimSharedComponentPtr<CTestUserControllerComp>& target)
+	{
+		if (isPasswordHasherSet){
+			target->SetRef("PasswordHasher", passwordHasher);
+		}
+
+		if (isPendingStoreShared){
+			target->SetRef("PendingConfirmationStore", pendingStore);
+		}
+
+		target->SetRef("UserVerificationController", verification);
+		target->SetRef("UserCollection", users);
+		target->SetRef("HashCalculator", hashCalculator);
+		target->SetRef("CredentialController", credentials);
+		target->SetFactory("UserFactory", &userFactory);
+		target->SetRef("UserVerificationCodeSender", codeSender);
+		target->SetRef("SessionCollection", sessions);
+		target->SetRef("RegistrationCodeSender", registrationCodeSender);
+		target->SetRef("RegistrationNoticeSender", noticeSender);
+		target->SetRef("SecurityAuditLog", audit);
+
+		if (isSetupTokenSet){
+			target->SetRef("SetupToken", setupToken);
+		}
+
+		target->InitComponent();
 	}
 
 	static QString WrongCode(const QString& code)
@@ -1007,9 +1057,15 @@ public:
 	icomp::TSimSharedComponentPtr<CTestCodeSenderComp> registrationCodeSender;
 	icomp::TSimSharedComponentPtr<CTestCodeSenderComp> noticeSender;
 	icomp::TSimSharedComponentPtr<CTestUserControllerComp> controller;
+	icomp::TSimSharedComponentPtr<CTestUserControllerComp> worker;
+	icomp::TSimSharedComponentPtr<imtauth::CPendingConfirmationStoreComp> pendingStore;
 	icomp::TSimSharedComponentPtr<CRecordingAuditLogComp> audit;
 	QTemporaryDir setupDirectory;
 	icomp::TSimSharedComponentPtr<imtauth::CSetupTokenComp> setupToken;
+
+	bool isPendingStoreShared = false;
+	bool isPasswordHasherSet = false;
+	bool isSetupTokenSet = false;
 
 	QByteArray StoredSetupToken()
 	{
@@ -1066,6 +1122,12 @@ private:
 			contextPtr->SetProductId("Puma");
 			contextPtr->SetUserInfo(requestUserPtr);
 			contextPtr->SetUserId(requestUserId);
+			if (commandId == "ChangePassword" && !passwordSender.isEmpty()){
+				contextPtr->SetServerProductId(passwordSender);
+				contextPtr->SetTenantId(passwordTenant);
+				contextPtr->SetPrincipalKind(passwordPrincipal);
+				contextPtr->SetPermissionBoundary(passwordBoundary);
+			}
 			request.SetGqlContext(imtgql::IGqlContextSharedPtr::CreateFromUnique(std::move(contextPtr)));
 		}
 	}
@@ -1272,6 +1334,48 @@ void CUserControllerTest::testAdmin_ChangesAnotherPasswordWithoutOldPassword()
 	const ChangeResult result = fixture.ChangePassword("alice", QString(), "Reset_Pass_1", QString(), &admin);
 	QVERIFY2(result.success, qPrintable(result.message));
 	QVERIFY(fixture.HasPassword("alice", "Reset_Pass_1"));
+}
+
+
+void CUserControllerTest::testForwardedResetRequiresDelegation()
+{
+	const QByteArray reset = imtauth::s_resetUserPasswordPermission;
+	const QByteArray edit = QByteArrayLiteral("/Administration/Users/Edit/Change");
+
+	for (int scenario = 0; scenario < 7; ++scenario){
+		CFixture fixture;
+		fixture.AddUser("alice", "Old_Pass_1", QByteArray(), scenario == 6 ? QByteArray("OtherProduct") : QByteArray());
+		fixture.passwordSender = "ProLife";
+		fixture.passwordTenant = scenario == 4 ? QByteArray("tenant") : QByteArray();
+		fixture.passwordPrincipal = scenario == 5 ? imtgql::IGqlContext::PK_SERVICE : imtgql::IGqlContext::PK_USER;
+		fixture.passwordBoundary = scenario == 1 || scenario == 2 ? QByteArrayList{edit} : QByteArrayList{reset};
+
+		imtauth::CUserInfo boundedActor;
+		boundedActor.SetId("su");
+		boundedActor.SetLocalPermissions("Puma", scenario == 1 || scenario == 3 ? QByteArrayList{edit} : QByteArrayList{reset});
+
+		const ChangeResult result = fixture.ChangePassword("alice", QString(), "Reset_Pass_1", QString(), &boundedActor);
+		const bool allowed = scenario == 0 || scenario == 6;
+		QCOMPARE(result.success, allowed);
+		QCOMPARE(fixture.HasPassword("alice", "Reset_Pass_1"), allowed);
+		QCOMPARE(fixture.HasPassword("alice", "Old_Pass_1"), !allowed);
+	}
+}
+
+
+void CUserControllerTest::testSignedInUserChangesOnlyOwnPassword()
+{
+	CFixture fixture;
+	const QByteArray aliceId = fixture.AddUser("alice", "Old_Pass_1");
+	fixture.AddUser("bob", "Old_Pass_2");
+	imtauth::CUserInfo actor;
+	actor.SetId("alice");
+	const ChangeResult rejected = fixture.ChangePassword("bob", "Old_Pass_2", "New_Pass_2", QString(), &actor, aliceId);
+	QVERIFY(!rejected.success);
+	QVERIFY(fixture.HasPassword("bob", "Old_Pass_2"));
+	const ChangeResult changed = fixture.ChangePassword("alice", "Old_Pass_1", "New_Pass_1", QString(), &actor, aliceId);
+	QVERIFY2(changed.success, qPrintable(changed.message));
+	QVERIFY(fixture.HasPassword("alice", "New_Pass_1"));
 }
 
 
@@ -1610,6 +1714,64 @@ void CUserControllerTest::testVerification_CodesPerWindowAreLimited()
 }
 
 
+// Every worker has its own handler tree, so the controllers of the trees pass their calls to the controller of the server
+
+void CUserControllerTest::testVerification_ForwardingControllersShareTheLimits()
+{
+	CFixture fixture;
+	const QByteArray userId = NewId();
+
+	icomp::TSimSharedComponentPtr<imtauth::CUserVerificationControllerComp> workerA;
+	icomp::TSimSharedComponentPtr<imtauth::CUserVerificationControllerComp> workerB;
+	for (icomp::TSimSharedComponentPtr<imtauth::CUserVerificationControllerComp>* workerPtr : {&workerA, &workerB}){
+		(*workerPtr)->SetRef("UserVerificationCollection", fixture.verifications);
+		(*workerPtr)->SetIntAttr("CodeValidityPeriod", 180);
+		(*workerPtr)->SetRef("SharedController", fixture.verification);
+		(*workerPtr)->InitComponent();
+	}
+
+	QVERIFY(workerA->GenerateVerificationData(userId));
+	QVERIFY(workerB->GenerateVerificationData(userId));
+	QVERIFY(workerA->GenerateVerificationData(userId));
+	QVERIFY(workerB->GenerateVerificationData(userId));
+	QVERIFY(workerA->GenerateVerificationData(userId));
+
+	QVERIFY2(!workerB->GenerateVerificationData(userId), "The limit is counted per worker");
+	QVERIFY(!fixture.verification->GenerateVerificationData(userId));
+}
+
+
+void CUserControllerTest::testVerification_ForwardingControllersShareTheWrongCodes()
+{
+	CFixture fixture;
+	const QByteArray userId = NewId();
+
+	icomp::TSimSharedComponentPtr<imtauth::CUserVerificationControllerComp> workerA;
+	icomp::TSimSharedComponentPtr<imtauth::CUserVerificationControllerComp> workerB;
+	for (icomp::TSimSharedComponentPtr<imtauth::CUserVerificationControllerComp>* workerPtr : {&workerA, &workerB}){
+		(*workerPtr)->SetRef("UserVerificationCollection", fixture.verifications);
+		(*workerPtr)->SetIntAttr("CodeValidityPeriod", 180);
+		(*workerPtr)->SetRef("SharedController", fixture.verification);
+		(*workerPtr)->InitComponent();
+	}
+
+	imtauth::CIdentifiableUserVerificationInfo verification;
+	QVERIFY(workerA->GenerateVerificationData(userId, &verification));
+	const QByteArray code = verification.GetVerificationCode();
+	const QByteArray wrongCode = CFixture::WrongCode(code).toUtf8();
+
+	QVERIFY(!workerA->VerifyUser(userId, wrongCode));
+	QVERIFY(!workerB->VerifyUser(userId, wrongCode));
+	QVERIFY(!workerA->VerifyUser(userId, wrongCode));
+	QVERIFY(!workerB->VerifyUser(userId, wrongCode));
+	QVERIFY(!workerA->VerifyUser(userId, wrongCode));
+
+	// The wrong codes of both workers add up: the code is spent, so even the right one is refused
+	QVERIFY2(!workerB->VerifyUser(userId, code), "The wrong codes are counted per worker");
+	QVERIFY(!workerA->ConsumeVerification(userId, code));
+}
+
+
 void CUserControllerTest::testRecovery_WrongCodesAreNotResetByANewCode()
 {
 	CFixture fixture;
@@ -1733,6 +1895,55 @@ void CUserControllerTest::testRegistration_EmailInUseAnswersLikeAFreeOne()
 		QVERIFY(!*fixture.ConfirmRegistration(*taken.registrationId, QString::fromUtf8(code)).success);
 	}
 	QCOMPARE(fixture.CountUsers("mallory"), 0);
+}
+
+
+void CUserControllerTest::testRegistration_AnotherWorkerConfirmsWithASharedStore()
+{
+	CFixture fixture(false, true, true);
+	fixture.AddWorker();
+	const QString mail = CFixture::Mail("erin");
+
+	QString errorMessage;
+	const sdl::V1_0::imtauth::CRegisterUserPayload payload = fixture.Register("erin", mail, "Erin_Pass_1", errorMessage);
+	QVERIFY2(errorMessage.isEmpty(), qPrintable(errorMessage));
+	QVERIFY(payload.registrationId.has_value() && !payload.registrationId->isEmpty());
+
+	const QString code = QString::fromUtf8(fixture.registrationCodeSender->m_codes.value(mail));
+	QVERIFY(!code.isEmpty());
+
+	// The request that confirms the registration is served by another worker than the one that took it
+	QVERIFY(!*fixture.ConfirmRegistration(*payload.registrationId, CFixture::WrongCode(code), true).success);
+	QCOMPARE(fixture.CountUsers("erin"), 0);
+
+	QVERIFY(*fixture.ConfirmRegistration(*payload.registrationId, code, true).success);
+	QCOMPARE(fixture.CountUsers("erin"), 1);
+
+	// The registration is used up for every worker
+	QVERIFY(!*fixture.ConfirmRegistration(*payload.registrationId, code).success);
+	QVERIFY(!*fixture.ConfirmRegistration(*payload.registrationId, code, true).success);
+	QCOMPARE(fixture.CountUsers("erin"), 1);
+}
+
+
+void CUserControllerTest::testRegistration_WorkersWithoutASharedStoreKeepTheirOwn()
+{
+	CFixture fixture;
+	fixture.AddWorker();
+	const QString mail = CFixture::Mail("frank");
+
+	QString errorMessage;
+	const sdl::V1_0::imtauth::CRegisterUserPayload payload = fixture.Register("frank", mail, "Frank_Pass_1", errorMessage);
+	QVERIFY(payload.registrationId.has_value());
+
+	const QString code = QString::fromUtf8(fixture.registrationCodeSender->m_codes.value(mail));
+
+	// Without the shared store the registration is known to the worker that took it only
+	QVERIFY(!*fixture.ConfirmRegistration(*payload.registrationId, code, true).success);
+	QCOMPARE(fixture.CountUsers("frank"), 0);
+
+	QVERIFY(*fixture.ConfirmRegistration(*payload.registrationId, code).success);
+	QCOMPARE(fixture.CountUsers("frank"), 1);
 }
 
 
@@ -1942,7 +2153,7 @@ void CUserControllerTest::testSetup_RefusedSuperuserCreationIsReported()
 
 void CUserControllerTest::testSetup_SetupTokenIsRequired()
 {
-	CFixture fixture(false, true, true);
+	CFixture fixture(false, true, false, true);
 	namespace Events = imtauth::SecurityAuditEvents;
 
 	// The client is told to ask for the token, and the token is issued
@@ -1993,7 +2204,7 @@ void CUserControllerTest::testSetup_WithoutSetupTokenStaysOpen()
 void CUserControllerTest::testSetup_RemoteClientAsksForSetupToken()
 {
 	// The server is on another machine: the user enters the token from the file of the server
-	CFixture fixture(false, true, true);
+	CFixture fixture(false, true, false, true);
 	CRemoteSetupClient client(fixture, false);
 
 	QVERIFY(client.Setup().IsSetupTokenInputRequired());
@@ -2023,7 +2234,7 @@ void CUserControllerTest::testSetup_RemoteClientAsksForSetupToken()
 void CUserControllerTest::testSetup_RemoteClientOnServerMachineReadsSetupToken()
 {
 	// The server is on the same machine: the token is read from its file, the user enters nothing
-	CFixture fixture(false, true, true);
+	CFixture fixture(false, true, false, true);
 	CRemoteSetupClient client(fixture, true);
 
 	QVERIFY(!client.Setup().IsSetupTokenInputRequired());

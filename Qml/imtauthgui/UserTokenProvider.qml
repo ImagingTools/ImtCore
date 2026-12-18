@@ -32,6 +32,8 @@ QtObject {
     signal mfaRequired();
     // The password was right; a second factor must be set up first
     signal mfaSetupRequired();
+    // The organization of the user signs in with this external provider only, the password was refused
+    signal externalProviderRequired(string providerId, string providerName);
 
     property string modelState: container.authorizationGqlModel.state;
 
@@ -74,6 +76,13 @@ QtObject {
             Component {
             AuthorizationPayload {
                 onFinished: {
+                    // The payload carries no token: the user signs in with the provider of the organization
+                    if (hasExternalProviderRequired()){
+                        container.externalProviderRequired(m_externalProviderRequired.m_id, m_externalProviderRequired.m_name);
+
+                        return;
+                    }
+
                     // The password was right, but the payload carries no token until the second factor is given
                     if (m_mfaSetupRequired === true){
                         container.mfaSetupRequired();

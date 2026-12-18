@@ -131,6 +131,11 @@ I_EXPORT_COMPONENT(
 			"Account Lockout Controller");
 
 I_EXPORT_COMPONENT(
+			PendingConfirmationStore,
+			"Store of the data that waits for a confirmation code, shared by all the request handlers of a server",
+			"Pending Confirmation Store");
+
+I_EXPORT_COMPONENT(
 			SecurityAuditLog,
 			"Security audit trail written as JSON lines to its own rotated file, optionally to syslog",
 			"Security Audit Log Trail Rotation Syslog CRA");
@@ -274,6 +279,31 @@ I_EXPORT_COMPONENT(
 			GenericOidcProvider,
 			"Sign-in with any OpenID Connect or OAuth 2.0 provider",
 			"Generic OIDC Provider");
+
+I_EXPORT_COMPONENT(
+			MicrosoftOidcProvider,
+			"Sign in with Microsoft Entra ID (work and school accounts, one or several tenants)",
+			"Microsoft Entra ID Azure AD OIDC Provider");
+
+I_EXPORT_COMPONENT(
+			MicrosoftGraphDirectory,
+			"Microsoft Graph as directory of the Entra ID accounts: groups beyond the token limit, disabled and deleted accounts",
+			"Microsoft Graph Entra ID Directory Groups Deprovisioning");
+
+I_EXPORT_COMPONENT(
+			ExternalAccountSync,
+			"Compares the linked external accounts with the directories at an interval, disables users of disabled accounts",
+			"External Account Synchronization Deprovisioning");
+
+I_EXPORT_COMPONENT(
+			JsonOidcProviderList,
+			"OpenID Connect providers configured at run time as a JSON array (one per customer organization)",
+			"OIDC Provider List JSON Enterprise SSO");
+
+I_EXPORT_COMPONENT(
+			ExternalLoginRecord,
+			"Pending external sign-in or external session shared by the instances of a server",
+			"External Login Record OIDC Cluster");
 
 I_EXPORT_COMPONENT(
 			TenantInfo,

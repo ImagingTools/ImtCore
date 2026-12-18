@@ -19,6 +19,8 @@ class CGqlRequest: public QObject
 	Q_OBJECT
 	Q_PROPERTY(QString state READ State WRITE SetState NOTIFY stateChanged)
 	Q_PROPERTY(QString json READ GetJson WRITE SetJson NOTIFY jsonChanged)
+	// The X-Request-ID of the request the last reply answers: several requests of one object may be on their way at once
+	Q_PROPERTY(QString replyRequestId READ GetReplyRequestId NOTIFY replyRequestIdChanged)
 
 public:
 	typedef QObject BaseClass;
@@ -38,6 +40,7 @@ public Q_SLOTS:
 Q_SIGNALS:
 	void stateChanged(const QString& state);
 	void jsonChanged(const QString& state);
+	void replyRequestIdChanged(const QString& requestId);
 
 private:
 	const QString &State() const;
@@ -46,8 +49,11 @@ private:
 	QString GetJson() const;
 	void SetJson(const QString& json);
 
+	QString GetReplyRequestId() const;
+
 	QString m_json;
 	QString m_state;
+	QString m_replyRequestId;
 };
 
 

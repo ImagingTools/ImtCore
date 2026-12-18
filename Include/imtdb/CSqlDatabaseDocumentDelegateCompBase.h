@@ -9,6 +9,7 @@
 #include <imtauth/IContractDocumentFilter.h>
 #include <imtauth/ITenantFilterParam.h>
 #include <imtbase/IComplexCollectionFilter.h>
+#include <imtdb/IDocumentActionJournal.h>
 #include <imtbase/IRevisionController.h>
 #include <imtdb/CSqlDatabaseObjectDelegateCompBase.h>
 #include <imtdb/IJsonBasedMetaInfoDelegate.h>
@@ -120,6 +121,10 @@ public:
 				const imtbase::IOperationContext* operationContextPtr) const override;
 	virtual QByteArray GetSelectionByMetaInfoQuery(const QByteArray& metaInfoId, const QVariant& metaInfoValue) const override;
 	virtual QByteArray CreateUpdateMetaInfoQuery(const QSqlRecord& record) const override;
+	/**
+		Revision number and state of the current row (Active or Disabled) and the highest revision number of the document.
+	*/
+	virtual bool GetRevisionState(const QByteArray& objectId, imtbase::IUpdateRevisionBase::RevisionState& state) const override;
 
 	// reimplemented (imtbase::IRevisionController)
 	virtual RevisionInfoList GetRevisionInfoList(
@@ -156,6 +161,13 @@ public:
 protected:
 	virtual bool InsertTenantBindingBeforeDocument() const;
 	virtual QVariantMap GetAdditionalInsertValues(const istd::IChangeable& object) const;
+	/**
+		Query that deactivates the current row of the document and inserts \a object as its new current row.
+		If \a operationContextPtr implements imtbase::IUpdateRevisionBase with a valid state, the new row gets the revision number
+		lastRevision + 1 instead of \a revisionArgument, only the current row of the revision currentRevision in the expected
+		state (Active or Disabled) is deactivated, and the new row takes its document ID from that row. So the unique indexes
+		of the table, or its NOT NULL column DocumentId, refuse the write if the document changed in the meantime.
+	*/
 	virtual QByteArray PrepareInsertNewObjectQuery(
 				const QByteArray& typeId,
 				const QByteArray& objectId,
@@ -246,6 +258,18 @@ protected:
 	bool IsSQLite() const;
 	QString GetDocumentIdTextExpression() const;
 	QByteArray LoadTenantTableScript(const QString& fileName) const;
+	/**
+		Entry of the document action journal for a document written by an operation with a document action (see imtbase::IDocumentActionContext),
+		written before the statements that change the document; empty without a document action.
+	*/
+	QString CreateDocumentActionEntryQuery(
+				const imtbase::IOperationContext* operationContextPtr,
+				const QByteArray& documentId,
+				imtdb::IDocumentActionJournal::EntryOperation operation) const;
+	/**
+		Entry marking a write of a selection of documents, which the journal cannot roll back; empty without a document action.
+	*/
+	QString CreateUnrecordedDocumentActionEntryQuery(const imtbase::IOperationContext* operationContextPtr) const;
 
 protected:
 	I_ATTR(bool, m_useDataMetaInfoAttrPtr);

@@ -28,6 +28,7 @@
 #include <imtauth/CLdapCredentialControllerComp.h>
 #include <imtauth/CCredentialControllerComp.h>
 #include <imtauth/CAccountLockoutControllerComp.h>
+#include <imtauth/CPendingConfirmationStoreComp.h>
 #include <imtauth/CSecurityAuditLogComp.h>
 #include <imtauth/CSetupTokenComp.h>
 #include <imtauth/CSettingsAuditComp.h>
@@ -57,6 +58,11 @@
 #include <imtauth/CAppleOidcProviderComp.h>
 #include <imtauth/CFacebookOidcProviderComp.h>
 #include <imtauth/CGenericOidcProviderComp.h>
+#include <imtauth/CMicrosoftOidcProviderComp.h>
+#include <imtauth/CMicrosoftGraphDirectoryComp.h>
+#include <imtauth/CExternalAccountSyncComp.h>
+#include <imtauth/CJsonOidcProviderListComp.h>
+#include <imtauth/CExternalLoginRecord.h>
 #include <imtauth/CUserRecentActionComp.h>
 #include <imtauth/CTenantInfoComp.h>
 #include <imtauth/CTenantManagerComp.h>
@@ -145,6 +151,7 @@ typedef imtauth::CCredentialControllerComp CredentialController;
 typedef imtauth::CPasswordPolicyControllerComp PasswordPolicy;
 typedef imtauth::CLdapCredentialControllerComp LdapCredentialController;
 typedef imtauth::CAccountLockoutControllerComp AccountLockoutController;
+typedef imtauth::CPendingConfirmationStoreComp PendingConfirmationStore;
 typedef imtauth::CSecurityAuditLogComp SecurityAuditLog;
 typedef imtauth::CSetupTokenComp SetupToken;
 typedef imtauth::CSettingsAuditComp SettingsAudit;
@@ -197,6 +204,15 @@ typedef imtauth::CGoogleOidcProviderComp GoogleOidcProvider;
 typedef imtauth::CAppleOidcProviderComp AppleOidcProvider;
 typedef imtauth::CFacebookOidcProviderComp FacebookOidcProvider;
 typedef imtauth::CGenericOidcProviderComp GenericOidcProvider;
+typedef imtauth::CMicrosoftOidcProviderComp MicrosoftOidcProvider;
+typedef imtauth::CMicrosoftGraphDirectoryComp MicrosoftGraphDirectory;
+typedef imtauth::CExternalAccountSyncComp ExternalAccountSync;
+typedef imtauth::CJsonOidcProviderListComp JsonOidcProviderList;
+typedef icomp::TModelCompWrap<
+			icomp::TMakeComponentWrap <
+						imtauth::CExternalLoginRecord,
+						iser::ISerializable,
+						istd::IChangeable>> ExternalLoginRecord;
 typedef icomp::TModelCompWrap<imtauth::CUserRecentActionComp> UserRecentAction;
 typedef icomp::TModelCompWrap<imtauth::CTenantInfoComp> TenantInfo;
 typedef icomp::TModelCompWrap<imtauth::CTenantManagerComp> TenantManager;

@@ -309,6 +309,8 @@ const benchmarks = [
                 JQ.batch(() => { root.n = 10000 })
                 let time = now() - start
                 JQ.batch(() => { root.n = 0 })
+                // the deletes the views post (QObject::deleteLater), done as the event loop would
+                JQ.engine.sendPostedEvents()
                 return time
             }, { runs: Math.min(runs, 5), warmup: 1 })
         },
@@ -320,6 +322,8 @@ const benchmarks = [
                 JQ.batch(() => { root.n = 10000 })
                 let start = now()
                 JQ.batch(() => { root.n = 0 })
+                // the deletes the views post (QObject::deleteLater), done as the event loop would
+                JQ.engine.sendPostedEvents()
                 return now() - start
             }, { runs: Math.min(runs, 5), warmup: 1 })
         },
@@ -333,6 +337,8 @@ const benchmarks = [
                 JQ.engine.flushFrame()
                 let time = now() - start
                 JQ.batch(() => { root.n = 0 })
+                // the deletes the views post (QObject::deleteLater), done as the event loop would
+                JQ.engine.sendPostedEvents()
                 JQ.engine.flushFrame()
                 return time
             }, { runs })
@@ -346,6 +352,8 @@ const benchmarks = [
                 JQ.engine.flushFrame()
                 let start = now()
                 JQ.batch(() => { root.n = 0 })
+                // the deletes the views post (QObject::deleteLater), done as the event loop would
+                JQ.engine.sendPostedEvents()
                 JQ.engine.flushFrame()
                 return now() - start
             }, { runs })
@@ -371,6 +379,8 @@ Item {
                 JQ.engine.flushFrame()
                 let after = heapUsed()
                 JQ.batch(() => { root.n = 0 })
+                // the deletes the views post (QObject::deleteLater), done as the event loop would
+                JQ.engine.sendPostedEvents()
                 JQ.engine.flushFrame()
                 if(i) samples.push((after - before) / n)
             }

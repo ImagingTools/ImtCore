@@ -312,6 +312,9 @@
                     <AttributeInfo Id="PasswordPolicy" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="PasswordPolicy"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="PendingConfirmationStore" Type="Reference" ExportId="PendingConfirmationStore">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="RegistrationCodeSender" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="RegistrationMail/RegistrationCodeSender"/>
                     </AttributeInfo>
@@ -543,6 +546,9 @@
                 <AttributeInfoMap>
                     <AttributeInfo Id="CodeValidityPeriod" Type="Integer" ExportId="">
                         <Data IsEnabled="true" Value="180"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SharedController" Type="Reference" ExportId="SharedUserVerificationController">
+                        <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="UserVerificationCollection" Type="Reference" ExportId="UserVerificationCollection">
                         <Data IsEnabled="false"/>

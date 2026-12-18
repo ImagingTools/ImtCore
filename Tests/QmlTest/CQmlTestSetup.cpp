@@ -5,6 +5,9 @@
 // Qt includes
 #include <QtCore/QCoreApplication>
 #include <QtCore/QSettings>
+#include <QtGui/QDesktopServices>
+#include <QtQml/QQmlContext>
+#include <QtQml/QQmlEngine>
 #include <QtQml/qqml.h>
 
 // ImtCore includes
@@ -28,6 +31,7 @@ static void InitQmlResources()
 	Q_INIT_RESOURCE(imtnotifyguiqml);
 	DefaultImtCoreQmlInitializer::InitImtCoreSdl();
 	DefaultImtCoreQmlInitializer::InitQml();
+	DefaultImtCoreQmlInitializer::InitAssistantQml();
 }
 
 
@@ -90,6 +94,11 @@ void CQmlTestSetup::applicationAvailable()
 	qmlRegisterModule("QtQuick.Dialogs", 1, 3);
 
 	RegisterSingleton("imtqmltest", "GqlTestTransport", &m_transport);
+
+	// Qt.openUrlExternally of the client (provider sign-in and sign-out pages, files) is recorded, no browser opens
+	QDesktopServices::setUrlHandler(QStringLiteral("https"), &m_transport, "OpenUrl");
+	QDesktopServices::setUrlHandler(QStringLiteral("http"), &m_transport, "OpenUrl");
+	QDesktopServices::setUrlHandler(QStringLiteral("file"), &m_transport, "OpenUrl");
 }
 
 
@@ -97,6 +106,9 @@ void CQmlTestSetup::qmlEngineAvailable(QQmlEngine* enginePtr)
 {
 	enginePtr->addImportPath(QStringLiteral("qrc:/qml"));
 	enginePtr->setNetworkAccessManagerFactory(&m_networkAccessManagerFactory);
+
+	// As in an application before a user context exists (imtqml::CQuickObjectCompBase): nobody is signed in
+	enginePtr->rootContext()->setContextProperty(QStringLiteral("context"), nullptr);
 }
 
 

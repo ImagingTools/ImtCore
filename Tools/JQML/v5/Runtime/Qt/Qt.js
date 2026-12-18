@@ -1,6 +1,6 @@
 const engine = require('../Core/engine')
 const { QtBinding } = require('../Core/QtObject')
-const { isDefined } = require('../Core/type')
+const { isDefined, methodValue } = require('../Core/type')
 const { QPointF, QRectF, QSizeF } = require('../Core/ValueTypes')
 const { Component } = require('../QtQml/Component')
 const { files, findFile, load, resolveExact } = require('../QtQml/files')
@@ -16,7 +16,29 @@ const BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/
 
 const { formatValue, DATE_FORMATS } = require('./Locale')
 
-// Qt::WindowModality and Qt::Dialog (window type), missing in the shared enum table
+// ---- Qt.callLater (QtObject::method_callLater, QQmlDelayedCallQueue) ----------------------------------------------------
+// The call is posted to the event loop (engine.postCall) and named as Qt names it: a method of an object (a QObjectMethod:
+// the object and the method) or a JavaScript function. Its guard drops it once the object is gone: the object of a signal
+// or of a method, the scope object of a function declared in a QML object (its scope is the QML context). A function
+// made inside other code (a closure in a handler) has the context of that code as scope and no guard, like a function
+// of a JavaScript library.
+
+function laterFunction(fn){
+    if(typeof fn !== 'function') throw new Error('Qt.callLater: first argument not a function or signal')
+    return fn
+}
+
+function callLater(fn, args){
+    laterFunction(fn)
+    engine.postCall(fn, undefined, args, fn.$receiver || fn.$scopeObject || null)
+}
+
+// Qt.callLater(obj.name, ...) in QML code: obj[name] is read once, as the expression would be, a method of a type of the
+// runtime as a QObjectMethod (methodValue)
+function callLaterMember(obj, key, args){
+    callLater(laterFunction(methodValue(obj, key)), args)
+}
+
 const Qt = Object.assign({}, require('./enums'), { NonModal: 0, WindowModal: 1, ApplicationModal: 2, Dialog: 0x3 }, {
     quit(){
         engine.stop()
@@ -109,7 +131,10 @@ const Qt = Object.assign({}, require('./enums'), { NonModal: 0, WindowModal: 1, 
     point(x, y){ return new QPointF(x, y) },
     size(width, height){ return new QSizeF(width, height) },
     rect(x, y, width, height){ return new QRectF(x, y, width, height) },
-    callLater(fn, ...args){ engine.queueCall(() => fn(...args)) },
+    callLater(...args){
+        if(!args.length) throw new Error('Qt.callLater: Invalid arguments')
+        callLater(args[0], args.slice(1))
+    },
     binding(fn){ return new QtBinding(fn) },
     locale: require('./Locale').locale,
     ...DATE_FORMATS,
@@ -243,6 +268,7 @@ const Qt = Object.assign({}, require('./enums'), { NonModal: 0, WindowModal: 1, 
         let component = new Component(null, (parent) => new (load(type))(parent))
         component.$v[Component.URL] = resolved
         // QQmlComponent::loadUrl(url, Asynchronous): a type the engine has not loaded yet is Loading until the event loop
+        // delivers the end of its load (QQmlTypeLoader posts it), in the order of the posted events
         if(mode === Component.Asynchronous && type.$lazy && !isDefined(type.name.slice(0, -1))){
             component.$v[Component.STATUS] = Component.Loading
             component.$v[Component.PROGRESS] = 0
@@ -251,8 +277,7 @@ const Qt = Object.assign({}, require('./enums'), { NonModal: 0, WindowModal: 1, 
                 component.$write(Component.PROGRESS, 1)
                 component.$write(Component.STATUS, Component.Ready)
             }
-            if(engine.inUpdate()) engine.queueCall(finish)
-            else setTimeout(() => engine.queueCall(finish), 0)
+            engine.postFunction(finish)
         }
         return component
     },
@@ -309,4 +334,4 @@ function enumObject(enumType, name){
 
 require('./QtGlobals').install(Qt)
 
-module.exports = { Qt }
+module.exports = { Qt, callLaterMember }

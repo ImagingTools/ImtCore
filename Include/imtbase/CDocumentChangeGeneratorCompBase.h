@@ -12,6 +12,7 @@
 
 // ImtCore includes
 #include <imtbase/IDocumentChangeGenerator.h>
+#include <imtbase/IRevisionStateProvider.h>
 #include <imtbase/IObjectCollection.h>
 #include <imtbase/COperationDescription.h>
 
@@ -22,13 +23,15 @@ namespace imtbase
 
 class CDocumentChangeGeneratorCompBase:
 			public ilog::CLoggerComponentBase,
-			virtual public imtbase::IDocumentChangeGenerator
+			virtual public imtbase::IDocumentChangeGenerator,
+			virtual public imtbase::IRevisionStateProvider
 {
 public:
 	typedef ilog::CLoggerComponentBase BaseClass;
 
 	I_BEGIN_BASE_COMPONENT(CDocumentChangeGeneratorCompBase);
 		I_REGISTER_INTERFACE(imtbase::IDocumentChangeGenerator);
+		I_REGISTER_INTERFACE(imtbase::IRevisionStateProvider);
 		I_ASSIGN(m_objectCollectionCompPtr, "ObjectCollection", "Object collection", true, "ObjectCollection");
 		I_ASSIGN(m_translationManagerCompPtr, "TranslationManager", "Translation manager", false, "TranslationManager");
 	I_END_COMPONENT;
@@ -158,6 +161,14 @@ protected:
 				const istd::IChangeable& newDocument,
 				CObjectCollection& documentChangeCollection,
 				QString& errorMessage) override;
+
+	// reimplemented (imtbase::IRevisionStateProvider)
+	/**
+		Revisions of the stored document that GenerateDocumentChanges() compares with, read from the collection
+		ObjectCollection if it implements IRevisionStateProvider. Otherwise the state is not valid.
+	*/
+	virtual bool GetRevisionState(const QByteArray& objectId, IUpdateRevisionBase::RevisionState& state) const override;
+
 	virtual QString GetKeyNameForOperation(const QByteArray& key, const QByteArray& value) const;
 
 private:

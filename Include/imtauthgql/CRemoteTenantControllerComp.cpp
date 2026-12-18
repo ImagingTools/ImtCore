@@ -89,14 +89,16 @@ imtauth::ITenantInfoUniquePtr CRemoteTenantControllerComp::GetTenant(const QByte
 		return nullptr;
 	}
 
-	tenantsdl::CGetTenantGqlRequest getTenantRequest(gqlRequest, false);
+	QString forwardedError;
+	const auto result = SendModelRequest<tenantsdl::CGetTenantPayload>(gqlRequest, &forwardedError);
+	const tenantsdl::CGetTenantPayload& payload = result.model;
 
-	QString errorMessage;
-	tenantsdl::CGetTenantPayload payload = OnGetTenant(getTenantRequest, gqlRequest, errorMessage);
-
-	// The server answered when it sent the organization or why there is none; no answer and an error of the request say nothing
+	// The server answered when it sent the organization or why there is none, and when it refused the request (403): the
+	// organization is not open to the user of the request, or the server credentials are refused, a refusal as for the session
+	// authorization (CRemoteJwtSessionControllerComp). No answer, a closed session (401) and an error of the request say nothing.
 	if (isReadPtr != nullptr){
-		*isReadPtr = errorMessage.isEmpty() && (payload.tenant.has_value() || payload.errorMessage.has_value());
+		*isReadPtr = (result.errorMessage.isEmpty() && (payload.tenant.has_value() || payload.errorMessage.has_value()))
+					|| (result.errorCategory == imtclientgql::IGqlClient::EC_ACCESS_DENIED && result.httpStatus == 403);
 	}
 
 	if (!payload.tenant.has_value()){

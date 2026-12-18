@@ -422,6 +422,9 @@ inline QByteArray GetJwtProductId(const QByteArray& jwt)
 */
 static const inline QByteArray s_addOrganizationPermission = QByteArrayLiteral("/OrganizationManagement/Add");
 
+// Explicit server-token delegation for a verified superuser password reset.
+static const inline QByteArray s_resetUserPasswordPermission = QByteArrayLiteral("/ResetUserPassword");
+
 
 /**
 	Permissions to open the organizations page and list. Everyone who belongs to an organization or is invited to one holds them.

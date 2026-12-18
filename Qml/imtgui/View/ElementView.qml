@@ -143,7 +143,7 @@ Rectangle {
 					: rootElement.flatWide ? Math.max(controlHolder.height, Style.controlHeightM,
 							mainPart.inlineDescription ? inlineDescriptionText.y + inlineDescriptionText.height : textName.y + textName.height)
 					: mainPart.stacked ? mainPart.stackedControlY + controlHolder.height
-					: Math.max(Style.controlHeightM, textName.height)
+					: Math.max(Style.controlHeightM, textName.height, controlHolder.height)
 			visible: textName.text !== "" || controlLoader.item
 
 			// Squeezed far enough that the name would have no room left beside its
@@ -165,8 +165,9 @@ Rectangle {
 			// down the row and kept it there.
 			Text {
 				id: textName
-				// In a wide form row the name sits level with the control's first line.
-				y: rootElement.flatWide ? Math.round((Style.controlHeightM - height) / 2)
+				// In a wide form row, and beside a control taller than one line (a multi-line field), the name sits level
+				// with the control's first line.
+				y: rootElement.flatWide || (!mainPart.stacked && controlHolder.height > Style.controlHeightM) ? Math.round((Style.controlHeightM - height) / 2)
 					: mainPart.stacked ? 0 : Math.round((mainPart.height - height) / 2)
 				anchors.left: parent.left
 				anchors.right: mainPart.stacked ? parent.right : controlHolder.left

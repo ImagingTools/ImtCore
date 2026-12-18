@@ -4,14 +4,14 @@
 
 // Qt includes
 #include <QtCore/QAtomicInt>
-#include <QtCore/QHash>
-#include <QtCore/QMutex>
 
 // ImtCore includes
 #include <imtbase/IObjectCollection.h>
 #include <imtauth/ICredentialController.h>
 #include <imtauth/IAccountLockoutController.h>
+#include <imtauth/CPendingConfirmationStore.h>
 #include <imtauth/IPasswordPolicy.h>
+#include <imtauth/IPendingConfirmationStore.h>
 #include <imtauth/ISecurityAuditLog.h>
 #include <imtauth/ISetupTokenController.h>
 #include <imtauth/IUserVerificationController.h>
@@ -48,9 +48,13 @@ public:
 		I_ASSIGN(m_databaseConnectionCheckerCompPtr, "DatabaseConnectionChecker", "Database connection checker", false, "DatabaseConnectionChecker");
 		I_ASSIGN(m_accountLockoutControllerCompPtr, "AccountLockoutController", "Account lockout controller used to unlock accounts locked after consecutive invalid access attempts", false, "AccountLockoutController");
 		I_ASSIGN(m_passwordPolicyCompPtr, "PasswordPolicy", "Password policy for strength, history and lifetime checks", false, "PasswordPolicy");
+		I_ASSIGN(m_pendingConfirmationStoreCompPtr, "PendingConfirmationStore", "Keeps the registrations that wait for their code. It must be shared by all the request handlers of a server: a request is served by any worker, and without it a registration is confirmed only by the worker that took it", false, "PendingConfirmationStore");
 	I_END_COMPONENT;
 
 protected:
+	// reimplemented (icomp::CComponentBase)
+	virtual void OnComponentCreated() override;
+
 	// reimplemented (sdl::V1_0::imtauth::CUsersGqlHandlerCompBase)
 	virtual sdl::V1_0::imtauth::CChangePasswordPayload OnChangePassword(
 				const sdl::V1_0::imtauth::CChangePasswordGqlRequest& changePasswordRequest,
@@ -113,7 +117,6 @@ private:
 	QByteArray InsertRegisteredUser(imtauth::IUserInfo& userInfo, const QByteArray& userId, const QByteArray& productId, const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const;
 	/// Keeps the account until the code sent to its e-mail is confirmed; an e-mail in use gets a notice instead of a code
 	sdl::V1_0::imtauth::CRegisterUserPayload BeginRegistration(imtauth::IUserInfoSharedPtr userInfoPtr, const QByteArray& productId, QString& errorMessage) const;
-	void PrunePendingRegistrations(qint64 nowMs) const;
 
 	struct PendingRegistration
 	{
@@ -126,9 +129,10 @@ private:
 		qint64 expiresAtMs = 0;
 	};
 
-	mutable QMutex m_pendingRegistrationsMutex;
 	/// registrationId -> the account waiting for the code
-	mutable QHash<QByteArray, PendingRegistration> m_pendingRegistrations;
+	imtauth::IPendingConfirmationStore* m_pendingRegistrationsPtr = nullptr;
+	/// Used when no shared store is set: the registrations are then confirmed by the worker that took them only
+	imtauth::CPendingConfirmationStore m_localPendingRegistrations;
 
 private:
 	I_REF(imtauth::IUserVerificationController, m_userVerificationControllerCompPtr);
@@ -145,6 +149,7 @@ private:
 	I_REF(imtdb::IDatabaseServerConnectionChecker, m_databaseConnectionCheckerCompPtr);
 	I_REF(imtauth::IAccountLockoutController, m_accountLockoutControllerCompPtr);
 	I_REF(imtauth::IPasswordPolicy, m_passwordPolicyCompPtr);
+	I_REF(imtauth::IPendingConfirmationStore, m_pendingConfirmationStoreCompPtr);
 
 private:
 	imtauthgql::CUserRepresentationController m_userRepresentationController;
