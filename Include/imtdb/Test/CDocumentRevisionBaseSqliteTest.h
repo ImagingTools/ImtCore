@@ -44,6 +44,7 @@ private slots:
 	void GeneratedChangesDescribeTheReplacedRevisionTest();
 	void GeneratedWriteIsRepeatedAtMostThreeTimesTest();
 	void RevisionBaseOfTheCallerIsKeptByTheGeneratingCollectionTest();
+	void DocumentActionOfTheCallerIsKeptByTheGeneratingCollectionTest();
 
 	// Changes that the caller generates, as the GraphQL controllers do
 	void CallerGeneratedWriteAfterAnotherRevisionIsRefusedTest();

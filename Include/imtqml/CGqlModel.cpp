@@ -32,7 +32,7 @@ CGqlModel::~CGqlModel()
 }
 
 
-bool CGqlModel::SetGqlQuery(QString query, QVariantMap headers)
+bool CGqlModel::SetGqlQuery(QString query, QVariantMap headers, QVariant responseContext)
 {
 	QQmlEngine* engine = qmlEngine(this);
 	if (engine != nullptr){
@@ -72,6 +72,7 @@ bool CGqlModel::SetGqlQuery(QString query, QVariantMap headers)
 		QNetworkReply* replyPtr = accessManager->post(networkRequest, query.toUtf8());
 		if (replyPtr != nullptr){
 			replyPtr->setProperty("requestBody", query.toUtf8());
+			replyPtr->setProperty("responseContext", responseContext);
 
 			replyPtr->ignoreSslErrors();
 			connect(replyPtr, &QNetworkReply::finished, this, &CGqlModel::replyFinished);
@@ -86,10 +87,27 @@ bool CGqlModel::SetGqlQuery(QString query, QVariantMap headers)
 }
 
 
+QVariant CGqlModel::GetResponseContext() const
+{
+	return m_responseContext;
+}
+
+
+void CGqlModel::SetResponseContext(const QVariant& responseContext)
+{
+	if (m_responseContext != responseContext){
+		m_responseContext = responseContext;
+		emit responseContextChanged();
+	}
+}
+
+
 void CGqlModel::replyFinished()
 {
 	QNetworkReply* reply = dynamic_cast<QNetworkReply*>(sender());
 	if(reply){
+		SetResponseContext(reply->property("responseContext"));
+
 		int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
 		if (statusCode == 401){
 			SetState("Unauthorized");
@@ -164,4 +182,3 @@ QString CGqlModel::GetProductId()
 
 
 } // namespace imtqml
-

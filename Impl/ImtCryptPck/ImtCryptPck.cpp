@@ -51,6 +51,11 @@ I_EXPORT_COMPONENT(
 			"Secret Protection AES GCM");
 
 I_EXPORT_COMPONENT(
+			ProtectedTextParam,
+			"Secret text parameter stored protected by a secret protector, e.g. an API key in the server settings",
+			"Secret Text Parameter Protected Password API Key");
+
+I_EXPORT_COMPONENT(
 			PlatformMasterKeySource,
 			"Master key protected by the operating system: Windows DPAPI, macOS Keychain, Linux systemd credential",
 			"Secret Master Key DPAPI Keychain systemd");
@@ -82,4 +87,3 @@ I_EXPORT_COMPONENT(
 
 
 } // namespace ImtCryptPck
-

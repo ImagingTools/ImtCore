@@ -31,6 +31,7 @@ public:
 		I_ASSIGN(m_limitWindowAttrPtr, "LimitWindow", "Period of the limits on codes and wrong codes of an account (in secs)", false, 3600);
 		I_ASSIGN(m_maxCodesPerWindowAttrPtr, "MaxCodesPerWindow", "Codes sent for one account within the limit window", false, 5);
 		I_ASSIGN(m_maxFailedAttemptsPerWindowAttrPtr, "MaxFailedAttemptsPerWindow", "Wrong codes for one account within the limit window, whatever code they were entered for", false, 10);
+		I_ASSIGN(m_sharedControllerCompPtr, "SharedController", "Controller that does the work for all the request handlers of a server. When it is set, this instance only passes the calls to it. It is needed because every worker has its own handler tree: limits, blocks and single use of a code are kept by one controller only", false, "SharedController");
 	I_END_COMPONENT;
 
 	CUserVerificationControllerComp();
@@ -74,6 +75,7 @@ private:
 	I_ATTR(int, m_limitWindowAttrPtr);
 	I_ATTR(int, m_maxCodesPerWindowAttrPtr);
 	I_ATTR(int, m_maxFailedAttemptsPerWindowAttrPtr);
+	I_REF(imtauth::IUserVerificationController, m_sharedControllerCompPtr);
 
 private:
 	CheckExpiredVerificationDataThread m_checkExpiredVerificationDataThread;

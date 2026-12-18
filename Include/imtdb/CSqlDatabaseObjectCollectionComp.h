@@ -162,6 +162,20 @@ private:
 	*/
 	void ReportExecutionError(const QSqlError& error, const QByteArray& sqlQuery) const;
 	/**
+		A write of an operation with a document action whose statements (\c query, created by the delegate) add no entry to
+		the document action journal, e.g. of a table without revisions: an entry of the kind EO_UNRECORDED is put in front of
+		the statements, so the document action is not rolled back incompletely. The entry is written in the transaction of
+		the write: if it cannot be written, the write fails as well.
+		\return Statement of the entry, to be executed before \c query in its transaction; empty if none is needed.
+	*/
+	QByteArray CreateUnrecordedWriteMarker(const imtbase::IOperationContext* operationContextPtr, const QByteArray& query) const;
+
+	/**
+		Executes \c leadingQuery (statements without bound values) and then \c sqlQuery with \c bindValues in one transaction.
+	*/
+	bool ExecuteBoundTransaction(const QByteArray& leadingQuery, const QByteArray& sqlQuery, const QVariantMap& bindValues) const;
+
+	/**
 		Tells whether a selection with \a selectionParamsPtr is made. A selection with the parameter of a set operation
 		IDocumentCollectionFilter::SET_OPERATION_PARAM_ID takes the objects that the operation takes, so it is made only if the
 		delegate makes the operation of the state that the parameter gives. A delegate that selects without the parameter

@@ -3,6 +3,7 @@
 
 
 // Qt includes
+#include <QtCore/QVariant>
 #include <QtNetwork/QNetworkReply>
 
 // ImtCore includes
@@ -16,17 +17,19 @@ namespace imtqml
 class CGqlModel: public imtbase::CTreeItemModel
 {
 	Q_OBJECT
+	Q_PROPERTY(QVariant responseContext READ GetResponseContext NOTIFY responseContextChanged)
 
 public:
 	typedef imtbase::CTreeItemModel BaseClass;
 
 	Q_INVOKABLE inline bool setGqlQuery(QString query, QVariantMap headers = QVariantMap()){ return SetGqlQuery(query, headers); }
+	Q_INVOKABLE inline bool setGqlQuery(QString query, QVariantMap headers, QVariant responseContext){ return SetGqlQuery(query, headers, responseContext); }
 
 	explicit CGqlModel(QObject* parent = nullptr);
 	~CGqlModel();
 
 public Q_SLOTS:
-	bool SetGqlQuery(QString query, QVariantMap headers = QVariantMap());
+	bool SetGqlQuery(QString query, QVariantMap headers = QVariantMap(), QVariant responseContext = QVariant());
 	void replyFinished();
 	void errorOccurred(QNetworkReply::NetworkError code);
 
@@ -37,12 +40,22 @@ public Q_SLOTS:
 	Q_INVOKABLE static QString GetGlobalAccessToken();
 	Q_INVOKABLE static QString GetProductId();
 
+	QVariant GetResponseContext() const;
+
+Q_SIGNALS:
+	void responseContextChanged();
+
 public:
 	static QString s_accessToken;
 	static QString s_refreshToken;
 	static QString s_productId;
 	// The language the user sees: the server answers in it
 	static QString s_languageId;
+
+private:
+	void SetResponseContext(const QVariant& responseContext);
+
+	QVariant m_responseContext;
 };
 
 
@@ -50,5 +63,3 @@ public:
 
 
 Q_DECLARE_METATYPE(imtqml::CGqlModel*)
-
-

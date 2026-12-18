@@ -15,6 +15,8 @@
 
 // ImtCore includes
 #include <imtauth/COAuthRecord.h>
+#include <imtauth/ExternalHttp.h>
+#include <imtcrypt/CJsonWebSignature.h>
 
 
 namespace imtauth
@@ -30,9 +32,13 @@ const QByteArray s_refreshTokenPrefix = QByteArrayLiteral("imt_ort_");
 const QByteArray s_clientSecretPrefix = QByteArrayLiteral("imt_ocs_");
 const QByteArray s_grantDescriptionPrefix = QByteArrayLiteral("OAuth grant ");
 
-const char* const s_authMethodNone = "none";
-const char* const s_authMethodPost = "client_secret_post";
-const char* const s_authMethodBasic = "client_secret_basic";
+constexpr const char* s_authMethodNone	= "none";
+constexpr const char* s_authMethodPost	= "client_secret_post";
+constexpr const char* s_authMethodBasic	= "client_secret_basic";
+constexpr qsizetype s_maxNonceLength	= 512;
+const QString s_openIdScope = QStringLiteral("openid");
+const QString s_profileScope = QStringLiteral("profile");
+const QString s_emailScope = QStringLiteral("email");
 
 
 QString ToIsoString(const QDateTime& time)
@@ -105,16 +111,19 @@ QString GetOrganizationLabel(const IOAuthUserAuthenticator::Organization& organi
 }
 
 
+// The confirming button comes first in every form, so Enter submits it; the row is reversed to show Deny on the left
 const QString s_pageStyle = QStringLiteral(
 			"<style>body{font-family:'Segoe UI',sans-serif;margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#f5f5f5;color:#202020}"
 			"main{width:100%;max-width:400px;padding:32px;background:#fff;border:1px solid #ddd;border-radius:8px;box-sizing:border-box}"
 			"h1{font-size:20px;margin:0 0 12px}p{margin:0 0 12px;line-height:1.5}.error{color:#b00020}"
 			"label{display:block;margin:12px 0 4px}input[type=text],input[type=password]{width:100%;padding:8px;box-sizing:border-box;border:1px solid #bbb;border-radius:4px}"
 			"label.choice{display:flex;gap:8px;align-items:center;margin:8px 0}"
-			".buttons{display:flex;gap:8px;margin-top:20px}button{flex:1;padding:10px;border-radius:4px;border:1px solid #888;background:#fff;cursor:pointer}"
+			".buttons{display:flex;flex-direction:row-reverse;gap:8px;margin-top:20px}button{flex:1;padding:10px;border-radius:4px;border:1px solid #888;background:#fff;cursor:pointer}"
 			"button.allow{background:#1a5fb4;border-color:#1a5fb4;color:#fff}"
 			".notice{max-height:200px;overflow:auto;white-space:pre-wrap;padding:8px;margin:12px 0 0;border:1px solid #bbb;border-radius:4px}"
-			".accept{display:flex;gap:8px;align-items:flex-start}</style>");
+			".accept{display:flex;gap:8px;align-items:flex-start}"
+			".separator{text-align:center;color:#666;margin:16px 0 8px}button.provider{display:block;width:100%;margin-top:8px}"
+			"a.provider{display:block;padding:10px;margin:12px 0;text-align:center;border:1px solid #1a5fb4;border-radius:4px;color:#1a5fb4;text-decoration:none}</style>");
 
 
 } // anonymous namespace
@@ -149,6 +158,51 @@ void COAuthAuthorizationServer::SetSettings(const Settings& settings)
 
 	while (m_settings.endpointPath.endsWith(QLatin1Char('/'))){
 		m_settings.endpointPath.chop(1);
+	}
+
+	m_signingPublicKey = QJsonObject();
+	if (!m_settings.idTokenSigningKey.isEmpty()){
+		const QJsonObject publicKey = imtcrypt::CJsonWebSignature::GetPublicKey(m_settings.idTokenSigningKey);
+		const QString keyType = publicKey.value("kty").toString();
+		const QString curve = publicKey.value("crv").toString();
+
+		QString algorithm;
+		if (keyType == QStringLiteral("RSA")){
+			algorithm = QStringLiteral("RS256");
+		}
+		else if (keyType == QStringLiteral("EC") && curve == QStringLiteral("P-256")){
+			algorithm = QStringLiteral("ES256");
+		}
+		else if (keyType == QStringLiteral("OKP") && curve == QStringLiteral("Ed25519")){
+			algorithm = QStringLiteral("EdDSA");
+		}
+
+		// The key ID follows the key, so a client finds a changed key by its ID
+		const QByteArray keyId = imtcrypt::CJsonWebSignature::GetKeyThumbprint(publicKey);
+
+		// A key that cannot sign (an RSA key shorter than 2048 bits) is found now, not at every token exchange
+		QString signError;
+		if (!algorithm.isEmpty() && !keyId.isEmpty()){
+			QJsonObject testHeader;
+			testHeader["alg"] = algorithm;
+			testHeader["typ"] = QStringLiteral("JWT");
+			QJsonObject testClaims;
+			testClaims["iss"] = m_settings.issuerUrl;
+			if (imtcrypt::CJsonWebSignature::Sign(testHeader, testClaims, m_settings.idTokenSigningKey, &signError).isEmpty()){
+				algorithm.clear();
+			}
+		}
+
+		if (algorithm.isEmpty() || keyId.isEmpty()){
+			SendErrorMessage(0, QStringLiteral("The signing key of the ID tokens cannot be used: an RSA key of at least 2048 bits, a P-256 or an Ed25519 key is needed. OpenID Connect is off%1")
+						.arg(signError.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(signError)), s_logCategory);
+		}
+		else{
+			m_signingPublicKey = publicKey;
+			m_signingPublicKey["kid"] = QString::fromLatin1(keyId);
+			m_signingPublicKey["alg"] = algorithm;
+			m_signingPublicKey["use"] = QStringLiteral("sig");
+		}
 	}
 }
 
@@ -207,7 +261,114 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::HandleMetadat
 	metadata["revocation_endpoint_auth_methods_supported"] = metadata["token_endpoint_auth_methods_supported"];
 	metadata["authorization_response_iss_parameter_supported"] = true;
 
+	if (IsOpenIdConnectEnabled()){
+		metadata["jwks_uri"] = endpointBase + QStringLiteral("/jwks");
+		metadata["userinfo_endpoint"] = endpointBase + QStringLiteral("/userinfo");
+		metadata["scopes_supported"] = QJsonArray{s_openIdScope, s_profileScope, s_emailScope};
+		metadata["subject_types_supported"] = QJsonArray{QStringLiteral("public")};
+		metadata["id_token_signing_alg_values_supported"] = QJsonArray{m_signingPublicKey.value("alg")};
+		metadata["claims_supported"] = QJsonArray{
+					QStringLiteral("iss"), QStringLiteral("sub"), QStringLiteral("aud"), QStringLiteral("exp"), QStringLiteral("iat"),
+					QStringLiteral("auth_time"), QStringLiteral("nonce"), QStringLiteral("name"), QStringLiteral("preferred_username"), QStringLiteral("email")};
+	}
+
 	return CreateJsonResponse(HS_OK, metadata);
+}
+
+
+COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::HandleJwks() const
+{
+	if (!IsOpenIdConnectEnabled()){
+		return CreateErrorResponse(HS_NOT_FOUND, QStringLiteral("not_found"), QStringLiteral("OpenID Connect is not offered."));
+	}
+
+	QJsonObject body;
+	body["keys"] = QJsonArray{m_signingPublicKey};
+
+	HttpResponse response = CreateJsonResponse(HS_OK, body);
+	// Public data; clients keep it until a token names another key
+	response.headers.insert("cache-control", "public, max-age=3600");
+	response.headers.remove("pragma");
+
+	return response;
+}
+
+
+COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::HandleUserInfo(const HttpRequest& request) const
+{
+	auto invalidToken = [](const QString& description)
+	{
+		HttpResponse response = CreateErrorResponse(HS_UNAUTHORIZED, QStringLiteral("invalid_token"), description);
+		response.headers.insert("www-authenticate", "Bearer error=\"invalid_token\"");
+
+		return response;
+	};
+
+	if (!IsOpenIdConnectEnabled()){
+		return CreateErrorResponse(HS_NOT_FOUND, QStringLiteral("not_found"), QStringLiteral("OpenID Connect is not offered."));
+	}
+
+	if (request.method != "GET" && request.method != "POST"){
+		return CreateErrorResponse(HS_METHOD_NOT_ALLOWED, QStringLiteral("invalid_request"), QStringLiteral("Use GET or POST."));
+	}
+
+	const QByteArray authorization = request.headers.value("authorization");
+	if (!authorization.startsWith("Bearer ")){
+		HttpResponse response = CreateErrorResponse(HS_UNAUTHORIZED, QStringLiteral("invalid_request"), QStringLiteral("An access token is needed."));
+		response.headers.insert("www-authenticate", "Bearer");
+
+		return response;
+	}
+
+	if (m_tokenManagerPtr == nullptr || m_grantCollectionPtr == nullptr){
+		return CreateErrorResponse(HS_INTERNAL_ERROR, QStringLiteral("server_error"), QStringLiteral("The access token cannot be checked."));
+	}
+
+	const QByteArray accessToken = authorization.mid(7).trimmed();
+	QByteArray userId;
+	QByteArray tokenId;
+	QByteArrayList permissions;
+	bool isCheckFailed = false;
+	if (!m_tokenManagerPtr->ValidateToken(accessToken, userId, tokenId, permissions, nullptr, nullptr, &isCheckFailed)){
+		if (isCheckFailed){
+			return CreateErrorResponse(HS_INTERNAL_ERROR, QStringLiteral("server_error"), QStringLiteral("The access token could not be checked."));
+		}
+
+		return invalidToken(QStringLiteral("The access token is invalid or expired."));
+	}
+
+	// Only the access token of a grant has claims: other personal access tokens of the user are refused
+	const IPersonalAccessTokenSharedPtr tokenPtr = m_tokenManagerPtr->GetToken(tokenId);
+	const QByteArray description = tokenPtr ? tokenPtr->GetDescription().toUtf8() : QByteArray();
+	if (!description.startsWith(s_grantDescriptionPrefix)){
+		return invalidToken(QStringLiteral("The access token was not issued by this authorization server."));
+	}
+
+	QJsonObject grant;
+	if (!ReadRecord(m_grantCollectionPtr, description.mid(s_grantDescriptionPrefix.size()), grant) || grant.value("revoked").toBool()
+				|| grant.value("accessTokenId").toString().toUtf8() != tokenId || grant.value("userId").toString().toUtf8() != userId){
+		return invalidToken(QStringLiteral("The access token is invalid or expired."));
+	}
+
+	const QStringList scopes = grant.value("scope").toString().split(QLatin1Char(' '), Qt::SkipEmptyParts);
+	if (!scopes.contains(s_openIdScope)){
+		HttpResponse response = CreateErrorResponse(HS_FORBIDDEN, QStringLiteral("insufficient_scope"), QStringLiteral("The access token was issued without the scope openid."));
+		response.headers.insert("www-authenticate", "Bearer error=\"insufficient_scope\", scope=\"openid\"");
+
+		return response;
+	}
+
+	QJsonObject claims;
+	claims["sub"] = QString::fromUtf8(userId);
+	AddUserClaims(claims, scopes, grant.value("login").toString(), grant.value("name").toString(), grant.value("email").toString());
+
+	return CreateJsonResponse(HS_OK, claims);
+}
+
+
+bool COAuthAuthorizationServer::IsOpenIdConnectEnabled() const
+{
+	return !m_signingPublicKey.isEmpty();
 }
 
 
@@ -403,6 +564,17 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::HandleAuthori
 		return redirectError(QStringLiteral("invalid_target"), QStringLiteral("The resource is not served by this authorization server."));
 	}
 
+	const QStringList scopes = QString::fromUtf8(request.query.value("scope")).split(QLatin1Char(' '), Qt::SkipEmptyParts);
+	const QByteArray nonce = request.query.value("nonce");
+	if (nonce.size() > s_maxNonceLength){
+		return redirectError(QStringLiteral("invalid_request"), QStringLiteral("The nonce is too long."));
+	}
+
+	// The page always asks the user: a sign-in without it is not possible (OpenID Connect Core 3.1.2.6)
+	if (QString::fromUtf8(request.query.value("prompt")).split(QLatin1Char(' '), Qt::SkipEmptyParts).contains(QStringLiteral("none"))){
+		return redirectError(QStringLiteral("login_required"), QStringLiteral("The user has to sign in."));
+	}
+
 	PendingRequest pending;
 	pending.clientId = clientId;
 	pending.clientName = client.value("clientName").toString();
@@ -413,6 +585,8 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::HandleAuthori
 	pending.resource = resource.isEmpty() ? m_settings.defaultResourceUrl : resource;
 	pending.productId = productId;
 	pending.expiresAt = GetNow().addSecs(m_settings.requestLifetime);
+	pending.scopes = scopes;
+	pending.nonce = nonce;
 
 	const QByteArray requestId = CreateRandomString(32);
 	{
@@ -807,6 +981,21 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ShowAuthoriza
 		}
 	}
 
+	// External providers: buttons of the same form, so the notice accepted above goes with them
+	QString providersHtml;
+	const QList<IOAuthUserAuthenticator::ExternalProvider> providers = (m_authenticatorPtr != nullptr)
+				? m_authenticatorPtr->GetExternalProviders()
+				: QList<IOAuthUserAuthenticator::ExternalProvider>();
+	for (const IOAuthUserAuthenticator::ExternalProvider& provider : providers){
+		const QString name = provider.name.isEmpty() ? QString::fromUtf8(provider.id) : provider.name;
+		providersHtml += QStringLiteral("<button type=\"submit\" name=\"provider\" value=\"%1\" class=\"provider\" formnovalidate>Sign in with %2</button>")
+					.arg(QString::fromUtf8(provider.id).toHtmlEscaped(), name.toHtmlEscaped());
+	}
+
+	if (!providersHtml.isEmpty()){
+		providersHtml.prepend(QStringLiteral("<p class=\"separator\">or</p>"));
+	}
+
 	const QString page = QStringLiteral(
 				"<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
 				"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
@@ -822,8 +1011,9 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ShowAuthoriza
 				"<label for=\"login\">User name</label><input type=\"text\" id=\"login\" name=\"login\" autocomplete=\"username\" required>"
 				"<label for=\"password\">Password</label><input type=\"password\" id=\"password\" name=\"password\" autocomplete=\"current-password\" required>"
 				"<label for=\"code\">Code from your authenticator app, if two-factor authentication is on</label><input type=\"text\" id=\"code\" name=\"code\" autocomplete=\"one-time-code\" inputmode=\"numeric\">"
-				"<div class=\"buttons\"><button type=\"submit\" name=\"action\" value=\"deny\" formnovalidate>Deny</button>"
-				"<button type=\"submit\" name=\"action\" value=\"allow\" class=\"allow\">Allow</button></div>"
+				"<div class=\"buttons\"><button type=\"submit\" name=\"action\" value=\"allow\" class=\"allow\">Allow</button>"
+				"<button type=\"submit\" name=\"action\" value=\"deny\" formnovalidate>Deny</button></div>"
+				"%8"
 				"</form></main></body></html>")
 				.arg(productName.toHtmlEscaped(),
 					pending.clientName.toHtmlEscaped(),
@@ -831,7 +1021,46 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ShowAuthoriza
 					messageHtml,
 					QString::fromLatin1(requestId),
 					s_pageStyle,
-					notificationHtml);
+					notificationHtml,
+					providersHtml);
+
+	HttpResponse response;
+	response.status = HS_OK;
+	response.contentType = QByteArrayLiteral("text/html; charset=utf-8");
+	response.body = page.toUtf8();
+	AddSecurityHeaders(response, pending.redirectUri);
+
+	return response;
+}
+
+
+COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ShowExternalSignInPage(const QByteArray& requestId, const PendingRequest& pending, const QString& message) const
+{
+	const QString productName = m_settings.productNames.value(pending.productId, QString::fromUtf8(pending.productId));
+	const QString messageHtml = message.isEmpty() ? QString() : QStringLiteral("<p class=\"error\">%1</p>").arg(message.toHtmlEscaped());
+
+	// A link and not a redirect: this page stays open, the user continues here after the provider
+	const QString page = QStringLiteral(
+				"<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
+				"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+				"<title>Sign in to %1</title>%2"
+				"</head><body><main>"
+				"<h1>Sign in to %1</h1>"
+				"<p>Sign in with %3 in a new window, then come back here and continue.</p>"
+				"%4"
+				"<a class=\"provider\" href=\"%5\" target=\"_blank\" rel=\"noopener noreferrer\">Open %3</a>"
+				"<form method=\"post\" autocomplete=\"off\">"
+				"<input type=\"hidden\" name=\"request_id\" value=\"%6\">"
+				"<label for=\"code\">Code from your authenticator app, if two-factor authentication is on</label><input type=\"text\" id=\"code\" name=\"code\" autocomplete=\"one-time-code\" inputmode=\"numeric\">"
+				"<div class=\"buttons\"><button type=\"submit\" name=\"action\" value=\"external\" class=\"allow\">Continue</button>"
+				"<button type=\"submit\" name=\"action\" value=\"deny\">Deny</button></div>"
+				"</form></main></body></html>")
+				.arg(productName.toHtmlEscaped(),
+					s_pageStyle,
+					pending.externalProviderName.toHtmlEscaped(),
+					messageHtml,
+					pending.externalAuthorizationUrl.toHtmlEscaped(),
+					QString::fromLatin1(requestId));
 
 	HttpResponse response;
 	response.status = HS_OK;
@@ -869,8 +1098,8 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ShowOrganizat
 				"<form method=\"post\">"
 				"<input type=\"hidden\" name=\"request_id\" value=\"%5\">"
 				"%7"
-				"<div class=\"buttons\"><button type=\"submit\" name=\"action\" value=\"deny\" formnovalidate>Deny</button>"
-				"<button type=\"submit\" name=\"action\" value=\"allow\" class=\"allow\">Allow</button></div>"
+				"<div class=\"buttons\"><button type=\"submit\" name=\"action\" value=\"allow\" class=\"allow\">Allow</button>"
+				"<button type=\"submit\" name=\"action\" value=\"deny\" formnovalidate>Deny</button></div>"
 				"</form></main></body></html>")
 				.arg(productName.toHtmlEscaped(),
 					pending.clientName.toHtmlEscaped(),
@@ -922,7 +1151,9 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::CompleteAutho
 		parameters.insert(QStringLiteral("state"), QString::fromUtf8(pending.state));
 	}
 
-	if (params.value("action") != "allow"){
+	const QByteArray action = params.value("action");
+	const QByteArray providerId = params.value("provider");
+	if (action != "allow" && action != "external" && providerId.isEmpty()){
 		{
 			QMutexLocker locker(&m_mutex);
 
@@ -945,6 +1176,14 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::CompleteAutho
 		}
 
 		return ShowOrganizationPage(requestId, pending, QStringLiteral("Choose the organization the access works in."));
+	}
+
+	if (!providerId.isEmpty()){
+		return BeginExternalSignIn(requestId, pending, params);
+	}
+
+	if (action == "external"){
+		return ContinueExternalSignIn(requestId, pending, params, ExternalHttp::ReadCookie(request.headers.value("cookie"), ExternalHttp::GetBrowserKeyCookieName()));
 	}
 
 	const QString login = QString::fromUtf8(params.value("login")).trimmed();
@@ -976,20 +1215,7 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::CompleteAutho
 
 	if (result.status != IOAuthUserAuthenticator::AS_OK || result.userId.isEmpty()){
 		// Only wrong credentials count: a failed check is not the fault of the user
-		bool isExhausted = false;
-		if (result.status == IOAuthUserAuthenticator::AS_REFUSED){
-			QMutexLocker locker(&m_mutex);
-
-			auto iterator = m_pendingRequests.find(requestId);
-			if (iterator != m_pendingRequests.end()){
-				isExhausted = ++iterator->attemptCount >= MAX_SIGN_IN_ATTEMPTS;
-				if (isExhausted){
-					m_pendingRequests.erase(iterator);
-				}
-			}
-		}
-
-		if (isExhausted){
+		if (result.status == IOAuthUserAuthenticator::AS_REFUSED && CountFailedAttempt(requestId)){
 			return CreatePageResponse(HS_FORBIDDEN, QStringLiteral("Sign-in failed"), QStringLiteral("Too many attempts. Start the connection again in the application."));
 		}
 
@@ -999,6 +1225,21 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::CompleteAutho
 		}
 
 		return ShowAuthorizationPage(requestId, pending, message);
+	}
+
+	return FinishSignIn(requestId, pending, result, login);
+}
+
+
+COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::FinishSignIn(
+			const QByteArray& requestId,
+			PendingRequest pending,
+			const IOAuthUserAuthenticator::AuthenticationResult& result,
+			const QString& login)
+{
+	QMap<QString, QString> parameters;
+	if (!pending.state.isEmpty()){
+		parameters.insert(QStringLiteral("state"), QString::fromUtf8(pending.state));
 	}
 
 	// Only where the user holds permissions in the product can the access work
@@ -1022,6 +1263,12 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::CompleteAutho
 		return CreateRedirect(pending.redirectUri, parameters);
 	}
 
+	pending.authTime = GetNow();
+	pending.login = result.login.isEmpty() ? login : result.login;
+	pending.externalLoginId.clear();
+	pending.name = result.name;
+	pending.email = result.email;
+
 	if (organizations.size() == 1){
 		return IssueCode(requestId, pending, result.userId, organizations.first());
 	}
@@ -1037,10 +1284,146 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::CompleteAutho
 
 		iterator->userId = result.userId;
 		iterator->organizations = organizations;
+		iterator->authTime = pending.authTime;
+		iterator->login = pending.login;
+		iterator->name = pending.name;
+		iterator->email = pending.email;
+		iterator->externalLoginId.clear();
 		pending = *iterator;
 	}
 
 	return ShowOrganizationPage(requestId, pending, QString());
+}
+
+
+bool COAuthAuthorizationServer::CountFailedAttempt(const QByteArray& requestId)
+{
+	QMutexLocker locker(&m_mutex);
+
+	auto iterator = m_pendingRequests.find(requestId);
+	if (iterator == m_pendingRequests.end()){
+		return false;
+	}
+
+	if (++iterator->attemptCount < MAX_SIGN_IN_ATTEMPTS){
+		return false;
+	}
+
+	m_pendingRequests.erase(iterator);
+
+	return true;
+}
+
+
+COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::BeginExternalSignIn(
+			const QByteArray& requestId,
+			PendingRequest pending,
+			const QMap<QByteArray, QByteArray>& params)
+{
+	if (m_authenticatorPtr == nullptr){
+		return CreatePageResponse(HS_INTERNAL_ERROR, QStringLiteral("Sign-in not available"), QStringLiteral("The server cannot sign in users at the moment."));
+	}
+
+	// Only a provider the page offers
+	const QByteArray providerId = params.value("provider");
+	QString providerName;
+	const QList<IOAuthUserAuthenticator::ExternalProvider> providers = m_authenticatorPtr->GetExternalProviders();
+	for (const IOAuthUserAuthenticator::ExternalProvider& provider : providers){
+		if (provider.id == providerId){
+			providerName = provider.name.isEmpty() ? QString::fromUtf8(provider.id) : provider.name;
+		}
+	}
+
+	if (providerName.isEmpty()){
+		return ShowAuthorizationPage(requestId, pending, QStringLiteral("This sign-in is not offered."));
+	}
+
+	QByteArray loginId;
+	QString authorizationUrl;
+	QString message;
+	if (!m_authenticatorPtr->BeginExternalSignIn(providerId, pending.productId, params.value("accept_notice") == "1", loginId, authorizationUrl, message)
+				|| loginId.isEmpty()){
+		return ShowAuthorizationPage(requestId, pending, message.isEmpty() ? QStringLiteral("The sign-in could not be started. Try again later.") : message);
+	}
+
+	// The page links the provider: only a web address
+	const QUrl url(authorizationUrl, QUrl::StrictMode);
+	const QString scheme = url.scheme().toLower();
+	if (!url.isValid() || url.host().isEmpty() || (scheme != QStringLiteral("https") && scheme != QStringLiteral("http"))){
+		return ShowAuthorizationPage(requestId, pending, QStringLiteral("The sign-in could not be started. Try again later."));
+	}
+
+	{
+		QMutexLocker locker(&m_mutex);
+
+		auto iterator = m_pendingRequests.find(requestId);
+		if (iterator == m_pendingRequests.end()){
+			return CreatePageResponse(HS_BAD_REQUEST, QStringLiteral("Sign-in expired"), QStringLiteral("The sign-in took too long or was already finished. Start the connection again in the application."));
+		}
+
+		// A new start replaces an earlier one: the earlier login can no longer be finished here
+		iterator->externalLoginId = loginId;
+		iterator->externalProviderName = providerName;
+		iterator->externalAuthorizationUrl = authorizationUrl;
+		pending = *iterator;
+	}
+
+	return ShowExternalSignInPage(requestId, pending, QString());
+}
+
+
+COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ContinueExternalSignIn(
+			const QByteArray& requestId,
+			PendingRequest pending,
+			const QMap<QByteArray, QByteArray>& params,
+			const QByteArray& browserKey)
+{
+	if (pending.externalLoginId.isEmpty()){
+		return ShowAuthorizationPage(requestId, pending, QStringLiteral("Choose the account to sign in with."));
+	}
+
+	if (m_authenticatorPtr == nullptr){
+		return CreatePageResponse(HS_INTERNAL_ERROR, QStringLiteral("Sign-in not available"), QStringLiteral("The server cannot sign in users at the moment."));
+	}
+
+	const QString secondFactorCode = QString::fromUtf8(params.value("code")).trimmed();
+	const IOAuthUserAuthenticator::AuthenticationResult result = m_authenticatorPtr->CompleteExternalSignIn(pending.externalLoginId, secondFactorCode, pending.productId, browserKey);
+
+	if (result.status == IOAuthUserAuthenticator::AS_PENDING){
+		return ShowExternalSignInPage(requestId, pending, QStringLiteral("The sign-in at %1 is not finished yet. Finish it in the other window, then continue.").arg(pending.externalProviderName));
+	}
+
+	if (result.status == IOAuthUserAuthenticator::AS_SECOND_FACTOR_REQUIRED){
+		// The login stays: the same login is finished with the code
+		return ShowExternalSignInPage(requestId, pending, result.message.isEmpty() ? QStringLiteral("Enter the code from your authenticator app.") : result.message);
+	}
+
+	if (result.status == IOAuthUserAuthenticator::AS_OK && !result.userId.isEmpty()){
+		return FinishSignIn(requestId, pending, result, QString());
+	}
+
+	// A finished login is given out once: a new attempt starts at the provider again
+	{
+		QMutexLocker locker(&m_mutex);
+
+		auto iterator = m_pendingRequests.find(requestId);
+		if (iterator != m_pendingRequests.end()){
+			iterator->externalLoginId.clear();
+			iterator->externalAuthorizationUrl.clear();
+			pending = *iterator;
+		}
+	}
+
+	if (result.status == IOAuthUserAuthenticator::AS_REFUSED && CountFailedAttempt(requestId)){
+		return CreatePageResponse(HS_FORBIDDEN, QStringLiteral("Sign-in failed"), QStringLiteral("Too many attempts. Start the connection again in the application."));
+	}
+
+	QString message = result.message;
+	if (message.isEmpty()){
+		message = (result.status == IOAuthUserAuthenticator::AS_REFUSED) ? QStringLiteral("The sign-in was refused.") : QStringLiteral("The sign-in could not be checked. Try again later.");
+	}
+
+	return ShowAuthorizationPage(requestId, pending, message);
 }
 
 
@@ -1066,6 +1449,12 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::IssueCode(
 	issuedCode.tenantId = organization.tenantId;
 	issuedCode.tenantName = organization.name;
 	issuedCode.expiresAt = GetNow().addSecs(m_settings.codeLifetime);
+	issuedCode.scopes = pending.scopes;
+	issuedCode.nonce = pending.nonce;
+	issuedCode.authTime = pending.authTime;
+	issuedCode.login = pending.login;
+	issuedCode.name = pending.name;
+	issuedCode.email = pending.email;
 
 	const QByteArray code = CreateRandomString(43);
 	{
@@ -1141,6 +1530,12 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ExchangeCode(
 		return CreateErrorResponse(HS_BAD_REQUEST, QStringLiteral("invalid_target"), QStringLiteral("The resource differs from the one of the authorization request."));
 	}
 
+	// The client asked for an ID token: no tokens without it
+	const QByteArray idToken = CreateIdToken(issuedCode.clientId, issuedCode);
+	if (idToken.isEmpty() && IsOpenIdConnectEnabled() && issuedCode.scopes.contains(s_openIdScope)){
+		return CreateErrorResponse(HS_INTERNAL_ERROR, QStringLiteral("server_error"), QStringLiteral("The ID token could not be issued."));
+	}
+
 	QJsonObject grant;
 	grant["grantId"] = QString::fromUtf8(CreateUuid());
 	grant["clientId"] = client.value("clientId");
@@ -1153,8 +1548,13 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ExchangeCode(
 	grant["createdAt"] = ToIsoString(GetNow());
 	grant["maxExpiresAt"] = ToIsoString(GetNow().addSecs(m_settings.refreshTokenMaxLifetime));
 	grant["revoked"] = false;
+	// The claims of the sign-in, for the user info endpoint
+	grant["scope"] = issuedCode.scopes.join(QLatin1Char(' '));
+	grant["login"] = issuedCode.login;
+	grant["name"] = issuedCode.name;
+	grant["email"] = issuedCode.email;
 
-	HttpResponse response = IssueTokens(client, grant, issuedCode.permissions, true);
+	HttpResponse response = IssueTokens(client, grant, issuedCode.permissions, true, idToken);
 	if (response.status == HS_OK){
 		QMutexLocker codeLocker(&m_mutex);
 
@@ -1251,7 +1651,7 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::RefreshGrant(
 }
 
 
-COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::IssueTokens(const QJsonObject& client, QJsonObject grant, const QByteArrayList& permissions, bool isNewGrant)
+COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::IssueTokens(const QJsonObject& client, QJsonObject grant, const QByteArrayList& permissions, bool isNewGrant, const QByteArray& idToken)
 {
 	if (m_tokenManagerPtr == nullptr || m_grantCollectionPtr == nullptr){
 		return CreateErrorResponse(HS_INTERNAL_ERROR, QStringLiteral("server_error"), QStringLiteral("Tokens cannot be issued."));
@@ -1340,8 +1740,69 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::IssueTokens(c
 	body["token_type"] = QStringLiteral("Bearer");
 	body["expires_in"] = m_settings.accessTokenLifetime;
 	body["refresh_token"] = QString::fromLatin1(refreshToken);
+	if (!idToken.isEmpty()){
+		body["id_token"] = QString::fromLatin1(idToken);
+		body["scope"] = grant.value("scope");
+	}
 
 	return CreateJsonResponse(HS_OK, body);
+}
+
+
+QByteArray COAuthAuthorizationServer::CreateIdToken(const QByteArray& clientId, const IssuedCode& issuedCode) const
+{
+	if (!IsOpenIdConnectEnabled() || !issuedCode.scopes.contains(s_openIdScope)){
+		return QByteArray();
+	}
+
+	const qint64 now = GetNow().toSecsSinceEpoch();
+
+	QJsonObject claims;
+	claims["iss"] = m_settings.issuerUrl;
+	claims["sub"] = QString::fromUtf8(issuedCode.userId);
+	claims["aud"] = QString::fromUtf8(clientId);
+	claims["iat"] = now;
+	claims["exp"] = now + qMax(60, m_settings.idTokenLifetime);
+	if (issuedCode.authTime.isValid()){
+		claims["auth_time"] = issuedCode.authTime.toSecsSinceEpoch();
+	}
+
+	if (!issuedCode.nonce.isEmpty()){
+		claims["nonce"] = QString::fromUtf8(issuedCode.nonce);
+	}
+
+	AddUserClaims(claims, issuedCode.scopes, issuedCode.login, issuedCode.name, issuedCode.email);
+
+	QJsonObject header;
+	header["alg"] = m_signingPublicKey.value("alg");
+	header["kid"] = m_signingPublicKey.value("kid");
+	header["typ"] = QStringLiteral("JWT");
+
+	QString errorMessage;
+	const QByteArray retVal = imtcrypt::CJsonWebSignature::Sign(header, claims, m_settings.idTokenSigningKey, &errorMessage);
+	if (retVal.isEmpty()){
+		SendErrorMessage(0, QStringLiteral("The ID token could not be signed: %1").arg(errorMessage), s_logCategory);
+	}
+
+	return retVal;
+}
+
+
+void COAuthAuthorizationServer::AddUserClaims(QJsonObject& claims, const QStringList& scopes, const QString& login, const QString& name, const QString& email)
+{
+	if (scopes.contains(s_profileScope)){
+		if (!name.isEmpty()){
+			claims["name"] = name;
+		}
+
+		if (!login.isEmpty()){
+			claims["preferred_username"] = login;
+		}
+	}
+
+	if (scopes.contains(s_emailScope) && !email.isEmpty()){
+		claims["email"] = email;
+	}
 }
 
 
