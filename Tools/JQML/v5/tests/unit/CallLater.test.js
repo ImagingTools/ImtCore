@@ -39,6 +39,9 @@ Item {
     signal pinged(string what)
     onPinged: root.log.push("pinged " + what)
 
+    property var callback: function(x){ root.log.push("first") }
+    function changeCallback(){ root.callback = root.second; return 1 }
+    function askCallback(){ Qt.callLater(root.callback, root.changeCallback()) }
     function note(what){ root.log.push(what) }
     function first(){ root.log.push("first") }
     function second(){ root.log.push("second") }
@@ -61,6 +64,8 @@ Item {
     Timer { id: otherTimer; interval: 100000 }
     property var timers: [timer, otherTimer]
     Timer { id: zero; interval: 0; onTriggered: root.log.push("timer") }
+    function postpone(){ zero.interval = 100000; zero.restart(); root.log.push("restarted") }
+    function restartBeforeTimer(){ zero.start(); Qt.callLater(root.postpone) }
     function askBeforeTimer(){ zero.start(); Qt.callLater(note, "call") }
 
     Component { id: noteComp; Item { Component.onDestruction: root.count++; function note(what){ root.log.push("item " + what) } } }
@@ -97,6 +102,31 @@ for(let [name, core] of [['Runtime', sourcesCore], ['dist/core.js', CORE]]){
         assert.deepEqual([...root.log], ['now'])
         await settle(JQ)
         assert.deepEqual([...root.log], ['now', 'later', 'x', 'y'])
+        dispose()
+    })
+
+    test(name + ': the callback is read before evaluating the arguments', async () => {
+        let { JQ, root, dispose } = app(core)
+        JQ.batch(() => root.askCallback())
+        await settle(JQ)
+        assert.deepEqual([...root.log], ['first'])
+        dispose()
+    })
+
+    test(name + ': updates in microtasks neither dispatch calls nor destroy objects', async () => {
+        let { JQ, root, dispose } = app(core)
+        let item = root.makeItem()
+        JQ.batch(() => {
+            JQ.Qt.callLater(root.note, 'first')
+            item.destroy()
+        })
+        await Promise.resolve()
+        JQ.batch(() => JQ.Qt.callLater(root.note, 'last'))
+        assert.deepEqual([...root.log], [])
+        assert.equal(root.count, 0)
+        await settle(JQ)
+        assert.deepEqual([...root.log], ['last'])
+        assert.equal(root.count, 1)
         dispose()
     })
 
@@ -239,6 +269,14 @@ for(let [name, core] of [['Runtime', sourcesCore], ['dist/core.js', CORE]]){
         JQ.batch(() => root.askBeforeTimer())
         await until(() => root.log.length >= 2)
         assert.deepEqual([...root.log], ['call', 'timer'])
+        dispose()
+    })
+
+    test(name + ': a posted restart cancels the original timeout', async () => {
+        let { JQ, root, dispose } = app(core)
+        JQ.batch(() => root.restartBeforeTimer())
+        await settle(JQ)
+        assert.deepEqual([...root.log], ['restarted'])
         dispose()
     })
 

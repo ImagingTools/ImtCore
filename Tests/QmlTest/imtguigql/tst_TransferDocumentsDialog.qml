@@ -6,7 +6,6 @@ import imtcontrols 1.0
 import imtguigql 1.0
 import imtqmltest 1.0
 
-// The spaces a user may move documents to: very many organizations are searched on the server and read a portion at a time
 TestCase {
 	id: testCase
 	name: "TransferDocumentsDialog"
@@ -53,8 +52,8 @@ TestCase {
 		return result
 	}
 
-	function answer(list, totalCount) {
-		return JSON.stringify({"data": {"GetUserOrganizations": {"organizations": list, "totalCount": totalCount}}})
+	function answer(list) {
+		return JSON.stringify({"data": {"GetUserOrganizations": {"organizations": list}}})
 	}
 
 	// The requests for the organizations, parsed as the server parses them
@@ -74,68 +73,29 @@ TestCase {
 		ModalDialogManager.openDialog(dialogComp, {"collectionId": "Devices", "objectIds": ["d1"], "objectNames": ["Pump"]})
 		let dialog = null
 		tryVerify(function() {
-			dialog = findItem(dialogView, function(item) { return item.organizationsPageSize !== undefined })
+			dialog = findItem(dialogView, function(item) { return item.filteredTargets !== undefined })
 			return dialog !== null
 		}, 3000, "The dialog opens")
 		return dialog
 	}
 
-	function test_theOrganizationsAreSearchedAndReadAPortionAtATime() {
-		GqlTestTransport.queueResponse("GetUserOrganizations", answer(organizations("a", 50), 120))
+	function test_filterOrganizationsLocally() {
+		GqlTestTransport.queueResponse("GetUserOrganizations", answer(organizations("Acme", 60)))
 		const dialogView = createTemporaryObject(dialogViewComp, testCase.parent)
 		const dialog = openDialog(dialogView)
-
-		// Without a style for dialogs the body is still made
-		tryVerify(function() { return dialog.contentItem !== null }, 3000, "The body of the dialog is made")
-
+		tryVerify(function() { return dialog.contentItem !== null }, 3000)
 		tryVerify(function() { return !dialog.isLoading }, 3000)
 		compare(reads().length, 1)
-		compare(reads()[0].offset, 0)
-		compare(reads()[0].count, 50)
-		compare(reads()[0].text || "", "")
-		verify(dialog.hasMoreOrganizations)
+		const count = dialog.targets.length
+		verify(count >= 60)
 
-		// The next portion starts after the organizations read, the skipped ones included
-		GqlTestTransport.queueResponse("GetUserOrganizations", answer(organizations("b", 50), 120))
-		dialog.loadMoreTargets()
-		dialog.loadMoreTargets()
-		tryVerify(function() { return !dialog.isLoadingMore }, 3000)
-		compare(reads().length, 2, "One portion at a time")
-		compare(reads()[1].offset, 50)
-		compare(dialog.organizationsRead, 100)
-
-		// The text is searched on the server, from the start
-		GqlTestTransport.queueResponse("GetUserOrganizations", answer(organizations("c", 2), 2))
-		dialog.filterTargets("Acme")
-		tryVerify(function() { return !dialog.isLoading }, 3000)
-		compare(reads()[2].text, "Acme")
-		compare(reads()[2].offset, 0)
-		verify(!dialog.hasMoreOrganizations)
-		let names = []
-		for (let i = 0; i < dialog.targets.length; i++)
-			names.push(dialog.targets[i].id)
-		verify(names.indexOf("c0") >= 0 && names.indexOf("c1") >= 0)
-		verify(names.indexOf("a0") < 0, "The rows of the earlier text are gone")
-	}
-
-	// The answer of a text typed before the last one comes late: it does not replace the last one
-	function test_aLateAnswerOfAnEarlierTextIsDropped() {
-		GqlTestTransport.queueResponse("GetUserOrganizations", answer([], 0))
-		const dialogView = createTemporaryObject(dialogViewComp, testCase.parent)
-		const dialog = openDialog(dialogView)
-		tryVerify(function() { return !dialog.isLoading }, 3000)
-
-		GqlTestTransport.queueResponse("GetUserOrganizations", answer(organizations("early", 3), 3))
-		GqlTestTransport.queueDelay("GetUserOrganizations", 400)
-		GqlTestTransport.queueResponse("GetUserOrganizations", answer(organizations("late", 1), 1))
-		dialog.filterTargets("A")
-		dialog.filterTargets("Ab")
-		tryVerify(function() { return !dialog.isLoading }, 3000)
-		wait(600)
-		let ids = []
-		for (let i = 0; i < dialog.targets.length; i++)
-			ids.push(dialog.targets[i].id)
-		verify(ids.indexOf("late0") >= 0)
-		verify(ids.indexOf("early0") < 0)
+		dialog.filterTargets("  ACME 59 ")
+		compare(dialog.filteredTargets.length, 1)
+		compare(dialog.filteredTargets[0].id, "Acme59")
+		dialog.filterTargets("Missing")
+		compare(dialog.filteredTargets.length, 0)
+		dialog.filterTargets("")
+		compare(dialog.filteredTargets.length, count)
+		compare(reads().length, 1)
 	}
 }

@@ -50,6 +50,27 @@ function cases(name, runtime){
         })
     }
 
+    test(name + ': consecutive transport errors notify for each request', () => {
+        let requests = withRequests()
+        try {
+            let sender = new types.GqlRequest(null)
+            let errors = []
+            sender.stateChanged.connect(() => {
+                if(sender.state === 'Error') errors.push(sender.replyRequestId)
+            })
+            for(let id of ['first', 'second']) sender.setGqlQuery('{}', { 'X-Request-ID': id })
+            for(let request of requests){
+                request.readyState = 4
+                request.status = 500
+                request.responseText = ''
+                request.onreadystatechange()
+            }
+            assert.deepEqual(errors, ['first', 'second'])
+        } finally {
+            requests.restore()
+        }
+    })
+
     test(name + ': a GqlRequest names the request each reply answers, when the replies come in another order', () => {
         let requests = withRequests()
         try {

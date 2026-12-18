@@ -359,8 +359,6 @@ let polish = []
 
 function beginUpdate(){
     depth++
-    // the first update of a pass of the event loop: the events posted before it come first
-    if(depth === 1 && postedEvents.length && !stopped) sendPostedEvents()
 }
 
 function inUpdate(){
@@ -557,15 +555,20 @@ function runFrame(){
     })
 }
 
+function onFrame(){
+    dispatchPostedEvents()
+    runFrame()
+}
+
 function requestFrame(){
     if(frameRequested) return
     frameRequested = true
     if(typeof requestAnimationFrame !== 'function'){
-        frameTimer = setTimeout(runFrame, FRAME_INTERVAL)
+        frameTimer = setTimeout(onFrame, FRAME_INTERVAL)
         return
     }
-    frameHandle = requestAnimationFrame(runFrame)
-    frameTimer = setTimeout(runFrame, HIDDEN_FRAME_INTERVAL)
+    frameHandle = requestAnimationFrame(onFrame)
+    frameTimer = setTimeout(onFrame, HIDDEN_FRAME_INTERVAL)
 }
 
 function queueFrame(item){
@@ -587,31 +590,12 @@ function queueCall(fn){
 
 // ---- posted events (QCoreApplication::postEvent) -----------------------------------------------------------------------
 // The event loop takes the events posted before a pass in their order, never one posted in the pass itself
-// (QCoreApplicationPrivate::sendPostedEvents stops at insertionOffset). A pass is a task of the browser (an event, a timer,
-// a frame, a network answer); its first update sends the events of the tasks before it, as sendPostedEvents comes before
-// the input, the timers and the frame of a pass. Two kinds are posted:
+// (QCoreApplicationPrivate::sendPostedEvents stops at insertionOffset). Only dispatch at task boundaries:
+// a batch can also start in a Promise callback, before the current task has finished.
 // - a delete (QObject::deleteLater, QML destroy()): once per object (deleteLaterCalled); the object lives until then;
 // - an event of the runtime (postFunction), such as the end of an asynchronous load of a component;
 // - the call of the delayed calls (QQmlDelayedCallQueue::ticked), posted when the first call is asked for and none is
 //   outstanding: it runs every call asked for until then, the ones asked for after it was posted too.
-
-let task = 0
-let inTask = false
-const microtask = typeof queueMicrotask === 'function' ? queueMicrotask : (fn) => Promise.resolve().then(fn)
-
-function endTask(){
-    inTask = false
-}
-
-// the number of the task running now
-function currentTask(){
-    if(!inTask){
-        inTask = true
-        task++
-        microtask(endTask)
-    }
-    return task
-}
 
 // a task of its own: a message of a channel, which the browser does not throttle like a nested setTimeout
 let postTask = null
@@ -638,7 +622,6 @@ let postedEvents = []
 let postedScheduled = false
 
 function postEvent(event){
-    event.task = currentTask()
     postedEvents.push(event)
     schedulePosted()
 }
@@ -647,12 +630,12 @@ function postEvent(event){
 function queueDelete(obj){
     if(obj.$f & (DELETE_LATER | DESTROYED)) return
     obj.$f |= DELETE_LATER
-    postEvent({ obj, fn: null, task: 0 })
+    postEvent({ obj, fn: null })
 }
 
 // an event posted by the runtime: fn runs in a later pass, in the order of the posted events
 function postFunction(fn){
-    postEvent({ obj: null, fn, task: 0 })
+    postEvent({ obj: null, fn })
 }
 
 // QQmlDelayedCallQueue::m_delayedFunctionCalls; entry: { fn, thisObject, args, guard, guarded }, fn and thisObject name
@@ -681,7 +664,7 @@ function postCall(fn, thisObject, args, guard){
     call.args = args
     if(!callbackOutstanding){
         callbackOutstanding = true
-        postEvent({ obj: null, fn: null, task: 0 })
+        postEvent({ obj: null, fn: null })
     }
 }
 
@@ -710,20 +693,16 @@ function schedulePosted(){
 
 function runPostedTask(){
     postedScheduled = false
-    if(stopped) return
-    batch(() => {})
-    if(postedEvents.length) schedulePosted()
+    dispatchPostedEvents()
 }
 
-// the events posted by the tasks before this one, in their order; what they post comes in the next pass. all: the
-// events posted so far, this task's too, asked for explicitly (QCoreApplication::sendPostedEvents(nullptr,
-// QEvent::DeferredDelete) of a test or a benchmark, which has no event loop between its steps)
-function sendPostedEvents(all = false){
-    let now = currentTask()
-    let count = 0
-    while(count < postedEvents.length && (all || postedEvents[count].task < now)) count++
-    if(!count) return
-    let events = postedEvents.splice(0, count)
+function dispatchPostedEvents(){
+    if(!stopped && postedEvents.length) batch(sendPostedEvents)
+}
+
+function sendPostedEvents(){
+    let events = postedEvents
+    postedEvents = []
     // Qt.quit() in an event ends the event loop after this pass: the other events of the pass still come
     for(let event of events){
         if(event.fn){
@@ -741,7 +720,7 @@ function sendPostedEvents(all = false){
 // the posted events, in the passes of the event loop that would follow, until none is left (at most rounds passes):
 // for a test or a benchmark, which has no event loop between its steps
 function sendPostedEventsNow(rounds = 100){
-    for(let i = 0; i < rounds && postedEvents.length; i++) batch(() => sendPostedEvents(true))
+    for(let i = 0; i < rounds && postedEvents.length; i++) batch(sendPostedEvents)
 }
 
 // ---- emission ----------------------------------------------------------------
@@ -1235,7 +1214,7 @@ module.exports = {
     Link, Binding, stats, inspect,
     connect, disconnect, connectHandler, subscribe, unsubscribe, hasSubscribers, dropSubscribers, dropConnections,
     emit, emitArgs, track, readNestedAlias, evaluate, runBinding, disposeBinding, isUpdating, flushPending,
-    beginUpdate, endUpdate, batch, inUpdate, markDirty, onSceneChanged, queuePolish, queueCall, queueDelete, postFunction, sendPostedEvents: sendPostedEventsNow, queueFrame, flushFrame, stop, isStopped,
+    beginUpdate, endUpdate, batch, inUpdate, markDirty, onSceneChanged, queuePolish, queueCall, queueDelete, postFunction, dispatchPostedEvents, sendPostedEvents: sendPostedEventsNow, queueFrame, flushFrame, stop, isStopped,
     postCall,
     timerScheduled, timerDone,
     beginCreate, endCreate, creatingRoot, scheduleComponentComplete, scheduleFinalize, scheduleBinding, scheduleCompleted,

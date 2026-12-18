@@ -172,8 +172,11 @@ function transformFree(ast, resolve, free){
         }
         if(isMethodValue(node, this.parent())) return methodValue(node)
         if(node instanceof U.AST_Call && node.expression instanceof U.AST_Dot && node.expression.property === 'callLater' && node.expression.expression.$qmlQt){
-            let call = qtCallLater(node)
-            if(call) return call
+            let first = node.args[0]
+            if((first instanceof U.AST_Dot || first instanceof U.AST_Sub) && !inOptionalChain(first) && !(first.expression instanceof U.AST_Super)){
+                // Read the callback before evaluating the remaining arguments.
+                node.args[0] = methodValue(first)
+            }
         }
         if(resolve.callingContext && node instanceof U.AST_Call && node.expression instanceof U.AST_Dot && node.expression.property === 'createComponent'){
             return new U.AST_Call({
@@ -227,16 +230,8 @@ function isMethodValue(node, parent){
 }
 
 function methodValue(node){
-    return new U.AST_Call({ start: node.start, end: node.end, expression: replacementNode('JQ.methodValue'), args: [node.expression, new U.AST_String({ value: node.property })] })
-}
-
-// Qt.callLater(obj.name, ...) in the code of a QML document names a method of an object as Qt does (a QObjectMethod: the
-// object and the method), so JQ.qtCallLaterMember reads obj.name itself; the other forms stay calls of Qt.callLater
-function qtCallLater(node){
-    let [first, ...rest] = node.args
-    if(!(first instanceof U.AST_Dot || first instanceof U.AST_Sub) || inOptionalChain(first) || first.expression instanceof U.AST_Super) return null
-    let key = first instanceof U.AST_Dot ? new U.AST_String({ value: first.property }) : first.property
-    return new U.AST_Call({ start: node.start, end: node.end, expression: replacementNode('JQ.qtCallLaterMember'), args: [first.expression, key].concat(rest) })
+    let key = node instanceof U.AST_Dot ? new U.AST_String({ value: node.property }) : node.property
+    return new U.AST_Call({ start: node.start, end: node.end, expression: replacementNode('JQ.methodValue'), args: [node.expression, key] })
 }
 
 const PRINT = { beautify: false, comments: false, ascii_only: false }

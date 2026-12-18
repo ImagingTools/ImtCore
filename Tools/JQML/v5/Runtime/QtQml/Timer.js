@@ -25,7 +25,11 @@ class Timer extends QtObject {
 
     // the timer expires after interval; a frame that comes first fires it when it is due (engine.runDueTimers)
     $start(interval){
-        this.$handle = setTimeout(() => this.$fire(), interval)
+        let handle = this.$handle = setTimeout(() => {
+            engine.dispatchPostedEvents()
+            // A posted call can cancel or restart this timer.
+            if(this.$handle === handle) this.$fire()
+        }, interval)
         engine.timerScheduled(this, interval)
     }
 
