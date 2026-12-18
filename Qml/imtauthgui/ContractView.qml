@@ -1688,6 +1688,7 @@ ViewBase {
 		id: sharedDocumentsPageComp
 
 		TenantDocumentSharesPage {
+			apiClient: contractView.contractsApiClient ? contractView.contractsApiClient.documentSharesApiClient : null
 			contractId: contractView.contractId
 			privateInfo: contractView.privateInfo
 		}

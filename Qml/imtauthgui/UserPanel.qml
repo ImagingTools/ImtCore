@@ -392,6 +392,8 @@ Item {
 		id: organizationsRequest
 		requestType: 0
 		gqlCommandId: ImtauthProfileSdlCommandIds.s_getUserOrganizations
+		// A search typed A, B, A again: the late answer of the first A is not taken for the last one
+		dropOutdatedResponses: true
 
 		sdlObjectComp: Component {
 			GetUserOrganizationsPayload {

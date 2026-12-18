@@ -2,6 +2,7 @@
 import QtQuick 2.12
 import QtTest 1.12
 import imtauthgui 1.0
+import imtguigql 1.0
 import imtqmltest 1.0
 
 TestCase {
@@ -9,12 +10,29 @@ TestCase {
 	name: "TenantDocumentSharesPage"
 	when: windowShown
 
+	GqlBasedDocumentSharesApiClient {
+		id: sharesClient
+	}
+
 	Component {
 		id: pageComp
 		TenantDocumentSharesPage {
 			width: 1000
 			height: 700
+			apiClient: sharesClient
 		}
+	}
+
+	// The requests of a command, parsed as the server parses them
+	function commandInputs(commandId) {
+		let result = []
+		let requests = GqlTestTransport.requests()
+		for (let i = 0; i < requests.length; i++) {
+			let request = GqlTestTransport.parseRequest(requests[i].body)
+			if (request.commandId === commandId)
+				result.push(request.params.input)
+		}
+		return result
 	}
 
 	function init() {
@@ -196,5 +214,77 @@ TestCase {
 		}, 3000, "The status is sent")
 		compare(statusRequest.status, "Declined")
 		compare(statusRequest.shareIds[0], "in1")
+	}
+
+	// An error stays until the next action: that one starts without it, and a change that was made leaves none
+	function test_theErrorOfAChangeIsClearedByTheNextOne() {
+		GqlTestTransport.queueResponse("GetOrganizationDocumentShares", answer([share("out1", {})], 1))
+		GqlTestTransport.queueResponse("GetOrganizationDocumentShares", answer([], 0))
+		const ctx = build()
+		tryVerify(function() { return ctx.incoming.model.length === 1 }, 3000)
+
+		GqlTestTransport.queueResponse("UpdateDocumentShares", JSON.stringify({"data": {"UpdateDocumentShares": {"success": false, "errorMessage": "Not the owner"}}}))
+		ctx.page.updateShares(["out1"], "Edit", "", "")
+		tryCompare(ctx.page, "errorText", "Not the owner", 3000)
+
+		GqlTestTransport.queueResponse("UpdateDocumentShares", JSON.stringify({"data": {"UpdateDocumentShares": {"success": true}}}))
+		GqlTestTransport.queueDelay("UpdateDocumentShares", 300)
+		ctx.page.updateShares(["out1"], "View", "", "")
+		compare(ctx.page.errorText, "", "A new change starts without the old error")
+		tryVerify(function() { return commandInputs("UpdateDocumentShares").length === 2 }, 3000)
+		wait(500)
+		compare(ctx.page.errorText, "", "The change was made")
+	}
+
+	// Two changes in a row: each has its own request, a late answer of the first does not answer for the second
+	function test_twoChangesInARowAreAnsweredEachByItsOwnRequest() {
+		GqlTestTransport.queueResponse("GetOrganizationDocumentShares", answer([share("in1", {}), share("in2", {})], 2))
+		GqlTestTransport.queueResponse("GetOrganizationDocumentShares", answer([], 0))
+		const ctx = build()
+		tryVerify(function() { return ctx.incoming.model.length === 2 }, 3000)
+
+		// The first answers late and refuses, the second answers at once
+		GqlTestTransport.queueResponse("SetDocumentSharesStatus", '{"errors":[{"message":"Share in1 is gone"}]}')
+		GqlTestTransport.queueDelay("SetDocumentSharesStatus", 400)
+		GqlTestTransport.queueResponse("SetDocumentSharesStatus", JSON.stringify({"data": {"SetDocumentSharesStatus": {"success": true}}}))
+		ctx.page.setStatus(["in1"], "Declined")
+		ctx.page.setStatus(["in2"], "Declined")
+
+		let inputs = commandInputs("SetDocumentSharesStatus")
+		compare(inputs.length, 2)
+		compare(inputs[0].shareIds[0], "in1")
+		compare(inputs[1].shareIds[0], "in2")
+
+		// The refusal of the first is shown though the second answered before it
+		tryCompare(ctx.page, "errorText", "Share in1 is gone", 3000)
+	}
+
+	// The decision for the contract is shown only once the server stored it
+	function test_theContractDecisionIsShownWhenStored() {
+		GqlTestTransport.queueResponse("GetOrganizationDocumentShares", answer([], 0))
+		GqlTestTransport.queueResponse("GetOrganizationDocumentShares", answer([], 0))
+		const ctx = build({"contractId": "k1"})
+
+		GqlTestTransport.queueResponse("SetContractDocumentDistribution", JSON.stringify({"data": {"SetContractDocumentDistribution": {"success": false, "errorMessage": "Contract ended"}}}))
+		ctx.page.setContractDistribution("AllMembers", [])
+		tryCompare(ctx.page, "errorText", "Contract ended", 3000)
+		compare(ctx.page.contractDistributionMode, "")
+
+		GqlTestTransport.queueResponse("SetContractDocumentDistribution", JSON.stringify({"data": {"SetContractDocumentDistribution": {"success": true}}}))
+		ctx.page.setContractDistribution("Groups", ["g1"])
+		tryCompare(ctx.page, "contractDistributionMode", "Groups", 3000)
+		compare(ctx.page.contractGroupIds, ["g1"])
+		compare(ctx.page.errorText, "")
+		compare(commandInputs("SetContractDocumentDistribution")[1].contractId, "k1")
+	}
+
+	// Without a client nothing is sent and a change does nothing
+	function test_withoutAClientNothingIsSent() {
+		const page = createTemporaryObject(pageComp, testCase.parent, {"apiClient": null})
+		verify(page !== null)
+		page.setStatus(["in1"], "Declined")
+		page.openDocument({"collectionId": "Devices", "objectId": "d1"}, true)
+		wait(100)
+		compare(GqlTestTransport.requests().length, 0)
 	}
 }

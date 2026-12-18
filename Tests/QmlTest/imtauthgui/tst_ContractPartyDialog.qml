@@ -34,34 +34,6 @@ TestCase {
 		}
 	}
 
-	// The body of a dialog is made by its decorator, which the test application has no style for
-	property var previousDialogDecorator: null
-	property var previousButtonDecorator: null
-
-	Component {
-		id: dialogDecoratorComp
-		DialogDecorator {
-		}
-	}
-
-	Component {
-		id: buttonDecoratorComp
-		ButtonDecorator {
-		}
-	}
-
-	function initTestCase() {
-		previousDialogDecorator = Style.dialogDecorator
-		previousButtonDecorator = Style.buttonDecorator
-		Style.dialogDecorator = dialogDecoratorComp
-		Style.buttonDecorator = buttonDecoratorComp
-	}
-
-	function cleanupTestCase() {
-		Style.dialogDecorator = previousDialogDecorator
-		Style.buttonDecorator = previousButtonDecorator
-	}
-
 	function cleanup() {
 		while (ModalDialogManager.count > 0)
 			ModalDialogManager.closeDialog()

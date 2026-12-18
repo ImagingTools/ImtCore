@@ -506,6 +506,7 @@ DocumentViewBase {
 	// The shares belong to the organization of the session, so only its own editor shows them
 	function __canSeeShares() {
 		return ApplicationInfoProvider.documentSharingEnabled
+			&& !!container.contractsApiClient && !!container.contractsApiClient.documentSharesApiClient
 			&& (stateManager_.isAdmin || stateManager_.canViewOrganizationConnections)
 			&& !!container.tenantData && String(container.tenantData.m_id) === AuthorizationController.getTenantId()
 	}
@@ -835,6 +836,7 @@ DocumentViewBase {
 		id: documentSharesPageComp
 
 		TenantDocumentSharesPage {
+			apiClient: container.contractsApiClient ? container.contractsApiClient.documentSharesApiClient : null
 		}
 	}
 

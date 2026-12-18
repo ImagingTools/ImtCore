@@ -62,11 +62,14 @@ SimpleCollectionPage {
 	function __reloadFromStart() {
 		if (partnersPage.selectionManager)
 			partnersPage.selectionManager.clear()
-		Qt.callLater(partnersPage.refresh)
+		partnersPage.scheduleRefresh()
 	}
 
 	// The loaded rows are read again and kept until the answer, so the list keeps its place
 	function __reloadKept() {
+		// A read from the start is on its way: it brings the rows anyway
+		if (partnersPage.__refreshScheduled)
+			return
 		if (partnersPage.visible)
 			addressBookProvider.reload()
 		else

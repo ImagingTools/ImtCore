@@ -1122,22 +1122,34 @@ TestCase {
 	function test_allocationTargetsAreFilteredAndPaged(){
 		let component = Qt.createComponent("qrc:/qml/imtguigql/GqlBasedContractsApiClient.qml")
 		let client = createTemporaryObject(component, testCase)
-		let received = createTemporaryObject(targetsSpyComp, testCase, {"target": client})
+		let answers = []
 		GqlTestTransport.reset()
 		GqlTestTransport.responseBody = '{"data":{"GetContractAllocationTargets":{"totalCount":120,"notGivenCount":80,"targets":[{"contractId":"c1","granteeTenantId":"p1","isGiven":false}]}}}'
 
-		client.fetchAllocationTargets("me", "subscriber", {"text": "Acme", "onlyNotGiven": true}, 50, 25)
-		tryCompare(received, "count", 1)
+		client.fetchAllocationTargets("me", "subscriber", {"text": "Acme", "onlyNotGiven": true}, 50, 25, function(data, errorText) {
+			answers.push({"data": data, "errorText": errorText})
+		})
+		tryVerify(function() { return answers.length === 1 })
 		let query = JSON.parse(GqlTestTransport.lastRequestBody).query
 		verify(/offset:\s*50/.test(query) && /count:\s*25/.test(query), query)
 		verify(/text:\s*"Acme"/.test(query) && /onlyNotGiven:\s*true/.test(query), query)
-		compare(client.allocationTargetsTotalCount, 120)
-		compare(client.allocationTargetsNotGivenCount, 80)
-		compare(client.allocationTargets.length, 1)
+		compare(answers[0].errorText, "")
+		compare(answers[0].data.totalCount, 120)
+		compare(answers[0].data.notGivenCount, 80)
+		compare(answers[0].data.targets.length, 1)
+
+		// A failed reading reaches only its own callback
+		GqlTestTransport.responseBody = '{"data":{"GetContractAllocationTargets":{"errorMessage":"No access"}}}'
+		client.fetchAllocationTargets("me", "subscriber", {"text": "", "onlyNotGiven": false}, 0, 25, function(data, errorText) {
+			answers.push({"data": data, "errorText": errorText})
+		})
+		tryVerify(function() { return answers.length === 2 })
+		compare(answers[1].data, null)
+		compare(answers[1].errorText, "No access")
 
 		GqlTestTransport.responseBody = '{"data":{"GiveContractPermissionsToMany":{"success":true,"results":[]}}}'
 		client.givePermissionsToAllMatching("me", "subscriber", {"text": "Acme", "onlyNotGiven": false})
-		tryCompare(GqlTestTransport, "requestCount", 2)
+		tryCompare(GqlTestTransport, "requestCount", 3)
 		query = JSON.parse(GqlTestTransport.lastRequestBody).query
 		verify(/allMatching:\s*true/.test(query) && /text:\s*"Acme"/.test(query), query)
 		verify(!/granteeTenantId/.test(query), query)
@@ -1356,60 +1368,62 @@ TestCase {
 		compare(page.__excludedCount, 0)
 	}
 
-	// One reading of the parties at a time: an answer started before the filter changed is dropped and the list read again
+	// Only the answer of the last reading of the parties is taken: one started before the filter changed is dropped
 	function test_theContractsPageReadsOnePortionAtATime(){
 		let client = createTemporaryObject(targetsClientComp, testCase)
 		let form = createTemporaryObject(contractsRoleFormComp, testCase, {"contractsApiClient": client})
 		let page = createTemporaryObject(contractsPageComp, testCase, {"roleView": form})
 
 		page.refresh()
-		compare(client.offsets, [0])
 		page.refresh()
-		compare(client.offsets, [0], "No second reading while one runs")
+		compare(client.offsets, [0, 0], "Another filter reads the list again at once")
 
-		client.allocationTargets = [{"contractId": "stale", "granteeTenantId": "p"}]
-		client.allocationTargetsTotalCount = 1
-		client.allocationTargetsReceived()
-		compare(page.__targets.length, 0, "The answer to the old filter is dropped")
-		compare(client.offsets, [0, 0], "The list is read again")
-
-		client.allocationTargets = [{"contractId": "c1", "granteeTenantId": "p"}]
-		client.allocationTargetsTotalCount = 120
-		client.allocationTargetsReceived()
+		client.callbacks[1]({"targets": [{"contractId": "c1", "granteeTenantId": "p"}], "totalCount": 120, "notGivenCount": 7}, "")
 		compare(page.__targets.length, 1)
 		compare(page.__targets[0].contractId, "c1")
+		compare(page.__totalCount, 120)
+		compare(page.__notGivenCount, 7)
 		verify(!page.__isLoading)
+
+		client.callbacks[0]({"targets": [{"contractId": "stale", "granteeTenantId": "p"}], "totalCount": 1, "notGivenCount": 0}, "")
+		compare(page.__targets[0].contractId, "c1", "The answer to the old filter is dropped")
+		compare(page.__totalCount, 120)
 
 		page.__loadMore()
 		compare(client.offsets, [0, 0, 1])
 		page.__loadMore()
 		compare(client.offsets, [0, 0, 1], "The next portion waits for the one asked for")
 
+		client.callbacks[2]({"targets": [{"contractId": "c2", "granteeTenantId": "p"}], "totalCount": 120, "notGivenCount": 7}, "")
+		compare(page.__targets.length, 2)
+		compare(page.__targets[1].contractId, "c2")
+
 		// A failed reading ends the loading and lets the list be read again
-		client.requestFailed("No access")
+		page.__loadMore()
+		verify(page.__isLoadingMore)
+		client.callbacks[3](null, "No access")
 		verify(!page.__isLoadingMore)
+		compare(page.__targets.length, 2)
 		page.refresh()
-		compare(client.offsets, [0, 0, 1, 0])
+		compare(client.offsets, [0, 0, 1, 2, 0])
 	}
 
 	Component {
 		id: targetsClientComp
 
 		QtObject {
-			property var allocationTargets: []
-			property int allocationTargetsTotalCount: 0
-			property int allocationTargetsNotGivenCount: 0
 			property var offsets: []
+			property var callbacks: []
 
-			signal allocationTargetsReceived()
 			signal permissionsGivenToMany(var results)
 			signal requestFailed(string message)
 			signal commandFailed(string command, string errorMessage)
 
-			function fetchAllocationTargets(tenantId, templateRoleId, filter, offset, count) {
+			function fetchAllocationTargets(tenantId, templateRoleId, filter, offset, count, callback) {
 				var values = offsets.slice()
 				values.push(offset)
 				offsets = values
+				callbacks.push(callback)
 			}
 		}
 	}
@@ -1458,7 +1472,7 @@ TestCase {
 			}
 
 			// The page Contracts of a saved role reads its parties
-			function fetchAllocationTargets(tenantId, templateRoleId, filter, offset, count) {}
+			function fetchAllocationTargets(tenantId, templateRoleId, filter, offset, count, callback) {}
 		}
 	}
 
@@ -1535,14 +1549,6 @@ TestCase {
 
 		SignalSpy {
 			signalName: "grantableRolesReceived"
-		}
-	}
-
-	Component {
-		id: targetsSpyComp
-
-		SignalSpy {
-			signalName: "allocationTargetsReceived"
 		}
 	}
 

@@ -5,10 +5,6 @@ import com.imtcore.imtqml 1.0
 import imtgui 1.0
 import imtcontrols 1.0
 import imtcolgui 1.0
-import imtguigql 1.0
-import imtbaseImtCollectionSdl 1.0
-import imtbaseDocumentSharesSdl 1.0
-import imtauthContractsSdl 1.0
 
 /**
  * TenantDocumentSharesPage
@@ -22,9 +18,13 @@ import imtauthContractsSdl 1.0
  *
  * An organization may share very many documents: both lists are read from the server a portion at a time, searched
  * and counted there, never whole.
+ * The page reads and changes the shares through a DocumentSharesApiClient and knows no transport.
  */
 Item {
 	id: sharesPage
+
+	// DocumentSharesApiClient
+	property var apiClient: null
 
 	// The shares of this contract only; empty for every contract
 	property string contractId: ""
@@ -64,7 +64,7 @@ Item {
 				}
 
 				// The answer of an outdated request is dropped by onRequestSuccess, its count here
-				if (requestId === incomingProvider.__internal.requestId){
+				if (incomingProvider.isCurrentRequest(requestId)){
 					incomingProvider.totalCount = data.totalCount ? data.totalCount : 0
 				}
 
@@ -92,7 +92,7 @@ Item {
 					return
 				}
 
-				if (requestId === outgoingProvider.__internal.requestId){
+				if (outgoingProvider.isCurrentRequest(requestId)){
 					outgoingProvider.totalCount = data.totalCount ? data.totalCount : 0
 				}
 
@@ -107,17 +107,34 @@ Item {
 
 	// One portion of the shares of a direction; the callback gets the answer, or null and the error
 	function readShares(direction, count, offset, text, callback){
-		let request = shareRequestComp.createObject(sharesPage)
-		request.done = callback
+		if (!sharesPage.apiClient){
+			callback(null, qsTr("Could not load the documents"))
+			return
+		}
 
-		let input = getSharesInputComp.createObject(sharesPage)
-		input.m_direction = direction
-		input.m_contractId = sharesPage.contractId
-		input.m_text = text || ""
-		input.m_offset = offset
-		input.m_count = count
-		request.send(input)
-		input.destroy()
+		sharesPage.apiClient.fetchSharePage(direction, sharesPage.contractId, {"text": text || "", "offset": offset, "count": count},
+											sharesPage.whilePageExists(callback))
+	}
+
+	// The client outlives the page: an answer that comes after the page is gone is dropped
+	function whilePageExists(callback){
+		return function(first, second){
+			if (sharesPage){
+				callback(first, second)
+			}
+		}
+	}
+
+	// The answer to a change: an error stays shown until the next change, a change that was made reads the lists again
+	function changeDone(errorText){
+		sharesPage.errorText = errorText
+		sharesPage.updateModel()
+	}
+
+	// A new action starts without the error of the one before
+	function startAction(){
+		sharesPage.errorText = ""
+		return !!sharesPage.apiClient
 	}
 
 	// The number and the name of the contract, its ID when the contract no longer lets the organizations share
@@ -201,9 +218,9 @@ Item {
 	}
 
 	function setStatus(shareIds, status){
-		setStatusInput.m_shareIds = shareIds
-		setStatusInput.m_status = status
-		setStatusSender.send(setStatusInput)
+		if (sharesPage.startAction()){
+			sharesPage.apiClient.setSharesStatus(shareIds, status, sharesPage.whilePageExists(sharesPage.changeDone))
+		}
 	}
 
 	// A revoked share is gone: the other organization loses the documents, and its decisions for them
@@ -231,37 +248,40 @@ Item {
 	}
 
 	function removeShares(shareIds){
-		removeSharesInput.m_shareIds = shareIds
-		removeSharesSender.send(removeSharesInput)
+		if (sharesPage.startAction()){
+			sharesPage.apiClient.removeShares(shareIds, sharesPage.whilePageExists(sharesPage.changeDone))
+		}
 	}
 
 	function updateShares(shareIds, accessLevel, validUntil, message){
-		updateSharesInput.m_shareIds = shareIds
-		updateSharesInput.m_accessLevel = accessLevel
-		updateSharesInput.m_validUntil = validUntil
-		updateSharesInput.m_message = message
-		updateSharesSender.send(updateSharesInput)
+		if (sharesPage.startAction()){
+			sharesPage.apiClient.updateShares(shareIds, accessLevel, validUntil, message, sharesPage.whilePageExists(sharesPage.changeDone))
+		}
 	}
 
 	function setDistribution(shareIds, mode, groupIds){
-		setDistributionInput.m_shareIds = shareIds
-		setDistributionInput.m_distributionMode = mode
-		setDistributionInput.m_groupIds = groupIds
-		setDistributionSender.send(setDistributionInput)
+		if (sharesPage.startAction()){
+			sharesPage.apiClient.setShareDistribution(shareIds, mode, groupIds, sharesPage.whilePageExists(sharesPage.changeDone))
+		}
 	}
 
+	// The decision is shown once the server stored it
 	function setContractDistribution(mode, groupIds){
-		contractDistributionInput.m_tenantId = AuthorizationController.getTenantId()
-		contractDistributionInput.m_contractId = sharesPage.contractId
-		contractDistributionInput.m_distributionMode = mode
-		contractDistributionInput.m_groupIds = groupIds
-		sharesPage.pendingContractMode = mode
-		sharesPage.pendingContractGroupIds = groupIds
-		contractDistributionSender.send(contractDistributionInput)
-	}
+		if (!sharesPage.startAction()){
+			return
+		}
 
-	property string pendingContractMode: ""
-	property var pendingContractGroupIds: []
+		sharesPage.apiClient.setContractDistribution(AuthorizationController.getTenantId(), sharesPage.contractId, mode, groupIds, sharesPage.whilePageExists(function(errorText){
+			if (errorText === ""){
+				sharesPage.contractDistributionMode = mode
+				sharesPage.contractGroupIds = groupIds
+				sharesPage.updateModel()
+				return
+			}
+
+			sharesPage.errorText = errorText
+		}))
+	}
 
 	function openDistributionDialog(shareIds, mode, groupIds){
 		ModalDialogManager.openDialog(distributionDialogComp, {"shareIds": shareIds, "isForContract": false, "mode": mode !== "" ? mode : "ContractDefault", "groupIds": groupIds})
@@ -273,15 +293,19 @@ Item {
 
 	// The page of a collection has the ID of the collection; the type of the document completes the path
 	function openDocument(row, readOnly){
-		sharesPage.pendingOpenRow = row
-		sharesPage.pendingOpenReadOnly = readOnly
-		getObjectTypeIdInput.m_collectionId = row.collectionId
-		getObjectTypeIdInput.m_objectId = row.objectId
-		getObjectTypeIdSender.send(getObjectTypeIdInput)
-	}
+		if (!sharesPage.startAction()){
+			return
+		}
 
-	property var pendingOpenRow: null
-	property bool pendingOpenReadOnly: false
+		sharesPage.apiClient.fetchObjectTypeId(row.collectionId, row.objectId, sharesPage.whilePageExists(function(typeId, errorText){
+			if (typeId === ""){
+				sharesPage.errorText = errorText
+				return
+			}
+
+			NavigationController.navigate(row.collectionId + "/" + typeId + "/" + row.objectId, {"readOnly": readOnly})
+		}))
+	}
 
 	// The document gets the widest column, the menu button a fixed one, the other columns share the rest
 	function setColumnWidths(table){
@@ -898,44 +922,51 @@ Item {
 							}
 						}
 
-						GqlBasedItemSelectElementView {
-							id: groupsSelectView
+						// The choice of the groups comes from the client: the page knows no transport
+						Loader {
+							id: groupsSelectLoader
 
 							width: parent.width
 							visible: distributionDialog.mode === "Groups"
-							collectionId: "Groups"
-							label: qsTr("Groups")
-							addButtonText: qsTr("Add Group")
+							sourceComponent: sharesPage.apiClient ? sharesPage.apiClient.groupsSelectorComp : null
 
 							// The groups given to the dialog. The content may be made before the dialog gets its properties: it takes them when they come
 							function showGivenGroups(){
+								if (!groupsSelectLoader.item){
+									return
+								}
+
 								let items = []
 								for (let i = 0; distributionDialog.groupIds && i < distributionDialog.groupIds.length; i++){
 									items.push({"id": String(distributionDialog.groupIds[i]), "name": ""})
 								}
 
-								groupsSelectView.items = items
+								groupsSelectLoader.item.items = items
 							}
 
-							Component.onCompleted: {
-								groupsSelectView.showGivenGroups()
+							onLoaded: {
+								groupsSelectLoader.showGivenGroups()
 							}
 
 							Connections {
 								target: distributionDialog
 
 								function onGroupIdsChanged(){
-									groupsSelectView.showGivenGroups()
+									groupsSelectLoader.showGivenGroups()
 								}
 							}
 
-							onSelectionChanged: {
-								let ids = []
-								for (let i = 0; i < groupsSelectView.items.length; i++){
-									ids.push(groupsSelectView.items[i].id)
-								}
+							Connections {
+								target: groupsSelectLoader.item
 
-								distributionDialog.selectedGroupIds = ids
+								function onSelectionChanged(){
+									let ids = []
+									for (let i = 0; i < groupsSelectLoader.item.items.length; i++){
+										ids.push(groupsSelectLoader.item.items[i].id)
+									}
+
+									distributionDialog.selectedGroupIds = ids
+								}
 							}
 						}
 					}
@@ -1069,205 +1100,6 @@ Item {
 			index = termsExpirationModel.insertNewItem()
 			termsExpirationModel.setData("id", "90", index)
 			termsExpirationModel.setData("name", qsTr("In 90 days"), index)
-		}
-	}
-
-	Component {
-		id: getSharesInputComp
-
-		GetOrganizationDocumentSharesInput {
-		}
-	}
-
-	// One request for a portion of the shares: the answer goes to its own callback
-	Component {
-		id: shareRequestComp
-
-		GqlSdlRequestSender {
-			id: shareRequest
-
-			property var done: null
-
-			gqlCommandId: ImtbaseDocumentSharesSdlCommandIds.s_getOrganizationDocumentShares
-
-			function finish(data, errorText){
-				let callback = shareRequest.done
-				if (!callback){
-					return
-				}
-
-				shareRequest.done = null
-				shareRequest.destroy()
-				callback(data, errorText)
-			}
-
-			function onResult(data){
-				if (!data || (data.errorMessage && data.errorMessage !== "")){
-					shareRequest.finish(null, data && data.errorMessage ? String(data.errorMessage) : qsTr("Could not load the documents"))
-					return
-				}
-
-				shareRequest.finish(data, "")
-			}
-
-			function onError(message, type){
-				shareRequest.finish(null, message || qsTr("Could not load the documents"))
-			}
-
-			onFinished: {
-				if (status < 0){
-					shareRequest.finish(null, qsTr("Could not load the documents"))
-				}
-			}
-		}
-	}
-
-	UpdateDocumentSharesInput {
-		id: updateSharesInput
-	}
-
-	GqlSdlRequestSender {
-		id: updateSharesSender
-
-		gqlCommandId: ImtbaseDocumentSharesSdlCommandIds.s_updateDocumentShares
-		requestType: 1
-
-		sdlObjectComp: Component {
-			UpdateDocumentSharesPayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== ""){
-						sharesPage.errorText = m_errorMessage
-					}
-
-					sharesPage.updateModel()
-				}
-			}
-		}
-
-		function onError(message, type){
-			sharesPage.errorText = message
-		}
-	}
-
-	SetDocumentShareDistributionInput {
-		id: setDistributionInput
-	}
-
-	GqlSdlRequestSender {
-		id: setDistributionSender
-
-		gqlCommandId: ImtbaseDocumentSharesSdlCommandIds.s_setDocumentShareDistribution
-		requestType: 1
-
-		sdlObjectComp: Component {
-			SetDocumentShareDistributionPayload {
-				onFinished: {
-					sharesPage.updateModel()
-				}
-			}
-		}
-
-		function onError(message, type){
-			sharesPage.errorText = message
-		}
-	}
-
-	SetContractDocumentDistributionInput {
-		id: contractDistributionInput
-	}
-
-	GqlSdlRequestSender {
-		id: contractDistributionSender
-
-		gqlCommandId: ImtauthContractsSdlCommandIds.s_setContractDocumentDistribution
-		requestType: 1
-
-		function onResult(data){
-			if (!data || !data.success){
-				sharesPage.errorText = data && data.errorMessage ? data.errorMessage : qsTr("The decision could not be stored")
-				return
-			}
-
-			sharesPage.contractDistributionMode = sharesPage.pendingContractMode
-			sharesPage.contractGroupIds = sharesPage.pendingContractGroupIds
-			sharesPage.updateModel()
-		}
-
-		function onError(message, type){
-			sharesPage.errorText = message
-		}
-	}
-
-	GetObjectTypeIdInput {
-		id: getObjectTypeIdInput
-	}
-
-	GqlSdlRequestSender {
-		id: getObjectTypeIdSender
-
-		gqlCommandId: ImtbaseImtCollectionSdlCommandIds.s_getObjectTypeId
-
-		sdlObjectComp: Component {
-			GetObjectTypeIdPayload {
-				onFinished: {
-					let row = sharesPage.pendingOpenRow
-					if (!row || !m_typeId || String(m_typeId) === ""){
-						return
-					}
-
-					NavigationController.navigate(row.collectionId + "/" + String(m_typeId) + "/" + row.objectId, {"readOnly": sharesPage.pendingOpenReadOnly})
-				}
-			}
-		}
-
-		function onError(message, type){
-			sharesPage.errorText = message
-		}
-	}
-
-	SetDocumentSharesStatusInput {
-		id: setStatusInput
-	}
-
-	GqlSdlRequestSender {
-		id: setStatusSender
-
-		gqlCommandId: ImtbaseDocumentSharesSdlCommandIds.s_setDocumentSharesStatus
-		requestType: 1
-
-		sdlObjectComp: Component {
-			SetDocumentSharesStatusPayload {
-				onFinished: {
-					sharesPage.updateModel()
-				}
-			}
-		}
-
-		function onError(message, type){
-			sharesPage.errorText = message
-		}
-	}
-
-	RemoveOrganizationDocumentSharesInput {
-		id: removeSharesInput
-	}
-
-	GqlSdlRequestSender {
-		id: removeSharesSender
-
-		gqlCommandId: ImtbaseDocumentSharesSdlCommandIds.s_removeOrganizationDocumentShares
-		requestType: 1
-
-		sdlObjectComp: Component {
-			RemoveOrganizationDocumentSharesPayload {
-				onFinished: {
-					sharesPage.updateModel()
-				}
-			}
-		}
-
-		function onError(message, type){
-			sharesPage.errorText = message
 		}
 	}
 }

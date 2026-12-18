@@ -144,11 +144,14 @@ SimpleCollectionPage {
 	function __reloadFromStart() {
 		if (contractsPage.selectionManager)
 			contractsPage.selectionManager.clear()
-		Qt.callLater(contractsPage.refresh)
+		contractsPage.scheduleRefresh()
 	}
 
 	// The loaded rows are read again and kept until the answer, so the list keeps its place
 	function __reloadKept() {
+		// A read from the start is on its way: it brings the rows anyway
+		if (contractsPage.__refreshScheduled)
+			return
 		if (contractsPage.visible)
 			contractsProvider.reload()
 		else

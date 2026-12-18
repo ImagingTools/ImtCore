@@ -156,6 +156,7 @@ function transformFree(ast, resolve, free){
             if(free) free.add(node.name)
             let replacement = replacementNode(source)
             if(shadow && source === shadow.root) replacement.$qmlRoot = true
+            if(node.name === 'Qt') replacement.$qmlQt = true
             return replacement
         }
         if(shadow && scopedMember(node, shadow)){
@@ -168,6 +169,11 @@ function transformFree(ast, resolve, free){
             && node.expression.expression.expression instanceof U.AST_SymbolRef && node.expression.expression.expression.name === 'JQ'){
             node.expression.expression.property = 'ctxValue'
             return node
+        }
+        if(isMethodValue(node, this.parent())) return methodValue(node)
+        if(node instanceof U.AST_Call && node.expression instanceof U.AST_Dot && node.expression.property === 'callLater' && node.expression.expression.$qmlQt){
+            let call = qtCallLater(node)
+            if(call) return call
         }
         if(resolve.callingContext && node instanceof U.AST_Call && node.expression instanceof U.AST_Dot && node.expression.property === 'createComponent'){
             return new U.AST_Call({
@@ -188,6 +194,49 @@ function transformFree(ast, resolve, free){
         }
         return undefined
     })))
+}
+
+// obj.name, read and not called, of a name of a method of a type of the runtime (item.forceActiveFocus): a value bound to
+// obj, as a QObjectMethod is (JQ.methodValue checks at run time that obj[name] is such a method). Not a call, not a place
+// to write to, not the object of another member (timer.start.call)
+let methodNamesCache = null
+function methodNames(){
+    if(!methodNamesCache) methodNamesCache = require('../Runtime').methodNames()
+    return methodNamesCache
+}
+
+// a?.b.name: the chain ends at a null a and the whole of it is undefined, a call of the runtime in it would not end it
+function inOptionalChain(node){
+    for(let e = node; e instanceof U.AST_PropAccess || e instanceof U.AST_Call; e = e.expression){
+        if(e.optional) return true
+    }
+    return false
+}
+
+function isMethodValue(node, parent){
+    if(!(node instanceof U.AST_Dot) || inOptionalChain(node) || node.expression instanceof U.AST_Super || !methodNames().has(node.property)) return false
+    if(node.expression instanceof U.AST_SymbolRef && node.expression.name === 'JQ') return false
+    if(!parent) return true
+    if((parent instanceof U.AST_Call || parent instanceof U.AST_PropAccess) && parent.expression === node) return false
+    if(parent instanceof U.AST_Template && parent.tag === node) return false
+    if(parent instanceof U.AST_Assign && parent.left === node) return false
+    if(parent instanceof U.AST_Unary && (parent.operator === '++' || parent.operator === '--' || parent.operator === 'delete')) return false
+    if(parent instanceof U.AST_ForEnumeration && parent.init === node) return false
+    if(parent instanceof U.AST_DefaultValue && parent.name === node) return false
+    return !(parent instanceof U.AST_Destructured || parent instanceof U.AST_DestructuredKeyVal)
+}
+
+function methodValue(node){
+    return new U.AST_Call({ start: node.start, end: node.end, expression: replacementNode('JQ.methodValue'), args: [node.expression, new U.AST_String({ value: node.property })] })
+}
+
+// Qt.callLater(obj.name, ...) in the code of a QML document names a method of an object as Qt does (a QObjectMethod: the
+// object and the method), so JQ.qtCallLaterMember reads obj.name itself; the other forms stay calls of Qt.callLater
+function qtCallLater(node){
+    let [first, ...rest] = node.args
+    if(!(first instanceof U.AST_Dot || first instanceof U.AST_Sub) || inOptionalChain(first) || first.expression instanceof U.AST_Super) return null
+    let key = first instanceof U.AST_Dot ? new U.AST_String({ value: first.property }) : first.property
+    return new U.AST_Call({ start: node.start, end: node.end, expression: replacementNode('JQ.qtCallLaterMember'), args: [first.expression, key].concat(rest) })
 }
 
 const PRINT = { beautify: false, comments: false, ascii_only: false }

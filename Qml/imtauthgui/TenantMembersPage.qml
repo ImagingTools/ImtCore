@@ -149,197 +149,162 @@ SimpleCollectionPage {
 	}
 
 	function showMemberOrgPermissionsPopup(memberData) {
-		orgPermsPopup.currentMember = memberData
-		orgPermsPopup.__checkedCount = 0
-		permsLoading.start()
-		orgPermsPopup.open()
-		var tid = membersPage.model ? membersPage.model.m_id : ""
-		var uid = memberData ? (memberData.id || "") : ""
-		if (membersPage.apiClient && tid) {
-			membersPage.apiClient.fetchOrganizationPermissions(tid, uid)
-		}
+		ModalDialogManager.openDialog(orgPermsDialogComp, {"currentMember": memberData})
 	}
 
-	Popup {
-		id: orgPermsPopup
-		parent: ModalDialogManager.activeView
-		modal: true
-		dim: true
-		// Without a dialog view yet the popup has no parent to measure
-		width: parent ? Math.min(Style.sizeHintXXXL, Math.round(parent.width * 0.8)) : 0
-		height: parent ? Math.min(Style.sizeHintXXXL, Math.round(parent.height * 0.8)) : 0
-		x: parent ? Math.round((parent.width - width) / 2) : 0
-		y: parent ? Math.round((parent.height - height) / 2) : 0
-		padding: 0
-		closePolicy: Enums.popupCloseOnEscape | Enums.popupCloseOnPressOutside
+	// The organization permissions of a member, in a dialog of the page like its other dialogs
+	Component {
+		id: orgPermsDialogComp
 
-		property var currentMember: null
-		property int __checkedCount: 0
+		Dialog {
+			id: orgPermsDialog
 
-		background: Rectangle {
-			color: Style.baseColor
-			border.color: Style.borderColor
-			border.width: 1
-			radius: Style.radiusM
-		}
+			objectName: "MemberPermissionsDialog"
+			width: Math.min(Style.sizeHintXXXL, Math.round(ModalDialogManager.activeView.width * 0.8))
+			title: qsTr("Organization Permissions")
 
-		Item {
-			anchors.fill: parent
-			anchors.margins: 1
+			property var currentMember: null
+			property int checkedCount: 0
 
-			// ─── Header ─────────────────────────────────────────────
-			Rectangle {
-				id: permsHeader
-				anchors.top: parent.top
-				anchors.left: parent.left
-				anchors.right: parent.right
-				height: 62
-				color: Style.alternateBaseColor
-				radius: Style.radiusM
+			// The parameters of openDialog are set after the dialog is created: it reads the tree when it starts
+			onStarted: {
+				addButton(Enums.ok, qsTr("Apply"), true, false, "primary")
+				addButton(Enums.cancel, qsTr("Cancel"), true)
+				if (orgPermsDialog.contentItem)
+					orgPermsDialog.contentItem.startLoading()
+				var tid = membersPage.model ? membersPage.model.m_id : ""
+				var uid = orgPermsDialog.currentMember ? (orgPermsDialog.currentMember.id || "") : ""
+				if (membersPage.apiClient && tid)
+					membersPage.apiClient.fetchOrganizationPermissions(tid, uid)
+			}
 
-				// Square off bottom corners so the color fills edge-to-edge
-				Rectangle {
-					anchors.bottom: parent.bottom
-					anchors.left: parent.left
-					anchors.right: parent.right
-					height: Style.radiusM
-					color: parent.color
+			onFinished: {
+				if (buttonId != Enums.ok || !orgPermsDialog.contentItem)
+					return
+				var uid = orgPermsDialog.currentMember ? orgPermsDialog.currentMember.id : ""
+				membersPage.applyMemberPermissions(uid, orgPermsDialog.contentItem.checkedIds())
+			}
+
+			Connections {
+				target: membersPage.apiClient
+
+				function onOrganizationPermissionsReceived() {
+					if (!orgPermsDialog.contentItem || !orgPermsDialog.currentMember)
+						return
+					var tree = membersPage.apiClient.organizationPermissions
+					// The permissions of the member the server sent with the tree, else the ones of the row
+					var serverPerms = membersPage.apiClient.memberOrganizationPermissions
+					var current = serverPerms && serverPerms.length > 0 ? serverPerms : (orgPermsDialog.currentMember.organizationPermissions || [])
+					orgPermsDialog.contentItem.showPermissions(tree, current)
 				}
 
-				Row {
-					anchors.verticalCenter: parent.verticalCenter
-					anchors.left: parent.left
-					anchors.right: parent.right
-					anchors.leftMargin: Style.marginM
-					anchors.rightMargin: Style.marginM
-					spacing: Style.marginM
+				function onRequestFailed(message) {
+					if (orgPermsDialog.contentItem)
+						orgPermsDialog.contentItem.stopLoading()
+				}
+			}
 
-					Rectangle {
-						width: Style.iconSizeL
-						height: Style.iconSizeL
-						radius: width / 2
-						color: Style.neutralSubtleColor
-						anchors.verticalCenter: parent.verticalCenter
+			contentComp: Component {
+				Item {
+					id: permsContent
 
-						BaseText {
-							anchors.centerIn: parent
-							text: orgPermsPopup.currentMember
-								? ((orgPermsPopup.currentMember.name || orgPermsPopup.currentMember.id || "").charAt(0).toUpperCase() || "?")
-								: "?"
-							font.bold: true
-							font.pixelSize: Style.fontSizeM
-							color: Style.textColor
-						}
+					width: orgPermsDialog.width
+					height: Math.min(Style.sizeHintXXXL, Math.round(ModalDialogManager.activeView.height * 0.7))
+
+					function startLoading() {
+						permsLoading.start()
 					}
 
-					Column {
-						anchors.verticalCenter: parent.verticalCenter
-						spacing: 2
+					function stopLoading() {
+						permsLoading.stop()
+					}
 
-						BaseText {
-							text: qsTr("Organization Permissions")
-							font.pixelSize: Style.fontSizeL
-							font.bold: true
-							color: Style.textColor
+					function showPermissions(tree, current) {
+						orgPermsTable.rebuildFromFlatArray(tree)
+						orgPermsTable.applySelection(current)
+						orgPermsDialog.checkedCount = orgPermsTable.getCheckedIds().length
+						permsLoading.stop()
+					}
+
+					function checkedIds() {
+						return orgPermsTable.getCheckedIds ? orgPermsTable.getCheckedIds() : []
+					}
+
+					// The member the permissions are of
+					Row {
+						id: permsHeader
+
+						anchors.top: parent.top
+						anchors.topMargin: Style.marginM
+						anchors.left: parent.left
+						anchors.leftMargin: Style.marginL
+						spacing: Style.marginM
+
+						Rectangle {
+							width: Style.iconSizeL
+							height: Style.iconSizeL
+							radius: width / 2
+							color: Style.neutralSubtleColor
+
+							BaseText {
+								anchors.centerIn: parent
+								text: orgPermsDialog.currentMember
+									? ((orgPermsDialog.currentMember.name || orgPermsDialog.currentMember.id || "").charAt(0).toUpperCase() || "?")
+									: "?"
+								font.bold: true
+								font.pixelSize: Style.fontSizeM
+								color: Style.textColor
+							}
 						}
 
 						BaseText {
-							text: orgPermsPopup.currentMember
-								? (orgPermsPopup.currentMember.name || orgPermsPopup.currentMember.id || "")
-								: ""
-							font.pixelSize: Style.fontSizeS
+							anchors.verticalCenter: parent.verticalCenter
+							text: orgPermsDialog.currentMember ? (orgPermsDialog.currentMember.name || orgPermsDialog.currentMember.id || "") : ""
+							font.pixelSize: Style.fontSizeM
 							color: Style.inactiveTextColor
 						}
 					}
-				}
-			}
 
-			// ─── Permissions tree ────────────────────────────────────
-			// Always visible — delegates build while Loading covers the area,
-			// so when Loading stops the tree is already fully rendered.
-			PermissionsTableView {
-				id: orgPermsTable
-				anchors.top: permsHeader.bottom
-				anchors.left: parent.left
-				anchors.right: parent.right
-				anchors.bottom: permsFooter.top
-				anchors.leftMargin: Style.marginM
-				anchors.rightMargin: Style.marginM
-				showControlPanel: true
-				controlPanelTopMargin: Style.marginM
-				treeTopMargin: Style.marginS
-				treeBottomMargin: Style.marginXS
+					// Delegates build while Loading covers the area, so when it stops the tree is already drawn
+					PermissionsTableView {
+						id: orgPermsTable
 
-				onSelectionChanged: {
-					orgPermsPopup.__checkedCount = getCheckedIds().length
-				}
-			}
+						anchors.top: permsHeader.bottom
+						anchors.left: parent.left
+						anchors.right: parent.right
+						anchors.bottom: checkedText.top
+						anchors.leftMargin: Style.marginM
+						anchors.rightMargin: Style.marginM
+						showControlPanel: true
+						controlPanelTopMargin: Style.marginM
+						treeTopMargin: Style.marginS
+						treeBottomMargin: Style.marginXS
 
-			// ─── Loading overlay ─────────────────────────────────────
-			Loading {
-				id: permsLoading
-				anchors.top: permsHeader.bottom
-				anchors.left: parent.left
-				anchors.right: parent.right
-				anchors.bottom: permsFooter.top
-				visible: false
-				background.color: Style.baseColor
-			}
-
-			// ─── Footer ──────────────────────────────────────────────
-			Rectangle {
-				id: permsFooter
-				anchors.bottom: parent.bottom
-				anchors.left: parent.left
-				anchors.right: parent.right
-				height: Style.controlHeightM + 2 * Style.marginM
-				color: Style.alternateBaseColor
-				radius: Style.radiusM
-
-				// Square off top corners
-				Rectangle {
-					anchors.top: parent.top
-					anchors.left: parent.left
-					anchors.right: parent.right
-					height: Style.radiusM
-					color: parent.color
-				}
-
-				BaseText {
-					anchors.left: parent.left
-					anchors.leftMargin: Style.marginM
-					anchors.verticalCenter: parent.verticalCenter
-					text: orgPermsPopup.__checkedCount > 0
-						? qsTr("%1 permission(s) selected").arg(orgPermsPopup.__checkedCount)
-						: qsTr("No permissions selected")
-					font.pixelSize: Style.fontSizeS
-					color: Style.inactiveTextColor
-				}
-
-				Row {
-					anchors.right: parent.right
-					anchors.rightMargin: Style.marginM
-					anchors.verticalCenter: parent.verticalCenter
-					spacing: Style.marginL
-
-					Button {
-						id: cancelBtn
-						anchors.verticalCenter: parent.verticalCenter
-						text: qsTr("Cancel")
-						onClicked: orgPermsPopup.close()
+						onSelectionChanged: {
+							orgPermsDialog.checkedCount = getCheckedIds().length
+						}
 					}
 
-					Button {
-						id: applyBtnRect
-						anchors.verticalCenter: parent.verticalCenter
-						text: qsTr("Apply")
-						variant: "primary"
-						onClicked: {
-							var selected = orgPermsTable.getCheckedIds ? orgPermsTable.getCheckedIds() : []
-							var uid = orgPermsPopup.currentMember ? orgPermsPopup.currentMember.id : ""
-							membersPage.applyMemberPermissions(uid, selected)
-							orgPermsPopup.close()
-						}
+					Loading {
+						id: permsLoading
+
+						anchors.fill: orgPermsTable
+						visible: false
+						background.color: Style.baseColor
+					}
+
+					BaseText {
+						id: checkedText
+
+						anchors.left: parent.left
+						anchors.leftMargin: Style.marginL
+						anchors.bottom: parent.bottom
+						anchors.bottomMargin: Style.marginS
+						text: orgPermsDialog.checkedCount > 0
+							? qsTr("%1 permission(s) selected").arg(orgPermsDialog.checkedCount)
+							: qsTr("No permissions selected")
+						font.pixelSize: Style.fontSizeS
+						color: Style.inactiveTextColor
 					}
 				}
 			}
@@ -349,18 +314,6 @@ SimpleCollectionPage {
 	Connections {
 		target: membersPage.apiClient
 		function onOrganizationPermissionsReceived() {
-			if (orgPermsPopup.opened && orgPermsPopup.currentMember && orgPermsTable) {
-				var tree = membersPage.apiClient ? membersPage.apiClient.organizationPermissions : []
-				orgPermsTable.rebuildFromFlatArray(tree)
-				// Prefer server-fresh member permissions from response; fall back to locally cached
-				var serverPerms = membersPage.apiClient ? membersPage.apiClient.memberOrganizationPermissions : []
-				var cur = (serverPerms && serverPerms.length > 0)
-					? serverPerms
-					: (orgPermsPopup.currentMember.organizationPermissions || [])
-				orgPermsTable.applySelection(cur)
-				orgPermsPopup.__checkedCount = orgPermsTable.getCheckedIds().length
-				permsLoading.stop()
-			}
 			// The level Administrator comes with the tree
 			membersPage.__redrawRows()
 		}
@@ -373,7 +326,6 @@ SimpleCollectionPage {
 		}
 
 		function onRequestFailed(message) {
-			permsLoading.stop()
 			membersPage.__pendingPermissionsUserId = ""
 			membersPage.__pendingPermissions = []
 		}

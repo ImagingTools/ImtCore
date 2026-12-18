@@ -45,15 +45,13 @@ Dialog {
 	}
 
 	function __updateOk(content) {
-		if (!partyDialog.buttons)
-			return
 		// Every party of a contract has a role
 		var ready = partyDialog.fixedTenantId !== ""
 		if (partyDialog.byCode)
 			ready = content.code !== ""
 		else if (partyDialog.__choosesTenant)
 			ready = content.tenantId !== ""
-		partyDialog.buttons.setButtonState(Enums.ok, ready && content.roleId !== "")
+		partyDialog.setButtonEnabled(Enums.ok, ready && content.roleId !== "")
 	}
 
 	contentComp: Component {

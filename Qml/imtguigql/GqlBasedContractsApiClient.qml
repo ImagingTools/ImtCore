@@ -28,6 +28,10 @@ ContractsApiClient {
 		permissionPath: root.permissionPath
 	}
 
+	documentSharesApiClient: GqlBasedDocumentSharesApiClient {
+		permissionPath: root.permissionPath
+	}
+
 	// --- Contracts ---
 	function fetchContractPage(tenantId, request, callback) {
 		var sender = root.__createReadRequest(ImtauthContractsSdlCommandIds.s_getContracts, function(data, errorText) {
@@ -38,7 +42,7 @@ ContractsApiClient {
 			root.__send(sender, root.__getContractsInputComp, {"tenantId": tenantId, "text": request.text || "",
 						"myGroupsOnly": request.myGroupsOnly === true, "sentOnly": request.sentOnly === true,
 						"excludedContractId": request.excludedContractId || "", "counterpartyId": request.counterpartyId || "",
-						"offset": request.offset || 0, "count": request.count || 1})
+						"offset": request.offset || 0, "count": request.count >= 0 ? request.count : 1})
 	}
 
 	// A page of no contracts: the server sends the groups only
@@ -163,9 +167,13 @@ ContractsApiClient {
 						"permissionIds": templateRoleId ? [] : permissionIds, "validUntil": validUntil || "", "comment": comment || ""})
 	}
 
-	function fetchAllocationTargets(tenantId, templateRoleId, filter, offset, count) {
-		root.__send(root.__getAllocationTargetsRequest, root.__allocationTargetsInputComp,
-					{"tenantId": tenantId, "templateRoleId": templateRoleId || "", "filter": root.__targetFilter(filter), "offset": offset || 0, "count": count || 0})
+	function fetchAllocationTargets(tenantId, templateRoleId, filter, offset, count, callback) {
+		var sender = root.__createReadRequest(ImtauthContractsSdlCommandIds.s_getContractAllocationTargets, function(data, errorText) {
+			callback(data ? {"targets": data.targets || [], "totalCount": data.totalCount || 0, "notGivenCount": data.notGivenCount || 0} : null, errorText)
+		}, qsTr("Could not load the parties"))
+		if (sender)
+			root.__send(sender, root.__allocationTargetsInputComp,
+						{"tenantId": tenantId, "templateRoleId": templateRoleId || "", "filter": root.__targetFilter(filter), "offset": offset || 0, "count": count || 0})
 	}
 
 	function givePermissionsToMany(tenantId, templateRoleId, targets) {
@@ -238,10 +246,6 @@ ContractsApiClient {
 		params.InsertField("count", count || 50)
 		sender.inputParams = params
 		sender.send()
-	}
-
-	function fetchMemberContracts(tenantId) {
-		root.__send(root.__getMemberContractsRequest, root.__contractTenantInputComp, {"tenantId": tenantId})
 	}
 
 	function answerContract(tenantId, contractId, revision, isAccepted, comment) {
@@ -545,44 +549,6 @@ ContractsApiClient {
 			root.requestFailed(message)
 	}
 
-	property GqlSdlRequestSender __getAllocationTargetsRequest: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		gqlCommandId: ImtauthContractsSdlCommandIds.s_getContractAllocationTargets
-
-		function onResult(data) {
-			if (!data || (data.errorMessage && data.errorMessage !== "")) {
-				root.__readFailed(data ? data.errorMessage : qsTr("The server returned no data. Please try again."))
-				return
-			}
-			root.allocationTargets = data.targets || []
-			root.allocationTargetsTotalCount = data.totalCount || 0
-			root.allocationTargetsNotGivenCount = data.notGivenCount || 0
-			root.allocationTargetsReceived()
-		}
-
-		function onError(message, type) {
-			root.__readFailed(message)
-		}
-	}
-
-	property GqlSdlRequestSender __getMemberContractsRequest: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		gqlCommandId: ImtauthContractsSdlCommandIds.s_getMemberContracts
-
-		function onResult(data) {
-			if (!data || (data.errorMessage && data.errorMessage !== "")) {
-				root.__readFailed(data ? data.errorMessage : qsTr("The server returned no data. Please try again."))
-				return
-			}
-			root.memberContracts = data.contracts || []
-			root.memberContractsReceived()
-		}
-
-		function onError(message, type) {
-			root.__readFailed(message)
-		}
-	}
-
 	property GqlSdlRequestSender __getRolesRequest: GqlSdlRequestSender {
 		permissionPath: root.permissionPath
 		gqlCommandId: ImtauthContractCatalogsSdlCommandIds.s_getPartyRoles
@@ -676,7 +642,6 @@ ContractsApiClient {
 	}
 
 	// --- Inputs ---
-	property Component __contractTenantInputComp: Component { ContractTenantInput {} }
 	property Component __getContractsInputComp: Component { GetContractsInput {} }
 	property Component __getCandidatesInputComp: Component { GetContractPartyCandidatesInput {} }
 	property Component __getCounterpartiesInputComp: Component { GetCounterpartiesInput {} }

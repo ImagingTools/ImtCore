@@ -83,6 +83,23 @@ TestCase {
 		], totalCount: 3, incomingRequestCount: 1}, "")
 	}
 
+	// The editor asks the shown page to update right after it is made: the list is read once, not twice with the first answer dropped
+	function test_creationReadsOnce() {
+		const client = createTemporaryObject(clientComp, testCase)
+		const state = createTemporaryObject(stateComp, testCase)
+		const page = createTemporaryObject(pageComp, testCase.parent, {apiClient: client, stateManager: state, model: {m_id: "org"}})
+		verify(page !== null)
+		page.updateGui()
+		tryVerify(function() { return client.reads.length > 0 }, 1000)
+		wait(200)
+		compare(client.reads.length, 1)
+		compare(client.reads[0].tenant, "org")
+
+		// The one answer is taken
+		client.reads[0].respond({entries: partners("a", 3), totalCount: 3, incomingRequestCount: 0}, "")
+		tryCompare(page.effectiveModel, "length", 3, 1000)
+	}
+
 	// A portion in the order of the server: the answers wanted from this organization first, then the requests sent, then the partners
 	function test_rowsInTheOrderOfTheServer() {
 		const ctx = build()

@@ -91,6 +91,7 @@
 	<file alias="imtauthgui/ContractView.qml">ContractView.qml</file>
 	<file alias="imtauthgui/ContractStateBar.qml">ContractStateBar.qml</file>
 	<file alias="imtauthgui/ContractsApiClient.qml">ContractsApiClient.qml</file>
+	<file alias="imtauthgui/DocumentSharesApiClient.qml">DocumentSharesApiClient.qml</file>
 	<file alias="imtauthgui/UserConnectionsApiClient.qml">UserConnectionsApiClient.qml</file>
 	<file alias="imtauthgui/ContractProposalsApiClient.qml">ContractProposalsApiClient.qml</file>
 	<file alias="imtauthgui/ContractTexts.qml">ContractTexts.qml</file>

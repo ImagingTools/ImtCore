@@ -1,6 +1,7 @@
 import QtQuick 2.12
 import QtTest 1.12
 import Acf 1.0
+import imtcontrols 1.0
 import imtauthgui 1.0
 
 TestCase {
@@ -63,7 +64,12 @@ TestCase {
 					callback({"rows": rows.slice(request.offset, request.offset + request.count), "totalCount": rows.length}, "")
 				})
 			}
-			function fetchOrganizationPermissions(tenantId, userId){}
+			property var organizationPermissions: []
+			property var memberOrganizationPermissions: []
+			property var permissionReads: []
+			function fetchOrganizationPermissions(tenantId, userId){
+				permissionReads.push(tenantId + "/" + userId)
+			}
 			function setMemberOrganizationPermissionsByUser(tenantId, userId, permissions){
 				sent.push({"tenantId": tenantId, "userId": userId, "permissions": permissions})
 			}
@@ -224,5 +230,52 @@ TestCase {
 		tryVerify(function(){ return page.__findItemById("plain") !== null }, 3000)
 
 		compare(page.__memberMenuItems("plain"), ["managePermissions"])
+	}
+
+	Component {
+		id: dialogViewComp
+
+		DialogManagerView {
+			width: 1000
+			height: 800
+		}
+	}
+
+	function findByName(item, name){
+		if (item.objectName === name)
+			return item
+		for (let i = 0; i < item.children.length; ++i){
+			let found = findByName(item.children[i], name)
+			if (found)
+				return found
+		}
+		return null
+	}
+
+	// The permissions of a member are chosen in a dialog of the page: the tree is read for the member, the ticked ones are sent
+	function test_thePermissionsOfAMemberAreChosenInADialog(){
+		let context = createPage({})
+		let dialogView = createTemporaryObject(dialogViewComp, testCase.parent)
+		context.page.showMemberOrgPermissionsPopup({"id": "special", "name": "Special", "organizationPermissions": [administratorPermissions[0]]})
+
+		let dialog = null
+		tryVerify(function(){
+			dialog = findByName(dialogView, "MemberPermissionsDialog")
+			return dialog !== null && dialog.contentItem !== null
+		}, 3000, "The dialog opens with its body")
+		let reads = context.apiClient.permissionReads
+		compare(reads[reads.length - 1], "tenant/special", "The tree is read for the member")
+
+		context.apiClient.organizationPermissions = [{groupId: "Members", groupName: "Members", entries: [
+			{permissionId: administratorPermissions[0], displayName: "View members"},
+			{permissionId: administratorPermissions[1], displayName: "Invite members"}]}]
+		context.apiClient.organizationPermissionsReceived()
+		tryCompare(dialog, "checkedCount", 1, 3000)
+
+		dialog.finished(Enums.ok)
+		let change = context.apiClient.sent[context.apiClient.sent.length - 1]
+		compare(change.userId, "special")
+		compare(change.permissions, [administratorPermissions[0]])
+		tryVerify(function(){ return findByName(dialogView, "MemberPermissionsDialog") === null }, 3000, "Apply closes the dialog")
 	}
 }

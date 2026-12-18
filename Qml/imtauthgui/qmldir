@@ -89,6 +89,7 @@ TenantDocumentSharesPage 1.0 TenantDocumentSharesPage.qml
 ContractView 1.0 ContractView.qml
 ContractStateBar 1.0 ContractStateBar.qml
 ContractsApiClient 1.0 ContractsApiClient.qml
+DocumentSharesApiClient 1.0 DocumentSharesApiClient.qml
 UserConnectionsApiClient 1.0 UserConnectionsApiClient.qml
 ContractProposalsApiClient 1.0 ContractProposalsApiClient.qml
 singleton ContractTexts 1.0 ContractTexts.qml

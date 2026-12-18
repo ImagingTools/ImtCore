@@ -78,7 +78,9 @@ function load(application, options = {}){
     let [contextSetTimeout, contextClearTimeout] = timer(setTimeout, clearTimeout)
     let [contextSetInterval, contextClearInterval] = timer(setInterval, clearInterval)
     let context = { console: options.console || quietConsole(), setTimeout: contextSetTimeout, clearTimeout: contextClearTimeout,
-        setInterval: contextSetInterval, clearInterval: contextClearInterval, queueMicrotask, performance }
+        setInterval: contextSetInterval, clearInterval: contextClearInterval, queueMicrotask, performance,
+        // a task of its own, as the page has it (the runtime posts the calls of Qt.callLater with it)
+        MessageChannel }
     context.window = context
     // manual frames: requestAnimationFrame queues, frame() runs the queue with the clock 16 ms later
     let frames = [], time = 0

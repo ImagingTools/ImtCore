@@ -34,7 +34,8 @@ Rectangle {
 		profileApiClient: authPageContainer.profileApiClient;
 	}
 
-	property string appName: context ? context.appName : ""
+	// The application gives the context property "context"; without it (a test, another host) there is no name
+	property string appName: typeof context !== "undefined" && context ? context.appName : ""
 	
 	property bool isAuthenticating: false;
 

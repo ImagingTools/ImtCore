@@ -47,7 +47,7 @@ FilterableSelectDataProvider {
 			}
 
 			// The answer of an outdated request is dropped by onRequestSuccess, its counts here
-			if (requestId !== root.__internal.requestId)
+			if (!root.isCurrentRequest(requestId))
 				return
 
 			var rows = []

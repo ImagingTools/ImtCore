@@ -65,7 +65,7 @@ FilterableSelectDataProvider {
 			}
 
 			// The answer of an outdated request is dropped by onRequestSuccess, its count here
-			if (requestId !== root.__internal.requestId)
+			if (!root.isCurrentRequest(requestId))
 				return
 
 			root.__totalCount = data.totalCount
@@ -98,7 +98,7 @@ FilterableSelectDataProvider {
 
 	// Another organization: the list that was read is read again for it
 	onTenantIdChanged: {
-		if (root.__internal.requestId > 0)
-			root.fetch(root.__internal.currentFilter)
+		if (root.hasRequested)
+			root.fetch(root.currentFilter)
 	}
 }

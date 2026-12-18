@@ -33,6 +33,7 @@ GqlBasedServerSettingsController 1.0 GqlBasedServerSettingsController.qml
 ServerInstanceCollectionView 1.0 ServerInstanceCollectionView.qml
 GqlBasedMfaApiClient 1.0 GqlBasedMfaApiClient.qml
 GqlBasedContractsApiClient 1.0 GqlBasedContractsApiClient.qml
+GqlBasedDocumentSharesApiClient 1.0 GqlBasedDocumentSharesApiClient.qml
 GqlBasedUserConnectionsApiClient 1.0 GqlBasedUserConnectionsApiClient.qml
 GqlBasedContractProposalsApiClient 1.0 GqlBasedContractProposalsApiClient.qml
 GqlBasedDirectoryDataProvider 1.0 GqlBasedDirectoryDataProvider.qml

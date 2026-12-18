@@ -54,6 +54,18 @@ GqlRequest {
 	// Unique ID of the last sent request (X-Request-ID header), e.g. a DocumentChanged notification names the request that made the change
 	property string requestId: ""
 
+	// The ID of the request whose answer onResult() or onError() handles now: one sender may have several requests on their way,
+	// and they may answer in another order. The answer of the last request has responseRequestId === requestId
+	property string responseRequestId: ""
+
+	// Drops the answers of the requests sent before the last one: for a search, where only the last text counts
+	property bool dropOutdatedResponses: false
+
+	// True while the answer handled now is of the last request sent
+	function isLatestResponse(){
+		return root.responseRequestId === root.requestId
+	}
+
 	// Emitted once per request: -1 - error, 1 - success response. A request refused as Unauthorized
 	// ends when the authorization decides: sent again with a new token, or onAuthorizationLost()
 	signal finished(int status);
@@ -214,6 +226,16 @@ GqlRequest {
 	}
 
 	onStateChanged: {
+		if (state === "Loading"){
+			return
+		}
+
+		// A client that does not name the answered request (replyRequestId) answers the last one
+		root.responseRequestId = root.replyRequestId ? root.replyRequestId : root.requestId
+		if (root.dropOutdatedResponses && (state === "Ready" || state === "Error") && !root.isLatestResponse()){
+			return
+		}
+
 		if (state === "Error"){
 			// Transport-level failure (server unreachable, 5xx, empty body). Passing
 			// no type deliberately opens no modal: this state is now reached by every

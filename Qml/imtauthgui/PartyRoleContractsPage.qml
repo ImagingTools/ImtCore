@@ -36,12 +36,8 @@ Item {
 	property bool __isGiving: false
 	property bool __isLoading: false
 	property bool __isLoadingMore: false
-	// The offset of the portion asked for: 0 starts the list again
-	property int __requestOffset: 0
-	// One reading at a time: the answers carry no request, a later one could be taken for another
-	property bool __isRequestRunning: false
-	// The filter changed while a reading ran: its answer is dropped and the list read again
-	property bool __isRefreshPending: false
+	// The number of the last reading: the answer of an earlier one is dropped
+	property int __requestNumber: 0
 	property int __totalCount: 0
 	property int __notGivenCount: 0
 	// The parties loaded so far
@@ -80,36 +76,40 @@ Item {
 	}
 
 	function __fetch(offset) {
-		contractsPage.__requestOffset = offset
-		contractsPage.__isRequestRunning = true
+		contractsPage.__requestNumber++
+		var number = contractsPage.__requestNumber
 		contractsPage.__client.fetchAllocationTargets(contractsPage.roleView.tenantId, contractsPage.__roleId, contractsPage.__filter(),
-													  offset, contractsPage.__portionSize)
+													  offset, contractsPage.__portionSize, function(data, errorText) {
+														  if (!contractsPage || number !== contractsPage.__requestNumber)
+															  return
+														  contractsPage.__takeTargets(offset, data, errorText)
+													  })
 	}
 
-	// Another filter starts the list again
+	function __takeTargets(offset, data, errorText) {
+		contractsPage.__isLoading = false
+		contractsPage.__isLoadingMore = false
+		if (!data) {
+			PopupManager.addErrorMessage(errorText, true)
+			return
+		}
+		contractsPage.__targets = offset === 0 ? data.targets : contractsPage.__targets.concat(data.targets)
+		contractsPage.__totalCount = data.totalCount
+		contractsPage.__notGivenCount = data.notGivenCount
+		contractsPage.__fillRows()
+	}
+
+	// Another filter starts the list again: the answer of a reading still running is dropped
 	function refresh() {
 		if (!contractsPage.__client || contractsPage.__roleId === "")
 			return
 		contractsPage.__isLoading = true
 		contractsPage.__isLoadingMore = false
-		if (contractsPage.__isRequestRunning) {
-			contractsPage.__isRefreshPending = true
-			return
-		}
 		contractsPage.__fetch(0)
-	}
-
-	// The answer of a reading started before the filter changed is not taken: the list is read again
-	function __takeRefreshPending() {
-		if (!contractsPage.__isRefreshPending)
-			return false
-		contractsPage.__isRefreshPending = false
-		contractsPage.__fetch(0)
-		return true
 	}
 
 	function __loadMore() {
-		if (contractsPage.__isRequestRunning || contractsPage.__isLoading || contractsPage.__isLoadingMore
+		if (contractsPage.__isLoading || contractsPage.__isLoadingMore
 				|| contractsPage.__targets.length >= contractsPage.__totalCount)
 			return
 		contractsPage.__isLoadingMore = true
@@ -192,19 +192,6 @@ Item {
 	Connections {
 		target: contractsPage.__client
 
-		function onAllocationTargetsReceived() {
-			contractsPage.__isRequestRunning = false
-			if (contractsPage.__takeRefreshPending())
-				return
-			var received = contractsPage.__client.allocationTargets || []
-			contractsPage.__targets = contractsPage.__requestOffset === 0 ? received : contractsPage.__targets.concat(received)
-			contractsPage.__isLoading = false
-			contractsPage.__isLoadingMore = false
-			contractsPage.__totalCount = contractsPage.__client.allocationTargetsTotalCount
-			contractsPage.__notGivenCount = contractsPage.__client.allocationTargetsNotGivenCount
-			contractsPage.__fillRows()
-		}
-
 		function onPermissionsGivenToMany(results) {
 			if (!contractsPage.__isGiving)
 				return
@@ -227,15 +214,6 @@ Item {
 			contractsPage.__checked = {}
 			contractsPage.__checkedCount = 0
 			contractsPage.refresh()
-		}
-
-		// A failed reading of the list ends its loading; the client shows the error
-		function onRequestFailed(message) {
-			contractsPage.__isRequestRunning = false
-			if (contractsPage.__takeRefreshPending())
-				return
-			contractsPage.__isLoading = false
-			contractsPage.__isLoadingMore = false
 		}
 
 		function onCommandFailed(command, errorMessage) {

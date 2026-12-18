@@ -105,11 +105,14 @@ SimpleCollectionPage {
 	function __reloadFromStart() {
 		if (counterpartiesPage.selectionManager)
 			counterpartiesPage.selectionManager.clear()
-		Qt.callLater(counterpartiesPage.refresh)
+		counterpartiesPage.scheduleRefresh()
 	}
 
 	// The loaded rows are read again and kept until the answer, so the list keeps its place
 	function __reloadKept() {
+		// A read from the start is on its way: it brings the rows anyway
+		if (counterpartiesPage.__refreshScheduled)
+			return
 		if (counterpartiesPage.visible)
 			counterpartiesProvider.reload()
 		else

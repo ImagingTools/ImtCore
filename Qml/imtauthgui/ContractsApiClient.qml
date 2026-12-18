@@ -25,19 +25,7 @@ QtObject {
 	// A contract changed; the user who changed it, empty when unknown
 	signal contractNotified(string contractId, string tenantId, string sourceUserId, string sourceUserName)
 
-	// --- The users of the groups of an internal contract ---
-	// The internal contracts binding the groups of the user, as list items with memberState
-	property var memberContracts: []
-
-	signal memberContractsReceived()
-
 	// --- The permissions given to many parties ---
-	property var allocationTargets: []
-	// The parties that match the filter, and the ones of them without the template
-	property int allocationTargetsTotalCount: 0
-	property int allocationTargetsNotGivenCount: 0
-
-	signal allocationTargetsReceived()
 	signal permissionsGivenToMany(var results)
 
 	// --- Catalogs ---
@@ -70,6 +58,8 @@ QtObject {
 	// The search of the directory, a data provider of a SimpleCollectionPage (FilterableSelectDataProvider):
 	// an item has id, title, industry, country, offeredRoles, description, website, acceptsInvitationsFromUnknown
 	property QtObject directoryDataProvider: null
+	// The documents shared under the contracts (DocumentSharesApiClient)
+	property QtObject documentSharesApiClient: null
 
 	// --- Generic error ---
 	signal requestFailed(string message)
@@ -122,10 +112,14 @@ QtObject {
 	function givePermissions(tenantId, contractId, granteeTenantId, permissionIds, validUntil, comment, templateRoleId) {}
 	function withdrawPermissions(tenantId, contractId, allocationId) {}
 
-	// The parties of the contracts the organization may give permissions to now, a page of them, the receivers of the template marked:
-	// allocationTargets has contractId, number, name, state, granteeTenantId, granteeName, granteeRoleId, granteeRoleName, isGiven.
-	// The parties in the role of the template only. The filter has text and onlyNotGiven; a count of 0 reads all of them
-	function fetchAllocationTargets(tenantId, templateRoleId, filter, offset, count) {}
+	// The parties of the contracts the organization may give permissions to now, a page of them, the receivers of the template marked.
+	// The parties in the role of the template only. The filter has text and onlyNotGiven; a count of 0 reads all of them.
+	// The callback gets ({targets, totalCount, notGivenCount}, "") or (null, errorText): totalCount counts the parties that match
+	// the filter, notGivenCount the ones of them without the template; a target has contractId, number, name, state,
+	// granteeTenantId, granteeName, granteeRoleId, granteeRoleName, isGiven
+	function fetchAllocationTargets(tenantId, templateRoleId, filter, offset, count, callback) {
+		callback(null, qsTr("Could not load the parties"))
+	}
 	// The template of a role to many parties at once; the targets are [{contractId, granteeTenantId}].
 	// Answered by permissionsGivenToMany with a result for each target: contractId, granteeTenantId, status (Done, Unchanged, Failed), errorMessage
 	function givePermissionsToMany(tenantId, templateRoleId, targets) {}
@@ -145,7 +139,6 @@ QtObject {
 
 	// --- The users of the groups of an internal contract ---
 	function fetchContractMembers(tenantId, contractId, offset, count, callback) { callback(null, qsTr("Could not load contract members")) }
-	function fetchMemberContracts(tenantId) {}
 	// The user answers for itself; a refusal gives its reason. Answered by commandSucceeded("AnswerContract", ...)
 	function answerContract(tenantId, contractId, revision, isAccepted, comment) {}
 

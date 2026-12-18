@@ -171,7 +171,9 @@ TestCase {
 	Component {
 		id: dialogViewComp
 
+		// Above the page, as in the application: the page is made after it and shows its rows under the popup
 		DialogManagerView {
+			z: 1
 			width: 800
 			height: 600
 		}

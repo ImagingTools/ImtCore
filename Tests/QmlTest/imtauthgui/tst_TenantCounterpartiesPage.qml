@@ -61,6 +61,23 @@ TestCase {
 		return result
 	}
 
+	// The editor asks the shown page to update right after it is made: the list is read once
+	function test_creationReadsOnce() {
+		const client = createTemporaryObject(clientComp, testCase)
+		const state = createTemporaryObject(stateComp, testCase)
+		const page = createTemporaryObject(pageComp, testCase.parent, {
+			contractsApiClient: client, stateManager: state, model: {m_id: "org"}
+		})
+		verify(page !== null)
+		page.updateGui()
+		tryVerify(function() { return client.reads.length > 0 }, 1000)
+		wait(200)
+		compare(client.reads.length, 1)
+
+		client.reads[0].respond({counterparties: counterparties("c", 2), totalCount: 2}, "")
+		tryCompare(page.effectiveModel, "length", 2, 1000)
+	}
+
 	// A portion in the order of the server, with what binds each counterparty
 	function test_rowsTellWhatBindsTheCounterparty() {
 		const ctx = build()
