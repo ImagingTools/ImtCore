@@ -504,7 +504,9 @@ const TIMER_BUDGET = 8
 let dueTimers = new Set()
 
 function timerScheduled(timer, interval){
-    timer.$due = now() + interval
+    // Zero timers are posted events. A frame can process their passes before polish,
+    // but must not take them out of order or dispatch them inside a synchronous update.
+    timer.$due = interval === 0 ? null : now() + interval
     dueTimers.delete(timer)
     dueTimers.add(timer)
 }
@@ -513,20 +515,23 @@ function timerDone(timer){
     dueTimers.delete(timer)
 }
 
-function runDueTimers(){
+function runDueTimers(canDispatch){
     let start = now()
-    while(dueTimers.size){
+    while(dueTimers.size && !stopped){
         let time = now()
         let due = []
+        let posted = false
         for(let timer of dueTimers){
-            if(timer.$due <= time) due.push(timer)
+            if(timer.$due === null) posted = true
+            else if(timer.$due <= time) due.push(timer)
         }
-        if(!due.length) return
+        if(posted && canDispatch) sendPostedEvents()
+        else if(!due.length) return
         // one pass of the event loop: the timers in the order they expire, the same expiry in the order they
         // started (stable sort)
         due.sort((a, b) => a.$due - b.$due)
         for(let timer of due){
-            if(dueTimers.has(timer) && timer.$due <= time) timer.$fireNow()
+            if(dueTimers.has(timer) && timer.$due !== null && timer.$due <= time) timer.$fireNow()
         }
         if(now() - start >= TIMER_BUDGET) return
     }
@@ -543,8 +548,9 @@ function runFrame(){
         polish = polishNextFrame.concat(polish)
         polishNextFrame = []
     }
+    let canDispatch = !inUpdate()
     batch(() => {
-        runDueTimers()
+        runDueTimers(canDispatch)
         let items = frameItems
         frameItems = []
         for(let item of items){

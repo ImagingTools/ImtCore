@@ -480,6 +480,7 @@ const JQ = {
     batch: engine.batch,
     stats: engine.stats,
     Qt,
+    Promise: require('./Core/QmlPromise').QmlPromise,
     // Qt.callLater(obj.name, ...) in the code of a QML document (codegen)
     qtCallLaterMember: (obj, key, ...args) => callLaterMember(obj, key, args),
     // obj.name of a method of a type, read as a value in the code of a QML document (codegen): bound to obj

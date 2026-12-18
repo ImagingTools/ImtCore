@@ -65,8 +65,9 @@ Item {
     property var timers: [timer, otherTimer]
     Timer { id: zero; interval: 0; onTriggered: root.log.push("timer") }
     function postpone(){ zero.interval = 100000; zero.restart(); root.log.push("restarted") }
-    function restartBeforeTimer(){ zero.start(); Qt.callLater(root.postpone) }
-    function askBeforeTimer(){ zero.start(); Qt.callLater(note, "call") }
+    function restartBeforeTimer(){ Qt.callLater(root.postpone); zero.start() }
+    function askBeforeTimer(){ Qt.callLater(note, "call"); zero.start() }
+    function askAfterTimer(){ zero.start(); Qt.callLater(note, "call") }
 
     Component { id: noteComp; Item { Component.onDestruction: root.count++; function note(what){ root.log.push("item " + what) } } }
     function makeItem(){ return noteComp.createObject(root) }
@@ -264,7 +265,15 @@ for(let [name, core] of [['Runtime', sourcesCore], ['dist/core.js', CORE]]){
         dispose()
     })
 
-    test(name + ': the calls posted before a timer pass run before the timer', async () => {
+    test(name + ': a zero timer posted before a delayed call runs first', async () => {
+        let { JQ, root, dispose } = app(core)
+        JQ.batch(() => root.askAfterTimer())
+        await settle(JQ)
+        assert.deepEqual([...root.log], ['timer', 'call'])
+        dispose()
+    })
+
+    test(name + ': a delayed call posted before a zero timer runs first', async () => {
         let { JQ, root, dispose } = app(core)
         JQ.batch(() => root.askBeforeTimer())
         await until(() => root.log.length >= 2)
