@@ -5,7 +5,10 @@ const { post } = require('./GqlSession')
 class GqlRequest extends QtObject {
     setGqlQuery(query, headers){
         this.state = 'Loading'
+        let requestId = headers && headers['X-Request-ID'] ? String(headers['X-Request-ID']) : ''
         return post(this, query, headers, (status, text) => {
+            // Known before the state changes, like CGqlRequest::replyFinished: several requests may be on their way at once
+            this.replyRequestId = requestId
             if(status === 401) this.state = 'Unauthorized'
             else if(status === 403) this.state = 'Forbidden'
             else if(status === 200){
@@ -30,6 +33,7 @@ defineType(GqlRequest, {
     props: {
         state: 'string',
         json: 'string',
+        replyRequestId: 'string',
     },
 })
 

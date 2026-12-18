@@ -18,6 +18,7 @@ const DESTROYED = 1
 const BLOCKED = 2
 const COMPLETED = 4
 const DELETING = 8         // in a tree being destroyed (QQmlData::isQueuedForDeletion): no bindings, no guard notifications
+const DELETE_LATER = 16    // its delete is posted (QObjectPrivate::deleteLaterCalled)
 
 // binding flags
 const EVALUATING = 1
@@ -354,11 +355,12 @@ function reportError(error, where){
 let depth = 0
 let dirty = []
 let callLater = []
-let deleteLater = []
 let polish = []
 
 function beginUpdate(){
     depth++
+    // the first update of a pass of the event loop: the events posted before it come first
+    if(depth === 1 && postedEvents.length && !stopped) sendPostedEvents()
 }
 
 function inUpdate(){
@@ -369,10 +371,9 @@ function endUpdate(){
     if(--depth > 0) return
     depth++
     try {
-        // Order: deferred calls, DOM writes, deferred deletes. Polish runs with the next frame, and while one is
-        // pending the DOM waits for it: a frame is rendered after its items are polished (QQuickWindow::polishItems).
-        // What a pass queues (a call or a delete from Component.onDestruction, an item changed by a delete) runs in
-        // another pass: the event loop would take it at once, nothing else may come to run it
+        // Order: deferred calls, DOM writes. Polish runs with the next frame, and while one is pending the DOM waits
+        // for it: a frame is rendered after its items are polished (QQuickWindow::polishItems). A delete is a posted
+        // event (QObject::deleteLater), see sendPostedEvents
         do {
             while(callLater.length){
                 let calls = callLater
@@ -389,12 +390,7 @@ function endUpdate(){
                 }
                 if(sceneChanged) sceneChanged()
             }
-            if(deleteLater.length){
-                let objects = deleteLater
-                deleteLater = []
-                for(let obj of objects) obj.$destroyNow()
-            }
-        } while(callLater.length || deleteLater.length || (dirty.length && !polish.length))
+        } while(callLater.length || (dirty.length && !polish.length))
     } finally {
         depth--
     }
@@ -589,9 +585,163 @@ function queueCall(fn){
     if(depth === 0) batch(() => {})
 }
 
+// ---- posted events (QCoreApplication::postEvent) -----------------------------------------------------------------------
+// The event loop takes the events posted before a pass in their order, never one posted in the pass itself
+// (QCoreApplicationPrivate::sendPostedEvents stops at insertionOffset). A pass is a task of the browser (an event, a timer,
+// a frame, a network answer); its first update sends the events of the tasks before it, as sendPostedEvents comes before
+// the input, the timers and the frame of a pass. Two kinds are posted:
+// - a delete (QObject::deleteLater, QML destroy()): once per object (deleteLaterCalled); the object lives until then;
+// - an event of the runtime (postFunction), such as the end of an asynchronous load of a component;
+// - the call of the delayed calls (QQmlDelayedCallQueue::ticked), posted when the first call is asked for and none is
+//   outstanding: it runs every call asked for until then, the ones asked for after it was posted too.
+
+let task = 0
+let inTask = false
+const microtask = typeof queueMicrotask === 'function' ? queueMicrotask : (fn) => Promise.resolve().then(fn)
+
+function endTask(){
+    inTask = false
+}
+
+// the number of the task running now
+function currentTask(){
+    if(!inTask){
+        inTask = true
+        task++
+        microtask(endTask)
+    }
+    return task
+}
+
+// a task of its own: a message of a channel, which the browser does not throttle like a nested setTimeout
+let postTask = null
+function makePostTask(){
+    if(typeof MessageChannel === 'function'){
+        let channel = new MessageChannel()
+        let pending = []
+        channel.port1.onmessage = () => {
+            let fns = pending
+            pending = []
+            for(let fn of fns) fn()
+        }
+        // node: the port does not keep the process alive
+        if(typeof channel.port1.unref === 'function') channel.port1.unref()
+        return (fn) => {
+            pending.push(fn)
+            channel.port2.postMessage(0)
+        }
+    }
+    return (fn) => setTimeout(fn, 0)
+}
+
+let postedEvents = []
+let postedScheduled = false
+
+function postEvent(event){
+    event.task = currentTask()
+    postedEvents.push(event)
+    schedulePosted()
+}
+
+// QObject::deleteLater: the object is deleted by the event loop, once
 function queueDelete(obj){
-    deleteLater.push(obj)
-    if(depth === 0) batch(() => {})
+    if(obj.$f & (DELETE_LATER | DESTROYED)) return
+    obj.$f |= DELETE_LATER
+    postEvent({ obj, fn: null, task: 0 })
+}
+
+// an event posted by the runtime: fn runs in a later pass, in the order of the posted events
+function postFunction(fn){
+    postEvent({ obj: null, fn, task: 0 })
+}
+
+// QQmlDelayedCallQueue::m_delayedFunctionCalls; entry: { fn, thisObject, args, guard, guarded }, fn and thisObject name
+// the call (a function, or a method of an object)
+let delayedCalls = []
+let callbackOutstanding = false
+
+// QQmlDelayedCallQueue::addUniquelyAndExecuteLater: a call asked for again before it ran moves to the end of the queue and
+// takes the arguments of the last request; the guard is taken when the entry has none (m_objectGuard.isNull())
+function postCall(fn, thisObject, args, guard){
+    let index = delayedCalls.findIndex(call => call.fn === fn && call.thisObject === thisObject)
+    let call
+    if(index >= 0){
+        call = delayedCalls[index]
+        delayedCalls.splice(index, 1)
+    } else {
+        call = { fn, thisObject, args, guard: null, guarded: false }
+    }
+    delayedCalls.push(call)
+    if(!call.guard || call.guard.$f & DESTROYED){
+        if(guard){
+            call.guard = guard
+            call.guarded = true
+        }
+    }
+    call.args = args
+    if(!callbackOutstanding){
+        callbackOutstanding = true
+        postEvent({ obj: null, fn: null, task: 0 })
+    }
+}
+
+// QQmlDelayedCallQueue::ticked: the calls asked for so far; what they ask for is posted again
+function ticked(){
+    callbackOutstanding = false
+    let calls = delayedCalls
+    delayedCalls = []
+    for(let call of calls){
+        // DelayedFunctionCall::execute: a call guarded by a deleted object is dropped
+        if(call.guarded && (!call.guard || call.guard.$f & DESTROYED)) continue
+        try {
+            call.fn.apply(call.thisObject, call.args)
+        } catch(error) {
+            reportError(error, 'Qt.callLater')
+        }
+    }
+}
+
+function schedulePosted(){
+    if(postedScheduled) return
+    postedScheduled = true
+    if(!postTask) postTask = makePostTask()
+    postTask(runPostedTask)
+}
+
+function runPostedTask(){
+    postedScheduled = false
+    if(stopped) return
+    batch(() => {})
+    if(postedEvents.length) schedulePosted()
+}
+
+// the events posted by the tasks before this one, in their order; what they post comes in the next pass. all: the
+// events posted so far, this task's too, asked for explicitly (QCoreApplication::sendPostedEvents(nullptr,
+// QEvent::DeferredDelete) of a test or a benchmark, which has no event loop between its steps)
+function sendPostedEvents(all = false){
+    let now = currentTask()
+    let count = 0
+    while(count < postedEvents.length && (all || postedEvents[count].task < now)) count++
+    if(!count) return
+    let events = postedEvents.splice(0, count)
+    // Qt.quit() in an event ends the event loop after this pass: the other events of the pass still come
+    for(let event of events){
+        if(event.fn){
+            try {
+                event.fn()
+            } catch(error) {
+                reportError(error, 'posted event')
+            }
+        } else if(!event.obj) ticked()
+        else if(!(event.obj.$f & DESTROYED)) event.obj.$destroyNow()
+    }
+    if(postedEvents.length) schedulePosted()
+}
+
+// the posted events, in the passes of the event loop that would follow, until none is left (at most rounds passes):
+// for a test or a benchmark, which has no event loop between its steps
+function sendPostedEventsNow(rounds = 100){
+    for(let i = 0; i < rounds && postedEvents.length; i++) batch(() => sendPostedEvents(true))
 }
 
 // ---- emission ----------------------------------------------------------------
@@ -1072,7 +1222,7 @@ function inspect(root){
             tree.maxDependencies = Math.max(tree.maxDependencies, count)
         }
     }
-    const queues = { calls: callLater.length, deletes: deleteLater.length, dirty: dirty.length,
+    const queues = { calls: callLater.length, deletes: postedEvents.filter(event => event.obj).length, dirty: dirty.length,
         polish: polish.length + polishNextFrame.length, frames: frameItems.length, timers: dueTimers.size }
     return { tree, queues, stats: { ...stats } }
 }
@@ -1085,7 +1235,8 @@ module.exports = {
     Link, Binding, stats, inspect,
     connect, disconnect, connectHandler, subscribe, unsubscribe, hasSubscribers, dropSubscribers, dropConnections,
     emit, emitArgs, track, readNestedAlias, evaluate, runBinding, disposeBinding, isUpdating, flushPending,
-    beginUpdate, endUpdate, batch, inUpdate, markDirty, onSceneChanged, queuePolish, queueCall, queueDelete, queueFrame, flushFrame, stop, isStopped,
+    beginUpdate, endUpdate, batch, inUpdate, markDirty, onSceneChanged, queuePolish, queueCall, queueDelete, postFunction, sendPostedEvents: sendPostedEventsNow, queueFrame, flushFrame, stop, isStopped,
+    postCall,
     timerScheduled, timerDone,
     beginCreate, endCreate, creatingRoot, scheduleComponentComplete, scheduleFinalize, scheduleBinding, scheduleCompleted,
     reportError,

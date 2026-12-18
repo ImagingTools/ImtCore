@@ -49,6 +49,33 @@ function cases(name, runtime){
             }
         })
     }
+
+    test(name + ': a GqlRequest names the request each reply answers, when the replies come in another order', () => {
+        let requests = withRequests()
+        try {
+            let sender
+            engine.batch(() => { sender = new types.GqlRequest(null) })
+            let seen = []
+            sender.stateChanged.connect(() => {
+                if(sender.state === 'Ready') seen.push(sender.replyRequestId + ':' + sender.json)
+            })
+            engine.batch(() => sender.setGqlQuery('{"query":"first"}', { 'X-Request-ID': 'request-1' }))
+            engine.batch(() => sender.setGqlQuery('{"query":"second"}', { 'X-Request-ID': 'request-2' }))
+            assert.equal(requests.length, 2)
+
+            for(let index of [1, 0]){
+                let request = requests[index]
+                request.readyState = 4
+                request.status = 200
+                request.responseText = 'answer-' + (index + 1)
+                request.onreadystatechange()
+            }
+
+            assert.deepEqual(seen, ['request-2:answer-2', 'request-1:answer-1'])
+        } finally {
+            requests.restore()
+        }
+    })
 }
 
 for(let [name, load] of runtimes){

@@ -2,7 +2,7 @@
 // hang), and signals: storms, connect / disconnect / destroy inside a handler during the emission, 1000 handlers.
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { cores, run, random } = require('./stress')
+const { cores, run, random, pass } = require('./stress')
 
 const lines = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join('\n')
 
@@ -81,7 +81,7 @@ ${lines(2000, i => `    property int p${i}: ${i ? 'p' + (i - 1) : 'v'} + 1`)}
         assert.deepEqual(errors, [])
     })
 
-    test(name + ': indexed disconnect respects duplicates, receivers and first-connected order', () => {
+    test(name + ': indexed disconnect respects duplicates, receivers and first-connected order', async () => {
         const { root, JQ, errors } = run('import QtQuick\nItem { signal ping(); signal pong() }', core)
         const a = new JQ.types.QtObject(root)
         const b = new JQ.types.QtObject(root)
@@ -105,6 +105,8 @@ ${lines(2000, i => `    property int p${i}: ${i ? 'p' + (i - 1) : 'v'} + 1`)}
         const link = ping.connect(a, record)
         JQ.engine.unsubscribe(link)
         b.destroy()
+        // deleted by the event loop
+        await pass(JQ)
         ping()
         assert.deepEqual(observed, ['b', 'a', 'a'])
         assert.equal(ping.disconnect(a, record), true)
@@ -210,7 +212,7 @@ Item {
         dispose()
     })
 
-    test(name + ': connect, disconnect and destroy inside a handler while the signal is emitted', () => {
+    test(name + ': connect, disconnect and destroy inside a handler while the signal is emitted', async () => {
         let { JQ, root, errors } = run(`import QtQuick 2.15
 Item {
     id: root
@@ -234,6 +236,8 @@ Item {
         JQ.batch(() => root.ping())
         assert.deepEqual(order, ['first', 'third'])
         order.length = 0
+        // the receiver is deleted by the event loop
+        await pass(JQ)
         JQ.batch(() => root.ping())
         assert.deepEqual(order, ['first', 'late'])
         assert.deepEqual(errors, [])

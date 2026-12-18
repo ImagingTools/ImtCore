@@ -38,12 +38,17 @@ Dialog {
 	property string documentName: ""
 	property var permissionPaths: ({})
 
-	// The spaces the documents can go to: [{id, name, tenantType, detail}]
+	// The spaces the documents can go to that match the filter text, as far as they are loaded: [{id, name, tenantType, detail}].
+	// A user may be in very many organizations: they are searched on the server and read a portion at a time
 	property var targets: []
-	// The spaces matching the filter text
-	property var filteredTargets: []
 	property string filterText: ""
 	property bool isLoading: true
+	property bool isLoadingMore: false
+	readonly property int organizationsPageSize: 50
+	// The organizations read so far, the ones skipped here included, and all the server has for the text
+	property int organizationsRead: 0
+	property int organizationsTotalCount: 0
+	readonly property bool hasMoreOrganizations: transferDialog.organizationsRead < transferDialog.organizationsTotalCount
 	property string selectedTargetId: ""
 	property string selectedTargetType: ""
 	property string selectedTargetName: ""
@@ -89,21 +94,52 @@ Dialog {
 		}
 	}
 
+	// The first portion of the organizations matching the text; the answer of an earlier text is dropped by the sender
 	function loadTargets(){
 		transferDialog.isLoading = true
+		transferDialog.isLoadingMore = false
+		transferDialog.sendOrganizationsRequest(0)
+	}
+
+	function loadMoreTargets(){
+		if (transferDialog.isLoading || transferDialog.isLoadingMore || !transferDialog.hasMoreOrganizations){
+			return
+		}
+
+		transferDialog.isLoadingMore = true
+		transferDialog.sendOrganizationsRequest(transferDialog.organizationsRead)
+	}
+
+	function sendOrganizationsRequest(offset){
 		organizationsInput.m_id = AuthorizationController.userTokenProvider.userId
 		organizationsInput.m_productId = AuthorizationController.productId
+		organizationsInput.m_text = transferDialog.filterText.trim()
+		organizationsInput.m_offset = offset
+		organizationsInput.m_count = transferDialog.organizationsPageSize
 		organizationsSender.send(organizationsInput)
 	}
 
-	// The personal space and the own organizations, without the current space; a delegated access gives no space of the user
+	function filterTargets(text){
+		transferDialog.filterText = text
+		transferDialog.loadTargets()
+	}
+
+	// The personal space is no organization of the server: it is offered first while it matches the text
+	function personalTargets(){
+		let currentTenantId = AuthorizationController.currentTenantId || ""
+		let name = qsTr("Personal space")
+		let filter = transferDialog.filterText.trim().toLowerCase()
+		if (currentTenantId === "" || (filter !== "" && name.toLowerCase().indexOf(filter) < 0)){
+			return []
+		}
+
+		return [{"id": AuthorizationController.userTokenProvider.userId, "name": name, "tenantType": "User", "detail": ""}]
+	}
+
+	// The own organizations of a portion, without the current space; a delegated access gives no space of the user
 	function readTargets(data){
 		let currentTenantId = AuthorizationController.currentTenantId || ""
 		let targets = []
-		if (currentTenantId !== ""){
-			targets.push({"id": AuthorizationController.userTokenProvider.userId, "name": qsTr("Personal space"), "tenantType": "User", "detail": ""})
-		}
-
 		let organizations = data && data.organizations ? data.organizations : []
 		for (let i = 0; i < organizations.length; i++){
 			let organization = organizations[i]
@@ -118,18 +154,15 @@ Dialog {
 		return targets
 	}
 
-	function filterTargets(text){
-		transferDialog.filterText = text
-		let filter = text.trim().toLowerCase()
-		let filteredTargets = []
-		for (let i = 0; i < transferDialog.targets.length; i++){
-			let target = transferDialog.targets[i]
-			if (filter === "" || String(target.name).toLowerCase().indexOf(filter) >= 0 || String(target.detail).toLowerCase().indexOf(filter) >= 0){
-				filteredTargets.push(target)
-			}
-		}
-
-		transferDialog.filteredTargets = filteredTargets
+	// A portion read: the first one starts the list again, the next ones are added to it
+	function takeOrganizations(data){
+		let organizations = data && data.organizations ? data.organizations : []
+		let isFirst = !transferDialog.isLoadingMore
+		transferDialog.organizationsRead = (isFirst ? 0 : transferDialog.organizationsRead) + organizations.length
+		transferDialog.organizationsTotalCount = data && data.totalCount ? data.totalCount : transferDialog.organizationsRead
+		transferDialog.targets = (isFirst ? transferDialog.personalTargets() : transferDialog.targets).concat(transferDialog.readTargets(data))
+		transferDialog.isLoading = false
+		transferDialog.isLoadingMore = false
 	}
 
 	function selectTarget(target){
@@ -374,7 +407,7 @@ Dialog {
 							anchors.left: parent.left
 							anchors.right: parent.right
 							radius: Style.radiusM
-							enabled: transferDialog.targets.length > 0 && !transferDialog.isMoved
+							enabled: (transferDialog.targets.length > 0 || transferDialog.filterText !== "") && !transferDialog.isMoved
 							placeHolderText: qsTr("Find a space")
 
 							onSearchChanged: {
@@ -399,13 +432,13 @@ Dialog {
 								anchors.right: parent.right
 								anchors.verticalCenter: parent.verticalCenter
 								anchors.margins: Style.marginL
-								visible: transferDialog.filteredTargets.length === 0
+								visible: transferDialog.targets.length === 0
 								horizontalAlignment: Text.AlignHCenter
 								wrapMode: Text.WordWrap
 								color: Style.inactiveTextColor
 								text: transferDialog.isLoading
 									? qsTr("Loading...")
-									: transferDialog.targets.length === 0
+									: transferDialog.filterText.trim() === ""
 										? qsTr("There is no other space to move the documents to. Documents move between your organizations and your personal space.")
 										: qsTr("Nothing found")
 							}
@@ -418,13 +451,20 @@ Dialog {
 								anchors.rightMargin: Style.marginM
 								clip: true
 								boundsBehavior: Flickable.StopAtBounds
-								model: transferDialog.filteredTargets
+								model: transferDialog.targets
 								activeFocusOnTab: transferDialog.targets.length > 0 && !transferDialog.isMoving && !transferDialog.isMoved
+
+								// The next portion of the organizations when the end of the loaded ones is reached
+								onAtYEndChanged: {
+									if (targetsList.atYEnd && targetsList.count > 0){
+										transferDialog.loadMoreTargets()
+									}
+								}
 
 								onModelChanged: {
 									let selectedIndex = -1
-									for (let i = 0; i < transferDialog.filteredTargets.length; i++){
-										if (transferDialog.filteredTargets[i].id === transferDialog.selectedTargetId){
+									for (let i = 0; i < transferDialog.targets.length; i++){
+										if (transferDialog.targets[i].id === transferDialog.selectedTargetId){
 											selectedIndex = i
 											break
 										}
@@ -443,12 +483,15 @@ Dialog {
 										event.accepted = true
 									}
 									else if (event.key === Qt.Key_Down){
+										if (targetsList.currentIndex === targetsList.count - 1){
+											transferDialog.loadMoreTargets()
+										}
 										targetsList.currentIndex = Math.min(targetsList.count - 1, targetsList.currentIndex + 1)
 										event.accepted = true
 									}
 									else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space)
 										&& targetsList.currentIndex >= 0){
-										transferDialog.selectTarget(transferDialog.filteredTargets[targetsList.currentIndex])
+										transferDialog.selectTarget(transferDialog.targets[targetsList.currentIndex])
 										event.accepted = true
 									}
 								}
@@ -521,7 +564,7 @@ Dialog {
 										anchors.bottom: parent.bottom
 										height: 1
 										color: Style.borderColor
-										visible: index < transferDialog.filteredTargets.length - 1
+										visible: index < transferDialog.targets.length - 1
 									}
 								}
 							}
@@ -668,17 +711,16 @@ Dialog {
 		id: organizationsSender
 
 		gqlCommandId: ImtauthProfileSdlCommandIds.s_getUserOrganizations
+		// Only the answer of the last text counts
+		dropOutdatedResponses: true
 
 		function onResult(data){
-			transferDialog.isLoading = false
-			transferDialog.targets = transferDialog.readTargets(data)
-			transferDialog.filterTargets(transferDialog.filterText)
+			transferDialog.takeOrganizations(data)
 		}
 
+		// The personal space can still be chosen
 		function onError(message, type){
-			transferDialog.isLoading = false
-			transferDialog.targets = transferDialog.readTargets(null)
-			transferDialog.filterTargets(transferDialog.filterText)
+			transferDialog.takeOrganizations(null)
 			transferDialog.errorText = message
 		}
 	}
