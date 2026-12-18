@@ -10401,6 +10401,22 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>Optional</source>
         <translation>Valfri</translation>
     </message>
+    <message>
+        <source>Loading...</source>
+        <translation>Läser in...</translation>
+    </message>
+    <message>
+        <source>Could not load the permissions</source>
+        <translation>Det gick inte att läsa in behörigheterna</translation>
+    </message>
+    <message>
+        <source>The users of the list get the selected permissions while the contract is in force, once they accept its terms.</source>
+        <translation>Användarna i listan får de valda behörigheterna medan avtalet gäller, när de har godkänt dess villkor.</translation>
+    </message>
+    <message>
+        <source>The users of the list get the selected permissions while the contract is in force. No personal acceptance is required.</source>
+        <translation>Användarna i listan får de valda behörigheterna medan avtalet gäller. Inget personligt godkännande krävs.</translation>
+    </message>
 </context>
 <context>
     <name>ContractDialog</name>
@@ -11188,6 +11204,22 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>Take back these permissions? The members of the other organization lose them at once.</source>
         <translation>Ta tillbaka dessa behörigheter? Medlemmarna i den andra organisationen förlorar dem direkt.</translation>
     </message>
+    <message>
+        <source>The users of the list receive the permissions given to the list while the contract is in force, once they accept its terms.</source>
+        <translation>Användarna i listan får behörigheterna som getts till listan medan avtalet gäller, när de har godkänt dess villkor.</translation>
+    </message>
+    <message>
+        <source>The users of the list receive the permissions given to the list while the contract is in force. No personal acceptance is required.</source>
+        <translation>Användarna i listan får behörigheterna som getts till listan medan avtalet gäller. Inget personligt godkännande krävs.</translation>
+    </message>
+    <message>
+        <source>Group members receive only the permissions granted to their group, while the contract is in force and after accepting its terms.</source>
+        <translation>Gruppmedlemmar får endast de behörigheter som getts till deras grupp, medan avtalet gäller och efter att de har godkänt dess villkor.</translation>
+    </message>
+    <message>
+        <source>Group members receive only the permissions granted to their group, while the contract is in force. No personal acceptance is required.</source>
+        <translation>Gruppmedlemmar får endast de behörigheter som getts till deras grupp, medan avtalet gäller. Inget personligt godkännande krävs.</translation>
+    </message>
 </context>
 <context>
     <name>ContractReasonDialog</name>
@@ -11767,6 +11799,10 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     <message>
         <source>Terms declined by a user</source>
         <translation>Villkor avböjda av en användare</translation>
+    </message>
+    <message>
+        <source>Refused</source>
+        <translation>Avböjt</translation>
     </message>
 </context>
 <context>
@@ -12571,6 +12607,10 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     <message>
         <source>Decline the terms</source>
         <translation>Avböj villkoren</translation>
+    </message>
+    <message>
+        <source>The contract ends then for all its users.</source>
+        <translation>Avtalet upphör då för alla dess användare.</translation>
     </message>
 </context>
 <context>
@@ -15051,6 +15091,10 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+18"/>
         <source>The server returned no data. Please try again.</source>
         <translation>Servern returnerade inga data. Försök igen.</translation>
+    </message>
+    <message>
+        <source>Could not load the permissions</source>
+        <translation>Det gick inte att läsa in behörigheterna</translation>
     </message>
 </context>
 <context>
@@ -21667,6 +21711,14 @@ Indata-ID: </translation>
         <source>The decision could not be stored</source>
         <translation>Beslutet kunde inte sparas</translation>
     </message>
+    <message>
+        <source>Documents you share with organizations under your contracts with them.</source>
+        <translation>Dokument som du delar med organisationer enligt dina avtal med dem.</translation>
+    </message>
+    <message>
+        <source>You share no documents</source>
+        <translation>Du delar inga dokument</translation>
+    </message>
 </context>
 <context>
     <name>TenantEditor</name>
@@ -27363,6 +27415,31 @@ Indata-ID: </translation>
         <location filename="../../../Qml/imtgui/View/MultiPageView.qml" line="+0"/>
         <source>Required fields are not filled in: %1</source>
         <translation>Obligatoriska fält är inte ifyllda: %1</translation>
+    </message>
+</context>
+<context>
+    <name>ContractsApiClient</name>
+    <message>
+        <source>Could not load the permissions</source>
+        <translation>Det gick inte att läsa in behörigheterna</translation>
+    </message>
+</context>
+<context>
+    <name>ContractAudiencePage</name>
+    <message>
+        <source>%1 refused the contract. Removed from the list, the answer is forgotten: added again, the user answers anew.</source>
+        <translation>%1 avböjde avtalet. När användaren tas bort ur listan glöms svaret: läggs den till igen svarar den på nytt.</translation>
+    </message>
+</context>
+<context>
+    <name>PersonalSpaceDialog</name>
+    <message>
+        <source>Organizations</source>
+        <translation>Organisationer</translation>
+    </message>
+    <message>
+        <source>My proposals</source>
+        <translation>Mina förslag</translation>
     </message>
 </context>
 </TS>

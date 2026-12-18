@@ -24,5 +24,7 @@
         <Element ComponentName="NotificationsController" X="700" Y="400" Note=""/>
         <Element ComponentName="TenantNotificationTypes" X="100" Y="900" Note=""/>
         <Element ComponentName="ContractProposalNotificationTypes" X="400" Y="900" Note=""/>
+        <Element ComponentName="PeopleContractNotificationTypes" X="100" Y="1000" Note=""/>
+        <Element ComponentName="UserConnectionNotificationTypes" X="400" Y="1000" Note=""/>
     </PositionMap>
 </Acf>

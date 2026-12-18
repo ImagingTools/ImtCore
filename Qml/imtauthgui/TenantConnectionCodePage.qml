@@ -36,8 +36,13 @@ ViewBase {
 	// The switch shows the received state before it sends changes
 	property bool __ready: false
 
+	// ViewBase asks it on every model change: the requests of one round give one read, of the shown page only
 	function updateGui() {
-		if (connectionCodePage.apiClient && connectionCodePage.tenantData
+		Qt.callLater(connectionCodePage.__readCode)
+	}
+
+	function __readCode() {
+		if (connectionCodePage.visible && connectionCodePage.apiClient && connectionCodePage.tenantData
 				&& connectionCodePage.tenantData.m_id) {
 			connectionCodePage.loading = true
 			connectionCodePage.apiClient.getConnectionCode(connectionCodePage.tenantData.m_id)
@@ -46,6 +51,11 @@ ViewBase {
 
 	Component.onCompleted: {
 		connectionCodePage.updateGui()
+	}
+
+	onVisibleChanged: {
+		if (connectionCodePage.visible)
+			connectionCodePage.updateGui()
 	}
 
 	function copyCode() {

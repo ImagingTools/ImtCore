@@ -90,6 +90,18 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
+        <Element Id="ObjectMyContractProposal" PackageId="ImtNotifyGqlPck" ComponentId="NotificationType">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="Name" Type="Text" ExportId="">
+                        <Data IsEnabled="true" Value="Own contract proposal"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TypeId" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="MyContractProposal"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
         <Element Id="TypeList" PackageId="ImtNotifyGqlPck" ComponentId="NotificationTypeList">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
@@ -97,6 +109,7 @@
                         <Data IsEnabled="true">
                             <Values>
                                 <Value>ObjectContractProposal</Value>
+                                <Value>ObjectMyContractProposal</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>

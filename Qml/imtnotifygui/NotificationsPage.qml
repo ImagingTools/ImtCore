@@ -276,6 +276,20 @@ RemoteCollectionView {
 				color: Style.subtitleColor
 				elide: Text.ElideRight
 			}
+
+			// A text cut by the width of the column is read in full on hover
+			MouseArea {
+				id: titleMouseArea
+				anchors.fill: parent
+				hoverEnabled: true
+				acceptedButtons: Qt.NoButton
+			}
+
+			TooltipArea {
+				text: titleLabel.implicitWidth > titleLabel.width || detailsLabel.implicitWidth > detailsLabel.width
+					  ? titleLabel.text + (detailsLabel.text !== "" ? " — " + detailsLabel.text : "") : ""
+				mouseArea: titleMouseArea
+			}
 		}
 	}
 

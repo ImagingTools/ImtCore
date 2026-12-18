@@ -10386,6 +10386,22 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>The template is edited in the role, on the page Roles of the parties. %1 gives the permissions to its groups; while the contract is in force, their members work in your organization with them.</source>
         <translation>Die Vorlage wird in der Rolle auf der Seite Rollen der Parteien bearbeitet. %1 gibt die Berechtigungen an ihre Gruppen weiter; solange der Vertrag gilt, arbeiten deren Mitglieder damit in Ihrer Organisation.</translation>
     </message>
+    <message>
+        <source>Loading...</source>
+        <translation>Wird geladen...</translation>
+    </message>
+    <message>
+        <source>Could not load the permissions</source>
+        <translation>Die Berechtigungen konnten nicht geladen werden</translation>
+    </message>
+    <message>
+        <source>The users of the list get the selected permissions while the contract is in force, once they accept its terms.</source>
+        <translation>Die Benutzer der Liste erhalten die ausgewählten Berechtigungen, solange der Vertrag gilt, sobald sie seine Bedingungen annehmen.</translation>
+    </message>
+    <message>
+        <source>The users of the list get the selected permissions while the contract is in force. No personal acceptance is required.</source>
+        <translation>Die Benutzer der Liste erhalten die ausgewählten Berechtigungen, solange der Vertrag gilt. Eine persönliche Zustimmung ist nicht erforderlich.</translation>
+    </message>
 </context>
 <context>
     <name>ContractDialog</name>
@@ -11229,6 +11245,22 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>Set for the whole organization</source>
         <translation>Für die ganze Organisation festlegen</translation>
     </message>
+    <message>
+        <source>The users of the list receive the permissions given to the list while the contract is in force, once they accept its terms.</source>
+        <translation>Die Benutzer der Liste erhalten die der Liste gegebenen Berechtigungen, solange der Vertrag gilt, sobald sie seine Bedingungen annehmen.</translation>
+    </message>
+    <message>
+        <source>The users of the list receive the permissions given to the list while the contract is in force. No personal acceptance is required.</source>
+        <translation>Die Benutzer der Liste erhalten die der Liste gegebenen Berechtigungen, solange der Vertrag gilt. Eine persönliche Zustimmung ist nicht erforderlich.</translation>
+    </message>
+    <message>
+        <source>Group members receive only the permissions granted to their group, while the contract is in force and after accepting its terms.</source>
+        <translation>Gruppenmitglieder erhalten nur die ihrer Gruppe gewährten Berechtigungen, solange der Vertrag gilt und nachdem sie seine Bedingungen angenommen haben.</translation>
+    </message>
+    <message>
+        <source>Group members receive only the permissions granted to their group, while the contract is in force. No personal acceptance is required.</source>
+        <translation>Gruppenmitglieder erhalten nur die ihrer Gruppe gewährten Berechtigungen, solange der Vertrag gilt. Eine persönliche Zustimmung ist nicht erforderlich.</translation>
+    </message>
 </context>
 <context>
     <name>ContractReasonDialog</name>
@@ -11896,6 +11928,10 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     <message>
         <source>Terms declined by a user</source>
         <translation>Bedingungen von einem Benutzer abgelehnt</translation>
+    </message>
+    <message>
+        <source>Refused</source>
+        <translation>Abgelehnt</translation>
     </message>
 </context>
 <context>
@@ -13151,6 +13187,10 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     <message>
         <source>Decline the terms</source>
         <translation>Bedingungen ablehnen</translation>
+    </message>
+    <message>
+        <source>The contract ends then for all its users.</source>
+        <translation>Der Vertrag endet dann für alle seine Benutzer.</translation>
     </message>
 </context>
 <context>
@@ -15530,6 +15570,10 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+18"/>
         <source>The server returned no data. Please try again.</source>
         <translation>Der Server hat keine Daten geliefert. Bitte versuchen Sie es erneut.</translation>
+    </message>
+    <message>
+        <source>Could not load the permissions</source>
+        <translation>Die Berechtigungen konnten nicht geladen werden</translation>
     </message>
 </context>
 <context>
@@ -22817,6 +22861,14 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <source>Add Group</source>
         <translation>Gruppe hinzufügen</translation>
     </message>
+    <message>
+        <source>Documents you share with organizations under your contracts with them.</source>
+        <translation>Dokumente, die Sie mit Organisationen im Rahmen Ihrer Verträge mit ihnen teilen.</translation>
+    </message>
+    <message>
+        <source>You share no documents</source>
+        <translation>Sie teilen keine Dokumente</translation>
+    </message>
 </context>
 <context>
     <name>TenantEditor</name>
@@ -28462,6 +28514,31 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <location filename="../../../Qml/imtgui/View/MultiPageView.qml" line="+0"/>
         <source>Required fields are not filled in: %1</source>
         <translation>Pflichtfelder sind nicht ausgefüllt: %1</translation>
+    </message>
+</context>
+<context>
+    <name>ContractsApiClient</name>
+    <message>
+        <source>Could not load the permissions</source>
+        <translation>Die Berechtigungen konnten nicht geladen werden</translation>
+    </message>
+</context>
+<context>
+    <name>ContractAudiencePage</name>
+    <message>
+        <source>%1 refused the contract. Removed from the list, the answer is forgotten: added again, the user answers anew.</source>
+        <translation>%1 hat den Vertrag abgelehnt. Beim Entfernen aus der Liste wird die Antwort vergessen: erneut hinzugefügt, antwortet der Benutzer neu.</translation>
+    </message>
+</context>
+<context>
+    <name>PersonalSpaceDialog</name>
+    <message>
+        <source>Organizations</source>
+        <translation>Organisationen</translation>
+    </message>
+    <message>
+        <source>My proposals</source>
+        <translation>Meine Vorschläge</translation>
     </message>
 </context>
 </TS>

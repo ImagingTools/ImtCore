@@ -60,7 +60,7 @@ QtObject {
 		if (state === "Accepted")
 			return qsTr("Accepted")
 		if (state === "Declined")
-			return qsTr("Declined")
+			return qsTr("Refused")
 		return state || ""
 	}
 
@@ -199,7 +199,7 @@ QtObject {
 		if (contract.memberState === "Accepted")
 			return qsTr("Accepted")
 		if (contract.memberState === "Declined")
-			return qsTr("Declined")
+			return qsTr("Refused")
 		var isInForce = contract.state === "Signed" || contract.state === "Active"
 		if (!isInForce)
 			return qsTr("Not answered")
@@ -210,7 +210,7 @@ QtObject {
 		return [{"id": "All", "name": qsTr("Every answer")},
 				{"id": "Pending", "name": qsTr("Not answered")},
 				{"id": "Accepted", "name": qsTr("Accepted")},
-				{"id": "Declined", "name": qsTr("Declined")}]
+				{"id": "Declined", "name": qsTr("Refused")}]
 	}
 
 	// What a change of the list did

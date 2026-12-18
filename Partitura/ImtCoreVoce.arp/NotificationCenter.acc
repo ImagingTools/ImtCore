@@ -371,6 +371,8 @@
                             <Values>
                                 <Value>TenantNotificationTypes</Value>
                                 <Value>ContractProposalNotificationTypes</Value>
+                                <Value>PeopleContractNotificationTypes</Value>
+                                <Value>UserConnectionNotificationTypes</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>
@@ -383,6 +385,16 @@
             </Data>
         </Element>
         <Element Id="ContractProposalNotificationTypes" PackageId="ImtUserAdministrationVoce" ComponentId="ContractProposalNotificationTypes">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap/>
+            </Data>
+        </Element>
+        <Element Id="PeopleContractNotificationTypes" PackageId="ImtUserAdministrationVoce" ComponentId="PeopleContractNotificationTypes">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap/>
+            </Data>
+        </Element>
+        <Element Id="UserConnectionNotificationTypes" PackageId="ImtUserAdministrationVoce" ComponentId="UserConnectionNotificationTypes">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap/>
             </Data>

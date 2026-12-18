@@ -71,7 +71,12 @@ private:
 	void PushChangeToProductServers(const QByteArray& contractId, const QByteArray& productId) const;
 	void Execute(const ContractNotificationPlan::Plan& plan, const imtauth::IContractInfo& contract) const;
 	/**
+		The users of the organization told about its contract: the owner and the responsible user while a member, not the actor.
+	*/
+	QByteArrayList SelectOrganizationRecipients(const QByteArray& contractId, const QByteArray& tenantId, const QByteArray& ownerId, const QByteArray& actorId) const;
+	/**
 		Ask the users of the groups of an internal contract to answer it, or withdraw the question from a user who answered.
+		The organization learns the answers; the users of the list learn that they were taken out of it and that the contract ends.
 	*/
 	struct PendingMemberEvent
 	{
@@ -79,6 +84,8 @@ private:
 		imtnotify::ObjectLinkInfo actor;
 	};
 	bool NotifyMembers(PendingMemberEvent& pending) const;
+	bool NotifyAnswer(const PendingMemberEvent& pending, const imtauth::IContractInfo& contract) const;
+	bool NotifyAudience(PendingMemberEvent& pending, const imtauth::IContractInfo& contract) const;
 	void RetryAndReconcileOffers();
 	bool ReconcileContractOffers(const imtauth::IContractInfo& contract, const QDateTime& now) const;
 

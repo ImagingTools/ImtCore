@@ -224,7 +224,7 @@ TestCase {
 		compare(rows[1].answerText, "In force, you may refuse it")
 		compare(rows[2].answerText, "Accepted")
 		compare(rows[2].answered, "05.01.2027")
-		compare(rows[3].answerText, "Declined")
+		compare(rows[3].answerText, "Refused")
 		compare(rows[4].answerText, "Not answered")
 		verify(rows[0].isReadOnly, "The user changes no contract")
 		compare(page.unansweredCount, 2)

@@ -147,6 +147,10 @@ private:
 	*/
 	int ReadRelatedTenants(const QByteArray& tenantId, RelatedTenantsCacheItem& effective, bool isCacheUsed = true) const;
 	/**
+		The keys of the organizations and the contracts with people the user may give its documents under now.
+	*/
+	QByteArrayList GetPersonalShareKeys(const QByteArray& userId) const;
+	/**
 		Bind the shares of the tenant without a contract to a contract of the two, remove the ones of two organizations without one.
 		\return False when a share could not be read, bound or removed.
 	*/

@@ -16,5 +16,7 @@
         <Element ComponentName="RemoteNotificationsController" X="400" Y="100" Note=""/>
         <Element ComponentName="TenantNotificationTypes" X="100" Y="900" Note=""/>
         <Element ComponentName="ContractProposalNotificationTypes" X="400" Y="900" Note=""/>
+        <Element ComponentName="PeopleContractNotificationTypes" X="700" Y="900" Note=""/>
+        <Element ComponentName="UserConnectionNotificationTypes" X="1000" Y="900" Note=""/>
     </PositionMap>
 </Acf>

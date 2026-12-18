@@ -86,6 +86,22 @@ DocumentViewBase {
 		container.__openPage("ContractProposals")
 	}
 
+	// The commands of the whole organization belong to its page General
+	readonly property bool isGeneralPageShown: multiPageView.currentIndex >= 0 && multiPageView.currentIndex === multiPageView.getIndexById("General")
+
+	// A page asked for by a notification, such as the connected users
+	property string pageToOpenId: ""
+	signal pageOpenHandled()
+
+	onPageToOpenIdChanged: container.showRequestedPage()
+
+	function showRequestedPage() {
+		if (container.pageToOpenId === "" || !multiPageView || multiPageView.getIndexById(container.pageToOpenId) < 0)
+			return
+		container.__openPage(container.pageToOpenId)
+		container.pageOpenHandled()
+	}
+
 	// A role asked for by a link (a parent role, a role of a member or a group), opened on the page Roles
 	property string roleToOpenId: ""
 	signal roleOpenHandled()
@@ -135,9 +151,22 @@ DocumentViewBase {
 		}
 	}
 
+	Component.onCompleted: Events.subscribeEvent("NotificationsReceived", container.__onNotificationsReceived)
+
 	Component.onDestruction: {
+		Events.unSubscribeEvent("NotificationsReceived", container.__onNotificationsReceived)
 		if (container.__headerHost && container.__headerHost.subHeaderNavigator === container)
 			container.__headerHost.subHeaderNavigator = null
+	}
+
+	// A request or a proposal of a user counts the badges again
+	function __onNotificationsReceived(items) {
+		for (var i = 0; i < items.length; i++) {
+			if (items[i].subjectTypeId === "UserConnectionRequest" || items[i].subjectTypeId === "ContractProposal") {
+				Qt.callLater(container.updateRequestBadges)
+				return
+			}
+		}
 	}
 
 	// The headers past the organization: the section shown, then the editor open in it
@@ -424,6 +453,7 @@ DocumentViewBase {
 			container.showRequestedContractsPage()
 			container.showRequestedContract()
 			container.showRequestedProposal()
+			container.showRequestedPage()
 			container.showRequestedRole()
 		}
 

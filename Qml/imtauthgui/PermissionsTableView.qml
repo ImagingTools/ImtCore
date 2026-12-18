@@ -366,6 +366,7 @@ Item {
 	function __refresh() {
 		// Property reads are slow in loops, so the arrays are read once.
 		var keys = root.__keys
+		var names = root.__names
 		var isGroup = root.__isGroup
 		var groupRows = root.__groupRow
 		var childCount = root.__childCount
@@ -379,10 +380,13 @@ Item {
 		var queue = []
 		var visited = []
 		var requiredBy = []
+		// The names of the same permissions, for the hint
+		var requiredByNames = []
 		for (var sourceRow = 0; sourceRow < count; sourceRow++) {
 			var isSource = own[sourceRow] || lockSource[sourceRow] !== null
 			visited.push(isSource)
 			requiredBy.push(null)
+			requiredByNames.push(null)
 			if (isSource)
 				queue.push(sourceRow)
 		}
@@ -396,10 +400,14 @@ Item {
 			for (var t = 0; t < targets.length; t++) {
 				var target = targets[t]
 				if (!own[target] && lockSource[target] === null) {
-					if (!requiredBy[target])
+					if (!requiredBy[target]) {
 						requiredBy[target] = []
-					if (requiredBy[target].indexOf(keys[source]) < 0)
+						requiredByNames[target] = []
+					}
+					if (requiredBy[target].indexOf(keys[source]) < 0) {
 						requiredBy[target].push(keys[source])
+						requiredByNames[target].push(names[source] ? names[source] : keys[source])
+					}
 				}
 				if (!visited[target]) {
 					visited[target] = true
@@ -437,7 +445,7 @@ Item {
 			lockedRows.push(isLocked || isRequired)
 			badges.push(isLocked ? inheritedBadge : isRequired ? requiredBadge : "")
 			hints.push(isLocked ? inheritedPrefix + lockSource[c]
-				: isRequired ? requiredPrefix + requiredBy[c].join(", ")
+				: isRequired ? requiredPrefix + requiredByNames[c].join(", ")
 				: "")
 			if (checked && c === row)
 				checkedCount++

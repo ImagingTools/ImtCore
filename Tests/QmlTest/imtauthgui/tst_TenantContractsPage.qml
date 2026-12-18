@@ -116,7 +116,7 @@ TestCase {
 		// The shares of the widths follow the columns they were given for
 		const widths = table.table.widthDecorator
 		compare(widths.getData("WidthPercent", table.table.getHeaderIndex("productId")), 8)
-		compare(widths.getData("WidthPercent", table.table.getHeaderIndex("period")), 24)
+		compare(widths.getData("WidthPercent", table.table.getHeaderIndex("period")), 22)
 		compare(ctx.page.dataProvider.totalCount, 4)
 		verify(!ctx.page.dataProvider.hasMore)
 	}

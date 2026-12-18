@@ -199,6 +199,12 @@ ContractsApiClient {
 			root.__send(sender, root.__getAttachmentInputComp, {"tenantId": tenantId, "contractId": contractId, "attachmentId": attachmentId})
 	}
 
+	function fetchGrantablePermissions(tenantId, callback) {
+		var sender = root.__createReadRequest(ImtauthContractsSdlCommandIds.s_getContractGrantablePermissions, callback, qsTr("Could not load the permissions"))
+		if (sender)
+			root.__send(sender, root.__contractTenantInputComp, {"tenantId": tenantId})
+	}
+
 	function setPrivateInfo(tenantId, contractId, info) {
 		// Use explicit parameters so the generated SDL defaults do not overwrite omitted fields.
 		var params = Gql.GqlObject("input")

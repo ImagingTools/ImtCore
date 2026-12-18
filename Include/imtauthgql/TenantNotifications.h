@@ -67,6 +67,27 @@ static const inline QByteArray s_contractProposalAccepted = QByteArrayLiteral("i
 static const inline QByteArray s_contractProposalDeclined = QByteArrayLiteral("imtauth.ContractProposalDeclined");
 // A proposal of a user, opened among the proposals of the organization
 static const inline QByteArray s_contractProposalTypeId = QByteArrayLiteral("ContractProposal");
+// A proposal of the user, opened among the proposals of the user
+static const inline QByteArray s_myContractProposalTypeId = QByteArrayLiteral("MyContractProposal");
+// The labels and icons of these types are in PeopleContractNotificationTypes.acc
+static const inline QByteArray s_contractTermsAccepted = QByteArrayLiteral("imtauth.ContractTermsAccepted");
+static const inline QByteArray s_contractTermsRefused = QByteArrayLiteral("imtauth.ContractTermsRefused");
+static const inline QByteArray s_contractAudienceRemoved = QByteArrayLiteral("imtauth.ContractAudienceRemoved");
+static const inline QByteArray s_userContractEnded = QByteArrayLiteral("imtauth.UserContractEnded");
+static const inline QByteArray s_userContractNoticeGiven = QByteArrayLiteral("imtauth.UserContractNoticeGiven");
+// The labels and icons of these types are in UserConnectionNotificationTypes.acc
+static const inline QByteArray s_userConnectionRequested = QByteArrayLiteral("imtauth.UserConnectionRequested");
+static const inline QByteArray s_userConnectionInvited = QByteArrayLiteral("imtauth.UserConnectionInvited");
+static const inline QByteArray s_userConnectionRequestAccepted = QByteArrayLiteral("imtauth.UserConnectionRequestAccepted");
+static const inline QByteArray s_userConnectionRequestDeclined = QByteArrayLiteral("imtauth.UserConnectionRequestDeclined");
+static const inline QByteArray s_userConnectionInvitationAccepted = QByteArrayLiteral("imtauth.UserConnectionInvitationAccepted");
+static const inline QByteArray s_userConnectionInvitationDeclined = QByteArrayLiteral("imtauth.UserConnectionInvitationDeclined");
+static const inline QByteArray s_userConnectionRemovedByUser = QByteArrayLiteral("imtauth.UserConnectionRemovedByUser");
+static const inline QByteArray s_userConnectionRemovedByOrganization = QByteArrayLiteral("imtauth.UserConnectionRemovedByOrganization");
+// A connection request of a user, opened among the connected users of the organization
+static const inline QByteArray s_userConnectionRequestTypeId = QByteArrayLiteral("UserConnectionRequest");
+// An organization connected with the user, opened among the organizations of the user
+static const inline QByteArray s_myConnectionTypeId = QByteArrayLiteral("MyConnection");
 
 
 /**

@@ -629,6 +629,12 @@ type ContractAllocationTarget {
 	isGiven: Boolean
 }
 
+# The permissions the organization may give under its contracts: of the product and held by it
+type GetContractGrantablePermissionsPayload {
+	permissionIds: [ID]
+	errorMessage: String
+}
+
 type GetContractAllocationTargetsPayload {
 	targets: [ContractAllocationTarget]
 	# The parties that match the filter, and the ones of them without the template
@@ -1010,6 +1016,7 @@ type Query {
 	GetContractPartyCandidates (input: GetContractPartyCandidatesInput): GetContractPartyCandidatesPayload!
 	GetCounterparties (input: GetCounterpartiesInput): GetCounterpartiesPayload!
 	GetContractAllocationTargets (input: GetContractAllocationTargetsInput): GetContractAllocationTargetsPayload!
+	GetContractGrantablePermissions (input: ContractTenantInput): GetContractGrantablePermissionsPayload!
 	GetContractMembers (input: GetContractMembersInput): GetContractMembersPayload!
 	# The internal contracts binding the groups of the asking user, and the contracts addressing the user
 	GetMemberContracts (input: ContractTenantInput): GetContractsPayload!

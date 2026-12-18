@@ -135,6 +135,20 @@ Item {
 			audiencePage.updateGui()
 	}
 
+	// An answer of a user of the list is read at once
+	function __onNotificationsReceived(items) {
+		for (var i = 0; i < items.length; i++) {
+			var isAnswer = items[i].typeId === "imtauth.ContractTermsAccepted" || items[i].typeId === "imtauth.ContractTermsRefused"
+			if (isAnswer && items[i].subjectId === audiencePage.contractKey) {
+				audiencePage.updateGui()
+				return
+			}
+		}
+	}
+
+	Component.onCompleted: Events.subscribeEvent("NotificationsReceived", audiencePage.__onNotificationsReceived)
+	Component.onDestruction: Events.unSubscribeEvent("NotificationsReceived", audiencePage.__onNotificationsReceived)
+
 	// The search starts again from the first page
 	function setFilter(text, state) {
 		if (audiencePage.__text === text && audiencePage.__state === state)
@@ -221,7 +235,7 @@ Item {
 		if (answer === "Accepted")
 			return qsTr("%1 accepted the contract. Removed from the list, the user loses the permissions of the contract, and the documents the user shared under it are suspended. Added again, the user answers anew.").arg(userName)
 		if (answer === "Declined")
-			return qsTr("%1 declined the contract. Removed from the list, the answer is forgotten: added again, the user answers anew.").arg(userName)
+			return qsTr("%1 refused the contract. Removed from the list, the answer is forgotten: added again, the user answers anew.").arg(userName)
 		return ""
 	}
 
@@ -485,11 +499,11 @@ Item {
 			usersTable.headers = usersHeaders
 			// The acceptance is the longest text
 			usersTable.setColumnWidthPercent("user", 18)
-			usersTable.setColumnWidthPercent("acceptance", 20)
+			usersTable.setColumnWidthPercent("acceptance", 17)
 			usersTable.setColumnWidthPercent("state", 11)
 			usersTable.setColumnWidthPercent("answered", 11)
 			usersTable.setColumnWidthPercent("comment", 14)
-			usersTable.setColumnWidthPercent("source", 11)
+			usersTable.setColumnWidthPercent("source", 14)
 			usersTable.setColumnWidthPercent("added", 10)
 
 			// The button needs its own width only, the rest goes to the text columns

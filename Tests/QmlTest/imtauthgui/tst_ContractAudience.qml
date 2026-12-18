@@ -297,6 +297,27 @@ TestCase {
 		compare(client.audienceRequests.length, 1, "The list is not read again after its answer")
 	}
 
+	// An answer of a user of the list, told by a notification, is read at once; other notifications change nothing
+	function test_anAnswerToldByANotificationIsReadAtOnce(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let page = createPage(client, {}, {})
+		wait(0)
+		compare(client.audienceRequests.length, 1)
+		client.audienceRequests[0].callback({"users": testCase.users(1, 1), "totalCount": 1, "audienceCount": 1,
+			"acceptedCount": 0, "declinedCount": 0}, "")
+		wait(0)
+
+		Events.sendEvent("NotificationsReceived", [{"typeId": "imtauth.ContractTermsAccepted", "subjectTypeId": "TenantContract", "subjectId": "c2"},
+			{"typeId": "imtauth.ContractTermsOffered", "subjectTypeId": "UserContract", "subjectId": "c1"}])
+		wait(0)
+		compare(client.audienceRequests.length, 1, "Another contract and another type are not read")
+
+		Events.sendEvent("NotificationsReceived", [{"typeId": "imtauth.ContractTermsRefused", "subjectTypeId": "TenantContract", "subjectId": "c1"},
+			{"typeId": "imtauth.ContractTermsAccepted", "subjectTypeId": "TenantContract", "subjectId": "c1"}])
+		wait(0)
+		compare(client.audienceRequests.length, 2, "The answers of the contract give one read")
+	}
+
 	// An empty list tells how to fill it, a search without a match says so
 	function test_anEmptyListSaysWhatToDo(){
 		let client = createTemporaryObject(contractsClientComp, testCase)
@@ -396,7 +417,7 @@ TestCase {
 		page.requestRemoveUser("u3", "Boris", "Declined")
 		tryCompare(ModalDialogManager, "count", 1)
 		dialog = ModalDialogManager.topItem
-		verify(dialog.message.indexOf("Boris declined the contract") === 0, dialog.message)
+		verify(dialog.message.indexOf("Boris refused the contract") === 0, dialog.message)
 		dialog.finished(Enums.yes)
 		compare(client.changes.length, 2)
 		compare(client.changes[1].userIds, ["u3"])

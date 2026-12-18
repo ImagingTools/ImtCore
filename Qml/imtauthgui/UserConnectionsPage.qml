@@ -22,6 +22,11 @@ Item {
 
 	anchors.fill: parent
 
+	// The title of the page where no header shows it, as in the personal space
+	property string title: ""
+	// The content is as wide as the one of the other pages and centered
+	readonly property int __sideMargin: Math.max((connectionsPage.width - Math.min(connectionsPage.width - Style.marginXL * 2, Style.contentWidthMax)) / 2, Style.marginXL)
+
 	// "User" or "Organization"
 	property string side: "Organization"
 	// UserConnectionsApiClient
@@ -200,6 +205,21 @@ Item {
 			Qt.callLater(connectionsPage.updateGui)
 	}
 
+	// A request, an answer or a removal of the other side is read at once
+	function __onNotificationsReceived(items) {
+		var subjectTypeId = connectionsPage.isUserSide ? "MyConnection" : "UserConnectionRequest"
+		for (var i = 0; i < items.length; i++) {
+			if (items[i].subjectTypeId === subjectTypeId) {
+				if (connectionsPage.visible)
+					Qt.callLater(connectionsPage.updateGui)
+				return
+			}
+		}
+	}
+
+	Component.onCompleted: Events.subscribeEvent("NotificationsReceived", connectionsPage.__onNotificationsReceived)
+	Component.onDestruction: Events.unSubscribeEvent("NotificationsReceived", connectionsPage.__onNotificationsReceived)
+
 	// The search starts again from the first pages
 	function setFilter(text) {
 		if (connectionsPage.__text === text)
@@ -350,11 +370,20 @@ Item {
 		anchors.top: parent.top
 		anchors.topMargin: Style.marginXL
 		anchors.left: parent.left
-		anchors.leftMargin: Style.marginXL
+		anchors.leftMargin: connectionsPage.__sideMargin
 		anchors.right: parent.right
-		anchors.rightMargin: Style.marginXL
+		anchors.rightMargin: connectionsPage.__sideMargin
 
 		spacing: Style.marginM
+
+		BaseText {
+			objectName: "PageTitle"
+			visible: connectionsPage.title !== ""
+			text: connectionsPage.title
+			font.pixelSize: Style.fontSizeXL
+			font.bold: true
+			color: Style.textColor
+		}
 
 		BaseText {
 			objectName: "ConnectionsSummary"
@@ -409,9 +438,9 @@ Item {
 		anchors.top: headerColumn.bottom
 		anchors.topMargin: Style.marginM
 		anchors.left: parent.left
-		anchors.leftMargin: Style.marginXL
+		anchors.leftMargin: connectionsPage.__sideMargin
 		anchors.right: parent.right
-		anchors.rightMargin: Style.marginXL
+		anchors.rightMargin: connectionsPage.__sideMargin
 
 		// As high as the requests of the page, up to five rows; more are scrolled
 		height: connectionsPage.__requestsTotal > 0
@@ -427,7 +456,7 @@ Item {
 		anchors.top: requestsTable.bottom
 		anchors.topMargin: Style.marginS
 		anchors.right: parent.right
-		anchors.rightMargin: Style.marginXL
+		anchors.rightMargin: connectionsPage.__sideMargin
 		spacing: Style.marginM
 		visible: connectionsPage.__requestsTotal > connectionsPage.__pageSize
 		height: visible ? Style.controlHeightM : 0
@@ -464,7 +493,7 @@ Item {
 		anchors.top: requestsPageControls.bottom
 		anchors.topMargin: visible ? Style.marginL : 0
 		anchors.left: parent.left
-		anchors.leftMargin: Style.marginXL
+		anchors.leftMargin: connectionsPage.__sideMargin
 		visible: connectionsPage.__requestsTotal > 0 && connectionsPage.__connectionsTotal > 0
 		height: visible ? implicitHeight : 0
 		text: qsTr("Connected: %1").arg(connectionsPage.__connectionsTotal)
@@ -479,9 +508,9 @@ Item {
 		anchors.top: connectionsTitle.bottom
 		anchors.topMargin: Style.marginM
 		anchors.left: parent.left
-		anchors.leftMargin: Style.marginXL
+		anchors.leftMargin: connectionsPage.__sideMargin
 		anchors.right: parent.right
-		anchors.rightMargin: Style.marginXL
+		anchors.rightMargin: connectionsPage.__sideMargin
 		anchors.bottom: pageControls.visible ? pageControls.top : parent.bottom
 		anchors.bottomMargin: Style.marginXL
 
@@ -503,7 +532,7 @@ Item {
 	Row {
 		id: pageControls
 		anchors.right: parent.right
-		anchors.rightMargin: Style.marginXL
+		anchors.rightMargin: connectionsPage.__sideMargin
 		anchors.bottom: parent.bottom
 		anchors.bottomMargin: Style.marginL
 		spacing: Style.marginM
@@ -559,10 +588,10 @@ Item {
 		requestsHeaders.addHeader("actions", "", false, false)
 		requestsTable.setColumnContentById("actions", requestActionsComp)
 		requestsTable.headers = requestsHeaders
-		requestsTable.setColumnWidthPercent(partyId, 22)
-		requestsTable.setColumnWidthPercent("state", 24)
-		requestsTable.setColumnWidthPercent("message", 22)
-		requestsTable.setColumnWidthPercent("since", 13)
+		requestsTable.setColumnWidthPercent(partyId, 20)
+		requestsTable.setColumnWidthPercent("state", 28)
+		requestsTable.setColumnWidthPercent("message", 20)
+		requestsTable.setColumnWidthPercent("since", 12)
 
 		connectionsHeaders.clear()
 		connectionsHeaders.addHeader(partyId, partyName, false, false)

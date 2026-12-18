@@ -72,6 +72,10 @@ protected:
 
 private:
 	QByteArray GetCreatorBindingEntityType() const;
+	/**
+		The statement run only on a table of its own, not on a foreign table.
+	*/
+	QString OnOwnTable(const QString& statement) const;
 	void EnsureLoginIndex() const;
 	void EnsureNameIndex() const;
 

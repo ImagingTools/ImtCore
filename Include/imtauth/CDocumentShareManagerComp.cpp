@@ -642,10 +642,10 @@ bool CDocumentShareManagerComp::IsShareEffective(const IDocumentShareInfo& share
 		return false;
 	}
 
-	// A user gives documents and receives none: the organization tells whether its contract with people is in force.
-	// That the user is bound by it, the status tells: the reading of the contracts of the organization suspends the share otherwise
+	// A user gives documents and receives none. It is no member of the organization and does not read its contracts:
+	// the contracts with people that bind the user now tell it
 	if (tenantType == imtbase::TT_USER){
-		return isOwner && GetEffectiveShareKeys(share.GetTargetTenantId()).contains(MakeUserShareKey(share.GetContractId()));
+		return isOwner && GetPersonalShareKeys(tenantId).contains(MakeShareKey(share.GetTargetTenantId(), share.GetContractId()));
 	}
 
 	// A link of a contract binds both of its organizations, so either of them tells it
@@ -872,6 +872,42 @@ int CDocumentShareManagerComp::ReadRelatedTenants(const QByteArray& tenantId, Re
 	effective = cacheItem;
 
 	return changedCount;
+}
+
+
+QByteArrayList CDocumentShareManagerComp::GetPersonalShareKeys(const QByteArray& userId) const
+{
+	// Kept with the ones of the organizations: the prefix keeps a user apart from an organization
+	const QByteArray cacheKey = QByteArrayLiteral("user:") + userId;
+	const qint64 now = QDateTime::currentMSecsSinceEpoch();
+	{
+		QMutexLocker locker(&m_relatedTenantsCacheMutex);
+		const RelatedTenantsCacheItem* cachedPtr = m_relatedTenantsCache.object(cacheKey);
+		if (cachedPtr != nullptr && cachedPtr->expiresAt > now){
+			return cachedPtr->shareKeys;
+		}
+	}
+
+	// An unreadable answer makes no share effective and is not kept
+	bool isRead = false;
+	const RelatedTenantInfos targets = m_relationshipProviderCompPtr->GetPersonalShareTargets(userId, *m_productIdAttrPtr, QByteArray(), &isRead);
+	if (!isRead){
+		return QByteArrayList();
+	}
+
+	RelatedTenantsCacheItem cacheItem;
+	cacheItem.expiresAt = now + qint64(qMax(0, *m_relationshipCacheTimeoutAttrPtr)) * 1000;
+	cacheItem.isComplete = true;
+	for (const RelatedTenantInfo& target : targets){
+		for (const QByteArray& contractId : target.sharingContractIds){
+			cacheItem.shareKeys << MakeShareKey(target.tenantId, contractId);
+		}
+	}
+
+	QMutexLocker locker(&m_relatedTenantsCacheMutex);
+	m_relatedTenantsCache.insert(cacheKey, new RelatedTenantsCacheItem(cacheItem));
+
+	return cacheItem.shareKeys;
 }
 
 

@@ -42,6 +42,9 @@ Dialog {
 	property string contractToOpenId: ""
 	property string proposalToOpenId: ""
 	property string roleToOpenId: ""
+	property string pageToOpenId: ""
+	// Leaving and removing the organization are offered on its page General only; the row keeps its place
+	property bool __generalPageShown: true
 
 	// Transports; the dialog makes the GQL ones when none is given
 	property var apiClient: null
@@ -263,7 +266,7 @@ Dialog {
 					objectName: "LeaveOrganizationButton"
 
 					text: qsTr("Leave organization")
-					visible: dialog.canLeave()
+					visible: dialog.canLeave() && dialog.__generalPageShown
 					enabled: !dialog.__busy
 
 					onClicked: {
@@ -276,7 +279,7 @@ Dialog {
 					objectName: "RemoveOrganizationButton"
 
 					text: qsTr("Remove organization")
-					visible: dialog.canRemove()
+					visible: dialog.canRemove() && dialog.__generalPageShown
 					enabled: !dialog.__busy
 
 					onClicked: {
@@ -336,6 +339,7 @@ Dialog {
 			contractToOpenId: dialog.contractToOpenId
 			proposalToOpenId: dialog.proposalToOpenId
 			roleToOpenId: dialog.roleToOpenId
+			pageToOpenId: dialog.pageToOpenId
 			commandsControllerComp: Component {
 				GqlBasedCommandsController {
 					typeId: "Tenant"
@@ -347,6 +351,8 @@ Dialog {
 			onContractOpenHandled: dialog.contractToOpenId = ""
 			onProposalOpenHandled: dialog.proposalToOpenId = ""
 			onRoleOpenHandled: dialog.roleToOpenId = ""
+			onPageOpenHandled: dialog.pageToOpenId = ""
+			onIsGeneralPageShownChanged: dialog.__generalPageShown = tenantEditor.isGeneralPageShown
 
 			onDocumentSaved: {
 				var tenantId = dialog.documentService.getDocumentObjectId(tenantEditor.documentId)

@@ -4,6 +4,8 @@
 
 // ImtCore includes
 #include <imtauthgql/TenantAccess.h>
+#include <imtauthgql/TenantNotifications.h>
+#include <imtgql/CGqlRequestContextManager.h>
 #include <imtsdl/imtsdl.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/UserConnections.h>
 
@@ -28,6 +30,22 @@ constexpr int s_maxPendingRequestsOfUser = 20;
 constexpr int s_maxPendingInvitationsOfOrganization = 500;
 constexpr int s_maxMessageLength = 1000;
 constexpr int s_maxIdentifierLength = 320;
+
+
+// The notification of a pending request: withdrawn once it is answered
+QByteArray RequestNotificationKey(const QByteArray& requestId)
+{
+	return QByteArrayLiteral("user-connection-request:") + requestId;
+}
+
+
+// The product of the request: its inbox shows the notification
+QByteArray RequestProductId()
+{
+	const imtgql::IGqlContext* contextPtr = imtgql::CGqlRequestContextManager::GetContext();
+
+	return contextPtr != nullptr ? contextPtr->GetProductId() : QByteArray();
+}
 
 
 int PageSize(int count)
@@ -386,6 +404,7 @@ sdlauth::CUserConnectionRequestPayload CUserConnectionControllerComp::OnRequestC
 	}
 
 	response.requestId = request.requestId;
+	NotifyOrganization(tenantId, TenantNotification::s_userConnectionRequested, request.requestId, RequestNotificationKey(request.requestId), istd::IInformationProvider::IC_INFO);
 
 	return response;
 }
@@ -447,7 +466,7 @@ sdlauth::CUserConnectionCommandPayload CUserConnectionControllerComp::OnRemoveMy
 		return Refused(error);
 	}
 
-	return RemoveConnection(tenantId, userId);
+	return RemoveConnection(tenantId, userId, true);
 }
 
 
@@ -533,6 +552,9 @@ sdlauth::CUserConnectionRequestPayload CUserConnectionControllerComp::OnInviteUs
 
 	if (!isDuplicate){
 		response.requestId = request.requestId;
+		if (!userId.isEmpty()){
+			NotifyUser(userId, tenantId, TenantNotification::s_userConnectionInvited, RequestNotificationKey(request.requestId), istd::IInformationProvider::IC_INFO);
+		}
 	}
 
 	return response;
@@ -605,7 +627,7 @@ sdlauth::CUserConnectionCommandPayload CUserConnectionControllerComp::OnRemoveUs
 		return Refused(error);
 	}
 
-	return RemoveConnection(tenantId, input.userId.value_or(QByteArray()));
+	return RemoveConnection(tenantId, input.userId.value_or(QByteArray()), false);
 }
 
 
@@ -693,11 +715,26 @@ sdlauth::CUserConnectionCommandPayload CUserConnectionControllerComp::CloseReque
 		return Refused(QStringLiteral("The connection request is not pending"));
 	}
 
+	// The other side learns the answer; a cancelled request only disappears
+	WithdrawRequest(requestId, request.tenantId);
+	const bool isApproved = status == imtauth::UserConnectionRequest::S_APPROVED;
+	if (status == imtauth::UserConnectionRequest::S_APPROVED || status == imtauth::UserConnectionRequest::S_REJECTED){
+		const istd::IInformationProvider::InformationCategory severity = isApproved ? istd::IInformationProvider::IC_INFO : istd::IInformationProvider::IC_WARNING;
+		if (request.direction == imtauth::UserConnectionRequest::D_USER_ASKS){
+			NotifyUser(request.userId, request.tenantId,
+						isApproved ? TenantNotification::s_userConnectionRequestAccepted : TenantNotification::s_userConnectionRequestDeclined, QByteArray(), severity);
+		}
+		else{
+			NotifyOrganization(request.tenantId,
+						isApproved ? TenantNotification::s_userConnectionInvitationAccepted : TenantNotification::s_userConnectionInvitationDeclined, requestId, QByteArray(), severity);
+		}
+	}
+
 	return Done();
 }
 
 
-sdlauth::CUserConnectionCommandPayload CUserConnectionControllerComp::RemoveConnection(const QByteArray& tenantId, const QByteArray& userId) const
+sdlauth::CUserConnectionCommandPayload CUserConnectionControllerComp::RemoveConnection(const QByteArray& tenantId, const QByteArray& userId, bool isByUser) const
 {
 	bool isConnected = false;
 	imtauth::UserConnection::Channel channel = imtauth::UserConnection::C_CODE;
@@ -718,7 +755,95 @@ sdlauth::CUserConnectionCommandPayload CUserConnectionControllerComp::RemoveConn
 		return Refused(QStringLiteral("The connection could not be removed"));
 	}
 
+	if (isRemoved){
+		if (isByUser){
+			NotifyOrganization(tenantId, TenantNotification::s_userConnectionRemovedByUser, QByteArray(), QByteArray(), istd::IInformationProvider::IC_WARNING);
+		}
+		else{
+			NotifyUser(userId, tenantId, TenantNotification::s_userConnectionRemovedByOrganization, QByteArray(), istd::IInformationProvider::IC_WARNING);
+		}
+	}
+
 	return Done();
+}
+
+
+void CUserConnectionControllerComp::NotifyOrganization(
+			const QByteArray& tenantId,
+			const QByteArray& typeId,
+			const QByteArray& requestId,
+			const QByteArray& groupKey,
+			istd::IInformationProvider::InformationCategory severity) const
+{
+	namespace tn = TenantNotification;
+
+	if (!m_notificationSenderCompPtr.IsValid()){
+		return;
+	}
+
+	imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(tenantId);
+	if (!tenantPtr.IsValid()){
+		SendWarningMessage(0, QStringLiteral("The organization '%1' could not be read: it is not told about a connected user").arg(QString::fromUtf8(tenantId)));
+
+		return;
+	}
+
+	// Opened among the connected users of the organization
+	imtnotify::ObjectLinkInfo subject;
+	subject.id = requestId.isEmpty() ? tenantId : requestId;
+	subject.typeId = tn::s_userConnectionRequestTypeId;
+	subject.name = tenantPtr->GetTenantName();
+
+	imtnotify::NotificationArguments arguments;
+	arguments.append(imtnotify::NotificationArgument::Object(QByteArrayLiteral("organization"), tn::TenantLink(tenantId, tenantPtr->GetTenantName())));
+
+	if (!tn::Send(m_notificationSenderCompPtr.GetPtr(), tenantPtr->GetOwnerId(), tenantId, typeId, subject, groupKey, severity,
+				tn::RequestUserLink(m_userCollectionCompPtr.GetPtr()), arguments, RequestProductId())){
+		SendWarningMessage(0, QStringLiteral("The organization '%1' could not be told about a connected user").arg(QString::fromUtf8(tenantId)));
+	}
+}
+
+
+void CUserConnectionControllerComp::NotifyUser(
+			const QByteArray& userId,
+			const QByteArray& tenantId,
+			const QByteArray& typeId,
+			const QByteArray& groupKey,
+			istd::IInformationProvider::InformationCategory severity) const
+{
+	namespace tn = TenantNotification;
+
+	if (!m_notificationSenderCompPtr.IsValid()){
+		return;
+	}
+
+	imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(tenantId);
+
+	// A personal notification names no organization to switch to: it opens the organizations of the user
+	imtnotify::ObjectLinkInfo subject;
+	subject.id = tenantId;
+	subject.typeId = tn::s_myConnectionTypeId;
+	subject.name = tenantPtr.IsValid() ? tenantPtr->GetTenantName() : QString();
+
+	if (!tn::Send(m_notificationSenderCompPtr.GetPtr(), userId, QByteArray(), typeId, subject, groupKey, severity,
+				tn::RequestUserLink(m_userCollectionCompPtr.GetPtr()), imtnotify::NotificationArguments(), RequestProductId())){
+		SendWarningMessage(0, QStringLiteral("The user could not be told about the organization '%1'").arg(QString::fromUtf8(tenantId)));
+	}
+}
+
+
+void CUserConnectionControllerComp::WithdrawRequest(const QByteArray& requestId, const QByteArray& tenantId) const
+{
+	if (!m_notificationSenderCompPtr.IsValid()){
+		return;
+	}
+
+	const QByteArray productId = RequestProductId();
+	const QByteArray groupKey = RequestNotificationKey(requestId);
+	if (!TenantNotification::Withdraw(m_notificationSenderCompPtr.GetPtr(), tenantId, groupKey, productId)
+				|| !TenantNotification::Withdraw(m_notificationSenderCompPtr.GetPtr(), QByteArray(), groupKey, productId)){
+		SendWarningMessage(0, QStringLiteral("The notification of the connection request '%1' could not be withdrawn").arg(QString::fromUtf8(requestId)));
+	}
 }
 
 

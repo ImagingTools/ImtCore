@@ -97,6 +97,10 @@ protected:
 				const sdl::V1_0::imtauth::CGetContractAllocationTargetsGqlRequest& getContractAllocationTargetsRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CGetContractGrantablePermissionsPayload OnGetContractGrantablePermissions(
+				const sdl::V1_0::imtauth::CGetContractGrantablePermissionsGqlRequest& getContractGrantablePermissionsRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CGetContractMembersPayload OnGetContractMembers(
 				const sdl::V1_0::imtauth::CGetContractMembersGqlRequest& getContractMembersRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,

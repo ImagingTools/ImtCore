@@ -196,6 +196,44 @@ TestCase {
 		compare(client.connectionReads.length, 2)
 	}
 
+	// The answer of an organization, told by a notification, is read at once; the notifications of the organizations are not
+	function test_theUserReadsANotifiedAnswerAtOnce(){
+		let client = createTemporaryObject(userClientComp, testCase)
+		// Only a shown page reads: the test case itself is not
+		let page = createTemporaryObject(userPageComp, testCase.parent, {"apiClient": client, "width": 900, "height": 600})
+		wait(0)
+		compare(client.connectionReads.length, 1, "The shown page reads once")
+		testCase.answerReads(client, 0, [testCase.request("r2", "UserAsks", "Kira")], 1, [], 0)
+
+		Events.sendEvent("NotificationsReceived", [{"typeId": "imtauth.UserConnectionRequested", "subjectTypeId": "UserConnectionRequest", "subjectId": "r9"}])
+		wait(0)
+		compare(client.connectionReads.length, 1, "A notification of an organization is not read")
+
+		Events.sendEvent("NotificationsReceived", [{"typeId": "imtauth.UserConnectionRequestAccepted", "subjectTypeId": "MyConnection", "subjectId": "tr2"}])
+		wait(0)
+		compare(client.connectionReads.length, 2, "The answer of the organization is read")
+		compare(client.requestReads.length, 2)
+	}
+
+	// A request of a user, told by a notification, is read at once by the organization
+	function test_theOrganizationReadsANotifiedRequestAtOnce(){
+		let client = createTemporaryObject(organizationClientComp, testCase)
+		let stateManager = createTemporaryObject(stateManagerComp, testCase, {"canConnectOrganization": true, "canRemoveOrganizationConnection": true})
+		let page = createTemporaryObject(organizationPageComp, testCase.parent, {"apiClient": client, "tenantId": "t1", "stateManager": stateManager,
+			"width": 900, "height": 600})
+		wait(0)
+		compare(client.connectionReads.length, 1, "The shown page reads once")
+		testCase.answerReads(client, 0, [], 0, [], 0)
+
+		Events.sendEvent("NotificationsReceived", [{"typeId": "imtauth.UserConnectionInvited", "subjectTypeId": "MyConnection", "subjectId": "t1"}])
+		wait(0)
+		compare(client.connectionReads.length, 1, "A notification of a user is not read")
+
+		Events.sendEvent("NotificationsReceived", [{"typeId": "imtauth.UserConnectionRequested", "subjectTypeId": "UserConnectionRequest", "subjectId": "r1"}])
+		wait(0)
+		compare(client.connectionReads.length, 2, "The request is read")
+	}
+
 	function test_aReadingWaitsForTheOneBefore(){
 		let client = createTemporaryObject(userClientComp, testCase)
 		let page = testCase.createUserPage(client)

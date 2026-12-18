@@ -248,6 +248,12 @@ public:
 				const QByteArrayList* roleIdsPtr = nullptr) const = 0;
 
 	/**
+		The permissions the organization of the actor may give to the parties of its contracts: of its product and held by it.
+		A framework contract may bound them further for its parties.
+	*/
+	virtual bool GetGrantablePermissions(const ContractActor& actor, QByteArrayList& permissionIds, QString& errorMessage) const = 0;
+
+	/**
 		The organization of the actor takes back permissions it gave.
 	*/
 	virtual bool WithdrawAllocation(const ContractActor& actor, const QByteArray& contractId, const QByteArray& allocationId, QString& errorMessage) = 0;

@@ -74,6 +74,7 @@
         <Element ComponentName="GetContractAllocationTargets" X="1000" Y="2250" Note=""/>
         <Element ComponentName="GiveContractPermissionsToMany" X="1300" Y="2250" Note=""/>
         <Element ComponentName="GiveContractPermissions" X="400" Y="2400" Note=""/>
+        <Element ComponentName="GetContractGrantablePermissions" X="400" Y="2475" Note=""/>
         <Element ComponentName="WithdrawContractPermissions" X="700" Y="2400" Note=""/>
         <Element ComponentName="AddContractAttachment" X="100" Y="2400" Note=""/>
         <Element ComponentName="SetContractPrivateInfo" X="1000" Y="2400" Note=""/>

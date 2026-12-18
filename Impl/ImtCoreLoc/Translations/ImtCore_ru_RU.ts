@@ -7243,6 +7243,114 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>Reject</source>
         <translation>Отклонить</translation>
     </message>
+    <message>
+        <source>Contract accepted by a user</source>
+        <translation>Контракт принят пользователем</translation>
+    </message>
+    <message>
+        <source>{count, plural, =1 {{actor} accepted the contract &quot;{subject}&quot;} other {# users accepted the contract &quot;{subject}&quot;, the latest {actor}}}</source>
+        <translation>{count, plural, =1 {{actor} принимает контракт «{subject}»} other {Контракт «{subject}» приняли пользователи: #, последний — {actor}}}</translation>
+    </message>
+    <message>
+        <source>Contract refused by a user</source>
+        <translation>Отказ пользователя от контракта</translation>
+    </message>
+    <message>
+        <source>{count, plural, =1 {{actor} refused the contract &quot;{subject}&quot;} other {# users refused the contract &quot;{subject}&quot;, the latest {actor}}}</source>
+        <translation>{count, plural, =1 {{actor} отказывается от контракта «{subject}»} other {От контракта «{subject}» отказались пользователи: #, последний — {actor}}}</translation>
+    </message>
+    <message>
+        <source>&quot;{partner}&quot; removed you from the contract &quot;{subject}&quot;</source>
+        <translation>«{partner}» исключает вас из контракта «{subject}»</translation>
+    </message>
+    <message>
+        <source>Contract ended</source>
+        <translation>Контракт завершён</translation>
+    </message>
+    <message>
+        <source>&quot;{partner}&quot; ended the contract &quot;{subject}&quot;</source>
+        <translation>«{partner}» завершает контракт «{subject}»</translation>
+    </message>
+    <message>
+        <source>Contract ends</source>
+        <translation>Контракт завершается</translation>
+    </message>
+    <message>
+        <source>&quot;{partner}&quot; ends the contract &quot;{subject}&quot; on {date}</source>
+        <translation>«{partner}» завершает контракт «{subject}» {date}</translation>
+    </message>
+    <message>
+        <source>Connection request of a user</source>
+        <translation>Запрос подключения от пользователя</translation>
+    </message>
+    <message>
+        <source>{actor} asks to connect to &quot;{subject}&quot;</source>
+        <translation>{actor} просит подключиться к «{subject}»</translation>
+    </message>
+    <message>
+        <source>Invitation to connect</source>
+        <translation>Приглашение подключиться</translation>
+    </message>
+    <message>
+        <source>&quot;{subject}&quot; invites you to connect</source>
+        <translation>«{subject}» приглашает вас подключиться</translation>
+    </message>
+    <message>
+        <source>Connection request accepted</source>
+        <translation>Запрос подключения принят</translation>
+    </message>
+    <message>
+        <source>&quot;{subject}&quot; accepted your connection request</source>
+        <translation>«{subject}» принимает ваш запрос подключения</translation>
+    </message>
+    <message>
+        <source>Connection request declined</source>
+        <translation>Запрос подключения отклонён</translation>
+    </message>
+    <message>
+        <source>&quot;{subject}&quot; declined your connection request</source>
+        <translation>«{subject}» отклоняет ваш запрос подключения</translation>
+    </message>
+    <message>
+        <source>Invitation to connect accepted</source>
+        <translation>Приглашение подключиться принято</translation>
+    </message>
+    <message>
+        <source>{actor} accepted the invitation to connect to &quot;{subject}&quot;</source>
+        <translation>{actor} принимает приглашение подключиться к «{subject}»</translation>
+    </message>
+    <message>
+        <source>Invitation to connect declined</source>
+        <translation>Приглашение подключиться отклонено</translation>
+    </message>
+    <message>
+        <source>{actor} declined the invitation to connect to &quot;{subject}&quot;</source>
+        <translation>{actor} отклоняет приглашение подключиться к «{subject}»</translation>
+    </message>
+    <message>
+        <source>Connection removed by a user</source>
+        <translation>Пользователь отключился</translation>
+    </message>
+    <message>
+        <source>{actor} removed the connection with &quot;{subject}&quot;</source>
+        <translation>{actor} отключается от «{subject}»</translation>
+    </message>
+    <message>
+        <source>Connection removed by an organization</source>
+        <translation>Организация отключила пользователя</translation>
+    </message>
+    <message>
+        <source>&quot;{subject}&quot; removed the connection with you</source>
+        <translation>«{subject}» отключает вас</translation>
+    </message>
+    <message>
+        <source>Connected organization</source>
+        <translation>Подключённая организация</translation>
+    </message>
+    <message>
+        <source>Own contract proposal</source>
+        <translation>Собственное предложение контракта</translation>
+    </message>
 </context>
 <context>
     <name>AuthorizationController</name>
@@ -10582,6 +10690,22 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>The template is edited in the role, on the page Roles of the parties. %1 gives the permissions to its groups; while the contract is in force, their members work in your organization with them.</source>
         <translation>Шаблон правится в роли, на странице «Роли сторон». %1 выдаёт права своим группам; пока контракт действует, их участники работают с ними в вашей организации.</translation>
     </message>
+    <message>
+        <source>Loading...</source>
+        <translation>Загрузка...</translation>
+    </message>
+    <message>
+        <source>Could not load the permissions</source>
+        <translation>Не удалось загрузить права</translation>
+    </message>
+    <message>
+        <source>The users of the list get the selected permissions while the contract is in force, once they accept its terms.</source>
+        <translation>Пользователи списка получают выбранные права, пока контракт действует, после того как примут его условия.</translation>
+    </message>
+    <message>
+        <source>The users of the list get the selected permissions while the contract is in force. No personal acceptance is required.</source>
+        <translation>Пользователи списка получают выбранные права, пока контракт действует. Личное согласие не требуется.</translation>
+    </message>
 </context>
 <context>
     <name>ContractDialog</name>
@@ -11425,6 +11549,22 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>Set for the whole organization</source>
         <translation>Задать для всей организации</translation>
     </message>
+    <message>
+        <source>The users of the list receive the permissions given to the list while the contract is in force, once they accept its terms.</source>
+        <translation>Пользователи списка получают права, выданные списку, пока контракт действует, после того как примут его условия.</translation>
+    </message>
+    <message>
+        <source>The users of the list receive the permissions given to the list while the contract is in force. No personal acceptance is required.</source>
+        <translation>Пользователи списка получают права, выданные списку, пока контракт действует. Личное согласие не требуется.</translation>
+    </message>
+    <message>
+        <source>Group members receive only the permissions granted to their group, while the contract is in force and after accepting its terms.</source>
+        <translation>Участники группы получают только права, выданные их группе, пока контракт действует и после принятия его условий.</translation>
+    </message>
+    <message>
+        <source>Group members receive only the permissions granted to their group, while the contract is in force. No personal acceptance is required.</source>
+        <translation>Участники группы получают только права, выданные их группе, пока контракт действует. Личное согласие не требуется.</translation>
+    </message>
 </context>
 <context>
     <name>ContractReasonDialog</name>
@@ -12092,6 +12232,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     <message>
         <source>Terms declined by a user</source>
         <translation>Пользователь отказался от условий</translation>
+    </message>
+    <message>
+        <source>Refused</source>
+        <translation>Отказ</translation>
     </message>
 </context>
 <context>
@@ -13348,6 +13492,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     <message>
         <source>Decline the terms</source>
         <translation>Отказаться от условий</translation>
+    </message>
+    <message>
+        <source>The contract ends then for all its users.</source>
+        <translation>Тогда контракт заканчивается для всех его пользователей.</translation>
     </message>
 </context>
 <context>
@@ -15936,6 +16084,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+18"/>
         <source>The server returned no data. Please try again.</source>
         <translation>Сервер не вернул данных. Попробуйте ещё раз.</translation>
+    </message>
+    <message>
+        <source>Could not load the permissions</source>
+        <translation>Не удалось загрузить права</translation>
     </message>
 </context>
 <context>
@@ -23322,6 +23474,14 @@ ID входных данных: </translation>
         <source>Add Group</source>
         <translation>Добавить группу</translation>
     </message>
+    <message>
+        <source>Documents you share with organizations under your contracts with them.</source>
+        <translation>Документы, которыми вы делитесь с организациями по контрактам с ними.</translation>
+    </message>
+    <message>
+        <source>You share no documents</source>
+        <translation>Вы не делитесь ни одним документом</translation>
+    </message>
 </context>
 <context>
     <name>TenantEditor</name>
@@ -29326,6 +29486,31 @@ ID входных данных: </translation>
     <message>
         <source>No organization is connected to you</source>
         <translation>С вами не связана ни одна организация</translation>
+    </message>
+</context>
+<context>
+    <name>ContractsApiClient</name>
+    <message>
+        <source>Could not load the permissions</source>
+        <translation>Не удалось загрузить права</translation>
+    </message>
+</context>
+<context>
+    <name>ContractAudiencePage</name>
+    <message>
+        <source>%1 refused the contract. Removed from the list, the answer is forgotten: added again, the user answers anew.</source>
+        <translation>%1 отказался от контракта. При удалении из списка ответ забывается: добавленный снова, пользователь отвечает заново.</translation>
+    </message>
+</context>
+<context>
+    <name>PersonalSpaceDialog</name>
+    <message>
+        <source>Organizations</source>
+        <translation>Организации</translation>
+    </message>
+    <message>
+        <source>My proposals</source>
+        <translation>Мои предложения</translation>
     </message>
 </context>
 </TS>

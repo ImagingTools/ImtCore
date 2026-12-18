@@ -13,6 +13,25 @@ namespace imtservergql
 
 // protected methods
 
+// reimplemented (imtservergql::CPermissibleGqlRequestHandlerComp)
+
+bool CDocumentShareControllerComp::CheckPermissions(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const
+{
+	// A user in its personal space holds no organization permissions: it reads, changes and revokes only what it gave, as the handlers check
+	imtbase::TenantType tenantType = imtbase::TT_ORGANIZATION;
+	const bool isPersonalSpace = !GetShareOwnerId(gqlRequest, tenantType).isEmpty() && tenantType == imtbase::TT_USER;
+	if (!isPersonalSpace){
+		return BaseClass::CheckPermissions(gqlRequest, errorMessage);
+	}
+
+	const QByteArray commandId = gqlRequest.GetCommandId();
+
+	return commandId == sdl::V1_0::imtbase::CGetOrganizationDocumentSharesGqlRequest::GetCommandId()
+				|| commandId == sdl::V1_0::imtbase::CUpdateDocumentSharesGqlRequest::GetCommandId()
+				|| commandId == sdl::V1_0::imtbase::CRemoveOrganizationDocumentSharesGqlRequest::GetCommandId();
+}
+
+
 // reimplemented (sdl::V1_0::imtbase::CDocumentSharesGqlHandlerCompBase)
 
 sdl::V1_0::imtbase::CGetOrganizationDocumentSharesPayload CDocumentShareControllerComp::OnGetOrganizationDocumentShares(

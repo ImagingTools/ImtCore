@@ -914,6 +914,37 @@ bool CContractControllerComp::CollectCounterparties(
 }
 
 
+sdlauth::CGetContractGrantablePermissionsPayload CContractControllerComp::OnGetContractGrantablePermissions(
+			const sdlauth::CGetContractGrantablePermissionsGqlRequest& getContractGrantablePermissionsRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	sdlauth::CGetContractGrantablePermissionsPayload response;
+
+	const sdlauth::GetContractGrantablePermissionsRequestArguments arguments = getContractGrantablePermissionsRequest.GetRequestedArguments();
+	const QByteArray tenantId = arguments.input ? arguments.input->tenantId.value_or(QByteArray()) : QByteArray();
+
+	imtauth::ContractActor actor;
+	QString error;
+	if (!CheckAccess(gqlRequest, tenantId, s_giveContractPermissionsPermission, actor, error)){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	QByteArrayList permissionIds;
+	if (!m_contractManagerCompPtr->GetGrantablePermissions(actor, permissionIds, error)){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	response.permissionIds = imtsdl::ToElementList(permissionIds);
+
+	return response;
+}
+
+
 sdlauth::CGetContractAllocationTargetsPayload CContractControllerComp::OnGetContractAllocationTargets(
 			const sdlauth::CGetContractAllocationTargetsGqlRequest& getContractAllocationTargetsRequest,
 			const ::imtgql::CGqlRequest& gqlRequest,

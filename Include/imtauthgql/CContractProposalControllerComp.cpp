@@ -646,8 +646,10 @@ void CContractProposalControllerComp::NotifyClosed(const imtauth::UserContractPr
 	imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(proposal.tenantId);
 	const QString tenantName = tenantPtr.IsValid() ? tenantPtr->GetTenantName() : QString();
 
-	// The answer is shown among the proposals of the user; the notification only tells it, in every space
+	// Opened among the proposals of the user, from every space
 	imtnotify::ObjectLinkInfo subject;
+	subject.id = proposal.proposalId;
+	subject.typeId = tn::s_myContractProposalTypeId;
 	subject.name = proposal.name;
 
 	imtnotify::NotificationArguments arguments;

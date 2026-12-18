@@ -103,6 +103,21 @@ TestCase {
 		compare(ctx.incoming.model[0].state, "Active")
 	}
 
+	// A user receives nothing in the personal space: only what it gave is read and shown
+	function test_personalSpaceReadsAndShowsOnlyTheGivenDocuments() {
+		GqlTestTransport.queueResponse("GetOrganizationDocumentShares", answer([share("out1", {"contractId": "k1"})], 1))
+		const ctx = build({"isPersonal": true})
+		tryVerify(function() { return ctx.outgoing.model.length === 1 }, 3000, "The given documents are read")
+		wait(50)
+
+		const reads = shareReads()
+		compare(reads.length, 1)
+		compare(reads[0].direction, "Outgoing")
+		verify(ctx.outgoing.visible)
+		verify(!ctx.incoming.visible)
+		compare(ctx.page.showIncoming, false)
+	}
+
 	function test_searchAndTheNextPortionAreReadFromTheServer() {
 		GqlTestTransport.queueResponse("GetOrganizationDocumentShares", answer(shares("a", 50), 70))
 		GqlTestTransport.queueResponse("GetOrganizationDocumentShares", answer([], 0))

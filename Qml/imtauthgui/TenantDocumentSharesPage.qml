@@ -30,6 +30,8 @@ Item {
 	property string contractId: ""
 	// The records of the organization for the contract, for its decision about the received documents
 	property var privateInfo: null
+	// The personal space of the user: it gives documents and receives none
+	property bool isPersonal: false
 
 	property string errorText: ""
 
@@ -38,13 +40,15 @@ Item {
 	property var contractGroupIds: sharesPage.privateInfo && sharesPage.privateInfo.documentGroupIds ? sharesPage.privateInfo.documentGroupIds : []
 
 	Component.onCompleted: {
-		incomingProvider.fetch("")
+		if (!sharesPage.isPersonal)
+			incomingProvider.fetch("")
 		outgoingProvider.fetch("")
 	}
 
 	// After a change the loaded rows are read again, as many as were loaded
 	function updateModel(){
-		incomingProvider.reload()
+		if (!sharesPage.isPersonal)
+			incomingProvider.reload()
 		outgoingProvider.reload()
 	}
 
@@ -379,7 +383,7 @@ Item {
 
 	// The lists, the search box and the header share one centered column
 	readonly property int contentWidth: Math.min(sharesPage.width - 2 * Style.marginXL, Style.contentWidthMax)
-	property bool showIncoming: true
+	property bool showIncoming: !sharesPage.isPersonal
 	readonly property var checkedIncomingIds: incomingList.selectionManager ? incomingList.selectionManager.selectedIds : []
 	readonly property var checkedOutgoingIds: outgoingList.selectionManager ? outgoingList.selectionManager.selectedIds : []
 
@@ -413,6 +417,7 @@ Item {
 
 		SegmentedButton {
 			height: Style.controlHeightM
+			visible: !sharesPage.isPersonal
 			isExclusive: true
 
 			Button {
@@ -440,7 +445,9 @@ Item {
 			width: parent.width
 			text: sharesPage.showIncoming
 				? qsTr("Documents other organizations and users share with yours under contracts. Your members see them within their own permissions, as far as your organization gives them.")
-				: qsTr("Documents your organization shares with other organizations under contracts.")
+				: sharesPage.isPersonal
+					? qsTr("Documents you share with organizations under your contracts with them.")
+					: qsTr("Documents your organization shares with other organizations under contracts.")
 			color: Style.inactiveTextColor
 			font.pixelSize: Style.fontSizeS
 			wrapMode: Text.WordWrap
@@ -610,7 +617,7 @@ Item {
 			: [qsTr("Document"), qsTr("To"), qsTr("Contract"), qsTr("Access"), qsTr("State"), ""]
 		columnDelegateIds: ["objectName", "actions"]
 		columnDelegateComponents: [outgoingDocumentCellComp, outgoingActionsCellComp]
-		emptyText: outgoingList.filterText !== "" ? qsTr("No documents match the filter") : qsTr("This organization shares no documents")
+		emptyText: outgoingList.filterText !== "" ? qsTr("No documents match the filter") : sharesPage.isPersonal ? qsTr("You share no documents") : qsTr("This organization shares no documents")
 		filterPlaceholder: qsTr("Search by document or organization...")
 		filterRightInset: outgoingCommands.width + Style.marginL
 

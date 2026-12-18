@@ -3,6 +3,8 @@
 
 
 // ImtCore includes
+#include <imtbase/IObjectCollection.h>
+#include <imtnotify/INotificationSender.h>
 #include <imtauth/ITenantConnectionRequestManager.h>
 #include <imtauth/ITenantDirectory.h>
 #include <imtauth/ITenantManager.h>
@@ -33,6 +35,8 @@ public:
 		I_ASSIGN(m_membershipManagerCompPtr, "MembershipManager", "Members and their permissions in the organizations", true, "TenantMembershipManager");
 		I_ASSIGN(m_connectionRequestManagerCompPtr, "ConnectionRequestManager", "Connection codes of the organizations; without it a user cannot ask by a code", false, "ConnectionRequestManager");
 		I_ASSIGN(m_directoryCompPtr, "TenantDirectory", "Directory of the organizations; without it a user cannot ask an organization listed there", false, "TenantDirectory");
+		I_ASSIGN(m_notificationSenderCompPtr, "NotificationSender", "Notification center that tells the other side about the requests, their answers and the removed connections", false, "NotificationSender");
+		I_ASSIGN(m_userCollectionCompPtr, "UserCollection", "Users: the name of the user who acts", false, "UserCollection");
 	I_END_COMPONENT;
 
 protected:
@@ -121,7 +125,33 @@ private:
 				imtauth::UserConnectionRequest::Status status,
 				const QByteArray& respondedByUserId) const;
 
-	sdl::V1_0::imtauth::CUserConnectionCommandPayload RemoveConnection(const QByteArray& tenantId, const QByteArray& userId) const;
+	/**
+		\param isByUser	The user removes it, else the organization.
+	*/
+	sdl::V1_0::imtauth::CUserConnectionCommandPayload RemoveConnection(const QByteArray& tenantId, const QByteArray& userId, bool isByUser) const;
+
+	/**
+		Tell the owner of the organization, in its inbox, about a request or a connection of a user.
+	*/
+	void NotifyOrganization(
+				const QByteArray& tenantId,
+				const QByteArray& typeId,
+				const QByteArray& requestId,
+				const QByteArray& groupKey,
+				istd::IInformationProvider::InformationCategory severity) const;
+	/**
+		Tell the user, in its personal inbox, about an organization: it opens the organizations of the user.
+	*/
+	void NotifyUser(
+				const QByteArray& userId,
+				const QByteArray& tenantId,
+				const QByteArray& typeId,
+				const QByteArray& groupKey,
+				istd::IInformationProvider::InformationCategory severity) const;
+	/**
+		Withdraw the notification of a request that is no longer pending, from both sides.
+	*/
+	void WithdrawRequest(const QByteArray& requestId, const QByteArray& tenantId) const;
 
 private:
 	I_REF(imtauth::IUserTenantConnections, m_connectionsCompPtr);
@@ -129,6 +159,8 @@ private:
 	I_REF(imtauth::ITenantMembershipManager, m_membershipManagerCompPtr);
 	I_REF(imtauth::ITenantConnectionRequestManager, m_connectionRequestManagerCompPtr);
 	I_REF(imtauth::ITenantDirectory, m_directoryCompPtr);
+	I_REF(imtnotify::INotificationSender, m_notificationSenderCompPtr);
+	I_REF(imtbase::IObjectCollection, m_userCollectionCompPtr);
 };
 
 

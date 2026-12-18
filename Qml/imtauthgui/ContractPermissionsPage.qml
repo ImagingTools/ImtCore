@@ -174,9 +174,13 @@ Item {
 			wrapMode: Text.WordWrap
 			text: (permissionsPage.allocationRows.length === 0 ? qsTr("No permissions are given yet.") + " " : "")
 				+ (permissionsPage.editor && permissionsPage.editor.isInternal
-				   ? (permissionsPage.editor.contract && permissionsPage.editor.contract.personalAcceptanceRequired === true
-					  ? qsTr("Group members receive only the permissions granted to their group, while the contract is in force and after accepting its terms.")
-					  : qsTr("Group members receive only the permissions granted to their group, while the contract is in force. No personal acceptance is required."))
+				   ? (permissionsPage.editor.hasAudience
+					  ? (permissionsPage.editor.contract && permissionsPage.editor.contract.personalAcceptanceRequired === true
+						 ? qsTr("The users of the list receive the permissions given to the list while the contract is in force, once they accept its terms.")
+						 : qsTr("The users of the list receive the permissions given to the list while the contract is in force. No personal acceptance is required."))
+					  : (permissionsPage.editor.contract && permissionsPage.editor.contract.personalAcceptanceRequired === true
+						 ? qsTr("Group members receive only the permissions granted to their group, while the contract is in force and after accepting its terms.")
+						 : qsTr("Group members receive only the permissions granted to their group, while the contract is in force. No personal acceptance is required.")))
 				   : qsTr("Each party gives its own permissions to the parties it is linked with, and may take them back at any time. The receiver chooses which of its groups get them: for all its contracts, for this contract, or for one allocation (button Groups). While the contract is in force, the members of these groups work in the organization of the giver. Only the receiver sees and chooses its groups."))
 			font.pixelSize: Style.fontSizeS
 			color: Style.inactiveTextColor

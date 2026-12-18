@@ -1527,6 +1527,7 @@ bool CContractManagerComp::AnswerContract(
 	record.journal.append(CreateEntry(actor, isAccepted ? IContractEventInfo::ET_TERMS_ACCEPTED : IContractEventInfo::ET_TERMS_DECLINED, comment.trimmed()));
 	QVariantMap answered = CreateTenantEvent(TenantEvent::s_contractTermsAnswered, *contractPtr, QByteArray(), {contractPtr->GetInitiatorTenantId()});
 	answered.insert(TenantEvent::s_userId, actor.userId);
+	answered.insert(TenantEvent::s_isAccepted, isAccepted);
 	record.events.append(answered);
 	Announce(*contractPtr, record);
 
@@ -1664,6 +1665,8 @@ bool CContractManagerComp::RemoveContractAudience(
 		}
 	}
 
+	// Every user taken out is told, a portion at a time
+	QList<QVariantMap> removedEvents;
 	for (int index = 0; index < uniqueIds.size(); index += IContractAudience::s_maxListedUsers){
 		ContractAudienceChange portionChange;
 		if (!m_contractAudienceCompPtr->RemoveUsers(contractId, uniqueIds.mid(index, IContractAudience::s_maxListedUsers), portionChange)){
@@ -1673,6 +1676,16 @@ bool CContractManagerComp::RemoveContractAudience(
 		}
 
 		ForgetAudienceAnswers(*contractPtr, portionChange.userIds);
+		if (!portionChange.userIds.isEmpty()){
+			QVariantMap removed = CreateTenantEvent(TenantEvent::s_contractAudienceRemoved, *contractPtr, QByteArray(), {contractPtr->GetInitiatorTenantId()});
+			QStringList removedIds;
+			for (const QByteArray& userId : std::as_const(portionChange.userIds)){
+				removedIds.append(QString::fromUtf8(userId));
+			}
+
+			removed.insert(TenantEvent::s_userIds, removedIds);
+			removedEvents.append(removed);
+		}
 
 		change.removedCount += portionChange.removedCount;
 		for (const QByteArray& userId : std::as_const(portionChange.userIds)){
@@ -1693,6 +1706,7 @@ bool CContractManagerComp::RemoveContractAudience(
 	ChangeRecord record;
 	record.journal.append(CreateEntry(actor, IContractEventInfo::ET_AUDIENCE_REMOVED, QString::number(change.removedCount)));
 	record.events.append(QVariantMap{{TenantEvent::s_type, TenantEvent::s_contractAudienceChanged}, {TenantEvent::s_tenantId, contractPtr->GetInitiatorTenantId()}, {TenantEvent::s_contractId, contractPtr->GetContractId()}});
+	record.events.append(removedEvents);
 	Announce(*contractPtr, record);
 
 	return true;
@@ -2119,6 +2133,28 @@ bool CContractManagerComp::ApplyRoleTemplate(const ContractActor& actor, const Q
 
 		results += contractResults;
 	}
+
+	return true;
+}
+
+
+bool CContractManagerComp::GetGrantablePermissions(const ContractActor& actor, QByteArrayList& permissionIds, QString& errorMessage) const
+{
+	permissionIds.clear();
+	if (actor.tenantId.isEmpty()){
+		errorMessage = QStringLiteral("The organization is missing");
+
+		return false;
+	}
+
+	// The same scope a given permission is checked against
+	AllocationScope scope;
+	if (!ReadAllocationScope(actor.productId, actor.tenantId, scope, errorMessage)){
+		return false;
+	}
+
+	permissionIds = FilterToScope(QByteArrayList(scope.productPermissions.cbegin(), scope.productPermissions.cend()), scope);
+	std::sort(permissionIds.begin(), permissionIds.end());
 
 	return true;
 }

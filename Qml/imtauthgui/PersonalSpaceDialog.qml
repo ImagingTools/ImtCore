@@ -57,6 +57,19 @@ Dialog {
 			width: dialog.width
 			height: dialog.height - Style.controlHeightL
 
+			// The badges count again when a contract or an organization asks the user
+			function onNotificationsReceived(items) {
+				for (var i = 0; i < items.length; i++) {
+					if (items[i].subjectTypeId === "UserContract")
+						Qt.callLater(content.readContractsBadge)
+					else if (items[i].subjectTypeId === "MyConnection")
+						Qt.callLater(content.readInvitationsBadge)
+				}
+			}
+
+			Component.onCompleted: Events.subscribeEvent("NotificationsReceived", content.onNotificationsReceived)
+			Component.onDestruction: Events.unSubscribeEvent("NotificationsReceived", content.onNotificationsReceived)
+
 			MultiPageView {
 				id: multiPageView
 				objectName: "personalSpacePages"
@@ -160,6 +173,7 @@ Dialog {
 
 				UserConnectionsPage {
 					side: "User"
+					title: qsTr("Organizations")
 					apiClient: dialog.connectionsApiClient
 					proposalsApiClient: dialog.proposalsApiClient
 
@@ -171,6 +185,7 @@ Dialog {
 				id: documentSharesPageComp
 
 				TenantDocumentSharesPage {
+					isPersonal: true
 				}
 			}
 
@@ -192,6 +207,7 @@ Dialog {
 
 				ContractProposalsPage {
 					side: "User"
+					title: qsTr("My proposals")
 					apiClient: dialog.proposalsApiClient
 				}
 			}

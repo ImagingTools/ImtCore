@@ -167,7 +167,7 @@ SimpleCollectionPage {
 	// The period holds two dates or a date and "open-ended", the response of the user a short sentence
 	columnWidthPercents: contractsPage.isUserSide
 		? [11, 16, 15, 10, 20, 10, 18]
-		: (contractsPage.hasOtherProducts ? [12, 18, 8, 14, 12, 12, 24] : [12, 22, 15, 13, 13, 25])
+		: (contractsPage.hasOtherProducts ? [11, 16, 8, 13, 19, 11, 22] : [12, 20, 14, 20, 12, 22])
 
 	// The column of the product appears once a loaded portion has a contract of another product
 	Connections {

@@ -21,6 +21,11 @@ Item {
 
 	anchors.fill: parent
 
+	// The title of the page where no header shows it, as in the personal space
+	property string title: ""
+	// The content is as wide as the one of the other pages and centered
+	readonly property int __sideMargin: Math.max((proposalsPage.width - Math.min(proposalsPage.width - Style.marginXL * 2, Style.contentWidthMax)) / 2, Style.marginXL)
+
 	// "User" or "Organization"
 	property string side: "Organization"
 	// ContractProposalsApiClient
@@ -159,6 +164,21 @@ Item {
 			Qt.callLater(proposalsPage.updateGui)
 	}
 
+	// A proposal or an answer of the other side is read at once
+	function __onNotificationsReceived(items) {
+		var subjectTypeId = proposalsPage.isUserSide ? "MyContractProposal" : "ContractProposal"
+		for (var i = 0; i < items.length; i++) {
+			if (items[i].subjectTypeId === subjectTypeId) {
+				if (proposalsPage.visible)
+					Qt.callLater(proposalsPage.updateGui)
+				return
+			}
+		}
+	}
+
+	Component.onCompleted: Events.subscribeEvent("NotificationsReceived", proposalsPage.__onNotificationsReceived)
+	Component.onDestruction: Events.unSubscribeEvent("NotificationsReceived", proposalsPage.__onNotificationsReceived)
+
 	// The search starts again from the first page
 	function setFilter(text) {
 		if (proposalsPage.__text === text)
@@ -250,11 +270,20 @@ Item {
 		anchors.top: parent.top
 		anchors.topMargin: Style.marginXL
 		anchors.left: parent.left
-		anchors.leftMargin: Style.marginXL
+		anchors.leftMargin: proposalsPage.__sideMargin
 		anchors.right: parent.right
-		anchors.rightMargin: Style.marginXL
+		anchors.rightMargin: proposalsPage.__sideMargin
 
 		spacing: Style.marginM
+
+		BaseText {
+			objectName: "PageTitle"
+			visible: proposalsPage.title !== ""
+			text: proposalsPage.title
+			font.pixelSize: Style.fontSizeXL
+			font.bold: true
+			color: Style.textColor
+		}
 
 		BaseText {
 			objectName: "ProposalsSummary"
@@ -285,9 +314,9 @@ Item {
 		anchors.top: headerColumn.bottom
 		anchors.topMargin: Style.marginM
 		anchors.left: parent.left
-		anchors.leftMargin: Style.marginXL
+		anchors.leftMargin: proposalsPage.__sideMargin
 		anchors.right: parent.right
-		anchors.rightMargin: Style.marginXL
+		anchors.rightMargin: proposalsPage.__sideMargin
 		anchors.bottom: pageControls.visible ? pageControls.top : parent.bottom
 		anchors.bottomMargin: Style.marginXL
 
@@ -309,7 +338,7 @@ Item {
 	Row {
 		id: pageControls
 		anchors.right: parent.right
-		anchors.rightMargin: Style.marginXL
+		anchors.rightMargin: proposalsPage.__sideMargin
 		anchors.bottom: parent.bottom
 		anchors.bottomMargin: Style.marginL
 		spacing: Style.marginM
@@ -365,6 +394,12 @@ Item {
 		proposalsHeaders.addHeader("actions", "", false, false)
 		proposalsTable.setColumnContentById("actions", proposalActionsComp)
 		proposalsTable.headers = proposalsHeaders
+		// The state of the user is a short sentence
+		proposalsTable.setColumnWidthPercent("name", 20)
+		proposalsTable.setColumnWidthPercent(proposalsPage.isUserSide ? "organization" : "user", 18)
+		proposalsTable.setColumnWidthPercent("state", proposalsPage.isUserSide ? 28 : 18)
+		proposalsTable.setColumnWidthPercent(proposalsPage.isUserSide ? "answer" : "message", proposalsPage.isUserSide ? 14 : 22)
+		proposalsTable.setColumnWidthPercent("since", 10)
 	}
 
 	Component {

@@ -62,7 +62,8 @@ Item {
 	// The links of the notifications open the editor of the organization on the page they name:
 	// "Tenants/Contracts", "Tenants/Contract/<id>", "Tenants/Role/<id>" in the current organization,
 	// "Tenants/Contract/<organization>/<id>" and "Tenants/Tenant/<organization>" in any of the user's, switching to it first.
-	// "Tenants/MyContract/<id>" opens a contract of the user to answer, where the user works
+	// "Tenants/MyContract/<id>" opens a contract of the user to answer, where the user works;
+	// "Tenants/MyProposals/<id>" and "Tenants/MyConnections/<id>" open the personal space on its proposals or organizations
 	NavigableItem {
 		paths: ["Tenants"]
 		forwardRest: false
@@ -79,11 +80,23 @@ Item {
 
 	Component.onCompleted: {
 		Events.subscribeEvent("SetUserPanelEnabled", userPanel.setUserPanelEnabled);
+		Events.subscribeEvent("NotificationsReceived", userPanel.__onNotificationsReceived);
 		userPanel.__loadOrganizations();
 	}
 	
 	Component.onDestruction: {
 		Events.unSubscribeEvent("SetUserPanelEnabled", userPanel.setUserPanelEnabled);
+		Events.unSubscribeEvent("NotificationsReceived", userPanel.__onNotificationsReceived);
+	}
+
+	// A contract or an organization asking the user counts what waits for its answer again
+	function __onNotificationsReceived(items){
+		for (var i = 0; i < items.length; i++){
+			if (items[i].subjectTypeId === "UserContract" || items[i].subjectTypeId === "MyConnection"){
+				Qt.callLater(userPanel.readPersonalCounts);
+				return;
+			}
+		}
 	}
 
 	Connections {
@@ -454,7 +467,8 @@ Item {
 			"openContractsPage": section === "Contracts",
 			"contractToOpenId": section === "Contract" ? objectId : "",
 			"proposalToOpenId": section === "ContractProposal" ? objectId : "",
-			"roleToOpenId": section === "Role" ? objectId : ""
+			"roleToOpenId": section === "Role" ? objectId : "",
+			"pageToOpenId": section === "UserConnections" ? "UserConnections" : ""
 		});
 	}
 
@@ -476,6 +490,12 @@ Item {
 			return;
 		}
 
+		if (section === "MyProposals" || section === "MyConnections"){
+			if (restPath.length === 2)
+				userPanel.openPersonalPage(section === "MyProposals" ? "ContractProposals" : "Organizations");
+			return;
+		}
+
 		var otherTenantId = "";
 		if (section === "Tenant" && restPath.length === 2)
 			otherTenantId = objectId;
@@ -493,8 +513,22 @@ Item {
 		userPanel.__openOrganizationSection(section, objectId);
 	}
 
+	// A page of the personal space, switching to it first
+	function openPersonalPage(pageId){
+		if (!AuthorizationController.tenantsEnabled)
+			return;
+		if (userPanel.isPersonalSpace()){
+			userPanel.openPersonalSpace(pageId, "");
+			return;
+		}
+		userPanel.__pathAfterSwitch = {"tenantId": "", "section": "Personal", "objectId": pageId};
+		userPanel.switchOrganization("");
+	}
+
 	function __openOrganizationSection(section, objectId){
-		if (section === "Tenant")
+		if (section === "Personal")
+			userPanel.openPersonalSpace(objectId, "");
+		else if (section === "Tenant")
 			userPanel.openOrganizationEditor("", "");
 		else
 			userPanel.openOrganizationEditor(section, objectId);

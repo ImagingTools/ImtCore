@@ -479,6 +479,21 @@ QByteArray CUserDatabaseDelegateComp::GetCreatorBindingEntityType() const
 }
 
 
+QString CUserDatabaseDelegateComp::OnOwnTable(const QString& statement) const
+{
+	// A product server reads the users of the authorization server through a foreign table of PostgreSQL, which takes no index
+	if (IsSqliteDriver() || IsDuckDbDriver()){
+		return statement;
+	}
+
+	const QString schemaPrefix = GetTableScheme().isEmpty() ? QString() : imtdb::QuoteIdentifier(QString::fromUtf8(GetTableScheme())) + ".";
+	const QString tableLiteral = (schemaPrefix + imtdb::QuoteIdentifier(QString::fromUtf8(GetTableName()))).replace(QLatin1Char('\''), QStringLiteral("''"));
+
+	return QStringLiteral("DO $$BEGIN IF EXISTS (SELECT 1 FROM pg_class WHERE oid = to_regclass('%1') AND relkind IN ('r', 'p')) THEN %2; END IF; END$$")
+				.arg(tableLiteral, statement);
+}
+
+
 void CUserDatabaseDelegateComp::EnsureLoginIndex() const
 {
 	// A sign-in also asks for the exact login (UserIdentifiers::FindUsersByLogin): without the index every user is read
@@ -493,7 +508,7 @@ void CUserDatabaseDelegateComp::EnsureLoginIndex() const
 	const QString indexName = imtdb::QuoteIdentifier(tableName + QStringLiteral("_DocumentLogin"));
 	const QString statement = IsSqliteDriver()
 				? QStringLiteral("CREATE INDEX IF NOT EXISTS %1%2 ON %3 ((%4))").arg(schemaPrefix, indexName, imtdb::QuoteIdentifier(tableName), loginExpression)
-				: QStringLiteral("CREATE INDEX IF NOT EXISTS %1 ON %2%3 ((%4))").arg(indexName, schemaPrefix, imtdb::QuoteIdentifier(tableName), loginExpression);
+				: OnOwnTable(QStringLiteral("CREATE INDEX IF NOT EXISTS %1 ON %2%3 ((%4))").arg(indexName, schemaPrefix, imtdb::QuoteIdentifier(tableName), loginExpression));
 
 	// Without it the sign-in is slower, not wrong: the table is still usable
 	QSqlError error;
@@ -519,7 +534,7 @@ void CUserDatabaseDelegateComp::EnsureNameIndex() const
 				authsql::UserNameKey(QString(), isPostgres),
 				authsql::AsText(QStringLiteral(R"("DocumentId")"), isPostgres));
 	const QString statement = isPostgres
-				? QStringLiteral(R"(CREATE INDEX IF NOT EXISTS %1 ON %2%3 (%4) WHERE "State" <> 'InActive')").arg(indexName, schemaPrefix, imtdb::QuoteIdentifier(tableName), columns)
+				? OnOwnTable(QStringLiteral(R"(CREATE INDEX IF NOT EXISTS %1 ON %2%3 (%4) WHERE "State" <> 'InActive')").arg(indexName, schemaPrefix, imtdb::QuoteIdentifier(tableName), columns))
 				: QStringLiteral(R"(CREATE INDEX IF NOT EXISTS %1%2 ON %3 (%4) WHERE "State" <> 'InActive')").arg(schemaPrefix, indexName, imtdb::QuoteIdentifier(tableName), columns);
 
 	// Without it the lists are slower, not wrong

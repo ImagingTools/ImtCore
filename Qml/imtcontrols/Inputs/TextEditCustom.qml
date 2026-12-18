@@ -32,7 +32,8 @@ ControlBase {
 	property int textSize: Style.fontSizeM;
     property int placeHolderTextSize: textSize;
     property int echoMode: TextInput.Normal;
-	property int margin: Style.marginXS;
+	// The text and its placeholder start where they do in a text field
+	property int margin: Style.marginM;
 
     property bool fontBold: false;
 

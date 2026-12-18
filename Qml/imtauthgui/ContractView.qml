@@ -930,7 +930,7 @@ ViewBase {
 			if (other.roleId && roleIds.indexOf(other.roleId) < 0)
 				roleIds.push(other.roleId)
 			result.push({"tenantId": otherId, "tenantName": other.tenantName || otherId, "roleIds": roleIds,
-						 "isGroup": other.kind === "Group" || other.kind === "Audience"})
+						 "isGroup": other.kind === "Group" || other.kind === "Audience", "isAudience": other.kind === "Audience"})
 		}
 		return result
 	}
@@ -1159,7 +1159,9 @@ ViewBase {
 				? qsTr("Your organization leaves the contract on %1, after the notice period of %2 days. The other parties are told now.")
 					.arg(ContractTexts.dateText(leaveDate.toISOString())).arg(days)
 				: qsTr("The contract has no notice period: your organization leaves it at once.")
-		if (!isLinkLeft)
+		if (contractView.isInternal)
+			text = text + " " + qsTr("The contract ends then for all its users.")
+		else if (!isLinkLeft)
 			text = text + " " + qsTr("No two other parties stay linked with each other, so the contract ends then.")
 		return text
 	}
@@ -1655,10 +1657,10 @@ ViewBase {
 				ModalDialogManager.openDialog(allocationDialogComp, {"partners": partners,
 															 "personalAcceptanceRequired": contractView.contract.personalAcceptanceRequired === true,
 																	 "tenantApiClient": contractView.tenantApiClient,
+																	 "contractsApiClient": contractView.contractsApiClient,
+																	 "tenantId": contractView.tenantId,
 																	 "templateRoles": ContractTexts.templateRoles(contractView.contractsApiClient ? contractView.contractsApiClient.partyRoles : [],
-																												  contractView.tenantId),
-																	 "scopeIds": contractView.stateManager && contractView.stateManager.tenantData
-																		 ? (contractView.stateManager.tenantData.m_tenantPermissions || []) : []})
+																												  contractView.tenantId)})
 			}
 		}
 	}

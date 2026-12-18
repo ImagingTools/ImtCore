@@ -135,6 +135,8 @@ QtObject {
 	// The data is the Base64 of the file
 	function addAttachment(tenantId, contractId, fileName, mimeType, data, replacesAttachmentId, isInternal) {}
 	function fetchAttachment(tenantId, contractId, attachmentId, callback) { callback(null, qsTr("Could not load attachment")) }
+	// The ids the organization may give under its contracts, the same the server checks: callback(payload {permissionIds}, errorText)
+	function fetchGrantablePermissions(tenantId, callback) { callback(null, qsTr("Could not load the permissions")) }
 
 	// Supply only the fields to change: internalNumber, responsibleUserId, notes, reminderDays.
 	function setPrivateInfo(tenantId, contractId, info) {}
