@@ -417,7 +417,18 @@ bool CContractNotificationPublisherComp::NotifyMembers(PendingMemberEvent& pendi
 			}
 		}
 
-		return NotifyAnswer(pending, contract);
+		// The organization is told the answers of its list, not of the members of its groups
+		if (!hasAudience){
+			return true;
+		}
+
+		bool isListed = false;
+		int acceptanceRequired = 0;
+		if (!m_contractAudienceCompPtr->FindEntry(contractId, userId, isListed, acceptanceRequired)){
+			return false;
+		}
+
+		return isListed ? NotifyAnswer(pending, contract) : true;
 	}
 
 	const auto state = imtauth::ComputeContractState(contract, QDateTime::currentDateTimeUtc()).state;
