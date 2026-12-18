@@ -32,8 +32,7 @@ TestCase {
 		const client = createTemporaryObject(clientComp, testCase)
 		const page = createTemporaryObject(pageComp, testCase.parent, {contractsApiClient: client, model: {m_id: "org"}})
 		verify(page !== null)
-		page.updateGui()
-		verify(client.reads.length > 0)
+		tryVerify(function() { return client.reads.length > 0 })
 		return {client: client, page: page}
 	}
 
@@ -55,6 +54,23 @@ TestCase {
 		old.respond(["foreign"], "")
 		verify(!ctx.page.__loaded)
 		compare(ctx.page.receivedGroupIds, [])
+	}
+
+	function test_pageMadeHiddenReadsOnceWhenShown() {
+		const client = createTemporaryObject(clientComp, testCase)
+		const page = createTemporaryObject(pageComp, testCase.parent, {contractsApiClient: client, model: {m_id: "org"}, visible: false})
+		wait(50)
+		compare(client.reads.length, 0)
+		page.visible = true
+		wait(50)
+		compare(client.reads.length, 1)
+	}
+
+	function test_pageMadeShownReadsOnce() {
+		const client = createTemporaryObject(clientComp, testCase)
+		createTemporaryObject(pageComp, testCase.parent, {contractsApiClient: client, model: {m_id: "org"}})
+		wait(50)
+		compare(client.reads.length, 1)
 	}
 
 	function test_failedReadKeepsTheGroupsUnloaded() {

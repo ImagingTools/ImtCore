@@ -40,6 +40,7 @@ Item {
 	property int __acceptedCount: 0
 	property int __declinedCount: 0
 	readonly property int __pageSize: 50
+	readonly property int __candidateItemWidth: 360
 	property int __offset: 0
 	property string __text: ""
 	// Empty for every answer
@@ -52,7 +53,13 @@ Item {
 	// The acceptance of the users added: -1 as the contract, 1 they must accept, 0 signed automatically
 	property int acceptanceChoice: -1
 
+	// The editor asks for it when the page is made and after every read of the contract: these and the change of the
+	// contract in the same round give one read
 	function updateGui() {
+		Qt.callLater(audiencePage.__updateIfVisible)
+	}
+
+	function __read() {
 		if (!audiencePage.apiClient || audiencePage.scopeKey === "")
 			return
 		if (audiencePage.__loading) {
@@ -89,7 +96,7 @@ Item {
 					PopupManager.addErrorMessage(errorText, true)
 			}
 			if (refreshNeeded)
-				audiencePage.updateGui()
+				audiencePage.__read()
 		})
 	}
 
@@ -111,7 +118,7 @@ Item {
 
 	function __updateIfVisible() {
 		if (audiencePage.visible)
-			audiencePage.updateGui()
+			audiencePage.__read()
 	}
 
 	function __resetScope() {
@@ -135,7 +142,7 @@ Item {
 		audiencePage.__text = text
 		audiencePage.__state = state
 		audiencePage.__offset = 0
-		audiencePage.updateGui()
+		audiencePage.__read()
 	}
 
 	function __rowsOf(users) {
@@ -149,6 +156,7 @@ Item {
 					   "state": ContractTexts.memberStateText(user.state),
 					   "answer": user.state || "",
 					   "answered": ContractTexts.dateText(user.answeredAt),
+					   "comment": user.comment || "",
 					   "source": ContractTexts.audienceSourceText(user.source),
 					   "added": ContractTexts.dateText(user.addedAt)})
 		}
@@ -173,7 +181,7 @@ Item {
 				PopupManager.addWarningMessage(text, true)
 			else
 				PopupManager.addInfoMessage(text, true)
-			audiencePage.updateGui()
+			audiencePage.__read()
 		}
 	}
 
@@ -338,8 +346,10 @@ Item {
 					text: qsTr("Add users...")
 					enabled: !audiencePage.__changing
 					onClicked: {
-						let point = addButton.mapToItem(null, 0, addButton.height)
-						ModalDialogManager.openDialog(candidatesPopupComp, {"x": point.x, "y": point.y})
+						// The list opens leftwards from the right edge of the button, which stands at the right edge of the dialog
+						let point = addButton.mapToItem(null, addButton.width, addButton.height)
+						let popupWidth = audiencePage.__candidateItemWidth + 2 * Style.marginL
+						ModalDialogManager.openDialog(candidatesPopupComp, {"x": point.x - popupWidth, "y": point.y})
 					}
 				}
 
@@ -446,7 +456,7 @@ Item {
 			enabled: !audiencePage.__loading && audiencePage.__offset > 0
 			onClicked: {
 				audiencePage.__offset = Math.max(0, audiencePage.__offset - audiencePage.__pageSize)
-				audiencePage.updateGui()
+				audiencePage.__read()
 			}
 		}
 		Button {
@@ -454,7 +464,7 @@ Item {
 			enabled: !audiencePage.__loading && audiencePage.__offset + audiencePage.__pageSize < audiencePage.__totalCount
 			onClicked: {
 				audiencePage.__offset += audiencePage.__pageSize
-				audiencePage.updateGui()
+				audiencePage.__read()
 			}
 		}
 	}
@@ -467,18 +477,20 @@ Item {
 			addHeader("acceptance", qsTr("Acceptance"), false, false)
 			addHeader("state", qsTr("Answer"), false, false)
 			addHeader("answered", qsTr("Answered"), false, false)
+			addHeader("comment", qsTr("Reason"), false, false)
 			addHeader("source", qsTr("Added"), false, false)
 			addHeader("added", qsTr("Added on"), false, false)
 			addHeader("actions", "", false, false)
 			usersTable.setColumnContentById("actions", userActionsComp)
 			usersTable.headers = usersHeaders
 			// The acceptance is the longest text
-			usersTable.setColumnWidthPercent("user", 20)
-			usersTable.setColumnWidthPercent("acceptance", 26)
-			usersTable.setColumnWidthPercent("state", 13)
-			usersTable.setColumnWidthPercent("answered", 12)
-			usersTable.setColumnWidthPercent("source", 13)
-			usersTable.setColumnWidthPercent("added", 11)
+			usersTable.setColumnWidthPercent("user", 18)
+			usersTable.setColumnWidthPercent("acceptance", 20)
+			usersTable.setColumnWidthPercent("state", 11)
+			usersTable.setColumnWidthPercent("answered", 11)
+			usersTable.setColumnWidthPercent("comment", 14)
+			usersTable.setColumnWidthPercent("source", 11)
+			usersTable.setColumnWidthPercent("added", 10)
 
 			// The button needs its own width only, the rest goes to the text columns
 			usersTable.setWidth()
@@ -530,7 +542,7 @@ Item {
 			property var chosenIds: []
 
 			dataProvider: candidatesProvider
-			itemWidth: 360
+			itemWidth: audiencePage.__candidateItemWidth
 			showCheckBox: true
 			showSelectedGroup: false
 			filterPlaceholder: qsTr("Search by name")

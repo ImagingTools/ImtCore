@@ -370,9 +370,10 @@ TestCase {
 		let client = createTemporaryObject(contractsClientComp, testCase)
 		let editor = {"contractsApiClient": client, "tenantId": "t1", "contract": {"id": "c1", "personalAcceptanceRequired": true},
 			"canEdit": true, "isConcluded": true, "canViewMembers": true}
-		let page = createTemporaryObject(membersPageComp, testCase, {"editor": editor})
+		let page = createTemporaryObject(membersPageComp, testCase.parent, {"editor": editor})
 		verify(page)
 		page.updateGui()
+		wait(0)
 		compare(client.memberQuery, ["t1", "c1", 0, 50])
 		client.memberRequests[0].callback({"members": [{"userId": "u1", "state": "Accepted"}],
 			"memberCount": 51, "acceptedCount": 50, "unansweredCount": 1}, "")
@@ -385,13 +386,15 @@ TestCase {
 		function editor(tenant, contract){
 			return {"contractsApiClient": client, "tenantId": tenant, "contract": {"id": contract}, "canViewMembers": true}
 		}
-		let page = createTemporaryObject(membersPageComp, testCase, {"editor": editor("tenantA", "contractA")})
+		let page = createTemporaryObject(membersPageComp, testCase.parent, {"editor": editor("tenantA", "contractA")})
 		verify(page)
 		page.updateGui()
+		wait(0)
 		compare(client.memberRequests.length, 1)
 		let a = client.memberRequests[0].callback
 		page.editor = editor("tenantB", "contractB")
 		page.updateGui()
+		wait(0)
 		compare(client.memberRequests.length, 2)
 		let b = client.memberRequests[1].callback
 		a({"members": [{"userId": "old"}], "memberCount": 90}, "")

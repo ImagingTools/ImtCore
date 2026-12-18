@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Acf>
+    <AcfHeader>
+        <VersionInfos>
+            <Version Id="0" Number="6418" Description="ACF"/>
+            <Version Id="1" Number="2408" Description="ACF-Solutions"/>
+            <Version Id="1023" Number="395264" Description="Qt Framework"/>
+        </VersionInfos>
+    </AcfHeader>
+    <PositionMap>
+        <Element ComponentName="TypeList" X="400" Y="100" Note=""/>
+        <Element ComponentName="ContractProposalReceived" X="150" Y="250" Note=""/>
+        <Element ComponentName="ContractProposalAccepted" X="400" Y="250" Note=""/>
+        <Element ComponentName="ContractProposalDeclined" X="650" Y="250" Note=""/>
+        <Element ComponentName="ObjectContractProposal" X="400" Y="375" Note=""/>
+    </PositionMap>
+</Acf>

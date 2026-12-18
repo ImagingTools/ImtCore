@@ -5,6 +5,7 @@
 // ImtCore includes
 #include <imtauth/IUserInfo.h>
 #include <imtauthgql/TenantAccess.h>
+#include <imtauthgql/TenantNotifications.h>
 #include <imtgql/IGqlContext.h>
 #include <imtgql/imtgql.h>
 #include <imtsdl/imtsdl.h>
@@ -34,6 +35,12 @@ constexpr int s_maxMessageLength = 1000;
 
 /// One answer for a proposal of another side and for none: whether it exists is not told
 const QString s_notConcerned = QStringLiteral("The proposal does not concern you");
+
+
+QByteArray ProposalNotificationKey(const QByteArray& proposalId)
+{
+	return QByteArrayLiteral("contract-proposal:") + proposalId;
+}
 
 
 int PageSize(int count)
@@ -315,6 +322,7 @@ sdlauth::CContractProposalPayload CContractProposalControllerComp::OnProposeCont
 	}
 
 	response.proposalId = proposal.proposalId;
+	NotifyProposed(proposal);
 
 	return response;
 }
@@ -357,6 +365,8 @@ sdlauth::CContractProposalCommandPayload CContractProposalControllerComp::OnWith
 		return Refused(QStringLiteral("The proposal is not pending"));
 	}
 
+	NotifyClosed(proposal, imtauth::UserContractProposal::S_WITHDRAWN);
+
 	sdlauth::CContractProposalCommandPayload response;
 	response.success = true;
 
@@ -389,7 +399,6 @@ sdlauth::CContractProposalCommandPayload CContractProposalControllerComp::OnAcce
 	imtauth::IContractInfo::Party audience;
 	audience.kind = imtauth::IContractInfo::PK_AUDIENCE;
 	draftPtr->SetName(proposal.name);
-	draftPtr->SetDescription(proposal.message);
 	draftPtr->SetTerms(proposal.terms);
 	draftPtr->SetPersonalAcceptanceRequired(true);
 	draftPtr->SetParties({audience});
@@ -436,6 +445,8 @@ sdlauth::CContractProposalCommandPayload CContractProposalControllerComp::OnAcce
 		return Refused(isStored ? QStringLiteral("The proposal is not pending") : QStringLiteral("The proposal could not be changed"));
 	}
 
+	NotifyClosed(proposal, imtauth::UserContractProposal::S_ACCEPTED);
+
 	sdlauth::CContractProposalCommandPayload response;
 	response.success = true;
 	response.contractId = contractId;
@@ -476,6 +487,8 @@ sdlauth::CContractProposalCommandPayload CContractProposalControllerComp::OnDecl
 	if (!isClosed){
 		return Refused(QStringLiteral("The proposal is not pending"));
 	}
+
+	NotifyClosed(proposal, imtauth::UserContractProposal::S_DECLINED);
 
 	sdlauth::CContractProposalCommandPayload response;
 	response.success = true;
@@ -578,6 +591,76 @@ bool CContractProposalControllerComp::IsKnownTo(const QByteArray& userId, const 
 	imtauth::UserConnection::Channel channel = imtauth::UserConnection::C_CODE;
 
 	return m_connectionsCompPtr->FindConnection(tenantId, userId, isKnown, channel);
+}
+
+
+void CContractProposalControllerComp::NotifyProposed(const imtauth::UserContractProposal& proposal) const
+{
+	namespace tn = TenantNotification;
+
+	if (!m_notificationSenderCompPtr.IsValid()){
+		return;
+	}
+
+	imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(proposal.tenantId);
+	if (!tenantPtr.IsValid()){
+		SendWarningMessage(0, QStringLiteral("The organization '%1' could not be read: it is not told about a proposal").arg(QString::fromUtf8(proposal.tenantId)));
+
+		return;
+	}
+
+	// Opened on the page of the proposals of the organization
+	imtnotify::ObjectLinkInfo subject;
+	subject.id = proposal.proposalId;
+	subject.typeId = tn::s_contractProposalTypeId;
+	subject.name = proposal.name;
+
+	imtnotify::NotificationArguments arguments;
+	arguments.append(imtnotify::NotificationArgument::Object(QByteArrayLiteral("organization"), tn::TenantLink(proposal.tenantId, tenantPtr->GetTenantName())));
+
+	// The proposer is the actor: an owner who proposes to its own organization is not told about it
+	const QByteArray groupKey = ProposalNotificationKey(proposal.proposalId);
+	if (!tn::Send(m_notificationSenderCompPtr.GetPtr(), tenantPtr->GetOwnerId(), proposal.tenantId, tn::s_contractProposalReceived, subject,
+				groupKey, istd::IInformationProvider::IC_INFO, tn::RequestUserLink(m_userCollectionCompPtr.GetPtr()), arguments, proposal.productId, groupKey)){
+		SendWarningMessage(0, QStringLiteral("The organization '%1' could not be told about a proposal").arg(QString::fromUtf8(proposal.tenantId)));
+	}
+}
+
+
+void CContractProposalControllerComp::NotifyClosed(const imtauth::UserContractProposal& proposal, imtauth::UserContractProposal::Status status) const
+{
+	namespace tn = TenantNotification;
+
+	if (!m_notificationSenderCompPtr.IsValid()){
+		return;
+	}
+
+	if (!tn::Withdraw(m_notificationSenderCompPtr.GetPtr(), proposal.tenantId, ProposalNotificationKey(proposal.proposalId), proposal.productId)){
+		SendWarningMessage(0, QStringLiteral("The notification of the proposal '%1' could not be withdrawn").arg(QString::fromUtf8(proposal.proposalId)));
+	}
+
+	if (status != imtauth::UserContractProposal::S_ACCEPTED && status != imtauth::UserContractProposal::S_DECLINED){
+		return;
+	}
+
+	imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(proposal.tenantId);
+	const QString tenantName = tenantPtr.IsValid() ? tenantPtr->GetTenantName() : QString();
+
+	// The answer is shown among the proposals of the user; the notification only tells it, in every space
+	imtnotify::ObjectLinkInfo subject;
+	subject.name = proposal.name;
+
+	imtnotify::NotificationArguments arguments;
+	arguments.append(imtnotify::NotificationArgument::Object(QByteArrayLiteral("partner"), tn::TenantLink(proposal.tenantId, tenantName)));
+
+	const QByteArray typeId = status == imtauth::UserContractProposal::S_ACCEPTED ? tn::s_contractProposalAccepted : tn::s_contractProposalDeclined;
+	const istd::IInformationProvider::InformationCategory severity = status == imtauth::UserContractProposal::S_ACCEPTED
+				? istd::IInformationProvider::IC_INFO
+				: istd::IInformationProvider::IC_WARNING;
+	if (!tn::Send(m_notificationSenderCompPtr.GetPtr(), proposal.userId, QByteArray(), typeId, subject,
+				QByteArray(), severity, tn::RequestUserLink(m_userCollectionCompPtr.GetPtr()), arguments, proposal.productId)){
+		SendWarningMessage(0, QStringLiteral("The user could not be told about the answer to the proposal '%1'").arg(QString::fromUtf8(proposal.proposalId)));
+	}
 }
 
 

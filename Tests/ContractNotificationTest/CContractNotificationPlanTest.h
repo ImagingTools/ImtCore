@@ -49,6 +49,7 @@ private slots:
 	void testSelectRecipients();
 	void testGroupOfferRetryAfterRosterFailure();
 	void testGroupOfferRetryOnlyKeepsFailedCurrentRecipients();
+	void testGroupOfferPortionsKeepAFailedPortionWhole();
 };
 
 

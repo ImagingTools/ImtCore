@@ -777,8 +777,8 @@ bool SeedMembers(MemberProviderPtr& provider)
 				Exec(QStringLiteral(R"(DROP TABLE IF EXISTS "TenantEntityBindings")") + cascade)
 				&& Exec(QStringLiteral(
 							R"(CREATE TABLE "TenantEntityBindings" ("Id" TEXT PRIMARY KEY, "TenantId" TEXT NOT NULL, "TenantType" INTEGER NOT NULL DEFAULT 0, )"
-							R"("EntityType" TEXT NOT NULL, "EntityId" TEXT NOT NULL, "CreatedAt" TEXT NOT NULL, "CreatedByUserId" TEXT, )"
-							R"(UNIQUE ("TenantId", "EntityType", "EntityId")))"))
+							R"("EntityType" TEXT NOT NULL, "EntityId" TEXT NOT NULL, "CreatedAt" %1 NOT NULL, "CreatedByUserId" TEXT, )"
+							R"(UNIQUE ("TenantId", "EntityType", "EntityId")))").arg(isPostgres ? QStringLiteral("TIMESTAMP") : QStringLiteral("TEXT")))
 				&& Exec(QStringLiteral(R"(DROP TABLE IF EXISTS "TenantInvitations")") + cascade)
 				&& Exec(QStringLiteral(R"(DROP TABLE IF EXISTS "TenantMemberships")") + cascade)
 				&& Exec(QStringLiteral(R"(DROP TABLE IF EXISTS "Users")") + cascade)
@@ -941,6 +941,7 @@ void CContractSqlTest::init()
 
 	// The tables of a previous test of the same database
 	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE IF EXISTS "ContractAudience")")));
+	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE IF EXISTS "ContractAudienceRevisions")")));
 	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE IF EXISTS "UserTenantConnections")")));
 	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE IF EXISTS "UserTenantConnectionRequests")")));
 	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE IF EXISTS "UserContractProposals")")));
@@ -1581,8 +1582,8 @@ void CContractSqlTest::testOrganizationMembers_MembersAndPendingInvitations()
 	QCOMPARE(page.rows[0].invitationId, InvitationId(1));
 	QCOMPARE(page.rows[0].userId, UserId(7));
 	QCOMPARE(page.rows[0].invitedByUserId, UserId(1));
-	QCOMPARE(page.rows[0].createdAt, QStringLiteral("2026-01-02T10:00:00.000"));
-	QCOMPARE(page.rows[0].expiresAt, QStringLiteral("2026-01-09T10:00:00.000"));
+	QCOMPARE(page.rows[0].createdAt, QStringLiteral("2026-01-02T10:00:00.000Z"));
+	QCOMPARE(page.rows[0].expiresAt, QStringLiteral("2026-01-09T10:00:00.000Z"));
 
 	QVERIFY(provider->ListOrganizationMembers(MemberRequest(1, QStringLiteral("Olga")), page));
 	QCOMPARE(page.rows.size(), 1);
@@ -2226,10 +2227,15 @@ bool SeedAudience(MemberProviderPtr& provider, AudiencePtr& audience)
 }
 
 
-bool Answer(const QByteArray& contractId, int userNumber, bool isAccepted)
+/**
+	The answer of a user, with the reason in the document of the acceptance as the contract manager writes it.
+*/
+bool Answer(const QByteArray& contractId, int userNumber, bool isAccepted, const QString& comment = QString())
 {
-	return Exec(QStringLiteral(R"(INSERT INTO "ContractMemberAcceptances" ("Id", "ContractId", "UserId", "IsAccepted", "AnsweredAt") VALUES ('%1.%2', '%1', '%2', %3, '2026-01-05T10:00:00'))")
-				.arg(QString::fromUtf8(contractId), QString::fromUtf8(UserId(userNumber)), isAccepted ? QStringLiteral("1") : QStringLiteral("0")));
+	const QString data = comment.isEmpty() ? QStringLiteral("NULL") : QStringLiteral(R"('{"Comment":"%1"}')").arg(comment);
+
+	return Exec(QStringLiteral(R"(INSERT INTO "ContractMemberAcceptances" ("Id", "ContractId", "UserId", "IsAccepted", "AnsweredAt", "Data") VALUES ('%1.%2', '%1', '%2', %3, '2026-01-05T10:00:00', %4))")
+				.arg(QString::fromUtf8(contractId), QString::fromUtf8(UserId(userNumber)), isAccepted ? QStringLiteral("1") : QStringLiteral("0"), data));
 }
 
 
@@ -2263,7 +2269,7 @@ QStringList Change(const imtauth::ContractAudienceChange& change)
 
 
 /**
-	A page of the list: "<name>:<answer>", then "<total>/<all> accepted=<n> declined=<n>".
+	A page of the list: "<name>:<answer>[:<reason>]", then "<total>/<all> accepted=<n> declined=<n>".
 */
 QStringList Audience(AudiencePtr& audience, const imtauth::ContractAudienceListRequest& request)
 {
@@ -2275,7 +2281,7 @@ QStringList Audience(AudiencePtr& audience, const imtauth::ContractAudienceListR
 	static const QStringList answers = {QStringLiteral("pending"), QStringLiteral("accepted"), QStringLiteral("declined")};
 	QStringList retVal;
 	for (const imtauth::ContractAudienceEntry& entry : page.entries){
-		retVal << entry.userName + QLatin1Char(':') + answers.value(int(entry.answer));
+		retVal << entry.userName + QLatin1Char(':') + answers.value(int(entry.answer)) + (entry.comment.isEmpty() ? QString() : QLatin1Char(':') + entry.comment);
 	}
 
 	retVal << QStringLiteral("%1/%2 accepted=%3 declined=%4").arg(page.totalCount).arg(page.audienceCount).arg(page.acceptedCount).arg(page.declinedCount);
@@ -2367,19 +2373,19 @@ void CContractSqlTest::testContractAudience_PagesCountsAndAnswers()
 	QVERIFY(audience->AddUsers(AddRequest("c1", {1, 2, 3, 5, 13}), change));
 	QCOMPARE(change.addedCount, 5);
 	QVERIFY(Answer("c1", 3, true));
-	QVERIFY(Answer("c1", 5, false));
+	QVERIFY(Answer("c1", 5, false, QStringLiteral("Not my contract")));
 	QVERIFY(Answer("c2", 2, true));
 
 	QCOMPARE(Audience(audience, AudienceRequest("c1")), QStringList({
 				QStringLiteral("Anna_100%:pending"),
 				QStringLiteral("Boris:accepted"),
-				QStringLiteral("Fedor:declined"),
+				QStringLiteral("Fedor:declined:Not my contract"),
 				QStringLiteral("Kira:pending"),
 				QStringLiteral("Olga:pending"),
 				QStringLiteral("5/5 accepted=1 declined=1")}));
 	QCOMPARE(Audience(audience, AudienceRequest("c1", QString(), -1, 1, 2)), QStringList({
 				QStringLiteral("Boris:accepted"),
-				QStringLiteral("Fedor:declined"),
+				QStringLiteral("Fedor:declined:Not my contract"),
 				QStringLiteral("5/5 accepted=1 declined=1")}));
 	QCOMPARE(Audience(audience, AudienceRequest("c1", QString(), -1, 4, 10)), QStringList({
 				QStringLiteral("Olga:pending"),
@@ -2396,7 +2402,7 @@ void CContractSqlTest::testContractAudience_PagesCountsAndAnswers()
 	QCOMPARE(Audience(audience, AudienceRequest("c1", QString(), int(imtauth::ContractAudienceEntry::A_PENDING))).constLast(),
 				QStringLiteral("3/5 accepted=1 declined=1"));
 	QCOMPARE(Audience(audience, AudienceRequest("c1", QString(), int(imtauth::ContractAudienceEntry::A_DECLINED))), QStringList({
-				QStringLiteral("Fedor:declined"),
+				QStringLiteral("Fedor:declined:Not my contract"),
 				QStringLiteral("1/5 accepted=1 declined=1")}));
 
 	// The ones who did not answer, a page at a time by the ID
@@ -2680,6 +2686,76 @@ void CContractSqlTest::testAudienceFilter_TheConcludedContractsWithAList()
 	// The time ends a contract without a save: its schedule, not its stored state, tells it
 	QVERIFY(Exec(QStringLiteral(R"(UPDATE "TenantContracts" SET "EndsAt" = '%1' WHERE "Id" = 'a5')").arg(now.addDays(-1).toString(Qt::ISODateWithMs))));
 	QCOMPARE(SelectIds(CFilter().Set("AudienceTenantId", QStringLiteral("X")).Set("ProductId", QString::fromUtf8(s_productId))), QStringList({"a1"}));
+}
+
+
+void CContractSqlTest::testEndedOffersFilter_TheEndedContractsAskingTheUsers()
+{
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	imtauth::CIdentifiableContractInfo ended;
+	FillInternalContract(ended, "e1", "X", "G1", true);
+	ended.SetValidUntil(now.addDays(-1));
+	imtauth::CIdentifiableContractInfo endsLater;
+	FillInternalContract(endsLater, "e2", "X", "G1", true);
+	endsLater.SetValidUntil(now.addDays(1));
+	imtauth::CIdentifiableContractInfo endedWithoutAcceptance;
+	FillInternalContract(endedWithoutAcceptance, "e3", "X", "G1", true);
+	endedWithoutAcceptance.SetValidUntil(now.addDays(-1));
+	endedWithoutAcceptance.SetPersonalAcceptanceRequired(false);
+	imtauth::CIdentifiableContractInfo draft;
+	FillInternalContract(draft, "e4", "X", "G1", false);
+	draft.SetValidUntil(now.addDays(-1));
+	for (const imtauth::CIdentifiableContractInfo* contractPtr : {&ended, &endsLater, &endedWithoutAcceptance, &draft}){
+		QVERIFY(Insert(*contractPtr));
+	}
+
+	QCOMPARE(SelectIds(CFilter().Set("EndedOffersOnly", QStringLiteral("1"))), QStringList({"e1"}));
+
+	// The time ends a contract without a save: its schedule, not its stored state, tells it
+	QVERIFY(Exec(QStringLiteral(R"(UPDATE "TenantContracts" SET "EndsAt" = '%1' WHERE "Id" = 'e2')").arg(now.addDays(-1).toString(Qt::ISODateWithMs))));
+	QCOMPARE(SelectIds(CFilter().Set("EndedOffersOnly", QStringLiteral("1"))), QStringList({"e1", "e2"}));
+}
+
+
+void CContractSqlTest::testLastNumber_ReadFromTheIndex()
+{
+	imtauth::CIdentifiableContractInfo first;
+	FillInternalContract(first, "n1", "X", "G1", true);
+	first.SetNumber(QStringLiteral("C-2026-9"));
+	imtauth::CIdentifiableContractInfo second;
+	FillInternalContract(second, "n2", "X", "G1", true);
+	second.SetNumber(QStringLiteral("C-2026-10"));
+	imtauth::CIdentifiableContractInfo other;
+	FillInternalContract(other, "n3", "Y", "G1", true);
+	other.SetNumber(QStringLiteral("C-2026-11"));
+	for (const imtauth::CIdentifiableContractInfo* contractPtr : {&first, &second, &other}){
+		QVERIFY(Insert(*contractPtr));
+	}
+
+	// A longer number is a later one; the organization has its own numbers
+	QCOMPARE(SelectIds(CFilter().Set("InitiatorTenantIds", QStringLiteral("X")).Set("LastNumberPrefix", QStringLiteral("C-2026-"))), QStringList({"n2"}));
+
+	// The last number is read from the end of the index of the organization, not from every contract
+	const bool isPostgres = s_enginePtr->GetDatabaseDriverId() == QByteArrayLiteral("QPSQL");
+	const QString lastNumber = QStringLiteral(
+				R"(SELECT last."Id" FROM "TenantContracts" last WHERE last."InitiatorTenantId" = 'X' AND substr(last."Number", 1, 7) = 'C-2026-' )"
+				R"(ORDER BY LENGTH(last."Number") DESC, last."Number" DESC LIMIT 1)");
+	if (isPostgres){
+		QVERIFY(Exec(QStringLiteral("SET enable_seqscan = off")));
+	}
+	// The plan of SQLite has its text in the column "detail"
+	QSqlError sqlError;
+	QSqlQuery planQuery = s_enginePtr->ExecSqlQuery(((isPostgres ? QStringLiteral("EXPLAIN ") : QStringLiteral("EXPLAIN QUERY PLAN ")) + lastNumber).toUtf8(), &sqlError);
+	QVERIFY2(sqlError.type() == QSqlError::NoError, qPrintable(sqlError.text()));
+	QString plan;
+	while (planQuery.next()){
+		plan += planQuery.value(isPostgres ? 0 : 3).toString() + QLatin1Char('\n');
+	}
+	if (isPostgres){
+		QVERIFY(Exec(QStringLiteral("SET enable_seqscan = on")));
+	}
+	QVERIFY2(plan.contains(QStringLiteral("IdxTenantContractsInitiatorNumber")), qPrintable(plan));
+	QVERIFY2(!plan.contains(QStringLiteral("TEMP B-TREE")), qPrintable(plan));
 }
 
 typedef icomp::TSimSharedComponentPtr<imtauthdb::CUserContractProviderComp> UserContractProviderPtr;

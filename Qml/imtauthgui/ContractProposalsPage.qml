@@ -7,29 +7,54 @@ import imtcontrols 1.0
 import imtauthgui 1.0
 
 /**
- * TenantContractProposalsPage
+ * ContractProposalsPage
  *
- * The contracts the users proposed to the organization, the pending ones first. Who edits the contracts accepts one,
- * which makes a draft of a contract with people with the user in its list (contractCreated), or declines it with a
- * reason. The list is read a page at a time, searched and counted by the server; the terms come with one proposal.
+ * The contracts users propose to organizations, the pending ones first, seen from one of the two sides:
+ * - "User": the proposals of the signed in user; a pending one may be withdrawn. An accepted one became a draft the
+ *   organization signs, then the user answers it among its contracts.
+ * - "Organization": the proposals to the organization tenantId; who edits its contracts accepts one, which makes a draft
+ *   of a contract with people with the user in its list (contractCreated), or declines it with a reason.
+ * The list is read a page at a time, searched and counted by the server; the terms come with one proposal.
  */
 Item {
 	id: proposalsPage
 
 	anchors.fill: parent
 
+	// "User" or "Organization"
+	property string side: "Organization"
 	// ContractProposalsApiClient
 	property var apiClient: null
+	// The organization of the side "Organization"
 	property string tenantId: ""
-	// TenantEditorStateManager: who accepts and declines
+	// TenantEditorStateManager of the side "Organization": who accepts and declines
 	property var stateManager: null
 
-	readonly property bool canAnswer: proposalsPage.stateManager ? proposalsPage.stateManager.canEditContracts === true : false
+	readonly property bool isUserSide: proposalsPage.side === "User"
+	readonly property bool canAnswer: !proposalsPage.isUserSide && proposalsPage.stateManager ? proposalsPage.stateManager.canEditContracts === true : false
 
 	// An accepted proposal made this draft
 	signal contractCreated(string contractId)
 	// After every read: the badge counts the proposals waiting
 	signal proposalsRead()
+
+	// A proposal asked for by a notification: opened once its row is read
+	property string proposalToOpenId: ""
+	signal proposalOpenHandled()
+
+	onProposalToOpenIdChanged: proposalsPage.__openRequestedProposal()
+
+	// The rows of the current request were read: a proposal asked for is looked for among them
+	property bool __rowsRead: false
+
+	function __openRequestedProposal() {
+		if (proposalsPage.proposalToOpenId === "" || proposalsPage.isUserSide || !proposalsPage.__rowsRead)
+			return
+		var row = proposalsPage.__rowOf(proposalsPage.proposalToOpenId)
+		proposalsPage.proposalOpenHandled()
+		if (row)
+			ModalDialogManager.openDialog(proposalDialogComp, {"row": row})
+	}
 
 	property var rows: []
 	property int __totalCount: 0
@@ -44,7 +69,7 @@ Item {
 
 	// A second reading waits for the first
 	function updateGui() {
-		if (!proposalsPage.apiClient || proposalsPage.tenantId === "")
+		if (!proposalsPage.apiClient || (!proposalsPage.isUserSide && proposalsPage.tenantId === ""))
 			return
 		if (proposalsPage.__loading) {
 			proposalsPage.__refreshNeeded = true
@@ -56,13 +81,15 @@ Item {
 		var tenantId = proposalsPage.tenantId
 		var offset = proposalsPage.__offset
 		var request = {"text": proposalsPage.__text, "offset": offset, "count": proposalsPage.__pageSize}
-		client.fetchOrganizationProposals(tenantId, request, function(data, errorText) {
+		var callback = function(data, errorText) {
 			if (!proposalsPage || !proposalsPage.__isCurrent(generation, client, tenantId))
 				return
 			if (data) {
 				proposalsPage.__totalCount = data.totalCount
 				proposalsPage.__setRows(data.proposals)
 				proposalsPage.proposalsRead()
+				proposalsPage.__rowsRead = true
+				proposalsPage.__openRequestedProposal()
 			} else {
 				proposalsPage.__totalCount = 0
 				proposalsPage.rows = []
@@ -79,7 +106,11 @@ Item {
 			}
 			if (refreshNeeded)
 				proposalsPage.updateGui()
-		})
+		}
+		if (proposalsPage.isUserSide)
+			client.fetchMyProposals(request, callback)
+		else
+			client.fetchOrganizationProposals(tenantId, request, callback)
 	}
 
 	function __isCurrent(generation, client, tenantId) {
@@ -92,9 +123,11 @@ Item {
 			var proposal = proposals[i]
 			rows.push({"id": proposal.id,
 					   "name": proposal.name || "",
+					   "organization": proposal.tenantName || "",
 					   "user": proposal.userName || "",
 					   "state": ContractTexts.proposalStatusText(proposal.status),
 					   "message": proposal.message || "",
+					   "answer": proposal.reason || "",
 					   "since": ContractTexts.dateText(proposal.createdAt),
 					   "isPending": proposal.status === "Pending"})
 		}
@@ -108,16 +141,22 @@ Item {
 		proposalsPage.__offset = 0
 		proposalsPage.__totalCount = 0
 		proposalsPage.rows = []
+		proposalsPage.__rowsRead = false
 		if (proposalsPage.visible)
 			Qt.callLater(proposalsPage.updateGui)
 	}
 
 	onApiClientChanged: proposalsPage.__restart()
 	onTenantIdChanged: proposalsPage.__restart()
+	onSideChanged: {
+		proposalsPage.__setHeaders()
+		proposalsPage.__restart()
+	}
 
+	// Deferred like the restart, so a page made and shown in one round reads once
 	onVisibleChanged: {
 		if (proposalsPage.visible)
-			proposalsPage.updateGui()
+			Qt.callLater(proposalsPage.updateGui)
 	}
 
 	// The search starts again from the first page
@@ -127,6 +166,22 @@ Item {
 		proposalsPage.__text = text
 		proposalsPage.__offset = 0
 		proposalsPage.updateGui()
+	}
+
+	function withdraw(proposalId) {
+		if (!proposalsPage.apiClient || proposalsPage.busy || !proposalsPage.isUserSide)
+			return
+		proposalsPage.busy = true
+		proposalsPage.apiClient.withdrawProposal(proposalId, function(result, errorText) {
+			if (!proposalsPage)
+				return
+			proposalsPage.busy = false
+			if (!result)
+				PopupManager.addErrorMessage(errorText || qsTr("The proposal was not withdrawn"), true)
+			else
+				PopupManager.addInfoMessage(qsTr("The proposal was withdrawn"), true)
+			proposalsPage.updateGui()
+		})
 	}
 
 	function accept(proposalId) {
@@ -173,6 +228,8 @@ Item {
 	}
 
 	function openProposal(proposalId) {
+		if (proposalsPage.isUserSide)
+			return
 		var row = proposalsPage.__rowOf(proposalId)
 		if (row)
 			ModalDialogManager.openDialog(proposalDialogComp, {"row": row})
@@ -200,20 +257,22 @@ Item {
 		spacing: Style.marginM
 
 		BaseText {
-			objectName: "TenantProposalsSummary"
+			objectName: "ProposalsSummary"
 			width: parent.width
 			wrapMode: Text.WordWrap
-			text: qsTr("Contracts the users connected to the organization propose. An accepted proposal becomes a draft of a contract with the user; the organization signs it, then the user answers it.")
+			text: proposalsPage.isUserSide
+				  ? qsTr("Propose a contract to an organization on the Organizations page. Once it accepts, it prepares the contract and signs it; then you answer it on the Contracts page.")
+				  : qsTr("Contracts the users connected to the organization propose. An accepted proposal becomes a draft of a contract with the user; the organization signs it, then the user answers it.")
 			font.pixelSize: Style.fontSizeM
 			color: Style.textColor
 		}
 
 		CustomTextField {
 			id: searchInput
-			objectName: "TenantProposalsSearch"
+			objectName: "ProposalsSearch"
 			width: Style.sizeHintXS
 			height: Style.controlHeightM
-			placeHolderText: qsTr("Search by name or user")
+			placeHolderText: proposalsPage.isUserSide ? qsTr("Search by name or organization") : qsTr("Search by name or user")
 			onTextChanged: {
 				searchTimer.restart()
 			}
@@ -237,10 +296,12 @@ Item {
 	}
 
 	BaseText {
-		objectName: "TenantProposalsEmpty"
+		objectName: "ProposalsEmpty"
 		anchors.centerIn: proposalsTable
 		visible: !proposalsPage.__loading && proposalsPage.__totalCount === 0
-		text: proposalsPage.__text !== "" ? qsTr("No proposal matches") : qsTr("No user has proposed a contract")
+		text: proposalsPage.__text !== ""
+			  ? qsTr("No proposal matches")
+			  : (proposalsPage.isUserSide ? qsTr("You have not proposed any contract") : qsTr("No user has proposed a contract"))
 		font.pixelSize: Style.fontSizeM
 		color: Style.inactiveTextColor
 	}
@@ -279,19 +340,31 @@ Item {
 		}
 	}
 
+	// The user sees the organization and its answer, the organization sees the user and the message
 	TableHeaders {
 		id: proposalsHeaders
 
 		Component.onCompleted: {
-			addHeader("name", qsTr("Contract"), false, false)
-			addHeader("user", qsTr("User"), false, false)
-			addHeader("state", qsTr("State"), false, false)
-			addHeader("message", qsTr("Message"), false, false)
-			addHeader("since", qsTr("Since"), false, false)
-			addHeader("actions", "", false, false)
-			proposalsTable.setColumnContentById("actions", proposalActionsComp)
-			proposalsTable.headers = proposalsHeaders
+			proposalsPage.__setHeaders()
 		}
+	}
+
+	function __setHeaders() {
+		proposalsHeaders.clear()
+		proposalsHeaders.addHeader("name", qsTr("Contract"), false, false)
+		if (proposalsPage.isUserSide)
+			proposalsHeaders.addHeader("organization", qsTr("Organization"), false, false)
+		else
+			proposalsHeaders.addHeader("user", qsTr("User"), false, false)
+		proposalsHeaders.addHeader("state", qsTr("State"), false, false)
+		if (proposalsPage.isUserSide)
+			proposalsHeaders.addHeader("answer", qsTr("Answer"), false, false)
+		else
+			proposalsHeaders.addHeader("message", qsTr("Message"), false, false)
+		proposalsHeaders.addHeader("since", qsTr("Since"), false, false)
+		proposalsHeaders.addHeader("actions", "", false, false)
+		proposalsTable.setColumnContentById("actions", proposalActionsComp)
+		proposalsTable.headers = proposalsHeaders
 	}
 
 	Component {
@@ -306,10 +379,14 @@ Item {
 				anchors.verticalCenter: parent.verticalCenter
 				anchors.right: parent.right
 				anchors.rightMargin: Style.marginM
-				text: qsTr("Open")
+				text: proposalsPage.isUserSide ? qsTr("Withdraw") : qsTr("Open")
+				visible: proposalsPage.isUserSide ? (proposalActions.rowData ? proposalActions.rowData.isPending === true : false) : true
 				enabled: !proposalsPage.busy
 				onClicked: {
-					proposalsPage.openProposal(proposalActions.rowData.id)
+					if (proposalsPage.isUserSide)
+						proposalsPage.withdraw(proposalActions.rowData.id)
+					else
+						proposalsPage.openProposal(proposalActions.rowData.id)
 				}
 			}
 		}
@@ -393,7 +470,7 @@ Item {
 							}
 
 							BaseText {
-								objectName: "TenantProposalMessage"
+								objectName: "ProposalMessage"
 								width: parent.width
 								wrapMode: Text.WordWrap
 								visible: text !== ""
@@ -403,7 +480,7 @@ Item {
 							}
 
 							BaseText {
-								objectName: "TenantProposalTerms"
+								objectName: "ProposalTerms"
 								width: parent.width
 								wrapMode: Text.WordWrap
 								text: proposalDialog.proposal ? (proposalDialog.proposal.terms || qsTr("The proposal has no terms text.")) : qsTr("Loading...")
@@ -422,7 +499,7 @@ Item {
 
 							TextEditCustom {
 								id: reasonInput
-								objectName: "TenantProposalReason"
+								objectName: "ProposalReason"
 								width: parent.width
 								height: 3 * Style.controlHeightS
 								visible: proposalDialog.canAnswer

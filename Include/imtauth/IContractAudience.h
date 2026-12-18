@@ -50,6 +50,8 @@ struct ContractAudienceEntry
 	int acceptanceRequired = -1;
 	Answer answer = A_PENDING;
 	QDateTime answeredAt;
+	/// The reason the user gave with the answer
+	QString comment;
 };
 
 typedef QList<ContractAudienceEntry> ContractAudienceEntries;

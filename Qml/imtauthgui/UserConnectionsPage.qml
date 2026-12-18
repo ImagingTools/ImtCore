@@ -7,23 +7,36 @@ import imtcontrols 1.0
 import imtauthgui 1.0
 
 /**
- * ProfileConnectionsPage
+ * UserConnectionsPage
  *
- * Organizations tab of the ProfileView: the organizations the signed in user is connected to, from wherever it works.
+ * The connections of users to organizations that are not their members, seen from one of the two sides:
+ * - "User": the organizations the signed in user is connected to. It asks one by its connection code, answers the
+ *   invitations, withdraws its requests and, with a proposals client, proposes a contract to a connected organization.
+ * - "Organization": the users connected to the organization tenantId. It invites one by its login or e-mail, answers
+ *   their requests and withdraws its invitations; the stateManager decides who may.
  * A connected organization may add the user to its contracts with people; the connection gives it no access.
- * The user asks an organization by its connection code, answers the invitations of the organizations and withdraws
- * its own requests. Both lists are read a page at a time, searched and counted by the server.
- * With a proposals client the user proposes a contract to a connected organization.
+ * Both lists are read a page at a time, searched and counted by the server.
  */
 Item {
 	id: connectionsPage
 
 	anchors.fill: parent
 
+	// "User" or "Organization"
+	property string side: "Organization"
 	// UserConnectionsApiClient
 	property var apiClient: null
-	// ContractProposalsApiClient; without it no contract is proposed
+	// ContractProposalsApiClient of the side "User"; without it no contract is proposed
 	property var proposalsApiClient: null
+	// The organization of the side "Organization"
+	property string tenantId: ""
+	// TenantEditorStateManager of the side "Organization"
+	property var stateManager: null
+
+	readonly property bool isUserSide: connectionsPage.side === "User"
+	readonly property bool canConnect: connectionsPage.isUserSide ? true : (connectionsPage.stateManager ? connectionsPage.stateManager.canConnectOrganization : false)
+	readonly property bool canRemove: connectionsPage.isUserSide ? true : (connectionsPage.stateManager ? connectionsPage.stateManager.canRemoveOrganizationConnection : false)
+	readonly property bool canPropose: connectionsPage.isUserSide && connectionsPage.proposalsApiClient !== null
 
 	property var requestRows: []
 	property var connectionRows: []
@@ -39,12 +52,12 @@ Item {
 	// A command is being sent: the next waits for it
 	property bool busy: false
 
-	// After every read: the count of the invitations and requests waiting; the badge counts the invitations itself
-	signal pendingCountRead(int count)
+	// A command of the page changed the requests or the connections: the badges count again
+	signal commandSucceeded()
 
 	// Both lists are read together; a second reading waits for the first
 	function updateGui() {
-		if (!connectionsPage.apiClient)
+		if (!connectionsPage.apiClient || (!connectionsPage.isUserSide && connectionsPage.tenantId === ""))
 			return
 		if (connectionsPage.__loading) {
 			connectionsPage.__refreshNeeded = true
@@ -53,6 +66,7 @@ Item {
 		connectionsPage.__loading = true
 		var generation = ++connectionsPage.__requestGeneration
 		var client = connectionsPage.apiClient
+		var tenantId = connectionsPage.tenantId
 		var requestsOffset = connectionsPage.__requestsOffset
 		var connectionsOffset = connectionsPage.__connectionsOffset
 		var answers = 0
@@ -75,13 +89,15 @@ Item {
 			if (refreshNeeded)
 				connectionsPage.updateGui()
 		}
-		client.fetchMyConnectionRequests({"offset": requestsOffset, "count": connectionsPage.__pageSize}, function(data, errorText) {
-			if (!connectionsPage || generation !== connectionsPage.__requestGeneration || client !== connectionsPage.apiClient)
+		var isCurrent = function() {
+			return connectionsPage && generation === connectionsPage.__requestGeneration && client === connectionsPage.apiClient && tenantId === connectionsPage.tenantId
+		}
+		var requestsCallback = function(data, errorText) {
+			if (!isCurrent())
 				return
 			if (data) {
 				connectionsPage.__requestsTotal = data.totalCount
 				connectionsPage.__setRequestRows(data.requests)
-				connectionsPage.pendingCountRead(data.totalCount)
 			} else {
 				connectionsPage.__requestsTotal = 0
 				connectionsPage.requestRows = []
@@ -89,10 +105,9 @@ Item {
 					PopupManager.addErrorMessage(errorText, true)
 			}
 			finish()
-		})
-		var request = {"text": connectionsPage.__text, "offset": connectionsOffset, "count": connectionsPage.__pageSize}
-		client.fetchMyConnections(request, function(data, errorText) {
-			if (!connectionsPage || generation !== connectionsPage.__requestGeneration || client !== connectionsPage.apiClient)
+		}
+		var connectionsCallback = function(data, errorText) {
+			if (!isCurrent())
 				return
 			if (data) {
 				connectionsPage.__connectionsTotal = data.totalCount
@@ -104,34 +119,53 @@ Item {
 					PopupManager.addErrorMessage(errorText, true)
 			}
 			finish()
-		})
+		}
+		var requestsRequest = {"text": connectionsPage.__text, "offset": requestsOffset, "count": connectionsPage.__pageSize}
+		var connectionsRequest = {"text": connectionsPage.__text, "offset": connectionsOffset, "count": connectionsPage.__pageSize}
+		if (connectionsPage.isUserSide) {
+			client.fetchMyConnectionRequests(requestsRequest, requestsCallback)
+			client.fetchMyConnections(connectionsRequest, connectionsCallback)
+		} else {
+			client.fetchUserConnectionRequests(tenantId, requestsRequest, requestsCallback)
+			client.fetchUserConnections(tenantId, connectionsRequest, connectionsCallback)
+		}
 	}
 
 	function __lastPageOffset(totalCount) {
 		return Math.floor(Math.max(0, totalCount - 1) / connectionsPage.__pageSize) * connectionsPage.__pageSize
 	}
 
+	// A request waits for the answer of this side, or of the other side
 	function __setRequestRows(requests) {
 		var rows = []
 		for (var i = 0; i < requests.length; i++) {
 			var request = requests[i]
 			var isInvitation = request.direction === "OrganizationInvites"
+			var toAnswer = connectionsPage.isUserSide ? isInvitation : !isInvitation
+			var state = ""
+			if (connectionsPage.isUserSide)
+				state = isInvitation ? qsTr("Invites you") : qsTr("Waiting for the organization")
+			else
+				state = isInvitation ? qsTr("Invited, waiting for the user") : qsTr("Asks to connect")
 			rows.push({"id": request.id,
 					   "organization": request.tenantName || "",
-					   "kind": isInvitation ? "invitation" : "request",
-					   "state": isInvitation ? qsTr("Invites you") : qsTr("Waiting for the organization"),
+					   "user": request.userName || "",
+					   "toAnswer": toAnswer,
+					   "state": state,
 					   "message": request.message || "",
 					   "since": ContractTexts.dateText(request.createdAt)})
 		}
 		connectionsPage.requestRows = rows
 	}
 
+	// The row is the organization for the user and the user for the organization
 	function __setConnectionRows(connections) {
 		var rows = []
 		for (var i = 0; i < connections.length; i++) {
 			var connection = connections[i]
-			rows.push({"id": connection.tenantId,
+			rows.push({"id": connectionsPage.isUserSide ? connection.tenantId : connection.userId,
 					   "organization": connection.tenantName || "",
+					   "user": connection.userName || "",
 					   "channel": ContractTexts.connectionChannelText(connection.channel),
 					   "since": ContractTexts.dateText(connection.connectedAt),
 					   "isRemovable": connection.isRemovable === true})
@@ -139,26 +173,39 @@ Item {
 		connectionsPage.connectionRows = rows
 	}
 
-	onApiClientChanged: {
+	function __restart() {
 		connectionsPage.__requestGeneration++
 		connectionsPage.__loading = false
 		connectionsPage.__refreshNeeded = false
 		connectionsPage.__requestsOffset = 0
 		connectionsPage.__connectionsOffset = 0
+		connectionsPage.requestRows = []
+		connectionsPage.connectionRows = []
+		connectionsPage.__requestsTotal = 0
+		connectionsPage.__connectionsTotal = 0
 		if (connectionsPage.visible)
 			Qt.callLater(connectionsPage.updateGui)
 	}
 
-	onVisibleChanged: {
-		if (connectionsPage.visible)
-			connectionsPage.updateGui()
+	onApiClientChanged: connectionsPage.__restart()
+	onTenantIdChanged: connectionsPage.__restart()
+	onSideChanged: {
+		connectionsPage.__setHeaders()
+		connectionsPage.__restart()
 	}
 
-	// The search starts again from the first page
+	// Deferred like the restart, so a page made and shown in one round reads once
+	onVisibleChanged: {
+		if (connectionsPage.visible)
+			Qt.callLater(connectionsPage.updateGui)
+	}
+
+	// The search starts again from the first pages
 	function setFilter(text) {
 		if (connectionsPage.__text === text)
 			return
 		connectionsPage.__text = text
+		connectionsPage.__requestsOffset = 0
 		connectionsPage.__connectionsOffset = 0
 		connectionsPage.updateGui()
 	}
@@ -173,10 +220,13 @@ Item {
 		else if (doneText !== "")
 			PopupManager.addInfoMessage(doneText, true)
 		connectionsPage.updateGui()
+		if (result)
+			connectionsPage.commandSucceeded()
 	}
 
+	// The user asks an organization by its connection code
 	function requestConnection(code, message) {
-		if (!connectionsPage.apiClient || connectionsPage.busy || code.trim() === "")
+		if (!connectionsPage.apiClient || connectionsPage.busy || !connectionsPage.isUserSide || code.trim() === "")
 			return
 		connectionsPage.busy = true
 		connectionsPage.apiClient.requestConnection(code.trim(), "", message.trim(), function(result, errorText) {
@@ -184,36 +234,66 @@ Item {
 		})
 	}
 
-	function answerInvitation(requestId, isAccepted) {
-		if (!connectionsPage.apiClient || connectionsPage.busy)
+	// The organization invites a user; the answer does not tell whether a user has the identifier
+	function invite(identifier, message) {
+		if (!connectionsPage.apiClient || connectionsPage.busy || connectionsPage.isUserSide || !connectionsPage.canConnect || identifier.trim() === "")
 			return
 		connectionsPage.busy = true
-		connectionsPage.apiClient.answerConnectionInvitation(requestId, isAccepted, function(result, errorText) {
-			connectionsPage.__finish(result, errorText, isAccepted ? qsTr("You are connected to the organization") : qsTr("The invitation was declined"),
-									 qsTr("The answer was not sent"))
+		connectionsPage.apiClient.inviteUserConnection(connectionsPage.tenantId, identifier.trim(), message.trim(), function(result, errorText) {
+			var doneText = result && result.requestId === "" ? qsTr("An invitation of this user is waiting already") : qsTr("The invitation was sent")
+			connectionsPage.__finish(result, errorText, doneText, qsTr("The invitation was not sent"))
 		})
 	}
 
-	function cancelRequest(requestId) {
-		if (!connectionsPage.apiClient || connectionsPage.busy)
+	// The user answers an invitation, the organization a request
+	function answer(requestId, isAccepted) {
+		if (!connectionsPage.apiClient || connectionsPage.busy || !connectionsPage.canConnect)
 			return
 		connectionsPage.busy = true
-		connectionsPage.apiClient.cancelMyConnectionRequest(requestId, function(result, errorText) {
-			connectionsPage.__finish(result, errorText, qsTr("The request was withdrawn"), qsTr("The request was not withdrawn"))
-		})
+		var failureText = qsTr("The answer was not sent")
+		if (connectionsPage.isUserSide) {
+			connectionsPage.apiClient.answerConnectionInvitation(requestId, isAccepted, function(result, errorText) {
+				connectionsPage.__finish(result, errorText, isAccepted ? qsTr("You are connected to the organization") : qsTr("The invitation was declined"), failureText)
+			})
+		} else {
+			connectionsPage.apiClient.answerUserConnectionRequest(connectionsPage.tenantId, requestId, isAccepted, function(result, errorText) {
+				connectionsPage.__finish(result, errorText, isAccepted ? qsTr("The user is connected") : qsTr("The request was declined"), failureText)
+			})
+		}
 	}
 
-	function removeConnection(tenantId) {
-		if (!connectionsPage.apiClient || connectionsPage.busy)
+	// The user withdraws its request, the organization its invitation
+	function withdraw(requestId) {
+		if (!connectionsPage.apiClient || connectionsPage.busy || !connectionsPage.canConnect)
 			return
 		connectionsPage.busy = true
-		connectionsPage.apiClient.removeMyConnection(tenantId, function(result, errorText) {
+		if (connectionsPage.isUserSide) {
+			connectionsPage.apiClient.cancelMyConnectionRequest(requestId, function(result, errorText) {
+				connectionsPage.__finish(result, errorText, qsTr("The request was withdrawn"), qsTr("The request was not withdrawn"))
+			})
+		} else {
+			connectionsPage.apiClient.cancelUserConnectionInvitation(connectionsPage.tenantId, requestId, function(result, errorText) {
+				connectionsPage.__finish(result, errorText, qsTr("The invitation was withdrawn"), qsTr("The invitation was not withdrawn"))
+			})
+		}
+	}
+
+	// The organization of the user, or the user of the organization
+	function removeConnection(connectionId) {
+		if (!connectionsPage.apiClient || connectionsPage.busy || !connectionsPage.canRemove)
+			return
+		connectionsPage.busy = true
+		var callback = function(result, errorText) {
 			connectionsPage.__finish(result, errorText, qsTr("The connection was removed"), qsTr("The connection was not removed"))
-		})
+		}
+		if (connectionsPage.isUserSide)
+			connectionsPage.apiClient.removeMyConnection(connectionId, callback)
+		else
+			connectionsPage.apiClient.removeUserConnection(connectionsPage.tenantId, connectionId, callback)
 	}
 
 	function proposeContract(tenantId, name, terms, message) {
-		if (!connectionsPage.proposalsApiClient || connectionsPage.busy || tenantId === "" || name.trim() === "")
+		if (!connectionsPage.canPropose || connectionsPage.busy || tenantId === "" || name.trim() === "")
 			return
 		connectionsPage.busy = true
 		connectionsPage.proposalsApiClient.proposeContract(tenantId, name.trim(), terms, message.trim(), function(result, errorText) {
@@ -229,7 +309,7 @@ Item {
 
 	function openProposeDialog(tenantId) {
 		var row = connectionsPage.__rowOf(connectionsPage.connectionRows, tenantId)
-		if (row && connectionsPage.proposalsApiClient)
+		if (row && connectionsPage.canPropose)
 			ModalDialogManager.openDialog(proposeDialogComp, {"tenantId": tenantId, "organizationName": row.organization})
 	}
 
@@ -241,14 +321,18 @@ Item {
 		return null
 	}
 
-	function confirmRemove(tenantId) {
-		var row = connectionsPage.__rowOf(connectionsPage.connectionRows, tenantId)
-		if (row && row.isRemovable)
-			ModalDialogManager.openDialog(removeDialogComp, {"tenantId": tenantId, "organizationName": row.organization})
+	function confirmRemove(connectionId) {
+		var row = connectionsPage.__rowOf(connectionsPage.connectionRows, connectionId)
+		if (row && row.isRemovable && connectionsPage.canRemove)
+			ModalDialogManager.openDialog(removeDialogComp, {"connectionId": connectionId, "partyName": connectionsPage.isUserSide ? row.organization : row.user})
 	}
 
-	function openConnectDialog() {
-		ModalDialogManager.openDialog(connectDialogComp, {})
+	// The user connects by a code, the organization invites a user
+	function openAddDialog() {
+		if (connectionsPage.isUserSide)
+			ModalDialogManager.openDialog(connectDialogComp, {})
+		else if (connectionsPage.canConnect)
+			ModalDialogManager.openDialog(inviteDialogComp, {})
 	}
 
 	// The search waits until the user stops typing
@@ -273,10 +357,12 @@ Item {
 		spacing: Style.marginM
 
 		BaseText {
-			objectName: "ProfileConnectionsSummary"
+			objectName: "ConnectionsSummary"
 			width: parent.width
 			wrapMode: Text.WordWrap
-			text: qsTr("The organizations you are connected to may offer you their contracts. A connection gives them no access to your data.")
+			text: connectionsPage.isUserSide
+				  ? qsTr("Organizations you are connected to without being their member. They may offer you their contracts; a connection gives them no access to your data. The organizations you work in are in the list of the spaces.")
+				  : qsTr("Users connected to the organization without being its members. You may add them to your contracts with people; a connection gives no access to their data.")
 			font.pixelSize: Style.fontSizeM
 			color: Style.textColor
 		}
@@ -286,27 +372,28 @@ Item {
 
 			CustomTextField {
 				id: searchInput
-				objectName: "ProfileConnectionsSearch"
+				objectName: "ConnectionsSearch"
 				width: Style.sizeHintXS
 				height: Style.controlHeightM
-				placeHolderText: qsTr("Search by organization")
+				placeHolderText: connectionsPage.isUserSide ? qsTr("Search by organization") : qsTr("Search by user")
 				onTextChanged: {
 					searchTimer.restart()
 				}
 			}
 
 			Button {
-				objectName: "ProfileConnectionsConnectButton"
-				text: qsTr("Connect to an organization")
+				objectName: "ConnectionsAddButton"
+				text: connectionsPage.isUserSide ? qsTr("Connect to an organization") : qsTr("Invite a user")
+				visible: connectionsPage.canConnect
 				enabled: !connectionsPage.busy && connectionsPage.apiClient !== null
 				onClicked: {
-					connectionsPage.openConnectDialog()
+					connectionsPage.openAddDialog()
 				}
 			}
 		}
 
 		BaseText {
-			objectName: "ProfileConnectionsRequestsTitle"
+			objectName: "ConnectionsRequestsTitle"
 			visible: connectionsPage.__requestsTotal > 0
 			text: qsTr("Waiting: %1").arg(connectionsPage.__requestsTotal)
 			font.pixelSize: Style.fontSizeM
@@ -317,7 +404,7 @@ Item {
 
 	Table {
 		id: requestsTable
-		objectName: "ProfileConnectionsRequests"
+		objectName: "ConnectionsRequests"
 
 		anchors.top: headerColumn.bottom
 		anchors.topMargin: Style.marginM
@@ -373,7 +460,7 @@ Item {
 	// Over the connections only when the requests are shown above them
 	BaseText {
 		id: connectionsTitle
-		objectName: "ProfileConnectionsConnectionsTitle"
+		objectName: "ConnectionsConnectionsTitle"
 		anchors.top: requestsPageControls.bottom
 		anchors.topMargin: visible ? Style.marginL : 0
 		anchors.left: parent.left
@@ -403,10 +490,12 @@ Item {
 	}
 
 	BaseText {
-		objectName: "ProfileConnectionsEmpty"
+		objectName: "ConnectionsEmpty"
 		anchors.centerIn: connectionsTable
 		visible: !connectionsPage.__loading && connectionsPage.__connectionsTotal === 0
-		text: connectionsPage.__text !== "" ? qsTr("No organization matches") : qsTr("You are not connected to any organization")
+		text: connectionsPage.__text !== ""
+			  ? (connectionsPage.isUserSide ? qsTr("No organization matches") : qsTr("No connected user matches"))
+			  : (connectionsPage.isUserSide ? qsTr("No organization is connected to you") : qsTr("No user is connected to the organization"))
 		font.pixelSize: Style.fontSizeM
 		color: Style.inactiveTextColor
 	}
@@ -449,34 +538,42 @@ Item {
 		id: requestsHeaders
 
 		Component.onCompleted: {
-			addHeader("organization", qsTr("Organization"), false, false)
-			addHeader("state", qsTr("State"), false, false)
-			addHeader("message", qsTr("Message"), false, false)
-			addHeader("since", qsTr("Since"), false, false)
-			addHeader("actions", "", false, false)
-			requestsTable.setColumnContentById("actions", requestActionsComp)
-			requestsTable.headers = requestsHeaders
-			requestsTable.setColumnWidthPercent("organization", 22)
-			requestsTable.setColumnWidthPercent("state", 24)
-			requestsTable.setColumnWidthPercent("message", 22)
-			requestsTable.setColumnWidthPercent("since", 13)
+			connectionsPage.__setHeaders()
 		}
 	}
 
 	TableHeaders {
 		id: connectionsHeaders
+	}
 
-		Component.onCompleted: {
-			addHeader("organization", qsTr("Organization"), false, false)
-			addHeader("channel", qsTr("Connected"), false, false)
-			addHeader("since", qsTr("Since"), false, false)
-			addHeader("actions", "", false, false)
-			connectionsTable.setColumnContentById("actions", connectionActionsComp)
-			connectionsTable.headers = connectionsHeaders
-			connectionsTable.setColumnWidthPercent("organization", 28)
-			connectionsTable.setColumnWidthPercent("channel", 30)
-			connectionsTable.setColumnWidthPercent("since", 15)
-		}
+	// The other party of the connection names the rows
+	function __setHeaders() {
+		var partyId = connectionsPage.isUserSide ? "organization" : "user"
+		var partyName = connectionsPage.isUserSide ? qsTr("Organization") : qsTr("User")
+
+		requestsHeaders.clear()
+		requestsHeaders.addHeader(partyId, partyName, false, false)
+		requestsHeaders.addHeader("state", qsTr("State"), false, false)
+		requestsHeaders.addHeader("message", qsTr("Message"), false, false)
+		requestsHeaders.addHeader("since", qsTr("Since"), false, false)
+		requestsHeaders.addHeader("actions", "", false, false)
+		requestsTable.setColumnContentById("actions", requestActionsComp)
+		requestsTable.headers = requestsHeaders
+		requestsTable.setColumnWidthPercent(partyId, 22)
+		requestsTable.setColumnWidthPercent("state", 24)
+		requestsTable.setColumnWidthPercent("message", 22)
+		requestsTable.setColumnWidthPercent("since", 13)
+
+		connectionsHeaders.clear()
+		connectionsHeaders.addHeader(partyId, partyName, false, false)
+		connectionsHeaders.addHeader("channel", qsTr("Connected"), false, false)
+		connectionsHeaders.addHeader("since", qsTr("Since"), false, false)
+		connectionsHeaders.addHeader("actions", "", false, false)
+		connectionsTable.setColumnContentById("actions", connectionActionsComp)
+		connectionsTable.headers = connectionsHeaders
+		connectionsTable.setColumnWidthPercent(partyId, 28)
+		connectionsTable.setColumnWidthPercent("channel", 30)
+		connectionsTable.setColumnWidthPercent("since", 15)
 	}
 
 	Component {
@@ -487,39 +584,40 @@ Item {
 
 			readonly property var rowData: requestActions.getRowData()
 			readonly property string requestId: requestActions.rowData ? (requestActions.rowData.id || "") : ""
-			readonly property string kind: requestActions.rowData ? (requestActions.rowData.kind || "") : ""
+			readonly property bool toAnswer: requestActions.rowData ? requestActions.rowData.toAnswer === true : false
 
 			Row {
 				anchors.verticalCenter: parent.verticalCenter
 				anchors.right: parent.right
 				anchors.rightMargin: Style.marginM
 				spacing: Style.marginS
+				visible: connectionsPage.canConnect
 
 				Button {
 					variant: "primary"
 					text: qsTr("Accept")
-					visible: requestActions.kind === "invitation"
+					visible: requestActions.toAnswer
 					enabled: !connectionsPage.busy
 					onClicked: {
-						connectionsPage.answerInvitation(requestActions.requestId, true)
+						connectionsPage.answer(requestActions.requestId, true)
 					}
 				}
 
 				Button {
 					text: qsTr("Decline")
-					visible: requestActions.kind === "invitation"
+					visible: requestActions.toAnswer
 					enabled: !connectionsPage.busy
 					onClicked: {
-						connectionsPage.answerInvitation(requestActions.requestId, false)
+						connectionsPage.answer(requestActions.requestId, false)
 					}
 				}
 
 				Button {
 					text: qsTr("Withdraw")
-					visible: requestActions.kind === "request"
+					visible: !requestActions.toAnswer
 					enabled: !connectionsPage.busy
 					onClicked: {
-						connectionsPage.cancelRequest(requestActions.requestId)
+						connectionsPage.withdraw(requestActions.requestId)
 					}
 				}
 			}
@@ -533,7 +631,7 @@ Item {
 			id: connectionActions
 
 			readonly property var rowData: connectionActions.getRowData()
-			readonly property string tenantId: connectionActions.rowData ? (connectionActions.rowData.id || "") : ""
+			readonly property string connectionId: connectionActions.rowData ? (connectionActions.rowData.id || "") : ""
 
 			Row {
 				anchors.verticalCenter: parent.verticalCenter
@@ -543,19 +641,19 @@ Item {
 
 				Button {
 					text: qsTr("Propose a contract")
-					visible: connectionsPage.proposalsApiClient !== null
+					visible: connectionsPage.canPropose
 					enabled: !connectionsPage.busy
 					onClicked: {
-						connectionsPage.openProposeDialog(connectionActions.tenantId)
+						connectionsPage.openProposeDialog(connectionActions.connectionId)
 					}
 				}
 
 				Button {
 					text: qsTr("Remove")
-					visible: connectionActions.rowData ? connectionActions.rowData.isRemovable === true : false
+					visible: connectionsPage.canRemove && (connectionActions.rowData ? connectionActions.rowData.isRemovable === true : false)
 					enabled: !connectionsPage.busy
 					onClicked: {
-						connectionsPage.confirmRemove(connectionActions.tenantId)
+						connectionsPage.confirmRemove(connectionActions.connectionId)
 					}
 				}
 			}
@@ -567,14 +665,16 @@ Item {
 
 		MessageDialog {
 			id: removeDialog
-			property string tenantId: ""
-			property string organizationName: ""
+			property string connectionId: ""
+			property string partyName: ""
 			width: Style.sizeHintM
 			title: qsTr("Remove the connection")
-			message: qsTr("Remove the connection to \"%1\"? It will not offer you new contracts; the contracts you have stay in force.").arg(removeDialog.organizationName)
+			message: connectionsPage.isUserSide
+					 ? qsTr("Remove the connection to \"%1\"? It will not offer you new contracts; the contracts you have stay in force.").arg(removeDialog.partyName)
+					 : qsTr("Remove the connection to \"%1\"? The user can no longer be added to new contracts; the contracts in force stay.").arg(removeDialog.partyName)
 			onFinished: {
-				if (buttonId == Enums.yes && removeDialog.tenantId !== "")
-					connectionsPage.removeConnection(removeDialog.tenantId)
+				if (buttonId == Enums.yes && removeDialog.connectionId !== "")
+					connectionsPage.removeConnection(removeDialog.connectionId)
 			}
 		}
 	}
@@ -607,7 +707,7 @@ Item {
 					height: connectColumn.height + 2 * Style.marginXL
 
 					readonly property string code: codeInput.text.trim()
-					readonly property string message: messageInput.text.trim()
+					readonly property string message: connectMessageInput.text.trim()
 
 					Column {
 						id: connectColumn
@@ -634,7 +734,7 @@ Item {
 
 							TextInputElementView {
 								id: codeInput
-								objectName: "ProfileConnectionsCode"
+								objectName: "ConnectionsCode"
 								name: qsTr("Connection code")
 								placeHolderText: qsTr("Enter code...")
 
@@ -645,9 +745,87 @@ Item {
 							}
 
 							TextInputElementView {
-								id: messageInput
-								objectName: "ProfileConnectionsMessage"
+								id: connectMessageInput
+								objectName: "ConnectionsMessage"
 								name: qsTr("Message to the organization")
+								placeHolderText: qsTr("Optional")
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	// The login or the e-mail of the user, and a message to it
+	Component {
+		id: inviteDialogComp
+
+		Dialog {
+			id: inviteDialog
+
+			width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 100, Style.sizeHintXL))
+			title: qsTr("Invite a user")
+
+			onStarted: {
+				addButton(Enums.ok, qsTr("Send invitation"), false, false, "primary")
+				addButton(Enums.cancel, qsTr("Cancel"), true)
+			}
+
+			onFinished: {
+				if (buttonId == Enums.ok && inviteDialog.contentItem)
+					connectionsPage.invite(inviteDialog.contentItem.identifier, inviteDialog.contentItem.message)
+			}
+
+			contentComp: Component {
+				Item {
+					id: inviteContent
+
+					width: inviteDialog.width
+					height: inviteColumn.height + 2 * Style.marginXL
+
+					readonly property string identifier: identifierInput.text.trim()
+					readonly property string message: inviteMessageInput.text.trim()
+
+					Column {
+						id: inviteColumn
+
+						anchors.top: parent.top
+						anchors.topMargin: Style.marginXL
+						anchors.left: parent.left
+						anchors.leftMargin: Style.marginXL
+						anchors.right: parent.right
+						anchors.rightMargin: Style.marginXL
+
+						spacing: Style.marginL
+
+						BaseText {
+							width: parent.width
+							wrapMode: Text.WordWrap
+							text: qsTr("The user gets the invitation among its organizations. You will not learn whether a user has this login or e-mail until it accepts.")
+							font.pixelSize: Style.fontSizeS
+							color: Style.inactiveTextColor
+						}
+
+						GroupElementView {
+							width: parent.width
+
+							TextInputElementView {
+								id: identifierInput
+								objectName: "ConnectionsIdentifier"
+								name: qsTr("Login or e-mail")
+								placeHolderText: qsTr("Enter the login or e-mail...")
+
+								onTextChanged: {
+									if (inviteDialog.buttons)
+										inviteDialog.buttons.setButtonState(Enums.ok, identifierInput.text.trim().length > 0)
+								}
+							}
+
+							TextInputElementView {
+								id: inviteMessageInput
+								objectName: "ConnectionsInviteMessage"
+								name: qsTr("Message to the user")
 								placeHolderText: qsTr("Optional")
 							}
 						}
@@ -709,7 +887,7 @@ Item {
 						BaseText {
 							width: parent.width
 							wrapMode: Text.WordWrap
-							text: qsTr("The organization decides on your proposal. If it accepts, it prepares the contract, may change it and signs it; then you answer it on the Contracts tab.")
+							text: qsTr("The organization decides on your proposal. If it accepts, it prepares the contract, may change it and signs it; then you answer it among your contracts.")
 							font.pixelSize: Style.fontSizeS
 							color: Style.inactiveTextColor
 						}
@@ -719,7 +897,7 @@ Item {
 
 							TextInputElementView {
 								id: proposalNameInput
-								objectName: "ProfileProposalName"
+								objectName: "ProposeName"
 								name: qsTr("Name of the contract")
 								placeHolderText: qsTr("Enter name...")
 
@@ -731,7 +909,7 @@ Item {
 
 							TextInputElementView {
 								id: proposalMessageInput
-								objectName: "ProfileProposalMessage"
+								objectName: "ProposeMessage"
 								name: qsTr("Message to the organization")
 								placeHolderText: qsTr("Optional")
 							}
@@ -743,7 +921,7 @@ Item {
 								controlWidth: proposalTermsElement.contentWidth
 								controlComp: Component {
 									TextEditCustom {
-										objectName: "ProfileProposalTerms"
+										objectName: "ProposeTerms"
 										width: proposalTermsElement.fittedControlWidth
 										height: 6 * Style.controlHeightS
 										isDinamicHeight: false

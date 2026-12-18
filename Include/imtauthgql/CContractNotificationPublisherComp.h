@@ -80,14 +80,15 @@ private:
 	};
 	bool NotifyMembers(PendingMemberEvent& pending) const;
 	void RetryAndReconcileOffers();
-	bool ReconcileOfferAudience(const QSet<QByteArray>& tenantIds) const;
+	bool ReconcileContractOffers(const imtauth::IContractInfo& contract, const QDateTime& now) const;
 
 	/**
 		Add the users of the list of the contract who did not answer, a page at a time.
 		\return False when the list could not be read completely.
 	*/
 	bool AppendUnansweredAudience(const imtauth::IContractInfo& contract, QByteArrayList& userIds) const;
-	void WithdrawEndedOffers();
+	/// False while ended contracts are left for the next round
+	bool WithdrawEndedOffers();
 	QString FindTenantName(const QByteArray& tenantId) const;
 	QString GetPushCommandId() const;
 
@@ -107,7 +108,9 @@ private:
 	QList<PendingMemberEvent> m_pendingMemberEvents;
 	// An empty tenant id requests a sweep of all tenants, for group and user collection changes.
 	QSet<QByteArray> m_pendingAudienceChanges;
+	QSet<QByteArray> m_pendingAudienceContracts;
 	QSet<QByteArray> m_retiredOfferContracts;
+	QSet<QByteArray> m_visitedEndedContracts;
 };
 
 

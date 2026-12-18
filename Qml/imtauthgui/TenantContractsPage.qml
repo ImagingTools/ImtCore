@@ -13,6 +13,8 @@ import imtauthgui 1.0
  * One list for the organization and the user's own group contracts, read a portion at a time (ContractListDataProvider):
  * the server selects, searches, orders by the last change and counts them. A user who may not view the contracts of the
  * organization gets only those of its groups. The organization state and the user's own answer are independent.
+ * With the side "User" it lists the contracts of the signed in user from every organization, the ones whose list has
+ * the user and the internal ones binding a group of the user; a contract opens its terms to accept or refuse.
  */
 SimpleCollectionPage {
 	id: contractsPage
@@ -20,14 +22,33 @@ SimpleCollectionPage {
 	entityName: qsTr("Contract")
 	entityNamePlural: qsTr("Contracts")
 	createButtonText: qsTr("+ New contract")
-	descriptionText: contractsPage.canEdit
-		? qsTr("Contracts with partner organizations, with your groups and with users. My groups shows the contracts that apply to you personally.")
-		: qsTr("Contracts that apply to your groups. If an active contract requires your acceptance, you receive its permissions only after you accept.")
-	emptyText: !contractsPage.canEdit || contractsPage.myGroupsOnly ? qsTr("No contract applies to your groups") : qsTr("No contracts")
-	showCreateButton: contractsPage.canEdit
+	descriptionText: contractsPage.isUserSide
+		? (contractsPage.unansweredCount > 0
+		   ? qsTr("Contracts waiting for your answer: %1").arg(contractsPage.unansweredCount)
+		   : qsTr("The contracts of the organizations with you, and of your groups in them."))
+		: (contractsPage.canEdit
+		   ? qsTr("Contracts with partner organizations, with your groups and with users. My groups shows the contracts that apply to you personally.")
+		   : qsTr("Contracts that apply to your groups. If an active contract requires your acceptance, you receive its permissions only after you accept."))
+	emptyText: contractsPage.isUserSide
+		? qsTr("You have no contracts")
+		: (!contractsPage.canEdit || contractsPage.myGroupsOnly ? qsTr("No contract applies to your groups") : qsTr("No contracts"))
+	showCreateButton: !contractsPage.isUserSide && contractsPage.canEdit
 	canOpenItems: true
 	useOpenItemForButton: true
 	openItemButtonText: qsTr("Open")
+
+	// "Organization": the contracts of the organization model; "User": the contracts of the signed in user
+	property string side: "Organization"
+	readonly property bool isUserSide: contractsPage.side === "User"
+	onSideChanged: contractsPage.__resetList()
+
+	// Of the side "User": the answer of the user, empty for every answer
+	property string answerState: ""
+	onAnswerStateChanged: contractsPage.__reloadFromStart()
+	// Of the side "User": the contracts in force the user did not answer, whatever the filter
+	readonly property int unansweredCount: contractsProvider.unansweredCount
+	// Of the side "User", after every read: the count of the contracts to answer
+	signal unansweredCountRead(int count)
 
 	property bool myGroupsOnly: false
 	onMyGroupsOnlyChanged: contractsPage.__reloadFromStart()
@@ -46,9 +67,38 @@ SimpleCollectionPage {
 		myGroupsOnly: !contractsPage.canEdit || contractsPage.myGroupsOnly
 		counterpartyId: contractsPage.counterpartyId
 		rowBuilder: contractsPage
+		mine: contractsPage.isUserSide
+		answerState: contractsPage.answerState
 	}
 
-	listOptionsComponent: contractsPage.canEdit || contractsPage.counterpartyId !== "" ? listOptionsComp : null
+	listOptionsComponent: contractsPage.isUserSide
+		? answerOptionsComp
+		: (contractsPage.canEdit || contractsPage.counterpartyId !== "" ? listOptionsComp : null)
+
+	ChoiceModel {
+		id: answerChoices
+		Component.onCompleted: {
+			answerChoices.fill(ContractTexts.audienceStateItems(), "id", "name", "All")
+		}
+	}
+
+	// The user selects its contracts by its answer
+	Component {
+		id: answerOptionsComp
+
+		ComboBox {
+			id: answerCb
+			objectName: "ContractsAnswerFilter"
+			width: Style.sizeHintXXS
+			height: Style.controlHeightM
+			model: answerChoices
+			currentIndex: Math.max(0, answerChoices.indexOfId(contractsPage.answerState === "" ? "All" : contractsPage.answerState))
+			onCurrentIndexChanged: {
+				var state = answerChoices.idAt(answerCb.currentIndex)
+				contractsPage.answerState = state === "All" || !state ? "" : state
+			}
+		}
+	}
 	Component {
 		id: listOptionsComp
 
@@ -106,10 +156,18 @@ SimpleCollectionPage {
 	// The product is shown only when the list has contracts of other products, read only
 	property bool hasOtherProducts: false
 
-	columnIds: ["number", "name"].concat(contractsPage.hasOtherProducts ? ["productId"] : [],
-									 ["partyNames", "stateText", "answerText", "period"])
-	columnNames: [qsTr("Number"), qsTr("Name")].concat(contractsPage.hasOtherProducts ? [qsTr("Product")] : [],
-									 [qsTr("Parties"), qsTr("Contract state"), qsTr("My response"), qsTr("Period")])
+	columnIds: contractsPage.isUserSide
+		? ["number", "name", "organizationName", "stateText", "answerText", "answered", "period"]
+		: ["number", "name"].concat(contractsPage.hasOtherProducts ? ["productId"] : [],
+									["partyNames", "stateText", "answerText", "period"])
+	columnNames: contractsPage.isUserSide
+		? [qsTr("Number"), qsTr("Name"), qsTr("Organization"), qsTr("Contract state"), qsTr("My response"), qsTr("Answered"), qsTr("Period")]
+		: [qsTr("Number"), qsTr("Name")].concat(contractsPage.hasOtherProducts ? [qsTr("Product")] : [],
+									[qsTr("Parties"), qsTr("Contract state"), qsTr("My response"), qsTr("Period")])
+	// The period holds two dates or a date and "open-ended", the response of the user a short sentence
+	columnWidthPercents: contractsPage.isUserSide
+		? [11, 16, 15, 10, 20, 10, 18]
+		: (contractsPage.hasOtherProducts ? [12, 18, 8, 14, 12, 12, 24] : [12, 22, 15, 13, 13, 25])
 
 	// The column of the product appears once a loaded portion has a contract of another product
 	Connections {
@@ -123,6 +181,8 @@ SimpleCollectionPage {
 					hasOtherProducts = true
 			}
 			contractsPage.hasOtherProducts = hasOtherProducts
+			if (contractsPage.isUserSide)
+				contractsPage.unansweredCountRead(contractsProvider.unansweredCount)
 		}
 	}
 
@@ -147,12 +207,13 @@ SimpleCollectionPage {
 		Qt.callLater(contractsPage.refresh)
 	}
 
-	// The loaded rows are read again and kept until the answer, so the list keeps its place
+	// The loaded rows are read again and kept until the answer, so the list keeps its place. With nothing loaded yet the
+	// list is read once with the other reloads of the same step
 	function __reloadKept() {
-		if (contractsPage.visible)
+		if (contractsPage.visible && contractsProvider.items.length > 0)
 			contractsProvider.reload()
 		else
-			contractsPage.refresh()
+			Qt.callLater(contractsPage.refresh)
 	}
 
 	function updateGui() {
@@ -165,7 +226,15 @@ SimpleCollectionPage {
 	// the user may read it
 	function __openRequestedContract() {
 		var contractId = contractsPage.contractToOpenId
-		if (!contractsPage.visible || contractId === "" || !contractsPage.contractsApiClient || contractsPage.listTenantId === "")
+		if (!contractsPage.visible || contractId === "" || !contractsPage.contractsApiClient)
+			return
+		// The server tells in the dialog whether the contract concerns the user
+		if (contractsPage.isUserSide) {
+			contractsPage.contractOpenHandled()
+			contractsPage.openMyContract(contractId)
+			return
+		}
+		if (contractsPage.listTenantId === "")
 			return
 		contractsPage.contractsApiClient.fetchContract(contractsPage.listTenantId, contractId, function(data, errorText) {
 			if (contractsPage.contractToOpenId !== contractId)
@@ -198,13 +267,25 @@ SimpleCollectionPage {
 	}
 
 	function openItem(itemId) {
+		if (contractsPage.isUserSide) {
+			contractsPage.openMyContract(itemId)
+			return
+		}
 		var item = contractsPage.__findItemById(itemId)
 		if (item)
 			contractsPage.openEdit(itemId, item.title, "")
 	}
 
+	// The terms of a contract of the user, to accept or refuse
+	function openMyContract(contractId) {
+		if (contractId !== "")
+			ModalDialogManager.openDialog(answerDialogComp, {"contractId": contractId})
+	}
+
 	// Builds the row of one contract of a page; the provider calls it for every contract it receives
 	function rowOf(contract) {
+		if (contractsPage.isUserSide)
+			return contractsPage.__myRowOf(contract)
 		var isMember = contract.isMember === true
 		var row = {}
 		row.id = contract.id
@@ -240,6 +321,23 @@ SimpleCollectionPage {
 		return row
 	}
 
+	// A row of the contracts of the user (fetchMyContracts)
+	function __myRowOf(contract) {
+		var row = {}
+		row.id = contract.id
+		row.isReadOnly = true
+		row.isRemovable = false
+		row.number = contract.number || ""
+		row.name = contract.name || ""
+		row.title = contract.number ? contract.number + " " + (contract.name || "") : (contract.name || "")
+		row.organizationName = contract.organizationName || ""
+		row.stateText = ContractTexts.contractStateText(contract.state)
+		row.answerText = ContractTexts.myContractAnswerText(contract)
+		row.answered = ContractTexts.dateText(contract.answeredAt)
+		row.period = ContractTexts.periodText(contract.effectiveStart, contract.endedAt || contract.periodEnd)
+		return row
+	}
+
 	Connections {
 		target: contractsPage.contractsApiClient
 
@@ -259,7 +357,7 @@ SimpleCollectionPage {
 
 		// A contract changed, or the connection came back (empty ID): the loaded rows are read again
 		function onContractNotified(contractId, tenantId) {
-			if (tenantId !== "" && tenantId !== contractsPage.listTenantId)
+			if (!contractsPage.isUserSide && tenantId !== "" && tenantId !== contractsPage.listTenantId)
 				return
 			contractsPage.__reloadKept()
 		}
@@ -269,6 +367,21 @@ SimpleCollectionPage {
 	onVisibleChanged: {
 		if (contractsPage.visible)
 			contractsPage.__openRequestedContract()
+	}
+
+	ContractAnswerSender {
+		id: answerSender
+		apiClient: contractsPage.contractsApiClient
+		onAnswerFinished: contractsPage.__reloadKept()
+	}
+
+	Component {
+		id: answerDialogComp
+
+		ContractAnswerDialog {
+			apiClient: contractsPage.contractsApiClient
+			onAnswerChosen: answerSender.send(contractId, revision, isAccepted, comment)
+		}
 	}
 
 	editorDialogComponent: Component {

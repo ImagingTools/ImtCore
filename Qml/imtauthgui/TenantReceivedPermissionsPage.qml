@@ -35,8 +35,14 @@ ViewBase {
 	property bool __loaded: false
 	property bool __busy: false
 
+	// ViewBase asks it on every model change, a hidden page reads when it is shown
 	function updateGui() {
-		if (!receivedPage.contractsApiClient || receivedPage.__tenantId === "")
+		if (receivedPage.visible)
+			Qt.callLater(receivedPage.__readGroups)
+	}
+
+	function __readGroups() {
+		if (!receivedPage.visible || !receivedPage.contractsApiClient || receivedPage.__tenantId === "")
 			return
 		var tenantId = receivedPage.__tenantId
 		receivedPage.contractsApiClient.fetchReceivedGroups(tenantId, function(groupIds, errorText) {
@@ -54,13 +60,15 @@ ViewBase {
 			receivedPage.__groupProvider.fetch("")
 	}
 
+	// A page made hidden reads when it is shown
 	Component.onCompleted: {
-		receivedPage.updateGui()
+		if (receivedPage.visible)
+			Qt.callLater(receivedPage.__readGroups)
 	}
 
 	onVisibleChanged: {
 		if (receivedPage.visible)
-			receivedPage.updateGui()
+			Qt.callLater(receivedPage.__readGroups)
 	}
 
 	function saveGroups(groupIds) {

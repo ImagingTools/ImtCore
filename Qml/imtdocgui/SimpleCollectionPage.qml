@@ -57,6 +57,8 @@ ViewBase {
 	// Standard table instead of `delegateComponent` (see SimpleCollectionTable)
 	property var columnIds: []
 	property var columnNames: []
+	// The share of the width of each column (see SimpleCollectionTable)
+	property var columnWidthPercents: []
 	property var columnDelegateIds: []
 	property var columnDelegateComponents: []
 	property Component headerButtonsComponent: null
@@ -298,10 +300,11 @@ ViewBase {
 		else if (dataProvider)
 			root.__refreshPending = true
 	}
+	// Deferred like the reloads of the subclasses, so a page shown and changed in one step reads its list once
 	onVisibleChanged: {
 		if (root.visible && root.__refreshPending) {
 			root.__refreshPending = false
-			root.refresh()
+			Qt.callLater(root.refresh)
 		}
 	}
 	readonly property string filterText: __lastFilterText
@@ -619,6 +622,7 @@ ViewBase {
 			delegateComponent: root.delegateComponent
 			columnIds: root.columnIds
 			columnNames: root.columnNames
+			columnWidthPercents: root.columnWidthPercents
 			columnDelegateIds: root.columnDelegateIds
 			columnDelegateComponents: root.columnDelegateComponents
 			actionHandler: root

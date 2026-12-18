@@ -20,12 +20,12 @@ namespace
 
 
 // A user wrote it; the rest is kept by the source of the event
-const int s_maxBodyLength = 500;
-const int s_maxNameLength = 200;
-const int s_maxIdLength = 100;
-const int s_maxKeyLength = 200;
-const int s_maxArgumentCount = 10;
-const int s_maxArgumentIdLength = 50;
+constexpr int s_maxBodyLength			= 500;
+constexpr int s_maxNameLength			= 200;
+constexpr int s_maxIdLength				= 100;
+constexpr int s_maxKeyLength			= 200;
+constexpr int s_maxArgumentCount		= 10;
+constexpr int s_maxArgumentIdLength		= 50;
 
 
 bool IsArgumentId(const QByteArray& id)
@@ -140,8 +140,7 @@ bool CNotificationSenderComp::Send(const Audience& audience, const Message& mess
 	scope.productId = audience.productId;
 	scope.tenantId = audience.tenantId;
 
-	bool retVal = true;
-
+	QByteArrayList recipientIds;
 	QSet<QByteArray> processedUserIds;
 	for (const QByteArray& userId : audience.userIds){
 		if (userId.isEmpty() || userId == message.actor.id || processedUserIds.contains(userId)){
@@ -149,17 +148,28 @@ bool CNotificationSenderComp::Send(const Audience& audience, const Message& mess
 		}
 
 		processedUserIds.insert(userId);
-
-		scope.userId = userId;
-		if (!SendToInbox(scope, message)){
-			SendErrorMessage(0, QStringLiteral("Notification '%1' could not be stored for user '%2'")
-						.arg(QString::fromUtf8(message.typeId), QString::fromUtf8(userId)),
-						"CNotificationSenderComp");
-			retVal = false;
-		}
+		recipientIds.append(userId);
 	}
 
-	return retVal;
+	if (recipientIds.isEmpty()){
+		return true;
+	}
+
+	// One notification for all recipients: the controller stores many of them together
+	CNotification notification;
+	scope.userId = recipientIds.first();
+	FillNotification(scope, message, notification);
+
+	QByteArrayList storedRecipientIds;
+	if (!m_inboxControllerCompPtr->StoreForRecipients(notification, recipientIds, message.dedupKey, storedRecipientIds)){
+		SendErrorMessage(0, QStringLiteral("Notification '%1' could not be stored for all of its %2 recipients")
+					.arg(QString::fromUtf8(message.typeId)).arg(recipientIds.size()),
+					"CNotificationSenderComp");
+
+		return false;
+	}
+
+	return true;
 }
 
 
@@ -187,9 +197,8 @@ bool CNotificationSenderComp::WithdrawExcept(const Audience& retained, const QBy
 
 // private methods
 
-bool CNotificationSenderComp::SendToInbox(const NotificationScope& scope, const Message& message)
+void CNotificationSenderComp::FillNotification(const NotificationScope& scope, const Message& message, CNotification& notification) const
 {
-	CNotification notification;
 	notification.SetScope(scope);
 	notification.SetCategory(message.severity);
 	notification.SetDescription(CutText(message.body, s_maxBodyLength));
@@ -202,11 +211,6 @@ bool CNotificationSenderComp::SendToInbox(const NotificationScope& scope, const 
 	notification.SetTypeId(message.typeId);
 	notification.SetSubject(CutLink(message.subject));
 	notification.SetGroupKey(message.groupKey);
-
-	// A repeated or concurrent message with the same dedup key is stored once
-	bool isStored = false;
-
-	return m_inboxControllerCompPtr->Store(notification, message.dedupKey, isStored);
 }
 
 

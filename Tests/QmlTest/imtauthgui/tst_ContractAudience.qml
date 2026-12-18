@@ -157,12 +157,16 @@ TestCase {
 			"links": [{"linkId": "l1", "tenantAId": "me", "tenantBId": "audience:c1", "isInForce": true}]}
 	}
 
-	function createPage(client, editorValues){
+	function createPage(client, editorValues, pageValues){
 		let editor = {"contractsApiClient": client, "tenantId": "t1", "contract": {"id": "c1", "personalAcceptanceRequired": false},
 			"canViewMembers": true, "canEditAudience": true}
 		for (let key in editorValues || {})
 			editor[key] = editorValues[key]
-		let page = createTemporaryObject(pageComp, testCase, {"editor": editor, "width": 900, "height": 600})
+		let values = {"editor": editor, "width": 900, "height": 600}
+		for (let name in pageValues || {})
+			values[name] = pageValues[name]
+		// A page reads its list only while shown: the test case itself is not
+		let page = createTemporaryObject(pageComp, testCase.parent, values)
 		verify(page)
 		return page
 	}
@@ -252,6 +256,7 @@ TestCase {
 		let client = createTemporaryObject(contractsClientComp, testCase)
 		let page = createPage(client)
 		page.updateGui()
+		wait(0)
 		compare(client.audienceRequests.length, 1)
 		compare(client.audienceRequests[0].query, ["t1", "c1"])
 		compare(client.audienceRequests[0].request, {"text": "", "state": "", "offset": 0, "count": 50})
@@ -269,12 +274,27 @@ TestCase {
 		page.__offset = 50
 		page.setFilter("ann", "Declined")
 		compare(client.audienceRequests[1].request, {"text": "ann", "state": "Declined", "offset": 0, "count": 50})
-		client.audienceRequests[1].callback({"users": [{"userId": "u9", "userName": "Anna", "state": "Declined", "acceptanceRequired": true}],
-			"totalCount": 1, "audienceCount": 120, "acceptedCount": 7, "declinedCount": 2}, "")
+		client.audienceRequests[1].callback({"users": [{"userId": "u9", "userName": "Anna", "state": "Declined", "acceptanceRequired": true,
+			"comment": "Not my contract"}], "totalCount": 1, "audienceCount": 120, "acceptedCount": 7, "declinedCount": 2}, "")
 		compare(page.userRows.length, 1)
 		compare(page.userRows[0].acceptance, "Must accept")
+		compare(page.userRows[0].comment, "Not my contract", "The organization sees why the user refused")
 		page.setFilter("ann", "Declined")
 		compare(client.audienceRequests.length, 2, "The same filter reads nothing again")
+	}
+
+	// The editor asks for the list as it loads the page, which is shown in the same step: one read
+	function test_aPageLoadedAndShownReadsOnce(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let page = createPage(client, {}, {"visible": false})
+		page.updateGui()
+		page.visible = true
+		wait(0)
+		compare(client.audienceRequests.length, 1)
+		client.audienceRequests[0].callback({"users": testCase.users(1, 1), "totalCount": 1, "audienceCount": 1,
+			"acceptedCount": 0, "declinedCount": 0}, "")
+		wait(0)
+		compare(client.audienceRequests.length, 1, "The list is not read again after its answer")
 	}
 
 	// An empty list tells how to fill it, a search without a match says so
@@ -282,6 +302,7 @@ TestCase {
 		let client = createTemporaryObject(contractsClientComp, testCase)
 		let page = createPage(client)
 		page.updateGui()
+		wait(0)
 		client.audienceRequests[0].callback({"users": [], "totalCount": 0, "audienceCount": 0, "acceptedCount": 0, "declinedCount": 0}, "")
 		let empty = findChild(page, "ContractAudienceEmpty")
 		verify(empty.text.indexOf("The list is empty. Add users") === 0, empty.text)
@@ -299,6 +320,7 @@ TestCase {
 		let page = createPage(client)
 		page.__offset = 100
 		page.updateGui()
+		wait(0)
 		client.audienceRequests[0].callback({"users": [], "totalCount": 60, "audienceCount": 60, "acceptedCount": 0, "declinedCount": 0}, "")
 		compare(client.audienceRequests.length, 2)
 		compare(client.audienceRequests[1].request.offset, 50)
@@ -308,6 +330,7 @@ TestCase {
 		let client = createTemporaryObject(contractsClientComp, testCase)
 		let page = createPage(client)
 		page.updateGui()
+		wait(0)
 		page.editor = {"contractsApiClient": client, "tenantId": "t1", "contract": {"id": "c2"}, "canViewMembers": true, "canEditAudience": true}
 		client.audienceRequests[0].callback({"users": testCase.users(3, 1), "totalCount": 3, "audienceCount": 3, "acceptedCount": 0, "declinedCount": 0}, "")
 		compare(page.userRows.length, 0, "The list of the contract before is not shown")
@@ -317,6 +340,7 @@ TestCase {
 		let client = createTemporaryObject(contractsClientComp, testCase)
 		let page = createPage(client)
 		page.updateGui()
+		wait(0)
 		client.audienceRequests[0].callback({"users": testCase.users(2, 1), "totalCount": 2, "audienceCount": 2, "acceptedCount": 0, "declinedCount": 0}, "")
 
 		page.acceptanceChoice = 1

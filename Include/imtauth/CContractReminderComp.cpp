@@ -52,7 +52,7 @@ void CContractReminderComp::OnComponentDestroyed()
 void CContractReminderComp::RemindParties()
 {
 	bool isRead = false;
-	const ContractInfoList contracts = m_contractManagerCompPtr->GetOpenContracts(&isRead);
+	const ContractInfoList contracts = m_contractManagerCompPtr->GetContractsEndingWithin(*m_maxReminderDaysAttrPtr, &isRead);
 	if (!isRead){
 		SendWarningMessage(0, QStringLiteral("The contracts could not be read completely: some parties are reminded with the next check"), "CContractReminderComp");
 	}

@@ -821,6 +821,8 @@ type ContractAudienceUser {
 	acceptanceRequired: Boolean
 	state: ContractMemberState
 	answeredAt: String
+	# The reason the user gave with the answer
+	comment: String
 }
 
 # A page of the list, by name; the counts are of the whole list
@@ -936,6 +938,15 @@ type MyContract {
 	isAnswerAsked: Boolean
 	memberState: ContractMemberState
 	answeredAt: String
+	# What the user wrote with the answer, the reason of a refusal; GetMyContract only, the lists leave it empty
+	answerComment: String
+}
+
+# The terms of a contract of the user and its row in the list of the user
+type GetMyContractPayload {
+	contract: Contract
+	myContract: MyContract
+	errorMessage: String
 }
 
 type GetMyContractsPayload {
@@ -1007,7 +1018,7 @@ type Query {
 	# The contracts of the asking user from every organization; no permission needed
 	GetMyContracts (input: GetMyContractsInput): GetMyContractsPayload!
 	# A contract of the asking user, as its users read it
-	GetMyContract (input: MyContractInput): GetContractPayload!
+	GetMyContract (input: MyContractInput): GetMyContractPayload!
 }
 
 type Mutation {

@@ -4,6 +4,7 @@
 
 // Qt includes
 #include <QtCore/QMutex>
+#include <QtSql/QSqlRecord>
 
 // ACF includes
 #include <ilog/TLoggerCompWrap.h>
@@ -88,6 +89,14 @@ private:
 	bool FindStoredConnection(const QByteArray& tenantId, const QByteArray& userId, bool& isFound, int& channel) const;
 	/// The connections of the one side: the stored ones and the bindings of the creator
 	QString CreateConnectionsQuery(const imtauth::UserConnectionListRequest& request) const;
+	/**
+		The users of an organization, the stored connections and the bindings of the creator, each read along the index of
+		the names of the users (authsql::UserNameKey) and counted alone.
+	*/
+	bool ListTenantConnections(const imtauth::UserConnectionListRequest& request, imtauth::UserConnectionPage& page) const;
+	/// The connections of an organization of one channel; the columns of the list with SortKey and SortId, the order inside the channel
+	QStringList CreateTenantConnectionBranches(const QByteArray& tenantId) const;
+	static imtauth::UserConnection ReadConnection(const QSqlRecord& record);
 	QString UserName(const QString& userAlias, const QString& idColumn) const;
 	QString TenantName(const QString& tenantAlias, const QString& idColumn) const;
 	bool IsPostgres() const;

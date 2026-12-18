@@ -12,8 +12,10 @@
 #include <imtauth/IUserGroupFilter.h>
 #include <imtauth/PasswordHashUtils.h>
 #include <imtauth/UserIdentifiers.h>
+#include <imtauthdb/AuthSql.h>
 #include <imtauthdb/IdentifierKeyColumn.h>
 #include <imtauthdb/imtauthdb.h>
+#include <imtdb/imtdb.h>
 
 
 namespace imtauthdb
@@ -361,6 +363,9 @@ bool CUserDatabaseDelegateComp::CreateTableIfNeeded()
 		return false;
 	}
 
+	EnsureLoginIndex();
+	EnsureNameIndex();
+
 	// The creator lookup of the organization filter reads the bindings table
 	EnsureTenantBindingTableExists();
 
@@ -471,6 +476,58 @@ QString CUserDatabaseDelegateComp::CreateJsonExtractSql(
 QByteArray CUserDatabaseDelegateComp::GetCreatorBindingEntityType() const
 {
 	return m_creatorBindingEntityTypeAttrPtr.IsValid() ? *m_creatorBindingEntityTypeAttrPtr : QByteArray();
+}
+
+
+void CUserDatabaseDelegateComp::EnsureLoginIndex() const
+{
+	// A sign-in also asks for the exact login (UserIdentifiers::FindUsersByLogin): without the index every user is read
+	const QString loginExpression = CreateJsonExtractSql(QStringLiteral("Document"), QStringLiteral("Id"));
+	if (loginExpression.isEmpty()){
+		return;
+	}
+
+	// SQLite names an index with the schema and its table without it; PostgreSQL creates the index in the table's schema
+	const QString tableName = QString::fromUtf8(GetTableName());
+	const QString schemaPrefix = GetTableScheme().isEmpty() ? QString() : imtdb::QuoteIdentifier(QString::fromUtf8(GetTableScheme())) + ".";
+	const QString indexName = imtdb::QuoteIdentifier(tableName + QStringLiteral("_DocumentLogin"));
+	const QString statement = IsSqliteDriver()
+				? QStringLiteral("CREATE INDEX IF NOT EXISTS %1%2 ON %3 ((%4))").arg(schemaPrefix, indexName, imtdb::QuoteIdentifier(tableName), loginExpression)
+				: QStringLiteral("CREATE INDEX IF NOT EXISTS %1 ON %2%3 ((%4))").arg(indexName, schemaPrefix, imtdb::QuoteIdentifier(tableName), loginExpression);
+
+	// Without it the sign-in is slower, not wrong: the table is still usable
+	QSqlError error;
+	m_databaseEngineCompPtr->ExecSqlQuery(statement.toUtf8(), &error);
+	if (error.type() != QSqlError::NoError){
+		SendWarningMessage(0, QStringLiteral("Cannot index the logins of the table '%1': %2").arg(tableName, error.text()));
+	}
+}
+
+
+void CUserDatabaseDelegateComp::EnsureNameIndex() const
+{
+	// The lists of users of an organization or a contract read their portion along it (authsql::UserNameKey)
+	if (IsDuckDbDriver()){
+		return;
+	}
+
+	const bool isPostgres = !IsSqliteDriver();
+	const QString tableName = QString::fromUtf8(GetTableName());
+	const QString schemaPrefix = GetTableScheme().isEmpty() ? QString() : imtdb::QuoteIdentifier(QString::fromUtf8(GetTableScheme())) + ".";
+	const QString indexName = imtdb::QuoteIdentifier(tableName + QStringLiteral("_ActiveNameKey"));
+	const QString columns = QStringLiteral("(%1), (%2)").arg(
+				authsql::UserNameKey(QString(), isPostgres),
+				authsql::AsText(QStringLiteral(R"("DocumentId")"), isPostgres));
+	const QString statement = isPostgres
+				? QStringLiteral(R"(CREATE INDEX IF NOT EXISTS %1 ON %2%3 (%4) WHERE "State" <> 'InActive')").arg(indexName, schemaPrefix, imtdb::QuoteIdentifier(tableName), columns)
+				: QStringLiteral(R"(CREATE INDEX IF NOT EXISTS %1%2 ON %3 (%4) WHERE "State" <> 'InActive')").arg(schemaPrefix, indexName, imtdb::QuoteIdentifier(tableName), columns);
+
+	// Without it the lists are slower, not wrong
+	QSqlError error;
+	m_databaseEngineCompPtr->ExecSqlQuery(statement.toUtf8(), &error);
+	if (error.type() != QSqlError::NoError){
+		SendWarningMessage(0, QStringLiteral("Cannot index the names of the table '%1': %2").arg(tableName, error.text()));
+	}
 }
 
 

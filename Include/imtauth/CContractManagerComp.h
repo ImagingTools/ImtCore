@@ -14,6 +14,7 @@
 
 // ACF includes
 #include <ilog/TLoggerCompWrap.h>
+#include <iprm/CParamsSet.h>
 
 // ImtCore includes
 #include <imtauth/CContractManagerMembersComp.h>
@@ -68,6 +69,12 @@ public:
 	virtual ContractInfoList GetAudienceContracts(const QByteArray& tenantId, const QByteArray& productId, bool* isReadPtr = nullptr) const override;
 	virtual ContractInfoList GetContractsOfPair(const QByteArray& tenantId, const QByteArray& otherTenantId, const QByteArray& productId, bool* isReadPtr = nullptr) const override;
 	virtual ContractInfoList GetOpenContracts(bool* isReadPtr = nullptr) const override;
+	virtual ContractInfoList GetContractsEndingWithin(int days, bool* isReadPtr = nullptr) const override;
+	virtual ContractInfoList GetOfferingContracts(
+				const QByteArrayList& initiatorTenantIds,
+				const QByteArrayList& partyIds,
+				bool* isReadPtr = nullptr) const override;
+	virtual QByteArrayList GetOfferingContractIds(const QByteArrayList& initiatorTenantIds, bool* isReadPtr = nullptr) const override;
 	virtual bool ListContracts(const ContractListRequest& request, ContractListPage& page) const override;
 	virtual bool ListUserContracts(const UserContractListRequest& request, UserContractPage& page) const override;
 	virtual ContractInfoList GetContractsGivingTo(
@@ -75,7 +82,7 @@ public:
 				const QByteArray& grantorTenantId,
 				const QByteArray& productId,
 				bool* isReadPtr = nullptr) const override;
-	virtual ContractInfoList GetEndedGroupContracts() const override;
+	virtual QByteArrayList GetEndedGroupContractIds(bool* isReadPtr = nullptr) const override;
 	virtual IContractPartyPrivateInfoUniquePtr GetPrivateInfo(const QByteArray& contractId, const QByteArray& tenantId) const override;
 	virtual ContractEventInfoList GetEvents(const QByteArray& contractId, const QByteArray& tenantId, bool* isReadPtr = nullptr) const override;
 	virtual IContractMemberAcceptanceUniquePtr GetMemberAcceptance(const QByteArray& contractId, const QByteArray& userId, bool* isReadPtr = nullptr) const override;
@@ -209,6 +216,12 @@ private:
 
 	IContractInfoUniquePtr CopyContract(const IContractInfo& contract) const;
 	IContractInfoUniquePtr ReadContract(const QByteArray& contractId) const;
+
+	/**
+		The contracts whose state stored with them is one of the states, narrowed by the filter, that are in one of the
+		states now: time may have ended a contract since its last change.
+	*/
+	ContractInfoList ReadContractsInStates(const QList<int>& states, iprm::CParamsSet& filterParams, bool* isReadPtr) const;
 	bool StoreContract(const IContractInfo& contract, bool isNew);
 	IContractPartyPrivateInfoUniquePtr ReadPrivateInfo(const QByteArray& contractId, const QByteArray& tenantId) const;
 	bool StorePrivateInfo(const IContractPartyPrivateInfo& privateInfo);

@@ -26,6 +26,7 @@
 #include <imtauthdb/CContractDbDelegateComp.h>
 #include <imtauthdb/CContractPartyCandidateProviderComp.h>
 #include <imtauthdb/CCounterpartyProviderComp.h>
+#include <imtauthdb/CContractGrantProviderComp.h>
 #include <imtauthdb/CUserContractProviderComp.h>
 #include <imtauthdb/CUserTenantConnectionsComp.h>
 #include <imtauthdb/CUserContractProposalsComp.h>
@@ -80,6 +81,7 @@ typedef imtauthdb::CDocumentShareDbDelegateComp DocumentShareDatabaseDelegate;
 typedef imtauthdb::CContractDbDelegateComp ContractDatabaseDelegate;
 typedef imtauthdb::CContractPartyCandidateProviderComp ContractPartyCandidateProvider;
 typedef imtauthdb::CCounterpartyProviderComp CounterpartyProvider;
+typedef imtauthdb::CContractGrantProviderComp ContractGrantProvider;
 typedef imtauthdb::CUserContractProviderComp UserContractProvider;
 typedef imtauthdb::CUserTenantConnectionsComp UserTenantConnections;
 typedef imtauthdb::CUserContractProposalsComp UserContractProposals;

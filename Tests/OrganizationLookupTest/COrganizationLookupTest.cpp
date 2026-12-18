@@ -3196,28 +3196,34 @@ public:
 	virtual bool Send(const Audience& audience, const Message& message) override
 	{
 		m_sent.append({message.typeId, audience.userIds});
+		subjectTypes.insert(message.typeId, message.subject.typeId);
+		tenantIds.insert(message.typeId, audience.tenantId);
 
 		return true;
 	}
 
 	virtual bool Withdraw(const Audience& audience, const QByteArray& groupKey) override
 	{
-		withdrawn.append({groupKey, audience.userIds});
+		withdrawn.append({audience.tenantId + '|' + groupKey, audience.userIds});
 
 		return true;
 	}
 
 	virtual bool WithdrawExcept(const Audience& retained, const QByteArray& key) override
 	{
-		retainedByKey.insert(key, Sorted(retained.userIds));
+		retainedByKey.insert(retained.tenantId + '|' + key, Sorted(retained.userIds));
 
 		return true;
 	}
 
-	// The group keys withdrawn, with their users
+	// The group keys withdrawn as "tenant|key", with their users
 	QList<QPair<QByteArray, QByteArrayList>> withdrawn;
-	// The users kept by the last pruning of each group
+	// The users kept by the last pruning of each group, as "tenant|key"
 	QMap<QByteArray, QByteArrayList> retainedByKey;
+	// The type of the subject of the last message of each type
+	QMap<QByteArray, QByteArray> subjectTypes;
+	// The inbox of the last message of each type: an organization, or empty for the personal one
+	QMap<QByteArray, QByteArray> tenantIds;
 
 private:
 	QList<QPair<QByteArray, QByteArrayList>> m_sent;
@@ -4540,7 +4546,8 @@ void COrganizationLookupTest::testProposals_TheOrganizationAcceptsADraftOfAContr
 	QCOMPARE(contractPtr->GetCreatedByUserId(), QByteArrayLiteral("olga"));
 	QCOMPARE(contractPtr->GetName(), QStringLiteral("Supply"));
 	QCOMPARE(contractPtr->GetTerms(), QStringLiteral("Deliver weekly"));
-	QCOMPARE(contractPtr->GetDescription(), QStringLiteral("For my shop"));
+	// The message is for the organization, not a part of the contract
+	QVERIFY(contractPtr->GetDescription().isEmpty());
 	QVERIFY(contractPtr->IsPersonalAcceptanceRequired());
 	QVERIFY(imtauth::FindAudienceParty(*contractPtr) >= 0);
 	QVERIFY(!contractPtr->GetSubmittedAt().isValid());
@@ -4732,11 +4739,16 @@ void COrganizationLookupTest::testNotifications_TheListReceivesTheOffers()
 	QVERIFY2(fixture.manager->AddContractAudience(actor, request, change, error), qPrintable(error));
 	QVERIFY2(fixture.Conclude(actor, requiredId, error), qPrintable(error));
 	QCOMPARE(Sorted(sender->TakeRecipients(imtauthgql::TenantNotification::s_contractTermsOffered)), QByteArrayList({"u1", "u2"}));
+	// The user answers it as its own contract, not in the editor of the organization, and sees it in every space:
+	// a user of the list need not work in the organization
+	QCOMPARE(sender->subjectTypes.value(imtauthgql::TenantNotification::s_contractTermsOffered), QByteArray("UserContract"));
+	QCOMPARE(sender->tenantIds.value(imtauthgql::TenantNotification::s_contractTermsOffered), QByteArray());
 
-	// An answer takes the offer back from its user
+	// An answer takes the offer back from its user, wherever it was
 	const int revision = fixture.manager->GetContract(requiredId)->GetRevision();
 	QVERIFY2(fixture.manager->AnswerContract({QByteArray(), "u1", {}, "ProLife"}, requiredId, revision, true, QString(), error), qPrintable(error));
-	QVERIFY(sender->withdrawn.contains(qMakePair(QByteArray("contract-terms:") + requiredId, QByteArrayList({"u1"}))));
+	QVERIFY(sender->withdrawn.contains(qMakePair(QByteArray("|contract-terms:") + requiredId, QByteArrayList({"u1"}))));
+	QVERIFY(sender->withdrawn.contains(qMakePair(tenantId + QByteArray("|contract-terms:") + requiredId, QByteArrayList({"u1"}))));
 	fixture.audience->answeredKeys.insert(requiredId + ".u1");
 
 	// A contract that signs its users by itself offers its terms only to the entries that need the acceptance
@@ -4754,10 +4766,13 @@ void COrganizationLookupTest::testNotifications_TheListReceivesTheOffers()
 	// A user taken out of the list loses its offer when the offers are checked again; the others keep theirs
 	request.contractId = requiredId;
 	QVERIFY2(fixture.manager->RemoveContractAudience(actor, requiredId, {"u2"}, change, error), qPrintable(error));
-	QTRY_VERIFY_WITH_TIMEOUT(sender->retainedByKey.contains(QByteArray("contract-terms:") + automaticId), 5000);
-	QVERIFY(sender->retainedByKey.contains(QByteArray("contract-terms:") + requiredId));
-	QVERIFY(sender->retainedByKey.value(QByteArray("contract-terms:") + requiredId).isEmpty());
-	QCOMPARE(sender->retainedByKey.value(QByteArray("contract-terms:") + automaticId), QByteArrayList({"u4"}));
+	// The list keeps its offers in the personal inboxes; the inbox of the organization keeps none of them
+	QTRY_VERIFY_WITH_TIMEOUT(sender->retainedByKey.contains(QByteArray("|contract-terms:") + automaticId), 5000);
+	QVERIFY(sender->retainedByKey.contains(QByteArray("|contract-terms:") + requiredId));
+	QVERIFY(sender->retainedByKey.value(QByteArray("|contract-terms:") + requiredId).isEmpty());
+	QCOMPARE(sender->retainedByKey.value(QByteArray("|contract-terms:") + automaticId), QByteArrayList({"u4"}));
+	QVERIFY(sender->retainedByKey.contains(tenantId + QByteArray("|contract-terms:") + automaticId));
+	QVERIFY(sender->retainedByKey.value(tenantId + QByteArray("|contract-terms:") + automaticId).isEmpty());
 }
 
 

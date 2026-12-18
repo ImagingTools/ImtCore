@@ -74,6 +74,18 @@ DocumentViewBase {
 			container.__openPage("Contracts")
 	}
 
+	// A proposal of a user asked for by a notification, opened on the page of the proposals
+	property string proposalToOpenId: ""
+	signal proposalOpenHandled()
+
+	onProposalToOpenIdChanged: container.showRequestedProposal()
+
+	function showRequestedProposal() {
+		if (container.proposalToOpenId === "" || !multiPageView || multiPageView.getIndexById("ContractProposals") < 0)
+			return
+		container.__openPage("ContractProposals")
+	}
+
 	// A role asked for by a link (a parent role, a role of a member or a group), opened on the page Roles
 	property string roleToOpenId: ""
 	signal roleOpenHandled()
@@ -411,6 +423,7 @@ DocumentViewBase {
 			multiPageView.currentIndex = 0
 			container.showRequestedContractsPage()
 			container.showRequestedContract()
+			container.showRequestedProposal()
 			container.showRequestedRole()
 		}
 
@@ -789,12 +802,13 @@ DocumentViewBase {
 	Component {
 		id: userConnectionsPageComp
 
-		TenantUserConnectionsPage {
+		UserConnectionsPage {
+			side: "Organization"
 			apiClient: container.connectionsApiClient
 			tenantId: container.tenantData && container.tenantData.m_id ? String(container.tenantData.m_id) : ""
 			stateManager: stateManager_
 
-			onPendingCountRead: container.updateRequestBadges()
+			onCommandSucceeded: container.updateRequestBadges()
 		}
 	}
 
@@ -874,11 +888,14 @@ DocumentViewBase {
 	Component {
 		id: contractProposalsPageComp
 
-		TenantContractProposalsPage {
+		ContractProposalsPage {
+			side: "Organization"
 			apiClient: container.proposalsApiClient
 			tenantId: container.tenantData && container.tenantData.m_id ? String(container.tenantData.m_id) : ""
 			stateManager: stateManager_
+			proposalToOpenId: container.proposalToOpenId
 
+			onProposalOpenHandled: container.proposalOpenHandled()
 			onContractCreated: {
 				container.openAcceptedContract(contractId)
 			}

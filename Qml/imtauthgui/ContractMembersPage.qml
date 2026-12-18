@@ -43,7 +43,13 @@ Item {
 
 	property int __requestGeneration: 0
 
+	// The editor asks for it when the page is made and after every read of the contract: these and the change of the
+	// contract in the same round give one read
 	function updateGui() {
+		Qt.callLater(membersPage.__updateIfVisible)
+	}
+
+	function __read() {
 		if (!membersPage.apiClient || membersPage.scopeKey === "")
 			return
 		if (membersPage.__loading) {
@@ -80,7 +86,7 @@ Item {
 					PopupManager.addErrorMessage(errorText, true)
 			}
 			if (refreshNeeded)
-				membersPage.updateGui()
+				membersPage.__read()
 		})
 	}
 
@@ -97,7 +103,7 @@ Item {
 
 	function __updateIfVisible() {
 		if (membersPage.visible)
-			membersPage.updateGui()
+			membersPage.__read()
 	}
 
 	function __resetScope() {
@@ -221,7 +227,7 @@ Item {
 			enabled: !membersPage.__loading && membersPage.__offset > 0
 			onClicked: {
 				membersPage.__offset -= membersPage.__pageSize
-				membersPage.updateGui()
+				membersPage.__read()
 			}
 		}
 		Button {
@@ -229,7 +235,7 @@ Item {
 			enabled: !membersPage.__loading && membersPage.__offset + membersPage.__pageSize < membersPage.__memberCount
 			onClicked: {
 				membersPage.__offset += membersPage.__pageSize
-				membersPage.updateGui()
+				membersPage.__read()
 			}
 		}
 	}

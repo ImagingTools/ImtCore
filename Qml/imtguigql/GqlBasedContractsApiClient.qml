@@ -330,7 +330,8 @@ ContractsApiClient {
 		var params = Gql.GqlObject("input")
 		params.InsertField("contractId", contractId)
 		root.__sendParams(ImtauthContractsSdlCommandIds.s_getMyContract, 0, params, function(data, errorText) {
-			callback(data && data.contract ? data.contract : null, data && !data.contract ? qsTr("Could not load the contract") : errorText)
+			callback(data && data.contract ? {"contract": data.contract, "myContract": data.myContract || null} : null,
+					 data && !data.contract ? qsTr("Could not load the contract") : errorText)
 		}, qsTr("Could not load the contract"))
 	}
 

@@ -127,7 +127,7 @@ protected:
 				const sdl::V1_0::imtauth::CGetMyContractsGqlRequest& getMyContractsRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
-	virtual sdl::V1_0::imtauth::CGetContractPayload OnGetMyContract(
+	virtual sdl::V1_0::imtauth::CGetMyContractPayload OnGetMyContract(
 				const sdl::V1_0::imtauth::CGetMyContractGqlRequest& getMyContractRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;

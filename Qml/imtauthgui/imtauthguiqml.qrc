@@ -10,6 +10,7 @@
         <file alias="imtauthgui/UserGroupCollectionView.qml">UserGroupCollectionView.qml</file>
         <file alias="imtauthgui/UserView.qml">UserView.qml</file>
         <file alias="imtauthgui/UserPanel.qml">UserPanel.qml</file>
+        <file alias="imtauthgui/WorkspaceSwitcher.qml">WorkspaceSwitcher.qml</file>
         <file alias="imtauthgui/UserTokenProvider.qml">UserTokenProvider.qml</file>
         <file alias="imtauthgui/RoleCollectionViewCommandsDelegate.qml">RoleCollectionViewCommandsDelegate.qml</file>
         <file alias="imtauthgui/RoleCollectionView.qml">RoleCollectionView.qml</file>
@@ -41,11 +42,11 @@
         <file alias="imtauthgui/GqlBasedProfileApiClient.qml">GqlBasedProfileApiClient.qml</file>
         <file alias="imtauthgui/ProfileGeneralPage.qml">ProfileGeneralPage.qml</file>
         <file alias="imtauthgui/ProfileTokensPage.qml">ProfileTokensPage.qml</file>
-        <file alias="imtauthgui/ProfileContractsPage.qml">ProfileContractsPage.qml</file>
-        <file alias="imtauthgui/ProfileConnectionsPage.qml">ProfileConnectionsPage.qml</file>
-        <file alias="imtauthgui/TenantUserConnectionsPage.qml">TenantUserConnectionsPage.qml</file>
-        <file alias="imtauthgui/ProfileContractProposalsPage.qml">ProfileContractProposalsPage.qml</file>
-        <file alias="imtauthgui/TenantContractProposalsPage.qml">TenantContractProposalsPage.qml</file>
+        <file alias="imtauthgui/UserConnectionsPage.qml">UserConnectionsPage.qml</file>
+        <file alias="imtauthgui/ContractProposalsPage.qml">ContractProposalsPage.qml</file>
+        <file alias="imtauthgui/ContractAnswerDialog.qml">ContractAnswerDialog.qml</file>
+        <file alias="imtauthgui/ContractAnswerSender.qml">ContractAnswerSender.qml</file>
+        <file alias="imtauthgui/PersonalSpaceDialog.qml">PersonalSpaceDialog.qml</file>
         <file alias="imtauthgui/ProfileAccessPage.qml">ProfileAccessPage.qml</file>
         <file alias="imtauthgui/PermissionDetailsPanel.qml">PermissionDetailsPanel.qml</file>
         <file alias="imtauthgui/PermissionDetailsRow.qml">PermissionDetailsRow.qml</file>

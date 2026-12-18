@@ -153,6 +153,11 @@ I_EXPORT_COMPONENT(
 			"Counterparty Provider");
 
 I_EXPORT_COMPONENT(
+			ContractGrantProvider,
+			"Permissions the contracts give to the groups of a user, selected in the database of the contracts",
+			"Contract Grant Provider");
+
+I_EXPORT_COMPONENT(
 			UserContractProvider,
 			"Contracts of a user from every organization, read in the database of the contracts",
 			"User Contract Provider");

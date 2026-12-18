@@ -7,6 +7,7 @@ singleton AuthorizationController 1.0 AuthorizationController.qml
 SuperuserPasswordPage 1.0 SuperuserPasswordPage.qml
 
 UserPanel 1.0 UserPanel.qml
+WorkspaceSwitcher 1.0 WorkspaceSwitcher.qml
 UserTokenProvider 1.0 UserTokenProvider.qml
 
 singleton PermissionsController 1.0 PermissionsController.qml
@@ -33,11 +34,11 @@ ProfileApiClient 1.0 ProfileApiClient.qml
 GqlBasedProfileApiClient 1.0 GqlBasedProfileApiClient.qml
 ProfileGeneralPage 1.0 ProfileGeneralPage.qml
 ProfileTokensPage 1.0 ProfileTokensPage.qml
-ProfileContractsPage 1.0 ProfileContractsPage.qml
-ProfileConnectionsPage 1.0 ProfileConnectionsPage.qml
-TenantUserConnectionsPage 1.0 TenantUserConnectionsPage.qml
-ProfileContractProposalsPage 1.0 ProfileContractProposalsPage.qml
-TenantContractProposalsPage 1.0 TenantContractProposalsPage.qml
+UserConnectionsPage 1.0 UserConnectionsPage.qml
+ContractProposalsPage 1.0 ContractProposalsPage.qml
+ContractAnswerDialog 1.0 ContractAnswerDialog.qml
+ContractAnswerSender 1.0 ContractAnswerSender.qml
+PersonalSpaceDialog 1.0 PersonalSpaceDialog.qml
 ProfileAccessPage 1.0 ProfileAccessPage.qml
 PermissionDetailsPanel 1.0 PermissionDetailsPanel.qml
 PermissionDetailsRow 1.0 PermissionDetailsRow.qml

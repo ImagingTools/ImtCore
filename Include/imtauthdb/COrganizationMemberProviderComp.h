@@ -17,7 +17,8 @@ namespace imtauthdb
 /**
 	The members of an organization read in SQL: the pending invitations, the active memberships, the owner and the users
 	the organization created without making them members (the bindings of the creator), joined with
-	the names of the users, searched, counted and cut into a portion by the database. The users must be in the database
+	the names of the users, searched, counted and cut into a portion by the database. Each kind is counted and read
+	alone, the members along the index of the names of the users (authsql::UserNameKey). The users must be in the database
 	of the memberships, as the tenant filter of the users needs them too.
 */
 class COrganizationMemberProviderComp:
@@ -46,12 +47,13 @@ private:
 		The owner and the creator of the organization; \a isFound false when there is no such organization.
 	*/
 	bool ReadTenant(const QByteArray& tenantId, QByteArray& ownerId, QByteArray& creatorId, bool& isFound) const;
-	// The rows of the organization, before the search: the columns Kind, InvitationId, UserId, UserName, OrgPermissions,
-	// InvitedByUserId, InvitedByName, CreatedAt, ExpiresAt
-	QString CreateRowsQuery(const QByteArray& tenantId, const QByteArray& ownerId, const QByteArray& creatorId, bool isMembersOnly) const;
+	/**
+		The rows of the organization by kind, in the order of the list, before the search: the invitations, the members
+		with the owner, the users the organization created. A kind may come in parts, each sorted alone. The columns Kind, InvitationId, UserId, UserName, OrgPermissions,
+		InvitedByUserId, InvitedByName, CreatedAt, ExpiresAt and SortKey, the key of the order inside the kind.
+	*/
+	QList<QStringList> CreateKindQueries(const QByteArray& tenantId, const QByteArray& ownerId, const QByteArray& creatorId, bool isMembersOnly) const;
 	QString AsText(const QString& column) const;
-	// A text ID as an ID of the users table: a UUID in PostgreSQL, NULL for a text that is no UUID
-	QString AsUserId(const QString& textColumn) const;
 	QString TableName(const QByteArray& tableName) const;
 	bool IsPostgres() const;
 

@@ -223,8 +223,45 @@ bool CContractDelegatedAccessComp::VisitUserAllocations(
 		return isRead;
 	}
 
-	const QDateTime now = QDateTime::currentDateTimeUtc();
 	QHash<QByteArray, QSet<QByteArray>> grantorScopes;
+	auto visitBounded = [&](const IContractInfo::Allocation& allocation){
+		// A grantor gives no more than it holds now, whatever it held when the contract was concluded
+		auto scopeIter = grantorScopes.constFind(allocation.grantorTenantId);
+		if (scopeIter == grantorScopes.constEnd()){
+			const QByteArrayList scope = m_tenantManagerCompPtr->GetTenantPermissions(allocation.grantorTenantId);
+			scopeIter = grantorScopes.insert(allocation.grantorTenantId, QSet<QByteArray>(scope.begin(), scope.end()));
+		}
+
+		IContractInfo::Allocation boundedAllocation = allocation;
+		boundedAllocation.permissionIds.clear();
+		for (const QByteArray& permissionId : allocation.permissionIds){
+			if (scopeIter->contains(permissionId)){
+				boundedAllocation.permissionIds.append(permissionId);
+			}
+		}
+
+		if (!boundedAllocation.permissionIds.isEmpty()){
+			visitor(boundedAllocation);
+		}
+	};
+
+	// The grants selected in the database: the cost does not follow the number of the contracts. The tables are made
+	// with the collections, which are created when first used: until then the contracts are read
+	ContractGrants grants;
+	if (m_grantProviderCompPtr.IsValid()
+				&& m_grantProviderCompPtr->GetGrantsInForce(homeTenantIds, QByteArrayList(groupIds.cbegin(), groupIds.cend()), grantorTenantId, productId, grants)){
+		for (const ContractGrant& grant : std::as_const(grants)){
+			IContractInfo::Allocation allocation;
+			allocation.grantorTenantId = grant.grantorTenantId;
+			allocation.granteeTenantId = grant.granteeTenantId;
+			allocation.permissionIds = grant.permissionIds;
+			visitBounded(allocation);
+		}
+
+		return true;
+	}
+
+	const QDateTime now = QDateTime::currentDateTimeUtc();
 	for (const QByteArray& homeTenantId : std::as_const(homeTenantIds)){
 		if (homeTenantId == grantorTenantId){
 			continue;
@@ -277,27 +314,8 @@ bool CContractDelegatedAccessComp::VisitUserAllocations(
 					isGroupOfUser = isGroupOfUser || groupIds.contains(groupId);
 				}
 
-				if (!isGroupOfUser){
-					continue;
-				}
-
-				// A grantor gives no more than it holds now, whatever it held when the contract was concluded
-				auto scopeIter = grantorScopes.constFind(allocation.grantorTenantId);
-				if (scopeIter == grantorScopes.constEnd()){
-					const QByteArrayList scope = m_tenantManagerCompPtr->GetTenantPermissions(allocation.grantorTenantId);
-					scopeIter = grantorScopes.insert(allocation.grantorTenantId, QSet<QByteArray>(scope.begin(), scope.end()));
-				}
-
-				IContractInfo::Allocation boundedAllocation = allocation;
-				boundedAllocation.permissionIds.clear();
-				for (const QByteArray& permissionId : allocation.permissionIds){
-					if (scopeIter->contains(permissionId)){
-						boundedAllocation.permissionIds.append(permissionId);
-					}
-				}
-
-				if (!boundedAllocation.permissionIds.isEmpty()){
-					visitor(boundedAllocation);
+				if (isGroupOfUser){
+					visitBounded(allocation);
 				}
 			}
 		}

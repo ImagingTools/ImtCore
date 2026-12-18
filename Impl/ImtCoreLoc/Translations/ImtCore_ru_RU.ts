@@ -318,6 +318,30 @@
 <context>
     <name>Attribute</name>
     <message>
+        <source>Contract proposal</source>
+        <translation>Предложение контракта</translation>
+    </message>
+    <message>
+        <source>{actor} proposes the contract &quot;{subject}&quot;</source>
+        <translation>{actor} предлагает контракт «{subject}»</translation>
+    </message>
+    <message>
+        <source>Contract proposal accepted</source>
+        <translation>Предложение контракта принято</translation>
+    </message>
+    <message>
+        <source>&quot;{partner}&quot; accepted your proposal &quot;{subject}&quot;</source>
+        <translation>«{partner}» принимает ваше предложение «{subject}»</translation>
+    </message>
+    <message>
+        <source>Contract proposal declined</source>
+        <translation>Предложение контракта отклонено</translation>
+    </message>
+    <message>
+        <source>&quot;{partner}&quot; declined your proposal &quot;{subject}&quot;</source>
+        <translation>«{partner}» отклоняет ваше предложение «{subject}»</translation>
+    </message>
+    <message>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DdlCodeCreator/CDdlCodeCreator.cpp" line="+1259"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+421"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+221"/>
@@ -26770,6 +26794,34 @@ ID входных данных: </translation>
         <source>No organizations found</source>
         <translation>Организации не найдены</translation>
     </message>
+    <message>
+        <source>Organization</source>
+        <translation>Организация</translation>
+    </message>
+    <message>
+        <source>Organization settings</source>
+        <translation>Настройки организации</translation>
+    </message>
+    <message>
+        <source>Personal space settings</source>
+        <translation>Настройки личного пространства</translation>
+    </message>
+    <message>
+        <source>Create organization...</source>
+        <translation>Создать организацию...</translation>
+    </message>
+    <message>
+        <source>Ask for the organization on sign-in</source>
+        <translation>Спрашивать организацию при входе</translation>
+    </message>
+    <message>
+        <source>Personal</source>
+        <translation>Личное</translation>
+    </message>
+    <message>
+        <source>Organizations</source>
+        <translation>Организации</translation>
+    </message>
 </context>
 <context>
     <name>UserSettingsController</name>
@@ -29256,6 +29308,24 @@ ID входных данных: </translation>
         <location filename="../../../Qml/imtgui/View/MultiPageView.qml" line="+0"/>
         <source>Required fields are not filled in: %1</source>
         <translation>Не заполнены обязательные поля: %1</translation>
+    </message>
+</context>
+<context>
+    <name>ContractAnswerDialog</name>
+    <message>
+        <source>Your reason: %1</source>
+        <translation>Ваша причина: %1</translation>
+    </message>
+</context>
+<context>
+    <name>UserConnectionsPage</name>
+    <message>
+        <source>Organizations you are connected to without being their member. They may offer you their contracts; a connection gives them no access to your data. The organizations you work in are in the list of the spaces.</source>
+        <translation>Организации, с которыми вы связаны, не будучи их участником. Они могут предлагать вам свои контракты; связь не даёт им доступа к вашим данным. Организации, в которых вы работаете, — в списке пространств.</translation>
+    </message>
+    <message>
+        <source>No organization is connected to you</source>
+        <translation>С вами не связана ни одна организация</translation>
     </message>
 </context>
 </TS>

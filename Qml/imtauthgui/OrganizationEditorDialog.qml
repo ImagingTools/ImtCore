@@ -37,9 +37,10 @@ Dialog {
 	// The relation of the user to it, as the server reports it (TenantRelationRules)
 	property string relationScope: ""
 
-	// Where the editor opens: the contracts, a contract or a role of the organization
+	// Where the editor opens: the contracts, a contract, a proposal of a user or a role of the organization
 	property bool openContractsPage: false
 	property string contractToOpenId: ""
+	property string proposalToOpenId: ""
 	property string roleToOpenId: ""
 
 	// Transports; the dialog makes the GQL ones when none is given
@@ -333,6 +334,7 @@ Dialog {
 			propertiesControllerComp: tenantPropertiesControllerComp
 			openContractsPage: dialog.openContractsPage
 			contractToOpenId: dialog.contractToOpenId
+			proposalToOpenId: dialog.proposalToOpenId
 			roleToOpenId: dialog.roleToOpenId
 			commandsControllerComp: Component {
 				GqlBasedCommandsController {
@@ -343,6 +345,7 @@ Dialog {
 
 			onContractsPageOpenHandled: dialog.openContractsPage = false
 			onContractOpenHandled: dialog.contractToOpenId = ""
+			onProposalOpenHandled: dialog.proposalToOpenId = ""
 			onRoleOpenHandled: dialog.roleToOpenId = ""
 
 			onDocumentSaved: {

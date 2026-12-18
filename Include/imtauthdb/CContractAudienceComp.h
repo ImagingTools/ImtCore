@@ -96,12 +96,19 @@ private:
 	bool ResolveIdentifiers(const QStringList& identifiers, QHash<QString, QByteArray>& userIds) const;
 
 	/**
-		The rows (UserId, IsMember) of the users the organization can add, active or not.
+		The rows (UserId, IsMember) of the users the organization can add, active or not; UserId has the type of the users' key.
+		With \a userIdsPtr only the rows of these users.
 	*/
-	QString CreateEligibleQuery(const QByteArray& tenantId) const;
+	QString CreateEligibleQuery(const QByteArray& tenantId, const QByteArrayList* userIdsPtr = nullptr) const;
+	/**
+		Whether the user of the row u is a member of the organization: an active membership or its ownership.
+		\a memberJoin is the join of the memberships the condition reads, empty when the organization can have none.
+	*/
+	QString CreateMemberCondition(const QByteArray& tenantId, QString& memberJoin) const;
 
 	bool SelectIds(const QString& query, QSet<QByteArray>& ids) const;
 	bool Exec(const QString& statement, int* affectedRowsPtr = nullptr) const;
+	void RefreshStatistics(int addedCount) const;
 
 	QString Table(const QByteArray& tableName) const;
 	QString AsText(const QString& column) const;

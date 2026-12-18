@@ -14,6 +14,7 @@
 // ImtCore includes
 #include <imtauth/ContractState.h>
 #include <imtauth/IContractAudience.h>
+#include <imtauth/IContractGrantProvider.h>
 #include <imtauth/IContractProvider.h>
 #include <imtauth/IDelegatedAccess.h>
 #include <imtauth/ITenantManager.h>
@@ -44,6 +45,7 @@ public:
 		I_ASSIGN(m_userCollectionCompPtr, "UserCollection", "Users: the groups they are in", true, "UserCollection");
 		I_ASSIGN(m_groupCollectionCompPtr, "GroupCollection", "Groups: their parent groups", true, "UserGroupCollection");
 		I_ASSIGN(m_tenantManagerCompPtr, "TenantManager", "Organizations: the permissions a grantor holds now", true, "TenantManager");
+		I_ASSIGN(m_grantProviderCompPtr, "GrantProvider", "The grants of the contracts selected in their database; without it every contract giving to the organizations is read", false, "GrantProvider");
 		I_ASSIGN(m_contractAudienceCompPtr, "ContractAudience", "The users the contracts with people address; without it they give nothing to their lists", false, "ContractAudience");
 	I_END_COMPONENT;
 
@@ -77,6 +79,7 @@ private:
 	/**
 		Visit the allocations in force given to one of the organizations of the user and to groups the user is in,
 		each with the permissions its grantor holds now only; an allocation of none of them is not visited.
+		With the grant provider an allocation is visited once for each grantor, grantee and set of permissions.
 		\param grantorTenantId An empty one visits the allocations of every grantor.
 	*/
 	bool VisitUserAllocations(
@@ -103,6 +106,7 @@ private:
 	I_REF(imtbase::IObjectCollection, m_userCollectionCompPtr);
 	I_REF(imtbase::IObjectCollection, m_groupCollectionCompPtr);
 	I_REF(ITenantManager, m_tenantManagerCompPtr);
+	I_REF(IContractGrantProvider, m_grantProviderCompPtr);
 	I_REF(IContractAudience, m_contractAudienceCompPtr);
 };
 

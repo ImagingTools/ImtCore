@@ -1791,6 +1791,8 @@ sdlauth::CGetContractAudiencePayload CContractControllerComp::OnGetContractAudie
 					? sdlauth::ContractMemberState::Accepted
 					: (entry.answer == imtauth::ContractAudienceEntry::A_DECLINED ? sdlauth::ContractMemberState::Declined : sdlauth::ContractMemberState::Pending);
 		userData.answeredAt = imtsdl::ToSdlTime(entry.answeredAt);
+		userData.comment = entry.comment;
+
 		response.users->push_back(userData);
 	}
 
@@ -2003,28 +2005,7 @@ sdlauth::CGetMyContractsPayload CContractControllerComp::OnGetMyContracts(
 			return response;
 		}
 
-		const sdlauth::CContractListItem item = CreateListItem(*contractPtr, userContract.initiatorTenantId);
-
-		sdlauth::CMyContract myContract;
-		myContract.id = item.id;
-		myContract.number = item.number;
-		myContract.name = item.name;
-		myContract.typeName = item.typeName;
-		myContract.organizationId = userContract.initiatorTenantId;
-		myContract.organizationName = userContract.initiatorName;
-		myContract.state = item.state;
-		myContract.isTerminating = item.isTerminating;
-		myContract.isExpiring = item.isExpiring;
-		myContract.effectiveStart = item.effectiveStart;
-		myContract.periodEnd = item.periodEnd;
-		myContract.endedAt = item.endedAt;
-		myContract.updatedAt = item.updatedAt;
-		myContract.revision = contractPtr->GetRevision();
-		myContract.isInAudience = userContract.isInAudience;
-		myContract.isAnswerAsked = isAnswerAsked;
-		myContract.memberState = ToMemberState(userContract.answer);
-		myContract.answeredAt = imtsdl::ToSdlTime(userContract.answeredAt);
-		response.contracts->push_back(myContract);
+		response.contracts->push_back(CreateMyContract(*contractPtr, userContract, isAnswerAsked));
 	}
 
 	response.totalCount = page.totalCount;
@@ -2034,12 +2015,12 @@ sdlauth::CGetMyContractsPayload CContractControllerComp::OnGetMyContracts(
 }
 
 
-sdlauth::CGetContractPayload CContractControllerComp::OnGetMyContract(
+sdlauth::CGetMyContractPayload CContractControllerComp::OnGetMyContract(
 			const sdlauth::CGetMyContractGqlRequest& getMyContractRequest,
 			const ::imtgql::CGqlRequest& gqlRequest,
 			QString& /*errorMessage*/) const
 {
-	sdlauth::CGetContractPayload response;
+	sdlauth::CGetMyContractPayload response;
 
 	const sdlauth::GetMyContractRequestArguments arguments = getMyContractRequest.GetRequestedArguments();
 	const QByteArray contractId = arguments.input ? arguments.input->contractId.value_or(QByteArray()) : QByteArray();
@@ -2062,6 +2043,24 @@ sdlauth::CGetContractPayload CContractControllerComp::OnGetMyContract(
 	response.contract->isReadOnly = true;
 	if (isAnswerAsked){
 		response.contract->memberState = ToMemberState(userContract.answer);
+	}
+
+	// A notification opens the contract by its ID alone: the row tells the organization and the answer
+	response.myContract = CreateMyContract(*contractPtr, userContract, isAnswerAsked);
+
+	// The user sees what it wrote with its answer, e.g. the reason of a refusal
+	if (userContract.answer != imtauth::ContractAudienceEntry::A_PENDING){
+		bool isRead = true;
+		imtauth::IContractMemberAcceptanceUniquePtr acceptancePtr = m_contractManagerCompPtr->GetMemberAcceptance(contractId, actor.userId, &isRead);
+		if (!isRead){
+			response.errorMessage = QStringLiteral("The answer of the user could not be read");
+
+			return response;
+		}
+
+		if (acceptancePtr.IsValid()){
+			response.myContract->answerComment = acceptancePtr->GetComment();
+		}
 	}
 
 	return response;
@@ -2113,13 +2112,22 @@ sdlauth::CContractCommandPayload CContractControllerComp::OnAnswerMyContract(
 bool CContractControllerComp::IsAnswerAsked(const imtauth::IContractInfo& contract, const QByteArray& userId, bool& isAsked) const
 {
 	isAsked = contract.IsPersonalAcceptanceRequired();
-	if (isAsked || imtauth::FindAudienceParty(contract) < 0 || !m_contractAudienceCompPtr.IsValid()){
+	if (imtauth::FindAudienceParty(contract) < 0 || !m_contractAudienceCompPtr.IsValid()){
 		return true;
 	}
 
+	// An entry of the list may set its own need, else the contract tells it (the same rule as CUserContractProviderComp)
+	bool isInList = false;
 	int acceptanceRequired = -1;
+	if (!m_contractAudienceCompPtr->FindEntry(contract.GetContractId(), userId, isInList, acceptanceRequired)){
+		return false;
+	}
 
-	return m_contractAudienceCompPtr->FindEntry(contract.GetContractId(), userId, isAsked, acceptanceRequired);
+	if (isInList && acceptanceRequired >= 0){
+		isAsked = acceptanceRequired == 1;
+	}
+
+	return true;
 }
 
 
@@ -2140,6 +2148,37 @@ bool CContractControllerComp::ReadUserActor(const ::imtgql::CGqlRequest& gqlRequ
 	actor.productId = imtgql::GetRequestProductId(gqlRequest);
 
 	return true;
+}
+
+
+sdlauth::CMyContract CContractControllerComp::CreateMyContract(
+			const imtauth::IContractInfo& contract,
+			const imtauth::UserContract& userContract,
+			bool isAnswerAsked) const
+{
+	const sdlauth::CContractListItem item = CreateListItem(contract, userContract.initiatorTenantId);
+
+	sdlauth::CMyContract myContract;
+	myContract.id = item.id;
+	myContract.number = item.number;
+	myContract.name = item.name;
+	myContract.typeName = item.typeName;
+	myContract.organizationId = userContract.initiatorTenantId;
+	myContract.organizationName = userContract.initiatorName;
+	myContract.state = item.state;
+	myContract.isTerminating = item.isTerminating;
+	myContract.isExpiring = item.isExpiring;
+	myContract.effectiveStart = item.effectiveStart;
+	myContract.periodEnd = item.periodEnd;
+	myContract.endedAt = item.endedAt;
+	myContract.updatedAt = item.updatedAt;
+	myContract.revision = contract.GetRevision();
+	myContract.isInAudience = userContract.isInAudience;
+	myContract.isAnswerAsked = isAnswerAsked;
+	myContract.memberState = ToMemberState(userContract.answer);
+	myContract.answeredAt = imtsdl::ToSdlTime(userContract.answeredAt);
+
+	return myContract;
 }
 
 

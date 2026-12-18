@@ -221,7 +221,7 @@ protected:
 				const sdl::V1_0::imtauth::CGetMyContractsGqlRequest& getMyContractsRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
-	virtual sdl::V1_0::imtauth::CGetContractPayload OnGetMyContract(
+	virtual sdl::V1_0::imtauth::CGetMyContractPayload OnGetMyContract(
 				const sdl::V1_0::imtauth::CGetMyContractGqlRequest& getMyContractRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
@@ -320,6 +320,11 @@ private:
 	bool CreateDraft(const sdl::V1_0::imtauth::CContractDraftInput& input, imtauth::IContractInfo& draft, QString& errorMessage) const;
 	sdl::V1_0::imtauth::CContract CreateContractData(const imtauth::IContractInfo& contract, const QByteArray& languageId, bool termsOnly) const;
 	sdl::V1_0::imtauth::CContractListItem CreateListItem(const imtauth::IContractInfo& contract, const QByteArray& tenantId) const;
+	// The row of a contract in the list of the user
+	sdl::V1_0::imtauth::CMyContract CreateMyContract(
+				const imtauth::IContractInfo& contract,
+				const imtauth::UserContract& userContract,
+				bool isAnswerAsked) const;
 	QString GetRoleName(const QByteArray& roleId, const QString& storedName, const QByteArray& languageId) const;
 
 	/**

@@ -136,6 +136,18 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
+        <Element Id="ContractGrantProvider" PackageId="ImtAuthDbPck" ComponentId="ContractGrantProvider">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="DatabaseEngine" Type="Reference" ExportId="DatabaseEngine">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
         <Element Id="ContractAudience" PackageId="ImtAuthDbPck" ComponentId="ContractAudience">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
@@ -209,6 +221,7 @@
     <ExportedInterfaces>
         <Interface InterfaceId="imtauth::IContractPartyCandidateProvider" ComponentId="PartyCandidateProvider"/>
         <Interface InterfaceId="imtauth::ICounterpartyProvider" ComponentId="CounterpartyProvider"/>
+        <Interface InterfaceId="imtauth::IContractGrantProvider" ComponentId="ContractGrantProvider"/>
         <Interface InterfaceId="imtauth::IContractAudience" ComponentId="ContractAudience"/>
         <Interface InterfaceId="imtauth::IUserContractProvider" ComponentId="UserContractProvider"/>
         <Interface InterfaceId="imtauth::IUserTenantConnections" ComponentId="UserTenantConnections"/>

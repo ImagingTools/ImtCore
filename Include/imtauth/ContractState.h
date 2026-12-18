@@ -200,6 +200,9 @@ void RemoveAllocationGroupIds(IContractPartyPrivateInfo& privateInfo, const QByt
 */
 QByteArray GetOrganizationRecordId(const QByteArray& productId);
 
+/// The contract ID is the one of a record of an organization (GetOrganizationRecordId)
+bool IsOrganizationRecordId(const QByteArray& contractId);
+
 /**
 	The groups of the party getting the permissions of an allocation: the ones of the allocation, else of the contract,
 	else of the organization; none is nobody.
@@ -235,6 +238,11 @@ ContractStateInfo ComputeContractState(const IContractInfo& contract, const QDat
 ContractStateSchedule GetContractStateSchedule(const IContractInfo& contract, const QDateTime& now);
 
 /**
+	The period of the contract renews by itself: it has a first end, renews automatically and nobody refused the renewal.
+*/
+bool IsContractRenewing(const IContractInfo& contract);
+
+/**
 	The contract is in force: only then its links, allocations and exchanges work.
 */
 bool IsContractInForce(const IContractInfo& contract, const QDateTime& now);
@@ -242,6 +250,13 @@ bool IsContractInForce(const IContractInfo& contract, const QDateTime& now);
 bool IsLinkInForce(const IContractInfo& contract, const IContractInfo::Link& link, const QDateTime& now);
 
 bool IsAllocationInForce(const IContractInfo& contract, const IContractInfo::Allocation& allocation, const QDateTime& now);
+
+/**
+	The time an allocation works while its contract is in force: the dates of the allocation and of its link, ended when
+	one of the two parties leaves. An invalid time is an open bound.
+	\return False when the allocation never works: its link does not connect its parties or they are not bound.
+*/
+bool GetAllocationWindow(const IContractInfo& contract, const IContractInfo::Allocation& allocation, QDateTime& validFrom, QDateTime& validUntil);
 
 /**
 	A party gives and takes back its permissions until the contract ends, unless it declined or left it.

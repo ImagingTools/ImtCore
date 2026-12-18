@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS "TenantContracts" (
 	"StartsAt" TIMESTAMP,
 	"EndsAt" TIMESTAMP,
 	"EndState" INTEGER,
+	"Renewing" INTEGER,
 	"PersonalAcceptanceRequired" INTEGER,
 	"SubmittedAt" TIMESTAMP,
 	"CreatedAt" TIMESTAMP,
@@ -18,6 +19,8 @@ CREATE TABLE IF NOT EXISTS "TenantContracts" (
 CREATE INDEX IF NOT EXISTS "IdxTenantContractsProductId" ON "TenantContracts" ("ProductId");
 
 CREATE INDEX IF NOT EXISTS "IdxTenantContractsInitiatorTenantId" ON "TenantContracts" ("InitiatorTenantId");
+CREATE INDEX IF NOT EXISTS "IdxTenantContractsInitiatorNumber" ON "TenantContracts" ("InitiatorTenantId", (LENGTH("Number")), "Number");
+CREATE INDEX IF NOT EXISTS "IdxTenantContractsProductUpdatedAt" ON "TenantContracts" ("ProductId", "UpdatedAt", "Id");
 
 CREATE TABLE IF NOT EXISTS "TenantContractParties" (
 	"ContractId" TEXT NOT NULL,
@@ -34,6 +37,10 @@ CREATE TABLE IF NOT EXISTS "TenantContractAllocations" (
 	"ProductId" TEXT NOT NULL,
 	"GrantorTenantId" TEXT NOT NULL,
 	"GranteeTenantId" TEXT NOT NULL,
+	"PermissionIds" TEXT,
+	"Bound" INTEGER NOT NULL DEFAULT 0,
+	"ValidFrom" TIMESTAMP,
+	"ValidUntil" TIMESTAMP,
 	PRIMARY KEY ("ContractId", "AllocationId")
 );
 

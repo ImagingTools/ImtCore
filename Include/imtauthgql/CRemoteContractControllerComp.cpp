@@ -666,12 +666,12 @@ sdl::V1_0::imtauth::CGetMyContractsPayload CRemoteContractControllerComp::OnGetM
 	return SendModelRequest<sdl::V1_0::imtauth::CGetMyContractsPayload>(gqlRequest, errorMessage);
 }
 
-sdl::V1_0::imtauth::CGetContractPayload CRemoteContractControllerComp::OnGetMyContract(
+sdl::V1_0::imtauth::CGetMyContractPayload CRemoteContractControllerComp::OnGetMyContract(
 			const sdl::V1_0::imtauth::CGetMyContractGqlRequest& /*getMyContractRequest*/,
 			const ::imtgql::CGqlRequest& gqlRequest,
 			QString& errorMessage) const
 {
-	return SendModelRequest<sdl::V1_0::imtauth::CGetContractPayload>(gqlRequest, errorMessage);
+	return SendModelRequest<sdl::V1_0::imtauth::CGetMyContractPayload>(gqlRequest, errorMessage);
 }
 
 sdl::V1_0::imtauth::CContractCommandPayload CRemoteContractControllerComp::OnAnswerMyContract(

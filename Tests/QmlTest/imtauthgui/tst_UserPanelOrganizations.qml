@@ -344,18 +344,134 @@ TestCase {
 		verify(!panel.canEditCurrentOrganization(), "Without organizations there is nothing to edit")
 	}
 
-	// "My contracts" opens the profile on the contracts of the user, "Profile" on its first page
-	function test_theProfileOpensOnTheContracts(){
+	// "Profile" opens the account of the user, on the page asked for
+	function test_theProfileOpens(){
 		let panel = createTemporaryObject(panelComp, testCase)
-		panel.openProfile("Contracts")
+		panel.openProfile("AccessTokens")
 		tryVerify(function(){ return ModalDialogManager.topItem !== null && ModalDialogManager.topItem.objectName === "ProfileDialog" }, 3000,
 				  "The profile opens")
-		compare(ModalDialogManager.topItem.initialPageId, "Contracts")
+		compare(ModalDialogManager.topItem.initialPageId, "AccessTokens")
 		closeDialogs()
 
 		panel.openProfile("")
 		tryVerify(function(){ return ModalDialogManager.topItem !== null && ModalDialogManager.topItem.objectName === "ProfileDialog" }, 3000)
 		compare(ModalDialogManager.topItem.initialPageId, "")
+		closeDialogs()
+	}
+
+	// The actions of the menu, by their commands
+	function menuActions(){
+		let menu = ModalDialogManager.topItem
+		let ids = []
+		for (let i = 0; i < menu.model.count; i++) {
+			if (menu.model.get(i).itemType === "action")
+				ids.push(menu.model.get(i).id)
+		}
+		return ids
+	}
+
+	function menuRow(commandId){
+		let menu = ModalDialogManager.topItem
+		for (let i = 0; i < menu.model.count; i++) {
+			if (menu.model.get(i).id === commandId)
+				return menu.model.get(i)
+		}
+		return null
+	}
+
+	// The menu shows the account and the space the user works in with its settings; the spaces to switch to come on demand
+	function test_theMenuOffersTheSettingsOfTheSpace(){
+		let panel = createTemporaryObject(panelComp, testCase)
+		useOrganizations(panel, organizations("Owner"))
+		panel.openMenu()
+		verify(menuRow("SwitchSpace") !== null, "The menu starts with the space the user works in")
+		compare(menuActions(), ["OrganizationSettings", "Profile", "Logout"])
+		closeDialogs()
+
+		AuthorizationController.currentTenantId = ""
+		panel.openMenu()
+		compare(menuActions(), ["PersonalSpaceSettings", "Profile", "Logout"])
+
+		// The spaces open next to the menu, which keeps its rows
+		let menu = ModalDialogManager.topItem
+		let menuRows = menu.model.count
+		panel.openSpaces(menu, menu)
+		tryCompare(ModalDialogManager, "count", 2)
+		let actions = menuActions()
+		verify(actions.indexOf("NoOrganization") >= 0)
+		compare(actions.indexOf("Profile"), -1, "The spaces alone")
+		compare(menu.model.count, menuRows)
+		verify(!menu.shortcutsEnabled, "The keys are the spaces'")
+		closeDialogs()
+	}
+
+	// The settings of the personal space open only in it, on the page asked for; a switch to an organization closes them
+	function test_thePersonalSpaceSettingsOpenOnlyInIt(){
+		let panel = createTemporaryObject(panelComp, testCase)
+		panel.openPersonalSpace("Contracts", "")
+		compare(ModalDialogManager.count, 0, "Nothing opens from an organization")
+
+		AuthorizationController.currentTenantId = ""
+		panel.openPersonalSpace("Contracts", "")
+		tryVerify(function(){ return ModalDialogManager.topItem !== null && ModalDialogManager.topItem.objectName === "PersonalSpaceDialog" }, 3000,
+				  "The settings of the personal space open")
+		let dialog = ModalDialogManager.topItem
+		compare(dialog.initialPageId, "Contracts")
+		verify(dialog.contractsApiClient !== null && dialog.connectionsApiClient !== null && dialog.proposalsApiClient !== null)
+
+		AuthorizationController.currentTenantId = "other-id"
+		AuthorizationController.tenantSelected("other-id")
+		tryCompare(ModalDialogManager, "count", 0)
+		closeDialogs()
+	}
+
+	// The link of a contract to answer opens it where the user works: no switch, no editor of an organization
+	function test_aContractToAnswerOpensWhereTheUserWorks(){
+		let panel = createTemporaryObject(panelComp, testCase)
+		useOrganizations(panel, organizations("Member"))
+		GqlTestTransport.reset()
+		NavigationController.navigate("Tenants/MyContract/contract-id", {})
+		tryVerify(function(){ return ModalDialogManager.topItem !== null && ModalDialogManager.topItem.contractId === "contract-id" }, 3000,
+				  "The answer dialog opens in the organization")
+		verify(ModalDialogManager.topItem.objectName !== "OrganizationEditorDialog")
+		compare(requestCount("SelectTenant"), 0, "The user stays where it works")
+		tryVerify(function(){ return requestCount("GetMyContract") === 1 }, 3000, "The contract is read by its ID")
+		closeDialogs()
+
+		// In the personal space it opens over the page of the contracts of its settings
+		AuthorizationController.currentTenantId = ""
+		panel.openOrganizationPath(["MyContract", "contract-id"])
+		tryVerify(function(){ return ModalDialogManager.count === 2 && ModalDialogManager.topItem !== null
+								  && ModalDialogManager.topItem.contractId === "contract-id" }, 3000,
+				  "The settings of the personal space open with the contract over them")
+		compare(requestCount("SelectTenant"), 0)
+		closeDialogs()
+	}
+
+	// The row of the personal space tells that something waits for the answer of the user there
+	function test_thePersonalSpaceRowShowsWhatWaits_data(){
+		return [
+			{"tag": "nothing", "contracts": 0, "invitations": 0, "badge": false},
+			{"tag": "a contract", "contracts": 1, "invitations": 0, "badge": true},
+			{"tag": "invitations", "contracts": 0, "invitations": 2, "badge": true}
+		]
+	}
+
+	function test_thePersonalSpaceRowShowsWhatWaits(data){
+		let panel = createTemporaryObject(panelComp, testCase)
+		useOrganizations(panel, organizations("Member"))
+		GqlTestTransport.reset()
+		GqlTestTransport.queueResponse("GetMyContracts", JSON.stringify({"data": {"GetMyContracts": {"contracts": [], "totalCount": data.contracts, "unansweredCount": data.contracts}}}))
+		GqlTestTransport.queueResponse("GetMyConnectionRequests", JSON.stringify({"data": {"GetMyConnectionRequests": {"requests": [], "totalCount": data.invitations}}}))
+		panel.openMenu()
+		tryVerify(function(){ return requestCount("GetMyContracts") >= 1 && requestCount("GetMyConnectionRequests") >= 1 }, 3000,
+				  "The menu reads the counts of the personal space when it opens")
+		tryCompare(panel, "personalPendingCount", data.contracts + data.invitations)
+		// From an organization the row of the current space tells it; among the spaces, the row of the personal space
+		tryVerify(function(){ return menuRow("SwitchSpace") !== null && menuRow("SwitchSpace").badge === data.badge }, 3000)
+		panel.openSpaces(ModalDialogManager.topItem, ModalDialogManager.topItem)
+		tryCompare(ModalDialogManager, "count", 2)
+		compare(menuRow("NoOrganization").badge, data.badge)
 		closeDialogs()
 	}
 

@@ -6,8 +6,9 @@ import Acf 1.0
 import imtcontrols 1.0
 
 /**
-	The contracts the users propose: the proposals of the user in its profile, the proposal to a connected organization,
-	the proposals an organization got with their answers, and the requests the GraphQL client sends for them.
+	The contracts the users propose: one page for the proposals of the user in its personal space and for those an
+	organization got with their answers, the proposal to a connected organization, and the requests the GraphQL client
+	sends for them.
 */
 TestCase {
 	id: testCase
@@ -65,14 +66,6 @@ TestCase {
 		}
 	}
 
-	Component {
-		id: contractsClientComp
-
-		QtObject {
-			function fetchMyContracts(request, callback){}
-		}
-	}
-
 	// The permissions of the member viewing the organization
 	Component {
 		id: stateManagerComp
@@ -85,19 +78,25 @@ TestCase {
 	Component {
 		id: myPageComp
 
-		ProfileContractProposalsPage {}
+		ContractProposalsPage {
+			side: "User"
+		}
 	}
 
 	Component {
 		id: organizationPageComp
 
-		TenantContractProposalsPage {}
+		ContractProposalsPage {
+			side: "Organization"
+		}
 	}
 
 	Component {
 		id: connectionsPageComp
 
-		ProfileConnectionsPage {}
+		UserConnectionsPage {
+			side: "User"
+		}
 	}
 
 	Component {
@@ -127,15 +126,6 @@ TestCase {
 
 		Item {
 			z: -1
-		}
-	}
-
-	Component {
-		id: viewComp
-
-		ProfileView {
-			width: 900
-			height: 600
 		}
 	}
 
@@ -328,9 +318,9 @@ TestCase {
 		page.openProposeDialog("t1")
 		tryCompare(ModalDialogManager, "count", 1)
 		let dialog = ModalDialogManager.topItem
-		tryVerify(function(){ return dialog.contentItem && findChild(dialog.contentItem, "ProfileProposalTerms") !== null }, 3000)
-		let name = findChild(dialog.contentItem, "ProfileProposalName")
-		let terms = findChild(dialog.contentItem, "ProfileProposalTerms")
+		tryVerify(function(){ return dialog.contentItem && findChild(dialog.contentItem, "ProposeTerms") !== null }, 3000)
+		let name = findChild(dialog.contentItem, "ProposeName")
+		let terms = findChild(dialog.contentItem, "ProposeTerms")
 		verify(testCase.hasAncestor(terms, "GroupElementView"), "The terms are in the group of the fields")
 		verify(testCase.hasAncestor(name, "GroupElementView"))
 
@@ -471,25 +461,45 @@ TestCase {
 		compare(client.commands[0].proposalId, "p1")
 	}
 
-	// --- The profile and the editor ---
+	// --- The two sides of one page ---
 
-	function test_theProfileHasTheProposals(){
-		let proposals = createTemporaryObject(proposalsClientComp, testCase)
-		let view = createTemporaryObject(viewComp, testCase.parent, {"proposalsApiClient": proposals,
-			"connectionsApiClient": createTemporaryObject(connectionsClientComp, testCase),
-			"contractsApiClient": createTemporaryObject(contractsClientComp, testCase)})
-		verify(view)
-		let pages = findChild(view, "profilePages")
-		let index = pages.getIndexById("Proposals")
-		verify(index >= 0, "The profile has the proposals")
-		compare(proposals.myReads.length, 0, "The proposals are read when they are shown")
-		pages.currentIndex = index
-		tryVerify(function(){ return proposals.myReads.length === 1 })
+	// The user withdraws its own proposals only, the organization answers the proposals it got only
+	function test_eachSideSendsOnlyItsCommands(){
+		let client = createTemporaryObject(proposalsClientComp, testCase)
+		let myPage = testCase.createMyPage(client)
+		myPage.accept("p1")
+		myPage.decline("p1", "No")
+		verify(!myPage.canAnswer, "The user answers no proposal")
+		compare(client.commands.length, 0)
+		myPage.openProposal("p1")
+		compare(ModalDialogManager.count, 0, "The user opens no proposal to answer")
+
+		let organizationPage = testCase.createOrganizationPage(client, "t1", true)
+		organizationPage.withdraw("p1")
+		compare(client.commands.length, 0, "The organization withdraws no proposal")
+	}
+
+	// The user reads its own proposals, the organization those it got; another side starts again
+	function test_theSideDecidesWhatIsRead(){
+		let client = createTemporaryObject(proposalsClientComp, testCase)
+		let page = testCase.createOrganizationPage(client, "t1", true)
+		page.updateGui()
+		compare(client.organizationReads.length, 1)
+		compare(client.myReads.length, 0)
+		client.organizationReads[0].callback({"proposals": [testCase.proposal("p1", "Pending")], "totalCount": 1}, "")
+		compare(page.rows.length, 1)
+
+		page.side = "User"
+		compare(page.rows.length, 0, "The rows of the other side are not shown")
+		compare(page.__totalCount, 0)
+		page.updateGui()
+		compare(client.myReads.length, 1)
+		compare(client.organizationReads.length, 1)
 	}
 
 	function test_theComponentsCompile_data(){
-		return [{"tag": "imtauthgui/ProfileContractProposalsPage"}, {"tag": "imtauthgui/TenantContractProposalsPage"},
-			{"tag": "imtauthgui/ContractProposalsApiClient"}, {"tag": "imtauthgui/ProfileConnectionsPage"}, {"tag": "imtauthgui/ProfileView"},
+		return [{"tag": "imtauthgui/ContractProposalsPage"}, {"tag": "imtauthgui/UserConnectionsPage"},
+			{"tag": "imtauthgui/ContractProposalsApiClient"}, {"tag": "imtauthgui/PersonalSpaceDialog"},
 			{"tag": "imtauthgui/TenantEditor"}, {"tag": "imtauthgui/OrganizationEditorDialog"},
 			{"tag": "imtguigql/GqlBasedContractProposalsApiClient"}]
 	}

@@ -22,6 +22,7 @@
 
 // ImtCore includes
 #include <imtauth/CollectionSelection.h>
+#include <imtauth/CUserGroupFilter.h>
 #include <imtauth/IDocumentShareInfo.h>
 #include <imtauth/IRole.h>
 #include <imtauth/CProductPermissionSnapshot.h>
@@ -46,6 +47,12 @@ static const QByteArray s_statesFilterParamId = QByteArrayLiteral("ContractState
 static const QByteArray s_granteesFilterParamId = QByteArrayLiteral("GranteeTenantIds");
 static const QByteArray s_grantorFilterParamId = QByteArrayLiteral("GrantorTenantId");
 static const QByteArray s_audienceTenantFilterParamId = QByteArrayLiteral("AudienceTenantId");
+static const QByteArray s_offeringFilterParamId = QByteArrayLiteral("OfferingOnly");
+static const QByteArray s_initiatorsFilterParamId = QByteArrayLiteral("InitiatorTenantIds");
+static const QByteArray s_partiesFilterParamId = QByteArrayLiteral("PartyTenantIds");
+static const QByteArray s_lastNumberFilterParamId = QByteArrayLiteral("LastNumberPrefix");
+static const QByteArray s_endingFilterParamId = QByteArrayLiteral("EndingWithinDays");
+static const QByteArray s_endedOffersFilterParamId = QByteArrayLiteral("EndedOffersOnly");
 
 
 QByteArray CreateId()
@@ -250,15 +257,98 @@ ContractInfoList CContractManagerComp::GetContractsOfParty(const QByteArray& ten
 
 ContractInfoList CContractManagerComp::GetOpenContracts(bool* isReadPtr) const
 {
-	const QList<int> openStates = {CS_NEGOTIATION, CS_SIGNING, CS_SIGNED, CS_ACTIVE};
+	iprm::CParamsSet filterParams;
+
+	return ReadContractsInStates({CS_NEGOTIATION, CS_SIGNING, CS_SIGNED, CS_ACTIVE}, filterParams, isReadPtr);
+}
+
+
+ContractInfoList CContractManagerComp::GetContractsEndingWithin(int days, bool* isReadPtr) const
+{
+	iprm::CTextParam daysParam;
+	daysParam.SetText(QString::number(days));
+	iprm::CParamsSet filterParams;
+	filterParams.SetEditableParameter(s_endingFilterParamId, &daysParam);
+
+	// The stored state of one that started since is the signed one
+	return ReadContractsInStates({CS_SIGNED, CS_ACTIVE}, filterParams, isReadPtr);
+}
+
+
+QByteArrayList CContractManagerComp::GetOfferingContractIds(const QByteArrayList& initiatorTenantIds, bool* isReadPtr) const
+{
+	iprm::CTextParam offeringParam;
+	offeringParam.SetText(QStringLiteral("1"));
+	iprm::CTextParam initiatorsParam;
+	initiatorsParam.SetText(QString::fromUtf8(initiatorTenantIds.join(',')));
+	iprm::CTextParam statesParam;
+	statesParam.SetText(QStringLiteral("%1,%2").arg(int(CS_SIGNED)).arg(int(CS_ACTIVE)));
+	iprm::CParamsSet filterParams;
+	filterParams.SetEditableParameter(s_offeringFilterParamId, &offeringParam);
+	filterParams.SetEditableParameter(s_statesFilterParamId, &statesParam);
+	if (!initiatorTenantIds.isEmpty()){
+		filterParams.SetEditableParameter(s_initiatorsFilterParamId, &initiatorsParam);
+	}
+
+	ilog::CMessageContainer readErrors;
+	const QByteArrayList retVal = m_contractCollectionCompPtr->GetElementIds(0, -1, &filterParams, &readErrors);
+	if (isReadPtr != nullptr){
+		*isReadPtr = readErrors.GetWorstCategory() < istd::IInformationProvider::IC_ERROR;
+	}
+
+	return retVal;
+}
+
+
+ContractInfoList CContractManagerComp::GetOfferingContracts(const QByteArrayList& initiatorTenantIds, const QByteArrayList& partyIds, bool* isReadPtr) const
+{
+	iprm::CTextParam offeringParam;
+	offeringParam.SetText(QStringLiteral("1"));
+	iprm::CTextParam initiatorsParam;
+	initiatorsParam.SetText(QString::fromUtf8(initiatorTenantIds.join(',')));
+	iprm::CTextParam partiesParam;
+	partiesParam.SetText(QString::fromUtf8(partyIds.join(',')));
+	iprm::CParamsSet filterParams;
+	filterParams.SetEditableParameter(s_offeringFilterParamId, &offeringParam);
+	if (!initiatorTenantIds.isEmpty()){
+		filterParams.SetEditableParameter(s_initiatorsFilterParamId, &initiatorsParam);
+	}
+
+	if (!partyIds.isEmpty()){
+		filterParams.SetEditableParameter(s_partiesFilterParamId, &partiesParam);
+	}
+
+	// A collection that does not know the filter gives more: only the offering contracts of the request count
+	ContractInfoList retVal;
+	for (const IContractInfoSharedPtr& contractPtr : ReadContractsInStates({CS_SIGNED, CS_ACTIVE}, filterParams, isReadPtr)){
+		if (!IsInternalContract(*contractPtr) || (!contractPtr->IsPersonalAcceptanceRequired() && FindAudienceParty(*contractPtr) < 0)
+					|| (!initiatorTenantIds.isEmpty() && !initiatorTenantIds.contains(contractPtr->GetInitiatorTenantId()))){
+			continue;
+		}
+
+		bool isOfParty = partyIds.isEmpty();
+		for (const IContractInfo::Party& party : contractPtr->GetParties()){
+			isOfParty = isOfParty || partyIds.contains(party.tenantId);
+		}
+
+		if (isOfParty){
+			retVal.append(contractPtr);
+		}
+	}
+
+	return retVal;
+}
+
+
+ContractInfoList CContractManagerComp::ReadContractsInStates(const QList<int>& states, iprm::CParamsSet& filterParams, bool* isReadPtr) const
+{
 	QStringList stateTexts;
-	for (int state : openStates){
+	for (int state : states){
 		stateTexts.append(QString::number(state));
 	}
 
 	iprm::CTextParam statesParam;
 	statesParam.SetText(stateTexts.join(QLatin1Char(',')));
-	iprm::CParamsSet filterParams;
 	filterParams.SetEditableParameter(s_statesFilterParamId, &statesParam);
 
 	ilog::CMessageContainer readErrors;
@@ -276,7 +366,7 @@ ContractInfoList CContractManagerComp::GetOpenContracts(bool* isReadPtr) const
 		}
 
 		// The stored state is the one of the last change: time may have ended the contract since
-		if (openStates.contains(ComputeContractState(*contractPtr, now).state)){
+		if (states.contains(ComputeContractState(*contractPtr, now).state)){
 			retVal.append(IContractInfoSharedPtr::CreateFromUnique(std::move(contractPtr)));
 		}
 	}
@@ -592,29 +682,21 @@ ContractInfoList CContractManagerComp::GetAudienceContracts(const QByteArray& te
 }
 
 
-ContractInfoList CContractManagerComp::GetEndedGroupContracts() const
+QByteArrayList CContractManagerComp::GetEndedGroupContractIds(bool* isReadPtr) const
 {
-	// The database state reflects the last mutation; reaching a date requires no mutation.
-	const QList<int> candidateStates = {CS_SIGNED, CS_ACTIVE, CS_SUPERSEDED, CS_EXPIRED, CS_TERMINATED, CS_CANCELLED};
-	QStringList stateTexts;
-	for (int state : candidateStates){
-		stateTexts.append(QString::number(state));
-	}
-	iprm::CTextParam statesParam;
-	statesParam.SetText(stateTexts.join(QLatin1Char(',')));
+	// The state at this moment comes from the schedule of the rows: an end reached by a date has no mutation
+	iprm::CTextParam endedParam;
+	endedParam.SetText(QStringLiteral("1"));
 	iprm::CParamsSet filterParams;
-	filterParams.SetEditableParameter(s_statesFilterParamId, &statesParam);
+	filterParams.SetEditableParameter(s_endedOffersFilterParamId, &endedParam);
 
-	const QDateTime now = QDateTime::currentDateTimeUtc();
-	ContractInfoList result;
-	for (const QByteArray& contractId : m_contractCollectionCompPtr->GetElementIds(0, -1, &filterParams)){
-		IContractInfoUniquePtr contractPtr = ReadContract(contractId);
-		if (contractPtr.IsValid() && ShouldWithdrawGroupContractOffers(*contractPtr, now)){
-			result.append(IContractInfoSharedPtr::CreateFromUnique(std::move(contractPtr)));
-		}
+	ilog::CMessageContainer readErrors;
+	const QByteArrayList contractIds = m_contractCollectionCompPtr->GetElementIds(0, -1, &filterParams, &readErrors);
+	if (isReadPtr != nullptr){
+		*isReadPtr = readErrors.GetWorstCategory() < istd::IInformationProvider::IC_ERROR;
 	}
 
-	return result;
+	return contractIds;
 }
 
 
@@ -1549,7 +1631,7 @@ bool CContractManagerComp::AddContractAudience(const ContractActor& actor, const
 		}
 	}
 
-	record.events.append(QVariantMap{{TenantEvent::s_type, TenantEvent::s_contractAudienceChanged}, {TenantEvent::s_tenantId, contractPtr->GetInitiatorTenantId()}});
+	record.events.append(QVariantMap{{TenantEvent::s_type, TenantEvent::s_contractAudienceChanged}, {TenantEvent::s_tenantId, contractPtr->GetInitiatorTenantId()}, {TenantEvent::s_contractId, contractPtr->GetContractId()}});
 	Announce(*contractPtr, record);
 
 	return true;
@@ -1610,7 +1692,7 @@ bool CContractManagerComp::RemoveContractAudience(
 	// The offers of the users taken out are withdrawn by the check of the audience
 	ChangeRecord record;
 	record.journal.append(CreateEntry(actor, IContractEventInfo::ET_AUDIENCE_REMOVED, QString::number(change.removedCount)));
-	record.events.append(QVariantMap{{TenantEvent::s_type, TenantEvent::s_contractAudienceChanged}, {TenantEvent::s_tenantId, contractPtr->GetInitiatorTenantId()}});
+	record.events.append(QVariantMap{{TenantEvent::s_type, TenantEvent::s_contractAudienceChanged}, {TenantEvent::s_tenantId, contractPtr->GetInitiatorTenantId()}, {TenantEvent::s_contractId, contractPtr->GetContractId()}});
 	Announce(*contractPtr, record);
 
 	return true;
@@ -1699,7 +1781,7 @@ bool CContractManagerComp::OfferTermsOfGroup(const QByteArray& groupId)
 	}
 
 	bool areContractsRead = false;
-	const ContractInfoList contracts = GetOpenContracts(&areContractsRead);
+	const ContractInfoList contracts = GetOfferingContracts(QByteArrayList(), QByteArrayList(groupIds.cbegin(), groupIds.cend()), &areContractsRead);
 	isRead = isRead && areContractsRead;
 
 	const QDateTime now = QDateTime::currentDateTimeUtc();
@@ -3724,23 +3806,62 @@ bool CContractManagerComp::ReadContractMembers(const IContractInfo& contract, co
 		return true;
 	}
 
-	bool isRead = false;
-	const auto membershipIds = m_membershipManagerCompPtr->GetMembershipsByTenant(contract.GetInitiatorTenantId(), &isRead);
+	// The groups of the organization below the bound ones: their users are in the bound groups too
+	bool isRead = true;
 	QHash<QByteArray, IUserGroupInfo::GroupIds> parentGroupsCache;
-	for (const QByteArray& membershipId : membershipIds){
-		ITenantMembershipUniquePtr membershipPtr = m_membershipManagerCompPtr->GetMembership(membershipId);
-		if (!membershipPtr.IsValid()){
+	for (const QByteArray& groupId : m_bindingManagerCompPtr->GetEntityIds(contract.GetInitiatorTenantId(), s_groupEntityType)){
+		imtbase::IObjectCollection::DataPtr groupDataPtr;
+		const IUserGroupInfo* groupInfoPtr = m_groupCollectionCompPtr->GetObjectData(groupId, groupDataPtr)
+					? dynamic_cast<const IUserGroupInfo*>(groupDataPtr.GetPtr())
+					: nullptr;
+		if (groupInfoPtr == nullptr){
 			isRead = false;
 
 			continue;
 		}
 
-		if (!membershipPtr->IsActive()){
+		parentGroupsCache.insert(groupId, groupInfoPtr->GetParentGroups());
+	}
+
+	QSet<QByteArray> memberGroupIds(boundGroupIds.cbegin(), boundGroupIds.cend());
+	for (bool isGrown = true; isGrown;){
+		isGrown = false;
+		for (auto groupIter = parentGroupsCache.cbegin(); groupIter != parentGroupsCache.cend(); ++groupIter){
+			if (memberGroupIds.contains(groupIter.key())){
+				continue;
+			}
+
+			for (const QByteArray& parentGroupId : groupIter.value()){
+				if (memberGroupIds.contains(parentGroupId)){
+					memberGroupIds.insert(groupIter.key());
+					isGrown = true;
+
+					break;
+				}
+			}
+		}
+	}
+
+	// Only the users of these groups are read, not every member of the organization
+	CUserGroupFilter groupFilter;
+	groupFilter.SetGroupIds(QByteArrayList(memberGroupIds.cbegin(), memberGroupIds.cend()));
+	iprm::CParamsSet filterParams;
+	filterParams.SetEditableParameter(QByteArrayLiteral("GroupFilter"), &groupFilter);
+	ilog::CMessageContainer readErrors;
+	const QByteArrayList userIds = m_userCollectionCompPtr->GetElementIds(0, -1, &filterParams, &readErrors);
+	isRead = isRead && readErrors.GetWorstCategory() < istd::IInformationProvider::IC_ERROR;
+
+	for (const QByteArray& userId : userIds){
+		// A user of the groups who left the organization is no member of its contracts
+		bool isMembershipRead = false;
+		ITenantMembershipUniquePtr membershipPtr = m_membershipManagerCompPtr->FindMembership(userId, contract.GetInitiatorTenantId(), &isMembershipRead);
+		isRead = isRead && isMembershipRead;
+		if (!membershipPtr.IsValid() || !membershipPtr->IsActive()){
 			continue;
 		}
 
 		QSet<QByteArray> userGroupIds;
-		isRead = ReadUserGroupIds(*m_userCollectionCompPtr, *m_groupCollectionCompPtr, membershipPtr->GetUserId(), userGroupIds, &parentGroupsCache) && isRead;
+		isRead = ReadUserGroupIds(*m_userCollectionCompPtr, *m_groupCollectionCompPtr, userId, userGroupIds, &parentGroupsCache) && isRead;
 
 		ContractMember member;
 		for (const QByteArray& groupId : std::as_const(boundGroupIds)){
@@ -3750,7 +3871,7 @@ bool CContractManagerComp::ReadContractMembers(const IContractInfo& contract, co
 		}
 
 		if (!member.groupIds.isEmpty()){
-			member.userId = membershipPtr->GetUserId();
+			member.userId = userId;
 			member.userName = GetUserName(*m_userCollectionCompPtr, member.userId);
 			members.append(member);
 		}
@@ -4523,10 +4644,20 @@ QString CContractManagerComp::CreateNumber(const IContractInfo& contract) const
 
 	const QString start = QStringLiteral("%1-%2-").arg(prefix).arg(QDateTime::currentDateTimeUtc().date().year());
 
-	// The highest number of the year continues; a removed draft never had one
+	// The highest number of the year continues; a removed draft never had one. The database selects the contract with it
+	iprm::CTextParam initiatorParam;
+	initiatorParam.SetText(QString::fromUtf8(contract.GetInitiatorTenantId()));
+	iprm::CTextParam prefixParam;
+	prefixParam.SetText(start);
+	iprm::CParamsSet filterParams;
+	filterParams.SetEditableParameter(s_initiatorsFilterParamId, &initiatorParam);
+	filterParams.SetEditableParameter(s_lastNumberFilterParamId, &prefixParam);
+
+	// A collection that does not know the filter gives more contracts: the highest of them counts
 	int lastNumber = 0;
-	for (const IContractInfoSharedPtr& otherContractPtr : GetContractsOfParty(contract.GetInitiatorTenantId(), QByteArray())){
-		if (otherContractPtr->GetInitiatorTenantId() == contract.GetInitiatorTenantId() && otherContractPtr->GetNumber().startsWith(start)){
+	for (const QByteArray& otherContractId : m_contractCollectionCompPtr->GetElementIds(0, -1, &filterParams)){
+		IContractInfoUniquePtr otherContractPtr = ReadContract(otherContractId);
+		if (otherContractPtr.IsValid() && otherContractPtr->GetInitiatorTenantId() == contract.GetInitiatorTenantId() && otherContractPtr->GetNumber().startsWith(start)){
 			lastNumber = qMax(lastNumber, otherContractPtr->GetNumber().mid(start.size()).toInt());
 		}
 	}

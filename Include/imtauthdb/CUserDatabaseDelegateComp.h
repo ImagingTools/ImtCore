@@ -72,6 +72,8 @@ protected:
 
 private:
 	QByteArray GetCreatorBindingEntityType() const;
+	void EnsureLoginIndex() const;
+	void EnsureNameIndex() const;
 
 private:
 	I_REF(imtdb::ISqlDatabaseObjectDelegate, m_userGroupDatabaseDelegateCompPtr);

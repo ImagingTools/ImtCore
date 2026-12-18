@@ -527,6 +527,10 @@ bool CUserTenantConnectionsComp::ListConnections(const imtauth::UserConnectionLi
 	}
 
 	const bool isOfTenant = !request.tenantId.isEmpty();
+	if (isOfTenant){
+		return ListTenantConnections(request, page);
+	}
+
 	const QString base = CreateConnectionsQuery(request);
 	const QString text = request.text.trimmed();
 	const QString search = text.isEmpty()
@@ -536,26 +540,31 @@ bool CUserTenantConnectionsComp::ListConnections(const imtauth::UserConnectionLi
 							text);
 
 	QSqlError sqlError;
-	QSqlQuery countQuery = m_databaseEngineCompPtr->ExecSqlQuery(
-				(QStringLiteral("SELECT COUNT(*) FROM (") + base + QStringLiteral(") q") + search).toUtf8(),
-				&sqlError,
-				true);
-	if (sqlError.type() != QSqlError::NoError || !countQuery.next()){
-		SendErrorMessage(0, sqlError.text(), "User connections");
+	auto readCount = [&]() -> bool{
+		QSqlQuery countQuery = m_databaseEngineCompPtr->ExecSqlQuery(
+					(QStringLiteral("SELECT COUNT(*) FROM (") + base + QStringLiteral(") q") + search).toUtf8(),
+					&sqlError,
+					true);
+		if (sqlError.type() != QSqlError::NoError || !countQuery.next()){
+			SendErrorMessage(0, sqlError.text(), "User connections");
 
-		return false;
-	}
+			return false;
+		}
 
-	page.totalCount = countQuery.value(0).toInt();
-	if (request.count == 0 || page.totalCount == 0){
+		page.totalCount = countQuery.value(0).toInt();
+
 		return true;
+	};
+
+	if (request.count == 0){
+		return readCount();
 	}
 
 	const QString order = isOfTenant
-				? QStringLiteral(R"( ORDER BY q."UserName", q."UserId")")
-				: QStringLiteral(R"( ORDER BY q."TenantName", q."TenantId")");
+				? QStringLiteral(R"( ORDER BY %1, q."UserId")").arg(authsql::NameSortKey(QStringLiteral(R"(q."UserName")"), IsPostgres()))
+				: QStringLiteral(R"( ORDER BY %1, q."TenantId")").arg(authsql::NameSortKey(QStringLiteral(R"(q."TenantName")"), IsPostgres()));
 	QSqlQuery query = m_databaseEngineCompPtr->ExecSqlQuery(
-				(QStringLiteral("SELECT * FROM (") + base + QStringLiteral(") q") + search + order
+				(QStringLiteral(R"(SELECT q.*, COUNT(*) OVER () AS "TotalCount" FROM ()") + base + QStringLiteral(") q") + search + order
 							+ Portion(request.offset, request.count, IsPostgres())).toUtf8(),
 				&sqlError,
 				true);
@@ -565,20 +574,14 @@ bool CUserTenantConnectionsComp::ListConnections(const imtauth::UserConnectionLi
 		return false;
 	}
 
+	// The page counts the connections in the same pass; one past the end has no row to count them
 	while (query.next()){
 		const QSqlRecord record = query.record();
-
-		imtauth::UserConnection connection;
-		connection.tenantId = imtdb::VariantToByteArray(record.value(QStringLiteral("TenantId")));
-		connection.tenantName = record.value(QStringLiteral("TenantName")).toString();
-		connection.userId = imtdb::VariantToByteArray(record.value(QStringLiteral("UserId")));
-		connection.userName = record.value(QStringLiteral("UserName")).toString();
-		connection.channel = imtauth::UserConnection::Channel(record.value(QStringLiteral("Channel")).toInt());
-		connection.connectedAt = ReadTime(record.value(QStringLiteral("ConnectedAt")));
-		page.connections.append(connection);
+		page.totalCount = record.value(QStringLiteral("TotalCount")).toInt();
+		page.connections.append(ReadConnection(record));
 	}
 
-	return true;
+	return !page.connections.isEmpty() || request.offset <= 0 || readCount();
 }
 
 
@@ -783,10 +786,11 @@ QString CUserTenantConnectionsComp::CreateConnectionsQuery(const imtauth::UserCo
 				? QStringLiteral(R"(cb."TenantId" = %1)").arg(Literal(request.tenantId))
 				: QStringLiteral(R"(cb."EntityId" = %1)").arg(Literal(request.userId));
 
+	// The ID of the other side as the key of its table, cast once per row: a cast in the join is repeated by every check of a match
 	const QString union_ = QStringLiteral(
-				R"(SELECT c."TenantId" AS "TenantId", c."UserId" AS "UserId", c."Channel" AS "Channel", c."ConnectedAt" AS "ConnectedAt" )"
+				R"(SELECT c."TenantId" AS "TenantId", c."UserId" AS "UserId", %7 AS "OtherKey", c."Channel" AS "Channel", c."ConnectedAt" AS "ConnectedAt" )"
 				R"(FROM %1 c WHERE %2 )"
-				R"(UNION ALL SELECT cb."TenantId", cb."EntityId", %3, cb."CreatedAt" FROM %4 cb )"
+				R"(UNION ALL SELECT cb."TenantId", cb."EntityId", %8, %3, cb."CreatedAt" FROM %4 cb )"
 				R"(WHERE cb."EntityType" = %5 AND %6)")
 				.arg(
 							connections,
@@ -794,9 +798,11 @@ QString CUserTenantConnectionsComp::CreateConnectionsQuery(const imtauth::UserCo
 							QString::number(int(imtauth::UserConnection::C_CREATION)),
 							bindings,
 							creatorType,
-							creatorSide);
+							creatorSide,
+							AsUuid(isOfTenant ? QStringLiteral(R"(c."UserId")") : QStringLiteral(R"(c."TenantId")"), IsPostgres()),
+							AsUuid(isOfTenant ? QStringLiteral(R"(cb."EntityId")") : QStringLiteral(R"(cb."TenantId")"), IsPostgres()));
 
-	// Only the users and the organizations that exist
+	// Only the users and the organizations that exist; the side of the request is one row, joined by its ID once
 	return QStringLiteral(
 				R"(SELECT x."TenantId" AS "TenantId", x."UserId" AS "UserId", x."Channel" AS "Channel", x."ConnectedAt" AS "ConnectedAt", )"
 				R"(%1 AS "UserName", %2 AS "TenantName" FROM (%3) x )"
@@ -807,9 +813,108 @@ QString CUserTenantConnectionsComp::CreateConnectionsQuery(const imtauth::UserCo
 							TenantName(QStringLiteral("t"), QStringLiteral(R"(x."TenantId")")),
 							union_,
 							Table(*m_usersTableNameAttrPtr),
-							AsUuid(QStringLiteral(R"(x."UserId")"), IsPostgres()),
+							isOfTenant ? QStringLiteral(R"(x."OtherKey")") : AsUuid(Literal(request.userId), IsPostgres()),
 							Table(*m_tenantsTableNameAttrPtr),
-							AsUuid(QStringLiteral(R"(x."TenantId")"), IsPostgres()));
+							isOfTenant ? AsUuid(Literal(request.tenantId), IsPostgres()) : QStringLiteral(R"(x."OtherKey")"));
+}
+
+
+bool CUserTenantConnectionsComp::ListTenantConnections(const imtauth::UserConnectionListRequest& request, imtauth::UserConnectionPage& page) const
+{
+	const QStringList branches = CreateTenantConnectionBranches(request.tenantId);
+	const QString text = request.text.trimmed();
+	const QString search = text.isEmpty()
+				? QString()
+				: QStringLiteral(" WHERE ") + imtdb::CreateContainsIgnoringCaseCondition(QStringLiteral(R"(q."UserName")"), text);
+
+	QSqlError sqlError;
+	for (const QString& branch : branches){
+		QSqlQuery countQuery = m_databaseEngineCompPtr->ExecSqlQuery(
+					(QStringLiteral("SELECT COUNT(*) FROM (") + branch + QStringLiteral(") q") + search).toUtf8(),
+					&sqlError,
+					true);
+		if (sqlError.type() != QSqlError::NoError || !countQuery.next()){
+			SendErrorMessage(0, sqlError.text(), "User connections");
+
+			return false;
+		}
+
+		page.totalCount += countQuery.value(0).toInt();
+	}
+
+	if (request.count == 0){
+		return true;
+	}
+
+	// Each channel reads along the index of the names only as far as the portion reaches; the portion is cut from both
+	const int offset = qMax(0, request.offset);
+	const QString order = QStringLiteral(R"( ORDER BY "SortKey", "SortId")");
+	const QString reach = request.count > 0 ? Portion(0, offset + request.count, IsPostgres()) : QString();
+	QStringList portions;
+	for (qsizetype i = 0; i < branches.size(); ++i){
+		portions.append(QStringLiteral(R"(SELECT * FROM (SELECT * FROM (%1) q%2%3%4) "Channel%5")").arg(branches[i], search, order, reach).arg(i));
+	}
+
+	QSqlQuery query = m_databaseEngineCompPtr->ExecSqlQuery(
+				(portions.join(QStringLiteral(" UNION ALL ")) + order + Portion(offset, request.count, IsPostgres())).toUtf8(),
+				&sqlError,
+				true);
+	if (sqlError.type() != QSqlError::NoError){
+		SendErrorMessage(0, sqlError.text(), "User connections");
+
+		return false;
+	}
+
+	while (query.next()){
+		page.connections.append(ReadConnection(query.record()));
+	}
+
+	return true;
+}
+
+
+QStringList CUserTenantConnectionsComp::CreateTenantConnectionBranches(const QByteArray& tenantId) const
+{
+	const bool isPostgres = IsPostgres();
+	const QString userId = AsText(QStringLiteral(R"(u."DocumentId")"), isPostgres);
+
+	// From the users along the index of their names, each user looked up by the key of the connections or of the bindings
+	const QString branch = QStringLiteral(
+				R"(SELECT %1 AS "TenantId", %2 AS "UserId", %3 AS "Channel", %4 AS "ConnectedAt", %5 AS "UserName", %6 AS "TenantName", )"
+				R"(%7 AS "SortKey", %2 AS "SortId" )"
+				R"(FROM %8 u JOIN %9 JOIN %10 t ON t."Id" = %11 WHERE u."State" = 'Active')");
+	const QString tenantKey = AsUuid(Literal(tenantId), isPostgres);
+	const QString tenantName = TenantName(QStringLiteral("t"), Literal(tenantId));
+	const QString users = Table(*m_usersTableNameAttrPtr);
+	const QString tenants = Table(*m_tenantsTableNameAttrPtr);
+
+	const QString stored = branch
+				.arg(QStringLiteral(R"(c."TenantId")"), userId, QStringLiteral(R"(c."Channel")"), QStringLiteral(R"(c."ConnectedAt")"))
+				.arg(authsql::UserName(QStringLiteral("u"), isPostgres), tenantName, authsql::UserNameKey(QStringLiteral("u"), isPostgres), users)
+				.arg(QStringLiteral(R"(%1 c ON c."TenantId" = %2 AND c."UserId" = %3)").arg(Table(*m_connectionsTableNameAttrPtr), Literal(tenantId), userId))
+				.arg(tenants, tenantKey);
+	const QString created = branch
+				.arg(QStringLiteral(R"(cb."TenantId")"), userId, QString::number(int(imtauth::UserConnection::C_CREATION)), QStringLiteral(R"(cb."CreatedAt")"))
+				.arg(authsql::UserName(QStringLiteral("u"), isPostgres), tenantName, authsql::UserNameKey(QStringLiteral("u"), isPostgres), users)
+				.arg(QStringLiteral(R"(%1 cb ON cb."TenantId" = %2 AND cb."EntityType" = %3 AND cb."EntityId" = %4)")
+							.arg(Table(*m_bindingsTableNameAttrPtr), Literal(tenantId), Literal(*m_creatorBindingEntityTypeAttrPtr), userId))
+				.arg(tenants, tenantKey);
+
+	return {stored, created};
+}
+
+
+imtauth::UserConnection CUserTenantConnectionsComp::ReadConnection(const QSqlRecord& record)
+{
+	imtauth::UserConnection retVal;
+	retVal.tenantId = imtdb::VariantToByteArray(record.value(QStringLiteral("TenantId")));
+	retVal.tenantName = record.value(QStringLiteral("TenantName")).toString();
+	retVal.userId = imtdb::VariantToByteArray(record.value(QStringLiteral("UserId")));
+	retVal.userName = record.value(QStringLiteral("UserName")).toString();
+	retVal.channel = imtauth::UserConnection::Channel(record.value(QStringLiteral("Channel")).toInt());
+	retVal.connectedAt = ReadTime(record.value(QStringLiteral("ConnectedAt")));
+
+	return retVal;
 }
 
 

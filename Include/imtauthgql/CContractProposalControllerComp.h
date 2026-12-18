@@ -11,6 +11,8 @@
 #include <imtauth/ITenantMembershipManager.h>
 #include <imtauth/IUserContractProposals.h>
 #include <imtauth/IUserTenantConnections.h>
+#include <imtbase/IObjectCollection.h>
+#include <imtnotify/INotificationSender.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/ContractProposals_fwd.h>
 
 
@@ -24,6 +26,8 @@ namespace imtauthgql
 	reads its proposals and takes a pending one back. The organization reads the proposals it got (Contracts/View),
 	declines one or accepts it (Contracts/Edit): the acceptance makes a draft of a contract with people of the
 	organization, the user in its list and its acceptance required, which the organization signs as any contract.
+	The owner of the organization is told about a new proposal in its inbox until it is answered or withdrawn;
+	the user is told about the answer in its personal inbox.
 */
 class CContractProposalControllerComp: public sdl::V1_0::imtauth::CContractProposalsGqlHandlerCompBase
 {
@@ -37,6 +41,8 @@ public:
 		I_ASSIGN(m_connectionsCompPtr, "UserConnections", "Connections of the users to the organizations", true, "UserConnections");
 		I_ASSIGN(m_tenantManagerCompPtr, "TenantManager", "Organizations", true, "TenantManager");
 		I_ASSIGN(m_membershipManagerCompPtr, "MembershipManager", "Members and their permissions in the organizations", true, "TenantMembershipManager");
+		I_ASSIGN(m_notificationSenderCompPtr, "NotificationSender", "Notification center that tells about the proposals and their answers", false, "NotificationSender");
+		I_ASSIGN(m_userCollectionCompPtr, "UserCollection", "Users: the name of the user who proposes", false, "UserCollection");
 	I_END_COMPONENT;
 
 protected:
@@ -103,6 +109,16 @@ private:
 	*/
 	bool IsKnownTo(const QByteArray& userId, const QByteArray& tenantId, bool& isKnown) const;
 
+	/**
+		Tell the owner of the organization about a new proposal.
+	*/
+	void NotifyProposed(const imtauth::UserContractProposal& proposal) const;
+
+	/**
+		The proposal is closed: its notification leaves the inbox of the organization, and the user learns an answer.
+	*/
+	void NotifyClosed(const imtauth::UserContractProposal& proposal, imtauth::UserContractProposal::Status status) const;
+
 private:
 	I_REF(imtauth::IUserContractProposals, m_proposalsCompPtr);
 	I_REF(imtauth::IContractManager, m_contractManagerCompPtr);
@@ -110,6 +126,8 @@ private:
 	I_REF(imtauth::IUserTenantConnections, m_connectionsCompPtr);
 	I_REF(imtauth::ITenantManager, m_tenantManagerCompPtr);
 	I_REF(imtauth::ITenantMembershipManager, m_membershipManagerCompPtr);
+	I_REF(imtnotify::INotificationSender, m_notificationSenderCompPtr);
+	I_REF(imtbase::IObjectCollection, m_userCollectionCompPtr);
 };
 
 

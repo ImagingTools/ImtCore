@@ -58,6 +58,18 @@ TestCase {
 		return {client: client, page: page, state: state}
 	}
 
+	// The table of the list, found by its columns
+	function tableOf(item) {
+		if (item.columnIds !== undefined && item.table !== undefined && item.filterText !== undefined)
+			return item
+		for (let i = 0; i < item.children.length; i++) {
+			const found = testCase.tableOf(item.children[i])
+			if (found)
+				return found
+		}
+		return null
+	}
+
 	function lastRead(ctx) {
 		return ctx.client.reads[ctx.client.reads.length - 1]
 	}
@@ -96,8 +108,30 @@ TestCase {
 		verify(rows[3].isReadOnly)
 		verify(rows[3].isOfOtherProduct)
 		verify(ctx.page.hasOtherProducts)
+		// The table shows the column of the product that came with the rows
+		const table = testCase.tableOf(ctx.page)
+		verify(table !== null)
+		tryCompare(table.table.headers, "count", ctx.page.columnIds.length)
+		verify(table.table.getHeaderIndex("productId") >= 0)
+		// The shares of the widths follow the columns they were given for
+		const widths = table.table.widthDecorator
+		compare(widths.getData("WidthPercent", table.table.getHeaderIndex("productId")), 8)
+		compare(widths.getData("WidthPercent", table.table.getHeaderIndex("period")), 24)
 		compare(ctx.page.dataProvider.totalCount, 4)
 		verify(!ctx.page.dataProvider.hasMore)
+	}
+
+	// The editor of an organization makes the page and shows it in one step: the list is read once
+	function test_pageMadeAndShownInOneStepReadsOnce() {
+		const client = createTemporaryObject(clientComp, testCase)
+		const state = createTemporaryObject(stateComp, testCase, {canView: true})
+		const page = createTemporaryObject(pageComp, testCase.parent, {
+			visible: false, contractsApiClient: client, stateManager: state, model: {m_id: "org"}
+		})
+		verify(page !== null)
+		page.visible = true
+		wait(0)
+		compare(client.reads.length, 1)
 	}
 
 	function test_nextPortionStartsAfterTheLoadedRows() {

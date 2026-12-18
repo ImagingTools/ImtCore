@@ -20,6 +20,7 @@
         <Element ComponentName="UserContractProvider" X="850" Y="750" Note=""/>
         <Element ComponentName="UserTenantConnections" X="1050" Y="150" Note=""/>
         <Element ComponentName="UserContractProposals" X="1050" Y="300" Note=""/>
+        <Element ComponentName="ContractGrantProvider" X="1050" Y="450" Note=""/>
     </PositionMap>
     <EmbeddedRegistries/>
 </Acf>

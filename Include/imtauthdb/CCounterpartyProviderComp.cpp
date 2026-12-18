@@ -104,19 +104,24 @@ bool CCounterpartyProviderComp::ListCounterparties(const imtauth::CounterpartyLi
 										: QString());
 
 	QSqlError sqlError;
-	QSqlQuery countQuery = m_databaseEngineCompPtr->ExecSqlQuery(
-				QStringLiteral(R"(SELECT COUNT(*) FROM (SELECT tenant."Id" %1) counted;)").arg(grouped).toUtf8(),
-				&sqlError,
-				true);
-	if (sqlError.type() != QSqlError::NoError || !countQuery.next()){
-		SendErrorMessage(0, sqlError.text(), "Counterparties");
+	auto readCount = [&]() -> bool{
+		QSqlQuery countQuery = m_databaseEngineCompPtr->ExecSqlQuery(
+					QStringLiteral(R"(SELECT COUNT(*) FROM (SELECT tenant."Id" %1) counted;)").arg(grouped).toUtf8(),
+					&sqlError,
+					true);
+		if (sqlError.type() != QSqlError::NoError || !countQuery.next()){
+			SendErrorMessage(0, sqlError.text(), "Counterparties");
 
-		return false;
-	}
+			return false;
+		}
 
-	page.totalCount = countQuery.value(0).toInt();
-	if (request.count == 0 || page.totalCount == 0){
+		page.totalCount = countQuery.value(0).toInt();
+
 		return true;
+	};
+
+	if (request.count == 0){
+		return readCount();
 	}
 
 	const int offset = qMax(0, request.offset);
@@ -134,9 +139,10 @@ bool CCounterpartyProviderComp::ListCounterparties(const imtauth::CounterpartyLi
 				R"(SUM(CASE WHEN %1 IN (%2) THEN 1 ELSE 0 END) AS "ActiveCount", )"
 				R"(SUM(CASE WHEN %1 IN (%3) THEN 1 ELSE 0 END) AS "PendingCount", )"
 				R"(SUM(CASE WHEN %1 IN (%4) THEN 1 ELSE 0 END) AS "EndedCount", )"
-				R"(MIN(contract."SubmittedAt") AS "Since", MAX(contract."UpdatedAt") AS "LastChangedAt" )"
-				R"(%5 ORDER BY tenant."Name", tenant."Id"%6;)")
-				.arg(stateNow, activeStates, pendingStates, endedStates, grouped, portion);
+				R"(MIN(contract."SubmittedAt") AS "Since", MAX(contract."UpdatedAt") AS "LastChangedAt", )"
+				R"(COUNT(*) OVER () AS "TotalCount" )"
+				R"(%5 ORDER BY %6, tenant."Id"%7;)")
+				.arg(stateNow, activeStates, pendingStates, endedStates, grouped, authsql::NameSortKey(QStringLiteral(R"(tenant."Name")"), IsPostgres()), portion);
 
 	QSqlQuery selectQuery = m_databaseEngineCompPtr->ExecSqlQuery(selectQueryText.toUtf8(), &sqlError, true);
 	if (sqlError.type() != QSqlError::NoError){
@@ -145,8 +151,10 @@ bool CCounterpartyProviderComp::ListCounterparties(const imtauth::CounterpartyLi
 		return false;
 	}
 
+	// The page counts the counterparties in the same pass; one past the end has no row to count them
 	while (selectQuery.next()){
 		const QSqlRecord record = selectQuery.record();
+		page.totalCount = record.value(QStringLiteral("TotalCount")).toInt();
 
 		imtauth::Counterparty counterparty;
 		counterparty.tenantId = imtdb::VariantToByteArray(record.value(QStringLiteral("Id")));
@@ -158,6 +166,10 @@ bool CCounterpartyProviderComp::ListCounterparties(const imtauth::CounterpartyLi
 		counterparty.since = ReadTime(record.value(QStringLiteral("Since")));
 		counterparty.lastChangedAt = ReadTime(record.value(QStringLiteral("LastChangedAt")));
 		page.counterparties.append(counterparty);
+	}
+
+	if (page.counterparties.isEmpty() && offset > 0 && !readCount()){
+		return false;
 	}
 
 	return MarkAddressBook(request.tenantId, page.counterparties);

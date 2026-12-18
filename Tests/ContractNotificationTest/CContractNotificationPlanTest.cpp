@@ -416,6 +416,36 @@ void CContractNotificationPlanTest::testGroupOfferRetryOnlyKeepsFailedCurrentRec
 }
 
 
+void CContractNotificationPlanTest::testGroupOfferPortionsKeepAFailedPortionWhole()
+{
+	QStringList pending{"a", "b", "removed", "c", "a", "d", "e"};
+	QList<QByteArrayList> portions;
+	bool isAvailable = false;
+	auto readAudience = [&](QSet<QByteArray>& members){
+		members = {"a", "b", "c", "d", "e"};
+		return true;
+	};
+	auto send = [&](const QByteArrayList& portion){
+		portions.append(portion);
+		return isAvailable || !portion.contains("c");
+	};
+
+	// The users of the roster once each, two in a portion; the portion that failed is tried again whole
+	QVERIFY(!imtauthgql::RetryGroupContractOfferRecipientPortions(pending, 2, readAudience, send));
+	const QList<QByteArrayList> expectedPortions{{"a", "b"}, {"c", "d"}, {"e"}};
+	QCOMPARE(portions, expectedPortions);
+	const QStringList failed{"c", "d"};
+	QCOMPARE(pending, failed);
+
+	portions.clear();
+	isAvailable = true;
+	QVERIFY(imtauthgql::RetryGroupContractOfferRecipientPortions(pending, 2, readAudience, send));
+	QVERIFY(pending.isEmpty());
+	const QList<QByteArrayList> retriedPortions{{"c", "d"}};
+	QCOMPARE(portions, retriedPortions);
+}
+
+
 void CContractNotificationPlanTest::testSelectRecipients_data()
 {
 	QTest::addColumn<QByteArray>("responsibleUserId");

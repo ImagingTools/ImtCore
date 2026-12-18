@@ -42,6 +42,41 @@ inline QString AsText(const QString& column, bool isPostgres)
 }
 
 
+/**
+	The key a list of names is sorted by. PostgreSQL compares the lower-case text by its code points: the linguistic
+	collation of the database costs several times more on a list of 100 000 names, and the order differs only in letters
+	outside the alphabetic order of their code points, e.g. the Russian "ё".
+*/
+inline QString NameSortKey(const QString& textExpression, bool isPostgres)
+{
+	return isPostgres ? QStringLiteral(R"(lower(%1) COLLATE "C")").arg(textExpression) : QStringLiteral("lower(%1)").arg(textExpression);
+}
+
+
+/**
+	The name of a user as the lists of users show it, read from its current row: the name of an active user, the ID of
+	a user without a name or of a removed one. The alias names the row of the table of the users; without one the columns
+	are named alone, as in the index on the table.
+*/
+inline QString UserName(const QString& alias, bool isPostgres)
+{
+	const QString prefix = alias.isEmpty() ? QString() : alias + QStringLiteral(".");
+	const QString userId = AsText(prefix + QStringLiteral(R"("DocumentId")"), isPostgres);
+
+	return QStringLiteral(R"(CASE WHEN %1"State" = 'Active' THEN COALESCE(NULLIF(%1"Name", ''), %2) ELSE %2 END)").arg(prefix, userId);
+}
+
+
+/**
+	The key a list of users is sorted by. The table of the users keeps an index on it for its current rows, active or
+	removed (CUserDatabaseDelegateComp): a list sorted so reads its portion along the index instead of sorting every row.
+*/
+inline QString UserNameKey(const QString& alias, bool isPostgres)
+{
+	return NameSortKey(UserName(alias, isPostgres), isPostgres);
+}
+
+
 /// A text column as a UUID; a text that is no UUID gives NULL instead of failing the whole query
 inline QString AsUuid(const QString& textColumn, bool isPostgres)
 {

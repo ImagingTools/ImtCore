@@ -94,7 +94,12 @@ bool CContractDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSe
 				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("ContractStates"))
 				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("GranteeTenantIds"))
 				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("GrantorTenantId"))
-				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("AudienceTenantId")))
+				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("AudienceTenantId"))
+				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("OfferingOnly"))
+				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("InitiatorTenantIds"))
+				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("PartyTenantIds"))
+				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("LastNumberPrefix"))
+				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("EndingWithinDays")))
 	{
 		return false;
 	}
@@ -158,6 +163,69 @@ bool CContractDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSe
 								TextLiteral(QString::fromUtf8(imtauth::GetAudiencePartyId(QByteArray())))));
 	}
 
+	// The contracts that offer their terms to users: they need the acceptance or have a list of users
+	iprm::TParamsPtr<iprm::ITextParam> offeringParamPtr(&filterParams, "OfferingOnly", false);
+	if (offeringParamPtr.IsValid() && offeringParamPtr->GetText() == QStringLiteral("1")){
+		const QString table = GetQuotedTableName();
+		conditions.append(QStringLiteral(
+					R"(("PersonalAcceptanceRequired" = 1 OR EXISTS (SELECT 1 FROM "%1" audience WHERE audience."ContractId" = %2."Id" AND audience."TenantId" = %3 || %2."Id")))")
+					.arg(QString::fromUtf8(*m_partiesTableNameAttrPtr), table, TextLiteral(QString::fromUtf8(imtauth::GetAudiencePartyId(QByteArray())))));
+	}
+
+	// The lists of the IDs separated by commas: no ID selects nothing
+	const QList<QPair<QByteArray, QString>> idLists = {
+				{QByteArrayLiteral("InitiatorTenantIds"), QStringLiteral(R"("InitiatorTenantId" IN (%1))")},
+				{QByteArrayLiteral("PartyTenantIds"), QStringLiteral(R"("Id" IN (SELECT "ContractId" FROM "%1" WHERE "TenantId" IN (%2)))").arg(QString::fromUtf8(*m_partiesTableNameAttrPtr))}};
+	for (const QPair<QByteArray, QString>& idList : idLists){
+		iprm::TParamsPtr<iprm::ITextParam> idsParamPtr(&filterParams, idList.first, false);
+		if (!idsParamPtr.IsValid()){
+			continue;
+		}
+
+		QStringList ids;
+		for (const QString& id : idsParamPtr->GetText().split(QLatin1Char(','), Qt::SkipEmptyParts)){
+			ids.append(TextLiteral(id.trimmed()));
+		}
+
+		conditions.append(ids.isEmpty() ? QStringLiteral("1 = 0") : idList.second.arg(ids.join(QLatin1Char(','))));
+	}
+
+	// The contract of the initiator with the highest number of the prefix: the numbers of a prefix grow in length, then
+	// in text. It needs the one initiator of "InitiatorTenantIds"
+	iprm::TParamsPtr<iprm::ITextParam> numberPrefixParamPtr(&filterParams, "LastNumberPrefix", false);
+	if (numberPrefixParamPtr.IsValid()){
+		iprm::TParamsPtr<iprm::ITextParam> initiatorParamPtr(&filterParams, "InitiatorTenantIds", false);
+		const QString initiatorId = initiatorParamPtr.IsValid() ? initiatorParamPtr->GetText().trimmed() : QString();
+		if (initiatorId.isEmpty() || initiatorId.contains(QLatin1Char(','))){
+			return false;
+		}
+
+		const QString prefix = numberPrefixParamPtr->GetText();
+		conditions.append(QStringLiteral(
+					R"("Id" IN (SELECT last."Id" FROM %1 last WHERE last."InitiatorTenantId" = %2 AND substr(last."Number", 1, %3) = %4 )"
+					R"(ORDER BY LENGTH(last."Number") DESC, last."Number" DESC LIMIT 1))")
+					.arg(GetQuotedTableName(), TextLiteral(initiatorId), QString::number(prefix.size()), TextLiteral(prefix)));
+	}
+
+	// The contracts in force whose end or renewal can come within the days: the ones that end in them and the renewing
+	// ones, whose period moves with the time. A row saved before the flag of the renewal may renew
+	iprm::TParamsPtr<iprm::ITextParam> endingParamPtr(&filterParams, "EndingWithinDays", false);
+	if (endingParamPtr.IsValid()){
+		const QDateTime now = QDateTime::currentDateTimeUtc();
+		conditions.append(QStringLiteral(R"((%1 = %2 AND (COALESCE("Renewing", 1) = 1 OR ("EndsAt" IS NOT NULL AND "EndsAt" <= %3))))")
+					.arg(authsql::ContractStateAt(QString(), TimeLiteral(now)),
+								QString::number(int(imtauth::CS_ACTIVE)),
+								TimeLiteral(now.addDays(qMax(0, endingParamPtr->GetText().toInt())))));
+	}
+
+	// The contracts that asked their users for the acceptance and have ended by now: their offers are withdrawn
+	iprm::TParamsPtr<iprm::ITextParam> endedParamPtr(&filterParams, "EndedOffersOnly", false);
+	if (endedParamPtr.IsValid() && endedParamPtr->GetText() == QStringLiteral("1")){
+		conditions.append(QStringLiteral(R"(("PersonalAcceptanceRequired" = 1 AND %1 IN (%2)))")
+					.arg(authsql::ContractStateAt(QString(), TimeLiteral(QDateTime::currentDateTimeUtc())),
+								authsql::StateList({imtauth::CS_SUPERSEDED, imtauth::CS_EXPIRED, imtauth::CS_TERMINATED, imtauth::CS_CANCELLED})));
+	}
+
 	// The states stored with the contracts, as numbers separated by commas
 	iprm::TParamsPtr<iprm::ITextParam> statesParamPtr(&filterParams, "ContractStates", false);
 	if (statesParamPtr.IsValid() && !statesParamPtr->GetText().isEmpty()){
@@ -203,7 +271,9 @@ CContractDbDelegateComp::Columns CContractDbDelegateComp::GetStateColumns(const 
 		{QStringLiteral("StartsAt"), TimeLiteral(schedule.startsAt)},
 		{QStringLiteral("EndsAt"), TimeLiteral(schedule.endsAt)},
 		{QStringLiteral("EndState"), NumberLiteral(int(schedule.endState))},
-		{QStringLiteral("PersonalAcceptanceRequired"), NumberLiteral(contract.IsPersonalAcceptanceRequired() ? 1 : 0)}};
+		{QStringLiteral("Renewing"), NumberLiteral(imtauth::IsContractRenewing(contract) ? 1 : 0)},
+		// Only a contract with groups or a list of users asks its users: the flag of another one selects nothing
+		{QStringLiteral("PersonalAcceptanceRequired"), NumberLiteral((imtauth::IsInternalContract(contract) && contract.IsPersonalAcceptanceRequired()) ? 1 : 0)}};
 }
 
 
@@ -219,11 +289,27 @@ bool CContractDbDelegateComp::EnsureStateColumns()
 	const bool isAdded = imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, table, QStringLiteral("StartsAt"), timeType)
 				&& imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, table, QStringLiteral("EndsAt"), timeType)
 				&& imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, table, QStringLiteral("EndState"), QStringLiteral("INTEGER"))
+				&& imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, table, QStringLiteral("Renewing"), QStringLiteral("INTEGER"))
 				&& imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, table, QStringLiteral("PersonalAcceptanceRequired"), QStringLiteral("INTEGER"));
 	if (!isAdded){
 		SendErrorMessage(0, QStringLiteral("The columns of the schedule of the contracts could not be added"));
 
 		return false;
+	}
+
+	// The last number of an initiator is read from the end of the first index: a new number must not read every contract.
+	// A list is read along the second in the order of the last change, up to its portion
+	const QStringList indexes = {
+				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxTenantContractsInitiatorNumber" ON %1 ("InitiatorTenantId", (LENGTH("Number")), "Number"))").arg(table),
+				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxTenantContractsProductUpdatedAt" ON %1 ("ProductId", "UpdatedAt", "Id"))").arg(table)};
+	for (const QString& index : indexes){
+		QSqlError indexError;
+		m_databaseEngineCompPtr->ExecSqlQuery(index.toUtf8(), &indexError);
+		if (indexError.type() != QSqlError::NoError){
+			SendErrorMessage(0, QStringLiteral("The index of the contracts could not be made: %1").arg(indexError.text()));
+
+			return false;
+		}
 	}
 
 	// A contract saved before the columns has none of them yet: every save writes them, so this runs once
@@ -235,7 +321,7 @@ bool CContractDbDelegateComp::EnsureStateColumns()
 		{
 			QSqlError error;
 			QSqlQuery query = m_databaseEngineCompPtr->ExecSqlQuery(
-						QStringLiteral(R"(SELECT "Id", "Data" FROM %1 WHERE "PersonalAcceptanceRequired" IS NULL ORDER BY "Id" LIMIT %2)")
+						QStringLiteral(R"(SELECT "Id", "Data" FROM %1 WHERE "PersonalAcceptanceRequired" IS NULL OR "Renewing" IS NULL ORDER BY "Id" LIMIT %2)")
 									.arg(table, QString::number(s_pageSize)).toUtf8(),
 						&error);
 			if (error.type() != QSqlError::NoError){
@@ -253,7 +339,7 @@ bool CContractDbDelegateComp::EnsureStateColumns()
 				// One that cannot be read keeps its stored state and is not read again: it needs no acceptance it could ask
 				Columns columns = (contractPtr != nullptr)
 							? GetStateColumns(*contractPtr)
-							: Columns({{QStringLiteral("PersonalAcceptanceRequired"), NumberLiteral(0)}});
+							: Columns({{QStringLiteral("PersonalAcceptanceRequired"), NumberLiteral(0)}, {QStringLiteral("Renewing"), NumberLiteral(0)}});
 				if (contractPtr == nullptr){
 					SendWarningMessage(0, QStringLiteral("The contract '%1' could not be read; its state is not scheduled").arg(QString::fromUtf8(contractId)));
 				}
@@ -394,19 +480,30 @@ QString CContractDbDelegateComp::CreateAllocationRows(const QByteArray& objectId
 			continue;
 		}
 
-		rows << QStringLiteral("(%1, %2, %3, %4, %5)").arg(
+		// The rights of a user are read from these rows: what the allocation gives and when, without the contract
+		QDateTime validFrom;
+		QDateTime validUntil;
+		const bool isBound = imtauth::GetAllocationWindow(contract, allocation, validFrom, validUntil);
+		QByteArrayList permissionIds = allocation.permissionIds;
+		std::sort(permissionIds.begin(), permissionIds.end());
+
+		rows << QStringLiteral("(%1, %2, %3, %4, %5, %6, %7, %8, %9)").arg(
 					IdLiteral(objectId),
 					IdLiteral(allocation.allocationId),
 					IdLiteral(contract.GetProductId()),
 					IdLiteral(allocation.grantorTenantId),
-					IdLiteral(allocation.granteeTenantId));
+					IdLiteral(allocation.granteeTenantId),
+					TextLiteral(QString::fromUtf8(permissionIds.join(','))),
+					NumberLiteral(isBound ? 1 : 0),
+					TimeLiteral(validFrom),
+					TimeLiteral(validUntil));
 	}
 
 	if (rows.isEmpty()){
 		return QString();
 	}
 
-	return QStringLiteral(R"(INSERT INTO "%1" ("ContractId", "AllocationId", "ProductId", "GrantorTenantId", "GranteeTenantId") VALUES %2;)")
+	return QStringLiteral(R"(INSERT INTO "%1" ("ContractId", "AllocationId", "ProductId", "GrantorTenantId", "GranteeTenantId", "PermissionIds", "Bound", "ValidFrom", "ValidUntil") VALUES %2;)")
 				.arg(QString::fromUtf8(*m_allocationsTableNameAttrPtr), rows.join(QStringLiteral(", ")));
 }
 

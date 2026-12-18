@@ -9,6 +9,9 @@ const color = require('../Core/color')
 const ValueTypes = require('../Core/ValueTypes')
 const { QtObject: QtObjectType } = require('../Core/QtObject')
 
+// The calls of Qt.callLater that have not run yet, by function
+const laterCalls = new Map()
+
 // ---- Qt global ------------------------------------------------------------------
 
 const SAFE_SCHEMES = new Set(['http:', 'https:', 'mailto:', 'tel:', 'ftp:'])
@@ -109,7 +112,18 @@ const Qt = Object.assign({}, require('./enums'), { NonModal: 0, WindowModal: 1, 
     point(x, y){ return new QPointF(x, y) },
     size(width, height){ return new QSizeF(width, height) },
     rect(x, y, width, height){ return new QRectF(x, y, width, height) },
-    callLater(fn, ...args){ engine.queueCall(() => fn(...args)) },
+    // A function queued again before it ran runs once, with the last arguments, at the place of the last call (as Qt does)
+    callLater(fn, ...args){
+        let previous = laterCalls.get(fn)
+        if(previous) previous.isCancelled = true
+        let call = { isCancelled: false }
+        laterCalls.set(fn, call)
+        engine.queueCall(() => {
+            if(call.isCancelled) return
+            laterCalls.delete(fn)
+            fn(...args)
+        })
+    },
     binding(fn){ return new QtBinding(fn) },
     locale: require('./Locale').locale,
     ...DATE_FORMATS,

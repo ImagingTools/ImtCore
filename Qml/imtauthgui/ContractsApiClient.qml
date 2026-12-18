@@ -153,7 +153,7 @@ QtObject {
 	// A page of the list, by name, selected and counted by the server. The request has text, state (empty for every
 	// answer, else "Pending", "Accepted" or "Declined"), offset and count; the callback gets {users, totalCount,
 	// audienceCount, acceptedCount, declinedCount}, a user {userId, userName, source, addedAt, acceptanceRequired (absent:
-	// as the contract), state, answeredAt}, or null with the error text. The counts are of the whole list.
+	// as the contract), state, answeredAt, comment}, or null with the error text. The counts are of the whole list.
 	function fetchContractAudience(tenantId, contractId, request, callback) {
 		callback(null, qsTr("Could not load the users of the contract"))
 	}
@@ -186,7 +186,8 @@ QtObject {
 	function fetchMyContracts(request, callback) {
 		callback(null, qsTr("Could not load your contracts"))
 	}
-	// The terms of a contract of the user, as its users read them; the callback gets the contract or null with the error text.
+	// The terms of a contract of the user, as its users read them, and its row of fetchMyContracts;
+	// the callback gets {contract, myContract} or null with the error text.
 	function fetchMyContract(contractId, callback) {
 		callback(null, qsTr("Could not load the contract"))
 	}
