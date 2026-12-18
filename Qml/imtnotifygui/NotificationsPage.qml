@@ -143,6 +143,10 @@ RemoteCollectionView {
 		notificationsPage.table.setColumnContentById("typeId", titleCellComp)
 		notificationsPage.table.setColumnContentById("severity", severityCellComp)
 		notificationsPage.table.setColumnContentById("createdAt", createdAtCellComp)
+		// The text of the notification gets the width, the severity and the date are short
+		notificationsPage.table.setColumnWidthPercent("typeId", 64)
+		notificationsPage.table.setColumnWidthPercent("severity", 14)
+		notificationsPage.table.setColumnWidthPercent("createdAt", 22)
 	}
 
 	onCommandActivated: {

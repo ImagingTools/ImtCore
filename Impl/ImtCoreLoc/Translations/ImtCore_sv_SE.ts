@@ -11797,7 +11797,7 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <translation>Villkor godkända av en användare</translation>
     </message>
     <message>
-        <source>Terms declined by a user</source>
+        <source>Terms refused by a user</source>
         <translation>Villkor avböjda av en användare</translation>
     </message>
     <message>
@@ -27440,6 +27440,10 @@ Indata-ID: </translation>
     <message>
         <source>My proposals</source>
         <translation>Mina förslag</translation>
+    </message>
+    <message>
+        <source>Shared documents</source>
+        <translation>Delade dokument</translation>
     </message>
 </context>
 </TS>

@@ -12230,7 +12230,7 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Пользователь принял условия</translation>
     </message>
     <message>
-        <source>Terms declined by a user</source>
+        <source>Terms refused by a user</source>
         <translation>Пользователь отказался от условий</translation>
     </message>
     <message>
@@ -29511,6 +29511,10 @@ ID входных данных: </translation>
     <message>
         <source>My proposals</source>
         <translation>Мои предложения</translation>
+    </message>
+    <message>
+        <source>Shared documents</source>
+        <translation>Общие документы</translation>
     </message>
 </context>
 </TS>

@@ -136,7 +136,7 @@ QtObject {
 		if (eventType === "TermsAccepted")
 			return qsTr("Terms accepted by a user")
 		if (eventType === "TermsDeclined")
-			return qsTr("Terms declined by a user")
+			return qsTr("Terms refused by a user")
 		if (eventType === "DocumentDistributionChanged")
 			return qsTr("Received documents given to groups")
 		if (eventType === "DocumentsShared")

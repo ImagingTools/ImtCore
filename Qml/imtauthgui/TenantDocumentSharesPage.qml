@@ -32,6 +32,8 @@ Item {
 	property var privateInfo: null
 	// The personal space of the user: it gives documents and receives none
 	property bool isPersonal: false
+	// Shown above the page where nothing else names it
+	property string title: ""
 
 	property string errorText: ""
 
@@ -406,6 +408,15 @@ Item {
 		anchors.horizontalCenter: parent.horizontalCenter
 		width: sharesPage.contentWidth
 		spacing: Style.marginM
+
+		BaseText {
+			objectName: "PageTitle"
+			visible: sharesPage.title !== ""
+			text: sharesPage.title
+			font.pixelSize: Style.fontSizeXL
+			font.bold: true
+			color: Style.textColor
+		}
 
 		BaseText {
 			width: parent.width

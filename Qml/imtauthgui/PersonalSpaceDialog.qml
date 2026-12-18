@@ -186,6 +186,7 @@ Dialog {
 
 				TenantDocumentSharesPage {
 					isPersonal: true
+					title: qsTr("Shared documents")
 				}
 			}
 

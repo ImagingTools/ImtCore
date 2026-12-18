@@ -11926,7 +11926,7 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <translation>Bedingungen von einem Benutzer angenommen</translation>
     </message>
     <message>
-        <source>Terms declined by a user</source>
+        <source>Terms refused by a user</source>
         <translation>Bedingungen von einem Benutzer abgelehnt</translation>
     </message>
     <message>
@@ -28539,6 +28539,10 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
     <message>
         <source>My proposals</source>
         <translation>Meine Vorschläge</translation>
+    </message>
+    <message>
+        <source>Shared documents</source>
+        <translation>Geteilte Dokumente</translation>
     </message>
 </context>
 </TS>

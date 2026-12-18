@@ -834,6 +834,7 @@ DocumentViewBase {
 
 		UserConnectionsPage {
 			side: "Organization"
+			title: qsTr("Connected users")
 			apiClient: container.connectionsApiClient
 			tenantId: container.tenantData && container.tenantData.m_id ? String(container.tenantData.m_id) : ""
 			stateManager: stateManager_
@@ -920,6 +921,7 @@ DocumentViewBase {
 
 		ContractProposalsPage {
 			side: "Organization"
+			title: qsTr("Proposals of users")
 			apiClient: container.proposalsApiClient
 			tenantId: container.tenantData && container.tenantData.m_id ? String(container.tenantData.m_id) : ""
 			stateManager: stateManager_

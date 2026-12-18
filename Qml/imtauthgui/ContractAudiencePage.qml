@@ -314,7 +314,7 @@ Item {
 					wrapMode: Text.WordWrap
 					text: (audiencePage.__audienceCount === 1 ? qsTr("1 user") : qsTr("%1 users").arg(audiencePage.__audienceCount))
 						  + " · " + qsTr("accepted by %1").arg(audiencePage.__acceptedCount)
-						  + " · " + qsTr("declined by %1").arg(audiencePage.__declinedCount)
+						  + " · " + qsTr("refused by %1").arg(audiencePage.__declinedCount)
 					font.pixelSize: Style.fontSizeM
 					font.bold: true
 					color: Style.textColor
@@ -499,11 +499,11 @@ Item {
 			usersTable.headers = usersHeaders
 			// The acceptance is the longest text
 			usersTable.setColumnWidthPercent("user", 18)
-			usersTable.setColumnWidthPercent("acceptance", 17)
-			usersTable.setColumnWidthPercent("state", 11)
-			usersTable.setColumnWidthPercent("answered", 11)
-			usersTable.setColumnWidthPercent("comment", 14)
-			usersTable.setColumnWidthPercent("source", 14)
+			usersTable.setColumnWidthPercent("acceptance", 22)
+			usersTable.setColumnWidthPercent("state", 10)
+			usersTable.setColumnWidthPercent("answered", 10)
+			usersTable.setColumnWidthPercent("comment", 13)
+			usersTable.setColumnWidthPercent("source", 12)
 			usersTable.setColumnWidthPercent("added", 10)
 
 			// The button needs its own width only, the rest goes to the text columns

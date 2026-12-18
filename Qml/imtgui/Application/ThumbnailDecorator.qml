@@ -370,12 +370,11 @@ Rectangle {
 		}
 	}
 	
-	// The messages stay at the bottom; over a dialog they go to the top, away from its buttons
+	// The messages stay at the bottom right; over a dialog they go to the top centre, away from its buttons and its title
 	PopupContainer {
 		id: popupContainer;
 		z: 10000
-		anchors.right: parent.right;
-		anchors.rightMargin: Style.marginM;
+		x: ModalDialogManager.count > 0 ? (parent.width - width) / 2 : parent.width - width - Style.marginM;
 		anchors.bottom: parent.bottom;
 		anchors.bottomMargin: ModalDialogManager.count > 0 ? Math.max(Style.marginM, parent.height - popupContainer.messagesHeight - Style.marginM) : Style.marginM;
 	}
