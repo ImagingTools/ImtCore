@@ -11,7 +11,10 @@ Item {
 	
 	property ParamsSet paramsSet: ParamsSet {}
 	property SettingsController settingsController: SettingsController {}
-	
+
+	// The index of the page shown
+	property alias currentPageIndex: mainPanelRepeater.currentIndex
+
 	// Sections of the current page shown under it in the navigation; the current page sets them
 	property var currentSectionTitles: []
 	property int currentSectionIndex: -1
@@ -23,6 +26,23 @@ Item {
 		if (pageItem){
 			pageItem.scrollToSection(index)
 		}
+	}
+
+	// Sets the JSON data of the page with the given index and shows it again (e.g. undo). Only the editors of
+	// that page are created again: the current page and the other ones stay as they are.
+	function setPageData(index, json){
+		if (!root.paramsSet || !root.paramsSet.hasParameters() || index < 0 || index >= root.paramsSet.m_parameters.count){
+			return false
+		}
+
+		root.paramsSet.m_parameters.get(index).item.m_data = json
+
+		let pageItem = repeater.itemAt(index)
+		if (pageItem){
+			pageItem.reloadData()
+		}
+
+		return true
 	}
 	
 	// The pages framed off the title and the buttons of the dialog
@@ -213,6 +233,13 @@ Item {
 			onIsCurrentChanged: {
 				pageItem.publishSections()
 			}
+
+			// The editors of the page are created again from the data of the page
+			function reloadData(){
+				if (bodyPanel.paramController && !bodyPanel.paramController.createParamFromJson(model.item.m_data)){
+					console.error("Unable to create params set from JSON")
+				}
+			}
 			
 			// The groups of the params and the extension of the page; a single one needs no navigation
 			function updateSections(){
@@ -362,9 +389,10 @@ Item {
 						}
 						
 						onEditorModelDataChanged: {
-							if (mainPanelRepeater.currentIndex >= 0){
+							// the page of these editors: a page that is not shown reports too while its editors are created again (setPageData)
+							if (model.index >= 0){
 								let json = bodyPanel.paramsSet.toJson()
-								root.paramsSet.m_parameters.get(mainPanelRepeater.currentIndex).item.m_data = json
+								root.paramsSet.m_parameters.get(model.index).item.m_data = json
 							}
 
 							root.editorModelDataChanged(paramId, key)
