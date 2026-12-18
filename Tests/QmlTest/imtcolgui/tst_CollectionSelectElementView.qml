@@ -3,12 +3,23 @@ import QtQuick 2.12
 import QtTest 1.12
 import Acf 1.0
 import imtcolgui 1.0
+import imtcontrols 1.0
+import imtqmltest 1.0
 
 TestCase {
 	id: testCase
 
 	name: "CollectionSelectElementView"
 	when: windowShown
+
+	Component {
+		id: dialogViewComp
+
+		DialogManagerView {
+			width: 800
+			height: 600
+		}
+	}
 
 	Component {
 		id: viewComp
@@ -24,9 +35,25 @@ TestCase {
 
 	// The rows are made of the id, title and description fields: they are asked for even if the host names others only
 	function test_requestedFieldsCarryTheRowFields(){
-		let view = createTemporaryObject(viewComp, testCase)
+		GqlTestTransport.reset()
+		GqlTestTransport.queueResponse("AccountsList", JSON.stringify({"data": {"AccountsList": {"items": []}}}))
+		let dialogView = createTemporaryObject(dialogViewComp, testCase.parent)
+		let view = createTemporaryObject(viewComp, dialogView)
 		compare(view.requestedFields(), ["m_email", "id", "m_name", "m_description"])
-		compare(view.dataProvider.fields, ["m_email", "id", "m_name", "m_description"])
+
+		// The popup uses the internal provider. Check the selection sent to the server.
+		try {
+			view.openPopup()
+			tryVerify(function(){ return GqlTestTransport.requestedCommands().indexOf("AccountsList") >= 0 })
+			let request = GqlTestTransport.parseLastRequest()
+			verify(request.parsed)
+			compare(request.commandId, "AccountsList")
+			compare(request.fields.items, {"m_email": true, "id": true, "m_name": true, "m_description": true})
+		}
+		finally {
+			ModalDialogManager.closeAllDialogs()
+			GqlTestTransport.reset()
+		}
 	}
 
 	// A field named by the host is not asked for twice
