@@ -1219,11 +1219,16 @@ void CUserCollectionControllerComp::SetAdditionalFilters(
 		return;
 	}
 
+	// The tenant filter of the request lets the database select the members, the creator and the users the organization created
+	if (m_tenantFilterEnabledAttrPtr.IsValid() && *m_tenantFilterEnabledAttrPtr){
+		return;
+	}
+
 	if (!m_membershipManagerCompPtr.IsValid()){
 		return;
 	}
 
-	// A tenant is selected: restrict the list to its active members, its creator and the users it created.
+	// A tenant is selected: restrict the list to its active members and its creator.
 	imtbase::CComplexCollectionFilter::FilterExpression filterExpr;
 	filterExpr.logicalOperation = imtbase::IComplexCollectionFilter::LO_OR;
 
@@ -1241,13 +1246,6 @@ void CUserCollectionControllerComp::SetAdditionalFilters(
 		if (tenantPtr.IsValid() && !tenantPtr->GetCreatorId().isEmpty()){
 			filterExpr.fieldFilters << imtbase::IComplexCollectionFilter::FieldFilter(
 						"DocumentId", QVariant(tenantPtr->GetCreatorId()), imtbase::IComplexCollectionFilter::FO_EQUAL);
-		}
-	}
-
-	if (m_bindingManagerCompPtr.IsValid()){
-		for (const QByteArray& userId : m_bindingManagerCompPtr->GetEntityIds(tenantId, *m_creatorBindingEntityTypeAttrPtr)){
-			filterExpr.fieldFilters << imtbase::IComplexCollectionFilter::FieldFilter(
-						"DocumentId", QVariant(userId), imtbase::IComplexCollectionFilter::FO_EQUAL);
 		}
 	}
 
