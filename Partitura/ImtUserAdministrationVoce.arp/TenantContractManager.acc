@@ -714,6 +714,9 @@
                     <AttributeInfo Id="EventCollection" Type="Reference" ExportId="ContractEventRepository">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="ContractJournal" Type="Reference" ExportId="ContractEventRepository">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="EventFactory" Type="Factory" ExportId="">
                         <Data IsEnabled="true" Value="ContractEventInfo"/>
                     </AttributeInfo>
@@ -751,6 +754,9 @@
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="UserContractProvider" Type="Reference" ExportId="ContractRepository">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ContractGroupMembers" Type="Reference" ExportId="ContractRepository">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="UserConnections" Type="Reference" ExportId="ContractRepository">

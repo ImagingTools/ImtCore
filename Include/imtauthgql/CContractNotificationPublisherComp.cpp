@@ -159,7 +159,7 @@ void CContractNotificationPublisherComp::OnModelChanged(int /*modelId*/, const i
 				PushChange(contractId, productId, tenantIds,
 							event.value(imtauth::TenantEvent::s_userId).toByteArray(),
 							event.value(imtauth::TenantEvent::s_userName).toString(),
-							groupOnly, groupOnly ? GroupMemberRecipients(contractId) : QSet<QByteArray>{});
+							groupOnly);
 			}
 
 			// This is service-only cache invalidation, not a notification sent to a user inbox.
@@ -224,37 +224,35 @@ void CContractNotificationPublisherComp::OnModelChanged(int /*modelId*/, const i
 
 // private methods
 
-QSet<QByteArray> CContractNotificationPublisherComp::GroupMemberRecipients(const QByteArray& contractId) const
-{
-	imtauth::ContractMembers members;
-	if (!m_contractProviderCompPtr->GetContractMembers(contractId, members)){
-		return {};
-	}
-
-	QSet<QByteArray> recipients;
-	for (const imtauth::ContractMember& member : members){
-		if (!member.userId.isEmpty()){
-			recipients.insert(member.userId);
-		}
-	}
-
-	return recipients;
-}
-
-
 void CContractNotificationPublisherComp::PushChange(
 			const QByteArray& contractId, const QByteArray& productId, const QByteArrayList& tenantIds,
-			const QByteArray& userId, const QString& userName, bool groupOnly, const QSet<QByteArray>& memberIds) const
+			const QByteArray& userId, const QString& userName, bool groupOnly) const
 {
-	if (groupOnly && memberIds.isEmpty()){
-		return;
-	}
-
 	const QByteArray commandId = GetPushCommandId().toUtf8();
 
 	for (const QByteArray& tenantId : tenantIds){
 		if (tenantId.isEmpty()){
 			continue;
+		}
+
+		auto isOfTenant = [tenantId, productId](const imtgql::CGqlRequest& gqlRequest){
+			const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+
+			return contextPtr != nullptr && !contextPtr->GetUserId().isEmpty()
+						&& contextPtr->GetTenantId() == tenantId && contextPtr->GetProductId() == productId;
+		};
+
+		// The users of the groups among the connected ones: a group can have tens of thousands of users, few are connected
+		QSet<QByteArray> memberIds;
+		if (groupOnly){
+			const QByteArrayList subscriberIds = GetSubscriberUserIds(commandId, isOfTenant);
+			QByteArrayList subscribedMemberIds;
+			if (subscriberIds.isEmpty() || !m_contractProviderCompPtr->FilterContractMembers(contractId, subscriberIds, subscribedMemberIds)
+						|| subscribedMemberIds.isEmpty()){
+				continue;
+			}
+
+			memberIds = QSet<QByteArray>(subscribedMemberIds.cbegin(), subscribedMemberIds.cend());
 		}
 
 		sdl::V1_0::imtauth::CContractNotification notification;
@@ -272,12 +270,8 @@ void CContractNotificationPublisherComp::PushChange(
 		}
 
 		const QByteArray data = QJsonDocument(jsonObject).toJson(QJsonDocument::Compact);
-		PublishDataFiltered(commandId, data, [tenantId, productId, groupOnly, memberIds](const imtgql::CGqlRequest& gqlRequest){
-			const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
-
-			return contextPtr != nullptr && !contextPtr->GetUserId().isEmpty()
-						&& contextPtr->GetTenantId() == tenantId && contextPtr->GetProductId() == productId
-						&& (!groupOnly || memberIds.contains(contextPtr->GetUserId()));
+		PublishDataFiltered(commandId, data, [isOfTenant, groupOnly, memberIds](const imtgql::CGqlRequest& gqlRequest){
+			return isOfTenant(gqlRequest) && (!groupOnly || memberIds.contains(gqlRequest.GetRequestContext()->GetUserId()));
 		});
 	}
 }
@@ -497,24 +491,22 @@ bool CContractNotificationPublisherComp::NotifyMembers(PendingMemberEvent& pendi
 	// The users who answered are read once a round; an answer given meanwhile withdraws the offer after this delivery
 	QSet<QByteArray> answeredIds;
 	const bool complete = RetryGroupContractOfferRecipientPortions(recipients, s_offersPerDelivery, [&](QSet<QByteArray>& memberIds){
+		// Only the users the event names are looked up: the groups and the list can have tens of thousands of users
+		QByteArrayList recipientIds;
+		for (const QString& recipient : std::as_const(recipients)){
+			recipientIds.append(recipient.toUtf8());
+		}
+
 		if (isAcceptanceRequired){
-			imtauth::ContractMembers members;
-			if (!m_contractProviderCompPtr->GetContractMembers(contractId, members)){
+			QByteArrayList groupMemberIds;
+			if (!m_contractProviderCompPtr->FilterContractMembers(contractId, recipientIds, groupMemberIds)){
 				return false;
 			}
 
-			for (const imtauth::ContractMember& member : members){
-				memberIds.insert(member.userId);
-			}
+			memberIds.unite(QSet<QByteArray>(groupMemberIds.cbegin(), groupMemberIds.cend()));
 		}
 
-		// The users of the list of the contract, only the ones the event names: the list can be long
 		if (hasAudience){
-			QByteArrayList recipientIds;
-			for (const QString& recipient : std::as_const(recipients)){
-				recipientIds.append(recipient.toUtf8());
-			}
-
 			QByteArrayList audienceIds;
 			if (!m_contractAudienceCompPtr->FilterAudience(contractId, recipientIds, audienceIds)){
 				return false;
@@ -525,7 +517,7 @@ bool CContractNotificationPublisherComp::NotifyMembers(PendingMemberEvent& pendi
 		}
 
 		bool isRead = false;
-		const imtauth::ContractMemberAcceptanceList acceptances = m_contractProviderCompPtr->GetMemberAcceptances(contractId, &isRead);
+		const imtauth::ContractMemberAcceptanceList acceptances = m_contractProviderCompPtr->GetMemberAcceptances(contractId, recipientIds, &isRead);
 		if (!isRead){
 			return false;
 		}

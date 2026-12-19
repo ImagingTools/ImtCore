@@ -40,7 +40,7 @@ TestCase {
 			function fetchPartyRoles(tenantId, includeArchived){}
 			function fetchContractTypes(tenantId, includeArchived){}
 			function fetchContract(tenantId, contractId, callback){ contractReply = callback; contractReads++ }
-			function fetchEvents(tenantId, contractId, callback){}
+			function fetchEvents(tenantId, contractId, request, callback){}
 			function fetchContractMembers(tenantId, contractId, offset, count, callback){}
 			function deliverContract(){ contractReply({"contract": contract, "privateInfo": privateInfo}, "") }
 			function createContract(tenantId, draft){ lastDraft = draft }

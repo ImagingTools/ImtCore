@@ -11,6 +11,7 @@
 
 // STL includes
 #include <functional>
+#include <vector>
 
 // ACF includes
 #include <ilog/TLoggerCompWrap.h>
@@ -66,10 +67,11 @@ public:
 	// reimplemented (imtauth::IContractProvider)
 	virtual IContractInfoUniquePtr GetContract(const QByteArray& contractId) const override;
 	virtual ContractInfoList GetContractsOfParty(const QByteArray& tenantId, const QByteArray& productId, bool* isReadPtr = nullptr) const override;
+	virtual ContractInfoList GetUnendedContractsOfParty(const QByteArray& tenantId, const QByteArray& productId, bool* isReadPtr = nullptr) const override;
 	virtual ContractInfoList GetAudienceContracts(const QByteArray& tenantId, const QByteArray& productId, bool* isReadPtr = nullptr) const override;
 	virtual ContractInfoList GetContractsOfPair(const QByteArray& tenantId, const QByteArray& otherTenantId, const QByteArray& productId, bool* isReadPtr = nullptr) const override;
 	virtual ContractInfoList GetOpenContracts(bool* isReadPtr = nullptr) const override;
-	virtual ContractInfoList GetContractsEndingWithin(int days, bool* isReadPtr = nullptr) const override;
+	virtual ContractInfoList GetContractsEndingWithin(int days, QByteArray& cursor, int count, bool* isReadPtr = nullptr) const override;
 	virtual ContractInfoList GetOfferingContracts(
 				const QByteArrayList& initiatorTenantIds,
 				const QByteArrayList& partyIds,
@@ -84,10 +86,12 @@ public:
 				bool* isReadPtr = nullptr) const override;
 	virtual QByteArrayList GetEndedGroupContractIds(bool* isReadPtr = nullptr) const override;
 	virtual IContractPartyPrivateInfoUniquePtr GetPrivateInfo(const QByteArray& contractId, const QByteArray& tenantId) const override;
-	virtual ContractEventInfoList GetEvents(const QByteArray& contractId, const QByteArray& tenantId, bool* isReadPtr = nullptr) const override;
+	virtual bool ListEvents(const ContractEventListRequest& request, ContractEventPage& page) const override;
 	virtual IContractMemberAcceptanceUniquePtr GetMemberAcceptance(const QByteArray& contractId, const QByteArray& userId, bool* isReadPtr = nullptr) const override;
-	virtual ContractMemberAcceptanceList GetMemberAcceptances(const QByteArray& contractId, bool* isReadPtr = nullptr) const override;
+	virtual ContractMemberAcceptanceList GetMemberAcceptances(const QByteArray& contractId, const QByteArrayList& userIds, bool* isReadPtr = nullptr) const override;
 	virtual bool GetContractMembers(const QByteArray& contractId, ContractMembers& members) const override;
+	virtual bool ListContractMembers(const ContractMemberListRequest& request, ContractMemberPage& page) const override;
+	virtual bool FilterContractMembers(const QByteArray& contractId, const QByteArrayList& userIds, QByteArrayList& memberIds) const override;
 	virtual ContractInfoList GetMemberContracts(const QByteArray& userId, const QByteArray& tenantId, const QByteArray& productId, bool* isReadPtr = nullptr) const override;
 
 	// reimplemented (imtauth::IContractManager)
@@ -217,12 +221,22 @@ private:
 
 	IContractInfoUniquePtr CopyContract(const IContractInfo& contract) const;
 	IContractInfoUniquePtr ReadContract(const QByteArray& contractId) const;
+	/**
+		The contracts of the IDs in their order: the ones in the cache are copied, the others read from an SQL collection
+		with one query for each portion. A contract that could not be read is null and makes \a isRead false.
+	*/
+	std::vector<IContractInfoUniquePtr> ReadContracts(const QByteArrayList& contractIds, bool& isRead) const;
 
 	/**
 		The contracts whose state stored with them is one of the states, narrowed by the filter, that are in one of the
 		states now: time may have ended a contract since its last change.
 	*/
-	ContractInfoList ReadContractsInStates(const QList<int>& states, iprm::CParamsSet& filterParams, bool* isReadPtr) const;
+	/**
+		The contracts in the states now that the filter selects by their stored state.
+		\param cursorPtr	[optional, in, out] Only a portion of \a count contracts by their IDs after this one; set to the
+							last ID of the portion, empty when no portion follows.
+	*/
+	ContractInfoList ReadContractsInStates(const QList<int>& states, iprm::CParamsSet& filterParams, bool* isReadPtr, QByteArray* cursorPtr = nullptr, int count = -1) const;
 	bool StoreContract(const IContractInfo& contract, bool isNew);
 	IContractPartyPrivateInfoUniquePtr ReadPrivateInfo(const QByteArray& contractId, const QByteArray& tenantId) const;
 	bool StorePrivateInfo(const IContractPartyPrivateInfo& privateInfo);
@@ -250,9 +264,29 @@ private:
 	*/
 	bool ReadContractMembers(const IContractInfo& contract, const QDateTime& time, ContractMembers& members) const;
 	/**
+		The groups an internal contract binds at \c time and the scope of its users: the bound groups with every group of
+		the organization below them. \c parentGroups gets the parent groups of the groups of the organization.
+		\return False when the groups could not be read completely.
+	*/
+	bool ReadMemberScope(
+				const IContractInfo& contract,
+				const QDateTime& time,
+				QByteArrayList& boundGroupIds,
+				QHash<QByteArray, QByteArrayList>& parentGroups,
+				ContractGroupMemberScope& scope) const;
+	/**
+		The bound groups a user put in \c directGroupIds is in, also through a nested group, in their order.
+	*/
+	static QByteArrayList GetBoundGroupsOf(const QByteArrayList& directGroupIds, const QByteArrayList& boundGroupIds, const QHash<QByteArray, QByteArrayList>& parentGroups);
+	/**
 		Ask the users of the groups to answer an internal contract that needs it; with \c pendingOnly the ones who did not answer.
 	*/
 	bool OfferTerms(const IContractInfo& contract, bool pendingOnly, ChangeRecord& record) const;
+	/**
+		The users of the groups an offer of an internal contract goes to; with \c pendingOnly the ones who did not answer.
+		\return False when they could not be read completely.
+	*/
+	bool ReadOfferedMemberIds(const IContractInfo& contract, bool pendingOnly, QStringList& userIds) const;
 
 	/**
 		Offer the terms to the users of the list of the contract who did not answer, an event for each page of them.
@@ -367,6 +401,16 @@ private:
 	QString CreateNumber(const IContractInfo& contract) const;
 
 	static bool CheckRevision(const IContractInfo& contract, int expectedRevision, QString& errorMessage);
+	/**
+		Whether the journal of the contract has a record of the kind made by the organization about the subject.
+		\return False when the journal could not be read.
+	*/
+	bool FindJournalEvent(
+				const QByteArray& contractId,
+				const QByteArray& tenantId,
+				IContractEventInfo::EventType eventType,
+				const QByteArray& subjectId,
+				bool& isFound) const;
 	static JournalEntry CreateEntry(const ContractActor& actor, IContractEventInfo::EventType type, const QString& comment = QString());
 	static QVariantMap CreateTenantEvent(const QString& type, const IContractInfo& contract, const QByteArray& actorTenantId, const QByteArrayList& recipientTenantIds);
 
@@ -397,6 +441,12 @@ private:
 
 	// What was read or written, given out as copies. Bounded by CacheSize: the least recently used goes first
 	static constexpr qsizetype s_partyContractIdsPerCacheEntry = 100;
+	// The users of the groups who did not answer, read in portions of this many
+	static constexpr int s_offeredMemberPortionSize = 1000;
+	// The answers of the given users, read in portions of this many
+	static constexpr int s_acceptancePortionSize = 500;
+	// The contracts of a listing, read in portions of this many
+	static constexpr int s_contractPortionSize = 200;
 	mutable QMutex m_cacheMutex;
 	mutable QCache<QByteArray, IContractInfoSharedPtr> m_contractCache;
 	// The contracts of an organization, as many as their IDs cost
@@ -404,8 +454,9 @@ private:
 	mutable QCache<QByteArray, IContractPartyPrivateInfoSharedPtr> m_privateInfoCache;
 	// The answers of the users by contract and user; a null one is no answer
 	mutable QCache<QByteArray, IContractMemberAcceptanceSharedPtr> m_acceptanceCache;
-	// The contracts giving permissions to a set of grantees, as of the generation they were read in: a change of any
-	// contract makes them old. Bounded: it is read on every check of the permissions of a user
+	// The contracts giving permissions to a set of grantees, as of the generation of the contracts they were read in: a
+	// change of any contract makes them old, an answer of a user or a record of a party does not. Bounded: it is read on
+	// every check of the permissions of a user
 	struct GrantContractIds
 	{
 		quint64 generation = 0;
@@ -415,6 +466,8 @@ private:
 	mutable QCache<QByteArray, GrantContractIds> m_grantContractIdsCache{s_maxGrantCacheEntries};
 	// Advanced by every change: a read that started before one does not put its older copy into the caches
 	mutable quint64 m_cacheGeneration = 0;
+	// Advanced only by a stored or removed contract: what the contracts give does not change with anything else
+	mutable quint64 m_contractGeneration = 0;
 
 	// The invitations of unknown organizations of an initiator in the last hour
 	QHash<QByteArray, QList<QDateTime>> m_unknownInvitations;

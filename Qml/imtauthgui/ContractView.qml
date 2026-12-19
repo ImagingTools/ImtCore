@@ -39,7 +39,6 @@ ViewBase {
 
 	property var contract: null
 	property var privateInfo: null
-	property var events: []
 
 	// The working copy of the terms: the fields of ContractDraftInput but the lists
 	property var draft: ({})
@@ -199,7 +198,6 @@ ViewBase {
 		if (contractView.isMemberView) {
 			multiPageView.activatePage(0)
 			contractView.privateInfo = null
-			contractView.events = []
 			contractView.contract = null
 			contractView.title = qsTr("Contract")
 			contractView.draft = ({})
@@ -528,13 +526,6 @@ ViewBase {
 					return
 				contractView.__applyContractRead(data.contract, memberView ? null : (data.privateInfo || null))
 			})
-			// The journal is of the organization, not of a member.
-			if (!memberView) {
-				client.fetchEvents(tenantId, contractId, function(data, errorText) {
-					if (stillCurrent() && data)
-						contractView.events = data.events || []
-				})
-			}
 		}
 	}
 

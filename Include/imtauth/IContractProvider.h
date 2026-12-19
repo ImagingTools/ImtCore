@@ -11,6 +11,7 @@
 #include <imtauth/IContractInfo.h>
 #include <imtauth/IContractPartyPrivateInfo.h>
 #include <imtauth/IContractEventInfo.h>
+#include <imtauth/IContractJournal.h>
 #include <imtauth/IContractMemberAcceptance.h>
 #include <imtauth/IUserContractProvider.h>
 
@@ -31,6 +32,48 @@ struct ContractMember
 };
 
 typedef QList<ContractMember> ContractMembers;
+
+
+/**
+	A page of the users of the groups of an internal contract with their answers, by name.
+*/
+struct ContractMemberListRequest
+{
+	QByteArray contractId;
+	/// Part of the name of the user
+	QString text;
+	/// -1 for every answer, else a ContractMemberAnswer
+	int answer = -1;
+	int offset = 0;
+	/// Negative: to the end
+	int count = 50;
+};
+
+
+/**
+	A user of the groups of an internal contract with its answer.
+*/
+struct ContractMemberRow
+{
+	ContractMember member;
+	/// A ContractMemberAnswer
+	int answer = 0;
+	QDateTime answeredAt;
+	/// The reason the user gave with the answer
+	QString comment;
+};
+
+
+struct ContractMemberPage
+{
+	QList<ContractMemberRow> rows;
+	/// The users the request selects, of every page
+	int totalCount = 0;
+	/// The users of the groups, whatever the request selects
+	int memberCount = 0;
+	int acceptedCount = 0;
+	int declinedCount = 0;
+};
 
 
 /**
@@ -91,6 +134,14 @@ public:
 	virtual ContractInfoList GetContractsOfParty(const QByteArray& tenantId, const QByteArray& productId, bool* isReadPtr = nullptr) const = 0;
 
 	/**
+		The contracts of the organization that did not end: the ones it can still give permissions by. Selected in the
+		database by the party, the product and the state, without the ended contracts of the years before; a draft only
+		for its initiator.
+		\param isReadPtr [optional] False when the contracts could not be read completely.
+	*/
+	virtual ContractInfoList GetUnendedContractsOfParty(const QByteArray& tenantId, const QByteArray& productId, bool* isReadPtr = nullptr) const = 0;
+
+	/**
 		The concluded contracts of the organization with a list of users: found by the index of the parties, without
 		reading the other contracts of the organization.
 		\param isReadPtr [optional] False when the contracts could not be read completely.
@@ -110,11 +161,14 @@ public:
 	virtual ContractInfoList GetOpenContracts(bool* isReadPtr = nullptr) const = 0;
 
 	/**
-		The contracts in force whose end or renewal can come within the days: the ones that end in them and the renewing
-		ones. Selected in the database, without reading the other contracts.
+		A portion of the contracts in force whose end or renewal can come within the days: the ones that end in them and the
+		renewing ones. Selected in the database by their IDs, after the cursor: every renewing contract is one of them.
+		\param cursor	[in, out] The ID the portion follows, empty for the first; set to the last ID of the portion, and
+						empty when no portion follows.
+		\param count		The most contracts of a portion.
 		\param isReadPtr [optional] False when the contracts could not be read completely.
 	*/
-	virtual ContractInfoList GetContractsEndingWithin(int days, bool* isReadPtr = nullptr) const = 0;
+	virtual ContractInfoList GetContractsEndingWithin(int days, QByteArray& cursor, int count, bool* isReadPtr = nullptr) const = 0;
 
 	/**
 		The internal contracts signed or in force that offer their terms to users: they need the personal acceptance or
@@ -173,24 +227,37 @@ public:
 	virtual IContractPartyPrivateInfoUniquePtr GetPrivateInfo(const QByteArray& contractId, const QByteArray& tenantId) const = 0;
 
 	/**
-		The journal of the contract as the party sees it: the common entries and its own private ones, oldest first.
+		A page of the journal of the contract as the party sees it: the common entries and its own private ones, the newest first.
+		A journal grows with every answer of a user, so it is read a page at a time.
 	*/
-	virtual ContractEventInfoList GetEvents(const QByteArray& contractId, const QByteArray& tenantId, bool* isReadPtr = nullptr) const = 0;
+	virtual bool ListEvents(const ContractEventListRequest& request, ContractEventPage& page) const = 0;
 	/**
 		The answer of a user to an internal contract; null when the user did not answer.
 		\param isReadPtr [optional] False when the answer could not be read.
 	*/
 	virtual IContractMemberAcceptanceUniquePtr GetMemberAcceptance(const QByteArray& contractId, const QByteArray& userId, bool* isReadPtr = nullptr) const = 0;
 	/**
-		The answers of the users to an internal contract.
+		The answers of the given users to an internal contract; a user who did not answer has none. Only these answers are
+		read: a contract may have tens of thousands of them.
 		\param isReadPtr [optional] False when the answers could not be read completely.
 	*/
-	virtual ContractMemberAcceptanceList GetMemberAcceptances(const QByteArray& contractId, bool* isReadPtr = nullptr) const = 0;
+	virtual ContractMemberAcceptanceList GetMemberAcceptances(const QByteArray& contractId, const QByteArrayList& userIds, bool* isReadPtr = nullptr) const = 0;
 	/**
 		The active members of the organization in the groups of an internal contract that are bound by it, sorted by the name.
 		\return False when they could not be read completely.
 	*/
 	virtual bool GetContractMembers(const QByteArray& contractId, ContractMembers& members) const = 0;
+	/**
+		A page of the users of GetContractMembers() with their answers and the counts of all of them, selected and cut in
+		the database when it can.
+		\return False when they could not be read.
+	*/
+	virtual bool ListContractMembers(const ContractMemberListRequest& request, ContractMemberPage& page) const = 0;
+	/**
+		The users of \a userIds who are users of GetContractMembers(), in no order: only these are looked up.
+		\return False when they could not be read.
+	*/
+	virtual bool FilterContractMembers(const QByteArray& contractId, const QByteArrayList& userIds, QByteArrayList& memberIds) const = 0;
 	/**
 		The internal contracts of the organization the user is in a bound group of, concluded and not ended.
 		\param isReadPtr [optional] False when the contracts could not be read completely.

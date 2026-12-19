@@ -38,6 +38,13 @@ namespace
 /// The users one FilterBoundAudience asks about
 constexpr int s_maxBoundAudienceUsers = 500;
 
+/// An answer no user of the groups has, after CMA_DECLINED: a state of the members that is no answer selects nobody
+constexpr int s_noMemberAnswer = int(imtauth::CMA_DECLINED) + 1;
+
+/// The records of the journal a page has when the request names no number, and at most
+constexpr int s_defaultEventCount = 50;
+constexpr int s_maxEventCount = 500;
+
 
 sdlauth::CContractShareDistribution CreateDistributionData(const imtauth::ContractShareDistribution& distribution)
 {
@@ -359,31 +366,54 @@ sdlauth::CGetContractEventsPayload CContractControllerComp::OnGetContractEvents(
 		return response;
 	}
 
-	bool isRead = false;
-	const imtauth::ContractEventInfoList events = m_contractManagerCompPtr->GetEvents(contractId, tenantId, &isRead);
-	if (!isRead){
+	imtauth::ContractEventListRequest listRequest;
+	listRequest.contractId = contractId;
+	listRequest.tenantId = tenantId;
+	listRequest.offset = qMax(0, arguments.input->offset.value_or(0));
+	listRequest.count = qBound(1, arguments.input->count.value_or(s_defaultEventCount), s_maxEventCount);
+	if (arguments.input->eventTypes){
+		for (const auto& eventType : *arguments.input->eventTypes){
+			if (eventType){
+				listRequest.eventTypes.append(int(imtsdl::ConvertEnum<imtauth::IContractEventInfo::EventType>(*eventType)));
+			}
+		}
+	}
+
+	imtauth::ContractEventPage page;
+	if (!m_contractManagerCompPtr->ListEvents(listRequest, page)){
 		response.errorMessage = QStringLiteral("The journal of the contract could not be read");
 
 		return response;
 	}
 
+	// The names of the organizations once for the page: a journal names few of them
+	QHash<QByteArray, QString> tenantNames;
+	const auto tenantName = [this, &tenantNames](const QByteArray& id){
+		auto found = tenantNames.constFind(id);
+		if (found == tenantNames.constEnd()){
+			imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(id);
+			found = tenantNames.insert(id, tenantPtr.IsValid() ? tenantPtr->GetTenantName() : QString());
+		}
+
+		return *found;
+	};
+
+	response.totalCount = page.totalCount;
 	response.events.Emplace();
-	for (const imtauth::IContractEventInfoSharedPtr& eventPtr : events){
+	for (const imtauth::IContractEventInfoSharedPtr& eventPtr : std::as_const(page.events)){
 		sdlauth::CContractEvent eventData;
 		eventData.id = eventPtr->GetEventId();
 		eventData.eventType = imtsdl::ConvertEnum<sdlauth::ContractEventType>(eventPtr->GetEventType());
 		eventData.tenantId = eventPtr->GetTenantId();
-		imtauth::ITenantInfoUniquePtr tenantPtr = eventPtr->GetTenantId().isEmpty() ? nullptr : m_tenantManagerCompPtr->GetTenant(eventPtr->GetTenantId());
-		eventData.tenantName = tenantPtr.IsValid() ? tenantPtr->GetTenantName() : QString();
+		eventData.tenantName = eventPtr->GetTenantId().isEmpty() ? QString() : tenantName(eventPtr->GetTenantId());
 		eventData.userId = eventPtr->GetUserId();
 		eventData.userName = eventPtr->GetUserName();
 		eventData.time = imtsdl::ToSdlTime(eventPtr->GetTime());
 		eventData.revision = eventPtr->GetRevision();
 		eventData.comment = eventPtr->GetComment();
 		if (!eventPtr->GetPeerTenantId().isEmpty()){
-			imtauth::ITenantInfoUniquePtr peerTenantPtr = m_tenantManagerCompPtr->GetTenant(eventPtr->GetPeerTenantId());
 			eventData.peerTenantId = eventPtr->GetPeerTenantId();
-			eventData.peerTenantName = peerTenantPtr.IsValid() ? peerTenantPtr->GetTenantName() : QString();
+			eventData.peerTenantName = tenantName(eventPtr->GetPeerTenantId());
 		}
 		eventData.subjectId = eventPtr->GetSubjectId();
 		eventData.isPrivate = eventPtr->IsPrivate();
@@ -1031,20 +1061,24 @@ sdlauth::CGetContractMembersPayload CContractControllerComp::OnGetContractMember
 		return response;
 	}
 
-	imtauth::ContractMembers members;
-	bool isRead = false;
-	const imtauth::ContractMemberAcceptanceList acceptances = m_contractManagerCompPtr->GetMemberAcceptances(contractId, &isRead);
-	if (!isRead || !m_contractManagerCompPtr->GetContractMembers(contractId, members)){
+	// Selected, counted and cut by the contract manager: a group can have tens of thousands of users
+	imtauth::ContractMemberListRequest listRequest;
+	listRequest.contractId = contractId;
+	listRequest.offset = qMax(0, input.offset.value_or(0));
+	listRequest.count = input.count.value_or(0) > 0 ? *input.count : -1;
+	if (input.state){
+		listRequest.answer = (*input.state == sdlauth::ContractMemberState::Accepted)
+					? int(imtauth::CMA_ACCEPTED)
+					: (*input.state == sdlauth::ContractMemberState::Declined)
+								? int(imtauth::CMA_DECLINED)
+								: (*input.state == sdlauth::ContractMemberState::Pending) ? int(imtauth::CMA_PENDING) : s_noMemberAnswer;
+	}
+
+	imtauth::ContractMemberPage page;
+	if (!m_contractManagerCompPtr->ListContractMembers(listRequest, page)){
 		response.errorMessage = QStringLiteral("The users of the groups could not be read");
 
 		return response;
-	}
-
-	QHash<QByteArray, imtauth::IContractMemberAcceptanceSharedPtr> answers;
-	for (const imtauth::IContractMemberAcceptanceSharedPtr& acceptancePtr : acceptances){
-		if (acceptancePtr.IsValid()){
-			answers.insert(acceptancePtr->GetUserId(), acceptancePtr);
-		}
 	}
 
 	QHash<QByteArray, QString> groupNames;
@@ -1054,53 +1088,31 @@ sdlauth::CGetContractMembersPayload CContractControllerComp::OnGetContractMember
 		}
 	}
 
-	const bool hasState = bool(input.state);
-	const int offset = qMax(0, input.offset.value_or(0));
-	const int count = input.count.value_or(0) > 0 ? *input.count : int(members.size());
-	int acceptedCount = 0;
-	int unansweredCount = 0;
-	int matchedCount = 0;
 	response.members.Emplace();
-	for (const imtauth::ContractMember& member : std::as_const(members)){
-		const imtauth::IContractMemberAcceptanceSharedPtr acceptancePtr = answers.value(member.userId);
-		const imtauth::ContractMemberAnswer answer = !acceptancePtr.IsValid()
-					? imtauth::CMA_PENDING
-					: (acceptancePtr->IsAccepted() ? imtauth::CMA_ACCEPTED : imtauth::CMA_DECLINED);
-		acceptedCount += answer == imtauth::CMA_ACCEPTED ? 1 : 0;
-		unansweredCount += answer == imtauth::CMA_PENDING ? 1 : 0;
-		const sdlauth::ContractMemberState state = ToMemberState(answer);
-		if (hasState && state != *input.state){
-			continue;
-		}
-
-		const int index = matchedCount++;
-		if (index < offset || index - offset >= count){
-			continue;
-		}
-
+	for (const imtauth::ContractMemberRow& row : std::as_const(page.rows)){
 		sdlauth::CContractMember memberData;
-		memberData.userId = member.userId;
-		memberData.userName = member.userName;
-		memberData.groupIds = imtsdl::ToElementList(member.groupIds);
+		memberData.userId = row.member.userId;
+		memberData.userName = row.member.userName;
+		memberData.groupIds = imtsdl::ToElementList(row.member.groupIds);
 		QList<QString> memberGroupNames;
-		for (const QByteArray& groupId : member.groupIds){
+		for (const QByteArray& groupId : row.member.groupIds){
 			memberGroupNames.append(groupNames.value(groupId));
 		}
 
 		memberData.groupNames = imtsdl::ToElementList(memberGroupNames);
-		memberData.state = state;
-		if (acceptancePtr.IsValid()){
-			memberData.answeredAt = imtsdl::ToSdlTime(acceptancePtr->GetAnsweredAt());
-			memberData.comment = acceptancePtr->GetComment();
+		memberData.state = ToMemberState(imtauth::ContractMemberAnswer(row.answer));
+		if (row.answer != imtauth::CMA_PENDING){
+			memberData.answeredAt = imtsdl::ToSdlTime(row.answeredAt);
+			memberData.comment = row.comment;
 		}
 
 		response.members->push_back(memberData);
 	}
 
-	response.totalCount = matchedCount;
-	response.memberCount = int(members.size());
-	response.acceptedCount = acceptedCount;
-	response.unansweredCount = unansweredCount;
+	response.totalCount = page.totalCount;
+	response.memberCount = page.memberCount;
+	response.acceptedCount = page.acceptedCount;
+	response.unansweredCount = page.memberCount - page.acceptedCount - page.declinedCount;
 
 	return response;
 }
@@ -2734,7 +2746,8 @@ bool CContractControllerComp::CollectAllocationTargets(
 	rows.clear();
 
 	bool isRead = false;
-	const imtauth::ContractInfoList contracts = m_contractManagerCompPtr->GetContractsOfParty(actor.tenantId, actor.productId, &isRead);
+	// Only a contract that did not end can give permissions: the ended ones of the years before are not read
+	const imtauth::ContractInfoList contracts = m_contractManagerCompPtr->GetUnendedContractsOfParty(actor.tenantId, actor.productId, &isRead);
 	if (!isRead){
 		errorMessage = QStringLiteral("The contracts of the organization could not be read");
 

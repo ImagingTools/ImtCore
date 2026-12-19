@@ -90,7 +90,9 @@ QtObject {
 		callback(null, qsTr("Could not load the groups"))
 	}
 	function fetchContract(tenantId, contractId, callback) { callback(null, qsTr("Could not load contract")) }
-	function fetchEvents(tenantId, contractId, callback) { callback(null, qsTr("Could not load contract journal")) }
+	// A page of the journal of a contract, the newest records first. The request has eventTypes (empty for all), offset and
+	// count; the callback gets {events, totalCount}, or null with the error text.
+	function fetchEvents(tenantId, contractId, request, callback) { callback(null, qsTr("Could not load contract journal")) }
 	// A page of the organizations that can be added to a contract: the active ones of the address book and the parties
 	// of the concluded contracts, searched by name, counted and cut by the server. The request has text,
 	// excludedTenantIds, offset and count (0 for the count only); the callback gets {candidates, totalCount}, a candidate

@@ -160,6 +160,18 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
+        <Element Id="ContractGroupMembers" PackageId="ImtAuthDbPck" ComponentId="ContractGroupMembers">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="DatabaseEngine" Type="Reference" ExportId="DatabaseEngine">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
         <Element Id="UserContractProvider" PackageId="ImtAuthDbPck" ComponentId="UserContractProvider">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
@@ -223,6 +235,7 @@
         <Interface InterfaceId="imtauth::ICounterpartyProvider" ComponentId="CounterpartyProvider"/>
         <Interface InterfaceId="imtauth::IContractGrantProvider" ComponentId="ContractGrantProvider"/>
         <Interface InterfaceId="imtauth::IContractAudience" ComponentId="ContractAudience"/>
+        <Interface InterfaceId="imtauth::IContractGroupMembers" ComponentId="ContractGroupMembers"/>
         <Interface InterfaceId="imtauth::IUserContractProvider" ComponentId="UserContractProvider"/>
         <Interface InterfaceId="imtauth::IUserTenantConnections" ComponentId="UserTenantConnections"/>
         <Interface InterfaceId="imtauth::IUserContractProposals" ComponentId="UserContractProposals"/>

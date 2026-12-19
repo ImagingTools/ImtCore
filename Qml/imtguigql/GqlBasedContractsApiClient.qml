@@ -99,10 +99,18 @@ ContractsApiClient {
 			root.__send(sender, root.__contractIdInputComp, {"tenantId": tenantId, "contractId": contractId})
 	}
 
-	function fetchEvents(tenantId, contractId, callback) {
-		var sender = root.__createReadRequest(ImtauthContractsSdlCommandIds.s_getContractEvents, callback, qsTr("Could not load contract journal"))
-		if (sender)
-			root.__send(sender, root.__contractIdInputComp, {"tenantId": tenantId, "contractId": contractId})
+	function fetchEvents(tenantId, contractId, request, callback) {
+		var params = Gql.GqlObject("input")
+		params.InsertField("tenantId", tenantId)
+		params.InsertField("contractId", contractId)
+		var eventTypes = request.eventTypes || []
+		if (eventTypes.length > 0)
+			params.InsertField("eventTypes", eventTypes)
+		params.InsertField("offset", request.offset || 0)
+		params.InsertField("count", request.count || 50)
+		root.__sendParams(ImtauthContractsSdlCommandIds.s_getContractEvents, 0, params, function(data, errorText) {
+			callback(data ? {"events": data.events || [], "totalCount": data.totalCount || 0} : null, errorText)
+		}, qsTr("Could not load contract journal"))
 	}
 
 	function fetchPartyCandidatePage(tenantId, request, callback) {

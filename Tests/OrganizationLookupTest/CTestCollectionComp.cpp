@@ -59,6 +59,13 @@ void CTestCollectionComp::ResetLoadCount()
 {
 	m_loadCount = 0;
 	m_unfilteredSelectionCount = 0;
+	m_selectionCount = 0;
+}
+
+
+int CTestCollectionComp::GetSelectionCount() const
+{
+	return m_selectionCount;
 }
 
 
@@ -179,6 +186,7 @@ imtbase::ICollectionInfo::Ids CTestCollectionComp::GetElementIds(
 			ilog::IMessageConsumer* logPtr) const
 {
 	const Ids allIds = imtbase::CObjectCollectionBase::GetElementIds(0, -1, nullptr, logPtr);
+	++m_selectionCount;
 
 	iprm::TParamsPtr<imtbase::IComplexCollectionFilter> complexFilterPtr(selectionParamsPtr, "ComplexFilter", false);
 	iprm::TParamsPtr<iprm::IIdParam> parentTenantIdParamPtr(selectionParamsPtr, "ParentTenantId", false);
@@ -424,6 +432,11 @@ bool CTestCollectionComp::GetFieldValue(const istd::IChangeable& object, const Q
 	else if (const imtauth::IContractTypeInfo* contractTypePtr = dynamic_cast<const imtauth::IContractTypeInfo*>(&object)){
 		isKnown = fieldId == "OwnerTenantId";
 		rawValue = contractTypePtr->GetOwnerTenantId();
+	}
+	// The columns of the journal as CContractEventDbDelegateComp writes them
+	else if (const imtauth::IContractEventInfo* eventPtr = dynamic_cast<const imtauth::IContractEventInfo*>(&object)){
+		isKnown = fieldId == "ContractId" || fieldId == "TenantId";
+		rawValue = fieldId == "ContractId" ? eventPtr->GetContractId() : eventPtr->GetTenantId();
 	}
 	else if (const imtauth::IContractMemberAcceptance* acceptancePtr = dynamic_cast<const imtauth::IContractMemberAcceptance*>(&object)){
 		isKnown = fieldId == "ContractId" || fieldId == "UserId";

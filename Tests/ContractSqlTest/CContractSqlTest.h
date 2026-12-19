@@ -67,6 +67,14 @@ private slots:
 	void testUserConnections_ConnectionsOfBothSides();
 	void testContractAudience_ConnectedUsersMayBeAdded();
 	void testContractProposals_StoredListedAndClosed();
+	void testGroupMembers_PagesCountsAndAnswers();
+	void testGroupMembers_QueriesDoNotGrowWithTheUsers();
+	void testJournal_PagesPrivacyKindsAndAnOlderDatabase();
+	void testContracts_ReadByTheirIdsInPortions();
+	void testCommonContract_SelectedByBothPartiesAndTheState();
+	void testEndingContracts_PortionsAfterACursor();
+	void testDates_EmptyReadAsBeforeAndValuesUnchanged();
+	void testBenchmark_LargeData();
 };
 
 

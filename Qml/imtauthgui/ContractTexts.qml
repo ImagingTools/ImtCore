@@ -158,6 +158,34 @@ QtObject {
 		return eventType || ""
 	}
 
+	// The kinds of the records the journal of a contract can be narrowed to
+	function journalFilterItems() {
+		return [{"id": "All", "name": qsTr("All entries")},
+				{"id": "Terms", "name": qsTr("Terms and signing")},
+				{"id": "Permissions", "name": qsTr("Permissions")},
+				{"id": "Documents", "name": qsTr("Shared documents")},
+				{"id": "Users", "name": qsTr("Answers of the users")},
+				{"id": "Internal", "name": qsTr("Internal entries")}]
+	}
+
+	// The event types of a kind of journalFilterItems(); empty for all
+	function journalFilterTypes(filterId) {
+		if (filterId === "Terms")
+			return ["Created", "Updated", "PartyAdded", "Submitted", "Cancelled", "ChangesRequested", "Approved", "Signed", "Declined",
+					"Concluded", "AttachmentAdded", "AttachmentReplaced", "NoticeGiven", "NoticeRevoked", "Withdrawn", "NonRenewalNotice",
+					"Superseded"]
+		if (filterId === "Permissions")
+			return ["PermissionsGiven", "PermissionsWithdrawn", "AllocationGroupsChanged", "PermissionsChanged"]
+		if (filterId === "Documents")
+			return ["DocumentDistributionChanged", "DocumentsShared", "DocumentSharesChanged", "DocumentSharesRevoked",
+					"DocumentSharesDeclined", "DocumentSharesAccepted"]
+		if (filterId === "Users")
+			return ["TermsAccepted", "TermsDeclined", "AudienceAdded", "AudienceRemoved"]
+		if (filterId === "Internal")
+			return ["PrivateInfoChanged", "ReminderSent"]
+		return []
+	}
+
 	// --- The list of the users of a contract with people ---
 
 	// How a user came into the list

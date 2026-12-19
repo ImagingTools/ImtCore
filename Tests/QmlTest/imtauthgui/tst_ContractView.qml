@@ -21,6 +21,11 @@ TestCase {
 		ContractMembersPage {}
 	}
 
+	Component {
+		id: journalPageComp
+		ContractJournalPage {}
+	}
+
 	// Records what the card sends; the answers are given by the test
 	Component {
 		id: contractsClientComp
@@ -28,7 +33,6 @@ TestCase {
 		QtObject {
 			property var contract: null
 			property var privateInfo: null
-			property var events: []
 			property var candidateRequests: []
 			property var partyRoles: [{"roleId": "supplier", "name": "Supplier", "isPartyRole": true, "isLinkRole": true},
 				{"roleId": "customer", "name": "Customer", "isPartyRole": true, "isLinkRole": true}]
@@ -45,6 +49,7 @@ TestCase {
 			property var memberRequests: []
 			property var contractReply: null
 			property var eventReply: null
+			property var eventRequests: []
 			property var attachmentRequests: []
 			property var pageReplies: []
 
@@ -64,7 +69,11 @@ TestCase {
 				candidateRequests.push({"tenant": tenantId, "request": request, "respond": callback})
 			}
 			function fetchContract(tenantId, contractId, callback){ contractReply = callback; contractReads++ }
-			function fetchEvents(tenantId, contractId, callback){ eventReply = callback; eventReads++ }
+			function fetchEvents(tenantId, contractId, request, callback){
+				eventReply = callback
+				eventReads++
+				eventRequests.push({"query": [tenantId, contractId, request.offset, request.count], "eventTypes": request.eventTypes, "callback": callback})
+			}
 			function fetchAttachment(tenantId, contractId, attachmentId, callback){
 				attachmentRequests.push({"query": [tenantId, contractId, attachmentId], "callback": callback})
 			}
@@ -413,6 +422,66 @@ TestCase {
 		verify(page.__canRemind)
 	}
 
+	// The journal is read a page at a time, the newest first: a filter asks the server for its kinds from the first page
+	function test_contractJournalReadsPagesAndFilters(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let editor = {"contractsApiClient": client, "tenantId": "t1", "contract": {"id": "c1"}, "isMemberView": false}
+		let page = createTemporaryObject(journalPageComp, testCase.parent, {"editor": editor})
+		verify(page)
+		page.updateGui()
+		wait(0)
+		compare(client.eventRequests.length, 1)
+		compare(client.eventRequests[0].query, ["t1", "c1", 0, 50])
+		compare(client.eventRequests[0].eventTypes.length, 0, "Every kind without a filter")
+		client.eventRequests[0].callback({"events": [{"id": "e2", "eventType": "Signed", "tenantName": "Org", "isPrivate": true},
+			{"id": "e1", "eventType": "Created"}], "totalCount": 120}, "")
+		compare(page.eventRows.length, 2)
+		compare(page.eventRows[0].id, "e2", "The order of the server is kept: the newest first")
+		compare(page.eventRows[0].organization, "Org")
+		verify(page.eventRows[0].event.indexOf("internal") >= 0)
+
+		let older = findChild(page, "ContractJournalNext")
+		verify(older && older.enabled)
+		older.clicked()
+		compare(client.eventRequests.length, 2)
+		compare(client.eventRequests[1].query, ["t1", "c1", 50, 50])
+		client.eventRequests[1].callback({"events": [{"id": "e0", "eventType": "Updated"}], "totalCount": 120}, "")
+		compare(page.eventRows[0].id, "e0")
+
+		page.filterId = "Users"
+		wait(0)
+		compare(client.eventRequests.length, 3)
+		compare(client.eventRequests[2].query, ["t1", "c1", 0, 50], "A new filter starts at the newest page")
+		compare(client.eventRequests[2].eventTypes, ["TermsAccepted", "TermsDeclined", "AudienceAdded", "AudienceRemoved"])
+		client.eventRequests[2].callback({"events": [], "totalCount": 0}, "")
+		compare(page.eventRows.length, 0)
+		verify(!findChild(page, "ContractJournalNext").visible)
+	}
+
+	function test_contractJournalIgnoresLateReadsAndMembers(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let page = createTemporaryObject(journalPageComp, testCase.parent,
+			{"editor": {"contractsApiClient": client, "tenantId": "tA", "contract": {"id": "cA"}, "isMemberView": false}})
+		verify(page)
+		page.updateGui()
+		wait(0)
+		compare(client.eventRequests.length, 1)
+		let old = client.eventRequests[0].callback
+		page.editor = {"contractsApiClient": client, "tenantId": "tB", "contract": {"id": "cB"}, "isMemberView": false}
+		wait(0)
+		compare(client.eventRequests.length, 2)
+		old({"events": [{"id": "old"}], "totalCount": 1}, "")
+		compare(page.eventRows.length, 0, "The journal of the former contract is not shown")
+		client.eventRequests[1].callback({"events": [{"id": "new"}], "totalCount": 1}, "")
+		compare(page.eventRows[0].id, "new")
+
+		page.editor = {"contractsApiClient": client, "tenantId": "tB", "contract": {"id": "cB"}, "isMemberView": true}
+		page.updateGui()
+		wait(0)
+		compare(client.eventRequests.length, 2, "A member does not read the journal of the organization")
+		compare(page.eventRows.length, 0)
+	}
+
 	function test_contractMemberReadsIgnoreOldContractAndOrganization(){
 		let client = createTemporaryObject(contractsClientComp, testCase)
 		function editor(tenant, contract){
@@ -448,9 +517,7 @@ TestCase {
 		let contract = {"id": "c1", "name": "Rules", "initiatorTenantId": "me", "state": "Active",
 			"isInternal": true, "parties": [{"tenantId": "me"}, {"tenantId": "g1", "kind": "Group"}]}
 		let adminReply = client.contractReply
-		let adminJournal = client.eventReply
 		adminReply({"contract": contract, "privateInfo": {"notes": "management only"}}, "")
-		adminJournal({"events": [{"eventType": "Signed"}]}, "")
 		let pages = findChild(view, "contractPages")
 		verify(pages !== null)
 		verify(pages.getIndexById("Members") >= 0)
@@ -467,12 +534,9 @@ TestCase {
 		for (let pageId of ["Members", "SharedDocuments", "Responsible", "Journal", "Links", "References"])
 			compare(pages.getIndexById(pageId), -1)
 		compare(view.privateInfo, null)
-		compare(view.events.length, 0)
 		adminReply({"contract": contract, "privateInfo": {"notes": "late"}}, "")
-		adminJournal({"events": [{"eventType": "Signed"}]}, "")
 		compare(view.contract, null)
 		compare(view.privateInfo, null)
-		compare(view.events.length, 0)
 
 		tryCompare(client, "contractReads", 2)
 		contract.isReadOnly = true
@@ -481,7 +545,7 @@ TestCase {
 		compare(view.memberState, "Pending")
 		verify(pages.getIndexById("Permissions") >= 0)
 		verify(pages.getIndexById("Documents") >= 0)
-		compare(client.eventReads, 1)
+		compare(client.eventReads, 0, "The journal is read by its page when it is shown")
 	}
 
 	function test_contractNotificationRoutesAndUnsavedDocuments(){
@@ -705,7 +769,7 @@ TestCase {
 		client.contractNotified("c1", "me", "u2", "Ann")
 		client.contractNotified("c1", "me", "u2", "Ann")
 		tryCompare(client, "contractReads", 2)
-		compare(client.eventReads, 2)
+		compare(client.eventReads, 0, "The journal is read by its page when it is shown")
 		let approved = testCase.editableContract(3)
 		approved.parties[1].state = "Approved"
 		client.contract = approved
@@ -717,6 +781,24 @@ TestCase {
 		verify(view.canSave)
 	}
 
+	// The journal page reads its first page when it is shown and the current page again after a change of the contract
+	function test_theJournalPageReadsWhenShownAndAfterAChange(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let view = testCase.loadEditable(client, 3)
+		compare(client.eventReads, 0)
+		let pages = findChild(view, "contractPages")
+		pages.activatePage(pages.getIndexById("Journal"))
+		tryCompare(client, "eventReads", 1)
+		compare(client.eventRequests[0].query, ["me", "c1", 0, 50])
+		client.eventRequests[0].callback({"events": [{"id": "e1", "eventType": "Created"}], "totalCount": 1}, "")
+
+		client.contractNotified("c1", "me", "u2", "Ann")
+		tryCompare(client, "contractReads", 2)
+		client.contract = testCase.editableContract(4)
+		client.deliverContract()
+		tryCompare(client, "eventReads", 2)
+	}
+
 	function test_otherOrganizationsDoNotReloadTheCard(){
 		let client = createTemporaryObject(contractsClientComp, testCase)
 		testCase.loadEditable(client, 3)
@@ -724,7 +806,7 @@ TestCase {
 		client.contractNotified("c1", "other", "u2", "Ann")
 		wait(100)
 		compare(client.contractReads, 1)
-		compare(client.eventReads, 1)
+		compare(client.eventReads, 0)
 	}
 
 	function test_assigningResponsibilitySendsOnlyTheUser(){

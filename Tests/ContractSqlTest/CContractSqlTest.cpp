@@ -7,6 +7,7 @@
 #include <memory>
 
 // Qt includes
+#include <QtCore/QElapsedTimer>
 #include <QtCore/QFile>
 #include <QtCore/QTimeZone>
 #include <QtCore/QUuid>
@@ -17,13 +18,19 @@
 // ACF includes
 #include <icomp/TSimComponentWrap.h>
 #include <icomp/TSimComponentsFactory.h>
+#include <iser/CJsonMemReadArchive.h>
+#include <iser/CJsonMemWriteArchive.h>
+#include <iser/CPrimitiveTypesSerializer.h>
 #include <iprm/CParamsSet.h>
 #include <iprm/CTextParam.h>
 #include <itest/CStandardTestExecutor.h>
 
 // ImtCore includes
 #include <imtauth/CContractInfo.h>
+#include <imtauth/CContractEventInfo.h>
+#include <imtauth/CContractEventInfoComp.h>
 #include <imtauth/CContractInfoComp.h>
+#include <imtauth/CollectionSelection.h>
 #include <imtauth/ContractState.h>
 #include <imtauth/ITenantConnectionInfo.h>
 #include <imtauth/ITenantConnectionRequestInfo.h>
@@ -31,7 +38,10 @@
 #include <imtauth/UserIdentifiers.h>
 #include <imtauthdb/CAddressBookProviderComp.h>
 #include <imtauthdb/CContractAudienceComp.h>
+#include <imtauthdb/CContractGroupMembersComp.h>
 #include <imtauthdb/CContractDbDelegateComp.h>
+#include <imtauthdb/CContractEventDbDelegateComp.h>
+#include <imtauthdb/CContractJournalComp.h>
 #include <imtauthdb/CContractPartyCandidateProviderComp.h>
 #include <imtauthdb/CCounterpartyProviderComp.h>
 #include <imtauthdb/CUserContractProviderComp.h>
@@ -147,6 +157,8 @@ public:
 
 	virtual QSqlQuery ExecSqlQuery(const QByteArray& queryString, const QVariantMap& bindValues, QSqlError* sqlError = nullptr, bool isForwardOnly = false) const override
 	{
+		++m_queryCount;
+
 		QSqlQuery query(QSqlDatabase::database(m_connectionName));
 		query.setForwardOnly(isForwardOnly);
 		if (bindValues.isEmpty()){
@@ -180,9 +192,23 @@ public:
 		return ExecSqlQuery(file.readAll(), bindValues, sqlError, isForwardOnly);
 	}
 
+	/**
+		The queries run since the last reset: a reading of the database must not make more of them with more rows.
+	*/
+	int GetQueryCount() const
+	{
+		return m_queryCount;
+	}
+
+	void ResetQueryCount()
+	{
+		m_queryCount = 0;
+	}
+
 private:
 	QByteArray m_driverId;
 	QString m_connectionName;
+	mutable int m_queryCount = 0;
 };
 
 
@@ -445,6 +471,25 @@ public:
 		m_sortFilter.SetFields({
 					imtbase::IComplexCollectionFilter::FieldInfo(QByteArrayLiteral("UpdatedAt"), descending),
 					imtbase::IComplexCollectionFilter::FieldInfo(QByteArrayLiteral("Id"), ascending)});
+		m_paramsSet.SetEditableParameter("ComplexFilter", &m_sortFilter);
+
+		return *this;
+	}
+
+	// By the ID, after the cursor, as CContractManagerComp reads a portion
+	CFilter& After(const QByteArray& cursor)
+	{
+		imtbase::IComplexCollectionFilter::FieldMetaInfo ascending;
+		ascending.flags = imtbase::IComplexCollectionFilter::SO_SORT;
+		ascending.sortingOrder = imtbase::IComplexCollectionFilter::SO_ASC;
+		m_sortFilter.SetFields({imtbase::IComplexCollectionFilter::FieldInfo(QByteArrayLiteral("Id"), ascending)});
+		if (!cursor.isEmpty()){
+			imtbase::IComplexCollectionFilter::FilterExpression after;
+			after.fieldFilters << imtbase::IComplexCollectionFilter::FieldFilter(
+						QByteArrayLiteral("Id"), QString::fromUtf8(cursor), imtbase::IComplexCollectionFilter::FO_GREATER);
+			m_sortFilter.SetFilterExpression(after);
+		}
+
 		m_paramsSet.SetEditableParameter("ComplexFilter", &m_sortFilter);
 
 		return *this;
@@ -3568,6 +3613,855 @@ void CContractSqlTest::testContractProposals_StoredListedAndClosed()
 				QStringLiteral("Rent:Beta:withdrawn"),
 				QStringLiteral("2")}));
 }
+
+namespace
+{
+
+
+typedef icomp::TSimSharedComponentPtr<imtauthdb::CContractGroupMembersComp> GroupMembersPtr;
+
+
+/**
+	The groups of the users of SeedAudience in the documents of their users. G2 is below G1, G3 apart:
+	Olga (1) is in G1, Anna_100% (2) in G2, Boris (3) in G3 and his older version in G1, the nameless 4 in G1 and G3;
+	of the users in G1 Zoe (8) is disabled, Dmitri (6) left Alpha, Eva (7) is a member of Beta and Kira (13) of no organization.
+*/
+bool SeedGroupMembers(GroupMembersPtr& members)
+{
+	MemberProviderPtr provider;
+	AudiencePtr audience;
+	if (!SeedAudience(provider, audience)){
+		return false;
+	}
+
+	const bool isPostgres = s_enginePtr->GetDatabaseDriverId() == QByteArrayLiteral("QPSQL");
+	auto setGroups = [](int userNumber, const QString& groups){
+		return Exec(QStringLiteral(R"(UPDATE "Users" SET "Document" = '{"Groups":[%1]}' WHERE "DocumentId" = '%2' AND "State" <> 'InActive')")
+					.arg(groups, QString::fromUtf8(UserId(userNumber))));
+	};
+
+	const bool isSeeded = Exec(QStringLiteral(R"(ALTER TABLE "Users" ADD COLUMN "Document" %1)").arg(isPostgres ? QStringLiteral("JSONB") : QStringLiteral("TEXT")))
+				&& Exec(QStringLiteral(R"(UPDATE "Users" SET "Document" = '{"Groups":[]}')"))
+				&& setGroups(1, QStringLiteral(R"("G1")"))
+				&& setGroups(2, QStringLiteral(R"("G2")"))
+				&& setGroups(3, QStringLiteral(R"("G3")"))
+				&& Exec(QStringLiteral(R"(UPDATE "Users" SET "Document" = '{"Groups":["G1"]}' WHERE "Id" = '3-old')"))
+				&& setGroups(4, QStringLiteral(R"("G1","G3")"))
+				&& setGroups(6, QStringLiteral(R"("G1")"))
+				&& setGroups(7, QStringLiteral(R"("G1")"))
+				&& setGroups(8, QStringLiteral(R"("G1")"))
+				&& setGroups(13, QStringLiteral(R"("G1")"));
+	if (!isSeeded){
+		return false;
+	}
+
+	members->SetRef("DatabaseEngine", s_fixturePtr->engine);
+	members->InitComponent();
+
+	return true;
+}
+
+
+imtauth::ContractGroupMemberScope GroupScope(const QByteArray& contractId, const QByteArrayList& groupIds = {"G1", "G2"})
+{
+	imtauth::ContractGroupMemberScope retVal;
+	retVal.contractId = contractId;
+	retVal.tenantId = TenantId(1);
+	retVal.groupIds = groupIds;
+
+	return retVal;
+}
+
+
+QString GroupMemberName(const imtauth::ContractGroupMemberEntry& entry)
+{
+	return entry.userId == UserId(4) ? QStringLiteral("4") : entry.userName;
+}
+
+
+QStringList GroupMembers(GroupMembersPtr& members, const imtauth::ContractGroupMemberListRequest& request)
+{
+	imtauth::ContractGroupMemberPage page;
+	if (!members->ListMembers(request, page)){
+		return {QStringLiteral("error")};
+	}
+
+	static const QStringList answers = {QStringLiteral("pending"), QStringLiteral("accepted"), QStringLiteral("declined")};
+	QStringList retVal;
+	for (const imtauth::ContractGroupMemberEntry& entry : std::as_const(page.entries)){
+		QString row = GroupMemberName(entry) + QLatin1Char(':') + answers.value(int(entry.answer));
+		if (!entry.comment.isEmpty()){
+			row += QLatin1Char(':') + entry.comment;
+		}
+
+		retVal << row;
+	}
+
+	retVal << QStringLiteral("%1/%2 accepted=%3 declined=%4").arg(page.totalCount).arg(page.memberCount).arg(page.acceptedCount).arg(page.declinedCount);
+
+	return retVal;
+}
+
+
+imtauth::ContractGroupMemberListRequest GroupMemberRequest(const QByteArray& contractId, const QString& text = QString(), int answer = -1, int offset = 0, int count = 50)
+{
+	imtauth::ContractGroupMemberListRequest retVal;
+	retVal.scope = GroupScope(contractId);
+	retVal.text = text;
+	retVal.answer = answer;
+	retVal.offset = offset;
+	retVal.count = count;
+
+	return retVal;
+}
+
+
+} // anonymous namespace
+
+
+void CContractSqlTest::testGroupMembers_PagesCountsAndAnswers()
+{
+	GroupMembersPtr members;
+	QVERIFY(SeedGroupMembers(members));
+	QVERIFY(Answer("k1", 1, true));
+	QVERIFY(Answer("k1", 2, false, QStringLiteral("Not my contract")));
+	QVERIFY(Answer("k2", 4, true));
+
+	// The active members of Alpha in the groups, by name: the nameless one by its ID, which sorts first
+	QCOMPARE(GroupMembers(members, GroupMemberRequest("k1")), QStringList({
+				QStringLiteral("4:pending"),
+				QStringLiteral("Anna_100%:declined:Not my contract"),
+				QStringLiteral("Olga:accepted"),
+				QStringLiteral("3/3 accepted=1 declined=1")}));
+	QCOMPARE(GroupMembers(members, GroupMemberRequest("k1", QString(), -1, 1, 1)), QStringList({
+				QStringLiteral("Anna_100%:declined:Not my contract"),
+				QStringLiteral("3/3 accepted=1 declined=1")}));
+	QCOMPARE(GroupMembers(members, GroupMemberRequest("k1", QString(), -1, 3, 10)), QStringList({QStringLiteral("3/3 accepted=1 declined=1")}));
+	QCOMPARE(GroupMembers(members, GroupMemberRequest("k1", QString(), -1, 0, 0)), QStringList({QStringLiteral("3/3 accepted=1 declined=1")}));
+
+	// The name ignores the case and the wildcards; the answer selects
+	QCOMPARE(GroupMembers(members, GroupMemberRequest("k1", QStringLiteral("OL"))), QStringList({QStringLiteral("Olga:accepted"), QStringLiteral("1/3 accepted=1 declined=1")}));
+	QCOMPARE(GroupMembers(members, GroupMemberRequest("k1", QStringLiteral("%"))), QStringList({
+				QStringLiteral("Anna_100%:declined:Not my contract"),
+				QStringLiteral("1/3 accepted=1 declined=1")}));
+	QCOMPARE(GroupMembers(members, GroupMemberRequest("k1", QStringLiteral("x' OR '1' = '1"))), QStringList({QStringLiteral("0/3 accepted=1 declined=1")}));
+	QCOMPARE(GroupMembers(members, GroupMemberRequest("k1", QString(), int(imtauth::ContractGroupMemberEntry::A_PENDING))), QStringList({
+				QStringLiteral("4:pending"),
+				QStringLiteral("1/3 accepted=1 declined=1")}));
+	QCOMPARE(GroupMembers(members, GroupMemberRequest("k1", QString(), int(imtauth::ContractGroupMemberEntry::A_DECLINED) + 1)), QStringList({QStringLiteral("0/3 accepted=1 declined=1")}));
+
+	// The answers of another contract are not these
+	QCOMPARE(GroupMembers(members, GroupMemberRequest("k2")).constLast(), QStringLiteral("3/3 accepted=1 declined=0"));
+
+	// Every user with the groups it is put in
+	imtauth::ContractGroupMemberEntries entries;
+	QVERIFY(members->GetMembers(GroupScope("k1"), entries));
+	QCOMPARE(entries.size(), 3);
+	QCOMPARE(entries[0].groupIds, QByteArrayList({"G1", "G3"}));
+	QCOMPARE(entries[1].groupIds, QByteArrayList({"G2"}));
+	QCOMPARE(entries[1].answer, imtauth::ContractGroupMemberEntry::A_DECLINED);
+	QVERIFY(members->GetMembers(GroupScope("k1", {"G3"}), entries));
+	QCOMPARE(entries.size(), 2);
+	QCOMPARE(GroupMemberName(entries[0]), QStringLiteral("4"));
+	QCOMPARE(GroupMemberName(entries[1]), QStringLiteral("Boris"));
+	QVERIFY(members->GetMembers(GroupScope("k1", {}), entries));
+	QVERIFY(entries.isEmpty());
+
+	// Only the users asked about; an ID is a literal, not a part of the query
+	QByteArrayList memberIds;
+	QVERIFY(members->FilterMembers(GroupScope("k1"), {UserId(1), UserId(3), UserId(6), UserId(7), UserId(8), UserId(13), UserId(1), "x' OR '1' = '1"}, memberIds));
+	QCOMPARE(UserNumbers(memberIds), QStringList({QStringLiteral("1")}));
+	QVERIFY(members->FilterMembers(GroupScope("k1"), {}, memberIds));
+	QVERIFY(memberIds.isEmpty());
+
+	// The ones who did not answer, a portion at a time by the ID
+	QByteArrayList userIds;
+	QVERIFY(members->GetUnansweredMemberIds(GroupScope("k2"), QByteArray(), 1, userIds));
+	QCOMPARE(UserNumbers(userIds), QStringList({QStringLiteral("1")}));
+	QVERIFY(members->GetUnansweredMemberIds(GroupScope("k2"), userIds.constLast(), 1, userIds));
+	QCOMPARE(UserNumbers(userIds), QStringList({QStringLiteral("2")}));
+	QVERIFY(members->GetUnansweredMemberIds(GroupScope("k2"), userIds.constLast(), 1, userIds));
+	QVERIFY(userIds.isEmpty());
+	QVERIFY(members->GetUnansweredMemberIds(GroupScope("k1"), QByteArray(), 10, userIds));
+	QCOMPARE(UserNumbers(userIds), QStringList({QStringLiteral("4")}));
+
+	// A user who leaves the organization is no longer a user of its groups
+	QVERIFY(Exec(QStringLiteral(R"(UPDATE "TenantMemberships" SET "IsActive" = FALSE WHERE "UserId" = '%1')").arg(QString::fromUtf8(UserId(1)))));
+	QCOMPARE(GroupMembers(members, GroupMemberRequest("k1")).constLast(), QStringLiteral("2/2 accepted=0 declined=1"));
+}
+
+
+void CContractSqlTest::testGroupMembers_QueriesDoNotGrowWithTheUsers()
+{
+	GroupMembersPtr members;
+	QVERIFY(SeedGroupMembers(members));
+
+	// Many users in the groups, half of them answered
+	auto addUsers = [](int first, int count){
+		QStringList users;
+		QStringList memberships;
+		QStringList answers;
+		for (int number = first; number < first + count; ++number){
+			const QString userId = QString::fromUtf8(UserId(number));
+			users << QStringLiteral(R"(('%1-Active', '%2', 'User %1', 'Active', '{"Groups":["G2"]}'))").arg(number).arg(userId);
+			memberships << QStringLiteral(R"(('%1', '%2', TRUE, ''))").arg(userId, QString::fromUtf8(TenantId(1)));
+			if (number % 2 == 0){
+				answers << QStringLiteral(R"(('k1.%1', 'k1', '%1', 1, '2026-01-05T10:00:00', NULL))").arg(userId);
+			}
+		}
+
+		return Exec(QStringLiteral(R"(INSERT INTO "Users" ("Id", "DocumentId", "Name", "State", "Document") VALUES )") + users.join(QStringLiteral(", ")))
+					&& Exec(QStringLiteral(R"(INSERT INTO "TenantMemberships" ("UserId", "TenantId", "IsActive", "OrgPermissions") VALUES )") + memberships.join(QStringLiteral(", ")))
+					&& Exec(QStringLiteral(R"(INSERT INTO "ContractMemberAcceptances" ("Id", "ContractId", "UserId", "IsAccepted", "AnsweredAt", "Data") VALUES )") + answers.join(QStringLiteral(", ")));
+	};
+
+	auto queriesOfAPage = [&members](int& memberCount){
+		imtauth::ContractGroupMemberPage page;
+		s_enginePtr->ResetQueryCount();
+		const bool isRead = members->ListMembers(GroupMemberRequest("k1"), page);
+		memberCount = page.memberCount;
+
+		return isRead && page.entries.size() == 50 ? s_enginePtr->GetQueryCount() : -1;
+	};
+
+	QVERIFY(addUsers(100, 200));
+	int memberCount = 0;
+	const int fewQueries = queriesOfAPage(memberCount);
+	QCOMPARE(memberCount, 203);
+	QVERIFY(fewQueries > 0);
+
+	QVERIFY(addUsers(300, 2000));
+	QCOMPARE(queriesOfAPage(memberCount), fewQueries);
+	QCOMPARE(memberCount, 2203);
+
+	// The users asked about are looked up a portion of hundreds at a time
+	QByteArrayList askedIds;
+	for (int number = 100; number < 1300; ++number){
+		askedIds << UserId(number);
+	}
+
+	QByteArrayList memberIds;
+	s_enginePtr->ResetQueryCount();
+	QVERIFY(members->FilterMembers(GroupScope("k1"), askedIds, memberIds));
+	QCOMPARE(memberIds.size(), 1200);
+	QCOMPARE(s_enginePtr->GetQueryCount(), 3);
+
+	// The ones who did not answer, a portion at a time
+	QByteArrayList userIds;
+	s_enginePtr->ResetQueryCount();
+	QVERIFY(members->GetUnansweredMemberIds(GroupScope("k1"), QByteArray(), 1000, userIds));
+	QCOMPARE(userIds.size(), 1000);
+	QCOMPARE(s_enginePtr->GetQueryCount(), 1);
+}
+
+
+namespace
+{
+
+typedef icomp::TSimSharedComponentPtr<imtauthdb::CContractEventDbDelegateComp> EventDelegatePtr;
+typedef icomp::TSimSharedComponentPtr<imtauthdb::CContractJournalComp> JournalPtr;
+
+
+// The delegate and the journal as the composition ContractEventSqlRepository configures them
+void ConfigureJournal(
+			EventDelegatePtr& delegate,
+			JournalPtr& journal,
+			icomp::TSimComponentsFactory<imtauth::CContractEventInfoComp>& eventFactory)
+{
+	delegate->SetRef("DatabaseEngine", s_fixturePtr->engine);
+	delegate->SetFactory("EventFactory", &eventFactory);
+	delegate->SetIdAttr("TableName", "TenantContractEvents");
+	delegate->SetIdAttr("ObjectIdColumn", "Id");
+	delegate->SetIdAttr("CreateTableScriptPath", "CreateContractEventsTable.sql");
+	delegate->SetBoolAttr("AutoCreateTable", true);
+	delegate->InitComponent();
+
+	journal->SetRef("DatabaseEngine", s_fixturePtr->engine);
+	journal->SetFactory("EventFactory", &eventFactory);
+	journal->SetIdAttr("TableName", "TenantContractEvents");
+	journal->InitComponent();
+}
+
+
+bool InsertEvent(
+			EventDelegatePtr& delegate,
+			const QByteArray& eventId,
+			const QByteArray& contractId,
+			imtauth::IContractEventInfo::EventType type,
+			const QByteArray& tenantId,
+			int minute,
+			bool isPrivate = false,
+			const QByteArray& peerTenantId = QByteArray(),
+			const QByteArray& subjectId = QByteArray())
+{
+	// As the manager stores them: with the identifier
+	imtauth::CIdentifiableContractEventInfo event;
+	event.SetEventId(eventId);
+	event.SetContractId(contractId);
+	event.SetEventType(type);
+	event.SetTenantId(tenantId);
+	event.SetTime(s_start.addSecs(60 * minute));
+	event.SetPrivate(isPrivate);
+	event.SetPeerTenantId(peerTenantId);
+	event.SetSubjectId(subjectId);
+
+	const imtdb::ISqlDatabaseObjectDelegate::NewObjectQuery query = delegate->CreateNewObjectQuery(
+				QByteArrayLiteral("ContractEvent"), eventId, QString(), QString(), &event, nullptr);
+
+	return !query.query.isEmpty() && Exec(QString::fromUtf8(query.query));
+}
+
+
+QStringList EventIds(const imtauth::ContractEventPage& page)
+{
+	QStringList retVal;
+	for (const imtauth::IContractEventInfoSharedPtr& eventPtr : page.events){
+		retVal << QString::fromUtf8(eventPtr->GetEventId());
+	}
+
+	return retVal;
+}
+
+
+} // namespace
+
+
+/**
+	A journal stored before the columns of the privacy gets them filled once; a page is cut in the database, the newest
+	first, with the private records of the reader and of the records about it only.
+*/
+void CContractSqlTest::testJournal_PagesPrivacyKindsAndAnOlderDatabase()
+{
+	using EventType = imtauth::IContractEventInfo;
+	icomp::TSimComponentsFactory<imtauth::CContractEventInfoComp> eventFactory;
+	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE IF EXISTS "TenantContractEvents")")));
+
+	{
+		EventDelegatePtr delegate;
+		JournalPtr journal;
+		ConfigureJournal(delegate, journal, eventFactory);
+
+		// 120 common records of c1 and the private ones, the newest
+		for (int index = 0; index < 120; ++index){
+			QVERIFY(InsertEvent(delegate, QByteArray("e") + QByteArray::number(index).rightJustified(3, '0'), "c1", EventType::ET_UPDATED, "A", index));
+		}
+
+		QVERIFY(InsertEvent(delegate, "pA", "c1", EventType::ET_PRIVATE_INFO_CHANGED, "A", 200, true));
+		QVERIFY(InsertEvent(delegate, "pBA", "c1", EventType::ET_DOCUMENTS_SHARED, "B", 201, true, "A"));
+		QVERIFY(InsertEvent(delegate, "pB", "c1", EventType::ET_REMINDER_SENT, "B", 202, true, QByteArray(), "k1"));
+		QVERIFY(InsertEvent(delegate, "other", "c2", EventType::ET_UPDATED, "A", 300));
+	}
+
+	// The table of the version before the columns
+	QVERIFY(Exec(QStringLiteral(
+				R"(CREATE TABLE "TenantContractEventsOld" AS SELECT "Id", "ContractId", "TenantId", "Type", "Time", "Data" FROM "TenantContractEvents")")));
+	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE "TenantContractEvents")")));
+	QVERIFY(Exec(QStringLiteral(R"(ALTER TABLE "TenantContractEventsOld" RENAME TO "TenantContractEvents")")));
+
+	// The records are filled a page at a time, one statement for each page
+	EventDelegatePtr delegate;
+	JournalPtr journal;
+	s_enginePtr->ResetQueryCount();
+	ConfigureJournal(delegate, journal, eventFactory);
+	QVERIFY2(s_enginePtr->GetQueryCount() < 20, qPrintable(QString::number(s_enginePtr->GetQueryCount())));
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "Id" FROM "TenantContractEvents" WHERE "IsPrivate" = 1)")), QStringList({"pA", "pB", "pBA"}));
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "Id" || ':' || "PeerTenantId" || ':' || "SubjectId" FROM "TenantContractEvents" WHERE "Id" LIKE 'p%')")),
+				QStringList({"pA::", "pB::k1", "pBA:A:"}));
+
+	// A record stored after the columns writes them
+	QVERIFY(InsertEvent(delegate, "pC", "c1", EventType::ET_PRIVATE_INFO_CHANGED, "C", 203, true));
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "Id" FROM "TenantContractEvents" WHERE "IsPrivate" = 1)")), QStringList({"pA", "pB", "pBA", "pC"}));
+
+	imtauth::ContractEventListRequest request;
+	request.contractId = "c1";
+	request.tenantId = "A";
+	imtauth::ContractEventPage page;
+	s_enginePtr->ResetQueryCount();
+	QVERIFY(journal->ListEvents(request, page));
+	QCOMPARE(s_enginePtr->GetQueryCount(), 2);
+	QCOMPARE(page.totalCount, 122);
+	QCOMPARE(page.events.size(), 50);
+	QCOMPARE(EventIds(page).mid(0, 3), QStringList({"pBA", "pA", "e119"}));
+
+	request.offset = 100;
+	QVERIFY(journal->ListEvents(request, page));
+	QCOMPARE(page.events.size(), 22);
+	QCOMPARE(EventIds(page).last(), QStringLiteral("e000"));
+
+	// The other parties see the common records and their own
+	request.offset = 0;
+	request.count = 3;
+	request.tenantId = "B";
+	QVERIFY(journal->ListEvents(request, page));
+	QCOMPARE(page.totalCount, 122);
+	QCOMPARE(EventIds(page), QStringList({"pB", "pBA", "e119"}));
+	request.tenantId = "D";
+	QVERIFY(journal->ListEvents(request, page));
+	QCOMPARE(page.totalCount, 120);
+
+	// A private record without an organization is not seen by a reader without one
+	QVERIFY(InsertEvent(delegate, "pNone", "c1", EventType::ET_PRIVATE_INFO_CHANGED, QByteArray(), 204, true));
+	request.tenantId.clear();
+	QVERIFY(journal->ListEvents(request, page));
+	QCOMPARE(page.totalCount, 120);
+	QVERIFY(Exec(QStringLiteral(R"(DELETE FROM "TenantContractEvents" WHERE "Id" = 'pNone')")));
+
+	// The kinds
+	request.tenantId = "A";
+	request.count = 50;
+	request.eventTypes = {int(EventType::ET_PRIVATE_INFO_CHANGED), int(EventType::ET_DOCUMENTS_SHARED)};
+	QVERIFY(journal->ListEvents(request, page));
+	QCOMPARE(EventIds(page), QStringList({"pBA", "pA"}));
+	request.offset = 5;
+	s_enginePtr->ResetQueryCount();
+	QVERIFY(journal->ListEvents(request, page));
+	QCOMPARE(page.totalCount, 2);
+	QVERIFY(page.events.isEmpty());
+	QCOMPARE(s_enginePtr->GetQueryCount(), 1);
+
+	// A record without the privacy is private: a database written by an older server after the columns were added
+	QVERIFY(Exec(QStringLiteral(R"(UPDATE "TenantContractEvents" SET "IsPrivate" = NULL WHERE "Id" = 'e000')")));
+	request = imtauth::ContractEventListRequest();
+	request.contractId = "c1";
+	request.tenantId = "D";
+	QVERIFY(journal->ListEvents(request, page));
+	QCOMPARE(page.totalCount, 119);
+
+	// The next start leaves the columns
+	EventDelegatePtr restarted;
+	JournalPtr restartedJournal;
+	ConfigureJournal(restarted, restartedJournal, eventFactory);
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "Id" FROM "TenantContractEvents" WHERE "IsPrivate" IS NULL)")), QStringList({"e000"}));
+
+	// The reminder looks for its record in one query
+	bool isFound = false;
+	s_enginePtr->ResetQueryCount();
+	QVERIFY(journal->FindEvent("c1", "B", EventType::ET_REMINDER_SENT, "k1", isFound));
+	QVERIFY(isFound);
+	QCOMPARE(s_enginePtr->GetQueryCount(), 1);
+	QVERIFY(journal->FindEvent("c1", "B", EventType::ET_REMINDER_SENT, "k2", isFound));
+	QVERIFY(!isFound);
+	QVERIFY(journal->FindEvent("c1", "A", EventType::ET_REMINDER_SENT, "k1", isFound));
+	QVERIFY(!isFound);
+	QVERIFY(journal->FindEvent("c2", "B", EventType::ET_REMINDER_SENT, "k1", isFound));
+	QVERIFY(!isFound);
+}
+
+/**
+	The contracts of a listing are read by their IDs in portions, one query each, as the contract manager reads them.
+*/
+void CContractSqlTest::testContracts_ReadByTheirIdsInPortions()
+{
+	QByteArrayList ids;
+	for (int index = 0; index < 450; ++index){
+		const QByteArray contractId = QByteArray("c") + QByteArray::number(index).rightJustified(4, '0');
+		imtauth::CIdentifiableContractInfo contract;
+		FillContract(contract, contractId, {"A", "B"});
+		QVERIFY(Insert(contract));
+		ids.append(contractId);
+	}
+
+	// A removed contract is not found, an ID like a pattern matches nothing more
+	ids.append("missing");
+	ids.append("c%");
+
+	QByteArrayList readIds;
+	const auto visit = [&readIds](const QByteArray& id, const imtbase::IObjectCollection::DataPtr& dataPtr){
+		const auto* contractPtr = dynamic_cast<const imtauth::IContractInfo*>(dataPtr.GetPtr());
+		if (contractPtr == nullptr || contractPtr->GetContractId() != id){
+			return false;
+		}
+
+		readIds.append(id);
+
+		return true;
+	};
+
+	s_enginePtr->ResetQueryCount();
+	QVERIFY(imtauth::CollectionSelection::ReadObjectsByIds(*s_collectionPtr, ids.mid(0, 200), 200, visit));
+	const int portionQueryCount = s_enginePtr->GetQueryCount();
+	QCOMPARE(readIds.size(), 200);
+	QVERIFY(portionQueryCount <= 2);
+
+	readIds.clear();
+	s_enginePtr->ResetQueryCount();
+	QVERIFY(imtauth::CollectionSelection::ReadObjectsByIds(*s_collectionPtr, ids, 200, visit));
+	QCOMPARE(s_enginePtr->GetQueryCount(), 3 * portionQueryCount);
+	QCOMPARE(readIds.size(), 450);
+	std::sort(readIds.begin(), readIds.end());
+	QCOMPARE(readIds, ids.mid(0, 450));
+}
+
+
+/**
+	Whether two organizations share a concluded contract is selected in the database by both parties, the product and the
+	state, as the contract manager asks when an organization is added to a contract.
+*/
+void CContractSqlTest::testCommonContract_SelectedByBothPartiesAndTheState()
+{
+	const auto conclude = [](imtauth::IContractInfo& contract){
+		imtauth::IContractInfo::Parties parties = contract.GetParties();
+		for (imtauth::IContractInfo::Party& party : parties){
+			party.state = imtauth::IContractInfo::PS_SIGNED;
+		}
+
+		contract.SetParties(parties);
+		contract.SetSignedAt(s_start);
+	};
+
+	imtauth::CIdentifiableContractInfo common, negotiated, other, otherProduct, many;
+	FillContract(common, "common", {"A", "B"});
+	conclude(common);
+	FillContract(negotiated, "negotiated", {"A", "B"});
+	FillContract(other, "other", {"A", "C"});
+	conclude(other);
+	FillContract(otherProduct, "otherProduct", {"B", "A"}, true, s_otherProductId);
+	conclude(otherProduct);
+	FillContract(many, "many", {"C", "B", "A"});
+	conclude(many);
+	for (const imtauth::IContractInfo* contractPtr : {static_cast<imtauth::IContractInfo*>(&common), static_cast<imtauth::IContractInfo*>(&negotiated),
+				static_cast<imtauth::IContractInfo*>(&other), static_cast<imtauth::IContractInfo*>(&otherProduct), static_cast<imtauth::IContractInfo*>(&many)}){
+		QVERIFY(Insert(*contractPtr));
+	}
+
+	const QString concluded = QStringLiteral("%1,%2").arg(int(imtauth::CS_SIGNED)).arg(int(imtauth::CS_ACTIVE));
+	const auto select = [&concluded](const QByteArray& tenantId, const QByteArray& otherTenantId, const QByteArray& productId){
+		return SelectIds(CFilter()
+					.Set("PartyTenantId", QString::fromUtf8(tenantId))
+					.Set("PartyTenantIds", QString::fromUtf8(otherTenantId))
+					.Set("ProductId", QString::fromUtf8(productId))
+					.Set("ContractStates", concluded));
+	};
+
+	QCOMPARE(select("A", "B", s_productId), QStringList({"common", "many"}));
+	QCOMPARE(select("B", "A", s_otherProductId), QStringList({"otherProduct"}));
+	QCOMPARE(select("A", "C", s_productId), QStringList({"many", "other"}));
+	QCOMPARE(select("B", "D", s_productId), QStringList());
+}
+
+
+/**
+	The reminder reads the contracts that can end or renew a portion at a time, by their IDs after a cursor, as
+	CContractManagerComp::GetContractsEndingWithin selects them.
+*/
+void CContractSqlTest::testEndingContracts_PortionsAfterACursor()
+{
+	QStringList expected;
+	for (int index = 0; index < 450; ++index){
+		const QByteArray contractId = QByteArray("r") + QByteArray::number(index).rightJustified(4, '0');
+		imtauth::CIdentifiableContractInfo contract;
+		FillContract(contract, contractId, {"A", "B"});
+		imtauth::IContractInfo::Parties parties = contract.GetParties();
+		for (imtauth::IContractInfo::Party& party : parties){
+			party.state = imtauth::IContractInfo::PS_SIGNED;
+		}
+
+		contract.SetParties(parties);
+		contract.SetSignedAt(s_start);
+		contract.SetAutoRenew(true);
+		contract.SetTermDays(365);
+		contract.SetRenewalPeriodDays(365);
+		QVERIFY(Insert(contract));
+		expected << QString::fromUtf8(contractId);
+	}
+
+	// A draft does not end
+	imtauth::CIdentifiableContractInfo draft;
+	FillContract(draft, "draft", {"A", "B"}, false);
+	QVERIFY(Insert(draft));
+
+	const QString concluded = QStringLiteral("%1,%2").arg(int(imtauth::CS_SIGNED)).arg(int(imtauth::CS_ACTIVE));
+	QStringList read;
+	QByteArray cursor;
+	int portionCount = 0;
+	do{
+		const QStringList portion = SelectIds(CFilter().Set("EndingWithinDays", QStringLiteral("90")).Set("ContractStates", concluded).After(cursor), 0, 200, false);
+		QVERIFY(portion.size() <= 200);
+		QVERIFY(!portion.contains(QStringLiteral("<error>")));
+		read += portion;
+		cursor = portion.size() == 200 ? portion.last().toUtf8() : QByteArray();
+		++portionCount;
+	} while (!cursor.isEmpty() && portionCount < 10);
+
+	QCOMPARE(portionCount, 3);
+	QCOMPARE(read, expected);
+}
+
+
+/**
+	A record with one date, as the contracts, the parties and the journal store theirs.
+*/
+class CDateRecord: virtual public iser::ISerializable
+{
+public:
+	virtual bool Serialize(iser::IArchive& archive) override
+	{
+		iser::CArchiveTag whenTag("When", "When", iser::CArchiveTag::TT_LEAF);
+		bool retVal = archive.BeginTag(whenTag);
+		retVal = retVal && iser::CPrimitiveTypesSerializer::SerializeDateTime(archive, when);
+		retVal = retVal && archive.EndTag(whenTag);
+
+		return retVal;
+	}
+
+	QDateTime when;
+};
+
+
+QDateTime ReadDate(const QByteArray& json, bool& isRead)
+{
+	CDateRecord record;
+	// A value read before must not stay
+	record.when = QDateTime(QDate(2000, 1, 1), QTime(1, 1), QTimeZone::UTC);
+	iser::CJsonMemReadArchive archive(json, false);
+	isRead = record.Serialize(archive);
+
+	return record.when;
+}
+
+
+/**
+	An empty date is read without parsing (Acf CPrimitiveTypesSerializer): the result is the date the parsing gave.
+	Written dates are read back unchanged, in the ISO form and in the old one.
+*/
+void CContractSqlTest::testDates_EmptyReadAsBeforeAndValuesUnchanged()
+{
+	// The parsing of an empty string by the old format, as Acf did it
+	const QDateTime parsed = QDateTime::fromString(QString(), QStringLiteral("yyyy-MM-dd hh-mm-ss zzz"));
+	bool isRead = false;
+	const QDateTime empty = ReadDate(R"({"When":""})", isRead);
+	QVERIFY(isRead);
+	QCOMPARE(empty.isNull(), parsed.isNull());
+	QCOMPARE(empty.isValid(), parsed.isValid());
+	QCOMPARE(empty.timeSpec(), parsed.timeSpec());
+	QVERIFY(empty == parsed);
+	QVERIFY(!empty.isValid());
+
+	// Every empty date of a contract stays empty, the written ones keep their values
+	imtauth::CIdentifiableContractInfo contract;
+	FillContract(contract, "dates", {"A", "B"});
+	const QDateTime submittedAt = contract.GetSubmittedAt();
+	QVERIFY(submittedAt.isValid());
+	iser::CJsonMemWriteArchive writeArchive(nullptr, false);
+	QVERIFY(contract.Serialize(writeArchive));
+	imtauth::CIdentifiableContractInfo readContract;
+	readContract.SetSignedAt(QDateTime::currentDateTimeUtc());
+	iser::CJsonMemReadArchive readArchive(writeArchive.GetData(), false);
+	QVERIFY(readContract.Serialize(readArchive));
+	QCOMPARE(readContract.GetSubmittedAt(), submittedAt);
+	QVERIFY(!readContract.GetSignedAt().isValid());
+	QVERIFY(!readContract.GetValidUntil().isValid());
+	QVERIFY(readContract.GetParties().count() == 2 && !readContract.GetParties().first().stateChangedAt.isValid());
+
+	// The ISO form and the old form
+	const QDateTime iso = ReadDate(R"({"When":"2026-03-04T05:06:07.089Z"})", isRead);
+	QVERIFY(isRead);
+	QCOMPARE(iso, QDateTime(QDate(2026, 3, 4), QTime(5, 6, 7, 89), QTimeZone::UTC));
+	const QDateTime old = ReadDate(R"({"When":"2026-03-04 05-06-07 089"})", isRead);
+	QVERIFY(isRead);
+	QCOMPARE(old, QDateTime::fromString(QStringLiteral("2026-03-04 05-06-07 089"), QStringLiteral("yyyy-MM-dd hh-mm-ss zzz")));
+	QVERIFY(old.isValid());
+}
+
+
+/**
+	Before and after on a large base: the old way of reading next to the new one, the time and the queries of each.
+	Run with CONTRACT_BENCH=1; the numbers go to the log.
+*/
+void CContractSqlTest::testBenchmark_LargeData()
+{
+	if (qEnvironmentVariableIsEmpty("CONTRACT_BENCH")){
+		QSKIP("CONTRACT_BENCH is not set");
+	}
+
+	QElapsedTimer timer;
+	const auto report = [&timer](const char* what, const char* way, int queries){
+		qInfo("BENCH %-34s %-6s %7lld ms %7d queries", what, way, timer.elapsed(), queries);
+	};
+
+	// --- 10 000 users in a group of an internal contract, half of them answered ---
+	constexpr int s_userCount = 10000;
+	GroupMembersPtr members;
+	QVERIFY(SeedGroupMembers(members));
+	QVERIFY(s_enginePtr->BeginTransaction());
+	for (int first = 100; first < 100 + s_userCount; first += 500){
+		QStringList users;
+		QStringList memberships;
+		QStringList answers;
+		for (int number = first; number < first + 500; ++number){
+			const QString userId = QString::fromUtf8(UserId(number));
+			users << QStringLiteral(R"(('%1-Active', '%2', 'User %1', 'Active', '{"Groups":["G2"]}'))").arg(number).arg(userId);
+			memberships << QStringLiteral(R"(('%1', '%2', TRUE, ''))").arg(userId, QString::fromUtf8(TenantId(1)));
+			if (number % 2 == 0){
+				answers << QStringLiteral(R"(('k1.%1', 'k1', '%1', 1, '2026-01-05T10:00:00', NULL))").arg(userId);
+			}
+		}
+
+		QVERIFY(Exec(QStringLiteral(R"(INSERT INTO "Users" ("Id", "DocumentId", "Name", "State", "Document") VALUES )") + users.join(QStringLiteral(", "))));
+		QVERIFY(Exec(QStringLiteral(R"(INSERT INTO "TenantMemberships" ("UserId", "TenantId", "IsActive", "OrgPermissions") VALUES )") + memberships.join(QStringLiteral(", "))));
+		QVERIFY(Exec(QStringLiteral(R"(INSERT INTO "ContractMemberAcceptances" ("Id", "ContractId", "UserId", "IsAccepted", "AnsweredAt", "Data") VALUES )") + answers.join(QStringLiteral(", "))));
+	}
+	QVERIFY(s_enginePtr->FinishTransaction());
+	QVERIFY(Exec(QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxBenchMemberships" ON "TenantMemberships" ("UserId", "TenantId"))")));
+	QVERIFY(Exec(QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxBenchUsers" ON "Users" ("DocumentId"))")));
+
+	// Before: the users of the groups, then for each one its membership, its groups and its answer
+	QByteArrayList allUserIds;
+	for (int number = 100; number < 100 + s_userCount; ++number){
+		allUserIds << UserId(number);
+	}
+
+	s_enginePtr->ResetQueryCount();
+	timer.start();
+	int answered = 0;
+	for (const QByteArray& userId : std::as_const(allUserIds)){
+		const QString id = QString::fromUtf8(userId);
+		SelectStrings(QStringLiteral(R"(SELECT "IsActive" FROM "TenantMemberships" WHERE "UserId" = '%1' AND "TenantId" = '%2')").arg(id, QString::fromUtf8(TenantId(1))), false);
+		SelectStrings(QStringLiteral(R"(SELECT "Document" FROM "Users" WHERE "DocumentId" = '%1' AND "State" = 'Active')").arg(id), false);
+		answered += SelectStrings(QStringLiteral(R"(SELECT "IsAccepted" FROM "ContractMemberAcceptances" WHERE "Id" = 'k1.%1')").arg(id), false).size();
+	}
+	report("group members: page of 50", "before", s_enginePtr->GetQueryCount());
+	QCOMPARE(answered, s_userCount / 2);
+
+	imtauth::ContractGroupMemberPage page;
+	s_enginePtr->ResetQueryCount();
+	timer.start();
+	QVERIFY(members->ListMembers(GroupMemberRequest("k1"), page));
+	report("group members: page of 50", "after", s_enginePtr->GetQueryCount());
+	QCOMPARE(page.memberCount, s_userCount + 3);
+
+	QByteArrayList memberIds;
+	s_enginePtr->ResetQueryCount();
+	timer.start();
+	QVERIFY(members->FilterMembers(GroupScope("k1"), allUserIds, memberIds));
+	report("group members: 10k subscribers", "after", s_enginePtr->GetQueryCount());
+	QCOMPARE(memberIds.size(), s_userCount);
+
+	// --- A journal of 50 000 records ---
+	constexpr int s_eventCount = 50000;
+	icomp::TSimComponentsFactory<imtauth::CContractEventInfoComp> eventFactory;
+	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE IF EXISTS "TenantContractEvents")")));
+	EventDelegatePtr eventDelegate;
+	JournalPtr journal;
+	ConfigureJournal(eventDelegate, journal, eventFactory);
+	QVERIFY(s_enginePtr->BeginTransaction());
+	for (int index = 0; index < s_eventCount; ++index){
+		QVERIFY(InsertEvent(eventDelegate, QByteArray("e") + QByteArray::number(index).rightJustified(6, '0'), "big",
+					index % 2 == 0 ? imtauth::IContractEventInfo::ET_TERMS_ACCEPTED : imtauth::IContractEventInfo::ET_TERMS_DECLINED, "A", index));
+	}
+	QVERIFY(InsertEvent(eventDelegate, "reminder", "big", imtauth::IContractEventInfo::ET_REMINDER_SENT, "A", s_eventCount, true, QByteArray(), "end:1"));
+	QVERIFY(s_enginePtr->FinishTransaction());
+
+	icomp::TSimSharedComponentPtr<CTestSqlCollectionComp> eventCollection;
+	eventCollection->SetRef("DatabaseEngine", s_fixturePtr->engine);
+	eventCollection->SetRef("ObjectDelegate", eventDelegate);
+	eventCollection->InitComponent();
+
+	// Before: every record of the contract, sorted in memory, for a page and for the reminder
+	s_enginePtr->ResetQueryCount();
+	timer.start();
+	QList<QDateTime> times;
+	QVERIFY(imtauth::CollectionSelection::ReadObjects(*eventCollection, imtauth::CollectionSelection::ColumnEquals("ContractId", "big"),
+				[&times](const QByteArray&, const imtbase::IObjectCollection::DataPtr& dataPtr){
+		const auto* eventPtr = dynamic_cast<const imtauth::IContractEventInfo*>(dataPtr.GetPtr());
+		if (eventPtr != nullptr){
+			times.append(eventPtr->GetTime());
+		}
+
+		return eventPtr != nullptr;
+	}, {QByteArrayLiteral("ContractId")}));
+	std::sort(times.begin(), times.end());
+	report("journal: page of 50 / reminder", "before", s_enginePtr->GetQueryCount());
+	QCOMPARE(times.size(), s_eventCount + 1);
+
+	imtauth::ContractEventListRequest eventRequest;
+	eventRequest.contractId = "big";
+	eventRequest.tenantId = "A";
+	imtauth::ContractEventPage eventPage;
+	s_enginePtr->ResetQueryCount();
+	timer.start();
+	QVERIFY(journal->ListEvents(eventRequest, eventPage));
+	report("journal: page of 50", "after", s_enginePtr->GetQueryCount());
+	QCOMPARE(eventPage.totalCount, s_eventCount + 1);
+
+	bool isFound = false;
+	s_enginePtr->ResetQueryCount();
+	timer.start();
+	QVERIFY(journal->FindEvent("big", "A", imtauth::IContractEventInfo::ET_REMINDER_SENT, "end:1", isFound));
+	report("journal: reminder lookup", "after", s_enginePtr->GetQueryCount());
+	QVERIFY(isFound);
+
+	// --- 5 000 contracts of an organization ---
+	constexpr int s_contractCount = 5000;
+	QByteArrayList contractIds;
+	QVERIFY(s_enginePtr->BeginTransaction());
+	for (int index = 0; index < s_contractCount; ++index){
+		const QByteArray contractId = QByteArray("c") + QByteArray::number(index).rightJustified(5, '0');
+		imtauth::CIdentifiableContractInfo contract;
+		FillContract(contract, contractId, {"A", "B"});
+		const QByteArray query = s_delegatePtr->CreateNewObjectQuery("Contract", contractId, QString(), QString(), &contract, nullptr).query;
+		for (const QString& statement : imtdb::SplitSqlStatements(QString::fromUtf8(query))){
+			if (!statement.trimmed().isEmpty()){
+				QVERIFY(Exec(QString(statement).replace('\b', ';')));
+			}
+		}
+
+		contractIds << contractId;
+	}
+	QVERIFY(s_enginePtr->FinishTransaction());
+
+	// Before: a contract at a time
+	s_enginePtr->ResetQueryCount();
+	timer.start();
+	int readCount = 0;
+	for (const QByteArray& contractId : std::as_const(contractIds)){
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		readCount += s_collectionPtr->GetObjectData(contractId, dataPtr) ? 1 : 0;
+	}
+	report("contracts of a party: 5k", "before", s_enginePtr->GetQueryCount());
+	QCOMPARE(readCount, s_contractCount);
+
+	readCount = 0;
+	s_enginePtr->ResetQueryCount();
+	timer.start();
+	QVERIFY(imtauth::CollectionSelection::ReadObjectsByIds(*s_collectionPtr, contractIds, 200,
+				[&readCount](const QByteArray&, const imtbase::IObjectCollection::DataPtr&){
+		++readCount;
+
+		return true;
+	}));
+	report("contracts of a party: 5k", "after", s_enginePtr->GetQueryCount());
+	QCOMPARE(readCount, s_contractCount);
+
+	// Where the time goes: the same portions read from the table without making objects, then the documents parsed only
+	QByteArrayList documents;
+	s_enginePtr->ResetQueryCount();
+	timer.start();
+	for (int index = 0; index < contractIds.count(); index += 200){
+		QStringList literals;
+		for (const QByteArray& contractId : contractIds.mid(index, 200)){
+			literals << QStringLiteral("'%1'").arg(QString::fromUtf8(contractId));
+		}
+		QSqlQuery selectQuery = s_enginePtr->ExecSqlQuery(
+					QStringLiteral(R"(SELECT "Data" FROM "TenantContracts" WHERE "Id" IN (%1))").arg(literals.join(',')).toUtf8());
+		while (selectQuery.next()){
+			documents << selectQuery.value(0).toString().toUtf8();
+		}
+	}
+	report("contracts of a party: 5k", "sql", s_enginePtr->GetQueryCount());
+	QCOMPARE(documents.count(), s_contractCount);
+
+	timer.start();
+	readCount = 0;
+	for (const QByteArray& document : std::as_const(documents)){
+		imtauth::CIdentifiableContractInfo contract;
+		iser::CJsonMemReadArchive archive(document, false);
+		readCount += contract.Serialize(archive) ? 1 : 0;
+	}
+	report("contracts of a party: 5k", "parse", 0);
+	QCOMPARE(readCount, s_contractCount);
+}
+
 
 
 I_ADD_TEST(CContractSqlTest);

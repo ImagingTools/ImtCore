@@ -65,6 +65,11 @@ public:
 	int GetUnfilteredSelectionCount() const;
 
 	/**
+		Number of the selections of ids made since the last ResetLoadCount(), filtered or not.
+	*/
+	int GetSelectionCount() const;
+
+	/**
 		Field ids the filters asked for that the collection does not know: an SQL table would refuse them.
 	*/
 	QSet<QByteArray> GetUnknownFieldIds() const;
@@ -120,6 +125,7 @@ private:
 	// The verification controller reads from its own thread
 	mutable std::atomic<int> m_loadCount{0};
 	mutable std::atomic<int> m_unfilteredSelectionCount{0};
+	mutable std::atomic<int> m_selectionCount{0};
 	// The concurrency tests select from several threads
 	mutable QMutex m_recordMutex;
 	mutable QSet<QByteArray> m_unknownFieldIds;

@@ -64,10 +64,13 @@ protected:
 	virtual void OnModelChanged(int modelId, const istd::IChangeable::ChangeSet& changeSet) override;
 
 private:
-	QSet<QByteArray> GroupMemberRecipients(const QByteArray& contractId) const;
+	/**
+		Tell the subscribers of the organizations that the contract changed. Of an internal contract only the users of its
+		groups are told: the subscribers are looked up among them, not the users of the groups among the subscribers.
+	*/
 	void PushChange(
 			const QByteArray& contractId, const QByteArray& productId, const QByteArrayList& tenantIds,
-			const QByteArray& userId, const QString& userName, bool groupOnly, const QSet<QByteArray>& memberIds) const;
+			const QByteArray& userId, const QString& userName, bool groupOnly) const;
 	void PushChangeToProductServers(const QByteArray& contractId, const QByteArray& productId) const;
 	void Execute(const ContractNotificationPlan::Plan& plan, const imtauth::IContractInfo& contract) const;
 	/**

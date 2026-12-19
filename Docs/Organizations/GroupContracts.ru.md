@@ -62,6 +62,7 @@
 
 - Права участника добавляет `CContractDelegatedAccessComp`, когда запрошена домашняя организация пользователя; расчёт — `GetMemberPermissions`, ответы читаются через `IContractProvider` с кэшем.
 - Коллекция ответов входит в `AccessModels` серверов Puma: ответ сразу сбрасывает закэшированный доступ.
+- Пользователи групп, их ответы и порции рассылки читаются в базе одним запросом на страницу или порцию (`IContractGroupMembers`): [ContractsAtScale.ru.md](ContractsAtScale.ru.md).
 - Журнал: `TermsAccepted`, `TermsDeclined`, `ReminderSent`. События организации: `ContractTermsOffered` (кому предложено), `ContractTermsAnswered` — по нему уведомление пользователя снимается. При временном сбое чтения или сохранения отправитель повторяет необработанные приглашения, заново проверяя членство и отсутствие ответа. После изменения состава и при старте сервера устаревшие приглашения снимаются только по полностью прочитанному составу.
 - GQL (`Sdl/imtauth/1.0/Contracts.sdl`): `AnswerContract`, `GetMemberContracts`, `GetContractMembers` (фильтр по состоянию и листание на сервере, счётчики «всего» и «приняли»), `RemindContractMembers`; поля `kind`, `personalAcceptanceRequired`, `transitionPeriodDays`, `isInternal`, `memberState`.
 - Postman: папка «35 Group contracts» в `Puma/Tests/TenantApiPostman`, собирается `tools/group-contracts-folder.js`.

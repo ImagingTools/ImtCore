@@ -21,6 +21,8 @@
 // ImtCore includes
 #include <imtauth/CUserGroupInfo.h>
 #include <imtauth/CUserInfo.h>
+#include <imtauth/IContractGroupMembers.h>
+#include <imtauth/IContractJournal.h>
 #include <imtauth/imtauth.h>
 #include <imtauth/CDocumentShareInfo.h>
 #include <imtauth/CContractManagerComp.h>
@@ -2574,15 +2576,126 @@ public:
 };
 
 
+/**
+	The users of the groups as the database gives them: what the manager asks for is kept, the answers are the given ones.
+*/
+class CTestContractGroupMembersComp: public icomp::CComponentBase, virtual public imtauth::IContractGroupMembers
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTestContractGroupMembersComp);
+		I_REGISTER_INTERFACE(imtauth::IContractGroupMembers);
+	I_END_COMPONENT;
+
+	virtual bool ListMembers(const imtauth::ContractGroupMemberListRequest& request, imtauth::ContractGroupMemberPage& page) const override
+	{
+		scopes.append(request.scope);
+		requests.append(request);
+		page = listResult;
+
+		return true;
+	}
+
+	virtual bool GetMembers(const imtauth::ContractGroupMemberScope& scope, imtauth::ContractGroupMemberEntries& members) const override
+	{
+		scopes.append(scope);
+		members = entries;
+
+		return true;
+	}
+
+	virtual bool FilterMembers(const imtauth::ContractGroupMemberScope& scope, const QByteArrayList& userIds, QByteArrayList& memberIds) const override
+	{
+		scopes.append(scope);
+		memberIds.clear();
+		for (const imtauth::ContractGroupMemberEntry& entry : entries){
+			if (userIds.contains(entry.userId)){
+				memberIds.append(entry.userId);
+			}
+		}
+
+		return true;
+	}
+
+	virtual bool GetUnansweredMemberIds(const imtauth::ContractGroupMemberScope& scope, const QByteArray& afterUserId, int count, QByteArrayList& userIds) const override
+	{
+		scopes.append(scope);
+		++unansweredReadCount;
+		userIds.clear();
+		for (const QByteArray& userId : unansweredIds){
+			if (userId > afterUserId && userIds.size() < count){
+				userIds.append(userId);
+			}
+		}
+
+		return true;
+	}
+
+	mutable QList<imtauth::ContractGroupMemberScope> scopes;
+	mutable QList<imtauth::ContractGroupMemberListRequest> requests;
+	mutable int unansweredReadCount = 0;
+	imtauth::ContractGroupMemberEntries entries;
+	imtauth::ContractGroupMemberPage listResult;
+	// Sorted, as the database gives them
+	QByteArrayList unansweredIds;
+};
+
+
+/**
+	The journals in the database: the pages it is asked for and the records looked for are kept, a page and a lookup
+	answer as the test sets them.
+*/
+class CTestContractJournalComp: public icomp::CComponentBase, virtual public imtauth::IContractJournal
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTestContractJournalComp);
+		I_REGISTER_INTERFACE(imtauth::IContractJournal);
+	I_END_COMPONENT;
+
+	virtual bool ListEvents(const imtauth::ContractEventListRequest& request, imtauth::ContractEventPage& page) const override
+	{
+		requests.append(request);
+		page = listResult;
+
+		return true;
+	}
+
+	virtual bool FindEvent(
+				const QByteArray& contractId,
+				const QByteArray& tenantId,
+				imtauth::IContractEventInfo::EventType eventType,
+				const QByteArray& subjectId,
+				bool& isFound) const override
+	{
+		lookups.append(contractId + '|' + tenantId + '|' + QByteArray::number(int(eventType)) + '|' + subjectId);
+		isFound = foundSubjectIds.contains(subjectId);
+
+		return isReadable;
+	}
+
+	mutable QList<imtauth::ContractEventListRequest> requests;
+	mutable QByteArrayList lookups;
+	imtauth::ContractEventPage listResult;
+	QByteArrayList foundSubjectIds;
+	bool isReadable = true;
+};
+
+
 class CContractFixture
+
 {
 public:
 	/**
 		\param cacheSize	CacheSize of the manager; its default when 0.
 		\param hasAudience	Whether the manager makes contracts with lists of users (\c audience).
 		\param hasUserContracts	Whether the users list their contracts (\c userContracts); \c users and \c groups are theirs.
+		\param hasGroupMembers	Whether the users of the groups are read in the database (\c groupMembers); the memberships are \c memberships.
+		\param hasJournal	Whether the journals are read in the database (\c journal).
 	*/
-	explicit CContractFixture(int cacheSize = 0, bool hasAudience = false, bool hasUserContracts = false)
+	explicit CContractFixture(int cacheSize = 0, bool hasAudience = false, bool hasUserContracts = false, bool hasGroupMembers = false, bool hasJournal = false)
 	{
 		users->InitComponent();
 		groups->InitComponent();
@@ -2650,6 +2763,16 @@ public:
 		if (hasUserContracts){
 			userContracts->InitComponent();
 			manager->SetRef("UserContractProvider", userContracts);
+		}
+		// The users of the groups read in the database, with the memberships
+		if (hasGroupMembers){
+			groupMembers->InitComponent();
+			manager->SetRef("ContractGroupMembers", groupMembers);
+			manager->SetRef("MembershipManager", memberships.manager);
+		}
+		if (hasJournal){
+			journal->InitComponent();
+			manager->SetRef("ContractJournal", journal);
 		}
 		manager->InitComponent();
 	}
@@ -2760,6 +2883,9 @@ public:
 	icomp::TSimSharedComponentPtr<CTestUserTenantConnectionsComp> connections;
 	icomp::TSimSharedComponentPtr<CTestCollectionComp> users, groups;
 	icomp::TSimSharedComponentPtr<CTestUserContractProviderComp> userContracts;
+	icomp::TSimSharedComponentPtr<CTestContractGroupMembersComp> groupMembers;
+	icomp::TSimSharedComponentPtr<CTestContractJournalComp> journal;
+	CMembershipFixture memberships;
 	icomp::TSimSharedComponentPtr<CTestContractManagerComp> manager;
 };
 
@@ -5270,6 +5396,376 @@ void COrganizationLookupTest::testPersonalShare_FollowsTheDistributionOfTheContr
 	QCOMPARE(fixture.Manager().GetEffectiveAccessLevel(entityId, memberFilter), imtauth::IDocumentShareInfo::DAL_VIEW);
 	QCOMPARE(fixture.Manager().GetEffectiveAccessLevel(entityId, otherMemberFilter), imtauth::IDocumentShareInfo::DAL_NONE);
 }
+
+void COrganizationLookupTest::testGrantCache_KeptByAnswersAndRecordsDroppedByAContract()
+{
+	CContractFixture fixture;
+	const QByteArray ownerId = "11111111-1111-4111-8111-111111111111";
+	const QByteArray contractId = fixture.Add("Puma");
+	fixture.SignUnderFramework(contractId, QByteArray());
+	imtbase::IObjectCollection::DataPtr dataPtr;
+	QVERIFY(fixture.contracts->GetObjectData(contractId, dataPtr));
+	imtauth::IContractInfo* contractPtr = dynamic_cast<imtauth::IContractInfo*>(dataPtr.GetPtr());
+	QVERIFY(contractPtr != nullptr);
+	imtauth::IContractInfo::Allocation allocation;
+	allocation.allocationId = "a1";
+	allocation.grantorTenantId = ownerId;
+	allocation.granteeTenantId = "partner";
+	allocation.permissionIds = {"/Product/View"};
+	contractPtr->SetAllocations({allocation});
+	QVERIFY(fixture.contracts->SetObjectData(contractId, *contractPtr));
+
+	auto givingCount = [&fixture, &ownerId](){
+		bool isRead = false;
+		const imtauth::ContractInfoList contracts = fixture.manager->GetContractsGivingTo({"partner"}, ownerId, "Puma", &isRead);
+
+		return isRead ? int(contracts.size()) : -1;
+	};
+	QCOMPARE(givingCount(), 1);
+	fixture.contracts->ResetLoadCount();
+	QCOMPARE(givingCount(), 1);
+	QCOMPARE(fixture.contracts->GetSelectionCount(), 0);
+
+	// A record of a party, like an answer of a user, changes nothing the contracts give: the checks keep the cache
+	const imtauth::ContractActor actor = {ownerId, "user", QStringLiteral("User"), "Puma"};
+	imtauth::ContractPrivateInfoUpdate update;
+	update.notes = QStringLiteral("Our notes");
+	QString error;
+	QVERIFY2(fixture.manager->SetPrivateInfo(actor, contractId, update, error), qPrintable(error));
+	QCOMPARE(givingCount(), 1);
+	QCOMPARE(fixture.contracts->GetSelectionCount(), 0);
+
+	// A changed contract is read again: the permissions it took back are not given any more
+	QVERIFY2(fixture.manager->WithdrawAllocation(actor, contractId, "a1", error), qPrintable(error));
+	fixture.contracts->ResetLoadCount();
+	QCOMPARE(givingCount(), 0);
+	QVERIFY(fixture.contracts->GetSelectionCount() > 0);
+}
+
+
+void COrganizationLookupTest::testGroupMembers_ReadInTheDatabaseWithTheNestedGroups()
+{
+	const QByteArray tenantId = "11111111-1111-4111-8111-111111111111";
+	CContractFixture fixture(0, false, false, true);
+
+	// G1 is bound; G2 is below it, G3 apart; a group of another organization below G1 is not of the scope
+	imtauth::CIdentifiableUserGroupInfo first, second, third, foreign;
+	QVERIFY(second.AddParentGroup("G1"));
+	QVERIFY(foreign.AddParentGroup("G1"));
+	QCOMPARE(fixture.groups->AddObject("UserGroup", first, "G1"), QByteArray("G1"));
+	QCOMPARE(fixture.groups->AddObject("UserGroup", second, "G2"), QByteArray("G2"));
+	QCOMPARE(fixture.groups->AddObject("UserGroup", third, "G3"), QByteArray("G3"));
+	QCOMPARE(fixture.groups->AddObject("UserGroup", foreign, "foreign"), QByteArray("foreign"));
+	for (const QByteArray& groupId : {QByteArray("G1"), QByteArray("G2"), QByteArray("G3")}){
+		QVERIFY(fixture.bindings->AddBinding(tenantId, "UserGroups", groupId));
+	}
+
+	imtauth::CIdentifiableContractInfo contract;
+	const QByteArray contractId = NewId();
+	contract.SetContractId(contractId);
+	contract.SetProductId("ProLife");
+	contract.SetInitiatorTenantId(tenantId);
+	contract.SetRevision(1);
+	contract.SetPersonalAcceptanceRequired(true);
+	imtauth::IContractInfo::Party organization;
+	organization.tenantId = tenantId;
+	organization.state = imtauth::IContractInfo::PS_SIGNED;
+	imtauth::IContractInfo::Party group;
+	group.tenantId = "G1";
+	group.kind = imtauth::IContractInfo::PK_GROUP;
+	group.state = imtauth::IContractInfo::PS_SIGNED;
+	contract.SetParties({organization, group});
+	contract.SetSubmittedAt(QDateTime::currentDateTimeUtc().addSecs(-60));
+	contract.SetSignedAt(QDateTime::currentDateTimeUtc().addSecs(-60));
+	QCOMPARE(fixture.contracts->AddObject("Contract", contract, contractId), contractId);
+
+	// The users come from the database in one reading: each with the bound groups it is in, also through a nested group
+	imtauth::ContractGroupMemberEntry anna;
+	anna.userId = "u2";
+	anna.userName = QStringLiteral("Anna");
+	anna.groupIds = {"G2"};
+	imtauth::ContractGroupMemberEntry olga;
+	olga.userId = "u1";
+	olga.userName = QStringLiteral("Olga");
+	olga.groupIds = {"G3", "G1"};
+	fixture.groupMembers->entries = {anna, olga};
+	imtauth::ContractMembers members;
+	QVERIFY(fixture.manager->GetContractMembers(contractId, members));
+	QCOMPARE(members.size(), 2);
+	QCOMPARE(members[0].userId, QByteArray("u2"));
+	QCOMPARE(members[0].userName, QStringLiteral("Anna"));
+	QCOMPARE(members[0].groupIds, QByteArrayList({"G1"}));
+	QCOMPARE(members[1].groupIds, QByteArrayList({"G1"}));
+	QCOMPARE(fixture.groupMembers->scopes.size(), 1);
+	QCOMPARE(fixture.groupMembers->scopes.constLast().contractId, contractId);
+	QCOMPARE(fixture.groupMembers->scopes.constLast().tenantId, tenantId);
+	QCOMPARE(fixture.groupMembers->scopes.constLast().groupIds, QByteArrayList({"G1", "G2"}));
+	QCOMPARE(fixture.users->GetLoadCount(), 0);
+
+	// A page of them as the database cuts it
+	anna.answer = imtauth::ContractGroupMemberEntry::A_DECLINED;
+	anna.answeredAt = QDateTime::currentDateTimeUtc();
+	anna.comment = QStringLiteral("Not mine");
+	fixture.groupMembers->listResult.entries = {anna};
+	fixture.groupMembers->listResult.totalCount = 1;
+	fixture.groupMembers->listResult.memberCount = 2;
+	fixture.groupMembers->listResult.acceptedCount = 0;
+	fixture.groupMembers->listResult.declinedCount = 1;
+	imtauth::ContractMemberListRequest request;
+	request.contractId = contractId;
+	request.text = QStringLiteral("An");
+	request.answer = int(imtauth::CMA_DECLINED);
+	request.offset = 5;
+	request.count = 10;
+	imtauth::ContractMemberPage page;
+	QVERIFY(fixture.manager->ListContractMembers(request, page));
+	QCOMPARE(page.rows.size(), 1);
+	QCOMPARE(page.rows[0].member.groupIds, QByteArrayList({"G1"}));
+	QCOMPARE(page.rows[0].answer, int(imtauth::CMA_DECLINED));
+	QCOMPARE(page.rows[0].comment, QStringLiteral("Not mine"));
+	QCOMPARE(page.totalCount, 1);
+	QCOMPARE(page.memberCount, 2);
+	QCOMPARE(page.declinedCount, 1);
+	const imtauth::ContractGroupMemberListRequest& sent = fixture.groupMembers->requests.constLast();
+	QCOMPARE(sent.text, request.text);
+	QCOMPARE(sent.answer, request.answer);
+	QCOMPARE(sent.offset, 5);
+	QCOMPARE(sent.count, 10);
+
+	// Only the users asked about
+	QByteArrayList memberIds;
+	QVERIFY(fixture.manager->FilterContractMembers(contractId, {"u1", "u9"}, memberIds));
+	QCOMPARE(memberIds, QByteArrayList({"u1"}));
+
+	// The reminder reads the ones who did not answer a portion at a time, however many there are
+	for (int number = 1; number <= 1500; ++number){
+		fixture.groupMembers->unansweredIds.append(QStringLiteral("u%1").arg(number, 4, 10, QLatin1Char('0')).toUtf8());
+	}
+
+	const imtauth::ContractActor actor = {tenantId, "user", QStringLiteral("User"), "ProLife"};
+	QString error;
+	QVERIFY2(fixture.manager->RemindContractMembers(actor, contractId, error), qPrintable(error));
+	QCOMPARE(fixture.groupMembers->unansweredReadCount, 2);
+	QCOMPARE(fixture.acceptances->GetLoadCount(), 0);
+}
+
+void COrganizationLookupTest::testMemberAcceptances_OnlyOfTheUsersAskedAbout()
+{
+	CContractFixture fixture;
+	const QByteArray contractId = NewId();
+	const QByteArray otherContractId = NewId();
+	auto answer = [&fixture](const QByteArray& answeredContractId, const QByteArray& userId, bool isAccepted){
+		imtauth::CIdentifiableContractMemberAcceptance acceptance;
+		acceptance.SetContractId(answeredContractId);
+		acceptance.SetUserId(userId);
+		acceptance.SetAccepted(isAccepted);
+
+		return fixture.acceptances->AddObject("ContractMemberAcceptance", acceptance, answeredContractId + '.' + userId);
+	};
+
+	QVERIFY(!answer(contractId, "u1", true).isEmpty());
+	QVERIFY(!answer(contractId, "u2", false).isEmpty());
+	QVERIFY(!answer(contractId, "u3", true).isEmpty());
+	QVERIFY(!answer(otherContractId, "u4", true).isEmpty());
+
+	// Only the answers of the users asked about are read, the others of the contract and of other contracts not
+	fixture.acceptances->ResetLoadCount();
+	bool isRead = false;
+	imtauth::ContractMemberAcceptanceList acceptances = fixture.manager->GetMemberAcceptances(contractId, {"u3", "u1", "u4", "u9", "u1"}, &isRead);
+	QVERIFY(isRead);
+	QByteArrayList userIds;
+	for (const imtauth::IContractMemberAcceptanceSharedPtr& acceptancePtr : acceptances){
+		userIds.append(acceptancePtr->GetUserId());
+	}
+
+	std::sort(userIds.begin(), userIds.end());
+	QCOMPARE(userIds, QByteArrayList({"u1", "u3"}));
+	QCOMPARE(fixture.acceptances->GetLoadCount(), 2);
+
+	acceptances = fixture.manager->GetMemberAcceptances(contractId, {}, &isRead);
+	QVERIFY(isRead);
+	QVERIFY(acceptances.isEmpty());
+
+	// A store that cannot select says so: no answer is no proof of none
+	fixture.acceptances->SetSelectionFailing(true);
+	fixture.manager->GetMemberAcceptances(contractId, {"u1"}, &isRead);
+	QVERIFY(!isRead);
+}
+
+/**
+	The journal is read a page at a time and the reminder looks for its record in the database, without the whole
+	journal; without the journal in the database the manager cuts the page itself, the newest first.
+*/
+void COrganizationLookupTest::testJournal_PagesAndTheReminderLookupInTheDatabase()
+{
+	const QByteArray tenantId = "11111111-1111-4111-8111-111111111111";
+	CContractFixture fixture(0, false, false, false, true);
+
+	imtauth::CIdentifiableContractInfo contract;
+	const QByteArray contractId = NewId();
+	contract.SetContractId(contractId);
+	contract.SetProductId("ProLife");
+	contract.SetInitiatorTenantId(tenantId);
+	contract.SetRevision(1);
+	imtauth::IContractInfo::Party organization;
+	organization.tenantId = tenantId;
+	organization.state = imtauth::IContractInfo::PS_SIGNED;
+	contract.SetParties({organization});
+	QCOMPARE(fixture.contracts->AddObject("Contract", contract, contractId), contractId);
+
+	imtauth::ContractEventListRequest request;
+	request.contractId = contractId;
+	request.tenantId = tenantId;
+	request.eventTypes = {int(imtauth::IContractEventInfo::ET_SIGNED)};
+	request.offset = 50;
+	request.count = 50;
+	fixture.journal->listResult.totalCount = 1234;
+	fixture.events->ResetLoadCount();
+	imtauth::ContractEventPage page;
+	QVERIFY(fixture.manager->ListEvents(request, page));
+	QCOMPARE(page.totalCount, 1234);
+	QCOMPARE(fixture.journal->requests.size(), 1);
+	QCOMPARE(fixture.journal->requests[0].offset, 50);
+	QCOMPARE(fixture.journal->requests[0].eventTypes, QList<int>({int(imtauth::IContractEventInfo::ET_SIGNED)}));
+
+	// A reminder of a key is recorded once: the record is looked for, the journal is not read
+	fixture.journal->foundSubjectIds = {"k1"};
+	QVERIFY(!fixture.manager->RecordReminder(contractId, tenantId, "k1"));
+	QVERIFY(fixture.manager->RecordReminder(contractId, tenantId, "k2"));
+	QCOMPARE(fixture.journal->lookups, QByteArrayList({
+				contractId + '|' + tenantId + '|' + QByteArray::number(int(imtauth::IContractEventInfo::ET_REMINDER_SENT)) + "|k1",
+				contractId + '|' + tenantId + '|' + QByteArray::number(int(imtauth::IContractEventInfo::ET_REMINDER_SENT)) + "|k2"}));
+	QCOMPARE(fixture.events->GetSelectionCount(), 0);
+	QCOMPARE(fixture.events->GetLoadCount(), 0);
+	QCOMPARE(fixture.events->GetElementIds().size(), 1);
+
+	// A journal that cannot be read records no reminder
+	fixture.journal->isReadable = false;
+	QVERIFY(!fixture.manager->RecordReminder(contractId, tenantId, "k3"));
+	QCOMPARE(fixture.events->GetElementIds().size(), 1);
+
+	// Without the journal in the database
+	CContractFixture memoryFixture;
+	QCOMPARE(memoryFixture.contracts->AddObject("Contract", contract, contractId), contractId);
+	QVERIFY(memoryFixture.manager->RecordReminder(contractId, tenantId, "k1"));
+	QVERIFY(!memoryFixture.manager->RecordReminder(contractId, tenantId, "k1"));
+	QVERIFY(memoryFixture.manager->RecordReminder(contractId, tenantId, "k2"));
+	for (int index = 0; index < 3; ++index){
+		imtauth::CIdentifiableContractEventInfo event;
+		event.SetEventId("e" + QByteArray::number(index));
+		event.SetContractId(contractId);
+		event.SetEventType(imtauth::IContractEventInfo::ET_UPDATED);
+		event.SetTime(QDateTime::currentDateTimeUtc().addDays(index - 10));
+		QCOMPARE(memoryFixture.events->AddObject("ContractEvent", event, event.GetEventId()), event.GetEventId());
+	}
+
+	request = imtauth::ContractEventListRequest();
+	request.contractId = contractId;
+	request.tenantId = "22222222-2222-4222-8222-222222222222";
+	request.offset = 1;
+	request.count = 1;
+	QVERIFY(memoryFixture.manager->ListEvents(request, page));
+	QCOMPARE(page.totalCount, 3);
+	QCOMPARE(page.events.size(), 1);
+	QCOMPARE(page.events[0]->GetEventId(), QByteArray("e1"));
+
+	request.tenantId = tenantId;
+	request.offset = 0;
+	request.count = 50;
+	request.eventTypes = {int(imtauth::IContractEventInfo::ET_REMINDER_SENT)};
+	QVERIFY(memoryFixture.manager->ListEvents(request, page));
+	QCOMPARE(page.totalCount, 2);
+	// Made in the same moment: the order of the two is the one of their IDs
+	QByteArrayList subjectIds = {page.events[0]->GetSubjectId(), page.events[1]->GetSubjectId()};
+	std::sort(subjectIds.begin(), subjectIds.end());
+	QCOMPARE(subjectIds, QByteArrayList({"k1", "k2"}));
+}
+
+
+/**
+	A choice of the groups getting what the organization receives changes the access in the contracts giving it
+	permissions only: they are selected by the index of the allocations, not among all contracts of the party.
+*/
+void COrganizationLookupTest::testReceivedGroups_TellTheContractsGivingPermissions()
+{
+	CContractFixture fixture;
+	const QByteArray ownerId = "11111111-1111-4111-8111-111111111111";
+	imtauth::CIdentifiableUserGroupInfo group;
+	QCOMPARE(fixture.groups->AddObject("UserGroup", group, "G1"), QByteArray("G1"));
+	QVERIFY(fixture.bindings->AddBinding("partner", "UserGroups", "G1"));
+
+	const QByteArray givingId = fixture.Add("ProLife", QByteArray(), true);
+	// A party that is given nothing
+	fixture.Add("ProLife", QByteArray(), true);
+	const QByteArray otherProductId = fixture.Add("Puma", QByteArray(), true);
+	for (const QByteArray& contractId : {givingId, otherProductId}){
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		QVERIFY(fixture.contracts->GetObjectData(contractId, dataPtr));
+		imtauth::IContractInfo* contractPtr = dynamic_cast<imtauth::IContractInfo*>(dataPtr.GetPtr());
+		QVERIFY(contractPtr != nullptr);
+		imtauth::IContractInfo::Allocation allocation;
+		allocation.allocationId = "a1";
+		allocation.linkId = "link";
+		allocation.grantorTenantId = ownerId;
+		allocation.granteeTenantId = "partner";
+		contractPtr->SetAllocations({allocation});
+		QVERIFY(fixture.contracts->SetObjectData(contractId, *contractPtr));
+	}
+
+	fixture.manager->TakeEventTypes();
+	const imtauth::ContractActor actor = {"partner", "user", QStringLiteral("User"), "ProLife"};
+	QString error;
+	QVERIFY2(fixture.manager->SetReceivedGroups(actor, QByteArray(), QByteArray(), false, {"G1"}, error), qPrintable(error));
+	QCOMPARE(fixture.manager->TakeEventTypes().count(imtauth::TenantEvent::s_contractChanged), 1);
+}
+
+
+
+void COrganizationLookupTest::testUnendedContracts_WithoutTheEndedOnesAndTheDraftsOfOthers()
+{
+	CContractFixture fixture;
+	const QByteArray ownerId = "11111111-1111-4111-8111-111111111111";
+
+	// A draft of the owner, not sent: the partner does not see it yet
+	const QByteArray draftId = fixture.Add("ProLife");
+	const QByteArray negotiatedId = fixture.Add("ProLife", QByteArray(), true);
+	const QByteArray signedId = fixture.Add("ProLife", QByteArray(), true);
+	fixture.SignUnderFramework(signedId, QByteArray());
+	const QByteArray terminatedId = fixture.Add("ProLife", QByteArray(), true);
+	fixture.SignUnderFramework(terminatedId, QByteArray());
+	{
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		QVERIFY(fixture.contracts->GetObjectData(terminatedId, dataPtr));
+		imtauth::IContractInfo* contractPtr = dynamic_cast<imtauth::IContractInfo*>(dataPtr.GetPtr());
+		QVERIFY(contractPtr != nullptr);
+		contractPtr->SetTerminatedAt(QDateTime::currentDateTimeUtc().addSecs(-30));
+		QVERIFY(fixture.contracts->SetObjectData(terminatedId, *contractPtr));
+	}
+	fixture.Add("Puma", QByteArray(), true);
+
+	const auto ids = [](const imtauth::ContractInfoList& contracts){
+		QByteArrayList retVal;
+		for (const imtauth::IContractInfoSharedPtr& contractPtr : contracts){
+			retVal.append(contractPtr->GetContractId());
+		}
+		std::sort(retVal.begin(), retVal.end());
+		return retVal;
+	};
+	const auto sorted = [](QByteArrayList list){
+		std::sort(list.begin(), list.end());
+		return list;
+	};
+
+	bool isRead = false;
+	QCOMPARE(ids(fixture.manager->GetUnendedContractsOfParty(ownerId, "ProLife", &isRead)), sorted({draftId, negotiatedId, signedId}));
+	QVERIFY(isRead);
+	QCOMPARE(ids(fixture.manager->GetUnendedContractsOfParty("partner", "ProLife", &isRead)), sorted({negotiatedId, signedId}));
+	QVERIFY(isRead);
+	QVERIFY(fixture.manager->GetUnendedContractsOfParty("stranger", "ProLife", &isRead).isEmpty());
+	QVERIFY(fixture.manager->GetUnendedContractsOfParty(ownerId, QByteArray(), &isRead).isEmpty());
+	QVERIFY(!isRead);
+}
+
 
 I_ADD_TEST(COrganizationLookupTest);
 

@@ -132,6 +132,12 @@ private slots:
 	void testPersonalShare_FollowsTheDistributionOfTheContract();
 	void testPersonalShare_TheOrganizationKnowsTheTitlesOfItsContractsWithPeople();
 	void testPersonalShare_TheListOfSharesFollowsThePeopleAtOnce();
+	void testGrantCache_KeptByAnswersAndRecordsDroppedByAContract();
+	void testGroupMembers_ReadInTheDatabaseWithTheNestedGroups();
+	void testMemberAcceptances_OnlyOfTheUsersAskedAbout();
+	void testJournal_PagesAndTheReminderLookupInTheDatabase();
+	void testReceivedGroups_TellTheContractsGivingPermissions();
+	void testUnendedContracts_WithoutTheEndedOnesAndTheDraftsOfOthers();
 };
 
 

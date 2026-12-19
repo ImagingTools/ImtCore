@@ -122,6 +122,16 @@ I_EXPORT_COMPONENT(
 			"Contract Audience Users People");
 
 I_EXPORT_COMPONENT(
+			ContractGroupMembers,
+			"The users of the groups of the internal contracts with their answers, a page at a time in the database of the users",
+			"Contract Group Members Users");
+
+I_EXPORT_COMPONENT(
+			ContractJournal,
+			"The journals of the contracts, a page at a time in the database, with the privacy of the records",
+			"Contract Journal Events");
+
+I_EXPORT_COMPONENT(
 			TenantEntityBindingDatabaseDelegate,
 			"SQL delegate for tenant entity bindings (hydration, INSERT/DELETE)",
 			"Tenant Entity Binding Database Delegate");

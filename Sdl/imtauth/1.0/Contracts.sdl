@@ -734,8 +734,21 @@ type GetContractPayload {
 	errorMessage: String
 }
 
+# A page of the journal, the newest records first
+input GetContractEventsInput {
+	tenantId: ID!
+	contractId: ID!
+	# Empty for all
+	eventTypes: [ContractEventType]
+	offset: Int
+	# Empty for a page of 50; at most 500
+	count: Int
+}
+
 type GetContractEventsPayload {
 	events: [ContractEvent]
+	# The records the request selects, of every page
+	totalCount: Int
 	errorMessage: String
 }
 
@@ -1005,7 +1018,7 @@ type ContractsChangedNotification {
 type Query {
 	GetContracts (input: GetContractsInput): GetContractsPayload!
 	GetContract (input: ContractIdInput): GetContractPayload!
-	GetContractEvents (input: ContractIdInput): GetContractEventsPayload!
+	GetContractEvents (input: GetContractEventsInput): GetContractEventsPayload!
 	GetContractAttachment (input: GetContractAttachmentInput): GetContractAttachmentPayload!
 	GetRelatedTenants (input: ContractTenantInput): GetRelatedTenantsPayload!
 	# The contracts with people of the organization its users give it their personal documents under
